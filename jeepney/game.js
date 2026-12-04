@@ -98,7 +98,7 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
   const TRAFFIC = { barrio: 0.55, town: 1, city: 1.3 };   // how busy each kind of road is
   const RIVAL = { name: 'Mang Kanor', seats: 8, speed: 200, color: '#f08a3c', sign: 'KANOR' };
   // ---- the long-term goal: own the jeep, then a fleet ----
-  const JEEP_PRICE = 2500, FLEET_PRICE = 2400, FLEET_INCOME = 150, FLEET_GOAL = 4, FUEL = 70;
+  const JEEP_PRICE = 3000, FLEET_PRICE = 2900, FLEET_INCOME = 150, FLEET_GOAL = 4, FUEL = 70;
   const fuelFor = route => Math.round(FUEL * (route === 'lungsod' ? 1.4 : route === 'poblacion' ? 1.2 : 1));
   // ---- regular passengers (suki) ----
   const REGULARS = [

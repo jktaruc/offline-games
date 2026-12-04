@@ -24,7 +24,7 @@
   </section>
 
   <section id="waiting" class="screen" hidden>
-    <header class="bar"><h2>🏥 Waiting room</h2><button id="book-btn" class="pill">📖 Body Book</button></header>
+    <header class="bar"><h2>🏥 Waiting room</h2><button id="explore-btn" class="pill">🔬 Body Explorer</button><button id="book-btn" class="pill">📖 Body Book</button></header>
     <div id="patients"></div>
   </section>
 
@@ -37,11 +37,27 @@
     <nav id="tray" aria-label="Doctor's tools"></nav>
   </section>
 
+  <section id="explore" class="screen" hidden>
+    <header class="bar"><button id="ex-back" class="icon" aria-label="Back to the waiting room">←</button><h2>🔬 Body Explorer</h2><span id="ex-stars" class="pill"></span></header>
+    <div id="ex-wrap">
+      <canvas id="ex-cv"></canvas>
+      <div id="ex-hint">Drag to turn the body. Tap a part to learn about it!</div>
+      <div id="ex-info" hidden></div>
+      <div id="mg" hidden>
+        <div id="mg-top"><b id="mg-title"></b><span id="mg-msg"></span><span id="mg-dots"></span><button id="mg-quit" class="pill">✕ Stop</button></div>
+        <div id="mg-ctrl"></div>
+      </div>
+      <nav id="ex-chips"></nav>
+    </div>
+  </section>
+
   <div id="card" class="overlay" hidden><div class="panel" id="card-body"></div></div>
   <div id="book" class="overlay" hidden><div class="panel"><h2>📖 Body Book</h2><div id="book-list"></div><button id="book-close" class="big">Close</button></div></div>
   <button id="mute" class="icon" aria-label="Sound on or off">🔊</button>
   <div id="confetti"></div>
 
+  <script src="lib/three.min.js"></script>
+  <script src="body3d.js"></script>
   <script src="game.js"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {

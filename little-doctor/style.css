@@ -89,3 +89,59 @@ h1 span { color: #3a8fd8; }
   #patients { grid-template-columns: repeat(2, 1fr); }
   .pcard svg { width: 96px; height: 100px; }
 }
+
+/* tool tooltips (hover on computers) */
+.tool { position: relative; }
+.tip { display: none; position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: 170px; background: #2f3a52; color: #fff; border-radius: 14px; padding: 8px 10px; font-size: 15px; line-height: 1.25; z-index: 5; pointer-events: none; }
+.tip b { display: block; font-size: 17px; }
+.tip::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -8px; border: 8px solid transparent; border-top-color: #2f3a52; }
+@media (hover: hover) { .tool:hover .tip { display: block; } }
+.tool:first-child .tip { left: 0; transform: none; } .tool:first-child .tip::after { left: 30px; }
+.tool:last-child .tip { left: auto; right: 0; transform: none; } .tool:last-child .tip::after { left: auto; right: 22px; }
+
+/* 3D body explorer */
+.bar .pill + .pill { margin-left: 0; }
+#ex-wrap { flex: 1; min-height: 0; position: relative; }
+#ex-cv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+#ex-hint { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: #fff; border-radius: 18px; padding: 8px 16px; font-size: 18px; box-shadow: 0 3px 0 #0001; white-space: nowrap; }
+#ex-chips { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px 10px 12px; }
+.chip { position: relative; background: #fff; border-radius: 18px; padding: 6px 12px; font-size: 24px; display: flex; flex-direction: column; align-items: center; min-width: 70px; box-shadow: 0 3px 0 #0002; border: 3px solid transparent; }
+.chip span { font-size: 14px; font-weight: 600; }
+.chip i { position: absolute; top: -8px; right: -6px; font-style: normal; font-size: 16px; }
+.chip.on { border-color: #3a8fd8; }
+#ex-info { position: absolute; left: 14px; top: 14px; width: min(360px, calc(100% - 28px)); background: #fff; border-radius: 22px; padding: 14px 16px; box-shadow: 0 5px 0 #0001; font-size: 17px; line-height: 1.35; }
+#ex-info h3 { margin: 0 34px 4px 0; font-size: 26px; color: #3a8fd8; }
+#ex-info p { margin: 0 0 8px; }
+#ex-info .word { display: inline-block; background: #ffd23c; border-radius: 10px; padding: 1px 10px; font-weight: 600; margin-bottom: 10px; }
+#ex-info .big { display: block; width: 100%; font-size: 20px; padding: 10px; }
+#ex-info .x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 50%; background: #eef1f5; font-size: 16px; }
+.big.blue { background: #3a8fd8; box-shadow: 0 5px 0 #2a6aa8; }
+.card-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+#mg { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; }
+#mg > * { pointer-events: auto; }
+#mg-top { margin: 8px auto 0; background: #fff; border-radius: 20px; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; max-width: calc(100% - 20px); box-shadow: 0 4px 0 #0001; text-align: center; }
+#mg-title { font-size: 20px; }
+#mg-msg { font-size: 18px; flex-basis: 100%; order: 3; }
+#mg-dots { display: flex; gap: 5px; }
+#mg-dots i { width: 14px; height: 14px; border-radius: 50%; background: #e1e5ec; }
+#mg-dots i.on { background: #3fb67a; }
+#mg-quit { padding: 4px 12px; font-size: 15px; background: #eef1f5; box-shadow: none; }
+#mg-ctrl { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 0 10px 16px; }
+#mg-ctrl:empty { display: none; }
+#beat { position: relative; width: 90px; height: 90px; display: grid; place-items: center; }
+#beat b { font-size: 50px; color: #e2363f; line-height: 1; }
+#beat-ring { position: absolute; inset: 8px; border: 5px solid #3a8fd8; border-radius: 50%; }
+#air { position: relative; width: 220px; height: 26px; background: #fff; border-radius: 13px; overflow: hidden; box-shadow: 0 3px 0 #0002; }
+#air-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #7cc6f2; }
+#air b { position: absolute; left: 80%; top: 0; bottom: 0; width: 4px; background: #3a4a66; }
+#breathe { touch-action: none; }
+.food { font-size: 40px; width: 70px; height: 70px; border-radius: 20px; background: #fff; box-shadow: 0 4px 0 #0002; }
+.food:disabled { opacity: 0.3; }
+@media (max-width: 600px) {
+  #ex-hint { font-size: 15px; white-space: normal; width: 90%; text-align: center; }
+  #ex-info { top: auto; bottom: 86px; font-size: 15px; }
+  #ex-info h3 { font-size: 22px; }
+  .chip { min-width: 52px; padding: 4px 6px; font-size: 20px; } .chip span { font-size: 11px; }
+  .bar .pill { font-size: 15px; padding: 8px 12px; }
+}
+.tool.tipshow .tip { display: block; }

@@ -22,6 +22,11 @@
     cast: `<rect x="8" y="12" width="32" height="24" rx="10" fill="#fff" stroke="${INK}" stroke-width="3"/><path d="M16 12v24M24 12v24M32 12v24" stroke="#cfd8e3" stroke-width="2"/><circle cx="20" cy="22" r="2.5" fill="#ff7aa8"/><circle cx="29" cy="28" r="2.5" fill="#4fa3e0"/>`,
   };
   const TOOLS = { steth: 'stethoscope', thermo: 'thermometer', xray: 'X-ray', lens: 'magnifier', soap: 'soap', tweezers: 'tweezers', mask: 'sleepy mask', medicine: 'medicine', bandage: 'bandage', cast: 'cast' };
+  const DESC = {
+    steth: 'Listen to the heart and lungs', thermo: 'Check for a fever', xray: 'See the bones inside', lens: 'Look really closely',
+    soap: 'Wash away dirt and germs', tweezers: 'Pull out tiny things', mask: 'Help the patient have a sleepy nap', medicine: 'Help someone feel better',
+    bandage: 'Cover a cut or a scrape', cast: 'Hold a broken bone still',
+  };
   const kind = t => (t === 'xray' || t === 'lens' ? 'scan' : t === 'tweezers' ? 'pull' : t === 'soap' ? 'scrub' : 'tap');
   const TIP = {
     xray: 'Slide the X-ray over the body to see the bones inside!',
@@ -34,8 +39,8 @@
 
   // ================= patients =================
   // Body spots in the patient picture (viewBox 400×520): the patient faces you, so armL is on your left.
-  const Z = { mouth: [200, 122], chest: [200, 205], tummy: [210, 264], armL: [118, 282], handR: [290, 330], kneeL: [178, 395] };
-  const PULL_TO = { handR: [352, 246], tummy: [318, 176] };
+  const Z = { mouth: [200, 122], chest: [200, 205], tummy: [210, 264], armL: [118, 282], armR: [281, 270], handR: [290, 330], kneeL: [178, 395], shinR: [223, 432] };
+  const PULL_TO = { handR: [352, 246], armR: [350, 214], tummy: [318, 176] };
   const SCRUB = 600;   // how much rubbing cleans a scrape
   const CASES = [
     { id: 'mia', name: 'Mia', tag: '🦴 Sore arm', says: 'I fell off my bike and my arm really hurts!', skin: '#f2c9a0', hair: '#6b3e26', style: 'pony', shirt: '#ff7aa8', pants: '#3f6fd0', hurt: 'armL',
@@ -56,7 +61,20 @@
     { id: 'sam', name: 'Sam', tag: '🩹 Scraped knee', says: 'I fell on the playground and scraped my knee.', skin: '#d9a273', hair: '#3b2a1a', style: 'short', shirt: '#ff8a3d', pants: '#3f6fd0', hurt: 'kneeL',
       steps: [{ tool: 'soap', zone: 'kneeL', done: 'Squeaky clean! No more dirt.' }, { tool: 'bandage', zone: 'kneeL', done: 'Bandage on. Brave knee!' }],
       fact: { t: 'Blood', w: 'Platelets', x: 'When you get a scrape, tiny helpers in your blood called platelets stick together and make a scab, a natural bandage!' } },
+    { id: 'noah', name: 'Noah', tag: '😮 Sore throat', says: 'It hurts when I swallow. Ow!', skin: '#a8714a', hair: '#1d1d1d', style: 'curly', shirt: '#3fb6a8', pants: '#5a5f73', hurt: 'fever',
+      steps: [{ tool: 'lens', zone: 'mouth', done: 'Say ahh! Your throat is red and sore.' }, { tool: 'thermo', zone: 'mouth', reading: '38 °C', done: '38 °C. A little fever.' }, { tool: 'medicine', zone: 'mouth', done: 'Medicine and a warm drink will help.' }],
+      fact: { t: 'Throat', w: 'Tonsils', x: 'At the back of your throat are two tonsils. They catch germs that come in through your mouth, like little goalkeepers!' } },
+    { id: 'lily', name: 'Lily', tag: '🐝 Bee sting', says: 'A bee stung my arm! It\'s itchy and sore.', skin: '#f5d0b5', hair: '#d9a03a', style: 'long', shirt: '#ffb3d1', pants: '#3f6fd0', hurt: 'armR', sting: 'armR',
+      steps: [{ tool: 'lens', zone: 'armR', done: 'There\'s the stinger, still in the skin.' }, { tool: 'tweezers', zone: 'armR', done: 'Stinger out!' }, { tool: 'soap', zone: 'armR', done: 'All clean.' }, { tool: 'bandage', zone: 'armR', done: 'Bandage on. The itch will go away soon.' }],
+      fact: { t: 'Immune system', w: 'Antibodies', x: 'Your immune system is your body\'s team of defenders. When something gets in, it makes antibodies to fight it. That\'s why a sting can swell up while it heals.' } },
+    { id: 'max', name: 'Max', tag: '🦵 Hurt leg', says: 'I jumped off the trampoline and my leg hurts!', skin: '#e0b088', hair: '#7a4a24', style: 'short', shirt: '#e2574c', pants: '#3a8f8f', hurt: 'shinR',
+      steps: [{ tool: 'xray', zone: 'shinR', done: 'A crack in the tibia, your shin bone.' }, { tool: 'cast', zone: 'shinR', done: 'A leg cast. Your friends can sign it!' }],
+      fact: { t: 'Legs', w: 'Tibia', x: 'Your shin bone is called the tibia. It\'s the second-longest bone in your body. The longest is the femur, in your thigh.' } },
+    { id: 'ella', name: 'Ella', tag: '😮‍💨 Puffed out', says: 'When I run, I get puffed and my chest feels tight.', skin: '#6e4a32', hair: '#1d120b', style: 'puffs', shirt: '#7cc6f2', pants: '#a88be8', hurt: '',
+      steps: [{ tool: 'steth', zone: 'chest', sound: 'lungs', done: 'I hear a little whistle. That\'s a wheeze.' }, { tool: 'medicine', zone: 'mouth', done: 'Puff! This medicine helps your air tubes open wide.' }, { tool: 'steth', zone: 'chest', sound: 'lungs', done: 'Much better! Nice clear breathing.' }],
+      fact: { t: 'Air tubes', w: 'Bronchi', x: 'Inside your lungs, air travels through little tubes called bronchi. Some medicine helps them open wide so breathing is easy.' } },
   ];
+  const ORGAN_OF = { mia: 'bones', leo: 'lungs', ana: 'skin', ben: 'stomach', zoe: 'heart', sam: 'blood', noah: 'lungs', lily: 'skin', max: 'bones', ella: 'lungs' };   // which 3D organ goes with each patient
   const BY_ID = Object.fromEntries(CASES.map(c => [c.id, c]));
 
   // ================= save =================
@@ -65,7 +83,9 @@
     try { raw = JSON.parse(localStorage.getItem(SAVE)) || {}; } catch (e) { raw = {}; }
     const done = {};
     if (raw.done && typeof raw.done === 'object') for (const id of Object.keys(raw.done)) if (BY_ID[id] && raw.done[id] === true) done[id] = true;
-    return { done, muted: raw.muted === true };
+    const organs = {};
+    if (raw.organs && typeof raw.organs === 'object') for (const k of window.BODY3D.ORDER) if (raw.organs[k] === true) organs[k] = true;
+    return { done, organs, muted: raw.muted === true };
   }
   const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) { /* private mode: play on without saving */ } };
   let S = load();
@@ -97,6 +117,9 @@
     boop: () => tone(220, 0.16, 'triangle', 0.15),
     chime: () => { tone(660, 0.15); tone(880, 0.2, 'sine', 0.18, 0.12); tone(1320, 0.3, 'sine', 0.15, 0.24); },
     cheer: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 'triangle', 0.16, i * 0.12)),
+    heart1: () => { tone(70, 0.15, 'sine', 0.7); tone(58, 0.18, 'sine', 0.55, 0.22); },
+    breath: () => noise(0.9, 600, 0.45),
+    gulp: () => { tone(300, 0.08, 'sine', 0.3); tone(160, 0.14, 'sine', 0.3, 0.07); },
     heart: () => { for (let i = 0; i < 3; i++) { tone(70, 0.15, 'sine', 0.7, i * 0.75); tone(58, 0.18, 'sine', 0.55, i * 0.75 + 0.22); } },
     lungs: () => { noise(1.1, 700, 0.5); noise(1.1, 500, 0.4, 1.2); for (let i = 0; i < 8; i++) tone(1800 + Math.random() * 800, 0.02, 'square', 0.04, 0.2 + Math.random() * 2); },
   };
@@ -107,6 +130,7 @@
     short: h => `<path d="M140 98 Q138 32 200 32 Q262 32 260 98 Q246 60 200 58 Q154 60 140 98Z" fill="${h}"/>`,
     pony: h => `<ellipse cx="266" cy="74" rx="18" ry="34" fill="${h}" transform="rotate(25 266 74)"/><path d="M140 100 Q136 30 200 30 Q264 30 260 100 Q250 56 200 56 Q150 56 140 100Z" fill="${h}"/><circle cx="252" cy="54" r="8" fill="#ffd23c"/>`,
     puffs: h => `<circle cx="146" cy="48" r="26" fill="${h}"/><circle cx="254" cy="48" r="26" fill="${h}"/><path d="M142 96 Q140 36 200 36 Q260 36 258 96 Q246 62 200 60 Q154 62 142 96Z" fill="${h}"/>`,
+    long: h => `<path d="M140 100 Q136 30 200 30 Q264 30 260 100 L266 170 Q250 176 240 160 L244 104 Q232 62 200 60 Q168 62 156 104 L160 160 Q150 176 134 170Z" fill="${h}"/>`,
     curly: h => [[150, 66], [164, 46], [186, 36], [212, 36], [236, 46], [250, 66], [142, 90], [258, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="20" fill="${h}"/>`).join(''),
   };
   const mouthPath = { sad: 'M182 132 Q200 120 218 132', ok: 'M184 128 Q200 136 216 128', happy: 'M178 122 Q200 146 222 122' };
@@ -129,7 +153,8 @@
     s += limb('146,180 124,246 112,316', 26, sk) + limb('254,180 276,246 288,316', 26, sk);
     s += limb('146,180 136,214', 32, sh) + limb('254,180 264,214', 32, sh);
     s += `<circle cx="110" cy="328" r="16" fill="${sk}"/><circle cx="290" cy="328" r="16" fill="${sk}"/>`;
-    if (f.cast) s += limb('125,248 112,318', 34, '#fbfbfb') + `<circle cx="118" cy="268" r="3.5" fill="#ff7aa8"/><circle cx="114" cy="292" r="3.5" fill="#4fa3e0"/><path d="M120 280 l4 6 l-6 2" stroke="#3fb67a" stroke-width="2.5" fill="none"/>`;
+    if (f.cast && f.cast.shinR) s += limb('222,402 224,460', 36, '#fbfbfb') + `<circle cx="220" cy="420" r="3.5" fill="#e2574c"/><circle cx="226" cy="444" r="3.5" fill="#ffd23c"/><path d="M218 432 q4 -6 8 0" stroke="#3a8fd8" stroke-width="2.5" fill="none"/>`;
+    if (f.cast && f.cast.armL) s += limb('125,248 112,318', 34, '#fbfbfb') + `<circle cx="118" cy="268" r="3.5" fill="#ff7aa8"/><circle cx="114" cy="292" r="3.5" fill="#4fa3e0"/><path d="M120 280 l4 6 l-6 2" stroke="#3fb67a" stroke-width="2.5" fill="none"/>`;
     s += `<path d="M148 168 Q200 150 252 168 L258 302 Q200 314 142 302 Z" fill="${sh}"/>`;
     s += `<rect x="186" y="140" width="28" height="30" fill="${sk}"/>`;
     if (c.hurt === 'tummy' && f.sleep && !(f.out && f.out.tummy)) s += `<ellipse cx="210" cy="264" rx="34" ry="24" fill="#ffd9de" stroke="#f0a6b0" stroke-width="3"/>`;
@@ -146,11 +171,12 @@
     s += `<path d="${mouthPath[f.sleep ? 'ok' : mood]}" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
     // things the doctor did
     if (c.hurt === 'handR' && !(f.out && f.out.handR)) s += `<path d="M286 324 l9 8" stroke="#7a4a1c" stroke-width="${f.found ? 4 : 1.5}" stroke-linecap="round"/>`;
+    if (c.sting && !(f.out && f.out[c.sting])) { const [x, y] = Z[c.sting]; s += `<circle cx="${x}" cy="${y}" r="11" fill="#ff8a8a" opacity=".55"/><path d="M${x - 3} ${y - 3} l6 6" stroke="#222" stroke-width="${f.found ? 3.5 : 1.2}" stroke-linecap="round"/>`; }
     if (f.band) for (const z of Object.keys(f.band)) s += bandageAt(Z[z], z === 'tummy' ? 0 : -20);
     if (f.therm) s += `<g transform="translate(210 126) rotate(-20)"><rect x="0" y="-4" width="62" height="8" rx="4" fill="#fff" stroke="#9aa8bb" stroke-width="2"/><circle cx="62" cy="0" r="7" fill="#e2574c"/></g>`;
     if (f.spoon) s += `<g transform="translate(212 128) rotate(-15)"><rect x="18" y="-3" width="50" height="6" rx="3" fill="#c7cfdb"/><ellipse cx="12" cy="0" rx="14" ry="8" fill="#ff8f8f" stroke="#c7cfdb" stroke-width="3"/></g>`;
     if (f.steth) s += `<circle cx="200" cy="205" r="12" fill="#9ad0f5" stroke="${INK}" stroke-width="3"/><path d="M200 193 Q190 150 175 140" stroke="${INK}" stroke-width="3.5" fill="none"/><text x="226" y="200" font-size="22" font-weight="700" fill="#e2574c">${f.steth === 'heart' ? '♥ thump' : '〰 crackle'}</text>`;
-    if (c.hurt && !fixed && !f.sleep && Z[c.hurt] && !(c.hurt === 'armL' && f.cast)) s += ouch(Z[c.hurt]);
+    if (c.hurt && !fixed && !f.sleep && Z[c.hurt] && !(f.cast && f.cast[c.hurt])) s += ouch(Z[c.hurt]);
     if (fixed) s += `<text x="300" y="70" font-size="34">✨</text><text x="70" y="150" font-size="28">✨</text>`;
     return s;
   }
@@ -167,6 +193,7 @@
     s += `<path d="M146 180 L125 246 M254 180 L275 246" ${W} stroke-width="9"/><path d="M128 250 L117 316 M122 250 L106 314 M272 250 L283 316 M278 250 L294 314" ${W} stroke-width="6"/>`;
     s += `<path d="M182 322 L178 392 M218 322 L222 392" ${W} stroke-width="11"/><path d="M180 400 L178 462 M172 402 L170 460 M220 400 L222 462 M228 402 L230 460" ${W} stroke-width="6"/>`;
     s += [110, 290].map(x => `<circle cx="${x}" cy="328" r="10" ${W} stroke-width="4"/>`).join('') + [178, 222].map(x => `<circle cx="${x}" cy="396" r="9" fill="#eaf6ff"/>`).join('');
+    if (c.id === 'max') s += `<polyline points="216,424 227,429 217,434 228,439" stroke="#ff6b6b" stroke-width="4.5" fill="none" stroke-linejoin="round"/>`;
     if (c.id === 'mia') s += `<polyline points="113,276 123,281 114,286 124,291" stroke="#ff6b6b" stroke-width="4.5" fill="none" stroke-linejoin="round"/>`;
     if (c.id === 'ben') s += `<ellipse cx="210" cy="264" rx="34" ry="24" fill="#ff9fb0" opacity=".35"/><circle cx="212" cy="262" r="12" fill="#ffd23c" stroke="#fff" stroke-width="3"/>`;
     return s;
@@ -188,7 +215,7 @@
 
   function setupPull() {
     const st = step();
-    R.pull = st && kind(st.tool) === 'pull' ? { a: Z[st.zone].slice(), b: PULL_TO[st.zone], pos: Z[st.zone].slice(), drag: false, item: R.c.hurt === 'tummy' ? 'marble' : 'splinter' } : null;
+    R.pull = st && kind(st.tool) === 'pull' ? { a: Z[st.zone].slice(), b: PULL_TO[st.zone], pos: Z[st.zone].slice(), drag: false, item: R.c.hurt === 'tummy' ? 'marble' : R.c.sting ? 'stinger' : 'splinter' } : null;
   }
 
   function pickTool(t) {
@@ -218,7 +245,7 @@
     if (st.tool === 'tweezers') (f.out = f.out || {})[st.zone] = true;
     if (st.tool === 'soap') f.clean = 1;
     if (st.tool === 'bandage') (f.band = f.band || {})[st.zone] = true;
-    if (st.tool === 'cast') f.cast = true;
+    if (st.tool === 'cast') (f.cast = f.cast || {})[st.zone] = true;
     if (f.mood === 'sad') f.mood = 'ok';
     say(st.done); sfx.chime();
     Object.assign(R, { i: R.i + 1, tool: null, wrong: 0, idle: 0, hint: false, dwell: 0, scrub: 0, down: false, pull: null });
@@ -297,12 +324,14 @@
       s += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#3a8fd8" stroke-width="4" stroke-dasharray="4 10" stroke-linecap="round"/>`;
       s += `<ellipse cx="${b[0]}" cy="${b[1] + 8}" rx="30" ry="10" fill="#dfe6ef" stroke="#9aa8bb" stroke-width="3"/>`;
       s += item === 'marble' ? `<circle cx="${pos[0]}" cy="${pos[1]}" r="12" fill="#ffd23c" stroke="#e0a400" stroke-width="3"/><circle cx="${pos[0] - 4}" cy="${pos[1] - 4}" r="3" fill="#fff"/>`
-        : `<path d="M${pos[0] - 6} ${pos[1] - 6} l12 12" stroke="#7a4a1c" stroke-width="5" stroke-linecap="round"/>`;
+        : `<path d="M${pos[0] - 6} ${pos[1] - 6} l12 12" stroke="${item === 'stinger' ? '#222' : '#7a4a1c'}" stroke-width="${item === 'stinger' ? 4 : 5}" stroke-linecap="round"/>`;
     }
     if (t && kind(t) === 'scan' && R.ptr) {
       const [x, y] = R.ptr, r = 62;
       const inside = t === 'xray' ? skeleton(R.c)
-        : `<rect width="400" height="520" fill="#fffbe0" opacity=".45"/>` + (R.c.hurt === 'handR' ? `<path d="M280 318 l22 20" stroke="#7a4a1c" stroke-width="6" stroke-linecap="round"/>` : '');
+        : `<rect width="400" height="520" fill="#fffbe0" opacity=".45"/>` + (R.c.hurt === 'handR' ? `<path d="M280 318 l22 20" stroke="#7a4a1c" stroke-width="6" stroke-linecap="round"/>` : '')
+        + (R.c.sting ? `<path d="M${Z[R.c.sting][0] - 9} ${Z[R.c.sting][1] - 9} l18 18" stroke="#222" stroke-width="5" stroke-linecap="round"/>` : '')
+        + (R.c.id === 'noah' ? `<ellipse cx="200" cy="128" rx="22" ry="14" fill="#7a1f2a"/><circle cx="188" cy="132" r="6" fill="#e2574c"/><circle cx="212" cy="132" r="6" fill="#e2574c"/>` : '');
       s += `<defs><clipPath id="scan"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath></defs><g clip-path="url(#scan)">${inside}</g>`;
       s += `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${t === 'xray' ? '#9ad0f5' : INK}" stroke-width="7"/>`;
       if (t === 'lens') s += `<path d="M${x + 44} ${y + 44} l34 34" stroke="#c0773a" stroke-width="14" stroke-linecap="round"/>`;
@@ -314,14 +343,14 @@
   }
   function renderTray() {
     const st = step();
-    $('#tray').innerHTML = Object.keys(ICON).map(t => `<button class="tool${R.tool === t ? ' on' : ''}${R.hint && st && st.tool === t ? ' hint' : ''}" data-tool="${t}" aria-label="${TOOLS[t]}" title="${TOOLS[t]}">${icon(t)}</button>`).join('');
+    $('#tray').innerHTML = Object.keys(ICON).map(t => `<button class="tool${R.tool === t ? ' on' : ''}${R.hint && st && st.tool === t ? ' hint' : ''}" data-tool="${t}" aria-label="${TOOLS[t]}: ${DESC[t]}">${icon(t)}<span class="tip"><b>${TOOLS[t][0].toUpperCase() + TOOLS[t].slice(1)}</b>${DESC[t]}</span></button>`).join('');
   }
   function renderSteps() {
     $('#steps').innerHTML = R.c.steps.map((st, i) => i < R.i ? `<span class="st done">${icon(st.tool)}</span>` : `<span class="st${i === R.i ? ' now' : ''}">?</span>`).join('');
   }
 
   // ================= screens =================
-  function show(id) { for (const s of ['title', 'waiting', 'room']) $('#' + s).hidden = s !== id; if (id !== 'room') R.c = null; }
+  function show(id) { for (const s of ['title', 'waiting', 'room', 'explore']) $('#' + s).hidden = s !== id; if (id !== 'room') R.c = null; }
   function renderWaiting() {
     $('#patients').innerHTML = CASES.map(c => `<button class="pcard${S.done[c.id] ? ' done' : ''}" data-id="${c.id}">${avatar(c, S.done[c.id] ? 'happy' : 'sad')}<b>${c.name}</b><span>${c.tag}</span></button>`).join('');
   }
@@ -330,13 +359,15 @@
     const all = CASES.every(k => S.done[k.id]);
     $('#card-body').innerHTML = `<h2>All better! 🎉</h2>${avatar(c, 'happy', 'av')}<div class="sticker">⭐ ${c.name}'s sticker is in your Body Book</div>
       <div class="fact"><h3>Body fact: ${c.fact.t}</h3><span class="word">Big word: ${c.fact.w}</span><div>${c.fact.x}</div></div>
-      ${all ? '<p><b>Every patient is better. You\'re a super doctor! 🩺</b></p>' : ''}<button class="big" id="card-ok">Next patient</button>`;
+      ${all ? '<p><b>Every patient is better. You\'re a super doctor! 🩺</b></p>' : ''}<div class="card-btns"><button class="big blue" id="card-3d">🔬 See it in 3D</button><button class="big" id="card-ok">Next patient</button></div>`;
+    $('#card').dataset.organ = ORGAN_OF[c.id];
     $('#card').hidden = false;
   }
   function renderBook() {
     $('#book-list').innerHTML = CASES.map(c => S.done[c.id]
       ? `<div class="fact"><h3>${c.fact.t}</h3><span class="word">${c.fact.w}</span><div>${c.fact.x}</div></div>`
-      : `<div class="fact locked"><h3>? ${c.fact.t}</h3><div>Help ${c.name} to learn this fact.</div></div>`).join('');
+      : `<div class="fact locked"><h3>? ${c.fact.t}</h3><div>Help ${c.name} to learn this fact.</div></div>`).join('')
+      + `<div class="fact"><h3>🔬 Body Explorer games</h3><div>${window.BODY3D.ORDER.map(k => `${window.BODY3D.ORG[k].emoji} ${S.organs[k] ? '⭐' : '☆'}`).join(' &nbsp;')}</div></div>`;
     $('#book').hidden = false;
   }
   function confetti() {
@@ -349,7 +380,7 @@
 
   // ================= wiring =================
   const svgPt = e => { const p = pt.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(pt.getScreenCTM().inverse()); return [q.x, q.y]; };
-  pt.addEventListener('pointerdown', e => { pt.setPointerCapture && pt.setPointerCapture(e.pointerId); down(...svgPt(e)); });
+  pt.addEventListener('pointerdown', e => { try { pt.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ } down(...svgPt(e)); });
   pt.addEventListener('pointermove', e => move(...svgPt(e)));
   pt.addEventListener('pointerup', up);
   pt.addEventListener('pointercancel', up);
@@ -357,12 +388,14 @@
   $('#patients').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) startCase(b.dataset.id); });
   $('#play').addEventListener('click', () => { au(); sfx.pop(); waiting(); });
   $('#back').addEventListener('click', waiting);
-  $('#card').addEventListener('click', e => { if (e.target.id === 'card-ok') waiting(); });
+  $('#card').addEventListener('click', e => { if (e.target.id === 'card-ok') waiting(); if (e.target.id === 'card-3d') { $('#card').hidden = true; window.BODY3D.open($('#card').dataset.organ); } });
+  $('#explore-btn').addEventListener('click', () => window.BODY3D.open());
   $('#book-btn').addEventListener('click', renderBook);
   $('#book-close').addEventListener('click', () => ($('#book').hidden = true));
   $('#mute').addEventListener('click', () => { S.muted = !S.muted; save(); muteUI(); });
   $('#title-art').innerHTML = ['mia', 'leo', 'ana'].map(id => avatar(BY_ID[id], 'happy')).join('');
   muteUI();
+  window.BODY3D.init({ S: () => S, save, sfx, show, waiting });
   let lastT = 0;
   (function frame(t) { const dt = Math.min(0.1, (t - lastT) / 1000 || 0); lastT = t; tick(dt); requestAnimationFrame(frame); })(0);
 
@@ -373,9 +406,14 @@
     if (shot.startsWith('xray')) { startCase('mia'); pickTool('xray'); move(150, 255); }
     if (shot === 'pull') { startCase('ana'); R.f.found = true; R.f.mood = 'ok'; R.i = 1; pickTool('tweezers'); down(...Z.handR); move(318, 292); render(); renderSteps(); say(TIP.pull); }
     if (shot === 'operation') { startCase('ben'); Object.assign(R.f, { sleep: true, mood: 'ok' }); R.i = 2; pickTool('tweezers'); down(...Z.tummy); move(262, 222); render(); renderSteps(); }
-    if (shot === 'cast') { startCase('mia'); Object.assign(R.f, { cast: true, mood: 'ok' }); R.i = 2; render(); renderSteps(); say(BY_ID.mia.steps[1].done); }
+    if (shot === 'cast') { startCase('mia'); Object.assign(R.f, { cast: { armL: true }, mood: 'ok' }); R.i = 2; render(); renderSteps(); say(BY_ID.mia.steps[1].done); }
     if (shot.startsWith('card')) { S.done = { mia: true }; showCard(BY_ID.mia); }
     if (shot === 'icon') { show('none'); $('#mute').hidden = true; document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;display:grid;place-items:center;background:#dff3ee">${avatar(BY_ID.mia, 'happy').replace('<svg', '<svg style="width:92vmin;height:92vmin"')}<div style="position:fixed;right:6vmin;bottom:6vmin;width:30vmin;height:30vmin;background:#fff;border-radius:8vmin;display:grid;place-items:center;box-shadow:0 1vmin 0 #0002">${icon('steth', 'style="width:22vmin"')}</div></div>`); }
+    if (shot.startsWith('explore')) { const m = shot.match(/^explore-(\w+)$/); window.BODY3D.open(m && window.BODY3D.ORG[m[1]] ? m[1] : undefined); }
+    if (shot.startsWith('game-')) { const id = shot.slice(5); window.BODY3D.open(id); window.BODY3D.startGame(id); for (let i = 0; i < 30; i++) window.BODY3D.update(0.03); }
+    if (shot.startsWith('scan-')) { const c = BY_ID[shot.slice(5)]; startCase(c.id); pickTool(c.steps[0].tool); move(Z[c.steps[0].zone][0] + 18, Z[c.steps[0].zone][1] + 10); }
+    if (shot === 'maxcast') { startCase('max'); Object.assign(R.f, { cast: { shinR: true }, mood: 'ok' }); R.i = 2; render(); renderSteps(); say(BY_ID.max.steps[1].done); }
+    if (shot === 'tooltip') { startCase('mia'); say(BY_ID.mia.says); document.querySelectorAll('.tool')[2].classList.add('tipshow'); }
     if (shot === 'book') { S.done = { mia: true, leo: true, zoe: true }; waiting(); renderBook(); }
   }
 
