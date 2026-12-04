@@ -109,6 +109,7 @@
   ACH.push({ id: 'brown1', name: 'Nawalan ng Kuryente', desc: 'Get through a brownout', req: s => s.brownouts >= 1 });
   ACH.push({ id: 'bagyo1', name: 'Matibay', desc: 'Weather a typhoon', req: s => s.typhoons >= 1 });
   ACH.push({ id: 'bagyo5', name: 'Sanay na sa Bagyo', desc: 'Weather 5 typhoons', req: s => s.typhoons >= 5 });
+  ACH.push({ id: 'kilala6', name: 'Kilala ng Buong Barangay', desc: 'Make all 6 regulars your suki', req: s => REGULARS.every(r => (s.regs[r.id] || 0) >= REG_HEARTS) });
   ACH.push({ id: 'ending', name: 'Pambansang Tindahan', desc: 'Finish the game: earn ₱300T in Metro', req: s => s.ended });
   ACH.push({ id: 'box25', name: 'Paborito ni Tita', desc: 'Open 25 balikbayan boxes', req: s => s.boxes >= 25 });
   ACH.push({ id: 'pamasko1', name: 'Namamasko Po!', desc: 'Give pamasko to carolers (Pasko season)', req: s => s.pamasko >= 1 });
@@ -123,7 +124,7 @@
       upgrades: [], achievements: [], suki: 0, moves: 0, boxes: 0,
       debts: [], utangGiven: 0, utangRepaid: 0, utangRan: 0, tawadCount: 0, passengers: 0,
       playTime: 0, runTime: 0, buyAmount: 1, lastSave: Date.now(),
-      brownouts: 0, typhoons: 0, ended: false, weather: null, adBoostUntil: 0, pamasko: 0, simbang: 0,
+      brownouts: 0, typhoons: 0, ended: false, weather: null, adBoostUntil: 0, pamasko: 0, simbang: 0, regs: {}, words: [],
       settings: { pops: true, viz: true, volume: 0.6, muted: false, ambient: true },
     };
   }
@@ -140,6 +141,8 @@
       .slice(0, 5).map(d => ({ name: d.name.slice(0, 30), amount: +d.amount, back: +d.back, due: +d.due,
         when: typeof d.when === 'string' ? d.when.slice(0, 40) : '', stalls: Math.min(2, Math.max(0, Math.floor(+d.stalls) || 0)) }));
     s.ended = raw.ended === true;
+    if (raw.regs && typeof raw.regs === 'object') for (const r of REGULARS) { const h = Math.floor(Number(raw.regs[r.id])); if (h > 0) s.regs[r.id] = Math.min(REG_HEARTS, h); }
+    if (Array.isArray(raw.words)) s.words = raw.words.filter(w => WORD_BY_KEY[w]);
     s.simbang = Math.min(SIMBANG_NIGHTS, Math.floor(s.simbang));
     const ab = Number(raw.adBoostUntil); if (isFinite(ab) && ab > 0) s.adBoostUntil = Math.min(ab, Date.now() + AD_BOOST_MS);
     const wr = raw.weather;
@@ -419,7 +422,7 @@
     for (const b of [buffs.prod, buffs.click]) if (buffOn(b)) bh += `<span class="buff">${b.name} · ${Math.ceil((b.until - Date.now()) / 1000)}s</span>`;
     if (bw.innerHTML !== bh) bw.innerHTML = bh;
 
-    if (force || $('#tab-listahan').classList.contains('active')) renderListahan();
+    if (force || $('#tab-listahan').classList.contains('active')) { renderListahan(); renderRegulars(); }
     const lb = $('#utang-badge'); lb.hidden = S.debts.length === 0; lb.textContent = S.debts.length;
 
     if (force || $('#tab-stats').classList.contains('active')) {
@@ -658,6 +661,7 @@
     const canUtang = S.debts.length < 5 && amt >= 20;
     // roughly one request in three is utang (never two in a row); the rest are tawad
     if (PASKO && Math.random() < 0.3) { startCarolers(); return; }
+    if (Math.random() < 0.25) { startRegular(); return; }
     if (canUtang && (tawadStreak >= 2 || (tawadStreak >= 1 && Math.random() < 0.25))) { tawadStreak = 0; startUtang(amt); }
     else { tawadStreak++; startTawad(); }
   }
@@ -692,6 +696,7 @@
   function startUtang(amount) {
     const name = pick(NAMES), back = amount * (1 + C.interest);
     ev = { cust: spawnCustomer({ said: 'Pautang po?', hold: true, force: true }) };
+    newWord('utang');
     const [when, wMin, wMax] = pick(WHEN);
     showEvent(name, `“Pautang muna po ng ${P(amount)}. Babayaran ko ${when}!”`,
       `Pays back ${P(back)} · ${pct(C.repay)} chance they pay on time`, [
@@ -711,7 +716,7 @@
     const gift = Math.max(10, C.nps * 15);
     ev = { cust: spawnCustomer({ said: '🎶 Namamasko po!', hold: true, force: true, kid: true }) };
     spawnCustomer({ said: '🎵', force: true, kid: true }); spawnCustomer({ said: 'Pamasko po!', force: true, kid: true });
-    sfx.carol();
+    sfx.carol(); newWord('pamasko');
     showEvent('Mga Namamasko', '“🎶 Namamasko po! Maligayang Pasko sa inyong tindahan!”',
       'Kids are caroling with tansan tambourines. Give them pamasko for a blessing.', [
         { label: 'Bigyan ng pamasko', note: `${P(gift)} · blessing: income ×3 for 45s`, cls: 'go', fn: () => {
@@ -730,6 +735,7 @@
     const name = pick(NAMES), X = Math.max(25, C.nps * 30, clickValue() * 15);
     const pMid = 0.8 + C.haggle, pHard = 0.6 + C.haggle;
     ev = { cust: spawnCustomer({ said: 'Tawad naman po!', hold: true, force: true }) };
+    newWord('tawad');
     const outcome = (chance, frac) => {
       S.tawadCount++;
       if (Math.random() < chance) { const g = X * frac; earn(g); toast(`<b>Benta!</b> ${name} paid ${P(g)}`); return 'Sige na nga!'; }
@@ -742,6 +748,78 @@
     ]);
     ev.timer = setTimeout(() => endEvent('Ang tagal naman…'), CARD_SECONDS * 1000);
   }
+
+  // ================= regulars: named customers you get to know =================
+  // Serve a regular REG_HEARTS times and they become your suki: +1 suki (+5% income, forever).
+  const REG_HEARTS = 5;
+  const REGULARS = [
+    { id: 'nena', name: 'Aling Nena', emoji: '👵🏽', order: 'Isang pandesal at kape po, iha!', bio: 'Buys breakfast every morning before going to the palengke.' },
+    { id: 'tonyo', name: 'Mang Tonyo', emoji: '👨🏽‍🔧', order: 'Pabili ng tatlong itlog at isang sardinas.', bio: 'Tricycle driver. Eats lunch on his trike between trips.' },
+    { id: 'cora', name: 'Lola Cora', emoji: '👵🏻', order: 'Apo, pabili ng Vicks at isang kendi.', bio: 'Always buys an extra candy for whichever kid is nearby.' },
+    { id: 'jun', name: 'Kuya Jun', emoji: '🏀', order: 'Pa-load po, tsaka isang malamig na softdrinks!', bio: 'Plays basketball at the corner court every afternoon.' },
+    { id: 'joy', name: 'Ate Joy', emoji: '🎧', order: 'Isang shampoo sachet at sabon po, Ate!', bio: 'Call-center agent. Comes home at sunrise.' },
+    { id: 'junjun', name: 'Junjun', emoji: '👦🏽', order: 'Pabili po ng tsitsirya! Tig-piso po?', bio: 'Grade 2. Counts his coins very, very carefully.' },
+  ];
+  const hearts = h => '♥'.repeat(h) + '♡'.repeat(REG_HEARTS - h);
+  function startRegular() {
+    const r = pick(REGULARS), h = S.regs[r.id] || 0, pay = Math.max(15, C.nps * 20);
+    ev = { cust: spawnCustomer({ said: r.order.split('!')[0].slice(0, 24) + '…', hold: true, force: true, kid: r.id === 'junjun' }) };
+    newWord('suki');
+    showEvent(`${r.emoji} ${r.name} · ${h >= REG_HEARTS ? 'Suki mo na ✓' : hearts(h)}`, `“${r.order}”`,
+      h >= REG_HEARTS ? 'Your suki is back! Serve them for a bigger tip.' : `One of your regulars. Serve them ${REG_HEARTS - h} more time${REG_HEARTS - h > 1 ? 's' : ''} to make them your suki.`, [
+        { label: 'Heto po!', note: `serve · +${P(h >= REG_HEARTS ? pay * 2 : pay)}`, cls: 'go', fn: () => {
+          earn(h >= REG_HEARTS ? pay * 2 : pay); sfx.coins();
+          if (h < REG_HEARTS) {
+            S.regs[r.id] = h + 1;
+            if (h + 1 === REG_HEARTS) { S.suki++; recalc(); sfx.fanfare(); toast(`<b>${r.name} is now your suki!</b> +1 suki: +${SUKI_BONUS * 100}% income, forever.`); }
+          }
+          return h + 1 >= REG_HEARTS ? 'Salamat, suki! 💛' : 'Salamat po!';
+        } },
+        { label: 'Ubos na po', note: 'sold out', fn: () => 'Ay, sige, bukas na lang.' },
+      ]);
+    ev.timer = setTimeout(() => endEvent('Babalik na lang ako.'), CARD_SECONDS * 1000);
+    return true;
+  }
+  function renderRegulars() {
+    $('#regulars').innerHTML = REGULARS.map(r => {
+      const h = S.regs[r.id] || 0;
+      return h ? `<div class="reg${h >= REG_HEARTS ? ' suki' : ''}"><span class="re">${r.emoji}</span><div><b>${r.name}</b> <span class="hearts">${h >= REG_HEARTS ? 'Suki ✓' : hearts(h)}</span><em>${r.bio}</em></div></div>`
+        : `<div class="reg unknown"><span class="re">❔</span><div><b>Not met yet</b><em>Keep your store open: they'll drop by.</em></div></div>`;
+    }).join('');
+  }
+
+  // ================= Tagalog glossary =================
+  const WORDS = [
+    ['sari-sari', 'all sorts; a sari-sari store is a small neighbourhood shop that sells a bit of everything'],
+    ['tindahan', 'store, shop'], ['tindera', 'the woman who runs a store'], ['pabili po', '"May I buy, please?" What customers call out at a sari-sari store'],
+    ['po', 'a word added to be polite, especially to older people'], ['salamat', 'thank you'], ['sige', 'okay, go ahead'],
+    ['suki', 'a loyal, regular customer'], ['tingi', 'buying in small amounts, like one sachet or one cigarette-sized pack'], ['tig-piso', 'one peso each'],
+    ['sukli', 'change (money you give back)'], ['utang', 'a debt; buying now and paying later'], ['listahan', 'the list where the store writes down who owes what'],
+    ['tawad', 'haggling; asking for a discount'], ['pakyaw', 'buying everything in one go, in bulk'], ['ubos', 'sold out, all gone'],
+    ['pautang', '"Can I borrow / buy on credit?"'], ['sweldo', 'salary, payday'], ['padala', 'money sent home by family working abroad'],
+    ['balikbayan box', 'a big box of gifts sent home by Filipinos abroad'], ['barrio', 'a small village'], ['barangay', 'the smallest neighbourhood district'],
+    ['bayan', 'town'], ['bagong bayan', 'new town'], ['lungsod', 'city'], ['bagyo', 'typhoon'], ['baha', 'flood'],
+    ['brownout', 'a power cut (Filipino English)'], ['pandesal', 'small, soft bread rolls eaten for breakfast'], ['carinderia', 'a small eatery with cooked food on display'],
+    ['palengke', 'the wet market'], ['jeepney', 'a colourful shared minibus, the classic Filipino ride'], ['tricycle', 'a motorbike with a sidecar, used as a taxi'],
+    ['tsitsirya', 'snacks like chips'], ['diskarte', 'street smarts, resourcefulness'], ['sipag at tiyaga', 'hard work and patience'],
+    ['bayanihan', 'the community helping each other'], ['pasko', 'Christmas'], ['pamasko', 'a small Christmas gift, often money for carolers'],
+    ['namamasko po', 'what carolers say: "We\'re asking for a Christmas gift, please"'], ['simbang gabi', 'the nine dawn Masses before Christmas'],
+    ['aling / mang', 'polite titles for an older woman / man'], ['ate / kuya', 'big sister / big brother, also used for any older young person'], ['lola', 'grandmother'],
+    ['iha / apo', 'what older people call a young girl / a grandchild'],
+  ];
+  const WORD_BY_KEY = Object.fromEntries(WORDS.map(([w]) => [w, true]));
+  // the first time a word comes up in an event, explain it once
+  function newWord(w) {
+    if (S.words.includes(w)) return;
+    S.words.push(w);
+    const m = WORDS.find(x => x[0] === w);
+    if (m) setTimeout(() => toast(`📖 <b>${m[0]}</b>: ${m[1]}`), 900);
+  }
+  function showWords() {
+    const list = WORDS.slice().sort((a, b) => a[0].localeCompare(b[0])).map(([w, m]) => `<dt>${w}</dt><dd>${m}</dd>`).join('');
+    modal('📖 Tagalog words in the game', `<dl class="glossary">${list}</dl>`, [{ label: 'Salamat!', cls: 'go' }]);
+  }
+  $('#words-btn').addEventListener('click', showWords);
 
   function checkDebts(now) {
     for (let i = S.debts.length - 1; i >= 0; i--) {
@@ -1080,13 +1158,13 @@
     if (Math.random() < town().typhoon) startTyphoon(now); else startBrownout(now);
   }
   function startBrownout(now) {
-    W.kind = 'brownout'; W.phase = 'out'; W.until = now + 45000;
+    W.kind = 'brownout'; W.phase = 'out'; W.until = now + 45000; newWord('brownout');
     sfx.powerDown();
     toast(C.genset ? '<b>Brownout!</b> Buti na lang may generator ka.' : '<b>Brownout!</b> Nawalan ng kuryente. Income ×0.5, but candles sell by hand ×3.');
     updateUI(true);
   }
   function startTyphoon(now) {
-    W.kind = 'typhoon'; W.phase = 'signal'; W.until = now + 20000; W.phaseStart = now; W.floodToast = false;
+    W.kind = 'typhoon'; W.phase = 'signal'; W.until = now + 20000; W.phaseStart = now; W.floodToast = false; newWord('bagyo');
     toast('<b>Storm Signal No. 2!</b> Everyone is stocking up. Income ×2.');
     updateUI(true);
   }

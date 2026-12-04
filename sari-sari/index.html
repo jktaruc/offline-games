@@ -39,7 +39,7 @@
     <aside id="panel">
       <header id="title">
         <h1>Sari-Sari <span>Empire</span></h1>
-        <div class="chips"><span id="town-chip"></span><span id="suki-chip" hidden></span></div>
+        <div class="chips"><span id="town-chip"></span><span id="suki-chip" hidden></span><button id="words-btn" title="Tagalog words in the game" aria-label="Tagalog words in the game">📖</button></div>
       </header>
       <nav id="tabs" role="tablist">
         <button class="tab-btn active" data-tab="biz">Negosyo</button>
@@ -91,6 +91,11 @@
           <p class="muted small">Customers sometimes ask for credit. Give it and they pay you back more later… if they don't hide from you.</p>
           <div id="utang-list"></div>
           <p class="muted small" id="utang-stats"></p>
+        </div>
+        <div class="card">
+          <h2>Mga Kilala <span class="muted">· your regulars</span></h2>
+          <p class="muted small">Six neighbours drop by now and then. Serve each one 5 times and they become your <b>suki</b> (+1 suki, +5% income, forever).</p>
+          <div id="regulars"></div>
         </div>
       </div>
 

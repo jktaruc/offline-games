@@ -19,7 +19,20 @@
     { name: 'Lamp', emoji: '💡', need: 10, r: 0, make: () => grp(cyl(0.08, 0.1, 2.4, 0x444444), cyl(0.3, 0.2, 0.4, 0xfff3a0, 2.55), cyl(0.38, 0.38, 0.08, 0x444444, 2.8)), glow: true },
     { name: 'Balloons', emoji: '🎈', need: 14, r: 0, make: () => grp(...[[0xff5a5a, -0.4, 2.6], [0x5ab0ff, 0.35, 2.9], [0xffd23f, 0, 3.3]].map(([c, x, y]) => { const b = ball(0.38, c, y); b.position.x = x; b.scale.y = 1.2; const s = box(0.02, y - 0.4, 0.02, 0xffffff, (y - 0.4) / 2); s.position.x = x / 2; return grp(s, b); }), box(0.4, 0.3, 0.4, 0xb07a48)), bob: true },
     { name: 'Tent', emoji: '⛺', need: 19, r: 1.2, make: () => { const t = new THREE.Mesh(new THREE.ConeGeometry(1.6, 2.2, 4), mat(0xff8a4c)); t.position.y = 1.1; t.rotation.y = Math.PI / 4; const d = box(0.7, 1, 0.05, 0x7a3a1a, 0.5); d.position.z = 1.05; return grp(t, d); } },
+    // added later: keep new kinds at the END so saved [kind, x, z, turn] entries keep their meaning
     { name: 'Sandcastle', emoji: '🏰', need: 24, r: 1.1, make: () => grp(box(2, 0.9, 2, 0xf0d890), ...[[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].map(([x, z]) => { const t = cyl(0.32, 0.36, 1.5, 0xe8cc80); t.position.set(x, 0.75, z); return t; }), cyl(0.5, 0.6, 1.6, 0xf0d890, 1.3), box(0.04, 0.4, 0.3, 0xe2574c, 2.4)) },
+    { name: 'Swing', emoji: '🎠', need: 2, r: 0, make: () => { const legs = [-1.1, 1.1].flatMap(x => [-0.5, 0.5].map(z => { const l = cyl(0.07, 0.07, 2.4, 0xe2574c); l.position.set(x, 1.15, z * 0.9); l.rotation.x = z * 0.4; return l; }));
+      const top = cyl(0.08, 0.08, 2.4, 0xe2574c, 2.3); top.rotation.z = Math.PI / 2; const seat = box(0.6, 0.08, 0.3, 0x3f7fd0, -1.7);
+      const ropes = [-0.25, 0.25].map(x => { const r = box(0.03, 1.7, 0.03, 0xdddddd, -0.85); r.position.x = x; return r; }); const sw = grp(seat, ...ropes); sw.position.y = 2.3;   // pivots at the top bar
+      const g = grp(...legs, top, sw); g.userData.seat = sw; return g; }, swing: true },
+    { name: 'Doghouse', emoji: '🐶', need: 8, r: 0.8, make: () => { const roof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.8, 4), mat(0xe2574c)); roof.position.y = 1.5; roof.rotation.y = Math.PI / 4;
+      const door = box(0.45, 0.6, 0.05, 0x3a2a1a, 0.3); door.position.z = 0.61; const bowl = cyl(0.2, 0.15, 0.1, 0x3f7fd0, 0.05); bowl.position.set(0.7, 0, 0.9); return grp(box(1.2, 1.1, 1.2, 0xd9b26a), roof, door, bowl); } },
+    { name: 'Slide', emoji: '🛝', need: 12, r: 0.9, make: () => { const tower = box(0.9, 0.12, 0.9, 0xffc93c, 1.8); const posts = [-0.4, 0.4].flatMap(x => [-0.4, 0.4].map(z => { const p = box(0.1, 1.8, 0.1, 0x3f7fd0, 0.9); p.position.set(x, 0.9, z); return p; }));
+      const slide = box(0.7, 0.08, 2.6, 0xe2574c); slide.position.set(0, 1, 1.45); slide.rotation.x = 0.68; const ladder = box(0.6, 1.9, 0.08, 0x3f7fd0, 0.95); ladder.position.z = -0.6; ladder.rotation.x = -0.2; return grp(tower, ...posts, slide, ladder); } },
+    { name: 'Windmill', emoji: '🌬️', need: 28, r: 0.7, make: () => { const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.8, 3.2, 8), mat(0xfff7e8)); tower.position.y = 1.6;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.7, 8), mat(0xe2574c)); cap.position.y = 3.55;
+      const blades = grp(...[0, 1, 2, 3].map(i => { const b = box(0.25, 1.4, 0.04, 0xfff7e8, 0.7); const g = grp(b); g.rotation.z = i * Math.PI / 2; return g; })); blades.position.set(0, 3, 0.5);
+      const g = grp(tower, cap, blades); g.userData.blades = blades; return g; }, spin: true },
   ];
 
   let A = null, on = false, sel = 0, turn = 0, ghost = null, ghostOk = false;
@@ -50,7 +63,7 @@
     S().deco = sanitize(S().deco);
     for (const [k, x, z, r] of S().deco) addPlaced(k, x, z, r);
     const bar = $('#build-items');
-    bar.innerHTML = KINDS.map((d, i) => `<button data-k="${i}" aria-label="${d.name}"><span>${d.emoji}</span><small>${d.name}</small></button>`).join('');
+    bar.innerHTML = KINDS.map((d, i) => [d, i]).sort((a, b) => a[0].need - b[0].need).map(([d, i]) => `<button data-k="${i}" aria-label="${d.name}"><span>${d.emoji}</span><small>${d.name}</small></button>`).join('');
     bar.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { A.audio(); pick(+b.dataset.k); }));
     $('#build-btn').addEventListener('click', () => { A.audio(); toggle(); });
     $('#b-place').addEventListener('click', () => { A.audio(); place(); });
@@ -127,7 +140,13 @@
 
   let lastFound = -1;
   function update(t) {
-    for (const p of placed) if (KINDS[p.k].bob) p.g.position.y = A.floorAt(p.x, p.z) + Math.sin(t * 1.5 + p.ph) * 0.12;
+    for (const p of placed) {
+      const K = KINDS[p.k];
+      if (K.bob) p.g.position.y = A.floorAt(p.x, p.z) + Math.sin(t * 1.5 + p.ph) * 0.12;
+      if (K.spin) p.g.userData.blades.rotation.z = t * 1.2 + p.ph;
+      if (K.swing) p.g.userData.seat.rotation.x = Math.sin(t * 2 + p.ph) * 0.35;
+      if (K.glow) p.g.traverse(o => { if (o.isMesh && o.material.emissive && o.material.emissive.getHex() === 0xffc93c) o.material.emissiveIntensity = 0.5 + A.night() * 1.5; });
+    }
     // tell the player when a new decoration unlocks
     const f = found();
     if (lastFound >= 0 && f > lastFound) { const k = KINDS.findIndex(d => d.need > lastFound && d.need <= f); if (k > 0) setTimeout(() => A.toast(`🔨 New decoration unlocked: ${KINDS[k].emoji} ${KINDS[k].name}!`), 2700); if (on) refreshBar(); }

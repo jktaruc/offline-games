@@ -13,7 +13,7 @@
     high: { name: 'Extra smooth', smooth: true, round: true, shadows: 2048, maxDpr: 2, tone: true },
   };
   const defaultGfx = () => ({ q: matchMedia('(pointer: coarse)').matches ? 'med' : 'high', res: 1, auto: true });
-  function freshSave() { return { v: 1, got: {}, x: 0, z: 14, ry: Math.PI, muted: false, q: {}, qgot: {}, carry: null, active: null, gfx: defaultGfx(), deco: [] }; }
+  function freshSave() { return { v: 1, got: {}, x: 0, z: 14, ry: Math.PI, muted: false, q: {}, qgot: {}, carry: null, active: null, gfx: defaultGfx(), deco: [], dayNight: true, tod: 0.2 }; }
   function load() {
     try {
       const raw = JSON.parse(localStorage.getItem(SAVE_KEY)), s = freshSave();
@@ -23,6 +23,8 @@
       if (isFinite(raw.ry)) s.ry = Number(raw.ry);
       s.muted = raw.muted === true;
       s.deco = raw.deco;   // BUILD.init cleans it
+      s.dayNight = raw.dayNight !== false;
+      if (isFinite(raw.tod)) s.tod = ((Number(raw.tod) % 1) + 1) % 1;
       if (raw.gfx && typeof raw.gfx === 'object') {
         if (GFX[raw.gfx.q]) s.gfx.q = raw.gfx.q;
         if (isFinite(raw.gfx.res)) s.gfx.res = Math.max(0.5, Math.min(1, Math.round(Number(raw.gfx.res) * 10) / 10));
@@ -41,12 +43,62 @@
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xbfe9ff); scene.fog = new THREE.Fog(0xbfe9ff, 90, 260);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 600);
-  scene.add(new THREE.HemisphereLight(0xdff4ff, 0x6a8a4a, 1.1));
+  const hemi = new THREE.HemisphereLight(0xdff4ff, 0x6a8a4a, 1.1); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff2d6, 1.6);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 140 });
   sun.shadow.bias = -0.0006; scene.add(sun, sun.target);
   const world = W.build(scene);
+
+  // ================= day and night =================
+  // One day lasts DAY_LEN seconds. Nights are gentle (still easy to see), with stars, fireflies and glowing windows.
+  const DAY_LEN = 480;
+  const DN = { night: 0, dusk: 0, wasNight: false };
+  const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const C3 = h => new THREE.Color(h);
+  const SKY = { day: C3(0xbfe9ff), dusk: C3(0xffb08a), night: C3(0x23356b) };
+  const winMats = []; scene.traverse(o => { if (o.material && o.material.emissive && o.material.emissive.getHex() === 0x332a00) winMats.push(o.material); });
+  const stars = (() => {
+    const n = 500, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, e = 0.12 + Math.random() * 1.3, r = 420; pos.set([Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r], i * 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+    m.renderOrder = -1; scene.add(m); return m;
+  })();
+  const flies = (() => {   // fireflies in the meadow, forest and around the pond
+    const n = 90, pos = new Float32Array(n * 3), base = [];
+    for (let i = 0; i < n; i++) {
+      const area = [[55, 12, 22], [-50, -30, 26], [W.POND.x, W.POND.z, 16]][i % 3], a = Math.random() * Math.PI * 2, r = Math.random() * area[2];
+      const x = area[0] + Math.cos(a) * r, z = area[1] + Math.sin(a) * r; base.push([x, Math.max(0, W.height(x, z)) + 0.6 + Math.random() * 1.6, z, Math.random() * 6]);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff27a, size: 0.32, transparent: true, opacity: 0, depthWrite: false }));
+    m.userData.base = base; scene.add(m); return m;
+  })();
+  function dayNight(t, dt) {
+    if (S.dayNight && started && !paused) S.tod = (S.tod + dt / DAY_LEN) % 1;
+    const d = S.dayNight ? S.tod : 0.25;
+    // day 0–0.62 · dusk · night 0.72–0.9 · dawn · day
+    const n = smoothstep(0.62, 0.72, d) * (1 - smoothstep(0.9, 0.98, d));
+    const dusk = Math.max(0, 1 - Math.abs(d - 0.66) / 0.06, 1 - Math.abs(d - 0.94) / 0.05) * 0.8;
+    DN.night = n; DN.dusk = dusk;
+    const sky = SKY.day.clone().lerp(SKY.night, n).lerp(SKY.dusk, dusk * (1 - n * 0.5));
+    scene.background.copy(sky); scene.fog.color.copy(sky);
+    hemi.intensity = 1.1 - n * 0.5; hemi.color.setHex(0xdff4ff).lerp(C3(0x9fb4ff), n);
+    sun.intensity = 1.6 - n * 1.15; sun.color.setHex(0xfff2d6).lerp(C3(0xb8c8ff), n).lerp(C3(0xffb070), dusk * 0.6);
+    for (const m of winMats) m.emissive.setHex(0x332a00).lerp(C3(0xffc24a), n);
+    stars.material.opacity = n; stars.position.copy(camera.position); stars.visible = n > 0.01;
+    flies.visible = n > 0.05; flies.material.opacity = n;
+    if (flies.visible) {
+      const p = flies.geometry.attributes.position;
+      flies.userData.base.forEach(([x, y, z, ph], i) => p.setXYZ(i, x + Math.sin(t * 0.7 + ph) * 0.8, y + Math.sin(t * 1.3 + ph * 2) * 0.3, z + Math.cos(t * 0.6 + ph) * 0.8));
+      p.needsUpdate = true;
+    }
+    const isNight = n > 0.6;
+    if (isNight && !DN.wasNight && started) toast('🌙 Night time! Look for fireflies ✨');
+    if (!isNight && DN.wasNight && started) toast('🌅 Good morning!');
+    DN.wasNight = isNight;
+  }
 
   // ================= graphics settings =================
   function applyGfx() {
@@ -325,7 +377,7 @@
   function settingsUI() {
     document.querySelectorAll('#set-q button').forEach(b => b.classList.toggle('on', b.dataset.q === S.gfx.q));
     $('#set-res').value = Math.round(S.gfx.res * 100); $('#set-res-v').textContent = Math.round(S.gfx.res * 100) + '%';
-    $('#set-auto').checked = S.gfx.auto; $('#set-sound').checked = !S.muted;
+    $('#set-auto').checked = S.gfx.auto; $('#set-sound').checked = !S.muted; $('#set-daynight').checked = S.dayNight;
   }
   const openSettings = on => { $('#settings').hidden = !on; if (on) settingsUI(); };
   $('#set-btn').addEventListener('click', () => { audio(); openSettings(true); });
@@ -335,6 +387,7 @@
   $('#set-res').addEventListener('input', e => { S.gfx.res = Number(e.target.value) / 100; save(); applyGfx(); settingsUI(); });
   $('#set-auto').addEventListener('change', e => { S.gfx.auto = e.target.checked; save(); });
   $('#set-sound').addEventListener('change', e => { S.muted = !e.target.checked; save(); hud(); });
+  $('#set-daynight').addEventListener('change', e => { S.dayNight = e.target.checked; save(); });
   $('#book-close').addEventListener('click', () => toggleBook(false));
   $('#mute').addEventListener('click', () => { S.muted = !S.muted; save(); hud(); audio(); });
 
@@ -384,6 +437,7 @@
     for (const s of sparks) { s.t += dt; s.vy -= 12 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt; s.m.material.opacity = 1 - s.t / 0.9; }
     for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].t > 0.9) { scene.remove(sparks[i].m); sparks[i].m.material.dispose(); sparks.splice(i, 1); }
     world.update(t, dt);
+    dayNight(t, dt);
     if (!started) camCtl.yaw += dt * 0.08;   // slow orbit behind the title
     updateCamera(started ? dt : 1);
     drawMap();
@@ -401,14 +455,14 @@
     setPaused: v => { paused = v; if (v) { jumpQueued = false; joy.x = joy.y = 0; } }, time: () => clock.elapsedTime, started: () => started });
   const busy = () => paused || !$('#book').hidden || !$('#settings').hidden;
   const rideApi = { S: () => S, save, scene, floorAt, toast: h => toast(h), sfx, burst, audio, player: () => P, started: () => started, busy,
-    found: () => count('star') + count('shell') + QUESTS.doneCount() };
+    found: () => count('star') + count('shell') + QUESTS.doneCount(), night: () => DN.night };
   RIDES.init(rideApi); BUILD.init(rideApi);
   hud();
   updateCamera(1);
   requestAnimationFrame(frame);
 
   // test hooks (tools/qa.py loads qa.js with #qa)
-  window.G = { busy, GFX, applyGfx, autoCheck, settingsUI, perf, P, S: () => S, setS: s => { S = s; }, freshSave, load, save, step, items, collect, keys, joy, camCtl, floorAt, toggleBook, hud,
+  window.G = { DN, dayNight, DAY_LEN, busy, GFX, applyGfx, autoCheck, settingsUI, perf, P, S: () => S, setS: s => { S = s; }, freshSave, load, save, step, items, collect, keys, joy, camCtl, floorAt, toggleBook, hud,
     start: () => $('#play').click(), scene, camera, renderer, sfx, get started() { return started; } };
   // screenshot scenes for tools/qa.py --shots (#shot=name)
   const shot = (location.hash.match(/^#shot=(\w[\w-]*)/) || [])[1];
@@ -439,6 +493,8 @@
       for (const d of sp) S.deco.push(d); BUILD.reload();
       BUILD.toggle(true); BUILD.pick(4); for (let i = 0; i < 40; i++) { put(9.5 + (i % 8) * 0.5, 41 - Math.floor(i / 8) * 0.6, 0.1, Math.PI + 0.25, 0.42, 11); if (BUILD.spot().ok) break; } BUILD.update(0); $('#toast').hidden = true;
     }
+    if (shot === 'newdeco') { S.got = Object.fromEntries(items.map(i => [i.id, true])); S.q = { Pingo: 'done', Dot: 'done', Hoot: 'done', Ribbit: 'done', Shelly: 'done', Prickles: 'done' }; hud(); for (const d of [[8, 4, 40, 0.4], [9, 8, 43, 0], [10, 12, 41.5, -0.5], [11, 6.5, 46.5, 0]]) S.deco.push(d); BUILD.reload(); put(8, 34, 0, Math.PI + 0.05, 0.3, 12); }
+    if (shot === 'night') { S.tod = 0.8; S.dayNight = true; dayNight(0, 0); S.got = Object.fromEntries(items.map(i => [i.id, true])); hud(); for (const d of [[4, 9, 46, 0], [4, 12, 47, 0], [8, 7, 49, 0.5], [9, 12.5, 50, 0], [10, 10, 52.5, 0.3], [11, 14.5, 53, 0]]) S.deco.push(d); BUILD.reload(); put(9.5, 41.5, 0.1, Math.PI + 0.25, 0.36, 12); }
     if (shot === 'cover') { camCtl.yaw = P.ry + 2.0; camCtl.dist = 11; updateCamera(1); const st = document.createElement('style'); st.textContent = '#hud,#map,#jump,#ride,#quest{display:none!important}'; document.head.appendChild(st); }
     if (shot === 'book') { ['star0', 'star3', 'star6', 'shell1', 'shell2', 'shell5'].forEach(k => { S.got[k] = true; }); hud(); toggleBook(true); }
   }

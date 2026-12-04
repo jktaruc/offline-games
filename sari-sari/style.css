@@ -307,3 +307,18 @@ button.ghost { margin-top: 8px; background: var(--panel); border: 1px solid var(
 .parol svg { width: 100%; height: 100%; display: block; }
 @keyframes parolSway { 0%, 100% { transform: translate(-50%, -50%) rotate(-5deg); } 50% { transform: translate(-50%, -54%) rotate(5deg); } }
 .cover-mode .parol { display: none !important; }
+
+/* tagalog words button + glossary */
+#words-btn { font-size: 15px; line-height: 1; border: 0; border-radius: 99px; padding: 4px 8px; white-space: nowrap; background: #f2b63226; color: #8a5a00; cursor: pointer; }
+.glossary { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; text-align: left; max-height: 60vh; overflow-y: auto; }
+.glossary dt { font-weight: 800; }
+.glossary dd { margin: 0; color: #5a5048; }
+/* regulars */
+#regulars { display: grid; gap: 8px; }
+.reg { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: #fff8ec; }
+.reg .re { font-size: 28px; width: 36px; text-align: center; }
+.reg em { display: block; font-size: 12px; color: #7a6f62; font-style: normal; }
+.reg .hearts { color: #e2574c; font-size: 13px; letter-spacing: 1px; }
+.reg.suki { background: #fff1c4; }
+.reg.suki .hearts { color: #3f8f4f; font-weight: 800; letter-spacing: 0; }
+.reg.unknown { opacity: 0.6; }
