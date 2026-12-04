@@ -41,6 +41,13 @@
     </div>
   </div>
 
+  <!-- crayon texture: grainy holes + wobbly edges. Not display:none, which would switch the filter off. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="crayon" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="3" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -3 0 0 0 2.4" result="a"/>
+    <feComposite in="SourceGraphic" in2="a" operator="in" result="g"/>
+    <feDisplacementMap in="g" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+  </filter></svg>
   <script src="game.js"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {

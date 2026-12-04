@@ -6,6 +6,7 @@
 
   // Every shape is a colorable region except class="ln" (detail lines). Later shapes sit on top.
   const PICS = [
+    { id: 'blank', name: 'Blank page', free: true, svg: BG },
     { id: 'cat', name: 'Kitty', svg: BG + `<rect x="2" y="320" width="396" height="78"/>
       <path d="M270 280 C340 270 350 200 320 170 C310 160 300 175 310 185 C330 210 320 255 265 262 Z"/>
       <ellipse cx="200" cy="265" rx="85" ry="65"/><ellipse cx="165" cy="325" rx="24" ry="13"/><ellipse cx="235" cy="325" rx="24" ry="13"/>
@@ -106,9 +107,12 @@
   const COLORS = ['#ff4d4d', '#ff9a3c', '#ffd93b', '#a6e05a', '#3fb67a', '#2ec4b6', '#5abeeb', '#3a6fe0', '#8e5cd9', '#ff7eb6', '#ffd1e8', '#bfe6ff', '#d4f5c4', '#ffc8a2', '#a0673c', '#a8a8a8', '#333333'];
   const RAINBOW = 'rainbow', ERASER = '#ffffff';
 
-  const load = () => { try { return Object.assign({ fills: {}, done: {}, muted: false }, JSON.parse(localStorage.getItem(KEY))); } catch { return { fills: {}, done: {}, muted: false }; } };
-  let S = load(), pic = null, color = COLORS[0], undo = [];
+  const load = () => { try { return Object.assign({ fills: {}, strokes: {}, done: {}, muted: false }, JSON.parse(localStorage.getItem(KEY))); } catch { return { fills: {}, strokes: {}, done: {}, muted: false }; } };
+  let S = load(), pic = null, color = COLORS[0], undo = [], mode = 'fill';
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+  const NS = 'http://www.w3.org/2000/svg';
+  function strokeEl(st) { const el = document.createElementNS(NS, 'path'); el.setAttribute('d', st.d); el.style.stroke = st.c; return el; }
 
   // draws a picture into an <svg>, returns its regions in order
   function draw(svg, p) {
@@ -116,6 +120,9 @@
     const regs = [...svg.children].filter(el => !el.classList.contains('ln'));
     const fills = S.fills[p.id] || [];
     regs.forEach((el, i) => { el.classList.add('r'); el.dataset.i = i; if (fills[i]) el.style.fill = fills[i]; });
+    // crayon strokes sit on top of everything, roughened by the #crayon filter in index.html
+    const ink = document.createElementNS(NS, 'g'); ink.setAttribute('class', 'ink'); ink.setAttribute('filter', 'url(#crayon)'); svg.appendChild(ink);
+    (S.strokes[p.id] || []).forEach(st => ink.appendChild(strokeEl(st)));
     return regs;
   }
 
@@ -148,22 +155,29 @@
   function open(id) {
     pic = PICS.find(p => p.id === id); undo = [];
     $('#gallery').hidden = true; $('#paint').hidden = false; $('#pname').textContent = pic.name;
-    regs = draw($('#pic'), pic); S.fills[pic.id] = S.fills[pic.id] || [];
-    clearArm(false);
+    regs = draw($('#pic'), pic); S.fills[pic.id] = S.fills[pic.id] || []; S.strokes[pic.id] = S.strokes[pic.id] || [];
+    clearArm(false); if (pic.free) setMode('crayon');  // a blank page is for drawing
   }
   function fill(i, c) {
     const f = S.fills[pic.id], prev = f[i] || null, next = c === RAINBOW ? COLORS[Math.random() * 15 | 0] : c === ERASER ? null : c;
     if (prev === next) return;
     undo.push([i, prev]); setFill(i, next); blip(); clearArm(false);
-    if (!S.done[pic.id] && regs.every((_, k) => f[k])) { S.done[pic.id] = true; save(); celebrate(); }
+    if (!pic.free && !S.done[pic.id] && regs.every((_, k) => f[k])) { S.done[pic.id] = true; save(); celebrate(); }
   }
   function setFill(i, c) { S.fills[pic.id][i] = c; regs[i].style.fill = c || ''; save(); }
-  function doUndo() { const u = undo.pop(); if (u) setFill(...u); }
+  function doUndo() {
+    const u = undo.pop(), st = S.strokes[pic.id], ink = $('#pic .ink');
+    if (!u) return;
+    if (u[0] === 'ink') { st.pop(); ink.lastChild.remove(); }
+    else if (u[0] === 'unink') { st.splice(u[1], 0, u[2]); ink.insertBefore(strokeEl(u[2]), ink.children[u[1]] || null); }
+    else setFill(...u);
+    save();
+  }
   function clearArm(on) { $('#clear').classList.toggle('sure', on); $('#clear').textContent = on ? '✓?' : '🗑'; }
   // first tap arms the button, second tap wipes: no browser confirm dialog
   function doClear() {
     if (!$('#clear').classList.contains('sure')) return clearArm(true);
-    S.fills[pic.id] = []; delete S.done[pic.id]; undo = []; regs.forEach(r => r.style.fill = ''); save(); clearArm(false);
+    S.fills[pic.id] = []; S.strokes[pic.id] = []; $('#pic .ink').innerHTML = ''; delete S.done[pic.id]; undo = []; regs.forEach(r => r.style.fill = ''); save(); clearArm(false);
   }
   function celebrate() {
     $('#yay').hidden = false;
@@ -183,13 +197,52 @@
       if (!cls) b.style.background = c; if (cls === 'eraser') b.textContent = '🧽';
       b.onclick = () => pick(c); box.appendChild(b);
     };
+    for (const [m, icon, label] of [['fill', '🪣', 'Fill tool'], ['crayon', '🖍️', 'Crayon tool']]) {
+      const b = document.createElement('button'); b.className = 'sw tool'; b.dataset.m = m; b.textContent = icon; b.setAttribute('aria-label', label);
+      b.onclick = () => setMode(m); box.appendChild(b);
+    }
     COLORS.forEach((c, i) => add(c, 'Color ' + (i + 1)));
     add(RAINBOW, 'Surprise color', 'rainbow'); add(ERASER, 'Eraser', 'eraser');
-    pick(color);
+    pick(color); setMode(mode);
   }
-  function pick(c) { color = c; document.querySelectorAll('.sw').forEach(b => { const on = b.dataset.c === c; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); }
+  function pick(c) { color = c; document.querySelectorAll('.sw[data-c]').forEach(b => { const on = b.dataset.c === c; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); }
 
-  $('#pic').addEventListener('pointerdown', e => { const r = e.target.closest('.r'); if (r) fill(+r.dataset.i, color); });
+  function setMode(m) {
+    mode = m; document.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+    $('#pic').classList.toggle('drawing', m === 'crayon');
+  }
+
+  // ---- crayon: drag to draw; with the eraser picked, drag over strokes to rub them out ----
+  let cur = null;
+  const svgPt = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($('#pic').getScreenCTM().inverse()); return [Math.round(p.x), Math.round(p.y)]; };
+  function rub(e) {
+    const el = document.elementFromPoint(e.clientX, e.clientY), ink = $('#pic .ink');
+    if (!el || el.parentNode !== ink) return;
+    const i = [...ink.children].indexOf(el);
+    undo.push(['unink', i, S.strokes[pic.id].splice(i, 1)[0]]); el.remove(); save(); blip();
+  }
+  $('#pic').addEventListener('pointerdown', e => {
+    if (mode === 'fill') { const r = e.target.closest('.r'); if (r) fill(+r.dataset.i, color); return; }
+    try { $('#pic').setPointerCapture(e.pointerId); } catch {}
+    clearArm(false);
+    if (color === ERASER) { cur = 'rub'; $('#pic').classList.add('erasing'); return rub(e); }
+    const [x, y] = svgPt(e);
+    cur = { c: color === RAINBOW ? COLORS[Math.random() * 15 | 0] : color, d: `M${x} ${y} L${x} ${y}`, last: [x, y] };
+    cur.el = $('#pic .ink').appendChild(strokeEl(cur));
+  });
+  $('#pic').addEventListener('pointermove', e => {
+    if (!cur) return;
+    if (cur === 'rub') return rub(e);
+    const [x, y] = svgPt(e);
+    if (Math.hypot(x - cur.last[0], y - cur.last[1]) < 3) return;
+    cur.d += ` L${x} ${y}`; cur.last = [x, y]; cur.el.setAttribute('d', cur.d);
+  });
+  function endStroke() {
+    if (cur && cur !== 'rub') { S.strokes[pic.id].push({ c: cur.c, d: cur.d }); undo.push(['ink']); save(); blip(); }
+    cur = null; $('#pic').classList.remove('erasing');
+  }
+  $('#pic').addEventListener('pointerup', endStroke);
+  $('#pic').addEventListener('pointercancel', endStroke);
   $('#back').onclick = gallery;
   $('#undo').onclick = doUndo;
   $('#clear').onclick = doClear;
@@ -211,10 +264,17 @@
     if (shot === 'yay') { open('dino'); regs.forEach((_, i) => i && setFill(i, COLORS[(i * 5 + 3) % COLORS.length])); fill(0, COLORS[11]); }
     if (shot === 'icon') { open('butterfly'); regs.forEach((_, i) => setFill(i, ['#bfe6ff', '#a6e05a', '#ff7eb6', '#8e5cd9', '#ff7eb6', '#8e5cd9', '#ffd93b', '#ffd93b', '#ffd93b', '#ffd93b', '#ff9a3c', '#ff9a3c', '#3a6fe0', '#3a6fe0'][i]));
       document.body.innerHTML = `<svg class="art" viewBox="2 2 396 396" style="position:fixed;inset:0;width:100vw;height:100vh">${$('#pic').innerHTML}</svg>`; }
+    if (shot === 'draw') {
+      open('blank'); setFill(0, '#bfe6ff'); setMode('crayon');
+      const sts = [['#3fb67a', 'M10 330 Q100 300 200 330 T390 325'], ['#ffd93b', 'M300 80 L330 80 M315 60 L315 100 M300 65 L330 95 M330 65 L300 95'],
+        ['#ff4d4d', 'M120 250 Q90 200 130 180 Q170 170 160 230 Q190 170 230 190 Q260 220 200 270 Q160 300 120 250'], ['#8e5cd9', 'M60 120 Q90 60 130 120 T200 120 T270 120'],
+        ['#3a6fe0', 'M150 290 L150 330 M240 290 L240 330'], ['#ff7eb6', 'M40 380 L80 360 L120 385 L170 360 L220 385 L270 360 L320 385 L360 362']];
+      sts.forEach(([c, d]) => { S.strokes.blank.push({ c, d }); $('#pic .ink').appendChild(strokeEl({ c, d })); }); pick('#ff9a3c');
+    }
     localStorage.removeItem(KEY);
   }
 
   // test hooks for qa.js
-  window.G = { PICS, COLORS, RAINBOW, ERASER, open, fill, pick, gallery, load, S: () => S, setS: s => S = s, regs: () => regs };
+  window.G = { PICS, COLORS, RAINBOW, ERASER, open, fill, pick, setMode, gallery, load, S: () => S, setS: s => S = s, regs: () => regs };
   if (QA) { const s = document.createElement('script'); s.src = 'qa.js'; document.body.appendChild(s); }
 })();
