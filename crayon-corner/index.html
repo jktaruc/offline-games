@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Crayon Corner</title>
+  <link rel="stylesheet" href="style.css" />
+<link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Coloring" />
+  <meta name="theme-color" content="#ff6b6b" />
+</head>
+<body>
+  <section id="gallery" class="screen">
+    <h1>Crayon <span>Corner</span></h1>
+    <p class="sub">Pick a picture to color!</p>
+    <div id="cards"></div>
+  </section>
+
+  <section id="paint" class="screen" hidden>
+    <header class="bar">
+      <button id="back" class="icon" aria-label="Back to pictures">←</button>
+      <h2 id="pname"></h2>
+      <button id="undo" class="icon" aria-label="Undo">↶</button>
+      <button id="clear" class="icon" aria-label="Start again">🗑</button>
+      <button id="mute" class="icon" aria-label="Sound on or off">🔊</button>
+    </header>
+    <div id="board"><svg id="pic" viewBox="0 0 400 400" aria-label="Picture to color"></svg></div>
+    <div id="palette" role="radiogroup" aria-label="Colors"></div>
+  </section>
+
+  <div id="yay" hidden>
+    <div class="panel">
+      <div class="big-emoji">🎉</div>
+      <h2>Beautiful!</h2>
+      <p>You colored the whole picture.</p>
+      <button id="yay-keep" class="pill">Keep coloring</button>
+      <button id="yay-more" class="pill main">More pictures</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
+  const w = r.installing; if (!w || navigator.serviceWorker.controller) return;
+  w.addEventListener('statechange', () => { if (w.state !== 'activated') return;
+    const b = document.createElement('div'); b.textContent = '✓ Saved! This game now works without internet.';
+    b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 5000); });
+}).catch(() => {});
+</script>
+</body>
+</html>
