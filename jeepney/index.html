@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Jeepney Route Rush</title>
+  <link rel="stylesheet" href="style.css" />
+<link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Jeepney" />
+  <meta name="theme-color" content="#e2574c" />
+</head>
+<body>
+  <div id="game">
+    <canvas id="cv"></canvas>
+
+    <!-- driving HUD -->
+    <div id="hud" hidden>
+      <div class="hud-box">
+        <div class="lbl" id="h-day">Day 1</div>
+        <div class="bar"><i id="h-time"></i></div>
+      </div>
+      <div class="hud-box center">
+        <div id="h-earn">₱0</div>
+        <div class="lbl"><span id="h-blabel">boundary</span> <span id="h-bound">₱250</span></div>
+        <div class="bar gold"><i id="h-bprog"></i></div>
+      </div>
+      <div class="hud-box right">
+        <div id="h-pax">🧍 0/10</div>
+        <div id="h-rate">★★★★☆</div>
+      </div>
+    </div>
+    <div id="para" hidden>PARA PO! <span id="para-d"></span></div>
+
+    <!-- panels that pop up during a shift: change-making (right, by the jeep) and junction choice (left, toward the road ahead); stacked on phones -->
+    <div id="panels">
+    <div id="change" hidden>
+      <div class="ch-top"><b id="ch-name">Ate</b>: “Bayad po!” <span class="muted">Fare <b id="ch-fare">₱13</b> · paid <b id="ch-paid">₱20</b></span></div>
+      <div class="ch-mid">Sukli: <b id="ch-given">₱0</b></div>
+      <div id="ch-need" class="ch-need" hidden></div>
+      <div class="ch-coins">
+        <button data-c="1">₱1</button><button data-c="5">₱5</button><button data-c="10">₱10</button><button data-c="20">₱20</button><button data-c="50">₱50</button>
+      </div>
+      <div class="ch-actions"><button id="ch-reset">Ulitin</button><button id="ch-give" class="go">Ibigay ✓</button></div>
+      <div class="ch-timer"><i id="ch-timer"></i></div>
+    </div>
+    <div id="fork" hidden>
+      <div class="fk-title">Sangandaan! Saan tayo?</div>
+      <div class="fk-btns"><button id="fork-l"></button><button id="fork-r"></button></div>
+      <div class="fk-hint">Q / E keys · or do nothing to go straight</div>
+    </div>
+    </div>
+
+    <!-- .key badges show the keyboard shortcut on each button (only on computers with a mouse; see style.css) -->
+    <button id="gas" hidden aria-label="Hold to brake (preno)">PRENO<br><small>hold to brake</small><kbd class="key">Space</kbd></button>
+    <div id="go-hint" hidden>Tap or press any key to start · <b>Arangkada!</b></div>
+    <button id="horn" hidden aria-label="Busina (horn)">📢<small>BUSINA</small><kbd class="key">F</kbd></button>
+    <div id="lanes" hidden><button id="lane-up" aria-label="Curb lane (pick up)">▲<kbd class="key">W</kbd></button><button id="lane-down" aria-label="Outer lane (overtake)">▼<kbd class="key">S</kbd></button></div>
+    <button id="mute" aria-label="Mute">🔊</button>
+    <div id="toasts" aria-live="polite"></div>
+
+    <!-- garage (between shifts) -->
+    <div id="garage" class="screen">
+      <div class="panel">
+        <h1>Jeepney <span>Route Rush</span></h1>
+        <p class="tag">Pick up passengers, give the right sukli, stop when they say <b>“Para po!”</b>, and earn your <b>boundary</b>.</p>
+        <div class="stats"><div><b id="g-day">Day 1</b><span>next shift</span></div><div><b id="g-savings">₱0</b><span>savings</span></div><div><b id="g-best">₱0</b><span>best shift</span></div></div>
+        <div id="g-goals" class="goal goals"></div>
+        <div id="goal" class="goal"></div>
+        <h3>Ruta</h3>
+        <div id="routes"></div>
+        <label class="opt"><input type="checkbox" id="opt-easy" /> <span><b>Easy sukli</b>: show how much change you owe <span class="muted">· turn off for +50% tips</span></span></label>
+        <h3>Garage</h3>
+        <div id="upgrades"></div>
+        <h3>Ang jeep mo</h3>
+        <div class="custom">
+          <canvas id="preview"></canvas>
+          <div class="cust-row"><span>Pintura</span><div id="paints"></div></div>
+          <div class="cust-row"><span>Karatula</span><input id="sign-in" maxlength="12" placeholder="BAYAN" aria-label="Signboard text" /></div>
+          <div class="cust-row"><span>Palamuti</span><div id="decor"></div></div>
+        </div>
+        <label class="opt"><input type="checkbox" id="opt-music" /> <span><b>Music</b> while driving</span></label>
+        <button id="start" class="primary">Simulan ang biyahe</button>
+        <p class="help">The jeep drives itself. <b>Left hand</b>: hold <kbd>Space</kbd> to brake · <kbd>W</kbd><kbd>S</kbd> lanes · <kbd>F</kbd> busina · <kbd>Q</kbd>/<kbd>E</kbd> turn. <b>Right hand</b> on the mouse for coins. (<kbd>→</kbd> brake, <kbd>↑</kbd><kbd>↓</kbd>, <kbd>H</kbd>, coins <kbd>1</kbd>–<kbd>5</kbd> + <kbd>Enter</kbd> also work.)</p>
+      </div>
+    </div>
+
+    <!-- the ending -->
+    <div id="ending" class="screen" hidden>
+      <div class="panel end">
+        <div class="big-emoji">🚐🚐🚐🚐🚐</div>
+        <h2>May-ari ka na ng linya!</h2>
+        <p>From paying boundary every day to owning the whole route. Your drivers now pay <b>you</b>.</p>
+        <dl id="e-stats"></dl>
+        <p class="thanks">Salamat sa pagsakay! · Thanks for playing.</p>
+        <button id="e-close" class="primary">Keep driving</button>
+      </div>
+    </div>
+
+    <!-- end of shift -->
+    <div id="summary" class="screen" hidden>
+      <div class="panel">
+        <h2 id="s-title">Tapos na ang biyahe!</h2>
+        <dl id="s-rows"></dl>
+        <p id="s-msg"></p>
+        <button id="s-back" class="primary">Back to the garage</button>
+      </div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
+  const w = r.installing; if (!w || navigator.serviceWorker.controller) return;
+  w.addEventListener('statechange', () => { if (w.state !== 'activated') return;
+    const b = document.createElement('div'); b.textContent = '✓ Saved! This game now works without internet.';
+    b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 5000); });
+}).catch(() => {});
+</script>
+</body>
+</html>

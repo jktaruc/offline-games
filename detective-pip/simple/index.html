@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Detective Pip</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="home" class="ghost" title="Home">🏠</button>
+    <div id="case-no"></div>
+    <div class="hdr-right"><button id="voice" class="ghost" title="Read aloud on/off">🗣️</button><button id="sound" class="ghost" title="Music & sounds on/off">🔊</button></div>
+  </header>
+
+  <!-- TITLE -->
+  <section id="s-title" class="screen">
+    <div class="pip-big">🐶<span class="mag">🔍</span></div>
+    <h1>Detective Pip</h1>
+    <p class="sub">Solve silly mysteries and find sneaky animals!</p>
+    <div id="rank"></div>
+    <div class="modes">
+      <button id="play" class="big mode">🕵️ Mysteries</button>
+      <button id="find" class="big mode alt">🔎 Find It!</button>
+    </div>
+    <button id="book" class="book-btn">📖 Sticker Book</button>
+    <div class="how">
+      <div><b>1</b> 👆 Tap things to find clues</div>
+      <div><b>2</b> 📒 Look at your clues</div>
+      <div><b>3</b> 👉 Tap who did it!</div>
+    </div>
+    <a id="to3d" class="link" href="../index.html">✨ Play the 3D version</a>
+    <button id="reset" class="link">Start over</button>
+  </section>
+
+  <!-- CASE INTRO -->
+  <section id="s-intro" class="screen" hidden>
+    <h2 id="i-title"></h2>
+    <div class="crime-icon"><span id="i-item"></span><span class="q">❓</span></div>
+    <p id="i-text" class="story"></p>
+    <p class="small">The suspects:</p>
+    <div id="i-sus" class="row"></div>
+    <button id="go" class="big">🔍 Let's investigate!</button>
+  </section>
+
+  <!-- INVESTIGATE -->
+  <section id="s-play" class="screen" hidden>
+    <div id="scene-wrap"><div id="scene"></div></div>
+    <div id="pip"><span class="face">🐶</span><span id="pip-say"></span></div>
+    <div id="notebook"><span class="nb-label">📒</span><div id="clues"></div></div>
+    <div id="suspects"></div>
+    <div id="actions">
+      <button id="hint">💡 Help</button>
+    </div>
+  </section>
+
+  <!-- FIND IT -->
+  <section id="s-find" class="screen" hidden>
+    <div id="f-top">
+      <div id="f-wanted"><span class="wl">WANTED</span><div id="f-target"></div><div id="f-name"></div></div>
+      <div class="f-also"><span class="small">Also find:</span><div id="f-items"></div></div>
+    </div>
+    <div id="f-view"><div id="f-world"></div></div>
+    <div id="f-bar">
+      <button id="f-zout" title="Zoom out">➖</button>
+      <button id="f-zin" title="Zoom in">➕</button>
+      <button id="f-hint">💡 Help</button>
+    </div>
+  </section>
+
+  <!-- STICKER BOOK -->
+  <section id="s-book" class="screen" hidden>
+    <h2>📖 My Sticker Book</h2>
+    <div id="book-count"></div>
+    <div id="book-grid"></div>
+    <div class="book-sub">Cases solved</div>
+    <div id="book-recent"></div>
+  </section>
+
+  <!-- SOLVED -->
+  <section id="s-win" class="screen" hidden>
+    <h2>Case solved! 🎉</h2>
+    <div id="w-fig"></div>
+    <p id="w-text" class="story"></p>
+    <div id="w-stars"></div>
+    <div id="w-rank"></div>
+    <button id="next" class="big">Next case ➡</button>
+  </section>
+
+  <!-- POPUP -->
+  <div id="pop" hidden>
+    <div class="card">
+      <div id="pop-icon"></div>
+      <p id="pop-text"></p>
+      <button id="pop-ok" class="big">OK!</button>
+    </div>
+  </div>
+  <div id="f-toast" hidden></div>
+  <div id="confetti"></div>
+</div>
+<script src="music.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

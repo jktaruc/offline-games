@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Sunny Isle</title>
+  <link rel="stylesheet" href="style.css" />
+<link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Sunny Isle" />
+  <meta name="theme-color" content="#5abeeb" />
+</head>
+<body>
+  <canvas id="cv"></canvas>
+
+  <div id="hud" hidden>
+    <div class="counts"><span>⭐ <b id="c-star">0/10</b></span><span>🐚 <b id="c-shell">0/12</b></span><span>🐾 <b id="c-friend">0/6</b></span></div>
+    <button id="book-btn" aria-label="Collection book">📖</button>
+    <button id="build-btn" aria-label="Build and decorate">🔨</button>
+    <button id="mute" aria-label="Sound on or off">🔊</button>
+    <button id="set-btn" aria-label="Settings">⚙️</button>
+  </div>
+  <canvas id="map" width="120" height="120" hidden aria-label="Map of the island"></canvas>
+  <button id="jump" hidden aria-label="Jump">⤒<small>Jump</small></button>
+  <div id="joy" hidden><i></i></div>
+  <div id="toast" hidden></div>
+  <div id="quest" hidden></div>
+  <button id="talk" hidden>💬 Talk</button>
+  <button id="ride" hidden>🚲 Ride</button>
+  <div id="buildbar" hidden>
+    <div id="build-items"></div>
+    <div class="build-actions">
+      <button id="b-place" class="primary">✓ Place</button>
+      <button id="b-turn" aria-label="Turn">↻ Turn</button>
+      <button id="b-remove" aria-label="Take away">🗑 Take away</button>
+      <button id="b-done">Done <small id="b-count"></small></button>
+    </div>
+  </div>
+  <div id="dlg" hidden>
+    <div class="dlg-face" id="dlg-face">🐧</div>
+    <div class="dlg-body"><b id="dlg-name"></b><p id="dlg-text"></p><button id="dlg-ok" class="primary">OK!</button></div>
+  </div>
+
+  <div id="book" class="screen" hidden>
+    <div class="panel">
+      <h2>📖 My Collection</h2>
+      <p id="b-count" class="muted"></p>
+      <h3>Friends</h3>
+      <div id="b-friends" class="grid"></div>
+      <h3>Stars</h3>
+      <div id="b-stars" class="grid"></div>
+      <h3>Shells</h3>
+      <div id="b-shells" class="grid"></div>
+      <button id="book-close" class="primary">Back to the island</button>
+    </div>
+  </div>
+
+  <div id="settings" class="screen" hidden>
+    <div class="panel">
+      <h2>⚙️ Settings</h2>
+      <h3>Graphics</h3>
+      <div class="seg" id="set-q">
+        <button data-q="low">Simple<small>fastest, for older tablets</small></button>
+        <button data-q="med">Smooth<small>soft hills and colours</small></button>
+        <button data-q="high">Extra smooth<small>round trees, best look</small></button>
+      </div>
+      <h3>Resolution <span id="set-res-v" class="muted">100%</span></h3>
+      <input type="range" id="set-res" min="50" max="100" step="10" aria-label="Resolution" />
+      <p class="muted small">Lower is faster but a bit blurry.</p>
+      <label class="opt"><input type="checkbox" id="set-auto" /> Turn graphics down automatically if the game runs slowly</label>
+      <label class="opt"><input type="checkbox" id="set-sound" /> Sound</label>
+      <button id="set-close" class="primary">Done</button>
+    </div>
+  </div>
+
+  <div id="title" class="screen">
+    <div class="panel">
+      <h1>Sunny <span>Isle</span></h1>
+      <p>Explore a little island! Climb the hill, swim in the pond and help your animal friends, ride the 🚲 bike, ⛵ boat and 🚂 train, 🔨 decorate the island, and find all the hidden <b>⭐ stars</b> and <b>🐚 shells</b>.</p>
+      <button id="play" class="primary big">Let's go!</button>
+      <p><button id="title-set" class="link">⚙️ Settings</button></p>
+      <p class="help"><b>Move:</b> arrow keys or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <b>Jump:</b> <kbd>Space</kbd> · <b>Look around:</b> drag the mouse · <b>Talk:</b> <kbd>E</kbd> · <b>Ride:</b> <kbd>F</kbd><br>
+        On a tablet: drag on the left to walk, drag on the right to look, tap ⤒ to jump.</p>
+    </div>
+  </div>
+
+  <script src="lib/three.min.js"></script>
+  <script src="world.js"></script>
+  <script src="friends.js"></script>
+  <script src="quests.js"></script>
+  <script src="rides.js"></script>
+  <script src="build.js"></script>
+  <script src="game.js"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
+  const w = r.installing; if (!w || navigator.serviceWorker.controller) return;
+  w.addEventListener('statechange', () => { if (w.state !== 'activated') return;
+    const b = document.createElement('div'); b.textContent = '✓ Saved! This game now works without internet.';
+    b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 5000); });
+}).catch(() => {});
+</script>
+</body>
+</html>

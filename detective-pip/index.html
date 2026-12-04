@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Detective Pip 3D</title>
+  <style>
+    @font-face { font-family: "Fredoka"; src: url("fonts/fredoka.woff2") format("woff2"); font-weight: 300 700; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #f3e6d3; font-family: "Fredoka", ui-rounded, system-ui, sans-serif; color: #3b2c4a; user-select: none; }
+    [hidden] { display: none !important; }
+    canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+    canvas#c.grabbing { cursor: grabbing; }
+    button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+    .pill { background: #fff; border-radius: 999px; padding: 9px 16px; font-size: 19px; font-weight: 700; box-shadow: 0 3px 0 #e2cfe9; }
+    .big { background: #ff8a4c; color: #fff; font-weight: 700; font-size: 22px; padding: 11px 26px; border-radius: 999px; box-shadow: 0 5px 0 #c9572a; }
+    .big:active { translate: 0 3px; box-shadow: 0 2px 0 #c9572a; }
+    #home { position: fixed; top: 10px; left: 10px; z-index: 5; font-size: 15px; padding: 7px 12px; }
+    #voice { position: fixed; top: 10px; right: 58px; z-index: 5; width: 42px; height: 42px; padding: 0; font-size: 20px; }
+    #voice.off { opacity: .45; filter: grayscale(1); }
+    #sound { position: fixed; top: 10px; right: 10px; z-index: 5; width: 42px; height: 42px; padding: 0; font-size: 20px; }
+
+    /* title */
+    #s-title { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: linear-gradient(#fff8ecd0, #fff8ec90); }
+    #s-title h1 { margin: 0; font-size: clamp(40px, 9vw, 72px); color: #e8633a; text-shadow: 0 3px 0 #ffd2a8; }
+    #s-title .pip { font-size: clamp(80px, min(18vw, 18vh), 140px); line-height: 1; }
+    #pip-img { height: clamp(120px, 28vh, 230px); filter: drop-shadow(0 6px 8px #0003); }
+    .pip-face { width: 44px; height: 52px; object-fit: contain; }
+    @keyframes pipbob { 50% { translate: 0 -6px; } }
+    #pip-img { animation: pipbob 2.4s ease-in-out infinite; }
+    #rank { font-size: 19px; background: #fff; padding: 6px 16px; border-radius: 999px; box-shadow: 0 2px 0 #e2cfe9; }
+    .modes { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+    .mode { display: flex; flex-direction: column; align-items: center; min-width: 210px; line-height: 1.15; }
+    .mode small { font-size: 15px; opacity: .9; }
+    .alt { background: #6aa8e8; box-shadow: 0 5px 0 #3f78b5; }
+    #to2d { font-size: 14px; color: #8a76a0; }
+
+    #pop.shadow .card { background: radial-gradient(circle at 50% 20%, #5b3f86, #2c1d47); color: #fff; }
+    #pop.shadow #pop-text b { color: #ffd76a; }
+    .sticker.gold { border-color: #e0b73c; background: linear-gradient(#fffbe6, #fff2bf); box-shadow: 0 4px 0 #d9b24a, 0 0 14px #ffd76a; }
+    .shadow-badge { position: absolute; top: 6px; left: 8px; font-size: 22px; z-index: 1; }
+    .ic .mark { position: absolute; right: -2px; bottom: -4px; font-size: .55em; font-weight: 900; text-shadow: 0 0 2px #fff, 0 0 2px #fff; }
+    /* sticker book */
+    .book-btn { font-size: 18px; display: flex; gap: 8px; align-items: center; }
+    .book-btn small { font-size: 14px; color: #7a5c99; font-weight: 600; }
+    #s-book { position: fixed; inset: 0; overflow-y: auto; padding: 60px 14px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+      background: #fff8ec radial-gradient(circle at 20% 10%, #fffdf6, #fdeed6); z-index: 4; }
+    .book-title { margin: 0; color: #e8633a; font-size: clamp(28px, 5vw, 42px); text-shadow: 0 3px 0 #ffd2a8; }
+    #book-count { font-size: 19px; font-weight: 600; color: #7a5c99; text-align: center; }
+    #book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; width: min(900px, 100%); }
+    .sticker { position: relative; background: #fff; border-radius: 22px; padding: 8px 6px 10px; box-shadow: 0 4px 0 #e2cfe9, 0 0 0 4px #fff inset; display: flex; flex-direction: column; align-items: center; rotate: -2deg; font: inherit; color: inherit; border: 3px dashed #f3c6a5; }
+    .sticker:nth-child(even) { rotate: 2deg; }
+    .sticker img { width: 100%; max-width: 150px; aspect-ratio: 256 / 300; filter: drop-shadow(0 3px 3px #0003); }
+    .sticker.locked { background: #f1eaf4; border-color: #d9cce3; box-shadow: none; }
+    .sticker.locked img { filter: brightness(0) opacity(.18); }
+    .st-name { font-weight: 700; font-size: 15px; }
+    .st-stars { font-size: 13px; }
+    .st-count { position: absolute; top: 6px; right: 8px; background: #ff8a4c; color: #fff; font-weight: 700; font-size: 14px; border-radius: 999px; padding: 1px 8px; }
+    .book-sub { font-weight: 700; color: #7a5c99; margin-top: 6px; }
+    #book-recent { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 900px; }
+    #book-recent .crime { background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 20px; box-shadow: 0 2px 0 #e2cfe9; }
+    #book-recent .crime small { font-size: 13px; font-weight: 600; }
+    #book-recent .empty { opacity: .7; }
+    .win-pic { position: relative; display: inline-block; }
+    .win-pic .win-sticker { display: block; filter: drop-shadow(0 3px 4px #0003); }
+    .win-pic .win-crime { position: absolute; right: -14px; bottom: 6px; font-size: 40px; }
+    .win-pic .new-badge { position: absolute; left: -10px; top: 0; background: #e8633a; color: #fff; font-size: 14px; font-weight: 700; padding: 2px 8px; border-radius: 999px; rotate: -12deg; }
+
+    /* mysteries */
+    #m-top { position: fixed; top: 8px; left: 50%; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(760px, 92%); pointer-events: none; }
+    #m-head { font-weight: 700; font-size: 20px; color: #7a5c99; background: #ffffffcc; padding: 2px 14px; border-radius: 999px; }
+    #m-head #m-title { color: #e8633a; }
+    #pip { display: flex; gap: 8px; align-items: center; width: 100%; }
+    #pip .face { font-size: 32px; }
+    #pip-say { flex: 1; background: #fff; border-radius: 16px; padding: 6px 12px; font-size: clamp(16px, 2.4vw, 20px); box-shadow: 0 2px 0 #e2cfe9; min-height: 2.2em; display: flex; align-items: center; flex-wrap: wrap; }
+    #pip-say small { font-size: .75em; opacity: .7; margin-left: 6px; }
+    #notebook { display: flex; align-items: center; gap: 6px; background: #fffbe6ee; border: 2px dashed #e7cf86; border-radius: 14px; padding: 4px 10px; }
+    #clues { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .clue { display: flex; align-items: center; gap: 4px; background: #fff; border-radius: 10px; padding: 3px 8px; font-size: 15px; font-weight: 700; min-height: 38px; box-shadow: 0 2px 0 #eadba8; }
+    .clue.empty { color: #c9b67a; background: transparent; box-shadow: none; border: 2px dashed #e7cf86; font-size: 20px; min-width: 40px; justify-content: center; }
+    .ic { font-size: 24px; display: inline-grid; place-items: center; width: 32px; height: 32px; position: relative; }
+    .ic.big { font-size: 64px; width: 1.3em; height: 1.3em; background: none; box-shadow: none; padding: 0; border-radius: 0; }
+    .ic .no { position: absolute; inset: 0; display: grid; place-items: center; opacity: .85; }
+    .fluff { display: block; width: .5em; height: .5em; border-radius: 50%; background: var(--c); box-shadow: .22em .06em 0 -.02em var(--c), -.2em .1em 0 -.04em var(--c), .03em -.18em 0 -.05em var(--c), .12em .2em 0 -.06em var(--c); filter: drop-shadow(0 0 1px #0007); }
+    .thread { width: 1em; height: 1em; }
+    #m-bottom { position: fixed; left: 0; right: 0; bottom: 0; height: min(27vh, 210px); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+    #sus-wrap { position: relative; width: min(820px, 100%); flex: 1; pointer-events: auto; background: linear-gradient(#ffffff00, #ffffffcc 30%); border-radius: 24px 24px 0 0; }
+    #sus-canvas { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 26px); display: block; cursor: pointer; }
+    #sus-names { position: absolute; left: 0; right: 0; bottom: 4px; height: 24px; }
+    #sus-names span { position: absolute; translate: -50% 0; white-space: nowrap; font-weight: 700; font-size: clamp(12px, 2vw, 16px); background: #fff; padding: 1px 8px; border-radius: 999px; box-shadow: 0 2px 0 #e2cfe9; cursor: pointer; }
+    #sus-names span.out { opacity: .35; }
+    #s-myst.ready #sus-names span:not(.out) { box-shadow: 0 0 0 3px #ff8a4c; }
+    #m-hint { position: absolute; right: 12px; top: -46px; pointer-events: auto; }
+
+    /* find it */
+    #f-top { position: fixed; top: 8px; left: 50%; translate: -50% 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 80%; }
+    #f-wanted { display: flex; align-items: center; gap: 8px; background: #fff7dc; border: 3px solid #c9a25a; border-radius: 12px; padding: 4px 12px 4px 4px; box-shadow: 0 3px 0 #e2cfa0; }
+    #f-wanted.got { border-color: #4caf50; background: #e8f8e8; }
+    #f-wanted .wl { writing-mode: vertical-rl; rotate: 180deg; font-weight: 700; font-size: 11px; letter-spacing: 2px; color: #a0522d; }
+    #poster { width: 70px; height: 84px; border-radius: 8px; background: #fffbea; }
+    #f-name { font-weight: 700; font-size: 18px; }
+    #f-desc { font-size: 13px; max-width: 220px; opacity: .85; }
+    #f-items { display: flex; gap: 6px; background: #ffffffcc; padding: 6px 8px; border-radius: 12px; align-items: center; font-weight: 600; }
+    .fi { width: 38px; height: 38px; border-radius: 10px; background: #fff; display: grid; place-items: center; font-size: 22px; box-shadow: 0 2px 0 #e2cfe9; position: relative; }
+    .fi.got { background: #e8f8e8; }
+    .fi.got::after { content: "✔"; position: absolute; right: -4px; bottom: -4px; font-size: 12px; background: #4caf50; color: #fff; border-radius: 50%; width: 17px; height: 17px; display: grid; place-items: center; }
+    #f-bar { position: fixed; bottom: 12px; left: 50%; translate: -50% 0; display: flex; gap: 8px; }
+
+    /* shared */
+    #toast { position: fixed; bottom: 70px; left: 50%; translate: -50% 0; background: #fff; border-radius: 14px; padding: 8px 14px; font-size: 19px; box-shadow: 0 3px 0 #c8b3d6, 0 6px 20px #0002; max-width: 92%; text-align: center; pointer-events: none; z-index: 8; }
+    #toast b, #pop-text b { color: #e8633a; }
+    #pop { position: fixed; inset: 0; background: #3b2c4a66; display: grid; place-items: center; z-index: 10; padding: 16px; }
+    #pop .card { background: #fff; border-radius: 22px; padding: 18px 22px; text-align: center; max-width: 440px; width: 100%; box-shadow: 0 6px 0 #c8b3d6; display: flex; flex-direction: column; align-items: center; gap: 8px; animation: pop .3s; }
+    #pop-icon { font-size: 60px; line-height: 1; display: flex; align-items: center; gap: 6px; }
+    #pop-text { font-size: clamp(19px, 3.3vw, 23px); margin: 0; line-height: 1.35; }
+    #pop-text small { display: block; font-size: 15px; opacity: .75; margin-top: 6px; }
+    .crime-icon { position: relative; font-size: 80px; } .crime-icon .q { position: absolute; font-size: .45em; right: -.4em; top: -.1em; }
+    #confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 12; }
+    #confetti span { position: absolute; top: -40px; font-size: 28px; animation: fall linear forwards; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+    @keyframes pop { from { scale: .5; opacity: 0; } to { scale: 1; opacity: 1; } }
+    @media (max-width: 640px) { #f-desc { display: none; } #f-top { top: 54px; } #poster { width: 56px; height: 67px; } #m-top { top: 54px; } }
+    @media (max-height: 520px) { #m-bottom { height: 36vh; } #pip .face { display: none; } #m-top { gap: 3px; } }
+  </style>
+<link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Pip" />
+  <meta name="theme-color" content="#ffc93c" />
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <button id="home" class="pill" hidden>🏠 Menu</button>
+  <button id="voice" class="pill" title="Read aloud on/off">🗣️</button>
+  <button id="sound" class="pill" title="Music & sounds on/off">🔊</button>
+
+  <section id="s-title">
+    <div class="pip"><img id="pip-img" alt="Detective Pip" src=""></div>
+    <h1>Detective Pip 3D</h1>
+    <div id="rank"></div>
+    <div class="modes">
+      <button id="go-myst" class="big mode">🕵️ Mysteries<small id="myst-sub"></small></button>
+      <button id="go-find" class="big mode alt">🔎 Find It!<small id="find-sub"></small></button>
+    </div>
+    <button id="go-book" class="pill book-btn">📖 Sticker Book <small id="book-sub"></small></button>
+    <a id="to2d" href="simple/index.html">Simple mode (for older tablets)</a>
+  </section>
+
+  <section id="s-book" hidden>
+    <h2 class="book-title">📖 My Sticker Book</h2>
+    <div id="book-count"></div>
+    <div id="book-grid"></div>
+    <div class="book-sub">Cases solved</div>
+    <div id="book-recent"></div>
+  </section>
+
+  <section id="s-myst" hidden>
+    <div id="m-top">
+      <div id="m-head"><span id="m-case"></span> · <span id="m-title"></span></div>
+      <div id="pip"><img class="face pip-face" alt="Pip" src=""><span id="pip-say"></span></div>
+      <div id="notebook"><span>📒</span><div id="clues"></div></div>
+    </div>
+    <div id="m-bottom">
+      <div id="sus-wrap">
+        <button id="m-hint" class="pill">💡 Help</button>
+        <canvas id="sus-canvas"></canvas>
+        <div id="sus-names"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-find" hidden>
+    <div id="f-top">
+      <div id="f-wanted"><span class="wl">WANTED</span><canvas id="poster" width="140" height="168"></canvas><div><div id="f-name"></div><div id="f-desc"></div></div></div>
+      <div id="f-items"></div>
+    </div>
+    <div id="f-bar">
+      <button class="pill" id="rl" title="Spin left">↺</button>
+      <button class="pill" id="zo" title="Zoom out">➖</button>
+      <button class="pill" id="zi" title="Zoom in">➕</button>
+      <button class="pill" id="rr" title="Spin right">↻</button>
+      <button class="pill" id="hint">💡 Help</button>
+    </div>
+  </section>
+
+  <div id="toast" hidden></div>
+  <div id="pop" hidden><div class="card"><div id="pop-icon"></div><p id="pop-text"></p><button id="pop-ok" class="big">OK!</button></div></div>
+  <div id="confetti"></div>
+
+  <script>window.__errs = []; addEventListener("error", e => __errs.push(e.message));</script>
+  <script>
+  // #debug: shows where every press lands and what receives it, plus any errors
+  if (/debug/.test(location.hash)) addEventListener('DOMContentLoaded', () => {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;background:#000c;color:#0f0;font:13px/1.35 monospace;padding:8px 10px;border-radius:8px;pointer-events:none;max-width:60vw;white-space:pre-wrap';
+    document.body.appendChild(box);
+    const dot = document.createElement('div');
+    dot.style.cssText = 'position:fixed;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:red;z-index:9999;pointer-events:none;display:none';
+    document.body.appendChild(dot);
+    const name = el => el ? (el.id ? '#' + el.id : el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '')) : 'none';
+    let lines = [];
+    const log = t => { lines.push(t); lines = lines.slice(-8); box.textContent = 'DEBUG (' + innerWidth + 'x' + innerHeight + ', zoom ' + devicePixelRatio + ')\n' + lines.join('\n') + (window.__errs.length ? '\nERRORS: ' + window.__errs.join(' | ') : ''); };
+    for (const type of ['pointerdown', 'pointerup', 'click', 'touchstart']) addEventListener(type, e => {
+      const p = e.touches ? e.touches[0] : e;
+      dot.style.left = p.clientX + 'px'; dot.style.top = p.clientY + 'px'; dot.style.display = 'block';
+      log(type + ' @ ' + Math.round(p.clientX) + ',' + Math.round(p.clientY) + ' -> ' + name(e.target) + (e.pointerType ? ' (' + e.pointerType + ')' : ''));
+    }, true);
+    window.__tapLog = t => log('GAME ' + t);
+    log('ready');
+    setInterval(() => log('alive, errors: ' + window.__errs.length), 5000);
+  });
+  </script>
+  <script src="three.min.js"></script>
+  <script src="data2d.js?v=20261202135837"></script>
+  <script src="toys.js?v=20261202135837"></script>
+  <script src="music.js?v=20261202135837"></script>
+  <script src="common3d.js?v=20261202135837"></script>
+  <script src="props3d.js?v=20261202135837"></script>
+  <script src="stickers3d.js?v=20261202135837"></script>
+  <script src="find3d.js?v=20261202135837"></script>
+  <script src="mystery3d.js?v=20261202135837"></script>
+  <script src="main3d.js?v=20261202135837"></script>
+  <script>if (/qa|shot/.test(location.hash)) { const s = document.createElement("script"); s.src = "qa3d.js?v=20261202135837"; document.body.appendChild(s); }</script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
+  const w = r.installing; if (!w || navigator.serviceWorker.controller) return;
+  w.addEventListener('statechange', () => { if (w.state !== 'activated') return;
+    const b = document.createElement('div'); b.textContent = '✓ Saved! This game now works without internet.';
+    b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 5000); });
+}).catch(() => {});
+</script>
+</body>
+</html>
