@@ -8,12 +8,12 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
 (() => {
   // ================= constants & content =================
   const SAVE_KEY = 'sarisari-empire-save';
-  const VERSION = 1;
+  const VERSION = 2;   // v2: every amount ×10, so the smallest sale is ₱1 (old saves are scaled up in sanitize)
   const COST_GROWTH = 1.15;
   const SUKI_BONUS = 0.05;    // +5% income per suki
   // Suki come from LIFETIME earnings: total suki = floor((lifetime ÷ SUKI_SCALE) ^ SUKI_POW).
   // Moving gives you the difference, so moving often doesn't snowball.
-  const SUKI_SCALE = 5e7;   // tuned with tools/sim.js
+  const SUKI_SCALE = 5e8;   // tuned with tools/sim.js
   const SUKI_POW = 0.5;
   const ACH_BONUS = 0.01;     // +1% income per achievement
   const OFFLINE_CAP = 8 * 3600;
@@ -40,7 +40,7 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
     if (e < SUF.length) return (n / Math.pow(10, e * 3)).toFixed(2) + ' ' + SUF[e];
     return n.toExponential(2).replace('+', '');
   }
-  const P = n => '₱' + fmt(n);
+  const P = n => '₱' + fmt(n < 1000 ? Math.floor(n) : n);   // whole pesos: no ₱0.5 coins in a sari-sari store
   function fmtTime(s) {
     s = Math.floor(s);
     const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, sec = s % 60;
@@ -51,15 +51,15 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
   }
 
   const GENS = [
-    { id: 'candy',      name: 'Candy Jar',         desc: 'Tig-piso. Every kid on the street knows.',        base: 15,    rate: 0.1,    icon: '🍬', bg: '#ffe0e6' },
-    { id: 'load',       name: 'E-Load Station',    desc: '“Pa-load po!” The busiest words in the barangay.', base: 100,   rate: 1,      icon: '📱', bg: '#dbe8ff' },
-    { id: 'ice',        name: 'Ice Candy Freezer', desc: 'Melon, buko, ube. Gone by noon.',                 base: 1100,  rate: 8,      icon: '🧊', bg: '#dff6f7' },
-    { id: 'bakery',     name: 'Panaderya',         desc: 'Hot pandesal at 5 AM, sold out by 6.',            base: 12000, rate: 47,     icon: '🥖', bg: '#fbe8c8' },
-    { id: 'carinderia', name: 'Carinderia',        desc: 'Turo-turo: point, pay, kain na.',                 base: 1.3e5, rate: 260,    icon: '🍲', bg: '#e2f1d3' },
-    { id: 'jeep',       name: 'Jeepney Fleet',     desc: '“Bayad po!” Your routes cross the city.',         base: 1.4e6, rate: 1400,   icon: '🚌', bg: '#ffe9b8' },
-    { id: 'palengke',   name: 'Palengke Stalls',   desc: 'Fish, gulay, and tawad all day long.',            base: 2e7,   rate: 7800,   icon: '🐟', bg: '#d8eef5' },
-    { id: 'mall',       name: 'Mall',              desc: 'Air-conditioned tambayan for the whole city.',    base: 3.3e8, rate: 44000,  icon: '🏬', bg: '#e6e0f5' },
-    { id: 'cargo',      name: 'Balikbayan Cargo',  desc: 'Shipping boxes to every Pinoy abroad.',           base: 5.1e9, rate: 260000, icon: '📦', bg: '#f1dfc8' },
+    { id: 'candy',      name: 'Candy Jar',         desc: 'Tig-piso. Every kid on the street knows.',        base: 150,   rate: 1,    icon: '🍬', bg: '#ffe0e6' },
+    { id: 'load',       name: 'E-Load Station',    desc: '“Pa-load po!” The busiest words in the barangay.', base: 1000,  rate: 10,      icon: '📱', bg: '#dbe8ff' },
+    { id: 'ice',        name: 'Ice Candy Freezer', desc: 'Melon, buko, ube. Gone by noon.',                 base: 11000, rate: 80,      icon: '🧊', bg: '#dff6f7' },
+    { id: 'bakery',     name: 'Panaderya',         desc: 'Hot pandesal at 5 AM, sold out by 6.',            base: 1.2e5, rate: 470,     icon: '🥖', bg: '#fbe8c8' },
+    { id: 'carinderia', name: 'Carinderia',        desc: 'Turo-turo: point, pay, kain na.',                 base: 1.3e6, rate: 2600,    icon: '🍲', bg: '#e2f1d3' },
+    { id: 'jeep',       name: 'Jeepney Fleet',     desc: '“Bayad po!” Your routes cross the city.',         base: 1.4e7, rate: 14000,   icon: '🚌', bg: '#ffe9b8' },
+    { id: 'palengke',   name: 'Palengke Stalls',   desc: 'Fish, gulay, and tawad all day long.',            base: 2e8,   rate: 78000,   icon: '🐟', bg: '#d8eef5' },
+    { id: 'mall',       name: 'Mall',              desc: 'Air-conditioned tambayan for the whole city.',    base: 3.3e9, rate: 4.4e5,  icon: '🏬', bg: '#e6e0f5' },
+    { id: 'cargo',      name: 'Balikbayan Cargo',  desc: 'Shipping boxes to every Pinoy abroad.',           base: 5.1e10, rate: 2.6e6, icon: '📦', bg: '#f1dfc8' },
   ];
 
   // ---- upgrades ----
@@ -69,36 +69,36 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
     id: `${g.id}_${i}`, name: label, desc: `${g.name} income ×2`, kind: 'gen', gen: g.id, mult: 2,
     cost: Math.ceil(g.base * Math.pow(COST_GROWTH, n) * 4), req: s => s.gens[g.id] >= n,
   })));
-  [[25, 100, 'Ngiti sa Suki'], [250, 6000, 'Mabilis Magsukli'], [1000, 4e5, 'Tingi Master'], [5000, 4e7, 'Boses ng Tindera']]
+  [[25, 1000, 'Ngiti sa Suki'], [250, 6e4, 'Mabilis Magsukli'], [1000, 4e6, 'Tingi Master'], [5000, 4e8, 'Boses ng Tindera']]
     .forEach(([clicks, cost, name], i) => UPGRADES.push({
       id: `click_${i}`, name, desc: 'Selling by hand ×2', kind: 'click', mult: 2, cost, req: s => s.clicks >= clicks,
     }));
-  [[1e4, 5e4, 'Tsismis Network', 0.01], [1e7, 5e7, 'Barangay Group Chat', 0.02], [1e10, 5e10, 'Viral Online', 0.03]]
+  [[1e5, 5e5, 'Tsismis Network', 0.01], [1e8, 5e8, 'Barangay Group Chat', 0.02], [1e11, 5e11, 'Viral Online', 0.03]]
     .forEach(([at, cost, name, pct], i) => UPGRADES.push({
       id: `sym_${i}`, name, desc: `Clicks also earn ${pct * 100}% of your /sec`, kind: 'sym', pct, cost, req: s => s.runTotal >= at,
     }));
-  [[1e5, 2.5e5, 'Kinsenas at Katapusan', 1.25, 'Payday twice a month.'], [1e8, 2.5e8, 'Ber Months', 1.25, 'Christmas starts in September.'],
-   [1e11, 2.5e11, 'Fiesta Season', 1.5, 'The whole town is celebrating.'], [1e14, 2.5e14, 'Padala from Abroad', 2, 'Remittances pour in.']]
+  [[1e6, 2.5e6, 'Kinsenas at Katapusan', 1.25, 'Payday twice a month.'], [1e9, 2.5e9, 'Ber Months', 1.25, 'Christmas starts in September.'],
+   [1e12, 2.5e12, 'Fiesta Season', 1.5, 'The whole town is celebrating.'], [1e15, 2.5e15, 'Padala from Abroad', 2, 'Remittances pour in.']]
     .forEach(([at, cost, name, mult, flavor], i) => UPGRADES.push({
       id: `glob_${i}`, name, desc: `${flavor} All income ×${mult}`, kind: 'global', mult, cost, req: s => s.runTotal >= at,
     }));
   UPGRADES.push(
-    { id: 'utang_0', name: 'Notebook ng Utang', desc: 'Debtors pay you back +15% more often', kind: 'repay', add: 0.15, cost: 1500, req: s => s.utangGiven >= 1 },
-    { id: 'utang_1', name: 'May Tubo', desc: 'Utang pays back ×2 instead of ×1.5', kind: 'interest', val: 1.0, cost: 40000, req: s => s.utangRepaid >= 3 },
-    { id: 'utang_2', name: 'Kilala ang Suki', desc: 'Debtors pay you back +10% more often', kind: 'repay', add: 0.10, cost: 4e6, req: s => s.utangRepaid >= 10 },
-    { id: 'world_0', name: 'Generator Set', desc: 'Brownouts no longer cut your income, and your lights stay on', kind: 'genset', cost: 25000, req: s => s.brownouts >= 1 },
-    { id: 'world_1', name: 'Sandbags at Trapal', desc: 'Typhoons only cut income to ×0.75 instead of ×0.25', kind: 'trapal', cost: 60000, req: s => s.typhoons >= 1 },
-    { id: 'tawad_0', name: 'Matamis na Dila', desc: '+15% chance customers accept your price when haggling', kind: 'haggle', add: 0.15, cost: 3000, req: s => s.tawadCount >= 2 },
+    { id: 'utang_0', name: 'Notebook ng Utang', desc: 'Debtors pay you back +15% more often', kind: 'repay', add: 0.15, cost: 15000, req: s => s.utangGiven >= 1 },
+    { id: 'utang_1', name: 'May Tubo', desc: 'Utang pays back ×2 instead of ×1.5', kind: 'interest', val: 1.0, cost: 4e5, req: s => s.utangRepaid >= 3 },
+    { id: 'utang_2', name: 'Kilala ang Suki', desc: 'Debtors pay you back +10% more often', kind: 'repay', add: 0.10, cost: 4e7, req: s => s.utangRepaid >= 10 },
+    { id: 'world_0', name: 'Generator Set', desc: 'Brownouts no longer cut your income, and your lights stay on', kind: 'genset', cost: 2.5e5, req: s => s.brownouts >= 1 },
+    { id: 'world_1', name: 'Sandbags at Trapal', desc: 'Typhoons only cut income to ×0.75 instead of ×0.25', kind: 'trapal', cost: 6e5, req: s => s.typhoons >= 1 },
+    { id: 'tawad_0', name: 'Matamis na Dila', desc: '+15% chance customers accept your price when haggling', kind: 'haggle', add: 0.15, cost: 30000, req: s => s.tawadCount >= 2 },
   );
   const UPG_BY_ID = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
 
   // ---- achievements ----
   const ACH = [];
-  [[100, 'Barya'], [1e4, 'Pang-Merienda'], [1e6, 'Milyonaryo'], [1e9, 'Bilyonaryo'], [1e12, 'Tycoon ng Bayan'], [1e15, 'Kayamanan ng Bayan']]
+  [[1000, 'Barya'], [1e5, 'Pang-Merienda'], [1e7, 'Milyonaryo'], [1e10, 'Bilyonaryo'], [1e13, 'Tycoon ng Bayan'], [1e16, 'Kayamanan ng Bayan']]
     .forEach(([n, name]) => ACH.push({ id: 'tot' + n, name, desc: `Earn ${P(n)} in total`, req: s => s.lifetimeTotal >= n }));
   [[1, 'Pabili Po!'], [100, 'Suki Na'], [1000, 'Tindera ng Taon'], [10000, 'Hindi Napapagod']]
     .forEach(([n, name]) => ACH.push({ id: 'clk' + n, name, desc: n === 1 ? 'Sell by hand for the first time' : `Sell by hand ${fmt(n)} times`, req: s => s.clicks >= n }));
-  [[10, 'May Kita Na'], [1000, 'Steady Income'], [1e6, 'Big Time'], [1e9, 'Pang-Magazine Cover']]
+  [[100, 'May Kita Na'], [1e4, 'Steady Income'], [1e7, 'Big Time'], [1e10, 'Pang-Magazine Cover']]
     .forEach(([n, name]) => ACH.push({ id: 'nps' + n, name, desc: `Reach ${P(n)}/sec`, req: () => C.nps >= n }));
   GENS.forEach(g => {
     ACH.push({ id: 'own1_' + g.id, name: g.name, desc: `Open your first ${g.name}`, req: s => s.gens[g.id] >= 1 });
@@ -116,7 +116,7 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
   ACH.push({ id: 'bagyo1', name: 'Matibay', desc: 'Weather a typhoon', req: s => s.typhoons >= 1 });
   ACH.push({ id: 'bagyo5', name: 'Sanay na sa Bagyo', desc: 'Weather 5 typhoons', req: s => s.typhoons >= 5 });
   ACH.push({ id: 'kilala6', name: 'Kilala ng Buong Barangay', desc: 'Make all 6 regulars your suki', req: s => REGULARS.every(r => (s.regs[r.id] || 0) >= REG_HEARTS) });
-  ACH.push({ id: 'ending', name: 'Pambansang Tindahan', desc: 'Finish the game: earn ₱300T in Metro', req: s => s.ended });
+  ACH.push({ id: 'ending', name: 'Pambansang Tindahan', desc: 'Finish the game: earn ₱3.00 Qa in Metro', req: s => s.ended });
   ACH.push({ id: 'box25', name: 'Paborito ni Tita', desc: 'Open 25 balikbayan boxes', req: s => s.boxes >= 25 });
   ACH.push({ id: 'pamasko1', name: 'Namamasko Po!', desc: 'Give pamasko to carolers (Pasko season)', req: s => s.pamasko >= 1 });
   ACH.push({ id: 'pamasko10', name: 'Ninong ng Bayan', desc: 'Give pamasko to carolers 10 times (Pasko season)', req: s => s.pamasko >= 10 });
@@ -139,6 +139,10 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
     if (!raw || typeof raw !== 'object') return s;
     for (const k of ['money', 'runTotal', 'lifetimeTotal', 'clicks', 'clickTotal', 'suki', 'moves', 'boxes', 'utangGiven', 'utangRepaid', 'utangRan', 'tawadCount', 'passengers', 'brownouts', 'typhoons', 'playTime', 'runTime', 'lastSave', 'pamasko', 'simbang']) {
       const v = Number(raw[k]); if (isFinite(v) && v >= 0) s[k] = v;
+    }
+    if (!(raw.v >= 2)) {   // v1 saves were in tenths of today's pesos
+      for (const k of ['money', 'runTotal', 'lifetimeTotal', 'clickTotal']) s[k] *= 10;
+      if (Array.isArray(raw.debts)) raw.debts = raw.debts.map(d => d && { ...d, amount: d.amount * 10, back: d.back * 10 });
     }
     if (raw.gens) for (const g of GENS) { const v = Math.floor(Number(raw.gens[g.id])); if (isFinite(v) && v >= 0) s.gens[g.id] = v; }
     if (Array.isArray(raw.upgrades)) s.upgrades = raw.upgrades.filter(id => UPG_BY_ID[id]);
@@ -164,13 +168,13 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
   }
 
   let S = freshState();
-  const C = { genMult: {}, global: 1, clickMult: 1, clickPct: 0, nps: 0, repay: 0.7, interest: 0.5, haggle: 0 };
+  const C = { genMult: {}, global: 1, clickMult: 10, clickPct: 0, nps: 0, repay: 0.7, interest: 0.5, haggle: 0 };
   const buffs = { prod: null, click: null };
 
   // ================= platform: CrazyGames SDK (only in the CrazyGames build) =================
   // The itch build has no SDK script, so PF.cg stays null and everything below is a no-op.
   const AD_BOOST_MULT = 2, AD_BOOST_MS = 5 * 60000;
-  const PF = { cg: null, ads: false, adActive: false, sdkMute: false };
+  const PF = { cg: null, gd: false, ads: false, adActive: false, sdkMute: false };
   async function platformInit() {
     const CG = window.CrazyGames && window.CrazyGames.SDK;
     if (!CG) return;
@@ -185,6 +189,18 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
       CG.game.addSettingsChangeListener(ns => { PF.sdkMute = !!ns.muteAudio; applyVolume(); });
     } catch (e) { PF.cg = null; PF.ads = false; }
   }
+  // GameDistribution build: build.sh puts GD_OPTIONS (onEvent -> window.gdEvent) and the GD SDK script in <head>
+  let gdAd = null;  // the GD ad now showing: { started, reward, finish }
+  if (window.GD_OPTIONS) {
+    PF.gd = true; PF.ads = true;
+    window.gdEvent = e => {
+      if (!gdAd) return;
+      if (e.name === 'SDK_GAME_PAUSE') { gdAd.started = true; PF.adActive = true; $('#ad-block').hidden = false; applyVolume(); }
+      if (e.name === 'SDK_REWARDED_WATCH_COMPLETE') gdAd.reward = true;
+    };
+    // GD wants an ad before play starts; an idle game has no Play button, so use the first tap (once per visit)
+    document.addEventListener('pointerup', () => showAd('midgame'), { once: true, capture: true });
+  }
   const cgCall = (fn, ...a) => { try { if (PF.cg) PF.cg.game[fn](...a); } catch (e) { /* ignore */ } };
   // Shows an ad. Rewarded: onReward only runs if the ad finished. done() always runs once afterwards.
   function showAd(kind, onReward, done) {
@@ -195,6 +211,17 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
       if (ok && onReward) onReward();
       if (done) done(ok);
     };
+    if (PF.gd) {
+      if (!window.gdsdk) { if (kind === 'rewarded') toast('<b>No ad available right now.</b> Try again later.'); finish(false); return; }
+      if (gdAd) return;  // one ad at a time
+      const ad = gdAd = { started: false, reward: false };
+      const end = ok => { if (gdAd === ad) gdAd = null; finish(ok); };
+      setTimeout(() => { if (!ad.started) end(false); }, 10000);
+      Promise.resolve(kind === 'rewarded' ? gdsdk.showAd('rewarded') : gdsdk.showAd())
+        .then(() => end(kind !== 'rewarded' || ad.reward))
+        .catch(() => { if (kind === 'rewarded') toast('<b>No ad available right now.</b> Try again later.'); end(false); });
+      return;
+    }
     if (!PF.cg || !PF.ads) { finish(false); return; }
     $('#ad-block').hidden = false;
     // if the ad never starts (SDK hiccup), don't leave the player stuck behind the blocker
@@ -225,7 +252,7 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
   function recalc() {
     const owned = new Set(S.upgrades);
     GENS.forEach(g => (C.genMult[g.id] = 1));
-    let global = 1, clickMult = 1, clickPct = 0;
+    let global = 1, clickMult = 10, clickPct = 0;   // a tap sells ₱10
     C.repay = 0.7; C.interest = 0.5; C.haggle = 0; C.genset = false; C.trapal = false;
     for (const u of UPGRADES) {
       if (!owned.has(u.id)) continue;
@@ -255,7 +282,7 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
   // ---- buying ----
   function costOf(g, n) {
     const c0 = g.base * Math.pow(COST_GROWTH, S.gens[g.id]);
-    return c0 * (Math.pow(COST_GROWTH, n) - 1) / (COST_GROWTH - 1);
+    return Math.ceil(c0 * (Math.pow(COST_GROWTH, n) - 1) / (COST_GROWTH - 1));
   }
   function maxAffordable(g) {
     const c0 = g.base * Math.pow(COST_GROWTH, S.gens[g.id]);
@@ -272,10 +299,16 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
     const { n, cost } = buyPlan(g);
     if (S.money < cost) return;
     S.money -= cost;
+    const before = C.nps;
     S.gens[g.id] += n;
     recalc();
     spawnCustomer();
     sfx.kaching();
+    // show the purchase at the store too: income pop + coin shower, and a flash on the card
+    const x = field.clientWidth / 2, y = field.clientHeight * 0.55;
+    if (S.settings.pops) popText(x, y, `${g.icon} +${P(C.nps - before)}/s`);
+    for (let i = 0; i < 10; i++) coinBurst(x, y);
+    const card = genRows[g.id].b; card.classList.remove('bought'); void card.offsetWidth; card.classList.add('bought');
     updateUI(true);
   }
   function buyAllUpgrades() {
@@ -380,6 +413,7 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
         const { n, cost } = buyPlan(g);
         r.b.hidden = false; r.b.classList.remove('locked');
         r.b.disabled = S.money < cost;
+        r.b.classList.toggle('ready', !r.b.disabled && S.gens[g.id] === 0);  // first one affordable: pulse to draw the eye
         r.sw.textContent = g.icon;
         r.name.textContent = g.name;
         r.desc.textContent = g.desc;
@@ -632,7 +666,7 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
       buffs.prod = { mult: 7, until: Date.now() + 30000, name: 'Noche Buena! ×7 income' };
       toast('<b>Noche Buena!</b> Everyone is shopping for the feast: income ×7 for 30 seconds');
     } else if (roll < 0.5) {
-      const g = Math.max(npsNow() * 90, clickValue() * 40, 25);
+      const g = Math.max(npsNow() * 90, clickValue() * 40, 250);
       earn(g); toast(`<b>Pasalubong!</b> Tita sent ${P(g)}`);
     } else if (roll < 0.85) {
       buffs.prod = { mult: 5, until: Date.now() + 30000, name: 'Sweldo! ×5 income' };
@@ -660,11 +694,11 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
 
   function maybeEvent(now) {
     if (ev || now < nextEvent || document.hidden || !$('#modal-wrap').hidden || W.kind) return;
-    if (S.runTotal < 50 || totalGens() < 1) return;
+    if (S.runTotal < 500 || totalGens() < 1) return;
     // A loan request is about 45s of income, but never more than 60% of the cash you have on hand,
     // so it still comes up for players who spend everything as soon as they can.
-    const amt = Math.min(Math.max(20, C.nps * 45), S.money * 0.6);
-    const canUtang = S.debts.length < 5 && amt >= 20;
+    const amt = Math.min(Math.max(200, C.nps * 45), S.money * 0.6);
+    const canUtang = S.debts.length < 5 && amt >= 200;
     // roughly one request in three is utang (never two in a row); the rest are tawad
     if (PASKO && Math.random() < 0.3) { startCarolers(); return; }
     if (Math.random() < 0.25) { startRegular(); return; }
@@ -719,7 +753,7 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
 
   // Pasko: kids go caroling with tansan (bottle-cap) tambourines. Pamasko costs ~15s of income; the blessing is worth ~90s.
   function startCarolers() {
-    const gift = Math.max(10, C.nps * 15);
+    const gift = Math.max(100, C.nps * 15);
     ev = { cust: spawnCustomer({ said: '🎶 Namamasko po!', hold: true, force: true, kid: true }) };
     spawnCustomer({ said: '🎵', force: true, kid: true }); spawnCustomer({ said: 'Pamasko po!', force: true, kid: true });
     sfx.carol(); newWord('pamasko');
@@ -738,7 +772,7 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
   }
 
   function startTawad() {
-    const name = pick(NAMES), X = Math.max(25, C.nps * 30, clickValue() * 15);
+    const name = pick(NAMES), X = Math.max(250, C.nps * 30, clickValue() * 15);
     const pMid = 0.8 + C.haggle, pHard = 0.6 + C.haggle;
     ev = { cust: spawnCustomer({ said: 'Tawad naman po!', hold: true, force: true }) };
     newWord('tawad');
@@ -768,7 +802,7 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
   ];
   const hearts = h => '♥'.repeat(h) + '♡'.repeat(REG_HEARTS - h);
   function startRegular() {
-    const r = pick(REGULARS), h = S.regs[r.id] || 0, pay = Math.max(15, C.nps * 20);
+    const r = pick(REGULARS), h = S.regs[r.id] || 0, pay = Math.max(150, C.nps * 20);
     ev = { cust: spawnCustomer({ said: r.order.split('!')[0].slice(0, 24) + '…', hold: true, force: true, kid: r.id === 'junjun' }) };
     newWord('suki');
     showEvent(`${r.emoji} ${r.name} · ${h >= REG_HEARTS ? 'Suki mo na ✓' : hearts(h)}`, `“${r.order}”`,
@@ -1033,7 +1067,7 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
   }
 
   // ================= the ending: Pambansang Tindahan =================
-  const ENDING_GOAL = 3e14;   // ₱300T in Metro; tuned with tools/sim.js
+  const ENDING_GOAL = 3e15;   // ₱3 Qa in Metro; tuned with tools/sim.js
   const FINAL_TOWN = TOWNS.length - 1;
   const TOWN_ICON = { barrio: '🌾', dagat: '🌊', bundok: '⛰️', lungsod: '🏙️', metro: '🌃' };
 

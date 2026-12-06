@@ -48,8 +48,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 @keyframes breathe { 50% { opacity: .45; } }
 
 #pops { position: absolute; inset: 0; pointer-events: none; }
-.pop { position: absolute; font: 800 17px var(--round); color: #fff3b0; transform: translate(-50%, -50%);
-  animation: rise 1s ease-out forwards; text-shadow: 0 2px 0 #7a4a00, 0 0 8px #0006; white-space: nowrap; }
+.pop { position: absolute; font: 800 24px var(--round); color: #ffd23f; transform: translate(-50%, -50%);
+  animation: rise 1s ease-out forwards; white-space: nowrap;
+  text-shadow: 0 2px 0 #7a4a00, 2px 0 0 #7a4a00, -2px 0 0 #7a4a00, 0 -2px 0 #7a4a00, 0 4px 8px #0008; }
 @keyframes rise { to { transform: translate(-50%, -240%); opacity: 0; } }
 
 /* balikbayan box bonus */
@@ -109,6 +110,12 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .gen:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
 .gen:disabled { cursor: default; opacity: .55; }
 .gen.locked { opacity: .4; }
+.gen:not(:disabled):not(.locked) { border-color: var(--yellow); }
+.gen.ready { animation: ready 1.2s ease-in-out infinite; }
+@keyframes ready { 50% { box-shadow: 0 2px 0 var(--line), 0 0 0 4px #ffd23f88; } }
+.gen.bought { animation: bought .35s ease-out; }
+@keyframes bought { from { background: #fff1b8; transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .gen.ready, .gen.bought { animation: none; } }
 .gen .sw { grid-row: span 3; width: 44px; height: 44px; border-radius: 12px; align-self: center;
   display: grid; place-items: center; font-size: 24px; line-height: 1; }
 .gen .name { font: 800 15px var(--round); }
