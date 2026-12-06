@@ -325,7 +325,7 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
     if (R.rain) toast('🌧️ Umuulan! Slippery brakes today, but more people need a ride.');
     music(true);
     hideChange();
-    if (tutorialStep) toast(`Your jeep drives by itself. Hold <b>PRENO</b> (or <b>Space</b>) to brake and stop. Keyboard: left hand on <b>Space</b>, ${S.day >= LANES_DAY ? '<b>W</b>/<b>S</b> lanes, ' : ''}<b>F</b> busina; right hand clicks the coins.`);
+    if (tutorialStep) toast('Your jeep drives by itself. Hold <b>PRENO</b> (or <b>Space</b>) to stop.');
   }
 
   const TOWN_SIGNS = ['SARI-SARI', 'BAKERY', 'VULCANIZING', 'CARINDERIA', 'PANCITERIA', 'SALON', 'HARDWARE', 'LUGAWAN', 'COMPUTER SHOP', 'LOAD', 'BARBERSHOP', 'TAILORING'];
@@ -703,7 +703,10 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
     // red lights
     for (const L of R.lights) {
       if (!L.fined && prevFront < L.x && front >= L.x && lightState(L) === 'red') {
-        L.fined = true; R.fines += RED_LIGHT_FINE; earn(-RED_LIGHT_FINE); rate(-0.5); sfx.whistle();
+        L.fined = true;
+        // Day 1: the first red light of a shift is only a warning, so a new driver's first number isn't −₱50
+        if (S.day === 1 && !R.warned) { R.warned = true; sfx.whistle(); toast(`🚦 Red light! Hold <b>PRENO</b> to stop. Warning lang muna: next time ${P(-RED_LIGHT_FINE)}.`, 'bad'); continue; }
+        R.fines += RED_LIGHT_FINE; earn(-RED_LIGHT_FINE); rate(-0.5); sfx.whistle();
         toast(`“Huli ka!” Beating the red light: ${P(-RED_LIGHT_FINE)}`, 'bad');
       }
     }
@@ -829,6 +832,7 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
     $('#summary').hidden = true;      // never leave the shift summary covering the garage
     for (const id of ['#hud', '#gas', '#horn', '#para', '#fork', '#change', '#lanes', '#go-hint']) $(id).hidden = true;
     $('#garage').hidden = false;
+    $('#garage').classList.toggle('first', S.shifts === 0);   // first visit: just the title and the start button
     $('#g-day').textContent = `Day ${S.day}`;
     $('#g-savings').textContent = P(S.savings);
     $('#g-savings').style.color = S.savings < 0 ? 'var(--red)' : '';

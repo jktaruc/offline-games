@@ -185,3 +185,6 @@ kbd { background: #fff; border: 1px solid var(--line); border-radius: 4px; paddi
 
   #toasts { top: 120px; }
 }
+
+/* first visit: hide everything in the garage except the title, the pitch and the start button */
+#garage.first .panel > :not(h1, .tag, #start) { display: none; }
