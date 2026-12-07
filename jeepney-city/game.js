@@ -398,8 +398,11 @@
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   for (const b of document.querySelectorAll('[data-key]')) {
     const k = b.dataset.key;
-    const on = e => { e.preventDefault(); keys[k] = true; b.classList.add('on'); }, off = () => { keys[k] = false; b.classList.remove('on'); };
+    // a touch is captured by the button it started on: release it, so sliding a thumb from PRENO to GAS lets go of one and presses the other
+    const on = e => { e.preventDefault(); if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId); keys[k] = true; b.classList.add('on'); }, off = () => { keys[k] = false; b.classList.remove('on'); };
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+    b.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse' || e.buttons) on(e); });
+    b.addEventListener('contextmenu', e => e.preventDefault());   // a long press on iPad must not open a menu
   }
   $('#horn').addEventListener('pointerdown', e => { e.preventDefault(); honk(); });
   // drag steering: on a touch screen, put a finger anywhere on the road view and slide left/right
