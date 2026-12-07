@@ -164,7 +164,7 @@
     const s = Math.sin(h), c = Math.cos(h);
     for (const [lx, lz] of CORNERS) {
       const wx = x + lx * c + lz * s, wz = z - lx * s + lz * c;
-      if (Math.abs(wx) > W.HALF || Math.abs(wz) > W.HALF || W.inBlock(wx, wz)) return true;
+      if (!W.onRoad(wx, wz)) return true;   // off the streets (the town grid, or the Probinsya roads)
     }
     return false;
   }
@@ -344,7 +344,7 @@
   let career = null;   // created below; passengers and the engine ask it about seats, crowds and diesel
   const pax = window.PAX({ scene, W, P, earn, toast, sfx, konduktor: () => hired,
     seats: () => (career && career.C.owned.long ? 14 : 10), busy: () => (career ? (career.S.rush ? 1.6 : 1) * (career.S.busyK || 1) * (1 + career.appeal() * 0.06) : 1),
-    say: t => career && career.speak(t), tipBonus: () => (career ? career.tipBonus() : 0) });
+    say: t => career && career.speak(t), tipBonus: () => (career ? career.tipBonus() : 0), fareK: () => (career ? career.fareK() : 1) });
   const kondMesh = pax.person(0xffd400, 0x8d5a3b); kondMesh.scale.setScalar(0.85); kondMesh.position.set(0.55, 0.45, -3.75); kondMesh.rotation.y = Math.PI / 2;
   kondMesh.userData.ring.visible = false; jeep.add(kondMesh);   // hangs off the rear step
   function setHired(v) {
@@ -406,8 +406,36 @@
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) })); plate.position.set(-0.4, 1.57, 1.82); plate.rotation.y = Math.PI; cockpit.add(plate);
   }
   // from the seat, only the hood and the dashboard show: the rest of the jeep would block the road
-  function toggleCam() { camMode = 1 - camMode; cockpit.visible = camMode === 1; for (const m of jeep.children) m.visible = !camMode || m === cockpit || m === jeep.userData.hood; camera.near = camMode ? 0.1 : 0.5; camera.updateProjectionMatrix(); $('#cam').classList.toggle('on', !!camMode); placeCamera(0, true); }
+  function toggleCam() { camMode = 1 - camMode; cockpit.visible = camMode === 1; for (const m of jeep.children) { if (m === cockpit) continue; if (camMode) { m.userData.vis = m.visible; m.visible = m === jeep.userData.hood; } else m.visible = m.userData.vis !== undefined ? m.userData.vis : true; } camera.near = camMode ? 0.1 : 0.5; camera.updateProjectionMatrix(); $('#cam').classList.toggle('on', !!camMode); placeCamera(0, true); }
   $('#cam').addEventListener('click', toggleCam);
+  // photo mode (full edition): everything stops, the HUD hides, drag to circle the jeep, scroll or +/− to zoom, save a PNG
+  let photo = null;
+  function setPhoto(on) {
+    if (!window.FULL || !started || !!photo === on) return;
+    if (on && camMode) toggleCam();
+    photo = on ? { yaw: P.h + Math.PI * 0.8, pitch: 0.35, dist: 14, drag: null } : null;
+    document.body.classList.toggle('photo', on); $('#photobar').hidden = !on;
+  }
+  function photoCam() {
+    const c = Math.cos(photo.pitch), at = new THREE.Vector3(P.x, 1.6, P.z);
+    camera.position.set(P.x + Math.sin(photo.yaw) * c * photo.dist, 1.6 + Math.sin(photo.pitch) * photo.dist, P.z + Math.cos(photo.yaw) * c * photo.dist); camera.lookAt(at);
+  }
+  function savePhoto() {
+    renderer.render(scene, camera);   // draw now: the canvas is only readable right after a render
+    const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = `jeepney-city-${Date.now()}.png`; a.click();
+    sfx.chime && sfx.chime();
+  }
+  const cv = renderer.domElement;
+  cv.addEventListener('pointerdown', e => { if (photo) photo.drag = { x: e.clientX, y: e.clientY }; });
+  addEventListener('pointerup', () => { if (photo) photo.drag = null; });
+  addEventListener('pointermove', e => { if (!photo || !photo.drag) return; photo.yaw -= (e.clientX - photo.drag.x) * 0.008; photo.pitch = clamp(photo.pitch + (e.clientY - photo.drag.y) * 0.006, 0.05, 1.3); photo.drag = { x: e.clientX, y: e.clientY }; });
+  cv.addEventListener('wheel', e => { if (photo) { photo.dist = clamp(photo.dist * (e.deltaY > 0 ? 1.1 : 0.9), 5, 60); e.preventDefault(); } }, { passive: false });
+  $('#photo').addEventListener('click', () => setPhoto(true));
+  $('#ph-save').addEventListener('click', savePhoto);
+  $('#ph-close').addEventListener('click', () => setPhoto(false));
+  $('#ph-in').addEventListener('click', () => { photo.dist = clamp(photo.dist * 0.8, 5, 60); });
+  $('#ph-out').addEventListener('click', () => { photo.dist = clamp(photo.dist * 1.25, 5, 60); });
+  $('#photo').hidden = !window.FULL;
   // pause: the clock, traffic and passengers all wait. Uwi na ends the shift now (fares kept, full boundary paid)
   let paused = false;
   function setPause(on) {
@@ -418,7 +446,12 @@
   $('#pause').addEventListener('click', () => setPause(!paused));
   $('#p-resume').addEventListener('click', () => setPause(false));
   $('#p-home').addEventListener('click', () => { setPause(false); career.endShift(); });
-  addEventListener('keydown', e => { if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat && started) setPause(!paused); });
+  addEventListener('keydown', e => {
+    if (e.repeat || !started) return;
+    if (e.code === 'KeyF') { setPhoto(!photo); return; }
+    if (photo) { if (e.code === 'Escape') setPhoto(false); return; }
+    if (e.code === 'KeyP' || e.code === 'Escape') setPause(!paused);
+  });
   addEventListener('keydown', e => { if (e.code === 'KeyC' && !e.repeat && started) toggleCam(); });
   $('#kond').addEventListener('click', () => { $('#kpanel').hidden = !$('#kpanel').hidden; });
   $('#k-close').addEventListener('click', () => { $('#kpanel').hidden = true; });
@@ -447,8 +480,12 @@
   // ---------- HUD + mini-map ----------
   const map = $('#map'), mg = map.getContext('2d');
   function drawMap() {
-    const s = map.width / W.SIZE, c = map.width / 2;
-    mg.fillStyle = '#4a4a4f'; mg.fillRect(0, 0, map.width, map.height);
+    // the map frames the town, or the town and the Probinsya loop when that route is driven
+    const prov = W.ROUTE && W.ROUTE.sign === 'PROBINSYA', span = prov ? W.PROV.xe + W.ROAD + W.HALF : W.SIZE, cx = prov ? (W.PROV.xe + W.ROAD - W.HALF) / 2 : 0;
+    const s = map.width / span, c = 0;
+    mg.fillStyle = prov ? '#7fae4a' : '#4a4a4f'; mg.fillRect(0, 0, map.width, map.height);
+    mg.save(); mg.translate(map.width / 2 - cx * s, map.height / 2);
+    if (prov) { mg.fillStyle = '#4a4a4f'; mg.fillRect(-W.HALF * s, -W.HALF * s, W.SIZE * s, W.SIZE * s); for (const r of W.extraRoads) mg.fillRect(r.x0 * s, r.z0 * s, (r.x1 - r.x0) * s, (r.z1 - r.z0) * s); }
     for (const b of W.blocks) {
       mg.fillStyle = b.kind === 'houses' ? '#c9c2b2' : b.kind === 'plaza' ? '#9ccc65' : b.kind === 'church' ? '#f1e6cf' : '#f0a868';
       const h = W.BLOCK / 2 * s; mg.fillRect(c + b.x * s - h, c + b.z * s - h, h * 2, h * 2);
@@ -460,6 +497,7 @@
     mg.save(); mg.translate(c + P.x * s, c + P.z * s); mg.rotate(-P.h);
     mg.fillStyle = '#d23f2a'; mg.strokeStyle = '#fff'; mg.lineWidth = 1.5;
     mg.beginPath(); mg.moveTo(0, 7); mg.lineTo(5, -5); mg.lineTo(-5, -5); mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
+    mg.restore();
   }
   function hud() { $('#speed').textContent = Math.round(Math.abs(P.v) * 3.6); $('#money').textContent = (money < 0 ? '−₱' : '₱') + Math.abs(Math.round(money)).toLocaleString(); $('#money').classList.toggle('neg', money < 0); drawMap(); }
 
@@ -508,7 +546,7 @@
   function frame(t) {
     const rawDt = (t - last) / 1000, dt = Math.min(0.05, rawDt); last = t;
     perf(rawDt);
-    if (started && !paused) step(dt);
+    if (started && !paused && !photo) step(dt);
     // body motion: squat when accelerating, dive when braking, lean out of corners (smoothed, so it feels like suspension)
     const acc = dt > 0 ? (P.v - lastV) / dt : 0; lastV = P.v;
     const slip = Math.abs(P.steer) * Math.abs(P.v) / 6;   // ~1 = a hard turn at speed
@@ -521,7 +559,7 @@
     // the shadow box and sun follow the jeep; reflections fade with the daylight
     sun.position.set(P.x + SUN_OFF.x * 0.4, SUN_OFF.y * 0.4, P.z + SUN_OFF.z * 0.4); sun.target.position.set(P.x, 0, P.z);
     const envK = Math.min(1, hemi.intensity / 2.2); for (const m of envMats) m.envMapIntensity = envK;
-    if (!(window.G && G.freeCam)) placeCamera(dt, false);   // freeCam: screenshot tool aims the camera itself
+    if (photo) photoCam(); else if (!(window.G && G.freeCam)) placeCamera(dt, false);   // freeCam: screenshot tool aims the camera itself
     hud();
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
@@ -530,7 +568,7 @@
   requestAnimationFrame(frame);
 
   // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name sets up a screenshot) ----------
-  window.G = { toast, setPause, paused: () => paused, sfx, lite: () => lite, setLite, days, career, P, keys, step, camera, renderer, pax, rules, npc, KOND, hired: () => hired, setHired, hireOrFire, money: () => money, setMoney: v => { money = v; }, start, blocked, START, MAX_V, jeep, placeCamera, render: () => renderer.render(scene, camera), started: () => started };
+  window.G = { setPhoto, photo: () => photo, toast, setPause, paused: () => paused, sfx, lite: () => lite, setLite, days, career, P, keys, step, camera, renderer, pax, rules, npc, KOND, hired: () => hired, setHired, hireOrFire, money: () => money, setMoney: v => { money = v; }, start, blocked, START, MAX_V, jeep, placeCamera, render: () => renderer.render(scene, camera), started: () => started };
   const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
   if (shot && shot !== 'title') {
     start();

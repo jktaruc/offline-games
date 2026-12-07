@@ -24,18 +24,25 @@
       <p id="g-boundary" class="muted"></p>
       <p class="appeal">Ganda ng jeep: <b id="g-appeal"></b></p>
       <p id="g-event" class="g-event"></p>
+      <p id="g-thanks" class="g-thanks" hidden>⭐ Salamat po for buying the full version! You keep this game going.</p>
+      <h3>Shift</h3>
+      <div id="g-modes" class="g-routes"></div>
       <h3>Ruta</h3>
       <div id="g-routes" class="g-routes"></div>
+      <div id="g-designs-wrap" hidden><h3>Jeep design</h3><div id="g-designs" class="g-routes"></div></div>
       <h3>Diesel <span id="g-fuel" class="muted"></span> <button id="g-fill" class="small">Fill up</button></h3>
       <h3>Garahe</h3>
       <div id="g-upgrades" class="g-ups"></div>
       <h3>Achievements</h3>
       <div id="g-ach" class="g-ach"></div>
+      <p id="g-full" class="g-full">🔒 <b>Full version</b> ($5 download on itch): the <b>Probinsya</b> expansion (a 2.7 km highway route through rice fields to the beach and a barangay terminal, fares ×1.8), Terminal Express route, night shift, sandbox mode, 6 jeep designs, a fleet of up to 5 jeepneys, photo mode, 3 save slots and save backups.</p>
+      <p id="g-backup" class="g-backup" hidden>💾 Saves by itself in this browser. <button id="g-slots" class="small">Save slots</button></p>
       <button id="start" class="primary">Arangkada!</button>
       <button id="g-reset" class="small reset">🔄 New game</button>
       <p class="help keys-only"><kbd>W</kbd>/<kbd>↑</kbd> gas · <kbd>S</kbd>/<kbd>↓</kbd> brake &amp; reverse · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>H</kbd> busina · <kbd>K</kbd> konduktor<br>Sukli: click the coins, or <kbd>1</kbd>–<kbd>5</kbd> then <kbd>Enter</kbd></p>
     </div>
   </div>
+  <div id="photobar" hidden><span>📷 Drag to look around</span><button id="ph-out" aria-label="Zoom out">−</button><button id="ph-in" aria-label="Zoom in">+</button><button id="ph-save" class="go">💾 Save photo</button><button id="ph-close">✕ Close</button></div>
   <div id="summary" class="screen" hidden>
     <div class="panel">
       <h2>Day done!</h2>
@@ -54,6 +61,7 @@
     <button id="radio" aria-label="Radio">📻</button>
     <button id="cam" aria-label="Driver's seat camera">🎥</button>
     <button id="pause" aria-label="Pause">⏸</button>
+    <button id="photo" aria-label="Photo mode" hidden>📷</button>
     <canvas id="map" width="170" height="170" aria-label="Mini-map"></canvas>
     <ul id="goals" hidden></ul>
     <div id="tut" hidden><span id="tut-text"></span> <button id="tut-skip">Skip</button></div>
@@ -66,6 +74,16 @@
       <p id="p-info" class="muted"></p>
       <button id="p-resume" class="primary">▶ Tuloy</button>
       <button id="p-home" class="small">🏠 Uwi na: end the shift now (keep the fares, pay the boundary)</button>
+      <button id="p-slots" class="small full-only" hidden>💾 Save slots</button>
+    </div>
+  </div>
+  <div id="slots" class="screen" hidden>
+    <div class="panel">
+      <h2>💾 Save slots</h2>
+      <p class="muted">Your game also saves by itself. Save to a slot to keep a copy; load any slot at any time. Loading in the middle of a shift starts that day over.</p>
+      <div id="slot-list"></div>
+      <p class="muted small-row"><button id="g-export" class="small">Back up to a file</button> <label class="small filebtn">Load a backup file<input id="g-import" type="file" accept=".json,application/json" hidden></label></p>
+      <button id="slots-close" class="primary">Close</button>
     </div>
   </div>
   <div id="kpanel" hidden>
@@ -95,10 +113,12 @@
     </div>
   </div>
 
+  <script src="edition.js"></script>
   <script src="lib/three.min.js"></script>
   <script src="lib/GLTFLoader.js"></script>
   <script src="assets/jeepney.glb.js"></script>
   <script src="assets/props.glb.js"></script>
+  <script src="assets/tex.js"></script>
   <script src="world.js"></script>
   <script src="passengers.js"></script>
   <script src="traffic.js"></script>

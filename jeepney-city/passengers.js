@@ -14,7 +14,7 @@ window.PAX = api => {
   const SKIN = [0x8d5a3b, 0xa8704a, 0xc08a5e, 0x7a4a2e, 0xb57c52];
   const BILLS = [20, 20, 50, 50, 100];
   const timeoutPenalty = owed => Math.round(5 + owed * 0.1);   // same as Route Rush: ignoring change never pays
-  const fareFor = d => Math.min(25, 13 + Math.floor(Math.max(0, d - 200) / 150));   // ₱13 minimum, +₱1 per 150 m
+  const fareFor = d => Math.round(Math.min(25, 13 + Math.floor(Math.max(0, d - 200) / 150)) * (api.fareK ? api.fareK() : 1));   // ₱13 minimum, +₱1 per 150 m; express route and night shift pay more
 
   // people wait only at the loading/unloading zones on the route: three places along each zone's curb
   const spots = [];

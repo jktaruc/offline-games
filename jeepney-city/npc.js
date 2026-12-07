@@ -330,7 +330,7 @@ window.NPC = api => {
     return took;
   }
   const RIVAL_PAINT = [0x43a047, 0x1e88e5, 0x8e24aa];
-  function resetRivals(n = 2) {
+  function resetRivals(n = W.ROUTE && W.ROUTE.noRivals ? 0 : 2) {   // no rivals out in the province (their driving follows the town grid)
     for (const c of rivals) scene.remove(c.mesh);
     rivals.length = 0;
     for (let i = 0; i < n; i++) {

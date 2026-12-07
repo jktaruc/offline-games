@@ -17,7 +17,26 @@ window.CAREER = api => {
     TANK: 10, BIG_TANK: 16,
     RESCUE_L: 3, RESCUE_FEE: 100,
     SECOND_JEEP_NET: 90,    // what your second jeepney's driver hands you after a shift
+    NIGHT: { START_H: 21, END_H: 29, busy: 0.6, fareK: 1.5 },   // full edition: 9 PM to 5 AM, fewer riders, higher fares
+    FLEET_MAX: 5, FLEET_COST: 2500,                             // full edition: each extra jeep costs FLEET_COST × how many you own + 1
   };
+  const FULL = !!window.FULL;
+  // shift modes: day (5 AM–9 PM), night (full: 9 PM–5 AM) and sandbox (full: no boundary, no diesel, no clock, nothing saved)
+  const MODES = [
+    { id: 'day', icon: '☀️', name: 'Day shift', desc: '5 AM to 9 PM' },
+    { id: 'night', icon: '🌙', name: 'Night shift', desc: '9 PM to 5 AM: fewer riders, fares ×1.5', full: true },
+    { id: 'sandbox', icon: '🏖️', name: 'Sandbox', desc: 'Free driving: no boundary, no diesel, no clock. Nothing is saved.', full: true },
+  ];
+  // full edition jeep designs: a body colour (and chrome finish) plus painted side art
+  const DESIGNS = [
+    { id: 'plain', name: 'Plain', body: null },
+    { id: 'chrome', name: 'Pure chrome', body: 0xd7dde2, metal: 0.9 },
+    { id: 'rainbow', name: 'Bahaghari', body: 0xffffff, art: 'rainbow' },
+    { id: 'flames', name: 'Apoy', body: 0x212121, art: 'flames' },
+    { id: 'pasko', name: 'Paskong Pinoy', body: 0x1b5e20, art: 'pasko' },
+    { id: 'ave', name: 'Ave Maria', body: 0x1e3f8a, art: 'ave' },
+    { id: 'beach', name: 'Beach trip', body: 0x4fc3f7, art: 'beach' },
+  ];
   const UPGRADES = [
     { id: 'long', name: 'Long jeepney', icon: '🚌', cost: 900, desc: '14 seats instead of 10. Boundary +₱' + ECON.LONG_BOUNDARY + '.' },
     { id: 'tank', name: 'Big diesel tank', icon: '⛽', cost: 400, desc: `${ECON.BIG_TANK} L instead of ${ECON.TANK} L.` },
@@ -31,17 +50,22 @@ window.CAREER = api => {
 
   // ---------- saved career ----------
   const KEY = 'jeepcity-career-v1';
-  const C = Object.assign({ day: 1, fuel: ECON.TANK, owned: {}, paint: 0, routes: [true, false], route: 0 },
+  const C = Object.assign({ day: 1, fuel: ECON.TANK, owned: {}, paint: 0, routes: [true, false, false], route: 0, mode: 'day', design: 0, fleet: 0 },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+  if (C.owned.second && !C.fleet) C.fleet = 1;   // older saves: the second jeepney is the first fleet jeep
+  if (!FULL) { if (MODES.find(m => m.id === C.mode).full) C.mode = 'day'; if (W.ROUTES[C.route].full) C.route = 0; }   // a full-edition save opened in the free build
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(C)); } catch (e) { /* private mode */ } };
   const tank = () => (C.owned.tank ? ECON.BIG_TANK : ECON.TANK);
-  const boundary = () => (C.owned.own ? 0 : ECON.BOUNDARY + (C.owned.long ? ECON.LONG_BOUNDARY : 0));
+  const boundary = () => (C.owned.own || C.mode === 'sandbox' ? 0 : ECON.BOUNDARY + (C.owned.long ? ECON.LONG_BOUNDARY : 0));
+  const fleetNet = () => (C.mode === 'sandbox' ? 0 : C.fleet * ECON.SECOND_JEEP_NET);
+  const fareK = () => (W.ROUTES[C.route].fareK || 1) * (C.mode === 'night' ? ECON.NIGHT.fareK : 1);
 
   // ---------- shift state ----------
   const S = { on: false, t: 0, freeze: false, income: 0, spent: 0, lastTrip: false, rush: false, empty: 0, fillMsg: 0, barked: null };
-  const hour = () => ECON.START_H + (ECON.END_H - ECON.START_H) * Math.min(1, S.t / ECON.SHIFT);
-  const clockText = h => { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10, ap = hh >= 12 ? 'PM' : 'AM'; return `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${ap}`; };
-  const isRush = h => (h >= 6 && h < 9) || (h >= 17 && h < 19);
+  const H0 = () => (C.mode === 'night' ? ECON.NIGHT.START_H : ECON.START_H), H1 = () => (C.mode === 'night' ? ECON.NIGHT.END_H : ECON.END_H);
+  const hour = () => (C.mode === 'sandbox' ? 10 : H0() + (H1() - H0()) * Math.min(1, S.t / ECON.SHIFT));   // night hours run past 24
+  const clockText = h => { h %= 24; const hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10, ap = hh >= 12 ? 'PM' : 'AM'; return `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${ap}`; };
+  const isRush = h => C.mode === 'day' && ((h >= 6 && h < 9) || (h >= 17 && h < 19));
   function onEarn(x) { if (!S.on) return; if (x > 0) S.income += x; else S.spent -= x; }
 
   // ---------- gas stations: one per route, at the first curb without a loading zone ----------
@@ -89,8 +113,32 @@ window.CAREER = api => {
   const ledMats = [0xff1744, 0x00e5ff, 0xffea00, 0x76ff03, 0xd500f9].map(c => new THREE.MeshBasicMaterial({ color: c }));
   for (let k = 0; k < 12; k++) for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.4), ledMats[k % ledMats.length]); b.position.set(s * 1.27, 2.47, 2.0 - k * 0.48); leds.add(b); }
   const head = new THREE.SpotLight(0xfff1c8, 0, 60, 0.5, 0.6, 1); head.position.set(0, 1.6, 3.9); head.target.position.set(0, 0, 18); jeep.add(head, head.target);
+  // painted side art for the full-edition designs (original drawings, canvas)
+  const artCache = {};
+  function artTex(kind) {
+    if (artCache[kind]) return artCache[kind];
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 150; const g = c.getContext('2d'), W2 = c.width, H = c.height;
+    if (kind === 'rainbow') ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'].forEach((col, i) => { g.fillStyle = col; g.fillRect(0, i * H / 6, W2, H / 6 + 1); });
+    if (kind === 'flames') for (let x = -40; x < W2; x += 70) for (const [col, k] of [['#e53935', 1], ['#fb8c00', 0.75], ['#fdd835', 0.45]]) {
+      g.fillStyle = col; g.beginPath(); g.moveTo(x, H); g.quadraticCurveTo(x + 20, H - 70 * k, x + 90 * k + 40, H * (1 - 0.85 * k)); g.quadraticCurveTo(x + 40, H - 30 * k, x + 70, H); g.fill(); }
+    if (kind === 'pasko') { g.strokeStyle = '#333'; g.lineWidth = 3; g.beginPath(); for (let x = 0; x <= W2; x += 8) g.lineTo(x, 30 + Math.sin(x / 40) * 14); g.stroke();
+      ['#e53935', '#fdd835', '#43a047', '#1e88e5', '#fff'].forEach((col, i) => { for (let x = i * 22; x < W2; x += 110) { g.fillStyle = col; g.beginPath(); g.arc(x, 38 + Math.sin(x / 40) * 14, 7, 0, 7); g.fill(); } });
+      g.fillStyle = '#fff'; g.font = 'italic 900 62px Georgia, serif'; g.textAlign = 'center'; g.fillText('Maligayang Pasko!', W2 / 2, 125); }
+    if (kind === 'ave') { g.fillStyle = '#fff'; g.font = 'italic 900 78px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('✦ Ave Maria ✦', W2 / 2, H / 2);
+      g.fillStyle = '#ffd54f'; for (let i = 0; i < 24; i++) { g.beginPath(); g.arc(20 + i * 43, i % 2 ? 12 : H - 12, 4, 0, 7); g.fill(); } }
+    if (kind === 'beach') { g.fillStyle = '#fdd835'; g.beginPath(); g.arc(W2 - 120, 50, 36, 0, 7); g.fill();
+      for (const [y, col] of [[95, '#0277bd'], [118, '#01579b']]) { g.fillStyle = col; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W2; x += 10) g.lineTo(x, y + Math.sin(x / 30) * 8); g.lineTo(W2, H); g.fill(); }
+      g.strokeStyle = '#4e342e'; g.lineWidth = 8; g.beginPath(); g.moveTo(120, 110); g.quadraticCurveTo(140, 60, 170, 25); g.stroke();
+      g.fillStyle = '#2e7d32'; for (let a = 0; a < 6; a++) { g.beginPath(); g.ellipse(170 + Math.cos(a) * 30, 25 + Math.sin(a) * 12, 34, 7, a, 0, 7); g.fill(); } }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return (artCache[kind] = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.35, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -1 }));
+  }
+  const art = [-1, 1].map(s => { const p = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.46), artTex('rainbow')); p.position.set(s * 1.21, 1.37, -0.75); p.rotation.y = s * Math.PI / 2; p.visible = false; jeep.add(p); return p; });
   function applyLooks() {
-    jeep.userData.body.color.setHex(PAINTS[C.paint % PAINTS.length]);
+    const d = FULL && DESIGNS[C.design || 0].body !== null ? DESIGNS[C.design] : null;
+    jeep.userData.body.color.setHex(d ? d.body : PAINTS[C.paint % PAINTS.length]);
+    if (jeep.userData.body.metalness !== undefined) jeep.userData.body.metalness = d && d.metal ? d.metal : 0.35;
+    for (const p of art) { p.visible = !!(d && d.art); if (p.visible) p.material = artTex(d.art); }
     jeep.scale.z = C.owned.long ? 1.2 : 1;
     api.setLength(jeep.scale.z);
     leds.visible = !!C.owned.leds;
@@ -101,6 +149,7 @@ window.CAREER = api => {
   const SKY = [[5, 0x1b2a4a, 0.5], [6, 0xf4a261, 1.2], [7.5, 0x9fd4f5, 2.2], [16, 0x9fd4f5, 2.2], [17.5, 0xf08a4b, 1.4], [19, 0x3a3f6b, 0.7], [21, 0x0e1530, 0.45]];
   const ca = new THREE.Color(), cb = new THREE.Color();
   function light(h) {
+    h %= 24; if (h < ECON.START_H) h = ECON.END_H;   // after midnight: as dark as 9 PM
     let k = 0; while (k < SKY.length - 2 && h > SKY[k + 1][0]) k++;
     const [h0, c0, i0] = SKY[k], [h1, c1, i1] = SKY[k + 1], u = Math.max(0, Math.min(1, (h - h0) / (h1 - h0)));
     ca.setHex(c0).lerp(cb.setHex(c1), u);
@@ -166,32 +215,39 @@ window.CAREER = api => {
     applyLooks(); save();
     $('#garage').hidden = true; $('#summary').hidden = true;
     api.begin();
+    if (C.mode === 'sandbox') { S.busyK = 1; toast(`🏖️ <b>Sandbox:</b> ${W.ROUTES[C.route].name}. Drive as long as you like. ⏸ then <b>Uwi na</b> to finish.`); return; }
     const ev = days ? days.start() : null;   // the day's event goes in the same message
-    toast(`☀️ Day ${C.day}: ${W.ROUTES[C.route].name}. Boundary <b>${peso(boundary())}</b>. Drive until 9 PM (${Math.round(ECON.SHIFT / 60)} min).${ev ? `<br>${ev.icon} <b>${ev.name}:</b> ${ev.text}` : ''}`);
+    if (C.mode === 'night') S.busyK = (S.busyK || 1) * ECON.NIGHT.busy;
+    toast(`${C.mode === 'night' ? '🌙 Night' : '☀️ Day'} ${C.day}: ${W.ROUTES[C.route].name}. Boundary <b>${peso(boundary())}</b>. Drive until ${C.mode === 'night' ? '5 AM' : '9 PM'} (${Math.round(ECON.SHIFT / 60)} min).${ev ? `<br>${ev.icon} <b>${ev.name}:</b> ${ev.text}` : ''}`);
   }
   function endShift() {
     S.on = false; api.end();
     // passengers still on board get off at the terminal (no fare lost: they paid when they boarded)
     for (const r of [...pax.S.riders]) pax.S.riders.splice(pax.S.riders.indexOf(r), 1);
     pax.S.queue.length = 0; pax.S.cur = null; $('#change').hidden = true;
-    const extra = C.owned.second ? ECON.SECOND_JEEP_NET : 0, b = boundary();
+    if (C.mode === 'sandbox') {   // just for fun: money and diesel go back to how they were
+      const fun = S.income - S.spent; api.setMoney(C.dayStart.money); C.fuel = C.dayStart.fuel; delete C.dayStart; save();
+      $('#summary .sum-body').innerHTML = `<div><span>Fares and tips (for fun)</span><b>${peso(fun)}</b></div><p class="muted">🏖️ Sandbox: your savings and diesel are unchanged.</p>`;
+      $('#summary h2').textContent = 'Sandbox done!'; $('#summary').hidden = false; return;
+    }
+    const extra = fleetNet(), b = boundary();
     api.earn(extra - b);
     const goals = days ? days.end() : { html: '', bonus: 0 };
     const net = S.income - S.spent + extra - b + goals.bonus;
     $('#summary .sum-body').innerHTML = goals.html + `
       <div><span>Fares and tips</span><b>${peso(S.income)}</b></div>
       <div><span>Diesel, fines, sweldo, fees</span><b class="neg">${peso(-S.spent)}</b></div>
-      ${extra ? `<div><span>From your second jeepney</span><b>${peso(extra)}</b></div>` : ''}
+      ${extra ? `<div><span>From your fleet (${C.fleet} jeep${C.fleet > 1 ? 's' : ''})</span><b>${peso(extra)}</b></div>` : ''}
       <div><span>${b ? 'Boundary to Boss Ramon' : 'Boundary (you own the jeep!)'}</span><b class="neg">${peso(-b)}</b></div>
       <div class="total"><span>Take-home today</span><b class="${net < 0 ? 'neg' : ''}">${peso(net)}</b></div>
       <div class="savings"><span>Savings</span><b class="${api.money() < 0 ? 'neg' : ''}">${peso(api.money())}${api.money() < 0 ? ' (utang)' : ''}</b></div>`;
-    $('#summary h2').textContent = `Day ${C.day} done!`;
+    $('#summary h2').textContent = `${C.mode === 'night' ? 'Night' : 'Day'} ${C.day} done!`;
     C.day++; delete C.dayStart; save();
     $('#summary').hidden = false;
   }
   function update(dt) {
     if (!S.on) return;
-    if (!S.freeze) S.t += dt;
+    if (!S.freeze && C.mode !== 'sandbox') S.t += dt;
     const h = hour();
     $('#clock').textContent = clockText(h);
     const night = light(h);
@@ -201,10 +257,10 @@ window.CAREER = api => {
     if (rush !== S.rush) S.rush = rush;   // the clock shows 🔥: no message while you drive
     $('#clock').classList.toggle('rush', rush);
     npc.setCount(Math.round((rush ? 34 : 22) * api.trafficK()));
-    if (h >= 20.5 && !S.lastTrip) { S.lastTrip = true; toast('🌙 <b>Last trip!</b> The shift ends at 9 PM.'); }
-    if (h >= ECON.END_H && !S.freeze) { endShift(); return; }
-    // diesel: used per metre driven; empty tank means no power
-    C.fuel = Math.max(0, C.fuel - Math.abs(P.v) * dt / 1000 * ECON.L_PER_KM);
+    if (h >= H1() - 0.5 && !S.lastTrip && C.mode !== 'sandbox') { S.lastTrip = true; toast(`🌙 <b>Last trip!</b> The shift ends at ${C.mode === 'night' ? '5 AM' : '9 PM'}.`); }
+    if (h >= H1() && !S.freeze) { endShift(); return; }
+    // diesel: used per metre driven; empty tank means no power (sandbox: free diesel)
+    if (C.mode !== 'sandbox') C.fuel = Math.max(0, C.fuel - Math.abs(P.v) * dt / 1000 * ECON.L_PER_KM);
     if (C.fuel <= 0) {
       S.empty += dt;
       if (S.empty > 4) {   // a tricycle brings a gallon
@@ -228,7 +284,7 @@ window.CAREER = api => {
     if (C.fuel > tank() * 0.5) S.lowWarned = false;
     $('#fuel i').style.width = (C.fuel / tank() * 100) + '%';
     $('#fuel').classList.toggle('low', C.fuel < tank() * 0.2);
-    if (days) days.update(dt);
+    if (days && C.mode !== 'sandbox') days.update(dt);
   }
   const noFuel = () => S.on && C.fuel <= 0;
   // how attractive your jeepney is to passengers (0..5 stars): more people wait for you, and some let a rival pass
@@ -253,31 +309,84 @@ window.CAREER = api => {
     $('#g-fuel').textContent = `${C.fuel.toFixed(1)} / ${tank()} L`;
     const need = tank() - C.fuel, cost = Math.ceil(need * ECON.DIESEL);
     $('#g-fill').disabled = need < 0.05 || m < cost; $('#g-fill').textContent = need < 0.05 ? 'Full' : `Fill up ${peso(cost)}`;
-    $('#g-routes').innerHTML = W.ROUTES.map((R, k) => `<button data-route="${k}" class="${C.route === k ? 'sel' : ''}">${R.name}<small>${C.routes[k] ? (C.route === k ? '✓ driving this' : 'tap to drive') : `prangkisa ${peso(R.cost)}`}</small></button>`).join('');
+    $('#g-routes').innerHTML = W.ROUTES.map((R, k) => R.full && !FULL ? `<button disabled class="locked">${R.name}<small>🔒 Full version</small></button>`
+      : `<button data-route="${k}" class="${C.route === k ? 'sel' : ''}">${R.name}<small>${C.routes[k] ? (C.route === k ? '✓ driving this' : 'tap to drive') : `prangkisa ${peso(R.cost)}`}${R.fareK > 1 ? ' · fares ×' + R.fareK : ''}</small></button>`).join('');
+    $('#g-modes').innerHTML = MODES.map(m => m.full && !FULL ? `<button disabled class="locked">${m.icon} ${m.name}<small>🔒 Full version</small></button>`
+      : `<button data-mode="${m.id}" class="${C.mode === m.id ? 'sel' : ''}" ${m.id !== 'day' && !C.tut ? 'disabled' : ''}>${m.icon} ${m.name}<small>${m.desc}</small></button>`).join('');
+    $('#g-designs-wrap').hidden = !FULL;
+    if (FULL) $('#g-designs').innerHTML = DESIGNS.map((d, k) => `<button data-design="${k}" class="${(C.design || 0) === k ? 'sel' : ''}">${d.name}<small>${k ? 'free · tap to use' : 'your paint colour'}</small></button>`).join('');
+    $('#g-full').hidden = FULL; $('#g-thanks').hidden = !FULL; $('#g-backup').hidden = !FULL;
     const k = api.konduktor;
     $('#g-upgrades').innerHTML = [
       `<button data-kond class="${k.hired() ? 'own' : ''}"><span>👤</span><b>Konduktor</b><small>${k.hired() ? `Hired · ₱${k.KOND.wage}/min · tap to let go` : `Gives the sukli for you. ${peso(k.KOND.cost)}, then ₱${k.KOND.wage}/min`}</small></button>`,
-      ...UPGRADES.map(u => {
+      ...(FULL ? [`<button data-up="fleet" ${C.fleet >= ECON.FLEET_MAX || m < fleetCost() ? 'disabled' : ''}><span>🚐</span><b>Fleet: ${C.fleet}/${ECON.FLEET_MAX} jeeps</b><small>${C.fleet >= ECON.FLEET_MAX ? '✓ Full fleet' : `Add a jeepney + driver: ₱${ECON.SECOND_JEEP_NET} more after every shift. ${peso(fleetCost())}`}</small></button>`] : []),
+      ...UPGRADES.filter(u => !(FULL && u.id === 'second')).map(u => {
         const own = C.owned[u.id] && !u.repeat;
         return `<button data-up="${u.id}" class="${own ? 'own' : ''}" ${own || m < u.cost ? 'disabled' : ''}><span>${u.icon}</span><b>${u.name}</b><small>${own ? '✓ Owned' : `${u.desc} ${peso(u.cost)}`}</small></button>`;
       }),
     ].join('');
   }
+  const fleetCost = () => ECON.FLEET_COST * (C.fleet + 1);
   function buy(id) {
+    if (id === 'fleet') {
+      if (!FULL || C.fleet >= ECON.FLEET_MAX || api.money() < fleetCost()) return;
+      api.earn(-fleetCost()); C.fleet++; C.owned.second = true; sfx.kaching(); save(); renderGarage(); return;
+    }
     const u = UPGRADES.find(q => q.id === id); if (!u || api.money() < u.cost || (C.owned[id] && !u.repeat)) return;
-    api.earn(-u.cost); C.owned[id] = true; if (id === 'paint') C.paint++;
+    api.earn(-u.cost); C.owned[id] = true; if (id === 'paint') { C.paint++; C.design = 0; } if (id === 'second') C.fleet = Math.max(1, C.fleet);
     sfx.kaching(); applyLooks(); save(); renderGarage();
   }
   function openGarage() { $('#summary').hidden = true; renderGarage(); applyLooks(); $('#garage').hidden = false; }
   $('#g-upgrades').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.up) buy(b.dataset.up);
+    if (b.dataset.up) buy(b.dataset.up);   // includes 'fleet'
     if ('kond' in b.dataset) { api.konduktor.hireOrFire(); renderGarage(); }
   });
   $('#g-routes').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const k = +b.dataset.route, R = W.ROUTES[k];
     if (!C.routes[k]) { if (api.money() < R.cost) { toast(`Kulang ang pera: the ${R.name} prangkisa costs ${peso(R.cost)}.`, 'bad'); return; } api.earn(-R.cost); C.routes[k] = true; sfx.kaching(); }
     C.route = k; save(); applyLooks(); renderGarage();
+  });
+  $('#g-modes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !b.dataset.mode) return; C.mode = b.dataset.mode; save(); renderGarage(); });
+  $('#g-designs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !b.dataset.design) return; C.design = +b.dataset.design; save(); applyLooks(); renderGarage(); });
+  // full edition: back up the save to a file, and load it again (the game also saves by itself in this browser)
+  $('#g-export').addEventListener('click', () => {
+    save(); const data = JSON.stringify({ game: 'jeepney-city', career: C, play: localStorage.getItem(api.saveKey) });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = `jeepney-city-day${C.day}.json`; a.click();
+  });
+  // save slots (full edition): copies of the live save (career + money/konduktor), kept in this browser
+  const SLOTS_KEY = 'jeepcity-slots-v1', NSLOTS = 3;
+  const readSlots = () => { try { return JSON.parse(localStorage.getItem(SLOTS_KEY)) || {}; } catch (e) { return {}; } };
+  function renderSlots() {
+    const sl = readSlots();
+    $('#slot-list').innerHTML = Array.from({ length: NSLOTS }, (_, i) => {
+      const s = sl[i + 1], c = s && JSON.parse(s.career);
+      return `<div class="slot"><b>Slot ${i + 1}</b><span>${s ? `Day ${c.day} · ${peso(JSON.parse(s.play || '{}').money || 0)} · ${new Date(s.at).toLocaleString()}` : 'empty'}</span>
+        <button data-save="${i + 1}" class="small">Save here</button><button data-load="${i + 1}" class="small go" ${s ? '' : 'disabled'}>Load</button></div>`;
+    }).join('');
+  }
+  function saveSlot(n) {
+    save(); const sl = readSlots();
+    sl[n] = { career: localStorage.getItem(KEY), play: localStorage.getItem(api.saveKey), at: Date.now() };
+    try { localStorage.setItem(SLOTS_KEY, JSON.stringify(sl)); } catch (e) { toast('Could not save: browser storage is full or blocked.', 'bad'); return; }
+    sfx.coin(); toast(`💾 Saved to slot ${n}.`, 'good'); renderSlots();
+  }
+  function loadSlot(n) {
+    const s = readSlots()[n]; if (!s) return;
+    localStorage.setItem(KEY, s.career); if (s.play) localStorage.setItem(api.saveKey, s.play); else localStorage.removeItem(api.saveKey);
+    location.reload();
+  }
+  const openSlots = () => { if (!FULL) return; renderSlots(); $('#slots').hidden = false; };
+  $('#slot-list').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.save) saveSlot(+b.dataset.save); if (b.dataset.load) loadSlot(+b.dataset.load); });
+  $('#g-slots').addEventListener('click', openSlots);
+  $('#p-slots').addEventListener('click', openSlots);
+  $('#slots-close').addEventListener('click', () => { $('#slots').hidden = true; });
+  $('#p-slots').hidden = !FULL;
+  $('#g-import').addEventListener('change', e => {
+    const f = e.target.files[0]; if (!f) return;
+    f.text().then(t => { const d = JSON.parse(t); if (d.game !== 'jeepney-city' || !d.career) throw new Error('not a Jeepney City save');
+      localStorage.setItem(KEY, JSON.stringify(d.career)); if (d.play) localStorage.setItem(api.saveKey, d.play); location.reload(); })
+      .catch(() => toast('That file is not a Jeepney City save.', 'bad'));
   });
   $('#g-fill').addEventListener('click', () => { const need = tank() - C.fuel, cost = Math.ceil(need * ECON.DIESEL); if (api.money() < cost) return; api.earn(-cost); C.fuel = tank(); save(); sfx.coin(); renderGarage(); });
   $('#start').addEventListener('click', () => { sfx.init(); startShift(); });
@@ -297,6 +406,6 @@ window.CAREER = api => {
     location.reload();
   });
   W.setRoute(C.route); rules.showRoute(C.route); pax.setRoute(); applyLooks(); renderGarage(); light(9);
-  return { appeal, S, C, ECON, UPGRADES, update, onEarn, noFuel, startShift, endShift, openGarage, renderGarage, buy, stations, hour, tank, boundary, radio, speak, applyLooks,
+  return { saveSlot, loadSlot, readSlots, openSlots, FULL, MODES, DESIGNS, fareK, fleetNet, appeal, S, C, ECON, UPGRADES, update, onEarn, noFuel, startShift, endShift, openGarage, renderGarage, buy, stations, hour, tank, boundary, radio, speak, applyLooks,
     musicalHorn: () => !!C.owned.horn, tipBonus: () => (C.owned.leds && hour() >= 18 ? 1 : 0) + (days ? days.tipK() : 0), save, setDays: d => { days = d; renderGarage(); } };
 };

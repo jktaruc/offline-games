@@ -25,13 +25,21 @@ window.WORLD = (() => {
     for (const b of blocks) if (Math.abs(x - b.x) < h && Math.abs(z - b.z) < h) return b;
     return null;
   };
-  const onRoad = (x, z) => Math.abs(x) < HALF && Math.abs(z) < HALF && !inBlock(x, z);
+  // Probinsya (full edition): a highway east out of town on road row 3, a coast road back on row 5, joined at column 20
+  const PROV = { xe: -HALF + ROAD / 2 + 20 * CELL, za: -HALF + ROAD / 2 + 3 * CELL, zb: -HALF + ROAD / 2 + 5 * CELL };
+  const extraRoads = [
+    { x0: HALF - 1, x1: PROV.xe + ROAD / 2, z0: PROV.za - ROAD / 2, z1: PROV.za + ROAD / 2 },
+    { x0: HALF - 1, x1: PROV.xe + ROAD / 2, z0: PROV.zb - ROAD / 2, z1: PROV.zb + ROAD / 2 },
+    { x0: PROV.xe - ROAD / 2, x1: PROV.xe + ROAD / 2, z0: PROV.za - ROAD / 2, z1: PROV.zb + ROAD / 2 },
+  ];
+  const inExtra = (x, z) => extraRoads.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
+  const onRoad = (x, z) => (Math.abs(x) < HALF && Math.abs(z) < HALF && !inBlock(x, z)) || inExtra(x, z);
 
   // ---------- jeepney routes: loops through road intersections (i, j), driven in this order ----------
   const LANE = ROAD / 4;   // keep right: the curb lane centre is 3.5 m right of the road centre line
   const rightOf = (dx, dz) => ({ x: -dz, z: dx });
   const LANDMARK = { plaza: 'Plaza', court: 'Basketbolan', palengke: 'Palengke', church: 'Simbahan', school: 'Paaralan' };
-  function makeRoute(name, sign, IJ, cost) {
+  function makeRoute(name, sign, IJ, cost, extra = {}) {
     const route = IJ.map(([i, j]) => ({ x: roadC(i), z: roadC(j) }));
     const segs = route.map((a, k) => {
       const b = route[(k + 1) % route.length], len = Math.hypot(b.x - a.x, b.z - a.z);
@@ -41,25 +49,32 @@ window.WORLD = (() => {
     // loading/unloading zones: one in the middle of every other block along the route
     const zones = [];
     for (const sg of segs) {
-      const cells = Math.round(sg.len / CELL);
+      const cells = Math.round(sg.len / CELL), z0 = zones.length;
       for (let c = 0; c < cells; c++) {
-        if ((zones.length + c) % 2) continue;
+        // shortcut: the first two routes test zones.length (it grows in this loop), so they get a zone on every block; the balance was tuned on that, so only newer routes use every other block
+        if (extra.sparse ? (z0 + c) % 2 : (zones.length + c) % 2) continue;
         const t = (c + 0.5) * CELL, r = rightOf(sg.dx, sg.dz);
         const cx = sg.a.x + sg.dx * t, cz = sg.a.z + sg.dz * t;
         const curb = { x: cx + r.x * (ROAD / 2 + 1.5), z: cz + r.z * (ROAD / 2 + 1.5) };
         const lm = blocks.find(bk => LANDMARK[bk.kind] && Math.abs(bk.x - curb.x) < BLOCK / 2 + 2 && Math.abs(bk.z - curb.z) < BLOCK / 2 + 2);
+        const mark = (extra.marks || []).find(q => Math.hypot(q.x - curb.x, q.z - curb.z) < q.r);
         zones.push({ s: sg.s0 + t, dx: sg.dx, dz: sg.dz,
           lane: { x: cx + r.x * LANE, z: cz + r.z * LANE },   // where the jeep stops
           curb,                                                // where people wait
           face: Math.atan2(-r.x, -r.z),                        // people face the road
-          landmark: lm ? LANDMARK[lm.kind] : null });
+          landmark: mark ? mark.name : lm ? LANDMARK[lm.kind] : null });
       }
     }
-    return { name, sign, cost, route, segs, LEN: acc, zones };
+    return { name, sign, cost, route, segs, LEN: acc, zones, fareK: 1, ...extra };
   }
   const ROUTES = [
     makeRoute('Bayan Loop', 'BAYAN', [[1, 1], [5, 1], [5, 5], [2, 5], [2, 3], [1, 3]], 0),
     makeRoute('Plaza–Palengke', 'PALENGKE', [[0, 2], [3, 2], [3, 5], [0, 5]], 1500),
+    // full edition: the ring road round the whole town; long trips, so fares are 30% higher
+    makeRoute('Terminal Express', 'TERMINAL', [[0, 0], [6, 0], [6, 6], [0, 6]], 3000, { fareK: 1.3, full: true, sparse: true }),
+    // full edition: out of town on the highway, through the rice fields to the barangay and its terminal, back along the coast (2.7 km)
+    makeRoute('Bayan–Probinsya', 'PROBINSYA', [[3, 3], [3, 5], [20, 5], [20, 3]], 5000, { fareK: 1.8, full: true, sparse: true, noRivals: true,
+      marks: [{ x: 600, z: PROV.za, r: 260, name: 'Palayan' }, { x: 950, z: PROV.zb, r: 260, name: 'Dalampasigan' }, { x: PROV.xe, z: (PROV.za + PROV.zb) / 2, r: 90, name: 'Terminal' }, { x: 1050, z: PROV.za, r: 130, name: 'Barangay San Isidro' }] }),
   ];
   let cur = ROUTES[0];
   // nearest point on the active route's centre line: { d (metres off the line), s (distance along the loop), seg }
@@ -95,7 +110,7 @@ window.WORLD = (() => {
 
   // traffic lights at every intersection any route passes through
   const lights = [];
-  const addLight = (x, z) => { if (!lights.some(L => Math.hypot(L.x - x, L.z - z) < 1)) lights.push({ x: roadC(Math.round((x + HALF - ROAD / 2) / CELL)), z: roadC(Math.round((z + HALF - ROAD / 2) / CELL)) }); };
+  const addLight = (x, z) => { if (Math.abs(x) > HALF || Math.abs(z) > HALF) return; if (!lights.some(L => Math.hypot(L.x - x, L.z - z) < 1)) lights.push({ x: roadC(Math.round((x + HALF - ROAD / 2) / CELL)), z: roadC(Math.round((z + HALF - ROAD / 2) / CELL)) }); };
   for (const R of ROUTES) for (const sg of R.segs) {
     const n = Math.round(sg.len / CELL);
     for (let c = 0; c < n; c++) addLight(sg.a.x + sg.dx * c * CELL, sg.a.z + sg.dz * c * CELL);
@@ -185,7 +200,7 @@ window.WORLD = (() => {
     const groundMat = new THREE.MeshLambertMaterial({ map: grassTex(SIZE * 3 / 10) });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(SIZE * 3, SIZE * 3), groundMat);
     // photo textures (Poly Haven, CC0, assets/tex): swapped in once loaded; the painted canvases stay if they can't load
-    const photo = (file, mat, rep) => new THREE.TextureLoader().load('assets/tex/' + file, t => {
+    const photo = (file, mat, rep) => new THREE.TextureLoader().load((window.TEX && window.TEX[file]) || 'assets/tex/' + file, t => {
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
       mat.map = t; mat.needsUpdate = true;
       if (file === 'grass.jpg') mat.color.setHex(0x9fd27a);   // the photo is a dry field: tropical green
@@ -441,17 +456,89 @@ window.WORLD = (() => {
       const a = rnd(0, Math.PI * 2), r = HALF + rnd(12, 70);
       tree(Math.cos(a) * r, Math.sin(a) * r, rnd() < 0.5);
     }
+    buildProvince(scene, M, mat, tree);
     mergeStatic(scene, realScene);
     api.boxTrees = new THREE.Group(); mergeStatic(treeG, api.boxTrees); realScene.add(api.boxTrees);
+  }
+
+  // ---------- Probinsya scenery (built for both editions; only the full edition has the route) ----------
+  function buildProvince(scene, M, mat, tree) {
+    const { xe, za, zb } = PROV, x0 = HALF;
+    const add = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; scene.add(o); return o; };
+    // a flat strip with UVs scaled like the town's big planes, so textures keep their size
+    const strip = (cx, cz, w, l, m, y, rep) => { const g = new THREE.PlaneGeometry(w, l), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / rep, uv.getY(i) * l / rep); const o = new THREE.Mesh(g, m); o.rotation.x = -Math.PI / 2; o.position.set(cx, y, cz); scene.add(o); return o; };
+    const len = xe + ROAD / 2 - x0;
+    // ground beyond the town, then the roads
+    strip(x0 + 700, 0, 1400, SIZE * 3, M.grass, -0.06, BLOCK);
+    for (const zz of [za, zb]) {
+      strip(x0 + len / 2, zz, len, ROAD, M.road, 0.005, SIZE);   // M.road repeats its texture across SIZE metres
+      for (let x = x0 + 4; x < xe - 10; x += 12) strip(x, zz, 5, 0.25, M.line, 0.02, 1);   // dashed centre line
+      for (const s of [-1, 1]) strip(x0 + len / 2, zz + s * (ROAD / 2 - 0.4), len, 0.2, M.line, 0.02, 1);
+      for (const s of [-1, 1]) strip(x0 + len / 2, zz + s * (ROAD / 2 + 1.5), len, 3, mat(0xb9a98a), 0.01, 4);   // gravel shoulders
+    }
+    strip(xe, (za + zb) / 2, ROAD, zb - za + ROAD, M.road, 0.006, SIZE);
+    // rice fields between the two roads and south of the highway: flooded paddies in rows
+    const pc = document.createElement('canvas'); pc.width = pc.height = 128; const pg = pc.getContext('2d');
+    pg.fillStyle = '#7fae4a'; pg.fillRect(0, 0, 128, 128); for (let r = 0; r < 128; r += 8) { pg.fillStyle = r % 16 ? '#9cc85a' : '#5f8f3a'; pg.fillRect(0, r, 128, 3); }
+    pg.fillStyle = '#8b7d5a'; pg.fillRect(0, 0, 128, 2); pg.fillRect(0, 0, 2, 128);   // pilapil (dikes)
+    const pt = new THREE.CanvasTexture(pc); pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.colorSpace = THREE.SRGBColorSpace;
+    const paddy = new THREE.MeshLambertMaterial({ map: pt });
+    strip(x0 + 300, (za + zb) / 2, 520, zb - za - ROAD - 10, paddy, 0.004, 30);
+    strip(x0 + 380, za - 120, 700, 200, paddy, 0.004, 30);
+    // the sea and the beach north of the coast road
+    const sand = mat(0xe8d6a8), sea = new THREE.MeshLambertMaterial({ color: 0x2a8fbf, transparent: true, opacity: 0.92 });
+    strip(x0 + 700, zb + 55, 1100, 80, sand, 0.003, 20);
+    strip(x0 + 700, zb + 400, 1700, 620, sea, 0.05, 50);
+    // coconut palms along both roads, and a few groves
+    for (let x = x0 + 25; x < xe - 15; x += 38) { tree(x, za - ROAD / 2 - 6 - (x % 7), true); tree(x + 19, zb + ROAD / 2 + 7 + (x % 5), true); if (x % 3 < 1.3) tree(x + 9, za + ROAD / 2 + 9, true); }
+    for (let k = 0; k < 40; k++) tree(x0 + 650 + rnd(0, 500), za - 60 - rnd(0, 180), rnd() < 0.8);
+    // bahay kubo: bamboo walls on stilts, nipa roofs
+    const bamboo = mat(0xc8a56a), nipa = mat(0x9b7a3c), dark = mat(0x4a3a24);
+    const kubo = (x, z, ry) => {
+      for (const [sx, sz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) add(new THREE.BoxGeometry(0.25, 1.2, 0.25), dark, x + sx, 0.6, z + sz, ry);
+      add(new THREE.BoxGeometry(4, 2.4, 4), bamboo, x, 2.4, z, ry);
+      const roof = add(new THREE.ConeGeometry(3.6, 2.6, 4), nipa, x, 4.9, z, ry + Math.PI / 4);
+      add(new THREE.BoxGeometry(1, 1.4, 0.1), dark, x + Math.sin(ry) * 2.02, 2.2, z + Math.cos(ry) * 2.02, ry);
+      return roof;
+    };
+    for (let k = 0; k < 9; k++) kubo(x0 + 120 + k * 95, za - ROAD / 2 - 16, 0);
+    for (let k = 0; k < 5; k++) kubo(x0 + 140 + k * 120, za + ROAD / 2 + 16, Math.PI);
+    // the barangay at the end: kubos and concrete houses, a small chapel, a basketball ring and the terminal shed
+    for (let k = 0; k < 8; k++) kubo(xe - 300 + k * 32, za - ROAD / 2 - 14 - (k % 2) * 10, 0);
+    const walls = [0xf4d9a6, 0xb8d8e8, 0xe8b4b8, 0xc8e6c9].map(c => mat(c)), tin = mat(0x9aa3a8);
+    for (let k = 0; k < 6; k++) { const x = xe - 280 + k * 40, z = za + ROAD / 2 + 14; add(new THREE.BoxGeometry(9, 4, 8), walls[k % 4], x, 2, z); add(new THREE.BoxGeometry(10, 0.3, 9), tin, x, 4.2, z); }
+    const chapel = mat(0xf1e6cf); add(new THREE.BoxGeometry(10, 6, 16), chapel, xe - 60, 3, za + ROAD / 2 + 26); add(new THREE.BoxGeometry(3, 11, 3), chapel, xe - 60, 5.5, za + ROAD / 2 + 16);
+    add(new THREE.BoxGeometry(0.3, 2, 0.3), mat(0x6b4a2b), xe - 60, 12, za + ROAD / 2 + 16); add(new THREE.BoxGeometry(1.4, 0.3, 0.3), mat(0x6b4a2b), xe - 60, 12.4, za + ROAD / 2 + 16);
+    // terminal shed beside the far road, with its sign
+    const tx = xe + ROAD / 2 + 7, tz = (za + zb) / 2, red = mat(0xd23f2a);
+    add(new THREE.BoxGeometry(10, 0.4, 40), red, tx, 4.6, tz); for (const dz of [-18, -6, 6, 18]) add(new THREE.BoxGeometry(0.4, 4.6, 0.4), mat(0x7b848a), tx - 4, 2.3, tz + dz);
+    for (const dz of [-12, 0, 12]) add(new THREE.BoxGeometry(1.2, 0.5, 7), mat(0x6b4a2b), tx + 1, 0.5, tz + dz);
+    const sign = (text, w, h, bg, fg) => { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); g.fillStyle = fg; g.font = `900 ${c.height * 0.5}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c.width / 2, c.height / 2, c.width * 0.94); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }); };
+    add(new THREE.PlaneGeometry(14, 2.2), sign('PROBINSYA TERMINAL', 14, 2.2, '#d23f2a', '#fff'), tx - 5.3, 5.8, tz, -Math.PI / 2);
+    // a welcome arch over the highway where it leaves town
+    const ax = x0 + 40, arch = mat(0x8d6e63);
+    for (const zz of [za, zb]) { for (const s of [-1, 1]) add(new THREE.BoxGeometry(1.2, 7, 1.2), arch, ax, 3.5, zz + s * (ROAD / 2 + 1.2)); add(new THREE.BoxGeometry(1.2, 1.4, ROAD + 4), arch, ax, 7.4, zz);
+      const p = add(new THREE.PlaneGeometry(ROAD + 2, 1.2), sign(zz === za ? 'MALIGAYANG PAGDATING SA PROBINSYA' : 'SALAMAT PO, BALIK KAYO!', ROAD + 2, 1.2, '#2e7d32', '#fff'), ax - 0.62, 7.4, zz, -Math.PI / 2); p.renderOrder = 1; }
+    // fruit stands and carabaos along the highway
+    const fruit = [0xffd54f, 0x8bc34a, 0xff7043, 0x7cb342].map(c => mat(c)), wood = mat(0x8d6e63);
+    for (let k = 0; k < 5; k++) { const x = x0 + 90 + k * 170, z = za - ROAD / 2 - 5.5; add(new THREE.BoxGeometry(3.4, 1, 1.6), wood, x, 0.5, z); add(new THREE.BoxGeometry(3.8, 0.2, 2.2), nipa, x, 2.6, z); for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.15, 2.6, 0.15), wood, x + s * 1.7, 1.3, z - 0.9);
+      for (let f = 0; f < 6; f++) add(new THREE.SphereGeometry(0.22, 6, 4), fruit[(f + k) % 4], x - 1.3 + f * 0.5, 1.15, z + (f % 2) * 0.3); }
+    const hide = mat(0x4b4f55), horn = mat(0xd7ccc8);
+    for (let k = 0; k < 7; k++) { const x = x0 + 160 + k * 120, z = (za + zb) / 2 + rnd(-40, 40), ry = rnd(0, 6.28), g = new THREE.Group();
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 2.4), hide); b.position.y = 1.3; g.add(b);
+      const h = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.9), hide); h.position.set(0, 1.6, 1.5); g.add(h);
+      for (const s of [-1, 1]) { const hn = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.12), horn); hn.position.set(s * 0.55, 2.0, 1.4); hn.rotation.z = s * 0.4; g.add(hn); }
+      for (const [lx, lz] of [[-0.4, -0.9], [0.4, -0.9], [-0.4, 0.9], [0.4, 0.9]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.8, 0.25), hide); l.position.set(lx, 0.4, lz); g.add(l); }
+      g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g); }
   }
 
   // intersections: where a vertical road crosses a horizontal one
   function isCrossing(x, z) {
     const near = v => { for (let i = 0; i <= N; i++) if (Math.abs(v - roadC(i)) < ROAD / 2 + 0.5) return true; return false; };
-    return near(x) && near(z);
+    return (near(x) && near(z)) || [PROV.za, PROV.zb].some(zz => Math.abs(x - PROV.xe) < ROAD / 2 + 0.5 && Math.abs(z - zz) < ROAD / 2 + 0.5);
   }
 
-  const api = { N, BLOCK, ROAD, CELL, SIZE, HALF, LANE, roadC, blockC, blocks, inBlock, onRoad, isCrossing, build, mergeStatic, softShadow,
+  const api = { PROV, extraRoads, inExtra, N, BLOCK, ROAD, CELL, SIZE, HALF, LANE, roadC, blockC, blocks, inBlock, onRoad, isCrossing, build, mergeStatic, softShadow,
     ROUTES, setRoute, routeNear, routePoint, ahead, rightOf, school, inSchoolZone,
     ONE_WAY, oneWayAt, lights, lightState, lightAt, CYCLE, enforcers };
   // the active route; W.route / W.segs / W.ROUTE_LEN / W.zones always describe it
