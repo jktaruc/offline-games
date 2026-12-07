@@ -207,7 +207,8 @@ window.NPC = api => {
       q.phase += dt * 7 * (step > 0 ? 1 : 0);
     }
     q.mesh.position.set(q.x, (q.mode === 'cross' ? 0.02 : 0.3) + Math.abs(Math.sin(q.phase)) * 0.06, q.z);
-    q.mesh.userData.arm.rotation.x = Math.sin(q.phase) * 0.5;
+    const ud = q.mesh.userData, sw = q.mode === 'wait' ? 0 : Math.sin(q.phase);
+    ud.arm.rotation.x = sw * 0.5; ud.arm2.rotation.x = -sw * 0.5; ud.legs[0].rotation.x = -sw * 0.45; ud.legs[1].rotation.x = sw * 0.45;
   }
 
   // ---------- zebra crossings at every lit intersection ----------

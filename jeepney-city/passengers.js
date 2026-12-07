@@ -24,18 +24,39 @@ window.PAX = api => {
   // ---------- people (low-poly) ----------
   const mats = {};
   const mat = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
-  const G = { legs: new THREE.BoxGeometry(0.5, 0.8, 0.3), body: new THREE.BoxGeometry(0.6, 0.75, 0.35), head: new THREE.SphereGeometry(0.24, 10, 8),
-    arm: new THREE.BoxGeometry(0.16, 0.6, 0.16) };
-  G.arm.translate(0, -0.27, 0);   // pivot at the shoulder
+  // rounded low-poly people: limbs pivot at the hip and shoulder so they can swing
+  const G = { leg: new THREE.CapsuleGeometry(0.11, 0.62, 3, 8), body: new THREE.CapsuleGeometry(0.25, 0.36, 4, 10), head: new THREE.SphereGeometry(0.21, 14, 10),
+    hair: new THREE.SphereGeometry(0.225, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), arm: new THREE.CapsuleGeometry(0.07, 0.46, 3, 8),
+    sleeve: new THREE.CapsuleGeometry(0.095, 0.14, 3, 8), shoe: new THREE.BoxGeometry(0.17, 0.1, 0.3), neck: new THREE.CylinderGeometry(0.08, 0.09, 0.14, 8),
+    cap: new THREE.SphereGeometry(0.235, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.42), brim: new THREE.BoxGeometry(0.3, 0.03, 0.2) };
+  G.leg.translate(0, -0.42, 0); G.arm.translate(0, -0.3, 0); G.sleeve.translate(0, -0.08, 0);   // pivots at the hip / shoulder
+  G.body.scale(1, 1, 0.7);
+  const PMAT = new THREE.MeshLambertMaterial({ vertexColors: true }), PGEO = {}, col = new THREE.Color(), m4 = new THREE.Matrix4(), e3 = new THREE.Euler();
+  function bake(parts) {   // [geometry, colour, x, y, z, rotX, scaleY] parts -> one geometry with vertex colours
+    const p = [], n = [], c = [], v = new THREE.Vector3();
+    for (const [geo, hex, x, y, z, rx = 0, sy = 1] of parts) {
+      const g = geo.index ? geo.toNonIndexed() : geo; m4.compose(v.set(x, y, z), new THREE.Quaternion().setFromEuler(e3.set(rx, 0, 0)), new THREE.Vector3(1, sy, 1));
+      const gg = g.clone().applyMatrix4(m4); col.setHex(hex);   // setHex already converts sRGB to the linear working space
+      p.push(...gg.attributes.position.array); n.push(...gg.attributes.normal.array); for (let i = 0; i < gg.attributes.position.count; i++) c.push(col.r, col.g, col.b);
+    }
+    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    return out;
+  }
+  const PANTS = [0x34495e, 0x2c3e50, 0x5d4037, 0x1e3a5f, 0x6d6d6d, 0x3e2723, 0x8d6e63], HAIR = [0x1b1209, 0x2a1a0e, 0x3b2716, 0x111111, 0x5a3a22, 0xbdbdbd];
   const RING = new THREE.RingGeometry(1.1, 1.5, 24), RING_MAT = new THREE.MeshBasicMaterial({ color: 0x3fd16a, transparent: true, opacity: 0.8 });
   function person(shirt, skin) {
-    const g = new THREE.Group();
-    const legs = new THREE.Mesh(G.legs, mat(0x34495e)); legs.position.y = 0.7; g.add(legs);
-    const body = new THREE.Mesh(G.body, mat(shirt)); body.position.y = 1.47; g.add(body);
-    const head = new THREE.Mesh(G.head, mat(skin)); head.position.y = 2.1; g.add(head);
-    legs.castShadow = body.castShadow = head.castShadow = true;
-    const arm = new THREE.Mesh(G.arm, mat(skin)); arm.position.set(0.4, 1.8, 0); g.add(arm);
-    const arm2 = new THREE.Mesh(G.arm, mat(skin)); arm2.position.set(-0.4, 1.8, 0); g.add(arm2);
+    // each person is 5 meshes (torso+head, 2 legs, 2 arms) with colours baked into the vertices, so a crowd stays cheap to draw
+    const g = new THREE.Group(), pants = pick(PANTS), hat = Math.random() < 0.18, hairC = hat ? pick([0xc62828, 0x1565c0, 0xfafafa, 0x2e7d32]) : pick(HAIR);
+    const key = [shirt, skin, pants, hairC, hat].join('|');
+    const geo = PGEO[key] || (PGEO[key] = {
+      top: bake([[G.body, shirt, 0, 1.42, 0], [G.neck, skin, 0, 1.86, 0], [G.head, skin, 0, 2.06, 0, 0, 1.1], [hat ? G.cap : G.hair, hairC, 0, 2.08, -0.01, -0.15]].concat(hat ? [[G.brim, hairC, 0, 2.14, 0.2]] : [])),
+      leg: bake([[G.leg, pants, 0, 0, 0], [G.shoe, 0x222222, 0, -0.86, 0.05]]),
+      arm: bake([[G.arm, skin, 0, 0, 0], [G.sleeve, shirt, 0, 0, 0]]) });
+    const torso = new THREE.Mesh(geo.top, PMAT); torso.castShadow = true; g.add(torso);
+    const legs = [-1, 1].map(s => { const l = new THREE.Mesh(geo.leg, PMAT); l.position.set(s * 0.13, 1.02, 0); l.castShadow = true; g.add(l); return l; });
+    const limb = s => { const a = new THREE.Mesh(geo.arm, PMAT); a.position.set(s * 0.33, 1.74, 0); a.rotation.z = s * 0.08; g.add(a); return a; };
+    const arm = limb(1), arm2 = limb(-1);
+    g.userData.legs = legs; g.userData.arm2 = arm2;
     // green ring on the curb: "stop here" (shown while they wave at you)
     const ring = new THREE.Mesh(RING, RING_MAT); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.visible = false; g.add(ring);
     const sh = W.softShadow(1.1, 1.1, true); sh.position.y = 0.02; g.add(sh);

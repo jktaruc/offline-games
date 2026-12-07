@@ -330,7 +330,9 @@ window.WORLD = (() => {
     });
     const sideMat = {}; const side = paint => sideMat[paint] || (sideMat[paint] = mat(new THREE.Color(paint).getHex()));
     const faceMat = new Map(); const front = (f, paint) => { if (!faceMat.has(f.tex)) faceMat.set(f.tex, mat(0xffffff, { map: f.tex })); return faceMat.get(f.tex); };
-    const tankM = mat(0x1f6fb8), unitG = new THREE.BoxGeometry(1, 1, 1);
+    const tankM = mat(0x1f6fb8), unitG = new THREE.BoxGeometry(1, 1, 1), cemM = mat(0xd9d4ca), railM = mat(0x37474f), acM = mat(0xeeeeea), pipeM = mat(0x8d9499);
+    const part = (g, geo, m, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.x = rx; g.add(o); return o; };
+    const pipeG = new THREE.CylinderGeometry(0.07, 0.07, 1, 6);
     // box with its +z face showing `frontMat` (Box material order: +x, -x, +y, -y, +z, -z)
     const facadeBox = (w, h, d, frontMat, sideM) => { const m = new THREE.Mesh(unitG, [sideM, sideM, sideM, sideM, frontMat, sideM]); m.scale.set(w, h, d); return m; };
 
@@ -339,11 +341,35 @@ window.WORLD = (() => {
       const g = new THREE.Group(), GH = 3.4;
       const gf = pick(GROUND), body = facadeBox(w, GH, d, front(gf), side(gf.paint)); body.position.y = GH / 2 + 0.3; g.add(body);
       let top = GH + 0.3;
-      if (h > 5.2) {   // second floor overhangs the sidewalk side by 0.8 m
-        const uf = pick(UPPER), uh = h - GH, up = facadeBox(w, uh, d + 0.8, front(uf), side(uf.paint)); up.position.set(0, top + uh / 2, 0.4); g.add(up); top += uh;
+      for (const s of [-1, 1]) part(g, unitG, cemM, s * (w / 2 - 0.15), top / 2, d / 2 + 0.05, 0.4, top, 0.4);   // concrete corner columns
+      let fz = d / 2;   // the front face of the top floor
+      if (h > 5.2) {   // upper floors overhang the sidewalk side by 0.8 m
+        const uf = pick(UPPER), floors = h > 8.8 ? 2 : 1, uh = (h - GH) / floors;
+        for (let f = 0; f < floors; f++) {
+          part(g, unitG, cemM, 0, top + 0.1, 0.4, w + 0.2, 0.22, d + 1.0);   // floor slab edge between storeys
+          const up = facadeBox(w, uh, d + 0.8, front(f ? pick(UPPER) : uf), side(uf.paint)); up.position.set(0, top + uh / 2, 0.4); g.add(up);
+          fz = d / 2 + 0.8;
+          if (rnd() < 0.45) {   // balcony: slab, railing and posts
+            const bw = w * rnd(0.45, 0.7), bz = fz + 0.55;
+            part(g, unitG, cemM, 0, top + 0.12, bz, bw, 0.14, 1.1);
+            part(g, unitG, railM, 0, top + 1.1, bz + 0.5, bw, 0.06, 0.06);
+            for (let k = 0; k <= 8; k++) part(g, unitG, railM, -bw / 2 + k * bw / 8, top + 0.6, bz + 0.5, 0.04, 0.95, 0.04);
+          } else if (rnd() < 0.6) part(g, unitG, acM, rnd(-w / 3, w / 3), top + 0.75, fz + 0.28, 0.7, 0.45, 0.5);   // window aircon
+          top += uh;
+        }
       }
-      const roofM = pick(yero), slope = 0.18;   // single-slope yero roof falling toward the back
-      const roof = new THREE.Mesh(unitG, roofM); roof.scale.set(w + 0.8, 0.12, d + 1.8); roof.position.set(0, top + 0.45, 0.4); roof.rotation.x = slope; g.add(roof);
+      const roofM = pick(yero);
+      if (rnd() < 0.4) {   // gable roof: painted gable walls under a two-slope yero roof (ridge along the street)
+        const rh = Math.min(2.2, d * 0.28), D = d + (h > 5.2 ? 0.8 : 0), zc = h > 5.2 ? 0.4 : 0;
+        const tri = new THREE.Shape(); tri.moveTo(-D / 2, 0); tri.lineTo(D / 2, 0); tri.lineTo(0, rh); tri.closePath();
+        const gab = new THREE.Mesh(new THREE.ExtrudeGeometry(tri, { depth: w, bevelEnabled: false }), side(gf.paint)); gab.rotation.y = Math.PI / 2; gab.position.set(-w / 2, top, zc); g.add(gab);
+        const sl = Math.hypot(D / 2 + 0.6, rh), ang = Math.atan2(rh, D / 2 + 0.6);
+        for (const s of [-1, 1]) part(g, unitG, roofM, 0, top + rh / 2 + 0.05, zc + s * (D / 4 + 0.3), w + 0.7, 0.1, sl, s * ang);
+      } else {   // single-slope yero roof falling toward the back, with a fascia board
+        const slope = 0.18; part(g, unitG, roofM, 0, top + 0.45, 0.4, w + 0.8, 0.12, d + 1.8, slope);
+        part(g, unitG, cemM, 0, top + 0.12, fz + 0.12, w + 0.3, 0.35, 0.12);
+      }
+      if (rnd() < 0.35) part(g, pipeG, pipeM, (rnd() < 0.5 ? -1 : 1) * (w / 2 - 0.05), top / 2, fz + 0.1, 1, top, 1);   // rainwater downpipe
       if (gf.sign) {   // yero awning over the storefront
         const aw = new THREE.Mesh(unitG, roofM); aw.scale.set(w * 0.9, 0.08, 1.6); aw.position.set(0, 2.5, d / 2 + 0.8); aw.rotation.x = 0.28; g.add(aw);   // under the tarpaulin, over the counter
       }
@@ -412,7 +438,7 @@ window.WORLD = (() => {
         for (const [dx, dz, face] of [[0, -1, Math.PI], [0, 1, 0], [-1, 0, -Math.PI / 2], [1, 0, Math.PI / 2]]) {
           for (let t = -BLOCK / 2 + 9; t <= BLOCK / 2 - 9; t += 12) {
             if (rnd() < 0.15) { tree(b.x + dx * (e + 1) + (dz ? t : 0), b.z + dz * (e + 1) + (dx ? t : 0), rnd() < 0.5); continue; }
-            const w = rnd(7, 10), d = rnd(6, 8), h = rnd(4, 8);
+            const w = rnd(7, 10), d = rnd(6, 8), h = rnd() < 0.12 ? rnd(9, 10.5) : rnd(4, 8);   // a few three-storey buildings
             shop(b.x + dx * (e - d / 2) + (dz ? t : 0), b.z + dz * (e - d / 2) + (dx ? t : 0), face, w, d, h);
           }
         }
