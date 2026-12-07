@@ -143,6 +143,9 @@ window.CAREER = api => {
     api.setLength(jeep.scale.z);
     leds.visible = !!C.owned.leds;
     jeep.userData.setSign(W.ROUTES[C.route].sign);
+    const sg = C.signs || {};
+    jeep.userData.letters = { side: sg.side || 'BAYAN · PALENGKE', back: sg.back || 'GOD KNOWS HUDAS NOT PAY' };   // used if the model loads later
+    if (jeep.userData.setLetters) jeep.userData.setLetters(jeep.userData.letters.side, jeep.userData.letters.back);
   }
 
   // ---------- day and night ----------
@@ -294,6 +297,8 @@ window.CAREER = api => {
 
   // ---------- garage ----------
   function renderGarage() {
+    const sg = C.signs || {}, si = $('#g-sign-side'), bi = $('#g-sign-back');
+    if (document.activeElement !== si) si.value = sg.side || ''; if (document.activeElement !== bi) bi.value = sg.back || '';
     const m = api.money();
     $('#g-day').textContent = `Day ${C.day}`;
     $('#g-money').textContent = peso(m) + (m < 0 ? ' (utang)' : '');
@@ -388,6 +393,12 @@ window.CAREER = api => {
       localStorage.setItem(KEY, JSON.stringify(d.career)); if (d.play) localStorage.setItem(api.saveKey, d.play); location.reload(); })
       .catch(() => toast('That file is not a Jeepney City save.', 'bad'));
   });
+  // signwriting: free text, painted onto canvases (never put into the page as HTML)
+  $('#g-sign-save').addEventListener('click', () => {
+    const clean = v => v.replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 28);
+    C.signs = { side: clean($('#g-sign-side').value), back: clean($('#g-sign-back').value) }; save(); applyLooks(); sfx.coin(); renderGarage();
+  });
+  for (const id of ['#g-sign-side', '#g-sign-back']) $(id).addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('#g-sign-save').click(); });   // typing must not drive the jeep
   $('#g-fill').addEventListener('click', () => { const need = tank() - C.fuel, cost = Math.ceil(need * ECON.DIESEL); if (api.money() < cost) return; api.earn(-cost); C.fuel = tank(); save(); sfx.coin(); renderGarage(); });
   $('#start').addEventListener('click', () => { sfx.init(); startShift(); });
   $('#sum-next').addEventListener('click', openGarage);

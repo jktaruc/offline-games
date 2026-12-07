@@ -104,9 +104,15 @@
     // painted lettering, the way real jeepneys are signwritten: the route on both sides, a saying on the back
     const deco = (w, h, draw) => { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); draw(c.getContext('2d'), c.width, c.height);
       return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), transparent: true, roughness: 0.4, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }); };
-    const sideMat = deco(4, 0.32, (x, w, h) => { x.font = `italic 900 ${h * 0.8}px Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = h * 0.12; x.strokeStyle = '#7a1010'; x.strokeText('BAYAN · PALENGKE', w / 2, h / 2); x.fillStyle = '#ffd54f'; x.fillText('BAYAN · PALENGKE', w / 2, h / 2); });
+    const L = g.userData.letters || (g.userData.letters = { side: 'BAYAN · PALENGKE', back: 'GOD KNOWS HUDAS NOT PAY' });
+    const sideDraw = (x, w, h) => { x.clearRect(0, 0, w, h); x.font = `italic 900 ${h * 0.8}px Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = h * 0.12; x.strokeStyle = '#7a1010'; x.strokeText(L.side, w / 2, h / 2, w * 0.96); x.fillStyle = '#ffd54f'; x.fillText(L.side, w / 2, h / 2, w * 0.96); };
+    const sideMat = deco(4, 0.32, sideDraw);
     for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.32), sideMat); p.position.set(s * 1.17, 0.98, -0.7); p.rotation.y = s * Math.PI / 2; g.add(p); }
-    const rearMat = deco(1.4, 0.16, (x, w, h) => { x.fillStyle = '#111'; x.font = `900 ${h * 0.7}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GOD KNOWS HUDAS NOT PAY', w / 2, h / 2, w * 0.96); });
+    const rearDraw = (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#111'; x.font = `900 ${h * 0.7}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(L.back, w / 2, h / 2, w * 0.96); };
+    const rearMat = deco(1.4, 0.16, rearDraw);
+    // the player can repaint the signwriting from the garage
+    g.userData.setLetters = (side, back) => { L.side = side; L.back = back;
+      for (const [m, draw] of [[sideMat, sideDraw], [rearMat, rearDraw]]) { const c = m.map.image; draw(c.getContext('2d'), c.width, c.height); m.map.needsUpdate = true; } };
     const rear = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.15), rearMat); rear.position.set(0, 2.18, -3.47); rear.rotation.y = Math.PI; g.add(rear);
     g.userData.proc.push(...g.children.slice(-3));
   }
