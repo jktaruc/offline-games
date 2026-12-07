@@ -192,9 +192,9 @@
   let hitCd = 0;
   function crash(kind) {
     if (Math.abs(P.v) < 3 || hitCd > 0) return;
-    hitCd = 3;
-    if (kind === 'car') fine(50, '💥 <b>Bangga!</b> You hit another vehicle. −₱50 for the damage.');
-    else fine(200, '😱 <b>Hoy! Muntik na!</b> You bumped a pedestrian on the crossing. −₱200');
+    hitCd = 3; sfx.crash(); shake = 1; P.v *= 1.4;   // bump() right after flips this into a knock-back
+    if (kind === 'car') fine(50, T('💥 <b>Bangga!</b> You hit another vehicle. −₱50 for the damage.', '💥 <b>Bangga!</b> Nakabangga ka ng sasakyan. −₱50 pampagawa.'));
+    else fine(200, T('😱 <b>Hoy! Muntik na!</b> You bumped a pedestrian on the crossing. −₱200', '😱 <b>Hoy! Muntik na!</b> Nasagi mo ang tumatawid. −₱200'));
   }
 
   function step(dt) {
@@ -327,6 +327,13 @@
       bad() { tone(196, 0.35, 'sawtooth', 0.08); },
       whistle() { tone(2800, 0.18, 'sine', 0.12); tone(2800, 0.5, 'sine', 0.12, 0.22); },
       thud() { tone(90, 0.25, 'triangle', 0.3); },
+      crash() {   // metal crunch: a burst of filtered noise plus a low clank and a rattle
+        if (!ac || muted()) return; const t = ac.currentTime, nb = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate), d = nb.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+        const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; f.type = 'lowpass'; f.frequency.value = 1800; g.gain.value = 0.5;
+        s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t);
+        tone(70, 0.4, 'sawtooth', 0.25); tone(310, 0.12, 'square', 0.06, 0.05); tone(260, 0.12, 'square', 0.05, 0.14);
+      },
       beep(k = 1) { tone(330 * k, 0.12, 'square', 0.05); tone(330 * k, 0.16, 'square', 0.05, 0.18); },   // other drivers' horns
     };
   })();
@@ -368,19 +375,19 @@
   kondMesh.userData.ring.visible = false; jeep.add(kondMesh);   // hangs off the rear step
   function setHired(v) {
     hired = v; kondMesh.visible = v; wageT = 0; save();
-    $('#k-hire').textContent = v ? 'Paalisin (fire)' : `Hire for ₱${KOND.cost}`; $('#k-hire').classList.toggle('go', !v);
+    $('#k-hire').textContent = v ? T('Paalisin (fire)', 'Paalisin') : `${T('Hire for', 'Upahan sa')} ₱${KOND.cost}`; $('#k-hire').classList.toggle('go', !v);
     $('#kond').classList.toggle('on', v);
   }
   function hireOrFire() {
-    if (hired) { setHired(false); toast('👤 Konduktor let go. You give the sukli yourself again.'); return; }
-    if (money < KOND.cost) { toast(`Kulang ang pera: you need ₱${KOND.cost} to hire a konduktor.`, 'bad'); sfx.bad(); return; }
-    earn(-KOND.cost); setHired(true); sfx.kaching(); toast(`👤 Konduktor hired! They give the sukli for you. Sweldo: ₱${KOND.wage} per minute.`, 'good');
+    if (hired) { setHired(false); toast(T('👤 Konduktor let go. You give the sukli yourself again.', '👤 Pinaalis ang konduktor. Ikaw ulit ang magsusukli.')); return; }
+    if (money < KOND.cost) { toast(T(`Kulang ang pera: you need ₱${KOND.cost} to hire a konduktor.`, `Kulang ang pera: ₱${KOND.cost} ang kailangan para umupa ng konduktor.`), 'bad'); sfx.bad(); return; }
+    earn(-KOND.cost); setHired(true); sfx.kaching(); toast(T(`👤 Konduktor hired! They give the sukli for you. Sweldo: ₱${KOND.wage} per minute.`, `👤 May konduktor ka na! Siya ang magsusukli. Sweldo: ₱${KOND.wage} kada minuto.`), 'good');
   }
   function payWage(dt) {
     if (!hired) return;
     wageT += dt; if (wageT < KOND.every) return; wageT -= KOND.every;
     if (money >= KOND.wage) { earn(-KOND.wage); toast(`👤 Sweldo ng konduktor: −₱${KOND.wage}`, 'minor'); }
-    else { setHired(false); sfx.bad(); toast('👤 “Wala na pong sweldo?” Your konduktor quit. Give the sukli yourself.', 'bad'); }
+    else { setHired(false); sfx.bad(); toast(T('👤 “Wala na pong sweldo?” Your konduktor quit. Give the sukli yourself.', '👤 “Wala na pong sweldo?” Umalis ang konduktor mo. Ikaw na ang magsukli.'), 'bad'); }
   }
   const fine = (amount, text) => { earn(-amount); toast(text, 'bad'); shake = Math.max(shake, 0.3); if (days) days.noteFine(); };
   const rules = window.TRAFFIC({ scene, W, P, fine, toast, sfx });
@@ -463,7 +470,7 @@
   function setPause(on) {
     if (!started && on) return;
     paused = on; $('#pausemenu').hidden = !on; for (const k in keys) keys[k] = false;
-    if (on) $('#p-info').textContent = `${$('#clock').textContent} · fares so far ${'₱' + Math.round(career.S.income)} · boundary ${'₱' + career.boundary()}`;
+    if (on) $('#p-info').textContent = `${$('#clock').textContent} · ${T('fares so far', 'kita sa ngayon')} ₱${Math.round(career.S.income)} · boundary ₱${career.boundary()}`;
   }
   $('#pause').addEventListener('click', () => setPause(!paused));
   $('#p-resume').addEventListener('click', () => setPause(false));
@@ -478,7 +485,8 @@
   $('#kond').addEventListener('click', () => { $('#kpanel').hidden = !$('#kpanel').hidden; });
   $('#k-close').addEventListener('click', () => { $('#kpanel').hidden = true; });
   $('#k-hire').addEventListener('click', hireOrFire);
-  $('#k-cost').textContent = '₱' + KOND.cost; $('#k-wage').textContent = `₱${KOND.wage} per minute`;
+  const kondText = () => { $('#k-cost').textContent = '₱' + KOND.cost; $('#k-wage').textContent = `₱${KOND.wage} ${T('per minute', 'kada minuto')}`; };
+  kondText(); addEventListener('langchange', kondText);
   setHired(hired);
   $('#mute').addEventListener('click', () => { mutedFlag = !mutedFlag; localStorage.setItem('jeepcity-muted', mutedFlag ? '1' : '0'); $('#mute').textContent = mutedFlag ? '🔇' : '🔊'; if (career) career.radio.mute(mutedFlag); });
   $('#mute').textContent = mutedFlag ? '🔇' : '🔊';
@@ -545,7 +553,7 @@
     if (fpsBox && (fpsN++, (fpsT += rawDt) > 0.5)) { fpsBox.textContent = `${Math.round(fpsN / fpsT)} fps · ${renderer.info.render.calls} calls${lite ? ' · lite' : ''}`; fpsT = fpsN = 0; }
     if (lite || !started || perfT > 6) return;
     perfT += rawDt; perfN++;
-    if (perfT > 6 && perfN / perfT < 40) { setLite(); toast('⚙️ Low-power mode: fewer pixels and cars, for smoother driving.'); }
+    if (perfT > 6 && perfN / perfT < 40) { setLite(); toast(T('⚙️ Low-power mode: fewer pixels and cars, for smoother driving.', '⚙️ Low-power mode: mas kaunting pixel at sasakyan, para mas maayos ang takbo.')); }
   }
   let last = performance.now(), lastV = 0, pitch = 0, roll = 0;
   // diesel exhaust: a small pool of grey puffs from the tailpipe (rear left), more when you press the gas

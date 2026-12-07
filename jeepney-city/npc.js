@@ -132,13 +132,15 @@ window.NPC = api => {
     let mustStop = false;
     const st = pl.light && W.lightState(pl.light, t, c.axis);
     if (st && st !== 'off') mustStop = st !== 'green';
-    else mustStop = LISTS.some(L => L.some(o => o !== c && inBox(o.mesh.position.x, o.mesh.position.z, cx, cz))) || inBox(P.x, P.z, cx, cz);
+    // (a car behind us in our own lane doesn't count: waiting for it would deadlock, as it waits for us)
+    else mustStop = LISTS.some(L => L.some(o => o !== c && !(o.axis === c.axis && o.dir === c.dir && o.k === c.k && (o.t - c.t) * c.dir < 0) && inBox(o.mesh.position.x, o.mesh.position.z, cx, cz))) || inBox(P.x, P.z, cx, cz);
     if (mustStop && toStop > -0.5 && toStop < 30) target = Math.min(target, Math.max(0, toStop) * 0.9);
     // keep a gap behind anything in the lane ahead: cars, the player's jeepney, people crossing
     let blocker = null;
     const ahead = (ox, oz, olen, ov, kind) => {
       const rx = ox - p.x, rz = oz - p.z, f = rx * d.x + rz * d.z, lat = Math.abs(rx * r.x + rz * r.z);
-      if (f > 0 && f < 30 && lat < 2.4) { const v = Math.max(0, (f - c.len / 2 - olen / 2 - 1.5) * 1.2); if (v < target) { target = v; blocker = { f, len: olen, v: ov, kind }; } }
+      if (f > 0 && f < 30 && lat < 2.4) { const v = Math.max(0, (f - c.len / 2 - olen / 2 - 1.5) * 1.2); if (v < target) { target = v; blocker = { f, len: olen, v: ov, kind }; }
+        if (kind === 'car' && lat < 1.2 && f < (c.len + olen) / 2) c.t -= c.dir * Math.min(dt * 2, (c.len + olen) / 2 - f); }   // overlapping the car ahead (after a spawn or a merge): ease back until clear
     };
     for (const L of LISTS) for (const o of L) if (o !== c) ahead(o.mesh.position.x, o.mesh.position.z, o.len, o.v, 'car');
     if (c.rival) target = Math.min(target, rivalStop(c, p, dt));
@@ -347,8 +349,8 @@ window.NPC = api => {
       scene.remove(w.mesh); pax.S.waiting.splice(pax.S.waiting.indexOf(w), 1); took++;
     }
     stolen.n += took;
-    if (took && near < 160) toast(`😤 <b>Naunahan ka!</b> A rival jeepney took ${took} passenger${took > 1 ? 's' : ''}${zone.landmark ? ` at the ${zone.landmark}` : ''}. Race them to the next stop!`, 'bad');
-    if (loyal) toast(`✨ ${loyal} ${loyal > 1 ? 'people' : 'person'} let the rival go: they're waiting for <b>your</b> jeepney!`, 'good');
+    if (took && near < 160) toast(T(`😤 <b>Naunahan ka!</b> A rival jeepney took ${took} passenger${took > 1 ? 's' : ''}${zone.landmark ? ` at the ${zone.landmark}` : ''}. Race them to the next stop!`, `😤 <b>Naunahan ka!</b> Kinuha ng kalabang jeep ang ${took} pasahero${zone.landmark ? ` sa ${zone.landmark}` : ''}. Unahan mo sila sa susunod na hintuan!`), 'bad');
+    if (loyal) toast(T(`✨ ${loyal} ${loyal > 1 ? 'people' : 'person'} let the rival go: they're waiting for <b>your</b> jeepney!`, `✨ ${loyal} ang hindi sumakay sa kalaban: <b>ikaw</b> ang hinihintay nila!`), 'good');
     return took;
   }
   const RIVAL_PAINT = [0x43a047, 0x1e88e5, 0x8e24aa];

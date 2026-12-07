@@ -20,38 +20,38 @@
     <div class="panel wide">
       <h1>Jeepney <span>City</span></h1>
       <p class="tag">Drive your route from 5 AM to 9 PM. Pick up passengers at the loading zones, give the right sukli, pay the boundary, keep the rest.</p>
-      <div class="g-top"><b id="g-day">Day 1</b><span>Savings <b id="g-money">₱0</b></span></div>
+      <div class="g-top"><b id="g-day">Day 1</b><span><span id="g-sav-l">Savings</span> <b id="g-money">₱0</b></span><button id="g-lang" class="small" aria-label="Language">🌐 Filipino</button></div>
       <p id="g-boundary" class="muted"></p>
       <p class="appeal">Ganda ng jeep: <b id="g-appeal"></b></p>
       <p id="g-event" class="g-event"></p>
       <p id="g-thanks" class="g-thanks" hidden>⭐ Salamat po for buying the full version! You keep this game going.</p>
-      <h3>Shift</h3>
+      <h3 id="h-shift">Shift</h3>
       <div id="g-modes" class="g-routes"></div>
-      <h3>Ruta</h3>
+      <h3 id="h-route">Route</h3>
       <div id="g-routes" class="g-routes"></div>
-      <h3>Signwriting</h3>
+      <h3 id="h-signs">Signwriting</h3>
       <div class="g-signs">
-        <label>Sides <input id="g-sign-side" maxlength="22" placeholder="BAYAN · PALENGKE"></label>
-        <label>Back <input id="g-sign-back" maxlength="28" placeholder="GOD KNOWS HUDAS NOT PAY"></label>
+        <label><span id="l-sign-side">Sides</span> <input id="g-sign-side" maxlength="22" placeholder="BAYAN · PALENGKE"></label>
+        <label><span id="l-sign-back">Back</span> <input id="g-sign-back" maxlength="28" placeholder="GOD KNOWS HUDAS NOT PAY"></label>
         <button id="g-sign-save" class="small">Paint it</button>
       </div>
-      <div id="g-designs-wrap" hidden><h3>Jeep design</h3><div id="g-designs" class="g-routes"></div></div>
-      <h3>Diesel <span id="g-fuel" class="muted"></span> <button id="g-fill" class="small">Fill up</button></h3>
-      <h3>Garahe</h3>
+      <div id="g-designs-wrap" hidden><h3 id="h-design">Jeep design</h3><div id="g-designs" class="g-routes"></div></div>
+      <h3><span id="h-diesel-t">Diesel</span> <span id="g-fuel" class="muted"></span> <button id="g-fill" class="small">Fill up</button></h3>
+      <h3 id="h-garahe">Garage</h3>
       <div id="g-upgrades" class="g-ups"></div>
-      <h3>Achievements</h3>
+      <h3 id="h-ach">Achievements</h3>
       <div id="g-ach" class="g-ach"></div>
       <p id="g-full" class="g-full">🔒 <b>Full version</b> ($5 download on itch): the <b>Probinsya</b> expansion (a 2.7 km highway route through rice fields to the beach and a barangay terminal, fares ×1.8), Terminal Express route, night shift, sandbox mode, 6 jeep designs, a fleet of up to 5 jeepneys, photo mode, 3 save slots and save backups.</p>
-      <p id="g-backup" class="g-backup" hidden>💾 Saves by itself in this browser. <button id="g-slots" class="small">Save slots</button></p>
+      <p id="g-backup" class="g-backup" hidden><span id="g-backup-t">💾 Saves by itself in this browser.</span> <button id="g-slots" class="small">Save slots</button></p>
       <button id="start" class="primary">Arangkada!</button>
       <button id="g-reset" class="small reset">🔄 New game</button>
-      <p class="help keys-only"><kbd>W</kbd>/<kbd>↑</kbd> gas · <kbd>S</kbd>/<kbd>↓</kbd> brake &amp; reverse · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>H</kbd> busina · <kbd>K</kbd> konduktor<br>Sukli: click the coins, or <kbd>1</kbd>–<kbd>5</kbd> then <kbd>Enter</kbd></p>
+      <p id="keys-help" class="help keys-only"><kbd>W</kbd>/<kbd>↑</kbd> gas · <kbd>S</kbd>/<kbd>↓</kbd> brake &amp; reverse · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>H</kbd> busina · <kbd>K</kbd> konduktor<br>Sukli: click the coins, or <kbd>1</kbd>–<kbd>5</kbd> then <kbd>Enter</kbd></p>
     </div>
   </div>
-  <div id="photobar" hidden><span>📷 Drag to look around</span><button id="ph-out" aria-label="Zoom out">−</button><button id="ph-in" aria-label="Zoom in">+</button><button id="ph-save" class="go">💾 Save photo</button><button id="ph-close">✕ Close</button></div>
+  <div id="photobar" hidden><span id="ph-hint">📷 Drag to look around</span><button id="ph-out" aria-label="Zoom out">−</button><button id="ph-in" aria-label="Zoom in">+</button><button id="ph-save" class="go">💾 Save photo</button><button id="ph-close">✕ Close</button></div>
   <div id="summary" class="screen" hidden>
     <div class="panel">
-      <h2>Day done!</h2>
+      <h2 id="sum-title">Day done!</h2>
       <div class="sum-body"></div>
       <button id="sum-next" class="primary">Sa garahe</button>
     </div>
@@ -76,7 +76,7 @@
   <div id="toasts"></div>
   <div id="pausemenu" class="screen" hidden>
     <div class="panel">
-      <h2>⏸ Pahinga muna</h2>
+      <h2 id="p-title">⏸ Pahinga muna</h2>
       <p id="p-info" class="muted"></p>
       <button id="p-resume" class="primary">▶ Tuloy</button>
       <button id="p-home" class="small">🏠 Uwi na: end the shift now (keep the fares, pay the boundary)</button>
@@ -85,21 +85,21 @@
   </div>
   <div id="slots" class="screen" hidden>
     <div class="panel">
-      <h2>💾 Save slots</h2>
-      <p class="muted">Your game also saves by itself. Save to a slot to keep a copy; load any slot at any time. Loading in the middle of a shift starts that day over.</p>
+      <h2 id="slots-title">💾 Save slots</h2>
+      <p id="slots-help" class="muted">Your game also saves by itself. Save to a slot to keep a copy; load any slot at any time. Loading in the middle of a shift starts that day over.</p>
       <div id="slot-list"></div>
-      <p class="muted small-row"><button id="g-export" class="small">Back up to a file</button> <label class="small filebtn">Load a backup file<input id="g-import" type="file" accept=".json,application/json" hidden></label></p>
+      <p class="muted small-row"><button id="g-export" class="small">Back up to a file</button> <label class="small filebtn"><span id="g-import-t">Load a backup file</span><input id="g-import" type="file" accept=".json,application/json" hidden></label></p>
       <button id="slots-close" class="primary">Close</button>
     </div>
   </div>
   <div id="kpanel" hidden>
     <h3>👤 Konduktor</h3>
-    <p>Rides on the back step and gives every passenger the right sukli for you.</p>
-    <p class="muted">Hire: <b id="k-cost">₱300</b> · Sweldo: <b id="k-wage">₱20 per minute</b> of driving. No money for the sweldo? They quit.</p>
+    <p id="k-text">Rides on the back step and gives every passenger the right sukli for you.</p>
+    <p id="k-terms" class="muted">Hire: <b id="k-cost">₱300</b> · Sweldo: <b id="k-wage">₱20 per minute</b> of driving. No money for the sweldo? They quit.</p>
     <div class="ch-actions"><button id="k-close">Close</button><button id="k-hire" class="go">Hire</button></div>
   </div>
   <div id="change" hidden>
-    <div class="ch-top"><b id="ch-name">Ate</b>: “Bayad po!” <span class="muted">Fare <b id="ch-fare">₱13</b> · paid <b id="ch-paid">₱20</b></span></div>
+    <div class="ch-top"><b id="ch-name">Ate</b>: <span id="ch-say">“Bayad po!”</span> <span class="muted"><span id="ch-fare-l">Fare</span> <b id="ch-fare">₱13</b> · <span id="ch-paid-l">paid</span> <b id="ch-paid">₱20</b></span></div>
     <div class="ch-mid">Sukli: <b id="ch-given">₱0</b></div>
     <div id="ch-need" class="ch-need" hidden></div>
     <div class="ch-coins"><button data-c="1">₱1</button><button data-c="5">₱5</button><button data-c="10">₱10</button><button data-c="20">₱20</button><button data-c="50">₱50</button></div>
@@ -120,11 +120,13 @@
   </div>
 
   <script src="edition.js"></script>
+  <script src="lang.js"></script>
   <script src="lib/three.min.js"></script>
   <script src="lib/GLTFLoader.js"></script>
   <script src="assets/jeepney.glb.js"></script>
   <script src="assets/props.glb.js"></script>
   <script src="assets/tex.js"></script>
+  <script src="assets/voice.js"></script>
   <script src="world.js"></script>
   <script src="passengers.js"></script>
   <script src="traffic.js"></script>

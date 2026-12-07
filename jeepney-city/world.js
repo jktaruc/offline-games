@@ -652,7 +652,9 @@ window.WORLD = (() => {
       const face = new THREE.MeshLambertMaterial({ map: ht }), plain = mat(0xf6efe2);
       const hb = new THREE.Mesh(new THREE.BoxGeometry(26, 18, 12), [plain, plain, plain, plain, face, face]); hb.position.set(HX, 9, HZ); scene.add(hb);
       add(new THREE.BoxGeometry(28, 1, 14), mat(0xb5651d), HX, 18.5, HZ);
-      add(new THREE.PlaneGeometry(18, 2.4), sign('HOTEL DALAMPASIGAN', 18, 2.4, '#b5651d', '#fff'), HX, 20.6, HZ - 6.2).rotation.y = Math.PI;
+      add(new THREE.PlaneGeometry(26, 4), sign('HOTEL DALAMPASIGAN', 26, 4, '#b5651d', '#fff'), HX, 21.5, HZ - 6.2).rotation.y = Math.PI;
+      add(new THREE.PlaneGeometry(9, 2.2), sign('HOTEL DALAMPASIGAN', 9, 2.2, '#b5651d', '#fff'), HX - 8, 3, zb + ROAD / 2 + 4.5).rotation.y = Math.PI;   // roadside sign, readable while driving
+      for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.2, 3, 0.2), mat(0x8d9499), HX - 8 + s * 4, 1.5, zb + ROAD / 2 + 4.6);
       add(new THREE.BoxGeometry(16, 0.5, 9), mat(0xe8e0d0), HX - 26, 0.25, HZ + 14); add(new THREE.BoxGeometry(14, 0.3, 7), new THREE.MeshLambertMaterial({ color: 0x4fc3f7 }), HX - 26, 0.42, HZ + 14);   // pool
       for (const [tx, tz] of [[-38, 6], [-38, 22], [-14, 24], [16, 14], [16, -2]]) tree(HX + tx, HZ + tz, true); }
 
