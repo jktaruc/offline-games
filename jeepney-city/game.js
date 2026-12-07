@@ -192,10 +192,10 @@
   let hitCd = 0;
   function crash(kind) {
     if (Math.abs(P.v) < 3 || hitCd > 0) return;
-    const cost = kind === 'car' ? Math.min(50, Math.round(5 * Math.abs(P.v))) : 100;   // small bumps in a queue cost less; one mistake stays under ~5 fares
+    const cost = kind === 'car' ? Math.min(50, Math.round(5 * Math.abs(P.v))) : 70;   // small bumps in a queue cost less; one mistake stays under ~5 fares
     hitCd = 3; sfx.crash(); shake = 1; P.v *= 1.4;   // bump() right after flips this into a knock-back
     const g = rules.R.grace;   // days 1-3: the first crash of each kind is only a warning, like traffic offences
-    if (g && !g[kind]) { g[kind] = true; toast(T(`⚠️ <b>Warning only:</b> ${kind === 'car' ? 'you bumped another vehicle' : 'you bumped a pedestrian'}. ${kind === 'car' ? 'Next time it costs up to −₱50.' : 'Next time it costs −₱100.'}`, `⚠️ <b>Babala lang muna:</b> ${kind === 'car' ? 'nakabangga ka ng sasakyan' : 'nasagi mo ang tumatawid'}. ${kind === 'car' ? 'Sa susunod hanggang −₱50.' : 'Sa susunod −₱100.'}`), 'bad'); return; }
+    if (g && !g[kind]) { g[kind] = true; toast(T(`⚠️ <b>Warning only:</b> ${kind === 'car' ? 'you bumped another vehicle' : 'you bumped a pedestrian'}. ${kind === 'car' ? 'Next time it costs up to −₱50.' : 'Next time it costs −₱70.'}`, `⚠️ <b>Babala lang muna:</b> ${kind === 'car' ? 'nakabangga ka ng sasakyan' : 'nasagi mo ang tumatawid'}. ${kind === 'car' ? 'Sa susunod hanggang −₱50.' : 'Sa susunod −₱70.'}`), 'bad'); return; }
     if (kind === 'car') fine(cost, T(`💥 <b>Crash!</b> You hit another vehicle. −₱${cost} for the damage.`, `💥 <b>Bangga!</b> Nakabangga ka ng sasakyan. −₱${cost} pampagawa.`));
     else fine(cost, T(`😱 <b>Whoa! Close call!</b> You bumped a pedestrian on the crossing. −₱${cost}`, `😱 <b>Hoy! Muntik na!</b> Nasagi mo ang tumatawid. −₱${cost}`));
   }

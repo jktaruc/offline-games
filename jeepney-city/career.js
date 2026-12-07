@@ -13,18 +13,18 @@ window.CAREER = api => {
     BOUNDARY: 150,           // paid to the jeep's owner after every shift (scaled with the 6-minute shift)
     LONG_BOUNDARY: 40,       // extra boundary for the long jeep
     DIESEL: 60,              // ₱ per litre (PH pump price, roughly)
-    L_PER_KM: 1.0,           // game-scale consumption: ~2.4 L (₱144) per shift for a careful driver (measured with a bot, 2026-12-07)
+    L_PER_KM: 1.0,           // game-scale consumption: ~1.1-1.5 L (₱66-90) per shift on Bayan for a careful driver (measured with a bot, 2026-12-08)
     TANK: 10, BIG_TANK: 16,
     RESCUE_L: 3, RESCUE_FEE: 100,
     SECOND_JEEP_NET: 90,    // what your second jeepney's driver hands you after a shift
-    NIGHT: { START_H: 21, END_H: 29, busy: 0.6, fareK: 1.5 },   // full edition: 9 PM to 5 AM, fewer riders, higher fares
+    NIGHT: { START_H: 21, END_H: 29, busy: 0.6, fareK: 1.3 },   // full edition: 9 PM to 5 AM, fewer riders, higher fares
     FLEET_MAX: 5, FLEET_COST: 2500,                             // full edition: each extra jeep costs FLEET_COST × how many you own + 1
   };
   const FULL = !!window.FULL;
   // shift modes: day (5 AM–9 PM), night (full: 9 PM–5 AM) and sandbox (full: no boundary, no diesel, no clock, nothing saved)
   const MODES = [
     { id: 'day', icon: '☀️', get name() { return T('Day shift', 'Pang-araw'); }, get desc() { return T('5 AM to 9 PM', '5 AM hanggang 9 PM'); } },
-    { id: 'night', icon: '🌙', get name() { return T('Night shift', 'Panggabi'); }, get desc() { return T('9 PM to 5 AM: fewer riders, fares ×1.5', '9 PM hanggang 5 AM: konti ang sakay, pamasahe ×1.5'); }, full: true },
+    { id: 'night', icon: '🌙', get name() { return T('Night shift', 'Panggabi'); }, get desc() { return T('9 PM to 5 AM: fewer riders, fares ×1.3', '9 PM hanggang 5 AM: konti ang sakay, pamasahe ×1.3'); }, full: true },
     { id: 'sandbox', icon: '🏖️', name: 'Sandbox', get desc() { return T('Free driving: no boundary, no diesel, no clock. Nothing is saved.', 'Libreng maneho: walang boundary, krudo, o oras. Walang nase-save.'); }, full: true },
   ];
   // full edition jeep designs: a body colour (and chrome finish) plus painted side art
@@ -50,7 +50,7 @@ window.CAREER = api => {
 
   // ---------- saved career ----------
   const KEY = 'jeepcity-career-v1';
-  const C = Object.assign({ day: 1, fuel: 4, owned: {}, paint: 0, routes: [true, false, false], route: 0, mode: 'day', design: 0, fleet: 0 },
+  const C = Object.assign({ day: 1, fuel: 6, owned: {}, paint: 0, routes: [true, false, false], route: 0, mode: 'day', design: 0, fleet: 0 },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   if (C.owned.second && !C.fleet) C.fleet = 1;   // older saves: the second jeepney is the first fleet jeep
   if (!FULL) { if (MODES.find(m => m.id === C.mode).full) C.mode = 'day'; if (W.ROUTES[C.route].full) C.route = 0; }   // a full-edition save opened in the free build
@@ -227,7 +227,7 @@ window.CAREER = api => {
   function startShift() {
     C.route = Math.min(C.route, W.ROUTES.length - 1); W.setRoute(C.route); rules.showRoute(C.route); pax.setRoute(); api.resetToStart(); npc.resetRivals();
     C.dayStart = { money: api.money(), fuel: C.fuel, hired: api.hiredNow() };   // a refresh mid-shift goes back to this
-    Object.assign(S, { on: true, t: 0, income: 0, spent: 0, lastTrip: false, rush: false, empty: 0, barked: null });
+    Object.assign(S, { on: true, t: 0, served0: pax.S.served, income: 0, spent: 0, lastTrip: false, rush: false, empty: 0, barked: null });
     applyLooks(); save();
     $('#garage').hidden = true; $('#summary').hidden = true;
     api.begin();
@@ -246,7 +246,7 @@ window.CAREER = api => {
       $('#summary .sum-body').innerHTML = `<div><span>${T('Fares and tips (for fun)', 'Pamasahe at tip (laro lang)')}</span><b>${peso(fun)}</b></div><p class="muted">🏖️ ${T('Sandbox: your savings and diesel are unchanged.', 'Sandbox: hindi nagbago ang ipon at krudo mo.')}</p>`;
       $('#summary h2').textContent = T('Sandbox done!', 'Tapos na ang sandbox!'); $('#summary').hidden = false; return;
     }
-    const extra = Math.round(fleetNet() * Math.min(1, S.t / ECON.SHIFT)), b = boundary();   // fleet earns while you drive
+    const extra = Math.round(fleetNet() * Math.min(1, S.t / ECON.SHIFT, (pax.S.served - (S.served0 || 0)) / 10)), b = boundary();   // the fleet pays in step with your own day: parked or quit early, it pays less
     api.earn(extra - b);
     const goals = days ? days.end() : { html: '', bonus: 0 };
     const net = S.income - S.spent + extra - b + goals.bonus;

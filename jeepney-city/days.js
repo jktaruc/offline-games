@@ -34,7 +34,7 @@ window.DAYS = api => {
     rain: { icon: '🌧️', get name() { return T('Rain', 'Ulan'); }, get text() { return T('Rain today: slippery roads (brake early), and everyone wants a ride.', 'Maulan ngayon: madulas ang daan (maagang magpreno), at lahat gustong sumakay.'); }, busy: 1.4 },
     fiesta: { icon: '🎉', name: 'Fiesta', get text() { return T('Fiesta in town! Banderitas up, lots of riders, and people tip more.', 'Fiesta sa bayan! May banderitas, maraming sakay, at mas galante sa tip.'); }, busy: 1.5 },
     brownout: { icon: '🔌', name: 'Brownout', get text() { return T('Brownout from 10 AM to 2 PM: the traffic lights are off. Take turns at the crossings.', 'Brownout mula 10 AM hanggang 2 PM: patay ang traffic lights. Magbigayan sa interseksyon.'); }, busy: 1 },
-    checkpoint: { icon: '🚧', name: 'Checkpoint', get text() { return T('LTO checkpoint on your route: slow down to under 10 km/h when you pass it, or pay ₱90.', 'May LTO checkpoint sa ruta mo: bumagal sa ilalim ng 10 km/h pagdaan, o magbayad ng ₱90.'); }, busy: 1 },
+    checkpoint: { icon: '🚧', name: 'Checkpoint', get text() { return T('LTO checkpoint on your route: slow down to under 10 km/h when you pass it, or pay ₱60.', 'May LTO checkpoint sa ruta mo: bumagal sa ilalim ng 10 km/h pagdaan, o magbayad ng ₱60.'); }, busy: 1 },
   };
   const ORDER = [null, 'rain', 'fiesta', null, 'brownout', 'checkpoint', 'rain', null, 'checkpoint', 'fiesta', 'brownout'];
   const eventFor = day => (day < 2 ? null : ORDER[(day * 7) % ORDER.length]);
@@ -90,7 +90,7 @@ window.DAYS = api => {
   function checkpointUpdate() {
     const c = D.cp; if (!c) return;
     const d = Math.hypot(P.x - c.x, P.z - c.z);
-    if (d < 18) { if (Math.abs(P.v) < 2.8) c.slow = true; if (d < 4 && !c.passed) { c.passed = true; if (!c.slow) api.fine(90, T('🚧 <b>Checkpoint!</b> “Why didn\'t you slow down?” −₱90', '🚧 <b>Checkpoint!</b> “Bakit hindi ka bumagal?” −₱90')); else toast(T('🚧 “Okay, drive safe!” The checkpoint waves you through.', '🚧 “Sige, ingat!” Pinadaan ka ng checkpoint.'), 'good'); } }
+    if (d < 18) { if (Math.abs(P.v) < 2.8) c.slow = true; if (d < 4 && !c.passed) { c.passed = true; if (!c.slow) api.fine(60, T('🚧 <b>Checkpoint!</b> “Why didn\'t you slow down?” −₱60', '🚧 <b>Checkpoint!</b> “Bakit hindi ka bumagal?” −₱60')); else toast(T('🚧 “Okay, drive safe!” The checkpoint waves you through.', '🚧 “Sige, ingat!” Pinadaan ka ng checkpoint.'), 'good'); } }
     else if (d > 40) { c.passed = false; c.slow = false; }
   }
 
@@ -166,7 +166,7 @@ window.DAYS = api => {
   function end() {
     W.lightsOut = false; rain.visible = false; $('#tut').hidden = true; $('#goals').hidden = true;
     for (const g of D.goals) if (!g.done && goalOk(g, true)) g.done = true;
-    if (CS.t < career.ECON.SHIFT * 0.8) for (const g of D.goals) g.done = false;   // a shift cut short earns no goals (else ending at once farms the bonus)
+    if (CS.t < career.ECON.SHIFT * 0.8 || pax.S.served - D.base.served < 5) for (const g of D.goals) g.done = false;   // a short or idle shift earns no goals (else quitting or parking farms the bonus)
     const stars = D.goals.filter(g => g.done).length; D.lastStars = stars;
     C.served = (C.served || 0) + pax.S.served - D.base.served;
     const bonus = stars * 50; if (bonus) earn(bonus);

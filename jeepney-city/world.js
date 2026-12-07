@@ -71,8 +71,8 @@ window.WORLD = (() => {
   const ROUTES = [
     makeRoute('Bayan Loop', 'BAYAN', [[1, 1], [5, 1], [5, 5], [2, 5], [2, 3], [1, 3]], 0),
     makeRoute('Plaza–Palengke', 'PALENGKE', [[0, 2], [3, 2], [3, 5], [0, 5]], 1500),
-    // full edition: the ring road round the whole town; long trips, so fares are 30% higher
-    makeRoute('Terminal Express', 'TERMINAL', [[0, 0], [6, 0], [6, 6], [0, 6]], 3000, { fareK: 1.3, full: true, sparse: true }),
+    // full edition: the ring road round the whole town; long trips, so fares are 60% higher (1.3 earned less than Plaza–Palengke)
+    makeRoute('Terminal Express', 'TERMINAL', [[0, 0], [6, 0], [6, 6], [0, 6]], 3000, { fareK: 1.6, full: true, sparse: true }),
     // full edition: out of town on the highway, through the rice fields to the barangay and its terminal, back along the coast (2.7 km)
     makeRoute('Bayan–Probinsya', 'PROBINSYA', [[3, 3], [3, 5], [20, 5], [20, 3]], 5000, { fareK: 1.8, full: true, sparse: true, noRivals: true,
       marks: [{ x: 1060, z: PROV.za, r: 55, name: 'Airport' }, { x: 1150, z: PROV.zb, r: 55, name: 'Hotel Dalampasigan' }, { x: 1000, z: PROV.zb, r: 140, name: 'Barangay San Isidro' }, { x: 600, z: PROV.za, r: 260, name: 'Palayan' }, { x: 950, z: PROV.zb, r: 260, name: 'Dalampasigan' }, { x: PROV.xe, z: (PROV.za + PROV.zb) / 2, r: 90, name: 'Terminal' }, { x: 1050, z: PROV.za, r: 130, name: 'Barangay San Isidro' }] }),

@@ -4,7 +4,7 @@ window.TRAFFIC = api => {
   const { W, P, fine, toast, sfx } = api;
   const realScene = api.scene, scene = new THREE.Group();   // static signs and paint go here and get merged at the end
   const $ = s => document.querySelector(s);
-  const FINES = { red: 60, counterflow: 80 };   // one mistake stays under ~4 fares
+  const FINES = { red: 60, counterflow: 70 };   // one mistake stays under ~4 fares
   const CATCH = 70;   // enforcers see you this close
 
   // ---------- textures ----------
