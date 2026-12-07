@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Bible Story Time</title>
+  <link rel="stylesheet" href="style.css" />
+<link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Bible" />
+  <meta name="theme-color" content="#7b4fd6" />
+</head>
+<body>
+  <section id="home" class="screen">
+    <h1>Bible <span>Story Time</span></h1>
+    <p class="sub">Pick a story. Read it, then play! Tap any word to hear it.</p>
+    <button id="friends-btn" class="pill main"></button>
+    <div id="cards"></div>
+  </section>
+
+  <section id="friends" class="screen" hidden>
+    <header class="bar"><button id="f-back" class="icon" aria-label="Back to stories">←</button><h2>👥 Bible Friends</h2></header>
+    <p class="sub">Finish a story to meet the people in it. Tap a friend to learn about them.</p>
+    <div id="fcards"></div>
+  </section>
+
+  <section id="play" class="screen" hidden>
+    <header class="bar">
+      <button id="back" class="icon" aria-label="Back to stories">←</button>
+      <h2 id="sname"></h2>
+      <button id="read" class="icon" aria-label="Read it to me">🗣️</button>
+      <button id="mute" class="icon" aria-label="Sound on or off">🔊</button>
+    </header>
+    <div id="stage"></div>
+    <footer id="foot">
+      <button id="prev" class="icon" aria-label="Back a page">◀</button>
+      <p id="text" aria-live="polite"></p>
+      <button id="next" class="icon go" aria-label="Next page">▶</button>
+    </footer>
+  </section>
+
+  <div id="lesson" hidden>
+    <div class="panel">
+      <div class="big-emoji">⭐</div>
+      <h2 id="l-title"></h2>
+      <p id="l-text"></p>
+      <blockquote id="l-verse"></blockquote>
+      <p id="l-met"></p>
+      <button id="l-home" class="pill">All stories</button>
+      <button id="l-next" class="pill main">Next story ▶</button>
+    </div>
+  </div>
+
+  <div id="who" hidden>
+    <div class="panel">
+      <div id="who-e" class="big-emoji"></div>
+      <h2 id="who-name"></h2>
+      <p id="who-bio"></p>
+      <button id="who-read" class="pill">🗣️ Read to me</button>
+      <button id="who-ok" class="pill main">OK</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
+  const w = r.installing; if (!w || navigator.serviceWorker.controller) return;
+  w.addEventListener('statechange', () => { if (w.state !== 'activated') return;
+    const b = document.createElement('div'); b.textContent = '✓ Saved! This game now works without internet.';
+    b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 5000); });
+}).catch(() => {});
+</script>
+</body>
+</html>
