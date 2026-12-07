@@ -131,6 +131,19 @@
       const get = n => gl.scene.getObjectByName(n);
       const props = { hatch: get('M_hatch'), wagon: get('M_wagon'), taxi: get('M_taxi') };
       for (const k in props) { const g = new THREE.Group(); g.add(props[k]); props[k] = g; g.traverse(o => { if (o.isMesh) { envMats.add(o.material); o.castShadow = true; } }); }
+      // Philippine taxis are white: repaint the model's yellow body (its own copies of the materials, so other props keep theirs)
+      // the colour lives in the kit's palette texture, so the taxi gets its own copy with the yellow pixels painted white
+      let taxiMap = null;
+      props.taxi.traverse(o => { if (!o.isMesh || !o.material.map) return;
+        if (!taxiMap) {
+          const src = o.material.map, img = src.image, c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+          const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+          for (let i = 0; i < px.length; i += 4) { const r = px[i], gg = px[i + 1], bb = px[i + 2];   // yellow/orange: red and green high, blue low
+            if (r > 150 && gg > 100 && bb < 120 && r - bb > 90) { const l = (r + gg) / 2 > 200 ? 242 : 222; px[i] = px[i + 1] = l; px[i + 2] = l - 4; } }
+          g.putImageData(d, 0, 0); taxiMap = new THREE.CanvasTexture(c);
+          Object.assign(taxiMap, { flipY: src.flipY, colorSpace: src.colorSpace, wrapS: src.wrapS, wrapT: src.wrapT, magFilter: src.magFilter, minFilter: src.minFilter });
+        }
+        o.material = o.material.clone(); o.material.map = taxiMap; envMats.add(o.material); });
       window.PROPS = props; npc.useProps();
       // trees: one InstancedMesh per tree part, so 200+ trees stay a handful of draw calls
       const o3 = new THREE.Object3D();
