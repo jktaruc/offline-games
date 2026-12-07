@@ -323,10 +323,12 @@ window.CAREER = api => {
       $('#g-ach').innerHTML = days.renderAch();
     }
     const mins = Math.round(ECON.SHIFT / 60), perH = Math.round(ECON.SHIFT / (ECON.END_H - ECON.START_H));
-    $('#g-boundary').textContent = T(`A shift: 5 AM to 9 PM = ${mins} real minutes (1 game hour ≈ ${perH} s). `, `Isang biyahe: 5 AM hanggang 9 PM = ${mins} totoong minuto (1 oras sa laro ≈ ${perH} s). `) + (boundary() ? T('Boundary after the shift: ', 'Boundary pagkatapos ng biyahe: ') + peso(boundary()) : T('You own your jeepney: no boundary!', 'Iyo na ang jeep: walang boundary!'));
+    const hrs = C.mode === 'night' ? T('9 PM to 5 AM', '9 PM hanggang 5 AM') : T('5 AM to 9 PM', '5 AM hanggang 9 PM');
+    $('#g-boundary').textContent = T(`A shift: ${hrs} = ${mins} real minutes (1 game hour ≈ ${perH} s). `, `Isang biyahe: ${hrs} = ${mins} totoong minuto (1 oras sa laro ≈ ${perH} s). `) + (boundary() ? T('Boundary after the shift: ', 'Boundary pagkatapos ng biyahe: ') + peso(boundary()) : T('You own your jeepney: no boundary!', 'Iyo na ang jeep: walang boundary!'));
     $('#g-fuel').textContent = `${C.fuel.toFixed(1)} / ${tank()} L`;
     const need = tank() - C.fuel, cost = Math.ceil(need * ECON.DIESEL);
-    $('#g-fill').disabled = need < 0.05 || m < cost; $('#g-fill').textContent = need < 0.05 ? T('Full', 'Puno') : `${T('Fill up', 'Magpakarga')} ${peso(cost)}`;
+    const part = Math.floor(Math.max(0, m) / ECON.DIESEL * 10) / 10;   // not enough money for a full tank: buy what you can
+    $('#g-fill').disabled = need < 0.05 || (m < cost && part < 0.1); $('#g-fill').textContent = need < 0.05 ? T('Full', 'Puno') : m >= cost ? `${T('Fill up', 'Magpakarga')} ${peso(cost)}` : `${T('Buy', 'Bumili ng')} ${part.toFixed(1)} L ${peso(Math.ceil(part * ECON.DIESEL))}`;
     $('#g-routes').innerHTML = W.ROUTES.map((R, k) => R.full && !FULL ? `<button disabled class="locked">${R.name}<small>🔒 Full version</small></button>`
       : `<button data-route="${k}" class="${C.route === k ? 'sel' : ''}">${R.name}<small>${C.routes[k] ? (C.route === k ? T('✓ driving this', '✓ ito ang pasada mo') : T('tap to drive', 'pindutin para ipasada')) : `${T('franchise', 'prangkisa')} ${peso(R.cost)}`}${R.fareK > 1 ? T(' · fares ×', ' · pamasahe ×') + R.fareK : ''}</small></button>`).join('');
     $('#g-modes').innerHTML = MODES.map(m => m.full && !FULL ? `<button disabled class="locked">${m.icon} ${m.name}<small>🔒 Full version</small></button>`
@@ -417,7 +419,10 @@ window.CAREER = api => {
     C.signs = { side: clean($('#g-sign-side').value), back: clean($('#g-sign-back').value) }; save(); applyLooks(); sfx.coin(); renderGarage();
   });
   for (const id of ['#g-sign-side', '#g-sign-back']) $(id).addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('#g-sign-save').click(); });   // typing must not drive the jeep
-  $('#g-fill').addEventListener('click', () => { const need = tank() - C.fuel, cost = Math.ceil(need * ECON.DIESEL); if (api.money() < cost) return; api.earn(-cost); C.fuel = tank(); save(); sfx.coin(); renderGarage(); });
+  $('#g-fill').addEventListener('click', () => {
+    const need = tank() - C.fuel, L = Math.min(need, Math.floor(Math.max(0, api.money()) / ECON.DIESEL * 10) / 10), cost = Math.ceil(L * ECON.DIESEL);
+    if (L < 0.1) return; api.earn(-cost); C.fuel = L >= need ? tank() : C.fuel + L; save(); sfx.coin(); renderGarage();
+  });
   $('#start').addEventListener('click', () => { sfx.init(); startShift(); });
   $('#sum-next').addEventListener('click', openGarage);
   $('#radio').addEventListener('click', () => { sfx.init(); $('#radio').classList.toggle('on', radio.toggle()); });

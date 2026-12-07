@@ -82,7 +82,7 @@ window.PAX = api => {
       if (S.waiting.some(w => dist(w, s) < 6)) continue;
       const shirt = pick(SHIRTS), skin = pick(SKIN), mesh = person(shirt, skin);
       mesh.position.set(s.x, 0.3, s.z); mesh.rotation.y = s.face; scene.add(mesh);
-      S.waiting.push({ x: s.x, z: s.z, face: s.face, zone: s.zone, name: pick(NAMES), shirt, skin, mesh, phase: Math.random() * 6 });
+      S.waiting.push({ x: s.x, z: s.z, face: s.face, zone: s.zone, name: pick(NAMES.filter(n => !S.riders.some(r => r.name === n) && !S.waiting.some(w => w.name === n))) || pick(NAMES), shirt, skin, mesh, phase: Math.random() * 6 });
       return true;
     }
     return false;

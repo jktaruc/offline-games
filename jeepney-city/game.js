@@ -367,10 +367,11 @@
   }
   // messages: one at a time, a short queue; 'minor' ones (thanks, tips, exact pay...) are skipped when something else is showing
   const toastQ = []; let toastOn = false;
+  const keepAmounts = h => h.replace(/[−-]₱[\d,]+/g, m => `<span style="white-space:nowrap">${m}</span>`);   // never split "−₱70" across lines
   function toast(html, kind = '') {
     if (/minor/.test(kind) && (toastOn || toastQ.length)) return;
     if (toastQ.length >= 3) { const i = toastQ.findIndex(([, k]) => !/bad/.test(k)); toastQ.splice(i < 0 ? 0 : i, 1); }   // keep fines, drop the oldest other
-    toastQ.push([html, kind]); if (!toastOn) nextToast();
+    toastQ.push([keepAmounts(html), kind]); if (!toastOn) nextToast();
   }
   function nextToast() {
     const it = toastQ.shift(), wrap = $('#toasts'); wrap.textContent = '';
@@ -619,7 +620,7 @@
   requestAnimationFrame(frame);
 
   // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name sets up a screenshot) ----------
-  window.G = { placeCamera, setPhoto, photo: () => photo, toast, setPause, paused: () => paused, sfx, lite: () => lite, setLite, days, career, P, keys, step, camera, renderer, pax, rules, npc, KOND, hired: () => hired, setHired, hireOrFire, money: () => money, setMoney: v => { money = v; }, start, blocked, START, MAX_V, jeep, crash, render: () => renderer.render(scene, camera), started: () => started };
+  window.G = { placeCamera, setPhoto, photo: () => photo, toast, setPause, paused: () => paused, sfx, lite: () => lite, setLite, days, career, P, keys, step, camera, renderer, pax, rules, npc, KOND, hired: () => hired, setHired, hireOrFire, money: () => money, setMoney: v => { money = v; }, start, blocked, START, MAX_V, jeep, crash, keepAmounts, render: () => renderer.render(scene, camera), started: () => started };
   const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
   if (shot && shot !== 'title') {
     start();

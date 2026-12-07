@@ -33,7 +33,7 @@ window.DAYS = api => {
   const EVENTS = {
     rain: { icon: '🌧️', get name() { return T('Rain', 'Ulan'); }, get text() { return T('Rain today: slippery roads (brake early), and everyone wants a ride.', 'Maulan ngayon: madulas ang daan (maagang magpreno), at lahat gustong sumakay.'); }, busy: 1.4 },
     fiesta: { icon: '🎉', name: 'Fiesta', get text() { return T('Fiesta in town! Banderitas up, lots of riders, and people tip more.', 'Fiesta sa bayan! May banderitas, maraming sakay, at mas galante sa tip.'); }, busy: 1.5 },
-    brownout: { icon: '🔌', name: 'Brownout', get text() { return T('Brownout from 10 AM to 2 PM: the traffic lights are off. Take turns at the crossings.', 'Brownout mula 10 AM hanggang 2 PM: patay ang traffic lights. Magbigayan sa interseksyon.'); }, busy: 1 },
+    brownout: { icon: '🔌', name: 'Brownout', get text() { const n = C.mode === 'night'; return T(`Brownout from ${n ? '11 PM to 3 AM' : '10 AM to 2 PM'}: the traffic lights are off. Take turns at the crossings.`, `Brownout mula ${n ? '11 PM hanggang 3 AM' : '10 AM hanggang 2 PM'}: patay ang traffic lights. Magbigayan sa interseksyon.`); }, busy: 1 },
     checkpoint: { icon: '🚧', name: 'Checkpoint', get text() { return T('LTO checkpoint on your route: slow down to under 10 km/h when you pass it, or pay ₱60.', 'May LTO checkpoint sa ruta mo: bumagal sa ilalim ng 10 km/h pagdaan, o magbayad ng ₱60.'); }, busy: 1 },
   };
   const ORDER = [null, 'rain', 'fiesta', null, 'brownout', 'checkpoint', 'rain', null, 'checkpoint', 'fiesta', 'brownout'];
@@ -105,7 +105,7 @@ window.DAYS = api => {
   ];
   const goalOk = (g, final) => { const v = g.def.val(); return g.def.ok ? (!g.def.atEnd || final) && g.def.ok(v, g.n) : v >= g.n; };
   const ACH = [
-    { id: 'first', icon: '🚐', get name() { return T('First trip', 'Unang biyahe'); }, get desc() { return T('Finish your first shift', 'Tapusin ang unang biyahe'); }, test: () => C.day > 1 },
+    { id: 'first', icon: '🚐', get name() { return T('First trip', 'Unang biyahe'); }, get desc() { return T('Finish your first shift', 'Tapusin ang unang biyahe'); }, test: () => C.day > 1 || !!D.ending },
     { id: 'pax100', icon: '🧍', get name() { return T('Popular driver', 'Sikat na driver'); }, get desc() { return T('Serve 100 passengers in total', 'Magsakay ng 100 pasahero lahat-lahat'); }, test: () => (C.served || 0) >= 100 },
     { id: 'combo10', icon: '🔥', get name() { return T('Quick hands', 'Bilis ng kamay'); }, get desc() { return T('A change combo of 10', 'Sukli combo na 10'); }, test: () => (pax.S.bestCombo || 0) >= 10 },
     { id: 'stars3', icon: '⭐', name: 'Perfect day', get desc() { return T('Complete all three daily goals', 'Tapusin ang tatlong goal sa isang araw'); }, test: () => D.lastStars === 3 },
@@ -154,7 +154,7 @@ window.DAYS = api => {
   function update(dt) {
     tutUpdate(dt);
     if (D.event === 'rain') { rainUpdate(dt); hemi.intensity *= 0.7; }
-    if (D.event === 'brownout') W.lightsOut = career.hour() >= 10 && career.hour() < 14;
+    if (D.event === 'brownout') { const h = career.hour(), h0 = C.mode === 'night' ? 23 : 10; W.lightsOut = h >= h0 && h < h0 + 4; }   // night hours run past 24
     if (D.event === 'checkpoint') checkpointUpdate();
     if ((goalT += dt) > 0.5) {
       goalT = 0;
@@ -167,12 +167,14 @@ window.DAYS = api => {
     W.lightsOut = false; rain.visible = false; $('#tut').hidden = true; $('#goals').hidden = true;
     for (const g of D.goals) if (!g.done && goalOk(g, true)) g.done = true;
     if (CS.t < career.ECON.SHIFT * 0.8 || pax.S.served - D.base.served < 5) for (const g of D.goals) g.done = false;   // a short or idle shift earns no goals (else quitting or parking farms the bonus)
+    const short = CS.t < career.ECON.SHIFT * 0.8 || pax.S.served - D.base.served < 5;
     const stars = D.goals.filter(g => g.done).length; D.lastStars = stars;
     C.served = (C.served || 0) + pax.S.served - D.base.served;
     const bonus = stars * 50; if (bonus) earn(bonus);
     D.ending = true; checkAch(); D.ending = false;   // achievements show on the summary, not mid-drive
     const ach = (D.newAch || []).map(a => `<div class="ach-new">🏆 ${a.icon} <b>${a.name}</b>: ${a.desc}</div>`).join(''); D.newAch = [];
     const html = ach + `<div class="goals-sum">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}<ul>${D.goals.map(g => `<li>${g.done ? '✓' : '✗'} ${g.def.text(g.n)}</li>`).join('')}</ul></div>`
+      + (short ? `<p class="muted">${T('Short shift (under 80% of the day, or fewer than 5 passengers): no goal bonus.', 'Maikling biyahe (kulang sa 80% ng araw, o wala pang 5 pasahero): walang bonus sa goal.')}</p>` : '')
       + (bonus ? `<div><span>${T('Goal bonus', 'Bonus sa goal')}</span><b>${'₱' + bonus}</b></div>` : '');
     return { html, bonus };
   }

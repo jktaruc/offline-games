@@ -3,7 +3,7 @@ window.LANG = (() => { try { return localStorage.getItem('jeepcity-lang') || 'en
 window.T = (en, fil) => (window.LANG === 'fil' ? fil : en);
 // fixed page text: selector -> Filipino HTML (the English stays in index.html)
 window.LANG_STATIC = {
-  '#garage .tag': 'Ipasada ang ruta mo mula 5 AM hanggang 9 PM. Isakay ang mga pasahero sa loading zone, ibigay ang tamang sukli, bayaran ang boundary, iuwi ang matitira.',
+  '#garage .tag': 'Ipasada ang ruta mo. Isakay ang mga pasahero sa loading zone, ibigay ang tamang sukli, bayaran ang boundary, iuwi ang matitira.',
   '#garage .appeal': 'Ganda ng jeep: <b id="g-appeal"></b>',
   '#g-thanks': '⭐ Salamat po sa pagbili ng full version! Kayo ang nagpapatuloy sa larong ito.',
   '#h-shift': 'Biyahe', '#h-route': 'Ruta', '#h-signs': 'Pintura ng karatula', '#h-design': 'Disenyo ng jeep', '#h-garahe': 'Garahe', '#h-ach': 'Mga tagumpay',
