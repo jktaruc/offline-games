@@ -74,7 +74,7 @@ window.WORLD = (() => {
     makeRoute('Terminal Express', 'TERMINAL', [[0, 0], [6, 0], [6, 6], [0, 6]], 3000, { fareK: 1.3, full: true, sparse: true }),
     // full edition: out of town on the highway, through the rice fields to the barangay and its terminal, back along the coast (2.7 km)
     makeRoute('Bayan–Probinsya', 'PROBINSYA', [[3, 3], [3, 5], [20, 5], [20, 3]], 5000, { fareK: 1.8, full: true, sparse: true, noRivals: true,
-      marks: [{ x: 600, z: PROV.za, r: 260, name: 'Palayan' }, { x: 950, z: PROV.zb, r: 260, name: 'Dalampasigan' }, { x: PROV.xe, z: (PROV.za + PROV.zb) / 2, r: 90, name: 'Terminal' }, { x: 1050, z: PROV.za, r: 130, name: 'Barangay San Isidro' }] }),
+      marks: [{ x: 1060, z: PROV.za, r: 55, name: 'Airport' }, { x: 1150, z: PROV.zb, r: 55, name: 'Hotel Dalampasigan' }, { x: 1000, z: PROV.zb, r: 140, name: 'Barangay San Isidro' }, { x: 600, z: PROV.za, r: 260, name: 'Palayan' }, { x: 950, z: PROV.zb, r: 260, name: 'Dalampasigan' }, { x: PROV.xe, z: (PROV.za + PROV.zb) / 2, r: 90, name: 'Terminal' }, { x: 1050, z: PROV.za, r: 130, name: 'Barangay San Isidro' }] }),
   ];
   let cur = ROUTES[0];
   // nearest point on the active route's centre line: { d (metres off the line), s (distance along the loop), seg }
@@ -482,13 +482,13 @@ window.WORLD = (() => {
       const a = rnd(0, Math.PI * 2), r = HALF + rnd(12, 70);
       tree(Math.cos(a) * r, Math.sin(a) * r, rnd() < 0.5);
     }
-    buildProvince(scene, M, mat, tree);
+    buildProvince(scene, M, mat, tree, shop, softShadow);
     mergeStatic(scene, realScene);
     api.boxTrees = new THREE.Group(); mergeStatic(treeG, api.boxTrees); realScene.add(api.boxTrees);
   }
 
   // ---------- Probinsya scenery (built for both editions; only the full edition has the route) ----------
-  function buildProvince(scene, M, mat, tree) {
+  function buildProvince(scene, M, mat, tree, shop, softShadow) {
     const { xe, za, zb } = PROV, x0 = HALF;
     const add = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; scene.add(o); return o; };
     // a flat strip with UVs scaled like the town's big planes, so textures keep their size
@@ -510,7 +510,7 @@ window.WORLD = (() => {
     const pt = new THREE.CanvasTexture(pc); pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.colorSpace = THREE.SRGBColorSpace;
     const paddy = new THREE.MeshLambertMaterial({ map: pt });
     strip(x0 + 300, (za + zb) / 2, 520, zb - za - ROAD - 10, paddy, 0.004, 30);
-    strip(x0 + 380, za - 120, 700, 200, paddy, 0.004, 30);
+    strip(x0 + 230, za - 120, 400, 200, paddy, 0.004, 30);   // (the airport takes the land further east)
     // the sea and the beach north of the coast road
     const sand = mat(0xe8d6a8), sea = new THREE.MeshLambertMaterial({ color: 0x2a8fbf, transparent: true, opacity: 0.92 });
     strip(x0 + 700, zb + 55, 1100, 80, sand, 0.003, 20);
@@ -532,7 +532,7 @@ window.WORLD = (() => {
     // the barangay at the end: kubos and concrete houses, a small chapel, a basketball ring and the terminal shed
     for (let k = 0; k < 8; k++) kubo(xe - 300 + k * 32, za - ROAD / 2 - 14 - (k % 2) * 10, 0);
     const walls = [0xf4d9a6, 0xb8d8e8, 0xe8b4b8, 0xc8e6c9].map(c => mat(c)), tin = mat(0x9aa3a8);
-    for (let k = 0; k < 6; k++) { const x = xe - 280 + k * 40, z = za + ROAD / 2 + 14; add(new THREE.BoxGeometry(9, 4, 8), walls[k % 4], x, 2, z); add(new THREE.BoxGeometry(10, 0.3, 9), tin, x, 4.2, z); }
+    // (the barangay's street of shops is built further down, with the plaza)
     const chapel = mat(0xf1e6cf); add(new THREE.BoxGeometry(10, 6, 16), chapel, xe - 60, 3, za + ROAD / 2 + 26); add(new THREE.BoxGeometry(3, 11, 3), chapel, xe - 60, 5.5, za + ROAD / 2 + 16);
     add(new THREE.BoxGeometry(0.3, 2, 0.3), mat(0x6b4a2b), xe - 60, 12, za + ROAD / 2 + 16); add(new THREE.BoxGeometry(1.4, 0.3, 0.3), mat(0x6b4a2b), xe - 60, 12.4, za + ROAD / 2 + 16);
     // terminal shed beside the far road, with its sign
@@ -550,12 +550,121 @@ window.WORLD = (() => {
     for (let k = 0; k < 5; k++) { const x = x0 + 90 + k * 170, z = za - ROAD / 2 - 5.5; add(new THREE.BoxGeometry(3.4, 1, 1.6), wood, x, 0.5, z); add(new THREE.BoxGeometry(3.8, 0.2, 2.2), nipa, x, 2.6, z); for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.15, 2.6, 0.15), wood, x + s * 1.7, 1.3, z - 0.9);
       for (let f = 0; f < 6; f++) add(new THREE.SphereGeometry(0.22, 6, 4), fruit[(f + k) % 4], x - 1.3 + f * 0.5, 1.15, z + (f % 2) * 0.3); }
     const hide = mat(0x4b4f55), horn = mat(0xd7ccc8);
-    for (let k = 0; k < 7; k++) { const x = x0 + 160 + k * 120, z = (za + zb) / 2 + rnd(-40, 40), ry = rnd(0, 6.28), g = new THREE.Group();
+    for (let k = 0; k < 7; k++) { const x = x0 + 120 + k * 75, z = (za + zb) / 2 + rnd(-40, 40), ry = rnd(0, 6.28), g = new THREE.Group();
       const b = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 2.4), hide); b.position.y = 1.3; g.add(b);
       const h = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.9), hide); h.position.set(0, 1.6, 1.5); g.add(h);
       for (const s of [-1, 1]) { const hn = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.12), horn); hn.position.set(s * 0.55, 2.0, 1.4); hn.rotation.z = s * 0.4; g.add(hn); }
       for (const [lx, lz] of [[-0.4, -0.9], [0.4, -0.9], [-0.4, 0.9], [0.4, 0.9]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.8, 0.25), hide); l.position.set(lx, 0.4, lz); g.add(l); }
       g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g); }
+
+    // ---- Barangay San Isidro: a street of shops on both roads, a plaza with a covered court, the barangay hall and a school ----
+    const BX0 = 860, BX1 = xe - 90;
+    for (let x = BX0; x < BX1; x += 13) {
+      if (Math.abs(x - 1000) < 8) continue;   // a gap: the lane into the plaza
+      const w = rnd(8, 11), d = rnd(6, 8), h = rnd() < 0.2 ? rnd(9, 10) : rnd(4, 8);
+      shop(x, za + ROAD / 2 + 3 + d / 2, Math.PI, w, d, h);        // inner side of the highway, facing it
+      shop(x + 6, zb - ROAD / 2 - 3 - d / 2, 0, w, d, h);         // inner side of the coast road, facing it
+      if (x < BX1 - 60) shop(x + 3, za - ROAD / 2 - 3 - d / 2 - 30, 0, w, d, rnd(4, 6));   // a second row behind the kubos
+    }
+    const pc0 = { x: 1000, z: (za + zb) / 2 }, concrete = mat(0xcfc8b8), white = mat(0xf5f1e6), courtM = mat(0x2f7d5b), lineM = mat(0xffffff), postM = mat(0x8d9499), tinM = mat(0xa7b0b5);
+    add(new THREE.BoxGeometry(70, 0.25, 40), concrete, pc0.x, 0.12, pc0.z);   // plaza paving
+    add(new THREE.BoxGeometry(7, 0.26, 30), concrete, pc0.x, 0.13, za + 30);   // walkway from the highway
+    // covered basketball court: green court, white lines, hoops, a curved tin roof on posts
+    add(new THREE.BoxGeometry(28, 0.3, 15), courtM, pc0.x - 10, 0.15, pc0.z);
+    for (const [w2, l2, x2, z2] of [[28, 0.2, -10, -7.4], [28, 0.2, -10, 7.4], [0.2, 15, -24, 0], [0.2, 15, 4, 0], [0.2, 15, -10, 0]]) add(new THREE.BoxGeometry(w2, 0.02, l2), lineM, pc0.x + x2, 0.31, pc0.z + z2);
+    for (const s of [-1, 1]) { const hx = pc0.x - 10 + s * 13; add(new THREE.BoxGeometry(0.25, 3.6, 0.25), postM, hx + s * 0.9, 1.8, pc0.z); add(new THREE.BoxGeometry(0.1, 1.1, 1.8), white, hx + s * 0.5, 3.4, pc0.z); add(new THREE.TorusGeometry(0.3, 0.04, 6, 12), mat(0xff6d00), hx, 3.05, pc0.z).rotation.x = Math.PI / 2; }
+    for (const sx of [-25, -15, -5, 5]) for (const sz of [-9, 9]) add(new THREE.BoxGeometry(0.35, 8, 0.35), postM, pc0.x + sx, 4, pc0.z + sz);
+    add(new THREE.CylinderGeometry(14, 14, 32, 20, 1, true, -0.75, 1.5).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), mat(0xa7b0b5, { side: THREE.DoubleSide }), pc0.x - 10, 8.2 - Math.sqrt(14 * 14 - 81), pc0.z);   // curved tin roof resting on the posts
+    // barangay hall with its sign and the flag
+    add(new THREE.BoxGeometry(16, 6, 9), white, pc0.x + 22, 3, pc0.z - 6); add(new THREE.BoxGeometry(17, 0.5, 10), mat(0x1e5eb3), pc0.x + 22, 6.2, pc0.z - 6);
+    for (const dx of [-6, -2, 2, 6]) add(new THREE.BoxGeometry(0.5, 5.6, 0.5), white, pc0.x + 22 + dx, 2.8, pc0.z - 1.2);
+    add(new THREE.PlaneGeometry(14, 1.4), sign('BARANGAY HALL · SAN ISIDRO', 14, 1.4, '#1e5eb3', '#fff'), pc0.x + 22, 5.2, pc0.z - 1.45).rotation.y = 0;
+    add(new THREE.CylinderGeometry(0.08, 0.1, 10, 6), postM, pc0.x + 8, 5, pc0.z + 12);
+    { const fc = document.createElement('canvas'); fc.width = 96; fc.height = 48; const fg = fc.getContext('2d'); fg.fillStyle = '#0038a8'; fg.fillRect(0, 0, 96, 24); fg.fillStyle = '#ce1126'; fg.fillRect(0, 24, 96, 24); fg.fillStyle = '#fff'; fg.beginPath(); fg.moveTo(0, 0); fg.lineTo(42, 24); fg.lineTo(0, 48); fg.fill(); fg.fillStyle = '#fcd116'; fg.beginPath(); fg.arc(13, 24, 5, 0, 7); fg.fill();
+      const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace; add(new THREE.PlaneGeometry(2.4, 1.2), new THREE.MeshBasicMaterial({ map: ft, side: THREE.DoubleSide }), pc0.x + 9.25, 9.2, pc0.z + 12); }
+    // elementary school: a long one-storey block with a covered walk and a sign
+    add(new THREE.BoxGeometry(30, 4, 8), mat(0xf3e2b3), pc0.x + 5, 2, pc0.z + 30 - 70 + 70 - 12); add(new THREE.BoxGeometry(31, 0.4, 10), mat(0x2e7d32), pc0.x + 5, 4.2, pc0.z + 18);
+    add(new THREE.PlaneGeometry(14, 1.3), sign('SAN ISIDRO ELEMENTARY SCHOOL', 14, 1.3, '#2e7d32', '#fff'), pc0.x + 5, 3.3, pc0.z + 13.95).rotation.y = Math.PI;
+    for (const [tx, tz] of [[-30, -16], [-30, 16], [30, 16], [18, 16], [-18, -17]]) tree(pc0.x + tx, pc0.z + tz, false);
+    for (const bx of [-20, -14, 8, 14]) { add(new THREE.BoxGeometry(2.4, 0.15, 0.6), mat(0x8d6e63), pc0.x + bx, 0.75, pc0.z - 13); for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.15, 0.6, 0.5), postM, pc0.x + bx + s, 0.45, pc0.z - 13); }   // plaza benches
+    // welcome sign before the barangay
+    add(new THREE.PlaneGeometry(8, 2), sign('BRGY. SAN ISIDRO', 8, 2, '#2e7d32', '#fff'), BX0 - 40, 3.2, za - ROAD / 2 - 4).rotation.y = -Math.PI / 2;
+    for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.2, 3.2, 0.2), postM, BX0 - 40, 1.6, za - ROAD / 2 - 4 + s * 3.5);
+
+    // ---- a river through the fields, with concrete bridges where both roads cross it ----
+    const RX = x0 + 300, water = new THREE.MeshLambertMaterial({ color: 0x3f8fb0 });
+    strip(RX, (za + zb) / 2, 16, zb - za + 160, water, 0.02, 40);
+    strip(RX, za - 160, 16, 300, water, 0.02, 40);
+    for (const zz of [za, zb]) {
+      strip(RX, zz, 22, ROAD + 1, M.road, 0.03, SIZE);   // the deck
+      for (const s of [-1, 1]) { add(new THREE.BoxGeometry(22, 0.9, 0.35), concrete, RX, 0.45, zz + s * (ROAD / 2 + 0.4)); for (let k = -10; k <= 10; k += 5) add(new THREE.BoxGeometry(0.5, 1.1, 0.5), white, RX + k, 0.55, zz + s * (ROAD / 2 + 0.4)); }
+    }
+    for (const s of [-1, 1]) for (let k = 0; k < 8; k++) tree(RX + s * 11, za - 30 - k * 24 + rnd(-5, 5), false);   // trees along the river bank
+
+    // ---- the beach: nipa cottages, umbrellas, a little pier and bangka boats ----
+    for (let k = 0; k < 6; k++) { const x = 900 + k * 34, z = zb + 52; kubo(x, z, Math.PI); add(new THREE.BoxGeometry(3, 0.12, 2.2), nipa, x, 0.06, z + 4.5); }
+    const umb = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047].map(c => mat(c));
+    for (let k = 0; k < 10; k++) { const x = 880 + k * 22 + rnd(-4, 4), z = zb + 72 + rnd(-4, 4); add(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 5), postM, x, 1.2, z); add(new THREE.ConeGeometry(1.6, 0.7, 8), umb[k % 4], x, 2.5, z); }
+    add(new THREE.BoxGeometry(3, 0.3, 46), mat(0x8d6e63), 1080, 0.6, zb + 95);   // pier
+    for (let k = 0; k < 7; k++) { const x = 960 + k * 26 + rnd(-6, 6), z = zb + 112 + rnd(0, 30), ry = rnd(-0.4, 0.4), bg2 = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.3, 7, 8).rotateX(Math.PI / 2), mat([0xffffff, 0x1e88e5, 0xfdd835, 0xe53935][k % 4])); hull.scale.set(1, 0.6, 1); hull.position.y = 0.3; bg2.add(hull);
+      for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.08, 0.08), mat(0x6d4c41)); arm.position.set(s * 0, 0.55, s * 1.6); bg2.add(arm);
+        const out = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6, 6).rotateX(Math.PI / 2), mat(0x6d4c41)); out.position.set(s * 1.8, 0.2, 0); bg2.add(out); }
+      bg2.position.set(x, 0.05, z); bg2.rotation.y = ry; scene.add(bg2); }
+
+    // ---- waiting sheds at the Probinsya loading zones ----
+    const prov = ROUTES.find(r => r.sign === 'PROBINSYA');
+    for (const zn of prov ? prov.zones : []) {
+      if (Math.abs(zn.curb.x) < HALF + 5 && Math.abs(zn.curb.z) < HALF + 5) continue;
+      const ox = zn.curb.x - zn.lane.x, oz = zn.curb.z - zn.lane.z, L2 = Math.hypot(ox, oz) || 1, sx = zn.curb.x + ox / L2 * 2.4, sz = zn.curb.z + oz / L2 * 2.4, ry = Math.atan2(ox, oz), g2 = new THREE.Group();
+      const ad = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g2.add(o); };
+      for (const s of [-1, 1]) ad(new THREE.BoxGeometry(0.25, 2.6, 0.25), white, s * 1.8, 1.3, -0.6);
+      ad(new THREE.BoxGeometry(4.2, 0.15, 2.2), tinM, 0, 2.65, -0.1); ad(new THREE.BoxGeometry(3.6, 2.2, 0.15), mat(0x1e88e5), 0, 1.4, 0.75); ad(new THREE.BoxGeometry(3.2, 0.15, 0.6), mat(0x8d6e63), 0, 0.6, 0.35);
+      g2.position.set(sx, 0, sz); g2.rotation.y = ry; scene.add(g2);
+    }
+
+    // ---- a small provincial airport south of the highway: runway, terminal, control tower and a parked plane ----
+    const AX = 940, AZ = za - 170, asphaltM = mat(0x4a4d52), mark = mat(0xffffff);
+    strip(AX, AZ, 460, 34, asphaltM, 0.01, 1);
+    for (let k = -200; k <= 200; k += 30) strip(AX + k, AZ, 14, 0.8, mark, 0.02, 1);   // centre line
+    for (const s of [-1, 1]) for (let k = 0; k < 6; k++) strip(AX + s * 215, AZ - 12 + k * 4.8, 12, 2.2, mark, 0.02, 1);   // threshold stripes
+    strip(AX + 120, AZ + 40, 120, 46, asphaltM, 0.01, 1);   // apron
+    strip(AX + 120, za - ROAD / 2 - 40, 10, 58, asphaltM, 0.012, 1);   // access road up to the highway
+    const glassM = new THREE.MeshStandardMaterial({ color: 0x2b4b63, metalness: 0.6, roughness: 0.2 });
+    add(new THREE.BoxGeometry(50, 7, 16), mat(0xeceff1), AX + 120, 3.5, AZ + 74); add(new THREE.BoxGeometry(46, 4.6, 0.3), glassM, AX + 120, 3.4, AZ + 65.9);
+    add(new THREE.BoxGeometry(54, 0.8, 20), mat(0x1e5eb3), AX + 120, 7.4, AZ + 74);
+    add(new THREE.PlaneGeometry(22, 2.2), sign('SAN ISIDRO AIRPORT', 22, 2.2, '#1e5eb3', '#fff'), AX + 120, 9.0, AZ + 84.2);   // faces the highway
+    add(new THREE.CylinderGeometry(1.6, 2, 18, 10), mat(0xeceff1), AX + 160, 9, AZ + 66); add(new THREE.CylinderGeometry(3.4, 2.6, 3.2, 10), glassM, AX + 160, 19.6, AZ + 66); add(new THREE.ConeGeometry(3.6, 1.4, 10), mat(0x1e5eb3), AX + 160, 21.9, AZ + 66);
+    { const pl = new THREE.Group(), wM = mat(0xf5f5f5), bM = mat(0x1e5eb3), pa = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); pl.add(o); return o; };
+      pa(new THREE.CylinderGeometry(1.5, 1.5, 22, 14).rotateZ(Math.PI / 2), wM, 0, 2.6, 0); pa(new THREE.SphereGeometry(1.5, 14, 10).scale(1.6, 1, 1), wM, 11, 2.6, 0); pa(new THREE.ConeGeometry(1.5, 5, 14).rotateZ(Math.PI / 2), wM, -13.5, 2.9, 0);
+      pa(new THREE.BoxGeometry(5, 0.35, 26), wM, 1, 2.0, 0); pa(new THREE.BoxGeometry(3, 4.5, 0.3), bM, -14, 5.2, 0); pa(new THREE.BoxGeometry(2.4, 0.3, 9), wM, -14, 3.4, 0);
+      pa(new THREE.BoxGeometry(22, 0.5, 3.08), bM, 0, 2.6, 0);   // blue stripe along the fuselage
+      for (const z2 of [-6, 6]) pa(new THREE.CylinderGeometry(0.8, 0.8, 3, 10).rotateZ(Math.PI / 2), mat(0x9e9e9e), 2.5, 1.3, z2);
+      for (const [x2, z2] of [[8, 0], [-1, -2.5], [-1, 2.5]]) pa(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 8).rotateX(Math.PI / 2), mat(0x222222), x2, 0.4, z2);
+      pl.position.set(AX + 110, 0, AZ + 38); pl.rotation.y = 0.3; scene.add(pl); }
+    add(new THREE.PlaneGeometry(10, 2), sign('✈ AIRPORT', 10, 2, '#1e5eb3', '#fff'), AX + 128, 3, za - ROAD / 2 - 4);   // at the turn-off on the highway
+
+    // ---- Hotel Dalampasigan on the beach, with a pool and palms ----
+    { const HX = 1150, HZ = zb + 38, hc = document.createElement('canvas'); hc.width = 256; hc.height = 256; const hg = hc.getContext('2d');
+      hg.fillStyle = '#f6efe2'; hg.fillRect(0, 0, 256, 256);
+      for (let r = 0; r < 5; r++) for (let c2 = 0; c2 < 6; c2++) { const x = 10 + c2 * 41, y = 12 + r * 50; hg.fillStyle = '#2b4b63'; hg.fillRect(x, y, 30, 28); hg.fillStyle = '#c9a66b'; hg.fillRect(x - 3, y + 30, 36, 5); hg.fillStyle = '#ffffff55'; hg.fillRect(x + 2, y + 2, 8, 24); }
+      const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace;
+      const face = new THREE.MeshLambertMaterial({ map: ht }), plain = mat(0xf6efe2);
+      const hb = new THREE.Mesh(new THREE.BoxGeometry(26, 18, 12), [plain, plain, plain, plain, face, face]); hb.position.set(HX, 9, HZ); scene.add(hb);
+      add(new THREE.BoxGeometry(28, 1, 14), mat(0xb5651d), HX, 18.5, HZ);
+      add(new THREE.PlaneGeometry(18, 2.4), sign('HOTEL DALAMPASIGAN', 18, 2.4, '#b5651d', '#fff'), HX, 20.6, HZ - 6.2).rotation.y = Math.PI;
+      add(new THREE.BoxGeometry(16, 0.5, 9), mat(0xe8e0d0), HX - 26, 0.25, HZ + 14); add(new THREE.BoxGeometry(14, 0.3, 7), new THREE.MeshLambertMaterial({ color: 0x4fc3f7 }), HX - 26, 0.42, HZ + 14);   // pool
+      for (const [tx, tz] of [[-38, 6], [-38, 22], [-14, 24], [16, 14], [16, -2]]) tree(HX + tx, HZ + tz, true); }
+
+    // ---- farmers in salakot hats, bent over the rice ----
+    const shirtF = [0xffffff, 0x90caf9, 0xffcc80, 0xa5d6a7].map(c => mat(c)), skinF = mat(0x8d5a3b), hatF = mat(0xd7b46a), pantF = mat(0x3e2723);
+    for (let k = 0; k < 10; k++) { const x = x0 + 60 + rnd(0, 440), z = k < 6 ? (za + zb) / 2 + rnd(-40, 40) : za - 60 - rnd(0, 120), g2 = new THREE.Group();
+      if (Math.abs(x - RX) < 12) continue;
+      const m2 = (geo, m, px, py, pz, rx2 = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.rotation.x = rx2; g2.add(o); };
+      for (const s of [-1, 1]) m2(new THREE.CapsuleGeometry(0.1, 0.7, 3, 6), pantF, s * 0.13, 0.5, 0);
+      m2(new THREE.CapsuleGeometry(0.22, 0.45, 3, 8), shirtF[k % 4], 0, 1.2, 0.2, 0.9); m2(new THREE.SphereGeometry(0.18, 10, 8), skinF, 0, 1.45, 0.62);
+      m2(new THREE.ConeGeometry(0.55, 0.3, 12), hatF, 0, 1.62, 0.66, 0.9);
+      g2.position.set(x, 0, z); g2.rotation.y = rnd(0, 6.28); scene.add(g2); }
   }
 
   // intersections: where a vertical road crosses a horizontal one
