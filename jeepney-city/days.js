@@ -1,7 +1,7 @@
 // Jeepney City: what makes each day different. The first-day tutorial, daily events (rain, fiesta, brownout,
 // LTO checkpoint), three daily goals with stars, and achievements that last across days.
 window.DAYS = api => {
-  const { W, P, scene, hemi, career, pax, npc, toast, sfx, earn } = api;
+  const { W, P, scene, hemi, career, pax, npc, rules, toast, sfx, earn } = api;
   const C = career.C, CS = career.S;
   const $ = s => document.querySelector(s);
   const D = { event: null, goals: [], base: {}, fines: 0, noEvents: false, tutStep: -1, tutT: 0, cp: null };
@@ -13,7 +13,7 @@ window.DAYS = api => {
         : T('Hold <b>GAS</b> (W or ↑) to drive. Steer with A/D or ←/→. <b>C</b> switches to the driver\'s seat. Follow the yellow line on the map.', 'Pindutin nang matagal ang <b>GAS</b> (W o ↑) para umandar. Iliko gamit ang A/D o ←/→. <b>C</b> para sa upuan ng drayber. Sundan ang dilaw na linya sa mapa.'); }, done: () => D.tutDist > 40 },
     { get text() { return T('People wait at the blue <b>LOADING</b> zones. Stop next to them and they get on.', 'Naghihintay ang mga tao sa asul na <b>LOADING</b> zone. Huminto sa tabi nila para sumakay sila.'); }, done: () => pax.S.riders.length > 0, enter: () => { pax.S.forceBill = true; } },
     { get text() { return T('They pay with a bill: tap coins to make the <b>change</b>, then GIVE.', 'Papel ang ibabayad nila: pindutin ang barya para sa <b>sukli</b>, tapos IBIGAY.'); }, done: () => !pax.S.cur && !pax.S.queue.length && pax.S.riders.some(r => r.paid) },
-    { get text() { return T('When you hear <b>“Para po!”</b> (stop here, please), stop at the next zone so they can get off.', 'Kapag narinig mo ang <b>“Para po!”</b>, huminto sa susunod na zone para makababa sila.'); }, done: () => pax.S.served > 0 },
+    { get text() { return T('When you hear <b>“Para po!”</b> (stop here, please), stop at the next zone so they can get off.', 'Kapag narinig mo ang <b>“Para po!”</b>, huminto sa susunod na zone para makababa sila.'); }, done: () => pax.S.served > 0 || pax.S.missed > 0 || D.tutT > 45 },
     { get text() { return T('⛽ Diesel runs down as you drive: fill up under the red <b>gas station</b> (GASOLINAHAN). Pay the boundary at 9 PM. Drive safe!', '⛽ Nauubos ang krudo habang nagmamaneho: magpakarga sa pulang <b>GASOLINAHAN</b>. Bayaran ang boundary sa 9 PM. Ingat!'); }, done: () => D.tutT > 8 },
   ];
   function tutUpdate(dt) {
@@ -137,6 +137,9 @@ window.DAYS = api => {
     cp.visible = D.event === 'checkpoint'; D.cp = null; if (cp.visible) placeCheckpoint();
     W.lightsOut = false;
     D.fines = 0; pax.S.bestCombo = 0;
+    rules.R.grace = C.day <= 3 ? {} : null;   // gentle start: warnings before fines
+    pax.S.noSteal = C.day === 1;   // no rivals taking passengers on the tutorial day
+    pax.S.easy = C.day <= 3;   // the 'change needed' hint only while learning
     D.base = { served: pax.S.served, gave: pax.S.gave, stolen: npc.stolen.n };
     // three goals, a different set each day
     const pool = [...GOALS], picks = [];

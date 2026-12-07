@@ -130,6 +130,11 @@ window.TRAFFIC = api => {
   const R = { t: 0, inLight: null, flowCd: 0, flowWarned: false, offRoute: false, offWarned: false, fines: 0, caught: [] };
   const enforcerNear = () => W.enforcers.find(e => Math.hypot(e.x - P.x, e.z - P.z) < CATCH);
   function book(kind, text) {
+    if (R.grace && !R.grace[kind]) {   // first days: the first offence of each kind is only a warning
+      R.grace[kind] = true; sfx.whistle();
+      toast(T(`⚠️ <b>Warning only:</b> next time −₱${FINES[kind]}.` + (kind === 'red' ? ' Watch the traffic light next to the speedometer.' : ''), `⚠️ <b>Babala lang muna:</b> sa susunod −₱${FINES[kind]}.` + (kind === 'red' ? ' Tingnan ang ilaw sa tabi ng speedometer.' : '')), 'bad');
+      return;
+    }
     R.fines += FINES[kind]; R.caught.push(kind); sfx.whistle(); fine(FINES[kind], text);
   }
   function update(dt) {
@@ -138,7 +143,7 @@ window.TRAFFIC = api => {
     const L = W.lightAt(P.x, P.z);
     if (L && L !== R.inLight && P.v > 1) {
       const axis = Math.abs(Math.sin(P.h)) > Math.abs(Math.cos(P.h)) ? 'x' : 'z';
-      if (W.lightState(L, R.t, axis) === 'red') book('red', `📸 NCAP camera: you beat the red light. −₱${FINES.red}`);
+      if (W.lightState(L, R.t, axis) === 'red') book('red', T(`📸 NCAP camera: you beat the red light. −₱${FINES.red}`, `📸 NCAP camera: lumusot ka sa pulang ilaw. −₱${FINES.red}`));
     }
     R.inLight = L;
     const cop = enforcerNear();   // enforcers only care about counterflow: there are no speed limits
@@ -187,5 +192,5 @@ window.TRAFFIC = api => {
     g.fillStyle = '#ff7a00'; for (const e of W.enforcers) { g.beginPath(); g.arc(c + e.x * s, c + e.z * s, 2.5, 0, 7); g.fill(); }
   }
 
-  return { R, update, drawMap, FINES, lightAhead, showRoute };
+  return { R, update, drawMap, FINES, lightAhead, showRoute, book };
 };

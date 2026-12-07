@@ -220,7 +220,7 @@ window.NPC = api => {
     if (q.mode !== 'wait') {
       const dx = q.to.x - q.x, dz = q.to.z - q.z, dist = Math.hypot(dx, dz);
       let step = q.speed * dt * (q.mode === 'cross' ? 1.3 : 1);
-      if (q.mode === 'cross' && Math.hypot(P.x - (q.x + dx / dist * 2), P.z - (q.z + dz / dist * 2)) < 3.2) step = 0;   // the jeepney is in the way: wait
+      if (q.mode === 'cross' && Math.abs(P.v) > 0.5 && Math.hypot(P.x - (q.x + dx / dist * 2), P.z - (q.z + dz / dist * 2)) < 3.2) step = 0;   // a moving jeepney is in the way: wait (a stopped one: keep walking, or both wait forever)
       if (dist <= step) {
         q.x = q.to.x; q.z = q.to.z;
         if (q.mode === 'cross') { q.b = q.cr.nb; q.sx = q.cr.nsx; q.sz = q.cr.nsz; }
@@ -344,6 +344,7 @@ window.NPC = api => {
   function steal(zone) {
     const near = Math.hypot(P.x - zone.lane.x, P.z - zone.lane.z);
     let took = 0, loyal = 0;
+    if (pax.S.noSteal) return 0;
     for (const w of pax.S.waiting.filter(q => q.zone === zone)) {
       if (near < 70 && Math.random() < appeal() * 0.12) { loyal++; continue; }   // "I'll wait for the nicer jeep"
       scene.remove(w.mesh); pax.S.waiting.splice(pax.S.waiting.indexOf(w), 1); took++;

@@ -46,7 +46,7 @@ window.CAREER = api => {
     { id: 'second', get name() { return T('Second jeepney + driver', 'Pangalawang jeep + drayber'); }, icon: '👨‍✈️', cost: 2500, get desc() { return T(`Your driver hands you ₱${ECON.SECOND_JEEP_NET} after every shift.`, `Iaabot sa iyo ng drayber mo ang ₱${ECON.SECOND_JEEP_NET} pagkatapos ng bawat biyahe.`); } },
     { id: 'own', get name() { return T('Buy your jeepney', 'Bilhin ang jeep mo'); }, icon: '🔑', cost: 4000, get desc() { return T('It\'s yours: no more boundary to Boss Ramon.', 'Iyo na ito: wala nang boundary kay Boss Ramon.'); } },
   ];
-  const PAINTS = [0xf4f7fa, 0xffd54f, 0x4fc3f7, 0xef5350, 0x81c784, 0xba68c8, 0xff8a65];
+  const PAINTS = [0xd84a3a, 0xffd54f, 0x4fc3f7, 0xef5350, 0x81c784, 0xba68c8, 0xff8a65];
 
   // ---------- saved career ----------
   const KEY = 'jeepcity-career-v1';

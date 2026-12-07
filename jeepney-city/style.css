@@ -76,8 +76,8 @@ body.touch .ch-coins button { aspect-ratio: auto; height: 42px; border-radius: 2
 /* speed limit sign, light indicator, next turn */
 #speedo { overflow: visible; }
 @keyframes blink { 50% { opacity: .45; } }
-#lightind { position: absolute; right: -32px; top: 2px; width: 22px; padding: 3px; background: #2b2f33; border-radius: 6px; display: grid; gap: 3px; }
-#lightind s { display: block; width: 16px; height: 16px; border-radius: 50%; background: #444; }
+#lightind { position: absolute; right: -40px; top: 0; width: 30px; padding: 4px; background: #2b2f33; border-radius: 6px; display: grid; gap: 3px; }
+#lightind s { display: block; width: 22px; height: 22px; border-radius: 50%; background: #444; }
 #lightind[data-state="red"] s:nth-child(1) { background: #ff2a1a; box-shadow: 0 0 8px #ff2a1a; }
 #lightind[data-state="yellow"] s:nth-child(2) { background: #ffc400; box-shadow: 0 0 8px #ffc400; }
 #lightind[data-state="green"] s:nth-child(3) { background: #2bff5a; box-shadow: 0 0 8px #2bff5a; }
@@ -180,3 +180,6 @@ body.photo #hud, body.photo #toasts, body.photo #goals, body.photo #tut, body.ph
 @media (max-width: 560px) { body.touch #change { bottom: 225px; } body.touch #toasts { bottom: auto; top: 200px; } }   /* portrait: above the horn */
 @media (max-width: 560px) { body.touch:has(#change:not([hidden])) #goals { display: none; } }   /* portrait: the sukli panel wins the space */
 body:not(.touch):has(#change:not([hidden])) #tut { bottom: 250px; }   /* desktop: tutorial tip moves above the sukli panel */
+
+#lightind[data-state="red"] { animation: redpulse .8s infinite alternate; }
+@keyframes redpulse { to { box-shadow: 0 0 0 4px rgba(255,42,26,.55); } }

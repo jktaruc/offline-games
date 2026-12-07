@@ -501,7 +501,7 @@
   function end() { if (typeof setPause === 'function') setPause(false); started = false; for (const k in keys) keys[k] = false; P.v = 0; }
   career = window.CAREER({ setMoney: v => { money = v; save(); }, hiredNow: v => { if (v !== undefined) setHired(v); return hired; }, saveKey: SAVE_KEY, trafficK: () => (lite ? 0.6 : 1), W, P, scene, hemi, sun, jeep, toast, sfx, pax, npc, rules, earn, money: () => money, setLength, resetToStart, begin, end,
     konduktor: { hired: () => hired, hireOrFire, KOND } });
-  days = window.DAYS({ W, P, scene, hemi, career, pax, npc, toast, sfx, earn, fine, money: () => money });
+  days = window.DAYS({ W, P, scene, hemi, career, pax, npc, rules, toast, sfx, earn, fine, money: () => money });
   career.setDays(days);
   const start = () => { if (!started) career.startShift(); };
   // phone layout: on-screen pedals only on touch devices
