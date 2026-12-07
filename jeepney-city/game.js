@@ -283,7 +283,7 @@
     const fov = baseFov + Math.max(0, P.v) * 0.45;   // a wider view at speed feels faster
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     const back = 13 + P.v * 0.15;
-    const want = local(1.8, 6 + P.v * 0.05, -back);   // a little to the left: a three-quarter view of the hood and side
+    const want = local(3.2, 4.8 + P.v * 0.05, -back);   // to the left and fairly low: a three-quarter view of the hood and side
     const look = new THREE.Vector3(P.x + fx * 5, 1.8, P.z + fz * 5);
     const k = snap ? 1 : 1 - Math.exp(-dt * 4);
     camPos.lerp(want, k); camLook.lerp(look, k);
@@ -458,6 +458,12 @@
     photo = on ? { yaw: P.h + Math.PI * 0.8, pitch: 0.35, dist: 14, drag: null } : null;
     document.body.classList.toggle('photo', on); $('#photobar').hidden = !on;
   }
+  // between shifts (title, garage, summary): swing slowly around the front-left of the jeep, over the road (not into the shops)
+  function showcaseCam() {
+    const a = 0.65 + 0.2 * Math.sin(performance.now() / 6000);
+    camPos.copy(local(10 * Math.sin(a), 2.6, 10 * Math.cos(a))); camLook.set(P.x, 1.5, P.z);
+    camera.position.copy(camPos); camera.lookAt(camLook);
+  }
   function photoCam() {
     const c = Math.cos(photo.pitch), at = new THREE.Vector3(P.x, 1.6, P.z);
     camera.position.set(P.x + Math.sin(photo.yaw) * c * photo.dist, 1.6 + Math.sin(photo.pitch) * photo.dist, P.z + Math.cos(photo.yaw) * c * photo.dist); camera.lookAt(at);
@@ -602,7 +608,7 @@
     // the shadow box and sun follow the jeep; reflections fade with the daylight
     sun.position.set(P.x + SUN_OFF.x * 0.4, SUN_OFF.y * 0.4, P.z + SUN_OFF.z * 0.4); sun.target.position.set(P.x, 0, P.z);
     const envK = Math.min(1, hemi.intensity / 2.2); for (const m of envMats) m.envMapIntensity = envK;
-    if (photo) photoCam(); else if (!(window.G && G.freeCam)) placeCamera(dt, false);   // freeCam: screenshot tool aims the camera itself
+    if (photo) photoCam(); else if (!started && !(window.G && G.freeCam)) showcaseCam(); else if (!(window.G && G.freeCam)) placeCamera(dt, false);   // freeCam: screenshot tool aims the camera itself
     hud();
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
