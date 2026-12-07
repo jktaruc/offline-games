@@ -461,7 +461,9 @@
   // between shifts (title, garage, summary): swing slowly around the front-left of the jeep, over the road (not into the shops)
   function showcaseCam() {
     const a = 0.65 + 0.2 * Math.sin(performance.now() / 6000);
-    camPos.copy(local(10 * Math.sin(a), 2.6, 10 * Math.cos(a))); camLook.set(P.x, 1.5, P.z);
+    camPos.copy(local(10 * Math.sin(a), 2.6, 10 * Math.cos(a)));
+    const dx = P.x - camPos.x, dz = P.z - camPos.z, d = Math.hypot(dx, dz), k = innerWidth > innerHeight ? 6 / d : 0;   // wide screens: aim right of the jeep so it shows left of the menu panel
+    camLook.set(P.x - dz * k, 1.5, P.z + dx * k);
     camera.position.copy(camPos); camera.lookAt(camLook);
   }
   function photoCam() {
