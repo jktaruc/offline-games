@@ -1,0 +1,68 @@
+// Pandesal sa Umaga: the career. ECON table, the 5:00→6:00 clock and sky, prices, the day summary and the save.
+window.CAREER = (() => {
+  const ECON = {
+    START_MONEY: 300, BAG_COST: 20, WARM: 30, TIP: 5, COLD: 15,   // tip: per order, if hung before 5:50
+    DAY_S: 180, LATE_S: 30,         // 5:00→6:00 in 180 s; riding on to 6:10 is allowed (cold prices)
+    TIP_BEFORE_S: 150,              // 5:50
+    BASKET: 14,
+  };
+  const KEY = 'pandesal-v1';
+
+  // ---------- save: { day, money, owned, gentle }; junk is cleaned on load ----------
+  function clean(s) {
+    s = s && typeof s === 'object' ? s : {};
+    const day = Number.isInteger(s.day) && s.day >= 1 && s.day < 1e6 ? s.day : 1;
+    const money = typeof s.money === 'number' && Number.isFinite(s.money) && Math.abs(s.money) < 1e9 ? Math.round(s.money) : ECON.START_MONEY;
+    const owned = {};
+    if (s.owned && typeof s.owned === 'object' && !Array.isArray(s.owned)) for (const k of ['bell', 'basket', 'purok2']) if (s.owned[k] === true) owned[k] = true;
+    return { day, money, owned, gentle: s.gentle === true };
+  }
+  function load() { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return clean(null); } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(C)); } catch (e) { /* private mode: play without saving */ } }
+  let C = load();
+
+  // ---------- clock ----------
+  const hour = t => 5 + t / ECON.DAY_S;   // game hour (5.0 .. 6.17)
+  const clockText = t => { const m = Math.floor(t / ECON.DAY_S * 60 + 1e-6), h = 5 + Math.floor(m / 60); return `${h}:${String(m % 60).padStart(2, '0')} AM`; };
+  // sky: 5:00 navy, 5:30 indigo, 5:50 orange, 6:00 sunrise, 6:10 morning (re-keyed from Jeepney City's light table)
+  const SKY = [[5, 0x14203f, 0.45], [5.5, 0x34306e, 0.7], [5 + 50 / 60, 0xf08a4b, 1.2], [6, 0xffc27a, 1.7], [6 + 10 / 60, 0xa8d8f0, 2.1]];
+  function sky(t) {
+    const h = hour(t); let k = 0; while (k < SKY.length - 2 && h > SKY[k + 1][0]) k++;
+    const [h0, c0, i0] = SKY[k], [h1, c1, i1] = SKY[k + 1], u = Math.max(0, Math.min(1, (h - h0) / (h1 - h0)));
+    const col = new THREE.Color(c0).lerp(new THREE.Color(c1), u);
+    return { col, i: i0 + (i1 - i0) * u, dark: Math.max(0, Math.min(1, (6 - h) * 4)) };   // dark fades out over the last 15 minutes
+  }
+
+  // ---------- prices ----------
+  function pay(bags, t) {   // what an order pays when hung at time t
+    if (t >= ECON.DAY_S) return { pay: bags * ECON.COLD, warm: false, tip: 0 };
+    const tip = t < ECON.TIP_BEFORE_S ? ECON.TIP : 0;
+    return { pay: bags * ECON.WARM + tip, warm: true, tip };
+  }
+
+  // ---------- the day ----------
+  const D = { on: false, t: 0 };
+  function startDay(orders) {
+    const loaded = orders.reduce((a, o) => a + o.bags, 0);   // slice 1: loading is automatic, exactly the day's bags
+    Object.assign(D, { on: true, t: 0, loaded, cost: loaded * ECON.BAG_COST, startMoney: C.money, warmBags: 0, coldBags: 0, warmPay: 0, coldPay: 0, tips: 0, sunrise: false });
+    C.money -= D.cost;
+    return loaded;
+  }
+  function hung(o) {
+    const p = pay(o.bags, D.t); o.pay = p.pay; o.warm = p.warm;
+    if (p.warm) { D.warmBags += o.bags; D.warmPay += o.bags * ECON.WARM; D.tips += p.tip; } else { D.coldBags += o.bags; D.coldPay += p.pay; }
+    C.money += p.pay;
+    return p;
+  }
+  // ends the day: the summary numbers, then day+1 and save
+  function endDay(left) {
+    D.on = false;
+    const income = D.warmPay + D.tips + D.coldPay;
+    const S = { day: C.day, loaded: D.loaded, warmBags: D.warmBags, coldBags: D.coldBags, leftBags: left, warmPay: D.warmPay, tips: D.tips, coldPay: D.coldPay,
+      cost: D.cost, income, net: income - D.cost, before: D.startMoney, savings: C.money, time: D.t };
+    C.day++; save();
+    return S;
+  }
+
+  return { ECON, KEY, C: () => C, setC: c => { C = clean(c); }, clean, load, save, hour, clockText, sky, SKY, pay, D, startDay, hung, endDay };
+})();

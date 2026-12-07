@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Pandesal sa Umaga</title>
+  <link rel="stylesheet" href="style.css" />
+<link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Pandesal" />
+  <meta name="theme-color" content="#f0a040" />
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div id="title" class="screen">
+    <div class="panel">
+      <h1>Pandesal <span>sa Umaga</span></h1>
+      <p class="tag">It's 5 AM. Hang warm pandesal on the gates before the sun comes up.</p>
+      <p class="row"><b id="t-day">Day 1</b> · <span id="t-sav-l">Savings</span> <b id="t-money">₱300</b></p>
+      <button id="start" class="primary">Let's ride!</button>
+      <p class="help keys-only"><kbd>W</kbd>/<kbd>↑</kbd> pedal · <kbd>S</kbd>/<kbd>↓</kbd> brake · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>P</kbd> pause<br>Ride slowly past a gate with a sign and the bags hang by themselves.</p>
+      <p class="help touch-only">Left thumb: drag to ride that way. Slow down at a gate with a sign and the bags hang by themselves.</p>
+    </div>
+  </div>
+
+  <div id="summary" class="screen" hidden>
+    <div class="panel">
+      <h2 id="sum-title">Day 1 done!</h2>
+      <table id="sum-body"></table>
+      <button id="sum-next" class="primary">Next day</button>
+    </div>
+  </div>
+
+  <div id="pausemenu" class="screen" hidden>
+    <div class="panel">
+      <h2 id="p-title">⏸ Paused</h2>
+      <button id="p-resume" class="primary">▶ Resume</button>
+    </div>
+  </div>
+
+  <div id="hud" hidden>
+    <div id="clock">5:00 AM</div>
+    <div class="purse"><b id="money">₱0</b><span>🥖 <b id="bags">0</b></span><span>🏠 <b id="done">0/6</b></span></div>
+    <button id="pause" aria-label="Pause">⏸</button>
+    <canvas id="map" width="160" height="160" aria-label="Mini-map"></canvas>
+  </div>
+  <div id="joy" hidden><i></i></div>
+  <div id="toasts"></div>
+
+  <script src="lang.js"></script>
+  <script src="lib/three.min.js"></script>
+  <script src="world.js"></script>
+  <script src="bike.js"></script>
+  <script src="route.js"></script>
+  <script src="career.js"></script>
+  <script src="game.js"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
+  const w = r.installing; if (!w || navigator.serviceWorker.controller) return;
+  w.addEventListener('statechange', () => { if (w.state !== 'activated') return;
+    const b = document.createElement('div'); b.textContent = '✓ Saved! This game now works without internet.';
+    b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 5000); });
+}).catch(() => {});
+</script>
+</body>
+</html>
