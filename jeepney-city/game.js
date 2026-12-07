@@ -1,0 +1,506 @@
+// Jeepney City: driving. Arcade jeepney physics, chase camera, input (keyboard + touch), HUD, mini-map, sound.
+(() => {
+  const W = window.WORLD;
+  const $ = s => document.querySelector(s);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ---------- renderer, scene ----------
+  const canvas = $('#c');
+  // canvas-drawn textures (signs, facades, asphalt...) hold sRGB colours: tag them so tone mapping shows them true
+  const BaseCanvasTexture = THREE.CanvasTexture;
+  THREE.CanvasTexture = class extends BaseCanvasTexture { constructor(...a) { super(...a); this.colorSpace = THREE.SRGBColorSpace; } };
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+  renderer.setPixelRatio(Math.min(matchMedia("(pointer: coarse)").matches ? 1.5 : 2, devicePixelRatio || 1));   // phones and iPads: fewer pixels, steadier frame rate
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9fd4f5);
+  scene.fog = new THREE.Fog(0x9fd4f5, 90, 460);   // soft haze toward the edge of town
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 900);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8a9a70, 2.2); scene.add(hemi);   // three r159 lights are physically based: bigger numbers
+  const sun = new THREE.DirectionalLight(0xffe2b8, 1.8); sun.position.set(80, 140, 40); scene.add(sun, sun.target);   // warm tropical sun
+  // real shadows, only in a box around the jeep (cheap enough for iPads; off in low-power mode)
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
+  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 300 }); sun.shadow.camera.updateProjectionMatrix();
+  const SUN_OFF = sun.position.clone();
+  // sky reflections for the chrome: a painted sky/horizon/road panorama, pre-filtered once
+  {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, '#5f9fd8'); gr.addColorStop(0.45, '#cfe6f7'); gr.addColorStop(0.5, '#f4efe4'); gr.addColorStop(0.53, '#8c8577'); gr.addColorStop(1, '#3e3e42');
+    g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+    for (let k = 0; k < 40; k++) { g.fillStyle = `hsl(${(k * 47) % 360},35%,${55 + (k % 3) * 8}%)`; g.fillRect(k * 13, 112 - (k * 7) % 18, 12, 16 + (k * 7) % 18); }   // a row of buildings on the horizon
+    const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping;
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; pm.dispose();
+  }
+  W.build(scene);
+  scene.traverse(o => { if (!o.isMesh) return; o.receiveShadow = true; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; if (b.max.y - b.min.y > 1 && !o.material.transparent) o.castShadow = true; });
+
+  // ---------- the jeepney (front is +z) ----------
+  function makeJeep() {
+    const g = new THREE.Group();
+    const m = c => new THREE.MeshLambertMaterial({ color: c });
+    const chrome = new THREE.MeshPhongMaterial({ color: 0xf4f7fa, shininess: 80, specular: 0xffffff });
+    const dark = m(0x22303a), red = m(0xd23f2a), yellow = m(0xf2b632), blue = m(0x1f5fa8), black = m(0x1b1b1b);
+    const box = (w, h, l, mat, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mat); b.position.set(x, y, z); g.add(b); return b; };
+    // rounded box (bevelled edges) for the big body panels
+    const rbox = (w, h, l, r, mat, x, y, z) => {
+      const b = r / 2, s = new THREE.Shape(), W2 = w / 2 - b, H2 = h / 2 - b, rr = Math.max(0.01, r - b);
+      s.moveTo(-W2 + rr, -H2); s.lineTo(W2 - rr, -H2); s.quadraticCurveTo(W2, -H2, W2, -H2 + rr); s.lineTo(W2, H2 - rr); s.quadraticCurveTo(W2, H2, W2 - rr, H2);
+      s.lineTo(-W2 + rr, H2); s.quadraticCurveTo(-W2, H2, -W2, H2 - rr); s.lineTo(-W2, -H2 + rr); s.quadraticCurveTo(-W2, -H2, -W2 + rr, -H2);
+      const geo = new THREE.ExtrudeGeometry(s, { depth: l - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 4 });
+      geo.translate(0, 0, -(l - 2 * b) / 2);
+      const m2 = new THREE.Mesh(geo, mat); m2.position.set(x, y, z); g.add(m2); return m2;
+    };
+    rbox(2.3, 1.5, 5.4, 0.22, chrome, 0, 1.55, -0.7);       // passenger body
+    rbox(2.5, 0.16, 5.9, 0.08, chrome, 0, 2.38, -0.6);      // roof
+    g.userData.hood = rbox(2.0, 0.9, 1.9, 0.3, chrome, 0, 1.2, 2.9);   // hood
+    g.userData.glass = [box(2.1, 0.85, 0.1, dark, 0, 2.0, 2.0)];   // windshield (hidden from the driver's seat, with the side windows)
+    box(1.7, 0.7, 0.1, chrome, 0, 1.15, 3.86);              // grille
+    for (const s of [-1, 1]) {
+      box(0.35, 0.25, 0.1, m(0xfff6c8), s * 0.7, 1.55, 3.87);   // headlights
+      for (let k = 0; k < 5; k++) g.userData.glass.push(box(0.05, 0.55, 0.75, dark, s * 1.16, 1.95, 1.2 - k * 0.95));   // side windows
+      box(0.04, 0.12, 5.4, red, s * 1.16, 1.4, -0.7);       // stripes
+      box(0.04, 0.08, 5.4, yellow, s * 1.16, 1.24, -0.7);
+      box(0.04, 0.08, 5.4, blue, s * 1.16, 1.12, -0.7);
+      const horse = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.6, 5), chrome); horse.position.set(s * 0.6, 1.95, 3.5); g.add(horse);
+    }
+    box(1.5, 1.2, 0.08, dark, 0, 1.6, -3.42);               // rear entrance
+    box(1.6, 0.12, 0.5, chrome, 0, 0.75, -3.6);              // rear step
+    for (const s of [-1, 1]) {
+      box(0.3, 0.9, 0.06, red, s * 0.98, 1.55, -3.42);       // rear corner stripes
+      box(0.3, 0.2, 0.08, m(0xff3b2f), s * 0.98, 1.0, -3.44); // taillights
+      box(0.08, 0.08, 5.6, chrome, s * 1.15, 2.6, -0.6);      // roof rack rails
+      box(0.1, 0.3, 0.2, chrome, s * 1.25, 2.1, 2.1);         // side mirrors
+    }
+    box(2.3, 0.18, 0.06, yellow, 0, 2.15, -3.43);           // rear roof trim
+    const wheelG = new THREE.CylinderGeometry(0.52, 0.52, 0.4, 14); wheelG.rotateZ(Math.PI / 2);
+    const wheels = [];
+    for (const [x, z] of [[-1.05, 2.6], [1.05, 2.6], [-1.05, -2.3], [1.05, -2.3]]) { const w = new THREE.Mesh(wheelG, black); w.position.set(x, 0.52, z); g.add(w); wheels.push(w); }
+    // route sign on the roof front
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#d23f2a'; x.font = 'bold 40px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BAYAN', 128, 34);
+    const signTex = new THREE.CanvasTexture(c);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), new THREE.MeshBasicMaterial({ map: signTex })); sign.position.set(0, 2.68, 2.33); g.add(sign);
+    g.userData.body = chrome;
+    g.userData.setSign = t => { x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#d23f2a'; x.font = `bold ${t.length > 6 ? 32 : 40}px sans-serif`; x.fillText(t, 128, 34, 240); signTex.needsUpdate = true; };
+    g.userData.wheels = wheels;
+    g.userData.proc = [...g.children].filter(o => o !== sign);   // the box model, swapped out once the Blender model loads
+    const shadow = W.softShadow(3.6, 8.6); shadow.position.set(0, 0.04, -0.2); g.add(shadow);
+    jeeps.push(g); if (MODEL) applyModel(g);
+    return g;
+  }
+  // ---------- the Blender jeepney (assets/jeepney.blend → jeepney.glb, embedded in assets/jeepney.glb.js) ----------
+  const jeeps = [], envMats = new Set();
+  let MODEL = null;
+  function applyModel(g) {
+    const paint = MODEL.userData.bodyMat.clone(); paint.color.copy(g.userData.body.color); envMats.add(paint);   // keep this jeep's paint
+    for (const o of g.userData.proc) g.remove(o);
+    const body = MODEL.getObjectByName('Jeep').clone(), hood = MODEL.getObjectByName('Hood').clone();
+    for (const o of [body, hood]) { o.traverse(c => { if (c.isMesh && c.material.name === 'Body') c.material = paint; }); g.add(o); }
+    const wheels = [[-1.05, 2.6], [1.05, 2.6], [-1.05, -2.3], [1.05, -2.3]].map(([x, z]) => { const w = MODEL.getObjectByName('Wheel').clone(); w.position.set(x, 0.52, z); g.add(w); return w; });
+    Object.assign(g.userData, { body: paint, hood, wheels, proc: [body, hood, ...wheels] });
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    // painted lettering, the way real jeepneys are signwritten: the route on both sides, a saying on the back
+    const deco = (w, h, draw) => { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); draw(c.getContext('2d'), c.width, c.height);
+      return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), transparent: true, roughness: 0.4, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }); };
+    const sideMat = deco(4, 0.32, (x, w, h) => { x.font = `italic 900 ${h * 0.8}px Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = h * 0.12; x.strokeStyle = '#7a1010'; x.strokeText('BAYAN · PALENGKE', w / 2, h / 2); x.fillStyle = '#ffd54f'; x.fillText('BAYAN · PALENGKE', w / 2, h / 2); });
+    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.32), sideMat); p.position.set(s * 1.17, 0.98, -0.7); p.rotation.y = s * Math.PI / 2; g.add(p); }
+    const rearMat = deco(1.4, 0.16, (x, w, h) => { x.fillStyle = '#111'; x.font = `900 ${h * 0.7}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GOD KNOWS HUDAS NOT PAY', w / 2, h / 2, w * 0.96); });
+    const rear = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.15), rearMat); rear.position.set(0, 2.18, -3.47); rear.rotation.y = Math.PI; g.add(rear);
+    g.userData.proc.push(...g.children.slice(-3));
+  }
+  if (window.JEEPNEY_GLB && THREE.GLTFLoader) {
+    const bin = Uint8Array.from(atob(window.JEEPNEY_GLB), c => c.charCodeAt(0)).buffer;
+    new THREE.GLTFLoader().parse(bin, '', gl => {
+      MODEL = gl.scene;
+      MODEL.traverse(c => {
+        if (!c.isMesh) return;
+        const m = c.material; envMats.add(m);
+        if (m.name === 'Chrome') { m.metalness = 1; m.roughness = 0.18; }
+        if (m.name === 'Body') { m.metalness = 0.35; m.roughness = 0.3; MODEL.userData.bodyMat = m; }
+        if (m.name === 'Glass') { m.metalness = 0.5; m.roughness = 0.05; }
+      });
+      jeeps.forEach(applyModel);
+    }, e => console.warn('jeepney model did not load; keeping the box jeepney', e));
+  }
+  // Poly Pizza CC0 props (assets/props.glb): model cars for traffic, instanced palms and trees for the town
+  if (window.PROPS_GLB && THREE.GLTFLoader) {
+    const bin = Uint8Array.from(atob(window.PROPS_GLB), c => c.charCodeAt(0)).buffer;
+    new THREE.GLTFLoader().parse(bin, '', gl => {
+      const get = n => gl.scene.getObjectByName(n);
+      const props = { hatch: get('M_hatch'), wagon: get('M_wagon'), taxi: get('M_taxi') };
+      for (const k in props) { const g = new THREE.Group(); g.add(props[k]); props[k] = g; g.traverse(o => { if (o.isMesh) { envMats.add(o.material); o.castShadow = true; } }); }
+      window.PROPS = props; npc.useProps();
+      // trees: one InstancedMesh per tree part, so 200+ trees stay a handful of draw calls
+      const o3 = new THREE.Object3D();
+      for (const [name, palm] of [['M_palm', true], ['M_tree', false]]) {
+        const spots = W.treeSpots.filter(t => t.palm === palm), root = get(name); root.updateMatrixWorld(true);
+        root.traverse(m => {
+          if (!m.isMesh) return;
+          const im = new THREE.InstancedMesh(m.geometry, m.material, spots.length); im.castShadow = true;
+          spots.forEach((t, i) => { o3.position.set(t.x, 0.3, t.z); o3.rotation.set(0, t.r, 0); o3.scale.setScalar(t.s); o3.updateMatrix(); im.setMatrixAt(i, o3.matrix.clone().multiply(m.matrixWorld)); });
+          scene.add(im);
+        });
+      }
+      W.boxTrees.visible = false;
+    }, e => console.warn('props did not load; keeping box cars and trees', e));
+  }
+  const jeep = makeJeep(); scene.add(jeep);
+
+  // ---------- state ----------
+  const MAX_V = 20, MAX_REV = 6, ACCEL = 8, BRAKE = 20, LANE = W.ROAD / 4;
+  // start on the route, in the curb lane of its first street, facing along it
+  const START = (() => { const p = W.routePoint(16), sg = W.segs[0]; return { x: p.x, z: p.z, h: Math.atan2(sg.dx, sg.dz) }; })();
+  const P = { x: START.x, z: START.z, h: START.h, v: 0, steer: 0, bumps: 0, odo: 0, stopT: 0 };
+  const keys = { gas: false, brake: false, left: false, right: false };
+  let started = false, shake = 0;
+
+  // corners of the jeep (for collisions), relative to its centre
+  const BASE_CORNERS = [[-1.2, 3.9], [1.2, 3.9], [-1.2, -3.4], [1.2, -3.4], [-1.2, 0.3], [1.2, 0.3]];
+  let CORNERS = BASE_CORNERS, LEN_K = 1;   // the long jeepney upgrade stretches the body by LEN_K
+  const setLength = k => { LEN_K = k; CORNERS = BASE_CORNERS.map(([x, z]) => [x, z * k]); if (typeof kondMesh !== 'undefined') kondMesh.scale.z = 0.85 / k; };
+  function blocked(x, z, h) {
+    const s = Math.sin(h), c = Math.cos(h);
+    for (const [lx, lz] of CORNERS) {
+      const wx = x + lx * c + lz * s, wz = z - lx * s + lz * c;
+      if (Math.abs(wx) > W.HALF || Math.abs(wz) > W.HALF || W.inBlock(wx, wz)) return true;
+    }
+    return false;
+  }
+  // other road users: what the jeep's corners touch ('car' / 'ped' / null)
+  const npcHit = (x, z, h) => npc.hitRect(x + Math.sin(h) * 0.25, z + Math.cos(h) * 0.25, h, 1.2, 3.65 * LEN_K);   // the jeep's body: 2.4 × 7.3 m (longer when upgraded)
+  let hitCd = 0;
+  function crash(kind) {
+    if (Math.abs(P.v) < 3 || hitCd > 0) return;
+    hitCd = 3;
+    if (kind === 'car') fine(50, '💥 <b>Bangga!</b> You hit another vehicle. −₱50 for the damage.');
+    else fine(200, '😱 <b>Hoy! Muntik na!</b> You bumped a pedestrian on the crossing. −₱200');
+  }
+
+  function step(dt) {
+    // throttle / brake / reverse
+    if (keys.gas && !career.noFuel()) P.v += (P.v < 0 ? BRAKE : ACCEL * (1 - P.v / MAX_V * 0.6)) * dt;
+    else if (keys.brake) {
+      // brake to a stop, wait half a second, then reverse: easy to stop exactly where you want
+      if (P.v > 0) { P.v = Math.max(0, P.v - BRAKE * (days ? days.brakeK() : 1) * dt); P.stopT = 0; }
+      else if ((P.stopT += dt) > 0.5) P.v -= ACCEL * 0.6 * dt;
+    }
+    else P.v -= Math.sign(P.v) * Math.min(Math.abs(P.v), (1.5 + 0.01 * P.v * P.v) * dt);
+    P.v = clamp(P.v, -MAX_REV, MAX_V);
+    // steering: smoothed, weaker at speed, reversed when backing up
+    const want = dragSteer !== null ? dragSteer : (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    P.steer += (want - P.steer) * Math.min(1, dt * 6);
+    const grip = Math.min(1, Math.abs(P.v) / 4) / (1 + Math.abs(P.v) / 22);
+    const nh = P.h + P.steer * 1.25 * grip * Math.sign(P.v) * dt;
+    const nx = P.x + Math.sin(nh) * P.v * dt, nz = P.z + Math.cos(nh) * P.v * dt;
+    hitCd = Math.max(0, hitCd - dt);
+    P.ghost = Math.max(0, (P.ghost || 0) - dt);
+    const who = P.ghost ? null : npcHit(nx, nz, nh), stuck = who && npcHit(P.x, P.z, P.h);   // already overlapping: let the jeep drive out
+    const moved = !blocked(nx, nz, nh) && (!who || stuck);
+    if (moved) { P.x = nx; P.z = nz; P.h = nh; P.odo += Math.abs(P.v) * dt; }
+    else if (who) { crash(who); bump(); }
+    else if (!blocked(P.x, P.z, nh)) { P.h = nh; bump(); }
+    else bump();
+    // wedged (a curb on one side, a vehicle on the other): after a second of trying, slide to the nearest clear spot,
+    // or failing that, let the jeep pass through other vehicles for a moment
+    P.stuckT = !moved && (keys.gas || keys.brake) ? (P.stuckT || 0) + dt : 0;
+    if (P.stuckT > 1) { P.stuckT = 0; if (!unstick()) P.ghost = 1.5; }
+    laneAssist(dt, want);
+    shake = Math.max(0, shake - dt * 3);
+    pax.update(dt);
+    rules.update(dt);
+    npc.update(dt);
+    payWage(dt);
+    career.update(dt);
+  }
+  // lane assist: after a turn through an intersection, guide the jeep into the right-hand lane of the new street;
+  // on a straight road with no steering, settle into the nearest lane (so you can stay out to overtake)
+  function laneAssist(dt, want) {
+    const cross = W.isCrossing(P.x, P.z);
+    if (cross && !P.inX) { P.inX = true; P.hIn = P.h; }
+    if (!cross && P.inX) { P.inX = false; const dh = Math.atan2(Math.sin(P.h - P.hIn), Math.cos(P.h - P.hIn)); if (Math.abs(dh) > 0.8) P.assist = 2.5; }
+    P.assist = Math.max(0, (P.assist || 0) - dt);
+    if (want || P.v < 1 || cross) return;
+    const card = Math.round(P.h / (Math.PI / 2)) * (Math.PI / 2), e = Math.atan2(Math.sin(card - P.h), Math.cos(card - P.h));
+    if (Math.abs(e) > 0.45) return;
+    const alongX = Math.abs(Math.sin(card)) > 0.5, dir = Math.sign(alongX ? Math.sin(card) : Math.cos(card));
+    const lat = alongX ? P.z : P.x, c = W.roadC(Math.round((lat + W.HALF - W.ROAD / 2) / W.CELL));
+    if (Math.abs(lat - c) > W.ROAD / 2) return;
+    const right = alongX ? c + dir * LANE : c - dir * LANE, left = 2 * c - right;
+    const goal = P.assist > 0 || Math.abs(lat - right) <= Math.abs(lat - left) ? right : left;
+    const move = clamp(goal - lat, -2.5 * dt * Math.min(1, P.v / 5), 2.5 * dt * Math.min(1, P.v / 5));
+    const nx = alongX ? P.x : P.x + move, nz = alongX ? P.z + move : P.z, nh = P.h + e * Math.min(1, dt * 3);
+    if (!blocked(nx, nz, nh) && !npcHit(nx, nz, nh)) { P.x = nx; P.z = nz; P.h = nh; }
+  }
+  function unstick() {
+    const straight = Math.round(P.h / (Math.PI / 2)) * (Math.PI / 2);   // squared up with the street, the jeep fits more gaps
+    for (const h of [P.h, straight]) for (const r of [0, 0.4, 0.8, 1.4, 2.2, 3, 4, 6, 9]) for (let k = 0; k < (r ? 8 : 1); k++) {
+      const a = k * Math.PI / 4, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
+      if (!blocked(x, z, h) && !npcHit(x, z, h)) { P.x = x; P.z = z; P.h = h; P.v = 0; return true; }
+    }
+    return false;
+  }
+  function bump() {
+    if (Math.abs(P.v) > 4) { P.bumps++; shake = Math.min(1, Math.abs(P.v) / 15); sfx.thud(); }
+    P.v *= -0.25;
+  }
+
+  // ---------- camera ----------
+  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+  let camMode = 0;   // 0 chase camera, 1 driver's seat
+  const local = (lx, y, lz) => new THREE.Vector3(P.x + lx * Math.cos(P.h) + lz * Math.sin(P.h), y, P.z - lx * Math.sin(P.h) + lz * Math.cos(P.h));
+  function placeCamera(dt, snap) {
+    const fx = Math.sin(P.h), fz = Math.cos(P.h);
+    if (camMode) {   // driver's seat: left side (+x is the jeep's left)
+      camera.position.copy(local(0.55, 2.0, 1.7)); camera.lookAt(local(0.45 - P.steer * 1.5, 1.7, 14));
+      if (shake) camera.position.y += (Math.random() - 0.5) * shake * 0.3;
+      cockpit.userData.wheel.rotation.z = P.steer * 1.2;
+      return;
+    }
+    const back = 13 + P.v * 0.15;
+    const want = new THREE.Vector3(P.x - fx * back, 6 + P.v * 0.05, P.z - fz * back);
+    const look = new THREE.Vector3(P.x + fx * 5, 1.8, P.z + fz * 5);
+    const k = snap ? 1 : 1 - Math.exp(-dt * 4);
+    camPos.lerp(want, k); camLook.lerp(look, k);
+    camera.position.copy(camPos);
+    if (shake) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
+    camera.lookAt(camLook);
+  }
+
+  // ---------- sound ----------
+  const sfx = (() => {
+    let ac = null, eng = null, engGain = null, lp = null;
+    const init = () => {
+      if (ac) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      ac = new AC(); lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
+      eng = ac.createOscillator(); eng.type = 'sawtooth'; engGain = ac.createGain(); engGain.gain.value = 0;
+      eng.connect(lp); lp.connect(engGain); engGain.connect(ac.destination); eng.start();
+    };
+    const tone = (f, d, type = 'square', vol = 0.12, delay = 0) => {
+      if (!ac || muted()) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + delay;
+      o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.02);
+    };
+    return {
+      init,
+      engine(v, on) { if (!ac) return; eng.frequency.value = 38 + Math.abs(v) * 4.2; engGain.gain.value = on && !muted() ? 0.05 + Math.abs(v) / MAX_V * 0.05 : 0; },
+      horn() { tone(415, 0.45, 'square', 0.1); tone(523, 0.45, 'square', 0.08); },
+      horn2() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'square', 0.08, i * 0.16)); },   // the musical busina (original tune)
+      ctx: () => ac, muted: () => muted(),
+      coin() { tone(1900, 0.08, 'triangle', 0.08); },
+      kaching() { [1319, 1760, 2093].forEach((f, i) => tone(f, 0.18, 'triangle', 0.08, i * 0.06)); },
+      chime() { tone(880, 0.2, 'sine', 0.1); tone(1320, 0.3, 'sine', 0.08, 0.08); },
+      para() { tone(1568, 0.12, 'square', 0.06); tone(1568, 0.12, 'square', 0.06, 0.18); },
+      bad() { tone(196, 0.35, 'sawtooth', 0.08); },
+      whistle() { tone(2800, 0.18, 'sine', 0.12); tone(2800, 0.5, 'sine', 0.12, 0.22); },
+      thud() { tone(90, 0.25, 'triangle', 0.3); },
+      beep(k = 1) { tone(330 * k, 0.12, 'square', 0.05); tone(330 * k, 0.16, 'square', 0.05, 0.18); },   // other drivers' horns
+    };
+  })();
+  let mutedFlag = localStorage.getItem('jeepcity-muted') === '1';
+  const muted = () => mutedFlag;
+
+  // ---------- money, toasts, passengers ----------
+  const SAVE_KEY = 'jeepcity-v1';
+  const save0 = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { return {}; } })();
+  let money = isFinite(save0.money) ? save0.money : 0;
+  // konduktor: hired with money, gives sukli automatically, paid a wage for every minute you drive
+  const KOND = { cost: 300, wage: 8, every: 60 };
+  let hired = !!save0.konduktor, wageT = 0;
+  const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ money, konduktor: hired })); } catch (e) { /* private mode */ } };
+  function earn(x) {
+    money += x; save(); if (career) career.onEarn(x);
+    const m = $('#money'); m.classList.remove('up', 'down'); void m.offsetWidth; m.classList.add(x >= 0 ? 'up' : 'down');
+  }
+  // messages: one at a time, a short queue; 'minor' ones (thanks, tips, exact pay...) are skipped when something else is showing
+  const toastQ = []; let toastOn = false;
+  function toast(html, kind = '') {
+    if (/minor/.test(kind) && (toastOn || toastQ.length)) return;
+    if (toastQ.length >= 3) { const i = toastQ.findIndex(([, k]) => !/bad/.test(k)); toastQ.splice(i < 0 ? 0 : i, 1); }   // keep fines, drop the oldest other
+    toastQ.push([html, kind]); if (!toastOn) nextToast();
+  }
+  function nextToast() {
+    const it = toastQ.shift(), wrap = $('#toasts'); wrap.textContent = '';
+    if (!it) { toastOn = false; return; }
+    toastOn = true;
+    const t = document.createElement('div'); t.className = 'toast ' + it[1]; t.innerHTML = it[0]; wrap.appendChild(t);
+    setTimeout(() => { t.classList.add('out'); setTimeout(nextToast, 250); }, /bad|para/.test(it[1]) ? 2800 : 2000);
+  }
+  let days = null;     // tutorial, events and goals (days.js)
+  let career = null;   // created below; passengers and the engine ask it about seats, crowds and diesel
+  const pax = window.PAX({ scene, W, P, earn, toast, sfx, konduktor: () => hired,
+    seats: () => (career && career.C.owned.long ? 14 : 10), busy: () => (career ? (career.S.rush ? 1.6 : 1) * (career.S.busyK || 1) * (1 + career.appeal() * 0.06) : 1),
+    say: t => career && career.speak(t), tipBonus: () => (career ? career.tipBonus() : 0) });
+  const kondMesh = pax.person(0xffd400, 0x8d5a3b); kondMesh.scale.setScalar(0.85); kondMesh.position.set(0.55, 0.45, -3.75); kondMesh.rotation.y = Math.PI / 2;
+  kondMesh.userData.ring.visible = false; jeep.add(kondMesh);   // hangs off the rear step
+  function setHired(v) {
+    hired = v; kondMesh.visible = v; wageT = 0; save();
+    $('#k-hire').textContent = v ? 'Paalisin (fire)' : `Hire for ₱${KOND.cost}`; $('#k-hire').classList.toggle('go', !v);
+    $('#kond').classList.toggle('on', v);
+  }
+  function hireOrFire() {
+    if (hired) { setHired(false); toast('👤 Konduktor let go. You give the sukli yourself again.'); return; }
+    if (money < KOND.cost) { toast(`Kulang ang pera: you need ₱${KOND.cost} to hire a konduktor.`, 'bad'); sfx.bad(); return; }
+    earn(-KOND.cost); setHired(true); sfx.kaching(); toast(`👤 Konduktor hired! They give the sukli for you. Sweldo: ₱${KOND.wage} per minute.`, 'good');
+  }
+  function payWage(dt) {
+    if (!hired) return;
+    wageT += dt; if (wageT < KOND.every) return; wageT -= KOND.every;
+    if (money >= KOND.wage) { earn(-KOND.wage); toast(`👤 Sweldo ng konduktor: −₱${KOND.wage}`, 'minor'); }
+    else { setHired(false); sfx.bad(); toast('👤 “Wala na pong sweldo?” Your konduktor quit. Give the sukli yourself.', 'bad'); }
+  }
+  const fine = (amount, text) => { earn(-amount); toast(text, 'bad'); shake = Math.max(shake, 0.3); if (days) days.noteFine(); };
+  const rules = window.TRAFFIC({ scene, W, P, fine, toast, sfx });
+  const npc = window.NPC({ scene, W, P, makeJeep, person: pax.person, rules, pax, toast, sfx });
+
+  // ---------- input ----------
+  const KEYMAP = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  addEventListener('keydown', e => {
+    if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
+    if (e.code === 'KeyH' && !e.repeat) honk();
+    if (e.code === 'KeyK' && !e.repeat && started) $('#kpanel').hidden = !$('#kpanel').hidden;
+    if (!started && (e.code === 'Enter')) start();
+  });
+  addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  for (const b of document.querySelectorAll('[data-key]')) {
+    const k = b.dataset.key;
+    const on = e => { e.preventDefault(); keys[k] = true; b.classList.add('on'); }, off = () => { keys[k] = false; b.classList.remove('on'); };
+    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+  }
+  $('#horn').addEventListener('pointerdown', e => { e.preventDefault(); honk(); });
+  // drag steering: on a touch screen, put a finger anywhere on the road view and slide left/right
+  let dragSteer = null, dragId = null, dragX0 = 0;
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || dragId !== null) return; dragId = e.pointerId; dragX0 = e.clientX; dragSteer = 0; });
+  canvas.addEventListener('pointermove', e => { if (e.pointerId === dragId) dragSteer = clamp(-(e.clientX - dragX0) / 70, -1, 1); });
+  const dragEnd = e => { if (e.pointerId === dragId) { dragId = null; dragSteer = null; } };
+  canvas.addEventListener('pointerup', dragEnd); canvas.addEventListener('pointercancel', dragEnd);
+  canvas.style.touchAction = 'none';
+  // driver's-seat camera: C key or the 🎥 button
+  const cockpit = new THREE.Group(); cockpit.visible = false; jeep.add(cockpit);
+  {
+    const dark = new THREE.MeshLambertMaterial({ color: 0x3e2723 }), metal = new THREE.MeshLambertMaterial({ color: 0xb0bec5 });
+    // slim: everything sits low or small so the road stays clear
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.3), dark); dash.position.set(0, 1.5, 1.95); cockpit.add(dash);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 8, 20), new THREE.MeshLambertMaterial({ color: 0x212121 })); wheel.position.set(0.55, 1.52, 1.75); wheel.rotation.x = -0.9; cockpit.add(wheel);
+    cockpit.userData.wheel = wheel;
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.03), metal); mirror.position.set(0.1, 2.35, 2.05); cockpit.add(mirror);
+    const beads = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.01, 6, 24), new THREE.MeshLambertMaterial({ color: 0x6d4c41 })); beads.position.set(0.1, 2.24, 2.05); cockpit.add(beads);
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.01), new THREE.MeshLambertMaterial({ color: 0xffd54f })); cross.position.set(0.1, 2.16, 2.05); cockpit.add(cross);
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 64; const g = cv.getContext('2d');
+    g.fillStyle = '#c62828'; g.fillRect(0, 0, 512, 64); g.fillStyle = '#fff'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.fillText('GOD BLESS OUR TRIP', 256, 46);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) })); plate.position.set(-0.4, 1.57, 1.82); plate.rotation.y = Math.PI; cockpit.add(plate);
+  }
+  // from the seat, only the hood and the dashboard show: the rest of the jeep would block the road
+  function toggleCam() { camMode = 1 - camMode; cockpit.visible = camMode === 1; for (const m of jeep.children) m.visible = !camMode || m === cockpit || m === jeep.userData.hood; camera.near = camMode ? 0.1 : 0.5; camera.updateProjectionMatrix(); $('#cam').classList.toggle('on', !!camMode); placeCamera(0, true); }
+  $('#cam').addEventListener('click', toggleCam);
+  // pause: the clock, traffic and passengers all wait. Uwi na ends the shift now (fares kept, full boundary paid)
+  let paused = false;
+  function setPause(on) {
+    if (!started && on) return;
+    paused = on; $('#pausemenu').hidden = !on; for (const k in keys) keys[k] = false;
+    if (on) $('#p-info').textContent = `${$('#clock').textContent} · fares so far ${'₱' + Math.round(career.S.income)} · boundary ${'₱' + career.boundary()}`;
+  }
+  $('#pause').addEventListener('click', () => setPause(!paused));
+  $('#p-resume').addEventListener('click', () => setPause(false));
+  $('#p-home').addEventListener('click', () => { setPause(false); career.endShift(); });
+  addEventListener('keydown', e => { if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat && started) setPause(!paused); });
+  addEventListener('keydown', e => { if (e.code === 'KeyC' && !e.repeat && started) toggleCam(); });
+  $('#kond').addEventListener('click', () => { $('#kpanel').hidden = !$('#kpanel').hidden; });
+  $('#k-close').addEventListener('click', () => { $('#kpanel').hidden = true; });
+  $('#k-hire').addEventListener('click', hireOrFire);
+  $('#k-cost').textContent = '₱' + KOND.cost; $('#k-wage').textContent = `₱${KOND.wage} per minute`;
+  setHired(hired);
+  $('#mute').addEventListener('click', () => { mutedFlag = !mutedFlag; localStorage.setItem('jeepcity-muted', mutedFlag ? '1' : '0'); $('#mute').textContent = mutedFlag ? '🔇' : '🔊'; if (career) career.radio.mute(mutedFlag); });
+  $('#mute').textContent = mutedFlag ? '🔇' : '🔊';
+  function honk() { sfx.init(); if (career && career.musicalHorn()) sfx.horn2(); else sfx.horn(); npc.honkedAt(); }
+  // a shift runs between begin() and end(); the garage / summary screens sit in between
+  function resetToStart() {
+    const p = W.routePoint(16), sg = W.segs[0];
+    Object.assign(START, { x: p.x, z: p.z, h: Math.atan2(sg.dx, sg.dz) });
+    Object.assign(P, { x: START.x, z: START.z, h: START.h, v: 0, steer: 0, stopT: 0 }); placeCamera(0, true);
+  }
+  function begin() { started = true; $('#hud').hidden = false; sfx.init(); }
+  function end() { if (typeof setPause === 'function') setPause(false); started = false; for (const k in keys) keys[k] = false; P.v = 0; }
+  career = window.CAREER({ setMoney: v => { money = v; save(); }, hiredNow: v => { if (v !== undefined) setHired(v); return hired; }, saveKey: SAVE_KEY, trafficK: () => (lite ? 0.6 : 1), W, P, scene, hemi, sun, jeep, toast, sfx, pax, npc, rules, earn, money: () => money, setLength, resetToStart, begin, end,
+    konduktor: { hired: () => hired, hireOrFire, KOND } });
+  days = window.DAYS({ W, P, scene, hemi, career, pax, npc, toast, sfx, earn, fine, money: () => money });
+  career.setDays(days);
+  const start = () => { if (!started) career.startShift(); };
+  // phone layout: on-screen pedals only on touch devices
+  if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+
+  // ---------- HUD + mini-map ----------
+  const map = $('#map'), mg = map.getContext('2d');
+  function drawMap() {
+    const s = map.width / W.SIZE, c = map.width / 2;
+    mg.fillStyle = '#4a4a4f'; mg.fillRect(0, 0, map.width, map.height);
+    for (const b of W.blocks) {
+      mg.fillStyle = b.kind === 'houses' ? '#c9c2b2' : b.kind === 'plaza' ? '#9ccc65' : b.kind === 'church' ? '#f1e6cf' : '#f0a868';
+      const h = W.BLOCK / 2 * s; mg.fillRect(c + b.x * s - h, c + b.z * s - h, h * 2, h * 2);
+    }
+    rules.drawMap(mg, s, c);
+    npc.drawMap(mg, s, c);
+    pax.drawMap(mg, s, c);
+    // the jeep: an arrow pointing where it faces (map is not rotated: +x right, +z down)
+    mg.save(); mg.translate(c + P.x * s, c + P.z * s); mg.rotate(-P.h);
+    mg.fillStyle = '#d23f2a'; mg.strokeStyle = '#fff'; mg.lineWidth = 1.5;
+    mg.beginPath(); mg.moveTo(0, 7); mg.lineTo(5, -5); mg.lineTo(-5, -5); mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
+  }
+  function hud() { $('#speed').textContent = Math.round(Math.abs(P.v) * 3.6); $('#money').textContent = (money < 0 ? '−₱' : '₱') + Math.abs(Math.round(money)).toLocaleString(); $('#money').classList.toggle('neg', money < 0); drawMap(); }
+
+  // ---------- loop ----------
+  function resize() {
+    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+    camera.fov = w < h ? 75 : 60; camera.updateProjectionMatrix();
+  }
+  addEventListener('resize', resize); resize();
+  // performance: ?lite forces low-power mode; otherwise it switches on by itself if the first seconds of driving run under 40 fps.
+  // ?fps shows a frame counter (for testing on a real iPad or phone)
+  const params = new URLSearchParams(location.search);
+  let lite = false, perfT = 0, perfN = 0, fpsT = 0, fpsN = 0;
+  function setLite() {
+    lite = true; renderer.setPixelRatio(1); resize();
+    renderer.shadowMap.enabled = false; sun.castShadow = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+    npc.setCount(Math.round(npc.cars.length * 0.6));
+  }
+  if (params.has('lite')) setLite();
+  const fpsBox = params.has('fps') ? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fpsbox' })) : null;
+  function perf(rawDt) {
+    if (fpsBox && (fpsN++, (fpsT += rawDt) > 0.5)) { fpsBox.textContent = `${Math.round(fpsN / fpsT)} fps · ${renderer.info.render.calls} calls${lite ? ' · lite' : ''}`; fpsT = fpsN = 0; }
+    if (lite || !started || perfT > 6) return;
+    perfT += rawDt; perfN++;
+    if (perfT > 6 && perfN / perfT < 40) { setLite(); toast('⚙️ Low-power mode: fewer pixels and cars, for smoother driving.'); }
+  }
+  let last = performance.now();
+  function frame(t) {
+    const rawDt = (t - last) / 1000, dt = Math.min(0.05, rawDt); last = t;
+    perf(rawDt);
+    if (started && !paused) step(dt);
+    jeep.position.set(P.x, 0, P.z); jeep.rotation.y = P.h;
+    jeep.rotation.x = clamp(-(keys.gas ? 0.012 : 0) + (keys.brake && P.v > 1 ? 0.02 : 0), -0.03, 0.03);   // a little pitch on gas/brake
+    for (const w of jeep.userData.wheels) w.rotation.x += P.v * dt / 0.52;
+    sfx.engine(P.v, started && !paused);
+    // the shadow box and sun follow the jeep; reflections fade with the daylight
+    sun.position.set(P.x + SUN_OFF.x * 0.4, SUN_OFF.y * 0.4, P.z + SUN_OFF.z * 0.4); sun.target.position.set(P.x, 0, P.z);
+    const envK = Math.min(1, hemi.intensity / 2.2); for (const m of envMats) m.envMapIntensity = envK;
+    if (!(window.G && G.freeCam)) placeCamera(dt, false);   // freeCam: screenshot tool aims the camera itself
+    hud();
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  placeCamera(0, true);
+  requestAnimationFrame(frame);
+
+  // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name sets up a screenshot) ----------
+  window.G = { toast, setPause, paused: () => paused, sfx, lite: () => lite, setLite, days, career, P, keys, step, camera, renderer, pax, rules, npc, KOND, hired: () => hired, setHired, hireOrFire, money: () => money, setMoney: v => { money = v; }, start, blocked, START, MAX_V, jeep, placeCamera, render: () => renderer.render(scene, camera), started: () => started };
+  const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
+  if (shot && shot !== 'title') {
+    start();
+    if (shot === 'drive') { keys.gas = true; for (let i = 0; i < 150; i++) step(0.02); keys.gas = false; }
+    if (shot === 'corner') { P.x = W.roadC(5) - 20; P.z = W.roadC(1) + LANE; P.h = Math.PI / 2; P.v = 6; }
+    placeCamera(0, true); hud();
+  }
+  if (location.hash === '#qa') { const s = document.createElement('script'); s.src = 'qa.js'; document.body.appendChild(s); }
+})();

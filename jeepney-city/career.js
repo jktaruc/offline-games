@@ -1,0 +1,302 @@
+// Jeepney City: the driver's life. Shifts with a clock (5 AM to 9 PM), the daily boundary to the jeep's owner,
+// day and night, rush hours, diesel and the gasolinahan, the garage (routes + upgrades), the radio and voices.
+window.CAREER = api => {
+  const { W, P, scene, hemi, sun, jeep, toast, sfx, pax, npc, rules } = api;
+  const $ = s => document.querySelector(s);
+  const peso = v => (v < 0 ? '−₱' : '₱') + Math.abs(Math.round(v)).toLocaleString();
+  let days = null;   // days.js (tutorial, events, goals) plugs in after both exist
+
+  // ---------- economy (one table, so balancing is one place) ----------
+  const ECON = {
+    SHIFT: 360,              // real seconds from 5:00 AM to 9:00 PM (6 minutes; 10 felt too long)
+    START_H: 5, END_H: 21,
+    BOUNDARY: 150,           // paid to the jeep's owner after every shift (scaled with the 6-minute shift)
+    LONG_BOUNDARY: 40,       // extra boundary for the long jeep
+    DIESEL: 60,              // ₱ per litre (PH pump price, roughly)
+    L_PER_KM: 1.0,           // game-scale consumption: ~2.4 L (₱144) per shift for a careful driver (measured with a bot, 2026-12-07)
+    TANK: 10, BIG_TANK: 16,
+    RESCUE_L: 3, RESCUE_FEE: 100,
+    SECOND_JEEP_NET: 90,    // what your second jeepney's driver hands you after a shift
+  };
+  const UPGRADES = [
+    { id: 'long', name: 'Long jeepney', icon: '🚌', cost: 900, desc: '14 seats instead of 10. Boundary +₱' + ECON.LONG_BOUNDARY + '.' },
+    { id: 'tank', name: 'Big diesel tank', icon: '⛽', cost: 400, desc: `${ECON.BIG_TANK} L instead of ${ECON.TANK} L.` },
+    { id: 'horn', name: 'Musical busina', icon: '🎺', cost: 200, desc: 'A four-note horn everyone in town will know.' },
+    { id: 'leds', name: 'Disco lights', icon: '🌈', cost: 250, desc: 'Coloured lights on the roof. Passengers tip more often after 6 PM.' },
+    { id: 'paint', name: 'New paint', icon: '🎨', cost: 150, desc: 'Repaint the body. Buy again for another colour.', repeat: true },
+    { id: 'second', name: 'Second jeepney + driver', icon: '👨‍✈️', cost: 2500, desc: `Your driver hands you ₱${ECON.SECOND_JEEP_NET} after every shift.` },
+    { id: 'own', name: 'Buy your jeepney', icon: '🔑', cost: 4000, desc: 'It\'s yours: no more boundary to Boss Ramon.' },
+  ];
+  const PAINTS = [0xf4f7fa, 0xffd54f, 0x4fc3f7, 0xef5350, 0x81c784, 0xba68c8, 0xff8a65];
+
+  // ---------- saved career ----------
+  const KEY = 'jeepcity-career-v1';
+  const C = Object.assign({ day: 1, fuel: ECON.TANK, owned: {}, paint: 0, routes: [true, false], route: 0 },
+    (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(C)); } catch (e) { /* private mode */ } };
+  const tank = () => (C.owned.tank ? ECON.BIG_TANK : ECON.TANK);
+  const boundary = () => (C.owned.own ? 0 : ECON.BOUNDARY + (C.owned.long ? ECON.LONG_BOUNDARY : 0));
+
+  // ---------- shift state ----------
+  const S = { on: false, t: 0, freeze: false, income: 0, spent: 0, lastTrip: false, rush: false, empty: 0, fillMsg: 0, barked: null };
+  const hour = () => ECON.START_H + (ECON.END_H - ECON.START_H) * Math.min(1, S.t / ECON.SHIFT);
+  const clockText = h => { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10, ap = hh >= 12 ? 'PM' : 'AM'; return `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${ap}`; };
+  const isRush = h => (h >= 6 && h < 9) || (h >= 17 && h < 19);
+  function onEarn(x) { if (!S.on) return; if (x > 0) S.income += x; else S.spent -= x; }
+
+  // ---------- gas stations: one per route, at the first curb without a loading zone ----------
+  const stations = [];
+  {
+    const tmp = new THREE.Group();
+    const m = c => new THREE.MeshLambertMaterial({ color: c });
+    const red = m(0xd23f2a), white = m(0xf7f3ea), grey = m(0x7b848a), yellow = m(0xf2c230);
+    const sc = document.createElement('canvas'); sc.width = 256; sc.height = 64; const g = sc.getContext('2d');
+    g.fillStyle = '#d23f2a'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#fff'; g.font = '900 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('GASOLINAHAN', 128, 34);
+    const signM = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), side: THREE.DoubleSide });
+    const paint = new THREE.MeshBasicMaterial({ color: 0xd23f2a, transparent: true, opacity: 0.35, depthWrite: false });
+    for (const R of W.ROUTES) {
+      let spot = null;
+      for (const sg of R.segs) {
+        for (let c = 0; c < Math.round(sg.len / W.CELL) && !spot; c++) {
+          const t = (c + 0.5) * W.CELL, x = sg.a.x + sg.dx * t, z = sg.a.z + sg.dz * t;
+          if (W.ROUTES.some(Q => Q.zones.some(q => Math.hypot(q.lane.x - x, q.lane.z - z) < 30)) || stations.some(q => Math.hypot(q.x - x, q.z - z) < 40)) continue;
+          if (W.inSchoolZone(x, z)) continue;
+          const r = W.rightOf(sg.dx, sg.dz);
+          spot = { x: x + r.x * W.LANE, z: z + r.z * W.LANE, cx: x + r.x * (W.ROAD / 2 + 3), cz: z + r.z * (W.ROAD / 2 + 3), dx: sg.dx, dz: sg.dz, rx: r.x, rz: r.z };
+        }
+        if (spot) break;
+      }
+      if (!spot) continue;
+      stations.push(spot);
+      const rot = Math.atan2(spot.dx, spot.dz);
+      const add = (geo, mat, x, y, z, ry = rot) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.y = ry; tmp.add(o); };
+      // a drive-through canopy over the curb lane, held up from the sidewalk; pumps on the curb
+      const kx = spot.x + spot.rx * 1.8, kz = spot.z + spot.rz * 1.8, px = spot.x + spot.rx * (W.LANE + 1.2), pz2 = spot.z + spot.rz * (W.LANE + 1.2);
+      const ry = Math.atan2(spot.rx, spot.rz);
+      add(new THREE.BoxGeometry(7.5, 0.5, 14), white, kx, 5.4, kz, ry + Math.PI / 2);
+      add(new THREE.BoxGeometry(7.6, 0.3, 14.1), red, kx, 5.05, kz, ry + Math.PI / 2);
+      for (const s of [-5, 5]) add(new THREE.CylinderGeometry(0.25, 0.25, 5.2, 8), grey, px + spot.dx * s, 2.6, pz2 + spot.dz * s);
+      for (const s of [-2.5, 2.5]) { add(new THREE.BoxGeometry(0.8, 1.6, 0.6), red, px + spot.dx * s, 1.1, pz2 + spot.dz * s); add(new THREE.BoxGeometry(0.6, 0.3, 0.62), yellow, px + spot.dx * s, 1.6, pz2 + spot.dz * s); }
+      for (const s of [-1, 1]) { const sg2 = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.3), signM); sg2.position.set(kx + spot.dx * s * 7.1, 6.3, kz + spot.dz * s * 7.1); sg2.rotation.y = rot + (s > 0 ? 0 : Math.PI); tmp.add(sg2); }
+      const pz = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 12), paint); pz.rotation.set(-Math.PI / 2, 0, rot); pz.position.set(spot.x, 0.035, spot.z); tmp.add(pz);
+    }
+    W.mergeStatic(tmp, scene);
+  }
+  const atStation = () => stations.find(s => Math.hypot(s.x - P.x, s.z - P.z) < 9);
+
+  // ---------- jeep looks: paint, long body, disco lights, headlights ----------
+  const leds = new THREE.Group(); jeep.add(leds);
+  const ledMats = [0xff1744, 0x00e5ff, 0xffea00, 0x76ff03, 0xd500f9].map(c => new THREE.MeshBasicMaterial({ color: c }));
+  for (let k = 0; k < 12; k++) for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.4), ledMats[k % ledMats.length]); b.position.set(s * 1.27, 2.47, 2.0 - k * 0.48); leds.add(b); }
+  const head = new THREE.SpotLight(0xfff1c8, 0, 60, 0.5, 0.6, 1); head.position.set(0, 1.6, 3.9); head.target.position.set(0, 0, 18); jeep.add(head, head.target);
+  function applyLooks() {
+    jeep.userData.body.color.setHex(PAINTS[C.paint % PAINTS.length]);
+    jeep.scale.z = C.owned.long ? 1.2 : 1;
+    api.setLength(jeep.scale.z);
+    leds.visible = !!C.owned.leds;
+    jeep.userData.setSign(W.ROUTES[C.route].sign);
+  }
+
+  // ---------- day and night ----------
+  const SKY = [[5, 0x1b2a4a, 0.5], [6, 0xf4a261, 1.2], [7.5, 0x9fd4f5, 2.2], [16, 0x9fd4f5, 2.2], [17.5, 0xf08a4b, 1.4], [19, 0x3a3f6b, 0.7], [21, 0x0e1530, 0.45]];
+  const ca = new THREE.Color(), cb = new THREE.Color();
+  function light(h) {
+    let k = 0; while (k < SKY.length - 2 && h > SKY[k + 1][0]) k++;
+    const [h0, c0, i0] = SKY[k], [h1, c1, i1] = SKY[k + 1], u = Math.max(0, Math.min(1, (h - h0) / (h1 - h0)));
+    ca.setHex(c0).lerp(cb.setHex(c1), u);
+    scene.background.copy(ca); scene.fog.color.copy(ca);
+    const i = i0 + (i1 - i0) * u;
+    hemi.intensity = i; sun.intensity = i * 0.8;
+    sun.color.setHex(0xffe2b8).lerp(ca, i < 1.9 ? 0.55 : 0);   // golden light at dawn and dusk
+    const night = i < 1;
+    head.intensity = night ? 40 : 0;
+    if (leds.visible) ledMats.forEach((m, k) => { m.color.setHSL(((S.t * 0.3 + k / 5) % 1), 1, night ? 0.55 : 0.4); });
+    return night;
+  }
+
+  // ---------- sound: radio + voices ----------
+  const radio = (() => {
+    // an original, easy-going loop: I-V-vi-IV in G, soft pads, bass and a shaker; scheduled a bar ahead
+    let on = false, next = 0, bar = 0, timer = null, out = null;
+    const CHORDS = [[196, 247, 294], [147, 185, 220], [165, 196, 247], [131, 165, 196]];
+    const MEL = [[587, 0], [494, 1], [440, 2], [494, 2.5], [392, 3], [440, 0], [370, 1.5], [440, 2], [494, 3], [523, 0], [494, 1], [440, 2], [392, 3], [440, 0], [494, 1], [392, 2]];
+    function note(ac, f, t, d, type, vol) {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.05);
+    }
+    function schedule() {
+      const ac = sfx.ctx(); if (!ac) return;
+      const beat = 60 / 104;
+      while (next < ac.currentTime + 1.5) {
+        const ch = CHORDS[bar % 4];
+        ch.forEach(f => note(ac, f, next, beat * 3.8, 'triangle', 0.035));
+        note(ac, ch[0] / 2, next, beat * 0.9, 'sine', 0.09); note(ac, ch[0] / 2, next + beat * 2, beat * 0.9, 'sine', 0.07);
+        for (let b = 0; b < 8; b++) note(ac, 6000 + (b % 2) * 1500, next + b * beat / 2, 0.04, 'square', b % 2 ? 0.006 : 0.01);
+        for (const [f, at] of MEL.slice((bar % 4) * 4, (bar % 4) * 4 + 4)) note(ac, f, next + at * beat, beat * 0.8, 'triangle', 0.045);
+        next += beat * 4; bar++;
+      }
+    }
+    return {
+      toggle() {
+        const ac = sfx.ctx(); if (!ac) return false;
+        on = !on;
+        if (on) { out = ac.createGain(); out.gain.value = sfx.muted() ? 0 : 1; out.connect(ac.destination); next = ac.currentTime + 0.1; bar = 0; schedule(); timer = setInterval(schedule, 400); }
+        else { clearInterval(timer); if (out) out.gain.value = 0; }
+        return on;
+      },
+      mute(m) { if (out) out.gain.value = m || !on ? 0 : 1; },
+      get on() { return on; },
+    };
+  })();
+  const speak = text => {
+    if (sfx.muted() || !window.speechSynthesis || navigator.webdriver) return;
+    if (speechSynthesis.speaking) return;   // never queue up a backlog of voices
+    const u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices();
+    u.voice = vs.find(v => /fil|tl/i.test(v.lang)) || vs.find(v => /en-PH/i.test(v.lang)) || null;
+    u.rate = 1.05; u.pitch = 1 + Math.random() * 0.3; u.volume = 0.8;
+    speechSynthesis.speak(u);
+  };
+
+  // ---------- the shift ----------
+  function startShift() {
+    C.route = Math.min(C.route, W.ROUTES.length - 1); W.setRoute(C.route); rules.showRoute(C.route); pax.setRoute(); api.resetToStart(); npc.resetRivals();
+    C.dayStart = { money: api.money(), fuel: C.fuel, hired: api.hiredNow() };   // a refresh mid-shift goes back to this
+    Object.assign(S, { on: true, t: 0, income: 0, spent: 0, lastTrip: false, rush: false, empty: 0, barked: null });
+    applyLooks(); save();
+    $('#garage').hidden = true; $('#summary').hidden = true;
+    api.begin();
+    const ev = days ? days.start() : null;   // the day's event goes in the same message
+    toast(`☀️ Day ${C.day}: ${W.ROUTES[C.route].name}. Boundary <b>${peso(boundary())}</b>. Drive until 9 PM (${Math.round(ECON.SHIFT / 60)} min).${ev ? `<br>${ev.icon} <b>${ev.name}:</b> ${ev.text}` : ''}`);
+  }
+  function endShift() {
+    S.on = false; api.end();
+    // passengers still on board get off at the terminal (no fare lost: they paid when they boarded)
+    for (const r of [...pax.S.riders]) pax.S.riders.splice(pax.S.riders.indexOf(r), 1);
+    pax.S.queue.length = 0; pax.S.cur = null; $('#change').hidden = true;
+    const extra = C.owned.second ? ECON.SECOND_JEEP_NET : 0, b = boundary();
+    api.earn(extra - b);
+    const goals = days ? days.end() : { html: '', bonus: 0 };
+    const net = S.income - S.spent + extra - b + goals.bonus;
+    $('#summary .sum-body').innerHTML = goals.html + `
+      <div><span>Fares and tips</span><b>${peso(S.income)}</b></div>
+      <div><span>Diesel, fines, sweldo, fees</span><b class="neg">${peso(-S.spent)}</b></div>
+      ${extra ? `<div><span>From your second jeepney</span><b>${peso(extra)}</b></div>` : ''}
+      <div><span>${b ? 'Boundary to Boss Ramon' : 'Boundary (you own the jeep!)'}</span><b class="neg">${peso(-b)}</b></div>
+      <div class="total"><span>Take-home today</span><b class="${net < 0 ? 'neg' : ''}">${peso(net)}</b></div>
+      <div class="savings"><span>Savings</span><b class="${api.money() < 0 ? 'neg' : ''}">${peso(api.money())}${api.money() < 0 ? ' (utang)' : ''}</b></div>`;
+    $('#summary h2').textContent = `Day ${C.day} done!`;
+    C.day++; delete C.dayStart; save();
+    $('#summary').hidden = false;
+  }
+  function update(dt) {
+    if (!S.on) return;
+    if (!S.freeze) S.t += dt;
+    const h = hour();
+    $('#clock').textContent = clockText(h);
+    const night = light(h);
+    document.body.classList.toggle('night', night);
+    // rush hours: more people waiting, more traffic
+    const rush = isRush(h);
+    if (rush !== S.rush) S.rush = rush;   // the clock shows 🔥: no message while you drive
+    $('#clock').classList.toggle('rush', rush);
+    npc.setCount(Math.round((rush ? 34 : 22) * api.trafficK()));
+    if (h >= 20.5 && !S.lastTrip) { S.lastTrip = true; toast('🌙 <b>Last trip!</b> The shift ends at 9 PM.'); }
+    if (h >= ECON.END_H && !S.freeze) { endShift(); return; }
+    // diesel: used per metre driven; empty tank means no power
+    C.fuel = Math.max(0, C.fuel - Math.abs(P.v) * dt / 1000 * ECON.L_PER_KM);
+    if (C.fuel <= 0) {
+      S.empty += dt;
+      if (S.empty > 4) {   // a tricycle brings a gallon
+        C.fuel = ECON.RESCUE_L; S.empty = 0;
+        api.earn(-(ECON.RESCUE_L * ECON.DIESEL + ECON.RESCUE_FEE));
+        toast(`⛽ <b>Naubusan ng krudo!</b> A tricycle brought ${ECON.RESCUE_L} L of diesel: ${peso(-(ECON.RESCUE_L * ECON.DIESEL + ECON.RESCUE_FEE))}. Find the GASOLINAHAN.`, 'bad');
+      }
+    }
+    // refuelling: stop at a station; 2 L a second until full
+    const st = atStation();
+    if (st && Math.abs(P.v) < 0.6 && C.fuel < tank() - 0.01) {
+      const l = Math.min(tank() - C.fuel, 2 * dt);
+      C.fuel += l; api.earn(-l * ECON.DIESEL); S.fillMsg += l;
+      if (C.fuel >= tank() - 0.01) { toast(`⛽ Full tank! ${S.fillMsg.toFixed(1)} L × ₱${ECON.DIESEL} = ${peso(-S.fillMsg * ECON.DIESEL)}`, 'minor'); S.fillMsg = 0; save(); }
+    } else if (S.fillMsg && !st) S.fillMsg = 0;
+    // a barker calls the route when you stop at a loading zone
+    const z = W.zones.find(q => Math.hypot(q.lane.x - P.x, q.lane.z - P.z) < 10);
+    if (z && Math.abs(P.v) < 0.6 && S.barked !== z) { S.barked = z; if (Math.random() < 0.5) { const sg = W.ROUTES[C.route].sign; speak(`${sg}! ${sg}! Sakay na!`); toast(`🗣️ Barker: “${sg}! ${sg}! Sakay na!”`, 'minor'); } }
+    if (!z) S.barked = null;
+    if (C.fuel < tank() * 0.25 && !S.lowWarned) { S.lowWarned = true; toast('⛽ Diesel is low! Stop under the red <b>GASOLINAHAN</b> on your route to fill up.', 'bad'); }
+    if (C.fuel > tank() * 0.5) S.lowWarned = false;
+    $('#fuel i').style.width = (C.fuel / tank() * 100) + '%';
+    $('#fuel').classList.toggle('low', C.fuel < tank() * 0.2);
+    if (days) days.update(dt);
+  }
+  const noFuel = () => S.on && C.fuel <= 0;
+  // how attractive your jeepney is to passengers (0..5 stars): more people wait for you, and some let a rival pass
+  const appeal = () => Math.min(5, (C.paint > 0 ? 1 : 0) + (C.owned.leds ? 1 : 0) + (C.owned.long ? 1 : 0) + (radio.on ? 1 : 0) + (api.konduktor.hired() ? 0.5 : 0) + (C.owned.horn ? 0.5 : 0));
+  const stars = a => '★'.repeat(Math.floor(a)) + (a % 1 ? '½' : '') + '☆'.repeat(5 - Math.ceil(a));
+  npc.setAppeal(appeal);
+
+  // ---------- garage ----------
+  function renderGarage() {
+    const m = api.money();
+    $('#g-day').textContent = `Day ${C.day}`;
+    $('#g-money').textContent = peso(m) + (m < 0 ? ' (utang)' : '');
+    $('#g-money').classList.toggle('neg', m < 0);
+    $('#g-appeal').textContent = `${stars(appeal())}  Passengers pick nicer jeepneys: paint, lights, a long body, the radio and a konduktor all help.`;
+    if (days) {
+      const ev = days.EVENTS[days.eventFor(C.day)];
+      $('#g-event').innerHTML = ev ? `Today: ${ev.icon} <b>${ev.name}</b>: ${ev.text}` : 'Today: a normal day.';
+      $('#g-ach').innerHTML = days.renderAch();
+    }
+    const mins = Math.round(ECON.SHIFT / 60), perH = Math.round(ECON.SHIFT / (ECON.END_H - ECON.START_H));
+    $('#g-boundary').textContent = `A shift: 5 AM to 9 PM = ${mins} real minutes (1 game hour ≈ ${perH} s). ` + (boundary() ? `Boundary after the shift: ${peso(boundary())}` : 'You own your jeepney: no boundary!');
+    $('#g-fuel').textContent = `${C.fuel.toFixed(1)} / ${tank()} L`;
+    const need = tank() - C.fuel, cost = Math.ceil(need * ECON.DIESEL);
+    $('#g-fill').disabled = need < 0.05 || m < cost; $('#g-fill').textContent = need < 0.05 ? 'Full' : `Fill up ${peso(cost)}`;
+    $('#g-routes').innerHTML = W.ROUTES.map((R, k) => `<button data-route="${k}" class="${C.route === k ? 'sel' : ''}">${R.name}<small>${C.routes[k] ? (C.route === k ? '✓ driving this' : 'tap to drive') : `prangkisa ${peso(R.cost)}`}</small></button>`).join('');
+    const k = api.konduktor;
+    $('#g-upgrades').innerHTML = [
+      `<button data-kond class="${k.hired() ? 'own' : ''}"><span>👤</span><b>Konduktor</b><small>${k.hired() ? `Hired · ₱${k.KOND.wage}/min · tap to let go` : `Gives the sukli for you. ${peso(k.KOND.cost)}, then ₱${k.KOND.wage}/min`}</small></button>`,
+      ...UPGRADES.map(u => {
+        const own = C.owned[u.id] && !u.repeat;
+        return `<button data-up="${u.id}" class="${own ? 'own' : ''}" ${own || m < u.cost ? 'disabled' : ''}><span>${u.icon}</span><b>${u.name}</b><small>${own ? '✓ Owned' : `${u.desc} ${peso(u.cost)}`}</small></button>`;
+      }),
+    ].join('');
+  }
+  function buy(id) {
+    const u = UPGRADES.find(q => q.id === id); if (!u || api.money() < u.cost || (C.owned[id] && !u.repeat)) return;
+    api.earn(-u.cost); C.owned[id] = true; if (id === 'paint') C.paint++;
+    sfx.kaching(); applyLooks(); save(); renderGarage();
+  }
+  function openGarage() { $('#summary').hidden = true; renderGarage(); applyLooks(); $('#garage').hidden = false; }
+  $('#g-upgrades').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.up) buy(b.dataset.up);
+    if ('kond' in b.dataset) { api.konduktor.hireOrFire(); renderGarage(); }
+  });
+  $('#g-routes').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const k = +b.dataset.route, R = W.ROUTES[k];
+    if (!C.routes[k]) { if (api.money() < R.cost) { toast(`Kulang ang pera: the ${R.name} prangkisa costs ${peso(R.cost)}.`, 'bad'); return; } api.earn(-R.cost); C.routes[k] = true; sfx.kaching(); }
+    C.route = k; save(); applyLooks(); renderGarage();
+  });
+  $('#g-fill').addEventListener('click', () => { const need = tank() - C.fuel, cost = Math.ceil(need * ECON.DIESEL); if (api.money() < cost) return; api.earn(-cost); C.fuel = tank(); save(); sfx.coin(); renderGarage(); });
+  $('#start').addEventListener('click', () => { sfx.init(); startShift(); });
+  $('#sum-next').addEventListener('click', openGarage);
+  $('#radio').addEventListener('click', () => { sfx.init(); $('#radio').classList.toggle('on', radio.toggle()); });
+
+  // refreshed (or closed the tab) in the middle of a shift: that day starts over from the morning's savings
+  if (C.dayStart) {
+    api.setMoney(C.dayStart.money); C.fuel = C.dayStart.fuel; api.hiredNow(C.dayStart.hired); delete C.dayStart; save();
+    setTimeout(() => toast(`↩️ Day ${C.day} starts over: the shift wasn't finished.`), 300);
+  }
+  // New game: two taps (no browser dialog), then everything is erased
+  let resetArm = 0;
+  $('#g-reset').addEventListener('click', () => {
+    if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('#g-reset').textContent = 'Sigurado? Tap again to erase all progress'; setTimeout(() => { $('#g-reset').textContent = '🔄 New game'; }, 4000); return; }
+    try { localStorage.removeItem(KEY); localStorage.removeItem(api.saveKey); } catch (e) { /* private mode */ }
+    location.reload();
+  });
+  W.setRoute(C.route); rules.showRoute(C.route); pax.setRoute(); applyLooks(); renderGarage(); light(9);
+  return { appeal, S, C, ECON, UPGRADES, update, onEarn, noFuel, startShift, endShift, openGarage, renderGarage, buy, stations, hour, tank, boundary, radio, speak, applyLooks,
+    musicalHorn: () => !!C.owned.horn, tipBonus: () => (C.owned.leds && hour() >= 18 ? 1 : 0) + (days ? days.tipK() : 0), save, setDays: d => { days = d; renderGarage(); } };
+};

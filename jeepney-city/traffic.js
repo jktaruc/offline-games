@@ -1,0 +1,191 @@
+// Jeepney City: the rules of the road. Route arrows, loading zones, traffic lights, signs, one-way streets and enforcers.
+// Red lights are caught by a camera (NCAP) anywhere; speeding and counterflow only when an enforcer is near.
+window.TRAFFIC = api => {
+  const { W, P, fine, toast, sfx } = api;
+  const realScene = api.scene, scene = new THREE.Group();   // static signs and paint go here and get merged at the end
+  const $ = s => document.querySelector(s);
+  const FINES = { red: 100, counterflow: 150 };
+  const CATCH = 70;   // enforcers see you this close
+
+  // ---------- textures ----------
+  const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; };
+  const basic = (t, extra = {}) => new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, ...extra });
+  const boardTex = (lines, bg, fg) => tex(256, 160, (g) => {
+    g.fillStyle = bg; g.fillRect(0, 0, 256, 160); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(6, 6, 244, 148);
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    lines.forEach((l, k) => { g.font = `bold ${l.size || 34}px sans-serif`; g.fillText(l.t, 128, 160 / (lines.length + 1) * (k + 1) + 4, 236); });
+  });
+  const arrowTex = kind => tex(128, 256, (g) => {
+    g.fillStyle = '#f2c230'; g.strokeStyle = '#f2c230'; g.lineWidth = 26; g.lineCap = 'butt';
+    if (kind === 'straight') { g.fillRect(52, 90, 24, 150); g.beginPath(); g.moveTo(64, 10); g.lineTo(112, 100); g.lineTo(16, 100); g.fill(); }
+    else {   // a turn arrow; 'left' bends toward -x of the texture (mirrored for right)
+      const s = kind === 'left' ? -1 : 1;
+      g.beginPath(); g.moveTo(64 - s * 10, 246); g.lineTo(64 - s * 10, 110); g.quadraticCurveTo(64 - s * 10, 70, 64 + s * 30, 70); g.stroke();
+      g.beginPath(); g.moveTo(64 + s * 30, 30); g.lineTo(64 + s * 70, 70); g.lineTo(64 + s * 30, 110); g.fill();
+    }
+  });
+  function onewayTex(s) {   // arrow pointing right (s = 1) or left (s = -1), text always readable
+    return tex(256, 96, (g) => {
+      g.fillStyle = '#111'; g.fillRect(0, 0, 256, 96); g.fillStyle = '#fff';
+      const x0 = s > 0 ? 16 : 90; g.fillRect(x0, 30, 150, 36);
+      g.beginPath(); if (s > 0) { g.moveTo(240, 48); g.lineTo(160, 6); g.lineTo(160, 90); } else { g.moveTo(16, 48); g.lineTo(96, 6); g.lineTo(96, 90); } g.fill();
+      g.fillStyle = '#111'; g.font = 'bold 26px sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText('ONE WAY', s > 0 ? 95 : 165, 49);
+    });
+  }
+  const M = {
+    zone: basic(boardTex([{ t: 'LOADING &', size: 30 }, { t: 'UNLOADING', size: 30 }, { t: 'ZONE', size: 36 }], '#1f5fa8', '#fff')),
+    onewayR: basic(onewayTex(1)), onewayL: basic(onewayTex(-1)),
+    straight: basic(arrowTex('straight'), { depthWrite: false }), left: basic(arrowTex('left'), { depthWrite: false }), right: basic(arrowTex('right'), { depthWrite: false }),
+    pole: new THREE.MeshLambertMaterial({ color: 0x8a9399 }), box: new THREE.MeshLambertMaterial({ color: 0x2b2f33 }),
+    zonePaint: new THREE.MeshBasicMaterial({ color: 0xf2c230, transparent: true, opacity: 0.35, depthWrite: false }),
+    stop: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    on: { red: new THREE.MeshBasicMaterial({ color: 0xff2a1a }), yellow: new THREE.MeshBasicMaterial({ color: 0xffc400 }), green: new THREE.MeshBasicMaterial({ color: 0x2bff5a }) },
+    off: new THREE.MeshLambertMaterial({ color: 0x3a3a3a }),
+  };
+
+  // a sign on a pole at (x, z), facing a driver who travels along (dx, dz)
+  function sign(x, z, dx, dz, mat, w = 1.6, h = 1.6, y = 3) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, y, 6), M.pole); pole.position.set(x, y / 2 + 0.3, z); scene.add(pole);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); p.position.set(x, y + 0.3 + h / 2 - 0.2, z); p.rotation.y = Math.atan2(-dx, -dz); scene.add(p);
+  }
+  const flat = (mat, w, l, x, z, rot, y = 0.03, into = scene) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), mat); m.rotation.set(-Math.PI / 2, 0, rot); m.position.set(x, y, z); into.add(m); return m; };
+
+  // ---------- route paint: arrows in the curb lane (one group per route, only the active route's shows) ----------
+  const routeArrows = W.ROUTES.map(R => {
+    const tmp = new THREE.Group(), out = new THREE.Group();
+    R.segs.forEach((sg, k) => {
+    const next = R.segs[(k + 1) % R.segs.length], cross = sg.dx * next.dz - sg.dz * next.dx;
+    const turn = cross < 0 ? 'left' : 'right';   // with +x right of the screen when heading +z: negative cross = left
+    const r = W.rightOf(sg.dx, sg.dz), rot = Math.atan2(sg.dx, sg.dz);
+    for (let t = 20; t < sg.len - 10; t += 35) {
+      const kind = t > sg.len - 45 ? turn : 'straight';
+      // plane is laid flat; texture "up" must point along the travel direction
+      flat(M[kind], 2.2, 4.4, sg.a.x + sg.dx * t + r.x * W.LANE, sg.a.z + sg.dz * t + r.z * W.LANE, rot + Math.PI, 0.03, tmp);
+    }
+    });
+    W.mergeStatic(tmp, out); realScene.add(out); return out;
+  });
+  const showRoute = k => routeArrows.forEach((g, i) => { g.visible = i === k; });
+  showRoute(W.routeIndex);
+  // loading zones of every route: painted box in the curb lane + a blue sign on the sidewalk (shared spots drawn once)
+  const drawn = [];
+  for (const z of W.ROUTES.flatMap(R => R.zones)) {
+    if (drawn.some(q => Math.hypot(q.x - z.lane.x, q.z - z.lane.z) < 5)) continue; drawn.push(z.lane);
+    flat(M.zonePaint, 3.2, 18, z.lane.x, z.lane.z, Math.atan2(z.dx, z.dz));
+    sign(z.curb.x + z.dx * 7, z.curb.z + z.dz * 7, z.dx, z.dz, M.zone, 1.6, 1.0, 2.6);
+  }
+  // one-way streets: arrow signs on both sides at every block, and arrows painted on the road
+  for (const o of W.ONE_WAY) {
+    const c = W.roadC(o.index);
+    for (let j = 0; j < W.N; j++) {
+      const m = W.blockC(j), dx = o.axis === 'x' ? o.dir : 0, dz = o.axis === 'z' ? o.dir : 0;
+      const x = o.axis === 'z' ? c : m, z = o.axis === 'z' ? m : c;
+      for (const side of [-1, 1]) {
+        const px = x + (o.axis === 'z' ? side * (W.ROAD / 2 + 1) : 0), pz = z + (o.axis === 'x' ? side * (W.ROAD / 2 + 1) : 0);
+        // face the road; the texture's +x then points along `texX` (world), so pick the arrow that matches the allowed direction
+        const rotY = o.axis === 'x' ? (side > 0 ? Math.PI : 0) : -side * Math.PI / 2;
+        const texX = o.axis === 'x' ? -side : side;
+        const s = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.7), texX === o.dir ? M.onewayR : M.onewayL); s.position.set(px, 3, pz);
+        s.rotation.y = rotY; scene.add(s);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.7, 6), M.pole); pole.position.set(px, 1.6, pz); scene.add(pole);
+      }
+      flat(M.straight, 3, 6, x, z, Math.atan2(dx, dz) + Math.PI);
+    }
+  }
+  // traffic lights: a signal box hung over the middle of each intersection; each face shows its approach's colour
+  const lamps = [];   // { L, axis, mesh, colour }
+  for (const L of W.lights) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 7, 8), M.pole); pole.position.set(L.x + W.ROAD / 2 + 0.8, 3.8, L.z + W.ROAD / 2 + 0.8); scene.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 10.5), M.pole); arm.position.set(L.x + 3.6, 7.2, L.z + 3.6); arm.rotation.y = Math.PI / 4; scene.add(arm);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 1.1), M.box); box.position.set(L.x, 6.2, L.z); scene.add(box);
+    // faces: a driver heading +z looks at the -z face, and so on
+    for (const [fx, fz, axis] of [[0, -1, 'z'], [0, 1, 'z'], [-1, 0, 'x'], [1, 0, 'x']]) {
+      ['red', 'yellow', 'green'].forEach((colour, k) => {
+        const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), M.off);
+        lamp.position.set(L.x + fx * 0.56, 7.0 - k * 0.8, L.z + fz * 0.56); lamp.rotation.y = Math.atan2(fx, fz); realScene.add(lamp);
+        lamps.push({ L, axis, mesh: lamp, colour });
+      });
+    }
+    // stop lines on the four approaches (curb-lane side)
+    for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const r = W.rightOf(dx, dz);
+      flat(M.stop, dz ? W.ROAD / 2 : 0.5, dz ? 0.5 : W.ROAD / 2, L.x - dx * (W.ROAD / 2 + 3.6) + r.x * W.LANE, L.z - dz * (W.ROAD / 2 + 3.6) + r.z * W.LANE, 0, 0.025);
+    }
+  }
+  // enforcers: orange vest, white cap
+  const vest = new THREE.MeshLambertMaterial({ color: 0xff7a00 }), white = new THREE.MeshLambertMaterial({ color: 0xffffff }), navy = new THREE.MeshLambertMaterial({ color: 0x1d2b4a }), skin = new THREE.MeshLambertMaterial({ color: 0xa8704a });
+  for (const e of W.enforcers) {
+    const g = new THREE.Group();
+    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.8, 0.3), navy); legs.position.y = 0.7; g.add(legs);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.38), vest); body.position.y = 1.48; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), skin); head.position.y = 2.1; g.add(head);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.14, 12), white); cap.position.y = 2.33; g.add(cap);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 0.16), vest); arm.position.set(0.42, 1.55, 0); g.add(arm);
+    g.position.set(e.x, 0.3, e.z); scene.add(g); e.mesh = g; e.arm = arm;
+  }
+
+  W.mergeStatic(scene, realScene);
+
+  // ---------- rules ----------
+  const R = { t: 0, inLight: null, flowCd: 0, flowWarned: false, offRoute: false, offWarned: false, fines: 0, caught: [] };
+  const enforcerNear = () => W.enforcers.find(e => Math.hypot(e.x - P.x, e.z - P.z) < CATCH);
+  function book(kind, text) {
+    R.fines += FINES[kind]; R.caught.push(kind); sfx.whistle(); fine(FINES[kind], text);
+  }
+  function update(dt) {
+    R.t += dt; R.flowCd = Math.max(0, R.flowCd - dt);
+    // red lights: judged when the jeep's centre enters the intersection box
+    const L = W.lightAt(P.x, P.z);
+    if (L && L !== R.inLight && P.v > 1) {
+      const axis = Math.abs(Math.sin(P.h)) > Math.abs(Math.cos(P.h)) ? 'x' : 'z';
+      if (W.lightState(L, R.t, axis) === 'red') book('red', `📸 NCAP camera: you beat the red light. −₱${FINES.red}`);
+    }
+    R.inLight = L;
+    const cop = enforcerNear();   // enforcers only care about counterflow: there are no speed limits
+    // counterflow on a one-way street
+    const o = W.oneWayAt(P.x, P.z);
+    const along = o ? (o.axis === 'z' ? Math.cos(P.h) : Math.sin(P.h)) * P.v * o.dir : 0;
+    if (o && along < -2) {
+      if (cop && !R.flowCd) { book('counterflow', `👮 “Counterflow!” This street is one way. −₱${FINES.counterflow}`); R.flowCd = 8; }
+      else if (!R.flowWarned) { R.flowWarned = true; toast('⛔ One way! You are going against traffic. Turn around before an enforcer sees you.', 'bad'); }
+    } else if (!o) R.flowWarned = false;
+    // on or off the route
+    const near = W.routeNear(P.x, P.z), seg = near.seg;
+    const onRoute = near.d < W.ROAD / 2 + 2 && (Math.abs(P.v) < 1 || Math.sin(P.h) * seg.dx + Math.cos(P.h) * seg.dz > 0.3);
+    R.offRoute = !onRoute; R.s = near.s; R.seg = seg;
+    if (R.offRoute && !R.offWarned && R.t > 2) { R.offWarned = true; toast('🗺️ <b>Wala sa ruta!</b> Follow the yellow line on the map: no passengers off your route.', 'bad'); }
+    if (!R.offRoute) R.offWarned = false;
+    // lamps + enforcer arm (waves you down after catching you)
+    for (const l of lamps) l.mesh.material = W.lightState(l.L, R.t, l.axis) === l.colour ? M.on[l.colour] : M.off;
+    hud(L || lightAhead(), onRoute ? near : null);
+  }
+  // the next light within 45 m ahead of you (for the HUD)
+  function lightAhead() {
+    const fx = Math.sin(P.h), fz = Math.cos(P.h);
+    let best = null, bd = 45;
+    for (const L of W.lights) { const ax = L.x - P.x, az = L.z - P.z, f = ax * fx + az * fz, side = Math.abs(ax * fz - az * fx); if (f > 0 && f < bd && side < 6) { best = L; bd = f; } }
+    return best;
+  }
+  function hud(L, near) {
+    const li = $('#lightind');
+    if (L) { const axis = Math.abs(Math.sin(P.h)) > Math.abs(Math.cos(P.h)) ? 'x' : 'z'; li.hidden = false; li.dataset.state = W.lightState(L, R.t, axis); }
+    else li.hidden = true;
+    const nt = $('#nextturn');
+    if (near) {
+      const k = W.segs.indexOf(near.seg), next = W.segs[(k + 1) % W.segs.length];
+      const left = near.seg.dx * next.dz - near.seg.dz * next.dx < 0, d = Math.round(near.seg.s0 + near.seg.len - near.s);
+      nt.innerHTML = d < 160 ? `${left ? '↰ Kaliwa' : '↱ Kanan'} in ${d} m` : `↑ Diretso`;
+      nt.classList.remove('off');
+    } else { nt.innerHTML = '🗺️ Wala sa ruta: follow the yellow line'; nt.classList.add('off'); }
+  }
+
+  // mini-map: the route as a thick yellow loop, zones as blue squares, enforcers as orange dots
+  function drawMap(g, s, c) {
+    g.strokeStyle = '#f2c230'; g.lineWidth = 4; g.lineJoin = 'round'; g.beginPath();
+    W.route.forEach((p, k) => (k ? g.lineTo(c + p.x * s, c + p.z * s) : g.moveTo(c + p.x * s, c + p.z * s))); g.closePath(); g.stroke();
+    g.fillStyle = '#1f5fa8'; for (const z of W.zones) g.fillRect(c + z.lane.x * s - 2.5, c + z.lane.z * s - 2.5, 5, 5);
+    g.fillStyle = '#ff7a00'; for (const e of W.enforcers) { g.beginPath(); g.arc(c + e.x * s, c + e.z * s, 2.5, 0, 7); g.fill(); }
+  }
+
+  return { R, update, drawMap, FINES, lightAhead, showRoute };
+};
