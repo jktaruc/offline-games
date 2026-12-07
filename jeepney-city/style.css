@@ -147,3 +147,5 @@ body.touch #goals { top: auto; bottom: 150px; }
 #pausemenu .panel { text-align: center; } #pausemenu button { display: block; width: 100%; margin-top: 10px; }
 #goals li.flash { background: #c8e6c9; border-radius: 6px; transition: background 0.5s; }
 .ach-new { background: #ffe082; border-radius: 8px; padding: 4px 8px; margin-bottom: 4px; font-size: 13px; }
+
+#goals { cursor: pointer; pointer-events: auto; } #goals .head { color: #6b5a48; } #goals.mini li:not(.head) { display: none; }

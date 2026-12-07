@@ -258,6 +258,8 @@
       cockpit.userData.wheel.rotation.z = P.steer * 1.2;
       return;
     }
+    const fov = baseFov + Math.max(0, P.v) * 0.45;   // a wider view at speed feels faster
+    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     const back = 13 + P.v * 0.15;
     const want = new THREE.Vector3(P.x - fx * back, 6 + P.v * 0.05, P.z - fz * back);
     const look = new THREE.Vector3(P.x + fx * 5, 1.8, P.z + fz * 5);
@@ -270,12 +272,19 @@
 
   // ---------- sound ----------
   const sfx = (() => {
-    let ac = null, eng = null, engGain = null, lp = null;
+    let ac = null, eng = null, eng2 = null, engGain = null, lp = null, squealG = null;
     const init = () => {
       if (ac) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       ac = new AC(); lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
       eng = ac.createOscillator(); eng.type = 'sawtooth'; engGain = ac.createGain(); engGain.gain.value = 0;
       eng.connect(lp); lp.connect(engGain); engGain.connect(ac.destination); eng.start();
+      // diesel rumble: a second, lower square voice, and a slow wobble on both (the old engine "chugging")
+      eng2 = ac.createOscillator(); eng2.type = 'square'; eng2.connect(lp); eng2.start();
+      const wob = ac.createOscillator(), wobG = ac.createGain(); wob.frequency.value = 7; wobG.gain.value = 3; wob.connect(wobG); wobG.connect(eng.frequency); wobG.connect(eng2.frequency); wob.start();
+      // tyre squeal: filtered noise, gain driven by cornering
+      const nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const ns = ac.createBufferSource(); ns.buffer = nb; ns.loop = true; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 6;
+      squealG = ac.createGain(); squealG.gain.value = 0; ns.connect(bp); bp.connect(squealG); squealG.connect(ac.destination); ns.start();
     };
     const tone = (f, d, type = 'square', vol = 0.12, delay = 0) => {
       if (!ac || muted()) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + delay;
@@ -284,7 +293,11 @@
     };
     return {
       init,
-      engine(v, on) { if (!ac) return; eng.frequency.value = 38 + Math.abs(v) * 4.2; engGain.gain.value = on && !muted() ? 0.05 + Math.abs(v) / MAX_V * 0.05 : 0; },
+      engine(v, on, load = 0, slip = 0) {
+        if (!ac) return; const f = 38 + Math.abs(v) * 4.2 + load * 10; eng.frequency.value = f; eng2.frequency.value = f * 0.5;
+        lp.frequency.value = 420 + load * 500; engGain.gain.value = on && !muted() ? 0.05 + Math.abs(v) / MAX_V * 0.05 + load * 0.02 : 0;
+        squealG.gain.value = on && !muted() ? Math.min(0.05, Math.max(0, slip - 0.55) * 0.12) : 0;
+      },
       horn() { tone(415, 0.45, 'square', 0.1); tone(523, 0.45, 'square', 0.08); },
       horn2() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'square', 0.08, i * 0.16)); },   // the musical busina (original tune)
       ctx: () => ac, muted: () => muted(),
@@ -451,9 +464,10 @@
   function hud() { $('#speed').textContent = Math.round(Math.abs(P.v) * 3.6); $('#money').textContent = (money < 0 ? '−₱' : '₱') + Math.abs(Math.round(money)).toLocaleString(); $('#money').classList.toggle('neg', money < 0); drawMap(); }
 
   // ---------- loop ----------
+  let baseFov = 60;
   function resize() {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
-    camera.fov = w < h ? 75 : 60; camera.updateProjectionMatrix();
+    baseFov = w < h ? 75 : 60; camera.fov = baseFov; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
   // performance: ?lite forces low-power mode; otherwise it switches on by itself if the first seconds of driving run under 40 fps.
@@ -473,15 +487,37 @@
     perfT += rawDt; perfN++;
     if (perfT > 6 && perfN / perfT < 40) { setLite(); toast('⚙️ Low-power mode: fewer pixels and cars, for smoother driving.'); }
   }
-  let last = performance.now();
+  let last = performance.now(), lastV = 0, pitch = 0, roll = 0;
+  // diesel exhaust: a small pool of grey puffs from the tailpipe (rear left), more when you press the gas
+  const puffMat = new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    gr.addColorStop(0, 'rgba(90,90,90,0.55)'); gr.addColorStop(1, 'rgba(90,90,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), transparent: true, depthWrite: false });
+  const PUFFS = Array.from({ length: 24 }, () => { const s = new THREE.Sprite(puffMat.clone()); s.visible = false; scene.add(s); return { s, life: 0 }; });
+  let puffT = 0;
+  function puffs(dt, gas) {
+    puffT -= dt;
+    if (puffT <= 0 && started && !paused && !camMode) {
+      puffT = gas ? 0.06 : 0.35;
+      const p = PUFFS.find(q => q.life <= 0);
+      if (p) { const at = local(0.8, 0.45, -3.6); p.s.position.copy(at); p.life = 1; p.s.visible = true; p.s.material.opacity = gas ? 0.9 : 0.5; }
+    }
+    for (const p of PUFFS) if (p.life > 0) {
+      p.life -= dt * 0.9; p.s.position.y += dt * 0.6; p.s.scale.setScalar(0.4 + (1 - p.life) * 1.6); p.s.material.opacity *= 0.985;
+      if (p.life <= 0) p.s.visible = false;
+    }
+  }
   function frame(t) {
     const rawDt = (t - last) / 1000, dt = Math.min(0.05, rawDt); last = t;
     perf(rawDt);
     if (started && !paused) step(dt);
-    jeep.position.set(P.x, 0, P.z); jeep.rotation.y = P.h;
-    jeep.rotation.x = clamp(-(keys.gas ? 0.012 : 0) + (keys.brake && P.v > 1 ? 0.02 : 0), -0.03, 0.03);   // a little pitch on gas/brake
+    // body motion: squat when accelerating, dive when braking, lean out of corners (smoothed, so it feels like suspension)
+    const acc = dt > 0 ? (P.v - lastV) / dt : 0; lastV = P.v;
+    const slip = Math.abs(P.steer) * Math.abs(P.v) / 6;   // ~1 = a hard turn at speed
+    pitch += (clamp(-acc * 0.004, -0.035, 0.035) - pitch) * Math.min(1, dt * 6);
+    roll += (clamp(-P.steer * Math.abs(P.v) * 0.0035, -0.05, 0.05) - roll) * Math.min(1, dt * 5);
+    jeep.position.set(P.x, 0, P.z); jeep.rotation.set(pitch, P.h, roll, 'YXZ');
     for (const w of jeep.userData.wheels) w.rotation.x += P.v * dt / 0.52;
-    sfx.engine(P.v, started && !paused);
+    sfx.engine(P.v, started && !paused, keys.gas ? 1 : 0, slip);
+    puffs(dt, keys.gas && started && !paused);
     // the shadow box and sun follow the jeep; reflections fade with the daylight
     sun.position.set(P.x + SUN_OFF.x * 0.4, SUN_OFF.y * 0.4, P.z + SUN_OFF.z * 0.4); sun.target.position.set(P.x, 0, P.z);
     const envK = Math.min(1, hemi.intensity / 2.2); for (const m of envMats) m.envMapIntensity = envK;

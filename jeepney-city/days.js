@@ -117,8 +117,12 @@ window.DAYS = api => {
     C.ach = C.ach || {};
     for (const a of ACH) if (!C.ach[a.id] && a.test()) { C.ach[a.id] = true; career.save(); if (CS.on || D.ending) { (D.newAch = D.newAch || []).push(a); continue; } sfx.kaching(); toast(`🏆 <b>Achievement:</b> ${a.icon} ${a.name}: ${a.desc}`, 'good'); }
   }
+  // goals fold into one line while you drive (less clutter); tap to open, and they open by themselves for 8 s at the start and when one is done
+  $('#goals').addEventListener('pointerdown', e => { e.stopPropagation(); D.goalsOpen = !D.goalsOpen; renderGoals(); });
   function renderGoals() {
-    $('#goals').innerHTML = D.goals.map(g => `<li class="${g.done ? 'done' : ''}${g.flash > 0 && g.flash-- ? ' flash' : ''}">${g.done ? '✓' : '○'} ${g.def.text(g.n)}${!g.def.atEnd && !g.done ? ` <small>${Math.min(g.def.val(), g.n)}/${g.n}</small>` : ''}</li>`).join('');
+    const done = D.goals.filter(g => g.done).length, open = D.goalsOpen || performance.now() < D.goalsUntil || D.goals.some(g => g.flash > 0);
+    $('#goals').classList.toggle('mini', !open);
+    $('#goals').innerHTML = `<li class="head">🎯 Goals ${done}/${D.goals.length} ${open ? '▴' : '▾'}</li>` + D.goals.map(g => `<li class="${g.done ? 'done' : ''}${g.flash > 0 && g.flash-- ? ' flash' : ''}">${g.done ? '✓' : '○'} ${g.def.text(g.n)}${!g.def.atEnd && !g.done ? ` <small>${Math.min(g.def.val(), g.n)}/${g.n}</small>` : ''}</li>`).join('');
   }
 
   // ---------- hooks from career ----------
@@ -136,7 +140,7 @@ window.DAYS = api => {
     const pool = [...GOALS], picks = [];
     for (let k = 0; k < 3; k++) picks.push(pool.splice((C.day * 5 + k * 3) % pool.length, 1)[0]);
     D.goals = picks.map(def => ({ def, n: def.n(C.day), done: false }));
-    renderGoals(); $('#goals').hidden = false;
+    D.goalsUntil = performance.now() + 8000; renderGoals(); $('#goals').hidden = false;
     if (C.day === 1 && !C.tut) { D.tutStep = 0; D.tutT = 0; D.tutDist = 0; showTut(); } else $('#tut').hidden = true;
     D.newAch = [];
     return ev;
@@ -149,7 +153,7 @@ window.DAYS = api => {
     if (D.event === 'checkpoint') checkpointUpdate();
     if ((goalT += dt) > 0.5) {
       goalT = 0;
-      for (const g of D.goals) if (!g.done && !g.def.atEnd && goalOk(g)) { g.done = true; g.flash = 2; sfx.chime(); }
+      for (const g of D.goals) if (!g.done && !g.def.atEnd && goalOk(g)) { g.done = true; g.flash = 6; sfx.chime(); }
       renderGoals(); checkAch();
     }
   }
