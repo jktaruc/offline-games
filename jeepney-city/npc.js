@@ -139,7 +139,7 @@ window.NPC = api => {
     let blocker = null;
     const ahead = (ox, oz, olen, ov, kind) => {
       const rx = ox - p.x, rz = oz - p.z, f = rx * d.x + rz * d.z, lat = Math.abs(rx * r.x + rz * r.z);
-      if (f > 0 && f < 30 && lat < 2.4) { const v = Math.max(0, (f - c.len / 2 - olen / 2 - 1.5) * 1.2); if (v < target) { target = v; blocker = { f, len: olen, v: ov, kind }; }
+      if (f > 0 && f < 30 && lat < 2.4) { const v = Math.max(0, (f - c.len / 2 - olen / 2 - (kind === 'jeep' ? 6 : 1.5)) * 1.2); if (v < target) { target = v; blocker = { f, len: olen, v: ov, kind }; }
         if (kind === 'car' && lat < 1.2 && f < (c.len + olen) / 2) c.t -= c.dir * Math.min(dt * 2, (c.len + olen) / 2 - f); }   // overlapping the car ahead (after a spawn or a merge): ease back until clear
     };
     for (const L of LISTS) for (const o of L) if (o !== c) ahead(o.mesh.position.x, o.mesh.position.z, o.len, o.v, 'car');
@@ -382,7 +382,7 @@ window.NPC = api => {
     let target = c.cruise, blocker = null;
     const ahead = (ox, oz, olen, ov, kind) => {   // something in my lane (or the lane I'm overtaking in) ahead of me
       const f = (ox - p.x) * c.dir, lat = Math.abs(oz - p.z);
-      if (f > 0 && f < 45 && lat < 2.4) { const v = Math.max(0, (f - c.len / 2 - olen / 2 - 2) * 1.1); if (v < target) { target = v; blocker = { f, len: olen, v: ov, kind }; } }
+      if (f > 0 && f < 45 && lat < 2.4) { const v = Math.max(0, (f - c.len / 2 - olen / 2 - (kind === 'jeep' ? 6 : 2)) * 1.1); if (v < target) { target = v; blocker = { f, len: olen, v: ov, kind }; } }
     };
     for (const o of hw) if (o !== c) ahead(o.mesh.position.x, o.mesh.position.z, o.len, o.v, 'car');
     ahead(P.x, P.z, 7.6, Math.abs(P.v), 'jeep');

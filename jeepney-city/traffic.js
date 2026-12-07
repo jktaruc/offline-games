@@ -10,6 +10,7 @@ window.TRAFFIC = api => {
   // ---------- textures ----------
   const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; };
   const basic = (t, extra = {}) => new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, ...extra });
+  const face = t => basic(t, { side: THREE.FrontSide });   // upright signs: text only on the front, a metal back (else it reads mirrored)
   const boardTex = (lines, bg, fg) => tex(256, 160, (g) => {
     g.fillStyle = bg; g.fillRect(0, 0, 256, 160); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(6, 6, 244, 148);
     g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -33,8 +34,8 @@ window.TRAFFIC = api => {
     });
   }
   const M = {
-    zone: basic(boardTex([{ t: 'LOADING &', size: 30 }, { t: 'UNLOADING', size: 30 }, { t: 'ZONE', size: 36 }], '#1f5fa8', '#fff')),
-    onewayR: basic(onewayTex(1)), onewayL: basic(onewayTex(-1)),
+    zone: face(boardTex([{ t: 'LOADING &', size: 30 }, { t: 'UNLOADING', size: 30 }, { t: 'ZONE', size: 36 }], '#1f5fa8', '#fff')),
+    onewayR: face(onewayTex(1)), onewayL: face(onewayTex(-1)), back: new THREE.MeshLambertMaterial({ color: 0x8a9399, side: THREE.BackSide }),
     straight: basic(arrowTex('straight'), { depthWrite: false }), left: basic(arrowTex('left'), { depthWrite: false }), right: basic(arrowTex('right'), { depthWrite: false }),
     pole: new THREE.MeshLambertMaterial({ color: 0x8a9399 }), box: new THREE.MeshLambertMaterial({ color: 0x2b2f33 }),
     zonePaint: new THREE.MeshBasicMaterial({ color: 0xf2c230, transparent: true, opacity: 0.35, depthWrite: false }),
@@ -47,6 +48,7 @@ window.TRAFFIC = api => {
   function sign(x, z, dx, dz, mat, w = 1.6, h = 1.6, y = 3) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, y, 6), M.pole); pole.position.set(x, y / 2 + 0.3, z); scene.add(pole);
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); p.position.set(x, y + 0.3 + h / 2 - 0.2, z); p.rotation.y = Math.atan2(-dx, -dz); scene.add(p);
+    const b = new THREE.Mesh(p.geometry, M.back); b.position.copy(p.position); b.rotation.copy(p.rotation); scene.add(b);
   }
   const flat = (mat, w, l, x, z, rot, y = 0.03, into = scene) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), mat); m.rotation.set(-Math.PI / 2, 0, rot); m.position.set(x, y, z); into.add(m); return m; };
 
@@ -87,6 +89,7 @@ window.TRAFFIC = api => {
         const texX = o.axis === 'x' ? -side : side;
         const s = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.7), texX === o.dir ? M.onewayR : M.onewayL); s.position.set(px, 3, pz);
         s.rotation.y = rotY; scene.add(s);
+        const b = new THREE.Mesh(s.geometry, M.back); b.position.copy(s.position); b.rotation.copy(s.rotation); scene.add(b);
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.7, 6), M.pole); pole.position.set(px, 1.6, pz); scene.add(pole);
       }
       flat(M.straight, 3, 6, x, z, Math.atan2(dx, dz) + Math.PI);
@@ -97,7 +100,7 @@ window.TRAFFIC = api => {
   for (const L of W.lights) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 7, 8), M.pole); pole.position.set(L.x + W.ROAD / 2 + 0.8, 3.8, L.z + W.ROAD / 2 + 0.8); scene.add(pole); W.camPoles.push({ x: pole.position.x, z: pole.position.z });
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 10.5), M.pole); arm.position.set(L.x + 3.6, 7.2, L.z + 3.6); arm.rotation.y = Math.PI / 4; scene.add(arm);
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 1.1), M.box); box.position.set(L.x, 6.2, L.z); scene.add(box);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 1.1), M.box); box.position.set(L.x, 6.2, L.z); scene.add(box); W.camPoles.push({ x: L.x, z: L.z, low: 4.7, r: 1.3 });
     // faces: a driver heading +z looks at the -z face, and so on
     for (const [fx, fz, axis] of [[0, -1, 'z'], [0, 1, 'z'], [-1, 0, 'x'], [1, 0, 'x']]) {
       ['red', 'yellow', 'green'].forEach((colour, k) => {
@@ -158,7 +161,7 @@ window.TRAFFIC = api => {
     const near = W.routeNear(P.x, P.z), seg = near.seg;
     const onRoute = near.d < W.ROAD / 2 + 2 && (Math.abs(P.v) < 1 || Math.sin(P.h) * seg.dx + Math.cos(P.h) * seg.dz > 0.3);
     R.offRoute = !onRoute; R.s = near.s; R.seg = seg;
-    if (R.offRoute && !R.offWarned && R.t > 2) { R.offWarned = true; toast(T('🗺️ <b>Off route!</b> Follow the yellow line on the map: no passengers off your route.', '🗺️ <b>Wala sa ruta!</b> Sundan ang dilaw na linya sa mapa: walang pasahero sa labas ng ruta mo.'), 'bad'); }
+    if (R.offRoute && !R.offWarned && R.t > 2 && P.v >= 0) { R.offWarned = true; toast(T('🗺️ <b>Off route!</b> Follow the yellow line on the map: no passengers off your route.', '🗺️ <b>Wala sa ruta!</b> Sundan ang dilaw na linya sa mapa: walang pasahero sa labas ng ruta mo.'), 'bad'); }
     if (!R.offRoute) R.offWarned = false;
     // lamps + enforcer arm (waves you down after catching you)
     for (const l of lamps) l.mesh.material = W.lightState(l.L, R.t, l.axis) === l.colour ? M.on[l.colour] : M.off;

@@ -100,7 +100,7 @@ window.DAYS = api => {
     { id: 'fares', text: n => T(`Earn ₱${n} in fares`, `Kumita ng ₱${n} sa pamasahe`), n: d => 270 + Math.min(d, 10) * 30, val: () => CS.income },
     { id: 'sukli', text: n => T(`Give ${n} perfect change`, `Magbigay ng ${n} tamang sukli`), n: () => 5, val: () => pax.S.gave - D.base.gave },
     { id: 'combo', text: n => T(`Reach a change combo of ${n}`, `Umabot sa sukli combo na ${n}`), n: d => 3 + Math.min(d, 5), val: () => pax.S.bestCombo || 0 },
-    { id: 'nofine', text: () => T('No fines today', 'Walang multa ngayon'), n: () => 0, val: () => D.fines, atEnd: true, ok: (v, n) => v <= n },
+    { id: 'nofine', text: () => T('No fines or crashes', 'Walang multa o bangga'), n: () => 0, val: () => D.fines, atEnd: true, ok: (v, n) => v <= n },
     { id: 'rivals', text: n => T(`Lose at most ${n} passengers to rivals`, `Hindi hihigit sa ${n} pasahero ang maagaw ng kalaban`), n: () => 3, val: () => npc.stolen.n - D.base.stolen, atEnd: true, ok: (v, n) => v <= n },
   ];
   const goalOk = (g, final) => { const v = g.def.val(); return g.def.ok ? (!g.def.atEnd || final) && g.def.ok(v, g.n) : v >= g.n; };

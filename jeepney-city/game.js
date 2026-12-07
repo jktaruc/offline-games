@@ -192,8 +192,11 @@
   let hitCd = 0;
   function crash(kind) {
     if (Math.abs(P.v) < 3 || hitCd > 0) return;
+    const cost = kind === 'car' ? Math.min(50, Math.round(10 + 5 * Math.abs(P.v))) : 200;   // small bumps in a queue cost less
     hitCd = 3; sfx.crash(); shake = 1; P.v *= 1.4;   // bump() right after flips this into a knock-back
-    if (kind === 'car') fine(50, T('💥 <b>Crash!</b> You hit another vehicle. −₱50 for the damage.', '💥 <b>Bangga!</b> Nakabangga ka ng sasakyan. −₱50 pampagawa.'));
+    const g = rules.R.grace;   // days 1-3: the first crash of each kind is only a warning, like traffic offences
+    if (g && !g[kind]) { g[kind] = true; toast(T(`⚠️ <b>Warning only:</b> ${kind === 'car' ? 'you bumped another vehicle' : 'you bumped a pedestrian'}. Next time it costs up to −₱${kind === 'car' ? 50 : 200}.`, `⚠️ <b>Babala lang muna:</b> ${kind === 'car' ? 'nakabangga ka ng sasakyan' : 'nasagi mo ang tumatawid'}. Sa susunod hanggang −₱${kind === 'car' ? 50 : 200}.`), 'bad'); return; }
+    if (kind === 'car') fine(cost, T(`💥 <b>Crash!</b> You hit another vehicle. −₱${cost} for the damage.`, `💥 <b>Bangga!</b> Nakabangga ka ng sasakyan. −₱${cost} pampagawa.`));
     else fine(200, T('😱 <b>Whoa! Close call!</b> You bumped a pedestrian on the crossing. −₱200', '😱 <b>Hoy! Muntik na!</b> Nasagi mo ang tumatawid. −₱200'));
   }
 
@@ -280,7 +283,7 @@
     const fov = baseFov + Math.max(0, P.v) * 0.45;   // a wider view at speed feels faster
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     const back = 13 + P.v * 0.15;
-    const want = new THREE.Vector3(P.x - fx * back, 6 + P.v * 0.05, P.z - fz * back);
+    const want = local(1.8, 6 + P.v * 0.05, -back);   // a little to the left: a three-quarter view of the hood and side
     const look = new THREE.Vector3(P.x + fx * 5, 1.8, P.z + fz * 5);
     const k = snap ? 1 : 1 - Math.exp(-dt * 4);
     camPos.lerp(want, k); camLook.lerp(look, k);
@@ -291,7 +294,8 @@
     for (const q of W.camPoles) {
       const qx = q.x - P.x, qz = q.z - P.z; if (qx * qx + qz * qz > len2 + 4) continue;
       const t = (qx * vx + qz * vz) / len2; if (t <= 0.15 || t >= 1.05) continue;
-      const ex = qx - vx * t, ez = qz - vz * t; if (ex * ex + ez * ez < 0.8) tMin = Math.min(tMin, t - 1.2 / Math.sqrt(len2));
+      if (q.low && 1.8 + (camPos.y - 1.8) * t < q.low) continue;   // a hanging box: the sight line passes under it
+      const ex = qx - vx * t, ez = qz - vz * t; if (ex * ex + ez * ez < (q.r || 0.9) ** 2) tMin = Math.min(tMin, t - 1.2 / Math.sqrt(len2));
     }
     if (tMin < 1) { tMin = Math.max(0.3, tMin); camera.position.x = P.x + vx * tMin; camera.position.z = P.z + vz * tMin; }
     if (shake) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
@@ -607,7 +611,7 @@
   requestAnimationFrame(frame);
 
   // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name sets up a screenshot) ----------
-  window.G = { placeCamera, setPhoto, photo: () => photo, toast, setPause, paused: () => paused, sfx, lite: () => lite, setLite, days, career, P, keys, step, camera, renderer, pax, rules, npc, KOND, hired: () => hired, setHired, hireOrFire, money: () => money, setMoney: v => { money = v; }, start, blocked, START, MAX_V, jeep, placeCamera, render: () => renderer.render(scene, camera), started: () => started };
+  window.G = { placeCamera, setPhoto, photo: () => photo, toast, setPause, paused: () => paused, sfx, lite: () => lite, setLite, days, career, P, keys, step, camera, renderer, pax, rules, npc, KOND, hired: () => hired, setHired, hireOrFire, money: () => money, setMoney: v => { money = v; }, start, blocked, START, MAX_V, jeep, crash, render: () => renderer.render(scene, camera), started: () => started };
   const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
   if (shot && shot !== 'title') {
     start();
