@@ -27,12 +27,32 @@ window.NPC = api => {
     for (const [x, z] of [[-0.85, 1.4], [0.85, 1.4], [-0.85, -1.4], [0.85, -1.4]]) box(g, 0.3, 0.6, 0.6, tyre, x, 0.3, z);
     return g;
   }
-  function trikeMesh() {   // motorcycle with a covered sidecar on its left (keep right: the sidecar faces the curb in PH? it's on the right)
-    const g = new THREE.Group(), body = mat(pick([0x1565c0, 0xc62828, 0xffb300, 0x2e7d32, 0x6a1b9a]));
-    box(g, 0.35, 0.7, 1.9, mat(0x37474f), -0.45, 0.6, 0); box(g, 0.3, 0.6, 0.6, tyre, -0.45, 0.3, 0.75);
-    box(g, 1.2, 1.4, 1.9, body, 0.45, 1.0, 0); box(g, 1.3, 0.1, 2.3, body, 0.3, 1.95, -0.1); box(g, 1.0, 0.6, 0.05, glass, 0.45, 1.4, 0.96);
-    box(g, 0.3, 0.6, 0.6, tyre, 0.9, 0.3, -0.4);
-    const rider = person(pick([0xffffff, 0xffd400, 0x4caf50]), 0x8d5a3b); rider.scale.setScalar(0.8); rider.position.set(-0.45, 0.25, -0.3); rider.userData.ring.visible = false; g.add(rider);
+  // tricycle: motorcycle with a covered sidecar on its right (the curb side), rounded cab, one roof over both
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xd9dde0, metalness: 0.9, roughness: 0.25 }), dark = mat(0x263238), seatM = mat(0x111111), lampM = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+  const TG = { wheel: new THREE.CylinderGeometry(0.3, 0.3, 0.13, 16).rotateZ(Math.PI / 2), hub: new THREE.CylinderGeometry(0.12, 0.12, 0.15, 10).rotateZ(Math.PI / 2),
+    tank: new THREE.SphereGeometry(0.22, 12, 8).scale(0.8, 0.7, 1.3), lamp: new THREE.SphereGeometry(0.11, 10, 8), bar: new THREE.CylinderGeometry(0.025, 0.025, 0.75, 6).rotateZ(Math.PI / 2),
+    fork: new THREE.CylinderGeometry(0.03, 0.03, 0.75, 6).rotateX(-0.35), pillar: new THREE.CylinderGeometry(0.035, 0.035, 1.05, 6),
+    nose: new THREE.SphereGeometry(0.6, 16, 10).scale(0.95, 0.5, 0.55), lip: new THREE.CylinderGeometry(0.07, 0.07, 1.75, 8).rotateZ(Math.PI / 2) };
+  function trikeMesh() {
+    const body = mat(pick([0x1565c0, 0xc62828, 0xffb300, 0x2e7d32, 0x6a1b9a, 0x00838f])), trim = mat(pick([0xffffff, 0xfdd835, 0x212121]));
+    const raw = new THREE.Group(), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); raw.add(o); return o; };
+    const bx = 0.45, sx = -0.5;   // motorcycle on the left, sidecar on the right (-x)
+    for (const [x, z] of [[bx, 0.8], [bx, -0.7], [sx - 0.45, -0.35]]) { add(TG.wheel, tyre, x, 0.3, z); add(TG.hub, chrome, x, 0.3, z); }
+    add(new THREE.BoxGeometry(0.22, 0.3, 1.2), dark, bx, 0.55, 0.05);            // frame and engine
+    add(TG.tank, body, bx, 0.86, 0.32); add(new THREE.BoxGeometry(0.28, 0.1, 0.75), seatM, bx, 0.9, -0.3);
+    add(TG.fork, chrome, bx, 0.72, 0.72); add(TG.bar, chrome, bx, 1.12, 0.6); add(TG.lamp, lampM, bx, 0.98, 0.9);
+    add(new THREE.BoxGeometry(0.2, 0.06, 0.55), body, bx, 0.62, -0.75);           // rear fender
+    // sidecar cab: low body, rounded front hood, side panels, windshield, curved roof on chrome pillars
+    add(new THREE.BoxGeometry(1.15, 0.55, 1.75), body, sx, 0.62, -0.2);
+    add(TG.nose, body, sx, 0.66, 0.66);   // rounded nose of the sidecar
+    add(new THREE.BoxGeometry(1.17, 0.1, 1.77), trim, sx, 0.94, -0.2);              // accent stripe
+    add(new THREE.BoxGeometry(1.0, 0.55, 0.04), glass, sx, 1.35, 0.55).rotation.x = -0.25;
+    add(new THREE.BoxGeometry(0.06, 0.5, 1.1), body, sx - 0.56, 1.2, -0.45); add(new THREE.BoxGeometry(1.15, 0.55, 0.06), body, sx, 1.2, -1.05);
+    for (const [x, z] of [[sx - 0.55, 0.5], [sx + 0.55, 0.5], [sx - 0.55, -1.05], [sx + 0.55, -1.05], [bx + 0.15, -0.9]]) add(TG.pillar, chrome, x, 1.45, z);
+    add(new THREE.BoxGeometry(1.75, 0.08, 2.3), body, -0.05, 2.0, -0.2);   // one roof over bike and cab, with rounded front and back lips
+    add(TG.lip, trim, -0.05, 2.0, 0.95); add(TG.lip, trim, -0.05, 2.0, -1.35);
+    const g = new THREE.Group(); W.mergeStatic(raw, g);
+    const rider = person(pick([0xffffff, 0xffd400, 0x4caf50]), 0x8d5a3b); rider.scale.setScalar(0.8); rider.position.set(bx, 0.15, -0.3); rider.userData.ring.visible = false; g.add(rider);
     return g;
   }
   const TYPES = [
@@ -40,8 +60,8 @@ window.NPC = api => {
     { kind: 'trike', len: 2.4, wid: 2.0, cruise: [6, 8], make: trikeMesh, weight: 8 },
     { kind: 'jeep', len: 7.6, wid: 2.3, cruise: [8, 10], make: makeJeep, weight: 4 },
   ];
-  const cars = [], peds = [], rivals = [];   // rivals: other jeepneys on YOUR route, racing you for passengers
-  const LISTS = [cars, rivals];
+  const cars = [], peds = [], rivals = [], hw = [];   // rivals: other jeepneys on YOUR route, racing you for passengers; hw: Probinsya highway traffic
+  const LISTS = [cars, rivals, hw];
 
   function placeCar(c, axis, k, dir, t) {
     Object.assign(c, { axis, k, dir, t, plan: null, shift: 0, over: null, waitT: 0 });
@@ -296,11 +316,12 @@ window.NPC = api => {
     const t = rules.R.t;
     for (const c of cars) updateCar(c, dt, t);
     for (const c of rivals) updateCar(c, dt, t);
+    for (const c of hw) updateHW(c, dt);
     for (const q of peds) updatePed(q, dt, t);
     lifeUpdate(dt, t);
   }
   function drawMap(g, s, c) {
-    g.fillStyle = '#ddd'; for (const v of cars) { g.fillRect(c + v.mesh.position.x * s - 1.5, c + v.mesh.position.z * s - 1.5, 3, 3); }
+    g.fillStyle = '#ddd'; for (const v of [...cars, ...hw]) { g.fillRect(c + v.mesh.position.x * s - 1.5, c + v.mesh.position.z * s - 1.5, 3, 3); }
     g.fillStyle = '#ff6d00'; g.strokeStyle = '#000'; for (const v of rivals) { g.beginPath(); g.arc(c + v.mesh.position.x * s, c + v.mesh.position.z * s, 3.5, 0, 7); g.fill(); g.stroke(); }
   }
   // ---------- rival jeepneys ----------
@@ -343,14 +364,53 @@ window.NPC = api => {
     }
   }
   resetRivals();
+
+  // ---------- Probinsya highway traffic: back and forth on the two province roads, faster than town traffic ----------
+  const HX0 = W.HALF + 10, HX1 = W.PROV.xe - ROAD / 2 - 6, HWT = [TYPES[0], TYPES[0], TYPES[0], TYPES[2], TYPES[1]];
+  const hwPos = c => ({ x: c.t, z: c.zr + laneOff('x', c.dir) * (1 - 2 * c.shift) });
+  for (let n = 0; n < 12; n++) {
+    const type = HWT[n % HWT.length], c = { type, len: type.len, wid: type.wid, v: 0, axis: 'x', k: -1, zr: n % 2 ? W.PROV.za : W.PROV.zb, dir: n % 4 < 2 ? 1 : -1,
+      t: HX0 + (n + 0.5) / 12 * (HX1 - HX0), shift: 0, cruise: type.kind === 'car' ? rnd(14, 19) : type.kind === 'jeep' ? rnd(11, 14) : rnd(8, 10), mesh: type.make() };
+    if (type.kind === 'jeep') c.mesh.userData.setSign && c.mesh.userData.setSign('PROBINSYA'); else c.mesh.add(W.softShadow(type.wid + 1, type.len + 1));
+    const q = hwPos(c); c.mesh.position.set(q.x, 0, q.z); c.mesh.rotation.y = c.dir > 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(c.mesh); hw.push(c);
+  }
+  function updateHW(c, dt) {
+    const d = { x: c.dir, z: 0 }, p = c.mesh.position;
+    let target = c.cruise, blocker = null;
+    const ahead = (ox, oz, olen, ov, kind) => {   // something in my lane (or the lane I'm overtaking in) ahead of me
+      const f = (ox - p.x) * c.dir, lat = Math.abs(oz - p.z);
+      if (f > 0 && f < 45 && lat < 2.4) { const v = Math.max(0, (f - c.len / 2 - olen / 2 - 2) * 1.1); if (v < target) { target = v; blocker = { f, len: olen, v: ov, kind }; } }
+    };
+    for (const o of hw) if (o !== c) ahead(o.mesh.position.x, o.mesh.position.z, o.len, o.v, 'car');
+    ahead(P.x, P.z, 7.6, Math.abs(P.v), 'jeep');
+    // overtake anything slow or stopped when the oncoming lane is clear
+    if (!c.over && blocker && blocker.f < 22 && blocker.v < c.cruise * 0.6) {
+      const clear = !hw.some(o => o !== c && o.zr === c.zr && o.dir !== c.dir && (o.t - c.t) * c.dir > -10 && (o.t - c.t) * c.dir < 110)
+        && !(Math.abs(P.z - (c.zr - laneOff('x', c.dir))) < 2.5 && (P.x - c.t) * c.dir > -10 && (P.x - c.t) * c.dir < 110);
+      if (clear) c.over = { until: c.t + c.dir * (blocker.f + blocker.len + c.len + 8) };
+      else if (blocker.kind === 'jeep' && blocker.v < 0.5 && !(c.honkCd > 0) && Math.hypot(p.x - P.x, p.z - P.z) < 40) { c.honkCd = 8; sfx.beep(1); }
+    }
+    c.honkCd = Math.max(0, (c.honkCd || 0) - dt);
+    if (c.over) { c.shift = Math.min(1, c.shift + dt * 0.8); target = c.shift < 0.8 ? Math.min(target, 6) : c.cruise; if ((c.t - c.over.until) * c.dir > 0) c.over = null; }
+    else if (c.shift > 0) c.shift = Math.max(0, c.shift - dt * 0.8);
+    c.v += Math.max(-12 * dt, Math.min(3 * dt, target - c.v)); c.v = Math.max(0, c.v);
+    c.t += c.v * dt * c.dir;
+    // the end of the road: out of sight they reappear at the other end, otherwise they turn around
+    if ((c.dir > 0 && c.t > HX1) || (c.dir < 0 && c.t < HX0)) {
+      if (Math.hypot(p.x - P.x, p.z - P.z) > 90) c.t = c.dir > 0 ? HX0 : HX1; else { c.dir = -c.dir; c.over = null; c.shift = 0; }
+    }
+    const q = hwPos(c); c.mesh.position.set(q.x, 0, q.z);
+    let dh = (c.dir > 0 ? Math.PI / 2 : -Math.PI / 2) - c.mesh.rotation.y;
+    dh = Math.atan2(Math.sin(dh), Math.cos(dh)); c.mesh.rotation.y += dh * Math.min(1, dt * 6);
+  }
   // swap box cars for models once they load: keeps each car's place on the road
   function useProps() {
-    for (const c of cars) if (c.type.kind === 'car' && !c.mesh.userData.prop) {
+    for (const c of [...cars, ...hw]) if (c.type.kind === 'car' && !c.mesh.userData.prop) {
       const m = propCar(), old = c.mesh; m.position.copy(old.position); m.rotation.copy(old.rotation);
       for (const ch of [...old.children]) if (ch.userData.soft) m.add(ch);
       m.traverse(o => { if (o.isMesh) o.castShadow = true; });
       old.parent.add(m); old.parent.remove(old); c.mesh = m;
     }
   }
-  return { useProps, life, honkedAt, cars, peds, rivals, resetRivals, steal, stolen, setAppeal: f => { appeal = f; }, update, hitRect, drawMap, setCount, planNext, placeCar, pos, STOP_AT };
+  return { useProps, life, honkedAt, cars, hw, peds, rivals, resetRivals, steal, stolen, setAppeal: f => { appeal = f; }, update, hitRect, drawMap, setCount, planNext, placeCar, pos, STOP_AT };
 };
