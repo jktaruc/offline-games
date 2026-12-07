@@ -192,12 +192,12 @@
   let hitCd = 0;
   function crash(kind) {
     if (Math.abs(P.v) < 3 || hitCd > 0) return;
-    const cost = kind === 'car' ? Math.min(50, Math.round(10 + 5 * Math.abs(P.v))) : 200;   // small bumps in a queue cost less
+    const cost = kind === 'car' ? Math.min(50, Math.round(5 * Math.abs(P.v))) : 100;   // small bumps in a queue cost less; one mistake stays under ~5 fares
     hitCd = 3; sfx.crash(); shake = 1; P.v *= 1.4;   // bump() right after flips this into a knock-back
     const g = rules.R.grace;   // days 1-3: the first crash of each kind is only a warning, like traffic offences
-    if (g && !g[kind]) { g[kind] = true; toast(T(`⚠️ <b>Warning only:</b> ${kind === 'car' ? 'you bumped another vehicle' : 'you bumped a pedestrian'}. Next time it costs up to −₱${kind === 'car' ? 50 : 200}.`, `⚠️ <b>Babala lang muna:</b> ${kind === 'car' ? 'nakabangga ka ng sasakyan' : 'nasagi mo ang tumatawid'}. Sa susunod hanggang −₱${kind === 'car' ? 50 : 200}.`), 'bad'); return; }
+    if (g && !g[kind]) { g[kind] = true; toast(T(`⚠️ <b>Warning only:</b> ${kind === 'car' ? 'you bumped another vehicle' : 'you bumped a pedestrian'}. ${kind === 'car' ? 'Next time it costs up to −₱50.' : 'Next time it costs −₱100.'}`, `⚠️ <b>Babala lang muna:</b> ${kind === 'car' ? 'nakabangga ka ng sasakyan' : 'nasagi mo ang tumatawid'}. ${kind === 'car' ? 'Sa susunod hanggang −₱50.' : 'Sa susunod −₱100.'}`), 'bad'); return; }
     if (kind === 'car') fine(cost, T(`💥 <b>Crash!</b> You hit another vehicle. −₱${cost} for the damage.`, `💥 <b>Bangga!</b> Nakabangga ka ng sasakyan. −₱${cost} pampagawa.`));
-    else fine(200, T('😱 <b>Whoa! Close call!</b> You bumped a pedestrian on the crossing. −₱200', '😱 <b>Hoy! Muntik na!</b> Nasagi mo ang tumatawid. −₱200'));
+    else fine(cost, T(`😱 <b>Whoa! Close call!</b> You bumped a pedestrian on the crossing. −₱${cost}`, `😱 <b>Hoy! Muntik na!</b> Nasagi mo ang tumatawid. −₱${cost}`));
   }
 
   function step(dt) {
@@ -519,7 +519,7 @@
     Object.assign(P, { x: START.x, z: START.z, h: START.h, v: 0, steer: 0, stopT: 0 }); placeCamera(0, true);
   }
   function begin() { started = true; $('#hud').hidden = false; sfx.init(); }
-  function end() { if (typeof setPause === 'function') setPause(false); started = false; for (const k in keys) keys[k] = false; P.v = 0; }
+  function end() { if (typeof setPause === 'function') setPause(false); started = false; $('#hud').hidden = true; for (const k in keys) keys[k] = false; P.v = 0; }
   career = window.CAREER({ setMoney: v => { money = v; save(); }, hiredNow: v => { if (v !== undefined) setHired(v); return hired; }, saveKey: SAVE_KEY, trafficK: () => (lite ? 0.6 : 1), W, P, scene, hemi, sun, jeep, toast, sfx, pax, npc, rules, earn, money: () => money, setLength, resetToStart, begin, end,
     konduktor: { hired: () => hired, hireOrFire, KOND } });
   days = window.DAYS({ W, P, scene, hemi, career, pax, npc, rules, toast, sfx, earn, fine, money: () => money });

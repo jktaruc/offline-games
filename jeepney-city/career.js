@@ -50,7 +50,7 @@ window.CAREER = api => {
 
   // ---------- saved career ----------
   const KEY = 'jeepcity-career-v1';
-  const C = Object.assign({ day: 1, fuel: ECON.TANK, owned: {}, paint: 0, routes: [true, false, false], route: 0, mode: 'day', design: 0, fleet: 0 },
+  const C = Object.assign({ day: 1, fuel: 4, owned: {}, paint: 0, routes: [true, false, false], route: 0, mode: 'day', design: 0, fleet: 0 },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   if (C.owned.second && !C.fleet) C.fleet = 1;   // older saves: the second jeepney is the first fleet jeep
   if (!FULL) { if (MODES.find(m => m.id === C.mode).full) C.mode = 'day'; if (W.ROUTES[C.route].full) C.route = 0; }   // a full-edition save opened in the free build
@@ -246,7 +246,7 @@ window.CAREER = api => {
       $('#summary .sum-body').innerHTML = `<div><span>${T('Fares and tips (for fun)', 'Pamasahe at tip (laro lang)')}</span><b>${peso(fun)}</b></div><p class="muted">🏖️ ${T('Sandbox: your savings and diesel are unchanged.', 'Sandbox: hindi nagbago ang ipon at krudo mo.')}</p>`;
       $('#summary h2').textContent = T('Sandbox done!', 'Tapos na ang sandbox!'); $('#summary').hidden = false; return;
     }
-    const extra = fleetNet(), b = boundary();
+    const extra = Math.round(fleetNet() * Math.min(1, S.t / ECON.SHIFT)), b = boundary();   // fleet earns while you drive
     api.earn(extra - b);
     const goals = days ? days.end() : { html: '', bonus: 0 };
     const net = S.income - S.spent + extra - b + goals.bonus;

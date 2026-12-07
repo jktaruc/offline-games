@@ -7,7 +7,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #9fd4f5; fon
 button { font: inherit; cursor: pointer; }
 [hidden] { display: none !important; }
 
-#mute { position: fixed; top: 12px; left: 12px; z-index: 5; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #0005; color: #fff; font-size: 18px; }
+#mute { position: fixed; top: 12px; left: 12px; z-index: 11; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #0005; color: #fff; font-size: 18px; }
 
 .screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: #0004; }
 .panel { background: var(--cream); border-radius: 22px; padding: 26px 30px; width: min(440px, 92vw); text-align: center; box-shadow: 0 12px 40px #0005; }
@@ -146,6 +146,7 @@ body.touch #goals { top: auto; bottom: 150px; }
 #pause { position: fixed; top: 156px; left: 12px; z-index: 5; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #0005; color: #fff; font-size: 18px; }
 #pausemenu .panel { text-align: center; } #pausemenu button { display: block; width: 100%; margin-top: 10px; }
 #goals li.flash { background: #c8e6c9; border-radius: 6px; transition: background 0.5s; }
+.sum-body .ach-new { display: block; }
 .ach-new { background: #ffe082; border-radius: 8px; padding: 4px 8px; margin-bottom: 4px; font-size: 13px; }
 
 #goals { cursor: pointer; pointer-events: auto; } #goals .head { color: #6b5a48; } #goals.mini li:not(.head) { display: none; }
@@ -173,6 +174,7 @@ body.photo #hud, body.photo #toasts, body.photo #goals, body.photo #tut, body.ph
   body.touch #kond, body.touch #clock, body.touch #fuel, body.touch #nextturn, body.touch #pads, body.touch #goals { zoom: .75; }
   body.touch #map { width: 120px; height: 120px; }
 }
+@media (max-width: 560px) { #nextturn { top: 118px; } }   /* narrow desktop window: below the Konduktor pill */
 @media (max-width: 560px) { body.touch #nextturn { left: auto; right: 16px; transform: none; top: 190px; } }   /* under the mini-map, clear of Konduktor */
 @media (max-height: 500px) { body.touch #goals { left: 64px; top: 175px; bottom: auto; } }   /* beside the button column, not on top of it */
 /* phones: a compact sukli panel low on the screen, between the steering buttons and the pedals, so the road stays visible */
