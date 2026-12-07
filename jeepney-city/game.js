@@ -193,8 +193,8 @@
   function crash(kind) {
     if (Math.abs(P.v) < 3 || hitCd > 0) return;
     hitCd = 3; sfx.crash(); shake = 1; P.v *= 1.4;   // bump() right after flips this into a knock-back
-    if (kind === 'car') fine(50, T('💥 <b>Bangga!</b> You hit another vehicle. −₱50 for the damage.', '💥 <b>Bangga!</b> Nakabangga ka ng sasakyan. −₱50 pampagawa.'));
-    else fine(200, T('😱 <b>Hoy! Muntik na!</b> You bumped a pedestrian on the crossing. −₱200', '😱 <b>Hoy! Muntik na!</b> Nasagi mo ang tumatawid. −₱200'));
+    if (kind === 'car') fine(50, T('💥 <b>Crash!</b> You hit another vehicle. −₱50 for the damage.', '💥 <b>Bangga!</b> Nakabangga ka ng sasakyan. −₱50 pampagawa.'));
+    else fine(200, T('😱 <b>Whoa! Close call!</b> You bumped a pedestrian on the crossing. −₱200', '😱 <b>Hoy! Muntik na!</b> Nasagi mo ang tumatawid. −₱200'));
   }
 
   function step(dt) {
@@ -375,19 +375,19 @@
   kondMesh.userData.ring.visible = false; jeep.add(kondMesh);   // hangs off the rear step
   function setHired(v) {
     hired = v; kondMesh.visible = v; wageT = 0; save();
-    $('#k-hire').textContent = v ? T('Paalisin (fire)', 'Paalisin') : `${T('Hire for', 'Upahan sa')} ₱${KOND.cost}`; $('#k-hire').classList.toggle('go', !v);
+    $('#k-hire').textContent = v ? T('Fire', 'Paalisin') : `${T('Hire for', 'Upahan sa')} ₱${KOND.cost}`; $('#k-hire').classList.toggle('go', !v);
     $('#kond').classList.toggle('on', v);
   }
   function hireOrFire() {
-    if (hired) { setHired(false); toast(T('👤 Konduktor let go. You give the sukli yourself again.', '👤 Pinaalis ang konduktor. Ikaw ulit ang magsusukli.')); return; }
-    if (money < KOND.cost) { toast(T(`Kulang ang pera: you need ₱${KOND.cost} to hire a konduktor.`, `Kulang ang pera: ₱${KOND.cost} ang kailangan para umupa ng konduktor.`), 'bad'); sfx.bad(); return; }
-    earn(-KOND.cost); setHired(true); sfx.kaching(); toast(T(`👤 Konduktor hired! They give the sukli for you. Sweldo: ₱${KOND.wage} per minute.`, `👤 May konduktor ka na! Siya ang magsusukli. Sweldo: ₱${KOND.wage} kada minuto.`), 'good');
+    if (hired) { setHired(false); toast(T('👤 Conductor let go. You give the change yourself again.', '👤 Pinaalis ang konduktor. Ikaw ulit ang magsusukli.')); return; }
+    if (money < KOND.cost) { toast(T(`Not enough money: you need ₱${KOND.cost} to hire a conductor.`, `Kulang ang pera: ₱${KOND.cost} ang kailangan para umupa ng konduktor.`), 'bad'); sfx.bad(); return; }
+    earn(-KOND.cost); setHired(true); sfx.kaching(); toast(T(`👤 Conductor hired! They give the change for you. Wage: ₱${KOND.wage} per minute.`, `👤 May konduktor ka na! Siya ang magsusukli. Sweldo: ₱${KOND.wage} kada minuto.`), 'good');
   }
   function payWage(dt) {
     if (!hired) return;
     wageT += dt; if (wageT < KOND.every) return; wageT -= KOND.every;
-    if (money >= KOND.wage) { earn(-KOND.wage); toast(`👤 Sweldo ng konduktor: −₱${KOND.wage}`, 'minor'); }
-    else { setHired(false); sfx.bad(); toast(T('👤 “Wala na pong sweldo?” Your konduktor quit. Give the sukli yourself.', '👤 “Wala na pong sweldo?” Umalis ang konduktor mo. Ikaw na ang magsukli.'), 'bad'); }
+    if (money >= KOND.wage) { earn(-KOND.wage); toast(T(`👤 Conductor's wage: −₱${KOND.wage}`, `👤 Sweldo ng konduktor: −₱${KOND.wage}`), 'minor'); }
+    else { setHired(false); sfx.bad(); toast(T('👤 “No more wage?” Your conductor quit. Give the change yourself.', '👤 “Wala na pong sweldo?” Umalis ang konduktor mo. Ikaw na ang magsukli.'), 'bad'); }
   }
   const fine = (amount, text) => { earn(-amount); toast(text, 'bad'); shake = Math.max(shake, 0.3); if (days) days.noteFine(); };
   const rules = window.TRAFFIC({ scene, W, P, fine, toast, sfx });

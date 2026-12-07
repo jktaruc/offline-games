@@ -153,7 +153,7 @@ window.TRAFFIC = api => {
     const near = W.routeNear(P.x, P.z), seg = near.seg;
     const onRoute = near.d < W.ROAD / 2 + 2 && (Math.abs(P.v) < 1 || Math.sin(P.h) * seg.dx + Math.cos(P.h) * seg.dz > 0.3);
     R.offRoute = !onRoute; R.s = near.s; R.seg = seg;
-    if (R.offRoute && !R.offWarned && R.t > 2) { R.offWarned = true; toast(T('🗺️ <b>Wala sa ruta!</b> Follow the yellow line on the map: no passengers off your route.', '🗺️ <b>Wala sa ruta!</b> Sundan ang dilaw na linya sa mapa: walang pasahero sa labas ng ruta mo.'), 'bad'); }
+    if (R.offRoute && !R.offWarned && R.t > 2) { R.offWarned = true; toast(T('🗺️ <b>Off route!</b> Follow the yellow line on the map: no passengers off your route.', '🗺️ <b>Wala sa ruta!</b> Sundan ang dilaw na linya sa mapa: walang pasahero sa labas ng ruta mo.'), 'bad'); }
     if (!R.offRoute) R.offWarned = false;
     // lamps + enforcer arm (waves you down after catching you)
     for (const l of lamps) l.mesh.material = W.lightState(l.L, R.t, l.axis) === l.colour ? M.on[l.colour] : M.off;
@@ -174,9 +174,9 @@ window.TRAFFIC = api => {
     if (near) {
       const k = W.segs.indexOf(near.seg), next = W.segs[(k + 1) % W.segs.length];
       const left = near.seg.dx * next.dz - near.seg.dz * next.dx < 0, d = Math.round(near.seg.s0 + near.seg.len - near.s);
-      nt.innerHTML = d < 160 ? `${left ? '↰ Kaliwa' : '↱ Kanan'} ${T('in', 'sa')} ${d} m` : `↑ Diretso`;
+      nt.innerHTML = d < 160 ? `${left ? T('↰ Left', '↰ Kaliwa') : T('↱ Right', '↱ Kanan')} ${T('in', 'sa')} ${d} m` : T('↑ Straight', '↑ Diretso');
       nt.classList.remove('off');
-    } else { nt.innerHTML = T('🗺️ Wala sa ruta: follow the yellow line', '🗺️ Wala sa ruta: sundan ang dilaw na linya'); nt.classList.add('off'); }
+    } else { nt.innerHTML = T('🗺️ Off route: follow the yellow line', '🗺️ Wala sa ruta: sundan ang dilaw na linya'); nt.classList.add('off'); }
   }
 
   // mini-map: the route as a thick yellow loop, zones as blue squares, enforcers as orange dots

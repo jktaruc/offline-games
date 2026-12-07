@@ -14,7 +14,7 @@ window.LANG_STATIC = {
   '#start': 'Arangkada!', '#g-reset': '🔄 Bagong laro',
   '#keys-help': '<kbd>W</kbd>/<kbd>↑</kbd> gas · <kbd>S</kbd>/<kbd>↓</kbd> preno at atras · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> manibela · <kbd>H</kbd> busina · <kbd>K</kbd> konduktor<br>Sukli: i-click ang barya, o <kbd>1</kbd>–<kbd>5</kbd> tapos <kbd>Enter</kbd>',
   '#ph-hint': '📷 I-drag para tumingin sa paligid', '#ph-save': '💾 I-save ang litrato', '#ph-close': '✕ Isara',
-  '#sum-title': 'Tapos na ang araw!', '#sum-next': 'Sa garahe',
+  '#sum-title': 'Tapos na ang araw!',
   '#p-title': '⏸ Pahinga muna', '#p-resume': '▶ Tuloy', '#p-home': '🏠 Uwi na: tapusin na ang biyahe (iuwi ang kita, bayaran ang boundary)', '#p-slots': '💾 Mga save slot',
   '#slots-title': '💾 Mga save slot',
   '#slots-help': 'Kusa ring nagse-save ang laro. Mag-save sa slot para may kopya; mag-load ng kahit anong slot kahit kailan. Kapag nag-load sa gitna ng biyahe, uulitin ang araw na iyon.',
@@ -23,7 +23,7 @@ window.LANG_STATIC = {
   '#k-terms': 'Upa: <b id="k-cost">₱300</b> · Sweldo: <b id="k-wage">₱20 kada minuto</b> ng pagmamaneho. Walang pang-sweldo? Aalis siya.',
   '#k-close': 'Isara',
   '#ch-say': '“Bayad po!”', '#ch-fare-l': 'Pamasahe', '#ch-paid-l': 'bayad', '#ch-reset': 'Ulitin', '#ch-give': 'Ibigay ✓',
-  '#tut-skip': 'Laktawan', '#g-sav-l': 'Ipon',
+  '#tut-skip': 'Laktawan', '#sum-next': 'Sa garahe', '#nextturn': '↑ Diretso', '#kond': '👤 Konduktor', '#k-title': '👤 Konduktor', '#ch-sukli-l': 'Sukli:', '#pad-brake': 'PRENO', '#g-sav-l': 'Ipon',
 };
 window.applyLang = () => {
   const orig = window.LANG_ORIG || (window.LANG_ORIG = {});
@@ -41,3 +41,5 @@ window.applyLang = () => {
   document.documentElement.lang = window.LANG === 'fil' ? 'fil' : 'en';
 };
 window.applyLang();
+// landmark names stay Filipino inside the game (the voice lines use them); this shows them in English when needed
+window.LM = name => (window.LANG === 'fil' ? name : ({ Palengke: 'Market', Simbahan: 'Church', Paaralan: 'School', Basketbolan: 'Basketball court', Palayan: 'Rice fields', Dalampasigan: 'Beach' })[name] || name);

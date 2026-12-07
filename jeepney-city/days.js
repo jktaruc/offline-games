@@ -12,9 +12,9 @@ window.DAYS = api => {
         ? T('Hold <b>GAS</b> to drive. Steer with ◀ ▶, or slide a finger left/right on the road. Follow the yellow line on the map.', 'Pindutin nang matagal ang <b>GAS</b> para umandar. Iliko gamit ang ◀ ▶, o i-slide ang daliri pakaliwa/pakanan sa daan. Sundan ang dilaw na linya sa mapa.')
         : T('Hold <b>GAS</b> (W or ↑) to drive. Steer with A/D or ←/→. <b>C</b> switches to the driver\'s seat. Follow the yellow line on the map.', 'Pindutin nang matagal ang <b>GAS</b> (W o ↑) para umandar. Iliko gamit ang A/D o ←/→. <b>C</b> para sa upuan ng drayber. Sundan ang dilaw na linya sa mapa.'); }, done: () => D.tutDist > 40 },
     { get text() { return T('People wait at the blue <b>LOADING</b> zones. Stop next to them and they get on.', 'Naghihintay ang mga tao sa asul na <b>LOADING</b> zone. Huminto sa tabi nila para sumakay sila.'); }, done: () => pax.S.riders.length > 0, enter: () => { pax.S.forceBill = true; } },
-    { get text() { return T('They pay with a bill: tap coins to make the <b>sukli</b>, then IBIGAY.', 'Papel ang ibabayad nila: pindutin ang barya para sa <b>sukli</b>, tapos IBIGAY.'); }, done: () => !pax.S.cur && !pax.S.queue.length && pax.S.riders.some(r => r.paid) },
-    { get text() { return T('When you hear <b>“Para po!”</b>, stop at the next zone so they can get off.', 'Kapag narinig mo ang <b>“Para po!”</b>, huminto sa susunod na zone para makababa sila.'); }, done: () => pax.S.served > 0 },
-    { get text() { return T('⛽ Diesel runs down as you drive: fill up under the red <b>GASOLINAHAN</b>. Pay the boundary at 9 PM. Ingat!', '⛽ Nauubos ang krudo habang nagmamaneho: magpakarga sa pulang <b>GASOLINAHAN</b>. Bayaran ang boundary sa 9 PM. Ingat!'); }, done: () => D.tutT > 8 },
+    { get text() { return T('They pay with a bill: tap coins to make the <b>change</b>, then GIVE.', 'Papel ang ibabayad nila: pindutin ang barya para sa <b>sukli</b>, tapos IBIGAY.'); }, done: () => !pax.S.cur && !pax.S.queue.length && pax.S.riders.some(r => r.paid) },
+    { get text() { return T('When you hear <b>“Para po!”</b> (stop here, please), stop at the next zone so they can get off.', 'Kapag narinig mo ang <b>“Para po!”</b>, huminto sa susunod na zone para makababa sila.'); }, done: () => pax.S.served > 0 },
+    { get text() { return T('⛽ Diesel runs down as you drive: fill up under the red <b>gas station</b> (GASOLINAHAN). Pay the boundary at 9 PM. Drive safe!', '⛽ Nauubos ang krudo habang nagmamaneho: magpakarga sa pulang <b>GASOLINAHAN</b>. Bayaran ang boundary sa 9 PM. Ingat!'); }, done: () => D.tutT > 8 },
   ];
   function tutUpdate(dt) {
     if (D.tutStep < 0) return;
@@ -31,7 +31,7 @@ window.DAYS = api => {
 
   // ---------- daily events ----------
   const EVENTS = {
-    rain: { icon: '🌧️', name: 'Ulan', get text() { return T('Rain today: slippery roads (brake early), and everyone wants a ride.', 'Maulan ngayon: madulas ang daan (maagang magpreno), at lahat gustong sumakay.'); }, busy: 1.4 },
+    rain: { icon: '🌧️', get name() { return T('Rain', 'Ulan'); }, get text() { return T('Rain today: slippery roads (brake early), and everyone wants a ride.', 'Maulan ngayon: madulas ang daan (maagang magpreno), at lahat gustong sumakay.'); }, busy: 1.4 },
     fiesta: { icon: '🎉', name: 'Fiesta', get text() { return T('Fiesta in town! Banderitas up, lots of riders, and people tip more.', 'Fiesta sa bayan! May banderitas, maraming sakay, at mas galante sa tip.'); }, busy: 1.5 },
     brownout: { icon: '🔌', name: 'Brownout', get text() { return T('Brownout from 10 AM to 2 PM: the traffic lights are off. Take turns at the crossings.', 'Brownout mula 10 AM hanggang 2 PM: patay ang traffic lights. Magbigayan sa interseksyon.'); }, busy: 1 },
     checkpoint: { icon: '🚧', name: 'Checkpoint', get text() { return T('LTO checkpoint on your route: slow down to under 10 km/h when you pass it, or pay ₱150.', 'May LTO checkpoint sa ruta mo: bumagal sa ilalim ng 10 km/h pagdaan, o magbayad ng ₱150.'); }, busy: 1 },
@@ -90,7 +90,7 @@ window.DAYS = api => {
   function checkpointUpdate() {
     const c = D.cp; if (!c) return;
     const d = Math.hypot(P.x - c.x, P.z - c.z);
-    if (d < 18) { if (Math.abs(P.v) < 2.8) c.slow = true; if (d < 4 && !c.passed) { c.passed = true; if (!c.slow) api.fine(150, '🚧 <b>Checkpoint!</b> “Bakit hindi ka bumagal?” −₱150'); else toast(T('🚧 “Sige, ingat!” The checkpoint waves you through.', '🚧 “Sige, ingat!” Pinadaan ka ng checkpoint.'), 'good'); } }
+    if (d < 18) { if (Math.abs(P.v) < 2.8) c.slow = true; if (d < 4 && !c.passed) { c.passed = true; if (!c.slow) api.fine(150, T('🚧 <b>Checkpoint!</b> “Why didn\'t you slow down?” −₱150', '🚧 <b>Checkpoint!</b> “Bakit hindi ka bumagal?” −₱150')); else toast(T('🚧 “Okay, drive safe!” The checkpoint waves you through.', '🚧 “Sige, ingat!” Pinadaan ka ng checkpoint.'), 'good'); } }
     else if (d > 40) { c.passed = false; c.slow = false; }
   }
 
@@ -98,22 +98,22 @@ window.DAYS = api => {
   const GOALS = [
     { id: 'serve', text: n => T(`Serve ${n} passengers`, `Magsakay ng ${n} pasahero`), n: d => 7 + Math.min(d, 10), val: () => pax.S.served - D.base.served },
     { id: 'fares', text: n => T(`Earn ₱${n} in fares`, `Kumita ng ₱${n} sa pamasahe`), n: d => 270 + Math.min(d, 10) * 30, val: () => CS.income },
-    { id: 'sukli', text: n => T(`Give ${n} perfect sukli`, `Magbigay ng ${n} tamang sukli`), n: () => 5, val: () => pax.S.gave - D.base.gave },
-    { id: 'combo', text: n => T(`Reach a sukli combo of ${n}`, `Umabot sa sukli combo na ${n}`), n: d => 3 + Math.min(d, 5), val: () => pax.S.bestCombo || 0 },
+    { id: 'sukli', text: n => T(`Give ${n} perfect change`, `Magbigay ng ${n} tamang sukli`), n: () => 5, val: () => pax.S.gave - D.base.gave },
+    { id: 'combo', text: n => T(`Reach a change combo of ${n}`, `Umabot sa sukli combo na ${n}`), n: d => 3 + Math.min(d, 5), val: () => pax.S.bestCombo || 0 },
     { id: 'nofine', text: () => T('No fines today', 'Walang multa ngayon'), n: () => 0, val: () => D.fines, atEnd: true, ok: (v, n) => v <= n },
     { id: 'rivals', text: n => T(`Lose at most ${n} passengers to rivals`, `Hindi hihigit sa ${n} pasahero ang maagaw ng kalaban`), n: () => 3, val: () => npc.stolen.n - D.base.stolen, atEnd: true, ok: (v, n) => v <= n },
   ];
   const goalOk = (g, final) => { const v = g.def.val(); return g.def.ok ? (!g.def.atEnd || final) && g.def.ok(v, g.n) : v >= g.n; };
   const ACH = [
-    { id: 'first', icon: '🚐', name: 'Unang biyahe', get desc() { return T('Finish your first shift', 'Tapusin ang unang biyahe'); }, test: () => C.day > 1 },
-    { id: 'pax100', icon: '🧍', name: 'Sikat na driver', get desc() { return T('Serve 100 passengers in total', 'Magsakay ng 100 pasahero lahat-lahat'); }, test: () => (C.served || 0) >= 100 },
-    { id: 'combo10', icon: '🔥', name: 'Bilis ng kamay', get desc() { return T('A sukli combo of 10', 'Sukli combo na 10'); }, test: () => (pax.S.bestCombo || 0) >= 10 },
+    { id: 'first', icon: '🚐', get name() { return T('First trip', 'Unang biyahe'); }, get desc() { return T('Finish your first shift', 'Tapusin ang unang biyahe'); }, test: () => C.day > 1 },
+    { id: 'pax100', icon: '🧍', get name() { return T('Popular driver', 'Sikat na driver'); }, get desc() { return T('Serve 100 passengers in total', 'Magsakay ng 100 pasahero lahat-lahat'); }, test: () => (C.served || 0) >= 100 },
+    { id: 'combo10', icon: '🔥', get name() { return T('Quick hands', 'Bilis ng kamay'); }, get desc() { return T('A change combo of 10', 'Sukli combo na 10'); }, test: () => (pax.S.bestCombo || 0) >= 10 },
     { id: 'stars3', icon: '⭐', name: 'Perfect day', get desc() { return T('Complete all three daily goals', 'Tapusin ang tatlong goal sa isang araw'); }, test: () => D.lastStars === 3 },
-    { id: 'week', icon: '📅', name: 'Isang linggo', get desc() { return T('Drive for 7 days', 'Magpasada nang 7 araw'); }, test: () => C.day > 7 },
-    { id: 'routes', icon: '🗺️', name: 'Dalawang ruta', get desc() { return T('Unlock a second route', 'Magbukas ng pangalawang ruta'); }, test: () => (C.routes || []).filter(Boolean).length > 1 },
-    { id: 'rich', icon: '💰', name: 'May ipon', get desc() { return T('Save ₱10,000', 'Makaipon ng ₱10,000'); }, test: () => api.money() >= 10000 },
+    { id: 'week', icon: '📅', get name() { return T('One week', 'Isang linggo'); }, get desc() { return T('Drive for 7 days', 'Magpasada nang 7 araw'); }, test: () => C.day > 7 },
+    { id: 'routes', icon: '🗺️', get name() { return T('Two routes', 'Dalawang ruta'); }, get desc() { return T('Unlock a second route', 'Magbukas ng pangalawang ruta'); }, test: () => (C.routes || []).filter(Boolean).length > 1 },
+    { id: 'rich', icon: '💰', get name() { return T('Saver', 'May ipon'); }, get desc() { return T('Save ₱10,000', 'Makaipon ng ₱10,000'); }, test: () => api.money() >= 10000 },
     { id: 'fleet', icon: '👨‍✈️', name: 'Operator', get desc() { return T('Own a second jeepney', 'Magkaroon ng pangalawang jeep'); }, test: () => !!C.owned.second },
-    { id: 'owner', icon: '🔑', name: 'Sariling jeep', get desc() { return T('Buy your jeepney', 'Bilhin ang jeep mo'); }, test: () => !!C.owned.own },
+    { id: 'owner', icon: '🔑', get name() { return T('Own jeep', 'Sariling jeep'); }, get desc() { return T('Buy your jeepney', 'Bilhin ang jeep mo'); }, test: () => !!C.owned.own },
   ];
   function checkAch() {
     C.ach = C.ach || {};

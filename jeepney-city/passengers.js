@@ -101,7 +101,7 @@ window.PAX = api => {
     const r = { name: w.name, shirt: w.shirt, skin: w.skin, dest, full, disc, fare: disc ? Math.round(full * 0.8) : full, payAt: S.t + rnd(2, 4), paid: false, called: false, from: { x: w.x, z: w.z } };
     S.riders.push(r);
     const who = `${r.disc ? r.disc.icon + ' ' : ''}${r.name}${r.disc ? ` (${r.disc.label}, −20%)` : ''}`, m = Math.round(ride);
-    sfx.chime(); toast(T(`${who} is on board, going ${zone.landmark ? `to the <b>${zone.landmark}</b>` : 'to a stop'} ${m} m ahead.`, `Sumakay si ${who}, papunta ${zone.landmark ? `sa <b>${zone.landmark}</b>` : 'sa isang hintuan'}, ${m} m pa.`) + ` 🧍 ${S.riders.length}/${seats()}`);
+    sfx.chime(); toast(T(`${who} is on board, going ${zone.landmark ? `to the <b>${LM(zone.landmark)}</b>` : 'to a stop'} ${m} m ahead.`, `Sumakay si ${who}, papunta ${zone.landmark ? `sa <b>${zone.landmark}</b>` : 'sa isang hintuan'}, ${m} m pa.`) + ` 🧍 ${S.riders.length}/${seats()}`);
   }
 
   function pay(r) {
@@ -109,7 +109,7 @@ window.PAX = api => {
     say('Bayad po!');
     let paid = r.fare;
     if (Math.random() >= 0.35 || S.forceBill) { paid = pick(BILLS); while (paid <= r.fare) paid = paid === 20 ? 50 : 100; S.forceBill = false; }
-    if (paid === r.fare) { earn(r.fare); sfx.coin(); toast(T(`“Bayad po!” ${r.name} paid exact: ₱${r.fare}`, `“Bayad po!” Eksakto ang bayad ni ${r.name}: ₱${r.fare}`), 'minor'); return; }
+    if (paid === r.fare) { earn(r.fare); sfx.coin(); toast(T(`“Here's my fare!” ${r.name} paid exact: ₱${r.fare}`, `“Bayad po!” Eksakto ang bayad ni ${r.name}: ₱${r.fare}`), 'minor'); return; }
     S.queue.push({ name: r.name, fare: r.fare, full: r.full, disc: r.disc, paid, given: 0, t: 0 });
   }
 
@@ -121,10 +121,10 @@ window.PAX = api => {
     S.walkers.push({ mesh, from: door, to: { x: door.x + side.x * 6, z: door.z + side.z * 6 }, t: 0, dur: 1.6, remove: true, fade: true });
     if (onTime) {
       S.served++; sfx.chime();
-      if (Math.random() < 0.25 + (api.tipBonus ? api.tipBonus() * 0.15 : 0)) { const tip = 1 + ((Math.random() * 4) | 0); earn(tip); toast(T(`“Salamat po!” ${r.name} tipped ₱${tip}`, `“Salamat po!” Nag-tip si ${r.name} ng ₱${tip}`), 'good minor'); }
-      else toast(T(`“Salamat po!” ${r.name} got off.`, `“Salamat po!” Bumaba na si ${r.name}.`), 'good minor');
+      if (Math.random() < 0.25 + (api.tipBonus ? api.tipBonus() * 0.15 : 0)) { const tip = 1 + ((Math.random() * 4) | 0); earn(tip); toast(T(`“Thank you!” ${r.name} tipped ₱${tip}`, `“Salamat po!” Nag-tip si ${r.name} ng ₱${tip}`), 'good minor'); }
+      else toast(T(`“Thank you!” ${r.name} got off.`, `“Salamat po!” Bumaba na si ${r.name}.`), 'good minor');
     } else {
-      S.missed++; sfx.bad(); toast(T(`“Lampas na po!” You missed ${r.name}'s stop.`, `“Lampas na po!” Nalampasan mo ang babaan ni ${r.name}.`), 'bad');
+      S.missed++; sfx.bad(); toast(T(`“You passed my stop!” You missed ${r.name}'s stop.`, `“Lampas na po!” Nalampasan mo ang babaan ni ${r.name}.`), 'bad');
     }
   }
 
@@ -133,7 +133,7 @@ window.PAX = api => {
   function showChange() {
     const c = S.cur;
     $('#ch-name').textContent = c.name; $('#ch-fare').innerHTML = c.disc ? `<s>₱${c.full}</s> ₱${c.fare} <span class="disc">${c.disc.icon} ${c.disc.label} −20%</span>` : '₱' + c.fare; $('#ch-paid').textContent = '₱' + c.paid;
-    $('#ch-given').textContent = '₱0'; $('#ch-need').hidden = !S.easy; $('#ch-need').textContent = T('Sukli needed: ₱', 'Kailangang sukli: ₱') + (c.paid - c.fare);
+    $('#ch-given').textContent = '₱0'; $('#ch-need').hidden = !S.easy; $('#ch-need').textContent = T('Change needed: ₱', 'Kailangang sukli: ₱') + (c.paid - c.fare);
     panel.hidden = false; sfx.coin();
   }
   function addCoin(v) { if (!S.cur) return; S.cur.given += v; $('#ch-given').textContent = '₱' + S.cur.given; sfx.coin(); }
@@ -146,14 +146,14 @@ window.PAX = api => {
       const bonus = Math.min(Math.floor(S.combo / 3), 3);   // 3 right in a row: +₱1, 6: +₱2, 9+: +₱3
       if (bonus) earn(bonus);
       const comboTxt = bonus ? ` 🔥 Combo ×${S.combo}: +₱${bonus}` : '';
-      if (Math.random() < 0.15) { const tip = 1 + ((Math.random() * 5) | 0); earn(tip); toast(`${c.byK ? '👤 Konduktor: t' : 'T'}amang sukli! ` + T(`${c.name} tipped ₱${tip}`, `Nag-tip si ${c.name} ng ₱${tip}`) + comboTxt, 'good minor'); }
-      else toast(`${c.byK ? '👤 Konduktor: t' : 'T'}amang sukli! ✓${comboTxt}`, 'good minor');
+      if (Math.random() < 0.15) { const tip = 1 + ((Math.random() * 5) | 0); earn(tip); toast((c.byK ? T('👤 Conductor: ', '👤 Konduktor: ') : '') + T('Correct change! ', 'Tamang sukli! ') + T(`${c.name} tipped ₱${tip}`, `Nag-tip si ${c.name} ng ₱${tip}`) + comboTxt, 'good minor'); }
+      else toast((c.byK ? T('👤 Conductor: ', '👤 Konduktor: ') : '') + T('Correct change! ✓', 'Tamang sukli! ✓') + comboTxt, 'good minor');
     } else if (c.given > need) {
       S.combo = 0; earn(c.fare - (c.given - need)); sfx.bad();
-      toast(T(`Sobra ang sukli: you gave ₱${c.given - need} too much.`, `Sobra ang sukli: ₱${c.given - need} ang labis.`), 'bad');
+      toast(T(`Too much change: you gave ₱${c.given - need} extra.`, `Sobra ang sukli: ₱${c.given - need} ang labis.`), 'bad');
     } else {
       S.combo = 0; earn(c.paid - c.given); sfx.bad();
-      toast(T(`“Kulang po ang sukli!” ${c.name} is upset.`, `“Kulang po ang sukli!” Nainis si ${c.name}.`), 'bad');
+      toast(T(`“My change is short!” ${c.name} is upset.`, `“Kulang po ang sukli!” Nainis si ${c.name}.`), 'bad');
     }
     S.cur = null; panel.hidden = true;
   }
@@ -188,7 +188,7 @@ window.PAX = api => {
       if (!r.paid && S.t >= r.payAt) pay(r);
       const d = dist(r.dest, P);
       if (!r.called && d < 60) { r.called = true; r.closest = d; sfx.para(); const lm = r.dest.zone && r.dest.zone.landmark; say(lm ? `Para po! Sa ${lm} lang po.` : 'Para po!');
-        toast(`🔔 “Para po!${lm ? ` Sa ${lm} lang po.` : ''}” ` + T(`${r.name}'s stop is coming up.`, `Malapit na ang babaan ni ${r.name}.`), 'para'); }
+        toast(T(`🔔 “Stop here, please!${lm ? ` At the ${LM(lm)}.` : ''}” ${r.name}'s stop is coming up.`, `🔔 “Para po!${lm ? ` Sa ${lm} lang po.` : ''}” Malapit na ang babaan ni ${r.name}.`), 'para'); }
       if (r.called) {
         r.closest = Math.min(r.closest, d);
         if (Math.abs(P.v) < 0.6 && d < 14) alight(r, true);   // inside the zone box (18 m long)
@@ -207,7 +207,7 @@ window.PAX = api => {
       if (S.cur.t >= CHANGE_SECONDS) {
         const owed = S.cur.paid - S.cur.fare, fee = timeoutPenalty(owed);
         earn(S.cur.fare - fee); S.combo = 0; sfx.bad();
-        toast(T(`“Sukli ko po!” ${S.cur.name} took their ₱${owed} change back. Reklamo: −₱${fee}`, `“Sukli ko po!” Kinuha ni ${S.cur.name} ang ₱${owed} na sukli niya. Reklamo: −₱${fee}`), 'bad');
+        toast(T(`“My change, please!” ${S.cur.name} took their ₱${owed} change back. Complaint: −₱${fee}`, `“Sukli ko po!” Kinuha ni ${S.cur.name} ang ₱${owed} na sukli niya. Reklamo: −₱${fee}`), 'bad');
         S.cur = null; panel.hidden = true;
       }
     }

@@ -31,16 +31,16 @@ window.CAREER = api => {
   const DESIGNS = [
     { id: 'plain', get name() { return T('Plain', 'Simple'); }, body: null },
     { id: 'chrome', get name() { return T('Pure chrome', 'Purong chrome'); }, body: 0xd7dde2, metal: 0.9 },
-    { id: 'rainbow', name: 'Bahaghari', body: 0xffffff, art: 'rainbow' },
-    { id: 'flames', name: 'Apoy', body: 0x212121, art: 'flames' },
-    { id: 'pasko', name: 'Paskong Pinoy', body: 0x1b5e20, art: 'pasko' },
+    { id: 'rainbow', get name() { return T('Rainbow', 'Bahaghari'); }, body: 0xffffff, art: 'rainbow' },
+    { id: 'flames', get name() { return T('Flames', 'Apoy'); }, body: 0x212121, art: 'flames' },
+    { id: 'pasko', get name() { return T('Filipino Christmas', 'Paskong Pinoy'); }, body: 0x1b5e20, art: 'pasko' },
     { id: 'ave', name: 'Ave Maria', body: 0x1e3f8a, art: 'ave' },
     { id: 'beach', get name() { return T('Beach trip', 'Outing sa dagat'); }, body: 0x4fc3f7, art: 'beach' },
   ];
   const UPGRADES = [
     { id: 'long', get name() { return T('Long jeepney', 'Mahabang jeep'); }, icon: '🚌', cost: 900, get desc() { return T('14 seats instead of 10. Boundary +₱', '14 upuan imbes na 10. Boundary +₱') + ECON.LONG_BOUNDARY + '.'; } },
     { id: 'tank', get name() { return T('Big diesel tank', 'Malaking tangke'); }, icon: '⛽', cost: 400, get desc() { return `${ECON.BIG_TANK} L ${T('instead of', 'imbes na')} ${ECON.TANK} L.`; } },
-    { id: 'horn', get name() { return T('Musical busina', 'Musikal na busina'); }, icon: '🎺', cost: 200, get desc() { return T('A four-note horn everyone in town will know.', 'Apat na notang busina na kilala ng buong bayan.'); } },
+    { id: 'horn', get name() { return T('Musical horn', 'Musikal na busina'); }, icon: '🎺', cost: 200, get desc() { return T('A four-note horn everyone in town will know.', 'Apat na notang busina na kilala ng buong bayan.'); } },
     { id: 'leds', name: 'Disco lights', icon: '🌈', cost: 250, get desc() { return T('Coloured lights on the roof. Passengers tip more often after 6 PM.', 'Makukulay na ilaw sa bubong. Mas madalas mag-tip ang pasahero pagkalipas ng 6 PM.'); } },
     { id: 'paint', get name() { return T('New paint', 'Bagong pintura'); }, icon: '🎨', cost: 150, get desc() { return T('Repaint the body. Buy again for another colour.', 'Pinturahan ulit ang jeep. Bilhin ulit para sa ibang kulay.'); }, repeat: true },
     { id: 'second', get name() { return T('Second jeepney + driver', 'Pangalawang jeep + drayber'); }, icon: '👨‍✈️', cost: 2500, get desc() { return T(`Your driver hands you ₱${ECON.SECOND_JEEP_NET} after every shift.`, `Iaabot sa iyo ng drayber mo ang ₱${ECON.SECOND_JEEP_NET} pagkatapos ng bawat biyahe.`); } },
@@ -231,7 +231,7 @@ window.CAREER = api => {
     applyLooks(); save();
     $('#garage').hidden = true; $('#summary').hidden = true;
     api.begin();
-    if (C.mode === 'sandbox') { S.busyK = 1; toast(`🏖️ <b>Sandbox:</b> ${W.ROUTES[C.route].name}. ` + T('Drive as long as you like. ⏸ then <b>Uwi na</b> to finish.', 'Magmaneho hangga\'t gusto mo. ⏸ tapos <b>Uwi na</b> para tapusin.')); return; }
+    if (C.mode === 'sandbox') { S.busyK = 1; toast(`🏖️ <b>Sandbox:</b> ${W.ROUTES[C.route].name}. ` + T('Drive as long as you like. ⏸ then <b>Go home</b> to finish.', 'Magmaneho hangga\'t gusto mo. ⏸ tapos <b>Uwi na</b> para tapusin.')); return; }
     const ev = days ? days.start() : null;   // the day's event goes in the same message
     if (C.mode === 'night') S.busyK = (S.busyK || 1) * ECON.NIGHT.busy;
     toast(`${C.mode === 'night' ? '🌙 ' + T('Night', 'Gabi') : '☀️ ' + T('Day', 'Araw')} ${C.day}: ${W.ROUTES[C.route].name}. Boundary <b>${peso(boundary())}</b>. ${T('Drive until', 'Pasada hanggang')} ${C.mode === 'night' ? '5 AM' : '9 PM'} (${Math.round(ECON.SHIFT / 60)} min).${ev ? `<br>${ev.icon} <b>${ev.name}:</b> ${ev.text}` : ''}`);
@@ -252,11 +252,11 @@ window.CAREER = api => {
     const net = S.income - S.spent + extra - b + goals.bonus;
     $('#summary .sum-body').innerHTML = goals.html + `
       <div><span>${T('Fares and tips', 'Pamasahe at tip')}</span><b>${peso(S.income)}</b></div>
-      <div><span>${T('Diesel, fines, sweldo, fees', 'Krudo, multa, sweldo, bayarin')}</span><b class="neg">${peso(-S.spent)}</b></div>
+      <div><span>${T('Diesel, fines, wages, fees', 'Krudo, multa, sweldo, bayarin')}</span><b class="neg">${peso(-S.spent)}</b></div>
       ${extra ? `<div><span>${T('From your fleet', 'Mula sa fleet mo')} (${C.fleet} jeep${C.fleet > 1 ? T('s', '') : ''})</span><b>${peso(extra)}</b></div>` : ''}
       <div><span>${b ? T('Boundary to Boss Ramon', 'Boundary kay Boss Ramon') : T('Boundary (you own the jeep!)', 'Boundary (iyo na ang jeep!)')}</span><b class="neg">${peso(-b)}</b></div>
       <div class="total"><span>${T('Take-home today', 'Iuuwi ngayon')}</span><b class="${net < 0 ? 'neg' : ''}">${peso(net)}</b></div>
-      <div class="savings"><span>${T('Savings', 'Ipon')}</span><b class="${api.money() < 0 ? 'neg' : ''}">${peso(api.money())}${api.money() < 0 ? ' (utang)' : ''}</b></div>`;
+      <div class="savings"><span>${T('Savings', 'Ipon')}</span><b class="${api.money() < 0 ? 'neg' : ''}">${peso(api.money())}${api.money() < 0 ? T(' (debt)', ' (utang)') : ''}</b></div>`;
     $('#summary h2').textContent = T(`${C.mode === 'night' ? 'Night' : 'Day'} ${C.day} done!`, `Tapos na ang ${C.mode === 'night' ? 'Gabi' : 'Araw'} ${C.day}!`);
     C.day++; delete C.dayStart; save();
     $('#summary').hidden = false;
@@ -282,7 +282,7 @@ window.CAREER = api => {
       if (S.empty > 4) {   // a tricycle brings a gallon
         C.fuel = ECON.RESCUE_L; S.empty = 0;
         api.earn(-(ECON.RESCUE_L * ECON.DIESEL + ECON.RESCUE_FEE));
-        toast(T(`⛽ <b>Naubusan ng krudo!</b> A tricycle brought ${ECON.RESCUE_L} L of diesel: ${peso(-(ECON.RESCUE_L * ECON.DIESEL + ECON.RESCUE_FEE))}. Find the GASOLINAHAN.`, `⛽ <b>Naubusan ng krudo!</b> May tricycle na nagdala ng ${ECON.RESCUE_L} L na krudo: ${peso(-(ECON.RESCUE_L * ECON.DIESEL + ECON.RESCUE_FEE))}. Hanapin ang GASOLINAHAN.`), 'bad');
+        toast(T(`⛽ <b>Out of diesel!</b> A tricycle brought ${ECON.RESCUE_L} L of diesel: ${peso(-(ECON.RESCUE_L * ECON.DIESEL + ECON.RESCUE_FEE))}. Find a gas station.`, `⛽ <b>Naubusan ng krudo!</b> May tricycle na nagdala ng ${ECON.RESCUE_L} L na krudo: ${peso(-(ECON.RESCUE_L * ECON.DIESEL + ECON.RESCUE_FEE))}. Hanapin ang GASOLINAHAN.`), 'bad');
       }
     }
     // refuelling: stop at a station; 2 L a second until full
@@ -294,9 +294,9 @@ window.CAREER = api => {
     } else if (S.fillMsg && !st) S.fillMsg = 0;
     // a barker calls the route when you stop at a loading zone
     const z = W.zones.find(q => Math.hypot(q.lane.x - P.x, q.lane.z - P.z) < 10);
-    if (z && Math.abs(P.v) < 0.6 && S.barked !== z) { S.barked = z; if (Math.random() < 0.5) { const sg = W.ROUTES[C.route].sign; speak(`${sg}! ${sg}! Sakay na!`); toast(`🗣️ Barker: “${sg}! ${sg}! Sakay na!”`, 'minor'); } }
+    if (z && Math.abs(P.v) < 0.6 && S.barked !== z) { S.barked = z; if (Math.random() < 0.5) { const sg = W.ROUTES[C.route].sign; speak(`${sg}! ${sg}! Sakay na!`); toast(T(`🗣️ Barker: “${sg}! ${sg}! Hop on!”`, `🗣️ Barker: “${sg}! ${sg}! Sakay na!”`), 'minor'); } }
     if (!z) S.barked = null;
-    if (C.fuel < tank() * 0.25 && !S.lowWarned) { S.lowWarned = true; toast(T('⛽ Diesel is low! Stop under the red <b>GASOLINAHAN</b> on your route to fill up.', '⛽ Paubos na ang krudo! Huminto sa ilalim ng pulang <b>GASOLINAHAN</b> sa ruta mo para magpakarga.'), 'bad'); }
+    if (C.fuel < tank() * 0.25 && !S.lowWarned) { S.lowWarned = true; toast(T('⛽ Diesel is low! Stop under the red <b>gas station</b> (GASOLINAHAN) on your route to fill up.', '⛽ Paubos na ang krudo! Huminto sa ilalim ng pulang <b>GASOLINAHAN</b> sa ruta mo para magpakarga.'), 'bad'); }
     if (C.fuel > tank() * 0.5) S.lowWarned = false;
     $('#fuel i').style.width = (C.fuel / tank() * 100) + '%';
     $('#fuel').classList.toggle('low', C.fuel < tank() * 0.2);
@@ -314,9 +314,9 @@ window.CAREER = api => {
     if (document.activeElement !== si) si.value = sg.side || ''; if (document.activeElement !== bi) bi.value = sg.back || '';
     const m = api.money();
     $('#g-day').textContent = `${T('Day', 'Araw')} ${C.day}`; $('#g-lang').textContent = T('🌐 Filipino', '🌐 English');
-    $('#g-money').textContent = peso(m) + (m < 0 ? ' (utang)' : '');
+    $('#g-money').textContent = peso(m) + (m < 0 ? T(' (debt)', ' (utang)') : '');
     $('#g-money').classList.toggle('neg', m < 0);
-    $('#g-appeal').textContent = `${stars(appeal())}  ` + T('Passengers pick nicer jeepneys: paint, lights, a long body, the radio and a konduktor all help.', 'Mas pinipili ng pasahero ang magandang jeep: pintura, ilaw, mahabang katawan, radyo at konduktor.');
+    $('#g-appeal').textContent = `${stars(appeal())}  ` + T('Passengers pick nicer jeepneys: paint, lights, a long body, the radio and a conductor all help.', 'Mas pinipili ng pasahero ang magandang jeep: pintura, ilaw, mahabang katawan, radyo at konduktor.');
     if (days) {
       const ev = days.EVENTS[days.eventFor(C.day)];
       $('#g-event').innerHTML = ev ? `${T('Today', 'Ngayon')}: ${ev.icon} <b>${ev.name}</b>: ${ev.text}` : T('Today: a normal day.', 'Ngayon: karaniwang araw.');
@@ -328,7 +328,7 @@ window.CAREER = api => {
     const need = tank() - C.fuel, cost = Math.ceil(need * ECON.DIESEL);
     $('#g-fill').disabled = need < 0.05 || m < cost; $('#g-fill').textContent = need < 0.05 ? T('Full', 'Puno') : `${T('Fill up', 'Magpakarga')} ${peso(cost)}`;
     $('#g-routes').innerHTML = W.ROUTES.map((R, k) => R.full && !FULL ? `<button disabled class="locked">${R.name}<small>🔒 Full version</small></button>`
-      : `<button data-route="${k}" class="${C.route === k ? 'sel' : ''}">${R.name}<small>${C.routes[k] ? (C.route === k ? T('✓ driving this', '✓ ito ang pasada mo') : T('tap to drive', 'pindutin para ipasada')) : `prangkisa ${peso(R.cost)}`}${R.fareK > 1 ? T(' · fares ×', ' · pamasahe ×') + R.fareK : ''}</small></button>`).join('');
+      : `<button data-route="${k}" class="${C.route === k ? 'sel' : ''}">${R.name}<small>${C.routes[k] ? (C.route === k ? T('✓ driving this', '✓ ito ang pasada mo') : T('tap to drive', 'pindutin para ipasada')) : `${T('franchise', 'prangkisa')} ${peso(R.cost)}`}${R.fareK > 1 ? T(' · fares ×', ' · pamasahe ×') + R.fareK : ''}</small></button>`).join('');
     $('#g-modes').innerHTML = MODES.map(m => m.full && !FULL ? `<button disabled class="locked">${m.icon} ${m.name}<small>🔒 Full version</small></button>`
       : `<button data-mode="${m.id}" class="${C.mode === m.id ? 'sel' : ''}" ${m.id !== 'day' && !C.tut ? 'disabled' : ''}>${m.icon} ${m.name}<small>${m.desc}</small></button>`).join('');
     $('#g-designs-wrap').hidden = !FULL;
@@ -336,7 +336,7 @@ window.CAREER = api => {
     $('#g-full').hidden = FULL; $('#g-thanks').hidden = !FULL; $('#g-backup').hidden = !FULL;
     const k = api.konduktor;
     $('#g-upgrades').innerHTML = [
-      `<button data-kond class="${k.hired() ? 'own' : ''}"><span>👤</span><b>Konduktor</b><small>${k.hired() ? T(`Hired · ₱${k.KOND.wage}/min · tap to let go`, `Nakaupa · ₱${k.KOND.wage}/min · pindutin para paalisin`) : T(`Gives the sukli for you. ${peso(k.KOND.cost)}, then ₱${k.KOND.wage}/min`, `Siya ang magsusukli para sa iyo. ${peso(k.KOND.cost)}, tapos ₱${k.KOND.wage}/min`)}</small></button>`,
+      `<button data-kond class="${k.hired() ? 'own' : ''}"><span>👤</span><b>${T('Conductor', 'Konduktor')}</b><small>${k.hired() ? T(`Hired · ₱${k.KOND.wage}/min · tap to let go`, `Nakaupa · ₱${k.KOND.wage}/min · pindutin para paalisin`) : T(`Gives the change for you. ${peso(k.KOND.cost)}, then ₱${k.KOND.wage}/min`, `Siya ang magsusukli para sa iyo. ${peso(k.KOND.cost)}, tapos ₱${k.KOND.wage}/min`)}</small></button>`,
       ...(FULL ? [`<button data-up="fleet" ${C.fleet >= ECON.FLEET_MAX || m < fleetCost() ? 'disabled' : ''}><span>🚐</span><b>Fleet: ${C.fleet}/${ECON.FLEET_MAX} jeep</b><small>${C.fleet >= ECON.FLEET_MAX ? T('✓ Full fleet', '✓ Puno na ang fleet') : T(`Add a jeepney + driver: ₱${ECON.SECOND_JEEP_NET} more after every shift. `, `Magdagdag ng jeep + drayber: dagdag ₱${ECON.SECOND_JEEP_NET} bawat biyahe. `) + peso(fleetCost())}</small></button>`] : []),
       ...UPGRADES.filter(u => !(FULL && u.id === 'second')).map(u => {
         const own = C.owned[u.id] && !u.repeat;
@@ -362,7 +362,7 @@ window.CAREER = api => {
   });
   $('#g-routes').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const k = +b.dataset.route, R = W.ROUTES[k];
-    if (!C.routes[k]) { if (api.money() < R.cost) { toast(T(`Kulang ang pera: the ${R.name} prangkisa costs ${peso(R.cost)}.`, `Kulang ang pera: ${peso(R.cost)} ang prangkisa ng ${R.name}.`), 'bad'); return; } api.earn(-R.cost); C.routes[k] = true; sfx.kaching(); }
+    if (!C.routes[k]) { if (api.money() < R.cost) { toast(T(`Not enough money: the ${R.name} franchise costs ${peso(R.cost)}.`, `Kulang ang pera: ${peso(R.cost)} ang prangkisa ng ${R.name}.`), 'bad'); return; } api.earn(-R.cost); C.routes[k] = true; sfx.kaching(); }
     C.route = k; save(); applyLooks(); renderGarage();
   });
   $('#g-modes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !b.dataset.mode) return; C.mode = b.dataset.mode; save(); renderGarage(); });
@@ -430,7 +430,7 @@ window.CAREER = api => {
   // New game: two taps (no browser dialog), then everything is erased
   let resetArm = 0;
   $('#g-reset').addEventListener('click', () => {
-    if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('#g-reset').textContent = T('Sigurado? Tap again to erase all progress', 'Sigurado? Pindutin ulit para burahin lahat'); setTimeout(() => { $('#g-reset').textContent = T('🔄 New game', '🔄 Bagong laro'); }, 4000); return; }
+    if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('#g-reset').textContent = T('Sure? Tap again to erase all progress', 'Sigurado? Pindutin ulit para burahin lahat'); setTimeout(() => { $('#g-reset').textContent = T('🔄 New game', '🔄 Bagong laro'); }, 4000); return; }
     try { localStorage.removeItem(KEY); localStorage.removeItem(api.saveKey); } catch (e) { /* private mode */ }
     location.reload();
   });

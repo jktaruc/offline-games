@@ -349,7 +349,7 @@ window.NPC = api => {
       scene.remove(w.mesh); pax.S.waiting.splice(pax.S.waiting.indexOf(w), 1); took++;
     }
     stolen.n += took;
-    if (took && near < 160) toast(T(`😤 <b>Naunahan ka!</b> A rival jeepney took ${took} passenger${took > 1 ? 's' : ''}${zone.landmark ? ` at the ${zone.landmark}` : ''}. Race them to the next stop!`, `😤 <b>Naunahan ka!</b> Kinuha ng kalabang jeep ang ${took} pasahero${zone.landmark ? ` sa ${zone.landmark}` : ''}. Unahan mo sila sa susunod na hintuan!`), 'bad');
+    if (took && near < 160) toast(T(`😤 <b>Beaten to it!</b> A rival jeepney took ${took} passenger${took > 1 ? 's' : ''}${zone.landmark ? ` at the ${LM(zone.landmark)}` : ''}. Race them to the next stop!`, `😤 <b>Naunahan ka!</b> Kinuha ng kalabang jeep ang ${took} pasahero${zone.landmark ? ` sa ${zone.landmark}` : ''}. Unahan mo sila sa susunod na hintuan!`), 'bad');
     if (loyal) toast(T(`✨ ${loyal} ${loyal > 1 ? 'people' : 'person'} let the rival go: they're waiting for <b>your</b> jeepney!`, `✨ ${loyal} ang hindi sumakay sa kalaban: <b>ikaw</b> ang hinihintay nila!`), 'good');
     return took;
   }

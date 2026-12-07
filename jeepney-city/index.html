@@ -19,12 +19,12 @@
   <div id="garage" class="screen">
     <div class="panel wide">
       <h1>Jeepney <span>City</span></h1>
-      <p class="tag">Drive your route from 5 AM to 9 PM. Pick up passengers at the loading zones, give the right sukli, pay the boundary, keep the rest.</p>
+      <p class="tag">Drive your route from 5 AM to 9 PM. Pick up passengers at the loading zones, give the right change, pay the boundary, keep the rest.</p>
       <div class="g-top"><b id="g-day">Day 1</b><span><span id="g-sav-l">Savings</span> <b id="g-money">₱0</b></span><button id="g-lang" class="small" aria-label="Language">🌐 Filipino</button></div>
       <p id="g-boundary" class="muted"></p>
-      <p class="appeal">Ganda ng jeep: <b id="g-appeal"></b></p>
+      <p class="appeal">Jeep style: <b id="g-appeal"></b></p>
       <p id="g-event" class="g-event"></p>
-      <p id="g-thanks" class="g-thanks" hidden>⭐ Salamat po for buying the full version! You keep this game going.</p>
+      <p id="g-thanks" class="g-thanks" hidden>⭐ Thank you for buying the full version! You keep this game going.</p>
       <h3 id="h-shift">Shift</h3>
       <div id="g-modes" class="g-routes"></div>
       <h3 id="h-route">Route</h3>
@@ -43,9 +43,9 @@
       <div id="g-ach" class="g-ach"></div>
       <p id="g-full" class="g-full">🔒 <b>Full version</b> ($5 download on itch): the <b>Probinsya</b> expansion (a 2.7 km highway route through rice fields to the beach and a barangay terminal, fares ×1.8), Terminal Express route, night shift, sandbox mode, 6 jeep designs, a fleet of up to 5 jeepneys, photo mode, 3 save slots and save backups.</p>
       <p id="g-backup" class="g-backup" hidden><span id="g-backup-t">💾 Saves by itself in this browser.</span> <button id="g-slots" class="small">Save slots</button></p>
-      <button id="start" class="primary">Arangkada!</button>
+      <button id="start" class="primary">Start driving!</button>
       <button id="g-reset" class="small reset">🔄 New game</button>
-      <p id="keys-help" class="help keys-only"><kbd>W</kbd>/<kbd>↑</kbd> gas · <kbd>S</kbd>/<kbd>↓</kbd> brake &amp; reverse · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>H</kbd> busina · <kbd>K</kbd> konduktor<br>Sukli: click the coins, or <kbd>1</kbd>–<kbd>5</kbd> then <kbd>Enter</kbd></p>
+      <p id="keys-help" class="help keys-only"><kbd>W</kbd>/<kbd>↑</kbd> gas · <kbd>S</kbd>/<kbd>↓</kbd> brake &amp; reverse · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>H</kbd> horn · <kbd>K</kbd> conductor<br>Change: click the coins, or <kbd>1</kbd>–<kbd>5</kbd> then <kbd>Enter</kbd></p>
     </div>
   </div>
   <div id="photobar" hidden><span id="ph-hint">📷 Drag to look around</span><button id="ph-out" aria-label="Zoom out">−</button><button id="ph-in" aria-label="Zoom in">+</button><button id="ph-save" class="go">💾 Save photo</button><button id="ph-close">✕ Close</button></div>
@@ -53,15 +53,15 @@
     <div class="panel">
       <h2 id="sum-title">Day done!</h2>
       <div class="sum-body"></div>
-      <button id="sum-next" class="primary">Sa garahe</button>
+      <button id="sum-next" class="primary">To the garage</button>
     </div>
   </div>
 
   <div id="hud" hidden>
     <div class="speedo" id="speedo"><b id="speed">0</b><span>km/h</span><div id="lightind" hidden><s></s><s></s><s></s></div></div>
-    <div id="nextturn">↑ Diretso</div>
+    <div id="nextturn">↑ Straight</div>
     <div class="purse"><b id="money">₱0</b><span>🧍 <b id="seats">0/10</b></span></div>
-    <button id="kond" aria-label="Konduktor">👤 Konduktor</button>
+    <button id="kond" aria-label="Conductor">👤 Conductor</button>
     <div id="clock">5:00 AM</div>
     <div id="fuel" title="Diesel"><span>⛽</span><i></i></div>
     <button id="radio" aria-label="Radio">📻</button>
@@ -76,10 +76,10 @@
   <div id="toasts"></div>
   <div id="pausemenu" class="screen" hidden>
     <div class="panel">
-      <h2 id="p-title">⏸ Pahinga muna</h2>
+      <h2 id="p-title">⏸ Paused</h2>
       <p id="p-info" class="muted"></p>
-      <button id="p-resume" class="primary">▶ Tuloy</button>
-      <button id="p-home" class="small">🏠 Uwi na: end the shift now (keep the fares, pay the boundary)</button>
+      <button id="p-resume" class="primary">▶ Resume</button>
+      <button id="p-home" class="small">🏠 Go home: end the shift now (keep the fares, pay the boundary)</button>
       <button id="p-slots" class="small full-only" hidden>💾 Save slots</button>
     </div>
   </div>
@@ -93,17 +93,17 @@
     </div>
   </div>
   <div id="kpanel" hidden>
-    <h3>👤 Konduktor</h3>
-    <p id="k-text">Rides on the back step and gives every passenger the right sukli for you.</p>
-    <p id="k-terms" class="muted">Hire: <b id="k-cost">₱300</b> · Sweldo: <b id="k-wage">₱20 per minute</b> of driving. No money for the sweldo? They quit.</p>
+    <h3 id="k-title">👤 Conductor</h3>
+    <p id="k-text">Rides on the back step and gives every passenger the right change for you.</p>
+    <p id="k-terms" class="muted">Hire: <b id="k-cost">₱300</b> · Wage: <b id="k-wage">₱20 per minute</b> of driving. No money for the wage? They quit.</p>
     <div class="ch-actions"><button id="k-close">Close</button><button id="k-hire" class="go">Hire</button></div>
   </div>
   <div id="change" hidden>
-    <div class="ch-top"><b id="ch-name">Ate</b>: <span id="ch-say">“Bayad po!”</span> <span class="muted"><span id="ch-fare-l">Fare</span> <b id="ch-fare">₱13</b> · <span id="ch-paid-l">paid</span> <b id="ch-paid">₱20</b></span></div>
-    <div class="ch-mid">Sukli: <b id="ch-given">₱0</b></div>
+    <div class="ch-top"><b id="ch-name">Ate</b>: <span id="ch-say">“Here's my fare!”</span> <span class="muted"><span id="ch-fare-l">Fare</span> <b id="ch-fare">₱13</b> · <span id="ch-paid-l">paid</span> <b id="ch-paid">₱20</b></span></div>
+    <div class="ch-mid"><span id="ch-sukli-l">Change:</span> <b id="ch-given">₱0</b></div>
     <div id="ch-need" class="ch-need" hidden></div>
     <div class="ch-coins"><button data-c="1">₱1</button><button data-c="5">₱5</button><button data-c="10">₱10</button><button data-c="20">₱20</button><button data-c="50">₱50</button></div>
-    <div class="ch-actions"><button id="ch-reset">Ulitin</button><button id="ch-give" class="go">Ibigay ✓</button></div>
+    <div class="ch-actions"><button id="ch-reset">Reset</button><button id="ch-give" class="go">Give ✓</button></div>
     <div class="ch-timer"><i id="ch-timer"></i></div>
   </div>
 
@@ -113,8 +113,8 @@
       <button data-key="right" aria-label="Steer right">▶</button>
     </div>
     <div class="pedals">
-      <button id="horn" aria-label="Busina">📯</button>
-      <button data-key="brake" class="brake" aria-label="Brake">PRENO</button>
+      <button id="horn" aria-label="Horn">📯</button>
+      <button id="pad-brake" data-key="brake" class="brake" aria-label="Brake">BRAKE</button>
       <button data-key="gas" class="gas" aria-label="Gas">GAS</button>
     </div>
   </div>

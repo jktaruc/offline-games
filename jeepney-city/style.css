@@ -179,3 +179,4 @@ body.photo #hud, body.photo #toasts, body.photo #goals, body.photo #tut, body.ph
 @media (max-width: 560px), (max-height: 500px) { body.touch #change { zoom: .7; top: auto; bottom: 16px; } }
 @media (max-width: 560px) { body.touch #change { bottom: 225px; } body.touch #toasts { bottom: auto; top: 200px; } }   /* portrait: above the horn */
 @media (max-width: 560px) { body.touch:has(#change:not([hidden])) #goals { display: none; } }   /* portrait: the sukli panel wins the space */
+body:not(.touch):has(#change:not([hidden])) #tut { bottom: 250px; }   /* desktop: tutorial tip moves above the sukli panel */
