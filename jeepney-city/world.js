@@ -1,6 +1,7 @@
 // Jeepney City: the town. A grid of streets (keep right, two lanes) between city blocks.
 // Builds meshes into a THREE.Scene and exposes the layout for driving, collisions and the mini-map.
 window.WORLD = (() => {
+  const camPoles = [];   // thin poles the chase camera must not pass through: { x, z }
   const N = 6;                 // blocks per side
   const BLOCK = 56;            // block size (sidewalk included)
   const ROAD = 14;             // road width: two 7 m lanes
@@ -395,7 +396,7 @@ window.WORLD = (() => {
           if (Math.abs(x) > HALF - 1 || Math.abs(z) > HALF - 1) continue;
           line.push({ x, z, axis });
         }
-        poles.push(...line);
+        poles.push(...line); camPoles.push(...line);
         line.forEach((p, k) => { p.next = line[k + 1]; });
       }
       const poleM = mat(0x8d8a80), poleI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.22, 9, 6), poleM, poles.length);
@@ -675,7 +676,7 @@ window.WORLD = (() => {
     return (near(x) && near(z)) || [PROV.za, PROV.zb].some(zz => Math.abs(x - PROV.xe) < ROAD / 2 + 0.5 && Math.abs(z - zz) < ROAD / 2 + 0.5);
   }
 
-  const api = { PROV, extraRoads, inExtra, N, BLOCK, ROAD, CELL, SIZE, HALF, LANE, roadC, blockC, blocks, inBlock, onRoad, isCrossing, build, mergeStatic, softShadow,
+  const api = { camPoles, PROV, extraRoads, inExtra, N, BLOCK, ROAD, CELL, SIZE, HALF, LANE, roadC, blockC, blocks, inBlock, onRoad, isCrossing, build, mergeStatic, softShadow,
     ROUTES, setRoute, routeNear, routePoint, ahead, rightOf, school, inSchoolZone,
     ONE_WAY, oneWayAt, lights, lightState, lightAt, CYCLE, enforcers };
   // the active route; W.route / W.segs / W.ROUTE_LEN / W.zones always describe it

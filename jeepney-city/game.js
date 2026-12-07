@@ -285,6 +285,15 @@
     const k = snap ? 1 : 1 - Math.exp(-dt * 4);
     camPos.lerp(want, k); camLook.lerp(look, k);
     camera.position.copy(camPos);
+    // a pole between the jeep and the camera: pull the camera in front of it (else half the screen goes black)
+    const vx = camPos.x - P.x, vz = camPos.z - P.z, len2 = vx * vx + vz * vz;
+    let tMin = 1;
+    for (const q of W.camPoles) {
+      const qx = q.x - P.x, qz = q.z - P.z; if (qx * qx + qz * qz > len2 + 4) continue;
+      const t = (qx * vx + qz * vz) / len2; if (t <= 0.15 || t >= 1.05) continue;
+      const ex = qx - vx * t, ez = qz - vz * t; if (ex * ex + ez * ez < 0.8) tMin = Math.min(tMin, t - 1.2 / Math.sqrt(len2));
+    }
+    if (tMin < 1) { tMin = Math.max(0.3, tMin); camera.position.x = P.x + vx * tMin; camera.position.z = P.z + vz * tMin; }
     if (shake) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
     camera.lookAt(camLook);
   }
@@ -598,7 +607,7 @@
   requestAnimationFrame(frame);
 
   // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name sets up a screenshot) ----------
-  window.G = { setPhoto, photo: () => photo, toast, setPause, paused: () => paused, sfx, lite: () => lite, setLite, days, career, P, keys, step, camera, renderer, pax, rules, npc, KOND, hired: () => hired, setHired, hireOrFire, money: () => money, setMoney: v => { money = v; }, start, blocked, START, MAX_V, jeep, placeCamera, render: () => renderer.render(scene, camera), started: () => started };
+  window.G = { placeCamera, setPhoto, photo: () => photo, toast, setPause, paused: () => paused, sfx, lite: () => lite, setLite, days, career, P, keys, step, camera, renderer, pax, rules, npc, KOND, hired: () => hired, setHired, hireOrFire, money: () => money, setMoney: v => { money = v; }, start, blocked, START, MAX_V, jeep, placeCamera, render: () => renderer.render(scene, camera), started: () => started };
   const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
   if (shot && shot !== 'title') {
     start();

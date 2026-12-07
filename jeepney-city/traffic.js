@@ -95,7 +95,7 @@ window.TRAFFIC = api => {
   // traffic lights: a signal box hung over the middle of each intersection; each face shows its approach's colour
   const lamps = [];   // { L, axis, mesh, colour }
   for (const L of W.lights) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 7, 8), M.pole); pole.position.set(L.x + W.ROAD / 2 + 0.8, 3.8, L.z + W.ROAD / 2 + 0.8); scene.add(pole);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 7, 8), M.pole); pole.position.set(L.x + W.ROAD / 2 + 0.8, 3.8, L.z + W.ROAD / 2 + 0.8); scene.add(pole); W.camPoles.push({ x: pole.position.x, z: pole.position.z });
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 10.5), M.pole); arm.position.set(L.x + 3.6, 7.2, L.z + 3.6); arm.rotation.y = Math.PI / 4; scene.add(arm);
     const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 1.1), M.box); box.position.set(L.x, 6.2, L.z); scene.add(box);
     // faces: a driver heading +z looks at the -z face, and so on
