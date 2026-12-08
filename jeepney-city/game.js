@@ -353,16 +353,27 @@
       if (q.low && 1.8 + (camPos.y - 1.8) * t < q.low) continue;   // a hanging box: the sight line passes under it
       const ex = qx - vx * t, ez = qz - vz * t; if (ex * ex + ez * ez < (q.r || 0.9) ** 2) tMin = Math.min(tMin, t - 1.2 / Math.sqrt(len2));
     }
+    // a building between the jeep and the camera (after a turn the camera swings over a block): pull in the same way
+    for (let t = 0.2; t <= 1.0001; t += 0.05) {
+      const b = W.inBlock(P.x + vx * t, P.z + vz * t, -2);   // -2: the building line (3 m back, upper floors overhang 0.8 m)
+      if (b && b.kind !== 'plaza' && b.kind !== 'court') { tMin = Math.min(tMin, t - 1.2 / Math.sqrt(len2)); break; }
+    }
     if (tMin < 1) { tMin = Math.max(0.3, tMin); camera.position.x = P.x + vx * tMin; camera.position.z = P.z + vz * tMin; }
     if (shake) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
     camera.lookAt(camLook); camera.rotateZ(camRoll);
     camClear();
   }
-  // nothing may fill the lens: hide road users within ~2 m of the camera, and a signal box the camera swings up to
+  // distance on the ground from (x, z) to a road user's oriented footprint (0 inside it); a pedestrian is a point
+  function boxDist(o, x, z) {
+    const m = o.mesh, h = m.rotation.y, dx = x - m.position.x, dz = z - m.position.z;
+    const f = Math.abs(dx * Math.sin(h) + dz * Math.cos(h)) - (o.len || 0) / 2, r = Math.abs(dx * Math.cos(h) - dz * Math.sin(h)) - (o.wid || 0) / 2;
+    return Math.hypot(Math.max(0, f), Math.max(0, r));
+  }
+  // nothing may fill the lens: hide a road user whose footprint comes within 1.5 m of the camera (a pedestrian: 2 m), and fade a signal box the camera swings up to
   function camClear() {
     const c = camera.position;
     for (const L of [npc.cars, npc.hw, npc.rivals, npc.peds]) for (const o of L) {
-      const m = o.mesh, near = Math.hypot(m.position.x - c.x, m.position.z - c.z) < 2 + (o.len || 0) / 2;
+      const m = o.mesh, near = boxDist(o, c.x, c.z) < (o.len ? 1.5 : 2);
       if (near && m.visible) { m.visible = false; m.userData.camHid = true; } else if (!near && m.userData.camHid) { m.visible = true; m.userData.camHid = false; }
     }
     rules.camHide(c.x, c.z);
@@ -693,7 +704,7 @@
   career.setDays(days);
   const start = () => { if (!started) career.startShift(); };
   // phone layout: on-screen pedals only on touch devices
-  if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+  if (matchMedia('(pointer: coarse)').matches || /[?&]touch\b/.test(location.search)) document.body.classList.add('touch');   // ?touch: phone layout on a desktop (screenshots)
 
   // ---------- HUD + mini-map ----------
   const map = $('#map'), mg = map.getContext('2d');
@@ -755,6 +766,7 @@
     gr.addColorStop(0, 'rgba(90,90,90,0.55)'); gr.addColorStop(1, 'rgba(90,90,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), transparent: true, depthWrite: false });
   const PUFFS = Array.from({ length: 24 }, () => { const s = new THREE.Sprite(puffMat.clone()); s.visible = false; scene.add(s); return { s, life: 0 }; });
   let puffT = 0, lastGas = false;
+  const puffLight = () => 0.22 + 0.78 * Math.min(1, hemi.intensity / 2.2);   // sprites are unlit: darken the smoke with the daylight, else it glows pale at night
   function puffs(dt, gas) {
     puffT -= dt;
     if (gas && !lastGas && P.v < 8 && !camMode) for (let k = 0, n = lite ? 2 : 5; k < n; k++) {   // stamping on the gas: a dark burst
@@ -767,7 +779,9 @@
       const p = PUFFS.find(q => q.life <= 0);
       if (p) { const at = local(0.8, 0.45, -3.6); p.s.position.copy(at); p.life = 1; p.s.visible = true; p.s.material.opacity = gas ? 0.9 : 0.5; }
     }
+    const lit = puffLight();
     for (const p of PUFFS) if (p.life > 0) {
+      p.s.material.color.setScalar(lit);
       p.life -= dt * 0.9; p.s.position.y += dt * 0.6; p.s.scale.setScalar(0.4 + (1 - p.life) * 1.6); p.s.material.opacity *= 0.985;
       if (p.life <= 0) p.s.visible = false;
     }
@@ -813,7 +827,7 @@
 
   // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name sets up a screenshot) ----------
   window.G = { placeCamera, setPhoto, photo: () => photo, toast, setPause, paused: () => paused, sfx, lite: () => lite, setLite, days, career, P, keys, step, camera, renderer, pax, rules, npc, KOND, hired: () => hired, setHired, hireOrFire, money: () => money, setMoney: v => { money = v; }, start, blocked, START, MAX_V, jeep, crash, keepAmounts, render: () => renderer.render(scene, camera), started: () => started,
-    earn, hud, moneyShown: () => shownMoney, brakeLit: brakeL.lit, skidCount, SKID_MAX, clearToasts, toastCount: () => toastQ.length + (toastOn ? 1 : 0), CAM_SIDE };
+    earn, hud, moneyShown: () => shownMoney, brakeLit: brakeL.lit, skidCount, SKID_MAX, clearToasts, toastCount: () => toastQ.length + (toastOn ? 1 : 0), CAM_SIDE, boxDist, PUFFS, puffLight };
   const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
   if (shot && shot !== 'title') {
     start();

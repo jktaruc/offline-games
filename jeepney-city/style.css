@@ -140,11 +140,13 @@ body.night .speedo, body.night .purse { box-shadow: 0 0 0 2px #ffd40055; }
 #tut button { float: right; border: 0; border-radius: 8px; background: #fff3; color: #fff; font: 700 12px var(--round); padding: 4px 8px; }
 body.touch #tut { bottom: auto; top: 186px; }
 body.touch #goals { top: auto; bottom: 150px; }
+@media (max-height: 450px) { body.touch #tut { top: 84px; left: 232px; right: 140px; width: auto; transform: none; font-size: 13px; padding: 8px 12px; } }   /* phone landscape: up between the goals column and the mini-map, clear of the jeep */
 .g-event { margin: 4px 0; padding: 6px 10px; background: #fff3cd; border-radius: 8px; font-size: 13px; }
 .g-ach { display: flex; flex-wrap: wrap; gap: 4px; }
 .ach { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #0001; color: #a08f7c; filter: grayscale(1); }
 .ach.got { background: #ffe082; color: #4e342e; filter: none; font-weight: 800; }
 .goals-sum { text-align: center; font-size: 22px; margin-bottom: 6px; } .goals-sum ul { list-style: none; padding: 0; margin: 4px 0; font-size: 13px; text-align: left; }
+.goals-sum li.skip { color: #a08f7c; }   /* short shift: goals not judged, so greyed with a dash (not failed) */
 #cam { position: fixed; top: 108px; left: 12px; z-index: 5; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #0005; font-size: 18px; }
 #cam.on { background: #ffd400; }
 #fpsbox { position: fixed; bottom: 6px; left: 50%; transform: translateX(-50%); z-index: 9; background: #000a; color: #0f0; font: 700 12px monospace; padding: 2px 8px; border-radius: 6px; }

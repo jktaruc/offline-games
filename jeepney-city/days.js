@@ -173,7 +173,7 @@ window.DAYS = api => {
     const bonus = stars * 50; if (bonus) earn(bonus);
     D.ending = true; checkAch(); D.ending = false;   // achievements show on the summary, not mid-drive
     const ach = (D.newAch || []).map(a => `<div class="ach-new">🏆 ${a.icon} <b>${a.name}</b>: ${a.desc}</div>`).join(''); D.newAch = [];
-    const html = ach + `<div class="goals-sum">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}<ul>${D.goals.map(g => `<li>${g.done ? '✓' : '✗'} ${g.def.text(g.n)}</li>`).join('')}</ul></div>`
+    const html = ach + `<div class="goals-sum">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}<ul>${D.goals.map(g => short ? `<li class="skip">– ${g.def.text(g.n)}</li>` : `<li>${g.done ? '✓' : '✗'} ${g.def.text(g.n)}</li>`).join('')}</ul></div>`
       + (short ? `<p class="muted">${T('Short shift (under 80% of the day, or fewer than 5 passengers): no goal bonus.', 'Maikling biyahe (kulang sa 80% ng araw, o wala pang 5 pasahero): walang bonus sa goal.')}</p>` : '')
       + (bonus ? `<div><span>${T('Goal bonus', 'Bonus sa goal')}</span><b>${'₱' + bonus}</b></div>` : '');
     return { html, bonus };

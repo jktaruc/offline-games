@@ -107,7 +107,7 @@ window.TRAFFIC = api => {
       ['red', 'yellow', 'green'].forEach((colour, k) => {
         const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), M.off);
         lamp.position.set(L.x + fx * 0.56, 7.0 - k * 0.8, L.z + fz * 0.56); lamp.rotation.y = Math.atan2(fx, fz); realScene.add(lamp);
-        lamps.push({ L, axis, mesh: lamp, colour }); boxes[boxes.length - 1].lamps.push(lamp);
+        lamps.push({ L, axis, mesh: lamp, colour, box: boxes[boxes.length - 1] }); boxes[boxes.length - 1].lamps.push(lamp);
       });
     }
     // stop lines on the four approaches (curb-lane side)
@@ -130,16 +130,30 @@ window.TRAFFIC = api => {
 
   W.mergeStatic(scene, realScene);
   const boxIM = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 2.6, 1.1), M.box, Math.max(1, boxes.length)), m4 = new THREE.Matrix4(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
-  boxes.forEach((b, i) => { b.i = i; b.hid = false; boxIM.setMatrixAt(i, m4.makeTranslation(b.L.x, 6.2, b.L.z)); });
+  boxes.forEach((b, i) => { b.i = i; b.hid = false; b.op = 1; boxIM.setMatrixAt(i, m4.makeTranslation(b.L.x, 6.2, b.L.z)); });
   boxIM.count = boxes.length; realScene.add(boxIM);
-  // the camera turning through an intersection can swing right up to the box: hide it (and its lamps) while it is that close
+  // the camera turning through an intersection can come close to a box: fade it (and its lamps) out from FADE_FAR to FADE_NEAR metres,
+  // so it never fills the lens and never pops. The faded box is a separate transparent copy (instances share one opaque material).
+  const FADE_FAR = 7, FADE_NEAR = 4;
+  const fadeMat = M.box.clone(); fadeMat.transparent = true; fadeMat.depthWrite = false;
+  const fadeBox = new THREE.Mesh(boxIM.geometry, fadeMat); fadeBox.visible = false; realScene.add(fadeBox);
+  const FM = { off: M.off.clone() }; for (const c of ['red', 'yellow', 'green']) FM[c] = M.on[c].clone();
+  for (const k in FM) { FM[k].transparent = true; FM[k].depthWrite = false; }
+  const lampMat = l => { const on = W.lightState(l.L, R.t, l.axis) === l.colour, f = l.box.op < 1; return on ? (f ? FM[l.colour] : M.on[l.colour]) : (f ? FM.off : M.off); };
   function camHide(cx, cz) {
-    let dirty = false;
+    let dirty = false, fading = null;
     for (const b of boxes) {
-      const near = Math.hypot(cx - b.L.x, cz - b.L.z) < 3;
-      if (near === b.hid) continue;
-      b.hid = near; dirty = true; boxIM.setMatrixAt(b.i, near ? HIDE : m4.makeTranslation(b.L.x, 6.2, b.L.z)); for (const l of b.lamps) l.visible = !near;
+      const d = Math.hypot(cx - b.L.x, cz - b.L.z), u = Math.min(1, Math.max(0, (d - FADE_NEAR) / (FADE_FAR - FADE_NEAR)));
+      let op = u * u * (3 - 2 * u);   // smoothstep: no visible edge where the fade starts or ends
+      if (op > 0 && op < 1) { if (fading && fading.op <= op) op = 0; else { if (fading) { fading.op = 0; } fading = b; } }   // shortcut: only one box fades at a time (lights are a block apart)
+      b.op = op;
+      const hideInst = op < 1;
+      if (hideInst !== b.hid2) { b.hid2 = hideInst; dirty = true; boxIM.setMatrixAt(b.i, hideInst ? HIDE : m4.makeTranslation(b.L.x, 6.2, b.L.z)); }
     }
+    for (const b of boxes) { b.hid = b.op === 0; for (const l of b.lamps) l.visible = !b.hid; }
+    fadeBox.visible = !!fading;
+    if (fading) { fadeBox.position.set(fading.L.x, 6.2, fading.L.z); fadeMat.opacity = fading.op; for (const k in FM) FM[k].opacity = fading.op; }
+    for (const l of lamps) if (l.box.op < 1 || l.mesh.material.transparent) l.mesh.material = lampMat(l);
     if (dirty) boxIM.instanceMatrix.needsUpdate = true;
   }
 
@@ -178,7 +192,7 @@ window.TRAFFIC = api => {
     if (R.offRoute && !R.offWarned && R.t > 2 && P.v >= 0) { R.offWarned = true; toast(T('🗺️ <b>Off route!</b> Follow the yellow line on the map: no passengers off your route.', '🗺️ <b>Wala sa ruta!</b> Sundan ang dilaw na linya sa mapa: walang pasahero sa labas ng ruta mo.'), 'bad'); }
     if (!R.offRoute) R.offWarned = false;
     // lamps + enforcer arm (waves you down after catching you)
-    for (const l of lamps) l.mesh.material = W.lightState(l.L, R.t, l.axis) === l.colour ? M.on[l.colour] : M.off;
+    for (const l of lamps) l.mesh.material = lampMat(l);
     hud(L || lightAhead(), onRoute ? near : null);
   }
   // the next light within 45 m ahead of you (for the HUD)
@@ -209,5 +223,5 @@ window.TRAFFIC = api => {
     g.fillStyle = '#ff7a00'; for (const e of W.enforcers) { g.beginPath(); g.arc(c + e.x * s, c + e.z * s, 2.5, 0, 7); g.fill(); }
   }
 
-  return { R, update, drawMap, FINES, lightAhead, showRoute, book, camHide, boxes };
+  return { R, update, drawMap, FINES, lightAhead, showRoute, book, camHide, boxes, fadeBox, FADE_FAR, FADE_NEAR };
 };
