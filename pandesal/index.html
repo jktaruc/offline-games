@@ -21,9 +21,25 @@
       <p class="tag">It's 5 AM. Hang warm pandesal on the gates before the sun comes up.</p>
       <p class="row"><b id="t-day">Day 1</b> · <span id="t-sav-l">Savings</span> <b id="t-money">₱300</b></p>
       <button id="start" class="primary">Let's ride!</button>
-      <button id="gentle" class="toggle" aria-pressed="false">🐢 <span id="gentle-l">Gentle mode: no clock, an arrow shows the way</span></button>
+      <button id="gentle" class="toggle" aria-pressed="false">🐢 <span id="gentle-l">Gentle mode: the clock stops at 5:45, bread stays warm, an arrow shows the way</span></button>
+      <button class="mute toggle" aria-pressed="false">🔊 <span class="mute-l">Sound on</span></button>
       <p class="help keys-only"><kbd>W</kbd>/<kbd>↑</kbd> pedal · <kbd>S</kbd>/<kbd>↓</kbd> brake · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>P</kbd> pause<br><kbd>Space</kbd> call “Pandesaaal!” · Ride slowly past a gate with a sign and the bags hang by themselves.</p>
       <p class="help touch-only">Left thumb: push up to pedal, left/right to steer, pull back or let go to brake. 🔔 calls “Pandesaaal!”. Slow down at a gate with a sign and the bags hang by themselves.</p>
+    </div>
+  </div>
+
+  <div id="load" class="screen" hidden>
+    <div class="panel">
+      <h2 id="load-title">🥖 At the panaderya</h2>
+      <p id="load-info" class="tag"></p>
+      <div class="stepper">
+        <button id="load-minus" aria-label="One bag less">−</button>
+        <div><b id="load-n">10</b><small id="load-bags-l">bags</small></div>
+        <button id="load-plus" aria-label="One bag more">+</button>
+      </div>
+      <p id="load-cost" class="row"></p>
+      <p id="load-hint" class="help"></p>
+      <button id="load-go" class="primary">Load and ride!</button>
     </div>
   </div>
 
@@ -31,6 +47,7 @@
     <div class="panel">
       <h2 id="sum-title">Day 1 done!</h2>
       <table id="sum-body"></table>
+      <div id="shop"><h3 id="shop-title">🛒 Shop</h3><p id="shop-sav"></p><div id="shop-items"></div></div>
       <button id="sum-next" class="primary">Next day</button>
     </div>
   </div>
@@ -39,6 +56,8 @@
     <div class="panel">
       <h2 id="p-title">⏸ Paused</h2>
       <button id="p-resume" class="primary">▶ Resume</button>
+      <button class="mute toggle" aria-pressed="false">🔊 <span class="mute-l">Sound on</span></button>
+      <button id="p-quit" class="toggle">↩ <span id="p-quit-l">Back to title (restarts the day)</span></button>
     </div>
   </div>
 
@@ -51,6 +70,7 @@
   </div>
   <div id="joy" hidden><i></i></div>
   <div id="toasts"></div>
+  <div id="floats"></div>
 
   <script src="lang.js"></script>
   <script src="lib/three.min.js"></script>

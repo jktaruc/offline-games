@@ -6,7 +6,11 @@ window.CAREER = (() => {
     DAY_S: 132, LATE_S: 22,         // 5:00→6:00 in 132 s (2.2 s a minute); riding on to 6:10 is allowed (cold prices)
     TIP_BEFORE_S: 110,              // 5:50
     GENTLE_STOP_S: 99,              // gentle mode: the clock stops at 5:45, so nothing goes cold
-    BASKET: 14,
+    BASKET: 14, BIG_BASKET: 24,     // bags you can load
+    CALL_R: 12, BELL_R: 25,         // call radius, and with the bell
+    // shop. The bell was ₱250 in the plan, but ₱300 start money already covered it on day 0; at ₱500 a careful
+    // player affords it after day 2 (target 4), the basket by day 4 and Purok 2 by day 6-7
+    SHOP: { bell: 500, basket: 400, purok2: 600 },
   };
   const KEY = 'pandesal-v1';
 
@@ -42,11 +46,22 @@ window.CAREER = (() => {
     return { pay: bags * ECON.WARM + tip, warm: true, tip };
   }
 
+  // ---------- shop ----------
+  const cap = () => (C.owned.basket ? ECON.BIG_BASKET : ECON.BASKET);
+  // buy an upgrade: 'ok', 'owned' or 'poor' (savings below the price: refused, nothing changes)
+  function buy(k) {
+    if (!(k in ECON.SHOP)) return 'bad';
+    if (C.owned[k]) return 'owned';
+    if (C.money < ECON.SHOP[k]) return 'poor';
+    C.money -= ECON.SHOP[k]; C.owned[k] = true; save();
+    return 'ok';
+  }
+
   // ---------- the day ----------
   const D = { on: false, t: 0 };
-  function startDay(orders, wavers = []) {
-    // loading is automatic (until slice 3): the day's order bags plus one spare bag for each waver
-    const loaded = orders.reduce((a, o) => a + o.bags, 0) + wavers.length;
+  // the player chose how many bags to load (0..basket); each costs BAG_COST
+  function startDay(orders, load) {
+    const loaded = Math.max(0, Math.min(cap(), Math.round(load)));
     Object.assign(D, { on: true, t: 0, loaded, cost: loaded * ECON.BAG_COST, startMoney: C.money, warmBags: 0, coldBags: 0, warmPay: 0, coldPay: 0, tips: 0,
       waverBags: 0, waverPay: 0, sunrise: false, warned: false, gentle: C.gentle });
     C.money -= D.cost;
@@ -63,6 +78,8 @@ window.CAREER = (() => {
     D.waverBags++; D.waverPay += w.pay; C.money += w.pay;
     return { pay: w.pay, warm };
   }
+  // back to the title mid-day: the day restarts, so the morning's money comes back
+  function abortDay() { if (D.on) { C.money = D.startMoney; D.on = false; } }
   // ends the day: the summary numbers, then day+1 and save
   function endDay(left) {
     D.on = false;
@@ -75,5 +92,5 @@ window.CAREER = (() => {
     return S;
   }
 
-  return { ECON, KEY, C: () => C, setC: c => { C = clean(c); }, clean, load, save, hour, clockText, sky, SKY, pay, D, startDay, hung, sold, endDay };
+  return { ECON, KEY, C: () => C, setC: c => { C = clean(c); }, clean, load, save, hour, clockText, sky, SKY, pay, D, startDay, abortDay, hung, sold, endDay, cap, buy };
 })();

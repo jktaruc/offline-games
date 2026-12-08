@@ -7,6 +7,7 @@ window.WORLD = (() => {
   const CELL = BLOCK + ROAD;
   const SIZE = N * CELL + ROAD;          // 114 m edge road to edge road
   const HALF = SIZE / 2;
+  const ZMAX = HALF + CELL;              // Purok 2 (shop): one more row of blocks to the south, z up to 93 m
   const ESK = 2.5;             // eskinita width (bikes only)
   const roadC = i => -HALF + ROAD / 2 + i * CELL;            // centre line of road i (0..N)
   const blockC = i => -HALF + ROAD + BLOCK / 2 + i * CELL;   // centre of block i (0..N-1)
@@ -18,6 +19,8 @@ window.WORLD = (() => {
   const SPECIAL = { '1,1': 'panaderya', '2,2': 'court' };
   const blocks = [];
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) blocks.push({ i, j, x: blockC(i), z: blockC(j), kind: SPECIAL[`${i},${j}`] || 'houses' });
+  // Purok 2 blocks go last so the house ids of the first purok never change
+  for (let i = 0; i < N; i++) blocks.push({ i, j: N, x: blockC(i), z: blockC(N), kind: 'houses', p2: true });
   // eskinita: east-west footpaths through the middle of the top and bottom middle blocks
   const eskinita = [blocks.find(b => b.i === 1 && b.j === 0), blocks.find(b => b.i === 1 && b.j === 2)]
     .map(b => ({ x0: b.x - BLOCK / 2, x1: b.x + BLOCK / 2, z0: b.z - ESK / 2, z1: b.z + ESK / 2 }));
@@ -29,7 +32,9 @@ window.WORLD = (() => {
     for (const b of blocks) if (Math.abs(x - b.x) < h && Math.abs(z - b.z) < h) return inEsk(x, z, pad) ? null : b;
     return null;
   };
-  const onRoad = (x, z) => Math.abs(x) < HALF && Math.abs(z) < HALF && !inBlock(x, z);
+  // inside the rideable barangay; Purok 2 counts only once it is bought (api.p2open)
+  const inside = (x, z, r = 0) => Math.abs(x) < HALF - r && z > -HALF + r && z < (api.p2open ? ZMAX : HALF) - r;
+  const onRoad = (x, z) => inside(x, z) && !inBlock(x, z);
 
   // ---------- houses: 3 per north/south face of each house block, gates 7 m apart on the block edge ----------
   const LOTS = [-7, 0, 7];
@@ -40,7 +45,7 @@ window.WORLD = (() => {
       if (b.kind === 'panaderya' && s === 1) continue;   // the panaderya fills the south face
       for (const dx of LOTS) {
         const x = b.x + dx, edge = b.z + s * BLOCK / 2;
-        houses.push({ id: houses.length, x, z: edge - s * 4.6, face: s === 1 ? 0 : Math.PI, s, gate: { x, z: edge } });
+        houses.push({ id: houses.length, x, z: edge - s * 4.6, face: s === 1 ? 0 : Math.PI, s, gate: { x, z: edge }, p2: !!b.p2 });
       }
     }
   }
@@ -111,7 +116,7 @@ window.WORLD = (() => {
 
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(SIZE * 4, SIZE * 4), mat(0xffffff, { map: grassT(SIZE * 4 / 10) }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; scene.add(ground);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE), M.road); road.rotation.x = -Math.PI / 2; scene.add(road);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE + CELL), M.road); road.rotation.x = -Math.PI / 2; road.position.z = CELL / 2; scene.add(road);
 
     // block slabs (a raised curb), split around an eskinita
     for (const b of blocks) {
@@ -190,10 +195,11 @@ window.WORLD = (() => {
     };
     for (const hs of houses) makeHouse(hs.x, hs.z, hs.face);
     // the next street over: a row of houses (no orders) on the far side of each edge road, so no road faces open grass
+    // (the south row sits beyond Purok 2; the west and east rows run its full length)
     for (const [ax, sg, face] of [['z', -1, 0], ['z', 1, Math.PI], ['x', -1, Math.PI / 2], ['x', 1, -Math.PI / 2]]) {
-      const c = sg * (HALF + 4.6);
-      part(unit, M.walk, ax === 'x' ? sg * (HALF + 6) : 0, 0.08, ax === 'z' ? sg * (HALF + 6) : 0, ax === 'x' ? 12 : SIZE + 24, 0.16, ax === 'z' ? 12 : SIZE + 24);
-      for (let t = -HALF + 8; t <= HALF - 8; t += 7) makeHouse(ax === 'x' ? c : t, ax === 'z' ? c : t, face);
+      const edge = ax === 'z' && sg > 0 ? ZMAX : HALF, c = sg * (edge + 4.6), zm = (ZMAX - HALF) / 2, len = ax === 'x' ? ZMAX + HALF : SIZE;
+      part(unit, M.walk, ax === 'x' ? sg * (HALF + 6) : 0, 0.08, ax === 'z' ? sg * (edge + 6) : zm, ax === 'x' ? 12 : len + 24, 0.16, ax === 'z' ? 12 : len + 24);
+      for (let t = -len / 2 + 8; t <= len / 2 - 8; t += 7) makeHouse(ax === 'x' ? c : t, ax === 'z' ? c : t + (ax === 'x' ? zm : 0), face);
     }
 
     // ---------- the panaderya: lit front, sign, a steaming tray of pandesal ----------
@@ -235,9 +241,9 @@ window.WORLD = (() => {
       const poles = [];
       for (let i = 0; i <= N; i++) for (const axis of ['x', 'z']) {
         const c = roadC(i) + ROAD / 2 + 0.5, line = [];
-        for (let t = -HALF + 12; t < HALF - 6; t += 18) {
+        for (let t = -HALF + 12; t < (axis === 'z' ? ZMAX : HALF) - 6; t += 18) {
           const x = axis === 'z' ? c : t, z = axis === 'z' ? t : c;
-          if (Math.abs(x) > HALF - 1 || Math.abs(z) > HALF - 1) continue;
+          if (Math.abs(x) > HALF - 1 || z < -HALF + 1 || z > ZMAX - 1) continue;
           if (!inBlock(x, z)) continue;   // only on the sidewalk, never in the road or an eskinita mouth
           if (houses.some(hs => Math.hypot(hs.gate.x - x, hs.gate.z - z) < 1.6)) continue;   // keep gates clear
           line.push({ x, z, axis });
@@ -276,9 +282,24 @@ window.WORLD = (() => {
       const sh = softShadow(3, 3, true); sh.position.set(x + 0.4, 0.2, z + 0.3); scene.add(sh);
     };
     for (const b of blocks) if (b.kind === 'houses') for (const dx of [-10, 10]) if (!inEsk(b.x + dx, b.z, -2)) tree(b.x + dx, b.z, rnd() < 0.5);
-    for (let k = 0; k < 60; k++) { const a = rnd(0, Math.PI * 2), r = HALF + rnd(15, 45); tree(Math.cos(a) * r, Math.sin(a) * r, rnd() < 0.5); }
+    for (let k = 0; k < 60; k++) { const a = rnd(0, Math.PI * 2), r = HALF + rnd(15, 45), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (Math.abs(x) < HALF + 12 && z > -HALF - 12 && z < ZMAX + 12) continue; tree(x, z, rnd() < 0.5); }
     mergeStatic(scene, realScene);
+
+    // ---------- the Purok 2 barricade: sawhorses across each road into the new row, until it is bought ----------
+    const bar = new THREE.Group(), stripe = canvasTex(128, 32, g => { for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#fff' : '#d23f2a'; g.beginPath(); g.moveTo(k * 16, 0); g.lineTo(k * 16 + 16, 0); g.lineTo(k * 16, 32); g.lineTo(k * 16 - 16, 32); g.fill(); } });
+    const signT = canvasTex(256, 96, g => { g.fillStyle = '#fff8ec'; g.beginPath(); g.roundRect(4, 4, 248, 88, 16); g.fill(); g.lineWidth = 6; g.strokeStyle = '#34306e'; g.stroke();
+      g.fillStyle = '#34306e'; g.font = '900 38px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🔒 PUROK 2', 128, 50); });
+    const stripeM = new THREE.MeshLambertMaterial({ map: stripe }), signM = new THREE.MeshLambertMaterial({ map: signT, emissive: 0x332a20, side: THREE.DoubleSide });
+    for (let i = 0; i <= N; i++) {
+      const x = roadC(i), z = HALF + 0.4;
+      const plank = new THREE.Mesh(unit, stripeM); plank.scale.set(ROAD - 0.6, 0.35, 0.12); plank.position.set(x, 0.9, z); bar.add(plank);
+      for (const s of [-1, 1]) { const leg = new THREE.Mesh(unit, M.wood); leg.scale.set(0.12, 1.1, 0.5); leg.position.set(x + s * (ROAD / 2 - 0.6), 0.55, z); bar.add(leg); }
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.72), signM); sign.position.set(x, 1.65, z - 0.05); sign.rotation.y = Math.PI; bar.add(sign);
+    }
+    realScene.add(bar); api.barrier = bar; setPurok2(api.p2open);
   }
+  function setPurok2(on) { api.p2open = !!on; if (api.barrier) api.barrier.visible = !on; }
 
   // 0 = full daylight, 1 = dark: windows, lamps and the panaderya glow while it is dark
   function setDark(k) {
@@ -289,7 +310,7 @@ window.WORLD = (() => {
     GLOW.shop.emissiveIntensity = 0.25 + 0.6 * k;
   }
 
-  const api = { N, BLOCK, ROAD, CELL, SIZE, HALF, ESK, roadC, blockC, blocks, eskinita, inEsk, inBlock, onRoad, houses, panaderya, START, HOME, HOME_R, STORE,
+  const api = { N, BLOCK, ROAD, CELL, SIZE, HALF, ZMAX, ESK, roadC, blockC, blocks, eskinita, inEsk, inBlock, inside, onRoad, houses, setPurok2, p2open: false, panaderya, START, HOME, HOME_R, STORE,
     build, mergeStatic, softShadow, setDark, GLOW };
   return api;
 })();
