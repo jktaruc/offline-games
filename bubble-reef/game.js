@@ -18,8 +18,13 @@
   const FINGER_OF = { ' ': 8 }; FINGERS.forEach((f, i) => [...f.keys].forEach(k => FINGER_OF[k] = i));
   const ROWS = ['qwertyuiop', 'asdfghjkl;', 'zxcvbnm'];
   const HOME = 'asdfjkl;';
-  const STEPS = [['f', 'j'], ['d', 'k'], ['s', 'l'], ['a'], ['g', 'h']];   // stage 1, introduced a step per round
-  const ROUND_LEN = 20, FRIEND_EVERY = 4;
+  // reef map stages: each round with ≥ 50% first try adds the next step of letters
+  const STAGES = [null,
+    { name: 'Home row', steps: [['f', 'j'], ['d', 'k'], ['s', 'l'], ['a'], ['g', 'h']] },
+    { name: 'Top row', steps: [['e', 'i'], ['r', 'u'], ['t', 'o'], ['w', 'y'], ['q', 'p']] },
+    { name: 'Bottom row', steps: [['c', 'n'], ['m', 'v'], ['b', 'x'], ['z']] }];
+  const LAST = STAGES.length - 1, STEPS = STAGES[1].steps;
+  const ROUND_LEN = 20, FRIEND_EVERY = 4, GOLD_AT = 13, UNLOCK_ROUNDS = 3, NEW_SHARE = .6;   // GOLD_AT: bubble 14 is golden, the mid-round surprise
   const mix = (hex, w) => { const n = parseInt(hex.slice(1), 16); return `rgb(${[16, 8, 0].map(s => Math.round(((n >> s) & 255) * (1 - w) + 255 * w)).join(',')})`; };
 
   // ---- save ----
@@ -36,17 +41,21 @@
 
   // ---- voice ----
   const said = [];
-  function say(text) {
-    if (!S.voice) return;
+  let synth = QA || SHOT ? null : window.speechSynthesis, prioUntil = 0;   // QA swaps in a fake synth
+  function hush() { prioUntil = 0; if (synth) try { synth.cancel(); } catch {} }
+  function say(text, prio = false) {
+    if (!S.voice || S.muted) return;
     said.push(text);   // what was asked for, so QA can check it while real speech stays off
-    if (QA || SHOT || !window.speechSynthesis) return;
+    if (!synth || !window.SpeechSynthesisUtterance) return;
     try {
-      speechSynthesis.cancel();
+      // iOS Safari can drop an utterance spoken right after cancel(): only cancel when something is still talking, and never cut off praise
+      if ((synth.speaking || synth.pending) && performance.now() > prioUntil) synth.cancel();
+      if (prio) prioUntil = performance.now() + 2500;
       const u = new SpeechSynthesisUtterance(text); u.rate = .85; u.pitch = 1.25;
-      const v = speechSynthesis.getVoices().find(v => /en[-_](US|GB|AU)/.test(v.lang) && /Samantha|Karen|Google|Female/i.test(v.name));
+      const v = synth.getVoices().find(v => /en[-_](US|GB|AU)/.test(v.lang) && /Samantha|Karen|Google|Female/i.test(v.name));
       if (v) u.voice = v;
       u.onstart = () => SFX.duck(true); u.onend = u.onerror = () => SFX.duck(false);
-      speechSynthesis.speak(u);
+      synth.speak(u);
     } catch {}
   }
   const sayLetter = ch => say(ch.toUpperCase() + '.');
@@ -106,9 +115,29 @@
       <circle cx="86" cy="48" r="3.8" fill="#2a1840"/><circle cx="87" cy="47" r="1.3" fill="#fff"/><ellipse cx="89" cy="57" rx="3.5" ry="2" fill="#ff8fb8"/><path d="M80 57 Q84 61 88 58" fill="none" stroke="#3b2a4a" stroke-width="2.5" stroke-linecap="round"/>` },
     star: { name: 'Starfish', svg: `<path d="${[...Array(10)].map((_, i) => { const a = Math.PI / 5 * i - Math.PI / 2, d = i % 2 ? 19 : 44; return (i ? 'L' : 'M') + (50 + d * Math.cos(a)).toFixed(1) + ' ' + (54 + d * Math.sin(a)).toFixed(1); }).join(' ')} Z" fill="#ffb4a2" stroke="#3b2a4a" stroke-width="5" stroke-linejoin="round"/>
       <g fill="#ff8a70"><circle cx="50" cy="24" r="2.5"/><circle cx="24" cy="46" r="2.5"/><circle cx="76" cy="46" r="2.5"/><circle cx="34" cy="78" r="2.5"/><circle cx="66" cy="78" r="2.5"/></g>${face(43, 57, 50)}` },
+    puffer: { name: 'Puffer fish', svg: `<g ${O}><path d="${[...Array(12)].map((_, i) => { const a = Math.PI / 6 * i + .26, c = Math.cos(a), s = Math.sin(a); return `M${(48 + 27 * c).toFixed(1)} ${(54 + 27 * s).toFixed(1)} L${(48 + 37 * c).toFixed(1)} ${(54 + 37 * s).toFixed(1)}`; }).join(' ')}" fill="none" stroke-width="5"/>
+      <path d="M74 54 L92 42 Q88 56 92 68 Z" fill="#ffc94d"/><circle cx="48" cy="54" r="29" fill="#ffe08a"/><path d="M26 66 Q48 84 70 66 Q66 80 48 82 Q30 80 26 66 Z" fill="#fff6d1" stroke-width="3"/>
+      <path d="M60 58 Q70 54 68 64 Z" fill="#ffc94d" stroke-width="3"/></g>${face(38, 54, 48, 58)}` },
+    whale: { name: 'Whale', svg: `<g ${O}><path d="M76 50 Q80 36 94 28 Q92 42 84 50 Q94 52 96 62 Q84 60 76 56 Z" fill="#6aa8ff"/>
+      <path d="M8 60 C8 36 40 28 60 36 C74 42 82 52 78 64 C74 78 52 82 34 80 C18 78 8 72 8 60 Z" fill="#6aa8ff"/>
+      <path d="M12 66 C24 76 52 78 74 68 C68 77 50 80 34 80 C22 79 14 74 12 66 Z" fill="#d6ecff" stroke-width="3"/>
+      <path d="M34 30 Q30 18 22 15 M34 30 Q38 18 46 15 M34 30 L34 13" fill="none" stroke="#7fd3ff" stroke-width="4"/></g>${face(24, 42, 52, 61)}` },
   };
-  const STICKERS = ['crab', 'seahorse', 'clownfish', 'jelly', 'turtle', 'star', 'inko'];   // shortcut: 7 for slice 1, slice 2 grows this to 36
+  // 36 stickers: every plain friend first, then the dressed-up looks (a hat sits on each friend's head point)
+  const CREATURES = ['crab', 'seahorse', 'clownfish', 'jelly', 'turtle', 'star', 'puffer', 'whale', 'inko'];
+  const LOOKS = { '': '', party: 'Party ', rainbow: 'Rainbow ', royal: 'Royal ' };
+  const STICKERS = Object.keys(LOOKS).flatMap(l => CREATURES.map(c => l ? c + '-' + l : c));
+  const HEAD = { crab: [50, 25], seahorse: [57, 12], clownfish: [28, 33], jelly: [50, 27], turtle: [84, 40], star: [50, 11], puffer: [48, 16], whale: [52, 36], inko: [46, 10] };
+  const HATS = { party: '<path d="M-11 0 L0 -26 L11 0 Z" fill="#ff7aa8"/><path d="M-6 -12 L6 -12 M-8.5 -5 L8.5 -5" stroke="#fff"/><circle cy="-27" r="4.5" fill="#ffe066"/>',
+    royal: '<path d="M-13 0 L-14 -17 L-6 -8 L0 -20 L6 -8 L14 -17 L13 0 Z" fill="#ffd43b"/><circle cy="-5" r="2.6" fill="#ff6b8b" stroke-width="1.5"/>' };
   const art = id => id === 'inko' ? inkoSVG() : `<svg viewBox="0 0 100 100">${FRIENDS[id].svg}</svg>`;
+  const lookOf = id => id.split('-')[1] || '';
+  function stickerArt(id) {
+    const [c, l = ''] = id.split('-'), hat = HATS[l];
+    return `<div class="st-in ${l} c-${c}">${art(c)}${hat ? `<svg class="acc" viewBox="0 0 100 100"><g ${O} stroke-width="3" transform="translate(${HEAD[c]}) rotate(-10)">${hat}</g></svg>` : ''}</div>`;
+  }
+  const stickerName = id => { const [c, l = ''] = id.split('-'); return LOOKS[l] + (c === 'inko' ? 'Inko' : FRIENDS[c].name); };
+  const stickerEl = (id, cls = '') => `<div class="sticker ${lookOf(id)} ${cls}" data-id="${id}">${stickerArt(id)}</div>`;
   const STAR = `<svg viewBox="0 0 100 100"><path d="${[...Array(10)].map((_, i) => { const a = Math.PI / 5 * i - Math.PI / 2, d = i % 2 ? 22 : 46; return (i ? 'L' : 'M') + (50 + d * Math.cos(a)).toFixed(1) + ' ' + (54 + d * Math.sin(a)).toFixed(1); }).join(' ')} Z"/></svg>`;
 
   // ---- on-screen keyboard (page buttons only: no input element, so the iOS keyboard never opens) ----
@@ -131,9 +160,10 @@
   // ---- hand guide: two cartoon hands, the finger for the current key lights up ----
   function buildHands() {
     const X = [62, 88, 114, 140, 280, 306, 332, 358], H = [34, 46, 52, 46, 46, 52, 46, 34];
-    const fingers = X.map((x, i) => `<g class="finger" data-f="${i}"><rect x="${x - 11}" y="${64 - H[i]}" width="22" height="${H[i] + 24}" rx="11" class="fs"/>
-      <circle cx="${x}" cy="${76 - H[i]}" r="7" fill="${FINGERS[i].c}"/><path class="arrow" d="M${x - 14} ${32 - H[i]} L${x + 14} ${32 - H[i]} L${x} ${52 - H[i]} Z" fill="${FINGERS[i].c}"/></g>`).join('');
-    const thumbs = [[164, -38], [256, 38]].map(([x, r]) => `<g class="finger" data-f="8"><rect x="${x - 10}" y="58" width="20" height="40" rx="10" class="fs" transform="rotate(${r} ${x} 88)"/></g>`).join('');
+    // the pointer arrow is big (48 x 60, was 28 x 20) so a 7-year-old sees it from across the screen
+    const fingers = X.map((x, i) => `<g class="finger" data-f="${i}" style="--fc:${FINGERS[i].c}"><rect x="${x - 11}" y="${64 - H[i]}" width="22" height="${H[i] + 24}" rx="11" class="fs"/>
+      <circle cx="${x}" cy="${76 - H[i]}" r="7" fill="${FINGERS[i].c}"/><path class="arrow" d="M${x - 12} ${-8 - H[i]} H${x + 12} V${20 - H[i]} H${x + 24} L${x} ${52 - H[i]} L${x - 24} ${20 - H[i]} H${x - 12} Z" fill="${FINGERS[i].c}"/></g>`).join('');
+    const thumbs = [[164, -38], [256, 38]].map(([x, r]) => `<g class="finger" data-f="8" style="--fc:#b9a7d6"><rect x="${x - 10}" y="58" width="20" height="40" rx="10" class="fs" transform="rotate(${r} ${x} 88)"/></g>`).join('');
     $('#hands').innerHTML = `<svg viewBox="0 0 420 110" aria-label="Hand guide">${thumbs}<rect x="48" y="62" width="116" height="60" rx="26" class="palm"/><rect x="256" y="62" width="116" height="60" rx="26" class="palm"/>${fingers}</svg>`;
   }
   function lightFinger(f) { $$('#hands .finger').forEach(g => g.classList.toggle('on', Array.isArray(f) ? f.includes(+g.dataset.f) : +g.dataset.f === f)); }
@@ -173,27 +203,49 @@
   function arm(f, cls) { const a = $(`#inko .arm[data-f="${f}"]`); if (!a) return; a.classList.remove('swing', 'wiggle'); void a.getBoundingClientRect(); a.classList.add(cls); clearTimeout(a._t); a._t = setTimeout(() => a.classList.remove(cls), 700); }
 
   // ---- rounds ----
-  let R = null, homeDone = false;
+  let R = null, homeDone = false, lastStage = 0, visit = { rounds: 0, t0: 0, nudged: 0 }, reveal = 0, bookFrom = 'title';
   const starsFor = acc => acc >= .9 ? 3 : acc >= .75 ? 2 : 1;
-  function poolSteps() { const done = S.rounds.filter(r => r.stage === 1 && r.acc >= .5).length; return STEPS.slice(0, Math.min(done + 2, STEPS.length)); }
-  function makeLetters() {
-    const steps = poolSteps(), pool = steps.flat(), fresh = steps.at(-1), unseen = pool.filter(c => !S.stats[c]);
-    const out = unseen.length ? unseen : [...fresh];   // letters she has never met (or the newest step) come first so the voice introduces them
-    while (out.length < ROUND_LEN) { const c = pool[Math.random() * pool.length | 0]; if (out.at(-1) === c && out.at(-2) === c) continue; out.push(c); }
-    return { letters: out, pool, fresh };
+  const goodRounds = st => S.rounds.filter(r => r.stage === st && r.acc >= .5).length;   // below 50% never counts
+  const openRounds = st => S.rounds.filter(r => r.stage === st && r.acc >= .5 && r.stars >= 2).length;
+  function poolSteps(st) { const steps = STAGES[st].steps; return steps.slice(0, Math.min(goodRounds(st) + 2, steps.length)); }
+  const weight = c => { const s = S.stats[c]; return 1 + (s ? 4 * s.miss / (s.hit + s.miss + 2) : 0); };   // often-missed letters come back up to 5x as often
+  function pick(set, avoid) {
+    const xs = avoid ? set.filter(c => c !== avoid) : set, ws = xs.map(weight);
+    let r = Math.random() * ws.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < xs.length; i++) if ((r -= ws[i]) < 0) return xs[i];
+    return xs.at(-1);
   }
-  function start() {
+  // 60% letters of this stage, 40% review from earlier stages (stage 1 has nothing to review, so it is all its own letters)
+  function makeLetters(st) {
+    const steps = poolSteps(st), mine = steps.flat(), fresh = steps.at(-1), before = STAGES.slice(1, st).flatMap(s => s.steps.flat());
+    const pool = [...before, ...mine], unseen = pool.filter(c => !S.stats[c]);
+    const out = unseen.length ? unseen : [...fresh];   // letters she has never met (or the newest step) come first so the voice introduces them
+    const groups = before.length ? [[mine, Math.round(ROUND_LEN * NEW_SHARE)], [before, ROUND_LEN - Math.round(ROUND_LEN * NEW_SHARE)]] : [[mine, ROUND_LEN]];
+    out.forEach(c => { const g = groups.find(g => g[0].includes(c)); if (g) g[1]--; });
+    const bag = groups.flatMap(([set, n], gi) => Array(Math.max(0, n)).fill(gi)).sort(() => Math.random() - .5);
+    for (const gi of bag) out.push(pick(groups[gi][0], out.at(-1) === out.at(-2) ? out.at(-1) : null));   // never three in a row
+    return { letters: out.slice(0, ROUND_LEN), pool, fresh, review: before };
+  }
+  function screen(id) {
+    for (const s of ['title', 'play', 'map', 'book']) $('#' + s).hidden = s !== id;
+    $('#end').hidden = true; $('#leave').hidden = true;
+    if (id !== 'play') { R = null; hush(); }
+  }
+  function start(stage) {
+    stage = Math.min(+stage || S.stage || 1, S.unlocked);
     SFX.tap();
-    const m = makeLetters();
-    R = { ...m, i: 0, misses: 0, first: 0, wrong: 0, streak: 0, startT: 0, endT: 0, friendT: [], friendsShown: [], els: [], ready: false, done: false, hf: false, hj: false,
+    if (lastStage && stage !== lastStage) homeDone = false;   // every stage starts with the home-row moment
+    lastStage = S.stage = stage; save();
+    if (!visit.t0) visit.t0 = now();
+    const m = makeLetters(stage);
+    R = { ...m, stage, i: 0, misses: 0, first: 0, wrong: 0, streak: 0, startT: 0, endT: 0, friendT: [], friendsShown: [], els: [], ready: false, done: false, hf: false, hj: false,
       friendOrder: Object.keys(FRIENDS).sort(() => Math.random() - .5) };
-    $('#title').hidden = true; $('#end').hidden = true; $('#play').hidden = false;
-    $('#friends').innerHTML = ''; $$('#stage .bub').forEach(b => b.remove());
+    screen('play');
+    $('#friends').innerHTML = ''; $$('#stage .bub, .school').forEach(b => b.remove());
     $$('.key').forEach(b => { b.classList.toggle('off', !m.pool.includes(b.dataset.k)); b.classList.remove('hint', 'home'); });
     $('#prog-fill').style.width = '0%';
     $$('#prog .mk').forEach(e => e.classList.remove('got'));
     unforceHands();
-    syncBubbles();
     if (homeDone) begin(); else homeRow();
   }
   function homeRow() {
@@ -207,7 +259,7 @@
   function begin() {
     $('#homerow').hidden = true; $$('.key').forEach(b => b.classList.remove('hint', 'home'));
     $('#hands').classList.remove('force'); handsShown();
-    R.ready = true; R.startT = now(); showCurrent();
+    R.ready = true; R.startT = now(); syncBubbles(); showCurrent();   // bubbles rise only now, so the home-row card never hides one
   }
   function showCurrent() {
     const ch = R.letters[R.i]; lightFinger(FINGER_OF[ch]);
@@ -216,7 +268,7 @@
   function mkBubble(i) {
     const ch = R.letters[i], b = document.createElement('div'), f = FINGERS[FINGER_OF[ch]];
     const isNew = R.letters.indexOf(ch) === i && !S.stats[ch];   // first time she ever meets this letter
-    b.className = 'bub s3'; b.dataset.i = i; b.style.setProperty('--c', f.c);
+    b.className = 'bub s3' + (i === GOLD_AT ? ' gold' : ''); b.dataset.i = i; b.style.setProperty('--c', f.c);
     b.innerHTML = `<span>${ch}</span>${isNew ? '<i>new!</i>' : ''}`;
     $('#stage').appendChild(b); b.offsetWidth; return b;
   }
@@ -232,7 +284,7 @@
     SFX.init();
     flashKey(k);
     const f = FINGER_OF[k];
-    if (!R || R.done || $('#play').hidden) { SFX.key(f, null); return; }
+    if (!R || R.done || $('#play').hidden || !$('#leave').hidden) { SFX.key(f, null); return; }
     if (!R.ready) {   // home-row moment: F and J (any order, or both at once) start the round
       const hit = k === 'f' || k === 'j';
       SFX.key(f, hit ? true : null);
@@ -245,23 +297,33 @@
   }
   function stat(ch, field) { (S.stats[ch] = S.stats[ch] || { hit: 0, miss: 0 })[field]++; }
   function correct(k) {
-    const f = FINGER_OF[k], b = R.els[R.i], [x, y] = center(b), col = FINGERS[f].c;
+    const f = FINGER_OF[k], b = R.els[R.i], [x, y] = center(b), col = FINGERS[f].c, gold = R.i === GOLD_AT;
     stat(k, 'hit');
     if (R.misses === 0) { R.first++; R.streak++; } else R.streak = 0;
     SFX.key(f, true); SFX.pop();
     burst(x, y, col, 26); arm(f, 'swing'); inkoMood('happy'); kick();
     b.classList.add('pop'); setTimeout(() => b.remove(), 450);
     float(['Pop!', 'Yay!', 'Pop!', 'Wow!'][R.i % 4], x, y - 30, col);
+    if (gold) goldPop(x, y);
     R.misses = 0; R.i++;
     $$('.key.hint').forEach(e => e.classList.remove('hint')); unforceHands();
     $('#prog-fill').style.width = (R.i / ROUND_LEN * 100) + '%';
-    let praise = '';
-    if (R.streak > 0 && R.streak % 3 === 0) { SFX.chime(); praise = ['Super! ', 'Great! ', 'Amazing! '][(R.streak / 3 - 1) % 3]; float('★ ' + praise.trim(), x, y - 70, '#fff'); }
-    if (R.i % FRIEND_EVERY === 0) friendArrives();
+    let praise = gold ? 'Golden bubble! ' : '';
+    if (R.streak > 0 && R.streak % 3 === 0) { SFX.chime(); const p = ['Super!', 'Great!', 'Amazing!'][(R.streak / 3 - 1) % 3]; if (!gold) praise = p + ' '; float('★ ' + p, x, y - 70, '#fff'); }
+    if (R.i % FRIEND_EVERY === 0) { const name = friendArrives(); if (R.i < ROUND_LEN) praise += `A ${name.toLowerCase()} came to play! `; }
     if (R.i >= ROUND_LEN) return finish();
     syncBubbles();
     const next = R.letters[R.i]; lightFinger(FINGER_OF[next]);
-    say(praise + next.toUpperCase() + '.');
+    say(praise + next.toUpperCase() + '.', !!praise);   // praise gets priority, so a fast next tap does not cut off "Super!"
+  }
+  // bubble 14 is golden: a shimmer, a big burst and a school of fish swims across the reef
+  function goldPop(x, y) {
+    SFX.gold(); burst(x, y, '#ffd43b', 46); kick('big');
+    float('Golden!', x, y - 100, '#ffe066');
+    const sc = document.createElement('div'); sc.className = 'school';
+    const fish = '<svg viewBox="0 0 60 36"><path d="M44 18 L58 6 Q54 18 58 30 Z" fill="#ffd43b" stroke="#3b2a4a" stroke-width="3" stroke-linejoin="round"/><ellipse cx="26" cy="18" rx="22" ry="13" fill="#ffd43b" stroke="#3b2a4a" stroke-width="3"/><path d="M30 6 Q34 18 30 30" fill="none" stroke="#fff" stroke-width="4"/><circle cx="13" cy="15" r="3.2" fill="#2a1840"/></svg>';
+    sc.innerHTML = [...Array(LOW ? 3 : 7)].map((_, i) => `<i style="--y:${(i * 37) % 100}%;--d:${(i * .13).toFixed(2)}s">${fish}</i>`).join('');
+    $('#scene').appendChild(sc); setTimeout(() => sc.remove(), 4200);
   }
   function wrong(k, want) {
     R.misses++; R.wrong++; R.streak = 0; stat(want, 'miss');
@@ -274,80 +336,162 @@
       sayLetter(want);
       $('#hands').classList.add('force'); handsShown();
       $$('#hands .finger').forEach(g => g.classList.toggle('point', +g.dataset.f === FINGER_OF[want]));
+      $$('#inko .arm').forEach(a => a.classList.toggle('pulse', +a.dataset.f === FINGER_OF[want]));
     }
   }
-  function unforceHands() { $('#hands').classList.remove('force'); $$('#hands .finger').forEach(g => g.classList.remove('point')); handsShown(); }
+  function unforceHands() { $('#hands').classList.remove('force'); $$('#hands .finger, #inko .arm').forEach(g => g.classList.remove('point', 'pulse')); handsShown(); }
 
-  // friends swim in every 4 correct bubbles and stay for the round
+  // friends fly in from their progress shell every 4 correct bubbles and stay for the round
+  const SPOTS_WIDE = [[4, 58], [86, 52], [14, 14], [78, 12], [4, 12]], SPOTS_TALL = [[2, 11], [20, 11], [38, 11], [86, 58], [58, 9]];   // tall: a row above Inko, then right of the bubble (the 5th comes as the round ends)
   function friendArrives() {
     const n = R.friendT.length, id = R.friendOrder[n % R.friendOrder.length];
     R.friendT.push(now()); R.friendsShown.push(id);
     const sc = $('#scene'), wide = sc.clientWidth / sc.clientHeight > 1.25;
-    const spots = wide ? [[4, 58], [86, 52], [14, 14], [78, 12], [4, 12]] : [[3, 12], [82, 12], [22, 22], [62, 22], [42, 11]];
-    const [l, t] = spots[n % 5], d = document.createElement('div');
-    d.className = 'friend ' + (l < 50 ? 'from-l' : 'from-r'); d.dataset.id = id; d.style.left = l + '%'; d.style.top = t + '%';
+    const [l, t] = (wide ? SPOTS_WIDE : SPOTS_TALL)[n % 5], d = document.createElement('div');
+    d.className = 'friend' + (wide ? '' : ' tall'); d.dataset.id = id; d.style.left = l + '%'; d.style.top = t + '%';
     d.innerHTML = `<div class="fr-in">${art(id)}</div><b>${FRIENDS[id].name}!</b>`;
-    $('#friends').appendChild(d); d.offsetWidth; d.classList.add('here');
-    $$('#prog .mk')[n]?.classList.add('got');
-    SFX.swish();
+    $('#friends').appendChild(d);
+    const mk = $$('#prog .mk')[n] || $('#prog'), [mx, my] = center(mk), [fx, fy] = center(d);
+    d.style.setProperty('--fx', (mx - fx) + 'px'); d.style.setProperty('--fy', (my - fy) + 'px');
+    d.offsetWidth; d.classList.add('here');
+    mk.classList.add('got');
+    burst(mx, my, '#ffe066', 12); setTimeout(() => R && !SHOT && burst(fx, fy, '#fff6a8', 14), 900);   // screenshots would freeze it mid-air
+    SFX.swish(); SFX.sparkle();
+    return FRIENDS[id].name;
   }
 
   function finish() {
     R.done = true; R.endT = now();
-    const acc = R.first / ROUND_LEN, stars = starsFor(acc), secs = Math.max(1, (R.endT - R.startT) / 1000);
+    const st = R.stage, acc = R.first / ROUND_LEN, stars = starsFor(acc), secs = Math.max(1, (R.endT - R.startT) / 1000);
     const owned = new Set(S.stickers), next = STICKERS.find(s => !owned.has(s)) || STICKERS[Math.random() * STICKERS.length | 0];
+    const isNew = !owned.has(next);
     S.stickers.push(next);
-    S.rounds.push({ stage: 1, acc: +acc.toFixed(3), stars, lpm: +(ROUND_LEN / secs * 60).toFixed(1), secs: Math.round(secs), t: Date.now() });
-    S.rounds = S.rounds.slice(-50); S.stars[1] = Math.max(S.stars[1] || 0, stars); save();
+    S.rounds.push({ stage: st, acc: +acc.toFixed(3), stars, lpm: +(ROUND_LEN / secs * 60).toFixed(1), secs: Math.round(secs), t: Date.now() });
+    S.rounds = S.rounds.slice(-200); S.stars[st] = Math.max(S.stars[st] || 0, stars);
+    let opened = 0;
+    if (st === S.unlocked && st < LAST && openRounds(st) >= UNLOCK_ROUNDS) { opened = S.unlocked = st + 1; reveal = opened; }
+    save();
+    visit.rounds++;
+    const nudge = visit.rounds >= visit.nudged + 3 || (now() - visit.t0 > 5 * 60000 && !visit.nudged);   // a gentle break idea, never a lock
+    if (nudge) visit.nudged = visit.rounds;
     lightFinger(-1);
-    say(stars === 3 ? 'Amazing! Three stars!' : stars === 2 ? 'Great job! Two stars!' : 'You did it! Well done!');
-    soon(() => { SFX.sting(); showEnd(acc, stars, next); }, 750);
+    say((stars === 3 ? 'Amazing! Three stars!' : stars === 2 ? 'Great job! Two stars!' : 'You did it! Well done!') + (opened ? ` A new reef is open: ${STAGES[opened].name}!` : '') + (nudge ? ' Time for a wiggle break?' : ''), true);
+    soon(() => { SFX.sting(); if (opened) SFX.fanfare(); showEnd(acc, stars, next, isNew, opened, nudge); }, 750);
   }
-  function showEnd(acc, stars, sticker) {
+  function showEnd(acc, stars, sticker, isNew, opened, nudge) {
     $('#end').hidden = false;
     $('#end-title').textContent = ['', 'You did it!', 'Great job!', 'Amazing!'][stars];
     $('#stars').innerHTML = [0, 1, 2].map(i => `<div class="star${i < stars ? ' lit' : ''}" style="animation-delay:${.25 + i * .3}s">${STAR}</div>`).join('');
     roll($('#acc-n'), R.first);
-    $('#sticker').innerHTML = art(sticker); $('#sticker').className = 'sticker';
-    $('#sticker-name').textContent = `New sticker: ${sticker === 'inko' ? 'Inko' : FRIENDS[sticker].name}!`;
-    if (!QA) { $$('#stars .star.lit').forEach((s, i) => setTimeout(() => SFX.key(4 + i, true), 250 + i * 300)); burst(innerWidth / 2, innerHeight * .3, '#ffd43b', 40); }
+    $('#sticker').outerHTML = stickerEl(sticker).replace('class="sticker', 'id="sticker" class="sticker');
+    $('#sticker-name').textContent = `${isNew ? 'New sticker' : 'Sticker'}: ${stickerName(sticker)}!`;
+    const have = new Set(S.stickers).size; roll($('#book-n2'), have, have - (isNew ? 1 : 0));
+    $('#unlock').hidden = !opened; if (opened) $('#unlock b').textContent = STAGES[opened].name;
+    $('#next').hidden = !opened;
+    const st = R.stage, locked = st === S.unlocked && st < LAST;
+    $('#goal').hidden = !locked;
+    if (locked) { const n = Math.min(openRounds(st), UNLOCK_ROUNDS); $('#goal').innerHTML = `${shells(n)} <span>Two-star rounds to open <b>${STAGES[st + 1].name}</b></span>`; }
+    $('#break').hidden = !nudge;
+    if (!QA) { $$('#stars .star.lit').forEach((s, i) => setTimeout(() => SFX.key(4 + i, true), 250 + i * 300)); burst(innerWidth / 2, innerHeight * .3, '#ffd43b', 40); setTimeout(() => !$('#end').hidden && SFX.flip(), 1900); }
   }
-  function roll(el, to) {   // counter rolls up with an ease-out
+  const shells = n => [0, 1, 2].map(i => `<i class="shell${i < n ? ' on' : ''}"></i>`).join('');
+  function roll(el, to, from = 0) {   // counter rolls up with an ease-out
     if (QA) { el.textContent = to; return; }
-    const t0 = performance.now(), step = () => { const u = Math.min(1, (performance.now() - t0) / 900); el.textContent = Math.round(to * (1 - (1 - u) ** 3)); if (u < 1) requestAnimationFrame(step); };
+    const t0 = performance.now(), step = () => { const u = Math.min(1, (performance.now() - t0) / 900); el.textContent = Math.round(from + (to - from) * (1 - (1 - u) ** 3)); if (u < 1) requestAnimationFrame(step); };
     step();
   }
 
   function title() {
-    $('#play').hidden = true; $('#end').hidden = true; $('#title').hidden = false; R = null;
-    if (window.speechSynthesis && !QA) speechSynthesis.cancel();
-    $('#shelf').innerHTML = S.stickers.length ? [...new Set(S.stickers)].map(id => `<div class="sticker mini">${art(id)}</div>`).join('') : '<p>Pop bubbles to win stickers!</p>';
+    screen('title');
+    const mine = [...new Set(S.stickers)];
+    $('#shelf').innerHTML = mine.length ? mine.slice(-6).map(id => stickerEl(id, 'mini')).join('') : '<p>Pop bubbles to win stickers!</p>';
+    $('#t-book').hidden = !mine.length;
+  }
+  function playBtn() { if (S.rounds.length) map(); else start(1); }   // the very first visit goes straight into the reef
+
+  // ---- reef map ----
+  function map() {
+    screen('map'); SFX.tap();
+    $('#nodes').innerHTML = STAGES.slice(1).map((g, i) => {
+      const st = i + 1, open = st <= S.unlocked, letters = g.steps.flat().join(' '), best = S.stars[st] || 0;
+      const prog = st < LAST && st === S.unlocked ? `<span class="nprog">${shells(Math.min(openRounds(st), UNLOCK_ROUNDS))}</span>` : '';
+      return `<button class="node${open ? '' : ' locked'}${st === S.stage && open ? ' cur' : ''}${st === reveal ? ' new' : ''}" data-stage="${st}" aria-label="${g.name}${open ? '' : ' (locked)'}">
+        <span class="nnum">${open ? st : '🔒'}</span><b>${g.name}</b><span class="nlet">${letters}</span>
+        <span class="nstars">${[0, 1, 2].map(k => `<i class="${k < best ? 'on' : ''}">★</i>`).join('')}</span>${prog}
+        ${st === S.stage && open ? `<span class="ninko">${inkoSVG()}</span>` : ''}</button>`;
+    }).join('');
+    $$('#nodes .node').forEach(b => b.addEventListener('click', () => tapNode(+b.dataset.stage, b)));
+    if (reveal) { const b = $(`#nodes .node[data-stage="${reveal}"]`); reveal = 0; soon(() => { SFX.fanfare(); const r = b.getBoundingClientRect(); burstAt(r.left + r.width / 2, r.top + r.height / 2); }, 400); }
+  }
+  function tapNode(st, b) {
+    if (st > S.unlocked) {
+      SFX.bloop(); b.classList.remove('nope'); b.offsetWidth; b.classList.add('nope');
+      say(`Get two stars on ${STAGES[st - 1].name} three times to open this reef!`); return;
+    }
+    start(st);
+  }
+  // a page-level sparkle (map and book have no particle canvas of their own)
+  function burstAt(x, y) {
+    if (LOW || QA) return;
+    for (let i = 0; i < 10; i++) {
+      const d = document.createElement('div'), a = i / 10 * 6.283; d.className = 'spark'; d.textContent = '✦';
+      d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.setProperty('--dx', Math.cos(a) * 90 + 'px'); d.style.setProperty('--dy', Math.sin(a) * 90 + 'px');
+      document.body.appendChild(d); setTimeout(() => d.remove(), 900);
+    }
+  }
+
+  // ---- sticker book: 36 slots, earned stickers in colour, the rest as shadows to find ----
+  function book(from) {
+    bookFrom = from || bookFrom; screen('book'); SFX.flip();
+    const have = new Set(S.stickers);
+    $('#book-n').textContent = `${[...have].filter(id => STICKERS.includes(id)).length} / ${STICKERS.length}`;
+    $('#book-grid').innerHTML = STICKERS.map(id => have.has(id) ? stickerEl(id, 'slot') : `<div class="sticker slot empty ${lookOf(id)}" aria-label="not found yet">${stickerArt(id)}</div>`).join('');
+    $$('#book-grid .slot:not(.empty)').forEach(el => el.addEventListener('click', () => {
+      SFX.pop(); el.classList.remove('wig'); el.offsetWidth; el.classList.add('wig'); say(stickerName(el.dataset.id));
+    }));
   }
 
   // ---- buttons and input ----
   const icons = () => { $('#mute').textContent = S.muted ? '🔇' : '🔊'; $('#voice').classList.toggle('off', !S.voice); SFX.setMuted(S.muted); handsShown(); };
-  $('#mute').onclick = () => { S.muted = !S.muted; save(); icons(); SFX.tap(); };
-  $('#voice').onclick = () => { S.voice = !S.voice; save(); icons(); SFX.tap(); if (S.voice) say('Hello!'); else if (window.speechSynthesis) speechSynthesis.cancel(); };
+  $('#mute').onclick = () => { S.muted = !S.muted; save(); icons(); SFX.tap(); if (S.muted) hush(); };
+  $('#voice').onclick = () => { S.voice = !S.voice; save(); icons(); SFX.tap(); if (S.voice) say('Hello!'); else hush(); };
   $('#hands-btn').onclick = () => { S.hands = !S.hands; save(); icons(); SFX.tap(); };
-  $('#home-btn').onclick = $('#end-home').onclick = () => { SFX.tap(); title(); };
-  $('#play-btn').onclick = $('#again').onclick = start;
+  // 🏠 mid-round asks first, with a big "Keep playing"; with nothing to lose it leaves at once
+  $('#home-btn').onclick = () => { SFX.tap(); if (R && !R.done && R.i > 0) { $('#leave').hidden = false; say('Leave the reef?'); } else map(); };
+  $('#keep').onclick = () => { SFX.tap(); $('#leave').hidden = true; if (R) sayLetter(R.letters[R.i]); };
+  $('#leave-go').onclick = $('#end-home').onclick = () => map();
+  $('#play-btn').onclick = playBtn;
+  $('#again').onclick = () => start(R ? R.stage : S.stage);
+  $('#next').onclick = () => start(S.unlocked);
+  $('#map-back').onclick = () => { SFX.tap(); title(); };
+  $('#book-btn').onclick = () => book('map'); $('#t-book').onclick = $('#shelf').onclick = () => book('title');
+  $('#book-back').onclick = () => { SFX.tap(); bookFrom === 'map' ? map() : title(); };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'Enter' && (!$('#title').hidden || !$('#end').hidden)) { e.preventDefault(); return start(); }
+    if (e.key === 'Enter') {
+      if (!$('#title').hidden) { e.preventDefault(); return playBtn(); }
+      if (!$('#end').hidden) { e.preventDefault(); return $('#again').onclick(); }
+      if (!$('#map').hidden) { e.preventDefault(); return start(S.stage); }
+      if (!$('#leave').hidden) { e.preventDefault(); return $('#keep').onclick(); }
+    }
+    if (e.key === 'Escape' && !$('#leave').hidden) return $('#keep').onclick();
     const k = e.key.length === 1 ? e.key.toLowerCase() : '';
     if (!(k in keyEl)) return;
     e.preventDefault(); if (e.repeat) return;
     $('#kb').classList.add('mini');   // real keyboard in use: the on-screen board shrinks to a finger map
     press(k);
   });
-  document.addEventListener('pointerdown', () => { SFX.init(); $('#kb').classList.remove('mini'); }, true);
+  // iOS only unlocks WebAudio inside some gestures, so try on every kind
+  for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(ev, () => SFX.init(), true);
+  document.addEventListener('pointerdown', () => $('#kb').classList.remove('mini'), true);
   for (const ev of ['contextmenu', 'dblclick', 'gesturestart', 'selectstart']) document.addEventListener(ev, e => e.preventDefault());
 
   // ---- boot ----
-  $('#title').prepend(Object.assign($('#sea').cloneNode(true), { id: '' }));
+  for (const id of ['#title', '#map', '#book']) $(id).prepend(Object.assign($('#sea').cloneNode(true), { id: '' }));
   $('#scene').prepend($('#sea'));
   $('#t-inko').innerHTML = inkoSVG(); $('#inko').innerHTML = inkoSVG();
   $('#prog').insertAdjacentHTML('beforeend', [1, 2, 3, 4, 5].map(i => `<span class="mk" style="left:${i * 20}%"></span>`).join(''));
+  if (QA || SHOT) SFX.setSilent(true);   // tests and screenshots never make noise, even with mute off
   buildKeyboard(); buildHands(); icons(); title();
   if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
   if (LOW) document.body.classList.add('low');
@@ -363,13 +507,19 @@
     if (SHOT === 'miss') play(5, true);
     if (SHOT === 'mini') { play(6); $('#kb').classList.add('mini'); }
     if (SHOT === 'end' || SHOT === 'end-phone') { homeDone = true; start(); R.letters.forEach((c, i) => { if (i === 3) press('q'); press(c); }); }
+    if (SHOT === 'gold') { play(13); }
+    if (SHOT === 'leave') { play(4); $('#home-btn').click(); }
+    const progress = () => { S.stickers = STICKERS.slice(0, 13); S.unlocked = 2; S.stage = 2; S.stars = { 1: 3, 2: 2 }; S.rounds = [1, 2, 3, 2].map((st, i) => ({ stage: st === 3 ? 1 : st, acc: .8, stars: 2, t: i })); };
+    if (SHOT === 'map' || SHOT === 'map-phone') { progress(); reveal = 0; map(); }
+    if (SHOT === 'book' || SHOT === 'book-phone') { progress(); book('title'); }
+    if (SHOT === 'book-full') { progress(); S.stickers = [...STICKERS]; book('title'); }
     if (SHOT === 'icon') document.body.innerHTML = `<div class="icon-shot">${$('#sea').outerHTML}<div>${inkoSVG()}</div></div>`;
     parts = []; localStorage.removeItem(KEY);   // a burst of instant presses would freeze as one blob
   }
 
   // test hooks for qa.js
-  window.G = { FINGERS, FINGER_OF, STEPS, ROUND_LEN, FRIEND_EVERY, keyEl, load, save, start, title, press, starsFor, said,
+  window.G = { FINGERS, FINGER_OF, STEPS, STAGES, STICKERS, ROUND_LEN, FRIEND_EVERY, GOLD_AT, keyEl, load, save, start, title, map, book, press, starsFor, said, say, makeLetters, stickerName,
     S: () => S, setS: s => { S = s; icons(); }, round: () => R, setTime: t => clock = t, parts: () => parts.length, LOW,
-    resetHome: () => homeDone = false };
+    resetHome: () => { homeDone = false; lastStage = 0; visit = { rounds: 0, t0: 0, nudged: 0 }; reveal = 0; }, setSynth: x => synth = x };
   if (QA) { const s = document.createElement('script'); s.src = 'qa.js'; document.body.appendChild(s); }
 })();

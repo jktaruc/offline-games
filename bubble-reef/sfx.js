@@ -1,7 +1,7 @@
 // Inko's Bubble Reef sounds: all WebAudio synthesis, nothing downloaded.
 // keys / fx / amb buses -> compressor -> master (mute = master 0). Ambience ducks while the voice speaks.
 window.SFX = (() => {
-  let ctx, master, noiseBuf, muted = false, blipT = 0;
+  let ctx, master, noiseBuf, muted = false, blipT = 0, silent = false;   // silent: QA runs keep the master at 0 whatever mute says
   const bus = {}, log = [], LEVEL = { keys: .5, fx: .7, amb: .2 };
   // one C-pentatonic note per finger (left pinky .. right pinky), thumbs get the low G
   const NOTE = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 196];
@@ -11,7 +11,7 @@ window.SFX = (() => {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try { ctx = new AC(); } catch { return; }
-    master = ctx.createGain(); master.gain.value = muted ? 0 : .9; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = muted || silent ? 0 : .9; master.connect(ctx.destination);
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(master);
     for (const k in LEVEL) { bus[k] = ctx.createGain(); bus[k].gain.value = LEVEL[k]; bus[k].connect(comp); }
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -75,6 +75,26 @@ window.SFX = (() => {
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { marimba(f, t + i * .13, .5, bus.fx, i === 3 ? 1.4 : .6); osc('triangle', f, t + i * .13, i === 3 ? 1.2 : .4, .12, bus.fx); });
     for (let i = 0; i < 10; i++) osc('sine', 2000 + Math.random() * 2600, t + .5 + i * .07, .18, .06, bus.fx);
   }
+  // friend flies in from its shell: a quick run of glints that climbs
+  function sparkle() {
+    if (!mark('sparkle')) return; const t = now();
+    [0, 3, 5, 7, 10, 12, 15].forEach((s, i) => { const f = 1568 * 2 ** (s / 12); osc('triangle', f, t + i * .045, .22, .07, bus.fx); osc('sine', f * 2.01, t + i * .045, .12, .03, bus.fx); });
+    noise(t, .5, .05, bus.fx, 'highpass', 7000, 0, .7);
+  }
+  // golden bubble: a shimmering major-9 arpeggio with detuned pairs over a soft swell
+  function gold() {
+    if (!mark('gold')) return; const t = now();
+    [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98].forEach((f, i) => { osc('triangle', f, t + i * .07, .7, .1, bus.fx); osc('sine', f * 1.004, t + i * .07, .9, .07, bus.fx); });
+    osc('sine', 261.63, t, 1.2, .14, bus.fx); noise(t + .1, 1, .07, bus.fx, 'bandpass', 6000, 9000, 4);
+    for (let i = 0; i < 12; i++) osc('sine', 2400 + Math.random() * 2400, t + .3 + i * .06, .14, .04, bus.fx);
+  }
+  // a new reef opens: rising marimba line into a held chord
+  function fanfare() {
+    if (!mark('fanfare')) return; const t = now();
+    [392, 523.25, 659.25, 783.99].forEach((f, i) => marimba(f, t + i * .11, .45, bus.fx, .5));
+    [523.25, 659.25, 783.99, 1046.5].forEach(f => { osc('triangle', f, t + .45, 1.6, .07, bus.fx); osc('sine', f / 2, t + .45, 1.6, .05, bus.fx); });
+  }
+  function flip() { if (!mark('flip')) return; const t = now(); noise(t, .18, .22, bus.fx, 'bandpass', 900, 3200, 1.4); osc('sine', 600, t + .08, .1, .06, bus.fx, 900); }
   function tap() { if (mark('tap')) osc('sine', 700, now(), .07, .18, bus.fx, 520); }
 
   // quiet underwater bed: filtered noise that breathes + a slow pad + the odd bubble blip
@@ -96,6 +116,7 @@ window.SFX = (() => {
     osc('sine', 500 + Math.random() * 300, now(), .12, .05, bus.amb, 1100 + Math.random() * 500);
   }
   function duck(on) { if (ctx) bus.amb.gain.setTargetAtTime(on ? LEVEL.amb * .3 : LEVEL.amb, now(), .15); }
-  function setMuted(m) { muted = m; if (ctx) master.gain.setTargetAtTime(m ? 0 : .9, now(), .03); }
-  return { init, key, pop, bloop, chime, swish, sting, tap, tick, duck, setMuted, log, get muted() { return muted; } };
+  function setMuted(m) { muted = m; if (ctx) master.gain.setTargetAtTime(m || silent ? 0 : .9, now(), .03); }
+  function setSilent(v) { silent = v; setMuted(muted); }
+  return { init, key, pop, bloop, chime, swish, sting, sparkle, gold, fanfare, flip, tap, tick, duck, setMuted, log, setSilent, get muted() { return muted; } };
 })();

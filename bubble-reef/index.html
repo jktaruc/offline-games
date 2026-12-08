@@ -49,6 +49,7 @@
       <h1>Inko's <span>Bubble Reef</span></h1>
       <button id="play-btn" class="pill main">Play!</button>
       <div id="shelf" aria-label="Your stickers"></div>
+      <button id="t-book" class="pill small" hidden>📖 Sticker book</button>
     </div>
   </section>
 
@@ -77,12 +78,43 @@
     </div>
   </section>
 
-  <div id="end" hidden>
+  <section id="map" class="screen" hidden>
+    <header class="bar">
+      <button id="map-back" class="icon" aria-label="Back">⬅</button>
+      <h2 class="mtitle">Reef map</h2>
+      <button id="book-btn" class="icon" aria-label="Sticker book">📖</button>
+    </header>
+    <div id="nodes"></div>
+  </section>
+
+  <section id="book" class="screen" hidden>
+    <header class="bar">
+      <button id="book-back" class="icon" aria-label="Back">⬅</button>
+      <h2 class="mtitle">Sticker book <span id="book-n">0 / 36</span></h2>
+      <span class="icon ghost"></span>
+    </header>
+    <div id="book-grid"></div>
+  </section>
+
+  <div id="leave" class="overlay" hidden>
+    <div class="panel">
+      <h2>Leave the reef?</h2>
+      <p>Your bubbles are still waiting!</p>
+      <button id="keep" class="pill main">Keep playing</button>
+      <button id="leave-go" class="pill small">Leave</button>
+    </div>
+  </div>
+
+  <div id="end" class="overlay" hidden>
     <div class="panel">
       <h2 id="end-title">Round done!</h2>
       <div id="stars"></div>
       <p id="end-acc"><b id="acc-n">0</b> of 20 popped on the first try!</p>
-      <div id="sticker-box"><div id="sticker"></div><p id="sticker-name"></p></div>
+      <div id="sticker-box"><div id="sticker"></div><p id="sticker-name"></p><p id="book-count">📖 <b id="book-n2">0</b> / 36</p></div>
+      <p id="unlock" hidden>✨ New reef open: <b></b>! ✨</p>
+      <p id="goal" hidden></p>
+      <p id="break" hidden>🐙 Time for a wiggle break? Stretch your arms!</p>
+      <button id="next" class="pill main" hidden>Next reef ➜</button>
       <button id="again" class="pill main">Again!</button>
       <button id="end-home" class="pill">🏠</button>
     </div>
