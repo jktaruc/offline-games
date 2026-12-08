@@ -1,0 +1,101 @@
+// Inko's Bubble Reef sounds: all WebAudio synthesis, nothing downloaded.
+// keys / fx / amb buses -> compressor -> master (mute = master 0). Ambience ducks while the voice speaks.
+window.SFX = (() => {
+  let ctx, master, noiseBuf, muted = false, blipT = 0;
+  const bus = {}, log = [], LEVEL = { keys: .5, fx: .7, amb: .2 };
+  // one C-pentatonic note per finger (left pinky .. right pinky), thumbs get the low G
+  const NOTE = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 196];
+  const mark = n => { log.push(n); if (log.length > 60) log.shift(); return !!ctx && ctx.state !== 'closed'; };
+
+  function init() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { ctx = new AC(); } catch { return; }
+    master = ctx.createGain(); master.gain.value = muted ? 0 : .9; master.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(master);
+    for (const k in LEVEL) { bus[k] = ctx.createGain(); bus[k].gain.value = LEVEL[k]; bus[k].connect(comp); }
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    ambience();
+  }
+  const now = () => ctx.currentTime;
+  function osc(type, f, t, dur, gain, out, f2) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(out); o.start(t); o.stop(t + dur + .05);
+  }
+  function noise(t, dur, gain, out, type, f, f2, q = 1) {
+    const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noiseBuf; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t);
+    if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    s.connect(fl).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + dur + .05);
+  }
+  // marimba: sine body + the 4x overtone that rings briefly + a mallet click
+  function marimba(f, t, gain, out, dur = .7) {
+    osc('sine', f, t, dur, gain, out); osc('sine', f * 3.99, t, .14, gain * .3, out);
+    osc('triangle', f * 2, t, .22, gain * .12, out); noise(t, .02, gain * .3, out, 'bandpass', Math.min(f * 7, 8000), 0, 2);
+  }
+
+  // ok: true = right key (bright note), false = wrong key (muted low thunk), null = just playing
+  function key(finger, ok) {
+    if (!mark(ok ? 'key+' : ok === false ? 'key-' : 'key')) return;
+    const f = NOTE[finger] || NOTE[8], t = now();
+    if (ok === false) {
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600; lp.connect(bus.keys);
+      osc('sine', f / 2, t, .22, .5, lp); noise(t, .03, .15, lp, 'lowpass', 900);
+    } else marimba(ok ? f * 2 : f, t, ok ? .55 : .35, bus.keys);
+  }
+  function pop() {
+    if (!mark('pop')) return; const t = now();
+    noise(t, .09, .5, bus.fx, 'bandpass', 2600, 500, 3);
+    osc('sine', 1150, t, .11, .45, bus.fx, 260);
+    osc('sine', 2100, t + .03, .08, .12, bus.fx, 2900);
+  }
+  function bloop() {
+    if (!mark('bloop')) return; const t = now();
+    osc('sine', 320, t, .16, .28, bus.fx, 190); osc('sine', 230, t + .09, .22, .22, bus.fx, 140);
+  }
+  function chime() {
+    if (!mark('chime')) return; const t = now();
+    [0, 4, 7, 12, 16].forEach((s, i) => { osc('triangle', 880 * 2 ** (s / 12), t + i * .06, .5, .16, bus.fx); osc('sine', 1760 * 2 ** (s / 12), t + i * .06, .3, .05, bus.fx); });
+  }
+  function swish() {
+    if (!mark('swish')) return; const t = now();
+    const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noiseBuf; fl.type = 'bandpass'; fl.Q.value = 2;
+    fl.frequency.setValueAtTime(300, t); fl.frequency.exponentialRampToValueAtTime(2400, t + .35); fl.frequency.exponentialRampToValueAtTime(500, t + .8);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + .25); g.gain.exponentialRampToValueAtTime(.0001, t + .85);
+    s.connect(fl).connect(g).connect(bus.fx); s.start(t); s.stop(t + .9);
+    [0, .12, .22, .3].forEach((d, i) => osc('sine', 500 + i * 180, t + .2 + d, .09, .1, bus.fx, 900 + i * 260));
+  }
+  function sting() {
+    if (!mark('sting')) return; const t = now();
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { marimba(f, t + i * .13, .5, bus.fx, i === 3 ? 1.4 : .6); osc('triangle', f, t + i * .13, i === 3 ? 1.2 : .4, .12, bus.fx); });
+    for (let i = 0; i < 10; i++) osc('sine', 2000 + Math.random() * 2600, t + .5 + i * .07, .18, .06, bus.fx);
+  }
+  function tap() { if (mark('tap')) osc('sine', 700, now(), .07, .18, bus.fx, 520); }
+
+  // quiet underwater bed: filtered noise that breathes + a slow pad + the odd bubble blip
+  function ambience() {
+    const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain();
+    s.buffer = noiseBuf; s.loop = true; lp.type = 'lowpass'; lp.frequency.value = 380; lp.Q.value = .7;
+    lfo.frequency.value = .07; lg.gain.value = 160; lfo.connect(lg).connect(lp.frequency);
+    g.gain.value = .5; s.connect(lp).connect(g).connect(bus.amb); s.start(); lfo.start();
+    for (const f of [130.81, 196, 329.63]) {
+      const o = ctx.createOscillator(), og = ctx.createGain(), tr = ctx.createOscillator(), tg = ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = f; o.detune.value = Math.random() * 10 - 5;
+      og.gain.value = .05; tr.frequency.value = .1 + Math.random() * .1; tg.gain.value = .03;
+      tr.connect(tg).connect(og.gain); o.connect(og).connect(bus.amb); o.start(); tr.start();
+    }
+  }
+  function tick() {   // called by the game's frame loop: a soft bubble blip every few seconds
+    if (!ctx || muted || ctx.state !== 'running' || now() < blipT) return;
+    blipT = now() + 2.5 + Math.random() * 4;
+    osc('sine', 500 + Math.random() * 300, now(), .12, .05, bus.amb, 1100 + Math.random() * 500);
+  }
+  function duck(on) { if (ctx) bus.amb.gain.setTargetAtTime(on ? LEVEL.amb * .3 : LEVEL.amb, now(), .15); }
+  function setMuted(m) { muted = m; if (ctx) master.gain.setTargetAtTime(m ? 0 : .9, now(), .03); }
+  return { init, key, pop, bloop, chime, swish, sting, tap, tick, duck, setMuted, log, get muted() { return muted; } };
+})();
