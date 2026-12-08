@@ -4,6 +4,10 @@ window.T = (en, fil) => (window.LANG === 'fil' ? fil : en);
 // fixed page text: selector -> Filipino HTML (the English stays in index.html)
 window.LANG_STATIC = {
   '#title .tag': 'Alas-singko ng umaga. Isabit ang mainit na pandesal sa mga gate bago sumikat ang araw.',
+  '#t-sav-l': 'Ipon', '#h-sav-l': 'Ipon',
+  '#gentle-l': 'Banayad: walang orasan, may arrow na tuturo ng daan',
+  '#title .help.keys-only': '<kbd>W</kbd>/<kbd>↑</kbd> padyak · <kbd>S</kbd>/<kbd>↓</kbd> preno · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> liko · <kbd>P</kbd> pahinga<br><kbd>Space</kbd> sigaw ng “Pandesaaal!” · Dahan-dahan sa gate na may karatula at kusang maisasabit ang supot.',
+  '#title .help.touch-only': 'Kaliwang hinlalaki: itulak pataas para pumadyak, kaliwa/kanan para lumiko, hilahin pababa o bitawan para magpreno. 🔔 para sumigaw ng “Pandesaaal!”. Dahan-dahan sa gate na may karatula at kusang maisasabit ang supot.',
   '#start': 'Tara, padyak!', '#sum-next': 'Sunod na araw', '#p-title': '⏸ Pahinga muna', '#p-resume': '▶ Tuloy',
 };
 window.applyLang = () => {

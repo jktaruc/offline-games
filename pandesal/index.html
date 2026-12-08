@@ -21,8 +21,9 @@
       <p class="tag">It's 5 AM. Hang warm pandesal on the gates before the sun comes up.</p>
       <p class="row"><b id="t-day">Day 1</b> · <span id="t-sav-l">Savings</span> <b id="t-money">₱300</b></p>
       <button id="start" class="primary">Let's ride!</button>
-      <p class="help keys-only"><kbd>W</kbd>/<kbd>↑</kbd> pedal · <kbd>S</kbd>/<kbd>↓</kbd> brake · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>P</kbd> pause<br>Ride slowly past a gate with a sign and the bags hang by themselves.</p>
-      <p class="help touch-only">Left thumb: drag to ride that way. Slow down at a gate with a sign and the bags hang by themselves.</p>
+      <button id="gentle" class="toggle" aria-pressed="false">🐢 <span id="gentle-l">Gentle mode: no clock, an arrow shows the way</span></button>
+      <p class="help keys-only"><kbd>W</kbd>/<kbd>↑</kbd> pedal · <kbd>S</kbd>/<kbd>↓</kbd> brake · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>P</kbd> pause<br><kbd>Space</kbd> call “Pandesaaal!” · Ride slowly past a gate with a sign and the bags hang by themselves.</p>
+      <p class="help touch-only">Left thumb: push up to pedal, left/right to steer, pull back or let go to brake. 🔔 calls “Pandesaaal!”. Slow down at a gate with a sign and the bags hang by themselves.</p>
     </div>
   </div>
 
@@ -43,8 +44,9 @@
 
   <div id="hud" hidden>
     <div id="clock">5:00 AM</div>
-    <div class="purse"><b id="money">₱0</b><span>🥖 <b id="bags">0</b></span><span>🏠 <b id="done">0/6</b></span></div>
+    <div class="purse"><small id="h-sav-l">Savings</small><b id="money">₱0</b><span>🥖 <b id="bags">0</b></span><span>🏠 <b id="done">0/6</b></span></div>
     <button id="pause" aria-label="Pause">⏸</button>
+    <button id="call" aria-label="Call Pandesal">🔔</button>
     <canvas id="map" width="160" height="160" aria-label="Mini-map"></canvas>
   </div>
   <div id="joy" hidden><i></i></div>
@@ -54,6 +56,7 @@
   <script src="lib/three.min.js"></script>
   <script src="world.js"></script>
   <script src="bike.js"></script>
+  <script src="npc.js"></script>
   <script src="route.js"></script>
   <script src="career.js"></script>
   <script src="game.js"></script>

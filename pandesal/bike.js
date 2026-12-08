@@ -2,7 +2,7 @@
 // heading/turn-rate physics (it rides like a bike: no strafing, no reverse) and the left-thumb joystick.
 window.BIKE = (() => {
   const W = window.WORLD;
-  const K = { MAX_V: 7, ACC: 4.5, BRAKE: 7, COAST: 0.5, TURN_MIN: 1.0, TURN_MAX: 2.4, R: 0.4 };
+  const K = { MAX_V: 7, ACC: 4.5, BRAKE: 7, COAST: 2, LEAN_MAX: 0.35, TURN_MIN: 1.0, TURN_MAX: 2.4, R: 0.4 };
   const mat = c => new THREE.MeshLambertMaterial({ color: c });
   const box = (w, h, d, c) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
   const wheel = r => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.22, 6, 16), mat(0x333333)); m.rotation.y = Math.PI / 2; return m; };
@@ -48,17 +48,13 @@ window.BIKE = (() => {
 
   // ---------- physics ----------
   const turnRate = v => Math.min(K.TURN_MAX, K.TURN_MIN + v * 0.25);   // slow: walk it round; fast: wide-ish turns
-  const blocked = (x, z) => Math.abs(x) > W.HALF - K.R || Math.abs(z) > W.HALF - K.R || !!W.inBlock(x, z, K.R);
-  // inp: { pedal 0..1, brake, steer -1..1 (keys, + is left), want (heading from the joystick, or null) }
+  // api.npcHit (set by npc.js): people and tricycles block the bike too
+  const blocked = (x, z) => Math.abs(x) > W.HALF - K.R || Math.abs(z) > W.HALF - K.R || !!W.inBlock(x, z, K.R) || !!(api.npcHit && api.npcHit(x, z, K.R));
+  // inp: { pedal 0..1, brake, steer -1..1 (+ is left) }; the same for keys and the joystick, never camera-relative
   function step(P, inp, dt) {
-    const rate = turnRate(P.v);
-    let pedal = inp.pedal, dh = 0;
-    if (inp.want != null) {
-      const d = Math.atan2(Math.sin(inp.want - P.h), Math.cos(inp.want - P.h));
-      dh = Math.max(-rate * dt, Math.min(rate * dt, d));
-      if (Math.abs(d) > 1.6) pedal = 0;   // stick pointed behind you: stop pedalling while it turns round
-    } else dh = inp.steer * rate * dt;
-    P.h += dh; P.lean = (P.lean || 0) + ((dh / dt) * P.v * 0.05 - (P.lean || 0)) * Math.min(1, dt * 6);
+    const pedal = inp.pedal, dh = inp.steer * turnRate(P.v) * dt;
+    const lean = Math.max(-K.LEAN_MAX, Math.min(K.LEAN_MAX, (dh / dt) * P.v * 0.05));
+    P.h += dh; P.lean = (P.lean || 0) + (lean - (P.lean || 0)) * Math.min(1, dt * 6);
     if (inp.brake) P.v = Math.max(0, P.v - K.BRAKE * dt);
     else if (pedal > 0 && P.v < K.MAX_V * pedal) P.v = Math.min(K.MAX_V * pedal, P.v + K.ACC * dt);
     else P.v = Math.max(0, P.v - K.COAST * dt);
@@ -73,7 +69,7 @@ window.BIKE = (() => {
   }
 
   // ---------- joystick (from Sunny Isle): left 45% of the screen on touch ----------
-  const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
+  const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0, used: false };
   function joyShow(on) {
     const j = document.querySelector('#joy'); j.hidden = !on; if (!on) return;
     j.style.left = joy.ox + 'px'; j.style.top = joy.oy + 'px';
@@ -82,7 +78,7 @@ window.BIKE = (() => {
   function bindJoystick(el, active) {
     el.addEventListener('pointerdown', e => {
       if (!active() || e.pointerType !== 'touch' || e.clientX > innerWidth * 0.45 || joy.id !== null) return;
-      joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = joy.y = 0; joyShow(true);
+      joy.id = e.pointerId; joy.used = true; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = joy.y = 0; joyShow(true);
     });
     addEventListener('pointermove', e => {
       if (e.pointerId !== joy.id) return;
@@ -93,12 +89,13 @@ window.BIKE = (() => {
     addEventListener('pointerup', end); addEventListener('pointercancel', end);
     addEventListener('blur', () => { joy.id = null; joy.x = joy.y = 0; joyShow(false); });
   }
-  // joystick -> heading to ride toward (relative to the camera) and how hard to pedal
-  function joyInput(camYaw) {
-    const m = Math.min(1, Math.hypot(joy.x, joy.y));
-    if (m < 0.15) return null;
-    return { want: camYaw + Math.atan2(-joy.x, -joy.y), pedal: m };
+  // joystick -> bike input, like handlebars: x steers, up pedals, pulling back brakes. Letting go brakes too.
+  function joyInput() {
+    if (joy.id === null) return joy.used ? { pedal: 0, brake: true, steer: 0 } : null;
+    const x = Math.abs(joy.x) < 0.15 ? 0 : joy.x;
+    return { pedal: joy.y < -0.15 ? Math.min(1, -joy.y) : 0, brake: joy.y > 0.3, steer: -x };
   }
 
-  return { K, make, animate, step, blocked, turnRate, joy, bindJoystick, joyInput };
+  const api = { K, make, animate, step, blocked, turnRate, joy, bindJoystick, joyInput, npcHit: null };
+  return api;
 })();

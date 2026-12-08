@@ -2,8 +2,10 @@
 window.CAREER = (() => {
   const ECON = {
     START_MONEY: 300, BAG_COST: 20, WARM: 30, TIP: 5, COLD: 15,   // tip: per order, if hung before 5:50
-    DAY_S: 180, LATE_S: 30,         // 5:00→6:00 in 180 s; riding on to 6:10 is allowed (cold prices)
-    TIP_BEFORE_S: 150,              // 5:50
+    WAVER: 35,                      // a walk-up buyer pays this for one warm bag (cold after sunrise: COLD)
+    DAY_S: 132, LATE_S: 22,         // 5:00→6:00 in 132 s (2.2 s a minute); riding on to 6:10 is allowed (cold prices)
+    TIP_BEFORE_S: 110,              // 5:50
+    GENTLE_STOP_S: 99,              // gentle mode: the clock stops at 5:45, so nothing goes cold
     BASKET: 14,
   };
   const KEY = 'pandesal-v1';
@@ -42,9 +44,11 @@ window.CAREER = (() => {
 
   // ---------- the day ----------
   const D = { on: false, t: 0 };
-  function startDay(orders) {
-    const loaded = orders.reduce((a, o) => a + o.bags, 0);   // slice 1: loading is automatic, exactly the day's bags
-    Object.assign(D, { on: true, t: 0, loaded, cost: loaded * ECON.BAG_COST, startMoney: C.money, warmBags: 0, coldBags: 0, warmPay: 0, coldPay: 0, tips: 0, sunrise: false });
+  function startDay(orders, wavers = []) {
+    // loading is automatic (until slice 3): the day's order bags plus one spare bag for each waver
+    const loaded = orders.reduce((a, o) => a + o.bags, 0) + wavers.length;
+    Object.assign(D, { on: true, t: 0, loaded, cost: loaded * ECON.BAG_COST, startMoney: C.money, warmBags: 0, coldBags: 0, warmPay: 0, coldPay: 0, tips: 0,
+      waverBags: 0, waverPay: 0, sunrise: false, warned: false, gentle: C.gentle });
     C.money -= D.cost;
     return loaded;
   }
@@ -54,15 +58,22 @@ window.CAREER = (() => {
     C.money += p.pay;
     return p;
   }
+  function sold(w) {   // a waver bought one bag
+    const warm = D.t < ECON.DAY_S; w.pay = warm ? ECON.WAVER : ECON.COLD;
+    D.waverBags++; D.waverPay += w.pay; C.money += w.pay;
+    return { pay: w.pay, warm };
+  }
   // ends the day: the summary numbers, then day+1 and save
   function endDay(left) {
     D.on = false;
-    const income = D.warmPay + D.tips + D.coldPay;
-    const S = { day: C.day, loaded: D.loaded, warmBags: D.warmBags, coldBags: D.coldBags, leftBags: left, warmPay: D.warmPay, tips: D.tips, coldPay: D.coldPay,
-      cost: D.cost, income, net: income - D.cost, before: D.startMoney, savings: C.money, time: D.t };
+    const refund = D.gentle ? left * ECON.BAG_COST : 0;   // gentle mode: the panaderya takes leftover bags back, so a day never loses money
+    C.money += refund;
+    const income = D.warmPay + D.tips + D.coldPay + D.waverPay + refund;
+    const S = { day: C.day, loaded: D.loaded, warmBags: D.warmBags, coldBags: D.coldBags, waverBags: D.waverBags, leftBags: left, warmPay: D.warmPay, tips: D.tips, coldPay: D.coldPay,
+      waverPay: D.waverPay, refund, cost: D.cost, income, net: income - D.cost, before: D.startMoney, savings: C.money, time: D.t, gentle: D.gentle };
     C.day++; save();
     return S;
   }
 
-  return { ECON, KEY, C: () => C, setC: c => { C = clean(c); }, clean, load, save, hour, clockText, sky, SKY, pay, D, startDay, hung, endDay };
+  return { ECON, KEY, C: () => C, setC: c => { C = clean(c); }, clean, load, save, hour, clockText, sky, SKY, pay, D, startDay, hung, sold, endDay };
 })();

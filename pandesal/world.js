@@ -46,8 +46,10 @@ window.WORLD = (() => {
   }
   const pb = blocks.find(b => b.kind === 'panaderya');
   const panaderya = { x: pb.x, z: pb.z + BLOCK / 2 - 4, door: { x: pb.x, z: pb.z + BLOCK / 2 } };
-  // spawn: on the road in front of the panaderya, facing east
+  // spawn: on the road in front of the panaderya, facing east. HOME: the return ring, on the panaderya's side of the road
   const START = { x: pb.x, z: pb.z + BLOCK / 2 + 1.5, h: Math.PI / 2 };
+  const HOME = { x: pb.x, z: pb.z + BLOCK / 2 + 1 }, HOME_R = 3;
+  const STORE = 10;   // this house is the sari-sari store (npc.js opens its window at 5:30); it never orders
 
   // ---------- looks (copied from Jeepney City): soft contact shadows, canvas textures, static merge ----------
   let shadowMat = null;
@@ -166,7 +168,7 @@ window.WORLD = (() => {
     const CLOTH = [0xe53935, 0xfdd835, 0x1e88e5, 0xffffff, 0x43a047, 0xf06292].map(c => mat(c));
     const leafG = new THREE.IcosahedronGeometry(0.4, 0);
 
-    for (const hs of houses) {
+    const makeHouse = (x, z, face) => {
       const g = new THREE.Group(), f = pick(FRONTS), w = 5.4, d = 5, h = rnd(2.8, 3.4);
       const body = new THREE.Mesh(unit, [side(f.paint), side(f.paint), side(f.paint), side(f.paint), front(f), side(f.paint)]);
       body.scale.set(w, h, d); body.position.y = h / 2 + 0.16; g.add(body);
@@ -184,7 +186,14 @@ window.WORLD = (() => {
         for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(unit, pick(CLOTH)); c.scale.set(0.5, 0.6, 0.03); c.position.set(-1.6 + k * 1.05, 1.65, d / 2 + 1); g.add(c); }
       }
       const sh = softShadow(w + 1.5, d + 1.5); sh.position.y = 0.2; g.add(sh);
-      g.position.set(hs.x, 0, hs.z); g.rotation.y = hs.face; scene.add(g);
+      g.position.set(x, 0, z); g.rotation.y = face; scene.add(g);
+    };
+    for (const hs of houses) makeHouse(hs.x, hs.z, hs.face);
+    // the next street over: a row of houses (no orders) on the far side of each edge road, so no road faces open grass
+    for (const [ax, sg, face] of [['z', -1, 0], ['z', 1, Math.PI], ['x', -1, Math.PI / 2], ['x', 1, -Math.PI / 2]]) {
+      const c = sg * (HALF + 4.6);
+      part(unit, M.walk, ax === 'x' ? sg * (HALF + 6) : 0, 0.08, ax === 'z' ? sg * (HALF + 6) : 0, ax === 'x' ? 12 : SIZE + 24, 0.16, ax === 'z' ? 12 : SIZE + 24);
+      for (let t = -HALF + 8; t <= HALF - 8; t += 7) makeHouse(ax === 'x' ? c : t, ax === 'z' ? c : t, face);
     }
 
     // ---------- the panaderya: lit front, sign, a steaming tray of pandesal ----------
@@ -267,7 +276,7 @@ window.WORLD = (() => {
       const sh = softShadow(3, 3, true); sh.position.set(x + 0.4, 0.2, z + 0.3); scene.add(sh);
     };
     for (const b of blocks) if (b.kind === 'houses') for (const dx of [-10, 10]) if (!inEsk(b.x + dx, b.z, -2)) tree(b.x + dx, b.z, rnd() < 0.5);
-    for (let k = 0; k < 60; k++) { const a = rnd(0, Math.PI * 2), r = HALF + rnd(6, 45); tree(Math.cos(a) * r, Math.sin(a) * r, rnd() < 0.5); }
+    for (let k = 0; k < 60; k++) { const a = rnd(0, Math.PI * 2), r = HALF + rnd(15, 45); tree(Math.cos(a) * r, Math.sin(a) * r, rnd() < 0.5); }
     mergeStatic(scene, realScene);
   }
 
@@ -280,7 +289,7 @@ window.WORLD = (() => {
     GLOW.shop.emissiveIntensity = 0.25 + 0.6 * k;
   }
 
-  const api = { N, BLOCK, ROAD, CELL, SIZE, HALF, ESK, roadC, blockC, blocks, eskinita, inEsk, inBlock, onRoad, houses, panaderya, START,
+  const api = { N, BLOCK, ROAD, CELL, SIZE, HALF, ESK, roadC, blockC, blocks, eskinita, inEsk, inBlock, onRoad, houses, panaderya, START, HOME, HOME_R, STORE,
     build, mergeStatic, softShadow, setDark, GLOW };
   return api;
 })();
