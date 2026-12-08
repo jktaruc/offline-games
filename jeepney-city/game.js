@@ -322,7 +322,7 @@
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
   let camMode = 0;   // 0 chase camera, 1 driver's seat
   const CAM_SIDE = 2.3;   // metres to the left of the jeep (3.2 put the camera over the oncoming lane)
-  let kick = 0, camRoll = 0, fovPunch = 0;   // camera feel: braking kick, roll in turns, crash punch
+  let kick = 0, camRoll = 0, fovPunch = 0, camPull = 1;   // camera feel: braking kick, roll in turns, crash punch, eased pole/building pull-in
   const local = (lx, y, lz) => new THREE.Vector3(P.x + lx * Math.cos(P.h) + lz * Math.sin(P.h), y, P.z - lx * Math.sin(P.h) + lz * Math.cos(P.h));
   function placeCamera(dt, snap) {
     const fx = Math.sin(P.h), fz = Math.cos(P.h);
@@ -350,7 +350,6 @@
     for (const q of W.camPoles) {
       const qx = q.x - P.x, qz = q.z - P.z; if (qx * qx + qz * qz > len2 + 4) continue;
       const t = (qx * vx + qz * vz) / len2; if (t <= 0.15 || t >= 1.05) continue;
-      if (q.low && 1.8 + (camPos.y - 1.8) * t < q.low) continue;   // a hanging box: the sight line passes under it
       const ex = qx - vx * t, ez = qz - vz * t; if (ex * ex + ez * ez < (q.r || 0.9) ** 2) tMin = Math.min(tMin, t - 1.2 / Math.sqrt(len2));
     }
     // a building between the jeep and the camera (after a turn the camera swings over a block): pull in the same way
@@ -358,7 +357,8 @@
       const b = W.inBlock(P.x + vx * t, P.z + vz * t, -2);   // -2: the building line (3 m back, upper floors overhang 0.8 m)
       if (b && b.kind !== 'plaza' && b.kind !== 'court') { tMin = Math.min(tMin, t - 1.2 / Math.sqrt(len2)); break; }
     }
-    if (tMin < 1) { tMin = Math.max(0.3, tMin); camera.position.x = P.x + vx * tMin; camera.position.z = P.z + vz * tMin; }
+    camPull = snap || tMin < camPull ? tMin : camPull + (tMin - camPull) * Math.min(1, dt * 5);   // pull in at once, ease back out
+    if (camPull < 0.999) { const t = Math.max(0.3, camPull); camera.position.x = P.x + vx * t; camera.position.z = P.z + vz * t; }
     if (shake) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
     camera.lookAt(camLook); camera.rotateZ(camRoll);
     camClear();

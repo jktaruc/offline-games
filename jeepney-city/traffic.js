@@ -101,7 +101,7 @@ window.TRAFFIC = api => {
   for (const L of W.lights) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 7, 8), M.pole); pole.position.set(L.x + W.ROAD / 2 + 0.8, 3.8, L.z + W.ROAD / 2 + 0.8); scene.add(pole); W.camPoles.push({ x: pole.position.x, z: pole.position.z });
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 10.5), M.pole); arm.position.set(L.x + 3.6, 7.2, L.z + 3.6); arm.rotation.y = Math.PI / 4; scene.add(arm);
-    boxes.push({ L, lamps: [] }); W.camPoles.push({ x: L.x, z: L.z, low: 4.7, r: 1.3 });
+    boxes.push({ L, lamps: [] });   // not a camera pole: the box fades near the camera (camHide), a pull-in here twitched at every light
     // faces: a driver heading +z looks at the -z face, and so on
     for (const [fx, fz, axis] of [[0, -1, 'z'], [0, 1, 'z'], [-1, 0, 'x'], [1, 0, 'x']]) {
       ['red', 'yellow', 'green'].forEach((colour, k) => {
