@@ -193,7 +193,7 @@
   function crash(kind) {
     if (Math.abs(P.v) < 3 || hitCd > 0) return;
     const cost = kind === 'car' ? Math.min(50, Math.round(5 * Math.abs(P.v))) : 70;   // small bumps in a queue cost less; one mistake stays under ~5 fares
-    hitCd = 3; sfx.crash(); shake = 1; P.v *= 1.4;   // bump() right after flips this into a knock-back
+    hitCd = 3; sfx.crash(); shake = 1; fovPunch = 7; P.v *= 1.4;   // bump() right after flips this into a knock-back
     const g = rules.R.grace;   // days 1-3: the first crash of each kind is only a warning, like traffic offences
     if (g && !g[kind]) { g[kind] = true; toast(T(`⚠️ <b>Warning only:</b> ${kind === 'car' ? 'you bumped another vehicle' : 'you bumped a pedestrian'}. ${kind === 'car' ? 'Next time it costs up to −₱50.' : 'Next time it costs −₱70.'}`, `⚠️ <b>Babala lang muna:</b> ${kind === 'car' ? 'nakabangga ka ng sasakyan' : 'nasagi mo ang tumatawid'}. ${kind === 'car' ? 'Sa susunod hanggang −₱50.' : 'Sa susunod −₱70.'}`), 'bad'); return; }
     if (kind === 'car') fine(cost, T(`💥 <b>Crash!</b> You hit another vehicle. −₱${cost} for the damage.`, `💥 <b>Bangga!</b> Nakabangga ka ng sasakyan. −₱${cost} pampagawa.`));
@@ -229,6 +229,7 @@
     P.stuckT = !moved && (keys.gas || keys.brake) ? (P.stuckT || 0) + dt : 0;
     if (P.stuckT > 1) { P.stuckT = 0; if (!unstick()) P.ghost = 1.5; }
     laneAssist(dt, want);
+    feel(dt);
     shake = Math.max(0, shake - dt * 3);
     pax.update(dt);
     rules.update(dt);
@@ -268,23 +269,78 @@
     P.v *= -0.25;
   }
 
+  // ---------- game feel: brake lights, skid marks, air brakes ----------
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 1, 32, 32, 31);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  // brake lights on the player's jeep only: two lamp quads over the taillights and an additive glow, lit while the brake is held
+  const brakeL = (() => {
+    const off = new THREE.MeshBasicMaterial({ color: 0x5a0d08 }), on = new THREE.MeshBasicMaterial({ color: 0xff3020 });
+    const glowM = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff2a1a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const lamps = [], glows = []; let lit = false;
+    for (const s of [-1, 1]) {
+      const l = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.2), off); l.position.set(s * 0.98, 1.0, -3.5); l.rotation.y = Math.PI; lamps.push(l);
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.9), glowM); q.position.set(s * 0.98, 1.0, -3.53); q.rotation.y = Math.PI; q.visible = false; glows.push(q);
+    }
+    return { add: j => j.add(...lamps, ...glows), set(v) { if (v === lit) return; lit = v; for (const l of lamps) l.material = v ? on : off; for (const q of glows) q.visible = v && !camMode; }, lit: () => lit };
+  })();
+  brakeL.add(jeep);
+  // skid marks: one mesh, a ring buffer of quads whose vertex alpha fades out (one draw call, capped; fewer in low-power mode)
+  const SKID_MAX = 120, skidLife = new Float32Array(SKID_MAX), skidPos = new Float32Array(SKID_MAX * 12), skidCol = new Float32Array(SKID_MAX * 16);
+  const skidGeo = new THREE.BufferGeometry(); skidGeo.setAttribute('position', new THREE.BufferAttribute(skidPos, 3)); skidGeo.setAttribute('color', new THREE.BufferAttribute(skidCol, 4));
+  skidGeo.setIndex(Array.from({ length: SKID_MAX }, (_, i) => [0, 1, 2, 2, 1, 3].map(k => i * 4 + k)).flat());
+  const skidMesh = new THREE.Mesh(skidGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }));
+  skidMesh.frustumCulled = false; skidMesh.renderOrder = 1; scene.add(skidMesh);
+  let skidNext = 0, skidLast = null, stopArmed = false;
+  function skidAdd(a, b) {
+    const cap = lite ? 40 : SKID_MAX, i = skidNext++ % cap, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, px = -dz / l * 0.15, pz = dx / l * 0.15;
+    skidPos.set([a.x + px, 0.05, a.z + pz, a.x - px, 0.05, a.z - pz, b.x + px, 0.05, b.z + pz, b.x - px, 0.05, b.z - pz], i * 12);
+    skidLife[i] = 1; skidGeo.attributes.position.needsUpdate = true;
+  }
+  function feel(dt) {
+    brakeL.set(keys.brake && started);
+    // skids: hard braking from speed, or a sharp turn fast
+    const skid = !camMode && ((keys.brake && P.v > 6) || Math.abs(P.steer) * Math.abs(P.v) / 6 > 1.4);
+    if (skid) {
+      const w = [-1, 1].map(s => local(s * 1.05, 0, -2.3 * LEN_K));
+      if (skidLast && Math.hypot(w[0].x - skidLast[0].x, w[0].z - skidLast[0].z) > 0.6) { skidAdd(skidLast[0], w[0]); skidAdd(skidLast[1], w[1]); skidLast = w; }
+      else if (!skidLast) skidLast = w;
+    } else skidLast = null;
+    let dirty = false;
+    for (let i = 0; i < SKID_MAX; i++) if (skidLife[i] > 0) {
+      skidLife[i] = Math.max(0, skidLife[i] - dt / 8); const a = skidLife[i] * 0.7;
+      for (let k = 0; k < 4; k++) skidCol.set([0.04, 0.04, 0.04, a], (i * 4 + k) * 4);
+      dirty = true;
+    }
+    if (dirty) skidGeo.attributes.color.needsUpdate = true;
+    // air brakes: a "pssh" when the jeep comes to a stop at a loading zone
+    if (P.v > 2) stopArmed = true;
+    if (stopArmed && Math.abs(P.v) < 0.3) { stopArmed = false; if (W.zones.some(z => Math.hypot(z.lane.x - P.x, z.lane.z - P.z) < 12)) sfx.pssh(); }
+  }
+  const skidCount = () => skidLife.reduce((n, v) => n + (v > 0 ? 1 : 0), 0);
+
   // ---------- camera ----------
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
   let camMode = 0;   // 0 chase camera, 1 driver's seat
+  const CAM_SIDE = 2.3;   // metres to the left of the jeep (3.2 put the camera over the oncoming lane)
+  let kick = 0, camRoll = 0, fovPunch = 0;   // camera feel: braking kick, roll in turns, crash punch
   const local = (lx, y, lz) => new THREE.Vector3(P.x + lx * Math.cos(P.h) + lz * Math.sin(P.h), y, P.z - lx * Math.sin(P.h) + lz * Math.cos(P.h));
   function placeCamera(dt, snap) {
     const fx = Math.sin(P.h), fz = Math.cos(P.h);
     if (camMode) {   // driver's seat: left side (+x is the jeep's left)
-      camera.position.copy(local(0.55, 2.0, 1.7)); camera.lookAt(local(0.45 - P.steer * 1.5, 1.7, 14));
+      camera.position.copy(local(0.55, 2.0, 1.7)); camera.lookAt(local(0.45 - P.steer * 1.5, 1.7 - kick * 0.35, 14));   // braking: a small nod
+      camera.rotateZ(camRoll * 0.5);
       if (shake) camera.position.y += (Math.random() - 0.5) * shake * 0.3;
       cockpit.userData.wheel.rotation.z = P.steer * 1.2;
       return;
     }
     const fov = baseFov + Math.max(0, P.v) * 0.45;   // a wider view at speed feels faster
-    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+    fovS += (fov - fovS) * Math.min(1, dt * 3);
+    fovPunch = Math.max(0, fovPunch - dt * 20);
+    const fv = fovS - fovPunch;   // a crash punches the view in for a moment
+    if (Math.abs(camera.fov - fv) > 0.05 || snap) { camera.fov = fv; camera.updateProjectionMatrix(); }
     const back = 13 + P.v * 0.15;
-    const want = local(3.2, 4.8 + P.v * 0.05, -back);   // to the left and fairly low: a three-quarter view of the hood and side
-    const look = new THREE.Vector3(P.x + fx * 5, 1.8, P.z + fz * 5);
+    const want = local(CAM_SIDE, 4.8 + P.v * 0.05, -back + kick * 1.2);   // a little left and fairly low: a three-quarter view (not out over the oncoming lane)
+    const look = new THREE.Vector3(P.x + fx * (5 + kick * 3), 1.8 - kick * 0.5, P.z + fz * (5 + kick * 3));   // hard braking: the view kicks forward
     const k = snap ? 1 : 1 - Math.exp(-dt * 4);
     camPos.lerp(want, k); camLook.lerp(look, k);
     camera.position.copy(camPos);
@@ -299,53 +355,147 @@
     }
     if (tMin < 1) { tMin = Math.max(0.3, tMin); camera.position.x = P.x + vx * tMin; camera.position.z = P.z + vz * tMin; }
     if (shake) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
-    camera.lookAt(camLook);
+    camera.lookAt(camLook); camera.rotateZ(camRoll);
+    camClear();
+  }
+  // nothing may fill the lens: hide road users within ~2 m of the camera, and a signal box the camera swings up to
+  function camClear() {
+    const c = camera.position;
+    for (const L of [npc.cars, npc.hw, npc.rivals, npc.peds]) for (const o of L) {
+      const m = o.mesh, near = Math.hypot(m.position.x - c.x, m.position.z - c.z) < 2 + (o.len || 0) / 2;
+      if (near && m.visible) { m.visible = false; m.userData.camHid = true; } else if (!near && m.userData.camHid) { m.visible = true; m.userData.camHid = false; }
+    }
+    rules.camHide(c.x, c.z);
   }
 
   // ---------- sound ----------
+  // everything is synthesized. Mix: engine / sfx / ambience / radio buses -> compressor -> master (mute zeroes the master).
+  // Ambience and radio duck under toasts and important sounds.
   const sfx = (() => {
-    let ac = null, eng = null, eng2 = null, engGain = null, lp = null, squealG = null;
+    let ac = null, mix = null, E = null, A = null, noiseBuf = null;
+    let lastT = 0, revS = 0, lastLoad = 0, dipT = 0, nextBeep = 0, nextBird = 0, nextBeat = 0, beatN = 0;
+    const BASE = { amb: 0.8, radio: 0.9 }, MASTER = 0.9;
+    const gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
+    const filt = (type, f, q, to) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; if (to) b.connect(to); return b; };
+    const osc = (type, f, to) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.connect(to); o.start(); return o; };
+    const loopNoise = to => { const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.loopStart = Math.random(); s.connect(to); s.start(0, Math.random()); return s; };
+    const panner = to => { if (!ac.createStereoPanner) return gain(1, to); const p = ac.createStereoPanner(); p.connect(to); return p; };   // older Safari: no panning
+    const set = (param, v, k = 0.08) => param.setTargetAtTime(v, ac.currentTime, k);
     const init = () => {
       if (ac) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      ac = new AC(); lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
-      eng = ac.createOscillator(); eng.type = 'sawtooth'; engGain = ac.createGain(); engGain.gain.value = 0;
-      eng.connect(lp); lp.connect(engGain); engGain.connect(ac.destination); eng.start();
-      // diesel rumble: a second, lower square voice, and a slow wobble on both (the old engine "chugging")
-      eng2 = ac.createOscillator(); eng2.type = 'square'; eng2.connect(lp); eng2.start();
-      const wob = ac.createOscillator(), wobG = ac.createGain(); wob.frequency.value = 7; wobG.gain.value = 3; wob.connect(wobG); wobG.connect(eng.frequency); wobG.connect(eng2.frequency); wob.start();
-      // tyre squeal: filtered noise, gain driven by cornering
-      const nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      const ns = ac.createBufferSource(); ns.buffer = nb; ns.loop = true; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 6;
-      squealG = ac.createGain(); squealG.gain.value = 0; ns.connect(bp); bp.connect(squealG); squealG.connect(ac.destination); ns.start();
+      ac = new AC();
+      noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); { const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.25;
+      const master = gain(muted() ? 0 : MASTER); comp.connect(master); master.connect(ac.destination);
+      mix = { master, comp, engine: gain(1, comp), sfx: gain(1, comp), amb: gain(BASE.amb, comp), radio: gain(BASE.radio, comp) };
+      // engine: sawtooth fundamental + sub square + a harmonic, low-passed; a firing-rate pulse (diesel knock) on top; plus filtered combustion noise
+      const eng = gain(0, mix.engine), knockAmp = gain(0.7, eng), lp = filt('lowpass', 500, 0.9, knockAmp), h2 = gain(0.2, lp);
+      const v1 = osc('sawtooth', 40, lp), v2 = osc('square', 20, lp), v3 = osc('sawtooth', 80, h2);
+      const knockDepth = gain(0.3, knockAmp.gain), knock = osc('square', 18, knockDepth);   // pulses the level between 0.4 and 1
+      const wd = gain(2.5); osc('sine', 7, wd); wd.connect(v1.frequency); wd.connect(v2.frequency);   // the old engine's 7 Hz chug
+      const nf = filt('bandpass', 300, 0.7), ng = gain(0, eng); nf.connect(ng); loopNoise(nf);
+      // tyre squeal: band-passed noise, driven by cornering and hard braking
+      const sq = filt('bandpass', 2400, 6), squealG = gain(0, mix.sfx); sq.connect(squealG); loopNoise(sq);
+      E = { eng, lp, h2, v1, v2, v3, knock, knockDepth, nf, ng, squealG };
+      // ambience bed: distant traffic hum, rain, a fiesta crowd, crickets at night, a passing tricycle
+      const hum = gain(0, mix.amb); loopNoise(filt('lowpass', 160, 0.5, hum));
+      const rain = gain(0, mix.amb), rf = filt('highpass', 900, 0.3, filt('lowpass', 7000, 0.3, rain)); loopNoise(rf);
+      const crowd = gain(0, mix.amb); loopNoise(filt('bandpass', 650, 0.9, crowd));
+      const crowdLfo = osc('sine', 0.23, gain(0.012, crowd.gain));
+      const crick = gain(0, mix.amb), chirpGate = gain(0.5, crick), pulse = gain(0.5, chirpGate);   // 4.4 kHz, pulsed at 30 Hz, in bursts of ~2 a second
+      osc('sine', 4400, pulse); osc('square', 30, gain(0.5, pulse.gain)); osc('square', 1.7, gain(0.5, chirpGate.gain));
+      const trikePan = panner(mix.amb), trike = gain(0, trikePan), tf = filt('bandpass', 520, 1.6, trike), tOsc = osc('sawtooth', 92, tf);
+      osc('sine', 11, gain(6, tOsc.frequency));   // the two-stroke warble
+      A = { hum, rain, crowd, crick, trike, trikePan, tOsc, crowdLfo };
     };
-    const tone = (f, d, type = 'square', vol = 0.12, delay = 0) => {
+    // a pitched blip on a bus; delay in seconds
+    const tone = (f, d, type = 'square', vol = 0.12, delay = 0, to, f2) => {
       if (!ac || muted()) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + delay;
-      o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
-      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.02);
+      o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d * 0.8);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(g); g.connect(to || mix.sfx); o.start(t); o.stop(t + d + 0.02);
+    };
+    // a burst of filtered noise (air brake, footsteps, door clunk, snare)
+    const burst = (d, type, f, vol, delay = 0, q = 0.8, to, attack = 0.004) => {
+      if (!ac || muted()) return; const s = ac.createBufferSource(), b = filt(type, f, q), g = ac.createGain(), t = ac.currentTime + delay;
+      s.buffer = noiseBuf; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      s.connect(b); b.connect(g); g.connect(to || mix.sfx); s.start(t, Math.random() * 1.5); s.stop(t + d + 0.05);
+    };
+    // ambience and radio step back for a moment
+    const duck = (depth = 0.5, hold = 1) => {
+      if (!mix) return; const t = ac.currentTime;
+      for (const k of ['amb', 'radio']) { const p = mix[k].gain; p.cancelScheduledValues(t); p.setTargetAtTime(BASE[k] * depth, t, 0.05); p.setTargetAtTime(BASE[k], t + hold, 0.4); }
+    };
+    const bird = () => {   // two to four quick rising/falling whistles, somewhere left or right
+      const p = panner(mix.amb); if (p.pan) p.pan.value = Math.random() * 1.6 - 0.8;
+      const f = 2600 + Math.random() * 1800, n = 2 + (Math.random() * 3 | 0);
+      for (let i = 0; i < n; i++) tone(f * (i % 2 ? 1.15 : 1), 0.09, 'sine', 0.025, i * 0.11, p, f * (i % 2 ? 0.85 : 1.35));
     };
     return {
       init,
+      mix: () => mix, bus: n => mix && mix[n], duck,
+      setMute(m) { if (mix) mix.master.gain.value = m ? 0 : MASTER; },
       engine(v, on, load = 0, slip = 0) {
-        if (!ac) return; const f = 38 + Math.abs(v) * 4.2 + load * 10; eng.frequency.value = f; eng2.frequency.value = f * 0.5;
-        lp.frequency.value = 420 + load * 500; engGain.gain.value = on && !muted() ? 0.05 + Math.abs(v) / MAX_V * 0.05 + load * 0.02 : 0;
-        squealG.gain.value = on && !muted() ? Math.min(0.05, Math.max(0, slip - 0.55) * 0.12) : 0;
+        if (!ac) return; const t = ac.currentTime, dt = Math.min(0.1, t - lastT); lastT = t;
+        const s = Math.min(1, Math.abs(v) / MAX_V), live = on && !muted();
+        if (lastLoad > 0.5 && load < 0.5 && s > 0.15) dipT = 0.3;   // lifting off the gas: a short dip in revs
+        lastLoad = load; dipT = Math.max(0, dipT - dt);
+        revS += (load - revS) * Math.min(1, dt * 5);
+        const f = (34 + s * 78 + revS * 14) * (dipT > 0 ? 0.86 + (0.3 - dipT) * 0.3 : 1);
+        set(E.v1.frequency, f, 0.04); set(E.v2.frequency, f * 0.5, 0.04); set(E.v3.frequency, f * 2.01, 0.04);
+        set(E.lp.frequency, 330 + revS * 700 + s * 450); set(E.h2.gain, 0.12 + revS * 0.3);
+        set(E.knock.frequency, f * 0.5, 0.04); set(E.knockDepth.gain, 0.3 * Math.max(0, 1 - s * 3) * (1 - revS * 0.4));   // the knock fades as revs rise
+        set(E.nf.frequency, 240 + s * 700 + revS * 300); set(E.ng.gain, live ? 0.25 + revS * 0.5 : 0);
+        set(E.eng.gain, live ? 0.05 + s * 0.05 + revS * 0.025 : 0, 0.05);
+        set(E.squealG.gain, live ? Math.min(0.05, Math.max(0, slip - 0.55) * 0.12) : 0, 0.04);
+        if (live && v < -0.3 && t > nextBeep) { nextBeep = t + 0.9; tone(1050, 0.32, 'square', 0.035); }   // reversing beeper
       },
-      horn() { tone(415, 0.45, 'square', 0.1); tone(523, 0.45, 'square', 0.08); },
-      horn2() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'square', 0.08, i * 0.16)); },   // the musical busina (original tune)
+      // o: { on, hour, rain, fiesta, trikeK 0..1, trikePan -1..1, lite }
+      ambience(o) {
+        if (!ac) return; const t = ac.currentTime, h = (o.hour || 9) % 24, day = h >= 5.5 && h < 18.5, on = o.on;
+        set(A.hum.gain, on ? 0.35 : 0.12, 0.5);
+        set(A.crick.gain, on && !day ? 0.012 : 0, 0.8);
+        set(A.rain.gain, on && o.rain ? 0.22 : 0, 0.8);
+        set(A.crowd.gain, on && o.fiesta ? 0.05 : 0, 0.8); set(A.crowdLfo.frequency, 0.15 + Math.random() * 0.2, 1);
+        set(A.trike.gain, on ? o.trikeK * 0.07 : 0, 0.1); if (A.trikePan.pan) set(A.trikePan.pan, o.trikePan, 0.1);
+        if (on && day && !o.rain && t > nextBird) { nextBird = t + (o.lite ? 4 : 1.5) + Math.random() * 4; bird(); }
+        if (on && o.fiesta && !o.lite) {   // a far-off fiesta band: bombo, snare, and a little brass tune (original)
+          if (nextBeat < t) nextBeat = t + 0.05;
+          const MEL = [784, 880, 988, 1175, 988, 880, 784, 659];
+          while (nextBeat < t + 0.3) {
+            const d = nextBeat - t, b = beatN++ % 8;
+            if (b % 2 === 0) tone(70, 0.25, 'sine', 0.12, d, mix.amb, 50); else burst(0.12, 'bandpass', 1800, 0.05, d, 0.7, mix.amb);
+            if (b % 2 === 0) tone(MEL[(beatN >> 1) % 8] / 2, 0.36, 'sawtooth', 0.012, d, mix.amb);
+            nextBeat += 0.36;
+          }
+        }
+      },
+      horn() { duck(0.6, 0.5); tone(415, 0.45, 'square', 0.1); tone(523, 0.45, 'square', 0.08); },
+      horn2() { duck(0.5, 0.8); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'square', 0.08, i * 0.16)); },   // the musical busina (original tune)
       ctx: () => ac, muted: () => muted(),
-      coin() { tone(1900, 0.08, 'triangle', 0.08); },
-      kaching() { [1319, 1760, 2093].forEach((f, i) => tone(f, 0.18, 'triangle', 0.08, i * 0.06)); },
+      coin() { tone(2400, 0.05, 'sine', 0.045); tone(3600, 0.04, 'sine', 0.02, 0.01); },   // soft UI click (coin buttons, garage)
+      coinExact() { tone(2093, 0.12, 'triangle', 0.08); tone(2637, 0.2, 'triangle', 0.07, 0.07); },   // exact fare: two coins in the tray
+      kaching(combo = 0) {   // right change: the register, a semitone higher for each step of the combo
+        duck(0.5, 0.6); const k = Math.pow(2, Math.min(combo, 12) / 12);
+        [1319, 1760, 2093].forEach((f, i) => tone(f * k, 0.18, 'triangle', 0.08, i * 0.06)); tone(2637 * k, 0.4, 'sine', 0.03, 0.18);
+      },
+      tip() { [2637, 3136, 3520, 4186].forEach((f, i) => tone(f, 0.12, 'sine', 0.04, 0.1 + i * 0.045)); },   // a little sparkle on top
+      fanfare() { duck(0.3, 1.4); [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.4]].forEach(([f, d], i) => { tone(f, i === 3 ? 0.7 : 0.16, 'triangle', 0.1, d); tone(f / 2, i === 3 ? 0.7 : 0.16, 'square', 0.03, d); }); tone(1319, 0.6, 'sine', 0.04, 0.4); },
       chime() { tone(880, 0.2, 'sine', 0.1); tone(1320, 0.3, 'sine', 0.08, 0.08); },
-      para() { tone(1568, 0.12, 'square', 0.06); tone(1568, 0.12, 'square', 0.06, 0.18); },
-      bad() { tone(196, 0.35, 'sawtooth', 0.08); },
-      whistle() { tone(2800, 0.18, 'sine', 0.12); tone(2800, 0.5, 'sine', 0.12, 0.22); },
-      thud() { tone(90, 0.25, 'triangle', 0.3); },
+      para() { duck(0.5, 1); tone(1568, 0.12, 'square', 0.06); tone(1568, 0.12, 'square', 0.06, 0.18); },
+      bad() { duck(0.5, 0.8); tone(196, 0.35, 'sawtooth', 0.08); tone(185, 0.35, 'sawtooth', 0.05, 0.02); },
+      whistle() { duck(0.4, 1); tone(2800, 0.18, 'sine', 0.12); tone(2800, 0.5, 'sine', 0.12, 0.22); },
+      thud() { tone(90, 0.25, 'triangle', 0.3, 0, null, 55); burst(0.12, 'lowpass', 600, 0.2); },
+      pssh() { burst(0.05, 'bandpass', 2500, 0.08); burst(0.7, 'highpass', 2800, 0.16, 0.06, 0.5, null, 0.03); },   // air brakes at a stop
+      board(off) {   // door/step clunk, then footsteps (getting on: up the step; getting off: down to the curb)
+        tone(off ? 150 : 120, 0.12, 'square', 0.05, 0, null, 70); burst(0.09, 'lowpass', 900, 0.22);
+        for (let i = 0; i < 3; i++) burst(0.06, 'bandpass', off ? 1300 : 900 + i * 150, 0.1, 0.22 + i * 0.24, 1.2);
+      },
       crash() {   // metal crunch: a burst of filtered noise plus a low clank and a rattle
-        if (!ac || muted()) return; const t = ac.currentTime, nb = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate), d = nb.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
-        const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; f.type = 'lowpass'; f.frequency.value = 1800; g.gain.value = 0.5;
-        s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t);
-        tone(70, 0.4, 'sawtooth', 0.25); tone(310, 0.12, 'square', 0.06, 0.05); tone(260, 0.12, 'square', 0.05, 0.14);
+        if (!ac || muted()) return; duck(0.3, 1.2);
+        burst(0.5, 'lowpass', 1800, 0.5); burst(0.25, 'bandpass', 3500, 0.12, 0.03, 2);
+        tone(70, 0.4, 'sawtooth', 0.25, 0, null, 40); tone(310, 0.12, 'square', 0.06, 0.05); tone(260, 0.12, 'square', 0.05, 0.14);
       },
       beep(k = 1) { tone(330 * k, 0.12, 'square', 0.05); tone(330 * k, 0.16, 'square', 0.05, 0.18); },   // other drivers' horns
     };
@@ -361,12 +511,25 @@
   const KOND = { cost: 300, wage: 8, every: 60 };
   let hired = !!save0.konduktor, wageT = 0;
   const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ money, konduktor: hired })); } catch (e) { /* private mode */ } };
-  function earn(x) {
+  function earn(x, quiet) {
     money += x; save(); if (career) career.onEarn(x);
+    if (quiet) return;   // diesel trickling in at the pump: no pulse, no pop
     const m = $('#money'); m.classList.remove('up', 'down'); void m.offsetWidth; m.classList.add(x >= 0 ? 'up' : 'down');
+    moneyPop(x);
+  }
+  // a floating "+₱15" (green) or "−₱60" (red) over the jeep that rises and fades
+  const popV = new THREE.Vector3();
+  function moneyPop(x) {
+    const r = Math.round(x); if (!started || !r) return;
+    popV.set(P.x, 3.6, P.z).project(camera);
+    if (camMode || popV.z > 1) popV.set(0, -0.15, 0);   // driver's seat: just above the dashboard
+    const el = document.createElement('div'), n = document.querySelectorAll('.mpop').length;
+    el.className = 'mpop' + (r < 0 ? ' neg' : ''); el.textContent = (r < 0 ? '−₱' : '+₱') + Math.abs(r).toLocaleString();
+    el.style.left = ((popV.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - popV.y) / 2 * innerHeight - n * 26) + 'px';
+    document.body.appendChild(el); setTimeout(() => el.remove(), 1300);
   }
   // messages: one at a time, a short queue; 'minor' ones (thanks, tips, exact pay...) are skipped when something else is showing
-  const toastQ = []; let toastOn = false;
+  const toastQ = []; let toastOn = false, toastGen = 0;
   const keepAmounts = h => h.replace(/[−-]₱[\d,]+/g, m => `<span style="white-space:nowrap">${m}</span>`);   // never split "−₱70" across lines
   function toast(html, kind = '') {
     if (/minor/.test(kind) && (toastOn || toastQ.length)) return;
@@ -376,10 +539,13 @@
   function nextToast() {
     const it = toastQ.shift(), wrap = $('#toasts'); wrap.textContent = '';
     if (!it) { toastOn = false; return; }
-    toastOn = true;
+    toastOn = true; const gen = toastGen;
     const t = document.createElement('div'); t.className = 'toast ' + it[1]; t.innerHTML = it[0]; wrap.appendChild(t);
-    setTimeout(() => { t.classList.add('out'); setTimeout(nextToast, 250); }, /bad|para/.test(it[1]) ? 2800 : 2000);
+    sfx.duck(/minor/.test(it[1]) ? 0.75 : 0.55, 1.5);
+    setTimeout(() => { if (gen !== toastGen) return; t.classList.add('out'); setTimeout(() => { if (gen === toastGen) nextToast(); }, 250); }, /bad|para/.test(it[1]) ? 2800 : 2000);
   }
+  // end of the shift: no ride message may linger over the summary
+  function clearToasts() { toastGen++; toastQ.length = 0; toastOn = false; $('#toasts').textContent = ''; }
   let days = null;     // tutorial, events and goals (days.js)
   let career = null;   // created below; passengers and the engine ask it about seats, crowds and diesel
   const pax = window.PAX({ scene, W, P, earn, toast, sfx, konduktor: () => hired,
@@ -510,7 +676,7 @@
   const kondText = () => { $('#k-cost').textContent = '₱' + KOND.cost; $('#k-wage').textContent = `₱${KOND.wage} ${T('per minute', 'kada minuto')}`; };
   kondText(); addEventListener('langchange', kondText);
   setHired(hired);
-  $('#mute').addEventListener('click', () => { mutedFlag = !mutedFlag; localStorage.setItem('jeepcity-muted', mutedFlag ? '1' : '0'); $('#mute').textContent = mutedFlag ? '🔇' : '🔊'; if (career) career.radio.mute(mutedFlag); });
+  $('#mute').addEventListener('click', () => { mutedFlag = !mutedFlag; localStorage.setItem('jeepcity-muted', mutedFlag ? '1' : '0'); $('#mute').textContent = mutedFlag ? '🔇' : '🔊'; sfx.setMute(mutedFlag); if (career) career.radio.mute(mutedFlag); });
   $('#mute').textContent = mutedFlag ? '🔇' : '🔊';
   function honk() { sfx.init(); if (career && career.musicalHorn()) sfx.horn2(); else sfx.horn(); npc.honkedAt(); }
   // a shift runs between begin() and end(); the garage / summary screens sit in between
@@ -521,7 +687,7 @@
   }
   function begin() { started = true; $('#hud').hidden = false; sfx.init(); }
   function end() { if (typeof setPause === 'function') setPause(false); started = false; $('#hud').hidden = true; for (const k in keys) keys[k] = false; P.v = 0; }
-  career = window.CAREER({ setMoney: v => { money = v; save(); }, hiredNow: v => { if (v !== undefined) setHired(v); return hired; }, saveKey: SAVE_KEY, trafficK: () => (lite ? 0.6 : 1), W, P, scene, hemi, sun, jeep, toast, sfx, pax, npc, rules, earn, money: () => money, setLength, resetToStart, begin, end,
+  career = window.CAREER({ setMoney: v => { money = v; save(); }, hiredNow: v => { if (v !== undefined) setHired(v); return hired; }, saveKey: SAVE_KEY, clearToasts, trafficK: () => (lite ? 0.6 : 1), W, P, scene, hemi, sun, jeep, toast, sfx, pax, npc, rules, earn, money: () => money, setLength, resetToStart, begin, end,
     konduktor: { hired: () => hired, hireOrFire, KOND } });
   days = window.DAYS({ W, P, scene, hemi, career, pax, npc, rules, toast, sfx, earn, fine, money: () => money });
   career.setDays(days);
@@ -551,13 +717,19 @@
     mg.beginPath(); mg.moveTo(0, 7); mg.lineTo(5, -5); mg.lineTo(-5, -5); mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
     mg.restore();
   }
-  function hud() { $('#speed').textContent = Math.round(Math.abs(P.v) * 3.6); $('#money').textContent = (money < 0 ? '−₱' : '₱') + Math.abs(Math.round(money)).toLocaleString(); $('#money').classList.toggle('neg', money < 0); drawMap(); }
+  // the money counter rolls toward the real amount instead of jumping
+  let shownMoney = money;
+  function hud(dt = 0.016) {
+    const d = money - shownMoney;
+    shownMoney = Math.abs(d) < 0.5 ? money : shownMoney + Math.sign(d) * Math.min(Math.abs(d), Math.max(Math.abs(d) * dt * 6, dt * 40));
+    $('#speed').textContent = Math.round(Math.abs(P.v) * 3.6); $('#money').textContent = (shownMoney < -0.5 ? '−₱' : '₱') + Math.abs(Math.round(shownMoney)).toLocaleString(); $('#money').classList.toggle('neg', shownMoney < -0.5); drawMap();
+  }
 
   // ---------- loop ----------
-  let baseFov = 60;
+  let baseFov = 60, fovS = 60;
   function resize() {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
-    baseFov = w < h ? 75 : 60; camera.fov = baseFov; camera.updateProjectionMatrix();
+    baseFov = w < h ? 75 : 60; camera.fov = fovS = baseFov; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
   // performance: ?lite forces low-power mode; otherwise it switches on by itself if the first seconds of driving run under 40 fps.
@@ -582,9 +754,14 @@
   const puffMat = new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
     gr.addColorStop(0, 'rgba(90,90,90,0.55)'); gr.addColorStop(1, 'rgba(90,90,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), transparent: true, depthWrite: false });
   const PUFFS = Array.from({ length: 24 }, () => { const s = new THREE.Sprite(puffMat.clone()); s.visible = false; scene.add(s); return { s, life: 0 }; });
-  let puffT = 0;
+  let puffT = 0, lastGas = false;
   function puffs(dt, gas) {
     puffT -= dt;
+    if (gas && !lastGas && P.v < 8 && !camMode) for (let k = 0, n = lite ? 2 : 5; k < n; k++) {   // stamping on the gas: a dark burst
+      const p = PUFFS.find(q => q.life <= 0); if (!p) break;
+      p.s.position.copy(local(0.8 + (Math.random() - 0.5) * 0.3, 0.45 + k * 0.06, -3.6 - k * 0.15)); p.life = 1 - k * 0.08; p.s.visible = true; p.s.material.opacity = 1;
+    }
+    lastGas = gas;
     if (puffT <= 0 && started && !paused && !camMode) {
       puffT = gas ? 0.06 : 0.35;
       const p = PUFFS.find(q => q.life <= 0);
@@ -595,24 +772,39 @@
       if (p.life <= 0) p.s.visible = false;
     }
   }
+  // the ambience bed follows the clock and the day's event; the closest tricycle buzzes, panned by where it is
+  function ambience() {
+    let tk = 0, tp = 0;
+    if (started) for (const L of [npc.cars, npc.hw]) for (const c of L) {
+      if (c.type.kind !== 'trike') continue;
+      const dx = c.mesh.position.x - P.x, dz = c.mesh.position.z - P.z, d = Math.hypot(dx, dz), k = 1 - d / 35;
+      if (k > tk) { tk = k; tp = clamp((dx * -Math.cos(P.h) + dz * Math.sin(P.h)) / Math.max(d, 1), -1, 1) * 0.7; }
+    }
+    const ev = days && days.D.event;
+    sfx.ambience({ on: started && !paused, hour: career ? career.hour() : 9, rain: ev === 'rain', fiesta: ev === 'fiesta', trikeK: tk, trikePan: tp, lite });
+  }
   function frame(t) {
     const rawDt = (t - last) / 1000, dt = Math.min(0.05, rawDt); last = t;
     perf(rawDt);
     if (started && !paused && !photo) step(dt);
     // body motion: squat when accelerating, dive when braking, lean out of corners (smoothed, so it feels like suspension)
     const acc = dt > 0 ? (P.v - lastV) / dt : 0; lastV = P.v;
-    const slip = Math.abs(P.steer) * Math.abs(P.v) / 6;   // ~1 = a hard turn at speed
+    const brakeSlip = keys.brake && P.v > 6 && started ? 0.55 + (P.v - 6) / 14 * 0.5 : 0;   // hard braking squeals too
+    const slip = Math.max(Math.abs(P.steer) * Math.abs(P.v) / 6, brakeSlip);   // ~1 = a hard turn at speed
+    kick += ((keys.brake && P.v > 3 && started ? clamp(P.v / 12, 0.3, 1) : 0) - kick) * Math.min(1, dt * 6);
+    camRoll += (-P.steer * Math.min(1, Math.abs(P.v) / 12) * 0.03 - camRoll) * Math.min(1, dt * 4);
     pitch += (clamp(-acc * 0.004, -0.035, 0.035) - pitch) * Math.min(1, dt * 6);
     roll += (clamp(-P.steer * Math.abs(P.v) * 0.0035, -0.05, 0.05) - roll) * Math.min(1, dt * 5);
     jeep.position.set(P.x, 0, P.z); jeep.rotation.set(pitch, P.h, roll, 'YXZ');
     for (const w of jeep.userData.wheels) w.rotation.x += P.v * dt / 0.52;
     sfx.engine(P.v, started && !paused, keys.gas ? 1 : 0, slip);
     puffs(dt, keys.gas && started && !paused);
+    ambience();
     // the shadow box and sun follow the jeep; reflections fade with the daylight
     sun.position.set(P.x + SUN_OFF.x * 0.4, SUN_OFF.y * 0.4, P.z + SUN_OFF.z * 0.4); sun.target.position.set(P.x, 0, P.z);
     const envK = Math.min(1, hemi.intensity / 2.2); for (const m of envMats) m.envMapIntensity = envK;
     if (photo) photoCam(); else if (!started && !(window.G && G.freeCam)) showcaseCam(); else if (!(window.G && G.freeCam)) placeCamera(dt, false);   // freeCam: screenshot tool aims the camera itself
-    hud();
+    hud(dt);
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
@@ -620,7 +812,8 @@
   requestAnimationFrame(frame);
 
   // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name sets up a screenshot) ----------
-  window.G = { placeCamera, setPhoto, photo: () => photo, toast, setPause, paused: () => paused, sfx, lite: () => lite, setLite, days, career, P, keys, step, camera, renderer, pax, rules, npc, KOND, hired: () => hired, setHired, hireOrFire, money: () => money, setMoney: v => { money = v; }, start, blocked, START, MAX_V, jeep, crash, keepAmounts, render: () => renderer.render(scene, camera), started: () => started };
+  window.G = { placeCamera, setPhoto, photo: () => photo, toast, setPause, paused: () => paused, sfx, lite: () => lite, setLite, days, career, P, keys, step, camera, renderer, pax, rules, npc, KOND, hired: () => hired, setHired, hireOrFire, money: () => money, setMoney: v => { money = v; }, start, blocked, START, MAX_V, jeep, crash, keepAmounts, render: () => renderer.render(scene, camera), started: () => started,
+    earn, hud, moneyShown: () => shownMoney, brakeLit: brakeL.lit, skidCount, SKID_MAX, clearToasts, toastCount: () => toastQ.length + (toastOn ? 1 : 0), CAM_SIDE };
   const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
   if (shot && shot !== 'title') {
     start();

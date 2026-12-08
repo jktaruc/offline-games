@@ -193,7 +193,7 @@ window.CAREER = api => {
       toggle() {
         const ac = sfx.ctx(); if (!ac) return false;
         on = !on;
-        if (on) { out = ac.createGain(); out.gain.value = sfx.muted() ? 0 : 1; out.connect(ac.destination); next = ac.currentTime + 0.1; bar = 0; schedule(); timer = setInterval(schedule, 400); }
+        if (on) { out = ac.createGain(); out.gain.value = sfx.muted() ? 0 : 1; out.connect(sfx.bus('radio') || ac.destination); next = ac.currentTime + 0.1; bar = 0; schedule(); timer = setInterval(schedule, 400); }
         else { clearInterval(timer); if (out) out.gain.value = 0; }
         return on;
       },
@@ -208,8 +208,8 @@ window.CAREER = api => {
     const ac = sfx.ctx(), url = window.VOICE && window.VOICE[text];
     if (ac && url) {
       if (ac.currentTime < talking) return;   // one voice at a time
-      const play = buf => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; s.playbackRate.value = 0.95 + Math.random() * 0.2; g.gain.value = 0.9;
-        s.connect(g); g.connect(ac.destination); s.start(); talking = ac.currentTime + buf.duration / s.playbackRate.value; };
+      const play = buf => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; s.playbackRate.value = 0.95 + Math.random() * 0.2; g.gain.value = 0.9; sfx.duck(0.5, buf.duration + 0.3);
+        s.connect(g); g.connect(sfx.bus('sfx') || ac.destination); s.start(); talking = ac.currentTime + buf.duration / s.playbackRate.value; };
       if (clips[text]) play(clips[text]);
       else { const bin = atob(url.split(',')[1]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);   // no fetch: works from file:// too
         ac.decodeAudioData(u8.buffer).then(buf => { clips[text] = buf; play(buf); }).catch(() => {}); }
@@ -237,7 +237,7 @@ window.CAREER = api => {
     toast(`${C.mode === 'night' ? '🌙 ' + T('Night', 'Gabi') : '☀️ ' + T('Day', 'Araw')} ${C.day}: ${W.ROUTES[C.route].name}. Boundary <b>${peso(boundary())}</b>. ${T('Drive until', 'Pasada hanggang')} ${C.mode === 'night' ? '5 AM' : '9 PM'} (${Math.round(ECON.SHIFT / 60)} min).${ev ? `<br>${ev.icon} <b>${ev.name}:</b> ${ev.text}` : ''}`);
   }
   function endShift() {
-    S.on = false; api.end();
+    S.on = false; api.end(); api.clearToasts();
     // passengers still on board get off at the terminal (no fare lost: they paid when they boarded)
     for (const r of [...pax.S.riders]) pax.S.riders.splice(pax.S.riders.indexOf(r), 1);
     pax.S.queue.length = 0; pax.S.cur = null; $('#change').hidden = true;
@@ -289,7 +289,7 @@ window.CAREER = api => {
     const st = atStation();
     if (st && Math.abs(P.v) < 0.6 && C.fuel < tank() - 0.01) {
       const l = Math.min(tank() - C.fuel, 2 * dt);
-      C.fuel += l; api.earn(-l * ECON.DIESEL); S.fillMsg += l;
+      C.fuel += l; api.earn(-l * ECON.DIESEL, true); S.fillMsg += l;
       if (C.fuel >= tank() - 0.01) { toast(`⛽ ${T('Full tank!', 'Puno na ang tangke!')} ${S.fillMsg.toFixed(1)} L × ₱${ECON.DIESEL} = ${peso(-S.fillMsg * ECON.DIESEL)}`, 'minor'); S.fillMsg = 0; save(); }
     } else if (S.fillMsg && !st) S.fillMsg = 0;
     // a barker calls the route when you stop at a loading zone
@@ -328,7 +328,7 @@ window.CAREER = api => {
     $('#g-fuel').textContent = `${C.fuel.toFixed(1)} / ${tank()} L`;
     const need = tank() - C.fuel, cost = Math.ceil(need * ECON.DIESEL);
     const part = Math.floor(Math.max(0, m) / ECON.DIESEL * 10) / 10;   // not enough money for a full tank: buy what you can
-    $('#g-fill').disabled = need < 0.05 || (m < cost && part < 0.1); $('#g-fill').textContent = need < 0.05 ? T('Full', 'Puno') : m >= cost ? `${T('Fill up', 'Magpakarga')} ${peso(cost)}` : `${T('Buy', 'Bumili ng')} ${part.toFixed(1)} L ${peso(Math.ceil(part * ECON.DIESEL))}`;
+    $('#g-fill').disabled = need < 0.05 || (m < cost && part < 0.1); $('#g-fill').textContent = need < 0.05 ? T('Full', 'Puno') : m >= cost ? `${T('Fill up', 'Magpakarga')} ${peso(cost)}` : part < 0.1 ? T('Not enough money', 'Kulang ang pera') : `${T('Buy', 'Bumili ng')} ${part.toFixed(1)} L ${peso(Math.ceil(part * ECON.DIESEL))}`;
     $('#g-routes').innerHTML = W.ROUTES.map((R, k) => R.full && !FULL ? `<button disabled class="locked">${R.name}<small>🔒 Full version</small></button>`
       : `<button data-route="${k}" class="${C.route === k ? 'sel' : ''}">${R.name}<small>${C.routes[k] ? (C.route === k ? T('✓ driving this', '✓ ito ang pasada mo') : T('tap to drive', 'pindutin para ipasada')) : `${T('franchise', 'prangkisa')} ${peso(R.cost)}`}${R.fareK > 1 ? T(' · fares ×', ' · pamasahe ×') + R.fareK : ''}</small></button>`).join('');
     $('#g-modes').innerHTML = MODES.map(m => m.full && !FULL ? `<button disabled class="locked">${m.icon} ${m.name}<small>🔒 Full version</small></button>`

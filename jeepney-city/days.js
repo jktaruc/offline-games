@@ -158,7 +158,7 @@ window.DAYS = api => {
     if (D.event === 'checkpoint') checkpointUpdate();
     if ((goalT += dt) > 0.5) {
       goalT = 0;
-      for (const g of D.goals) if (!g.done && !g.def.atEnd && goalOk(g)) { g.done = true; g.flash = 6; sfx.chime(); }
+      for (const g of D.goals) if (!g.done && !g.def.atEnd && goalOk(g)) { g.done = true; g.flash = 6; sfx.fanfare(); }
       renderGoals(); checkAch();
     }
   }

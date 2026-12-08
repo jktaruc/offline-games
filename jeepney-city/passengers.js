@@ -9,7 +9,16 @@ window.PAX = api => {
 
   const seats = () => (api.seats ? api.seats() : 10), say = t => api.say && api.say(t);
   const WAITING = 12, CHANGE_SECONDS = 20, PICKUP = 14;   // stop within PICKUP metres of someone to take them
-  const NAMES = ['Ate Joy', 'Kuya Jun', 'Mang Tonyo', 'Aling Bebang', 'Lola Cora', 'Junjun', 'Ate Weng', 'Kuya Boy', 'Tita Baby', 'Mang Berto', 'Ate Lorna', 'Kuya Dodong', 'Nene', 'Tatay Ramon'];
+  // y = young (Student discount), a = adult (no discount), s = senior (Senior discount); up to ~29 people are around at once, so 48 names
+  const AGES = {
+    y: ['Junjun', 'Nene', 'Bunso', 'Totoy', 'Inday', 'Popoy', 'Jopet', 'Bea', 'Migo', 'Kaye', 'Ella', 'Paolo', 'Andeng', 'Jomar', 'Dindin'],
+    a: ['Ate Joy', 'Kuya Jun', 'Ate Weng', 'Kuya Boy', 'Tita Baby', 'Ate Lorna', 'Kuya Dodong', 'Tito Rey', 'Tita Marites', 'Ate Cha', 'Kuya Bong', 'Tito Nonoy', 'Ate Len', 'Kuya Jojo', 'Tita Liza', 'Mang Arnel', 'Rowena', 'Edgar'],
+    s: ['Mang Tonyo', 'Aling Bebang', 'Lola Cora', 'Mang Berto', 'Tatay Ramon', 'Lolo Pepe', 'Lola Nita', 'Aling Puring', 'Mang Isko', 'Lola Charing', 'Lolo Ben', 'Nanay Fe', 'Aling Tessie', 'Lolo Andoy', 'Lola Pacing'],
+  };
+  const NAMES = [...AGES.y, ...AGES.a, ...AGES.s];
+  const ageOf = n => (AGES.y.includes(n) ? 'y' : AGES.s.includes(n) || /^(Lola|Lolo|Aling|Nanay|Tatay)\b/.test(n) ? 's' : 'a');
+  // the same 25% of riders get a discount overall, all of it on young and senior names (adults pay full)
+  const DISC_P = Math.min(1, 0.25 * NAMES.length / (AGES.y.length + AGES.s.length));
   const SHIRTS = [0xd23f2a, 0x1f5fa8, 0xf2b632, 0x3f8f4f, 0xe07aa0, 0x7a5cc7, 0xffffff, 0xf08a3c];
   const SKIN = [0x8d5a3b, 0xa8704a, 0xc08a5e, 0x7a4a2e, 0xb57c52];
   const BILLS = [20, 20, 50, 50, 100];
@@ -91,13 +100,14 @@ window.PAX = api => {
   function board(w) {
     S.waiting.splice(S.waiting.indexOf(w), 1);
     // they walk to the jeep's rear door, then disappear inside
-    S.walkers.push({ mesh: w.mesh, from: { x: w.x, z: w.z }, to: { x: P.x - Math.sin(P.h) * 3.6, z: P.z - Math.cos(P.h) * 3.6 }, t: 0, dur: 0.8, remove: true });
+    S.walkers.push({ mesh: w.mesh, from: { x: w.x, z: w.z }, to: { x: P.x - Math.sin(P.h) * 3.6, z: P.z - Math.cos(P.h) * 3.6 }, t: 0, dur: 1.0, remove: true });
+    sfx.board(false);
     // they get off at another zone further along the route
     const from = w.zone ? w.zone.s : W.routeNear(w.x, w.z).s;
     const options = W.zones.filter(z => { const a = W.ahead(from, z.s); return a > 150 && a < W.ROUTE_LEN * 0.8; });
     const zone = pick(options.length ? options : W.zones), ride = W.ahead(from, zone.s);
     const dest = { x: zone.lane.x, z: zone.lane.z, zone };
-    const full = fareFor(ride), disc = Math.random() < 0.25 ? pick(DISC) : null;
+    const age = ageOf(w.name), full = fareFor(ride), disc = age !== 'a' && Math.random() < DISC_P ? (Math.random() < 0.15 ? DISC[2] : DISC[age === 'y' ? 0 : 1]) : null;   // a few are PWD
     const r = { name: w.name, shirt: w.shirt, skin: w.skin, dest, full, disc, fare: disc ? Math.round(full * 0.8) : full, payAt: S.t + rnd(2, 4), paid: false, called: false, from: { x: w.x, z: w.z } };
     S.riders.push(r);
     const who = `${r.disc ? r.disc.icon + ' ' : ''}${r.name}${r.disc ? ` (${r.disc.label}, −20%)` : ''}`, m = Math.round(ride);
@@ -109,7 +119,7 @@ window.PAX = api => {
     say('Bayad po!');
     let paid = r.fare;
     if (Math.random() >= 0.35 || S.forceBill) { paid = pick(BILLS); while (paid <= r.fare) paid = paid === 20 ? 50 : 100; S.forceBill = false; }
-    if (paid === r.fare) { earn(r.fare); sfx.coin(); toast(T(`“Here's my fare!” ${r.name} paid exact: ₱${r.fare}`, `“Bayad po!” Eksakto ang bayad ni ${r.name}: ₱${r.fare}`), 'minor'); return; }
+    if (paid === r.fare) { earn(r.fare); sfx.coinExact(); toast(T(`“Here's my fare!” ${r.name} paid exact: ₱${r.fare}`, `“Bayad po!” Eksakto ang bayad ni ${r.name}: ₱${r.fare}`), 'minor'); return; }
     S.queue.push({ name: r.name, fare: r.fare, full: r.full, disc: r.disc, paid, given: 0, t: 0 });
   }
 
@@ -119,9 +129,10 @@ window.PAX = api => {
     const side = right(), door = { x: P.x - Math.sin(P.h) * 3.6, z: P.z - Math.cos(P.h) * 3.6 };
     mesh.position.set(door.x, 0.3, door.z); scene.add(mesh);
     S.walkers.push({ mesh, from: door, to: { x: door.x + side.x * 6, z: door.z + side.z * 6 }, t: 0, dur: 1.6, remove: true, fade: true });
+    sfx.board(true);
     if (onTime) {
       S.served++; sfx.chime();
-      if (Math.random() < 0.25 + (api.tipBonus ? api.tipBonus() * 0.15 : 0)) { const tip = 1 + ((Math.random() * 4) | 0); earn(tip); toast(T(`“Thank you!” ${r.name} tipped ₱${tip}`, `“Salamat po!” Nag-tip si ${r.name} ng ₱${tip}`), 'good minor'); }
+      if (Math.random() < 0.25 + (api.tipBonus ? api.tipBonus() * 0.15 : 0)) { const tip = 1 + ((Math.random() * 4) | 0); earn(tip); sfx.tip(); toast(T(`“Thank you!” ${r.name} tipped ₱${tip}`, `“Salamat po!” Nag-tip si ${r.name} ng ₱${tip}`), 'good minor'); }
       else toast(T(`“Thank you!” ${r.name} got off.`, `“Salamat po!” Bumaba na si ${r.name}.`), 'good minor');
     } else {
       S.missed++; sfx.bad(); toast(T(`“You passed my stop!” You missed ${r.name}'s stop.`, `“Lampas na po!” Nalampasan mo ang babaan ni ${r.name}.`), 'bad');
@@ -142,11 +153,11 @@ window.PAX = api => {
     const c = S.cur; if (!c) return;
     const need = c.paid - c.fare;
     if (c.given === need) {
-      earn(c.fare); S.combo++; S.gave++; S.bestCombo = Math.max(S.bestCombo || 0, S.combo); sfx.kaching();
+      earn(c.fare); S.combo++; S.gave++; S.bestCombo = Math.max(S.bestCombo || 0, S.combo); sfx.kaching(S.combo);
       const bonus = Math.min(Math.floor(S.combo / 3), 3);   // 3 right in a row: +₱1, 6: +₱2, 9+: +₱3
       if (bonus) earn(bonus);
       const comboTxt = bonus ? ` 🔥 Combo ×${S.combo}: +₱${bonus}` : '';
-      if (Math.random() < 0.15) { const tip = 1 + ((Math.random() * 5) | 0); earn(tip); toast((c.byK ? T('👤 Conductor: ', '👤 Konduktor: ') : '') + T('Correct change! ', 'Tamang sukli! ') + T(`${c.name} tipped ₱${tip}`, `Nag-tip si ${c.name} ng ₱${tip}`) + comboTxt, 'good minor'); }
+      if (Math.random() < 0.15) { const tip = 1 + ((Math.random() * 5) | 0); earn(tip); sfx.tip(); toast((c.byK ? T('👤 Conductor: ', '👤 Konduktor: ') : '') + T('Correct change! ', 'Tamang sukli! ') + T(`${c.name} tipped ₱${tip}`, `Nag-tip si ${c.name} ng ₱${tip}`) + comboTxt, 'good minor'); }
       else toast((c.byK ? T('👤 Conductor: ', '👤 Konduktor: ') : '') + T('Correct change! ✓', 'Tamang sukli! ✓') + comboTxt, 'good minor');
     } else if (c.given > need) {
       S.combo = 0; earn(c.fare - (c.given - need)); sfx.bad();
@@ -214,7 +225,12 @@ window.PAX = api => {
     // walkers (boarding / getting off)
     for (const k of [...S.walkers]) {
       k.t += dt; const f = Math.min(1, k.t / k.dur);
-      k.mesh.position.set(k.from.x + (k.to.x - k.from.x) * f, 0.3 + Math.abs(Math.sin(k.t * 10)) * 0.08, k.from.z + (k.to.z - k.from.z) * f);
+      // boarding: a step up onto the rear step at the end; getting off: a hop down from it at the start
+      let y = 0.3 + Math.abs(Math.sin(k.t * 10)) * 0.08;
+      if (!k.fade && f > 0.65) { const u = (f - 0.65) / 0.35; y = 0.3 + u * 0.45 + Math.sin(u * Math.PI) * 0.3; }
+      if (k.fade && f < 0.2) { const u = f / 0.2; y = 0.75 - u * 0.45 + Math.sin(u * Math.PI) * 0.2; }
+      k.mesh.position.set(k.from.x + (k.to.x - k.from.x) * f, y, k.from.z + (k.to.z - k.from.z) * f);
+      const sw = Math.sin(k.t * 10) * 0.5, L = k.mesh.userData.legs; if (L) { L[0].rotation.x = sw; L[1].rotation.x = -sw; }
       k.mesh.rotation.y = Math.atan2(k.to.x - k.from.x, k.to.z - k.from.z);
       if (f >= 1) { scene.remove(k.mesh); S.walkers.splice(S.walkers.indexOf(k), 1); }
     }
@@ -233,5 +249,5 @@ window.PAX = api => {
 
   // switching routes: everyone waiting at the old route's stops goes home
   function setRoute() { for (const w of S.waiting) scene.remove(w.mesh); S.waiting.length = 0; buildSpots(); }
-  return { S, update, drawMap, spots, give, addCoin, board, pay, person, seats, setRoute, fareFor, timeoutPenalty, CHANGE_SECONDS };
+  return { NAMES, AGES, ageOf, spawnWaiting, S, update, drawMap, spots, give, addCoin, board, pay, person, seats, setRoute, fareFor, timeoutPenalty, CHANGE_SECONDS };
 };

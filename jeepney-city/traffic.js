@@ -97,16 +97,17 @@ window.TRAFFIC = api => {
   }
   // traffic lights: a signal box hung over the middle of each intersection; each face shows its approach's colour
   const lamps = [];   // { L, axis, mesh, colour }
+  const boxes = [];   // signal boxes: one InstancedMesh (not merged), so a box the chase camera swings into can be hidden
   for (const L of W.lights) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 7, 8), M.pole); pole.position.set(L.x + W.ROAD / 2 + 0.8, 3.8, L.z + W.ROAD / 2 + 0.8); scene.add(pole); W.camPoles.push({ x: pole.position.x, z: pole.position.z });
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 10.5), M.pole); arm.position.set(L.x + 3.6, 7.2, L.z + 3.6); arm.rotation.y = Math.PI / 4; scene.add(arm);
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 1.1), M.box); box.position.set(L.x, 6.2, L.z); scene.add(box); W.camPoles.push({ x: L.x, z: L.z, low: 4.7, r: 1.3 });
+    boxes.push({ L, lamps: [] }); W.camPoles.push({ x: L.x, z: L.z, low: 4.7, r: 1.3 });
     // faces: a driver heading +z looks at the -z face, and so on
     for (const [fx, fz, axis] of [[0, -1, 'z'], [0, 1, 'z'], [-1, 0, 'x'], [1, 0, 'x']]) {
       ['red', 'yellow', 'green'].forEach((colour, k) => {
         const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), M.off);
         lamp.position.set(L.x + fx * 0.56, 7.0 - k * 0.8, L.z + fz * 0.56); lamp.rotation.y = Math.atan2(fx, fz); realScene.add(lamp);
-        lamps.push({ L, axis, mesh: lamp, colour });
+        lamps.push({ L, axis, mesh: lamp, colour }); boxes[boxes.length - 1].lamps.push(lamp);
       });
     }
     // stop lines on the four approaches (curb-lane side)
@@ -128,6 +129,19 @@ window.TRAFFIC = api => {
   }
 
   W.mergeStatic(scene, realScene);
+  const boxIM = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 2.6, 1.1), M.box, Math.max(1, boxes.length)), m4 = new THREE.Matrix4(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
+  boxes.forEach((b, i) => { b.i = i; b.hid = false; boxIM.setMatrixAt(i, m4.makeTranslation(b.L.x, 6.2, b.L.z)); });
+  boxIM.count = boxes.length; realScene.add(boxIM);
+  // the camera turning through an intersection can swing right up to the box: hide it (and its lamps) while it is that close
+  function camHide(cx, cz) {
+    let dirty = false;
+    for (const b of boxes) {
+      const near = Math.hypot(cx - b.L.x, cz - b.L.z) < 3;
+      if (near === b.hid) continue;
+      b.hid = near; dirty = true; boxIM.setMatrixAt(b.i, near ? HIDE : m4.makeTranslation(b.L.x, 6.2, b.L.z)); for (const l of b.lamps) l.visible = !near;
+    }
+    if (dirty) boxIM.instanceMatrix.needsUpdate = true;
+  }
 
   // ---------- rules ----------
   const R = { t: 0, inLight: null, flowCd: 0, flowWarned: false, offRoute: false, offWarned: false, fines: 0, caught: [] };
@@ -195,5 +209,5 @@ window.TRAFFIC = api => {
     g.fillStyle = '#ff7a00'; for (const e of W.enforcers) { g.beginPath(); g.arc(c + e.x * s, c + e.z * s, 2.5, 0, 7); g.fill(); }
   }
 
-  return { R, update, drawMap, FINES, lightAhead, showRoute, book };
+  return { R, update, drawMap, FINES, lightAhead, showRoute, book, camHide, boxes };
 };

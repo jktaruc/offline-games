@@ -44,6 +44,12 @@ body.touch .keys-only { display: none; }
 .purse b#money { display: block; font: 900 24px var(--round); line-height: 1.1; color: #2e7d32; }
 .purse span { font-size: 12px; font-weight: 700; color: #6b5a48; }
 #money.up { animation: pop .35s; } #money.down { animation: drop .45s; color: var(--red); }
+/* floating money pops over the jeep (game.js moneyPop) */
+.mpop { position: fixed; z-index: 7; pointer-events: none; transform: translate(-50%, -50%); font: 900 24px var(--round); color: #4be36a; white-space: nowrap;
+  -webkit-text-stroke: 1px #0b3d17; text-shadow: 0 2px 0 #0b3d17, 0 3px 8px #0006; animation: mpop 1.2s ease-out forwards; }
+.mpop.neg { color: #ff4a3a; -webkit-text-stroke-color: #4a0b06; text-shadow: 0 2px 0 #4a0b06, 0 3px 8px #0006; }
+@keyframes mpop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 30% { transform: translate(-50%, -70%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -240%); } }
+body.photo .mpop { visibility: hidden; }
 @keyframes pop { 40% { transform: scale(1.25); } }
 @keyframes drop { 30% { transform: translateY(4px); } }
 
