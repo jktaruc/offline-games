@@ -24,19 +24,21 @@
     { name: 'Top row', steps: [['e', 'i'], ['r', 'u'], ['t', 'o'], ['w', 'y'], ['q', 'p']] },
     { name: 'Bottom row', steps: [['c', 'n'], ['m', 'v'], ['b', 'x'], ['z']] },
     // word reefs (slice 5): no letter steps; lesson n uses word groups 1..n (words.js)
-    { name: 'Picture words', steps: [], words: WORDS.cvc }, { name: 'Sight words', steps: [], words: WORDS.sight }];
+    { name: 'Picture words', steps: [], words: WORDS.cvc }, { name: 'Sight words', steps: [], words: WORDS.sight },
+    { name: 'Sentences', steps: [], words: WORDS.sent, sent: true }];   // slice 6: one sentence a bubble, space between words
   const WORDY = st => !!STAGES[st]?.words;
-  const WORD_LEN = 8, WORD_CAP = 30;   // 8 words a lesson, at most 30 letters (150 s at 12 LPM)
+  const WORD_LEN = 8, SENT_LEN = 3, WORD_CAP = 30;   // 8 words a lesson, at most 30 letters (150 s at 12 LPM)
   const LAST = STAGES.length - 1, STEPS = STAGES[1].steps;
   const ROUND_LEN = 20, FRIEND_EVERY = 4, GOLD_AT = 13, NEW_SHARE = .6;   // GOLD_AT: bubble 14 is golden, the mid-round surprise
   const LESSONS = 5, GAP_CAP = 10000;   // 5 lessons a reef; a look away counts as 10 s at most in the speed score
   const gnum = (st, n) => (st - 1) * LESSONS + n;   // lessons are numbered across the game: Home row 1-5, Top row 6-10, Bottom row 11-15
   // the lesson path of every reef: 3 lessons, the mid monster, 2 lessons, the boss
   const PATH = [['l', 1], ['l', 2], ['l', 3], ['f', 'mid'], ['l', 4], ['l', 5], ['f', 'boss']];
+  const fcol = f => f === 8 ? '#b9a7d6' : FINGERS[f].c;   // 8 = the thumbs (space)
   const mix = (hex, w) => { const n = parseInt(hex.slice(1), 16); return `rgb(${[16, 8, 0].map(s => Math.round(((n >> s) & 255) * (1 - w) + 255 * w)).join(',')})`; };
 
   // ---- save ----
-  const blank = () => ({ stage: 1, stats: {}, rounds: [], stars: {}, stickers: [], unlocked: 1, muted: false, voice: true, hands: true, lessons: {}, best: {}, pals: [], words: [] });
+  const blank = () => ({ stage: 1, stats: {}, rounds: [], stars: {}, stickers: [], unlocked: 1, muted: false, voice: true, hands: true, lessons: {}, best: {}, pals: [], words: [], all: false });
   // slice 1-2 saves have no lessons: the i-th round with ≥ 50% on a stage becomes lesson i (up to 5) with that round's stars
   const migrate = rounds => Object.fromEntries([1, 2, 3].map(st => [st, rounds.filter(r => r && r.stage === st && r.acc >= .5).slice(0, LESSONS).map(r => r.stars || 1)]).filter(([, l]) => l.length));
   function load() {
@@ -236,7 +238,7 @@
   const lessonsOf = st => S.lessons[st] || [];
   const done = (st, n) => lessonsOf(st)[n - 1] > 0;   // passed at ≥ 50% first try (below 50% never counts)
   const doneCount = st => lessonsOf(st).filter(x => x > 0).length;
-  const past = st => st < S.unlocked;   // a reef already passed (old saves too): every lesson and lair stays open, battles are optional
+  const past = st => st < S.unlocked || !!S.all;   // S.all: the parent view's unlock-all (opens everything, befriends no one)   // a reef already passed (old saves too): every lesson and lair stays open, battles are optional
   const lessonOpen = (st, n) => st <= S.unlocked && n >= 1 && n <= LESSONS && (n === 1 || past(st) || done(st, n - 1));
   const foeOf = (st, at) => Object.keys(FOES).find(id => FOES[id].stage === st && FOES[id].at === at);
   // the mid lair opens after lesson 3; the boss after lesson 5 with every letter of the reef met (no star rule: the lessons pace her)
@@ -289,10 +291,10 @@
   // word lesson n: the newest word group plus review from the groups before (half and half; lesson 1 is all new), ≤ WORD_CAP letters
   function makeWords(st, lesson = frontier(st)) {
     const groups = STAGES[st].words, k = Math.min(lesson, groups.length), cur = groups[k - 1].map(w => w[0]), older = groups.slice(0, k - 1).flat().map(w => w[0]);
-    const nNew = older.length ? WORD_LEN / 2 : WORD_LEN;
+    const n = STAGES[st].sent ? SENT_LEN : WORD_LEN, nNew = older.length ? Math.ceil(n / 2) : n;   // sentences: 3 a lesson, 2 new and 1 review
     let best = null;
     for (let t = 0; t < 60; t++) {
-      const fresh = draw(cur, nNew), out = [fresh[0], ...[...fresh.slice(1), ...draw(older, WORD_LEN - nNew)].sort(() => Math.random() - .5)];   // a new word opens the lesson
+      const fresh = draw(cur, nNew), out = [fresh[0], ...[...fresh.slice(1), ...draw(older, n - nNew)].sort(() => Math.random() - .5)];   // a new word opens the lesson
       const len = out.join('').length;
       if (!best || len < best.len) best = { out, len };
       if (len <= WORD_CAP) break;
@@ -302,7 +304,7 @@
   }
   function screen(id) {
     for (const s of ['title', 'play', 'map', 'path', 'book']) $('#' + s).hidden = s !== id;
-    $('#end').hidden = true; $('#leave').hidden = true; $('#join').hidden = true;
+    $('#end').hidden = true; $('#leave').hidden = true; $('#join').hidden = true; $('#parent').hidden = true;
     if (id !== 'play') { R = null; hush(); }
   }
   // one activity (lesson or battle) finished this visit. After 3, or after 5 min, Inko suggests a break once a visit (never a lock).
@@ -364,13 +366,13 @@
   function paintWord() {
     const b = R && R.els[R.i]; if (!b || !b.classList.contains('word')) return;
     b.querySelectorAll('.w b').forEach((e, k) => { e.classList.toggle('done', k < R.j); e.classList.toggle('cur', k === R.j); });
-    b.style.setProperty('--c', FINGERS[FINGER_OF[R.letters[R.i][R.j]]].c);
+    b.style.setProperty('--c', fcol(FINGER_OF[R.letters[R.i][R.j]]));
   }
   function mkBubble(i) {
-    const ch = R.letters[i], b = document.createElement('div'), f = FINGERS[FINGER_OF[ch[0]]], word = ch.length > 1, pic = word && R.pics?.[ch];
+    const ch = R.letters[i], b = document.createElement('div'), f = { c: fcol(FINGER_OF[ch[0]]) }, word = ch.length > 1, pic = word && R.pics?.[ch];
     const isNew = R.letters.indexOf(ch) === i && (word ? !S.words.includes(ch) : !met(ch));   // first time she ever meets this letter or word
-    b.className = 'bub s3' + (word ? ' word' : '') + (pic ? ' pic' : '') + (i === R.gold && !R.foe ? ' gold' : ''); b.dataset.i = i; b.style.setProperty('--c', f.c); b.style.setProperty('--n', ch.length);
-    b.innerHTML = (word ? `${pic ? `<em>${pic}</em>` : ''}<span class="w">${[...ch].map(c => `<b style="--c:${FINGERS[FINGER_OF[c]].c}">${c}</b>`).join('')}</span>` : `<span>${ch}</span>`) + (isNew ? '<i>new!</i>' : '');
+    b.className = 'bub s3' + (word ? ' word' : '') + (ch.includes(' ') ? ' sent' : '') + (pic ? ' pic' : '') + (i === R.gold && !R.foe ? ' gold' : ''); b.dataset.i = i; b.style.setProperty('--c', f.c); b.style.setProperty('--n', ch.length);
+    b.innerHTML = (word ? `${pic ? `<em>${pic}</em>` : ''}<span class="w">${[...ch].map((c, k) => `<b${c === ' ' ? ' class="sp"' : ''} style="--c:${fcol(FINGER_OF[c])}">${c === ' ' ? '' : c === 'i' && (ch[k - 1] || ' ') === ' ' && (ch[k + 1] || ' ') === ' ' ? 'I' : c}</b>`).join('')}</span>` : `<span>${ch}</span>`) + (isNew ? '<i>new!</i>' : '');
     $('#stage').appendChild(b); b.offsetWidth; return b;
   }
   function syncBubbles() {
@@ -399,7 +401,7 @@
   }
   function stat(ch, field) { (S.stats[ch] = S.stats[ch] || { hit: 0, miss: 0 })[field]++; }
   function correct(k) {
-    const f = FINGER_OF[k], b = R.els[R.i], item = R.letters[R.i], [x, y] = center(b), col = FINGERS[f].c, fight = !!R.foe, gold = !fight && R.i === R.gold, t = now(), len = R.letters.length;
+    const f = FINGER_OF[k], b = R.els[R.i], item = R.letters[R.i], [x, y] = center(b), col = fcol(f), fight = !!R.foe, gold = !fight && R.i === R.gold, t = now(), len = R.letters.length;
     stat(k, 'hit');
     if (R.misses === 0) R.first++; else R.clean = false;   // first try counts per letter
     R.active += Math.min(t - R.lastT, GAP_CAP); R.lastT = t;   // speed score: the gaps between letters, each capped at 10 s
@@ -407,6 +409,7 @@
       const lt = b.querySelectorAll('.w b')[R.j], [lx, ly] = center(lt);
       R.j++; R.misses = 0;
       SFX.key(f, true); SFX.letter(R.j); burst(lx, ly, col, fight ? 6 : 9); arm(f, 'swing');
+      if (k === ' ') { SFX.word(); burst(lx, ly, '#fff6a8', 12); arm(3, 'swing'); arm(4, 'swing'); }   // a space ends a word of the sentence: a little chime
       lt.classList.remove('tick'); void lt.offsetWidth; lt.classList.add('tick');
       $$('.key.hint').forEach(e => e.classList.remove('hint')); unforceHands();
       paintWord(); lightFinger(FINGER_OF[wantKey()]);
@@ -523,7 +526,7 @@
     $('#end-title').textContent = ['', 'You did it!', 'Great job!', 'Amazing!'][stars];
     $('#stars').innerHTML = [0, 1, 2].map(i => `<div class="star${i < stars ? ' lit' : ''}" style="animation-delay:${.25 + i * .3}s">${STAR}</div>`).join('');
     const wordy = R.letters[0].length > 1;   // word lessons count whole words typed with no miss
-    roll($('#acc-n'), wordy ? R.perfect : R.first); $('#acc-of').textContent = wordy ? `${R.letters.length} words right` : `${R.total} popped`;
+    roll($('#acc-n'), wordy ? R.perfect : R.first); $('#acc-of').textContent = wordy ? `${R.letters.length} ${STAGES[R.stage].sent ? 'sentences' : 'words'} right` : `${R.total} popped`;
     roll($('#lpm-n'), res.lpm); roll($('#aim-n'), Math.round(acc * 100));
     $('#newbest').hidden = !res.newBest;
     $('#sticker').outerHTML = stickerEl(sticker).replace('class="sticker', 'id="sticker" class="sticker');
@@ -554,7 +557,7 @@
   function map() {
     screen('map'); SFX.tap();
     $('#nodes').innerHTML = STAGES.slice(1).map((g, i) => {
-      const st = i + 1, open = st <= S.unlocked, all = g.steps.flat(), sample = g.words?.slice(0, 3).map(gr => gr[0][0]);
+      const st = i + 1, open = st <= S.unlocked, all = g.steps.flat(), sample = g.words?.slice(0, g.sent ? 1 : 3).map(gr => gr[0][0]);
       const letters = sample ? sample.map(w => S.words.includes(w) ? w : `<i>${w}</i>`).join(' · ') : all.map(c => met(c) ? c : `<i>${c}</i>`).join(' ');   // word reefs show a word from each of their first groups
       const best = sample ? S.stars[st] || 0 : Math.floor((S.stars[st] || 0) * all.filter(met).length / all.length);   // letter stars only count letters she has typed
       const prog = open ? `<span class="nprog">${shells(doneCount(st), LESSONS)}</span>` : '';   // one shell per lesson passed
@@ -644,10 +647,12 @@
     let pool = all.filter(w => S.words.includes(w));
     if (pool.length < 2) pool = STAGES[foe.stage].words[0].map(w => w[0]);   // unlock-all with nothing typed yet: the reef's first group
     const own = pool.filter(w => STAGES[foe.stage].words.flat().some(x => x[0] === w)), other = pool.filter(w => !own.includes(w));
+    if (STAGES[foe.stage].sent) other.length = 0;   // sentence monsters: only sentences (one sentence = one blast)
+    if (!own.length && STAGES[foe.stage].sent) own.push(...STAGES[foe.stage].words[0].map(w => w[0]));
     const nOwn = !own.length ? 0 : other.length ? Math.ceil(foe.need * .6) : foe.need;   // most words come from this monster's own reef
     let best = null;
     for (let t = 0; t < 80; t++) {
-      const out = [...draw(own, nOwn), ...draw(other.length ? other : own, foe.need - nOwn)].sort(() => Math.random() - .5), len = out.join('').length, off = len < 12 ? 12 - len : len > 24 ? len - 24 : 0;
+      const hi = foe.cap || 24, out = [...draw(own, nOwn), ...draw(other.length ? other : own, foe.need - nOwn)].sort(() => Math.random() - .5), len = out.join('').length, off = len < 12 ? 12 - len : len > hi ? len - hi : 0;
       if (!best || off < best.off) best = { out, off };
       if (!off) break;
     }
@@ -659,7 +664,7 @@
   }
   // a glossy bubble in the finger colour arcs from the arm tip to the monster in about 250 ms
   function shoot(f) {
-    const r = R, tip = $(`#inko .arm[data-f="${f}"] .tip`), [x0, y0] = center(tip), [x1, y1] = center($('#foe .foe-svg')), c = FINGERS[f].c;
+    const r = R, tip = $(`#inko .arm[data-f="${f}"] .tip`), [x0, y0] = center(tip), [x1, y1] = center($('#foe .foe-svg')), c = fcol(f);
     const dx = x1 - x0, dy = y1 - y0, arc = [...Array(7)].map((_, j) => { const u = j / 6; return { transform: `translate(${dx * u}px, ${dy * u - 70 * 4 * u * (1 - u)}px) scale(${.5 + .6 * Math.sin(u * 3.14)})` }; });
     const mk = (cls, delay) => {
       const d = document.createElement('div'); d.className = cls; d.style.left = x0 + 'px'; d.style.top = y0 + 'px'; d.style.setProperty('--c', c);
@@ -757,6 +762,46 @@
     }));
   }
 
+  // ---- parent view (slice 6): behind a 2-second hold on 👪, so a child does not open it by accident ----
+  const HOLD = 2000; let holdT = null, holdTimer = 0, resetArm = 0;
+  const pct = x => Math.round(x * 100);
+  function parentView() {
+    SFX.tap(); hush(); $('#parent').hidden = false; resetArm = 0;
+    const last = S.rounds.filter(r => r && typeof r.acc === 'number').slice(-10), avg = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+    const sp = last.filter(r => r.lpm > 0), lpm = Math.round(avg(sp.map(r => r.lpm))), words = S.rounds.some(r => r && r.stage >= 4);
+    $('#p-sum').innerHTML = last.length ? `<span>Accuracy <b id="p-acc">${pct(avg(last.map(r => r.acc)))}%</b></span><span>Speed <b id="p-lpm">${lpm}</b> letters a minute</span>${words ? `<span><b id="p-wpm">${(lpm / 5).toFixed(1)}</b> words a minute</span>` : ''}<small>last ${last.length} lesson${last.length > 1 ? 's' : ''}</small>`
+      : '<span>No lessons played yet.</span>';
+    // keyboard heatmap: each key tinted by how often it was missed; the most-missed letter gets a ring
+    const rate = c => { const s = S.stats[c]; return s && s.hit + s.miss ? s.miss / (s.hit + s.miss) : 0; };
+    const worst = Object.keys(S.stats).filter(c => /^[a-z]$/.test(c) && S.stats[c].miss > 0).sort((a, b) => S.stats[b].miss - S.stats[a].miss || rate(b) - rate(a))[0];
+    $('#p-heat').innerHTML = ROWS.map((row, ri) => `<div class="hr r${ri}">${[...row].filter(c => c !== ';').map(c => `<i class="${c === worst ? 'worst' : ''}" data-k="${c}" style="--h:${Math.min(1, rate(c) * 2.5).toFixed(2)}">${c}</i>`).join('')}</div>`).join('')
+      + `<p>${worst ? `Missed most: <b id="p-worst">${worst.toUpperCase()}</b> (${S.stats[worst].miss} times)` : 'No misses yet.'}</p>`;
+    $('#p-scores').innerHTML = last.length ? last.slice().reverse().map(r => `<tr><td>${r.lesson ? 'Lesson ' + r.lesson : STAGES[r.stage]?.name || ''}</td><td>${'★'.repeat(r.stars || 1)}</td><td>${pct(r.acc)}%</td><td>${r.lpm ? `${r.lpm} LPM` + (r.stage >= 4 ? ` · ${(r.lpm / 5).toFixed(1)} WPM` : '') : ''}</td></tr>`).join('') : '';
+    $('#p-pals').innerHTML = S.pals.length ? S.pals.map(id => `<span class="ppal" title="${FOES[id].name}">${foeArt(id, 'happy')}<b>${FOES[id].name}</b></span>`).join('') : '<span>No monster friends yet.</span>';
+    parentButtons();
+  }
+  function parentButtons() {
+    $('#p-all b').textContent = S.all ? 'on' : 'off'; $('#p-all').classList.toggle('on', !!S.all);
+    $('#p-reset').textContent = resetArm ? 'Tap again to erase everything' : 'Erase all progress'; $('#p-reset').classList.toggle('armed', !!resetArm);
+  }
+  const holdStart = e => { e.preventDefault(); SFX.init(); holdT = now(); $('#parent-btn').classList.add('holding'); clearTimeout(holdTimer); holdTimer = setTimeout(holdEnd, HOLD); };
+  function holdEnd() {
+    clearTimeout(holdTimer); if (holdT === null) return;
+    const held = now() - holdT; holdT = null; $('#parent-btn').classList.remove('holding');
+    if (held >= HOLD - 50) parentView();
+    else { $('#parent-tip').hidden = false; clearTimeout($('#parent-tip')._t); $('#parent-tip')._t = setTimeout(() => $('#parent-tip').hidden = true, 1800); }   // a short tap only shows the hint
+  }
+  $('#parent-btn').addEventListener('pointerdown', holdStart);
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('#parent-btn').addEventListener(ev, holdEnd);
+  $('#p-all').onclick = () => { S.all = !S.all; if (S.all) { S.before = S.unlocked; S.unlocked = LAST; } else { S.unlocked = S.before || S.unlocked; delete S.before; } save(); SFX.tap(); parentButtons(); };   // off again puts back the reefs she had really opened
+  $('#p-reset').onclick = () => {
+    if (!resetArm) { resetArm = 1; SFX.bloop(); return parentButtons(); }
+    const keep = { muted: S.muted, voice: S.voice, hands: S.hands };
+    try { localStorage.removeItem(KEY); } catch {}
+    S = { ...blank(), ...keep }; save(); homeDone = false; lastStage = 0; SFX.tap(); title();
+  };
+  $('#p-close').onclick = () => { SFX.tap(); $('#parent').hidden = true; };
+
   // ---- buttons and input ----
   const icons = () => { $('#mute').textContent = S.muted ? '🔇' : '🔊'; $('#voice').classList.toggle('off', !S.voice); SFX.setMuted(S.muted); handsShown(); };
   $('#mute').onclick = () => { S.muted = !S.muted; save(); icons(); SFX.tap(); if (S.muted) hush(); };
@@ -783,6 +828,7 @@
   $('#book-back').onclick = () => { SFX.tap(); bookFrom === 'map' ? map() : bookFrom === 'path' ? path(pathSt) : title(); };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!$('#parent').hidden) return;   // the parent view takes no game keys
     if (e.key === 'Enter') {
       if (!$('#title').hidden) { e.preventDefault(); return playBtn(); }
       if (!$('#end').hidden) { e.preventDefault(); return $('#again').onclick(); }
@@ -860,6 +906,13 @@
     const wfight = (id, n) => { wordsAll(); S.lessons[4] = S.lessons[5] = [3, 3, 3, 3, 3]; battle(id); press('f'); for (let k = 0; k < n; k++) for (const c of R.letters[R.i]) press(c); press(R.letters[R.i][0]); };
     for (const id of ['lobster', 'angler', 'lion', 'manta']) if (SHOT === 'battle-' + id || SHOT === 'battle-' + id + '-phone') wfight(id, id === 'lobster' ? 1 : 3);
     if (/^join-(angler|manta)$/.test(SHOT)) { wfight(SHOT.slice(5), 0); while (!R.done) press(wantKey()); }
+    // slice 6: sentences, sentence battles, the parent view
+    const sentAll = () => { wordsAll(); S.unlocked = 6; S.lessons[4] = S.lessons[5] = [3, 3, 3, 3, 3]; S.lessons[6] = [3, 2, 2, 2, 2]; S.words.push(...STAGES[6].words.flat().map(w => w[0])); S.pals.push('manta'); };
+    if (/^sent(-phone|-ipad)?$/.test(SHOT)) { sentAll(); homeDone = true; start(6, 2); for (const c of R.letters[0]) press(c); for (const c of R.letters[1].slice(0, 5)) press(c); }
+    if (/^battle-(hermit|kraken)(-phone)?$/.test(SHOT)) { sentAll(); battle(SHOT.split('-')[1]); press('f'); for (const c of R.letters[0]) press(c); for (const c of R.letters[1].slice(0, 3)) press(c); }
+    if (/^join-kraken$/.test(SHOT)) { sentAll(); battle('kraken'); press('f'); while (!R.done) press(wantKey()); }
+    if (/^home-wide$/.test(SHOT)) { homeDone = false; start(); }
+    if (/^parent(-phone)?$/.test(SHOT)) { sentAll(); S.rounds = [16, 17, 18, 21, 26, 27].map((l, i) => ({ stage: l > 25 ? 6 : l > 20 ? 5 : 4, lesson: l, acc: .8 + i * .02, stars: 2, lpm: 12 + i, t: i })); S.stats.q = { hit: 2, miss: 5 }; S.stats.p = { hit: 5, miss: 2 }; S.stats.z = { hit: 3, miss: 1 }; title(); parentView(); }
     if (SHOT === 'icon') document.body.innerHTML = `<div class="icon-shot">${$('#sea').outerHTML}<div>${inkoSVG()}</div></div>`;
     parts = []; cx.clearRect(0, 0, cv.width, cv.height); localStorage.removeItem(KEY);
     setTimeout(() => { parts = []; cx.clearRect(0, 0, cv.width, cv.height); }, 900);   // blasts land 250 ms later and would freeze as a blob   // a burst of instant presses would freeze as one blob
@@ -870,6 +923,6 @@
     S: () => S, setS: s => { S = s; icons(); }, round: () => R, setTime: t => clock = t, parts: () => parts.length, LOW,
     FOES, PATH, LESSONS, WORDS, WORD_LEN, makeWords, battleWords, path, lesson: (st, n) => start(st, n), battle, lessonOpen, lairOpen, poolSteps, migrate,
     fight: () => R && R.foe ? { id: R.foe, hits: R.i, need: R.letters.length, meter: 1 - R.i / R.letters.length, mood: $('#foe .foe-svg').classList.contains('happy') ? 'happy' : R.mood, splashed: R.splashed, shots: R.shots, landed: R.landed, entering: R.entering, won: R.won } : null,
-    resetHome: () => { homeDone = false; lastStage = 0; visit = { rounds: 0, t0: 0, nudged: 0 }; reveal = 0; }, setSynth: x => synth = x };
+    parentView, HOLD, LAST, resetHome: () => { homeDone = false; lastStage = 0; visit = { rounds: 0, t0: 0, nudged: 0 }; reveal = 0; }, setSynth: x => synth = x };
   if (QA) { const s = document.createElement('script'); s.src = 'qa.js'; document.body.appendChild(s); }
 })();

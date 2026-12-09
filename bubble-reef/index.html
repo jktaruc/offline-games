@@ -31,6 +31,9 @@
     <radialGradient id="g-angler" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#c7c2f0"/><stop offset=".6" stop-color="#8b84c9"/><stop offset="1" stop-color="#5f58a0"/></radialGradient>
     <radialGradient id="g-lion" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#ffc9b0"/><stop offset=".6" stop-color="#ff8f6b"/><stop offset="1" stop-color="#e56a4a"/></radialGradient>
     <radialGradient id="g-manta" cx=".4" cy=".3" r=".85"><stop offset="0" stop-color="#cfe2fb"/><stop offset=".6" stop-color="#7fa8dc"/><stop offset="1" stop-color="#4f78b8"/></radialGradient>
+    <radialGradient id="g-hermit" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#ffc9b8"/><stop offset=".6" stop-color="#ff9a85"/><stop offset="1" stop-color="#e8705e"/></radialGradient>
+    <radialGradient id="g-shell" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff3d6"/><stop offset=".6" stop-color="#f7c98a"/><stop offset="1" stop-color="#d99a55"/></radialGradient>
+    <radialGradient id="g-kraken" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#c8f2e0"/><stop offset=".6" stop-color="#7fcfae"/><stop offset="1" stop-color="#4aa585"/></radialGradient>
     <radialGradient id="g-star" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff3a8"/><stop offset="1" stop-color="#ffc21a"/></radialGradient>
   </defs></svg>
 
@@ -56,6 +59,8 @@
   </svg>
 
   <section id="title" class="screen">
+    <button id="parent-btn" class="icon" aria-label="For grown-ups: hold for 2 seconds">👪<i class="hold"></i></button>
+    <p id="parent-tip" hidden>Grown-ups: hold 👪 for 2 seconds</p>
     <div class="tbox">
       <div id="t-hero"><div id="t-inko"></div><div id="t-pals"></div></div>
       <h1>Inko's <span>Bubble Reef</span></h1>
@@ -139,6 +144,24 @@
       <p id="break" hidden>🐙 Time for a wiggle break? Stretch your arms!</p>
       <button id="again" class="pill main">Again!</button>
       <button id="end-home" class="pill">🏠</button>
+    </div>
+  </div>
+
+  <div id="parent" class="overlay" hidden>
+    <div class="panel wide">
+      <h2>For grown-ups</h2>
+      <div id="p-sum"></div>
+      <h3>Letters missed</h3>
+      <div id="p-heat"></div>
+      <h3>Last 10 lessons</h3>
+      <table id="p-scores"></table>
+      <h3>Monster friends</h3>
+      <div id="p-pals"></div>
+      <div class="p-btns">
+        <button id="p-all" class="pill small">🔓 Open every reef: <b>off</b></button>
+        <button id="p-reset" class="pill small">Erase all progress</button>
+      </div>
+      <button id="p-close" class="pill main">Done</button>
     </div>
   </div>
 

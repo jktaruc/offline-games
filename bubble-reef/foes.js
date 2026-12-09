@@ -245,6 +245,49 @@ window.FOES = (() => {
       ${steam([[36, 92], [164, 92]])}
     </g>`;
 
+
+  // ---- sentence reef monsters (slice 6) ----
+  // Huffy Hermit Crab: a pink crab in a big spiral shell, claws crossed and huffing. Happy: pops out and waves both claws.
+  const hclaw = `<path d="${CLAW}" fill="url(#g-hermit)" ${O}/><path d="M14 -6 Q24 -13 34 -10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".55"/>`;
+  const hermit = `<g class="fall">
+      <ellipse cx="100" cy="188" rx="76" ry="7" fill="#0003"/>
+      <g class="fb">
+        <path d="M128 26 C170 26 192 62 188 100 C184 140 156 160 124 158 C100 156 92 134 96 116 C80 96 92 26 128 26 Z" fill="url(#g-shell)" ${O}/>
+        <path d="M150 104 m0 0 a8 8 0 1 1 -11 -10 a18 18 0 1 1 28 21 a30 30 0 1 1 -45 -33" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" opacity=".45"/>
+        ${shine(140, 46, 13, 6, -25)}<circle cx="176" cy="70" r="4" fill="#fff6e0"/><circle cx="172" cy="130" r="3" fill="#fff6e0"/>
+        ${[0, 1, 2].map(i => two(`M${46 + i * 22} 150 q${-6 + i * 6} 12 ${-12 + i * 12} 26`, 11, '#ffb3a3')).join('')}
+        ${two('M60 84 L52 60', 9, '#ffb3a3')}${two('M90 84 L98 60', 9, '#ffb3a3')}
+        <circle cx="50" cy="58" r="6" fill="#ffb3a3" ${O} stroke-width="3"/><circle cx="100" cy="58" r="6" fill="#ffb3a3" ${O} stroke-width="3"/>
+        <ellipse cx="76" cy="122" rx="50" ry="42" fill="url(#g-hermit)" ${O}/>
+        ${shine(56, 100, 11, 6, -28)}
+        <g class="xg">${two('M30 136 Q14 144 14 162', 12, '#ffb3a3')}<g transform="translate(14 164) rotate(110)">${hclaw}</g>
+          ${two('M122 136 Q138 144 138 162', 12, '#ffb3a3')}<g transform="translate(138 164) rotate(70) scale(1 -1)">${hclaw}</g></g>
+        <g class="xh"><g class="clap l">${two('M30 120 Q12 110 14 84', 12, '#ffb3a3')}<g transform="translate(14 84) rotate(-104)">${hclaw}</g></g>
+          <g class="clap r">${two('M122 120 Q140 110 138 84', 12, '#ffb3a3')}<g transform="translate(138 84) rotate(-76) scale(1 -1)">${hclaw}</g></g></g>
+      </g>
+      ${eyes(60, 92, 112, 12)}
+      ${faces([60, 92, 112], [76, 138], [46, 106, 132])}
+      ${steam([[30, 50], [122, 40]])}
+    </g>`;
+
+  // Old Grumbletooth the Kraken: a big, soft, round sea-green kraken with one wobbly tooth. Happy: tentacles curl up and hearts float.
+  const ktent = [40, 62, 84, 116, 138, 160].map((x, i) => { const s = i < 3 ? -1 : 1, o = [30, 18, 6, 6, 18, 30][i]; return two(`M${x} 140 Q${x + s * o * .4} 166 ${x + s * o * .8} 178 q${s * 10} 10 ${s * 20} -2`, 17, '#9fdcc2'); }).join('');
+  const kraken = `<g class="fall">
+      <ellipse cx="100" cy="190" rx="84" ry="7" fill="#0003"/>
+      <g class="fb">
+        <g class="xg">${ktent}</g>
+        <g class="xh">${[40, 62, 84, 116, 138, 160].map((x, i) => { const s = i < 3 ? -1 : 1; return two(`M${x} 140 Q${x + s * 26} 158 ${x + s * 30} 138 q${s * 2} -14 ${-s * 10} -12`, 17, '#9fdcc2'); }).join('')}</g>
+        <path d="M100 18 C156 18 184 60 182 104 C180 140 150 154 100 154 C50 154 20 140 18 104 C16 60 44 18 100 18 Z" fill="url(#g-kraken)" ${O}/>
+        ${shine(68, 44, 18, 9, -30)}
+        <circle cx="136" cy="40" r="6" fill="#bdeedb"/><circle cx="154" cy="60" r="4" fill="#bdeedb"/><circle cx="46" cy="118" r="5" fill="#bdeedb"/><circle cx="156" cy="122" r="4" fill="#bdeedb"/>
+      </g>
+      ${eyes(78, 122, 86, 15)}
+      ${faces([78, 122, 86], [100, 116], [60, 140, 108])}
+      <path class="tooth" d="M104 120 L104 132 Q110 136 114 130 L114 118 Z" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+      ${steam([[34, 36], [166, 30]])}
+      <g class="xh notes">${[[26, 50], [174, 44], [168, 110]].map(([x, y], i) => `<g style="--i:${i}"><path d="M${x} ${y + 6} C${x - 12} ${y - 4} ${x - 6} ${y - 14} ${x} ${y - 6} C${x + 6} ${y - 14} ${x + 12} ${y - 4} ${x} ${y + 6} Z" fill="#ff7aa8" stroke="${INK}" stroke-width="2.5"/></g>`).join('')}</g>
+    </g>`;
+
   // at: 'mid' comes after lesson 3, 'boss' after lesson 5. silly: the flavour of the harmless splash at half (word, colour, kind of bits)
   return {
     urchin: { name: 'Sulky Sea Urchin', stage: 1, at: 'mid', need: 12, hi: 'Sulky Sea Urchin is grumpy! Pop bubbles to cheer her up!', svg: urchin, silly: { word: 'Splash!', c: '#bff3ff', kind: 'wave' } },
@@ -258,5 +301,8 @@ window.FOES = (() => {
     angler: { name: 'Glum Anglerfish', stage: 4, at: 'boss', need: 7, hi: 'Glum Anglerfish is grumpy! Type words to cheer her up!', svg: angler, silly: { word: 'Blink blink!', c: '#fff3a8', kind: 'glow' } },
     lion: { name: 'Prickly Lionfish', stage: 5, at: 'mid', need: 5, hi: 'Prickly Lionfish is grumpy! Type words to cheer him up!', svg: lion, silly: { word: 'Prickle puff!', c: '#ffe0d4', kind: 'huff' } },
     manta: { name: 'Mopey Manta Ray', stage: 5, at: 'boss', need: 7, hi: 'Mopey Manta Ray is grumpy! Type words to cheer her up!', svg: manta, silly: { word: 'Big flap!', c: '#cfe2fb', kind: 'wiggle' } },
+    // sentence monsters: need counts sentences (one sentence = one blast); cap = most letters in a battle (27 = 135 s at 12 LPM)
+    hermit: { name: 'Huffy Hermit Crab', stage: 6, at: 'mid', need: 2, cap: 24, hi: 'Huffy Hermit Crab is grumpy! Type sentences to cheer him up!', svg: hermit, silly: { word: 'Shell shake!', c: '#ffe3c4', kind: 'pearl' } },
+    kraken: { name: 'Old Grumbletooth', stage: 6, at: 'boss', need: 3, cap: 27, hi: 'Old Grumbletooth is grumpy! Type sentences to cheer him up!', svg: kraken, silly: { word: 'Tentacle tickle!', c: '#c8f2e0', kind: 'wiggle' } },
   };
 })();
