@@ -203,8 +203,8 @@
     raf = parts.length ? requestAnimationFrame(frame) : 0;
   }
   setInterval(() => SFX.tick(), 1000);
-  function float(text, x, y, color) {
-    const d = document.createElement('div'); d.className = 'float'; d.textContent = text;
+  function float(text, x, y, color, cls = '') {
+    const d = document.createElement('div'); d.className = 'float ' + cls; d.textContent = text;
     d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.color = color; $('#floats').appendChild(d);
     setTimeout(() => d.remove(), 1100);
   }
@@ -227,7 +227,7 @@
   const lessonOpen = (st, n) => st <= S.unlocked && n >= 1 && n <= LESSONS && (n === 1 || past(st) || done(st, n - 1));
   const foeOf = (st, at) => Object.keys(FOES).find(id => FOES[id].stage === st && FOES[id].at === at);
   // the mid lair opens after lesson 3; the boss after lesson 5 with every letter of the reef met (no star rule: the lessons pace her)
-  const lairOpen = (st, at) => !!FOES[foeOf(st, at)].svg && st <= S.unlocked && (past(st) || (at === 'mid' ? done(st, 3) : done(st, LESSONS) && !unmet(st).length));
+  const lairOpen = (st, at) => st <= S.unlocked && (past(st) || (at === 'mid' ? done(st, 3) : done(st, LESSONS) && !unmet(st).length));
   const frontier = st => { for (let n = 1; n <= LESSONS; n++) if (!done(st, n) && lessonOpen(st, n)) return n; return LESSONS; };
   // the next thing to do on a reef's path (Inko stands there): an open lesson not passed or an awake monster not befriended
   const nextNode = st => PATH.findIndex(([k, v]) => k === 'l' ? lessonOpen(st, v) && !done(st, v) : lairOpen(st, v) && !S.pals.includes(foeOf(st, v)));
@@ -270,17 +270,18 @@
     $('#end').hidden = true; $('#leave').hidden = true; $('#join').hidden = true;
     if (id !== 'play') { R = null; hush(); }
   }
-  // one activity (lesson or battle) finished this visit: every 3rd, or once after 5 min, Inko suggests a break (never a lock)
-  function activity() {
+  // one activity (lesson or battle) finished this visit. After 3, or after 5 min, Inko suggests a break once a visit (never a lock).
+  // Only a plain lesson end panel shows it: never on a join card or next to "Monster! ➜".
+  function activity(canShow) {
     visit.rounds++;
-    const nudge = visit.rounds >= visit.nudged + 3 || (now() - visit.t0 > 5 * 60000 && !visit.nudged);
+    const nudge = canShow && !visit.nudged && (visit.rounds >= 3 || now() - visit.t0 > 5 * 60000);
     if (nudge) visit.nudged = visit.rounds;
     return nudge;
   }
   // the play screen is shared: a battle swaps the progress bar for the grumpy meter and adds the monster
   function setBattle(on) {
     $('#play').classList.toggle('battle', on); $('#prog').hidden = on; $('#meter').hidden = !on;
-    $$('#foe, #foe-card, .wave, .blast').forEach(e => e.remove()); $('#dim').classList.remove('on'); $('#play').classList.remove('splashy');
+    $$('#foe, #foe-card, .wave, .blast, .bit').forEach(e => e.remove()); $('#dim').classList.remove('on'); $('#play').classList.remove('splashy');
   }
   function start(stage, n) {
     stage = Math.min(+stage || S.stage || 1, S.unlocked);
@@ -366,10 +367,20 @@
     let praise = gold ? 'Golden bubble! ' : '';
     if (R.streak > 0 && R.streak % 3 === 0) { SFX.chime(); const p = ['Super!', 'Great!', 'Amazing!'][(R.streak / 3 - 1) % 3]; if (!gold) praise = p + ' '; float('★ ' + p, x, y - 70, '#fff'); }
     if (!fight && R.i % FRIEND_EVERY === 0) { const name = friendArrives(); if (R.i < len) praise += `A ${name.toLowerCase()} came to play! `; }
+    if (!fight && R.i === CAMEO_AT && S.pals.length) cameo();
     if (R.i >= len) return finish();
     syncBubbles();
     const next = R.letters[R.i]; lightFinger(FINGER_OF[next]);
     say(praise + next.toUpperCase() + '.', !!praise);   // praise gets priority, so a fast next tap does not cut off "Super!"
+  }
+  const CAMEO_AT = 10;
+  function cameo() {
+    const id = S.pals[Math.random() * S.pals.length | 0], d = document.createElement('div'), w = $('#scene').clientWidth;
+    d.className = 'cameo'; d.dataset.id = id; d.innerHTML = foeArt(id, 'happy');
+    $('#friends').appendChild(d); SFX.pal();
+    if (SHOT) d.style.transform = `translateX(${w * .55}px)`;   // screenshots freeze it mid-swim
+    else d.animate?.([{ transform: `translateX(${w}px)` }, { transform: 'translateX(-110%)' }], { duration: 9000, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'both' });
+    setTimeout(() => d.remove(), 9100);
   }
   // bubble 14 is golden: a shimmer, a big burst and a school of fish swims across the reef
   function goldPop(x, y) {
@@ -431,11 +442,7 @@
     if (passed) { L[n - 1] = Math.max(L[n - 1] || 0, stars); B[n - 1] = Math.max(prev, lpm); }
     else { L[n - 1] = L[n - 1] || 0; B[n - 1] = prev; }
     const newBest = passed && prev > 0 && lpm > prev;
-    let opened = 0;
-    // shortcut: Top row opens Bottom row on lesson 10 + every Top-row letter met, with no Storm Squid battle yet; replace with the boss battle in slice 4
-    if (passed && st > 1 && st === S.unlocked && st < LAST && done(st, LESSONS) && !unmet(st).length) { opened = S.unlocked = st + 1; reveal = opened; }
     save();
-    const nudge = activity();
     // what comes next: the big button leads on along the path, or replays this lesson
     const mid = foeOf(st, 'mid'), boss = foeOf(st, 'boss'), awake = id => lairOpen(st, FOES[id].at) && !S.pals.includes(id);
     let msg = '', label = 'Again!'; endNext = () => start(st, n);
@@ -444,12 +451,13 @@
     else if (n === LESSONS && awake(boss)) { msg = 'The big monster is awake!'; label = 'Monster! ➜'; endNext = () => battle(boss); }
     else if (n === LESSONS && unmet(st).length) msg = meetMsg(st);
     else if (n < LESSONS && lessonOpen(st, n + 1)) { if (!was) msg = `Lesson ${g + 1} is open!`; label = `Lesson ${g + 1} ➜`; endNext = () => start(st, n + 1); }
+    const nudge = activity(!label.startsWith('Monster'));
     R.result = { lpm, newBest, msg, label, g };
     lightFinger(-1);
-    say((stars === 3 ? 'Amazing! Three stars!' : stars === 2 ? 'Great job! Two stars!' : 'You did it! Well done!') + (newBest ? ' New best speed!' : '') + (msg ? ' ' + msg : '') + (opened ? ` A new reef is open: ${STAGES[opened].name}!` : '') + (nudge ? ' Time for a wiggle break?' : ''), true);
-    soon(() => { SFX.sting(); if (opened) SFX.fanfare(); showEnd(acc, stars, next, isNew, opened, nudge); }, 750);
+    say((stars === 3 ? 'Amazing! Three stars!' : stars === 2 ? 'Great job! Two stars!' : 'You did it! Well done!') + (newBest ? ' New best speed!' : '') + (msg ? ' ' + msg : '') + (nudge ? ' Time for a wiggle break?' : ''), true);
+    soon(() => { SFX.sting(); showEnd(acc, stars, next, isNew, nudge); }, 750);
   }
-  function showEnd(acc, stars, sticker, isNew, opened, nudge) {
+  function showEnd(acc, stars, sticker, isNew, nudge) {
     const res = R.result;
     $('#end').hidden = false;
     $('#end-title').textContent = ['', 'You did it!', 'Great job!', 'Amazing!'][stars];
@@ -460,11 +468,8 @@
     $('#sticker').outerHTML = stickerEl(sticker).replace('class="sticker', 'id="sticker" class="sticker');
     $('#sticker-name').textContent = `${isNew ? 'New sticker' : 'Sticker'}: ${stickerName(sticker)}!`;
     const have = new Set(S.stickers).size; roll($('#book-n2'), have, have - (isNew ? 1 : 0));
-    $('#unlock').hidden = !opened; if (opened) $('#unlock b').textContent = STAGES[opened].name;
-    $('#next').hidden = !opened; $('#again').classList.toggle('main', !opened);   // on the unlock panel "Next reef" leads, "Again" steps back
-    $('#again').textContent = opened ? 'Again!' : res.label;
-    if (opened) endNext = () => start(R.stage, R.lesson);
-    $('#goal').hidden = !res.msg || !!opened; $('#goal').textContent = res.msg;
+    $('#again').textContent = res.label;
+    $('#goal').hidden = !res.msg; $('#goal').textContent = res.msg;
     $('#break').hidden = !nudge;
     if (!QA) { $$('#stars .star.lit').forEach((s, i) => setTimeout(() => SFX.key(4 + i, true), 250 + i * 300)); burst(innerWidth / 2, innerHeight * .3, '#ffd43b', 40); setTimeout(() => !$('#end').hidden && SFX.flip(), 1900); }
   }
@@ -480,6 +485,7 @@
     const mine = [...new Set(S.stickers)];
     $('#shelf').innerHTML = mine.length ? mine.slice(-6).map(id => stickerEl(id, 'mini')).join('') : '<p>Pop bubbles to win stickers!</p>';
     $('#t-book').hidden = !mine.length;
+    $('#t-pals').innerHTML = S.pals.slice(-3).map((id, i) => `<button class="tpal p${i}" data-foe="${id}" aria-label="${FOES[id].name}">${foeArt(id, 'happy')}</button>`).join('');
   }
   function playBtn() { if (S.rounds.length) map(); else start(1); }   // the very first visit goes straight into the reef
 
@@ -502,7 +508,7 @@
   // a locked reef says what is left on the reef before it: the next lesson, the letters still to meet, or the boss to cheer up
   function lockMsg(st) {
     const p = st - 1, boss = FOES[foeOf(p, 'boss')];
-    return !done(p, LESSONS) ? `Finish lesson ${gnum(p, frontier(p))} first!` : unmet(p).length ? meetMsg(p) : boss.svg ? `Cheer up ${boss.name} to open this reef!` : `Finish ${STAGES[p].name} first!`;
+    return !done(p, LESSONS) ? `Finish lesson ${gnum(p, frontier(p))} first!` : unmet(p).length ? meetMsg(p) : `Cheer up ${boss.name} to open this reef!`;
   }
   function tapNode(st, b) {
     if (st > S.unlocked) return nope(b, lockMsg(st));
@@ -510,7 +516,7 @@
   }
 
   // ---- lesson path: L L L (mid monster) L L (boss), numbered across the game ----
-  const foeArt = (id, mood) => `<svg class="foe-svg ${mood}" viewBox="0 0 200 200" aria-label="${FOES[id].name}">${FOES[id].svg}</svg>`;
+  const foeArt = (id, mood) => `<svg class="foe-svg foe-${id} ${mood}" viewBox="0 0 200 200" aria-label="${FOES[id].name}">${FOES[id].svg}</svg>`;
   const SHELL = '<svg class="lshell" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 70 C14 34 86 34 86 70 Z" fill="#c9b6e8" stroke="#3b2a4a" stroke-width="5" stroke-linejoin="round"/><path d="M50 38 V70 M32 44 L38 70 M68 44 L62 70" stroke="#3b2a4a" stroke-width="3.5" opacity=".5"/><path d="M10 72 H90" stroke="#3b2a4a" stroke-width="5" stroke-linecap="round"/><text x="70" y="30" font-size="20" font-weight="700" fill="#fff" stroke="#3b2a4a" stroke-width="1.5">z</text><text x="82" y="16" font-size="14" font-weight="700" fill="#fff" stroke="#3b2a4a" stroke-width="1.2">z</text></svg>';
   function path(st) {
     st = Math.min(+st || S.stage || 1, S.unlocked);
@@ -524,7 +530,7 @@
           <span class="pb">${open ? g : '🔒'}</span><span class="ps">${[0, 1, 2].map(j => `<i class="${j < got ? 'on' : ''}">★</i>`).join('')}</span>${i === cur ? here : ''}</button>`;
       }
       const id = foeOf(st, v), foe = FOES[id], pal = S.pals.includes(id), open = lairOpen(st, v);
-      return `<button class="pn lair ${v}${open ? '' : ' locked'}${foe.svg ? '' : ' sleep'}${pal ? ' done' : ''}${i === cur ? ' cur' : ''}" data-i="${i}" data-foe="${id}" aria-label="${foe.svg ? foe.name : 'A sleeping monster'}${open ? '' : ' (locked)'}">
+      return `<button class="pn lair ${v}${open ? '' : ' locked'}${pal ? ' done' : ''}${i === cur ? ' cur' : ''}" data-i="${i}" data-foe="${id}" aria-label="${foe.name}${open ? '' : ' (locked)'}">
         <span class="pb">${open ? foeArt(id, pal ? 'happy' : 'grumpy') : SHELL}</span>${pal ? '<span class="ps pal">friend!</span>' : ''}${i === cur ? here : ''}</button>`;
     }).join('');
     $$('#pnodes .pn').forEach(b => b.addEventListener('click', () => tapPath(+b.dataset.i, b)));
@@ -533,7 +539,6 @@
     const [k, v] = PATH[i], st = pathSt;
     if (k === 'l') return lessonOpen(st, v) ? start(st, v) : nope(b, `Finish lesson ${gnum(st, v - 1)} first!`);
     const id = foeOf(st, v);
-    if (!FOES[id].svg) return nope(b, 'Shh! This monster is still asleep.');
     if (lairOpen(st, v)) return battle(id);
     nope(b, v === 'mid' || !done(st, LESSONS) ? `Finish lesson ${gnum(st, v === 'mid' ? 3 : LESSONS)} first!` : meetMsg(st));
   }
@@ -595,40 +600,58 @@
     const mood = moodOf(r);
     if (mood !== r.mood) {
       r.mood = mood; el.classList.remove('grumpy', 'wobbly', 'smiley', 'happy'); el.classList.add(mood);
-      if (mood === 'wobbly' || mood === 'smiley') { float(mood === 'wobbly' ? 'Wobbly!' : 'Almost smiling!', x, y - 70, '#ffe066'); SFX.chime(); }
+      if (mood === 'wobbly' || mood === 'smiley') { clearMood(); float(mood === 'wobbly' ? 'Wobbly!' : 'Almost smiling!', x, y - 70, '#ffe066', 'mood'); SFX.chime(); }
     }
     if (r.i >= need) return victory(r);
     if (!r.splashed && r.i >= need / 2) { r.splashed = true; soon(() => R === r && !r.won && silly(r), 450); }
   }
+  const clearMood = () => $$('#floats .mood').forEach(e => e.remove());   // a mood label never sits under the next one
   // the silly attack, once at half: a harmless splash. Input keeps working, the meter never refills, the bubble stays on top
+  // each monster gives it its own flavour: the wave colour and word, a sound layer and a few bits (rain, pearls, bubbles) under the bubble
   function silly(r) {
-    const w = document.createElement('div'); w.className = 'wave';
-    w.innerHTML = '<svg viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0 40 Q25 10 50 40 T100 40 T150 40 T200 40 T250 40 T300 40 T350 40 T400 40 V100 H0 Z" fill="#bff3ff" opacity=".75" stroke="#fff" stroke-width="5"/></svg>';
+    const { word, c, kind } = FOES[r.foe].silly, w = document.createElement('div'); w.className = 'wave ' + kind;
+    w.innerHTML = `<svg viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0 40 Q25 10 50 40 T100 40 T150 40 T200 40 T250 40 T300 40 T350 40 T400 40 V100 H0 Z" fill="${c}" opacity=".75" stroke="#fff" stroke-width="5"/></svg>`;
     $('#stage').appendChild(w); setTimeout(() => w.remove(), 1300);
     $('#play').classList.remove('splashy'); void $('#play').offsetWidth; $('#play').classList.add('splashy'); setTimeout(() => $('#play').classList.remove('splashy'), 600);
-    SFX.splash(); setTimeout(() => SFX.giggle(1.5), 350); inkoMood('happy', 900);
-    const [x, y] = center($('#foe')); float('Splash!', x - 60, y - 40, '#bff3ff'); burst(x - 40, y, '#bff3ff', 20);
+    SFX.splash(kind); setTimeout(() => SFX.giggle(1.5), 350); inkoMood('happy', 900);
+    const [x, y] = center($('#foe')); float(word, x - 60, y - 40, c); burst(x - 40, y, c, 20);
+    if (kind === 'wave') return;
+    for (let i = 0, n = LOW ? 3 : 9; i < n; i++) {
+      const b = document.createElement('i'); b.className = 'bit ' + kind;
+      b.style.cssText = `left:${kind === 'rain' ? 4 + i * 92 / n : 62 + (i * 13) % 30}%;--d:${(i * .09).toFixed(2)}s;--dx:${((i * 41) % 60) - 30}px`;
+      $('#stage').appendChild(b); setTimeout(() => b.remove(), 1500);
+    }
   }
   function victory(r) {
     r.won = r.done = true;
     const id = r.foe, foe = FOES[id], el = $('#foe .foe-svg'), [x, y] = center(el);
     el.classList.remove('grumpy', 'wobbly', 'smiley'); el.classList.add('happy', 'spin');
     ['#ff6b6b', '#ffd43b', '#69db7c', '#4dabf7', '#f783ac'].forEach((c, i) => burst(x + (i - 2) * 30, y - 10, c, 16));
-    SFX.victory(); kick('big'); float('Friends!', x, y - 90, '#ffe066');
+    clearMood(); SFX.victory(); kick('big'); float('Friends!', x, y - 90, '#ffe066');
     if (!S.pals.includes(id)) S.pals.push(id);
     let opened = 0;
     if (foe.at === 'boss' && foe.stage === S.unlocked && foe.stage < LAST) { opened = S.unlocked = foe.stage + 1; reveal = opened; }   // the boss opens the next reef
     save();
-    const nudge = activity();
-    say(`${foe.name} is happy! ${foe.name} joins your reef!` + (opened ? ` A new reef is open: ${STAGES[opened].name}!` : '') + (nudge ? ' Time for a wiggle break?' : ''), true);
-    soon(() => { if (opened) SFX.fanfare(); showJoin(id, opened, nudge); }, 1600);
+    activity(false);
+    say(`${foe.name} is happy! ${foe.name} joins your reef!` + (opened ? ` A new reef is open: ${STAGES[opened].name}!` : ''), true);
+    soon(() => { if (opened) SFX.fanfare(); showJoin(id, opened); }, 1600);
   }
-  function showJoin(id, opened, nudge) {
+  function showJoin(id, opened) {
     $('#join').hidden = false;
     $('#j-art').innerHTML = foeArt(id, 'happy'); $('#j-title').textContent = `${FOES[id].name} joins your reef!`;
     $('#j-unlock').hidden = !opened; if (opened) $('#j-unlock b').textContent = STAGES[opened].name;
-    $('#j-next').hidden = !opened; $('#j-path').classList.toggle('main', !opened); $('#j-break').hidden = !nudge;
+    $('#j-next').hidden = !opened; $('#j-path').classList.toggle('main', !opened);
+    SFX.sparkle(); confetti();   // the card opens with a second shower of confetti
     if (!QA) { const r = $('#j-art').getBoundingClientRect(); burstAt(r.left + r.width / 2, r.top + r.height / 2); }
+  }
+  // page-level confetti that falls over the card (fewer pieces in low-power mode)
+  function confetti() {
+    const n = LOW ? 8 : 28;
+    for (let i = 0; i < n; i++) {
+      const d = document.createElement('i'); d.className = 'conf';
+      d.style.cssText = `left:${(i * 37 + 7) % 100}%;--dx:${((i * 53) % 120) - 60}px;--r:${360 + (i * 97) % 540}deg;background:${['#ff6b6b', '#ffd43b', '#69db7c', '#4dabf7', '#f783ac', '#b197fc'][i % 6]};animation-delay:${(i % 7) * .12}s;animation-duration:${2.2 + (i % 5) * .25}s`;
+      document.body.appendChild(d); setTimeout(() => d.remove(), 4000);
+    }
   }
   // a page-level sparkle (map and book have no particle canvas of their own)
   function burstAt(x, y) {
@@ -663,15 +686,18 @@
   $('#home-btn').onclick = () => { SFX.tap(); if (R && !R.done && R.i > 0) { $('#leave').hidden = false; say('Leave the reef?'); } else map(); };
   $('#keep').onclick = () => { SFX.tap(); $('#leave').hidden = true; if (R) sayLetter(R.letters[R.i]); };
   $('#leave-go').onclick = () => map();   // a battle left mid-way starts fresh next time (the meter is not saved)
-  $('#end-home').onclick = () => !$('#next').hidden ? map() : path(R ? R.stage : S.stage);
+  $('#end-home').onclick = () => path(R ? R.stage : S.stage);
   $('#play-btn').onclick = playBtn;
   $('#again').onclick = () => endNext ? endNext() : start(R ? R.stage : S.stage);
+  $('#t-pals').addEventListener('click', e => {
+    const b = e.target.closest('.tpal'); if (!b) return;
+    SFX.init(); SFX.giggle(1.2); b.classList.remove('wig'); void b.offsetWidth; b.classList.add('wig'); say(FOES[b.dataset.foe].name + '!');
+  });
   $('#j-again').onclick = () => battle(R && R.foe);
   $('#j-path').onclick = () => path(R ? R.stage : S.stage);
   $('#j-next').onclick = () => { reveal = 0; start(S.unlocked); };
   $('#path-back').onclick = () => map();
   $('#path-book').onclick = () => book('path');
-  $('#next').onclick = () => { reveal = 0; start(S.unlocked); };   // she goes straight in, so no pop-in later on the map
   $('#map-back').onclick = () => { SFX.tap(); title(); };
   $('#book-btn').onclick = () => book('map'); $('#t-book').onclick = $('#shelf').onclick = () => book('title');
   $('#book-back').onclick = () => { SFX.tap(); bookFrom === 'map' ? map() : bookFrom === 'path' ? path(pathSt) : title(); };
@@ -679,7 +705,7 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Enter') {
       if (!$('#title').hidden) { e.preventDefault(); return playBtn(); }
-      if (!$('#end').hidden) { e.preventDefault(); return (!$('#next').hidden ? $('#next') : $('#again')).onclick(); }
+      if (!$('#end').hidden) { e.preventDefault(); return $('#again').onclick(); }
       if (!$('#join').hidden) { e.preventDefault(); return (!$('#j-next').hidden ? $('#j-next') : $('#j-path')).onclick(); }
       if (!$('#map').hidden) { e.preventDefault(); return path(S.stage); }
       if (!$('#path').hidden) { e.preventDefault(); return pathEnter(); }
@@ -719,7 +745,7 @@
     document.body.classList.add('shot');   // headless screenshots do not advance compositor transitions
     localStorage.removeItem(KEY); S = load(); S.muted = true; icons();
     const play = (n, miss) => { homeDone = true; start(); R.letters.slice(0, n).forEach(c => press(c)); if (miss) { press('q'); press('q'); } };
-    if (SHOT === 'title') { S.stickers = ['crab', 'star', 'seahorse']; title(); }
+    if (SHOT === 'title' || SHOT === 'title-phone') { S.stickers = ['crab', 'star', 'seahorse']; S.pals = ['crab', 'moray', 'dragon']; title(); }
     if (SHOT === 'play' || SHOT === 'play-phone' || SHOT === 'play-ipad') play(9);
     if (SHOT === 'home') { homeDone = false; start(); press('f'); }
     if (SHOT === 'miss') play(5, true);
@@ -734,6 +760,16 @@
     if (SHOT === 'book-full') { progress(); S.stickers = [...STICKERS]; book('title'); }
     const home = () => { S.lessons = { 1: [3, 2, 3, 2] }; S.pals = ['urchin']; [...'fjdkslag'].forEach(c => S.stats[c] = { hit: 3, miss: 0 }); };
     if (SHOT === 'path' || SHOT === 'path-phone') { home(); path(1); }
+    const all = () => { S.unlocked = 3; S.lessons = { 1: [3, 3, 3, 3, 3], 2: [3, 3, 3, 3, 3], 3: [3, 3, 3, 3, 3] }; STAGES.slice(1).forEach(g => g.steps.flat().forEach(c => S.stats[c] = { hit: 3, miss: 0 })); };
+    const fightShot = (id, n) => { all(); battle(id); press('f'); for (let k = 0; k < n; k++) press(R.letters[R.i]); };
+    if (SHOT === 'battle-ipad') fightShot('crab', 3);
+    if (SHOT === 'battle-moray') fightShot('moray', 2);
+    if (SHOT === 'battle-squid' || SHOT === 'battle-squid-phone') fightShot('squid', 4);
+    if (SHOT === 'battle-clam') fightShot('clam', 2);
+    if (SHOT === 'battle-dragon' || SHOT === 'battle-dragon-ipad') fightShot('dragon', 4);
+    if (SHOT === 'join-squid') { fightShot('squid', 0); while (!R.done) press(R.letters[R.i]); }
+    if (SHOT === 'path-top' || SHOT === 'path-bottom') { all(); S.pals = ['moray']; path(SHOT === 'path-top' ? 2 : 3); }
+    if (SHOT === 'cameo' || SHOT === 'cameo-phone') { S.pals = ['clam']; play(10); }
     if (SHOT === 'battle' || SHOT === 'battle-phone') { home(); S.stats.h = { hit: 3, miss: 0 }; S.lessons[1].push(3); battle('crab'); press('f'); for (let k = 0; k < 7; k++) press(R.letters[R.i]); press(R.letters[R.i] === 'q' ? 'p' : 'q'); }
     if (SHOT === 'join') { home(); S.pals = []; battle('urchin'); press('f'); while (!R.done) press(R.letters[R.i]); }
     if (SHOT === 'icon') document.body.innerHTML = `<div class="icon-shot">${$('#sea').outerHTML}<div>${inkoSVG()}</div></div>`;

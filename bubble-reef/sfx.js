@@ -5,7 +5,7 @@ window.SFX = (() => {
   const bus = {}, log = [], LEVEL = { keys: .5, fx: .7, amb: .2 };
   // one C-pentatonic note per finger (left pinky .. right pinky), thumbs get the low G
   const NOTE = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 196];
-  const mark = n => { log.push(n); if (log.length > 60) log.shift(); return !!ctx && ctx.state !== 'closed'; };
+  const mark = n => { log.push(n); if (log.length > 120) log.shift(); return !!ctx && ctx.state !== 'closed'; };
 
   function init() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -126,11 +126,21 @@ window.SFX = (() => {
     if (!mark('giggle')) return; const t = now();
     [0, .14, .28].forEach((d, i) => wob(900 * p * (1 + i * .05), 680 * p, t + d, .11, .13, 30, 70));
   }
-  // the silly attack: a wave washes across, with droplets
-  function splash() {
+  // the silly attack: a wave washes across, with droplets, plus each monster's own layer on top
+  function splash(kind = 'wave') {
     if (!mark('splash')) return; const t = now();
     noise(t, 1.1, .42, bus.fx, 'lowpass', 3200, 280, .8); noise(t + .05, .35, .3, bus.fx, 'bandpass', 900, 2600, 2);
     for (let i = 0; i < 10; i++) osc('sine', 900 + Math.random() * 1400, t + .15 + i * .07, .09, .07, bus.fx, 400 + Math.random() * 300);
+    if (kind === 'wiggle') [0, .16, .32].forEach((d, i) => wob(300 + i * 60, 520 + i * 80, t + .2 + d, .18, .14, 12, 40));   // the eel's boing-boing wiggle
+    if (kind === 'rain') for (let i = 0; i < 22; i++) noise(t + .1 + i * .045 + Math.random() * .03, .03, .14, bus.fx, 'bandpass', 2500 + Math.random() * 2500, 0, 3);   // pitter-patter
+    if (kind === 'pearl') { noise(t, .06, .4, bus.fx, 'bandpass', 1800, 900, 4); osc('square', 220, t, .05, .06, bus.fx, 120); [0, 1, 2, 3].forEach(i => marimba(1568 + i * 196, t + .25 + i * .1, .18, bus.fx, .4)); }   // a clack, then pearls ping
+    if (kind === 'huff') { noise(t, .5, .3, bus.fx, 'lowpass', 600, 180, 2); for (let i = 0; i < 12; i++) osc('sine', 200 + i * 60, t + .2 + i * .05, .12, .08, bus.fx, 500 + i * 110); }   // a huff, then bubbles rise
+  }
+  // a pal swims by in a lesson: a friendly bubbly hello
+  function pal() {
+    if (!mark('pal')) return; const t = now();
+    [784, 988, 1175].forEach((f, i) => marimba(f, t + i * .08, .16, bus.fx, .45));
+    for (let i = 0; i < 4; i++) osc('sine', 500 + i * 140, t + .28 + i * .06, .09, .05, bus.fx, 900 + i * 160);
   }
   // a monster joins the reef: a bright major run into a held chord with sparkle (longer than the round sting)
   function victory() {
@@ -164,5 +174,5 @@ window.SFX = (() => {
   function duck(on) { if (ctx) bus.amb.gain.setTargetAtTime(on ? LEVEL.amb * .3 : LEVEL.amb, now(), .15); }
   function setMuted(m) { muted = m; if (ctx) master.gain.setTargetAtTime(m || silent ? 0 : .9, now(), .03); }
   function setSilent(v) { silent = v; setMuted(muted); }
-  return { init, key, pop, bloop, chime, swish, sting, sparkle, gold, fanfare, flip, tap, rumble, blast, hit, giggle, splash, victory, tick, duck, setMuted, log, setSilent, get muted() { return muted; } };
+  return { init, key, pop, bloop, chime, swish, sting, sparkle, gold, fanfare, flip, tap, rumble, blast, hit, giggle, splash, pal, victory, tick, duck, setMuted, log, setSilent, get muted() { return muted; } };
 })();

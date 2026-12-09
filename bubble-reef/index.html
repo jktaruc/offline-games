@@ -21,6 +21,12 @@
     <radialGradient id="g-inko" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#d2b4ff"/><stop offset=".6" stop-color="#a77ce8"/><stop offset="1" stop-color="#8459d0"/></radialGradient>
     <radialGradient id="g-urchin" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#d4b8ff"/><stop offset=".6" stop-color="#9b6bd6"/><stop offset="1" stop-color="#6f45b5"/></radialGradient>
     <radialGradient id="g-crab" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#ffb09c"/><stop offset=".55" stop-color="#ff6b5c"/><stop offset="1" stop-color="#e0483f"/></radialGradient>
+    <radialGradient id="g-moray" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#b8f5cf"/><stop offset=".6" stop-color="#6fd49a"/><stop offset="1" stop-color="#3fae73"/></radialGradient>
+    <radialGradient id="g-rock" cx=".4" cy=".25" r=".9"><stop offset="0" stop-color="#d9d0ea"/><stop offset=".6" stop-color="#a99cc4"/><stop offset="1" stop-color="#8476a3"/></radialGradient>
+    <radialGradient id="g-squid" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#e2ebff"/><stop offset=".6" stop-color="#a3b6e0"/><stop offset="1" stop-color="#7488bf"/></radialGradient>
+    <radialGradient id="g-clam" cx=".4" cy=".25" r=".9"><stop offset="0" stop-color="#d4f7ff"/><stop offset=".6" stop-color="#7fd6e8"/><stop offset="1" stop-color="#4bb3cc"/></radialGradient>
+    <radialGradient id="g-pearl" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#fbeefa"/><stop offset="1" stop-color="#e3c9f0"/></radialGradient>
+    <radialGradient id="g-dragon" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fff0b8"/><stop offset=".6" stop-color="#ffc34d"/><stop offset="1" stop-color="#f29e2e"/></radialGradient>
     <radialGradient id="g-star" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff3a8"/><stop offset="1" stop-color="#ffc21a"/></radialGradient>
   </defs></svg>
 
@@ -47,7 +53,7 @@
 
   <section id="title" class="screen">
     <div class="tbox">
-      <div id="t-inko"></div>
+      <div id="t-hero"><div id="t-inko"></div><div id="t-pals"></div></div>
       <h1>Inko's <span>Bubble Reef</span></h1>
       <button id="play-btn" class="pill main">Play!</button>
       <div id="shelf" aria-label="Your stickers"></div>
@@ -125,10 +131,8 @@
       <p id="end-acc"><b id="acc-n">0</b> of 20 popped on the first try!</p>
       <p id="score">Speed: <b id="lpm-n">0</b> letters a minute · Aim: <b id="aim-n">0</b>%<i id="newbest" hidden>New best!</i></p>
       <div id="sticker-box"><div id="sticker"></div><p id="sticker-name"></p><p id="book-count">📖 <b id="book-n2">0</b> / 36</p></div>
-      <p id="unlock" hidden>✨ New reef open: <b></b>! ✨</p>
       <p id="goal" hidden></p>
       <p id="break" hidden>🐙 Time for a wiggle break? Stretch your arms!</p>
-      <button id="next" class="pill main" hidden>Next reef ➜</button>
       <button id="again" class="pill main">Again!</button>
       <button id="end-home" class="pill">🏠</button>
     </div>
@@ -139,7 +143,6 @@
       <div id="j-art"></div>
       <h2 id="j-title">joins your reef!</h2>
       <p id="j-unlock" hidden>✨ New reef open: <b></b>! ✨</p>
-      <p id="j-break" hidden>🐙 Time for a wiggle break? Stretch your arms!</p>
       <button id="j-next" class="pill main" hidden>Next reef ➜</button>
       <button id="j-path" class="pill main">Path ➜</button>
       <button id="j-again" class="pill">Again!</button>

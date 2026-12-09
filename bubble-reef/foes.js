@@ -1,5 +1,6 @@
 // Reef monsters: grumpy until she pops enough bubbles, then they join the reef.
 // One SVG per monster; moods are classes on the <svg> (.grumpy .wobbly .smiley .happy) that swap the face groups.
+// Parts in .xg show until the monster is happy; parts in .xh show only when it is happy.
 window.FOES = (() => {
   const INK = '#3b2a4a', O = `stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`;
   const ring = (n, cx, cy, fn) => [...Array(n)].map((_, i) => fn(Math.PI * 2 * i / n - Math.PI / 2, i)).join('');
@@ -28,8 +29,8 @@ window.FOES = (() => {
   const urchin = `<g class="fall">
       <ellipse cx="100" cy="182" rx="56" ry="7" fill="#0003"/>
       <g class="fb">
-        <g class="sp-g">${ring(16, 100, 116, a => `<path d="M${pt(100, 116, a - .13, 46)} L${pt(100, 116, a, 84)} L${pt(100, 116, a + .13, 46)} Z" fill="#7a4fc0" ${O}/>`)}</g>
-        <g class="sp-h">${ring(16, 100, 116, (a, i) => `<path d="M${pt(100, 116, a, 46)} L${pt(100, 116, a, 70)}" stroke="${INK}" stroke-width="10" stroke-linecap="round"/><path d="M${pt(100, 116, a, 46)} L${pt(100, 116, a, 70)}" stroke="#c9a8ff" stroke-width="4" stroke-linecap="round"/><circle cx="${pt(100, 116, a, 74).split(' ')[0]}" cy="${pt(100, 116, a, 74).split(' ')[1]}" r="8" fill="${RAINBOW[i % 8]}" stroke="${INK}" stroke-width="3.5"/>`)}</g>
+        <g class="xg">${ring(16, 100, 116, a => `<path d="M${pt(100, 116, a - .13, 46)} L${pt(100, 116, a, 84)} L${pt(100, 116, a + .13, 46)} Z" fill="#7a4fc0" ${O}/>`)}</g>
+        <g class="xh">${ring(16, 100, 116, (a, i) => `<path d="M${pt(100, 116, a, 46)} L${pt(100, 116, a, 70)}" stroke="${INK}" stroke-width="10" stroke-linecap="round"/><path d="M${pt(100, 116, a, 46)} L${pt(100, 116, a, 70)}" stroke="#c9a8ff" stroke-width="4" stroke-linecap="round"/><circle cx="${pt(100, 116, a, 74).split(' ')[0]}" cy="${pt(100, 116, a, 74).split(' ')[1]}" r="8" fill="${RAINBOW[i % 8]}" stroke="${INK}" stroke-width="3.5"/>`)}</g>
         <ellipse cx="78" cy="168" rx="12" ry="7" fill="#9b6bd6" ${O}/><ellipse cx="122" cy="168" rx="12" ry="7" fill="#9b6bd6" ${O}/>
         <circle cx="100" cy="116" r="52" fill="url(#g-urchin)" ${O}/>
         <ellipse cx="80" cy="90" rx="16" ry="8" fill="#fff" opacity=".4" transform="rotate(-30 80 90)"/>
@@ -41,20 +42,23 @@ window.FOES = (() => {
     </g>`;
 
   // Grumpy Crab King: a big red crab with a wobbly crown and crossed claws. Happy: claps and tips his crown.
-  const claw = `<path d="M0 0 C8 -24 46 -28 56 -8 L38 -3 L56 7 C46 26 8 24 0 0 Z" fill="url(#g-crab)" ${O}/><path d="M14 -6 Q24 -13 34 -10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".6"/>`;
+  const CLAW = 'M0 0 C8 -24 46 -28 56 -8 L38 -3 L56 7 C46 26 8 24 0 0 Z';
+  const claw = `<path d="${CLAW}" fill="url(#g-crab)" ${O}/><path d="M14 -6 Q24 -13 34 -10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".6"/>`;
+  // crossed claws: the back one is shaded, the front one gets a light rim so the two never read as one blob
+  const clawBack = `<path d="${CLAW}" fill="#ea5d4e" ${O}/>`, clawFront = `<path d="${CLAW}" fill="none" stroke="#ffe3dc" stroke-width="13" stroke-linejoin="round"/>${claw}`;
   const legs = [-1, 1].map(s => [0, 1, 2].map(i => { const x = 100 + s * (46 + i * 8), y = 138 + i * 10, d = `M${x} ${y} Q${x + s * 26} ${y - 6} ${x + s * 34} ${y + 22}`; return `<path d="${d}" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#ff8a70" stroke-width="4.5" stroke-linecap="round"/>`; }).join('')).join('');
   const crab = `<g class="fall">
       <ellipse cx="100" cy="186" rx="72" ry="7" fill="#0003"/>
       <g class="fb">
         ${legs}
         <path d="M84 100 L78 66 M116 100 L122 66" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M84 100 L78 66 M116 100 L122 66" stroke="#ff8a70" stroke-width="4.5" stroke-linecap="round"/>
-        <g class="cl-h"><g class="clap l"><path d="M54 128 Q30 112 34 86" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M54 128 Q30 112 34 86" fill="none" stroke="#ff8a70" stroke-width="4.5" stroke-linecap="round"/><g transform="translate(34 88) rotate(-80)">${claw}</g></g>
+        <g class="xh"><g class="clap l"><path d="M54 128 Q30 112 34 86" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M54 128 Q30 112 34 86" fill="none" stroke="#ff8a70" stroke-width="4.5" stroke-linecap="round"/><g transform="translate(34 88) rotate(-80)">${claw}</g></g>
           <g class="clap r"><path d="M146 128 Q170 112 166 86" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M146 128 Q170 112 166 86" fill="none" stroke="#ff8a70" stroke-width="4.5" stroke-linecap="round"/><g transform="translate(166 88) rotate(-100) scale(1 -1)">${claw}</g></g></g>
         <ellipse cx="100" cy="134" rx="64" ry="42" fill="url(#g-crab)" ${O}/>
         <path d="M58 150 Q100 172 142 150" fill="none" stroke="#ffb3a3" stroke-width="5" stroke-linecap="round"/>
         <ellipse cx="74" cy="116" rx="14" ry="7" fill="#fff" opacity=".35" transform="rotate(-20 74 116)"/>
-        <g class="cl-g"><path d="M44 146 Q60 164 80 160 M156 146 Q140 164 120 160" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M44 146 Q60 164 80 160 M156 146 Q140 164 120 160" fill="none" stroke="#ff8a70" stroke-width="4.5" stroke-linecap="round"/>
-          <g transform="translate(70 164) rotate(-14)">${claw}</g><g transform="translate(130 164) rotate(194) scale(1 -1)">${claw}</g></g>
+        <g class="xg"><path d="M38 144 Q42 160 52 163 M162 144 Q158 160 148 163" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M38 144 Q42 160 52 163 M162 144 Q158 160 148 163" fill="none" stroke="#ff8a70" stroke-width="4.5" stroke-linecap="round"/>
+          <g transform="translate(50 165) rotate(-10)">${clawBack}</g><g transform="translate(150 165) rotate(190) scale(1 -1)">${clawFront}</g></g>
       </g>
       <circle cx="78" cy="60" r="15" fill="#fff" ${O} stroke-width="4"/><circle cx="122" cy="60" r="15" fill="#fff" ${O} stroke-width="4"/>
       ${faces([78, 122, 60], [100, 126], [72, 128, 128])}
@@ -63,13 +67,101 @@ window.FOES = (() => {
       ${steam([[46, 46], [148, 40]])}
     </g>`;
 
-  // at: 'mid' comes after lesson 3, 'boss' after lesson 5. svg: null = still asleep (drawn in slice 4).
+
+  const two = (d, w, c) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w - 9}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const eyes = (x1, x2, y, r = 13) => `<circle cx="${x1}" cy="${y}" r="${r}" fill="#fff" ${O} stroke-width="4"/><circle cx="${x2}" cy="${y}" r="${r}" fill="#fff" ${O} stroke-width="4"/>`;
+  const shine = (x, y, rx, ry, a) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" opacity=".4" transform="rotate(${a} ${x} ${y})"/>`;
+
+  // Moody Moray: a green eel peeking from a rock, frowning. Happy: wiggles out (tail and all) and grins.
+  const moray = `<g class="fall">
+      <ellipse cx="100" cy="186" rx="76" ry="7" fill="#0003"/>
+      <g class="fb">
+        <g class="xh tail">${two('M150 170 C176 166 166 140 184 130 C196 124 198 112 190 102', 26, '#6fd49a')}<path d="M186 108 L202 90 L178 96 Z" fill="#ffd43b" ${O} stroke-width="4"/></g>
+        <path d="M22 186 C18 150 42 124 74 122 C90 104 122 104 134 120 C166 118 186 148 180 186 Z" fill="url(#g-rock)" ${O}/>
+        <path d="M60 128 Q70 116 82 124 M128 122 Q142 114 152 126" fill="none" stroke="#5fbf6f" stroke-width="6" stroke-linecap="round"/>
+        <ellipse cx="48" cy="164" rx="9" ry="5" fill="#fff" opacity=".25"/><ellipse cx="156" cy="170" rx="7" ry="4" fill="#fff" opacity=".2"/>
+        <ellipse cx="100" cy="160" rx="31" ry="17" fill="#3b2a4a"/>
+        <g class="xg">${two('M100 164 C100 144 98 132 100 112', 40, '#6fd49a')}</g>
+        <g class="xh">${two('M100 164 C78 150 124 134 100 112', 40, '#6fd49a')}</g>
+        <path d="M72 46 Q78 24 90 36 Q98 18 108 34 Q118 20 124 40 Q134 32 134 52" fill="#ffd43b" ${O} stroke-width="4"/>
+        <path d="M56 84 C56 50 78 34 100 34 C122 34 144 50 144 84 C144 110 124 124 100 124 C76 124 56 110 56 84 Z" fill="url(#g-moray)" ${O}/>
+        ${shine(76, 52, 13, 7, -30)}
+        <circle cx="130" cy="96" r="4.5" fill="#3fa96e"/><circle cx="70" cy="100" r="4" fill="#3fa96e"/><circle cx="136" cy="74" r="3" fill="#3fa96e"/>
+      </g>
+      ${eyes(82, 118, 72)}
+      ${faces([82, 118, 72], [100, 98], [66, 134, 96])}
+      ${steam([[40, 56], [160, 50]])}
+    </g>`;
+
+  // Storm Squid: a grey-blue squid with a tiny rain cloud overhead. Happy: the cloud turns into a rainbow.
+  const tent = [64, 82, 96, 104, 118, 136].map((x, i) => { const s = i < 3 ? -1 : 1, o = [26, 14, 4, 4, 14, 26][i]; return two(`M${x} 118 Q${x + s * o * .5} 150 ${x + s * o} 168 q${s * 6} 12 ${s * 16} 4`, 14, '#a9b9dd'); }).join('');
+  const squid = `<g class="fall">
+      <ellipse cx="100" cy="186" rx="62" ry="7" fill="#0003"/>
+      <g class="fb">
+        ${tent}
+        <path d="M64 52 C40 30 18 40 26 62 C32 80 48 88 56 86 Z M136 52 C160 30 182 40 174 62 C168 80 152 88 144 86 Z" fill="url(#g-squid)" ${O} stroke-width="4"/>
+        <path d="M100 22 C128 22 150 56 150 96 C150 122 128 134 100 134 C72 134 50 122 50 96 C50 56 72 22 100 22 Z" fill="url(#g-squid)" ${O}/>
+        ${shine(80, 52, 12, 7, -30)}
+        <circle cx="104" cy="42" r="4" fill="#dbe5fa"/><circle cx="118" cy="54" r="3" fill="#dbe5fa"/><circle cx="94" cy="56" r="2.5" fill="#dbe5fa"/>
+      </g>
+      ${eyes(80, 120, 96)}
+      ${faces([80, 120, 96], [100, 118], [64, 136, 114])}
+      <g class="xg storm"><g class="drops">${[134, 146, 158].map((x, i) => `<path class="drop" style="--i:${i}" d="M${x} 32 q-4 7 0 9 q4 -2 0 -9 Z" fill="#7fc8ff" stroke="${INK}" stroke-width="2"/>`).join('')}</g>
+        <path d="M128 28 C118 28 118 14 128 14 C128 4 142 0 148 8 C152 0 168 2 168 14 C178 14 178 28 168 28 Z" fill="#8a93b8" ${O} stroke-width="4"/>
+        <path d="M138 16 L146 19 M158 16 L150 19" stroke="${INK}" stroke-width="3" stroke-linecap="round"/></g>
+      <g class="xh">${['#ff6b6b', '#ffd43b', '#69db7c', '#4dabf7'].map((c, i) => `<path d="M${120 + i * 5} 34 A${30 - i * 5} ${30 - i * 5} 0 0 1 ${180 - i * 5} 34" fill="none" stroke="${c}" stroke-width="5.5"/>`).join('')}
+        <path d="M112 36 a7 7 0 0 1 12 -4 a6 6 0 0 1 8 6 Z M168 36 a7 7 0 0 1 12 -4 a6 6 0 0 1 8 6 Z" fill="#fff" ${O} stroke-width="3"/></g>
+    </g>`;
+
+  // Cranky Clam: a giant clam that snaps shut. Happy: opens to show a shiny pearl.
+  const ridges = (y0, y1) => [-48, -24, 0, 24, 48].map(dx => `<path d="M${100 + dx * .4} ${y0} Q${100 + dx * 1.1} ${(y0 + y1) / 2} ${100 + dx * 1.3} ${y1}" fill="none" stroke="${INK}" stroke-width="3" opacity=".22" stroke-linecap="round"/>`).join('');
+  const clam = `<g class="fall">
+      <ellipse cx="100" cy="188" rx="78" ry="7" fill="#0003"/>
+      <g class="fb">
+        <g class="xh"><path d="M34 102 C26 46 66 14 100 14 C134 14 174 46 166 102 Z" fill="url(#g-clam)" ${O}/>
+          <path d="M48 100 C44 58 72 32 100 32 C128 32 156 58 152 100 Z" fill="#ffd6e4"/>${ridges(30, 98)}
+          <ellipse cx="100" cy="104" rx="66" ry="12" fill="#ff9fbf" ${O} stroke-width="4"/>
+          <circle cx="100" cy="90" r="17" fill="url(#g-pearl)" ${O} stroke-width="4"/><circle cx="94" cy="84" r="5" fill="#fff"/>
+          <path class="glint" d="M124 66 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 Z" fill="#fff8c4" stroke="${INK}" stroke-width="2"/></g>
+        <path d="M24 104 C24 160 60 184 100 184 C140 184 176 160 176 104 Z" fill="url(#g-clam)" ${O}/>
+        ${ridges(108, 178)}
+        ${shine(52, 124, 11, 6, -40)}
+        <g class="xg lid"><path d="M24 106 C22 66 60 44 100 44 C140 44 178 66 176 106 Z" fill="url(#g-clam)" ${O}/>${ridges(50, 102)}
+          <path d="M30 104 ${[...Array(14)].map((_, i) => `Q${36 + i * 10} ${i % 2 ? 110 : 98} ${40 + i * 10} 104`).join(' ')}" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>
+          ${shine(66, 66, 14, 6, -20)}</g>
+      </g>
+      ${eyes(78, 122, 132)}
+      ${faces([78, 122, 132], [100, 156], [58, 142, 152])}
+      ${steam([[30, 66], [168, 60]])}
+    </g>`;
+
+  // Rumbly Sea Dragon: a leafy sea dragon huffing bubbles from her snout. Happy: does a twirly dance.
+  const leaf = (x, y, a, s = 1) => `<path d="M0 0 C6 -16 26 -18 32 -4 C24 -6 20 2 30 8 C16 16 4 12 0 0 Z" transform="translate(${x} ${y}) rotate(${a}) scale(${s})" fill="#8fdc6a" ${O} stroke-width="${(3.5 / s).toFixed(1)}"/>`;
+  const dragon = `<g class="fall"><g transform="translate(-15 -26) scale(1.14)">
+      <ellipse cx="102" cy="188" rx="56" ry="7" fill="#0003"/>
+      <g class="fb">
+        ${leaf(72, 104, 196, .9)}${leaf(130, 58, -20)}${leaf(134, 106, 10)}${leaf(132, 132, 40, .9)}${leaf(120, 172, 20, .8)}${leaf(70, 128, 160, .8)}
+        ${two('M116 146 C142 160 140 186 116 186 C98 186 98 166 112 166', 26, '#ffc34d')}
+        <ellipse cx="104" cy="124" rx="33" ry="35" fill="url(#g-dragon)" ${O}/>
+        <path d="M84 110 Q104 116 124 110 M82 126 Q104 132 126 126 M86 142 Q104 148 122 142" fill="none" stroke="#fff3a8" stroke-width="4" stroke-linecap="round"/>
+        ${leaf(90, 28, -112)}${leaf(110, 26, -68)}
+        ${two('M68 72 L48 68', 18, '#ffc34d')}<ellipse cx="45" cy="67" rx="6" ry="9" fill="#ffb347" ${O} stroke-width="4"/>
+        <circle cx="100" cy="62" r="38" fill="url(#g-dragon)" ${O}/>
+        ${shine(82, 40, 12, 6, -30)}
+      </g>
+      ${eyes(86, 118, 58, 12)}
+      ${faces([86, 118, 58], [102, 82], [72, 132, 78])}
+      ${steam([[36, 50], [26, 34]])}
+      <g class="xh notes">${[[30, 44], [166, 30], [160, 92]].map(([x, y], i) => `<g style="--i:${i}"><path d="M${x} ${y} v-16 l10 -3 v14" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="${x - 3}" cy="${y}" rx="5" ry="4" fill="#ff7aa8" stroke="${INK}" stroke-width="2.5"/><ellipse cx="${x + 7}" cy="${y - 3}" rx="5" ry="4" fill="#ff7aa8" stroke="${INK}" stroke-width="2.5"/></g>`).join('')}</g>
+    </g></g>`;
+
+  // at: 'mid' comes after lesson 3, 'boss' after lesson 5. silly: the flavour of the harmless splash at half (word, colour, kind of bits)
   return {
-    urchin: { name: 'Sulky Sea Urchin', stage: 1, at: 'mid', need: 12, hi: 'Sulky Sea Urchin is grumpy! Pop bubbles to cheer her up!', svg: urchin },
-    crab: { name: 'Grumpy Crab King', stage: 1, at: 'boss', need: 18, hi: 'Grumpy Crab King is grumpy! Pop bubbles to cheer him up!', svg: crab },
-    moray: { name: 'Moody Moray', stage: 2, at: 'mid', need: 12, svg: null },
-    squid: { name: 'Storm Squid', stage: 2, at: 'boss', need: 18, svg: null },
-    clam: { name: 'Cranky Clam', stage: 3, at: 'mid', need: 12, svg: null },
-    dragon: { name: 'Rumbly Sea Dragon', stage: 3, at: 'boss', need: 18, svg: null },
+    urchin: { name: 'Sulky Sea Urchin', stage: 1, at: 'mid', need: 12, hi: 'Sulky Sea Urchin is grumpy! Pop bubbles to cheer her up!', svg: urchin, silly: { word: 'Splash!', c: '#bff3ff', kind: 'wave' } },
+    crab: { name: 'Grumpy Crab King', stage: 1, at: 'boss', need: 18, hi: 'Grumpy Crab King is grumpy! Pop bubbles to cheer him up!', svg: crab, silly: { word: 'Royal splash!', c: '#ffd9cf', kind: 'wave' } },
+    moray: { name: 'Moody Moray', stage: 2, at: 'mid', need: 12, hi: 'Moody Moray is grumpy! Pop bubbles to cheer him up!', svg: moray, silly: { word: 'Wiggle wave!', c: '#c4f5d6', kind: 'wiggle' } },
+    squid: { name: 'Storm Squid', stage: 2, at: 'boss', need: 18, hi: 'Storm Squid is grumpy! Pop bubbles to cheer her up!', svg: squid, silly: { word: 'Drizzle!', c: '#cfe0ff', kind: 'rain' } },
+    clam: { name: 'Cranky Clam', stage: 3, at: 'mid', need: 12, hi: 'Cranky Clam is grumpy! Pop bubbles to cheer him up!', svg: clam, silly: { word: 'Snap splash!', c: '#ffe0ec', kind: 'pearl' } },
+    dragon: { name: 'Rumbly Sea Dragon', stage: 3, at: 'boss', need: 18, hi: 'Rumbly Sea Dragon is grumpy! Pop bubbles to cheer her up!', svg: dragon, silly: { word: 'Bubble huff!', c: '#fff3c4', kind: 'huff' } },
   };
 })();
