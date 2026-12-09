@@ -352,7 +352,7 @@
   // a round is a list of items (letters, or words typed a letter at a time): j is the letter inside the current item
   function shape(items) {
     const len = items.length;
-    return { j: 0, clean: true, total: items.join('').length, gold: Math.round(len * GOLD_AT / ROUND_LEN), cameoAt: Math.round(len * CAMEO_AT / ROUND_LEN) };
+    return { j: 0, clean: true, perfect: 0, total: items.join('').length, gold: Math.round(len * GOLD_AT / ROUND_LEN), cameoAt: Math.round(len * CAMEO_AT / ROUND_LEN) };
   }
   const friendDue = (i, len) => Math.floor(i * 5 / len) > Math.floor((i - 1) * 5 / len);   // 5 friends a round, one per progress shell (every 4th letter, every 1-2 words)
   const wantKey = () => R.letters[R.i][R.j];
@@ -412,7 +412,7 @@
       paintWord(); lightFinger(FINGER_OF[wantKey()]);
       return;
     }
-    if (R.clean) R.streak++; else R.streak = 0;
+    if (R.clean) { R.streak++; R.perfect++; } else R.streak = 0;
     R.clean = true; R.j = 0;
     if (item.length > 1 && !S.words.includes(item)) S.words.push(item);   // battles use only words she has typed
     SFX.key(f, true); SFX.pop(); if (item.length > 1) SFX.word();
@@ -522,7 +522,8 @@
     $('#end').hidden = false;
     $('#end-title').textContent = ['', 'You did it!', 'Great job!', 'Amazing!'][stars];
     $('#stars').innerHTML = [0, 1, 2].map(i => `<div class="star${i < stars ? ' lit' : ''}" style="animation-delay:${.25 + i * .3}s">${STAR}</div>`).join('');
-    roll($('#acc-n'), R.first); $('#acc-of').textContent = R.letters[0].length > 1 ? `${R.total} letters right` : `${R.total} popped`;
+    const wordy = R.letters[0].length > 1;   // word lessons count whole words typed with no miss
+    roll($('#acc-n'), wordy ? R.perfect : R.first); $('#acc-of').textContent = wordy ? `${R.letters.length} words right` : `${R.total} popped`;
     roll($('#lpm-n'), res.lpm); roll($('#aim-n'), Math.round(acc * 100));
     $('#newbest').hidden = !res.newBest;
     $('#sticker').outerHTML = stickerEl(sticker).replace('class="sticker', 'id="sticker" class="sticker');
@@ -642,9 +643,11 @@
     const all = STAGES.slice(1, foe.stage + 1).flatMap(g => g.words ? g.words.flat().map(w => w[0]) : []);
     let pool = all.filter(w => S.words.includes(w));
     if (pool.length < 2) pool = STAGES[foe.stage].words[0].map(w => w[0]);   // unlock-all with nothing typed yet: the reef's first group
+    const own = pool.filter(w => STAGES[foe.stage].words.flat().some(x => x[0] === w)), other = pool.filter(w => !own.includes(w));
+    const nOwn = !own.length ? 0 : other.length ? Math.ceil(foe.need * .6) : foe.need;   // most words come from this monster's own reef
     let best = null;
-    for (let t = 0; t < 60; t++) {
-      const out = draw(pool, foe.need), len = out.join('').length, off = len < 12 ? 12 - len : len > 24 ? len - 24 : 0;
+    for (let t = 0; t < 80; t++) {
+      const out = [...draw(own, nOwn), ...draw(other.length ? other : own, foe.need - nOwn)].sort(() => Math.random() - .5), len = out.join('').length, off = len < 12 ? 12 - len : len > 24 ? len - 24 : 0;
       if (!best || off < best.off) best = { out, off };
       if (!off) break;
     }

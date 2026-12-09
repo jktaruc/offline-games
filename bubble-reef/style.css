@@ -127,14 +127,16 @@ h1 span { color: #ffe066; white-space: nowrap; }
 .bub.word.s0 { width: 34cqw; } #play.battle .bub.word.s0 { width: 30cqw; }
 .bub.word .w b { color: #fff; transition: color .2s; position: relative; }
 .bub.word .w b.done { color: var(--c); }
-.bub.word .w b.cur { color: var(--c); animation: curhop .7s ease-in-out infinite alternate; }
+.bub.word .w b.cur { color: #fff; filter: drop-shadow(0 0 .06em var(--c)) drop-shadow(0 0 .06em var(--c)); animation: curhop .7s ease-in-out infinite alternate; }
 .bub.word .w b.cur::after { content: ""; position: absolute; left: 6%; right: 6%; bottom: -.1em; height: .1em; border-radius: .05em; background: var(--c); box-shadow: 0 0 0 .025em #3b2a4a; }
 .bub.word .w b.tick { animation: tick .3s ease-out; }
 @keyframes curhop { to { translate: 0 -.08em; } }
 @keyframes tick { 40% { scale: 1.35; } }
 .bub.word.pic { grid-template-rows: auto auto; align-content: center; row-gap: .02em; }
-.bub.word em { font-style: normal; font-size: .4em; line-height: 1; filter: drop-shadow(0 .04em 0 #3b2a4a55); }
-.bub.word.pic .w { font-size: min(.56em, calc(2em / var(--n))); }
+.bub.word em { font-style: normal; font-size: .52em; line-height: 1; filter: drop-shadow(0 .04em 0 #3b2a4a55); }
+.bub.word.pic .w { font-size: min(.52em, calc(1.9em / var(--n))); }
+.bub.pop i { opacity: 0; transition: opacity .1s; }   /* the "new!" tag leaves with the pop, so the next bubble moves into a clear spot */
+/* coloured letters are typed ones; the next letter stays white with a glow and a coloured line */
 .float.wd { font-size: 38px; text-shadow: 0 3px 0 #3b2a4a, 2px 0 0 #3b2a4a, -2px 0 0 #3b2a4a, 0 -2px 0 #3b2a4a; }
 @keyframes bobb { 50% { translate: -50% -58%; } }
 @keyframes ring { 50% { scale: 1.06; opacity: .25; } }
@@ -271,7 +273,7 @@ h1 span { color: #ffe066; white-space: nowrap; }
   .node b { white-space: nowrap; } .nlet { font-size: 20px; letter-spacing: .02em; }
 }
 @media (orientation: portrait) {
-  #nodes { flex-direction: column; gap: clamp(10px, 1.8vh, 22px); padding-top: 74px; overflow-y: auto; justify-content: safe center; }
+  #nodes { flex-direction: column; gap: clamp(10px, 1.8vh, 22px); padding-top: 74px; overflow-y: auto; overflow-x: hidden; justify-content: safe center; }
   #nodes::before { left: 50%; right: auto; top: 18%; bottom: 12%; border-top: 0; border-left: 8px dotted #ffffffb0; }
   .node { width: min(78vw, 360px); flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 12px; row-gap: 2px; padding: clamp(6px, 1.2vh, 12px); }
   .node:nth-child(2n) { margin-top: 0; translate: 6vw 0; animation: none; }

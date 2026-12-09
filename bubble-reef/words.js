@@ -2,7 +2,7 @@
 // Picture words: CVC words with an emoji picture, grouped by their vowel. Sight words: Dolch pre-primer (no 1-letter words).
 window.WORDS = {
   cvc: [
-    [['cat', '🐱'], ['hat', '🎩'], ['bat', '🦇'], ['map', '🗺️'], ['van', '🚐'], ['bag', '👜'], ['cap', '🧢'], ['pan', '🍳'], ['rat', '🐀']],
+    [['cat', '🐱'], ['hat', '🎩'], ['bat', '🦇'], ['map', '🗺️'], ['van', '🚐'], ['bag', '🎒'], ['cap', '🧢'], ['pan', '🍳'], ['rat', '🐀']],
     [['dog', '🐶'], ['fox', '🦊'], ['box', '📦'], ['pot', '🍲'], ['log', '🪵'], ['hot', '🔥'], ['mop', '🧹']],
     [['pig', '🐷'], ['pin', '📌'], ['bin', '🗑️'], ['lip', '👄'], ['zip', '🤐'], ['six', '6️⃣'], ['kid', '🧒']],
     [['sun', '☀️'], ['bus', '🚌'], ['cup', '☕'], ['bug', '🐛'], ['nut', '🥜'], ['cub', '🐻'], ['hug', '🤗'], ['gum', '🍬']],
