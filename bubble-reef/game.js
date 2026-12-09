@@ -24,15 +24,26 @@
     { name: 'Top row', steps: [['e', 'i'], ['r', 'u'], ['t', 'o'], ['w', 'y'], ['q', 'p']] },
     { name: 'Bottom row', steps: [['c', 'n'], ['m', 'v'], ['b', 'x'], ['z']] }];
   const LAST = STAGES.length - 1, STEPS = STAGES[1].steps;
-  const ROUND_LEN = 20, FRIEND_EVERY = 4, GOLD_AT = 13, UNLOCK_ROUNDS = 3, NEW_SHARE = .6;   // GOLD_AT: bubble 14 is golden, the mid-round surprise
+  const ROUND_LEN = 20, FRIEND_EVERY = 4, GOLD_AT = 13, NEW_SHARE = .6;   // GOLD_AT: bubble 14 is golden, the mid-round surprise
+  const LESSONS = 5, GAP_CAP = 10000;   // 5 lessons a reef; a look away counts as 10 s at most in the speed score
+  const gnum = (st, n) => (st - 1) * LESSONS + n;   // lessons are numbered across the game: Home row 1-5, Top row 6-10, Bottom row 11-15
+  // the lesson path of every reef: 3 lessons, the mid monster, 2 lessons, the boss
+  const PATH = [['l', 1], ['l', 2], ['l', 3], ['f', 'mid'], ['l', 4], ['l', 5], ['f', 'boss']];
   const mix = (hex, w) => { const n = parseInt(hex.slice(1), 16); return `rgb(${[16, 8, 0].map(s => Math.round(((n >> s) & 255) * (1 - w) + 255 * w)).join(',')})`; };
 
   // ---- save ----
-  const blank = () => ({ stage: 1, stats: {}, rounds: [], stars: {}, stickers: [], unlocked: 1, muted: false, voice: true, hands: true });
+  const blank = () => ({ stage: 1, stats: {}, rounds: [], stars: {}, stickers: [], unlocked: 1, muted: false, voice: true, hands: true, lessons: {}, best: {}, pals: [] });
+  // slice 1-2 saves have no lessons: the i-th round with ≥ 50% on a stage becomes lesson i (up to 5) with that round's stars
+  const migrate = rounds => Object.fromEntries([1, 2, 3].map(st => [st, rounds.filter(r => r && r.stage === st && r.acc >= .5).slice(0, LESSONS).map(r => r.stars || 1)]).filter(([, l]) => l.length));
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && typeof s === 'object' && !Array.isArray(s) && Array.isArray(s.rounds) && Array.isArray(s.stickers) && s.stats && typeof s.stats === 'object') return { ...blank(), ...s };
+      if (s && typeof s === 'object' && !Array.isArray(s) && Array.isArray(s.rounds) && Array.isArray(s.stickers) && s.stats && typeof s.stats === 'object') {
+        if (!s.lessons || typeof s.lessons !== 'object' || Array.isArray(s.lessons)) s.lessons = migrate(s.rounds);
+        if (!s.best || typeof s.best !== 'object' || Array.isArray(s.best)) delete s.best;
+        if (!Array.isArray(s.pals)) delete s.pals;
+        return { ...blank(), ...s };
+      }
     } catch {}
     return blank();
   }
@@ -198,20 +209,29 @@
     setTimeout(() => d.remove(), 1100);
   }
   const center = el => { const r = el.getBoundingClientRect(), s = $('#scene').getBoundingClientRect(); return [r.left + r.width / 2 - s.left, r.top + r.height / 2 - s.top]; };
-  function kick(cls = 'kick') { const st = $('#stage'); st.classList.remove('kick', 'shake'); st.offsetWidth; st.classList.add(cls); }
+  function kick(cls = 'kick') { const st = $('#stage'); st.classList.remove('kick', 'shake', 'big', 'rumble'); st.offsetWidth; st.classList.add(cls); }
   function inkoMood(m, ms = 700) { const i = $('#inko svg'); i.classList.remove('happy', 'hmm'); i.offsetWidth; i.classList.add(m); clearTimeout(i._t); i._t = setTimeout(() => i.classList.remove(m), ms); }
   function arm(f, cls) { const a = $(`#inko .arm[data-f="${f}"]`); if (!a) return; a.classList.remove('swing', 'wiggle'); void a.getBoundingClientRect(); a.classList.add(cls); clearTimeout(a._t); a._t = setTimeout(() => a.classList.remove(cls), 700); }
 
   // ---- rounds ----
-  let R = null, homeDone = false, lastStage = 0, visit = { rounds: 0, t0: 0, nudged: 0 }, reveal = 0, bookFrom = 'title';
+  let R = null, homeDone = false, lastStage = 0, visit = { rounds: 0, t0: 0, nudged: 0 }, reveal = 0, bookFrom = 'title', pathSt = 1, endNext = null;
   const starsFor = acc => acc >= .9 ? 3 : acc >= .75 ? 2 : 1;
-  const goodRounds = st => S.rounds.filter(r => r.stage === st && r.acc >= .5).length;   // below 50% never counts
-  const openRounds = st => S.rounds.filter(r => r.stage === st && r.acc >= .5 && r.stars >= 2).length;
-  function poolSteps(st) { const steps = STAGES[st].steps; return steps.slice(0, Math.min(goodRounds(st) + 2, steps.length)); }
+  // lesson n of a reef uses its first n + 1 steps of letters (the at-most-2-new rule in makeLetters still applies)
+  function poolSteps(st, n) { const steps = STAGES[st].steps; return steps.slice(0, Math.min(n + 1, steps.length)); }
   const met = c => S.stats[c]?.hit > 0;   // she has typed it at least once
   const unmet = st => STAGES[st].steps.flat().filter(c => !met(c));
-  // a stage opens only with every step open, every letter typed, and 3 two-star rounds
-  const canOpen = st => poolSteps(st).length === STAGES[st].steps.length && !unmet(st).length && openRounds(st) >= UNLOCK_ROUNDS;
+  const lessonsOf = st => S.lessons[st] || [];
+  const done = (st, n) => lessonsOf(st)[n - 1] > 0;   // passed at ≥ 50% first try (below 50% never counts)
+  const doneCount = st => lessonsOf(st).filter(x => x > 0).length;
+  const past = st => st < S.unlocked;   // a reef already passed (old saves too): every lesson and lair stays open, battles are optional
+  const lessonOpen = (st, n) => st <= S.unlocked && n >= 1 && n <= LESSONS && (n === 1 || past(st) || done(st, n - 1));
+  const foeOf = (st, at) => Object.keys(FOES).find(id => FOES[id].stage === st && FOES[id].at === at);
+  // the mid lair opens after lesson 3; the boss after lesson 5 with every letter of the reef met (no star rule: the lessons pace her)
+  const lairOpen = (st, at) => !!FOES[foeOf(st, at)].svg && st <= S.unlocked && (past(st) || (at === 'mid' ? done(st, 3) : done(st, LESSONS) && !unmet(st).length));
+  const frontier = st => { for (let n = 1; n <= LESSONS; n++) if (!done(st, n) && lessonOpen(st, n)) return n; return LESSONS; };
+  // the next thing to do on a reef's path (Inko stands there): an open lesson not passed or an awake monster not befriended
+  const nextNode = st => PATH.findIndex(([k, v]) => k === 'l' ? lessonOpen(st, v) && !done(st, v) : lairOpen(st, v) && !S.pals.includes(foeOf(st, v)));
+  const meetMsg = st => { const n = unmet(st).length; return `Meet ${n} more letter${n > 1 ? 's' : ''} on ${STAGES[st].name}!`; };
   const weight = c => { const s = S.stats[c]; return 1 + (s ? 4 * s.miss / (s.hit + s.miss + 2) : 0); };   // often-missed letters come back up to 5x as often
   function pick(set, avoid) {
     const xs = avoid ? set.filter(c => c !== avoid) : set, ws = xs.map(weight);
@@ -222,8 +242,8 @@
   const NEW_MAX = 2;
   // 60% letters of this stage, 40% review of letters she has met in earlier stages (stage 1 has nothing to review).
   // At most NEW_MAX never-met letters a round, spread out: the first at bubble 3 (bubble 1 on a brand-new save), the next 6 bubbles later.
-  function makeLetters(st) {
-    const mine = poolSteps(st).flat(), earlier = STAGES.slice(1, st).flatMap(s => s.steps.flat());
+  function makeLetters(st, lesson = frontier(st)) {
+    const mine = poolSteps(st, lesson).flat(), earlier = STAGES.slice(1, st).flatMap(s => s.steps.flat());
     const fresh = [...earlier, ...mine].filter(c => !met(c)).slice(0, NEW_MAX);   // earlier-stage gaps (old saves) first, then step order
     const before = earlier.filter(met), mineMet = mine.filter(met);
     const at = (before.length || mineMet.length ? [2, 8] : [0, 2]).slice(0, fresh.length);
@@ -246,20 +266,33 @@
     return { letters: out, pool: [...sets[1], ...sets[0]], fresh, review: before };
   }
   function screen(id) {
-    for (const s of ['title', 'play', 'map', 'book']) $('#' + s).hidden = s !== id;
-    $('#end').hidden = true; $('#leave').hidden = true;
+    for (const s of ['title', 'play', 'map', 'path', 'book']) $('#' + s).hidden = s !== id;
+    $('#end').hidden = true; $('#leave').hidden = true; $('#join').hidden = true;
     if (id !== 'play') { R = null; hush(); }
   }
-  function start(stage) {
+  // one activity (lesson or battle) finished this visit: every 3rd, or once after 5 min, Inko suggests a break (never a lock)
+  function activity() {
+    visit.rounds++;
+    const nudge = visit.rounds >= visit.nudged + 3 || (now() - visit.t0 > 5 * 60000 && !visit.nudged);
+    if (nudge) visit.nudged = visit.rounds;
+    return nudge;
+  }
+  // the play screen is shared: a battle swaps the progress bar for the grumpy meter and adds the monster
+  function setBattle(on) {
+    $('#play').classList.toggle('battle', on); $('#prog').hidden = on; $('#meter').hidden = !on;
+    $$('#foe, #foe-card, .wave, .blast').forEach(e => e.remove()); $('#dim').classList.remove('on'); $('#play').classList.remove('splashy');
+  }
+  function start(stage, n) {
     stage = Math.min(+stage || S.stage || 1, S.unlocked);
+    n = lessonOpen(stage, +n) ? +n : frontier(stage);
     SFX.tap();
     if (lastStage && stage !== lastStage) homeDone = false;   // every stage starts with the home-row moment
     lastStage = S.stage = stage; save();
     if (!visit.t0) visit.t0 = now();
-    const m = makeLetters(stage);
-    R = { ...m, stage, i: 0, misses: 0, first: 0, wrong: 0, streak: 0, startT: 0, endT: 0, friendT: [], friendsShown: [], els: [], ready: false, done: false, hf: false, hj: false,
+    const m = makeLetters(stage, n);
+    R = { ...m, stage, lesson: n, active: 0, lastT: 0, i: 0, misses: 0, first: 0, wrong: 0, streak: 0, startT: 0, endT: 0, friendT: [], friendsShown: [], els: [], ready: false, done: false, hf: false, hj: false,
       friendOrder: Object.keys(FRIENDS).sort(() => Math.random() - .5) };
-    screen('play');
+    screen('play'); setBattle(false);
     $('#friends').innerHTML = ''; $$('#stage .bub, .school').forEach(b => b.remove());
     $$('.key').forEach(b => { b.classList.toggle('off', !m.pool.includes(b.dataset.k)); b.classList.remove('hint', 'home'); });
     $('#prog-fill').style.width = '0%';
@@ -278,7 +311,7 @@
   function begin() {
     $('#homerow').hidden = true; $$('.key').forEach(b => b.classList.remove('hint', 'home'));
     $('#hands').classList.remove('force'); handsShown();
-    R.ready = true; R.startT = now(); syncBubbles(); showCurrent();   // bubbles rise only now, so the home-row card never hides one
+    R.ready = true; R.startT = R.lastT = now(); syncBubbles(); showCurrent();   // bubbles rise only now, so the home-row card never hides one
   }
   function showCurrent() {
     const ch = R.letters[R.i]; lightFinger(FINGER_OF[ch]);
@@ -287,7 +320,7 @@
   function mkBubble(i) {
     const ch = R.letters[i], b = document.createElement('div'), f = FINGERS[FINGER_OF[ch]];
     const isNew = R.letters.indexOf(ch) === i && !met(ch);   // first time she ever meets this letter
-    b.className = 'bub s3' + (i === GOLD_AT ? ' gold' : ''); b.dataset.i = i; b.style.setProperty('--c', f.c);
+    b.className = 'bub s3' + (i === GOLD_AT && !R.foe ? ' gold' : ''); b.dataset.i = i; b.style.setProperty('--c', f.c);
     b.innerHTML = `<span>${ch}</span>${isNew ? '<i>new!</i>' : ''}`;
     $('#stage').appendChild(b); b.offsetWidth; return b;
   }
@@ -304,6 +337,7 @@
     flashKey(k);
     const f = FINGER_OF[k];
     if (!R || R.done || $('#play').hidden || !$('#leave').hidden) { SFX.key(f, null); return; }
+    if (R.entering) { SFX.key(f, null); return endEntrance(); }   // any key skips the monster's entrance
     if (!R.ready) {   // home-row moment: F and J (any order, or both at once) start the round
       const hit = k === 'f' || k === 'j';
       SFX.key(f, hit ? true : null);
@@ -316,21 +350,23 @@
   }
   function stat(ch, field) { (S.stats[ch] = S.stats[ch] || { hit: 0, miss: 0 })[field]++; }
   function correct(k) {
-    const f = FINGER_OF[k], b = R.els[R.i], [x, y] = center(b), col = FINGERS[f].c, gold = R.i === GOLD_AT;
+    const f = FINGER_OF[k], b = R.els[R.i], [x, y] = center(b), col = FINGERS[f].c, fight = !!R.foe, gold = !fight && R.i === GOLD_AT, t = now(), len = R.letters.length;
     stat(k, 'hit');
     if (R.misses === 0) { R.first++; R.streak++; } else R.streak = 0;
+    R.active += Math.min(t - R.lastT, GAP_CAP); R.lastT = t;   // speed score: the gaps between pops, each capped at 10 s
     SFX.key(f, true); SFX.pop();
-    burst(x, y, col, 26); arm(f, 'swing'); inkoMood('happy'); kick();
+    burst(x, y, col, fight ? 14 : 26); arm(f, 'swing'); inkoMood('happy'); if (!fight) kick();
     b.classList.add('pop'); setTimeout(() => b.remove(), 450);
-    float(['Pop!', 'Yay!', 'Pop!', 'Wow!'][R.i % 4], x, y - 30, col);
+    if (!fight) float(['Pop!', 'Yay!', 'Pop!', 'Wow!'][R.i % 4], x, y - 30, col);
     if (gold) goldPop(x, y);
     R.misses = 0; R.i++;
     $$('.key.hint').forEach(e => e.classList.remove('hint')); unforceHands();
-    $('#prog-fill').style.width = (R.i / ROUND_LEN * 100) + '%';
+    if (fight) { if (R.i >= len) { R.done = true; R.endT = now(); lightFinger(-1); } shoot(f); if (R.done) return; }   // the blast lands 250 ms later (impact)
+    else $('#prog-fill').style.width = (R.i / len * 100) + '%';
     let praise = gold ? 'Golden bubble! ' : '';
     if (R.streak > 0 && R.streak % 3 === 0) { SFX.chime(); const p = ['Super!', 'Great!', 'Amazing!'][(R.streak / 3 - 1) % 3]; if (!gold) praise = p + ' '; float('★ ' + p, x, y - 70, '#fff'); }
-    if (R.i % FRIEND_EVERY === 0) { const name = friendArrives(); if (R.i < ROUND_LEN) praise += `A ${name.toLowerCase()} came to play! `; }
-    if (R.i >= ROUND_LEN) return finish();
+    if (!fight && R.i % FRIEND_EVERY === 0) { const name = friendArrives(); if (R.i < len) praise += `A ${name.toLowerCase()} came to play! `; }
+    if (R.i >= len) return finish();
     syncBubbles();
     const next = R.letters[R.i]; lightFinger(FINGER_OF[next]);
     say(praise + next.toUpperCase() + '.', !!praise);   // praise gets priority, so a fast next tap does not cut off "Super!"
@@ -350,6 +386,7 @@
     const kb = keyEl[k]; if (kb) { kb.classList.remove('nope'); kb.offsetWidth; kb.classList.add('nope'); setTimeout(() => kb.classList.remove('nope'), 400); }
     keyEl[want].classList.add('hint');
     arm(FINGER_OF[want], 'wiggle'); inkoMood('hmm', 900); kick('shake');
+    if (R.foe) { const fi = $('#foe .foe-in'); fi.classList.remove('wiggle'); void fi.getBoundingClientRect(); fi.classList.add('wiggle'); clearTimeout(fi._t); fi._t = setTimeout(() => fi.classList.remove('wiggle'), 600); SFX.giggle(); const [gx, gy] = center(fi); float('hee hee!', gx, gy - 40, '#fff'); }   // a miss only makes the monster giggle: nothing drains back
     const b = R.els[R.i]; b.classList.remove('wob'); b.offsetWidth; b.classList.add('wob');
     if (R.misses >= 2) {   // second miss: say the letter again and point at the finger
       sayLetter(want);
@@ -362,7 +399,7 @@
 
   // friends fly in from their progress shell every 4 correct bubbles and stay for the round
   const SPOTS_WIDE = [[4, 58], [86, 52], [14, 14], [78, 12], [4, 12]], SPOTS_TALL = [[2, 11], [20, 11], [38, 11], [86, 58], [58, 9]];   // tall: a row above Inko, then right of the bubble (the 5th comes as the round ends)
-  const SPOTS_PHONE = [[2, 11], [30, 11], [58, 11], [86, 58], [84, 11]];   // phones: the bubble sits low, so the top row spreads wide and name tags never touch
+  const SPOTS_PHONE = [[2, 11], [26, 11], [50, 11], [86, 58], [84, 11]];   // spot 3 at 58% sat under the current bubble at 500 px; 46% made its name tag touch spot 2's, so the row is spaced evenly   // phones: the bubble sits low, so the top row spreads wide and name tags never touch
   function friendArrives() {
     const n = R.friendT.length, id = R.friendOrder[n % R.friendOrder.length];
     R.friendT.push(now()); R.friendsShown.push(id);
@@ -382,42 +419,56 @@
 
   function finish() {
     R.done = true; R.endT = now();
-    const st = R.stage, acc = R.first / ROUND_LEN, stars = starsFor(acc), secs = Math.max(1, (R.endT - R.startT) / 1000);
+    const st = R.stage, n = R.lesson, g = gnum(st, n), acc = R.first / ROUND_LEN, stars = starsFor(acc), secs = Math.max(1, (R.endT - R.startT) / 1000), passed = acc >= .5;
+    const lpm = Math.round(ROUND_LEN * 60 / Math.max(1, R.active / 1000)), was = done(st, n);   // speed never changes stars or unlocks
     const owned = new Set(S.stickers), next = STICKERS.find(s => !owned.has(s)) || STICKERS[Math.random() * STICKERS.length | 0];
     const isNew = !owned.has(next);
     S.stickers.push(next);
-    S.rounds.push({ stage: st, acc: +acc.toFixed(3), stars, lpm: +(ROUND_LEN / secs * 60).toFixed(1), secs: Math.round(secs), t: Date.now() });
+    S.rounds.push({ stage: st, lesson: g, acc: +acc.toFixed(3), stars, lpm, secs: Math.round(secs), t: Date.now() });
     S.rounds = S.rounds.slice(-200); S.stars[st] = Math.max(S.stars[st] || 0, stars);
+    const L = S.lessons[st] = lessonsOf(st).slice(), B = S.best[st] = (S.best[st] || []).slice(), prev = B[n - 1] || 0;
+    for (let i = 0; i < n - 1; i++) { L[i] = L[i] || 0; B[i] = B[i] || 0; }   // no holes (a passed reef can be replayed in any order)
+    if (passed) { L[n - 1] = Math.max(L[n - 1] || 0, stars); B[n - 1] = Math.max(prev, lpm); }
+    else { L[n - 1] = L[n - 1] || 0; B[n - 1] = prev; }
+    const newBest = passed && prev > 0 && lpm > prev;
     let opened = 0;
-    if (st === S.unlocked && st < LAST && canOpen(st)) { opened = S.unlocked = st + 1; reveal = opened; }
+    // shortcut: Top row opens Bottom row on lesson 10 + every Top-row letter met, with no Storm Squid battle yet; replace with the boss battle in slice 4
+    if (passed && st > 1 && st === S.unlocked && st < LAST && done(st, LESSONS) && !unmet(st).length) { opened = S.unlocked = st + 1; reveal = opened; }
     save();
-    visit.rounds++;
-    const nudge = visit.rounds >= visit.nudged + 3 || (now() - visit.t0 > 5 * 60000 && !visit.nudged);   // a gentle break idea, never a lock
-    if (nudge) visit.nudged = visit.rounds;
+    const nudge = activity();
+    // what comes next: the big button leads on along the path, or replays this lesson
+    const mid = foeOf(st, 'mid'), boss = foeOf(st, 'boss'), awake = id => lairOpen(st, FOES[id].at) && !S.pals.includes(id);
+    let msg = '', label = 'Again!'; endNext = () => start(st, n);
+    if (!passed) msg = `Let's try lesson ${g} again!`;
+    else if (n === 3 && awake(mid)) { msg = `Lesson ${g + 1} is open! A grumpy monster is waiting!`; label = 'Monster! ➜'; endNext = () => battle(mid); }
+    else if (n === LESSONS && awake(boss)) { msg = 'The big monster is awake!'; label = 'Monster! ➜'; endNext = () => battle(boss); }
+    else if (n === LESSONS && unmet(st).length) msg = meetMsg(st);
+    else if (n < LESSONS && lessonOpen(st, n + 1)) { if (!was) msg = `Lesson ${g + 1} is open!`; label = `Lesson ${g + 1} ➜`; endNext = () => start(st, n + 1); }
+    R.result = { lpm, newBest, msg, label, g };
     lightFinger(-1);
-    say((stars === 3 ? 'Amazing! Three stars!' : stars === 2 ? 'Great job! Two stars!' : 'You did it! Well done!') + (opened ? ` A new reef is open: ${STAGES[opened].name}!` : '') + (nudge ? ' Time for a wiggle break?' : ''), true);
+    say((stars === 3 ? 'Amazing! Three stars!' : stars === 2 ? 'Great job! Two stars!' : 'You did it! Well done!') + (newBest ? ' New best speed!' : '') + (msg ? ' ' + msg : '') + (opened ? ` A new reef is open: ${STAGES[opened].name}!` : '') + (nudge ? ' Time for a wiggle break?' : ''), true);
     soon(() => { SFX.sting(); if (opened) SFX.fanfare(); showEnd(acc, stars, next, isNew, opened, nudge); }, 750);
   }
   function showEnd(acc, stars, sticker, isNew, opened, nudge) {
+    const res = R.result;
     $('#end').hidden = false;
     $('#end-title').textContent = ['', 'You did it!', 'Great job!', 'Amazing!'][stars];
     $('#stars').innerHTML = [0, 1, 2].map(i => `<div class="star${i < stars ? ' lit' : ''}" style="animation-delay:${.25 + i * .3}s">${STAR}</div>`).join('');
     roll($('#acc-n'), R.first);
+    roll($('#lpm-n'), res.lpm); roll($('#aim-n'), Math.round(acc * 100));
+    $('#newbest').hidden = !res.newBest;
     $('#sticker').outerHTML = stickerEl(sticker).replace('class="sticker', 'id="sticker" class="sticker');
     $('#sticker-name').textContent = `${isNew ? 'New sticker' : 'Sticker'}: ${stickerName(sticker)}!`;
     const have = new Set(S.stickers).size; roll($('#book-n2'), have, have - (isNew ? 1 : 0));
     $('#unlock').hidden = !opened; if (opened) $('#unlock b').textContent = STAGES[opened].name;
     $('#next').hidden = !opened; $('#again').classList.toggle('main', !opened);   // on the unlock panel "Next reef" leads, "Again" steps back
-    const st = R.stage, locked = st === S.unlocked && st < LAST;
-    $('#goal').hidden = !locked;
-    if (locked) {   // shells full but letters still to meet: say what is left, so 3 shells never look stuck
-      const n = Math.min(openRounds(st), UNLOCK_ROUNDS), left = unmet(st).length;
-      $('#goal').innerHTML = `${shells(n)} <span>${n >= UNLOCK_ROUNDS && left ? `Meet ${left} more letter${left > 1 ? 's' : ''} to open` : 'Two-star rounds to open'} <b>${STAGES[st + 1].name}</b></span>`;
-    }
+    $('#again').textContent = opened ? 'Again!' : res.label;
+    if (opened) endNext = () => start(R.stage, R.lesson);
+    $('#goal').hidden = !res.msg || !!opened; $('#goal').textContent = res.msg;
     $('#break').hidden = !nudge;
     if (!QA) { $$('#stars .star.lit').forEach((s, i) => setTimeout(() => SFX.key(4 + i, true), 250 + i * 300)); burst(innerWidth / 2, innerHeight * .3, '#ffd43b', 40); setTimeout(() => !$('#end').hidden && SFX.flip(), 1900); }
   }
-  const shells = n => [0, 1, 2].map(i => `<i class="shell${i < n ? ' on' : ''}"></i>`).join('');
+  const shells = (n, of = 3) => [...Array(of)].map((_, i) => `<i class="shell${i < n ? ' on' : ''}"></i>`).join('');
   function roll(el, to, from = 0) {   // counter rolls up with an ease-out
     if (QA) { el.textContent = to; return; }
     const t0 = performance.now(), step = () => { const u = Math.min(1, (performance.now() - t0) / 900); el.textContent = Math.round(from + (to - from) * (1 - (1 - u) ** 3)); if (u < 1) requestAnimationFrame(step); };
@@ -438,7 +489,7 @@
     $('#nodes').innerHTML = STAGES.slice(1).map((g, i) => {
       const st = i + 1, open = st <= S.unlocked, all = g.steps.flat(), letters = all.map(c => met(c) ? c : `<i>${c}</i>`).join(' ');
       const best = Math.floor((S.stars[st] || 0) * all.filter(met).length / all.length);   // stars only count letters she has typed
-      const prog = st < LAST && st === S.unlocked ? `<span class="nprog">${shells(Math.min(openRounds(st), UNLOCK_ROUNDS))}</span>` : '';
+      const prog = open ? `<span class="nprog">${shells(doneCount(st), LESSONS)}</span>` : '';   // one shell per lesson passed
       return `<button class="node${open ? '' : ' locked'}${st === S.stage && open ? ' cur' : ''}${st === reveal ? ' new' : ''}" data-stage="${st}" aria-label="${g.name}${open ? '' : ' (locked)'}">
         <span class="nnum">${open ? st : '🔒'}</span><b>${g.name}</b><span class="nlet">${letters}</span>
         <span class="nstars">${[0, 1, 2].map(k => `<i class="${k < best ? 'on' : ''}">★</i>`).join('')}</span>${prog}
@@ -447,12 +498,137 @@
     $$('#nodes .node').forEach(b => b.addEventListener('click', () => tapNode(+b.dataset.stage, b)));
     if (reveal) { const b = $(`#nodes .node[data-stage="${reveal}"]`); reveal = 0; soon(() => { SFX.fanfare(); const r = b.getBoundingClientRect(); burstAt(r.left + r.width / 2, r.top + r.height / 2); }, 400); }
   }
+  function nope(b, text) { SFX.bloop(); b.classList.remove('nope'); b.offsetWidth; b.classList.add('nope'); say(text); }
+  // a locked reef says what is left on the reef before it: the next lesson, the letters still to meet, or the boss to cheer up
+  function lockMsg(st) {
+    const p = st - 1, boss = FOES[foeOf(p, 'boss')];
+    return !done(p, LESSONS) ? `Finish lesson ${gnum(p, frontier(p))} first!` : unmet(p).length ? meetMsg(p) : boss.svg ? `Cheer up ${boss.name} to open this reef!` : `Finish ${STAGES[p].name} first!`;
+  }
   function tapNode(st, b) {
-    if (st > S.unlocked) {
-      SFX.bloop(); b.classList.remove('nope'); b.offsetWidth; b.classList.add('nope');
-      say(`Get two stars on ${STAGES[st - 1].name} three times to open this reef!`); return;
+    if (st > S.unlocked) return nope(b, lockMsg(st));
+    path(st);
+  }
+
+  // ---- lesson path: L L L (mid monster) L L (boss), numbered across the game ----
+  const foeArt = (id, mood) => `<svg class="foe-svg ${mood}" viewBox="0 0 200 200" aria-label="${FOES[id].name}">${FOES[id].svg}</svg>`;
+  const SHELL = '<svg class="lshell" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 70 C14 34 86 34 86 70 Z" fill="#c9b6e8" stroke="#3b2a4a" stroke-width="5" stroke-linejoin="round"/><path d="M50 38 V70 M32 44 L38 70 M68 44 L62 70" stroke="#3b2a4a" stroke-width="3.5" opacity=".5"/><path d="M10 72 H90" stroke="#3b2a4a" stroke-width="5" stroke-linecap="round"/><text x="70" y="30" font-size="20" font-weight="700" fill="#fff" stroke="#3b2a4a" stroke-width="1.5">z</text><text x="82" y="16" font-size="14" font-weight="700" fill="#fff" stroke="#3b2a4a" stroke-width="1.2">z</text></svg>';
+  function path(st) {
+    st = Math.min(+st || S.stage || 1, S.unlocked);
+    screen('path'); SFX.tap(); pathSt = st;
+    $('#path-title').textContent = STAGES[st].name;
+    const cur = nextNode(st), here = `<span class="ninko">${inkoSVG()}</span>`;
+    $('#pnodes').innerHTML = PATH.map(([k, v], i) => {
+      if (k === 'l') {
+        const open = lessonOpen(st, v), got = lessonsOf(st)[v - 1] || 0, g = gnum(st, v);
+        return `<button class="pn lesson${open ? '' : ' locked'}${got ? ' done' : ''}${i === cur ? ' cur' : ''}" data-i="${i}" aria-label="Lesson ${g}${open ? '' : ' (locked)'}">
+          <span class="pb">${open ? g : '🔒'}</span><span class="ps">${[0, 1, 2].map(j => `<i class="${j < got ? 'on' : ''}">★</i>`).join('')}</span>${i === cur ? here : ''}</button>`;
+      }
+      const id = foeOf(st, v), foe = FOES[id], pal = S.pals.includes(id), open = lairOpen(st, v);
+      return `<button class="pn lair ${v}${open ? '' : ' locked'}${foe.svg ? '' : ' sleep'}${pal ? ' done' : ''}${i === cur ? ' cur' : ''}" data-i="${i}" data-foe="${id}" aria-label="${foe.svg ? foe.name : 'A sleeping monster'}${open ? '' : ' (locked)'}">
+        <span class="pb">${open ? foeArt(id, pal ? 'happy' : 'grumpy') : SHELL}</span>${pal ? '<span class="ps pal">friend!</span>' : ''}${i === cur ? here : ''}</button>`;
+    }).join('');
+    $$('#pnodes .pn').forEach(b => b.addEventListener('click', () => tapPath(+b.dataset.i, b)));
+  }
+  function tapPath(i, b) {
+    const [k, v] = PATH[i], st = pathSt;
+    if (k === 'l') return lessonOpen(st, v) ? start(st, v) : nope(b, `Finish lesson ${gnum(st, v - 1)} first!`);
+    const id = foeOf(st, v);
+    if (!FOES[id].svg) return nope(b, 'Shh! This monster is still asleep.');
+    if (lairOpen(st, v)) return battle(id);
+    nope(b, v === 'mid' || !done(st, LESSONS) ? `Finish lesson ${gnum(st, v === 'mid' ? 3 : LESSONS)} first!` : meetMsg(st));
+  }
+  function pathEnter() {   // Enter on the path plays the next thing to do (or lesson 1)
+    const i = nextNode(pathSt), [k, v] = PATH[Math.max(0, i)];
+    if (k === 'l') start(pathSt, v); else battle(foeOf(pathSt, v));
+  }
+
+  // ---- monster battles: type to send bubble blasts until the monster cheers up and joins the reef ----
+  const moodOf = r => { const m = 1 - r.i / r.letters.length; return m > .6 ? 'grumpy' : m >= .3 ? 'wobbly' : m > 0 ? 'smiley' : 'happy'; };
+  function battle(id) {
+    const foe = FOES[id];
+    if (!foe || !lairOpen(foe.stage, foe.at)) return;
+    SFX.tap(); if (!visit.t0) visit.t0 = now();
+    // only letters she has met, from this reef and the ones before, with the usual miss weighting
+    const pool = STAGES.slice(1, foe.stage + 1).flatMap(g => g.steps.flat()).filter(met), letters = [];
+    if (!pool.length) pool.push(...STEPS[0]);
+    for (let i = 0; i < foe.need; i++) { const avoid = pool.length > 1 && letters.at(-1) === letters.at(-2) ? letters.at(-1) : null; letters.push(pick(pool, avoid)); }
+    R = { letters, pool, fresh: [], review: [], stage: foe.stage, foe: id, i: 0, misses: 0, first: 0, wrong: 0, streak: 0, startT: 0, endT: 0, active: 0, lastT: 0,
+      friendT: [], friendsShown: [], els: [], ready: false, done: false, entering: true, splashed: false, won: false, shots: 0, landed: 0, mood: 'grumpy' };
+    screen('play'); setBattle(true);
+    $('#friends').innerHTML = ''; $$('#stage .bub, .school').forEach(b => b.remove());
+    $$('.key').forEach(b => { b.classList.toggle('off', !pool.includes(b.dataset.k)); b.classList.remove('hint', 'home'); });
+    $('#homerow').hidden = true; unforceHands(); lightFinger(-1);
+    $('#stage').insertAdjacentHTML('beforeend', `<div id="foe" class="enter"><div class="foe-in">${foeArt(id, 'grumpy')}</div></div>`);
+    $('#m-pips').innerHTML = '<i></i>'.repeat(foe.need); $('#m-fill').style.width = '100%';
+    // entrance: the reef dims, the sand rumbles, the monster bursts up with a splash ring and its name card pops in
+    $('#dim').classList.add('on'); SFX.rumble(); kick('rumble');
+    $('#scene').insertAdjacentHTML('beforeend', `<div id="foe-card"><b>${foe.name}</b><span>is grumpy!</span></div>`);
+    const r = R;
+    setTimeout(() => { if (R === r && r.entering) { const [x, y] = center($('#foe')); burst(x, y + 30, '#bff3ff', 30); } }, 650);
+    setTimeout(() => R === r && r.entering && endEntrance(), 2300);
+    say(foe.hi, true);
+  }
+  function endEntrance() {
+    R.entering = false; $('#foe-card')?.remove(); $('#dim').classList.remove('on'); $('#foe').classList.remove('enter');
+    R.ready = true; R.startT = R.lastT = now(); syncBubbles(); showCurrent();
+  }
+  // a glossy bubble in the finger colour arcs from the arm tip to the monster in about 250 ms
+  function shoot(f) {
+    const r = R, tip = $(`#inko .arm[data-f="${f}"] .tip`), [x0, y0] = center(tip), [x1, y1] = center($('#foe .foe-svg')), c = FINGERS[f].c;
+    const dx = x1 - x0, dy = y1 - y0, arc = [...Array(7)].map((_, j) => { const u = j / 6; return { transform: `translate(${dx * u}px, ${dy * u - 70 * 4 * u * (1 - u)}px) scale(${.5 + .6 * Math.sin(u * 3.14)})` }; });
+    const mk = (cls, delay) => {
+      const d = document.createElement('div'); d.className = cls; d.style.left = x0 + 'px'; d.style.top = y0 + 'px'; d.style.setProperty('--c', c);
+      $('#scene').appendChild(d); d.animate?.(arc, { duration: 260, delay, easing: 'cubic-bezier(.45, 0, .7, 1)', fill: 'both' }); return d;
+    };
+    const d = mk('blast', 0); r.shots++;
+    if (!QA && !LOW) [45, 90].forEach(ms => { const g = mk('blast ghost', ms); setTimeout(() => g.remove(), 260 + ms); });   // a short trail
+    burst(x0, y0, c, 6); SFX.blast();
+    soon(() => { d.remove(); r.landed++; if (R === r) impact(r, c); }, 250);
+  }
+  // the blast lands: squash and flash, sparkles, a kick, a pip turns into a heart and the meter eases down
+  function impact(r, c) {
+    const el = $('#foe .foe-svg'), [x, y] = center(el), need = r.letters.length;
+    el.classList.remove('hit'); void el.getBoundingClientRect(); el.classList.add('hit'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('hit'), 340);
+    burst(x, y, c, 18); burst(x, y, '#fff6a8', 10); kick(); SFX.hit();
+    $('#m-fill').style.width = ((1 - r.i / need) * 100) + '%';
+    $$('#m-pips i').forEach((p, j) => p.classList.toggle('heart', j < r.i));
+    const mood = moodOf(r);
+    if (mood !== r.mood) {
+      r.mood = mood; el.classList.remove('grumpy', 'wobbly', 'smiley', 'happy'); el.classList.add(mood);
+      if (mood === 'wobbly' || mood === 'smiley') { float(mood === 'wobbly' ? 'Wobbly!' : 'Almost smiling!', x, y - 70, '#ffe066'); SFX.chime(); }
     }
-    start(st);
+    if (r.i >= need) return victory(r);
+    if (!r.splashed && r.i >= need / 2) { r.splashed = true; soon(() => R === r && !r.won && silly(r), 450); }
+  }
+  // the silly attack, once at half: a harmless splash. Input keeps working, the meter never refills, the bubble stays on top
+  function silly(r) {
+    const w = document.createElement('div'); w.className = 'wave';
+    w.innerHTML = '<svg viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0 40 Q25 10 50 40 T100 40 T150 40 T200 40 T250 40 T300 40 T350 40 T400 40 V100 H0 Z" fill="#bff3ff" opacity=".75" stroke="#fff" stroke-width="5"/></svg>';
+    $('#stage').appendChild(w); setTimeout(() => w.remove(), 1300);
+    $('#play').classList.remove('splashy'); void $('#play').offsetWidth; $('#play').classList.add('splashy'); setTimeout(() => $('#play').classList.remove('splashy'), 600);
+    SFX.splash(); setTimeout(() => SFX.giggle(1.5), 350); inkoMood('happy', 900);
+    const [x, y] = center($('#foe')); float('Splash!', x - 60, y - 40, '#bff3ff'); burst(x - 40, y, '#bff3ff', 20);
+  }
+  function victory(r) {
+    r.won = r.done = true;
+    const id = r.foe, foe = FOES[id], el = $('#foe .foe-svg'), [x, y] = center(el);
+    el.classList.remove('grumpy', 'wobbly', 'smiley'); el.classList.add('happy', 'spin');
+    ['#ff6b6b', '#ffd43b', '#69db7c', '#4dabf7', '#f783ac'].forEach((c, i) => burst(x + (i - 2) * 30, y - 10, c, 16));
+    SFX.victory(); kick('big'); float('Friends!', x, y - 90, '#ffe066');
+    if (!S.pals.includes(id)) S.pals.push(id);
+    let opened = 0;
+    if (foe.at === 'boss' && foe.stage === S.unlocked && foe.stage < LAST) { opened = S.unlocked = foe.stage + 1; reveal = opened; }   // the boss opens the next reef
+    save();
+    const nudge = activity();
+    say(`${foe.name} is happy! ${foe.name} joins your reef!` + (opened ? ` A new reef is open: ${STAGES[opened].name}!` : '') + (nudge ? ' Time for a wiggle break?' : ''), true);
+    soon(() => { if (opened) SFX.fanfare(); showJoin(id, opened, nudge); }, 1600);
+  }
+  function showJoin(id, opened, nudge) {
+    $('#join').hidden = false;
+    $('#j-art').innerHTML = foeArt(id, 'happy'); $('#j-title').textContent = `${FOES[id].name} joins your reef!`;
+    $('#j-unlock').hidden = !opened; if (opened) $('#j-unlock b').textContent = STAGES[opened].name;
+    $('#j-next').hidden = !opened; $('#j-path').classList.toggle('main', !opened); $('#j-break').hidden = !nudge;
+    if (!QA) { const r = $('#j-art').getBoundingClientRect(); burstAt(r.left + r.width / 2, r.top + r.height / 2); }
   }
   // a page-level sparkle (map and book have no particle canvas of their own)
   function burstAt(x, y) {
@@ -486,19 +662,27 @@
   // 🏠 mid-round asks first, with a big "Keep playing"; with nothing to lose it leaves at once
   $('#home-btn').onclick = () => { SFX.tap(); if (R && !R.done && R.i > 0) { $('#leave').hidden = false; say('Leave the reef?'); } else map(); };
   $('#keep').onclick = () => { SFX.tap(); $('#leave').hidden = true; if (R) sayLetter(R.letters[R.i]); };
-  $('#leave-go').onclick = $('#end-home').onclick = () => map();
+  $('#leave-go').onclick = () => map();   // a battle left mid-way starts fresh next time (the meter is not saved)
+  $('#end-home').onclick = () => !$('#next').hidden ? map() : path(R ? R.stage : S.stage);
   $('#play-btn').onclick = playBtn;
-  $('#again').onclick = () => start(R ? R.stage : S.stage);
+  $('#again').onclick = () => endNext ? endNext() : start(R ? R.stage : S.stage);
+  $('#j-again').onclick = () => battle(R && R.foe);
+  $('#j-path').onclick = () => path(R ? R.stage : S.stage);
+  $('#j-next').onclick = () => { reveal = 0; start(S.unlocked); };
+  $('#path-back').onclick = () => map();
+  $('#path-book').onclick = () => book('path');
   $('#next').onclick = () => { reveal = 0; start(S.unlocked); };   // she goes straight in, so no pop-in later on the map
   $('#map-back').onclick = () => { SFX.tap(); title(); };
   $('#book-btn').onclick = () => book('map'); $('#t-book').onclick = $('#shelf').onclick = () => book('title');
-  $('#book-back').onclick = () => { SFX.tap(); bookFrom === 'map' ? map() : title(); };
+  $('#book-back').onclick = () => { SFX.tap(); bookFrom === 'map' ? map() : bookFrom === 'path' ? path(pathSt) : title(); };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Enter') {
       if (!$('#title').hidden) { e.preventDefault(); return playBtn(); }
       if (!$('#end').hidden) { e.preventDefault(); return (!$('#next').hidden ? $('#next') : $('#again')).onclick(); }
-      if (!$('#map').hidden) { e.preventDefault(); return start(S.stage); }
+      if (!$('#join').hidden) { e.preventDefault(); return (!$('#j-next').hidden ? $('#j-next') : $('#j-path')).onclick(); }
+      if (!$('#map').hidden) { e.preventDefault(); return path(S.stage); }
+      if (!$('#path').hidden) { e.preventDefault(); return pathEnter(); }
       if (!$('#leave').hidden) { e.preventDefault(); return $('#keep').onclick(); }
     }
     if (e.key === 'Escape' && !$('#leave').hidden) return $('#keep').onclick();
@@ -521,7 +705,7 @@
   for (const ev of ['contextmenu', 'dblclick', 'gesturestart', 'selectstart']) document.addEventListener(ev, e => e.preventDefault());
 
   // ---- boot ----
-  for (const id of ['#title', '#map', '#book']) $(id).prepend(Object.assign($('#sea').cloneNode(true), { id: '' }));
+  for (const id of ['#title', '#map', '#path', '#book']) $(id).prepend(Object.assign($('#sea').cloneNode(true), { id: '' }));
   $('#scene').prepend($('#sea'));
   $('#t-inko').innerHTML = inkoSVG(); $('#inko').innerHTML = inkoSVG();
   $('#prog').insertAdjacentHTML('beforeend', [1, 2, 3, 4, 5].map(i => `<span class="mk" style="left:${i * 20}%"></span>`).join(''));
@@ -548,13 +732,20 @@
     if (SHOT === 'map' || SHOT === 'map-phone') { progress(); reveal = 0; map(); }
     if (SHOT === 'book' || SHOT === 'book-phone') { progress(); book('title'); }
     if (SHOT === 'book-full') { progress(); S.stickers = [...STICKERS]; book('title'); }
+    const home = () => { S.lessons = { 1: [3, 2, 3, 2] }; S.pals = ['urchin']; [...'fjdkslag'].forEach(c => S.stats[c] = { hit: 3, miss: 0 }); };
+    if (SHOT === 'path' || SHOT === 'path-phone') { home(); path(1); }
+    if (SHOT === 'battle' || SHOT === 'battle-phone') { home(); S.stats.h = { hit: 3, miss: 0 }; S.lessons[1].push(3); battle('crab'); press('f'); for (let k = 0; k < 7; k++) press(R.letters[R.i]); press(R.letters[R.i] === 'q' ? 'p' : 'q'); }
+    if (SHOT === 'join') { home(); S.pals = []; battle('urchin'); press('f'); while (!R.done) press(R.letters[R.i]); }
     if (SHOT === 'icon') document.body.innerHTML = `<div class="icon-shot">${$('#sea').outerHTML}<div>${inkoSVG()}</div></div>`;
-    parts = []; localStorage.removeItem(KEY);   // a burst of instant presses would freeze as one blob
+    parts = []; cx.clearRect(0, 0, cv.width, cv.height); localStorage.removeItem(KEY);
+    setTimeout(() => { parts = []; cx.clearRect(0, 0, cv.width, cv.height); }, 900);   // blasts land 250 ms later and would freeze as a blob   // a burst of instant presses would freeze as one blob
   }
 
   // test hooks for qa.js
   window.G = { FINGERS, FINGER_OF, STEPS, STAGES, STICKERS, ROUND_LEN, FRIEND_EVERY, GOLD_AT, keyEl, load, save, start, title, map, book, press, starsFor, said, say, makeLetters, stickerName,
     S: () => S, setS: s => { S = s; icons(); }, round: () => R, setTime: t => clock = t, parts: () => parts.length, LOW,
+    FOES, PATH, LESSONS, path, lesson: (st, n) => start(st, n), battle, lessonOpen, lairOpen, poolSteps, migrate,
+    fight: () => R && R.foe ? { id: R.foe, hits: R.i, need: R.letters.length, meter: 1 - R.i / R.letters.length, mood: $('#foe .foe-svg').classList.contains('happy') ? 'happy' : R.mood, splashed: R.splashed, shots: R.shots, landed: R.landed, entering: R.entering, won: R.won } : null,
     resetHome: () => { homeDone = false; lastStage = 0; visit = { rounds: 0, t0: 0, nudged: 0 }; reveal = 0; }, setSynth: x => synth = x };
   if (QA) { const s = document.createElement('script'); s.src = 'qa.js'; document.body.appendChild(s); }
 })();

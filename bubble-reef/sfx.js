@@ -94,6 +94,52 @@ window.SFX = (() => {
     [392, 523.25, 659.25, 783.99].forEach((f, i) => marimba(f, t + i * .11, .45, bus.fx, .5));
     [523.25, 659.25, 783.99, 1046.5].forEach(f => { osc('triangle', f, t + .45, 1.6, .07, bus.fx); osc('sine', f / 2, t + .45, 1.6, .05, bus.fx); });
   }
+  // ---- battle sounds ----
+  // a sine that falls (or rises) with a fast vibrato: the boing of a hit and the monster's "hee hee"
+  function wob(f, f2, t, dur, gain, rate, depth) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    l.frequency.value = rate; lg.gain.value = depth; l.connect(lg).connect(o.frequency);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(bus.fx); o.start(t); l.start(t); o.stop(t + dur + .05); l.stop(t + dur + .05);
+  }
+  // the monster bursts up through the sand: a low rumble, a sub drop, a rush of bubbles and a splash
+  function rumble() {
+    if (!mark('rumble')) return; const t = now();
+    noise(t, 1.6, .6, bus.fx, 'lowpass', 170, 55, 2); osc('sine', 58, t, 1.4, .38, bus.fx, 36); osc('triangle', 87, t + .05, 1, .1, bus.fx, 58);
+    for (let i = 0; i < 9; i++) osc('sine', 280 + i * 70 + Math.random() * 60, t + .55 + i * .06, .1, .07, bus.fx, 700 + i * 120);
+    noise(t + .95, .6, .32, bus.fx, 'bandpass', 2200, 450, 1.4);
+  }
+  // a bubble blast flies: a rising whoosh with a glassy shimmer on top
+  function blast() {
+    if (!mark('blast')) return; const t = now();
+    noise(t, .28, .32, bus.fx, 'bandpass', 450, 3800, 2.5); osc('sine', 320, t, .26, .13, bus.fx, 980); osc('triangle', 640, t + .03, .2, .05, bus.fx, 1900);
+  }
+  // it lands: a soft thump under a wobbly boing (never a smack)
+  function hit() {
+    if (!mark('hit')) return; const t = now();
+    osc('sine', 130, t, .2, .6, bus.fx, 46); noise(t, .05, .3, bus.fx, 'lowpass', 1300);
+    wob(640, 170, t + .01, .42, .3, 17, 34); osc('triangle', 1280, t + .01, .08, .06, bus.fx, 600);
+  }
+  // a miss in a battle: the monster giggles "hee hee!" (p raises the pitch: Inko giggles higher)
+  function giggle(p = 1) {
+    if (!mark('giggle')) return; const t = now();
+    [0, .14, .28].forEach((d, i) => wob(900 * p * (1 + i * .05), 680 * p, t + d, .11, .13, 30, 70));
+  }
+  // the silly attack: a wave washes across, with droplets
+  function splash() {
+    if (!mark('splash')) return; const t = now();
+    noise(t, 1.1, .42, bus.fx, 'lowpass', 3200, 280, .8); noise(t + .05, .35, .3, bus.fx, 'bandpass', 900, 2600, 2);
+    for (let i = 0; i < 10; i++) osc('sine', 900 + Math.random() * 1400, t + .15 + i * .07, .09, .07, bus.fx, 400 + Math.random() * 300);
+  }
+  // a monster joins the reef: a bright major run into a held chord with sparkle (longer than the round sting)
+  function victory() {
+    if (!mark('victory')) return; const t = now();
+    [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093].forEach((f, i) => { marimba(f, t + i * .09, .42, bus.fx, .5); osc('triangle', f, t + i * .09, .35, .07, bus.fx); });
+    [523.25, 659.25, 783.99, 1046.5].forEach(f => { osc('triangle', f, t + .72, 1.9, .08, bus.fx); osc('sine', f * 1.004, t + .72, 2.1, .05, bus.fx); });
+    osc('sine', 130.81, t + .72, 1.8, .16, bus.fx); osc('sine', 196, t + .72, 1.6, .08, bus.fx);
+    for (let i = 0; i < 16; i++) osc('sine', 2000 + Math.random() * 2800, t + .6 + i * .08, .16, .05, bus.fx);
+  }
   function flip() { if (!mark('flip')) return; const t = now(); noise(t, .18, .22, bus.fx, 'bandpass', 900, 3200, 1.4); osc('sine', 600, t + .08, .1, .06, bus.fx, 900); }
   function tap() { if (mark('tap')) osc('sine', 700, now(), .07, .18, bus.fx, 520); }
 
@@ -118,5 +164,5 @@ window.SFX = (() => {
   function duck(on) { if (ctx) bus.amb.gain.setTargetAtTime(on ? LEVEL.amb * .3 : LEVEL.amb, now(), .15); }
   function setMuted(m) { muted = m; if (ctx) master.gain.setTargetAtTime(m || silent ? 0 : .9, now(), .03); }
   function setSilent(v) { silent = v; setMuted(muted); }
-  return { init, key, pop, bloop, chime, swish, sting, sparkle, gold, fanfare, flip, tap, tick, duck, setMuted, log, setSilent, get muted() { return muted; } };
+  return { init, key, pop, bloop, chime, swish, sting, sparkle, gold, fanfare, flip, tap, rumble, blast, hit, giggle, splash, victory, tick, duck, setMuted, log, setSilent, get muted() { return muted; } };
 })();

@@ -19,6 +19,8 @@
     <linearGradient id="g-ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <linearGradient id="g-sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b8"/><stop offset="1" stop-color="#f3cf8a"/></linearGradient>
     <radialGradient id="g-inko" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#d2b4ff"/><stop offset=".6" stop-color="#a77ce8"/><stop offset="1" stop-color="#8459d0"/></radialGradient>
+    <radialGradient id="g-urchin" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#d4b8ff"/><stop offset=".6" stop-color="#9b6bd6"/><stop offset="1" stop-color="#6f45b5"/></radialGradient>
+    <radialGradient id="g-crab" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#ffb09c"/><stop offset=".55" stop-color="#ff6b5c"/><stop offset="1" stop-color="#e0483f"/></radialGradient>
     <radialGradient id="g-star" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff3a8"/><stop offset="1" stop-color="#ffc21a"/></radialGradient>
   </defs></svg>
 
@@ -56,12 +58,14 @@
   <section id="play" class="screen" hidden>
     <div id="scene">
       <div id="friends"></div>
+      <div id="dim"></div>
       <div id="stage"><div id="inko"></div></div>
       <canvas id="fx"></canvas>
       <div id="floats"></div>
       <header class="bar">
         <button id="home-btn" class="icon" aria-label="Home">🏠</button>
         <div id="prog"><div id="prog-fill"></div></div>
+        <div id="meter" hidden aria-label="Grumpy meter"><svg class="cloud" viewBox="0 0 64 48" aria-hidden="true"><path d="M30 30 L24 44 L34 36 L31 46" fill="#ffd43b" stroke="#3b2a4a" stroke-width="3" stroke-linejoin="round"/><path d="M14 32 C4 32 4 18 14 18 C14 8 28 4 33 12 C38 4 54 6 52 18 C62 18 62 32 52 32 Z" fill="#8a93b8" stroke="#3b2a4a" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 22 Q27 19 30 22 M36 22 Q39 19 42 22" fill="none" stroke="#3b2a4a" stroke-width="2.5" stroke-linecap="round"/></svg><div id="m-bar"><div id="m-fill"></div><div id="m-pips"></div></div></div>
         <button id="mute" class="icon" aria-label="Sound on or off">🔊</button>
         <button id="voice" class="icon" aria-label="Voice on or off">🗣</button>
         <button id="hands-btn" class="icon" aria-label="Hand guide on or off">🖐</button>
@@ -87,6 +91,15 @@
     <div id="nodes"></div>
   </section>
 
+  <section id="path" class="screen" hidden>
+    <header class="bar">
+      <button id="path-back" class="icon" aria-label="Back to the reef map">⬅</button>
+      <h2 class="mtitle" id="path-title">Home row</h2>
+      <button id="path-book" class="icon" aria-label="Sticker book">📖</button>
+    </header>
+    <div id="pnodes"></div>
+  </section>
+
   <section id="book" class="screen" hidden>
     <header class="bar">
       <button id="book-back" class="icon" aria-label="Back">⬅</button>
@@ -110,6 +123,7 @@
       <h2 id="end-title">Round done!</h2>
       <div id="stars"></div>
       <p id="end-acc"><b id="acc-n">0</b> of 20 popped on the first try!</p>
+      <p id="score">Speed: <b id="lpm-n">0</b> letters a minute · Aim: <b id="aim-n">0</b>%<i id="newbest" hidden>New best!</i></p>
       <div id="sticker-box"><div id="sticker"></div><p id="sticker-name"></p><p id="book-count">📖 <b id="book-n2">0</b> / 36</p></div>
       <p id="unlock" hidden>✨ New reef open: <b></b>! ✨</p>
       <p id="goal" hidden></p>
@@ -120,7 +134,20 @@
     </div>
   </div>
 
+  <div id="join" class="overlay" hidden>
+    <div class="panel">
+      <div id="j-art"></div>
+      <h2 id="j-title">joins your reef!</h2>
+      <p id="j-unlock" hidden>✨ New reef open: <b></b>! ✨</p>
+      <p id="j-break" hidden>🐙 Time for a wiggle break? Stretch your arms!</p>
+      <button id="j-next" class="pill main" hidden>Next reef ➜</button>
+      <button id="j-path" class="pill main">Path ➜</button>
+      <button id="j-again" class="pill">Again!</button>
+    </div>
+  </div>
+
   <script src="sfx.js"></script>
+  <script src="foes.js"></script>
   <script src="game.js"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
