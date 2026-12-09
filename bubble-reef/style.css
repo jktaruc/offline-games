@@ -22,7 +22,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 #t-inko { width: min(46vmin, 330px); margin: 0 auto; }
 #t-pals { position: absolute; inset: 0; pointer-events: none; }
 .tpal { position: absolute; width: 42%; padding: 0; background: none; pointer-events: auto; animation: tpal .9s cubic-bezier(.3, 1.5, .5, 1) backwards; }
-.tpal.p0 { left: -46%; bottom: 0; z-index: -1; }   /* behind Inko, clear of the waving tentacle */ .tpal.p1 { right: -38%; bottom: 0; animation-delay: .12s; } .tpal.p2 { left: -30%; top: 2%; width: 34%; animation-delay: .24s; }
+.tpal.p0 { left: -56%; bottom: 0; z-index: -1; }   /* behind Inko, clear of the waving tentacle */ .tpal.p1 { right: -38%; bottom: 0; animation-delay: .12s; } .tpal.p2 { left: -30%; top: 2%; width: 34%; animation-delay: .24s; }
 .tpal.wig { animation: foewig .55s ease-in-out; }
 @keyframes tpal { from { transform: translateY(40%) scale(.3); opacity: 0; } }
 .cameo { position: absolute; left: 0; bottom: 1%; width: max(64px, min(13cqw, 19cqh)); }   /* lives in #friends, under the stage: it never covers a bubble */

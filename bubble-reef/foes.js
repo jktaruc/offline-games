@@ -147,9 +147,9 @@ window.FOES = (() => {
         <path d="M84 110 Q104 116 124 110 M82 126 Q104 132 126 126 M86 142 Q104 148 122 142" fill="none" stroke="#fff3a8" stroke-width="4" stroke-linecap="round"/>
         ${leaf(90, 28, -112)}${leaf(110, 26, -68)}
         ${two('M68 72 L48 68', 18, '#ffc34d')}<ellipse cx="45" cy="67" rx="6" ry="9" fill="#ffb347" ${O} stroke-width="4"/>
-        <path d="M76 34 L64 6 L88 28 Z M120 30 L134 4 L132 34 Z" fill="#ff9f43" ${O} stroke-width="3.5" stroke-linejoin="round"/>
         <circle cx="100" cy="62" r="38" fill="url(#g-dragon)" ${O}/>
         ${shine(82, 40, 12, 6, -30)}
+        <path d="M72 40 L50 -2 L86 26 Z M124 34 L142 -6 L134 40 Z" fill="#ff9f43" ${O} stroke-width="3.5" stroke-linejoin="round"/>
       </g>
       ${eyes(86, 118, 58, 12)}
       ${faces([86, 118, 58], [102, 82], [72, 132, 78])}
