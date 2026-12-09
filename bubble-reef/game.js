@@ -208,6 +208,10 @@
   const goodRounds = st => S.rounds.filter(r => r.stage === st && r.acc >= .5).length;   // below 50% never counts
   const openRounds = st => S.rounds.filter(r => r.stage === st && r.acc >= .5 && r.stars >= 2).length;
   function poolSteps(st) { const steps = STAGES[st].steps; return steps.slice(0, Math.min(goodRounds(st) + 2, steps.length)); }
+  const met = c => S.stats[c]?.hit > 0;   // she has typed it at least once
+  const unmet = st => STAGES[st].steps.flat().filter(c => !met(c));
+  // a stage opens only with every step open, every letter typed, and 3 two-star rounds
+  const canOpen = st => poolSteps(st).length === STAGES[st].steps.length && !unmet(st).length && openRounds(st) >= UNLOCK_ROUNDS;
   const weight = c => { const s = S.stats[c]; return 1 + (s ? 4 * s.miss / (s.hit + s.miss + 2) : 0); };   // often-missed letters come back up to 5x as often
   function pick(set, avoid) {
     const xs = avoid ? set.filter(c => c !== avoid) : set, ws = xs.map(weight);
@@ -215,16 +219,31 @@
     for (let i = 0; i < xs.length; i++) if ((r -= ws[i]) < 0) return xs[i];
     return xs.at(-1);
   }
-  // 60% letters of this stage, 40% review from earlier stages (stage 1 has nothing to review, so it is all its own letters)
+  const NEW_MAX = 2;
+  // 60% letters of this stage, 40% review of letters she has met in earlier stages (stage 1 has nothing to review).
+  // At most NEW_MAX never-met letters a round, spread out: the first at bubble 3 (bubble 1 on a brand-new save), the next 6 bubbles later.
   function makeLetters(st) {
-    const steps = poolSteps(st), mine = steps.flat(), fresh = steps.at(-1), before = STAGES.slice(1, st).flatMap(s => s.steps.flat());
-    const pool = [...before, ...mine], unseen = pool.filter(c => !S.stats[c]);
-    const out = unseen.length ? unseen : [...fresh];   // letters she has never met (or the newest step) come first so the voice introduces them
-    const groups = before.length ? [[mine, Math.round(ROUND_LEN * NEW_SHARE)], [before, ROUND_LEN - Math.round(ROUND_LEN * NEW_SHARE)]] : [[mine, ROUND_LEN]];
-    out.forEach(c => { const g = groups.find(g => g[0].includes(c)); if (g) g[1]--; });
-    const bag = groups.flatMap(([set, n], gi) => Array(Math.max(0, n)).fill(gi)).sort(() => Math.random() - .5);
-    for (const gi of bag) out.push(pick(groups[gi][0], out.at(-1) === out.at(-2) ? out.at(-1) : null));   // never three in a row
-    return { letters: out.slice(0, ROUND_LEN), pool, fresh, review: before };
+    const mine = poolSteps(st).flat(), earlier = STAGES.slice(1, st).flatMap(s => s.steps.flat());
+    const fresh = [...earlier, ...mine].filter(c => !met(c)).slice(0, NEW_MAX);   // earlier-stage gaps (old saves) first, then step order
+    const before = earlier.filter(met), mineMet = mine.filter(met);
+    const at = (before.length || mineMet.length ? [2, 8] : [0, 2]).slice(0, fresh.length);
+    const sets = [[...mineMet, ...fresh.filter(c => mine.includes(c))], [...before, ...fresh.filter(c => !mine.includes(c))]];
+    const n = sets[1].length ? [Math.round(ROUND_LEN * NEW_SHARE), ROUND_LEN - Math.round(ROUND_LEN * NEW_SHARE)] : [ROUND_LEN, 0];
+    fresh.forEach(c => n[mine.includes(c) ? 0 : 1]--);
+    const bag = [0, 1].flatMap(gi => Array(Math.max(0, n[gi])).fill(gi)).sort(() => Math.random() - .5);
+    const out = [];
+    for (let i = 0; i < ROUND_LEN; i++) {
+      const k = at.indexOf(i);
+      if (k >= 0) { out.push(fresh[k]); continue; }
+      const avoid = out.at(-1) === out.at(-2) ? out.at(-1) : null;   // never three in a row
+      const ok = (gi, strict) => sets[gi].filter(c => !fresh.slice(at.filter(p => p <= i).length).includes(c) && (!strict || c !== avoid));   // a new letter never shows before its slot
+      let j = bag.findIndex(gi => ok(gi, true).length);   // take the next group that has a letter allowed here, keeping the 12 / 8 split
+      if (j < 0) j = bag.findIndex(gi => ok(gi, false).length);
+      if (j < 0) { out.push(out.at(-1) || fresh[0]); continue; }
+      const [gi] = bag.splice(j, 1), xs = ok(gi, true);
+      out.push(pick(xs.length ? xs : ok(gi, false)));
+    }
+    return { letters: out, pool: [...sets[1], ...sets[0]], fresh, review: before };
   }
   function screen(id) {
     for (const s of ['title', 'play', 'map', 'book']) $('#' + s).hidden = s !== id;
@@ -267,7 +286,7 @@
   }
   function mkBubble(i) {
     const ch = R.letters[i], b = document.createElement('div'), f = FINGERS[FINGER_OF[ch]];
-    const isNew = R.letters.indexOf(ch) === i && !S.stats[ch];   // first time she ever meets this letter
+    const isNew = R.letters.indexOf(ch) === i && !met(ch);   // first time she ever meets this letter
     b.className = 'bub s3' + (i === GOLD_AT ? ' gold' : ''); b.dataset.i = i; b.style.setProperty('--c', f.c);
     b.innerHTML = `<span>${ch}</span>${isNew ? '<i>new!</i>' : ''}`;
     $('#stage').appendChild(b); b.offsetWidth; return b;
@@ -343,11 +362,12 @@
 
   // friends fly in from their progress shell every 4 correct bubbles and stay for the round
   const SPOTS_WIDE = [[4, 58], [86, 52], [14, 14], [78, 12], [4, 12]], SPOTS_TALL = [[2, 11], [20, 11], [38, 11], [86, 58], [58, 9]];   // tall: a row above Inko, then right of the bubble (the 5th comes as the round ends)
+  const SPOTS_PHONE = [[2, 11], [30, 11], [58, 11], [86, 58], [84, 11]];   // phones: the bubble sits low, so the top row spreads wide and name tags never touch
   function friendArrives() {
     const n = R.friendT.length, id = R.friendOrder[n % R.friendOrder.length];
     R.friendT.push(now()); R.friendsShown.push(id);
     const sc = $('#scene'), wide = sc.clientWidth / sc.clientHeight > 1.25;
-    const [l, t] = (wide ? SPOTS_WIDE : SPOTS_TALL)[n % 5], d = document.createElement('div');
+    const [l, t] = (wide ? SPOTS_WIDE : sc.clientWidth < 600 ? SPOTS_PHONE : SPOTS_TALL)[n % 5], d = document.createElement('div');
     d.className = 'friend' + (wide ? '' : ' tall'); d.dataset.id = id; d.style.left = l + '%'; d.style.top = t + '%';
     d.innerHTML = `<div class="fr-in">${art(id)}</div><b>${FRIENDS[id].name}!</b>`;
     $('#friends').appendChild(d);
@@ -369,7 +389,7 @@
     S.rounds.push({ stage: st, acc: +acc.toFixed(3), stars, lpm: +(ROUND_LEN / secs * 60).toFixed(1), secs: Math.round(secs), t: Date.now() });
     S.rounds = S.rounds.slice(-200); S.stars[st] = Math.max(S.stars[st] || 0, stars);
     let opened = 0;
-    if (st === S.unlocked && st < LAST && openRounds(st) >= UNLOCK_ROUNDS) { opened = S.unlocked = st + 1; reveal = opened; }
+    if (st === S.unlocked && st < LAST && canOpen(st)) { opened = S.unlocked = st + 1; reveal = opened; }
     save();
     visit.rounds++;
     const nudge = visit.rounds >= visit.nudged + 3 || (now() - visit.t0 > 5 * 60000 && !visit.nudged);   // a gentle break idea, never a lock
@@ -387,10 +407,13 @@
     $('#sticker-name').textContent = `${isNew ? 'New sticker' : 'Sticker'}: ${stickerName(sticker)}!`;
     const have = new Set(S.stickers).size; roll($('#book-n2'), have, have - (isNew ? 1 : 0));
     $('#unlock').hidden = !opened; if (opened) $('#unlock b').textContent = STAGES[opened].name;
-    $('#next').hidden = !opened;
+    $('#next').hidden = !opened; $('#again').classList.toggle('main', !opened);   // on the unlock panel "Next reef" leads, "Again" steps back
     const st = R.stage, locked = st === S.unlocked && st < LAST;
     $('#goal').hidden = !locked;
-    if (locked) { const n = Math.min(openRounds(st), UNLOCK_ROUNDS); $('#goal').innerHTML = `${shells(n)} <span>Two-star rounds to open <b>${STAGES[st + 1].name}</b></span>`; }
+    if (locked) {   // shells full but letters still to meet: say what is left, so 3 shells never look stuck
+      const n = Math.min(openRounds(st), UNLOCK_ROUNDS), left = unmet(st).length;
+      $('#goal').innerHTML = `${shells(n)} <span>${n >= UNLOCK_ROUNDS && left ? `Meet ${left} more letter${left > 1 ? 's' : ''} to open` : 'Two-star rounds to open'} <b>${STAGES[st + 1].name}</b></span>`;
+    }
     $('#break').hidden = !nudge;
     if (!QA) { $$('#stars .star.lit').forEach((s, i) => setTimeout(() => SFX.key(4 + i, true), 250 + i * 300)); burst(innerWidth / 2, innerHeight * .3, '#ffd43b', 40); setTimeout(() => !$('#end').hidden && SFX.flip(), 1900); }
   }
@@ -413,7 +436,8 @@
   function map() {
     screen('map'); SFX.tap();
     $('#nodes').innerHTML = STAGES.slice(1).map((g, i) => {
-      const st = i + 1, open = st <= S.unlocked, letters = g.steps.flat().join(' '), best = S.stars[st] || 0;
+      const st = i + 1, open = st <= S.unlocked, all = g.steps.flat(), letters = all.map(c => met(c) ? c : `<i>${c}</i>`).join(' ');
+      const best = Math.floor((S.stars[st] || 0) * all.filter(met).length / all.length);   // stars only count letters she has typed
       const prog = st < LAST && st === S.unlocked ? `<span class="nprog">${shells(Math.min(openRounds(st), UNLOCK_ROUNDS))}</span>` : '';
       return `<button class="node${open ? '' : ' locked'}${st === S.stage && open ? ' cur' : ''}${st === reveal ? ' new' : ''}" data-stage="${st}" aria-label="${g.name}${open ? '' : ' (locked)'}">
         <span class="nnum">${open ? st : '🔒'}</span><b>${g.name}</b><span class="nlet">${letters}</span>
@@ -449,6 +473,9 @@
     $$('#book-grid .slot:not(.empty)').forEach(el => el.addEventListener('click', () => {
       SFX.pop(); el.classList.remove('wig'); el.offsetWidth; el.classList.add('wig'); say(stickerName(el.dataset.id));
     }));
+    $$('#book-grid .empty').forEach(el => el.addEventListener('click', () => {
+      SFX.bloop(); el.classList.remove('nope'); el.offsetWidth; el.classList.add('nope'); say('Keep popping to find me!');
+    }));
   }
 
   // ---- buttons and input ----
@@ -462,7 +489,7 @@
   $('#leave-go').onclick = $('#end-home').onclick = () => map();
   $('#play-btn').onclick = playBtn;
   $('#again').onclick = () => start(R ? R.stage : S.stage);
-  $('#next').onclick = () => start(S.unlocked);
+  $('#next').onclick = () => { reveal = 0; start(S.unlocked); };   // she goes straight in, so no pop-in later on the map
   $('#map-back').onclick = () => { SFX.tap(); title(); };
   $('#book-btn').onclick = () => book('map'); $('#t-book').onclick = $('#shelf').onclick = () => book('title');
   $('#book-back').onclick = () => { SFX.tap(); bookFrom === 'map' ? map() : title(); };
@@ -470,7 +497,7 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Enter') {
       if (!$('#title').hidden) { e.preventDefault(); return playBtn(); }
-      if (!$('#end').hidden) { e.preventDefault(); return $('#again').onclick(); }
+      if (!$('#end').hidden) { e.preventDefault(); return (!$('#next').hidden ? $('#next') : $('#again')).onclick(); }
       if (!$('#map').hidden) { e.preventDefault(); return start(S.stage); }
       if (!$('#leave').hidden) { e.preventDefault(); return $('#keep').onclick(); }
     }
@@ -483,7 +510,14 @@
   });
   // iOS only unlocks WebAudio inside some gestures, so try on every kind
   for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(ev, () => SFX.init(), true);
-  document.addEventListener('pointerdown', () => $('#kb').classList.remove('mini'), true);
+  // the first tap after real typing grows the board back; a tap that misses the small keys counts as the key under it on the full board
+  document.addEventListener('pointerdown', e => {
+    const kb = $('#kb'); if (!kb.classList.contains('mini')) return;
+    kb.classList.add('snap'); kb.classList.remove('mini');   // measure the full layout with no transition...
+    const key = !e.target.closest?.('.key') && document.elementFromPoint(e.clientX, e.clientY)?.closest('.key');
+    kb.classList.add('mini'); kb.offsetWidth; kb.classList.remove('snap', 'mini');   // ...then grow back with the eased transition
+    if (key) { e.stopPropagation(); e.preventDefault(); press(key.dataset.k); }
+  }, true);
   for (const ev of ['contextmenu', 'dblclick', 'gesturestart', 'selectstart']) document.addEventListener(ev, e => e.preventDefault());
 
   // ---- boot ----
@@ -508,8 +542,9 @@
     if (SHOT === 'mini') { play(6); $('#kb').classList.add('mini'); }
     if (SHOT === 'end' || SHOT === 'end-phone') { homeDone = true; start(); R.letters.forEach((c, i) => { if (i === 3) press('q'); press(c); }); }
     if (SHOT === 'gold') { play(13); }
+    if (SHOT === 'friends-phone') { play(19); }
     if (SHOT === 'leave') { play(4); $('#home-btn').click(); }
-    const progress = () => { S.stickers = STICKERS.slice(0, 13); S.unlocked = 2; S.stage = 2; S.stars = { 1: 3, 2: 2 }; S.rounds = [1, 2, 3, 2].map((st, i) => ({ stage: st === 3 ? 1 : st, acc: .8, stars: 2, t: i })); };
+    const progress = () => { S.stickers = STICKERS.slice(0, 13); S.unlocked = 2; S.stage = 2; S.stars = { 1: 3, 2: 2 }; S.rounds = [1, 2, 3, 2].map((st, i) => ({ stage: st === 3 ? 1 : st, acc: .8, stars: 2, t: i })); [...'fjdkslaghei'].forEach(c => S.stats[c] = { hit: 3, miss: 0 }); };
     if (SHOT === 'map' || SHOT === 'map-phone') { progress(); reveal = 0; map(); }
     if (SHOT === 'book' || SHOT === 'book-phone') { progress(); book('title'); }
     if (SHOT === 'book-full') { progress(); S.stickers = [...STICKERS]; book('title'); }

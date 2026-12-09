@@ -107,7 +107,8 @@ h1 span { color: #ffe066; white-space: nowrap; }
 .bub.gold::after { content: "✦"; position: absolute; top: 4%; left: 8%; font-size: .32em; color: #fff; text-shadow: 0 0 8px #ffd43b; animation: twinkle 1.2s ease-in-out infinite alternate; }
 .bub.gold.s0::before { border-color: #ffd43b; opacity: .9; }
 @keyframes twinkle { from { opacity: .3; scale: .7; } to { opacity: 1; scale: 1.15; } }
-.school { position: absolute; inset: 8% 0 45%; z-index: 1; pointer-events: none; }
+.school { position: absolute; inset: max(8%, 68px) 0 45%;   /* starts below the top bar, so fish never cross the progress bar or 🔊 */
+  z-index: 1; pointer-events: none; }
 .school i { position: absolute; left: 0; top: var(--y); width: min(9cqw, 64px); translate: -120% 0; animation: swim 3.6s cubic-bezier(.4, .1, .6, .9) var(--d) forwards; opacity: .9; }
 .school svg { width: 100%; display: block; scale: -1 1; }
 @keyframes swim { 0% { translate: -120% 0; } 50% { translate: 50cqw -14px; } 100% { translate: 105cqw 0; } }
@@ -157,6 +158,7 @@ h1 span { color: #ffe066; white-space: nowrap; }
 
 #kb { --k: min(72px, calc((100vw - 48px) / 10.25), 8.5vh); --g: 4px; width: calc(var(--k) * 10.25 + 9 * var(--g)); margin: 0 auto; display: flex; flex-direction: column; gap: var(--g); transition: width .3s; }
 #kb.mini { --k: 26px; --g: 2px; }
+#kb.snap, #kb.snap .key { transition: none !important; }   /* one-frame measure of the full board (game.js) */
 .row { display: flex; gap: var(--g); }
 .row.r1 { margin-left: calc(var(--k) * .25); } .row.r2 { margin-left: calc(var(--k) * .75); } .row.r3 { justify-content: center; }
 .key { position: relative; flex: none; width: var(--k); height: var(--k); border-radius: calc(var(--k) * .24); background: var(--t); box-shadow: 0 calc(var(--k) * .07) 0 var(--s), inset 0 -3px 0 #0000000f; font-size: calc(var(--k) * .5); font-weight: 600; padding: 0; color: #3b2a4a; touch-action: manipulation;
@@ -227,7 +229,8 @@ h1 span { color: #ffe066; white-space: nowrap; }
 @keyframes nodebob { 50% { translate: 0 -6px; } }
 .nnum { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; font-weight: 700; color: #fff; background: radial-gradient(circle at 35% 30%, #c4a2ff, #7c4ddb); border: 4px solid #4b2a7a; }
 .node b { font-size: 25px; color: #4b2a7a; }
-.nlet { font-size: 17px; letter-spacing: .04em; color: #2a8299; font-weight: 600; }
+.nlet { font-size: 23px; letter-spacing: .06em; color: #1d4f63; font-weight: 700; }
+.nlet i { font-style: normal; color: #8fb6c4; }   /* letters she has not typed yet */
 .nstars i { font-style: normal; font-size: 26px; color: #ddd3ea; -webkit-text-stroke: 1.5px #3b2a4a55; }
 .nstars i.on { color: #ffc21a; -webkit-text-stroke: 1.5px #3b2a4a; }
 .node.cur { box-shadow: 0 0 0 5px #ffe066, 0 7px 0 #2a8299, 0 12px 24px #0003; }
@@ -252,6 +255,7 @@ h1 span { color: #ffe066; white-space: nowrap; }
 #book-grid .empty { background: #ffffff55; border-style: dashed; border-color: #ffffffaa; box-shadow: none; }
 #book-grid .empty .st-in { filter: brightness(0) opacity(.16); }
 #book-grid .slot:not(.empty) { cursor: pointer; }
+#book-grid .nope { animation: nope .35s ease-in-out; }
 #book-grid .wig { animation: wig .5s cubic-bezier(.3, 1.8, .5, 1); }
 @keyframes wig { 30% { scale: 1.2; rotate: -10deg; } 60% { rotate: 8deg; } }
 .icon-shot { position: fixed; inset: 0; } .icon-shot > div { position: absolute; inset: 9% 12% 4%; }
