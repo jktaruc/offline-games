@@ -157,6 +157,94 @@ window.FOES = (() => {
       <g class="xh notes">${[[30, 44], [166, 30], [160, 92]].map(([x, y], i) => `<g style="--i:${i}"><path d="M${x} ${y} v-16 l10 -3 v14" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="${x - 3}" cy="${y}" rx="5" ry="4" fill="#ff7aa8" stroke="${INK}" stroke-width="2.5"/><ellipse cx="${x + 7}" cy="${y - 3}" rx="5" ry="4" fill="#ff7aa8" stroke="${INK}" stroke-width="2.5"/></g>`).join('')}</g>
     </g></g>`;
 
+
+  // ---- word reef monsters (slice 5) ----
+  // Bossy Lobster: an orange-red lobster in a little captain's cap, claws on hips. Happy: waves both claws high.
+  const lclaw = `<path d="${CLAW}" fill="url(#g-lobster)" ${O}/><path d="M14 -6 Q24 -13 34 -10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".55"/>`;
+  const llegs = [-1, 1].map(s => [0, 1, 2].map(i => two(`M${100 + s * 34} ${126 + i * 12} q${s * 18} 2 ${s * 24} ${14 + i * 2}`, 11, '#ff9f80')).join('')).join('');
+  const lobster = `<g class="fall">
+      <ellipse cx="100" cy="190" rx="60" ry="7" fill="#0003"/>
+      <g class="fb">
+        ${two('M88 66 C80 40 60 22 40 12', 9, '#ff9f80')}${two('M112 66 C120 40 140 22 160 12', 9, '#ff9f80')}
+        ${llegs}
+        <path d="M70 172 Q100 198 130 172 L118 158 H82 Z" fill="url(#g-lobster)" ${O} stroke-width="4.5"/>
+        <path d="M100 160 V186 M86 162 L80 180 M114 162 L120 180" stroke="${INK}" stroke-width="3" opacity=".35" stroke-linecap="round"/>
+        <g class="xg">${two('M64 116 Q38 120 36 144', 13, '#ff9f80')}${two('M136 116 Q162 120 164 144', 13, '#ff9f80')}
+          <g transform="translate(36 146) rotate(112)">${lclaw}</g><g transform="translate(164 146) rotate(68) scale(1 -1)">${lclaw}</g></g>
+        <g class="xh"><g class="clap l">${two('M64 104 Q38 96 36 66', 13, '#ff9f80')}<g transform="translate(36 66) rotate(-104)">${lclaw}</g></g>
+          <g class="clap r">${two('M136 104 Q162 96 164 66', 13, '#ff9f80')}<g transform="translate(164 66) rotate(-76) scale(1 -1)">${lclaw}</g></g></g>
+        <path d="M100 58 C132 58 144 84 144 112 C144 146 126 162 100 162 C74 162 56 146 56 112 C56 84 68 58 100 58 Z" fill="url(#g-lobster)" ${O}/>
+        <path d="M66 136 Q100 148 134 136 M70 150 Q100 160 130 150" fill="none" stroke="${INK}" stroke-width="3" opacity=".28" stroke-linecap="round"/>
+        ${shine(80, 80, 12, 6, -30)}
+        <g class="capt"><path d="M72 64 C74 40 126 40 128 64 Z" fill="#fff" ${O} stroke-width="4"/><path d="M68 64 H134 Q136 72 128 72 H74 Q66 72 68 64 Z" fill="#4dabf7" ${O} stroke-width="4"/>
+          <path d="M92 52 l8 -6 l8 6 l-8 6 Z" fill="#ffd43b" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/></g>
+      </g>
+      ${eyes(84, 116, 94, 12)}
+      ${faces([84, 116, 94], [100, 122], [70, 130, 114])}
+      ${steam([[52, 60], [150, 54]])}
+    </g>`;
+
+  // Glum Anglerfish: a round dusky fish with a lantern on a stalk. Grumpy: the light is dim. Happy: it shines bright.
+  const angler = `<g class="fall">
+      <ellipse cx="100" cy="188" rx="64" ry="7" fill="#0003"/>
+      <g class="fb">
+        <path d="M150 112 L190 80 Q180 112 190 144 Z" fill="#6f6aa8" ${O} stroke-width="4.5"/>
+        <path d="M70 66 L78 44 L90 60 L100 40 L110 60 L122 44 L130 66 Z" fill="#6f6aa8" ${O} stroke-width="4"/>
+        <circle cx="100" cy="114" r="60" fill="url(#g-angler)" ${O}/>
+        <path d="M40 124 Q24 132 30 150 Q44 146 50 134 Z M160 124 Q176 132 170 150 Q156 146 150 134 Z" fill="#8a84c4" ${O} stroke-width="4"/>
+        ${shine(74, 80, 14, 7, -32)}
+        <circle cx="128" cy="84" r="4" fill="#b3aee0"/><circle cx="140" cy="100" r="3" fill="#b3aee0"/><circle cx="62" cy="146" r="4" fill="#b3aee0"/>
+        <path d="M100 56 C100 26 118 10 140 14" fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M100 56 C100 26 118 10 140 14" fill="none" stroke="#8a84c4" stroke-width="3" stroke-linecap="round"/>
+        <g class="xg"><circle cx="144" cy="18" r="10" fill="#c9c393" ${O} stroke-width="3.5"/><circle cx="141" cy="15" r="3" fill="#eee9c4"/></g>
+        <g class="xh lure"><circle cx="144" cy="18" r="26" fill="#fff6a8" opacity=".45"/>
+          ${ring(8, 144, 18, a => `<path d="M${pt(144, 18, a, 19)} L${pt(144, 18, a, 28)}" stroke="#ffe066" stroke-width="4" stroke-linecap="round"/>`)}
+          <circle cx="144" cy="18" r="12" fill="#ffe066" ${O} stroke-width="3.5"/><circle cx="140" cy="14" r="4" fill="#fff"/></g>
+      </g>
+      ${eyes(78, 122, 104, 13)}
+      ${faces([78, 122, 104], [100, 136], [62, 138, 126])}
+      <g class="xg">${[90, 110].map(x => `<path d="M${x - 4} 150 L${x} 142 L${x + 4} 150 Z" fill="#fff" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`).join('')}</g>
+      ${steam([[40, 60], [164, 60]])}
+    </g>`;
+
+  // Prickly Lionfish: a striped fish with stiff spines. Happy: the spines go soft into a rainbow fan.
+  const lstripes = [70, 86, 102, 118, 134].map(x => { const h = 44 * Math.sqrt(1 - ((x - 100) / 58) ** 2) - 5; return `<path d="M${x} ${(112 - h).toFixed(1)} Q${x + 6} 112 ${x} ${(112 + h).toFixed(1)}" fill="none" stroke="#fff3ec" stroke-width="7" stroke-linecap="round"/>`; }).join('');
+  const spineA = [...Array(9)].map((_, i) => Math.PI * (1.08 + i * .105));
+  const lion = `<g class="fall">
+      <ellipse cx="100" cy="186" rx="60" ry="7" fill="#0003"/>
+      <g class="fb">
+        <g class="xg">${spineA.map(a => two(`M${pt(100, 112, a, 40)} L${pt(100, 112, a, 84)}`, 14, '#fff3ec')).join('')}
+          ${[2.3, 2.6, .55, .85].map(a => two(`M${pt(100, 112, a, 40)} L${pt(100, 112, a, 70)}`, 13, '#ff8a70')).join('')}</g>
+        <g class="xh">${spineA.map((a, i) => `<path d="M${pt(100, 112, a - .06, 40)} Q${pt(100, 112, a - .16, 86)} ${pt(100, 112, a, 86)} Q${pt(100, 112, a + .16, 86)} ${pt(100, 112, a + .06, 40)} Z" fill="${RAINBOW[i % 8]}" ${O} stroke-width="3.5"/>`).join('')}
+          ${[2.3, 2.6, .55, .85].map((a, i) => `<path d="M${pt(100, 112, a - .07, 40)} Q${pt(100, 112, a - .18, 74)} ${pt(100, 112, a, 74)} Q${pt(100, 112, a + .18, 74)} ${pt(100, 112, a + .07, 40)} Z" fill="${RAINBOW[(i + 3) % 8]}" ${O} stroke-width="3.5"/>`).join('')}</g>
+        <path d="M152 112 L186 90 Q178 112 186 134 Z" fill="#ff9a7a" ${O} stroke-width="4.5"/>
+        <ellipse cx="100" cy="112" rx="58" ry="44" fill="url(#g-lion)" ${O}/>
+        ${lstripes}
+        <ellipse cx="100" cy="112" rx="58" ry="44" fill="none" ${O}/>
+        ${shine(76, 86, 13, 6, -25)}
+      </g>
+      ${eyes(82, 118, 104, 12)}
+      ${faces([82, 118, 104], [100, 128], [66, 134, 122])}
+      ${steam([[40, 50], [160, 46]])}
+    </g>`;
+
+  // Mopey Manta Ray: a wide blue ray with droopy wings and a long thin tail. Happy: the wings lift and flap.
+  const manta = `<g class="fall">
+      <ellipse cx="100" cy="188" rx="76" ry="7" fill="#0003"/>
+      <g class="fb">
+        ${two('M100 140 C104 164 124 178 150 184', 9, '#6f9fd6')}
+        <g class="xg"><path d="M100 76 C64 74 26 108 6 152 C40 140 72 138 100 146 C128 138 160 140 194 152 C174 108 136 74 100 76 Z" fill="url(#g-manta)" ${O}/></g>
+        <g class="xh wings"><path d="M100 84 C64 74 32 44 4 40 C16 84 60 132 100 142 C140 132 184 84 196 40 C168 44 136 74 100 84 Z" fill="url(#g-manta)" ${O}/>
+          <path d="M30 60 Q50 80 64 104 M170 60 Q150 80 136 104" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".5"/></g>
+        <path d="M78 80 C70 64 74 54 84 56 M122 80 C130 64 126 54 116 56" fill="none" stroke="${INK}" stroke-width="10" stroke-linecap="round"/><path d="M78 80 C70 64 74 54 84 56 M122 80 C130 64 126 54 116 56" fill="none" stroke="#8fb8e8" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="100" cy="110" rx="42" ry="38" fill="url(#g-manta)" ${O}/>
+        ${shine(82, 88, 12, 6, -25)}
+        <circle cx="124" cy="92" r="3.5" fill="#cfe2fb"/><circle cx="134" cy="106" r="2.5" fill="#cfe2fb"/>
+      </g>
+      ${eyes(84, 116, 104, 12)}
+      ${faces([84, 116, 104], [100, 126], [70, 130, 122])}
+      ${steam([[36, 92], [164, 92]])}
+    </g>`;
+
   // at: 'mid' comes after lesson 3, 'boss' after lesson 5. silly: the flavour of the harmless splash at half (word, colour, kind of bits)
   return {
     urchin: { name: 'Sulky Sea Urchin', stage: 1, at: 'mid', need: 12, hi: 'Sulky Sea Urchin is grumpy! Pop bubbles to cheer her up!', svg: urchin, silly: { word: 'Splash!', c: '#bff3ff', kind: 'wave' } },
@@ -165,5 +253,10 @@ window.FOES = (() => {
     squid: { name: 'Storm Squid', stage: 2, at: 'boss', need: 18, hi: 'Storm Squid is grumpy! Pop bubbles to cheer her up!', svg: squid, silly: { word: 'Drizzle!', c: '#cfe0ff', kind: 'rain' } },
     clam: { name: 'Cranky Clam', stage: 3, at: 'mid', need: 12, hi: 'Cranky Clam is grumpy! Pop bubbles to cheer him up!', svg: clam, silly: { word: 'Snap splash!', c: '#ffe0ec', kind: 'pearl' } },
     dragon: { name: 'Rumbly Sea Dragon', stage: 3, at: 'boss', need: 18, hi: 'Rumbly Sea Dragon is grumpy! Pop bubbles to cheer her up!', svg: dragon, silly: { word: 'Bubble huff!', c: '#fff3c4', kind: 'huff' } },
+    // word monsters: need counts words, and one finished word fires one blast
+    lobster: { name: 'Bossy Lobster', stage: 4, at: 'mid', need: 5, hi: 'Bossy Lobster is grumpy! Type words to cheer him up!', svg: lobster, silly: { word: 'Pinchy splash!', c: '#ffd6c9', kind: 'wave' } },
+    angler: { name: 'Glum Anglerfish', stage: 4, at: 'boss', need: 7, hi: 'Glum Anglerfish is grumpy! Type words to cheer her up!', svg: angler, silly: { word: 'Blink blink!', c: '#fff3a8', kind: 'glow' } },
+    lion: { name: 'Prickly Lionfish', stage: 5, at: 'mid', need: 5, hi: 'Prickly Lionfish is grumpy! Type words to cheer him up!', svg: lion, silly: { word: 'Prickle puff!', c: '#ffe0d4', kind: 'huff' } },
+    manta: { name: 'Mopey Manta Ray', stage: 5, at: 'boss', need: 7, hi: 'Mopey Manta Ray is grumpy! Type words to cheer her up!', svg: manta, silly: { word: 'Big flap!', c: '#cfe2fb', kind: 'wiggle' } },
   };
 })();

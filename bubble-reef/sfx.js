@@ -134,7 +134,19 @@ window.SFX = (() => {
     if (kind === 'wiggle') [0, .16, .32].forEach((d, i) => wob(300 + i * 60, 520 + i * 80, t + .2 + d, .18, .14, 12, 40));   // the eel's boing-boing wiggle
     if (kind === 'rain') for (let i = 0; i < 22; i++) noise(t + .1 + i * .045 + Math.random() * .03, .03, .14, bus.fx, 'bandpass', 2500 + Math.random() * 2500, 0, 3);   // pitter-patter
     if (kind === 'pearl') { noise(t, .06, .4, bus.fx, 'bandpass', 1800, 900, 4); osc('square', 220, t, .05, .06, bus.fx, 120); [0, 1, 2, 3].forEach(i => marimba(1568 + i * 196, t + .25 + i * .1, .18, bus.fx, .4)); }   // a clack, then pearls ping
+    if (kind === 'glow') [0, 1, 2, 3, 4, 5].forEach(i => osc('sine', 1318.5 * 2 ** ((i % 3) * 4 / 12), t + .2 + i * .09, .3, .06, bus.fx, 1318.5 * 2 ** ((i % 3) * 4 / 12) * 1.02));   // twinkly little lights
     if (kind === 'huff') { noise(t, .5, .3, bus.fx, 'lowpass', 600, 180, 2); for (let i = 0; i < 12; i++) osc('sine', 200 + i * 60, t + .2 + i * .05, .12, .08, bus.fx, 500 + i * 110); }   // a huff, then bubbles rise
+  }
+  // a letter inside a word colours in: a small glassy blip that climbs with each letter
+  function letter(n = 1) {
+    if (!mark('letter')) return; const t = now(), f = 880 * 2 ** (Math.min(n, 6) * 2 / 12);
+    osc('sine', f, t, .1, .12, bus.fx, f * 1.5); osc('triangle', f * 2, t + .01, .05, .03, bus.fx);
+  }
+  // a whole word done: the pop plus a quick bright run of three marimba notes
+  function word() {
+    if (!mark('word')) return; const t = now();
+    [1046.5, 1318.5, 1568].forEach((f, i) => marimba(f, t + .05 + i * .07, .2, bus.fx, .4));
+    noise(t + .2, .3, .05, bus.fx, 'highpass', 7000, 0, .7);
   }
   // a pal swims by in a lesson: a friendly bubbly hello
   function pal() {
@@ -174,5 +186,5 @@ window.SFX = (() => {
   function duck(on) { if (ctx) bus.amb.gain.setTargetAtTime(on ? LEVEL.amb * .3 : LEVEL.amb, now(), .15); }
   function setMuted(m) { muted = m; if (ctx) master.gain.setTargetAtTime(m || silent ? 0 : .9, now(), .03); }
   function setSilent(v) { silent = v; setMuted(muted); }
-  return { init, key, pop, bloop, chime, swish, sting, sparkle, gold, fanfare, flip, tap, rumble, blast, hit, giggle, splash, pal, victory, tick, duck, setMuted, log, setSilent, get muted() { return muted; } };
+  return { init, key, pop, bloop, chime, swish, sting, sparkle, gold, fanfare, flip, tap, rumble, blast, hit, giggle, splash, pal, victory, letter, word, tick, duck, setMuted, log, setSilent, get muted() { return muted; } };
 })();

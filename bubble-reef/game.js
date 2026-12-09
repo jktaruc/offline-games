@@ -22,7 +22,11 @@
   const STAGES = [null,
     { name: 'Home row', steps: [['f', 'j'], ['d', 'k'], ['s', 'l'], ['a'], ['g', 'h']] },
     { name: 'Top row', steps: [['e', 'i'], ['r', 'u'], ['t', 'o'], ['w', 'y'], ['q', 'p']] },
-    { name: 'Bottom row', steps: [['c', 'n'], ['m', 'v'], ['b', 'x'], ['z']] }];
+    { name: 'Bottom row', steps: [['c', 'n'], ['m', 'v'], ['b', 'x'], ['z']] },
+    // word reefs (slice 5): no letter steps; lesson n uses word groups 1..n (words.js)
+    { name: 'Picture words', steps: [], words: WORDS.cvc }, { name: 'Sight words', steps: [], words: WORDS.sight }];
+  const WORDY = st => !!STAGES[st]?.words;
+  const WORD_LEN = 8, WORD_CAP = 30;   // 8 words a lesson, at most 30 letters (150 s at 12 LPM)
   const LAST = STAGES.length - 1, STEPS = STAGES[1].steps;
   const ROUND_LEN = 20, FRIEND_EVERY = 4, GOLD_AT = 13, NEW_SHARE = .6;   // GOLD_AT: bubble 14 is golden, the mid-round surprise
   const LESSONS = 5, GAP_CAP = 10000;   // 5 lessons a reef; a look away counts as 10 s at most in the speed score
@@ -32,7 +36,7 @@
   const mix = (hex, w) => { const n = parseInt(hex.slice(1), 16); return `rgb(${[16, 8, 0].map(s => Math.round(((n >> s) & 255) * (1 - w) + 255 * w)).join(',')})`; };
 
   // ---- save ----
-  const blank = () => ({ stage: 1, stats: {}, rounds: [], stars: {}, stickers: [], unlocked: 1, muted: false, voice: true, hands: true, lessons: {}, best: {}, pals: [] });
+  const blank = () => ({ stage: 1, stats: {}, rounds: [], stars: {}, stickers: [], unlocked: 1, muted: false, voice: true, hands: true, lessons: {}, best: {}, pals: [], words: [] });
   // slice 1-2 saves have no lessons: the i-th round with ≥ 50% on a stage becomes lesson i (up to 5) with that round's stars
   const migrate = rounds => Object.fromEntries([1, 2, 3].map(st => [st, rounds.filter(r => r && r.stage === st && r.acc >= .5).slice(0, LESSONS).map(r => r.stars || 1)]).filter(([, l]) => l.length));
   function load() {
@@ -42,7 +46,15 @@
         if (!s.lessons || typeof s.lessons !== 'object' || Array.isArray(s.lessons)) s.lessons = migrate(s.rounds);
         if (!s.best || typeof s.best !== 'object' || Array.isArray(s.best)) delete s.best;
         if (!Array.isArray(s.pals)) delete s.pals;
-        return { ...blank(), ...s };
+        if (!Array.isArray(s.words)) delete s.words;
+        const o = { ...blank(), ...s };
+        // a save that befriended a reef's boss before that reef led anywhere (Rumbly Sea Dragon before slice 5) opens the next reef now
+        for (let st = o.unlocked; st < STAGES.length - 1; st++) {
+          const boss = Object.keys(FOES).find(id => FOES[id].stage === st && FOES[id].at === 'boss');
+          if (!boss || !o.pals.includes(boss)) break;
+          o.unlocked = st + 1;
+        }
+        return o;
       }
     } catch {}
     return blank();
@@ -69,7 +81,8 @@
       synth.speak(u);
     } catch {}
   }
-  const sayLetter = ch => say(ch.toUpperCase() + '.');
+  const sayText = it => it.length > 1 ? it + '.' : it.toUpperCase() + '.';   // a word is said as a word, a letter by its name
+  const sayLetter = ch => say(sayText(ch));
 
   // ---- drawings ----
   const qpt = (a, c, b, u) => [(1 - u) ** 2 * a[0] + 2 * u * (1 - u) * c[0] + u * u * b[0], (1 - u) ** 2 * a[1] + 2 * u * (1 - u) * c[1] + u * u * b[1]];
@@ -232,7 +245,8 @@
   // the next thing to do on a reef's path (Inko stands there): an open lesson not passed or an awake monster not befriended
   const nextNode = st => PATH.findIndex(([k, v]) => k === 'l' ? lessonOpen(st, v) && !done(st, v) : lairOpen(st, v) && !S.pals.includes(foeOf(st, v)));
   const meetMsg = st => { const n = unmet(st).length; return `Meet ${n} more letter${n > 1 ? 's' : ''} on ${STAGES[st].name}!`; };
-  const weight = c => { const s = S.stats[c]; return 1 + (s ? 4 * s.miss / (s.hit + s.miss + 2) : 0); };   // often-missed letters come back up to 5x as often
+  const weight1 = c => { const s = S.stats[c]; return 1 + (s ? 4 * s.miss / (s.hit + s.miss + 2) : 0); };   // often-missed letters come back up to 5x as often
+  const weight = c => c.length > 1 ? Math.max(...[...c].map(weight1)) : weight1(c);   // a word counts as its most-missed letter
   function pick(set, avoid) {
     const xs = avoid ? set.filter(c => c !== avoid) : set, ws = xs.map(weight);
     let r = Math.random() * ws.reduce((a, b) => a + b, 0);
@@ -265,6 +279,27 @@
     }
     return { letters: out, pool: [...sets[1], ...sets[0]], fresh, review: before };
   }
+  // weighted draw of k items without repeats (refills when the set runs out)
+  function draw(set, k) {
+    const out = []; let left = [...set];
+    while (out.length < k && set.length) { if (!left.length) left = [...set]; const w = pick(left); out.push(w); left = left.filter(x => x !== w); }
+    return out;
+  }
+  const lettersOf = words => [...new Set(words.join(''))];
+  // word lesson n: the newest word group plus review from the groups before (half and half; lesson 1 is all new), ≤ WORD_CAP letters
+  function makeWords(st, lesson = frontier(st)) {
+    const groups = STAGES[st].words, k = Math.min(lesson, groups.length), cur = groups[k - 1].map(w => w[0]), older = groups.slice(0, k - 1).flat().map(w => w[0]);
+    const nNew = older.length ? WORD_LEN / 2 : WORD_LEN;
+    let best = null;
+    for (let t = 0; t < 60; t++) {
+      const fresh = draw(cur, nNew), out = [fresh[0], ...[...fresh.slice(1), ...draw(older, WORD_LEN - nNew)].sort(() => Math.random() - .5)];   // a new word opens the lesson
+      const len = out.join('').length;
+      if (!best || len < best.len) best = { out, len };
+      if (len <= WORD_CAP) break;
+    }
+    const words = best.out;
+    return { letters: words, pool: lettersOf(words), fresh: [], review: [], pics: Object.fromEntries(groups.flat()) };
+  }
   function screen(id) {
     for (const s of ['title', 'play', 'map', 'path', 'book']) $('#' + s).hidden = s !== id;
     $('#end').hidden = true; $('#leave').hidden = true; $('#join').hidden = true;
@@ -290,8 +325,8 @@
     if (lastStage && stage !== lastStage) homeDone = false;   // every stage starts with the home-row moment
     lastStage = S.stage = stage; save();
     if (!visit.t0) visit.t0 = now();
-    const m = makeLetters(stage, n);
-    R = { ...m, stage, lesson: n, active: 0, lastT: 0, i: 0, misses: 0, first: 0, wrong: 0, streak: 0, startT: 0, endT: 0, friendT: [], friendsShown: [], els: [], ready: false, done: false, hf: false, hj: false,
+    const m = WORDY(stage) ? makeWords(stage, n) : makeLetters(stage, n);
+    R = { ...m, ...shape(m.letters), stage, lesson: n, active: 0, lastT: 0, i: 0, misses: 0, first: 0, wrong: 0, streak: 0, startT: 0, endT: 0, friendT: [], friendsShown: [], els: [], ready: false, done: false, hf: false, hj: false,
       friendOrder: Object.keys(FRIENDS).sort(() => Math.random() - .5) };
     screen('play'); setBattle(false);
     $('#friends').innerHTML = ''; $$('#stage .bub, .school').forEach(b => b.remove());
@@ -314,15 +349,28 @@
     $('#hands').classList.remove('force'); handsShown();
     R.ready = true; R.startT = R.lastT = now(); syncBubbles(); showCurrent();   // bubbles rise only now, so the home-row card never hides one
   }
+  // a round is a list of items (letters, or words typed a letter at a time): j is the letter inside the current item
+  function shape(items) {
+    const len = items.length;
+    return { j: 0, clean: true, total: items.join('').length, gold: Math.round(len * GOLD_AT / ROUND_LEN), cameoAt: Math.round(len * CAMEO_AT / ROUND_LEN) };
+  }
+  const friendDue = (i, len) => Math.floor(i * 5 / len) > Math.floor((i - 1) * 5 / len);   // 5 friends a round, one per progress shell (every 4th letter, every 1-2 words)
+  const wantKey = () => R.letters[R.i][R.j];
   function showCurrent() {
-    const ch = R.letters[R.i]; lightFinger(FINGER_OF[ch]);
-    sayLetter(ch);
+    const it = R.letters[R.i]; paintWord(); lightFinger(FINGER_OF[it[0]]);
+    sayLetter(it);
+  }
+  // the current word bubble: typed letters are coloured in, the next letter bounces with a line under it
+  function paintWord() {
+    const b = R && R.els[R.i]; if (!b || !b.classList.contains('word')) return;
+    b.querySelectorAll('.w b').forEach((e, k) => { e.classList.toggle('done', k < R.j); e.classList.toggle('cur', k === R.j); });
+    b.style.setProperty('--c', FINGERS[FINGER_OF[R.letters[R.i][R.j]]].c);
   }
   function mkBubble(i) {
-    const ch = R.letters[i], b = document.createElement('div'), f = FINGERS[FINGER_OF[ch]];
-    const isNew = R.letters.indexOf(ch) === i && !met(ch);   // first time she ever meets this letter
-    b.className = 'bub s3' + (i === GOLD_AT && !R.foe ? ' gold' : ''); b.dataset.i = i; b.style.setProperty('--c', f.c);
-    b.innerHTML = `<span>${ch}</span>${isNew ? '<i>new!</i>' : ''}`;
+    const ch = R.letters[i], b = document.createElement('div'), f = FINGERS[FINGER_OF[ch[0]]], word = ch.length > 1, pic = word && R.pics?.[ch];
+    const isNew = R.letters.indexOf(ch) === i && (word ? !S.words.includes(ch) : !met(ch));   // first time she ever meets this letter or word
+    b.className = 'bub s3' + (word ? ' word' : '') + (pic ? ' pic' : '') + (i === R.gold && !R.foe ? ' gold' : ''); b.dataset.i = i; b.style.setProperty('--c', f.c); b.style.setProperty('--n', ch.length);
+    b.innerHTML = (word ? `${pic ? `<em>${pic}</em>` : ''}<span class="w">${[...ch].map(c => `<b style="--c:${FINGERS[FINGER_OF[c]].c}">${c}</b>`).join('')}</span>` : `<span>${ch}</span>`) + (isNew ? '<i>new!</i>' : '');
     $('#stage').appendChild(b); b.offsetWidth; return b;
   }
   function syncBubbles() {
@@ -346,32 +394,44 @@
       if (R.hf && R.hj) { homeDone = true; SFX.chime(); inkoMood('happy'); begin(); }
       return;
     }
-    const want = R.letters[R.i];
+    const want = wantKey();
     if (k === want) correct(k); else wrong(k, want);
   }
   function stat(ch, field) { (S.stats[ch] = S.stats[ch] || { hit: 0, miss: 0 })[field]++; }
   function correct(k) {
-    const f = FINGER_OF[k], b = R.els[R.i], [x, y] = center(b), col = FINGERS[f].c, fight = !!R.foe, gold = !fight && R.i === GOLD_AT, t = now(), len = R.letters.length;
+    const f = FINGER_OF[k], b = R.els[R.i], item = R.letters[R.i], [x, y] = center(b), col = FINGERS[f].c, fight = !!R.foe, gold = !fight && R.i === R.gold, t = now(), len = R.letters.length;
     stat(k, 'hit');
-    if (R.misses === 0) { R.first++; R.streak++; } else R.streak = 0;
-    R.active += Math.min(t - R.lastT, GAP_CAP); R.lastT = t;   // speed score: the gaps between pops, each capped at 10 s
-    SFX.key(f, true); SFX.pop();
+    if (R.misses === 0) R.first++; else R.clean = false;   // first try counts per letter
+    R.active += Math.min(t - R.lastT, GAP_CAP); R.lastT = t;   // speed score: the gaps between letters, each capped at 10 s
+    if (R.j < item.length - 1) {   // a letter inside a word: it colours in with a small sparkle, and the word keeps every letter typed
+      const lt = b.querySelectorAll('.w b')[R.j], [lx, ly] = center(lt);
+      R.j++; R.misses = 0;
+      SFX.key(f, true); SFX.letter(R.j); burst(lx, ly, col, fight ? 6 : 9); arm(f, 'swing');
+      lt.classList.remove('tick'); void lt.offsetWidth; lt.classList.add('tick');
+      $$('.key.hint').forEach(e => e.classList.remove('hint')); unforceHands();
+      paintWord(); lightFinger(FINGER_OF[wantKey()]);
+      return;
+    }
+    if (R.clean) R.streak++; else R.streak = 0;
+    R.clean = true; R.j = 0;
+    if (item.length > 1 && !S.words.includes(item)) S.words.push(item);   // battles use only words she has typed
+    SFX.key(f, true); SFX.pop(); if (item.length > 1) SFX.word();
     burst(x, y, col, fight ? 14 : 26); arm(f, 'swing'); inkoMood('happy'); if (!fight) kick();
     b.classList.add('pop'); setTimeout(() => b.remove(), 450);
-    if (!fight) float(['Pop!', 'Yay!', 'Pop!', 'Wow!'][R.i % 4], x, y - 30, col);
+    if (!fight) float(item.length > 1 ? item + '!' : ['Pop!', 'Yay!', 'Pop!', 'Wow!'][R.i % 4], x, y - 30, col, item.length > 1 ? 'wd' : '');
     if (gold) goldPop(x, y);
     R.misses = 0; R.i++;
     $$('.key.hint').forEach(e => e.classList.remove('hint')); unforceHands();
-    if (fight) { if (R.i >= len) { R.done = true; R.endT = now(); lightFinger(-1); } shoot(f); if (R.done) return; }   // the blast lands 250 ms later (impact)
+    if (fight) { if (R.i >= len) { R.done = true; R.endT = now(); lightFinger(-1); if (item.length > 1) say(item + '!', true); } shoot(f); if (R.done) return; }   // the blast lands 250 ms later (impact)
     else $('#prog-fill').style.width = (R.i / len * 100) + '%';
     let praise = gold ? 'Golden bubble! ' : '';
     if (R.streak > 0 && R.streak % 3 === 0) { SFX.chime(); const p = ['Super!', 'Great!', 'Amazing!'][(R.streak / 3 - 1) % 3]; if (!gold) praise = p + ' '; float('★ ' + p, x, y - 70, '#fff'); }
-    if (!fight && R.i % FRIEND_EVERY === 0) { const name = friendArrives(); if (R.i < len) praise += `A ${name.toLowerCase()} came to play! `; }
-    if (!fight && R.i === CAMEO_AT && S.pals.length) cameo();
-    if (R.i >= len) return finish();
-    syncBubbles();
-    const next = R.letters[R.i]; lightFinger(FINGER_OF[next]);
-    say(praise + next.toUpperCase() + '.', !!praise);   // praise gets priority, so a fast next tap does not cut off "Super!"
+    if (!fight && friendDue(R.i, len)) { const name = friendArrives(); if (R.i < len) praise += `A ${name.toLowerCase()} came to play! `; }
+    if (!fight && R.i === R.cameoAt && S.pals.length) cameo();
+    if (R.i >= len) { if (item.length > 1) say(item + '!', true); return finish(); }
+    syncBubbles(); paintWord();
+    const next = R.letters[R.i]; lightFinger(FINGER_OF[next[0]]);
+    say((item.length > 1 ? item + '! ' : '') + praise + sayText(next), !!praise || item.length > 1);   // a finished word is said again   // praise gets priority, so a fast next tap does not cut off "Super!"
   }
   const CAMEO_AT = 10;
   function cameo() {
@@ -430,8 +490,8 @@
 
   function finish() {
     R.done = true; R.endT = now();
-    const st = R.stage, n = R.lesson, g = gnum(st, n), acc = R.first / ROUND_LEN, stars = starsFor(acc), secs = Math.max(1, (R.endT - R.startT) / 1000), passed = acc >= .5;
-    const lpm = Math.round(ROUND_LEN * 60 / Math.max(1, R.active / 1000)), was = done(st, n);   // speed never changes stars or unlocks
+    const st = R.stage, n = R.lesson, g = gnum(st, n), acc = R.first / R.total, stars = starsFor(acc), secs = Math.max(1, (R.endT - R.startT) / 1000), passed = acc >= .5;
+    const lpm = Math.round(R.total * 60 / Math.max(1, R.active / 1000)), was = done(st, n);   // speed never changes stars or unlocks
     const owned = new Set(S.stickers), next = STICKERS.find(s => !owned.has(s)) || STICKERS[Math.random() * STICKERS.length | 0];
     const isNew = !owned.has(next);
     S.stickers.push(next);
@@ -462,7 +522,7 @@
     $('#end').hidden = false;
     $('#end-title').textContent = ['', 'You did it!', 'Great job!', 'Amazing!'][stars];
     $('#stars').innerHTML = [0, 1, 2].map(i => `<div class="star${i < stars ? ' lit' : ''}" style="animation-delay:${.25 + i * .3}s">${STAR}</div>`).join('');
-    roll($('#acc-n'), R.first);
+    roll($('#acc-n'), R.first); $('#acc-of').textContent = R.letters[0].length > 1 ? `${R.total} letters right` : `${R.total} popped`;
     roll($('#lpm-n'), res.lpm); roll($('#aim-n'), Math.round(acc * 100));
     $('#newbest').hidden = !res.newBest;
     $('#sticker').outerHTML = stickerEl(sticker).replace('class="sticker', 'id="sticker" class="sticker');
@@ -493,8 +553,9 @@
   function map() {
     screen('map'); SFX.tap();
     $('#nodes').innerHTML = STAGES.slice(1).map((g, i) => {
-      const st = i + 1, open = st <= S.unlocked, all = g.steps.flat(), letters = all.map(c => met(c) ? c : `<i>${c}</i>`).join(' ');
-      const best = Math.floor((S.stars[st] || 0) * all.filter(met).length / all.length);   // stars only count letters she has typed
+      const st = i + 1, open = st <= S.unlocked, all = g.steps.flat(), sample = g.words?.slice(0, 3).map(gr => gr[0][0]);
+      const letters = sample ? sample.map(w => S.words.includes(w) ? w : `<i>${w}</i>`).join(' · ') : all.map(c => met(c) ? c : `<i>${c}</i>`).join(' ');   // word reefs show a word from each of their first groups
+      const best = sample ? S.stars[st] || 0 : Math.floor((S.stars[st] || 0) * all.filter(met).length / all.length);   // letter stars only count letters she has typed
       const prog = open ? `<span class="nprog">${shells(doneCount(st), LESSONS)}</span>` : '';   // one shell per lesson passed
       return `<button class="node${open ? '' : ' locked'}${st === S.stage && open ? ' cur' : ''}${st === reveal ? ' new' : ''}" data-stage="${st}" aria-label="${g.name}${open ? '' : ' (locked)'}">
         <span class="nnum">${open ? st : '🔒'}</span><b>${g.name}</b><span class="nlet">${letters}</span>
@@ -554,10 +615,13 @@
     if (!foe || !lairOpen(foe.stage, foe.at)) return;
     SFX.tap(); if (!visit.t0) visit.t0 = now();
     // only letters she has met, from this reef and the ones before, with the usual miss weighting
-    const pool = STAGES.slice(1, foe.stage + 1).flatMap(g => g.steps.flat()).filter(met), letters = [];
-    if (!pool.length) pool.push(...STEPS[0]);
-    for (let i = 0; i < foe.need; i++) { const avoid = pool.length > 1 && letters.at(-1) === letters.at(-2) ? letters.at(-1) : null; letters.push(pick(pool, avoid)); }
-    R = { letters, pool, fresh: [], review: [], stage: foe.stage, foe: id, i: 0, misses: 0, first: 0, wrong: 0, streak: 0, startT: 0, endT: 0, active: 0, lastT: 0,
+    let pool = STAGES.slice(1, foe.stage + 1).flatMap(g => g.steps.flat()).filter(met), letters = [], pics = {};
+    if (WORDY(foe.stage)) letters = battleWords(foe), pics = Object.fromEntries(STAGES.slice(1, foe.stage + 1).flatMap(g => g.words ? g.words.flat() : []).filter(([, e]) => e)), pool = lettersOf(letters);
+    else {
+      if (!pool.length) pool.push(...STEPS[0]);
+      for (let i = 0; i < foe.need; i++) { const avoid = pool.length > 1 && letters.at(-1) === letters.at(-2) ? letters.at(-1) : null; letters.push(pick(pool, avoid)); }
+    }
+    R = { letters, pool, pics, ...shape(letters), fresh: [], review: [], stage: foe.stage, foe: id, i: 0, misses: 0, first: 0, wrong: 0, streak: 0, startT: 0, endT: 0, active: 0, lastT: 0,
       friendT: [], friendsShown: [], els: [], ready: false, done: false, entering: true, splashed: false, won: false, shots: 0, landed: 0, mood: 'grumpy' };
     screen('play'); setBattle(true);
     $('#friends').innerHTML = ''; $$('#stage .bub, .school').forEach(b => b.remove());
@@ -572,6 +636,19 @@
     setTimeout(() => { if (R === r && r.entering) { const [x, y] = center($('#foe')); burst(x, y + 30, '#bff3ff', 30); } }, 650);
     setTimeout(() => R === r && r.entering && endEntrance(), 2300);
     say(foe.hi, true);
+  }
+  // word battles: only words she has typed in a lesson on this word reef or the one before, 12-24 letters (60-120 s at 12 LPM)
+  function battleWords(foe) {
+    const all = STAGES.slice(1, foe.stage + 1).flatMap(g => g.words ? g.words.flat().map(w => w[0]) : []);
+    let pool = all.filter(w => S.words.includes(w));
+    if (pool.length < 2) pool = STAGES[foe.stage].words[0].map(w => w[0]);   // unlock-all with nothing typed yet: the reef's first group
+    let best = null;
+    for (let t = 0; t < 60; t++) {
+      const out = draw(pool, foe.need), len = out.join('').length, off = len < 12 ? 12 - len : len > 24 ? len - 24 : 0;
+      if (!best || off < best.off) best = { out, off };
+      if (!off) break;
+    }
+    return best.out;
   }
   function endEntrance() {
     R.entering = false; $('#foe-card')?.remove(); $('#dim').classList.remove('on'); $('#foe').classList.remove('enter');
@@ -772,6 +849,14 @@
     if (SHOT === 'cameo' || SHOT === 'cameo-phone') { S.pals = ['clam']; play(10); }
     if (SHOT === 'battle' || SHOT === 'battle-phone') { home(); S.stats.h = { hit: 3, miss: 0 }; S.lessons[1].push(3); battle('crab'); press('f'); for (let k = 0; k < 7; k++) press(R.letters[R.i]); press(R.letters[R.i] === 'q' ? 'p' : 'q'); }
     if (SHOT === 'join') { home(); S.pals = []; battle('urchin'); press('f'); while (!R.done) press(R.letters[R.i]); }
+    // slice 5: word lessons, word battles, the five-reef map
+    const wordsAll = () => { all(); S.unlocked = 5; S.pals = ['dragon']; S.lessons[4] = [3, 3, 3, 2, 2]; S.lessons[5] = [3, 2]; S.words = STAGES.slice(4).flatMap(g => g.words.flat().map(w => w[0])); };
+    if (/^(cvc|sight)(-phone|-ipad)?$/.test(SHOT)) { wordsAll(); homeDone = true; start(SHOT.startsWith('cvc') ? 4 : 5, 3); press(R.letters[0][0]); [...R.letters[0].slice(1)].forEach(c => press(c)); press(R.letters[1][0]); }
+    if (/^map5(-phone|-ipad)?$/.test(SHOT)) { wordsAll(); S.stage = 4; S.stars[4] = 2; reveal = 0; map(); }
+    if (/^path-(cvc|sight)(-phone)?$/.test(SHOT)) { wordsAll(); S.pals.push('lobster'); path(SHOT.includes('cvc') ? 4 : 5); }
+    const wfight = (id, n) => { wordsAll(); S.lessons[4] = S.lessons[5] = [3, 3, 3, 3, 3]; battle(id); press('f'); for (let k = 0; k < n; k++) for (const c of R.letters[R.i]) press(c); press(R.letters[R.i][0]); };
+    for (const id of ['lobster', 'angler', 'lion', 'manta']) if (SHOT === 'battle-' + id || SHOT === 'battle-' + id + '-phone') wfight(id, id === 'lobster' ? 1 : 3);
+    if (/^join-(angler|manta)$/.test(SHOT)) { wfight(SHOT.slice(5), 0); while (!R.done) press(wantKey()); }
     if (SHOT === 'icon') document.body.innerHTML = `<div class="icon-shot">${$('#sea').outerHTML}<div>${inkoSVG()}</div></div>`;
     parts = []; cx.clearRect(0, 0, cv.width, cv.height); localStorage.removeItem(KEY);
     setTimeout(() => { parts = []; cx.clearRect(0, 0, cv.width, cv.height); }, 900);   // blasts land 250 ms later and would freeze as a blob   // a burst of instant presses would freeze as one blob
@@ -780,7 +865,7 @@
   // test hooks for qa.js
   window.G = { FINGERS, FINGER_OF, STEPS, STAGES, STICKERS, ROUND_LEN, FRIEND_EVERY, GOLD_AT, keyEl, load, save, start, title, map, book, press, starsFor, said, say, makeLetters, stickerName,
     S: () => S, setS: s => { S = s; icons(); }, round: () => R, setTime: t => clock = t, parts: () => parts.length, LOW,
-    FOES, PATH, LESSONS, path, lesson: (st, n) => start(st, n), battle, lessonOpen, lairOpen, poolSteps, migrate,
+    FOES, PATH, LESSONS, WORDS, WORD_LEN, makeWords, battleWords, path, lesson: (st, n) => start(st, n), battle, lessonOpen, lairOpen, poolSteps, migrate,
     fight: () => R && R.foe ? { id: R.foe, hits: R.i, need: R.letters.length, meter: 1 - R.i / R.letters.length, mood: $('#foe .foe-svg').classList.contains('happy') ? 'happy' : R.mood, splashed: R.splashed, shots: R.shots, landed: R.landed, entering: R.entering, won: R.won } : null,
     resetHome: () => { homeDone = false; lastStage = 0; visit = { rounds: 0, t0: 0, nudged: 0 }; reveal = 0; }, setSynth: x => synth = x };
   if (QA) { const s = document.createElement('script'); s.src = 'qa.js'; document.body.appendChild(s); }
