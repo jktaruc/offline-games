@@ -159,7 +159,7 @@ body.touch #goals { top: auto; bottom: 150px; }
 
 #goals { cursor: pointer; pointer-events: auto; } #goals .head { color: #6b5a48; } #goals.mini li:not(.head) { display: none; }
 
-.g-routes button.locked { opacity: 0.6; }
+.g-routes button.locked { background-color: #eee6d8; color: #6b5a48; }   /* muted but readable (opacity made the title too faint) */
 .g-thanks { background: #fff3c4; border-radius: 10px; padding: 6px 10px; font-weight: 700; color: #7a5a00; }
 .g-full { background: #e8f1ff; border-radius: 10px; padding: 8px 10px; font-size: 13px; color: #1f3f6e; }
 .g-backup { font-size: 13px; color: #6b5a48; } .filebtn { cursor: pointer; display: inline-block; padding: 4px 10px; border-radius: 8px; background: #eee3cf; font-weight: 700; }

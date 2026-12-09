@@ -380,6 +380,7 @@ window.NPC = api => {
     return v => { if (v !== undefined && v !== lit) { lit = v; for (const l of lamps) l.material = v ? lampOn : lampOff; for (const q of glows) q.visible = v; } return lit; };
   }
   const RIVAL_PAINT = [0x43a047, 0x1e88e5, 0x8e24aa];
+  const RIVAL_SAYINGS = ['BASTA DRIVER SWEET LOVER', 'KATAS NG SAUDI', 'BAYAD MUNA BAGO BABA'];   // their own sayings, so the player's back sign stays theirs
   function resetRivals(n = W.ROUTE && W.ROUTE.noRivals ? 0 : 2) {   // no rivals out in the province (their driving follows the town grid)
     for (const c of rivals) scene.remove(c.mesh);
     rivals.length = 0;
@@ -387,6 +388,7 @@ window.NPC = api => {
       const k = (1 + i * 2) % W.segs.length, sg = W.segs[k], mid = { x: sg.a.x + sg.dx * sg.len / 2, z: sg.a.z + sg.dz * sg.len / 2 };
       const axis = sg.dx ? 'x' : 'z', dir = Math.sign(sg.dx || sg.dz), road = Math.round(((axis === 'x' ? mid.z : mid.x) + W.HALF - ROAD / 2) / W.CELL);
       const mesh = makeJeep(); mesh.userData.body.color.setHex(RIVAL_PAINT[i % RIVAL_PAINT.length]); mesh.userData.setSign(W.ROUTE.sign);
+      mesh.userData.setLetters?.(mesh.userData.letters.side, RIVAL_SAYINGS[i % RIVAL_SAYINGS.length]);
       const c = { type: TYPES[2], len: 7.6, wid: 2.3, v: 0, cruise: 9 + i, mesh, rival: true, seg: k, lastZone: null, dwell: 0 };
       c.brakeL = brakeLamps(mesh);
       placeCar(c, axis, road, dir, axis === 'x' ? mid.x : mid.z); scene.add(mesh); rivals.push(c);

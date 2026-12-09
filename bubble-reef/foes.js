@@ -142,10 +142,12 @@ window.FOES = (() => {
       <g class="fb">
         ${leaf(72, 104, 196, .9)}${leaf(130, 58, -20)}${leaf(134, 106, 10)}${leaf(132, 132, 40, .9)}${leaf(120, 172, 20, .8)}${leaf(70, 128, 160, .8)}
         ${two('M116 146 C142 160 140 186 116 186 C98 186 98 166 112 166', 26, '#ffc34d')}
+        <path d="M128 92 l12 -4 l-4 11 l12 -2 l-6 11 l12 1 l-9 9 l11 4 l-11 6" fill="#ff9f43" ${O} stroke-width="3.5" stroke-linejoin="round"/>
         <ellipse cx="104" cy="124" rx="33" ry="35" fill="url(#g-dragon)" ${O}/>
         <path d="M84 110 Q104 116 124 110 M82 126 Q104 132 126 126 M86 142 Q104 148 122 142" fill="none" stroke="#fff3a8" stroke-width="4" stroke-linecap="round"/>
         ${leaf(90, 28, -112)}${leaf(110, 26, -68)}
         ${two('M68 72 L48 68', 18, '#ffc34d')}<ellipse cx="45" cy="67" rx="6" ry="9" fill="#ffb347" ${O} stroke-width="4"/>
+        <path d="M76 34 L64 6 L88 28 Z M120 30 L134 4 L132 34 Z" fill="#ff9f43" ${O} stroke-width="3.5" stroke-linejoin="round"/>
         <circle cx="100" cy="62" r="38" fill="url(#g-dragon)" ${O}/>
         ${shine(82, 40, 12, 6, -30)}
       </g>

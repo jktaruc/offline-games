@@ -616,7 +616,7 @@
     SFX.splash(kind); setTimeout(() => SFX.giggle(1.5), 350); inkoMood('happy', 900);
     const [x, y] = center($('#foe')); float(word, x - 60, y - 40, c); burst(x - 40, y, c, 20);
     if (kind === 'wave') return;
-    for (let i = 0, n = LOW ? 3 : 9; i < n; i++) {
+    for (let i = 0, n = LOW ? 4 : 12; i < n; i++) {
       const b = document.createElement('i'); b.className = 'bit ' + kind;
       b.style.cssText = `left:${kind === 'rain' ? 4 + i * 92 / n : 62 + (i * 13) % 30}%;--d:${(i * .09).toFixed(2)}s;--dx:${((i * 41) % 60) - 30}px`;
       $('#stage').appendChild(b); setTimeout(() => b.remove(), 1500);
