@@ -197,6 +197,8 @@ h1 span { color: #ffe066; white-space: nowrap; }
 .key.home { outline: 3px dashed var(--s); outline-offset: 2px; }
 .key.nope { animation: nope .35s ease-in-out; }
 @keyframes hint { 0%, 100% { box-shadow: 0 0 0 3px #fff, 0 0 0 7px var(--c), 0 0 16px var(--c); scale: 1.04; } 50% { box-shadow: 0 0 0 3px #fff, 0 0 0 9px var(--c), 0 0 28px var(--c); scale: 1.12; } }
+/* the wide space bar glows without growing over the bottom row */
+.key.space.hint { animation-name: hintsp; } @keyframes hintsp { 0%, 100% { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--c), 0 0 14px var(--c); } 50% { box-shadow: 0 0 0 3px #fff, 0 0 0 8px var(--c), 0 0 24px var(--c); } }
 @keyframes nope { 25% { translate: -4px 0; } 50% { translate: 4px 0; } 75% { translate: -2px 0; } }
 
 /* ---- end of round ---- */
@@ -453,7 +455,7 @@ body.shot *, body.shot *::before { transition: none !important; }
 .bub.sent .w { font-size: min(.56em, calc(5.2em / var(--n))); }
 .bub.sent .w b.sp { width: .42em; }
 .bub.sent .w b.sp.cur::before { content: "␣"; position: absolute; left: 50%; bottom: .05em; translate: -50% 0; font-size: .9em; color: #fff; }
-#play.battle .bub.sent.s0 { left: 50%; top: 22%; width: 60cqw; height: 16cqw; } #play.battle .bub.sent.s1 { left: 14%; top: 42%; width: 24cqw; height: 8cqw; } #play.battle .bub.sent.s2 { left: 12%; top: 54%; width: 16cqw; height: 5.5cqw; }
+#play.battle .bub.sent.s0 { left: 50%; top: 22%; width: 60cqw; height: 16cqw; } #play.battle .bub.sent.s1, #play.battle .bub.sent.s2 { left: 50%; top: 22%; width: 40cqw; height: 11cqw; opacity: 0; }   /* battles have 2-3 sentences: the next one waits hidden behind the current pill (no room beside it), and slides in from there */
 .bub.sent.s0::before { border-radius: 999px; }
 
 /* ---- slice 6: parent view behind a 2-second hold ---- */
@@ -468,12 +470,13 @@ body.shot *, body.shot *::before { transition: none !important; }
 #p-heat .hr { display: flex; gap: 3px; margin: 3px 0; } #p-heat .r1 { padding-left: 4%; } #p-heat .r2 { padding-left: 11%; }
 #p-heat i { font-style: normal; flex: 0 1 34px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 7px; font-weight: 700; background: color-mix(in srgb, #ff5c5c calc(var(--h) * 100%), #eef2f4); border: 2px solid #d5dde2; }
 #p-heat i.worst { border-color: #3b2a4a; box-shadow: 0 0 0 3px #ffd43b; }
-#p-heat p { margin: 4px 0 0; }
+#p-heat p { margin: 4px 0 0; } #p-heat .r3 { padding-left: 24%; } #p-heat i.sp { flex: 0 1 180px; aspect-ratio: auto; height: 30px; font-size: 13px; }
 #p-scores { width: 100%; border-collapse: collapse; font-size: 15px; } #p-scores td { padding: 3px 6px; border-bottom: 1px solid #eee; } #p-scores td:nth-child(2) { color: #ffb400; }
-#p-pals { display: flex; flex-wrap: wrap; gap: 6px; } .ppal { display: flex; flex-direction: column; align-items: center; width: 74px; font-size: 11px; text-align: center; } .ppal .foe-svg { width: 56px; }
+#p-pals { display: flex; flex-wrap: wrap; gap: 6px; } .ppal { margin-top: 10px; display: flex; flex-direction: column; align-items: center; width: 74px; font-size: 11px; text-align: center; } .ppal .foe-svg { width: 56px; }
 .p-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 0 6px; }
 #p-all.on { background: #69db7c; } #p-reset.armed { background: #ff6b6b; color: #fff; }
 #parent #p-close { display: block; margin: 6px auto 0; }
 
 /* home-row card on wide screens: beside Inko (where the bubbles will rise), never over her */
-@container scene (min-aspect-ratio: 5/4) { #homerow { left: 74%; top: 46%; max-width: 50%; padding: 10px 16px 12px; } }
+@container scene (min-aspect-ratio: 5/4) { #homerow { left: 74%; top: max(64px, calc(46% - 70px)); translate: -50% 0; max-width: 50%; padding: 10px 16px 12px; } }   /* top edge kept under the top buttons */
+@container scene (min-aspect-ratio: 5/4) and (max-height: 300px) { #homerow { padding: 6px 12px 8px; } #homerow h2 { font-size: 22px; margin: 0; } #hr-text { display: none; } #homerow .go { margin: 4px 0 0; } }   /* phone landscape: just the keys to press */

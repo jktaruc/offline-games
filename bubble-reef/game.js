@@ -83,6 +83,7 @@
       synth.speak(u);
     } catch {}
   }
+  const showI = it => it.replace(/(^| )i(?= |$)/g, '$1I');   // a lone i reads as "I" wherever a sentence is shown
   const sayText = it => it.length > 1 ? it + '.' : it.toUpperCase() + '.';   // a word is said as a word, a letter by its name
   const sayLetter = ch => say(sayText(ch));
 
@@ -421,7 +422,7 @@
     SFX.key(f, true); SFX.pop(); if (item.length > 1) SFX.word();
     burst(x, y, col, fight ? 14 : 26); arm(f, 'swing'); inkoMood('happy'); if (!fight) kick();
     b.classList.add('pop'); setTimeout(() => b.remove(), 450);
-    if (!fight) float(item.length > 1 ? item + '!' : ['Pop!', 'Yay!', 'Pop!', 'Wow!'][R.i % 4], x, y - 30, col, item.length > 1 ? 'wd' : '');
+    if (!fight) float(item.length > 1 ? showI(item) + '!' : ['Pop!', 'Yay!', 'Pop!', 'Wow!'][R.i % 4], x, y - 30, col, item.length > 1 ? 'wd' : '');
     if (gold) goldPop(x, y);
     R.misses = 0; R.i++;
     $$('.key.hint').forEach(e => e.classList.remove('hint')); unforceHands();
@@ -429,6 +430,7 @@
     else $('#prog-fill').style.width = (R.i / len * 100) + '%';
     let praise = gold ? 'Golden bubble! ' : '';
     if (R.streak > 0 && R.streak % 3 === 0) { SFX.chime(); const p = ['Super!', 'Great!', 'Amazing!'][(R.streak / 3 - 1) % 3]; if (!gold) praise = p + ' '; float('★ ' + p, x, y - 70, '#fff'); }
+    if (!fight) $$('#prog .mk').forEach((m, j) => j < Math.floor(R.i * 5 / len) && m.classList.add('got'));   // short rounds: a shell for every fifth of the round
     if (!fight && friendDue(R.i, len)) { const name = friendArrives(); if (R.i < len) praise += `A ${name.toLowerCase()} came to play! `; }
     if (!fight && R.i === R.cameoAt && S.pals.length) cameo();
     if (R.i >= len) { if (item.length > 1) say(item + '!', true); return finish(); }
@@ -558,7 +560,7 @@
     screen('map'); SFX.tap();
     $('#nodes').innerHTML = STAGES.slice(1).map((g, i) => {
       const st = i + 1, open = st <= S.unlocked, all = g.steps.flat(), sample = g.words?.slice(0, g.sent ? 1 : 3).map(gr => gr[0][0]);
-      const letters = sample ? sample.map(w => S.words.includes(w) ? w : `<i>${w}</i>`).join(' · ') : all.map(c => met(c) ? c : `<i>${c}</i>`).join(' ');   // word reefs show a word from each of their first groups
+      const letters = sample ? sample.map(w => S.words.includes(w) ? showI(w) : `<i>${showI(w)}</i>`).join(' · ') : all.map(c => met(c) ? c : `<i>${c}</i>`).join(' ');   // word reefs show a word from each of their first groups
       const best = sample ? S.stars[st] || 0 : Math.floor((S.stars[st] || 0) * all.filter(met).length / all.length);   // letter stars only count letters she has typed
       const prog = open ? `<span class="nprog">${shells(doneCount(st), LESSONS)}</span>` : '';   // one shell per lesson passed
       return `<button class="node${open ? '' : ' locked'}${st === S.stage && open ? ' cur' : ''}${st === reveal ? ' new' : ''}" data-stage="${st}" aria-label="${g.name}${open ? '' : ' (locked)'}">
@@ -775,6 +777,7 @@
     const rate = c => { const s = S.stats[c]; return s && s.hit + s.miss ? s.miss / (s.hit + s.miss) : 0; };
     const worst = Object.keys(S.stats).filter(c => /^[a-z]$/.test(c) && S.stats[c].miss > 0).sort((a, b) => S.stats[b].miss - S.stats[a].miss || rate(b) - rate(a))[0];
     $('#p-heat').innerHTML = ROWS.map((row, ri) => `<div class="hr r${ri}">${[...row].filter(c => c !== ';').map(c => `<i class="${c === worst ? 'worst' : ''}" data-k="${c}" style="--h:${Math.min(1, rate(c) * 2.5).toFixed(2)}">${c}</i>`).join('')}</div>`).join('')
+      + (S.stats[' '] ? `<div class="hr r3"><i class="sp" data-k=" " style="--h:${Math.min(1, rate(' ') * 2.5).toFixed(2)}">space</i></div>` : '')
       + `<p>${worst ? `Missed most: <b id="p-worst">${worst.toUpperCase()}</b> (${S.stats[worst].miss} times)` : 'No misses yet.'}</p>`;
     $('#p-scores').innerHTML = last.length ? last.slice().reverse().map(r => `<tr><td>${r.lesson ? 'Lesson ' + r.lesson : STAGES[r.stage]?.name || ''}</td><td>${'★'.repeat(r.stars || 1)}</td><td>${pct(r.acc)}%</td><td>${r.lpm ? `${r.lpm} LPM` + (r.stage >= 4 ? ` · ${(r.lpm / 5).toFixed(1)} WPM` : '') : ''}</td></tr>`).join('') : '';
     $('#p-pals').innerHTML = S.pals.length ? S.pals.map(id => `<span class="ppal" title="${FOES[id].name}">${foeArt(id, 'happy')}<b>${FOES[id].name}</b></span>`).join('') : '<span>No monster friends yet.</span>';
