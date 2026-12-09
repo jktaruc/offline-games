@@ -582,7 +582,9 @@
   }
   const fine = (amount, text) => { earn(-amount); toast(text, 'bad'); shake = Math.max(shake, 0.3); if (days) days.noteFine(); };
   const rules = window.TRAFFIC({ scene, W, P, fine, toast, sfx });
-  const npc = window.NPC({ scene, W, P, makeJeep, person: pax.person, rules, pax, toast, sfx });
+  // how far ahead of its centre the jeep needs to stop from its current speed (front bumper + braking distance): traffic never cuts in closer than this
+  const stopReach = () => 3.9 * LEN_K + Math.max(0, P.v) ** 2 / (2 * BRAKE * (days ? days.brakeK() : 1));
+  const npc = window.NPC({ scene, W, P, makeJeep, person: pax.person, rules, pax, toast, sfx, stopReach, glowTex });
 
   // ---------- input ----------
   const KEYMAP = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };

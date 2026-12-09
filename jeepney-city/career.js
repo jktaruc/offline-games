@@ -20,7 +20,7 @@ window.CAREER = api => {
     NIGHT: { START_H: 21, END_H: 29, busy: 0.6, fareK: 1.3 },   // full edition: 9 PM to 5 AM, fewer riders, higher fares
     FLEET_MAX: 5, FLEET_COST: 2500,                             // full edition: each extra jeep costs FLEET_COST × how many you own + 1
   };
-  const FULL = !!window.FULL;
+  let FULL = !!window.FULL;   // let: QA renders the free garage with setFull
   // shift modes: day (5 AM–9 PM), night (full: 9 PM–5 AM) and sandbox (full: no boundary, no diesel, no clock, nothing saved)
   const MODES = [
     { id: 'day', icon: '☀️', get name() { return T('Day shift', 'Pang-araw'); }, get desc() { return T('5 AM to 9 PM', '5 AM hanggang 9 PM'); } },
@@ -329,9 +329,9 @@ window.CAREER = api => {
     const need = tank() - C.fuel, cost = Math.ceil(need * ECON.DIESEL);
     const part = Math.floor(Math.max(0, m) / ECON.DIESEL * 10) / 10;   // not enough money for a full tank: buy what you can
     $('#g-fill').disabled = need < 0.05 || (m < cost && part < 0.1); $('#g-fill').textContent = need < 0.05 ? T('Full', 'Puno') : m >= cost ? `${T('Fill up', 'Magpakarga')} ${peso(cost)}` : part < 0.1 ? T('Not enough money', 'Kulang ang pera') : `${T('Buy', 'Bumili ng')} ${part.toFixed(1)} L ${peso(Math.ceil(part * ECON.DIESEL))}`;
-    $('#g-routes').innerHTML = W.ROUTES.map((R, k) => R.full && !FULL ? `<button disabled class="locked">${R.name}<small>🔒 Full version</small></button>`
+    $('#g-routes').innerHTML = W.ROUTES.map((R, k) => R.full && !FULL ? `<button disabled class="locked">${R.name}<small>${T('🔒 Full version', '🔒 Buong bersyon')}</small></button>`
       : `<button data-route="${k}" class="${C.route === k ? 'sel' : ''}">${R.name}<small>${C.routes[k] ? (C.route === k ? T('✓ driving this', '✓ ito ang pasada mo') : T('tap to drive', 'pindutin para ipasada')) : `${T('franchise', 'prangkisa')} ${peso(R.cost)}`}${R.fareK > 1 ? T(' · fares ×', ' · pamasahe ×') + R.fareK : ''}</small></button>`).join('');
-    $('#g-modes').innerHTML = MODES.map(m => m.full && !FULL ? `<button disabled class="locked">${m.icon} ${m.name}<small>🔒 Full version</small></button>`
+    $('#g-modes').innerHTML = MODES.map(m => m.full && !FULL ? `<button disabled class="locked">${m.icon} ${m.name}<small>${T('🔒 Full version', '🔒 Buong bersyon')}</small></button>`
       : `<button data-mode="${m.id}" class="${C.mode === m.id ? 'sel' : ''}" ${m.id !== 'day' && !C.tut ? 'disabled' : ''}>${m.icon} ${m.name}<small>${m.desc}</small></button>`).join('');
     $('#g-designs-wrap').hidden = !FULL;
     if (FULL) $('#g-designs').innerHTML = DESIGNS.map((d, k) => `<button data-design="${k}" class="${(C.design || 0) === k ? 'sel' : ''}">${d.name}<small>${k ? T('free · tap to use', 'libre · pindutin para gamitin') : T('your paint colour', 'kulay ng pintura mo')}</small></button>`).join('');
@@ -440,6 +440,6 @@ window.CAREER = api => {
     location.reload();
   });
   W.setRoute(C.route); rules.showRoute(C.route); pax.setRoute(); applyLooks(); renderGarage(); light(9);
-  return { saveSlot, loadSlot, readSlots, openSlots, FULL, MODES, DESIGNS, fareK, fleetNet, appeal, S, C, ECON, UPGRADES, update, onEarn, noFuel, startShift, endShift, openGarage, renderGarage, buy, stations, hour, tank, boundary, radio, speak, applyLooks,
+  return { setFull: v => { FULL = v; }, saveSlot, loadSlot, readSlots, openSlots, FULL, MODES, DESIGNS, fareK, fleetNet, appeal, S, C, ECON, UPGRADES, update, onEarn, noFuel, startShift, endShift, openGarage, renderGarage, buy, stations, hour, tank, boundary, radio, speak, applyLooks,
     musicalHorn: () => !!C.owned.horn, tipBonus: () => (C.owned.leds && hour() >= 18 ? 1 : 0) + (days ? days.tipK() : 0), save, setDays: d => { days = d; renderGarage(); } };
 };

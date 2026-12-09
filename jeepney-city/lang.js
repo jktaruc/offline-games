@@ -9,7 +9,7 @@ window.LANG_STATIC = {
   '#h-shift': 'Biyahe', '#h-route': 'Ruta', '#h-signs': 'Pintura ng karatula', '#h-design': 'Disenyo ng jeep', '#h-garahe': 'Garahe', '#h-ach': 'Mga tagumpay',
   '#l-sign-side': 'Gilid', '#l-sign-back': 'Likod', '#g-sign-save': 'Ipinta',
   '#h-diesel-t': 'Krudo',
-  '#g-full': '🔒 <b>Full version</b> ($5 na download sa itch): ang <b>Probinsya</b> expansion (2.7 km na highway sa palayan papunta sa dagat at sa terminal ng barangay, pamasahe ×1.8), Terminal Express na ruta, panggabing biyahe, sandbox, 6 na disenyo ng jeep, hanggang 5 jeep sa fleet, photo mode, 3 save slot at save backup.',
+  '#g-full': '🔒 <b>Buong bersyon</b> ($5 na download sa itch): ang <b>Probinsya</b> expansion (2.7 km na highway sa palayan papunta sa dagat at sa terminal ng barangay, pamasahe ×1.8), Terminal Express na ruta, panggabing biyahe, sandbox, 6 na disenyo ng jeep, hanggang 5 jeep sa fleet, photo mode, 3 save slot at save backup.',
   '#g-backup-t': '💾 Kusang nagse-save sa browser na ito.', '#g-slots': 'Mga save slot',
   '#start': 'Arangkada!', '#g-reset': '🔄 Bagong laro',
   '#keys-help': '<kbd>W</kbd>/<kbd>↑</kbd> gas · <kbd>S</kbd>/<kbd>↓</kbd> preno at atras · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> manibela · <kbd>H</kbd> busina · <kbd>K</kbd> konduktor<br>Sukli: i-click ang barya, o <kbd>1</kbd>–<kbd>5</kbd> tapos <kbd>Enter</kbd>',

@@ -3,7 +3,7 @@
 // (you included) and wait for a clear box at intersections without lights. Pedestrians walk the sidewalks and cross
 // at the zebra crossings of lit intersections while cross traffic has the red.
 window.NPC = api => {
-  const { scene, W, P, makeJeep, person, rules, pax, toast, sfx } = api;
+  const { scene, W, P, makeJeep, person, rules, pax, toast, sfx, stopReach, glowTex } = api;
   let appeal = () => 0;   // career sets this: how attractive your jeepney is (0..5)
   const { N, ROAD, LANE, BLOCK } = W;
   const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0];
@@ -76,6 +76,13 @@ window.NPC = api => {
     return !(f > -10 && f < len && lat < -2);   // the player's jeep in the oncoming lane
   }
   const dirVec = c => (c.axis === 'x' ? { x: c.dir, z: 0 } : { x: 0, z: c.dir });
+  // would car c, in its own lane, sit in front of the player closer than they can stop (or beside them)? Then it must not merge or stop there.
+  const CUT_MARGIN = 3;
+  function cutsIn(c) {
+    const d = dirVec(c), sh = c.shift; c.shift = 0; const p = pos(c); c.shift = sh;
+    const rx = P.x - p.x, rz = P.z - p.z, f = rx * d.x + rz * d.z, lat = rx * -d.z + rz * d.x;
+    return Math.abs(lat) < 3.5 && f > -(c.len / 2 + stopReach() + CUT_MARGIN) && f < c.len / 2 + 6;
+  }
   const heading = c => Math.atan2(dirVec(c).x, dirVec(c).z);
   function spawnCar(type) {
     for (let tries = 0; tries < 50; tries++) {
@@ -159,7 +166,11 @@ window.NPC = api => {
       c.shift = Math.min(1, c.shift + dt * 0.9);
       if (c.shift < 0.8) target = Math.min(target, 3);   // pull out slowly
       else target = Math.max(target, c.cruise * 0.7);       // the parked thing is now in the other lane
-      if ((c.t - c.over.until) * c.dir > 0) c.over = null;
+      // the player close behind (or beside) the gap: stay out, and if they are moving let them by, then merge behind
+      // (a stopped player can't run into us, so then just pull ahead: waiting beside them could gridlock the junction)
+      const close = cutsIn(c);
+      if (close && Math.abs(P.v) > 1) target = Math.min(target, Math.max(0, Math.abs(P.v) - 3));
+      if ((c.t - c.over.until) * c.dir > 0) { if (close) c.over.until = c.t + c.dir; else c.over = null; }
     } else if (c.shift > 0) c.shift = Math.max(0, c.shift - dt * 0.9);
     c.v += Math.max(-12 * dt, Math.min(4 * dt, target - c.v));
     c.v = Math.max(0, c.v);
@@ -173,6 +184,7 @@ window.NPC = api => {
     const q = pos(c); c.mesh.position.set(q.x, 0, q.z);
     let dh = heading(c) - c.mesh.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     c.mesh.rotation.y += dh * Math.min(1, dt * 8);
+    if (c.brakeL) c.brakeL(c.v < 0.3 || target < c.v - 0.2);
   }
 
   // ---------- pedestrians ----------
@@ -334,12 +346,13 @@ window.NPC = api => {
     let zone = null, best = 35;
     for (const z of W.zones) { const a = W.ahead(s, z.s); if (a < best && z !== c.lastZone && pax.S.waiting.some(w => w.zone === z)) { best = a; zone = z; } }
     if (!zone) { c.dwell = 0; return Infinity; }
+    if (c.zoneGo !== zone) { if (cutsIn(c)) { c.lastZone = zone; return Infinity; } c.zoneGo = zone; }   // the player is right behind: stopping now would brake-check them, so skip this stop
     if (best < 2 && c.v < 0.5) {
       c.dwell = (c.dwell || 0) + dt;
       if (c.dwell > 1.2) { steal(zone); c.lastZone = zone; c.dwell = 0; }
       return 0;
     }
-    return Math.max(0, best - 0.5) * 0.9;
+    return Math.sqrt(2 * 3 * Math.max(0, best - 0.5));   // a gentle 3 m/s² stop, brake lights on early
   }
   function steal(zone) {
     const near = Math.hypot(P.x - zone.lane.x, P.z - zone.lane.z);
@@ -354,6 +367,18 @@ window.NPC = api => {
     if (loyal) toast(T(`✨ ${loyal} ${loyal > 1 ? 'people' : 'person'} let the rival go: they're waiting for <b>your</b> jeepney!`, `✨ ${loyal} ang hindi sumakay sa kalaban: <b>ikaw</b> ang hinihintay nila!`), 'good');
     return took;
   }
+  // brake lights for a rival: lamp quads over the taillights plus an additive glow (the same look as the player's jeep)
+  const lampOff = new THREE.MeshBasicMaterial({ color: 0x5a0d08 }), lampOn = new THREE.MeshBasicMaterial({ color: 0xff3020 });
+  const lampGlow = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff2a1a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  function brakeLamps(mesh) {
+    const lamps = [], glows = []; let lit = false;
+    for (const s of [-1, 1]) {
+      const l = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.2), lampOff); l.position.set(s * 0.98, 1.0, -3.5); l.rotation.y = Math.PI; lamps.push(l);
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.9), lampGlow); q.position.set(s * 0.98, 1.0, -3.53); q.rotation.y = Math.PI; q.visible = false; glows.push(q);
+    }
+    mesh.add(...lamps, ...glows);
+    return v => { if (v !== undefined && v !== lit) { lit = v; for (const l of lamps) l.material = v ? lampOn : lampOff; for (const q of glows) q.visible = v; } return lit; };
+  }
   const RIVAL_PAINT = [0x43a047, 0x1e88e5, 0x8e24aa];
   function resetRivals(n = W.ROUTE && W.ROUTE.noRivals ? 0 : 2) {   // no rivals out in the province (their driving follows the town grid)
     for (const c of rivals) scene.remove(c.mesh);
@@ -363,6 +388,7 @@ window.NPC = api => {
       const axis = sg.dx ? 'x' : 'z', dir = Math.sign(sg.dx || sg.dz), road = Math.round(((axis === 'x' ? mid.z : mid.x) + W.HALF - ROAD / 2) / W.CELL);
       const mesh = makeJeep(); mesh.userData.body.color.setHex(RIVAL_PAINT[i % RIVAL_PAINT.length]); mesh.userData.setSign(W.ROUTE.sign);
       const c = { type: TYPES[2], len: 7.6, wid: 2.3, v: 0, cruise: 9 + i, mesh, rival: true, seg: k, lastZone: null, dwell: 0 };
+      c.brakeL = brakeLamps(mesh);
       placeCar(c, axis, road, dir, axis === 'x' ? mid.x : mid.z); scene.add(mesh); rivals.push(c);
     }
   }
@@ -415,5 +441,5 @@ window.NPC = api => {
       old.parent.add(m); old.parent.remove(old); c.mesh = m;
     }
   }
-  return { useProps, life, honkedAt, cars, hw, peds, rivals, resetRivals, steal, stolen, setAppeal: f => { appeal = f; }, update, hitRect, drawMap, setCount, planNext, placeCar, pos, STOP_AT };
+  return { cutsIn, useProps, life, honkedAt, cars, hw, peds, rivals, resetRivals, steal, stolen, setAppeal: f => { appeal = f; }, update, hitRect, drawMap, setCount, planNext, placeCar, pos, STOP_AT };
 };
