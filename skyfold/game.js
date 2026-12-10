@@ -274,7 +274,7 @@
     }
     sun.position.copy(renderPos).add(SUN_OFF); sun.target.position.copy(renderPos);
     fill.position.copy(renderPos).addScaledVector(SUN_OFF, -0.6); fill.target.position.copy(renderPos);
-    W.tick(dt); tickPuffs(dt); tickLines(dt); tickLeaves(dt, renderPos); tickTrails();
+    W.tick(dt); W.push(P.pos.x, P.pos.y, P.pos.z, dt); tickPuffs(dt); tickLines(dt); tickLeaves(dt, renderPos); tickTrails();
     HUD.update(dt, P, F, camera, renderPos, IN.last());
     if (!tl.hidden) $('#tgrab').classList.toggle('act', P.state === 'climb');
     AU.update(dt, { speed: P.vel.length(), glide: P.state === 'glide', height: P.hag > 1e6 ? 40 : P.hag, playing: started && !paused });

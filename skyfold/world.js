@@ -163,6 +163,7 @@ window.WORLD = (() => {
   }
 
   // ---------- rendering ----------
+  const PUSH = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 0, 0)) }, pushT = { t: 0, i: 1 };   // grass pushers: live player + 3 fading footprints
   const WINDT = { value: 0 };   // shared wind clock (grass shader, leaves)
   // distance haze: a smoother curve, warm near and cool far (atmospheric perspective)
   THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
@@ -214,8 +215,8 @@ window.WORLD = (() => {
   // (the whole meadow ripples in travelling gusts, with light and dark waves), tips bend most.
   const botw = (mat) => {
     mat.onBeforeCompile = sh => {
-      sh.uniforms.uT = WINDT;
-      sh.vertexShader = `uniform float uT; varying float vGust;
+      sh.uniforms.uT = WINDT; sh.uniforms.uPush = PUSH;
+      sh.vertexShader = `uniform float uT; uniform vec4 uPush[4]; varying float vGust;
         float gh(vec2 p){ p = fract(p * vec2(0.3183, 0.3678)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
         float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(gh(i), gh(i + vec2(1,0)), f.x), mix(gh(i + vec2(0,1)), gh(i + vec2(1,1)), f.x), f.y); }
@@ -223,12 +224,17 @@ window.WORLD = (() => {
         vGust = 0.0;
         #ifdef USE_INSTANCING
         vec3 ip = vec3(instanceMatrix[3]);
+        float dfade = 1.0 - smoothstep(38.0, 62.0, distance(ip, cameraPosition)); transformed.y *= dfade; transformed.xz *= mix(0.4, 1.0, dfade);
         float hh = max(transformed.y, 0.0), bend = hh * hh * 3.2;
         float g1 = gn(ip.xz * 0.06 + vec2(uT * 0.42, uT * 0.17)), g2 = gn(ip.xz * 0.23 - vec2(uT * 0.9, -uT * 0.35));
         float g = g1 * 0.75 + g2 * 0.25; vGust = g;
         vec2 wd = vec2(0.85, 0.5);
         float fl = sin(uT * 3.1 + ip.x * 1.7 + ip.z * 1.3) * 0.15;
         vec2 off = wd * (g - 0.35) * 0.55 * bend + vec2(fl * 0.3, -fl * 0.2) * bend;
+        for (int j = 0; j < 4; j++) {   // blades lean away from the player and flatten, then spring back as the footprint fades
+          vec2 dd = ip.xz - uPush[j].xz; float dl = length(dd), f = (1.0 - smoothstep(0.2, 1.7, dl)) * uPush[j].w;
+          off += dd / max(dl, 0.05) * f * 0.55 * hh * 2.2; transformed.y *= 1.0 - 0.45 * f;
+        }
         transformed.x += off.x; transformed.z += off.y; transformed.y -= length(off) * 0.35 * hh;
         #endif`);
       sh.fragmentShader = 'varying float vGust;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
@@ -437,7 +443,7 @@ window.WORLD = (() => {
     });
     // wind-swaying grass tufts (three blades each) and flowers with stems
     // one tuft = 5 curved tapered blades (3 height segments; 2 in lite), colour darker/earthier at the root, bright at the tip
-    const cB = col3(0x3a7d44), cT = col3(0xcdea6e), SEGS = lite ? 2 : 3, NB = lite ? 3 : 5;
+    const cB = col3(0x3a7d44), cT = col3(0xcdea6e), SEGS = lite ? 2 : 3, NB = lite ? 3 : 4;
     const bp = [], bn = [], bc = [];
     for (let b = 0; b < NB; b++) {
       const ang = b / NB * Math.PI * 2 + 0.6, ca = Math.cos(ang), sa = Math.sin(ang), r0 = 0.05 + (b % 2) * 0.04, hgt = 0.34 + (b % 3) * 0.08, wid = 0.034, lean = 0.1 + (b % 2) * 0.07;
@@ -455,7 +461,9 @@ window.WORLD = (() => {
     }
     const tuftG = new THREE.BufferGeometry();
     tuftG.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); tuftG.setAttribute('normal', new THREE.Float32BufferAttribute(bn, 3)); tuftG.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
-    const N = lite ? 500 : Math.round(6500 * (dens || 1)), tufts = new THREE.InstancedMesh(tuftG, botw(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })), N);
+    // dense continuous meadow: ~4x more tufts, split into 6 map chunks so off-screen ground is frustum-culled
+    const N = lite ? 1600 : Math.round(26000 * (dens || 1)), grassMat = botw(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }));
+    const CX = 3, CZ = 2, chunks = Array.from({ length: CX * CZ }, () => ({ m: [], c: [] }));
     const FCOL = [0xffffff, 0xffd84d, 0xff9fc8, 0xb9a8ff], FPER = lite ? 20 : Math.round(90 * (dens || 1)), flows = FCOL.map(c => {
       const head = [new THREE.IcosahedronGeometry(0.075, 0), mat4(0, 0.26, 0, 0, 0, 0, 1, 0.55, 1), () => col3(c)], eye = [new THREE.IcosahedronGeometry(0.035, 0), mat4(0, 0.285, 0), () => col3(0xffe58a)];
       const stem = [new THREE.CylinderGeometry(0.01, 0.014, 0.26, 4), mat4(0, 0.13, 0), () => col3(0x4f9c4a)];
@@ -463,20 +471,25 @@ window.WORLD = (() => {
     });
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3(), fn = [0, 0, 0, 0];
     let n = 0; const tcol = new THREE.Color();
-    for (let k = 0; k < 60000 && (n < N || fn.some(c => c < FPER)); k++) {
+    for (let k = 0; k < 500000 && (n < N || fn.some(c => c < FPER)); k++) {
       const x = -62 + rnd() * 210, z = -62 + rnd() * 124, s = sample(x, z, true);
       if (s.h <= NONE || s.ny < 0.9 || islandF(x, z).f > 0.88) continue;
       const clump = Math.sin(x * 0.13) * Math.cos(z * 0.11) + Math.sin(x * 0.05 - z * 0.07);
-      if (n < N && clump > -0.3) {
+      if (n < N && (clump > -1.1 || rnd() < 0.35)) {
         e.set((rnd() - 0.5) * 0.3, rnd() * 3, (rnd() - 0.5) * 0.3); q.setFromEuler(e); const k2 = 0.7 + rnd() * 0.8; sc.set(k2, k2 * (0.8 + rnd() * 0.7), k2);
-        tufts.setMatrixAt(n, mtx.compose(p.set(x, s.h - 0.03, z), q, sc)); tufts.setColorAt(n++, tcol.setHSL(0.27 + rnd() * 0.07 - Math.max(0, clump) * 0.02, 0.4 + rnd() * 0.25, 0.78 + rnd() * 0.2));
+        const ch = chunks[Math.min(CX - 1, Math.floor((x + 62) / 70)) * CZ + Math.min(CZ - 1, Math.floor((z + 62) / 62.1))]; ch.m.push(mtx.compose(p.set(x, s.h - 0.03, z), q, sc).clone()); n++; ch.c.push(tcol.setHSL(0.27 + rnd() * 0.07 - Math.max(0, clump) * 0.02, 0.4 + rnd() * 0.25, 0.78 + rnd() * 0.2).clone());
       } else if (clump > 0.4) {
         const fi = Math.floor(rnd() * 4); if (fn[fi] >= FPER) continue;
         e.set(0, rnd() * 3, 0); q.setFromEuler(e); const k3 = 0.8 + rnd() * 0.6;
         flows[fi].setMatrixAt(fn[fi]++, mtx.compose(p.set(x, s.h - 0.02, z), q, sc.set(k3, k3, k3)));
       }
     }
-    tufts.count = n; scene.add(tufts); flows.forEach((f, i) => { f.count = fn[i]; scene.add(f); });
+    for (const ch of chunks) {
+      if (!ch.m.length) continue;
+      const im = new THREE.InstancedMesh(tuftG, grassMat, ch.m.length); ch.m.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, ch.c[i]); });
+      im.computeBoundingSphere(); im.boundingSphere.radius += 3; scene.add(im);
+    }
+    flows.forEach((f, i) => { f.count = fn[i]; scene.add(f); });
     // cloud sea: a deep violet base, two soft translucent sheets above it, then floating cloud banks
     const baseT = cloudTex(false); baseT.repeat.set(10, 10);
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshBasicMaterial({ map: baseT, color: 0xa9aedc, fog: true }));
@@ -508,6 +521,11 @@ window.WORLD = (() => {
     vis.puffs.instanceMatrix.needsUpdate = true;
   }
 
+  function push(x, y, z, dt) {   // call every frame with the player's position
+    const P = PUSH.value; P[0].set(x, y, z, 1); pushT.t += dt;
+    for (let i = 1; i < 4; i++) P[i].w = Math.max(0, P[i].w - dt * 0.9);
+    if (pushT.t > 0.28) { pushT.t = 0; P[pushT.i].set(x, y, z, 0.85); pushT.i = pushT.i % 3 + 1; }
+  }
   function tick(dt) {
     vis.t += dt; WINDT.value = vis.t;
     if (vis.sea) { vis.sea.material.map.offset.x += dt * 0.0012; vis.sea.material.map.offset.y += dt * 0.0006; }
@@ -533,5 +551,5 @@ window.WORLD = (() => {
   })();
 
   return { CELL, NONE, WALK, CLOUD_Y, FALL_Y, ISLANDS, TOWER, MESA, SPIRE, HILL, SPAWN, SUMMITS, mesaEdge, cols, trees, rocks,
-    hAt, sample, query, dist, groundAt, islandF, H, build, tick, toon, paint, softTex, outline, WINDT, vis };
+    hAt, sample, query, dist, groundAt, islandF, H, build, tick, push, toon, paint, softTex, outline, WINDT, vis };
 })();
