@@ -66,7 +66,7 @@ window.MONSTERS = (() => {
     m.px = m.x; m.py = m.y; m.pz = m.z;
     m.poise = Math.max(0, (m.poise || 0) - 12 * dt); m.t -= dt; m.cd -= dt; m.flash = Math.max(0, m.flash - dt * 5); m.dmgT -= dt;
     const dx = P.pos.x - m.x, dz = P.pos.z - m.z, dist = Math.hypot(dx, dz), dy = P.pos.y - m.y, homeD = Math.hypot(m.x - m.home.x, m.z - m.home.z);
-    const see = !P.dead && !C.S.off && dist < d.sight && Math.abs(dy) < (d.fly ? 14 : 4) && (d.fly || P.state !== 'glide');
+    const see = !P.dead && !C.S.off && C.wantsFight(m) && dist < d.sight && Math.abs(dy) < (d.fly ? 14 : 4) && (d.fly || P.state !== 'glide');
     return { dx, dz, dist, dy, homeD, see };
   }
   const faceTo = (m, x, z, rate, dt) => C.faceTo(m, x, z, rate, dt);
@@ -247,7 +247,7 @@ window.MONSTERS = (() => {
   D.scampit = {
     res: { slash: 1.25, wind: 1, impact: 1.3 }, flat: 0, id: 'scampit', name: 'Scampit', lv: 4, hp: 80, atk: 10, r: 0.42, sight: 11, wander: 1.6, chase: 5.2, exp: 14, jexp: 11, respawn: 22, leash: 26, poise: 30,
     def: 0, glints: [3, 8], drops: [['fur', 0.55], ['fang', 0.15], ['red', 0.1], ['reedbow', 0.015], ['leafquiver', 0.012], ['c_scampit', 0.003]],
-    zones: [{ cx: 28, cz: -24, R: 11, n: 4, pack: true }],
+    zones: [{ cx: 10, cz: -45, R: 11, n: 4, pack: true }], packAggro: true,   // hit one and the whole pack comes
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
       const skin = T(0x4fc3b5), belly = T(0xfff0c8), dark = T(0x2f8f86), tip = T(0xffb347);
@@ -315,9 +315,9 @@ window.MONSTERS = (() => {
   // Cragback: a slow stone-shelled beetle. Armored, slams the ground in a ring (jump or dodge it), then is dazed.
   // =====================================================================================================
   D.cragback = {
-    res: { slash: 0.5, wind: 0.7, impact: 1.8 }, flat: 4, id: 'cragback', name: 'Cragback', lv: 8, hp: 720, atk: 30, r: 1.05, sight: 7, wander: 0.6, chase: 1.0, exp: 95, jexp: 65, respawn: 60, leash: 24, poise: 1e9,
+    res: { slash: 0.5, wind: 0.7, impact: 1.8 }, flat: 4, id: 'cragback', name: 'Cragback', lv: 8, hp: 720, atk: 30, r: 1.05, sight: 7, wander: 0.6, chase: 1.0, exp: 95, jexp: 65, respawn: 60, leash: 24, poise: 1e9, rank: 'mini', aggro: 'territory', terr: 10,
     def: 18, glints: [30, 60], drops: [['stone', 0.6], ['cragshell', 0.2], ['red', 0.25], ['blue', 0.15], ['shellvest', 0.03], ['sapstaff', 0.015], ['cragplate', 0.012], ['cragshield', 0.008], ['cloudboots', 0.006], ['sunorb', 0.005], ['c_cragback', 0.0025]],
-    zones: [{ cx: 10, cz: -45, R: 11, n: 2 }],
+    zones: [{ cx: 38, cz: 25, R: 6, n: 1 }],   // a mini-boss: one, far from Grumblethorn (80 m+), the start and town
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
       const rock = T(0x9a93a8), rock2 = T(0x7b7490), skin = T(0xd9b98a), moss = T(0x6cc15a), gem = T(0x8fe8ff);
@@ -465,7 +465,7 @@ window.MONSTERS = (() => {
   // and a spin when angry (below half health). Daze after a pound is the window to hit it.
   // =====================================================================================================
   D.grumblethorn = {
-    res: { slash: 0.8, wind: 0.9, impact: 1.25 }, flat: 3, id: 'grumblethorn', name: 'Grumblethorn', lv: 12, hp: 2600, atk: 32, r: 1.7, sight: 15, wander: 0.8, chase: 2.4, exp: 520, jexp: 340, respawn: 180, leash: 42, poise: 420, boss: true,
+    res: { slash: 0.8, wind: 0.9, impact: 1.25 }, flat: 3, id: 'grumblethorn', name: 'Grumblethorn', lv: 12, hp: 2600, atk: 32, r: 1.7, sight: 15, wander: 0.8, chase: 2.4, exp: 520, jexp: 340, respawn: 180, leash: 42, poise: 420, boss: true, rank: 'mini', aggro: 'territory', terr: 12,
     def: 20, glints: [200, 320], drops: [['thornheart', 1], ['bark', 0.6], ['red', 0.8], ['blue', 0.6], ['thornblade', 0.12], ['gustrod', 0.1], ['galebow', 0.1], ['thorncrown', 0.12], ['starcape', 0.08], ['thornpendant', 0.1], ['c_grumblethorn', 0.06]],
     zones: [{ cx: -47, cz: -3, R: 7, n: 1 }],
     build(m) {

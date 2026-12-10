@@ -168,7 +168,7 @@ window.COMBAT = (() => {
     scene = sc; lite = isLite;
     const TYPES = ['mossbun', 'mossbun', 'puffcap', 'mossbun', 'puffcap', 'mossbun', 'mossbun', 'puffcap', 'pebblit', 'pebblit'];   // mobs[0] is always a Mossbun
     spawnPoints().forEach((p, i) => { const m = buildMob(i, MOBS[TYPES[i] || 'mossbun']); m.home = p; resetMob(m, p.x, p.z); mobs.push(m); });
-    MONSTERS.init({ scene, lite, mobs, MOBS, S, emit, faceTo, moveMob, steer, hitPlayer, reset: resetMob });   // species 2-6 (monsters.js)
+    MONSTERS.init({ scene, lite, mobs, MOBS, S, emit, faceTo, moveMob, steer, wantsFight: m => wantsFight(m), hitPlayer, reset: resetMob });   // species 2-6 (monsters.js)
   }
 
   // an extra monster (the job trial's waves): reuses a dead one of the same type from pool, never respawns on its own
@@ -207,6 +207,19 @@ window.COMBAT = (() => {
       if (e < r + o.T.r + 0.1 && e > 1e-3 && Math.hypot(m.x - o.x, m.z - o.z) > e) return { nx: ex / e, nz: ez / e };
     }
     return null;
+  }
+  // ---------- aggro (John): most monsters are passive and only fight back once hit (a hit pack wakes its pack mates).
+  // Per species: rank '' | 'mini' | 'boss'; aggro 'passive' (default) | 'territory' (a mini-boss: only within terr m of its home) | 'sight' (a boss in its arena).
+  const aggroOf = T => T.aggro || (T.rank === 'boss' ? 'sight' : T.rank === 'mini' ? 'territory' : 'passive');
+  function wantsFight(m) {
+    if (m.aggro || m.trial) return true;
+    const a = aggroOf(m.T);
+    return a === 'sight' || (a === 'territory' && Math.hypot(P.pos.x - m.home.x, P.pos.z - m.home.z) < (m.T.terr || 12));
+  }
+  function provoke(m) {
+    const wake = o => { if (o.aggro || !o.alive) return; o.aggro = true; if (o.st === 'idle' || o.st === 'wander' || o.st === 'return') { o.st = 'notice'; o.t = 0.35 + Math.random() * 0.2; emit('mobNotice', { m: o }); } };
+    wake(m);
+    if (m.pack && m.T.packAggro) for (const o of mobs) if (o !== m && o.pack === m.pack && o.T === m.T && Math.hypot(o.x - m.x, o.z - m.z) < 18) wake(o);
   }
   function steer(m, yaw, speed, dt) {
     if (m.T.fly || speed <= 0) return moveMob(m, Math.sin(yaw) * speed * dt, Math.cos(yaw) * speed * dt);
@@ -249,7 +262,7 @@ window.COMBAT = (() => {
     if (m.T.step) return m.T.step(m, dt);   // species in monsters.js
     m.poise = Math.max(0, (m.poise || 0) - 12 * dt); m.t -= dt; m.cd -= dt; m.flash = Math.max(0, m.flash - dt * 5); m.dmgT -= dt;
     const dx = P.pos.x - m.x, dz = P.pos.z - m.z, dist = Math.hypot(dx, dz), dy = P.pos.y - m.y, homeD = Math.hypot(m.x - m.home.x, m.z - m.home.z);
-    const canSee = !P.dead && !S.off && dist < T.sight && Math.abs(dy) < 4 && P.state !== 'glide';
+    const canSee = !P.dead && !S.off && wantsFight(m) && dist < T.sight && Math.abs(dy) < 4 && P.state !== 'glide';
     let speed = 0;
     if (!(T.extra && T.extra(m, dt, { dx, dz, dist, dy, homeD }))) switch (m.st) {
       case 'idle': if (m.t <= 0) { const a = Math.random() * 6.28, d = rnd(1.5, 5); m.wx = m.home.x + Math.cos(a) * d; m.wz = m.home.z + Math.sin(a) * d; m.st = 'wander'; m.t = 4; } break;
@@ -302,7 +315,7 @@ window.COMBAT = (() => {
     emit('hurt', { m, dmg, x: P.pos.x, y: P.pos.y + 1, z: P.pos.z });
     if (S.hp <= 0) faint(); else if (!JOBS.noFlinch()) PL.hurt(dx / l, dz / l, kb);
   }
-  const WEAK_T = 3;
+  const WEAK_T = 3, REGEN = { sit: 0.02, stand: 0.01 };   // share of max HP/SP per minute
   function faint() { standUp(); P.dead = true; PL.knockDown(99); S.deadT = 0; S.faints++; S.lock = null; S.buf = null; emit('faint'); }
 
   // ---------- player actions ----------
@@ -368,7 +381,7 @@ window.COMBAT = (() => {
     const dmg = Math.max(1, Math.round(S.atk * sk.dmg * mul * f * rnd(0.9, 1.1) * (crit ? 1.5 : 1)) - (magic ? 0 : m.T.flat || 0));   // flat armor comes off last
     m.hp -= dmg; m.flash = 1; m.dmgT = 4; m.squash = 0.7; m.sqv = 0;
     const kb = sk.kb * (m.armor ? 0.25 : 1); m.kx = nx * kb; m.kz = nz * kb;
-    if (!m.aggro) { m.aggro = true; }
+    if (!m.aggro) provoke(m);
     m.poise += dmg + sk.kb * 3;   // light hits chip; a heavy hit or a run of hits staggers (wind-ups have armor)
     if (!m.armor && m.hp > 0 && m.poise >= m.T.poise) { m.st = 'stagger'; m.t = 0.35; m.poise = 0; }
     if (m.hp > 0) JOBS.onHit(m, sk);   // stun and other on-hit effects
@@ -463,9 +476,10 @@ window.COMBAT = (() => {
     MONSTERS.tick(dt);
     S.calm += dt; S.weak = Math.max(0, S.weak - dt); LOOT.L.potCd = Math.max(0, LOOT.L.potCd - dt);
     if (!P.dead) {   // slow passive regen that grows with stats and gear; sitting multiplies it; Weakened halves it
-      const b = S.b || LOOT.bonus(), k = (S.sit ? 4 : 1) * (S.weak > 0 ? 0.5 : 1);
-      S.sp = Math.min(S.maxSp, S.sp + (0.6 + S.lv * 0.06 + b.spRegen) * k * dt);
-      if (S.calm > 4 || S.sit) S.hp = Math.min(S.maxHp, S.hp + (S.maxHp * 0.01 + b.hpRegen) * k * dt);
+      // John: slow on purpose. Base rate per minute: sitting 2 % of max HP and SP, standing (out of combat) 1 %. Gear, card and stat regen add on top (per second).
+      const b = S.b || LOOT.bonus(), wk = S.weak > 0 ? 0.5 : 1, pct = (S.sit ? REGEN.sit : REGEN.stand) / 60;
+      S.sp = Math.min(S.maxSp, S.sp + (S.maxSp * pct + b.spRegen) * wk * dt);   // SP trickles even in a fight
+      if (S.calm > 4 || S.sit) S.hp = Math.min(S.maxHp, S.hp + (S.maxHp * pct + b.hpRegen) * wk * dt);
     }
     if (P.dead) {
       S.deadT += dt; P.fade = Math.min(1, Math.max(0, (S.deadT - 1.4) / 0.5));
@@ -524,5 +538,5 @@ window.COMBAT = (() => {
     }
   }
 
-  return { ATK_BASE, ATK_MIN, atkInterval, SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, faceTo, moveMob, steer, WEAK_T, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
+  return { ATK_BASE, ATK_MIN, atkInterval, SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, faceTo, moveMob, steer, wantsFight, provoke, aggroOf, WEAK_T, REGEN, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
 })();
