@@ -210,6 +210,32 @@ window.WORLD = (() => {
     };
     mat.customProgramCacheKey = () => 'sway' + key; return mat;
   };
+  // BotW-style grass: tapered curved blades, root-to-tip gradient, wind from a scrolling noise field
+  // (the whole meadow ripples in travelling gusts, with light and dark waves), tips bend most.
+  const botw = (mat) => {
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uT = WINDT;
+      sh.vertexShader = `uniform float uT; varying float vGust;
+        float gh(vec2 p){ p = fract(p * vec2(0.3183, 0.3678)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
+        float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(gh(i), gh(i + vec2(1,0)), f.x), mix(gh(i + vec2(0,1)), gh(i + vec2(1,1)), f.x), f.y); }
+        ` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vGust = 0.0;
+        #ifdef USE_INSTANCING
+        vec3 ip = vec3(instanceMatrix[3]);
+        float hh = max(transformed.y, 0.0), bend = hh * hh * 3.2;
+        float g1 = gn(ip.xz * 0.06 + vec2(uT * 0.42, uT * 0.17)), g2 = gn(ip.xz * 0.23 - vec2(uT * 0.9, -uT * 0.35));
+        float g = g1 * 0.75 + g2 * 0.25; vGust = g;
+        vec2 wd = vec2(0.85, 0.5);
+        float fl = sin(uT * 3.1 + ip.x * 1.7 + ip.z * 1.3) * 0.15;
+        vec2 off = wd * (g - 0.35) * 0.55 * bend + vec2(fl * 0.3, -fl * 0.2) * bend;
+        transformed.x += off.x; transformed.z += off.y; transformed.y -= length(off) * 0.35 * hh;
+        #endif`);
+      sh.fragmentShader = 'varying float vGust;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb *= 0.88 + vGust * 0.34; diffuseColor.rgb += vec3(0.05, 0.07, 0.0) * smoothstep(0.55, 0.85, vGust);`);
+    };
+    mat.customProgramCacheKey = () => 'sway-botw'; return mat;
+  };
   const col3 = (h) => new THREE.Color(h);
   const GRASS = [col3(0x86c95a), col3(0xa6d968), col3(0x6fb957)], ROCK = col3(0xc9ae92), ROCK2 = col3(0x9a7f74), EARTH = col3(0x8b6a55), MOSS = col3(0x7fb85c);
   const vis = { flag: null, clouds: [], layers: [], roots: [], sea: null, t: 0 };
@@ -410,9 +436,26 @@ window.WORLD = (() => {
       m.castShadow = !lite; m.receiveShadow = true; scene.add(m);
     });
     // wind-swaying grass tufts (three blades each) and flowers with stems
-    const bladeC = grad(col3(0x3f8c4a), col3(0xd6f080), 0, 0.38);
-    const tuftG = bake([0, 2.1, 4.2].map((a, i) => [new THREE.ConeGeometry(0.055, 0.38, 3, 1), mat4(Math.cos(a) * 0.05, 0.19, Math.sin(a) * 0.05, Math.sin(a) * (0.18 + i * 0.05), 0, -Math.cos(a) * (0.18 + i * 0.05)), (x, y) => bladeC(y)]));
-    const N = lite ? 500 : Math.round(6500 * (dens || 1)), tufts = new THREE.InstancedMesh(tuftG, sway(toon(0xffffff, { vertexColors: true }), 2.2, 'g'), N);
+    // one tuft = 5 curved tapered blades (3 height segments; 2 in lite), colour darker/earthier at the root, bright at the tip
+    const cB = col3(0x3a7d44), cT = col3(0xcdea6e), SEGS = lite ? 2 : 3, NB = lite ? 3 : 5;
+    const bp = [], bn = [], bc = [];
+    for (let b = 0; b < NB; b++) {
+      const ang = b / NB * Math.PI * 2 + 0.6, ca = Math.cos(ang), sa = Math.sin(ang), r0 = 0.05 + (b % 2) * 0.04, hgt = 0.34 + (b % 3) * 0.08, wid = 0.034, lean = 0.1 + (b % 2) * 0.07;
+      const rowv = [];
+      for (let k = 0; k <= SEGS; k++) {
+        const t = k / SEGS, w = wid * (1 - t * t * 0.97) * (k === SEGS ? 0.02 : 1), d = r0 + lean * t * t * hgt * 3, y = hgt * t;
+        const cx = ca * d, cz = sa * d, px = -sa * w, pz = ca * w, c = new THREE.Color().copy(cB).lerp(cT, Math.pow(t, 0.8));
+        rowv.push([[cx - px, y, cz - pz], [cx + px, y, cz + pz], c]);
+      }
+      const nx = sa, nz = -ca;
+      for (let k = 0; k < SEGS; k++) {
+        const [l0, r0v, c0] = rowv[k], [l1, r1, c1] = rowv[k + 1];
+        for (const [v, c] of [[l0, c0], [r0v, c0], [l1, c1], [r0v, c0], [r1, c1], [l1, c1]]) { bp.push(...v); bn.push(nx * 0.5, 0.85, nz * 0.5); bc.push(c.r, c.g, c.b); }
+      }
+    }
+    const tuftG = new THREE.BufferGeometry();
+    tuftG.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); tuftG.setAttribute('normal', new THREE.Float32BufferAttribute(bn, 3)); tuftG.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
+    const N = lite ? 500 : Math.round(6500 * (dens || 1)), tufts = new THREE.InstancedMesh(tuftG, botw(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })), N);
     const FCOL = [0xffffff, 0xffd84d, 0xff9fc8, 0xb9a8ff], FPER = lite ? 20 : Math.round(90 * (dens || 1)), flows = FCOL.map(c => {
       const head = [new THREE.IcosahedronGeometry(0.075, 0), mat4(0, 0.26, 0, 0, 0, 0, 1, 0.55, 1), () => col3(c)], eye = [new THREE.IcosahedronGeometry(0.035, 0), mat4(0, 0.285, 0), () => col3(0xffe58a)];
       const stem = [new THREE.CylinderGeometry(0.01, 0.014, 0.26, 4), mat4(0, 0.13, 0), () => col3(0x4f9c4a)];
@@ -426,7 +469,7 @@ window.WORLD = (() => {
       const clump = Math.sin(x * 0.13) * Math.cos(z * 0.11) + Math.sin(x * 0.05 - z * 0.07);
       if (n < N && clump > -0.3) {
         e.set((rnd() - 0.5) * 0.3, rnd() * 3, (rnd() - 0.5) * 0.3); q.setFromEuler(e); const k2 = 0.7 + rnd() * 0.8; sc.set(k2, k2 * (0.8 + rnd() * 0.7), k2);
-        tufts.setMatrixAt(n, mtx.compose(p.set(x, s.h - 0.03, z), q, sc)); tufts.setColorAt(n++, tcol.setHSL(0.27 + rnd() * 0.07 - Math.max(0, clump) * 0.02, 0.55 + rnd() * 0.2, 0.62 + rnd() * 0.25));
+        tufts.setMatrixAt(n, mtx.compose(p.set(x, s.h - 0.03, z), q, sc)); tufts.setColorAt(n++, tcol.setHSL(0.27 + rnd() * 0.07 - Math.max(0, clump) * 0.02, 0.4 + rnd() * 0.25, 0.78 + rnd() * 0.2));
       } else if (clump > 0.4) {
         const fi = Math.floor(rnd() * 4); if (fn[fi] >= FPER) continue;
         e.set(0, rnd() * 3, 0); q.setFromEuler(e); const k3 = 0.8 + rnd() * 0.6;
