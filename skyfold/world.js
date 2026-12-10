@@ -287,7 +287,8 @@ window.WORLD = (() => {
     const flag = new THREE.Mesh(fg, toon(0xf08a3c, { side: THREE.DoubleSide })); flag.position.set(T.x + 0.1, T.top + 3.55, T.z); scene.add(flag);
     vis.flag = flag; vis.flagBase = Float32Array.from(fg.attributes.position.array);
     // trees: soft, domed canopies lit from above, with painterly noise
-    const trunkG = new THREE.CylinderGeometry(0.28, 0.4, 3.4, 7); trunkG.translate(0, 1.7, 0);
+    const trunkG = new THREE.LatheGeometry([[0.66, 0], [0.5, 0.3], [0.36, 0.9], [0.31, 1.9], [0.27, 2.9], [0.22, 3.9]].map(([x, y]) => new THREE.Vector2(x, y)), 9);   // flared roots, tapering trunk
+    const branchG = new THREE.CylinderGeometry(0.07, 0.15, 1, 6); branchG.translate(0, 0.5, 0);
     // canopy blob: a dark inner core plus a shell of small pointed leaf cards. Card normals follow the sphere (soft painted shading),
     // colour is darker inside / low, lighter and yellower at the top, with random variation per card.
     const leafG = (() => {
@@ -326,9 +327,15 @@ window.WORLD = (() => {
     for (const t of trees) {
       const g = new THREE.Group(); g.position.set(t.x, t.y - 0.2, t.z); g.scale.setScalar(t.s); g.rotation.y = t.x * 1.7; g.userData.ph = t.x * 0.7 + t.z;
       const tr = new THREE.Mesh(trunkG, trunkM); tr.castShadow = !lite; g.add(tr);
-      for (const [px, py, pz, s] of [[0, 3.8, 0, 1.9], [0.8, 3.3, 0.4, 1.3], [-0.7, 3.4, -0.5, 1.35], [0.1, 4.9, -0.1, 1.2]]) {
-        const l = new THREE.Mesh(leafG, leafM[(Math.abs(px * 10) | 0) % 3]); l.position.set(px, py, pz); l.scale.setScalar(s); l.castShadow = !lite; g.add(l);
-      }
+      // a real tree: trunk, 5 branches reaching out to separate leaf clumps, and a crown clump on top
+      const nc = 5, off = (t.x * 3.1 + t.z) % 6.28, up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), cq2 = new THREE.Quaternion();
+      const clumps = [[0, 5.5, 0, 1.25]];
+      for (let i = 0; i < nc; i++) { const a = off + i / nc * Math.PI * 2, r = 1.55 + ((i * 7 + 3) % 5) * 0.12; clumps.push([Math.cos(a) * r, 4.2 + ((i * 5) % 4) * 0.28, Math.sin(a) * r, 1.0 + ((i * 3) % 4) * 0.08]); }
+      clumps.forEach(([px, py, pz, s2], i) => {
+        const l = new THREE.Mesh(leafG, leafM[i % 3]); l.position.set(px, py, pz); l.scale.set(s2 * 1.15, s2 * 0.85, s2 * 1.15); l.rotation.y = i * 1.3; l.castShadow = !lite; g.add(l);
+        if (i > 0) { const sy = 3.0 + (i % 3) * 0.3; dir.set(px * 0.85, py - 0.6 - sy, pz * 0.85); const len = dir.length(); cq2.setFromUnitVectors(up, dir.normalize());
+          const br = new THREE.Mesh(branchG, trunkM); br.position.set(0, sy, 0); br.quaternion.copy(cq2); br.scale.set(1, len, 1); br.castShadow = !lite; g.add(br); }
+      });
       scene.add(g); vis.trees = (vis.trees || []).concat(g);
     }
     // rocks: faceted, mossy on top, lighter on the sun side
