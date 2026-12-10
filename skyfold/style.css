@@ -318,3 +318,27 @@ body.insafe #ts1, body.insafe #ts2, body.insafe #ts3, body.insafe #ts4, body.ins
 /* job gear */
 .bgear.no { opacity: .45; } .srow.no { opacity: .5; } .srow.mine { box-shadow: inset 0 0 0 2px #ffd45a; border-radius: 12px; } .bjob { color: #b0533c; font-weight: 800; }
 #cine .ctitle small { display: block; margin-top: 10px; font: 800 20px/1.5 var(--round); color: #e9e4ef; letter-spacing: 0; text-shadow: none; }
+/* Quest / Shop / Leave choice at a shopkeeper with a quest */
+#tpick .panel { width: min(360px, 92vw); display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; }
+#tpick h2 { margin: 0; } #tpick h2 small { display: block; font-size: 13px; font-weight: 700; opacity: .7; }
+#tpick .tag { margin: 0 0 4px; }
+#tpick button { min-height: 48px; font-size: 17px; font-weight: 800; }
+#tpick button small { display: block; font-size: 12px; font-weight: 700; opacity: .8; }
+#tpick button[data-k=s] { background: var(--m-pri); color: var(--m-bg); border: 0; border-radius: 14px; }
+/* minimap (map.js): top-right; the quest tracker moves below it */
+#minimap { position: fixed; top: calc(12px + var(--st)); right: calc(14px + var(--sr)); width: 150px; height: 150px; border-radius: 50%; z-index: 4; cursor: pointer; pointer-events: auto; box-shadow: 0 4px 14px #0b1f2466; }
+#qtrack { top: calc(172px + var(--st)); }
+body.touch #minimap { width: 76px; height: 76px; top: calc(12px + var(--st)); }
+body.touch #qtrack { top: calc(96px + var(--st)); max-width: 210px; }
+#fullmap .panel { width: min(1000px, 96vw); max-height: 94vh; padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; position: relative; }
+#fullmap h2 { margin: 0; }
+#fullmap .bx { position: absolute; top: 10px; right: 10px; }
+#fullmap .mwrap { width: 100%; height: min(58vh, 560px); display: flex; align-items: center; justify-content: center; }
+#fullmap canvas { border-radius: 14px; }
+#fullmap .mtravel { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+#fullmap .mtravel button { min-height: 44px; padding: 0 16px; font-weight: 800; }
+#fullmap .mtravel button:not(.primary) { background: var(--m-pri); color: var(--m-bg); border: 0; border-radius: 14px; }
+#fullmap .mkey { margin: 0; font: 700 13px var(--round); color: var(--m-mut); text-align: center; }
+#fullmap .mkey i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin: 0 4px 0 12px; vertical-align: -1px; border: 2px solid #0b1f24; }
+.k-me { background: #fff; } .k-way { background: #8fe6ff; transform: rotate(45deg); border-radius: 2px !important; } .k-wind { background: #2ec4b6; } .k-shop { background: #ffd166; } .k-q { background: #ffc94d; }
+@media (max-height: 500px) { #fullmap .mwrap { height: 52vh; } #fullmap h2 { font-size: 18px; } }

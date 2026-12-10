@@ -190,8 +190,35 @@ window.QUESTS = (() => {
   }
 
   // talking: a quest step with this NPC, then a quest they offer; returns true when a talk box took over
+  // where the active quests point, for the map (map.js): a person to talk to, a relic, a boss or the shrine
+  function targets() {
+    const out = [], npc = id => window.TOWN && TOWN.T.npcs.find(p => p.id === id);
+    for (const id of ORDER) {
+      const s = step(id); if (!s) continue;
+      let at = null;
+      if (s.t === 'talk') at = npc(s.npc);
+      else if (s.t === 'relic' || s.t === 'boss') at = s.at === 'drop' ? Q.q[id].rel : typeof s.at === 'function' ? s.at() : s.at;
+      else if (s.t === 'kill') at = CB.mobs.find(m => m.alive && (m.T.base || m.T).id === s.mob);
+      else if (s.t === 'cond' && typeof s.hint === 'string' && /shrine/i.test(s.hint)) at = JOBS.SHR;
+      if (at) out.push({ x: at.x, z: at.z, ch: s.t === 'talk' ? '?' : '!', main: !!QD[id].main });
+    }
+    for (const id of ORDER) if (QD[id].giver && avail(id)) { const p = npc(QD[id].giver); if (p) out.push({ x: p.x, z: p.z, ch: '!', main: !!QD[id].main }); }
+    return out;
+  }
+  // which quest this person has for you right now (a step to hand in or a new offer), or null
+  function business(p) {
+    for (const id of ORDER) { const s = step(id); if (s && s.t === 'talk' && s.npc === p.id) return QD[id].title; }
+    for (const id of ORDER) if (QD[id].giver === p.id && avail(id)) return QD[id].title;
+    return null;
+  }
   function talk(p, shop) {
     if (QA || !built) return false;
+    // a shopkeeper with quest business asks first: Quest, Shop or Leave (John, 2026-12-10)
+    const biz = business(p);
+    if (biz && p.shop && shop && window.TOWN && TOWN.pick) { TOWN.pick(p, biz, () => questTalk(p, null)); return true; }
+    return questTalk(p, shop);
+  }
+  function questTalk(p, shop) {
     const after = () => { if (p.shop && shop) shop(); };
     for (const id of ORDER) {
       const s = step(id); if (!s || s.t !== 'talk' || s.npc !== p.id) continue;
@@ -577,5 +604,5 @@ window.QUESTS = (() => {
     built = true;
   }
 
-  return { CHAPTER, Q, QD, ORDER, SCENES, init, tick, ev, talk, chat, animate, cam, input, busy, play, talkBox, begin, save: saveState, load, logHTML, on, done, start, advance, spawnBoss, relics: R.list, get gb() { return gb; } };
+  return { targets, CHAPTER, Q, QD, ORDER, SCENES, init, tick, ev, talk, chat, animate, cam, input, busy, play, talkBox, begin, save: saveState, load, logHTML, on, done, start, advance, spawnBoss, relics: R.list, get gb() { return gb; } };
 })();

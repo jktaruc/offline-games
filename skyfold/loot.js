@@ -178,8 +178,25 @@ window.LOOT = (() => {
     if (!p) { if (picks.length >= 40) p = picks[0]; else { p = { s: new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })) }; scene.add(p.s); picks.push(p); } }
     const a = Math.random() * 6.28, sp = 1.5 + Math.random() * 1.5;
     Object.assign(p, { on: true, id, n, x, y: y + 0.4, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 5 + Math.random() * 2, t: 0, fly: false });
-    p.s.material.map = iconTex(id); p.s.material.needsUpdate = true; p.s.visible = true; p.s.scale.setScalar(id === 'glints' ? 0.38 : 0.5);
+    p.s.material.map = iconTex(id); p.s.material.needsUpdate = true; p.s.visible = true;
+    // easy to spot (John, 2026-12-10): a glow by rarity behind every drop, a light beam over gear and cards, a pop of sparkles
+    const it = ITEMS[id] || {}, k = it.kind, gi = k === 'gear' && window.GEAR && GEAR.DEF ? GEAR.DEF[id] : null, tier = (gi && gi.tier) || it.tier || 0;
+    const col = id === 'glints' ? '#ffd166' : k === 'card' ? '#c38bff' : k === 'gear' ? (window.GEAR ? GEAR.TIERS[tier].col : '#c9d2dc') : '#ffffff';
+    p.big = k === 'gear' || k === 'card'; p.col = col; p.landed = false;
+    p.s.scale.setScalar(id === 'glints' ? 0.42 : p.big ? 0.66 : 0.56);
+    if (!p.glow) {
+      if (!soft) soft = W.softTex('rgba(255,255,255,0.95)', 'rgba(255,255,255,0)');
+      p.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(p.glow);
+      p.beam = new THREE.Mesh(BEAM_G, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); scene.add(p.beam);
+      p.s.renderOrder = 2;
+    }
+    p.glow.material.color.set(col); p.glow.material.opacity = id === 'glints' ? 0.55 : p.big ? 0.95 : 0.7; p.glow.visible = true;
+    p.beam.material.color.set(col); p.beam.visible = p.big; p.beam.scale.set(1, 1, 1);
+    if (window.FX) FX.burst(x, y + 0.6, z, p.big ? 18 : 6, { col: new THREE.Color(col), sp: 3, size: 0.14, life: 0.5, up: 2 });
   }
+  let soft = null;
+  const BEAM_G = (() => { const g = new THREE.CylinderGeometry(0.09, 0.16, 5, 8, 1, true); g.translate(0, 2.5, 0); return g; })();
+  const hide = p => { p.on = false; p.s.visible = false; if (p.glow) { p.glow.visible = false; p.beam.visible = false; } };
   // returns the pickups collected this step
   function stepPicks(dt, px, py, pz, alive) {
     const got = [];
@@ -187,17 +204,32 @@ window.LOOT = (() => {
       if (!p.on) continue; p.t += dt;
       const dx = px - p.x, dy = py + 0.8 - p.y, dz = pz - p.z, d = Math.hypot(dx, dy, dz);
       if (alive && p.t > 0.5 && d < 3.5) p.fly = true;
-      if (p.fly) { const k = Math.min(1, dt * (8 + p.t * 6)); p.x += dx * k; p.y += dy * k; p.z += dz * k; if (d < 0.35) { p.on = false; p.s.visible = false; got.push(p); } }
+      if (p.fly) { const k = Math.min(1, dt * (8 + p.t * 6)); p.x += dx * k; p.y += dy * k; p.z += dz * k; if (d < 0.35) { hide(p); got.push(p); } }
       else {
         p.vy -= 18 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
         const g = W.groundAt(p.x, p.z, p.y + 0.5); const gy = g.y > W.NONE ? g.y + 0.25 : -1e9;
-        if (p.y < gy) { p.y = gy; p.vy = Math.abs(p.vy) > 2 ? -p.vy * 0.4 : 0; p.vx *= 0.5; p.vz *= 0.5; }
-        if (p.y < W.CLOUD_Y || p.t > 90) { p.on = false; p.s.visible = false; }
+        if (p.y < gy) {
+          p.y = gy; p.vy = Math.abs(p.vy) > 2 ? -p.vy * 0.4 : 0; p.vx *= 0.5; p.vz *= 0.5;
+          // first touch of the ground: a ring, and a chime for gear and cards
+          if (!p.landed) { p.landed = true; if (window.FX) FX.wave(p.x, gy - 0.2, p.z, p.big ? 1.4 : 0.8, new THREE.Color(p.col).getHex(), 0.4); if (p.big && window.AUDIO) AUDIO.play('dropRare'); }
+        }
+        if (p.y < W.CLOUD_Y || p.t > 90) hide(p);
       }
     }
     return got;
   }
-  function renderPicks(t) { for (const p of picks) if (p.on) p.s.position.set(p.x, p.y + (p.fly || p.vy ? 0 : Math.sin(t * 3 + p.x) * 0.08), p.z); }
+  function renderPicks(t) {
+    for (const p of picks) {
+      if (!p.on) continue;
+      const bob = p.fly || p.vy ? 0 : Math.sin(t * 3 + p.x) * 0.12 + 0.12;
+      p.s.position.set(p.x, p.y + bob, p.z); p.s.material.rotation = Math.sin(t * 2.2 + p.z) * 0.35;   // a gentle sway
+      if (p.glow) {
+        const pulse = 1 + Math.sin(t * 4 + p.x) * 0.12;
+        p.glow.position.set(p.x, p.y + bob, p.z); p.glow.scale.setScalar((p.big ? 1.7 : p.id === 'glints' ? 0.9 : 1.2) * pulse);
+        if (p.big) { p.beam.position.set(p.x, p.y - 0.2, p.z); p.beam.material.opacity = 0.32 + Math.sin(t * 3 + p.z) * 0.1; p.beam.rotation.y = t; }
+      }
+    }
+  }
 
   return { ITEMS, SLOTS, SLOTNAME, STATS, PTS_PER_LV, L, fresh, bonus, add, count, take, equip, slotCard, refine, eqKey, eqIds, raise, points, spent, eqItem, save, load, init, drop, stepPicks, renderPicks, picks, iconTex };
 })();

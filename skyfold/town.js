@@ -236,13 +236,14 @@ window.TOWN = (() => {
     let best = null, bd = 1e9;
     for (const p of T.npcs) { const d = Math.hypot(P.pos.x - p.x, P.pos.z - p.z); if (d < (p.reach || 2.3) && Math.abs(P.pos.y - p.y) < 2 && d < bd) { bd = d; best = p; } }
     // near monsters, Attack stays Attack
-    if (best && !T.safe && CB.mobs.some(m => m.alive && Math.hypot(m.x - P.pos.x, m.z - P.pos.z) < 7)) best = null;
+    if (best && !best.travel && !T.safe && CB.mobs.some(m => m.alive && Math.hypot(m.x - P.pos.x, m.z - P.pos.z) < 7)) best = null;
     T.near = best; HUD.H.talk = best ? `Talk to ${best.name}` : '';
     const ta = document.getElementById('tatk'); if (ta) { const want = best ? 'Talk' : 'Attack'; if (ta.dataset.lbl !== want) { ta.dataset.lbl = want; ta.textContent = want; } }
     if (best && (inp.attack || inp.talk) && P.state === 'ground') { inp.attack = inp.talk = false; S.buf = null; talk(best); }
   }
   function talk(p) {
     AUDIO.play('talk');
+    if (p.travel && window.MAP) { MAP.open(p.travel); return; }   // a Windstone (map.js)
     if (p.id === 'waystone') { S.hp = S.maxHp; S.sp = S.maxSp; CB.emit('potion', { id: 'red', n: 0, hp: true, x: P.pos.x, y: P.pos.y + 1.2, z: P.pos.z }); }
     if (p.g) p.hop = 0.3;
     if (window.QUESTS && QUESTS.talk(p, () => openShop(p))) return;   // quest talk first (a talk box), then the shop
@@ -259,7 +260,22 @@ window.TOWN = (() => {
     T.open = p; T.tab = (TABS[p.shop] || [''])[0]; T.sel = null; T.msg = (window.QUESTS && QUESTS.chat(p.id)) || line(p.id);
     el().hidden = false; draw(); T.hooks.open();
   }
-  function closeShop() { if (!T.open) return; T.open = null; el().hidden = true; T.hooks.close(); }
+  function closeShop() { if (T.pickP) return closePick(); if (!T.open) return; T.open = null; el().hidden = true; T.hooks.close(); }
+  // Quest / Shop / Leave for a shopkeeper who also has a quest for you (quests.js asks)
+  function pick(p, title, onQuest) {
+    let d = document.getElementById('tpick');
+    if (!d) { d = document.createElement('div'); d.id = 'tpick'; d.className = 'screen'; d.hidden = true; d.innerHTML = '<div class="panel"></div>'; document.body.appendChild(d); }
+    T.pickP = p;
+    const role = p.role ? `<small>${p.role}</small>` : '';
+    d.firstChild.innerHTML = `<h2>${p.name}${role}</h2><p class="tag">What do you want?</p>
+      <button class="primary" data-k="q">Quest<small>${title}</small></button><button data-k="s">Shop</button><button class="ghostbtn" data-k="x" data-do="close">Leave</button>`;
+    d.firstChild.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; closePick(); AUDIO.play('click');
+      if (k === 'q') onQuest(); else if (k === 's') openShop(p);
+    };
+    d.hidden = false; T.hooks.open();
+  }
+  function closePick() { const d = document.getElementById('tpick'); if (d) d.hidden = true; if (T.pickP) { T.pickP = null; T.hooks.close(); } }
   function removeGear(gi) {
     LT.L.gear.splice(gi, 1);
     for (const sl in LT.L.eq) { const v = LT.L.eq[sl]; if (v === gi) LT.L.eq[sl] = null; else if (v !== null && v !== undefined && v > gi) LT.L.eq[sl] = v - 1; }
@@ -387,9 +403,10 @@ window.TOWN = (() => {
       const { tone, nz, chime } = AUDIO.fx;
       AUDIO.add('buy', () => { chime([1319, 1760], { gap: 0.06, dur: 0.3, gain: 0.05 }); nz({ type: 'highpass', f: 5000, q: 0.5, gain: 0.04, dur: 0.12 }); });
       AUDIO.add('talk', () => { tone({ type: 'triangle', f: 660, f2: 880, dur: 0.06, gain: 0.04, bus: 'ui' }); tone({ type: 'triangle', t: 0.07, f: 990, dur: 0.05, gain: 0.03, bus: 'ui' }); });
+      AUDIO.add('dropRare', () => { chime([1047, 1319, 1568], { gap: 0.05, dur: 0.5, gain: 0.045 }); });
       AUDIO.add('warp', () => { nz({ f: 300, f2: 3000, q: 2, gain: 0.12, a: 0.1, dur: 0.7 }); chime([523, 784, 1047, 1568], { gap: 0.08, dur: 0.8, gain: 0.06 }); });
     }
     build(); T.built = true;
   }
-  return { T, C, WARP_COST, init, pre, animate, warpHome, openShop, closeShop, isOpen: () => !!T.open, price, sellGear, refineMat, removeGear, act, draw, get bridge() { return bridge; }, safe: () => T.safe };
+  return { T, C, WARP_COST, init, pre, animate, warpHome, openShop, closeShop, pick, isOpen: () => !!T.open || !!T.pickP, price, sellGear, refineMat, removeGear, act, draw, get bridge() { return bridge; }, safe: () => T.safe };
 })();

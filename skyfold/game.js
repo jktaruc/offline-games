@@ -86,7 +86,7 @@
   }
   W.build(scene, lite, QL.dens); LOOK.init(scene, lite);
   const novice = PL.build(lite); scene.add(novice);
-  FX.init(scene, lite); FX.setQuality(QL.name); FX.cam = CAM; CB.init(scene, lite); JOBS.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() }); LOOT.init(scene); TOWN.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() });
+  FX.init(scene, lite); CB.init(scene, lite); JOBS.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() }); LOOT.init(scene); TOWN.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() }); MAP.init(scene, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() });
   QUESTS.init(scene, lite, { save: () => saveOpts(), resume: () => { last = performance.now(); acc = 0; if (!touchOn()) IN.lock(canvas); syncTouch(); } }); CB.derive(false); HUD.initCombat(CB);
   let rt = null, postScene = null, postCam = null, postU = null;
   if (post) {
@@ -256,20 +256,18 @@
       case 'page': HUD.say(e.page ? 'Novice skills' : `${JOBS.job().name} skills`); AU.play('page'); break;
       case 'stun': HUD.num(e.m.x, e.m.y + 1.6, e.m.z, 'Stunned!', 'crit'); AU.play('stun'); break;
       case 'mark': HUD.num(e.m.x, e.m.y + 1.6, e.m.z, 'Marked!', 'rare'); break;
-      case 'cast': if (!(sk.fire === 'proj' && sk.proj.kind !== 'ember')) AU.play(sk.snd || 'cast', { id: sk.id }); FX.burst(P.pos.x, P.pos.y + 0.9, P.pos.z, 16, { col: new THREE.Color(sk.col), sp: 3, size: 0.18, life: 0.5, up: 1 }); CAM.pulse(2); FX.cast(sk, P.pos); break;
+      case 'cast': if (!(sk.fire === 'proj' && sk.proj.kind !== 'ember')) AU.play(sk.snd || 'cast', { id: sk.id }); FX.burst(P.pos.x, P.pos.y + 0.9, P.pos.z, 16, { col: new THREE.Color(sk.col), sp: 3, size: 0.18, life: 0.5, up: 1 }); CAM.pulse(2); break;
       case 'strike':
         if (sk.fx === 'slam') { FX.wave(P.pos.x, P.pos.y, P.pos.z, sk.range * 1.3, 0xffd98a, 0.5); FX.wave(P.pos.x, P.pos.y, P.pos.z, sk.range * 0.8, 0xffffff, 0.3); dustRing(22, 0.7, 5, P.groundKind); CAM.kick(sk.shake, 2.5); AU.play('slam'); hitStop = Math.max(hitStop, 0.05); }
         else if (sk.fx === 'spin') FX.wave(P.pos.x, P.pos.y, P.pos.z, sk.range, 0xc8ffb0, 0.3);
-        FX.strike(sk, { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw }, e);
         break;
       case 'hit': {
         const k = e.kill ? 1.8 : 1;
-        hitStop = Math.max(hitStop, sk.stop * k * (e.crit ? 1.3 : 1) + FX.extraStop(sk)); FX.kick(sk.shake * (e.crit ? 1.5 : 1) * (e.kill ? 1.3 : 1) * (FX.isBig(sk) ? 1.4 : 1));
+        hitStop = Math.max(hitStop, sk.stop * k * (e.crit ? 1.3 : 1)); CAM.kick(sk.shake * (e.crit ? 1.5 : 1) * (e.kill ? 1.3 : 1));
         const dx = e.x - P.pos.x, dz = e.z - P.pos.z, l = Math.hypot(dx, dz) || 1; fxv.set(dx / l, 0.3, dz / l);
         FX.flash(e.x, e.y, e.z, e.crit || e.mod === 'weak' ? 2.6 : 1.8, e.mod === 'weak' ? ORANGE : e.mod === 'resist' ? STEEL : e.crit ? X.gold : X.white);
         FX.burst(e.x, e.y, e.z, e.mod === 'resist' ? 6 : e.crit || e.mod === 'weak' ? 22 : 14, { dir: fxv, sp: 9, sp0: 3, size: 0.13, life: 0.3, col: e.mod === 'weak' ? ORANGE : e.mod === 'resist' ? STEEL : e.crit ? X.gold : X.spark });
         FX.burst(e.x, e.y, e.z, 8, { add: false, sp: 3, size: 0.16, life: 0.7, grav: 9, up: 2, col: X.moss });
-        FX.hit(sk, e, fxv);
         LOOK.hit(e.x - dx / l * 0.35, e.y + 0.1, e.z - dz / l * 0.35, e.mod === 'weak' ? 0xffa24a : e.mod === 'resist' ? 0xb8c4d8 : e.crit ? 0xffd84a : 0xfff4d8, e.crit || e.kill);   // impact star on the near side
         if (e.crit) { FX.burst(e.x, e.y + 0.3, e.z, 18, { sp: 7, size: 0.18, life: 0.4, col: new THREE.Color(0xffe23a) }); FX.wave(e.x, e.y, e.z, 1.4, 0xffe23a, 0.25); }
         HUD.num(e.x, e.y + 0.9, e.z, e.crit && !e.mod ? `${e.dmg}!` : e.mod === 'weak' ? `${e.dmg} Weak!` : e.mod === 'resist' ? `${e.dmg} Resist` : String(e.dmg), e.mod || (e.crit ? 'crit' : ''));
@@ -363,12 +361,11 @@
     sun.position.copy(renderPos).add(SUN_OFF); sun.target.position.copy(renderPos);
     fill.position.copy(renderPos).addScaledVector(SUN_OFF, -0.6); fill.target.position.copy(renderPos);
     W.tick(dt); W.push(P.pos.x, P.pos.y, P.pos.z, dt); W.lodGrass(camera.position.x, camera.position.y, camera.position.z); tickPuffs(dt); tickLines(dt); tickLeaves(dt, renderPos); tickTrails();
-    CB.animate(dt, renderT += dt, alpha); JOBS.animate(dt, renderT); TOWN.animate(dt, renderT, camera); QUESTS.animate(dt, renderT); LOOT.renderPicks(renderT);
+    CB.animate(dt, renderT += dt, alpha); JOBS.animate(dt, renderT); TOWN.animate(dt, renderT, camera); MAP.animate(dt, renderT); QUESTS.animate(dt, renderT); LOOT.renderPicks(renderT);
     const A = P.act, ska = A && A.sk, lastH = ska ? ska.hits.reduce((a, h) => Math.max(a, h === 'land' ? (A.landed >= 0 ? A.landed : 9) : h), 0) : 0;
     PL.rig.sBase.getWorldPosition(fxb); PL.rig.sTip.getWorldPosition(fxv);
     FX.trail(fxb, fxv, P.state === 'act' && !ska.noTrail && A.t >= ska.wind - 0.03 && A.t <= lastH + 0.07, ska ? ska.col : undefined);
     if (P.state === 'act' && ska.fx === 'gale' && A.t > ska.lunge[0] && A.t < ska.lunge[1]) FX.burst(renderPos.x, renderPos.y + 0.8, renderPos.z, 2, { sp: 1.5, size: 0.25, life: 0.35, col: FX.COL.gale });
-    if (P.state === 'act' && !ska.noTrail && A.t >= ska.wind - 0.03 && A.t <= lastH + 0.07) FX.tip(fxv, ska);
     FX.tick(dt, camera); LOOK.tick(dt);
     HUD.update(dt, P, F, camera, renderPos, IN.last());
     HUD.combat(dt, CB, camera, IN.last());
@@ -482,7 +479,7 @@
   addEventListener('mousemove', e => { if (dragging && !IN.locked && started && !paused) CAM.look(-e.movementX * 0.0035 * opts.sens, e.movementY * 0.0035 * opts.sens * (opts.invertY ? -1 : 1)); });
   IN.onPause = () => pause();
   // O toggles fullscreen; F talks now (John: a key near WASD)
-  IN.onAny = code => { if (code === 'KeyM') setMute(!opts.mute); if (code === 'KeyO' && !paused && started) toggleFull(); };
+  IN.onAny = code => { if (code === 'KeyN') setMute(!opts.mute); if (code === 'KeyM' && started) { if (MAP.isOpen()) MAP.close(); else if (!paused && !QUESTS.busy()) MAP.open(); } if (code === 'KeyO' && !paused && started) toggleFull(); };
   function setMute(m) { opts.mute = m; saveOpts(opts); AU.setMuted(m); $('#mute').innerHTML = m ? '&#128263;' : '&#128266;'; $('#o-mute').checked = m; }
   $('#mute').onclick = () => { AU.init(); setMute(!opts.mute); };
   function syncOpts() {
@@ -490,7 +487,7 @@
     $('#o-inv').checked = opts.invertY; $('#o-q').value = opts.q; $('#o-qnow').textContent = `Now: ${LOOK.NAMES[QL.name]}`; $('#o-mute').checked = opts.mute;
     $('#p-keys').innerHTML = IN.last() === 'touch' ? 'Left thumb move &middot; drag the right side to look &middot; Attack, skill, Jump (glides in the air), Dodge (lets go on a wall), Lock, Auto (walks in and keeps attacking) and Sprint buttons' : IN.last() === 'pad'
       ? 'Left stick move &middot; right stick camera &middot; A jump / glide &middot; X attack / talk &middot; Y / RB / LB / LT skills &middot; L3 swap skill set &middot; B dodge or drop &middot; R3 lock on &middot; Back auto attack &middot; RT sprint &middot; Start pause'
-      : '<kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump / glide &middot; left click or <kbd>J</kbd> attack &middot; <kbd>1</kbd>-<kbd>4</kbd> skills &middot; <kbd>E</kbd> swap skill set &middot; <kbd>5</kbd> <kbd>6</kbd> potions &middot; right click or <kbd>C</kbd> dodge / drop &middot; <kbd>Tab</kbd> lock on &middot; <kbd>R</kbd> auto attack &middot; <kbd>F</kbd> talk &middot; <kbd>O</kbd> fullscreen &middot; <kbd>M</kbd> mute';
+      : '<kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump / glide &middot; left click or <kbd>J</kbd> attack &middot; <kbd>1</kbd>-<kbd>4</kbd> skills &middot; <kbd>E</kbd> swap skill set &middot; <kbd>5</kbd> <kbd>6</kbd> potions &middot; right click or <kbd>C</kbd> dodge / drop &middot; <kbd>Tab</kbd> lock on &middot; <kbd>R</kbd> auto attack &middot; <kbd>F</kbd> talk &middot; <kbd>O</kbd> fullscreen &middot; <kbd>M</kbd> map &middot; <kbd>N</kbd> mute';
   }
   for (const [id, k] of [['#o-sens', 'sens'], ['#o-stick', 'stick'], ['#o-dist', 'camDist']]) $(id).oninput = e => { opts = clean({ ...opts, [k]: +e.target.value }); if (k === 'camDist') CAM.want = opts.camDist; saveOpts(opts); };
   $('#o-inv').onchange = e => { opts.invertY = e.target.checked; saveOpts(opts); AU.play('click'); };
@@ -509,6 +506,7 @@
     if (cine) { const sk = IN.takePause(); IN.takeBag(); QUESTS.input(dt, IN.read(), sk); IN.consume(); }
     if (TOWN.isOpen()) { if (IN.takeBag() | IN.takePause()) TOWN.closeShop(); }   // a shop closes on Esc / bag
     if (JOBS.isOpen()) { IN.takeBag(); IN.takePause(); }   // the job screen handles its own keys
+    if (MAP.isOpen()) { IN.takeBag(); if (IN.takePause()) MAP.close(); }   // the full map: Esc closes it
     if (SAVES.isOpen()) { IN.takeBag(); if (IN.takePause()) SAVES.close(); }   // the save backup screen: Esc closes it
     if (IN.takeBag() && started) { if (bagOpen) closeBag(); else if (!paused) openBag(); }
     if (IN.takePause()) { if (bagOpen) closeBag(); else if (!paused) pause(); else if (started && now - pausedAt > 300) play(); }
