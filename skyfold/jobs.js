@@ -75,6 +75,14 @@ window.JOBS = (() => {
       keys: [[0, { ...G0 }], [0.2, { ap: -3.0, az: -0.3, la: -0.8, ln: -0.1, wr: -0.2 }], [0.6, { ap: -3.05 }], [0.8, { ...G0 }]] },
   };
   for (const k in NEW) { NEW[k].id = k; SK[k] = NEW[k]; }
+  // staff pacing (John: the staff attacked too fast): sparks charge up longer and recover longer (about half the rate), spells cast a little longer
+  function slow(sk, pre, post) {
+    const h = sk.hits[0], f = t => t <= h ? t * pre : h * pre + (t - h) * post;
+    sk.wind = f(sk.wind); sk.cancel = f(sk.cancel); sk.dur = f(sk.dur); sk.hits = sk.hits.map(f); sk.keys = sk.keys.map(([t, k]) => [f(t), k]);
+  }
+  slow(SK.spark1, 2.2, 2); slow(SK.spark2, 2.2, 2); slow(SK.spark3, 1.8, 1.7);
+  for (const k of ['spark1', 'spark2', 'spark3']) SK[k].charge = true;
+  for (const k of ['ember', 'frost', 'mend', 'galewall']) { slow(SK[k], 1.25, 1); SK[k].charge = true; }
   // one-word labels for the touch buttons
   const SHORT = { gale: 'Gale', whirl: 'Whirl', skyfall: 'Skyfall', bash: 'Bash', taunt: 'Taunt', stance: 'Stance', cleave: 'Cleave', ember: 'Ember', frost: 'Frost', mend: 'Mend', galewall: 'Wall', qshot: 'Quick', rain: 'Rain', tumble: 'Tumble', hawk: 'Hawk' };
   for (const k in SHORT) if (SK[k]) SK[k].short = SHORT[k];
@@ -691,7 +699,14 @@ window.JOBS = (() => {
   }
   // after a load: outfit and weapon from the save
   function restore(o) { S.job = o && JOBS[o.job] ? o.job : 'novice'; S.trialWon = !!(o && o.trialWon); S.page = 0; if (rig) { applyLook(S.job); applyWeapon(wtype()); } }
-  function tick(dt) { stepStatus(dt); stepProjs(dt); stepAreas(dt); stepTrial(dt); }
+  // charge-up: motes gather at the staff tip before each spark or spell
+  const chg = new THREE.Vector3(); let chgT = 0;
+  function stepCharge(dt) {
+    const a = P.state === 'act' && P.act, sk = a && a.sk; if (!sk || !sk.charge || !R.staff || !R.staff.visible || a.t >= sk.hits[0]) return;
+    if ((chgT -= dt) > 0) return; chgT = 0.045; R.staffTip.getWorldPosition(chg);
+    FX.burst(chg.x, chg.y, chg.z, 2, { col: sk.col, sp: 0.6 + a.t / sk.hits[0], size: 0.06 + 0.1 * a.t / sk.hits[0], life: 0.25, up: 0.3 });
+  }
+  function tick(dt) { stepStatus(dt); stepProjs(dt); stepAreas(dt); stepTrial(dt); stepCharge(dt); }
   function animate(dt, t) {
     if (!rig) return;
     if (!R.preview && (R.lookJob !== S.job)) applyLook(S.job);
