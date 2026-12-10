@@ -30,7 +30,8 @@ window.MONSTERS = (() => {
   };
   for (const k in NI) { NI[k].id = k; LOOT.ITEMS[k] = NI[k]; }
   let C, scene, lite;
-  const projs = [], lines = [], rings = [];
+  const projs = [], lobs = [], lines = [], rings = [], packs = {};
+  let clock = 0;
 
   // ---------- small kit ----------
   const T = c => W.toon(c);
@@ -128,7 +129,31 @@ window.MONSTERS = (() => {
       if (p.life <= 0 || p.y < ground + 0.1 || wall) { p.on = false; p.mesh.visible = false; if (p.life > 0) C.emit('mobLand', { m: { x: p.x, y: Math.max(ground, p.y), z: p.z } }); }
     }
   }
+  // lobbed shots: a purple ring marks where it lands; it hits an area there after a fixed flight time
+  function lob(m, tx, tz, ty, T) {
+    const p = lobs.find(q => !q.on); if (!p) return;
+    Object.assign(p, { on: true, t: 0, T, x0: m.x + Math.sin(m.yaw) * 0.6, y0: m.y + 1.1, z0: m.z + Math.cos(m.yaw) * 0.6, tx, ty, tz, owner: m, H: 2.2 + Math.hypot(tx - m.x, tz - m.z) * 0.14 });
+    p.mesh.visible = true;
+  }
+  function tickLobs(dt) {
+    for (const p of lobs) {
+      if (!p.on) continue;
+      p.t += dt; const k = Math.min(1, p.t / p.T);
+      p.mesh.position.set(p.x0 + (p.tx - p.x0) * k, p.y0 + (p.ty - p.y0) * k + 4 * p.H * k * (1 - k), p.z0 + (p.tz - p.z0) * k); p.mesh.rotation.y += dt * 8;
+      ringAt(p.ring, p.tx, p.ty, p.tz, 1.8, 0.12 + 0.55 * k);
+      if (k >= 1) {
+        p.on = false; p.mesh.visible = false; p.ring.visible = false;
+        if (!P.dead && !C.S.off && Math.hypot(P.pos.x - p.tx, P.pos.z - p.tz) < 1.9 && P.pos.y - p.ty < 1.3) C.hitPlayer({ x: p.tx, z: p.tz, y: p.ty, T: p.owner.T }, 1, 6);
+        C.emit('mobSlam', { m: { x: p.tx, y: p.ty, z: p.tz }, r: 1.6 });
+      }
+    }
+  }
   function initProjs() {
+    for (let i = 0; i < 6; i++) {
+      const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: 0xc86bff })); mesh.visible = false; scene.add(mesh);
+      mesh.add(new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff8be0, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })));
+      lobs.push({ mesh, ring: mkRing(0xc86bff), on: false });
+    }
     const geo = new THREE.IcosahedronGeometry(0.2, 0);
     for (let i = 0; i < 12; i++) {
       const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xc86bff })); mesh.visible = false; scene.add(mesh);
@@ -171,34 +196,33 @@ window.MONSTERS = (() => {
       const lg = new THREE.ConeGeometry(0.1, 0.5, 6); const crest = [-1, 0, 1].map(s => { const k = add(lg, leaf, body, s * 0.2, 1.12, -0.05, 1.08); k.rotation.z = -s * 0.5; return k; });
       const fc = face(body, 0, 0.98, 0.42, 0.16, 0.06);
       m.mouth = mouth; m.crest = crest; m.eyes = fc.eyes; m.brows = fc.brows; m.sq = sq; m.body = body; m.mats = [skin, pale, dark, pink];
-      m.line = mkLine(0xc86bff); m.tl = [m.line]; m.shadow = shadowBlob(root, 0.7);
+      m.shadow = shadowBlob(root, 0.7); m.tl = [];
     },
-    reset(m) { m.sd = Math.random() < 0.5 ? 1 : -1; m.aim = 0; },
+    reset(m) { m.sd = Math.random() < 0.5 ? 1 : -1; m.aim = 0; m.dash = 0; m.dcd = 0; },
+    takeMul: null,
     step(m, dt) {
-      const d = m.T, b = base(m, dt); m.moving = false;
+      const d = m.T, b = base(m, dt); m.moving = false; m.dcd = (m.dcd || 0) - dt;
       if (!m.aggro && b.see && (m.st === 'idle' || m.st === 'wander')) notice(m);
       if (!calm(m, b, dt)) switch (m.st) {
         case 'fight': {
           if (leash(m, b, 22)) break;
           faceTo(m, P.pos.x, P.pos.z, 6, dt);
           const toP = Math.atan2(b.dx, b.dz);
-          if (b.dist < 5.5) walk(m, toP + Math.PI, 2.8, dt);                       // back away to spitting range
-          else if (b.dist > 11) walk(m, toP, 2.3, dt);
-          else walk(m, toP + m.sd * Math.PI / 2, 1.1, dt);                         // sidestep
-          if (Math.random() < dt * 0.3) m.sd = -m.sd;
-          if (m.cd <= 0 && b.dist < 14 && b.dist > 2 && Math.abs(b.dy) < 5) { m.st = 'wind'; m.t = 0.95; m.locked = false; C.emit('mobWind', { m }); }
+          if (m.dash > 0) { m.dash -= dt; walk(m, m.dashYaw, 8, dt); }                                   // quick hop away when you get close
+          else if (b.dist < 4.5 && m.dcd <= 0) { m.dash = 0.4; m.dcd = 2.6; m.dashYaw = toP + Math.PI + m.sd * 0.9; m.sd = -m.sd; m.vy = 3.5; m.air = true; C.emit('mobLand', { m }); }
+          else if (b.dist < 7) walk(m, toP + Math.PI, 2.6, dt);
+          else if (b.dist > 12.5) walk(m, toP, 2.3, dt);
+          else walk(m, toP + m.sd * Math.PI / 2, 1, dt);
+          if (Math.random() < dt * 0.25) m.sd = -m.sd;
+          if (m.cd <= 0 && m.dash <= 0 && b.dist < 15 && b.dist > 3.5 && Math.abs(b.dy) < 5) { m.st = 'wind'; m.t = 0.85; m.locked = false; C.emit('mobWind', { m }); }
           break;
         }
         case 'wind':
-          if (m.t > 0.3) { faceTo(m, P.pos.x, P.pos.z, 3, dt); m.aim = Math.atan2(b.dx, b.dz); m.aimD = b.dist; m.aimY = P.pos.y + 0.9; }
-          else if (!m.locked) { m.locked = true; m.yaw = m.aim; }
+          if (m.t > 0.3) { faceTo(m, P.pos.x, P.pos.z, 3, dt); m.tx = P.pos.x; m.tz = P.pos.z; m.ty = groundY(P.pos.x, P.pos.z, P.pos.y); }
           if (m.t <= 0) {
-            const hp = m.hp / m.maxHp, n = hp < 0.5 ? 2 : 1, spd = 11;
-            for (let i = 0; i < n; i++) {
-              const yw = m.aim + (n === 2 ? (i ? 0.22 : -0.22) : 0), x0 = m.x + Math.sin(yw) * 0.7, z0 = m.z + Math.cos(yw) * 0.7, y0 = m.y + 0.85, tt = Math.max(0.2, m.aimD / spd), g = 5;
-              shoot(m, x0, y0, z0, Math.sin(yw) * spd, (m.aimY - y0 + 0.5 * g * tt * tt) / tt, Math.cos(yw) * spd, 1, 'seed');
-            }
-            C.emit('mobLunge', { m }); m.st = 'recoil'; m.t = 0.7; m.cd = rnd(1.5, 2.3);
+            const n = m.hp < m.maxHp * 0.5 ? 3 : 1, px = Math.cos(m.yaw), pz = -Math.sin(m.yaw);
+            for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 2.6; lob(m, m.tx + px * o, m.tz + pz * o, m.ty, 1.1 + Math.abs(i - 1) * 0.12); }
+            C.emit('mobLunge', { m }); m.st = 'recoil'; m.t = 0.7; m.cd = rnd(1.8, 2.6);
           }
           break;
         case 'recoil': if (m.t <= 0) m.st = 'fight'; break;
@@ -207,7 +231,7 @@ window.MONSTERS = (() => {
     },
     anim(m, dt, t, alpha) {
       place(m, dt, alpha); hideTele(m);
-      const wind = m.st === 'wind' ? 1 - m.t / 0.95 : 0;
+      const wind = m.st === 'wind' ? 1 - m.t / 0.85 : 0;
       let target = 1 + Math.sin(t * 2.2 + m.id) * 0.03 + (m.moving ? Math.abs(Math.sin(m.hop)) * 0.07 : 0);
       if (wind) target = 0.8 + wind * 0.22; if (m.st === 'recoil') target = 0.78;
       const s = spring(m, target, dt); m.sq.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
@@ -216,7 +240,6 @@ window.MONSTERS = (() => {
       m.brows.forEach(k => { k.visible = m.aggro; }); const bl = blink(t, m); m.eyes.forEach(e => { e.scale.y = bl ? 0.2 : 1.15; });
       m.body.rotation.x = ease(m.body.rotation.x, m.st === 'recoil' ? -0.35 : wind ? 0.2 : 0, dt, 14);
       paint(m, wind ? 0.15 + 0.35 * Math.abs(Math.sin(t * (8 + wind * 20))) * wind : 0);
-      if (wind) lineAt(m.line, m.x, m.y, m.z, m.t > 0.3 ? m.aim : m.yaw, Math.min(14, m.aimD + 2), 0.35, 0.15 + wind * 0.45);
     },
   };
 
@@ -243,7 +266,7 @@ window.MONSTERS = (() => {
       const segs = []; let par = tail; for (let i = 0; i < 4; i++) { const g = new THREE.Group(); g.position.z = -0.14; par.add(g); add(new THREE.SphereGeometry(0.1 - i * 0.015, 8, 6), i === 3 ? tip : skin, g, 0, 0, -0.04, 1.1); segs.push(g); par = g; }
       const legs = [[-1, 0.18], [1, 0.18], [-1, -0.2], [1, -0.2]].map(([s, z]) => add(new THREE.SphereGeometry(0.1, 8, 6), dark, sq, 0.18 * s, 0.1, z, 1.1));
       m.head = head; m.ears = ears; m.tail = segs; m.legs = legs; m.eyes = fc.eyes; m.brows = fc.brows; m.sq = sq; m.body = body; m.mats = [skin, belly, dark, tip];
-      m.ring = mkRing(0xff3b2f); m.tl = [m.ring]; m.shadow = shadowBlob(root, 0.45);
+      m.ring = mkRing(0xff9f3a); m.tl = [m.ring]; m.shadow = shadowBlob(root, 0.45);
     },
     reset(m) { m.sd = Math.random() < 0.5 ? 1 : -1; m.cd = rnd(0.6, 2); },
     step(m, dt) {
@@ -253,26 +276,24 @@ window.MONSTERS = (() => {
         for (const o of C.mobs) if (o !== m && o.alive && o.T === d && o.pack === m.pack && !o.aggro && Math.hypot(o.x - m.x, o.z - m.z) < 16) notice(o, 0.4 + Math.random() * 0.25);
       }
       if (!calm(m, b, dt, 'circle')) switch (m.st) {
-        case 'circle': {
+        case 'circle': {   // each member takes its own spot around you; one pounces at a time, from wherever it is
           if (leash(m, b, 20)) break;
           faceTo(m, P.pos.x, P.pos.z, 9, dt);
-          const toP = Math.atan2(b.dx, b.dz), want = 2.8 + (m.id % 3) * 0.4;
-          const radial = b.dist > want + 0.5 ? 1 : b.dist < want - 0.7 ? -1 : 0;
-          const head = toP + m.sd * (Math.PI / 2 - radial * 0.7);
-          walk(m, head, d.chase, dt);
-          if (Math.random() < dt * 0.25) m.sd = -m.sd;
-          const busy = C.mobs.filter(o => o.alive && o.T === d && (o.st === 'wind' || o.st === 'lunge')).length;
-          if (m.cd <= 0 && busy < 2 && b.dist < 4.2 && Math.abs(b.dy) < 1.8) { m.st = 'wind'; m.t = 0.38; m.armor = false; C.emit('mobWind', { m }); }
+          const pk = C.mobs.filter(o => o.alive && o.T === d && o.pack === m.pack && o.aggro), i = Math.max(0, pk.indexOf(m)), n = Math.max(1, pk.length);
+          const ang = clock * 0.55 + i * Math.PI * 2 / n, tx = P.pos.x + Math.sin(ang) * 3.8, tz = P.pos.z + Math.cos(ang) * 3.8, ex = tx - m.x, ez = tz - m.z, el = Math.hypot(ex, ez);
+          if (el > 0.5) walk(m, Math.atan2(ex, ez), Math.min(d.chase * 1.25, 2 + el * 2.2), dt);
+          const pack = packs[m.pack] || (packs[m.pack] = { next: 0 });
+          if (m.cd <= 0 && clock >= pack.next && b.dist < 5.8 && Math.abs(b.dy) < 1.8) { m.st = 'wind'; m.t = 0.36; pack.next = clock + rnd(0.8, 1.5); C.emit('mobWind', { m }); }
           break;
         }
-        case 'wind': faceTo(m, P.pos.x, P.pos.z, 8, dt); if (m.t <= 0) { m.st = 'lunge'; m.t = 0.3; m.hitDone = false; m.vy = 3.2; m.air = true; C.emit('mobLunge', { m }); } break;
+        case 'wind': faceTo(m, P.pos.x, P.pos.z, 10, dt); if (m.t <= 0) { m.st = 'lunge'; m.t = 0.3; m.hitDone = false; m.vy = 3.2; m.air = true; C.emit('mobLunge', { m }); } break;
         case 'lunge': {
-          const sp = 16 * (0.5 + 0.5 * m.t / 0.3); if (!C.moveMob(m, Math.sin(m.yaw) * sp * dt, Math.cos(m.yaw) * sp * dt)) m.t = Math.min(m.t, 0.05);
+          const sp = 17 * (0.5 + 0.5 * m.t / 0.3); if (!C.moveMob(m, Math.sin(m.yaw) * sp * dt, Math.cos(m.yaw) * sp * dt)) m.t = Math.min(m.t, 0.05);
           if (!m.hitDone && b.dist < d.r + 0.6 && b.dy > -1 && b.dy < 1.4) { m.hitDone = true; C.hitPlayer(m); }
-          if (m.t <= 0) { m.st = 'recover'; m.t = 0.6; m.cd = rnd(1.2, 2.4); C.emit('mobLand', { m }); }
+          if (m.t <= 0) { m.st = 'recover'; m.t = 0.7; m.cd = rnd(2.2, 3.4); C.emit('mobLand', { m }); }
           break;
         }
-        case 'recover': walk(m, Math.atan2(b.dx, b.dz) + Math.PI, 4.5, dt); faceTo(m, P.pos.x, P.pos.z, 6, dt); if (m.t <= 0) m.st = 'circle'; break;
+        case 'recover': walk(m, Math.atan2(b.dx, b.dz) + Math.PI + m.id, 4.2, dt); faceTo(m, P.pos.x, P.pos.z, 6, dt); if (m.t <= 0) m.st = 'circle'; break;
       }
       settle(m, dt);
     },
@@ -296,7 +317,7 @@ window.MONSTERS = (() => {
   // Cragback: a slow stone-shelled beetle. Armored, slams the ground in a ring (jump or dodge it), then is dazed.
   // =====================================================================================================
   D.cragback = {
-    id: 'cragback', name: 'Cragback', lv: 8, hp: 720, atk: 30, r: 1.05, sight: 9, wander: 0.7, chase: 1.7, exp: 95, jexp: 65, respawn: 60, leash: 24, poise: 1e9,
+    id: 'cragback', name: 'Cragback', lv: 8, hp: 720, atk: 30, r: 1.05, sight: 9, wander: 0.6, chase: 1.0, exp: 95, jexp: 65, respawn: 60, leash: 24, poise: 1e9,
     def: 18, glints: [30, 60], drops: [['stone', 0.6], ['cragshell', 0.2], ['red', 0.25], ['blue', 0.15], ['cragplate', 0.04], ['c_cragback', 0.0025]],
     zones: [{ cx: 10, cz: -45, R: 11, n: 2 }],
     build(m) {
@@ -316,22 +337,29 @@ window.MONSTERS = (() => {
       m.ring = mkRing(0xff3b2f); m.ring2 = mkRing(0xffb347); m.tl = [m.ring, m.ring2]; m.shadow = shadowBlob(root, 1.4);
     },
     reset(m) { m.armor = true; },
+    // only soft from behind, or anywhere right after its slam; the front shell shrugs hits off
+    takeMul(m, nx, nz) {
+      if (m.st === 'daze') return 1.7;
+      if (nx * Math.sin(m.yaw) + nz * Math.cos(m.yaw) > 0.3) return 1.3;
+      if (m.tink === undefined || m.tink <= 0) { m.tink = 4; C.emit('deny', { why: 'Its shell blocks that. Hit it from behind, or right after a slam.' }); }
+      return 0.1;
+    },
     step(m, dt) {
-      const d = m.T, b = base(m, dt); m.moving = false;
+      const d = m.T, b = base(m, dt); m.moving = false; m.tink = (m.tink || 0) - dt;
       if (!m.aggro && b.see && (m.st === 'idle' || m.st === 'wander')) { notice(m, 0.8); m.armor = true; }
       if (!calm(m, b, dt)) switch (m.st) {
         case 'fight':
           if (leash(m, b, 16)) break;
-          m.armor = true; faceTo(m, P.pos.x, P.pos.z, 2.2, dt);
-          if (b.dist > 2.8) walk(m, m.yaw, d.chase, dt);
-          if (b.dist < 3.6 && m.cd <= 0 && Math.abs(b.dy) < 2.5) { m.st = 'wind'; m.t = 1.15; C.emit('mobWind', { m }); }
+          m.armor = true; faceTo(m, P.pos.x, P.pos.z, 1.0, dt);   // turns slowly: walk around behind it
+          if (b.dist > 3) walk(m, m.yaw, d.chase, dt);
+          if (b.dist < 4.4 && m.cd <= 0 && Math.abs(b.dy) < 2.5) { m.st = 'wind'; m.t = 1.6; C.emit('mobWind', { m }); }
           break;
-        case 'wind': if (m.t <= 0) { m.st = 'slam'; m.t = 0.12; } break;
+        case 'wind': faceTo(m, P.pos.x, P.pos.z, 0.35, dt); if (m.t <= 0) { m.st = 'slam'; m.t = 0.12; } break;
         case 'slam': {
-          m.st = 'daze'; m.t = 1.5; m.cd = rnd(1.0, 1.8); m.armor = false;
+          m.st = 'daze'; m.t = 2.1; m.cd = rnd(1.0, 1.8); m.armor = false;
           const gp = groundY(P.pos.x, P.pos.z, P.pos.y);
-          if (b.dist < 3.6 && P.pos.y - gp < 0.6 && P.pos.y - m.y < 0.9) C.hitPlayer(m, 1, 8); else if (b.dist < 3.6 && !P.dead && !C.S.off && P.inv) C.emit('dodged', { m });
-          C.emit('mobSlam', { m, r: 3.6 }); C.emit('mobLand', { m });
+          if (b.dist < 4.6 && P.pos.y - gp < 0.6 && P.pos.y - m.y < 0.9) C.hitPlayer(m, 1, 9); else if (b.dist < 4.6 && !P.dead && !C.S.off && P.inv) C.emit('dodged', { m });
+          C.emit('mobSlam', { m, r: 4.6 }); C.emit('mobLand', { m });
           break;
         }
         case 'daze': if (m.t <= 0) { m.st = 'fight'; m.armor = true; } break;
@@ -340,8 +368,8 @@ window.MONSTERS = (() => {
     },
     anim(m, dt, t, alpha) {
       place(m, dt, alpha); hideTele(m);
-      const wind = m.st === 'wind' ? 1 - m.t / 1.15 : 0, daze = m.st === 'daze';
-      let target = 1 + Math.sin(t * 1.6 + m.id) * 0.015; if (wind) target = 1 + 0.18 * Math.min(1, wind * 1.6); if (m.st === 'slam' || (daze && m.t > 1.35)) target = 0.8; if (daze) target = ease(target, 0.93, dt, 8);
+      const wind = m.st === 'wind' ? 1 - m.t / 1.6 : 0, daze = m.st === 'daze';
+      let target = 1 + Math.sin(t * 1.6 + m.id) * 0.015; if (wind) target = 1 + 0.18 * Math.min(1, wind * 1.6); if (m.st === 'slam' || (daze && m.t > 1.9)) target = 0.8; if (daze) target = ease(target, 0.93, dt, 8);
       const s = spring(m, target, dt); m.sq.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
       m.body.rotation.x = ease(m.body.rotation.x, wind ? -0.28 * wind : daze ? 0.22 : 0, dt, 10);
       m.head.rotation.x = ease(m.head.rotation.x, daze ? 0.5 : wind ? -0.35 : 0, dt, 10); m.head.position.y = 0.7 + (m.moving ? Math.abs(Math.sin(m.hop)) * 0.06 : 0);
@@ -349,7 +377,7 @@ window.MONSTERS = (() => {
       m.tuft.rotation.z = Math.sin(t * 2 + m.id) * 0.1; m.body.rotation.z = daze ? Math.sin(t * 10) * 0.04 : 0;
       m.brows.forEach(k => { k.visible = m.aggro; }); const bl = blink(t, m); m.eyes.forEach(e => { e.scale.y = bl || daze ? 0.2 : 1.15; });
       paint(m, wind ? 0.15 + 0.3 * wind * Math.abs(Math.sin(t * (6 + wind * 14))) : 0);
-      if (wind) { ringAt(m.ring, m.x, m.y, m.z, 3.6, 0.12 + wind * 0.2); ringAt(m.ring2, m.x, m.y, m.z, 3.6 * wind, 0.15 + wind * 0.55); }
+      if (wind) { ringAt(m.ring, m.x, m.y, m.z, 4.6, 0.12 + wind * 0.2); ringAt(m.ring2, m.x, m.y, m.z, 4.6 * wind, 0.15 + wind * 0.55); }
     },
   };
 
@@ -372,48 +400,53 @@ window.MONSTERS = (() => {
       const crest = add(new THREE.ConeGeometry(0.08, 0.3, 5), tuft, body, 0, 1.08, 0.1); crest.rotation.x = -0.4;
       const fc = face(body, 0, 0.72, 0.44, 0.19, 0.06);
       m.wings = wings; m.tail = tail; m.eyes = fc.eyes; m.brows = fc.brows; m.sq = sq; m.body = body; m.mats = [skin, wing, wing2, beak];
-      m.line = mkLine(0xff3b2f); m.ring = mkRing(0xff3b2f); m.tl = [m.line, m.ring]; m.shadow = shadowBlob(root, 0.6);
+      m.line = mkLine(0x7fd0ff); m.ring = mkRing(0x7fd0ff); m.tl = [m.line, m.ring]; m.shadow = shadowBlob(root, 0.6);
     },
     reset(m) { m.alt = 0.4; m.ang = Math.random() * 6.28; m.sd = Math.random() < 0.5 ? 1 : -1; m.y = groundY(m.x, m.z, m.y) + 0.4; },
+    hittable: m => m.y - groundY(m.x, m.z, m.y) < 1.7,   // out of reach while it circles or aims overhead
     step(m, dt) {
       const d = m.T, b = base(m, dt); m.moving = false; m.armor = false;
       const gy = groundY(m.x, m.z, m.y), hover = (alt, k = 3) => { const ty = gy + alt; m.y += (ty - m.y) * Math.min(1, dt * k); };
       if (!m.aggro && b.see && (m.st === 'idle' || m.st === 'wander')) notice(m, 0.45);
       switch (m.st) {
         case 'idle': case 'wander': hover(0.5 + Math.sin(performance.now() / 600 + m.id) * 0.15, 4); if (m.st === 'idle') { if (m.t <= 0) { const a = Math.random() * 6.28, r = rnd(2, 6); m.wx = m.home.x + Math.cos(a) * r; m.wz = m.home.z + Math.sin(a) * r; m.st = 'wander'; m.t = 4; } } else { faceTo(m, m.wx, m.wz, 3, dt); m.x += Math.sin(m.yaw) * d.wander * dt; m.z += Math.cos(m.yaw) * d.wander * dt; m.moving = true; if (Math.hypot(m.wx - m.x, m.wz - m.z) < 0.6 || m.t <= 0) { m.st = 'idle'; m.t = rnd(1, 3); } } break;
-        case 'notice': faceTo(m, P.pos.x, P.pos.z, 8, dt); hover(2, 4); if (m.t <= 0) { m.st = 'circle'; m.t = rnd(2.4, 3.6); } break;
+        case 'notice': faceTo(m, P.pos.x, P.pos.z, 8, dt); hover(2, 4); if (m.t <= 0) { m.st = 'circle'; m.t = rnd(2, 3.2); } break;
         case 'circle': {
           if (leash(m, b, 24)) break;
-          const R = 7, want = Math.atan2(-b.dx, -b.dz);   // angle of the bird around the player
+          const R = 7.5, want = Math.atan2(-b.dx, -b.dz);
           m.ang = (m.ang === undefined ? want : m.ang) + m.sd * 1.1 * dt;
           const tx = P.pos.x + Math.sin(m.ang) * R, tz = P.pos.z + Math.cos(m.ang) * R;
           m.x += (tx - m.x) * Math.min(1, dt * 2.5); m.z += (tz - m.z) * Math.min(1, dt * 2.5);
           m.yaw += wrap(Math.atan2(P.pos.x - m.x, P.pos.z - m.z) - m.yaw) * Math.min(1, dt * 5); m.moving = true;
-          m.y += (Math.max(gy, P.pos.y) + 5.5 + Math.sin(performance.now() / 450 + m.id) * 0.4 - m.y) * Math.min(1, dt * 2.2);
-          if (m.t <= 0 && m.cd <= 0) { m.st = 'aim'; m.t = 0.95; C.emit('mobWind', { m }); }
+          m.y += (Math.max(gy, P.pos.y) + 6 + Math.sin(performance.now() / 450 + m.id) * 0.4 - m.y) * Math.min(1, dt * 2.2);
+          if (m.t <= 0) { m.st = 'aim'; m.t = 0.85; C.emit('mobWind', { m }); }
           break;
         }
-        case 'aim':   // hover, track the player, then lock the dive point; a red line and ring show where it will land
-          if (m.t > 0.35) { m.tx = P.pos.x; m.tz = P.pos.z; faceTo(m, P.pos.x, P.pos.z, 6, dt); }
-          m.y += (Math.max(gy, P.pos.y) + 5.2 - m.y) * Math.min(1, dt * 3);
-          if (m.t <= 0) { m.st = 'dive'; m.sx = m.x; m.sy = m.y; m.sz = m.z; m.ty = groundY(m.tx, m.tz, P.pos.y) + 0.45; m.dT = Math.max(0.3, Math.hypot(m.tx - m.x, m.tz - m.z, m.sy - m.ty) / 17); m.t = m.dT; m.hitDone = false; C.emit('mobLunge', { m }); }
+        case 'aim':
+          if (m.t > 0.3) { m.tx = P.pos.x; m.tz = P.pos.z; faceTo(m, P.pos.x, P.pos.z, 6, dt); }
+          m.y += (Math.max(gy, P.pos.y) + 6.2 - m.y) * Math.min(1, dt * 3);
+          if (m.t <= 0) { m.st = 'dive'; m.sx = m.x; m.sy = m.y; m.sz = m.z; m.ty = groundY(m.tx, m.tz, P.pos.y) + 0.45; m.dT = Math.max(0.3, Math.hypot(m.tx - m.x, m.tz - m.z, m.sy - m.ty) / 20); m.t = m.dT; m.hitDone = false; C.emit('mobLunge', { m }); }
           break;
         case 'dive': {
           const k = 1 - Math.max(0, m.t) / m.dT, e = k * k;
           m.x = m.sx + (m.tx - m.sx) * k; m.z = m.sz + (m.tz - m.sz) * k; m.y = m.sy + (m.ty - m.sy) * e; m.yaw = Math.atan2(m.tx - m.sx, m.tz - m.sz);
           if (!m.hitDone && !P.dead && Math.hypot(P.pos.x - m.x, P.pos.z - m.z) < d.r + 0.6 && Math.abs(P.pos.y + 0.8 - m.y) < 1.5) { m.hitDone = true; C.hitPlayer(m); }
-          if (m.t <= 0) { m.st = 'stun'; m.t = 1.6; m.y = m.ty; C.emit('mobLand', { m }); }
+          if (m.t <= 0) { m.st = 'stun'; m.t = 0.9; m.y = m.ty; C.emit('mobLand', { m }); }   // a short moment on the ground: hit it now
           break;
         }
-        case 'stun': m.y += (groundY(m.x, m.z, m.y) + 0.4 - m.y) * Math.min(1, dt * 12); if (m.t <= 0) { m.st = 'circle'; m.t = rnd(2, 3.4); m.cd = 0; } break;
-        case 'stagger': m.y += (gy + 1.2 - m.y) * Math.min(1, dt * 4); if (m.t <= 0) { m.st = 'circle'; m.t = 1.5; } break;
+        case 'stun': m.y += (groundY(m.x, m.z, m.y) + 0.4 - m.y) * Math.min(1, dt * 12); if (m.t <= 0) { m.st = 'flee'; m.t = 0.9; m.fy = Math.atan2(-b.dx, -b.dz); m.sd = -m.sd; } break;
+        case 'flee':   // and up and away, untouchable again
+          m.yaw += wrap(m.fy - m.yaw) * Math.min(1, dt * 8); m.x += Math.sin(m.fy) * 8 * dt; m.z += Math.cos(m.fy) * 8 * dt; m.moving = true; hover(6.5, 4);
+          if (m.t <= 0) { m.st = 'circle'; m.t = rnd(1.4, 2.6); m.ang = undefined; }
+          break;
+        case 'stagger': m.y += (gy + 1.2 - m.y) * Math.min(1, dt * 4); if (m.t <= 0) { m.st = 'flee'; m.t = 0.7; m.fy = Math.atan2(-b.dx, -b.dz); } break;
         case 'return': faceTo(m, m.home.x, m.home.z, 6, dt); m.x += Math.sin(m.yaw) * 4.5 * dt; m.z += Math.cos(m.yaw) * 4.5 * dt; hover(1.5); m.moving = true; m.hp = Math.min(m.maxHp, m.hp + d.hp * 0.1 * dt); if (b.homeD < 1.2) { m.st = 'idle'; m.t = 1; m.hp = m.maxHp; } break;
       }
       settle(m, dt);
     },
     anim(m, dt, t, alpha) {
       place(m, dt, alpha); hideTele(m);
-      const aim = m.st === 'aim' ? 1 - m.t / 0.95 : 0, diving = m.st === 'dive', stun = m.st === 'stun', flap = stun ? 0.4 : diving ? 0 : m.st === 'aim' ? 14 : 9;
+      const aim = m.st === 'aim' ? 1 - m.t / 0.85 : 0, diving = m.st === 'dive', stun = m.st === 'stun', flap = stun ? 0.4 : diving ? 0 : m.st === 'aim' ? 14 : 9;
       const w = stun ? 0.5 : diving ? -0.9 : Math.sin(t * flap + m.id) * 0.7; m.wings.forEach((g, i) => { g.rotation.z = (i ? 1 : -1) * w; });
       m.body.rotation.x = ease(m.body.rotation.x, diving ? 1.1 : stun ? 0.15 : aim ? -0.5 : 0, dt, 14);
       m.body.rotation.z = stun ? Math.sin(t * 9) * 0.25 : ease(m.body.rotation.z, 0, dt, 5);
@@ -453,47 +486,60 @@ window.MONSTERS = (() => {
       const feet = [-1, 1].map(s => { const f = add(new THREE.SphereGeometry(0.62, 12, 8), rock2, sq, 0.8 * s, 0.45, 0.1, 1.06); f.scale.set(1, 0.7, 1.3); return f; });
       m.head = head; m.arms = arms; m.feet = feet; m.torso = torso; m.sq = sq; m.body = body; m.eyeMat = eyeM; m.mats = [rock, rock2, moss, thorn];
       m.eyes = []; m.brows = [];
-      m.ring = mkRing(0xff3b2f); m.ring2 = mkRing(0xffb347); m.wring = mkRing(0xffd36b); m.line = mkLine(0xff3b2f); m.tl = [m.ring, m.ring2, m.wring, m.line]; m.shadow = shadowBlob(root, 2.2);
+      m.ring = mkRing(0xff3b2f); m.ring2 = mkRing(0xffb347); m.wring = mkRing(0xffd36b); m.wring2 = mkRing(0xffb347); m.line = mkLine(0xff9f3a); m.tl = [m.ring, m.ring2, m.wring, m.wring2, m.line]; m.shadow = shadowBlob(root, 2.2);
     },
-    reset(m) { m.cd = 1.5; m.wr = -1; m.atk2 = ''; },
+    reset(m) { m.cd = 1.5; m.waves = [{ r: -1 }, { r: -1 }]; m.atk2 = ''; m.ph = 1; },
     step(m, dt) {
-      const d = m.T, b = base(m, dt), mad = m.hp < m.maxHp * 0.5, sp = mad ? 1.25 : 1; m.moving = false;
+      const d = m.T, b = base(m, dt), ph = m.hp > m.maxHp * 0.66 ? 1 : m.hp > m.maxHp * 0.33 ? 2 : 3, sp = ph === 3 ? 1.3 : ph === 2 ? 1.1 : 1; m.moving = false;
       if (!m.aggro && b.see && (m.st === 'idle' || m.st === 'wander')) { notice(m, 0.9); C.emit('mobWind', { m }); }
-      // the shockwave ring keeps travelling whatever the monster is doing
-      if (m.wr >= 0) {
-        const r0 = m.wr; m.wr += 13 * dt;
-        if (!m.waveHit && !P.dead && !C.S.off) {
-          const dd = Math.hypot(P.pos.x - m.wx0, P.pos.z - m.wz0), gp = groundY(P.pos.x, P.pos.z, P.pos.y);
-          if (dd > r0 - 0.6 && dd < m.wr + 0.6 && P.pos.y - gp < 0.5) { m.waveHit = true; C.hitPlayer({ x: m.wx0, z: m.wz0, y: m.y, T: d }, 0.7, 6); }
+      if (m.aggro && ph > m.ph && m.st !== 'return' && m.st !== 'notice') { m.ph = ph; m.st = 'roar'; m.t = 1.1; m.armor = true; m.wr = -1; C.emit('mobSlam', { m, r: 7 }); C.emit('mobNotice', { m }); }
+      for (const w of m.waves) if (w.r >= 0) {   // thorn shockwaves keep travelling whatever the monster is doing
+        const r0 = w.r; w.r += 13 * dt;
+        if (!w.hit && !P.dead && !C.S.off) {
+          const dd = Math.hypot(P.pos.x - w.x, P.pos.z - w.z), gp = groundY(P.pos.x, P.pos.z, P.pos.y);
+          if (dd > r0 - 0.6 && dd < w.r + 0.6 && P.pos.y - gp < 0.5) { w.hit = true; C.hitPlayer({ x: w.x, z: w.z, y: m.y, T: d }, 0.7, 6); }
         }
-        if (m.wr > 11) m.wr = -1;
+        if (w.r > 11) w.r = -1;
       }
       if (!calm(m, b, dt)) switch (m.st) {
+        case 'roar': m.armor = true; faceTo(m, P.pos.x, P.pos.z, 2, dt); if (m.t <= 0) { m.st = 'fight'; m.armor = false; m.cd = 0.6; } break;
         case 'fight':
           if (leash(m, b, 28)) break;
           m.armor = false; faceTo(m, P.pos.x, P.pos.z, 2.6 * sp, dt);
           if (b.dist > 3.6) walk(m, m.yaw, d.chase * sp, dt);
           if (m.cd <= 0 && Math.abs(b.dy) < 4) {
-            const pick = b.dist < 4.8 ? (mad && Math.random() < 0.45 ? 'spin' : 'pound') : b.dist < 14 ? 'volley' : null;
-            if (pick) { m.atk2 = pick; m.st = 'wind'; m.armor = true; m.t = pick === 'pound' ? 1.1 / sp : pick === 'volley' ? 1.1 / sp : 0.8; m.t0 = m.t; m.aim = Math.atan2(b.dx, b.dz); C.emit('mobWind', { m }); }
+            let pick = null;
+            if (b.dist < 4.8) pick = ph >= 2 && Math.random() < 0.4 ? 'spin' : 'pound'; else if (b.dist < 14) pick = ph === 3 && b.dist > 6 && Math.random() < 0.5 ? 'charge' : 'volley';
+            if (pick) { m.atk2 = pick; m.st = 'wind'; m.armor = pick !== 'volley'; m.t = m.t0 = (pick === 'pound' ? 1.1 : pick === 'volley' ? 1.0 : pick === 'charge' ? 0.9 : 0.8) / (ph === 3 ? 1.25 : 1); m.aim = Math.atan2(b.dx, b.dz); m.aimD = b.dist; m.aimY = P.pos.y + 0.9; C.emit('mobWind', { m }); }
           }
           break;
         case 'wind':
-          if (m.atk2 === 'volley' && m.t > 0.3) { faceTo(m, P.pos.x, P.pos.z, 3, dt); m.aim = Math.atan2(b.dx, b.dz); m.aimD = b.dist; m.aimY = P.pos.y + 0.9; } else faceTo(m, P.pos.x, P.pos.z, m.atk2 === 'volley' ? 0 : 1.2, dt);
+          if (m.atk2 === 'volley' && m.t > 0.3) { faceTo(m, P.pos.x, P.pos.z, 3, dt); m.aim = Math.atan2(b.dx, b.dz); m.aimD = b.dist; m.aimY = P.pos.y + 0.9; }
+          else if (m.atk2 === 'charge' && m.t > 0.25) { faceTo(m, P.pos.x, P.pos.z, 3, dt); m.aim = m.yaw; }
+          else faceTo(m, P.pos.x, P.pos.z, m.atk2 === 'volley' || m.atk2 === 'charge' ? 0 : 1.2, dt);
           if (m.t <= 0) {
             if (m.atk2 === 'pound') {
               m.st = 'daze'; m.t = 1.5 / sp; m.armor = false; m.cd = rnd(0.8, 1.4) / sp;
               const gp = groundY(P.pos.x, P.pos.z, P.pos.y);
               if (b.dist < 4.8 && P.pos.y - gp < 0.6 && !P.dead) C.hitPlayer(m, 1, 9);
-              m.wr = 4.8; m.wx0 = m.x + Math.sin(m.yaw) * 1.5; m.wz0 = m.z + Math.cos(m.yaw) * 1.5; m.waveHit = false;
+              const wx = m.x + Math.sin(m.yaw) * 1.5, wz = m.z + Math.cos(m.yaw) * 1.5;
+              m.waves[0].r = 4.8; m.waves[0].x = wx; m.waves[0].z = wz; m.waves[0].hit = false;
+              if (ph >= 2) { m.waves[1].r = 2.2; m.waves[1].x = wx; m.waves[1].z = wz; m.waves[1].hit = false; }   // a second ring right behind the first
               C.emit('mobSlam', { m, r: 5 }); C.emit('mobLand', { m });
             } else if (m.atk2 === 'volley') {
-              const n = mad ? 7 : 5, spd = 14;
+              const n = ph === 3 ? 9 : ph === 2 ? 7 : 5, spd = 14;
               for (let i = 0; i < n; i++) { const yw = m.aim + (i - (n - 1) / 2) * 0.2, x0 = m.x + Math.sin(yw) * 1.6, z0 = m.z + Math.cos(yw) * 1.6, y0 = m.y + 2.2, tt = Math.max(0.2, (m.aimD - 1.6) / spd); shoot(m, x0, y0, z0, Math.sin(yw) * spd, (m.aimY - y0 + tt * tt) / tt, Math.cos(yw) * spd, 0.55, 'thorn'); }
               m.st = 'recoil'; m.t = 0.8; m.armor = false; m.cd = rnd(1.2, 2) / sp; C.emit('mobLunge', { m });
-            } else { m.st = 'spin'; m.t = 1.5; m.spun = 0; m.hitDone = false; C.emit('mobLunge', { m }); }
+            } else if (m.atk2 === 'charge') { m.st = 'charge'; m.t = 1.0; m.hitDone = false; m.yaw = m.aim; m.armor = true; C.emit('mobLunge', { m }); }
+            else { m.st = 'spin'; m.t = 1.5; m.spun = 0; m.hitDone = false; C.emit('mobLunge', { m }); }
           }
           break;
+        case 'charge': {   // a straight rush; ends dazed
+          const ok = walk(m, m.aim, 12, dt);
+          if (!m.hitDone && b.dist < d.r + 0.9 && Math.abs(b.dy) < 2) { m.hitDone = true; C.hitPlayer(m, 1.3, 11); }
+          if (!ok || m.t <= 0) { m.st = 'daze'; m.t = 1.4; m.armor = false; m.cd = rnd(1, 1.6); C.emit('mobSlam', { m, r: 3 }); }
+          break;
+        }
         case 'spin': {
           m.armor = true; faceTo(m, P.pos.x, P.pos.z, 0.8, dt); walk(m, Math.atan2(b.dx, b.dz), 2.2, dt);
           m.spun += dt; if (m.spun >= 0.5 && b.dist < 4.2 && Math.abs(b.dy) < 2) { m.spun = 0; C.hitPlayer(m, 0.8, 8); }
@@ -520,9 +566,13 @@ window.MONSTERS = (() => {
       paint(m, wind ? 0.15 + 0.3 * wind * Math.abs(Math.sin(t * (6 + wind * 16))) : 0);
       if (wind && pound) { ringAt(m.ring, m.x, m.y, m.z, 4.8, 0.12 + wind * 0.2); ringAt(m.ring2, m.x, m.y, m.z, 4.8 * wind, 0.15 + wind * 0.55); }
       if (wind && m.atk2 === 'volley') lineAt(m.line, m.x, m.y, m.z, m.aim, 14, 3.2, 0.1 + wind * 0.3);
+      m.ring.material.color.set(m.atk2 === 'spin' && (m.st === 'wind' || m.st === 'spin') ? 0x9fe86a : 0xff3b2f);
       if (wind && m.atk2 === 'spin') ringAt(m.ring, m.x, m.y, m.z, 4.2, 0.2 + wind * 0.4);
       if (spin) ringAt(m.ring, m.x, m.y, m.z, 4.2, 0.18);
-      if (m.wr >= 0) ringAt(m.wring, m.wx0, groundY(m.wx0, m.wz0, m.y), m.wz0, m.wr, 0.7 * (1 - Math.min(1, (m.wr - 4.8) / 6.5)) + 0.1);
+      [m.wring, m.wring2].forEach((rg, i) => { const w = m.waves[i]; if (w.r >= 0) ringAt(rg, w.x, groundY(w.x, w.z, m.y), w.z, w.r, 0.7 * (1 - Math.min(1, Math.max(0, w.r - 4.8) / 6.5)) + 0.1); });
+      if (m.st === 'wind' && m.atk2 === 'charge') lineAt(m.line, m.x, m.y, m.z, m.aim, 12, 2.6, 0.15 + wind * 0.45);
+      if (m.st === 'charge') m.body.rotation.x = ease(m.body.rotation.x, 0.4, dt, 10);
+      if (m.st === 'roar') { m.arms.forEach(a => { a.rotation.x = -2.6 + Math.sin(t * 30) * 0.15; }); ringAt(m.ring, m.x, m.y, m.z, 7 * (1 - m.t / 1.1), 0.5); }
     },
   };
 
@@ -543,9 +593,42 @@ window.MONSTERS = (() => {
     return pts;
   }
 
+  // ---------- small behaviour changes for the three older types (their code lives in combat.js; hooks: reset / extra / takeMul / hittable / fx) ----------
+  function patchOld() {
+    const { mossbun, puffcap, pebblit } = C.MOBS;
+    mossbun.reset = m => { const r = Math.random(); m.var = r < 0.3 ? 'feint' : r < 0.55 ? 'twin' : ''; };           // feint: hops back, then lunges; twin: two lunges in a row
+    puffcap.reset = m => { const r = Math.random(); m.var = r < 0.35 ? 'pulse' : r < 0.6 ? 'wide' : ''; m.bm = m.var === 'wide' ? 1.4 : 1; m.root.scale.setScalar(m.var === 'wide' ? 1.15 : 1); };   // pulse: two bursts; wide: a bigger ring
+    // Pebblit: when you swing at it, it curls into a ball and rolls aside (untouchable), then is dizzy and takes extra damage
+    pebblit.reset = m => { m.ghost = false; m.rcd = rnd(0, 2); m.spin = 0; };
+    pebblit.hittable = m => !m.ghost;
+    pebblit.takeMul = m => (m.st === 'recover' || m.st === 'daze') ? 1.8 : 1;
+    pebblit.extra = (m, dt, b) => {
+      m.rcd -= dt;
+      if (m.st === 'chase' && m.rcd <= 0 && b.dist < 3.8 && !P.dead && !C.S.off && P.state === 'act') {
+        m.st = 'curl'; m.t = 0.16; m.ghost = true; m.armor = true; m.ryaw = Math.atan2(b.dx, b.dz) + (Math.random() < 0.5 ? 1 : -1) * 1.4; C.emit('mobLunge', { m }); return true;
+      }
+      switch (m.st) {
+        case 'curl': if (m.t <= 0) { m.st = 'roll'; m.t = 0.55; m.hitDone = false; } return true;
+        case 'roll':
+          m.yaw = m.ryaw; if (!C.moveMob(m, Math.sin(m.ryaw) * 10 * dt, Math.cos(m.ryaw) * 10 * dt)) m.t = Math.min(m.t, 0.05);
+          if (!m.hitDone && b.dist < m.T.r + 0.6 && Math.abs(b.dy) < 1.4) { m.hitDone = true; C.hitPlayer(m, 0.5, 6); }
+          if (m.t <= 0) { m.st = 'recover'; m.t = 1.5; m.ghost = false; m.armor = false; m.rcd = 5; C.emit('mobLand', { m }); }
+          return true;
+        case 'recover': if (m.t <= 0) { m.st = 'chase'; m.cd = 0.3; } return true;
+      }
+      return false;
+    };
+    pebblit.fx = (m, dt) => {
+      const ball = m.st === 'curl' || m.st === 'roll' || m.st === 'lunge';
+      if (ball) { m.spin += dt * (m.st === 'lunge' ? 16 : 24); m.body.rotation.x = m.spin; m.sq.scale.setScalar(0.85); }
+      else if (m.st === 'recover') { m.body.rotation.z = Math.sin(performance.now() / 90) * 0.2; m.sq.scale.set(1.08, 0.9, 1.08); }
+      else m.spin = 0;
+    };
+  }
+
   function init(ctx) {
     C = ctx; scene = ctx.scene; lite = ctx.lite;
-    initProjs();
+    initProjs(); patchOld();
     let seed = 4242;
     for (const id in D) {
       const d = D[id], taken = C.mobs.map(m => m.home);
@@ -558,8 +641,8 @@ window.MONSTERS = (() => {
       });
     }
   }
-  const tick = dt => { tickProjs(dt); };
+  const tick = dt => { clock += dt; tickProjs(dt); tickLobs(dt); };
   const hide = m => hideTele(m);
-  const clear = () => { projs.forEach(p => { p.on = false; p.mesh.visible = false; }); };
+  const clear = () => { projs.forEach(p => { p.on = false; p.mesh.visible = false; }); lobs.forEach(p => { p.on = false; p.mesh.visible = false; p.ring.visible = false; }); };
   return { D, init, tick, clear, hide };
 })();

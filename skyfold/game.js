@@ -285,7 +285,7 @@
       case 'sit': HUD.say('Resting: HP and SP come back faster'); AU.play('sit'); break;
       case 'mobBurst': AU.play('burst'); FX.wave(e.m.x, e.m.y, e.m.z, e.r, 0xffb070, 0.5); FX.burst(e.m.x, e.m.y + 0.6, e.m.z, 26, { add: false, sp: e.r * 1.6, size: 0.24, life: 0.7, up: 1, grav: 2, col: new THREE.Color(0xf2c08a) }); CAM.kick(0.05); break;
       case 'mobNotice': HUD.num(e.m.x, e.m.y + 1.6, e.m.z, '!', 'crit'); AU.play('notice'); break;
-      case 'mobSlam': FX.wave(e.m.x, e.m.y, e.m.z, e.r * 1.4, 0xffd98a, 0.5); FX.burst(e.m.x, e.m.y + 0.2, e.m.z, 20, { add: false, flat: true, sp: 5, size: 0.35, life: 0.6, col: X.dust }); AU.play('slam'); CAM.kick(0.3, 2); break;
+      case 'mobSlam': FX.wave(e.m.x, e.m.y, e.m.z, e.r * 1.4, 0xffd98a, 0.5); FX.burst(e.m.x, e.m.y + 0.2, e.m.z, 20, { add: false, flat: true, sp: 5, size: 0.35, life: 0.6, col: X.dust }); AU.play('slam'); CAM.kick(e.r > 3 ? 0.3 : 0.1, 2); break;
       case 'mobWind': AU.play('tele'); break;
       case 'mobLunge': AU.play('lunge'); break;
       case 'mobLand': AU.play('mobLand'); FX.burst(e.m.x, e.m.y + 0.1, e.m.z, 6, { add: false, flat: true, sp: 2, size: 0.3, life: 0.5, col: X.dust }); break;

@@ -154,7 +154,7 @@ window.COMBAT = (() => {
   function resetMob(m, x, z) {
     const g = W.groundAt(x, z);
     Object.assign(m, { x, z, y: g.y, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, yaw: Math.random() * 6.28, st: 'idle', t: rnd(0.5, 2), hp: m.T.hp, maxHp: m.T.hp, alive: true, flash: 0, cd: 0,
-      hitDone: false, aggro: false, hop: Math.random() * 6, wx: x, wz: z, squash: 1, sqv: 0, shown: 0, dmgT: 0, armor: false, air: false });
+      hitDone: false, aggro: false, hop: Math.random() * 6, wx: x, wz: z, squash: 1, sqv: 0, shown: 0, dmgT: 0, armor: false, air: false, bm: 1, var: '', fed: false, twin: false, pulsed: false, rcd: 0 });
     m.root.visible = true; m.root.scale.setScalar(1);
     if (m.T.reset) m.T.reset(m);
   }
@@ -162,7 +162,7 @@ window.COMBAT = (() => {
     scene = sc; lite = isLite;
     const TYPES = ['mossbun', 'mossbun', 'puffcap', 'mossbun', 'puffcap', 'mossbun', 'mossbun', 'puffcap', 'pebblit', 'pebblit'];   // mobs[0] is always a Mossbun
     spawnPoints().forEach((p, i) => { const m = buildMob(i, MOBS[TYPES[i] || 'mossbun']); m.home = p; resetMob(m, p.x, p.z); mobs.push(m); });
-    MONSTERS.init({ scene, lite, mobs, S, emit, faceTo, moveMob, hitPlayer, reset: resetMob });   // species 2-6 (monsters.js)
+    MONSTERS.init({ scene, lite, mobs, MOBS, S, emit, faceTo, moveMob, hitPlayer, reset: resetMob });   // species 2-6 (monsters.js)
   }
 
   // ---------- monster movement and AI ----------
@@ -186,26 +186,31 @@ window.COMBAT = (() => {
     const dx = P.pos.x - m.x, dz = P.pos.z - m.z, dist = Math.hypot(dx, dz), dy = P.pos.y - m.y, homeD = Math.hypot(m.x - m.home.x, m.z - m.home.z);
     const canSee = !P.dead && !S.off && dist < T.sight && Math.abs(dy) < 4 && P.state !== 'glide';
     let speed = 0;
-    switch (m.st) {
+    if (!(T.extra && T.extra(m, dt, { dx, dz, dist, dy, homeD }))) switch (m.st) {
       case 'idle': if (m.t <= 0) { const a = Math.random() * 6.28, d = rnd(1.5, 5); m.wx = m.home.x + Math.cos(a) * d; m.wz = m.home.z + Math.sin(a) * d; m.st = 'wander'; m.t = 4; } break;
       case 'wander': { faceTo(m, m.wx, m.wz, 4, dt); speed = T.wander; if (Math.hypot(m.wx - m.x, m.wz - m.z) < 0.5 || m.t <= 0) { m.st = 'idle'; m.t = rnd(1, 3); } break; }
       case 'notice': faceTo(m, P.pos.x, P.pos.z, 8, dt); if (m.t <= 0) { m.st = 'chase'; m.cd = 0.4; } break;
       case 'chase': {
         if (P.dead || S.off || dist > 16 || homeD > T.leash) { m.st = 'return'; m.aggro = false; break; }
         faceTo(m, P.pos.x, P.pos.z, 6, dt); speed = dist > Math.min(2, T.reach - 0.3) ? T.chase : 0;
-        if (dist < T.reach && m.cd <= 0 && Math.abs(dy) < 1.6) { m.st = 'wind'; m.t = T.wind; m.armor = true; emit('mobWind', { m }); }
+        if (dist < T.reach && m.cd <= 0 && Math.abs(dy) < 1.6) { m.fed = false; m.twin = false; m.pulsed = false; m.st = 'wind'; m.t = T.wind; m.armor = true; emit('mobWind', { m }); }
         break;
       }
-      case 'wind': faceTo(m, P.pos.x, P.pos.z, T.atkType === 'burst' ? 0 : 3.5, dt); if (m.t <= 0) {
+      case 'wind': faceTo(m, P.pos.x, P.pos.z, T.atkType === 'burst' ? 0 : 3.5, dt); if (m.t <= 0 && m.var === 'feint' && !m.fed) { m.fed = true; m.t = 0.55; m.kx = -Math.sin(m.yaw) * 6; m.kz = -Math.cos(m.yaw) * 6; emit('mobNotice', { m }); break; }   // Mossbun feint: hops back, then really lunges
+      if (m.t <= 0) {
         if (T.atkType === 'burst') {   // a spore ring: everything inside the telegraph circle is hit at once
-          if (dist < T.burstR + 0.3 && dy > -1.2 && dy < 1.8) hitPlayer(m);
-          m.st = 'daze'; m.t = T.daze; m.armor = false; m.cd = rnd(...T.cd); m.squash = 1.35; emit('mobBurst', { m, r: T.burstR });
+          if (dist < T.burstR * m.bm + 0.3 && dy > -1.2 && dy < 1.8) hitPlayer(m);
+          if (m.var === 'pulse' && !m.pulsed) { m.pulsed = true; m.st = 'wind'; m.t = 0.6; m.squash = 1.35; emit('mobBurst', { m, r: T.burstR * m.bm }); break; }   // Puffcap double pulse
+          m.st = 'daze'; m.t = T.daze; m.armor = false; m.cd = rnd(...T.cd); m.squash = 1.35; emit('mobBurst', { m, r: T.burstR * m.bm });
         } else { m.st = 'lunge'; m.t = T.lungeT; m.hitDone = false; m.vy = T.hopV; m.air = T.hopV > 0; emit('mobLunge', { m }); }
       } break;
       case 'lunge': {
         const sp = T.lunge * (0.4 + 0.6 * m.t / T.lungeT); if (!moveMob(m, Math.sin(m.yaw) * sp * dt, Math.cos(m.yaw) * sp * dt)) m.t = Math.min(m.t, 0.05);
         if (!m.hitDone && dist < T.r + 0.55 && dy > -1 && dy < 1.4) { m.hitDone = true; hitPlayer(m); }
-        if (m.t <= 0) { m.st = 'daze'; m.t = T.daze; m.armor = false; m.cd = rnd(...T.cd); emit('mobLand', { m }); }
+        if (m.t <= 0) {
+          if (m.var === 'twin' && !m.twin) { m.twin = true; m.st = 'wind'; m.t = 0.3; emit('mobLand', { m }); break; }   // Mossbun twin lunge: a quick second one
+          m.st = 'daze'; m.t = T.daze; m.armor = false; m.cd = rnd(...T.cd); emit('mobLand', { m });
+        }
         break;
       }
       case 'daze': if (m.t <= 0) m.st = 'chase'; break;
@@ -277,7 +282,7 @@ window.COMBAT = (() => {
       if (!due || A.done['h' + hi]) return; A.done['h' + hi] = true;
       let n = 0; const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
       for (const m of mobs) {
-        if (!m.alive || (sk.once && A.done[m.id])) continue;
+        if (!m.alive || (sk.once && A.done[m.id]) || (m.T.hittable && !m.T.hittable(m))) continue;
         const dx = m.x - P.pos.x, dz = m.z - P.pos.z, d = Math.hypot(dx, dz), dy = m.y - P.pos.y;
         if (d - m.T.r > sk.range || dy > 1.8 || dy < -2.2) continue;
         if (sk.arc < 360 && d > 0.9 && Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / d))) > sk.arc * Math.PI / 360) continue;
@@ -289,7 +294,7 @@ window.COMBAT = (() => {
   }
   function damageMob(m, sk, nx, nz) {
     const b = S.b || LOOT.bonus(), crit = Math.random() < b.crit;
-    const mul = b.dmgMul * (sk.sp ? b.skillMul : 1) * (S.weak > 0 ? 0.75 : 1) * 50 / (50 + m.T.def);   // stats, gear and the Weakened debuff; monster defense
+    const mul = b.dmgMul * (sk.sp ? b.skillMul : 1) * (S.weak > 0 ? 0.75 : 1) * 50 / (50 + m.T.def) * (m.T.takeMul ? m.T.takeMul(m, nx, nz) : 1);   // stats, gear and the Weakened debuff; monster defense
     const dmg = Math.max(1, Math.round(S.atk * sk.dmg * mul * rnd(0.9, 1.1) * (crit ? 1.5 : 1)));
     m.hp -= dmg; m.flash = 1; m.dmgT = 4; m.squash = 0.7; m.sqv = 0;
     const kb = sk.kb * (m.armor ? 0.25 : 1); m.kx = nx * kb; m.kz = nz * kb;
@@ -440,7 +445,8 @@ window.COMBAT = (() => {
       // white flash when hit, pulsing red while winding up
       const wind = m.st === 'wind' ? 1 - m.t / m.T.wind : 0, red = wind > 0 ? 0.25 + 0.35 * Math.abs(Math.sin(t * (8 + wind * 18))) : 0;
       for (const mt of m.mats) { mt.emissive = mt.emissive || new THREE.Color(); tmpC.setRGB(0, 0, 0).lerp(RED, red).lerp(WHITE, m.flash * 0.9); mt.emissive.copy(tmpC); }
-      m.tele.visible = wind > 0; if (wind > 0) { if (m.T.atkType === 'burst') { const r = m.T.burstR * (0.35 + 0.65 * wind); m.tele.scale.set(r, r, 1); m.tele.position.set(0, 0.06, 0); } else { const r = 0.5 + wind * 0.75, l = m.T.reach / 2.5; m.tele.scale.set(r * (m.T.r / 0.55), r * 1.6 * l, 1); m.tele.position.set(0, 0.06, 1.3 * l); } m.tele.material.opacity = 0.2 + wind * 0.5; }
+      m.tele.visible = wind > 0; if (wind > 0) { if (m.T.atkType === 'burst') { const r = m.T.burstR * m.bm * (0.35 + 0.65 * wind); m.tele.scale.set(r, r, 1); m.tele.position.set(0, 0.06, 0); } else { const r = 0.5 + wind * 0.75, l = m.T.reach / 2.5; m.tele.scale.set(r * (m.T.r / 0.55), r * 1.6 * l, 1); m.tele.position.set(0, 0.06, 1.3 * l); } m.tele.material.opacity = 0.2 + wind * 0.5; }
+      if (m.T.fx) m.T.fx(m, dt, t);
     }
   }
 
