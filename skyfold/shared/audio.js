@@ -2,7 +2,7 @@
 // Generic engine: keyboard, mouse, gamepad and touch feed one snapshot. Game-specific sounds live in the play() switch: add your own names there.
 // Mute zeroes the master. play(name) counts every request (QA reads the counts) even before the context exists.
 window.AUDIO = (() => {
-  let ac = null, master, comp, duckG, noiseBuf, wind = null, birdT = 3, muted = false;
+  let ac = null, master, comp, duckG, noiseBuf, wind = null, birdT = 3, muted = false, sfxVol = 1;
   const bus = {}, played = {};
   const A = { played, ready: () => !!ac, muted: () => muted, level: {} };
   const rr = (a, b) => a + Math.random() * (b - a);
@@ -15,7 +15,8 @@ window.AUDIO = (() => {
     master = ac.createGain(); master.gain.value = muted ? 0 : 0.85; comp.connect(master); master.connect(ac.destination);
     duckG = ac.createGain(); duckG.connect(comp);
     const mk = (name, g, out) => { bus[name] = ac.createGain(); bus[name].gain.value = g; bus[name].connect(out); };
-    mk('sfx', 0.9, comp); mk('ui', 0.6, comp); mk('wind', 0.9, duckG); mk('amb', 0.5, duckG);
+    mk('sfx', 0.9 * sfxVol, comp); mk('ui', 0.6 * sfxVol, comp); mk('wind', 0.9 * sfxVol, duckG); mk('amb', 0.5 * sfxVol, duckG);
+    bus.music = ac.createGain(); bus.music.gain.value = 1; bus.music.connect(comp);
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); let b = 0;
     for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = 0.97 * b + 0.03 * w; d[i] = w * 0.6 + b * 2.2; }   // white with some warmth
@@ -172,6 +173,9 @@ window.AUDIO = (() => {
     wind.bG.gain.setTargetAtTime(0.09 * on + 0.04 * Math.min(1, s.height / 20), t, 0.5);
     if (s.playing) { birdT -= dt; if (birdT <= 0) { birdT = rr(4, 10); if (s.height < 12) A.play('bird'); } }
   };
+  // volume for every sound effect bus (0-1); music has its own bus (A.music()) so it can get its own slider
+  A.setSfxVol = v => { sfxVol = Math.max(0, Math.min(1, v)); if (!ac) return; const t = ac.currentTime; for (const [n, b] of [['sfx', 0.9], ['ui', 0.6], ['wind', 0.9], ['amb', 0.5]]) bus[n].gain.setTargetAtTime(b * sfxVol, t, 0.03); };
+  A.ctx = () => ac; A.music = () => bus.music || null; A.noise = () => noiseBuf;
   A.setMuted = m => { muted = !!m; if (master) master.gain.setTargetAtTime(muted ? 0 : 0.85, ac.currentTime, 0.05); };
   return A;
 })();

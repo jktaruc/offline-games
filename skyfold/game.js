@@ -5,12 +5,13 @@
 
   // ---------- options (saved in skyfold-v1; bad values are cleaned on load) ----------
   const KEY = 'skyfold-v1';
-  const DEF = { sens: 1, stick: 1, camDist: 5, invertY: false, lite: false, mute: false, q: 'auto' };
+  const DEF = { sens: 1, stick: 1, camDist: 5, invertY: false, lite: false, mute: false, q: 'auto', music: 0.6, sfx: 1 };
   const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v)) ? Math.max(lo, Math.min(hi, v)) : d;
   function clean(o) {
     o = (o && typeof o === 'object') ? o : {};
     return { sens: num(o.sens, 0.2, 3, DEF.sens), stick: num(o.stick, 0.2, 3, DEF.stick), camDist: num(o.camDist, 3, 8, DEF.camDist),
       invertY: typeof o.invertY === 'boolean' ? o.invertY : DEF.invertY, lite: typeof o.lite === 'boolean' ? o.lite : DEF.lite, mute: typeof o.mute === 'boolean' ? o.mute : DEF.mute,
+      music: num(o.music, 0, 1, DEF.music), sfx: num(o.sfx, 0, 1, DEF.sfx),
       q: LOOK.NAMES[o.q] ? o.q : o.lite === true ? 'low' : DEF.q };   // graphics quality (look.js); old low-power saves become Low
   }
   var booted = false;
@@ -375,6 +376,7 @@
     if (!tl.hidden) { const g = $('#tgrab'), c = P.state === 'climb'; g.classList.toggle('act', c); const t = c ? 'Let go' : 'Dodge'; if (g.textContent !== t) g.textContent = t; }
     BLOG.tick(dt, paused);
     AU.update(dt, { speed: P.vel.length(), glide: P.state === 'glide', height: P.hag > 1e6 ? 40 : P.hag, playing: started && !paused });
+    MUSIC.update(dt, musicState());
     if (postOn) {
       camera.updateMatrixWorld();
       sv.copy(SUN_DIR).multiplyScalar(500).add(camera.position).project(camera);
@@ -396,7 +398,7 @@
   // ---------- title, pause, options ----------
   const ui = { title: $('#title'), pause: $('#pause'), hud: $('#hud') };
   function play() {
-    AU.init(); AU.setMuted(opts.mute); AU.play('click');
+    audioOn(); AU.play('click');
     ui.title.hidden = true; ui.pause.hidden = true; ui.hud.hidden = false;
     if (!started) { started = true; CAM.set(P.yaw, 14 * Math.PI / 180); QUESTS.begin(); }
     paused = false; last = performance.now(); acc = 0;
@@ -483,11 +485,20 @@
   IN.onPause = () => pause();
   // O toggles fullscreen; F talks now (John: a key near WASD)
   IN.onAny = code => { if (code === 'KeyN') setMute(!opts.mute); if (code === 'KeyM' && started) { if (MAP.isOpen()) MAP.close(); else if (!paused && !QUESTS.busy()) MAP.open(); } if (code === 'KeyO' && !paused && started) toggleFull(); };
+  // audio starts on the first real input (browser autoplay rule); music follows the Music slider, effects the SFX slider
+  function audioOn() { AU.init(); AU.setMuted(opts.mute); AU.setSfxVol(opts.sfx); MUSIC.setVol(opts.music); MUSIC.begin(); }
+  for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, function once() { audioOn(); for (const e2 of ['pointerdown', 'keydown', 'touchend']) removeEventListener(e2, once, true); }, true);
+  MUSIC.setLite(lite);
+  function musicState() {
+    let boss = false, fight = false;
+    for (const m of CB.mobs) { if (!m.alive || !m.aggro) continue; const d = Math.hypot(m.x - P.pos.x, m.z - P.pos.z); if (d < 26) fight = true; if (d < 45 && (m.T.boss || m.T.rank === 'boss')) boss = true; }
+    return { started, paused, town: CB.S.off, boss, fight, glide: P.state === 'glide' };
+  }
   function setMute(m) { opts.mute = m; saveOpts(opts); AU.setMuted(m); $('#mute').innerHTML = m ? '&#128263;' : '&#128266;'; $('#o-mute').checked = m; }
   $('#mute').onclick = () => { AU.init(); setMute(!opts.mute); };
   function syncOpts() {
     $('#o-sens').value = opts.sens; $('#o-stick').value = opts.stick; $('#o-dist').value = opts.camDist;
-    $('#o-inv').checked = opts.invertY; $('#o-q').value = opts.q; $('#o-qnow').textContent = `Now: ${LOOK.NAMES[QL.name]}`; $('#o-mute').checked = opts.mute;
+    $('#o-inv').checked = opts.invertY; $('#o-q').value = opts.q; $('#o-qnow').textContent = `Now: ${LOOK.NAMES[QL.name]}`; $('#o-mute').checked = opts.mute; $('#o-mus').value = opts.music; $('#o-sfx').value = opts.sfx;
     $('#p-keys').innerHTML = IN.last() === 'touch' ? 'Left thumb move &middot; drag the right side to look &middot; Attack, skill, Jump (glides in the air), Dodge (lets go on a wall), Lock, Auto (walks in and keeps attacking) and Sprint buttons' : IN.last() === 'pad'
       ? 'Left stick move &middot; right stick camera &middot; A jump / glide &middot; X attack / talk &middot; Y / RB / LB / LT skills &middot; L3 swap skill set &middot; B dodge or drop &middot; R3 lock on &middot; Back auto attack &middot; RT sprint &middot; Start pause'
       : '<kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump / glide &middot; left click or <kbd>J</kbd> attack &middot; <kbd>1</kbd>-<kbd>4</kbd> skills &middot; <kbd>E</kbd> swap skill set &middot; <kbd>5</kbd> <kbd>6</kbd> potions &middot; right click or <kbd>C</kbd> dodge / drop &middot; <kbd>Tab</kbd> lock on &middot; <kbd>R</kbd> auto attack &middot; <kbd>F</kbd> talk &middot; <kbd>O</kbd> fullscreen &middot; <kbd>M</kbd> map &middot; <kbd>N</kbd> mute';
@@ -497,6 +508,9 @@
   $('#o-q').onchange = e => { opts.q = e.target.value; opts.lite = opts.q === 'low'; saveOpts(opts); AU.play('click'); $('#o-qgo').hidden = LOOK.quality(opts.q, IN.isTouch, softGL).name === QL.name; };
   $('#o-qgo').onclick = () => { saveOpts(opts); location.reload(); };   // a new quality needs a fresh renderer: save, then reload
   $('#o-mute').onchange = e => setMute(e.target.checked);
+  $('#o-mus').oninput = e => { opts.music = +e.target.value; MUSIC.setVol(opts.music); saveOpts(opts); };
+  $('#o-sfx').oninput = e => { opts.sfx = +e.target.value; AU.setSfxVol(opts.sfx); saveOpts(opts); };
+  $('#o-sfx').onchange = () => AU.play('hit');
   setMute(opts.mute); syncOpts(); CAM.want = CAM.dist = opts.camDist;
 
   // ---------- loop ----------

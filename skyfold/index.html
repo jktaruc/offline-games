@@ -101,7 +101,9 @@
         <label class="chk"><input id="o-inv" type="checkbox"> Invert Y</label>
         <label>Graphics <span class="qrow"><select id="o-q"><option value="auto">Auto</option><option value="low">Low (smoothest)</option><option value="med">Medium</option><option value="high">High (prettiest)</option></select><small id="o-qnow"></small></span></label>
         <button id="o-qgo" class="ghostbtn" hidden>Apply graphics (reloads)</button>
-        <label class="chk"><input id="o-mute" type="checkbox"> Mute</label>
+        <label>Music <input id="o-mus" type="range" min="0" max="1" step="0.05"></label>
+        <label>Sound effects <input id="o-sfx" type="range" min="0" max="1" step="0.05"></label>
+        <label class="chk"><input id="o-mute" type="checkbox"> Mute all sound</label>
       </div>
       <button id="fs3" class="ghostbtn" hidden>Fullscreen</button>
       <button id="p-chars" class="ghostbtn">Characters (saves first)</button>
@@ -118,6 +120,7 @@
   <script src="world.js"></script>
   <script src="shared/physics.js"></script>
   <script src="shared/audio.js"></script>
+  <script src="music.js"></script>
   <script src="player.js"></script>
   <script src="fx.js"></script>
   <script src="gear.js"></script>

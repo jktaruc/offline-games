@@ -276,7 +276,7 @@ window.QUESTS = (() => {
   function tick(dt) {
     if (!built) return;
     for (const id of ORDER) { const d = QD[id]; if (d.auto && !Q.q[id] && d.auto()) start(id, !Q.opened || !!d.chapter); }
-    if (on('gap') && Q.ch < CHAPTER.n && !QA) { Q.ch = CHAPTER.n; dirty = true; play(SCENES.chapter(), { letter: true, then: () => { HUD.popup(`Chapter ${CHAPTER.n} complete`, 'Thank you for playing!'); AUDIO.play('qdone'); save(); } }); return; }
+    if (on('gap') && Q.ch < CHAPTER.n && !QA) { Q.ch = CHAPTER.n; dirty = true; MUSIC.sting(); play(SCENES.chapter(), { letter: true, then: () => { HUD.popup(`Chapter ${CHAPTER.n} complete`, 'Thank you for playing!'); AUDIO.play('qdone'); save(); } }); return; }
     for (const id of ORDER) {
       const s = step(id); if (!s) continue; const q = Q.q[id];
       if (s.t === 'cond' && s.test()) advance(id);
