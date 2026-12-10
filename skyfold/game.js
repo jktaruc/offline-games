@@ -12,13 +12,15 @@
     return { sens: num(o.sens, 0.2, 3, DEF.sens), stick: num(o.stick, 0.2, 3, DEF.stick), camDist: num(o.camDist, 3, 8, DEF.camDist),
       invertY: typeof o.invertY === 'boolean' ? o.invertY : DEF.invertY, lite: typeof o.lite === 'boolean' ? o.lite : DEF.lite, mute: typeof o.mute === 'boolean' ? o.mute : DEF.mute };
   }
+  var booted = false;
   function loadOpts() {
     let raw = null; try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { raw = null; }
     const o = clean(raw && raw.opt);
-    CB.restore(raw && raw.prog);   // base/job level and EXP (cleaned the same way)
+    if (!booted) { booted = true; CHARS.init(raw && raw.prog); const ch = CHARS.active(); CB.restore(ch ? ch.prog : null); }   // characters: each slot keeps its own progress
+    else CB.restore(raw && raw.prog);
     saveOpts(o); return o;
   }
-  function saveOpts(o) { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, opt: o || opts, prog: CB.progress() })); } catch (e) { /* private mode */ } }
+  function saveOpts(o) { const prog = CB.progress(); try { localStorage.setItem(KEY, JSON.stringify({ v: 1, opt: o || opts, prog })); } catch (e) { /* private mode */ } if (booted && window.CHARS) CHARS.saveProg(prog); }
   let opts = loadOpts();
   // no GPU (software WebGL) means low power too; #qa keeps full quality so every effect is tested
   const softGL = (() => { try { const gl = document.createElement('canvas').getContext('webgl2'), x = gl && gl.getExtension('WEBGL_debug_renderer_info');
@@ -451,6 +453,14 @@
   for (const id of ['#fs', '#fs2', '#fs3']) { $(id).hidden = !fsOK; $(id).onclick = toggleFull; }
   syncTouch();
   $('#play').onclick = play; $('#resume').onclick = play;
+  // characters: the title lists the save slots; the creation screen turns the Novice to face the camera
+  let camKeep = null;
+  CHARS.bind({ play, preview(on) {
+    if (on) { camKeep = CAM.want; reset(); CAM.want = 3.8; const tall = innerHeight > innerWidth;
+      if (tall) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.3, innerWidth, innerHeight); else camera.setViewOffset(innerWidth, innerHeight, innerWidth * 0.2, 0, innerWidth, innerHeight); }
+    else { camera.clearViewOffset(); CAM.want = camKeep || opts.camDist; reset(); }
+  } });
+  $('#p-chars').onclick = () => { saveOpts(); location.reload(); };
   canvas.addEventListener('mousedown', e => { if (started && !paused && !IN.locked) { IN.lock(canvas); dragging = true; } });
   addEventListener('mouseup', () => { dragging = false; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -490,7 +500,8 @@
       let n = 0;
       while (acc >= STEP && n++ < 8) { step(STEP); acc -= STEP; }
       if (n >= 8) acc = 0;
-    } else if (!started) { W.tick(dt); titleT += dt; CAM.yaw = W.SPAWN.yaw + Math.PI * 0.85 + Math.sin(titleT * 0.15) * 0.4; CAM.pitch = 0.12; }
+    } else if (!started && CHARS.creating()) { W.tick(dt); titleT += dt; CAM.yaw = P.yaw + Math.PI + 0.3 + Math.sin(titleT * 0.4) * 0.12; CAM.pitch = 0.1; }
+    else if (!started) { W.tick(dt); titleT += dt; CAM.yaw = W.SPAWN.yaw + Math.PI * 0.85 + Math.sin(titleT * 0.15) * 0.4; CAM.pitch = 0.12; }
     if (started && paused) W.tick(dt);   // the world keeps breathing under the pause menu
     render(dt, started && !paused ? acc / STEP : 1);
     requestAnimationFrame(frame);

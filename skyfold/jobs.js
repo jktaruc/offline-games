@@ -202,6 +202,14 @@ window.JOBS = (() => {
     afterGear();
   }
   // after the gear models are shown: job accessories; a helmet hides the hat, circlet and feather (and the leaf tuft stays under the hat)
+  // characters: hair, skin and Novice outfit colour from the character's look (jobs still wear their own outfit)
+  function setOutfit(o) {
+    if (!rig) return; Object.assign(R.base, o);
+    for (const k of ['hair', 'skin']) if (o[k] !== undefined && rig.mats[k]) rig.mats[k].color.setHex(o[k]);
+    applyLook(R.preview || S.job);
+  }
+  // the character screen previews a job outfit and weapon (null: back to the real job)
+  function previewJob(k) { if (!rig) return; R.preview = k && JOBS[k] ? k : null; applyLook(R.preview || S.job); applyWeapon(R.preview ? JOBS[R.preview].weapon : wtype()); }
   function afterGear() {
     if (!rig || !R.acc.bladeguard) return; const jid = R.preview || R.lookJob || S.job, g = LT.eqItem && LT.eqItem('head'), helm = !R.preview && g && window.GEAR && GEAR.DEF[g.id];
     for (const k in R.acc) R.acc[k].forEach(m => { m.visible = k === jid && !helm; });
@@ -694,5 +702,5 @@ window.JOBS = (() => {
   function reset() { for (const p of projs) { p.on = false; p.mesh.visible = false; } for (const a of areas) { a.on = false; a.ring.visible = a.ring2.visible = false; } if (wall) { wall.on = false; wall.g.visible = false; } S.buffs = {}; }
 
   return { BASE_ASPD, JOBS, FIRST, COMBOS, SHR, BELL, TR, J, job, wtype, maxJ, hasJob, bar, barKey, locked, combo, reach, swap, bonus, newSkills, canUse, takeMul, hurtMul, noFlinch, buffText, aimYaw, target, fire, onHit,
-    init, restore, tick, animate, reset, afterGear, setJob, openScreen, closeScreen, startTrial, spawnWave, failTrial, isOpen: () => J.open, projs, areas, applyLook };
+    init, restore, tick, animate, reset, afterGear, setJob, openScreen, closeScreen, startTrial, spawnWave, failTrial, isOpen: () => J.open, projs, areas, applyLook, setOutfit, previewJob };
 })();
