@@ -10,6 +10,8 @@ window.QUESTS = (() => {
   let scene, lite, hooks, built = false;
 
   // ---------- places ----------
+  // the chapter this build ends on: change the title here (it shows on the ending card and in the quest log)
+  const CHAPTER = { n: 1, title: 'The Dimming Light' };
   const QUARRY = { x: 10, z: -45 };
   const ISLET = { x: 126, z: -3 };
   const LEDGE = () => ({ x: W.TOWER.x, z: W.TOWER.z - 4.5, y: W.TOWER.mid });
@@ -20,7 +22,7 @@ window.QUESTS = (() => {
 
   // ---------- state (saved) ----------
   // q[id] = { st: 'on' | 'done', s: step, n: count, rel: relic drop spot, got: summits rung }
-  const Q = { q: {}, opened: false, lit: 0, keys: [] };
+  const Q = { q: {}, opened: false, lit: 0, keys: [], ch: 0 };   // ch: the last chapter ending you have seen
   const on = id => Q.q[id] && Q.q[id].st === 'on';
   const done = id => !!(Q.q[id] && Q.q[id].st === 'done');
 
@@ -64,8 +66,8 @@ window.QUESTS = (() => {
         { t: 'talk', npc: 'waystone', hint: 'Bring the second fragment to the Waystone', lit: 2, scene: 'relight2' },
       ],
       reward: { glints: 450, exp: 700, jexp: 420, items: { blue: 3 }, gear: { novice: 'cleaver', bladeguard: 'cleaver', sparkweaver: 'sapstaff', windrunner: 'featherbow' } } },
-    gap: { main: true, title: 'Across the Gap', blurb: 'The last fragment is on the next island, drifting just out of glide range.', auto: () => done('quarry'),
-      steps: [{ t: 'later', hint: 'The next island is too far to glide to, for now. Your journey continues in a later update.' }] },
+    gap: { main: true, title: 'Across the Gap', blurb: 'The last fragment is on the next island, drifting just out of glide range.', auto: () => done('quarry'), chapter: 2,
+      steps: [{ t: 'later', hint: `Chapter ${CHAPTER.n + 1} is on its way. The world stays open: explore, fight and help out until then.` }] },
 
     herbs: { title: 'Tilly’s Missing Herbs', giver: 'tilly', blurb: 'Tilly’s herb basket blew right off her stall.',
       offer: [['Tilly', 'Oh no, oh no. My herb basket blew right off the stall!'], ['Tilly', 'Could you bring me 10 Moss Tufts? The Mossbuns are always nibbling them, so they carry plenty.']],
@@ -246,7 +248,8 @@ window.QUESTS = (() => {
   const bossPool = [];
   function tick(dt) {
     if (!built) return;
-    for (const id of ORDER) { const d = QD[id]; if (d.auto && !Q.q[id] && d.auto()) start(id, !Q.opened); }
+    for (const id of ORDER) { const d = QD[id]; if (d.auto && !Q.q[id] && d.auto()) start(id, !Q.opened || !!d.chapter); }
+    if (on('gap') && Q.ch < CHAPTER.n && !QA) { Q.ch = CHAPTER.n; dirty = true; play(SCENES.chapter(), { letter: true, then: () => { HUD.popup(`Chapter ${CHAPTER.n} complete`, 'Thank you for playing!'); AUDIO.play('qdone'); save(); } }); return; }
     for (const id of ORDER) {
       const s = step(id); if (!s) continue; const q = Q.q[id];
       if (s.t === 'cond' && s.test()) advance(id);
@@ -356,7 +359,7 @@ window.QUESTS = (() => {
     const row = (id, cls) => { const d = QD[id], q = Q.q[id];
       return `<div class="qrow ${cls}"><b>${esc(d.title)}</b>${cls === 'on' ? `<small>${esc(hintOf(id))}</small><em>${esc(d.blurb)}</em>` : cls === 'av' ? `<small>${esc(npcName(d.giver))} has something to ask you. Look for the “!”.</small>` : ''}${cls !== 'done' && d.reward ? `<i class="qst">Reward: ${esc(rewardText(id))}</i>` : ''}${q && q.st === 'on' && QD[id].steps.length > 1 ? `<i class="qst">Step ${q.s + 1} of ${QD[id].steps.length}</i>` : ''}</div>`; };
     const main = ORDER.filter(i => QD[i].main), side = ORDER.filter(i => !QD[i].main);
-    let h = '<p class="bnote">Main story</p>';
+    let h = `<p class="bnote">Main story · Chapter ${CHAPTER.n}: ${esc(CHAPTER.title)}</p>`;
     const cur = main.filter(on);
     h += cur.length ? cur.map(i => row(i, 'on')).join('') : '<p class="bnone">Talk to Old Wren by the rope bridge to begin.</p>';
     const dn = main.filter(done); if (dn.length) h += `<p class="qdone">${dn.map(i => '✓ ' + esc(QD[i].title)).join('<br>')}</p>`;
@@ -488,6 +491,18 @@ window.QUESTS = (() => {
         { text: 'Far out past the cloud sea, the other islands slide a little further away.', cam: { p: vv(s.x - 6, s.y + 7, s.z - 6), l: vv(s.x - 60, s.y - 5, s.z - 30), dur: 2.4, p2: vv(s.x - 7, s.y + 8, s.z - 4), l2: vv(s.x - 60, s.y - 2, s.z + 10) } },
       ];
     },
+    chapter: () => {
+      const s = stone(), look = vv(s.x, s.y + 6, s.z), sp = { x: W.SPAWN.x, y: W.groundAt(W.SPAWN.x, W.SPAWN.z, 60).y, z: W.SPAWN.z };
+      const dx = s.x - sp.x, dz = s.z - sp.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+      return [
+        { text: 'Two fragments are home. The Waystone sings, and for now the islands hold still.', cam: { p: vv(s.x - ux * 30 + uz * 12, s.y + 14, s.z - uz * 30 - ux * 12), l: look, p2: vv(s.x - ux * 22 + uz * 16, s.y + 18, s.z - uz * 22 - ux * 16), l2: vv(s.x, s.y + 12, s.z), cut: true, drift: 12 } },
+        { text: 'Far past the cloud sea, a kite-cape catches the wind. Juno is waiting for you on the next island.', cam: { p: vv(sp.x, sp.y + 24, sp.z), l: vv(sp.x + 200, sp.y + 4, sp.z), dur: 2.6, p2: vv(sp.x + 10, sp.y + 22, sp.z + 4), l2: vv(sp.x + 200, sp.y + 10, sp.z + 20) } },
+        { text: 'And deep below, something with roots turns over in its sleep.', fx: () => { C.shake = 0.12; AUDIO.play('dim'); } },
+        { black: 1, title: `Chapter ${CHAPTER.n}<br><span>${CHAPTER.title}</span><small>complete</small>`, auto: 3.2, fx: () => AUDIO.play('relight') },
+        { black: 1, title: `<small>The story continues in Chapter ${CHAPTER.n + 1}.<br>The world stays open: keep exploring, fighting and helping out.</small>`, auto: 4 },
+        { black: 0, auto: 1.2 },
+      ];
+    },
     relight1: () => relight('The fragment slides home with a soft click. The Waystone breathes in.', 'Somewhere far off, the islands stop drifting. Just for now.'),
     relight2: () => relight('The second fragment clicks into place. The Waystone sings two notes now.', 'The light reaches past the bridge, out over the cloud sea. One fragment to go.'),
     gravelback: () => {
@@ -522,10 +537,11 @@ window.QUESTS = (() => {
   }
 
   // ---------- save / load ----------
-  const saveState = () => ({ v: 1, q: JSON.parse(JSON.stringify(Q.q)), opened: Q.opened, lit: Q.lit, keys: Q.keys.slice() });
+  const saveState = () => ({ v: 1, q: JSON.parse(JSON.stringify(Q.q)), opened: Q.opened, lit: Q.lit, keys: Q.keys.slice(), ch: Q.ch });
   function load(o) {
-    Q.q = {}; Q.opened = false; Q.lit = 0; Q.keys = []; for (const r of R.list.slice()) dropRelic(r); said.clear();
+    Q.q = {}; Q.opened = false; Q.lit = 0; Q.keys = []; Q.ch = 0; for (const r of R.list.slice()) dropRelic(r); said.clear();
     if (!o || typeof o !== 'object') return;
+    Q.ch = Number.isInteger(o.ch) ? Math.max(0, o.ch) : 0;
     Q.opened = o.opened === true; Q.lit = Number.isInteger(o.lit) ? Math.max(0, Math.min(3, o.lit)) : 0;
     Q.keys = Array.isArray(o.keys) ? o.keys.filter(k => KEYS[k]) : [];
     for (const id in (o.q && typeof o.q === 'object' ? o.q : {})) {
@@ -561,5 +577,5 @@ window.QUESTS = (() => {
     built = true;
   }
 
-  return { Q, QD, ORDER, SCENES, init, tick, ev, talk, chat, animate, cam, input, busy, play, talkBox, begin, save: saveState, load, logHTML, on, done, start, advance, spawnBoss, relics: R.list, get gb() { return gb; } };
+  return { CHAPTER, Q, QD, ORDER, SCENES, init, tick, ev, talk, chat, animate, cam, input, busy, play, talkBox, begin, save: saveState, load, logHTML, on, done, start, advance, spawnBoss, relics: R.list, get gb() { return gb; } };
 })();

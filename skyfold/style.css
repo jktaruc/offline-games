@@ -315,3 +315,4 @@ body.insafe #ts1, body.insafe #ts2, body.insafe #ts3, body.insafe #ts4, body.ins
 .svfile { position: relative; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; } .svfile input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .svpick { margin: 8px 0; } .svslots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; } .svslots button { min-height: 44px; font-size: 13px; } .svslots button.used { opacity: .85; }
 #saves .arm { background: #e0603c; color: #fff; } .sverr { color: #c0392b; font-weight: 800; } .svok { color: #2e8b57; font-weight: 800; }
+#cine .ctitle small { display: block; margin-top: 10px; font: 800 20px/1.5 var(--round); color: #e9e4ef; letter-spacing: 0; text-shadow: none; }
