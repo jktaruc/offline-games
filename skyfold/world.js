@@ -170,7 +170,7 @@ window.WORLD = (() => {
 
   // ---------- rendering ----------
   const col3 = (h) => new THREE.Color(h);
-  const GRASS = [col3(0x7cc757), col3(0xb2dc68), col3(0x5aaa55)], ROCK = col3(0xc9ae92), ROCK2 = col3(0x9a7f74), EARTH = col3(0x8b6a55), MOSS = col3(0x7fb85c);
+  const GRASS = [col3(0x6cb64e), col3(0xa8cf5c), col3(0x4c9450)], DRY = col3(0xc9c46e), SHADE = col3(0x3f7f4f), ROCK = col3(0xc9ae92), ROCK2 = col3(0x9a7f74), EARTH = col3(0x8b6a55), MOSS = col3(0x7fb85c);
   const vis = { wisps: [], wispM: null, grass: [], cam: new THREE.Vector3(0, 0, 0), flag: null, clouds: [], layers: [], roots: [], sea: null, t: 0 };
 
 
@@ -179,10 +179,12 @@ window.WORLD = (() => {
   function terrainColor(x, y, z, ny, f) {
     const n = Math.sin(x * 0.21) * Math.cos(z * 0.17) + Math.sin(x * 0.05 + z * 0.09);
     tc.copy(GRASS[0]).lerp(GRASS[1], sstep((n - 0.1) / 1.1)).lerp(GRASS[2], sstep((-n - 0.1) / 1.1));
+    const n2 = Math.sin(x * 0.083 + 1.7) * Math.sin(z * 0.071 - 0.4) + 0.35 * Math.sin(x * 0.31 - z * 0.27);   // big sunny dry patches and cooler hollows
+    tc.lerp(DRY, sstep((n2 - 0.45) / 0.6) * 0.45).lerp(SHADE, sstep((-n2 - 0.55) / 0.5) * 0.35);
     const band = 0.5 + 0.5 * Math.sin(y * 1.4 + Math.sin(x * 0.3) * 0.8);
     tc2.copy(ROCK).lerp(ROCK2, band * 0.7);
     tc.lerp(tc2, 1 - sstep((ny - 0.72) / 0.14));
-    if (f > 0.93) tc.lerp(EARTH, sstep((f - 0.94) / 0.06) * 0.85);
+    if (f > 0.86) tc.lerp(MOSS, sstep((f - 0.86) / 0.06) * 0.35).lerp(EARTH, sstep((f - 0.91) / 0.09) * 0.85);   // a soft mossy lip, then earth at the edge
     const td = Math.hypot(x - TOWN.cx, z - TOWN.cz);   // Hearthrock's cobbled plaza: warm stone with a darker joint pattern
     if (td < 11) { const j = Math.abs(Math.sin(x * 2.1 + Math.sin(z * 1.7))) * Math.abs(Math.sin(z * 2.3 + Math.sin(x * 1.3))); tc2.setRGB(0.84, 0.76, 0.64).lerp(col3(0xa89580), j < 0.12 ? 0.8 : 0.1 + 0.1 * Math.sin(x * 0.7 + z)); tc.lerp(tc2, 1 - sstep((td - 9.5) / 1.5)); }
     return tc;
@@ -354,7 +356,7 @@ window.WORLD = (() => {
     });
     // wind-swaying grass tufts (three blades each) and flowers with stems
     // one tuft = 5 curved tapered blades (3 height segments; 2 in lite), colour darker/earthier at the root, bright at the tip
-    const cB = col3(0x3a7d44), cT = col3(0xcdea6e), SEGS = lite ? 2 : 3, NB = lite ? 3 : 4;
+    const cB = col3(0x356f45), cT = col3(0xbadb6c), SEGS = lite ? 2 : 3, NB = lite ? 3 : 4;
     const bp = [], bn = [], bc = [];
     for (let b = 0; b < NB; b++) {
       const ang = b / NB * Math.PI * 2 + 0.6, ca = Math.cos(ang), sa = Math.sin(ang), r0 = 0.05 + (b % 2) * 0.04, hgt = 0.34 + (b % 3) * 0.08, wid = 0.034, lean = 0.1 + (b % 2) * 0.07;
@@ -388,7 +390,7 @@ window.WORLD = (() => {
       const clump = Math.sin(x * 0.13) * Math.cos(z * 0.11) + Math.sin(x * 0.05 - z * 0.07);
       if (n < N && (clump > -1.5 || rnd() < 0.6)) {
         e.set((rnd() - 0.5) * 0.3, rnd() * 3, (rnd() - 0.5) * 0.3); q.setFromEuler(e); const k2 = 0.7 + rnd() * 0.8; sc.set(k2, k2 * (0.8 + rnd() * 0.7), k2);
-        const ch = chunks[Math.min(CX - 1, Math.floor((x + 62) / CS)) * CZ + Math.min(CZ - 1, Math.floor((z + 62) / CS))]; ch.m.push(mtx.compose(p.set(x, s.h - 0.03, z), q, sc).clone()); n++; ch.r.push(rnd()); ch.c.push(tcol.setHSL(0.27 + rnd() * 0.07 - Math.max(0, clump) * 0.02, 0.4 + rnd() * 0.25, 0.78 + rnd() * 0.2).clone());
+        const ch = chunks[Math.min(CX - 1, Math.floor((x + 62) / CS)) * CZ + Math.min(CZ - 1, Math.floor((z + 62) / CS))]; ch.m.push(mtx.compose(p.set(x, s.h - 0.03, z), q, sc).clone()); n++; ch.r.push(rnd()); ch.c.push(tcol.setHSL(0.25 + rnd() * 0.08 - Math.max(0, clump) * 0.025, 0.32 + rnd() * 0.22, 0.74 + rnd() * 0.2).clone());
       }
       if (rnd() < 0.05 && fn.some(c => c < FPER)) {   // flower clusters of 2-6 spread through the meadow
         const cnt = 2 + Math.floor(rnd() * 5), fc = Math.floor(rnd() * 6);
@@ -439,7 +441,7 @@ window.WORLD = (() => {
       vis.clouds.push(bank);
     }
     vis.puffs = puffs; scene.add(puffs); puffs.frustumCulled = false;
-    const WISPS = lite ? 6 : 16, wispM = new THREE.InstancedMesh(puffG, new THREE.MeshBasicMaterial({ color: 0xf4f2ff, transparent: true, opacity: 0.32, depthWrite: false, fog: true, vertexColors: false }), WISPS);
+    const WISPS = lite ? 6 : 16, wispM = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softTex('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)'), color: 0xf4f2ff, transparent: true, opacity: 0.5, depthWrite: false, fog: true, side: THREE.DoubleSide }), WISPS);   // soft flat streaks (faceted puffs showed as ghost blobs from below)
     for (let k = 0; k < WISPS; k++) vis.wisps.push({ x: -300 + rnd() * 700, y: CLOUD_Y + 70 + rnd() * 70, z: -520 + rnd() * 1040, v: 14 + rnd() * 6, s: 40 + rnd() * 60, ph: rnd() * 6.28 });
     vis.wispM = wispM; wispM.frustumCulled = false; wispM.renderOrder = -1; scene.add(wispM); updateClouds(0);
     return vis;

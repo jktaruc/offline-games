@@ -98,7 +98,7 @@ window.COMBAT = (() => {
   const mobs = [];
   let scene, lite;
   function buildMob(id, T0) {
-    const T = c => W.toon(c), ol = new THREE.MeshBasicMaterial({ color: 0x2c2340, side: THREE.BackSide });
+    const T = c => LOOK.rim(W.toon(c), 0.26), ol = new THREE.MeshBasicMaterial({ color: 0x2c2340, side: THREE.BackSide });
     const root = new THREE.Group(), sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
     const add = (g, m, p, x = 0, y = 0, z = 0, o = 0) => { const k = new THREE.Mesh(g, m); k.position.set(x, y, z); k.castShadow = !lite; p.add(k); if (o) { const h = new THREE.Mesh(g, ol); h.scale.setScalar(o); k.add(h); } return k; };
     const eyeM = new THREE.MeshBasicMaterial({ color: 0x2c2340 }), glint = new THREE.MeshBasicMaterial({ color: 0xffffff }), cheek = new THREE.MeshBasicMaterial({ color: 0xff9f9a, transparent: true, opacity: 0.75 });

@@ -32,7 +32,7 @@ window.MONSTERS = (() => {
   let clock = 0;
 
   // ---------- small kit ----------
-  const T = c => W.toon(c);
+  const T = c => LOOK.rim(W.toon(c), 0.26);   // rim light (look.js) so monsters read against the grass
   let OL; const ol = () => OL || (OL = new THREE.MeshBasicMaterial({ color: 0x2c2340, side: THREE.BackSide }));
   function add(g, m, p, x = 0, y = 0, z = 0, o = 0) {
     const k = new THREE.Mesh(g, m); k.position.set(x, y, z); k.castShadow = !lite; p.add(k);

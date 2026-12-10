@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#a9d3f2" />
   <title>Skyfold</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="look.css" />
 <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-180.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -97,7 +98,8 @@
         <label>Stick sensitivity <input id="o-stick" type="range" min="0.2" max="3" step="0.1"></label>
         <label>Camera distance <input id="o-dist" type="range" min="3" max="8" step="0.5"></label>
         <label class="chk"><input id="o-inv" type="checkbox"> Invert Y</label>
-        <label class="chk"><input id="o-lite" type="checkbox"> Low-power mode (after reload)</label>
+        <label>Graphics <span class="qrow"><select id="o-q"><option value="auto">Auto</option><option value="low">Low (smoothest)</option><option value="med">Medium</option><option value="high">High (prettiest)</option></select><small id="o-qnow"></small></span></label>
+        <button id="o-qgo" class="ghostbtn" hidden>Apply graphics (reloads)</button>
         <label class="chk"><input id="o-mute" type="checkbox"> Mute</label>
       </div>
       <button id="fs3" class="ghostbtn" hidden>Fullscreen</button>
@@ -109,6 +111,7 @@
 
   <script src="lib/three.min.js"></script>
   <script src="shared/stylekit.js"></script>
+  <script src="look.js"></script>
   <script src="shared/input.js"></script>
   <script src="world.js"></script>
   <script src="shared/physics.js"></script>

@@ -5,12 +5,13 @@
 
   // ---------- options (saved in skyfold-v1; bad values are cleaned on load) ----------
   const KEY = 'skyfold-v1';
-  const DEF = { sens: 1, stick: 1, camDist: 5, invertY: false, lite: false, mute: false };
+  const DEF = { sens: 1, stick: 1, camDist: 5, invertY: false, lite: false, mute: false, q: 'auto' };
   const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v)) ? Math.max(lo, Math.min(hi, v)) : d;
   function clean(o) {
     o = (o && typeof o === 'object') ? o : {};
     return { sens: num(o.sens, 0.2, 3, DEF.sens), stick: num(o.stick, 0.2, 3, DEF.stick), camDist: num(o.camDist, 3, 8, DEF.camDist),
-      invertY: typeof o.invertY === 'boolean' ? o.invertY : DEF.invertY, lite: typeof o.lite === 'boolean' ? o.lite : DEF.lite, mute: typeof o.mute === 'boolean' ? o.mute : DEF.mute };
+      invertY: typeof o.invertY === 'boolean' ? o.invertY : DEF.invertY, lite: typeof o.lite === 'boolean' ? o.lite : DEF.lite, mute: typeof o.mute === 'boolean' ? o.mute : DEF.mute,
+      q: LOOK.NAMES[o.q] ? o.q : o.lite === true ? 'low' : DEF.q };   // graphics quality (look.js); old low-power saves become Low
   }
   var booted = false;
   function loadOpts() {
@@ -25,14 +26,14 @@
   // no GPU (software WebGL) means low power too; #qa keeps full quality so every effect is tested
   const softGL = (() => { try { const gl = document.createElement('canvas').getContext('webgl2'), x = gl && gl.getExtension('WEBGL_debug_renderer_info');
     return !!x && /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)); } catch (e) { return false; } })();
-  const lite = opts.lite || /[?&]lite\b/.test(location.search) || (softGL && location.hash !== '#qa' && !/[?&]full\b/.test(location.search));
+  const QL = LOOK.quality(opts.q, IN.isTouch, softGL), lite = QL.lite;   // Auto picks Low on software GL, Medium on touch, High on desktop
 
   // ---------- renderer and scene ----------
   const canvas = $('#c');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, powerPreference: 'high-performance' });
   // resolution governor: slow frames lower the render scale (down to half), fast ones raise it again
   const touchDev = IN.isTouch, qaMode = location.hash === '#qa';
-  const RES = { base: lite ? 1 : qaMode ? 0.4 : Math.min(devicePixelRatio, touchDev ? 1.25 : 1.75), level: 0, scale: 1, slow: 0, fast: 0, last: 0 };
+  const RES = { base: lite ? 1 : qaMode ? 0.4 : Math.min(devicePixelRatio, QL.ratio), level: 0, scale: 1, slow: 0, fast: 0, last: 0 };
   renderer.setPixelRatio(RES.base);
   renderer.shadowMap.enabled = !lite; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   function govern(fake) {
@@ -53,7 +54,7 @@
   const FOG = 0xdde2f5; scene.fog = new THREE.Fog(FOG, 70, 560); scene.background = new THREE.Color(FOG);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1500); CAM.cam = camera;
   // post pass (bloom-like glow, sun shafts, grading, vignette): full quality only, and only if float render targets exist
-  const post = !lite && ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some(x => renderer.extensions.has(x));
+  const post = QL.post && ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some(x => renderer.extensions.has(x));
   let postOn = post;
   const SUN_DIR = new THREE.Vector3(0.42, 0.62, -0.66).normalize();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.ShaderMaterial({
@@ -76,14 +77,14 @@
         gl_FragColor = vec4(pow(c, vec3(lin)), 1.0); }` }));
   const skyU = sky.material.uniforms; sky.renderOrder = 999; scene.add(sky);   // drawn last: only the uncovered pixels pay for it
   const hemi = new THREE.HemisphereLight(0xcfe3ff, 0xa58f7e, 1.45); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffe0ae, 2.55); scene.add(sun, sun.target);   // warm key
+  const sun = new THREE.DirectionalLight(0xffd8a2, 2.6); scene.add(sun, sun.target);   // warm key
   const fill = new THREE.DirectionalLight(0x8fa9ff, 0.45); scene.add(fill, fill.target);   // cool fill from the shadow side
   const SUN_OFF = SUN_DIR.clone().multiplyScalar(40);
   if (!lite) {
-    sun.castShadow = true; sun.shadow.mapSize.set(touchDev ? 1024 : 2048, touchDev ? 1024 : 2048); const sc = sun.shadow.camera; sun.shadow.radius = 3;
+    sun.castShadow = true; sun.shadow.mapSize.set(QL.shadow, QL.shadow); const sc = sun.shadow.camera; sun.shadow.radius = 3;
     sc.left = sc.bottom = -16; sc.right = sc.top = 16; sc.near = 1; sc.far = 100; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
   }
-  W.build(scene, lite, touchDev ? 0.4 : 1);
+  W.build(scene, lite, QL.dens); LOOK.init(scene, lite);
   const novice = PL.build(lite); scene.add(novice);
   FX.init(scene, lite); CB.init(scene, lite); JOBS.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() }); LOOT.init(scene); TOWN.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() });
   QUESTS.init(scene, lite, { save: () => saveOpts(), resume: () => { last = performance.now(); acc = 0; if (!touchOn()) IN.lock(canvas); syncTouch(); } }); CB.derive(false); HUD.initCombat(CB);
@@ -104,7 +105,7 @@
           if (sunK > 0.0){ vec2 d = (sunUV - vUv) * 0.11, p = vUv; float acc = 0.0;
             for (int i = 0; i < 8; i++){ p += d; acc += lum(max(texture2D(tex, p).rgb - 0.8, 0.0)); }
             c += vec3(1.0, 0.82, 0.55) * acc * 0.045 * sunK * (1.0 + kick); }
-          float l = lum(c); c = mix(vec3(l), c, 1.12);                                                   // a little more colour
+          float l = lum(c); c = mix(vec3(l), c, 1.08);                                                   // a little more colour
           c *= mix(vec3(0.95, 0.97, 1.07), vec3(1.05, 1.0, 0.93), smoothstep(0.04, 0.55, l));        // cool shadows, warm lights
           c = c / (1.0 + c * 0.05) * 1.05;                                                            // soft shoulder
           vec2 q = (vUv - 0.5) * vec2(asp, 1.0); c *= mix(1.0, 0.74, smoothstep(0.45, 1.05, length(q)));   // vignette
@@ -267,6 +268,7 @@
         FX.flash(e.x, e.y, e.z, e.crit || e.mod === 'weak' ? 2.6 : 1.8, e.mod === 'weak' ? ORANGE : e.mod === 'resist' ? STEEL : e.crit ? X.gold : X.white);
         FX.burst(e.x, e.y, e.z, e.mod === 'resist' ? 6 : e.crit || e.mod === 'weak' ? 22 : 14, { dir: fxv, sp: 9, sp0: 3, size: 0.13, life: 0.3, col: e.mod === 'weak' ? ORANGE : e.mod === 'resist' ? STEEL : e.crit ? X.gold : X.spark });
         FX.burst(e.x, e.y, e.z, 8, { add: false, sp: 3, size: 0.16, life: 0.7, grav: 9, up: 2, col: X.moss });
+        LOOK.hit(e.x - dx / l * 0.35, e.y + 0.1, e.z - dz / l * 0.35, e.mod === 'weak' ? 0xffa24a : e.mod === 'resist' ? 0xb8c4d8 : e.crit ? 0xffd84a : 0xfff4d8, e.crit || e.kill);   // impact star on the near side
         if (e.crit) { FX.burst(e.x, e.y + 0.3, e.z, 18, { sp: 7, size: 0.18, life: 0.4, col: new THREE.Color(0xffe23a) }); FX.wave(e.x, e.y, e.z, 1.4, 0xffe23a, 0.25); }
         HUD.num(e.x, e.y + 0.9, e.z, e.crit && !e.mod ? `${e.dmg}!` : e.mod === 'weak' ? `${e.dmg} Weak!` : e.mod === 'resist' ? `${e.dmg} Resist` : String(e.dmg), e.mod || (e.crit ? 'crit' : ''));
         AU.play('hit', { crit: e.crit }); break;
@@ -364,7 +366,7 @@
     PL.rig.sBase.getWorldPosition(fxb); PL.rig.sTip.getWorldPosition(fxv);
     FX.trail(fxb, fxv, P.state === 'act' && !ska.noTrail && A.t >= ska.wind - 0.03 && A.t <= lastH + 0.07, ska ? ska.col : undefined);
     if (P.state === 'act' && ska.fx === 'gale' && A.t > ska.lunge[0] && A.t < ska.lunge[1]) FX.burst(renderPos.x, renderPos.y + 0.8, renderPos.z, 2, { sp: 1.5, size: 0.25, life: 0.35, col: FX.COL.gale });
-    FX.tick(dt, camera);
+    FX.tick(dt, camera); LOOK.tick(dt);
     HUD.update(dt, P, F, camera, renderPos, IN.last());
     HUD.combat(dt, CB, camera, IN.last());
     if (!tl.hidden) { const g = $('#tgrab'), c = P.state === 'climb'; g.classList.toggle('act', c); const t = c ? 'Let go' : 'Dodge'; if (g.textContent !== t) g.textContent = t; }
@@ -481,14 +483,15 @@
   $('#mute').onclick = () => { AU.init(); setMute(!opts.mute); };
   function syncOpts() {
     $('#o-sens').value = opts.sens; $('#o-stick').value = opts.stick; $('#o-dist').value = opts.camDist;
-    $('#o-inv').checked = opts.invertY; $('#o-lite').checked = opts.lite; $('#o-mute').checked = opts.mute;
+    $('#o-inv').checked = opts.invertY; $('#o-q').value = opts.q; $('#o-qnow').textContent = `Now: ${LOOK.NAMES[QL.name]}`; $('#o-mute').checked = opts.mute;
     $('#p-keys').innerHTML = IN.last() === 'touch' ? 'Left thumb move &middot; drag the right side to look &middot; Attack, skill, Jump (glides in the air), Dodge (lets go on a wall), Lock, Auto (walks in and keeps attacking) and Sprint buttons' : IN.last() === 'pad'
       ? 'Left stick move &middot; right stick camera &middot; A jump / glide &middot; X attack &middot; Y / RB / LB / LT skills &middot; L3 swap skill set &middot; B dodge or drop &middot; R3 lock on &middot; Back auto attack &middot; RT sprint &middot; Start pause'
       : '<kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump / glide &middot; left click or <kbd>J</kbd> attack &middot; <kbd>1</kbd>-<kbd>4</kbd> skills &middot; <kbd>E</kbd> swap skill set &middot; <kbd>5</kbd> <kbd>6</kbd> potions &middot; right click or <kbd>C</kbd> dodge / drop &middot; <kbd>Tab</kbd> lock on &middot; <kbd>R</kbd> auto attack &middot; <kbd>M</kbd> mute';
   }
   for (const [id, k] of [['#o-sens', 'sens'], ['#o-stick', 'stick'], ['#o-dist', 'camDist']]) $(id).oninput = e => { opts = clean({ ...opts, [k]: +e.target.value }); if (k === 'camDist') CAM.want = opts.camDist; saveOpts(opts); };
   $('#o-inv').onchange = e => { opts.invertY = e.target.checked; saveOpts(opts); AU.play('click'); };
-  $('#o-lite').onchange = e => { opts.lite = e.target.checked; saveOpts(opts); AU.play('click'); };   // applies on the next load
+  $('#o-q').onchange = e => { opts.q = e.target.value; opts.lite = opts.q === 'low'; saveOpts(opts); AU.play('click'); $('#o-qgo').hidden = LOOK.quality(opts.q, IN.isTouch, softGL).name === QL.name; };
+  $('#o-qgo').onclick = () => { saveOpts(opts); location.reload(); };   // a new quality needs a fresh renderer: save, then reload
   $('#o-mute').onchange = e => setMute(e.target.checked);
   setMute(opts.mute); syncOpts(); CAM.want = CAM.dist = opts.camDist;
 
@@ -525,7 +528,7 @@
 
   // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name poses a screenshot) ----------
   window.G = { JOBS, TOWN, QUESTS, W, PL, P, F, CAM, IN, AU, HUD, CB, FX, LOOT, openBag, closeBag, bagOpen: () => bagOpen, hitStop: () => hitStop, setHitStop: v => { hitStop = v; }, cev, step, render, reset, handle, evCount, lastEv, seen, opts: () => opts, loadOpts, saveOpts, clean, KEY, renderer, scene, camera,
-    lite, softGL, post, RES, degrade, postOn: () => postOn, shadowsOn: () => sun.castShadow, syncTouch, touchDev, govern, PUFFS, leaves, trails, lines: () => lineMat.opacity, start: () => { started = true; paused = false; ui.title.hidden = true; ui.hud.hidden = false; ui.pause.hidden = true; syncTouch(); }, paused: () => paused, pause, blob };
+    lite, softGL, post, RES, quality: QL, degrade, postOn: () => postOn, shadowsOn: () => sun.castShadow, syncTouch, touchDev, govern, PUFFS, leaves, trails, lines: () => lineMat.opacity, start: () => { started = true; paused = false; ui.title.hidden = true; ui.hud.hidden = false; ui.pause.hidden = true; syncTouch(); }, paused: () => paused, pause, blob };
   const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
   if (shot && shot !== 'title') {
     G.start(); IN.locked = false;
