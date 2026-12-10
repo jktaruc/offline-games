@@ -107,16 +107,67 @@ window.LOOT = (() => {
   // ---------- pickups: drops pop out, bounce, then fly to the player ----------
   const W = WORLD, picks = [];
   let scene, texCache = {};
+  // ---------- icons: little drawings from simple shapes (no image files). Bag, gear, slots, potion buttons and pickups use them ----------
+  const MATSHAPE = { moss: 'leaf', petal: 'petal', spore: 'cap', seedpod: 'seed', shell: 'shell', cragshell: 'shell', stone: 'rock', fang: 'fang', feather: 'feather', winddown: 'feather', fur: 'fur', sap: 'drop', thornheart: 'heart', bark: 'bark' };
+  const OL = '#2c2340';
+  const shade = (hex, k) => { const n = parseInt(String(hex).replace('#', ''), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16 & 255)},${f(n >> 8 & 255)},${f(n & 255)})`; };
+  const hx = c => typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c;
+  function drawIcon(x, id) {
+    const it = ITEMS[id] || {}, P = new Path2D();
+    const ink = (path, fill, lw = 3.5) => { x.lineJoin = x.lineCap = 'round'; x.fillStyle = fill; x.fill(path); x.strokeStyle = OL; x.lineWidth = lw; x.stroke(path); };
+    const shine = (cx, cy, rx, ry, a = 0.55) => { x.fillStyle = `rgba(255,255,255,${a})`; x.beginPath(); x.ellipse(cx, cy, rx, ry, -0.5, 0, 7); x.fill(); };
+    const path = f => { const q = new Path2D(); f(q); return q; };
+    if (id === 'glints') { const q = path(p => p.arc(32, 32, 20, 0, 7)); ink(q, '#ffc94d'); x.fillStyle = '#f29a2e'; x.font = 'bold 24px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('✦', 32, 33); shine(24, 24, 5, 3); return; }
+    if (it.kind === 'use') {   // a round flask with a cork
+      const q = path(p => { p.moveTo(26, 12); p.lineTo(38, 12); p.lineTo(38, 24); p.arc(32, 40, 17, -1.2, Math.PI + 1.2); p.closePath(); });
+      ink(q, '#e8f4ff'); x.save(); x.clip(q); x.fillStyle = it.col; x.fillRect(0, 34, 64, 30); x.fillStyle = shade(it.col, 0.8); x.fillRect(0, 50, 64, 14); x.restore(); x.strokeStyle = OL; x.lineWidth = 3.5; x.stroke(q);
+      ink(path(p => p.rect(25, 6, 14, 8)), '#c98d4f', 3); shine(25, 36, 4, 6, 0.7); return;
+    }
+    if (it.kind === 'card') {   // a small card with a framed picture
+      ink(path(p => { p.roundRect ? p.roundRect(15, 7, 34, 50, 5) : p.rect(15, 7, 34, 50); }), '#fff6e0');
+      ink(path(p => p.rect(20, 13, 24, 22)), it.col, 2.5); x.fillStyle = shade(it.col, 0.75); x.beginPath(); x.arc(32, 27, 7, 0, 7); x.fill();
+      x.fillStyle = OL; for (let k = 0; k < 3; k++) x.fillRect(20, 40 + k * 5, 24 - k * 6, 2.5); return;
+    }
+    if (it.kind === 'mat') {
+      const c = it.col || '#aaa', d = shade(c, 0.75), sh = MATSHAPE[id] || 'gem';
+      if (sh === 'leaf') { ink(path(p => { p.moveTo(14, 50); p.quadraticCurveTo(12, 14, 50, 12); p.quadraticCurveTo(52, 46, 14, 50); }), c); x.strokeStyle = d; x.lineWidth = 2.5; x.beginPath(); x.moveTo(16, 48); x.quadraticCurveTo(30, 32, 46, 16); x.stroke(); }
+      else if (sh === 'petal') { ink(path(p => { p.moveTo(32, 54); p.bezierCurveTo(8, 40, 14, 10, 32, 10); p.bezierCurveTo(50, 10, 56, 40, 32, 54); }), c); shine(26, 24, 5, 8); }
+      else if (sh === 'cap') { ink(path(p => { p.moveTo(10, 38); p.quadraticCurveTo(12, 10, 32, 10); p.quadraticCurveTo(52, 10, 54, 38); p.closePath(); }), c); ink(path(p => p.rect(26, 38, 12, 14)), '#f6e7c8', 3); x.fillStyle = '#fff6e4'; for (const [a, b] of [[22, 24], [36, 18], [42, 30]]) { x.beginPath(); x.arc(a, b, 3.5, 0, 7); x.fill(); } }
+      else if (sh === 'seed') { ink(path(p => p.ellipse(32, 34, 13, 19, 0.4, 0, 7)), c); x.strokeStyle = d; x.lineWidth = 2; x.beginPath(); x.moveTo(26, 22); x.lineTo(38, 46); x.stroke(); ink(path(p => { p.moveTo(40, 16); p.quadraticCurveTo(48, 8, 52, 12); }), 'transparent', 3); }
+      else if (sh === 'shell') { ink(path(p => { for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.5; p[k ? 'lineTo' : 'moveTo'](32 + Math.cos(a) * 22, 33 + Math.sin(a) * 20); } p.closePath(); }), c); ink(path(p => { for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.5; p[k ? 'lineTo' : 'moveTo'](32 + Math.cos(a) * 10, 33 + Math.sin(a) * 9); } p.closePath(); }), d, 2.5); }
+      else if (sh === 'rock') { ink(path(p => { p.moveTo(12, 46); p.lineTo(18, 22); p.lineTo(34, 12); p.lineTo(50, 22); p.lineTo(54, 44); p.lineTo(36, 54); p.closePath(); }), c); x.fillStyle = '#7fd05f'; x.beginPath(); x.ellipse(30, 18, 12, 5, 0.3, 0, 7); x.fill(); shine(24, 32, 4, 6, 0.35); }
+      else if (sh === 'fang') { ink(path(p => { p.moveTo(18, 12); p.quadraticCurveTo(46, 12, 46, 16); p.quadraticCurveTo(40, 40, 24, 56); p.quadraticCurveTo(26, 34, 18, 12); }), '#fffaf0'); }
+      else if (sh === 'feather') { ink(path(p => { p.moveTo(16, 54); p.quadraticCurveTo(14, 20, 46, 8); p.quadraticCurveTo(52, 34, 16, 54); }), c); x.strokeStyle = OL; x.lineWidth = 2; x.beginPath(); x.moveTo(12, 58); x.quadraticCurveTo(28, 34, 44, 12); x.stroke(); }
+      else if (sh === 'fur') { ink(path(p => { p.moveTo(12, 44); for (let k = 0; k <= 6; k++) { const a = Math.PI + k / 6 * Math.PI; p.quadraticCurveTo(32 + Math.cos(a - 0.26) * 26, 40 + Math.sin(a - 0.26) * 30, 32 + Math.cos(a) * 20, 42 + Math.sin(a) * 22); } p.closePath(); }), c); }
+      else if (sh === 'drop') { ink(path(p => { p.moveTo(32, 8); p.bezierCurveTo(46, 28, 50, 36, 46, 44); p.arc(32, 42, 14, 0.15, Math.PI - 0.15); p.bezierCurveTo(14, 36, 18, 28, 32, 8); }), c); shine(27, 38, 4, 6); }
+      else if (sh === 'heart') { ink(path(p => { p.moveTo(32, 54); p.bezierCurveTo(6, 36, 10, 10, 32, 22); p.bezierCurveTo(54, 10, 58, 36, 32, 54); }), c); x.fillStyle = OL; for (const [a, b] of [[16, 20], [48, 20], [32, 50]]) { x.beginPath(); x.moveTo(a, b); x.lineTo(a + (a < 32 ? -6 : a > 32 ? 6 : 0), b - (b > 40 ? -6 : 6)); x.lineTo(a + 3, b); x.fill(); } shine(24, 26, 4, 5); }
+      else if (sh === 'bark') { ink(path(p => { p.moveTo(14, 16); p.lineTo(50, 12); p.lineTo(52, 50); p.lineTo(12, 52); p.closePath(); }), c); x.strokeStyle = d; x.lineWidth = 2.5; for (const k of [22, 32, 42]) { x.beginPath(); x.moveTo(k, 16); x.quadraticCurveTo(k + 4, 32, k - 2, 50); x.stroke(); } }
+      else { ink(path(p => { p.moveTo(32, 10); p.lineTo(50, 28); p.lineTo(32, 54); p.lineTo(14, 28); p.closePath(); }), c); shine(26, 24, 4, 6); }
+      return;
+    }
+    // gear: a tier-coloured disc behind a picture of the piece (by slot and type), tinted with its own colours
+    const gi = window.GEAR && GEAR.info ? GEAR.info(id) : null, def = window.GEAR && GEAR.DEF ? GEAR.DEF[id] : null, vis = (def && def.vis) || {};
+    const tier = (gi && gi.tier) || it.tier || 0, tcol = window.GEAR ? GEAR.TIERS[tier].col : '#c9d2dc';
+    const c = hx(vis.c !== undefined ? vis.c : (it.blade !== undefined ? it.blade : it.col || '#dfe8f2')), c2 = hx(vis.c2 !== undefined ? vis.c2 : '#f2c14e');
+    x.fillStyle = shade(tcol, 0.45); x.globalAlpha = 0.35; x.beginPath(); x.arc(32, 32, 29, 0, 7); x.fill(); x.globalAlpha = 1; x.strokeStyle = tcol; x.lineWidth = 3; x.stroke();
+    const slot = gi ? gi.slot : it.slot === 'shield' ? 'off' : it.slot, type = (gi && gi.type) || it.weaponType || (it.slot === 'shield' ? 'shield' : '');
+    if (slot === 'weapon' && type === 'staff') { ink(path(p => { p.moveTo(18, 54); p.lineTo(42, 18); p.lineTo(46, 21); p.lineTo(22, 56); p.closePath(); }), '#8a5a3c', 3); ink(path(p => { p.moveTo(46, 6); p.lineTo(54, 16); p.lineTo(46, 26); p.lineTo(38, 16); p.closePath(); }), c); }
+    else if (slot === 'weapon' && type === 'bow') { ink(path(p => { p.moveTo(20, 8); p.quadraticCurveTo(58, 32, 20, 56); p.lineTo(23, 52); p.quadraticCurveTo(51, 32, 23, 12); p.closePath(); }), c === '#dfe8f2' ? '#8a5a3c' : c, 3); x.strokeStyle = '#f4f0e0'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(21, 10); x.lineTo(21, 54); x.stroke(); }
+    else if (slot === 'weapon') { ink(path(p => { p.moveTo(46, 10); p.lineTo(52, 12); p.lineTo(50, 18); p.lineTo(24, 44); p.lineTo(20, 40); p.closePath(); }), c); ink(path(p => { p.moveTo(14, 38); p.lineTo(26, 50); p.lineTo(23, 53); p.lineTo(11, 41); p.closePath(); }), c2, 3); ink(path(p => { p.moveTo(17, 47); p.lineTo(12, 52); p.lineTo(15, 55); p.lineTo(20, 50); }), '#8a5a3c', 3); }
+    else if (slot === 'off' && type === 'quiver') { ink(path(p => p.rect(22, 18, 18, 36)), c, 3); for (const k of [24, 31, 38]) ink(path(p => { p.moveTo(k, 18); p.lineTo(k + 2, 8); p.lineTo(k + 4, 18); }), '#ffffff', 2); }
+    else if (slot === 'off' && type === 'orb') { ink(path(p => p.arc(32, 30, 16, 0, 7)), c); shine(26, 24, 5, 4, 0.8); ink(path(p => p.rect(24, 44, 16, 8)), c2, 3); }
+    else if (slot === 'off') { ink(path(p => { p.moveTo(32, 8); p.quadraticCurveTo(50, 12, 52, 14); p.quadraticCurveTo(52, 44, 32, 56); p.quadraticCurveTo(12, 44, 12, 14); p.quadraticCurveTo(14, 12, 32, 8); }), c); ink(path(p => p.arc(32, 30, 6, 0, 7)), c2, 2.5); }
+    else if (slot === 'head') { ink(path(p => { p.moveTo(12, 42); p.quadraticCurveTo(12, 14, 32, 14); p.quadraticCurveTo(52, 14, 52, 42); p.closePath(); }), c); ink(path(p => p.rect(8, 40, 48, 7)), c2, 3); }
+    else if (slot === 'armor') { ink(path(p => { p.moveTo(22, 10); p.lineTo(12, 18); p.lineTo(16, 30); p.lineTo(20, 28); p.lineTo(20, 54); p.lineTo(44, 54); p.lineTo(44, 28); p.lineTo(48, 30); p.lineTo(52, 18); p.lineTo(42, 10); p.quadraticCurveTo(32, 18, 22, 10); }), c); ink(path(p => p.rect(20, 38, 24, 5)), c2, 2.5); }
+    else if (slot === 'cape') { ink(path(p => { p.moveTo(20, 10); p.lineTo(44, 10); p.quadraticCurveTo(52, 34, 52, 54); p.lineTo(40, 50); p.lineTo(32, 56); p.lineTo(24, 50); p.lineTo(12, 54); p.quadraticCurveTo(12, 34, 20, 10); }), c); ink(path(p => p.rect(18, 8, 28, 6)), c2, 2.5); }
+    else if (slot === 'boots') { ink(path(p => { p.moveTo(22, 10); p.lineTo(36, 10); p.lineTo(36, 36); p.quadraticCurveTo(54, 38, 54, 50); p.lineTo(18, 50); p.closePath(); }), c); ink(path(p => p.rect(16, 48, 40, 6)), shade(c, 0.6), 3); }
+    else { ink(path(p => p.arc(32, 36, 14, 0, 7)), 'transparent', 7); x.strokeStyle = c2; x.lineWidth = 4; x.beginPath(); x.arc(32, 36, 14, 0, 7); x.stroke(); ink(path(p => { p.moveTo(32, 10); p.lineTo(40, 20); p.lineTo(32, 28); p.lineTo(24, 20); p.closePath(); }), c); }
+  }
   function iconTex(id) {
     if (texCache[id]) return texCache[id];
-    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), it = ITEMS[id];
-    x.shadowColor = 'rgba(44,35,64,0.6)'; x.shadowBlur = 6;
-    if (id === 'glints') { x.fillStyle = '#ffc94d'; x.beginPath(); x.arc(32, 32, 22, 0, 7); x.fill(); x.shadowBlur = 0; x.fillStyle = '#f29a2e'; x.font = 'bold 26px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('✦', 32, 33); }
-    else {
-      x.fillStyle = it.col; if (it.kind === 'card') { x.fillRect(16, 8, 32, 48); x.shadowBlur = 0; x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(16, 8, 32, 48); }
-      else if (it.kind === 'use') { x.beginPath(); x.arc(32, 38, 18, 0, 7); x.fill(); x.fillRect(26, 10, 12, 14); x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.arc(26, 33, 5, 0, 7); x.fill(); }
-      else { x.beginPath(); x.arc(32, 32, 22, 0, 7); x.fill(); x.shadowBlur = 0; if (it.kind === 'gear') { x.strokeStyle = GEAR.TIERS[it.tier || 0].col; x.lineWidth = 5; x.stroke(); } x.fillStyle = '#fff'; x.font = 'bold 24px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(it.glyph, 32, 34); }
-    }
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    x.shadowColor = 'rgba(44,35,64,0.35)'; x.shadowBlur = 3; x.shadowOffsetY = 1.5;
+    try { drawIcon(x, id); } catch (e) { x.fillStyle = (ITEMS[id] && ITEMS[id].col) || '#ccc'; x.beginPath(); x.arc(32, 32, 20, 0, 7); x.fill(); }
     return (texCache[id] = new THREE.CanvasTexture(c));
   }
   function init(sc) { scene = sc; }

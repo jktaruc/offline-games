@@ -204,3 +204,8 @@ body.touch #blog.open { pointer-events: auto; max-height: 160px; }
 .bcards { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; } .cs { background: #2c234012; border: 1px dashed #2c234055; border-radius: 10px; padding: 4px 8px; font-size: 13px; opacity: .65; }
 .cs.on { opacity: 1; border-style: solid; border-color: #6a4aa0; background: #6a4aa014; } .cs small { display: block; font-size: 11px; opacity: .75; }
 .bact.ref { background: #c77a00; }
+
+.ic { position: relative; display: inline-block; line-height: 0; } .bslot .ic { display: block; width: 30px; margin: 2px auto; }
+.ic .rf { position: absolute; right: -6px; top: -4px; text-decoration: none; font: 900 10px/1 system-ui, sans-serif; color: #fff; background: #6a4aa0; border-radius: 6px; padding: 2px 3px; }
+.bit i { text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.bgear .ic { flex: none; }

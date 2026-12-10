@@ -138,13 +138,14 @@ window.HUD = (() => {
   const icon = id => { const t = LOOT.iconTex(id); return t.image._url || (t.image._url = t.image.toDataURL()); };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const gname = g => esc(LOOT.ITEMS[g.id].name) + (g.r ? ` +${g.r}` : '');
+  const gic = g => `<span class="ic"><img src="${icon(g.id)}" alt="">${g.r ? `<u class="rf">+${g.r}</u>` : ''}</span>`;
   function bagDraw(C) {
     const LT = LOOT, L = LT.L, I = LT.ITEMS, S = C.S, b = S.b || LT.bonus();
     let h = `<div class="bhead"><b>✦ ${L.glints} Glints</b><button class="bx" data-do="close" aria-label="Close">✕</button></div>
       <div class="btabs">${['bag', 'gear', 'stats'].map(t => `<button data-tab="${t}" class="${B.tab === t ? 'on' : ''}">${{ bag: 'Bag', gear: 'Gear', stats: 'Stats' }[t]}</button>`).join('')}</div><div class="bbody">`;
     if (B.tab === 'bag') {
       const ids = Object.keys(L.inv).sort((a, b) => 'use card mat'.indexOf(I[a].kind) - 'use card mat'.indexOf(I[b].kind));
-      h += ids.length ? `<div class="bgrid">${ids.map(id => `<button class="bit ${B.sel === id ? 'on' : ''}" data-sel="${id}"><img src="${icon(id)}" alt=""><i>${L.inv[id]}</i></button>`).join('')}</div>` : '<p class="bnone">Your bag is empty. Monsters drop things!</p>';
+      h += ids.length ? `<div class="bgrid">${ids.map(id => `<button class="bit ${B.sel === id ? 'on' : ''}" data-sel="${id}" title="${esc(I[id].name)}"><img src="${icon(id)}" alt=""><i>${L.inv[id]}</i></button>`).join('')}</div>` : '<p class="bnone">Your bag is empty. Monsters drop things!</p>';
       const it = I[B.sel];
       if (it && L.inv[B.sel]) {
         h += `<div class="bdet"><b>${esc(it.name)}</b><p>${esc(it.desc)}</p>`;
@@ -155,7 +156,7 @@ window.HUD = (() => {
       }
     } else if (B.tab === 'gear') {
       const sg = L.gear[B.gi]; if (!sg) B.gi = L.eq.weapon;
-      h += `<div class="bslots">${LT.SLOTS.map(sl => { const gi = L.eq[sl], g = gi === null ? null : L.gear[gi]; return `<button class="bslot ${g && B.gi === gi ? 'on' : ''}" ${g ? `data-gsel="${gi}"` : 'disabled'}><small>${LT.SLOTNAME[sl]}</small>${g ? `<img src="${icon(g.id)}" alt=""><b class="t${(I[g.id].tier || 0)}">${gname(g)}</b>${g.cards.length ? `<em>${g.cards.length} card${g.cards.length > 1 ? 's' : ''}</em>` : ''}` : '<b class="dim">empty</b>'}</button>`; }).join('')}</div>`;
+      h += `<div class="bslots">${LT.SLOTS.map(sl => { const gi = L.eq[sl], g = gi === null ? null : L.gear[gi]; return `<button class="bslot ${g && B.gi === gi ? 'on' : ''}" ${g ? `data-gsel="${gi}" title="${gname(g)}"` : 'disabled'}><small>${LT.SLOTNAME[sl]}</small>${g ? `${gic(g)}<b class="t${(I[g.id].tier || 0)}">${gname(g)}</b>${g.cards.length ? `<em>${g.cards.length} card${g.cards.length > 1 ? 's' : ''}</em>` : ''}` : '<b class="dim">empty</b>'}</button>`; }).join('')}</div>`;
       const g = L.gear[B.gi];
       if (g) {
         const it = I[g.id], on = LT.eqKey(B.gi), inf = GEAR.refineInfo(g.id, g.r || 0), ok = GEAR.canUse(it);
@@ -165,7 +166,7 @@ window.HUD = (() => {
           ${inf ? `<button class="bact ref" data-refine="${B.gi}">Refine +${inf.to} · ${inf.cost} ✦${inf.chance < 1 ? ` · ${Math.round(inf.chance * 100)} %` : ''}</button><p class="bnote">${inf.chance < 1 ? 'It can fail and drop a level, but it never breaks.' : 'Always works.'}</p>` : '<p class="bnote">Fully refined (+' + GEAR.MAXR + ').</p>'}</div>`;
       }
       h += `<p class="bnote">All your gear (tap one to look at it):</p><div class="blist">${L.gear.map((g, i) => { const it = I[g.id], on = LT.eqKey(i);
-        return `<button class="bgear ${B.gi === i ? 'sel' : ''} ${on ? 'on' : ''}" data-gsel="${i}"><img src="${icon(g.id)}" alt=""><span><b class="t${it.tier || 0}">${gname(g)}</b><small>${esc(GEAR.statText(g.id, g.r || 0))}${it.slots ? ` · cards ${g.cards.length}/${it.slots}` : ''}</small></span>${on ? '<i>On</i>' : ''}</button>`; }).join('')}</div>`;
+        return `<button class="bgear ${B.gi === i ? 'sel' : ''} ${on ? 'on' : ''}" data-gsel="${i}" title="${gname(g)}">${gic(g)}<span><b class="t${it.tier || 0}">${gname(g)}</b><small>${esc(GEAR.statText(g.id, g.r || 0))}${it.slots ? ` · cards ${g.cards.length}/${it.slots}` : ''}</small></span>${on ? '<i>On</i>' : ''}</button>`; }).join('')}</div>`;
     } else {
       const pts = LT.points(S.lv);
       h += `<p class="bpts">${pts > 0 ? `<b>${pts}</b> point${pts > 1 ? 's' : ''} to spend` : 'No points left. You get 3 per level.'}</p><div class="bstats">${LT.STATS.map(([k, n, d]) => `<div class="bst"><span><b>${n} ${L.st[k]}</b><small>${d}</small></span><button data-raise="${k}" ${pts > 0 ? '' : 'disabled'} aria-label="Raise ${n}">+</button></div>`).join('')}</div>
