@@ -83,7 +83,7 @@
   }
   W.build(scene, lite, touchDev ? 0.4 : 1);
   const novice = PL.build(lite); scene.add(novice);
-  FX.init(scene, lite); CB.init(scene, lite); LOOT.init(scene); CB.derive(false); HUD.initCombat(CB);
+  FX.init(scene, lite); CB.init(scene, lite); JOBS.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() }); LOOT.init(scene); CB.derive(false); HUD.initCombat(CB);
   let rt = null, postScene = null, postCam = null, postU = null;
   if (post) {
     rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
@@ -248,8 +248,11 @@
     evCount[e.type] = (evCount[e.type] || 0) + 1; lastEv[e.type] = e; BLOG.ev(e);
     const X = FX.COL, sk = e.sk;
     switch (e.type) {
-      case 'swing': AU.play('swing', { heavy: sk.id === 'slash3' }); break;
-      case 'cast': AU.play('cast', { id: sk.id }); FX.burst(P.pos.x, P.pos.y + 0.9, P.pos.z, 16, { col: new THREE.Color(sk.col), sp: 3, size: 0.18, life: 0.5, up: 1 }); CAM.pulse(2); break;
+      case 'swing': if (!sk.snd) AU.play('swing', { heavy: sk.id === 'slash3' }); break;
+      case 'page': HUD.say(e.page ? 'Novice skills' : `${JOBS.job().name} skills`); AU.play('page'); break;
+      case 'stun': HUD.num(e.m.x, e.m.y + 1.6, e.m.z, 'Stunned!', 'crit'); AU.play('stun'); break;
+      case 'mark': HUD.num(e.m.x, e.m.y + 1.6, e.m.z, 'Marked!', 'rare'); break;
+      case 'cast': if (!(sk.fire === 'proj' && sk.proj.kind !== 'ember')) AU.play(sk.snd || 'cast', { id: sk.id }); FX.burst(P.pos.x, P.pos.y + 0.9, P.pos.z, 16, { col: new THREE.Color(sk.col), sp: 3, size: 0.18, life: 0.5, up: 1 }); CAM.pulse(2); break;
       case 'strike':
         if (sk.fx === 'slam') { FX.wave(P.pos.x, P.pos.y, P.pos.z, sk.range * 1.3, 0xffd98a, 0.5); FX.wave(P.pos.x, P.pos.y, P.pos.z, sk.range * 0.8, 0xffffff, 0.3); dustRing(22, 0.7, 5, P.groundKind); CAM.kick(sk.shake, 2.5); AU.play('slam'); hitStop = Math.max(hitStop, 0.05); }
         else if (sk.fx === 'spin') FX.wave(P.pos.x, P.pos.y, P.pos.z, sk.range, 0xc8ffb0, 0.3);
@@ -347,10 +350,10 @@
     sun.position.copy(renderPos).add(SUN_OFF); sun.target.position.copy(renderPos);
     fill.position.copy(renderPos).addScaledVector(SUN_OFF, -0.6); fill.target.position.copy(renderPos);
     W.tick(dt); W.push(P.pos.x, P.pos.y, P.pos.z, dt); W.lodGrass(camera.position.x, camera.position.y, camera.position.z); tickPuffs(dt); tickLines(dt); tickLeaves(dt, renderPos); tickTrails();
-    CB.animate(dt, renderT += dt, alpha); LOOT.renderPicks(renderT);
+    CB.animate(dt, renderT += dt, alpha); JOBS.animate(dt, renderT); LOOT.renderPicks(renderT);
     const A = P.act, ska = A && A.sk, lastH = ska ? ska.hits.reduce((a, h) => Math.max(a, h === 'land' ? (A.landed >= 0 ? A.landed : 9) : h), 0) : 0;
     PL.rig.sBase.getWorldPosition(fxb); PL.rig.sTip.getWorldPosition(fxv);
-    FX.trail(fxb, fxv, P.state === 'act' && A.t >= ska.wind - 0.03 && A.t <= lastH + 0.07, ska ? ska.col : undefined);
+    FX.trail(fxb, fxv, P.state === 'act' && !ska.noTrail && A.t >= ska.wind - 0.03 && A.t <= lastH + 0.07, ska ? ska.col : undefined);
     if (P.state === 'act' && ska.fx === 'gale' && A.t > ska.lunge[0] && A.t < ska.lunge[1]) FX.burst(renderPos.x, renderPos.y + 0.8, renderPos.z, 2, { sp: 1.5, size: 0.25, life: 0.35, col: FX.COL.gale });
     FX.tick(dt, camera);
     HUD.update(dt, P, F, camera, renderPos, IN.last());
@@ -398,6 +401,9 @@
     bagOpen = false; HUD.bag(false); paused = false; last = performance.now(); acc = 0; AU.play('click'); saveOpts();
     if (!touchOn()) IN.lock(canvas); syncTouch();
   }
+  // the job screen (jobs.js) pauses the game like the bag; the world keeps rendering behind it
+  function openJobs() { paused = true; pausedAt = performance.now(); IN.clear(); IN.unlock(); syncTouch(); }
+  function closeJobs() { paused = false; last = performance.now(); acc = 0; saveOpts(); if (!touchOn()) IN.lock(canvas); syncTouch(); }
   function pause() {
     if (!started || paused) return;
     paused = true; pausedAt = performance.now(); ui.pause.hidden = false; IN.clear(); IN.unlock(); AU.play('click'); syncOpts(); syncTouch();
@@ -439,8 +445,8 @@
     $('#o-sens').value = opts.sens; $('#o-stick').value = opts.stick; $('#o-dist').value = opts.camDist;
     $('#o-inv').checked = opts.invertY; $('#o-lite').checked = opts.lite; $('#o-mute').checked = opts.mute;
     $('#p-keys').innerHTML = IN.last() === 'touch' ? 'Left thumb move &middot; drag the right side to look &middot; Attack, skill, Jump (glides in the air), Dodge (lets go on a wall), Lock, Auto (walks in and keeps attacking) and Sprint buttons' : IN.last() === 'pad'
-      ? 'Left stick move &middot; right stick camera &middot; A jump / glide &middot; X attack &middot; Y / RB / LB skills &middot; B dodge or drop &middot; R3 lock on &middot; Back auto attack &middot; L3 or RT sprint &middot; Start pause'
-      : '<kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump / glide &middot; left click or <kbd>J</kbd> attack &middot; <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> skills &middot; right click or <kbd>C</kbd> dodge / drop &middot; <kbd>Tab</kbd> lock on &middot; <kbd>R</kbd> auto attack &middot; <kbd>M</kbd> mute';
+      ? 'Left stick move &middot; right stick camera &middot; A jump / glide &middot; X attack &middot; Y / RB / LB / LT skills &middot; L3 swap skill set &middot; B dodge or drop &middot; R3 lock on &middot; Back auto attack &middot; RT sprint &middot; Start pause'
+      : '<kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump / glide &middot; left click or <kbd>J</kbd> attack &middot; <kbd>1</kbd>-<kbd>4</kbd> skills &middot; <kbd>E</kbd> swap skill set &middot; <kbd>5</kbd> <kbd>6</kbd> potions &middot; right click or <kbd>C</kbd> dodge / drop &middot; <kbd>Tab</kbd> lock on &middot; <kbd>R</kbd> auto attack &middot; <kbd>M</kbd> mute';
   }
   for (const [id, k] of [['#o-sens', 'sens'], ['#o-stick', 'stick'], ['#o-dist', 'camDist']]) $(id).oninput = e => { opts = clean({ ...opts, [k]: +e.target.value }); if (k === 'camDist') CAM.want = opts.camDist; saveOpts(opts); };
   $('#o-inv').onchange = e => { opts.invertY = e.target.checked; saveOpts(opts); AU.play('click'); };
@@ -454,6 +460,7 @@
     if (G.noLoop) return;   // QA drives steps and renders itself
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (started && paused) { IN.read(); IN.consume(); }   // poll the pad so Start can resume
+    if (JOBS.isOpen()) { IN.takeBag(); IN.takePause(); }   // the job screen handles its own keys
     if (IN.takeBag() && started) { if (bagOpen) closeBag(); else if (!paused) openBag(); }
     if (IN.takePause()) { if (bagOpen) closeBag(); else if (!paused) pause(); else if (started && now - pausedAt > 300) play(); }
     if (started && !paused) {
@@ -474,7 +481,7 @@
   requestAnimationFrame(frame);
 
   // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name poses a screenshot) ----------
-  window.G = { W, PL, P, F, CAM, IN, AU, HUD, CB, FX, LOOT, openBag, closeBag, bagOpen: () => bagOpen, hitStop: () => hitStop, setHitStop: v => { hitStop = v; }, cev, step, render, reset, handle, evCount, lastEv, seen, opts: () => opts, loadOpts, saveOpts, clean, KEY, renderer, scene, camera,
+  window.G = { JOBS, W, PL, P, F, CAM, IN, AU, HUD, CB, FX, LOOT, openBag, closeBag, bagOpen: () => bagOpen, hitStop: () => hitStop, setHitStop: v => { hitStop = v; }, cev, step, render, reset, handle, evCount, lastEv, seen, opts: () => opts, loadOpts, saveOpts, clean, KEY, renderer, scene, camera,
     lite, softGL, post, RES, degrade, postOn: () => postOn, shadowsOn: () => sun.castShadow, syncTouch, touchDev, govern, PUFFS, leaves, trails, lines: () => lineMat.opacity, start: () => { started = true; paused = false; ui.title.hidden = true; ui.hud.hidden = false; ui.pause.hidden = true; syncTouch(); }, paused: () => paused, pause, blob };
   const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
   if (shot && shot !== 'title') {

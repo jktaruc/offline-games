@@ -20,11 +20,13 @@ window.MONSTERS = (() => {
     winddown: { name: 'Wind Down', kind: 'mat', col: '#6fb8f0', glyph: 'w', value: 12, desc: 'Light blue down that floats a little.' },
     thornheart: { name: 'Thorn Heart', kind: 'mat', col: '#c9a56a', glyph: 'h', value: 80, desc: 'The warm core of a Grumblethorn.' },
     bark: { name: 'Ancient Bark', kind: 'mat', col: '#8d6b4a', glyph: 'b', value: 30, desc: 'Very old bark with thorns in it.' },
+    cragplate: { name: 'Crag Plate', kind: 'gear', slot: 'armor', col: '#8f89a3', glyph: 'T', def: 9, slots: 1, desc: 'Defense +9. Heavy, but it holds.' },
+    thornblade: { name: 'Thorn Blade', kind: 'gear', slot: 'weapon', col: '#c9a56a', glyph: '/', atk: 26, slots: 1, blade: 0xd9b27a, desc: 'Attack +26.' },
     c_spitbud: { name: 'Spitbud Card', kind: 'card', col: '#8f6bd8', glyph: 'C', regen: 1, spRegen: 1, desc: 'Slot into gear: HP regen +1/s, SP regen +1/s.' },
-    c_scampit: { name: 'Scampit Card', kind: 'card', col: '#4fc3b5', glyph: 'C', spRegen: 2, aspd: 0.03, desc: 'SP regen +2/s, attack speed +3 %.' },
+    c_scampit: { name: 'Scampit Card', kind: 'card', col: '#4fc3b5', glyph: 'C', spRegen: 2, desc: 'Slot into gear: SP regen +2/s.' },
     c_cragback: { name: 'Cragback Card', kind: 'card', col: '#7b7490', glyph: 'C', def: 14, desc: 'Slot into gear: Defense +14.' },
     c_gustwing: { name: 'Gustwing Card', kind: 'card', col: '#6fb8f0', glyph: 'C', spPct: 0.2, desc: 'Slot into gear: Max SP +20 %.' },
-    c_grumblethorn: { name: 'Grumblethorn Card', kind: 'card', col: '#c9a56a', glyph: 'C', atk: 14, crit: 0.05, desc: 'Attack +14, critical +5 %.' },
+    c_grumblethorn: { name: 'Grumblethorn Card', kind: 'card', col: '#c9a56a', glyph: 'C', def: 10, regen: 3, desc: 'Slot into gear: Defense +10, HP regen +3/s.' },
   };
   for (const k in NI) { NI[k].id = k; LOOT.ITEMS[k] = NI[k]; }
   let C, scene, lite;
@@ -180,7 +182,7 @@ window.MONSTERS = (() => {
   // =====================================================================================================
   D.spitbud = {
     res: { slash: 1.15, wind: 1, impact: 1 }, flat: 0, id: 'spitbud', name: 'Spitbud', lv: 5, hp: 160, atk: 16, r: 0.6, sight: 14, wander: 1, exp: 30, jexp: 22, respawn: 30, leash: 28, poise: 50,
-    def: 3, glints: [6, 14], drops: [['sap', 0.5], ['seedpod', 0.2], ['red', 0.12], ['blue', 0.12], ['twigstaff', 0.012], ['dewdrop', 0.01], ['charm', 0.01], ['c_spitbud', 0.0035]],
+    def: 3, glints: [6, 14], drops: [['sap', 0.5], ['seedpod', 0.2], ['red', 0.12], ['blue', 0.12], ['c_spitbud', 0.0035]],
     zones: [{ cx: -2, cz: 40, R: 16, n: 3 }],
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
@@ -246,7 +248,7 @@ window.MONSTERS = (() => {
   // =====================================================================================================
   D.scampit = {
     res: { slash: 1.25, wind: 1, impact: 1.3 }, flat: 0, id: 'scampit', name: 'Scampit', lv: 4, hp: 80, atk: 10, r: 0.42, sight: 11, wander: 1.6, chase: 5.2, exp: 14, jexp: 11, respawn: 22, leash: 26, poise: 30,
-    def: 0, glints: [3, 8], drops: [['fur', 0.55], ['fang', 0.15], ['red', 0.1], ['reedbow', 0.015], ['leafquiver', 0.012], ['c_scampit', 0.003]],
+    def: 0, glints: [3, 8], drops: [['fur', 0.55], ['fang', 0.15], ['red', 0.1], ['c_scampit', 0.003]],
     zones: [{ cx: 28, cz: -24, R: 11, n: 4, pack: true }],
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
@@ -316,7 +318,7 @@ window.MONSTERS = (() => {
   // =====================================================================================================
   D.cragback = {
     res: { slash: 0.5, wind: 0.7, impact: 1.8 }, flat: 4, id: 'cragback', name: 'Cragback', lv: 8, hp: 720, atk: 30, r: 1.05, sight: 7, wander: 0.6, chase: 1.0, exp: 95, jexp: 65, respawn: 60, leash: 24, poise: 1e9,
-    def: 18, glints: [30, 60], drops: [['stone', 0.6], ['cragshell', 0.2], ['red', 0.25], ['blue', 0.15], ['shellvest', 0.03], ['sapstaff', 0.015], ['cragplate', 0.012], ['cragshield', 0.008], ['cloudboots', 0.006], ['sunorb', 0.005], ['c_cragback', 0.0025]],
+    def: 18, glints: [30, 60], drops: [['stone', 0.6], ['cragshell', 0.2], ['red', 0.25], ['blue', 0.15], ['cragplate', 0.04], ['c_cragback', 0.0025]],
     zones: [{ cx: 10, cz: -45, R: 11, n: 2 }],
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
@@ -384,7 +386,7 @@ window.MONSTERS = (() => {
   // =====================================================================================================
   D.gustwing = {
     res: { slash: 1, wind: 1.5, impact: 1.2 }, flat: 0, id: 'gustwing', name: 'Gustwing', lv: 6, hp: 130, atk: 20, r: 0.55, sight: 16, wander: 1.4, fly: true, exp: 42, jexp: 30, respawn: 35, leash: 30, poise: 45,
-    def: 2, glints: [10, 22], drops: [['feather', 0.55], ['winddown', 0.15], ['red', 0.12], ['blue', 0.15], ['featherbow', 0.02], ['windhood', 0.025], ['galecape', 0.02], ['dashboots', 0.02], ['galequiver', 0.005], ['c_gustwing', 0.003]],
+    def: 2, glints: [10, 22], drops: [['feather', 0.55], ['winddown', 0.15], ['red', 0.12], ['blue', 0.15], ['c_gustwing', 0.003]],
     zones: [{ cx: -38, cz: 5, R: 12, n: 2 }, { cx: 125, cz: 0, R: 10, n: 1 }],
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
@@ -466,7 +468,7 @@ window.MONSTERS = (() => {
   // =====================================================================================================
   D.grumblethorn = {
     res: { slash: 0.8, wind: 0.9, impact: 1.25 }, flat: 3, id: 'grumblethorn', name: 'Grumblethorn', lv: 12, hp: 2600, atk: 32, r: 1.7, sight: 15, wander: 0.8, chase: 2.4, exp: 520, jexp: 340, respawn: 180, leash: 42, poise: 420, boss: true,
-    def: 20, glints: [200, 320], drops: [['thornheart', 1], ['bark', 0.6], ['red', 0.8], ['blue', 0.6], ['thornblade', 0.12], ['gustrod', 0.1], ['galebow', 0.1], ['thorncrown', 0.12], ['starcape', 0.08], ['thornpendant', 0.1], ['c_grumblethorn', 0.06]],
+    def: 20, glints: [200, 320], drops: [['thornheart', 1], ['bark', 0.6], ['red', 0.8], ['blue', 0.6], ['thornblade', 0.12], ['c_grumblethorn', 0.06]],
     zones: [{ cx: -47, cz: -3, R: 7, n: 1 }],
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);

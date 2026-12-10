@@ -31,30 +31,31 @@ window.COMBAT = (() => {
   SKILLS.slash1.type = SKILLS.slash2.type = SKILLS.slash3.type = 'slash'; SKILLS.gale.type = SKILLS.whirl.type = 'wind'; SKILLS.skyfall.type = 'impact';   // damage types: monsters resist or are weak to them (T.res)
 
   // ---------- stats, EXP and levels ----------
-  const MAXJ = 10;
+  const maxJ = () => JOBS.maxJ();   // 10 for the Novice, 40 after the job change (jobs.js)
   const needB = L => Math.round(20 + 8 * L ** 1.5), needJ = J => Math.round(15 + 6 * J ** 1.5);
   const S = { lv: 1, exp: 0, jlv: 1, jexp: 0, hp: 100, sp: 30, maxHp: 100, maxSp: 30, atk: 10, def: 0, b: null, weak: 0, sit: false, cd: {}, auto: false, combo: 0, chainT: 0, buf: null, lock: null, calm: 99, deadT: -1, kills: 0, faints: 0, off: false };
   function derive(full) {
     const b = S.b = LOOT.bonus();   // gear, cards and stat points
-    S.maxHp = Math.round((100 + 12 * (S.lv - 1) + b.hpFlat) * b.hpMul); S.maxSp = Math.round((30 + 4 * (S.lv - 1)) * b.spMul);
-    S.atk = 10 + 2 * (S.lv - 1) + (S.jlv - 1) + b.atk; S.def = b.def; P.aspd = b.aspd;
-    PL.setGear();
+    const jb = JOBS.bonus();   // job: attack from job level, HP/SP multipliers, defense, attack speed
+    S.maxHp = Math.round((100 + 12 * (S.lv - 1) + b.hpFlat) * b.hpMul * jb.hp); S.maxSp = Math.round((30 + 4 * (S.lv - 1)) * b.spMul * jb.sp);
+    S.atk = 10 + 2 * (S.lv - 1) + jb.atk + b.atk; S.def = b.def + jb.def; P.aspd = b.aspd * jb.aspd;
+    const w = LOOT.eqItem('weapon'); PL.setGear(w && LOOT.ITEMS[w.id].blade, !!LOOT.eqItem('shield'));
     if (full) { S.hp = S.maxHp; S.sp = S.maxSp; } else { S.hp = Math.min(S.hp, S.maxHp); S.sp = Math.min(S.sp, S.maxSp); }
   }
   function gain(b, j) {
     S.exp += b; S.jexp += j; let up = 0, jup = 0;
     while (S.exp >= needB(S.lv) && S.lv < 99) { S.exp -= needB(S.lv); S.lv++; up++; }
-    while (S.jlv < MAXJ && S.jexp >= needJ(S.jlv)) { S.jexp -= needJ(S.jlv); S.jlv++; jup++; }
-    if (S.jlv >= MAXJ) S.jexp = 0;
+    while (S.jlv < maxJ() && S.jexp >= needJ(S.jlv)) { S.jexp -= needJ(S.jlv); S.jlv++; jup++; }
+    if (S.jlv >= maxJ()) S.jexp = 0;
     derive(false);
     if (up) { derive(true); emit('levelUp', { lv: S.lv }); }
-    if (jup) emit('jobUp', { jlv: S.jlv, skills: BAR.map(k => SKILLS[k]).filter(k => k.unlock > S.jlv - jup && k.unlock <= S.jlv).map(k => k.name) });
+    if (jup) emit('jobUp', { jlv: S.jlv, skills: JOBS.newSkills(S.jlv - jup, S.jlv) });
   }
-  const progress = () => ({ lv: S.lv, exp: S.exp, jlv: S.jlv, jexp: S.jexp, loot: LOOT.save() });
+  const progress = () => ({ lv: S.lv, exp: S.exp, jlv: S.jlv, jexp: S.jexp, job: S.job, trialWon: S.trialWon, loot: LOOT.save() });
   const int = (v, lo, hi, d) => Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : d;
   function restore(o) {
     o = o && typeof o === 'object' ? o : {};
-    S.lv = int(o.lv, 1, 99, 1); S.jlv = int(o.jlv, 1, MAXJ, 1);
+    JOBS.restore(o); S.lv = int(o.lv, 1, 99, 1); S.jlv = int(o.jlv, 1, maxJ(), 1);
     S.exp = typeof o.exp === 'number' && isFinite(o.exp) ? Math.max(0, Math.min(needB(S.lv) - 1, Math.floor(o.exp))) : 0;
     S.jexp = typeof o.jexp === 'number' && isFinite(o.jexp) ? Math.max(0, Math.min(needJ(S.jlv) - 1, Math.floor(o.jexp))) : 0;
     LOOT.load(o.loot, S.lv); derive(true); return progress();
@@ -69,13 +70,13 @@ window.COMBAT = (() => {
   const MOBS = {
     mossbun: { name: 'Mossbun', lv: 3, hp: 180, atk: 15, def: 0, r: 0.55, sight: 9, chase: 3.3, wander: 1.3, wind: 0.7, atkType: 'lunge', reach: 2.5, lunge: 8.5, lungeT: 0.32, hopV: 4.2,
       daze: 0.8, cd: [0.7, 1.2], exp: 14, jexp: 10, respawn: 25, leash: 20, poise: 40, glints: [3, 8],
-      drops: [['moss', 0.55], ['petal', 0.3], ['red', 0.12], ['mossblade', 0.015], ['charm', 0.012], ['leafcap', 0.012], ['mosscape', 0.01], ['c_mossbun', 0.004]] },
+      drops: [['moss', 0.55], ['petal', 0.3], ['red', 0.12], ['mossblade', 0.015], ['charm', 0.012], ['c_mossbun', 0.004]] },
     puffcap: { name: 'Puffcap', lv: 5, hp: 260, atk: 20, def: 4, r: 0.6, sight: 8, chase: 2.6, wander: 1.0, wind: 0.95, atkType: 'burst', reach: 2.2, burstR: 2.7,
       daze: 1.0, cd: [1.2, 1.8], exp: 24, jexp: 16, respawn: 30, leash: 18, poise: 60, glints: [6, 14],
-      drops: [['spore', 0.5], ['blue', 0.15], ['red', 0.1], ['tunic', 0.02], ['leafboots', 0.015], ['twigstaff', 0.015], ['dewdrop', 0.012], ['c_puffcap', 0.0035]] },
+      drops: [['spore', 0.5], ['blue', 0.15], ['red', 0.1], ['tunic', 0.02], ['c_puffcap', 0.0035]] },
     pebblit: { name: 'Pebblit', lv: 8, hp: 480, atk: 28, def: 12, r: 0.7, sight: 10, chase: 2.4, wander: 0.9, wind: 0.85, atkType: 'lunge', reach: 4.2, lunge: 11, lungeT: 0.5, hopV: 0,
       daze: 1.2, cd: [1.4, 2.2], exp: 45, jexp: 30, respawn: 40, leash: 18, poise: 110, glints: [15, 30],
-      drops: [['shell', 0.5], ['red', 0.15], ['blue', 0.1], ['guard', 0.02], ['cleaver', 0.015], ['fangring', 0.015], ['sapstaff', 0.012], ['shellvest', 0.015], ['c_pebblit', 0.003]] },
+      drops: [['shell', 0.5], ['red', 0.15], ['blue', 0.1], ['guard', 0.02], ['cleaver', 0.015], ['c_pebblit', 0.003]] },
   };
   for (const k in MOBS) MOBS[k].id = k;
   const MOB = MOBS.mossbun;
@@ -166,6 +167,19 @@ window.COMBAT = (() => {
     MONSTERS.init({ scene, lite, mobs, MOBS, S, emit, faceTo, moveMob, hitPlayer, reset: resetMob });   // species 2-6 (monsters.js)
   }
 
+  // an extra monster (the job trial's waves): reuses a dead one of the same type from pool, never respawns on its own
+  function spawnMob(type, x, z, pool) {
+    let m = pool.find(q => !q.alive && q.T.id === type);
+    if (!m) {
+      if (MOBS[type]) m = buildMob(mobs.length, MOBS[type]);
+      else if (MONSTERS.D[type]) { m = { id: mobs.length, T: MONSTERS.D[type], root: new THREE.Group(), pack: 'trial' }; scene.add(m.root); m.T.build(m); }
+      else return null;
+      m.trial = true; mobs.push(m); pool.push(m);
+    }
+    m.home = { x, z }; resetMob(m, x, z); m.px = m.x; m.py = m.y; m.pz = m.z;
+    return m;
+  }
+
   // ---------- monster movement and AI ----------
   // a step that refuses cliffs, walls and water: the new spot needs gentle ground within 0.8 m of the current height
   function moveMob(m, dx, dz) {
@@ -181,7 +195,7 @@ window.COMBAT = (() => {
   function mobStep(m, dt) {
     const T = m.T;
     m.px = m.x; m.py = m.y; m.pz = m.z;   // previous step, for smooth rendering between steps
-    if (!m.alive) { m.t -= dt; if (m.t <= 0) { resetMob(m, m.home.x, m.home.z); emit('mobSpawn', { m }); } return; }
+    if (!m.alive) { if (m.trial) return; m.t -= dt; if (m.t <= 0) { resetMob(m, m.home.x, m.home.z); emit('mobSpawn', { m }); } return; }
     if (m.T.step) return m.T.step(m, dt);   // species in monsters.js
     m.poise = Math.max(0, (m.poise || 0) - 12 * dt); m.t -= dt; m.cd -= dt; m.flash = Math.max(0, m.flash - dt * 5); m.dmgT -= dt;
     const dx = P.pos.x - m.x, dz = P.pos.z - m.z, dist = Math.hypot(dx, dz), dy = P.pos.y - m.y, homeD = Math.hypot(m.x - m.home.x, m.z - m.home.z);
@@ -232,11 +246,11 @@ window.COMBAT = (() => {
   function hitPlayer(m, mul = 1, kb = 6) {
     if (P.dead || S.off) return;
     if (P.inv) { emit('dodged', { m }); return; }
-    const dmg = Math.max(1, Math.round(m.T.atk * mul * rnd(0.9, 1.1) * 50 / (50 + S.def)));
+    const dmg = Math.max(1, Math.round(m.T.atk * mul * rnd(0.9, 1.1) * 50 / (50 + S.def) * JOBS.hurtMul(m)));   // Iron Stance, taunted monsters
     S.hp = Math.max(0, S.hp - dmg); S.calm = 0; standUp();
     const dx = P.pos.x - m.x, dz = P.pos.z - m.z, l = Math.hypot(dx, dz) || 1;
     emit('hurt', { m, dmg, x: P.pos.x, y: P.pos.y + 1, z: P.pos.z });
-    if (S.hp <= 0) faint(); else PL.hurt(dx / l, dz / l, kb);
+    if (S.hp <= 0) faint(); else if (!JOBS.noFlinch()) PL.hurt(dx / l, dz / l, kb);
   }
   const WEAK_T = 3;
   function faint() { standUp(); P.dead = true; PL.knockDown(99); S.deadT = 0; S.faints++; S.lock = null; S.buf = null; emit('faint'); }
@@ -260,17 +274,19 @@ window.COMBAT = (() => {
     }
     if (!canAct()) return false;
     if (b.kind === 'attack') {
-      const chain = P.state === 'act' && COMBO.includes(P.act.sk.id) || S.chainT > 0;
-      S.combo = chain ? (S.combo + 1) % COMBO.length : 0;
-      const sk = SKILLS[COMBO[S.combo]];
-      PL.startAct(sk, aimYaw(ix, iz)); S.chainT = 0; emit('swing', { sk }); return true;
+      const CO = JOBS.combo(), chain = P.state === 'act' && CO.includes(P.act.sk.id) || S.chainT > 0;   // the combo follows the weapon type
+      S.combo = chain ? (S.combo + 1) % CO.length : 0;
+      const sk = SKILLS[CO[S.combo]];
+      PL.startAct(sk, sk.ranged ? JOBS.aimYaw(ix, iz) : aimYaw(ix, iz)); S.chainT = 0; emit('swing', { sk }); return true;
     }
-    const sk = SKILLS[BAR[b.i]];
-    if (S.jlv < sk.unlock) { emit('deny', { why: `${sk.name} unlocks at job level ${sk.unlock}` }); return true; }
+    const id = JOBS.bar()[b.i]; if (!id) return true;
+    const sk = SKILLS[id], need = JOBS.canUse(sk);
+    if (JOBS.locked(sk)) { emit('deny', { why: `${sk.name} unlocks at job level ${sk.unlock}` }); return true; }
+    if (need) { emit('deny', { why: need }); return true; }
     if ((S.cd[sk.id] || 0) > 0) { emit('deny', { why: `${sk.name} is recharging` }); return true; }
     if (S.sp < sk.sp) { emit('deny', { why: 'Not enough SP' }); return true; }
     S.sp -= sk.sp; S.cd[sk.id] = sk.cd; S.combo = 0;
-    PL.startAct(sk, aimYaw(ix, iz)); emit('cast', { sk }); return true;
+    PL.startAct(sk, sk.ranged ? JOBS.aimYaw(ix, iz) : aimYaw(ix, iz)); emit('cast', { sk }); return true;
   }
   const lastHit = sk => sk.hits.reduce((a, h) => h === 'land' ? Math.max(a, 0.6) : Math.max(a, h), 0);
 
@@ -281,6 +297,7 @@ window.COMBAT = (() => {
     sk.hits.forEach((h, hi) => {
       const due = h === 'land' ? A.landed >= 0 : A.t >= h;
       if (!due || A.done['h' + hi]) return; A.done['h' + hi] = true;
+      if (sk.fire) { JOBS.fire(sk, hi); return; }   // projectiles, areas, heals, buffs (jobs.js)
       let n = 0; const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
       for (const m of mobs) {
         if (!m.alive || (sk.once && A.done[m.id]) || (m.T.hittable && !m.T.hittable(m))) continue;
@@ -295,14 +312,15 @@ window.COMBAT = (() => {
   }
   function damageMob(m, sk, nx, nz) {
     const b = S.b || LOOT.bonus(), crit = Math.random() < b.crit;
-    const mul = b.dmgMul * (sk.sp ? b.skillMul : 1) * (S.weak > 0 ? 0.75 : 1) * 50 / (50 + m.T.def);   // stats, gear and the Weakened debuff; monster defense
+    const magic = sk.type === 'magic', mul = b.dmgMul * (sk.sp || magic ? b.skillMul : 1) * (S.weak > 0 ? 0.75 : 1) * 50 / (50 + m.T.def * (magic ? 0.5 : 1)) * JOBS.takeMul(m);   // magic halves defense and skips flat armor; Hawk Mark   // stats, gear and the Weakened debuff; monster defense
     const f = ((m.T.res && m.T.res[sk.type]) || 1) * (m.T.takeMul ? m.T.takeMul(m, nx, nz) : 1), mod = f >= 1.25 ? 'weak' : f <= 0.7 ? 'resist' : '';   // damage type resistance / weak spots
-    const dmg = Math.max(1, Math.round(S.atk * sk.dmg * mul * f * rnd(0.9, 1.1) * (crit ? 1.5 : 1)) - (m.T.flat || 0));   // flat armor comes off last
+    const dmg = Math.max(1, Math.round(S.atk * sk.dmg * mul * f * rnd(0.9, 1.1) * (crit ? 1.5 : 1)) - (magic ? 0 : m.T.flat || 0));   // flat armor comes off last
     m.hp -= dmg; m.flash = 1; m.dmgT = 4; m.squash = 0.7; m.sqv = 0;
     const kb = sk.kb * (m.armor ? 0.25 : 1); m.kx = nx * kb; m.kz = nz * kb;
     if (!m.aggro) { m.aggro = true; }
     m.poise += dmg + sk.kb * 3;   // light hits chip; a heavy hit or a run of hits staggers (wind-ups have armor)
     if (!m.armor && m.hp > 0 && m.poise >= m.T.poise) { m.st = 'stagger'; m.t = 0.35; m.poise = 0; }
+    if (m.hp > 0) JOBS.onHit(m, sk);   // stun and other on-hit effects
     const kill = m.hp <= 0;
     emit('hit', { m, sk, dmg, crit, mod, kill, x: m.x, y: m.y + 0.6, z: m.z });
     if (kill) {
@@ -354,6 +372,7 @@ window.COMBAT = (() => {
   // before the player moves: buffer presses, start actions, face the target
   function pre(dt, inp) {
     if (inp.pot) usePotion(inp.pot === 1 ? 'red' : 'blue');
+    if (inp.swap) JOBS.swap();
     if (inp.sit) trySit();
     else if (S.sit && (Math.hypot(inp.ax, inp.ay) > 0.1 || inp.jump || inp.attack || inp.skill || inp.drop || inp.auto || P.state !== 'ground')) standUp();
     if (S.sit) { inp.ax = inp.ay = 0; inp.sprint = false; }
@@ -372,8 +391,9 @@ window.COMBAT = (() => {
     // auto: with no stick input, walk to the target and keep swinging; steering, jumping or a dodge always wins
     if (S.auto && S.lock && !P.dead && Math.hypot(inp.ax, inp.ay) < 0.1 && (P.state === 'ground' || P.state === 'act')) {
       const dx = S.lock.x - P.pos.x, dz = S.lock.z - P.pos.z, d = Math.hypot(dx, dz);
-      if (d > 2.1 && P.state === 'ground') { const ux = dx / d, uz = dz / d; inp.ay = ux * fx + uz * fz; inp.ax = -ux * fz + uz * fx; inp.sprint = inp.sprint || d > 7; }
-      if (d < 2.6 && Math.abs(S.lock.y - P.pos.y) < 1.8 && !S.buf && !inp.drop) S.buf = { kind: 'attack', t: 0.2 };
+      const rch = JOBS.reach();   // a bow or staff keeps its distance
+      if (d > rch && P.state === 'ground') { const ux = dx / d, uz = dz / d; inp.ay = ux * fx + uz * fz; inp.ax = -ux * fz + uz * fx; inp.sprint = inp.sprint || d > 7; }
+      if (d < rch + 0.5 && Math.abs(S.lock.y - P.pos.y) < (rch > 3 ? 6 : 1.8) && !S.buf && !inp.drop) S.buf = { kind: 'attack', t: 0.2 };
     }
     if (inp.lock && !S.lock && S.auto) { S.auto = false; emit('auto', { on: false }); }
     if (inp.attack) S.buf = { kind: 'attack', t: 0.35 };
@@ -387,7 +407,8 @@ window.COMBAT = (() => {
     actHits(dt);
     if (P.state !== 'act') { S.chainT = Math.max(0, S.chainT - dt); } else S.chainT = 0.3;
     for (const k in S.cd) S.cd[k] = Math.max(0, S.cd[k] - dt);
-    for (const m of mobs) mobStep(m, dt);
+    JOBS.tick(dt);   // projectiles, areas, buffs, monster status, the trial
+    for (const m of mobs) mobStep(m, dt * (m.ts || 1));   // stunned and slowed monsters run slower
     MONSTERS.tick(dt);
     S.calm += dt; S.weak = Math.max(0, S.weak - dt); LOOT.L.potCd = Math.max(0, LOOT.L.potCd - dt);
     if (!P.dead) {   // slow passive regen that grows with stats and gear; sitting multiplies it; Weakened halves it
@@ -452,5 +473,5 @@ window.COMBAT = (() => {
     }
   }
 
-  return { SKILLS, COMBO, BAR, MOB, MOBS, WEAK_T, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
+  return { SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, faceTo, moveMob, WEAK_T, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
 })();

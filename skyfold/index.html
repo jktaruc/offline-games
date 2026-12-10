@@ -33,6 +33,8 @@
       <button class="tb sk" id="ts1" data-act="s1"></button>
       <button class="tb sk" id="ts2" data-act="s2"></button>
       <button class="tb sk" id="ts3" data-act="s3"></button>
+      <button class="tb sk" id="ts4" data-act="s4" hidden></button>
+      <button class="tb" id="tswap" data-act="swap" aria-label="Swap skills" hidden>&#8644;</button>
       <button class="tb" id="tlock" data-act="lock">Lock</button>
       <button class="tb" id="tauto" data-act="auto">Auto</button>
       <button class="tb" id="tsit" data-act="sit">Sit</button>
@@ -71,7 +73,7 @@
       <p class="tag">A Novice, a cape and a sky full of islands. Climb anything. Glide from everything.</p>
       <button id="play" class="primary">Click to play</button>
       <button id="fs2" class="ghostbtn" hidden>Fullscreen</button>
-      <p class="help" id="t-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump, climb-jump, glide &middot; <kbd>C</kbd> drop &middot; mouse look, wheel zoom &middot; <kbd>Esc</kbd> pause<br>Left click attack &middot; right click or <kbd>C</kbd> dodge &middot; <kbd>Tab</kbd> lock on &middot; <kbd>R</kbd> auto attack &middot; <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> skills<br><kbd>4</kbd><kbd>5</kbd> potions &middot; <kbd>X</kbd> sit and rest &middot; <kbd>I</kbd> bag, gear and stats<br>Gamepad works too.</p>
+      <p class="help" id="t-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump, climb-jump, glide &middot; <kbd>C</kbd> drop &middot; mouse look, wheel zoom &middot; <kbd>Esc</kbd> pause<br>Left click attack &middot; right click or <kbd>C</kbd> dodge &middot; <kbd>Tab</kbd> lock on &middot; <kbd>R</kbd> auto attack &middot; <kbd>1</kbd>-<kbd>4</kbd> skills &middot; <kbd>E</kbd> swap skill set<br><kbd>5</kbd><kbd>6</kbd> potions &middot; <kbd>X</kbd> sit and rest &middot; <kbd>I</kbd> bag, gear and stats<br>Gamepad works too.</p>
     </div>
   </div>
 
@@ -102,10 +104,10 @@
   <script src="shared/audio.js"></script>
   <script src="player.js"></script>
   <script src="fx.js"></script>
-  <script src="gear.js"></script>
   <script src="loot.js"></script>
   <script src="monsters.js"></script>
   <script src="combat.js"></script>
+  <script src="jobs.js"></script>
   <script src="shared/camera.js"></script>
   <script src="blog.js"></script>
   <script src="hud.js"></script>

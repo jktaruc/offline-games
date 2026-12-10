@@ -10,13 +10,18 @@ window.LOOT = (() => {
     petal: { name: 'Pink Petal', kind: 'mat', col: '#ffb8d4', glyph: 'p', value: 3, desc: 'A petal from a Mossbun’s flower.' },
     spore: { name: 'Spore Cap', kind: 'mat', col: '#e8794a', glyph: 's', value: 6, desc: 'A springy cap from a Puffcap.' },
     shell: { name: 'Pebble Shell', kind: 'mat', col: '#a99a8a', glyph: 'o', value: 12, desc: 'A hard shell plate from a Pebblit.' },
+    sword: { name: 'Training Sword', kind: 'gear', slot: 'weapon', col: '#dfe8f2', glyph: '/', atk: 0, slots: 1, blade: 0xdfe8f2, desc: 'A Novice’s first blade.' },
+    mossblade: { name: 'Mossy Blade', kind: 'gear', slot: 'weapon', col: '#8fd45f', glyph: '/', atk: 8, slots: 1, blade: 0xa6e07a, desc: 'Attack +8.' },
+    cleaver: { name: 'Pebble Cleaver', kind: 'gear', slot: 'weapon', col: '#c9ae92', glyph: '/', atk: 16, slots: 1, blade: 0xcdb9a2, desc: 'Attack +16.' },
+    tunic: { name: 'Leaf Tunic', kind: 'gear', slot: 'armor', col: '#4fae6a', glyph: 'T', def: 5, slots: 1, desc: 'Defense +5.' },
+    guard: { name: 'Shell Guard', kind: 'gear', slot: 'shield', col: '#9a8a7a', glyph: 'O', def: 8, slots: 1, desc: 'Defense +8. Shows on your arm.' },
+    charm: { name: 'Petal Charm', kind: 'gear', slot: 'acc', col: '#ff9ac4', glyph: '*', hp: 20, luck: 2, slots: 1, desc: 'Max HP +20, Luck +2.' },
     c_mossbun: { name: 'Mossbun Card', kind: 'card', col: '#6cc15a', glyph: 'C', regen: 2, desc: 'Slot into gear: HP regen +2/s.' },
     c_puffcap: { name: 'Puffcap Card', kind: 'card', col: '#e8794a', glyph: 'C', spPct: 0.15, spRegen: 1, desc: 'Slot into gear: Max SP +15 %, SP regen +1/s.' },
     c_pebblit: { name: 'Pebblit Card', kind: 'card', col: '#a99a8a', glyph: 'C', def: 8, desc: 'Slot into gear: Defense +8.' },
   };
-  Object.assign(ITEMS, GEAR.items());   // gear.js: 31 pieces in 8 slots and 3 tiers
   for (const k in ITEMS) ITEMS[k].id = k;
-  const SLOTS = GEAR.SLOTS, SLOTNAME = GEAR.SLOTNAME;
+  const SLOTS = ['weapon', 'armor', 'shield', 'acc'], SLOTNAME = { weapon: 'Weapon', armor: 'Armor', shield: 'Shield', acc: 'Accessory' };
   // stats: original names; each point is a visible change
   const STATS = [
     ['might', 'Might', '+3 % damage'], ['swift', 'Swift', '+2 % attack speed'], ['grit', 'Grit', '+2 % max HP, +0.3 HP/s, +0.5 defense'],
@@ -25,81 +30,59 @@ window.LOOT = (() => {
   const PTS_PER_LV = 3;
 
   // ---------- state (saved) ----------
-  const L = { glints: 0, inv: {}, gear: [], eq: {}, st: {}, potCd: 0 };
+  const L = { glints: 0, inv: {}, gear: [], eq: { weapon: null, armor: null, shield: null, acc: null }, st: {}, potCd: 0 };
   function fresh() {
-    L.glints = 0; L.inv = { red: 3 }; L.gear = [{ id: 'sword', cards: [], r: 0 }]; L.eq = {}; for (const sl of SLOTS) L.eq[sl] = null; L.eq.weapon = 0;
+    L.glints = 0; L.inv = { red: 3 }; L.gear = [{ id: 'sword', card: null }]; L.eq = { weapon: 0, armor: null, shield: null, acc: null };
     L.st = {}; for (const [k] of STATS) L.st[k] = 1;
   }
   fresh();
   const spent = () => STATS.reduce((a, [k]) => a + L.st[k] - 1, 0);
   const points = lv => PTS_PER_LV * (lv - 1) - spent();
-  const eqItem = slot => L.eq[slot] === null || L.eq[slot] === undefined ? null : L.gear[L.eq[slot]];
-  const eqIds = () => { const o = {}; for (const sl of SLOTS) { const g = eqItem(sl); o[sl] = g ? g.id : null; } return o; };
+  const eqItem = slot => L.eq[slot] === null ? null : L.gear[L.eq[slot]];
 
   // everything gear, cards and stats add (combat.js turns it into HP, attack and so on)
   function bonus() {
-    const s = L.st, b = { atk: 0, def: 0, hp: 0, luck: 0, regen: 0, spPct: 0, spRegen: 0, crit: 0, aspd: 0 };
+    const s = L.st, b = { atk: 0, def: 0, hp: 0, luck: 0, regen: 0, spPct: 0, spRegen: 0 };
     for (const sl of SLOTS) {
-      const g = eqItem(sl); if (!g) continue;
-      const st = GEAR.stats(g.id, g.r || 0); for (const k in st) if (k in b) b[k] += st[k];
-      for (const c of g.cards) { const ci = ITEMS[c]; if (ci) for (const k in b) b[k] += ci[k] || 0; }
+      const g = eqItem(sl); if (!g) continue; const it = ITEMS[g.id];
+      for (const k of ['atk', 'def', 'hp', 'luck']) b[k] += it[k] || 0;
+      if (g.card) { const c = ITEMS[g.card]; for (const k of ['def', 'regen', 'spPct', 'spRegen']) b[k] += c[k] || 0; }
     }
     const luck = s.luck - 1 + b.luck;
     return {
       atk: b.atk, def: b.def + (s.grit - 1) * 0.5, hpFlat: b.hp, hpMul: 1 + 0.02 * (s.grit - 1), spMul: 1 + 0.03 * (s.wit - 1) + b.spPct,
-      dmgMul: (1 + 0.03 * (s.might - 1)) * (1 + 0.015 * (s.aim - 1)), skillMul: 1 + 0.03 * (s.wit - 1), aspd: 1 + 0.02 * (s.swift - 1) + b.aspd,
-      crit: 0.1 + 0.005 * (s.aim - 1) + 0.01 * luck + b.crit, drop: 1 + 0.03 * luck, hpRegen: 0.3 * (s.grit - 1) + b.regen, spRegen: 0.1 * (s.wit - 1) + b.spRegen,
+      dmgMul: (1 + 0.03 * (s.might - 1)) * (1 + 0.015 * (s.aim - 1)), skillMul: 1 + 0.03 * (s.wit - 1), aspd: 1 + 0.02 * (s.swift - 1),
+      crit: 0.1 + 0.005 * (s.aim - 1) + 0.01 * luck, drop: 1 + 0.03 * luck, hpRegen: 0.3 * (s.grit - 1) + b.regen, spRegen: 0.1 * (s.wit - 1) + b.spRegen,
     };
   }
 
   // ---------- bag actions ----------
-  const add = (id, n = 1) => { const it = ITEMS[id]; if (!it) return; if (it.kind === 'gear') for (let i = 0; i < n; i++) L.gear.push({ id, cards: [], r: 0 }); else L.inv[id] = (L.inv[id] || 0) + n; };
+  const add = (id, n = 1) => { const it = ITEMS[id]; if (!it) return; if (it.kind === 'gear') for (let i = 0; i < n; i++) L.gear.push({ id, card: null }); else L.inv[id] = (L.inv[id] || 0) + n; };
   const count = id => L.inv[id] || 0;
-  const eqKey = gi => { for (const sl of SLOTS) if (L.eq[sl] === gi) return sl; return null; };
-  // put a piece on or take it off (the weapon slot is never empty; accessories use the first free of two)
   function equip(gi) {
-    const g = L.gear[gi]; if (!g) return false; const it = ITEMS[g.id], on = eqKey(gi);
-    if (on) { if (on !== 'weapon') L.eq[on] = null; return true; }
-    if (!GEAR.canUse(it)) return false;
-    const sl = GEAR.info(g.id).slot === 'acc' ? (L.eq.acc1 === null ? 'acc1' : L.eq.acc2 === null ? 'acc2' : 'acc1') : GEAR.info(g.id).slot;
-    L.eq[sl] = gi; return true;
+    const g = L.gear[gi]; if (!g) return false; const sl = ITEMS[g.id].slot;
+    L.eq[sl] = L.eq[sl] === gi ? (sl === 'weapon' ? gi : null) : gi; return true;   // the weapon slot is never empty
   }
   function slotCard(cardId, gi) {
-    const g = L.gear[gi]; if (!g || !count(cardId)) return false; const it = ITEMS[g.id];
-    if (g.cards.length >= (it.slots || 0) || !GEAR.fits(cardId, GEAR.info(g.id).slot)) return false;
-    g.cards.push(cardId); L.inv[cardId]--; if (!L.inv[cardId]) delete L.inv[cardId]; return true;   // slotted cards stay for good
-  }
-  // refine: +1..+4 always work; +5..+7 can fail, and a failure drops the piece one level (it never breaks). Costs Glints either way.
-  function refine(gi) {
-    const g = L.gear[gi]; if (!g) return null; const inf = GEAR.refineInfo(g.id, g.r || 0);
-    if (!inf) return { err: 'Already +' + GEAR.MAXR };
-    if (L.glints < inf.cost) return { err: `Needs ${inf.cost} Glints` };
-    L.glints -= inf.cost; const ok = Math.random() < inf.chance; g.r = ok ? inf.to : Math.max(0, (g.r || 0) - 1);
-    return { ok, r: g.r, cost: inf.cost };
+    const g = L.gear[gi]; if (!g || g.card || !count(cardId) || !ITEMS[g.id].slots) return false;
+    g.card = cardId; L.inv[cardId]--; if (!L.inv[cardId]) delete L.inv[cardId]; return true;   // slotted cards stay for good
   }
   function raise(k, lv) { if (points(lv) <= 0 || !(k in L.st)) return false; L.st[k]++; return true; }
   function take(id) { if (!count(id)) return false; L.inv[id]--; if (!L.inv[id]) delete L.inv[id]; return true; }
 
   // ---------- save ----------
-  const save = () => ({ glints: L.glints, inv: { ...L.inv }, gear: L.gear.map(g => ({ id: g.id, cards: [...g.cards], r: g.r || 0 })), eq: { ...L.eq }, st: { ...L.st } });
+  const save = () => ({ glints: L.glints, inv: { ...L.inv }, gear: L.gear.map(g => ({ id: g.id, card: g.card })), eq: { ...L.eq }, st: { ...L.st } });
   function load(o, lv) {
     fresh(); if (!o || typeof o !== 'object') return;
     const n = (v, lo, hi) => Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : null;
     L.glints = n(o.glints, 0, 1e7) || 0;
     if (o.inv && typeof o.inv === 'object') { L.inv = {}; for (const k in o.inv) { const c = n(o.inv[k], 0, 999); if (ITEMS[k] && ITEMS[k].kind !== 'gear' && c) L.inv[k] = c; } }
     if (Array.isArray(o.gear)) {
-      const g = o.gear.filter(x => x && ITEMS[x.id] && ITEMS[x.id].kind === 'gear').slice(0, 200).map(x => {
-        const it = ITEMS[x.id], cs = (Array.isArray(x.cards) ? x.cards : x.card ? [x.card] : []).filter(c => ITEMS[c] && ITEMS[c].kind === 'card').slice(0, it.slots || 0);
-        return { id: x.id, cards: cs, r: n(x.r, 0, GEAR.MAXR) || 0 };
-      });
+      const g = o.gear.filter(x => x && ITEMS[x.id] && ITEMS[x.id].kind === 'gear').slice(0, 200).map(x => ({ id: x.id, card: ITEMS[x.card] && ITEMS[x.card].kind === 'card' ? x.card : null }));
       if (g.length) L.gear = g;
     }
-    if (o.eq && typeof o.eq === 'object') {
-      const e = { ...o.eq }; if (e.shield !== undefined && e.off === undefined) e.off = e.shield; if (e.acc !== undefined && e.acc1 === undefined) e.acc1 = e.acc;   // older saves
-      for (const sl of SLOTS) { const i = n(e[sl], 0, L.gear.length - 1), want = sl.replace(/\d$/, ''); L.eq[sl] = i !== null && GEAR.info(L.gear[i].id).slot === want ? i : null; }
-      if (L.eq.acc1 !== null && L.eq.acc1 === L.eq.acc2) L.eq.acc2 = null;
-    }
-    if (L.eq.weapon === null) { let i = L.gear.findIndex(g => GEAR.info(g.id).slot === 'weapon'); if (i < 0) { L.gear.push({ id: 'sword', cards: [], r: 0 }); i = L.gear.length - 1; } L.eq.weapon = i; }
+    if (o.eq && typeof o.eq === 'object') for (const sl of SLOTS) { const i = n(o.eq[sl], 0, L.gear.length - 1); L.eq[sl] = i !== null && ITEMS[L.gear[i].id].slot === sl ? i : null; }
+    if (L.eq.weapon === null) { let i = L.gear.findIndex(g => ITEMS[g.id].slot === 'weapon'); if (i < 0) { L.gear.push({ id: 'sword', card: null }); i = L.gear.length - 1; } L.eq.weapon = i; }
     if (o.st && typeof o.st === 'object') for (const [k] of STATS) L.st[k] = n(o.st[k], 1, 99) || 1;
     while (points(lv) < 0) { const k = STATS.map(s => s[0]).sort((a, b) => L.st[b] - L.st[a])[0]; L.st[k]--; }   // never more spent than earned
   }
@@ -115,7 +98,7 @@ window.LOOT = (() => {
     else {
       x.fillStyle = it.col; if (it.kind === 'card') { x.fillRect(16, 8, 32, 48); x.shadowBlur = 0; x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(16, 8, 32, 48); }
       else if (it.kind === 'use') { x.beginPath(); x.arc(32, 38, 18, 0, 7); x.fill(); x.fillRect(26, 10, 12, 14); x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.arc(26, 33, 5, 0, 7); x.fill(); }
-      else { x.beginPath(); x.arc(32, 32, 22, 0, 7); x.fill(); x.shadowBlur = 0; if (it.kind === 'gear') { x.strokeStyle = GEAR.TIERS[it.tier || 0].col; x.lineWidth = 5; x.stroke(); } x.fillStyle = '#fff'; x.font = 'bold 24px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(it.glyph, 32, 34); }
+      else { x.beginPath(); x.arc(32, 32, 22, 0, 7); x.fill(); x.shadowBlur = 0; x.fillStyle = '#fff'; x.font = 'bold 24px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(it.glyph, 32, 34); }
     }
     return (texCache[id] = new THREE.CanvasTexture(c));
   }
@@ -146,5 +129,5 @@ window.LOOT = (() => {
   }
   function renderPicks(t) { for (const p of picks) if (p.on) p.s.position.set(p.x, p.y + (p.fly || p.vy ? 0 : Math.sin(t * 3 + p.x) * 0.08), p.z); }
 
-  return { ITEMS, SLOTS, SLOTNAME, STATS, PTS_PER_LV, L, fresh, bonus, add, count, take, equip, slotCard, refine, eqKey, eqIds, raise, points, spent, eqItem, save, load, init, drop, stepPicks, renderPicks, picks, iconTex };
+  return { ITEMS, SLOTS, SLOTNAME, STATS, PTS_PER_LV, L, fresh, bonus, add, count, take, equip, slotCard, raise, points, spent, eqItem, save, load, init, drop, stepPicks, renderPicks, picks, iconTex };
 })();

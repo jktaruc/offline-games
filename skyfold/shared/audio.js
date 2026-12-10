@@ -154,6 +154,8 @@ window.AUDIO = (() => {
     if (!ac || muted || !SFX[name]) return;
     try { SFX[name](e); } catch (err) { /* a dropped sound is never worth a crash */ }
   };
+  A.add = (name, fn) => { SFX[name] = fn; };   // games add their own sounds, built from the same helpers
+  A.fx = { tone, nz, chime, thud, grunt, flap };
   A.duck = (amount, time) => {
     if (!ac) return; const t = ac.currentTime;
     duckG.gain.cancelScheduledValues(t); duckG.gain.setTargetAtTime(1 - amount, t, 0.03); duckG.gain.setTargetAtTime(1, t + time, 0.25);
