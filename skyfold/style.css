@@ -71,60 +71,13 @@ html, body { height: 100%; height: 100dvh; overscroll-behavior: none; touch-acti
 .tb.tog.on { background: #f08a3ccc; }
 #tbtns { position: fixed; inset: 0; pointer-events: none; }
 #tbtns .tb { pointer-events: auto; }
+#tjump { right: calc(24px + var(--sr)); bottom: calc(30px + var(--sb)); width: 104px; height: 104px; border-radius: 52px; font-size: 18px; }
+#tglide { right: calc(140px + var(--sr)); bottom: calc(40px + var(--sb)); }
+#tgrab { right: calc(36px + var(--sr)); bottom: calc(148px + var(--sb)); }
+#tsprint { right: calc(140px + var(--sr)); bottom: calc(126px + var(--sb)); }
+#tgrab { opacity: .5; } #tgrab.act { opacity: 1; border-color: #ffd56a; }
 #tpause { top: calc(10px + var(--st)); right: calc(14px + var(--sr)); min-width: 52px; width: 52px; height: 52px; border-radius: 26px; font-size: 16px; }
 body.touch #prompts { right: auto; left: 50%; bottom: auto; top: calc(14px + var(--st)); transform: translateX(-50%); align-items: center; }
 body.touch #pop { top: 22%; }
-@media (max-height: 460px) { #tstick { width: 108px; height: 108px; bottom: calc(18px + var(--sb)); } .tb { min-width: 64px; height: 64px; } }
-
-/* ---- combat HUD: status, EXP, skills, lock-on, monster bars, damage numbers ---- */
-#stat { position: fixed; top: calc(62px + var(--st)); left: calc(14px + var(--sl)); z-index: 4; width: 210px; pointer-events: none; color: #fff; font-weight: 800; text-shadow: 0 1px 2px #2c2340aa; }
-#stat .who { font-size: 14px; margin-bottom: 4px; } #stat .who b { font-size: 16px; color: #ffe9b0; } #stat .who span { opacity: .8; font-size: 12px; margin-left: 4px; }
-.bar { position: relative; height: 14px; border-radius: 8px; background: #2c234099; border: 2px solid #fff8; overflow: hidden; margin-bottom: 4px; }
-.bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 6px; transform-origin: 0 50%; }
-.bar.hp i { background: linear-gradient(#9cf27a, #4cbf52); } .bar.hp i.lag { background: #fff; opacity: .85; }
-.bar.hp.low i:not(.lag) { background: linear-gradient(#ff9a8a, #ff5a4f); }
-.bar.sp { height: 10px; } .bar.sp i { background: linear-gradient(#8fd8ff, #3d86d6); }
-.bar span { position: absolute; right: 6px; top: -2px; font-size: 11px; }
-.bar.sp span { top: -3px; font-size: 9px; }
-#stat.hit { animation: shakeh .3s; }
-@keyframes shakeh { 20% { transform: translateX(-5px); } 45% { transform: translateX(4px); } 70% { transform: translateX(-2px); } }
-#expbar { position: fixed; left: 50%; bottom: calc(6px + var(--sb)); transform: translateX(-50%); width: min(520px, 60vw); z-index: 4; pointer-events: none; display: grid; gap: 3px; }
-#expbar div { height: 5px; border-radius: 3px; background: #2c234077; overflow: hidden; } #expbar i { display: block; height: 100%; width: 0; transition: width .3s; }
-#expbar .b i { background: #ffc94d; } #expbar .j i { background: #6fe3c8; }
-#skillbar { position: fixed; left: 50%; bottom: calc(22px + var(--sb)); transform: translateX(-50%); z-index: 4; display: flex; gap: 8px; pointer-events: none; }
-#skillbar .sk { position: relative; width: 66px; height: 58px; border-radius: 14px; background: #2c2340b0; border: 2px solid #fff8; color: #fff; text-align: center; font-weight: 800; overflow: hidden; }
-#skillbar .sk b { display: block; font-size: 11px; margin-top: 18px; line-height: 1.05; } #skillbar .sk small { font-size: 10px; color: #8fd8ff; }
-#skillbar .sk kbd { position: absolute; left: 3px; top: 3px; font-size: 10px; padding: 0 4px; }
-.sk .cd { position: absolute; inset: 0; background: conic-gradient(#2c2340d0 calc(var(--cd, 0) * 1turn), transparent 0); pointer-events: none; }
-.sk.lock { opacity: .5; } .sk.lock small { visibility: hidden; } .sk.nosp small { color: #ff9a8a; } .sk.ready { animation: ready .4s; }
-@keyframes ready { 40% { box-shadow: 0 0 0 4px #ffe38a; filter: brightness(1.4); } }
-.sk.lock::after { content: attr(data-need); position: absolute; left: 0; right: 0; bottom: 2px; font-size: 9px; color: #ffe9b0; }
-#reticle { position: fixed; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .15s; }
-#reticle.on { opacity: 1; } #reticle i { position: absolute; inset: 0; border: 3px solid #ffd56a; border-radius: 50%; border-left-color: transparent; border-right-color: transparent; animation: spin 2s linear infinite; filter: drop-shadow(0 0 4px #ff9a3c); }
-#reticle.on i { animation: spin 2s linear infinite, lockin .25s ease-out; }
-@keyframes spin { to { transform: rotate(1turn); } } @keyframes lockin { from { transform: scale(1.8); opacity: 0; } }
-#mobbars div { position: fixed; left: 0; top: 0; z-index: 3; width: 110px; margin-left: -55px; white-space: nowrap; pointer-events: none; font: 800 10px var(--round); color: #fff; text-align: center; text-shadow: 0 1px 2px #2c2340; }
-#mobbars u { display: block; width: 64px; margin: 2px auto 0; height: 6px; border-radius: 3px; background: #2c2340aa; overflow: hidden; text-decoration: none; } #mobbars u i { display: block; height: 100%; background: linear-gradient(#ff9a8a, #ff5a4f); }
-#nums b { position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none; font: 900 22px var(--round); color: #fff; text-shadow: 0 2px 0 #2c2340, 0 0 6px #2c234088; white-space: nowrap; will-change: transform, opacity; }
-#nums b.crit { color: #ffe38a; font-size: 30px; } #nums b.ouch { color: #ff6a5f; } #nums b.exp { color: #ffc94d; font-size: 15px; } #nums b.miss { color: #bfe8ff; font-size: 17px; } #nums b.jexp { color: #6fe3c8; font-size: 13px; }
-#toast { position: fixed; left: 50%; bottom: calc(96px + var(--sb)); transform: translateX(-50%); z-index: 5; pointer-events: none; background: #2c2340cc; color: #fff; font-weight: 800; padding: 6px 14px; border-radius: 16px; opacity: 0; transition: opacity .2s; }
-#toast.on { opacity: 1; }
-#hurtv { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, #ff3b3b99); }
-body.touch #skillbar { display: none; } body.touch #expbar { width: 46vw; }
-/* touch: attack big in the corner, jump beside it, skills above, dodge, lock and sprint on the next rows */
-#tatk { right: calc(16px + var(--sr)); bottom: calc(24px + var(--sb)); width: 96px; height: 96px; border-radius: 48px; font-size: 17px; background: #c94f3caa; }
-#tjump { right: calc(124px + var(--sr)); bottom: calc(22px + var(--sb)); width: 72px; height: 72px; border-radius: 36px; font-size: 15px; }
-#tgrab { right: calc(128px + var(--sr)); bottom: calc(104px + var(--sb)); min-width: 62px; width: 62px; height: 62px; font-size: 13px; opacity: 1; }
-#tgrab.act { border-color: #ffd56a; background: #6b5a2caa; }
-.tb.sk { overflow: hidden; min-width: 58px; width: 58px; height: 58px; border-radius: 16px; font-size: 11px; line-height: 1.1; padding: 0 2px; right: calc(22px + var(--sr)); }
-#ts1 { bottom: calc(132px + var(--sb)); } #ts2 { bottom: calc(198px + var(--sb)); } #ts3 { bottom: calc(264px + var(--sb)); }
-#tlock, #tsprint { right: calc(130px + var(--sr)); min-width: 58px; width: 58px; height: 50px; border-radius: 16px; font-size: 13px; }
-#tlock { bottom: calc(176px + var(--sb)); } #tsprint { bottom: calc(234px + var(--sb)); }
-#tlock.on { background: #f0b23ccc; }
-@media (max-height: 460px) {
-  #tatk { width: 82px; height: 82px; bottom: calc(12px + var(--sb)); } #tjump { width: 62px; height: 62px; right: calc(108px + var(--sr)); bottom: calc(12px + var(--sb)); }
-  #tgrab { right: calc(112px + var(--sr)); bottom: calc(82px + var(--sb)); width: 54px; min-width: 54px; height: 54px; }
-  .tb.sk { width: 54px; min-width: 54px; height: 54px; } #ts1, #ts2, #ts3 { bottom: calc(14px + var(--sb)); } #ts1 { right: calc(184px + var(--sr)); } #ts2 { right: calc(246px + var(--sr)); } #ts3 { right: calc(308px + var(--sr)); }
-  #tlock, #tsprint { height: 44px; width: 54px; min-width: 54px; right: calc(112px + var(--sr)); } #tlock { bottom: calc(144px + var(--sb)); } #tsprint { bottom: calc(194px + var(--sb)); }
-  #stat { top: calc(10px + var(--st)); left: calc(110px + var(--sl)); width: 170px; }
-}
+@media (max-height: 460px) { #tstick { width: 108px; height: 108px; bottom: calc(18px + var(--sb)); } #tjump { width: 88px; height: 88px; bottom: calc(18px + var(--sb)); } .tb { min-width: 64px; height: 64px; }
+  #tglide { right: calc(124px + var(--sr)); bottom: calc(24px + var(--sb)); } #tgrab { right: calc(28px + var(--sr)); bottom: calc(118px + var(--sb)); } #tsprint { right: calc(124px + var(--sr)); bottom: calc(96px + var(--sb)); } }

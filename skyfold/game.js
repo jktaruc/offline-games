@@ -1,7 +1,7 @@
 // Skyfold main: renderer, scene, fixed 60 Hz step, pause/options, effects (dust, speed lines, blob shadow) and test hooks.
 (() => {
   const $ = s => document.querySelector(s);
-  const W = WORLD, PL = PLAYER, P = PL.P, F = PL.FEEL, CAM = CAMERA, IN = INPUT, AU = AUDIO, CB = COMBAT, STEP = 1 / 60;
+  const W = WORLD, PL = PLAYER, P = PL.P, F = PL.FEEL, CAM = CAMERA, IN = INPUT, AU = AUDIO, STEP = 1 / 60;
 
   // ---------- options (saved in skyfold-v1; bad values are cleaned on load) ----------
   const KEY = 'skyfold-v1';
@@ -15,10 +15,9 @@
   function loadOpts() {
     let raw = null; try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { raw = null; }
     const o = clean(raw && raw.opt);
-    CB.restore(raw && raw.prog);   // base/job level and EXP (cleaned the same way)
     saveOpts(o); return o;
   }
-  function saveOpts(o) { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, opt: o || opts, prog: CB.progress() })); } catch (e) { /* private mode */ } }
+  function saveOpts(o) { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, opt: o })); } catch (e) { /* private mode */ } }
   let opts = loadOpts();
   // no GPU (software WebGL) means low power too; #qa keeps full quality so every effect is tested
   const softGL = (() => { try { const gl = document.createElement('canvas').getContext('webgl2'), x = gl && gl.getExtension('WEBGL_debug_renderer_info');
@@ -74,7 +73,7 @@
         gl_FragColor = vec4(pow(c, vec3(lin)), 1.0); }` }));
   const skyU = sky.material.uniforms; sky.renderOrder = 999; scene.add(sky);   // drawn last: only the uncovered pixels pay for it
   const hemi = new THREE.HemisphereLight(0xcfe3ff, 0xa58f7e, 1.45); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffeccc, 2.4); scene.add(sun, sun.target);   // warm key
+  const sun = new THREE.DirectionalLight(0xffe0ae, 2.55); scene.add(sun, sun.target);   // warm key
   const fill = new THREE.DirectionalLight(0x8fa9ff, 0.45); scene.add(fill, fill.target);   // cool fill from the shadow side
   const SUN_OFF = SUN_DIR.clone().multiplyScalar(40);
   if (!lite) {
@@ -83,7 +82,6 @@
   }
   W.build(scene, lite, touchDev ? 0.4 : 1);
   const novice = PL.build(lite); scene.add(novice);
-  FX.init(scene, lite); CB.init(scene, lite); HUD.initCombat(CB);
   let rt = null, postScene = null, postCam = null, postU = null;
   if (post) {
     rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
@@ -213,7 +211,7 @@
   const bn = new THREE.Vector3(), bz = new THREE.Vector3(0, 0, 1), sv = new THREE.Vector3(), fw = new THREE.Vector3();
   let paused = true, started = false, acc = 0, last = performance.now(), pulseT = 0, pantT = 0, dragging = false, pausedAt = 0;
   const seen = new Set(), evCount = {}, lastEv = {};
-  const renderPos = new THREE.Vector3(); let renderT = 0;
+  const renderPos = new THREE.Vector3();
   function reset() { const S = W.SPAWN; PL.place(S.x, S.z, S.yaw); CAM.set(S.yaw, 14 * Math.PI / 180); CAM.want = opts.camDist; P.stam = F.stam; P.exhausted = false; }
   reset();
 
@@ -221,8 +219,6 @@
     evCount[e.type] = (evCount[e.type] || 0) + 1; lastEv[e.type] = e;
     PL.onEventForRig(e);
     AU.play(e.type, e);
-    if (e.type === 'land') CB.onLand(e);
-    if (e.type === 'dodge') { dustRing(6, 0.35, 2, P.groundKind); }
     const x = P.pos.x, y = P.pos.y, z = P.pos.z;
     switch (e.type) {
       case 'land':
@@ -241,56 +237,6 @@
       case 'exhausted': CAM.kick(0.03); break;
     }
   }
-  // ---------- combat juice: hit-stop, shake, particles, numbers, sound ----------
-  let hitStop = 0, popAt = -1e9;
-  const fxv = new THREE.Vector3(), fxb = new THREE.Vector3();
-  function cev(e) {
-    evCount[e.type] = (evCount[e.type] || 0) + 1; lastEv[e.type] = e;
-    const X = FX.COL, sk = e.sk;
-    switch (e.type) {
-      case 'swing': AU.play('swing', { heavy: sk.id === 'slash3' }); break;
-      case 'cast': AU.play('cast', { id: sk.id }); FX.burst(P.pos.x, P.pos.y + 0.9, P.pos.z, 16, { col: new THREE.Color(sk.col), sp: 3, size: 0.18, life: 0.5, up: 1 }); CAM.pulse(2); break;
-      case 'strike':
-        if (sk.fx === 'slam') { FX.wave(P.pos.x, P.pos.y, P.pos.z, sk.range * 1.3, 0xffd98a, 0.5); FX.wave(P.pos.x, P.pos.y, P.pos.z, sk.range * 0.8, 0xffffff, 0.3); dustRing(22, 0.7, 5, P.groundKind); CAM.kick(sk.shake, 2.5); AU.play('slam'); hitStop = Math.max(hitStop, 0.05); }
-        else if (sk.fx === 'spin') FX.wave(P.pos.x, P.pos.y, P.pos.z, sk.range, 0xc8ffb0, 0.3);
-        break;
-      case 'hit': {
-        const k = e.kill ? 1.8 : 1;
-        hitStop = Math.max(hitStop, sk.stop * k * (e.crit ? 1.3 : 1)); CAM.kick(sk.shake * (e.crit ? 1.5 : 1) * (e.kill ? 1.3 : 1));
-        const dx = e.x - P.pos.x, dz = e.z - P.pos.z, l = Math.hypot(dx, dz) || 1; fxv.set(dx / l, 0.3, dz / l);
-        FX.flash(e.x, e.y, e.z, e.crit ? 2.6 : 1.8, e.crit ? X.gold : X.white);
-        FX.burst(e.x, e.y, e.z, e.crit ? 22 : 14, { dir: fxv, sp: 9, sp0: 3, size: 0.13, life: 0.3, col: e.crit ? X.gold : X.spark });
-        FX.burst(e.x, e.y, e.z, 8, { add: false, sp: 3, size: 0.16, life: 0.7, grav: 9, up: 2, col: X.moss });
-        HUD.num(e.x, e.y + 0.9, e.z, String(e.dmg), e.crit ? 'crit' : '');
-        AU.play('hit', { crit: e.crit }); break;
-      }
-      case 'kill':
-        FX.burst(e.x, e.y, e.z, 26, { add: false, sp: 5, size: 0.2, life: 1.1, grav: 7, up: 3, col: X.leaf }); FX.burst(e.x, e.y, e.z, 14, { add: false, sp: 4, size: 0.14, life: 1.2, grav: 5, up: 3, col: X.pink });
-        FX.burst(e.x, e.y + 0.3, e.z, 24, { sp: 4, size: 0.16, life: 0.8, up: 2, col: X.gold }); FX.wave(e.x, e.y, e.z, 2.2, 0xfff1c8, 0.4);
-        HUD.num(e.x, e.y + 1.4, e.z, `+${e.exp} EXP`, 'exp'); HUD.num(e.x, e.y + 1.1, e.z, `+${e.jexp} Job`, 'jexp'); AU.play('mobDie'); saveOpts(); break;
-      case 'levelUp':
-        HUD.popup('Level up!', `Base level ${e.lv} \u00b7 HP and SP restored`); popAt = performance.now(); AU.play('levelUp'); CAM.pulse(4); saveOpts();
-        for (let i = 0; i < 3; i++) FX.burst(P.pos.x, P.pos.y + 0.3 + i * 0.6, P.pos.z, 18, { flat: true, sp: 2.5, up: 3, size: 0.2, life: 1.2, col: X.gold });
-        FX.wave(P.pos.x, P.pos.y, P.pos.z, 3, 0xffe38a, 0.8); break;
-      case 'jobUp': setTimeout(() => HUD.popup(`Job level ${e.jlv}`, e.skills.length ? `New skill: ${e.skills.join(', ')}` : 'A little stronger'), performance.now() - popAt < 100 ? 1900 : 0); AU.play('jobUp'); saveOpts(); break;
-      case 'hurt': case 'fallHurt':
-        HUD.num(e.x, e.y + 0.6, e.z, `-${e.dmg}`, 'ouch'); HUD.hurt(e.type === 'fallHurt' ? 0.7 : 1); AU.play('hurt'); CAM.kick(e.type === 'hurt' ? 0.16 : 0.1, 1.5);
-        if (e.type === 'hurt') { hitStop = Math.max(hitStop, 0.07); FX.burst(e.x, e.y, e.z, 12, { sp: 5, size: 0.14, life: 0.3, col: X.red }); }
-        break;
-      case 'dodged': HUD.num(P.pos.x, P.pos.y + 1.8, P.pos.z, 'Miss', 'miss'); AU.play('miss'); break;
-      case 'faint': HUD.say('You fainted...'); AU.play('faint'); break;
-      case 'wake': HUD.popup('Back on your feet', 'A little EXP was lost'); AU.play('wake'); saveOpts(); break;
-      case 'mobNotice': HUD.num(e.m.x, e.m.y + 1.6, e.m.z, '!', 'crit'); AU.play('notice'); break;
-      case 'mobWind': AU.play('tele'); break;
-      case 'mobLunge': AU.play('lunge'); break;
-      case 'mobLand': AU.play('mobLand'); FX.burst(e.m.x, e.m.y + 0.1, e.m.z, 6, { add: false, flat: true, sp: 2, size: 0.3, life: 0.5, col: X.dust }); break;
-      case 'mobSpawn': FX.burst(e.m.x, e.m.y + 0.4, e.m.z, 18, { add: false, sp: 3, size: 0.2, life: 0.8, up: 2, grav: 4, col: X.leaf }); break;
-      case 'deny': HUD.say(e.why); AU.play('deny'); break;
-      case 'lock': AU.play('lock'); break;
-      case 'unlock': AU.play('unlock'); break;
-      case 'noLock': HUD.say('No monster nearby'); AU.play('deny'); break;
-    }
-  }
   function checkSummits() {
     if (P.state !== 'ground') return;
     for (const s of W.SUMMITS) {
@@ -304,13 +250,9 @@
     const inp = IN.read(); IN.consume();
     const inv = opts.invertY ? -1 : 1;
     if (inp.lookX || inp.lookY) CAM.look(-inp.lookX * 2.8 * opts.stick * dt, inp.lookY * 2.0 * opts.stick * dt * inv);
-    CB.pre(dt, inp);
     PL.step(dt, inp, CAM.yaw);
     for (const e of P.events) handle(e);
     P.events.length = 0;
-    CB.step(dt);
-    for (const e of CB.events) cev(e);
-    CB.events.length = 0;
     checkSummits();
     pulseT -= dt;
     if (P.stam <= F.stLow && (P.drainT < 0.3 || P.exhausted) && pulseT <= 0) { pulseT = 0.6; AU.play('pulse'); }
@@ -333,15 +275,8 @@
     sun.position.copy(renderPos).add(SUN_OFF); sun.target.position.copy(renderPos);
     fill.position.copy(renderPos).addScaledVector(SUN_OFF, -0.6); fill.target.position.copy(renderPos);
     W.tick(dt); W.push(P.pos.x, P.pos.y, P.pos.z, dt); W.lodGrass(camera.position.x, camera.position.y, camera.position.z); tickPuffs(dt); tickLines(dt); tickLeaves(dt, renderPos); tickTrails();
-    CB.animate(dt, renderT += dt);
-    const A = P.act, ska = A && A.sk, lastH = ska ? ska.hits.reduce((a, h) => Math.max(a, h === 'land' ? (A.landed >= 0 ? A.landed : 9) : h), 0) : 0;
-    PL.rig.sBase.getWorldPosition(fxb); PL.rig.sTip.getWorldPosition(fxv);
-    FX.trail(fxb, fxv, P.state === 'act' && A.t >= ska.wind - 0.03 && A.t <= lastH + 0.07, ska ? ska.col : undefined);
-    if (P.state === 'act' && ska.fx === 'gale' && A.t > ska.lunge[0] && A.t < ska.lunge[1]) FX.burst(renderPos.x, renderPos.y + 0.8, renderPos.z, 2, { sp: 1.5, size: 0.25, life: 0.35, col: FX.COL.gale });
-    FX.tick(dt, camera);
     HUD.update(dt, P, F, camera, renderPos, IN.last());
-    HUD.combat(dt, CB, camera, IN.last());
-    if (!tl.hidden) { const g = $('#tgrab'), c = P.state === 'climb'; g.classList.toggle('act', c); const t = c ? 'Let go' : 'Dodge'; if (g.textContent !== t) g.textContent = t; }
+    if (!tl.hidden) $('#tgrab').classList.toggle('act', P.state === 'climb');
     AU.update(dt, { speed: P.vel.length(), glide: P.state === 'glide', height: P.hag > 1e6 ? 40 : P.hag, playing: started && !paused });
     if (postOn) {
       camera.updateMatrixWorld();
@@ -356,7 +291,6 @@
 
   function resize() {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    FX.setScale(renderer.getDrawingBufferSize(new THREE.Vector2()).y);
     if (post && postOn) { const d = renderer.getDrawingBufferSize(new THREE.Vector2()); rt.setSize(d.x, d.y); postU.px.value.set(1 / d.x, 1 / d.y); postU.asp.value = w / h; }
   }
   addEventListener('resize', resize); resize();
@@ -382,7 +316,7 @@
     const on = touchOn(); document.body.classList.toggle('touch', on);
     tl.hidden = !(on && started && !paused);
     $('#play').textContent = on ? 'Tap to play' : 'Click to play';
-    $('#t-keys').innerHTML = on ? 'Left thumb: move &middot; right side: drag to look &middot; buttons: attack, skills, jump (and glide in the air), dodge, lock on, sprint' : $('#t-keys').dataset.kb;
+    $('#t-keys').innerHTML = on ? 'Left thumb: move &middot; right side: drag to look &middot; buttons: jump, glide, let go, sprint' : $('#t-keys').dataset.kb;
     if (ui.pause && !ui.pause.hidden) syncOpts();
   }
   $('#t-keys').dataset.kb = $('#t-keys').innerHTML;
@@ -402,7 +336,6 @@
   $('#play').onclick = play; $('#resume').onclick = play;
   canvas.addEventListener('mousedown', e => { if (started && !paused && !IN.locked) { IN.lock(canvas); dragging = true; } });
   addEventListener('mouseup', () => { dragging = false; });
-  canvas.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousemove', e => { if (dragging && !IN.locked && started && !paused) CAM.look(-e.movementX * 0.0035 * opts.sens, e.movementY * 0.0035 * opts.sens * (opts.invertY ? -1 : 1)); });
   IN.onPause = () => pause();
   IN.onAny = code => { if (code === 'KeyM') setMute(!opts.mute); if (code === 'KeyF' && !paused && started) toggleFull(); };
@@ -411,9 +344,9 @@
   function syncOpts() {
     $('#o-sens').value = opts.sens; $('#o-stick').value = opts.stick; $('#o-dist').value = opts.camDist;
     $('#o-inv').checked = opts.invertY; $('#o-lite').checked = opts.lite; $('#o-mute').checked = opts.mute;
-    $('#p-keys').innerHTML = IN.last() === 'touch' ? 'Left thumb move &middot; drag the right side to look &middot; Attack, skill, Jump (glides in the air), Dodge (lets go on a wall), Lock and Sprint buttons' : IN.last() === 'pad'
-      ? 'Left stick move &middot; right stick camera &middot; A jump / glide &middot; X attack &middot; Y / RB / LB skills &middot; B dodge or drop &middot; R3 lock on &middot; L3 or RT sprint &middot; Start pause'
-      : '<kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump / glide &middot; left click or <kbd>J</kbd> attack &middot; <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> skills &middot; right click or <kbd>C</kbd> dodge / drop &middot; <kbd>Tab</kbd> lock on &middot; <kbd>M</kbd> mute';
+    $('#p-keys').innerHTML = IN.last() === 'touch' ? 'Left thumb move &middot; drag the right side to look &middot; Jump / Glide / Let go / Sprint (toggle) buttons' : IN.last() === 'pad'
+      ? 'Left stick move &middot; right stick camera &middot; A jump / glide &middot; B drop &middot; L3 or RT sprint &middot; Start pause'
+      : '<kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump / glide &middot; <kbd>C</kbd> drop &middot; <kbd>M</kbd> mute';
   }
   for (const [id, k] of [['#o-sens', 'sens'], ['#o-stick', 'stick'], ['#o-dist', 'camDist']]) $(id).oninput = e => { opts = clean({ ...opts, [k]: +e.target.value }); if (k === 'camDist') CAM.want = opts.camDist; saveOpts(opts); };
   $('#o-inv').onchange = e => { opts.invertY = e.target.checked; saveOpts(opts); AU.play('click'); };
@@ -432,9 +365,7 @@
       const [mx, my, wh] = IN.mouse();
       if (mx || my) CAM.look(-mx * 0.0025 * opts.sens, my * 0.0025 * opts.sens * (opts.invertY ? -1 : 1));
       if (wh) CAM.zoom(wh);
-      if (hitStop > 0) { hitStop -= dt; acc = 0; }   // hit-stop: the world holds for a few frames (render, shake and particles go on)
-      else acc += dt;
-      let n = 0;
+      acc += dt; let n = 0;
       while (acc >= STEP && n++ < 8) { step(STEP); acc -= STEP; }
       if (n >= 8) acc = 0;
     } else if (!started) { W.tick(dt); titleT += dt; CAM.yaw = W.SPAWN.yaw + Math.PI * 0.85 + Math.sin(titleT * 0.15) * 0.4; CAM.pitch = 0.12; }
@@ -446,7 +377,7 @@
   requestAnimationFrame(frame);
 
   // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name poses a screenshot) ----------
-  window.G = { W, PL, P, F, CAM, IN, AU, HUD, CB, FX, hitStop: () => hitStop, setHitStop: v => { hitStop = v; }, cev, step, render, reset, handle, evCount, lastEv, seen, opts: () => opts, loadOpts, saveOpts, clean, KEY, renderer, scene, camera,
+  window.G = { W, PL, P, F, CAM, IN, AU, HUD, step, render, reset, handle, evCount, lastEv, seen, opts: () => opts, loadOpts, saveOpts, clean, KEY, renderer, scene, camera,
     lite, softGL, post, RES, degrade, postOn: () => postOn, shadowsOn: () => sun.castShadow, syncTouch, touchDev, govern, PUFFS, leaves, trails, lines: () => lineMat.opacity, start: () => { started = true; paused = false; ui.title.hidden = true; ui.hud.hidden = false; ui.pause.hidden = true; syncTouch(); }, paused: () => paused, pause, blob };
   const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
   if (shot && shot !== 'title') {
@@ -454,9 +385,6 @@
     const T = W.TOWER;
     if (shot === 'run') { CAM.set(Math.PI * 0.62, 0.2); IN.keys.KeyW = IN.keys.ShiftLeft = true; for (let i = 0; i < 40; i++) step(); IN.clear(); }
     if (shot === 'climb') { PL.place(T.x - T.r1 - 0.36, T.z, Math.PI / 2); IN.keys.KeyD = true; IN.keys.KeyW = true; for (let i = 0; i < 20; i++) step(); IN.keys.KeyD = false; CAM.set(Math.PI / 2 + 0.7, 0.05, 4.5); for (let i = 0; i < 60; i++) step(); IN.clear(); }
-    if (shot === 'fight') {   // a Mossbun winding up while the Novice swings
-      const m = CB.mobs[0]; PL.place(m.x - 2.2, m.z, Math.PI / 2); CAM.set(Math.PI / 2 + 1.1, 0.2, 4.8); m.st = 'wind'; m.t = 0.3; m.aggro = true; m.yaw = -Math.PI / 2; CB.S.lock = m;
-      IN.press('attack'); for (let i = 0; i < 11; i++) step(); CB.S.lock = m; G.noLoop = true; for (let i = 0; i < 4; i++) { PL.rig.w.act = 1; render(STEP, 1, i === 0); } }
     if (shot === 'glide') { PL.place(T.x + T.r2 - 0.5, T.z, Math.PI / 2, T.top); CAM.set(Math.PI / 2 - 0.5, 0.15, 5); IN.keys.KeyW = true; for (let i = 0; i < 30; i++) step(); IN.press('jump'); for (let i = 0; i < 60; i++) step(); IN.clear(); }
     for (let i = 0; i < (lite ? 30 : 3); i++) render(lite ? STEP : 0.3, 1, i === 0);
     if (/[?&]full\b/.test(location.search)) { const d = document.createElement('pre'); d.id = 'shotdata'; d.textContent = canvas.toDataURL('image/jpeg', 0.85); document.body.appendChild(d); }   // tools: full-quality screenshots

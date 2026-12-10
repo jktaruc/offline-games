@@ -254,7 +254,7 @@ window.WORLD = (() => {
     mat.customProgramCacheKey = () => 'sway-botw' + (flower ? 'F' : ''); return mat;
   };
   const col3 = (h) => new THREE.Color(h);
-  const GRASS = [col3(0x86c95a), col3(0xa6d968), col3(0x6fb957)], ROCK = col3(0xc9ae92), ROCK2 = col3(0x9a7f74), EARTH = col3(0x8b6a55), MOSS = col3(0x7fb85c);
+  const GRASS = [col3(0x7cc757), col3(0xb2dc68), col3(0x5aaa55)], ROCK = col3(0xc9ae92), ROCK2 = col3(0x9a7f74), EARTH = col3(0x8b6a55), MOSS = col3(0x7fb85c);
   const vis = { wisps: [], wispM: null, grass: [], cam: new THREE.Vector3(0, 0, 0), flag: null, clouds: [], layers: [], roots: [], sea: null, t: 0 };
 
   // merge small parts into one BufferGeometry with baked vertex colours: parts = [[geo, matrix, fn(x,y,z,nx,ny,nz) -> Color]]
@@ -440,10 +440,10 @@ window.WORLD = (() => {
     const leafG = (() => {
       const P = [], Nn = [], C = [], rr = (() => { let z = 7; return () => { z = (z * 16807) % 2147483647; return (z - 1) / 2147483646; }; })(), core = new THREE.IcosahedronGeometry(0.62, 1).toNonIndexed(), cp = core.attributes.position, cn = core.attributes.normal;
       for (let i = 0; i < cp.count; i++) { P.push(cp.getX(i), cp.getY(i), cp.getZ(i)); Nn.push(cn.getX(i), cn.getY(i), cn.getZ(i)); C.push(0.3, 0.42, 0.5); }
-      const cards = lite ? 22 : 44, v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), qq = new THREE.Quaternion(), qz = new THREE.Quaternion(), tmp = new THREE.Vector3();
+      const cards = lite ? 45 : 90, v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), qq = new THREE.Quaternion(), qz = new THREE.Quaternion(), tmp = new THREE.Vector3();
       for (let i = 0; i < cards; i++) {
         const u = rr() * 2 - 1, a = rr() * Math.PI * 2, rad = Math.sqrt(1 - u * u); v.set(rad * Math.cos(a), u, rad * Math.sin(a));
-        const R = 0.72 + rr() * 0.3, len = 0.85 + rr() * 0.45, w = 0.34 + rr() * 0.16;
+        const R = 0.74 + rr() * 0.3, len = 0.42 + rr() * 0.24, w = 0.17 + rr() * 0.08;
         qq.setFromUnitVectors(up, tmp.copy(v).add(new THREE.Vector3((rr() - 0.5) * 0.9, (rr() - 0.5) * 0.9, (rr() - 0.5) * 0.9)).normalize()); qz.setFromAxisAngle(v, rr() * 6.28); qq.premultiply(qz);
         // a pointed leaf: stem, two widest points, a curled tip; six triangles-worth of outline in 4 triangles
         const lp = [[0, 0, 0], [-w, len * 0.38, 0.05], [w, len * 0.38, 0.05], [-w * 0.55, len * 0.75, 0.16], [w * 0.55, len * 0.75, 0.16], [0, len, 0.3]].map(q => new THREE.Vector3(...q).applyQuaternion(qq).addScaledVector(v, R));
@@ -560,7 +560,8 @@ window.WORLD = (() => {
     const puffG = bake([[puffGeo, new THREE.Matrix4(), (x, y, z, nx, ny) => { const k = Math.max(0, Math.min(1, (y + 0.3) / 1.3)); return tc.setRGB(0.66 + 0.34 * k, 0.67 + 0.33 * k, 0.8 + 0.2 * k); }]]);
     const BANKS = lite ? 8 : 22, PER = lite ? 7 : 11, puffs = new THREE.InstancedMesh(puffG, toon(0xffffff, { vertexColors: true, emissive: 0x9a96c0, emissiveIntensity: 0.25 }), BANKS * PER);
     for (let k = 0; k < BANKS; k++) {
-      const a = rnd() * Math.PI * 2, rr = 140 + rnd() * 330, big = 0.7 + rnd() * 1.1, bank = { x: 40 + Math.cos(a) * rr, y: CLOUD_Y + 3 + rnd() * 26, z: Math.sin(a) * rr, v: 2 + rnd() * 3, b: [] };
+      const a = rnd() * Math.PI * 2, rr = 140 + rnd() * 330, big = 0.7 + rnd() * 1.1, bank = { x: 40 + Math.cos(a) * rr, y: CLOUD_Y + 3 + rnd() * 26, z: Math.sin(a) * rr, v: 0, lf: 0.03 + rnd() * 0.04, ph: rnd() * 6.28, b: [] };
+      bank.v = 1.4 + (bank.y - CLOUD_Y) / 29 * 2.6;   // higher clouds ride faster wind
       const nb = Math.ceil(PER * 0.45);
       for (let b = 0; b < PER; b++) {
         const base = b < nb, sz = (base ? 3.6 + rnd() * 2.6 : 2.8 + rnd() * 3.4) * big, f = base ? (b / (nb - 1) - 0.5) : rnd() - 0.5;
@@ -571,26 +572,27 @@ window.WORLD = (() => {
     }
     vis.puffs = puffs; scene.add(puffs); puffs.frustumCulled = false;
     const WISPS = lite ? 6 : 16, wispM = new THREE.InstancedMesh(puffG, new THREE.MeshBasicMaterial({ color: 0xf4f2ff, transparent: true, opacity: 0.32, depthWrite: false, fog: true, vertexColors: false }), WISPS);
-    for (let k = 0; k < WISPS; k++) vis.wisps.push({ x: -300 + rnd() * 700, y: CLOUD_Y + 70 + rnd() * 70, z: -520 + rnd() * 1040, v: 0.9 + rnd() * 1.1, s: 40 + rnd() * 60, ph: rnd() * 6.28 });
+    for (let k = 0; k < WISPS; k++) vis.wisps.push({ x: -300 + rnd() * 700, y: CLOUD_Y + 70 + rnd() * 70, z: -520 + rnd() * 1040, v: 6 + rnd() * 3, s: 40 + rnd() * 60, ph: rnd() * 6.28 });
     vis.wispM = wispM; wispM.frustumCulled = false; wispM.renderOrder = -1; scene.add(wispM); updateClouds(0);
     return vis;
   }
   const cm = new THREE.Matrix4(), cq = new THREE.Quaternion(), cp = new THREE.Vector3(), cs = new THREE.Vector3();
+  const WDIR = [0.86, 0.51], fadeZ = z => { const t = Math.min(1, Math.max(0, (z + 520) / 100)) * Math.min(1, Math.max(0, (520 - z) / 100)); return t * t * (3 - 2 * t); };
   const fadeEdge = x => { const t = Math.min(1, Math.max(0, (x + 320) / 90)) * Math.min(1, Math.max(0, (400 - x) / 90)); return t * t * (3 - 2 * t); };
   function updateClouds(dt) {
-    let i = 0; const t = vis.t;
+    let i = 0; const t = vis.t, gust = 1 + 0.6 * Math.max(0, Math.sin(t * 0.045)) * Math.max(0, Math.sin(t * 0.021 + 1));   // slow, occasional gusts speed every cloud up together
     for (const c of vis.clouds) {
-      c.x += c.v * dt; if (c.x > 400) c.x -= 720;
-      const fd = fadeEdge(c.x);
+      const sp = c.v * gust; c.x += WDIR[0] * sp * dt; c.z += WDIR[1] * sp * dt; if (c.x > 400) c.x -= 720; if (c.z > 520) c.z -= 1040;
+      const fd = fadeEdge(c.x) * fadeZ(c.z), life = 0.62 + 0.38 * Math.sin(t * c.lf + c.ph);   // clouds slowly form and thin out
       for (const b of c.b) {
-        const br = 1 + 0.07 * Math.sin(t * 0.22 + b[6]), k = fd * br;
+        const br = 1 + 0.1 * Math.sin(t * 0.22 + b[6]) + 0.12 * Math.sin(t * 0.07 + b[6] * 1.7), k = fd * br * (b[1] > 1.5 ? life : 0.5 + 0.5 * life);
         vis.puffs.setMatrixAt(i++, cm.compose(cp.set(c.x + b[0] + Math.sin(t * 0.09 + b[6]) * 0.9, c.y + b[1] + Math.sin(t * 0.17 + b[6]) * 0.25, c.z + b[2]), cq, cs.set(b[3] * k, b[4] * k, b[5] * k)));
       }
     }
     vis.puffs.instanceMatrix.needsUpdate = true;
     if (vis.wispM) {
       let j = 0;
-      for (const w of vis.wisps) { w.x += w.v * dt; if (w.x > 400) w.x -= 720; const k = fadeEdge(w.x) * (1 + 0.1 * Math.sin(t * 0.12 + w.ph)); vis.wispM.setMatrixAt(j++, cm.compose(cp.set(w.x, w.y, w.z), cq, cs.set(w.s * 1.6 * k, w.s * 0.07 * k, w.s * 0.35 * k))); }
+      for (const w of vis.wisps) { w.x += WDIR[0] * w.v * gust * dt; w.z += WDIR[1] * w.v * gust * dt; if (w.x > 400) w.x -= 720; if (w.z > 520) w.z -= 1040; const k = fadeEdge(w.x) * fadeZ(w.z) * (1 + 0.1 * Math.sin(t * 0.12 + w.ph)); vis.wispM.setMatrixAt(j++, cm.compose(cp.set(w.x, w.y, w.z), cq, cs.set(w.s * 1.6 * k, w.s * 0.07 * k, w.s * 0.35 * k))); }
       vis.wispM.instanceMatrix.needsUpdate = true;
     }
   }
