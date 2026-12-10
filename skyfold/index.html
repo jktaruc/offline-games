@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Skyfold</title>
+  <link rel="stylesheet" href="style.css" />
+<link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Skyfold" />
+  <meta name="theme-color" content="#5aaaeb" />
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="fade"></div>
+  <button id="mute" aria-label="Sound on or off" title="Sound (M)">&#128266;</button>
+
+  <div id="hud" hidden>
+    <svg id="wheel" viewBox="0 0 48 48" aria-label="Stamina">
+      <circle class="track" cx="24" cy="24" r="18" />
+      <circle id="w-ghost" class="ghost" cx="24" cy="24" r="18" />
+      <circle id="w-fill" class="fill" cx="24" cy="24" r="18" />
+    </svg>
+    <div id="prompts"></div>
+    <div id="pop"></div>
+  </div>
+
+  <div id="title" class="screen">
+    <div class="panel">
+      <h1>Sky<span>fold</span></h1>
+      <p class="tag">A Novice, a cape and a sky full of islands. Climb anything. Glide from everything.</p>
+      <button id="play" class="primary">Click to play</button>
+      <p class="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump, climb-jump, glide &middot; <kbd>C</kbd> drop &middot; mouse look, wheel zoom &middot; <kbd>Esc</kbd> pause<br>Gamepad works too.</p>
+    </div>
+  </div>
+
+  <div id="pause" class="screen" hidden>
+    <div class="panel">
+      <h2>Paused</h2>
+      <button id="resume" class="primary">Resume</button>
+      <div class="opts">
+        <label>Mouse sensitivity <input id="o-sens" type="range" min="0.2" max="3" step="0.1"></label>
+        <label>Stick sensitivity <input id="o-stick" type="range" min="0.2" max="3" step="0.1"></label>
+        <label>Camera distance <input id="o-dist" type="range" min="3" max="8" step="0.5"></label>
+        <label class="chk"><input id="o-inv" type="checkbox"> Invert Y</label>
+        <label class="chk"><input id="o-lite" type="checkbox"> Low-power mode (after reload)</label>
+        <label class="chk"><input id="o-mute" type="checkbox"> Mute</label>
+      </div>
+      <p class="help" id="p-keys"></p>
+    </div>
+  </div>
+
+  <script src="lib/three.min.js"></script>
+  <script src="input.js"></script>
+  <script src="world.js"></script>
+  <script src="physics.js"></script>
+  <script src="audio.js"></script>
+  <script src="player.js"></script>
+  <script src="camera.js"></script>
+  <script src="hud.js"></script>
+  <script src="game.js"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
+  const w = r.installing; if (!w || navigator.serviceWorker.controller) return;
+  w.addEventListener('statechange', () => { if (w.state !== 'activated') return;
+    const b = document.createElement('div'); b.textContent = '✓ Saved! This game now works without internet.';
+    b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 5000); });
+}).catch(() => {});
+</script>
+</body>
+</html>

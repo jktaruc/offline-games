@@ -1,0 +1,364 @@
+// Skyfold player: the Novice. States, the FEEL table (every movement number lives here) and the procedural rig.
+window.PLAYER = (() => {
+  const W = WORLD, PH = PHYS, V3 = THREE.Vector3;
+  const FEEL = {
+    walk: 4.5, sprint: 7.5, tired: 3, accelT: 0.15, turn: 720, air: 0.4,
+    jumpH: 1.5, jumpT: 0.4, coyote: 0.1, buffer: 0.1, jumpCut: 0.5, maxFall: 45,
+    climbAngle: 55, climb: 1.8, climbSprint: 2.6, climbJump: 1.6, climbJumpT: 0.25, mantle: 1.2,
+    glideMinH: 2.5, glide: 7, sink: 1.6, glideTurn: 170,
+    stam: 100, stSprint: 15, stClimb: 10, stClimbSprint: 18, stClimbJump: 20, stGlide: 7, stRefill: 35, stDelay: 0.6, stLow: 25,
+    heavyFall: 6, heavyT: 0.35,
+  };
+  const GRAV = 2 * FEEL.jumpH / FEEL.jumpT ** 2, JUMPV = 2 * FEEL.jumpH / FEEL.jumpT;
+  const P = {
+    pos: new V3(), prev: new V3(), vel: new V3(), yaw: 0, state: 'ground', stam: FEEL.stam, exhausted: false, drainT: 9,
+    coyote: 0, buffer: 0, jumping: false, fallTop: 0, wall: new V3(0, 0, 1), wallKind: 'stone', wallMiss: 0, regrab: 0,
+    dashT: 0, dashDir: new V3(), mantle: null, landT: 0, groundKind: 'grass', groundT: 0, safe: new V3(), safeT: 0,
+    fade: 0, respawn: 0, sprinting: false, events: [], stepPhase: 0, climbPhase: 0, hag: 0, pushT: 0, airT: 0, glideT: 0, turnRate: 0,
+  };
+  const ev = (type, o = {}) => P.events.push(Object.assign({ type }, o));
+  const angTo = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+  const turn = (target, rateDeg, dt) => { const d = angTo(P.yaw, target), m = rateDeg * Math.PI / 180 * dt; P.yaw += Math.max(-m, Math.min(m, d)); P.turnRate = d; };
+
+  function drain(n) {
+    if (n <= 0) return;
+    P.stam = Math.max(0, P.stam - n); P.drainT = 0;
+    if (P.stam <= 0 && !P.exhausted) { P.exhausted = true; ev('exhausted'); }
+  }
+  const canStamina = () => !P.exhausted && P.stam > 0;
+  function heightAboveGround() { const g = W.groundAt(P.pos.x, P.pos.z, P.pos.y + 0.1); return g.y <= W.NONE ? 1e9 : P.pos.y - g.y; }
+
+  // ease-out acceleration: 0 to full speed in FEEL.accelT, quick at first (snappy) then settling
+  function accelH(tx, tz, k, dt) {
+    const dx = tx - P.vel.x, dz = tz - P.vel.z, d = Math.hypot(dx, dz); if (d < 1e-6) return;
+    const vmax = Math.max(FEEL.walk, Math.hypot(tx, tz), Math.hypot(P.vel.x, P.vel.z));
+    const a = 2 * vmax / FEEL.accelT * Math.sqrt(Math.min(1, Math.max(0.03, d / vmax))) * k;
+    const s = Math.min(1, a * dt / d); P.vel.x += dx * s; P.vel.z += dz * s;
+  }
+
+  function place(x, z, yaw = 0, y) {
+    const g = W.groundAt(x, z, y === undefined ? 1e9 : y + 0.5);
+    P.pos.set(x, y === undefined ? g.y : Math.max(g.y, y), z); P.prev.copy(P.pos); P.vel.set(0, 0, 0); P.yaw = yaw;
+    P.state = 'ground'; P.mantle = null; P.landT = 0; P.dashT = 0; P.buffer = 0; P.coyote = 0; P.jumping = false; P.fallTop = P.pos.y; P.regrab = 0;
+    PH.resolve(P.pos, P.vel); P.safe.copy(P.pos); P.groundT = 1;
+  }
+
+  function doJump() {
+    P.vel.y = JUMPV; P.state = 'air'; P.jumping = true; P.buffer = 0; P.coyote = 0; P.fallTop = P.pos.y; P.airT = 0;
+    ev('jump', { kind: P.groundKind });
+  }
+  function startClimb(C) {
+    P.state = 'climb'; P.wall.set(C.wnx, C.wny, C.wnz).normalize(); P.wallKind = C.wkind; P.wallMiss = 0; P.dashT = 0;
+    P.vel.set(0, 0, 0); P.jumping = false; ev('climbStart', { kind: C.wkind });
+  }
+  function startMantle(tx, ty, tz) {
+    const h = ty - P.pos.y;
+    P.mantle = { from: P.pos.clone(), to: new V3(tx, ty + 0.02, tz), t: 0, dur: 0.18 + 0.22 * Math.max(0, h) };
+    P.state = 'mantle'; P.vel.set(0, 0, 0); ev('mantle', { h });
+  }
+  // a ledge within FEEL.mantle above the feet, just past the wall, with room to stand?
+  function ledge(nx, nz) {
+    const l = Math.hypot(nx, nz); if (l < 0.2) return null; nx /= l; nz /= l;
+    for (const reach of [0.45, 0.75]) {
+      const px = P.pos.x - nx * (PH.R + reach), pz = P.pos.z - nz * (PH.R + reach);
+      const g = W.groundAt(px, pz, P.pos.y + FEEL.mantle);
+      if (g.y <= W.NONE || g.ny < W.WALK) continue;
+      const h = g.y - P.pos.y; if (h < 0.15 || h > FEEL.mantle) continue;
+      if (PH.free(px, g.y + 0.05, pz)) return [px, g.y, pz];
+    }
+    return null;
+  }
+  function land(C) {
+    const fall = P.fallTop - P.pos.y, heavy = fall > FEEL.heavyFall, speed = -Math.min(0, P.vel.y);
+    P.state = heavy ? 'land' : 'ground'; P.landT = heavy ? FEEL.heavyT : 0; P.jumping = false; P.groundT = 0;
+    if (heavy) { P.vel.x *= 0.2; P.vel.z *= 0.2; }
+    P.vel.y = 0; P.groundKind = C.gkind;
+    ev('land', { heavy, fall, speed, kind: C.gkind, from: P.state0 });
+  }
+
+  function step(dt, inp, camYaw) {
+    P.prev.copy(P.pos); P.events.length = Math.min(P.events.length, 64); P.state0 = P.state;
+    const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
+    const mx = fx * inp.ay - fz * inp.ax, mz = fz * inp.ay + fx * inp.ax, mag = Math.min(1, Math.hypot(inp.ax, inp.ay));
+    if (inp.jump) P.buffer = FEEL.buffer; else P.buffer = Math.max(0, P.buffer - dt);
+    P.regrab = Math.max(0, P.regrab - dt); P.drainT += dt;
+    P.hag = heightAboveGround();
+    P.sprinting = false;
+    let C;
+
+    if (P.respawn > 0) {   // fading out over the clouds, then back to the last safe ground
+      P.respawn += dt; P.fade = Math.min(1, P.respawn / 0.5);
+      if (P.respawn >= 0.5) { place(P.safe.x, P.safe.z, P.yaw, P.safe.y); P.respawn = -0.5; ev('respawn'); }
+    } else if (P.respawn < 0) { P.respawn = Math.min(0, P.respawn + dt); P.fade = -P.respawn / 0.5; }
+
+    switch (P.state) {
+      case 'ground': case 'land': {
+        const heavy = P.state === 'land';
+        if (heavy) { P.landT -= dt; if (P.landT <= 0) P.state = 'ground'; }
+        const sprintKey = inp.sprint && mag > 0.1 && !P.exhausted && !heavy;
+        const maxV = heavy ? 0 : P.exhausted ? FEEL.tired : sprintKey ? FEEL.sprint : FEEL.walk;
+        accelH(mx * maxV, mz * maxV, heavy ? 0.5 : 1, dt);
+        const hs = Math.hypot(P.vel.x, P.vel.z);
+        if (sprintKey && hs > FEEL.walk * 0.6) { P.sprinting = true; drain(FEEL.stSprint * dt); }
+        if (mag > 0.1 && !heavy) turn(Math.atan2(mx, mz), FEEL.turn, dt);
+        P.vel.y = -2;
+        if (P.buffer > 0 && !heavy) { doJump(); break; }
+        C = PH.move(P.pos, P.vel, dt);
+        if (!C.ground && P.vel.y <= 0) {   // stick to the ground over small dips and down slopes
+          const g = W.groundAt(P.pos.x, P.pos.z, P.pos.y + 0.05);
+          if (g.y > W.NONE && P.pos.y - g.y < 0.55 && g.ny >= W.WALK) { P.pos.y = g.y; PH.resolve(P.pos, P.vel); C.ground = true; C.gkind = g.kind; }
+        }
+        P.vel.y = 0;
+        if (!C.ground) { P.state = 'air'; P.coyote = FEEL.coyote; P.fallTop = P.pos.y; P.airT = 0; P.jumping = false; break; }
+        P.groundKind = C.gkind; P.groundT += dt;
+        // footsteps
+        const ph0 = P.stepPhase; P.stepPhase += hs * dt / (P.sprinting ? 1.05 : 0.78);
+        if (Math.floor(P.stepPhase) !== Math.floor(ph0) && hs > 0.6) ev('step', { kind: P.groundKind, sprint: P.sprinting, speed: hs });
+        // walking into a wall: hop up a low ledge, or start climbing
+        if (C.wall && !heavy && mag > 0.1 && C.wny < W.WALK) {
+          const into = -(mx * C.wnx + mz * C.wnz) / (Math.hypot(C.wnx, C.wnz) || 1) / Math.max(mag, 1e-3);
+          if (into > 0.5) {
+            P.pushT += dt;
+            const l = ledge(C.wnx, C.wnz);
+            if (l) startMantle(...l);
+            else if (P.pushT > 0.06 && canStamina()) startClimb(C);
+          } else P.pushT = 0;
+        } else P.pushT = 0;
+        break;
+      }
+      case 'air': {
+        P.airT += dt; P.coyote = Math.max(0, P.coyote - dt);
+        if (P.coyote > 0 && P.buffer > 0) { doJump(); }
+        else if (inp.jump && P.hag >= FEEL.glideMinH && canStamina() && P.airT > 0.05) {
+          P.state = 'glide'; P.buffer = 0; P.glideT = 0; P.jumping = false; ev('glideOpen'); break;
+        }
+        if (P.jumping && !inp.jumpHeld && P.vel.y > 0) { P.vel.y *= FEEL.jumpCut; P.jumping = false; }
+        if (mag > 0.1) {
+          const hs = Math.hypot(P.vel.x, P.vel.z), tv = Math.max(P.exhausted ? FEEL.tired : inp.sprint ? FEEL.sprint : FEEL.walk, Math.min(hs, FEEL.sprint));
+          accelH(mx * tv, mz * tv, FEEL.air, dt); turn(Math.atan2(mx, mz), FEEL.turn * 0.6, dt);
+        }
+        P.vel.y -= GRAV * dt * 0.5;
+        C = PH.move(P.pos, P.vel, dt);
+        P.vel.y = Math.max(-FEEL.maxFall, P.vel.y - GRAV * dt * 0.5);
+        if (P.vel.y <= 0) P.jumping = false;
+        P.fallTop = Math.max(P.fallTop, P.pos.y);
+        if (C.ground && P.vel.y <= 0.01) { land(C); break; }
+        if (C.wall && C.wny < W.WALK && P.regrab <= 0 && canStamina() && mag > 0.1) {
+          const into = -(mx * C.wnx + mz * C.wnz) / (Math.hypot(C.wnx, C.wnz) || 1) / mag;
+          if (into > 0.3) { const l = ledge(C.wnx, C.wnz); if (l) startMantle(...l); else startClimb(C); }
+        }
+        break;
+      }
+      case 'glide': {
+        P.glideT += dt;
+        if (inp.jump && P.glideT > 0.1) { P.state = 'air'; P.airT = 0.1; P.fallTop = P.pos.y; ev('glideClose'); break; }
+        if (mag > 0.1) turn(Math.atan2(mx, mz), FEEL.glideTurn, dt); else P.turnRate *= 0.9;
+        const hs = Math.hypot(P.vel.x, P.vel.z), sp = hs + (FEEL.glide - hs) * (1 - Math.exp(-dt * 3.5));
+        P.vel.x = Math.sin(P.yaw) * sp; P.vel.z = Math.cos(P.yaw) * sp;
+        P.vel.y += (-FEEL.sink - P.vel.y) * (1 - Math.exp(-dt * 5));
+        drain(FEEL.stGlide * dt); P.fallTop = P.pos.y;
+        C = PH.move(P.pos, P.vel, dt);
+        if (P.exhausted) { P.state = 'air'; P.airT = 0.1; ev('glideClose', { tired: true }); break; }
+        if (C.ground) { land(C); break; }
+        if (C.wall && C.wny < W.WALK && canStamina()) {
+          const into = -(Math.sin(P.yaw) * C.wnx + Math.cos(P.yaw) * C.wnz) / (Math.hypot(C.wnx, C.wnz) || 1);
+          if (into > 0.4) { ev('glideClose', { quiet: true }); startClimb(C); }
+        }
+        break;
+      }
+      case 'climb': {
+        const n = P.wall, nl = Math.hypot(n.x, n.z) || 1, nhx = n.x / nl, nhz = n.z / nl;
+        const ux0 = -n.x * n.y, uy0 = 1 - n.y * n.y, uz0 = -n.z * n.y, ul = Math.hypot(ux0, uy0, uz0) || 1;
+        const ux = ux0 / ul, uy = uy0 / ul, uz = uz0 / ul, rx = nhz, rz = -nhx;   // up along the wall, and the climber's right
+        turn(Math.atan2(-nhx, -nhz), 900, dt);
+        P.fallTop = P.pos.y;
+        if (P.exhausted || P.stam <= 0) { P.state = 'air'; P.airT = 0; P.regrab = 0.5; P.vel.set(nhx * 1.2, 0, nhz * 1.2); ev('letGo', { tired: true }); break; }
+        if (inp.drop) { P.state = 'air'; P.airT = 0; P.regrab = 0.4; P.vel.set(nhx * 1.5, 0, nhz * 1.5); ev('drop'); break; }
+        if (inp.jump && P.dashT <= 0) {
+          const dx = ux * inp.ay + rx * inp.ax, dy = uy * inp.ay, dz = uz * inp.ay + rz * inp.ax, dl = Math.hypot(dx, dy, dz);
+          if (dl > 0.1) P.dashDir.set(dx / dl, dy / dl, dz / dl); else P.dashDir.set(ux, uy, uz);
+          P.dashT = FEEL.climbJumpT; drain(FEEL.stClimbJump); ev('climbJump');
+          if (P.exhausted) { P.dashT = 0; break; }
+        }
+        let moving = 0;
+        if (P.dashT > 0) {
+          const s = FEEL.climbJump / FEEL.climbJumpT; P.dashT -= dt;
+          P.vel.set(P.dashDir.x * s, P.dashDir.y * s, P.dashDir.z * s); moving = 1; P.climbPhase += s * dt;
+        } else {
+          const fast = inp.sprint && mag > 0.1, sp = fast ? FEEL.climbSprint : FEEL.climb;
+          P.vel.set((ux * inp.ay + rx * inp.ax) * sp, uy * inp.ay * sp, (uz * inp.ay + rz * inp.ax) * sp);
+          moving = mag;
+          if (mag > 0.1) { drain((fast ? FEEL.stClimbSprint : FEEL.stClimb) * dt * mag); P.climbPhase += sp * mag * dt; }
+        }
+        P.vel.x -= n.x * 1.5; P.vel.y -= n.y * 1.5; P.vel.z -= n.z * 1.5;   // keep hugging the wall
+        const ph0 = P.climbPhase;
+        C = PH.move(P.pos, P.vel, dt);
+        if (Math.floor(ph0 / 0.55) !== Math.floor(P.climbPhase / 0.55)) ev('grip', { kind: P.wallKind });
+        const goingUp = P.dashT > 0 ? P.dashDir.y > 0.2 : inp.ay > 0.1;
+        if (goingUp) { const l = ledge(nhx, nhz); if (l) { startMantle(...l); break; } }
+        if (C.wall && C.wny < W.WALK) {
+          P.wall.set(C.wnx, C.wny, C.wnz).normalize(); P.wallKind = C.wkind; P.wallMiss = 0;
+        } else if (++P.wallMiss > 4) {
+          if (C.ground) { P.state = 'ground'; P.vel.set(0, 0, 0); ev('land', { heavy: false, fall: 0, speed: 1, kind: C.gkind }); }
+          else { P.state = 'air'; P.airT = 0; P.regrab = 0.25; P.vel.set(nhx, 0, nhz); }
+          break;
+        }
+        if (C.ground && inp.ay < -0.1 && P.dashT <= 0) { P.state = 'ground'; P.vel.set(0, 0, 0); P.groundKind = C.gkind; }
+        P.moving = moving;
+        break;
+      }
+      case 'mantle': {
+        const M = P.mantle; M.t += dt; const t = Math.min(1, M.t / M.dur);
+        const ty = 1 - (1 - Math.min(1, t / 0.7)) ** 3, txz = t < 0.35 ? 0 : (t - 0.35) / 0.65, exz = txz * txz * (3 - 2 * txz);
+        P.pos.set(M.from.x + (M.to.x - M.from.x) * exz, M.from.y + (M.to.y - M.from.y) * ty, M.from.z + (M.to.z - M.from.z) * exz);
+        if (t >= 1) { P.state = 'ground'; P.mantle = null; P.vel.set(0, 0, 0); P.groundT = 0; P.fallTop = P.pos.y; PH.resolve(P.pos, P.vel); }
+        break;
+      }
+    }
+
+    // stamina refills on the ground after a short pause; exhaustion lasts until the wheel is full
+    const grounded = P.state === 'ground' || P.state === 'land';
+    if (grounded && P.drainT >= FEEL.stDelay && P.stam < FEEL.stam) {
+      P.stam = Math.min(FEEL.stam, P.stam + FEEL.stRefill * dt);
+      if (P.stam >= FEEL.stam) { if (P.exhausted) { P.exhausted = false; ev('recovered'); } ev('full'); }
+    }
+    // remember safe ground (with ground all around) to come back to after a fall into the clouds
+    P.safeT += dt;
+    if (P.state === 'ground' && P.groundT > 0.3 && P.safeT > 0.25) {
+      P.safeT = 0;
+      const ok = [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]].every(([ox, oz]) => { const g = W.groundAt(P.pos.x + ox, P.pos.z + oz, P.pos.y + 1); return g.y > W.NONE && Math.abs(g.y - P.pos.y) < 1 && g.ny >= W.WALK; });
+      if (ok) P.safe.copy(P.pos);
+    }
+    if (P.pos.y < W.CLOUD_Y + 3 && P.respawn === 0) { P.respawn = 1e-6; ev('fallout'); }
+  }
+
+  // ---------------- the Novice: a small rig of joint groups, animated in code ----------------
+  const rig = {}; let built = false;
+  function build(lite) {
+    const T = (c, extra) => W.toon(c, extra);
+    const mats = { skin: T(0xffd9b8), hair: T(0x6b4a3a), leaf: T(0x7fd05f), tunic: T(0x4aa3c9), trim: T(0xfff2d6), belt: T(0x7a4f3a),
+      boot: T(0x7a4f3a), cape: T(0xf08a3c, { side: THREE.DoubleSide }), capeIn: T(0xffc27a, { side: THREE.DoubleSide }), bag: T(0xc98d4f), eye: new THREE.MeshBasicMaterial({ color: 0x2c2340 }),
+      glint: new THREE.MeshBasicMaterial({ color: 0xffffff }), cheek: new THREE.MeshBasicMaterial({ color: 0xff9f9a, transparent: true, opacity: 0.7 }) };
+    const ol = new THREE.MeshBasicMaterial({ color: 0x2c2340, side: THREE.BackSide });
+    const mesh = (geo, mat, parent, x = 0, y = 0, z = 0, outline = 1.07) => {
+      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = !lite; parent.add(m);
+      if (outline) { const o = new THREE.Mesh(geo, ol); o.scale.setScalar(outline); m.add(o); }
+      return m;
+    };
+    const root = new THREE.Group(), squash = new THREE.Group(), body = new THREE.Group();
+    root.add(squash); squash.add(body); body.position.y = 0.55;
+    // torso + belt + satchel
+    const torso = mesh(new THREE.CapsuleGeometry(0.2, 0.18, 4, 10), mats.tunic, body, 0, 0.2, 0);
+    torso.scale.set(1, 1, 0.85);
+    mesh(new THREE.CylinderGeometry(0.205, 0.215, 0.07, 12), mats.belt, body, 0, 0.06, 0, 0);
+    const bag = mesh(new THREE.BoxGeometry(0.16, 0.15, 0.08), mats.bag, body, -0.2, 0.03, 0.06); bag.rotation.y = -0.5;
+    const strap = mesh(new THREE.BoxGeometry(0.035, 0.5, 0.02), mats.belt, body, 0.0, 0.22, 0.17, 0); strap.rotation.z = 0.62;
+    // head: about a third of the height, with a leaf-shaped tuft
+    const head = new THREE.Group(); head.position.y = 0.58; body.add(head);
+    mesh(new THREE.SphereGeometry(0.27, 18, 14), mats.skin, head, 0, 0, 0, 1.05);
+    const hair = mesh(new THREE.SphereGeometry(0.285, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), mats.hair, head, 0, 0.02, -0.025, 0); hair.rotation.x = -0.35;
+    const fringe = mesh(new THREE.SphereGeometry(0.1, 8, 6), mats.hair, head, 0.1, 0.17, 0.17, 0); fringe.scale.set(1.3, 0.6, 0.8);
+    const leafShape = new THREE.Shape(); leafShape.moveTo(0, 0); leafShape.quadraticCurveTo(0.14, 0.12, 0, 0.34); leafShape.quadraticCurveTo(-0.14, 0.12, 0, 0);
+    const leafG = new THREE.ExtrudeGeometry(leafShape, { depth: 0.03, bevelEnabled: false }); leafG.translate(0, 0, -0.015);
+    const tuft = mesh(leafG, mats.leaf, head, 0, 0.26, 0.02, 1.12); tuft.rotation.set(-0.5, 0.3, 0.15);
+    const tuft2 = mesh(leafG, mats.leaf, head, 0.04, 0.25, -0.04, 1.12); tuft2.scale.setScalar(0.6); tuft2.rotation.set(-1.1, -0.8, -0.4);
+    const eyeG = new THREE.SphereGeometry(0.045, 10, 8);
+    for (const s of [-1, 1]) {
+      const e = mesh(eyeG, mats.eye, head, 0.1 * s, -0.01, 0.235, 0); e.scale.set(0.8, 1.15, 0.5);
+      mesh(new THREE.SphereGeometry(0.014, 6, 4), mats.glint, e, 0.012 * s, 0.022, 0.03, 0);
+      const ch = mesh(new THREE.CircleGeometry(0.04, 10), mats.cheek, head, 0.165 * s, -0.08, 0.2, 0); ch.rotation.y = 0.6 * s;
+    }
+    // arms (pivot at the shoulder), hands
+    const arm = s => {
+      const g = new THREE.Group(); g.position.set(0.25 * s, 0.33, 0); body.add(g);
+      mesh(new THREE.CapsuleGeometry(0.065, 0.16, 4, 8), mats.tunic, g, 0, -0.13, 0);
+      mesh(new THREE.SphereGeometry(0.075, 10, 8), mats.skin, g, 0, -0.29, 0);
+      return g;
+    };
+    const legG = new THREE.CapsuleGeometry(0.075, 0.2, 4, 8), bootG = new THREE.BoxGeometry(0.17, 0.12, 0.25);
+    const leg = s => {
+      const g = new THREE.Group(); g.position.set(0.1 * s, 0.02, 0); body.add(g);
+      mesh(legG, mats.trim, g, 0, -0.2, 0);
+      const b = mesh(bootG, mats.boot, g, 0, -0.45, 0.04, 1.08); b.scale.set(1, 1, 1);
+      return g;
+    };
+    // cape: two halves hanging from the shoulders; they spread into the glider
+    const wingShape = new THREE.Shape(); wingShape.moveTo(0, 0); wingShape.lineTo(0.2, 0.02); wingShape.quadraticCurveTo(0.3, -0.3, 0.26, -0.52); wingShape.lineTo(0.12, -0.46); wingShape.lineTo(0, -0.54); wingShape.lineTo(0, 0);
+    const wingG = new THREE.ShapeGeometry(wingShape);
+    const capeRoot = new THREE.Group(); capeRoot.position.set(0, 0.4, -0.17); body.add(capeRoot);
+    const wing = s => {
+      const g = new THREE.Group(); capeRoot.add(g);
+      const m = mesh(wingG, mats.cape, g, 0, 0, 0, 0); m.scale.x = s;
+      const back = mesh(wingG, mats.capeIn, g, 0, 0, 0.006, 0); back.scale.x = s;
+      return g;
+    };
+    Object.assign(rig, { root, squash, body, torso, head, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1), capeRoot, wingL: wing(1), wingR: wing(-1),
+      w: { run: 0, air: 0, climb: 0, glide: 0, crouch: 0, sprint: 0 }, sq: 1, sqv: 0, t: 0, bank: 0 });
+    built = true;
+    return root;
+  }
+
+  const ease = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
+  function onEventForRig(e) {
+    if (e.type === 'jump') { rig.sq = 0.78; rig.sqv = 6; }
+    if (e.type === 'land') { const k = Math.min(1, (e.speed || 0) / 16); rig.sq = 1 - 0.15 - 0.2 * k - (e.heavy ? 0.12 : 0); rig.sqv = 0; }
+    if (e.type === 'glideOpen') { rig.sq = 1.12; rig.sqv = -2; }
+    if (e.type === 'climbJump') { rig.sq = 1.15; }
+    if (e.type === 'mantle') { rig.sq = 0.85; }
+  }
+  function animate(dt, renderPos) {
+    if (!built) return;
+    const R = rig, w = R.w, st = P.state; R.t += dt;
+    const hs = Math.hypot(P.vel.x, P.vel.z), onGround = st === 'ground' || st === 'land';
+    w.run = ease(w.run, onGround ? Math.min(1, hs / FEEL.walk) : 0, 12, dt);
+    w.sprint = ease(w.sprint, P.sprinting ? 1 : 0, 6, dt);
+    w.air = ease(w.air, st === 'air' ? 1 : 0, 10, dt);
+    w.climb = ease(w.climb, st === 'climb' || st === 'mantle' ? 1 : 0, 14, dt);
+    w.glide = ease(w.glide, st === 'glide' ? 1 : 0, 9, dt);
+    w.tired = ease(w.tired || 0, P.exhausted ? 1 : 0, 4, dt);
+    w.crouch = ease(w.crouch, st === 'land' ? 1 : st === 'mantle' ? 0.4 : 0, st === 'land' ? 30 : 8, dt);
+    // squash and stretch spring (stretch while rising)
+    const target = st === 'air' ? 1 + Math.max(-0.06, Math.min(0.1, P.vel.y * 0.014)) : 1;
+    R.sqv += ((target - R.sq) * 260 - R.sqv * 16) * dt; R.sq += R.sqv * dt;
+    const sq = Math.max(0.6, Math.min(1.3, R.sq));
+    R.squash.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+    R.root.position.copy(renderPos); R.root.rotation.y = P.yaw;
+    const run = w.run * (1 - w.climb), ph = P.stepPhase * Math.PI; R.br = (R.br || 0) + dt * (2.3 + w.tired * 5); const breathe = Math.sin(R.br);
+    const swing = Math.sin(ph) * (0.7 + 0.35 * w.sprint) * run;
+    // body: bob, lean, glide pitch, bank
+    R.bank = ease(R.bank, st === 'glide' ? Math.max(-0.6, Math.min(0.6, P.turnRate * 1.2)) : 0, 5, dt);
+    R.body.position.y = 0.55 + Math.abs(Math.cos(ph)) * 0.06 * run - w.crouch * 0.22 + w.glide * 0.35;
+    R.body.rotation.x = (0.08 + 0.18 * w.sprint) * run + w.glide * 1.25 + w.crouch * 0.35 - w.climb * 0.1 + w.tired * 0.22 * (1 - w.climb) * (1 - w.glide);
+    R.body.rotation.z = -R.bank;
+    R.body.position.z = w.climb * 0.05;
+    R.torso.scale.y = 1 + breathe * (0.02 + w.tired * 0.04) * (1 - run * 0.5);
+    R.head.rotation.x = -R.body.rotation.x * 0.5 + breathe * (0.02 + w.tired * 0.05) - w.glide * 0.2 + w.tired * 0.3 * (1 - w.climb);
+    R.head.rotation.y = Math.sin(R.t * 0.6) * 0.12 * (1 - run) * (1 - w.climb) * (1 - w.glide);
+    // climbing: hand over hand, legs pushing
+    const cp = P.climbPhase / 0.55 * Math.PI, cl = w.climb;
+    const climbArm = s => -2.5 + Math.sin(cp + (s > 0 ? 0 : Math.PI)) * 0.55;
+    // arms
+    for (const [arm, s] of [[R.armL, 1], [R.armR, -1]]) {
+      const runA = swing * s * 1.1, idleA = Math.sin(R.t * 2.3 + s) * 0.05;
+      arm.rotation.x = (runA + idleA) * (1 - cl) * (1 - w.glide) + climbArm(s) * cl - w.air * 0.5 * (1 - w.glide) * (1 - cl) + w.glide * 0.2;
+      arm.rotation.z = s * (0.12 + w.air * 0.9 * (1 - cl) + w.glide * 1.15 + w.crouch * 0.4) * (1 - cl * 0.6);
+    }
+    // legs
+    for (const [leg, s] of [[R.legL, 1], [R.legR, -1]]) {
+      const climbL = Math.sin(cp + (s > 0 ? Math.PI : 0)) * 0.5 - 0.35;
+      leg.rotation.x = -swing * s * (1 - cl) + climbL * cl + w.air * (s > 0 ? -0.7 : 0.25) * (1 - w.glide) + w.glide * 0.15 - w.crouch * 0.9;
+      leg.rotation.z = s * 0.05 * w.glide;
+    }
+    // cape: sways while running, streams in the air, spreads into wings when gliding
+    const flap = Math.sin(R.t * (st === 'glide' ? 16 : 5)) * (st === 'glide' ? 0.04 : 0.08);
+    R.capeRoot.rotation.x = 0.15 + run * (0.35 + 0.4 * w.sprint) + w.air * 0.8 + flap * (1 - w.glide) - w.glide * 0.15;
+    for (const [wg, s] of [[R.wingL, 1], [R.wingR, -1]]) {
+      wg.rotation.z = s * (0.05 + w.glide * 1.35) + flap * w.glide * s;
+      wg.rotation.y = -s * w.glide * 0.15;
+      wg.rotation.x = -w.glide * 0.25;
+      wg.scale.set(1 + w.glide * 2.6, 1 + w.glide * 0.45, 1);
+    }
+  }
+
+  return { P, FEEL, GRAV, JUMPV, step, place, build, animate, onEventForRig, rig, heightAboveGround, drain };
+})();

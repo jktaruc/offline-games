@@ -1,0 +1,52 @@
+:root { --ink: #2c2340; --cream: #fff7ea; --sky: #7fb8e8; --leaf: #6cc46a; --gold: #ffc94d; --red: #ff5a4f;
+  --round: "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d3f2; font-family: var(--round); color: var(--ink); user-select: none; -webkit-user-select: none; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+button { font: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
+
+#fade { position: fixed; inset: 0; z-index: 8; pointer-events: none; background: #f4f1ff; opacity: 0; }
+#mute { position: fixed; top: 14px; left: 14px; z-index: 12; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #2c234055; color: #fff; font-size: 18px; }
+
+.screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: radial-gradient(ellipse at center, #2c234022, #2c234077); }
+.panel { background: var(--cream); border-radius: 24px; padding: 28px 34px; width: min(480px, 92vw); text-align: center; box-shadow: 0 18px 50px #2c234055, inset 0 -4px 0 #e9dcc6;
+  animation: rise .35s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes rise { from { transform: translateY(18px) scale(.96); opacity: 0; } }
+h1 { margin: 0 0 6px; font: 900 54px var(--round); letter-spacing: 1px; color: #3d7fc9; text-shadow: 0 3px 0 #2c234022; }
+h1 span { color: #f08a3c; }
+h2 { margin: 0 0 14px; font: 900 30px var(--round); }
+.tag { margin: 0 0 20px; color: #6d6280; }
+.primary { width: 100%; border: 0; border-radius: 16px; padding: 15px; background: linear-gradient(#62b8ff, #3d86d6); color: #fff; font: 900 22px var(--round);
+  box-shadow: 0 5px 0 #2a5f9e; transition: transform .08s, box-shadow .08s; }
+.primary:hover { filter: brightness(1.06); }
+.primary:active { transform: translateY(4px); box-shadow: 0 1px 0 #2a5f9e; }
+.help { margin: 16px 0 0; font-size: 13px; color: #6d6280; line-height: 2; }
+kbd { background: #fff; border: 1px solid #d9cdb8; border-bottom-width: 3px; border-radius: 6px; padding: 0 6px; font: 800 12px var(--round); color: var(--ink); }
+.opts { margin-top: 18px; display: grid; gap: 10px; text-align: left; font-weight: 700; font-size: 14px; }
+.opts label { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: 10px; }
+.opts label.chk { display: flex; gap: 8px; }
+.opts input[type=range] { accent-color: #3d86d6; width: 100%; }
+
+#wheel { position: fixed; left: 0; top: 0; z-index: 4; width: 54px; height: 54px; pointer-events: none; opacity: 0; transform-origin: 50% 50%;
+  filter: drop-shadow(0 2px 2px #2c234066); }
+#wheel circle { fill: none; stroke-width: 6; transform: rotate(-90deg); transform-origin: 24px 24px; }
+#wheel .track { stroke: #2c234055; }
+#wheel .ghost { stroke: #fff; stroke-linecap: round; }
+#wheel .fill { stroke: #8be36e; stroke-linecap: round; }
+#wheel.low .fill { stroke: var(--red); }
+#wheel.tired .fill { stroke: #ff9a3c; }
+#wheel.flash .fill { stroke: #fff2f0; }
+
+#prompts { position: fixed; right: 22px; bottom: 20px; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+#prompts div { background: #2c2340aa; color: #fff; padding: 5px 12px 5px 6px; border-radius: 20px; font-weight: 800; font-size: 14px; animation: pin .2s ease-out; }
+#prompts kbd { margin-right: 6px; }
+#prompts kbd.pad { border-radius: 50%; padding: 0 6px; }
+@keyframes pin { from { transform: translateX(14px); opacity: 0; } }
+#pop { position: fixed; left: 50%; top: 18%; z-index: 5; transform: translateX(-50%); pointer-events: none; font: 900 30px var(--round); color: #fff;
+  text-shadow: 0 3px 0 #2c234088, 0 0 18px #ffd56a; opacity: 0; white-space: nowrap; }
+#pop.on { animation: popin 2.4s cubic-bezier(.2, 1.5, .4, 1) forwards; }
+#pop small { display: block; font-size: 16px; color: #ffe9b0; }
+@keyframes popin { 0% { opacity: 0; transform: translateX(-50%) scale(.5); } 12% { opacity: 1; transform: translateX(-50%) scale(1.08); } 20% { transform: translateX(-50%) scale(1); }
+  80% { opacity: 1; transform: translateX(-50%) translateY(0); } 100% { opacity: 0; transform: translateX(-50%) translateY(-18px); } }
+#qa { position: fixed; left: 0; top: 0; z-index: 99; margin: 0; max-height: 100%; overflow: auto; background: #fffc; font-size: 11px; }
