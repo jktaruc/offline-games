@@ -1,0 +1,98 @@
+/* Menu theme: Teal and Coral (game-menu-ux palette 89). Loaded last; restyles every menu screen.
+   Gold is the accent: focus ring, the one main call to action, rewards. Never large areas. */
+:root { --m-bg: #0b1f24; --m-surf: #12343c; --m-surf2: #194550; --m-pri: #2ec4b6; --m-coral: #ff6b6b; --m-acc: #ffd166; --m-tx: #effafa; --m-mut: #8bb5b8; --m-ok: #6bd49a;
+  --m-line: #2ec4b640; --m-r: 14px; --m-t: .12s; }
+.screen { background: radial-gradient(ellipse at 50% 40%, #0b1f2455, #0b1f24d8); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+#create { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.panel { background: linear-gradient(var(--m-surf), #0f2b32); color: var(--m-tx); border: 1px solid var(--m-line); border-radius: 22px;
+  box-shadow: 0 20px 60px #000a, inset 0 1px 0 #ffffff14; font-size: 16px; scrollbar-width: thin; scrollbar-color: var(--m-pri) transparent; }
+h1 { color: var(--m-pri); text-shadow: 0 3px 0 #0b1f24, 0 0 28px #2ec4b655; } h1 span { color: var(--m-acc); }
+h2 { color: var(--m-tx); letter-spacing: .5px; }
+.tag, .help, .bnote, .bnone, .srole { color: var(--m-mut); opacity: 1; }
+.help { font-size: 14px; line-height: 2; }
+kbd { background: var(--m-bg); border: 1px solid var(--m-line); border-bottom-width: 3px; color: var(--m-tx); }
+.opts { font-size: 16px; } .opts label { min-height: 40px; }
+.opts input[type=range] { accent-color: var(--m-pri); height: 28px; }
+.opts input[type=checkbox] { accent-color: var(--m-pri); width: 20px; height: 20px; }
+.opts select, .cname input, #saves textarea, .qrow select { background: var(--m-bg); color: var(--m-tx); border: 2px solid var(--m-line); border-radius: 10px; font: 700 15px var(--round); padding: 6px 8px; }
+.cname input { color: var(--m-tx); }
+.opts small { color: var(--m-mut); }
+
+/* buttons: primary = the one CTA (gold), ghost = teal outline */
+.primary { background: var(--m-acc); color: var(--m-bg); box-shadow: 0 5px 0 #b8903a; border-radius: 14px; }
+.primary:active { box-shadow: 0 1px 0 #b8903a; }
+.primary:disabled { opacity: .45; }
+.ghostbtn { background: transparent; border: 2px solid var(--m-pri); color: var(--m-pri); border-radius: 14px; min-height: 44px; font-size: 16px; }
+.ghostbtn:hover { background: #2ec4b61f; }
+button, .ghostbtn, .primary, .bgear, .bit, .bslot, .jcard, .slot button { transition: transform var(--m-t), background var(--m-t), border-color var(--m-t), box-shadow var(--m-t), filter var(--m-t); }
+button:hover:not(:disabled), .bit:hover, .bgear:hover { transform: translateY(-1px); }
+button:active:not(:disabled) { transform: translateY(1px); }
+/* focus: gold ring, visible without colour (offset + thickness) */
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .svfile:focus-within, [tabindex]:focus-visible,
+.mfocus { outline: 3px solid var(--m-acc) !important; outline-offset: 2px; box-shadow: 0 0 0 5px #ffd16638 !important; z-index: 2; position: relative; }
+.screen button:disabled, .bact.no { opacity: .4; cursor: not-allowed; }
+
+/* tabs, tiles, rows */
+.bhead { color: var(--m-acc); } .bx { background: var(--m-surf2); color: var(--m-tx); width: 40px; height: 40px; }
+.btabs button, .seg button { background: var(--m-surf2); color: var(--m-tx); border: 2px solid transparent; min-height: 40px; }
+.btabs button.on, .seg button.on { background: var(--m-pri); color: var(--m-bg); }
+.bit, .bslot, .bgear, .bst, .srow, .svrow, .cs { background: #ffffff0f; border: 2px solid transparent; color: var(--m-tx); }
+.bit.on, .bslot.on, .bgear.on { border-color: var(--m-pri); background: #2ec4b61c; }
+.bgear.sel, .bgear.sel.on { border-color: var(--m-coral); }
+.bit i { text-shadow: 0 1px 2px #000; color: var(--m-tx); }
+.bdet, .ssay, .qrow { background: #0b1f2499; color: var(--m-tx); box-shadow: none; border: 1px solid var(--m-line); }
+.qrow.av { background: #ffd1661a; border-color: #ffd16666; } .qrow.av b::after { color: var(--m-acc); }
+.qrow small { color: var(--m-pri); }
+.bact { background: var(--m-pri); color: var(--m-bg); border: 2px solid transparent; min-height: 40px; padding: 7px 14px; border-radius: 12px; }
+.bact.ref { background: var(--m-coral); color: var(--m-bg); }
+.bact:hover:not(:disabled) { filter: brightness(1.1); }
+.bwarp { background: var(--m-surf2); color: var(--m-pri); border: 2px solid var(--m-pri); min-height: 40px; }
+.bpts b, .bst button { color: var(--m-bg); } .bpts b { color: var(--m-acc); }
+.bst button { background: var(--m-pri); width: 40px; height: 40px; } .bst button:disabled { opacity: .3; }
+.bslot em { color: var(--m-pri); } .son { color: var(--m-pri); } .srow em { color: var(--m-coral); } .bjob { color: var(--m-coral); }
+.bgear i { color: var(--m-pri); }
+.sgl { color: var(--m-acc); }
+.t0 { color: #a9bfc2; } .t1 { color: #5ec8ff; } .t2 { color: #ffb86b; }
+.srow { border-left-width: 4px; border-left-color: #5b7e84; } .srow.t1 { border-left-color: #5ec8ff; } .srow.t2 { border-left-color: #ffb86b; }
+.srow.mine { box-shadow: inset 0 0 0 2px var(--m-acc); }
+.cs { border-color: var(--m-line); border-style: dashed; } .cs.on { border-color: var(--m-pri); border-style: solid; background: #2ec4b614; }
+.ic .rf { background: var(--m-coral); color: var(--m-bg); }
+.sk-note, .bnote { font-size: 14px; }
+.sl-play { background: linear-gradient(#35d6c7, var(--m-pri)); color: var(--m-bg); } .sl-play small { opacity: 1; }
+.sl-new { border-color: var(--m-pri) !important; color: var(--m-pri); }
+.sl-del { background: var(--m-surf2); color: var(--m-tx); } .sl-del.arm, #saves .arm { background: var(--m-coral); color: var(--m-bg); }
+.sw button { border-color: var(--m-bg); box-shadow: 0 0 0 1px var(--m-line); } .sw button.on { box-shadow: 0 0 0 3px var(--m-tx); }
+.svrow.all { background: #ffd16622; } .sverr { color: var(--m-coral); } .svok { color: var(--m-ok); }
+.ctest small { opacity: 1; color: var(--m-mut); }
+.seg { gap: 6px; }
+
+/* dialogue / cut-scene box */
+#cine .cbox { background: linear-gradient(var(--m-surf), #0f2b32); color: var(--m-tx); border: 1px solid var(--m-line); box-shadow: 0 14px 40px #000a; }
+#cine .who { background: var(--m-pri); color: var(--m-bg); }
+#cine .nxt { color: var(--m-acc); }
+#cine .ctitle { color: var(--m-pri); } #cine .ctitle span { color: var(--m-acc); }
+/* job screen (styles injected by jobs.js, so these need the extra specificity) */
+body #jobs .jpanel { background: linear-gradient(#12343cf2, #0b1f24f2); border: 1px solid var(--m-line); color: var(--m-tx); }
+body #jobs h2 { color: var(--m-acc); }
+body #jobs .jcard { border: 2px solid var(--m-line); background: #ffffff10; min-height: 64px; }
+body #jobs .jcard.on { background: var(--m-pri); color: var(--m-bg); border-color: var(--m-pri); box-shadow: 0 4px 0 #1c8a80; }
+body #jobs .jsk { background: #ffffff0d; } body #jobs .jsk em { color: var(--m-acc); }
+body #jobs .jbtns button { min-height: 48px; }
+body #trial { background: #0b1f24dd; border-color: var(--m-line); } body #trial b { color: var(--m-acc); }
+/* confirm / destructive button in the save screen etc. stays coral, not gold */
+/* HUD toasts and small panels */
+#toast, #rotate .rbox, #a2hs { background: #0b1f24ec; border: 1px solid var(--m-line); }
+#rotate b, #a2hs b { color: var(--m-acc); } #a2hs button { background: var(--m-pri); color: var(--m-bg); }
+#mute, #fs { background: #0b1f24aa; border: 1px solid var(--m-line); }
+#mute:hover, #fs:hover { background: var(--m-surf2); }
+
+/* readable on phones and big screens */
+@media (min-width: 1500px) { .panel { font-size: 18px; } .help { font-size: 15px; } .opts { font-size: 17px; } .bgear small, .srow small { font-size: 13px; } }
+@media (max-width: 700px), (pointer: coarse) { .bact, .btabs button, .seg button, .ghostbtn, .bgear, .srow .bact { min-height: 44px; } .bx { width: 44px; height: 44px; }
+  .bgear small, .srow small, .bst small, .bslot small { font-size: 13px; } .bit i { font-size: 13px; } .help { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .panel { animation: none; } button, .bit, .bgear { transition: none !important; } button:hover:not(:disabled), .bit:hover, .bgear:hover { transform: none; } }
+/* menu pop-in, short */
+.panel { animation: mrise .22s cubic-bezier(.2, 1.2, .4, 1); } @keyframes mrise { from { transform: translateY(10px) scale(.98); opacity: 0; } }
+/* input hints bar inside screens */
+.mhint { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--m-line); display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; color: var(--m-mut); font-size: 13px; font-weight: 800; }
+body.touch .mhint, body.nopadhint .mhint { display: none; }

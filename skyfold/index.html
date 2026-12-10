@@ -9,6 +9,7 @@
   <title>Skyfold</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="look.css" />
+  <link rel="stylesheet" href="menu.css" />
 <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-180.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -106,6 +107,7 @@
       <button id="p-chars" class="ghostbtn">Characters (saves first)</button>
       <button id="p-saves" class="ghostbtn">Save backup (export / import)</button>
       <p class="help" id="p-keys"></p>
+      <p class="mhint"><span>&#8593;&#8595;&#8592;&#8594; / D-pad: move</span><span>Enter / A: select</span><span>Esc / B: back</span></p>
     </div>
   </div>
 
@@ -131,6 +133,7 @@
   <script src="hud.js"></script>
   <script src="quests.js"></script>
   <script src="game.js"></script>
+  <script src="menu.js"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
   const w = r.installing; if (!w || navigator.serviceWorker.controller) return;
