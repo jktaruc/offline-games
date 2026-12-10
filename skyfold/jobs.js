@@ -85,7 +85,7 @@ window.JOBS = (() => {
   for (const k of ['ember', 'frost', 'mend', 'galewall']) { slow(SK[k], 1.25, 1); SK[k].charge = true; }
   // basic attacks now come every 2 s at the start (COMBAT.atkInterval), so each hit lands harder to keep fights about as long
   // skills (John, 2026-12-10): every cooldown is longer than the basic attack (2 s) and each use hits harder than a basic attack. [cooldown s, damage per hit]
-  const TUNE = { gale: [6, 2.2], whirl: [10, 2.4], skyfall: [14, 7.5], bash: [8, 5], taunt: [15, 2], stance: [30, 0], cleave: [20, 9],
+  const TUNE = { gale: [6, 2.2], whirl: [10, 2.4], skyfall: [14, 7.5], bash: [8, 6], taunt: [15, 2], stance: [30, 0], cleave: [20, 9],
     ember: [6, 7], frost: [10, 6.5], mend: [18, 0], galewall: [20, 6], qshot: [6, 2.2], rain: [14, 0.8], tumble: [12, 4.5], hawk: [25, 3] };
   for (const k in TUNE) if (SK[k]) { SK[k].cd = TUNE[k][0]; SK[k].dmg = TUNE[k][1]; }
   for (const [ks, f] of [[['slash1', 'slash2', 'slash3'], 3.2], [['shot1', 'shot2', 'shot3'], 2.3], [['spark1', 'spark2', 'spark3'], 2.4]]) for (const k of ks) SK[k].dmg = +(SK[k].dmg * f).toFixed(2);
@@ -97,7 +97,7 @@ window.JOBS = (() => {
     novice: { name: 'Novice', weapon: 'sword', maxJ: 10, skills: ['gale', 'whirl', 'skyfall'], hp: 1, sp: 1, def: 0, aspd: 1 },
     bladeguard: { name: 'Bladeguard', weapon: 'sword', gear: ['guardblade', 'buckler'], maxJ: 40, skills: ['bash', 'taunt', 'stance', 'cleave'], hp: 1.25, sp: 0.9, def: 6, aspd: 1,
       role: 'Sword and shield. Tough up close: stuns, pulls monsters off you and shrugs off hits.', look: { tunic: 0x3f6fb0, trim: 0xe8e2d0, cape: 0xc8463c, capeIn: 0xf0a08a, belt: 0x5a3d2e, boot: 0x5a3d2e } },
-    sparkweaver: { name: 'Sparkweaver', weapon: 'staff', gear: ['sparkstaff'], maxJ: 40, skills: ['ember', 'frost', 'mend', 'galewall'], hp: 0.9, sp: 1.6, def: 0, aspd: 1,
+    sparkweaver: { name: 'Sparkweaver', weapon: 'staff', gear: ['sparkstaff'], maxJ: 40, skills: ['ember', 'frost', 'mend', 'galewall'], hp: 1, sp: 1.6, def: 0, aspd: 1,
       role: 'Staff and spells. Magic cuts through armor; spells cost SP. Heals and walls keep you safe.', look: { tunic: 0x7a4fb8, trim: 0xf6e6ff, cape: 0x3a2e6e, capeIn: 0xb9a0ff, belt: 0x4a3566, boot: 0x4a3566 } },
     windrunner: { name: 'Windrunner', weapon: 'bow', gear: ['windbow'], maxJ: 40, skills: ['qshot', 'rain', 'tumble', 'hawk'], hp: 1, sp: 1.1, def: 0, aspd: 1.15,
       role: 'Bow. Fast and ranged: shoots from afar, rains arrows and leaps out of reach.', look: { tunic: 0x4f8f4a, trim: 0xe9dcc0, cape: 0x2f6b5a, capeIn: 0x9fe0c0, belt: 0x6b4a32, boot: 0x6b4a32 } },
@@ -649,6 +649,7 @@ window.JOBS = (() => {
     const j = JOBS[k]; if (!j || k === 'novice') return;
     S.job = k; S.jlv = 1; S.jexp = 0; S.page = 0; S.cd = {};
     for (const id of j.gear || []) { LT.add(id, 1); const gi = LT.L.gear.length - 1; const it = LT.ITEMS[id]; if (LT.L.eq[it.slot] !== gi) LT.equip(gi); }
+    for (const sl in LT.L.eq) { const gi = LT.L.eq[sl], g = gi === null || gi === undefined ? null : LT.L.gear[gi]; if (g && sl !== 'weapon' && !GEAR.canUse(LT.ITEMS[g.id])) LT.L.eq[sl] = null; }   // pieces the new job can't use come off
     CB.derive(true); applyLook(k); applyWeapon(wtype()); api.save();
   }
 

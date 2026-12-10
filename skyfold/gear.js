@@ -37,8 +37,12 @@ window.GEAR = (() => {
     ['windhood', 'Wind Hood', 'head', '', 1, { def: 4, spPct: 0.05, luck: 2 }, 1, { c: 0x6fb8f0, c2: 0xffffff }, 'A hood with a long feather.'],
     ['thorncrown', 'Thorn Crown', 'head', '', 2, { def: 7, hp: 40, luck: 3 }, 2, { c: 0xe8b84a, c2: 0xff5a6a }, 'Gold thorns around a ruby bud.'],
     ['tunic', 'Leaf Tunic', 'armor', '', 0, { def: 5 }, 1, { c: 0x4fae6a, c2: 0x7a4f3a }, 'Soft, green and breathable.'],
-    ['shellvest', 'Shellback Vest', 'armor', '', 1, { def: 9, hp: 20 }, 1, { c: 0x2fb3a4, c2: 0xf6e7c1 }, 'Plates sewn on a teal vest.'],
-    ['cragplate', 'Crag Plate', 'armor', '', 2, { def: 16, hp: 30 }, 2, { c: 0x8f89a3, c2: 0xd9d4ea }, 'Heavy, but it holds.'],
+    ['shellvest', 'Shellback Vest', 'armor', '', 1, { def: 10, hp: 40 }, 1, { c: 0x2fb3a4, c2: 0xf6e7c1 }, 'Plates sewn on a teal vest.'],
+    ['cragplate', 'Crag Plate', 'armor', '', 2, { def: 18, hp: 60 }, 2, { c: 0x8f89a3, c2: 0xd9d4ea }, 'Heavy, but it holds.'],
+    ['weaverrobe', 'Weaver Robe', 'armor', '', 1, { def: 5, spPct: 0.15, spRegen: 1 }, 1, { c: 0x7a4fb8, c2: 0xf6e6ff }, 'Soft violet cloth that hums.'],
+    ['starrobe', 'Starweave Robe', 'armor', '', 2, { def: 9, hp: 20, spPct: 0.3, spRegen: 2 }, 2, { c: 0x3a2e6e, c2: 0xffd45a }, 'Stitched with tiny stars.'],
+    ['scoutvest', 'Scout Leathers', 'armor', '', 1, { def: 6, aspd: 0.04, hit: 0.04 }, 1, { c: 0x8a6a3c, c2: 0x9fe0c0 }, 'Light and quiet.'],
+    ['galeleathers', 'Gale Leathers', 'armor', '', 2, { def: 11, aspd: 0.07, hit: 0.06, crit: 0.03 }, 2, { c: 0x5ab6e8, c2: 0xf6efe0 }, 'Wind slips right past.'],
     ['mosscape', 'Moss Cape', 'cape', '', 0, { def: 1, regen: 0.5 }, 1, { c: 0x6cc15a, c2: 0xc8eb9a }, 'Soft moss grows on the hem.'],
     ['galecape', 'Gale Cape', 'cape', '', 1, { def: 2, aspd: 0.04 }, 1, { c: 0x6fb8f0, c2: 0xe3f4ff }, 'Rustles even on still days.'],
     ['starcape', 'Starfold Cape', 'cape', '', 2, { def: 3, hp: 25, aspd: 0.06, luck: 4 }, 2, { c: 0x4a3f8f, c2: 0xffd45a }, 'Gold flecks drift in the folds.'],
@@ -85,7 +89,24 @@ window.GEAR = (() => {
     for (const id in DEF) { const d = DEF[id]; o[id] = { id, name: d.name, kind: 'gear', slot: d.slot, wt: d.type, weaponType: d.slot === 'weapon' ? d.type : undefined, offType: d.slot === 'off' ? d.type : undefined, tier: d.tier, col: d.vis.c !== undefined ? '#' + d.vis.c.toString(16).padStart(6, '0') : '#cccccc', glyph: GLYPH[d.type || d.slot], slots: d.slots, desc: d.flavour, st: d.st }; }
     return o;
   }
-  const canUse = () => true;   // jobs: replace with a function that checks the item's weapon / off-hand type against the job
+  // ---------- job-only gear (John, 2026-12-10) ----------
+  // Weapons by type; shields Bladeguard, orbs Sparkweaver, quivers Windrunner; plate Bladeguard, robes Sparkweaver, light armor Windrunner.
+  // Head, cape, boots, accessories and the Leaf Tunic stay open. An item can also carry its own `job` field (id or list), e.g. quest rewards.
+  const WEAPON_JOB = { sword: ['novice', 'bladeguard'], staff: ['sparkweaver'], bow: ['windrunner'] };
+  const OFF_JOB = { shield: 'bladeguard', orb: 'sparkweaver', quiver: 'windrunner' };
+  const ARMOR_JOB = { shellvest: 'bladeguard', cragplate: 'bladeguard', weaverrobe: 'sparkweaver', starrobe: 'sparkweaver', scoutvest: 'windrunner', galeleathers: 'windrunner' };
+  function jobsFor(id) {
+    const it = window.LOOT && LOOT.ITEMS[id], d = info(id); if (!d) return null;
+    if (it && it.job) return [].concat(it.job);
+    if (ARMOR_JOB[id]) return [ARMOR_JOB[id]];
+    if (d.slot === 'weapon') return WEAPON_JOB[d.type || 'sword'] || null;
+    if (d.slot === 'off' && OFF_JOB[d.type]) return [OFF_JOB[d.type]];
+    return null;
+  }
+  const curJob = () => (window.COMBAT && COMBAT.S.job) || 'novice';
+  const canUse = it => { const js = it && jobsFor(it.id); return !js || js.includes(curJob()); };
+  const mine = id => { const js = jobsFor(id); return !!js && js.includes(curJob()) && curJob() !== 'novice'; };   // a piece made for your job (shops highlight it)
+  const jobOnly = id => { const js = jobsFor(id); return js ? js.filter(k => k !== 'novice').map(k => (window.JOBS && JOBS.JOBS[k] ? JOBS.JOBS[k].name : k)).join(' / ') + (js.includes('novice') ? ' / Novice' : '') + ' only' : ''; };
 
   // ---------- models on the Novice (built the first time each piece is shown) ----------
   let rig, H, B = null; const cache = {}, groups = [];
@@ -185,5 +206,5 @@ window.GEAR = (() => {
   }
 
   const setBase = o => { if (B) Object.assign(B, o); };   // jobs.js: the job outfit's colours under the gear
-  return { setBase, TIERS, SLOTS, SLOTNAME, KINDNAME, STATNAME, DEF, CARDFIT, MAXR, SAFE, items, stats, statText, fmt, refineInfo, fits, fitNames, canUse, init, show, info };
+  return { setBase, TIERS, SLOTS, SLOTNAME, KINDNAME, STATNAME, DEF, CARDFIT, MAXR, SAFE, items, stats, statText, fmt, refineInfo, fits, fitNames, canUse, jobsFor, jobOnly, mine, WEAPON_JOB, OFF_JOB, ARMOR_JOB, init, show, info };
 })();

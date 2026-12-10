@@ -169,11 +169,11 @@ window.HUD = (() => {
         const it = I[g.id], on = LT.eqKey(B.gi), inf = GEAR.refineInfo(g.id, g.r || 0), ok = GEAR.canUse(it);
         h += `<div class="bdet"><b class="t${it.tier || 0}">${gname(g)}</b> <small>${GEAR.TIERS[it.tier || 0].name} ${GEAR.info(g.id).type || GEAR.KINDNAME[GEAR.info(g.id).slot].toLowerCase()}</small><p>${esc(GEAR.statText(g.id, g.r || 0))}</p><p class="bnote">${esc(it.desc)}</p>
           <p class="bcards">${Array.from({ length: it.slots || 0 }, (_, k) => g.cards[k] ? `<span class="cs on">${esc(I[g.cards[k]].name)}<small>${esc(I[g.cards[k]].desc)}</small></span>` : '<span class="cs">Empty card slot</span>').join('')}</p>
-          ${ok ? `<button class="bact" data-eq="${B.gi}">${on ? (on === 'weapon' ? 'Worn' : 'Take off') : 'Put on'}</button>` : '<p class="bnote">Your job cannot use this yet.</p>'}
+          ${ok ? `<button class="bact" data-eq="${B.gi}">${on ? (on === 'weapon' ? 'Worn' : 'Take off') : 'Put on'}</button>` : `<p class="bnote bjob">${GEAR.jobOnly(g.id)}</p>`}
           ${inf ? `<p class="bnote">Refine it at Bram’s smithy in Hearthrock (+${inf.to}: ${inf.cost} ✦ and a material).</p>` : '<p class="bnote">Fully refined (+' + GEAR.MAXR + ').</p>'}</div>`;
       }
       h += `<p class="bnote">All your gear (tap one to look at it):</p><div class="blist">${L.gear.map((g, i) => { const it = I[g.id], on = LT.eqKey(i);
-        return `<button class="bgear ${B.gi === i ? 'sel' : ''} ${on ? 'on' : ''}" data-gsel="${i}" title="${gname(g)}">${gic(g)}<span><b class="t${it.tier || 0}">${gname(g)}</b><small>${esc(GEAR.statText(g.id, g.r || 0))}${it.slots ? ` · cards ${g.cards.length}/${it.slots}` : ''}</small></span>${on ? '<i>On</i>' : ''}</button>`; }).join('')}</div>`;
+        return `<button class="bgear ${B.gi === i ? 'sel' : ''} ${on ? 'on' : ''} ${GEAR.canUse(it) ? '' : 'no'}" data-gsel="${i}" title="${gname(g)}">${gic(g)}<span><b class="t${it.tier || 0}">${gname(g)}</b><small>${esc(GEAR.statText(g.id, g.r || 0))}${it.slots ? ` · cards ${g.cards.length}/${it.slots}` : ''}</small></span>${on ? '<i>On</i>' : ''}</button>`; }).join('')}</div>`;
     } else if (B.tab === 'quests') {
       h += QUESTS.logHTML();
     } else {

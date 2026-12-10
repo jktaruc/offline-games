@@ -39,6 +39,11 @@ window.COMBAT = (() => {
   const needB = L => Math.round((20 + 8 * L ** 1.5) * EXP_CURVE), needJ = J => Math.round(15 + 6 * J ** 1.5);
   const S = { atkCd: 0, atkInt: ATK_BASE, lv: 1, exp: 0, jlv: 1, jexp: 0, hp: 100, sp: 30, maxHp: 100, maxSp: 30, atk: 10, def: 0, b: null, weak: 0, sit: false, cd: {}, auto: false, combo: 0, chainT: 0, buf: null, lock: null, calm: 99, deadT: -1, kills: 0, faints: 0, off: false };
   function derive(full) {
+    // job gear: pieces the job can't use come off (older saves, job changes); a wrong weapon swaps for one it can use
+    const L = LOOT.L; for (const sl in L.eq) { const g = L.eq[sl] === null || L.eq[sl] === undefined ? null : L.gear[L.eq[sl]]; if (!g || GEAR.canUse(LOOT.ITEMS[g.id])) continue;
+      if (sl !== 'weapon') { L.eq[sl] = null; continue; }
+      let gi = L.gear.findIndex(q => LOOT.ITEMS[q.id] && GEAR.info(q.id) && GEAR.info(q.id).slot === 'weapon' && GEAR.canUse(LOOT.ITEMS[q.id]));
+      if (gi < 0) { LOOT.add('sword', 1); gi = L.gear.length - 1; } if (GEAR.canUse(LOOT.ITEMS[L.gear[gi].id])) L.eq.weapon = gi; }
     const b = S.b = LOOT.bonus();   // gear, cards and stat points
     const jb = JOBS.bonus();   // job: attack from job level, HP/SP multipliers, defense, attack speed
     S.maxHp = Math.round((100 + 12 * (S.lv - 1) + b.hpFlat) * b.hpMul * jb.hp); S.maxSp = Math.round((30 + 4 * (S.lv - 1)) * b.spMul * jb.sp);
@@ -432,7 +437,8 @@ window.COMBAT = (() => {
   function dropLoot(m) {
     const T = m.T, b = S.b || LOOT.bonus(), got = [];
     LOOT.drop('glints', Math.round(rnd(T.glints[0], T.glints[1] + 0.99) - 0.49), m.x, m.y, m.z);
-    for (const [id, ch] of T.drops) if (Math.random() < ch * b.drop) { LOOT.drop(id, 1, m.x, m.y, m.z); got.push(id); }
+    // gear leans toward your job (x1.25 usable, x0.75 not)
+    for (const [id, ch] of T.drops) if (Math.random() < ch * b.drop * (LOOT.ITEMS[id] && LOOT.ITEMS[id].kind === 'gear' ? (GEAR.canUse(LOOT.ITEMS[id]) ? 1.25 : 0.75) : 1)) { LOOT.drop(id, 1, m.x, m.y, m.z); got.push(id); }
     if (got.some(id => LOOT.ITEMS[id].kind === 'card' || LOOT.ITEMS[id].kind === 'gear')) emit('rareDrop', { ids: got, x: m.x, y: m.y + 0.8, z: m.z });
   }
   // potions: red heals HP, blue restores SP; a short shared cooldown

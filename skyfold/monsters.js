@@ -180,7 +180,7 @@ window.MONSTERS = (() => {
   // =====================================================================================================
   D.spitbud = {
     res: { slash: 1.15, wind: 1, impact: 1 }, flat: 0, id: 'spitbud', name: 'Spitbud', lv: 5, hp: 160, atk: 16, r: 0.6, sight: 14, wander: 1, exp: 30, jexp: 22, respawn: 30, leash: 28, poise: 50,
-    def: 3, glints: [6, 14], drops: [['sap', 0.5], ['seedpod', 0.2], ['red', 0.12], ['blue', 0.12], ['twigstaff', 0.012], ['dewdrop', 0.01], ['charm', 0.01], ['c_spitbud', 0.0035]],
+    def: 3, glints: [6, 14], drops: [['sap', 0.5], ['seedpod', 0.2], ['red', 0.12], ['blue', 0.12], ['twigstaff', 0.012], ['weaverrobe', 0.012], ['dewdrop', 0.01], ['charm', 0.01], ['c_spitbud', 0.0035]],
     zones: [{ cx: -2, cz: 40, R: 16, n: 3 }],
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
@@ -383,8 +383,8 @@ window.MONSTERS = (() => {
   // Gustwing: a puffy bird that circles overhead, then dives along a red line. After the dive it is stunned on the ground.
   // =====================================================================================================
   D.gustwing = {
-    res: { slash: 1, wind: 1.5, impact: 1.2 }, eva: 0.25, flat: 0, id: 'gustwing', name: 'Gustwing', lv: 6, hp: 130, atk: 20, r: 0.55, sight: 16, wander: 1.4, fly: true, exp: 42, jexp: 30, respawn: 35, leash: 30, poise: 45,
-    def: 2, glints: [10, 22], drops: [['feather', 0.55], ['winddown', 0.15], ['red', 0.12], ['blue', 0.15], ['featherbow', 0.02], ['windhood', 0.025], ['galecape', 0.02], ['dashboots', 0.02], ['galequiver', 0.005], ['c_gustwing', 0.003]],
+    res: { slash: 1, wind: 1.5, impact: 1.2 }, eva: 0.15, flat: 0, id: 'gustwing', name: 'Gustwing', lv: 6, hp: 120, atk: 13, r: 0.55, sight: 16, wander: 1.4, fly: true, exp: 42, jexp: 30, respawn: 35, leash: 30, poise: 45,
+    def: 2, glints: [10, 22], drops: [['feather', 0.55], ['winddown', 0.15], ['red', 0.12], ['blue', 0.15], ['featherbow', 0.02], ['scoutvest', 0.015], ['windhood', 0.025], ['galecape', 0.02], ['dashboots', 0.02], ['galequiver', 0.005], ['c_gustwing', 0.003]],
     zones: [{ cx: -38, cz: 5, R: 12, n: 2 }, { cx: 125, cz: 0, R: 10, n: 1 }],
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
@@ -466,7 +466,7 @@ window.MONSTERS = (() => {
   // =====================================================================================================
   D.grumblethorn = {
     res: { slash: 0.8, wind: 0.9, impact: 1.25 }, flat: 3, id: 'grumblethorn', name: 'Grumblethorn', lv: 12, hp: 2600, atk: 32, r: 1.7, sight: 15, wander: 0.8, chase: 2.4, exp: 520, jexp: 340, respawn: 180, leash: 42, poise: 420, boss: true, rank: 'mini', aggro: 'territory', terr: 12,
-    def: 20, glints: [200, 320], drops: [['thornheart', 1], ['bark', 0.6], ['red', 0.8], ['blue', 0.6], ['thornblade', 0.12], ['gustrod', 0.1], ['galebow', 0.1], ['thorncrown', 0.12], ['starcape', 0.08], ['thornpendant', 0.1], ['c_grumblethorn', 0.06]],
+    def: 20, glints: [200, 320], drops: [['thornheart', 1], ['bark', 0.6], ['red', 0.8], ['blue', 0.6], ['thornblade', 0.12], ['gustrod', 0.1], ['galebow', 0.1], ['thorncrown', 0.12], ['starcape', 0.08], ['starrobe', 0.06], ['galeleathers', 0.06], ['thornpendant', 0.1], ['c_grumblethorn', 0.06]],
     zones: [{ cx: -47, cz: -3, R: 7, n: 1 }],
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
