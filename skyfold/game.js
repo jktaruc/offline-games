@@ -468,6 +468,9 @@
     else { camera.clearViewOffset(); CAM.want = camKeep || opts.camDist; reset(); }
   } });
   $('#p-chars').onclick = () => { saveOpts(); location.reload(); };
+  // save backup (saves.js): export saves first; importing over the character in play reloads
+  SAVES.bind({ before: () => { if (started) saveOpts(); }, playing: () => started });
+  $('#t-saves').onclick = () => SAVES.open(); $('#p-saves').onclick = () => SAVES.open();
   canvas.addEventListener('mousedown', e => { if (started && !paused && !IN.locked) { IN.lock(canvas); dragging = true; } });
   addEventListener('mouseup', () => { dragging = false; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -499,6 +502,7 @@
     if (cine) { const sk = IN.takePause(); IN.takeBag(); QUESTS.input(dt, IN.read(), sk); IN.consume(); }
     if (TOWN.isOpen()) { if (IN.takeBag() | IN.takePause()) TOWN.closeShop(); }   // a shop closes on Esc / bag
     if (JOBS.isOpen()) { IN.takeBag(); IN.takePause(); }   // the job screen handles its own keys
+    if (SAVES.isOpen()) { IN.takeBag(); if (IN.takePause()) SAVES.close(); }   // the save backup screen: Esc closes it
     if (IN.takeBag() && started) { if (bagOpen) closeBag(); else if (!paused) openBag(); }
     if (IN.takePause()) { if (bagOpen) closeBag(); else if (!paused) pause(); else if (started && now - pausedAt > 300) play(); }
     if (started && !paused && !cine) {
