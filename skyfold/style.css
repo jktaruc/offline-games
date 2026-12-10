@@ -250,3 +250,4 @@ body.creating #mute, body.creating #fs { display: none; }
 @media (max-height: 460px) { #create .panel { max-height: calc(100dvh - 16px); padding: 10px 14px; } #create h2 { display: none; } .ctest small { display: none; } .crow { margin-top: 5px; } .sw button { width: 24px; height: 24px; } .seg button { padding: 4px; } .cbtns { margin-top: 8px; } }
 @media (max-aspect-ratio: 1/1) { #create { place-items: end center; padding: 0 0 max(10px, var(--sb)); } #create .panel { width: min(420px, 94vw); max-height: 60dvh; } }
 @media (max-height: 520px) { #title .panel { max-height: calc(100dvh - 16px); } #slots { grid-template-columns: 1fr 1fr; } }
+#tatk { overflow: hidden; } #tatk .cd { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#2c2340b0 calc(var(--cd, 0) * 1turn), transparent 0); pointer-events: none; }

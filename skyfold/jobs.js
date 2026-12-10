@@ -83,6 +83,8 @@ window.JOBS = (() => {
   slow(SK.spark1, 2.2, 2); slow(SK.spark2, 2.2, 2); slow(SK.spark3, 1.8, 1.7);
   for (const k of ['spark1', 'spark2', 'spark3']) SK[k].charge = true;
   for (const k of ['ember', 'frost', 'mend', 'galewall']) { slow(SK[k], 1.25, 1); SK[k].charge = true; }
+  // basic attacks now come every 2 s at the start (COMBAT.atkInterval), so each hit lands harder to keep fights about as long
+  for (const [ks, f] of [[['slash1', 'slash2', 'slash3'], 3.2], [['shot1', 'shot2', 'shot3'], 3], [['spark1', 'spark2', 'spark3'], 1.5]]) for (const k of ks) SK[k].dmg = +(SK[k].dmg * f).toFixed(2);
   // one-word labels for the touch buttons
   const SHORT = { gale: 'Gale', whirl: 'Whirl', skyfall: 'Skyfall', bash: 'Bash', taunt: 'Taunt', stance: 'Stance', cleave: 'Cleave', ember: 'Ember', frost: 'Frost', mend: 'Mend', galewall: 'Wall', qshot: 'Quick', rain: 'Rain', tumble: 'Tumble', hawk: 'Hawk' };
   for (const k in SHORT) if (SK[k]) SK[k].short = SHORT[k];

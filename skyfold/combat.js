@@ -27,18 +27,21 @@ window.COMBAT = (() => {
       keys: [[0, { ...G0, cr: 0.6 }], [0.14, { ap: -3.0, az: 0, wr: 0.4, ln: -0.25, cr: 0.05, la: -2.4 }], [0.46, { ap: -3.1, wr: 0.5, ln: -0.35 }], [0.56, { ap: -0.9, wr: -0.3, ln: 0.6, cr: 0.85, la: -0.6 }], [0.95, { ap: -0.7, wr: -0.6, ln: 0.2, cr: 0.35, la: -0.45 }]] },
   };
   const COMBO = ['slash1', 'slash2', 'slash3'], BAR = ['gale', 'whirl', 'skyfall'];
+  // basic attack pace (John: one attack per 2 s to start, faster with Swift, job and gear, never quicker than 0.6 s); hits land harder to match
+  const ATK_BASE = 2, ATK_MIN = 0.6, MOB_ATK = 0.85;   // monsters hit 15 % softer: they get interrupted less often now
+  const atkInterval = speed => Math.max(ATK_MIN, ATK_BASE / Math.max(0.1, speed));
   for (const k in SKILLS) SKILLS[k].id = k;
   SKILLS.slash1.type = SKILLS.slash2.type = SKILLS.slash3.type = 'slash'; SKILLS.gale.type = SKILLS.whirl.type = 'wind'; SKILLS.skyfall.type = 'impact';   // damage types: monsters resist or are weak to them (T.res)
 
   // ---------- stats, EXP and levels ----------
   const maxJ = () => JOBS.maxJ();   // 10 for the Novice, 40 after the job change (jobs.js)
   const needB = L => Math.round(20 + 8 * L ** 1.5), needJ = J => Math.round(15 + 6 * J ** 1.5);
-  const S = { lv: 1, exp: 0, jlv: 1, jexp: 0, hp: 100, sp: 30, maxHp: 100, maxSp: 30, atk: 10, def: 0, b: null, weak: 0, sit: false, cd: {}, auto: false, combo: 0, chainT: 0, buf: null, lock: null, calm: 99, deadT: -1, kills: 0, faints: 0, off: false };
+  const S = { atkCd: 0, atkInt: ATK_BASE, lv: 1, exp: 0, jlv: 1, jexp: 0, hp: 100, sp: 30, maxHp: 100, maxSp: 30, atk: 10, def: 0, b: null, weak: 0, sit: false, cd: {}, auto: false, combo: 0, chainT: 0, buf: null, lock: null, calm: 99, deadT: -1, kills: 0, faints: 0, off: false };
   function derive(full) {
     const b = S.b = LOOT.bonus();   // gear, cards and stat points
     const jb = JOBS.bonus();   // job: attack from job level, HP/SP multipliers, defense, attack speed
     S.maxHp = Math.round((100 + 12 * (S.lv - 1) + b.hpFlat) * b.hpMul * jb.hp); S.maxSp = Math.round((30 + 4 * (S.lv - 1)) * b.spMul * jb.sp);
-    S.atk = 10 + 2 * (S.lv - 1) + jb.atk + b.atk; S.def = b.def + jb.def; P.aspd = S.aspd = b.aspd * jb.aspd;
+    S.atk = 10 + 2 * (S.lv - 1) + jb.atk + b.atk; S.def = b.def + jb.def; P.aspd = S.aspd = b.aspd * jb.aspd; S.atkInt = atkInterval(S.aspd / JOBS.BASE_ASPD);
     PL.setGear(); JOBS.afterGear();
     if (full) { S.hp = S.maxHp; S.sp = S.maxSp; } else { S.hp = Math.min(S.hp, S.maxHp); S.sp = Math.min(S.sp, S.maxSp); }
   }
@@ -55,6 +58,7 @@ window.COMBAT = (() => {
   const int = (v, lo, hi, d) => Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : d;
   function restore(o) {
     o = o && typeof o === 'object' ? o : {};
+    S.atkCd = 0; S.chainT = 0; S.combo = 0;
     JOBS.restore(o); S.lv = int(o.lv, 1, 99, 1); S.jlv = int(o.jlv, 1, maxJ(), 1);
     S.exp = typeof o.exp === 'number' && isFinite(o.exp) ? Math.max(0, Math.min(needB(S.lv) - 1, Math.floor(o.exp))) : 0;
     S.jexp = typeof o.jexp === 'number' && isFinite(o.jexp) ? Math.max(0, Math.min(needJ(S.jlv) - 1, Math.floor(o.jexp))) : 0;
@@ -246,7 +250,7 @@ window.COMBAT = (() => {
   function hitPlayer(m, mul = 1, kb = 6) {
     if (P.dead || S.off) return;
     if (P.inv) { emit('dodged', { m }); return; }
-    const dmg = Math.max(1, Math.round(m.T.atk * mul * rnd(0.9, 1.1) * 50 / (50 + S.def) * JOBS.hurtMul(m)));   // Iron Stance, taunted monsters
+    const dmg = Math.max(1, Math.round(m.T.atk * MOB_ATK * mul * rnd(0.9, 1.1) * 50 / (50 + S.def) * JOBS.hurtMul(m)));   // Iron Stance, taunted monsters
     S.hp = Math.max(0, S.hp - dmg); S.calm = 0; standUp();
     const dx = P.pos.x - m.x, dz = P.pos.z - m.z, l = Math.hypot(dx, dz) || 1;
     emit('hurt', { m, dmg, x: P.pos.x, y: P.pos.y + 1, z: P.pos.z });
@@ -270,14 +274,15 @@ window.COMBAT = (() => {
   function tryAction(b, ix, iz) {
     if (b.kind === 'dodge') {
       if (!(P.state === 'ground' || (P.state === 'act' && P.act.t >= Math.min(P.act.sk.cancel, lastHit(P.act.sk) + 0.06) && !P.act.air)) || P.exhausted || P.dead) return false;
-      PL.startDodge(ix, iz); S.combo = 0; return true;
+      PL.startDodge(ix, iz); S.combo = 0; S.chainT = 0; return true;
     }
     if (!canAct()) return false;
     if (b.kind === 'attack') {
-      const CO = JOBS.combo(), chain = P.state === 'act' && CO.includes(P.act.sk.id) || S.chainT > 0;   // the combo follows the weapon type
+      if (S.atkCd > 0) return false;   // the basic attack is still recharging (a buffered press waits for it)
+      const CO = JOBS.combo(), chain = S.chainT > 0;   // the combo follows the weapon type; the next hit chains if it comes soon after the attack is ready
       S.combo = chain ? (S.combo + 1) % CO.length : 0;
       const sk = SKILLS[CO[S.combo]];
-      PL.startAct(sk, sk.ranged ? JOBS.aimYaw(ix, iz) : aimYaw(ix, iz)); S.chainT = 0; emit('swing', { sk }); return true;
+      PL.startAct(sk, sk.ranged ? JOBS.aimYaw(ix, iz) : aimYaw(ix, iz)); S.atkCd = S.atkInt; S.chainT = S.atkInt + 0.9; emit('swing', { sk }); return true;
     }
     const id = JOBS.bar()[b.i]; if (!id) return true;
     const sk = SKILLS[id], need = JOBS.canUse(sk);
@@ -285,7 +290,7 @@ window.COMBAT = (() => {
     if (need) { emit('deny', { why: need }); return true; }
     if ((S.cd[sk.id] || 0) > 0) { emit('deny', { why: `${sk.name} is recharging` }); return true; }
     if (S.sp < sk.sp) { emit('deny', { why: 'Not enough SP' }); return true; }
-    S.sp -= sk.sp; S.cd[sk.id] = sk.cd; S.combo = 0;
+    S.sp -= sk.sp; S.cd[sk.id] = sk.cd; S.combo = 0; S.chainT = 0;
     PL.startAct(sk, sk.ranged ? JOBS.aimYaw(ix, iz) : aimYaw(ix, iz)); emit('cast', { sk }); return true;
   }
   const lastHit = sk => sk.hits.reduce((a, h) => h === 'land' ? Math.max(a, 0.6) : Math.max(a, h), 0);
@@ -405,7 +410,7 @@ window.COMBAT = (() => {
   // after the player moves: hits, monsters, regen, death
   function step(dt) {
     actHits(dt);
-    if (P.state !== 'act') { S.chainT = Math.max(0, S.chainT - dt); } else S.chainT = 0.3;
+    S.chainT = Math.max(0, S.chainT - dt); S.atkCd = Math.max(0, S.atkCd - dt);
     for (const k in S.cd) S.cd[k] = Math.max(0, S.cd[k] - dt);
     JOBS.tick(dt);   // projectiles, areas, buffs, monster status, the trial
     for (const m of mobs) mobStep(m, dt * (m.ts || 1));   // stunned and slowed monsters run slower
@@ -473,5 +478,5 @@ window.COMBAT = (() => {
     }
   }
 
-  return { SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, faceTo, moveMob, WEAK_T, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
+  return { ATK_BASE, ATK_MIN, atkInterval, SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, faceTo, moveMob, WEAK_T, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
 })();

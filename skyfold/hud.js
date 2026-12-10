@@ -103,6 +103,9 @@ window.HUD = (() => {
       const kb = K.slots[i].querySelector('kbd'), want = device === 'pad' ? SPAD[i] : SKEY[i]; if (kb.textContent !== want) kb.textContent = want;
     });
     const swk = bar.querySelector('.swap kbd'); if (swk) { const want = device === 'pad' ? 'L3' : 'E'; if (swk.textContent !== want) swk.textContent = want; }
+    // the basic attack's recharge on the touch Attack button
+    if (K.tatk === undefined) { K.tatk = document.querySelector('#tatk'); if (K.tatk) K.tatk.insertAdjacentHTML('beforeend', '<i class="cd"></i>'); }
+    if (K.tatk) K.tatk.style.setProperty('--cd', (S.atkInt ? S.atkCd / S.atkInt : 0).toFixed(3));
     // potions (count and shared cooldown), Glints, Weakened, sitting
     const pcd = (LOOT.L.potCd || 0).toFixed(3);
     ['red', 'blue'].forEach((id, i) => { const n = LOOT.count(id); for (const el of [K.pots[i], K.tpots[i]]) { if (!el) continue; const nn = el.querySelector('.n'); if (nn.textContent !== String(n)) nn.textContent = n; el.classList.toggle('empty', !n); el.style.setProperty('--cd', pcd); }
@@ -170,7 +173,7 @@ window.HUD = (() => {
     } else {
       const pts = LT.points(S.lv);
       h += `<p class="bpts">${pts > 0 ? `<b>${pts}</b> point${pts > 1 ? 's' : ''} to spend` : 'No points left. You get 3 per level.'}</p><div class="bstats">${LT.STATS.map(([k, n, d]) => `<div class="bst"><span><b>${n} ${L.st[k]}</b><small>${d}</small></span><button data-raise="${k}" ${pts > 0 ? '' : 'disabled'} aria-label="Raise ${n}">+</button></div>`).join('')}</div>
-        <div class="bsum"><span>Attack <b>${S.atk}</b></span><span>Defense <b>${Math.round(S.def)}</b></span><span>Max HP <b>${S.maxHp}</b></span><span>Max SP <b>${S.maxSp}</b></span><span>Critical <b>${Math.round(b.crit * 100)}%</b></span><span>Attack speed <b>${Math.round((S.aspd || b.aspd * JOBS.BASE_ASPD) / JOBS.BASE_ASPD * 100)}%</b></span></div>`;
+        <div class="bsum"><span>Attack <b>${S.atk}</b></span><span>Defense <b>${Math.round(S.def)}</b></span><span>Max HP <b>${S.maxHp}</b></span><span>Max SP <b>${S.maxSp}</b></span><span>Critical <b>${Math.round(b.crit * 100)}%</b></span><span>Attacks every <b>${(S.atkInt || C.ATK_BASE).toFixed(2)} s</b></span></div>`;
     }
     bagEl.querySelector('.panel').innerHTML = h + '</div>';
   }
