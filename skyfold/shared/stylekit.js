@@ -76,11 +76,11 @@ window.STYLE = (() => {
         #endif             // soft per-tuft fade: no visible density band
         float dfade = (1.0 - smoothstep(70.0, 100.0, cd)) * kp; transformed *= mix(0.0, 1.0, dfade);
         float hh = max(transformed.y, 0.0), bend = hh * hh * 3.2;
-        float g1 = gn(ip.xz * 0.06 + vec2(uT * 0.42, uT * 0.17)), g2 = gn(ip.xz * 0.23 - vec2(uT * 0.9, -uT * 0.35));
+        float g1 = gn(ip.xz * 0.06 + vec2(uT * 0.9, uT * 0.35)), g2 = gn(ip.xz * 0.23 - vec2(uT * 1.8, -uT * 0.7));
         float g = g1 * 0.75 + g2 * 0.25; vGust = g;
         vec2 wd = vec2(0.85, 0.5);
-        float fl = sin(uT * 3.1 + ip.x * 1.7 + ip.z * 1.3) * 0.15;
-        vec2 off = wd * (g - 0.35) * 0.55 * bend + vec2(fl * 0.3, -fl * 0.2) * bend;
+        float fl = sin(uT * 4.2 + ip.x * 1.7 + ip.z * 1.3) * 0.22;
+        vec2 off = wd * (g - 0.3) * 1.5 * bend + vec2(fl * 0.8, -fl * 0.5) * bend;
         for (int j = 0; j < 4; j++) {   // blades lean away from the player and flatten, then spring back as the footprint fades
           vec2 dd = ip.xz - uPush[j].xz; float dl = length(dd), f = (1.0 - smoothstep(0.2, 1.7, dl)) * uPush[j].w;
           off += dd / max(dl, 0.05) * f * 0.55 * hh * 2.2; transformed.y *= 1.0 - 0.45 * f;

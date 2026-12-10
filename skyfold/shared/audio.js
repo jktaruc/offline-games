@@ -117,30 +117,6 @@ window.AUDIO = (() => {
     respawn: () => { chime([523, 659, 784], { gap: 0.06, dur: 0.4, gain: 0.05 }); nz({ f: 2500, f2: 6000, q: 1, gain: 0.04, a: 0.1, dur: 0.4 }); },
     summit: () => { chime([523, 659, 784, 1047], { gap: 0.11, dur: 0.9, gain: 0.09 }); chime([392, 523], { gap: 0.2, dur: 1.4, gain: 0.05, type: 'sine' }); A.duck(0.4, 1.2); },
     click: () => tone({ type: 'triangle', f: 1100, f2: 900, dur: 0.04, gain: 0.05, bus: 'ui' }),
-    // ---- combat ----
-    swing: e => { const p = rr(0.9, 1.12), h = e.heavy ? 1.3 : 1; nz({ f: 900 * p, f2: 2600 * p, q: 1.6, gain: 0.13 * h, a: 0.02, dur: 0.12 * h }); nz({ type: 'highpass', f: 3000, q: 0.5, gain: 0.04, a: 0.02, dur: 0.08 }); if (e.heavy) grunt(1); else if (Math.random() < 0.4) grunt(0.6); },
-    cast: e => { grunt(1.1); chime(e.id === 'skyfall' ? [392, 523, 659] : e.id === 'whirl' ? [523, 659, 784] : [659, 880], { gap: 0.04, dur: 0.25, gain: 0.045 });
-      nz({ f: 500, f2: 3000, q: 1.2, gain: 0.14, a: 0.05, dur: 0.3 }); },
-    hit: e => { const p = rr(0.9, 1.1), k = e.crit ? 1.3 : 1;
-      nz({ type: 'lowpass', f: 2400, f2: 600, q: 0.8, gain: 0.32 * k, a: 0.002, dur: 0.09 }); tone({ type: 'square', f: 180 * p, f2: 70, dur: 0.09, gain: 0.12 * k, lp: 1200 });
-      tone({ type: 'triangle', f: 1300 * p, f2: 900 * p, dur: 0.05, gain: 0.05 * k }); nz({ f: 700 * p, f2: 1500, q: 6, gain: 0.07, t: 0.03, dur: 0.09 });   // squeak
-      if (e.crit) chime([1568, 2093], { gap: 0.03, dur: 0.2, gain: 0.04 }); },
-    mobDie: () => { tone({ f: 600, f2: 1400, dur: 0.12, gain: 0.08 }); nz({ type: 'highpass', f: 2500, q: 0.6, gain: 0.12, dur: 0.15, t: 0.05 }); thud(0.3); chime([784, 988, 1319], { gap: 0.06, dur: 0.4, gain: 0.05 }); },
-    levelUp: () => { chime([523, 659, 784, 1047, 1319], { gap: 0.08, dur: 0.9, gain: 0.08 }); chime([262, 392], { gap: 0.25, dur: 1.4, gain: 0.05, type: 'sine' }); A.duck(0.5, 1.2); },
-    jobUp: () => { chime([659, 880, 1175], { gap: 0.09, dur: 0.7, gain: 0.07 }); },
-    hurt: () => { grunt(1.2); thud(0.35); nz({ type: 'lowpass', f: 1800, f2: 400, q: 0.7, gain: 0.2, dur: 0.12 }); },
-    miss: () => { nz({ f: 2000, f2: 5000, q: 1, gain: 0.08, dur: 0.15 }); tone({ type: 'triangle', f: 1400, f2: 1900, dur: 0.1, gain: 0.04, bus: 'ui' }); },
-    faint: () => { tone({ f: 440, f2: 110, dur: 1.2, gain: 0.1, bus: 'ui' }); nz({ type: 'lowpass', f: 1200, f2: 200, q: 0.7, gain: 0.15, a: 0.1, dur: 1 }); A.duck(0.7, 1.5); },
-    wake: () => chime([392, 523, 659], { gap: 0.1, dur: 0.6, gain: 0.05 }),
-    notice: () => { tone({ type: 'triangle', f: 880, f2: 1320, dur: 0.08, gain: 0.06 }); tone({ type: 'triangle', t: 0.09, f: 1320, dur: 0.06, gain: 0.05 }); },
-    tele: () => { tone({ type: 'sawtooth', f: 220, f2: 520, dur: 0.6, gain: 0.04, lp: 1400, a: 0.1 }); nz({ f: 400, f2: 900, q: 4, gain: 0.05, a: 0.2, dur: 0.5 }); },
-    lunge: () => { nz({ f: 700, f2: 300, q: 1.5, gain: 0.14, dur: 0.2 }); tone({ f: 300, f2: 160, dur: 0.12, gain: 0.08 }); },
-    mobLand: () => thud(0.12),
-    deny: () => { tone({ type: 'square', f: 150, dur: 0.08, gain: 0.05, lp: 800, bus: 'ui' }); tone({ type: 'square', t: 0.1, f: 120, dur: 0.1, gain: 0.05, lp: 800, bus: 'ui' }); },
-    lock: () => { tone({ type: 'triangle', f: 1200, f2: 1600, dur: 0.06, gain: 0.05, bus: 'ui' }); tone({ type: 'triangle', t: 0.05, f: 1800, dur: 0.05, gain: 0.04, bus: 'ui' }); },
-    unlock: () => tone({ type: 'triangle', f: 1300, f2: 800, dur: 0.07, gain: 0.04, bus: 'ui' }),
-    dodge: () => { nz({ f: 600, f2: 1800, q: 0.9, gain: 0.12, a: 0.02, dur: 0.2 }); flap(2, 0.5); },
-    slam: () => { thud(1.1); nz({ type: 'lowpass', f: 600, f2: 80, q: 0.6, gain: 0.35, dur: 0.6 }); tone({ f: 80, f2: 35, dur: 0.5, gain: 0.3 }); A.duck(0.5, 0.5); },
     bird: () => { const f = rr(2300, 3400), n = 2 + (Math.random() * 3 | 0), pan = rr(-0.8, 0.8); for (let i = 0; i < n; i++) tone({ t: i * 0.11, f: f * rr(0.9, 1.1), f2: f * rr(1.15, 1.35), dur: 0.06, gain: 0.025, bus: 'amb', pan }); },
   };
   A.play = (name, e = {}) => {
