@@ -62,7 +62,7 @@ window.HUD = (() => {
       + (JOBS.hasJob() ? `<div class="swap"><kbd>E</kbd><small>${S0().page ? 'Job' : 'Novice'}</small></div>` : ''));
     K.slots = [...bar.querySelectorAll('.sk:not(.pot)')];
     K.tslots = [1, 2, 3, 4].map(i => $('#ts' + i)).filter(Boolean);
-    K.tslots.forEach((b, i) => { const k = ids[i]; b.hidden = !k; if (k) b.innerHTML = `${C.SKILLS[k].name.replace(' ', '<br>')}<i class="cd"></i>`; b.classList.add('sk'); b.classList.toggle('job', !!(k && C.SKILLS[k].job)); });
+    K.tslots.forEach((b, i) => { const k = ids[i]; b.hidden = !k; if (k) b.innerHTML = `<span class="nm">${C.SKILLS[k].short || C.SKILLS[k].name}</span><i class="cd"></i>`; b.classList.add('sk'); b.classList.toggle('job', !!(k && C.SKILLS[k].job)); });
     const sw = $('#tswap'); if (sw) sw.hidden = !JOBS.hasJob();
   }
   let S0 = () => ({});
@@ -97,7 +97,7 @@ window.HUD = (() => {
       for (const el of [K.slots[i], K.tslots[i]]) {
         if (!el) continue;
         const was = el._cd || 0; el._cd = cd; if (was > 0 && cd === 0) { el.classList.remove('ready'); void el.offsetWidth; el.classList.add('ready'); }
-        const wrong = !locked && JOBS.canUse(sk); el.classList.toggle('lock', locked || !!wrong); el.classList.toggle('nosp', nosp && !locked && !wrong); el.dataset.need = wrong ? 'Wrong weapon' : `Job ${sk.unlock}`;
+        const wrong = !locked && JOBS.canUse(sk); el.classList.toggle('lock', locked || !!wrong); el.classList.toggle('nosp', nosp && !locked && !wrong); el.dataset.need = wrong ? 'Weapon' : `Job Lv ${sk.unlock}`;
         el.style.setProperty('--cd', cd.toFixed(3));
       }
       const kb = K.slots[i].querySelector('kbd'), want = device === 'pad' ? SPAD[i] : SKEY[i]; if (kb.textContent !== want) kb.textContent = want;

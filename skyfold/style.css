@@ -98,7 +98,7 @@ body.touch #pop { top: 22%; }
 .sk .cd { position: absolute; inset: 0; background: conic-gradient(#2c2340d0 calc(var(--cd, 0) * 1turn), transparent 0); pointer-events: none; }
 .sk.lock { opacity: .5; } .sk.lock small { visibility: hidden; } .sk.nosp small { color: #ff9a8a; } .sk.ready { animation: ready .4s; }
 @keyframes ready { 40% { box-shadow: 0 0 0 4px #ffe38a; filter: brightness(1.4); } }
-.sk.lock::after { content: attr(data-need); position: absolute; left: 0; right: 0; bottom: 2px; font-size: 9px; color: #ffe9b0; }
+.sk.lock::after { content: '\1F512  ' attr(data-need); position: absolute; left: 0; right: 0; bottom: 2px; font-size: 9px; color: #ffe9b0; }
 #reticle { position: fixed; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .15s; }
 #reticle.on { opacity: 1; } #reticle i { position: absolute; inset: 0; border: 3px solid #ffd56a; border-radius: 50%; border-left-color: transparent; border-right-color: transparent; animation: spin 2s linear infinite; filter: drop-shadow(0 0 4px #ff9a3c); }
 #reticle.on i { animation: spin 2s linear infinite, lockin .25s ease-out; }
@@ -112,28 +112,40 @@ body.touch #pop { top: 22%; }
 #hurtv { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, #ff3b3b99); }
 body.touch #skillbar { display: none; } body.touch #expbar { width: 46vw; }
 /* touch: attack big in the corner, jump beside it, skills above, dodge, lock and sprint on the next rows */
-#tatk { right: calc(16px + var(--sr)); bottom: calc(24px + var(--sb)); width: 96px; height: 96px; border-radius: 48px; font-size: 17px; background: #c94f3caa; }
-#tjump { right: calc(124px + var(--sr)); bottom: calc(22px + var(--sb)); width: 72px; height: 72px; border-radius: 36px; font-size: 15px; }
-#tgrab { right: calc(128px + var(--sr)); bottom: calc(104px + var(--sb)); min-width: 62px; width: 62px; height: 62px; font-size: 13px; opacity: 1; }
 #tgrab.act { border-color: #ffd56a; background: #6b5a2caa; }
-.tb.sk { overflow: hidden; min-width: 58px; width: 58px; height: 58px; border-radius: 16px; font-size: 11px; line-height: 1.1; padding: 0 2px; right: calc(22px + var(--sr)); }
-#ts1 { bottom: calc(132px + var(--sb)); } #ts2 { bottom: calc(198px + var(--sb)); } #ts3 { bottom: calc(264px + var(--sb)); } #ts4 { bottom: calc(330px + var(--sb)); }
-#tswap { right: calc(86px + var(--sr)); bottom: calc(340px + var(--sb)); min-width: 40px; width: 40px; height: 40px; border-radius: 20px; font-size: 18px; padding: 0; }
-.sk.job { border-color: #ffe38acc !important; } #skillbar .swap { width: 40px; height: 58px; border-radius: 12px; background: #2c2340b0; border: 2px dashed #fff6; color: #fff; text-align: center; font-weight: 800; position: relative; }
-#skillbar .swap kbd { position: absolute; left: 3px; top: 3px; font-size: 10px; padding: 0 4px; } #skillbar .swap small { display: block; margin-top: 26px; font-size: 9px; color: #ffe38a; }
-#tlock, #tsprint { right: calc(130px + var(--sr)); min-width: 58px; width: 58px; height: 50px; border-radius: 16px; font-size: 13px; }
-#tlock, #tsprint, #tauto { right: calc(130px + var(--sr)); min-width: 58px; width: 58px; height: 50px; border-radius: 16px; font-size: 13px; }
-#tlock { bottom: calc(176px + var(--sb)); } #tsprint { bottom: calc(234px + var(--sb)); } #tauto { bottom: calc(292px + var(--sb)); }
 #tauto.on { background: #e0603ccc; border-color: #ffd56a; }
 #reticle.auto i { border-top-color: #ff7a4f; border-bottom-color: #ff7a4f; filter: drop-shadow(0 0 6px #ff5a3c); }
 #tlock.on { background: #f0b23ccc; }
+/* ---- touch layout: everything on the edges, the middle stays clear. Right column: Attack, 4 skills, 2 potions.
+   Inner column by the bottom: Jump, Dodge, Lock. Toggles (Auto, Sprint, Sit) under Pause. ---- */
+#tatk { right: calc(12px + var(--sr)); bottom: calc(16px + var(--sb)); width: 84px; min-width: 84px; height: 84px; border-radius: 42px; font-size: 16px; background: #c94f3caa; }
+#tjump { right: calc(106px + var(--sr)); bottom: calc(16px + var(--sb)); width: 66px; min-width: 66px; height: 66px; border-radius: 33px; font-size: 14px; }
+#tgrab { right: calc(111px + var(--sr)); bottom: calc(92px + var(--sb)); width: 56px; min-width: 56px; height: 56px; border-radius: 28px; font-size: 12px; opacity: 1; padding: 0; }
+#tlock { right: calc(111px + var(--sr)); bottom: calc(158px + var(--sb)); width: 56px; min-width: 56px; height: 40px; border-radius: 14px; font-size: 12px; padding: 0; }
+.tb.sk { overflow: hidden; width: 54px; min-width: 54px; height: 54px; border-radius: 16px; font-size: 11px; line-height: 1; padding: 0; right: calc(27px + var(--sr)); white-space: nowrap; }
+.tb.sk .nm { display: block; overflow: hidden; text-overflow: clip; font-size: 11px; letter-spacing: -.2px; } .tb.sk.lock .nm { font-size: 10px; }
+body.touch #blog:empty { display: none; }
+#ts1 { bottom: calc(110px + var(--sb)); } #ts2 { bottom: calc(170px + var(--sb)); } #ts3 { bottom: calc(230px + var(--sb)); } #ts4 { bottom: calc(290px + var(--sb)); }
+#tswap { right: calc(88px + var(--sr)); bottom: calc(299px + var(--sb)); width: 36px; min-width: 36px; height: 36px; border-radius: 18px; font-size: 16px; padding: 0; }
+#tpot1, #tpot2 { right: calc(31px + var(--sr)); width: 46px !important; min-width: 46px !important; height: 46px !important; } #tpot1 { bottom: calc(352px + var(--sb)); } #tpot2 { bottom: calc(404px + var(--sb)); }
+.tb.pot img { width: 22px !important; height: 22px !important; margin: 6px auto 0 !important; }
+#tauto, #tsprint, #tsit { right: calc(14px + var(--sr)); width: 56px; min-width: 56px; height: 34px; border-radius: 12px; font-size: 12px; padding: 0; }
+#tauto { top: calc(70px + var(--st)); } #tsprint { top: calc(110px + var(--st)); } #tsit { top: calc(150px + var(--st)); }
+.tb.sk.lock { opacity: .75; } .tb.sk.lock .nm { opacity: .55; }
+.tb.sk.lock::before { content: '\1F512'; display: block; font-size: 13px; margin-bottom: 1px; }
+.tb.sk.lock::after { content: attr(data-need); position: static; display: block; font-size: 9px; color: #ffe9b0; margin-top: 2px; }
 @media (max-height: 460px) {
-  #tatk { width: 82px; height: 82px; bottom: calc(12px + var(--sb)); } #tjump { width: 62px; height: 62px; right: calc(108px + var(--sr)); bottom: calc(12px + var(--sb)); }
-  #tgrab { right: calc(112px + var(--sr)); bottom: calc(82px + var(--sb)); width: 54px; min-width: 54px; height: 54px; }
-  .tb.sk { width: 54px; min-width: 54px; height: 54px; } #ts1, #ts2, #ts3 { bottom: calc(14px + var(--sb)); } #ts1 { right: calc(184px + var(--sr)); } #ts2 { right: calc(246px + var(--sr)); } #ts3 { right: calc(308px + var(--sr)); }
-  #ts4 { bottom: calc(14px + var(--sb)); right: calc(370px + var(--sr)); } #tswap { bottom: calc(74px + var(--sb)); right: calc(190px + var(--sr)); }
-  #tlock, #tsprint, #tauto { height: 44px; width: 54px; min-width: 54px; right: calc(112px + var(--sr)); } #tlock { bottom: calc(144px + var(--sb)); } #tsprint { bottom: calc(194px + var(--sb)); } #tauto { bottom: calc(244px + var(--sb)); }
+  #tatk { width: 76px; min-width: 76px; height: 76px; bottom: calc(12px + var(--sb)); }
+  #tjump { right: calc(98px + var(--sr)); bottom: calc(12px + var(--sb)); width: 60px; min-width: 60px; height: 60px; }
+  #tgrab { right: calc(100px + var(--sr)); bottom: calc(80px + var(--sb)); width: 54px; min-width: 54px; height: 54px; }
+  #tlock { right: calc(100px + var(--sr)); bottom: calc(142px + var(--sb)); width: 54px; min-width: 54px; height: 38px; }
+  .tb.sk { width: 50px; min-width: 50px; height: 50px; right: calc(25px + var(--sr)); }
+  #ts1 { bottom: calc(96px + var(--sb)); } #ts2 { bottom: calc(152px + var(--sb)); } #ts3 { bottom: calc(208px + var(--sb)); } #ts4 { bottom: calc(264px + var(--sb)); }
+  #tswap { right: calc(82px + var(--sr)); bottom: calc(271px + var(--sb)); }
+  #tpot1, #tpot2 { right: calc(166px + var(--sr)); } #tpot1 { bottom: calc(14px + var(--sb)); } #tpot2 { bottom: calc(66px + var(--sb)); }
   #stat { top: calc(10px + var(--st)); left: calc(110px + var(--sl)); width: 170px; }
+  body.touch #tlog { left: calc(14px + var(--sl)); top: calc(62px + var(--st)); }
+  #tauto, #tsprint, #tsit { top: calc(14px + var(--st)); height: 36px; } #tauto { right: calc(134px + var(--sr)); } #tsprint { right: calc(196px + var(--sr)); } #tsit { right: calc(258px + var(--sr)); }
 }
 /* slice 3: Glints line, potions, sit, bag screen */
 #stat .gl { font-size: 12px; margin-top: 3px; color: #ffe38a; } #stat .gl.weak { color: #ffb0a0; }
@@ -141,12 +153,6 @@ body.touch #skillbar { display: none; } body.touch #expbar { width: 46vw; }
 .pot .n { position: absolute; right: 4px; bottom: 2px; font-size: 12px; color: #fff; font-weight: 900; } .pot.empty { opacity: .45; }
 .tb.pot img { margin-top: 6px; }
 #tbag { top: calc(10px + var(--st)); right: calc(74px + var(--sr)); min-width: 52px; width: 52px; height: 52px; border-radius: 26px; font-size: 13px; }
-#tsit { right: calc(130px + var(--sr)); bottom: calc(350px + var(--sb)); min-width: 58px; width: 58px; height: 50px; border-radius: 16px; font-size: 13px; }
-#tpot1, #tpot2 { right: calc(22px + var(--sr)); } #tpot1 { bottom: calc(330px + var(--sb)); } #tpot2 { bottom: calc(396px + var(--sb)); }
-@media (max-height: 460px) {
-  #tsit { height: 44px; width: 54px; min-width: 54px; right: calc(176px + var(--sr)); bottom: calc(86px + var(--sb)); }
-  #tpot1, #tpot2 { bottom: calc(14px + var(--sb)); } #tpot1 { right: calc(370px + var(--sr)); } #tpot2 { right: calc(432px + var(--sr)); }
-}
 #bag .panel { width: min(560px, 94vw); text-align: left; padding: 18px 20px; }
 .bhead { display: flex; align-items: center; justify-content: space-between; font-size: 18px; color: #b07a1a; }
 .bx { border: 0; background: #2c234022; border-radius: 50%; width: 36px; height: 36px; font-size: 16px; cursor: pointer; }
@@ -175,7 +181,7 @@ body.touch #skillbar { display: none; } body.touch #expbar { width: 46vw; }
 #blog[hidden] { display: none; } #blog.idle { opacity: 0; } #blog.open { pointer-events: auto; max-height: 240px; opacity: 1; }
 #blog .bl { text-shadow: 0 1px 0 #2c2340; } .bl.dealt { color: #fff; } .bl.crit { color: #ffe38a; } .bl.weak { color: #ffb347; } .bl.resist { color: #aab8d0; } .bl.kill { color: #ffc94d; }
 .bl.hurt { color: #ff8a80; } .bl.dodge { color: #bfe8ff; } .bl.skill { color: #8fd8ff; } .bl.level { color: #9dffa8; } .bl.item { color: #c8f0a8; } .bl.rare { color: #ffb8f0; } .bl.status { color: #d8c8ff; } .bl.glints { color: #ffd84d; }
-#tlog { position: fixed; left: 10px; bottom: 150px; z-index: 6; width: 38px; height: 28px; border-radius: 14px; border: 2px solid #fff8; background: #2c2340b0; color: #fff; font: 800 11px var(--round); display: none; padding: 0; }
+#tlog { position: fixed; left: calc(110px + var(--sl)); top: calc(20px + var(--st)); bottom: auto; z-index: 6; width: 44px; height: 32px; border-radius: 16px; border: 2px solid #fff8; background: #2c2340b0; color: #fff; font: 800 11px var(--round); display: none; padding: 0; }
 #tlog.off { opacity: 0.5; }
 body.touch #tlog { display: block; } body.touch #blog { left: 8px; bottom: 186px; width: 200px; max-height: 76px; font-size: 10px; }
 body.touch #blog.open { pointer-events: auto; max-height: 160px; }

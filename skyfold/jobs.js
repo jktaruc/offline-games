@@ -75,6 +75,9 @@ window.JOBS = (() => {
       keys: [[0, { ...G0 }], [0.2, { ap: -3.0, az: -0.3, la: -0.8, ln: -0.1, wr: -0.2 }], [0.6, { ap: -3.05 }], [0.8, { ...G0 }]] },
   };
   for (const k in NEW) { NEW[k].id = k; SK[k] = NEW[k]; }
+  // one-word labels for the touch buttons
+  const SHORT = { gale: 'Gale', whirl: 'Whirl', skyfall: 'Skyfall', bash: 'Bash', taunt: 'Taunt', stance: 'Stance', cleave: 'Cleave', ember: 'Ember', frost: 'Frost', mend: 'Mend', galewall: 'Wall', qshot: 'Quick', rain: 'Rain', tumble: 'Tumble', hawk: 'Hawk' };
+  for (const k in SHORT) if (SK[k]) SK[k].short = SHORT[k];
 
   const JOBS = {
     novice: { name: 'Novice', weapon: 'sword', maxJ: 10, skills: ['gale', 'whirl', 'skyfall'], hp: 1, sp: 1, def: 0, aspd: 1 },
