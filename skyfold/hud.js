@@ -6,7 +6,7 @@ window.HUD = (() => {
   fill.style.strokeDasharray = ghost.style.strokeDasharray = CIRC;
   const H = { shown: 0, disp: 100, ghost: 100, ghostHold: 0, fullT: 9, flashT: 0, scale: 0.6, promptKey: '', x: 0, y: 0, cls: '' };
   const v = new THREE.Vector3(), r = new THREE.Vector3();
-  const KB = { jump: 'Space', drop: 'C', sprint: 'Shift' }, PAD = { jump: 'A', drop: 'B', sprint: 'RT' };
+  const KB = { jump: 'Space', drop: 'C', sprint: 'Shift', attack: 'J / Click' }, PAD = { jump: 'A', drop: 'B', sprint: 'RT', attack: 'X' };
 
   function update(dt, P, F, camera, renderPos, device) {
     // value rolls toward the real stamina; a white ghost shows what was just spent
@@ -39,6 +39,7 @@ window.HUD = (() => {
     else if (P.state === 'air' && P.hag >= F.glideMinH && !P.exhausted) list.push(['jump', 'Glide']);
     else if (P.state === 'ground' && P.exhausted) list.push(['', 'Out of breath...']);
     else if (P.dead) list.push(['', 'Fainted...']);
+    if (H.talk && !P.dead && P.state === 'ground') list.push(['attack', H.talk]);   // town.js: someone to talk to
     const key = device + list.map(l => l.join(':')).join('|');
     if (key !== H.promptKey) {
       H.promptKey = key;
@@ -144,7 +145,7 @@ window.HUD = (() => {
   const gic = g => `<span class="ic"><img src="${icon(g.id)}" alt="">${g.r ? `<u class="rf">+${g.r}</u>` : ''}</span>`;
   function bagDraw(C) {
     const LT = LOOT, L = LT.L, I = LT.ITEMS, S = C.S, b = S.b || LT.bonus();
-    let h = `<div class="bhead"><b>✦ ${L.glints} Glints</b><button class="bx" data-do="close" aria-label="Close">✕</button></div>
+    let h = `<div class="bhead"><b>✦ ${L.glints} Glints</b>${window.TOWN ? `<button class="bwarp" data-do="warp" title="Warp to Hearthrock">⌂ Warp home · ${TOWN.WARP_COST} ✦</button>` : ''}<button class="bx" data-do="close" aria-label="Close">✕</button></div>
       <div class="btabs">${['bag', 'gear', 'stats'].map(t => `<button data-tab="${t}" class="${B.tab === t ? 'on' : ''}">${{ bag: 'Bag', gear: 'Gear', stats: 'Stats' }[t]}</button>`).join('')}</div><div class="bbody">`;
     if (B.tab === 'bag') {
       const ids = Object.keys(L.inv).sort((a, b) => 'use card mat'.indexOf(I[a].kind) - 'use card mat'.indexOf(I[b].kind));
@@ -166,7 +167,7 @@ window.HUD = (() => {
         h += `<div class="bdet"><b class="t${it.tier || 0}">${gname(g)}</b> <small>${GEAR.TIERS[it.tier || 0].name} ${GEAR.info(g.id).type || GEAR.KINDNAME[GEAR.info(g.id).slot].toLowerCase()}</small><p>${esc(GEAR.statText(g.id, g.r || 0))}</p><p class="bnote">${esc(it.desc)}</p>
           <p class="bcards">${Array.from({ length: it.slots || 0 }, (_, k) => g.cards[k] ? `<span class="cs on">${esc(I[g.cards[k]].name)}<small>${esc(I[g.cards[k]].desc)}</small></span>` : '<span class="cs">Empty card slot</span>').join('')}</p>
           ${ok ? `<button class="bact" data-eq="${B.gi}">${on ? (on === 'weapon' ? 'Worn' : 'Take off') : 'Put on'}</button>` : '<p class="bnote">Your job cannot use this yet.</p>'}
-          ${inf ? `<button class="bact ref" data-refine="${B.gi}">Refine +${inf.to} · ${inf.cost} ✦${inf.chance < 1 ? ` · ${Math.round(inf.chance * 100)} %` : ''}</button><p class="bnote">${inf.chance < 1 ? 'It can fail and drop a level, but it never breaks.' : 'Always works.'}</p>` : '<p class="bnote">Fully refined (+' + GEAR.MAXR + ').</p>'}</div>`;
+          ${inf ? `<p class="bnote">Refine it at Bram’s smithy in Hearthrock (+${inf.to}: ${inf.cost} ✦ and a material).</p>` : '<p class="bnote">Fully refined (+' + GEAR.MAXR + ').</p>'}</div>`;
       }
       h += `<p class="bnote">All your gear (tap one to look at it):</p><div class="blist">${L.gear.map((g, i) => { const it = I[g.id], on = LT.eqKey(i);
         return `<button class="bgear ${B.gi === i ? 'sel' : ''} ${on ? 'on' : ''}" data-gsel="${i}" title="${gname(g)}">${gic(g)}<span><b class="t${it.tier || 0}">${gname(g)}</b><small>${esc(GEAR.statText(g.id, g.r || 0))}${it.slots ? ` · cards ${g.cards.length}/${it.slots}` : ''}</small></span>${on ? '<i>On</i>' : ''}</button>`; }).join('')}</div>`;
@@ -185,6 +186,7 @@ window.HUD = (() => {
   bagEl.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t || !B.C) return; const C = B.C, d = t.dataset; let ch = false, snd = 'click';
     if (d.do === 'close') { B.changed('close'); return; }
+    if (d.do === 'warp') { const err = TOWN.warpHome(); if (err) { HUD_say(err); B.changed('deny'); } else B.changed('close'); return; }
     if (d.tab) { B.tab = d.tab; B.sel = null; }
     if (d.sel) B.sel = d.sel;
     if (d.use) { ch = C.usePotion(d.use); if (!ch) snd = 'deny'; else snd = 'potion'; }

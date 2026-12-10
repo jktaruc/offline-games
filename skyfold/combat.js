@@ -427,7 +427,7 @@ window.COMBAT = (() => {
         const lostE = Math.min(S.exp, Math.round(needB(S.lv) * 0.1)), lostG = Math.floor(LOOT.L.glints / 2);
         S.exp -= lostE; LOOT.L.glints -= lostG; P.dead = false; S.deadT = -1; derive(false); S.hp = Math.ceil(S.maxHp * 0.5); S.sp = Math.ceil(S.maxSp * 0.5); S.calm = 99; S.weak = WEAK_T;
         S.lost = { exp: lostE, glints: lostG };
-        PL.place(W.SPAWN.x, W.SPAWN.z, W.SPAWN.yaw); P.respawn = -0.5; P.fade = 1;
+        const wk = W.WAKE || W.SPAWN; PL.place(wk.x, wk.z, wk.yaw); P.respawn = -0.5; P.fade = 1;   // wake in Hearthrock (town.js sets W.WAKE)
         for (const m of mobs) if (m.alive) { m.st = 'return'; m.aggro = false; }
         emit('wake', { lost: S.lost });
       }

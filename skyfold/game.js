@@ -85,7 +85,7 @@
   }
   W.build(scene, lite, touchDev ? 0.4 : 1);
   const novice = PL.build(lite); scene.add(novice);
-  FX.init(scene, lite); CB.init(scene, lite); JOBS.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() }); LOOT.init(scene); CB.derive(false); HUD.initCombat(CB);
+  FX.init(scene, lite); CB.init(scene, lite); JOBS.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() }); LOOT.init(scene); TOWN.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() }); CB.derive(false); HUD.initCombat(CB);
   let rt = null, postScene = null, postCam = null, postU = null;
   if (post) {
     rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
@@ -315,6 +315,7 @@
     const inp = IN.read(); IN.consume();
     const inv = opts.invertY ? -1 : 1;
     if (inp.lookX || inp.lookY) CAM.look(-inp.lookX * 2.8 * opts.stick * dt, inp.lookY * 2.0 * opts.stick * dt * inv);
+    TOWN.pre(inp);
     CB.pre(dt, inp);
     PL.step(dt, inp, CAM.yaw);
     for (const e of P.events) handle(e);
@@ -352,7 +353,7 @@
     sun.position.copy(renderPos).add(SUN_OFF); sun.target.position.copy(renderPos);
     fill.position.copy(renderPos).addScaledVector(SUN_OFF, -0.6); fill.target.position.copy(renderPos);
     W.tick(dt); W.push(P.pos.x, P.pos.y, P.pos.z, dt); W.lodGrass(camera.position.x, camera.position.y, camera.position.z); tickPuffs(dt); tickLines(dt); tickLeaves(dt, renderPos); tickTrails();
-    CB.animate(dt, renderT += dt, alpha); JOBS.animate(dt, renderT); LOOT.renderPicks(renderT);
+    CB.animate(dt, renderT += dt, alpha); JOBS.animate(dt, renderT); TOWN.animate(dt, renderT, camera); LOOT.renderPicks(renderT);
     const A = P.act, ska = A && A.sk, lastH = ska ? ska.hits.reduce((a, h) => Math.max(a, h === 'land' ? (A.landed >= 0 ? A.landed : 9) : h), 0) : 0;
     PL.rig.sBase.getWorldPosition(fxb); PL.rig.sTip.getWorldPosition(fxv);
     FX.trail(fxb, fxv, P.state === 'act' && !ska.noTrail && A.t >= ska.wind - 0.03 && A.t <= lastH + 0.07, ska ? ska.col : undefined);
@@ -488,6 +489,7 @@
     if (G.noLoop) return;   // QA drives steps and renders itself
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (started && paused) { IN.read(); IN.consume(); }   // poll the pad so Start can resume
+    if (TOWN.isOpen()) { if (IN.takeBag() | IN.takePause()) TOWN.closeShop(); }   // a shop closes on Esc / bag
     if (JOBS.isOpen()) { IN.takeBag(); IN.takePause(); }   // the job screen handles its own keys
     if (IN.takeBag() && started) { if (bagOpen) closeBag(); else if (!paused) openBag(); }
     if (IN.takePause()) { if (bagOpen) closeBag(); else if (!paused) pause(); else if (started && now - pausedAt > 300) play(); }
@@ -510,7 +512,7 @@
   requestAnimationFrame(frame);
 
   // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name poses a screenshot) ----------
-  window.G = { JOBS, W, PL, P, F, CAM, IN, AU, HUD, CB, FX, LOOT, openBag, closeBag, bagOpen: () => bagOpen, hitStop: () => hitStop, setHitStop: v => { hitStop = v; }, cev, step, render, reset, handle, evCount, lastEv, seen, opts: () => opts, loadOpts, saveOpts, clean, KEY, renderer, scene, camera,
+  window.G = { JOBS, TOWN, W, PL, P, F, CAM, IN, AU, HUD, CB, FX, LOOT, openBag, closeBag, bagOpen: () => bagOpen, hitStop: () => hitStop, setHitStop: v => { hitStop = v; }, cev, step, render, reset, handle, evCount, lastEv, seen, opts: () => opts, loadOpts, saveOpts, clean, KEY, renderer, scene, camera,
     lite, softGL, post, RES, degrade, postOn: () => postOn, shadowsOn: () => sun.castShadow, syncTouch, touchDev, govern, PUFFS, leaves, trails, lines: () => lineMat.opacity, start: () => { started = true; paused = false; ui.title.hidden = true; ui.hud.hidden = false; ui.pause.hidden = true; syncTouch(); }, paused: () => paused, pause, blob };
   const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
   if (shot && shot !== 'title') {

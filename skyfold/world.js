@@ -2,13 +2,15 @@
 // Physics, camera and rendering all read the same data: hAt (terrain), query (sphere contact), groundAt (support below).
 window.WORLD = (() => {
   const { WINDT, PUSH, toon, paint, sway, botw, bake, mat4, grad, brickTex, softTex, cloudTex, outline, push } = STYLE;   // ../shared/stylekit.js
-  const CELL = 1, X0 = -72, Z0 = -72, NX = 233, NZ = 145, NONE = -1000;
+  const CELL = 1, X0 = -100, Z0 = -80, NX = 261, NZ = 153, NONE = -1000;
   const WALK = Math.cos(55 * Math.PI / 180);   // steeper than 55° = wall (climbable)
   const CLOUD_Y = -22, FALL_Y = -26;
   const ISLANDS = [
     { cx: 0, cz: 0, r: 58, wob: [[3, 3.5, 0.3], [5, 2.2, 1.7], [8, 1.2, 0.4], [13, 0.6, 2.0]], depth: 46 },
     { cx: 125, cz: 0, r: 23, wob: [[2, 1.6, 1.1], [5, 1.1, 2.3], [9, 0.5, 0.2]], depth: 26 },
+    { cx: -74, cz: -52, r: 18, wob: [[3, 1.0, 0.7], [5, 0.6, 2.1], [8, 0.3, 1.2]], depth: 30, town: true },   // Hearthrock, the town (town.js), joined to the main island by a rope bridge
   ];
+  const TOWN = ISLANDS[2];
   const TOWER = { x: 35, z: 0, r1: 5, h1: 12, r2: 4, h2: 22 };
   const MESA = { x: -22, z: -20, r: 11, h: 13, w: 4.2 };
   const SPIRE = { x: -30, z: 27, r1: 9, r2: 4.5, h: 11, w: 2.3 };
@@ -37,6 +39,9 @@ window.WORLD = (() => {
       h += SPIRE.h * (face(rs, SPIRE.r1 + wa, SPIRE.w) + face(rs, SPIRE.r2 + wa * 0.5, SPIRE.w));
       const rh = Math.hypot(x - HILL.x, z - HILL.z), g = HILL.h / HILL.r;
       h += rh >= HILL.r ? 0 : rh < 2 ? HILL.h - g * (1 + rh * rh / 4) : HILL.h - g * rh;
+    } else if (I.town) {   // a flat plaza in the middle, a gentle rise toward the back
+      const d = Math.hypot(x - I.cx, z - I.cz);
+      h = 1.6 + 0.9 * sstep((d - 11) / 6) * (0.6 + 0.4 * Math.sin(Math.atan2(z - I.cz, x - I.cx) * 2 + 1));
     } else {
       h = 4 + 1.6 * bump(x - I.cx - 4, z - I.cz, 13) + 0.3 * Math.sin(x * 0.3) * Math.cos(z * 0.25);
     }
@@ -178,6 +183,8 @@ window.WORLD = (() => {
     tc2.copy(ROCK).lerp(ROCK2, band * 0.7);
     tc.lerp(tc2, 1 - sstep((ny - 0.72) / 0.14));
     if (f > 0.93) tc.lerp(EARTH, sstep((f - 0.94) / 0.06) * 0.85);
+    const td = Math.hypot(x - TOWN.cx, z - TOWN.cz);   // Hearthrock's cobbled plaza: warm stone with a darker joint pattern
+    if (td < 11) { const j = Math.abs(Math.sin(x * 2.1 + Math.sin(z * 1.7))) * Math.abs(Math.sin(z * 2.3 + Math.sin(x * 1.3))); tc2.setRGB(0.84, 0.76, 0.64).lerp(col3(0xa89580), j < 0.12 ? 0.8 : 0.1 + 0.1 * Math.sin(x * 0.7 + z)); tc.lerp(tc2, 1 - sstep((td - 9.5) / 1.5)); }
     return tc;
   }
 
@@ -492,6 +499,6 @@ window.WORLD = (() => {
     const r = mesaR(0) + MESA.w + 2.5; return { x: MESA.x + r, z: MESA.z, dx: -1, dz: 0 };
   })();
 
-  return { CELL, NONE, WALK, CLOUD_Y, FALL_Y, ISLANDS, TOWER, MESA, SPIRE, HILL, SPAWN, SUMMITS, mesaEdge, cols, trees, rocks,
+  return { CELL, NONE, WALK, CLOUD_Y, FALL_Y, ISLANDS, TOWN, TOWER, MESA, SPIRE, HILL, SPAWN, SUMMITS, mesaEdge, cols, trees, rocks,
     hAt, sample, query, dist, groundAt, islandF, H, build, tick, push, lodGrass, toon, paint, softTex, outline, WINDT, vis };
 })();

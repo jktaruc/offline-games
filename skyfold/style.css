@@ -251,3 +251,16 @@ body.creating #mute, body.creating #fs { display: none; }
 @media (max-aspect-ratio: 1/1) { #create { place-items: end center; padding: 0 0 max(10px, var(--sb)); } #create .panel { width: min(420px, 94vw); max-height: 60dvh; } }
 @media (max-height: 520px) { #title .panel { max-height: calc(100dvh - 16px); } #slots { grid-template-columns: 1fr 1fr; } }
 #tatk { overflow: hidden; } #tatk .cd { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#2c2340b0 calc(var(--cd, 0) * 1turn), transparent 0); pointer-events: none; }
+/* slice 4: Hearthrock name tags, shop screen, warp button */
+#npctags { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
+#npctags div { position: absolute; left: 0; top: 0; margin: -30px 0 0 -60px; width: 120px; text-align: center; color: #fff; font-weight: 800; font-size: 14px; text-shadow: 0 1px 2px #2c2340, 0 0 6px #2c234088; white-space: nowrap; }
+#npctags small { display: block; font-size: 11px; color: #ffe9b0; font-weight: 700; } #npctags div.near { color: #ffe38a; font-size: 16px; }
+#shop .panel { width: min(600px, 94vw); text-align: left; padding: 18px 20px; }
+.srole { font-size: 13px; opacity: .65; font-weight: 700; } .sgl { margin-left: auto; margin-right: 10px; color: #b07a1a; font-weight: 900; }
+.ssay { background: #fff; border-radius: 14px; padding: 8px 12px; margin: 8px 0; font-size: 15px; box-shadow: inset 0 -2px 0 #e9dcc6; }
+.srow { display: flex; align-items: center; gap: 8px; background: #2c234012; border-radius: 12px; padding: 5px 8px; border-left: 4px solid #c9d2dc; }
+.srow.t1 { border-left-color: #4fb3ff; } .srow.t2 { border-left-color: #ffb02e; }
+.srow img { width: 32px; height: 32px; } .srow span { flex: 1; min-width: 0; } .srow small { display: block; font-size: 12px; opacity: .75; } .srow em { color: #c94f3c; font-style: normal; }
+.srow .bact { margin: 0; white-space: nowrap; } .bact.no { opacity: .45; } .son { font-style: normal; font-size: 11px; color: #4aa3c9; }
+#shop .blist { max-height: 46vh; }
+.bwarp { margin-left: auto; margin-right: 8px; border: 0; border-radius: 12px; padding: 7px 10px; background: #8fe6ff; color: #1f4a5a; font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; }
