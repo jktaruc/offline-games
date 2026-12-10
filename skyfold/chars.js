@@ -156,6 +156,7 @@ window.CHARS = (() => {
       COMBAT.derive(true);
     }
     D.slots[i].prog = COMBAT.progress(); write(); applyLook(look);
+    if (!test && WORLD.WAKE) { const w = WORLD.WAKE; PLAYER.place(w.x, w.z, w.yaw); CAMERA.set(w.yaw, 14 * Math.PI / 180); }   // new characters start in Hearthrock by the Waystone
     api.play();
   }
   function bind(a) {

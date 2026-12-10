@@ -85,8 +85,7 @@
   }
   W.build(scene, lite, touchDev ? 0.4 : 1);
   const novice = PL.build(lite); scene.add(novice);
-  FX.init(scene, lite); CB.init(scene, lite); JOBS.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() }); LOOT.init(scene); TOWN.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() });
-  QUESTS.init(scene, lite, { save: () => saveOpts(), resume: () => { last = performance.now(); acc = 0; if (!touchOn()) IN.lock(canvas); syncTouch(); } }); CB.derive(false); HUD.initCombat(CB);
+  FX.init(scene, lite); CB.init(scene, lite); JOBS.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() }); LOOT.init(scene); TOWN.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() }); CB.derive(false); HUD.initCombat(CB);
   let rt = null, postScene = null, postCam = null, postU = null;
   if (post) {
     rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
@@ -267,7 +266,8 @@
         FX.flash(e.x, e.y, e.z, e.crit || e.mod === 'weak' ? 2.6 : 1.8, e.mod === 'weak' ? ORANGE : e.mod === 'resist' ? STEEL : e.crit ? X.gold : X.white);
         FX.burst(e.x, e.y, e.z, e.mod === 'resist' ? 6 : e.crit || e.mod === 'weak' ? 22 : 14, { dir: fxv, sp: 9, sp0: 3, size: 0.13, life: 0.3, col: e.mod === 'weak' ? ORANGE : e.mod === 'resist' ? STEEL : e.crit ? X.gold : X.spark });
         FX.burst(e.x, e.y, e.z, 8, { add: false, sp: 3, size: 0.16, life: 0.7, grav: 9, up: 2, col: X.moss });
-        HUD.num(e.x, e.y + 0.9, e.z, e.mod === 'weak' ? `${e.dmg} Weak!` : e.mod === 'resist' ? `${e.dmg} Resist` : String(e.dmg), e.mod || (e.crit ? 'crit' : ''));
+        if (e.crit) { FX.burst(e.x, e.y + 0.3, e.z, 18, { sp: 7, size: 0.18, life: 0.4, col: new THREE.Color(0xffe23a) }); FX.wave(e.x, e.y, e.z, 1.4, 0xffe23a, 0.25); }
+        HUD.num(e.x, e.y + 0.9, e.z, e.crit && !e.mod ? `${e.dmg}!` : e.mod === 'weak' ? `${e.dmg} Weak!` : e.mod === 'resist' ? `${e.dmg} Resist` : String(e.dmg), e.mod || (e.crit ? 'crit' : ''));
         AU.play('hit', { crit: e.crit }); break;
       }
       case 'kill':
@@ -283,6 +283,8 @@
         HUD.num(e.x, e.y + 0.6, e.z, `-${e.dmg}`, 'ouch'); HUD.hurt(e.type === 'fallHurt' ? 0.7 : 1); AU.play('hurt'); CAM.kick(e.type === 'hurt' ? 0.16 : 0.1, 1.5);
         if (e.type === 'hurt') { hitStop = Math.max(hitStop, 0.07); FX.burst(e.x, e.y, e.z, 12, { sp: 5, size: 0.14, life: 0.3, col: X.red }); }
         break;
+      case 'miss': HUD.num(e.x, e.y + 0.9, e.z, 'Miss', 'missd'); AU.play('miss'); FX.burst(e.x, e.y + 0.2, e.z, 10, { add: false, sp: 2, size: 0.2, life: 0.5, up: 1, grav: 1, col: new THREE.Color(0xb8b4c4) }); break;
+      case 'mobMiss': HUD.num(P.pos.x, P.pos.y + 1.8, P.pos.z, 'Miss', 'miss'); AU.play('miss'); break;
       case 'dodged': HUD.num(P.pos.x, P.pos.y + 1.8, P.pos.z, 'Miss', 'miss'); AU.play('miss'); break;
       case 'faint': HUD.say('You fainted...'); AU.play('faint'); break;
       case 'wake': { const l = e.lost || { exp: 0, glints: 0 }; HUD.popup('Back on your feet', `Lost ${l.exp} EXP and ${l.glints} Glints · Weakened for a moment`); AU.play('wake'); saveOpts(); break; }
@@ -300,6 +302,7 @@
       case 'lock': AU.play('lock'); break;
       case 'auto': HUD.say(e.on ? 'Auto attack on' : 'Auto attack off'); AU.play(e.on ? 'lock' : 'unlock'); break;
       case 'unlock': AU.play('unlock'); break;
+      case 'safeZone': HUD.say('Safe zone: no fighting in town'); AU.play('deny'); break;
       case 'noLock': HUD.say('No monster nearby'); AU.play('deny'); break;
     }
   }
@@ -322,9 +325,8 @@
     for (const e of P.events) handle(e);
     P.events.length = 0;
     CB.step(dt);
-    for (const e of CB.events) { cev(e); QUESTS.ev(e); }
+    for (const e of CB.events) cev(e);
     CB.events.length = 0;
-    QUESTS.tick(dt);
     // pickups fly to you; Glints go to the purse, items to the bag
     let got = false;
     for (const p of LOOT.stepPicks(dt, P.pos.x, P.pos.y, P.pos.z, !P.dead)) {
@@ -342,7 +344,7 @@
   function render(dt, alpha = 1, snap = false) {
     renderPos.copy(P.prev).lerp(P.pos, alpha);
     PL.animate(dt, renderPos);
-    if (!QUESTS.cam(dt, camera)) CAM.update(dt, P, renderPos, snap);   // cut-scenes drive the camera themselves
+    CAM.update(dt, P, renderPos, snap);
     const g = W.groundAt(renderPos.x, renderPos.z, renderPos.y + 0.2), hh = renderPos.y - g.y;
     blob.visible = g.y > W.NONE && hh < 30;
     if (blob.visible) {   // the contact shadow lies on the slope and softens with height
@@ -355,7 +357,7 @@
     sun.position.copy(renderPos).add(SUN_OFF); sun.target.position.copy(renderPos);
     fill.position.copy(renderPos).addScaledVector(SUN_OFF, -0.6); fill.target.position.copy(renderPos);
     W.tick(dt); W.push(P.pos.x, P.pos.y, P.pos.z, dt); W.lodGrass(camera.position.x, camera.position.y, camera.position.z); tickPuffs(dt); tickLines(dt); tickLeaves(dt, renderPos); tickTrails();
-    CB.animate(dt, renderT += dt, alpha); JOBS.animate(dt, renderT); TOWN.animate(dt, renderT, camera); QUESTS.animate(dt, renderT); LOOT.renderPicks(renderT);
+    CB.animate(dt, renderT += dt, alpha); JOBS.animate(dt, renderT); TOWN.animate(dt, renderT, camera); LOOT.renderPicks(renderT);
     const A = P.act, ska = A && A.sk, lastH = ska ? ska.hits.reduce((a, h) => Math.max(a, h === 'land' ? (A.landed >= 0 ? A.landed : 9) : h), 0) : 0;
     PL.rig.sBase.getWorldPosition(fxb); PL.rig.sTip.getWorldPosition(fxv);
     FX.trail(fxb, fxv, P.state === 'act' && !ska.noTrail && A.t >= ska.wind - 0.03 && A.t <= lastH + 0.07, ska ? ska.col : undefined);
@@ -389,7 +391,7 @@
   function play() {
     AU.init(); AU.setMuted(opts.mute); AU.play('click');
     ui.title.hidden = true; ui.pause.hidden = true; ui.hud.hidden = false;
-    if (!started) { started = true; CAM.set(P.yaw, 14 * Math.PI / 180); QUESTS.begin(); }
+    if (!started) { started = true; CAM.set(P.yaw, 14 * Math.PI / 180); }
     paused = false; last = performance.now(); acc = 0;
     if (!touchOn()) IN.lock(canvas); else goFull();
     syncTouch();
@@ -491,13 +493,11 @@
     if (G.noLoop) return;   // QA drives steps and renders itself
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (started && paused) { IN.read(); IN.consume(); }   // poll the pad so Start can resume
-    const cine = started && !paused && QUESTS.busy();   // a cut-scene or talk box: the world holds, Attack / Jump / click advance, Esc skips
-    if (cine) { const sk = IN.takePause(); IN.takeBag(); QUESTS.input(dt, IN.read(), sk); IN.consume(); }
     if (TOWN.isOpen()) { if (IN.takeBag() | IN.takePause()) TOWN.closeShop(); }   // a shop closes on Esc / bag
     if (JOBS.isOpen()) { IN.takeBag(); IN.takePause(); }   // the job screen handles its own keys
     if (IN.takeBag() && started) { if (bagOpen) closeBag(); else if (!paused) openBag(); }
     if (IN.takePause()) { if (bagOpen) closeBag(); else if (!paused) pause(); else if (started && now - pausedAt > 300) play(); }
-    if (started && !paused && !cine) {
+    if (started && !paused) {
       const [mx, my, wh] = IN.mouse();
       if (mx || my) CAM.look(-mx * 0.0025 * opts.sens, my * 0.0025 * opts.sens * (opts.invertY ? -1 : 1));
       if (wh) CAM.zoom(wh);
@@ -516,7 +516,7 @@
   requestAnimationFrame(frame);
 
   // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name poses a screenshot) ----------
-  window.G = { JOBS, TOWN, QUESTS, W, PL, P, F, CAM, IN, AU, HUD, CB, FX, LOOT, openBag, closeBag, bagOpen: () => bagOpen, hitStop: () => hitStop, setHitStop: v => { hitStop = v; }, cev, step, render, reset, handle, evCount, lastEv, seen, opts: () => opts, loadOpts, saveOpts, clean, KEY, renderer, scene, camera,
+  window.G = { JOBS, TOWN, W, PL, P, F, CAM, IN, AU, HUD, CB, FX, LOOT, openBag, closeBag, bagOpen: () => bagOpen, hitStop: () => hitStop, setHitStop: v => { hitStop = v; }, cev, step, render, reset, handle, evCount, lastEv, seen, opts: () => opts, loadOpts, saveOpts, clean, KEY, renderer, scene, camera,
     lite, softGL, post, RES, degrade, postOn: () => postOn, shadowsOn: () => sun.castShadow, syncTouch, touchDev, govern, PUFFS, leaves, trails, lines: () => lineMat.opacity, start: () => { started = true; paused = false; ui.title.hidden = true; ui.hud.hidden = false; ui.pause.hidden = true; syncTouch(); }, paused: () => paused, pause, blob };
   const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
   if (shot && shot !== 'title') {

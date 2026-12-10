@@ -28,14 +28,15 @@ window.COMBAT = (() => {
   };
   const COMBO = ['slash1', 'slash2', 'slash3'], BAR = ['gale', 'whirl', 'skyfall'];
   // basic attack pace (John: one attack per 2 s to start, faster with Swift, job and gear, never quicker than 0.6 s); hits land harder to match
-  const ATK_BASE = 2, ATK_MIN = 0.6, MOB_ATK = 0.85;   // monsters hit 15 % softer: they get interrupted less often now
+  const ATK_BASE = 2, ATK_MIN = 0.6, MOB_ATK = 0.7;   // monsters hit 15 % softer: they get interrupted less often now
   const atkInterval = speed => Math.max(ATK_MIN, ATK_BASE / Math.max(0.1, speed));
   for (const k in SKILLS) SKILLS[k].id = k;
   SKILLS.slash1.type = SKILLS.slash2.type = SKILLS.slash3.type = 'slash'; SKILLS.gale.type = SKILLS.whirl.type = 'wind'; SKILLS.skyfall.type = 'impact';   // damage types: monsters resist or are weak to them (T.res)
 
   // ---------- stats, EXP and levels ----------
   const maxJ = () => JOBS.maxJ();   // 10 for the Novice, 40 after the job change (jobs.js)
-  const needB = L => Math.round(20 + 8 * L ** 1.5), needJ = J => Math.round(15 + 6 * J ** 1.5);
+  const EXP_CURVE = 2;   // balance pass 2026-12-10: x2 so level 10 takes ~45-60 min
+  const needB = L => Math.round((20 + 8 * L ** 1.5) * EXP_CURVE), needJ = J => Math.round(15 + 6 * J ** 1.5);
   const S = { atkCd: 0, atkInt: ATK_BASE, lv: 1, exp: 0, jlv: 1, jexp: 0, hp: 100, sp: 30, maxHp: 100, maxSp: 30, atk: 10, def: 0, b: null, weak: 0, sit: false, cd: {}, auto: false, combo: 0, chainT: 0, buf: null, lock: null, calm: 99, deadT: -1, kills: 0, faints: 0, off: false };
   function derive(full) {
     const b = S.b = LOOT.bonus();   // gear, cards and stat points
@@ -54,7 +55,7 @@ window.COMBAT = (() => {
     if (up) { derive(true); emit('levelUp', { lv: S.lv }); }
     if (jup) emit('jobUp', { jlv: S.jlv, skills: JOBS.newSkills(S.jlv - jup, S.jlv) });
   }
-  const progress = () => ({ lv: S.lv, exp: S.exp, jlv: S.jlv, jexp: S.jexp, job: S.job, trialWon: S.trialWon, loot: LOOT.save(), quests: window.QUESTS ? QUESTS.save() : undefined });
+  const progress = () => ({ lv: S.lv, exp: S.exp, jlv: S.jlv, jexp: S.jexp, job: S.job, trialWon: S.trialWon, loot: LOOT.save() });
   const int = (v, lo, hi, d) => Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : d;
   function restore(o) {
     o = o && typeof o === 'object' ? o : {};
@@ -62,7 +63,7 @@ window.COMBAT = (() => {
     JOBS.restore(o); S.lv = int(o.lv, 1, 99, 1); S.jlv = int(o.jlv, 1, maxJ(), 1);
     S.exp = typeof o.exp === 'number' && isFinite(o.exp) ? Math.max(0, Math.min(needB(S.lv) - 1, Math.floor(o.exp))) : 0;
     S.jexp = typeof o.jexp === 'number' && isFinite(o.jexp) ? Math.max(0, Math.min(needJ(S.jlv) - 1, Math.floor(o.jexp))) : 0;
-    LOOT.load(o.loot, S.lv); if (window.QUESTS) QUESTS.load(o.quests); derive(true); return progress();
+    LOOT.load(o.loot, S.lv); derive(true); return progress();
   }
 
   // ---------- events for game.js ----------
@@ -143,7 +144,7 @@ window.COMBAT = (() => {
   // flat, open, grassy spots away from the start, the tower and other monsters
   function spawnPoints() {
     let seed = 99; const r = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    const pts = [], want = [[0, 0, 52, 8], [125, 0, 18, 2]];
+    const pts = [], want = [[0, 0, 52, 8], [125, 0, 18, 2], [-12, -10, 22, 3]];   // the last: a few more easy Mossbuns on the town side
     for (const [cx, cz, R, n] of want) {
       let got = 0;
       for (let k = 0; k < 3000 && got < n; k++) {
@@ -161,14 +162,39 @@ window.COMBAT = (() => {
     const g = W.groundAt(x, z);
     Object.assign(m, { x, z, y: g.y, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, yaw: Math.random() * 6.28, st: 'idle', t: rnd(0.5, 2), hp: m.T.hp, maxHp: m.T.hp, alive: true, flash: 0, cd: 0,
       hitDone: false, aggro: false, hop: Math.random() * 6, wx: x, wz: z, squash: 1, sqv: 0, shown: 0, dmgT: 0, armor: false, air: false, bm: 1, var: '', fed: false, twin: false, pulsed: false, rcd: 0 });
-    m.root.visible = true; m.root.scale.setScalar(1);
+    m.root.visible = true; m.root.scale.setScalar(m.T.big || 1);
     if (m.T.reset) m.T.reset(m);
   }
   function init(sc, isLite) {
     scene = sc; lite = isLite;
-    const TYPES = ['mossbun', 'mossbun', 'puffcap', 'mossbun', 'puffcap', 'mossbun', 'mossbun', 'puffcap', 'pebblit', 'pebblit'];   // mobs[0] is always a Mossbun
+    const TYPES = ['mossbun', 'mossbun', 'puffcap', 'mossbun', 'puffcap', 'mossbun', 'mossbun', 'puffcap', 'pebblit', 'pebblit', 'mossbun', 'mossbun', 'mossbun'];   // mobs[0] is always a Mossbun
     spawnPoints().forEach((p, i) => { const m = buildMob(i, MOBS[TYPES[i] || 'mossbun']); m.home = p; resetMob(m, p.x, p.z); mobs.push(m); });
     MONSTERS.init({ scene, lite, mobs, MOBS, S, emit, faceTo, moveMob, steer, wantsFight: m => wantsFight(m), hitPlayer, reset: resetMob });   // species 2-6 (monsters.js)
+    for (const m of mobs) { const L = zoneLevel(m); if (L > m.T.lv) { m.T = levelled(m.T, L); resetMob(m, m.home.x, m.home.z); } }
+  }
+
+  // ---------- monster level by distance from Hearthrock (John, 2026-12-10): near town 3-8, far zones up to 25 ----------
+  // level = 3 + (distance from town - start) * perM, never below the species' own level; bosses and mini-bosses keep theirs
+  const ZONE = { start: 70, perM: 0.15, max: 25 };
+  const GROW = { hp: 1.1, atk: 1.08, def: 1, exp: 1.12, glints: 1.1, gearDrop: 0.06 };   // per level above the species' base
+  const LVNAME = [[14, 'Ancient '], [9, 'Elder '], [4, 'Wild ']];
+  const LVT = {};
+  function zoneLevel(m) {
+    if (!m.home || m.T.rank || !W.TOWN) return m.T.lv;
+    const d = Math.hypot(m.home.x - W.TOWN.cx, m.home.z - W.TOWN.cz);
+    return Math.min(ZONE.max, Math.max(m.T.lv, Math.round(3 + Math.max(0, d - ZONE.start) * ZONE.perM)));
+  }
+  function levelled(T, L) {
+    const key = T.id + '@' + L; if (LVT[key]) return LVT[key];
+    const d = L - T.lv, g = (k, v) => v * GROW[k] ** d, T2 = Object.create(T), pre = (LVNAME.find(([n]) => d >= n) || [0, ''])[1];
+    const drops = (T.drops || []).map(([id, c]) => [id, LOOT.ITEMS[id] && LOOT.ITEMS[id].kind === 'gear' ? c * (1 + GROW.gearDrop * d) : c]);
+    // better gear by zone: a Fine piece from level 10, a Rare one from level 18 (picked per species, so each zone has its own)
+    const pick = tier => { const ids = Object.keys(LOOT.ITEMS).filter(i => LOOT.ITEMS[i].kind === 'gear' && (LOOT.ITEMS[i].tier || 0) === tier).sort(); let h = 0; for (const ch of T.id) h = (h * 31 + ch.charCodeAt(0)) | 0; return ids.length ? ids[Math.abs(h + L) % ids.length] : null; };
+    if (L >= 10) { const f = pick(1); if (f) drops.push([f, 0.012]); }
+    if (L >= 18) { const r = pick(2); if (r) drops.push([r, 0.005]); }
+    Object.assign(T2, { lv: L, base: T, name: pre + T.name, hp: Math.round(g('hp', T.hp)), atk: Math.round(g('atk', T.atk)), def: Math.round((T.def || 0) + GROW.def * d),
+      exp: Math.round(g('exp', T.exp)), jexp: Math.round(g('exp', T.jexp)), glints: T.glints.map(v => Math.round(g('glints', v))), drops, big: 1 + Math.min(0.35, d * 0.025) });
+    return (LVT[key] = T2);
   }
 
   // an extra monster (the job trial's waves): reuses a dead one of the same type from pool, never respawns on its own
@@ -219,7 +245,7 @@ window.COMBAT = (() => {
   function provoke(m) {
     const wake = o => { if (o.aggro || !o.alive) return; o.aggro = true; if (o.st === 'idle' || o.st === 'wander' || o.st === 'return') { o.st = 'notice'; o.t = 0.35 + Math.random() * 0.2; emit('mobNotice', { m: o }); } };
     wake(m);
-    if (m.pack && m.T.packAggro) for (const o of mobs) if (o !== m && o.pack === m.pack && o.T === m.T && Math.hypot(o.x - m.x, o.z - m.z) < 18) wake(o);
+    if (m.pack && m.T.packAggro) for (const o of mobs) if (o !== m && o.pack === m.pack && o.T.id === m.T.id && Math.hypot(o.x - m.x, o.z - m.z) < 18) wake(o);
   }
   function steer(m, yaw, speed, dt) {
     if (m.T.fly || speed <= 0) return moveMob(m, Math.sin(yaw) * speed * dt, Math.cos(yaw) * speed * dt);
@@ -308,7 +334,8 @@ window.COMBAT = (() => {
   }
   function hitPlayer(m, mul = 1, kb = 6) {
     if (P.dead || S.off) return;
-    if (P.inv) { emit('dodged', { m }); return; }
+    if (P.inv) { emit('dodged', { m }); return; }   // a dodge roll avoids everything
+    if (!S.sureHit && Math.random() < (S.b || LOOT.bonus()).dodge) { emit('mobMiss', { m }); return; }   // Swift and gear: monsters sometimes miss
     const dmg = Math.max(1, Math.round(m.T.atk * MOB_ATK * mul * rnd(0.9, 1.1) * 50 / (50 + S.def) * JOBS.hurtMul(m)));   // Iron Stance, taunted monsters
     S.hp = Math.max(0, S.hp - dmg); S.calm = 0; standUp();
     const dx = P.pos.x - m.x, dz = P.pos.z - m.z, l = Math.hypot(dx, dz) || 1;
@@ -374,11 +401,18 @@ window.COMBAT = (() => {
       emit('strike', { sk, n, hi, x: P.pos.x + fx * 1.2, y: P.pos.y + 0.9, z: P.pos.z + fz * 1.2 });
     });
   }
+  // hit chance: your Hit against the monster's evasion; spells, areas, walls and landing smashes always hit
+  const EVA = 0.05, sure = sk => !!sk.sure || sk.type === 'magic' || sk.fire === 'area' || sk.fire === 'wall' || (sk.hits || []).includes('land');
+  const hitChance = (m, b = S.b || LOOT.bonus()) => Math.max(0.4, Math.min(1, b.hit - ((m && m.T.eva !== undefined) ? m.T.eva : EVA)));
   function damageMob(m, sk, nx, nz) {
-    const b = S.b || LOOT.bonus(), crit = Math.random() < b.crit;
+    const b = S.b || LOOT.bonus();
+    if (!S.sureHit && !sure(sk) && Math.random() >= hitChance(m, b)) {   // a miss: no damage, but it still wakes the monster
+      if (!m.aggro) provoke(m); emit('miss', { m, sk, x: m.x, y: m.y + 0.6, z: m.z }); return;
+    }
+    const crit = Math.random() < b.crit;
     const magic = sk.type === 'magic', mul = b.dmgMul * (sk.sp || magic ? b.skillMul : 1) * (S.weak > 0 ? 0.75 : 1) * 50 / (50 + m.T.def * (magic ? 0.5 : 1)) * JOBS.takeMul(m);   // magic halves defense and skips flat armor; Hawk Mark   // stats, gear and the Weakened debuff; monster defense
     const f = ((m.T.res && m.T.res[sk.type]) || 1) * (m.T.takeMul ? m.T.takeMul(m, nx, nz) : 1), mod = f >= 1.25 ? 'weak' : f <= 0.7 ? 'resist' : '';   // damage type resistance / weak spots
-    const dmg = Math.max(1, Math.round(S.atk * sk.dmg * mul * f * rnd(0.9, 1.1) * (crit ? 1.5 : 1)) - (magic ? 0 : m.T.flat || 0));   // flat armor comes off last
+    const dmg = Math.max(1, Math.round(S.atk * sk.dmg * mul * f * rnd(0.9, 1.1) * (crit ? b.critDmg : 1)) - (magic ? 0 : m.T.flat || 0));   // flat armor comes off last
     m.hp -= dmg; m.flash = 1; m.dmgT = 4; m.squash = 0.7; m.sqv = 0;
     const kb = sk.kb * (m.armor ? 0.25 : 1); m.kx = nx * kb; m.kz = nz * kb;
     if (!m.aggro) provoke(m);
@@ -437,6 +471,14 @@ window.COMBAT = (() => {
   function pre(dt, inp) {
     if (inp.pot) usePotion(inp.pot === 1 ? 'red' : 'blue');
     if (inp.swap) JOBS.swap();
+    // the safe zone (town.js): no attacks, skills or auto attack; potions, bag, sit and dodge still work
+    if (window.TOWN && TOWN.safe()) {
+      if (inp.attack || inp.skill || inp.auto) { S.safeT = S.safeT || 0; if (performance.now() - S.safeT > 1500) { S.safeT = performance.now(); emit('safeZone'); } }
+      inp.attack = false; inp.skill = 0; inp.auto = false; inp.lock = false;
+      if (S.auto) { S.auto = false; emit('auto', { on: false }); }
+      if (S.lock) { S.lock = null; emit('unlock'); }
+      if (S.buf && S.buf.kind !== 'dodge') S.buf = null;
+    }
     if (inp.sit) trySit();
     else if (S.sit && (Math.hypot(inp.ax, inp.ay) > 0.1 || inp.jump || inp.attack || inp.skill || inp.drop || inp.auto || P.state !== 'ground')) standUp();
     if (S.sit) { inp.ax = inp.ay = 0; inp.sprint = false; }
@@ -538,5 +580,5 @@ window.COMBAT = (() => {
     }
   }
 
-  return { ATK_BASE, ATK_MIN, atkInterval, SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, faceTo, moveMob, steer, wantsFight, provoke, aggroOf, WEAK_T, REGEN, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
+  return { ATK_BASE, ATK_MIN, atkInterval, hitPlayer, SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, zoneLevel, levelled, ZONE, GROW, hitChance, EVA, faceTo, moveMob, steer, wantsFight, provoke, aggroOf, WEAK_T, REGEN, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
 })();

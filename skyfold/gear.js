@@ -8,8 +8,8 @@ window.GEAR = (() => {
   const KINDNAME = { weapon: 'Weapon', off: 'Off-hand', head: 'Head', armor: 'Armor', cape: 'Cape', boots: 'Boots', acc: 'Accessory' };
   const GLYPH = { sword: '/', staff: '!', bow: ')', shield: 'O', quiver: 'Q', orb: 'o', head: '^', armor: 'T', cape: 'V', boots: 'b', acc: '*' };
   // stat keys: atk def hp luck (flat) | regen spRegen (per s) | spPct crit aspd (fractions)
-  const STATNAME = { atk: 'Attack', def: 'Defense', hp: 'Max HP', luck: 'Luck', regen: 'HP regen/s', spRegen: 'SP regen/s', spPct: 'Max SP', crit: 'Critical', aspd: 'Attack speed' };
-  const PCT = { spPct: 1, crit: 1, aspd: 1 };
+  const STATNAME = { atk: 'Attack', def: 'Defense', hp: 'Max HP', luck: 'Luck', regen: 'HP regen/s', spRegen: 'SP regen/s', spPct: 'Max SP', crit: 'Critical', aspd: 'Attack speed', hit: 'Hit', critDmg: 'Crit damage', dodge: 'Dodge' };
+  const PCT = { spPct: 1, crit: 1, aspd: 1, hit: 1, critDmg: 1, dodge: 1 };
   const KEYS = Object.keys(STATNAME);
 
   // id, name, slot, type (weaponType / off type / ''), tier, stats, card slots, model look {c: main colour, c2: trim colour, ...}, one line of flavour
@@ -17,17 +17,16 @@ window.GEAR = (() => {
     ['sword', 'Training Sword', 'weapon', 'sword', 0, { atk: 0 }, 1, { c: 0xdfe8f2, c2: 0xf2c14e, len: 1, wid: 1 }, 'A Novice’s first blade.'],
     ['mossblade', 'Mossy Blade', 'weapon', 'sword', 0, { atk: 8 }, 1, { c: 0xa6e07a, c2: 0x6aa84f, len: 1.05, wid: 1 }, 'Green and a little fuzzy.'],
     ['cleaver', 'Pebble Cleaver', 'weapon', 'sword', 1, { atk: 16, aspd: -0.04 }, 2, { c: 0xcdb9a2, c2: 0x7a6a5a, len: 0.95, wid: 1.9 }, 'Wide and heavy.'],
-    ['thornblade', 'Thorn Blade', 'weapon', 'sword', 2, { atk: 26, crit: 0.03 }, 2, { c: 0xd9b27a, c2: 0x8d6b4a, len: 1.25, wid: 1.2, glow: 0xffd07a }, 'Grown, not forged.'],
+    ['thornblade', 'Thorn Blade', 'weapon', 'sword', 2, { atk: 26, crit: 0.03, critDmg: 0.2 }, 2, { c: 0xd9b27a, c2: 0x8d6b4a, len: 1.25, wid: 1.2, glow: 0xffd07a }, 'Grown, not forged.'],
     ['twigstaff', 'Twig Staff', 'weapon', 'staff', 0, { atk: 5, spPct: 0.1 }, 1, { c: 0x8a5a3c, c2: 0x7fd05f }, 'A knotted branch with a bud.'],
     ['sapstaff', 'Sap Staff', 'weapon', 'staff', 1, { atk: 11, spPct: 0.2, spRegen: 1 }, 2, { c: 0x6f4b6a, c2: 0xd6b8ff }, 'A bead of sap glows in the top.'],
     ['gustrod', 'Gust Rod', 'weapon', 'staff', 2, { atk: 18, spPct: 0.35, spRegen: 2 }, 2, { c: 0xe9f1f7, c2: 0x6fd2ff, glow: 0x9fe6ff }, 'The air curls around it.'],
     ['reedbow', 'Reed Bow', 'weapon', 'bow', 0, { atk: 7, crit: 0.02 }, 1, { c: 0xb9a15c, c2: 0xf6efe0 }, 'Bendy and quick to make.'],
-    ['featherbow', 'Feather Bow', 'weapon', 'bow', 1, { atk: 14, crit: 0.05 }, 2, { c: 0xf6efe0, c2: 0x6fb8f0 }, 'Light as a Gustwing.'],
-    ['galebow', 'Gale Bow', 'weapon', 'bow', 2, { atk: 22, crit: 0.09, aspd: 0.05 }, 2, { c: 0x7ad0e8, c2: 0xffffff, glow: 0x9fe6ff }, 'Arrows ride the wind.'],
+    ['featherbow', 'Feather Bow', 'weapon', 'bow', 1, { atk: 14, crit: 0.05, hit: 0.05 }, 2, { c: 0xf6efe0, c2: 0x6fb8f0 }, 'Light as a Gustwing.'],
+    ['galebow', 'Gale Bow', 'weapon', 'bow', 2, { atk: 22, crit: 0.09, aspd: 0.05, hit: 0.08 }, 2, { c: 0x7ad0e8, c2: 0xffffff, glow: 0x9fe6ff }, 'Arrows ride the wind.'],
     ['guard', 'Shell Guard', 'off', 'shield', 0, { def: 8 }, 1, { c: 0x9a8a7a, c2: 0xf2c14e, size: 1 }, 'Defense +8. Shows on your arm.'],
-    ['wrenshield', 'Wren’s Old Shield', 'off', 'shield', 1, { def: 14, hp: 25 }, 1, { c: 0xb9b1c9, c2: 0xf2c14e, size: 1.1 }, 'Dented, sturdy, with a small wren painted on it. A quest reward.'],
     ['cragshield', 'Crag Shield', 'off', 'shield', 2, { def: 18, hp: 30 }, 2, { c: 0x8f89a3, c2: 0xd9d4ea, size: 1.25 }, 'A slab off a Cragback.'],
-    ['leafquiver', 'Leaf Quiver', 'off', 'quiver', 0, { atk: 2, crit: 0.02 }, 1, { c: 0x4fae6a, c2: 0xf6efe0 }, 'Stitched from big leaves.'],
+    ['leafquiver', 'Leaf Quiver', 'off', 'quiver', 0, { atk: 2, crit: 0.02, hit: 0.03 }, 1, { c: 0x4fae6a, c2: 0xf6efe0 }, 'Stitched from big leaves.'],
     ['galequiver', 'Gale Quiver', 'off', 'quiver', 2, { crit: 0.06, aspd: 0.06 }, 2, { c: 0x5ab6e8, c2: 0xffffff }, 'Arrows slip out on their own.'],
     ['dewdrop', 'Dewdrop Orb', 'off', 'orb', 0, { spPct: 0.1, spRegen: 0.5 }, 1, { c: 0x8fd8ff }, 'A bead of morning dew.'],
     ['sunorb', 'Sun Orb', 'off', 'orb', 2, { atk: 4, spPct: 0.3, spRegen: 2 }, 2, { c: 0xffd45a, c2: 0xff8a3c }, 'Warm to hold.'],
@@ -44,7 +43,7 @@ window.GEAR = (() => {
     ['dashboots', 'Dash Boots', 'boots', '', 1, { def: 3, aspd: 0.03 }, 1, { c: 0x2fb3a4, c2: 0xf6e7c1 }, 'Fast on the feet.'],
     ['cloudboots', 'Cloud Boots', 'boots', '', 2, { def: 4, aspd: 0.05, spRegen: 1 }, 2, { c: 0xf4f7fb, c2: 0x9fe0ff }, 'Tiny wings at the heel.'],
     ['charm', 'Petal Charm', 'acc', '', 0, { hp: 20, luck: 2 }, 1, { c: 0xff9ac4 }, 'A flower for your hair.'],
-    ['fangring', 'Fang Pendant', 'acc', '', 1, { atk: 4, crit: 0.04 }, 1, { c: 0xfff0c8 }, 'A Scampit fang on a cord.'],
+    ['fangring', 'Fang Pendant', 'acc', '', 1, { atk: 4, crit: 0.04, critDmg: 0.15 }, 1, { c: 0xfff0c8 }, 'A Scampit fang on a cord.'],
     ['thornpendant', 'Thorn Pendant', 'acc', '', 2, { atk: 8, hp: 40, crit: 0.03 }, 2, { c: 0xe8b84a, c2: 0xc9a56a }, 'A warm heart of thorns.'],
   ];
   const DEF = {};

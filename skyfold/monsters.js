@@ -21,10 +21,10 @@ window.MONSTERS = (() => {
     thornheart: { name: 'Thorn Heart', kind: 'mat', col: '#c9a56a', glyph: 'h', value: 80, desc: 'The warm core of a Grumblethorn.' },
     bark: { name: 'Ancient Bark', kind: 'mat', col: '#8d6b4a', glyph: 'b', value: 30, desc: 'Very old bark with thorns in it.' },
     c_spitbud: { name: 'Spitbud Card', kind: 'card', col: '#8f6bd8', glyph: 'C', regen: 1, spRegen: 1, desc: 'Slot into gear: HP regen +1/s, SP regen +1/s.' },
-    c_scampit: { name: 'Scampit Card', kind: 'card', col: '#4fc3b5', glyph: 'C', spRegen: 2, aspd: 0.03, desc: 'SP regen +2/s, attack speed +3 %.' },
+    c_scampit: { name: 'Scampit Card', kind: 'card', col: '#4fc3b5', glyph: 'C', spRegen: 2, aspd: 0.03, dodge: 0.04, desc: 'SP regen +2/s, attack speed +3 %, dodge +4 %.' },
     c_cragback: { name: 'Cragback Card', kind: 'card', col: '#7b7490', glyph: 'C', def: 14, desc: 'Slot into gear: Defense +14.' },
-    c_gustwing: { name: 'Gustwing Card', kind: 'card', col: '#6fb8f0', glyph: 'C', spPct: 0.2, desc: 'Slot into gear: Max SP +20 %.' },
-    c_grumblethorn: { name: 'Grumblethorn Card', kind: 'card', col: '#c9a56a', glyph: 'C', atk: 14, crit: 0.05, desc: 'Attack +14, critical +5 %.' },
+    c_gustwing: { name: 'Gustwing Card', kind: 'card', col: '#6fb8f0', glyph: 'C', spPct: 0.2, hit: 0.06, desc: 'Slot into gear: Max SP +20 %, hit +6 %.' },
+    c_grumblethorn: { name: 'Grumblethorn Card', kind: 'card', col: '#c9a56a', glyph: 'C', atk: 14, crit: 0.05, critDmg: 0.2, desc: 'Attack +14, critical +5 %, crit damage +20 %.' },
   };
   for (const k in NI) { NI[k].id = k; LOOT.ITEMS[k] = NI[k]; }
   let C, scene, lite;
@@ -245,7 +245,7 @@ window.MONSTERS = (() => {
   // Scampit: a small, fast teal scamp that hunts in packs. Circles you, then two at a time pounce.
   // =====================================================================================================
   D.scampit = {
-    res: { slash: 1.25, wind: 1, impact: 1.3 }, flat: 0, id: 'scampit', name: 'Scampit', lv: 4, hp: 80, atk: 10, r: 0.42, sight: 11, wander: 1.6, chase: 5.2, exp: 14, jexp: 11, respawn: 22, leash: 26, poise: 30,
+    res: { slash: 1.25, wind: 1, impact: 1.3 }, eva: 0.2, flat: 0, id: 'scampit', name: 'Scampit', lv: 4, hp: 80, atk: 10, r: 0.42, sight: 11, wander: 1.6, chase: 5.2, exp: 14, jexp: 11, respawn: 22, leash: 26, poise: 30,
     def: 0, glints: [3, 8], drops: [['fur', 0.55], ['fang', 0.15], ['red', 0.1], ['reedbow', 0.015], ['leafquiver', 0.012], ['c_scampit', 0.003]],
     zones: [{ cx: 10, cz: -45, R: 11, n: 4, pack: true }], packAggro: true,   // hit one and the whole pack comes
     build(m) {
@@ -271,13 +271,13 @@ window.MONSTERS = (() => {
       const d = m.T, b = base(m, dt); m.moving = false;
       if (!m.aggro && b.see && (m.st === 'idle' || m.st === 'wander')) {
         notice(m, 0.4);
-        for (const o of C.mobs) if (o !== m && o.alive && o.T === d && o.pack === m.pack && !o.aggro && Math.hypot(o.x - m.x, o.z - m.z) < 16) notice(o, 0.4 + Math.random() * 0.25);
+        for (const o of C.mobs) if (o !== m && o.alive && o.T.id === d.id && o.pack === m.pack && !o.aggro && Math.hypot(o.x - m.x, o.z - m.z) < 16) notice(o, 0.4 + Math.random() * 0.25);
       }
       if (!calm(m, b, dt, 'circle')) switch (m.st) {
         case 'circle': {   // each member takes its own spot around you; one pounces at a time, from wherever it is
           if (leash(m, b, 20)) break;
           faceTo(m, P.pos.x, P.pos.z, 9, dt);
-          const pk = C.mobs.filter(o => o.alive && o.T === d && o.pack === m.pack && o.aggro), i = Math.max(0, pk.indexOf(m)), n = Math.max(1, pk.length);
+          const pk = C.mobs.filter(o => o.alive && o.T.id === d.id && o.pack === m.pack && o.aggro), i = Math.max(0, pk.indexOf(m)), n = Math.max(1, pk.length);
           const ang = clock * 0.55 + i * Math.PI * 2 / n, tx = P.pos.x + Math.sin(ang) * 3.8, tz = P.pos.z + Math.cos(ang) * 3.8, ex = tx - m.x, ez = tz - m.z, el = Math.hypot(ex, ez);
           if (el > 0.5) walk(m, Math.atan2(ex, ez), Math.min(d.chase * 1.25, 2 + el * 2.2), dt);
           const pack = packs[m.pack] || (packs[m.pack] = { next: 0 });
@@ -315,7 +315,7 @@ window.MONSTERS = (() => {
   // Cragback: a slow stone-shelled beetle. Armored, slams the ground in a ring (jump or dodge it), then is dazed.
   // =====================================================================================================
   D.cragback = {
-    res: { slash: 0.5, wind: 0.7, impact: 1.8 }, flat: 4, id: 'cragback', name: 'Cragback', lv: 8, hp: 720, atk: 30, r: 1.05, sight: 7, wander: 0.6, chase: 1.0, exp: 95, jexp: 65, respawn: 60, leash: 24, poise: 1e9, rank: 'mini', aggro: 'territory', terr: 10,
+    res: { slash: 0.5, wind: 0.7, impact: 1.8 }, eva: 0, flat: 4, id: 'cragback', name: 'Cragback', lv: 8, hp: 720, atk: 30, r: 1.05, sight: 7, wander: 0.6, chase: 1.0, exp: 95, jexp: 65, respawn: 60, leash: 24, poise: 1e9, rank: 'mini', aggro: 'territory', terr: 10,
     def: 18, glints: [30, 60], drops: [['stone', 0.6], ['cragshell', 0.2], ['red', 0.25], ['blue', 0.15], ['shellvest', 0.03], ['sapstaff', 0.015], ['cragplate', 0.012], ['cragshield', 0.008], ['cloudboots', 0.006], ['sunorb', 0.005], ['c_cragback', 0.0025]],
     zones: [{ cx: 38, cz: 25, R: 6, n: 1 }],   // a mini-boss: one, far from Grumblethorn (80 m+), the start and town
     build(m) {
@@ -383,7 +383,7 @@ window.MONSTERS = (() => {
   // Gustwing: a puffy bird that circles overhead, then dives along a red line. After the dive it is stunned on the ground.
   // =====================================================================================================
   D.gustwing = {
-    res: { slash: 1, wind: 1.5, impact: 1.2 }, flat: 0, id: 'gustwing', name: 'Gustwing', lv: 6, hp: 130, atk: 20, r: 0.55, sight: 16, wander: 1.4, fly: true, exp: 42, jexp: 30, respawn: 35, leash: 30, poise: 45,
+    res: { slash: 1, wind: 1.5, impact: 1.2 }, eva: 0.25, flat: 0, id: 'gustwing', name: 'Gustwing', lv: 6, hp: 130, atk: 20, r: 0.55, sight: 16, wander: 1.4, fly: true, exp: 42, jexp: 30, respawn: 35, leash: 30, poise: 45,
     def: 2, glints: [10, 22], drops: [['feather', 0.55], ['winddown', 0.15], ['red', 0.12], ['blue', 0.15], ['featherbow', 0.02], ['windhood', 0.025], ['galecape', 0.02], ['dashboots', 0.02], ['galequiver', 0.005], ['c_gustwing', 0.003]],
     zones: [{ cx: -38, cz: 5, R: 12, n: 2 }, { cx: 125, cz: 0, R: 10, n: 1 }],
     build(m) {

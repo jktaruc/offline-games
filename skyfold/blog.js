@@ -26,12 +26,14 @@ window.BLOG = (() => {
     switch (e.type) {
       case 'hit': {
         const mod = e.mod === 'weak' ? ' - weak!' : e.mod === 'resist' ? ' - resisted' : '';
-        add(e.mod === 'weak' ? 'weak' : e.mod === 'resist' ? 'resist' : e.crit ? 'crit' : 'dealt', `You hit ${nm(e.m)} for ${e.dmg}${e.crit ? ' (crit)' : ''}${mod}`); break;
+        add(e.mod === 'weak' ? 'weak' : e.mod === 'resist' ? 'resist' : e.crit ? 'crit' : 'dealt', `${e.crit ? 'Crit! ' : ''}You hit ${nm(e.m)} for ${e.dmg}${mod}`); break;
       }
       case 'kill': add('kill', `${nm(e.m)} defeated. +${e.exp} EXP, +${e.jexp} Job EXP`); break;
       case 'hurt': add('hurt', `${nm(e.m)} hits you for ${e.dmg}`); break;
       case 'fallHurt': add('hurt', `You took ${e.dmg} fall damage${e.ko ? ' and were knocked down' : ''}`); break;
       case 'dodged': add('dodge', `You dodged ${nm(e.m)}`); break;
+      case 'miss': add('resist', `Miss! ${nm(e.m)} evaded your ${e.sk.name}`); break;
+      case 'mobMiss': add('dodge', `${nm(e.m)} misses you`); break;
       case 'cast': add('skill', `You used ${e.sk.name}`); break;
       case 'levelUp': add('level', `Level up! Base level ${e.lv}`); break;
       case 'jobUp': add('level', `Job level ${e.jlv}${e.skills && e.skills.length ? '. New skill: ' + e.skills.join(', ') : ''}`); break;

@@ -84,7 +84,11 @@ window.JOBS = (() => {
   for (const k of ['spark1', 'spark2', 'spark3']) SK[k].charge = true;
   for (const k of ['ember', 'frost', 'mend', 'galewall']) { slow(SK[k], 1.25, 1); SK[k].charge = true; }
   // basic attacks now come every 2 s at the start (COMBAT.atkInterval), so each hit lands harder to keep fights about as long
-  for (const [ks, f] of [[['slash1', 'slash2', 'slash3'], 3.2], [['shot1', 'shot2', 'shot3'], 3], [['spark1', 'spark2', 'spark3'], 1.5]]) for (const k of ks) SK[k].dmg = +(SK[k].dmg * f).toFixed(2);
+  // skills (John, 2026-12-10): every cooldown is longer than the basic attack (2 s) and each use hits harder than a basic attack. [cooldown s, damage per hit]
+  const TUNE = { gale: [6, 2.2], whirl: [10, 2.4], skyfall: [14, 7.5], bash: [8, 5], taunt: [15, 2], stance: [30, 0], cleave: [20, 9],
+    ember: [6, 7], frost: [10, 6.5], mend: [18, 0], galewall: [20, 6], qshot: [6, 2.2], rain: [14, 0.8], tumble: [12, 4.5], hawk: [25, 3] };
+  for (const k in TUNE) if (SK[k]) { SK[k].cd = TUNE[k][0]; SK[k].dmg = TUNE[k][1]; }
+  for (const [ks, f] of [[['slash1', 'slash2', 'slash3'], 3.2], [['shot1', 'shot2', 'shot3'], 2.3], [['spark1', 'spark2', 'spark3'], 2.4]]) for (const k of ks) SK[k].dmg = +(SK[k].dmg * f).toFixed(2);
   // one-word labels for the touch buttons
   const SHORT = { gale: 'Gale', whirl: 'Whirl', skyfall: 'Skyfall', bash: 'Bash', taunt: 'Taunt', stance: 'Stance', cleave: 'Cleave', ember: 'Ember', frost: 'Frost', mend: 'Mend', galewall: 'Wall', qshot: 'Quick', rain: 'Rain', tumble: 'Tumble', hawk: 'Hawk' };
   for (const k in SHORT) if (SK[k]) SK[k].short = SHORT[k];
@@ -193,7 +197,7 @@ window.JOBS = (() => {
     glow.scale.setScalar(0.45); glow.position.y = 0.86; st.add(glow); R.glow = glow;
     R.staffTip = new THREE.Object3D(); R.staffTip.position.y = 0.9; st.add(R.staffTip);
     // bow: left hand; limbs along the arm's z so it stands upright when the arm points forward; the string faces the archer
-    const bw = R.bow = new THREE.Group(); bw.position.set(0, -0.3, 0); rig.armL.add(bw); bw.visible = false;
+    const bw = R.bow = new THREE.Group(); bw.position.set(0, -0.3, 0); rig.armL.add(bw); bw.visible = false; bw.userData.weapon = true;
     const pts = []; for (let i = 0; i <= 16; i++) { const a = -1.1 + 2.2 * i / 16; pts.push(new V3(0, 0.42 * (1 - Math.cos(a)) * 0.9, 0.42 * Math.sin(a))); }
     add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.022, 6, false), T(0x8a5a3c), bw, 0, 0, 0, 0);
     add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.slice(6, 11)), 6, 0.032, 6, false), T(0x2f6b5a), bw, 0, 0, 0, 0);

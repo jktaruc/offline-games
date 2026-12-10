@@ -19,8 +19,8 @@ window.LOOT = (() => {
   const SLOTS = GEAR.SLOTS, SLOTNAME = GEAR.SLOTNAME;
   // stats: original names; each point is a visible change
   const STATS = [
-    ['might', 'Might', '+3 % damage'], ['swift', 'Swift', '+4 % attack speed'], ['grit', 'Grit', '+2 % max HP, +0.3 HP/s, +0.5 defense'],
-    ['wit', 'Wit', '+3 % skill damage, +3 % max SP, +0.1 SP/s'], ['aim', 'Aim', '+1.5 % damage, +0.5 % critical'], ['luck', 'Luck', '+1 % critical, +3 % drop chance'],
+    ['might', 'Might', '+3 % damage'], ['swift', 'Swift', '+4 % attack speed, +1 % dodge'], ['grit', 'Grit', '+2 % max HP, +0.3 HP/s, +0.5 defense'],
+    ['wit', 'Wit', '+3 % skill damage, +3 % max SP, +0.1 SP/s'], ['aim', 'Aim', '+2 % hit chance, +1.5 % damage, +0.3 % critical'], ['luck', 'Luck', '+1 % critical, +3 % drop chance'],
   ];
   const PTS_PER_LV = 3;
 
@@ -38,7 +38,7 @@ window.LOOT = (() => {
 
   // everything gear, cards and stats add (combat.js turns it into HP, attack and so on)
   function bonus() {
-    const s = L.st, b = { atk: 0, def: 0, hp: 0, luck: 0, regen: 0, spPct: 0, spRegen: 0, crit: 0, aspd: 0 };
+    const s = L.st, b = { atk: 0, def: 0, hp: 0, luck: 0, regen: 0, spPct: 0, spRegen: 0, crit: 0, aspd: 0, hit: 0, critDmg: 0, dodge: 0 };
     for (const sl of SLOTS) {
       const g = eqItem(sl); if (!g) continue;
       const st = GEAR.stats(g.id, g.r || 0); for (const k in st) if (k in b) b[k] += st[k];
@@ -48,7 +48,9 @@ window.LOOT = (() => {
     return {
       atk: b.atk, def: b.def + (s.grit - 1) * 0.5, hpFlat: b.hp, hpMul: 1 + 0.02 * (s.grit - 1), spMul: 1 + 0.03 * (s.wit - 1) + b.spPct,
       dmgMul: (1 + 0.03 * (s.might - 1)) * (1 + 0.015 * (s.aim - 1)), skillMul: 1 + 0.03 * (s.wit - 1), aspd: 1 + 0.04 * (s.swift - 1) + b.aspd,
-      crit: 0.1 + 0.005 * (s.aim - 1) + 0.01 * luck + b.crit, drop: 1 + 0.03 * luck, hpRegen: 0.3 * (s.grit - 1) + b.regen, spRegen: 0.1 * (s.wit - 1) + b.spRegen,
+      crit: 0.05 + 0.003 * (s.aim - 1) + 0.01 * luck + b.crit, critDmg: 1.5 + b.critDmg,
+      hit: 0.92 + 0.02 * (s.aim - 1) + b.hit, dodge: Math.min(0.4, 0.03 + 0.01 * (s.swift - 1) + b.dodge),   // hit vs monster evasion; monsters miss you by dodge
+      drop: 1 + 0.03 * luck, hpRegen: 0.3 * (s.grit - 1) + b.regen, spRegen: 0.1 * (s.wit - 1) + b.spRegen,
     };
   }
 

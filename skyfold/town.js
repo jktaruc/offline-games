@@ -20,7 +20,7 @@ window.TOWN = (() => {
   // refining at Bram's: Glints (gear.js) plus a material by tier
   const RMAT = ['moss', 'stone', 'cragshell'];
   const refineMat = (id, to) => { const t = (GEAR.info(id) || {}).tier || 0; return { id: RMAT[t], n: t ? Math.ceil(to / 2) : to }; };
-  const STOCK = Object.values(GEAR.DEF).filter(d => d.tier < 2 && d.id !== 'sword' && d.id !== 'wrenshield').map(d => d.id);
+  const STOCK = Object.values(GEAR.DEF).filter(d => d.tier < 2 && d.id !== 'sword').map(d => d.id);
 
   // ---------- state ----------
   const T = { open: null, tab: 'buy', sel: null, near: null, msg: '', safe: false, built: false, hooks: null, npcs: [], folk: [], tags: [] };
@@ -215,7 +215,7 @@ window.TOWN = (() => {
     for (let k = 0; k < 10; k++) { const a = bridgeA + 0.85 + k * 0.48, [x, z] = at(a, 16 + (k % 3) * 0.7); bush(x, z, 0.8 + (k % 3) * 0.25); }
     // townsfolk walk a loop around the plaza
     const FOLK = [
-      { id: 'folk1', name: 'Hazel', role: 'Townsfolk', cloth: 0x6fb8f0, hair: 0x6b4a3a, hat: 'pot', hatC: 0xffd84d, scale: 0.98 },
+      { id: 'folk1', name: 'Juno', role: 'Townsfolk', cloth: 0x6fb8f0, hair: 0x6b4a3a, hat: 'pot', hatC: 0xffd84d, scale: 0.98 },
       { id: 'folk2', name: 'Kip', role: 'Townsfolk', cloth: 0xffb02e, hair: 0x2c2340, scale: 0.72 },
       { id: 'folk3', name: 'Maple', role: 'Townsfolk', cloth: 0x9a6fc9, hair: 0xd9b27a, hat: 'band', hatC: 0xff7aa8 },
     ];
@@ -231,6 +231,7 @@ window.TOWN = (() => {
   function pre(inp) {
     T.safe = Math.hypot(P.pos.x - C.x, P.pos.z - C.z) < I0.r + 1 && P.pos.y > -5;
     T.near = null;
+    if (document.body.classList.contains('insafe') !== T.safe) document.body.classList.toggle('insafe', T.safe);
     if (P.dead || P.state !== 'ground' && P.state !== 'act') { HUD.H.talk = ''; return; }
     let best = null, bd = 1e9;
     for (const p of T.npcs) { const d = Math.hypot(P.pos.x - p.x, P.pos.z - p.z); if (d < (p.reach || 2.3) && Math.abs(P.pos.y - p.y) < 2 && d < bd) { bd = d; best = p; } }
@@ -244,7 +245,6 @@ window.TOWN = (() => {
     AUDIO.play('talk');
     if (p.id === 'waystone') { S.hp = S.maxHp; S.sp = S.maxSp; CB.emit('potion', { id: 'red', n: 0, hp: true, x: P.pos.x, y: P.pos.y + 1.2, z: P.pos.z }); }
     if (p.g) p.hop = 0.3;
-    if (window.QUESTS && QUESTS.talk(p, () => openShop(p))) return;   // quest talk first (a talk box), then the shop
     openShop(p);
   }
 
@@ -255,7 +255,7 @@ window.TOWN = (() => {
   const TABS = { tilly: ['buy'], bram: ['buy', 'refine'], pip: ['sell'] };
   const TABNAME = { buy: 'Buy', refine: 'Refine', sell: 'Sell' };
   function openShop(p) {
-    T.open = p; T.tab = (TABS[p.shop] || [''])[0]; T.sel = null; T.msg = (window.QUESTS && QUESTS.chat(p.id)) || line(p.id);
+    T.open = p; T.tab = (TABS[p.shop] || [''])[0]; T.sel = null; T.msg = line(p.id);
     el().hidden = false; draw(); T.hooks.open();
   }
   function closeShop() { if (!T.open) return; T.open = null; el().hidden = true; T.hooks.close(); }
@@ -335,7 +335,16 @@ window.TOWN = (() => {
 
   // ---------- render: idle motion, walkers, name tags, windmill, Waystone ----------
   const v = new V3();
+  let sheath = 1;
   function animate(dt, t, camera) {
+    // weapons are put away in town: the sword/staff (right wrist) and a bow (left arm) shrink away, and grow back outside
+    const rg = PL.rig, want = T.safe && !P.dead ? 0 : 1;
+    if (rg && rg.wrist && sheath !== want) {
+      sheath = want ? Math.min(1, sheath + dt * 4) : Math.max(0, sheath - dt * 4);
+      const k = Math.max(0.001, sheath * sheath * (3 - 2 * sheath));
+      rg.wrist.scale.setScalar(k);
+      for (const c of rg.armL.children) if (c.userData.weapon) c.scale.setScalar(k);
+    }
     if (!T.built) return;
     if (T.mill) T.mill.rotation.z += dt * 0.7;
     if (T.crystal) { T.crystal.rotation.y += dt * 0.9; T.crystal.position.y = 2.1 + Math.sin(t * 1.6) * 0.12; T.halo.material.opacity = 0.13 + 0.06 * Math.sin(t * 2.3); }
