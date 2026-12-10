@@ -122,7 +122,7 @@ window.WORLD = (() => {
   function consider(d, nx, ny, nz, kind, col) {
     if (d < Q.d) { Q.d = d; Q.nx = nx; Q.ny = ny; Q.nz = nz; Q.kind = kind; Q.col = col; }
     if (ny >= WALK) { if (d < Q.gd) { Q.gd = d; Q.gkind = kind; } }
-    else if (ny > -0.4 && d < Q.wd) { Q.wd = d; Q.wnx = nx; Q.wny = ny; Q.wnz = nz; Q.wkind = kind; }
+    else if (ny > -0.4 && d < Q.wd) { Q.wd = d; Q.wnx = nx; Q.wny = ny; Q.wnz = nz; Q.wkind = col && col.noClimb ? 'noclimb' : kind; }   // town buildings, props and people can't be climbed
   }
   function query(x, y, z, r = 0.35) {
     Q.d = Q.gd = Q.wd = 1e9; Q.col = null;
@@ -147,6 +147,8 @@ window.WORLD = (() => {
       const d = sdf(c, x, y, z); if (d > r + 0.5) continue;
       const e = 0.01, gx = sdf(c, x + e, y, z) - sdf(c, x - e, y, z), gy = sdf(c, x, y + e, z) - sdf(c, x, y - e, z), gz = sdf(c, x, y, z + e) - sdf(c, x, y, z - e);
       const l = Math.hypot(gx, gy, gz) || 1;
+      // people and thin props: their tops are not ground, you slide off sideways
+      if (c.noStand && gy / l >= WALK) { const hx = x - c.x, hz = z - c.z, hl = Math.hypot(hx, hz) || 1; consider(d, hx / hl, 0, hz / hl, c.kind, c); continue; }
       consider(d, gx / l, gy / l, gz / l, c.kind, c);
     }
     return Q;

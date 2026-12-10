@@ -136,7 +136,7 @@ window.MAP = (() => {
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.26), glow); gem.position.y = 2.15; gem.scale.set(0.8, 1.3, 0.8); g.add(gem);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.04, 6, 24), glow); ring.position.y = 2.15; ring.rotation.x = Math.PI / 2; g.add(ring);
     scene.add(g); s.gem = gem; s.ring = ring;
-    W.cols.push({ t: 'cyl', x: s.x, z: s.z, r: 0.34, y0: s.y - 1, y1: s.y + 1.9 });
+    W.cols.push({ t: 'cyl', x: s.x, z: s.z, r: 0.34, y0: s.y - 1, y1: s.y + 1.9, kind: 'stone', noClimb: true, noStand: true });
   }
   function init(scene, hooks) {
     M.hooks = hooks;

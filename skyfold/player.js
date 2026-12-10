@@ -149,7 +149,7 @@ window.PLAYER = (() => {
         const ph0 = P.stepPhase; P.stepPhase += hs * dt / (P.sprinting ? 1.05 : 0.78);
         if (Math.floor(P.stepPhase) !== Math.floor(ph0) && hs > 0.6) ev('step', { kind: P.groundKind, sprint: P.sprinting, speed: hs });
         // walking into a wall: hop up a low ledge, or start climbing
-        if (C.wall && !heavy && mag > 0.1 && C.wny < W.WALK) {
+        if (C.wall && !heavy && mag > 0.1 && C.wny < W.WALK && C.wkind !== 'noclimb') {
           const into = -(mx * C.wnx + mz * C.wnz) / (Math.hypot(C.wnx, C.wnz) || 1) / Math.max(mag, 1e-3);
           if (into > 0.5) {
             P.pushT += dt;
@@ -177,7 +177,7 @@ window.PLAYER = (() => {
         if (P.vel.y <= 0) P.jumping = false;
         P.fallTop = Math.max(P.fallTop, P.pos.y);
         if (C.ground && P.vel.y <= 0.01) { land(C); break; }
-        if (C.wall && C.wny < W.WALK && P.regrab <= 0 && canStamina() && mag > 0.1) {
+        if (C.wall && C.wny < W.WALK && C.wkind !== 'noclimb' && P.regrab <= 0 && canStamina() && mag > 0.1) {
           const into = -(mx * C.wnx + mz * C.wnz) / (Math.hypot(C.wnx, C.wnz) || 1) / mag;
           if (into > 0.3) { const l = ledge(C.wnx, C.wnz); if (l) startMantle(...l); else startClimb(C); }
         }
@@ -194,7 +194,7 @@ window.PLAYER = (() => {
         C = PH.move(P.pos, P.vel, dt);
         if (P.exhausted) { P.state = 'air'; P.airT = 0.1; ev('glideClose', { tired: true }); break; }
         if (C.ground) { land(C); break; }
-        if (C.wall && C.wny < W.WALK && canStamina()) {
+        if (C.wall && C.wny < W.WALK && C.wkind !== 'noclimb' && canStamina()) {
           const into = -(Math.sin(P.yaw) * C.wnx + Math.cos(P.yaw) * C.wnz) / (Math.hypot(C.wnx, C.wnz) || 1);
           if (into > 0.4) { ev('glideClose', { quiet: true }); startClimb(C); }
         }

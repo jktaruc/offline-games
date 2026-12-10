@@ -60,7 +60,7 @@ window.TOWN = (() => {
     for (let i = 0; i <= n; i++) {
       const u = i / n, x = B.x + ux * len * u, z = B.z + uz * len * u, y = yB + (yA - yB) * u - Math.sin(u * Math.PI) * 0.45;
       pts.push({ x, y, z });
-      W.cols.push({ t: 'cyl', x, z, r: 1.2, y0: y - 0.35, y1: y, kind: 'wood' });
+      W.cols.push({ t: 'cyl', x, z, r: 1.2, y0: y - 0.35, y1: y, kind: 'wood', noClimb: true });
       const p = mesh(new THREE.BoxGeometry(2.3, 0.12, 0.62), i % 3 ? wood : wood2, g, x, y - 0.06, z); p.rotation.set(0, yaw, (Math.random() - 0.5) * 0.04);
     }
     // posts every few planks on both sides, ropes through their tops (hand rail) and along the deck edge
@@ -105,7 +105,7 @@ window.TOWN = (() => {
       const box = mesh(new THREE.BoxGeometry(0.85, 0.22, 0.3), beam, w, 0, -0.5, 0.15);
       for (let i = 0; i < 4; i++) mesh(new THREE.SphereGeometry(0.09, 6, 4), toon([0xff7aa8, 0xffd84d, 0xffffff, 0xb9a8ff][(i + k) % 4]), box, -0.3 + i * 0.2, 0.15, 0);
     }
-    W.cols.push({ t: 'cyl', x, z, r: 2.45, y0: y - 1, y1: y + 2.9, kind: 'wood' }, { t: 'cyl', x, z, r: 1.6, y0: y + 2.8, y1: y + 4.1, kind: 'wood' }, { t: 'cyl', x, z, r: 0.7, y0: y + 4, y1: y + 5, kind: 'wood' });
+    W.cols.push({ t: 'cyl', x, z, r: 2.45, y0: y - 1, y1: y + 2.9, kind: 'wood', noClimb: true }, { t: 'cyl', x, z, r: 1.6, y0: y + 2.8, y1: y + 4.1, kind: 'wood', noClimb: true }, { t: 'cyl', x, z, r: 0.7, y0: y + 4, y1: y + 5, kind: 'wood', noClimb: true });
   }
   function stall(a, r, o) {
     const [x, z] = at(a, r), y = gy(x, z), yaw = facing(x, z, C.x, C.z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; scene.add(g);
@@ -118,7 +118,7 @@ window.TOWN = (() => {
     const sg = mesh(new THREE.PlaneGeometry(1.6, 0.6), new THREE.MeshBasicMaterial({ map: sign(o.sign, o.icon, o.bg), side: THREE.DoubleSide }), g, 0, 2.85, 1.16); sg.castShadow = false;
     o.goods(g);
     const sx = Math.sin(yaw), sz = Math.cos(yaw), cx = Math.cos(yaw), cz = -Math.sin(yaw);
-    for (const s of [-0.7, 0.7]) W.cols.push({ t: 'cyl', x: x + sx * 0.35 + cx * s, z: z + sz * 0.35 + cz * s, r: 0.62, y0: y - 1, y1: y + 1.0, kind: 'wood' });
+    for (const s of [-0.7, 0.7]) W.cols.push({ t: 'cyl', x: x + sx * 0.35 + cx * s, z: z + sz * 0.35 + cz * s, r: 0.62, y0: y - 1, y1: y + 1.0, kind: 'wood', noClimb: true });
     return { x: x - sx * 0.55, z: z - sz * 0.55, yaw, front: { x: x + sx * 1.6, z: z + sz * 1.6 } };
   }
   function windmill(a, r) {
@@ -128,7 +128,7 @@ window.TOWN = (() => {
     mesh(new THREE.BoxGeometry(0.8, 1.4, 0.2), toon(0x7a4f3a), g, 0, 0.7, 1.68);
     const hub = new THREE.Group(); hub.position.set(0, 5.4, 1.45); g.add(hub); mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.4, 10), toon(0x7a4f3a), hub).rotation.x = Math.PI / 2;
     for (let i = 0; i < 4; i++) { const b = new THREE.Group(); b.rotation.z = i * Math.PI / 2; hub.add(b); mesh(new THREE.BoxGeometry(0.12, 3.2, 0.08), toon(0x8a5a3c), b, 0, 1.7, 0); mesh(new THREE.BoxGeometry(0.75, 2.6, 0.04), toon(0xfff6e4), b, 0.42, 1.9, 0.03); }
-    W.cols.push({ t: 'cyl', x, z, r: 1.75, y0: y - 1, y1: y + 6, kind: 'stone' });
+    W.cols.push({ t: 'cyl', x, z, r: 1.75, y0: y - 1, y1: y + 6, kind: 'stone', noClimb: true });
     T.mill = hub;
   }
   function waystone() {
@@ -141,14 +141,14 @@ window.TOWN = (() => {
     mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshToonMaterial({ color: 0x8fe6ff, emissive: 0x2a8ab0 }), cr, 0, 0, 0, 1.06).scale.set(0.8, 1.5, 0.8);
     const halo = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 10), new THREE.MeshBasicMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.16, depthWrite: false })); cr.add(halo);
     T.crystal = cr; T.halo = halo;
-    W.cols.push({ t: 'cyl', x: C.x, z: C.z, r: 1.4, y0: y - 1, y1: y + 0.78, kind: 'stone' });
+    W.cols.push({ t: 'cyl', x: C.x, z: C.z, r: 1.4, y0: y - 1, y1: y + 0.78, kind: 'stone', noClimb: true });
   }
   function lantern(x, z) {
     const y = gy(x, z), g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
     mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.4, 6), toon(0x4a3a4a), g, 0, 1.2, 0);
     mesh(new THREE.BoxGeometry(0.34, 0.42, 0.34), toon(0x4a3a4a), g, 0, 2.5, 0);
     mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd98a }), g, 0, 2.5, 0).castShadow = false;
-    W.cols.push({ t: 'cyl', x, z, r: 0.12, y0: y - 1, y1: y + 2.6, kind: 'wood' });
+    W.cols.push({ t: 'cyl', x, z, r: 0.12, y0: y - 1, y1: y + 2.6, kind: 'wood', noClimb: true, noStand: true });
   }
   function bush(x, z, s) { const y = gy(x, z); const b = mesh(new THREE.IcosahedronGeometry(0.7 * s, 1), toon(0x5aaa55), scene, x, y + 0.35 * s, z); b.scale.y = 0.75; mesh(new THREE.IcosahedronGeometry(0.45 * s, 1), toon(0x7cc757), scene, x + 0.3 * s, y + 0.6 * s, z - 0.2 * s); }
 
@@ -174,7 +174,7 @@ window.TOWN = (() => {
     const p = Object.assign({ g, body, head, legs, arms, ph: Math.random() * 6, yaw: 0, hy: 0, walk: 0 }, o);
     return p;
   }
-  function placeNPC(p, x, z, yaw) { p.x = x; p.z = z; p.y = gy(x, z); p.yaw = yaw; p.g.position.set(x, p.y, z); p.g.rotation.y = yaw; T.npcs.push(p); W.cols.push({ t: 'cyl', x, z, r: 0.32 * (p.scale || 1), y0: p.y - 0.5, y1: p.y + 1.4 * (p.scale || 1), kind: 'wood' }); return p; }
+  function placeNPC(p, x, z, yaw) { p.x = x; p.z = z; p.y = gy(x, z); p.yaw = yaw; p.g.position.set(x, p.y, z); p.g.rotation.y = yaw; T.npcs.push(p); W.cols.push({ t: 'cyl', x, z, r: 0.32 * (p.scale || 1), y0: p.y - 0.5, y1: p.y + 1.4 * (p.scale || 1), kind: 'wood', noClimb: true, noStand: true }); return p; }
 
   // ---------- lines ----------
   const LINES = {
