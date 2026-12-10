@@ -36,8 +36,6 @@ window.CHARS = (() => {
     if (oldProg && typeof oldProg === 'object' && (oldProg.lv > 1 || oldProg.jlv > 1 || oldProg.job || oldProg.loot)) D.slots[0] = { name: 'Novice', look: { ...DEFLOOK }, prog: oldProg, test: false, t: Date.now() };
     write();
   }
-  // save import (saves.js): one character into slot i, cleaned like a stored one
-  function importSlot(i, s) { if (!(i >= 0 && i < N)) return false; D.slots[i] = clean({ ...s, t: Date.now() }); write(); return true; }
   const active = () => D.active >= 0 ? D.slots[D.active] : null;
   function saveProg(p) { const s = active(); if (!s) return; s.prog = p; s.t = Date.now(); write(); }
 
@@ -97,11 +95,9 @@ window.CHARS = (() => {
       delArm = i; delT = performance.now(); b.textContent = 'Delete?'; b.classList.add('arm'); AUDIO.play('click');
     }
   }
-  function toTown() { const w = WORLD.WAKE; if (!w) return; PLAYER.place(w.x, w.z, w.yaw); CAMERA.set(w.yaw, 14 * Math.PI / 180); }
   function load(i) {
     const s = D.slots[i]; if (!s) return;
     D.active = i; write(); applyLook(s.look); COMBAT.restore(s.prog || {}); applyLook(s.look);
-    if (!s.test) toTown();   // positions aren't saved: every character comes back by the Waystone (test mode keeps the old start)
     api.play();
   }
   function openCreate(i) {
@@ -160,7 +156,7 @@ window.CHARS = (() => {
       COMBAT.derive(true);
     }
     D.slots[i].prog = COMBAT.progress(); write(); applyLook(look);
-    if (!test) toTown();   // new characters start in Hearthrock by the Waystone
+    if (!test && WORLD.WAKE) { const w = WORLD.WAKE; PLAYER.place(w.x, w.z, w.yaw); CAMERA.set(w.yaw, 14 * Math.PI / 180); }   // new characters start in Hearthrock by the Waystone
     api.play();
   }
   function bind(a) {
@@ -170,5 +166,5 @@ window.CHARS = (() => {
     $('#create').addEventListener('pointerdown', e => e.stopPropagation());
     list();
   }
-  return { init, bind, list, importSlot, load, openCreate, closeCreate, saveProg, applyLook, active, creating: () => !!C, data: () => D, STYLES, BODIES, HAIR, SKIN, OUTFIT };
+  return { init, bind, list, load, openCreate, closeCreate, saveProg, applyLook, active, creating: () => !!C, data: () => D, STYLES, BODIES, HAIR, SKIN, OUTFIT };
 })();

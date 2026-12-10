@@ -20,7 +20,7 @@ window.TOWN = (() => {
   // refining at Bram's: Glints (gear.js) plus a material by tier
   const RMAT = ['moss', 'stone', 'cragshell'];
   const refineMat = (id, to) => { const t = (GEAR.info(id) || {}).tier || 0; return { id: RMAT[t], n: t ? Math.ceil(to / 2) : to }; };
-  const STOCK = Object.values(GEAR.DEF).filter(d => d.tier < 2 && d.id !== 'sword' && d.id !== 'wrenshield').map(d => d.id);
+  const STOCK = Object.values(GEAR.DEF).filter(d => d.tier < 2 && d.id !== 'sword' && !/^wren/.test(d.id)).map(d => d.id);
 
   // ---------- state ----------
   const T = { open: null, tab: 'buy', sel: null, near: null, msg: '', safe: false, built: false, hooks: null, npcs: [], folk: [], tags: [] };
