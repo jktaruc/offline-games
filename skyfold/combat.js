@@ -54,7 +54,7 @@ window.COMBAT = (() => {
     if (up) { derive(true); emit('levelUp', { lv: S.lv }); }
     if (jup) emit('jobUp', { jlv: S.jlv, skills: JOBS.newSkills(S.jlv - jup, S.jlv) });
   }
-  const progress = () => ({ lv: S.lv, exp: S.exp, jlv: S.jlv, jexp: S.jexp, job: S.job, trialWon: S.trialWon, loot: LOOT.save() });
+  const progress = () => ({ lv: S.lv, exp: S.exp, jlv: S.jlv, jexp: S.jexp, job: S.job, trialWon: S.trialWon, loot: LOOT.save(), quests: window.QUESTS ? QUESTS.save() : undefined });
   const int = (v, lo, hi, d) => Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : d;
   function restore(o) {
     o = o && typeof o === 'object' ? o : {};
@@ -62,7 +62,7 @@ window.COMBAT = (() => {
     JOBS.restore(o); S.lv = int(o.lv, 1, 99, 1); S.jlv = int(o.jlv, 1, maxJ(), 1);
     S.exp = typeof o.exp === 'number' && isFinite(o.exp) ? Math.max(0, Math.min(needB(S.lv) - 1, Math.floor(o.exp))) : 0;
     S.jexp = typeof o.jexp === 'number' && isFinite(o.jexp) ? Math.max(0, Math.min(needJ(S.jlv) - 1, Math.floor(o.jexp))) : 0;
-    LOOT.load(o.loot, S.lv); derive(true); return progress();
+    LOOT.load(o.loot, S.lv); if (window.QUESTS) QUESTS.load(o.quests); derive(true); return progress();
   }
 
   // ---------- events for game.js ----------

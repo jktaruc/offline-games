@@ -20,7 +20,7 @@ window.TOWN = (() => {
   // refining at Bram's: Glints (gear.js) plus a material by tier
   const RMAT = ['moss', 'stone', 'cragshell'];
   const refineMat = (id, to) => { const t = (GEAR.info(id) || {}).tier || 0; return { id: RMAT[t], n: t ? Math.ceil(to / 2) : to }; };
-  const STOCK = Object.values(GEAR.DEF).filter(d => d.tier < 2 && d.id !== 'sword').map(d => d.id);
+  const STOCK = Object.values(GEAR.DEF).filter(d => d.tier < 2 && d.id !== 'sword' && d.id !== 'wrenshield').map(d => d.id);
 
   // ---------- state ----------
   const T = { open: null, tab: 'buy', sel: null, near: null, msg: '', safe: false, built: false, hooks: null, npcs: [], folk: [], tags: [] };
@@ -215,7 +215,7 @@ window.TOWN = (() => {
     for (let k = 0; k < 10; k++) { const a = bridgeA + 0.85 + k * 0.48, [x, z] = at(a, 16 + (k % 3) * 0.7); bush(x, z, 0.8 + (k % 3) * 0.25); }
     // townsfolk walk a loop around the plaza
     const FOLK = [
-      { id: 'folk1', name: 'Juno', role: 'Townsfolk', cloth: 0x6fb8f0, hair: 0x6b4a3a, hat: 'pot', hatC: 0xffd84d, scale: 0.98 },
+      { id: 'folk1', name: 'Hazel', role: 'Townsfolk', cloth: 0x6fb8f0, hair: 0x6b4a3a, hat: 'pot', hatC: 0xffd84d, scale: 0.98 },
       { id: 'folk2', name: 'Kip', role: 'Townsfolk', cloth: 0xffb02e, hair: 0x2c2340, scale: 0.72 },
       { id: 'folk3', name: 'Maple', role: 'Townsfolk', cloth: 0x9a6fc9, hair: 0xd9b27a, hat: 'band', hatC: 0xff7aa8 },
     ];
@@ -244,6 +244,7 @@ window.TOWN = (() => {
     AUDIO.play('talk');
     if (p.id === 'waystone') { S.hp = S.maxHp; S.sp = S.maxSp; CB.emit('potion', { id: 'red', n: 0, hp: true, x: P.pos.x, y: P.pos.y + 1.2, z: P.pos.z }); }
     if (p.g) p.hop = 0.3;
+    if (window.QUESTS && QUESTS.talk(p, () => openShop(p))) return;   // quest talk first (a talk box), then the shop
     openShop(p);
   }
 
@@ -254,7 +255,7 @@ window.TOWN = (() => {
   const TABS = { tilly: ['buy'], bram: ['buy', 'refine'], pip: ['sell'] };
   const TABNAME = { buy: 'Buy', refine: 'Refine', sell: 'Sell' };
   function openShop(p) {
-    T.open = p; T.tab = (TABS[p.shop] || [''])[0]; T.sel = null; T.msg = line(p.id);
+    T.open = p; T.tab = (TABS[p.shop] || [''])[0]; T.sel = null; T.msg = (window.QUESTS && QUESTS.chat(p.id)) || line(p.id);
     el().hidden = false; draw(); T.hooks.open();
   }
   function closeShop() { if (!T.open) return; T.open = null; el().hidden = true; T.hooks.close(); }

@@ -25,6 +25,7 @@ window.GEAR = (() => {
     ['featherbow', 'Feather Bow', 'weapon', 'bow', 1, { atk: 14, crit: 0.05 }, 2, { c: 0xf6efe0, c2: 0x6fb8f0 }, 'Light as a Gustwing.'],
     ['galebow', 'Gale Bow', 'weapon', 'bow', 2, { atk: 22, crit: 0.09, aspd: 0.05 }, 2, { c: 0x7ad0e8, c2: 0xffffff, glow: 0x9fe6ff }, 'Arrows ride the wind.'],
     ['guard', 'Shell Guard', 'off', 'shield', 0, { def: 8 }, 1, { c: 0x9a8a7a, c2: 0xf2c14e, size: 1 }, 'Defense +8. Shows on your arm.'],
+    ['wrenshield', 'Wren’s Old Shield', 'off', 'shield', 1, { def: 14, hp: 25 }, 1, { c: 0xb9b1c9, c2: 0xf2c14e, size: 1.1 }, 'Dented, sturdy, with a small wren painted on it. A quest reward.'],
     ['cragshield', 'Crag Shield', 'off', 'shield', 2, { def: 18, hp: 30 }, 2, { c: 0x8f89a3, c2: 0xd9d4ea, size: 1.25 }, 'A slab off a Cragback.'],
     ['leafquiver', 'Leaf Quiver', 'off', 'quiver', 0, { atk: 2, crit: 0.02 }, 1, { c: 0x4fae6a, c2: 0xf6efe0 }, 'Stitched from big leaves.'],
     ['galequiver', 'Gale Quiver', 'off', 'quiver', 2, { crit: 0.06, aspd: 0.06 }, 2, { c: 0x5ab6e8, c2: 0xffffff }, 'Arrows slip out on their own.'],
