@@ -72,7 +72,7 @@ window.MONSTERS = (() => {
   const faceTo = (m, x, z, rate, dt) => C.faceTo(m, x, z, rate, dt);
   function walk(m, yaw, speed, dt) {   // a hop-walk step along a heading
     m.hop += dt * Math.abs(speed) * 2.4; m.moving = true;
-    return C.moveMob(m, Math.sin(yaw) * speed * dt, Math.cos(yaw) * speed * dt);
+    return (C.steer || ((mm, y, sp) => C.moveMob(mm, Math.sin(y) * sp * dt, Math.cos(y) * sp * dt)))(m, yaw, speed, dt);   // goes around obstacles (combat.js steer)
   }
   function notice(m, t = 0.55) { m.aggro = true; m.st = 'notice'; m.t = t; m.vy = 3; m.air = !m.T.fly; C.emit('mobNotice', { m }); }
   // idle / wander / return / stagger are the same for most species; returns true when it handled the state

@@ -168,7 +168,7 @@ window.COMBAT = (() => {
     scene = sc; lite = isLite;
     const TYPES = ['mossbun', 'mossbun', 'puffcap', 'mossbun', 'puffcap', 'mossbun', 'mossbun', 'puffcap', 'pebblit', 'pebblit'];   // mobs[0] is always a Mossbun
     spawnPoints().forEach((p, i) => { const m = buildMob(i, MOBS[TYPES[i] || 'mossbun']); m.home = p; resetMob(m, p.x, p.z); mobs.push(m); });
-    MONSTERS.init({ scene, lite, mobs, MOBS, S, emit, faceTo, moveMob, hitPlayer, reset: resetMob });   // species 2-6 (monsters.js)
+    MONSTERS.init({ scene, lite, mobs, MOBS, S, emit, faceTo, moveMob, steer, hitPlayer, reset: resetMob });   // species 2-6 (monsters.js)
   }
 
   // an extra monster (the job trial's waves): reuses a dead one of the same type from pool, never respawns on its own
@@ -194,6 +194,52 @@ window.COMBAT = (() => {
     else { m.x = nx; m.z = nz; }
     const g2 = W.groundAt(m.x, m.z, m.y + 0.9); if (g2.y > W.NONE) m.gy = g2.y;
     return true;
+  }
+  // ---------- walking around things: probe ahead, slide along what blocks (trees, rocks, buildings, cliffs, other monsters),
+  // keep to one side for a moment, and if there is no progress for a second, detour sideways; after 3 tries give up and go home ----------
+  function blockAt(m, x, z) {
+    const r = m.T.r, g = W.groundAt(x, z, m.y + 0.9);
+    if (g.y <= W.NONE || g.ny < 0.7 || Math.abs(g.y - m.y) > 0.8) { const ex = m.x - x, ez = m.z - z, l = Math.hypot(ex, ez) || 1; return { nx: ex / l, nz: ez / l }; }   // a drop or a cliff
+    const q = W.query(x, g.y + 0.6, z, r);
+    if (q.col && q.d < r * 0.9) { const l = Math.hypot(q.nx, q.nz); if (l > 0.2) return { nx: q.nx / l, nz: q.nz / l }; }
+    for (const o of mobs) {   // a pack mate in the way (stops Scampits stacking up in a line)
+      if (o === m || !o.alive || o.T.fly) continue; const ex = x - o.x, ez = z - o.z, e = Math.hypot(ex, ez);
+      if (e < r + o.T.r + 0.1 && e > 1e-3 && Math.hypot(m.x - o.x, m.z - o.z) > e) return { nx: ex / e, nz: ez / e };
+    }
+    return null;
+  }
+  function steer(m, yaw, speed, dt) {
+    if (m.T.fly || speed <= 0) return moveMob(m, Math.sin(yaw) * speed * dt, Math.cos(yaw) * speed * dt);
+    let dx = Math.sin(yaw), dz = Math.cos(yaw); const la = m.T.r + 0.8;
+    m.sideT = (m.sideT || 0) - dt;
+    if (m.det > 0) { m.det -= dt; dx = Math.sin(m.detYaw); dz = Math.cos(m.detYaw); }
+    else {
+      const b = blockAt(m, m.x + dx * la, m.z + dz * la);
+      if (b) {
+        const along = -b.nz * dx + b.nx * dz;   // which way along the obstacle the heading already leans
+        let side = m.sideT > 0 && m.side ? m.side : Math.abs(along) > 0.15 ? Math.sign(along) : (m.side || (m.id % 2 ? 1 : -1));
+        let tx = -b.nz * side, tz = b.nx * side;
+        if (blockAt(m, m.x + tx * la, m.z + tz * la)) { side = -side; tx = -tx; tz = -tz; }
+        m.side = side; m.sideT = 0.8;
+        dx = tx * 0.85 + b.nx * 0.15; dz = tz * 0.85 + b.nz * 0.15; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+        m.yaw += wrap(Math.atan2(dx, dz) - m.yaw) * Math.min(1, dt * 6);   // look where it walks while going around
+      }
+    }
+    const ok = moveMob(m, dx * speed * dt, dz * speed * dt);
+    // progress check: one sample a second
+    m.prT = (m.prT || 0) + dt;
+    if (m.prT >= 1) {
+      const moved = Math.hypot(m.x - (m.prX ?? m.x), m.z - (m.prZ ?? m.z)); m.prT = 0; m.prX = m.x; m.prZ = m.z;
+      if (moved < Math.min(0.35, speed * 0.25) && m.det <= 0) {
+        m.stuck = (m.stuck || 0) + 1;
+        if (m.st === 'wander') { m.st = 'idle'; m.t = 0.5; m.stuck = 0; }
+        else if (m.stuck >= 3) {
+          if (m.st !== 'return') { m.st = 'return'; m.aggro = false; m.armor = false; if (S.lock === m) { S.lock = null; emit('unlock'); } }
+          else if (m.stuck >= 5) { resetMob(m, m.home.x, m.home.z); m.stuck = 0; emit('mobSpawn', { m }); }
+        } else { m.det = 0.9; m.detYaw = yaw + (m.side || 1) * Math.PI / 2 * (m.stuck % 2 ? 1 : -1); }
+      } else if (moved > 0.6) m.stuck = 0;
+    }
+    return ok;
   }
   const faceTo = (m, x, z, rate, dt) => { const d = wrap(Math.atan2(x - m.x, z - m.z) - m.yaw); m.yaw += Math.max(-rate * dt, Math.min(rate * dt, d)); return Math.abs(d); };
   function mobStep(m, dt) {
@@ -238,7 +284,7 @@ window.COMBAT = (() => {
     }
     if (!m.aggro && canSee && (m.st === 'idle' || m.st === 'wander')) { m.aggro = true; m.st = 'notice'; m.t = 0.55; m.vy = 3; m.air = true; emit('mobNotice', { m }); }
     // hop locomotion: a bounce per stride; knockback decays; the body never leaves gentle ground
-    if (speed > 0) { m.hop += dt * speed * 2.4; moveMob(m, Math.sin(m.yaw) * speed * dt, Math.cos(m.yaw) * speed * dt); }
+    if (speed > 0) { m.hop += dt * speed * 2.4; steer(m, m.yaw, speed, dt); }
     if (Math.abs(m.kx) + Math.abs(m.kz) > 0.05) { moveMob(m, m.kx * dt, m.kz * dt); const k = Math.exp(-dt * 7); m.kx *= k; m.kz *= k; }
     // keep apart from each other and from the player
     for (const o of mobs) if (o !== m && o.alive) { const ex = m.x - o.x, ez = m.z - o.z, e = Math.hypot(ex, ez), md = T.r + o.T.r + 0.05; if (e < md && e > 1e-3) moveMob(m, ex / e * (md - e) * 0.5, ez / e * (md - e) * 0.5); }
@@ -478,5 +524,5 @@ window.COMBAT = (() => {
     }
   }
 
-  return { ATK_BASE, ATK_MIN, atkInterval, SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, faceTo, moveMob, WEAK_T, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
+  return { ATK_BASE, ATK_MIN, atkInterval, SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, faceTo, moveMob, steer, WEAK_T, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
 })();
