@@ -9,7 +9,7 @@ window.INPUT = (() => {
   const T = I.touch = { stick: null, ax: 0, ay: 0, sprintOn: false, jumpHeld: false, lookPtr: null, lx: 0, ly: 0 };
   I.isTouch = (() => { try { return /[?&]touch\b/.test(location.search) || (matchMedia('(pointer: coarse)').matches && !matchMedia('(hover: hover)').matches) || (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)); } catch (e) { return false; } })();
   if (I.isTouch) last = 'touch';
-  const KEYMAP = { Space: 'jump', KeyC: 'drop', ControlLeft: 'drop', ControlRight: 'drop', Escape: 'pause', KeyJ: 'attack', KeyK: 'drop', Tab: 'lock', KeyQ: 'lock', Digit1: 's1', Digit2: 's2', Digit3: 's3' };
+  const KEYMAP = { Space: 'jump', KeyC: 'drop', ControlLeft: 'drop', ControlRight: 'drop', Escape: 'pause' };
 
   addEventListener('keydown', e => {
     if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
@@ -19,8 +19,6 @@ window.INPUT = (() => {
   addEventListener('keyup', e => { keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   addEventListener('mousemove', e => { if (I.locked) { mdx += e.movementX; mdy += e.movementY; setLast('kb'); } });
-  // with the pointer locked: left button attacks, right button dodges, middle button locks on
-  addEventListener('mousedown', e => { if (!I.locked) return; const k = ['attack', 'lock', 'drop'][e.button]; if (k) { edge[k] = true; setLast('kb'); } });
   addEventListener('wheel', e => { wheel += Math.sign(e.deltaY); }, { passive: true });
   document.addEventListener('pointerlockchange', () => {
     I.locked = !!document.pointerLockElement;
@@ -50,24 +48,19 @@ window.INPUT = (() => {
     const p = pad();
     if (p) {
       const a = p.axes || [], [lx, ly] = dz(a[0] || 0, a[1] || 0), [rx, ry] = dz(a[2] || 0, a[3] || 0);
-      const b = i => btn(p, i), now = [b(0), b(1), b(9), b(10) || b(7), b(2), b(3), b(5), b(4), b(11)];
+      const b = i => btn(p, i), now = [b(0), b(1), b(9), b(10) || b(7)];
       if (lx || ly || rx || ry || now.some(Boolean)) setLast('pad');
       if (lx || ly) { ax = lx; ay = -ly; }
       lookX = rx; lookY = ry;
       if (now[0] && !padPrev[0]) edge.jump = true;
       if (now[1] && !padPrev[1]) edge.drop = true;
       if (now[2] && !padPrev[2]) edge.pause = true;
-      if (now[4] && !padPrev[4]) edge.attack = true;   // X / Square attacks; Y, RB, LB are the three skills; R3 locks on
-      if (now[5] && !padPrev[5]) edge.s1 = true;
-      if (now[6] && !padPrev[6]) edge.s2 = true;
-      if (now[7] && !padPrev[7]) edge.s3 = true;
-      if (now[8] && !padPrev[8]) edge.lock = true;
       jumpHeld = jumpHeld || now[0]; sprint = sprint || now[3];
       padPrev = now;
     }
-    return { ax, ay, sprint, jumpHeld, jump: !!edge.jump, drop: !!edge.drop, lookX, lookY, attack: !!edge.attack, lock: !!edge.lock, skill: edge.s1 ? 1 : edge.s2 ? 2 : edge.s3 ? 3 : 0 };
+    return { ax, ay, sprint, jumpHeld, jump: !!edge.jump, drop: !!edge.drop, lookX, lookY };
   };
-  I.consume = () => { edge.jump = edge.drop = edge.attack = edge.lock = edge.s1 = edge.s2 = edge.s3 = false; };
+  I.consume = () => { edge.jump = edge.drop = false; };
   I.takePause = () => { const p = !!edge.pause; edge.pause = false; return p; };
   I.mouse = () => { const r = [mdx, mdy, wheel]; mdx = mdy = wheel = 0; return r; };
   I.press = k => { edge[k] = true; };   // test hook
@@ -100,7 +93,7 @@ window.INPUT = (() => {
       if (r === 'stick') { T.stick = null; T.ax = T.ay = 0; I.onStick && I.onStick(0, 0, 0, 0, false); } else T.lookPtr = null;
     };
     layer.addEventListener('pointerup', end); layer.addEventListener('pointercancel', end);
-    // buttons: data-act = jump | grab (dodge, or let go on a wall) | sprint | pause | attack | lock | s1-s3
+    // buttons: data-act = jump | glide | grab | sprint | pause
     for (const b of btns) {
       const act = b.dataset.act;
       b.addEventListener('pointerdown', e => {
@@ -109,7 +102,6 @@ window.INPUT = (() => {
         else if (act === 'grab') edge.drop = true;
         else if (act === 'sprint') { T.sprintOn = !T.sprintOn; b.classList.toggle('on', T.sprintOn); }
         else if (act === 'pause') edge.pause = true;
-        else edge[act] = true;
         try { b.setPointerCapture(e.pointerId); } catch (x) { /* synthetic */ }
       });
       const up = () => { b.classList.remove('down'); if (act === 'jump' || act === 'glide') T.jumpHeld = false; };

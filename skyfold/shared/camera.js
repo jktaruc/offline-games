@@ -37,22 +37,12 @@ window.CAMERA = (() => {
     C.dipV += (-C.dip * 120 - C.dipV * 14) * dt; C.dip += C.dipV * dt;
     C.shake *= Math.exp(-dt * 9);
     C.dist += (C.want - C.dist) * (1 - Math.exp(-dt * 10));
-    // lock-on: swing around behind the player to frame the target, and look a little toward it
-    let lx = 0, lz = 0;
-    C.lk = (C.lk || 0) + ((C.lockOn ? 1 : 0) - (C.lk || 0)) * (1 - Math.exp(-dt * 6));
-    if (C.lockOn) {
-      const ex = C.lockOn.x - C.tgt.x, ez = C.lockOn.z - C.tgt.z, el = Math.hypot(ex, ez);
-      if (el > 0.8) { let d = (Math.atan2(ex, ez) - C.yaw) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; C.yaw += d * (1 - Math.exp(-dt * 5)); }
-      C.pitch += (0.24 - C.pitch) * (1 - Math.exp(-dt * 2.5)); const k = Math.min(2.5, el * 0.35) / (el || 1); C.lkx = ex * k; C.lkz = ez * k;
-    }
-    lx = (C.lkx || 0) * C.lk; lz = (C.lkz || 0) * C.lk;
     const cp = Math.cos(C.pitch), dx = -Math.sin(C.yaw) * cp, dy = Math.sin(C.pitch), dz = -Math.cos(C.yaw) * cp;
     const ty = C.tgt.y + C.dip;
     C.hit = cast(C.tgt.x, ty, C.tgt.z, dx, dy, dz, C.dist);
     if (snap || C.hit < C.cur) C.cur = C.hit;   // pull in at once, ease back out over about 0.25 s
     else C.cur += (C.hit - C.cur) * (1 - Math.exp(-dt / 0.06));
     C.pos.set(C.tgt.x + dx * C.cur, ty + dy * C.cur, C.tgt.z + dz * C.cur);
-    const sh = 0.85 * C.lk, shx = -Math.cos(C.yaw) * sh, shz = Math.sin(C.yaw) * sh; C.pos.x += shx; C.pos.z += shz;   // over the shoulder while locked on
     const wide = P.sprinting || P.state === 'glide';
     C.fovK *= Math.exp(-dt * 5);
     C.fov += ((wide ? 68 : 60) - C.fov) * (snap ? 1 : 1 - Math.exp(-dt * 3));
@@ -63,7 +53,7 @@ window.CAMERA = (() => {
     if (C.cam) {
       const s = C.shake, j = () => (Math.random() - 0.5) * s;
       C.cam.position.set(C.pos.x + j(), C.pos.y + j(), C.pos.z + j());
-      C.cam.lookAt(C.tgt.x + C.la.x + lx + shx, ty, C.tgt.z + C.la.z + lz + shz);
+      C.cam.lookAt(C.tgt.x + C.la.x, ty, C.tgt.z + C.la.z);
       if (Math.abs(C.roll) > 1e-4) C.cam.rotateZ(C.roll);
       const asp = C.cam.aspect || 1.78, fv = Math.min(100, (C.fov + C.fovK) * (1 + Math.max(0, 1.4 - asp) * 0.5));   // taller view on portrait screens
       if (Math.abs(C.cam.fov - fv) > 0.01) { C.cam.fov = fv; C.cam.updateProjectionMatrix(); }
