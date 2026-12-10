@@ -159,7 +159,7 @@ window.HUD = (() => {
     } else {
       const pts = LT.points(S.lv);
       h += `<p class="bpts">${pts > 0 ? `<b>${pts}</b> point${pts > 1 ? 's' : ''} to spend` : 'No points left. You get 3 per level.'}</p><div class="bstats">${LT.STATS.map(([k, n, d]) => `<div class="bst"><span><b>${n} ${L.st[k]}</b><small>${d}</small></span><button data-raise="${k}" ${pts > 0 ? '' : 'disabled'} aria-label="Raise ${n}">+</button></div>`).join('')}</div>
-        <div class="bsum"><span>Attack <b>${S.atk}</b></span><span>Defense <b>${Math.round(S.def)}</b></span><span>Max HP <b>${S.maxHp}</b></span><span>Max SP <b>${S.maxSp}</b></span><span>Critical <b>${Math.round(b.crit * 100)}%</b></span><span>Attack speed <b>${Math.round(b.aspd * 100)}%</b></span></div>`;
+        <div class="bsum"><span>Attack <b>${S.atk}</b></span><span>Defense <b>${Math.round(S.def)}</b></span><span>Max HP <b>${S.maxHp}</b></span><span>Max SP <b>${S.maxSp}</b></span><span>Critical <b>${Math.round(b.crit * 100)}%</b></span><span>Attack speed <b>${Math.round((S.aspd || b.aspd * JOBS.BASE_ASPD) / JOBS.BASE_ASPD * 100)}%</b></span></div>`;
     }
     bagEl.querySelector('.panel').innerHTML = h + '</div>';
   }

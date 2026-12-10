@@ -38,7 +38,7 @@ window.COMBAT = (() => {
     const b = S.b = LOOT.bonus();   // gear, cards and stat points
     const jb = JOBS.bonus();   // job: attack from job level, HP/SP multipliers, defense, attack speed
     S.maxHp = Math.round((100 + 12 * (S.lv - 1) + b.hpFlat) * b.hpMul * jb.hp); S.maxSp = Math.round((30 + 4 * (S.lv - 1)) * b.spMul * jb.sp);
-    S.atk = 10 + 2 * (S.lv - 1) + jb.atk + b.atk; S.def = b.def + jb.def; P.aspd = b.aspd * jb.aspd;
+    S.atk = 10 + 2 * (S.lv - 1) + jb.atk + b.atk; S.def = b.def + jb.def; P.aspd = S.aspd = b.aspd * jb.aspd;
     const w = LOOT.eqItem('weapon'); PL.setGear(w && LOOT.ITEMS[w.id].blade, !!LOOT.eqItem('shield'));
     if (full) { S.hp = S.maxHp; S.sp = S.maxSp; } else { S.hp = Math.min(S.hp, S.maxHp); S.sp = Math.min(S.sp, S.maxSp); }
   }

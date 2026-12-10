@@ -105,7 +105,10 @@ window.JOBS = (() => {
   const reach = () => wtype() === 'sword' ? 2.1 : wtype() === 'staff' ? 9 : 12;
   function swap() { if (!hasJob()) { CB.emit('deny', { why: 'Your Novice skills are all on the bar' }); return; } S.page = 1 - S.page; CB.emit('page', { page: S.page }); }
   // job bonuses for derive(): attack from job level (a job keeps the Novice's +9), HP/SP multipliers, defense, attack speed
-  const bonus = () => { const j = job(); return { atk: hasJob() ? 9 + (S.jlv - 1) : S.jlv - 1, hp: j.hp, sp: j.sp, def: j.def, aspd: j.aspd }; };
+  // attack speed: every attack and skill plays at BASE_ASPD (John: 70 %) times the job's and the weapon's speed (an item's aspd, else by type)
+  const BASE_ASPD = 0.7, WASPD = { sword: 1, staff: 0.95, bow: 1.1 };
+  const weaponAspd = () => { const g = LT.eqItem('weapon'), it = g && LT.ITEMS[g.id]; return (it && it.aspd) || WASPD[wtype()] || 1; };
+  const bonus = () => { const j = job(); return { atk: hasJob() ? 9 + (S.jlv - 1) : S.jlv - 1, hp: j.hp, sp: j.sp, def: j.def, aspd: BASE_ASPD * j.aspd * weaponAspd() }; };
   const newSkills = (from, to) => (hasJob() ? job().skills : JOBS.novice.skills).map(k => SK[k]).filter(k => k.unlock > from && k.unlock <= to).map(k => k.name);
   function canUse(sk) {   // job skills need the job's weapon
     if (sk.weapon && wtype() !== sk.weapon) return `${sk.name} needs ${WNAME[sk.weapon]}`;
@@ -684,6 +687,6 @@ window.JOBS = (() => {
   }
   function reset() { for (const p of projs) { p.on = false; p.mesh.visible = false; } for (const a of areas) { a.on = false; a.ring.visible = a.ring2.visible = false; } if (wall) { wall.on = false; wall.g.visible = false; } S.buffs = {}; }
 
-  return { JOBS, FIRST, COMBOS, SHR, BELL, TR, J, job, wtype, maxJ, hasJob, bar, barKey, locked, combo, reach, swap, bonus, newSkills, canUse, takeMul, hurtMul, noFlinch, buffText, aimYaw, target, fire, onHit,
+  return { BASE_ASPD, JOBS, FIRST, COMBOS, SHR, BELL, TR, J, job, wtype, maxJ, hasJob, bar, barKey, locked, combo, reach, swap, bonus, newSkills, canUse, takeMul, hurtMul, noFlinch, buffText, aimYaw, target, fire, onHit,
     init, restore, tick, animate, reset, setJob, openScreen, closeScreen, startTrial, spawnWave, failTrial, isOpen: () => J.open, projs, areas, applyLook };
 })();
