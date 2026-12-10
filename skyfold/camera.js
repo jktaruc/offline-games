@@ -2,12 +2,13 @@
 window.CAMERA = (() => {
   const W = WORLD, D2R = Math.PI / 180;
   const C = { yaw: Math.PI / 2, pitch: 14 * D2R, want: 5, dist: 5, cur: 5, fov: 60, tgt: new THREE.Vector3(), pos: new THREE.Vector3(),
-    shake: 0, dip: 0, dipV: 0, R: 0.25, HEIGHT: 1.6, PMIN: -60 * D2R, PMAX: 70 * D2R, hit: 99, cam: null, tGlide: 0 };
+    shake: 0, dip: 0, dipV: 0, R: 0.25, HEIGHT: 1.6, PMIN: -60 * D2R, PMAX: 70 * D2R, hit: 99, cam: null, tGlide: 0, la: new THREE.Vector3(), roll: 0, fovK: 0, gy: 0 };
   const clampP = () => { C.pitch = Math.max(C.PMIN, Math.min(C.PMAX, C.pitch)); };
   C.look = (dyaw, dpitch) => { C.yaw += dyaw; C.pitch += dpitch; clampP(); };
   C.zoom = n => { C.want = Math.max(3, Math.min(8, C.want + n * 0.5)); };
   C.set = (yaw, pitch, dist) => { C.yaw = yaw; if (pitch !== undefined) C.pitch = pitch; if (dist !== undefined) C.want = C.dist = C.cur = dist; clampP(); };
   C.kick = (shake, dip = 0) => { C.shake = Math.max(C.shake, shake); C.dipV -= dip; };
+  C.pulse = n => { C.fovK = Math.max(C.fovK, n); };   // a brief FOV punch (glider opens, big jumps)
 
   // march a sphere from the player's head toward the wanted camera spot; returns the free distance
   function cast(ox, oy, oz, dx, dy, dz, maxD) {
@@ -26,7 +27,8 @@ window.CAMERA = (() => {
     const p = renderPos, hy = C.HEIGHT - (P.state === 'land' ? 0.25 : 0);
     if (snap) C.tgt.set(p.x, p.y + hy, p.z);
     else {
-      const kx = 1 - Math.exp(-dt * 20), ky = 1 - Math.exp(-dt * (P.state === 'climb' || P.state === 'mantle' ? 6 : 10));
+      // damped follow: a little softer on the ground (steps and ledges do not jitter), tighter in the air
+      const air = P.state === 'air' || P.state === 'glide', kx = 1 - Math.exp(-dt * (air ? 16 : 18)), ky = 1 - Math.exp(-dt * (P.state === 'climb' || P.state === 'mantle' ? 5 : air ? 9 : 7));
       C.tgt.x += (p.x - C.tgt.x) * kx; C.tgt.z += (p.z - C.tgt.z) * kx; C.tgt.y += (p.y + hy - C.tgt.y) * ky;
       if (Math.abs(p.y + hy - C.tgt.y) > 4) C.tgt.y = p.y + hy;   // respawn teleport
     }
@@ -41,12 +43,19 @@ window.CAMERA = (() => {
     else C.cur += (C.hit - C.cur) * (1 - Math.exp(-dt / 0.06));
     C.pos.set(C.tgt.x + dx * C.cur, ty + dy * C.cur, C.tgt.z + dz * C.cur);
     const wide = P.sprinting || P.state === 'glide';
-    C.fov += ((wide ? 68 : 60) - C.fov) * (snap ? 1 : 1 - Math.exp(-dt * 4));
+    C.fovK *= Math.exp(-dt * 5);
+    C.fov += ((wide ? 68 : 60) - C.fov) * (snap ? 1 : 1 - Math.exp(-dt * 3));
+    // look-ahead: the view leans toward where the player is heading; the sphere cast above still starts at the player
+    const sp = Math.hypot(P.vel.x, P.vel.z), lk = Math.min(1.4, sp * 0.14) * (P.state === 'climb' ? 0.3 : 1);
+    C.la.x += (P.vel.x / (sp || 1) * lk - C.la.x) * (snap ? 1 : 1 - Math.exp(-dt * 2.5)); C.la.z += (P.vel.z / (sp || 1) * lk - C.la.z) * (snap ? 1 : 1 - Math.exp(-dt * 2.5));
+    C.roll += ((P.state === 'glide' ? Math.max(-0.1, Math.min(0.1, -P.turnRate * 0.12)) : 0) - C.roll) * (snap ? 1 : 1 - Math.exp(-dt * 3));
     if (C.cam) {
       const s = C.shake, j = () => (Math.random() - 0.5) * s;
       C.cam.position.set(C.pos.x + j(), C.pos.y + j(), C.pos.z + j());
-      C.cam.lookAt(C.tgt.x, ty, C.tgt.z);
-      if (Math.abs(C.cam.fov - C.fov) > 0.01) { C.cam.fov = C.fov; C.cam.updateProjectionMatrix(); }
+      C.cam.lookAt(C.tgt.x + C.la.x, ty, C.tgt.z + C.la.z);
+      if (Math.abs(C.roll) > 1e-4) C.cam.rotateZ(C.roll);
+      const asp = C.cam.aspect || 1.78, fv = Math.min(100, (C.fov + C.fovK) * (1 + Math.max(0, 1.4 - asp) * 0.5));   // taller view on portrait screens
+      if (Math.abs(C.cam.fov - fv) > 0.01) { C.cam.fov = fv; C.cam.updateProjectionMatrix(); }
     }
   }
   C.update = update;

@@ -22,13 +22,14 @@
   // no GPU (software WebGL) means low power too; #qa keeps full quality so every effect is tested
   const softGL = (() => { try { const gl = document.createElement('canvas').getContext('webgl2'), x = gl && gl.getExtension('WEBGL_debug_renderer_info');
     return !!x && /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)); } catch (e) { return false; } })();
-  const lite = opts.lite || /[?&]lite\b/.test(location.search) || (softGL && location.hash !== '#qa');
+  const lite = opts.lite || /[?&]lite\b/.test(location.search) || (softGL && location.hash !== '#qa' && !/[?&]full\b/.test(location.search));
 
   // ---------- renderer and scene ----------
   const canvas = $('#c');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, powerPreference: 'high-performance' });
   // resolution governor: slow frames lower the render scale (down to half), fast ones raise it again
-  const RES = { base: lite ? 1 : Math.min(devicePixelRatio, 1.75), scale: 1, slow: 0, fast: 0, last: 0 };
+  const touchDev = IN.isTouch, qaMode = location.hash === '#qa';
+  const RES = { base: lite ? 1 : qaMode ? 0.4 : Math.min(devicePixelRatio, touchDev ? 1.25 : 1.75), level: 0, scale: 1, slow: 0, fast: 0, last: 0 };
   renderer.setPixelRatio(RES.base);
   renderer.shadowMap.enabled = !lite; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   function govern(fake) {
@@ -37,35 +38,82 @@
     if (ms > 24) { RES.slow += ms; RES.fast = 0; } else if (ms < 13) { RES.fast += ms; RES.slow = 0; } else { RES.slow = RES.fast = 0; }
     let s = RES.scale;
     if (RES.slow > 300 && s > 0.5) s = Math.max(0.5, s * 0.85);
+    else if (RES.slow > 600 && s <= 0.62 && RES.level < 2) { degrade(++RES.level); RES.slow = 0; }   // still slow at low resolution: drop the post pass, then shadows
     if (RES.fast > 3000 && s < 1) s = Math.min(1, s / 0.9);
     if (s !== RES.scale) { RES.scale = s; RES.slow = RES.fast = 0; renderer.setPixelRatio(RES.base * s); resize(); }
   }
+  function degrade(level) {
+    if (level === 1 && postOn) { postOn = false; skyU.lin.value = 1; resize(); }
+    if (level >= 2 && sun.castShadow) { sun.castShadow = false; renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); }
+  }
   const scene = new THREE.Scene();
-  const FOG = 0xdfe3f4; scene.fog = new THREE.Fog(FOG, 90, 420); scene.background = new THREE.Color(FOG);
+  const FOG = 0xdde2f5; scene.fog = new THREE.Fog(FOG, 70, 560); scene.background = new THREE.Color(FOG);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1500); CAM.cam = camera;
+  // post pass (bloom-like glow, sun shafts, grading, vignette): full quality only, and only if float render targets exist
+  const post = !lite && ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some(x => renderer.extensions.has(x));
+  let postOn = post;
+  const SUN_DIR = new THREE.Vector3(0.42, 0.62, -0.66).normalize();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sun: { value: new THREE.Vector3(0.45, 0.5, -0.74).normalize() } },
+    uniforms: { sun: { value: SUN_DIR }, lin: { value: post ? 2.2 : 1 }, t: W.WINDT },
     vertexShader: 'varying vec3 vd; void main(){ vd = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 sun; varying vec3 vd;
-      void main(){ float h = vd.y; vec3 top = vec3(0.30,0.55,0.88), mid = vec3(0.62,0.78,0.95), hor = vec3(0.99,0.90,0.86), low = vec3(0.87,0.89,0.96);
-        vec3 c = h > 0.0 ? mix(mix(hor, mid, smoothstep(0.0,0.18,h)), top, smoothstep(0.18,0.75,h)) : mix(hor, low, smoothstep(0.0,-0.2,h));
-        float s = max(dot(vd, sun), 0.0); c += vec3(1.0,0.85,0.6) * (pow(s, 600.0) * 1.2 + pow(s, 12.0) * 0.22);
-        gl_FragColor = vec4(c, 1.0); }` }));
-  sky.renderOrder = 999; scene.add(sky);   // drawn last: only the uncovered pixels pay for it
-  const hemi = new THREE.HemisphereLight(0xdcecff, 0xa58f7e, 1.5); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff1dc, 2.4); scene.add(sun, sun.target);
-  const SUN_OFF = new THREE.Vector3(18, 26, -26);
+    fragmentShader: `uniform vec3 sun; uniform float lin, t; varying vec3 vd;
+      float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hh(i), hh(i+vec2(1,0)), f.x), mix(hh(i+vec2(0,1)), hh(i+vec2(1,1)), f.x), f.y); }
+      void main(){ float h = vd.y; vec3 top = vec3(0.22,0.46,0.84), mid = vec3(0.50,0.72,0.95), hor = vec3(0.99,0.88,0.84), low = vec3(0.86,0.88,0.97);
+        vec3 c = h > 0.0 ? mix(mix(hor, mid, smoothstep(0.0,0.2,h)), top, smoothstep(0.2,0.8,h)) : mix(hor, low, smoothstep(0.0,-0.2,h));
+        float s = max(dot(vd, sun), 0.0);
+        c += vec3(1.0,0.78,0.5) * (pow(s, 8.0) * 0.18 + pow(s, 60.0) * 0.28) + vec3(1.0,0.95,0.8) * smoothstep(0.9993, 0.9997, s) * 1.6;   // halo, glow, disc
+        // painted cirrus streaks and a puffy cloud deck near the horizon
+        vec2 q = vd.xz / (abs(vd.y) + 0.35) * 1.4 + vec2(t * 0.004, 0.0);
+        float cl = nz(q * vec2(2.0, 5.0) + 3.0) * 0.6 + nz(q * vec2(5.0, 11.0)) * 0.4;
+        float m = smoothstep(0.52, 0.8, cl) * smoothstep(-0.02, 0.18, h) * (1.0 - smoothstep(0.5, 0.9, h)) * 0.55;
+        c = mix(c, mix(vec3(1.0,0.97,0.95), vec3(0.82,0.82,0.95), smoothstep(0.6, 0.45, cl)), m);
+        c += vec3(1.0,0.8,0.6) * 0.1 * exp(-abs(h) * 14.0) * (0.4 + 0.6 * s);   // horizon haze glow toward the sun
+        gl_FragColor = vec4(pow(c, vec3(lin)), 1.0); }` }));
+  const skyU = sky.material.uniforms; sky.renderOrder = 999; scene.add(sky);   // drawn last: only the uncovered pixels pay for it
+  const hemi = new THREE.HemisphereLight(0xcfe3ff, 0xa58f7e, 1.45); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffeccc, 2.4); scene.add(sun, sun.target);   // warm key
+  const fill = new THREE.DirectionalLight(0x8fa9ff, 0.45); scene.add(fill, fill.target);   // cool fill from the shadow side
+  const SUN_OFF = SUN_DIR.clone().multiplyScalar(40);
   if (!lite) {
-    sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const sc = sun.shadow.camera;
-    sc.left = sc.bottom = -14; sc.right = sc.top = 14; sc.near = 1; sc.far = 90; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
+    sun.castShadow = true; sun.shadow.mapSize.set(touchDev ? 1024 : 2048, touchDev ? 1024 : 2048); const sc = sun.shadow.camera; sun.shadow.radius = 3;
+    sc.left = sc.bottom = -16; sc.right = sc.top = 16; sc.near = 1; sc.far = 100; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
   }
-  W.build(scene, lite);
+  W.build(scene, lite, touchDev ? 0.4 : 1);
   const novice = PL.build(lite); scene.add(novice);
+  let rt = null, postScene = null, postCam = null, postU = null;
+  if (post) {
+    rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
+    postU = { tex: { value: rt.texture }, px: { value: new THREE.Vector2(1, 1) }, sunUV: { value: new THREE.Vector2(2, 2) }, sunK: { value: 0 }, asp: { value: 1 }, kick: { value: 0 } };
+    postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); postScene = new THREE.Scene();
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: postU, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D tex; uniform vec2 px, sunUV; uniform float sunK, asp, kick; varying vec2 vUv;
+        float lum(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+        void main(){
+          vec3 c = texture2D(tex, vUv).rgb, b = vec3(0.0);
+          for (int i = 0; i < 8; i++){ float a = float(i) * 0.785398; vec2 o = vec2(cos(a), sin(a));
+            b += max(texture2D(tex, vUv + o * px * 3.0).rgb - 0.7, 0.0) + max(texture2D(tex, vUv + o * px * 9.0).rgb - 0.7, 0.0) * 0.8; }
+          c += b * 0.035;
+          if (sunK > 0.0){ vec2 d = (sunUV - vUv) * 0.11, p = vUv; float acc = 0.0;
+            for (int i = 0; i < 8; i++){ p += d; acc += lum(max(texture2D(tex, p).rgb - 0.8, 0.0)); }
+            c += vec3(1.0, 0.82, 0.55) * acc * 0.045 * sunK * (1.0 + kick); }
+          float l = lum(c); c = mix(vec3(l), c, 1.12);                                                   // a little more colour
+          c *= mix(vec3(0.95, 0.97, 1.07), vec3(1.05, 1.0, 0.93), smoothstep(0.04, 0.55, l));        // cool shadows, warm lights
+          c = c / (1.0 + c * 0.05) * 1.05;                                                            // soft shoulder
+          vec2 q = (vUv - 0.5) * vec2(asp, 1.0); c *= mix(1.0, 0.74, smoothstep(0.45, 1.05, length(q)));   // vignette
+          c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+          c += (fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+          gl_FragColor = vec4(c, 1.0); }` }));
+    quad.frustumCulled = false; postScene.add(quad);
+  }
 
   // blob shadow (always: it shows where you will land)
-  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ map: W.softTex('rgba(44,35,64,0.55)', 'rgba(44,35,64,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-  blob.rotation.x = -Math.PI / 2; scene.add(blob);
+  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.46, 20), new THREE.MeshBasicMaterial({ map: W.softTex('rgba(44,35,64,0.62)', 'rgba(44,35,64,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const core = new THREE.Mesh(new THREE.CircleGeometry(0.22, 16), new THREE.MeshBasicMaterial({ map: W.softTex('rgba(30,22,48,0.7)', 'rgba(30,22,48,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+  core.position.z = 0.004; blob.add(core);   // a darker contact core under the feet
+  scene.add(blob);
 
   // ---------- particles: dust puffs, sparkles ----------
   const puffTex = W.softTex('rgba(255,255,255,0.95)', 'rgba(255,255,255,0)');
@@ -75,7 +123,7 @@
     s.visible = false; scene.add(s); PUFFS.push({ s, life: 0, max: 1, vx: 0, vy: 0, vz: 0, size: 1, grow: 1 });
   }
   let puffI = 0;
-  const DUST = { grass: new THREE.Color(0xe9e2c6), stone: new THREE.Color(0xd8d0c6), wood: new THREE.Color(0xd9c2a2), spark: new THREE.Color(0xffe38a) };
+  const DUST = { grass: new THREE.Color(0xe9e2c6), stone: new THREE.Color(0xd8d0c6), wood: new THREE.Color(0xd9c2a2), spark: new THREE.Color(0xffe38a), blade: new THREE.Color(0x8fd45f) };
   function puff(x, y, z, o = {}) {
     const p = PUFFS[puffI++ % PUFFS.length], a = o.a !== undefined ? o.a : Math.random() * Math.PI * 2, sp = o.sp || 1.2;
     p.s.position.set(x, y, z); p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; p.vy = o.vy !== undefined ? o.vy : 0.6 + Math.random() * 0.5;
@@ -121,7 +169,46 @@
     lineGeo.attributes.position.needsUpdate = true;
   }
 
+  // leaves and petals drifting in the wind, wrapped around the player
+  const NLV = lite ? 12 : 56, lvPos = new Float32Array(NLV * 3), lvCol = new Float32Array(NLV * 3), lvV = [];
+  const lvTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#fff';
+    x.beginPath(); x.moveTo(16, 3); x.quadraticCurveTo(29, 12, 16, 29); x.quadraticCurveTo(3, 12, 16, 3); x.fill(); return new THREE.CanvasTexture(c); })();
+  const lvGeo = new THREE.BufferGeometry(); lvGeo.setAttribute('position', new THREE.BufferAttribute(lvPos, 3)); lvGeo.setAttribute('color', new THREE.BufferAttribute(lvCol, 3));
+  const leaves = new THREE.Points(lvGeo, new THREE.PointsMaterial({ size: 0.2, map: lvTex, vertexColors: true, transparent: true, alphaTest: 0.3, depthWrite: false, sizeAttenuation: true }));
+  leaves.frustumCulled = false; scene.add(leaves);
+  const LVC = [0x8fd45f, 0xc5e36a, 0xffb8d4, 0xffe38a, 0xf2a15a].map(c => new THREE.Color(c));
+  for (let i = 0; i < NLV; i++) { lvV.push({ ph: Math.random() * 6.28, k: 0.6 + Math.random() * 0.8 }); const c = LVC[i % 5]; lvCol.set([c.r, c.g, c.b], i * 3); lvPos.set([(Math.random() - 0.5) * 50, Math.random() * 12, (Math.random() - 0.5) * 50], i * 3); }
+  let windT = 0;
+  function tickLeaves(dt, c) {
+    windT += dt; const gust = 1.4 + 1.2 * Math.sin(windT * 0.35) + 0.5 * Math.sin(windT * 1.1);
+    for (let i = 0; i < NLV; i++) {
+      const v = lvV[i], o = i * 3;
+      lvPos[o] += (gust * 1.3 * v.k + Math.sin(windT * 1.7 + v.ph) * 0.6) * dt; lvPos[o + 2] += (gust * 0.4 + Math.cos(windT * 1.3 + v.ph) * 0.6) * dt; lvPos[o + 1] += (Math.sin(windT * 2.1 + v.ph * 2) * 0.5 - 0.18 * v.k) * dt;
+      for (const [a, r] of [[0, 25], [2, 25]]) { const d = lvPos[o + a] - (a ? c.z : c.x); if (d > r) lvPos[o + a] -= 2 * r; else if (d < -r) lvPos[o + a] += 2 * r; }
+      const dy = lvPos[o + 1] - c.y; if (dy < -2) lvPos[o + 1] += 14; else if (dy > 12) lvPos[o + 1] -= 14;
+    }
+    lvGeo.attributes.position.needsUpdate = true;
+  }
+
+  // glider wing-tip ribbons (fade as they age)
+  const TRL = lite ? 0 : 16, trPos = new Float32Array(TRL * 4 * 3), trCol = new Float32Array(TRL * 4 * 3), trHist = [[], []], trV = new THREE.Vector3();
+  const trGeo = new THREE.BufferGeometry(); trGeo.setAttribute('position', new THREE.BufferAttribute(trPos, 3)); trGeo.setAttribute('color', new THREE.BufferAttribute(trCol, 3));
+  const trails = new THREE.LineSegments(trGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  trails.frustumCulled = false; scene.add(trails);
+  function tickTrails() {
+    if (!TRL) return;
+    const on = P.state === 'glide' && PL.rig.w.glide > 0.6; PL.rig.tips.forEach((t, w) => {
+      const h = trHist[w]; if (on) { t.getWorldPosition(trV); h.unshift(trV.x, trV.y, trV.z); if (h.length > TRL * 3) h.length = TRL * 3; } else if (h.length) h.length = Math.max(0, h.length - 6);
+      for (let k = 0; k < TRL - 1; k++) {
+        const o = (w * (TRL * 2) + k * 2) * 3, a = k * 3, b = (k + 1) * 3, f = k < h.length / 3 - 1 ? 1 - k / TRL : 0, g = f * 0.55;
+        trPos.set(f ? [h[a], h[a + 1], h[a + 2], h[b], h[b + 1], h[b + 2]] : [0, 0, 0, 0, 0, 0], o); trCol.set([g, g * 0.95, g, g * 0.8, g * 0.76, g * 0.8], o);
+      }
+    });
+    trGeo.attributes.position.needsUpdate = trGeo.attributes.color.needsUpdate = true;
+  }
+
   // ---------- game state ----------
+  const bn = new THREE.Vector3(), bz = new THREE.Vector3(0, 0, 1), sv = new THREE.Vector3(), fw = new THREE.Vector3();
   let paused = true, started = false, acc = 0, last = performance.now(), pulseT = 0, pantT = 0, dragging = false, pausedAt = 0;
   const seen = new Set(), evCount = {}, lastEv = {};
   const renderPos = new THREE.Vector3();
@@ -139,11 +226,14 @@
         else if (e.speed > 3 || e.from === 'glide') { dustRing(7, 0.4, 1.8, e.kind); CAM.kick(Math.min(0.05, e.speed * 0.004), e.speed * 0.05); }
         break;
       case 'jump': dustRing(4, 0.3, 1.2, e.kind); break;
-      case 'step': if (e.sprint || Math.random() < 0.25) puff(x, y + 0.08, z, { sp: 0.5, vy: 0.4, size: 0.25, color: DUST[e.kind], life: 0.45 }); break;
+      case 'step':
+        if (e.sprint || Math.random() < 0.3) puff(x - Math.sin(P.yaw) * 0.15, y + 0.08, z - Math.cos(P.yaw) * 0.15, { sp: 0.5, vy: 0.4, size: e.sprint ? 0.3 : 0.22, color: DUST[e.kind], life: 0.45 });
+        if (e.kind === 'grass' && (e.sprint || Math.random() < 0.4)) for (let i = 0; i < (lite ? 1 : 3); i++) puff(x, y + 0.1, z, { sp: 1.1, vy: 1.4 + Math.random(), size: 0.09, grow: 0.1, color: DUST.blade, life: 0.55, grav: 7 });
+        break;
       case 'grip': if (Math.random() < 0.6) puff(x - P.wall.x * 0.3, y + 1.6, z - P.wall.z * 0.3, { sp: 0.3, vy: -0.6, size: 0.15, color: DUST.stone, life: 0.4 }); break;
       case 'climbJump': for (let i = 0; i < 3; i++) puff(x, y + 0.3, z, { sp: 0.8, vy: -0.5, size: 0.25, color: DUST.stone }); break;
       case 'mantle': for (let i = 0; i < 3; i++) puff(x, y + 0.2, z, { sp: 0.8, vy: 0.2, size: 0.3, color: DUST.stone }); break;
-      case 'glideOpen': CAM.kick(0.03); for (let i = 0; i < 6; i++) puff(x, y + 1, z, { sp: 2.5, vy: 0, size: 0.25, color: DUST.grass, life: 0.35 }); break;
+      case 'glideOpen': CAM.kick(0.03); CAM.pulse(3); for (let i = 0; i < 6; i++) puff(x, y + 1, z, { sp: 2.5, vy: 0, size: 0.25, color: DUST.grass, life: 0.35 }); break;
       case 'exhausted': CAM.kick(0.03); break;
     }
   }
@@ -175,17 +265,33 @@
     CAM.update(dt, P, renderPos, snap);
     const g = W.groundAt(renderPos.x, renderPos.z, renderPos.y + 0.2), hh = renderPos.y - g.y;
     blob.visible = g.y > W.NONE && hh < 30;
-    if (blob.visible) { blob.position.set(renderPos.x, g.y + 0.04, renderPos.z); const k = Math.max(0.35, 1 - hh / 25); blob.scale.setScalar(k + 0.2); blob.material.opacity = k; }
+    if (blob.visible) {   // the contact shadow lies on the slope and softens with height
+      const sm = g.ny < 1 ? W.sample(renderPos.x, renderPos.z, true) : null;
+      if (sm && sm.h > W.NONE && Math.abs(sm.h - g.y) < 0.05) bn.set(sm.nx, sm.ny, sm.nz); else bn.set(0, 1, 0);
+      blob.quaternion.setFromUnitVectors(bz, bn);
+      blob.position.set(renderPos.x, g.y + 0.04, renderPos.z).addScaledVector(bn, 0.01);
+      const k = Math.max(0.35, 1 - hh / 25); blob.scale.setScalar(k + 0.2); blob.material.opacity = k; core.material.opacity = Math.max(0, 1 - hh / 3);
+    }
     sun.position.copy(renderPos).add(SUN_OFF); sun.target.position.copy(renderPos);
-    W.tick(dt); tickPuffs(dt); tickLines(dt);
+    fill.position.copy(renderPos).addScaledVector(SUN_OFF, -0.6); fill.target.position.copy(renderPos);
+    W.tick(dt); tickPuffs(dt); tickLines(dt); tickLeaves(dt, renderPos); tickTrails();
     HUD.update(dt, P, F, camera, renderPos, IN.last());
+    if (!tl.hidden) $('#tgrab').classList.toggle('act', P.state === 'climb');
     AU.update(dt, { speed: P.vel.length(), glide: P.state === 'glide', height: P.hag > 1e6 ? 40 : P.hag, playing: started && !paused });
-    renderer.render(scene, camera);
+    if (postOn) {
+      camera.updateMatrixWorld();
+      sv.copy(SUN_DIR).multiplyScalar(500).add(camera.position).project(camera);
+      camera.getWorldDirection(fw); const fr = fw.dot(SUN_DIR);
+      postU.sunUV.value.set(sv.x * 0.5 + 0.5, sv.y * 0.5 + 0.5); postU.sunK.value = fr > 0.2 ? Math.min(1, (fr - 0.2) * 2) : 0;
+      postU.kick.value += ((P.state === 'glide' ? 0.5 : 0) - postU.kick.value) * Math.min(1, dt * 3);
+      renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+    } else renderer.render(scene, camera);
     govern();
   }
 
   function resize() {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    if (post && postOn) { const d = renderer.getDrawingBufferSize(new THREE.Vector2()); rt.setSize(d.x, d.y); postU.px.value.set(1 / d.x, 1 / d.y); postU.asp.value = w / h; }
   }
   addEventListener('resize', resize); resize();
 
@@ -196,24 +302,49 @@
     ui.title.hidden = true; ui.pause.hidden = true; ui.hud.hidden = false;
     if (!started) { started = true; CAM.set(P.yaw, 14 * Math.PI / 180); }
     paused = false; last = performance.now(); acc = 0;
-    IN.lock(canvas);
+    if (!touchOn()) IN.lock(canvas); else goFull();
+    syncTouch();
   }
   function pause() {
     if (!started || paused) return;
-    paused = true; pausedAt = performance.now(); ui.pause.hidden = false; IN.clear(); IN.unlock(); AU.play('click'); syncOpts();
+    paused = true; pausedAt = performance.now(); ui.pause.hidden = false; IN.clear(); IN.unlock(); AU.play('click'); syncOpts(); syncTouch();
   }
+  // ---------- touch controls, device switching, fullscreen ----------
+  const tl = $('#touch'), tst = $('#tstick');
+  const touchOn = () => IN.last() === 'touch';
+  function syncTouch() {
+    const on = touchOn(); document.body.classList.toggle('touch', on);
+    tl.hidden = !(on && started && !paused);
+    $('#play').textContent = on ? 'Tap to play' : 'Click to play';
+    $('#t-keys').innerHTML = on ? 'Left thumb: move &middot; right side: drag to look &middot; buttons: jump, glide, let go, sprint' : $('#t-keys').dataset.kb;
+    if (ui.pause && !ui.pause.hidden) syncOpts();
+  }
+  $('#t-keys').dataset.kb = $('#t-keys').innerHTML;
+  IN.bindTouch(tl, [...document.querySelectorAll('.tb')]);
+  IN.onDevice = () => syncTouch();
+  IN.onStick = (ox, oy, dx, dy, on) => {
+    tst.classList.toggle('on', on);
+    if (on) { tst.style.left = (ox - 64) + 'px'; tst.style.bottom = (innerHeight - oy - 64) + 'px'; tst.style.setProperty('--kx', dx + 'px'); tst.style.setProperty('--ky', dy + 'px'); }
+    else { tst.style.left = tst.style.bottom = ''; tst.style.setProperty('--kx', '0px'); tst.style.setProperty('--ky', '0px'); }
+  };
+  const fsEl = document.documentElement, fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  function goFull() { if (!fsOK || isFull()) return; try { const p = (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl); if (p && p.catch) p.catch(() => {}); } catch (e) { /* refused */ } }
+  function toggleFull() { if (isFull()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* ignore */ } } else goFull(); }
+  for (const id of ['#fs', '#fs2', '#fs3']) { $(id).hidden = !fsOK; $(id).onclick = toggleFull; }
+  syncTouch();
   $('#play').onclick = play; $('#resume').onclick = play;
   canvas.addEventListener('mousedown', e => { if (started && !paused && !IN.locked) { IN.lock(canvas); dragging = true; } });
   addEventListener('mouseup', () => { dragging = false; });
   addEventListener('mousemove', e => { if (dragging && !IN.locked && started && !paused) CAM.look(-e.movementX * 0.0035 * opts.sens, e.movementY * 0.0035 * opts.sens * (opts.invertY ? -1 : 1)); });
   IN.onPause = () => pause();
-  IN.onAny = code => { if (code === 'KeyM') setMute(!opts.mute); };
+  IN.onAny = code => { if (code === 'KeyM') setMute(!opts.mute); if (code === 'KeyF' && !paused && started) toggleFull(); };
   function setMute(m) { opts.mute = m; saveOpts(opts); AU.setMuted(m); $('#mute').innerHTML = m ? '&#128263;' : '&#128266;'; $('#o-mute').checked = m; }
   $('#mute').onclick = () => { AU.init(); setMute(!opts.mute); };
   function syncOpts() {
     $('#o-sens').value = opts.sens; $('#o-stick').value = opts.stick; $('#o-dist').value = opts.camDist;
     $('#o-inv').checked = opts.invertY; $('#o-lite').checked = opts.lite; $('#o-mute').checked = opts.mute;
-    $('#p-keys').innerHTML = IN.last() === 'pad'
+    $('#p-keys').innerHTML = IN.last() === 'touch' ? 'Left thumb move &middot; drag the right side to look &middot; Jump / Glide / Let go / Sprint (toggle) buttons' : IN.last() === 'pad'
       ? 'Left stick move &middot; right stick camera &middot; A jump / glide &middot; B drop &middot; L3 or RT sprint &middot; Start pause'
       : '<kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump / glide &middot; <kbd>C</kbd> drop &middot; <kbd>M</kbd> mute';
   }
@@ -246,7 +377,7 @@
 
   // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name poses a screenshot) ----------
   window.G = { W, PL, P, F, CAM, IN, AU, HUD, step, render, reset, handle, evCount, lastEv, seen, opts: () => opts, loadOpts, saveOpts, clean, KEY, renderer, scene, camera,
-    lite, softGL, RES, govern, PUFFS, lines: () => lineMat.opacity, start: () => { started = true; paused = false; ui.title.hidden = true; ui.hud.hidden = false; }, paused: () => paused, pause, blob };
+    lite, softGL, post, RES, degrade, postOn: () => postOn, shadowsOn: () => sun.castShadow, syncTouch, touchDev, govern, PUFFS, leaves, trails, lines: () => lineMat.opacity, start: () => { started = true; paused = false; ui.title.hidden = true; ui.hud.hidden = false; ui.pause.hidden = true; syncTouch(); }, paused: () => paused, pause, blob };
   const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
   if (shot && shot !== 'title') {
     G.start(); IN.locked = false;
@@ -254,7 +385,8 @@
     if (shot === 'run') { CAM.set(Math.PI * 0.62, 0.2); IN.keys.KeyW = IN.keys.ShiftLeft = true; for (let i = 0; i < 40; i++) step(); IN.clear(); }
     if (shot === 'climb') { PL.place(T.x - T.r1 - 0.36, T.z, Math.PI / 2); IN.keys.KeyD = true; IN.keys.KeyW = true; for (let i = 0; i < 20; i++) step(); IN.keys.KeyD = false; CAM.set(Math.PI / 2 + 0.7, 0.05, 4.5); for (let i = 0; i < 60; i++) step(); IN.clear(); }
     if (shot === 'glide') { PL.place(T.x + T.r2 - 0.5, T.z, Math.PI / 2, T.top); CAM.set(Math.PI / 2 - 0.5, 0.15, 5); IN.keys.KeyW = true; for (let i = 0; i < 30; i++) step(); IN.press('jump'); for (let i = 0; i < 60; i++) step(); IN.clear(); }
-    for (let i = 0; i < 30; i++) render(STEP, 1, i === 0);
+    for (let i = 0; i < (lite ? 30 : 3); i++) render(lite ? STEP : 0.3, 1, i === 0);
+    if (/[?&]full\b/.test(location.search)) { const d = document.createElement('pre'); d.id = 'shotdata'; d.textContent = canvas.toDataURL('image/jpeg', 0.85); document.body.appendChild(d); }   // tools: full-quality screenshots
   }
   if (/^#(qa|perf)$/.test(location.hash)) document.write('<script src="qa.js"><\/script>');   // parser-inserted, so it runs before the page counts as loaded
 })();

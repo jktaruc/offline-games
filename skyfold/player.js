@@ -235,14 +235,29 @@ window.PLAYER = (() => {
   // ---------------- the Novice: a small rig of joint groups, animated in code ----------------
   const rig = {}; let built = false;
   function build(lite) {
-    const T = (c, extra) => W.toon(c, extra);
+    const rimPatch = m => {   // warm sun-side rim light, stepped like the rest of the cel shading
+      m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        float rimD = 1.0 - saturate(dot(normalize(vViewPosition), normal));
+        float rimM = smoothstep(0.58, 0.66, rimD) * (0.35 + 0.65 * saturate(normal.y * 0.6 + 0.5));
+        gl_FragColor.rgb += vec3(1.0, 0.82, 0.58) * rimM * 0.3;`); };
+      m.customProgramCacheKey = () => 'rim'; return m;
+    };
+    const T = (c, extra) => rimPatch(W.toon(c, extra));
     const mats = { skin: T(0xffd9b8), hair: T(0x6b4a3a), leaf: T(0x7fd05f), tunic: T(0x4aa3c9), trim: T(0xfff2d6), belt: T(0x7a4f3a),
       boot: T(0x7a4f3a), cape: T(0xf08a3c, { side: THREE.DoubleSide }), capeIn: T(0xffc27a, { side: THREE.DoubleSide }), bag: T(0xc98d4f), eye: new THREE.MeshBasicMaterial({ color: 0x2c2340 }),
       glint: new THREE.MeshBasicMaterial({ color: 0xffffff }), cheek: new THREE.MeshBasicMaterial({ color: 0xff9f9a, transparent: true, opacity: 0.7 }) };
-    const ol = new THREE.MeshBasicMaterial({ color: 0x2c2340, side: THREE.BackSide });
+    const olCache = {};
+    const olMat = w => olCache[w] || (olCache[w] = (() => {   // inverted hull pushed out along the normals: an even line on smooth parts
+      const m = new THREE.MeshBasicMaterial({ color: 0x2c2340, side: THREE.BackSide });
+      m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * ' + w + ';'); };
+      m.customProgramCacheKey = () => 'ol' + w; return m; })());
+    const olFlat = new THREE.MeshBasicMaterial({ color: 0x2c2340, side: THREE.BackSide });
     const mesh = (geo, mat, parent, x = 0, y = 0, z = 0, outline = 1.07) => {
       const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = !lite; parent.add(m);
-      if (outline) { const o = new THREE.Mesh(geo, ol); o.scale.setScalar(outline); m.add(o); }
+      if (outline) {
+        const smooth = /Sphere|Capsule|Cylinder/.test(geo.type);
+        const o = new THREE.Mesh(geo, smooth ? olMat(Math.max(0.008, (outline - 1) * 0.2).toFixed(3)) : olFlat); if (!smooth) o.scale.setScalar(outline); m.add(o);
+      }
       return m;
     };
     const root = new THREE.Group(), squash = new THREE.Group(), body = new THREE.Group();
@@ -279,7 +294,7 @@ window.PLAYER = (() => {
     const leg = s => {
       const g = new THREE.Group(); g.position.set(0.1 * s, 0.02, 0); body.add(g);
       mesh(legG, mats.trim, g, 0, -0.2, 0);
-      const b = mesh(bootG, mats.boot, g, 0, -0.45, 0.04, 1.08); b.scale.set(1, 1, 1);
+      const b = mesh(bootG, mats.boot, g, 0, -0.45, 0.04, 1.08); g.userData.boot = b;
       return g;
     };
     // cape: two halves hanging from the shoulders; they spread into the glider
@@ -292,72 +307,100 @@ window.PLAYER = (() => {
       const back = mesh(wingG, mats.capeIn, g, 0, 0, 0.006, 0); back.scale.x = s;
       return g;
     };
-    Object.assign(rig, { root, squash, body, torso, head, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1), capeRoot, wingL: wing(1), wingR: wing(-1),
-      w: { run: 0, air: 0, climb: 0, glide: 0, crouch: 0, sprint: 0 }, sq: 1, sqv: 0, t: 0, bank: 0 });
+    const wL = wing(1), wR = wing(-1), tips = [wL, wR].map((g, i) => { const t = new THREE.Object3D(); t.position.set(0.27 * (i ? -1 : 1), -0.5, 0); g.add(t); return t; });
+    Object.assign(rig, { tuft, tuft2, fringe, tips, root, squash, body, torso, head, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1), capeRoot, wingL: wL, wingR: wR,
+      w: { run: 0, air: 0, climb: 0, glide: 0, crouch: 0, sprint: 0 }, sq: 1, sqv: 0, t: 0, bank: 0,
+      cs: { x: 0, v: 0 }, cz: { x: 0, v: 0 }, hx: { x: 0, v: 0 }, hz: { x: 0, v: 0 }, wo: { x: 0, v: 0 }, lk: { x: 0, v: 0 }, jk: { x: 0, v: 0 }, pv: new V3(), yaw: undefined, wl: 0, lastPos: new V3() });
     built = true;
     return root;
   }
 
   const ease = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
   function onEventForRig(e) {
-    if (e.type === 'jump') { rig.sq = 0.78; rig.sqv = 6; }
-    if (e.type === 'land') { const k = Math.min(1, (e.speed || 0) / 16); rig.sq = 1 - 0.15 - 0.2 * k - (e.heavy ? 0.12 : 0); rig.sqv = 0; }
+    if (e.type === 'jump') { rig.sq = 0.78; rig.sqv = 6; rig.jk.x = 1; rig.jk.v = 0; }
+    if (e.type === 'land') { const k = Math.min(1, (e.speed || 0) / 16); rig.sq = 1 - 0.15 - 0.2 * k - (e.heavy ? 0.12 : 0); rig.sqv = 0; rig.lk.x = 0.3 + 0.7 * k; rig.lk.v = 0; }
     if (e.type === 'glideOpen') { rig.sq = 1.12; rig.sqv = -2; }
     if (e.type === 'climbJump') { rig.sq = 1.15; }
     if (e.type === 'mantle') { rig.sq = 0.85; }
   }
+  const spr = (s, target, k, c, dt) => { s.v += ((target - s.x) * k - s.v * c) * dt; s.x += s.v * dt; };
+  const sst = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
   function animate(dt, renderPos) {
     if (!built) return;
     const R = rig, w = R.w, st = P.state; R.t += dt;
+    const sdt = Math.min(dt, 0.05);
     const hs = Math.hypot(P.vel.x, P.vel.z), onGround = st === 'ground' || st === 'land';
+    // blended state weights (every transition eases; none snaps)
     w.run = ease(w.run, onGround ? Math.min(1, hs / FEEL.walk) : 0, 12, dt);
     w.sprint = ease(w.sprint, P.sprinting ? 1 : 0, 6, dt);
     w.air = ease(w.air, st === 'air' ? 1 : 0, 10, dt);
-    w.climb = ease(w.climb, st === 'climb' || st === 'mantle' ? 1 : 0, 14, dt);
+    w.climb = ease(w.climb, st === 'climb' || st === 'mantle' ? 1 : 0, 12, dt);
     w.glide = ease(w.glide, st === 'glide' ? 1 : 0, 9, dt);
     w.tired = ease(w.tired || 0, P.exhausted ? 1 : 0, 4, dt);
     w.crouch = ease(w.crouch, st === 'land' ? 1 : st === 'mantle' ? 0.4 : 0, st === 'land' ? 30 : 8, dt);
+    w.rise = ease(w.rise || 0, st === 'air' && P.vel.y > 0.5 ? 1 : 0, 14, dt);   // arms up while rising, spread while falling
     // squash and stretch spring (stretch while rising)
     const target = st === 'air' ? 1 + Math.max(-0.06, Math.min(0.1, P.vel.y * 0.014)) : 1;
-    R.sqv += ((target - R.sq) * 260 - R.sqv * 16) * dt; R.sq += R.sqv * dt;
+    R.sqv += ((target - R.sq) * 260 - R.sqv * 16) * sdt; R.sq += R.sqv * sdt;
     const sq = Math.max(0.6, Math.min(1.3, R.sq));
     R.squash.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
-    R.root.position.copy(renderPos); R.root.rotation.y = P.yaw;
+    // render yaw is eased: corners and climbing turns never pop
+    if (R.yaw === undefined || R.lastPos.distanceToSquared(renderPos) > 9) R.yaw = P.yaw; else R.yaw += angTo(R.yaw, P.yaw) * (1 - Math.exp(-dt * (w.climb > 0.5 ? 14 : 28)));
+    R.lastPos.copy(renderPos);
+    R.root.position.copy(renderPos); R.root.rotation.y = R.yaw;
+    // local acceleration drives the secondary motion (cape, hair)
+    const ax = dt > 0 ? Math.max(-40, Math.min(40, (P.vel.x - R.pv.x) / Math.max(dt, 1 / 120))) : 0, az = dt > 0 ? Math.max(-40, Math.min(40, (P.vel.z - R.pv.z) / Math.max(dt, 1 / 120))) : 0, ay = dt > 0 ? Math.max(-40, Math.min(40, (P.vel.y - R.pv.y) / Math.max(dt, 1 / 120))) : 0;
+    R.pv.copy(P.vel);
+    const sy = Math.sin(R.yaw), cy = Math.cos(R.yaw), aF = ax * sy + az * cy, aS = ax * cy - az * sy, vF = P.vel.x * sy + P.vel.z * cy;
     const run = w.run * (1 - w.climb), ph = P.stepPhase * Math.PI; R.br = (R.br || 0) + dt * (2.3 + w.tired * 5); const breathe = Math.sin(R.br);
     const swing = Math.sin(ph) * (0.7 + 0.35 * w.sprint) * run;
+    spr(R.lk, 0, 120, 11, sdt); spr(R.jk, 0, 90, 9, sdt);
+    const mU = st === 'mantle' && P.mantle ? Math.min(1, P.mantle.t / P.mantle.dur) : 0;
     // body: bob, lean, glide pitch, bank
     R.bank = ease(R.bank, st === 'glide' ? Math.max(-0.6, Math.min(0.6, P.turnRate * 1.2)) : 0, 5, dt);
-    R.body.position.y = 0.55 + Math.abs(Math.cos(ph)) * 0.06 * run - w.crouch * 0.22 + w.glide * 0.35;
-    R.body.rotation.x = (0.08 + 0.18 * w.sprint) * run + w.glide * 1.25 + w.crouch * 0.35 - w.climb * 0.1 + w.tired * 0.22 * (1 - w.climb) * (1 - w.glide);
-    R.body.rotation.z = -R.bank;
+    R.wl = ease(R.wl, st === 'climb' ? Math.asin(Math.max(-0.9, Math.min(0.9, P.wall.y))) : 0, 10, dt);   // lean with the wall's slope
+    R.body.position.y = 0.55 + Math.abs(Math.cos(ph)) * 0.06 * run - w.crouch * 0.22 + w.glide * 0.35 - R.lk.x * 0.13 - R.jk.x * 0.05;
+    R.body.rotation.x = (0.08 + 0.18 * w.sprint) * run + w.glide * 1.25 + w.crouch * 0.35 - w.climb * 0.1 + w.tired * 0.22 * (1 - w.climb) * (1 - w.glide)
+      + R.lk.x * 0.22 + w.climb * R.wl * 0.9 + Math.sin(mU * Math.PI) * 0.35 + Math.max(-0.12, Math.min(0.12, -aF * 0.004)) * run;
+    R.body.rotation.z = -R.bank + Math.max(-0.08, Math.min(0.08, aS * 0.003)) * (1 - w.glide) * (1 - w.climb);
     R.body.position.z = w.climb * 0.05;
     R.torso.scale.y = 1 + breathe * (0.02 + w.tired * 0.04) * (1 - run * 0.5);
     R.head.rotation.x = -R.body.rotation.x * 0.5 + breathe * (0.02 + w.tired * 0.05) - w.glide * 0.2 + w.tired * 0.3 * (1 - w.climb);
     R.head.rotation.y = Math.sin(R.t * 0.6) * 0.12 * (1 - run) * (1 - w.climb) * (1 - w.glide);
-    // climbing: hand over hand, legs pushing
+    // climbing: hand over hand, legs pushing; the mantle reaches up, then presses down to push off the ledge
     const cp = P.climbPhase / 0.55 * Math.PI, cl = w.climb;
-    const climbArm = s => -2.5 + Math.sin(cp + (s > 0 ? 0 : Math.PI)) * 0.55;
-    // arms
+    const climbArm = s => st === 'mantle' ? -2.5 + 2.1 * sst((mU - 0.35) / 0.5) : -2.5 + Math.sin(cp + (s > 0 ? 0 : Math.PI)) * 0.55;
     for (const [arm, s] of [[R.armL, 1], [R.armR, -1]]) {
       const runA = swing * s * 1.1, idleA = Math.sin(R.t * 2.3 + s) * 0.05;
-      arm.rotation.x = (runA + idleA) * (1 - cl) * (1 - w.glide) + climbArm(s) * cl - w.air * 0.5 * (1 - w.glide) * (1 - cl) + w.glide * 0.2;
-      arm.rotation.z = s * (0.12 + w.air * 0.9 * (1 - cl) + w.glide * 1.15 + w.crouch * 0.4) * (1 - cl * 0.6);
+      arm.rotation.x = (runA + idleA) * (1 - cl) * (1 - w.glide) + climbArm(s) * cl - (w.air * 0.5 + w.rise * 0.8 + R.jk.x * 0.7) * (1 - w.glide) * (1 - cl) + w.glide * 0.2;
+      arm.rotation.z = s * (0.12 + w.air * (0.5 + 0.4 * (1 - w.rise)) * (1 - cl) + w.glide * 1.15 + w.crouch * 0.4 + R.lk.x * 0.35) * (1 - cl * 0.6);
     }
-    // legs
+    // legs: swing, lift on the forward stroke, boots stay flatter on the ground (foot IK-lite)
     for (const [leg, s] of [[R.legL, 1], [R.legR, -1]]) {
-      const climbL = Math.sin(cp + (s > 0 ? Math.PI : 0)) * 0.5 - 0.35;
-      leg.rotation.x = -swing * s * (1 - cl) + climbL * cl + w.air * (s > 0 ? -0.7 : 0.25) * (1 - w.glide) + w.glide * 0.15 - w.crouch * 0.9;
+      const climbL = (st === 'mantle' ? 0.7 * (1 - mU) - 0.35 : Math.sin(cp + (s > 0 ? Math.PI : 0)) * 0.5 - 0.35);
+      const lift = Math.max(0, Math.cos(ph) * s) * (0.05 + 0.04 * w.sprint) * run;
+      leg.position.y = 0.02 + lift;
+      leg.rotation.x = -swing * s * (1 - cl) + climbL * cl + w.air * (s > 0 ? -0.7 : 0.25) * (1 - w.glide) * (0.6 + 0.4 * w.rise) + w.glide * 0.15 - w.crouch * 0.9 - R.lk.x * 0.5 - R.jk.x * 0.4 * s;
       leg.rotation.z = s * 0.05 * w.glide;
+      leg.userData.boot.rotation.x = swing * s * 0.75 * (1 - cl) + R.lk.x * 0.4 + w.air * 0.25;
     }
-    // cape: sways while running, streams in the air, spreads into wings when gliding
+    // cape and hair: spring-driven secondary motion that overshoots on starts, stops and turns
     const flap = Math.sin(R.t * (st === 'glide' ? 16 : 5)) * (st === 'glide' ? 0.04 : 0.08);
-    R.capeRoot.rotation.x = 0.15 + run * (0.35 + 0.4 * w.sprint) + w.air * 0.8 + flap * (1 - w.glide) - w.glide * 0.15;
+    spr(R.cs, 0.15 + run * (0.35 + 0.4 * w.sprint) + w.air * 0.8 - w.glide * 0.15 - aF * 0.012 - ay * 0.006 * (1 - w.glide), 70, 7, sdt);
+    spr(R.cz, -aS * 0.01, 60, 6, sdt);
+    R.capeRoot.rotation.x = R.cs.x + flap * (1 - w.glide); R.capeRoot.rotation.z = R.cz.x * (1 - w.glide);
+    R.wo.v += (((st === 'glide' ? 1 : 0) - R.wo.x) * 150 - R.wo.v * 11) * sdt; R.wo.x += R.wo.v * sdt;   // wings open with a little overshoot, close with a settle
+    const wo = Math.max(-0.05, R.wo.x);
     for (const [wg, s] of [[R.wingL, 1], [R.wingR, -1]]) {
-      wg.rotation.z = s * (0.05 + w.glide * 1.35) + flap * w.glide * s;
-      wg.rotation.y = -s * w.glide * 0.15;
-      wg.rotation.x = -w.glide * 0.25;
-      wg.scale.set(1 + w.glide * 2.6, 1 + w.glide * 0.45, 1);
+      wg.rotation.z = s * (0.05 + wo * 1.35) + flap * w.glide * s - R.cz.x * 0.2 * (1 - w.glide);
+      wg.rotation.y = -s * wo * 0.15 - R.bank * s * 0.18 * w.glide;
+      wg.rotation.x = -wo * 0.25 - R.bank * s * 0.25 * w.glide + Math.sin(R.t * 3 + s) * 0.03 * w.glide;
+      wg.scale.set((1 + wo * 2.6) * (1 + R.bank * s * 0.12 * w.glide), 1 + wo * 0.45, 1);
     }
+    spr(R.hx, -aF * 0.02 - ay * 0.01 - run * 0.25 - w.glide * 0.5, 120, 9, sdt); spr(R.hz, -aS * 0.02, 120, 9, sdt);
+    const hf = Math.sin(R.t * 3.1) * 0.06;
+    R.tuft.rotation.set(-0.5 + R.hx.x + hf, 0.3, 0.15 + R.hz.x); R.tuft2.rotation.set(-1.1 + R.hx.x * 1.4 - hf, -0.8, -0.4 + R.hz.x * 1.4);
+    R.fringe.rotation.z = R.hz.x * 0.5; R.fringe.rotation.x = R.hx.x * 0.4;
   }
 
   return { P, FEEL, GRAV, JUMPV, step, place, build, animate, onEventForRig, rig, heightAboveGround, drain };

@@ -41,7 +41,7 @@ window.HUD = (() => {
     const key = device + list.map(l => l.join(':')).join('|');
     if (key !== H.promptKey) {
       H.promptKey = key;
-      prompts.innerHTML = list.map(([k, t]) => `<div>${k ? `<kbd class="${device === 'pad' ? 'pad' : ''}">${G[k]}</kbd>` : ''}${t}</div>`).join('');
+      prompts.innerHTML = list.map(([k, t]) => `<div>${k && device !== 'touch' ? `<kbd class="${device === 'pad' ? 'pad' : ''}">${G[k]}</kbd>` : ''}${t}</div>`).join('');
     }
   }
   function popup(title, sub) {
