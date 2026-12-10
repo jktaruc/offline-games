@@ -213,10 +213,13 @@ window.WORLD = (() => {
   };
   // BotW-style grass: tapered curved blades, root-to-tip gradient, wind from a scrolling noise field
   // (the whole meadow ripples in travelling gusts, with light and dark waves), tips bend most.
-  const botw = (mat) => {
+  const botw = (mat, flower) => {
     mat.onBeforeCompile = sh => {
       sh.uniforms.uT = WINDT; sh.uniforms.uPush = PUSH;
-      sh.vertexShader = `uniform float uT; uniform vec4 uPush[4]; varying float vGust; attribute float aR;
+      sh.vertexShader = `uniform float uT; uniform vec4 uPush[4]; varying float vGust;
+        #ifndef FLOWER
+        attribute float aR;
+        #endif
         float gh(vec2 p){ p = fract(p * vec2(0.3183, 0.3678)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
         float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(gh(i), gh(i + vec2(1,0)), f.x), mix(gh(i + vec2(0,1)), gh(i + vec2(1,1)), f.x), f.y); }
@@ -226,7 +229,11 @@ window.WORLD = (() => {
         vec3 ip = vec3(instanceMatrix[3]);
         float cd = distance(ip, cameraPosition);
         float keepF = mix(1.0, 0.2, smoothstep(24.0, 72.0, cd));          // fraction of tufts kept at this distance
-        float kp = 1.0 - smoothstep(keepF - 0.12, keepF, aR);             // soft per-tuft fade: no visible density band
+        #ifdef FLOWER
+        float kp = 1.0;
+        #else
+        float kp = 1.0 - smoothstep(keepF - 0.12, keepF, aR);
+        #endif             // soft per-tuft fade: no visible density band
         float dfade = (1.0 - smoothstep(70.0, 100.0, cd)) * kp; transformed *= mix(0.0, 1.0, dfade);
         float hh = max(transformed.y, 0.0), bend = hh * hh * 3.2;
         float g1 = gn(ip.xz * 0.06 + vec2(uT * 0.42, uT * 0.17)), g2 = gn(ip.xz * 0.23 - vec2(uT * 0.9, -uT * 0.35));
@@ -243,7 +250,8 @@ window.WORLD = (() => {
       sh.fragmentShader = 'varying float vGust;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb *= 0.88 + vGust * 0.34; diffuseColor.rgb += vec3(0.05, 0.07, 0.0) * smoothstep(0.55, 0.85, vGust);`);
     };
-    mat.customProgramCacheKey = () => 'sway-botw'; return mat;
+    if (flower) mat.defines = { FLOWER: 1 };
+    mat.customProgramCacheKey = () => 'sway-botw' + (flower ? 'F' : ''); return mat;
   };
   const col3 = (h) => new THREE.Color(h);
   const GRASS = [col3(0x86c95a), col3(0xa6d968), col3(0x6fb957)], ROCK = col3(0xc9ae92), ROCK2 = col3(0x9a7f74), EARTH = col3(0x8b6a55), MOSS = col3(0x7fb85c);
@@ -427,8 +435,29 @@ window.WORLD = (() => {
     vis.flag = flag; vis.flagBase = Float32Array.from(fg.attributes.position.array);
     // trees: soft, domed canopies lit from above, with painterly noise
     const trunkG = new THREE.CylinderGeometry(0.28, 0.4, 3.4, 7); trunkG.translate(0, 1.7, 0);
-    const leafG = bake([[new THREE.IcosahedronGeometry(1, 1), new THREE.Matrix4(), (x, y, z, nx, ny) => tc.setRGB(0.62 + 0.38 * Math.max(0, ny), 0.7 + 0.3 * Math.max(0, ny), 0.82 + 0.1 * ny)]]);
-    const trunkM = paint(toon(0x8a5a3c), 0.7, 0.2), leafM = [0x5fb35a, 0x79c95f, 0x4f9f58].map(c => paint(toon(c, { vertexColors: true }), 0.45, 0.2));
+    // canopy blob: a dark inner core plus a shell of small pointed leaf cards. Card normals follow the sphere (soft painted shading),
+    // colour is darker inside / low, lighter and yellower at the top, with random variation per card.
+    const leafG = (() => {
+      const P = [], Nn = [], C = [], rr = (() => { let z = 7; return () => { z = (z * 16807) % 2147483647; return (z - 1) / 2147483646; }; })(), core = new THREE.IcosahedronGeometry(0.78, 1).toNonIndexed(), cp = core.attributes.position, cn = core.attributes.normal;
+      for (let i = 0; i < cp.count; i++) { P.push(cp.getX(i), cp.getY(i), cp.getZ(i)); Nn.push(cn.getX(i), cn.getY(i), cn.getZ(i)); C.push(0.38, 0.5, 0.62); }
+      const cards = lite ? 26 : 70, v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), qq = new THREE.Quaternion(), qz = new THREE.Quaternion(), tmp = new THREE.Vector3();
+      for (let i = 0; i < cards; i++) {
+        const u = rr() * 2 - 1, a = rr() * Math.PI * 2, rad = Math.sqrt(1 - u * u); v.set(rad * Math.cos(a), u, rad * Math.sin(a));
+        const R = 0.82 + rr() * 0.28, len = 0.5 + rr() * 0.3, w = 0.2 + rr() * 0.1;
+        qq.setFromUnitVectors(up, tmp.copy(v).add(new THREE.Vector3((rr() - 0.5) * 0.7, (rr() - 0.5) * 0.7, (rr() - 0.5) * 0.7)).normalize()); qz.setFromAxisAngle(v, rr() * 6.28); qq.premultiply(qz);
+        const lp = [[0, 0, 0], [-w, len * 0.4, 0.06], [w, len * 0.4, 0.06], [0, len, 0.12]].map(q => new THREE.Vector3(...q).applyQuaternion(qq).addScaledVector(v, R));
+        const top = Math.max(0, v.y), lum = 0.55 + 0.45 * (v.y * 0.5 + 0.5) + (rr() - 0.5) * 0.25;
+        for (const k of [0, 1, 2, 1, 3, 2]) {
+          P.push(lp[k].x, lp[k].y, lp[k].z); Nn.push(v.x, v.y * 0.6 + 0.4, v.z);
+          const tip = k === 3 ? 1.08 : k === 0 ? 0.9 : 1;
+          C.push(Math.min(1, (0.62 + 0.3 * top + (rr() > 0.9 ? 0.15 : 0)) * lum * tip), Math.min(1, (0.7 + 0.3 * top) * lum * tip), (0.78 - 0.18 * top) * lum * tip);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+      return g;
+    })();
+    const trunkM = paint(toon(0x8a5a3c), 0.7, 0.2), leafM = [0x5fb35a, 0x79c95f, 0x4f9f58].map(c => paint(toon(c, { vertexColors: true, side: THREE.DoubleSide }), 0.45, 0.2));
     for (const t of trees) {
       const g = new THREE.Group(); g.position.set(t.x, t.y - 0.2, t.z); g.scale.setScalar(t.s); g.rotation.y = t.x * 1.7;
       const tr = new THREE.Mesh(trunkG, trunkM); tr.castShadow = !lite; g.add(tr);
@@ -467,12 +496,12 @@ window.WORLD = (() => {
     // dense continuous meadow: ~4x more tufts, split into 6 map chunks so off-screen ground is frustum-culled
     const N = lite ? 2400 : Math.round(110000 * (dens || 1)), CS = 24, grassMat = botw(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }));
     const CX = 9, CZ = 6, chunks = Array.from({ length: CX * CZ }, () => ({ m: [], c: [], r: [] }));
-    const FCOL = [0xffffff, 0xffd84d, 0xff9fc8, 0xb9a8ff], FPER = lite ? 20 : Math.round(90 * (dens || 1)), flows = FCOL.map(c => {
+    const FCOL = [0xffffff, 0xffd84d, 0xff9fc8, 0xb9a8ff, 0xff8a4d, 0x7fc4ff], FPER = lite ? 40 : Math.round(750 * (dens || 1)), flows = FCOL.map(c => {
       const head = [new THREE.IcosahedronGeometry(0.075, 0), mat4(0, 0.26, 0, 0, 0, 0, 1, 0.55, 1), () => col3(c)], eye = [new THREE.IcosahedronGeometry(0.035, 0), mat4(0, 0.285, 0), () => col3(0xffe58a)];
       const stem = [new THREE.CylinderGeometry(0.01, 0.014, 0.26, 4), mat4(0, 0.13, 0), () => col3(0x4f9c4a)];
-      return new THREE.InstancedMesh(bake([stem, head, eye]), sway(toon(0xffffff, { vertexColors: true }), 1.5, 'f'), FPER);
+      return new THREE.InstancedMesh(bake([stem, head, eye]), botw(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }), true), FPER);
     });
-    const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3(), fn = [0, 0, 0, 0];
+    const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3(), fn = [0, 0, 0, 0, 0, 0];
     let n = 0; const tcol = new THREE.Color();
     for (let k = 0; k < 1200000 && (n < N || fn.some(c => c < FPER)); k++) {
       const x = -62 + rnd() * 210, z = -62 + rnd() * 124, s = sample(x, z, true);
@@ -481,10 +510,15 @@ window.WORLD = (() => {
       if (n < N && (clump > -1.5 || rnd() < 0.6)) {
         e.set((rnd() - 0.5) * 0.3, rnd() * 3, (rnd() - 0.5) * 0.3); q.setFromEuler(e); const k2 = 0.7 + rnd() * 0.8; sc.set(k2, k2 * (0.8 + rnd() * 0.7), k2);
         const ch = chunks[Math.min(CX - 1, Math.floor((x + 62) / CS)) * CZ + Math.min(CZ - 1, Math.floor((z + 62) / CS))]; ch.m.push(mtx.compose(p.set(x, s.h - 0.03, z), q, sc).clone()); n++; ch.r.push(rnd()); ch.c.push(tcol.setHSL(0.27 + rnd() * 0.07 - Math.max(0, clump) * 0.02, 0.4 + rnd() * 0.25, 0.78 + rnd() * 0.2).clone());
-      } else if (clump > 0.4) {
-        const fi = Math.floor(rnd() * 4); if (fn[fi] >= FPER) continue;
-        e.set(0, rnd() * 3, 0); q.setFromEuler(e); const k3 = 0.8 + rnd() * 0.6;
-        flows[fi].setMatrixAt(fn[fi]++, mtx.compose(p.set(x, s.h - 0.02, z), q, sc.set(k3, k3, k3)));
+      }
+      if (rnd() < 0.05 && fn.some(c => c < FPER)) {   // flower clusters of 2-6 spread through the meadow
+        const cnt = 2 + Math.floor(rnd() * 5), fc = Math.floor(rnd() * 6);
+        for (let j = 0; j < cnt; j++) {
+          const fi = rnd() < 0.7 ? fc : Math.floor(rnd() * 6); if (fn[fi] >= FPER) continue;
+          const fx = x + (rnd() - 0.5) * 1.4, fz = z + (rnd() - 0.5) * 1.4, fs = sample(fx, fz, true); if (fs.h <= NONE || fs.ny < 0.9) continue;
+          e.set(0, rnd() * 3, 0); q.setFromEuler(e); const k3 = 0.8 + rnd() * 0.8;
+          flows[fi].setMatrixAt(fn[fi]++, mtx.compose(p.set(fx, fs.h - 0.02, fz), q, sc.set(k3, k3 * (0.9 + rnd() * 0.5), k3)));
+        }
       }
     }
     // chunks: each tuft gets a random rank r; chunks are sorted by r so the nearest chunks show everything and far chunks only a prefix
