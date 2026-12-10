@@ -121,9 +121,10 @@ window.HUD = (() => {
   function hurt(k = 1) { K.hv = Math.min(1, K.hv + 0.6 * k); st.classList.remove('hit'); void st.offsetWidth; st.classList.add('hit'); }
   // ---------- bag screen: items, gear (with card slots) and stat points. The game pauses while it is open. ----------
   const bagEl = $('#bag');
-  const B = { tab: 'bag', sel: null, open: false };
+  const B = { tab: 'bag', sel: null, gi: 0, open: false };
   const icon = id => { const t = LOOT.iconTex(id); return t.image._url || (t.image._url = t.image.toDataURL()); };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const gname = g => esc(LOOT.ITEMS[g.id].name) + (g.r ? ` +${g.r}` : '');
   function bagDraw(C) {
     const LT = LOOT, L = LT.L, I = LT.ITEMS, S = C.S, b = S.b || LT.bonus();
     let h = `<div class="bhead"><b>✦ ${L.glints} Glints</b><button class="bx" data-do="close" aria-label="Close">✕</button></div>
@@ -135,14 +136,23 @@ window.HUD = (() => {
       if (it && L.inv[B.sel]) {
         h += `<div class="bdet"><b>${esc(it.name)}</b><p>${esc(it.desc)}</p>`;
         if (it.kind === 'use') h += `<button class="bact" data-use="${it.id}">Use</button>`;
-        if (it.kind === 'card') { const free = L.gear.map((g, i) => [g, i]).filter(([g]) => !g.card && I[g.id].slots); h += free.length ? `<p class="bnote">Slot it into (this is for good):</p>` + free.map(([g, i]) => `<button class="bact" data-card="${it.id}" data-gi="${i}">${esc(I[g.id].name)}</button>`).join('') : '<p class="bnote">No gear with a free card slot.</p>'; }
+        if (it.kind === 'card') { const free = L.gear.map((g, i) => [g, i]).filter(([g, i]) => g.cards.length < (I[g.id].slots || 0) && GEAR.fits(it.id, GEAR.info(g.id).slot)); h += `<p class="bnote">Fits: ${GEAR.fitNames(it.id)}. Slot it into (this is for good):</p>` + (free.length ? free.map(([g, i]) => `<button class="bact" data-card="${it.id}" data-gi="${i}">${gname(g)}</button>`).join('') : '<p class="bnote">No piece with a free, matching card slot.</p>'); }
         if (it.kind === 'mat') h += `<p class="bnote">Worth ${it.value} Glints at a shop (shops come later).</p>`;
         h += '</div>';
       }
     } else if (B.tab === 'gear') {
-      h += `<div class="bslots">${LT.SLOTS.map(sl => { const g = LT.eqItem(sl); return `<div class="bslot"><small>${LT.SLOTNAME[sl]}</small>${g ? `<img src="${icon(g.id)}" alt=""><b>${esc(I[g.id].name)}</b>${g.card ? `<em>${esc(I[g.card].name)}</em>` : ''}` : '<b class="dim">empty</b>'}</div>`; }).join('')}</div>
-        <p class="bnote">Tap a piece to put it on or take it off.</p><div class="blist">${L.gear.map((g, i) => { const it = I[g.id], on = L.eq[it.slot] === i;
-          return `<button class="bgear ${on ? 'on' : ''}" data-eq="${i}"><img src="${icon(g.id)}" alt=""><span><b>${esc(it.name)}</b><small>${esc(it.desc)}${g.card ? ' · ' + esc(I[g.card].name) : it.slots ? ' · 1 free card slot' : ''}</small></span>${on ? '<i>On</i>' : ''}</button>`; }).join('')}</div>`;
+      const sg = L.gear[B.gi]; if (!sg) B.gi = L.eq.weapon;
+      h += `<div class="bslots">${LT.SLOTS.map(sl => { const gi = L.eq[sl], g = gi === null ? null : L.gear[gi]; return `<button class="bslot ${g && B.gi === gi ? 'on' : ''}" ${g ? `data-gsel="${gi}"` : 'disabled'}><small>${LT.SLOTNAME[sl]}</small>${g ? `<img src="${icon(g.id)}" alt=""><b class="t${(I[g.id].tier || 0)}">${gname(g)}</b>${g.cards.length ? `<em>${g.cards.length} card${g.cards.length > 1 ? 's' : ''}</em>` : ''}` : '<b class="dim">empty</b>'}</button>`; }).join('')}</div>`;
+      const g = L.gear[B.gi];
+      if (g) {
+        const it = I[g.id], on = LT.eqKey(B.gi), inf = GEAR.refineInfo(g.id, g.r || 0), ok = GEAR.canUse(it);
+        h += `<div class="bdet"><b class="t${it.tier || 0}">${gname(g)}</b> <small>${GEAR.TIERS[it.tier || 0].name} ${GEAR.info(g.id).type || GEAR.KINDNAME[GEAR.info(g.id).slot].toLowerCase()}</small><p>${esc(GEAR.statText(g.id, g.r || 0))}</p><p class="bnote">${esc(it.desc)}</p>
+          <p class="bcards">${Array.from({ length: it.slots || 0 }, (_, k) => g.cards[k] ? `<span class="cs on">${esc(I[g.cards[k]].name)}<small>${esc(I[g.cards[k]].desc)}</small></span>` : '<span class="cs">Empty card slot</span>').join('')}</p>
+          ${ok ? `<button class="bact" data-eq="${B.gi}">${on ? (on === 'weapon' ? 'Worn' : 'Take off') : 'Put on'}</button>` : '<p class="bnote">Your job cannot use this yet.</p>'}
+          ${inf ? `<button class="bact ref" data-refine="${B.gi}">Refine +${inf.to} · ${inf.cost} ✦${inf.chance < 1 ? ` · ${Math.round(inf.chance * 100)} %` : ''}</button><p class="bnote">${inf.chance < 1 ? 'It can fail and drop a level, but it never breaks.' : 'Always works.'}</p>` : '<p class="bnote">Fully refined (+' + GEAR.MAXR + ').</p>'}</div>`;
+      }
+      h += `<p class="bnote">All your gear (tap one to look at it):</p><div class="blist">${L.gear.map((g, i) => { const it = I[g.id], on = LT.eqKey(i);
+        return `<button class="bgear ${B.gi === i ? 'sel' : ''} ${on ? 'on' : ''}" data-gsel="${i}"><img src="${icon(g.id)}" alt=""><span><b class="t${it.tier || 0}">${gname(g)}</b><small>${esc(GEAR.statText(g.id, g.r || 0))}${it.slots ? ` · cards ${g.cards.length}/${it.slots}` : ''}</small></span>${on ? '<i>On</i>' : ''}</button>`; }).join('')}</div>`;
     } else {
       const pts = LT.points(S.lv);
       h += `<p class="bpts">${pts > 0 ? `<b>${pts}</b> point${pts > 1 ? 's' : ''} to spend` : 'No points left. You get 3 per level.'}</p><div class="bstats">${LT.STATS.map(([k, n, d]) => `<div class="bst"><span><b>${n} ${L.st[k]}</b><small>${d}</small></span><button data-raise="${k}" ${pts > 0 ? '' : 'disabled'} aria-label="Raise ${n}">+</button></div>`).join('')}</div>
@@ -150,6 +160,7 @@ window.HUD = (() => {
     }
     bagEl.querySelector('.panel').innerHTML = h + '</div>';
   }
+  const HUD_say = t => say(t);
   function bag(on, C, changed) {
     B.open = on; bagEl.hidden = !on; if (!on) return;
     B.C = C; B.changed = changed; bagDraw(C);
@@ -161,7 +172,10 @@ window.HUD = (() => {
     if (d.sel) B.sel = d.sel;
     if (d.use) { ch = C.usePotion(d.use); if (!ch) snd = 'deny'; else snd = 'potion'; }
     if (d.card) { ch = LOOT.slotCard(d.card, +d.gi); if (ch) { snd = 'equip'; B.sel = null; BLOG.add('rare', `Slotted ${LOOT.ITEMS[d.card].name}`); } }
-    if (d.eq) { ch = LOOT.equip(+d.eq); snd = 'equip'; const g = LOOT.L.gear[+d.eq]; if (ch && g) BLOG.add('item', `Equip toggled: ${LOOT.ITEMS[g.id].name}`); }
+    if (d.gsel) B.gi = +d.gsel;
+    if (d.eq) { ch = LOOT.equip(+d.eq); snd = ch ? 'equip' : 'deny'; const g = LOOT.L.gear[+d.eq]; if (ch && g) BLOG.add('item', `Equip toggled: ${LOOT.ITEMS[g.id].name}`); }
+    if (d.refine) { const g = LOOT.L.gear[+d.refine], r = LOOT.refine(+d.refine), nm = g && LOOT.ITEMS[g.id].name;
+      if (!r || r.err) { snd = 'deny'; if (r) HUD_say(r.err); } else { ch = true; snd = r.ok ? 'rare' : 'deny'; BLOG.add(r.ok ? 'rare' : 'hurt', r.ok ? `${nm} is now +${r.r}!` : `Refine failed: ${nm} dropped to +${r.r}`); HUD_say(r.ok ? `${nm} +${r.r}!` : `It slipped back to +${r.r}`); } }
     if (d.raise) { ch = LOOT.raise(d.raise, C.S.lv); snd = ch ? 'equip' : 'deny'; if (ch) BLOG.add('level', `Raised ${d.raise}`); }
     if (ch) C.derive(false);
     B.changed(snd, ch); bagDraw(C);

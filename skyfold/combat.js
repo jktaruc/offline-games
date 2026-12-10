@@ -38,7 +38,7 @@ window.COMBAT = (() => {
     const b = S.b = LOOT.bonus();   // gear, cards and stat points
     S.maxHp = Math.round((100 + 12 * (S.lv - 1) + b.hpFlat) * b.hpMul); S.maxSp = Math.round((30 + 4 * (S.lv - 1)) * b.spMul);
     S.atk = 10 + 2 * (S.lv - 1) + (S.jlv - 1) + b.atk; S.def = b.def; P.aspd = b.aspd;
-    const w = LOOT.eqItem('weapon'); PL.setGear(w && LOOT.ITEMS[w.id].blade, !!LOOT.eqItem('shield'));
+    PL.setGear();
     if (full) { S.hp = S.maxHp; S.sp = S.maxSp; } else { S.hp = Math.min(S.hp, S.maxHp); S.sp = Math.min(S.sp, S.maxSp); }
   }
   function gain(b, j) {
@@ -69,13 +69,13 @@ window.COMBAT = (() => {
   const MOBS = {
     mossbun: { name: 'Mossbun', lv: 3, hp: 180, atk: 15, def: 0, r: 0.55, sight: 9, chase: 3.3, wander: 1.3, wind: 0.7, atkType: 'lunge', reach: 2.5, lunge: 8.5, lungeT: 0.32, hopV: 4.2,
       daze: 0.8, cd: [0.7, 1.2], exp: 14, jexp: 10, respawn: 25, leash: 20, poise: 40, glints: [3, 8],
-      drops: [['moss', 0.55], ['petal', 0.3], ['red', 0.12], ['mossblade', 0.015], ['charm', 0.012], ['c_mossbun', 0.004]] },
+      drops: [['moss', 0.55], ['petal', 0.3], ['red', 0.12], ['mossblade', 0.015], ['charm', 0.012], ['leafcap', 0.012], ['mosscape', 0.01], ['c_mossbun', 0.004]] },
     puffcap: { name: 'Puffcap', lv: 5, hp: 260, atk: 20, def: 4, r: 0.6, sight: 8, chase: 2.6, wander: 1.0, wind: 0.95, atkType: 'burst', reach: 2.2, burstR: 2.7,
       daze: 1.0, cd: [1.2, 1.8], exp: 24, jexp: 16, respawn: 30, leash: 18, poise: 60, glints: [6, 14],
-      drops: [['spore', 0.5], ['blue', 0.15], ['red', 0.1], ['tunic', 0.02], ['c_puffcap', 0.0035]] },
+      drops: [['spore', 0.5], ['blue', 0.15], ['red', 0.1], ['tunic', 0.02], ['leafboots', 0.015], ['twigstaff', 0.015], ['dewdrop', 0.012], ['c_puffcap', 0.0035]] },
     pebblit: { name: 'Pebblit', lv: 8, hp: 480, atk: 28, def: 12, r: 0.7, sight: 10, chase: 2.4, wander: 0.9, wind: 0.85, atkType: 'lunge', reach: 4.2, lunge: 11, lungeT: 0.5, hopV: 0,
       daze: 1.2, cd: [1.4, 2.2], exp: 45, jexp: 30, respawn: 40, leash: 18, poise: 110, glints: [15, 30],
-      drops: [['shell', 0.5], ['red', 0.15], ['blue', 0.1], ['guard', 0.02], ['cleaver', 0.015], ['c_pebblit', 0.003]] },
+      drops: [['shell', 0.5], ['red', 0.15], ['blue', 0.1], ['guard', 0.02], ['cleaver', 0.015], ['fangring', 0.015], ['sapstaff', 0.012], ['shellvest', 0.015], ['c_pebblit', 0.003]] },
   };
   for (const k in MOBS) MOBS[k].id = k;
   const MOB = MOBS.mossbun;

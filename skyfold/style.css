@@ -176,3 +176,12 @@ body.touch #skillbar { display: none; } body.touch #expbar { width: 46vw; }
 body.touch #tlog { display: block; } body.touch #blog { left: 8px; bottom: 186px; width: 200px; max-height: 76px; font-size: 10px; }
 body.touch #blog.open { pointer-events: auto; max-height: 160px; }
 #nums b.weak { color: #ffb347; font-size: 24px; } #nums b.resist { color: #aab8d0; font-size: 17px; }
+
+/* equipment: 8 slots, tiers, refine, card slots */
+.t0 { color: #4b5563; } .t1 { color: #1c7fd1; } .t2 { color: #c77a00; }
+.bslot { border: 2px solid transparent; cursor: pointer; font: inherit; color: inherit; min-height: 74px; } .bslot.on { border-color: #4aa3c9; } .bslot:disabled { cursor: default; }
+.bslot b { font-size: 11px; display: block; line-height: 1.15; }
+.bgear.sel { border-color: #c94f3c; } .bgear.sel.on { border-color: #c94f3c; }
+.bcards { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; } .cs { background: #2c234012; border: 1px dashed #2c234055; border-radius: 10px; padding: 4px 8px; font-size: 13px; opacity: .65; }
+.cs.on { opacity: 1; border-style: solid; border-color: #6a4aa0; background: #6a4aa014; } .cs small { display: block; font-size: 11px; opacity: .75; }
+.bact.ref { background: #c77a00; }
