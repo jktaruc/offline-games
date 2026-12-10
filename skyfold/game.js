@@ -411,7 +411,15 @@
   // ---------- touch controls, device switching, fullscreen ----------
   const tl = $('#touch'), tst = $('#tstick');
   const touchOn = () => IN.last() === 'touch';
+  // portrait on a phone: a short "turn sideways" card; "Play in portrait" hides it for good (saved)
+  let rotOK = false; try { rotOK = localStorage.getItem('skyfold-portrait') === '1'; } catch (e) { /* private mode */ }
+  const rot = $('#rotate');
+  function syncRotate() { rot.hidden = !(touchOn() && started && !paused && !rotOK && innerHeight > innerWidth * 1.1); }
+  $('#rot-ok').onclick = e => { e.stopPropagation(); rotOK = true; try { localStorage.setItem('skyfold-portrait', '1'); } catch (er) { /* ignore */ } syncRotate(); AU.play('click'); };
+  rot.addEventListener('pointerdown', e => e.stopPropagation());
+  addEventListener('resize', () => syncRotate()); addEventListener('orientationchange', () => setTimeout(syncRotate, 200));
   function syncTouch() {
+    syncRotate();
     const on = touchOn(); document.body.classList.toggle('touch', on);
     tl.hidden = !(on && started && !paused);
     $('#play').textContent = on ? 'Tap to play' : 'Click to play';
@@ -428,7 +436,9 @@
   };
   const fsEl = document.documentElement, fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-  function goFull() { if (!fsOK || isFull()) return; try { const p = (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl); if (p && p.catch) p.catch(() => {}); } catch (e) { /* refused */ } }
+  // fullscreen, then a landscape lock where the browser allows it (Android Chrome; iPhone Safari has neither)
+  const lockLand = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) { /* not allowed */ } };
+  function goFull() { if (!fsOK || isFull()) return; try { const p = (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl); if (p && p.then) p.then(lockLand, () => {}); else lockLand(); } catch (e) { /* refused */ } }
   function toggleFull() { if (isFull()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* ignore */ } } else goFull(); }
   for (const id of ['#fs', '#fs2', '#fs3']) { $(id).hidden = !fsOK; $(id).onclick = toggleFull; }
   syncTouch();
