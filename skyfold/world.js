@@ -291,12 +291,12 @@ window.WORLD = (() => {
     // canopy blob: a dark inner core plus a shell of small pointed leaf cards. Card normals follow the sphere (soft painted shading),
     // colour is darker inside / low, lighter and yellower at the top, with random variation per card.
     const leafG = (() => {
-      const P = [], Nn = [], C = [], rr = (() => { let z = 7; return () => { z = (z * 16807) % 2147483647; return (z - 1) / 2147483646; }; })(), core = new THREE.IcosahedronGeometry(0.62, 1).toNonIndexed(), cp = core.attributes.position, cn = core.attributes.normal;
+      const P = [], Nn = [], C = [], rr = (() => { let z = 7; return () => { z = (z * 16807) % 2147483647; return (z - 1) / 2147483646; }; })(), core = new THREE.IcosahedronGeometry(0.7, 1).toNonIndexed(), cp = core.attributes.position, cn = core.attributes.normal;
       for (let i = 0; i < cp.count; i++) { P.push(cp.getX(i), cp.getY(i), cp.getZ(i)); Nn.push(cn.getX(i), cn.getY(i), cn.getZ(i)); C.push(0.3, 0.42, 0.5); }
-      const cards = lite ? 45 : 90, v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), qq = new THREE.Quaternion(), qz = new THREE.Quaternion(), tmp = new THREE.Vector3();
+      const cards = lite ? 80 : 170, v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), qq = new THREE.Quaternion(), qz = new THREE.Quaternion(), tmp = new THREE.Vector3();
       for (let i = 0; i < cards; i++) {
         const u = rr() * 2 - 1, a = rr() * Math.PI * 2, rad = Math.sqrt(1 - u * u); v.set(rad * Math.cos(a), u, rad * Math.sin(a));
-        const R = 0.74 + rr() * 0.3, len = 0.42 + rr() * 0.24, w = 0.17 + rr() * 0.08;
+        const R = 0.74 + rr() * 0.3, len = 0.2 + rr() * 0.12, w = 0.085 + rr() * 0.04;
         qq.setFromUnitVectors(up, tmp.copy(v).add(new THREE.Vector3((rr() - 0.5) * 0.9, (rr() - 0.5) * 0.9, (rr() - 0.5) * 0.9)).normalize()); qz.setFromAxisAngle(v, rr() * 6.28); qq.premultiply(qz);
         // a pointed leaf: stem, two widest points, a curled tip; six triangles-worth of outline in 4 triangles
         const lp = [[0, 0, 0], [-w, len * 0.38, 0.05], [w, len * 0.38, 0.05], [-w * 0.55, len * 0.75, 0.16], [w * 0.55, len * 0.75, 0.16], [0, len, 0.3]].map(q => new THREE.Vector3(...q).applyQuaternion(qq).addScaledVector(v, R));
@@ -402,7 +402,7 @@ window.WORLD = (() => {
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshBasicMaterial({ map: baseT, color: 0xa9aedc, fog: true }));
     sea.rotation.x = -Math.PI / 2; sea.position.y = CLOUD_Y - 16; scene.add(sea); vis.sea = sea;
     const sheetT = cloudTex(true, 23);
-    for (const [dy, rep, op, vx, vy] of [[-9, 8, 0.95, 0.011, 0.005], [0, 12, 0.88, 0.019, 0.007]].slice(0, lite ? 1 : 2)) {
+    for (const [dy, rep, op, vx, vy] of [[-9, 8, 0.95, 0.03, 0.017], [0, 12, 0.88, 0.05, 0.028]].slice(0, lite ? 1 : 2)) {
       const t = sheetT.clone(); t.needsUpdate = true; t.repeat.set(rep, rep); t.offset.set(rep * 0.37 * (dy + 12), rep * 0.2);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: op, depthWrite: false, fog: true }));
       m.rotation.x = -Math.PI / 2; m.position.y = CLOUD_Y + dy; m.renderOrder = -1; scene.add(m); vis.layers.push({ m, vx, vy });
@@ -413,8 +413,8 @@ window.WORLD = (() => {
     const puffG = bake([[puffGeo, new THREE.Matrix4(), (x, y, z, nx, ny) => { const k = Math.max(0, Math.min(1, (y + 0.3) / 1.3)); return tc.setRGB(0.66 + 0.34 * k, 0.67 + 0.33 * k, 0.8 + 0.2 * k); }]]);
     const BANKS = lite ? 8 : 22, PER = lite ? 7 : 11, puffs = new THREE.InstancedMesh(puffG, toon(0xffffff, { vertexColors: true, emissive: 0x9a96c0, emissiveIntensity: 0.25 }), BANKS * PER);
     for (let k = 0; k < BANKS; k++) {
-      const a = rnd() * Math.PI * 2, rr = 140 + rnd() * 330, big = 0.7 + rnd() * 1.1, bank = { x: 40 + Math.cos(a) * rr, y: CLOUD_Y + 3 + rnd() * 26, z: Math.sin(a) * rr, v: 0, lf: 0.03 + rnd() * 0.04, ph: rnd() * 6.28, b: [] };
-      bank.v = 1.4 + (bank.y - CLOUD_Y) / 29 * 2.6;   // higher clouds ride faster wind
+      const a = rnd() * Math.PI * 2, rr = 80 + rnd() * 260, big = 0.7 + rnd() * 1.1, bank = { x: 40 + Math.cos(a) * rr, y: CLOUD_Y + 3 + rnd() * 26, z: Math.sin(a) * rr, v: 0, lf: 0.03 + rnd() * 0.04, ph: rnd() * 6.28, b: [] };
+      bank.v = 4 + (bank.y - CLOUD_Y) / 29 * 6;   // higher clouds ride faster wind
       const nb = Math.ceil(PER * 0.45);
       for (let b = 0; b < PER; b++) {
         const base = b < nb, sz = (base ? 3.6 + rnd() * 2.6 : 2.8 + rnd() * 3.4) * big, f = base ? (b / (nb - 1) - 0.5) : rnd() - 0.5;
@@ -425,7 +425,7 @@ window.WORLD = (() => {
     }
     vis.puffs = puffs; scene.add(puffs); puffs.frustumCulled = false;
     const WISPS = lite ? 6 : 16, wispM = new THREE.InstancedMesh(puffG, new THREE.MeshBasicMaterial({ color: 0xf4f2ff, transparent: true, opacity: 0.32, depthWrite: false, fog: true, vertexColors: false }), WISPS);
-    for (let k = 0; k < WISPS; k++) vis.wisps.push({ x: -300 + rnd() * 700, y: CLOUD_Y + 70 + rnd() * 70, z: -520 + rnd() * 1040, v: 6 + rnd() * 3, s: 40 + rnd() * 60, ph: rnd() * 6.28 });
+    for (let k = 0; k < WISPS; k++) vis.wisps.push({ x: -300 + rnd() * 700, y: CLOUD_Y + 70 + rnd() * 70, z: -520 + rnd() * 1040, v: 14 + rnd() * 6, s: 40 + rnd() * 60, ph: rnd() * 6.28 });
     vis.wispM = wispM; wispM.frustumCulled = false; wispM.renderOrder = -1; scene.add(wispM); updateClouds(0);
     return vis;
   }
@@ -460,7 +460,7 @@ window.WORLD = (() => {
   }
   function tick(dt) {
     vis.t += dt; STYLE.tick(dt);
-    if (vis.sea) { vis.sea.material.map.offset.x += dt * 0.006; vis.sea.material.map.offset.y += dt * 0.003; }
+    if (vis.sea) { vis.sea.material.map.offset.x += dt * 0.012; vis.sea.material.map.offset.y += dt * 0.007; }
     for (const l of vis.layers) { l.m.material.map.offset.x += dt * l.vx; l.m.material.map.offset.y += dt * l.vy; }
     if (vis.puffs) updateClouds(dt);
     if (vis.trees) for (const g of vis.trees) { const w = Math.sin(vis.t * 0.9 + g.userData.ph) + 0.5 * Math.sin(vis.t * 2.3 + g.userData.ph * 2), gu = Math.sin(vis.t * 0.35 + g.position.x * 0.05) * 0.5 + 0.5; g.rotation.z = (w * 0.018 + gu * 0.03); g.rotation.x = Math.sin(vis.t * 1.1 + g.userData.ph) * 0.012; }
