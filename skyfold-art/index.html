@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#a9d3f2" />
+  <title>Skyfold</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="look.css" />
+<link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Skyfold" />
+  <meta name="theme-color" content="#5aaaeb" />
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="fade"></div>
+  <button id="mute" aria-label="Sound on or off" title="Sound (M)">&#128266;</button>
+
+  <button id="fs" class="round" aria-label="Fullscreen" title="Fullscreen (F)" hidden>&#x26F6;</button>
+
+  <div id="touch" hidden>
+    <div id="tstick"><i></i></div>
+    <button class="tb" id="tpause" data-act="pause" aria-label="Pause">&#10074;&#10074;</button>
+    <button class="tb" id="tbag" data-act="bag" aria-label="Bag">Bag</button>
+    <div id="tbtns">
+      <button class="tb big" id="tatk" data-act="attack">Attack</button>
+      <button class="tb" id="tjump" data-act="jump">Jump</button>
+      <button class="tb" id="tgrab" data-act="grab">Dodge</button>
+      <button class="tb sk" id="ts1" data-act="s1"></button>
+      <button class="tb sk" id="ts2" data-act="s2"></button>
+      <button class="tb sk" id="ts3" data-act="s3"></button>
+      <button class="tb sk" id="ts4" data-act="s4" hidden></button>
+      <button class="tb" id="tswap" data-act="swap" aria-label="Swap skills" hidden>&#8644;</button>
+      <button class="tb" id="tlock" data-act="lock">Lock</button>
+      <button class="tb" id="tauto" data-act="auto">Auto</button>
+      <button class="tb" id="tsit" data-act="sit">Sit</button>
+      <button class="tb" id="tpot1" data-act="pot1" aria-label="Red Potion"></button>
+      <button class="tb" id="tpot2" data-act="pot2" aria-label="Blue Potion"></button>
+      <button class="tb tog" id="tsprint" data-act="sprint">Sprint</button>
+    </div>
+  </div>
+
+  <div id="a2hs" hidden><span><b>Want fullscreen?</b> Tap Share, then <b>Add to Home Screen</b>, and play from the new icon.</span><button id="a2hs-ok">Got it</button></div>
+  <div id="rotate" hidden><div class="rbox"><div class="rphone"><i></i></div><b>Turn your phone sideways</b><small>Skyfold plays best in landscape.</small><button id="rot-ok" class="ghostbtn">Play in portrait</button></div></div>
+  <div id="hud" hidden>
+    <svg id="wheel" viewBox="0 0 48 48" aria-label="Stamina">
+      <circle class="track" cx="24" cy="24" r="18" />
+      <circle id="w-ghost" class="ghost" cx="24" cy="24" r="18" />
+      <circle id="w-fill" class="fill" cx="24" cy="24" r="18" />
+    </svg>
+    <div id="prompts"></div>
+    <div id="pop"></div>
+    <div id="stat">
+      <div class="who"><b id="s-lv">Lv 1</b> Novice <span id="s-jl">Job 1</span></div>
+      <div class="bar hp"><i class="lag" id="s-hpl"></i><i id="s-hp"></i><span id="s-hpt"></span></div>
+      <div class="bar sp"><i id="s-sp"></i><span id="s-spt"></span></div>
+      <div class="gl" id="s-gl"></div>
+    </div>
+    <div id="expbar"><div class="b" title="Base EXP"><i id="s-exp"></i></div><div class="j" title="Job EXP"><i id="s-jexp"></i></div></div>
+    <div id="skillbar"></div>
+    <div id="reticle"><i></i></div>
+    <div id="mobbars"></div>
+    <div id="npctags"></div>
+    <div id="nums"></div>
+    <div id="toast"></div>
+    <div id="hurtv"></div>
+  </div>
+
+  <div id="title" class="screen">
+    <div class="panel">
+      <h1>Sky<span>fold</span></h1>
+      <p class="tag">A Novice, a cape and a sky full of islands. Climb anything. Glide from everything.</p>
+      <div id="slots"></div>
+      <button id="play" class="primary" hidden>Click to play</button>
+      <button id="t-saves" class="ghostbtn">Save backup (export / import)</button>
+      <button id="fs2" class="ghostbtn" hidden>Fullscreen</button>
+      <p class="help" id="t-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump, climb-jump, glide &middot; <kbd>C</kbd> drop &middot; mouse look, wheel zoom &middot; <kbd>Esc</kbd> pause<br>Left click attack &middot; right click or <kbd>C</kbd> dodge &middot; <kbd>Tab</kbd> lock on &middot; <kbd>R</kbd> auto attack &middot; <kbd>1</kbd>-<kbd>4</kbd> skills &middot; <kbd>E</kbd> swap skill set<br><kbd>5</kbd><kbd>6</kbd> potions &middot; <kbd>X</kbd> sit and rest &middot; <kbd>I</kbd> bag, gear and stats<br>Gamepad works too.</p>
+    </div>
+  </div>
+
+  <div id="create" class="screen" hidden><div class="panel"></div></div>
+  <div id="saves" class="screen" hidden><div class="panel"></div></div>
+  <div id="shop" class="screen" hidden><div class="panel"></div></div>
+
+  <div id="bag" class="screen" hidden><div class="panel"></div></div>
+
+  <div id="pause" class="screen" hidden>
+    <div class="panel">
+      <h2>Paused</h2>
+      <button id="resume" class="primary">Resume</button>
+      <div class="opts">
+        <label>Mouse sensitivity <input id="o-sens" type="range" min="0.2" max="3" step="0.1"></label>
+        <label>Stick sensitivity <input id="o-stick" type="range" min="0.2" max="3" step="0.1"></label>
+        <label>Camera distance <input id="o-dist" type="range" min="3" max="8" step="0.5"></label>
+        <label class="chk"><input id="o-inv" type="checkbox"> Invert Y</label>
+        <label>Graphics <span class="qrow"><select id="o-q"><option value="auto">Auto</option><option value="low">Low (smoothest)</option><option value="med">Medium</option><option value="high">High (prettiest)</option></select><small id="o-qnow"></small></span></label>
+        <button id="o-qgo" class="ghostbtn" hidden>Apply graphics (reloads)</button>
+        <label class="chk"><input id="o-mute" type="checkbox"> Mute</label>
+      </div>
+      <button id="fs3" class="ghostbtn" hidden>Fullscreen</button>
+      <button id="p-chars" class="ghostbtn">Characters (saves first)</button>
+      <button id="p-saves" class="ghostbtn">Save backup (export / import)</button>
+      <p class="help" id="p-keys"></p>
+    </div>
+  </div>
+
+  <script src="lib/three.min.js"></script>
+  <script src="shared/stylekit.js"></script>
+  <script src="art.js"></script>
+  <script src="look.js"></script>
+  <script src="shared/input.js"></script>
+  <script src="world.js"></script>
+  <script src="shared/physics.js"></script>
+  <script src="shared/audio.js"></script>
+  <script src="player.js"></script>
+  <script src="fx.js"></script>
+  <script src="gear.js"></script>
+  <script src="loot.js"></script>
+  <script src="monsters.js"></script>
+  <script src="combat.js"></script>
+  <script src="jobs.js"></script>
+  <script src="chars.js"></script>
+  <script src="saves.js"></script>
+  <script src="town.js"></script>
+  <script src="shared/camera.js"></script>
+  <script src="blog.js"></script>
+  <script src="hud.js"></script>
+  <script src="quests.js"></script>
+  <script src="game.js"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
+  const w = r.installing; if (!w || navigator.serviceWorker.controller) return;
+  w.addEventListener('statechange', () => { if (w.state !== 'activated') return;
+    const b = document.createElement('div'); b.textContent = '✓ Saved! This game now works without internet.';
+    b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 5000); });
+}).catch(() => {});
+</script>
+</body>
+</html>
