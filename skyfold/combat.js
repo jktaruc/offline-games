@@ -35,8 +35,13 @@ window.COMBAT = (() => {
 
   // ---------- stats, EXP and levels ----------
   const maxJ = () => JOBS.maxJ();   // 10 for the Novice, 40 after the job change (jobs.js)
-  const EXP_CURVE = 2;   // balance pass 2026-12-10: x2 so level 10 takes ~45-60 min
-  const needB = L => Math.round((20 + 8 * L ** 1.5) * EXP_CURVE), needJ = J => Math.round(15 + 6 * J ** 1.5);
+  // ---------- levelling pace: tune here (John, 2026-12-10: slower; quick early levels, a long grind after the job change) ----------
+  // EXP needed for the next level = (20 + 8 * L^1.5) * mult, times (1 + late * (L - 9)) from level 10 on. Kills give their EXP times killExp / killJexp.
+  // Target: base 10 in ~90-120 min, job 10 a bit longer than base 10, later levels much slower.
+  const PACE = { mult: 3, late: 0.15, jobMult: 3, jobLate: 0.25, killExp: 0.75, killJexp: 0.75 };
+  const curve = (L, m, late) => Math.round((20 + 8 * L ** 1.5) * m * (L >= 10 ? 1 + late * (L - 9) : 1));
+  const needB = L => curve(L, PACE.mult, PACE.late), needJ = J => curve(J, PACE.jobMult, PACE.jobLate);
+  const killExp = T => Math.max(1, Math.round(T.exp * PACE.killExp)), killJexp = T => Math.max(1, Math.round(T.jexp * PACE.killJexp));
   const S = { atkCd: 0, atkInt: ATK_BASE, lv: 1, exp: 0, jlv: 1, jexp: 0, hp: 100, sp: 30, maxHp: 100, maxSp: 30, atk: 10, def: 0, b: null, weak: 0, sit: false, cd: {}, auto: false, combo: 0, chainT: 0, buf: null, lock: null, calm: 99, deadT: -1, kills: 0, faints: 0, off: false };
   function derive(full) {
     // job gear: pieces the job can't use come off (older saves, job changes); a wrong weapon swaps for one it can use
@@ -429,8 +434,9 @@ window.COMBAT = (() => {
     if (kill) {
       m.alive = false; m.t = m.T.respawn; m.hp = 0; S.kills++;
       if (S.lock === m) { S.lock = null; const nx2 = pickLock(10, true); if (nx2) S.lock = nx2; else emit('unlock'); }
-      emit('kill', { m, exp: m.T.exp, jexp: m.T.jexp, x: m.x, y: m.y + 0.5, z: m.z });
-      dropLoot(m); gain(m.T.exp, m.T.jexp);
+      const ke = killExp(m.T), kj = killJexp(m.T);
+      emit('kill', { m, exp: ke, jexp: kj, x: m.x, y: m.y + 0.5, z: m.z });
+      dropLoot(m); gain(ke, kj);
     }
   }
   // loot on a kill: Glints always, items by chance (Luck raises it); they pop out and fly to you
@@ -586,5 +592,5 @@ window.COMBAT = (() => {
     }
   }
 
-  return { ATK_BASE, ATK_MIN, atkInterval, hitPlayer, SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, zoneLevel, levelled, ZONE, GROW, hitChance, EVA, faceTo, moveMob, steer, wantsFight, provoke, aggroOf, WEAK_T, REGEN, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
+  return { ATK_BASE, ATK_MIN, atkInterval, hitPlayer, SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, PACE, killExp, killJexp, zoneLevel, levelled, ZONE, GROW, hitChance, EVA, faceTo, moveMob, steer, wantsFight, provoke, aggroOf, WEAK_T, REGEN, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
 })();

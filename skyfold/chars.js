@@ -10,6 +10,7 @@ window.CHARS = (() => {
   const SKIN = [0xffd9b8, 0xf1c08f, 0xd49a6a, 0xa8714a, 0x7a4e32];
   const OUTFIT = [0x4aa3c9, 0xd0544a, 0x5aa64a, 0x8a5ac9, 0xe0a83a, 0xe07aa8, 0x5a6478];
   const TESTJOBS = ['bladeguard', 'sparkweaver', 'windrunner'];
+  const DEV = /[?&]dev\b/.test(location.search);   // Test mode only shows with ?dev in the link (John: no test options in the normal game)
   const DEFOUT = { f: OUTFIT[5], m: OUTFIT[0] }, DEFSTYLE = { f: 'long', m: 'tufted' };
   const DEFLOOK = { body: 'm', style: 'tufted', hair: HAIR[0], skin: SKIN[0], outfit: OUTFIT[0] };
   const deflook = b => ({ ...DEFLOOK, body: b, style: DEFSTYLE[b], outfit: DEFOUT[b] });
@@ -125,7 +126,7 @@ window.CHARS = (() => {
       <div class="crow"><span>Hair colour</span>${sw('hair', HAIR)}</div>
       <div class="crow"><span>Skin</span>${sw('skin', SKIN)}</div>
       <div class="crow"><span>Outfit</span>${sw('outfit', OUTFIT)}</div>
-      <label class="chk ctest"><input id="c-test" type="checkbox" ${C.test ? 'checked' : ''}> Test mode <small>Lv 10, Job Lv 10, trial done, potions and gear</small></label>
+      ${DEV ? `<label class="chk ctest"><input id="c-test" type="checkbox" ${C.test ? 'checked' : ''}> Test mode <small>Lv 10, Job Lv 10, trial done, potions and gear</small></label>` : ''}
       ${C.test ? `<div class="seg cjobs">${TESTJOBS.map(k => `<button data-job="${k}" class="${C.job === k ? 'on' : ''}">${JOBS.JOBS[k].name}</button>`).join('')}</div>` : ''}
       <div class="cbtns"><button id="c-back" class="ghostbtn">Back</button><button id="c-go" class="primary">Start</button></div>`;
     $('#c-name').oninput = e => { C.name = e.target.value; };
@@ -144,7 +145,7 @@ window.CHARS = (() => {
   }
   function preview() { applyLook(C.look); JOBS.previewJob(C.test ? C.job : null); }
   function create() {
-    const i = C.i, name = (C.name || '').trim().slice(0, 14) || 'Hero', look = { ...C.look }, test = C.test, job = C.job;
+    const i = C.i, name = (C.name || '').trim().slice(0, 14) || 'Hero', look = { ...C.look }, test = DEV && C.test, job = C.job;
     C = null; $('#create').hidden = true; document.body.classList.remove('creating'); api.preview(false); JOBS.previewJob(null);
     D.slots[i] = { name, look, prog: null, test, t: Date.now() }; D.active = i;
     COMBAT.restore({}); applyLook(look);
