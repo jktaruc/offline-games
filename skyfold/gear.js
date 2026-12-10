@@ -181,5 +181,6 @@ window.GEAR = (() => {
     for (const a of [ids.acc1, ids.acc2]) if (DEF[a]) for (const o of objs(a)) o.visible = true;
   }
 
-  return { TIERS, SLOTS, SLOTNAME, KINDNAME, STATNAME, DEF, CARDFIT, MAXR, SAFE, items, stats, statText, fmt, refineInfo, fits, fitNames, canUse, init, show, info };
+  const setBase = o => { if (B) Object.assign(B, o); };   // jobs.js: the job outfit's colours under the gear
+  return { setBase, TIERS, SLOTS, SLOTNAME, KINDNAME, STATNAME, DEF, CARDFIT, MAXR, SAFE, items, stats, statText, fmt, refineInfo, fits, fitNames, canUse, init, show, info };
 })();

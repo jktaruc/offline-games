@@ -190,22 +190,28 @@ window.JOBS = (() => {
     const tipY = 0.42 * (1 - Math.cos(1.1)) * 0.9, tipZ = 0.42 * Math.sin(1.1);
     add(new THREE.CylinderGeometry(0.005, 0.005, tipZ * 2, 3).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf4f0e0 }), bw, 0, tipY, 0, 0);
     R.bowGrip = new THREE.Object3D(); bw.add(R.bowGrip);
-    R.sword = rig.wrist.children.filter(c => c.isMesh);
+    R.sword = rig.swordParts || rig.wrist.children.filter(c => c.isMesh);
   }
   // colours and accessories for a job; the weapon model follows the equipped weapon (or the previewed job)
   function applyLook(jid) {
-    if (!rig) return; const j = JOBS[jid] || JOBS.novice, lk = j.look || {};
-    for (const k in R.base) rig.mats[k].color.setHex(lk[k] !== undefined ? lk[k] : R.base[k]);
-    for (const k in R.acc) R.acc[k].forEach(m => { m.visible = k === jid; });
-    if (rig.tuft) { rig.tuft.visible = jid !== 'sparkweaver'; rig.tuft2.visible = jid !== 'sparkweaver'; }
+    if (!rig) return; const j = JOBS[jid] || JOBS.novice, lk = j.look || {}, col = {};
+    for (const k in R.base) col[k] = lk[k] !== undefined ? lk[k] : R.base[k];
     R.lookJob = jid;
+    if (window.GEAR && GEAR.setBase) { GEAR.setBase(col); PL.setGear(); }   // gear colours (armor, cape, boots) still win over the outfit
+    else for (const k in col) rig.mats[k].color.setHex(col[k]);
+    afterGear();
+  }
+  // after the gear models are shown: job accessories; a helmet hides the hat, circlet and feather (and the leaf tuft stays under the hat)
+  function afterGear() {
+    if (!rig || !R.acc.bladeguard) return; const jid = R.preview || R.lookJob || S.job, g = LT.eqItem && LT.eqItem('head'), helm = !R.preview && g && window.GEAR && GEAR.DEF[g.id];
+    for (const k in R.acc) R.acc[k].forEach(m => { m.visible = k === jid && !helm; });
+    if (jid === 'sparkweaver' && !helm) rig.tuft.visible = rig.tuft2.visible = false;
   }
   function applyWeapon(w) {
     const g = LT.eqItem('weapon'), model = R.preview ? JOBS[R.preview].weapon : g && LT.ITEMS[g.id].jobModel ? w : (w === 'sword' ? 'sword' : null);
-    R.sword.forEach(m => { m.visible = w === 'sword' || model === 'sword'; });
-    if (R.preview) R.sword.forEach(m => { m.visible = model === 'sword'; });
-    R.staff.visible = model === 'staff'; R.bow.visible = model === 'bow';
-    if (R.preview) rig.shield.visible = R.preview === 'bladeguard';
+    if (R.preview || !window.GEAR) R.sword.forEach(m => { m.visible = model === 'sword'; });   // otherwise gear.js shows or hides the sword
+    R.staff.visible = model === 'staff' && !!(R.preview || (g && LT.ITEMS[g.id].jobModel)); R.bow.visible = model === 'bow' && !!(R.preview || (g && LT.ITEMS[g.id].jobModel));
+    if (R.preview) { rig.shield.visible = R.preview === 'bladeguard'; if (window.GEAR) for (const c of rig.wrist.children) if (c.isMesh && !R.sword.includes(c) && c !== R.staff) c.visible = false; }
     R.lookW = (R.preview || '') + w;
   }
 
@@ -585,7 +591,7 @@ window.JOBS = (() => {
   }
   function closeScreen() {
     if (!J.open) return;
-    J.open = false; J.el.hidden = true; document.body.classList.remove('jobsopen'); R.preview = null; applyLook(S.job); applyWeapon(wtype()); PL.setGear && CB.derive(false);
+    J.open = false; J.el.hidden = true; document.body.classList.remove('jobsopen'); R.preview = null; CB.derive(false); applyLook(S.job); applyWeapon(wtype());
     P.state = 'ground'; P.act = null; if (window.G && G.camera) G.camera.clearViewOffset(); CAMERA.set(J.cam.yaw, J.cam.pitch); CAMERA.want = J.cam.want;
     if (!hasJob()) say('The shrine waits', 'Step on it again when you are ready to choose'), TR.hideT = 4;
     INPUT.takePause(); INPUT.takeBag(); api.close();
@@ -688,5 +694,5 @@ window.JOBS = (() => {
   function reset() { for (const p of projs) { p.on = false; p.mesh.visible = false; } for (const a of areas) { a.on = false; a.ring.visible = a.ring2.visible = false; } if (wall) { wall.on = false; wall.g.visible = false; } S.buffs = {}; }
 
   return { BASE_ASPD, JOBS, FIRST, COMBOS, SHR, BELL, TR, J, job, wtype, maxJ, hasJob, bar, barKey, locked, combo, reach, swap, bonus, newSkills, canUse, takeMul, hurtMul, noFlinch, buffText, aimYaw, target, fire, onHit,
-    init, restore, tick, animate, reset, setJob, openScreen, closeScreen, startTrial, spawnWave, failTrial, isOpen: () => J.open, projs, areas, applyLook };
+    init, restore, tick, animate, reset, afterGear, setJob, openScreen, closeScreen, startTrial, spawnWave, failTrial, isOpen: () => J.open, projs, areas, applyLook };
 })();

@@ -389,11 +389,11 @@ window.PLAYER = (() => {
     const armR = arm(-1); armR.rotation.order = 'YXZ';
     const wrist = new THREE.Group(); wrist.position.set(0, -0.29, 0); wrist.rotation.x = -0.6; armR.add(wrist);
     const steel = T(0xdfe8f2), wood = T(0x8a5a3c), brass = T(0xf2c14e);
-    mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 8), wood, wrist, 0, 0.0, 0);
-    mesh(new THREE.BoxGeometry(0.2, 0.04, 0.06), brass, wrist, 0, -0.08, 0, 1.15);
+    const gripM = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 8), wood, wrist, 0, 0.0, 0);
+    const guardM = mesh(new THREE.BoxGeometry(0.2, 0.04, 0.06), brass, wrist, 0, -0.08, 0, 1.15);
     const bladeG = new THREE.CylinderGeometry(0.018, 0.04, 0.5, 4, 1); bladeG.rotateY(Math.PI / 4); bladeG.scale(1.6, 1, 0.45);
-    mesh(bladeG, steel, wrist, 0, -0.35, 0, 1.12);
-    mesh(new THREE.ConeGeometry(0.046, 0.08, 4).rotateY(Math.PI / 4).rotateX(Math.PI).scale(1.6, 1, 0.45), steel, wrist, 0, -0.64, 0, 1.12);
+    const bladeM = mesh(bladeG, steel, wrist, 0, -0.35, 0, 1.12);
+    const tipM = mesh(new THREE.ConeGeometry(0.046, 0.08, 4).rotateY(Math.PI / 4).rotateX(Math.PI).scale(1.6, 1, 0.45), steel, wrist, 0, -0.64, 0, 1.12);
     const sBase = new THREE.Object3D(), sTip = new THREE.Object3D(); sBase.position.y = -0.14; sTip.position.y = -0.66; wrist.add(sBase, sTip);
     const wL = wing(1), wR = wing(-1), tips = [wL, wR].map((g, i) => { const t = new THREE.Object3D(); t.position.set(0.27 * (i ? -1 : 1), -0.5, 0); g.add(t); return t; });
     Object.assign(rig, { tuft, tuft2, fringe, hairBack, skirt, tips, root, squash, body, torso, head, armL: arm(1), armR, wrist, sBase, sTip, legL: leg(1), legR: leg(-1), capeRoot, wingL: wL, wingR: wR,
@@ -405,7 +405,8 @@ window.PLAYER = (() => {
     mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.04, 16).rotateX(Math.PI / 2), shM, shield, 0, 0, 0, 1.1);
     mesh(new THREE.TorusGeometry(0.16, 0.02, 6, 18), shRim, shield, 0, 0, 0.02, 0);
     mesh(new THREE.SphereGeometry(0.05, 8, 6), shRim, shield, 0, 0, 0.03, 1.1);
-    Object.assign(rig, { shield, steel, mats }); rig.w.sit = 0;
+    Object.assign(rig, { shield, steel, shM, shRim, brass, bladeM, tipM, mats, swordParts: [gripM, guardM, bladeM, tipM] }); rig.w.sit = 0;
+    if (window.GEAR) GEAR.init(rig, { mesh, T, THREE, lite });   // gear.js: models for what is equipped
     built = true;
     return root;
   }
@@ -535,7 +536,7 @@ window.PLAYER = (() => {
     }
   }
   // gear visuals: blade colour per weapon, shield on the left arm
-  function setGear(blade, shield) { if (!built) return; rig.steel.color.setHex(blade || 0xdfe8f2); rig.shield.visible = !!shield; }
+  function setGear() { if (built && window.GEAR) GEAR.show(rig, LOOT.eqIds()); }
   // keyframes: [[t, { ay, ap, az, wr, tw, ln, cr, la, spin }], ...]; smoothstep between keys, missing values carry over
   // smooth curves through the keys (Catmull-Rom style tangents), so a swing keeps its speed through a key instead of stopping there
   const resolved = new WeakMap();
