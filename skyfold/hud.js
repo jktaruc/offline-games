@@ -149,7 +149,7 @@ window.HUD = (() => {
   function bagDraw(C) {
     const LT = LOOT, L = LT.L, I = LT.ITEMS, S = C.S, b = S.b || LT.bonus();
     let h = `<div class="bhead"><b>✦ ${L.glints} Glints</b>${window.TOWN ? `<button class="bwarp" data-do="warp" title="Warp to Hearthrock">⌂ Warp home · ${TOWN.WARP_COST} ✦</button>` : ''}<button class="bx" data-do="close" aria-label="Close">✕</button></div>
-      <div class="btabs">${['bag', 'gear', 'stats'].map(t => `<button data-tab="${t}" class="${B.tab === t ? 'on' : ''}">${{ bag: 'Bag', gear: 'Gear', stats: 'Stats' }[t]}</button>`).join('')}</div><div class="bbody">`;
+      <div class="btabs">${['bag', 'gear', 'stats', ...(window.QUESTS ? ['quests'] : [])].map(t => `<button data-tab="${t}" class="${B.tab === t ? 'on' : ''}">${{ bag: 'Bag', gear: 'Gear', stats: 'Stats', quests: 'Quests' }[t]}</button>`).join('')}</div><div class="bbody">`;
     if (B.tab === 'bag') {
       const ids = Object.keys(L.inv).sort((a, b) => 'use card mat'.indexOf(I[a].kind) - 'use card mat'.indexOf(I[b].kind));
       h += ids.length ? `<div class="bgrid">${ids.map(id => `<button class="bit ${B.sel === id ? 'on' : ''}" data-sel="${id}" title="${esc(I[id].name)}"><img src="${icon(id)}" alt=""><i>${L.inv[id]}</i></button>`).join('')}</div>` : '<p class="bnone">Your bag is empty. Monsters drop things!</p>';
@@ -174,6 +174,8 @@ window.HUD = (() => {
       }
       h += `<p class="bnote">All your gear (tap one to look at it):</p><div class="blist">${L.gear.map((g, i) => { const it = I[g.id], on = LT.eqKey(i);
         return `<button class="bgear ${B.gi === i ? 'sel' : ''} ${on ? 'on' : ''}" data-gsel="${i}" title="${gname(g)}">${gic(g)}<span><b class="t${it.tier || 0}">${gname(g)}</b><small>${esc(GEAR.statText(g.id, g.r || 0))}${it.slots ? ` · cards ${g.cards.length}/${it.slots}` : ''}</small></span>${on ? '<i>On</i>' : ''}</button>`; }).join('')}</div>`;
+    } else if (B.tab === 'quests') {
+      h += QUESTS.logHTML();
     } else {
       const pts = LT.points(S.lv);
       h += `<p class="bpts">${pts > 0 ? `<b>${pts}</b> point${pts > 1 ? 's' : ''} to spend` : 'No points left. You get 3 per level.'}</p><div class="bstats">${LT.STATS.map(([k, n, d]) => `<div class="bst"><span><b>${n} ${L.st[k]}</b><small>${d}</small></span><button data-raise="${k}" ${pts > 0 ? '' : 'disabled'} aria-label="Raise ${n}">+</button></div>`).join('')}</div>

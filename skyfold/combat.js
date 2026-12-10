@@ -55,7 +55,7 @@ window.COMBAT = (() => {
     if (up) { derive(true); emit('levelUp', { lv: S.lv }); }
     if (jup) emit('jobUp', { jlv: S.jlv, skills: JOBS.newSkills(S.jlv - jup, S.jlv) });
   }
-  const progress = () => ({ lv: S.lv, exp: S.exp, jlv: S.jlv, jexp: S.jexp, job: S.job, trialWon: S.trialWon, loot: LOOT.save() });
+  const progress = () => ({ lv: S.lv, exp: S.exp, jlv: S.jlv, jexp: S.jexp, job: S.job, trialWon: S.trialWon, loot: LOOT.save(), quests: window.QUESTS ? QUESTS.save() : undefined });
   const int = (v, lo, hi, d) => Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : d;
   function restore(o) {
     o = o && typeof o === 'object' ? o : {};
@@ -63,7 +63,7 @@ window.COMBAT = (() => {
     JOBS.restore(o); S.lv = int(o.lv, 1, 99, 1); S.jlv = int(o.jlv, 1, maxJ(), 1);
     S.exp = typeof o.exp === 'number' && isFinite(o.exp) ? Math.max(0, Math.min(needB(S.lv) - 1, Math.floor(o.exp))) : 0;
     S.jexp = typeof o.jexp === 'number' && isFinite(o.jexp) ? Math.max(0, Math.min(needJ(S.jlv) - 1, Math.floor(o.jexp))) : 0;
-    LOOT.load(o.loot, S.lv); derive(true); return progress();
+    LOOT.load(o.loot, S.lv); if (window.QUESTS) QUESTS.load(o.quests); derive(true); return progress();
   }
 
   // ---------- events for game.js ----------
@@ -189,7 +189,7 @@ window.COMBAT = (() => {
     const d = L - T.lv, g = (k, v) => v * GROW[k] ** d, T2 = Object.create(T), pre = (LVNAME.find(([n]) => d >= n) || [0, ''])[1];
     const drops = (T.drops || []).map(([id, c]) => [id, LOOT.ITEMS[id] && LOOT.ITEMS[id].kind === 'gear' ? c * (1 + GROW.gearDrop * d) : c]);
     // better gear by zone: a Fine piece from level 10, a Rare one from level 18 (picked per species, so each zone has its own)
-    const pick = tier => { const ids = Object.keys(LOOT.ITEMS).filter(i => LOOT.ITEMS[i].kind === 'gear' && (LOOT.ITEMS[i].tier || 0) === tier).sort(); let h = 0; for (const ch of T.id) h = (h * 31 + ch.charCodeAt(0)) | 0; return ids.length ? ids[Math.abs(h + L) % ids.length] : null; };
+    const pick = tier => { const ids = Object.keys(LOOT.ITEMS).filter(i => LOOT.ITEMS[i].kind === 'gear' && (LOOT.ITEMS[i].tier || 0) === tier && !LOOT.ITEMS[i].quest).sort(); let h = 0; for (const ch of T.id) h = (h * 31 + ch.charCodeAt(0)) | 0; return ids.length ? ids[Math.abs(h + L) % ids.length] : null; };
     if (L >= 10) { const f = pick(1); if (f) drops.push([f, 0.012]); }
     if (L >= 18) { const r = pick(2); if (r) drops.push([r, 0.005]); }
     Object.assign(T2, { lv: L, base: T, name: pre + T.name, hp: Math.round(g('hp', T.hp)), atk: Math.round(g('atk', T.atk)), def: Math.round((T.def || 0) + GROW.def * d),
