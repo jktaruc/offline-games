@@ -156,11 +156,13 @@ window.COMBAT = (() => {
     Object.assign(m, { x, z, y: g.y, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, yaw: Math.random() * 6.28, st: 'idle', t: rnd(0.5, 2), hp: m.T.hp, maxHp: m.T.hp, alive: true, flash: 0, cd: 0,
       hitDone: false, aggro: false, hop: Math.random() * 6, wx: x, wz: z, squash: 1, sqv: 0, shown: 0, dmgT: 0, armor: false, air: false });
     m.root.visible = true; m.root.scale.setScalar(1);
+    if (m.T.reset) m.T.reset(m);
   }
   function init(sc, isLite) {
     scene = sc; lite = isLite;
     const TYPES = ['mossbun', 'mossbun', 'puffcap', 'mossbun', 'puffcap', 'mossbun', 'mossbun', 'puffcap', 'pebblit', 'pebblit'];   // mobs[0] is always a Mossbun
     spawnPoints().forEach((p, i) => { const m = buildMob(i, MOBS[TYPES[i] || 'mossbun']); m.home = p; resetMob(m, p.x, p.z); mobs.push(m); });
+    MONSTERS.init({ scene, lite, mobs, S, emit, faceTo, moveMob, hitPlayer, reset: resetMob });   // species 2-6 (monsters.js)
   }
 
   // ---------- monster movement and AI ----------
@@ -179,6 +181,7 @@ window.COMBAT = (() => {
     const T = m.T;
     m.px = m.x; m.py = m.y; m.pz = m.z;   // previous step, for smooth rendering between steps
     if (!m.alive) { m.t -= dt; if (m.t <= 0) { resetMob(m, m.home.x, m.home.z); emit('mobSpawn', { m }); } return; }
+    if (m.T.step) return m.T.step(m, dt);   // species in monsters.js
     m.poise = Math.max(0, (m.poise || 0) - 12 * dt); m.t -= dt; m.cd -= dt; m.flash = Math.max(0, m.flash - dt * 5); m.dmgT -= dt;
     const dx = P.pos.x - m.x, dz = P.pos.z - m.z, dist = Math.hypot(dx, dz), dy = P.pos.y - m.y, homeD = Math.hypot(m.x - m.home.x, m.z - m.home.z);
     const canSee = !P.dead && !S.off && dist < T.sight && Math.abs(dy) < 4 && P.state !== 'glide';
@@ -220,14 +223,14 @@ window.COMBAT = (() => {
     if (m.air) { m.vy -= 22 * dt; m.y += m.vy * dt; if (m.y <= gy && m.vy < 0) { m.y = gy; m.air = false; m.vy = 0; } }
     else if (gy > W.NONE) m.y += (gy - m.y) * Math.min(1, dt * 20);
   }
-  function hitPlayer(m) {
+  function hitPlayer(m, mul = 1, kb = 6) {
     if (P.dead || S.off) return;
     if (P.inv) { emit('dodged', { m }); return; }
-    const dmg = Math.max(1, Math.round(m.T.atk * rnd(0.9, 1.1) * 50 / (50 + S.def)));
+    const dmg = Math.max(1, Math.round(m.T.atk * mul * rnd(0.9, 1.1) * 50 / (50 + S.def)));
     S.hp = Math.max(0, S.hp - dmg); S.calm = 0; standUp();
     const dx = P.pos.x - m.x, dz = P.pos.z - m.z, l = Math.hypot(dx, dz) || 1;
     emit('hurt', { m, dmg, x: P.pos.x, y: P.pos.y + 1, z: P.pos.z });
-    if (S.hp <= 0) faint(); else PL.hurt(dx / l, dz / l, 6);
+    if (S.hp <= 0) faint(); else PL.hurt(dx / l, dz / l, kb);
   }
   const WEAK_T = 3;
   function faint() { standUp(); P.dead = true; PL.knockDown(99); S.deadT = 0; S.faints++; S.lock = null; S.buf = null; emit('faint'); }
@@ -378,6 +381,7 @@ window.COMBAT = (() => {
     if (P.state !== 'act') { S.chainT = Math.max(0, S.chainT - dt); } else S.chainT = 0.3;
     for (const k in S.cd) S.cd[k] = Math.max(0, S.cd[k] - dt);
     for (const m of mobs) mobStep(m, dt);
+    MONSTERS.tick(dt);
     S.calm += dt; S.weak = Math.max(0, S.weak - dt); LOOT.L.potCd = Math.max(0, LOOT.L.potCd - dt);
     if (!P.dead) {   // slow passive regen that grows with stats and gear; sitting multiplies it; Weakened halves it
       const b = S.b || LOOT.bonus(), k = (S.sit ? 4 : 1) * (S.weak > 0 ? 0.5 : 1);
@@ -411,9 +415,11 @@ window.COMBAT = (() => {
   function animate(dt, t, alpha = 1) {
     for (const m of mobs) {
       if (!m.alive) {
+        if (m.T.anim) MONSTERS.hide(m);
         if (m.root.visible) { const k = m.root.scale.x - dt * 7; if (k <= 0.05) m.root.visible = false; else { m.root.scale.setScalar(k); m.root.position.y += dt * 1.5; } }
         continue;
       }
+      if (m.T.anim) { m.T.anim(m, dt, t, alpha); if (m === S.lock) lockV.set(m.root.position.x, m.root.position.y + 0.6, m.root.position.z); continue; }
       const a = m.px === undefined || Math.hypot(m.x - m.px, m.z - m.pz) > 3 ? 1 : alpha;
       m.root.position.set(m.px + (m.x - m.px) * a, m.py + (m.y - m.py) * a, m.pz + (m.z - m.pz) * a);
       m.ry = m.ry === undefined ? m.yaw : m.ry + wrap(m.yaw - m.ry) * (1 - Math.exp(-dt * 18)); m.root.rotation.y = m.ry;   // eased render yaw
