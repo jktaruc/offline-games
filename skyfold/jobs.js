@@ -304,6 +304,7 @@ window.JOBS = (() => {
             const col = new THREE.Color(p.sk.col);
             FX.burst(p.x, p.y, p.z, p.kind === 'ember' ? 26 : 12, { col, sp: p.kind === 'ember' ? 5 : 4, size: p.kind === 'ember' ? 0.22 : 0.14, life: 0.4, up: 1 });
             if (p.kind === 'ember') { FX.wave(m.x, m.y, m.z, 1.6, 0xffa04a, 0.35); FX.flash(p.x, p.y, p.z, 2.4, new THREE.Color(0xffc070)); }
+            FX.projHit(p.kind, p, m, p.big);
             p.on = false; break;
           }
         }
@@ -319,9 +320,9 @@ window.JOBS = (() => {
     for (const p of projs) {
       if (!p.on) continue; const m = p.mesh;
       m.position.set(p.x, p.y, p.z); tmp.set(p.x + p.dx, p.y + p.dy, p.z + p.dz); m.lookAt(tmp);
+      FX.projTrail(p.kind, p, p.big);
       if (p.kind === 'spark' || p.kind === 'ember') {
         m.userData.halo.scale.setScalar((p.kind === 'ember' ? 1.0 : 0.6) * (1 + Math.sin(t * 40) * 0.15) * (p.big ? 1.3 : 1));
-        FX.burst(p.x, p.y, p.z, p.kind === 'ember' ? 2 : 1, { col: new THREE.Color(p.kind === 'ember' ? 0xff8a3c : 0x9fd8ff), sp: 0.6, sp0: 0.1, size: p.kind === 'ember' ? 0.24 : 0.14, life: 0.35, up: p.kind === 'ember' ? 1.2 : 0 });
       } else if (p.kind === 'hawk') { const f = Math.sin(t * 30) * 0.7; m.userData.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * f; }); }
     }
   }
@@ -343,6 +344,7 @@ window.JOBS = (() => {
         spawnProj(sk, sk.proj.kind, from, d, t);
         if (sk.proj.kind === 'arrow') AUDIO.play('bow', { big: sk.proj.big }); else if (sk.id !== 'ember') AUDIO.play('spark');
         FX.burst(from.x, from.y, from.z, 6, { col: new THREE.Color(sk.col), sp: 2, size: 0.12, life: 0.25 });
+        FX.projHit('launch', from, from, false);
         break;
       }
       case 'mark': {   // a hawk dives from above you onto the target
@@ -364,13 +366,13 @@ window.JOBS = (() => {
         HUD.num(P.pos.x, P.pos.y + 1.6, P.pos.z, `+${Math.max(0, got)} HP`, 'heal'); BLOG.add('skill', `Mending Light heals ${Math.max(0, got)} HP`);
         FX.burst(P.pos.x, P.pos.y + 0.3, P.pos.z, 34, { col: new THREE.Color(0xfff1a0), sp: 1.5, size: 0.2, life: 1.0, up: 3 });
         FX.burst(P.pos.x, P.pos.y + 0.8, P.pos.z, 18, { col: FX.COL.heal, sp: 2.5, size: 0.16, life: 0.8, up: 1.5 });
-        FX.wave(P.pos.x, P.pos.y, P.pos.z, 2.4, 0xfff1a0, 0.7);
+        FX.wave(P.pos.x, P.pos.y, P.pos.z, 2.4, 0xfff1a0, 0.7); FX.heal(P.pos);
         break;
       }
       case 'buff': {
         const [id, t] = sk.buff; S.buffs[id] = t; BLOG.add('skill', `${sk.name}: ${t} s`);
         FX.wave(P.pos.x, P.pos.y, P.pos.z, 2.2, sk.col, 0.5); FX.burst(P.pos.x, P.pos.y + 1, P.pos.z, 22, { col: new THREE.Color(sk.col), sp: 3, size: 0.16, life: 0.6, up: 1 });
-        CAMERA.kick(0.08, 1);
+        CAMERA.kick(0.08, 1); FX.buff(sk, P.pos);
         break;
       }
       case 'taunt': {
@@ -384,7 +386,7 @@ window.JOBS = (() => {
           HUD.num(m.x, m.y + 1.4, m.z, '!', 'crit');
         }
         FX.wave(P.pos.x, P.pos.y, P.pos.z, sk.range, 0xff8a5a, 0.6); FX.wave(P.pos.x, P.pos.y, P.pos.z, sk.range * 0.6, 0xffffff, 0.4);
-        CAMERA.kick(0.18, 2); BLOG.add('skill', n ? `Taunt Roar pulls ${n} monster${n > 1 ? 's' : ''}` : 'Taunt Roar echoes');
+        FX.roar(sk, P.pos); CAMERA.kick(0.18, 2); BLOG.add('skill', n ? `Taunt Roar pulls ${n} monster${n > 1 ? 's' : ''}` : 'Taunt Roar echoes');
         break;
       }
       case 'wall': {
@@ -400,7 +402,7 @@ window.JOBS = (() => {
         const x = P.pos.x + fx * 2.6, z = P.pos.z + fz * 2.6, gy = W.groundAt(x, z, P.pos.y + 2).y;
         Object.assign(wall, { on: true, sk, x, z, y: gy > W.NONE ? gy : P.pos.y, nx: fx, nz: fz, t: 5, hit: new Set() });   // it drifts forward about 3 m, then holds
         wall.g.position.set(wall.x, wall.y, wall.z); wall.g.rotation.y = P.yaw; wall.g.visible = true;
-        FX.burst(wall.x, wall.y + 0.5, wall.z, 30, { col: FX.COL.gale, sp: 4, size: 0.2, life: 0.6, up: 2 });
+        FX.burst(wall.x, wall.y + 0.5, wall.z, 30, { col: FX.COL.gale, sp: 4, size: 0.2, life: 0.6, up: 2 }); FX.wall(wall.x, wall.y, wall.z);
         break;
       }
     }
@@ -417,6 +419,7 @@ window.JOBS = (() => {
           CB.damageMob(m, a.sk, d > 0.01 ? dx / d : 1, d > 0.01 ? dz / d : 0);
           if (a.sk.slow) { m.slow = a.sk.slow; }
         }
+        FX.area(A.kind, a, A);
         if (A.kind === 'frost') {
           FX.wave(a.x, a.y, a.z, A.r * 1.2, 0x9fe6ff, 0.6); FX.wave(a.x, a.y, a.z, A.r * 0.7, 0xffffff, 0.4);
           FX.burst(a.x, a.y + 0.3, a.z, 40, { col: new THREE.Color(0xd8f4ff), sp: 5, size: 0.18, life: 0.7, up: 2, flat: true });
