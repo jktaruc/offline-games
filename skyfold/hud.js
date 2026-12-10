@@ -92,6 +92,7 @@ window.HUD = (() => {
     const lp = L && proj(L.x, L.y + 0.6, L.z, camera); ret.classList.toggle('on', !!lp);
     if (lp) ret.style.transform = `translate(${lp[0].toFixed(1)}px, ${lp[1].toFixed(1)}px)`;
     const tl = $('#tlock'); if (tl) tl.classList.toggle('on', !!L);
+    const ta = $('#tauto'); if (ta) ta.classList.toggle('on', S.auto); ret.classList.toggle('auto', S.auto && !!L);
     C.mobs.forEach((m, i) => {
       let e = K.mb[i]; if (!e) { e = K.mb[i] = document.createElement('div'); e.innerHTML = `${C.MOB.name} <span>Lv ${C.MOB.lv}</span><u><i></i></u>`; mobbars.appendChild(e); e._i = e.querySelector('i'); }
       const show = m.alive && (m.dmgT > 0 || m === L || m.aggro) && Math.hypot(m.x - camera.position.x, m.z - camera.position.z) < 30;

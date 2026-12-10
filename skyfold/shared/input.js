@@ -9,7 +9,7 @@ window.INPUT = (() => {
   const T = I.touch = { stick: null, ax: 0, ay: 0, sprintOn: false, jumpHeld: false, lookPtr: null, lx: 0, ly: 0 };
   I.isTouch = (() => { try { return /[?&]touch\b/.test(location.search) || (matchMedia('(pointer: coarse)').matches && !matchMedia('(hover: hover)').matches) || (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)); } catch (e) { return false; } })();
   if (I.isTouch) last = 'touch';
-  const KEYMAP = { Space: 'jump', KeyC: 'drop', ControlLeft: 'drop', ControlRight: 'drop', Escape: 'pause', KeyJ: 'attack', KeyK: 'drop', Tab: 'lock', KeyQ: 'lock', Digit1: 's1', Digit2: 's2', Digit3: 's3' };
+  const KEYMAP = { Space: 'jump', KeyC: 'drop', ControlLeft: 'drop', ControlRight: 'drop', Escape: 'pause', KeyJ: 'attack', KeyK: 'drop', Tab: 'lock', KeyQ: 'lock', Digit1: 's1', Digit2: 's2', Digit3: 's3', KeyR: 'auto' };
 
   addEventListener('keydown', e => {
     if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
@@ -50,7 +50,7 @@ window.INPUT = (() => {
     const p = pad();
     if (p) {
       const a = p.axes || [], [lx, ly] = dz(a[0] || 0, a[1] || 0), [rx, ry] = dz(a[2] || 0, a[3] || 0);
-      const b = i => btn(p, i), now = [b(0), b(1), b(9), b(10) || b(7), b(2), b(3), b(5), b(4), b(11)];
+      const b = i => btn(p, i), now = [b(0), b(1), b(9), b(10) || b(7), b(2), b(3), b(5), b(4), b(11), b(8)];
       if (lx || ly || rx || ry || now.some(Boolean)) setLast('pad');
       if (lx || ly) { ax = lx; ay = -ly; }
       lookX = rx; lookY = ry;
@@ -62,12 +62,13 @@ window.INPUT = (() => {
       if (now[6] && !padPrev[6]) edge.s2 = true;
       if (now[7] && !padPrev[7]) edge.s3 = true;
       if (now[8] && !padPrev[8]) edge.lock = true;
+      if (now[9] && !padPrev[9]) edge.auto = true;   // Back / View toggles auto attack
       jumpHeld = jumpHeld || now[0]; sprint = sprint || now[3];
       padPrev = now;
     }
-    return { ax, ay, sprint, jumpHeld, jump: !!edge.jump, drop: !!edge.drop, lookX, lookY, attack: !!edge.attack, lock: !!edge.lock, skill: edge.s1 ? 1 : edge.s2 ? 2 : edge.s3 ? 3 : 0 };
+    return { ax, ay, sprint, jumpHeld, jump: !!edge.jump, drop: !!edge.drop, lookX, lookY, attack: !!edge.attack, lock: !!edge.lock, auto: !!edge.auto, skill: edge.s1 ? 1 : edge.s2 ? 2 : edge.s3 ? 3 : 0 };
   };
-  I.consume = () => { edge.jump = edge.drop = edge.attack = edge.lock = edge.s1 = edge.s2 = edge.s3 = false; };
+  I.consume = () => { edge.jump = edge.drop = edge.attack = edge.lock = edge.auto = edge.s1 = edge.s2 = edge.s3 = false; };
   I.takePause = () => { const p = !!edge.pause; edge.pause = false; return p; };
   I.mouse = () => { const r = [mdx, mdy, wheel]; mdx = mdy = wheel = 0; return r; };
   I.press = k => { edge[k] = true; };   // test hook

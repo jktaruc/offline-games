@@ -119,12 +119,15 @@ body.touch #skillbar { display: none; } body.touch #expbar { width: 46vw; }
 .tb.sk { overflow: hidden; min-width: 58px; width: 58px; height: 58px; border-radius: 16px; font-size: 11px; line-height: 1.1; padding: 0 2px; right: calc(22px + var(--sr)); }
 #ts1 { bottom: calc(132px + var(--sb)); } #ts2 { bottom: calc(198px + var(--sb)); } #ts3 { bottom: calc(264px + var(--sb)); }
 #tlock, #tsprint { right: calc(130px + var(--sr)); min-width: 58px; width: 58px; height: 50px; border-radius: 16px; font-size: 13px; }
-#tlock { bottom: calc(176px + var(--sb)); } #tsprint { bottom: calc(234px + var(--sb)); }
+#tlock, #tsprint, #tauto { right: calc(130px + var(--sr)); min-width: 58px; width: 58px; height: 50px; border-radius: 16px; font-size: 13px; }
+#tlock { bottom: calc(176px + var(--sb)); } #tsprint { bottom: calc(234px + var(--sb)); } #tauto { bottom: calc(292px + var(--sb)); }
+#tauto.on { background: #e0603ccc; border-color: #ffd56a; }
+#reticle.auto i { border-top-color: #ff7a4f; border-bottom-color: #ff7a4f; filter: drop-shadow(0 0 6px #ff5a3c); }
 #tlock.on { background: #f0b23ccc; }
 @media (max-height: 460px) {
   #tatk { width: 82px; height: 82px; bottom: calc(12px + var(--sb)); } #tjump { width: 62px; height: 62px; right: calc(108px + var(--sr)); bottom: calc(12px + var(--sb)); }
   #tgrab { right: calc(112px + var(--sr)); bottom: calc(82px + var(--sb)); width: 54px; min-width: 54px; height: 54px; }
   .tb.sk { width: 54px; min-width: 54px; height: 54px; } #ts1, #ts2, #ts3 { bottom: calc(14px + var(--sb)); } #ts1 { right: calc(184px + var(--sr)); } #ts2 { right: calc(246px + var(--sr)); } #ts3 { right: calc(308px + var(--sr)); }
-  #tlock, #tsprint { height: 44px; width: 54px; min-width: 54px; right: calc(112px + var(--sr)); } #tlock { bottom: calc(144px + var(--sb)); } #tsprint { bottom: calc(194px + var(--sb)); }
+  #tlock, #tsprint, #tauto { height: 44px; width: 54px; min-width: 54px; right: calc(112px + var(--sr)); } #tlock { bottom: calc(144px + var(--sb)); } #tsprint { bottom: calc(194px + var(--sb)); } #tauto { bottom: calc(244px + var(--sb)); }
   #stat { top: calc(10px + var(--st)); left: calc(110px + var(--sl)); width: 170px; }
 }

@@ -32,7 +32,7 @@ window.COMBAT = (() => {
   // ---------- stats, EXP and levels ----------
   const MAXJ = 10;
   const needB = L => Math.round(20 + 8 * L ** 1.5), needJ = J => Math.round(15 + 6 * J ** 1.5);
-  const S = { lv: 1, exp: 0, jlv: 1, jexp: 0, hp: 100, sp: 30, maxHp: 100, maxSp: 30, atk: 10, cd: {}, combo: 0, chainT: 0, buf: null, lock: null, calm: 99, deadT: -1, kills: 0, faints: 0, off: false };
+  const S = { lv: 1, exp: 0, jlv: 1, jexp: 0, hp: 100, sp: 30, maxHp: 100, maxSp: 30, atk: 10, cd: {}, auto: false, combo: 0, chainT: 0, buf: null, lock: null, calm: 99, deadT: -1, kills: 0, faints: 0, off: false };
   function derive(full) {
     S.maxHp = 100 + 12 * (S.lv - 1); S.maxSp = 30 + 4 * (S.lv - 1); S.atk = 10 + 2 * (S.lv - 1) + (S.jlv - 1);
     if (full) { S.hp = S.maxHp; S.sp = S.maxSp; } else { S.hp = Math.min(S.hp, S.maxHp); S.sp = Math.min(S.sp, S.maxSp); }
@@ -270,7 +270,20 @@ window.COMBAT = (() => {
       if (S.lock) { const n = pickLock(18); S.lock = null; if (n && inp.cycle) S.lock = n; emit(S.lock ? 'lock' : 'unlock'); }
       else { S.lock = pickLock(18) || pickLock(12, true); emit(S.lock ? 'lock' : 'noLock'); }
     }
+    if (inp.auto) {   // auto attack: needs a target, so it locks the nearest one if nothing is locked
+      S.auto = !S.auto;
+      if (S.auto && !S.lock) S.lock = pickLock(18) || pickLock(12, true);
+      if (S.auto && !S.lock) { S.auto = false; emit('noLock'); } else emit('auto', { on: S.auto });
+    }
     if (S.lock && (!S.lock.alive || Math.hypot(S.lock.x - P.pos.x, S.lock.z - P.pos.z) > 24 || P.dead)) { S.lock = null; emit('unlock'); }
+    if (S.auto && (P.dead || (!S.lock && !(S.lock = pickLock(10, true))))) { if (P.dead) { S.auto = false; emit('auto', { on: false }); } }
+    // auto: with no stick input, walk to the target and keep swinging; steering, jumping or a dodge always wins
+    if (S.auto && S.lock && !P.dead && Math.hypot(inp.ax, inp.ay) < 0.1 && (P.state === 'ground' || P.state === 'act')) {
+      const dx = S.lock.x - P.pos.x, dz = S.lock.z - P.pos.z, d = Math.hypot(dx, dz);
+      if (d > 2.1 && P.state === 'ground') { const ux = dx / d, uz = dz / d; inp.ay = ux * fx + uz * fz; inp.ax = -ux * fz + uz * fx; inp.sprint = inp.sprint || d > 7; }
+      if (d < 2.6 && Math.abs(S.lock.y - P.pos.y) < 1.8 && !S.buf && !inp.drop) S.buf = { kind: 'attack', t: 0.2 };
+    }
+    if (inp.lock && !S.lock && S.auto) { S.auto = false; emit('auto', { on: false }); }
     if (inp.attack) S.buf = { kind: 'attack', t: 0.35 };
     else if (inp.skill) S.buf = { kind: 'skill', i: inp.skill - 1, t: 0.35 };
     else if (inp.drop && P.state !== 'climb') S.buf = { kind: 'dodge', t: 0.25 };

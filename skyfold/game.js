@@ -287,6 +287,7 @@
       case 'mobSpawn': FX.burst(e.m.x, e.m.y + 0.4, e.m.z, 18, { add: false, sp: 3, size: 0.2, life: 0.8, up: 2, grav: 4, col: X.leaf }); break;
       case 'deny': HUD.say(e.why); AU.play('deny'); break;
       case 'lock': AU.play('lock'); break;
+      case 'auto': HUD.say(e.on ? 'Auto attack on' : 'Auto attack off'); AU.play(e.on ? 'lock' : 'unlock'); break;
       case 'unlock': AU.play('unlock'); break;
       case 'noLock': HUD.say('No monster nearby'); AU.play('deny'); break;
     }
@@ -382,7 +383,7 @@
     const on = touchOn(); document.body.classList.toggle('touch', on);
     tl.hidden = !(on && started && !paused);
     $('#play').textContent = on ? 'Tap to play' : 'Click to play';
-    $('#t-keys').innerHTML = on ? 'Left thumb: move &middot; right side: drag to look &middot; buttons: attack, skills, jump (and glide in the air), dodge, lock on, sprint' : $('#t-keys').dataset.kb;
+    $('#t-keys').innerHTML = on ? 'Left thumb: move &middot; right side: drag to look &middot; buttons: attack, skills, jump (and glide in the air), dodge, lock on, auto attack, sprint' : $('#t-keys').dataset.kb;
     if (ui.pause && !ui.pause.hidden) syncOpts();
   }
   $('#t-keys').dataset.kb = $('#t-keys').innerHTML;
@@ -411,9 +412,9 @@
   function syncOpts() {
     $('#o-sens').value = opts.sens; $('#o-stick').value = opts.stick; $('#o-dist').value = opts.camDist;
     $('#o-inv').checked = opts.invertY; $('#o-lite').checked = opts.lite; $('#o-mute').checked = opts.mute;
-    $('#p-keys').innerHTML = IN.last() === 'touch' ? 'Left thumb move &middot; drag the right side to look &middot; Attack, skill, Jump (glides in the air), Dodge (lets go on a wall), Lock and Sprint buttons' : IN.last() === 'pad'
-      ? 'Left stick move &middot; right stick camera &middot; A jump / glide &middot; X attack &middot; Y / RB / LB skills &middot; B dodge or drop &middot; R3 lock on &middot; L3 or RT sprint &middot; Start pause'
-      : '<kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump / glide &middot; left click or <kbd>J</kbd> attack &middot; <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> skills &middot; right click or <kbd>C</kbd> dodge / drop &middot; <kbd>Tab</kbd> lock on &middot; <kbd>M</kbd> mute';
+    $('#p-keys').innerHTML = IN.last() === 'touch' ? 'Left thumb move &middot; drag the right side to look &middot; Attack, skill, Jump (glides in the air), Dodge (lets go on a wall), Lock, Auto (walks in and keeps attacking) and Sprint buttons' : IN.last() === 'pad'
+      ? 'Left stick move &middot; right stick camera &middot; A jump / glide &middot; X attack &middot; Y / RB / LB skills &middot; B dodge or drop &middot; R3 lock on &middot; Back auto attack &middot; L3 or RT sprint &middot; Start pause'
+      : '<kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump / glide &middot; left click or <kbd>J</kbd> attack &middot; <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> skills &middot; right click or <kbd>C</kbd> dodge / drop &middot; <kbd>Tab</kbd> lock on &middot; <kbd>R</kbd> auto attack &middot; <kbd>M</kbd> mute';
   }
   for (const [id, k] of [['#o-sens', 'sens'], ['#o-stick', 'stick'], ['#o-dist', 'camDist']]) $(id).oninput = e => { opts = clean({ ...opts, [k]: +e.target.value }); if (k === 'camDist') CAM.want = opts.camDist; saveOpts(opts); };
   $('#o-inv').onchange = e => { opts.invertY = e.target.checked; saveOpts(opts); AU.play('click'); };
