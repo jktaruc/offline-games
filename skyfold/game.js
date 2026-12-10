@@ -243,9 +243,9 @@
   }
   // ---------- combat juice: hit-stop, shake, particles, numbers, sound ----------
   let hitStop = 0, popAt = -1e9;
-  const fxv = new THREE.Vector3(), fxb = new THREE.Vector3();
+  const fxv = new THREE.Vector3(), fxb = new THREE.Vector3(), ORANGE = new THREE.Color(0xffa23a), STEEL = new THREE.Color(0x9aa8c0);
   function cev(e) {
-    evCount[e.type] = (evCount[e.type] || 0) + 1; lastEv[e.type] = e;
+    evCount[e.type] = (evCount[e.type] || 0) + 1; lastEv[e.type] = e; BLOG.ev(e);
     const X = FX.COL, sk = e.sk;
     switch (e.type) {
       case 'swing': AU.play('swing', { heavy: sk.id === 'slash3' }); break;
@@ -258,10 +258,10 @@
         const k = e.kill ? 1.8 : 1;
         hitStop = Math.max(hitStop, sk.stop * k * (e.crit ? 1.3 : 1)); CAM.kick(sk.shake * (e.crit ? 1.5 : 1) * (e.kill ? 1.3 : 1));
         const dx = e.x - P.pos.x, dz = e.z - P.pos.z, l = Math.hypot(dx, dz) || 1; fxv.set(dx / l, 0.3, dz / l);
-        FX.flash(e.x, e.y, e.z, e.crit ? 2.6 : 1.8, e.crit ? X.gold : X.white);
-        FX.burst(e.x, e.y, e.z, e.crit ? 22 : 14, { dir: fxv, sp: 9, sp0: 3, size: 0.13, life: 0.3, col: e.crit ? X.gold : X.spark });
+        FX.flash(e.x, e.y, e.z, e.crit || e.mod === 'weak' ? 2.6 : 1.8, e.mod === 'weak' ? ORANGE : e.mod === 'resist' ? STEEL : e.crit ? X.gold : X.white);
+        FX.burst(e.x, e.y, e.z, e.mod === 'resist' ? 6 : e.crit || e.mod === 'weak' ? 22 : 14, { dir: fxv, sp: 9, sp0: 3, size: 0.13, life: 0.3, col: e.mod === 'weak' ? ORANGE : e.mod === 'resist' ? STEEL : e.crit ? X.gold : X.spark });
         FX.burst(e.x, e.y, e.z, 8, { add: false, sp: 3, size: 0.16, life: 0.7, grav: 9, up: 2, col: X.moss });
-        HUD.num(e.x, e.y + 0.9, e.z, String(e.dmg), e.crit ? 'crit' : '');
+        HUD.num(e.x, e.y + 0.9, e.z, e.mod === 'weak' ? `${e.dmg} Weak!` : e.mod === 'resist' ? `${e.dmg} Resist` : String(e.dmg), e.mod || (e.crit ? 'crit' : ''));
         AU.play('hit', { crit: e.crit }); break;
       }
       case 'kill':
@@ -321,8 +321,8 @@
     let got = false;
     for (const p of LOOT.stepPicks(dt, P.pos.x, P.pos.y, P.pos.z, !P.dead)) {
       const it = LOOT.ITEMS[p.id]; got = true;
-      if (p.id === 'glints') { LOOT.L.glints += p.n; HUD.num(P.pos.x, P.pos.y + 1.7, P.pos.z, `+${p.n} ✦`, 'gold'); AU.play('pickup', { coin: true }); }
-      else { LOOT.add(p.id, p.n); HUD.num(P.pos.x, P.pos.y + 1.9, P.pos.z, `+ ${it.name}`, it.kind === 'card' || it.kind === 'gear' ? 'rare' : 'item'); AU.play('pickup'); }
+      if (p.id === 'glints') { LOOT.L.glints += p.n; BLOG.add('glints', `+${p.n} Glints`); HUD.num(P.pos.x, P.pos.y + 1.7, P.pos.z, `+${p.n} ✦`, 'gold'); AU.play('pickup', { coin: true }); }
+      else { LOOT.add(p.id, p.n); BLOG.add(it.kind === 'card' || it.kind === 'gear' ? 'rare' : 'item', `Picked up ${it.name}${p.n > 1 ? ' x' + p.n : ''}`); HUD.num(P.pos.x, P.pos.y + 1.9, P.pos.z, `+ ${it.name}`, it.kind === 'card' || it.kind === 'gear' ? 'rare' : 'item'); AU.play('pickup'); }
     }
     if (got) saveOpts();
     checkSummits();
@@ -356,6 +356,7 @@
     HUD.update(dt, P, F, camera, renderPos, IN.last());
     HUD.combat(dt, CB, camera, IN.last());
     if (!tl.hidden) { const g = $('#tgrab'), c = P.state === 'climb'; g.classList.toggle('act', c); const t = c ? 'Let go' : 'Dodge'; if (g.textContent !== t) g.textContent = t; }
+    BLOG.tick(dt, paused);
     AU.update(dt, { speed: P.vel.length(), glide: P.state === 'glide', height: P.hag > 1e6 ? 40 : P.hag, playing: started && !paused });
     if (postOn) {
       camera.updateMatrixWorld();

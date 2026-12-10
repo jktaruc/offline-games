@@ -165,3 +165,14 @@ body.touch #skillbar { display: none; } body.touch #expbar { width: 46vw; }
 .bsum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 10px; font-size: 13px; } .bsum b { display: block; font-size: 16px; }
 @media (max-width: 440px) { .bstats { grid-template-columns: 1fr; } .bsum { grid-template-columns: 1fr 1fr; } .bslots { grid-template-columns: 1fr 1fr; } }
 #nums b.gold { color: #ffd84d; font-size: 15px; } #nums b.item { color: #fff; font-size: 14px; } #nums b.rare { color: #ffb8f0; font-size: 19px; } #nums b.heal { color: #7dff8a; font-size: 18px; } #nums b.spg { color: #8fd8ff; font-size: 18px; }
+
+/* battle log */
+#blog { position: fixed; left: 12px; bottom: calc(18px + var(--sb)); z-index: 4; width: 280px; max-height: 118px; overflow-y: auto; padding: 6px 8px; border-radius: 12px; background: #2c234099; color: #fff; font: 700 12px/1.35 var(--round); pointer-events: none; transition: opacity 0.6s; scrollbar-width: thin; overscroll-behavior: contain; }
+#blog[hidden] { display: none; } #blog.idle { opacity: 0; } #blog.open { pointer-events: auto; max-height: 240px; opacity: 1; }
+#blog .bl { text-shadow: 0 1px 0 #2c2340; } .bl.dealt { color: #fff; } .bl.crit { color: #ffe38a; } .bl.weak { color: #ffb347; } .bl.resist { color: #aab8d0; } .bl.kill { color: #ffc94d; }
+.bl.hurt { color: #ff8a80; } .bl.dodge { color: #bfe8ff; } .bl.skill { color: #8fd8ff; } .bl.level { color: #9dffa8; } .bl.item { color: #c8f0a8; } .bl.rare { color: #ffb8f0; } .bl.status { color: #d8c8ff; } .bl.glints { color: #ffd84d; }
+#tlog { position: fixed; left: 10px; bottom: 150px; z-index: 6; width: 38px; height: 28px; border-radius: 14px; border: 2px solid #fff8; background: #2c2340b0; color: #fff; font: 800 11px var(--round); display: none; padding: 0; }
+#tlog.off { opacity: 0.5; }
+body.touch #tlog { display: block; } body.touch #blog { left: 8px; bottom: 186px; width: 200px; max-height: 76px; font-size: 10px; }
+body.touch #blog.open { pointer-events: auto; max-height: 160px; }
+#nums b.weak { color: #ffb347; font-size: 24px; } #nums b.resist { color: #aab8d0; font-size: 17px; }

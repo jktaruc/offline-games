@@ -181,7 +181,7 @@ window.MONSTERS = (() => {
   // Spitbud: a purple pod on root legs. Keeps its distance and spits slow seeds (a purple line shows the aim).
   // =====================================================================================================
   D.spitbud = {
-    id: 'spitbud', name: 'Spitbud', lv: 5, hp: 160, atk: 16, r: 0.6, sight: 14, wander: 1, exp: 30, jexp: 22, respawn: 30, leash: 28, poise: 50,
+    res: { slash: 1.15, wind: 1, impact: 1 }, flat: 0, id: 'spitbud', name: 'Spitbud', lv: 5, hp: 160, atk: 16, r: 0.6, sight: 14, wander: 1, exp: 30, jexp: 22, respawn: 30, leash: 28, poise: 50,
     def: 3, glints: [6, 14], drops: [['sap', 0.5], ['seedpod', 0.2], ['red', 0.12], ['blue', 0.12], ['c_spitbud', 0.0035]],
     zones: [{ cx: -2, cz: 40, R: 16, n: 3 }],
     build(m) {
@@ -247,7 +247,7 @@ window.MONSTERS = (() => {
   // Scampit: a small, fast teal scamp that hunts in packs. Circles you, then two at a time pounce.
   // =====================================================================================================
   D.scampit = {
-    id: 'scampit', name: 'Scampit', lv: 4, hp: 80, atk: 10, r: 0.42, sight: 11, wander: 1.6, chase: 5.2, exp: 14, jexp: 11, respawn: 22, leash: 26, poise: 30,
+    res: { slash: 1.25, wind: 1, impact: 1.3 }, flat: 0, id: 'scampit', name: 'Scampit', lv: 4, hp: 80, atk: 10, r: 0.42, sight: 11, wander: 1.6, chase: 5.2, exp: 14, jexp: 11, respawn: 22, leash: 26, poise: 30,
     def: 0, glints: [3, 8], drops: [['fur', 0.55], ['fang', 0.15], ['red', 0.1], ['c_scampit', 0.003]],
     zones: [{ cx: 28, cz: -24, R: 11, n: 4, pack: true }],
     build(m) {
@@ -317,7 +317,7 @@ window.MONSTERS = (() => {
   // Cragback: a slow stone-shelled beetle. Armored, slams the ground in a ring (jump or dodge it), then is dazed.
   // =====================================================================================================
   D.cragback = {
-    id: 'cragback', name: 'Cragback', lv: 8, hp: 720, atk: 30, r: 1.05, sight: 9, wander: 0.6, chase: 1.0, exp: 95, jexp: 65, respawn: 60, leash: 24, poise: 1e9,
+    res: { slash: 0.5, wind: 0.7, impact: 1.8 }, flat: 4, id: 'cragback', name: 'Cragback', lv: 8, hp: 720, atk: 30, r: 1.05, sight: 7, wander: 0.6, chase: 1.0, exp: 95, jexp: 65, respawn: 60, leash: 24, poise: 1e9,
     def: 18, glints: [30, 60], drops: [['stone', 0.6], ['cragshell', 0.2], ['red', 0.25], ['blue', 0.15], ['cragplate', 0.04], ['c_cragback', 0.0025]],
     zones: [{ cx: 10, cz: -45, R: 11, n: 2 }],
     build(m) {
@@ -385,7 +385,7 @@ window.MONSTERS = (() => {
   // Gustwing: a puffy bird that circles overhead, then dives along a red line. After the dive it is stunned on the ground.
   // =====================================================================================================
   D.gustwing = {
-    id: 'gustwing', name: 'Gustwing', lv: 6, hp: 130, atk: 20, r: 0.55, sight: 16, wander: 1.4, fly: true, exp: 42, jexp: 30, respawn: 35, leash: 30, poise: 45,
+    res: { slash: 1, wind: 1.5, impact: 1.2 }, flat: 0, id: 'gustwing', name: 'Gustwing', lv: 6, hp: 130, atk: 20, r: 0.55, sight: 16, wander: 1.4, fly: true, exp: 42, jexp: 30, respawn: 35, leash: 30, poise: 45,
     def: 2, glints: [10, 22], drops: [['feather', 0.55], ['winddown', 0.15], ['red', 0.12], ['blue', 0.15], ['c_gustwing', 0.003]],
     zones: [{ cx: -38, cz: 5, R: 12, n: 2 }, { cx: 125, cz: 0, R: 10, n: 1 }],
     build(m) {
@@ -467,7 +467,7 @@ window.MONSTERS = (() => {
   // and a spin when angry (below half health). Daze after a pound is the window to hit it.
   // =====================================================================================================
   D.grumblethorn = {
-    id: 'grumblethorn', name: 'Grumblethorn', lv: 12, hp: 2600, atk: 32, r: 1.7, sight: 15, wander: 0.8, chase: 2.4, exp: 520, jexp: 340, respawn: 180, leash: 42, poise: 420, boss: true,
+    res: { slash: 0.8, wind: 0.9, impact: 1.25 }, flat: 3, id: 'grumblethorn', name: 'Grumblethorn', lv: 12, hp: 2600, atk: 32, r: 1.7, sight: 15, wander: 0.8, chase: 2.4, exp: 520, jexp: 340, respawn: 180, leash: 42, poise: 420, boss: true,
     def: 20, glints: [200, 320], drops: [['thornheart', 1], ['bark', 0.6], ['red', 0.8], ['blue', 0.6], ['thornblade', 0.12], ['c_grumblethorn', 0.06]],
     zones: [{ cx: -47, cz: -3, R: 7, n: 1 }],
     build(m) {
@@ -489,6 +489,7 @@ window.MONSTERS = (() => {
       m.ring = mkRing(0xff3b2f); m.ring2 = mkRing(0xffb347); m.wring = mkRing(0xffd36b); m.wring2 = mkRing(0xffb347); m.line = mkLine(0xff9f3a); m.tl = [m.ring, m.ring2, m.wring, m.wring2, m.line]; m.shadow = shadowBlob(root, 2.2);
     },
     reset(m) { m.cd = 1.5; m.waves = [{ r: -1 }, { r: -1 }]; m.atk2 = ''; m.ph = 1; },
+    takeMul: m => m.st === 'daze' ? 1.5 : m.armor ? 0.8 : 1,   // weak point: right after a pound, charge or spin
     step(m, dt) {
       const d = m.T, b = base(m, dt), ph = m.hp > m.maxHp * 0.66 ? 1 : m.hp > m.maxHp * 0.33 ? 2 : 3, sp = ph === 3 ? 1.3 : ph === 2 ? 1.1 : 1; m.moving = false;
       if (!m.aggro && b.see && (m.st === 'idle' || m.st === 'wander')) { notice(m, 0.9); C.emit('mobWind', { m }); }
@@ -596,6 +597,10 @@ window.MONSTERS = (() => {
   // ---------- small behaviour changes for the three older types (their code lives in combat.js; hooks: reset / extra / takeMul / hittable / fx) ----------
   function patchOld() {
     const { mossbun, puffcap, pebblit } = C.MOBS;
+    // stats and weaknesses, so no two types feel the same
+    Object.assign(mossbun, { chase: 3.6, sight: 9, cd: [0.6, 1.0], res: { slash: 1, wind: 1.3, impact: 0.9 }, flat: 0 });            // quick and light: weak to wind
+    Object.assign(puffcap, { chase: 1.9, sight: 6, cd: [1.8, 2.6], res: { slash: 1.3, wind: 0.7, impact: 1 }, flat: 0 });            // slow, shy, soft cap: weak to slashes, spores shrug off wind
+    Object.assign(pebblit, { chase: 3.0, sight: 11, cd: [2.0, 3.0], res: { slash: 0.6, wind: 0.8, impact: 1.5 }, flat: 2 });         // rock: slashes glance off, Skyfall cracks it
     mossbun.reset = m => { const r = Math.random(); m.var = r < 0.3 ? 'feint' : r < 0.55 ? 'twin' : ''; };           // feint: hops back, then lunges; twin: two lunges in a row
     puffcap.reset = m => { const r = Math.random(); m.var = r < 0.35 ? 'pulse' : r < 0.6 ? 'wide' : ''; m.bm = m.var === 'wide' ? 1.4 : 1; m.root.scale.setScalar(m.var === 'wide' ? 1.15 : 1); };   // pulse: two bursts; wide: a bigger ring
     // Pebblit: when you swing at it, it curls into a ball and rolls aside (untouchable), then is dizzy and takes extra damage

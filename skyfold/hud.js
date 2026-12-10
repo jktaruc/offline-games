@@ -160,9 +160,9 @@ window.HUD = (() => {
     if (d.tab) { B.tab = d.tab; B.sel = null; }
     if (d.sel) B.sel = d.sel;
     if (d.use) { ch = C.usePotion(d.use); if (!ch) snd = 'deny'; else snd = 'potion'; }
-    if (d.card) { ch = LOOT.slotCard(d.card, +d.gi); if (ch) { snd = 'equip'; B.sel = null; } }
-    if (d.eq) { ch = LOOT.equip(+d.eq); snd = 'equip'; }
-    if (d.raise) { ch = LOOT.raise(d.raise, C.S.lv); snd = ch ? 'equip' : 'deny'; }
+    if (d.card) { ch = LOOT.slotCard(d.card, +d.gi); if (ch) { snd = 'equip'; B.sel = null; BLOG.add('rare', `Slotted ${LOOT.ITEMS[d.card].name}`); } }
+    if (d.eq) { ch = LOOT.equip(+d.eq); snd = 'equip'; const g = LOOT.L.gear[+d.eq]; if (ch && g) BLOG.add('item', `Equip toggled: ${LOOT.ITEMS[g.id].name}`); }
+    if (d.raise) { ch = LOOT.raise(d.raise, C.S.lv); snd = ch ? 'equip' : 'deny'; if (ch) BLOG.add('level', `Raised ${d.raise}`); }
     if (ch) C.derive(false);
     B.changed(snd, ch); bagDraw(C);
   });

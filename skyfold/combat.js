@@ -28,6 +28,7 @@ window.COMBAT = (() => {
   };
   const COMBO = ['slash1', 'slash2', 'slash3'], BAR = ['gale', 'whirl', 'skyfall'];
   for (const k in SKILLS) SKILLS[k].id = k;
+  SKILLS.slash1.type = SKILLS.slash2.type = SKILLS.slash3.type = 'slash'; SKILLS.gale.type = SKILLS.whirl.type = 'wind'; SKILLS.skyfall.type = 'impact';   // damage types: monsters resist or are weak to them (T.res)
 
   // ---------- stats, EXP and levels ----------
   const MAXJ = 10;
@@ -294,15 +295,16 @@ window.COMBAT = (() => {
   }
   function damageMob(m, sk, nx, nz) {
     const b = S.b || LOOT.bonus(), crit = Math.random() < b.crit;
-    const mul = b.dmgMul * (sk.sp ? b.skillMul : 1) * (S.weak > 0 ? 0.75 : 1) * 50 / (50 + m.T.def) * (m.T.takeMul ? m.T.takeMul(m, nx, nz) : 1);   // stats, gear and the Weakened debuff; monster defense
-    const dmg = Math.max(1, Math.round(S.atk * sk.dmg * mul * rnd(0.9, 1.1) * (crit ? 1.5 : 1)));
+    const mul = b.dmgMul * (sk.sp ? b.skillMul : 1) * (S.weak > 0 ? 0.75 : 1) * 50 / (50 + m.T.def);   // stats, gear and the Weakened debuff; monster defense
+    const f = ((m.T.res && m.T.res[sk.type]) || 1) * (m.T.takeMul ? m.T.takeMul(m, nx, nz) : 1), mod = f >= 1.25 ? 'weak' : f <= 0.7 ? 'resist' : '';   // damage type resistance / weak spots
+    const dmg = Math.max(1, Math.round(S.atk * sk.dmg * mul * f * rnd(0.9, 1.1) * (crit ? 1.5 : 1)) - (m.T.flat || 0));   // flat armor comes off last
     m.hp -= dmg; m.flash = 1; m.dmgT = 4; m.squash = 0.7; m.sqv = 0;
     const kb = sk.kb * (m.armor ? 0.25 : 1); m.kx = nx * kb; m.kz = nz * kb;
     if (!m.aggro) { m.aggro = true; }
     m.poise += dmg + sk.kb * 3;   // light hits chip; a heavy hit or a run of hits staggers (wind-ups have armor)
     if (!m.armor && m.hp > 0 && m.poise >= m.T.poise) { m.st = 'stagger'; m.t = 0.35; m.poise = 0; }
     const kill = m.hp <= 0;
-    emit('hit', { m, sk, dmg, crit, kill, x: m.x, y: m.y + 0.6, z: m.z });
+    emit('hit', { m, sk, dmg, crit, mod, kill, x: m.x, y: m.y + 0.6, z: m.z });
     if (kill) {
       m.alive = false; m.t = m.T.respawn; m.hp = 0; S.kills++;
       if (S.lock === m) { S.lock = null; const nx2 = pickLock(10, true); if (nx2) S.lock = nx2; else emit('unlock'); }
