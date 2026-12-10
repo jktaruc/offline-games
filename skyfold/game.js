@@ -478,15 +478,16 @@
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousemove', e => { if (dragging && !IN.locked && started && !paused) CAM.look(-e.movementX * 0.0035 * opts.sens, e.movementY * 0.0035 * opts.sens * (opts.invertY ? -1 : 1)); });
   IN.onPause = () => pause();
-  IN.onAny = code => { if (code === 'KeyM') setMute(!opts.mute); if (code === 'KeyF' && !paused && started) toggleFull(); };
+  // O toggles fullscreen; F talks now (John: a key near WASD)
+  IN.onAny = code => { if (code === 'KeyM') setMute(!opts.mute); if (code === 'KeyO' && !paused && started) toggleFull(); };
   function setMute(m) { opts.mute = m; saveOpts(opts); AU.setMuted(m); $('#mute').innerHTML = m ? '&#128263;' : '&#128266;'; $('#o-mute').checked = m; }
   $('#mute').onclick = () => { AU.init(); setMute(!opts.mute); };
   function syncOpts() {
     $('#o-sens').value = opts.sens; $('#o-stick').value = opts.stick; $('#o-dist').value = opts.camDist;
     $('#o-inv').checked = opts.invertY; $('#o-q').value = opts.q; $('#o-qnow').textContent = `Now: ${LOOK.NAMES[QL.name]}`; $('#o-mute').checked = opts.mute;
     $('#p-keys').innerHTML = IN.last() === 'touch' ? 'Left thumb move &middot; drag the right side to look &middot; Attack, skill, Jump (glides in the air), Dodge (lets go on a wall), Lock, Auto (walks in and keeps attacking) and Sprint buttons' : IN.last() === 'pad'
-      ? 'Left stick move &middot; right stick camera &middot; A jump / glide &middot; X attack &middot; Y / RB / LB / LT skills &middot; L3 swap skill set &middot; B dodge or drop &middot; R3 lock on &middot; Back auto attack &middot; RT sprint &middot; Start pause'
-      : '<kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump / glide &middot; left click or <kbd>J</kbd> attack &middot; <kbd>1</kbd>-<kbd>4</kbd> skills &middot; <kbd>E</kbd> swap skill set &middot; <kbd>5</kbd> <kbd>6</kbd> potions &middot; right click or <kbd>C</kbd> dodge / drop &middot; <kbd>Tab</kbd> lock on &middot; <kbd>R</kbd> auto attack &middot; <kbd>M</kbd> mute';
+      ? 'Left stick move &middot; right stick camera &middot; A jump / glide &middot; X attack / talk &middot; Y / RB / LB / LT skills &middot; L3 swap skill set &middot; B dodge or drop &middot; R3 lock on &middot; Back auto attack &middot; RT sprint &middot; Start pause'
+      : '<kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump / glide &middot; left click or <kbd>J</kbd> attack &middot; <kbd>1</kbd>-<kbd>4</kbd> skills &middot; <kbd>E</kbd> swap skill set &middot; <kbd>5</kbd> <kbd>6</kbd> potions &middot; right click or <kbd>C</kbd> dodge / drop &middot; <kbd>Tab</kbd> lock on &middot; <kbd>R</kbd> auto attack &middot; <kbd>F</kbd> talk &middot; <kbd>O</kbd> fullscreen &middot; <kbd>M</kbd> mute';
   }
   for (const [id, k] of [['#o-sens', 'sens'], ['#o-stick', 'stick'], ['#o-dist', 'camDist']]) $(id).oninput = e => { opts = clean({ ...opts, [k]: +e.target.value }); if (k === 'camDist') CAM.want = opts.camDist; saveOpts(opts); };
   $('#o-inv').onchange = e => { opts.invertY = e.target.checked; saveOpts(opts); AU.play('click'); };

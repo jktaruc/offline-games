@@ -430,7 +430,7 @@ window.QUESTS = (() => {
     C.black += ((b && b.black !== undefined ? b.black : 0) - C.black) * Math.min(1, dt * (b && b.black === 1 ? 20 : 1.4));
     C.el.querySelector('.blk').style.opacity = C.black.toFixed(3);
     if (esc2) return skip();
-    if (inp && (inp.attack || inp.jump)) next();
+    if (inp && (inp.attack || inp.talk || inp.jump)) next();
     if (b && b.auto && C.t > b.auto) beat(C.i + 1);
   }
   // the scripted camera: ease from the last shot to this one, then drift slowly

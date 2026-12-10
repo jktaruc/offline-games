@@ -208,7 +208,7 @@ window.COMBAT = (() => {
   }
 
   // an extra monster (the job trial's waves): reuses a dead one of the same type from pool, never respawns on its own
-  function spawnMob(type, x, z, pool) {
+  function spawnMob(type, x, z, pool, L) {
     let m = pool.find(q => !q.alive && q.T.id === type);
     if (!m) {
       if (MOBS[type]) m = buildMob(mobs.length, MOBS[type]);
@@ -216,6 +216,8 @@ window.COMBAT = (() => {
       else return null;
       m.trial = true; mobs.push(m); pool.push(m);
     }
+    // L: the trial waves raise their monsters to a set level (John: the waves were too weak for a level-10 Novice)
+    const base = m.T.base || m.T; m.T = L && L > base.lv ? levelled(base, L) : base;
     m.home = { x, z }; resetMob(m, x, z); m.px = m.x; m.py = m.y; m.pz = m.z;
     return m;
   }
@@ -391,6 +393,8 @@ window.COMBAT = (() => {
   }
   const lastHit = sk => sk.hits.reduce((a, h) => h === 'land' ? Math.max(a, 0.6) : Math.max(a, h), 0);
 
+  // a basic attack: the weapon's combo swing, not a skill (skills cost SP)
+  const isBasic = sk => sk.sp === undefined && !sk.fire;
   // hit checks for the current action at its hit times
   function actHits(dt) {
     const A = P.act; if (!A || P.state !== 'act') return;
@@ -399,12 +403,17 @@ window.COMBAT = (() => {
       const due = h === 'land' ? A.landed >= 0 : A.t >= h;
       if (!due || A.done['h' + hi]) return; A.done['h' + hi] = true;
       if (sk.fire) { JOBS.fire(sk, hi); return; }   // projectiles, areas, heals, buffs (jobs.js)
-      let n = 0; const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+      let n = 0; const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), got = [];
       for (const m of mobs) {
         if (!m.alive || (sk.once && A.done[m.id]) || (m.T.hittable && !m.T.hittable(m))) continue;
         const dx = m.x - P.pos.x, dz = m.z - P.pos.z, d = Math.hypot(dx, dz), dy = m.y - P.pos.y;
         if (d - m.T.r > sk.range || dy > 1.8 || dy < -2.2) continue;
         if (sk.arc < 360 && d > 0.9 && Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / d))) > sk.arc * Math.PI / 360) continue;
+        got.push({ m, dx, dz, d });
+      }
+      // basic attacks hit one monster only (John, 2026-12-10): the locked one if it is in reach, else the nearest; skills still hit an area
+      if (isBasic(sk) && got.length > 1) { const lk = got.find(g => g.m === S.lock); got.sort((a, b) => a.d - b.d); got.splice(0, got.length, lk || got[0]); }
+      for (const { m, dx, dz, d } of got) {
         A.done[m.id] = true; n++;
         damageMob(m, sk, d > 1e-3 ? dx / d : fx, d > 1e-3 ? dz / d : fz);
       }
@@ -592,5 +601,5 @@ window.COMBAT = (() => {
     }
   }
 
-  return { ATK_BASE, ATK_MIN, atkInterval, hitPlayer, SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, PACE, killExp, killJexp, zoneLevel, levelled, ZONE, GROW, hitChance, EVA, faceTo, moveMob, steer, wantsFight, provoke, aggroOf, WEAK_T, REGEN, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
+  return { isBasic, ATK_BASE, ATK_MIN, atkInterval, hitPlayer, SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, PACE, killExp, killJexp, zoneLevel, levelled, ZONE, GROW, hitChance, EVA, faceTo, moveMob, steer, wantsFight, provoke, aggroOf, WEAK_T, REGEN, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
 })();

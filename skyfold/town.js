@@ -239,7 +239,7 @@ window.TOWN = (() => {
     if (best && !T.safe && CB.mobs.some(m => m.alive && Math.hypot(m.x - P.pos.x, m.z - P.pos.z) < 7)) best = null;
     T.near = best; HUD.H.talk = best ? `Talk to ${best.name}` : '';
     const ta = document.getElementById('tatk'); if (ta) { const want = best ? 'Talk' : 'Attack'; if (ta.dataset.lbl !== want) { ta.dataset.lbl = want; ta.textContent = want; } }
-    if (best && inp.attack && P.state === 'ground') { inp.attack = false; S.buf = null; talk(best); }
+    if (best && (inp.attack || inp.talk) && P.state === 'ground') { inp.attack = inp.talk = false; S.buf = null; talk(best); }
   }
   function talk(p) {
     AUDIO.play('talk');

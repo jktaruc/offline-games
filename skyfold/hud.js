@@ -6,7 +6,7 @@ window.HUD = (() => {
   fill.style.strokeDasharray = ghost.style.strokeDasharray = CIRC;
   const H = { shown: 0, disp: 100, ghost: 100, ghostHold: 0, fullT: 9, flashT: 0, scale: 0.6, promptKey: '', x: 0, y: 0, cls: '' };
   const v = new THREE.Vector3(), r = new THREE.Vector3();
-  const KB = { jump: 'Space', drop: 'C', sprint: 'Shift', attack: 'J / Click' }, PAD = { jump: 'A', drop: 'B', sprint: 'RT', attack: 'X' };
+  const KB = { jump: 'Space', drop: 'C', sprint: 'Shift', attack: 'J / Click', talk: 'F' }, PAD = { jump: 'A', drop: 'B', sprint: 'RT', attack: 'X', talk: 'X' };
 
   function update(dt, P, F, camera, renderPos, device) {
     // value rolls toward the real stamina; a white ghost shows what was just spent
@@ -39,7 +39,7 @@ window.HUD = (() => {
     else if (P.state === 'air' && P.hag >= F.glideMinH && !P.exhausted) list.push(['jump', 'Glide']);
     else if (P.state === 'ground' && P.exhausted) list.push(['', 'Out of breath...']);
     else if (P.dead) list.push(['', 'Fainted...']);
-    if (H.talk && !P.dead && P.state === 'ground') list.push(['attack', H.talk]);   // town.js: someone to talk to
+    if (H.talk && !P.dead && P.state === 'ground') list.push(['talk', H.talk]);   // town.js: someone to talk to
     else if (window.TOWN && TOWN.safe() && !P.dead) list.push(['', 'Safe zone']);
     const key = device + list.map(l => l.join(':')).join('|');
     if (key !== H.promptKey) {

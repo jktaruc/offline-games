@@ -474,7 +474,10 @@ window.JOBS = (() => {
   // ---------- the Trial of the Sky ----------
   const TW = W.TOWER, SHR = { x: TW.x - 8.5, z: TW.z - 3, y: 0 }, BELL = { x: TW.x - (TW.r2 + 0.5), z: TW.z, y: 0 };
   const TR = { st: 'off', wave: 0, t: 0, out: 0, mobs: [], onShrine: false, banner: null, sub: '' };
-  const WAVES = [['mossbun', 'mossbun', 'mossbun', 'scampit'], ['puffcap', 'puffcap', 'spitbud', 'scampit', 'mossbun'], ['pebblit', 'gustwing', 'mossbun', 'mossbun', 'puffcap']];
+  // each wave: monster level and list (John 2026-12-10: the old base-level waves were too weak; now a real fight for a level-10 Novice)
+  const WAVES = [{ lv: 5, list: ['mossbun', 'mossbun', 'mossbun', 'scampit'] },
+    { lv: 6, list: ['puffcap', 'puffcap', 'spitbud', 'scampit', 'mossbun'] },
+    { lv: 7, list: ['pebblit', 'gustwing', 'mossbun', 'mossbun', 'puffcap'] }];
   const eligible = () => !hasJob() && S.lv >= 10 && S.jlv >= 10;
   const sh = {};
   function buildShrine() {
@@ -508,10 +511,10 @@ window.JOBS = (() => {
     say('Trial of the Sky', 'Climb the tower and ring the Sky Bell on the ledge'); BLOG.add('level', 'The Trial of the Sky begins');
   }
   function spawnWave(i) {
-    const list = WAVES[i], base = Math.random() * 6.28;
+    const { lv, list } = WAVES[i], base = Math.random() * 6.28;
     list.forEach((type, k) => {
       const a = base + k * (Math.PI * 2 / list.length) + rnd(-0.3, 0.3), r = rnd(8.5, 11), x = TW.x + Math.cos(a) * r, z = TW.z + Math.sin(a) * r;
-      const m = CB.spawnMob(type, x, z, TR.mobs); if (!m) return;
+      const m = CB.spawnMob(type, x, z, TR.mobs, lv); if (!m) return;
       m.aggro = true; m.st = 'notice'; m.t = 0.6 + k * 0.15;
       FX.burst(m.x, m.y + 0.5, m.z, 24, { col: new THREE.Color(0xffa04a), sp: 3, size: 0.2, life: 0.6, up: 2 }); FX.wave(m.x, m.y, m.z, 2, 0xffa04a, 0.5);
     });
@@ -541,6 +544,16 @@ window.JOBS = (() => {
       if (P.dead) return failTrial('You fainted.');
       const dT = Math.hypot(P.pos.x - TW.x, P.pos.z - TW.z);
       TR.out = dT > 26 ? TR.out + dt : 0; if (TR.out > 6) return failTrial('You fled the tower.');
+      // a wave monster stuck on a ledge above or below you (out of reach) hops down beside you after a moment
+      for (const m of TR.mobs) {
+        if (!m.alive) continue;
+        const off = Math.abs(m.y - P.pos.y) > 2 && Math.hypot(m.x - P.pos.x, m.z - P.pos.z) < 6 && P.state === 'ground';
+        m.stuckT = off ? (m.stuckT || 0) + dt : 0;
+        if (m.stuckT > 2.5) {
+          const a = Math.random() * 6.28, x = P.pos.x + Math.cos(a) * 2.5, z = P.pos.z + Math.sin(a) * 2.5, g = W.groundAt(x, z, P.pos.y + 1);
+          if (g.y > W.NONE && Math.abs(g.y - P.pos.y) < 1.2) { m.x = m.px = x; m.z = m.pz = z; m.y = m.py = g.y; m.vy = 0; m.stuckT = 0; FX.burst(x, g.y + 0.5, z, 16, { col: new THREE.Color(0xffa04a), sp: 3, size: 0.18, life: 0.5, up: 2 }); }
+        }
+      }
       const left = TR.mobs.filter(m => m.alive).length;
       if (TR.wave >= 0 && left === 0 && TR.t <= 0) { TR.t = TR.wave === 2 ? 0.01 : 2.2; if (TR.wave < 2) say(`Wave ${TR.wave + 1} cleared`, 'Catch your breath…'); }
       if (TR.t > 0 && (TR.t -= dt) <= 0) {
@@ -723,6 +736,6 @@ window.JOBS = (() => {
   }
   function reset() { for (const p of projs) { p.on = false; p.mesh.visible = false; } for (const a of areas) { a.on = false; a.ring.visible = a.ring2.visible = false; } if (wall) { wall.on = false; wall.g.visible = false; } S.buffs = {}; }
 
-  return { BASE_ASPD, JOBS, FIRST, COMBOS, SHR, BELL, TR, J, job, wtype, maxJ, hasJob, bar, barKey, locked, combo, reach, swap, bonus, newSkills, canUse, takeMul, hurtMul, noFlinch, buffText, aimYaw, target, fire, onHit,
+  return { BASE_ASPD, WAVES, JOBS, FIRST, COMBOS, SHR, BELL, TR, J, job, wtype, maxJ, hasJob, bar, barKey, locked, combo, reach, swap, bonus, newSkills, canUse, takeMul, hurtMul, noFlinch, buffText, aimYaw, target, fire, onHit,
     init, restore, tick, animate, reset, afterGear, setJob, openScreen, closeScreen, startTrial, spawnWave, failTrial, isOpen: () => J.open, projs, areas, applyLook, setOutfit, previewJob };
 })();

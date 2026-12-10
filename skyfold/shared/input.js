@@ -9,7 +9,7 @@ window.INPUT = (() => {
   const T = I.touch = { stick: null, ax: 0, ay: 0, sprintOn: false, jumpHeld: false, lookPtr: null, lx: 0, ly: 0 };
   I.isTouch = (() => { try { return /[?&]touch\b/.test(location.search) || (matchMedia('(pointer: coarse)').matches && !matchMedia('(hover: hover)').matches) || (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)); } catch (e) { return false; } })();
   if (I.isTouch) last = 'touch';
-  const KEYMAP = { Space: 'jump', KeyC: 'drop', ControlLeft: 'drop', ControlRight: 'drop', Escape: 'pause', KeyJ: 'attack', KeyK: 'drop', Tab: 'lock', KeyQ: 'lock', Digit1: 's1', Digit2: 's2', Digit3: 's3', Digit4: 's4', KeyE: 'swap', KeyR: 'auto', Digit5: 'pot1', Digit6: 'pot2', KeyX: 'sit', KeyI: 'bag', KeyB: 'bag' };
+  const KEYMAP = { Space: 'jump', KeyC: 'drop', ControlLeft: 'drop', ControlRight: 'drop', Escape: 'pause', KeyJ: 'attack', KeyF: 'talk', KeyK: 'drop', Tab: 'lock', KeyQ: 'lock', Digit1: 's1', Digit2: 's2', Digit3: 's3', Digit4: 's4', KeyE: 'swap', KeyR: 'auto', Digit5: 'pot1', Digit6: 'pot2', KeyX: 'sit', KeyI: 'bag', KeyB: 'bag' };
 
   addEventListener('keydown', e => {
     if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
@@ -69,9 +69,9 @@ window.INPUT = (() => {
       jumpHeld = jumpHeld || now[0]; sprint = sprint || now[3];
       padPrev = now;
     }
-    return { ax, ay, sprint, jumpHeld, jump: !!edge.jump, drop: !!edge.drop, lookX, lookY, attack: !!edge.attack, lock: !!edge.lock, auto: !!edge.auto, pot: edge.pot1 ? 1 : edge.pot2 ? 2 : 0, sit: !!edge.sit, swap: !!edge.swap, skill: edge.s1 ? 1 : edge.s2 ? 2 : edge.s3 ? 3 : edge.s4 ? 4 : 0 };
+    return { ax, ay, sprint, jumpHeld, jump: !!edge.jump, drop: !!edge.drop, lookX, lookY, attack: !!edge.attack, talk: !!edge.talk, lock: !!edge.lock, auto: !!edge.auto, pot: edge.pot1 ? 1 : edge.pot2 ? 2 : 0, sit: !!edge.sit, swap: !!edge.swap, skill: edge.s1 ? 1 : edge.s2 ? 2 : edge.s3 ? 3 : edge.s4 ? 4 : 0 };
   };
-  I.consume = () => { edge.jump = edge.drop = edge.attack = edge.lock = edge.auto = edge.pot1 = edge.pot2 = edge.sit = edge.s1 = edge.s2 = edge.s3 = edge.s4 = edge.swap = false; };
+  I.consume = () => { edge.jump = edge.drop = edge.attack = edge.talk = edge.lock = edge.auto = edge.pot1 = edge.pot2 = edge.sit = edge.s1 = edge.s2 = edge.s3 = edge.s4 = edge.swap = false; };
   I.takeBag = () => { const p = !!edge.bag; edge.bag = false; return p; };
   I.takePause = () => { const p = !!edge.pause; edge.pause = false; return p; };
   I.mouse = () => { const r = [mdx, mdy, wheel]; mdx = mdy = wheel = 0; return r; };
