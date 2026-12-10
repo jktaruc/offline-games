@@ -242,7 +242,7 @@ window.PLAYER = (() => {
         break;
       }
       case 'act': {   // an attack or skill: turn toward the target in the wind-up, lunge on the strike, settle in the recovery
-        const A = P.act, S = A.sk; A.t += dt;
+        const A = P.act, S = A.sk; A.t += dt * (P.aspd || 1);   // attack speed from gear and stats
         if (A.face !== null && A.t < (S.turnT || S.wind + 0.06)) { const d = angTo(P.yaw, A.face); P.yaw += d * (1 - Math.exp(-dt * 24)); P.turnRate = d; }   // eased turn toward the target
         let sp = 0;
         if (S.lunge && A.t >= S.lunge[0] && A.t < S.lunge[1]) { const u = (A.t - S.lunge[0]) / (S.lunge[1] - S.lunge[0]); sp = S.lunge[2] * (1 - u * u) * (1 - u * 0.3); }
@@ -399,6 +399,13 @@ window.PLAYER = (() => {
     Object.assign(rig, { tuft, tuft2, fringe, hairBack, skirt, tips, root, squash, body, torso, head, armL: arm(1), armR, wrist, sBase, sTip, legL: leg(1), legR: leg(-1), capeRoot, wingL: wL, wingR: wR,
       w: { run: 0, air: 0, climb: 0, glide: 0, crouch: 0, sprint: 0, act: 0, roll: 0, hurt: 0, down: 0 }, pose: {}, sq: 1, sqv: 0, t: 0, bank: 0,
       cs: { x: 0, v: 0 }, cz: { x: 0, v: 0 }, hx: { x: 0, v: 0 }, hz: { x: 0, v: 0 }, wo: { x: 0, v: 0 }, lk: { x: 0, v: 0 }, jk: { x: 0, v: 0 }, pv: new V3(), yaw: undefined, wl: 0, lastPos: new V3() });
+    // shield (shown when one is equipped): a round shell plate on the left forearm
+    const shield = new THREE.Group(); shield.position.set(0.085, -0.2, 0.02); shield.rotation.set(0, Math.PI / 2, 0); rig.armL.add(shield); shield.visible = false;
+    const shM = T(0x9a8a7a), shRim = T(0xf2c14e);
+    mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.04, 16).rotateX(Math.PI / 2), shM, shield, 0, 0, 0, 1.1);
+    mesh(new THREE.TorusGeometry(0.16, 0.02, 6, 18), shRim, shield, 0, 0, 0.02, 0);
+    mesh(new THREE.SphereGeometry(0.05, 8, 6), shRim, shield, 0, 0, 0.03, 1.1);
+    Object.assign(rig, { shield, steel }); rig.w.sit = 0;
     built = true;
     return root;
   }
@@ -518,7 +525,17 @@ window.PLAYER = (() => {
       for (const am of [aL, aR]) { am.rotation.x = L(am.rotation.x, -1.2, k); am.rotation.z *= 1 - k * 0.7; }
     }
     if (w.down > 0.01) { R.body.rotation.x = L(R.body.rotation.x, -1.45, w.down); R.body.position.y = L(R.body.position.y, 0.26, w.down); aL.rotation.z = L(aL.rotation.z, 1.3, w.down); aR.rotation.z = L(aR.rotation.z, -1.3, w.down); }
+    // sitting to rest: drop down, legs out, hands on the knees
+    w.sit = ease(w.sit, P.sit ? 1 : 0, P.sit ? 7 : 12, dt);
+    if (w.sit > 0.01) {
+      const k = w.sit; R.body.position.y = L(R.body.position.y, 0.2, k); R.body.rotation.x = L(R.body.rotation.x, -0.12 + breathe * 0.02, k);
+      for (const lg of [R.legL, R.legR]) { lg.rotation.x = L(lg.rotation.x, -1.45, k); lg.userData.boot.rotation.x = L(lg.userData.boot.rotation.x, 0.4, k); }
+      for (const [am, s] of [[aL, 1], [aR, -1]]) { am.rotation.x = L(am.rotation.x, -0.9, k); am.rotation.z = L(am.rotation.z, 0.25 * s, k); }
+      R.head.rotation.x = L(R.head.rotation.x, 0.1 + Math.sin(R.t * 0.8) * 0.05, k);
+    }
   }
+  // gear visuals: blade colour per weapon, shield on the left arm
+  function setGear(blade, shield) { if (!built) return; rig.steel.color.setHex(blade || 0xdfe8f2); rig.shield.visible = !!shield; }
   // keyframes: [[t, { ay, ap, az, wr, tw, ln, cr, la, spin }], ...]; smoothstep between keys, missing values carry over
   // smooth curves through the keys (Catmull-Rom style tangents), so a swing keeps its speed through a key instead of stopping there
   const resolved = new WeakMap();
@@ -542,5 +559,5 @@ window.PLAYER = (() => {
     return out;
   }
 
-  return { P, FEEL, GRAV, JUMPV, step, place, build, animate, onEventForRig, rig, heightAboveGround, drain, startAct, startDodge, hurt, knockDown, angTo };
+  return { P, FEEL, GRAV, JUMPV, step, place, build, animate, onEventForRig, rig, heightAboveGround, drain, startAct, startDodge, hurt, knockDown, angTo, setGear };
 })();

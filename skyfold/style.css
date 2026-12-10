@@ -131,3 +131,37 @@ body.touch #skillbar { display: none; } body.touch #expbar { width: 46vw; }
   #tlock, #tsprint, #tauto { height: 44px; width: 54px; min-width: 54px; right: calc(112px + var(--sr)); } #tlock { bottom: calc(144px + var(--sb)); } #tsprint { bottom: calc(194px + var(--sb)); } #tauto { bottom: calc(244px + var(--sb)); }
   #stat { top: calc(10px + var(--st)); left: calc(110px + var(--sl)); width: 170px; }
 }
+/* slice 3: Glints line, potions, sit, bag screen */
+#stat .gl { font-size: 12px; margin-top: 3px; color: #ffe38a; } #stat .gl.weak { color: #ffb0a0; }
+#skillbar .pot { width: 50px; } #skillbar .pot img, .tb.pot img { width: 28px; height: 28px; display: block; margin: 12px auto 0; }
+.pot .n { position: absolute; right: 4px; bottom: 2px; font-size: 12px; color: #fff; font-weight: 900; } .pot.empty { opacity: .45; }
+.tb.pot img { margin-top: 6px; }
+#tbag { top: calc(10px + var(--st)); right: calc(74px + var(--sr)); min-width: 52px; width: 52px; height: 52px; border-radius: 26px; font-size: 13px; }
+#tsit { right: calc(130px + var(--sr)); bottom: calc(350px + var(--sb)); min-width: 58px; width: 58px; height: 50px; border-radius: 16px; font-size: 13px; }
+#tpot1, #tpot2 { right: calc(22px + var(--sr)); } #tpot1 { bottom: calc(330px + var(--sb)); } #tpot2 { bottom: calc(396px + var(--sb)); }
+@media (max-height: 460px) {
+  #tsit { height: 44px; width: 54px; min-width: 54px; right: calc(176px + var(--sr)); bottom: calc(86px + var(--sb)); }
+  #tpot1, #tpot2 { bottom: calc(14px + var(--sb)); } #tpot1 { right: calc(370px + var(--sr)); } #tpot2 { right: calc(432px + var(--sr)); }
+}
+#bag .panel { width: min(560px, 94vw); text-align: left; padding: 18px 20px; }
+.bhead { display: flex; align-items: center; justify-content: space-between; font-size: 18px; color: #b07a1a; }
+.bx { border: 0; background: #2c234022; border-radius: 50%; width: 36px; height: 36px; font-size: 16px; cursor: pointer; }
+.btabs { display: flex; gap: 6px; margin: 10px 0; } .btabs button { flex: 1; border: 0; border-radius: 12px; padding: 8px; font: inherit; font-weight: 800; background: #2c234018; cursor: pointer; }
+.btabs button.on { background: #4aa3c9; color: #fff; }
+.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 6px; }
+.bit { position: relative; border: 2px solid transparent; background: #2c234012; border-radius: 12px; height: 54px; cursor: pointer; } .bit.on { border-color: #4aa3c9; }
+.bit img { width: 36px; height: 36px; } .bit i { position: absolute; right: 4px; bottom: 2px; font-style: normal; font-weight: 900; font-size: 12px; }
+.bdet { margin-top: 10px; padding: 10px; border-radius: 12px; background: #fff8; } .bdet p { margin: 4px 0; font-size: 14px; }
+.bact { border: 0; border-radius: 10px; padding: 7px 12px; margin: 4px 6px 0 0; background: #4aa3c9; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.bnote, .bnone { font-size: 13px; opacity: .75; margin: 6px 0; }
+.bslots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .bslot { background: #2c234012; border-radius: 12px; padding: 6px; text-align: center; font-size: 12px; }
+.bslot small { display: block; opacity: .7; } .bslot img { width: 30px; height: 30px; display: block; margin: 2px auto; } .bslot em { display: block; font-size: 11px; color: #6a4aa0; } .bslot .dim { opacity: .4; }
+.blist { display: flex; flex-direction: column; gap: 5px; max-height: 38vh; overflow-y: auto; }
+.bgear { display: flex; align-items: center; gap: 8px; border: 2px solid transparent; background: #2c234012; border-radius: 12px; padding: 5px 8px; text-align: left; font: inherit; cursor: pointer; }
+.bgear.on { border-color: #4aa3c9; } .bgear img { width: 30px; height: 30px; } .bgear span { flex: 1; } .bgear small { display: block; font-size: 12px; opacity: .75; } .bgear i { font-style: normal; font-weight: 900; color: #4aa3c9; }
+.bpts { font-size: 15px; } .bpts b { color: #c94f3c; font-size: 18px; }
+.bstats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .bst { display: flex; align-items: center; gap: 6px; background: #2c234012; border-radius: 12px; padding: 6px 8px; }
+.bst span { flex: 1; } .bst small { display: block; font-size: 11px; opacity: .7; } .bst button { width: 34px; height: 34px; border: 0; border-radius: 50%; background: #c94f3c; color: #fff; font-size: 20px; font-weight: 900; cursor: pointer; } .bst button:disabled { opacity: .3; }
+.bsum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 10px; font-size: 13px; } .bsum b { display: block; font-size: 16px; }
+@media (max-width: 440px) { .bstats { grid-template-columns: 1fr; } .bsum { grid-template-columns: 1fr 1fr; } .bslots { grid-template-columns: 1fr 1fr; } }
+#nums b.gold { color: #ffd84d; font-size: 15px; } #nums b.item { color: #fff; font-size: 14px; } #nums b.rare { color: #ffb8f0; font-size: 19px; } #nums b.heal { color: #7dff8a; font-size: 18px; } #nums b.spg { color: #8fd8ff; font-size: 18px; }

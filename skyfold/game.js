@@ -83,7 +83,7 @@
   }
   W.build(scene, lite, touchDev ? 0.4 : 1);
   const novice = PL.build(lite); scene.add(novice);
-  FX.init(scene, lite); CB.init(scene, lite); HUD.initCombat(CB);
+  FX.init(scene, lite); CB.init(scene, lite); LOOT.init(scene); CB.derive(false); HUD.initCombat(CB);
   let rt = null, postScene = null, postCam = null, postU = null;
   if (post) {
     rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
@@ -279,7 +279,11 @@
         break;
       case 'dodged': HUD.num(P.pos.x, P.pos.y + 1.8, P.pos.z, 'Miss', 'miss'); AU.play('miss'); break;
       case 'faint': HUD.say('You fainted...'); AU.play('faint'); break;
-      case 'wake': HUD.popup('Back on your feet', 'A little EXP was lost'); AU.play('wake'); saveOpts(); break;
+      case 'wake': { const l = e.lost || { exp: 0, glints: 0 }; HUD.popup('Back on your feet', `Lost ${l.exp} EXP and ${l.glints} Glints · Weakened for a moment`); AU.play('wake'); saveOpts(); break; }
+      case 'rareDrop': HUD.say('Something rare dropped!'); AU.play('rare'); FX.burst(e.x, e.y, e.z, 24, { col: new THREE.Color(0xffe38a), sp: 3, size: 0.2, life: 0.9, up: 2 }); break;
+      case 'potion': HUD.num(e.x, e.y + 0.4, e.z, `+${e.n} ${e.hp ? 'HP' : 'SP'}`, e.hp ? 'heal' : 'spg'); AU.play('potion'); FX.burst(e.x, e.y - 0.4, e.z, 14, { col: new THREE.Color(e.hp ? 0x7dff8a : 0x8fd8ff), sp: 1.5, size: 0.16, life: 0.7, up: 2.5 }); saveOpts(); break;
+      case 'sit': HUD.say('Resting: HP and SP come back faster'); AU.play('sit'); break;
+      case 'mobBurst': AU.play('burst'); FX.wave(e.m.x, e.m.y, e.m.z, e.r, 0xffb070, 0.5); FX.burst(e.m.x, e.m.y + 0.6, e.m.z, 26, { add: false, sp: e.r * 1.6, size: 0.24, life: 0.7, up: 1, grav: 2, col: new THREE.Color(0xf2c08a) }); CAM.kick(0.05); break;
       case 'mobNotice': HUD.num(e.m.x, e.m.y + 1.6, e.m.z, '!', 'crit'); AU.play('notice'); break;
       case 'mobWind': AU.play('tele'); break;
       case 'mobLunge': AU.play('lunge'); break;
@@ -312,6 +316,14 @@
     CB.step(dt);
     for (const e of CB.events) cev(e);
     CB.events.length = 0;
+    // pickups fly to you; Glints go to the purse, items to the bag
+    let got = false;
+    for (const p of LOOT.stepPicks(dt, P.pos.x, P.pos.y, P.pos.z, !P.dead)) {
+      const it = LOOT.ITEMS[p.id]; got = true;
+      if (p.id === 'glints') { LOOT.L.glints += p.n; HUD.num(P.pos.x, P.pos.y + 1.7, P.pos.z, `+${p.n} ✦`, 'gold'); AU.play('pickup', { coin: true }); }
+      else { LOOT.add(p.id, p.n); HUD.num(P.pos.x, P.pos.y + 1.9, P.pos.z, `+ ${it.name}`, it.kind === 'card' || it.kind === 'gear' ? 'rare' : 'item'); AU.play('pickup'); }
+    }
+    if (got) saveOpts();
     checkSummits();
     pulseT -= dt;
     if (P.stam <= F.stLow && (P.drainT < 0.3 || P.exhausted) && pulseT <= 0) { pulseT = 0.6; AU.play('pulse'); }
@@ -334,7 +346,7 @@
     sun.position.copy(renderPos).add(SUN_OFF); sun.target.position.copy(renderPos);
     fill.position.copy(renderPos).addScaledVector(SUN_OFF, -0.6); fill.target.position.copy(renderPos);
     W.tick(dt); W.push(P.pos.x, P.pos.y, P.pos.z, dt); W.lodGrass(camera.position.x, camera.position.y, camera.position.z); tickPuffs(dt); tickLines(dt); tickLeaves(dt, renderPos); tickTrails();
-    CB.animate(dt, renderT += dt, alpha);
+    CB.animate(dt, renderT += dt, alpha); LOOT.renderPicks(renderT);
     const A = P.act, ska = A && A.sk, lastH = ska ? ska.hits.reduce((a, h) => Math.max(a, h === 'land' ? (A.landed >= 0 ? A.landed : 9) : h), 0) : 0;
     PL.rig.sBase.getWorldPosition(fxb); PL.rig.sTip.getWorldPosition(fxv);
     FX.trail(fxb, fxv, P.state === 'act' && A.t >= ska.wind - 0.03 && A.t <= lastH + 0.07, ska ? ska.col : undefined);
@@ -372,6 +384,18 @@
     if (!touchOn()) IN.lock(canvas); else goFull();
     syncTouch();
   }
+  // bag, gear and stats: pauses the game like the pause menu
+  let bagOpen = false;
+  function openBag() {
+    if (!started || paused) return;
+    bagOpen = true; paused = true; pausedAt = performance.now(); IN.clear(); IN.unlock(); AU.play('click'); syncTouch();
+    HUD.bag(true, CB, (snd, ch) => { if (snd === 'close') closeBag(); else { AU.play(snd); if (ch) saveOpts(); } });
+  }
+  function closeBag() {
+    if (!bagOpen) return;
+    bagOpen = false; HUD.bag(false); paused = false; last = performance.now(); acc = 0; AU.play('click'); saveOpts();
+    if (!touchOn()) IN.lock(canvas); syncTouch();
+  }
   function pause() {
     if (!started || paused) return;
     paused = true; pausedAt = performance.now(); ui.pause.hidden = false; IN.clear(); IN.unlock(); AU.play('click'); syncOpts(); syncTouch();
@@ -383,7 +407,7 @@
     const on = touchOn(); document.body.classList.toggle('touch', on);
     tl.hidden = !(on && started && !paused);
     $('#play').textContent = on ? 'Tap to play' : 'Click to play';
-    $('#t-keys').innerHTML = on ? 'Left thumb: move &middot; right side: drag to look &middot; buttons: attack, skills, jump (and glide in the air), dodge, lock on, auto attack, sprint' : $('#t-keys').dataset.kb;
+    $('#t-keys').innerHTML = on ? 'Left thumb: move &middot; right side: drag to look &middot; buttons: attack, skills, jump (and glide in the air), dodge, lock on, auto attack, sprint, sit, potions &middot; Bag (top right): items, gear and stats' : $('#t-keys').dataset.kb;
     if (ui.pause && !ui.pause.hidden) syncOpts();
   }
   $('#t-keys').dataset.kb = $('#t-keys').innerHTML;
@@ -428,7 +452,8 @@
     if (G.noLoop) return;   // QA drives steps and renders itself
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (started && paused) { IN.read(); IN.consume(); }   // poll the pad so Start can resume
-    if (IN.takePause()) { if (!paused) pause(); else if (started && now - pausedAt > 300) play(); }
+    if (IN.takeBag() && started) { if (bagOpen) closeBag(); else if (!paused) openBag(); }
+    if (IN.takePause()) { if (bagOpen) closeBag(); else if (!paused) pause(); else if (started && now - pausedAt > 300) play(); }
     if (started && !paused) {
       const [mx, my, wh] = IN.mouse();
       if (mx || my) CAM.look(-mx * 0.0025 * opts.sens, my * 0.0025 * opts.sens * (opts.invertY ? -1 : 1));
@@ -447,7 +472,7 @@
   requestAnimationFrame(frame);
 
   // ---------- test hooks (tools/qa.py loads qa.js with #qa; #shot=name poses a screenshot) ----------
-  window.G = { W, PL, P, F, CAM, IN, AU, HUD, CB, FX, hitStop: () => hitStop, setHitStop: v => { hitStop = v; }, cev, step, render, reset, handle, evCount, lastEv, seen, opts: () => opts, loadOpts, saveOpts, clean, KEY, renderer, scene, camera,
+  window.G = { W, PL, P, F, CAM, IN, AU, HUD, CB, FX, LOOT, openBag, closeBag, bagOpen: () => bagOpen, hitStop: () => hitStop, setHitStop: v => { hitStop = v; }, cev, step, render, reset, handle, evCount, lastEv, seen, opts: () => opts, loadOpts, saveOpts, clean, KEY, renderer, scene, camera,
     lite, softGL, post, RES, degrade, postOn: () => postOn, shadowsOn: () => sun.castShadow, syncTouch, touchDev, govern, PUFFS, leaves, trails, lines: () => lineMat.opacity, start: () => { started = true; paused = false; ui.title.hidden = true; ui.hud.hidden = false; ui.pause.hidden = true; syncTouch(); }, paused: () => paused, pause, blob };
   const shot = (location.hash.match(/^#shot=([\w-]+)/) || [])[1];
   if (shot && shot !== 'title') {

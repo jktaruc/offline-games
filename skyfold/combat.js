@@ -32,9 +32,12 @@ window.COMBAT = (() => {
   // ---------- stats, EXP and levels ----------
   const MAXJ = 10;
   const needB = L => Math.round(20 + 8 * L ** 1.5), needJ = J => Math.round(15 + 6 * J ** 1.5);
-  const S = { lv: 1, exp: 0, jlv: 1, jexp: 0, hp: 100, sp: 30, maxHp: 100, maxSp: 30, atk: 10, cd: {}, auto: false, combo: 0, chainT: 0, buf: null, lock: null, calm: 99, deadT: -1, kills: 0, faints: 0, off: false };
+  const S = { lv: 1, exp: 0, jlv: 1, jexp: 0, hp: 100, sp: 30, maxHp: 100, maxSp: 30, atk: 10, def: 0, b: null, weak: 0, sit: false, cd: {}, auto: false, combo: 0, chainT: 0, buf: null, lock: null, calm: 99, deadT: -1, kills: 0, faints: 0, off: false };
   function derive(full) {
-    S.maxHp = 100 + 12 * (S.lv - 1); S.maxSp = 30 + 4 * (S.lv - 1); S.atk = 10 + 2 * (S.lv - 1) + (S.jlv - 1);
+    const b = S.b = LOOT.bonus();   // gear, cards and stat points
+    S.maxHp = Math.round((100 + 12 * (S.lv - 1) + b.hpFlat) * b.hpMul); S.maxSp = Math.round((30 + 4 * (S.lv - 1)) * b.spMul);
+    S.atk = 10 + 2 * (S.lv - 1) + (S.jlv - 1) + b.atk; S.def = b.def; P.aspd = b.aspd;
+    const w = LOOT.eqItem('weapon'); PL.setGear(w && LOOT.ITEMS[w.id].blade, !!LOOT.eqItem('shield'));
     if (full) { S.hp = S.maxHp; S.sp = S.maxSp; } else { S.hp = Math.min(S.hp, S.maxHp); S.sp = Math.min(S.sp, S.maxSp); }
   }
   function gain(b, j) {
@@ -46,55 +49,95 @@ window.COMBAT = (() => {
     if (up) { derive(true); emit('levelUp', { lv: S.lv }); }
     if (jup) emit('jobUp', { jlv: S.jlv, skills: BAR.map(k => SKILLS[k]).filter(k => k.unlock > S.jlv - jup && k.unlock <= S.jlv).map(k => k.name) });
   }
-  const progress = () => ({ lv: S.lv, exp: S.exp, jlv: S.jlv, jexp: S.jexp });
+  const progress = () => ({ lv: S.lv, exp: S.exp, jlv: S.jlv, jexp: S.jexp, loot: LOOT.save() });
   const int = (v, lo, hi, d) => Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : d;
   function restore(o) {
     o = o && typeof o === 'object' ? o : {};
     S.lv = int(o.lv, 1, 99, 1); S.jlv = int(o.jlv, 1, MAXJ, 1);
     S.exp = typeof o.exp === 'number' && isFinite(o.exp) ? Math.max(0, Math.min(needB(S.lv) - 1, Math.floor(o.exp))) : 0;
     S.jexp = typeof o.jexp === 'number' && isFinite(o.jexp) ? Math.max(0, Math.min(needJ(S.jlv) - 1, Math.floor(o.jexp))) : 0;
-    derive(true); return progress();
+    LOOT.load(o.loot, S.lv); derive(true); return progress();
   }
 
   // ---------- events for game.js ----------
   const events = [];
   const emit = (type, o = {}) => events.push(Object.assign({ type }, o));
 
-  // ---------- Mossbun: a round moss bunny with leaf ears and a flower; hops, notices you, winds up, then body-slams ----------
-  const MOB = { name: 'Mossbun', lv: 3, hp: 180, atk: 15, r: 0.55, sight: 9, chase: 3.3, wander: 1.3, wind: 0.7, lunge: 8.5, lungeT: 0.32, daze: 0.8, cd: [0.7, 1.2], exp: 14, jexp: 10, respawn: 25, leash: 20, poise: 40 };
+  // ---------- monsters: data per type. atkType 'lunge' = wind up then charge/slam; 'burst' = wind up then a spore ring around itself ----------
+  // drops: [item, chance] (Luck raises the chance); glints: [min, max]; def cuts damage taken by 50 / (50 + def)
+  const MOBS = {
+    mossbun: { name: 'Mossbun', lv: 3, hp: 180, atk: 15, def: 0, r: 0.55, sight: 9, chase: 3.3, wander: 1.3, wind: 0.7, atkType: 'lunge', reach: 2.5, lunge: 8.5, lungeT: 0.32, hopV: 4.2,
+      daze: 0.8, cd: [0.7, 1.2], exp: 14, jexp: 10, respawn: 25, leash: 20, poise: 40, glints: [3, 8],
+      drops: [['moss', 0.55], ['petal', 0.3], ['red', 0.12], ['mossblade', 0.015], ['charm', 0.012], ['c_mossbun', 0.004]] },
+    puffcap: { name: 'Puffcap', lv: 5, hp: 260, atk: 20, def: 4, r: 0.6, sight: 8, chase: 2.6, wander: 1.0, wind: 0.95, atkType: 'burst', reach: 2.2, burstR: 2.7,
+      daze: 1.0, cd: [1.2, 1.8], exp: 24, jexp: 16, respawn: 30, leash: 18, poise: 60, glints: [6, 14],
+      drops: [['spore', 0.5], ['blue', 0.15], ['red', 0.1], ['tunic', 0.02], ['c_puffcap', 0.0035]] },
+    pebblit: { name: 'Pebblit', lv: 8, hp: 480, atk: 28, def: 12, r: 0.7, sight: 10, chase: 2.4, wander: 0.9, wind: 0.85, atkType: 'lunge', reach: 4.2, lunge: 11, lungeT: 0.5, hopV: 0,
+      daze: 1.2, cd: [1.4, 2.2], exp: 45, jexp: 30, respawn: 40, leash: 18, poise: 110, glints: [15, 30],
+      drops: [['shell', 0.5], ['red', 0.15], ['blue', 0.1], ['guard', 0.02], ['cleaver', 0.015], ['c_pebblit', 0.003]] },
+  };
+  for (const k in MOBS) MOBS[k].id = k;
+  const MOB = MOBS.mossbun;
   const mobs = [];
   let scene, lite;
-  function buildMob(id) {
+  function buildMob(id, T0) {
     const T = c => W.toon(c), ol = new THREE.MeshBasicMaterial({ color: 0x2c2340, side: THREE.BackSide });
     const root = new THREE.Group(), sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
-    const skin = T(0x6cc15a), belly = T(0xf4f0c8), dark = T(0x4f9a45), ear = T(0x8fd45f);
     const add = (g, m, p, x = 0, y = 0, z = 0, o = 0) => { const k = new THREE.Mesh(g, m); k.position.set(x, y, z); k.castShadow = !lite; p.add(k); if (o) { const h = new THREE.Mesh(g, ol); h.scale.setScalar(o); k.add(h); } return k; };
-    const b = add(new THREE.SphereGeometry(0.55, 20, 14), skin, body, 0, 0.5, 0, 1.06); b.scale.set(1, 0.86, 1);
-    const bl = add(new THREE.SphereGeometry(0.4, 16, 10), belly, body, 0, 0.42, 0.24); bl.scale.set(1, 0.85, 0.6);
-    for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; add(new THREE.SphereGeometry(0.1, 8, 6), dark, body, Math.cos(a) * 0.42, 0.72 + (i % 2) * 0.08, Math.sin(a) * 0.3 - 0.2).scale.set(1, 0.5, 1); }
-    const leaf = new THREE.Shape(); leaf.moveTo(0, 0); leaf.quadraticCurveTo(0.2, 0.18, 0, 0.55); leaf.quadraticCurveTo(-0.2, 0.18, 0, 0);
-    const lg = new THREE.ExtrudeGeometry(leaf, { depth: 0.04, bevelEnabled: false }); lg.translate(0, 0, -0.02);
-    const ears = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(0.22 * s, 0.85, -0.02); body.add(g); add(lg, ear, g, 0, 0, 0, 1.05).rotation.y = 0.3 * s; g.rotation.z = -0.35 * s; return g; });
-    const flower = new THREE.Group(); flower.position.set(0.05, 0.98, 0.08); body.add(flower);
-    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; add(new THREE.SphereGeometry(0.06, 8, 6), T(0xffb8d4), flower, Math.cos(a) * 0.07, 0, Math.sin(a) * 0.07).scale.set(1, 0.5, 1); }
-    add(new THREE.SphereGeometry(0.045, 8, 6), T(0xffe38a), flower, 0, 0.02, 0);
     const eyeM = new THREE.MeshBasicMaterial({ color: 0x2c2340 }), glint = new THREE.MeshBasicMaterial({ color: 0xffffff }), cheek = new THREE.MeshBasicMaterial({ color: 0xff9f9a, transparent: true, opacity: 0.75 });
-    const eyes = [-1, 1].map(s => { const e = add(new THREE.SphereGeometry(0.07, 10, 8), eyeM, body, 0.17 * s, 0.6, 0.45); e.scale.set(0.8, 1.15, 0.5); add(new THREE.SphereGeometry(0.022, 6, 4), glint, e, 0.02 * s, 0.03, 0.05); return e; });
-    for (const s of [-1, 1]) { const c = add(new THREE.CircleGeometry(0.06, 10), cheek, body, 0.3 * s, 0.48, 0.42); c.rotation.y = 0.55 * s; }
-    const brows = [-1, 1].map(s => { const k = add(new THREE.BoxGeometry(0.14, 0.03, 0.02), eyeM, body, 0.17 * s, 0.74, 0.46); k.rotation.z = 0.45 * s; k.visible = false; return k; });
-    const feet = [-1, 1].map(s => add(new THREE.SphereGeometry(0.13, 10, 8), dark, sq, 0.24 * s, 0.08, 0.12, 1.08));
-    feet.forEach(f => f.scale.set(1, 0.6, 1.3));
+    const face = (p, y, z, sp = 0.17, sc = 1) => {
+      const eyes = [-1, 1].map(s => { const e = add(new THREE.SphereGeometry(0.07 * sc, 10, 8), eyeM, p, sp * s, y, z); e.scale.set(0.8, 1.15, 0.5); add(new THREE.SphereGeometry(0.022 * sc, 6, 4), glint, e, 0.02 * s, 0.03, 0.05); return e; });
+      for (const s of [-1, 1]) { const c = add(new THREE.CircleGeometry(0.06 * sc, 10), cheek, p, (sp + 0.13) * s, y - 0.12 * sc, z - 0.03); c.rotation.y = 0.55 * s; }
+      const brows = [-1, 1].map(s => { const k = add(new THREE.BoxGeometry(0.14 * sc, 0.03, 0.02), eyeM, p, sp * s, y + 0.14 * sc, z + 0.01); k.rotation.z = 0.45 * s; k.visible = false; return k; });
+      return { eyes, brows };
+    };
+    let o = { ears: [], flower: null };
+    if (T0.id === 'mossbun') {   // a round moss bunny with leaf ears and a flower; hops, then body-slams
+      const skin = T(0x6cc15a), belly = T(0xf4f0c8), dark = T(0x4f9a45), ear = T(0x8fd45f);
+      const b = add(new THREE.SphereGeometry(0.55, 20, 14), skin, body, 0, 0.5, 0, 1.06); b.scale.set(1, 0.86, 1);
+      const bl = add(new THREE.SphereGeometry(0.4, 16, 10), belly, body, 0, 0.42, 0.24); bl.scale.set(1, 0.85, 0.6);
+      for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; add(new THREE.SphereGeometry(0.1, 8, 6), dark, body, Math.cos(a) * 0.42, 0.72 + (i % 2) * 0.08, Math.sin(a) * 0.3 - 0.2).scale.set(1, 0.5, 1); }
+      const leaf = new THREE.Shape(); leaf.moveTo(0, 0); leaf.quadraticCurveTo(0.2, 0.18, 0, 0.55); leaf.quadraticCurveTo(-0.2, 0.18, 0, 0);
+      const lg = new THREE.ExtrudeGeometry(leaf, { depth: 0.04, bevelEnabled: false }); lg.translate(0, 0, -0.02);
+      o.ears = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(0.22 * s, 0.85, -0.02); body.add(g); add(lg, ear, g, 0, 0, 0, 1.05).rotation.y = 0.3 * s; g.rotation.z = -0.35 * s; return g; });
+      const flower = o.flower = new THREE.Group(); flower.position.set(0.05, 0.98, 0.08); body.add(flower);
+      for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; add(new THREE.SphereGeometry(0.06, 8, 6), T(0xffb8d4), flower, Math.cos(a) * 0.07, 0, Math.sin(a) * 0.07).scale.set(1, 0.5, 1); }
+      add(new THREE.SphereGeometry(0.045, 8, 6), T(0xffe38a), flower, 0, 0.02, 0);
+      Object.assign(o, face(body, 0.6, 0.45));
+      o.feet = [-1, 1].map(s => add(new THREE.SphereGeometry(0.13, 10, 8), dark, sq, 0.24 * s, 0.08, 0.12, 1.08)); o.feet.forEach(f => f.scale.set(1, 0.6, 1.3));
+      o.mats = [skin, belly, dark, ear];
+    } else if (T0.id === 'puffcap') {   // a chubby mushroom with a spotted cap; puffs a spore ring around itself
+      const stem = T(0xf6e7c8), cap = T(0xe8794a), spot = T(0xfff6e4), dark = T(0xc9b48f);
+      const st = add(new THREE.CylinderGeometry(0.34, 0.42, 0.62, 16), stem, body, 0, 0.36, 0, 1.06); st.scale.set(1, 1, 0.9);
+      const capG = new THREE.SphereGeometry(0.66, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.55); const c = add(capG, cap, body, 0, 0.74, 0, 1.05); c.scale.set(1, 0.72, 1);
+      o.flower = c;   // the cap wobbles like the Mossbun's flower spins
+      for (let i = 0; i < 7; i++) { const a = i * 2.1 + 0.3, r = i ? 0.42 : 0, y = i ? 0.82 : 1.06; add(new THREE.SphereGeometry(i ? 0.09 : 0.11, 8, 6), spot, c, Math.cos(a) * r, (y - 0.62) / 0.72 * 0.9, Math.sin(a) * r).scale.set(1, 0.45, 1); }
+      Object.assign(o, face(body, 0.42, 0.34, 0.14));
+      o.feet = [-1, 1].map(s => add(new THREE.SphereGeometry(0.14, 10, 8), dark, sq, 0.2 * s, 0.07, 0.08, 1.08)); o.feet.forEach(f => f.scale.set(1, 0.55, 1.3));
+      o.mats = [stem, cap, spot, dark];
+    } else {   // Pebblit: a sturdy rock turtle with a pebbly shell; charges in a straight line
+      const shell = T(0x9a8a7a), rock = T(0x7d6f63), skin = T(0xc9d3a0), dark = T(0x6c7a4a);
+      const sh = add(new THREE.SphereGeometry(0.72, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), shell, body, 0, 0.3, -0.05, 1.05); sh.scale.set(1, 0.75, 1.05);
+      for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.2, r = i % 2 ? 0.45 : 0.25; add(new THREE.DodecahedronGeometry(0.11 + (i % 3) * 0.03), rock, sh, Math.cos(a) * r, Math.sqrt(0.72 * 0.72 - r * r) - 0.03, Math.sin(a) * r).rotation.set(i, i * 2, 0); }
+      const rim = add(new THREE.CylinderGeometry(0.74, 0.7, 0.12, 20), rock, body, 0, 0.3, -0.05); rim.scale.z = 1.05;
+      const head = new THREE.Group(); head.position.set(0, 0.42, 0.68); body.add(head);
+      add(new THREE.SphereGeometry(0.3, 16, 12), skin, head, 0, 0, 0, 1.07).scale.set(1, 0.9, 1);
+      Object.assign(o, face(head, 0.04, 0.26, 0.12, 0.9));
+      o.ears = [head];   // the head bobs like ears do
+      o.feet = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz]) => add(new THREE.SphereGeometry(0.16, 10, 8), dark, sq, 0.48 * sx, 0.1, 0.42 * sz, 1.08)); o.feet.forEach(f => f.scale.set(1, 0.7, 1.2));
+      o.mats = [shell, rock, skin, dark];
+    }
     // telegraph: a ground ring that fills during the wind-up; a shadow blob
     const tele = FX.ringMesh(0xff3b2f, 0); root.add(tele); tele.position.y = 0.06;
-    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 18), new THREE.MeshBasicMaterial({ map: W.softTex('rgba(44,35,64,0.5)', 'rgba(44,35,64,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(T0.r + 0.1, 18), new THREE.MeshBasicMaterial({ map: W.softTex('rgba(44,35,64,0.5)', 'rgba(44,35,64,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.03; root.add(shadow);
     scene.add(root);
-    return { id, root, sq, body, ears, flower, eyes, brows, feet, tele, mats: [skin, belly, dark, ear] };
+    return Object.assign(o, { id, T: T0, root, sq, body, tele });
   }
   // flat, open, grassy spots away from the start, the tower and other monsters
   function spawnPoints() {
     let seed = 99; const r = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    const pts = [], want = [[0, 0, 52, 6], [125, 0, 18, 2]];
+    const pts = [], want = [[0, 0, 52, 8], [125, 0, 18, 2]];
     for (const [cx, cz, R, n] of want) {
       let got = 0;
       for (let k = 0; k < 3000 && got < n; k++) {
@@ -110,13 +153,14 @@ window.COMBAT = (() => {
   }
   function resetMob(m, x, z) {
     const g = W.groundAt(x, z);
-    Object.assign(m, { x, z, y: g.y, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, yaw: Math.random() * 6.28, st: 'idle', t: rnd(0.5, 2), hp: MOB.hp, maxHp: MOB.hp, alive: true, flash: 0, cd: 0,
+    Object.assign(m, { x, z, y: g.y, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, yaw: Math.random() * 6.28, st: 'idle', t: rnd(0.5, 2), hp: m.T.hp, maxHp: m.T.hp, alive: true, flash: 0, cd: 0,
       hitDone: false, aggro: false, hop: Math.random() * 6, wx: x, wz: z, squash: 1, sqv: 0, shown: 0, dmgT: 0, armor: false, air: false });
     m.root.visible = true; m.root.scale.setScalar(1);
   }
   function init(sc, isLite) {
     scene = sc; lite = isLite;
-    spawnPoints().forEach((p, i) => { const m = buildMob(i); m.home = p; resetMob(m, p.x, p.z); mobs.push(m); });
+    const TYPES = ['mossbun', 'mossbun', 'puffcap', 'mossbun', 'puffcap', 'mossbun', 'mossbun', 'puffcap', 'pebblit', 'pebblit'];   // mobs[0] is always a Mossbun
+    spawnPoints().forEach((p, i) => { const m = buildMob(i, MOBS[TYPES[i] || 'mossbun']); m.home = p; resetMob(m, p.x, p.z); mobs.push(m); });
   }
 
   // ---------- monster movement and AI ----------
@@ -124,35 +168,41 @@ window.COMBAT = (() => {
   function moveMob(m, dx, dz) {
     const nx = m.x + dx, nz = m.z + dz, g = W.groundAt(nx, nz, m.y + 0.9);
     if (g.y <= W.NONE || g.ny < 0.7 || Math.abs(g.y - m.y) > 0.8) return false;
-    const q = W.query(nx, g.y + 0.6, nz, MOB.r);
-    if (q.col && q.d < MOB.r) { m.x = nx + q.nx * (MOB.r - q.d); m.z = nz + q.nz * (MOB.r - q.d); }
+    const r = m.T.r, q = W.query(nx, g.y + 0.6, nz, r);
+    if (q.col && q.d < r) { m.x = nx + q.nx * (r - q.d); m.z = nz + q.nz * (r - q.d); }
     else { m.x = nx; m.z = nz; }
     const g2 = W.groundAt(m.x, m.z, m.y + 0.9); if (g2.y > W.NONE) m.gy = g2.y;
     return true;
   }
   const faceTo = (m, x, z, rate, dt) => { const d = wrap(Math.atan2(x - m.x, z - m.z) - m.yaw); m.yaw += Math.max(-rate * dt, Math.min(rate * dt, d)); return Math.abs(d); };
   function mobStep(m, dt) {
+    const T = m.T;
     m.px = m.x; m.py = m.y; m.pz = m.z;   // previous step, for smooth rendering between steps
     if (!m.alive) { m.t -= dt; if (m.t <= 0) { resetMob(m, m.home.x, m.home.z); emit('mobSpawn', { m }); } return; }
     m.poise = Math.max(0, (m.poise || 0) - 12 * dt); m.t -= dt; m.cd -= dt; m.flash = Math.max(0, m.flash - dt * 5); m.dmgT -= dt;
     const dx = P.pos.x - m.x, dz = P.pos.z - m.z, dist = Math.hypot(dx, dz), dy = P.pos.y - m.y, homeD = Math.hypot(m.x - m.home.x, m.z - m.home.z);
-    const canSee = !P.dead && !S.off && dist < MOB.sight && Math.abs(dy) < 4 && P.state !== 'glide';
+    const canSee = !P.dead && !S.off && dist < T.sight && Math.abs(dy) < 4 && P.state !== 'glide';
     let speed = 0;
     switch (m.st) {
       case 'idle': if (m.t <= 0) { const a = Math.random() * 6.28, d = rnd(1.5, 5); m.wx = m.home.x + Math.cos(a) * d; m.wz = m.home.z + Math.sin(a) * d; m.st = 'wander'; m.t = 4; } break;
-      case 'wander': { faceTo(m, m.wx, m.wz, 4, dt); speed = MOB.wander; if (Math.hypot(m.wx - m.x, m.wz - m.z) < 0.5 || m.t <= 0) { m.st = 'idle'; m.t = rnd(1, 3); } break; }
+      case 'wander': { faceTo(m, m.wx, m.wz, 4, dt); speed = T.wander; if (Math.hypot(m.wx - m.x, m.wz - m.z) < 0.5 || m.t <= 0) { m.st = 'idle'; m.t = rnd(1, 3); } break; }
       case 'notice': faceTo(m, P.pos.x, P.pos.z, 8, dt); if (m.t <= 0) { m.st = 'chase'; m.cd = 0.4; } break;
       case 'chase': {
-        if (P.dead || S.off || dist > 16 || homeD > MOB.leash) { m.st = 'return'; m.aggro = false; break; }
-        faceTo(m, P.pos.x, P.pos.z, 6, dt); speed = dist > 2 ? MOB.chase : 0;
-        if (dist < 2.5 && m.cd <= 0 && Math.abs(dy) < 1.6) { m.st = 'wind'; m.t = MOB.wind; m.armor = true; emit('mobWind', { m }); }
+        if (P.dead || S.off || dist > 16 || homeD > T.leash) { m.st = 'return'; m.aggro = false; break; }
+        faceTo(m, P.pos.x, P.pos.z, 6, dt); speed = dist > Math.min(2, T.reach - 0.3) ? T.chase : 0;
+        if (dist < T.reach && m.cd <= 0 && Math.abs(dy) < 1.6) { m.st = 'wind'; m.t = T.wind; m.armor = true; emit('mobWind', { m }); }
         break;
       }
-      case 'wind': faceTo(m, P.pos.x, P.pos.z, 3.5, dt); if (m.t <= 0) { m.st = 'lunge'; m.t = MOB.lungeT; m.hitDone = false; m.vy = 4.2; m.air = true; emit('mobLunge', { m }); } break;
+      case 'wind': faceTo(m, P.pos.x, P.pos.z, T.atkType === 'burst' ? 0 : 3.5, dt); if (m.t <= 0) {
+        if (T.atkType === 'burst') {   // a spore ring: everything inside the telegraph circle is hit at once
+          if (dist < T.burstR + 0.3 && dy > -1.2 && dy < 1.8) hitPlayer(m);
+          m.st = 'daze'; m.t = T.daze; m.armor = false; m.cd = rnd(...T.cd); m.squash = 1.35; emit('mobBurst', { m, r: T.burstR });
+        } else { m.st = 'lunge'; m.t = T.lungeT; m.hitDone = false; m.vy = T.hopV; m.air = T.hopV > 0; emit('mobLunge', { m }); }
+      } break;
       case 'lunge': {
-        const sp = MOB.lunge * (0.4 + 0.6 * m.t / MOB.lungeT); if (!moveMob(m, Math.sin(m.yaw) * sp * dt, Math.cos(m.yaw) * sp * dt)) m.t = Math.min(m.t, 0.05);
-        if (!m.hitDone && dist < MOB.r + 0.55 && dy > -1 && dy < 1.4) { m.hitDone = true; hitPlayer(m); }
-        if (m.t <= 0) { m.st = 'daze'; m.t = MOB.daze; m.armor = false; m.cd = rnd(...MOB.cd); emit('mobLand', { m }); }
+        const sp = T.lunge * (0.4 + 0.6 * m.t / T.lungeT); if (!moveMob(m, Math.sin(m.yaw) * sp * dt, Math.cos(m.yaw) * sp * dt)) m.t = Math.min(m.t, 0.05);
+        if (!m.hitDone && dist < T.r + 0.55 && dy > -1 && dy < 1.4) { m.hitDone = true; hitPlayer(m); }
+        if (m.t <= 0) { m.st = 'daze'; m.t = T.daze; m.armor = false; m.cd = rnd(...T.cd); emit('mobLand', { m }); }
         break;
       }
       case 'daze': if (m.t <= 0) m.st = 'chase'; break;
@@ -164,8 +214,8 @@ window.COMBAT = (() => {
     if (speed > 0) { m.hop += dt * speed * 2.4; moveMob(m, Math.sin(m.yaw) * speed * dt, Math.cos(m.yaw) * speed * dt); }
     if (Math.abs(m.kx) + Math.abs(m.kz) > 0.05) { moveMob(m, m.kx * dt, m.kz * dt); const k = Math.exp(-dt * 7); m.kx *= k; m.kz *= k; }
     // keep apart from each other and from the player
-    for (const o of mobs) if (o !== m && o.alive) { const ex = m.x - o.x, ez = m.z - o.z, e = Math.hypot(ex, ez); if (e < 1.15 && e > 1e-3) moveMob(m, ex / e * (1.15 - e) * 0.5, ez / e * (1.15 - e) * 0.5); }
-    if (dist < 0.95 && dist > 1e-3 && Math.abs(dy) < 1.5 && m.st !== 'lunge') moveMob(m, -dx / dist * (0.95 - dist), -dz / dist * (0.95 - dist));
+    for (const o of mobs) if (o !== m && o.alive) { const ex = m.x - o.x, ez = m.z - o.z, e = Math.hypot(ex, ez), md = T.r + o.T.r + 0.05; if (e < md && e > 1e-3) moveMob(m, ex / e * (md - e) * 0.5, ez / e * (md - e) * 0.5); }
+    const pd = T.r + 0.4; if (dist < pd && dist > 1e-3 && Math.abs(dy) < 1.5 && m.st !== 'lunge') moveMob(m, -dx / dist * (pd - dist), -dz / dist * (pd - dist));
     const gy = W.groundAt(m.x, m.z, m.y + 0.9).y;
     if (m.air) { m.vy -= 22 * dt; m.y += m.vy * dt; if (m.y <= gy && m.vy < 0) { m.y = gy; m.air = false; m.vy = 0; } }
     else if (gy > W.NONE) m.y += (gy - m.y) * Math.min(1, dt * 20);
@@ -173,13 +223,14 @@ window.COMBAT = (() => {
   function hitPlayer(m) {
     if (P.dead || S.off) return;
     if (P.inv) { emit('dodged', { m }); return; }
-    const dmg = Math.max(1, Math.round(MOB.atk * rnd(0.9, 1.1)));
-    S.hp = Math.max(0, S.hp - dmg); S.calm = 0;
+    const dmg = Math.max(1, Math.round(m.T.atk * rnd(0.9, 1.1) * 50 / (50 + S.def)));
+    S.hp = Math.max(0, S.hp - dmg); S.calm = 0; standUp();
     const dx = P.pos.x - m.x, dz = P.pos.z - m.z, l = Math.hypot(dx, dz) || 1;
     emit('hurt', { m, dmg, x: P.pos.x, y: P.pos.y + 1, z: P.pos.z });
     if (S.hp <= 0) faint(); else PL.hurt(dx / l, dz / l, 6);
   }
-  function faint() { P.dead = true; PL.knockDown(99); S.deadT = 0; S.faints++; S.lock = null; S.buf = null; emit('faint'); }
+  const WEAK_T = 3;
+  function faint() { standUp(); P.dead = true; PL.knockDown(99); S.deadT = 0; S.faints++; S.lock = null; S.buf = null; emit('faint'); }
 
   // ---------- player actions ----------
   const canAct = () => !P.dead && (P.state === 'ground' || (P.state === 'act' && P.act.t >= P.act.sk.cancel && !P.act.air) || (P.state === 'dodge' && P.dodge.t > FE.dodgeT - 0.1));
@@ -225,7 +276,7 @@ window.COMBAT = (() => {
       for (const m of mobs) {
         if (!m.alive || (sk.once && A.done[m.id])) continue;
         const dx = m.x - P.pos.x, dz = m.z - P.pos.z, d = Math.hypot(dx, dz), dy = m.y - P.pos.y;
-        if (d - MOB.r > sk.range || dy > 1.8 || dy < -2.2) continue;
+        if (d - m.T.r > sk.range || dy > 1.8 || dy < -2.2) continue;
         if (sk.arc < 360 && d > 0.9 && Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / d))) > sk.arc * Math.PI / 360) continue;
         A.done[m.id] = true; n++;
         damageMob(m, sk, d > 1e-3 ? dx / d : fx, d > 1e-3 ? dz / d : fz);
@@ -234,20 +285,47 @@ window.COMBAT = (() => {
     });
   }
   function damageMob(m, sk, nx, nz) {
-    const crit = Math.random() < 0.1, dmg = Math.max(1, Math.round(S.atk * sk.dmg * rnd(0.9, 1.1) * (crit ? 1.5 : 1)));
+    const b = S.b || LOOT.bonus(), crit = Math.random() < b.crit;
+    const mul = b.dmgMul * (sk.sp ? b.skillMul : 1) * (S.weak > 0 ? 0.75 : 1) * 50 / (50 + m.T.def);   // stats, gear and the Weakened debuff; monster defense
+    const dmg = Math.max(1, Math.round(S.atk * sk.dmg * mul * rnd(0.9, 1.1) * (crit ? 1.5 : 1)));
     m.hp -= dmg; m.flash = 1; m.dmgT = 4; m.squash = 0.7; m.sqv = 0;
     const kb = sk.kb * (m.armor ? 0.25 : 1); m.kx = nx * kb; m.kz = nz * kb;
     if (!m.aggro) { m.aggro = true; }
     m.poise += dmg + sk.kb * 3;   // light hits chip; a heavy hit or a run of hits staggers (wind-ups have armor)
-    if (!m.armor && m.hp > 0 && m.poise >= MOB.poise) { m.st = 'stagger'; m.t = 0.35; m.poise = 0; }
+    if (!m.armor && m.hp > 0 && m.poise >= m.T.poise) { m.st = 'stagger'; m.t = 0.35; m.poise = 0; }
     const kill = m.hp <= 0;
     emit('hit', { m, sk, dmg, crit, kill, x: m.x, y: m.y + 0.6, z: m.z });
     if (kill) {
-      m.alive = false; m.t = MOB.respawn; m.hp = 0; S.kills++;
+      m.alive = false; m.t = m.T.respawn; m.hp = 0; S.kills++;
       if (S.lock === m) { S.lock = null; const nx2 = pickLock(10, true); if (nx2) S.lock = nx2; else emit('unlock'); }
-      emit('kill', { m, exp: MOB.exp, jexp: MOB.jexp, x: m.x, y: m.y + 0.5, z: m.z });
-      gain(MOB.exp, MOB.jexp);
+      emit('kill', { m, exp: m.T.exp, jexp: m.T.jexp, x: m.x, y: m.y + 0.5, z: m.z });
+      dropLoot(m); gain(m.T.exp, m.T.jexp);
     }
+  }
+  // loot on a kill: Glints always, items by chance (Luck raises it); they pop out and fly to you
+  function dropLoot(m) {
+    const T = m.T, b = S.b || LOOT.bonus(), got = [];
+    LOOT.drop('glints', Math.round(rnd(T.glints[0], T.glints[1] + 0.99) - 0.49), m.x, m.y, m.z);
+    for (const [id, ch] of T.drops) if (Math.random() < ch * b.drop) { LOOT.drop(id, 1, m.x, m.y, m.z); got.push(id); }
+    if (got.some(id => LOOT.ITEMS[id].kind === 'card' || LOOT.ITEMS[id].kind === 'gear')) emit('rareDrop', { ids: got, x: m.x, y: m.y + 0.8, z: m.z });
+  }
+  // potions: red heals HP, blue restores SP; a short shared cooldown
+  function usePotion(id) {
+    const it = LOOT.ITEMS[id], L = LOOT.L;
+    if (P.dead) return false;
+    if (L.potCd > 0) { emit('deny', { why: 'Potion cooling down' }); return false; }
+    if (!LOOT.count(id)) { emit('deny', { why: `No ${it.name}s left` }); return false; }
+    if (it.heal ? S.hp >= S.maxHp : S.sp >= S.maxSp) { emit('deny', { why: it.heal ? 'HP is full' : 'SP is full' }); return false; }
+    LOOT.take(id); L.potCd = 1;
+    if (it.heal) S.hp = Math.min(S.maxHp, S.hp + it.heal); else S.sp = Math.min(S.maxSp, S.sp + it.sp);
+    emit('potion', { id, n: it.heal || it.sp, hp: !!it.heal, x: P.pos.x, y: P.pos.y + 1.2, z: P.pos.z }); return true;
+  }
+  // sitting: rest to regain HP and SP faster; any move, jump, attack or hit stands you up
+  function standUp() { if (S.sit) { S.sit = false; P.sit = false; emit('stand'); } }
+  function trySit() {
+    if (S.sit) { standUp(); return; }
+    if (P.dead || P.state !== 'ground' || Math.hypot(P.vel.x, P.vel.z) > 1.5) { emit('deny', { why: 'Stop on flat ground to sit' }); return; }
+    S.sit = true; P.sit = true; S.auto = false; P.vel.x = P.vel.z = 0; emit('sit');
   }
   // lock-on: the monster nearest the centre of the view (within 18 m)
   function pickLock(maxD = 18, near) {
@@ -265,6 +343,10 @@ window.COMBAT = (() => {
   const lockV = new V3();
   // before the player moves: buffer presses, start actions, face the target
   function pre(dt, inp) {
+    if (inp.pot) usePotion(inp.pot === 1 ? 'red' : 'blue');
+    if (inp.sit) trySit();
+    else if (S.sit && (Math.hypot(inp.ax, inp.ay) > 0.1 || inp.jump || inp.attack || inp.skill || inp.drop || inp.auto || P.state !== 'ground')) standUp();
+    if (S.sit) { inp.ax = inp.ay = 0; inp.sprint = false; }
     const fx = Math.sin(CAMERA.yaw), fz = Math.cos(CAMERA.yaw), ix = fx * inp.ay - fz * inp.ax, iz = fz * inp.ay + fx * inp.ax;
     if (inp.lock) {
       if (S.lock) { const n = pickLock(18); S.lock = null; if (n && inp.cycle) S.lock = n; emit(S.lock ? 'lock' : 'unlock'); }
@@ -296,15 +378,21 @@ window.COMBAT = (() => {
     if (P.state !== 'act') { S.chainT = Math.max(0, S.chainT - dt); } else S.chainT = 0.3;
     for (const k in S.cd) S.cd[k] = Math.max(0, S.cd[k] - dt);
     for (const m of mobs) mobStep(m, dt);
-    S.calm += dt;
-    if (!P.dead) { S.sp = Math.min(S.maxSp, S.sp + (1 + S.lv * 0.1) * dt); if (S.calm > 6) S.hp = Math.min(S.maxHp, S.hp + S.maxHp * 0.03 * dt); }
+    S.calm += dt; S.weak = Math.max(0, S.weak - dt); LOOT.L.potCd = Math.max(0, LOOT.L.potCd - dt);
+    if (!P.dead) {   // slow passive regen that grows with stats and gear; sitting multiplies it; Weakened halves it
+      const b = S.b || LOOT.bonus(), k = (S.sit ? 4 : 1) * (S.weak > 0 ? 0.5 : 1);
+      S.sp = Math.min(S.maxSp, S.sp + (0.6 + S.lv * 0.06 + b.spRegen) * k * dt);
+      if (S.calm > 4 || S.sit) S.hp = Math.min(S.maxHp, S.hp + (S.maxHp * 0.01 + b.hpRegen) * k * dt);
+    }
     if (P.dead) {
       S.deadT += dt; P.fade = Math.min(1, Math.max(0, (S.deadT - 1.4) / 0.5));
-      if (S.deadT >= 2) {   // wake up at the start; a little EXP is lost
-        S.exp = Math.max(0, S.exp - Math.round(needB(S.lv) * 0.05)); P.dead = false; S.deadT = -1; derive(true); S.calm = 99;
+      if (S.deadT >= 2) {   // wake at the start: lose 10 % of this level's EXP (never a level) and half the carried Glints; wake at half HP and SP, Weakened for a bit
+        const lostE = Math.min(S.exp, Math.round(needB(S.lv) * 0.1)), lostG = Math.floor(LOOT.L.glints / 2);
+        S.exp -= lostE; LOOT.L.glints -= lostG; P.dead = false; S.deadT = -1; derive(false); S.hp = Math.ceil(S.maxHp * 0.5); S.sp = Math.ceil(S.maxSp * 0.5); S.calm = 99; S.weak = WEAK_T;
+        S.lost = { exp: lostE, glints: lostG };
         PL.place(W.SPAWN.x, W.SPAWN.z, W.SPAWN.yaw); P.respawn = -0.5; P.fade = 1;
         for (const m of mobs) if (m.alive) { m.st = 'return'; m.aggro = false; }
-        emit('wake');
+        emit('wake', { lost: S.lost });
       }
     }
     if (S.lock) lockV.set(S.lock.x, S.lock.y + 0.6, S.lock.z);
@@ -340,15 +428,15 @@ window.COMBAT = (() => {
       m.bx = (m.bx || 0) + ((m.st === 'lunge' ? 0.5 : m.st === 'wind' ? -0.25 : m.st === 'stagger' ? -0.4 : 0) - (m.bx || 0)) * (1 - Math.exp(-dt * 16)); m.body.rotation.x = m.bx;   // leans ease in and out
       m.body.rotation.z = m.st === 'daze' ? Math.sin(t * 9) * 0.15 : m.st === 'wind' ? Math.sin(t * 50) * 0.05 : 0;
       m.ears.forEach((e, i) => { e.rotation.z = (i ? 0.35 : -0.35) * (m.st === 'wind' ? 0.3 : 1) + Math.sin(t * 6 + i + m.hop) * 0.12 * (moving ? 2 : 0.6); e.rotation.x = m.st === 'lunge' ? -0.8 : moving ? -0.3 * hop : 0; });
-      m.flower.rotation.y += dt * (m.st === 'daze' ? 9 : 0.6);
+      if (m.flower) { if (m.T.id === 'puffcap') m.flower.rotation.z = Math.sin(t * 3 + m.id) * 0.05 + (m.st === 'daze' ? Math.sin(t * 14) * 0.12 : 0); else m.flower.rotation.y += dt * (m.st === 'daze' ? 9 : 0.6); }
       m.brows.forEach(b => { b.visible = m.aggro; });
       const blink = (t * 0.7 + m.id * 0.37) % 3 < 0.07; m.eyes.forEach(e => { e.scale.y = blink || m.st === 'daze' ? 0.2 : 1.15; });
       // white flash when hit, pulsing red while winding up
-      const wind = m.st === 'wind' ? 1 - m.t / MOB.wind : 0, red = wind > 0 ? 0.25 + 0.35 * Math.abs(Math.sin(t * (8 + wind * 18))) : 0;
+      const wind = m.st === 'wind' ? 1 - m.t / m.T.wind : 0, red = wind > 0 ? 0.25 + 0.35 * Math.abs(Math.sin(t * (8 + wind * 18))) : 0;
       for (const mt of m.mats) { mt.emissive = mt.emissive || new THREE.Color(); tmpC.setRGB(0, 0, 0).lerp(RED, red).lerp(WHITE, m.flash * 0.9); mt.emissive.copy(tmpC); }
-      m.tele.visible = wind > 0; if (wind > 0) { const r = 0.5 + wind * 0.75; m.tele.scale.set(r, r * 1.6, 1); m.tele.material.opacity = 0.2 + wind * 0.5; m.tele.position.set(0, 0.06, 1.3); }
+      m.tele.visible = wind > 0; if (wind > 0) { if (m.T.atkType === 'burst') { const r = m.T.burstR * (0.35 + 0.65 * wind); m.tele.scale.set(r, r, 1); m.tele.position.set(0, 0.06, 0); } else { const r = 0.5 + wind * 0.75, l = m.T.reach / 2.5; m.tele.scale.set(r * (m.T.r / 0.55), r * 1.6 * l, 1); m.tele.position.set(0, 0.06, 1.3 * l); } m.tele.material.opacity = 0.2 + wind * 0.5; }
     }
   }
 
-  return { SKILLS, COMBO, BAR, MOB, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
+  return { SKILLS, COMBO, BAR, MOB, MOBS, WEAK_T, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
 })();

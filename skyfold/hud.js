@@ -51,12 +51,15 @@ window.HUD = (() => {
   }
   // ---------- combat HUD ----------
   const st = $('#stat'), hpI = $('#s-hp'), hpL = $('#s-hpl'), hpT = $('#s-hpt'), spI = $('#s-sp'), spT = $('#s-spt'), lvE = $('#s-lv'), jlE = $('#s-jl');
-  const expI = $('#s-exp'), jexpI = $('#s-jexp'), bar = $('#skillbar'), ret = $('#reticle'), mobbars = $('#mobbars'), numsEl = $('#nums'), toast = $('#toast'), hurtv = $('#hurtv');
+  const glE = $('#s-gl'), expI = $('#s-exp'), jexpI = $('#s-jexp'), bar = $('#skillbar'), ret = $('#reticle'), mobbars = $('#mobbars'), numsEl = $('#nums'), toast = $('#toast'), hurtv = $('#hurtv');
   const K = { lag: 1, txt: '', slots: [], tslots: [], mb: [], nums: [], toastT: 0, hv: 0, lockOn: false };
   const SKEY = ['1', '2', '3'], SPAD = ['Y', 'RB', 'LB'];
   function initCombat(C) {
     bar.innerHTML = C.BAR.map((k, i) => `<div class="sk"><kbd>${SKEY[i]}</kbd><b>${C.SKILLS[k].name}</b><small>${C.SKILLS[k].sp} SP</small><i class="cd"></i></div>`).join('');
-    K.slots = [...bar.children]; K.tslots = [1, 2, 3].map(i => $('#ts' + i));
+    bar.insertAdjacentHTML('beforeend', ['red', 'blue'].map((id, i) => `<div class="sk pot ${id}"><kbd>${i + 4}</kbd><img src="${icon(id)}" alt=""><small class="n">0</small><i class="cd"></i></div>`).join(''));
+    K.slots = [...bar.children].slice(0, 3); K.pots = [...bar.querySelectorAll('.pot')]; K.tpots = [$('#tpot1'), $('#tpot2')];
+    K.tpots.forEach((b, i) => { if (b) { b.innerHTML = `<img src="${icon(i ? 'blue' : 'red')}" alt=""><small class="n">0</small><i class="cd"></i>`; b.classList.add('sk', 'pot'); } });
+    K.tslots = [1, 2, 3].map(i => $('#ts' + i));
     K.tslots.forEach((b, i) => { b.innerHTML = `${C.SKILLS[C.BAR[i]].name.replace(' ', '<br>')}<i class="cd"></i>`; b.classList.add('sk'); });
     for (let i = 0; i < 24; i++) { const b = document.createElement('b'); b.style.opacity = 0; numsEl.appendChild(b); K.nums.push({ el: b, life: 0 }); }
   }
@@ -87,6 +90,11 @@ window.HUD = (() => {
       }
       const kb = K.slots[i].querySelector('kbd'), want = device === 'pad' ? SPAD[i] : SKEY[i]; if (kb.textContent !== want) kb.textContent = want;
     });
+    // potions (count and shared cooldown), Glints, Weakened, sitting
+    const pcd = (LOOT.L.potCd || 0).toFixed(3);
+    ['red', 'blue'].forEach((id, i) => { const n = LOOT.count(id); for (const el of [K.pots[i], K.tpots[i]]) { if (!el) continue; const nn = el.querySelector('.n'); if (nn.textContent !== String(n)) nn.textContent = n; el.classList.toggle('empty', !n); el.style.setProperty('--cd', pcd); }
+      const kb = K.pots[i].querySelector('kbd'), want = device === 'pad' ? (i ? 'D→' : 'D←') : String(i + 4); if (kb.textContent !== want) kb.textContent = want; });
+    const gl = `✦ ${LOOT.L.glints}${S.weak > 0 ? ' · Weakened' : ''}${S.sit ? ' · Resting' : ''}`; if (gl !== K.gl) { K.gl = gl; glE.textContent = gl; glE.classList.toggle('weak', S.weak > 0); }
     // lock-on reticle and monster health bars
     const L = S.lock;
     const lp = L && proj(L.x, L.y + 0.6, L.z, camera); ret.classList.toggle('on', !!lp);
@@ -94,7 +102,7 @@ window.HUD = (() => {
     const tl = $('#tlock'); if (tl) tl.classList.toggle('on', !!L);
     const ta = $('#tauto'); if (ta) ta.classList.toggle('on', S.auto); ret.classList.toggle('auto', S.auto && !!L);
     C.mobs.forEach((m, i) => {
-      let e = K.mb[i]; if (!e) { e = K.mb[i] = document.createElement('div'); e.innerHTML = `${C.MOB.name} <span>Lv ${C.MOB.lv}</span><u><i></i></u>`; mobbars.appendChild(e); e._i = e.querySelector('i'); }
+      let e = K.mb[i]; if (!e) { e = K.mb[i] = document.createElement('div'); e.innerHTML = `${m.T.name} <span>Lv ${m.T.lv}</span><u><i></i></u>`; mobbars.appendChild(e); e._i = e.querySelector('i'); }
       const show = m.alive && (m.dmgT > 0 || m === L || m.aggro) && Math.hypot(m.x - camera.position.x, m.z - camera.position.z) < 30;
       const p = show && proj(m.x, m.y + 1.45, m.z, camera);
       e.style.display = p ? '' : 'none';
@@ -111,5 +119,52 @@ window.HUD = (() => {
     K.hv *= Math.exp(-dt * 3); hurtv.style.opacity = Math.max(K.hv, f < 0.3 ? 0.25 + 0.15 * Math.sin(H.flashT * 5) : 0).toFixed(3);
   }
   function hurt(k = 1) { K.hv = Math.min(1, K.hv + 0.6 * k); st.classList.remove('hit'); void st.offsetWidth; st.classList.add('hit'); }
-  return { H, K, update, popup, CIRC, initCombat, combat, num, say, hurt };
+  // ---------- bag screen: items, gear (with card slots) and stat points. The game pauses while it is open. ----------
+  const bagEl = $('#bag');
+  const B = { tab: 'bag', sel: null, open: false };
+  const icon = id => { const t = LOOT.iconTex(id); return t.image._url || (t.image._url = t.image.toDataURL()); };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function bagDraw(C) {
+    const LT = LOOT, L = LT.L, I = LT.ITEMS, S = C.S, b = S.b || LT.bonus();
+    let h = `<div class="bhead"><b>✦ ${L.glints} Glints</b><button class="bx" data-do="close" aria-label="Close">✕</button></div>
+      <div class="btabs">${['bag', 'gear', 'stats'].map(t => `<button data-tab="${t}" class="${B.tab === t ? 'on' : ''}">${{ bag: 'Bag', gear: 'Gear', stats: 'Stats' }[t]}</button>`).join('')}</div><div class="bbody">`;
+    if (B.tab === 'bag') {
+      const ids = Object.keys(L.inv).sort((a, b) => 'use card mat'.indexOf(I[a].kind) - 'use card mat'.indexOf(I[b].kind));
+      h += ids.length ? `<div class="bgrid">${ids.map(id => `<button class="bit ${B.sel === id ? 'on' : ''}" data-sel="${id}"><img src="${icon(id)}" alt=""><i>${L.inv[id]}</i></button>`).join('')}</div>` : '<p class="bnone">Your bag is empty. Monsters drop things!</p>';
+      const it = I[B.sel];
+      if (it && L.inv[B.sel]) {
+        h += `<div class="bdet"><b>${esc(it.name)}</b><p>${esc(it.desc)}</p>`;
+        if (it.kind === 'use') h += `<button class="bact" data-use="${it.id}">Use</button>`;
+        if (it.kind === 'card') { const free = L.gear.map((g, i) => [g, i]).filter(([g]) => !g.card && I[g.id].slots); h += free.length ? `<p class="bnote">Slot it into (this is for good):</p>` + free.map(([g, i]) => `<button class="bact" data-card="${it.id}" data-gi="${i}">${esc(I[g.id].name)}</button>`).join('') : '<p class="bnote">No gear with a free card slot.</p>'; }
+        if (it.kind === 'mat') h += `<p class="bnote">Worth ${it.value} Glints at a shop (shops come later).</p>`;
+        h += '</div>';
+      }
+    } else if (B.tab === 'gear') {
+      h += `<div class="bslots">${LT.SLOTS.map(sl => { const g = LT.eqItem(sl); return `<div class="bslot"><small>${LT.SLOTNAME[sl]}</small>${g ? `<img src="${icon(g.id)}" alt=""><b>${esc(I[g.id].name)}</b>${g.card ? `<em>${esc(I[g.card].name)}</em>` : ''}` : '<b class="dim">empty</b>'}</div>`; }).join('')}</div>
+        <p class="bnote">Tap a piece to put it on or take it off.</p><div class="blist">${L.gear.map((g, i) => { const it = I[g.id], on = L.eq[it.slot] === i;
+          return `<button class="bgear ${on ? 'on' : ''}" data-eq="${i}"><img src="${icon(g.id)}" alt=""><span><b>${esc(it.name)}</b><small>${esc(it.desc)}${g.card ? ' · ' + esc(I[g.card].name) : it.slots ? ' · 1 free card slot' : ''}</small></span>${on ? '<i>On</i>' : ''}</button>`; }).join('')}</div>`;
+    } else {
+      const pts = LT.points(S.lv);
+      h += `<p class="bpts">${pts > 0 ? `<b>${pts}</b> point${pts > 1 ? 's' : ''} to spend` : 'No points left. You get 3 per level.'}</p><div class="bstats">${LT.STATS.map(([k, n, d]) => `<div class="bst"><span><b>${n} ${L.st[k]}</b><small>${d}</small></span><button data-raise="${k}" ${pts > 0 ? '' : 'disabled'} aria-label="Raise ${n}">+</button></div>`).join('')}</div>
+        <div class="bsum"><span>Attack <b>${S.atk}</b></span><span>Defense <b>${Math.round(S.def)}</b></span><span>Max HP <b>${S.maxHp}</b></span><span>Max SP <b>${S.maxSp}</b></span><span>Critical <b>${Math.round(b.crit * 100)}%</b></span><span>Attack speed <b>${Math.round(b.aspd * 100)}%</b></span></div>`;
+    }
+    bagEl.querySelector('.panel').innerHTML = h + '</div>';
+  }
+  function bag(on, C, changed) {
+    B.open = on; bagEl.hidden = !on; if (!on) return;
+    B.C = C; B.changed = changed; bagDraw(C);
+  }
+  bagEl.addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t || !B.C) return; const C = B.C, d = t.dataset; let ch = false, snd = 'click';
+    if (d.do === 'close') { B.changed('close'); return; }
+    if (d.tab) { B.tab = d.tab; B.sel = null; }
+    if (d.sel) B.sel = d.sel;
+    if (d.use) { ch = C.usePotion(d.use); if (!ch) snd = 'deny'; else snd = 'potion'; }
+    if (d.card) { ch = LOOT.slotCard(d.card, +d.gi); if (ch) { snd = 'equip'; B.sel = null; } }
+    if (d.eq) { ch = LOOT.equip(+d.eq); snd = 'equip'; }
+    if (d.raise) { ch = LOOT.raise(d.raise, C.S.lv); snd = ch ? 'equip' : 'deny'; }
+    if (ch) C.derive(false);
+    B.changed(snd, ch); bagDraw(C);
+  });
+  return { H, K, B, update, popup, CIRC, initCombat, combat, num, say, hurt, bag };
 })();
