@@ -216,7 +216,7 @@ window.WORLD = (() => {
   const botw = (mat) => {
     mat.onBeforeCompile = sh => {
       sh.uniforms.uT = WINDT; sh.uniforms.uPush = PUSH;
-      sh.vertexShader = `uniform float uT; uniform vec4 uPush[4]; varying float vGust;
+      sh.vertexShader = `uniform float uT; uniform vec4 uPush[4]; varying float vGust; attribute float aR;
         float gh(vec2 p){ p = fract(p * vec2(0.3183, 0.3678)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
         float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(gh(i), gh(i + vec2(1,0)), f.x), mix(gh(i + vec2(0,1)), gh(i + vec2(1,1)), f.x), f.y); }
@@ -224,7 +224,10 @@ window.WORLD = (() => {
         vGust = 0.0;
         #ifdef USE_INSTANCING
         vec3 ip = vec3(instanceMatrix[3]);
-        float dfade = 1.0 - smoothstep(38.0, 62.0, distance(ip, cameraPosition)); transformed.y *= dfade; transformed.xz *= mix(0.4, 1.0, dfade);
+        float cd = distance(ip, cameraPosition);
+        float keepF = mix(1.0, 0.2, smoothstep(24.0, 72.0, cd));          // fraction of tufts kept at this distance
+        float kp = 1.0 - smoothstep(keepF - 0.12, keepF, aR);             // soft per-tuft fade: no visible density band
+        float dfade = (1.0 - smoothstep(70.0, 100.0, cd)) * kp; transformed *= mix(0.0, 1.0, dfade);
         float hh = max(transformed.y, 0.0), bend = hh * hh * 3.2;
         float g1 = gn(ip.xz * 0.06 + vec2(uT * 0.42, uT * 0.17)), g2 = gn(ip.xz * 0.23 - vec2(uT * 0.9, -uT * 0.35));
         float g = g1 * 0.75 + g2 * 0.25; vGust = g;
@@ -244,7 +247,7 @@ window.WORLD = (() => {
   };
   const col3 = (h) => new THREE.Color(h);
   const GRASS = [col3(0x86c95a), col3(0xa6d968), col3(0x6fb957)], ROCK = col3(0xc9ae92), ROCK2 = col3(0x9a7f74), EARTH = col3(0x8b6a55), MOSS = col3(0x7fb85c);
-  const vis = { flag: null, clouds: [], layers: [], roots: [], sea: null, t: 0 };
+  const vis = { grass: [], cam: new THREE.Vector3(0, 0, 0), flag: null, clouds: [], layers: [], roots: [], sea: null, t: 0 };
 
   // merge small parts into one BufferGeometry with baked vertex colours: parts = [[geo, matrix, fn(x,y,z,nx,ny,nz) -> Color]]
   function bake(parts) {
@@ -462,8 +465,8 @@ window.WORLD = (() => {
     const tuftG = new THREE.BufferGeometry();
     tuftG.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); tuftG.setAttribute('normal', new THREE.Float32BufferAttribute(bn, 3)); tuftG.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
     // dense continuous meadow: ~4x more tufts, split into 6 map chunks so off-screen ground is frustum-culled
-    const N = lite ? 1600 : Math.round(26000 * (dens || 1)), grassMat = botw(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }));
-    const CX = 3, CZ = 2, chunks = Array.from({ length: CX * CZ }, () => ({ m: [], c: [] }));
+    const N = lite ? 2400 : Math.round(110000 * (dens || 1)), CS = 24, grassMat = botw(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }));
+    const CX = 9, CZ = 6, chunks = Array.from({ length: CX * CZ }, () => ({ m: [], c: [], r: [] }));
     const FCOL = [0xffffff, 0xffd84d, 0xff9fc8, 0xb9a8ff], FPER = lite ? 20 : Math.round(90 * (dens || 1)), flows = FCOL.map(c => {
       const head = [new THREE.IcosahedronGeometry(0.075, 0), mat4(0, 0.26, 0, 0, 0, 0, 1, 0.55, 1), () => col3(c)], eye = [new THREE.IcosahedronGeometry(0.035, 0), mat4(0, 0.285, 0), () => col3(0xffe58a)];
       const stem = [new THREE.CylinderGeometry(0.01, 0.014, 0.26, 4), mat4(0, 0.13, 0), () => col3(0x4f9c4a)];
@@ -471,23 +474,28 @@ window.WORLD = (() => {
     });
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3(), fn = [0, 0, 0, 0];
     let n = 0; const tcol = new THREE.Color();
-    for (let k = 0; k < 500000 && (n < N || fn.some(c => c < FPER)); k++) {
+    for (let k = 0; k < 1200000 && (n < N || fn.some(c => c < FPER)); k++) {
       const x = -62 + rnd() * 210, z = -62 + rnd() * 124, s = sample(x, z, true);
       if (s.h <= NONE || s.ny < 0.9 || islandF(x, z).f > 0.88) continue;
       const clump = Math.sin(x * 0.13) * Math.cos(z * 0.11) + Math.sin(x * 0.05 - z * 0.07);
-      if (n < N && (clump > -1.1 || rnd() < 0.35)) {
+      if (n < N && (clump > -1.5 || rnd() < 0.6)) {
         e.set((rnd() - 0.5) * 0.3, rnd() * 3, (rnd() - 0.5) * 0.3); q.setFromEuler(e); const k2 = 0.7 + rnd() * 0.8; sc.set(k2, k2 * (0.8 + rnd() * 0.7), k2);
-        const ch = chunks[Math.min(CX - 1, Math.floor((x + 62) / 70)) * CZ + Math.min(CZ - 1, Math.floor((z + 62) / 62.1))]; ch.m.push(mtx.compose(p.set(x, s.h - 0.03, z), q, sc).clone()); n++; ch.c.push(tcol.setHSL(0.27 + rnd() * 0.07 - Math.max(0, clump) * 0.02, 0.4 + rnd() * 0.25, 0.78 + rnd() * 0.2).clone());
+        const ch = chunks[Math.min(CX - 1, Math.floor((x + 62) / CS)) * CZ + Math.min(CZ - 1, Math.floor((z + 62) / CS))]; ch.m.push(mtx.compose(p.set(x, s.h - 0.03, z), q, sc).clone()); n++; ch.r.push(rnd()); ch.c.push(tcol.setHSL(0.27 + rnd() * 0.07 - Math.max(0, clump) * 0.02, 0.4 + rnd() * 0.25, 0.78 + rnd() * 0.2).clone());
       } else if (clump > 0.4) {
         const fi = Math.floor(rnd() * 4); if (fn[fi] >= FPER) continue;
         e.set(0, rnd() * 3, 0); q.setFromEuler(e); const k3 = 0.8 + rnd() * 0.6;
         flows[fi].setMatrixAt(fn[fi]++, mtx.compose(p.set(x, s.h - 0.02, z), q, sc.set(k3, k3, k3)));
       }
     }
-    for (const ch of chunks) {
-      if (!ch.m.length) continue;
-      const im = new THREE.InstancedMesh(tuftG, grassMat, ch.m.length); ch.m.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, ch.c[i]); });
-      im.computeBoundingSphere(); im.boundingSphere.radius += 3; scene.add(im);
+    // chunks: each tuft gets a random rank r; chunks are sorted by r so the nearest chunks show everything and far chunks only a prefix
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const ch = chunks[ci]; if (!ch.m.length) continue;
+      const ord = ch.m.map((_, i) => i).sort((i, j) => ch.r[i] - ch.r[j]), g = tuftG.clone();
+      g.setAttribute('aR', new THREE.InstancedBufferAttribute(new Float32Array(ord.map(i => ch.r[i])), 1));
+      const im = new THREE.InstancedMesh(g, grassMat, ord.length); ord.forEach((src, i) => { im.setMatrixAt(i, ch.m[src]); im.setColorAt(i, ch.c[src]); });
+      im.computeBoundingSphere(); im.boundingSphere.radius += 3; im.frustumCulled = true;
+      im.userData = { cx: -62 + (Math.floor(ci / CZ) + 0.5) * CS, cz: -62 + ((ci % CZ) + 0.5) * CS, rs: Float32Array.from(ord.map(i => ch.r[i])) };
+      scene.add(im); vis.grass.push(im);
     }
     flows.forEach((f, i) => { f.count = fn[i]; scene.add(f); });
     // cloud sea: a deep violet base, two soft translucent sheets above it, then floating cloud banks
@@ -521,6 +529,14 @@ window.WORLD = (() => {
     vis.puffs.instanceMatrix.needsUpdate = true;
   }
 
+  function lodGrass(cx, cy, cz) {   // show each chunk only as many tufts as its nearest point needs (matches the shader's keep fraction)
+    for (const im of vis.grass) {
+      const u = im.userData, h = 12, dx = Math.max(0, Math.abs(cx - u.cx) - h), dz = Math.max(0, Math.abs(cz - u.cz) - h);
+      const t = Math.min(1, Math.max(0, (Math.hypot(dx, dz) - 24) / 48)), f = 1 - 0.8 * t * t * (3 - 2 * t) + 0.02;
+      let lo = 0, hi = u.rs.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (u.rs[mid] < f) lo = mid + 1; else hi = mid; }
+      im.count = lo; im.visible = Math.hypot(dx, dz) < 105;
+    }
+  }
   function push(x, y, z, dt) {   // call every frame with the player's position
     const P = PUSH.value; P[0].set(x, y, z, 1); pushT.t += dt;
     for (let i = 1; i < 4; i++) P[i].w = Math.max(0, P[i].w - dt * 0.9);
@@ -551,5 +567,5 @@ window.WORLD = (() => {
   })();
 
   return { CELL, NONE, WALK, CLOUD_Y, FALL_Y, ISLANDS, TOWER, MESA, SPIRE, HILL, SPAWN, SUMMITS, mesaEdge, cols, trees, rocks,
-    hAt, sample, query, dist, groundAt, islandF, H, build, tick, push, toon, paint, softTex, outline, WINDT, vis };
+    hAt, sample, query, dist, groundAt, islandF, H, build, tick, push, lodGrass, toon, paint, softTex, outline, WINDT, vis };
 })();
