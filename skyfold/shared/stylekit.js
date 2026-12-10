@@ -4,6 +4,7 @@
 // Haze: loading this file replaces three.js fog_fragment with a warm-near / cool-far curve.
 window.STYLE = (() => {
   const PUSH = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 0, 0)) }, pushT = { t: 0, i: 1 };   // grass pushers: live player + 3 fading footprints
+  const WINDG = { value: 0.15 }, wg = { t: -1, next: 4, dur: 2, peak: 1 };   // gust strength: calm stretches broken by short strong puffs at irregular gaps
   const WINDT = { value: 0 };   // shared wind clock (grass shader, leaves)
   // distance haze: a smoother curve, warm near and cool far (atmospheric perspective)
   THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
@@ -55,8 +56,8 @@ window.STYLE = (() => {
   // (the whole meadow ripples in travelling gusts, with light and dark waves), tips bend most.
   const botw = (mat, flower) => {
     mat.onBeforeCompile = sh => {
-      sh.uniforms.uT = WINDT; sh.uniforms.uPush = PUSH;
-      sh.vertexShader = `uniform float uT; uniform vec4 uPush[4]; varying float vGust;
+      sh.uniforms.uT = WINDT; sh.uniforms.uG = WINDG; sh.uniforms.uPush = PUSH;
+      sh.vertexShader = `uniform float uT; uniform float uG; uniform vec4 uPush[4]; varying float vGust;
         #ifndef FLOWER
         attribute float aR;
         #endif
@@ -81,6 +82,7 @@ window.STYLE = (() => {
         vec2 wd = vec2(0.85, 0.5);
         float fl = sin(uT * 4.2 + ip.x * 1.7 + ip.z * 1.3) * 0.22;
         vec2 off = wd * (g - 0.3) * 1.5 * bend + vec2(fl * 0.8, -fl * 0.5) * bend;
+        off *= uG;
         for (int j = 0; j < 4; j++) {   // blades lean away from the player and flatten, then spring back as the footprint fades
           vec2 dd = ip.xz - uPush[j].xz; float dl = length(dd), f = (1.0 - smoothstep(0.2, 1.7, dl)) * uPush[j].w;
           off += dd / max(dl, 0.05) * f * 0.55 * hh * 2.2; transformed.y *= 1.0 - 0.45 * f;
@@ -157,6 +159,11 @@ window.STYLE = (() => {
     for (let i = 1; i < 4; i++) P[i].w = Math.max(0, P[i].w - dt * 0.9);
     if (pushT.t > 0.28) { pushT.t = 0; P[pushT.i].set(x, y, z, 0.85); pushT.i = pushT.i % 3 + 1; }
   }
-  const tick = dt => { WINDT.value += dt; };
-  return { WINDT, PUSH, toon, paint, sway, botw, bake, mat4, grad, brickTex, softTex, cloudTex, outline, push, tick };
+  const tick = dt => {
+    WINDT.value += dt * 0.6;   // the wind clock runs at 60 %
+    if (wg.t < 0) { wg.next -= dt; if (wg.next <= 0) { wg.t = 0; wg.dur = 1.5 + Math.random() * 3; wg.peak = 0.6 + Math.random() * 0.8; } }
+    let tar = 0.15; if (wg.t >= 0) { wg.t += dt; const e = Math.sin(Math.PI * Math.min(1, wg.t / wg.dur)); tar += wg.peak * e * e; if (wg.t > wg.dur) { wg.t = -1; wg.next = 3 + Math.pow(Math.random(), 1.6) * 27; } }
+    WINDG.value += (tar - WINDG.value) * Math.min(1, dt * 3);
+  };
+  return { WINDT, WINDG, PUSH, toon, paint, sway, botw, bake, mat4, grad, brickTex, softTex, cloudTex, outline, push, tick };
 })();

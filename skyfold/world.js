@@ -315,11 +315,11 @@ window.WORLD = (() => {
     })();
     const flutter = (m) => {   // each leaf card trembles in the wind; the farther from the trunk, the more
       const prev = m.onBeforeCompile; m.onBeforeCompile = sh => {
-        prev(sh); sh.uniforms.uT = WINDT;
-        sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        prev(sh); sh.uniforms.uT = WINDT; sh.uniforms.uG = STYLE.WINDG;
+        sh.vertexShader = 'uniform float uT; uniform float uG;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
           float lr = clamp(length(position) - 0.5, 0.0, 1.0);
           float ph = dot(position, vec3(9.1, 13.7, 7.3));
-          transformed += lr * 0.09 * vec3(sin(uT * 3.3 + ph), sin(uT * 2.7 + ph * 1.3) * 0.6, cos(uT * 3.9 + ph * 0.7)) + lr * 0.05 * vec3(sin(uT * 1.2 + position.y * 2.0), 0.0, cos(uT * 1.0 + position.x * 2.0));`);
+          transformed += (0.25 + 0.75 * clamp(uG, 0.0, 1.5)) * lr * 0.09 * vec3(sin(uT * 3.3 + ph), sin(uT * 2.7 + ph * 1.3) * 0.6, cos(uT * 3.9 + ph * 0.7)) + lr * 0.05 * vec3(sin(uT * 1.2 + position.y * 2.0), 0.0, cos(uT * 1.0 + position.x * 2.0));`);
       };
       const key = m.customProgramCacheKey; m.customProgramCacheKey = () => key.call(m) + 'flut'; return m;
     };
@@ -442,7 +442,7 @@ window.WORLD = (() => {
   const WDIR = [0.86, 0.51], fadeZ = z => { const t = Math.min(1, Math.max(0, (z + 520) / 100)) * Math.min(1, Math.max(0, (520 - z) / 100)); return t * t * (3 - 2 * t); };
   const fadeEdge = x => { const t = Math.min(1, Math.max(0, (x + 320) / 90)) * Math.min(1, Math.max(0, (400 - x) / 90)); return t * t * (3 - 2 * t); };
   function updateClouds(dt) {
-    let i = 0; const t = vis.t, gust = 1 + 0.6 * Math.max(0, Math.sin(t * 0.045)) * Math.max(0, Math.sin(t * 0.021 + 1));   // slow, occasional gusts speed every cloud up together
+    let i = 0; const t = vis.t, gust = 0.8 + 0.5 * STYLE.WINDG.value;   // slow, occasional gusts speed every cloud up together
     for (const c of vis.clouds) {
       const sp = c.v * gust; c.x += WDIR[0] * sp * dt; c.z += WDIR[1] * sp * dt; if (c.x > 400) c.x -= 720; if (c.z > 520) c.z -= 1040;
       const fd = fadeEdge(c.x) * fadeZ(c.z) * keepOut(c.x, c.z), life = 0.62 + 0.38 * Math.sin(t * c.lf + c.ph);   // clouds slowly form and thin out
@@ -472,7 +472,7 @@ window.WORLD = (() => {
     if (vis.sea) { vis.sea.material.map.offset.x += dt * 0.012; vis.sea.material.map.offset.y += dt * 0.007; }
     for (const l of vis.layers) { l.m.material.map.offset.x += dt * l.vx; l.m.material.map.offset.y += dt * l.vy; }
     if (vis.puffs) updateClouds(dt);
-    if (vis.trees) for (const g of vis.trees) { const w = Math.sin(vis.t * 0.9 + g.userData.ph) + 0.5 * Math.sin(vis.t * 2.3 + g.userData.ph * 2), gu = Math.sin(vis.t * 0.35 + g.position.x * 0.05) * 0.5 + 0.5; g.rotation.z = (w * 0.018 + gu * 0.03); g.rotation.x = Math.sin(vis.t * 1.1 + g.userData.ph) * 0.012; }
+    if (vis.trees) for (const g of vis.trees) { const w = Math.sin(vis.t * 0.9 + g.userData.ph) + 0.5 * Math.sin(vis.t * 2.3 + g.userData.ph * 2), gu = Math.sin(vis.t * 0.35 + g.position.x * 0.05) * 0.5 + 0.5; const wk = 0.3 + 0.7 * Math.min(1.4, STYLE.WINDG.value); g.rotation.z = (w * 0.018 + gu * 0.03) * wk; g.rotation.x = Math.sin(vis.t * 0.7 + g.userData.ph) * 0.012 * wk; }
     for (const r of vis.roots) r.g.rotation.z = Math.sin(vis.t * 0.8 + r.ph) * r.amp;
     if (vis.flag) {
       const a = vis.flag.geometry.attributes.position, b = vis.flagBase;
