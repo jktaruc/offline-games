@@ -542,5 +542,6 @@
     for (let i = 0; i < (lite ? 30 : 3); i++) render(lite ? STEP : 0.3, 1, i === 0);
     if (/[?&]full\b/.test(location.search)) { const d = document.createElement('pre'); d.id = 'shotdata'; d.textContent = canvas.toDataURL('image/jpeg', 0.85); document.body.appendChild(d); }   // tools: full-quality screenshots
   }
+  if (location.hash === '#bot') document.write('<script src="bot.js"><\/script>');   // dev: tools/bot.py
   if (/^#(qa|perf)$/.test(location.hash)) document.write('<script src="qa.js"><\/script>');   // parser-inserted, so it runs before the page counts as loaded
 })();

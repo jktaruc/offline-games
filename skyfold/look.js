@@ -11,9 +11,9 @@ window.LOOK = (() => {
   const NAMES = { auto: 'Auto', low: 'Low', med: 'Medium', high: 'High' };
   // q: the saved choice ('auto' or a preset); URL ?lite / ?full / ?q=low|med|high win (tools and tests)
   function quality(q, touch, softGL) {
-    const s = location.search, qa = /^#(qa|perf)$/.test(location.hash), m = s.match(/[?&]q=(low|med|high)\b/);
+    const s = location.search, qa = /^#(qa|perf)$/.test(location.hash), perf = location.hash === '#perf', m = s.match(/[?&]q=(low|med|high)\b/);
     let name = m ? m[1] : /[?&]lite\b/.test(s) ? 'low' : /[?&]full\b/.test(s) ? 'high' : q;
-    if (!PRESETS[name]) name = (softGL && !qa) ? 'low' : touch ? 'med' : 'high';
+    if (!PRESETS[name]) name = (softGL && (!qa || perf)) ? 'low' : touch ? 'med' : 'high';
     const p = Object.assign({ name }, PRESETS[name]);
     if (touch && name === 'high') { p.ratio = 1.5; p.dens = 0.7; }   // a phone on High still keeps a little headroom
     if (qa && name !== 'low') { p.post = true; p.shadow = p.shadow || 1024; }   // #qa covers every effect
