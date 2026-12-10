@@ -420,7 +420,8 @@ window.WORLD = (() => {
     const puffG = bake([[puffGeo, new THREE.Matrix4(), (x, y, z, nx, ny) => { const k = Math.max(0, Math.min(1, (y + 0.3) / 1.3)); return tc.setRGB(0.66 + 0.34 * k, 0.67 + 0.33 * k, 0.8 + 0.2 * k); }]]);
     const BANKS = lite ? 8 : 22, PER = lite ? 7 : 11, puffs = new THREE.InstancedMesh(puffG, toon(0xffffff, { vertexColors: true, emissive: 0x9a96c0, emissiveIntensity: 0.25 }), BANKS * PER);
     for (let k = 0; k < BANKS; k++) {
-      const a = rnd() * Math.PI * 2, rr = 80 + rnd() * 260, big = 0.7 + rnd() * 1.1, bank = { x: 40 + Math.cos(a) * rr, y: CLOUD_Y + 3 + rnd() * 26, z: Math.sin(a) * rr, v: 0, lf: 0.03 + rnd() * 0.04, ph: rnd() * 6.28, b: [] };
+      let a, rr, px, pz; for (let tries = 0; tries < 40; tries++) { a = rnd() * Math.PI * 2; rr = 80 + rnd() * 330; px = 40 + Math.cos(a) * rr; pz = Math.sin(a) * rr; if (keepOut(px, pz) > 0.85) break; }
+      const big = 0.7 + rnd() * 1.1, bank = { x: px, y: CLOUD_Y + 3 + rnd() * 26, z: pz, v: 0, lf: 0.03 + rnd() * 0.04, ph: rnd() * 6.28, b: [] };
       bank.v = 4 + (bank.y - CLOUD_Y) / 29 * 6;   // higher clouds ride faster wind
       const nb = Math.ceil(PER * 0.45);
       for (let b = 0; b < PER; b++) {
@@ -437,13 +438,14 @@ window.WORLD = (() => {
     return vis;
   }
   const cm = new THREE.Matrix4(), cq = new THREE.Quaternion(), cp = new THREE.Vector3(), cs = new THREE.Vector3();
+  const keepOut = (x, z) => { let d = 1e9; for (const I of ISLANDS) d = Math.min(d, Math.hypot(x - I.cx, z - I.cz) - I.r); const t = Math.min(1, Math.max(0, (d - 8) / 50)); return t * t * (3 - 2 * t); };   // clouds dissolve before they reach an island
   const WDIR = [0.86, 0.51], fadeZ = z => { const t = Math.min(1, Math.max(0, (z + 520) / 100)) * Math.min(1, Math.max(0, (520 - z) / 100)); return t * t * (3 - 2 * t); };
   const fadeEdge = x => { const t = Math.min(1, Math.max(0, (x + 320) / 90)) * Math.min(1, Math.max(0, (400 - x) / 90)); return t * t * (3 - 2 * t); };
   function updateClouds(dt) {
     let i = 0; const t = vis.t, gust = 1 + 0.6 * Math.max(0, Math.sin(t * 0.045)) * Math.max(0, Math.sin(t * 0.021 + 1));   // slow, occasional gusts speed every cloud up together
     for (const c of vis.clouds) {
       const sp = c.v * gust; c.x += WDIR[0] * sp * dt; c.z += WDIR[1] * sp * dt; if (c.x > 400) c.x -= 720; if (c.z > 520) c.z -= 1040;
-      const fd = fadeEdge(c.x) * fadeZ(c.z), life = 0.62 + 0.38 * Math.sin(t * c.lf + c.ph);   // clouds slowly form and thin out
+      const fd = fadeEdge(c.x) * fadeZ(c.z) * keepOut(c.x, c.z), life = 0.62 + 0.38 * Math.sin(t * c.lf + c.ph);   // clouds slowly form and thin out
       for (const b of c.b) {
         const br = 1 + 0.1 * Math.sin(t * 0.22 + b[6]) + 0.12 * Math.sin(t * 0.07 + b[6] * 1.7), k = fd * br * (b[1] > 1.5 ? life : 0.5 + 0.5 * life);
         vis.puffs.setMatrixAt(i++, cm.compose(cp.set(c.x + b[0] + Math.sin(t * 0.09 + b[6]) * 0.9, c.y + b[1] + Math.sin(t * 0.17 + b[6]) * 0.25, c.z + b[2]), cq, cs.set(b[3] * k, b[4] * k, b[5] * k)));
