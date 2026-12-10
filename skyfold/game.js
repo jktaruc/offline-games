@@ -418,12 +418,20 @@
   $('#rot-ok').onclick = e => { e.stopPropagation(); rotOK = true; try { localStorage.setItem('skyfold-portrait', '1'); } catch (er) { /* ignore */ } syncRotate(); AU.play('click'); };
   rot.addEventListener('pointerdown', e => e.stopPropagation());
   addEventListener('resize', () => syncRotate()); addEventListener('orientationchange', () => setTimeout(syncRotate, 200));
+  // iPhone/iPad browsers can't go fullscreen: one-time hint to add Skyfold to the Home Screen
+  const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone || (matchMedia && matchMedia('(display-mode: standalone)').matches);
+  let a2Seen = false; try { a2Seen = localStorage.getItem('skyfold-a2hs') === '1'; } catch (e) { /* private mode */ }
+  const a2 = $('#a2hs');
+  function syncA2() { a2.hidden = !(iOS && !standalone && !a2Seen && touchOn() && started && !paused); }
+  $('#a2hs-ok').onclick = e => { e.stopPropagation(); a2Seen = true; try { localStorage.setItem('skyfold-a2hs', '1'); } catch (er) { /* ignore */ } syncA2(); AU.play('click'); };
+  a2.addEventListener('pointerdown', e => e.stopPropagation());
   function syncTouch() {
-    syncRotate();
+    syncRotate(); syncA2();
     const on = touchOn(); document.body.classList.toggle('touch', on);
     tl.hidden = !(on && started && !paused);
     $('#play').textContent = on ? 'Tap to play' : 'Click to play';
-    $('#t-keys').innerHTML = on ? 'Left thumb: move &middot; right side: drag to look &middot; buttons: attack, skills, jump (and glide in the air), dodge, lock on, auto attack, sprint, sit, potions &middot; Bag (top right): items, gear and stats' : $('#t-keys').dataset.kb;
+    $('#t-keys').innerHTML = on ? 'Left thumb: move &middot; right side: drag to look &middot; buttons: attack, skills, jump (and glide in the air), dodge, lock on, auto attack, sprint, sit, potions &middot; Bag: items, gear and stats' : $('#t-keys').dataset.kb;
     if (ui.pause && !ui.pause.hidden) syncOpts();
   }
   $('#t-keys').dataset.kb = $('#t-keys').innerHTML;
