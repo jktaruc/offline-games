@@ -1,4 +1,4 @@
-// Skyfold input: keyboard, pointer-locked mouse, wheel and standard-mapping gamepads.
+// Shared (from Skyfold): input: keyboard, pointer-locked mouse, wheel and standard-mapping gamepads.
 // read() gives one snapshot per physics step; edges (jump, drop) are kept until a step consumes them.
 window.INPUT = (() => {
   const keys = {}, edge = {};

@@ -1,4 +1,5 @@
-// Skyfold sound: everything synthesized with WebAudio. Mix: sfx / wind / ambience / ui buses -> duck -> compressor -> master.
+// Shared (from Skyfold): sound: everything synthesized with WebAudio. Mix: sfx / wind / ambience / ui buses -> duck -> compressor -> master.
+// Generic engine: keyboard, mouse, gamepad and touch feed one snapshot. Game-specific sounds live in the play() switch: add your own names there.
 // Mute zeroes the master. play(name) counts every request (QA reads the counts) even before the context exists.
 window.AUDIO = (() => {
   let ac = null, master, comp, duckG, noiseBuf, wind = null, birdT = 3, muted = false;

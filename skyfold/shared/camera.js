@@ -1,4 +1,5 @@
-// Skyfold orbit camera: 5 m behind and 1.6 m up, pitch -60°..+70°, sphere cast so walls never get between it and the player.
+// Shared (from Skyfold): orbit camera: 5 m behind and 1.6 m up, pitch -60°..+70°, sphere cast so walls never get between it and the player.
+// Contract: needs a global WORLD with query(x,y,z,r), groundAt, hAt (see skyfold/world.js). Third-person controller games reuse it as is.
 window.CAMERA = (() => {
   const W = WORLD, D2R = Math.PI / 180;
   const C = { yaw: Math.PI / 2, pitch: 14 * D2R, want: 5, dist: 5, cur: 5, fov: 60, tgt: new THREE.Vector3(), pos: new THREE.Vector3(),

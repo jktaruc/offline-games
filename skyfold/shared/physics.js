@@ -1,4 +1,5 @@
-// Skyfold physics: the player is a capsule made of three stacked spheres, pushed out of the world (terrain + colliders).
+// Shared (from Skyfold): physics: the player is a capsule made of three stacked spheres, pushed out of the world (terrain + colliders).
+// Contract: needs a global WORLD with query(x,y,z,r), groundAt, hAt (see skyfold/world.js). Third-person controller games reuse it as is.
 // Walkable contacts (up to 55°) push straight up so the player never slides on slopes; steeper ones are walls.
 window.PHYS = (() => {
   const W = WORLD, R = 0.35, SPH = [R, 0.85, 1.3];   // sphere centres above the feet: the capsule spans 0 to 1.65 m
