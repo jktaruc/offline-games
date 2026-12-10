@@ -26,9 +26,13 @@
     <div id="tstick"><i></i></div>
     <button class="tb" id="tpause" data-act="pause" aria-label="Pause">&#10074;&#10074;</button>
     <div id="tbtns">
-      <button class="tb big" id="tjump" data-act="jump">Jump</button>
-      <button class="tb" id="tglide" data-act="glide">Glide</button>
-      <button class="tb" id="tgrab" data-act="grab">Let go</button>
+      <button class="tb big" id="tatk" data-act="attack">Attack</button>
+      <button class="tb" id="tjump" data-act="jump">Jump</button>
+      <button class="tb" id="tgrab" data-act="grab">Dodge</button>
+      <button class="tb sk" id="ts1" data-act="s1"></button>
+      <button class="tb sk" id="ts2" data-act="s2"></button>
+      <button class="tb sk" id="ts3" data-act="s3"></button>
+      <button class="tb" id="tlock" data-act="lock">Lock</button>
       <button class="tb tog" id="tsprint" data-act="sprint">Sprint</button>
     </div>
   </div>
@@ -41,6 +45,18 @@
     </svg>
     <div id="prompts"></div>
     <div id="pop"></div>
+    <div id="stat">
+      <div class="who"><b id="s-lv">Lv 1</b> Novice <span id="s-jl">Job 1</span></div>
+      <div class="bar hp"><i class="lag" id="s-hpl"></i><i id="s-hp"></i><span id="s-hpt"></span></div>
+      <div class="bar sp"><i id="s-sp"></i><span id="s-spt"></span></div>
+    </div>
+    <div id="expbar"><div class="b" title="Base EXP"><i id="s-exp"></i></div><div class="j" title="Job EXP"><i id="s-jexp"></i></div></div>
+    <div id="skillbar"></div>
+    <div id="reticle"><i></i></div>
+    <div id="mobbars"></div>
+    <div id="nums"></div>
+    <div id="toast"></div>
+    <div id="hurtv"></div>
   </div>
 
   <div id="title" class="screen">
@@ -49,7 +65,7 @@
       <p class="tag">A Novice, a cape and a sky full of islands. Climb anything. Glide from everything.</p>
       <button id="play" class="primary">Click to play</button>
       <button id="fs2" class="ghostbtn" hidden>Fullscreen</button>
-      <p class="help" id="t-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump, climb-jump, glide &middot; <kbd>C</kbd> drop &middot; mouse look, wheel zoom &middot; <kbd>Esc</kbd> pause<br>Gamepad works too.</p>
+      <p class="help" id="t-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> jump, climb-jump, glide &middot; <kbd>C</kbd> drop &middot; mouse look, wheel zoom &middot; <kbd>Esc</kbd> pause<br>Left click attack &middot; right click or <kbd>C</kbd> dodge &middot; <kbd>Tab</kbd> lock on &middot; <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> skills<br>Gamepad works too.</p>
     </div>
   </div>
 
@@ -77,6 +93,8 @@
   <script src="shared/physics.js"></script>
   <script src="shared/audio.js"></script>
   <script src="player.js"></script>
+  <script src="fx.js"></script>
+  <script src="combat.js"></script>
   <script src="shared/camera.js"></script>
   <script src="hud.js"></script>
   <script src="game.js"></script>

@@ -8,6 +8,7 @@ window.PLAYER = (() => {
     glideMinH: 2.5, glide: 7, sink: 1.6, glideTurn: 170,
     stam: 100, stSprint: 15, stClimb: 10, stClimbSprint: 18, stClimbJump: 20, stGlide: 7, stRefill: 35, stDelay: 0.6, stLow: 25,
     heavyFall: 6, heavyT: 0.35,
+    dodgeT: 0.42, dodgeV: 16, dodgeIF: [0.02, 0.3], stDodge: 18, fallHurt: 12, fallKO: 30,
   };
   const GRAV = 2 * FEEL.jumpH / FEEL.jumpT ** 2, JUMPV = 2 * FEEL.jumpH / FEEL.jumpT;
   const P = {
@@ -15,6 +16,7 @@ window.PLAYER = (() => {
     coyote: 0, buffer: 0, jumping: false, fallTop: 0, wall: new V3(0, 0, 1), wallKind: 'stone', wallMiss: 0, regrab: 0,
     dashT: 0, dashDir: new V3(), mantle: null, landT: 0, groundKind: 'grass', groundT: 0, safe: new V3(), safeT: 0,
     fade: 0, respawn: 0, sprinting: false, events: [], stepPhase: 0, climbPhase: 0, hag: 0, pushT: 0, airT: 0, glideT: 0, turnRate: 0,
+    act: null, dodge: null, hurtT: 0, faceYaw: null, inv: false, dead: false,
   };
   const ev = (type, o = {}) => P.events.push(Object.assign({ type }, o));
   const angTo = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -39,7 +41,7 @@ window.PLAYER = (() => {
   function place(x, z, yaw = 0, y) {
     const g = W.groundAt(x, z, y === undefined ? 1e9 : y + 0.5);
     P.pos.set(x, y === undefined ? g.y : Math.max(g.y, y), z); P.prev.copy(P.pos); P.vel.set(0, 0, 0); P.yaw = yaw;
-    P.state = 'ground'; P.mantle = null; P.landT = 0; P.dashT = 0; P.buffer = 0; P.coyote = 0; P.jumping = false; P.fallTop = P.pos.y; P.regrab = 0;
+    P.state = 'ground'; P.mantle = null; P.landT = 0; P.dashT = 0; P.buffer = 0; P.coyote = 0; P.jumping = false; P.fallTop = P.pos.y; P.regrab = 0; P.act = null; P.dodge = null; P.hurtT = 0;
     PH.resolve(P.pos, P.vel); P.safe.copy(P.pos); P.groundT = 1;
   }
 
@@ -76,6 +78,37 @@ window.PLAYER = (() => {
     ev('land', { heavy, fall, speed, kind: C.gkind, from: P.state0 });
   }
 
+  // ---- combat states (combat.js starts them; movement lives here) ----
+  const ACTIVE = new Set(['ground', 'land', 'act', 'dodge', 'hurt', 'down']);
+  function startAct(sk, face) {
+    P.state = 'act'; P.act = { sk, t: 0, face, air: false, landed: -1, done: {} }; P.mantle = null; P.dodge = null; P.jumping = false;
+    if (!sk.keepV) { P.vel.x *= 0.6; P.vel.z *= 0.6; }
+  }
+  function startDodge(dx, dz) {
+    const l = Math.hypot(dx, dz); if (l < 0.1) { dx = -Math.sin(P.yaw); dz = -Math.cos(P.yaw); } else { dx /= l; dz /= l; }
+    P.state = 'dodge'; P.dodge = { t: 0, x: dx, z: dz, back: l < 0.1 }; P.act = null; drain(FEEL.stDodge);
+    if (l >= 0.1) P.yaw = Math.atan2(dx, dz);
+    ev('dodge', { back: l < 0.1 });
+  }
+  function hurt(kx, kz, power, t = 0.32) {
+    if (P.state === 'climb' || P.state === 'glide') { P.regrab = 0.5; if (P.state === 'glide') ev('glideClose', { quiet: true }); }
+    P.state = 'hurt'; P.hurtT = t; P.act = null; P.dodge = null; P.mantle = null; P.jumping = false;
+    P.vel.set(kx * power, power > 4 ? 3.5 : 1.5, kz * power); P.fallTop = P.pos.y;
+  }
+  const knockDown = t => { hurt(0, 0, 0, t); P.state = 'down'; P.vel.set(0, 0, 0); };
+  // shared move for combat states: gravity, collide, and stick to the ground over small dips
+  function slide(dt) {
+    P.vel.y -= GRAV * dt;
+    const C = PH.move(P.pos, P.vel, dt);
+    if (!C.ground && P.vel.y <= 0) {
+      const g = W.groundAt(P.pos.x, P.pos.z, P.pos.y + 0.05);
+      if (g.y > W.NONE && P.pos.y - g.y < 0.3 && g.ny >= W.WALK) { P.pos.y = g.y; PH.resolve(P.pos, P.vel); C.ground = true; C.gkind = g.kind; }
+    }
+    if (C.ground) { if (P.vel.y < 0) P.vel.y = 0; P.groundKind = C.gkind; P.fallTop = P.pos.y; }
+    return C;
+  }
+  const toAir = () => { P.state = 'air'; P.airT = 0.1; P.coyote = 0; P.jumping = false; P.act = null; P.dodge = null; };
+
   function step(dt, inp, camYaw) {
     P.prev.copy(P.pos); P.events.length = Math.min(P.events.length, 64); P.state0 = P.state;
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
@@ -100,7 +133,8 @@ window.PLAYER = (() => {
         accelH(mx * maxV, mz * maxV, heavy ? 0.5 : 1, dt);
         const hs = Math.hypot(P.vel.x, P.vel.z);
         if (sprintKey && hs > FEEL.walk * 0.6) { P.sprinting = true; drain(FEEL.stSprint * dt); }
-        if (mag > 0.1 && !heavy) turn(Math.atan2(mx, mz), FEEL.turn, dt);
+        if (P.faceYaw !== null && !P.sprinting && !heavy) turn(P.faceYaw, FEEL.turn, dt);
+        else if (mag > 0.1 && !heavy) turn(Math.atan2(mx, mz), FEEL.turn, dt);
         P.vel.y = -2;
         if (P.buffer > 0 && !heavy) { doJump(); break; }
         C = PH.move(P.pos, P.vel, dt);
@@ -207,6 +241,37 @@ window.PLAYER = (() => {
         P.moving = moving;
         break;
       }
+      case 'act': {   // an attack or skill: turn toward the target in the wind-up, lunge on the strike, settle in the recovery
+        const A = P.act, S = A.sk; A.t += dt;
+        if (A.face !== null && A.t < (S.turnT || S.wind + 0.06)) { const d = angTo(P.yaw, A.face); P.yaw += d * (1 - Math.exp(-dt * 24)); P.turnRate = d; }   // eased turn toward the target
+        let sp = 0;
+        if (S.lunge && A.t >= S.lunge[0] && A.t < S.lunge[1]) { const u = (A.t - S.lunge[0]) / (S.lunge[1] - S.lunge[0]); sp = S.lunge[2] * (1 - u * u) * (1 - u * 0.3); }
+        if (sp > 0) { const k = 1 - Math.exp(-dt * 40); P.vel.x += (Math.sin(P.yaw) * sp - P.vel.x) * k; P.vel.z += (Math.cos(P.yaw) * sp - P.vel.z) * k; }   // ease into the lunge
+        else { const k = Math.exp(-dt * 10); P.vel.x *= k; P.vel.z *= k; }
+        if (S.rise && !A.rose && A.t >= S.rise[0]) { A.rose = true; A.air = true; P.vel.y = S.rise[1]; }
+        if (S.slam && !A.slammed && A.t >= S.slam[0]) { A.slammed = true; P.vel.y = S.slam[1]; }
+        if (A.air && !A.slammed) P.vel.y += GRAV * dt * 0.35;   // floaty at the top of the leap
+        C = slide(dt);
+        if (A.air && C.ground && A.slammed) { A.air = false; A.landed = A.t; ev('actLand', { kind: C.gkind }); }
+        if (!A.air && !C.ground && P.vel.y < -3) { toAir(); P.fallTop = P.pos.y; break; }   // lunged off a ledge
+        if (A.t >= S.dur && !A.air) { P.state = 'ground'; P.act = null; P.groundT = 0.3; }
+        else if (A.t > S.dur + 2) toAir();
+        break;
+      }
+      case 'dodge': {   // a quick roll: fast start, eased stop, untouchable in the middle
+        const D = P.dodge; D.t += dt; const u = Math.min(1, D.t / FEEL.dodgeT), sp = FEEL.dodgeV * (1 - u) ** 1.6 + 1.2 * (1 - u);
+        P.vel.x = D.x * sp; P.vel.z = D.z * sp;
+        C = slide(dt);
+        if (!C.ground && P.vel.y < -3) { toAir(); P.fallTop = P.pos.y; break; }
+        if (D.t >= FEEL.dodgeT) { P.state = 'ground'; P.dodge = null; P.groundT = 0.3; }
+        break;
+      }
+      case 'hurt': case 'down': {   // knocked back (no control), or lying down after a big fall or a faint
+        P.hurtT -= dt; const k = Math.exp(-dt * 5); P.vel.x *= k; P.vel.z *= k;
+        C = slide(dt);
+        if (P.hurtT <= 0 && !P.dead) { if (C.ground) { P.state = 'ground'; P.groundT = 0; ev('recover'); } else toAir(); }
+        break;
+      }
       case 'mantle': {
         const M = P.mantle; M.t += dt; const t = Math.min(1, M.t / M.dur);
         const ty = 1 - (1 - Math.min(1, t / 0.7)) ** 3, txz = t < 0.35 ? 0 : (t - 0.35) / 0.65, exz = txz * txz * (3 - 2 * txz);
@@ -216,8 +281,9 @@ window.PLAYER = (() => {
       }
     }
 
+    P.inv = (P.state === 'dodge' && P.dodge.t >= FEEL.dodgeIF[0] && P.dodge.t <= FEEL.dodgeIF[1]) || (P.state === 'act' && !!P.act.sk.inv && P.act.t >= P.act.sk.inv[0] && P.act.t <= P.act.sk.inv[1]) || P.state === 'down';
     // stamina refills on the ground after a short pause; exhaustion lasts until the wheel is full
-    const grounded = P.state === 'ground' || P.state === 'land';
+    const grounded = ACTIVE.has(P.state) && P.state !== 'act';
     if (grounded && P.drainT >= FEEL.stDelay && P.stam < FEEL.stam) {
       P.stam = Math.min(FEEL.stam, P.stam + FEEL.stRefill * dt);
       if (P.stam >= FEEL.stam) { if (P.exhausted) { P.exhausted = false; ev('recovered'); } ev('full'); }
@@ -319,9 +385,19 @@ window.PLAYER = (() => {
       const back = mesh(wingG, mats.capeIn, g, 0, 0, 0.006, 0); back.scale.x = s;
       return g;
     };
+    // the Novice's training sword, in the right hand: a wrist group tilts it, base/tip markers feed the slash ribbon
+    const armR = arm(-1); armR.rotation.order = 'YXZ';
+    const wrist = new THREE.Group(); wrist.position.set(0, -0.29, 0); wrist.rotation.x = -0.6; armR.add(wrist);
+    const steel = T(0xdfe8f2), wood = T(0x8a5a3c), brass = T(0xf2c14e);
+    mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 8), wood, wrist, 0, 0.0, 0);
+    mesh(new THREE.BoxGeometry(0.2, 0.04, 0.06), brass, wrist, 0, -0.08, 0, 1.15);
+    const bladeG = new THREE.CylinderGeometry(0.018, 0.04, 0.5, 4, 1); bladeG.rotateY(Math.PI / 4); bladeG.scale(1.6, 1, 0.45);
+    mesh(bladeG, steel, wrist, 0, -0.35, 0, 1.12);
+    mesh(new THREE.ConeGeometry(0.046, 0.08, 4).rotateY(Math.PI / 4).rotateX(Math.PI).scale(1.6, 1, 0.45), steel, wrist, 0, -0.64, 0, 1.12);
+    const sBase = new THREE.Object3D(), sTip = new THREE.Object3D(); sBase.position.y = -0.14; sTip.position.y = -0.66; wrist.add(sBase, sTip);
     const wL = wing(1), wR = wing(-1), tips = [wL, wR].map((g, i) => { const t = new THREE.Object3D(); t.position.set(0.27 * (i ? -1 : 1), -0.5, 0); g.add(t); return t; });
-    Object.assign(rig, { tuft, tuft2, fringe, hairBack, skirt, tips, root, squash, body, torso, head, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1), capeRoot, wingL: wL, wingR: wR,
-      w: { run: 0, air: 0, climb: 0, glide: 0, crouch: 0, sprint: 0 }, sq: 1, sqv: 0, t: 0, bank: 0,
+    Object.assign(rig, { tuft, tuft2, fringe, hairBack, skirt, tips, root, squash, body, torso, head, armL: arm(1), armR, wrist, sBase, sTip, legL: leg(1), legR: leg(-1), capeRoot, wingL: wL, wingR: wR,
+      w: { run: 0, air: 0, climb: 0, glide: 0, crouch: 0, sprint: 0, act: 0, roll: 0, hurt: 0, down: 0 }, pose: {}, sq: 1, sqv: 0, t: 0, bank: 0,
       cs: { x: 0, v: 0 }, cz: { x: 0, v: 0 }, hx: { x: 0, v: 0 }, hz: { x: 0, v: 0 }, wo: { x: 0, v: 0 }, lk: { x: 0, v: 0 }, jk: { x: 0, v: 0 }, pv: new V3(), yaw: undefined, wl: 0, lastPos: new V3() });
     built = true;
     return root;
@@ -351,6 +427,13 @@ window.PLAYER = (() => {
     w.tired = ease(w.tired || 0, P.exhausted ? 1 : 0, 4, dt);
     w.crouch = ease(w.crouch, st === 'land' ? 1 : st === 'mantle' ? 0.4 : 0, st === 'land' ? 30 : 8, dt);
     w.rise = ease(w.rise || 0, st === 'air' && P.vel.y > 0.5 ? 1 : 0, 14, dt);   // arms up while rising, spread while falling
+    // combat poses crossfade in fast and out a little slower; the last sampled pose holds while it fades
+    w.act = ease(w.act, st === 'act' ? 1 : 0, st === 'act' ? 32 : 9, dt);
+    w.roll = st === 'dodge' ? 1 : ease(w.roll, 0, 18, dt);
+    w.hurt = ease(w.hurt, st === 'hurt' ? 1 : 0, st === 'hurt' ? 30 : 8, dt);
+    w.down = ease(w.down, st === 'down' ? 1 : 0, st === 'down' ? 14 : 5, dt);
+    if (st === 'act' && P.act) samplePose(P.act.sk.keys, P.act.t, R.pose);
+    const K = R.pose, wa = w.act, nc = 1 - Math.max(wa, w.roll * 0.8);
     // squash and stretch spring (stretch while rising)
     const target = st === 'air' ? 1 + Math.max(-0.06, Math.min(0.1, P.vel.y * 0.014)) : 1;
     R.sqv += ((target - R.sq) * 260 - R.sqv * 16) * sdt; R.sq += R.sqv * sdt;
@@ -359,12 +442,12 @@ window.PLAYER = (() => {
     // render yaw is eased: corners and climbing turns never pop
     if (R.yaw === undefined || R.lastPos.distanceToSquared(renderPos) > 9) R.yaw = P.yaw; else R.yaw += angTo(R.yaw, P.yaw) * (1 - Math.exp(-dt * (w.climb > 0.5 ? 14 : 28)));
     R.lastPos.copy(renderPos);
-    R.root.position.copy(renderPos); R.root.rotation.y = R.yaw;
+    R.root.position.copy(renderPos); R.root.rotation.y = R.yaw + (K.spin || 0) * wa;
     // local acceleration drives the secondary motion (cape, hair)
     const ax = dt > 0 ? Math.max(-40, Math.min(40, (P.vel.x - R.pv.x) / Math.max(dt, 1 / 120))) : 0, az = dt > 0 ? Math.max(-40, Math.min(40, (P.vel.z - R.pv.z) / Math.max(dt, 1 / 120))) : 0, ay = dt > 0 ? Math.max(-40, Math.min(40, (P.vel.y - R.pv.y) / Math.max(dt, 1 / 120))) : 0;
     R.pv.copy(P.vel);
     const sy = Math.sin(R.yaw), cy = Math.cos(R.yaw), aF = ax * sy + az * cy, aS = ax * cy - az * sy, vF = P.vel.x * sy + P.vel.z * cy;
-    const run = w.run * (1 - w.climb), ph = P.stepPhase * Math.PI; R.br = (R.br || 0) + dt * (2.3 + w.tired * 5); const breathe = Math.sin(R.br);
+    const run = w.run * (1 - w.climb) * (1 - wa), ph = P.stepPhase * Math.PI; R.br = (R.br || 0) + dt * (2.3 + w.tired * 5); const breathe = Math.sin(R.br);
     const swing = Math.sin(ph) * (0.7 + 0.35 * w.sprint) * run;
     spr(R.lk, 0, 120, 11, sdt); spr(R.jk, 0, 90, 9, sdt);
     const mU = st === 'mantle' && P.mantle ? Math.min(1, P.mantle.t / P.mantle.dur) : 0;
@@ -414,7 +497,50 @@ window.PLAYER = (() => {
     R.tuft.rotation.set(-0.5 + R.hx.x + hf, 0.3, 0.15 + R.hz.x); R.tuft2.rotation.set(-1.1 + R.hx.x * 1.4 - hf, -0.8, -0.4 + R.hz.x * 1.4);
     R.hairBack.rotation.x = R.hx.x * 0.7; R.hairBack.rotation.z = R.hz.x * 0.5; R.skirt.rotation.x = R.hx.x * 0.25; R.skirt.rotation.z = R.hz.x * 0.25;
     R.fringe.rotation.z = R.hz.x * 0.5; R.fringe.rotation.x = R.hx.x * 0.4;
+    // ---- combat overlay: attack poses, the dodge roll, flinch and lying down ----
+    const L = (a, b, k) => a + (b - a) * k;
+    R.body.rotation.y = (K.tw || 0) * wa;
+    R.body.rotation.x += (K.ln || 0) * wa - w.hurt * 0.45;
+    R.body.position.y -= (K.cr || 0) * 0.22 * wa;
+    R.head.rotation.x += w.hurt * 0.35;
+    const aR = R.armR, aL = R.armL;
+    aR.rotation.y = (K.ay || 0) * wa;
+    aR.rotation.x = L(aR.rotation.x, K.ap === undefined ? -0.3 : K.ap, wa) - w.hurt * 0.6;
+    aR.rotation.z = L(aR.rotation.z, K.az || 0, wa) - w.hurt * 0.7;
+    R.wrist.rotation.x = L(-0.6 + 0.5 * w.climb + 0.6 * w.glide, K.wr === undefined ? -0.6 : K.wr, wa);
+    aL.rotation.x = L(aL.rotation.x, K.la === undefined ? -0.5 : K.la, wa) - w.hurt * 0.6;
+    aL.rotation.z = L(aL.rotation.z, 0.5, wa) + w.hurt * 0.7;
+    R.legL.rotation.x = L(R.legL.rotation.x, -0.5 - (K.cr || 0) * 0.5, wa); R.legR.rotation.x = L(R.legR.rotation.x, 0.35 - (K.cr || 0) * 0.3, wa);
+    if (w.roll > 0.01) {   // a tucked forward roll (or a back roll when there is no direction)
+      const u = P.dodge ? Math.min(1, P.dodge.t / FEEL.dodgeT) : 1, a = sst(u) * Math.PI * 2 * (P.dodge && P.dodge.back ? -1 : 1), k = w.roll;
+      R.body.rotation.x = L(R.body.rotation.x, a, k); R.body.position.y = L(R.body.position.y, 0.42, k * Math.sin(u * Math.PI));
+      for (const [lg, s] of [[R.legL, 1], [R.legR, -1]]) lg.rotation.x = L(lg.rotation.x, -1.6, k);
+      for (const am of [aL, aR]) { am.rotation.x = L(am.rotation.x, -1.2, k); am.rotation.z *= 1 - k * 0.7; }
+    }
+    if (w.down > 0.01) { R.body.rotation.x = L(R.body.rotation.x, -1.45, w.down); R.body.position.y = L(R.body.position.y, 0.26, w.down); aL.rotation.z = L(aL.rotation.z, 1.3, w.down); aR.rotation.z = L(aR.rotation.z, -1.3, w.down); }
+  }
+  // keyframes: [[t, { ay, ap, az, wr, tw, ln, cr, la, spin }], ...]; smoothstep between keys, missing values carry over
+  // smooth curves through the keys (Catmull-Rom style tangents), so a swing keeps its speed through a key instead of stopping there
+  const resolved = new WeakMap();
+  function resolve(keys) {
+    let r = resolved.get(keys); if (r) return r;
+    const cur = {}; r = keys.map(([t, v]) => { Object.assign(cur, v); return [t, { ...cur }]; });
+    for (const [, v] of r) for (const k in cur) if (v[k] === undefined) v[k] = r.find(q => q[1][k] !== undefined)[1][k];
+    resolved.set(keys, r); return r;
+  }
+  function samplePose(keys, t, out) {
+    const r = resolve(keys), n = r.length;
+    if (t <= r[0][0]) { Object.assign(out, r[0][1]); return out; }
+    if (t >= r[n - 1][0]) { Object.assign(out, r[n - 1][1]); return out; }
+    let i = 0; while (i < n - 2 && t >= r[i + 1][0]) i++;
+    const [t0, a] = r[i], [t1, b] = r[i + 1], h = t1 - t0, u = (t - t0) / h, u2 = u * u, u3 = u2 * u;
+    const pa = r[i - 1], pb = r[i + 2];
+    for (const k in b) {
+      const ma = pa ? (b[k] - pa[1][k]) / (t1 - pa[0]) * h : 0, mb = pb ? (pb[1][k] - a[k]) / (pb[0] - t0) * h : 0;
+      out[k] = (2 * u3 - 3 * u2 + 1) * a[k] + (u3 - 2 * u2 + u) * ma + (-2 * u3 + 3 * u2) * b[k] + (u3 - u2) * mb;
+    }
+    return out;
   }
 
-  return { P, FEEL, GRAV, JUMPV, step, place, build, animate, onEventForRig, rig, heightAboveGround, drain };
+  return { P, FEEL, GRAV, JUMPV, step, place, build, animate, onEventForRig, rig, heightAboveGround, drain, startAct, startDodge, hurt, knockDown, angTo };
 })();

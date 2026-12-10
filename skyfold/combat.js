@@ -132,6 +132,7 @@ window.COMBAT = (() => {
   }
   const faceTo = (m, x, z, rate, dt) => { const d = wrap(Math.atan2(x - m.x, z - m.z) - m.yaw); m.yaw += Math.max(-rate * dt, Math.min(rate * dt, d)); return Math.abs(d); };
   function mobStep(m, dt) {
+    m.px = m.x; m.py = m.y; m.pz = m.z;   // previous step, for smooth rendering between steps
     if (!m.alive) { m.t -= dt; if (m.t <= 0) { resetMob(m, m.home.x, m.home.z); emit('mobSpawn', { m }); } return; }
     m.poise = Math.max(0, (m.poise || 0) - 12 * dt); m.t -= dt; m.cd -= dt; m.flash = Math.max(0, m.flash - dt * 5); m.dmgT -= dt;
     const dx = P.pos.x - m.x, dz = P.pos.z - m.z, dist = Math.hypot(dx, dz), dy = P.pos.y - m.y, homeD = Math.hypot(m.x - m.home.x, m.z - m.home.z);
@@ -306,21 +307,24 @@ window.COMBAT = (() => {
 
   // ---------- render: monster animation (squash, hop, ears, flash, telegraph) ----------
   const tmpC = new THREE.Color(), RED = new THREE.Color(0xff5a4f), WHITE = new THREE.Color(0xffffff);
-  function animate(dt, t) {
+  function animate(dt, t, alpha = 1) {
     for (const m of mobs) {
       if (!m.alive) {
         if (m.root.visible) { const k = m.root.scale.x - dt * 7; if (k <= 0.05) m.root.visible = false; else { m.root.scale.setScalar(k); m.root.position.y += dt * 1.5; } }
         continue;
       }
-      m.root.position.set(m.x, m.y, m.z); m.root.rotation.y = m.yaw;
+      const a = m.px === undefined || Math.hypot(m.x - m.px, m.z - m.pz) > 3 ? 1 : alpha;
+      m.root.position.set(m.px + (m.x - m.px) * a, m.py + (m.y - m.py) * a, m.pz + (m.z - m.pz) * a);
+      m.ry = m.ry === undefined ? m.yaw : m.ry + wrap(m.yaw - m.ry) * (1 - Math.exp(-dt * 18)); m.root.rotation.y = m.ry;   // eased render yaw
+      if (m === S.lock) lockV.set(m.root.position.x, m.root.position.y + 0.6, m.root.position.z);
       const moving = m.st === 'wander' || m.st === 'chase' || m.st === 'return', hop = moving ? Math.abs(Math.sin(m.hop)) : 0;
       let target = 1 + (moving ? (hop > 0.85 ? 0.08 : -0.06 * (1 - hop)) : Math.sin(t * 2.5 + m.id) * 0.03);
       if (m.st === 'wind') target = 0.72 + Math.sin(t * 40) * 0.03;
       if (m.st === 'lunge') target = 1.18; if (m.st === 'daze') target = 0.92;
       m.sqv += ((target - m.squash) * 240 - m.sqv * 14) * dt; m.squash += m.sqv * dt;
       const s = Math.max(0.55, Math.min(1.4, m.squash)); m.sq.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
-      m.body.position.y = moving ? hop * 0.28 : 0;
-      m.body.rotation.x = m.st === 'lunge' ? 0.5 : m.st === 'wind' ? -0.25 : m.st === 'stagger' ? -0.4 : 0;
+      m.hb = (m.hb || 0) + ((moving ? hop * 0.28 : 0) - (m.hb || 0)) * (1 - Math.exp(-dt * 25)); m.body.position.y = m.hb;
+      m.bx = (m.bx || 0) + ((m.st === 'lunge' ? 0.5 : m.st === 'wind' ? -0.25 : m.st === 'stagger' ? -0.4 : 0) - (m.bx || 0)) * (1 - Math.exp(-dt * 16)); m.body.rotation.x = m.bx;   // leans ease in and out
       m.body.rotation.z = m.st === 'daze' ? Math.sin(t * 9) * 0.15 : m.st === 'wind' ? Math.sin(t * 50) * 0.05 : 0;
       m.ears.forEach((e, i) => { e.rotation.z = (i ? 0.35 : -0.35) * (m.st === 'wind' ? 0.3 : 1) + Math.sin(t * 6 + i + m.hop) * 0.12 * (moving ? 2 : 0.6); e.rotation.x = m.st === 'lunge' ? -0.8 : moving ? -0.3 * hop : 0; });
       m.flower.rotation.y += dt * (m.st === 'daze' ? 9 : 0.6);
