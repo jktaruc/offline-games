@@ -334,11 +334,18 @@ body.touch #qtrack { top: calc(96px + var(--st)); max-width: 210px; }
 #fullmap h2 { margin: 0; }
 #fullmap .bx { position: absolute; top: 10px; right: 10px; }
 #fullmap .mwrap { width: 100%; height: min(58vh, 560px); display: flex; align-items: center; justify-content: center; }
-#fullmap canvas { border-radius: 14px; }
+#fullmap canvas { border-radius: 14px; box-shadow: inset 0 0 0 1px #2ec4b640; }
 #fullmap .mtravel { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-#fullmap .mtravel button { min-height: 44px; padding: 0 16px; font-weight: 800; }
+#fullmap .mtravel button { min-height: 44px; padding: 0 16px; font-weight: 800; flex: 1 1 200px; max-width: 320px; margin: 0; }
 #fullmap .mtravel button:not(.primary) { background: var(--m-pri); color: var(--m-bg); border: 0; border-radius: 14px; }
 #fullmap .mkey { margin: 0; font: 700 13px var(--round); color: var(--m-mut); text-align: center; }
 #fullmap .mkey i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin: 0 4px 0 12px; vertical-align: -1px; border: 2px solid #0b1f24; }
 .k-me { background: #fff; } .k-way { background: #8fe6ff; transform: rotate(45deg); border-radius: 2px !important; } .k-wind { background: #2ec4b6; } .k-shop { background: #ffd166; } .k-q { background: #ffc94d; }
-@media (max-height: 500px) { #fullmap .mwrap { height: 52vh; } #fullmap h2 { font-size: 18px; } }
+@media (max-height: 500px) {
+  #fullmap .panel { display: grid; grid-template-columns: 1fr minmax(160px, 30%); grid-template-rows: auto auto 1fr; column-gap: 14px; row-gap: 8px; align-items: start; }
+  #fullmap h2 { grid-column: 2; grid-row: 1; font-size: 18px; padding-right: 44px; }
+  #fullmap .mwrap { grid-column: 1; grid-row: 1 / span 3; height: calc(100vh - 60px - var(--st, 0px) - var(--sb, 0px)); }
+  #fullmap .mtravel { grid-column: 2; grid-row: 2; flex-direction: column; align-items: stretch; }
+  #fullmap .mkey { grid-column: 2; grid-row: 3; text-align: left; line-height: 1.9; font-size: 12px; }
+  #fullmap .mkey i { margin-left: 0; }
+}

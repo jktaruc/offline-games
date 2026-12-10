@@ -4,7 +4,7 @@
 window.MAP = (() => {
   const W = WORLD, P = PLAYER.P, CAM = CAMERA;
   const M = { open: false, travelFrom: null, base: null, hooks: null, stones: [], t: 0, mini: null, ctx: null };
-  const X0 = -100, Z0 = -80, SX = 260, SZ = 150, RES = 2;   // base image: world x right, z down, RES px per metre
+  const X0 = -100, Z0 = -80, SX = 260, SZ = 150, RES = 4, SEA = '#d3ecee';   // base image: world x right, z down, RES px per metre
   const MINI_R = 55;   // metres from the centre to the minimap's edge
   const PLACES = () => [
     { name: 'Hearthrock', x: W.TOWN.cx, z: W.TOWN.cz + 21 },
@@ -17,23 +17,29 @@ window.MAP = (() => {
 
   // ---------- the base image, drawn once from the terrain ----------
   function buildBase() {
-    const c = document.createElement('canvas'); c.width = SX * RES; c.height = SZ * RES;
+    const t0 = performance.now(), c = document.createElement('canvas'); c.width = SX * RES; c.height = SZ * RES;
     const x = c.getContext('2d'), img = x.createImageData(c.width, c.height), d = img.data, NONE = W.NONE + 1;
-    const T = W.TOWN, plazaR = 10;
+    const T = W.TOWN, plazaR = 10, sst = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
     for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) {
-      const wx = X0 + i / RES, wz = Z0 + j / RES, h = W.hAt(wx, wz), k = (j * c.width + i) * 4;
-      if (h <= NONE) { d[k + 3] = 0; continue; }
-      const sl = h - W.hAt(wx + 0.7, wz + 0.7), steep = Math.abs(sl) > 0.9;
-      let r = 118, g = 190, b = 98;   // grass
-      if (steep) { r = 196; g = 150; b = 104; }   // cliffs
-      if (Math.hypot(wx - T.cx, wz - T.cz) < plazaR) { r = 232; g = 214; b = 170; }   // the plaza
-      const lit = Math.max(-40, Math.min(40, sl * 22)) + Math.min(30, Math.max(0, h) * 1.2);
-      d[k] = Math.min(255, r + lit); d[k + 1] = Math.min(255, g + lit); d[k + 2] = Math.min(255, b + lit * 0.7); d[k + 3] = 255;
+      const wx = X0 + (i + 0.5) / RES, wz = Z0 + (j + 0.5) / RES, k = (j * c.width + i) * 4;
+      const F = W.islandF(wx, wz), inM = (1 - F.f) * F.I.r;   // metres inside the rim: a smooth, anti-aliased coastline
+      if (inM <= -0.5 / RES) { d[k + 3] = 0; continue; }
+      let h = W.hAt(wx, wz); if (h <= NONE) h = 0;
+      let h2 = W.hAt(wx + 0.8, wz + 0.8); if (h2 <= NONE) h2 = h;
+      const sl = h - h2, steep = sst((Math.abs(sl) - 0.5) / 0.8);
+      // soft mint grass, coral-tan cliffs, warm sand in the plaza; lit from the top-left, higher ground a touch lighter
+      let r = 132 + (226 - 132) * steep, g = 200 + (178 - 200) * steep, b = 152 + (150 - 152) * steep;
+      const pz = sst((plazaR - Math.hypot(wx - T.cx, wz - T.cz)) / 1.5); r += (244 - r) * pz; g += (228 - g) * pz; b += (192 - b) * pz;
+      const lit = Math.max(-26, Math.min(26, sl * 16)) + Math.min(22, Math.max(0, h) * 0.9);
+      const rim = 1 - 0.22 * (1 - sst(inM / 1.6));   // a darker lip along the coast
+      d[k] = Math.min(255, (r + lit) * rim); d[k + 1] = Math.min(255, (g + lit) * rim); d[k + 2] = Math.min(255, (b + lit * 0.8) * rim);
+      d[k + 3] = Math.round(255 * Math.min(1, inM * RES + 0.5));
     }
     x.putImageData(img, 0, 0);
     // the tower, the bridge to Hearthrock
-    x.fillStyle = '#6a6f80'; x.beginPath(); x.arc((W.TOWER.x - X0) * RES, (W.TOWER.z - Z0) * RES, W.TOWER.r1 * RES, 0, 7); x.fill();
-    const br = TOWN.bridge; if (br) { x.strokeStyle = '#8a5a3c'; x.lineWidth = 2 * RES; x.beginPath(); x.moveTo((br.A.x - X0) * RES, (br.A.z - Z0) * RES); x.lineTo((br.B.x - X0) * RES, (br.B.z - Z0) * RES); x.stroke(); }
+    x.fillStyle = '#7c8296'; x.strokeStyle = '#0b1f2455'; x.lineWidth = RES * 0.5; x.beginPath(); x.arc((W.TOWER.x - X0) * RES, (W.TOWER.z - Z0) * RES, W.TOWER.r1 * RES, 0, 7); x.fill(); x.stroke();
+    const br = TOWN.bridge; if (br) { x.lineCap = 'round'; x.strokeStyle = '#a5714f'; x.lineWidth = 1.6 * RES; x.beginPath(); x.moveTo((br.A.x - X0) * RES, (br.A.z - Z0) * RES); x.lineTo((br.B.x - X0) * RES, (br.B.z - Z0) * RES); x.stroke(); }
+    M.buildMs = Math.round(performance.now() - t0);
     return c;
   }
 
@@ -65,9 +71,9 @@ window.MAP = (() => {
   function drawMini() {
     const cv = M.mini, x = M.ctx, w = cv.width, R = w / 2, sc = R / MINI_R, c = CAM.yaw;
     x.clearRect(0, 0, w, w); x.save(); x.beginPath(); x.arc(R, R, R - 1, 0, 7); x.clip();
-    x.fillStyle = '#b9cdf0'; x.fillRect(0, 0, w, w);   // the cloud sea
+    x.fillStyle = SEA; x.fillRect(0, 0, w, w);   // the cloud sea
     x.translate(R, R); x.rotate(c + Math.PI); x.scale(sc / RES, sc / RES);
-    x.imageSmoothingEnabled = true; x.drawImage(M.base, -(P.pos.x - X0) * RES, -(P.pos.z - Z0) * RES);
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(M.base, -(P.pos.x - X0) * RES, -(P.pos.z - Z0) * RES);
     x.restore();
     // world (dx, dz) to minimap pixels
     const fx = Math.sin(c), fz = Math.cos(c), to = (wx, wz) => { const dx = wx - P.pos.x, dz = wz - P.pos.z; return [R + (-fz * dx + fx * dz) * sc, R - (fx * dx + fz * dz) * sc]; };
@@ -94,10 +100,11 @@ window.MAP = (() => {
     const box = cv.parentElement.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
     const sc = Math.min(box.width / SX, box.height / SZ), w = SX * sc, h = SZ * sc;
     cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = w * dpr; cv.height = h * dpr;
-    const x = cv.getContext('2d'); x.scale(dpr, dpr); x.fillStyle = '#b9cdf0'; x.fillRect(0, 0, w, h); x.drawImage(M.base, 0, 0, w, h);
-    const to = (wx, wz) => [(wx - X0) * sc, (wz - Z0) * sc], s = Math.max(1, Math.min(1.6, w / 700));
-    x.font = `800 ${Math.round(12 * s)}px system-ui, sans-serif`; x.textAlign = 'center'; x.fillStyle = '#0b1f24cc';
-    for (const p of PLACES()) { const [px, py] = to(p.x, p.z); x.fillText(p.name, px, py); }
+    const x = cv.getContext('2d'); x.scale(dpr, dpr); x.fillStyle = SEA; x.fillRect(0, 0, w, h); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    x.save(); x.shadowColor = '#0b1f2440'; x.shadowBlur = 10; x.shadowOffsetY = 5; x.drawImage(M.base, 0, 0, w, h); x.restore();   // islands float over the sea
+    const to = (wx, wz) => [(wx - X0) * sc, (wz - Z0) * sc], s = Math.max(0.8, Math.min(1.6, w / 700));
+    x.font = `800 ${Math.round(13 * s)}px system-ui, sans-serif`; x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = 3.5; x.strokeStyle = '#effafae6'; x.fillStyle = '#0b1f24';
+    for (const p of PLACES()) { let [px, py] = to(p.x, p.z); const hw = x.measureText(p.name).width / 2 + 4; px = Math.max(hw, Math.min(w - hw, px)); py = Math.max(16 * s, Math.min(h - 6, py)); x.strokeText(p.name, px, py); x.fillText(p.name, px, py); }
     for (const m of marks()) { const [px, py] = to(m.x, m.z); icon(x, m, px, py, s); }
     const [px, py] = to(P.pos.x, P.pos.z); arrow(x, px, py, Math.PI - P.yaw, s * 1.2);
   }
@@ -167,7 +174,10 @@ window.MAP = (() => {
   function animate(dt, t) {
     for (const s of M.stones) if (s.gem) { s.gem.rotation.y = t * 1.4; s.gem.position.y = 2.15 + Math.sin(t * 2) * 0.08; s.ring.rotation.z = t * 0.8; }
     if (!M.mini || M.open) return;
-    if ((M.t -= dt) > 0) return; M.t = 1 / 15;   // 15 redraws a second is plenty
+    if ((M.t -= dt) > 0) return; M.t = 1 / 20;
+    // redraw only when you moved, the camera turned, or once a second (monsters and quests move)
+    const key = `${(P.pos.x * 4) | 0},${(P.pos.z * 4) | 0},${(CAM.yaw * 60) | 0},${(P.yaw * 30) | 0}`; M.slow = (M.slow || 0) + 1 / 20;
+    if (key === M.key && M.slow < 1) return; M.key = key; M.slow = 0;
     if (document.getElementById('hud').hidden) return;
     const px = Math.round(M.mini.clientWidth * Math.min(2, devicePixelRatio || 1)); if (!px) return;
     if (M.mini.width !== px) M.mini.width = M.mini.height = px;
