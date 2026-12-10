@@ -368,7 +368,8 @@
       acc += dt; let n = 0;
       while (acc >= STEP && n++ < 8) { step(STEP); acc -= STEP; }
       if (n >= 8) acc = 0;
-    } else if (!started) { titleT += dt; CAM.yaw = W.SPAWN.yaw + Math.PI * 0.85 + Math.sin(titleT * 0.15) * 0.4; CAM.pitch = 0.12; }
+    } else if (!started) { W.tick(dt); titleT += dt; CAM.yaw = W.SPAWN.yaw + Math.PI * 0.85 + Math.sin(titleT * 0.15) * 0.4; CAM.pitch = 0.12; }
+    if (started && paused) W.tick(dt);   // the world keeps breathing under the pause menu
     render(dt, started && !paused ? acc / STEP : 1);
     requestAnimationFrame(frame);
   }
