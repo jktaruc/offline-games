@@ -478,9 +478,10 @@ window.JOBS = (() => {
   const TW = W.TOWER, SHR = { x: TW.x - 8.5, z: TW.z - 3, y: 0 }, BELL = { x: TW.x - (TW.r2 + 0.5), z: TW.z, y: 0 };
   const TR = { st: 'off', wave: 0, t: 0, out: 0, mobs: [], onShrine: false, banner: null, sub: '' };
   // each wave: monster level and list (John 2026-12-10: the old base-level waves were too weak; now a real fight for a level-10 Novice)
-  const WAVES = [{ lv: 5, list: ['mossbun', 'mossbun', 'mossbun', 'scampit'] },
-    { lv: 6, list: ['puffcap', 'puffcap', 'spitbud', 'scampit', 'mossbun'] },
-    { lv: 7, list: ['pebblit', 'gustwing', 'mossbun', 'mossbun', 'puffcap'] }];
+  // John 2026-12-11 "difficulty a bit lower": each wave one level lower, the last wave one monster smaller
+  const WAVES = [{ lv: 4, list: ['mossbun', 'mossbun', 'mossbun', 'scampit'] },
+    { lv: 5, list: ['puffcap', 'puffcap', 'spitbud', 'scampit', 'mossbun'] },
+    { lv: 6, list: ['pebblit', 'gustwing', 'mossbun', 'puffcap'] }];
   const eligible = () => !hasJob() && S.lv >= 10 && S.jlv >= 10;
   const sh = {};
   function buildShrine() {

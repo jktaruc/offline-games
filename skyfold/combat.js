@@ -28,7 +28,7 @@ window.COMBAT = (() => {
   };
   const COMBO = ['slash1', 'slash2', 'slash3'], BAR = ['gale', 'whirl', 'skyfall'];
   // basic attack pace (John: one attack per 2 s to start, faster with Swift, job and gear, never quicker than 0.6 s); hits land harder to match
-  const ATK_BASE = 2, ATK_MIN = 0.6, MOB_ATK = 0.7;   // monsters hit 15 % softer: they get interrupted less often now
+  const ATK_BASE = 2, ATK_MIN = 0.6, MOB_ATK = 0.6, MOB_HP = 0.88, POTION_DROP = 1.3;   // John 2026-12-11 "difficulty a bit lower": monsters hit ~14 % softer, have 12 % less HP, drop potions 30 % more often
   const atkInterval = speed => Math.max(ATK_MIN, ATK_BASE / Math.max(0.1, speed));
   for (const k in SKILLS) SKILLS[k].id = k;
   SKILLS.slash1.type = SKILLS.slash2.type = SKILLS.slash3.type = 'slash'; SKILLS.gale.type = SKILLS.whirl.type = 'wind'; SKILLS.skyfall.type = 'impact';   // damage types: monsters resist or are weak to them (T.res)
@@ -38,7 +38,7 @@ window.COMBAT = (() => {
   // ---------- levelling pace: tune here (John, 2026-12-10: slower; quick early levels, a long grind after the job change) ----------
   // EXP needed for the next level = (20 + 8 * L^1.5) * mult, times (1 + late * (L - 9)) from level 10 on. Kills give their EXP times killExp / killJexp.
   // Target: base 10 in ~90-120 min, job 10 a bit longer than base 10, later levels much slower.
-  const PACE = { mult: 3, late: 0.15, jobMult: 3, jobLate: 0.25, killExp: 0.75, killJexp: 0.75 };
+  const PACE = { mult: 3, late: 0.15, jobMult: 3, jobLate: 0.25, killExp: 0.85, killJexp: 0.85 };
   const curve = (L, m, late) => Math.round((20 + 8 * L ** 1.5) * m * (L >= 10 ? 1 + late * (L - 9) : 1));
   const needB = L => curve(L, PACE.mult, PACE.late), needJ = J => curve(J, PACE.jobMult, PACE.jobLate);
   const killExp = T => Math.max(1, Math.round(T.exp * PACE.killExp)), killJexp = T => Math.max(1, Math.round(T.jexp * PACE.killJexp));
@@ -198,12 +198,12 @@ window.COMBAT = (() => {
   function levelled(T, L) {
     const key = T.id + '@' + L; if (LVT[key]) return LVT[key];
     const d = L - T.lv, g = (k, v) => v * GROW[k] ** d, T2 = Object.create(T), pre = (LVNAME.find(([n]) => d >= n) || [0, ''])[1];
-    const drops = (T.drops || []).map(([id, c]) => [id, LOOT.ITEMS[id] && LOOT.ITEMS[id].kind === 'gear' ? c * (1 + GROW.gearDrop * d) : c]);
+    const drops = (T.drops || []).map(([id, c]) => [id, LOOT.ITEMS[id] && LOOT.ITEMS[id].kind === 'gear' ? c * (1 + GROW.gearDrop * d) : id === 'red' || id === 'blue' ? Math.min(1, c * POTION_DROP) : c]);
     // better gear by zone: a Fine piece from level 10, a Rare one from level 18 (picked per species, so each zone has its own)
     const pick = tier => { const ids = Object.keys(LOOT.ITEMS).filter(i => LOOT.ITEMS[i].kind === 'gear' && (LOOT.ITEMS[i].tier || 0) === tier && !LOOT.ITEMS[i].quest).sort(); let h = 0; for (const ch of T.id) h = (h * 31 + ch.charCodeAt(0)) | 0; return ids.length ? ids[Math.abs(h + L) % ids.length] : null; };
     if (L >= 10) { const f = pick(1); if (f) drops.push([f, 0.012]); }
     if (L >= 18) { const r = pick(2); if (r) drops.push([r, 0.005]); }
-    Object.assign(T2, { lv: L, base: T, name: pre + T.name, hp: Math.round(g('hp', T.hp)), atk: Math.round(g('atk', T.atk)), def: Math.round((T.def || 0) + GROW.def * d),
+    Object.assign(T2, { lv: L, base: T, name: pre + T.name, hp: Math.round(g('hp', T.hp) * MOB_HP), atk: Math.round(g('atk', T.atk)), def: Math.round((T.def || 0) + GROW.def * d),
       exp: Math.round(g('exp', T.exp)), jexp: Math.round(g('exp', T.jexp)), glints: T.glints.map(v => Math.round(g('glints', v))), drops, big: 1 + Math.min(0.35, d * 0.025) });
     return (LVT[key] = T2);
   }
