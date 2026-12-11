@@ -339,7 +339,12 @@ window.COMBAT = (() => {
     if (Math.abs(m.kx) + Math.abs(m.kz) > 0.05) { moveMob(m, m.kx * dt, m.kz * dt); const k = Math.exp(-dt * 7); m.kx *= k; m.kz *= k; }
     // keep apart from each other and from the player
     for (const o of mobs) if (o !== m && o.alive) { const ex = m.x - o.x, ez = m.z - o.z, e = Math.hypot(ex, ez), md = T.r + o.T.r + 0.05; if (e < md && e > 1e-3) moveMob(m, ex / e * (md - e) * 0.5, ez / e * (md - e) * 0.5); }
-    const pd = T.r + 0.4; if (dist < pd && dist > 1e-3 && Math.abs(dy) < 1.5 && m.st !== 'lunge') moveMob(m, -dx / dist * (pd - dist), -dz / dist * (pd - dist));
+    // monsters are solid (John): walking into one does not shove it; the player is pushed out and slides round it.
+    // Skill knockback moves monsters through m.kb, not through this.
+    const pd = T.r + 0.4; if (dist < pd && dist > 1e-3 && Math.abs(dy) < 1.5 && m.st !== 'lunge' && P.state !== 'climb' && P.state !== 'mantle') {
+      const k = pd - dist, nx = P.pos.x + dx / dist * k, nz = P.pos.z + dz / dist * k;
+      if (PHYS.free(nx, P.pos.y, nz)) { P.pos.x = nx; P.pos.z = nz; }
+    }
     const gy = W.groundAt(m.x, m.z, m.y + 0.9).y;
     if (m.air) { m.vy -= 22 * dt; m.y += m.vy * dt; if (m.y <= gy && m.vy < 0) { m.y = gy; m.air = false; m.vy = 0; } }
     else if (gy > W.NONE) m.y += (gy - m.y) * Math.min(1, dt * 20);
