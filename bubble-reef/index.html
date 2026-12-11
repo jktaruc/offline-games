@@ -5,12 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>Inko's Bubble Reef</title>
   <link rel="stylesheet" href="style.css" />
-<link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="icon-180.png" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Typing" />
-  <meta name="theme-color" content="#2bb3c0" />
 </head>
 <body>
   <!-- shared gradients for every inline drawing (not display:none, which would switch them off) -->
@@ -65,6 +59,7 @@
       <div id="t-hero"><div id="t-inko"></div><div id="t-pals"></div></div>
       <h1>Inko's <span>Bubble Reef</span></h1>
       <button id="play-btn" class="pill main">Play!</button>
+      <button id="speed-btn" class="pill small">⏱ Speed test</button>
       <div id="shelf" aria-label="Your stickers"></div>
       <button id="t-book" class="pill small" hidden>📖 Sticker book</button>
     </div>
@@ -139,6 +134,7 @@
       <div id="stars"></div>
       <p id="end-acc"><b id="acc-n">0</b> of <span id="acc-of">20 popped</span> on the first try!</p>
       <p id="score">Speed: <b id="lpm-n">0</b> letters a minute · Aim: <b id="aim-n">0</b>%<i id="newbest" hidden>New best!</i></p>
+      <p id="wpm" hidden><b id="wpm-n">0</b> words a minute<i id="wpm-best" hidden>New best!</i><small id="wpm-prev"></small></p>
       <div id="sticker-box"><div id="sticker"></div><p id="sticker-name"></p><p id="book-count">📖 <b id="book-n2">0</b> / 36</p></div>
       <p id="goal" hidden></p>
       <p id="break" hidden>🐙 Time for a wiggle break? Stretch your arms!</p>
@@ -151,12 +147,18 @@
     <div class="panel wide">
       <h2>For grown-ups</h2>
       <div id="p-sum"></div>
+      <h3>Speed test</h3>
+      <div id="p-speed"></div>
       <h3>Letters missed</h3>
       <div id="p-heat"></div>
       <h3>Last 10 lessons</h3>
       <table id="p-scores"></table>
       <h3>Monster friends</h3>
       <div id="p-pals"></div>
+      <h3>Voice</h3>
+      <div id="p-voice"><select id="p-vsel" aria-label="Voice"></select>
+        <button id="p-vrate" class="pill small">Speed: <b>normal</b></button>
+        <button id="p-vtest" class="pill small">▶ Test</button></div>
       <div class="p-btns">
         <button id="p-all" class="pill small">🔓 Open every reef: <b>off</b></button>
         <button id="p-reset" class="pill small">Erase all progress</button>
@@ -180,14 +182,5 @@
   <script src="foes.js"></script>
   <script src="words.js"></script>
   <script src="game.js"></script>
-<script>
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
-  const w = r.installing; if (!w || navigator.serviceWorker.controller) return;
-  w.addEventListener('statechange', () => { if (w.state !== 'activated') return;
-    const b = document.createElement('div'); b.textContent = '✓ Saved! This game now works without internet.';
-    b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004';
-    document.body.appendChild(b); setTimeout(() => b.remove(), 5000); });
-}).catch(() => {});
-</script>
 </body>
 </html>
