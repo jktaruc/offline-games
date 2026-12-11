@@ -38,7 +38,7 @@
   const mix = (hex, w) => { const n = parseInt(hex.slice(1), 16); return `rgb(${[16, 8, 0].map(s => Math.round(((n >> s) & 255) * (1 - w) + 255 * w)).join(',')})`; };
 
   // ---- save ----
-  const blank = () => ({ stage: 1, stats: {}, rounds: [], stars: {}, stickers: [], unlocked: 1, muted: false, voice: true, hands: true, lessons: {}, best: {}, pals: [], words: [], all: false });
+  const blank = () => ({ stage: 1, stats: {}, rounds: [], stars: {}, stickers: [], unlocked: 1, muted: false, voice: true, vname: '', vrate: 1, hands: true, lessons: {}, best: {}, pals: [], words: [], all: false });
   // slice 1-2 saves have no lessons: the i-th round with ≥ 50% on a stage becomes lesson i (up to 5) with that round's stars
   const migrate = rounds => Object.fromEntries([1, 2, 3].map(st => [st, rounds.filter(r => r && r.stage === st && r.acc >= .5).slice(0, LESSONS).map(r => r.stars || 1)]).filter(([, l]) => l.length));
   function load() {
@@ -76,8 +76,8 @@
       // iOS Safari can drop an utterance spoken right after cancel(): only cancel when something is still talking, and never cut off praise
       if ((synth.speaking || synth.pending) && performance.now() > prioUntil) synth.cancel();
       if (prio) prioUntil = performance.now() + 2500;
-      const u = new SpeechSynthesisUtterance(text); u.rate = .85; u.pitch = 1.25;
-      const v = synth.getVoices().find(v => /en[-_](US|GB|AU)/.test(v.lang) && /Samantha|Karen|Google|Female/i.test(v.name));
+      const u = new SpeechSynthesisUtterance(text); u.rate = .85 * ({ .7: .8, 1: 1, 1.3: 1.25 }[S.vrate] || 1); u.pitch = 1.25;
+      const vs = synth.getVoices(), v = (S.vname && vs.find(v => v.name === S.vname)) || vs.find(v => /en[-_](US|GB|AU)/.test(v.lang) && /Samantha|Karen|Google|Female/i.test(v.name));
       if (v) u.voice = v;
       u.onstart = () => SFX.duck(true); u.onend = u.onerror = () => SFX.duck(false);
       synth.speak(u);
@@ -781,8 +781,19 @@
       + `<p>${worst ? `Missed most: <b id="p-worst">${worst.toUpperCase()}</b> (${S.stats[worst].miss} times)` : 'No misses yet.'}</p>`;
     $('#p-scores').innerHTML = last.length ? last.slice().reverse().map(r => `<tr><td>${r.lesson ? 'Lesson ' + r.lesson : STAGES[r.stage]?.name || ''}</td><td>${'★'.repeat(r.stars || 1)}</td><td>${pct(r.acc)}%</td><td>${r.lpm ? `${r.lpm} LPM` + (r.stage >= 4 ? ` · ${(r.lpm / 5).toFixed(1)} WPM` : '') : ''}</td></tr>`).join('') : '';
     $('#p-pals').innerHTML = S.pals.length ? S.pals.map(id => `<span class="ppal" title="${FOES[id].name}">${foeArt(id, 'happy')}<b>${FOES[id].name}</b></span>`).join('') : '<span>No monster friends yet.</span>';
-    parentButtons();
+    parentButtons(); voiceList();
   }
+  const RATES = [[.7, 'slow'], [1, 'normal'], [1.3, 'fast']];
+  function voiceList() {
+    const sel = $('#p-vsel'), vs = synth ? synth.getVoices().filter(v => /^en/i.test(v.lang)) : [];
+    sel.innerHTML = '<option value="">Automatic</option>' + vs.map(v => `<option value="${v.name.replace(/"/g, '&quot;')}">${v.name} (${v.lang})</option>`).join('');
+    sel.value = vs.some(v => v.name === S.vname) ? S.vname : '';
+    $('#p-vrate b').textContent = (RATES.find(r => r[0] === S.vrate) || RATES[1])[1];
+  }
+  $('#p-vsel').onchange = e => { S.vname = e.target.value; save(); say('Hello! I am your reef voice.', true); };
+  $('#p-vrate').onclick = () => { const i = RATES.findIndex(r => r[0] === S.vrate); S.vrate = RATES[(i + 1) % 3][0]; save(); voiceList(); say('Pop the bubbles!', true); };
+  $('#p-vtest').onclick = () => say('Pop the bubbles with Inko!', true);
+  if (!QA && !SHOT && window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { if (!$('#parent').hidden) voiceList(); };
   function parentButtons() {
     $('#p-all b').textContent = S.all ? 'on' : 'off'; $('#p-all').classList.toggle('on', !!S.all);
     $('#p-reset').textContent = resetArm ? 'Tap again to erase everything' : 'Erase all progress'; $('#p-reset').classList.toggle('armed', !!resetArm);

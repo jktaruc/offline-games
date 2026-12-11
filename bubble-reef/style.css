@@ -480,3 +480,5 @@ body.shot *, body.shot *::before { transition: none !important; }
 /* home-row card on wide screens: beside Inko (where the bubbles will rise), never over her */
 @container scene (min-aspect-ratio: 5/4) { #homerow { left: 74%; top: max(64px, calc(46% - 70px)); translate: -50% 0; max-width: 50%; padding: 10px 16px 12px; } }   /* top edge kept under the top buttons */
 @container scene (min-aspect-ratio: 5/4) and (max-height: 300px) { #homerow { padding: 6px 12px 8px; } #homerow h2 { font-size: 22px; margin: 0; } #hr-text { display: none; } #homerow .go { margin: 4px 0 0; } }   /* phone landscape: just the keys to press */
+
+#p-voice { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } #p-vsel { flex: 1 1 200px; min-width: 0; font: inherit; font-size: 15px; padding: 8px; border-radius: 12px; border: 3px solid #3b2a4a; background: #fff; }
