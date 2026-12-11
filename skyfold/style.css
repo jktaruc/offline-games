@@ -357,3 +357,37 @@ body.touch #qtrack { top: calc(96px + var(--st)); max-width: 210px; }
 }
 .qrow .qlv { text-decoration: none; font-size: 11px; font-weight: 900; background: #e9dcc6; color: #6b5a40; border-radius: 8px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
 .qrow.lock { background: #f3ede2; opacity: .75; } .qrow.lock small { color: #8a7a60; }
+
+/* Reserve the right edge for the map and skill column, including quest transitions. */
+@media (orientation: landscape) {
+  body.touch #qtrack {
+    right: calc(184px + var(--sr));
+    top: calc(96px + var(--st));
+    max-width: min(210px, 32vw);
+    animation-name: none;
+  }
+  body.touch #expbar {
+    width: min(46vw, calc(100vw - 440px - 2 * var(--sr)));
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  body.touch #qtrack { font-size: 13px; }
+  /* The fourth skill and swap would otherwise extend up into the map. */
+  #ts4 { right: calc(84px + var(--sr)); bottom: calc(196px + var(--sb)); }
+  #tswap { right: calc(142px + var(--sr)); bottom: calc(200px + var(--sb)); }
+  body.touch #stat { width: clamp(130px, calc(100vw - 434px - var(--sl) - var(--sr)), 232px); }
+}
+@media (orientation: landscape) and (height > 460px) {
+  body.touch #tpause { right: calc(102px + var(--sr)); }
+  body.touch #tbag { right: calc(162px + var(--sr)); }
+  body.touch #tauto, body.touch #tsprint, body.touch #tsit { top: calc(14px + var(--st)); }
+  body.touch #tauto { right: calc(222px + var(--sr)); }
+  body.touch #tsprint { right: calc(284px + var(--sr)); }
+  body.touch #tsit { right: calc(346px + var(--sr)); }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  body.touch #minimap { width: 54px; height: 54px; top: calc(8px + var(--st)); }
+}
+@media (orientation: landscape) and (max-width: 680px) {
+  body.touch #qtrack { top: calc(144px + var(--st)); right: calc(222px + var(--sr)); }
+}
