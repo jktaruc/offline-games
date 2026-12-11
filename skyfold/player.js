@@ -557,7 +557,7 @@ window.PLAYER = (() => {
       g.computeVertexNormals(); return [g, null, S.hair];
     };
     const capParts = [[sph(0.285, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), M(0, 0.02, -0.025, -0.35), S.hair]];
-    for (const a of [0.85, 1.45, 2.05, 2.65]) for (const s of [-1, 1]) capParts.push(wrap(a * s, 1.0 - a * 0.08, 0.36 + a * 0.02, 0.22, 0.288, 0.05));
+    for (const a of [0.85, 1.45, 2.05, 2.65]) for (const s of [-1, 1]) capParts.push(wrap(a * s, 1.0 - a * 0.08, 0.17 + a * 0.01, 0.22, 0.288, 0.03));   // a short base cap: the chosen style (chars.js) adds the length, so styles don't sit on top of long base hair
     mesh(palGeo(capParts), mats.hair, head, 0, 0, 0, 1.05);
     const hbP = new V3(0, -0.04, -0.17), hb = [-hbP.x, -hbP.y, -hbP.z];
     const hairBack = mesh(palGeo([[sph(0.2, 12, 10), M(0, 0, 0, 0, 0, 0, 1.1, 1, 0.75), S.hair],
