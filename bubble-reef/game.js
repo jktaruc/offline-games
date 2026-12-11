@@ -38,7 +38,7 @@
   const mix = (hex, w) => { const n = parseInt(hex.slice(1), 16); return `rgb(${[16, 8, 0].map(s => Math.round(((n >> s) & 255) * (1 - w) + 255 * w)).join(',')})`; };
 
   // ---- save ----
-  const blank = () => ({ stage: 1, stats: {}, rounds: [], stars: {}, stickers: [], unlocked: 1, muted: false, voice: true, vname: '', vrate: 1, hands: true, lessons: {}, best: {}, pals: [], words: [], all: false });
+  const blank = () => ({ stage: 1, stats: {}, rounds: [], stars: {}, stickers: [], unlocked: 1, muted: false, voice: true, vname: '', vrate: 1, hands: true, lessons: {}, best: {}, pals: [], words: [], all: false, speed: { best: 0, last: [] } });
   // slice 1-2 saves have no lessons: the i-th round with ≥ 50% on a stage becomes lesson i (up to 5) with that round's stars
   const migrate = rounds => Object.fromEntries([1, 2, 3].map(st => [st, rounds.filter(r => r && r.stage === st && r.acc >= .5).slice(0, LESSONS).map(r => r.stars || 1)]).filter(([, l]) => l.length));
   function load() {
@@ -321,15 +321,20 @@
     $('#play').classList.toggle('battle', on); $('#prog').hidden = on; $('#meter').hidden = !on;
     $$('#foe, #foe-card, .wave, .blast, .bit').forEach(e => e.remove()); $('#dim').classList.remove('on'); $('#play').classList.remove('splashy');
   }
-  function start(stage, n) {
-    stage = Math.min(+stage || S.stage || 1, S.unlocked);
-    n = lessonOpen(stage, +n) ? +n : frontier(stage);
+  // speed test: 10 short easy words from every word reef, scored in words a minute (5 letters = 1 word). No lesson, stars or unlocks change.
+  function makeTest() {
+    const all = [...WORDS.cvc.flat(), ...WORDS.sight.flat()].map(w => w[0]).filter(w => w.length >= 2 && w.length <= 4), out = draw(all, 10);
+    return { letters: out, pool: lettersOf(out), fresh: [], review: [], pics: Object.fromEntries(WORDS.cvc.flat()) };
+  }
+  const startTest = () => start(5, 1, true);
+  function start(stage, n, test) {
+    if (test) stage = 5; else { stage = Math.min(+stage || S.stage || 1, S.unlocked); n = lessonOpen(stage, +n) ? +n : frontier(stage); }
     SFX.tap();
     if (lastStage && stage !== lastStage) homeDone = false;   // every stage starts with the home-row moment
-    lastStage = S.stage = stage; save();
+    lastStage = stage; if (!test) { S.stage = stage; save(); }
     if (!visit.t0) visit.t0 = now();
-    const m = WORDY(stage) ? makeWords(stage, n) : makeLetters(stage, n);
-    R = { ...m, ...shape(m.letters), stage, lesson: n, active: 0, lastT: 0, i: 0, misses: 0, first: 0, wrong: 0, streak: 0, startT: 0, endT: 0, friendT: [], friendsShown: [], els: [], ready: false, done: false, hf: false, hj: false,
+    const m = test ? makeTest() : WORDY(stage) ? makeWords(stage, n) : makeLetters(stage, n);
+    R = { ...m, ...shape(m.letters), stage, lesson: n, test: !!test, active: 0, lastT: 0, i: 0, misses: 0, first: 0, wrong: 0, streak: 0, startT: 0, endT: 0, friendT: [], friendsShown: [], els: [], ready: false, done: false, hf: false, hj: false,
       friendOrder: Object.keys(FRIENDS).sort(() => Math.random() - .5) };
     screen('play'); setBattle(false);
     $('#friends').innerHTML = ''; $$('#stage .bub, .school').forEach(b => b.remove());
@@ -493,7 +498,22 @@
     return FRIENDS[id].name;
   }
 
+  function finishTest() {
+    const acc = R.first / R.total, stars = starsFor(acc), lpm = Math.round(R.total * 60 / Math.max(1, R.active / 1000)), wpm = +(lpm / 5).toFixed(1);
+    const sp = S.speed = { best: 0, last: [], ...S.speed }, prev = sp.best, newBest = wpm > prev;
+    const last = sp.last.slice(-1)[0];
+    sp.best = Math.max(prev, wpm); sp.last = [...sp.last, { wpm, acc: +acc.toFixed(3), t: Date.now() }].slice(-10);
+    const owned = new Set(S.stickers), next = STICKERS.find(s => !owned.has(s)) || STICKERS[Math.random() * STICKERS.length | 0], isNew = !owned.has(next);
+    S.stickers.push(next); save();
+    activity(false);
+    endNext = startTest;
+    R.result = { lpm, wpm, newBest, prevWpm: last ? last.wpm : 0, msg: '', label: 'Try again!', g: 0 };
+    lightFinger(-1);
+    say(`${wpm} words a minute!` + (newBest && prev ? ' New best!' : ''), true);
+    soon(() => { SFX.sting(); showEnd(acc, stars, next, isNew, false); }, 750);
+  }
   function finish() {
+    if (R.test) return finishTest();
     R.done = true; R.endT = now();
     const st = R.stage, n = R.lesson, g = gnum(st, n), acc = R.first / R.total, stars = starsFor(acc), secs = Math.max(1, (R.endT - R.startT) / 1000), passed = acc >= .5;
     const lpm = Math.round(R.total * 60 / Math.max(1, R.active / 1000)), was = done(st, n);   // speed never changes stars or unlocks
@@ -525,7 +545,9 @@
   function showEnd(acc, stars, sticker, isNew, nudge) {
     const res = R.result;
     $('#end').hidden = false;
-    $('#end-title').textContent = ['', 'You did it!', 'Great job!', 'Amazing!'][stars];
+    $('#end-title').textContent = R.test ? 'Speed test!' : ['', 'You did it!', 'Great job!', 'Amazing!'][stars];
+    $('#score').hidden = !!R.test; $('#wpm').hidden = !R.test;
+    if (R.test) { roll($('#wpm-n'), res.wpm); $('#wpm-best').hidden = !(res.newBest && res.prevWpm); $('#wpm-prev').textContent = res.prevWpm ? `Last time: ${res.prevWpm}  ·  Best: ${S.speed.best}` : 'Your first test! Try again to beat it.'; }
     $('#stars').innerHTML = [0, 1, 2].map(i => `<div class="star${i < stars ? ' lit' : ''}" style="animation-delay:${.25 + i * .3}s">${STAR}</div>`).join('');
     const wordy = R.letters[0].length > 1;   // word lessons count whole words typed with no miss
     roll($('#acc-n'), wordy ? R.perfect : R.first); $('#acc-of').textContent = wordy ? `${R.letters.length} ${STAGES[R.stage].sent ? 'sentences' : 'words'} right` : `${R.total} popped`;
@@ -771,6 +793,8 @@
     SFX.tap(); hush(); $('#parent').hidden = false; resetArm = 0;
     const last = S.rounds.filter(r => r && typeof r.acc === 'number').slice(-10), avg = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
     const sp = last.filter(r => r.lpm > 0), lpm = Math.round(avg(sp.map(r => r.lpm))), words = S.rounds.some(r => r && r.stage >= 4);
+    const sv = S.speed || { best: 0, last: [] };
+    $('#p-speed').innerHTML = sv.last.length ? `<span>Best <b id="p-sbest">${sv.best}</b> words a minute</span><span>Last <b>${sv.last.at(-1).wpm}</b></span><span>${sv.last.length} test${sv.last.length > 1 ? 's' : ''}</span>` : '<span>No speed test yet: tap ⏱ Speed test on the title screen.</span>';
     $('#p-sum').innerHTML = last.length ? `<span>Accuracy <b id="p-acc">${pct(avg(last.map(r => r.acc)))}%</b></span><span>Speed <b id="p-lpm">${lpm}</b> letters a minute</span>${words ? `<span><b id="p-wpm">${(lpm / 5).toFixed(1)}</b> words a minute</span>` : ''}<small>last ${last.length} lesson${last.length > 1 ? 's' : ''}</small>`
       : '<span>No lessons played yet.</span>';
     // keyboard heatmap: each key tinted by how often it was missed; the most-missed letter gets a ring
@@ -825,8 +849,8 @@
   $('#home-btn').onclick = () => { SFX.tap(); if (R && !R.done && R.i > 0) { $('#leave').hidden = false; say('Leave the reef?'); } else map(); };
   $('#keep').onclick = () => { SFX.tap(); $('#leave').hidden = true; if (R) sayLetter(R.letters[R.i]); };
   $('#leave-go').onclick = () => map();   // a battle left mid-way starts fresh next time (the meter is not saved)
-  $('#end-home').onclick = () => path(R ? R.stage : S.stage);
-  $('#play-btn').onclick = playBtn;
+  $('#end-home').onclick = () => R && R.test ? title() : path(R ? R.stage : S.stage);
+  $('#play-btn').onclick = playBtn; $('#speed-btn').onclick = startTest;
   $('#again').onclick = () => endNext ? endNext() : start(R ? R.stage : S.stage);
   $('#t-pals').addEventListener('click', e => {
     const b = e.target.closest('.tpal'); if (!b) return;
