@@ -89,9 +89,13 @@ body {
 	text-align: center;
 	z-index: 1;
 }
-		</style>
+		
+#status-info { position: absolute; left: 0; right: 0; bottom: 8%; text-align: center; font: 14px sans-serif; color: #bbb; padding: 0 16px; }
+#status-log { position: absolute; left: 4px; right: 4px; top: 4px; max-height: 45%; overflow: auto; margin: 0; padding: 6px; font: 11px monospace; color: #fff; background: rgba(150,20,20,0.9); white-space: pre-wrap; word-break: break-all; display: none; text-align: left; }
+</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
 
 	</head>
 	<body>
@@ -107,11 +111,46 @@ body {
 			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
 			<progress id="status-progress"></progress>
 			<div id="status-notice"></div>
+			<div id="status-info"></div>
+			<pre id="status-log"></pre>
 		</div>
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":2949840,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+(function () {
+	// Startup diagnostics: show phase, and any error, on screen so a screenshot shows the cause.
+	const info = document.getElementById('status-info');
+	const logEl = document.getElementById('status-log');
+	const t0 = Date.now();
+	const lines = [];
+	let phase = 'Starting…';
+	window.stillwaterLog = function (kind, text) {
+		lines.push(kind + ' ' + text);
+		if (lines.length > 40) { lines.shift(); }
+		if (kind === 'ERR') {
+			logEl.style.display = 'block';
+			logEl.textContent = lines.join('\n');
+		}
+	};
+	window.addEventListener('error', function (e) { window.stillwaterLog('ERR', (e.message || 'error') + ' ' + (e.filename || '') + ':' + (e.lineno || '')); });
+	window.addEventListener('unhandledrejection', function (e) { window.stillwaterLog('ERR', 'Promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+	window.stillwaterPhase = function (p) { phase = p; };
+	setInterval(function () {
+		if (!document.getElementById('status')) { return; }
+		const secs = Math.round((Date.now() - t0) / 1000);
+		info.textContent = phase + ' (' + secs + 's)' + (secs > 25 && phase.indexOf('Starting') === 0 ? ' · still starting, phones can take a minute' : '');
+		if (secs > 25 && logEl.style.display === 'none') {
+			logEl.style.display = 'block';
+			logEl.style.background = 'rgba(0,0,0,0.6)';
+			logEl.textContent = lines.join('\n') || '(no messages yet)';
+		} else if (logEl.style.display === 'block') {
+			logEl.textContent = lines.join('\n');
+		}
+	}, 1000);
+}());
+</script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":2950112,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -200,8 +239,11 @@ const engine = new Engine(GODOT_CONFIG);
 	} else {
 		setStatusMode('progress');
 		engine.startGame({
+			'onPrint': function () { window.stillwaterLog('LOG', Array.prototype.join.call(arguments, ' ')); },
+			'onPrintError': function () { window.stillwaterLog('ERR', Array.prototype.join.call(arguments, ' ')); },
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
+					window.stillwaterPhase(current >= total ? 'Starting game' : 'Downloading ' + Math.round(current * 100 / total) + '%');
 					statusProgress.value = current;
 					statusProgress.max = total;
 				} else {
@@ -210,6 +252,7 @@ const engine = new Engine(GODOT_CONFIG);
 				}
 			},
 		}).then(() => {
+			window.stillwaterPhase('Started');
 			setStatusMode('hidden');
 		}, displayFailureNotice);
 	}
@@ -217,4 +260,5 @@ const engine = new Engine(GODOT_CONFIG);
 		</script>
 	</body>
 </html>
+
 
