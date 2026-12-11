@@ -137,6 +137,12 @@ body.touch #blog:empty { display: none; }
 #ts1 { bottom: calc(110px + var(--sb)); } #ts2 { bottom: calc(170px + var(--sb)); } #ts3 { bottom: calc(230px + var(--sb)); } #ts4 { bottom: calc(290px + var(--sb)); }
 #tswap { right: calc(88px + var(--sr)); bottom: calc(299px + var(--sb)); width: 36px; min-width: 36px; height: 36px; border-radius: 18px; font-size: 16px; padding: 0; }
 #tpot1, #tpot2 { right: calc(31px + var(--sr)); width: 46px !important; min-width: 46px !important; height: 46px !important; } #tpot1 { bottom: calc(352px + var(--sb)); } #tpot2 { bottom: calc(404px + var(--sb)); }
+/* Between the phone and tall layouts, keep potions above lock-on, clear of pause and bag. */
+@media (max-height: 560px) {
+  #tpot1, #tpot2 { bottom: calc(212px + var(--sb)); }
+  #tpot1 { right: calc(111px + var(--sr)); }
+  #tpot2 { right: calc(163px + var(--sr)); }
+}
 .tb.pot img { width: 22px !important; height: 22px !important; margin: 6px auto 0 !important; }
 #tauto, #tsprint, #tsit { right: calc(14px + var(--sr)); width: 56px; min-width: 56px; height: 44px; border-radius: 12px; font-size: 12px; padding: 0; }
 #tauto { top: calc(70px + var(--st)); } #tsprint { top: calc(120px + var(--st)); } #tsit { top: calc(170px + var(--st)); }
