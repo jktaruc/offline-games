@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="look.css" />
   <link rel="stylesheet" href="menu.css" />
+  <link rel="stylesheet" href="ui/icons.css" />
+  <link rel="stylesheet" href="ui.css" />
 <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-180.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -20,14 +22,14 @@
 <body>
   <canvas id="c"></canvas>
   <div id="fade"></div>
-  <button id="mute" aria-label="Sound on or off" title="Sound (N)">&#128266;</button>
+  <button id="mute" aria-label="Sound on or off" title="Sound (N)"><i class="ic snd"></i></button>
 
-  <button id="fs" class="round" aria-label="Fullscreen" title="Fullscreen (O)" hidden>&#x26F6;</button>
+  <button id="fs" class="round" aria-label="Fullscreen" title="Fullscreen (O)" hidden><i class="ic fs"></i></button>
 
   <div id="touch" hidden>
     <div id="tstick"><i></i></div>
-    <button class="tb" id="tpause" data-act="pause" aria-label="Pause">&#10074;&#10074;</button>
-    <button class="tb" id="tbag" data-act="bag" aria-label="Bag">Bag</button>
+    <button class="tb" id="tpause" data-act="pause" aria-label="Pause"><i class="ic pause"></i></button>
+    <button class="tb" id="tbag" data-act="bag" aria-label="Bag"><i class="ic bag"></i></button>
     <div id="tbtns">
       <button class="tb big" id="tatk" data-act="attack">Attack</button>
       <button class="tb" id="tjump" data-act="jump">Jump</button>
@@ -36,7 +38,7 @@
       <button class="tb sk" id="ts2" data-act="s2"></button>
       <button class="tb sk" id="ts3" data-act="s3"></button>
       <button class="tb sk" id="ts4" data-act="s4" hidden></button>
-      <button class="tb" id="tswap" data-act="swap" aria-label="Swap skills" hidden>&#8644;</button>
+      <button class="tb" id="tswap" data-act="swap" aria-label="Swap skills" hidden><i class="ic swap"></i></button>
       <button class="tb" id="tlock" data-act="lock">Lock</button>
       <button class="tb" id="tauto" data-act="auto">Auto</button>
       <button class="tb" id="tsit" data-act="sit">Sit</button>

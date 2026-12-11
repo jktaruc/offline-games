@@ -399,14 +399,14 @@ window.QUESTS = (() => {
     const ml = main.filter(i => locked(i) && !QD[i].chapter);
     h += cur.length ? cur.map(i => row(i, 'on')).join('') : ml.length ? '' : '<p class="bnone">Talk to Old Wren by the rope bridge to begin.</p>';
     h += ml.map(i => row(i, 'lock')).join('');
-    const dn = main.filter(done); if (dn.length) h += `<p class="qdone">${dn.map(i => '✓ ' + esc(QD[i].title)).join('<br>')}</p>`;
+    const dn = main.filter(done); if (dn.length) h += `<p class="qdone">${dn.map(i => '<i class="ic check"></i> ' + esc(QD[i].title)).join('<br>')}</p>`;
     h += '<p class="bnote">Side quests</p>';
     const son = side.filter(on), sav = side.filter(i => avail(i) && QD[i].giver), sdn = side.filter(done);
     h += son.map(i => row(i, 'on')).join('') + sav.map(i => row(i, 'av')).join('');
     const slk = side.filter(locked).sort((a, b) => QD[a].lv - QD[b].lv);
     h += slk.map(i => row(i, 'lock')).join('');
     if (!son.length && !sav.length && !slk.length) h += '<p class="bnone">No side quests right now.</p>';
-    if (sdn.length) h += `<p class="qdone">${sdn.map(i => '✓ ' + esc(QD[i].title)).join('<br>')}</p>`;
+    if (sdn.length) h += `<p class="qdone">${sdn.map(i => '<i class="ic check"></i> ' + esc(QD[i].title)).join('<br>')}</p>`;
     const keys = Q.keys.map(k => `<span class="cs on">${esc(KEYS[k][0])}<small>${esc(KEYS[k][1])}</small></span>`);
     if (Q.lit) keys.push(`<span class="cs on">Waystone<small>${Q.lit} of 3 fragments home</small></span>`);
     if (keys.length) h += `<p class="bnote">Key items</p><p class="bcards">${keys.join('')}</p>`;

@@ -4,7 +4,7 @@
 window.MAP = (() => {
   const W = WORLD, P = PLAYER.P, CAM = CAMERA;
   const M = { open: false, travelFrom: null, base: null, hooks: null, stones: [], t: 0, mini: null, ctx: null };
-  const X0 = -100, Z0 = -80, SX = 260, SZ = 150, RES = 4, SEA = '#d3ecee';   // base image: world x right, z down, RES px per metre
+  const X0 = -100, Z0 = -80, SX = 260, SZ = 150, RES = 4, SEA = '#1b4a54';   // base image: world x right, z down, RES px per metre
   const MINI_R = 55;   // metres from the centre to the minimap's edge
   const PLACES = () => [
     { name: 'Hearthrock', x: W.TOWN.cx, z: W.TOWN.cz + 21 },
@@ -94,7 +94,7 @@ window.MAP = (() => {
   // ---------- the full map (north up) ----------
   function fullHTML() {
     const tr = M.travelFrom;
-    let h = `<button class="bx" data-do="close" aria-label="Close">✕</button><h2>${tr ? 'Windstone: where to?' : 'Map'}</h2><div class="mwrap"><canvas id="mapbig"></canvas></div>`;
+    let h = `<button class="bx" data-do="close" aria-label="Close"><i class="ic close"></i></button><h2>${tr ? 'Windstone: where to?' : 'Map'}</h2><div class="mwrap"><canvas id="mapbig"></canvas></div>`;
     if (tr) h += `<div class="mtravel">${M.stones.filter(s => s.id !== tr).map(s => `<button class="${s.id === 'home' ? 'primary' : ''}" data-go="${s.id}">${s.name}</button>`).join('')}</div>`;
     h += `<p class="mkey"><i class="k-me"></i>You <i class="k-way"></i>Waystone <i class="k-wind"></i>Windstone <i class="k-shop"></i>Shop <i class="k-q"></i>Quest</p>`;
     return h;
@@ -104,10 +104,16 @@ window.MAP = (() => {
     const box = cv.parentElement.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
     const sc = Math.min(box.width / SX, box.height / SZ), w = SX * sc, h = SZ * sc;
     cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = w * dpr; cv.height = h * dpr;
-    const x = cv.getContext('2d'); x.scale(dpr, dpr); x.fillStyle = SEA; x.fillRect(0, 0, w, h); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-    x.save(); x.shadowColor = '#0b1f2440'; x.shadowBlur = 10; x.shadowOffsetY = 5; x.drawImage(M.base, 0, 0, w, h); x.restore();   // islands float over the sea
+    const x = cv.getContext('2d'); x.scale(dpr, dpr); x.fillStyle = SEA; x.fillRect(0, 0, w, h);
+    { x.save(); x.strokeStyle = '#c9a35a22'; x.lineWidth = 1; const g = w / 13; for (let i = 1; i < 13; i++) { x.beginPath(); x.moveTo(i * g, 0); x.lineTo(i * g, h); x.stroke(); } for (let j = 1; j * g < h; j++) { x.beginPath(); x.moveTo(0, j * g); x.lineTo(w, j * g); x.stroke(); }
+      const vg = x.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, w * 0.62); vg.addColorStop(0, '#0000'); vg.addColorStop(1, '#0a1d2299'); x.fillStyle = vg; x.fillRect(0, 0, w, h);
+      const cx = w - 44, cy = h - 44; x.translate(cx, cy); x.strokeStyle = '#c9a35a'; x.fillStyle = '#c9a35a'; x.lineWidth = 1.5; x.beginPath(); x.arc(0, 0, 20, 0, 7); x.stroke();
+      x.beginPath(); x.moveTo(0, -30); x.lineTo(5, 0); x.lineTo(0, 30); x.lineTo(-5, 0); x.closePath(); x.fill(); x.fillStyle = '#ff6b6b'; x.beginPath(); x.moveTo(0, -30); x.lineTo(5, -6); x.lineTo(-5, -6); x.closePath(); x.fill();
+      x.fillStyle = '#c9a35a'; x.font = '700 12px Cinzel, serif'; x.textAlign = 'center'; x.fillText('N', 0, -35); x.restore(); }
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    x.save(); x.shadowColor = '#0a1d22aa'; x.shadowBlur = 14; x.shadowOffsetY = 5; x.drawImage(M.base, 0, 0, w, h); x.restore();   // islands float over the sea
     const to = (wx, wz) => [(wx - X0) * sc, (wz - Z0) * sc], s = Math.max(0.8, Math.min(1.6, w / 700));
-    x.font = `800 ${Math.round(13 * s)}px system-ui, sans-serif`; x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = 3.5; x.strokeStyle = '#effafae6'; x.fillStyle = '#0b1f24';
+    x.font = `700 ${Math.round(13 * s)}px Cinzel, Georgia, serif`; x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = 4; x.strokeStyle = '#0a1d22f0'; x.fillStyle = '#f6e7b8';
     for (const p of PLACES()) { let [px, py] = to(p.x, p.z); const hw = x.measureText(p.name).width / 2 + 4; px = Math.max(hw, Math.min(w - hw, px)); py = Math.max(16 * s, Math.min(h - 6, py)); x.strokeText(p.name, px, py); x.fillText(p.name, px, py); }
     for (const m of marks()) { const [px, py] = to(m.x, m.z); icon(x, m, px, py, s); }
     const [px, py] = to(P.pos.x, P.pos.z); arrow(x, px, py, Math.PI - P.yaw, s * 1.2);

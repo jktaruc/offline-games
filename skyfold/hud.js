@@ -114,7 +114,7 @@ window.HUD = (() => {
     const pcd = (LOOT.L.potCd || 0).toFixed(3);
     ['red', 'blue'].forEach((id, i) => { const n = LOOT.count(id); for (const el of [K.pots[i], K.tpots[i]]) { if (!el) continue; const nn = el.querySelector('.n'); if (nn.textContent !== String(n)) nn.textContent = n; el.classList.toggle('empty', !n); el.style.setProperty('--cd', pcd); }
       const kb = K.pots[i].querySelector('kbd'), want = device === 'pad' ? (i ? 'D→' : 'D←') : String(i + 5); if (kb.textContent !== want) kb.textContent = want; });
-    const bt = JOBS.buffText(), gl = `✦ ${LOOT.L.glints}${S.weak > 0 ? ' · Weakened' : ''}${S.sit ? ' · Resting' : ''}${bt ? ' · ' + bt : ''}`; if (gl !== K.gl) { K.gl = gl; glE.textContent = gl; glE.classList.toggle('weak', S.weak > 0); }
+    const bt = JOBS.buffText(), gl = `${LOOT.L.glints} Glints${S.weak > 0 ? ' · Weakened' : ''}${S.sit ? ' · Resting' : ''}${bt ? ' · ' + bt : ''}`; if (gl !== K.gl) { K.gl = gl; glE.textContent = gl; glE.classList.toggle('weak', S.weak > 0); }
     // lock-on reticle and monster health bars
     const L = S.lock;
     const lp = L && proj(L.x, L.y + 0.6, L.z, camera); ret.classList.toggle('on', !!lp);
@@ -148,7 +148,7 @@ window.HUD = (() => {
   const gic = g => `<span class="ic"><img src="${icon(g.id)}" alt="">${g.r ? `<u class="rf">+${g.r}</u>` : ''}</span>`;
   function bagDraw(C) {
     const LT = LOOT, L = LT.L, I = LT.ITEMS, S = C.S, b = S.b || LT.bonus();
-    let h = `<div class="bhead"><b>✦ ${L.glints} Glints</b>${window.TOWN ? `<button class="bwarp" data-do="warp" title="Warp to Hearthrock">⌂ Warp home · ${TOWN.WARP_COST} ✦</button>` : ''}<button class="bx" data-do="close" aria-label="Close">✕</button></div>
+    let h = `<div class="bhead"><b><i class="ic glint"></i> ${L.glints} Glints</b>${window.TOWN ? `<button class="bwarp" data-do="warp" title="Warp to Hearthrock"><i class="ic home"></i> Warp home · ${TOWN.WARP_COST} ✦</button>` : ''}<button class="bx" data-do="close" aria-label="Close">✕</button></div>
       <div class="btabs">${['bag', 'gear', 'stats', ...(window.QUESTS ? ['quests'] : [])].map(t => `<button data-tab="${t}" class="${B.tab === t ? 'on' : ''}">${{ bag: 'Bag', gear: 'Gear', stats: 'Stats', quests: 'Quests' }[t]}</button>`).join('')}</div><div class="bbody">`;
     if (B.tab === 'bag') {
       const ids = Object.keys(L.inv).sort((a, b) => 'use card mat'.indexOf(I[a].kind) - 'use card mat'.indexOf(I[b].kind));

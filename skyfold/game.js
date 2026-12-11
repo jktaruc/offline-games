@@ -344,7 +344,7 @@
     let got = false;
     for (const p of LOOT.stepPicks(dt, P.pos.x, P.pos.y, P.pos.z, !P.dead)) {
       const it = LOOT.ITEMS[p.id]; got = true;
-      if (p.id === 'glints') { LOOT.L.glints += p.n; BLOG.add('glints', `+${p.n} Glints`); HUD.num(P.pos.x, P.pos.y + 1.7, P.pos.z, `+${p.n} ✦`, 'gold'); AU.play('pickup', { coin: true }); }
+      if (p.id === 'glints') { LOOT.L.glints += p.n; BLOG.add('glints', `+${p.n} Glints`); HUD.num(P.pos.x, P.pos.y + 1.7, P.pos.z, `+${p.n} Glints`, 'gold'); AU.play('pickup', { coin: true }); }
       else { LOOT.add(p.id, p.n); BLOG.add(it.kind === 'card' || it.kind === 'gear' ? 'rare' : 'item', `Picked up ${it.name}${p.n > 1 ? ' x' + p.n : ''}`); HUD.num(P.pos.x, P.pos.y + 1.9, P.pos.z, `+ ${it.name}`, it.kind === 'card' || it.kind === 'gear' ? 'rare' : 'item'); AU.play('pickup'); }
     }
     if (got) saveOpts();
@@ -500,7 +500,7 @@
     for (const m of CB.mobs) { if (!m.alive || !m.aggro) continue; const d = Math.hypot(m.x - P.pos.x, m.z - P.pos.z); if (d < 26) fight = true; if (d < 45 && (m.T.boss || m.T.rank === 'boss')) boss = true; }
     return { started, paused, town: CB.S.off, boss, fight, glide: P.state === 'glide' };
   }
-  function setMute(m) { opts.mute = m; saveOpts(opts); AU.setMuted(m); $('#mute').innerHTML = m ? '&#128263;' : '&#128266;'; $('#o-mute').checked = m; }
+  function setMute(m) { opts.mute = m; saveOpts(opts); AU.setMuted(m); $('#mute').innerHTML = m ? '<i class="ic snd0"></i>' : '<i class="ic snd"></i>'; $('#o-mute').checked = m; }
   $('#mute').onclick = () => { AU.init(); setMute(!opts.mute); };
   function syncOpts() {
     $('#o-sens').value = opts.sens; $('#o-stick').value = opts.stick; $('#o-dist').value = opts.camDist;
