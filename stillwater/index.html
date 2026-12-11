@@ -100,6 +100,7 @@ body {
 </style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+<link rel="manifest" href="index.manifest.json">
 
 
 	</head>
@@ -130,6 +131,22 @@ body {
 		<script src="index.js"></script>
 		<script>
 (function () {
+	// Mirror this small save synchronously so a refresh need not wait for IDBFS.
+	window.stillwaterStorage = function (operation, value) {
+		try {
+			const scope = new URL('.', window.location.href).pathname;
+			const key = 'stillwater-progress:' + scope;
+			if (operation === 'read') return localStorage.getItem(key) || '';
+			if (operation === 'write') localStorage.setItem(key, value);
+			if (operation === 'available') {
+				localStorage.setItem(key + ':probe', '1');
+				localStorage.removeItem(key + ':probe');
+			}
+			return true;
+		} catch (error) {
+			return operation === 'read' ? '' : false;
+		}
+	};
 	// Startup diagnostics: show phase, and any error, on screen so a screenshot shows the cause.
 	const info = document.getElementById('status-info');
 	const logEl = document.getElementById('status-log');
@@ -163,7 +180,7 @@ body {
 }());
 </script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5162360,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5412300,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -251,7 +268,20 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
-		engine.startGame({
+		const worker = GODOT_CONFIG.serviceWorker && 'serviceWorker' in navigator && window.isSecureContext
+			? navigator.serviceWorker.register(GODOT_CONFIG.serviceWorker).then(() => navigator.serviceWorker.ready)
+			: Promise.resolve(null);
+		const offlineReady = worker.then(async (registration) => {
+			if (!registration) return;
+			registration.active?.postMessage('claim');
+			if (!navigator.serviceWorker.controller) {
+				await new Promise((resolve) => {
+					navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
+					setTimeout(resolve, 1200);
+				});
+			}
+		}).catch(() => window.stillwaterLog('WARN', 'Offline caching is unavailable in this browser context.'));
+		Promise.race([offlineReady, new Promise((resolve) => setTimeout(resolve, 1800))]).then(() => engine.startGame({
 			'onPrint': function () { window.stillwaterLog('LOG', Array.prototype.join.call(arguments, ' ')); },
 			'onPrintError': function () { window.stillwaterLog('ERR', Array.prototype.join.call(arguments, ' ')); },
 			'onProgress': function (current, total) {
@@ -264,8 +294,26 @@ const engine = new Engine(GODOT_CONFIG);
 					statusProgress.removeAttribute('max');
 				}
 			},
-		}).then(() => {
+		})).then(() => {
 			window.stillwaterPhase('Started');
+			offlineReady.then(async () => {
+				if (!navigator.serviceWorker?.controller || !('caches' in window)) return;
+				const documentUrl = new URL(GODOT_CONFIG.executable + '.html', location.href);
+				const cacheNames = await caches.keys();
+				for (const name of cacheNames) {
+					const cache = await caches.open(name);
+					const documentResponse = await cache.match(documentUrl);
+					if (!documentResponse) continue;
+					const canonical = new URL('.', documentUrl);
+					await cache.put(canonical, documentResponse);
+					const assets = Object.keys(GODOT_CONFIG.fileSizes || {});
+					await Promise.all(assets.map(async (file) => {
+						const url = new URL(file, documentUrl);
+						if (!(await cache.match(url))) await cache.add(url);
+					}));
+					break;
+				}
+			}).catch(() => window.stillwaterLog('WARN', 'The offline cache could not be completed.'));
 			setStatusMode('hidden');
 		}, displayFailureNotice);
 	}
