@@ -3,7 +3,7 @@ window.PLAYER = (() => {
   const W = WORLD, PH = PHYS, V3 = THREE.Vector3;
   const FEEL = {
     walk: 4.5, sprint: 7.5, tired: 3, accelT: 0.15, turn: 720, air: 0.4,
-    jumpH: 1.5, jumpT: 0.4, coyote: 0.1, buffer: 0.1, jumpCut: 0.5, maxFall: 45,
+    jumpH: 1.5, jumpT: 0.4, coyote: 0.1, grabDelay: 0.12, buffer: 0.1, jumpCut: 0.5, maxFall: 45,
     climbAngle: 55, climb: 1.8, climbSprint: 2.6, climbJump: 1.6, climbJumpT: 0.25, mantle: 1.2,
     glideMinH: 2.5, glide: 7, sink: 1.6, glideTurn: 170,
     stam: 100, stSprint: 15, stClimb: 10, stClimbSprint: 18, stClimbJump: 20, stGlide: 7, stRefill: 35, stDelay: 0.6, stLow: 25,
@@ -77,7 +77,7 @@ window.PLAYER = (() => {
     const vl = Math.hypot(P.vel.x, P.vel.z); if (vl < 0.5) return false;
     const dx = P.vel.x / vl, dz = P.vel.z / vl, x0 = P.pos.x, y0 = P.pos.y, z0 = P.pos.z;
     const g = W.groundAt(x0 + dx * 0.8, z0 + dz * 0.8, y0 + 0.2); if (g.y > W.NONE && g.y > y0 - 2.5) return false;
-    for (const down of [1.4, 1.8, 1.0]) for (const back of [0.35, 0.15, 0, -0.2, -0.45, -0.7]) {
+    for (const down of [1.4, 1.8, 1.0]) for (const back of [0.15, 0, -0.2, -0.45, -0.7, -0.95]) {
       const x = x0 + dx * back, z = z0 + dz * back, y = y0 - down, q = W.query(x, y + PH.SPH[1], z, PH.R + 0.5);
       if (q.wd > PH.R + 0.5 || q.wny >= W.WALK || q.wkind === 'noclimb' || q.wnx * dx + q.wnz * dz < 0.3) continue;
       const n = { wnx: q.wnx, wny: q.wny, wnz: q.wnz, wkind: q.wkind }, k = q.wd - PH.R - 0.03;
@@ -159,7 +159,7 @@ window.PLAYER = (() => {
           if (g.y > W.NONE && P.pos.y - g.y < 0.55 && g.ny >= W.WALK) { P.pos.y = g.y; PH.resolve(P.pos, P.vel); C.ground = true; C.gkind = g.kind; }
         }
         P.vel.y = 0;
-        if (!C.ground) { P.walkOff = !P.sprinting; if (P.walkOff && edgeGrab()) break; P.state = 'air'; P.coyote = FEEL.coyote; P.fallTop = P.pos.y; P.airT = 0; P.jumping = false; break; }
+        if (!C.ground) { P.walkOff = !P.sprinting; P.state = 'air'; P.coyote = FEEL.coyote; P.fallTop = P.pos.y; P.airT = 0; P.jumping = false; break; }
         P.groundKind = C.gkind; P.groundT += dt;
         // footsteps
         const ph0 = P.stepPhase; P.stepPhase += hs * dt / (P.sprinting ? 1.05 : 0.78);
@@ -180,7 +180,7 @@ window.PLAYER = (() => {
       case 'air': {
         P.airT += dt; P.coyote = Math.max(0, P.coyote - dt);
         // just walked off an edge (not a jump, not a sprint): catch the cliff face in the first moment of the fall
-        if (P.walkOff && !P.jumping && P.airT < 0.35 && P.vel.y <= 0 && edgeGrab()) { P.walkOff = false; break; }
+        if (P.walkOff && !P.jumping && P.buffer <= 0 && P.airT >= FEEL.grabDelay && P.airT < 0.45 && P.vel.y <= 0 && edgeGrab()) { P.walkOff = false; break; }
         if (P.coyote > 0 && P.buffer > 0) { doJump(); }
         else if (inp.jump && P.hag >= FEEL.glideMinH && canStamina() && P.airT > 0.05) {
           P.state = 'glide'; P.buffer = 0; P.glideT = 0; P.jumping = false; ev('glideOpen'); break;
