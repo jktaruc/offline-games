@@ -79,7 +79,23 @@ window.WORLD = (() => {
   cols.push({ t: 'cyl', x: TOWER.x, z: TOWER.z, r: 0.12, y0: TB + TOWER.h2 - 0.1, y1: TB + TOWER.h2 + 4.2, kind: 'wood', pole: true });
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  // dirt paths between the main places (reddit feedback 2026-12-11: everything reachable without climbing); the map draws them too
+  const PATHS = [
+    [[-37.8, -26.6], [-40, -8], [-20, 0], [0, -2], [26.5, -3]],   // bridge -> Old Tower shrine (north of Tablerock)
+    [[-37.8, -26.6], [-30, -42], [-5, -40], [10, -45], [20, -20], [26.5, -3]],   // bridge -> quarry -> tower
+    [[-40, -8], [-47, -3]], [[-40, -8], [-42, 12], [-40, 16]],   // Grumblethorn's hollow, Needle Spire's foot
+    [[-20, 0], [-5, 25], [-2, 40]], [[26.5, -3], [35, 18], [38, 25]], [[0, -2], [14, 8]],   // the south meadow, Cragback's rise, the old start
+  ];
+  function pathD(x, z) {
+    let d = 1e9;
+    for (const P of PATHS) for (let i = 0; i < P.length - 1; i++) {
+      const [ax, az] = P[i], [bx, bz] = P[i + 1], vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / l2));
+      d = Math.min(d, Math.hypot(x - ax - vx * t, z - az - vz * t));
+    }
+    return d;
+  }
   const clearOf = (x, z, pad) => {
+    if (pathD(x, z) < 2.4 + pad * 0.5) return false;   // nothing grows or sits on a path
     const near = (px, pz, r) => Math.hypot(x - px, z - pz) < r + pad;
     if (near(TOWER.x, TOWER.z, 7) || near(MESA.x, MESA.z, 18) || near(SPIRE.x, SPIRE.z, 13) || near(HILL.x, HILL.z, 12) || near(SPAWN.x, SPAWN.z, 6)) return false;
     if (Math.abs(z) < 4 && x > 8 && x < 120) return false;   // the walk/glide line from spawn to the islet stays open
@@ -172,7 +188,7 @@ window.WORLD = (() => {
 
   // ---------- rendering ----------
   const col3 = (h) => new THREE.Color(h);
-  const GRASS = [col3(0x6cb64e), col3(0xa8cf5c), col3(0x4c9450)], DRY = col3(0xc9c46e), SHADE = col3(0x3f7f4f), ROCK = col3(0xc9ae92), ROCK2 = col3(0x9a7f74), EARTH = col3(0x8b6a55), MOSS = col3(0x7fb85c);
+  const GRASS = [col3(0x6cb64e), col3(0xa8cf5c), col3(0x4c9450)], DRY = col3(0xc9c46e), PATHC = col3(0xc8a47a), SHADE = col3(0x3f7f4f), ROCK = col3(0xc9ae92), ROCK2 = col3(0x9a7f74), EARTH = col3(0x8b6a55), MOSS = col3(0x7fb85c);
   const vis = { wisps: [], wispM: null, grass: [], cam: new THREE.Vector3(0, 0, 0), flag: null, clouds: [], layers: [], roots: [], sea: null, t: 0 };
 
 
@@ -187,6 +203,7 @@ window.WORLD = (() => {
     tc2.copy(ROCK).lerp(ROCK2, band * 0.7);
     tc.lerp(tc2, 1 - sstep((ny - 0.72) / 0.14));
     if (f > 0.86) tc.lerp(MOSS, sstep((f - 0.86) / 0.06) * 0.35).lerp(EARTH, sstep((f - 0.91) / 0.09) * 0.85);   // a soft mossy lip, then earth at the edge
+    const pd = pathD(x, z); if (pd < 1.9 && ny > 0.8) tc.lerp(PATHC, (1 - sstep((pd - 0.8) / 1.1)) * 0.7);   // a worn dirt path
     const td = Math.hypot(x - TOWN.cx, z - TOWN.cz);   // Hearthrock's cobbled plaza: warm stone with a darker joint pattern
     if (td < 11) { const j = Math.abs(Math.sin(x * 2.1 + Math.sin(z * 1.7))) * Math.abs(Math.sin(z * 2.3 + Math.sin(x * 1.3))); tc2.setRGB(0.84, 0.76, 0.64).lerp(col3(0xa89580), j < 0.12 ? 0.8 : 0.1 + 0.1 * Math.sin(x * 0.7 + z)); tc.lerp(tc2, 1 - sstep((td - 9.5) / 1.5)); }
     return tc;
@@ -389,6 +406,7 @@ window.WORLD = (() => {
     for (let k = 0; k < 1200000 && (n < N || fn.some(c => c < FPER)); k++) {
       const x = -62 + rnd() * 210, z = -62 + rnd() * 124, s = sample(x, z, true);
       if (s.h <= NONE || s.ny < 0.9 || islandF(x, z).f > 0.88) continue;
+      if (pathD(x, z) < 1.1) continue;   // paths stay bare
       const clump = Math.sin(x * 0.13) * Math.cos(z * 0.11) + Math.sin(x * 0.05 - z * 0.07);
       if (n < N && (clump > -1.5 || rnd() < 0.6)) {
         e.set((rnd() - 0.5) * 0.3, rnd() * 3, (rnd() - 0.5) * 0.3); q.setFromEuler(e); const k2 = 0.7 + rnd() * 0.8; sc.set(k2, k2 * (0.8 + rnd() * 0.7), k2);
@@ -503,6 +521,6 @@ window.WORLD = (() => {
     const r = mesaR(0) + MESA.w + 2.5; return { x: MESA.x + r, z: MESA.z, dx: -1, dz: 0 };
   })();
 
-  return { CELL, NONE, WALK, CLOUD_Y, FALL_Y, ISLANDS, TOWN, TOWER, MESA, SPIRE, HILL, SPAWN, SUMMITS, mesaEdge, cols, trees, rocks,
+  return { PATHS, pathD, CELL, NONE, WALK, CLOUD_Y, FALL_Y, ISLANDS, TOWN, TOWER, MESA, SPIRE, HILL, SPAWN, SUMMITS, mesaEdge, cols, trees, rocks,
     hAt, sample, query, dist, groundAt, islandF, H, build, tick, push, lodGrass, toon, paint, softTex, outline, WINDT, vis };
 })();

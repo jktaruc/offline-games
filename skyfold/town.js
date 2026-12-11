@@ -60,8 +60,17 @@ window.TOWN = (() => {
     for (let i = 0; i <= n; i++) {
       const u = i / n, x = B.x + ux * len * u, z = B.z + uz * len * u, y = yB + (yA - yB) * u - Math.sin(u * Math.PI) * 0.45;
       pts.push({ x, y, z });
-      W.cols.push({ t: 'cyl', x, z, r: 1.2, y0: y - 0.35, y1: y, kind: 'wood', noClimb: true });
+      W.cols.push({ t: 'cyl', x, z, r: 1.2, y0: y - 0.35, y1: y, kind: 'wood', noClimb: true, bridge: true });
       const p = mesh(new THREE.BoxGeometry(2.3, 0.12, 0.62), i % 3 ? wood : wood2, g, x, y - 0.06, z); p.rotation.set(0, yaw, (Math.random() - 0.5) * 0.04);
+    }
+    // ramps at both ends: a few planks stepping down to the ground, each lip small enough to walk over (no jump, no hop)
+    for (const [E, ox, oz, yE] of [[pts[0], -ux, -uz, pts[0].y], [pts[n], ux, uz, pts[n].y]]) {
+      for (let k = 1; k <= 3; k++) {
+        const x = E.x + ox * 0.55 * k, z = E.z + oz * 0.55 * k, gh = gy(x, z);
+        const top = Math.max(gh + 0.02, yE + (gh + 0.02 - yE) * k / 3); if (top <= gh + 0.03) break;
+        W.cols.push({ t: 'cyl', x, z, r: 0.9, y0: gh - 0.5, y1: top, kind: 'wood', noClimb: true, bridge: true });
+        const p = mesh(new THREE.BoxGeometry(2.1, 0.1, 0.5), k % 2 ? wood2 : wood, g, x, top - 0.05, z); p.rotation.set(0, yaw, 0);
+      }
     }
     // posts every few planks on both sides, ropes through their tops (hand rail) and along the deck edge
     const side = [-uz, ux], rails = [[], []], lows = [[], []];
@@ -72,6 +81,11 @@ window.TOWN = (() => {
         mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.25, 6), wood2, g, x, q.y + 0.5, z);
         rails[k].push(new V3(x, q.y + 1.05, z)); lows[k].push(new V3(x, q.y + 0.1, z));
       });
+    }
+    // the rails are solid (John: you could walk through the ropes): thin posts every 0.4 m along both sides, deck to rail height
+    for (let i = 0; i < pts.length - 1; i++) for (const f of [0, 0.5]) {
+      const a = pts[i], b = pts[i + 1], x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f, z = a.z + (b.z - a.z) * f;
+      for (const s of [-1, 1]) W.cols.push({ t: 'cyl', x: x + side[0] * 1.15 * s, z: z + side[1] * 1.15 * s, r: 0.1, y0: y - 0.3, y1: y + 1.05, kind: 'wood', noClimb: true, noStand: true, rail: true });
     }
     for (const set of [...rails, ...lows]) {
       const curve = new THREE.CatmullRomCurve3(set.flatMap((p, i) => i ? [new V3((set[i - 1].x + p.x) / 2, (set[i - 1].y + p.y) / 2 - 0.12, (set[i - 1].z + p.z) / 2), p] : [p]));

@@ -36,6 +36,10 @@ window.MAP = (() => {
       d[k + 3] = Math.round(255 * Math.min(1, inM * RES + 0.5));
     }
     x.putImageData(img, 0, 0);
+    // faint dashed paths between the main places
+    x.save(); x.strokeStyle = '#a5714f99'; x.lineWidth = 1.1 * RES; x.lineCap = 'round'; x.setLineDash([2.2 * RES, 1.8 * RES]);
+    for (const P of W.PATHS || []) { x.beginPath(); P.forEach(([px, pz], i) => i ? x.lineTo((px - X0) * RES, (pz - Z0) * RES) : x.moveTo((px - X0) * RES, (pz - Z0) * RES)); x.stroke(); }
+    x.restore();
     // the tower, the bridge to Hearthrock
     x.fillStyle = '#7c8296'; x.strokeStyle = '#0b1f2455'; x.lineWidth = RES * 0.5; x.beginPath(); x.arc((W.TOWER.x - X0) * RES, (W.TOWER.z - Z0) * RES, W.TOWER.r1 * RES, 0, 7); x.fill(); x.stroke();
     const br = TOWN.bridge; if (br) { x.lineCap = 'round'; x.strokeStyle = '#a5714f'; x.lineWidth = 1.6 * RES; x.beginPath(); x.moveTo((br.A.x - X0) * RES, (br.A.z - Z0) * RES); x.lineTo((br.B.x - X0) * RES, (br.B.z - Z0) * RES); x.stroke(); }

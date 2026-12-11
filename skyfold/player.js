@@ -46,7 +46,7 @@ window.PLAYER = (() => {
   }
 
   function doJump() {
-    P.vel.y = JUMPV; P.state = 'air'; P.jumping = true; P.buffer = 0; P.coyote = 0; P.fallTop = P.pos.y; P.airT = 0;
+    P.vel.y = JUMPV; P.state = 'air'; P.jumping = true; P.walkOff = false; P.buffer = 0; P.coyote = 0; P.fallTop = P.pos.y; P.airT = 0;
     ev('jump', { kind: P.groundKind });
   }
   function startClimb(C) {
@@ -59,16 +59,32 @@ window.PLAYER = (() => {
     P.state = 'mantle'; P.vel.set(0, 0, 0); ev('mantle', { h });
   }
   // a ledge within FEEL.mantle above the feet, just past the wall, with room to stand?
-  function ledge(nx, nz) {
+  // top: at the top of a climb, look further and higher, and take a slightly rounded lip (no jump needed to get over a cliff edge)
+  function ledge(nx, nz, maxH = FEEL.mantle, top = false) {
     const l = Math.hypot(nx, nz); if (l < 0.2) return null; nx /= l; nz /= l;
-    for (const reach of [0.45, 0.75]) {
+    for (const reach of top ? [0.45, 0.75, 1.1, 1.5] : [0.45, 0.75]) {
       const px = P.pos.x - nx * (PH.R + reach), pz = P.pos.z - nz * (PH.R + reach);
-      const g = W.groundAt(px, pz, P.pos.y + FEEL.mantle);
-      if (g.y <= W.NONE || g.ny < W.WALK) continue;
-      const h = g.y - P.pos.y; if (h < 0.15 || h > FEEL.mantle) continue;
+      const g = W.groundAt(px, pz, P.pos.y + maxH);
+      if (g.y <= W.NONE || g.ny < W.WALK - (top ? 0.12 : 0)) continue;
+      const h = g.y - P.pos.y; if (h < 0.15 || h > maxH) continue;
       if (PH.free(px, g.y + 0.05, pz)) return [px, g.y, pz];
     }
     return null;
+  }
+  // walked off a drop of 3 m or more onto a climbable face: turn and hang on it (climb down, or let go with Dodge / Jump)
+  function edgeGrab() {
+    if (!canStamina()) return false;
+    const vl = Math.hypot(P.vel.x, P.vel.z); if (vl < 0.5) return false;
+    const dx = P.vel.x / vl, dz = P.vel.z / vl, x0 = P.pos.x, y0 = P.pos.y, z0 = P.pos.z;
+    const g = W.groundAt(x0 + dx * 0.8, z0 + dz * 0.8, y0 + 0.2); if (g.y > W.NONE && g.y > y0 - 2.5) return false;
+    for (const down of [1.4, 1.8, 1.0]) for (const back of [0.35, 0.15, 0, -0.2, -0.45, -0.7]) {
+      const x = x0 + dx * back, z = z0 + dz * back, y = y0 - down, q = W.query(x, y + PH.SPH[1], z, PH.R + 0.5);
+      if (q.wd > PH.R + 0.5 || q.wny >= W.WALK || q.wkind === 'noclimb' || q.wnx * dx + q.wnz * dz < 0.3) continue;
+      const n = { wnx: q.wnx, wny: q.wny, wnz: q.wnz, wkind: q.wkind }, k = q.wd - PH.R - 0.03;
+      P.pos.set(x - q.wnx * k, y, z - q.wnz * k); if (!PH.free(P.pos.x, P.pos.y, P.pos.z, 0.3)) { P.pos.set(x0, y0, z0); continue; }   // a sloped face sticks out below: allow a little overlap, the climb pushes out
+      P.yaw = Math.atan2(-q.wnx, -q.wnz); startClimb(n); P.regrab = 0; ev('edgeGrab'); return true;
+    }
+    return false;
   }
   function land(C) {
     const fall = P.fallTop - P.pos.y, heavy = fall > FEEL.heavyFall, speed = -Math.min(0, P.vel.y);
@@ -143,25 +159,28 @@ window.PLAYER = (() => {
           if (g.y > W.NONE && P.pos.y - g.y < 0.55 && g.ny >= W.WALK) { P.pos.y = g.y; PH.resolve(P.pos, P.vel); C.ground = true; C.gkind = g.kind; }
         }
         P.vel.y = 0;
-        if (!C.ground) { P.state = 'air'; P.coyote = FEEL.coyote; P.fallTop = P.pos.y; P.airT = 0; P.jumping = false; break; }
+        if (!C.ground) { P.walkOff = !P.sprinting; if (P.walkOff && edgeGrab()) break; P.state = 'air'; P.coyote = FEEL.coyote; P.fallTop = P.pos.y; P.airT = 0; P.jumping = false; break; }
         P.groundKind = C.gkind; P.groundT += dt;
         // footsteps
         const ph0 = P.stepPhase; P.stepPhase += hs * dt / (P.sprinting ? 1.05 : 0.78);
         if (Math.floor(P.stepPhase) !== Math.floor(ph0) && hs > 0.6) ev('step', { kind: P.groundKind, sprint: P.sprinting, speed: hs });
         // walking into a wall: hop up a low ledge, or start climbing
-        if (C.wall && !heavy && mag > 0.1 && C.wny < W.WALK && C.wkind !== 'noclimb') {
-          const into = -(mx * C.wnx + mz * C.wnz) / (Math.hypot(C.wnx, C.wnz) || 1) / Math.max(mag, 1e-3);
+        if (C.wall && !heavy && mag > 0.1 && C.wny < W.WALK) {
+          const into = -(mx * C.wnx + mz * C.wnz) / (Math.hypot(C.wnx, C.wnz) || 1) / Math.max(mag, 1e-3), nc = C.wkind === 'noclimb';
           if (into > 0.5) {
             P.pushT += dt;
-            const l = ledge(C.wnx, C.wnz);
+            // town things allow a low step up (a quick mantle), never a climb
+            const l = ledge(C.wnx, C.wnz, nc ? 0.6 : FEEL.mantle);
             if (l) startMantle(...l);
-            else if (P.pushT > 0.06 && canStamina()) startClimb(C);
+            else if (!nc && P.pushT > 0.06 && canStamina()) startClimb(C);
           } else P.pushT = 0;
         } else P.pushT = 0;
         break;
       }
       case 'air': {
         P.airT += dt; P.coyote = Math.max(0, P.coyote - dt);
+        // just walked off an edge (not a jump, not a sprint): catch the cliff face in the first moment of the fall
+        if (P.walkOff && !P.jumping && P.airT < 0.35 && P.vel.y <= 0 && edgeGrab()) { P.walkOff = false; break; }
         if (P.coyote > 0 && P.buffer > 0) { doJump(); }
         else if (inp.jump && P.hag >= FEEL.glideMinH && canStamina() && P.airT > 0.05) {
           P.state = 'glide'; P.buffer = 0; P.glideT = 0; P.jumping = false; ev('glideOpen'); break;
@@ -225,19 +244,24 @@ window.PLAYER = (() => {
           if (mag > 0.1) { drain((fast ? FEEL.stClimbSprint : FEEL.stClimb) * dt * mag); P.climbPhase += sp * mag * dt; }
         }
         P.vel.x -= n.x * 1.5; P.vel.y -= n.y * 1.5; P.vel.z -= n.z * 1.5;   // keep hugging the wall
-        const ph0 = P.climbPhase;
+        const ph0 = P.climbPhase, cy0 = P.pos.y;
         C = PH.move(P.pos, P.vel, dt);
+        // climbing down over a bulge that blocks the feet: ease out from the wall a touch so you keep going down
+        if (inp.ay < -0.1 && P.dashT <= 0 && cy0 - P.pos.y < 0.004) { P.pos.x += n.x * 0.06; P.pos.z += n.z * 0.06; P.pos.y -= 0.02; }
         if (Math.floor(ph0 / 0.55) !== Math.floor(P.climbPhase / 0.55)) ev('grip', { kind: P.wallKind });
         const goingUp = P.dashT > 0 ? P.dashDir.y > 0.2 : inp.ay > 0.1;
-        if (goingUp) { const l = ledge(nhx, nhz); if (l) { startMantle(...l); break; } }
+        if (goingUp) { const l = ledge(nhx, nhz, FEEL.mantle + 0.5, true); if (l) { startMantle(...l); break; } }
         if (C.wall && C.wny < W.WALK) {
           P.wall.set(C.wnx, C.wny, C.wnz).normalize(); P.wallKind = C.wkind; P.wallMiss = 0;
         } else if (++P.wallMiss > 4) {
+          // the wall ran out at the top: pull up onto whatever is there instead of falling off
+          if (goingUp) { const l = ledge(nhx, nhz, FEEL.mantle + 0.9, true); if (l) { startMantle(...l); break; } }
           if (C.ground) { P.state = 'ground'; P.vel.set(0, 0, 0); ev('land', { heavy: false, fall: 0, speed: 1, kind: C.gkind }); }
           else { P.state = 'air'; P.airT = 0; P.regrab = 0.25; P.vel.set(nhx, 0, nhz); }
           break;
         }
-        if (C.ground && inp.ay < -0.1 && P.dashT <= 0) { P.state = 'ground'; P.vel.set(0, 0, 0); P.groundKind = C.gkind; }
+        // climbing down: step off only onto flat ground right under your feet (not the lip you just hung from)
+        if (C.ground && inp.ay < -0.1 && P.dashT <= 0) { const g = W.groundAt(P.pos.x, P.pos.z, P.pos.y + 0.3); if (g.y > W.NONE && g.ny >= W.WALK && P.pos.y - g.y < 0.35) { P.state = 'ground'; P.vel.set(0, 0, 0); P.groundKind = C.gkind; } }
         P.moving = moving;
         break;
       }
