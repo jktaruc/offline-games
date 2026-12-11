@@ -24,11 +24,17 @@ window.TOWN = (() => {
 
   // ---------- state ----------
   const T = { open: null, tab: 'buy', sel: null, near: null, msg: '', safe: false, built: false, hooks: null, npcs: [], folk: [], tags: [] };
-  let scene, lite, bridge = null;
+  let scene, stat, lite, bridge = null;   // stat: every building and prop that never moves (merged per material after build)
 
   // ---------- small helpers for building ----------
   const OL = new THREE.MeshBasicMaterial({ color: 0x2c2340, side: THREE.BackSide });
-  const toon = c => W.toon(c);
+  const TM = {}, toon = c => TM[c] || (TM[c] = W.toon(c));   // one material per colour, so the static merge can batch them
+  // surface detail (shared/detail.js): plaster walls, tiled roofs, plank wood, stone footings
+  const DT = (m, k, o) => window.DETAIL ? DETAIL.apply(m, k, o) : m, DM = {};
+  const dmat = (key, make) => DM[key] || (DM[key] = make());
+  const plankM = (c, rep = [1, 1]) => dmat('pk' + c + rep, () => DT(W.toon(c), 'plank', { mode: 'uv', rep, str: 1.1, ao: 0.35 }));
+  const stoneM = c => dmat('st' + c, () => DT(W.paint ? W.paint(W.toon(c), 0.8, 0.14) : W.toon(c), 'cobble', { scale: 1.3, str: 1.1, ao: 0.5 }));
+  const rockM = c => dmat('rk' + c, () => DT(W.toon(c), 'rock', { scale: 0.7, str: 1.1, ao: 0.4 }));
   function mesh(geo, mat, parent, x = 0, y = 0, z = 0, ol = 0) {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = !lite; m.receiveShadow = true; parent.add(m);
     if (ol) { const o = new THREE.Mesh(geo, OL); o.scale.setScalar(ol); m.add(o); }
@@ -54,8 +60,8 @@ window.TOWN = (() => {
       if (!A && f.I === W.ISLANDS[0] && f.f < 0.82) A = { x, z, t };
     }
     const len = A.t - B.t, yB = gy(B.x, B.z) + 0.1, yA = gy(A.x, A.z) + 0.1, n = Math.ceil(len / 0.8);
-    const g = new THREE.Group(); scene.add(g);
-    const wood = toon(0xa0714f), wood2 = toon(0x8a5a3c), rope = toon(0xe6d3a3);
+    const g = new THREE.Group(); stat.add(g);
+    const wood = plankM(0xa0714f, [1, 0.5]), wood2 = plankM(0x8a5a3c, [1, 0.5]), rope = toon(0xe6d3a3);
     const pts = [], yaw = Math.atan2(ux, uz);
     for (let i = 0; i <= n; i++) {
       const u = i / n, x = B.x + ux * len * u, z = B.z + uz * len * u, y = yB + (yA - yB) * u - Math.sin(u * Math.PI) * 0.45;
@@ -102,28 +108,56 @@ window.TOWN = (() => {
   // ---------- buildings ----------
   const ROOFS = [0xd9604a, 0x4f8fd0, 0x5fae5a, 0xe09a3c, 0x9a6fc9, 0xd0607f];
   function cottage(a, r, k) {
-    const [x, z] = at(a, r), y = gy(x, z) - 0.2, g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = facing(x, z, C.x, C.z); scene.add(g);
-    const wall = W.paint ? W.paint(toon(0xf6e7c8), 0.6, 0.12) : toon(0xf6e7c8), beam = toon(0x8a5a3c), roof = toon(ROOFS[k % ROOFS.length]);
-    mesh(new THREE.CylinderGeometry(2.3, 2.45, 2.8, 20), wall, g, 0, 1.4, 0);
-    mesh(new THREE.TorusGeometry(2.33, 0.08, 6, 26), beam, g, 0, 2.75, 0).rotation.x = Math.PI / 2;
-    mesh(new THREE.TorusGeometry(2.43, 0.07, 6, 26), beam, g, 0, 0.35, 0).rotation.x = Math.PI / 2;
-    const rf = mesh(new THREE.ConeGeometry(3.0, 2.4, 20), roof, g, 0, 4.0, 0); rf.scale.set(1, 1, 1);
-    mesh(new THREE.TorusGeometry(2.95, 0.12, 6, 26), roof, g, 0, 2.82, 0).rotation.x = Math.PI / 2;
-    mesh(new THREE.CylinderGeometry(0.28, 0.32, 1.2, 8), toon(0xb07a5a), g, 1.0, 4.4, -0.8);
-    const door = mesh(new THREE.BoxGeometry(0.95, 1.6, 0.2), toon(0x7a4f3a), g, 0, 0.85, 2.36); mesh(new THREE.CylinderGeometry(0.475, 0.475, 0.2, 12, 1, false, 0, Math.PI), toon(0x7a4f3a), door, 0, 0.8, 0).rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    const [x, z] = at(a, r), y = gy(x, z) - 0.2, g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = facing(x, z, C.x, C.z); stat.add(g);
+    const wall = dmat('wall', () => DT(W.paint ? W.paint(W.toon(0xf6e7c8), 0.6, 0.12) : W.toon(0xf6e7c8), 'plaster', { mode: 'uv', rep: [6, 2], str: 1.2, ao: 0.3 }));
+    const beam = plankM(0x8a5a3c, [0.25, 1]), roof = dmat('roof' + k, () => DT(W.toon(ROOFS[k % ROOFS.length]), 'shingle', { mode: 'uv', rep: [14, 2.4], str: 1.3, ao: 0.45 }));
+    const stone = stoneM(0xb5a996), dark = toon(0x6e4630);
+    mesh(new THREE.CylinderGeometry(2.3, 2.42, 2.8, 24), wall, g, 0, 1.4, 0);
+    mesh(new THREE.CylinderGeometry(2.48, 2.6, 0.55, 24), stone, g, 0, 0.12, 0);   // stone footing
+    // half-timbering: posts round the wall (gaps for the door and windows), a sill and a top plate, diagonal braces between some posts
+    const skip = t => Math.abs(t) < 0.42 || Math.abs(Math.abs(t) - 0.75) < 0.3;
+    const posts = [];
+    for (let i = 0; i < 14; i++) { const t = ((i / 14) * Math.PI * 2 + 0.22) % (Math.PI * 2) - Math.PI; if (skip(t)) continue; posts.push(t);
+      const p = mesh(new THREE.BoxGeometry(0.17, 2.3, 0.1), beam, g, Math.sin(t) * 2.36, 1.55, Math.cos(t) * 2.36); p.rotation.y = t; }
+    for (let i = 0; i < posts.length - 1; i++) {
+      const t0 = posts[i], t1 = posts[i + 1]; if (t1 - t0 > 0.6 || i % 2) continue;
+      const tm = (t0 + t1) / 2, L = Math.hypot((t1 - t0) * 2.36, 1.9), br = mesh(new THREE.BoxGeometry(0.12, L, 0.07), beam, g, Math.sin(tm) * 2.35, 1.55, Math.cos(tm) * 2.35);
+      br.rotation.set(0, tm, (i % 4 ? 1 : -1) * Math.atan2((t1 - t0) * 2.36, 1.9));
+    }
+    mesh(new THREE.TorusGeometry(2.34, 0.09, 6, 28), beam, g, 0, 2.72, 0).rotation.x = Math.PI / 2;
+    mesh(new THREE.TorusGeometry(2.4, 0.08, 6, 28), beam, g, 0, 0.45, 0).rotation.x = Math.PI / 2;
+    // tiered roof: three overlapping cones (each tier's edge overhangs the one below), a thick eave and a finial
+    const RB = 2.8;
+    mesh(new THREE.ConeGeometry(3.05, 2.45, 24, 1, true), roof, g, 0, RB + 1.225, 0);
+    mesh(new THREE.ConeGeometry(2.2, 1.8, 22, 1, true), roof, g, 0, RB + 0.8 + 0.9, 0);
+    mesh(new THREE.ConeGeometry(1.25, 1.05, 18), roof, g, 0, RB + 1.7 + 0.525, 0);
+    mesh(new THREE.TorusGeometry(3.0, 0.13, 6, 30), roof, g, 0, RB + 0.02, 0).rotation.x = Math.PI / 2;
+    mesh(new THREE.CylinderGeometry(3.0, 2.25, 0.08, 24, 1, true), dark, g, 0, RB - 0.02, 0);   // shadowed soffit under the eave
+    mesh(new THREE.SphereGeometry(0.12, 8, 6), dark, g, 0, RB + 2.8, 0); mesh(new THREE.ConeGeometry(0.05, 0.45, 6), dark, g, 0, RB + 3.05, 0);
+    // brick chimney with a cap
+    const chim = dmat('chim', () => DT(W.toon(0xc08a6a), 'brick', { mode: 'uv', rep: [1.5, 1.2], str: 1.2, ao: 0.4 }));
+    mesh(new THREE.BoxGeometry(0.55, 1.5, 0.55), chim, g, 1.05, RB + 1.5, -0.85); mesh(new THREE.BoxGeometry(0.7, 0.12, 0.7), stone, g, 1.05, RB + 2.3, -0.85);
+    // plank door in a timber frame, with a stone step
+    const doorM = plankM(0x7a4f3a, [0.6, 1.2]);
+    const door = mesh(new THREE.BoxGeometry(0.95, 1.6, 0.2), doorM, g, 0, 0.85, 2.36); mesh(new THREE.CylinderGeometry(0.475, 0.475, 0.2, 12, 1, false, 0, Math.PI), doorM, door, 0, 0.8, 0).rotation.set(Math.PI / 2, 0, Math.PI / 2);
     mesh(new THREE.SphereGeometry(0.05, 6, 4), toon(0xf2c14e), door, 0.3, -0.05, 0.12);
-    const glow = new THREE.MeshBasicMaterial({ color: 0xffd98a });
+    for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.14, 2.15, 0.16), beam, g, s * 0.56, 1.08, 2.4);
+    mesh(new THREE.BoxGeometry(1.3, 0.16, 0.18), beam, g, 0, 2.18, 2.4);
+    mesh(new THREE.BoxGeometry(1.25, 0.16, 0.5), stone, g, 0, 0.12, 2.65);
+    const glow = new THREE.MeshBasicMaterial({ color: 0xffd98a }), shut = plankM(ROOFS[(k + 2) % ROOFS.length], [0.4, 0.8]);
     for (const s of [-1, 1]) {
       const wx = Math.sin(s * 0.75) * 2.33, wz = Math.cos(s * 0.75) * 2.33, w = mesh(new THREE.BoxGeometry(0.6, 0.7, 0.1), glow, g, wx, 1.75, wz); w.rotation.y = s * 0.75; w.castShadow = false;
       const fr = mesh(new THREE.BoxGeometry(0.75, 0.1, 0.12), beam, w, 0, 0, 0.02); fr.castShadow = false; mesh(new THREE.BoxGeometry(0.1, 0.8, 0.12), beam, w, 0, 0, 0.02).castShadow = false;
+      mesh(new THREE.BoxGeometry(0.8, 0.09, 0.16), beam, w, 0, 0.4, 0.03); mesh(new THREE.BoxGeometry(0.8, 0.09, 0.16), beam, w, 0, -0.4, 0.03);
+      for (const q of [-1, 1]) { const sh = mesh(new THREE.BoxGeometry(0.32, 0.78, 0.05), shut, w, q * 0.52, 0, 0.06); sh.rotation.y = q * 0.35; }   // open shutters
       const box = mesh(new THREE.BoxGeometry(0.85, 0.22, 0.3), beam, w, 0, -0.5, 0.15);
       for (let i = 0; i < 4; i++) mesh(new THREE.SphereGeometry(0.09, 6, 4), toon([0xff7aa8, 0xffd84d, 0xffffff, 0xb9a8ff][(i + k) % 4]), box, -0.3 + i * 0.2, 0.15, 0);
     }
     W.cols.push({ t: 'cyl', x, z, r: 2.45, y0: y - 1, y1: y + 2.9, kind: 'wood', noClimb: true }, { t: 'cyl', x, z, r: 1.6, y0: y + 2.8, y1: y + 4.1, kind: 'wood', noClimb: true }, { t: 'cyl', x, z, r: 0.7, y0: y + 4, y1: y + 5, kind: 'wood', noClimb: true });
   }
   function stall(a, r, o) {
-    const [x, z] = at(a, r), y = gy(x, z), yaw = facing(x, z, C.x, C.z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; scene.add(g);
-    const wood = toon(0xa0714f), dark = toon(0x7a4f3a);
+    const [x, z] = at(a, r), y = gy(x, z), yaw = facing(x, z, C.x, C.z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; stat.add(g);
+    const wood = plankM(0xa0714f, [1.5, 1]), dark = plankM(0x7a4f3a, [1.5, 0.3]);
     mesh(new THREE.BoxGeometry(2.6, 0.95, 0.9), wood, g, 0, 0.48, 0.35);
     mesh(new THREE.BoxGeometry(2.8, 0.1, 1.05), dark, g, 0, 0.98, 0.35);
     for (const [px, pz] of [[-1.3, 0.8], [1.3, 0.8], [-1.3, -0.9], [1.3, -0.9]]) mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.5, 6), dark, g, px, 1.25, pz);
@@ -136,35 +170,38 @@ window.TOWN = (() => {
     return { x: x - sx * 0.55, z: z - sz * 0.55, yaw, front: { x: x + sx * 1.6, z: z + sz * 1.6 } };
   }
   function windmill(a, r) {
-    const [x, z] = at(a, r), y = gy(x, z) - 0.3, g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = facing(x, z, C.x, C.z); scene.add(g);
-    mesh(new THREE.CylinderGeometry(1.25, 1.75, 6, 14), toon(0xf1e2c6), g, 0, 3, 0);
-    mesh(new THREE.ConeGeometry(1.7, 1.8, 14), toon(0xd9604a), g, 0, 6.9, 0);
-    mesh(new THREE.BoxGeometry(0.8, 1.4, 0.2), toon(0x7a4f3a), g, 0, 0.7, 1.68);
-    const hub = new THREE.Group(); hub.position.set(0, 5.4, 1.45); g.add(hub); mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.4, 10), toon(0x7a4f3a), hub).rotation.x = Math.PI / 2;
-    for (let i = 0; i < 4; i++) { const b = new THREE.Group(); b.rotation.z = i * Math.PI / 2; hub.add(b); mesh(new THREE.BoxGeometry(0.12, 3.2, 0.08), toon(0x8a5a3c), b, 0, 1.7, 0); mesh(new THREE.BoxGeometry(0.75, 2.6, 0.04), toon(0xfff6e4), b, 0.42, 1.9, 0.03); }
+    const [x, z] = at(a, r), y = gy(x, z) - 0.3, g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = facing(x, z, C.x, C.z); stat.add(g);
+    mesh(new THREE.CylinderGeometry(1.25, 1.75, 6, 20), stoneM(0xe8dcc4), g, 0, 3, 0);
+    mesh(new THREE.CylinderGeometry(1.85, 1.95, 0.5, 20), stoneM(0xb5a996), g, 0, 0.1, 0);
+    mesh(new THREE.TorusGeometry(1.3, 0.1, 6, 22), plankM(0x8a5a3c, [0.25, 1]), g, 0, 5.95, 0).rotation.x = Math.PI / 2;
+    mesh(new THREE.ConeGeometry(1.7, 1.8, 20, 1, true), dmat('roof0', () => DT(W.toon(ROOFS[0]), 'shingle', { mode: 'uv', rep: [14, 2.4], str: 1.3, ao: 0.45 })), g, 0, 6.9, 0);
+    mesh(new THREE.SphereGeometry(0.12, 8, 6), toon(0x6e4630), g, 0, 7.85, 0);
+    mesh(new THREE.BoxGeometry(0.8, 1.4, 0.2), plankM(0x7a4f3a, [0.6, 1.2]), g, 0, 0.7, 1.68);
+    const hub = new THREE.Group(); hub.position.set(0, 5.4, 1.45); g.add(hub); hub.userData.keep = true; mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.4, 10), toon(0x7a4f3a), hub).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 4; i++) { const b = new THREE.Group(); b.rotation.z = i * Math.PI / 2; hub.add(b); mesh(new THREE.BoxGeometry(0.12, 3.2, 0.08), toon(0x8a5a3c), b, 0, 1.7, 0); mesh(new THREE.BoxGeometry(0.75, 2.6, 0.04), toon(0xfff6e4), b, 0.42, 1.9, 0.03); for (let j = 0; j < 4; j++) mesh(new THREE.BoxGeometry(0.8, 0.05, 0.07), toon(0x8a5a3c), b, 0.42, 0.8 + j * 0.72, 0.05); }
     W.cols.push({ t: 'cyl', x, z, r: 1.75, y0: y - 1, y1: y + 6, kind: 'stone', noClimb: true });
     T.mill = hub;
   }
   function waystone() {
-    const y = gy(C.x, C.z), g = new THREE.Group(); g.position.set(C.x, y, C.z); scene.add(g);
-    const stone = toon(0xb9b1c9), rune = new THREE.MeshBasicMaterial({ color: 0x8fe6ff });
+    const y = gy(C.x, C.z), g = new THREE.Group(); g.position.set(C.x, y, C.z); stat.add(g);
+    const stone = rockM(0xb9b1c9), rune = new THREE.MeshBasicMaterial({ color: 0x8fe6ff });
     mesh(new THREE.CylinderGeometry(1.25, 1.45, 0.45, 8), stone, g, 0, 0.22, 0);
     mesh(new THREE.CylinderGeometry(0.85, 1.0, 0.35, 8), stone, g, 0, 0.6, 0);
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, s = mesh(new THREE.BoxGeometry(0.28, 0.75, 0.2), stone, g, Math.cos(a) * 2.6, 0.35, Math.sin(a) * 2.6); s.rotation.y = -a; mesh(new THREE.BoxGeometry(0.1, 0.3, 0.02), rune, s, 0, 0.1, 0.11); }
-    const cr = new THREE.Group(); cr.position.y = 2.1; g.add(cr);
+    const cr = new THREE.Group(); cr.position.y = 2.1; g.add(cr); cr.userData.keep = true;
     mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshToonMaterial({ color: 0x8fe6ff, emissive: 0x2a8ab0 }), cr, 0, 0, 0, 1.06).scale.set(0.8, 1.5, 0.8);
     const halo = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 10), new THREE.MeshBasicMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.16, depthWrite: false })); cr.add(halo);
     T.crystal = cr; T.halo = halo;
     W.cols.push({ t: 'cyl', x: C.x, z: C.z, r: 1.4, y0: y - 1, y1: y + 0.78, kind: 'stone', noClimb: true });
   }
   function lantern(x, z) {
-    const y = gy(x, z), g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+    const y = gy(x, z), g = new THREE.Group(); g.position.set(x, y, z); stat.add(g);
     mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.4, 6), toon(0x4a3a4a), g, 0, 1.2, 0);
     mesh(new THREE.BoxGeometry(0.34, 0.42, 0.34), toon(0x4a3a4a), g, 0, 2.5, 0);
     mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd98a }), g, 0, 2.5, 0).castShadow = false;
     W.cols.push({ t: 'cyl', x, z, r: 0.12, y0: y - 1, y1: y + 2.6, kind: 'wood', noClimb: true, noStand: true });
   }
-  function bush(x, z, s) { const y = gy(x, z); const b = mesh(new THREE.IcosahedronGeometry(0.7 * s, 1), toon(0x5aaa55), scene, x, y + 0.35 * s, z); b.scale.y = 0.75; mesh(new THREE.IcosahedronGeometry(0.45 * s, 1), toon(0x7cc757), scene, x + 0.3 * s, y + 0.6 * s, z - 0.2 * s); }
+  function bush(x, z, s) { const y = gy(x, z); const b = mesh(new THREE.IcosahedronGeometry(0.7 * s, 1), dmat('bush', () => DT(W.toon(0x5aaa55), 'bumpy', { scale: 2.2, str: 1, ao: 0.3 })), stat, x, y + 0.35 * s, z); b.scale.y = 0.75; mesh(new THREE.IcosahedronGeometry(0.45 * s, 1), toon(0x7cc757), stat, x + 0.3 * s, y + 0.6 * s, z - 0.2 * s); }
 
   // ---------- people: a small chibi rig per NPC (idle bob, head follows you, walkers swing their legs) ----------
   function person(o) {
@@ -210,6 +247,7 @@ window.TOWN = (() => {
   T.lineK = {};
 
   function build() {
+    stat = new THREE.Group(); stat.name = 'town-static'; scene.add(stat);
     buildBridge();
     waystone();
     const sh = [];
@@ -244,6 +282,7 @@ window.TOWN = (() => {
     // name tags
     const tags = document.getElementById('npctags');
     for (const p of T.npcs) { const d = document.createElement('div'); d.innerHTML = `${p.name}<small>${p.role || ''}</small>`; tags.appendChild(d); p.tag = d; }
+    if (window.DETAIL) T.merged = DETAIL.merge(stat);   // ~400 static meshes become one draw per material
   }
 
   // ---------- per step: safe zone, who you can talk to, talking ----------

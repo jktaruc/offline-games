@@ -2,6 +2,7 @@
 // Physics, camera and rendering all read the same data: hAt (terrain), query (sphere contact), groundAt (support below).
 window.WORLD = (() => {
   const { WINDT, PUSH, toon, paint, sway, botw, bake, mat4, grad, brickTex, softTex, cloudTex, outline, push } = STYLE;   // ../shared/stylekit.js
+  const DT = (m, k, o) => window.DETAIL ? DETAIL.apply(m, k, o) : m;   // surface normal maps (shared/detail.js)
   const CELL = 1, X0 = -100, Z0 = -80, NX = 261, NZ = 153, NONE = -1000;
   const WALK = Math.cos(56 * Math.PI / 180);   // steeper than 56° = wall (climbable); 56 not 55 so the 55° bevels on Needle Spire are walkable, not a no-mans-land
   const CLOUD_Y = -22, FALL_Y = -26;
@@ -218,6 +219,10 @@ window.WORLD = (() => {
     return tc;
   }
 
+  // ground detail: layered rock strata where the slope turns to cliff (fades in with the vertex colour's rock band), soft earth bumps
+  // on gentler slopes, and round cobbles on Hearthrock's plaza
+  const groundDetail = m => DT(DT(m, 'rock', { scale: 0.14, str: 1.25, ao: 0.42, mask: 'dM = 1.0 - smoothstep(0.7, 0.9, dN.y) * 0.85;' }),
+    'cobble', { scale: 0.42, str: 1.0, ao: 0.5, mask: `dM = (1.0 - smoothstep(${(TOWN.r * 0.5).toFixed(1)}, ${(TOWN.r * 0.6).toFixed(1)}, length(dP.xz - vec2(${TOWN.cx.toFixed(1)}, ${TOWN.cz.toFixed(1)})))) * smoothstep(0.8, 0.9, dN.y);` });
   function terrainMesh() {
     // indexed, smooth analytic normals; cells touching the rim are left out and replaced by a polar band (smooth rim, no zigzag)
     const FC = 0.9, pos = new Float32Array(NX * NZ * 3), nor = new Float32Array(NX * NZ * 3), colr = new Float32Array(NX * NZ * 3), fok = new Uint8Array(NX * NZ), idx = [];
@@ -234,7 +239,7 @@ window.WORLD = (() => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(colr, 3));
     g.setIndex(idx);
-    const m = new THREE.Mesh(g, paint(toon(0xffffff, { vertexColors: true }), 0.3, 0.26)); m.receiveShadow = true; m.name = 'terrain';
+    const m = new THREE.Mesh(g, groundDetail(paint(toon(0xffffff, { vertexColors: true }), 0.3, 0.26))); m.receiveShadow = true; m.name = 'terrain';
     return m;
   }
 
@@ -256,7 +261,7 @@ window.WORLD = (() => {
     const p = g.attributes.position, ia = idx[0] * 3, ib = idx[1] * 3, ic = idx[2] * 3;   // face up? else flip
     const ux = p.array[ib] - p.array[ia], uz = p.array[ib + 2] - p.array[ia + 2], vx = p.array[ic] - p.array[ia], vz = p.array[ic + 2] - p.array[ia + 2];
     if (uz * vx - ux * vz < 0) { for (let q = 0; q < idx.length; q += 3) { const t = idx[q + 1]; idx[q + 1] = idx[q + 2]; idx[q + 2] = t; } g.setIndex(idx); }
-    const mt = paint(toon(0xffffff, { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0.3, 0.26);
+    const mt = groundDetail(paint(toon(0xffffff, { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0.3, 0.26));
     const m = new THREE.Mesh(g, mt); m.receiveShadow = true; m.name = 'rim'; return m;
   }
 
@@ -281,7 +286,7 @@ window.WORLD = (() => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
     g.setIndex(idx); g.computeVertexNormals();
-    return new THREE.Mesh(g, paint(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }), 0.22, 0.2));
+    return new THREE.Mesh(g, DT(paint(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }), 0.22, 0.2), 'rock', { scale: 0.09, str: 1.3, ao: 0.4 }));
   }
 
 
@@ -290,25 +295,25 @@ window.WORLD = (() => {
     for (const I of ISLANDS) { scene.add(undersideMesh(I), rimBand(I)); }
     // hanging rocks and swaying roots under the islands
     const spike = bake([[new THREE.ConeGeometry(1, 1, 6, 1), mat4(0, -0.5, 0, Math.PI, 0, 0), (x, y) => tc.copy(col3(0x8a6f6c)).lerp(col3(0x4f4470), Math.max(0, Math.min(1, -y)))]]);
-    const spMat = paint(toon(0xffffff, { vertexColors: true }), 0.4, 0.2);
+    const spMat = DT(paint(toon(0xffffff, { vertexColors: true }), 0.4, 0.2), 'rock', { scale: 0.18, str: 1.2, ao: 0.4 });
     for (const I of ISLANDS) for (let k = 0; k < (I.r > 30 ? (lite ? 6 : 14) : 5); k++) {
       const a = rnd() * Math.PI * 2, rr = I.r * (0.15 + rnd() * 0.5), m = new THREE.Mesh(spike, spMat);
       const s = 1.6 + rnd() * 3.6; m.scale.set(s, s * (2.4 + rnd() * 1.6), s); m.rotation.set((rnd() - 0.5) * 0.25, rnd() * 3, (rnd() - 0.5) * 0.25);
       m.position.set(I.cx + Math.cos(a) * rr, H(I.cx, I.cz) - I.depth * (0.5 + rnd() * 0.32), I.cz + Math.sin(a) * rr); scene.add(m);
     }
     const rootCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.25, -1.3, 0), new THREE.Vector3(-0.2, -2.7, 0.1), new THREE.Vector3(0.15, -4, 0)]);
-    const rootG = new THREE.TubeGeometry(rootCurve, 8, 0.1, 5, false), rootM = paint(toon(0x7b5a48), 0.5, 0.2);
+    const rootG = new THREE.TubeGeometry(rootCurve, 8, 0.1, 5, false), rootM = DT(paint(toon(0x7b5a48), 0.5, 0.2), 'bark', { mode: 'obj', scale: 1.6, str: 1, ao: 0.3 });
     for (const I of ISLANDS) for (let k = 0; k < (lite ? 6 : I.r > 30 ? 26 : 8); k++) {
       const a = rnd() * Math.PI * 2, R = islR(I, a) - 0.4, bx = I.cx + Math.cos(a) * R, bz = I.cz + Math.sin(a) * R, g = new THREE.Group(), m = new THREE.Mesh(rootG, rootM);
       const L = 0.7 + rnd() * 1.3; m.scale.set(L * 0.8, L, L * 0.8); g.add(m); g.position.set(bx, H(bx, bz) - 1.6 - rnd() * 1.5, bz); g.rotation.y = a;
       scene.add(g); vis.roots.push({ g, ph: rnd() * 6.28, amp: 0.05 + rnd() * 0.06 });
     }
     // tower: two stacked drums, a walkable rest ledge at 12 m, windows, a flag on top
-    const bt = brickTex(), stone = (ry) => { const t = bt.clone(); t.needsUpdate = true; t.repeat.set(6, ry); return paint(toon(0xffffff, { map: t }), 0.5, 0.14); };
+    const bt = brickTex(), stone = (ry) => { const t = bt.clone(); t.needsUpdate = true; t.repeat.set(6, ry); return DT(paint(toon(0xffffff, { map: t }), 0.5, 0.14), 'brick', { mode: 'uv', rep: [6, ry], str: 1.1, ao: 0.3 }); };
     const T = TOWER, low = new THREE.Mesh(new THREE.CylinderGeometry(T.r1, T.r1 + 0.3, T.h1 + 4, 24, 1), stone(4));
     low.position.set(T.x, T.y - 4 + (T.h1 + 4) / 2, T.z);
     const up = new THREE.Mesh(new THREE.CylinderGeometry(T.r2, T.r2, T.h2 - T.h1, 20, 1), stone(3)); up.position.set(T.x, T.y + (T.h1 + T.h2) / 2, T.z);
-    const trimMat = paint(toon(0xb9a98f), 0.6, 0.12), cap = toon(0x8a7fa8);
+    const trimMat = DT(paint(toon(0xb9a98f), 0.6, 0.12), 'rock', { scale: 0.5, str: 0.8, ao: 0.3 }), cap = toon(0x8a7fa8);
     const lip1 = new THREE.Mesh(new THREE.CylinderGeometry(T.r1 + 0.15, T.r1 + 0.15, 0.35, 24), trimMat); lip1.position.set(T.x, T.mid - 0.17, T.z);
     const lip2 = new THREE.Mesh(new THREE.CylinderGeometry(T.r2 + 0.18, T.r2 + 0.12, 0.4, 20), trimMat); lip2.position.set(T.x, T.top - 0.2, T.z);
     const lip3 = new THREE.Mesh(new THREE.CylinderGeometry(T.r1 + 0.1, T.r1 + 0.28, 0.5, 24), trimMat); lip3.position.set(T.x, T.y + 0.1, T.z);
@@ -360,7 +365,7 @@ window.WORLD = (() => {
       };
       const key = m.customProgramCacheKey; m.customProgramCacheKey = () => key.call(m) + 'flut' + (aL ? 'L' : ''); return m;
     };
-    const trunkM = paint(toon(0x8a5a3c), 0.7, 0.2), leafM = [0x5fb35a, 0x79c95f, 0x4f9f58].map(c => flutter(paint(toon(c, { vertexColors: true, side: THREE.DoubleSide }), 0.45, 0.2)));
+    const trunkM = DT(paint(toon(0x8a5a3c), 0.7, 0.2), 'bark', { mode: 'obj', scale: 0.55, str: 1.3, ao: 0.45 }), leafM = [0x5fb35a, 0x79c95f, 0x4f9f58].map(c => flutter(paint(toon(c, { vertexColors: true, side: THREE.DoubleSide }), 0.45, 0.2)));
     // Blender trees (art.js): once the GLB loads each tree is one trunk (root flare, branches) and one canopy mesh instead of 12 parts.
     // The canopy is the GLB's lumpy multi-clump cores plus leaf cards scattered here over their surface (aL = how much each vertex flutters).
     const canopyM = flutter(paint(toon(0x67b85c, { vertexColors: true, side: THREE.DoubleSide }), 0.45, 0.2), true), canopyArt = {};
@@ -421,12 +426,27 @@ window.WORLD = (() => {
       tc.copy(ROCK).lerp(ROCK2, Math.min(1, Math.max(0, 0.65 - 0.5 * ny + (n - 0.5) * 0.4))).multiplyScalar(0.78 + 0.22 * sstep((y + 0.55) / 0.7));
       return tc.lerp(tc2.copy(MOSS).lerp(MOSS2, n), sstep((ny - 0.58 + (n - 0.5) * 0.3) / 0.16) * 0.85);
     }, rockG = bake([[new THREE.DodecahedronGeometry(1, 0), new THREE.Matrix4(), rockCol]]), rockArt = {};
-    const rockM = [1, 0.93, 1.06].map(k => paint(toon(new THREE.Color(k, k * 0.98, k * 0.96), { vertexColors: true }), 0.5, 0.22));
+    const rockM = [1, 0.93, 1.06].map(k => DT(paint(toon(new THREE.Color(k, k * 0.98, k * 0.96), { vertexColors: true }), 0.5, 0.22), 'rock', { scale: 0.35, str: 1.2, ao: 0.4 }));
     rocks.forEach((r, k) => {
       const m = new THREE.Mesh(rockG, rockM[k % 3]); m.position.set(r.x, r.y, r.z); m.scale.set(r.sx * 1.12, r.sy * 1.12, r.sz * 1.12); m.rotation.y = r.rot;
       m.castShadow = !lite; m.receiveShadow = true; scene.add(m);
       const an = 'rock_' + 'abc'[k % 3]; ART.use(m, an, g => rockArt[an] || (rockArt[an] = bake([[g, new THREE.Matrix4(), rockCol]])));   // Blender boulder (art.js)
     });
+    // rubble at the cliff feet: small loose stones where the slope meets the grass, so cliffs don't end in a clean seam.
+    // Instanced (one draw), no colliders (like the pebbles). None on Low.
+    if (!lite) {
+      const foot = [], up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), mm = new THREE.Matrix4(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
+      for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) {
+        const x = X0 + i * CELL + (rnd() - 0.5), z = Z0 + j * CELL + (rnd() - 0.5), h = hAt(x, z); if (h <= NONE || islandF(x, z).f > 0.86 || pathD(x, z) < 2.5) continue;
+        const [gx, gz] = dHdx(x, z); if (1 / Math.hypot(gx, 1, gz) < 0.85 || rnd() > 0.45 || !clearOf(x, z, 0.6)) continue;
+        if ([[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]].some(([ox, oz]) => hAt(x + ox, z + oz) > h + 1.0)) foot.push([x, h, z]);
+      }
+      const rub = new THREE.InstancedMesh(rockG, DT(paint(toon(0xffffff, { vertexColors: true }), 0.5, 0.22), 'rock', { scale: 0.6, str: 1.2, ao: 0.4 }), foot.length);
+      foot.forEach(([x, h, z], k) => { const s = 0.16 + Math.pow(rnd(), 1.5) * 0.36; q.setFromAxisAngle(up, rnd() * 6.3); ps.set(x, h - s * 0.2, z); sc.set(s * (1 + rnd() * 0.5), s * 0.7, s); rub.setMatrixAt(k, mm.compose(ps, q, sc)); });
+      rub.castShadow = false; rub.receiveShadow = true; scene.add(rub);
+      ART.use(rub, 'rock_b', g => rockArt.rock_b || (rockArt.rock_b = bake([[g, new THREE.Matrix4(), rockCol]])));
+      vis.rubble = foot.length;
+    }
     // meadow decorations around the spawn: mushroom clusters at tree roots, ferns in the shade, pebbles by the paths, one fallen log.
     // Instanced (one draw each), no collision; Blender meshes from art.js with simple primitives as the fallback. Low keeps about a quarter.
     {

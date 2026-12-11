@@ -33,6 +33,7 @@ window.MONSTERS = (() => {
 
   // ---------- small kit ----------
   const T = c => LOOK.rim(W.toon(c), 0.26);   // rim light (look.js) so monsters read against the grass
+  const TD = (c, k, sc = 2.5, str = 1) => window.DETAIL ? DETAIL.apply(T(c), k, { mode: 'obj', scale: sc, str, ao: 0.32 }) : T(c);   // surface detail that sticks to the body (shared/detail.js)
   let OL; const ol = () => OL || (OL = new THREE.MeshBasicMaterial({ color: 0x2c2340, side: THREE.BackSide }));
   function add(g, m, p, x = 0, y = 0, z = 0, o = 0) {
     const k = new THREE.Mesh(g, m); k.position.set(x, y, z); k.castShadow = !lite; p.add(k);
@@ -184,7 +185,7 @@ window.MONSTERS = (() => {
     zones: [{ cx: -2, cz: 40, R: 16, n: 3 }],
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
-      const skin = T(0x8f6bd8), pale = T(0xd6b8ff), dark = T(0x5d3fa8), pink = T(0xff8bc8), leaf = T(0x7fd05a), mouthM = new THREE.MeshBasicMaterial({ color: 0x3a1450 });
+      const skin = TD(0x8f6bd8, 'bumpy', 1.6, 0.9), pale = TD(0xd6b8ff, 'plaster', 2.5, 0.8), dark = TD(0x5d3fa8, 'bumpy', 3), pink = T(0xff8bc8), leaf = T(0x7fd05a), mouthM = new THREE.MeshBasicMaterial({ color: 0x3a1450 });
       const b = add(new THREE.SphereGeometry(0.55, 20, 14), skin, body, 0, 0.62, 0, 1.06); b.scale.set(1, 0.95, 1);
       add(new THREE.SphereGeometry(0.34, 14, 10), pale, body, 0, 0.5, 0.3).scale.set(1, 0.9, 0.6);
       for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.78; const f = add(new THREE.SphereGeometry(0.15, 8, 6), dark, sq, Math.cos(a) * 0.38, 0.1, Math.sin(a) * 0.38, 1.1); f.scale.set(1, 0.7, 1.4); }
@@ -250,7 +251,7 @@ window.MONSTERS = (() => {
     zones: [{ cx: 10, cz: -45, R: 11, n: 4, pack: true }], packAggro: true,   // hit one and the whole pack comes
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
-      const skin = T(0x4fc3b5), belly = T(0xfff0c8), dark = T(0x2f8f86), tip = T(0xffb347);
+      const skin = TD(0x4fc3b5, 'weave', 1.5, 1.1), belly = TD(0xfff0c8, 'plaster', 2.5, 0.8), dark = TD(0x2f8f86, 'weave', 1.5), tip = T(0xffb347);
       const b = add(new THREE.SphereGeometry(0.34, 16, 12), skin, body, 0, 0.4, 0, 1.08); b.scale.set(0.9, 0.85, 1.3);
       add(new THREE.SphereGeometry(0.22, 12, 8), belly, body, 0, 0.3, 0.12).scale.set(1, 0.8, 1.2);
       const head = new THREE.Group(); head.position.set(0, 0.55, 0.38); body.add(head);
@@ -320,7 +321,7 @@ window.MONSTERS = (() => {
     zones: [{ cx: 38, cz: 25, R: 6, n: 1 }],   // a mini-boss: one, far from Grumblethorn (80 m+), the start and town
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
-      const rock = T(0x9a93a8), rock2 = T(0x7b7490), skin = T(0xd9b98a), moss = T(0x6cc15a), gem = T(0x8fe8ff);
+      const rock = TD(0x9a93a8, 'rock', 0.9, 1.4), rock2 = TD(0x7b7490, 'rock', 1.2, 1.3), skin = TD(0xd9b98a, 'scale', 3, 0.8), moss = TD(0x6cc15a, 'bumpy', 2.5, 1.2), gem = T(0x8fe8ff);
       const shell = add(new THREE.IcosahedronGeometry(1, 1), rock, body, 0, 1.05, -0.1, 1.05); shell.scale.set(1.05, 0.8, 1.2);
       for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, r = 0.55 + (i % 3) * 0.15; const k = add(new THREE.IcosahedronGeometry(0.28 + (i % 2) * 0.1, 0), i % 2 ? rock2 : rock, body, Math.cos(a) * r, 1.55 - (i % 3) * 0.15, Math.sin(a) * r - 0.1, 1.06); k.rotation.set(i, i * 2, 0); }
       for (let i = 0; i < 3; i++) add(new THREE.ConeGeometry(0.1, 0.5, 5), gem, body, -0.35 + i * 0.35, 1.7, -0.5 + (i % 2) * 0.2).rotation.z = (i - 1) * 0.35;
@@ -388,7 +389,7 @@ window.MONSTERS = (() => {
     zones: [{ cx: -38, cz: 5, R: 12, n: 2 }, { cx: 125, cz: 0, R: 10, n: 1 }],
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
-      const skin = T(0xf6efe0), wing = T(0x6fb8f0), wing2 = T(0x4a8fd8), beak = T(0xffa530), tuft = T(0xffd36b);
+      const skin = TD(0xf6efe0, 'shingle', 1.6, 0.9), wing = TD(0x6fb8f0, 'shingle', 1.2, 1.2), wing2 = TD(0x4a8fd8, 'shingle', 1.4, 1.2), beak = T(0xffa530), tuft = T(0xffd36b);
       const b = add(new THREE.SphereGeometry(0.5, 18, 14), skin, body, 0, 0.55, 0, 1.06); b.scale.set(1, 0.95, 1.1);
       add(new THREE.SphereGeometry(0.3, 12, 8), tuft, body, 0, 0.35, 0.28).scale.set(1, 0.8, 0.7);
       const wg = new THREE.SphereGeometry(0.4, 12, 8);
@@ -470,7 +471,7 @@ window.MONSTERS = (() => {
     zones: [{ cx: -47, cz: -3, R: 7, n: 1 }],
     build(m) {
       const root = m.root, sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
-      const rock = T(0x8d8a7e), rock2 = T(0x6e6a62), moss = T(0x5fae4f), thorn = T(0xc9a56a), eyeM = new THREE.MeshBasicMaterial({ color: 0xd8ff5a }), flw = T(0xff8bc8);
+      const rock = TD(0x8d8a7e, 'rock', 0.5, 1.4), rock2 = TD(0x6e6a62, 'rock', 0.7, 1.3), moss = TD(0x5fae4f, 'bumpy', 1.5, 1.2), thorn = TD(0xc9a56a, 'bark', 1.2, 1), eyeM = new THREE.MeshBasicMaterial({ color: 0xd8ff5a }), flw = T(0xff8bc8);
       const torso = add(new THREE.IcosahedronGeometry(1.5, 1), rock, body, 0, 2.2, 0, 1.04); torso.scale.set(1, 1.05, 0.9);
       const topMoss = add(new THREE.SphereGeometry(1.15, 14, 10), moss, body, 0, 3.0, -0.1); topMoss.scale.set(1.1, 0.4, 1);
       for (let i = 0; i < 9; i++) { const a = -1.3 + i * 0.33, k = add(new THREE.ConeGeometry(0.2, 0.9 + (i % 3) * 0.25, 6), thorn, body, Math.sin(a) * 1.2, 2.5 + Math.cos(i * 1.7) * 0.5, -0.95, 1.06); k.rotation.set(-Math.PI / 2 - 0.5, 0, -Math.sin(a) * 0.8); }

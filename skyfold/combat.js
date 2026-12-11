@@ -99,6 +99,7 @@ window.COMBAT = (() => {
   let scene, lite;
   function buildMob(id, T0) {
     const T = c => LOOK.rim(W.toon(c), 0.26), ol = new THREE.MeshBasicMaterial({ color: 0x2c2340, side: THREE.BackSide });
+    const TD = (c, k, sc = 2.5, str = 1) => window.DETAIL ? DETAIL.apply(T(c), k, { mode: 'obj', scale: sc, str, ao: 0.32 }) : T(c);   // surface detail that sticks to the body (shared/detail.js)
     const root = new THREE.Group(), sq = new THREE.Group(), body = new THREE.Group(); root.add(sq); sq.add(body);
     const add = (g, m, p, x = 0, y = 0, z = 0, o = 0) => { const k = new THREE.Mesh(g, m); k.position.set(x, y, z); k.castShadow = !lite; p.add(k); if (o) { const h = new THREE.Mesh(g, ol); h.scale.setScalar(o); k.add(h); } return k; };
     const eyeM = new THREE.MeshBasicMaterial({ color: 0x2c2340 }), glint = new THREE.MeshBasicMaterial({ color: 0xffffff }), cheek = new THREE.MeshBasicMaterial({ color: 0xff9f9a, transparent: true, opacity: 0.75 });
@@ -110,7 +111,7 @@ window.COMBAT = (() => {
     };
     let o = { ears: [], flower: null };
     if (T0.id === 'mossbun') {   // a round moss bunny with leaf ears and a flower; hops, then body-slams
-      const skin = T(0x6cc15a), belly = T(0xf4f0c8), dark = T(0x4f9a45), ear = T(0x8fd45f);
+      const skin = TD(0x6cc15a, 'bumpy', 1.5, 0.8), belly = TD(0xf4f0c8, 'plaster', 2.5, 0.8), dark = TD(0x4f9a45, 'bumpy', 3), ear = TD(0x8fd45f, 'bark', 2.5, 0.6);
       const b = ART.use(add(new THREE.SphereGeometry(0.55, 20, 14), skin, body, 0, 0.5, 0, 1.06), 'mossbun_body'); b.scale.set(1, 0.86, 1);
       const bl = add(new THREE.SphereGeometry(0.4, 16, 10), belly, body, 0, 0.42, 0.24); bl.scale.set(1, 0.85, 0.6);
       for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; add(new THREE.SphereGeometry(0.1, 8, 6), dark, body, Math.cos(a) * 0.42, 0.72 + (i % 2) * 0.08, Math.sin(a) * 0.3 - 0.2).scale.set(1, 0.5, 1); }
@@ -124,7 +125,7 @@ window.COMBAT = (() => {
       o.feet = [-1, 1].map(s => add(new THREE.SphereGeometry(0.13, 10, 8), dark, sq, 0.24 * s, 0.08, 0.12, 1.08)); o.feet.forEach(f => f.scale.set(1, 0.6, 1.3));
       o.mats = [skin, belly, dark, ear];
     } else if (T0.id === 'puffcap') {   // a chubby mushroom with a spotted cap; puffs a spore ring around itself
-      const stem = T(0xf6e7c8), cap = T(0xe8794a), spot = T(0xfff6e4), dark = T(0xc9b48f);
+      const stem = TD(0xf6e7c8, 'bark', 1.6, 0.5), cap = TD(0xe8794a, 'plaster', 1.6, 1.3), spot = T(0xfff6e4), dark = TD(0xc9b48f, 'bumpy', 3);
       const st = ART.use(add(new THREE.CylinderGeometry(0.34, 0.42, 0.62, 16), stem, body, 0, 0.36, 0, 1.06), 'puffcap_stem'); st.scale.set(1, 1, 0.9);
       const capG = new THREE.SphereGeometry(0.66, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.55); const c = ART.use(add(capG, cap, body, 0, 0.74, 0, 1.05), 'puffcap_cap'); c.scale.set(1, 0.72, 1);
       o.flower = c;   // the cap wobbles like the Mossbun's flower spins
@@ -133,7 +134,7 @@ window.COMBAT = (() => {
       o.feet = [-1, 1].map(s => add(new THREE.SphereGeometry(0.14, 10, 8), dark, sq, 0.2 * s, 0.07, 0.08, 1.08)); o.feet.forEach(f => f.scale.set(1, 0.55, 1.3));
       o.mats = [stem, cap, spot, dark];
     } else {   // Pebblit: a sturdy rock turtle with a pebbly shell; charges in a straight line
-      const shell = T(0x9a8a7a), rock = T(0x7d6f63), skin = T(0xc9d3a0), dark = T(0x6c7a4a);
+      const shell = TD(0x9a8a7a, 'scale', 1.4, 1.3), rock = TD(0x7d6f63, 'rock', 2, 1.2), skin = TD(0xc9d3a0, 'scale', 4, 0.7), dark = TD(0x6c7a4a, 'bumpy', 3);
       const sh = add(new THREE.SphereGeometry(0.72, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), shell, body, 0, 0.3, -0.05, 1.05); sh.scale.set(1, 0.75, 1.05);
       for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.2, r = i % 2 ? 0.45 : 0.25; add(new THREE.DodecahedronGeometry(0.11 + (i % 3) * 0.03), rock, sh, Math.cos(a) * r, Math.sqrt(0.72 * 0.72 - r * r) - 0.03, Math.sin(a) * r).rotation.set(i, i * 2, 0); }
       const rim = add(new THREE.CylinderGeometry(0.74, 0.7, 0.12, 20), rock, body, 0, 0.3, -0.05); rim.scale.z = 1.05;

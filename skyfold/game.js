@@ -85,6 +85,7 @@
     sun.castShadow = true; sun.shadow.mapSize.set(QL.shadow, QL.shadow); const sc = sun.shadow.camera; sun.shadow.radius = 3;
     sc.left = sc.bottom = -16; sc.right = sc.top = 16; sc.near = 1; sc.far = 100; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
   }
+  DETAIL.cfg.on = !lite; DETAIL.cfg.res = IN.isTouch ? 128 : 256;   // surface normal maps (shared/detail.js): off on Low, small on phones
   W.build(scene, lite, QL.dens); LOOK.init(scene, lite);
   const novice = PL.build(lite); scene.add(novice);
   FX.init(scene, lite); FX.setQuality(QL.name); FX.cam = CAM; CB.init(scene, lite); JOBS.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() }); LOOT.init(scene); TOWN.init(scene, lite, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() }); MAP.init(scene, { open: () => openJobs(), close: () => closeJobs(), save: () => saveOpts() });
