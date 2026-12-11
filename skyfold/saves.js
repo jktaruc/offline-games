@@ -59,7 +59,7 @@ window.SAVES = (() => {
   // ---------- the screen (title and pause menu) ----------
   let hooks = { before: () => {}, after: () => {}, playing: () => false }, U = null;
   const el = () => $('#saves'), D = () => CHARS.data();
-  const who = s => `${esc(s.name)} <small>Lv ${(s.prog && s.prog.lv) || 1}${s.test ? ' · test' : ''}</small>`;
+  const who = s => `${esc(s.name)} <small>Lv ${esc(String((s.prog && s.prog.lv) || 1))}${s.test ? ' · test' : ''}</small>`;
   function open() {
     hooks.before();   // the game saves first, so an export carries the latest progress
     U = { tab: 'export', code: '', file: '', msg: '', err: '', got: null, arm: -1 }; el().hidden = false; draw();
@@ -91,40 +91,69 @@ window.SAVES = (() => {
     el().querySelector('.panel').innerHTML = h;
   }
   const fname = got => `skyfold-${got.slots.length > 1 ? 'all' : got.slots[0].name.replace(/[^\w-]+/g, '_')}-${new Date().toISOString().slice(0, 10)}.txt`;
+  // A newer action or a closed dialog invalidates pending browser callbacks.
+  function beginAction() {
+    const action = U.action = {};
+    return () => U && U.action === action;
+  }
   async function onClick(e) {
-    const b = e.target.closest('button'); if (!b || !U) return; const d = b.dataset; AUDIO.play('click');
+    const b = e.target.closest('button'); if (!b || !U) return; const d = b.dataset, current = beginAction(); AUDIO.play('click');
     if (d.tab) { U.tab = d.tab; U.code = ''; U.err = ''; U.msg = ''; U.got = null; U.arm = -1; draw(); return; }
     if (d.exp !== undefined) {
       const all = D().slots.map((s, i) => [i, s]).filter(x => x[1]), pick = d.exp === 'all' ? all : all.filter(x => x[0] === +d.exp);
-      U.obj = payload(pick); U.code = await encode(U.obj); U.err = '';
+      const obj = payload(pick), code = await encode(obj);
+      if (!current()) return;
+      U.obj = obj; U.code = code; U.err = '';
       U.msg = `${pick.length > 1 ? 'All characters' : pick[0][1].name}: copy the code somewhere safe, or download the file.`; draw(); return;
     }
     if (d.do === 'close') { close(); return; }
-    if (d.do === 'copy') { const ta = $('#sv-code'); let ok = false; try { await navigator.clipboard.writeText(U.code); ok = true; } catch (er) { ta.select(); try { ok = document.execCommand('copy'); } catch (er2) { ok = false; } }
+    if (d.do === 'copy') { const ta = $('#sv-code'); let ok = false; try { await navigator.clipboard.writeText(U.code); ok = true; } catch (er) { if (!current()) return; ta.select(); try { ok = document.execCommand('copy'); } catch (er2) { ok = false; } }
+      if (!current()) return;
       U.msg = ok ? 'Copied. Paste it into a note or a message to yourself.' : 'Select the code and copy it by hand.'; draw(); return; }
     if (d.do === 'dl' || d.do === 'share') {
       const blob = new Blob([U.code], { type: 'text/plain' }), name = fname(U.obj);
-      if (d.do === 'share') { try { const f = new File([blob], name, { type: 'text/plain' }); if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Skyfold save' }); return; } } catch (er) { /* cancelled */ } }
+      if (d.do === 'share') { try { const f = new File([blob], name, { type: 'text/plain' }); if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Skyfold save' }); return; } } catch (er) { return; } }
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
       U.msg = `Saved ${name}. On a phone it is in Downloads or Files.`; draw(); return;
     }
-    if (d.do === 'read') { U.code = $('#sv-in').value; await read(U.code); return; }
+    if (d.do === 'read') { U.code = $('#sv-in').value; await read(U.code, current); return; }
     if (d.do === 'again') { U.got = null; U.code = ''; U.err = ''; U.msg = ''; U.arm = -1; draw(); return; }
-    if (d.do === 'all') { if (U.arm !== 99) { U.arm = 99; draw(); return; } U.got.slots.forEach((s, k) => put(s, Number.isInteger(s.slot) && s.slot >= 0 && s.slot < 4 ? s.slot : k)); done(); return; }
+    if (d.do === 'all') {
+      if (U.arm !== 99) { U.arm = 99; draw(); return; }
+      const entries = U.got.slots.map((s, k) => [Number.isInteger(s.slot) && s.slot >= 0 && s.slot < 4 ? s.slot : k, s]);
+      if (put(entries)) done();
+      return;
+    }
     if (d.to) {
       const [k, i] = d.to.split(':').map(Number), key = k * 10 + i;
       if (D().slots[i] && U.arm !== key) { U.arm = key; draw(); return; }   // ask before overwriting
-      put(U.got.slots[k], i); U.got.slots.splice(k, 1); U.arm = -1;
+      if (!put([[i, U.got.slots[k]]])) return;
+      U.got.slots.splice(k, 1); U.arm = -1;
       if (!U.got.slots.length) done(); else { U.msg = 'Imported. Pick a slot for the next one.'; draw(); }
     }
   }
-  function put(s, i) { CHARS.importSlot(i, s); if (hooks.playing() && CHARS.data().active === i) U.reload = true; }
-  function done() { U.got = null; U.code = ''; U.err = ''; U.arm = -1; U.msg = 'Imported. Pick the character on the title screen.'; CHARS.list(); if (U.reload) { location.reload(); return; } draw(); }
-  async function read(text) { const r = await decode(text); if (r.ok) { U.got = r.data; U.err = ''; U.msg = ''; } else { U.got = null; U.err = r.err; } U.arm = -1; draw(); }
+  function put(entries) {
+    U.arm = -1;
+    U.err = '';
+    if (!CHARS.importSlots(entries)) {
+      U.err = 'Import failed. Check browser storage and try again. Your characters are unchanged.';
+      draw();
+      return false;
+    }
+    if (hooks.playing() && entries.some(([i]) => i === D().active)) {
+      location.reload();
+      return false;
+    }
+    CHARS.list();
+    return true;
+  }
+  function done() { U.got = null; U.code = ''; U.err = ''; U.arm = -1; U.msg = 'Imported. Pick the character on the title screen.'; draw(); }
+  async function read(text, current) { const r = await decode(text); if (!current()) return; if (r.ok) { U.got = r.data; U.err = ''; U.msg = ''; } else { U.got = null; U.err = r.err; } U.arm = -1; draw(); }
   function onChange(e) {
     if (e.target.id !== 'sv-file' || !U) return; const f = e.target.files && e.target.files[0]; if (!f) return;
+    const current = beginAction();
     if (f.size > 2e6) { U.err = 'That file is too big to be a Skyfold save.'; draw(); return; }
-    const fr = new FileReader(); fr.onload = () => { U.code = String(fr.result || ''); read(U.code); }; fr.onerror = () => { U.err = 'That file could not be read.'; draw(); }; fr.readAsText(f);
+    const fr = new FileReader(); fr.onload = () => { if (!current()) return; U.code = String(fr.result || ''); read(U.code, current); }; fr.onerror = () => { if (!current()) return; U.err = 'That file could not be read.'; draw(); }; fr.readAsText(f);
   }
   function bind(h) {
     hooks = { ...hooks, ...h };

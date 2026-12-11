@@ -30,15 +30,28 @@ window.CHARS = (() => {
     return { name: String(s.name || 'Novice').slice(0, 14), look: { body: lk.body === 'f' ? 'f' : 'm', style: ALLSTYLES.includes(lk.style) ? lk.style : 'tufted', hair: pick(lk.hair, HAIR), skin: pick(lk.skin, SKIN), outfit: pick(lk.outfit, OUTFIT) },
       prog: s.prog && typeof s.prog === 'object' ? s.prog : null, test: !!s.test, t: +s.t || 0 };
   }
-  const write = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { /* private mode */ } };
+  function write(data = D) {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
+    catch (e) { return false; }
+  }
   // first run with characters: the old save becomes slot 1 so nothing is lost
   function init(oldProg) {
     if (read()) return;
     if (oldProg && typeof oldProg === 'object' && (oldProg.lv > 1 || oldProg.jlv > 1 || oldProg.job || oldProg.loot)) D.slots[0] = { name: 'Novice', look: { ...DEFLOOK }, prog: oldProg, test: false, t: Date.now() };
     write();
   }
-  // save import (saves.js): one character into slot i, cleaned like a stored one
-  function importSlot(i, s) { if (!(i >= 0 && i < N)) return false; D.slots[i] = clean({ ...s, t: Date.now() }); write(); return true; }
+  // Publish the entire import only after the single storage write succeeds.
+  function importSlots(entries) {
+    const slots = D.slots.slice();
+    for (const [i, s] of entries) {
+      if (!Number.isInteger(i) || i < 0 || i >= N || !s) return false;
+      slots[i] = clean({ ...s, t: Date.now() });
+    }
+    if (!write({ ...D, slots })) return false;
+    D.slots = slots;
+    return true;
+  }
+  const importSlot = (i, s) => importSlots([[i, s]]);
   const active = () => D.active >= 0 ? D.slots[D.active] : null;
   function saveProg(p) { const s = active(); if (!s) return; s.prog = p; s.t = Date.now(); write(); }
 
@@ -87,7 +100,7 @@ window.CHARS = (() => {
   function list() {
     const el = $('#slots'); if (!el) return;
     el.innerHTML = D.slots.map((s, i) => s
-      ? `<div class="slot"><button class="sl-play" data-play="${i}"><b>${esc(s.name)}</b><small>${s.look.body === 'f' ? 'Female' : 'Male'} &middot; Lv ${(s.prog && s.prog.lv) || 1} ${jobName(s.prog)}${s.test ? ' &middot; test' : ''}</small></button><button class="sl-del" data-del="${i}" aria-label="Delete">&#128465;</button></div>`
+      ? `<div class="slot"><button class="sl-play" data-play="${i}"><b>${esc(s.name)}</b><small>${s.look.body === 'f' ? 'Female' : 'Male'} &middot; Lv ${esc((s.prog && s.prog.lv) || 1)} ${jobName(s.prog)}${s.test ? ' &middot; test' : ''}</small></button><button class="sl-del" data-del="${i}" aria-label="Delete">&#128465;</button></div>`
       : `<div class="slot"><button class="sl-new" data-new="${i}">+ New character</button></div>`).join('');
   }
   let delArm = -1, delT = 0;
@@ -174,5 +187,5 @@ window.CHARS = (() => {
     $('#create').addEventListener('pointerdown', e => e.stopPropagation());
     list();
   }
-  return { init, bind, list, importSlot, load, openCreate, closeCreate, saveProg, applyLook, active, creating: () => !!C, data: () => D, STYLES, BODIES, HAIR, SKIN, OUTFIT };
+  return { init, bind, list, importSlots, importSlot, load, openCreate, closeCreate, saveProg, applyLook, active, creating: () => !!C, data: () => D, STYLES, BODIES, HAIR, SKIN, OUTFIT };
 })();
