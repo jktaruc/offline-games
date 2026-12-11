@@ -12,6 +12,9 @@
   <link rel="stylesheet" href="menu.css" />
   <link rel="stylesheet" href="ui/icons.css" />
   <link rel="stylesheet" href="ui.css" />
+  <script>/* startup errors show on the title screen (so a phone screenshot tells us what broke) */
+    window.addEventListener('error', function (e) { try { var p = document.querySelector('#title .panel') || document.body, d = document.getElementById('bootErr') || p.appendChild(document.createElement('p')); d.id = 'bootErr'; d.style.cssText = 'color:#ffb0a0;font:700 13px sans-serif;word-break:break-all;margin:10px 0'; d.textContent += 'Startup error: ' + e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ') '; } catch (_) {} });
+  </script>
 <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-180.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />

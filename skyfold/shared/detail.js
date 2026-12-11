@@ -8,7 +8,8 @@
 //   mask: GLSL that sets float dM (0-1) from vec3 dP (pattern position) and vec3 dN (world or object normal): where detail shows
 // cfg.on false (Low quality) leaves materials untouched; cfg.res is the texture size (128 on phones, 256 elsewhere).
 window.DETAIL = (() => {
-  const cfg = { on: true, res: 256 }, tex = {}, stats = { textures: 0, bytes: 0 };
+  const touchy = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)),   // phones and iPads: off until verified on a real device (build 6 stuck on iOS Safari)
+    cfg = { on: !touchy && !/[?&]nodetail/.test(location.search), res: 256 }, tex = {}, stats = { textures: 0, bytes: 0 };
   // ---------- tileable noise ----------
   const hash = (i, j, s) => { let h = (i * 374761393 + j * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const wrap = (a, P) => ((a % P) + P) % P;

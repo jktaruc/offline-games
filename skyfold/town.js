@@ -282,7 +282,7 @@ window.TOWN = (() => {
     // name tags
     const tags = document.getElementById('npctags');
     for (const p of T.npcs) { const d = document.createElement('div'); d.innerHTML = `${p.name}<small>${p.role || ''}</small>`; tags.appendChild(d); p.tag = d; }
-    if (window.DETAIL) T.merged = DETAIL.merge(stat);   // ~400 static meshes become one draw per material
+    if (window.DETAIL && DETAIL.cfg.on) T.merged = DETAIL.merge(stat);   // ~400 static meshes become one draw per material
   }
 
   // ---------- per step: safe zone, who you can talk to, talking ----------
