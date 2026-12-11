@@ -1,6 +1,6 @@
 /* Skyfold look: UI polish layered over style.css (graphics select, bag/shop/HUD tidy-ups). */
-.qrow { display: flex; align-items: center; gap: 8px; background: none !important; box-shadow: none !important; padding: 0 !important; }
-.qrow select { flex: 1; min-width: 0; font: 800 14px var(--round); color: var(--ink); padding: 6px 8px; border-radius: 10px; border: 2px solid #d9cdb8; background: #fffaf0; }
+.opts .qrow { display: flex; align-items: center; gap: 8px; background: none !important; box-shadow: none !important; padding: 0 !important; }
+.opts .qrow select { flex: 1; min-width: 0; font: 800 14px var(--round); color: var(--ink); padding: 6px 8px; border-radius: 10px; border: 2px solid #d9cdb8; background: #fffaf0; }
 .qrow small { font-weight: 700; color: var(--ink); opacity: 0.6; white-space: nowrap; }
 /* one icon style everywhere: items sit on a soft rounded tile (bag grid, gear list, gear slots, shop rows) */
 .srow img, .bgear img, .bslot img, .bit img { background: radial-gradient(#fffd 30%, #fff6 70%); border-radius: 10px; padding: 2px; box-sizing: border-box; }
