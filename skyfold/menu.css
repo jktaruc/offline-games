@@ -96,3 +96,5 @@ body #trial { background: #0b1f24dd; border-color: var(--m-line); } body #trial 
 /* input hints bar inside screens */
 .mhint { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--m-line); display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; color: var(--m-mut); font-size: 13px; font-weight: 800; }
 body.touch .mhint, body.nopadhint .mhint { display: none; }
+/* the battle-log button is for play: hide it on the title and character screens */
+body:has(#title:not([hidden])) #tlog, body:has(#create:not([hidden])) #tlog { display: none !important; }
