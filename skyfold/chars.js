@@ -67,15 +67,16 @@ window.CHARS = (() => {
     const st = lk.style;
     if (st === 'short') { h.back.scale.multiplyScalar(0.85); h.locks.forEach(m => { m.visible = false; }); }
     else if (st === 'long') { h.tail.visible = true; h.locks.forEach(m => { m.scale.y *= 2; m.position.y -= 0.07; }); }
-    else if (st === 'bun') { h.bun.visible = true; h.locks.forEach(m => { m.scale.multiplyScalar(0.8); }); }
-    else if (st === 'bob') { h.back.scale.set(h.bs.x * 1.12, h.bs.y * 0.95, h.bs.z * 1.05); h.locks.forEach(m => { m.scale.set(1.3 * m.scale.x, 1.25 * m.scale.y, 1.2 * m.scale.z); m.position.y -= 0.03; }); }
+    else if (st === 'bun') { h.bun.visible = true; h.locks.forEach(m => { m.scale.multiplyScalar(0.45); m.position.y += 0.08; }); }
+    else if (st === 'bob') { h.back.scale.set(h.bs.x * 1.12, h.bs.y * 0.95, h.bs.z * 1.05); h.locks.forEach(m => { m.scale.set(1.6 * m.scale.x, 0.62 * m.scale.y, 1.45 * m.scale.z); m.position.y += 0.05; }); }   // chin-length and full
+    else if (st === 'tufted') { h.locks.forEach(m => { m.scale.x *= 0.75; m.scale.y *= 0.5; m.position.y += 0.06; }); }   // the new rig's default locks are long; tufted keeps them shorter so Long reads apart
     else if (st === 'spiky') { h.spikes.forEach(m => { m.visible = true; }); h.back.scale.multiplyScalar(0.9); h.locks.forEach(m => { m.scale.multiplyScalar(0.7); }); }
-    else if (st === 'swept') { h.fringe.scale.set(h.fs.x * 2.1, h.fs.y * 1.5, h.fs.z * 1.2); h.fringe.position.x = 0.03; h.fringe.position.y += 0.04; h.locks[0] && (h.locks[0].visible = false); }
+    else if (st === 'swept') { h.fringe.scale.set(h.fs.x * 1.15, h.fs.y * 1.35, h.fs.z * 1.15); h.fringe.position.x = 0.03; h.fringe.position.y += 0.02; h.locks[0] && (h.locks[0].visible = false); }
     // body: female narrower shoulders and a flared longer tunic; male broader, a shorter hem, brows
     r.torso.scale.x = h.ts.x * (f ? 0.92 : 1.08); r.torso.scale.z = h.ts.z * (f ? 0.95 : 1.02);
     r.skirt.scale.set(h.ks.x * (f ? 1.1 : 0.98), h.ks.y * (f ? 1.2 : 0.8), h.ks.z * (f ? 1.04 : 0.98));
     r.armL.position.x = f ? 0.235 : 0.262; r.armR.position.x = -r.armL.position.x;
-    h.brows.forEach(m => { m.visible = !f; });
+    h.brows.forEach(m => { m.visible = false; }); r.faceRow = f ? 0 : 1;   // brows and lashes are drawn in the face atlas (player.js): row 1 is the male face
   }
 
   // ---------- title list and creation screen ----------

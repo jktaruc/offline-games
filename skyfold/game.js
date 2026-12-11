@@ -52,7 +52,7 @@
     if (level >= 2 && sun.castShadow) { sun.castShadow = false; renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); }
   }
   const scene = new THREE.Scene();
-  const FOG = 0xdde2f5; scene.fog = new THREE.Fog(FOG, 70, 560); scene.background = new THREE.Color(FOG);
+  const FOG = 0xd4def6; scene.fog = new THREE.Fog(FOG, 42, 470); scene.background = new THREE.Color(FOG);   // bluish aerial haze that starts closer, so distance reads
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1500); CAM.cam = camera;
   // post pass (bloom-like glow, sun shafts, grading, vignette): full quality only, and only if float render targets exist
   const post = QL.post && ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some(x => renderer.extensions.has(x));
@@ -77,8 +77,8 @@
         c += vec3(1.0,0.8,0.6) * 0.1 * exp(-abs(h) * 14.0) * (0.4 + 0.6 * s);   // horizon haze glow toward the sun
         gl_FragColor = vec4(pow(c, vec3(lin)), 1.0); }` }));
   const skyU = sky.material.uniforms; sky.renderOrder = 999; scene.add(sky);   // drawn last: only the uncovered pixels pay for it
-  const hemi = new THREE.HemisphereLight(0xcfe3ff, 0xa58f7e, 1.45); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffd8a2, 2.6); scene.add(sun, sun.target);   // warm key
+  const hemi = new THREE.HemisphereLight(0xcfe0ff, 0xb39272, 1.6); scene.add(hemi);   // sky above, warm grass bounce below; a little stronger so shadows read softer
+  const sun = new THREE.DirectionalLight(0xffd59c, 2.65); scene.add(sun, sun.target);   // warm key
   const fill = new THREE.DirectionalLight(0x8fa9ff, 0.45); scene.add(fill, fill.target);   // cool fill from the shadow side
   const SUN_OFF = SUN_DIR.clone().multiplyScalar(40);
   if (!lite) {
@@ -158,6 +158,12 @@
   lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
   const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
   const speedLines = new THREE.LineSegments(lineGeo, lineMat); speedLines.frustumCulled = false; scene.add(speedLines);
+  // grass flattens round the locked or nearest fighting monster too, so small ones (Mossbun) stay visible; borrows footprint slot 3
+  function flattenAtFoe() {
+    let f = CB.S.lock && CB.S.lock.alive ? CB.S.lock : null, best = 12;
+    if (!f) for (const m of CB.mobs) { if (!m.alive || !m.aggro) continue; const d = Math.hypot(m.x - P.pos.x, m.z - P.pos.z); if (d < best) { best = d; f = m; } }
+    if (f) STYLE.PUSH.value[3].set(f.x, f.y, f.z, 1);
+  }
   for (let i = 0; i < NL; i++) lines.push({ x: 0, y: 0, z: 0, life: 0 });
   function tickLines(dt) {
     if (!NL) return;
@@ -316,7 +322,7 @@
     if (P.state !== 'ground') return;
     for (const s of W.SUMMITS) {
       if (seen.has(s.name) || P.pos.y < s.y || Math.hypot(P.pos.x - s.x, P.pos.z - s.z) > s.r) continue;
-      seen.add(s.name); HUD.popup(s.name, s.sub); AU.play('summit'); evCount.summit = (evCount.summit || 0) + 1;
+      seen.add(s.name); HUD.popup(s.name, s.sub); AU.play('summit'); evCount.summit = (evCount.summit || 0) + 1; PL.onEventForRig({ type: 'summit' });
       for (let i = 0; i < (lite ? 8 : 20); i++) puff(P.pos.x, P.pos.y + 1, P.pos.z, { sp: 1 + Math.random() * 2.5, vy: 2 + Math.random() * 2, size: 0.18, grow: 0.2, color: DUST.spark, life: 0.9, grav: 4 });
     }
   }
@@ -363,7 +369,7 @@
     }
     sun.position.copy(renderPos).add(SUN_OFF); sun.target.position.copy(renderPos);
     fill.position.copy(renderPos).addScaledVector(SUN_OFF, -0.6); fill.target.position.copy(renderPos);
-    W.tick(dt); W.push(P.pos.x, P.pos.y, P.pos.z, dt); W.lodGrass(camera.position.x, camera.position.y, camera.position.z); tickPuffs(dt); tickLines(dt); tickLeaves(dt, renderPos); tickTrails();
+    W.tick(dt); W.push(P.pos.x, P.pos.y, P.pos.z, dt); flattenAtFoe(); W.lodGrass(camera.position.x, camera.position.y, camera.position.z); tickPuffs(dt); tickLines(dt); tickLeaves(dt, renderPos); tickTrails();
     CB.animate(dt, renderT += dt, alpha); JOBS.animate(dt, renderT); TOWN.animate(dt, renderT, camera); MAP.animate(dt, renderT); QUESTS.animate(dt, renderT); LOOT.renderPicks(renderT);
     const A = P.act, ska = A && A.sk, lastH = ska ? ska.hits.reduce((a, h) => Math.max(a, h === 'land' ? (A.landed >= 0 ? A.landed : 9) : h), 0) : 0;
     PL.rig.sBase.getWorldPosition(fxb); PL.rig.sTip.getWorldPosition(fxv);
@@ -559,6 +565,23 @@
       IN.press('attack'); for (let i = 0; i < 11; i++) step(); CB.S.lock = m; G.noLoop = true; for (let i = 0; i < 4; i++) { PL.rig.w.act = 1; render(STEP, 1, i === 0); } }
     if (shot === 'glide') { PL.place(T.x + T.r2 - 0.5, T.z, Math.PI / 2, T.top); CAM.set(Math.PI / 2 - 0.5, 0.15, 5); IN.keys.KeyW = true; for (let i = 0; i < 30; i++) step(); IN.press('jump'); for (let i = 0; i < 60; i++) step(); IN.clear(); }
     for (let i = 0; i < (lite ? 30 : 3); i++) render(lite ? STEP : 0.3, 1, i === 0);
+    const cs = shot.startsWith('char-') && shot.slice(5);   // close-ups of the Novice for art checks: char-front|side|back|run|attack|glide|shield
+    if (cs) {
+      const S0 = W.SPAWN; G.noLoop = true;
+      if (cs === 'glide') { PL.place(S0.x, S0.z, S0.yaw, W.groundAt(S0.x, S0.z, 999).y + 14); for (let i = 0; i < 12; i++) step(); IN.press('jump'); for (let i = 0; i < 50; i++) step(); }
+      else { PL.place(S0.x, S0.z, S0.yaw); for (let i = 0; i < 30; i++) step(); }
+      if (cs === 'run') { IN.keys.KeyW = IN.keys.ShiftLeft = true; for (let i = 0; i < 40; i++) step(); IN.clear(); }
+      if (cs === 'attack') { IN.press('attack'); for (let i = 0; i < 11; i++) step(); }
+      for (let i = 0; i < 40; i++) { if (cs === 'attack') PL.rig.w.act = 1; PL.animate(cs === 'run' ? 0 : STEP, P.pos); }
+      if (cs === 'shield') PL.rig.shield.visible = true;
+      const st = (location.search.match(/[?&]style=(\w+)/) || [])[1];   // e.g. ?style=f-long: body and hair style from chars.js
+      const pj = (location.search.match(/[?&]pjob=(\w+)/) || [])[1], gr = (location.search.match(/[?&]gear=([\w,]+)/) || [])[1];   // job outfit preview; gear ids to wear
+      if (pj) JOBS.previewJob(pj);
+      if (gr) { const ids = {}; for (const id of gr.split(',')) if (GEAR.DEF[id]) ids[GEAR.DEF[id].slot === 'acc' ? (ids.acc1 ? 'acc2' : 'acc1') : GEAR.DEF[id].slot] = id; GEAR.show(PL.rig, ids); PL.animate(STEP, P.pos); }
+      if (st && window.CHARS) { CHARS.applyLook({ body: st[0], style: st.slice(2), hair: 0x6b4a3a, skin: 0xffd9b8, outfit: st[0] === 'f' ? 0xe07aa8 : 0x4aa3c9 }); PL.animate(STEP, P.pos); }
+      const r = PL.rig.root, f = { side: Math.PI / 2, back: Math.PI, front: 0, shield: 1.2, glide: 2.4, attack: -0.5, face: 0 }[cs], y = r.rotation.y + (f === undefined ? 0.7 : f), d = cs === 'glide' ? 3.2 : cs === 'face' ? 1.0 : 2.1;
+      camera.position.set(r.position.x + Math.sin(y) * d, r.position.y + (cs === 'glide' ? 1.6 : cs === 'face' ? 1.22 : 1.15), r.position.z + Math.cos(y) * d); camera.lookAt(r.position.x, r.position.y + (cs === 'glide' ? 0.9 : cs === 'face' ? 1.12 : 0.75), r.position.z); renderer.render(scene, camera);
+    }
     if (/[?&]full\b/.test(location.search)) { const d = document.createElement('pre'); d.id = 'shotdata'; d.textContent = canvas.toDataURL('image/jpeg', 0.85); document.body.appendChild(d); }   // tools: full-quality screenshots
   }
   if (location.hash === '#bot') document.write('<script src="bot.js"><\/script>');   // dev: tools/bot.py

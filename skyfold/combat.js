@@ -111,24 +111,24 @@ window.COMBAT = (() => {
     let o = { ears: [], flower: null };
     if (T0.id === 'mossbun') {   // a round moss bunny with leaf ears and a flower; hops, then body-slams
       const skin = T(0x6cc15a), belly = T(0xf4f0c8), dark = T(0x4f9a45), ear = T(0x8fd45f);
-      const b = add(new THREE.SphereGeometry(0.55, 20, 14), skin, body, 0, 0.5, 0, 1.06); b.scale.set(1, 0.86, 1);
+      const b = ART.use(add(new THREE.SphereGeometry(0.55, 20, 14), skin, body, 0, 0.5, 0, 1.06), 'mossbun_body'); b.scale.set(1, 0.86, 1);
       const bl = add(new THREE.SphereGeometry(0.4, 16, 10), belly, body, 0, 0.42, 0.24); bl.scale.set(1, 0.85, 0.6);
       for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; add(new THREE.SphereGeometry(0.1, 8, 6), dark, body, Math.cos(a) * 0.42, 0.72 + (i % 2) * 0.08, Math.sin(a) * 0.3 - 0.2).scale.set(1, 0.5, 1); }
       const leaf = new THREE.Shape(); leaf.moveTo(0, 0); leaf.quadraticCurveTo(0.2, 0.18, 0, 0.55); leaf.quadraticCurveTo(-0.2, 0.18, 0, 0);
       const lg = new THREE.ExtrudeGeometry(leaf, { depth: 0.04, bevelEnabled: false }); lg.translate(0, 0, -0.02);
-      o.ears = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(0.22 * s, 0.85, -0.02); body.add(g); add(lg, ear, g, 0, 0, 0, 1.05).rotation.y = 0.3 * s; g.rotation.z = -0.35 * s; return g; });
+      o.ears = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(0.22 * s, 0.85, -0.02); body.add(g); ART.use(add(lg, ear, g, 0, 0, 0, 1.05), 'mossbun_ear').rotation.y = 0.3 * s; g.rotation.z = -0.35 * s; return g; });
       const flower = o.flower = new THREE.Group(); flower.position.set(0.05, 0.98, 0.08); body.add(flower);
       for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; add(new THREE.SphereGeometry(0.06, 8, 6), T(0xffb8d4), flower, Math.cos(a) * 0.07, 0, Math.sin(a) * 0.07).scale.set(1, 0.5, 1); }
       add(new THREE.SphereGeometry(0.045, 8, 6), T(0xffe38a), flower, 0, 0.02, 0);
-      Object.assign(o, face(body, 0.6, 0.45));
+      Object.assign(o, face(body, 0.6, 0.52));   // 0.45 sat inside the body: the face never showed
       o.feet = [-1, 1].map(s => add(new THREE.SphereGeometry(0.13, 10, 8), dark, sq, 0.24 * s, 0.08, 0.12, 1.08)); o.feet.forEach(f => f.scale.set(1, 0.6, 1.3));
       o.mats = [skin, belly, dark, ear];
     } else if (T0.id === 'puffcap') {   // a chubby mushroom with a spotted cap; puffs a spore ring around itself
       const stem = T(0xf6e7c8), cap = T(0xe8794a), spot = T(0xfff6e4), dark = T(0xc9b48f);
-      const st = add(new THREE.CylinderGeometry(0.34, 0.42, 0.62, 16), stem, body, 0, 0.36, 0, 1.06); st.scale.set(1, 1, 0.9);
-      const capG = new THREE.SphereGeometry(0.66, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.55); const c = add(capG, cap, body, 0, 0.74, 0, 1.05); c.scale.set(1, 0.72, 1);
+      const st = ART.use(add(new THREE.CylinderGeometry(0.34, 0.42, 0.62, 16), stem, body, 0, 0.36, 0, 1.06), 'puffcap_stem'); st.scale.set(1, 1, 0.9);
+      const capG = new THREE.SphereGeometry(0.66, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.55); const c = ART.use(add(capG, cap, body, 0, 0.74, 0, 1.05), 'puffcap_cap'); c.scale.set(1, 0.72, 1);
       o.flower = c;   // the cap wobbles like the Mossbun's flower spins
-      for (let i = 0; i < 7; i++) { const a = i * 2.1 + 0.3, r = i ? 0.42 : 0, y = i ? 0.82 : 1.06; add(new THREE.SphereGeometry(i ? 0.09 : 0.11, 8, 6), spot, c, Math.cos(a) * r, (y - 0.62) / 0.72 * 0.9, Math.sin(a) * r).scale.set(1, 0.45, 1); }
+      for (let i = 0; i < 7; i++) { const a = i * 2.1 + 0.3, r = i ? 0.42 : 0; add(new THREE.SphereGeometry(i ? 0.09 : 0.11, 8, 6), spot, c, Math.cos(a) * r, Math.sqrt(0.4356 - r * r) - 0.02, Math.sin(a) * r).scale.set(1, 0.45, 1); }
       Object.assign(o, face(body, 0.42, 0.34, 0.14));
       o.feet = [-1, 1].map(s => add(new THREE.SphereGeometry(0.14, 10, 8), dark, sq, 0.2 * s, 0.07, 0.08, 1.08)); o.feet.forEach(f => f.scale.set(1, 0.55, 1.3));
       o.mats = [stem, cap, spot, dark];

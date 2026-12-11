@@ -378,7 +378,8 @@ window.TOWN = (() => {
     }
     if (!T.built) return;
     if (T.mill) T.mill.rotation.z += dt * 0.7;
-    if (T.crystal) { T.crystal.rotation.y += dt * 0.9; T.crystal.position.y = 2.1 + Math.sin(t * 1.6) * 0.12; T.halo.material.opacity = 0.13 + 0.06 * Math.sin(t * 2.3); }
+    if (T.crystal) { T.crystal.rotation.y += dt * 0.9; T.crystal.position.y = 2.1 + Math.sin(t * 1.6) * 0.12; T.halo.material.opacity = 0.13 + 0.06 * Math.sin(t * 2.3);
+      T.crystal.visible = T.crystal.getWorldPosition(T.cwp || (T.cwp = new THREE.Vector3())).distanceTo(CAMERA.pos) > 1.4; }   // no collider, so the camera can sit inside it: hide it then
     const paused = !!T.open;
     for (const p of T.npcs) {
       if (p.noBody) continue;

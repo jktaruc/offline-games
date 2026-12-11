@@ -150,7 +150,7 @@ window.GEAR = (() => {
       list.push(0);   // the shield group already exists in the rig; show() recolours it
     } else if (d.slot === 'head') {
       const hh = rig.head, cm = mk(v.c);
-      const dome = (r, to) => { const m = part(list, hh, new TH.SphereGeometry(r, 16, 12, 0, Math.PI * 2, 0, to), cm, 0, 0.03, -0.025, 0); m.rotation.x = -0.3; return m; };
+      const dome = (r, to) => { const m = part(list, hh, new TH.SphereGeometry(r * 1.13, 16, 12, 0, Math.PI * 2, 0, to), cm, 0, 0.03, -0.025, 0); m.rotation.x = -0.3; return m; };
       if (id === 'leafcap') { dome(0.31, Math.PI * 0.52); part(list, hh, new TH.ConeGeometry(0.07, 0.24, 4), mk(0x7fd05f), 0.03, 0.34, 0.0).rotation.set(-0.5, 0.3, 0.2); part(list, hh, new TH.TorusGeometry(0.28, 0.025, 5, 20, Math.PI), cm, 0, 0.1, 0.06, 0).rotation.set(Math.PI / 2 - 0.2, 0, Math.PI); }
       if (id === 'windhood') { dome(0.3, Math.PI * 0.56); const tail = part(list, hh, new TH.ConeGeometry(0.15, 0.4, 8), cm, 0, -0.02, -0.34); tail.rotation.x = -1.9; tail.scale.set(1, 1, 0.7); const f = part(list, hh, new TH.ConeGeometry(0.035, 0.34, 4), mk(v.c2), 0.12, 0.3, -0.08, 1.1); f.rotation.set(-0.5, 0, -0.5); }
       if (id === 'thorncrown') { const ring = part(list, hh, new TH.TorusGeometry(0.255, 0.028, 6, 20), cm, 0, 0.17, -0.02, 1.1); ring.rotation.x = Math.PI / 2 - 0.3; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, c = part(list, hh, new TH.ConeGeometry(0.035, 0.15, 4), cm, Math.sin(a) * 0.255, 0.17 + 0.08 + Math.cos(a) * -0.04, Math.cos(a) * 0.255 - 0.02, 1.1); c.rotation.x = -0.3; }

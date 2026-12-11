@@ -169,8 +169,8 @@ window.JOBS = (() => {
     // Bladeguard: steel pauldrons on both shoulders and a steel circlet
     const bg = R.acc.bladeguard = [];
     for (const a of [rig.armL, rig.armR]) { const p = add(new THREE.SphereGeometry(0.115, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), steel, a, 0, 0.0, 0, 1.08); p.scale.set(1.1, 0.8, 1.1); bg.push(p); bg.push(add(new THREE.TorusGeometry(0.105, 0.016, 6, 14).rotateX(Math.PI / 2), gold, a, 0, -0.005, 0, 0)); }
-    const circ = add(new THREE.TorusGeometry(0.275, 0.028, 6, 24), steel, rig.head, 0, 0.09, -0.01, 0); circ.rotation.x = Math.PI / 2 - 0.25; bg.push(circ);
-    bg.push(add(new THREE.OctahedronGeometry(0.045), T(0x7fc8ff), rig.head, 0, 0.13, 0.26, 1.12));
+    const circ = add(new THREE.TorusGeometry(0.315, 0.03, 6, 28), steel, rig.head, 0, 0.13, -0.01, 0); circ.rotation.x = Math.PI / 2 - 0.25; bg.push(circ);
+    bg.push(add(new THREE.OctahedronGeometry(0.045), T(0x7fc8ff), rig.head, 0, 0.19, 0.31, 1.12));
     // Sparkweaver: a wide pointed hat with a star
     const sw = R.acc.sparkweaver = [], hat = new THREE.Group(); hat.position.set(0, 0.2, -0.02); hat.rotation.x = -0.18; rig.head.add(hat); sw.push(hat);
     const hm = T(0x5a3fa0);
