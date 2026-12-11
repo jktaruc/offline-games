@@ -557,7 +557,7 @@ window.PLAYER = (() => {
       g.computeVertexNormals(); return [g, null, S.hair];
     };
     // a smooth scalp only (no locks on it): every hairstyle's shape comes from its own pieces, shown by chars.js
-    mesh(palGeo([[sph(0.285, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), M(0, 0.02, -0.025, -0.35), S.hair]]), mats.hair, head, 0, 0, 0, 1.05);
+    const capM = mesh(palGeo([[sph(0.285, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), M(0, 0.02, -0.025, -0.35), S.hair]]), mats.hair, head, 0, 0, 0, 1.05);
     const shagParts = []; for (const a of [0.85, 1.45, 2.05, 2.65]) for (const s of [-1, 1]) shagParts.push(wrap(a * s, 1.0 - a * 0.08, 0.17 + a * 0.01, 0.22, 0.288, 0.03));
     const shag = mesh(palGeo(shagParts), mats.hair, head, 0, 0, 0, 1.05);   // the tousled locks of the Tufted style
     const hbP = new V3(0, -0.04, -0.17), hb = [-hbP.x, -hbP.y, -hbP.z];
@@ -572,6 +572,25 @@ window.PLAYER = (() => {
     const ahG = lockG.clone(); { const p = ahG.attributes.position; for (let i = 0; i < p.count; i++) {   // the ahoge: one lock bent into an arc that curls forward
       const t = -p.getY(i), a = t * 2.6, r = 0.11 - (p.getZ(i) - 0.3 * t * t) * 0.07; p.setXYZ(i, p.getX(i) * 0.08, r * Math.sin(a), 0.11 - r * Math.cos(a)); } ahG.computeVertexNormals(); }
     const ahoge = mesh(ahG, mats.hair, head, -0.05, 0.26, -0.06, 1.05); lockN++;
+    // townsfolk heads (town.js): the same chibi skull, face atlas and hair pieces, in each NPC's own colours. o: { skin, hair, fem, style: long|bob|bun|short|tufted }
+    const npcFace = {};
+    rig.npcHead = o => {
+      const g = new THREE.Group(), st = o.style || (o.fem ? 'long' : 'short'), skinM = W.toon(o.skin || 0xffd9b8), hairM = W.toon(o.hair);
+      const add = (geo, mat, p, sc) => { const m = new THREE.Mesh(geo, mat); if (p) m.position.copy(p); if (sc) m.scale.copy(sc); m.add(new THREE.Mesh(geo, olMat(mat, '0.010'))); g.add(m); return m; };
+      add(skullG, skinM);
+      const fk = o.fem ? 'f' : 'm', tex = npcFace[fk] || (npcFace[fk] = (() => { const t = faceTex.clone(); t.offset.set(0, o.fem ? 0.5 : 0); t.needsUpdate = true; return t; })());
+      const f = new THREE.Mesh(faceG, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); f.renderOrder = 1; g.add(f);
+      add(capM.geometry, hairM);
+      add(fringe.geometry, hairM, frP, st === 'short' || st === 'bun' ? new V3(1, 0.65, 1) : null);
+      if (st === 'tufted') add(shag.geometry, hairM);
+      if (st === 'long' || st === 'bob') add(hairBack.geometry, hairM, st === 'bob' ? new V3(hbP.x, hbP.y + 0.03, hbP.z) : new V3(hbP.x, hbP.y - 0.05, hbP.z), st === 'bob' ? new V3(1.15, 0.8, 1.05) : new V3(1.05, 1.25, 1));
+      if (st === 'bun') { const b = add(new THREE.SphereGeometry(0.155, 12, 10), hairM); b.position.set(0, 0.2, -0.2); }
+      if (st !== 'short') for (const l of locks) {
+        const sc = st === 'long' ? new V3(1, 2.1, 1) : st === 'bob' ? new V3(1.7, 0.6, 1.5) : st === 'bun' ? new V3(0.4, 0.4, 0.4) : new V3(0.75, 0.55, 1);
+        add(l.geometry, hairM, l.position.clone().add(new V3(0, st === 'long' ? -0.08 : st === 'bun' ? 0.1 : 0.05, 0)), sc);
+      }
+      g.scale.setScalar(head.scale.x); return g;
+    };
     // the Novice's leaf sprouts
     const leafShape = new THREE.Shape(); leafShape.moveTo(0, 0); leafShape.quadraticCurveTo(0.14, 0.12, 0, 0.34); leafShape.quadraticCurveTo(-0.14, 0.12, 0, 0);
     const leafG = new THREE.ExtrudeGeometry(leafShape, { depth: 0.03, bevelEnabled: false }); leafG.translate(0, 0, -0.015);

@@ -175,10 +175,15 @@ window.TOWN = (() => {
     if (o.apron) mesh(new THREE.BoxGeometry(0.32, 0.38, 0.04), toon(o.apron), body, 0, 0.6, 0.19);
     const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(0.27 * s, 0.86, 0); body.add(a); mesh(new THREE.CapsuleGeometry(0.06, 0.2, 4, 8), cloth, a, 0, -0.16, 0, 1.08); mesh(new THREE.SphereGeometry(0.07, 8, 6), skin, a, 0, -0.32, 0); a.rotation.z = 0.15 * s; return a; });
     const head = new THREE.Group(); head.position.y = 1.18; body.add(head);
-    mesh(new THREE.SphereGeometry(0.3, 16, 12), skin, head, 0, 0, 0, 1.05);
-    const hair = mesh(new THREE.SphereGeometry(0.32, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), toon(o.hair), head, 0, 0.03, -0.02); hair.rotation.x = -0.25;
-    if (o.beard) mesh(new THREE.SphereGeometry(0.2, 10, 8), toon(o.hair), head, 0, -0.17, 0.16).scale.set(1, 0.8, 0.6);
-    for (const s of [-1, 1]) { const e = mesh(new THREE.SphereGeometry(0.04, 8, 6), dark, head, 0.1 * s, 0.02, 0.27); e.scale.set(0.8, 1.2, 0.5); mesh(new THREE.CircleGeometry(0.05, 8), new THREE.MeshBasicMaterial({ color: 0xff9f9a, transparent: true, opacity: 0.6 }), head, 0.17 * s, -0.07, 0.25).rotation.y = 0.5 * s; }
+    // the player's chibi head (skull, anime face, hair pieces) in this NPC's own colours; the old sphere head is the fallback
+    const kitHead = PLAYER.rig && PLAYER.rig.npcHead;
+    if (kitHead) { head.add(kitHead({ skin: o.skin || 0xffd9b8, hair: o.hair, fem: o.fem, style: o.style })); head.position.y = 1.2; }
+    else {
+      mesh(new THREE.SphereGeometry(0.3, 16, 12), skin, head, 0, 0, 0, 1.05);
+      const hair = mesh(new THREE.SphereGeometry(0.32, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), toon(o.hair), head, 0, 0.03, -0.02); hair.rotation.x = -0.25;
+      for (const s of [-1, 1]) { const e = mesh(new THREE.SphereGeometry(0.04, 8, 6), dark, head, 0.1 * s, 0.02, 0.27); e.scale.set(0.8, 1.2, 0.5); }
+    }
+    if (o.beard) mesh(new THREE.SphereGeometry(0.2, 10, 8), toon(o.hair), head, 0, -0.2, 0.17).scale.set(1, 0.8, 0.6);
     if (o.hat === 'pot') { mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.2, 12), toon(o.hatC), head, 0, 0.3, 0, 1.06); mesh(new THREE.SphereGeometry(0.08, 8, 6), toon(0xffffff), head, 0, 0.44, 0); }
     if (o.hat === 'band') mesh(new THREE.TorusGeometry(0.3, 0.04, 6, 16), toon(o.hatC), head, 0, 0.12, 0).rotation.x = Math.PI / 2 - 0.25;
     if (o.hat === 'wide') { mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.04, 16), toon(o.hatC), head, 0, 0.24, 0, 1.06); mesh(new THREE.CylinderGeometry(0.22, 0.27, 0.22, 12), toon(o.hatC), head, 0, 0.35, 0, 1.06); }
@@ -212,15 +217,15 @@ window.TOWN = (() => {
     sh.push(['bram', stall(Math.PI, 7, { sign: 'Smithy', icon: '⚒', bg: '#6a6f80', c1: '#8a90a5', c2: '#f2c14e', goods: g => { const anvil = mesh(new THREE.BoxGeometry(0.6, 0.25, 0.3), toon(0x5a5f70), g, -0.6, 1.17, 0.4, 1.06); mesh(new THREE.ConeGeometry(0.15, 0.3, 6), toon(0x5a5f70), anvil, 0.42, 0.04, 0).rotation.z = -Math.PI / 2; const sw = mesh(new THREE.BoxGeometry(0.08, 0.9, 0.03), toon(0xdfe8f2), g, 0.6, 1.5, 0.4, 1.1); sw.rotation.z = 0.25; mesh(new THREE.BoxGeometry(0.3, 0.05, 0.06), toon(0xf2c14e), sw, 0, -0.32, 0); } })]);
     sh.push(['pip', stall(2.2, 6.8, { sign: 'Trader', icon: '✦', bg: '#c98d4f', c1: '#6cc15a', c2: '#fff6e4', goods: g => { for (let i = 0; i < 3; i++) mesh(new THREE.BoxGeometry(0.42, 0.36, 0.42), toon(0xb07a5a), g, -0.8 + i * 0.8, 1.2, 0.35, 1.06).rotation.y = i; mesh(new THREE.SphereGeometry(0.26, 10, 8), toon(0xe6d3a3), g, 0.4, 1.25, 0.6, 1.06).scale.y = 0.8; } })]);
     const NPCDEF = {
-      tilly: { name: 'Tilly', role: 'Potions', cloth: 0xd9604a, hair: 0xff9a5a, apron: 0xfff6e4, hat: 'band', hatC: 0x7fd05f },
-      bram: { name: 'Bram', role: 'Smithy', cloth: 0x5a5f70, hair: 0x5a3a28, apron: 0x7a4f3a, beard: true, scale: 1.12 },
-      pip: { name: 'Pip', role: 'Trader', cloth: 0x4fae6a, hair: 0x2c2340, hat: 'wide', hatC: 0xc98d4f, scale: 0.95 },
+      tilly: { name: 'Tilly', role: 'Potions', cloth: 0xd9604a, hair: 0xff9a5a, fem: true, style: 'bun', apron: 0xfff6e4, hat: 'band', hatC: 0x7fd05f },
+      bram: { name: 'Bram', role: 'Smithy', cloth: 0x5a5f70, hair: 0x5a3a28, style: 'short', apron: 0x7a4f3a, beard: true, scale: 1.12 },
+      pip: { name: 'Pip', role: 'Trader', cloth: 0x4fae6a, hair: 0x2c2340, style: 'tufted', hat: 'wide', hatC: 0xc98d4f, scale: 0.95 },
     };
     for (const [id, s] of sh) placeNPC(person(Object.assign({ id, shop: id }, NPCDEF[id])), s.x, s.z, s.yaw);
     // the Waystone talks too (a "person" with no body), Wren waits at the bridge's main-island end
     T.npcs.push({ id: 'waystone', name: 'Waystone', role: 'Rest · respawn', x: C.x, z: C.z, y: gy(C.x, C.z), noBody: true, reach: 2.9 });
     const A = bridge.A, wx = A.x + bridge.ux * 3 - bridge.uz * 2.6, wz = A.z + bridge.uz * 3 + bridge.ux * 2.6;
-    placeNPC(person({ id: 'wren', name: 'Old Wren', role: 'Former knight', cloth: 0x8f89a3, hair: 0xe9e4ef, beard: true, hat: 'hood', hatC: 0x6a6f80, staff: true }), wx, wz, bridge.yaw + Math.PI);
+    placeNPC(person({ id: 'wren', name: 'Old Wren', role: 'Former knight', cloth: 0x8f89a3, hair: 0xe9e4ef, style: 'short', beard: true, hat: 'hood', hatC: 0x6a6f80, staff: true }), wx, wz, bridge.yaw + Math.PI);
     // cottages on the ring (the bridge side stays open), the windmill on the rise, lanterns, bushes
     const bridgeA = Math.atan2(bridge.uz, bridge.ux);
     [1.15, 1.95, 2.75, 3.55, 4.35, 5.15].forEach((d, k) => cottage(bridgeA + d, 12.6 + (k % 2) * 0.8, k));
@@ -229,9 +234,9 @@ window.TOWN = (() => {
     for (let k = 0; k < 10; k++) { const a = bridgeA + 0.85 + k * 0.48, [x, z] = at(a, 16 + (k % 3) * 0.7); bush(x, z, 0.8 + (k % 3) * 0.25); }
     // townsfolk walk a loop around the plaza
     const FOLK = [
-      { id: 'folk1', name: 'Hazel', role: 'Townsfolk', cloth: 0x6fb8f0, hair: 0x6b4a3a, hat: 'pot', hatC: 0xffd84d, scale: 0.98 },
-      { id: 'folk2', name: 'Kip', role: 'Townsfolk', cloth: 0xffb02e, hair: 0x2c2340, scale: 0.72 },
-      { id: 'folk3', name: 'Maple', role: 'Townsfolk', cloth: 0x9a6fc9, hair: 0xd9b27a, hat: 'band', hatC: 0xff7aa8 },
+      { id: 'folk1', name: 'Hazel', role: 'Townsfolk', cloth: 0x6fb8f0, hair: 0x6b4a3a, fem: true, style: 'bob', hat: 'pot', hatC: 0xffd84d, scale: 0.98 },
+      { id: 'folk2', name: 'Kip', role: 'Townsfolk', cloth: 0xffb02e, hair: 0x2c2340, style: 'tufted', scale: 0.72 },
+      { id: 'folk3', name: 'Maple', role: 'Townsfolk', cloth: 0x9a6fc9, hair: 0xd9b27a, fem: true, style: 'long', hat: 'band', hatC: 0xff7aa8 },
     ];
     FOLK.forEach((o, i) => { const p = placeNPC(person(o), ...at(bridgeA + 1 + i * 2, 4.4), 0); p.walker = { a: bridgeA + 1 + i * 2, r: 4.3 + i * 0.25, dir: i % 2 ? -1 : 1, speed: 0.6 + i * 0.12, wait: 0 }; T.npcs.pop(); W.cols.pop(); T.folk.push(p); T.npcs.push(p); });
     // where you wake after fainting: beside the Waystone, facing the bridge
