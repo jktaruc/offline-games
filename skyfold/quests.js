@@ -31,7 +31,7 @@ window.QUESTS = (() => {
   //   · reach (at, r) · boss (mob, at, r, scene: intro, then kill it) · summits (all four) · later (the story continues in an update)
   // any step: hint (text or fn) for the log and tracker, skip() to pass it at once (old saves), then (scene or lines) on completion
   const QD = {
-    lantern: { main: true, title: 'Light the First Lantern', blurb: 'Old Wren thinks you are ready for the Trial of the Sky.', auto: () => Q.opened,
+    lantern: { main: true, lv: 1, title: 'Light the First Lantern', blurb: 'Old Wren thinks you are ready for the Trial of the Sky.', auto: () => Q.opened,
       steps: [
         { t: 'talk', npc: 'wren', hint: 'Talk to Old Wren at the far end of the rope bridge', skip: () => S.trialWon,
           lines: [['Old Wren', 'Ah, the new Novice. You have sky in your eyes, I can tell.'], ['Old Wren', 'Past the Old Tower there is a shrine. The Trial of the Sky. Ring its bell, then stand your ground.'], ['Old Wren', 'I would go myself, but my knees voted no.']] },
@@ -41,22 +41,22 @@ window.QUESTS = (() => {
         { t: 'talk', npc: 'bram', hint: 'Bram in Hearthrock has something for you',
           lines: [['Bram', 'So you are the one who rang the Sky Bell. Loud thing. Woke my cat.'], ['Bram', 'Here. A shard lantern. Made it from chips of the Waystone.'], ['Bram', 'It hums when shard light is near. Do not drop it off the bridge. Like I did my hammer.']] },
       ],
-      reward: { glints: 150, exp: 300, jexp: 180, items: { red: 5 }, key: 'lantern' } },
-    dimming: { main: true, title: 'The Dimming', blurb: 'The lantern and the Waystone hum the same note. Something is wrong.', auto: () => done('lantern'),
+      reward: { glints: 150, exp: 350, jexp: 210, items: { red: 5 }, key: 'lantern' } },
+    dimming: { main: true, lv: 10, title: 'The Dimming', blurb: 'The lantern and the Waystone hum the same note. Something is wrong.', auto: () => done('lantern'),
       steps: [
         { t: 'talk', npc: 'waystone', hint: 'Hold the shard lantern up to the Waystone', scene: 'dimming' },
         { t: 'talk', npc: 'wren', hint: 'Ask Old Wren about the flicker',
           lines: [['Old Wren', 'You saw it too, then. The Waystone is tired.'], ['Old Wren', 'Every island is held close by a Wayshard. When the shards go dim, the islands drift.'], ['Old Wren', 'The last storm knocked three fragments loose. Bring them home and the stone will brighten.'], ['Old Wren', 'One landed in the far west, where that big thorny grump sleeps. Start there. Bring potions. Lots.']] },
       ],
-      reward: { glints: 60, exp: 120, jexp: 70, items: { red: 3 } } },
-    thorn: { main: true, title: 'Fragment of the Thornwood', blurb: 'A fragment fell in the far west. The Grumblethorn sleeps on top of it, because it is shiny.', auto: () => done('dimming'),
+      reward: { glints: 80, exp: 200, jexp: 120, items: { red: 3 } } },
+    thorn: { main: true, lv: 11, title: 'Fragment of the Thornwood', blurb: 'A fragment fell in the far west. The Grumblethorn sleeps on top of it, because it is shiny.', auto: () => done('dimming'),
       steps: [
         { t: 'kill', mob: 'grumblethorn', n: 1, drop: true, hint: 'Calm the Grumblethorn in the far west. It is guarding something shiny.' },
         { t: 'relic', id: 'frag', at: 'drop', name: 'Shard Fragment', hint: 'Pick up the glowing fragment', lines: [['', 'The fragment is warm. Your lantern hums the same note.']] },
         { t: 'talk', npc: 'waystone', hint: 'Bring the fragment to the Waystone in Hearthrock', lit: 1, scene: 'relight1' },
       ],
       reward: { glints: 300, exp: 500, jexp: 300, items: { red: 3, blue: 2 } } },
-    quarry: { main: true, title: 'The Cracked Quarry', blurb: 'Pip has heard the rocks in the south are grumbling louder than usual.', auto: () => done('thorn'),
+    quarry: { main: true, lv: 13, title: 'The Cracked Quarry', blurb: 'Pip has heard the rocks in the south are grumbling louder than usual.', auto: () => done('thorn'),
       steps: [
         { t: 'talk', npc: 'pip', hint: 'Pip in Hearthrock has heard a rumour',
           lines: [['Pip', 'Psst. The quarry folk say the rocks down south are grumbling. Louder than usual.'], ['Pip', 'A big old Cragback, they say. Shell like a hill. And something glowing under it.'], ['Pip', 'I only trade in rumours, friend. The fighting is all yours.']] },
@@ -65,48 +65,48 @@ window.QUESTS = (() => {
         { t: 'relic', id: 'frag', at: 'drop', name: 'Shard Fragment', hint: 'Pick up the second fragment', scene: 'juno' },
         { t: 'talk', npc: 'waystone', hint: 'Bring the second fragment to the Waystone', lit: 2, scene: 'relight2' },
       ],
-      reward: { glints: 450, exp: 700, jexp: 420, items: { blue: 3 }, gear: { novice: 'cleaver', bladeguard: 'cleaver', sparkweaver: 'sapstaff', windrunner: 'featherbow' } } },
-    gap: { main: true, title: 'Across the Gap', blurb: 'The last fragment is on the next island, drifting just out of glide range.', auto: () => done('quarry'), chapter: 2,
+      reward: { glints: 450, exp: 750, jexp: 450, items: { blue: 3 }, gear: { novice: 'cleaver', bladeguard: 'cleaver', sparkweaver: 'sapstaff', windrunner: 'featherbow' } } },
+    gap: { main: true, lv: 13, title: 'Across the Gap', blurb: 'The last fragment is on the next island, drifting just out of glide range.', auto: () => done('quarry'), chapter: 2,
       steps: [{ t: 'later', hint: `Chapter ${CHAPTER.n + 1} is on its way. The world stays open: explore, fight and help out until then.` }] },
 
-    herbs: { title: 'Tilly’s Missing Herbs', giver: 'tilly', blurb: 'Tilly’s herb basket blew right off her stall.',
+    herbs: { lv: 2, title: 'Tilly’s Missing Herbs', giver: 'tilly', blurb: 'Tilly’s herb basket blew right off her stall.',
       offer: [['Tilly', 'Oh no, oh no. My herb basket blew right off the stall!'], ['Tilly', 'Could you bring me 10 Moss Tufts? The Mossbuns are always nibbling them, so they carry plenty.']],
       steps: [{ t: 'talk', npc: 'tilly', take: { moss: 10 }, hint: () => `Bring Tilly 10 Moss Tufts (you have ${LT.count('moss')})`,
         wait: [['Tilly', 'Still 10 Moss Tufts, please. Mossbuns love the meadow near the start.']], lines: [['Tilly', 'You found them! They smell like rain. Here, take some potions. Take more. You look thin.']] }],
-      reward: { glints: 40, exp: 80, jexp: 50, items: { red: 5 } } },
-    hammer: { title: 'Bram’s Lost Hammer', giver: 'bram', req: () => done('lantern'), blurb: 'Bram’s good hammer bounced off the bridge and out to sea.',
+      reward: { glints: 40, exp: 40, jexp: 25, items: { red: 5 } } },
+    hammer: { lv: 6, title: 'Bram’s Lost Hammer', giver: 'bram', blurb: 'Bram’s good hammer bounced off the bridge and out to sea.',
       offer: [['Bram', 'My good hammer went off the bridge. Bounced twice and landed on the Lower Islet, I would bet.'], ['Bram', 'You have a cape. Glide out there and find it? I will make it worth the trip.']],
       steps: [
         { t: 'relic', id: 'hammer', at: () => ISLET, name: 'Bram’s Hammer', hint: 'Find Bram’s hammer on the Lower Islet (east, a long glide from the Old Tower)', lines: [['', 'A heavy hammer, a little rusty. It has “BRAM” scratched on the handle. Twice.']] },
         { t: 'talk', npc: 'bram', hint: 'Bring the hammer back to Bram', lines: [['Bram', 'There she is. Smells of sea air now.'], ['Bram', 'Take these stones. Good for refining. And thank you. I mean it.']] },
       ],
-      reward: { glints: 150, exp: 200, jexp: 120, items: { stone: 3 } } },
-    rumours: { title: 'Pip’s Rumour Mill', giver: 'pip', blurb: 'Pip has four rumours and no way to check them.',
+      reward: { glints: 100, exp: 130, jexp: 80, items: { stone: 3 } } },
+    rumours: { lv: 8, title: 'Pip’s Rumour Mill', giver: 'pip', blurb: 'Pip has four rumours and no way to check them.',
       offer: [['Pip', 'Four rumours, friend. A bell on the Old Tower, a nest on Tablerock, a whistle on Needle Spire, a lost kite on the Lower Islet.'], ['Pip', 'Go and stand on top of each one. Tell me which are true. Rumours are worth more when they are true.']],
       steps: [
         { t: 'summits', hint: () => `Stand on top of the Old Tower, Tablerock, Needle Spire and the Lower Islet (${(Q.q.rumours && Q.q.rumours.got || []).length} of 4)` },
         { t: 'talk', npc: 'pip', hint: 'Tell Pip what you saw', lines: [['Pip', 'All four? The bell rings, the nest is real, the whistle is just wind... and the kite? Keep it.'], ['Pip', 'Here, your share of the rumour money.']] },
       ],
-      reward: { glints: 250, exp: 250, jexp: 150, items: { blue: 2 } } },
-    laundry: { title: 'The Scampit Problem', giver: 'folk3', blurb: 'A pack of Scampits keeps stealing Maple’s washing.',
+      reward: { glints: 150, exp: 190, jexp: 115, items: { blue: 2 } } },
+    laundry: { lv: 5, title: 'The Scampit Problem', giver: 'folk3', blurb: 'A pack of Scampits keeps stealing Maple’s washing.',
       offer: [['Maple', 'Those teal Scampits keep stealing my washing! Socks, mostly. Always the left one.'], ['Maple', `Could you chase off four of them? The pack lives ${scampWhere()}.`]],
       steps: [
         { t: 'kill', mob: 'scampit', n: 4, hint: q => `Chase off 4 Scampits ${scampWhere()} (${q.n} of 4)` },
         { t: 'talk', npc: 'folk3', hint: 'Tell Maple the socks are safe', lines: [['Maple', 'Four of them? My socks thank you. Well, my left socks do.']] },
       ],
-      reward: { glints: 120, exp: 150, jexp: 90, items: { red: 3 } } },
-    soup: { title: 'Spore Season', giver: 'folk2', blurb: 'Kip’s grandpa is making mushroom soup, and he is short on caps.',
+      reward: { glints: 80, exp: 100, jexp: 60, items: { red: 3 } } },
+    soup: { lv: 4, title: 'Spore Season', giver: 'folk2', blurb: 'Kip’s grandpa is making mushroom soup, and he is short on caps.',
       offer: [['Kip', 'Grandpa is making mushroom soup! But he needs Puffcap caps and I am not allowed past the bridge.'], ['Kip', 'Can you get 5 Spore Caps? Puffcaps puff when you get close. Roll away!']],
       steps: [{ t: 'talk', npc: 'folk2', take: { spore: 5 }, hint: () => `Bring Kip 5 Spore Caps (you have ${LT.count('spore')})`,
         wait: [['Kip', 'Five caps, please! Grandpa says four makes it “just soup”.']], lines: [['Kip', 'Five! Grandpa says thank you and you can have a bowl. I said I would carry it, but I spilled it. Here are some potions instead.']] }],
-      reward: { glints: 80, exp: 120, jexp: 70, items: { blue: 2 } } },
-    shield: { title: 'Wren’s Old Kit', giver: 'wren', req: () => S.trialWon && done('lantern'), blurb: 'Old Wren lost her travelling kit on the Old Tower, long ago.',
+      reward: { glints: 60, exp: 80, jexp: 50, items: { blue: 2 } } },
+    shield: { lv: 10, title: 'Wren’s Old Kit', giver: 'wren', req: () => S.trialWon && done('lantern'), blurb: 'Old Wren lost her travelling kit on the Old Tower, long ago.',
       offer: [['Old Wren', 'You climbed the tower for the trial. Then maybe you saw it. No? Hm.'], ['Old Wren', 'When I was your age I dropped my kit bag on the tower’s rest ledge, halfway up. Never could climb back for it.'], ['Old Wren', 'If it is still there, take what suits your path. It always liked brave people.']],
       steps: [
         { t: 'relic', id: 'shield', at: LEDGE, name: 'Wren’s Old Kit', hint: 'Find Wren’s kit on the Old Tower’s rest ledge (south side, 12 m up)', lines: [['', 'A weathered kit bag: a shield, a glass orb and a quiver, each with a small wren painted on it.']] },
         { t: 'talk', npc: 'wren', hint: 'Bring Old Wren her kit', lines: [['Old Wren', 'Ha! Still in one piece. More than I can say for my knees.'], ['Old Wren', 'Take the piece that suits your path. Shield, orb or quiver, it will serve you well.']] },
       ],
-      reward: { glints: 100, exp: 300, jexp: 180, gear: { novice: 'wrenshield', bladeguard: 'wrenshield', sparkweaver: 'wrenorb', windrunner: 'wrenquiver' } } },
+      reward: { glints: 150, exp: 300, jexp: 180, gear: { novice: 'wrenshield', bladeguard: 'wrenshield', sparkweaver: 'wrenorb', windrunner: 'wrenquiver' } } },
   };
   const ORDER = Object.keys(QD);
   const KEYS = { lantern: ['Shard Lantern', 'Bram made it from Waystone chips. It hums near shard light.'] };
@@ -131,7 +131,11 @@ window.QUESTS = (() => {
   // ---------- engine ----------
   const step = id => { const q = Q.q[id]; return q && q.st === 'on' ? QD[id].steps[q.s] : null; };
   const hintOf = id => { const s = step(id); if (!s) return ''; return typeof s.hint === 'function' ? s.hint(Q.q[id]) : s.hint; };
-  const avail = id => { const d = QD[id]; return !Q.q[id] && (!d.req || d.req()); };
+  // level gates: a quest opens at its lv; until then the log lists it as locked with a "Lv X" tag
+  const lvOk = id => lv() >= (QD[id].lv || 1);
+  const avail = id => { const d = QD[id]; return !Q.q[id] && lvOk(id) && (!d.req || d.req()); };
+  const locked = id => { const d = QD[id]; return !Q.q[id] && !lvOk(id) && (d.main ? !d.auto || d.auto() : !d.req || d.req()); };
+  let lastLv = 0;
   let dirty = false;
   function start(id, quiet) {
     Q.q[id] = { st: 'on', s: 0, n: 0 }; dirty = true;
@@ -274,8 +278,10 @@ window.QUESTS = (() => {
   let gb = null;   // Old Gravelback when spawned
   const bossPool = [];
   function tick(dt) {
+    if (lastLv && lv() > lastLv) { const g = ORDER.find(i => QD[i].lv > lastLv && QD[i].lv <= lv() && avail(i) && QD[i].giver); if (g) HUD.say(`${npcName(QD[g].giver)} in Hearthrock has a new request`); }
+    lastLv = lv();
     if (!built) return;
-    for (const id of ORDER) { const d = QD[id]; if (d.auto && !Q.q[id] && d.auto()) start(id, !Q.opened || !!d.chapter); }
+    for (const id of ORDER) { const d = QD[id]; if (d.auto && !Q.q[id] && lvOk(id) && d.auto()) start(id, !Q.opened || !!d.chapter); }
     if (on('gap') && Q.ch < CHAPTER.n && !QA) { Q.ch = CHAPTER.n; dirty = true; MUSIC.sting(); play(SCENES.chapter(), { letter: true, then: () => { HUD.popup(`Chapter ${CHAPTER.n} complete`, 'Thank you for playing!'); AUDIO.play('qdone'); save(); } }); return; }
     for (const id of ORDER) {
       const s = step(id); if (!s) continue; const q = Q.q[id];
@@ -376,7 +382,8 @@ window.QUESTS = (() => {
   function track() {
     if (!trEl) { trEl = document.createElement('div'); trEl.id = 'qtrack'; const h = document.getElementById('hud'); if (!h) return; h.appendChild(trEl); }
     const id = ORDER.find(i => QD[i].main && on(i)) || ORDER.find(i => on(i));
-    const txt = id ? `<b>${esc(QD[id].title)}</b>${esc(hintOf(id))}` : '';
+    const nx = !id && ORDER.find(i => QD[i].main && locked(i) && !QD[i].chapter);
+    const txt = id ? `<b>${esc(QD[id].title)}</b>${esc(hintOf(id))}` : nx ? `<b>${esc(QD[nx].title)}</b>Reach level ${QD[nx].lv} to continue the story (now ${lv()})` : '';
     if (txt !== trTxt) { trTxt = txt; trEl.innerHTML = txt; trEl.hidden = !txt; trEl.classList.remove('new'); void trEl.offsetWidth; trEl.classList.add('new'); }
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -384,16 +391,21 @@ window.QUESTS = (() => {
   // ---------- quest log (a tab in the Bag) ----------
   function logHTML() {
     const row = (id, cls) => { const d = QD[id], q = Q.q[id];
-      return `<div class="qrow ${cls}"><b>${esc(d.title)}</b>${cls === 'on' ? `<small>${esc(hintOf(id))}</small><em>${esc(d.blurb)}</em>` : cls === 'av' ? `<small>${esc(npcName(d.giver))} has something to ask you. Look for the “!”.</small>` : ''}${cls !== 'done' && d.reward ? `<i class="qst">Reward: ${esc(rewardText(id))}</i>` : ''}${q && q.st === 'on' && QD[id].steps.length > 1 ? `<i class="qst">Step ${q.s + 1} of ${QD[id].steps.length}</i>` : ''}</div>`; };
+      if (cls === 'lock') return `<div class="qrow lock"><b>${esc(d.title)}<u class="qlv">Lv ${d.lv}</u></b><small>Unlocks at level ${d.lv}${d.giver ? ' · ' + esc(npcName(d.giver)) : ''}</small></div>`;
+      return `<div class="qrow ${cls}"><b>${esc(d.title)}${d.lv > 1 ? `<u class="qlv">Lv ${d.lv}</u>` : ''}</b>${cls === 'on' ? `<small>${esc(hintOf(id))}</small><em>${esc(d.blurb)}</em>` : cls === 'av' ? `<small>${esc(npcName(d.giver))} has something to ask you. Look for the “!”.</small>` : ''}${cls !== 'done' && d.reward ? `<i class="qst">Reward: ${esc(rewardText(id))}</i>` : ''}${q && q.st === 'on' && QD[id].steps.length > 1 ? `<i class="qst">Step ${q.s + 1} of ${QD[id].steps.length}</i>` : ''}</div>`; };
     const main = ORDER.filter(i => QD[i].main), side = ORDER.filter(i => !QD[i].main);
     let h = `<p class="bnote">Main story · Chapter ${CHAPTER.n}: ${esc(CHAPTER.title)}</p>`;
     const cur = main.filter(on);
-    h += cur.length ? cur.map(i => row(i, 'on')).join('') : '<p class="bnone">Talk to Old Wren by the rope bridge to begin.</p>';
+    const ml = main.filter(i => locked(i) && !QD[i].chapter);
+    h += cur.length ? cur.map(i => row(i, 'on')).join('') : ml.length ? '' : '<p class="bnone">Talk to Old Wren by the rope bridge to begin.</p>';
+    h += ml.map(i => row(i, 'lock')).join('');
     const dn = main.filter(done); if (dn.length) h += `<p class="qdone">${dn.map(i => '✓ ' + esc(QD[i].title)).join('<br>')}</p>`;
     h += '<p class="bnote">Side quests</p>';
     const son = side.filter(on), sav = side.filter(i => avail(i) && QD[i].giver), sdn = side.filter(done);
     h += son.map(i => row(i, 'on')).join('') + sav.map(i => row(i, 'av')).join('');
-    if (!son.length && !sav.length) h += '<p class="bnone">No side quests right now.</p>';
+    const slk = side.filter(locked).sort((a, b) => QD[a].lv - QD[b].lv);
+    h += slk.map(i => row(i, 'lock')).join('');
+    if (!son.length && !sav.length && !slk.length) h += '<p class="bnone">No side quests right now.</p>';
     if (sdn.length) h += `<p class="qdone">${sdn.map(i => '✓ ' + esc(QD[i].title)).join('<br>')}</p>`;
     const keys = Q.keys.map(k => `<span class="cs on">${esc(KEYS[k][0])}<small>${esc(KEYS[k][1])}</small></span>`);
     if (Q.lit) keys.push(`<span class="cs on">Waystone<small>${Q.lit} of 3 fragments home</small></span>`);
@@ -566,7 +578,7 @@ window.QUESTS = (() => {
   // ---------- save / load ----------
   const saveState = () => ({ v: 1, q: JSON.parse(JSON.stringify(Q.q)), opened: Q.opened, lit: Q.lit, keys: Q.keys.slice(), ch: Q.ch });
   function load(o) {
-    Q.q = {}; Q.opened = false; Q.lit = 0; Q.keys = []; Q.ch = 0; for (const r of R.list.slice()) dropRelic(r); said.clear();
+    Q.q = {}; Q.opened = false; Q.lit = 0; Q.keys = []; Q.ch = 0; for (const r of R.list.slice()) dropRelic(r); said.clear(); lastLv = 0;
     if (!o || typeof o !== 'object') return;
     Q.ch = Number.isInteger(o.ch) ? Math.max(0, o.ch) : 0;
     Q.opened = o.opened === true; Q.lit = Number.isInteger(o.lit) ? Math.max(0, Math.min(3, o.lit)) : 0;
@@ -604,5 +616,5 @@ window.QUESTS = (() => {
     built = true;
   }
 
-  return { targets, CHAPTER, Q, QD, ORDER, SCENES, init, tick, ev, talk, chat, animate, cam, input, busy, play, talkBox, begin, save: saveState, load, logHTML, on, done, start, advance, spawnBoss, relics: R.list, get gb() { return gb; } };
+  return { targets, CHAPTER, Q, QD, ORDER, SCENES, init, tick, ev, talk, chat, animate, cam, input, busy, play, talkBox, begin, save: saveState, load, logHTML, on, done, start, advance, spawnBoss, lvOk, locked, relics: R.list, get gb() { return gb; } };
 })();
