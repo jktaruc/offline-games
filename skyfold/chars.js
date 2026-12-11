@@ -65,6 +65,7 @@ window.CHARS = (() => {
     for (const m of [h.bun, h.tail, ...h.spikes]) m.visible = false;
     h.locks.forEach((m, i) => { m.visible = true; m.scale.copy(h.lockS[i]); m.position.copy(h.lockP[i]); });
     const st = lk.style;
+    h.back.visible = st === 'long' || st === 'bob';   // the long back-of-head mass belongs to Long and Bob only; other styles sit on the short scalp cap (John: no base hair behind them)
     if (st === 'short') { h.back.scale.multiplyScalar(0.85); h.locks.forEach(m => { m.visible = false; }); }
     else if (st === 'long') { h.tail.visible = true; h.locks.forEach(m => { m.scale.y *= 2; m.position.y -= 0.07; }); }
     else if (st === 'bun') { h.bun.visible = true; h.locks.forEach(m => { m.scale.multiplyScalar(0.45); m.position.y += 0.08; }); }
