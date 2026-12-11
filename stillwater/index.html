@@ -92,6 +92,11 @@ body {
 		
 #status-info { position: absolute; left: 0; right: 0; bottom: 8%; text-align: center; font: 14px sans-serif; color: #bbb; padding: 0 16px; }
 #status-log { position: absolute; left: 4px; right: 4px; top: 4px; max-height: 45%; overflow: auto; margin: 0; padding: 6px; font: 11px monospace; color: #fff; background: rgba(150,20,20,0.9); white-space: pre-wrap; word-break: break-all; display: none; text-align: left; }
+
+#rotate-prompt { display: none; position: fixed; inset: 0; z-index: 50; background: #0d1a17; color: #f1e3bd; font: 20px sans-serif; text-align: center; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; touch-action: none; }
+#rotate-prompt .phone { width: 54px; height: 94px; border: 4px solid #f1e3bd; border-radius: 10px; animation: turn 2.4s ease-in-out infinite; }
+@keyframes turn { 0%, 20% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) and (pointer: coarse) { #rotate-prompt { display: flex; } }
 </style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
@@ -115,6 +120,13 @@ body {
 			<pre id="status-log"></pre>
 		</div>
 
+		<div id="rotate-prompt"><div class="phone"></div><div>Turn your phone sideways to play Stillwater</div></div>
+		<script>
+		// Best effort: lock to landscape where the browser allows it (Android in fullscreen). iPhone Safari cannot lock, so the prompt above covers portrait.
+		document.addEventListener('touchend', function () {
+			try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(function () {}); } catch (e) {}
+		}, { once: true });
+		</script>
 		<script src="index.js"></script>
 		<script>
 (function () {
@@ -151,7 +163,7 @@ body {
 }());
 </script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":2962192,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":2968256,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
