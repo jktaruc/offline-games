@@ -371,9 +371,8 @@ window.PLAYER = (() => {
     const RIM = `float rimD = 1.0 - saturate(dot(normalize(vViewPosition), normal));
         float rimM = smoothstep(0.58, 0.66, rimD) * (0.35 + 0.65 * saturate(normal.y * 0.6 + 0.5));
         gl_FragColor.rgb += vec3(1.0, 0.82, 0.58) * rimM * 0.3;`;
-    const rimPatch = (m, hair) => {   // warm sun-side rim light, stepped like the rest of the cel shading; hair adds an anime shine band
-      m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n' + RIM + (hair ? `
-        gl_FragColor.rgb += vec3(1.0, 0.94, 0.82) * smoothstep(0.36, 0.4, normal.y) * (1.0 - smoothstep(0.54, 0.58, normal.y)) * smoothstep(0.1, 0.3, normal.z) * 0.17;` : '')); };
+    const rimPatch = (m, hair) => {   // warm sun-side rim light, stepped like the rest of the cel shading; same for hair
+      m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n' + RIM); };   // (the hair's shine band is gone: on the smooth scalp it read as a ribbon round every head)
       m.customProgramCacheKey = () => hair ? 'rimhair' : 'rim'; return m;
     };
     const T = (c, extra) => rimPatch(W.toon(c, extra));
