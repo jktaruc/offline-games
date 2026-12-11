@@ -344,7 +344,10 @@ window.COMBAT = (() => {
     // Skill knockback moves monsters through m.kb, not through this.
     const pd = T.r + 0.4; if (dist < pd && dist > 1e-3 && Math.abs(dy) < 1.5 && m.st !== 'lunge' && P.state !== 'climb' && P.state !== 'mantle') {
       const k = pd - dist, nx = P.pos.x + dx / dist * k, nz = P.pos.z + dz / dist * k;
-      if (PHYS.free(nx, P.pos.y, nz)) { P.pos.x = nx; P.pos.z = nz; }
+      // but a crowd never boxes you in: when another monster is also touching you, this one gives way (you can always push out of a pack)
+      const crowd = mobs.some(o => o !== m && o.alive && Math.hypot(o.x - P.pos.x, o.z - P.pos.z) < o.T.r + 0.45 && Math.abs(o.y - P.pos.y) < 1.5);
+      if (crowd) moveMob(m, -dx / dist * k, -dz / dist * k);
+      else if (PHYS.free(nx, P.pos.y, nz)) { P.pos.x = nx; P.pos.z = nz; }
     }
     const gy = W.groundAt(m.x, m.z, m.y + 0.9).y;
     if (m.air) { m.vy -= 22 * dt; m.y += m.vy * dt; if (m.y <= gy && m.vy < 0) { m.y = gy; m.air = false; m.vy = 0; } }
