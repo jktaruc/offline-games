@@ -138,8 +138,56 @@
     { id: 'hana', name: 'Hana', tag: '👅 Mouth sore', says: 'I have a sore spot in my mouth.', skin: '#f5d0b5', hair: '#1d120b', style: 'pony', shirt: '#9a7be0', pants: '#3a8f8f', hurt: 'fever',
       steps: [{ tool: 'torch', zone: 'mouth', done: 'A small mouth ulcer.' }, { tool: 'thermo', zone: 'mouth', reading: '37 °C', done: '37 °C. No fever.' }, { tool: 'medicine', zone: 'mouth', done: 'A little gel will help.' }],
       fact: { t: 'Mouth', w: 'Saliva', x: 'Your mouth makes about a litre of spit a day. It starts digesting food and keeps your mouth clean.' } },
+    { id: 'cleo', name: 'Cleo', tag: '😬 Hard to swallow', says: 'My throat feels scratchy and big.', skin: '#e8b48a', hair: '#2a1a10', style: 'long', shirt: '#ff7aa8', pants: '#3f6fd0', hurt: 'fever',
+      steps: [{ tool: 'torch', zone: 'mouth', done: 'Red, puffy tonsils at the back.' }, { tool: 'thermo', zone: 'mouth', reading: '37.6 °C', done: '37.6 °C. Almost normal.' }, { tool: 'medicine', zone: 'mouth', done: 'Warm honey drink and rest.' }],
+      fact: { t: 'Throat', w: 'Uvula', x: 'The little dangly bit at the back of your throat is the uvula. It helps stop food going up your nose.' } },
+    { id: 'dev', name: 'Dev', tag: '🦷 Wobbly tooth', says: 'My tooth is wobbly and it is bleeding a bit!', skin: '#c68a5c', hair: '#1d1d1d', style: 'short', shirt: '#f2b134', pants: '#3a8f8f', hurt: '',
+      steps: [{ tool: 'torch', zone: 'mouth', done: 'A baby tooth, ready to fall out!' }, { tool: 'medicine', zone: 'mouth', done: 'A dab of gel. The tooth fairy is coming!' }],
+      fact: { t: 'Teeth', w: 'Molars', x: 'Kids grow 20 baby teeth. Grown-ups have 32, with big flat molars at the back for chewing.' } },
+    { id: 'fern', name: 'Fern', tag: '👃 Stuffy and snuffly', says: 'I can\'t smell and my chest rattles.', skin: '#f5d0b5', hair: '#a8452a', style: 'pony', shirt: '#6cc070', pants: '#a88be8', hurt: 'fever',
+      steps: [{ tool: 'torch', zone: 'mouth', done: 'Lots of mucus at the back of the throat.' }, { tool: 'steth', zone: 'chest', sound: 'lungs', done: 'A little rattle.' }],
+      fact: { t: 'Nose', w: 'Sinuses', x: 'Behind your cheeks are air-filled spaces called sinuses. They fill with mucus when you have a cold.' } },
+    { id: 'mo', name: 'Mo', tag: '🍦 Sore after party', says: 'My throat hurts after yelling at the party!', skin: '#a8714a', hair: '#1d1d1d', style: 'curly', shirt: '#e2574c', pants: '#5a5f73', hurt: 'fever',
+      steps: [{ tool: 'torch', zone: 'mouth', done: 'Tired, scratchy voice box. Time for quiet.' }, { tool: 'medicine', zone: 'mouth', done: 'A warm drink will soothe it.' }],
+      fact: { t: 'Voice', w: 'Vocal cords', x: 'Your voice is made by two stretchy bands in your throat called vocal cords. They buzz when you talk.' } },
+    { id: 'remy', name: 'Remy', tag: '🤹 Clumsy lately', says: 'I keep tripping over my feet!', skin: '#f5d5b8', hair: '#7a4a24', style: 'short', shirt: '#3fb6a8', pants: '#3f6fd0', hurt: '',
+      steps: [{ tool: 'hammer', zone: 'kneeL', done: 'Boing! Reflexes work well.' }, { tool: 'steth', zone: 'chest', sound: 'heart', done: 'Strong heart. Maybe just big feet!' }],
+      fact: { t: 'Nerves', w: 'Reflex', x: 'A reflex is a super-fast reaction. The message goes to your spinal cord and back, before your brain even thinks.' } },
+    { id: 'stan', name: 'Stan', tag: '⚽ Sports check', says: 'I need a check-up for soccer team!', skin: '#d9a273', hair: '#3b2a1a', style: 'short', shirt: '#4fa3e0', pants: '#e2574c', hurt: '',
+      steps: [{ tool: 'thermo', zone: 'mouth', reading: '36.9 °C', done: '36.9 °C. Great.' }, { tool: 'hammer', zone: 'kneeL', done: 'Boing! Quick legs for soccer.' }, { tool: 'cuff', zone: 'armL', done: 'Blood pressure is perfect.' }],
+      fact: { t: 'Muscles', w: 'Quadriceps', x: 'The quadriceps on the front of your thigh are some of the strongest muscles. They kick the ball!' } },
+    { id: 'uma', name: 'Uma', tag: '🥅 Knee after soccer', says: 'My knee clicks and aches after the game.', skin: '#8d5a3b', hair: '#2a1a10', style: 'puffs', shirt: '#ffc93c', pants: '#3a8f8f', hurt: 'kneeL',
+      steps: [{ tool: 'xray', zone: 'kneeL', done: 'The bones are fine. Just a tired knee.' }, { tool: 'hammer', zone: 'kneeL', done: 'Boing! The knee works well.' }, { tool: 'ice', zone: 'kneeL', done: 'Ice to cool it down.' }],
+      fact: { t: 'Knee', w: 'Kneecap', x: 'Your kneecap, the patella, is a small shield bone that protects your knee joint.' } },
+    { id: 'hugo', name: 'Hugo', tag: '🏐 Hit by the ball', says: 'A ball hit my tummy really hard!', skin: '#f2c9a0', hair: '#e0a83a', style: 'short', shirt: '#9a7be0', pants: '#3f6fd0', hurt: 'tummy',
+      steps: [{ tool: 'lens', zone: 'tummy', done: 'A red mark, no cut.' }, { tool: 'ice', zone: 'tummy', done: 'Ice helps the sore spot.' }],
+      fact: { t: 'Muscles', w: 'Abdominals', x: 'The muscles in your tummy are called abs. They help protect your insides like a soft shield.' } },
+    { id: 'faye', name: 'Faye', tag: '🧗 Sore shoulder', says: 'I hung on the climbing bars and my arm hurts.', skin: '#e8b48a', hair: '#6b3e26', style: 'long', shirt: '#ff8a3d', pants: '#5a5f73', hurt: 'armL',
+      steps: [{ tool: 'xray', zone: 'armL', done: 'Bones are fine. Just a stretched muscle.' }, { tool: 'ice', zone: 'armL', done: 'Cold pack to calm it.' }, { tool: 'bandage', zone: 'armL', done: 'Snug wrap. Rest it for a few days.' }],
+      fact: { t: 'Shoulder', w: 'Socket', x: 'Your shoulder is a ball-and-socket joint. It can spin your arm around in a circle!' } },
+    { id: 'cal', name: 'Cal', tag: '🏉 Swollen shin', says: 'I got kicked in the shin at football.', skin: '#d9a273', hair: '#1d1d1d', style: 'curly', shirt: '#e2574c', pants: '#3f6fd0', hurt: 'shinR',
+      steps: [{ tool: 'lens', zone: 'shinR', done: 'A big red lump, no break.' }, { tool: 'ice', zone: 'shinR', done: 'Ice shrinks the lump.' }, { tool: 'bandage', zone: 'shinR', done: 'A wrap and a rest.' }],
+      fact: { t: 'Legs', w: 'Shin guard', x: 'Your shin has little padding. That is why shin guards matter in football!' } },
+    { id: 'dot', name: 'Dot', tag: '🌀 Dizzy', says: 'The room spun when I stood up fast.', skin: '#f2c9a0', hair: '#b8452a', style: 'pony', shirt: '#7cc6f2', pants: '#a88be8', hurt: '',
+      steps: [{ tool: 'cuff', zone: 'armL', done: 'A little low. Standing up too fast!' }, { tool: 'thermo', zone: 'mouth', reading: '37 °C', done: '37 °C. No fever.' }, { tool: 'medicine', zone: 'mouth', done: 'A drink of water and a snack.' }],
+      fact: { t: 'Blood', w: 'Pressure', x: 'Blood pressure is how hard blood pushes on your artery walls. It changes when you stand up or run.' } },
+    { id: 'vic', name: 'Vic', tag: '🏃 After the race', says: 'My heart is going boom boom after the race!', skin: '#c68a5c', hair: '#2a1a10', style: 'short', shirt: '#3fb6a8', pants: '#e2574c', hurt: '',
+      steps: [{ tool: 'steth', zone: 'chest', sound: 'heart', done: 'Fast, strong thumps!' }, { tool: 'cuff', zone: 'armL', done: 'Pressure up a bit from running.' }, { tool: 'steth', zone: 'chest', sound: 'lungs', done: 'Slower now. Nice recovery.' }],
+      fact: { t: 'Heart', w: 'Heart rate', x: 'When you run your heart beats faster to send more oxygen to your muscles.' } },
+    { id: 'lena', name: 'Lena', tag: '🥱 Pale and tired', says: 'I feel tired and shaky.', skin: '#f5d5b8', hair: '#7a4a24', style: 'long', shirt: '#ffb3d1', pants: '#3f6fd0', hurt: '',
+      steps: [{ tool: 'cuff', zone: 'armR', done: 'Pressure is a little low.' }, { tool: 'thermo', zone: 'mouth', reading: '36.5 °C', done: '36.5 °C. Normal.' }],
+      fact: { t: 'Blood', w: 'Red cells', x: 'Red blood cells carry oxygen around your body. You make millions of new ones every second.' } },
+    { id: 'cam', name: 'Cam', tag: '🦟 Mosquito bites', says: 'I have itchy bumps from mosquitoes!', skin: '#e0b088', hair: '#3b2a1a', style: 'short', shirt: '#6cc070', pants: '#5a5f73', hurt: 'armR',
+      steps: [{ tool: 'lens', zone: 'armR', done: 'Three red bites.' }, { tool: 'cream', zone: 'armR', done: 'Cool cream. The itch fades!' }],
+      fact: { t: 'Immune', w: 'Histamine', x: 'When a mosquito bites, your body releases histamine. It makes the bite swell and itch.' } },
+    { id: 'dee', name: 'Dee', tag: '🌵 Dry skin', says: 'My arm is dry, red and itchy.', skin: '#f2c9a0', hair: '#1d120b', style: 'puffs', shirt: '#ffc93c', pants: '#3a8f8f', hurt: 'armL',
+      steps: [{ tool: 'lens', zone: 'armL', done: 'Rough, dry patches.' }, { tool: 'cream', zone: 'armL', done: 'Moisturising cream soothes it.' }, { tool: 'bandage', zone: 'armL', done: 'A soft wrap keeps it from scratching.' }],
+      fact: { t: 'Skin', w: 'Sweat glands', x: 'Skin has tiny sweat glands that cool you down. Dry skin needs extra moisture.' } },
+    { id: 'ned', name: 'Ned', tag: '🌿 Nettle sting', says: 'I walked through stinging nettles!', skin: '#d9a273', hair: '#7a4a24', style: 'curly', shirt: '#4fa3e0', pants: '#e2574c', hurt: 'shinR',
+      steps: [{ tool: 'lens', zone: 'shinR', done: 'Tiny white bumps from the nettles.' }, { tool: 'soap', zone: 'shinR', done: 'Washed the sting away.' }, { tool: 'cream', zone: 'shinR', done: 'Cream takes the sting out.' }],
+      fact: { t: 'Plants', w: 'Nerves', x: 'Nettle hairs push a little chemical in your skin. Your nerves send the stinging message.' } },
   ];
-  const ORGAN_OF = { mia: 'bones', leo: 'lungs', ana: 'skin', ben: 'stomach', zoe: 'heart', sam: 'blood', noah: 'lungs', lily: 'skin', max: 'bones', ella: 'lungs', ruby: 'bones', ivy: 'skin', kai: 'lungs', theo: 'stomach', nina: 'bones', rosa: 'heart', omar: 'stomach', pia: 'skin', jun: 'bones', mae: 'skin', dan: 'blood', tess: 'stomach', eli: 'lungs', bea: 'blood', gus: 'bones', yuki: 'skin', pablo: 'skin', lola: 'heart', sol: 'bones', hana: 'stomach' };   // which 3D organ goes with each patient
+  const ORGAN_OF = { mia: 'bones', leo: 'lungs', ana: 'skin', ben: 'stomach', zoe: 'heart', sam: 'blood', noah: 'lungs', lily: 'skin', max: 'bones', ella: 'lungs', ruby: 'bones', ivy: 'skin', kai: 'lungs', theo: 'stomach', nina: 'bones', rosa: 'heart', omar: 'stomach', pia: 'skin', jun: 'bones', mae: 'skin', dan: 'blood', tess: 'stomach', eli: 'lungs', bea: 'blood', gus: 'bones', yuki: 'skin', pablo: 'skin', lola: 'heart', sol: 'bones', hana: 'stomach', cleo: 'lungs', dev: 'stomach', fern: 'lungs', mo: 'lungs', remy: 'brain', stan: 'bones', uma: 'bones', hugo: 'stomach', faye: 'bones', cal: 'bones', dot: 'blood', vic: 'heart', lena: 'blood', cam: 'skin', dee: 'skin', ned: 'skin' };   // which 3D organ goes with each patient
   const BY_ID = Object.fromEntries(CASES.map(c => [c.id, c]));
 
   // ================= save =================
@@ -150,7 +198,8 @@
     if (raw.done && typeof raw.done === 'object') for (const id of Object.keys(raw.done)) if (BY_ID[id] && raw.done[id] === true) done[id] = true;
     const organs = {};
     if (raw.organs && typeof raw.organs === 'object') for (const k of window.BODY3D.ORDER) if (raw.organs[k] === true) organs[k] = true;
-    return { done, organs, muted: raw.muted === true };
+    const ids = CASES.map(k => k.id), order = Array.isArray(raw.order) ? raw.order.filter(id => BY_ID[id]) : [];
+    return { done, organs, muted: raw.muted === true, order: order.length ? [...order, ...ids.filter(id => !order.includes(id))] : ids };
   }
   const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) { /* private mode: play on without saving */ } };
   let S = load();
@@ -430,14 +479,21 @@
   // ================= screens =================
   function show(id) { for (const s of ['title', 'waiting', 'room', 'explore']) $('#' + s).hidden = s !== id; if (id !== 'room') R.c = null; }
   function renderWaiting() {
-    $('#patients').innerHTML = CASES.map(c => `<button class="pcard${S.done[c.id] ? ' done' : ''}" data-id="${c.id}">${avatar(c, S.done[c.id] ? 'happy' : 'sad')}<b>${c.name}</b><span>${c.tag}</span></button>`).join('');
+    const n = CASES.filter(c => S.done[c.id]).length; $('#wr-count').textContent = `${n}/${CASES.length}`;
+    $('#patients').innerHTML = (S.order || CASES.map(k => k.id)).map(id => BY_ID[id]).map(c => `<button class="pcard${S.done[c.id] ? ' done' : ''}" data-id="${c.id}">${avatar(c, S.done[c.id] ? 'happy' : 'sad')}<b>${c.name}</b><span>${c.tag}</span></button>`).join('');
+  }
+  function resetGame() {   // clears stickers and stars, shuffles the waiting room so the next round feels fresh
+    S.done = {}; S.organs = {};
+    const o = CASES.map(k => k.id);
+    for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+    S.order = o; save();
   }
   function waiting() { $('#card').hidden = true; show('waiting'); renderWaiting(); }
   function showCard(c) {
     const all = CASES.every(k => S.done[k.id]);
     $('#card-body').innerHTML = `<h2>All better! 🎉</h2>${avatar(c, 'happy', 'av')}<div class="sticker">⭐ ${c.name}'s sticker is in your Body Book</div>
       <div class="fact"><h3>Body fact: ${c.fact.t}</h3><span class="word">Big word: ${c.fact.w}</span><div>${c.fact.x}</div></div>
-      ${all ? '<p><b>Every patient is better. You\'re a super doctor! 🩺</b></p>' : ''}<div class="card-btns"><button class="big blue" id="card-3d">🔬 See it in 3D</button><button class="big" id="card-ok">Next patient</button></div>`;
+      ${all ? '<p><b>Every patient is better. You\'re a super doctor! 🩺</b></p>' : ''}<div class="card-btns"><button class="big blue" id="card-3d">🔬 See it in 3D</button><button class="big" id="card-ok">${all ? 'Play again' : 'Next patient'}</button></div>`;
     $('#card').dataset.organ = ORGAN_OF[c.id];
     $('#card').hidden = false;
   }
@@ -466,9 +522,12 @@
   $('#patients').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) startCase(b.dataset.id); });
   $('#play').addEventListener('click', () => { au(); sfx.pop(); waiting(); });
   $('#back').addEventListener('click', waiting);
-  $('#card').addEventListener('click', e => { if (e.target.id === 'card-ok') waiting(); if (e.target.id === 'card-3d') { $('#card').hidden = true; window.BODY3D.open($('#card').dataset.organ); } });
+  $('#card').addEventListener('click', e => { if (e.target.id === 'card-ok') { if (CASES.every(k => S.done[k.id])) resetGame(); waiting(); } if (e.target.id === 'card-3d') { $('#card').hidden = true; window.BODY3D.open($('#card').dataset.organ); } });
   $('#explore-btn').addEventListener('click', () => window.BODY3D.open());
   $('#book-btn').addEventListener('click', renderBook);
+  $('#reset-btn').addEventListener('click', () => ($('#reset').hidden = false));
+  $('#reset-no').addEventListener('click', () => ($('#reset').hidden = true));
+  $('#reset-yes').addEventListener('click', () => { resetGame(); $('#reset').hidden = true; sfx.chime(); renderWaiting(); });
   $('#book-close').addEventListener('click', () => ($('#book').hidden = true));
   $('#mute').addEventListener('click', () => { S.muted = !S.muted; save(); muteUI(); });
   $('#title-art').innerHTML = ['mia', 'leo', 'ana'].map(id => avatar(BY_ID[id], 'happy')).join('');
@@ -496,6 +555,6 @@
   }
 
   // test hooks for qa.js
-  window.G = { S: () => S, setS: v => (S = v), load, save, CASES, Z, PULL_TO, SCRUB, kind, R: () => R, startCase, pickTool, down, move, up, tick, waiting, renderBook, showCard, sfx, show, svgPt };
+  window.G = { resetGame, S: () => S, setS: v => (S = v), load, save, CASES, Z, PULL_TO, SCRUB, kind, R: () => R, startCase, pickTool, down, move, up, tick, waiting, renderBook, showCard, sfx, show, svgPt };
   if (QA) { const s = document.createElement('script'); s.src = 'qa.js'; document.body.appendChild(s); }
 })();

@@ -24,7 +24,7 @@
   </section>
 
   <section id="waiting" class="screen" hidden>
-    <header class="bar"><h2>🏥 Waiting room</h2><button id="explore-btn" class="pill">🔬 Body Explorer</button><button id="book-btn" class="pill">📖 Body Book</button></header>
+    <header class="bar"><h2>🏥 Waiting room <small id="wr-count"></small></h2><button id="explore-btn" class="pill">🔬 Body Explorer</button><button id="book-btn" class="pill">📖 Body Book</button><button id="reset-btn" class="pill">🔄 Play again</button></header>
     <div id="patients"></div>
   </section>
 
@@ -53,6 +53,7 @@
 
   <div id="card" class="overlay" hidden><div class="panel" id="card-body"></div></div>
   <div id="book" class="overlay" hidden><div class="panel"><h2>📖 Body Book</h2><div id="book-list"></div><button id="book-close" class="big">Close</button></div></div>
+  <div id="reset" class="overlay" hidden><div class="panel"><h2>Play again? 🔄</h2><p>All the patients will be sick again and your stickers and stars go away.</p><div class="card-btns"><button class="big blue" id="reset-no">Keep playing</button><button class="big" id="reset-yes">Yes, start over</button></div></div></div>
   <button id="mute" class="icon" aria-label="Sound on or off">🔊</button>
   <div id="confetti"></div>
 
