@@ -20,12 +20,17 @@
     medicine: `<rect x="12" y="14" width="24" height="28" rx="6" fill="#ff8f8f" stroke="${INK}" stroke-width="3"/><rect x="16" y="6" width="16" height="8" rx="2" fill="#fff" stroke="${INK}" stroke-width="3"/><path d="M24 22v12M18 28h12" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
     bandage: `<g transform="rotate(-35 24 24)"><rect x="4" y="16" width="40" height="16" rx="8" fill="#f3c08a" stroke="${INK}" stroke-width="3"/><rect x="17" y="18" width="14" height="12" rx="2" fill="#fbe0bd"/></g>`,
     cast: `<rect x="8" y="12" width="32" height="24" rx="10" fill="#fff" stroke="${INK}" stroke-width="3"/><path d="M16 12v24M24 12v24M32 12v24" stroke="#cfd8e3" stroke-width="2"/><circle cx="20" cy="22" r="2.5" fill="#ff7aa8"/><circle cx="29" cy="28" r="2.5" fill="#4fa3e0"/>`,
+    torch: `<rect x="8" y="26" width="26" height="12" rx="5" fill="#8896ad" stroke="${INK}" stroke-width="3"/><path d="M34 24 L44 18 V46 L34 40Z" fill="#ffe27a" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M38 6 L42 12 M30 6 L32 12 M46 8 L44 13" stroke="#f2b134" stroke-width="3" stroke-linecap="round"/>`,
+    hammer: `<path d="M10 40 L30 16" stroke="#c0773a" stroke-width="6" stroke-linecap="round"/><path d="M26 8 Q40 6 44 18 Q34 22 24 16Z" fill="#ff8f8f" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
+    ice: `<rect x="8" y="12" width="30" height="30" rx="8" fill="#bfe6ff" stroke="${INK}" stroke-width="3"/><path d="M23 18v18M14 27h18M16 20l14 14M30 20L16 34" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M40 8l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#7cc6f2"/>`,
+    cuff: `<rect x="6" y="14" width="30" height="22" rx="6" fill="#5fa3e8" stroke="${INK}" stroke-width="3"/><path d="M12 18v14M18 18v14M24 18v14M30 18v14" stroke="#9fc8f5" stroke-width="2"/><path d="M36 28 Q44 28 42 40" fill="none" stroke="${INK}" stroke-width="3"/><circle cx="42" cy="42" r="5" fill="#ff8f8f" stroke="${INK}" stroke-width="3"/>`,
+    cream: `<rect x="10" y="18" width="26" height="22" rx="5" fill="#7cd6b0" stroke="${INK}" stroke-width="3"/><path d="M14 18 L18 8 H28 L32 18Z" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="40" cy="38" r="6" fill="#fff" stroke="#9aa8bb" stroke-width="2"/>`,
   };
-  const TOOLS = { steth: 'stethoscope', thermo: 'thermometer', xray: 'X-ray', lens: 'magnifier', soap: 'soap', tweezers: 'tweezers', mask: 'sleepy mask', medicine: 'medicine', bandage: 'bandage', cast: 'cast' };
+  const TOOLS = { steth: 'stethoscope', thermo: 'thermometer', xray: 'X-ray', lens: 'magnifier', soap: 'soap', tweezers: 'tweezers', mask: 'sleepy mask', medicine: 'medicine', bandage: 'bandage', cast: 'cast', torch: 'torch', hammer: 'reflex hammer', ice: 'ice pack', cuff: 'pressure cuff', cream: 'cream' };
   const DESC = {
     steth: 'Listen to the heart and lungs', thermo: 'Check for a fever', xray: 'See the bones inside', lens: 'Look really closely',
     soap: 'Wash away dirt and germs', tweezers: 'Pull out tiny things', mask: 'Help the patient have a sleepy nap', medicine: 'Help someone feel better',
-    bandage: 'Cover a cut or a scrape', cast: 'Hold a broken bone still',
+    bandage: 'Cover a cut or a scrape', cast: 'Hold a broken bone still', torch: 'Shine a light to see inside', hammer: 'Tap the knee to test reflexes', ice: 'Cool a bump or a sore spot', cuff: 'Squeeze the arm to check blood pressure', cream: 'Soothe itchy or sunburnt skin',
   };
   const kind = t => (t === 'xray' || t === 'lens' ? 'scan' : t === 'tweezers' ? 'pull' : t === 'soap' ? 'scrub' : 'tap');
   const TIP = {
@@ -56,13 +61,13 @@
       steps: [{ tool: 'xray', zone: 'tummy', done: 'Yes, there\'s the marble, in his stomach!' }, { tool: 'mask', zone: 'mouth', done: 'Time for a little nap. Ben won\'t feel a thing.' }, { tool: 'tweezers', zone: 'tummy', done: 'The gentle operation worked. Marble out!' }, { tool: 'bandage', zone: 'tummy', done: 'All patched up. Wake up, Ben!' }],
       fact: { t: 'Stomach', w: 'Esophagus', x: 'When you swallow, food slides down a tube called the esophagus into your stomach. Your stomach squishes food into mush that gives you energy.' } },
     { id: 'zoe', name: 'Zoe', tag: '❤️ Check-up', says: 'I\'m here for my check-up! Is my heart OK?', skin: '#e8b48a', hair: '#b8452a', style: 'curly', shirt: '#a88be8', pants: '#3a8f8f', hurt: '',
-      steps: [{ tool: 'steth', zone: 'chest', sound: 'heart', done: 'Thump-thump! A strong, happy heart.' }, { tool: 'thermo', zone: 'mouth', reading: '37 °C', done: '37 °C. Just right!' }],
+      steps: [{ tool: 'steth', zone: 'chest', sound: 'heart', done: 'Thump-thump! A strong, happy heart.' }, { tool: 'hammer', zone: 'kneeL', done: 'Boing! Her knee kicked. Great reflexes!' }, { tool: 'thermo', zone: 'mouth', reading: '37 °C', done: '37 °C. Just right!' }],
       fact: { t: 'Heart', w: 'Muscle', x: 'Your heart is a strong muscle about the size of your fist. It beats about 100,000 times a day to pump blood all around your body.' } },
     { id: 'sam', name: 'Sam', tag: '🩹 Scraped knee', says: 'I fell on the playground and scraped my knee.', skin: '#d9a273', hair: '#3b2a1a', style: 'short', shirt: '#ff8a3d', pants: '#3f6fd0', hurt: 'kneeL',
       steps: [{ tool: 'soap', zone: 'kneeL', done: 'Squeaky clean! No more dirt.' }, { tool: 'bandage', zone: 'kneeL', done: 'Bandage on. Brave knee!' }],
       fact: { t: 'Blood', w: 'Platelets', x: 'When you get a scrape, tiny helpers in your blood called platelets stick together and make a scab, a natural bandage!' } },
     { id: 'noah', name: 'Noah', tag: '😮 Sore throat', says: 'It hurts when I swallow. Ow!', skin: '#a8714a', hair: '#1d1d1d', style: 'curly', shirt: '#3fb6a8', pants: '#5a5f73', hurt: 'fever',
-      steps: [{ tool: 'lens', zone: 'mouth', done: 'Say ahh! Your throat is red and sore.' }, { tool: 'thermo', zone: 'mouth', reading: '38 °C', done: '38 °C. A little fever.' }, { tool: 'medicine', zone: 'mouth', done: 'Medicine and a warm drink will help.' }],
+      steps: [{ tool: 'torch', zone: 'mouth', done: 'Say ahh! Your throat is red and sore.' }, { tool: 'thermo', zone: 'mouth', reading: '38 °C', done: '38 °C. A little fever.' }, { tool: 'medicine', zone: 'mouth', done: 'Medicine and a warm drink will help.' }],
       fact: { t: 'Throat', w: 'Tonsils', x: 'At the back of your throat are two tonsils. They catch germs that come in through your mouth, like little goalkeepers!' } },
     { id: 'lily', name: 'Lily', tag: '🐝 Bee sting', says: 'A bee stung my arm! It\'s itchy and sore.', skin: '#f5d0b5', hair: '#d9a03a', style: 'long', shirt: '#ffb3d1', pants: '#3f6fd0', hurt: 'armR', sting: 'armR',
       steps: [{ tool: 'lens', zone: 'armR', done: 'There\'s the stinger, still in the skin.' }, { tool: 'tweezers', zone: 'armR', done: 'Stinger out!' }, { tool: 'soap', zone: 'armR', done: 'All clean.' }, { tool: 'bandage', zone: 'armR', done: 'Bandage on. The itch will go away soon.' }],
@@ -74,7 +79,7 @@
       steps: [{ tool: 'steth', zone: 'chest', sound: 'lungs', done: 'I hear a little whistle. That\'s a wheeze.' }, { tool: 'medicine', zone: 'mouth', done: 'Puff! This medicine helps your air tubes open wide.' }, { tool: 'steth', zone: 'chest', sound: 'lungs', done: 'Much better! Nice clear breathing.' }],
       fact: { t: 'Air tubes', w: 'Bronchi', x: 'Inside your lungs, air travels through little tubes called bronchi. Some medicine helps them open wide so breathing is easy.' } },
     { id: 'ruby', name: 'Ruby', tag: '🦶 Twisted ankle', says: 'I twisted my foot playing tag. It really hurts to stand!', skin: '#b87a52', hair: '#2a1a10', style: 'pony', shirt: '#e8564f', pants: '#5a5f73', hurt: 'shinR',
-      steps: [{ tool: 'xray', zone: 'shinR', done: 'No break! Just a sprain, the joint got stretched.' }, { tool: 'bandage', zone: 'shinR', done: 'A snug wrap helps it rest. No tag for a few days!' }],
+      steps: [{ tool: 'xray', zone: 'shinR', done: 'No break! Just a sprain, the joint got stretched.' }, { tool: 'ice', zone: 'shinR', done: 'Ice calms the swelling.' }, { tool: 'bandage', zone: 'shinR', done: 'A snug wrap helps it rest. No tag for a few days!' }],
       fact: { t: 'Joints', w: 'Ligament', x: 'Joints like your ankle are held together by stretchy bands called ligaments. A sprain happens when a ligament stretches too far.' } },
     { id: 'ivy', name: 'Ivy', tag: '🚲 Scraped elbow', says: 'I slid on the path and scraped my elbow!', skin: '#f2c9a0', hair: '#a8452a', style: 'curly', shirt: '#5fbf8a', pants: '#3f6fd0', hurt: 'armR',
       steps: [{ tool: 'soap', zone: 'armR', done: 'Clean as a whistle. Germs washed away!' }, { tool: 'bandage', zone: 'armR', done: 'Bandage on. Great job, Ivy!' }],
@@ -83,25 +88,25 @@
       steps: [{ tool: 'steth', zone: 'chest', sound: 'lungs', done: 'Crackly lungs. You have a chest cold.' }, { tool: 'thermo', zone: 'mouth', reading: '37.8 °C', done: '37.8 °C. A tiny fever.' }, { tool: 'medicine', zone: 'mouth', done: 'Cough syrup, plus rest and warm tea.' }],
       fact: { t: 'Lungs', w: 'Diaphragm', x: 'Under your lungs is a dome-shaped muscle called the diaphragm. It pulls down when you breathe in and a cough is a big push from it!' } },
     { id: 'theo', name: 'Theo', tag: '🦷 Toothache', says: 'My tooth hurts when I eat ice cream.', skin: '#e8b48a', hair: '#7a4a24', style: 'short', shirt: '#f2b134', pants: '#3f6fd0', hurt: 'fever',
-      steps: [{ tool: 'lens', zone: 'mouth', done: 'Open wide! There is a little cavity.' }, { tool: 'medicine', zone: 'mouth', done: 'That helps. Brush twice a day, Theo!' }],
+      steps: [{ tool: 'torch', zone: 'mouth', done: 'Open wide! The torch shows a little cavity.' }, { tool: 'medicine', zone: 'mouth', done: 'That helps. Brush twice a day, Theo!' }],
       fact: { t: 'Teeth', w: 'Enamel', x: 'Enamel covers your teeth and is the hardest part of your whole body. Sugar and germs can still make holes in it, so brush!' } },
     { id: 'nina', name: 'Nina', tag: '✋ Sore wrist', says: 'I landed on my hand and my wrist is sore.', skin: '#8d5a3b', hair: '#1d120b', style: 'long', shirt: '#2aa9c9', pants: '#e2574c', hurt: 'armL',
-      steps: [{ tool: 'xray', zone: 'armL', done: 'Good news! The bones are fine, just a bruise.' }, { tool: 'bandage', zone: 'armL', done: 'A wrap keeps it comfy while it heals.' }],
+      steps: [{ tool: 'xray', zone: 'armL', done: 'Good news! The bones are fine, just a bruise.' }, { tool: 'ice', zone: 'armL', done: 'A cold pack feels nice.' }, { tool: 'bandage', zone: 'armL', done: 'A wrap keeps it comfy while it heals.' }],
       fact: { t: 'Bones', w: 'Carpals', x: 'Your wrist is made of eight small bones called carpals. They let your hand bend and twist in every direction.' } },
     { id: 'rosa', name: 'Rosa', tag: '🎒 School check-up', says: 'I need a check-up before school starts!', skin: '#f5d0b5', hair: '#3b2a1a', style: 'pony', shirt: '#ff7aa8', pants: '#a88be8', hurt: '',
-      steps: [{ tool: 'steth', zone: 'chest', sound: 'heart', done: 'A strong, steady heartbeat!' }, { tool: 'steth', zone: 'chest', sound: 'lungs', done: 'Nice clear breathing.' }, { tool: 'thermo', zone: 'mouth', reading: '36.8 °C', done: '36.8 °C. Perfect. Ready for school!' }],
+      steps: [{ tool: 'steth', zone: 'chest', sound: 'heart', done: 'A strong, steady heartbeat!' }, { tool: 'steth', zone: 'chest', sound: 'lungs', done: 'Nice clear breathing.' }, { tool: 'cuff', zone: 'armL', done: '120 over 80. Perfect blood pressure!' }, { tool: 'thermo', zone: 'mouth', reading: '36.8 °C', done: '36.8 °C. Perfect. Ready for school!' }],
       fact: { t: 'Blood', w: 'Pulse', x: 'Each heartbeat pushes blood through your arteries. You can feel it as a pulse on your wrist or neck. Try it!' } },
     { id: 'omar', name: 'Omar', tag: '🍬 Tummy ache', says: 'My tummy hurts after too much candy!', skin: '#c68a5c', hair: '#1d1d1d', style: 'short', shirt: '#f2b134', pants: '#3f6fd0', hurt: 'tummy',
       steps: [{ tool: 'xray', zone: 'tummy', done: 'Nothing stuck. Just a very full tummy!' }, { tool: 'medicine', zone: 'mouth', done: 'A little medicine and no more sweets today.' }],
       fact: { t: 'Intestines', w: 'Villi', x: 'Your small intestine is covered in tiny finger-like bumps called villi. They soak up goodness from your food.' } },
     { id: 'pia', name: 'Pia', tag: '☀️ Sunburn', says: 'My arm is red and hot from the sun.', skin: '#f5d5b8', hair: '#d9a03a', style: 'pony', shirt: '#ff8a3d', pants: '#3a8f8f', hurt: 'armR',
-      steps: [{ tool: 'lens', zone: 'armR', done: 'Red, hot skin. A sunburn.' }, { tool: 'soap', zone: 'armR', done: 'A cool wash feels better. Wear a hat next time!' }],
+      steps: [{ tool: 'lens', zone: 'armR', done: 'Red, hot skin. A sunburn.' }, { tool: 'cream', zone: 'armR', done: 'Cooling cream. Wear a hat next time!' }],
       fact: { t: 'Skin', w: 'Melanin', x: 'Melanin is the colour in your skin. It helps block the sun, but you still need sunscreen.' } },
     { id: 'jun', name: 'Jun', tag: '🤸 Sore chest', says: 'I fell off the monkey bars and my chest hurts.', skin: '#e8b48a', hair: '#1d1d1d', style: 'short', shirt: '#4fa3e0', pants: '#5a5f73', hurt: '',
       steps: [{ tool: 'xray', zone: 'chest', done: 'Just a bruise. Your ribs are safe!' }, { tool: 'bandage', zone: 'chest', done: 'A wrap and some rest will do it.' }],
       fact: { t: 'Ribs', w: 'Ribcage', x: 'Your ribs form a cage that guards your heart and lungs. They move a little every time you breathe.' } },
     { id: 'mae', name: 'Mae', tag: '🌿 Itchy rash', says: 'My arm is itchy and bumpy!', skin: '#f2c9a0', hair: '#6b3e26', style: 'long', shirt: '#6cc070', pants: '#e2574c', hurt: 'armL',
-      steps: [{ tool: 'lens', zone: 'armL', done: 'Little red bumps. A rash from a plant.' }, { tool: 'soap', zone: 'armL', done: 'Washed clean. Don\'t scratch!' }],
+      steps: [{ tool: 'lens', zone: 'armL', done: 'Little red bumps. A rash from a plant.' }, { tool: 'cream', zone: 'armL', done: 'Soothing cream. Don\'t scratch!' }],
       fact: { t: 'Skin', w: 'Nerves', x: 'Tiny nerves in your skin tell your brain about touch, heat and itch.' } },
     { id: 'dan', name: 'Dan', tag: '🩸 Cut knee', says: 'I tripped on the stairs and cut my knee.', skin: '#a8714a', hair: '#1d1d1d', style: 'curly', shirt: '#e2574c', pants: '#3f6fd0', hurt: 'kneeL',
       steps: [{ tool: 'lens', zone: 'kneeL', done: 'A small cut with a bit of grit.' }, { tool: 'soap', zone: 'kneeL', done: 'Squeaky clean!' }, { tool: 'bandage', zone: 'kneeL', done: 'Bandage on. Tough knee!' }],
@@ -110,10 +115,10 @@
       steps: [{ tool: 'thermo', zone: 'mouth', reading: '37.9 °C', done: '37.9 °C. A small fever.' }, { tool: 'xray', zone: 'tummy', done: 'All clear inside. A tummy bug.' }, { tool: 'medicine', zone: 'mouth', done: 'Sip water and rest.' }],
       fact: { t: 'Stomach', w: 'Acid', x: 'Your stomach makes acid strong enough to break down food and wipe out many germs.' } },
     { id: 'eli', name: 'Eli', tag: '🤧 Sneezy', says: 'Achoo! My nose is itchy and my chest is tight.', skin: '#e0b088', hair: '#7a4a24', style: 'short', shirt: '#3fb6a8', pants: '#5a5f73', hurt: 'fever',
-      steps: [{ tool: 'lens', zone: 'mouth', done: 'Red throat from the pollen.' }, { tool: 'steth', zone: 'chest', sound: 'lungs', done: 'A little wheeze.' }, { tool: 'medicine', zone: 'mouth', done: 'Allergy medicine helps!' }],
+      steps: [{ tool: 'torch', zone: 'mouth', done: 'Red throat from the pollen.' }, { tool: 'steth', zone: 'chest', sound: 'lungs', done: 'A little wheeze.' }, { tool: 'medicine', zone: 'mouth', done: 'Allergy medicine helps!' }],
       fact: { t: 'Nose', w: 'Mucus', x: 'Mucus in your nose traps dust and pollen so it stays out of your lungs.' } },
     { id: 'bea', name: 'Bea', tag: '🧊 Bumped knee', says: 'I bumped my knee on the table. Ow!', skin: '#8d5a3b', hair: '#2a1a10', style: 'puffs', shirt: '#ffb3d1', pants: '#3f6fd0', hurt: 'kneeL',
-      steps: [{ tool: 'lens', zone: 'kneeL', done: 'A big bump, but the skin is fine.' }, { tool: 'bandage', zone: 'kneeL', done: 'A cool wrap helps the bump.' }],
+      steps: [{ tool: 'lens', zone: 'kneeL', done: 'A big bump, but the skin is fine.' }, { tool: 'ice', zone: 'kneeL', done: 'Cold ice makes the bump shrink.' }, { tool: 'bandage', zone: 'kneeL', done: 'A cool wrap helps the bump.' }],
       fact: { t: 'Blood', w: 'Bruise', x: 'A bruise is blood that leaked under the skin. It changes colour as it heals.' } },
     { id: 'gus', name: 'Gus', tag: '👟 Sore foot', says: 'My foot hurts when I walk.', skin: '#f5d5b8', hair: '#e0a83a', style: 'short', shirt: '#6cc070', pants: '#3f6fd0', hurt: 'shinR',
       steps: [{ tool: 'lens', zone: 'shinR', done: 'A blister from new shoes.' }, { tool: 'bandage', zone: 'shinR', done: 'Soft bandage on. Comfy shoes tomorrow!' }],
@@ -125,13 +130,13 @@
       steps: [{ tool: 'lens', zone: 'handR', done: 'A cactus spine!' }, { tool: 'tweezers', zone: 'handR', done: 'Out it comes.' }, { tool: 'soap', zone: 'handR', done: 'Washed clean.' }, { tool: 'bandage', zone: 'handR', done: 'Bandage on.' }],
       fact: { t: 'Hands', w: 'Fingerprints', x: 'Your fingerprints are unique. Nobody else has the same ones as you!' } },
     { id: 'lola', name: 'Lola', tag: '😴 Sleepy and hot', says: 'I feel tired and warm.', skin: '#e8b48a', hair: '#b8452a', style: 'curly', shirt: '#7cc6f2', pants: '#a88be8', hurt: 'fever',
-      steps: [{ tool: 'thermo', zone: 'mouth', reading: '38.2 °C', done: '38.2 °C. A fever.' }, { tool: 'steth', zone: 'chest', sound: 'heart', done: 'Heart is racing a bit.' }, { tool: 'medicine', zone: 'mouth', done: 'Rest and lots of water.' }],
+      steps: [{ tool: 'thermo', zone: 'mouth', reading: '38.2 °C', done: '38.2 °C. A fever.' }, { tool: 'steth', zone: 'chest', sound: 'heart', done: 'Heart is racing a bit.' }, { tool: 'cuff', zone: 'armL', done: 'Blood pressure is fine.' }, { tool: 'medicine', zone: 'mouth', done: 'Rest and lots of water.' }],
       fact: { t: 'Heart', w: 'Pulse', x: 'When you have a fever your heart beats faster to help your body fight germs.' } },
     { id: 'sol', name: 'Sol', tag: '🛹 Sore elbow', says: 'I fell off my skateboard on my elbow.', skin: '#d9a273', hair: '#3b2a1a', style: 'short', shirt: '#ff8a3d', pants: '#5a5f73', hurt: 'armR',
       steps: [{ tool: 'xray', zone: 'armR', done: 'A small crack in the humerus.' }, { tool: 'cast', zone: 'armR', done: 'A cast to keep it still!' }],
       fact: { t: 'Arm', w: 'Humerus', x: 'The humerus is the long bone of your upper arm. The bump at your elbow is its end.' } },
     { id: 'hana', name: 'Hana', tag: '👅 Mouth sore', says: 'I have a sore spot in my mouth.', skin: '#f5d0b5', hair: '#1d120b', style: 'pony', shirt: '#9a7be0', pants: '#3a8f8f', hurt: 'fever',
-      steps: [{ tool: 'lens', zone: 'mouth', done: 'A small mouth ulcer.' }, { tool: 'thermo', zone: 'mouth', reading: '37 °C', done: '37 °C. No fever.' }, { tool: 'medicine', zone: 'mouth', done: 'A little gel will help.' }],
+      steps: [{ tool: 'torch', zone: 'mouth', done: 'A small mouth ulcer.' }, { tool: 'thermo', zone: 'mouth', reading: '37 °C', done: '37 °C. No fever.' }, { tool: 'medicine', zone: 'mouth', done: 'A little gel will help.' }],
       fact: { t: 'Mouth', w: 'Saliva', x: 'Your mouth makes about a litre of spit a day. It starts digesting food and keeps your mouth clean.' } },
   ];
   const ORGAN_OF = { mia: 'bones', leo: 'lungs', ana: 'skin', ben: 'stomach', zoe: 'heart', sam: 'blood', noah: 'lungs', lily: 'skin', max: 'bones', ella: 'lungs', ruby: 'bones', ivy: 'skin', kai: 'lungs', theo: 'stomach', nina: 'bones', rosa: 'heart', omar: 'stomach', pia: 'skin', jun: 'bones', mae: 'skin', dan: 'blood', tess: 'stomach', eli: 'lungs', bea: 'blood', gus: 'bones', yuki: 'skin', pablo: 'skin', lola: 'heart', sol: 'bones', hana: 'stomach' };   // which 3D organ goes with each patient
@@ -181,6 +186,11 @@
     breath: () => noise(0.9, 600, 0.45),
     gulp: () => { tone(300, 0.08, 'sine', 0.3); tone(160, 0.14, 'sine', 0.3, 0.07); },
     heart: () => { for (let i = 0; i < 3; i++) { tone(70, 0.15, 'sine', 0.7, i * 0.75); tone(58, 0.18, 'sine', 0.55, i * 0.75 + 0.22); } },
+    torch: () => { tone(900, 0.06, 'square', 0.08); tone(1200, 0.12, 'sine', 0.12, 0.07); },
+    hammer: () => { tone(180, 0.07, 'square', 0.25); tone(340, 0.18, 'triangle', 0.2, 0.18); },
+    ice: () => { noise(0.4, 3000, 0.25); tone(1500, 0.2, 'sine', 0.1, 0.1); },
+    cuff: () => { noise(1.2, 400, 0.35); tone(70, 0.15, 'sine', 0.5, 1.2); tone(70, 0.15, 'sine', 0.5, 1.7); },
+    cream: () => { noise(0.35, 900, 0.3); tone(760, 0.15, 'sine', 0.1, 0.1); },
     lungs: () => { noise(1.1, 700, 0.5); noise(1.1, 500, 0.4, 1.2); for (let i = 0; i < 8; i++) tone(1800 + Math.random() * 800, 0.02, 'square', 0.04, 0.2 + Math.random() * 2); },
   };
 
@@ -234,6 +244,13 @@
     if (c.sting && !(f.out && f.out[c.sting])) { const [x, y] = Z[c.sting]; s += `<circle cx="${x}" cy="${y}" r="11" fill="#ff8a8a" opacity=".55"/><path d="M${x - 3} ${y - 3} l6 6" stroke="#222" stroke-width="${f.found ? 3.5 : 1.2}" stroke-linecap="round"/>`; }
     if (f.band) for (const z of Object.keys(f.band)) s += bandageAt(Z[z], z === 'tummy' ? 0 : -20);
     if (f.therm) s += `<g transform="translate(210 126) rotate(-20)"><rect x="0" y="-4" width="62" height="8" rx="4" fill="#fff" stroke="#9aa8bb" stroke-width="2"/><circle cx="62" cy="0" r="7" fill="#e2574c"/></g>`;
+    if (f.fx) { const [x, y] = Z[f.fx.zone], t = f.fx.tool; s += ({
+      torch: `<path d="M${x + 70} ${y - 12} L${x} ${y} L${x + 70} ${y + 18}Z" fill="#ffe27a" opacity=".55"><animate attributeName="opacity" values=".2;.7;.2" dur=".6s" repeatCount="indefinite"/></path><rect x="${x + 66}" y="${y - 12}" width="40" height="22" rx="8" fill="#8896ad"/>`,
+      hammer: `<g transform="translate(${x + 10} ${y - 40})"><g><animateTransform attributeName="transform" type="rotate" values="0;-40;10;0" dur=".5s" repeatCount="2"/><rect x="0" y="0" width="8" height="46" rx="4" fill="#c0773a"/><rect x="-12" y="-8" width="32" height="16" rx="8" fill="#ff8f8f"/></g></g><text x="${x + 30}" y="${y + 30}" font-size="26" font-weight="700" fill="#e2574c">boing!</text>`,
+      ice: `<g transform="translate(${x - 22} ${y - 22})"><rect width="44" height="44" rx="10" fill="#bfe6ff" stroke="#5fa3e8" stroke-width="3"><animate attributeName="opacity" values="1;.8;1" dur=".8s" repeatCount="indefinite"/></rect><text x="8" y="31" font-size="26">❄️</text></g>`,
+      cuff: `<rect x="${x - 26}" y="${y - 20}" width="52" height="40" rx="10" fill="#5fa3e8" stroke="${INK}" stroke-width="3"><animate attributeName="height" values="40;30;40" dur=".9s" repeatCount="indefinite"/></rect><text x="${x + 34}" y="${y + 6}" font-size="22" font-weight="700" fill="#e2574c">120/80</text>`,
+      cream: `<ellipse cx="${x}" cy="${y}" rx="22" ry="15" fill="#fff" opacity=".9"><animate attributeName="rx" values="4;22" dur=".6s" fill="freeze"/></ellipse><text x="${x - 10}" y="${y + 8}" font-size="22">✨</text>`,
+    })[t] || ''; }
     if (f.spoon) s += `<g transform="translate(212 128) rotate(-15)"><rect x="18" y="-3" width="50" height="6" rx="3" fill="#c7cfdb"/><ellipse cx="12" cy="0" rx="14" ry="8" fill="#ff8f8f" stroke="#c7cfdb" stroke-width="3"/></g>`;
     if (f.steth) s += `<circle cx="200" cy="205" r="12" fill="#9ad0f5" stroke="${INK}" stroke-width="3"/><path d="M200 193 Q190 150 175 140" stroke="${INK}" stroke-width="3.5" fill="none"/><text x="226" y="200" font-size="22" font-weight="700" fill="#e2574c">${f.steth === 'heart' ? '♥ thump' : '〰 crackle'}</text>`;
     if (c.hurt && !fixed && !f.sleep && Z[c.hurt] && !(f.cast && f.cast[c.hurt])) s += ouch(Z[c.hurt]);
@@ -302,6 +319,7 @@
     if (st.tool === 'steth') { f.steth = st.sound; sfx[st.sound](); later(() => { f.steth = false; if (R.c) render(); }, 2600); }
     if (st.tool === 'medicine') { f.medicine = true; f.spoon = true; later(() => { f.spoon = false; if (R.c) render(); }, 1800); }
     if (st.tool === 'mask') f.sleep = true;
+    if (['torch', 'hammer', 'ice', 'cuff', 'cream'].includes(st.tool)) { f.fx = { tool: st.tool, zone: st.zone }; sfx[st.tool](); later(() => { f.fx = null; if (R.c) render(); }, st.tool === 'ice' ? 99999 : 2200); }
     if (st.tool === 'tweezers') (f.out = f.out || {})[st.zone] = true;
     if (st.tool === 'soap') f.clean = 1;
     if (st.tool === 'bandage') (f.band = f.band || {})[st.zone] = true;
