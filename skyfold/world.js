@@ -3,7 +3,7 @@
 window.WORLD = (() => {
   const { WINDT, PUSH, toon, paint, sway, botw, bake, mat4, grad, brickTex, softTex, cloudTex, outline, push } = STYLE;   // ../shared/stylekit.js
   const CELL = 1, X0 = -100, Z0 = -80, NX = 261, NZ = 153, NONE = -1000;
-  const WALK = Math.cos(55 * Math.PI / 180);   // steeper than 55° = wall (climbable)
+  const WALK = Math.cos(56 * Math.PI / 180);   // steeper than 56° = wall (climbable); 56 not 55 so the 55° bevels on Needle Spire are walkable, not a no-mans-land
   const CLOUD_Y = -22, FALL_Y = -26;
   const ISLANDS = [
     { cx: 0, cz: 0, r: 58, wob: [[3, 3.5, 0.3], [5, 2.2, 1.7], [8, 1.2, 0.4], [13, 0.6, 2.0]], depth: 46 },
@@ -153,7 +153,7 @@ window.WORLD = (() => {
         if (d > r + 0.5) continue;
         // the closest point on this plane must lie near the sample, or the plane does not describe the surface here
         const px = x - s.nx * d - sx, py = y - s.ny * d - s.h, pz = z - s.nz * d - sz;
-        if (px * px + py * py + pz * pz > 0.8 * 0.8) continue;
+        if (px * px + py * py + pz * pz > 0.6 * 0.6) continue;
         consider(d, s.nx, s.ny, s.nz, s.ny < 0.8 ? 'stone' : 'grass', null);
       }
     }
