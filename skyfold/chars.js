@@ -50,7 +50,7 @@ window.CHARS = (() => {
     const add = (geo, mat, par, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.visible = false; par.add(m); return m; };
     const bun = add(new THREE.SphereGeometry(0.12, 12, 10), r.mats.hair, r.head, 0, 0.2, -0.2);
     const tail = add(new THREE.SphereGeometry(0.13, 12, 10), r.mats.hair, r.head, 0, -0.3, -0.2); tail.scale.set(1, 1.9, 0.7);
-    const spikes = [[-0.13, 0.27, 0.06, 0.6], [-0.02, 0.32, 0.02, 0.1], [0.11, 0.29, 0.04, -0.5], [0.02, 0.27, -0.12, -0.1]].map(([x, y, z, rz]) => { const m = add(new THREE.ConeGeometry(0.085, 0.24, 8), r.mats.hair, r.head, x, y, z); m.rotation.set(0.25, 0, rz); return m; });
+    const spikes = [[-0.15, 0.25, 0.08, 0.7, 0.3], [-0.03, 0.31, 0.06, 0.1, 0.35], [0.11, 0.28, 0.06, -0.55, 0.3], [-0.2, 0.17, -0.06, 1.1, -0.3], [0.2, 0.17, -0.06, -1.1, -0.3], [-0.08, 0.27, -0.12, 0.4, -0.6], [0.08, 0.27, -0.12, -0.4, -0.6], [0, 0.17, -0.24, 0, -1.2]].map(([x, y, z, rz, rx]) => { const m = add(new THREE.ConeGeometry(0.08, 0.26, 8), r.mats.hair, r.head, x, y, z); m.rotation.set(rx, 0, rz); return m; });   // spikes all round the head
     // face: brows on the male face
     const brows = [-1, 1].map(sd => { const m = add(new THREE.BoxGeometry(0.07, 0.018, 0.02), r.mats.hair, r.head, 0.1 * sd, 0.085, 0.24); m.rotation.z = 0.12 * sd; return m; });
     H = { locks: parts.filter(m => Math.abs(m.position.x) > 0.2), back: r.hairBack, fringe: r.fringe, bun, tail, spikes, brows, bs: r.hairBack.scale.clone(), bp: r.hairBack.position.clone(),
@@ -62,17 +62,18 @@ window.CHARS = (() => {
     lk = lk || DEFLOOK; if (window.JOBS && JOBS.setOutfit) JOBS.setOutfit({ hair: lk.hair, skin: lk.skin, tunic: lk.outfit });
     const h = hairRig(); if (!h) return; const r = PLAYER.rig, f = lk.body === 'f';
     h.back.scale.copy(h.bs); h.back.position.copy(h.bp); h.back.visible = true; h.fringe.scale.copy(h.fs); h.fringe.position.copy(h.fp);
-    for (const m of [h.bun, h.tail, ...h.spikes]) m.visible = false;
+    for (const m of [h.bun, h.tail, ...h.spikes]) m.visible = false; h.bun.scale.setScalar(1);
     h.locks.forEach((m, i) => { m.visible = true; m.scale.copy(h.lockS[i]); m.position.copy(h.lockP[i]); });
     const st = lk.style;
-    h.back.visible = st === 'long' || st === 'bob';   // the long back-of-head mass belongs to Long and Bob only; other styles sit on the short scalp cap (John: no base hair behind them)
-    if (st === 'short') { h.back.scale.multiplyScalar(0.85); h.locks.forEach(m => { m.visible = false; }); }
-    else if (st === 'long') { h.tail.visible = true; h.locks.forEach(m => { m.scale.y *= 2; m.position.y -= 0.07; }); }
-    else if (st === 'bun') { h.bun.visible = true; h.locks.forEach(m => { m.scale.multiplyScalar(0.45); m.position.y += 0.08; }); }
-    else if (st === 'bob') { h.back.scale.set(h.bs.x * 1.12, h.bs.y * 0.95, h.bs.z * 1.05); h.locks.forEach(m => { m.scale.set(1.6 * m.scale.x, 0.62 * m.scale.y, 1.45 * m.scale.z); m.position.y += 0.05; }); }   // chin-length and full
-    else if (st === 'tufted') { h.locks.forEach(m => { m.scale.x *= 0.75; m.scale.y *= 0.5; m.position.y += 0.06; }); }   // the new rig's default locks are long; tufted keeps them shorter so Long reads apart
-    else if (st === 'spiky') { h.spikes.forEach(m => { m.visible = true; }); h.back.scale.multiplyScalar(0.9); h.locks.forEach(m => { m.scale.multiplyScalar(0.7); }); }
-    else if (st === 'swept') { h.fringe.scale.set(h.fs.x * 1.15, h.fs.y * 1.35, h.fs.z * 1.15); h.fringe.position.x = 0.03; h.fringe.position.y += 0.02; h.locks[0] && (h.locks[0].visible = false); }
+    // every style is built only from its own pieces on a smooth scalp (John: no shared base hair, so each style reads apart)
+    h.back.visible = st === 'long' || st === 'bob'; r.shag.visible = st === 'tufted'; r.ahogeOn = st === 'tufted';
+    if (st === 'short') { h.fringe.scale.set(h.fs.x, h.fs.y * 0.6, h.fs.z); h.fringe.position.y += 0.03; h.locks.forEach(m => { m.visible = false; }); }   // a neat crop
+    else if (st === 'long') { h.back.scale.set(h.bs.x * 1.05, h.bs.y * 1.25, h.bs.z); h.back.position.y -= 0.05; h.locks.forEach(m => { m.scale.y *= 2.1; m.position.y -= 0.08; }); }   // long straight hair down the back
+    else if (st === 'bun') { h.bun.visible = true; h.bun.scale.setScalar(1.3); h.fringe.scale.set(h.fs.x, h.fs.y * 0.7, h.fs.z); h.locks.forEach(m => { m.scale.multiplyScalar(0.4); m.position.y += 0.1; }); }   // pulled up into a big top bun
+    else if (st === 'bob') { h.back.scale.set(h.bs.x * 1.15, h.bs.y * 0.8, h.bs.z * 1.05); h.back.position.y += 0.03; h.locks.forEach(m => { m.scale.set(1.7 * m.scale.x, 0.6 * m.scale.y, 1.5 * m.scale.z); m.position.y += 0.05; }); }   // chin-length and full
+    else if (st === 'tufted') { h.locks.forEach(m => { m.scale.x *= 0.75; m.scale.y *= 0.55; m.position.y += 0.06; }); }   // tousled locks all round plus the ahoge
+    else if (st === 'spiky') { h.spikes.forEach(m => { m.visible = true; }); h.fringe.scale.set(h.fs.x, h.fs.y * 0.75, h.fs.z); h.locks.forEach(m => { m.scale.multiplyScalar(0.6); m.position.y += 0.05; }); }
+    else if (st === 'swept') { h.fringe.scale.set(h.fs.x * 1.2, h.fs.y * 1.35, h.fs.z * 1.15); h.fringe.position.x = 0.04; h.fringe.position.y += 0.02; h.locks[0] && (h.locks[0].visible = false); h.locks[1] && h.locks[1].scale.multiplyScalar(0.7); }   // a side-swept fringe
     // body: female narrower shoulders and a flared longer tunic; male broader, a shorter hem, brows
     r.torso.scale.x = h.ts.x * (f ? 0.92 : 1.08); r.torso.scale.z = h.ts.z * (f ? 0.95 : 1.02);
     r.skirt.scale.set(h.ks.x * (f ? 1.1 : 0.98), h.ks.y * (f ? 1.2 : 0.8), h.ks.z * (f ? 1.04 : 0.98));

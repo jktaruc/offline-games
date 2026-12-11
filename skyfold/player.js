@@ -556,9 +556,10 @@ window.PLAYER = (() => {
       }
       g.computeVertexNormals(); return [g, null, S.hair];
     };
-    const capParts = [[sph(0.285, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), M(0, 0.02, -0.025, -0.35), S.hair]];
-    for (const a of [0.85, 1.45, 2.05, 2.65]) for (const s of [-1, 1]) capParts.push(wrap(a * s, 1.0 - a * 0.08, 0.17 + a * 0.01, 0.22, 0.288, 0.03));   // a short base cap: the chosen style (chars.js) adds the length, so styles don't sit on top of long base hair
-    mesh(palGeo(capParts), mats.hair, head, 0, 0, 0, 1.05);
+    // a smooth scalp only (no locks on it): every hairstyle's shape comes from its own pieces, shown by chars.js
+    mesh(palGeo([[sph(0.285, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), M(0, 0.02, -0.025, -0.35), S.hair]]), mats.hair, head, 0, 0, 0, 1.05);
+    const shagParts = []; for (const a of [0.85, 1.45, 2.05, 2.65]) for (const s of [-1, 1]) shagParts.push(wrap(a * s, 1.0 - a * 0.08, 0.17 + a * 0.01, 0.22, 0.288, 0.03));
+    const shag = mesh(palGeo(shagParts), mats.hair, head, 0, 0, 0, 1.05);   // the tousled locks of the Tufted style
     const hbP = new V3(0, -0.04, -0.17), hb = [-hbP.x, -hbP.y, -hbP.z];
     const hairBack = mesh(palGeo([[sph(0.2, 12, 10), M(0, 0, 0, 0, 0, 0, 1.1, 1, 0.75), S.hair],
       wrap(Math.PI - 0.38, 0.55, 0.38, 0.24, 0.29, 0.05, hb), wrap(Math.PI, 0.6, 0.4, 0.25, 0.29, 0.06, hb), wrap(Math.PI + 0.38, 0.55, 0.38, 0.24, 0.29, 0.05, hb),
@@ -640,7 +641,7 @@ window.PLAYER = (() => {
     Object.assign(rig, { tuft, tuft2, fringe, hairBack, skirt, tips, root, squash, body, torso, head, armL: arm(1), armR, wrist, sBase, sTip, legL: leg(1), legR: leg(-1), capeRoot, wingL: wL, wingR: wR,
       w: { run: 0, air: 0, climb: 0, glide: 0, crouch: 0, sprint: 0, act: 0, roll: 0, hurt: 0, down: 0 }, pose: {}, sq: 1, sqv: 0, t: 0, bank: 0,
       cs: { x: 0, v: 0 }, cz: { x: 0, v: 0 }, hx: { x: 0, v: 0 }, hz: { x: 0, v: 0 }, wo: { x: 0, v: 0 }, lk: { x: 0, v: 0 }, jk: { x: 0, v: 0 }, pv: new V3(), yaw: undefined, wl: 0, lastPos: new V3(),
-      face, faceRow: 1, expr: -1, exKey: -1, blink: 3, smile: 0, ahoge, locks, lockN, pal });
+      face, shag, ahogeOn: true, faceRow: 1, expr: -1, exKey: -1, blink: 3, smile: 0, ahoge, locks, lockN, pal });
     // shield (shown when one is equipped): a layered round plate with a rim, rivets and a domed boss, on the left forearm
     const shield = new THREE.Group(); shield.position.set(0.085, -0.2, 0.02); shield.rotation.set(0, Math.PI / 2, 0); rig.armL.add(shield); shield.visible = false;
     mesh(palGeo([
@@ -754,7 +755,7 @@ window.PLAYER = (() => {
     R.tuft.rotation.set(-0.5 + R.hx.x + hf, 0.3, 0.15 + R.hz.x); R.tuft2.rotation.set(-1.1 + R.hx.x * 1.4 - hf, -0.8, -0.4 + R.hz.x * 1.4);
     R.hairBack.rotation.x = R.hx.x * 0.7; R.hairBack.rotation.z = R.hz.x * 0.5; R.skirt.rotation.x = R.hx.x * 0.25; R.skirt.rotation.z = R.hz.x * 0.25;
     R.fringe.rotation.z = R.hz.x * 0.5; R.fringe.rotation.x = R.hx.x * 0.4;
-    R.ahoge.visible = R.tuft.visible; R.ahoge.rotation.set(-0.35 + R.hx.x * 1.3 + hf * 1.5, 0, 0.25 + R.hz.x * 1.3);
+    R.ahoge.visible = R.tuft.visible && R.ahogeOn; R.ahoge.rotation.set(-0.35 + R.hx.x * 1.3 + hf * 1.5, 0, 0.25 + R.hz.x * 1.3);
     for (const l of R.locks) { l.rotation.x = R.hx.x * 0.45; l.rotation.z = R.hz.x * 0.6; }
     // face: the expression is a UV offset into one atlas (no extra draw calls); blinks every few seconds
     R.blink -= dt; if (R.blink < -0.13) R.blink = 2 + Math.random() * 3.5;
