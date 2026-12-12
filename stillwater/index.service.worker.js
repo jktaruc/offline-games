@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1797032296|7903936';
+const CACHE_VERSION = '1797033960|3853673';
 /** @type {string} */
 const CACHE_PREFIX = 'STILLWATER - Pro-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -163,4 +163,3 @@ self.addEventListener('message', (event) => {
 		}
 	});
 });
-
