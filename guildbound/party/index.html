@@ -853,6 +853,7 @@ var Guild = (() => {
       if (m.cost > a.res || m.magic && a.silenceUntil > s.ticks) continue;
       const windup2 = m.windup ?? duration2(m.name);
       if (support(m)) {
+        if (a.heals && m.effect === "mend") continue;
         const j = aidTarget(s, i, m);
         if (j < 0) continue;
         const u = s.units[j], heal = m.effect === "mend";
@@ -981,6 +982,8 @@ var Guild = (() => {
       action: void 0,
       blockStart: -100,
       perfectAfter: 0,
+      boosted: false,
+      heals: 0,
       moving: false
     };
   }
@@ -1071,6 +1074,7 @@ var Guild = (() => {
     return true;
   }
   function prepare(a, target, m) {
+    a.boosted = false;
     a.cast = { move: m, target, left: m.windup ?? duration(m.name) };
     a.res -= m.cost;
   }
@@ -1081,7 +1085,8 @@ var Guild = (() => {
     protection: 1,
     bossProtection: 2,
     refund: 0.5,
-    recovery: 15
+    recovery: 15,
+    perfectWindow: 5
   };
   function cancelRefund(s) {
     const a = s.units[0];
@@ -1135,17 +1140,19 @@ var Guild = (() => {
   }
   function speedUp(s) {
     const a = s.units[0];
-    if (!s.atb || a.cancelRecovery || a.action === "Block" || s.result || !a.hp || a.guard || a.res < 10)
+    if (!s.atb || a.cancelRecovery || a.boosted || a.action === "Block" || s.result || !a.hp || a.guard || a.res < 10)
       return false;
     if (a.cast?.left) a.cast.left = Math.max(0, a.cast.left - 20);
     else if (a.wait) a.wait = Math.max(0, a.wait - 20);
     else return false;
+    a.boosted = true;
     a.res -= 10;
     return true;
   }
   function hit(s, i, j, m) {
     const a = s.units[i], b = s.units[j];
     a.uses++;
+    a.boosted = false;
     if (a.protectedActions) a.protectedActions--;
     if (!a.cast) a.res -= m.cost;
     a.cast = null;
@@ -1166,13 +1173,15 @@ var Guild = (() => {
       const ally2 = s.units[j];
       if (!i && j) ally2.protectedByHero = true;
       improved = m.effect === "mend" ? ally2.hp < ally2.max : ally2.ward < m.power;
-      if (m.effect === "mend") ally2.hp = Math.min(ally2.max, ally2.hp + m.power);
-      else ally2.ward = Math.max(ally2.ward, m.power);
+      if (m.effect === "mend") {
+        ally2.hp = Math.min(ally2.max, ally2.hp + Math.ceil(m.power / 2 ** a.heals));
+        a.heals = Math.min(2, a.heals + 1);
+      } else ally2.ward = Math.max(ally2.ward, m.power);
       feedback = m.effect === "mend" ? "Healed" : "Warded";
     } else if (m.power) {
       s.seed = Math.imul(s.seed, 1664525) + 1013904223 >>> 0;
       if (s.seed / 2 ** 32 * 100 < m.hit) {
-        const perfect = b.guard && s.ticks - b.blockStart <= 5;
+        const perfect = b.guard && s.ticks - b.blockStart <= control.perfectWindow;
         extra = bonus(a, j, m, !!b.cast);
         damage = perfect ? 0 : Math.round((m.power + extra) * (b.guard ? 0.4 : 1));
         if (b.guard) feedback = perfect ? "Perfect block" : "Blocked";
@@ -1183,6 +1192,7 @@ var Guild = (() => {
           feedback = "Warded";
         }
         if (s.atb && damage) {
+          a.heals = 0;
           const shock = a.job === "Mage" && m.cost && !m.effect && b.cast;
           feedback = applyControl(s, b, shock ? { ...m, effect: "disrupt" } : m) || feedback;
           if (extra && a.job)
@@ -1313,8 +1323,9 @@ var Guild = (() => {
           (u) => u.enemy && u.hp && u.cast?.target === i && u.cast.left <= (s.order === "Defensive" ? 12 : 6)
         );
         a.guard = !a.enemy && a.action !== "Speed Up" && !a.cast && threat;
-        if (a.action === "Speed Up" && a.cast && a.cast.left >= 20 && a.res >= (s.order === "Support" || s.order === "Defensive" ? 25 : 10)) {
+        if (a.action === "Speed Up" && a.cast && !a.boosted && a.cast.left >= 20 && a.res >= (s.order === "Support" || s.order === "Defensive" ? 25 : 10)) {
           a.cast.left -= 20;
+          a.boosted = true;
           a.res -= 10;
         }
       }
@@ -1396,7 +1407,7 @@ var Guild = (() => {
     const focus = m.name === "Focus";
     const kind = focus ? "Focus" : effect === "mend" ? "Healing" : effect === "ward" ? "Shield" : effect === "stagger" ? "Stagger" : effect === "disrupt" ? "Disruption" : effect === "silence" ? "Silence" : seconds >= 2 ? "Heavy damage" : seconds <= 0.8 ? "Quick damage" : "Damage";
     const extra = effect === "stagger" ? " Cancel the target\u2019s current charge." : effect === "disrupt" ? ` Delay its charge once by ${control.delay / 20}s, or ${control.bossDelay / 20}s against the King.` : effect === "silence" ? ` Stop a \u2726 spell and prevent magic for ${control.silence / 20}s.` : "";
-    const text = focus ? "Recover up to 30 Resolve instead of attacking." : effect === "mend" ? `Restore up to ${m.power} HP. ${ally}` : effect === "ward" ? `Absorb up to ${m.power} damage. Only the stronger shield remains. ${ally}` : `Deal ${m.power} damage to one selected enemy.` + extra + (extra ? " Control requires damage and fails against protected targets." : "");
+    const text = focus ? "Recover up to 30 Resolve instead of attacking." : effect === "mend" ? `Restore up to ${m.power} HP. ${ally} Repeated heals drop to half, then quarter strength until you deal damage.` : effect === "ward" ? `Absorb up to ${m.power} damage. Only the stronger shield remains. ${ally}` : `Deal ${m.power} damage to one selected enemy.` + extra + (extra ? " Control requires damage and fails against protected targets." : "");
     return { kind, text, seconds, tip: advice[m.name] };
   }
   var glossary = `<details><summary>Combat glossary</summary>
@@ -1405,7 +1416,7 @@ var Guild = (() => {
 <p><b>Stagger</b> stops a charge. <b>Disruption</b> delays it once. <b>Silence</b> stops \u2726 magic for five seconds.</p>
 <p><b>Protected</b> \xB7 After interruption, enemies resist control for one action, or two for the King. Damage still applies.</p>
 <p><b>Block</b> \xB7 Hold to cancel a charge and reduce damage by 60%. Recovery slows by half. Block just before impact to negate a hit.</p>
-<p><b>Speed Up</b> \xB7 Spend 10 RES to cut up to one second from charging or normal recovery.</p></details>`;
+<p><b>Speed Up</b> \xB7 Spend 10 RES to cut up to one second once per charge and once per normal recovery.</p></details>`;
   function showGuide(job2, m, label, done) {
     const d = describe(m);
     const card = document.createElement("dialog");
@@ -1599,6 +1610,10 @@ var Guild = (() => {
     if (h.known.includes(name) && !h.slots.includes(name) && Number.isInteger(index) && index >= 0 && index <= h.slots.length && index < 4)
       h.slots[index] = name;
   }
+  function mastered(m, h) {
+    const reduction = Math.min(2, Math.floor((h.mastery[m.name] || 0) / 10));
+    return reduction ? { ...m, windup: Math.max(1, (m.windup ?? duration(m.name)) - reduction) } : m;
+  }
   function applyHero(s, h) {
     const c = classes[h.job], a = s.units[0];
     Object.assign(a, {
@@ -1612,7 +1627,12 @@ var Guild = (() => {
     });
     s.loadout = [
       { ...activeSkills[0], name: "Attack", power: c.basic },
-      ...h.slots.map((n) => c.pool.find((m) => m.name === n)),
+      ...h.slots.map(
+        (n) => mastered(
+          c.pool.find((m) => m.name === n),
+          h
+        )
+      ),
       activeSkills[5]
     ];
   }
@@ -1704,6 +1724,7 @@ var Guild = (() => {
   }
   var level = (m) => 1 + Math.floor(m.xp / 30);
   var known = (m) => m.skills.slice(0, level(m));
+  var teamBalance = { contribution: 0.45, packHp: 0.5, kingHp: 0.25 };
   function battle(h, mode) {
     const s = startTrial(mode, 41, true);
     applyHero(s, h);
@@ -1727,14 +1748,25 @@ var Guild = (() => {
         {
           ...activeSkills[0],
           name: "Attack",
-          power: c.basic + Math.floor(m.mastery / 5)
+          power: c.basic + Math.min(6, Math.floor(m.mastery / 5))
         },
         ...known(m).map((n) => c.pool.find((t2) => t2.name === n))
       ];
+      a.actions = a.actions.map((move2) => ({
+        ...move2,
+        power: Math.round(move2.power * teamBalance.contribution)
+      }));
       return a;
     });
     s.units.splice(1, s.target - 1, ...team);
     s.target = team.length + 1;
+    for (const enemy of s.units.slice(s.target)) {
+      const king = enemy.role === "boss";
+      enemy.hp = enemy.max = Math.round(
+        enemy.max * (1 + team.length * (king ? teamBalance.kingHp : teamBalance.packHp))
+      );
+      if (!king) enemy.speed += Math.max(0, team.length - 1) * 7;
+    }
     return s;
   }
   function settle(h, s) {
@@ -1857,7 +1889,7 @@ var Guild = (() => {
         const p = party(h), team = active(p);
         const header = `<div class="hallTop"><b>${p.gold} gold \xB7 Party ${1 + team.length}/4 \xB7 ${team.map((m) => m.name).join(", ") || "Solo"}</b>${button("party", "", recruiting ? "Skills" : "Recruit & manage")}${team.length ? orderMenu(h.order) : ""}${button("fight", "", "Enter battle")}</div>`;
         if (recruiting) {
-          body = header + `<h2>Companion board</h2><p>Hire once. Bench or recall for free. Orders apply to all companions on their next decision. Balanced adapts to threats. Aggressive spends more Resolve. Defensive guards early. Focus Target attacks your selection. Support saves resources for healing, shields and interrupts. Wins pay 50 gold (100 for the King) before shares. Every 30 XP grants a level.</p>
+          body = header + `<h2>Companion board</h2><p>Companions use 45% base power. Larger parties face tougher enemies. Hire once. Bench or recall for free. Orders apply to all companions on their next decision. Balanced adapts to threats. Aggressive spends more Resolve. Defensive guards early. Focus Target attacks your selection. Support saves resources for healing, shields and interrupts. Wins pay 50 gold (100 for the King) before shares. Every 30 XP grants a level.</p>
       <div class="cards">${p.members.map((m) => {
             const reason = m.active ? "" : team.length >= 3 ? "Party full" : !m.hired && m.fee > p.gold ? "Need more gold" : "";
             return `<article>${preview(m.job, recruitLook(h, m))}<b>${m.name} \xB7 ${m.job}</b><p>F \xB7 Lv ${level(m)} \xB7 ${m.xp} XP \xB7 ${m.share}% share<br>${classAction[m.job]} \xB7 ${m.personality} \xB7 ${m.talent} \xB7 ${m.history}<br>${m.hp + 5 * (level(m) - 1)} HP \xB7 Base speed ${m.speed}<br>${m.gear} \xB7 Mastery ${m.mastery}<br>${known(m).join(", ")}</p><p>Loyalty ${m.loyalty} \xB7 Morale ${m.morale}<br>Injuries ${m.injuries} \xB7 Paid ${m.paid} gold</p><button data-action="toggle" data-value="${m.id}" aria-pressed="${m.active}" ${reason ? "disabled" : ""}>${reason || (m.active ? "Bench" : m.hired ? "Recall" : "Hire \xB7 " + m.fee + " gold")}</button></article>`;
@@ -1868,7 +1900,7 @@ var Guild = (() => {
           body = header + `<div class="hallTop"><b>Rank F \xB7 ${h.job} \xB7 ${stats} \xB7 ${h.wins} wins</b></div>
  <p>${signatures[h.job]}</p><h2>Equipped \xB7 ${h.slots.length}/4</h2>
  <div class="cards jobs">${Array.from({ length: 4 }, (_, i) => h.slots[i] ? button("slot", String(i), h.slots[i], "Mastery " + (h.mastery[h.slots[i]] || 0), i === slot) : '<div class="empty">Empty</div>').join("")}</div>
- <p>Choose a slot, then a learned skill to replace it. Mastery stays with each skill.</p>
+ <p>Choose a slot, then a learned skill to replace it. At 10 and 20 mastery, charge time drops by 0.05s each.</p>
  <div class="cards">${list(
             "swap",
             c.pool.filter((m) => h.known.includes(m.name) && !h.slots.includes(m.name))
@@ -1924,9 +1956,14 @@ var Guild = (() => {
           const move2 = c.pool.find(
             (m) => m.name === (action === "slot" ? h.slots[+v] : v)
           );
-          showGuide(creating ? job2 : h.job, move2, labels[action], (accepted) => {
-            if (accepted) commit();
-          });
+          showGuide(
+            creating ? job2 : h.job,
+            creating ? move2 : mastered(move2, h),
+            labels[action],
+            (accepted) => {
+              if (accepted) commit();
+            }
+          );
         } else commit();
         function commit() {
           switch (action) {
@@ -2121,6 +2158,7 @@ var Guild = (() => {
         card.classList.toggle("danger", !!intent && intent.threat !== "Normal");
         card.querySelector(".hint").textContent = (place ? "Queued " + place : void 0) ?? intent?.time ?? ally2?.time ?? (!a.hp ? "Down" : atb ? a.cast ? a.cast.move.name + " " + (a.cast.left / 20).toFixed(1) + "s" : a.guard ? "Guard" : a.wait ? readiness(a) + "%" : "Ready" : a.enemy ? bands[band(p, a)] : i ? "Auto" : "You");
         const status = a.hp && !s.result ? [
+          a.heals ? "Heal \xD7" + (a.heals === 1 ? "\xBD" : "\xBC") : "",
           a.silenceUntil > s.ticks ? "Silenced " + Math.ceil((a.silenceUntil - s.ticks) / 20) + "s" : "",
           a.protectedActions ? "Protected \xD7" + a.protectedActions : ""
         ].filter(Boolean).join(" \xB7 ") : "";
@@ -2130,7 +2168,7 @@ var Guild = (() => {
       dialog.querySelectorAll(".rail small").forEach((el, i) => el.classList.toggle("lit", i === d));
       get("#block").disabled = paused || !!s.result || !p.hp || !!s.queued || p.cast?.left === 0;
       get("#block").setAttribute("aria-pressed", String(p.guard));
-      get("#boost").disabled = paused || !!s.result || !p.hp || p.guard || p.cancelRecovery || p.res < 10 || !p.wait && !p.cast?.left;
+      get("#boost").disabled = paused || !!s.result || !p.hp || p.guard || p.cancelRecovery || p.boosted || p.res < 10 || !p.wait && !p.cast?.left;
       get(".activeBar span").textContent = p.name + "   \xB7   " + (p.hp ? p.guard ? "Blocking" : s.queued || p.cast?.left === 0 ? "Queued" : p.cast ? p.cast.move.name + " " + (p.cast.left / 20).toFixed(1) + "s" : p.wait ? "Charging " + readiness(p) + "%" : "Ready" : "Down") + "   \xB7   " + p.res + " Resolve";
       get("#hall").disabled = running && !s.result;
       const refund = cancelRefund(s);
@@ -2197,7 +2235,8 @@ var Guild = (() => {
         if (atb) {
           const h = roster.heroes[roster.current];
           const used = strike.i === 0 && h.known.includes(strike.name);
-          if (used) h.mastery[strike.name] = (h.mastery[strike.name] || 0) + 1;
+          if (used && (strike.damage || !strike.attack))
+            h.mastery[strike.name] = (h.mastery[strike.name] || 0) + 1;
           if (s.result) earnings = settle(h, s);
           if (used || s.result) save();
         }
