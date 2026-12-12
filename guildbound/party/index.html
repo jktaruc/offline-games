@@ -314,6 +314,7 @@
 #duel [hidden] {
   display: none !important;
 }
+#duel #orders,
 #duel #rules,
 #duel #match {
   background: #242a2b;
@@ -681,6 +682,14 @@
 .skillGuide button[value=accept] { background:#774925; }
 #duel.atb .moves button { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 #duel.atb .moves button[aria-disabled=true] { opacity:.52; }
+
+#duel.atb .unit:not(.foe) .intent { color:#a6f6e9; font-size:clamp(11px,1vw,14px); line-height:1.1; }
+#duel.atb .unit:not(.foe) .hint { color:#ffe2af; }
+#duel .top #orders { max-width:135px; border-color:#5a958d; color:#a6f6e9; }
+@media(max-width:760px) {
+  #duel.atb .top { flex-wrap:wrap; }
+  #duel.atb .top #orders { padding: 0 3px; }
+}
 </style><body><script>"use strict";
 var Guild = (() => {
   var __defProp = Object.defineProperty;
@@ -706,6 +715,105 @@ var Guild = (() => {
   __export(arena_exports, {
     openTrial: () => openTrial
   });
+
+  // src/tactics.ts
+  var orders = [
+    "Balanced",
+    "Aggressive",
+    "Defensive",
+    "Focus Target",
+    "Support"
+  ];
+  function support(m) {
+    return m.effect === "mend" || m.effect === "ward";
+  }
+  function weakest(s) {
+    const living = s.units.filter((a) => !a.enemy && a.hp);
+    return s.units.indexOf(living.sort((a, b) => a.hp / a.max - b.hp / b.max)[0]);
+  }
+  function incoming(s, index, target, kind) {
+    return s.units.reduce((amount, u, i) => {
+      if (i === index || u.enemy || !u.hp) return amount;
+      const plan = u.cast ?? s.queue.find((q) => q.i === i);
+      if (!plan) return amount;
+      const m = plan.move;
+      const victim = !i && support(m) ? weakest(s) : plan.target;
+      if (victim !== target) return amount;
+      if (kind === "mend" || kind === "ward")
+        return amount + (kind === m.effect ? m.power : 0);
+      if (support(m)) return amount;
+      return amount + (kind ? Number(!!m.effect) : m.power);
+    }, 0);
+  }
+  function aidTarget(s, i, m) {
+    let best = -1, highest = -Infinity;
+    for (const [j, u] of s.units.entries()) {
+      if (u.enemy || !u.hp) continue;
+      const expected = s.units.reduce(
+        (n, a) => n + (a.enemy && a.hp && a.cast?.target === j ? a.cast.move.power : 0),
+        0
+      );
+      const missing = u.max - u.hp - incoming(s, i, j, "mend");
+      const ward = u.ward + incoming(s, i, j, "ward");
+      const healing = m.effect === "mend";
+      if (healing ? missing <= 0 : ward > 0) continue;
+      const score = (healing ? missing / u.max : 1 - u.hp / u.max) + (expected > ward ? expected / u.hp : 0);
+      if (score > highest) {
+        best = j;
+        highest = score;
+      }
+    }
+    return best;
+  }
+  function planCompanion(s, i, duration2) {
+    const a = s.units[i];
+    const aggressive = s.order === "Aggressive", defensive = s.order === "Defensive", assist = s.order === "Support";
+    const reserve = aggressive ? 0 : (assist || defensive ? 15 : 5) + (a.personality === "Cautious" ? 4 : a.personality === "Brave" ? -3 : 0);
+    let best;
+    function consider(move2, target, score) {
+      if (!best || score > best.score) best = { move: move2, target, score };
+    }
+    for (const m of a.actions ?? []) {
+      if (m.cost > a.res || m.magic && a.silenceUntil > s.ticks) continue;
+      const windup2 = m.windup ?? duration2(m.name);
+      if (support(m)) {
+        const j = aidTarget(s, i, m);
+        if (j < 0) continue;
+        const u = s.units[j], heal = m.effect === "mend";
+        const danger = s.units.some(
+          (e) => e.enemy && e.hp && e.cast?.target === j
+        );
+        const critical = u.hp / u.max <= 0.35;
+        const missing = u.max - u.hp - incoming(s, i, j, "mend");
+        if (heal && !critical && missing < m.power * (assist ? 0.25 : 0.5))
+          continue;
+        if (!heal && !danger && !critical && !defensive && !assist) continue;
+        const bonus = a.loyalty / 20 + (a.personality === "Loyal" ? 5 : 0);
+        consider(
+          m,
+          j,
+          (critical ? 150 : 0) + (danger ? 32 : 0) + (assist ? 60 : defensive ? 40 : aggressive ? -20 : 15) + bonus + (heal ? Math.min(m.power, missing) : m.power * 0.5) - windup2 * 0.25
+        );
+        continue;
+      }
+      for (const [j, b] of s.units.entries()) {
+        if (!b.enemy || !b.hp || s.order === "Focus Target" && s.target !== j)
+          continue;
+        const hp = b.hp - incoming(s, i, j, void 0);
+        const control2 = !!m.effect;
+        const canStop = control2 && b.cast && !b.protectedActions && b.cast.left > Math.max(s.lock, windup2) && (m.effect !== "silence" || b.cast.move.magic) && (m.effect !== "disrupt" || !b.cast.delayed) && !incoming(s, i, j, m.effect);
+        if (control2 && !canStop) continue;
+        if (m.cost && !canStop && (hp <= a.actions[0].power || a.res - m.cost < reserve))
+          continue;
+        const finish = hp > 0 && m.power >= hp;
+        const pressure = canStop ? (assist || defensive ? 90 : 50) + b.cast.move.power : 0;
+        const value = Math.max(0, Math.min(hp, m.power)) * m.hit / 100;
+        const score = value + pressure + (finish ? 30 : 0) + (j === s.target ? 6 : 0) - (hp <= 0 ? 80 : 0) - windup2 * (aggressive ? 0.12 : 0.28) - m.cost * (aggressive ? 0.05 : 0.22);
+        consider(m, j, score);
+      }
+    }
+    return best;
+  }
 
   // src/range.ts
   var bands = ["Close", "Short", "Medium", "Long"];
@@ -780,6 +888,8 @@ var Guild = (() => {
       wait: enemy ? 45 + lane * 9 : 0,
       ward: 0,
       guard: false,
+      personality: "",
+      loyalty: 0,
       protectedActions: 0,
       silenceUntil: 0,
       cancelRecovery: false,
@@ -822,6 +932,7 @@ var Guild = (() => {
       seed,
       ticks: 0,
       settled: false,
+      order: "Balanced",
       lock: 0,
       result: "",
       target: units.findIndex((u) => u.enemy),
@@ -966,10 +1077,12 @@ var Guild = (() => {
     a.wait = s.atb ? cycle(a) : a.enemy ? a.role === "boss" ? 31 : 78 : i ? 54 : special ? 42 : 29;
     let damage = 0;
     let feedback = "";
-    const support = m.effect === "mend" || m.effect === "ward";
-    if (support) {
-      const ally2 = s.units.filter((u) => !u.enemy && u.hp).sort((l, r) => l.hp / l.max - r.hp / r.max)[0];
-      j = s.units.indexOf(ally2);
+    const support2 = m.effect === "mend" || m.effect === "ward";
+    if (support2) {
+      const intended = i && !b.enemy && b.hp && (m.effect === "mend" ? b.hp < b.max : !b.ward);
+      j = intended ? j : i ? aidTarget(s, i, m) : weakest(s);
+      if (j < 0) j = weakest(s);
+      const ally2 = s.units[j];
       if (!i && j) ally2.protectedByHero = true;
       if (m.effect === "mend") ally2.hp = Math.min(ally2.max, ally2.hp + m.power);
       else ally2.ward = Math.max(ally2.ward, m.power);
@@ -1001,7 +1114,7 @@ var Guild = (() => {
       j,
       name: m.name,
       damage,
-      attack: !!m.power && !support,
+      attack: !!m.power && !support2,
       special
     };
   }
@@ -1022,12 +1135,20 @@ var Guild = (() => {
     }
     if (!s.units[0].hp) s.queued = "";
     for (const [i, a] of s.units.entries()) {
-      if (a.cast && !s.units[a.cast.target].hp) a.cast.target = targetOf(s, i);
+      if (a.cast && support(a.cast.move) && i) {
+        const u = s.units[a.cast.target];
+        if (u.enemy || !u.hp || (a.cast.move.effect === "mend" ? u.hp === u.max : u.ward > 0)) {
+          const j = aidTarget(s, i, a.cast.move);
+          a.cast.target = j >= 0 ? j : weakest(s);
+        }
+      } else if (a.cast && !s.units[a.cast.target].hp)
+        a.cast.target = targetOf(s, i);
     }
     s.queue = s.queue.filter((q) => {
       const a = s.units[q.i];
       if (!a.hp || q.charged && a.cast?.left !== 0) return false;
-      if (!s.units[q.target].hp) q.target = targetOf(s, q.i);
+      if (a.cast) q.target = a.cast.target;
+      else if (!s.units[q.target].hp) q.target = targetOf(s, q.i);
       return true;
     });
   }
@@ -1037,8 +1158,9 @@ var Guild = (() => {
       const i = (s.cursor + k) % us.length, a = us[i];
       if (!a.hp || a.wait || a.guard || a.cast?.left || s.queue.some((q) => q.i === i))
         continue;
-      const target = a.cast?.target ?? targetOf(s, i);
-      const move2 = a.cast?.move ?? (i ? choose(s, a, target) : s.loadout.find((m) => m.name === s.queued));
+      const plan = i && !a.enemy && a.actions && !a.cast ? planCompanion(s, i, duration) : void 0;
+      const target = a.cast?.target ?? plan?.target ?? targetOf(s, i);
+      const move2 = a.cast?.move ?? plan?.move ?? (i ? choose(s, a, target) : s.loadout.find((m) => m.name === s.queued));
       if (!move2) continue;
       if (!a.cast && (move2.windup ?? duration(move2.name)))
         prepare(a, target, move2);
@@ -1049,7 +1171,7 @@ var Guild = (() => {
       const { i, move: move2, target, charged } = s.queue.shift();
       const a = us[i], b = us[target];
       if (!i) s.queued = "";
-      if (!a.hp || !b.hp || a.enemy === b.enemy) continue;
+      if (!a.hp || !b.hp || a.enemy === b.enemy && !support(move2)) continue;
       if (charged ? a.cast?.left !== 0 : !valid(s, a, b, move2)) continue;
       s.cursor = (i + 1) % us.length;
       const event = hit(s, i, target, move2);
@@ -1095,10 +1217,10 @@ var Guild = (() => {
         const a = us[i];
         if (!a.hp || s.queue.some((q) => q.i === i)) continue;
         const threat = us.some(
-          (u) => u.hp && u.cast?.target === i && u.cast.left <= 6
+          (u) => u.enemy && u.hp && u.cast?.target === i && u.cast.left <= (s.order === "Defensive" ? 12 : 6)
         );
         a.guard = !a.enemy && a.action !== "Speed Up" && !a.cast && threat;
-        if (a.action === "Speed Up" && a.cast && a.cast.left >= 20 && a.res >= 10) {
+        if (a.action === "Speed Up" && a.cast && a.cast.left >= 20 && a.res >= (s.order === "Support" || s.order === "Defensive" ? 25 : 10)) {
           a.cast.left -= 20;
           a.res -= 10;
         }
@@ -1223,6 +1345,17 @@ var Guild = (() => {
       label: (move2.magic ? "\u2726 " : "") + move2.name + " \u2192 " + (target === 0 ? "You" : victim.name),
       threat,
       response: a.protectedActions ? "Protected \xD7" + a.protectedActions : a.cast.delayed ? "Delay spent" : "Interruptible"
+    };
+  }
+  function companionIntent(s, i) {
+    const a = s.units[i];
+    if (!s.atb || !i || a.enemy || !a.hp || s.result) return;
+    const plan = a.cast ?? s.queue.find((q) => q.i === i);
+    if (!plan) return;
+    const name = plan.target === 0 ? "You" : plan.target === i ? "Self" : s.units[plan.target].name;
+    return {
+      label: plan.move.name + " \u2192 " + name,
+      time: a.cast?.left ? (Math.ceil(a.cast.left / 2) / 10).toFixed(1) + "s" : "Queued"
     };
   }
 
@@ -1480,12 +1613,15 @@ var Guild = (() => {
   function battle(h, mode) {
     const s = startTrial(mode, 41, true);
     applyHero(s, h);
+    s.order = h.order ?? "Balanced";
     const allies = startTrial("4v1", 41, true).units;
     const team = active(party(h)).map((m, i) => {
       const a = allies[i + 1], c = classes[m.job];
       const hp = m.hp + 5 * (level(m) - 1);
       Object.assign(a, {
         name: m.name,
+        personality: m.personality,
+        loyalty: m.loyalty,
         role: c.model,
         hp,
         max: hp,
@@ -1590,6 +1726,9 @@ var Guild = (() => {
   function preview(job2, alternate = false) {
     return `<span aria-hidden="true" class="classPreview"><b style="background-position:${position(job2, alternate)}"></b></span>`;
   }
+  function orderMenu(current = "Balanced") {
+    return `<select id="orders" aria-label="Companion orders">${orders.map((o) => `<option ${o === current ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+  }
   function hall(dialog, r, save, fight, exit) {
     let alternate = false;
     let recruiting = false, pickingSkill = false;
@@ -1621,9 +1760,9 @@ var Guild = (() => {
         }
       } else {
         const p = party(h), team = active(p);
-        const header = `<div class="hallTop"><b>${p.gold} gold \xB7 Party ${1 + team.length}/4 \xB7 ${team.map((m) => m.name).join(", ") || "Solo"}</b>${button("party", "", recruiting ? "Skills" : "Recruit & manage")}${button("fight", "", "Enter battle")}</div>`;
+        const header = `<div class="hallTop"><b>${p.gold} gold \xB7 Party ${1 + team.length}/4 \xB7 ${team.map((m) => m.name).join(", ") || "Solo"}</b>${button("party", "", recruiting ? "Skills" : "Recruit & manage")}${team.length ? orderMenu(h.order) : ""}${button("fight", "", "Enter battle")}</div>`;
         if (recruiting) {
-          body = header + `<h2>Companion board</h2><p>Hire once. Bench or recall for free. Allies fight automatically and follow your target. Wins pay 50 gold (100 for the King) before shares. Every 30 XP grants a level.</p>
+          body = header + `<h2>Companion board</h2><p>Hire once. Bench or recall for free. Orders apply to all companions on their next decision. Balanced adapts to threats. Aggressive spends more Resolve. Defensive guards early. Focus Target attacks your selection. Support saves resources for healing, shields and interrupts. Wins pay 50 gold (100 for the King) before shares. Every 30 XP grants a level.</p>
       <div class="cards">${p.members.map((m) => {
             const reason = m.active ? "" : team.length >= 3 ? "Party full" : !m.hired && m.fee > p.gold ? "Need more gold" : "";
             return `<article>${preview(m.job, recruitLook(h, m))}<b>${m.name} \xB7 ${m.job}</b><p>F \xB7 Lv ${level(m)} \xB7 ${m.xp} XP \xB7 ${m.share}% share<br>${classAction[m.job]} \xB7 ${m.personality} \xB7 ${m.talent} \xB7 ${m.history}<br>${m.hp + 5 * (level(m) - 1)} HP \xB7 Base speed ${m.speed}<br>${m.gear} \xB7 Mastery ${m.mastery}<br>${known(m).join(", ")}</p><p>Loyalty ${m.loyalty} \xB7 Morale ${m.morale}<br>Injuries ${m.injuries} \xB7 Paid ${m.paid} gold</p><button data-action="toggle" data-value="${m.id}" aria-pressed="${m.active}" ${reason ? "disabled" : ""}>${reason || (m.active ? "Bench" : m.hired ? "Recall" : "Hire \xB7 " + m.fee + " gold")}</button></article>`;
@@ -1653,7 +1792,15 @@ var Guild = (() => {
         input.oninput = () => {
           name = input.value;
         };
-      const select2 = dialog.querySelector("select");
+      const menu = dialog.querySelector("#orders");
+      if (menu)
+        menu.onchange = () => {
+          h.order = menu.value;
+          save();
+        };
+      const select2 = dialog.querySelector(
+        "select[aria-label=Adventurer]"
+      );
       if (select2)
         select2.onchange = () => {
           r.current = +select2.value;
@@ -1812,11 +1959,18 @@ var Guild = (() => {
         (m) => "<option value=" + m + " " + (mode === m || atb && mode === "1v3" && m === "2v3" ? "selected" : "") + ">" + (atb ? { "1v3": "Pack", "2v3": "Pack", "2v2": "Pair", "4v1": "King" }[m] : m) + "</option>"
       ).join(
         ""
-      )}</select><button id="pauseTrial">Pause</button><button id="pace">${fast ? "Minimal" : "Normal"}</button><button id="resetTrial">Restart</button>${onExit ? '<button id="exitTrial">Exit</button>' : ""}</div>
+      )}</select>${atb && s.target > 1 ? orderMenu(s.order) : ""}<button id="pauseTrial">Pause</button><button id="pace">${fast ? "Minimal" : "Normal"}</button><button id="resetTrial">Restart</button>${onExit ? '<button id="exitTrial">Exit</button>' : ""}</div>
  <div class="roster">${s.units.map((a, i) => `<button class="unit u${i} ${a.enemy ? "foe" : ""}" ${choice(i)}><div>${escapeName(a.name)}<small class="hint"></small></div><div class="meter"><div></div></div><div class="meter gauge"><div></div></div><strong class="intent" hidden></strong><div class="stats"></div></button>`).join("")}</div>
  <div class="stage">${s.units.map((a, i) => `<button class="pawn ${atb && !a.enemy ? "adventurer" : ""} u${i} ${a.enemy ? "foe" : ""} ${a.role}" aria-label="${escapeName(a.name)}" style="bottom:${2 + a.lane * 14}%;z-index:${3 - a.lane}" ${choice(i)}><span><b></b></span></button>`).join("")}<div class="banner"></div></div>
  <div class="panel"><div class="activeBar"><span></span><button id="begin">Begin</button><button id="cancelCast" hidden>Cancel</button><button id="boost">Speed Up \xB7 10 RES</button><button id="block">Hold Block</button></div><div class="rail"><button data-dir="-1">\u25C0 Retreat</button>${bands.map((b) => "<small>" + b + "</small>").join("")}<button data-dir="1">Advance \u25B6</button></div>
  <div class="tip"></div><div class="moves">${s.loadout.map((m) => `<button data-move="${m.name}">${m.name}<small>${atb ? details(m) : m.power ? m.power + " dmg \xB7 " + m.hit + "% \xB7 " + m.cost + " RES" : details(m)}</small></button>`).join("")}</div></div>`;
+      const menu = dialog.querySelector("#orders");
+      if (menu)
+        menu.onchange = () => {
+          s.order = hero.order = menu.value;
+          save();
+          draw();
+        };
       get("#block").hidden = s.units[0].action === "Speed Up";
       get("#boost").hidden = s.units[0].action === "Block";
       if (atb)
@@ -1863,12 +2017,13 @@ var Guild = (() => {
         card.querySelector(".meter div").style.width = 100 * a.hp / a.max + "%";
         card.querySelector(".gauge div").style.width = readiness(a) + "%";
         const intent = enemyIntent(s, i);
+        const ally2 = companionIntent(s, i);
         const place = s.queue.findIndex((q) => q.i === i) + 1;
         const warning = card.querySelector(".intent");
-        warning.hidden = !intent;
-        warning.textContent = intent?.label ?? "";
+        warning.hidden = !intent && !ally2;
+        warning.textContent = intent?.label ?? ally2?.label ?? "";
         card.classList.toggle("danger", !!intent && intent.threat !== "Normal");
-        card.querySelector(".hint").textContent = (place ? "Queued " + place : void 0) ?? intent?.time ?? (!a.hp ? "Down" : atb ? a.cast ? a.cast.move.name + " " + (a.cast.left / 20).toFixed(1) + "s" : a.guard ? "Guard" : a.wait ? readiness(a) + "%" : "Ready" : a.enemy ? bands[band(p, a)] : i ? "Auto" : "You");
+        card.querySelector(".hint").textContent = (place ? "Queued " + place : void 0) ?? intent?.time ?? ally2?.time ?? (!a.hp ? "Down" : atb ? a.cast ? a.cast.move.name + " " + (a.cast.left / 20).toFixed(1) + "s" : a.guard ? "Guard" : a.wait ? readiness(a) + "%" : "Ready" : a.enemy ? bands[band(p, a)] : i ? "Auto" : "You");
         const status = a.hp && !s.result ? [
           a.silenceUntil > s.ticks ? "Silenced " + Math.ceil((a.silenceUntil - s.ticks) / 20) + "s" : "",
           a.protectedActions ? "Protected \xD7" + a.protectedActions : ""
