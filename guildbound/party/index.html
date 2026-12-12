@@ -716,6 +716,82 @@ var Guild = (() => {
     openTrial: () => openTrial
   });
 
+  // src/signatures.ts
+  var signatures = {
+    Warrior: "Momentum \u2022 Land two consecutive hits to add 6 damage to your next skill hit costing at least 15 RES. A miss, Focus or healing breaks the streak.",
+    Guardian: "Safeguard \u2022 Blocking a hit grants your most injured living teammate a 6 HP shield. If alone, shield yourself. Shields do not stack.",
+    Ranger: "Mark \u2022 Hit with Attack to mark one enemy. Your next damaging skill against that enemy consumes the mark for 5 extra damage.",
+    Rogue: "Opening \u2022 Hit an enemy during its charge with a damaging skill for 4 extra damage.",
+    Mage: "Spell shock \u2022 Damaging spells delay a charging enemy once per cast. Protected enemies resist this effect.",
+    Cleric: "Grace \u2022 Effective healing or a stronger shield adds 6 damage to your next hit. This blessing does not stack.",
+    Spearman: "Riposte \u2022 Block a hit to prepare a counter. Your next hit against the last attacker you blocked deals 6 extra damage.",
+    Alchemist: "Salvage \u2022 After a technique has an effect, your next successful basic attack recovers 4 RES. This bonus does not stack."
+  };
+  function bonus(a, j, m, charging) {
+    switch (a.job) {
+      case "Warrior":
+        return a.streak === 2 && m.cost >= 15 ? 6 : 0;
+      case "Ranger":
+        return a.mark === j && m.cost ? 5 : 0;
+      case "Rogue":
+        return charging && m.cost ? 4 : 0;
+      case "Cleric":
+        return a.primed ? 6 : 0;
+      case "Spearman":
+        return a.mark === j ? 6 : 0;
+      default:
+        return 0;
+    }
+  }
+  function signatureHint(s, a) {
+    if (!a.hp || s.result) return "";
+    if (a.streak === 2) return "Momentum";
+    if (a.primed) return a.job === "Cleric" ? "Grace" : "Salvage";
+    if (a.mark >= 0 && s.units[a.mark].hp)
+      return (a.job === "Ranger" ? "Mark " : "Counter ") + s.units[a.mark].name;
+    return "";
+  }
+  function onBlock(s, i, j) {
+    const defender = s.units[j];
+    if (!defender.hp) return "";
+    if (defender.job === "Spearman") {
+      defender.mark = i;
+      return "Riposte";
+    }
+    if (defender.job !== "Guardian") return "";
+    const ally2 = s.units.filter((a) => a !== defender && !a.enemy && a.hp).sort((a, b) => a.hp / a.max - b.hp / b.max)[0] ?? defender;
+    if (ally2.ward >= 6) return "";
+    ally2.ward = 6;
+    return "Safeguard \u2192 " + ally2.name;
+  }
+  function onAction(a, j, m, damage, improved, extra) {
+    switch (a.job) {
+      case "Warrior":
+        a.streak = damage && !extra ? Math.min(2, a.streak + 1) : 0;
+        break;
+      case "Ranger":
+        if (damage && m.name === "Attack") a.mark = j;
+        else if (extra && damage) a.mark = -1;
+        break;
+      case "Spearman":
+        if (extra && damage) a.mark = -1;
+        break;
+      case "Cleric":
+        if (improved) a.primed = true;
+        else if (damage) a.primed = false;
+        break;
+      case "Alchemist":
+        if (m.cost && (damage || improved)) a.primed = true;
+        else if (a.primed && damage && m.name === "Attack") {
+          a.primed = false;
+          const recovered = Math.min(4, 100 - a.res);
+          a.res += recovered;
+          return recovered;
+        }
+    }
+    return 0;
+  }
+
   // src/tactics.ts
   var orders = [
     "Balanced",
@@ -788,11 +864,11 @@ var Guild = (() => {
         if (heal && !critical && missing < m.power * (assist ? 0.25 : 0.5))
           continue;
         if (!heal && !danger && !critical && !defensive && !assist) continue;
-        const bonus = a.loyalty / 20 + (a.personality === "Loyal" ? 5 : 0);
+        const bonus2 = a.loyalty / 20 + (a.personality === "Loyal" ? 5 : 0);
         consider(
           m,
           j,
-          (critical ? 150 : 0) + (danger ? 32 : 0) + (assist ? 60 : defensive ? 40 : aggressive ? -20 : 15) + bonus + (heal ? Math.min(m.power, missing) : m.power * 0.5) - windup2 * 0.25
+          (critical ? 150 : 0) + (danger ? 32 : 0) + (assist ? 60 : defensive ? 40 : aggressive ? -20 : 15) + bonus2 + (heal ? Math.min(m.power, missing) : m.power * 0.5) - windup2 * 0.25
         );
         continue;
       }
@@ -805,10 +881,11 @@ var Guild = (() => {
         if (control2 && !canStop) continue;
         if (m.cost && !canStop && (hp <= a.actions[0].power || a.res - m.cost < reserve))
           continue;
-        const finish = hp > 0 && m.power >= hp;
+        const power = m.power + bonus(a, j, m, !!b.cast);
+        const finish = hp > 0 && power >= hp;
         const pressure = canStop ? (assist || defensive ? 90 : 50) + b.cast.move.power : 0;
-        const value = Math.max(0, Math.min(hp, m.power)) * m.hit / 100;
-        const score = value + pressure + (finish ? 30 : 0) + (j === s.target ? 6 : 0) - (hp <= 0 ? 80 : 0) - windup2 * (aggressive ? 0.12 : 0.28) - m.cost * (aggressive ? 0.05 : 0.22);
+        const value = Math.max(0, Math.min(hp, power)) * m.hit / 100;
+        const score = value + (a.job === "Alchemist" && a.primed && !m.cost && a.res < 30 ? 12 : 0) + (a.job === "Mage" && m.cost && b.cast && !b.protectedActions && !b.cast.delayed && b.cast.left > windup2 ? 8 : 0) + pressure + (finish ? 30 : 0) + (j === s.target ? 6 : 0) - (hp <= 0 ? 80 : 0) - windup2 * (aggressive ? 0.12 : 0.28) - m.cost * (aggressive ? 0.05 : 0.22);
         consider(m, j, score);
       }
     }
@@ -888,6 +965,10 @@ var Guild = (() => {
       wait: enemy ? 45 + lane * 9 : 0,
       ward: 0,
       guard: false,
+      job: void 0,
+      mark: -1,
+      streak: 0,
+      primed: false,
       personality: "",
       loyalty: 0,
       protectedActions: 0,
@@ -1075,7 +1156,7 @@ var Guild = (() => {
     const special = m.cost > 0;
     s.lock = special ? 14 : 7;
     a.wait = s.atb ? cycle(a) : a.enemy ? a.role === "boss" ? 31 : 78 : i ? 54 : special ? 42 : 29;
-    let damage = 0;
+    let damage = 0, extra = 0, improved = false, trigger = "";
     let feedback = "";
     const support2 = m.effect === "mend" || m.effect === "ward";
     if (support2) {
@@ -1084,6 +1165,7 @@ var Guild = (() => {
       if (j < 0) j = weakest(s);
       const ally2 = s.units[j];
       if (!i && j) ally2.protectedByHero = true;
+      improved = m.effect === "mend" ? ally2.hp < ally2.max : ally2.ward < m.power;
       if (m.effect === "mend") ally2.hp = Math.min(ally2.max, ally2.hp + m.power);
       else ally2.ward = Math.max(ally2.ward, m.power);
       feedback = m.effect === "mend" ? "Healed" : "Warded";
@@ -1091,7 +1173,8 @@ var Guild = (() => {
       s.seed = Math.imul(s.seed, 1664525) + 1013904223 >>> 0;
       if (s.seed / 2 ** 32 * 100 < m.hit) {
         const perfect = b.guard && s.ticks - b.blockStart <= 5;
-        damage = perfect ? 0 : Math.round(m.power * (b.guard ? 0.4 : 1));
+        extra = bonus(a, j, m, !!b.cast);
+        damage = perfect ? 0 : Math.round((m.power + extra) * (b.guard ? 0.4 : 1));
         if (b.guard) feedback = perfect ? "Perfect block" : "Blocked";
         if (damage && b.ward) {
           const absorbed = Math.min(damage, b.ward);
@@ -1099,17 +1182,27 @@ var Guild = (() => {
           damage -= absorbed;
           feedback = "Warded";
         }
-        if (s.atb && damage) feedback = applyControl(s, b, m) || feedback;
+        if (s.atb && damage) {
+          const shock = a.job === "Mage" && m.cost && !m.effect && b.cast;
+          feedback = applyControl(s, b, shock ? { ...m, effect: "disrupt" } : m) || feedback;
+          if (extra && a.job)
+            trigger = signatures[a.job].split(" \u2022")[0] + " +" + extra;
+        }
         b.hp = Math.max(0, b.hp - damage);
         if (!b.hp) b.cast = null;
+        if (b.guard) trigger = onBlock(s, i, j);
       }
     }
+    const recovered = onAction(a, j, m, damage, improved, extra);
+    if (recovered) trigger = "Salvage +" + recovered + " RES";
     const next = s.units.findIndex((u) => u.enemy && u.hp);
     if (next < 0) s.result = "Victory";
     else if (!s.units.some((u) => !u.enemy && u.hp)) s.result = "Defeat";
     else if (!s.units[s.target].hp) select(s, next);
     return {
       feedback,
+      trigger,
+      recovered,
       i,
       j,
       name: m.name,
@@ -1320,7 +1413,7 @@ var Guild = (() => {
     card.setAttribute("aria-label", m.name);
     card.innerHTML = `<section><small>${job2} \xB7 ${d.kind}</small><h2>${m.name}</h2>
  <div class="figures"><span>${d.seconds ? d.seconds + "s charge" : "Instant"}</span><span>${m.cost} RES</span><span>${m.effect === "mend" || m.effect === "ward" || m.name === "Focus" ? "Guaranteed" : m.hit + "% accuracy"}</span></div>
- <p>${d.text}</p><p><b>Timing</b> \xB7 ${d.tip}</p>${glossary}</section>
+ <p>${d.text}</p><p><b>Timing</b> \xB7 ${d.tip}</p><p>${signatures[job2]}</p>${glossary}</section>
  <form method="dialog"><button value="close" autofocus>${label ? "Back" : "Close"}</button>${label ? `<button value="accept">${label}</button>` : ""}</form>`;
     document.body.append(card);
     card.onclose = () => {
@@ -1510,6 +1603,7 @@ var Guild = (() => {
     const c = classes[h.job], a = s.units[0];
     Object.assign(a, {
       name: h.name,
+      job: h.job,
       action: classAction[h.job],
       hp: c.hp,
       max: c.hp,
@@ -1620,6 +1714,7 @@ var Guild = (() => {
       const hp = m.hp + 5 * (level(m) - 1);
       Object.assign(a, {
         name: m.name,
+        job: m.job,
         personality: m.personality,
         loyalty: m.loyalty,
         role: c.model,
@@ -1755,7 +1850,7 @@ var Guild = (() => {
         } else {
           body = `<div class="hallTop">${button("classes", "", "Change class")}<h2>2 / 2 \xB7 Choose your starting skill</h2></div>
  <div class="hallTop">${preview(job2, alternate)}${button("look", "", "Change look")}<div><b>${job2} \xB7 ${stats}</b><p>${roles[job2]} \xB7 ${classAction[job2]}</p><label>Name <input maxlength="16" value="${escapeName(name)}"></label></div></div>
- <p>Tap a skill to review it before registering. Learn the others later through training or books.</p>
+ <p>${signatures[job2]}</p><p>Tap a skill to review it before registering. Learn the others later through training or books.</p>
  <div class="cards">${choices(job2, seed).map((m) => button("first", m.name, m.name, details(m))).join("")}</div>`;
         }
       } else {
@@ -1771,7 +1866,7 @@ var Guild = (() => {
           const lessons = choices(h.job, h.seed, h.known), unknown = c.pool.filter((m) => !h.known.includes(m.name));
           const list = (action, items) => items.map((m) => button(action, m.name, m.name, details(m))).join("");
           body = header + `<div class="hallTop"><b>Rank F \xB7 ${h.job} \xB7 ${stats} \xB7 ${h.wins} wins</b></div>
- <h2>Equipped \xB7 ${h.slots.length}/4</h2>
+ <p>${signatures[h.job]}</p><h2>Equipped \xB7 ${h.slots.length}/4</h2>
  <div class="cards jobs">${Array.from({ length: 4 }, (_, i) => h.slots[i] ? button("slot", String(i), h.slots[i], "Mastery " + (h.mastery[h.slots[i]] || 0), i === slot) : '<div class="empty">Empty</div>').join("")}</div>
  <p>Choose a slot, then a learned skill to replace it. Mastery stays with each skill.</p>
  <div class="cards">${list(
@@ -2018,10 +2113,11 @@ var Guild = (() => {
         card.querySelector(".gauge div").style.width = readiness(a) + "%";
         const intent = enemyIntent(s, i);
         const ally2 = companionIntent(s, i);
+        const trait = signatureHint(s, a);
         const place = s.queue.findIndex((q) => q.i === i) + 1;
         const warning = card.querySelector(".intent");
-        warning.hidden = !intent && !ally2;
-        warning.textContent = intent?.label ?? ally2?.label ?? "";
+        warning.hidden = !intent && !ally2 && !trait;
+        warning.textContent = intent?.label ?? ally2?.label ?? trait;
         card.classList.toggle("danger", !!intent && intent.threat !== "Normal");
         card.querySelector(".hint").textContent = (place ? "Queued " + place : void 0) ?? intent?.time ?? ally2?.time ?? (!a.hp ? "Down" : atb ? a.cast ? a.cast.move.name + " " + (a.cast.left / 20).toFixed(1) + "s" : a.guard ? "Guard" : a.wait ? readiness(a) + "%" : "Ready" : a.enemy ? bands[band(p, a)] : i ? "Auto" : "You");
         const status = a.hp && !s.result ? [
@@ -2030,7 +2126,7 @@ var Guild = (() => {
         ].filter(Boolean).join(" \xB7 ") : "";
         card.querySelector(".stats").textContent = intent ? intent.threat + " \xB7 " + intent.response : status || a.hp + " HP \xB7 " + a.res + " RES" + (a.ward ? " \xB7 +" + a.ward : "");
       });
-      get(".banner").textContent = s.result || (event ? us[event.i].name + " \xB7 " + event.name + (event.attack ? " \u2192 " + us[event.j].name + "  " + (event.feedback + " " + (event.damage ? "\u2212" + event.damage : event.feedback ? "" : "Miss")) : event.feedback ? " \u2192 " + us[event.j].name + " \xB7 " + event.feedback : "") : !p.hp ? p.name + " down \xB7 Allies fighting" : p.name + " \u203A " + t2.name + (atb ? "" : " \xB7 " + bands[d]));
+      get(".banner").textContent = s.result || (event ? us[event.i].name + " \xB7 " + event.name + (event.trigger ? " \xB7 " + event.trigger : "") + (event.attack ? " \u2192 " + us[event.j].name + "  " + (event.feedback + " " + (event.damage ? "\u2212" + event.damage : event.feedback ? "" : "Miss")) : event.feedback ? " \u2192 " + us[event.j].name + " \xB7 " + event.feedback : "") : !p.hp ? p.name + " down \xB7 Allies fighting" : p.name + " \u203A " + t2.name + (atb ? "" : " \xB7 " + bands[d]));
       dialog.querySelectorAll(".rail small").forEach((el, i) => el.classList.toggle("lit", i === d));
       get("#block").disabled = paused || !!s.result || !p.hp || !!s.queued || p.cast?.left === 0;
       get("#block").setAttribute("aria-pressed", String(p.guard));
