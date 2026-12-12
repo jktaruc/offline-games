@@ -729,122 +729,6 @@ var Guild = (() => {
     openTrial: () => openTrial
   });
 
-  // src/outfit.ts
-  var items = {
-    iron: ["Weapon", "Iron", "Common", 35, "+4 basic damage, \u22123 Speed"],
-    quick: [
-      "Weapon",
-      "Quicksilver",
-      "Rare",
-      85,
-      "Charge 0.15s faster, \u22123 basic damage"
-    ],
-    mail: ["Armour", "Stone mail", "Uncommon", 50, "+20 HP, \u22124 Speed"],
-    cloak: ["Armour", "Wind cloak", "Rare", 80, "+4 Speed, \u221212 HP"],
-    ring: [
-      "Accessory",
-      "Sunstone",
-      "Uncommon",
-      45,
-      "+6 healing, \u22122 basic damage"
-    ],
-    rune: [
-      "Accessory",
-      "Ember rune",
-      "Rare",
-      75,
-      "Skills cost 3 less, \u221210 starting Resolve"
-    ],
-    fang: ["Accessory", "Hunter\u2019s fang", "Epic", 0, "+8 opening ward, \u22122 Speed"]
-  };
-  function bag(h) {
-    return h.inventory ??= {
-      owned: [],
-      slots: {},
-      tonics: 0,
-      packed: false,
-      drops: 0
-    };
-  }
-  function trade(h, id) {
-    const p = h.party;
-    if (!p) return;
-    const b = bag(h);
-    if (id === "sell") {
-      if (b.drops) {
-        b.drops--;
-        p.gold += 4;
-      }
-      return;
-    }
-    if (id === "tonic") {
-      if (p.gold >= 12) {
-        p.gold -= 12;
-        b.tonics++;
-      }
-      return;
-    }
-    if (id === "pack") {
-      if (b.tonics) b.packed = !b.packed;
-      return;
-    }
-    if (!Object.hasOwn(items, id)) return;
-    const k = id, [slot, , , price] = items[k];
-    if (!b.owned.includes(k)) {
-      if (!price || price > p.gold) return;
-      p.gold -= price;
-      b.owned.push(k);
-    }
-    if (b.slots[slot] === k) delete b.slots[slot];
-    else b.slots[slot] = k;
-  }
-  function outfit(h, s) {
-    if (!h.inventory) return;
-    const { Weapon: w, Armour: a, Accessory: r } = h.inventory.slots, p = s.units[0];
-    p.max = p.hp += a === "mail" ? 20 : a === "cloak" ? -12 : 0;
-    p.speed += (a === "mail" ? -4 : a === "cloak" ? 4 : 0) - (w === "iron" ? 3 : 0) - (r === "fang" ? 2 : 0);
-    if (r === "rune") p.res -= 10;
-    if (r === "fang") p.ward = 8;
-    s.loadout = s.loadout.map((m) => {
-      const skill = { ...m };
-      if (m.name === "Attack")
-        skill.power += (w === "iron" ? 4 : w === "quick" ? -3 : 0) - (r === "ring" ? 2 : 0);
-      if (m.effect === "mend" && r === "ring") skill.power += 6;
-      if (m.cost > 0 && r === "rune") skill.cost = Math.max(1, m.cost - 3);
-      if (m.windup && w === "quick") skill.windup = Math.max(1, m.windup - 3);
-      return skill;
-    });
-  }
-  function consume(h, s) {
-    const b = h.inventory;
-    if (!b?.packed || !b.tonics || s.ticks) return false;
-    b.packed = false;
-    b.tonics--;
-    s.units[0].res = Math.min(100, s.units[0].res + 20);
-    return true;
-  }
-  function loot(h, s) {
-    const b = bag(h);
-    b.drops++;
-    if ((s.route === "Den" || s.route === "King") && !b.owned.includes("fang")) {
-      b.owned.push("fang");
-      s.payout += " \xB7 Hunter\u2019s fang";
-    }
-  }
-  function shop(h, weapon) {
-    const b = bag(h), gold = h.party.gold;
-    return `<section class="guild"><h2>Greenvale outfitter \xB7 ${gold} gold</h2>
- <p>Purchases equip immediately. Tap worn gear to remove it. Use one item per slot. Win a hunt or battle to collect trophies.</p>
- <div class="cards">${Object.keys(items).map((k) => {
-      const [slot, name, rarity, price, effect] = items[k], owned = b.owned.includes(k), on = b.slots[slot] === k;
-      return `<article><b>${rarity} \xB7 ${slot}</b><h3>${name}${slot === "Weapon" ? " " + weapon : ""}</h3><p>${effect}</p><button data-action="trade" data-value="${k}" aria-pressed="${on}" ${!owned && (!price || gold < price) ? "disabled" : ""}>${on ? "Remove" : owned ? "Equip" : price ? "Buy \xB7 " + price : "Win Den or King"}</button></article>`;
-    }).join("")}
- <article><b>Resolve tonic \xD7${b.tonics}</b><p>+20 Resolve on the first tick of your next ATB fight.</p>
- <button data-action="trade" data-value="tonic" ${gold < 12 ? "disabled" : ""}>Buy \xB7 12</button>
- <button data-action="trade" data-value="pack" ${!b.tonics ? "disabled" : ""}>${b.packed ? "Unpack" : "Pack one"}</button></article>
- <article><b>Monster trophies \xD7${b.drops}</b><button data-action="trade" data-value="sell" ${!b.drops ? "disabled" : ""}>Sell one \xB7 4</button></article></div></section>`;
-  }
-
   // src/guild.ts
   var requirements = {
     contracts: 5,
@@ -978,6 +862,167 @@ var Guild = (() => {
     if (job2.kind === "Trial" && eligible(c)) c.rank = "E";
     c.report = job2.title + " \xB7 " + (exceptional ? "Exceptional \xB7 " : "") + "+" + trust + " trust \xB7 +2 Greenvale \xB7 +" + (exceptional ? 3 : 1) + " fame \xB7 +" + (job2.fee + bonus2) + " bonus gold before shares" + (job2.kind === "Trial" ? " \xB7 Promoted to E" : "");
     return job2.fee + bonus2;
+  }
+
+  // src/legacy.ts
+  function stakes(h, kind) {
+    return kind === "Elite" && h.critical ? "Mortal risk \xB7 A party wipe permanently ends this career. Retreat before defeat." : "";
+  }
+  function treat(h) {
+    if (h.critical && h.party && h.party.gold >= 15) {
+      h.party.gold -= 15;
+      h.critical = false;
+      career(h).report = "Recovered at Greenvale infirmary.";
+    }
+  }
+  function aftermath(h, s) {
+    if (!s.contract || !s.result || h.cause) return;
+    const c = career(h);
+    h.expeditions = (h.expeditions ?? 0) + 1;
+    h.kills = (h.kills ?? 0) + s.units.filter((a) => a.enemy && !a.hp).length;
+    const survivor = s.units.find((a, i) => i && !a.enemy && a.hp);
+    if (!s.units[0].hp) {
+      if (survivor) {
+        c.report += " \xB7 Rescued by " + survivor.name;
+        s.payout += " \xB7 Rescued";
+      } else if (stakes(h, s.contract.kind) && s.mortal) {
+        h.cause = "Orc King \xB7 " + s.contract.title;
+        s.payout = "Fallen \xB7 Recorded in the Hall of Legends";
+      } else {
+        h.critical = true;
+        s.payout = "Critical injury \xB7 Visit the Guild for treatment";
+        c.report += " \xB7 Guild patrol recovered you.";
+      }
+    } else if (h.critical && s.result === "Victory" && s.units[0].participated) {
+      h.critical = false;
+      c.report += " \xB7 Recovered.";
+    }
+  }
+  function archive(r) {
+    const h = r.heroes[r.current];
+    if (!h?.cause) return;
+    (r.legends ??= []).push(h);
+    r.heroes.splice(r.current, 1);
+    r.current = 0;
+  }
+  function knowledge(r) {
+    return [...new Set(r.legends?.flatMap((h) => h.career?.knowledge ?? []))];
+  }
+
+  // src/outfit.ts
+  var items = {
+    iron: ["Weapon", "Iron", "Common", 35, "+4 basic damage, \u22123 Speed"],
+    quick: [
+      "Weapon",
+      "Quicksilver",
+      "Rare",
+      85,
+      "Charge 0.15s faster, \u22123 basic damage"
+    ],
+    mail: ["Armour", "Stone mail", "Uncommon", 50, "+20 HP, \u22124 Speed"],
+    cloak: ["Armour", "Wind cloak", "Rare", 80, "+4 Speed, \u221212 HP"],
+    ring: [
+      "Accessory",
+      "Sunstone",
+      "Uncommon",
+      45,
+      "+6 healing, \u22122 basic damage"
+    ],
+    rune: [
+      "Accessory",
+      "Ember rune",
+      "Rare",
+      75,
+      "Skills cost 3 less, \u221210 starting Resolve"
+    ],
+    fang: ["Accessory", "Hunter\u2019s fang", "Epic", 0, "+8 opening ward, \u22122 Speed"]
+  };
+  function bag(h) {
+    return h.inventory ??= {
+      owned: [],
+      slots: {},
+      tonics: 0,
+      packed: false,
+      drops: 0
+    };
+  }
+  function trade(h, id) {
+    const p = h.party;
+    if (!p) return;
+    const b = bag(h);
+    if (id === "sell") {
+      if (b.drops) {
+        b.drops--;
+        p.gold += 4;
+      }
+      return;
+    }
+    if (id === "tonic") {
+      if (p.gold >= 12) {
+        p.gold -= 12;
+        b.tonics++;
+      }
+      return;
+    }
+    if (id === "pack") {
+      if (b.tonics) b.packed = !b.packed;
+      return;
+    }
+    if (!Object.hasOwn(items, id)) return;
+    const k = id, [slot, , , price] = items[k];
+    if (!b.owned.includes(k)) {
+      if (!price || price > p.gold) return;
+      p.gold -= price;
+      b.owned.push(k);
+    }
+    if (b.slots[slot] === k) delete b.slots[slot];
+    else b.slots[slot] = k;
+  }
+  function outfit(h, s) {
+    if (!h.inventory) return;
+    const { Weapon: w, Armour: a, Accessory: r } = h.inventory.slots, p = s.units[0];
+    p.max = p.hp += a === "mail" ? 20 : a === "cloak" ? -12 : 0;
+    p.speed += (a === "mail" ? -4 : a === "cloak" ? 4 : 0) - (w === "iron" ? 3 : 0) - (r === "fang" ? 2 : 0);
+    if (r === "rune") p.res -= 10;
+    if (r === "fang") p.ward = 8;
+    s.loadout = s.loadout.map((m) => {
+      const skill = { ...m };
+      if (m.name === "Attack")
+        skill.power += (w === "iron" ? 4 : w === "quick" ? -3 : 0) - (r === "ring" ? 2 : 0);
+      if (m.effect === "mend" && r === "ring") skill.power += 6;
+      if (m.cost > 0 && r === "rune") skill.cost = Math.max(1, m.cost - 3);
+      if (m.windup && w === "quick") skill.windup = Math.max(1, m.windup - 3);
+      return skill;
+    });
+  }
+  function consume(h, s) {
+    const b = h.inventory;
+    if (!b?.packed || !b.tonics || s.ticks) return false;
+    b.packed = false;
+    b.tonics--;
+    s.units[0].res = Math.min(100, s.units[0].res + 20);
+    return true;
+  }
+  function loot(h, s) {
+    const b = bag(h);
+    b.drops++;
+    if ((s.route === "Den" || s.route === "King") && !b.owned.includes("fang")) {
+      b.owned.push("fang");
+      s.payout += " \xB7 Hunter\u2019s fang";
+    }
+  }
+  function shop(h, weapon) {
+    const b = bag(h), gold = h.party.gold;
+    return `<section class="guild"><h2>Greenvale outfitter \xB7 ${gold} gold</h2>
+ <p>Purchases equip immediately. Tap worn gear to remove it. Use one item per slot. Win a hunt or battle to collect trophies.</p>
+ <div class="cards">${Object.keys(items).map((k) => {
+      const [slot, name, rarity, price, effect] = items[k], owned = b.owned.includes(k), on = b.slots[slot] === k;
+      return `<article><b>${rarity} \xB7 ${slot}</b><h3>${name}${slot === "Weapon" ? " " + weapon : ""}</h3><p>${effect}</p><button data-action="trade" data-value="${k}" aria-pressed="${on}" ${!owned && (!price || gold < price) ? "disabled" : ""}>${on ? "Remove" : owned ? "Equip" : price ? "Buy \xB7 " + price : "Win Den or King"}</button></article>`;
+    }).join("")}
+ <article><b>Resolve tonic \xD7${b.tonics}</b><p>+20 Resolve on the first tick of your next ATB fight.</p>
+ <button data-action="trade" data-value="tonic" ${gold < 12 ? "disabled" : ""}>Buy \xB7 12</button>
+ <button data-action="trade" data-value="pack" ${!b.tonics ? "disabled" : ""}>${b.packed ? "Unpack" : "Pack one"}</button></article>
+ <article><b>Monster trophies \xD7${b.drops}</b><button data-action="trade" data-value="sell" ${!b.drops ? "disabled" : ""}>Sell one \xB7 4</button></article></div></section>`;
   }
 
   // src/economy.ts
@@ -1446,6 +1491,7 @@ var Guild = (() => {
       units,
       seed,
       ticks: 0,
+      mortal: false,
       contract: void 0,
       firstKill: "",
       weaponUsed: false,
@@ -2263,6 +2309,7 @@ var Guild = (() => {
         )
       );
     });
+    aftermath(h, s);
     p.gold += net;
     return net;
   }
@@ -2292,13 +2339,14 @@ var Guild = (() => {
   function guildBoard(h) {
     const c = career(h);
     return `<section class="guild"><h2>Greenvale \xB7 Adventurers\u2019 Guild</h2>
+ ${h.critical ? `<article><b>Critical injury \xB7 \u221210 HP on contracts</b><p>Win a contract battle standing to recover free. An elite party wipe while injured means permanent death.</p><button data-action="treat" ${(h.party?.gold ?? 0) < 15 ? "disabled" : ""}>Treatment \xB7 15 gold</button></article>` : ""}
  <p>${c.report}</p>
  <h3>Rank ${c.rank} \xB7 ${c.rank === "E" ? "Apprentice \xB7 Elite work unlocked" : eligible(c) ? "Goblin Nest trial ready" : "Novice \u2192 E \xB7 Unlock elite work"}</h3>
  <p>Contracts ${c.contracts}/${requirements.contracts} \xB7 Trust ${c.trust}/${requirements.trust} \xB7 Proficiency ${c.proficiency}/${requirements.proficiency} \xB7 Species ${c.knowledge.length}/${requirements.knowledge}</p>
  <div class="cards">${board(h).sort((a, b) => Number(b.kind === "Trial") - Number(a.kind === "Trial")).map(
-      (job2) => `<article><b>${job2.kind} \xB7 ${job2.route}</b><h3>${job2.title}</h3><p>${job2.goal}${job2.ambush ? " \xB7 Ambush, faster opening" : ""}</p><button data-action="accept" data-value="${job2.kind}">Accept \xB7 ${offer(h, job2.route).gold + job2.fee} gold</button></article>`
+      (job2) => `<article><b>${job2.kind} \xB7 ${job2.route}</b><h3>${job2.title}</h3><p>${stakes(h, job2.kind) || job2.goal}${job2.ambush ? " \xB7 Ambush, faster opening" : ""}</p><button data-action="accept" data-value="${job2.kind}">Accept \xB7 ${offer(h, job2.route).gold + job2.fee} gold</button></article>`
     ).join("")}</div>
- <p>Act in combat for credit. Prices include the objective bonus before party shares. Finish with everyone at half HP or better for 10 extra gold and 3 extra trust. Retreat safely for no reward. HP recovers on return.</p>
+ <p>Act in combat for credit. Prices include the objective bonus before party shares. Finish with everyone at half HP or better for 10 extra gold and 3 extra trust. Retreat safely for no reward. A wipe causes critical injury. Surviving allies can rescue you.</p>
  <h3>Field journal \xB7 Level ${1 + Math.floor(c.xp / 100)} \xB7 ${c.xp} XP</h3>
  <p>Weapon ${c.weapon} \xB7 Class ${c.discipline} \xB7 Greenvale +${c.regional} \xB7 Fame ${c.fame} \xB7 Infamy ${c.infamy} \xB7 Rating ${c.rating}</p>
  <p>Titles \xB7 ${c.titles.join(" \xB7 ") || "None yet"}<br>Bestiary \xB7 ${c.knowledge.join(" \xB7 ") || "Undiscovered"}</p></section>`;
@@ -2380,7 +2428,7 @@ var Guild = (() => {
         } else {
           const lessons = choices(h.job, h.seed, h.known), unknown = c.pool.filter((m) => !h.known.includes(m.name));
           const list = (action, items2) => items2.map((m) => button(action, m.name, m.name, details(m))).join("");
-          body = header + `<div class="hallTop"><b>Rank ${career(h).rank} \xB7 ${h.job} \xB7 Base ${stats} \xB7 ${h.wins} wins</b></div>
+          body = header + `<div class="hallTop"><b>${h.critical ? "Injured \xB7 Visit Guild \xB7 " : ""}Rank ${career(h).rank} \xB7 ${h.job} \xB7 Base ${stats} \xB7 ${h.wins} wins</b></div>
  <p>${signatures[h.job]}</p><h2>Equipped \xB7 ${h.slots.length}/4</h2>
  <div class="cards jobs">${Array.from({ length: 4 }, (_, i) => h.slots[i] ? button("slot", String(i), h.slots[i], "Mastery " + (h.mastery[h.slots[i]] || 0), i === slot) : '<div class="empty">Empty</div>').join("")}</div>
  <p>Choose a slot, then a learned skill to replace it. At 10 and 20 mastery, charge time drops by 0.05s each.</p>
@@ -2396,6 +2444,10 @@ var Guild = (() => {
  <div class="cards">${h.books ? list("book", unknown) : ""}</div>`}`;
         }
       }
+      if (r.legends?.length)
+        body += `<section class="guild"><h2>Hall of Legends</h2><p>Inherited bestiary \xB7 ${knowledge(r).join(" \xB7 ")}</p><div class="cards">${r.legends.map(
+          (a) => `<article>${preview(a.job, a.alternate)}<b>${escapeName(a.name)} \xB7 ${a.job} \xB7 ${a.career?.rank}</b><p>${a.cause}<br>${a.expeditions} expeditions \xB7 ${a.career?.contracts} contracts \xB7 ${a.kills} monsters \xB7 ${a.wins} victories<br>${a.career?.titles.join(" \xB7 ")}<br>${a.party?.members.filter((m) => m.hired).map((m) => m.name).join(", ")}</p></article>`
+        ).join("")}</div></section>`;
       dialog.innerHTML = '<div class="hall"><div class="register">' + top + body + "</div></div>";
       const input = dialog.querySelector("input");
       if (input)
@@ -2471,7 +2523,13 @@ var Guild = (() => {
               slot = 0;
               save();
               break;
+            case "treat":
+              treat(h);
+              save();
+              break;
             case "accept":
+              if (stakes(h, v) && !confirm(stakes(h, v) + " Accept this elite contract?"))
+                return;
               return fight(board(h).find((job3) => job3.kind === v));
             case "shop":
               shopping = !shopping;
@@ -2602,8 +2660,14 @@ var Guild = (() => {
       }
       if (job2) {
         assign(s, job2);
+        s.mortal = !!stakes(hero, job2.kind);
+        if (hero.critical) {
+          s.units[0].max -= 10;
+          s.units[0].hp = s.units[0].max;
+        }
         preview2 = job2.goal + " \xB7 +" + job2.fee + " objective gold";
       }
+      if (s.mortal) preview2 = "Mortal risk \xB7 Retreat before a wipe";
       dialog.classList.toggle("atb", atb);
       direction = 0;
       paused = running = false;
@@ -2714,7 +2778,7 @@ var Guild = (() => {
       cancel.hidden = paused || refund === null;
       if (refund !== null) cancel.textContent = "Cancel \xB7 +" + refund + " RES";
       get("#begin").hidden = running || paused;
-      get(".tip").textContent = s.result ? atb && s.result === "Victory" ? "Victory \xB7 +" + earnings + " gold net \xB7 " + s.payout : "Restart or open Hall" : paused ? atb ? job2?.goal ?? "Paused \xB7 Tap a skill to inspect" : "Paused" : !running ? atb ? preview2 : "Tap a foe \xB7 Hold Advance or Retreat to start \xB7 You control Alden" : !p.hp ? p.name + " down" : atb && p.guard ? "Blocking \xB7 60% less damage \xB7 Slower recovery" : p.cancelRecovery ? "Cancelled \xB7 Recovering" : p.cast?.left === 0 ? "Queued for execution" : p.cast ? "Charging against " + us[p.cast.target].name + (p.action === "Block" ? " \xB7 Cancel or block \xB7 0.75s recovery" : " \xB7 Cancel costs 0.75s recovery") : s.queued ? s.queued + " queued" : p.wait ? "Recovering \xB7 " + (p.wait / 20).toFixed(1) + "s" : !atb && d === 3 ? us.some((u) => u.enemy && u.hp && u.x - p.x <= 10.1) ? "Path blocked \xB7 Target a closer foe" : "Out of reach \xB7 Hold Advance" : atb ? job2?.goal ?? "Tap to use \xB7 Hold to inspect" : "Ready \xB7 Tap a technique";
+      get(".tip").textContent = s.result ? atb && s.result === "Victory" ? "Victory \xB7 +" + earnings + " gold net \xB7 " + s.payout : job2 ? s.payout : "Restart or open Hall" : paused ? atb ? job2?.goal ?? "Paused \xB7 Tap a skill to inspect" : "Paused" : !running ? atb ? preview2 : "Tap a foe \xB7 Hold Advance or Retreat to start \xB7 You control Alden" : !p.hp ? p.name + " down" : atb && p.guard ? "Blocking \xB7 60% less damage \xB7 Slower recovery" : p.cancelRecovery ? "Cancelled \xB7 Recovering" : p.cast?.left === 0 ? "Queued for execution" : p.cast ? "Charging against " + us[p.cast.target].name + (p.action === "Block" ? " \xB7 Cancel or block \xB7 0.75s recovery" : " \xB7 Cancel costs 0.75s recovery") : s.queued ? s.queued + " queued" : p.wait ? "Recovering \xB7 " + (p.wait / 20).toFixed(1) + "s" : !atb && d === 3 ? us.some((u) => u.enemy && u.hp && u.x - p.x <= 10.1) ? "Path blocked \xB7 Target a closer foe" : "Out of reach \xB7 Hold Advance" : atb ? job2?.goal ?? "Tap to use \xB7 Hold to inspect" : "Ready \xB7 Tap a technique";
       dialog.querySelectorAll("[data-move]").forEach((b, i) => {
         const m = s.loadout[i];
         b.hidden = !atb && (d < m.min || d > m.max);
@@ -2776,7 +2840,10 @@ var Guild = (() => {
           const used = strike2.i === 0 && h.known.includes(strike2.name);
           if (used && (strike2.damage || !strike2.attack))
             h.mastery[strike2.name] = (h.mastery[strike2.name] || 0) + 1;
-          if (s.result) earnings = settle(h, s);
+          if (s.result) {
+            earnings = settle(h, s);
+            archive(roster);
+          }
           if (used || s.result) save();
         }
         event = strike2;
@@ -2797,7 +2864,7 @@ var Guild = (() => {
       let inspected = false;
       const clear = () => window.clearTimeout(timer2);
       const inspect = () => {
-        if (inspecting || !button.isConnected) return;
+        if (s.result || inspecting || !button.isConnected) return;
         inspecting = true;
         showGuide(
           roster.heroes[roster.current].job,
