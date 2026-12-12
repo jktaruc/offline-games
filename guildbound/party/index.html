@@ -720,6 +720,50 @@ var Guild = (() => {
     openTrial: () => openTrial
   });
 
+  // src/economy.ts
+  var rewards = {
+    Pair: [40, 2],
+    Pack: [50, 2],
+    King: [120, 4],
+    Hollow: [38, 2],
+    Crypt: [50, 3],
+    Den: [45, 3],
+    Gorge: [35, 2]
+  };
+  function route(mode, hunt) {
+    return hunt ?? (mode === "4v1" ? "King" : mode === "2v2" ? "Pair" : "Pack");
+  }
+  function offer(h, key) {
+    const n = h.training?.clears[key] ?? 0;
+    const [gold, credit] = rewards[key];
+    const reduced = n >= 2;
+    return {
+      gold: reduced ? Math.ceil(gold / 2) : gold,
+      credit: reduced ? 1 : credit,
+      book: !n && Object.keys(h.training?.clears ?? {}).length === 3
+    };
+  }
+  function reward(h, s) {
+    h.wins++;
+    const p = h.training ??= { credit: 0, clears: {} };
+    const key = s.route;
+    const prize = offer(h, key);
+    if (!s.units[0].participated) {
+      s.payout = "No contribution \xB7 No rewards";
+      return 0;
+    }
+    p.clears[key] = (p.clears[key] ?? 0) + 1;
+    p.credit += prize.credit;
+    const lesson = p.credit >= 8;
+    if (lesson) {
+      h.lessons++;
+      p.credit -= 8;
+    }
+    if (prize.book) h.books++;
+    s.payout = (lesson ? "+1 lesson" : p.credit + "/8 training") + (prize.book ? " \xB7 +1 book" : "");
+    return prize.gold;
+  }
+
   // src/hunts.ts
   function strike(name, power, windup2, effect, magic = false) {
     return {
@@ -1110,6 +1154,7 @@ var Guild = (() => {
       packUntil: 0,
       fled: false,
       heals: 0,
+      participated: false,
       moving: false
     };
   }
@@ -1142,6 +1187,8 @@ var Guild = (() => {
       seed,
       ticks: 0,
       settled: false,
+      route: "Pack",
+      payout: "",
       order: "Balanced",
       lock: 0,
       result: "",
@@ -1329,9 +1376,11 @@ var Guild = (() => {
         }
         b.hp = Math.max(0, b.hp - damage);
         if (!b.hp) b.cast = null;
+        if (b.guard) b.participated = true;
         if (b.guard) trigger = onBlock(s, i, j);
       }
     }
+    if (damage || improved) a.participated = true;
     const recovered = onAction(a, j, m, damage, improved, extra);
     if (recovered) trigger = "Salvage +" + recovered + " RES";
     const next = s.units.findIndex((u) => u.enemy && u.hp);
@@ -1778,11 +1827,6 @@ var Guild = (() => {
       activeSkills[5]
     ];
   }
-  function reward(h) {
-    h.wins++;
-    h.lessons++;
-    if (h.wins % 2 === 0) h.books++;
-  }
 
   // src/party.ts
   var gear = {
@@ -1871,6 +1915,7 @@ var Guild = (() => {
     if (hunt) mode = "2v2";
     const s = startTrial(mode, 41, true);
     applyHero(s, h);
+    s.route = route(mode, hunt);
     s.order = h.order ?? "Balanced";
     const allies = startTrial("4v1", 41, true).units;
     const team = active(party(h)).map((m, i) => {
@@ -1917,17 +1962,16 @@ var Guild = (() => {
     if (!s.result || s.settled) return 0;
     s.settled = true;
     const p = party(h), win = s.result === "Victory";
-    const gross = win ? s.units.some((a) => a.role === "boss") ? 100 : 50 : 0;
+    const gross = win ? reward(h, s) : 0;
     let net = gross;
-    if (win) reward(h);
     active(p).forEach((m, i) => {
       const a = s.units[i + 1], pay = Math.floor(gross * m.share / 100);
       net -= pay;
       m.paid += pay;
-      m.xp += win ? 10 : 3;
+      m.xp += win ? gross ? 10 : 0 : 3;
       m.mastery += a.uses;
       if (!a.hp) m.injuries++;
-      const bond = win ? m.personality === "Loyal" ? 5 : 3 : 0;
+      const bond = gross ? m.personality === "Loyal" ? 5 : 3 : 0;
       m.loyalty = Math.max(
         0,
         Math.min(
@@ -2033,7 +2077,7 @@ var Guild = (() => {
         const p = party(h), team = active(p);
         const header = `<div class="hallTop"><b>${p.gold} gold \xB7 Party ${1 + team.length}/4 \xB7 ${team.map((m) => m.name).join(", ") || "Solo"}</b>${button("party", "", recruiting ? "Skills" : "Recruit & manage")}${team.length ? orderMenu(h.order) : ""}${button("fight", "", "Enter battle")}</div>`;
         if (recruiting) {
-          body = header + `<h2>Companion board</h2><p>Companions use 45% base power. Larger parties face tougher enemies. Hire once. Bench or recall for free. Orders apply to all companions on their next decision. Balanced adapts to threats. Aggressive spends more Resolve. Defensive guards early. Focus Target attacks your selection. Support saves resources for healing, shields and interrupts. Wins pay 50 gold (100 for the King) before shares. Every 30 XP grants a level.</p>
+          body = header + `<h2>Companion board</h2><p>Companions use 45% base power. Larger parties face tougher enemies. Hire once. Bench or recall for free. Orders apply to all companions on their next decision. Balanced adapts to threats. Aggressive spends more Resolve. Defensive guards early. Focus Target attacks your selection. Support saves resources for healing, shields and interrupts. Check the battle preview for gold before shares. Every 30 XP grants a level.</p>
       <div class="cards">${p.members.map((m) => {
             const reason = m.active ? "" : team.length >= 3 ? "Party full" : !m.hired && m.fee > p.gold ? "Need more gold" : "";
             return `<article>${preview(m.job, recruitLook(h, m))}<b>${m.name} \xB7 ${m.job}</b><p>F \xB7 Lv ${level(m)} \xB7 ${m.xp} XP \xB7 ${m.share}% share<br>${classAction[m.job]} \xB7 ${m.personality} \xB7 ${m.talent} \xB7 ${m.history}<br>${m.hp + 5 * (level(m) - 1)} HP \xB7 Base speed ${m.speed}<br>${m.gear} \xB7 Mastery ${m.mastery}<br>${known(m).join(", ")}</p><p>Loyalty ${m.loyalty} \xB7 Morale ${m.morale}<br>Injuries ${m.injuries} \xB7 Paid ${m.paid} gold</p><button data-action="toggle" data-value="${m.id}" aria-pressed="${m.active}" ${reason ? "disabled" : ""}>${reason || (m.active ? "Bench" : m.hired ? "Recall" : "Hire \xB7 " + m.fee + " gold")}</button></article>`;
@@ -2049,9 +2093,9 @@ var Guild = (() => {
             "swap",
             c.pool.filter((m) => h.known.includes(m.name) && !h.slots.includes(m.name))
           )}</div>
- <p>Attack, Focus and ${classAction[h.job]} are always equipped. Tap a skill to review its effects and glossary. In combat, hold a skill to pause and inspect it.</p>
+ <p>Attack, Focus and ${classAction[h.job]} are always equipped. ${classAction[h.job] === "Block" ? "Hold Block to cancel charging and reduce damage." : "Speed Up saves up to 1s of charge or recovery."} Tap a skill to review its effects and glossary. In combat, hold a skill to pause and inspect it.</p>
  <h2>Training \xB7 ${h.lessons} lessons</h2>
- ${!unknown.length ? "All class skills learned" : `<p>Each victory earns a lesson. Every second win adds a book. Choose one skill per lesson or book.</p>
+ ${!unknown.length ? "All class skills learned" : `<p>${h.training?.credit ?? 0}/8 training toward a lesson. Win with damage, support or a block. Earn 2\u20134 points per victory, then 1 and half gold after two clears of a route. Clear four different routes for a book (${Object.keys(h.training?.clears ?? {}).length} cleared).</p>
  <div class="cards">${h.lessons ? list("train", lessons) : ""}</div>
  <h2>Skill books \xB7 ${h.books}</h2>
  <div class="cards">${h.books ? list("book", unknown) : ""}</div>`}`;
@@ -2188,6 +2232,7 @@ var Guild = (() => {
     let event;
     let roster = { version: 1, current: 0, heroes: [] };
     let earnings = 0;
+    let preview2 = "";
     let volatile = false;
     function warn() {
       volatile = true;
@@ -2227,6 +2272,10 @@ var Guild = (() => {
       ] : [];
       held = void 0;
       s = atb ? battle(roster.heroes[roster.current], mode, hunt) : startTrial(mode);
+      if (atb) {
+        const prize = offer(roster.heroes[roster.current], s.route);
+        preview2 = prize.gold + " gold before shares \xB7 +" + prize.credit + " training" + (prize.book ? " \xB7 +1 book" : "");
+      }
       dialog.classList.toggle("atb", atb);
       direction = 0;
       paused = running = false;
@@ -2332,7 +2381,7 @@ var Guild = (() => {
       cancel.hidden = paused || refund === null;
       if (refund !== null) cancel.textContent = "Cancel \xB7 +" + refund + " RES";
       get("#begin").hidden = running || paused;
-      get(".tip").textContent = s.result ? atb && s.result === "Victory" ? "Victory \xB7 +" + earnings + " gold after shares \xB7 +1 lesson" : "Restart or open Hall" : paused ? atb ? "Paused \xB7 Tap a skill to inspect" : "Paused" : !running ? atb ? p.action === "Block" ? "Hold Block to reduce damage and cancel your charge" : "Speed Up saves up to 1s of charge or recovery" : "Tap a foe \xB7 Hold Advance or Retreat to start \xB7 You control Alden" : !p.hp ? p.name + " down" : atb && p.guard ? "Blocking \xB7 60% less damage \xB7 Slower recovery" : p.cancelRecovery ? "Cancelled \xB7 Recovering" : p.cast?.left === 0 ? "Queued for execution" : p.cast ? "Charging against " + us[p.cast.target].name + (p.action === "Block" ? " \xB7 Cancel or block \xB7 0.75s recovery" : " \xB7 Cancel costs 0.75s recovery") : s.queued ? s.queued + " queued" : p.wait ? "Recovering \xB7 " + (p.wait / 20).toFixed(1) + "s" : !atb && d === 3 ? us.some((u) => u.enemy && u.hp && u.x - p.x <= 10.1) ? "Path blocked \xB7 Target a closer foe" : "Out of reach \xB7 Hold Advance" : atb ? "Tap to use \xB7 Hold to inspect" : "Ready \xB7 Tap a technique";
+      get(".tip").textContent = s.result ? atb && s.result === "Victory" ? "Victory \xB7 +" + earnings + " gold net \xB7 " + s.payout : "Restart or open Hall" : paused ? atb ? "Paused \xB7 Tap a skill to inspect" : "Paused" : !running ? atb ? preview2 : "Tap a foe \xB7 Hold Advance or Retreat to start \xB7 You control Alden" : !p.hp ? p.name + " down" : atb && p.guard ? "Blocking \xB7 60% less damage \xB7 Slower recovery" : p.cancelRecovery ? "Cancelled \xB7 Recovering" : p.cast?.left === 0 ? "Queued for execution" : p.cast ? "Charging against " + us[p.cast.target].name + (p.action === "Block" ? " \xB7 Cancel or block \xB7 0.75s recovery" : " \xB7 Cancel costs 0.75s recovery") : s.queued ? s.queued + " queued" : p.wait ? "Recovering \xB7 " + (p.wait / 20).toFixed(1) + "s" : !atb && d === 3 ? us.some((u) => u.enemy && u.hp && u.x - p.x <= 10.1) ? "Path blocked \xB7 Target a closer foe" : "Out of reach \xB7 Hold Advance" : atb ? "Tap to use \xB7 Hold to inspect" : "Ready \xB7 Tap a technique";
       dialog.querySelectorAll("[data-move]").forEach((b, i) => {
         const m = s.loadout[i];
         b.hidden = !atb && (d < m.min || d > m.max);
