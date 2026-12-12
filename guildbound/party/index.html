@@ -692,9 +692,9 @@ var Guild = (() => {
     return {
       target,
       time: left ? (Math.ceil(left / 2) / 10).toFixed(1) + "s" : "Queued",
-      label: move2.name + " \u2192 " + (target === 0 ? "You" : victim.name),
+      label: (move2.magic ? "\u2726 " : "") + move2.name + " \u2192 " + (target === 0 ? "You" : victim.name),
       threat,
-      response: "Interruptible"
+      response: a.protectedActions ? "Protected \xD7" + a.protectedActions : a.cast.delayed ? "Delay spent" : "Interruptible"
     };
   }
 
@@ -736,8 +736,14 @@ var Guild = (() => {
     ],
     mage: [move("Ember", 1, 3, 13, 100), move("Flare", 2, 3, 28, 95, 30)],
     orc: [move("Chop", 0, 0, 12, 95), move("Crush", 0, 1, 20, 90, 35)],
-    boss: [move("Cleave", 0, 1, 30, 100), move("Quake", 0, 2, 48, 95, 35)],
-    spore: [move("Bite", 0, 0, 7, 100), move("Spores", 1, 3, 9, 95)]
+    boss: [
+      move("Cleave", 0, 1, 30, 100),
+      { ...move("Quake", 0, 2, 48, 95, 35), magic: true }
+    ],
+    spore: [
+      move("Bite", 0, 0, 7, 100),
+      { ...move("Spores", 1, 3, 9, 95), magic: true }
+    ]
   };
   var skills = [
     ...kits.warrior,
@@ -747,7 +753,7 @@ var Guild = (() => {
   var activeSkills = [
     kits.warrior[0],
     move("Heavy slash", 0, 3, 42, 95, 15),
-    move("Shield bash", 0, 3, 17, 100, 10),
+    { ...move("Shield bash", 0, 3, 17, 100, 10), effect: "stagger" },
     move("Earth splitter", 0, 3, 68, 95, 35),
     move("Execution", 0, 3, 95, 90, 50),
     skills[5]
@@ -784,6 +790,9 @@ var Guild = (() => {
       wait: enemy ? 45 + lane * 9 : 0,
       ward: 0,
       guard: false,
+      protectedActions: 0,
+      silenceUntil: 0,
+      cancelRecovery: false,
       cast: null,
       actions: void 0,
       uses: 0,
@@ -839,14 +848,17 @@ var Guild = (() => {
   }
   function readiness(a) {
     if (a.cast)
-      return Math.floor(
-        100 * (1 - a.cast.left / (a.cast.move.windup ?? duration(a.cast.move.name)))
+      return Math.max(
+        0,
+        Math.floor(
+          100 * (1 - a.cast.left / (a.cast.move.windup ?? duration(a.cast.move.name)))
+        )
       );
     return a.hp ? Math.floor(100 * (1 - a.wait / cycle(a))) : 0;
   }
   function valid(s, a, b, m) {
     const d = band(a, b);
-    return a.hp > 0 && b.hp > 0 && a.enemy !== b.enemy && !a.wait && !a.cast && !a.guard && a.res >= m.cost && (s.atb || d >= m.min && d <= m.max);
+    return a.hp > 0 && b.hp > 0 && a.enemy !== b.enemy && !a.wait && !a.cast && !a.guard && (!m.magic || a.silenceUntil <= s.ticks) && a.res >= m.cost && (s.atb || d >= m.min && d <= m.max);
   }
   function select(s, i) {
     if (!s.units[i]?.enemy || !s.units[i].hp || s.result) return;
@@ -877,13 +889,60 @@ var Guild = (() => {
     a.cast = { move: m, target, left: m.windup ?? duration(m.name) };
     a.res -= m.cost;
   }
+  var control = {
+    delay: 15,
+    bossDelay: 8,
+    silence: 100,
+    protection: 1,
+    bossProtection: 2,
+    refund: 0.5,
+    recovery: 15
+  };
+  function cancelRefund(s) {
+    const a = s.units[0];
+    if (!s.atb || s.result || !a.hp || !a.cast?.left) return null;
+    return Math.min(100 - a.res, Math.floor(a.cast.move.cost * control.refund));
+  }
+  function cancelCharge(s) {
+    const refund = cancelRefund(s);
+    if (refund === null) return false;
+    const a = s.units[0];
+    a.res += refund;
+    a.cast = null;
+    a.wait = control.recovery;
+    a.cancelRecovery = true;
+    s.queued = "";
+    return true;
+  }
+  function applyControl(s, b, m) {
+    const effect = m.effect;
+    if (effect !== "stagger" && effect !== "disrupt" && effect !== "silence")
+      return "";
+    if (b.protectedActions) return "Resisted";
+    if (effect === "silence") {
+      if (b.silenceUntil > s.ticks) return "Resisted";
+      b.silenceUntil = s.ticks + control.silence;
+      if (!b.cast?.move.magic) return "Silenced";
+    }
+    if (!b.cast) return "";
+    if (effect === "disrupt") {
+      if (b.cast.delayed) return "Resisted";
+      b.cast.left += b.role === "boss" ? control.bossDelay : control.delay;
+      b.cast.delayed = true;
+      return "Delayed";
+    }
+    b.cast = null;
+    b.wait = cycle(b);
+    b.protectedActions = b.role === "boss" ? control.bossProtection : control.protection;
+    return "Interrupted";
+  }
   function block(s, held) {
     const a = s.units[0];
     if (!s.atb || a.action === "Speed Up" || a.guard === held) return;
     if (held) {
       if (!a.hp || s.result) return;
+      if (a.cast && !cancelCharge(s)) return;
       s.queued = "";
-      a.cast = null;
       a.blockStart = s.ticks >= a.perfectAfter ? s.ticks : -100;
       a.perfectAfter = s.ticks + 20;
     }
@@ -891,7 +950,7 @@ var Guild = (() => {
   }
   function speedUp(s) {
     const a = s.units[0];
-    if (!s.atb || a.action === "Block" || s.result || !a.hp || a.guard || a.res < 10)
+    if (!s.atb || a.cancelRecovery || a.action === "Block" || s.result || !a.hp || a.guard || a.res < 10)
       return false;
     if (a.cast?.left) a.cast.left = Math.max(0, a.cast.left - 20);
     else if (a.wait) a.wait = Math.max(0, a.wait - 20);
@@ -902,6 +961,7 @@ var Guild = (() => {
   function hit(s, i, j, m) {
     const a = s.units[i], b = s.units[j];
     a.uses++;
+    if (a.protectedActions) a.protectedActions--;
     if (!a.cast) a.res -= m.cost;
     a.cast = null;
     a.guard = m.name === "Guard";
@@ -933,11 +993,7 @@ var Guild = (() => {
           damage -= absorbed;
           feedback = "Warded";
         }
-        if (damage && b.cast && (m.name === "Shield bash" || m.effect === "break")) {
-          b.cast = null;
-          b.wait = cycle(b);
-          feedback = "Interrupted";
-        }
+        if (s.atb && damage) feedback = applyControl(s, b, m) || feedback;
         b.hp = Math.max(0, b.hp - damage);
         if (!b.hp) b.cast = null;
       }
@@ -972,6 +1028,7 @@ var Guild = (() => {
     for (const [i, a] of us.entries()) {
       if (!a.hp) continue;
       if (a.wait && (!s.atb || !a.guard || s.ticks % 2 === 0)) a.wait--;
+      if (!a.wait) a.cancelRecovery = false;
       if (!s.atb && !a.wait) a.guard = false;
       if (a.cast) {
         if (!us[a.cast.target].hp) a.cast.target = targetOf(s, i);
@@ -1060,7 +1117,7 @@ var Guild = (() => {
       t("Double cut", 34, 15, 0.8)
     ]),
     Guardian: job(148, 25, "warrior", 16, [
-      t("Shield crash", 20, 10, 0.7, "break"),
+      t("Shield crash", 20, 10, 0.7, "stagger"),
       t("Fortify", 35, 15, 1, "mend"),
       t("Warden strike", 33, 15, 1),
       t("Bulwark", 18, 20, 0.8, "ward"),
@@ -1069,7 +1126,7 @@ var Guild = (() => {
     ]),
     Ranger: job(94, 38, "ranger", 17, [
       t("Twin shot", 32, 15, 0.5),
-      t("Pinning shot", 17, 10, 0.6, "break"),
+      t("Pinning shot", 17, 10, 0.6, "disrupt"),
       t("Piercing arrow", 48, 20, 1.1),
       t("Snipe", 78, 35, 2.5),
       t("Volley", 54, 26, 1.5),
@@ -1077,7 +1134,7 @@ var Guild = (() => {
     ]),
     Rogue: job(86, 46, "warrior", 15, [
       t("Backstab", 34, 15, 0.4),
-      t("Cut throat", 21, 12, 0.5, "break"),
+      t("Cut throat", 21, 12, 0.5, "stagger"),
       t("Nightfall", 65, 32, 1.6),
       t("Shadow step", 20, 15, 0.4, "ward"),
       t("Flurry", 40, 20, 0.7),
@@ -1085,7 +1142,7 @@ var Guild = (() => {
     ]),
     Mage: job(82, 29, "mage", 21, [
       t("Fireball", 48, 18, 1.3),
-      t("Frost lock", 24, 12, 0.8, "break"),
+      t("Frost lock", 24, 12, 0.8, "disrupt"),
       t("Lightning", 38, 15, 0.5),
       t("Meteor", 100, 45, 3),
       t("Arcane veil", 25, 16, 1, "ward"),
@@ -1095,13 +1152,13 @@ var Guild = (() => {
       t("Heal", 45, 15, 1, "mend"),
       t("Holy light", 38, 14, 1),
       t("Blessing", 30, 15, 0.8, "ward"),
-      t("Silence", 21, 10, 0.6, "break"),
+      t("Silence", 21, 10, 0.6, "silence"),
       t("Dawn prayer", 70, 28, 1.5, "mend"),
       t("Smite", 67, 30, 1.7)
     ]),
     Spearman: job(115, 33, "warrior", 18, [
       t("Impale", 46, 18, 1.2),
-      t("Hook", 22, 10, 0.6, "break"),
+      t("Hook", 22, 10, 0.6, "stagger"),
       t("Sweep", 32, 12, 0.8),
       t("Brace", 24, 14, 0.7, "ward"),
       t("Skyfall", 84, 38, 2.7),
@@ -1109,7 +1166,7 @@ var Guild = (() => {
     ]),
     Alchemist: job(96, 35, "mage", 18, [
       t("Acid flask", 38, 15, 0.8),
-      t("Flash powder", 19, 10, 0.4, "break"),
+      t("Flash powder", 19, 10, 0.4, "disrupt"),
       t("Elixir", 38, 14, 0.7, "mend"),
       t("Smoke bomb", 27, 16, 0.5, "ward"),
       t("Wildfire", 53, 23, 1.3),
@@ -1360,7 +1417,7 @@ var Guild = (() => {
   }
   function details(m) {
     if (!m.power) return m.name === "Guard" ? "60% less damage" : "+30 Resolve";
-    const effect = m.effect === "mend" ? "heal" : m.effect === "ward" ? "shield" : m.effect === "break" || m.name === "Shield bash" ? "dmg + interrupt" : "dmg";
+    const effect = m.effect === "mend" ? "heal" : m.effect === "ward" ? "shield" : m.effect ? "dmg + " + (m.effect === "silence" ? "silence \u2726 5s" : m.effect) : "dmg";
     return [
       (m.windup ?? duration(m.name)) / 20 + "s",
       m.power + " " + effect,
@@ -1430,7 +1487,7 @@ var Guild = (() => {
             "swap",
             c.pool.filter((m) => h.known.includes(m.name) && !h.slots.includes(m.name))
           )}</div>
- <p>Attack, Focus and ${classAction[h.job]} are always equipped. Healing and shields target the ally with the lowest health percentage.</p>
+ <p>Attack, Focus and ${classAction[h.job]} are always equipped. Stagger stops a charge. Disrupt delays it once. Silence stops \u2726 magic for 5s. Protected enemies resist all three until they finish the indicated number of actions. Healing and shields target the ally with the lowest health percentage.</p>
  <h2>Training \xB7 ${h.lessons} lessons</h2>
  ${!unknown.length ? "All class skills learned" : `<p>Each victory earns a lesson. Every second win adds a book. Choose one skill per lesson or book.</p>
  <div class="cards">${h.lessons ? list("train", lessons) : ""}</div>
@@ -1583,7 +1640,7 @@ var Guild = (() => {
       )}</select><button id="pauseTrial">Pause</button><button id="pace">${fast ? "Minimal" : "Normal"}</button><button id="resetTrial">Restart</button>${onExit ? '<button id="exitTrial">Exit</button>' : ""}</div>
  <div class="roster">${s.units.map((a, i) => `<button class="unit u${i} ${a.enemy ? "foe" : ""}" ${choice(i)}><div>${escapeName(a.name)}<small class="hint"></small></div><div class="meter"><div></div></div><div class="meter gauge"><div></div></div><strong class="intent" hidden></strong><div class="stats"></div></button>`).join("")}</div>
  <div class="stage">${s.units.map((a, i) => `<button class="pawn ${atb && !a.enemy ? "adventurer" : ""} u${i} ${a.enemy ? "foe" : ""} ${a.role}" aria-label="${escapeName(a.name)}" style="bottom:${2 + a.lane * 14}%;z-index:${3 - a.lane}" ${choice(i)}><span><b></b></span></button>`).join("")}<div class="banner"></div></div>
- <div class="panel"><div class="activeBar"><span></span><button id="begin">Begin</button><button id="boost">Speed Up \xB7 10 RES</button><button id="block">Hold Block</button></div><div class="rail"><button data-dir="-1">\u25C0 Retreat</button>${bands.map((b) => "<small>" + b + "</small>").join("")}<button data-dir="1">Advance \u25B6</button></div>
+ <div class="panel"><div class="activeBar"><span></span><button id="begin">Begin</button><button id="cancelCast" hidden>Cancel</button><button id="boost">Speed Up \xB7 10 RES</button><button id="block">Hold Block</button></div><div class="rail"><button data-dir="-1">\u25C0 Retreat</button>${bands.map((b) => "<small>" + b + "</small>").join("")}<button data-dir="1">Advance \u25B6</button></div>
  <div class="tip"></div><div class="moves">${s.loadout.map((m) => `<button data-move="${m.name}">${m.name}<small>${atb ? details(m) : m.power ? m.power + " dmg \xB7 " + m.hit + "% \xB7 " + m.cost + " RES" : details(m)}</small></button>`).join("")}</div></div>`;
       get("#block").hidden = s.units[0].action === "Speed Up";
       get("#boost").hidden = s.units[0].action === "Block";
@@ -1634,21 +1691,29 @@ var Guild = (() => {
         warning.textContent = intent?.label ?? "";
         card.classList.toggle("danger", !!intent && intent.threat !== "Normal");
         card.querySelector(".hint").textContent = intent?.time ?? (!a.hp ? "Down" : atb ? a.cast ? a.cast.move.name + " " + (a.cast.left / 20).toFixed(1) + "s" : a.guard ? "Guard" : a.wait ? readiness(a) + "%" : "Ready" : a.enemy ? bands[band(p, a)] : i ? "Auto" : "You");
-        card.querySelector(".stats").textContent = intent ? intent.threat + " \xB7 " + intent.response : a.hp + " HP \xB7 " + a.res + " RES" + (a.ward ? " \xB7 +" + a.ward : "");
+        const status = a.hp && !s.result ? [
+          a.silenceUntil > s.ticks ? "Silenced " + Math.ceil((a.silenceUntil - s.ticks) / 20) + "s" : "",
+          a.protectedActions ? "Protected \xD7" + a.protectedActions : ""
+        ].filter(Boolean).join(" \xB7 ") : "";
+        card.querySelector(".stats").textContent = intent ? intent.threat + " \xB7 " + intent.response : status || a.hp + " HP \xB7 " + a.res + " RES" + (a.ward ? " \xB7 +" + a.ward : "");
       });
       get(".banner").textContent = s.result || (event ? us[event.i].name + " \xB7 " + event.name + (event.attack ? " \u2192 " + us[event.j].name + "  " + (event.feedback + " " + (event.damage ? "\u2212" + event.damage : event.feedback ? "" : "Miss")) : event.feedback ? " \u2192 " + us[event.j].name + " \xB7 " + event.feedback : "") : !p.hp ? p.name + " down \xB7 Allies fighting" : p.name + " \u203A " + t2.name + (atb ? "" : " \xB7 " + bands[d]));
       dialog.querySelectorAll(".rail small").forEach((el, i) => el.classList.toggle("lit", i === d));
-      get("#block").disabled = paused || !!s.result || !p.hp;
+      get("#block").disabled = paused || !!s.result || !p.hp || p.cast?.left === 0;
       get("#block").setAttribute("aria-pressed", String(p.guard));
-      get("#boost").disabled = paused || !!s.result || !p.hp || p.guard || p.res < 10 || !p.wait && !p.cast?.left;
+      get("#boost").disabled = paused || !!s.result || !p.hp || p.guard || p.cancelRecovery || p.res < 10 || !p.wait && !p.cast?.left;
       get(".activeBar span").textContent = p.name + "   \xB7   " + (p.hp ? p.guard ? "Blocking" : p.cast ? p.cast.move.name + " " + (p.cast.left / 20).toFixed(1) + "s" : p.wait ? "Charging " + readiness(p) + "%" : "Ready" : "Down") + "   \xB7   " + p.res + " Resolve";
       get("#hall").disabled = running && !s.result;
+      const refund = cancelRefund(s);
+      const cancel = get("#cancelCast");
+      cancel.hidden = paused || refund === null;
+      if (refund !== null) cancel.textContent = "Cancel \xB7 +" + refund + " RES";
       get("#begin").hidden = running || paused;
-      get(".tip").textContent = s.result ? atb && s.result === "Victory" ? "Victory \xB7 +" + earnings + " gold after shares \xB7 +1 lesson" : "Restart or open Hall" : paused ? "Paused" : !running ? atb ? p.action === "Block" ? "Hold Block to reduce damage and cancel your charge" : "Speed Up saves up to 1s of charge or recovery" : "Tap a foe \xB7 Hold Advance or Retreat to start \xB7 You control Alden" : !p.hp ? p.name + " down" : atb && p.guard ? "Blocking \xB7 60% less damage \xB7 Slower recovery" : p.cast ? "Charging against " + us[p.cast.target].name + (p.action === "Block" ? " \xB7 Hold Block to cancel" : " \xB7 Speed Up to hasten") : s.queued ? s.queued + " queued" : p.wait ? "Recovering \xB7 " + (p.wait / 20).toFixed(1) + "s" : !atb && d === 3 ? us.some((u) => u.enemy && u.hp && u.x - p.x <= 10.1) ? "Path blocked \xB7 Target a closer foe" : "Out of reach \xB7 Hold Advance" : "Ready \xB7 Tap a technique";
+      get(".tip").textContent = s.result ? atb && s.result === "Victory" ? "Victory \xB7 +" + earnings + " gold after shares \xB7 +1 lesson" : "Restart or open Hall" : paused ? "Paused" : !running ? atb ? p.action === "Block" ? "Hold Block to reduce damage and cancel your charge" : "Speed Up saves up to 1s of charge or recovery" : "Tap a foe \xB7 Hold Advance or Retreat to start \xB7 You control Alden" : !p.hp ? p.name + " down" : atb && p.guard ? "Blocking \xB7 60% less damage \xB7 Slower recovery" : p.cancelRecovery ? "Cancelled \xB7 Recovering" : p.cast?.left === 0 ? "Queued for execution" : p.cast ? "Charging against " + us[p.cast.target].name + (p.action === "Block" ? " \xB7 Cancel or block \xB7 0.75s recovery" : " \xB7 Cancel costs 0.75s recovery") : s.queued ? s.queued + " queued" : p.wait ? "Recovering \xB7 " + (p.wait / 20).toFixed(1) + "s" : !atb && d === 3 ? us.some((u) => u.enemy && u.hp && u.x - p.x <= 10.1) ? "Path blocked \xB7 Target a closer foe" : "Out of reach \xB7 Hold Advance" : "Ready \xB7 Tap a technique";
       dialog.querySelectorAll("[data-move]").forEach((b, i) => {
         const m = s.loadout[i];
         b.hidden = !atb && (d < m.min || d > m.max);
-        b.disabled = paused || !!s.result || !p.hp || !!p.cast || p.guard || !!p.wait || p.res < m.cost;
+        b.disabled = paused || !!s.result || !p.hp || !!p.cast || p.guard || !!p.wait || !!m.magic && p.silenceUntil > s.ticks || p.res < m.cost;
       });
       dialog.querySelectorAll("[data-dir]").forEach((b) => b.disabled = paused || !!s.result || !p.hp);
     }
@@ -1740,6 +1805,7 @@ var Guild = (() => {
       e.stopPropagation();
       const b = e.target.closest("button");
       if (!b || b.disabled) return;
+      if (b.id === "cancelCast" && !paused) cancelCharge(s);
       if (b.id === "boost" && !paused) speedUp(s);
       if (b.id === "begin" && !paused) running = true;
       if (b.id === "exitTrial") return dialog.close();
