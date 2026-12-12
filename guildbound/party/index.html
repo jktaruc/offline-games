@@ -354,9 +354,7 @@
   scale: 1.3;
   transform-origin: bottom left;
 }
-#duel .pawn.u3.warrior span,
-#duel .pawn.orc.u4 span,
-#duel .pawn.orc.u3 span {
+#duel .pawn.u3.warrior span {
   filter: hue-rotate(100deg);
 }
 #duel .banner {
@@ -459,6 +457,50 @@
     gap: 5px;
   }
 }
+#duel .winding .gauge div {
+  background: #ff8c41;
+}
+#duel .winding .hint {
+  color: #ffab63;
+}
+#duel .pawn.winding span {
+  filter: drop-shadow(0 0 7px #ff9125);
+}
+#duel .pawn.blocking span {
+  filter: drop-shadow(0 0 9px #47ddff);
+}
+#duel #block {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  border-color: #548eaf;
+}
+#duel #block[aria-pressed="true"] {
+  background: #195173;
+  color: #a8efff;
+}
+#duel.atb .unit .hint {
+  font-size: 0.74em;
+}
+#duel.atb .moves small {
+  line-height: 1.2;
+}
+@media (max-width: 950px) {
+  #duel.atb .moves small {
+    max-width: 105px;
+  }
+  #duel.atb .activeBar {
+    gap: 5px;
+  }
+}
+@media (max-width: 620px) {
+  #duel.atb .activeBar {
+    flex-wrap: wrap;
+  }
+  #duel.atb .activeBar span {
+    width: 100%;
+  }
+}
 </style><body><script>"use strict";
 var Guild = (() => {
   var __defProp = Object.defineProperty;
@@ -512,6 +554,30 @@ var Guild = (() => {
     move("Guard", 0, 3, 0, 100),
     move("Focus", 0, 3, 0, 100)
   ];
+  var activeSkills = [
+    kits.warrior[0],
+    move("Heavy slash", 0, 3, 42, 95, 15),
+    move("Shield bash", 0, 3, 17, 100, 10),
+    move("Earth splitter", 0, 3, 68, 95, 35),
+    move("Execution", 0, 3, 95, 90, 50),
+    skills[5]
+  ];
+  var windup = {
+    "Heavy slash": 30,
+    "Shield bash": 16,
+    "Earth splitter": 60,
+    Execution: 80,
+    Crush: 44,
+    Quake: 52,
+    "Piercing arrow": 22,
+    Flare: 30,
+    Spores: 18,
+    Chop: 16,
+    Cleave: 20
+  };
+  function duration(name) {
+    return windup[name] ?? 0;
+  }
   var modes = ["1v3", "2v3", "4v1", "2v2"];
   function unit(name, role, x, hp, lane) {
     const enemy = ["orc", "boss", "spore"].includes(role);
@@ -527,6 +593,9 @@ var Guild = (() => {
       speed: { warrior: 32, ranger: 38, mage: 28, orc: 21, boss: 48, spore: 24 }[role],
       wait: enemy ? 45 + lane * 9 : 0,
       guard: false,
+      cast: null,
+      blockStart: -100,
+      perfectAfter: 0,
       moving: false
     };
   }
@@ -537,14 +606,14 @@ var Guild = (() => {
       units.push(
         unit("Mira", "mage", 19, 64, 2),
         unit("Rowan", "warrior", 35, 82, 1),
-        unit("Gorath", "boss", 76, 520, 0)
+        unit("Orc King", "boss", 76, 520, 0)
       );
     else {
       units.push(
         unit("Orc", "orc", 65, mode === "2v2" ? 118 : 68, 0),
         unit("Mushnub", "spore", 84, 55, 1)
       );
-      if (mode !== "2v2") units.push(unit("Raider", "orc", 74, 54, 2));
+      if (mode !== "2v2") units.push(unit("Orc II", "orc", 74, 54, 2));
     }
     if (atb)
       units.forEach((a, i) => {
@@ -572,11 +641,13 @@ var Guild = (() => {
     return Math.ceil(2e3 / a.speed);
   }
   function readiness(a) {
+    if (a.cast)
+      return Math.floor(100 * (1 - a.cast.left / duration(a.cast.move.name)));
     return a.hp ? Math.floor(100 * (1 - a.wait / cycle(a))) : 0;
   }
   function valid(s, a, b, m) {
     const d = band(a, b);
-    return a.hp > 0 && b.hp > 0 && a.enemy !== b.enemy && !a.wait && a.res >= m.cost && (s.atb || d >= m.min && d <= m.max);
+    return a.hp > 0 && b.hp > 0 && a.enemy !== b.enemy && !a.wait && !a.cast && !a.guard && a.res >= m.cost && (s.atb || d >= m.min && d <= m.max);
   }
   function select(s, i) {
     if (!s.units[i]?.enemy || !s.units[i].hp || s.result) return;
@@ -592,15 +663,46 @@ var Guild = (() => {
     )[0].j;
   }
   function request(s, name) {
-    const m = skills.find((m2) => m2.name === name);
+    const m = (s.atb ? activeSkills : skills).find((m2) => m2.name === name);
     if (s.result || !m || !valid(s, s.units[0], s.units[s.target], m))
       return false;
+    if (s.atb && duration(name)) {
+      s.queued = "";
+      prepare(s.units[0], s.target, m);
+      return true;
+    }
     s.queued = name;
+    return true;
+  }
+  function prepare(a, target, m) {
+    a.cast = { move: m, target, left: duration(m.name) };
+    a.res -= m.cost;
+  }
+  function block(s, held) {
+    const a = s.units[0];
+    if (!s.atb || a.guard === held) return;
+    if (held) {
+      if (!a.hp || s.result) return;
+      s.queued = "";
+      a.cast = null;
+      a.blockStart = s.ticks >= a.perfectAfter ? s.ticks : -100;
+      a.perfectAfter = s.ticks + 20;
+    }
+    a.guard = held;
+  }
+  function speedUp(s) {
+    const a = s.units[0];
+    if (!s.atb || s.result || !a.hp || a.guard || a.res < 10) return false;
+    if (a.cast?.left) a.cast.left = Math.max(0, a.cast.left - 20);
+    else if (a.wait) a.wait = Math.max(0, a.wait - 20);
+    else return false;
+    a.res -= 10;
     return true;
   }
   function hit(s, i, j, m) {
     const a = s.units[i], b = s.units[j];
-    a.res -= m.cost;
+    if (!a.cast) a.res -= m.cost;
+    a.cast = null;
     a.guard = m.name === "Guard";
     if (m.name === "Focus") a.res = Math.min(100, a.res + 30);
     if (!s.atb && m.name === "Charge")
@@ -609,17 +711,27 @@ var Guild = (() => {
     s.lock = special ? 14 : 7;
     a.wait = s.atb ? cycle(a) : a.enemy ? a.role === "boss" ? 31 : 78 : i ? 54 : special ? 42 : 29;
     let damage = 0;
+    let feedback = "";
     if (m.power) {
       s.seed = Math.imul(s.seed, 1664525) + 1013904223 >>> 0;
-      if (s.seed / 2 ** 32 * 100 < m.hit)
-        damage = Math.round(m.power * (b.guard ? 0.4 : 1));
-      b.hp = Math.max(0, b.hp - damage);
+      if (s.seed / 2 ** 32 * 100 < m.hit) {
+        const perfect = b.guard && s.ticks - b.blockStart <= 5;
+        damage = perfect ? 0 : Math.round(m.power * (b.guard ? 0.4 : 1));
+        if (b.guard) feedback = perfect ? "Perfect block" : "Blocked";
+        if (damage && b.cast && m.name === "Shield bash") {
+          b.cast = null;
+          b.wait = cycle(b);
+          feedback = "Interrupted";
+        }
+        b.hp = Math.max(0, b.hp - damage);
+        if (!b.hp) b.cast = null;
+      }
     }
     const next = s.units.findIndex((u) => u.enemy && u.hp);
     if (next < 0) s.result = "Victory";
     else if (!s.units.some((u) => !u.enemy && u.hp)) s.result = "Defeat";
     else if (!s.units[s.target].hp) select(s, next);
-    return { i, j, name: m.name, damage, attack: !!m.power, special };
+    return { feedback, i, j, name: m.name, damage, attack: !!m.power, special };
   }
   function tick(s, direction = 0) {
     if (s.result) return;
@@ -628,7 +740,12 @@ var Guild = (() => {
     const us = s.units;
     for (const [i, a] of us.entries()) {
       if (!a.hp) continue;
-      if (a.wait && !--a.wait) a.guard = false;
+      if (a.wait && (!s.atb || !a.guard || s.ticks % 2 === 0)) a.wait--;
+      if (!s.atb && !a.wait) a.guard = false;
+      if (a.cast) {
+        if (!us[a.cast.target].hp) a.cast.target = targetOf(s, i);
+        if (a.cast.left) a.cast.left--;
+      }
       if (s.ticks % 5 === 0) a.res = Math.min(100, a.res + 1);
       if (s.atb) continue;
       const b = us[targetOf(s, i)];
@@ -648,15 +765,35 @@ var Guild = (() => {
       a.x = a.enemy ? Math.min(93, Math.max(old - sign * speed, Math.max(...limit) + 10)) : Math.max(7, Math.min(old + sign * speed, Math.min(...limit) - 10));
       a.moving = old !== a.x;
     }
+    if (s.atb) {
+      for (let i = 1; i < us.length; i++) {
+        const a = us[i];
+        if (!a.hp) continue;
+        const threat = us.some(
+          (u) => u.hp && u.cast?.target === i && u.cast.left <= 6
+        );
+        a.guard = !a.enemy && !a.cast && threat;
+        if (a.wait || a.cast || a.guard) continue;
+        const j = targetOf(s, i);
+        const best = (a.role === "warrior" ? activeSkills.slice(0, 2) : kits[a.role]).filter((m2) => valid(s, a, us[j], m2)).sort((l, r) => r.power * r.hit - l.power * l.hit)[0];
+        if (best && duration(best.name)) prepare(a, j, best);
+      }
+    }
     if (s.lock) return;
+    const cast = us[0].cast;
+    if (cast && !cast.left) return hit(s, 0, cast.target, cast.move);
     const m = skills.find((m2) => m2.name === s.queued);
     s.queued = "";
     if (m && valid(s, us[0], us[s.target], m)) return hit(s, 0, s.target, m);
     for (let k = 0; k < us.length - 1; k++) {
       const i = 1 + (s.cursor - 1 + k) % (us.length - 1), a = us[i];
       if (!a.hp || a.wait) continue;
+      if (a.cast) {
+        if (!a.cast.left) return hit(s, i, a.cast.target, a.cast.move);
+        continue;
+      }
       const j = targetOf(s, i);
-      const best = kits[a.role].filter((m2) => valid(s, a, us[j], m2)).sort((l, r) => r.power * r.hit - l.power * l.hit)[0];
+      const best = (s.atb && a.role === "warrior" ? activeSkills.slice(0, 2) : kits[a.role]).filter((m2) => valid(s, a, us[j], m2)).sort((l, r) => r.power * r.hit - l.power * l.hit)[0];
       if (best) {
         s.cursor = i % (us.length - 1) + 1;
         return hit(s, i, j, best);
@@ -673,6 +810,7 @@ var Guild = (() => {
     let mode = "2v3", atb = true, s = startTrial(), direction = 0, paused = false, running = false, fast = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let event;
     function reset() {
+      held = void 0;
       s = startTrial(mode, 41, atb);
       dialog.classList.toggle("atb", atb);
       direction = 0;
@@ -682,8 +820,8 @@ var Guild = (() => {
       dialog.innerHTML = `<div class="top"><strong>Guildbound</strong><select id="rules" aria-label="Combat style"><option ${atb ? "selected" : ""}>ATB</option><option ${!atb ? "selected" : ""}>Distance</option></select><select aria-label="Encounter" id="match">${modes.map((m) => "<option " + (mode === m ? "selected" : "") + ">" + m + "</option>").join("")}</select><button id="pauseTrial">Pause</button><button id="pace">${fast ? "Minimal" : "Normal"}</button><button id="resetTrial">Restart</button>${onExit ? '<button id="exitTrial">Exit</button>' : ""}</div>
  <div class="roster">${s.units.map((a, i) => `<button class="unit u${i} ${a.enemy ? "foe" : ""}" ${choice(i)}><div>${a.name}<small class="hint"></small></div><div class="meter"><div></div></div><div class="meter gauge"><div></div></div><div class="stats"></div></button>`).join("")}</div>
  <div class="stage">${s.units.map((a, i) => `<button class="pawn u${i} ${a.enemy ? "foe" : ""} ${a.role}" aria-label="${a.name}" style="bottom:${2 + a.lane * 14}%;z-index:${3 - a.lane}" ${choice(i)}><span><b></b></span></button>`).join("")}<div class="banner"></div></div>
- <div class="panel"><div class="activeBar"><span></span><button id="begin">Begin battle</button></div><div class="rail"><button data-dir="-1">\u25C0 Retreat</button>${bands.map((b) => "<small>" + b + "</small>").join("")}<button data-dir="1">Advance \u25B6</button></div>
- <div class="tip"></div><div class="moves">${skills.map((m) => `<button data-move="${m.name}">${m.name}<small>${m.power ? m.power + " dmg \xB7 " + m.hit + "% \xB7 " + m.cost + " RES" : m.name === "Guard" ? "60% less damage" : "+30 Resolve"}</small></button>`).join("")}</div></div>`;
+ <div class="panel"><div class="activeBar"><span></span><button id="begin">Begin</button><button id="boost">Speed Up \xB7 10 RES</button><button id="block">Hold Block</button></div><div class="rail"><button data-dir="-1">\u25C0 Retreat</button>${bands.map((b) => "<small>" + b + "</small>").join("")}<button data-dir="1">Advance \u25B6</button></div>
+ <div class="tip"></div><div class="moves">${(atb ? activeSkills : skills).map((m) => `<button data-move="${m.name}">${m.name}<small>${m.power ? (atb ? duration(m.name) / 20 + "s \xB7 " : "") + m.power + " dmg \xB7 " + m.hit + "% \xB7 " + m.cost + " RES" : m.name === "Guard" ? "60% less damage" : "+30 Resolve"}</small></button>`).join("")}</div></div>`;
       get("#rules").onchange = (e) => {
         atb = e.target.value === "ATB";
         reset();
@@ -712,6 +850,9 @@ var Guild = (() => {
           el.disabled = !a.enemy || !a.hp || !!s.result;
         }
         pawn.hidden = !a.hp && (!!s.result || event?.j !== i);
+        card.classList.toggle("winding", !!a.cast);
+        pawn.classList.toggle("winding", !!a.cast);
+        pawn.classList.toggle("blocking", a.guard);
         pawn.style.left = a.x + "%";
         pose(
           i,
@@ -719,18 +860,21 @@ var Guild = (() => {
         );
         card.querySelector(".meter div").style.width = 100 * a.hp / a.max + "%";
         card.querySelector(".gauge div").style.width = readiness(a) + "%";
-        card.querySelector(".hint").textContent = !a.hp ? "Down" : atb ? a.guard ? "Guard" : a.wait ? readiness(a) + "%" : "Ready" : a.enemy ? bands[band(p, a)] : i ? "Auto" : "You";
+        card.querySelector(".hint").textContent = !a.hp ? "Down" : atb ? a.cast ? a.cast.move.name + " " + (a.cast.left / 20).toFixed(1) + "s" : a.guard ? "Guard" : a.wait ? readiness(a) + "%" : "Ready" : a.enemy ? bands[band(p, a)] : i ? "Auto" : "You";
         card.querySelector(".stats").textContent = a.hp + " HP \xB7 " + a.res + " RES";
       });
-      get(".banner").textContent = s.result || (event ? us[event.i].name + " \xB7 " + event.name + (event.attack ? " \u2192 " + us[event.j].name + "  " + (event.damage ? "\u2212" + event.damage : "Miss") : "") : !p.hp ? "Alden down \xB7 Allies fighting" : p.name + " \u203A " + t.name + (atb ? "" : " \xB7 " + bands[d]));
+      get(".banner").textContent = s.result || (event ? us[event.i].name + " \xB7 " + event.name + (event.attack ? " \u2192 " + us[event.j].name + "  " + (event.feedback + " " + (event.damage ? "\u2212" + event.damage : event.feedback ? "" : "Miss")) : "") : !p.hp ? "Alden down \xB7 Allies fighting" : p.name + " \u203A " + t.name + (atb ? "" : " \xB7 " + bands[d]));
       dialog.querySelectorAll(".rail small").forEach((el, i) => el.classList.toggle("lit", i === d));
-      get(".activeBar span").textContent = "Alden   \xB7   " + (p.hp ? p.wait ? "Charging " + readiness(p) + "%" : "Ready" : "Down") + "   \xB7   " + p.res + " Resolve";
+      get("#block").disabled = paused || !!s.result || !p.hp;
+      get("#block").setAttribute("aria-pressed", String(p.guard));
+      get("#boost").disabled = paused || !!s.result || !p.hp || p.guard || p.res < 10 || !p.wait && !p.cast?.left;
+      get(".activeBar span").textContent = "Alden   \xB7   " + (p.hp ? p.guard ? "Blocking" : p.cast ? p.cast.move.name + " " + (p.cast.left / 20).toFixed(1) + "s" : p.wait ? "Charging " + readiness(p) + "%" : "Ready" : "Down") + "   \xB7   " + p.res + " Resolve";
       get("#begin").hidden = running || paused;
-      get(".tip").textContent = s.result ? "Restart or select another encounter" : paused ? "Paused" : !running ? atb ? "Choose a foe and act, or begin and wait \xB7 Allies fight automatically" : "Tap a foe \xB7 Hold Advance or Retreat to start \xB7 You control Alden" : !p.hp ? "Alden down" : s.queued ? s.queued + " queued" : p.wait ? "Recovering \xB7 " + (p.wait / 20).toFixed(1) + "s" : !atb && d === 3 ? us.some((u) => u.enemy && u.hp && u.x - p.x <= 10.1) ? "Path blocked \xB7 Target a closer foe" : "Out of reach \xB7 Hold Advance" : "Ready \xB7 Tap a technique";
+      get(".tip").textContent = s.result ? "Restart or select another encounter" : paused ? "Paused" : !running ? atb ? "Shield bash interrupts \xB7 Block cancels your charge \xB7 Speed Up saves 1s" : "Tap a foe \xB7 Hold Advance or Retreat to start \xB7 You control Alden" : !p.hp ? "Alden down" : atb && p.guard ? "Blocking \xB7 60% less damage \xB7 Slower recovery" : p.cast ? "Charging against " + us[p.cast.target].name + " \xB7 Hold Block to cancel" : s.queued ? s.queued + " queued" : p.wait ? "Recovering \xB7 " + (p.wait / 20).toFixed(1) + "s" : !atb && d === 3 ? us.some((u) => u.enemy && u.hp && u.x - p.x <= 10.1) ? "Path blocked \xB7 Target a closer foe" : "Out of reach \xB7 Hold Advance" : "Ready \xB7 Tap a technique";
       dialog.querySelectorAll("[data-move]").forEach((b, i) => {
-        const m = skills[i];
+        const m = (atb ? activeSkills : skills)[i];
         b.hidden = !atb && (d < m.min || d > m.max);
-        b.disabled = paused || !!s.result || !p.hp || !!p.wait || p.res < m.cost;
+        b.disabled = paused || !!s.result || !p.hp || !!p.cast || p.guard || !!p.wait || p.res < m.cost;
       });
       dialog.querySelectorAll("[data-dir]").forEach((b) => b.disabled = paused || !!s.result || !p.hp);
     }
@@ -785,10 +929,24 @@ var Guild = (() => {
       }
       draw();
     }, 50);
-    const stop = () => {
+    let held;
+    const stop = (e) => {
+      if (held !== void 0 && e instanceof PointerEvent && held !== e.pointerId)
+        return;
+      held = void 0;
+      block(s, false);
       direction = 0;
     };
     dialog.onpointerdown = (e) => {
+      const shield = e.target.closest("#block");
+      if (shield && !shield.disabled && held === void 0) {
+        held = e.pointerId;
+        shield.setPointerCapture(held);
+        running = true;
+        block(s, true);
+        draw();
+        return;
+      }
       const b = e.target.closest("[data-dir]");
       if (!b || b.disabled) return;
       b.setPointerCapture(e.pointerId);
@@ -801,6 +959,7 @@ var Guild = (() => {
       e.stopPropagation();
       const b = e.target.closest("button");
       if (!b || b.disabled) return;
+      if (b.id === "boost" && !paused) speedUp(s);
       if (b.id === "begin" && !paused) running = true;
       if (b.id === "exitTrial") return dialog.close();
       if (b.id === "resetTrial") return reset();
