@@ -729,6 +729,122 @@ var Guild = (() => {
     openTrial: () => openTrial
   });
 
+  // src/outfit.ts
+  var items = {
+    iron: ["Weapon", "Iron", "Common", 35, "+4 basic damage, \u22123 Speed"],
+    quick: [
+      "Weapon",
+      "Quicksilver",
+      "Rare",
+      85,
+      "Charge 0.15s faster, \u22123 basic damage"
+    ],
+    mail: ["Armour", "Stone mail", "Uncommon", 50, "+20 HP, \u22124 Speed"],
+    cloak: ["Armour", "Wind cloak", "Rare", 80, "+4 Speed, \u221212 HP"],
+    ring: [
+      "Accessory",
+      "Sunstone",
+      "Uncommon",
+      45,
+      "+6 healing, \u22122 basic damage"
+    ],
+    rune: [
+      "Accessory",
+      "Ember rune",
+      "Rare",
+      75,
+      "Skills cost 3 less, \u221210 starting Resolve"
+    ],
+    fang: ["Accessory", "Hunter\u2019s fang", "Epic", 0, "+8 opening ward, \u22122 Speed"]
+  };
+  function bag(h) {
+    return h.inventory ??= {
+      owned: [],
+      slots: {},
+      tonics: 0,
+      packed: false,
+      drops: 0
+    };
+  }
+  function trade(h, id) {
+    const p = h.party;
+    if (!p) return;
+    const b = bag(h);
+    if (id === "sell") {
+      if (b.drops) {
+        b.drops--;
+        p.gold += 4;
+      }
+      return;
+    }
+    if (id === "tonic") {
+      if (p.gold >= 12) {
+        p.gold -= 12;
+        b.tonics++;
+      }
+      return;
+    }
+    if (id === "pack") {
+      if (b.tonics) b.packed = !b.packed;
+      return;
+    }
+    if (!Object.hasOwn(items, id)) return;
+    const k = id, [slot, , , price] = items[k];
+    if (!b.owned.includes(k)) {
+      if (!price || price > p.gold) return;
+      p.gold -= price;
+      b.owned.push(k);
+    }
+    if (b.slots[slot] === k) delete b.slots[slot];
+    else b.slots[slot] = k;
+  }
+  function outfit(h, s) {
+    if (!h.inventory) return;
+    const { Weapon: w, Armour: a, Accessory: r } = h.inventory.slots, p = s.units[0];
+    p.max = p.hp += a === "mail" ? 20 : a === "cloak" ? -12 : 0;
+    p.speed += (a === "mail" ? -4 : a === "cloak" ? 4 : 0) - (w === "iron" ? 3 : 0) - (r === "fang" ? 2 : 0);
+    if (r === "rune") p.res -= 10;
+    if (r === "fang") p.ward = 8;
+    s.loadout = s.loadout.map((m) => {
+      const skill = { ...m };
+      if (m.name === "Attack")
+        skill.power += (w === "iron" ? 4 : w === "quick" ? -3 : 0) - (r === "ring" ? 2 : 0);
+      if (m.effect === "mend" && r === "ring") skill.power += 6;
+      if (m.cost > 0 && r === "rune") skill.cost = Math.max(1, m.cost - 3);
+      if (m.windup && w === "quick") skill.windup = Math.max(1, m.windup - 3);
+      return skill;
+    });
+  }
+  function consume(h, s) {
+    const b = h.inventory;
+    if (!b?.packed || !b.tonics || s.ticks) return false;
+    b.packed = false;
+    b.tonics--;
+    s.units[0].res = Math.min(100, s.units[0].res + 20);
+    return true;
+  }
+  function loot(h, s) {
+    const b = bag(h);
+    b.drops++;
+    if ((s.route === "Den" || s.route === "King") && !b.owned.includes("fang")) {
+      b.owned.push("fang");
+      s.payout += " \xB7 Hunter\u2019s fang";
+    }
+  }
+  function shop(h, weapon) {
+    const b = bag(h), gold = h.party.gold;
+    return `<section class="guild"><h2>Greenvale outfitter \xB7 ${gold} gold</h2>
+ <p>Purchases equip immediately. Tap worn gear to remove it. Use one item per slot. Win a hunt or battle to collect trophies.</p>
+ <div class="cards">${Object.keys(items).map((k) => {
+      const [slot, name, rarity, price, effect] = items[k], owned = b.owned.includes(k), on = b.slots[slot] === k;
+      return `<article><b>${rarity} \xB7 ${slot}</b><h3>${name}${slot === "Weapon" ? " " + weapon : ""}</h3><p>${effect}</p><button data-action="trade" data-value="${k}" aria-pressed="${on}" ${!owned && (!price || gold < price) ? "disabled" : ""}>${on ? "Remove" : owned ? "Equip" : price ? "Buy \xB7 " + price : "Win Den or King"}</button></article>`;
+    }).join("")}
+ <article><b>Resolve tonic \xD7${b.tonics}</b><p>+20 Resolve on the first tick of your next ATB fight.</p>
+ <button data-action="trade" data-value="tonic" ${gold < 12 ? "disabled" : ""}>Buy \xB7 12</button>
+ <button data-action="trade" data-value="pack" ${!b.tonics ? "disabled" : ""}>${b.packed ? "Unpack" : "Pack one"}</button></article>
+ <article><b>Monster trophies \xD7${b.drops}</b><button data-action="trade" data-value="sell" ${!b.drops ? "disabled" : ""}>Sell one \xB7 4</button></article></div></section>`;
+  }
+
   // src/guild.ts
   var requirements = {
     contracts: 5,
@@ -2070,6 +2186,7 @@ var Guild = (() => {
     if (hunt) mode = "2v2";
     const s = startTrial(mode, 41, true);
     applyHero(s, h);
+    outfit(h, s);
     s.route = route(mode, hunt);
     s.order = h.order ?? "Balanced";
     const allies = startTrial("4v1", 41, true).units;
@@ -2121,6 +2238,7 @@ var Guild = (() => {
     const gross = (win ? reward(h, s) : 0) + fee;
     if (s.contract)
       s.payout = (fee ? "Contract complete" : "Objective missed") + " \xB7 " + s.payout;
+    if (gross) loot(h, s);
     let net = gross;
     active(p).forEach((m, i) => {
       const a = s.units[i + 1], pay = Math.floor(gross * m.share / 100);
@@ -2219,7 +2337,7 @@ var Guild = (() => {
     return `<select id="orders" aria-label="Companion orders">${orders.map((o) => `<option ${o === current ? "selected" : ""}>${o}</option>`).join("")}</select>`;
   }
   function hall(dialog, r, save, fight, exit) {
-    let guild = false;
+    let shopping = false, guild = false;
     let alternate = false;
     let recruiting = false, pickingSkill = false;
     let job2 = "Warrior", name = "Alden", seed = crypto.getRandomValues(new Uint32Array(1))[0], creating = !r.heroes.length, slot = 0;
@@ -2250,8 +2368,9 @@ var Guild = (() => {
         }
       } else {
         const p = party(h), team = active(p);
-        const header = `<div class="hallTop"><b>${p.gold} gold \xB7 Party ${1 + team.length}/4 \xB7 ${team.map((m) => m.name).join(", ") || "Solo"}</b>${button("guild", "", guild ? "Skills" : "Guild")}${button("party", "", recruiting ? "Skills" : "Recruit & manage")}${team.length ? orderMenu(h.order) : ""}${button("fight", "", "Enter battle")}</div>`;
-        if (guild) body = header + guildBoard(h);
+        const header = `<div class="hallTop"><b>${p.gold} gold \xB7 Party ${1 + team.length}/4 \xB7 ${team.map((m) => m.name).join(", ") || "Solo"}</b>${button("shop", "", shopping ? "Skills" : "Outfitter")}${button("guild", "", guild ? "Skills" : "Guild")}${button("party", "", recruiting ? "Skills" : "Recruit & manage")}${team.length ? orderMenu(h.order) : ""}${button("fight", "", "Enter battle")}</div>`;
+        if (shopping) body = header + shop(h, gear[h.job]);
+        else if (guild) body = header + guildBoard(h);
         else if (recruiting) {
           body = header + `<h2>Companion board</h2><p>Companions use 45% base power. Larger parties face tougher enemies. Hire once. Bench or recall for free. Orders apply to all companions on their next decision. Balanced adapts to threats. Aggressive spends more Resolve. Defensive guards early. Focus Target attacks your selection. Support saves resources for healing, shields and interrupts. Check the battle preview for gold before shares. Every 30 XP grants a level.</p>
       <div class="cards">${p.members.map((m) => {
@@ -2260,8 +2379,8 @@ var Guild = (() => {
           }).join("")}</div>`;
         } else {
           const lessons = choices(h.job, h.seed, h.known), unknown = c.pool.filter((m) => !h.known.includes(m.name));
-          const list = (action, items) => items.map((m) => button(action, m.name, m.name, details(m))).join("");
-          body = header + `<div class="hallTop"><b>Rank ${career(h).rank} \xB7 ${h.job} \xB7 ${stats} \xB7 ${h.wins} wins</b></div>
+          const list = (action, items2) => items2.map((m) => button(action, m.name, m.name, details(m))).join("");
+          body = header + `<div class="hallTop"><b>Rank ${career(h).rank} \xB7 ${h.job} \xB7 Base ${stats} \xB7 ${h.wins} wins</b></div>
  <p>${signatures[h.job]}</p><h2>Equipped \xB7 ${h.slots.length}/4</h2>
  <div class="cards jobs">${Array.from({ length: 4 }, (_, i) => h.slots[i] ? button("slot", String(i), h.slots[i], "Mastery " + (h.mastery[h.slots[i]] || 0), i === slot) : '<div class="empty">Empty</div>').join("")}</div>
  <p>Choose a slot, then a learned skill to replace it. At 10 and 20 mastery, charge time drops by 0.05s each.</p>
@@ -2354,11 +2473,25 @@ var Guild = (() => {
               break;
             case "accept":
               return fight(board(h).find((job3) => job3.kind === v));
+            case "shop":
+              shopping = !shopping;
+              guild = recruiting = false;
+              break;
+            case "trade": {
+              const pane = dialog.querySelector(".hall"), offset = pane.scrollTop;
+              trade(h, v);
+              save();
+              render();
+              dialog.querySelector(".hall").scrollTop = offset;
+              return;
+            }
             case "guild":
+              shopping = false;
               guild = !guild;
               recruiting = false;
               break;
             case "party":
+              shopping = false;
               guild = false;
               recruiting = !recruiting;
               break;
@@ -2371,6 +2504,7 @@ var Guild = (() => {
               return;
             }
             case "new":
+              shopping = false;
               guild = false;
               pickingSkill = false;
               recruiting = false;
@@ -2633,6 +2767,7 @@ var Guild = (() => {
     }
     const timer = setInterval(() => {
       if (!running || inspecting || paused || document.hidden || s.result) return;
+      if (atb && !s.ticks && consume(roster.heroes[roster.current], s)) save();
       const strike2 = tick(s, direction);
       if (!s.lock) event = void 0;
       if (strike2) {
