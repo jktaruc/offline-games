@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Guildbound • Greenvale Forest</title>
+    <script type="module" crossorigin src="./assets/index-CmT-YKfK.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CcsCcHVx.css">
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Guildbound" />
+  <meta name="theme-color" content="#223b31" />
+</head>
+  <body>
+    <header>
+      <svg
+        viewBox="0 0 40 44"
+        width="38"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      >
+        <path
+          d="M3 5L20 10 37 5 34 28 20 40 6 28Z M20 1V33M11 16L20 24 29 16M12 10L20 18 28 10"
+        />
+      </svg>
+      <h1>Guildbound</h1>
+      <div id="place">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>
+        <select id="scenery" aria-label="Battlefield scenery" title="Change scenery only" disabled></select>
+      </div>
+      <button id="restart">↻ &nbsp; Restart</button>
+    </header>
+    <main>
+      <section>
+        <div id="field"></div>
+        <div id="order"></div>
+        <div id="hint" role="status"></div>
+      </section>
+      <aside></aside>
+    </main>
+    <dialog>
+      <h2></h2>
+      <p></p>
+      <button hidden id="leave">Back to exploration</button><button id="cancel">Cancel</button>
+      <button id="again" class="gold">Restart battle</button>
+    </dialog>
+    <dialog id="invite">
+      <h2>Forest Skirmish</h2>
+      <p>An orc and a Mushnub hold the trail. Briar offers her bow for this encounter.</p>
+      <button id="hire" class="gold">Recruit Briar</button>
+      <button id="solo">Fight solo</button>
+      <button id="decline">Cancel</button>
+    </dialog>
+  <script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
+  const w = r.installing; if (!w || navigator.serviceWorker.controller) return;
+  w.addEventListener('statechange', () => { if (w.state !== 'activated') return;
+    const b = document.createElement('div'); b.textContent = '✓ Saved! This game now works without internet.';
+    b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 5000); });
+}).catch(() => {});
+// an update was cached in the background (the page still runs the old copy): offer a one-tap reload instead of "reload twice"
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => {
+  const b = document.createElement('button'); b.textContent = '⟳ New version ready: tap to update';
+  b.style.cssText = 'position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);background:#1565c0;color:#fff;border:0;padding:12px 18px;border-radius:14px;font:700 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0006;cursor:pointer';
+  b.onclick = () => location.reload(); document.body.appendChild(b);
+}, { once: true });
+</script>
+</body>
+</html>
