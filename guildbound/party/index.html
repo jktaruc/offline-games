@@ -598,6 +598,15 @@
     display: none;
   }
 }
+#duel .cards article {
+  background: #131d21eb;
+  border: 1px solid #816843;
+  border-radius: 6px;
+  padding: 14px;
+}
+#duel .cards article b { color: var(--gold); }
+#duel .cards article button { width: 100%; min-height: 44px; }
+#duel .unit > div { overflow: hidden; }
 </style><body><script>"use strict";
 var Guild = (() => {
   var __defProp = Object.defineProperty;
@@ -692,6 +701,10 @@ var Guild = (() => {
       ward: 0,
       guard: false,
       cast: null,
+      actions: void 0,
+      uses: 0,
+      protectedByHero: false,
+      cleric: false,
       blockStart: -100,
       perfectAfter: 0,
       moving: false
@@ -725,6 +738,7 @@ var Guild = (() => {
       units,
       seed,
       ticks: 0,
+      settled: false,
       lock: 0,
       result: "",
       target: units.findIndex((u) => u.enemy),
@@ -802,6 +816,7 @@ var Guild = (() => {
   }
   function hit(s, i, j, m) {
     const a = s.units[i], b = s.units[j];
+    a.uses++;
     if (!a.cast) a.res -= m.cost;
     a.cast = null;
     a.guard = m.name === "Guard";
@@ -817,6 +832,7 @@ var Guild = (() => {
     if (support) {
       const ally = s.units.filter((u) => !u.enemy && u.hp).sort((l, r) => l.hp / l.max - r.hp / r.max)[0];
       j = s.units.indexOf(ally);
+      if (!i && j) ally.protectedByHero = true;
       if (m.effect === "mend") ally.hp = Math.min(ally.max, ally.hp + m.power);
       else ally.ward = Math.max(ally.ward, m.power);
       feedback = m.effect === "mend" ? "Healed" : "Warded";
@@ -854,6 +870,14 @@ var Guild = (() => {
       attack: !!m.power && !support,
       special
     };
+  }
+  function choose(s, a, j) {
+    const moves = a.actions ?? (s.atb && a.role === "warrior" ? activeSkills.slice(0, 2) : kits[a.role]);
+    return moves.filter((m) => valid(s, a, s.units[j], m)).filter(
+      (m) => m.effect !== "mend" || s.units.some((u) => !u.enemy && u.hp && u.hp < u.max * 0.75)
+    ).filter(
+      (m) => m.effect !== "ward" || !s.units.some((u) => !u.enemy && u.hp && u.ward)
+    ).sort((l, r) => r.power * r.hit - l.power * l.hit)[0];
   }
   function tick(s, direction = 0) {
     if (s.result) return;
@@ -897,8 +921,8 @@ var Guild = (() => {
         a.guard = !a.enemy && !a.cast && threat;
         if (a.wait || a.cast || a.guard) continue;
         const j = targetOf(s, i);
-        const best = (a.role === "warrior" ? activeSkills.slice(0, 2) : kits[a.role]).filter((m2) => valid(s, a, us[j], m2)).sort((l, r) => r.power * r.hit - l.power * l.hit)[0];
-        if (best && duration(best.name)) prepare(a, j, best);
+        const best = choose(s, a, j);
+        if (best && (best.windup ?? duration(best.name))) prepare(a, j, best);
       }
     }
     if (s.lock) return;
@@ -915,7 +939,7 @@ var Guild = (() => {
         continue;
       }
       const j = targetOf(s, i);
-      const best = (s.atb && a.role === "warrior" ? activeSkills.slice(0, 2) : kits[a.role]).filter((m2) => valid(s, a, us[j], m2)).sort((l, r) => r.power * r.hit - l.power * l.hit)[0];
+      const best = choose(s, a, j);
       if (best) {
         s.cursor = i % (us.length - 1) + 1;
         return hit(s, i, j, best);
@@ -1003,8 +1027,8 @@ var Guild = (() => {
       t("Volatile brew", 82, 36, 2.1)
     ])
   };
-  function choices(job2, seed, known = []) {
-    const pool = classes[job2].pool.filter((m) => !known.includes(m.name));
+  function choices(job2, seed, known2 = []) {
+    const pool = classes[job2].pool.filter((m) => !known2.includes(m.name));
     const picks = [];
     while (pool.length && picks.length < 3) {
       seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
@@ -1062,6 +1086,151 @@ var Guild = (() => {
     if (h.wins % 2 === 0) h.books++;
   }
 
+  // src/party.ts
+  var gear = {
+    Warrior: "Sword",
+    Guardian: "Shield",
+    Ranger: "Bow",
+    Rogue: "Daggers",
+    Mage: "Staff",
+    Cleric: "Mace",
+    Spearman: "Spear",
+    Alchemist: "Flasks"
+  };
+  function generate(seed) {
+    const roll = (n) => {
+      seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
+      return Math.floor(seed / 2 ** 32 * n);
+    };
+    const jobs = Object.keys(classes);
+    const names = [
+      "Briar",
+      "Mira",
+      "Sable",
+      "Rowan",
+      "Fenn",
+      "Nell",
+      "Ivo",
+      "Vera",
+      "Tarn",
+      "Dara"
+    ];
+    return {
+      gold: 90,
+      members: Array.from({ length: 6 }, (_, i) => {
+        const job2 = jobs.splice(roll(jobs.length), 1)[0], c = classes[job2], talent = roll(2) ? "Swift" : "Hardy";
+        return {
+          id: seed + "-" + i,
+          name: names.splice(roll(names.length), 1)[0],
+          job: job2,
+          gear: gear[job2],
+          talent,
+          history: [
+            "Former caravan guard",
+            "Greenvale survivor",
+            "Exiled courtier",
+            "Miner\u2019s apprentice"
+          ][roll(4)],
+          personality: ["Brave", "Loyal", "Cautious"][roll(3)],
+          hp: c.hp + (talent === "Hardy" ? 12 : 0),
+          speed: c.speed + (talent === "Swift" ? 4 : 0),
+          skills: choices(job2, seed).map((m) => m.name),
+          fee: 20 + roll(16),
+          share: 8 + roll(8),
+          paid: 0,
+          hired: false,
+          active: false,
+          loyalty: 30,
+          morale: 60,
+          injuries: 0,
+          xp: 0,
+          mastery: 0
+        };
+      })
+    };
+  }
+  function party(h) {
+    return h.party ??= generate(h.seed);
+  }
+  function active(p) {
+    return p.members.filter((m) => m.active);
+  }
+  function toggle(p, id) {
+    const m = p.members.find((m2) => m2.id === id);
+    if (!m) return;
+    if (!m.active && active(p).length >= 3) return;
+    if (!m.hired) {
+      if (p.gold < m.fee) return;
+      p.gold -= m.fee;
+      m.hired = true;
+    }
+    m.active = !m.active;
+  }
+  var level = (m) => 1 + Math.floor(m.xp / 30);
+  var known = (m) => m.skills.slice(0, level(m));
+  function battle(h, mode) {
+    const s = startTrial(mode, 41, true);
+    applyHero(s, h);
+    const allies = startTrial("4v1", 41, true).units;
+    const team = active(party(h)).map((m, i) => {
+      const a = allies[i + 1], c = classes[m.job];
+      const hp = m.hp + 5 * (level(m) - 1);
+      Object.assign(a, {
+        name: m.name,
+        role: c.model,
+        hp,
+        max: hp,
+        speed: m.speed + Math.floor(m.morale / 25) - 2,
+        cleric: m.job === "Cleric"
+      });
+      a.actions = [
+        {
+          ...activeSkills[0],
+          name: "Attack",
+          power: c.basic + Math.floor(m.mastery / 5)
+        },
+        ...known(m).map((n) => c.pool.find((t2) => t2.name === n))
+      ];
+      return a;
+    });
+    s.units.splice(1, s.target - 1, ...team);
+    s.target = team.length + 1;
+    return s;
+  }
+  function settle(h, s) {
+    if (!s.result || s.settled) return 0;
+    s.settled = true;
+    const p = party(h), win = s.result === "Victory";
+    const gross = win ? s.units.some((a) => a.role === "boss") ? 100 : 50 : 0;
+    let net = gross;
+    if (win) reward(h);
+    active(p).forEach((m, i) => {
+      const a = s.units[i + 1], pay = Math.floor(gross * m.share / 100);
+      net -= pay;
+      m.paid += pay;
+      m.xp += win ? 10 : 3;
+      m.mastery += a.uses;
+      if (!a.hp) m.injuries++;
+      const bond = win ? m.personality === "Loyal" ? 5 : 3 : 0;
+      m.loyalty = Math.max(
+        0,
+        Math.min(
+          100,
+          m.loyalty + bond + (a.protectedByHero ? 2 : 0) - (a.hp ? 0 : 2)
+        )
+      );
+      m.morale = Math.max(
+        0,
+        Math.min(
+          100,
+          m.morale + (win ? 6 : -4) - (a.hp || m.personality === "Brave" ? 0 : 8)
+        )
+      );
+    });
+    p.gold += net;
+    return net;
+  }
+
   // src/profileStore.ts
   function database() {
     return new Promise((resolve, reject) => {
@@ -1100,6 +1269,7 @@ var Guild = (() => {
     ].join(" \xB7 ");
   }
   function hall(dialog, r, save, fight, exit) {
+    let recruiting = false;
     let job2 = "Warrior", name = "Alden", seed = crypto.getRandomValues(new Uint32Array(1))[0], creating = !r.heroes.length, slot = 0;
     const button = (action, value, title, sub = "", picked = false) => `<button data-action="${action}" data-value="${value}" aria-pressed="${picked}">${title}${sub ? "<small>" + sub + "</small>" : ""}</button>`;
     function render() {
@@ -1114,22 +1284,32 @@ var Guild = (() => {
  <b>${job2} \xB7 ${stats}</b><p>Choose one starting skill. The other skills can be learned later.</p>
  <div class="cards">${choices(job2, seed).map((m) => button("first", m.name, m.name, details(m))).join("")}</div>`;
       } else {
-        const lessons = choices(h.job, h.seed, h.known), unknown = c.pool.filter((m) => !h.known.includes(m.name));
-        const list = (action, items) => items.map((m) => button(action, m.name, m.name, details(m))).join("");
-        body = `<div class="hallTop"><b>Rank F \xB7 ${h.job} \xB7 ${stats} \xB7 ${h.wins} wins</b>${button("fight", "", "Enter battle")}</div>
+        const p = party(h), team = active(p);
+        const header = `<div class="hallTop"><b>${p.gold} gold \xB7 Party ${1 + team.length}/4 \xB7 ${team.map((m) => m.name).join(", ") || "Solo"}</b>${button("party", "", recruiting ? "Skills" : "Recruit & manage")}${button("fight", "", "Enter battle")}</div>`;
+        if (recruiting) {
+          body = header + `<h2>Companion board</h2><p>Hire once. Bench or recall for free. Allies fight automatically and follow your target. Wins pay 50 gold (100 for the King) before shares. Every 30 XP grants a level.</p>
+      <div class="cards">${p.members.map((m) => {
+            const reason = m.active ? "" : team.length >= 3 ? "Party full" : !m.hired && m.fee > p.gold ? "Need more gold" : "";
+            return `<article><b>${m.name} \xB7 ${m.job}</b><p>F \xB7 Lv ${level(m)} \xB7 ${m.xp} XP \xB7 ${m.share}% share<br>${m.personality} \xB7 ${m.talent} \xB7 ${m.history}<br>${m.hp + 5 * (level(m) - 1)} HP \xB7 Base speed ${m.speed}<br>${m.gear} \xB7 Mastery ${m.mastery}<br>${known(m).join(", ")}</p><p>Loyalty ${m.loyalty} \xB7 Morale ${m.morale}<br>Injuries ${m.injuries} \xB7 Paid ${m.paid} gold</p><button data-action="toggle" data-value="${m.id}" aria-pressed="${m.active}" ${reason ? "disabled" : ""}>${reason || (m.active ? "Bench" : m.hired ? "Recall" : "Hire \xB7 " + m.fee + " gold")}</button></article>`;
+          }).join("")}</div>`;
+        } else {
+          const lessons = choices(h.job, h.seed, h.known), unknown = c.pool.filter((m) => !h.known.includes(m.name));
+          const list = (action, items) => items.map((m) => button(action, m.name, m.name, details(m))).join("");
+          body = header + `<div class="hallTop"><b>Rank F \xB7 ${h.job} \xB7 ${stats} \xB7 ${h.wins} wins</b></div>
  <h2>Equipped \xB7 ${h.slots.length}/4</h2>
  <div class="cards jobs">${Array.from({ length: 4 }, (_, i) => h.slots[i] ? button("slot", String(i), h.slots[i], "Mastery " + (h.mastery[h.slots[i]] || 0), i === slot) : '<div class="empty">Empty</div>').join("")}</div>
  <p>Choose a slot, then a learned skill to replace it. Mastery stays with each skill.</p>
  <div class="cards">${list(
-          "swap",
-          c.pool.filter((m) => h.known.includes(m.name) && !h.slots.includes(m.name))
-        )}</div>
+            "swap",
+            c.pool.filter((m) => h.known.includes(m.name) && !h.slots.includes(m.name))
+          )}</div>
  <p>Attack, Focus, Block and Speed Up are always equipped. Healing and shields target the ally with the lowest health percentage.</p>
  <h2>Training \xB7 ${h.lessons} lessons</h2>
  ${!unknown.length ? "All class skills learned" : `<p>Each victory earns a lesson. Every second win adds a book. Choose one skill per lesson or book.</p>
  <div class="cards">${h.lessons ? list("train", lessons) : ""}</div>
  <h2>Skill books \xB7 ${h.books}</h2>
  <div class="cards">${h.books ? list("book", unknown) : ""}</div>`}`;
+        }
       }
       dialog.innerHTML = '<div class="hall"><div class="register">' + top + body + "</div></div>";
       const input = dialog.querySelector("input");
@@ -1164,7 +1344,19 @@ var Guild = (() => {
             slot = 0;
             save();
             break;
+          case "party":
+            recruiting = !recruiting;
+            break;
+          case "toggle": {
+            const scroll = dialog.querySelector(".hall").scrollTop;
+            toggle(party(h), v);
+            save();
+            render();
+            dialog.querySelector(".hall").scrollTop = scroll;
+            return;
+          }
           case "new":
+            recruiting = false;
             creating = true;
             seed = crypto.getRandomValues(new Uint32Array(1))[0];
             break;
@@ -1203,6 +1395,7 @@ var Guild = (() => {
     let mode = "2v3", atb = true, s = startTrial(), direction = 0, paused = false, running = false, fast = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let event;
     let roster = { version: 1, current: 0, heroes: [] };
+    let earnings = 0;
     let volatile = false;
     function warn() {
       volatile = true;
@@ -1233,14 +1426,17 @@ var Guild = (() => {
     }
     function reset() {
       held = void 0;
-      s = startTrial(mode, 41, atb);
-      if (atb) applyHero(s, roster.heroes[roster.current]);
+      s = atb ? battle(roster.heroes[roster.current], mode) : startTrial(mode);
       dialog.classList.toggle("atb", atb);
       direction = 0;
       paused = running = false;
       event = void 0;
       const choice = (i) => s.units[i].enemy ? 'data-target="' + i + '"' : "disabled";
-      dialog.innerHTML = `<div class="top"><strong>Guildbound</strong><button id="hall">Skills</button><select id="rules" aria-label="Combat style"><option ${atb ? "selected" : ""}>ATB</option><option ${!atb ? "selected" : ""}>Distance</option></select><select aria-label="Encounter" id="match">${modes.map((m) => "<option " + (mode === m ? "selected" : "") + ">" + m + "</option>").join("")}</select><button id="pauseTrial">Pause</button><button id="pace">${fast ? "Minimal" : "Normal"}</button><button id="resetTrial">Restart</button>${onExit ? '<button id="exitTrial">Exit</button>' : ""}</div>
+      dialog.innerHTML = `<div class="top"><strong>Guildbound</strong><button id="hall">Hall</button><select id="rules" aria-label="Combat style"><option ${atb ? "selected" : ""}>ATB</option><option ${!atb ? "selected" : ""}>Distance</option></select><select aria-label="Encounter" id="match">${modes.filter((m) => !atb || m !== "1v3").map(
+        (m) => "<option value=" + m + " " + (mode === m || atb && mode === "1v3" && m === "2v3" ? "selected" : "") + ">" + (atb ? { "1v3": "Pack", "2v3": "Pack", "2v2": "Pair", "4v1": "King" }[m] : m) + "</option>"
+      ).join(
+        ""
+      )}</select><button id="pauseTrial">Pause</button><button id="pace">${fast ? "Minimal" : "Normal"}</button><button id="resetTrial">Restart</button>${onExit ? '<button id="exitTrial">Exit</button>' : ""}</div>
  <div class="roster">${s.units.map((a, i) => `<button class="unit u${i} ${a.enemy ? "foe" : ""}" ${choice(i)}><div>${escapeName(a.name)}<small class="hint"></small></div><div class="meter"><div></div></div><div class="meter gauge"><div></div></div><div class="stats"></div></button>`).join("")}</div>
  <div class="stage">${s.units.map((a, i) => `<button class="pawn u${i} ${a.enemy ? "foe" : ""} ${a.role}" aria-label="${escapeName(a.name)}" style="bottom:${2 + a.lane * 14}%;z-index:${3 - a.lane}" ${choice(i)}><span><b></b></span></button>`).join("")}<div class="banner"></div></div>
  <div class="panel"><div class="activeBar"><span></span><button id="begin">Begin</button><button id="boost">Speed Up \xB7 10 RES</button><button id="block">Hold Block</button></div><div class="rail"><button data-dir="-1">\u25C0 Retreat</button>${bands.map((b) => "<small>" + b + "</small>").join("")}<button data-dir="1">Advance \u25B6</button></div>
@@ -1260,7 +1456,7 @@ var Guild = (() => {
       if (sprite.dataset.frame === String(offset)) return;
       sprite.dataset.frame = String(offset);
       const role = s.units[i].role;
-      const frame = { warrior: 0, ranger: 30, mage: 0, orc: 60, boss: 60, spore: 90 }[role] + offset + (i === 0 && atb && roster.heroes[roster.current].job === "Cleric" ? 30 : 0);
+      const frame = { warrior: 0, ranger: 30, mage: 0, orc: 60, boss: 60, spore: 90 }[role] + offset + (s.units[i].cleric || i === 0 && atb && roster.heroes[roster.current].job === "Cleric" ? 30 : 0);
       sprite.style.backgroundPosition = (frame % 12 ? 100 : 0) + "% " + Math.floor(frame / 12) * (role === "mage" ? 25 : 10) + "%";
       sprite.style.animationDuration = offset ? ".36s" : "1.3s";
     }
@@ -1294,7 +1490,7 @@ var Guild = (() => {
       get(".activeBar span").textContent = p.name + "   \xB7   " + (p.hp ? p.guard ? "Blocking" : p.cast ? p.cast.move.name + " " + (p.cast.left / 20).toFixed(1) + "s" : p.wait ? "Charging " + readiness(p) + "%" : "Ready" : "Down") + "   \xB7   " + p.res + " Resolve";
       get("#hall").disabled = running && !s.result;
       get("#begin").hidden = running || paused;
-      get(".tip").textContent = s.result ? atb && s.result === "Victory" ? "Victory \xB7 Training earned \xB7 Open Skills" : "Restart or open Skills" : paused ? "Paused" : !running ? atb ? "Shield bash interrupts \xB7 Block cancels your charge \xB7 Speed Up saves 1s" : "Tap a foe \xB7 Hold Advance or Retreat to start \xB7 You control Alden" : !p.hp ? p.name + " down" : atb && p.guard ? "Blocking \xB7 60% less damage \xB7 Slower recovery" : p.cast ? "Charging against " + us[p.cast.target].name + " \xB7 Hold Block to cancel" : s.queued ? s.queued + " queued" : p.wait ? "Recovering \xB7 " + (p.wait / 20).toFixed(1) + "s" : !atb && d === 3 ? us.some((u) => u.enemy && u.hp && u.x - p.x <= 10.1) ? "Path blocked \xB7 Target a closer foe" : "Out of reach \xB7 Hold Advance" : "Ready \xB7 Tap a technique";
+      get(".tip").textContent = s.result ? atb && s.result === "Victory" ? "Victory \xB7 +" + earnings + " gold after shares \xB7 +1 lesson" : "Restart or open Hall" : paused ? "Paused" : !running ? atb ? "Shield bash interrupts \xB7 Block cancels your charge \xB7 Speed Up saves 1s" : "Tap a foe \xB7 Hold Advance or Retreat to start \xB7 You control Alden" : !p.hp ? p.name + " down" : atb && p.guard ? "Blocking \xB7 60% less damage \xB7 Slower recovery" : p.cast ? "Charging against " + us[p.cast.target].name + " \xB7 Hold Block to cancel" : s.queued ? s.queued + " queued" : p.wait ? "Recovering \xB7 " + (p.wait / 20).toFixed(1) + "s" : !atb && d === 3 ? us.some((u) => u.enemy && u.hp && u.x - p.x <= 10.1) ? "Path blocked \xB7 Target a closer foe" : "Out of reach \xB7 Hold Advance" : "Ready \xB7 Tap a technique";
       dialog.querySelectorAll("[data-move]").forEach((b, i) => {
         const m = s.loadout[i];
         b.hidden = !atb && (d < m.min || d > m.max);
@@ -1352,8 +1548,8 @@ var Guild = (() => {
           const h = roster.heroes[roster.current];
           const used = strike.i === 0 && h.known.includes(strike.name);
           if (used) h.mastery[strike.name] = (h.mastery[strike.name] || 0) + 1;
-          if (s.result === "Victory") reward(h);
-          if (used || s.result === "Victory") save();
+          if (s.result) earnings = settle(h, s);
+          if (used || s.result) save();
         }
         event = strike;
         play(strike);
