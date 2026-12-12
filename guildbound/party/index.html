@@ -633,6 +633,27 @@
   background-size: 200% 2400%;
 }
 #duel article .classPreview { margin: auto; }
+
+/* Keep targets stationary as multiple enemies begin and finish casting. */
+#duel.atb .roster { align-items: stretch; }
+#duel.atb .unit { min-height: 88px; }
+#duel.atb .unit.foe { flex-grow: 1.18; }
+#duel.atb .unit.foe > div:first-child {
+  flex-direction: row;
+  font-weight: bold;
+}
+#duel.atb .foe.winding .hint { font: bold 13px Arial; color: #fff3c9; }
+#duel.atb .intent { color: #ffdf95; font-size: 14px; }
+#duel.atb .foe.winding .stats { font-size: 12px; color: #fff1cb; }
+#duel.atb .unit.danger { background: linear-gradient(#682c27,#321716); }
+#duel.atb .danger .intent { color: white; }
+#duel.atb .danger .intent::before { content: "! "; color: #ffba60; }
+#duel.atb .unit.foe.picked { outline: 2px solid #ffdc91; outline-offset: -2px; }
+@media(max-width: 980px), (max-height: 540px) {
+  #duel.atb .unit { min-height: 70px; padding: 3px; gap: 2px; }
+  #duel.atb .intent, #duel.atb .foe.winding .hint { font-size: 12px; }
+  #duel.atb .foe.winding .stats { font-size: 11px; }
+}
 </style><body><script>"use strict";
 var Guild = (() => {
   var __defProp = Object.defineProperty;
@@ -658,6 +679,24 @@ var Guild = (() => {
   __export(arena_exports, {
     openTrial: () => openTrial
   });
+
+  // src/intent.ts
+  function enemyIntent(s, index) {
+    const a = s.units[index];
+    if (!s.atb || s.result || !a.enemy || !a.hp || !a.cast) return;
+    const { move: move2, left, target } = a.cast;
+    const victim = s.units[target];
+    if (!victim.hp) return;
+    const damage = Math.max(0, move2.power - victim.ward);
+    const threat = damage >= victim.hp ? "Lethal" : damage >= 20 ? "High" : "Normal";
+    return {
+      target,
+      time: left ? (Math.ceil(left / 2) / 10).toFixed(1) + "s" : "Queued",
+      label: move2.name + " \u2192 " + (target === 0 ? "You" : victim.name),
+      threat,
+      response: "Interruptible"
+    };
+  }
 
   // src/looks.ts
   var rows = {
@@ -1542,7 +1581,7 @@ var Guild = (() => {
       ).join(
         ""
       )}</select><button id="pauseTrial">Pause</button><button id="pace">${fast ? "Minimal" : "Normal"}</button><button id="resetTrial">Restart</button>${onExit ? '<button id="exitTrial">Exit</button>' : ""}</div>
- <div class="roster">${s.units.map((a, i) => `<button class="unit u${i} ${a.enemy ? "foe" : ""}" ${choice(i)}><div>${escapeName(a.name)}<small class="hint"></small></div><div class="meter"><div></div></div><div class="meter gauge"><div></div></div><div class="stats"></div></button>`).join("")}</div>
+ <div class="roster">${s.units.map((a, i) => `<button class="unit u${i} ${a.enemy ? "foe" : ""}" ${choice(i)}><div>${escapeName(a.name)}<small class="hint"></small></div><div class="meter"><div></div></div><div class="meter gauge"><div></div></div><strong class="intent" hidden></strong><div class="stats"></div></button>`).join("")}</div>
  <div class="stage">${s.units.map((a, i) => `<button class="pawn ${atb && !a.enemy ? "adventurer" : ""} u${i} ${a.enemy ? "foe" : ""} ${a.role}" aria-label="${escapeName(a.name)}" style="bottom:${2 + a.lane * 14}%;z-index:${3 - a.lane}" ${choice(i)}><span><b></b></span></button>`).join("")}<div class="banner"></div></div>
  <div class="panel"><div class="activeBar"><span></span><button id="begin">Begin</button><button id="boost">Speed Up \xB7 10 RES</button><button id="block">Hold Block</button></div><div class="rail"><button data-dir="-1">\u25C0 Retreat</button>${bands.map((b) => "<small>" + b + "</small>").join("")}<button data-dir="1">Advance \u25B6</button></div>
  <div class="tip"></div><div class="moves">${s.loadout.map((m) => `<button data-move="${m.name}">${m.name}<small>${atb ? details(m) : m.power ? m.power + " dmg \xB7 " + m.hit + "% \xB7 " + m.cost + " RES" : details(m)}</small></button>`).join("")}</div></div>`;
@@ -1589,8 +1628,13 @@ var Guild = (() => {
         );
         card.querySelector(".meter div").style.width = 100 * a.hp / a.max + "%";
         card.querySelector(".gauge div").style.width = readiness(a) + "%";
-        card.querySelector(".hint").textContent = !a.hp ? "Down" : atb ? a.cast ? a.cast.move.name + " " + (a.cast.left / 20).toFixed(1) + "s" : a.guard ? "Guard" : a.wait ? readiness(a) + "%" : "Ready" : a.enemy ? bands[band(p, a)] : i ? "Auto" : "You";
-        card.querySelector(".stats").textContent = a.hp + " HP \xB7 " + a.res + " RES" + (a.ward ? " \xB7 +" + a.ward : "");
+        const intent = enemyIntent(s, i);
+        const warning = card.querySelector(".intent");
+        warning.hidden = !intent;
+        warning.textContent = intent?.label ?? "";
+        card.classList.toggle("danger", !!intent && intent.threat !== "Normal");
+        card.querySelector(".hint").textContent = intent?.time ?? (!a.hp ? "Down" : atb ? a.cast ? a.cast.move.name + " " + (a.cast.left / 20).toFixed(1) + "s" : a.guard ? "Guard" : a.wait ? readiness(a) + "%" : "Ready" : a.enemy ? bands[band(p, a)] : i ? "Auto" : "You");
+        card.querySelector(".stats").textContent = intent ? intent.threat + " \xB7 " + intent.response : a.hp + " HP \xB7 " + a.res + " RES" + (a.ward ? " \xB7 +" + a.ward : "");
       });
       get(".banner").textContent = s.result || (event ? us[event.i].name + " \xB7 " + event.name + (event.attack ? " \u2192 " + us[event.j].name + "  " + (event.feedback + " " + (event.damage ? "\u2212" + event.damage : event.feedback ? "" : "Miss")) : event.feedback ? " \u2192 " + us[event.j].name + " \xB7 " + event.feedback : "") : !p.hp ? p.name + " down \xB7 Allies fighting" : p.name + " \u203A " + t2.name + (atb ? "" : " \xB7 " + bands[d]));
       dialog.querySelectorAll(".rail small").forEach((el, i) => el.classList.toggle("lit", i === d));
