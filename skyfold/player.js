@@ -306,7 +306,7 @@ window.PLAYER = (() => {
         break;
       }
       case 'act': {   // an attack or skill: turn toward the target in the wind-up, lunge on the strike, settle in the recovery
-        const A = P.act, S = A.sk; A.t += dt * (P.aspd || 1);   // attack speed from gear and stats
+        const A = P.act, S = A.sk; A.t += dt * (P.aspd || 1) * (S.spd || 1);   // attack speed from gear and stats; a charged release (spd) comes out faster
         if (A.face !== null && A.t < (S.turnT || S.wind + 0.06)) { const d = angTo(P.yaw, A.face); P.yaw += d * (1 - Math.exp(-dt * 24)); P.turnRate = d; }   // eased turn toward the target
         let sp = 0;
         if (S.lunge && A.t >= S.lunge[0] && A.t < S.lunge[1]) { const u = (A.t - S.lunge[0]) / (S.lunge[1] - S.lunge[0]); sp = S.lunge[2] * (1 - u * u) * (1 - u * 0.3); }
@@ -708,8 +708,10 @@ window.PLAYER = (() => {
     w.roll = st === 'dodge' ? 1 : ease(w.roll, 0, 18, dt);
     w.hurt = ease(w.hurt, st === 'hurt' ? 1 : 0, st === 'hurt' ? 30 : 8, dt);
     w.down = ease(w.down, st === 'down' ? 1 : 0, st === 'down' ? 14 : 5, dt);
+    w.chg = ease(w.chg || 0, st === 'ground' && P.chg > 0 ? 1 : 0, 16, dt);   // charging: hold the finisher's raised pose (combat.js sets P.chg 0..1)
     if (st === 'act' && P.act) samplePose(P.act.sk.keys, P.act.t, R.pose);
-    const K = R.pose, wa = w.act, nc = 1 - Math.max(wa, w.roll * 0.8);
+    else if (w.chg > 0.01 && P.chgKeys) { samplePose(P.chgKeys, P.chgT * (0.55 + 0.45 * Math.min(1, P.chg * 1.4)), R.pose); if (P.chg >= 1) R.pose.wr += Math.sin(performance.now() * 0.06) * 0.04; }
+    const K = R.pose, wa = Math.max(w.act, w.chg), nc = 1 - Math.max(wa, w.roll * 0.8);
     // squash and stretch spring (stretch while rising)
     const target = st === 'air' ? 1 + Math.max(-0.06, Math.min(0.1, P.vel.y * 0.014)) : 1;
     R.sqv += ((target - R.sq) * 260 - R.sqv * 16) * sdt; R.sq += R.sqv * sdt;

@@ -29,6 +29,11 @@ window.COMBAT = (() => {
   const COMBO = ['slash1', 'slash2', 'slash3'], BAR = ['gale', 'whirl', 'skyfall'];
   // basic attack pace (John: one attack per 2 s to start, faster with Swift, job and gear, never quicker than 0.6 s); hits land harder to match
   const ATK_BASE = 2, ATK_MIN = 0.6, MOB_ATK = 0.6, MOB_HP = 0.88, POTION_DROP = 1.3;   // John 2026-12-11 "difficulty a bit lower": monsters hit ~14 % softer, have 12 % less HP, drop potions 30 % more often
+  // Phase 1 feel (2026-12-12): hold Attack to charge a heavy version of the weapon's finisher; a dodge just before a hit is a Perfect dodge
+  // (monsters slow down, the next attack is a sure crit); rare Elite monsters (gold aura, tougher, better rewards)
+  const CHG = { min: 0.35, full: 0.85, walk: 0.4, mul: [0.85, 1.2] };   // seconds held after the swing ends; damage x the finisher's (partial ~1.4x, full ~2x a basic hit); the release restarts the attack recharge
+  const PERFECT = { win: 0.2, slow: 0.35, slowT: 0.9, counterT: 2.2, sp: 4, cd: 0.6 };   // dodge age when the hit lands; monster time scale; counter window
+  const ELITE = { chance: 0.07, hp: 2.4, atk: 1.3, poise: 2, exp: 3, big: 1.18 };
   const atkInterval = speed => Math.max(ATK_MIN, ATK_BASE / Math.max(0.1, speed));
   for (const k in SKILLS) SKILLS[k].id = k;
   SKILLS.slash1.type = SKILLS.slash2.type = SKILLS.slash3.type = 'slash'; SKILLS.gale.type = SKILLS.whirl.type = 'wind'; SKILLS.skyfall.type = 'impact';   // damage types: monsters resist or are weak to them (T.res)
@@ -42,7 +47,7 @@ window.COMBAT = (() => {
   const curve = (L, m, late) => Math.round((20 + 8 * L ** 1.5) * m * (L >= 10 ? 1 + late * (L - 9) : 1));
   const needB = L => curve(L, PACE.mult, PACE.late), needJ = J => curve(J, PACE.jobMult, PACE.jobLate);
   const killExp = T => Math.max(1, Math.round(T.exp * PACE.killExp)), killJexp = T => Math.max(1, Math.round(T.jexp * PACE.killJexp));
-  const S = { atkCd: 0, atkInt: ATK_BASE, lv: 1, exp: 0, jlv: 1, jexp: 0, hp: 100, sp: 30, maxHp: 100, maxSp: 30, atk: 10, def: 0, b: null, weak: 0, sit: false, cd: {}, auto: false, combo: 0, chainT: 0, buf: null, lock: null, calm: 99, deadT: -1, kills: 0, faints: 0, off: false };
+  const S = { atkCd: 0, atkInt: ATK_BASE, lv: 1, exp: 0, jlv: 1, jexp: 0, hp: 100, sp: 30, maxHp: 100, maxSp: 30, atk: 10, def: 0, b: null, weak: 0, sit: false, cd: {}, auto: false, combo: 0, chainT: 0, buf: null, lock: null, chg: 0, chgFull: false, slow: 0, counter: 0, ctrAct: null, pdCd: 0, calm: 99, deadT: -1, kills: 0, faints: 0, off: false };
   function derive(full) {
     // job gear: pieces the job can't use come off (older saves, job changes); a wrong weapon swaps for one it can use
     const L = LOOT.L; for (const sl in L.eq) { const g = L.eq[sl] === null || L.eq[sl] === undefined ? null : L.gear[L.eq[sl]]; if (!g || GEAR.canUse(LOOT.ITEMS[g.id])) continue;
@@ -173,7 +178,9 @@ window.COMBAT = (() => {
     const g = W.groundAt(x, z);
     Object.assign(m, { x, z, y: g.y, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, yaw: Math.random() * 6.28, st: 'idle', t: rnd(0.5, 2), hp: m.T.hp, maxHp: m.T.hp, alive: true, flash: 0, cd: 0,
       hitDone: false, aggro: false, hop: Math.random() * 6, wx: x, wz: z, squash: 1, sqv: 0, shown: 0, dmgT: 0, armor: false, air: false, bm: 1, var: '', fed: false, twin: false, pulsed: false, rcd: 0 });
-    m.root.visible = true; m.root.scale.setScalar(m.T.big || 1);
+    m.elite = !m.trial && !m.T.rank && m.id !== 0 && !S.noElite && (S.forceElite || Math.random() < ELITE.chance);
+    if (m.elite) { m.hp = m.maxHp = Math.round(m.T.hp * ELITE.hp); }
+    m.root.visible = true; m.root.scale.setScalar((m.T.big || 1) * (m.elite ? ELITE.big : 1));
     if (m.T.reset) m.T.reset(m);
   }
   function init(sc, isLite) {
@@ -355,12 +362,18 @@ window.COMBAT = (() => {
   }
   function hitPlayer(m, mul = 1, kb = 6) {
     if (P.dead || S.off) return;
-    if (P.inv) { emit('dodged', { m }); return; }   // a dodge roll avoids everything
+    if (P.inv) {   // a dodge roll avoids everything; one that started just before the hit is a Perfect dodge
+      if (P.state === 'dodge' && P.dodge && P.dodge.t <= PERFECT.win && S.pdCd <= 0) {
+        S.slow = PERFECT.slowT; S.counter = PERFECT.counterT; S.pdCd = PERFECT.cd; S.sp = Math.min(S.maxSp, S.sp + PERFECT.sp); S.perfects = (S.perfects || 0) + 1;
+        emit('perfect', { m, x: P.pos.x, y: P.pos.y + 1, z: P.pos.z });
+      } else emit('dodged', { m });
+      return;
+    }
     if (!S.sureHit && Math.random() < (S.b || LOOT.bonus()).dodge) { emit('mobMiss', { m }); return; }   // Swift and gear: monsters sometimes miss
-    const dmg = Math.max(1, Math.round(m.T.atk * MOB_ATK * mul * rnd(0.9, 1.1) * 50 / (50 + S.def) * JOBS.hurtMul(m)));   // Iron Stance, taunted monsters
-    S.hp = Math.max(0, S.hp - dmg); S.calm = 0; standUp();
+    const dmg = Math.max(1, Math.round(m.T.atk * (m.elite ? ELITE.atk : 1) * MOB_ATK * mul * rnd(0.9, 1.1) * 50 / (50 + S.def) * JOBS.hurtMul(m)));   // Iron Stance, taunted monsters
+    S.hp = Math.max(0, S.hp - dmg); S.calm = 0; standUp(); S.chg = 0; S.chgFull = false;
     const dx = P.pos.x - m.x, dz = P.pos.z - m.z, l = Math.hypot(dx, dz) || 1;
-    emit('hurt', { m, dmg, x: P.pos.x, y: P.pos.y + 1, z: P.pos.z });
+    emit('hurt', { m, dmg, x: P.pos.x, y: P.pos.y + 1, z: P.pos.z, fx: m.x, fz: m.z });
     if (S.hp <= 0) faint(); else if (!JOBS.noFlinch()) PL.hurt(dx / l, dz / l, kb);
   }
   const WEAK_T = 3, REGEN = { sit: 0.02, stand: 0.01 };   // share of max HP/SP per minute
@@ -389,7 +402,7 @@ window.COMBAT = (() => {
       const CO = JOBS.combo(), chain = S.chainT > 0;   // the combo follows the weapon type; the next hit chains if it comes soon after the attack is ready
       S.combo = chain ? (S.combo + 1) % CO.length : 0;
       const sk = SKILLS[CO[S.combo]];
-      PL.startAct(sk, sk.ranged ? JOBS.aimYaw(ix, iz) : aimYaw(ix, iz)); S.atkCd = S.atkInt; S.chainT = S.atkInt + 0.9; emit('swing', { sk }); return true;
+      PL.startAct(sk, sk.ranged ? JOBS.aimYaw(ix, iz) : aimYaw(ix, iz)); S.atkCd = S.atkInt; S.chainT = S.atkInt + 0.9; takeCounter(); emit('swing', { sk }); return true;
     }
     const id = JOBS.bar()[b.i]; if (!id) return true;
     const sk = SKILLS[id], need = JOBS.canUse(sk);
@@ -398,7 +411,21 @@ window.COMBAT = (() => {
     if ((S.cd[sk.id] || 0) > 0) { emit('deny', { why: `${sk.name} is recharging` }); return true; }
     if (S.sp < sk.sp) { emit('deny', { why: 'Not enough SP' }); return true; }
     S.sp -= sk.sp; S.cd[sk.id] = sk.cd; S.combo = 0; S.chainT = 0;
-    PL.startAct(sk, sk.ranged ? JOBS.aimYaw(ix, iz) : aimYaw(ix, iz)); emit('cast', { sk }); return true;
+    PL.startAct(sk, sk.ranged ? JOBS.aimYaw(ix, iz) : aimYaw(ix, iz)); takeCounter(); emit('cast', { sk }); return true;
+  }
+  // a Perfect dodge's counter: the next action's hits are sure crits
+  function takeCounter() { if (S.counter > 0) { S.ctrAct = P.act; S.counter = 0; emit('counter'); } }
+  // the charged attack: the weapon's finisher, harder, with a guard break (built once per finisher)
+  const CHGSK = new Map();
+  function chargedFor() {
+    const CO = JOBS.combo(), base = SKILLS[CO[CO.length - 1]]; let sk = CHGSK.get(base);
+    if (!sk) { sk = { ...base, id: base.id + '_chg', name: 'Charged ' + base.name, brk: true, spd: 1.5, kb: base.kb * 1.4 + 2, stop: base.stop + 0.05, shake: base.shake + 0.1, range: base.range * (base.ranged ? 1 : 1.12), arc: Math.min(360, base.arc + 20), fx: base.fx === 'slash' ? 'heavy' : base.fx }; CHGSK.set(base, sk); }
+    return sk;
+  }
+  function releaseCharge(ix, iz) {
+    const full = S.chg >= CHG.full, sk = chargedFor(); S.chgMul = CHG.mul[full ? 1 : 0]; S.chg = 0; S.chgFull = false;
+    PL.startAct(sk, sk.ranged ? JOBS.aimYaw(ix, iz) : aimYaw(ix, iz)); S.atkCd = S.atkInt; S.combo = 0; S.chainT = 0; takeCounter();
+    emit('charged', { sk, full }); emit('swing', { sk });
   }
   const lastHit = sk => sk.hits.reduce((a, h) => h === 'land' ? Math.max(a, 0.6) : Math.max(a, h), 0);
 
@@ -437,24 +464,26 @@ window.COMBAT = (() => {
     if (!S.sureHit && !sure(sk) && Math.random() >= hitChance(m, b)) {   // a miss: no damage, but it still wakes the monster
       if (!m.aggro) provoke(m); emit('miss', { m, sk, x: m.x, y: m.y + 0.6, z: m.z }); return;
     }
-    const crit = Math.random() < b.crit;
-    const magic = sk.type === 'magic', mul = b.dmgMul * (sk.sp || magic ? b.skillMul : 1) * (S.weak > 0 ? 0.75 : 1) * 50 / (50 + m.T.def * (magic ? 0.5 : 1)) * JOBS.takeMul(m);   // magic halves defense and skips flat armor; Hawk Mark   // stats, gear and the Weakened debuff; monster defense
+    const crit = (P.act && S.ctrAct === P.act) || Math.random() < b.crit;
+    const magic = sk.type === 'magic', mul = b.dmgMul * (sk.sp || magic ? b.skillMul : 1) * (S.weak > 0 ? 0.75 : 1) * 50 / (50 + m.T.def * (magic ? 0.5 : 1)) * JOBS.takeMul(m) * (sk.brk ? S.chgMul || 1 : 1);   // magic halves defense and skips flat armor; Hawk Mark   // stats, gear and the Weakened debuff; monster defense
     const f = ((m.T.res && m.T.res[sk.type]) || 1) * (m.T.takeMul ? m.T.takeMul(m, nx, nz) : 1), mod = f >= 1.25 ? 'weak' : f <= 0.7 ? 'resist' : '';   // damage type resistance / weak spots
     const dmg = Math.max(1, Math.round(S.atk * sk.dmg * mul * f * rnd(0.9, 1.1) * (crit ? b.critDmg : 1)) - (magic ? 0 : m.T.flat || 0));   // flat armor comes off last
     m.hp -= dmg; m.flash = 1; m.dmgT = 4; m.squash = 0.7; m.sqv = 0;
     const kb = sk.kb * (m.armor ? 0.25 : 1); m.kx = nx * kb; m.kz = nz * kb;
     if (!m.aggro) provoke(m);
-    m.poise += dmg + sk.kb * 3;   // light hits chip; a heavy hit or a run of hits staggers (wind-ups have armor)
-    if (!m.armor && m.hp > 0 && m.poise >= m.T.poise) { m.st = 'stagger'; m.t = 0.35; m.poise = 0; }
+    m.poise += (dmg + sk.kb * 3) * (sk.brk ? 2 : 1);   // light hits chip; a heavy hit or a run of hits staggers (wind-ups have armor)
+    const brk = sk.brk && m.st === 'wind' && !m.T.rank && m.T.id !== 'cragback' && m.hp > 0;   // a charged hit into a wind-up breaks it (bosses and Cragback shrug it off)
+    if (brk) { m.st = 'stagger'; m.t = 0.7; m.poise = 0; m.armor = false; emit('break', { m, x: m.x, y: m.y + 1.4, z: m.z }); }
+    else if (!m.armor && m.hp > 0 && m.poise >= m.T.poise * (m.elite ? ELITE.poise : 1)) { m.st = 'stagger'; m.t = sk.brk ? 0.55 : 0.35; m.poise = 0; }
     if (m.hp > 0) JOBS.onHit(m, sk);   // stun and other on-hit effects
     const kill = m.hp <= 0;
     emit('hit', { m, sk, dmg, crit, mod, kill, x: m.x, y: m.y + 0.6, z: m.z });
     if (kill) {
       m.alive = false; m.t = m.T.respawn; m.hp = 0; S.kills++;
       if (S.lock === m) { S.lock = null; const nx2 = pickLock(10, true); if (nx2) S.lock = nx2; else emit('unlock'); }
-      const ke = killExp(m.T), kj = killJexp(m.T);
+      const ke = killExp(m.T) * (m.elite ? ELITE.exp : 1), kj = killJexp(m.T) * (m.elite ? ELITE.exp : 1);
       emit('kill', { m, exp: ke, jexp: kj, x: m.x, y: m.y + 0.5, z: m.z });
-      dropLoot(m); gain(ke, kj);
+      dropLoot(m); if (m.elite) dropLoot(m); gain(ke, kj);
     }
   }
   // loot on a kill: Glints always, items by chance (Luck raises it); they pop out and fly to you
@@ -536,6 +565,15 @@ window.COMBAT = (() => {
     else if (inp.skill) S.buf = { kind: 'skill', i: inp.skill - 1, t: 0.35 };
     else if (inp.drop && P.state !== 'climb') S.buf = { kind: 'dodge', t: 0.25 };
     if (S.buf) { if (tryAction(S.buf, ix, iz)) S.buf = null; else if ((S.buf.t -= dt) <= 0) S.buf = null; }
+    // charge: hold Attack once the swing is done (or while it recharges); release to strike. Moving slows; a jump, dodge or hit drops it
+    const held = inp.atkHeld && !(window.TOWN && TOWN.safe()) && !P.dead;
+    if (held && P.state === 'ground' && !S.buf) {
+      S.chg += dt; if (S.chg >= CHG.full && !S.chgFull) { S.chgFull = true; emit('chargeFull'); }
+      if (S.chg > 0.12) { inp.ax *= CHG.walk; inp.ay *= CHG.walk; inp.sprint = false; }
+    } else if (!held && S.chg > 0) { if (S.chg >= CHG.min && P.state === 'ground') releaseCharge(ix, iz); else { S.chg = 0; S.chgFull = false; } }
+    else if (P.state !== 'ground' && P.state !== 'act') { S.chg = 0; S.chgFull = false; }
+    P.chg = S.chg > 0.12 ? Math.min(1, (S.chg - 0.12) / (CHG.full - 0.12)) : 0;
+    if (P.chg > 0) { const CO = JOBS.combo(), f = SKILLS[CO[CO.length - 1]]; P.chgKeys = f.keys; P.chgT = Math.max(0, (typeof f.hits[0] === 'number' ? f.hits[0] : 0.2) - 0.05); }
     P.faceYaw = S.lock && (P.state === 'ground') ? Math.atan2(S.lock.x - P.pos.x, S.lock.z - P.pos.z) : null;
   }
   // after the player moves: hits, monsters, regen, death
@@ -544,8 +582,10 @@ window.COMBAT = (() => {
     S.chainT = Math.max(0, S.chainT - dt); S.atkCd = Math.max(0, S.atkCd - dt);
     for (const k in S.cd) S.cd[k] = Math.max(0, S.cd[k] - dt);
     JOBS.tick(dt);   // projectiles, areas, buffs, monster status, the trial
-    for (const m of mobs) mobStep(m, dt * (m.ts || 1));   // stunned and slowed monsters run slower
-    MONSTERS.tick(dt);
+    S.slow = Math.max(0, S.slow - dt); S.counter = Math.max(0, S.counter - dt); S.pdCd = Math.max(0, S.pdCd - dt);
+    const sk2 = S.slow > 0 ? PERFECT.slow : 1;   // after a Perfect dodge the monsters (and their shots) slow down; you don't
+    for (const m of mobs) mobStep(m, dt * (m.ts || 1) * sk2);   // stunned and slowed monsters run slower
+    MONSTERS.tick(dt * sk2);
     S.calm += dt; S.weak = Math.max(0, S.weak - dt); LOOT.L.potCd = Math.max(0, LOOT.L.potCd - dt);
     if (!P.dead) {   // slow passive regen that grows with stats and gear; sitting multiplies it; Weakened halves it
       // John: slow on purpose. Base rate per minute: sitting 2 % of max HP and SP, standing (out of combat) 1 %. Gear, card and stat regen add on top (per second).
@@ -577,7 +617,19 @@ window.COMBAT = (() => {
 
   // ---------- render: monster animation (squash, hop, ears, flash, telegraph) ----------
   const tmpC = new THREE.Color(), RED = new THREE.Color(0xff5a4f), WHITE = new THREE.Color(0xffffff);
+  let auraGeo = null, auraMat = null;
+  function aura(m, t) {   // Elite: a turning gold ring at the feet and a soft glow column
+    if (!m.aura) {
+      if (!m.elite) return;
+      auraGeo = auraGeo || new THREE.RingGeometry(0.78, 1, 40, 1); auraMat = auraMat || new THREE.MeshBasicMaterial({ color: 0xffc94d, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      m.aura = new THREE.Mesh(auraGeo, auraMat); m.aura.rotation.x = -Math.PI / 2; m.aura.renderOrder = 2; scene.add(m.aura);
+    }
+    const on = m.elite && m.alive && m.root.visible; m.aura.visible = on; if (!on) return;
+    const r = (m.T.r || 0.6) * 1.9 * (1 + Math.sin(t * 4 + m.id) * 0.06);
+    m.aura.position.set(m.root.position.x, m.root.position.y + 0.05, m.root.position.z); m.aura.scale.set(r, r, 1); m.aura.rotation.z = t * 1.5;
+  }
   function animate(dt, t, alpha = 1) {
+    for (const m of mobs) aura(m, t);
     for (const m of mobs) {
       if (!m.alive) {
         if (m.T.anim) MONSTERS.hide(m);
@@ -610,5 +662,5 @@ window.COMBAT = (() => {
     }
   }
 
-  return { isBasic, ATK_BASE, ATK_MIN, atkInterval, hitPlayer, SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, PACE, killExp, killJexp, zoneLevel, levelled, ZONE, GROW, hitChance, EVA, faceTo, moveMob, steer, wantsFight, provoke, aggroOf, WEAK_T, REGEN, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
+  return { CHG, PERFECT, ELITE, chargedFor, isBasic, ATK_BASE, ATK_MIN, atkInterval, hitPlayer, SKILLS, COMBO, BAR, MOB, MOBS, spawnMob, PACE, killExp, killJexp, zoneLevel, levelled, ZONE, GROW, hitChance, EVA, faceTo, moveMob, steer, wantsFight, provoke, aggroOf, WEAK_T, REGEN, usePotion, trySit, standUp, dropLoot, S, mobs, events, init, pre, step, animate, onLand, gain, progress, restore, needB, needJ, derive, pickLock, faint, damageMob, emit };
 })();

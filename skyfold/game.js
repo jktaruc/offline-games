@@ -293,11 +293,19 @@
         FX.wave(P.pos.x, P.pos.y, P.pos.z, 3, 0xffe38a, 0.8); break;
       case 'jobUp': setTimeout(() => HUD.popup(`Job level ${e.jlv}`, e.skills.length ? `New skill: ${e.skills.join(', ')}` : 'A little stronger'), performance.now() - popAt < 100 ? 1900 : 0); AU.play('jobUp'); saveOpts(); break;
       case 'hurt': case 'fallHurt':
-        HUD.num(e.x, e.y + 0.6, e.z, `-${e.dmg}`, 'ouch'); HUD.hurt(e.type === 'fallHurt' ? 0.7 : 1); AU.play('hurt'); CAM.kick(e.type === 'hurt' ? 0.16 : 0.1, 1.5);
+        HUD.num(e.x, e.y + 0.6, e.z, `-${e.dmg}`, 'ouch'); HUD.hurt(e.type === 'fallHurt' ? 0.7 : 1); if (e.fx !== undefined) HUD.hurtDir(e.fx - P.pos.x, e.fz - P.pos.z, CAM.yaw); AU.play('hurt'); CAM.kick(e.type === 'hurt' ? 0.16 : 0.1, 1.5);
         if (e.type === 'hurt') { hitStop = Math.max(hitStop, 0.07); FX.burst(e.x, e.y, e.z, 12, { sp: 5, size: 0.14, life: 0.3, col: X.red }); }
         break;
       case 'miss': HUD.num(e.x, e.y + 0.9, e.z, 'Miss', 'missd'); AU.play('miss'); FX.burst(e.x, e.y + 0.2, e.z, 10, { add: false, sp: 2, size: 0.2, life: 0.5, up: 1, grav: 1, col: new THREE.Color(0xb8b4c4) }); break;
       case 'mobMiss': HUD.num(P.pos.x, P.pos.y + 1.8, P.pos.z, 'Miss', 'miss'); AU.play('miss'); break;
+      // Phase 1 feel: Perfect dodge, counter, charged attacks, guard breaks
+      case 'perfect': HUD.num(P.pos.x, P.pos.y + 2, P.pos.z, 'Perfect!', 'perfect'); AU.play('perfect'); CAM.pulse(5); CAM.kick(0.06, 2);
+        FX.wave(P.pos.x, P.pos.y, P.pos.z, 3.2, 0x8fe3ff, 0.45); FX.burst(e.x, e.y, e.z, 26, { sp: 5, size: 0.16, life: 0.6, up: 1, col: new THREE.Color(0x8fe3ff) });
+        document.body.classList.remove('slowmo'); void document.body.offsetWidth; document.body.classList.add('slowmo'); clearTimeout(cev.sm); cev.sm = setTimeout(() => document.body.classList.remove('slowmo'), CB.PERFECT.slowT * 1000); break;
+      case 'counter': AU.play('counter'); FX.burst(P.pos.x, P.pos.y + 1, P.pos.z, 14, { sp: 3, size: 0.14, life: 0.35, col: new THREE.Color(0x8fe3ff) }); break;
+      case 'chargeFull': AU.play('chargeFull'); FX.wave(P.pos.x, P.pos.y, P.pos.z, 1.4, 0xffe9a8, 0.25); FX.flash(P.pos.x, P.pos.y + 1.4, P.pos.z, 1.6, X.gold); break;
+      case 'charged': AU.play('charged', { full: e.full }); CAM.pulse(e.full ? 4 : 2); break;
+      case 'break': HUD.num(e.x, e.y + 0.8, e.z, 'Break!', 'crit'); AU.play('break'); FX.wave(e.x, e.y - 1.3, e.z, 2, 0xffe9a8, 0.3); hitStop = Math.max(hitStop, 0.12); break;
       case 'dodged': HUD.num(P.pos.x, P.pos.y + 1.8, P.pos.z, 'Miss', 'miss'); AU.play('miss'); break;
       case 'faint': HUD.say('You fainted...'); AU.play('faint'); break;
       case 'wake': { const l = e.lost || { exp: 0, glints: 0 }; HUD.popup('Back on your feet', `Lost ${l.exp} EXP and ${l.glints} Glints · Weakened for a moment`); AU.play('wake'); saveOpts(); break; }
@@ -328,6 +336,7 @@
     }
   }
 
+  let fxT = 0; const X0 = FX.COL;
   function step(dt = STEP) {
     const inp = IN.read(); IN.consume();
     const inv = opts.invertY ? -1 : 1;
@@ -341,6 +350,12 @@
     for (const e of CB.events) { cev(e); QUESTS.ev(e); }
     CB.events.length = 0;
     QUESTS.tick(dt);
+    fxT += dt;
+    if (fxT > 0.07) {   // charging motes rise around the player; Elite monsters shed gold sparks
+      fxT = 0;
+      if (P.chg > 0) FX.burst(P.pos.x, P.pos.y + 0.2, P.pos.z, P.chg >= 1 ? 4 : 2, { sp: 1.4, size: 0.13 + P.chg * 0.08, life: 0.5, up: 2.5, col: P.chg >= 1 ? X0.gold : X0.white });
+      for (const m of CB.mobs) if (m.elite && m.alive && Math.random() < 0.5 && Math.hypot(m.x - P.pos.x, m.z - P.pos.z) < 40) FX.burst(m.x + (Math.random() - 0.5) * m.T.r * 2, m.y + 0.2, m.z + (Math.random() - 0.5) * m.T.r * 2, 1, { sp: 0.4, size: 0.12, life: 0.9, up: 1.8, col: X0.gold });
+    }
     // pickups fly to you; Glints go to the purse, items to the bag
     let got = false;
     for (const p of LOOT.stepPicks(dt, P.pos.x, P.pos.y, P.pos.z, !P.dead)) {
@@ -518,6 +533,14 @@
   $('#o-mus').oninput = e => { opts.music = +e.target.value; MUSIC.setVol(opts.music); saveOpts(opts); };
   $('#o-sfx').oninput = e => { opts.sfx = +e.target.value; AU.setSfxVol(opts.sfx); saveOpts(opts); };
   $('#o-sfx').onchange = () => AU.play('hit');
+  if (AU.add) {   // Phase 1 feel sounds (synth, same helpers as the rest)
+    const { tone, nz, chime } = AU.fx;
+    AU.add('perfect', () => { tone({ type: 'sine', f: 1400, f2: 500, dur: 0.5, gain: 0.07 }); chime([1568, 2093], { gap: 0.05, dur: 0.3, gain: 0.04 }); nz({ type: 'highpass', f: 4000, f2: 1200, q: 0.7, gain: 0.05, dur: 0.4 }); });
+    AU.add('counter', () => { chime([1175, 1760], { gap: 0.03, dur: 0.16, gain: 0.035 }); });
+    AU.add('chargeFull', () => { chime([1047, 1568], { gap: 0.04, dur: 0.22, gain: 0.05 }); });
+    AU.add('charged', e => { nz({ f: 1400, f2: 300, q: 1.2, gain: 0.16 * (e.full ? 1.3 : 1), dur: 0.22 }); tone({ type: 'sawtooth', f: 160, f2: 60, dur: 0.22, gain: 0.07, lp: 900 }); });
+    AU.add('break', () => { tone({ type: 'square', f: 300, f2: 90, dur: 0.18, gain: 0.06, lp: 1600 }); nz({ type: 'bandpass', f: 2400, q: 3, gain: 0.12, dur: 0.12 }); chime([880], { dur: 0.25, gain: 0.04 }); });
+  }
   setMute(opts.mute); syncOpts(); CAM.want = CAM.dist = opts.camDist;
 
   // ---------- loop ----------

@@ -122,7 +122,8 @@ window.HUD = (() => {
     const tl = $('#tlock'); if (tl) tl.classList.toggle('on', !!L);
     const ta = $('#tauto'); if (ta) ta.classList.toggle('on', S.auto); ret.classList.toggle('auto', S.auto && !!L);
     C.mobs.forEach((m, i) => {
-      let e = K.mb[i]; if (!e) { e = K.mb[i] = document.createElement('div'); e.innerHTML = `${m.T.name} <span>Lv ${m.T.lv}</span><u><i></i></u>`; mobbars.appendChild(e); e._i = e.querySelector('i'); }
+      let e = K.mb[i]; if (!e) { e = K.mb[i] = document.createElement('div'); mobbars.appendChild(e); }
+      const nk = `${m.elite ? 'Elite ' : ''}${m.T.name}|${m.T.lv}`; if (e._k !== nk) { e._k = nk; e.innerHTML = `${m.elite ? '<em>Elite</em> ' : ''}${m.T.name} <span>Lv ${m.T.lv}</span><u><i></i></u>`; e._i = e.querySelector('i'); e.classList.toggle('elite', !!m.elite); }
       const show = m.alive && (m.dmgT > 0 || m === L || m.aggro) && Math.hypot(m.x - camera.position.x, m.z - camera.position.z) < 30;
       const p = show && proj(m.x, m.y + 1.45, m.z, camera);
       e.style.display = p ? '' : 'none';
@@ -137,6 +138,15 @@ window.HUD = (() => {
     }
     if (K.toastT > 0 && (K.toastT -= dt) <= 0) toast.classList.remove('on');
     K.hv *= Math.exp(-dt * 3); hurtv.style.opacity = Math.max(K.hv, f < 0.3 ? 0.25 + 0.15 * Math.sin(H.flashT * 5) : 0).toFixed(3);
+  }
+  // where a hit came from: a red arc on the screen edge, turned toward the attacker (dx, dz: attacker minus player; yaw: camera)
+  let hdN = 0;
+  function hurtDir(dx, dz, yaw) {
+    if (Math.hypot(dx, dz) < 0.3) return;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), fwd = dx * fx + dz * fz, right = -dx * fz + dz * fx, a = Math.atan2(right, fwd);
+    let box = document.getElementById('hurtdir'); if (!box) { box = document.createElement('div'); box.id = 'hurtdir'; document.body.appendChild(box); }
+    const el = document.createElement('i'); el.style.setProperty('--a', a.toFixed(3) + 'rad'); box.appendChild(el); hdN++;
+    setTimeout(() => { el.remove(); hdN--; }, 900); while (box.children.length > 4) box.firstChild.remove();
   }
   function hurt(k = 1) { K.hv = Math.min(1, K.hv + 0.6 * k); st.classList.remove('hit'); void st.offsetWidth; st.classList.add('hit'); }
   // ---------- bag screen: items, gear (with card slots) and stat points. The game pauses while it is open. ----------
@@ -204,5 +214,5 @@ window.HUD = (() => {
     if (ch) C.derive(false);
     B.changed(snd, ch); bagDraw(C);
   });
-  return { H, K, B, update, popup, CIRC, initCombat, combat, num, say, hurt, bag };
+  return { H, K, B, update, popup, CIRC, initCombat, combat, num, say, hurt, hurtDir, bag };
 })();

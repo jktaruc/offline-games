@@ -191,3 +191,14 @@ details.qdone[open] summary { margin-bottom: 4px; }
 #minimap { z-index: 9; }
 .opts .qrow { border: 0; } .opts .qrow select { color: var(--m-tx); background: #0a1d22; border: 1px solid var(--gold-lo); border-radius: 3px; font: 700 17px var(--round); }
 .qrow.lock { background: #0a1d2266; } .qrow.lock b { color: var(--m-mut); } .qrow.lock small { color: var(--m-mut); }
+/* Phase 1 feel: hit-direction arcs, Perfect-dodge slow motion, Elite bars, Perfect number */
+#hurtdir { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+#hurtdir i { position: absolute; left: 50%; top: 50%; width: 220px; height: 220px; margin: -110px 0 0 -110px; border-radius: 50%; border-top: 10px solid #ff4a3d;
+  filter: drop-shadow(0 0 6px #ff2a1a); transform: rotate(var(--a)) translateY(-24vmin); animation: hurtdir 0.9s ease-out forwards;
+  -webkit-mask: radial-gradient(circle at 50% 0, #000 30%, transparent 62%); mask: radial-gradient(circle at 50% 0, #000 30%, transparent 62%); }
+@keyframes hurtdir { 0% { opacity: 0; } 10% { opacity: 1; } 100% { opacity: 0; } }
+body.slowmo::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 3; box-shadow: inset 0 0 140px 40px #6fd3ffaa; background: radial-gradient(ellipse at center, transparent 55%, #2a6fa033 100%); animation: slowmo 0.9s ease-out forwards; }
+@keyframes slowmo { 0% { opacity: 1; } 70% { opacity: 0.8; } 100% { opacity: 0; } }
+#nums b.perfect { color: #9fe8ff; font-size: 26px; letter-spacing: 0.04em; text-shadow: 0 0 8px #3fb8ff, 0 2px 0 #12304a; }
+#mobbars div.elite { color: #ffe08a; } #mobbars div.elite em { font-style: normal; color: #ffc94d; text-transform: uppercase; font-size: 9px; letter-spacing: 0.08em; }
+#mobbars div.elite u { width: 84px; box-shadow: 0 0 0 1px #ffc94d; }
