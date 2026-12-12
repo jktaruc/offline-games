@@ -826,7 +826,8 @@ var Guild = (() => {
       result: "",
       target: units.findIndex((u) => u.enemy),
       queued: "",
-      cursor: 1
+      cursor: atb ? 0 : 1,
+      queue: []
     };
   }
   function band(a, b) {
@@ -853,7 +854,9 @@ var Guild = (() => {
   function select(s, i) {
     if (!s.units[i]?.enemy || !s.units[i].hp || s.result) return;
     s.target = i;
-    s.queued = "";
+    if (!s.atb) s.queued = "";
+    const instant = s.queue.find((q) => q.i === 0 && !q.charged);
+    if (instant) instant.target = i;
   }
   function targetOf(s, i) {
     const a = s.units[i];
@@ -865,7 +868,7 @@ var Guild = (() => {
   }
   function request(s, name) {
     const m = s.loadout.find((m2) => m2.name === name);
-    if (s.result || !m || !valid(s, s.units[0], s.units[s.target], m))
+    if (s.result || s.atb && s.queued || !m || !valid(s, s.units[0], s.units[s.target], m))
       return false;
     if (s.atb && (m.windup ?? duration(name))) {
       s.queued = "";
@@ -930,7 +933,7 @@ var Guild = (() => {
     const a = s.units[0];
     if (!s.atb || a.action === "Speed Up" || a.guard === held) return;
     if (held) {
-      if (!a.hp || s.result) return;
+      if (!a.hp || s.result || s.queued) return;
       if (a.cast && !cancelCharge(s)) return;
       s.queued = "";
       a.blockStart = s.ticks >= a.perfectAfter ? s.ticks : -100;
@@ -1010,6 +1013,50 @@ var Guild = (() => {
       (m) => m.effect !== "ward" || !s.units.some((u) => !u.enemy && u.hp && u.ward)
     ).sort((l, r) => r.power * r.hit - l.power * l.hit)[0];
   }
+  function pruneQueue(s) {
+    if (s.result) {
+      s.queue.length = 0;
+      s.queued = "";
+      for (const a of s.units) a.cast = null;
+      return;
+    }
+    if (!s.units[0].hp) s.queued = "";
+    for (const [i, a] of s.units.entries()) {
+      if (a.cast && !s.units[a.cast.target].hp) a.cast.target = targetOf(s, i);
+    }
+    s.queue = s.queue.filter((q) => {
+      const a = s.units[q.i];
+      if (!a.hp || q.charged && a.cast?.left !== 0) return false;
+      if (!s.units[q.target].hp) q.target = targetOf(s, q.i);
+      return true;
+    });
+  }
+  function executeReady(s) {
+    const us = s.units;
+    for (let k = 0; k < us.length; k++) {
+      const i = (s.cursor + k) % us.length, a = us[i];
+      if (!a.hp || a.wait || a.guard || a.cast?.left || s.queue.some((q) => q.i === i))
+        continue;
+      const target = a.cast?.target ?? targetOf(s, i);
+      const move2 = a.cast?.move ?? (i ? choose(s, a, target) : s.loadout.find((m) => m.name === s.queued));
+      if (!move2) continue;
+      if (!a.cast && (move2.windup ?? duration(move2.name)))
+        prepare(a, target, move2);
+      else s.queue.push({ i, move: move2, target, charged: !!a.cast });
+    }
+    if (s.lock) return;
+    while (s.queue.length) {
+      const { i, move: move2, target, charged } = s.queue.shift();
+      const a = us[i], b = us[target];
+      if (!i) s.queued = "";
+      if (!a.hp || !b.hp || a.enemy === b.enemy) continue;
+      if (charged ? a.cast?.left !== 0 : !valid(s, a, b, move2)) continue;
+      s.cursor = (i + 1) % us.length;
+      const event = hit(s, i, target, move2);
+      pruneQueue(s);
+      return event;
+    }
+  }
   function tick(s, direction = 0) {
     if (s.result) return;
     s.ticks++;
@@ -1046,7 +1093,7 @@ var Guild = (() => {
     if (s.atb) {
       for (let i = 1; i < us.length; i++) {
         const a = us[i];
-        if (!a.hp) continue;
+        if (!a.hp || s.queue.some((q) => q.i === i)) continue;
         const threat = us.some(
           (u) => u.hp && u.cast?.target === i && u.cast.left <= 6
         );
@@ -1055,25 +1102,16 @@ var Guild = (() => {
           a.cast.left -= 20;
           a.res -= 10;
         }
-        if (a.wait || a.cast || a.guard) continue;
-        const j = targetOf(s, i);
-        const best = choose(s, a, j);
-        if (best && (best.windup ?? duration(best.name))) prepare(a, j, best);
       }
+      return executeReady(s);
     }
     if (s.lock) return;
-    const cast = us[0].cast;
-    if (cast && !cast.left) return hit(s, 0, cast.target, cast.move);
     const m = s.loadout.find((m2) => m2.name === s.queued);
     s.queued = "";
     if (m && valid(s, us[0], us[s.target], m)) return hit(s, 0, s.target, m);
     for (let k = 0; k < us.length - 1; k++) {
       const i = 1 + (s.cursor - 1 + k) % (us.length - 1), a = us[i];
       if (!a.hp || a.wait) continue;
-      if (a.cast) {
-        if (!a.cast.left) return hit(s, i, a.cast.target, a.cast.move);
-        continue;
-      }
       const j = targetOf(s, i);
       const best = choose(s, a, j);
       if (best) {
@@ -1825,11 +1863,12 @@ var Guild = (() => {
         card.querySelector(".meter div").style.width = 100 * a.hp / a.max + "%";
         card.querySelector(".gauge div").style.width = readiness(a) + "%";
         const intent = enemyIntent(s, i);
+        const place = s.queue.findIndex((q) => q.i === i) + 1;
         const warning = card.querySelector(".intent");
         warning.hidden = !intent;
         warning.textContent = intent?.label ?? "";
         card.classList.toggle("danger", !!intent && intent.threat !== "Normal");
-        card.querySelector(".hint").textContent = intent?.time ?? (!a.hp ? "Down" : atb ? a.cast ? a.cast.move.name + " " + (a.cast.left / 20).toFixed(1) + "s" : a.guard ? "Guard" : a.wait ? readiness(a) + "%" : "Ready" : a.enemy ? bands[band(p, a)] : i ? "Auto" : "You");
+        card.querySelector(".hint").textContent = (place ? "Queued " + place : void 0) ?? intent?.time ?? (!a.hp ? "Down" : atb ? a.cast ? a.cast.move.name + " " + (a.cast.left / 20).toFixed(1) + "s" : a.guard ? "Guard" : a.wait ? readiness(a) + "%" : "Ready" : a.enemy ? bands[band(p, a)] : i ? "Auto" : "You");
         const status = a.hp && !s.result ? [
           a.silenceUntil > s.ticks ? "Silenced " + Math.ceil((a.silenceUntil - s.ticks) / 20) + "s" : "",
           a.protectedActions ? "Protected \xD7" + a.protectedActions : ""
@@ -1838,10 +1877,10 @@ var Guild = (() => {
       });
       get(".banner").textContent = s.result || (event ? us[event.i].name + " \xB7 " + event.name + (event.attack ? " \u2192 " + us[event.j].name + "  " + (event.feedback + " " + (event.damage ? "\u2212" + event.damage : event.feedback ? "" : "Miss")) : event.feedback ? " \u2192 " + us[event.j].name + " \xB7 " + event.feedback : "") : !p.hp ? p.name + " down \xB7 Allies fighting" : p.name + " \u203A " + t2.name + (atb ? "" : " \xB7 " + bands[d]));
       dialog.querySelectorAll(".rail small").forEach((el, i) => el.classList.toggle("lit", i === d));
-      get("#block").disabled = paused || !!s.result || !p.hp || p.cast?.left === 0;
+      get("#block").disabled = paused || !!s.result || !p.hp || !!s.queued || p.cast?.left === 0;
       get("#block").setAttribute("aria-pressed", String(p.guard));
       get("#boost").disabled = paused || !!s.result || !p.hp || p.guard || p.cancelRecovery || p.res < 10 || !p.wait && !p.cast?.left;
-      get(".activeBar span").textContent = p.name + "   \xB7   " + (p.hp ? p.guard ? "Blocking" : p.cast ? p.cast.move.name + " " + (p.cast.left / 20).toFixed(1) + "s" : p.wait ? "Charging " + readiness(p) + "%" : "Ready" : "Down") + "   \xB7   " + p.res + " Resolve";
+      get(".activeBar span").textContent = p.name + "   \xB7   " + (p.hp ? p.guard ? "Blocking" : s.queued || p.cast?.left === 0 ? "Queued" : p.cast ? p.cast.move.name + " " + (p.cast.left / 20).toFixed(1) + "s" : p.wait ? "Charging " + readiness(p) + "%" : "Ready" : "Down") + "   \xB7   " + p.res + " Resolve";
       get("#hall").disabled = running && !s.result;
       const refund = cancelRefund(s);
       const cancel = get("#cancelCast");
@@ -1852,7 +1891,7 @@ var Guild = (() => {
       dialog.querySelectorAll("[data-move]").forEach((b, i) => {
         const m = s.loadout[i];
         b.hidden = !atb && (d < m.min || d > m.max);
-        const unavailable = paused || !!s.result || !p.hp || !!p.cast || p.guard || !!p.wait || !!m.magic && p.silenceUntil > s.ticks || p.res < m.cost;
+        const unavailable = paused || !!s.result || !p.hp || atb && !!s.queued || !!p.cast || p.guard || !!p.wait || !!m.magic && p.silenceUntil > s.ticks || p.res < m.cost;
         b.disabled = !atb && unavailable;
         b.setAttribute("aria-disabled", String(unavailable));
       });
