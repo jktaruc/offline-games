@@ -654,6 +654,33 @@
   #duel.atb .intent, #duel.atb .foe.winding .hint { font-size: 12px; }
   #duel.atb .foe.winding .stats { font-size: 11px; }
 }
+
+.skillGuide {
+  box-sizing: border-box;
+  width: min(510px,94vw);
+  max-height: 92dvh;
+  padding: 0;
+  background: linear-gradient(145deg,#223036,#101719);
+  color: #eee7db;
+  border: 1px solid #ba995f;
+  border-radius: 10px;
+  font: 15px/1.42 Arial,sans-serif;
+}
+.skillGuide[open] { display: flex; flex-direction: column; }
+.skillGuide::backdrop { background: #04080bd1; }
+.skillGuide section { overflow: auto; padding: 16px 20px 4px; }
+.skillGuide h2 { font: bold 26px Georgia; margin: 4px 0 10px; }
+.skillGuide :is(small,b,summary) { color: #ffda8b; }
+.skillGuide small { text-transform: uppercase; letter-spacing: .1em; }
+.skillGuide p { margin: 10px 0; }
+.skillGuide summary { cursor:pointer; padding: 10px 0; }
+.skillGuide form,.skillGuide .figures { display:flex; gap:8px; }
+.skillGuide .figures span { flex:1; padding:6px 2px; text-align:center; background:#0c1519; font-size:14px; color:#9ee5df; }
+.skillGuide form { padding:10px 18px; border-top:1px solid #615039; }
+.skillGuide button { flex:1; color:inherit; font:inherit; background:#263237; border:1px solid #927649; border-radius:5px; min-height:44px; cursor:pointer; }
+.skillGuide button[value=accept] { background:#774925; }
+#duel.atb .moves button { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+#duel.atb .moves button[aria-disabled=true] { opacity:.52; }
 </style><body><script>"use strict";
 var Guild = (() => {
   var __defProp = Object.defineProperty;
@@ -679,43 +706,6 @@ var Guild = (() => {
   __export(arena_exports, {
     openTrial: () => openTrial
   });
-
-  // src/intent.ts
-  function enemyIntent(s, index) {
-    const a = s.units[index];
-    if (!s.atb || s.result || !a.enemy || !a.hp || !a.cast) return;
-    const { move: move2, left, target } = a.cast;
-    const victim = s.units[target];
-    if (!victim.hp) return;
-    const damage = Math.max(0, move2.power - victim.ward);
-    const threat = damage >= victim.hp ? "Lethal" : damage >= 20 ? "High" : "Normal";
-    return {
-      target,
-      time: left ? (Math.ceil(left / 2) / 10).toFixed(1) + "s" : "Queued",
-      label: (move2.magic ? "\u2726 " : "") + move2.name + " \u2192 " + (target === 0 ? "You" : victim.name),
-      threat,
-      response: a.protectedActions ? "Protected \xD7" + a.protectedActions : a.cast.delayed ? "Delay spent" : "Interruptible"
-    };
-  }
-
-  // src/looks.ts
-  var rows = {
-    Warrior: 0,
-    Guardian: 3,
-    Ranger: 6,
-    Rogue: 9,
-    Mage: 12,
-    Cleric: 15,
-    Spearman: 18,
-    Alchemist: 21
-  };
-  function position(job2, alternate = false, offset = 0) {
-    const row = rows[job2] + (offset === 12 ? 1 : offset === 18 ? 2 : 0);
-    return (alternate ? 100 : 0) + "% " + 100 * row / 23 + "%";
-  }
-  function recruitLook(h, m) {
-    return m.job === h.job ? !h.alternate : parseInt(m.id, 10) % 2 === 1;
-  }
 
   // src/range.ts
   var bands = ["Close", "Short", "Medium", "Long"];
@@ -975,11 +965,11 @@ var Guild = (() => {
     let feedback = "";
     const support = m.effect === "mend" || m.effect === "ward";
     if (support) {
-      const ally = s.units.filter((u) => !u.enemy && u.hp).sort((l, r) => l.hp / l.max - r.hp / r.max)[0];
-      j = s.units.indexOf(ally);
-      if (!i && j) ally.protectedByHero = true;
-      if (m.effect === "mend") ally.hp = Math.min(ally.max, ally.hp + m.power);
-      else ally.ward = Math.max(ally.ward, m.power);
+      const ally2 = s.units.filter((u) => !u.enemy && u.hp).sort((l, r) => l.hp / l.max - r.hp / r.max)[0];
+      j = s.units.indexOf(ally2);
+      if (!i && j) ally2.protectedByHero = true;
+      if (m.effect === "mend") ally2.hp = Math.min(ally2.max, ally2.hp + m.power);
+      else ally2.ward = Math.max(ally2.ward, m.power);
       feedback = m.effect === "mend" ? "Healed" : "Warded";
     } else if (m.power) {
       s.seed = Math.imul(s.seed, 1664525) + 1013904223 >>> 0;
@@ -1091,6 +1081,130 @@ var Guild = (() => {
         return hit(s, i, j, best);
       }
     }
+  }
+
+  // src/skillGuide.ts
+  var advice = {
+    "Heavy slash": "Use this when a basic attack would leave the enemy standing.",
+    "Shield bash": "Start the bash before the enemy's countdown falls below your charge time.",
+    "Earth splitter": "Wait for a fresh target so the heavy hit doesn\u2019t go to waste.",
+    Execution: "Save this for an enemy with plenty of health. There\u2019s no bonus against wounded foes.",
+    Rally: "Recover after a hit while the enemy is still preparing its next attack.",
+    "Double cut": "Finish a wounded enemy quickly. Both cuts resolve as a single hit.",
+    "Shield crash": "Watch for the most dangerous cast before committing your shield.",
+    Fortify: "Patch up a small wound quickly to save Resolve for protection.",
+    "Warden strike": "Keep pressure on one enemy while saving Resolve for Bulwark.",
+    Bulwark: "Cast just before a hit. Shielding works even when everyone is healthy.",
+    Judgment: "Use the enemy\u2019s recovery window to prepare a heavy blow.",
+    "Last stand": "Start early. A fallen ally cannot receive the heal.",
+    "Twin shot": "Pick off a weak target before its next attack. Both arrows resolve together.",
+    "Pinning shot": "Buy an ally time to finish a heal or a heavy attack.",
+    "Piercing arrow": "Choose a healthy target. The arrow only hits one enemy.",
+    Snipe: "Start while the enemy is recovering. Switch to Twin shot for a short opening.",
+    Volley: "Concentrate the volley on one durable target. It does not spread across the pack.",
+    "Trail herbs": "Cover an injured ally while their own healing skill is unavailable.",
+    Backstab: "Exploit a narrow opening. Position does not change its damage.",
+    "Cut throat": "Wait for a dangerous cast and check the enemy\u2019s protection first.",
+    Nightfall: "Spend your reserves when a single large hit can end the fight.",
+    "Shadow step": "Put up a quick shield when there\u2019s little time before impact.",
+    Flurry: "Use this for a quick finish. All strikes resolve together.",
+    Siphon: "Use it for a small heal. It costs no enemy health.",
+    Fireball: "Use this against a healthy enemy when Meteor would take too long.",
+    "Frost lock": "Delay a dangerous cast so your party can act first.",
+    Lightning: "Strike during a brief opening while keeping some Resolve for defence.",
+    Meteor: "Start during enemy recovery. The long charge leaves you exposed.",
+    "Arcane veil": "Shield the party\u2019s most vulnerable member before charging another spell.",
+    Sunburst: "Use this for a strong single hit when you cannot afford Meteor.",
+    Heal: "Wait until the missing health justifies the cost, but leave enough time to cast.",
+    "Holy light": "Attack when nobody needs immediate healing.",
+    Blessing: "Soften the next hit before switching back to healing.",
+    Silence: "Watch for \u2726 Quake or \u2726 Spores. Physical attacks can still go through.",
+    "Dawn prayer": "Start before an injured ally is in immediate danger. Only one ally is healed.",
+    Smite: "Commit to this long cast when the party can safely wait for healing.",
+    Impale: "Use a strong thrust when a basic attack would take two turns.",
+    Hook: "Catch a charging enemy before it strikes. Hook does not move the target.",
+    Sweep: "Use this quick strike against one wounded enemy. It does not hit the whole pack.",
+    Brace: "Raise a shield before a hit, especially when healing would be wasted.",
+    Skyfall: "Choose a healthy target and begin well before the next dangerous attack.",
+    "Triple thrust": "Commit when the target can survive a lighter strike. The thrusts resolve together.",
+    "Acid flask": "Use this for quick direct damage. It does not weaken armour.",
+    "Flash powder": "Delay a nearly finished charge to make room for an emergency response.",
+    Elixir: "Use it to restore health between enemy attacks.",
+    "Smoke bomb": "Shield an ally against incoming damage. It does not change accuracy.",
+    Wildfire: "Use for an immediate burst when the charge finishes. It leaves no lingering burn.",
+    "Volatile brew": "Use against a durable target when you can afford a long charge.",
+    Attack: "Finish a weakened enemy or save Resolve for a costly technique.",
+    Focus: "Use during a safe opening. You still have to recover before attacking."
+  };
+  var ally = "When the cast finishes, the living party member with the lowest health percentage is chosen. This can be you.";
+  function describe(m) {
+    const seconds = (m.windup ?? duration(m.name)) / 20;
+    const effect = m.effect;
+    const focus = m.name === "Focus";
+    const kind = focus ? "Focus" : effect === "mend" ? "Healing" : effect === "ward" ? "Shield" : effect === "stagger" ? "Stagger" : effect === "disrupt" ? "Disruption" : effect === "silence" ? "Silence" : seconds >= 2 ? "Heavy damage" : seconds <= 0.8 ? "Quick damage" : "Damage";
+    const extra = effect === "stagger" ? " Cancel the target\u2019s current charge." : effect === "disrupt" ? ` Delay its charge once by ${control.delay / 20}s, or ${control.bossDelay / 20}s against the King.` : effect === "silence" ? ` Stop a \u2726 spell and prevent magic for ${control.silence / 20}s.` : "";
+    const text = focus ? "Recover up to 30 Resolve instead of attacking." : effect === "mend" ? `Restore up to ${m.power} HP. ${ally}` : effect === "ward" ? `Absorb up to ${m.power} damage. Only the stronger shield remains. ${ally}` : `Deal ${m.power} damage to one selected enemy.` + extra + (extra ? " Control requires damage and fails against protected targets." : "");
+    return { kind, text, seconds, tip: advice[m.name] };
+  }
+  var glossary = `<details><summary>Combat glossary</summary>
+<p><b>Resolve (RES)</b> \xB7 Starts at 30, grows by 4 per second and caps at 100. Charged moves cost Resolve up front.</p>
+<p><b>Charge</b> \xB7 Preparation time. A ready attack may queue behind another. Cancel before completion to recover half the cost rounded down, then recover for 0.75s.</p>
+<p><b>Stagger</b> stops a charge. <b>Disruption</b> delays it once. <b>Silence</b> stops \u2726 magic for five seconds.</p>
+<p><b>Protected</b> \xB7 After interruption, enemies resist control for one action, or two for the King. Damage still applies.</p>
+<p><b>Block</b> \xB7 Hold to cancel a charge and reduce damage by 60%. Recovery slows by half. Block just before impact to negate a hit.</p>
+<p><b>Speed Up</b> \xB7 Spend 10 RES to cut up to one second from charging or normal recovery.</p></details>`;
+  function showGuide(job2, m, label, done) {
+    const d = describe(m);
+    const card = document.createElement("dialog");
+    card.className = "skillGuide";
+    card.setAttribute("aria-label", m.name);
+    card.innerHTML = `<section><small>${job2} \xB7 ${d.kind}</small><h2>${m.name}</h2>
+ <div class="figures"><span>${d.seconds ? d.seconds + "s charge" : "Instant"}</span><span>${m.cost} RES</span><span>${m.effect === "mend" || m.effect === "ward" || m.name === "Focus" ? "Guaranteed" : m.hit + "% accuracy"}</span></div>
+ <p>${d.text}</p><p><b>Timing</b> \xB7 ${d.tip}</p>${glossary}</section>
+ <form method="dialog"><button value="close" autofocus>${label ? "Back" : "Close"}</button>${label ? `<button value="accept">${label}</button>` : ""}</form>`;
+    document.body.append(card);
+    card.onclose = () => {
+      card.remove();
+      done(card.returnValue === "accept");
+    };
+    card.showModal();
+  }
+
+  // src/intent.ts
+  function enemyIntent(s, index) {
+    const a = s.units[index];
+    if (!s.atb || s.result || !a.enemy || !a.hp || !a.cast) return;
+    const { move: move2, left, target } = a.cast;
+    const victim = s.units[target];
+    if (!victim.hp) return;
+    const damage = Math.max(0, move2.power - victim.ward);
+    const threat = damage >= victim.hp ? "Lethal" : damage >= 20 ? "High" : "Normal";
+    return {
+      target,
+      time: left ? (Math.ceil(left / 2) / 10).toFixed(1) + "s" : "Queued",
+      label: (move2.magic ? "\u2726 " : "") + move2.name + " \u2192 " + (target === 0 ? "You" : victim.name),
+      threat,
+      response: a.protectedActions ? "Protected \xD7" + a.protectedActions : a.cast.delayed ? "Delay spent" : "Interruptible"
+    };
+  }
+
+  // src/looks.ts
+  var rows = {
+    Warrior: 0,
+    Guardian: 3,
+    Ranger: 6,
+    Rogue: 9,
+    Mage: 12,
+    Cleric: 15,
+    Spearman: 18,
+    Alchemist: 21
+  };
+  function position(job2, alternate = false, offset = 0) {
+    const row = rows[job2] + (offset === 12 ? 1 : offset === 18 ? 2 : 0);
+    return (alternate ? 100 : 0) + "% " + 100 * row / 23 + "%";
+  }
+  function recruitLook(h, m) {
+    return m.job === h.job ? !h.alternate : parseInt(m.id, 10) % 2 === 1;
   }
 
   // src/adventurer.ts
@@ -1464,7 +1578,7 @@ var Guild = (() => {
         } else {
           body = `<div class="hallTop">${button("classes", "", "Change class")}<h2>2 / 2 \xB7 Choose your starting skill</h2></div>
  <div class="hallTop">${preview(job2, alternate)}${button("look", "", "Change look")}<div><b>${job2} \xB7 ${stats}</b><p>${roles[job2]} \xB7 ${classAction[job2]}</p><label>Name <input maxlength="16" value="${escapeName(name)}"></label></div></div>
- <p>Pick one skill to register your adventurer. Learn the others later through training or books.</p>
+ <p>Tap a skill to review it before registering. Learn the others later through training or books.</p>
  <div class="cards">${choices(job2, seed).map((m) => button("first", m.name, m.name, details(m))).join("")}</div>`;
         }
       } else {
@@ -1487,7 +1601,7 @@ var Guild = (() => {
             "swap",
             c.pool.filter((m) => h.known.includes(m.name) && !h.slots.includes(m.name))
           )}</div>
- <p>Attack, Focus and ${classAction[h.job]} are always equipped. Stagger stops a charge. Disrupt delays it once. Silence stops \u2726 magic for 5s. Protected enemies resist all three until they finish the indicated number of actions. Healing and shields target the ally with the lowest health percentage.</p>
+ <p>Attack, Focus and ${classAction[h.job]} are always equipped. Tap a skill to review its effects and glossary. In combat, hold a skill to pause and inspect it.</p>
  <h2>Training \xB7 ${h.lessons} lessons</h2>
  ${!unknown.length ? "All class skills learned" : `<p>Each victory earns a lesson. Every second win adds a book. Choose one skill per lesson or book.</p>
  <div class="cards">${h.lessons ? list("train", lessons) : ""}</div>
@@ -1514,66 +1628,88 @@ var Guild = (() => {
         const b = e.target.closest("button");
         if (!b) return;
         const v = b.dataset.value;
-        switch (b.dataset.action) {
-          case "look":
-            alternate = !alternate;
-            break;
-          case "job":
-            alternate = false;
-            job2 = v;
-            pickingSkill = true;
-            break;
-          case "classes":
-            pickingSkill = false;
-            break;
-          case "first":
-            if (!name.trim()) {
-              input?.focus();
-              return;
-            }
-            r.current = r.heroes.push({ ...create(name, job2, seed, v), alternate }) - 1;
-            creating = false;
-            slot = 0;
-            save();
-            break;
-          case "party":
-            recruiting = !recruiting;
-            break;
-          case "toggle": {
-            const scroll = dialog.querySelector(".hall").scrollTop;
-            toggle(party(h), v);
-            save();
-            render();
-            dialog.querySelector(".hall").scrollTop = scroll;
+        const action = b.dataset.action;
+        const labels = {
+          first: "Register",
+          train: "Use 1 lesson",
+          book: "Use 1 book",
+          slot: "Select slot " + (+v + 1),
+          swap: "Replace " + h?.slots[slot]
+        };
+        if (labels[action]) {
+          if (action === "first" && !name.trim()) {
+            input?.focus();
             return;
           }
-          case "new":
-            pickingSkill = false;
-            recruiting = false;
-            creating = true;
-            seed = crypto.getRandomValues(new Uint32Array(1))[0];
-            break;
-          case "back":
-            creating = false;
-            break;
-          case "train":
-          case "book":
-            learn(h, v, b.dataset.action === "book");
-            save();
-            break;
-          case "slot":
-            slot = +v;
-            break;
-          case "swap":
-            equip(h, v, slot);
-            save();
-            break;
-          case "exit":
-            return dialog.close();
-          case "fight":
-            return fight();
+          const move2 = c.pool.find(
+            (m) => m.name === (action === "slot" ? h.slots[+v] : v)
+          );
+          showGuide(creating ? job2 : h.job, move2, labels[action], (accepted) => {
+            if (accepted) commit();
+          });
+        } else commit();
+        function commit() {
+          switch (action) {
+            case "look":
+              alternate = !alternate;
+              break;
+            case "job":
+              alternate = false;
+              job2 = v;
+              pickingSkill = true;
+              break;
+            case "classes":
+              pickingSkill = false;
+              break;
+            case "first":
+              if (!name.trim()) {
+                input?.focus();
+                return;
+              }
+              r.current = r.heroes.push({ ...create(name, job2, seed, v), alternate }) - 1;
+              creating = false;
+              slot = 0;
+              save();
+              break;
+            case "party":
+              recruiting = !recruiting;
+              break;
+            case "toggle": {
+              const scroll = dialog.querySelector(".hall").scrollTop;
+              toggle(party(h), v);
+              save();
+              render();
+              dialog.querySelector(".hall").scrollTop = scroll;
+              return;
+            }
+            case "new":
+              pickingSkill = false;
+              recruiting = false;
+              creating = true;
+              seed = crypto.getRandomValues(new Uint32Array(1))[0];
+              break;
+            case "back":
+              creating = false;
+              break;
+            case "train":
+            case "book":
+              learn(h, v, action === "book");
+              save();
+              break;
+            case "slot":
+              slot = +v;
+              break;
+            case "swap":
+              equip(h, v, slot);
+              save();
+              break;
+            case "exit":
+              return dialog.close();
+            case "fight":
+              return fight();
+          }
+          render();
         }
-        render();
       };
     }
     render();
@@ -1586,6 +1722,7 @@ var Guild = (() => {
     document.body.append(dialog);
     const get = (q) => dialog.querySelector(q);
     let mode = "2v3", atb = true, s = startTrial(), direction = 0, paused = false, running = false, fast = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let inspecting = false;
     let event;
     let roster = { version: 1, current: 0, heroes: [] };
     let earnings = 0;
@@ -1644,6 +1781,8 @@ var Guild = (() => {
  <div class="tip"></div><div class="moves">${s.loadout.map((m) => `<button data-move="${m.name}">${m.name}<small>${atb ? details(m) : m.power ? m.power + " dmg \xB7 " + m.hit + "% \xB7 " + m.cost + " RES" : details(m)}</small></button>`).join("")}</div></div>`;
       get("#block").hidden = s.units[0].action === "Speed Up";
       get("#boost").hidden = s.units[0].action === "Block";
+      if (atb)
+        dialog.querySelectorAll("[data-move]").forEach(attachGuide);
       get("#rules").onchange = (e) => {
         atb = e.target.value === "ATB";
         reset();
@@ -1709,11 +1848,13 @@ var Guild = (() => {
       cancel.hidden = paused || refund === null;
       if (refund !== null) cancel.textContent = "Cancel \xB7 +" + refund + " RES";
       get("#begin").hidden = running || paused;
-      get(".tip").textContent = s.result ? atb && s.result === "Victory" ? "Victory \xB7 +" + earnings + " gold after shares \xB7 +1 lesson" : "Restart or open Hall" : paused ? "Paused" : !running ? atb ? p.action === "Block" ? "Hold Block to reduce damage and cancel your charge" : "Speed Up saves up to 1s of charge or recovery" : "Tap a foe \xB7 Hold Advance or Retreat to start \xB7 You control Alden" : !p.hp ? p.name + " down" : atb && p.guard ? "Blocking \xB7 60% less damage \xB7 Slower recovery" : p.cancelRecovery ? "Cancelled \xB7 Recovering" : p.cast?.left === 0 ? "Queued for execution" : p.cast ? "Charging against " + us[p.cast.target].name + (p.action === "Block" ? " \xB7 Cancel or block \xB7 0.75s recovery" : " \xB7 Cancel costs 0.75s recovery") : s.queued ? s.queued + " queued" : p.wait ? "Recovering \xB7 " + (p.wait / 20).toFixed(1) + "s" : !atb && d === 3 ? us.some((u) => u.enemy && u.hp && u.x - p.x <= 10.1) ? "Path blocked \xB7 Target a closer foe" : "Out of reach \xB7 Hold Advance" : "Ready \xB7 Tap a technique";
+      get(".tip").textContent = s.result ? atb && s.result === "Victory" ? "Victory \xB7 +" + earnings + " gold after shares \xB7 +1 lesson" : "Restart or open Hall" : paused ? atb ? "Paused \xB7 Tap a skill to inspect" : "Paused" : !running ? atb ? p.action === "Block" ? "Hold Block to reduce damage and cancel your charge" : "Speed Up saves up to 1s of charge or recovery" : "Tap a foe \xB7 Hold Advance or Retreat to start \xB7 You control Alden" : !p.hp ? p.name + " down" : atb && p.guard ? "Blocking \xB7 60% less damage \xB7 Slower recovery" : p.cancelRecovery ? "Cancelled \xB7 Recovering" : p.cast?.left === 0 ? "Queued for execution" : p.cast ? "Charging against " + us[p.cast.target].name + (p.action === "Block" ? " \xB7 Cancel or block \xB7 0.75s recovery" : " \xB7 Cancel costs 0.75s recovery") : s.queued ? s.queued + " queued" : p.wait ? "Recovering \xB7 " + (p.wait / 20).toFixed(1) + "s" : !atb && d === 3 ? us.some((u) => u.enemy && u.hp && u.x - p.x <= 10.1) ? "Path blocked \xB7 Target a closer foe" : "Out of reach \xB7 Hold Advance" : atb ? "Tap to use \xB7 Hold to inspect" : "Ready \xB7 Tap a technique";
       dialog.querySelectorAll("[data-move]").forEach((b, i) => {
         const m = s.loadout[i];
         b.hidden = !atb && (d < m.min || d > m.max);
-        b.disabled = paused || !!s.result || !p.hp || !!p.cast || p.guard || !!p.wait || !!m.magic && p.silenceUntil > s.ticks || p.res < m.cost;
+        const unavailable = paused || !!s.result || !p.hp || !!p.cast || p.guard || !!p.wait || !!m.magic && p.silenceUntil > s.ticks || p.res < m.cost;
+        b.disabled = !atb && unavailable;
+        b.setAttribute("aria-disabled", String(unavailable));
       });
       dialog.querySelectorAll("[data-dir]").forEach((b) => b.disabled = paused || !!s.result || !p.hp);
     }
@@ -1759,7 +1900,7 @@ var Guild = (() => {
       ).onfinish = () => n.remove();
     }
     const timer = setInterval(() => {
-      if (!running || paused || document.hidden || s.result) return;
+      if (!running || inspecting || paused || document.hidden || s.result) return;
       const strike = tick(s, direction);
       if (!s.lock) event = void 0;
       if (strike) {
@@ -1783,6 +1924,51 @@ var Guild = (() => {
       block(s, false);
       direction = 0;
     };
+    function attachGuide(button, index) {
+      let timer2;
+      let inspected = false;
+      const clear = () => window.clearTimeout(timer2);
+      const inspect = () => {
+        if (inspecting || !button.isConnected) return;
+        inspecting = true;
+        showGuide(
+          roster.heroes[roster.current].job,
+          s.loadout[index],
+          void 0,
+          () => {
+            inspecting = false;
+          }
+        );
+      };
+      button.oncontextmenu = (e) => e.preventDefault();
+      button.onpointerdown = (e) => {
+        if (e.button !== 0 || !e.isPrimary || held !== void 0) return;
+        inspected = false;
+        button.setPointerCapture(e.pointerId);
+        timer2 = window.setTimeout(() => {
+          inspected = true;
+          inspect();
+        }, 400);
+      };
+      button.onpointerup = button.onpointercancel = button.onlostpointercapture = clear;
+      button.onclick = (e) => {
+        if (inspected && e.detail !== 0) {
+          e.stopPropagation();
+          return;
+        }
+        if (paused) {
+          e.stopPropagation();
+          inspect();
+        }
+      };
+      button.onkeydown = (e) => {
+        if (e.key === "?" || e.key === "F1") {
+          e.preventDefault();
+          inspect();
+        }
+      };
+      button.setAttribute("aria-description", "Hold or press F1 to inspect");
+    }
     dialog.onpointerdown = (e) => {
       const shield = e.target.closest("#block");
       if (shield && !shield.disabled && held === void 0) {
@@ -1821,6 +2007,7 @@ var Guild = (() => {
         b.textContent = fast ? "Minimal" : "Normal";
       }
       if (b.dataset.target) select(s, +b.dataset.target);
+      if (b.getAttribute("aria-disabled") === "true") return;
       if (b.dataset.move && request(s, b.dataset.move)) running = true;
       draw();
     };
