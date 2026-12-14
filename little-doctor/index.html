@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Little Doctor Clinic</title>
+  <link rel="stylesheet" href="style.css" />
+<link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Doctor" />
+  <meta name="theme-color" content="#3fb67a" />
+</head>
+<body>
+  <section id="title" class="screen">
+    <div class="title-card">
+      <h1>Little <span>Doctor</span></h1>
+      <p class="sub">Clinic</p>
+      <div id="title-art"></div>
+      <p class="blurb">Patients are waiting! Listen to hearts, take X-rays, put on casts and learn how your body works.</p>
+      <button id="play" class="big">Open the clinic!</button>
+    </div>
+  </section>
+
+  <section id="waiting" class="screen" hidden>
+    <header class="bar"><h2>🏥 Waiting room <small id="wr-count"></small></h2><button id="explore-btn" class="pill">🔬 Body Explorer</button><button id="book-btn" class="pill">📖 Body Book</button><button id="reset-btn" class="pill">🔄 Play again</button></header>
+    <div id="patients"></div>
+  </section>
+
+  <section id="room" class="screen" hidden>
+    <header class="bar"><button id="back" class="icon" aria-label="Back to the waiting room">←</button><div id="steps"></div></header>
+    <div id="stage">
+      <div id="bubble" aria-live="polite"></div>
+      <svg id="pt" viewBox="0 0 400 520" aria-label="Your patient"></svg>
+    </div>
+    <nav id="tray" aria-label="Doctor's tools"></nav>
+  </section>
+
+  <section id="explore" class="screen" hidden>
+    <header class="bar"><button id="ex-back" class="icon" aria-label="Back to the waiting room">←</button><h2>🔬 Body Explorer</h2><span id="ex-stars" class="pill"></span></header>
+    <div id="ex-wrap">
+      <canvas id="ex-cv"></canvas>
+      <div id="ex-hint">Drag to turn the body. Tap a part to learn about it!</div>
+      <div id="ex-info" hidden></div>
+      <div id="mg" hidden>
+        <div id="mg-top"><b id="mg-title"></b><span id="mg-msg"></span><span id="mg-dots"></span><button id="mg-quit" class="pill">✕ Stop</button></div>
+        <div id="mg-ctrl"></div>
+      </div>
+      <nav id="ex-chips"></nav>
+    </div>
+  </section>
+
+  <div id="card" class="overlay" hidden><div class="panel" id="card-body"></div></div>
+  <div id="book" class="overlay" hidden><div class="panel"><h2>📖 Body Book</h2><div id="book-list"></div><button id="book-close" class="big">Close</button></div></div>
+  <div id="reset" class="overlay" hidden><div class="panel"><h2>Play again? 🔄</h2><p>All the patients will be sick again and your stickers and stars go away.</p><div class="card-btns"><button class="big blue" id="reset-no">Keep playing</button><button class="big" id="reset-yes">Yes, start over</button></div></div></div>
+  <button id="mute" class="icon" aria-label="Sound on or off">🔊</button>
+  <div id="confetti"></div>
+
+  <script src="lib/three.min.js"></script>
+  <script src="body3d.js"></script>
+  <script src="game.js"></script>
+<script>"serviceWorker"in navigator&&navigator.serviceWorker.register("sw.js").then(e=>{const r=e.installing;!r||navigator.serviceWorker.controller||r.addEventListener("statechange",()=>{if(r.state!=="activated")return;const t=document.createElement("div");t.textContent="✓ Saved! This game now works without internet.",t.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004",document.body.appendChild(t),setTimeout(()=>t.remove(),5e3)})}).catch(()=>{}),"serviceWorker"in navigator&&navigator.serviceWorker.controller&&navigator.serviceWorker.addEventListener("controllerchange",()=>{const e=document.createElement("button");e.textContent="⟳ New version ready: tap to update",e.style.cssText="position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);background:#1565c0;color:#fff;border:0;padding:12px 18px;border-radius:14px;font:700 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0006;cursor:pointer",e.onclick=()=>location.reload(),document.body.appendChild(e)},{once:!0});
+</script>
+</body>
+</html>

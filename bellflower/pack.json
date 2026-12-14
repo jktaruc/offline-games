@@ -1,0 +1,81 @@
+{
+  "files": {
+    "Canopy.glb": [
+      0,
+      63068,
+      "model/gltf-binary"
+    ],
+    "Cottage.glb": [
+      63068,
+      130964,
+      "model/gltf-binary"
+    ],
+    "Grove.glb": [
+      194032,
+      176016,
+      "model/gltf-binary"
+    ],
+    "Market.glb": [
+      370048,
+      115792,
+      "model/gltf-binary"
+    ],
+    "Storefront.glb": [
+      485840,
+      188520,
+      "model/gltf-binary"
+    ],
+    "assets/index-CrIevoNa.css": [
+      674360,
+      2816,
+      "text/css"
+    ],
+    "assets/index-DIdfd5mm.js": [
+      677176,
+      66041,
+      "text/javascript"
+    ],
+    "assets/three-vrm.module-BdTxgAf_.js": [
+      743217,
+      155070,
+      "text/javascript"
+    ],
+    "assets/three.module-CPiNgMh-.js": [
+      898287,
+      546032,
+      "text/javascript"
+    ],
+    "building_windmill_blue.bin": [
+      1444319,
+      141680,
+      "application/octet-stream"
+    ],
+    "building_windmill_blue.gltf": [
+      1585999,
+      7328,
+      "model/gltf+json"
+    ],
+    "hero.glb": [
+      1593327,
+      10837776,
+      "model/gltf-binary"
+    ],
+    "hexagons_medieval.png": [
+      12431103,
+      15783,
+      "image/png"
+    ],
+    "index.html": [
+      12446886,
+      2369,
+      "text/html"
+    ],
+    "riverbend.glb": [
+      12449255,
+      531960,
+      "model/gltf-binary"
+    ]
+  },
+  "sha": "73ecf3f59d46d66f9ae9ac7307e9d1733a3e54177366dd673881e860b385d3ed",
+  "bytes": 12981215
+}

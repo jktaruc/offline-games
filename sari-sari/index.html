@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sari-Sari Empire — an idle store game</title>
+  <link rel="icon" href="icon-180.png" />
+  <link rel="stylesheet" href="style.css" />
+<link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Sari-Sari" />
+  <meta name="theme-color" content="#3fa060" />
+</head>
+<body>
+  <div id="app">
+    <section id="field" aria-label="Your sari-sari store. Click to sell.">
+      <canvas id="cv"></canvas>
+      <div id="hud">
+        <div id="amount">₱0</div>
+        <div id="rate">₱0 / sec</div>
+        <div id="hud-goal" hidden title="Progress to Pambansang Tindahan"><i></i></div>
+        <div id="buffs"></div>
+      </div>
+      <div id="hint">tap the store to sell<span data-language="fil"> · <i>pabili po!</i></span></div>
+      <div id="pops"></div>
+      <button id="mute" aria-label="Mute">🔊</button>
+      <div id="cover-title">Sari-Sari <span>Empire</span><small>an idle store game</small></div>
+      <div id="lipat" hidden><div class="l1"></div><div class="l2"></div></div>
+      <div id="event" class="event" hidden>
+        <div id="ev-who"></div>
+        <div id="ev-msg"></div>
+        <div id="ev-sub"></div>
+        <div id="ev-btns"></div>
+        <div id="ev-timer"><i></i></div>
+      </div>
+    </section>
+
+    <aside id="panel">
+      <header id="title">
+        <h1>Sari-Sari <span>Empire</span></h1>
+        <div class="chips"><span id="town-chip"></span><span id="suki-chip" hidden></span><button id="words-btn" title="Tagalog words in the game" aria-label="Tagalog words in the game">📖</button></div>
+      </header>
+      <nav id="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="biz"><span data-language="fil">Negosyo</span><span data-language="en" hidden>Shop</span></button>
+        <button class="tab-btn" data-tab="upgrades">Upgrades <span id="upg-badge" class="badge" hidden></span></button>
+        <button class="tab-btn" data-tab="evolve"><span data-language="fil">Bagong Bayan</span><span data-language="en" hidden>New Town</span> <span id="move-badge" class="badge green" hidden>!</span></button>
+        <button class="tab-btn" data-tab="listahan"><span data-language="fil">Listahan</span><span data-language="en" hidden>Credit</span> <span id="utang-badge" class="badge blue" hidden></span></button>
+        <button class="tab-btn" data-tab="stats">Stats</button>
+        <button class="tab-btn" data-tab="options" title="Options" aria-label="Options">⚙︎</button>
+      </nav>
+
+      <div class="tab active" id="tab-biz">
+        <button id="ad-boost" class="ad-boost" hidden>📺 Watch an ad: <b>income ×2</b> for 5 minutes</button>
+        <div id="buy-amount" class="seg">
+          <span>Buy</span>
+          <button data-n="1" class="on">×1</button>
+          <button data-n="10">×10</button>
+          <button data-n="100">×100</button>
+          <button data-n="max">Max</button>
+          <select class="language" aria-label="Language / Wika">
+            <option value="en" lang="en">English</option>
+            <option value="fil" lang="fil">Taglish</option>
+          </select>
+        </div>
+        <div id="jar-goal" hidden><span></span><progress max="150" value="0"></progress></div>
+        <button id="refill" hidden></button>
+        <div id="gens"></div>
+      </div>
+
+      <div class="tab" id="tab-upgrades">
+        <button id="buy-all" class="buy-all" hidden>Buy all affordable</button>
+        <div id="upgrades"></div>
+        <p id="no-upgrades" class="muted">No upgrades yet. Keep selling.</p>
+      </div>
+
+      <div class="tab" id="tab-evolve">
+        <div class="card goal" id="goal"></div>
+        <div class="card evolve">
+          <h2><span data-language="fil">Bagong Bayan <span class="muted">· a new town</span></span><span data-language="en" hidden>New town</span></h2>
+          <p class="muted"><span data-language="fil">Sell everything and open a fresh tindahan in a new town. You lose your money, businesses and upgrades, but your <b>suki</b> (loyal customers) follow you. Each suki adds <b>+5%</b> to all income, forever.</span><span data-language="en" hidden>Open a new shop in another town. You leave your money, businesses and upgrades behind. Your <b>loyal customers</b> follow you. Each one adds <b>+5%</b> to all income forever.</span></p>
+          <div class="evolve-grid">
+            <div><div class="big" id="ev-spores">0</div><div class="muted"><span data-language="fil">suki</span><span data-language="en" hidden>loyal customers</span></div></div>
+            <div><div class="big" id="ev-bonus">+0%</div><div class="muted">income bonus</div></div>
+            <div><div class="big accent" id="ev-gain">0</div><div class="muted"><span data-language="fil">suki if you move now</span><span data-language="en" hidden>new loyal customers if you move</span></div></div>
+          </div>
+          <div id="move-hint" class="move-hint wait"></div>
+          <p class="muted small" id="ev-next"></p>
+          <div id="ev-town"></div>
+          <button id="sporulate" class="primary" disabled>Move to a new town</button>
+        </div>
+      </div>
+
+      <div class="tab" id="tab-listahan">
+        <div class="card notebook">
+          <h2><span data-language="fil">Listahan ng Utang</span><span data-language="en" hidden>Credit ledger</span></h2>
+          <p class="muted small">Customers sometimes ask for credit. Give it and they pay you back more later… if they don't hide from you.</p>
+          <div id="utang-list"></div>
+          <p class="muted small" id="utang-stats"></p>
+        </div>
+        <div class="card">
+          <h2><span data-language="fil">Mga Kilala <span class="muted">· your regulars</span></span><span data-language="en" hidden>Your regulars</span></h2>
+          <p class="muted small"><span data-language="fil">Six neighbours drop by now and then. Serve each one 5 times and they become your <b>suki</b> (+1 suki, +5% income, forever).</span><span data-language="en" hidden>Six neighbors visit your shop. Serve each one 5 times to earn their loyalty and get <b>+5% income</b> forever for each loyal customer.</span></p>
+          <div id="regulars"></div>
+        </div>
+      </div>
+
+      <div class="tab" id="tab-stats">
+        <div class="card"><dl id="stats"></dl></div>
+        <h3>Achievements <span id="ach-count" class="muted"></span></h3>
+        <p class="muted small">Each achievement adds +1% to all income.</p>
+        <div id="achievements"></div>
+      </div>
+
+      <div class="tab" id="tab-options">
+        <div class="card options">
+          <label>Language / Wika <select class="language" aria-label="Language / Wika">
+            <option value="en" lang="en">English</option>
+            <option value="fil" lang="fil">Taglish</option>
+          </select></label>
+          <button id="opt-save">Save now</button>
+          <button id="opt-export">Export save</button>
+          <button id="opt-import">Import save</button>
+          <label><input type="checkbox" id="opt-pops" /> Floating numbers on click</label>
+          <label><input type="checkbox" id="opt-viz" /> Animated street</label>
+          <label class="vol">Volume <input type="range" id="opt-volume" min="0" max="100" step="5" /></label>
+          <label><input type="checkbox" id="opt-ambient" /> Ambient sounds (birds, crickets, rain)</label>
+          <button id="opt-reset" class="danger">Hard reset</button>
+          <p class="muted small" id="last-saved"></p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="modal-wrap" hidden>
+    <div id="modal" role="dialog" aria-modal="true">
+      <h2 id="modal-title"></h2>
+      <div id="modal-body"></div>
+      <div id="modal-actions"></div>
+    </div>
+  </div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="ad-block" hidden></div>
+  <div id="ending" hidden>
+    <div id="end-slide"></div>
+    <div id="end-nav"><div id="end-dots"></div><button id="end-next">Next ›</button></div>
+    <button id="end-skip">Skip</button>
+  </div>
+
+  <script src="game.js"></script>
+<script>"serviceWorker"in navigator&&navigator.serviceWorker.register("sw.js").then(r=>{const t=r.installing;!t||navigator.serviceWorker.controller||t.addEventListener("statechange",()=>{if(t.state!=="activated")return;const e=document.createElement("div");e.textContent="✓ Ready to play offline",e.setAttribute("role","status"),e.style.cssText="pointer-events:none;position:fixed;left:50%;top:14%;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004",document.body.appendChild(e),setTimeout(()=>e.remove(),2200)})}).catch(()=>{});
+</script>
+</body>
+</html>

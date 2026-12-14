@@ -1,0 +1,22 @@
+{
+ "name": "Pandesal sa Umaga",
+ "short_name": "Pandesal",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "orientation": "any",
+ "background_color": "#f0a040",
+ "theme_color": "#f0a040",
+ "icons": [
+  {
+   "src": "icon-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

@@ -1,0 +1,1 @@
+window.FULL=!0;

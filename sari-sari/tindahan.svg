@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="680" viewBox="0 0 520 340">
+<defs>
+ <pattern id="wood" width="65" height="26" patternUnits="userSpaceOnUse">
+ <path fill="#e8ac66" d="M0 0h65v26H0z"/><path stroke="#b87a45" stroke-width="2" d="M0 25h65"/><path stroke="#f8cd8b" stroke-width="2" d="M0 2h65M9 10q15-3 28 0"/><path stroke="#ce8e54" fill="none" d="M27 19q9-5 24-1"/>
+ </pattern>
+ <pattern id="tin" width="18" height="60" patternUnits="userSpaceOnUse" patternTransform="skewX(-10)">
+ <path fill="#257a75" d="M0 0h18v60H0z"/><path stroke="#184e51" stroke-width="4" d="M2 0v60"/><path stroke="#5eada1" stroke-width="3" d="M6 0v60"/>
+ </pattern>
+ <pattern id="stripes" width="60" height="60" patternUnits="userSpaceOnUse" x="50">
+ <path fill="#d9553b" d="M0 0h60v60H0z"/><path fill="#ffe9b1" d="M0 0h30v60H0z"/>
+ </pattern>
+ <pattern id="goods" width="44" height="34" patternUnits="userSpaceOnUse">
+ <path fill="#d65938" d="M0 10h11v19H0z"/><path fill="#f9bc4d" d="M13 6h13v23H13z"/><path fill="#6ba387" d="M29 9h12v20H29z"/>
+ <path stroke="#ffe7a2" stroke-width="5" d="M1 17h9m5-4h10m6 6h9"/><path stroke="#ae6940" stroke-width="4" d="M0 31h44"/>
+ </pattern>
+ <pattern id="strips" width="36" height="16" patternUnits="userSpaceOnUse"><path fill="#eba22d" d="M0 0h15v15H0z"/><path fill="#d3402e" d="M18 0h15v15H18z"/><path stroke="#fff5cb" stroke-width="3" d="M2 6l10 3m9-1 10-3"/></pattern>
+ <g id="plant">
+ <path fill="#215b44" d="M0 0Q-60-53-38-83Q-22-79 0 0Q-9-90 12-104Q25-71 0 0Q26-69 46-60Q46-32 0 0"/>
+ <path fill="#539644" d="M0 0Q-30-41-49-25Q-36-7 0 0Q-22-78-9-79Q7-55 0 0Q12-50 27-41Q25-20 0 0"/>
+ <path fill="#92b747" d="M0 1Q-22-46-30-40Q-31-26 0 1Q33-39 40-22Q28-8 0 1"/>
+ <path fill="#b94e32" d="M-23-5h46l-6 40h-34z"/><path fill="#e98a4b" d="M-26-6h52V4h-52zM-17 7h12l3 22h-12z"/>
+ </g>
+ <g id="lamp"><path stroke="#572f22" stroke-width="3" d="M0 0v24"/><circle cy="28" r="8" fill="#fff8ae"/><path fill="#30716a" d="M-15 26L-4 16h8l11 10z"/></g>
+</defs>
+<path fill="#69361f" opacity=".25" d="M9 338l64-39h352l87 39z"/>
+<path fill="url(#wood)" stroke="#723f2d" stroke-width="5" d="M75 65h370v271H75z"/>
+<path fill="#673624" d="M79 75h363v81L79 196z" opacity=".32"/>
+<path fill="url(#tin)" stroke="#3b4940" stroke-width="4" d="M72 32h376l30 55H42z"/>
+<path fill="#633b2b" d="M41 82h438v13H41zM82 93h14v246H82zM424 93h14v246h-14z"/>
+<rect x="116" y="9" width="288" height="77" rx="8" fill="#754533"/>
+<rect x="116" y="4" width="288" height="76" rx="8" fill="#fff2c7" stroke="#b33f2b" stroke-width="5"/>
+<path fill="#e39b31" d="M134 44l8-5 5-11 4 11 9 5-9 5-4 10-5-10zm226 0 8-5 5-11 4 11 9 5-9 5-4 10-5-10z"/>
+<text x="260" y="47" text-anchor="middle" font-family="Georgia,serif" font-weight="900" font-style="italic" font-size="43" fill="#a53526">Tindahan</text>
+<text x="260" y="67" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="12" letter-spacing="3" fill="#205753">SAN ROQUE</text>
+<rect x="109" y="125" width="302" height="134" fill="#492e28" stroke="#834421" stroke-width="8"/>
+<path fill="url(#goods)" d="M114 131h292v69H114z"/>
+<path fill="url(#strips)" d="M112 119h78v66h-78zM329 117h79v63h-79z"/>
+<use href="#lamp" x="260" y="125"/>
+<path fill="url(#stripes)" stroke="#763529" stroke-width="2" d="M69 89h382l19 29v11q-15 17-30 0q-15 17-30 0q-15 17-30 0q-15 17-30 0q-15 17-30 0q-15 17-30 0q-15 17-30 0q-15 17-30 0q-15 17-30 0q-15 17-30 0q-15 17-30 0q-15 17-30 0q-15 17-30 0q-15 17-30 0v-11z"/>
+<path stroke="#652819" opacity=".28" stroke-width="5" d="M51 119h418"/>
+<rect x="105" y="199" width="310" height="55" rx="3" fill="#59969b" stroke="#713923" stroke-width="6"/>
+<path fill="#d3ffff" opacity=".4" d="M112 202h45l-29 48h-16zm57 0h14l-30 48h-14zm175 0h51l-30 48h-51z"/>
+<path fill="#8a432a" d="M92 250h336v16H92z"/><path fill="#ffc679" d="M92 249h336v6H92z"/>
+<path fill="#19645b" d="M96 266h328v72H96z"/><path fill="#124b48" d="M96 266h328v10H96zM96 326h328v12H96z"/>
+<path stroke="#70aa82" stroke-width="2" fill="none" d="M115 282h290v37H115z"/>
+<use href="#plant" x="61" y="302"/><use href="#plant" transform="translate(458 307) scale(-.84 .84)"/>
+</svg>
