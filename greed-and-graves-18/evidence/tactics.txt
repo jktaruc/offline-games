@@ -1,0 +1,5 @@
+Sight, corner, closed/open door, ally, sanctuary, volley cap, melee penalty, ambush and Knight cover passed
+Knowledge, personality, rank, physical resistance, armour bypass, holy weakness, regeneration cap and fire suppression passed
+Renown gates, costs, repeat fees, capacity, placement, movement, orders, reload, removal and promotions passed
+Phase 17C checkpoints 1–15 migrated, reloaded and kept source keys unchanged
+23 original inline images unchanged

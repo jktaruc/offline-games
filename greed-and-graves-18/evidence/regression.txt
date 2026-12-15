@@ -1,0 +1,25 @@
+Goblin passed 3 attacks
+Skeleton passed 2 attacks
+Giant Spider passed 2 attacks
+Goblin Archer passed 3 attacks
+Orc Warrior passed 2 attacks
+Wraith passed 3 attacks
+Mimic passed 2 attacks
+Minotaur passed 3 attacks
+Troll passed 4 attacks
+Fire suppression passed 2 attacks
+Necromancer passed 2 attacks
+Gargoyle passed 3 attacks
+Lich passed 2 attacks
+Dungeon Dragon passed 4 attacks
+Trap corridor passed triggered door, mire, spikes, darts, web, fire
+Gold & healing passed triggered spikes, potion, small, large, fire, fountain
+Equipment passed triggered common, rare, legend
+All Encounters, Elite Encounters and Gilded Bait match Phase 17C layouts and resolve in combat
+classic passed 0 scored wins 0 losses
+sandbox passed 0 scored wins 0 losses
+daily passed 2 scored wins 0 losses
+endless passed 4 scored wins 0 losses
+rogue passed 5 scored wins 0 losses
+Only-route wall, legal bypass, floor cap, reward limits, repeated refunds, secret funding and veteran trap recognition passed
+Dragon evasion uses distinct, vacant landing tiles. Knight cover and the lone Dragon counter passed.

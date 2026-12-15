@@ -1,0 +1,30 @@
+Offline reload served by service worker
+first []
+prep320 []
+prep844 []
+prep1366 []
+receipt1 []
+Prepare Next Wave Wave 1/15 complete
+Core 90/90 HP · 2/2 defeated
++3 renown · 130 credits for Wave 2
+Objective met · Unlocked Giant Spider, Web Trap
+analysis18 []
+next1 []
+wave3 []
+receipt3 []
+receiptLandscape []
+Chapter Complete Wave 3/15 complete
+Core 90/90 HP · 3/3 defeated
++2 renown · 142 credits for Wave 4
+Objective missed · Unlocked Wraith
+chapter []
+next3 []
+wave15 []
+receipt15 []
+Campaign results Wave 15/15 complete
+Core 90/90 HP · 4/4 defeated
++3 renown · Campaign complete
+Objective met · No new unlocks
+victory []
+Developer link available offline. Saved campaign untouched.
+UI checks passed
