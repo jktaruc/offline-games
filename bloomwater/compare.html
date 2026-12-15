@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="apple-touch-icon" href="icon.png"><title>Bloomwater · Light study</title>
+<script>
+if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{document.getElementById('status').textContent=' ✓ Saved!'}).catch(()=>{})
+</script><style>body{background:#112728;color:ivory;margin:4vh auto;width:min(94vw,960px);font:15px system-ui}h1{font:36px Georgia;margin:10px 0}article{position:relative}img{display:block;width:100%}#top{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}input{width:100%;margin:20px 0;accent-color:#ffa875}a{color:#ffcf94;float:right}small{letter-spacing:2px}</style>
+<a href="./">Live scene ↗</a><small>RONIN LAB　/　06</small><h1>Bloomwater</h1><p>Drag the slider to compare the original on the left with the new lighting on the right.</p>
+<article><img src="enhanced.jpg" alt="Enhanced"><img id="top" src="original.jpg" alt="Original"></article>
+<input aria-label="Original image coverage" type="range" oninput="document.getElementById('top').style.clipPath='inset(0 '+(100-this.value)+'% 0 0)'">
+<h2>Sunset</h2><img src="sunset.jpg" alt="Sunset with reflections"><span id="status"></span></html>
