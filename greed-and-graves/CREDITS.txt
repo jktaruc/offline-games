@@ -5,8 +5,9 @@ Both imported sheets are 16 px packed tilemaps. The included License.txt files i
 - [Tiny Dungeon 1.0 by Kenney](https://kenney.nl/assets/tiny-dungeon) — [OpenGameArt download page](https://opengameart.org/content/tiny-dungeon). assets/dungeon.png supplies the door, adventurer, spider, traps and loot.
 - [Tiny Creatures 1.0 by Clint Bellanger](https://opengameart.org/content/tiny-creatures) — assets/creatures.png supplies monsters, fire and the core. The core is tinted in game.
 
-Ronin Lab draws the terrain, lights, tools and overlays in code. Party view uses original character patterns and portraits, a horned guardian, a moonlit aqueduct and water reflections drawn in code. Other encounter icons use the sheets above. Some item icons stand in for future dedicated art.
+Ronin Lab draws the terrain, lights, tools and overlays in code. Party view uses original character patterns and portraits, a horned guardian, a torchlit dungeon chamber drawn in code. Other encounter icons use the sheets above. Some item icons stand in for future dedicated art.
 
 [0x72 DungeonTileset II](https://0x72.itch.io/dungeontileset-ii) and [Kenney 1-Bit Pack](https://kenney.nl/assets/1-bit-pack) were also reviewed. Neither is bundled. The two selected packs share a palette and proportions.
 
 Phaser 3.90.0 uses the MIT licence. The build embeds the copyright and licence in the HTML and copies Phaser-LICENSE.md alongside it.
+Original Ronin Lab Web Audio music, ambience and effects are synthesized locally. No external recordings are bundled.
