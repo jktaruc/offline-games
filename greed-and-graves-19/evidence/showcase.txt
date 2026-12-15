@@ -1,0 +1,19 @@
+running Greed & Graves · Public Beta 19 · Ronin Lab 0
+auto 2 · Skeleton
+auto 3 · Giant Spider
+auto 4 · Goblin Archer
+auto 5 · Orc Warrior
+auto 6 · Wraith
+auto 7 · Mimic
+auto 8 · Minotaur
+auto 9 · Troll
+auto 10 · Fire suppression
+auto 11 · Necromancer
+auto 12 · Gargoyle
+auto 13 · Lich
+auto 14 · Dungeon Dragon
+auto 15 · Trap corridor
+auto 16 · Gold & healing
+auto 17 · Equipment
+auto 1 · Goblin
+Showcase completed a full cycle, isolated, restarted, paused and exited. Saved keys unchanged.

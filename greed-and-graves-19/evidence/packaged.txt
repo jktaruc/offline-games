@@ -1,0 +1,1 @@
+ZIP root matches index.html. Cross-origin embedded player loaded and completed Classic offline with zero external game requests.

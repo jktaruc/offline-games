@@ -1,0 +1,27 @@
+gargoyle retreat order [
+  'gargoyle:0',
+  'gargoyle:1',
+  'gargoyle:2',
+  'gargoyle:3',
+  'gargoyle:4',
+  'gargoyle:5',
+  'gargoyle:6'
+]
+mimic retreat order [
+  'mimic:0',
+  'mimic:1',
+  'mimic:2',
+  'mimic:3',
+  'mimic:4',
+  'mimic:5',
+  'mimic:6'
+]
+dragon Wave 15 [
+  'dragon:0',
+  'dragon:3',
+  'dragon:4',
+  'dragon:5',
+  'dragon:6',
+  'dragon:7',
+  'dragon:8'
+]

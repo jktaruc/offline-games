@@ -1,0 +1,37 @@
+Phase 16 migration passed for all six clear states, including completed to wave 7
+Retry, replay determinism, duplicate settlement, new campaign and credit cap passed
+pockets cleared 15 waves with 39 renown and reload after every wave
+phalanx cleared 15 waves with 39 renown and reload after every wave
+bastion cleared 15 waves with 38 renown and reload after every wave
+huntsmen cleared 15 waves with 40 renown and reload after every wave
+perfect cleared 15 waves with 45 renown and reload after every wave
+sentries cleared 15 waves with 40 renown and reload after every wave
+keep cleared 15 waves with 39 renown and reload after every wave
+veil cleared 15 waves with 41 renown and reload after every wave
+legion cleared 15 waves with 40 renown and reload after every wave
+hex cleared 15 waves with 36 renown and reload after every wave
+bait cleared 15 waves with 39 renown and reload after every wave
+crypt cleared 15 waves with 38 renown and reload after every wave
+stone cleared 15 waves with 41 renown and reload after every wave
+winter cleared 15 waves with 39 renown and reload after every wave
+lair cleared 15 waves with 40 renown and reload after every wave
+council cleared 15 waves with 41 renown and reload after every wave
+crown cleared 15 waves with 40 renown and reload after every wave
+tomb cleared 15 waves with 38 renown and reload after every wave
+coven cleared 15 waves with 39 renown and reload after every wave
+1 79% 29 distinct winning layouts or more
+2 78% 28 distinct winning layouts or more
+3 67% 24 distinct winning layouts or more
+4 75% 28 distinct winning layouts or more
+5 73% 28 distinct winning layouts or more
+6 67% 26 distinct winning layouts or more
+7 70% 26 distinct winning layouts or more
+8 69% 25 distinct winning layouts or more
+9 59% 21 distinct winning layouts or more
+10 73% 27 distinct winning layouts or more
+11 70% 23 distinct winning layouts or more
+12 42% 12 distinct winning layouts or more
+13 44% 9 distinct winning layouts or more
+14 54% 18 distinct winning layouts or more
+15 29% 8 distinct winning layouts or more
+12600 isolated deterministic battles passed

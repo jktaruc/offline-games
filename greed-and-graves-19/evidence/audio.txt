@@ -1,0 +1,18 @@
+Goblin | step | Pack strike | wind | Block | charge | priest | release | Firebolt | fall | knight | goblin | rogue
+Skeleton | step | Armour | wind | skeleton | charge | priest | release | Firebolt | rogue | knight
+Giant Spider | step | spider | rogue | wind | knight | charge | release | Firebolt | priest
+Goblin Archer | step | goblin | rogue | archer | wind | Block | priest | charge | release | Firebolt | knight
+Orc Warrior | step | rogue | cleave | orc | charge | priest | release | Roar | Rage | mage | fall
+Wraith | step | wraith | charge | priest | release | mage | rogue
+Mimic | step | mimic | rogue | wind | knight | charge | priest | release | Firebolt
+Minotaur | step | rogue | charge | priest | minotaur | release | mage | Crush
+Troll | step | rogue | charge | priest | release | mage | troll
+Fire suppression | step | rogue | wind | knight | charge | priest | release | Firebolt
+Necromancer | step | necromancer | wind | knight | charge | priest | release | skeleton | mage
+Gargoyle | step | gargoyle | slam | rogue | wind | knight | charge | priest | release | Firebolt
+Lich | step | rogue | lich | charge | priest | release | mage
+Dungeon Dragon | step | dragon | breath | rogue | wind | knight | charge | release | Firebolt | priest
+Trap corridor | step | Disarm | rogue | wind | knight | charge | release | Firebolt | priest
+Gold & healing | step | Disarm | rogue | wind | knight | charge | priest | release | Firebolt
+Equipment | step | Disarm | rogue | wind | knight | charge | priest
+Non-silent output, ability selection, device/result cue scheduling and simulated visibility changes passed

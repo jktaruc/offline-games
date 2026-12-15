@@ -1,0 +1,15 @@
+Menu bounds, reduced motion, user activation, saved audio mix, resume and quality passed
+Guided practice to invasion in 3275 ms (automation), report, second trap, campaign handoff, pinch, drag and touch cancel passed
+320 568 editor, arsenal, controls passed
+568 320 editor, arsenal, controls passed
+375 667 editor, arsenal, controls passed
+667 375 editor, arsenal, controls passed
+390 844 editor, arsenal, controls passed
+844 390 editor, arsenal, controls passed
+430 932 editor, arsenal, controls passed
+932 430 editor, arsenal, controls passed
+768 1024 editor, arsenal, controls passed
+1024 768 editor, arsenal, controls passed
+1366 768 editor, arsenal, controls passed
+Practice isolation, lab hidden, preset code round trip, malformed code rejection and manual save/load passed
+Migration from Phase 18 and mid-combat refresh restored pre-battle checkpoint without settlement
