@@ -1897,6 +1897,32 @@ body:not(.running) #lab-path{display:none}
 }
 
 #animation-lab #lab-rig{margin-left:auto}
+
+/* The inspector has one text block. Other articles have a separate 40px icon. */
+#profile{display:block;margin-top:10px;font-size:14px;overflow-wrap:anywhere}
+#profile b:first-child{font-size:16px;color:var(--light)}
+#profile p{margin:7px 0}
+#profile p:last-child{margin-bottom:0}
+#profile .attributes{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px 12px}
+#profile .attributes span{width:auto;height:auto;color:var(--bone)}
+#choices button{flex:1 1 clamp(80px,24vw,96px);padding-inline:5px}
+@media (max-width:360px), (min-width:660px) and (max-height:500px) {
+  #profile{padding:6px 0;margin-top:6px;font-size:13px;line-height:1.4}
+  #profile p{margin:4px 0;line-height:1.4}
+  #sheet:has(#profile) form{padding:6px 0}
+}
+@media (max-width:360px) {
+  #profile b:first-child{font-size:14px}
+  #profile .attributes{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (min-width:660px) and (max-height:500px) {
+  #sheet:has(#profile){width:min(94vw,760px);padding:8px 14px 0}
+  #sheetBody:has(>#profile){display:grid;grid-template-columns:1fr auto;align-items:center}
+  #sheetBody:has(>#profile)>small{grid-area:1/2}
+  #sheetBody:has(>#profile)>h2{grid-area:1/1;font-size:21px;margin:0 0 6px}
+  #choices,#profile{grid-column:1/-1}
+  #profile .attributes{grid-template-columns:repeat(3,1fr);margin-top:4px}
+}
 </style></head>
 <body>
 <header>
