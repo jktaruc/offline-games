@@ -1,0 +1,6 @@
+Five unlock milestones and prices, capacity, orders, training, save/load, unique Dragon, 2×2 footprint, patrol and bypass passed
+Two summons per caster, four per invasion, expiry, death cleanup, temporary records and visible Rogue flank passed
+Stone resistance, magic vulnerability, one opening per statue, stun immunity, line of sight, curse radius, expiry and shared cooldown passed
+Directional cone, blocked sight, wind-up, fire resistance, coordinated damage, evasion, Knight cover and recharge passed
+Chest disguise, opening damage, melee, genuine gold, zero Mimic income and 13-species preset passed
+100 paired seeds, openings without a specialist and detections with a veteran { Greedy: 100, Cautious: 47, detected: 42 }

@@ -1,0 +1,69 @@
+390 844 {"poses":["dragon:0","dragon:3","dragon:4","dragon:5","dragon:6","gargoyle:0","gargoyle:3","gargoyle:4","gargoyle:5","gargoyle:6","gargoyle:7","gargoyle:8","lich:0","lich:3","lich:4","lich:5","lich:6","lich:7","lich:8","necromancer:0","necromancer:3","necromancer:4","necromancer:5","necromancer:6","necromancer:7","necromancer:8"],"fx":["necromancer","gargoyle","lich","dragon"],"clock":20450,"paintsPerSecond":29.3,"fps":57.6,"skills":{"bites":0,"detectedMimics":0,"ignored":0,"summons":1,"peakSummons":1,"awakened":1,"openings":1,"stuns":1,"curses":1,"weakened":20,"banish":3,"flanks":0,"warnings":1,"breaths":1,"evades":0,"burn":102,"screens":0,"combos":6,"arrows":0,"intercepts":0,"holy":0,"resisted":0,"regenerated":0,"suppressed":0,"detections":0,"hits":5,"blocks":1,"prevented":3,"disarms":0,"heals":1,"restored":12,"bolts":7,"magic":91}}
+390 patrol [
+  'dragon:0',      'dragon:1',
+  'dragon:2',      'gargoyle:3',
+  'gargoyle:5',    'lich:0',
+  'lich:1',        'lich:2',
+  'necromancer:0', 'necromancer:1',
+  'necromancer:2', 'necromancer:3',
+  'necromancer:4', 'necromancer:5',
+  'necromancer:6', 'necromancer:7',
+  'necromancer:8'
+]
+390 Mimic surprise and death [
+  'mimic:0',
+  'mimic:3',
+  'mimic:4',
+  'mimic:5',
+  'mimic:6',
+  'mimic:7',
+  'mimic:8'
+]
+1366 768 {"poses":["dragon:0","dragon:3","dragon:4","dragon:5","dragon:6","gargoyle:0","gargoyle:3","gargoyle:4","gargoyle:5","gargoyle:6","gargoyle:7","gargoyle:8","lich:0","lich:3","lich:4","lich:5","lich:6","lich:7","lich:8","necromancer:0","necromancer:3","necromancer:4","necromancer:5","necromancer:6","necromancer:7","necromancer:8"],"fx":["necromancer","gargoyle","lich","dragon"],"clock":20450,"paintsPerSecond":28.8,"fps":54.6,"skills":{"bites":0,"detectedMimics":0,"ignored":0,"summons":1,"peakSummons":1,"awakened":1,"openings":1,"stuns":1,"curses":1,"weakened":20,"banish":3,"flanks":0,"warnings":1,"breaths":1,"evades":0,"burn":102,"screens":0,"combos":6,"arrows":0,"intercepts":0,"holy":0,"resisted":0,"regenerated":0,"suppressed":0,"detections":0,"hits":5,"blocks":1,"prevented":3,"disarms":0,"heals":1,"restored":12,"bolts":7,"magic":91}}
+1366 patrol [
+  'dragon:0',      'dragon:1',
+  'dragon:2',      'gargoyle:3',
+  'gargoyle:5',    'lich:0',
+  'lich:1',        'lich:2',
+  'necromancer:0', 'necromancer:1',
+  'necromancer:2', 'necromancer:3',
+  'necromancer:4', 'necromancer:5',
+  'necromancer:6', 'necromancer:7',
+  'necromancer:8'
+]
+1366 Mimic surprise and death [
+  'mimic:0',
+  'mimic:3',
+  'mimic:4',
+  'mimic:5',
+  'mimic:6',
+  'mimic:7',
+  'mimic:8'
+]
+gargoyle retreat order [
+  'gargoyle:0',
+  'gargoyle:1',
+  'gargoyle:2',
+  'gargoyle:3',
+  'gargoyle:4',
+  'gargoyle:5',
+  'gargoyle:6'
+]
+mimic retreat order [
+  'mimic:0',
+  'mimic:1',
+  'mimic:2',
+  'mimic:3',
+  'mimic:4',
+  'mimic:5',
+  'mimic:6'
+]
+dragon Wave 15 [
+  'dragon:0',
+  'dragon:3',
+  'dragon:4',
+  'dragon:5',
+  'dragon:6',
+  'dragon:7',
+  'dragon:8'
+]
