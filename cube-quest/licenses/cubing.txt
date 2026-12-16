@@ -1,0 +1,4 @@
+Cube Quest includes cubing.js 0.66.1, used under the Mozilla Public License 2.0.
+The library and the 3x3x3 definition come from the unmodified release.
+Source: https://github.com/cubing/cubing.js/tree/v0.66.1
+License: MPL-2.0.txt or https://mozilla.org/MPL/2.0/

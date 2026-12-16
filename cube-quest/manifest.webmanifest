@@ -1,0 +1,7 @@
+{
+  "name":"Cube Quest by Ronin Lab","short_name":"Cube Quest",
+  "description":"Little twists. Big adventures. Learn to solve a 3×3 cube.",
+  "id":"./","start_url":"./","scope":"./","display":"standalone",
+  "theme_color":"#a0e2ff","background_color":"#a0e2ff",
+  "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]
+}

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="none">
+<defs>
+<linearGradient id="water" x2="0" y2="1"><stop stop-color="#96ebed"/><stop offset="1" stop-color="#43c8d3"/></linearGradient>
+<linearGradient id="hill" x2=".1" y2="1"><stop stop-color="#7bd6d4"/><stop offset="1" stop-color="#b2ebdb"/></linearGradient>
+<g id="cloud">
+<path fill="#e8f9ff" d="M0 113Q-3 75 46 76C41 13 128-21 158 46Q203 26 215 76Q258 65 266 98Q298 95 300 113Z"/>
+<path fill="#fff" d="M0 106Q2 74 49 76C46 20 118-14 152 51Q199 36 211 82Q249 70 262 101Q192 94 139 101Z"/>
+<path d="M-17 112H310M49 128h28m19 0h56" fill="none" stroke="#e8f9ff" stroke-width="8" stroke-linecap="round"/>
+</g>
+<g id="trees" fill="#54bdba">
+<path d="M0 50 14 21H8L20 0 31 21H26L40 50H23V60H17V50Z"/>
+<path d="M28 50 43 27H38L51 4 63 27H59L71 50H54V58H46V50Z" transform="translate(-2 16) scale(.78)"/>
+</g>
+<g id="leaf">
+<path fill="currentColor" d="M0 0Q-45 -56 -22 -125Q22 -100 23 -61Q24 -25 0 0"/>
+<path fill="#fff" opacity=".16" d="M0 0Q-45 -56 -22 -125L-1 -22Z"/>
+<path fill="none" stroke="#106e87" stroke-width="4" opacity=".29" stroke-linecap="round" d="M0 0Q0 -40 -15 -88"/>
+</g>
+<g id="bush">
+<use href="#leaf" transform="rotate(-42)" color="#207e8c"/>
+<use href="#leaf" transform="rotate(-20) scale(1.27)" color="#2ca88d"/>
+<use href="#leaf" transform="rotate(16) scale(1.4)" color="#47c796"/>
+<use href="#leaf" transform="rotate(54) scale(1.2)" color="#1a9d8a"/>
+<use href="#leaf" transform="rotate(84)" color="#22878b"/>
+<use href="#leaf" transform="rotate(-23) scale(.79)" color="#138685"/>
+<use href="#leaf" transform="rotate(32) scale(.77)" color="#78ce6e"/>
+</g>
+<g id="flower">
+<path fill="white" d="M0-6C-16-24 -27-1 -11 3Q-28 20-6 16Q5 36 10 15Q32 18 16 0Q25-22 6-10Q0-28-5-15Z"/>
+<circle cx="2" cy="4" r="7" fill="#ffaa24"/>
+</g>
+<g id="birds" fill="none" stroke="#50b3cc" stroke-linecap="round" stroke-width="4.5"><path d="M0 0q12 1 17 12Q22 1 35 0m19-16q7 0 11 7 4-7 12-8"/></g>
+</defs>
+<g opacity=".85">
+<use href="#cloud" transform="translate(-124 178) scale(1.35)"/>
+<use href="#cloud" transform="translate(1121 72) scale(1.4)"/>
+<use href="#cloud" transform="translate(704 82) scale(.51)" opacity=".57"/>
+<use href="#cloud" transform="translate(223 425) scale(.76)"/>
+<use href="#cloud" transform="translate(1176 370) scale(1.03)"/>
+</g>
+<use href="#birds" transform="translate(160 383) rotate(-11)"/>
+<use href="#birds" transform="translate(1218 284) scale(.85) rotate(9)"/>
+<path fill="#b6eddc" d="M0 675V469Q94 450 179 578Q208 497 260 548L392 637Q480 557 563 610L704 650 1024 557Q1099 518 1167 589L1330 508Q1410 411 1440 436V700Z"/>
+<path fill="url(#hill)" d="M0 516Q111 519 227 614Q273 532 348 582Q442 650 725 661Q907 632 1001 594L1200 632Q1316 534 1440 513V686H0Z"/>
+<path fill="#75d4c3" d="M0 580Q160 609 292 672H0ZM1440 555Q1358 549 1181 675H1440Z"/>
+<path fill="url(#water)" d="M0 661H1440V900H0Z"/>
+<path d="M0 662H1440m-540 9h125m-545 8h220m-470 78h124m158-45h50m46 45h176m-158 14h44m-300 44h237m-165 16h42m554 12h103m-482 26h156m420-88h50M920 697h369m-124 17h89" stroke="white" stroke-width="5" stroke-linecap="round" opacity=".54"/>
+<use href="#trees" transform="translate(21 508) scale(2)"/>
+<use href="#trees" transform="translate(93 571) scale(1.1)"/>
+<use href="#trees" transform="translate(177 608) scale(.8)"/>
+<use href="#trees" transform="translate(1286 554) scale(1.6)"/>
+<use href="#trees" transform="translate(1354 472) scale(2.45)"/>
+<path fill="#3eb7a6" d="M0 590Q43 555 95 612Q110 593 150 631Q180 616 212 648L340 696H0ZM1440 560Q1394 536 1369 589Q1326 567 1293 629Q1213 596 1142 696H1440Z"/>
+<path fill="#ffdf95" d="M0 619Q101 612 252 678Q435 723 235 714H0ZM1440 581Q1331 607 1225 657Q1036 706 1218 698H1440Z"/>
+<path fill="#91dc7b" d="M0 605Q106 605 256 677Q340 701 210 695H0ZM1440 574Q1331 595 1225 651Q1098 686 1222 677H1440Z"/>
+<path fill="#72d581" d="M0 717Q144 714 300 856Q361 892 514 900H0ZM1440 710Q1306 692 1147 837Q1077 877 878 900H1440Z"/>
+<path fill="#49bb8a" d="M0 763Q125 764 254 892L328 900H0ZM1440 720Q1313 756 1266 793Q1186 888 1044 900H1440Z"/>
+<use href="#bush" transform="translate(19 899) scale(1.7)"/>
+<use href="#bush" transform="translate(207 961) scale(1.12) rotate(19)"/>
+<use href="#bush" transform="translate(1404 903) scale(-1.6 1.6)"/>
+<use href="#bush" transform="translate(1226 942) scale(-.91 .91)"/>
+<use href="#flower" transform="translate(90 825) rotate(-25)"/>
+<use href="#flower" transform="translate(119 851) scale(.64)"/>
+<use href="#flower" transform="translate(1310 844) scale(1.1) rotate(23)"/>
+<use href="#flower" transform="translate(1363 817) scale(.67)"/>
+<use href="#flower" transform="translate(1281 871) scale(.63)"/>
+</svg>
