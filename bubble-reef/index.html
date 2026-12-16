@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>Inko's Bubble Reef</title>
   <link rel="stylesheet" href="style.css" />
+<link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Typing" />
+  <meta name="theme-color" content="#2bb3c0" />
 </head>
 <body>
   <!-- shared gradients for every inline drawing (not display:none, which would switch them off) -->
@@ -182,5 +188,20 @@
   <script src="foes.js"></script>
   <script src="words.js"></script>
   <script src="game.js"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
+  const w = r.installing; if (!w || navigator.serviceWorker.controller) return;
+  w.addEventListener('statechange', () => { if (w.state !== 'activated') return;
+    const b = document.createElement('div'); b.textContent = '✓ Saved! This game now works without internet.';
+    b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 5000); });
+}).catch(() => {});
+// an update was cached in the background (the page still runs the old copy): offer a one-tap reload instead of "reload twice"
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => {
+  const b = document.createElement('button'); b.textContent = '⟳ New version ready: tap to update';
+  b.style.cssText = 'position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);background:#1565c0;color:#fff;border:0;padding:12px 18px;border-radius:14px;font:700 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0006;cursor:pointer';
+  b.onclick = () => location.reload(); document.body.appendChild(b);
+}, { once: true });
+</script>
 </body>
 </html>
