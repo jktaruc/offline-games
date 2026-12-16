@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  
+  <!-- shared gradients for every inline drawing (not display:none, which would switch them off) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <linearGradient id="g-water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ee3e0"/><stop offset=".55" stop-color="#4cc3cf"/><stop offset="1" stop-color="#2f9fb8"/></linearGradient>
     <linearGradient id="g-ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
@@ -31,7 +31,7 @@
     <radialGradient id="g-star" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff3a8"/><stop offset="1" stop-color="#ffc21a"/></radialGradient>
   </defs></svg>
 
-  
+  <!-- the reef backdrop: cloned into the title screen at start -->
   <svg id="sea" class="sea" viewBox="0 0 800 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <rect width="800" height="300" fill="url(#g-water)"/>
     <g class="rays"><polygon points="150,0 210,0 300,300 180,300"/><polygon points="380,0 420,0 470,300 390,300"/><polygon points="560,0 640,0 700,300 560,300"/></g>

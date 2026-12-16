@@ -1,1 +1,190 @@
-window.SFX=(()=>{let r,d,y,b=!1,V=0,q=!1;const a={},A=[],w={keys:.5,fx:.7,amb:.2},E=[261.63,293.66,329.63,392,440,523.25,587.33,659.25,196],f=e=>(A.push(e),A.length>120&&A.shift(),!!r&&r.state!=="closed");function R(){if(r){r.state==="suspended"&&r.resume();return}const e=window.AudioContext||window.webkitAudioContext;if(!e)return;try{r=new e}catch{return}d=r.createGain(),d.gain.value=b||q?0:.9,d.connect(r.destination);const n=r.createDynamicsCompressor();n.threshold.value=-16,n.ratio.value=4,n.connect(d);for(const o in w)a[o]=r.createGain(),a[o].gain.value=w[o],a[o].connect(n);y=r.createBuffer(1,r.sampleRate*2,r.sampleRate);const t=y.getChannelData(0);for(let o=0;o<t.length;o++)t[o]=Math.random()*2-1;W()}const c=()=>r.currentTime;function i(e,n,t,o,l,g,x){const s=r.createOscillator(),u=r.createGain();s.type=e,s.frequency.setValueAtTime(n,t),x&&s.frequency.exponentialRampToValueAtTime(x,t+o),u.gain.setValueAtTime(1e-4,t),u.gain.exponentialRampToValueAtTime(l,t+.006),u.gain.exponentialRampToValueAtTime(1e-4,t+o),s.connect(u).connect(g),s.start(t),s.stop(t+o+.05)}function p(e,n,t,o,l,g,x,s=1){const u=r.createBufferSource(),m=r.createBiquadFilter(),T=r.createGain();u.buffer=y,m.type=l,m.Q.value=s,m.frequency.setValueAtTime(g,e),x&&m.frequency.exponentialRampToValueAtTime(x,e+n),T.gain.setValueAtTime(t,e),T.gain.exponentialRampToValueAtTime(1e-4,e+n),u.connect(m).connect(T).connect(o),u.start(e,Math.random()),u.stop(e+n+.05)}function h(e,n,t,o,l=.7){i("sine",e,n,l,t,o),i("sine",e*3.99,n,.14,t*.3,o),i("triangle",e*2,n,.22,t*.12,o),p(n,.02,t*.3,o,"bandpass",Math.min(e*7,8e3),0,2)}function G(e,n){if(!f(n?"key+":n===!1?"key-":"key"))return;const t=E[e]||E[8],o=c();if(n===!1){const l=r.createBiquadFilter();l.type="lowpass",l.frequency.value=600,l.connect(a.keys),i("sine",t/2,o,.22,.5,l),p(o,.03,.15,l,"lowpass",900)}else h(n?t*2:t,o,n?.55:.35,a.keys)}function B(){if(!f("pop"))return;const e=c();p(e,.09,.5,a.fx,"bandpass",2600,500,3),i("sine",1150,e,.11,.45,a.fx,260),i("sine",2100,e+.03,.08,.12,a.fx,2900)}function O(){if(!f("bloop"))return;const e=c();i("sine",320,e,.16,.28,a.fx,190),i("sine",230,e+.09,.22,.22,a.fx,140)}function k(){if(!f("chime"))return;const e=c();[0,4,7,12,16].forEach((n,t)=>{i("triangle",880*2**(n/12),e+t*.06,.5,.16,a.fx),i("sine",1760*2**(n/12),e+t*.06,.3,.05,a.fx)})}function C(){if(!f("swish"))return;const e=c(),n=r.createBufferSource(),t=r.createBiquadFilter(),o=r.createGain();n.buffer=y,t.type="bandpass",t.Q.value=2,t.frequency.setValueAtTime(300,e),t.frequency.exponentialRampToValueAtTime(2400,e+.35),t.frequency.exponentialRampToValueAtTime(500,e+.8),o.gain.setValueAtTime(1e-4,e),o.gain.exponentialRampToValueAtTime(.35,e+.25),o.gain.exponentialRampToValueAtTime(1e-4,e+.85),n.connect(t).connect(o).connect(a.fx),n.start(e),n.stop(e+.9),[0,.12,.22,.3].forEach((l,g)=>i("sine",500+g*180,e+.2+l,.09,.1,a.fx,900+g*260))}function F(){if(!f("sting"))return;const e=c();[523.25,659.25,783.99,1046.5].forEach((n,t)=>{h(n,e+t*.13,.5,a.fx,t===3?1.4:.6),i("triangle",n,e+t*.13,t===3?1.2:.4,.12,a.fx)});for(let n=0;n<10;n++)i("sine",2e3+Math.random()*2600,e+.5+n*.07,.18,.06,a.fx)}function S(){if(!f("sparkle"))return;const e=c();[0,3,5,7,10,12,15].forEach((n,t)=>{const o=1568*2**(n/12);i("triangle",o,e+t*.045,.22,.07,a.fx),i("sine",o*2.01,e+t*.045,.12,.03,a.fx)}),p(e,.5,.05,a.fx,"highpass",7e3,0,.7)}function Q(){if(!f("gold"))return;const e=c();[523.25,659.25,783.99,987.77,1174.66,1567.98].forEach((n,t)=>{i("triangle",n,e+t*.07,.7,.1,a.fx),i("sine",n*1.004,e+t*.07,.9,.07,a.fx)}),i("sine",261.63,e,1.2,.14,a.fx),p(e+.1,1,.07,a.fx,"bandpass",6e3,9e3,4);for(let n=0;n<12;n++)i("sine",2400+Math.random()*2400,e+.3+n*.06,.14,.04,a.fx)}function D(){if(!f("fanfare"))return;const e=c();[392,523.25,659.25,783.99].forEach((n,t)=>h(n,e+t*.11,.45,a.fx,.5)),[523.25,659.25,783.99,1046.5].forEach(n=>{i("triangle",n,e+.45,1.6,.07,a.fx),i("sine",n/2,e+.45,1.6,.05,a.fx)})}function v(e,n,t,o,l,g,x){const s=r.createOscillator(),u=r.createGain(),m=r.createOscillator(),T=r.createGain();s.type="sine",s.frequency.setValueAtTime(e,t),s.frequency.exponentialRampToValueAtTime(n,t+o),m.frequency.value=g,T.gain.value=x,m.connect(T).connect(s.frequency),u.gain.setValueAtTime(1e-4,t),u.gain.exponentialRampToValueAtTime(l,t+.01),u.gain.exponentialRampToValueAtTime(1e-4,t+o),s.connect(u).connect(a.fx),s.start(t),m.start(t),s.stop(t+o+.05),m.stop(t+o+.05)}function L(){if(!f("rumble"))return;const e=c();p(e,1.6,.6,a.fx,"lowpass",170,55,2),i("sine",58,e,1.4,.38,a.fx,36),i("triangle",87,e+.05,1,.1,a.fx,58);for(let n=0;n<9;n++)i("sine",280+n*70+Math.random()*60,e+.55+n*.06,.1,.07,a.fx,700+n*120);p(e+.95,.6,.32,a.fx,"bandpass",2200,450,1.4)}function N(){if(!f("blast"))return;const e=c();p(e,.28,.32,a.fx,"bandpass",450,3800,2.5),i("sine",320,e,.26,.13,a.fx,980),i("triangle",640,e+.03,.2,.05,a.fx,1900)}function X(){if(!f("hit"))return;const e=c();i("sine",130,e,.2,.6,a.fx,46),p(e,.05,.3,a.fx,"lowpass",1300),v(640,170,e+.01,.42,.3,17,34),i("triangle",1280,e+.01,.08,.06,a.fx,600)}function j(e=1){if(!f("giggle"))return;const n=c();[0,.14,.28].forEach((t,o)=>v(900*e*(1+o*.05),680*e,n+t,.11,.13,30,70))}function z(e="wave"){if(!f("splash"))return;const n=c();p(n,1.1,.42,a.fx,"lowpass",3200,280,.8),p(n+.05,.35,.3,a.fx,"bandpass",900,2600,2);for(let t=0;t<10;t++)i("sine",900+Math.random()*1400,n+.15+t*.07,.09,.07,a.fx,400+Math.random()*300);if(e==="wiggle"&&[0,.16,.32].forEach((t,o)=>v(300+o*60,520+o*80,n+.2+t,.18,.14,12,40)),e==="rain")for(let t=0;t<22;t++)p(n+.1+t*.045+Math.random()*.03,.03,.14,a.fx,"bandpass",2500+Math.random()*2500,0,3);if(e==="pearl"&&(p(n,.06,.4,a.fx,"bandpass",1800,900,4),i("square",220,n,.05,.06,a.fx,120),[0,1,2,3].forEach(t=>h(1568+t*196,n+.25+t*.1,.18,a.fx,.4))),e==="glow"&&[0,1,2,3,4,5].forEach(t=>i("sine",1318.5*2**(t%3*4/12),n+.2+t*.09,.3,.06,a.fx,1318.5*2**(t%3*4/12)*1.02)),e==="huff"){p(n,.5,.3,a.fx,"lowpass",600,180,2);for(let t=0;t<12;t++)i("sine",200+t*60,n+.2+t*.05,.12,.08,a.fx,500+t*110)}}function H(e=1){if(!f("letter"))return;const n=c(),t=880*2**(Math.min(e,6)*2/12);i("sine",t,n,.1,.12,a.fx,t*1.5),i("triangle",t*2,n+.01,.05,.03,a.fx)}function I(){if(!f("word"))return;const e=c();[1046.5,1318.5,1568].forEach((n,t)=>h(n,e+.05+t*.07,.2,a.fx,.4)),p(e+.2,.3,.05,a.fx,"highpass",7e3,0,.7)}function J(){if(!f("pal"))return;const e=c();[784,988,1175].forEach((n,t)=>h(n,e+t*.08,.16,a.fx,.45));for(let n=0;n<4;n++)i("sine",500+n*140,e+.28+n*.06,.09,.05,a.fx,900+n*160)}function K(){if(!f("victory"))return;const e=c();[523.25,659.25,783.99,1046.5,1318.51,1567.98,2093].forEach((n,t)=>{h(n,e+t*.09,.42,a.fx,.5),i("triangle",n,e+t*.09,.35,.07,a.fx)}),[523.25,659.25,783.99,1046.5].forEach(n=>{i("triangle",n,e+.72,1.9,.08,a.fx),i("sine",n*1.004,e+.72,2.1,.05,a.fx)}),i("sine",130.81,e+.72,1.8,.16,a.fx),i("sine",196,e+.72,1.6,.08,a.fx);for(let n=0;n<16;n++)i("sine",2e3+Math.random()*2800,e+.6+n*.08,.16,.05,a.fx)}function P(){if(!f("flip"))return;const e=c();p(e,.18,.22,a.fx,"bandpass",900,3200,1.4),i("sine",600,e+.08,.1,.06,a.fx,900)}function U(){f("tap")&&i("sine",700,c(),.07,.18,a.fx,520)}function W(){const e=r.createBufferSource(),n=r.createBiquadFilter(),t=r.createOscillator(),o=r.createGain(),l=r.createGain();e.buffer=y,e.loop=!0,n.type="lowpass",n.frequency.value=380,n.Q.value=.7,t.frequency.value=.07,o.gain.value=160,t.connect(o).connect(n.frequency),l.gain.value=.5,e.connect(n).connect(l).connect(a.amb),e.start(),t.start();for(const g of[130.81,196,329.63]){const x=r.createOscillator(),s=r.createGain(),u=r.createOscillator(),m=r.createGain();x.type="triangle",x.frequency.value=g,x.detune.value=Math.random()*10-5,s.gain.value=.05,u.frequency.value=.1+Math.random()*.1,m.gain.value=.03,u.connect(m).connect(s.gain),x.connect(s).connect(a.amb),x.start(),u.start()}}function Y(){!r||b||r.state!=="running"||c()<V||(V=c()+2.5+Math.random()*4,i("sine",500+Math.random()*300,c(),.12,.05,a.amb,1100+Math.random()*500))}function Z(e){r&&a.amb.gain.setTargetAtTime(e?w.amb*.3:w.amb,c(),.15)}function M(e){b=e,r&&d.gain.setTargetAtTime(e||q?0:.9,c(),.03)}function _(e){q=e,M(b)}return{init:R,key:G,pop:B,bloop:O,chime:k,swish:C,sting:F,sparkle:S,gold:Q,fanfare:D,flip:P,tap:U,rumble:L,blast:N,hit:X,giggle:j,splash:z,pal:J,victory:K,letter:H,word:I,tick:Y,duck:Z,setMuted:M,log:A,setSilent:_,get muted(){return b}}})();
+// Inko's Bubble Reef sounds: all WebAudio synthesis, nothing downloaded.
+// keys / fx / amb buses -> compressor -> master (mute = master 0). Ambience ducks while the voice speaks.
+window.SFX = (() => {
+  let ctx, master, noiseBuf, muted = false, blipT = 0, silent = false;   // silent: QA runs keep the master at 0 whatever mute says
+  const bus = {}, log = [], LEVEL = { keys: .5, fx: .7, amb: .2 };
+  // one C-pentatonic note per finger (left pinky .. right pinky), thumbs get the low G
+  const NOTE = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 196];
+  const mark = n => { log.push(n); if (log.length > 120) log.shift(); return !!ctx && ctx.state !== 'closed'; };
+
+  function init() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { ctx = new AC(); } catch { return; }
+    master = ctx.createGain(); master.gain.value = muted || silent ? 0 : .9; master.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(master);
+    for (const k in LEVEL) { bus[k] = ctx.createGain(); bus[k].gain.value = LEVEL[k]; bus[k].connect(comp); }
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    ambience();
+  }
+  const now = () => ctx.currentTime;
+  function osc(type, f, t, dur, gain, out, f2) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(out); o.start(t); o.stop(t + dur + .05);
+  }
+  function noise(t, dur, gain, out, type, f, f2, q = 1) {
+    const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noiseBuf; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t);
+    if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    s.connect(fl).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + dur + .05);
+  }
+  // marimba: sine body + the 4x overtone that rings briefly + a mallet click
+  function marimba(f, t, gain, out, dur = .7) {
+    osc('sine', f, t, dur, gain, out); osc('sine', f * 3.99, t, .14, gain * .3, out);
+    osc('triangle', f * 2, t, .22, gain * .12, out); noise(t, .02, gain * .3, out, 'bandpass', Math.min(f * 7, 8000), 0, 2);
+  }
+
+  // ok: true = right key (bright note), false = wrong key (muted low thunk), null = just playing
+  function key(finger, ok) {
+    if (!mark(ok ? 'key+' : ok === false ? 'key-' : 'key')) return;
+    const f = NOTE[finger] || NOTE[8], t = now();
+    if (ok === false) {
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600; lp.connect(bus.keys);
+      osc('sine', f / 2, t, .22, .5, lp); noise(t, .03, .15, lp, 'lowpass', 900);
+    } else marimba(ok ? f * 2 : f, t, ok ? .55 : .35, bus.keys);
+  }
+  function pop() {
+    if (!mark('pop')) return; const t = now();
+    noise(t, .09, .5, bus.fx, 'bandpass', 2600, 500, 3);
+    osc('sine', 1150, t, .11, .45, bus.fx, 260);
+    osc('sine', 2100, t + .03, .08, .12, bus.fx, 2900);
+  }
+  function bloop() {
+    if (!mark('bloop')) return; const t = now();
+    osc('sine', 320, t, .16, .28, bus.fx, 190); osc('sine', 230, t + .09, .22, .22, bus.fx, 140);
+  }
+  function chime() {
+    if (!mark('chime')) return; const t = now();
+    [0, 4, 7, 12, 16].forEach((s, i) => { osc('triangle', 880 * 2 ** (s / 12), t + i * .06, .5, .16, bus.fx); osc('sine', 1760 * 2 ** (s / 12), t + i * .06, .3, .05, bus.fx); });
+  }
+  function swish() {
+    if (!mark('swish')) return; const t = now();
+    const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noiseBuf; fl.type = 'bandpass'; fl.Q.value = 2;
+    fl.frequency.setValueAtTime(300, t); fl.frequency.exponentialRampToValueAtTime(2400, t + .35); fl.frequency.exponentialRampToValueAtTime(500, t + .8);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + .25); g.gain.exponentialRampToValueAtTime(.0001, t + .85);
+    s.connect(fl).connect(g).connect(bus.fx); s.start(t); s.stop(t + .9);
+    [0, .12, .22, .3].forEach((d, i) => osc('sine', 500 + i * 180, t + .2 + d, .09, .1, bus.fx, 900 + i * 260));
+  }
+  function sting() {
+    if (!mark('sting')) return; const t = now();
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { marimba(f, t + i * .13, .5, bus.fx, i === 3 ? 1.4 : .6); osc('triangle', f, t + i * .13, i === 3 ? 1.2 : .4, .12, bus.fx); });
+    for (let i = 0; i < 10; i++) osc('sine', 2000 + Math.random() * 2600, t + .5 + i * .07, .18, .06, bus.fx);
+  }
+  // friend flies in from its shell: a quick run of glints that climbs
+  function sparkle() {
+    if (!mark('sparkle')) return; const t = now();
+    [0, 3, 5, 7, 10, 12, 15].forEach((s, i) => { const f = 1568 * 2 ** (s / 12); osc('triangle', f, t + i * .045, .22, .07, bus.fx); osc('sine', f * 2.01, t + i * .045, .12, .03, bus.fx); });
+    noise(t, .5, .05, bus.fx, 'highpass', 7000, 0, .7);
+  }
+  // golden bubble: a shimmering major-9 arpeggio with detuned pairs over a soft swell
+  function gold() {
+    if (!mark('gold')) return; const t = now();
+    [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98].forEach((f, i) => { osc('triangle', f, t + i * .07, .7, .1, bus.fx); osc('sine', f * 1.004, t + i * .07, .9, .07, bus.fx); });
+    osc('sine', 261.63, t, 1.2, .14, bus.fx); noise(t + .1, 1, .07, bus.fx, 'bandpass', 6000, 9000, 4);
+    for (let i = 0; i < 12; i++) osc('sine', 2400 + Math.random() * 2400, t + .3 + i * .06, .14, .04, bus.fx);
+  }
+  // a new reef opens: rising marimba line into a held chord
+  function fanfare() {
+    if (!mark('fanfare')) return; const t = now();
+    [392, 523.25, 659.25, 783.99].forEach((f, i) => marimba(f, t + i * .11, .45, bus.fx, .5));
+    [523.25, 659.25, 783.99, 1046.5].forEach(f => { osc('triangle', f, t + .45, 1.6, .07, bus.fx); osc('sine', f / 2, t + .45, 1.6, .05, bus.fx); });
+  }
+  // ---- battle sounds ----
+  // a sine that falls (or rises) with a fast vibrato: the boing of a hit and the monster's "hee hee"
+  function wob(f, f2, t, dur, gain, rate, depth) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    l.frequency.value = rate; lg.gain.value = depth; l.connect(lg).connect(o.frequency);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(bus.fx); o.start(t); l.start(t); o.stop(t + dur + .05); l.stop(t + dur + .05);
+  }
+  // the monster bursts up through the sand: a low rumble, a sub drop, a rush of bubbles and a splash
+  function rumble() {
+    if (!mark('rumble')) return; const t = now();
+    noise(t, 1.6, .6, bus.fx, 'lowpass', 170, 55, 2); osc('sine', 58, t, 1.4, .38, bus.fx, 36); osc('triangle', 87, t + .05, 1, .1, bus.fx, 58);
+    for (let i = 0; i < 9; i++) osc('sine', 280 + i * 70 + Math.random() * 60, t + .55 + i * .06, .1, .07, bus.fx, 700 + i * 120);
+    noise(t + .95, .6, .32, bus.fx, 'bandpass', 2200, 450, 1.4);
+  }
+  // a bubble blast flies: a rising whoosh with a glassy shimmer on top
+  function blast() {
+    if (!mark('blast')) return; const t = now();
+    noise(t, .28, .32, bus.fx, 'bandpass', 450, 3800, 2.5); osc('sine', 320, t, .26, .13, bus.fx, 980); osc('triangle', 640, t + .03, .2, .05, bus.fx, 1900);
+  }
+  // it lands: a soft thump under a wobbly boing (never a smack)
+  function hit() {
+    if (!mark('hit')) return; const t = now();
+    osc('sine', 130, t, .2, .6, bus.fx, 46); noise(t, .05, .3, bus.fx, 'lowpass', 1300);
+    wob(640, 170, t + .01, .42, .3, 17, 34); osc('triangle', 1280, t + .01, .08, .06, bus.fx, 600);
+  }
+  // a miss in a battle: the monster giggles "hee hee!" (p raises the pitch: Inko giggles higher)
+  function giggle(p = 1) {
+    if (!mark('giggle')) return; const t = now();
+    [0, .14, .28].forEach((d, i) => wob(900 * p * (1 + i * .05), 680 * p, t + d, .11, .13, 30, 70));
+  }
+  // the silly attack: a wave washes across, with droplets, plus each monster's own layer on top
+  function splash(kind = 'wave') {
+    if (!mark('splash')) return; const t = now();
+    noise(t, 1.1, .42, bus.fx, 'lowpass', 3200, 280, .8); noise(t + .05, .35, .3, bus.fx, 'bandpass', 900, 2600, 2);
+    for (let i = 0; i < 10; i++) osc('sine', 900 + Math.random() * 1400, t + .15 + i * .07, .09, .07, bus.fx, 400 + Math.random() * 300);
+    if (kind === 'wiggle') [0, .16, .32].forEach((d, i) => wob(300 + i * 60, 520 + i * 80, t + .2 + d, .18, .14, 12, 40));   // the eel's boing-boing wiggle
+    if (kind === 'rain') for (let i = 0; i < 22; i++) noise(t + .1 + i * .045 + Math.random() * .03, .03, .14, bus.fx, 'bandpass', 2500 + Math.random() * 2500, 0, 3);   // pitter-patter
+    if (kind === 'pearl') { noise(t, .06, .4, bus.fx, 'bandpass', 1800, 900, 4); osc('square', 220, t, .05, .06, bus.fx, 120); [0, 1, 2, 3].forEach(i => marimba(1568 + i * 196, t + .25 + i * .1, .18, bus.fx, .4)); }   // a clack, then pearls ping
+    if (kind === 'glow') [0, 1, 2, 3, 4, 5].forEach(i => osc('sine', 1318.5 * 2 ** ((i % 3) * 4 / 12), t + .2 + i * .09, .3, .06, bus.fx, 1318.5 * 2 ** ((i % 3) * 4 / 12) * 1.02));   // twinkly little lights
+    if (kind === 'huff') { noise(t, .5, .3, bus.fx, 'lowpass', 600, 180, 2); for (let i = 0; i < 12; i++) osc('sine', 200 + i * 60, t + .2 + i * .05, .12, .08, bus.fx, 500 + i * 110); }   // a huff, then bubbles rise
+  }
+  // a letter inside a word colours in: a small glassy blip that climbs with each letter
+  function letter(n = 1) {
+    if (!mark('letter')) return; const t = now(), f = 880 * 2 ** (Math.min(n, 6) * 2 / 12);
+    osc('sine', f, t, .1, .12, bus.fx, f * 1.5); osc('triangle', f * 2, t + .01, .05, .03, bus.fx);
+  }
+  // a whole word done: the pop plus a quick bright run of three marimba notes
+  function word() {
+    if (!mark('word')) return; const t = now();
+    [1046.5, 1318.5, 1568].forEach((f, i) => marimba(f, t + .05 + i * .07, .2, bus.fx, .4));
+    noise(t + .2, .3, .05, bus.fx, 'highpass', 7000, 0, .7);
+  }
+  // a pal swims by in a lesson: a friendly bubbly hello
+  function pal() {
+    if (!mark('pal')) return; const t = now();
+    [784, 988, 1175].forEach((f, i) => marimba(f, t + i * .08, .16, bus.fx, .45));
+    for (let i = 0; i < 4; i++) osc('sine', 500 + i * 140, t + .28 + i * .06, .09, .05, bus.fx, 900 + i * 160);
+  }
+  // a monster joins the reef: a bright major run into a held chord with sparkle (longer than the round sting)
+  function victory() {
+    if (!mark('victory')) return; const t = now();
+    [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093].forEach((f, i) => { marimba(f, t + i * .09, .42, bus.fx, .5); osc('triangle', f, t + i * .09, .35, .07, bus.fx); });
+    [523.25, 659.25, 783.99, 1046.5].forEach(f => { osc('triangle', f, t + .72, 1.9, .08, bus.fx); osc('sine', f * 1.004, t + .72, 2.1, .05, bus.fx); });
+    osc('sine', 130.81, t + .72, 1.8, .16, bus.fx); osc('sine', 196, t + .72, 1.6, .08, bus.fx);
+    for (let i = 0; i < 16; i++) osc('sine', 2000 + Math.random() * 2800, t + .6 + i * .08, .16, .05, bus.fx);
+  }
+  function flip() { if (!mark('flip')) return; const t = now(); noise(t, .18, .22, bus.fx, 'bandpass', 900, 3200, 1.4); osc('sine', 600, t + .08, .1, .06, bus.fx, 900); }
+  function tap() { if (mark('tap')) osc('sine', 700, now(), .07, .18, bus.fx, 520); }
+
+  // quiet underwater bed: filtered noise that breathes + a slow pad + the odd bubble blip
+  function ambience() {
+    const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain();
+    s.buffer = noiseBuf; s.loop = true; lp.type = 'lowpass'; lp.frequency.value = 380; lp.Q.value = .7;
+    lfo.frequency.value = .07; lg.gain.value = 160; lfo.connect(lg).connect(lp.frequency);
+    g.gain.value = .5; s.connect(lp).connect(g).connect(bus.amb); s.start(); lfo.start();
+    for (const f of [130.81, 196, 329.63]) {
+      const o = ctx.createOscillator(), og = ctx.createGain(), tr = ctx.createOscillator(), tg = ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = f; o.detune.value = Math.random() * 10 - 5;
+      og.gain.value = .05; tr.frequency.value = .1 + Math.random() * .1; tg.gain.value = .03;
+      tr.connect(tg).connect(og.gain); o.connect(og).connect(bus.amb); o.start(); tr.start();
+    }
+  }
+  function tick() {   // called by the game's frame loop: a soft bubble blip every few seconds
+    if (!ctx || muted || ctx.state !== 'running' || now() < blipT) return;
+    blipT = now() + 2.5 + Math.random() * 4;
+    osc('sine', 500 + Math.random() * 300, now(), .12, .05, bus.amb, 1100 + Math.random() * 500);
+  }
+  function duck(on) { if (ctx) bus.amb.gain.setTargetAtTime(on ? LEVEL.amb * .3 : LEVEL.amb, now(), .15); }
+  function setMuted(m) { muted = m; if (ctx) master.gain.setTargetAtTime(m || silent ? 0 : .9, now(), .03); }
+  function setSilent(v) { silent = v; setMuted(muted); }
+  return { init, key, pop, bloop, chime, swish, sting, sparkle, gold, fanfare, flip, tap, rumble, blast, hit, giggle, splash, pal, victory, letter, word, tick, duck, setMuted, log, setSilent, get muted() { return muted; } };
+})();
