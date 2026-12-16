@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>TIDEBORN — Secrets of the Deep</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#09273d" />
+    <meta
+      name="description"
+      content="Every cast is a discovery. Sail the islands of Willow Bay in a fishing adventure you can play offline."
+    />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon-192.png" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+    <link rel="preload" as="image" href="./art/port.webp" />
+    <link rel="preload" as="image" href="./art/logo.webp" />
+    <style>
+      html,
+      body {
+        background: #08293d;
+        margin: 0;
+        color: ivory;
+      }
+      #load {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        background: #08293d;
+        text-align: center;
+        z-index: 100;
+        font:
+          18px Georgia,
+          serif;
+        letter-spacing: 2px;
+      }
+      #load img {
+        width: min(65vw, 650px);
+        margin: 0 auto 4vh;
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/index-BIqPpzY5.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/phaser-DFK5Ua9d.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-bjPaMJqk.css">
+  </head>
+  <body>
+    <div id="world" aria-hidden="true"></div>
+    <main id="hud"></main>
+    <div id="layer"></div>
+    <div role="status" id="message"></div>
+    <div id="load">
+      <img alt="Tideborn — Secrets of the Deep" src="./art/logo.webp" /><span
+        >Every cast is a discovery.</span
+      >
+    </div>
+  </body>
+</html>

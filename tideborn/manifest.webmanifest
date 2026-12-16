@@ -1,0 +1,14 @@
+{
+  "name": "Tideborn — Secrets of the Deep",
+  "short_name": "Tideborn",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#09273d",
+  "theme_color": "#09273d",
+  "icons": [
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}
