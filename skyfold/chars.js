@@ -1,10 +1,191 @@
-window.CHARS=(()=>{const j="skyfold-chars",r=e=>document.querySelector(e),J=[["f","Female"],["m","Male"]],m={f:[["long","Long"],["bun","Bun"],["bob","Bob"],["tufted","Tufted"]],m:[["tufted","Tufted"],["short","Short"],["spiky","Spiky"],["swept","Swept"]]},G=[...m.f,...m.m].map(e=>e[0]),w=[7031354,2826800,15254122,11880494,15241136,4878261,15394544],S=[16767416,15843471,13933162,11039050,8015410],y=[4891593,13653066,5940810,9067209,14723130,14711464,5923960],K=["bladeguard","sparkweaver","windrunner"],D=/[?&]dev\b/.test(location.search),O={f:y[5],m:y[0]},N={f:"long",m:"tufted"},$={body:"m",style:"tufted",hair:w[0],skin:S[0],outfit:y[0]},q=e=>({...$,body:e,style:N[e],outfit:O[e]}),P=e=>"#"+e.toString(16).padStart(6,"0"),R=e=>String(e).replace(/[&<>"]/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[t]);let c={v:1,active:-1,slots:Array(4).fill(null)};function W(){let e=null;try{e=JSON.parse(localStorage.getItem(j))}catch{e=null}return e&&Array.isArray(e.slots)?(c={v:1,active:Number.isInteger(e.active)?e.active:-1,slots:Array.from({length:4},(t,o)=>H(e.slots[o]))},!0):!1}function H(e){if(!e||typeof e!="object")return null;const t=e.look||{},o=(n,i)=>i.includes(n)?n:i[0];return{name:String(e.name||"Novice").slice(0,14),look:{body:t.body==="f"?"f":"m",style:G.includes(t.style)?t.style:"tufted",hair:o(t.hair,w),skin:o(t.skin,S),outfit:o(t.outfit,y)},prog:e.prog&&typeof e.prog=="object"?e.prog:null,test:!!e.test,t:+e.t||0}}const k=()=>{try{localStorage.setItem(j,JSON.stringify(c))}catch{}};function V(e){W()||(e&&typeof e=="object"&&(e.lv>1||e.jlv>1||e.job||e.loot)&&(c.slots[0]={name:"Novice",look:{...$},prog:e,test:!1,t:Date.now()}),k())}function _(e,t){return e>=0&&e<4?(c.slots[e]=H({...t,t:Date.now()}),k(),!0):!1}const M=()=>c.active>=0?c.slots[c.active]:null;function Q(e){const t=M();t&&(t.prog=e,t.t=Date.now(),k())}let d=null;function X(){if(d)return d;const e=PLAYER.rig;if(!e)return null;const t=e.head.children.filter(l=>l.isMesh&&l.material===e.mats.hair&&l!==e.fringe&&l!==e.hairBack),o=(l,u,h,p,A,E)=>{const g=new THREE.Mesh(l,u);return g.position.set(p,A,E),g.castShadow=!0,g.visible=!1,h.add(g),g},n=o(new THREE.SphereGeometry(.12,12,10),e.mats.hair,e.head,0,.2,-.2),i=o(new THREE.SphereGeometry(.13,12,10),e.mats.hair,e.head,0,-.3,-.2);i.scale.set(1,1.9,.7);const s=[[-.15,.25,.08,.7,.3],[-.03,.31,.06,.1,.35],[.11,.28,.06,-.55,.3],[-.2,.17,-.06,1.1,-.3],[.2,.17,-.06,-1.1,-.3],[-.08,.27,-.12,.4,-.6],[.08,.27,-.12,-.4,-.6],[0,.17,-.24,0,-1.2]].map(([l,u,h,p,A])=>{const E=o(new THREE.ConeGeometry(.08,.26,8),e.mats.hair,e.head,l,u,h);return E.rotation.set(A,0,p),E}),f=[-1,1].map(l=>{const u=o(new THREE.BoxGeometry(.07,.018,.02),e.mats.hair,e.head,.1*l,.085,.24);return u.rotation.z=.12*l,u});return d={locks:t.filter(l=>Math.abs(l.position.x)>.2),back:e.hairBack,fringe:e.fringe,bun:n,tail:i,spikes:s,brows:f,bs:e.hairBack.scale.clone(),bp:e.hairBack.position.clone(),fs:e.fringe.scale.clone(),fp:e.fringe.position.clone(),ts:e.torso.scale.clone(),ks:e.skirt.scale.clone()},d.lockS=d.locks.map(l=>l.scale.clone()),d.lockP=d.locks.map(l=>l.position.clone()),d}function b(e){e=e||$,window.JOBS&&JOBS.setOutfit&&JOBS.setOutfit({hair:e.hair,skin:e.skin,tunic:e.outfit});const t=X();if(!t)return;const o=PLAYER.rig,n=e.body==="f";t.back.scale.copy(t.bs),t.back.position.copy(t.bp),t.back.visible=!0,t.fringe.scale.copy(t.fs),t.fringe.position.copy(t.fp);for(const s of[t.bun,t.tail,...t.spikes])s.visible=!1;t.bun.scale.setScalar(1),t.locks.forEach((s,f)=>{s.visible=!0,s.scale.copy(t.lockS[f]),s.position.copy(t.lockP[f])});const i=e.style;t.back.visible=i==="long"||i==="bob",o.shag.visible=i==="tufted",o.ahogeOn=i==="tufted",i==="short"?(t.fringe.scale.set(t.fs.x,t.fs.y*.6,t.fs.z),t.fringe.position.y+=.03,t.locks.forEach(s=>{s.visible=!1})):i==="long"?(t.back.scale.set(t.bs.x*1.05,t.bs.y*1.25,t.bs.z),t.back.position.y-=.05,t.locks.forEach(s=>{s.scale.y*=2.1,s.position.y-=.08})):i==="bun"?(t.bun.visible=!0,t.bun.scale.setScalar(1.3),t.fringe.scale.set(t.fs.x,t.fs.y*.7,t.fs.z),t.locks.forEach(s=>{s.scale.multiplyScalar(.4),s.position.y+=.1})):i==="bob"?(t.back.scale.set(t.bs.x*1.15,t.bs.y*.8,t.bs.z*1.05),t.back.position.y+=.03,t.locks.forEach(s=>{s.scale.set(1.7*s.scale.x,.6*s.scale.y,1.5*s.scale.z),s.position.y+=.05})):i==="tufted"?t.locks.forEach(s=>{s.scale.x*=.75,s.scale.y*=.55,s.position.y+=.06}):i==="spiky"?(t.spikes.forEach(s=>{s.visible=!0}),t.fringe.scale.set(t.fs.x,t.fs.y*.75,t.fs.z),t.locks.forEach(s=>{s.scale.multiplyScalar(.6),s.position.y+=.05})):i==="swept"&&(t.fringe.scale.set(t.fs.x*1.2,t.fs.y*1.35,t.fs.z*1.15),t.fringe.position.x=.04,t.fringe.position.y+=.02,t.locks[0]&&(t.locks[0].visible=!1),t.locks[1]&&t.locks[1].scale.multiplyScalar(.7)),o.torso.scale.x=t.ts.x*(n?.92:1.08),o.torso.scale.z=t.ts.z*(n?.95:1.02),o.skirt.scale.set(t.ks.x*(n?1.1:.98),t.ks.y*(n?1.2:.8),t.ks.z*(n?1.04:.98)),o.armL.position.x=n?.235:.262,o.armR.position.x=-o.armL.position.x,t.brows.forEach(s=>{s.visible=!1}),o.faceRow=n?0:1}let v=null,a=null;const Z=e=>{const t=e&&window.JOBS&&JOBS.JOBS[e.job];return t?t.name:"Novice"};function x(){const e=r("#slots");e&&(e.innerHTML=c.slots.map((t,o)=>t?`<div class="slot"><button class="sl-play" data-play="${o}"><b>${R(t.name)}</b><small>${t.look.body==="f"?"Female":"Male"} &middot; Lv ${t.prog&&t.prog.lv||1} ${Z(t.prog)}${t.test?" &middot; test":""}</small></button><button class="sl-del" data-del="${o}" aria-label="Delete">&#128465;</button></div>`:`<div class="slot"><button class="sl-new" data-new="${o}">+ New character</button></div>`).join(""))}let L=-1,C=0;function tt(e){const t=e.target.closest("button");if(!t)return;const o=t.dataset;if(o.play!==void 0){z(+o.play);return}if(o.new!==void 0){U(+o.new);return}if(o.del!==void 0){const n=+o.del;if(L===n&&performance.now()-C<4e3){c.slots[n]=null,c.active===n&&(c.active=-1),k(),L=-1,x(),AUDIO.play("click");return}L=n,C=performance.now(),t.textContent="Delete?",t.classList.add("arm"),AUDIO.play("click")}}function I(){const e=WORLD.WAKE;e&&(PLAYER.place(e.x,e.z,e.yaw),CAMERA.set(e.yaw,14*Math.PI/180))}function z(e){const t=c.slots[e];t&&(c.active=e,k(),b(t.look),COMBAT.restore(t.prog||{}),b(t.look),t.test||I(),v.play())}function U(e){const t=new Set(c.slots.filter(Boolean).map(n=>n.name));let o=1;for(;t.has(`Hero ${o}`);)o++;a={i:e,name:`Hero ${o}`,look:q("f"),test:!1,job:"bladeguard",t:0},r("#title").hidden=!0,r("#create").hidden=!1,document.body.classList.add("creating"),v.preview(!0),T(),b(a.look)}function F(){a=null,r("#create").hidden=!0,document.body.classList.remove("creating"),v.preview(!1),JOBS.previewJob(null),r("#title").hidden=!1,x()}const B=(e,t)=>`<div class="sw">${t.map(o=>`<button data-k="${e}" data-v="${o}" class="${a.look[e]===o?"on":""}" style="background:${P(o)}" aria-label="${e}"></button>`).join("")}</div>`;function T(){const e=r("#create .panel");e.innerHTML=`<h2>New character</h2>
-      <label class="cname">Name <input id="c-name" maxlength="14" value="${R(a.name)}" autocomplete="off"></label>
-      <div class="crow"><span>Body</span><div class="seg">${J.map(([t,o])=>`<button data-body="${t}" class="${a.look.body===t?"on":""}">${o}</button>`).join("")}</div></div>
-      <div class="crow"><span>Hair</span><div class="seg">${m[a.look.body].map(([t,o])=>`<button data-style="${t}" class="${a.look.style===t?"on":""}">${o}</button>`).join("")}</div></div>
-      <div class="crow"><span>Hair colour</span>${B("hair",w)}</div>
-      <div class="crow"><span>Skin</span>${B("skin",S)}</div>
-      <div class="crow"><span>Outfit</span>${B("outfit",y)}</div>
-      ${D?`<label class="chk ctest"><input id="c-test" type="checkbox" ${a.test?"checked":""}> Test mode <small>Lv 10, Job Lv 10, trial done, potions and gear</small></label>`:""}
-      ${a.test?`<div class="seg cjobs">${K.map(t=>`<button data-job="${t}" class="${a.job===t?"on":""}">${JOBS.JOBS[t].name}</button>`).join("")}</div>`:""}
-      <div class="cbtns"><button id="c-back" class="ghostbtn">Back</button><button id="c-go" class="primary">Start</button></div>`,r("#c-name").oninput=t=>{a.name=t.target.value},r("#c-name").onkeydown=t=>t.stopPropagation()}function et(e){if(!a)return;const t=e.target.closest("button, input");if(!t)return;const o=t.dataset;if(t.id==="c-test"){a.test=t.checked,T(),Y(),AUDIO.play("click");return}if(t.tagName==="BUTTON"){if(o.body){const n=a.look.body;a.look.body=o.body,m[o.body].some(i=>i[0]===a.look.style)||(a.look.style=N[o.body]),a.look.outfit===O[n]&&(a.look.outfit=O[o.body])}else if(o.style)a.look.style=o.style;else if(o.k)a.look[o.k]=+o.v;else if(o.job)a.job=o.job;else if(t.id==="c-back"){AUDIO.play("click"),F();return}else if(t.id==="c-go"){ot();return}else return;AUDIO.play("click"),T(),Y()}}function Y(){b(a.look),JOBS.previewJob(a.test?a.job:null)}function ot(){const e=a.i,t=(a.name||"").trim().slice(0,14)||"Hero",o={...a.look},n=D&&a.test,i=a.job;if(a=null,r("#create").hidden=!0,document.body.classList.remove("creating"),v.preview(!1),JOBS.previewJob(null),c.slots[e]={name:t,look:o,prog:null,test:n,t:Date.now()},c.active=e,COMBAT.restore({}),b(o),n){const s=COMBAT.S,f=LOOT;s.lv=10,JOBS.setJob(i),s.jlv=10,s.trialWon=!0,f.add("red",15),f.add("blue",15),f.L.glints+=2e3;for(const l of["head","armor","cape","boots","acc1"]){const u=Object.keys(GEAR.DEF).find(h=>{const p=GEAR.info(h);return p.tier===1&&(p.slot===l||l==="acc1"&&p.slot==="acc")});u&&(f.add(u,1),f.equip(f.L.gear.length-1))}COMBAT.derive(!0)}c.slots[e].prog=COMBAT.progress(),k(),b(o),n||I(),v.play()}function st(e){v=e,r("#slots").addEventListener("click",tt),r("#create").addEventListener("click",et),r("#create").addEventListener("pointerdown",t=>t.stopPropagation()),x()}return{init:V,bind:st,list:x,importSlot:_,load:z,openCreate:U,closeCreate:F,saveProg:Q,applyLook:b,active:M,creating:()=>!!a,data:()=>c,STYLES:m,BODIES:J,HAIR:w,SKIN:S,OUTFIT:y}})();
+// Skyfold characters: 4 save slots (each its own progress), the title list, the creation screen with a live preview, and test mode.
+// Saved in localStorage 'skyfold-chars'. The old single save (skyfold-v1 prog) moves into slot 1 once.
+window.CHARS = (() => {
+  const KEY = 'skyfold-chars', N = 4, $ = s => document.querySelector(s);
+  // two body types (John: pick gender), each with its own hair styles and default outfit
+  const BODIES = [['f', 'Female'], ['m', 'Male']];
+  const STYLES = { f: [['long', 'Long'], ['bun', 'Bun'], ['bob', 'Bob'], ['tufted', 'Tufted']], m: [['tufted', 'Tufted'], ['short', 'Short'], ['spiky', 'Spiky'], ['swept', 'Swept']] };
+  const ALLSTYLES = [...STYLES.f, ...STYLES.m].map(x => x[0]);
+  const HAIR = [0x6b4a3a, 0x2b2230, 0xe8c26a, 0xb5482e, 0xe88fb0, 0x4a6fb5, 0xeae6f0];
+  const SKIN = [0xffd9b8, 0xf1c08f, 0xd49a6a, 0xa8714a, 0x7a4e32];
+  const OUTFIT = [0x4aa3c9, 0xd0544a, 0x5aa64a, 0x8a5ac9, 0xe0a83a, 0xe07aa8, 0x5a6478];
+  const TESTJOBS = ['bladeguard', 'sparkweaver', 'windrunner'];
+  const DEV = /[?&]dev\b/.test(location.search);   // Test mode only shows with ?dev in the link (John: no test options in the normal game)
+  const DEFOUT = { f: OUTFIT[5], m: OUTFIT[0] }, DEFSTYLE = { f: 'long', m: 'tufted' };
+  const DEFLOOK = { body: 'm', style: 'tufted', hair: HAIR[0], skin: SKIN[0], outfit: OUTFIT[0] };
+  const deflook = b => ({ ...DEFLOOK, body: b, style: DEFSTYLE[b], outfit: DEFOUT[b] });
+  const hex = c => '#' + c.toString(16).padStart(6, '0');
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // ---------- storage ----------
+  let D = { v: 1, active: -1, slots: Array(N).fill(null) };
+  function read() {
+    let raw = null; try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { raw = null; }
+    if (raw && Array.isArray(raw.slots)) { D = { v: 1, active: Number.isInteger(raw.active) ? raw.active : -1, slots: Array.from({ length: N }, (_, i) => clean(raw.slots[i])) }; return true; }
+    return false;
+  }
+  function clean(s) {
+    if (!s || typeof s !== 'object') return null;
+    const lk = s.look || {}, pick = (v, arr) => arr.includes(v) ? v : arr[0];
+    return { name: String(s.name || 'Novice').slice(0, 14), look: { body: lk.body === 'f' ? 'f' : 'm', style: ALLSTYLES.includes(lk.style) ? lk.style : 'tufted', hair: pick(lk.hair, HAIR), skin: pick(lk.skin, SKIN), outfit: pick(lk.outfit, OUTFIT) },
+      prog: s.prog && typeof s.prog === 'object' ? s.prog : null, test: !!s.test, t: +s.t || 0 };
+  }
+  function write(data = D) {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
+    catch (e) { return false; }
+  }
+  // first run with characters: the old save becomes slot 1 so nothing is lost
+  function init(oldProg) {
+    if (read()) return;
+    if (oldProg && typeof oldProg === 'object' && (oldProg.lv > 1 || oldProg.jlv > 1 || oldProg.job || oldProg.loot)) D.slots[0] = { name: 'Novice', look: { ...DEFLOOK }, prog: oldProg, test: false, t: Date.now() };
+    write();
+  }
+  // Publish the entire import only after the single storage write succeeds.
+  function importSlots(entries) {
+    const slots = D.slots.slice();
+    for (const [i, s] of entries) {
+      if (!Number.isInteger(i) || i < 0 || i >= N || !s) return false;
+      slots[i] = clean({ ...s, t: Date.now() });
+    }
+    if (!write({ ...D, slots })) return false;
+    D.slots = slots;
+    return true;
+  }
+  const importSlot = (i, s) => importSlots([[i, s]]);
+  const active = () => D.active >= 0 ? D.slots[D.active] : null;
+  function saveProg(p) { const s = active(); if (!s) return; s.prog = p; s.t = Date.now(); write(); }
+
+  // ---------- look on the rig ----------
+  let H = null;
+  function hairRig() {
+    if (H) return H; const r = PLAYER.rig; if (!r) return null;
+    const parts = r.head.children.filter(m => m.isMesh && m.material === r.mats.hair && m !== r.fringe && m !== r.hairBack);
+    const add = (geo, mat, par, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.visible = false; par.add(m); return m; };
+    const bun = add(new THREE.SphereGeometry(0.12, 12, 10), r.mats.hair, r.head, 0, 0.2, -0.2);
+    const tail = add(new THREE.SphereGeometry(0.13, 12, 10), r.mats.hair, r.head, 0, -0.3, -0.2); tail.scale.set(1, 1.9, 0.7);
+    const spikes = [[-0.15, 0.25, 0.08, 0.7, 0.3], [-0.03, 0.31, 0.06, 0.1, 0.35], [0.11, 0.28, 0.06, -0.55, 0.3], [-0.2, 0.17, -0.06, 1.1, -0.3], [0.2, 0.17, -0.06, -1.1, -0.3], [-0.08, 0.27, -0.12, 0.4, -0.6], [0.08, 0.27, -0.12, -0.4, -0.6], [0, 0.17, -0.24, 0, -1.2]].map(([x, y, z, rz, rx]) => { const m = add(new THREE.ConeGeometry(0.08, 0.26, 8), r.mats.hair, r.head, x, y, z); m.rotation.set(rx, 0, rz); return m; });   // spikes all round the head
+    // face: brows on the male face
+    const brows = [-1, 1].map(sd => { const m = add(new THREE.BoxGeometry(0.07, 0.018, 0.02), r.mats.hair, r.head, 0.1 * sd, 0.085, 0.24); m.rotation.z = 0.12 * sd; return m; });
+    H = { locks: parts.filter(m => Math.abs(m.position.x) > 0.2), back: r.hairBack, fringe: r.fringe, bun, tail, spikes, brows, bs: r.hairBack.scale.clone(), bp: r.hairBack.position.clone(),
+      fs: r.fringe.scale.clone(), fp: r.fringe.position.clone(), ts: r.torso.scale.clone(), ks: r.skirt.scale.clone() };
+    H.lockS = H.locks.map(m => m.scale.clone()); H.lockP = H.locks.map(m => m.position.clone());
+    return H;
+  }
+  function applyLook(lk) {
+    lk = lk || DEFLOOK; if (window.JOBS && JOBS.setOutfit) JOBS.setOutfit({ hair: lk.hair, skin: lk.skin, tunic: lk.outfit });
+    const h = hairRig(); if (!h) return; const r = PLAYER.rig, f = lk.body === 'f';
+    h.back.scale.copy(h.bs); h.back.position.copy(h.bp); h.back.visible = true; h.fringe.scale.copy(h.fs); h.fringe.position.copy(h.fp);
+    for (const m of [h.bun, h.tail, ...h.spikes]) m.visible = false; h.bun.scale.setScalar(1);
+    h.locks.forEach((m, i) => { m.visible = true; m.scale.copy(h.lockS[i]); m.position.copy(h.lockP[i]); });
+    const st = lk.style;
+    // every style is built only from its own pieces on a smooth scalp (John: no shared base hair, so each style reads apart)
+    h.back.visible = st === 'long' || st === 'bob'; r.shag.visible = st === 'tufted'; r.ahogeOn = st === 'tufted';
+    if (st === 'short') { h.fringe.scale.set(h.fs.x, h.fs.y * 0.6, h.fs.z); h.fringe.position.y += 0.03; h.locks.forEach(m => { m.visible = false; }); }   // a neat crop
+    else if (st === 'long') { h.back.scale.set(h.bs.x * 1.05, h.bs.y * 1.25, h.bs.z); h.back.position.y -= 0.05; h.locks.forEach(m => { m.scale.y *= 2.1; m.position.y -= 0.08; }); }   // long straight hair down the back
+    else if (st === 'bun') { h.bun.visible = true; h.bun.scale.setScalar(1.3); h.fringe.scale.set(h.fs.x, h.fs.y * 0.7, h.fs.z); h.locks.forEach(m => { m.scale.multiplyScalar(0.4); m.position.y += 0.1; }); }   // pulled up into a big top bun
+    else if (st === 'bob') { h.back.scale.set(h.bs.x * 1.15, h.bs.y * 0.8, h.bs.z * 1.05); h.back.position.y += 0.03; h.locks.forEach(m => { m.scale.set(1.7 * m.scale.x, 0.6 * m.scale.y, 1.5 * m.scale.z); m.position.y += 0.05; }); }   // chin-length and full
+    else if (st === 'tufted') { h.locks.forEach(m => { m.scale.x *= 0.75; m.scale.y *= 0.55; m.position.y += 0.06; }); }   // tousled locks all round plus the ahoge
+    else if (st === 'spiky') { h.spikes.forEach(m => { m.visible = true; }); h.fringe.scale.set(h.fs.x, h.fs.y * 0.75, h.fs.z); h.locks.forEach(m => { m.scale.multiplyScalar(0.6); m.position.y += 0.05; }); }
+    else if (st === 'swept') { h.fringe.scale.set(h.fs.x * 1.2, h.fs.y * 1.35, h.fs.z * 1.15); h.fringe.position.x = 0.04; h.fringe.position.y += 0.02; h.locks[0] && (h.locks[0].visible = false); h.locks[1] && h.locks[1].scale.multiplyScalar(0.7); }   // a side-swept fringe
+    // body: female narrower shoulders and a flared longer tunic; male broader, a shorter hem, brows
+    r.torso.scale.x = h.ts.x * (f ? 0.92 : 1.08); r.torso.scale.z = h.ts.z * (f ? 0.95 : 1.02);
+    r.skirt.scale.set(h.ks.x * (f ? 1.1 : 0.98), h.ks.y * (f ? 1.2 : 0.8), h.ks.z * (f ? 1.04 : 0.98));
+    r.armL.position.x = f ? 0.235 : 0.262; r.armR.position.x = -r.armL.position.x;
+    h.brows.forEach(m => { m.visible = false; }); r.faceRow = f ? 0 : 1;   // brows and lashes are drawn in the face atlas (player.js): row 1 is the male face
+  }
+
+  // ---------- title list and creation screen ----------
+  let api = null, C = null;   // C: the creation state while the screen is open
+  const jobName = p => { const j = p && window.JOBS && JOBS.JOBS[p.job]; return j ? j.name : 'Novice'; };
+  function list() {
+    const el = $('#slots'); if (!el) return;
+    el.innerHTML = D.slots.map((s, i) => s
+      ? `<div class="slot"><button class="sl-play" data-play="${i}"><b>${esc(s.name)}</b><small>${s.look.body === 'f' ? 'Female' : 'Male'} &middot; Lv ${esc((s.prog && s.prog.lv) || 1)} ${jobName(s.prog)}${s.test ? ' &middot; test' : ''}</small></button><button class="sl-del" data-del="${i}" aria-label="Delete">&#128465;</button></div>`
+      : `<div class="slot"><button class="sl-new" data-new="${i}">+ New character</button></div>`).join('');
+  }
+  let delArm = -1, delT = 0;
+  function onList(e) {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.play !== undefined) { load(+d.play); return; }
+    if (d.new !== undefined) { openCreate(+d.new); return; }
+    if (d.del !== undefined) {
+      const i = +d.del;
+      if (delArm === i && performance.now() - delT < 4000) { D.slots[i] = null; if (D.active === i) D.active = -1; write(); delArm = -1; list(); AUDIO.play('click'); return; }
+      delArm = i; delT = performance.now(); b.textContent = 'Delete?'; b.classList.add('arm'); AUDIO.play('click');
+    }
+  }
+  function toTown() { const w = WORLD.WAKE; if (!w) return; PLAYER.place(w.x, w.z, w.yaw); CAMERA.set(w.yaw, 14 * Math.PI / 180); }
+  function load(i) {
+    const s = D.slots[i]; if (!s) return;
+    D.active = i; write(); applyLook(s.look); COMBAT.restore(s.prog || {}); applyLook(s.look);
+    if (!s.test) toTown();   // positions aren't saved: every character comes back by the Waystone (test mode keeps the old start)
+    api.play();
+  }
+  function openCreate(i) {
+    const used = new Set(D.slots.filter(Boolean).map(s => s.name));
+    let n = 1; while (used.has(`Hero ${n}`)) n++;
+    C = { i, name: `Hero ${n}`, look: deflook('f'), test: false, job: 'bladeguard', t: 0 };
+    $('#title').hidden = true; $('#create').hidden = false; document.body.classList.add('creating');
+    api.preview(true); draw(); applyLook(C.look);
+  }
+  function closeCreate() {
+    C = null; $('#create').hidden = true; document.body.classList.remove('creating'); api.preview(false);
+    JOBS.previewJob(null); $('#title').hidden = false; list();
+  }
+  const sw = (k, arr) => `<div class="sw">${arr.map(c => `<button data-k="${k}" data-v="${c}" class="${C.look[k] === c ? 'on' : ''}" style="background:${hex(c)}" aria-label="${k}"></button>`).join('')}</div>`;
+  function draw() {
+    const el = $('#create .panel');
+    el.innerHTML = `<h2>New character</h2>
+      <label class="cname">Name <input id="c-name" maxlength="14" value="${esc(C.name)}" autocomplete="off"></label>
+      <div class="crow"><span>Body</span><div class="seg">${BODIES.map(([k, n]) => `<button data-body="${k}" class="${C.look.body === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      <div class="crow"><span>Hair</span><div class="seg">${STYLES[C.look.body].map(([k, n]) => `<button data-style="${k}" class="${C.look.style === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      <div class="crow"><span>Hair colour</span>${sw('hair', HAIR)}</div>
+      <div class="crow"><span>Skin</span>${sw('skin', SKIN)}</div>
+      <div class="crow"><span>Outfit</span>${sw('outfit', OUTFIT)}</div>
+      ${DEV ? `<label class="chk ctest"><input id="c-test" type="checkbox" ${C.test ? 'checked' : ''}> Test mode <small>Lv 10, Job Lv 10, trial done, potions and gear</small></label>` : ''}
+      ${C.test ? `<div class="seg cjobs">${TESTJOBS.map(k => `<button data-job="${k}" class="${C.job === k ? 'on' : ''}">${JOBS.JOBS[k].name}</button>`).join('')}</div>` : ''}
+      <div class="cbtns"><button id="c-back" class="ghostbtn">Back</button><button id="c-go" class="primary">Start</button></div>`;
+    $('#c-name').oninput = e => { C.name = e.target.value; };
+    $('#c-name').onkeydown = e => e.stopPropagation();
+  }
+  function onCreate(e) {
+    if (!C) return; const b = e.target.closest('button, input'); if (!b) return; const d = b.dataset;
+    if (b.id === 'c-test') { C.test = b.checked; draw(); preview(); AUDIO.play('click'); return; }
+    if (b.tagName !== 'BUTTON') return;
+    if (d.body) { const o = C.look.body; C.look.body = d.body; if (!STYLES[d.body].some(x => x[0] === C.look.style)) C.look.style = DEFSTYLE[d.body]; if (C.look.outfit === DEFOUT[o]) C.look.outfit = DEFOUT[d.body]; }
+    else if (d.style) C.look.style = d.style; else if (d.k) C.look[d.k] = +d.v; else if (d.job) C.job = d.job;
+    else if (b.id === 'c-back') { AUDIO.play('click'); closeCreate(); return; }
+    else if (b.id === 'c-go') { create(); return; }
+    else return;
+    AUDIO.play('click'); draw(); preview();
+  }
+  function preview() { applyLook(C.look); JOBS.previewJob(C.test ? C.job : null); }
+  function create() {
+    const i = C.i, name = (C.name || '').trim().slice(0, 14) || 'Hero', look = { ...C.look }, test = DEV && C.test, job = C.job;
+    C = null; $('#create').hidden = true; document.body.classList.remove('creating'); api.preview(false); JOBS.previewJob(null);
+    D.slots[i] = { name, look, prog: null, test, t: Date.now() }; D.active = i;
+    COMBAT.restore({}); applyLook(look);
+    if (test) {
+      const S = COMBAT.S, LT = LOOT;
+      S.lv = 10; JOBS.setJob(job); S.jlv = 10; S.trialWon = true;
+      LT.add('red', 15); LT.add('blue', 15); LT.L.glints += 2000;
+      // a Fine piece for each armor slot, worn
+      for (const sl of ['head', 'armor', 'cape', 'boots', 'acc1']) {
+        const id = Object.keys(GEAR.DEF).find(k => { const f = GEAR.info(k); return f.tier === 1 && (f.slot === sl || (sl === 'acc1' && f.slot === 'acc')); });
+        if (id) { LT.add(id, 1); LT.equip(LT.L.gear.length - 1); }
+      }
+      COMBAT.derive(true);
+    }
+    D.slots[i].prog = COMBAT.progress(); write(); applyLook(look);
+    if (!test) toTown();   // new characters start in Hearthrock by the Waystone
+    api.play();
+  }
+  function bind(a) {
+    api = a;
+    $('#slots').addEventListener('click', onList);
+    $('#create').addEventListener('click', onCreate);
+    $('#create').addEventListener('pointerdown', e => e.stopPropagation());
+    list();
+  }
+  return { init, bind, list, importSlots, importSlot, load, openCreate, closeCreate, saveProg, applyLook, active, creating: () => !!C, data: () => D, STYLES, BODIES, HAIR, SKIN, OUTFIT };
+})();

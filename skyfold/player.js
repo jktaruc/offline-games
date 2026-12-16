@@ -1,16 +1,841 @@
-window.PLAYER=(()=>{const R=WORLD,O=PHYS,q=THREE.Vector3,y={walk:4.5,sprint:7.5,tired:3,accelT:.15,turn:720,air:.4,jumpH:1.5,jumpT:.4,coyote:.1,grabDelay:.12,buffer:.1,jumpCut:.5,maxFall:45,climbAngle:56,climb:1.8,climbSprint:2.6,climbJump:1.6,climbJumpT:.25,mantle:1.2,glideMinH:2.5,glide:7,sink:1.6,glideTurn:170,stam:100,stSprint:15,stClimb:10,stClimbSprint:18,stClimbJump:20,stGlide:7,stRefill:35,stDelay:.6,stLow:25,heavyFall:6,heavyT:.35,dodgeT:.42,dodgeV:16,dodgeIF:[.02,.3],stDodge:18,fallHurt:12,fallKO:30},x0=2*y.jumpH/y.jumpT**2,V0=2*y.jumpH/y.jumpT,t={pos:new q,prev:new q,vel:new q,yaw:0,state:"ground",stam:y.stam,exhausted:!1,drainT:9,coyote:0,buffer:0,jumping:!1,fallTop:0,wall:new q(0,0,1),wallKind:"stone",wallMiss:0,regrab:0,dashT:0,dashDir:new q,mantle:null,landT:0,groundKind:"grass",groundT:0,safe:new q,safeT:0,fade:0,respawn:0,sprinting:!1,events:[],stepPhase:0,climbPhase:0,hag:0,pushT:0,airT:0,glideT:0,turnRate:0,act:null,dodge:null,hurtT:0,faceYaw:null,inv:!1,dead:!1},B=(o,i={})=>t.events.push(Object.assign({type:o},i)),R0=(o,i)=>{let e=(i-o)%(Math.PI*2);return e>Math.PI&&(e-=Math.PI*2),e<-Math.PI&&(e+=Math.PI*2),e},b0=(o,i,e)=>{const a=R0(t.yaw,o),u=i*Math.PI/180*e;t.yaw+=Math.max(-u,Math.min(u,a)),t.turnRate=a};function m0(o){o<=0||(t.stam=Math.max(0,t.stam-o),t.drainT=0,t.stam<=0&&!t.exhausted&&(t.exhausted=!0,B("exhausted")))}const w0=()=>!t.exhausted&&t.stam>0;function _0(){const o=R.groundAt(t.pos.x,t.pos.z,t.pos.y+.1);return o.y<=R.NONE?1e9:t.pos.y-o.y}function X0(o,i,e,a){const u=o-t.vel.x,m=i-t.vel.z,A=Math.hypot(u,m);if(A<1e-6)return;const G=Math.max(y.walk,Math.hypot(o,i),Math.hypot(t.vel.x,t.vel.z)),h=2*G/y.accelT*Math.sqrt(Math.min(1,Math.max(.03,A/G)))*e,I=Math.min(1,h*a/A);t.vel.x+=u*I,t.vel.z+=m*I}function J0(o,i,e=0,a){const u=R.groundAt(o,i,a===void 0?1e9:a+.5);t.pos.set(o,a===void 0?u.y:Math.max(u.y,a),i),t.prev.copy(t.pos),t.vel.set(0,0,0),t.yaw=e,t.state="ground",t.mantle=null,t.landT=0,t.dashT=0,t.buffer=0,t.coyote=0,t.jumping=!1,t.fallTop=t.pos.y,t.regrab=0,t.act=null,t.dodge=null,t.hurtT=0,O.resolve(t.pos,t.vel),t.safe.copy(t.pos),t.groundT=1}function Z0(){t.vel.y=V0,t.state="air",t.jumping=!0,t.walkOff=!1,t.buffer=0,t.coyote=0,t.fallTop=t.pos.y,t.airT=0,B("jump",{kind:t.groundKind})}function z0(o){t.state="climb",t.climbY0=t.climbBest=t.pos.y,t.climbBestT=0,t.wall.set(o.wnx,o.wny,o.wnz).normalize(),t.wallKind=o.wkind,t.wallMiss=0,t.dashT=0,t.vel.set(0,0,0),t.jumping=!1,B("climbStart",{kind:o.wkind})}function M0(o,i,e){const a=i-t.pos.y;t.mantle={from:t.pos.clone(),to:new q(o,i+.02,e),t:0,dur:.18+.22*Math.max(0,a)},t.state="mantle",t.vel.set(0,0,0),B("mantle",{h:a})}function v0(o,i,e=y.mantle,a=!1){const u=Math.hypot(o,i);if(u<.2)return null;o/=u,i/=u;for(const m of a?[0,.12]:[0])for(const A of a?[.3,.45,.75,1.1,1.5,2,2.5]:[.45,.75]){const G=t.pos.x-o*(O.R+A),h=t.pos.z-i*(O.R+A),I=R.groundAt(G,h,t.pos.y+e);if(I.y<=R.NONE||I.ny<R.WALK-m)continue;const f=I.y-t.pos.y;if(!(f<(a&&!m&&t.pos.y-t.climbY0>1?-.3:.15)||f>e)&&O.free(G,I.y+.05,h))return[G,I.y,h]}return null}function Rt(){if(!w0())return!1;const o=Math.hypot(t.vel.x,t.vel.z);if(o<.5)return!1;const i=t.vel.x/o,e=t.vel.z/o,a=t.pos.x,u=t.pos.y,m=t.pos.z,A=R.groundAt(a+i*.8,m+e*.8,u+.2);if(A.y>R.NONE&&A.y>u-2.5)return!1;for(const G of[1.4,1.8,1])for(const h of[.15,0,-.2,-.45,-.7,-.95]){const I=a+i*h,f=m+e*h,l=u-G,b=R.query(I,l+O.SPH[1],f,O.R+.5);if(b.wd>O.R+.5||b.wny>=R.WALK||b.wkind==="noclimb"||b.wnx*i+b.wnz*e<.3)continue;const v={wnx:b.wnx,wny:b.wny,wnz:b.wnz,wkind:b.wkind},N=b.wd-O.R-.03;if(t.pos.set(I-b.wnx*N,l,f-b.wnz*N),!O.free(t.pos.x,t.pos.y,t.pos.z,.3)){t.pos.set(a,u,m);continue}return t.yaw=Math.atan2(-b.wnx,-b.wnz),z0(v),t.regrab=0,B("edgeGrab"),!0}return!1}function P0(o,i){const e=Math.hypot(o,i)||1;o/=e,i/=e;for(const a of[.15,.3,.6,.9,1.2,1.5]){const u=t.pos.x-o*(O.R+a),m=t.pos.z-i*(O.R+a),A=R.groundAt(u,m,t.pos.y+1);if(A.y<=R.NONE||A.ny<R.WALK)continue;const G=A.y-t.pos.y;if(!(G<-1||G>1)&&O.free(u,A.y+.05,m))return[u,A.y,m]}return null}function zt(){let o=null;for(const e of O.SPH){const a=R.query(t.pos.x,t.pos.y+e,t.pos.z,O.R+.4);a.wd<=O.R+.4&&a.wny<R.WALK&&a.wkind!=="noclimb"&&(!o||a.wd<o.wd)&&(o={...a})}if(!o){const e=t.wall,a=Math.hypot(e.x,e.z)||1;for(const u of[.25,.6,1]){const m=R.sample(t.pos.x-e.x/a*(O.R+u),t.pos.z-e.z/a*(O.R+u),!0);if(m.h>t.pos.y+.3+u*.5&&m.ny<R.WALK&&Math.hypot(m.nx,m.nz)>.2)return t.wall.set(m.nx,m.ny,m.nz).normalize(),!0}return!1}const i=Math.max(0,o.wd-O.R-.02);return t.pos.x-=o.wnx*i,t.pos.y-=o.wny*i,t.pos.z-=o.wnz*i,t.wall.set(o.wnx,o.wny,o.wnz).normalize(),t.wallKind=o.wkind,!0}function $0(o){const i=t.fallTop-t.pos.y,e=i>y.heavyFall,a=-Math.min(0,t.vel.y);t.state=e?"land":"ground",t.landT=e?y.heavyT:0,t.jumping=!1,t.groundT=0,e&&(t.vel.x*=.2,t.vel.z*=.2),t.vel.y=0,t.groundKind=o.gkind,B("land",{heavy:e,fall:i,speed:a,kind:o.gkind,from:t.state0})}const Pt=new Set(["ground","land","act","dodge","hurt","down"]);function Ht(o,i){t.state="act",t.act={sk:o,t:0,face:i,air:!1,landed:-1,done:{}},t.mantle=null,t.dodge=null,t.jumping=!1,o.keepV||(t.vel.x*=.6,t.vel.z*=.6)}function St(o,i){const e=Math.hypot(o,i);e<.1?(o=-Math.sin(t.yaw),i=-Math.cos(t.yaw)):(o/=e,i/=e),t.state="dodge",t.dodge={t:0,x:o,z:i,back:e<.1},t.act=null,m0(y.stDodge),e>=.1&&(t.yaw=Math.atan2(o,i)),B("dodge",{back:e<.1})}function U0(o,i,e,a=.32){(t.state==="climb"||t.state==="glide")&&(t.regrab=.5,t.state==="glide"&&B("glideClose",{quiet:!0})),t.state="hurt",t.hurtT=a,t.act=null,t.dodge=null,t.mantle=null,t.jumping=!1,t.vel.set(o*e,e>4?3.5:1.5,i*e),t.fallTop=t.pos.y}const It=o=>{U0(0,0,0,o),t.state="down",t.vel.set(0,0,0)};function L0(o){t.vel.y-=x0*o;const i=O.move(t.pos,t.vel,o);if(!i.ground&&t.vel.y<=0){const e=R.groundAt(t.pos.x,t.pos.z,t.pos.y+.05);e.y>R.NONE&&t.pos.y-e.y<.3&&e.ny>=R.WALK&&(t.pos.y=e.y,O.resolve(t.pos,t.vel),i.ground=!0,i.gkind=e.kind)}return i.ground&&(t.vel.y<0&&(t.vel.y=0),t.groundKind=i.gkind,t.fallTop=t.pos.y),i}const H0=()=>{t.state="air",t.airT=.1,t.coyote=0,t.jumping=!1,t.act=null,t.dodge=null};function Gt(o,i,e){t.prev.copy(t.pos),t.events.length=Math.min(t.events.length,64),t.state0=t.state;const a=Math.sin(e),u=Math.cos(e),m=a*i.ay-u*i.ax,A=u*i.ay+a*i.ax,G=Math.min(1,Math.hypot(i.ax,i.ay));i.jump?t.buffer=y.buffer:t.buffer=Math.max(0,t.buffer-o),t.regrab=Math.max(0,t.regrab-o),t.drainT+=o,t.hag=_0(),t.sprinting=!1;let h;switch(t.respawn>0?(t.respawn+=o,t.fade=Math.min(1,t.respawn/.5),t.respawn>=.5&&(J0(t.safe.x,t.safe.z,t.yaw,t.safe.y),t.respawn=-.5,B("respawn"))):t.respawn<0&&(t.respawn=Math.min(0,t.respawn+o),t.fade=-t.respawn/.5),t.state){case"ground":case"land":{const f=t.state==="land";f&&(t.landT-=o,t.landT<=0&&(t.state="ground"));const l=i.sprint&&G>.1&&!t.exhausted&&!f,b=f?0:t.exhausted?y.tired:l?y.sprint:y.walk;X0(m*b,A*b,f?.5:1,o);const v=Math.hypot(t.vel.x,t.vel.z);if(l&&v>y.walk*.6&&(t.sprinting=!0,m0(y.stSprint*o)),t.faceYaw!==null&&!t.sprinting&&!f?b0(t.faceYaw,y.turn,o):G>.1&&!f&&b0(Math.atan2(m,A),y.turn,o),t.vel.y=-2,t.buffer>0&&!f){Z0();break}const N=t.pos.x,D=t.pos.z;h=O.move(t.pos,t.vel,o);const j=t.nm||(t.nm={x:N,z:D,t:0,v:9});j.t+=o,j.t>=.25&&(j.v=Math.hypot(t.pos.x-j.x,t.pos.z-j.z)/j.t,j.x=t.pos.x,j.z=t.pos.z,j.t=0);const Z=Math.min(Math.hypot(t.pos.x-N,t.pos.z-D)/o,j.v);if(!h.ground&&t.vel.y<=0){const W=R.groundAt(t.pos.x,t.pos.z,t.pos.y+.05);W.y>R.NONE&&t.pos.y-W.y<.55&&W.ny>=R.WALK&&(t.pos.y=W.y,O.resolve(t.pos,t.vel),h.ground=!0,h.gkind=W.kind)}if(t.vel.y=0,!h.ground){t.walkOff=!t.sprinting,t.state="air",t.coyote=y.coyote,t.fallTop=t.pos.y,t.airT=0,t.jumping=!1;break}t.groundKind=h.gkind,t.groundT+=o;const Q=t.stepPhase;if(t.stepPhase+=v*o/(t.sprinting?1.05:.78),Math.floor(t.stepPhase)!==Math.floor(Q)&&v>.6&&B("step",{kind:t.groundKind,sprint:t.sprinting,speed:v}),h.wall&&!f&&G>.1&&h.wny<R.WALK){const W=-(m*h.wnx+A*h.wnz)/(Math.hypot(h.wnx,h.wnz)||1)/Math.max(G,.001),n0=h.wkind==="noclimb";if(W>.4||W>.15&&Z<.6){t.pushT+=o;const S=v0(h.wnx,h.wnz,n0?.6:y.mantle);S?M0(...S):!n0&&t.pushT>.06&&w0()&&z0(h)}else t.pushT=Math.max(0,t.pushT-o*.5)}else t.pushT=G>.1&&Z<.6?Math.max(0,t.pushT-o*.5):0;break}case"air":{if(t.airT+=o,t.coyote=Math.max(0,t.coyote-o),t.walkOff&&!t.jumping&&t.buffer<=0&&t.airT>=y.grabDelay&&t.airT<.45&&t.vel.y<=0&&Rt()){t.walkOff=!1;break}if(t.coyote>0&&t.buffer>0)Z0();else if(i.jump&&t.hag>=y.glideMinH&&w0()&&t.airT>.05){t.state="glide",t.buffer=0,t.glideT=0,t.jumping=!1,B("glideOpen");break}if(t.jumping&&!i.jumpHeld&&t.vel.y>0&&(t.vel.y*=y.jumpCut,t.jumping=!1),G>.1){const f=Math.hypot(t.vel.x,t.vel.z),l=Math.max(t.exhausted?y.tired:i.sprint?y.sprint:y.walk,Math.min(f,y.sprint));X0(m*l,A*l,y.air,o),b0(Math.atan2(m,A),y.turn*.6,o)}if(t.vel.y-=x0*o*.5,h=O.move(t.pos,t.vel,o),t.vel.y=Math.max(-y.maxFall,t.vel.y-x0*o*.5),t.vel.y<=0&&(t.jumping=!1),t.fallTop=Math.max(t.fallTop,t.pos.y),h.ground&&t.vel.y<=.01){$0(h);break}if(h.wall&&h.wny<R.WALK&&h.wkind!=="noclimb"&&t.regrab<=0&&w0()&&G>.1&&-(m*h.wnx+A*h.wnz)/(Math.hypot(h.wnx,h.wnz)||1)/G>.3){const l=v0(h.wnx,h.wnz);l?M0(...l):z0(h)}break}case"glide":{if(t.glideT+=o,i.jump&&t.glideT>.1){t.state="air",t.airT=.1,t.fallTop=t.pos.y,B("glideClose");break}G>.1?b0(Math.atan2(m,A),y.glideTurn,o):t.turnRate*=.9;const f=Math.hypot(t.vel.x,t.vel.z),l=f+(y.glide-f)*(1-Math.exp(-o*3.5));if(t.vel.x=Math.sin(t.yaw)*l,t.vel.z=Math.cos(t.yaw)*l,t.vel.y+=(-y.sink-t.vel.y)*(1-Math.exp(-o*5)),m0(y.stGlide*o),t.fallTop=t.pos.y,h=O.move(t.pos,t.vel,o),t.exhausted){t.state="air",t.airT=.1,B("glideClose",{tired:!0});break}if(h.ground){$0(h);break}h.wall&&h.wny<R.WALK&&h.wkind!=="noclimb"&&w0()&&-(Math.sin(t.yaw)*h.wnx+Math.cos(t.yaw)*h.wnz)/(Math.hypot(h.wnx,h.wnz)||1)>.4&&(B("glideClose",{quiet:!0}),z0(h));break}case"climb":{const f=t.wall,l=Math.hypot(f.x,f.z)||1,b=f.x/l,v=f.z/l,N=-f.x*f.y,D=1-f.y*f.y,j=-f.z*f.y,Z=Math.hypot(N,D,j)||1,Q=N/Z,W=D/Z,n0=j/Z,S=v,c0=-b;if(b0(Math.atan2(-b,-v),900,o),t.fallTop=t.pos.y,t.exhausted||t.stam<=0){t.state="air",t.airT=0,t.regrab=.5,t.vel.set(b*1.2,0,v*1.2),B("letGo",{tired:!0});break}if(i.drop){t.state="air",t.airT=0,t.regrab=.4,t.vel.set(b*1.5,0,v*1.5),B("drop");break}if(i.jump&&t.dashT<=0){const M=Q*i.ay+S*i.ax,L=W*i.ay,X=n0*i.ay+c0*i.ax,V=Math.hypot(M,L,X);if(V>.1?t.dashDir.set(M/V,L/V,X/V):t.dashDir.set(Q,W,n0),t.dashT=y.climbJumpT,m0(y.stClimbJump),B("climbJump"),t.exhausted){t.dashT=0;break}}let s0=0;if(t.dashT>0){const M=y.climbJump/y.climbJumpT;t.dashT-=o,t.vel.set(t.dashDir.x*M,t.dashDir.y*M,t.dashDir.z*M),s0=1,t.climbPhase+=M*o}else{const M=i.sprint&&G>.1,L=M?y.climbSprint:y.climb;t.vel.set((Q*i.ay+S*i.ax)*L,W*i.ay*L,(n0*i.ay+c0*i.ax)*L),s0=G,G>.1&&(m0((M?y.stClimbSprint:y.stClimb)*o*G),t.climbPhase+=L*G*o)}t.vel.x-=f.x*1.5,t.vel.y-=f.y*1.5,t.vel.z-=f.z*1.5;const u0=t.climbPhase,w=t.pos.y;h=O.move(t.pos,t.vel,o),i.ay<-.1&&t.dashT<=0&&w-t.pos.y<.004&&(t.pos.x+=f.x*.06,t.pos.z+=f.z*.06,t.pos.y-=.02),Math.floor(u0/.55)!==Math.floor(t.climbPhase/.55)&&B("grip",{kind:t.wallKind});const i0=t.dashT>0?t.dashDir.y>.2:i.ay>.1;if(t.climbStall=i0&&t.pos.y-w<.004?(t.climbStall||0)+o:0,i0){const M=v0(b,v,y.mantle+(t.climbStall>.15||f.y>R.WALK-.2?1:.5),!0);if(M){M0(...M);break}}if(!i0||t.pos.y>t.climbBest+.1?(t.climbBest=t.pos.y,t.climbBestT=0):t.climbBestT+=o,t.climbBestT>.5){t.climbBestT=0;const M=P0(b,v)||P0(-b,-v);if(M){M0(...M);break}}if(h.wall&&h.wny<R.WALK)t.wall.set(h.wnx,h.wny,h.wnz).normalize(),t.wallKind=h.wkind,t.wallMiss=0;else if(i.ay>-.1&&zt())t.wallMiss=0;else if(++t.wallMiss>4){if(i0){const M=v0(b,v,y.mantle+.9,!0)||P0(b,v);if(M){M0(...M);break}}h.ground?(t.state="ground",t.vel.set(0,0,0),B("land",{heavy:!1,fall:0,speed:1,kind:h.gkind})):(t.state="air",t.airT=0,t.regrab=.25,t.vel.set(b,0,v));break}if(h.ground&&i.ay<-.1&&t.dashT<=0){const M=R.groundAt(t.pos.x,t.pos.z,t.pos.y+.3);M.y>R.NONE&&M.ny>=R.WALK&&t.pos.y-M.y<.35&&(t.state="ground",t.vel.set(0,0,0),t.groundKind=h.gkind)}t.moving=s0;break}case"act":{const f=t.act,l=f.sk;if(f.t+=o*(t.aspd||1)*(l.spd||1),f.face!==null&&f.t<(l.turnT||l.wind+.06)){const v=R0(t.yaw,f.face);t.yaw+=v*(1-Math.exp(-o*24)),t.turnRate=v}let b=0;if(l.lunge&&f.t>=l.lunge[0]&&f.t<l.lunge[1]){const v=(f.t-l.lunge[0])/(l.lunge[1]-l.lunge[0]);b=l.lunge[2]*(1-v*v)*(1-v*.3)}if(b!==0){const v=1-Math.exp(-o*40);t.vel.x+=(Math.sin(t.yaw)*b-t.vel.x)*v,t.vel.z+=(Math.cos(t.yaw)*b-t.vel.z)*v}else{const v=Math.exp(-o*10);t.vel.x*=v,t.vel.z*=v}if(l.rise&&!f.rose&&f.t>=l.rise[0]&&(f.rose=!0,f.air=!0,t.vel.y=l.rise[1]),l.slam&&!f.slammed&&f.t>=l.slam[0]&&(f.slammed=!0,t.vel.y=l.slam[1]),f.air&&!f.slammed&&(t.vel.y+=x0*o*.35),h=L0(o),f.air&&h.ground&&f.slammed&&(f.air=!1,f.landed=f.t,B("actLand",{kind:h.gkind})),!f.air&&!h.ground&&t.vel.y<-3){H0(),t.fallTop=t.pos.y;break}f.t>=l.dur&&!f.air?(t.state="ground",t.act=null,t.groundT=.3):f.t>l.dur+2&&H0();break}case"dodge":{const f=t.dodge;f.t+=o;const l=Math.min(1,f.t/y.dodgeT),b=y.dodgeV*(1-l)**1.6+1.2*(1-l);if(t.vel.x=f.x*b,t.vel.z=f.z*b,h=L0(o),!h.ground&&t.vel.y<-3){H0(),t.fallTop=t.pos.y;break}f.t>=y.dodgeT&&(t.state="ground",t.dodge=null,t.groundT=.3);break}case"hurt":case"down":{t.hurtT-=o;const f=Math.exp(-o*5);t.vel.x*=f,t.vel.z*=f,h=L0(o),t.hurtT<=0&&!t.dead&&(h.ground?(t.state="ground",t.groundT=0,B("recover")):H0());break}case"mantle":{const f=t.mantle;f.t+=o;const l=Math.min(1,f.t/f.dur),b=1-(1-Math.min(1,l/.7))**3,v=l<.35?0:(l-.35)/.65,N=v*v*(3-2*v);t.pos.set(f.from.x+(f.to.x-f.from.x)*N,f.from.y+(f.to.y-f.from.y)*b,f.from.z+(f.to.z-f.from.z)*N),l>=1&&(t.state="ground",t.mantle=null,t.vel.set(0,0,0),t.groundT=0,t.fallTop=t.pos.y,O.resolve(t.pos,t.vel));break}}t.inv=t.state==="dodge"&&t.dodge.t>=y.dodgeIF[0]&&t.dodge.t<=y.dodgeIF[1]||t.state==="act"&&!!t.act.sk.inv&&t.act.t>=t.act.sk.inv[0]&&t.act.t<=t.act.sk.inv[1]||t.state==="down",Pt.has(t.state)&&t.state!=="act"&&t.drainT>=y.stDelay&&t.stam<y.stam&&(t.stam=Math.min(y.stam,t.stam+y.stRefill*o),t.stam>=y.stam&&(t.exhausted&&(t.exhausted=!1,B("recovered")),B("full"))),t.safeT+=o,t.state==="ground"&&t.groundT>.3&&t.safeT>.25&&(t.safeT=0,[[1.4,0],[-1.4,0],[0,1.4],[0,-1.4]].every(([l,b])=>{const v=R.groundAt(t.pos.x+l,t.pos.z+b,t.pos.y+1);return v.y>R.NONE&&Math.abs(v.y-t.pos.y)<1&&v.ny>=R.WALK})&&t.safe.copy(t.pos)),t.pos.y<R.CLOUD_Y+3&&t.respawn===0&&(t.respawn=1e-6,B("fallout"))}const F={};let j0=!1;function Ct(o){const i=n=>Math.max(3,Math.round(n*(o?.6:1))),e=`float rimD = 1.0 - saturate(dot(normalize(vViewPosition), normal));
+// Skyfold player: the Novice. States, the FEEL table (every movement number lives here) and the procedural rig.
+window.PLAYER = (() => {
+  const W = WORLD, PH = PHYS, V3 = THREE.Vector3;
+  const FEEL = {
+    walk: 4.5, sprint: 7.5, tired: 3, accelT: 0.15, turn: 720, air: 0.4,
+    jumpH: 1.5, jumpT: 0.4, coyote: 0.1, grabDelay: 0.12, buffer: 0.1, jumpCut: 0.5, maxFall: 45,
+    climbAngle: 56, climb: 1.8, climbSprint: 2.6, climbJump: 1.6, climbJumpT: 0.25, mantle: 1.2,
+    glideMinH: 2.5, glide: 7, sink: 1.6, glideTurn: 170,
+    stam: 100, stSprint: 15, stClimb: 10, stClimbSprint: 18, stClimbJump: 20, stGlide: 7, stRefill: 35, stDelay: 0.6, stLow: 25,
+    heavyFall: 6, heavyT: 0.35,
+    dodgeT: 0.42, dodgeV: 16, dodgeIF: [0.02, 0.3], stDodge: 18, fallHurt: 12, fallKO: 30,
+  };
+  const GRAV = 2 * FEEL.jumpH / FEEL.jumpT ** 2, JUMPV = 2 * FEEL.jumpH / FEEL.jumpT;
+  const P = {
+    pos: new V3(), prev: new V3(), vel: new V3(), yaw: 0, state: 'ground', stam: FEEL.stam, exhausted: false, drainT: 9,
+    coyote: 0, buffer: 0, jumping: false, fallTop: 0, wall: new V3(0, 0, 1), wallKind: 'stone', wallMiss: 0, regrab: 0,
+    dashT: 0, dashDir: new V3(), mantle: null, landT: 0, groundKind: 'grass', groundT: 0, safe: new V3(), safeT: 0,
+    fade: 0, respawn: 0, sprinting: false, events: [], stepPhase: 0, climbPhase: 0, hag: 0, pushT: 0, airT: 0, glideT: 0, turnRate: 0,
+    act: null, dodge: null, hurtT: 0, faceYaw: null, inv: false, dead: false,
+  };
+  const ev = (type, o = {}) => P.events.push(Object.assign({ type }, o));
+  const angTo = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+  const turn = (target, rateDeg, dt) => { const d = angTo(P.yaw, target), m = rateDeg * Math.PI / 180 * dt; P.yaw += Math.max(-m, Math.min(m, d)); P.turnRate = d; };
+
+  function drain(n) {
+    if (n <= 0) return;
+    P.stam = Math.max(0, P.stam - n); P.drainT = 0;
+    if (P.stam <= 0 && !P.exhausted) { P.exhausted = true; ev('exhausted'); }
+  }
+  const canStamina = () => !P.exhausted && P.stam > 0;
+  function heightAboveGround() { const g = W.groundAt(P.pos.x, P.pos.z, P.pos.y + 0.1); return g.y <= W.NONE ? 1e9 : P.pos.y - g.y; }
+
+  // ease-out acceleration: 0 to full speed in FEEL.accelT, quick at first (snappy) then settling
+  function accelH(tx, tz, k, dt) {
+    const dx = tx - P.vel.x, dz = tz - P.vel.z, d = Math.hypot(dx, dz); if (d < 1e-6) return;
+    const vmax = Math.max(FEEL.walk, Math.hypot(tx, tz), Math.hypot(P.vel.x, P.vel.z));
+    const a = 2 * vmax / FEEL.accelT * Math.sqrt(Math.min(1, Math.max(0.03, d / vmax))) * k;
+    const s = Math.min(1, a * dt / d); P.vel.x += dx * s; P.vel.z += dz * s;
+  }
+
+  function place(x, z, yaw = 0, y) {
+    const g = W.groundAt(x, z, y === undefined ? 1e9 : y + 0.5);
+    P.pos.set(x, y === undefined ? g.y : Math.max(g.y, y), z); P.prev.copy(P.pos); P.vel.set(0, 0, 0); P.yaw = yaw;
+    P.state = 'ground'; P.mantle = null; P.landT = 0; P.dashT = 0; P.buffer = 0; P.coyote = 0; P.jumping = false; P.fallTop = P.pos.y; P.regrab = 0; P.act = null; P.dodge = null; P.hurtT = 0;
+    PH.resolve(P.pos, P.vel); P.safe.copy(P.pos); P.groundT = 1;
+  }
+
+  function doJump() {
+    P.vel.y = JUMPV; P.state = 'air'; P.jumping = true; P.walkOff = false; P.buffer = 0; P.coyote = 0; P.fallTop = P.pos.y; P.airT = 0;
+    ev('jump', { kind: P.groundKind });
+  }
+  function startClimb(C) {
+    P.state = 'climb'; P.climbY0 = P.climbBest = P.pos.y; P.climbBestT = 0; P.wall.set(C.wnx, C.wny, C.wnz).normalize(); P.wallKind = C.wkind; P.wallMiss = 0; P.dashT = 0;
+    P.vel.set(0, 0, 0); P.jumping = false; ev('climbStart', { kind: C.wkind });
+  }
+  function startMantle(tx, ty, tz) {
+    const h = ty - P.pos.y;
+    P.mantle = { from: P.pos.clone(), to: new V3(tx, ty + 0.02, tz), t: 0, dur: 0.18 + 0.22 * Math.max(0, h) };
+    P.state = 'mantle'; P.vel.set(0, 0, 0); ev('mantle', { h });
+  }
+  // a ledge within FEEL.mantle above the feet, just past the wall, with room to stand?
+  // top: at the top of a climb, look further and higher, and take a slightly rounded lip (no jump needed to get over a cliff edge)
+  function ledge(nx, nz, maxH = FEEL.mantle, top = false) {
+    const l = Math.hypot(nx, nz); if (l < 0.2) return null; nx /= l; nz /= l;
+    // top: first pass wants proper footing, second takes a slightly too steep lip; a rounded rim may sit level with the feet already
+    for (const slack of top ? [0, 0.12] : [0]) for (const reach of top ? [0.3, 0.45, 0.75, 1.1, 1.5, 2, 2.5] : [0.45, 0.75]) {
+      const px = P.pos.x - nx * (PH.R + reach), pz = P.pos.z - nz * (PH.R + reach);
+      const g = W.groundAt(px, pz, P.pos.y + maxH);
+      if (g.y <= W.NONE || g.ny < W.WALK - slack) continue;
+      const h = g.y - P.pos.y; if (h < (top && !slack && P.pos.y - P.climbY0 > 1 ? -0.3 : 0.15) || h > maxH) continue;   // level with the feet only after a real climb
+      if (PH.free(px, g.y + 0.05, pz)) return [px, g.y, pz];
+    }
+    return null;
+  }
+  // walked off a drop of 3 m or more onto a climbable face: turn and hang on it (climb down, or let go with Dodge / Jump)
+  function edgeGrab() {
+    if (!canStamina()) return false;
+    const vl = Math.hypot(P.vel.x, P.vel.z); if (vl < 0.5) return false;
+    const dx = P.vel.x / vl, dz = P.vel.z / vl, x0 = P.pos.x, y0 = P.pos.y, z0 = P.pos.z;
+    const g = W.groundAt(x0 + dx * 0.8, z0 + dz * 0.8, y0 + 0.2); if (g.y > W.NONE && g.y > y0 - 2.5) return false;
+    for (const down of [1.4, 1.8, 1.0]) for (const back of [0.15, 0, -0.2, -0.45, -0.7, -0.95]) {
+      const x = x0 + dx * back, z = z0 + dz * back, y = y0 - down, q = W.query(x, y + PH.SPH[1], z, PH.R + 0.5);
+      if (q.wd > PH.R + 0.5 || q.wny >= W.WALK || q.wkind === 'noclimb' || q.wnx * dx + q.wnz * dz < 0.3) continue;
+      const n = { wnx: q.wnx, wny: q.wny, wnz: q.wnz, wkind: q.wkind }, k = q.wd - PH.R - 0.03;
+      P.pos.set(x - q.wnx * k, y, z - q.wnz * k); if (!PH.free(P.pos.x, P.pos.y, P.pos.z, 0.3)) { P.pos.set(x0, y0, z0); continue; }   // a sloped face sticks out below: allow a little overlap, the climb pushes out
+      P.yaw = Math.atan2(-q.wnx, -q.wnz); startClimb(n); P.regrab = 0; ev('edgeGrab'); return true;
+    }
+    return false;
+  }
+  // the wall ran out under you just above a lip (a narrow ledge, a ring around a spire): step onto the footing there rather than drop
+  function lip(nx, nz) {
+    const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+    for (const reach of [0.15, 0.3, 0.6, 0.9, 1.2, 1.5]) {
+      const px = P.pos.x - nx * (PH.R + reach), pz = P.pos.z - nz * (PH.R + reach), g = W.groundAt(px, pz, P.pos.y + 1);
+      if (g.y <= W.NONE || g.ny < W.WALK) continue;
+      const h = g.y - P.pos.y; if (h < -1 || h > 1) continue;
+      if (PH.free(px, g.y + 0.05, pz)) return [px, g.y, pz];
+    }
+    return null;
+  }
+  // lost touch with the wall on a bend (a rounded spire, a bulge): find the face again close by instead of letting go
+  function resnap() {
+    let q = null;
+    for (const o of PH.SPH) { const r = W.query(P.pos.x, P.pos.y + o, P.pos.z, PH.R + 0.4); if (r.wd <= PH.R + 0.4 && r.wny < W.WALK && r.wkind !== 'noclimb' && (!q || r.wd < q.wd)) q = { ...r }; }
+    if (!q) {   // the terrain query can miss a sharp inside corner: if the ground straight ahead still rises above you, keep hold of it
+      const n = P.wall, nl = Math.hypot(n.x, n.z) || 1;
+      for (const d of [0.25, 0.6, 1]) {   // ...or a step-and-shelf at the foot of a higher wall: reach across the shelf to the wall behind it
+        const s = W.sample(P.pos.x - n.x / nl * (PH.R + d), P.pos.z - n.z / nl * (PH.R + d), true);
+        if (s.h > P.pos.y + 0.3 + d * 0.5 && s.ny < W.WALK && Math.hypot(s.nx, s.nz) > 0.2) { P.wall.set(s.nx, s.ny, s.nz).normalize(); return true; }
+      }
+      return false;
+    }
+    const k = Math.max(0, q.wd - PH.R - 0.02); P.pos.x -= q.wnx * k; P.pos.y -= q.wny * k; P.pos.z -= q.wnz * k;
+    P.wall.set(q.wnx, q.wny, q.wnz).normalize(); P.wallKind = q.wkind; return true;
+  }
+  function land(C) {
+    const fall = P.fallTop - P.pos.y, heavy = fall > FEEL.heavyFall, speed = -Math.min(0, P.vel.y);
+    P.state = heavy ? 'land' : 'ground'; P.landT = heavy ? FEEL.heavyT : 0; P.jumping = false; P.groundT = 0;
+    if (heavy) { P.vel.x *= 0.2; P.vel.z *= 0.2; }
+    P.vel.y = 0; P.groundKind = C.gkind;
+    ev('land', { heavy, fall, speed, kind: C.gkind, from: P.state0 });
+  }
+
+  // ---- combat states (combat.js starts them; movement lives here) ----
+  const ACTIVE = new Set(['ground', 'land', 'act', 'dodge', 'hurt', 'down']);
+  function startAct(sk, face) {
+    P.state = 'act'; P.act = { sk, t: 0, face, air: false, landed: -1, done: {} }; P.mantle = null; P.dodge = null; P.jumping = false;
+    if (!sk.keepV) { P.vel.x *= 0.6; P.vel.z *= 0.6; }
+  }
+  function startDodge(dx, dz) {
+    const l = Math.hypot(dx, dz); if (l < 0.1) { dx = -Math.sin(P.yaw); dz = -Math.cos(P.yaw); } else { dx /= l; dz /= l; }
+    P.state = 'dodge'; P.dodge = { t: 0, x: dx, z: dz, back: l < 0.1 }; P.act = null; drain(FEEL.stDodge);
+    if (l >= 0.1) P.yaw = Math.atan2(dx, dz);
+    ev('dodge', { back: l < 0.1 });
+  }
+  function hurt(kx, kz, power, t = 0.32) {
+    if (P.state === 'climb' || P.state === 'glide') { P.regrab = 0.5; if (P.state === 'glide') ev('glideClose', { quiet: true }); }
+    P.state = 'hurt'; P.hurtT = t; P.act = null; P.dodge = null; P.mantle = null; P.jumping = false;
+    P.vel.set(kx * power, power > 4 ? 3.5 : 1.5, kz * power); P.fallTop = P.pos.y;
+  }
+  const knockDown = t => { hurt(0, 0, 0, t); P.state = 'down'; P.vel.set(0, 0, 0); };
+  // shared move for combat states: gravity, collide, and stick to the ground over small dips
+  function slide(dt) {
+    P.vel.y -= GRAV * dt;
+    const C = PH.move(P.pos, P.vel, dt);
+    if (!C.ground && P.vel.y <= 0) {
+      const g = W.groundAt(P.pos.x, P.pos.z, P.pos.y + 0.05);
+      if (g.y > W.NONE && P.pos.y - g.y < 0.3 && g.ny >= W.WALK) { P.pos.y = g.y; PH.resolve(P.pos, P.vel); C.ground = true; C.gkind = g.kind; }
+    }
+    if (C.ground) { if (P.vel.y < 0) P.vel.y = 0; P.groundKind = C.gkind; P.fallTop = P.pos.y; }
+    return C;
+  }
+  const toAir = () => { P.state = 'air'; P.airT = 0.1; P.coyote = 0; P.jumping = false; P.act = null; P.dodge = null; };
+
+  function step(dt, inp, camYaw) {
+    P.prev.copy(P.pos); P.events.length = Math.min(P.events.length, 64); P.state0 = P.state;
+    const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
+    const mx = fx * inp.ay - fz * inp.ax, mz = fz * inp.ay + fx * inp.ax, mag = Math.min(1, Math.hypot(inp.ax, inp.ay));
+    if (inp.jump) P.buffer = FEEL.buffer; else P.buffer = Math.max(0, P.buffer - dt);
+    P.regrab = Math.max(0, P.regrab - dt); P.drainT += dt;
+    P.hag = heightAboveGround();
+    P.sprinting = false;
+    let C;
+
+    if (P.respawn > 0) {   // fading out over the clouds, then back to the last safe ground
+      P.respawn += dt; P.fade = Math.min(1, P.respawn / 0.5);
+      if (P.respawn >= 0.5) { place(P.safe.x, P.safe.z, P.yaw, P.safe.y); P.respawn = -0.5; ev('respawn'); }
+    } else if (P.respawn < 0) { P.respawn = Math.min(0, P.respawn + dt); P.fade = -P.respawn / 0.5; }
+
+    switch (P.state) {
+      case 'ground': case 'land': {
+        const heavy = P.state === 'land';
+        if (heavy) { P.landT -= dt; if (P.landT <= 0) P.state = 'ground'; }
+        const sprintKey = inp.sprint && mag > 0.1 && !P.exhausted && !heavy;
+        const maxV = heavy ? 0 : P.exhausted ? FEEL.tired : sprintKey ? FEEL.sprint : FEEL.walk;
+        accelH(mx * maxV, mz * maxV, heavy ? 0.5 : 1, dt);
+        const hs = Math.hypot(P.vel.x, P.vel.z);
+        if (sprintKey && hs > FEEL.walk * 0.6) { P.sprinting = true; drain(FEEL.stSprint * dt); }
+        if (P.faceYaw !== null && !P.sprinting && !heavy) turn(P.faceYaw, FEEL.turn, dt);
+        else if (mag > 0.1 && !heavy) turn(Math.atan2(mx, mz), FEEL.turn, dt);
+        P.vel.y = -2;
+        if (P.buffer > 0 && !heavy) { doJump(); break; }
+        const gx0 = P.pos.x, gz0 = P.pos.z;
+        C = PH.move(P.pos, P.vel, dt);
+        // how far you actually got over the last quarter second (bouncing in an inside corner moves a lot per frame but goes nowhere)
+        const NM = P.nm || (P.nm = { x: gx0, z: gz0, t: 0, v: 9 }); NM.t += dt;
+        if (NM.t >= 0.25) { NM.v = Math.hypot(P.pos.x - NM.x, P.pos.z - NM.z) / NM.t; NM.x = P.pos.x; NM.z = P.pos.z; NM.t = 0; }
+        const moved = Math.min(Math.hypot(P.pos.x - gx0, P.pos.z - gz0) / dt, NM.v);
+        if (!C.ground && P.vel.y <= 0) {   // stick to the ground over small dips and down slopes
+          const g = W.groundAt(P.pos.x, P.pos.z, P.pos.y + 0.05);
+          if (g.y > W.NONE && P.pos.y - g.y < 0.55 && g.ny >= W.WALK) { P.pos.y = g.y; PH.resolve(P.pos, P.vel); C.ground = true; C.gkind = g.kind; }
+        }
+        P.vel.y = 0;
+        if (!C.ground) { P.walkOff = !P.sprinting; P.state = 'air'; P.coyote = FEEL.coyote; P.fallTop = P.pos.y; P.airT = 0; P.jumping = false; break; }
+        P.groundKind = C.gkind; P.groundT += dt;
+        // footsteps
+        const ph0 = P.stepPhase; P.stepPhase += hs * dt / (P.sprinting ? 1.05 : 0.78);
+        if (Math.floor(P.stepPhase) !== Math.floor(ph0) && hs > 0.6) ev('step', { kind: P.groundKind, sprint: P.sprinting, speed: hs });
+        // walking into a wall: hop up a low ledge, or start climbing
+        if (C.wall && !heavy && mag > 0.1 && C.wny < W.WALK) {
+          const into = -(mx * C.wnx + mz * C.wnz) / (Math.hypot(C.wnx, C.wnz) || 1) / Math.max(mag, 1e-3), nc = C.wkind === 'noclimb';
+          // straight into it, or pressed into a corner (each face at a glancing angle, but you can't move): climb
+          if (into > 0.4 || (into > 0.15 && moved < 0.6)) {
+            P.pushT += dt;
+            // town things allow a low step up (a quick mantle), never a climb
+            const l = ledge(C.wnx, C.wnz, nc ? 0.6 : FEEL.mantle);
+            if (l) startMantle(...l);
+            else if (!nc && P.pushT > 0.06 && canStamina()) startClimb(C);
+          } else P.pushT = Math.max(0, P.pushT - dt * 0.5);   // an inside corner alternates faces frame to frame: let the push build up
+        } else P.pushT = mag > 0.1 && moved < 0.6 ? Math.max(0, P.pushT - dt * 0.5) : 0;
+        break;
+      }
+      case 'air': {
+        P.airT += dt; P.coyote = Math.max(0, P.coyote - dt);
+        // just walked off an edge (not a jump, not a sprint): catch the cliff face in the first moment of the fall
+        if (P.walkOff && !P.jumping && P.buffer <= 0 && P.airT >= FEEL.grabDelay && P.airT < 0.45 && P.vel.y <= 0 && edgeGrab()) { P.walkOff = false; break; }
+        if (P.coyote > 0 && P.buffer > 0) { doJump(); }
+        else if (inp.jump && P.hag >= FEEL.glideMinH && canStamina() && P.airT > 0.05) {
+          P.state = 'glide'; P.buffer = 0; P.glideT = 0; P.jumping = false; ev('glideOpen'); break;
+        }
+        if (P.jumping && !inp.jumpHeld && P.vel.y > 0) { P.vel.y *= FEEL.jumpCut; P.jumping = false; }
+        if (mag > 0.1) {
+          const hs = Math.hypot(P.vel.x, P.vel.z), tv = Math.max(P.exhausted ? FEEL.tired : inp.sprint ? FEEL.sprint : FEEL.walk, Math.min(hs, FEEL.sprint));
+          accelH(mx * tv, mz * tv, FEEL.air, dt); turn(Math.atan2(mx, mz), FEEL.turn * 0.6, dt);
+        }
+        P.vel.y -= GRAV * dt * 0.5;
+        C = PH.move(P.pos, P.vel, dt);
+        P.vel.y = Math.max(-FEEL.maxFall, P.vel.y - GRAV * dt * 0.5);
+        if (P.vel.y <= 0) P.jumping = false;
+        P.fallTop = Math.max(P.fallTop, P.pos.y);
+        if (C.ground && P.vel.y <= 0.01) { land(C); break; }
+        if (C.wall && C.wny < W.WALK && C.wkind !== 'noclimb' && P.regrab <= 0 && canStamina() && mag > 0.1) {
+          const into = -(mx * C.wnx + mz * C.wnz) / (Math.hypot(C.wnx, C.wnz) || 1) / mag;
+          if (into > 0.3) { const l = ledge(C.wnx, C.wnz); if (l) startMantle(...l); else startClimb(C); }
+        }
+        break;
+      }
+      case 'glide': {
+        P.glideT += dt;
+        if (inp.jump && P.glideT > 0.1) { P.state = 'air'; P.airT = 0.1; P.fallTop = P.pos.y; ev('glideClose'); break; }
+        if (mag > 0.1) turn(Math.atan2(mx, mz), FEEL.glideTurn, dt); else P.turnRate *= 0.9;
+        const hs = Math.hypot(P.vel.x, P.vel.z), sp = hs + (FEEL.glide - hs) * (1 - Math.exp(-dt * 3.5));
+        P.vel.x = Math.sin(P.yaw) * sp; P.vel.z = Math.cos(P.yaw) * sp;
+        P.vel.y += (-FEEL.sink - P.vel.y) * (1 - Math.exp(-dt * 5));
+        drain(FEEL.stGlide * dt); P.fallTop = P.pos.y;
+        C = PH.move(P.pos, P.vel, dt);
+        if (P.exhausted) { P.state = 'air'; P.airT = 0.1; ev('glideClose', { tired: true }); break; }
+        if (C.ground) { land(C); break; }
+        if (C.wall && C.wny < W.WALK && C.wkind !== 'noclimb' && canStamina()) {
+          const into = -(Math.sin(P.yaw) * C.wnx + Math.cos(P.yaw) * C.wnz) / (Math.hypot(C.wnx, C.wnz) || 1);
+          if (into > 0.4) { ev('glideClose', { quiet: true }); startClimb(C); }
+        }
+        break;
+      }
+      case 'climb': {
+        const n = P.wall, nl = Math.hypot(n.x, n.z) || 1, nhx = n.x / nl, nhz = n.z / nl;
+        const ux0 = -n.x * n.y, uy0 = 1 - n.y * n.y, uz0 = -n.z * n.y, ul = Math.hypot(ux0, uy0, uz0) || 1;
+        const ux = ux0 / ul, uy = uy0 / ul, uz = uz0 / ul, rx = nhz, rz = -nhx;   // up along the wall, and the climber's right
+        turn(Math.atan2(-nhx, -nhz), 900, dt);
+        P.fallTop = P.pos.y;
+        if (P.exhausted || P.stam <= 0) { P.state = 'air'; P.airT = 0; P.regrab = 0.5; P.vel.set(nhx * 1.2, 0, nhz * 1.2); ev('letGo', { tired: true }); break; }
+        if (inp.drop) { P.state = 'air'; P.airT = 0; P.regrab = 0.4; P.vel.set(nhx * 1.5, 0, nhz * 1.5); ev('drop'); break; }
+        if (inp.jump && P.dashT <= 0) {
+          const dx = ux * inp.ay + rx * inp.ax, dy = uy * inp.ay, dz = uz * inp.ay + rz * inp.ax, dl = Math.hypot(dx, dy, dz);
+          if (dl > 0.1) P.dashDir.set(dx / dl, dy / dl, dz / dl); else P.dashDir.set(ux, uy, uz);
+          P.dashT = FEEL.climbJumpT; drain(FEEL.stClimbJump); ev('climbJump');
+          if (P.exhausted) { P.dashT = 0; break; }
+        }
+        let moving = 0;
+        if (P.dashT > 0) {
+          const s = FEEL.climbJump / FEEL.climbJumpT; P.dashT -= dt;
+          P.vel.set(P.dashDir.x * s, P.dashDir.y * s, P.dashDir.z * s); moving = 1; P.climbPhase += s * dt;
+        } else {
+          const fast = inp.sprint && mag > 0.1, sp = fast ? FEEL.climbSprint : FEEL.climb;
+          P.vel.set((ux * inp.ay + rx * inp.ax) * sp, uy * inp.ay * sp, (uz * inp.ay + rz * inp.ax) * sp);
+          moving = mag;
+          if (mag > 0.1) { drain((fast ? FEEL.stClimbSprint : FEEL.stClimb) * dt * mag); P.climbPhase += sp * mag * dt; }
+        }
+        P.vel.x -= n.x * 1.5; P.vel.y -= n.y * 1.5; P.vel.z -= n.z * 1.5;   // keep hugging the wall
+        const ph0 = P.climbPhase, cy0 = P.pos.y;
+        C = PH.move(P.pos, P.vel, dt);
+        // climbing down over a bulge that blocks the feet: ease out from the wall a touch so you keep going down
+        if (inp.ay < -0.1 && P.dashT <= 0 && cy0 - P.pos.y < 0.004) { P.pos.x += n.x * 0.06; P.pos.z += n.z * 0.06; P.pos.y -= 0.02; }
+        if (Math.floor(ph0 / 0.55) !== Math.floor(P.climbPhase / 0.55)) ev('grip', { kind: P.wallKind });
+        const goingUp = P.dashT > 0 ? P.dashDir.y > 0.2 : inp.ay > 0.1;
+        // top-out: near the rim, pull up onto it on your own (no jump). If the climb stalls going up (a rounded or
+        // nearly walkable lip), look higher and further in for footing.
+        P.climbStall = goingUp && P.pos.y - cy0 < 0.004 ? (P.climbStall || 0) + dt : 0;
+        if (goingUp) { const l = ledge(nhx, nhz, FEEL.mantle + (P.climbStall > 0.15 || n.y > W.WALK - 0.2 ? 1 : 0.5), true); if (l) { startMantle(...l); break; } }
+        // no real height gained for a while going up (hovering over an odd lip): stand on the footing right there
+        if (!goingUp || P.pos.y > P.climbBest + 0.1) { P.climbBest = P.pos.y; P.climbBestT = 0; } else P.climbBestT += dt;
+        if (P.climbBestT > 0.5) { P.climbBestT = 0; const l = lip(nhx, nhz) || lip(-nhx, -nhz); if (l) { startMantle(...l); break; } }
+        if (C.wall && C.wny < W.WALK) {
+          P.wall.set(C.wnx, C.wny, C.wnz).normalize(); P.wallKind = C.wkind; P.wallMiss = 0;
+        } else if (inp.ay > -0.1 && resnap()) { P.wallMiss = 0; }
+        else if (++P.wallMiss > 4) {
+          // the wall ran out at the top: pull up onto whatever is there instead of falling off
+          if (goingUp) { const l = ledge(nhx, nhz, FEEL.mantle + 0.9, true) || lip(nhx, nhz); if (l) { startMantle(...l); break; } }
+          if (C.ground) { P.state = 'ground'; P.vel.set(0, 0, 0); ev('land', { heavy: false, fall: 0, speed: 1, kind: C.gkind }); }
+          else { P.state = 'air'; P.airT = 0; P.regrab = 0.25; P.vel.set(nhx, 0, nhz); }
+          break;
+        }
+        // climbing down: step off only onto flat ground right under your feet (not the lip you just hung from)
+        if (C.ground && inp.ay < -0.1 && P.dashT <= 0) { const g = W.groundAt(P.pos.x, P.pos.z, P.pos.y + 0.3); if (g.y > W.NONE && g.ny >= W.WALK && P.pos.y - g.y < 0.35) { P.state = 'ground'; P.vel.set(0, 0, 0); P.groundKind = C.gkind; } }
+        P.moving = moving;
+        break;
+      }
+      case 'act': {   // an attack or skill: turn toward the target in the wind-up, lunge on the strike, settle in the recovery
+        const A = P.act, S = A.sk; A.t += dt * (P.aspd || 1) * (S.spd || 1);   // attack speed from gear and stats; a charged release (spd) comes out faster
+        if (A.face !== null && A.t < (S.turnT || S.wind + 0.06)) { const d = angTo(P.yaw, A.face); P.yaw += d * (1 - Math.exp(-dt * 24)); P.turnRate = d; }   // eased turn toward the target
+        let sp = 0;
+        if (S.lunge && A.t >= S.lunge[0] && A.t < S.lunge[1]) { const u = (A.t - S.lunge[0]) / (S.lunge[1] - S.lunge[0]); sp = S.lunge[2] * (1 - u * u) * (1 - u * 0.3); }
+        if (sp !== 0) { const k = 1 - Math.exp(-dt * 40); P.vel.x += (Math.sin(P.yaw) * sp - P.vel.x) * k; P.vel.z += (Math.cos(P.yaw) * sp - P.vel.z) * k; }   // ease into the lunge
+        else { const k = Math.exp(-dt * 10); P.vel.x *= k; P.vel.z *= k; }
+        if (S.rise && !A.rose && A.t >= S.rise[0]) { A.rose = true; A.air = true; P.vel.y = S.rise[1]; }
+        if (S.slam && !A.slammed && A.t >= S.slam[0]) { A.slammed = true; P.vel.y = S.slam[1]; }
+        if (A.air && !A.slammed) P.vel.y += GRAV * dt * 0.35;   // floaty at the top of the leap
+        C = slide(dt);
+        if (A.air && C.ground && A.slammed) { A.air = false; A.landed = A.t; ev('actLand', { kind: C.gkind }); }
+        if (!A.air && !C.ground && P.vel.y < -3) { toAir(); P.fallTop = P.pos.y; break; }   // lunged off a ledge
+        if (A.t >= S.dur && !A.air) { P.state = 'ground'; P.act = null; P.groundT = 0.3; }
+        else if (A.t > S.dur + 2) toAir();
+        break;
+      }
+      case 'dodge': {   // a quick roll: fast start, eased stop, untouchable in the middle
+        const D = P.dodge; D.t += dt; const u = Math.min(1, D.t / FEEL.dodgeT), sp = FEEL.dodgeV * (1 - u) ** 1.6 + 1.2 * (1 - u);
+        P.vel.x = D.x * sp; P.vel.z = D.z * sp;
+        C = slide(dt);
+        if (!C.ground && P.vel.y < -3) { toAir(); P.fallTop = P.pos.y; break; }
+        if (D.t >= FEEL.dodgeT) { P.state = 'ground'; P.dodge = null; P.groundT = 0.3; }
+        break;
+      }
+      case 'hurt': case 'down': {   // knocked back (no control), or lying down after a big fall or a faint
+        P.hurtT -= dt; const k = Math.exp(-dt * 5); P.vel.x *= k; P.vel.z *= k;
+        C = slide(dt);
+        if (P.hurtT <= 0 && !P.dead) { if (C.ground) { P.state = 'ground'; P.groundT = 0; ev('recover'); } else toAir(); }
+        break;
+      }
+      case 'mantle': {
+        const M = P.mantle; M.t += dt; const t = Math.min(1, M.t / M.dur);
+        const ty = 1 - (1 - Math.min(1, t / 0.7)) ** 3, txz = t < 0.35 ? 0 : (t - 0.35) / 0.65, exz = txz * txz * (3 - 2 * txz);
+        P.pos.set(M.from.x + (M.to.x - M.from.x) * exz, M.from.y + (M.to.y - M.from.y) * ty, M.from.z + (M.to.z - M.from.z) * exz);
+        if (t >= 1) { P.state = 'ground'; P.mantle = null; P.vel.set(0, 0, 0); P.groundT = 0; P.fallTop = P.pos.y; PH.resolve(P.pos, P.vel); }
+        break;
+      }
+    }
+
+    P.inv = (P.state === 'dodge' && P.dodge.t >= FEEL.dodgeIF[0] && P.dodge.t <= FEEL.dodgeIF[1]) || (P.state === 'act' && !!P.act.sk.inv && P.act.t >= P.act.sk.inv[0] && P.act.t <= P.act.sk.inv[1]) || P.state === 'down';
+    // stamina refills on the ground after a short pause; exhaustion lasts until the wheel is full
+    const grounded = ACTIVE.has(P.state) && P.state !== 'act';
+    if (grounded && P.drainT >= FEEL.stDelay && P.stam < FEEL.stam) {
+      P.stam = Math.min(FEEL.stam, P.stam + FEEL.stRefill * dt);
+      if (P.stam >= FEEL.stam) { if (P.exhausted) { P.exhausted = false; ev('recovered'); } ev('full'); }
+    }
+    // remember safe ground (with ground all around) to come back to after a fall into the clouds
+    P.safeT += dt;
+    if (P.state === 'ground' && P.groundT > 0.3 && P.safeT > 0.25) {
+      P.safeT = 0;
+      const ok = [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]].every(([ox, oz]) => { const g = W.groundAt(P.pos.x + ox, P.pos.z + oz, P.pos.y + 1); return g.y > W.NONE && Math.abs(g.y - P.pos.y) < 1 && g.ny >= W.WALK; });
+      if (ok) P.safe.copy(P.pos);
+    }
+    if (P.pos.y < W.CLOUD_Y + 3 && P.respawn === 0) { P.respawn = 1e-6; ev('fallout'); }
+  }
+
+  // ---------------- the Novice: a small rig of joint groups, animated in code ----------------
+  // Look: a chibi adventurer (big head, atlas anime face, clumped locks, layered outfit). Static parts of each joint group are
+  // merged into one mesh whose vertex colour holds a palette slot, so the outfit still recolours through the mats colours.
+  const rig = {}; let built = false;
+  function build(lite) {
+    const seg = n => Math.max(3, Math.round(n * (lite ? 0.6 : 1)));   // fewer segments on Low
+    const RIM = `float rimD = 1.0 - saturate(dot(normalize(vViewPosition), normal));
         float rimM = smoothstep(0.58, 0.66, rimD) * (0.35 + 0.65 * saturate(normal.y * 0.6 + 0.5));
-        gl_FragColor.rgb += vec3(1.0, 0.82, 0.58) * rimM * 0.3;`,a=(n,s)=>(n.onBeforeCompile=c=>{c.fragmentShader=c.fragmentShader.replace("#include <dithering_fragment>",`#include <dithering_fragment>
-`+e)},n.customProgramCacheKey=()=>s?"rimhair":"rim",n),u=(n,s)=>a(R.toon(n,s)),m={skin:u(16767416),hair:a(R.toon(7031354),!0),leaf:u(8376415),tunic:u(4891593),trim:u(16773846),belt:u(8015674),boot:u(8015674),cape:u(15764028,{side:THREE.DoubleSide}),capeIn:u(16761466,{side:THREE.DoubleSide}),bag:u(13208911),eye:new THREE.MeshBasicMaterial({color:2892608}),glint:new THREE.MeshBasicMaterial({color:16777215}),cheek:new THREE.MeshBasicMaterial({color:16752538,transparent:!0,opacity:.7}),metal:u(15909198)},A=u(14674162),G=u(9067068),h=u(15909198),I=u(10127994),f=u(15909198),l={skin:0,hair:1,tunic:2,trim:3,belt:4,boot:5,bag:6,cape:7,capeIn:8,metal:9,wood:10,steel:11,brass:12,shM:13,shRim:14,gem:15},b=[m.skin,m.hair,m.tunic,m.trim,m.belt,m.boot,m.bag,m.cape,m.capeIn,m.metal,G,A,h,I,f].map(n=>n.color).concat([new THREE.Color(7329535)]),v=`#include <common>
-uniform vec3 pal[16];
-varying vec3 vBack;
-varying float vSkin;`,N=n=>{const s=R.toon(16777215,{vertexColors:!0,side:n});return s.onBeforeCompile=c=>{c.uniforms.pal={value:b},c.vertexShader=c.vertexShader.replace("#include <common>",v).replace("#include <color_vertex>","vColor = pal[int(color.r * 15.0 + 0.5)] * color.g; vBack = pal[int(color.b * 15.0 + 0.5)] * color.g; vSkin = step(color.r, 0.03);"),c.fragmentShader=c.fragmentShader.replace("#include <common>",`#include <common>
-varying vec3 vBack;
-varying float vSkin;`).replace("#include <color_fragment>","diffuseColor.rgb *= gl_FrontFacing ? vColor : vBack;").replace("#include <dithering_fragment>",`#include <dithering_fragment>
-        ${e}
+        gl_FragColor.rgb += vec3(1.0, 0.82, 0.58) * rimM * 0.3;`;
+    const rimPatch = (m, hair) => {   // warm sun-side rim light, stepped like the rest of the cel shading; same for hair
+      m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n' + RIM); };   // (the hair's shine band is gone: on the smooth scalp it read as a ribbon round every head)
+      m.customProgramCacheKey = () => hair ? 'rimhair' : 'rim'; return m;
+    };
+    const T = (c, extra) => rimPatch(W.toon(c, extra));
+    const mats = { skin: T(0xffd9b8), hair: rimPatch(W.toon(0x6b4a3a), true), leaf: T(0x7fd05f), tunic: T(0x4aa3c9), trim: T(0xfff2d6), belt: T(0x7a4f3a),
+      boot: T(0x7a4f3a), cape: T(0xf08a3c, { side: THREE.DoubleSide }), capeIn: T(0xffc27a, { side: THREE.DoubleSide }), bag: T(0xc98d4f), eye: new THREE.MeshBasicMaterial({ color: 0x2c2340 }),
+      glint: new THREE.MeshBasicMaterial({ color: 0xffffff }), cheek: new THREE.MeshBasicMaterial({ color: 0xff9f9a, transparent: true, opacity: 0.7 }), metal: T(0xf2c14e) };
+    const steel = T(0xdfe8f2), wood = T(0x8a5a3c), brass = T(0xf2c14e), shM = T(0x9a8a7a), shRim = T(0xf2c14e);
+    // palette slots: merged meshes read their colours from these (shared Color objects, so recolouring a material recolours its parts)
+    const S = { skin: 0, hair: 1, tunic: 2, trim: 3, belt: 4, boot: 5, bag: 6, cape: 7, capeIn: 8, metal: 9, wood: 10, steel: 11, brass: 12, shM: 13, shRim: 14, gem: 15 };
+    const pal = [mats.skin, mats.hair, mats.tunic, mats.trim, mats.belt, mats.boot, mats.bag, mats.cape, mats.capeIn, mats.metal, wood, steel, brass, shM, shRim].map(m => m.color).concat([new THREE.Color(0x6fd6ff)]);
+    const PALV = '#include <common>\nuniform vec3 pal[16];\nvarying vec3 vBack;\nvarying float vSkin;';
+    const palMat = side => {   // toon + rim; colour from the palette slot (r: front, b: back face), g: baked shade; skin gets warm shadows
+      const m = W.toon(0xffffff, { vertexColors: true, side });
+      m.onBeforeCompile = sh => {
+        sh.uniforms.pal = { value: pal };
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', PALV)
+          .replace('#include <color_vertex>', 'vColor = pal[int(color.r * 15.0 + 0.5)] * color.g; vBack = pal[int(color.b * 15.0 + 0.5)] * color.g; vSkin = step(color.r, 0.03);');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBack;\nvarying float vSkin;')
+          .replace('#include <color_fragment>', 'diffuseColor.rgb *= gl_FrontFacing ? vColor : vBack;')
+          .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        ${RIM}
         float litK = dot(gl_FragColor.rgb, vec3(0.333)) / max(0.02, dot(diffuseColor.rgb, vec3(0.333)));
-        gl_FragColor.rgb *= mix(vec3(1.0), vec3(1.05, 0.83, 0.8), vSkin * (1.0 - smoothstep(0.55, 0.95, litK)));`)},s.customProgramCacheKey=()=>"pal",s},D=N(THREE.FrontSide),j=N(THREE.DoubleSide),Z={},Q="vec3(0.34, 0.26, 0.36)",W="vec3(0.04, 0.025, 0.06)",n0=(n,s)=>Z[(n?n.uuid:"pal")+s]||(Z[(n?n.uuid:"pal")+s]=(()=>{const c=new THREE.MeshBasicMaterial({side:THREE.BackSide,vertexColors:!n});return c.onBeforeCompile=d=>{let g=d.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
-transformed += normalize(${n?"normal":"onrm + vec3(0.0, 1e-4, 0.0)"}) * ${s};`);n?(d.uniforms.olc={value:n.color},d.fragmentShader=d.fragmentShader.replace("#include <common>",`#include <common>
-uniform vec3 olc;`).replace("vec4 diffuseColor = vec4( diffuse, opacity );",`vec4 diffuseColor = vec4( olc * ${Q} + ${W}, opacity );`)):(d.uniforms.pal={value:b},g=g.replace("#include <common>",`#include <common>
-uniform vec3 pal[16];
-attribute vec3 onrm;`).replace("#include <color_vertex>",`vColor = pal[int(color.r * 15.0 + 0.5)] * (color.r < 0.03 ? vec3(0.55, 0.32, 0.28) : ${Q}) + ${W};`)),d.vertexShader=g},c.customProgramCacheKey=()=>(n?"olm":"olp")+s,c})()),S=(n,s,c,d=0,g=0,T=0,E=1.07)=>{const x=new THREE.Mesh(n,s);if(x.position.set(d,g,T),x.castShadow=!o,c.add(x),n.boundingSphere||n.computeBoundingSphere(),E&&n.boundingSphere.radius>.035){const P=!!n.attributes.onrm,p=P||/Sphere|Capsule|Cylinder|Lathe|Torus|Tube/.test(n.type),H=new THREE.Mesh(n,n0(P?null:s,p?Math.max(.006,(E-1)*.2).toFixed(3):"0.0"));p||H.scale.setScalar(E),x.add(H)}return x},c0=new THREE.Color,s0=new THREE.Quaternion,u0=new THREE.Euler,w=(n=0,s=0,c=0,d=0,g=0,T=0,E=1,x=E,P=E)=>new THREE.Matrix4().compose(new q(n,s,c),s0.setFromEuler(u0.set(d,g,T)),new q(E,x,P)),i0=new THREE.Matrix4,M=n=>{const s=STYLE.bake(n.map(([x,P,p,H=1,C=p])=>[x,P||i0,(Y,e0,W0)=>c0.setRGB(p/15,typeof H=="function"?H(Y,e0,W0):H,C/15)])),c=s.attributes.position,d=s.attributes.normal,g=new Map,T=new Float32Array(c.count*3),E=x=>Math.round(c.getX(x)*1e4)+","+Math.round(c.getY(x)*1e4)+","+Math.round(c.getZ(x)*1e4);for(let x=0;x<c.count;x++){const P=E(x),p=g.get(P)||[0,0,0];p[0]+=d.getX(x),p[1]+=d.getY(x),p[2]+=d.getZ(x),g.set(P,p)}for(let x=0;x<c.count;x++)T.set(g.get(E(x)),x*3);return s.setAttribute("onrm",new THREE.BufferAttribute(T,3)),s},L=(n,s=12,c=10,...d)=>new THREE.SphereGeometry(n,i(s),i(c),...d),X=(n,s,c,d=12)=>new THREE.CylinderGeometry(n,s,c,i(d)),V=(n,s,c=14)=>new THREE.TorusGeometry(n,s,i(6),i(c)),h0=(n,s=16)=>new THREE.LatheGeometry(n.map(([c,d])=>new THREE.Vector2(c,d)),i(s)),f0=(n,s)=>{const c=new THREE.Shape;return n.forEach(([d,g],T)=>T?c.lineTo(d,g):c.moveTo(d,g)),new THREE.ExtrudeGeometry(c,{depth:s,bevelEnabled:!1}).translate(0,0,-s/2)},K=(n,s)=>{const c=[],d=[],g=n.length;for(const[x,P,p]of s)for(const[H,C]of n)c.push(H*P,x,C*p);for(let x=0;x<s.length-1;x++)for(let P=0;P<g;P++){const p=x*g+P,H=x*g+(P+1)%g,C=p+g,Y=H+g;d.push(p,H,C,H,Y,C)}const T=new THREE.BufferGeometry;T.setAttribute("position",new THREE.Float32BufferAttribute(c,3)),T.setIndex(d);const E=T.toNonIndexed();return E.computeVertexNormals(),E},t0=new THREE.Group,o0=new THREE.Group,k=new THREE.Group;t0.add(o0),o0.add(k),k.position.y=.55;const z=(n,s,c)=>{const d=Math.abs(s),g=.04-n*n-(d>.09?(d-.09)**2:0);return Math.sqrt(Math.max(.0016,g))+c},J=n=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...Array(7)].map((s,c)=>{const d=c/6,g=n*(-.15+.31*d),T=.13-.27*d;return new q(g,T,z(g,T,.012))})),i(12),.016,5),$=.13-.27*(.15/.31),ot=M([[new THREE.CapsuleGeometry(.2,.18,i(8),i(16)),null,l.tunic,(n,s)=>.9+.1*Math.min(1,Math.max(0,(s+.2)/.4))],[h0([[.232,.08],[.238,.095],[.215,.135],[.16,.18],[.11,.215]]),w(0,.02),l.trim],[V(.232,.013,24),w(0,.098,0,Math.PI/2),l.cape],[J(1),null,l.belt,.95],[J(-1),null,l.belt,.95],[X(.034,.034,.02),w(0,$,z(0,$,.02),Math.PI/2),l.metal],[new THREE.OctahedronGeometry(.017),w(0,$,z(0,$,.034),0,0,0,1,1,.6),l.gem],[X(.212,.222,.075,16),w(0,-.14),l.belt,.9],[new THREE.BoxGeometry(.078,.064,.02),w(0,-.14,.222),l.metal],[new THREE.BoxGeometry(.04,.03,.02),w(0,-.14,.226),l.belt,.8],[L(.056,10,8),w(.15,-.195,.15,0,.75,0,1,.95,.6),l.bag],[L(.059,10,6,0,Math.PI*2,0,Math.PI/2),w(.15,-.172,.15,0,.75,0,1.02,.7,.64),l.belt],[L(.1,12,10),w(-.2,-.17,.06,0,-.5,0,1,.95,.6),l.bag],[L(.103,12,6,0,Math.PI*2,0,Math.PI/2),w(-.2,-.14,.06,0,-.5,0,1.02,.62,.63),l.belt],[new THREE.BoxGeometry(.028,.034,.012),w(-.172,-.17,.112,0,-.5),l.metal]]),at=S(ot,D,k,0,.2,0,1.05);at.scale.set(1,1,.85);const nt=[[-.075,0],[.075,0],[.09,-.17],[0,-.215],[-.09,-.17]],qt=M([[h0([[.25,-.2],[.285,-.17],[.27,-.1],[.23,.02],[.2,.1]]),null,l.tunic,(n,s)=>.88+.12*Math.min(1,(s+.2)/.3)],[h0([[.255,-.212],[.293,-.18],[.29,-.15]]),null,l.trim],[f0(nt.map(([n,s])=>[n*1.16,s*1.08+.006]),.01),w(0,.02,.236,-.24),l.trim],[f0(nt,.014),w(0,.02,.243,-.24),l.cape],[f0([[0,.03],[.022,0],[0,-.03],[-.022,0]],.01),w(0,-.075,.27,-.24),l.metal]]),st=S(qt,D,k,0,.02,0,1.05);st.scale.set(1,1,.9);const U=new THREE.Group;U.position.y=.6,U.scale.setScalar(1.15),k.add(U);const it=(n,s=1)=>{const c=n.attributes.position;for(let d=0;d<c.count;d++){const g=c.getX(d),T=c.getY(d),E=c.getZ(d),x=Math.max(0,-T/.27),P=1+.07*Math.sin(Math.min(1,x*1.7)*Math.PI)-.24*x**3;c.setXYZ(d,g*P*s,T*(T<0?.9:1.02)*s,E*(E>0?1+.05*x:1)*s)}return n.computeVertexNormals(),n},rt=M([[it(L(.27,24,18)),null,l.skin,(n,s)=>s<-.17?.93:1],...[-1,1].map(n=>[L(.055,8,6),w(.258*n,-.025,-.01,0,0,0,.45,.9,.75),l.skin,.95])]);S(rt,D,U,0,0,0,1.05);const T0=o?128:256,S0=document.createElement("canvas");S0.width=T0*6,S0.height=T0*2;const r=S0.getContext("2d"),I0=T0/.44,lt="#2c2340",Kt=(n,s)=>{const c=s===1,d=["neutral","blink","smile","grit","tired","hurt"][n],g=(E,x,P=1)=>r.setTransform(I0*P,0,0,-I0,n*T0+(E+.22)*I0,s*T0+(.24-x)*I0),T=(E,x=lt)=>{r.lineWidth=E,r.strokeStyle=x,r.lineCap=r.lineJoin="round"};for(const E of[-1,1]){g(.15*E,-.082);const x=r.createRadialGradient(0,0,0,0,0,.045),P=d==="smile"||d==="tired"?.6:.4;if(x.addColorStop(0,`rgba(255,120,120,${P})`),x.addColorStop(1,"rgba(255,120,120,0)"),r.fillStyle=x,r.beginPath(),r.ellipse(0,0,.05,.032,0,0,7),r.fill(),d==="smile"){T(.004,"rgba(230,90,100,0.55)");for(let p=-1;p<=1;p++)r.beginPath(),r.moveTo(p*.014-.005,-.008),r.lineTo(p*.014+.005,.008),r.stroke()}}g(0,-.068),T(.006,"rgba(190,110,95,0.6)"),r.beginPath(),r.moveTo(-.004,0),r.lineTo(.004,-.004),r.stroke();for(const E of[-1,1]){g(.093*E,-.03,E);const x={neutral:[.068,.078,.07],blink:[.068,.078,.07],smile:[.076,.086,.078],grit:[.048,.07,.082],tired:[.084,.076,.06],hurt:[.082,.074,.058]}[d];if(T(c?.017:.009,"#3a2a2a"),r.beginPath(),r.moveTo(-.034,x[0]),r.quadraticCurveTo(0,x[1]+.008,.036,x[2]),r.stroke(),d==="blink"){T(.011),r.beginPath(),r.moveTo(-.036,-.006),r.quadraticCurveTo(0,-.03,.038,-.004),r.stroke();continue}if(d==="smile"){T(.012),r.beginPath(),r.moveTo(-.036,-.018),r.quadraticCurveTo(0,.034,.038,-.016),r.stroke();continue}if(d==="hurt"){T(.011),r.beginPath(),r.moveTo(.03,.026),r.lineTo(-.026,0),r.lineTo(.03,-.026),r.stroke();continue}const P=d==="grit"?.004:d==="tired"?0:.05,p=d==="grit"?.03:d==="tired"?.004:.05;r.save(),r.beginPath(),r.moveTo(-.05,P),r.lineTo(.05,p),r.lineTo(.05,-.07),r.lineTo(-.05,-.07),r.clip(),r.fillStyle="#ffffff",r.beginPath(),r.ellipse(0,-.002,.037,.048,0,0,7),r.fill();const H=r.createLinearGradient(0,.042,0,-.046);H.addColorStop(0,"#1d1838"),H.addColorStop(.45,"#2c5c8c"),H.addColorStop(1,"#8fe3e6"),r.fillStyle=H,r.beginPath(),r.ellipse(-.002,-.004,.029,d==="grit"?.036:.043,0,0,7),r.fill(),r.fillStyle="rgba(16,12,34,0.85)",r.beginPath(),r.ellipse(-.002,0,.014,.022,0,0,7),r.fill(),r.fillStyle="#ffffff",r.beginPath(),r.ellipse(-.012*E,.016,.011,.014,0,0,7),r.fill(),r.beginPath(),r.arc(.011*E,-.022,.0055,0,7),r.fill(),r.restore(),T(.012),r.beginPath(),r.moveTo(-.04,P-.004),r.quadraticCurveTo(0,(P+p)/2+(d==="neutral"?.012:.004),.042,p-.002),r.stroke(),r.fillStyle=lt,r.beginPath(),r.moveTo(.03,p+.002),r.lineTo(.056,p+(c?.004:.014)),r.lineTo(.04,p-.012),r.fill(),c||(T(.005),r.beginPath(),r.moveTo(.038,p-.008),r.lineTo(.054,p-.012),r.stroke()),T(.005,"rgba(44,35,64,0.7)"),r.beginPath(),r.moveTo(.012,-.05),r.quadraticCurveTo(.028,-.048,.036,-.036),r.stroke()}if(g(0,-.118),T(.007,"#4a1f28"),d==="smile")r.fillStyle="#7a2a32",r.beginPath(),r.moveTo(-.034,.008),r.quadraticCurveTo(0,-.06,.034,.008),r.closePath(),r.fill(),r.save(),r.clip(),r.fillStyle="#ff8f8f",r.beginPath(),r.ellipse(0,-.03,.02,.012,0,0,7),r.fill(),r.restore(),r.stroke();else if(d==="grit")r.fillStyle="#ffffff",r.beginPath(),r.rect(-.03,-.014,.06,.026),r.fill(),r.stroke(),T(.004,"#4a1f28"),r.beginPath(),r.moveTo(-.03,0),r.lineTo(.03,0),r.stroke();else if(d==="tired")r.fillStyle="#7a2a32",r.beginPath(),r.ellipse(0,-.004,.012,.016,0,0,7),r.fill(),r.stroke();else if(d==="hurt"){r.beginPath(),r.moveTo(-.028,0);for(let E=1;E<=4;E++)r.lineTo(-.028+E*.014,E%2?-.008:0);r.stroke()}else r.beginPath(),r.moveTo(-.022,.006),r.quadraticCurveTo(0,-.012,.022,.006),r.stroke()};for(let n=0;n<2;n++)for(let s=0;s<6;s++)Kt(s,n);r.setTransform(1,0,0,1,0,0);const g0=new THREE.CanvasTexture(S0);g0.colorSpace=THREE.SRGBColorSpace,g0.generateMipmaps=!1,g0.minFilter=THREE.LinearFilter,g0.repeat.set(1/6,1/2);const G0=it(new THREE.SphereGeometry(.27,i(28),i(20),Math.PI/2-.8,1.6,Math.PI*.3,Math.PI*.45),1.012);{const n=G0.attributes.position,s=G0.attributes.uv;for(let c=0;c<n.count;c++)s.setXY(c,Math.min(1,Math.max(0,(n.getX(c)/1.012+.22)/.44)),Math.min(1,Math.max(0,(n.getY(c)/1.012+.2)/.44)))}const O0=new THREE.Mesh(G0,new THREE.MeshBasicMaterial({map:g0,transparent:!0,depthWrite:!1,polygonOffset:!0,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));O0.renderOrder=1,U.add(O0);const ct=(()=>{const n=[];for(let d=0;d<=8;d++){const g=1-d/8;n.push(new THREE.Vector2(Math.max(.002,.5*Math.pow(1-g,.75)*(1+.35*Math.sin(g*Math.PI))),-g))}const s=new THREE.LatheGeometry(n,i(7)),c=s.attributes.position;for(let d=0;d<c.count;d++){const g=-c.getY(d);c.setXYZ(d,c.getX(d),c.getY(d),c.getZ(d)*.42+.3*g*g)}return s.computeVertexNormals(),s})();let q0=0;const r0=(n,s,c,d,g=.29,T=.03,E=[0,0,0])=>{const x=ct.clone(),P=x.attributes.position;q0++;for(let p=0;p<P.count;p++){const H=-P.getY(p),C=s-H*c/g,Y=n+P.getX(p)*d/(g*Math.max(.3,Math.cos(C))),e0=g+P.getZ(p)*d+T*H*H;P.setXYZ(p,E[0]+e0*Math.sin(Y)*Math.cos(C),E[1]+e0*Math.sin(C),E[2]+e0*Math.cos(Y)*Math.cos(C))}return x.computeVertexNormals(),[x,null,l.hair]},Bt=S(M([[L(.285,18,12,0,Math.PI*2,0,Math.PI*.55),w(0,.02,-.025,-.35),l.hair]]),m.hair,U,0,0,0,1.05),ft=[];for(const n of[.85,1.45,2.05,2.65])for(const s of[-1,1])ft.push(r0(n*s,1-n*.08,.17+n*.01,.22,.288,.03));const ut=S(M(ft),m.hair,U,0,0,0,1.05),a0=new q(0,-.04,-.17),E0=[-a0.x,-a0.y,-a0.z],ht=S(M([[L(.2,12,10),w(0,0,0,0,0,0,1.1,1,.75),l.hair],r0(Math.PI-.38,.55,.38,.24,.29,.05,E0),r0(Math.PI,.6,.4,.25,.29,.06,E0),r0(Math.PI+.38,.55,.38,.24,.29,.05,E0),r0(Math.PI-.8,.35,.32,.22,.29,.05,E0),r0(Math.PI+.8,.35,.32,.22,.29,.05,E0)]),m.hair,U,a0.x,a0.y,a0.z,1.05),d0=new q(0,.19,.14),Ft=[-d0.x,-d0.y,-d0.z],dt=S(M([[-.5,.27,.19],[-.17,.22,.17],[.15,.25,.18],[.47,.21,.18],[0,.19,.15]].map(([n,s,c])=>r0(n,.98,s,c,.3,.02,Ft))),m.hair,U,d0.x,d0.y,d0.z,1.05),mt=[-1,1].map(n=>{const s=[.235*n,.06,.06],c=s.map(d=>-d);return S(M([r0(.95*n,.5,.34,.15,.295,.03,c),r0(1.25*n,.4,.3,.15,.29,.04,c)]),m.hair,U,...s,1.05)}),K0=ct.clone();{const n=K0.attributes.position;for(let s=0;s<n.count;s++){const c=-n.getY(s),d=c*2.6,g=.11-(n.getZ(s)-.3*c*c)*.07;n.setXYZ(s,n.getX(s)*.08,g*Math.sin(d),.11-g*Math.cos(d))}K0.computeVertexNormals()}const Dt=S(K0,m.hair,U,-.05,.26,-.06,1.05);q0++;const pt={};F.npcHead=n=>{const s=new THREE.Group,c=n.style||(n.fem?"long":"short"),d=R.toon(n.skin||16767416),g=R.toon(n.hair),T=(p,H,C,Y)=>{const e0=new THREE.Mesh(p,H);return C&&e0.position.copy(C),Y&&e0.scale.copy(Y),e0.add(new THREE.Mesh(p,n0(H,"0.010"))),s.add(e0),e0};T(rt,d);const E=n.fem?"f":"m",x=pt[E]||(pt[E]=(()=>{const p=g0.clone();return p.offset.set(0,n.fem?.5:0),p.needsUpdate=!0,p})()),P=new THREE.Mesh(G0,new THREE.MeshBasicMaterial({map:x,transparent:!0,depthWrite:!1,polygonOffset:!0,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));if(P.renderOrder=1,s.add(P),T(Bt.geometry,g),T(dt.geometry,g,d0,c==="short"||c==="bun"?new q(1,.65,1):null),c==="tufted"&&T(ut.geometry,g),(c==="long"||c==="bob")&&T(ht.geometry,g,c==="bob"?new q(a0.x,a0.y+.03,a0.z):new q(a0.x,a0.y-.05,a0.z),c==="bob"?new q(1.15,.8,1.05):new q(1.05,1.25,1)),c==="bun"&&T(new THREE.SphereGeometry(.155,12,10),g).position.set(0,.2,-.2),c!=="short")for(const p of mt){const H=c==="long"?new q(1,2.1,1):c==="bob"?new q(1.7,.6,1.5):c==="bun"?new q(.4,.4,.4):new q(.75,.55,1);T(p.geometry,g,p.position.clone().add(new q(0,c==="long"?-.08:c==="bun"?.1:.05,0)),H)}return s.scale.setScalar(U.scale.x),s};const C0=new THREE.Shape;C0.moveTo(0,0),C0.quadraticCurveTo(.14,.12,0,.34),C0.quadraticCurveTo(-.14,.12,0,0);const B0=new THREE.ExtrudeGeometry(C0,{depth:.03,bevelEnabled:!1});B0.translate(0,0,-.015);const gt=ART.use(S(B0,m.leaf,U,.04,.27,0,1.12),"tuft_leaf");gt.rotation.set(-.5,.3,.15);const F0=ART.use(S(B0,m.leaf,U,.07,.26,-.05,1.12),"tuft_leaf");F0.scale.setScalar(.6),F0.rotation.set(-1.1,-.8,-.4);const Nt=M([[L(.088,12,10),w(0,-.045,0,0,0,0,1,.95,1),l.tunic,(n,s)=>.88+.12*Math.min(1,(s+.12)/.12)],[V(.07,.021),w(0,-.112,0,Math.PI/2),l.trim],[new THREE.CapsuleGeometry(.048,.08,3,i(8)),w(0,-.17),l.skin],[X(.074,.06,.06,10),w(0,-.222),l.belt],[V(.072,.011,12),w(0,-.193,0,Math.PI/2),l.trim],[L(.068,10,8),w(0,-.29),l.belt,1.05]]),yt=n=>{const s=new THREE.Group;return s.position.set(.25*n,.33,0),k.add(s),S(Nt,D,s,0,0,0,1.06),s},Yt=M([[X(.088,.098,.16,12),w(0,-.12),l.tunic,.78],[V(.098,.022,14),w(0,-.2,0,Math.PI/2),l.trim],[new THREE.CapsuleGeometry(.062,.14,3,i(8)),w(0,-.29),l.trim,.97]]),Wt=M([[L(.11,14,10),w(0,-.005,.01,0,0,0,.95,.62,1.4),l.boot],[L(.11,14,8),w(0,-.03,.01,0,0,0,.99,.3,1.45),l.belt,.55],[X(.078,.086,.12,12),w(0,.06,-.03),l.boot],[X(.1,.09,.055,12),w(0,.13,-.03),l.bag],...[0,1].flatMap(n=>[-1,1].map(s=>[new THREE.BoxGeometry(.046,.009,.008),w(0,.035+n*.035,.056,0,0,.5*s),l.trim]))]),xt=n=>{const s=new THREE.Group;return s.position.set(.1*n,.02,0),k.add(s),S(Yt,D,s,0,0,0,1.06),s.userData.boot=S(Wt,D,s,0,-.45,.05,1.08),s},Vt=(()=>{const n=o?5:8,s=o?8:14,c=[],d=[],g=[],T=(p,H,C)=>{const Y=Math.min(1,Math.max(0,(C-p)/(H-p)));return Y*Y*(3-2*Y)};for(let p=0;p<=s;p++)for(let H=0;H<=n;H++){const C=H/n,Y=p/s,e0=.2+.07*Math.sin(Y*Math.PI*.5),W0=.54-.1*T(0,.5,C)+.08*T(.5,1,C)-.03*Math.sin(C*12)*Y,kt=Math.sin(C*Math.PI*3+.4);c.push(C*e0,(1-Y)*.02*C-Y*W0,kt*.026*Math.pow(Y,.7)),d.push(kt)}for(let p=0;p<s;p++)for(let H=0;H<n;H++){const C=p*(n+1)+H;g.push(C,C+1,C+n+1,C+1,C+n+2,C+n+1)}const E=new THREE.BufferGeometry;E.setAttribute("position",new THREE.Float32BufferAttribute(c,3)),E.setIndex(g),E.computeVertexNormals();const x=E.toNonIndexed(),P=[];for(let p=0;p<g.length;p++){const H=Math.floor(Math.floor(p/6)/n),C=H===s-1,Y=.86+.14*(.5+.5*d[g[p]]);P.push((C?l.trim:l.cape)/15,Y,(C?l.trim:l.capeIn)/15)}return x.setAttribute("color",new THREE.Float32BufferAttribute(P,3)),x})(),A0=new THREE.Group;A0.position.set(0,.4,-.17),k.add(A0);const bt=n=>{const s=new THREE.Group;return A0.add(s),S(Vt,j,s,0,0,0,0).scale.x=n,s},D0=yt(-1);D0.rotation.order="YXZ";const l0=new THREE.Group;l0.position.set(0,-.29,0),l0.rotation.x=-.6,D0.add(l0);const _t=S(M([[X(.026,.028,.15,8),null,l.wood],...[-.045,-.015,.015,.045].map(n=>[V(.029,.008,10),w(0,n,0,Math.PI/2,0,.3),l.belt]),[L(.034,10,8),w(0,.092),l.brass],[new THREE.OctahedronGeometry(.024),w(0,.122,0,0,.6,0,.8,1,.8),l.gem]]),D,l0,0,0,0,0),Xt=new THREE.CatmullRomCurve3([[-.118,-.04],[-.13,-.008],[-.105,.006],[-.05,0],[0,-.003],[.05,0],[.105,.006],[.13,-.008],[.118,-.04]].map(([n,s])=>new q(n,s,0))),Jt=S(M([[new THREE.TubeGeometry(Xt,i(28),.015,i(6)),null,l.brass],...[-1,1].map(n=>[L(.018,8,6),w(.118*n,-.04),l.brass]),[L(.042,12,8),w(0,0,0,0,0,0,1,.8,.7),l.brass,1.05],...[-1,1].map(n=>[L(.016,8,6),w(0,0,.027*n,0,0,0,1,1,.5),l.gem])]),D,l0,0,-.08,0,1.04),wt=[[1,0],[.55,1],[.2,1],[0,.4],[-.2,1],[-.55,1],[-1,0],[-.55,-1],[-.2,-1],[0,-.4],[.2,-1],[.55,-1]],k0=n=>.042-.024*n,Zt=(n,s)=>{const c=Math.abs(n)/k0(Math.max(-.29,Math.min(.25,s)));return c<.25?.72:c>.8?1.22:1},Mt=S(M([[K(wt,[[.25,k0(.25),.011],[0,k0(0),.012],[-.25,k0(-.25),.012]]),null,l.steel,Zt]]),D,l0,0,-.35,0,1.04),vt=S(M([[K(wt,[[.04,k0(-.25),.012],[0,.036,.01],[-.045,.002,.002]]),null,l.steel,(n,s)=>Math.abs(n)/Math.max(.004,.05*(s+.045)/.085)<.25?.72:1.1]]),D,l0,0,-.64,0,1.04),N0=new THREE.Object3D,Y0=new THREE.Object3D;N0.position.y=-.14,Y0.position.y=-.66,l0.add(N0,Y0);const Tt=bt(1),Et=bt(-1),$t=[Tt,Et].map((n,s)=>{const c=new THREE.Object3D;return c.position.set(.27*(s?-1:1),-.5,0),n.add(c),c});Object.assign(F,{tuft:gt,tuft2:F0,fringe:dt,hairBack:ht,skirt:st,tips:$t,root:t0,squash:o0,body:k,torso:at,head:U,armL:yt(1),armR:D0,wrist:l0,sBase:N0,sTip:Y0,legL:xt(1),legR:xt(-1),capeRoot:A0,wingL:Tt,wingR:Et,w:{run:0,air:0,climb:0,glide:0,crouch:0,sprint:0,act:0,roll:0,hurt:0,down:0},pose:{},sq:1,sqv:0,t:0,bank:0,cs:{x:0,v:0},cz:{x:0,v:0},hx:{x:0,v:0},hz:{x:0,v:0},wo:{x:0,v:0},lk:{x:0,v:0},jk:{x:0,v:0},pv:new q,yaw:void 0,wl:0,lastPos:new q,face:O0,shag:ut,ahogeOn:!0,faceRow:1,expr:-1,exKey:-1,blink:3,smile:0,ahoge:Dt,locks:mt,lockN:q0,pal:b});const y0=new THREE.Group;return y0.position.set(.085,-.2,.02),y0.rotation.set(0,Math.PI/2,0),F.armL.add(y0),y0.visible=!1,S(M([[X(.17,.17,.035,22),w(0,0,0,Math.PI/2),l.shM,(n,s)=>.85+.15*(1-Math.hypot(n,s)/.17)],[X(.122,.13,.022,22),w(0,0,.024,Math.PI/2),l.shM,1.12],[V(.166,.022,26),w(0,0,.006),l.shRim],[X(.066,.076,.022,16),w(0,0,.044,Math.PI/2),l.shRim,.9],[L(.056,12,8,0,Math.PI*2,0,Math.PI/2),w(0,0,.054,Math.PI/2,0,0,1,.6,1),l.shRim,1.15],[L(.02,8,6),w(0,0,.086),l.gem],...[...Array(8)].map((n,s)=>[L(.011,6,4),w(Math.cos(s*Math.PI/4)*.146,Math.sin(s*Math.PI/4)*.146,.022),l.shRim,1.1])]),D,y0,0,0,0,1.1),Object.assign(F,{shield:y0,steel:A,shM:I,shRim:f,brass:h,bladeM:Mt,tipM:vt,mats:m,swordParts:[_t,Jt,Mt,vt]}),F.w.sit=0,window.GEAR&&GEAR.init(F,{mesh:S,T:u,THREE,lite:o}),j0=!0,t0}const _=(o,i,e,a)=>o+(i-o)*(1-Math.exp(-e*a));function At(o){if((o.type==="jump"||o.type==="glideOpen")&&(F.smile=Math.max(F.smile||0,.55)),o.type==="summit"&&(F.smile=2.5),o.type==="jump"&&(F.sq=.78,F.sqv=6,F.jk.x=1,F.jk.v=0),o.type==="land"){const i=Math.min(1,(o.speed||0)/16);F.sq=1-.15-.2*i-(o.heavy?.12:0),F.sqv=0,F.lk.x=.3+.7*i,F.lk.v=0}o.type==="glideOpen"&&(F.sq=1.12,F.sqv=-2),o.type==="climbJump"&&(F.sq=1.15),o.type==="mantle"&&(F.sq=.85)}const p0=(o,i,e,a,u)=>{o.v+=((i-o.x)*e-o.v*a)*u,o.x+=o.v*u},Q0=o=>o<=0?0:o>=1?1:o*o*(3-2*o);function Lt(o,i){if(!j0)return;const e=F,a=e.w,u=t.state;e.t+=o;const m=Math.min(o,.05),A=Math.hypot(t.vel.x,t.vel.z),G=u==="ground"||u==="land";a.run=_(a.run,G?Math.min(1,A/y.walk):0,12,o),a.sprint=_(a.sprint,t.sprinting?1:0,6,o),a.air=_(a.air,u==="air"?1:0,10,o),a.climb=_(a.climb,u==="climb"||u==="mantle"?1:0,12,o),a.glide=_(a.glide,u==="glide"?1:0,9,o),a.tired=_(a.tired||0,t.exhausted?1:0,4,o),a.crouch=_(a.crouch,u==="land"?1:u==="mantle"?.4:0,u==="land"?30:8,o),a.rise=_(a.rise||0,u==="air"&&t.vel.y>.5?1:0,14,o),a.act=_(a.act,u==="act"?1:0,u==="act"?32:9,o),a.roll=u==="dodge"?1:_(a.roll,0,18,o),a.hurt=_(a.hurt,u==="hurt"?1:0,u==="hurt"?30:8,o),a.down=_(a.down,u==="down"?1:0,u==="down"?14:5,o),a.chg=_(a.chg||0,u==="ground"&&t.chg>0?1:0,16,o),u==="act"&&t.act?et(t.act.sk.keys,t.act.t,e.pose):a.chg>.01&&t.chgKeys&&(et(t.chgKeys,t.chgT*(.55+.45*Math.min(1,t.chg*1.4)),e.pose),t.chg>=1&&(e.pose.wr+=Math.sin(performance.now()*.06)*.04));const h=e.pose,I=Math.max(a.act,a.chg),f=1-Math.max(I,a.roll*.8),l=u==="air"?1+Math.max(-.06,Math.min(.1,t.vel.y*.014)):1;e.sqv+=((l-e.sq)*260-e.sqv*16)*m,e.sq+=e.sqv*m;const b=Math.max(.6,Math.min(1.3,e.sq));e.squash.scale.set(1/Math.sqrt(b),b,1/Math.sqrt(b)),e.yaw===void 0||e.lastPos.distanceToSquared(i)>9?e.yaw=t.yaw:e.yaw+=R0(e.yaw,t.yaw)*(1-Math.exp(-o*(a.climb>.5?14:28))),e.lastPos.copy(i),e.root.position.copy(i),e.root.rotation.y=e.yaw+(h.spin||0)*I;const v=o>0?Math.max(-40,Math.min(40,(t.vel.x-e.pv.x)/Math.max(o,1/120))):0,N=o>0?Math.max(-40,Math.min(40,(t.vel.z-e.pv.z)/Math.max(o,1/120))):0,D=o>0?Math.max(-40,Math.min(40,(t.vel.y-e.pv.y)/Math.max(o,1/120))):0;e.pv.copy(t.vel);const j=Math.sin(e.yaw),Z=Math.cos(e.yaw),Q=v*j+N*Z,W=v*Z-N*j,n0=t.vel.x*j+t.vel.z*Z,S=a.run*(1-a.climb)*(1-I),c0=t.stepPhase*Math.PI;e.br=(e.br||0)+o*(2.3+a.tired*5);const s0=Math.sin(e.br),u0=Math.sin(c0)*(.7+.35*a.sprint)*S;p0(e.lk,0,120,11,m),p0(e.jk,0,90,9,m);const w=u==="mantle"&&t.mantle?Math.min(1,t.mantle.t/t.mantle.dur):0;e.bank=_(e.bank,u==="glide"?Math.max(-.6,Math.min(.6,t.turnRate*1.2)):0,5,o),e.wl=_(e.wl,u==="climb"?Math.asin(Math.max(-.9,Math.min(.9,t.wall.y))):0,10,o),e.body.position.y=.55+Math.abs(Math.cos(c0))*.06*S-a.crouch*.22+a.glide*.35-e.lk.x*.13-e.jk.x*.05,e.body.rotation.x=(.08+.18*a.sprint)*S+a.glide*1.25+a.crouch*.35-a.climb*.1+a.tired*.22*(1-a.climb)*(1-a.glide)+e.lk.x*.22+a.climb*e.wl*.9+Math.sin(w*Math.PI)*.35+Math.max(-.12,Math.min(.12,-Q*.004))*S,e.body.rotation.z=-e.bank+Math.max(-.08,Math.min(.08,W*.003))*(1-a.glide)*(1-a.climb),e.body.position.z=a.climb*.05,e.torso.scale.y=1+s0*(.02+a.tired*.04)*(1-S*.5),e.head.rotation.x=-e.body.rotation.x*.5+s0*(.02+a.tired*.05)-a.glide*.2+a.tired*.3*(1-a.climb),e.head.rotation.y=Math.sin(e.t*.6)*.12*(1-S)*(1-a.climb)*(1-a.glide);const i0=t.climbPhase/.55*Math.PI,M=a.climb,L=k=>u==="mantle"?-2.5+2.1*Q0((w-.35)/.5):-2.5+Math.sin(i0+(k>0?0:Math.PI))*.55;for(const[k,z]of[[e.armL,1],[e.armR,-1]]){const J=u0*z*1.1,$=Math.sin(e.t*2.3+z)*.05;k.rotation.x=(J+$)*(1-M)*(1-a.glide)+L(z)*M-(a.air*.5+a.rise*.8+e.jk.x*.7)*(1-a.glide)*(1-M)+a.glide*.2,k.rotation.z=z*(.12+a.air*(.5+.4*(1-a.rise))*(1-M)+a.glide*1.15+a.crouch*.4+e.lk.x*.35)*(1-M*.6)}for(const[k,z]of[[e.legL,1],[e.legR,-1]]){const J=u==="mantle"?.7*(1-w)-.35:Math.sin(i0+(z>0?Math.PI:0))*.5-.35,$=Math.max(0,Math.cos(c0)*z)*(.05+.04*a.sprint)*S;k.position.y=.02+$,k.rotation.x=-u0*z*(1-M)+J*M+a.air*(z>0?-.7:.25)*(1-a.glide)*(.6+.4*a.rise)+a.glide*.15-a.crouch*.9-e.lk.x*.5-e.jk.x*.4*z,k.rotation.z=z*.05*a.glide,k.userData.boot.rotation.x=u0*z*.75*(1-M)+e.lk.x*.4+a.air*.25}const X=Math.sin(e.t*(u==="glide"?16:5))*(u==="glide"?.04:.08);p0(e.cs,.15+S*(.35+.4*a.sprint)+a.air*.8-a.glide*.15-Q*.012-D*.006*(1-a.glide),70,7,m),p0(e.cz,-W*.01,60,6,m),e.capeRoot.rotation.x=e.cs.x+X*(1-a.glide),e.capeRoot.rotation.z=e.cz.x*(1-a.glide),e.wo.v+=(((u==="glide"?1:0)-e.wo.x)*150-e.wo.v*11)*m,e.wo.x+=e.wo.v*m;const V=Math.max(-.05,e.wo.x);for(const[k,z]of[[e.wingL,1],[e.wingR,-1]])k.rotation.z=z*(.05+V*1.35)+X*a.glide*z-e.cz.x*.2*(1-a.glide),k.rotation.y=-z*V*.15-e.bank*z*.18*a.glide,k.rotation.x=-V*.25-e.bank*z*.25*a.glide+Math.sin(e.t*3+z)*.03*a.glide,k.scale.set((1+V*2.6)*(1+e.bank*z*.12*a.glide),1+V*.45,1);p0(e.hx,-Q*.02-D*.01-S*.25-a.glide*.5,120,9,m),p0(e.hz,-W*.02,120,9,m);const h0=Math.sin(e.t*3.1)*.06;e.tuft.rotation.set(-.5+e.hx.x+h0,.3,.15+e.hz.x),e.tuft2.rotation.set(-1.1+e.hx.x*1.4-h0,-.8,-.4+e.hz.x*1.4),e.hairBack.rotation.x=e.hx.x*.7,e.hairBack.rotation.z=e.hz.x*.5,e.skirt.rotation.x=e.hx.x*.25,e.skirt.rotation.z=e.hz.x*.25,e.fringe.rotation.z=e.hz.x*.5,e.fringe.rotation.x=e.hx.x*.4,e.ahoge.visible=e.tuft.visible&&e.ahogeOn,e.ahoge.rotation.set(-.35+e.hx.x*1.3+h0*1.5,0,.25+e.hz.x*1.3);for(const k of e.locks)k.rotation.x=e.hx.x*.45,k.rotation.z=e.hz.x*.6;e.blink-=o,e.blink<-.13&&(e.blink=2+Math.random()*3.5),e.smile=Math.max(0,e.smile-o);const f0=u==="hurt"||u==="down"||t.dead?5:u==="act"?3:e.smile>0||a.glide>.5?2:e.blink<0?1:a.tired>.5?4:0;f0*2+e.faceRow!==e.exKey&&(e.expr=f0,e.exKey=f0*2+e.faceRow,e.face.material.map.offset.set(f0/6,e.faceRow?0:.5));const K=(k,z,J)=>k+(z-k)*J;e.body.rotation.y=(h.tw||0)*I,e.body.rotation.x+=(h.ln||0)*I-a.hurt*.45,e.body.position.y-=(h.cr||0)*.22*I,e.head.rotation.x+=a.hurt*.35;const t0=e.armR,o0=e.armL;if(t0.rotation.y=(h.ay||0)*I,t0.rotation.x=K(t0.rotation.x,h.ap===void 0?-.3:h.ap,I)-a.hurt*.6,t0.rotation.z=K(t0.rotation.z,h.az||0,I)-a.hurt*.7,e.wrist.rotation.x=K(-.6+.5*a.climb+.6*a.glide,h.wr===void 0?-.6:h.wr,I),o0.rotation.x=K(o0.rotation.x,h.la===void 0?-.5:h.la,I)-a.hurt*.6,o0.rotation.z=K(o0.rotation.z,.5,I)+a.hurt*.7,e.legL.rotation.x=K(e.legL.rotation.x,-.5-(h.cr||0)*.5,I),e.legR.rotation.x=K(e.legR.rotation.x,.35-(h.cr||0)*.3,I),a.roll>.01){const k=t.dodge?Math.min(1,t.dodge.t/y.dodgeT):1,z=Q0(k)*Math.PI*2*(t.dodge&&t.dodge.back?-1:1),J=a.roll;e.body.rotation.x=K(e.body.rotation.x,z,J),e.body.position.y=K(e.body.position.y,.42,J*Math.sin(k*Math.PI));for(const[$,ot]of[[e.legL,1],[e.legR,-1]])$.rotation.x=K($.rotation.x,-1.6,J);for(const $ of[o0,t0])$.rotation.x=K($.rotation.x,-1.2,J),$.rotation.z*=1-J*.7}if(a.down>.01&&(e.body.rotation.x=K(e.body.rotation.x,-1.45,a.down),e.body.position.y=K(e.body.position.y,.26,a.down),o0.rotation.z=K(o0.rotation.z,1.3,a.down),t0.rotation.z=K(t0.rotation.z,-1.3,a.down)),a.sit=_(a.sit,t.sit?1:0,t.sit?7:12,o),a.sit>.01){const k=a.sit;e.body.position.y=K(e.body.position.y,.2,k),e.body.rotation.x=K(e.body.rotation.x,-.12+s0*.02,k);for(const z of[e.legL,e.legR])z.rotation.x=K(z.rotation.x,-1.45,k),z.userData.boot.rotation.x=K(z.userData.boot.rotation.x,.4,k);for(const[z,J]of[[o0,1],[t0,-1]])z.rotation.x=K(z.rotation.x,-.9,k),z.rotation.z=K(z.rotation.z,.25*J,k);e.head.rotation.x=K(e.head.rotation.x,.1+Math.sin(e.t*.8)*.05,k)}}function jt(){j0&&window.GEAR&&GEAR.show(F,LOOT.eqIds())}const tt=new WeakMap;function Ot(o){let i=tt.get(o);if(i)return i;const e={};i=o.map(([a,u])=>(Object.assign(e,u),[a,{...e}]));for(const[,a]of i)for(const u in e)a[u]===void 0&&(a[u]=i.find(m=>m[1][u]!==void 0)[1][u]);return tt.set(o,i),i}function et(o,i,e){const a=Ot(o),u=a.length;if(i<=a[0][0])return Object.assign(e,a[0][1]),e;if(i>=a[u-1][0])return Object.assign(e,a[u-1][1]),e;let m=0;for(;m<u-2&&i>=a[m+1][0];)m++;const[A,G]=a[m],[h,I]=a[m+1],f=h-A,l=(i-A)/f,b=l*l,v=b*l,N=a[m-1],D=a[m+2];for(const j in I){const Z=N?(I[j]-N[1][j])/(h-N[0])*f:0,Q=D?(D[1][j]-G[j])/(D[0]-A)*f:0;e[j]=(2*v-3*b+1)*G[j]+(v-2*b+l)*Z+(-2*v+3*b)*I[j]+(v-b)*Q}return e}return{P:t,FEEL:y,GRAV:x0,JUMPV:V0,step:Gt,place:J0,build:Ct,animate:Lt,onEventForRig:At,rig:F,heightAboveGround:_0,drain:m0,startAct:Ht,startDodge:St,hurt:U0,knockDown:It,angTo:R0,setGear:jt,lip:P0,ledge:v0}})();
+        gl_FragColor.rgb *= mix(vec3(1.0), vec3(1.05, 0.83, 0.8), vSkin * (1.0 - smoothstep(0.55, 0.95, litK)));`);
+      };
+      m.customProgramCacheKey = () => 'pal'; return m;
+    };
+    const palF = palMat(THREE.FrontSide), palD = palMat(THREE.DoubleSide);
+    // outlines: inverted hulls pushed out along the normals, tinted a darker shade of what they outline (warm brown on skin)
+    const olCache = {}, TINT = 'vec3(0.34, 0.26, 0.36)', LIFT = 'vec3(0.04, 0.025, 0.06)';
+    const olMat = (src, w) => olCache[(src ? src.uuid : 'pal') + w] || (olCache[(src ? src.uuid : 'pal') + w] = (() => {
+      const m = new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: !src });
+      m.onBeforeCompile = sh => {
+        let v = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += normalize(${src ? 'normal' : 'onrm + vec3(0.0, 1e-4, 0.0)'}) * ${w};`);
+        if (src) {
+          sh.uniforms.olc = { value: src.color };
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 olc;').replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec4 diffuseColor = vec4( olc * ${TINT} + ${LIFT}, opacity );`);
+        } else {
+          sh.uniforms.pal = { value: pal };
+          v = v.replace('#include <common>', '#include <common>\nuniform vec3 pal[16];\nattribute vec3 onrm;')
+            .replace('#include <color_vertex>', `vColor = pal[int(color.r * 15.0 + 0.5)] * (color.r < 0.03 ? vec3(0.55, 0.32, 0.28) : ${TINT}) + ${LIFT};`);
+        }
+        sh.vertexShader = v;
+      };
+      m.customProgramCacheKey = () => (src ? 'olm' : 'olp') + w; return m; })());
+    const mesh = (geo, mat, parent, x = 0, y = 0, z = 0, outline = 1.07) => {
+      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = !lite; parent.add(m);
+      if (!geo.boundingSphere) geo.computeBoundingSphere();
+      if (outline && geo.boundingSphere.radius > 0.035) {   // tiny parts read better without a line
+        const pal = !!geo.attributes.onrm, smooth = pal || /Sphere|Capsule|Cylinder|Lathe|Torus|Tube/.test(geo.type);
+        const o = new THREE.Mesh(geo, olMat(pal ? null : mat, smooth ? Math.max(0.006, (outline - 1) * 0.2).toFixed(3) : '0.0')); if (!smooth) o.scale.setScalar(outline); m.add(o);
+      }
+      return m;
+    };
+    // merge parts into one palette mesh: [geometry, matrix, slot, shade (number or fn(x, y, z)), back slot]
+    const tc = new THREE.Color(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+    const M = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(new V3(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), new V3(sx, sy, sz));
+    const I4 = new THREE.Matrix4();
+    const palGeo = parts => {
+      const g = STYLE.bake(parts.map(([geo, m, sl, sh = 1, bk = sl]) => [geo, m || I4, (x, y, z) => tc.setRGB(sl / 15, typeof sh === 'function' ? sh(x, y, z) : sh, bk / 15)]));
+      const p = g.attributes.position, n = g.attributes.normal, acc = new Map(), on = new Float32Array(p.count * 3);
+      const key = i => Math.round(p.getX(i) * 1e4) + ',' + Math.round(p.getY(i) * 1e4) + ',' + Math.round(p.getZ(i) * 1e4);
+      for (let i = 0; i < p.count; i++) { const k = key(i), a = acc.get(k) || [0, 0, 0]; a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); acc.set(k, a); }
+      for (let i = 0; i < p.count; i++) on.set(acc.get(key(i)), i * 3);   // averaged normals: the outline stays closed over hard edges
+      g.setAttribute('onrm', new THREE.BufferAttribute(on, 3)); return g;
+    };
+    const sph = (r, w = 12, h = 10, ...a) => new THREE.SphereGeometry(r, seg(w), seg(h), ...a), cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, seg(n)), tor = (r, t, n = 14) => new THREE.TorusGeometry(r, t, seg(6), seg(n));
+    const lathe = (pts, n = 16) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg(n));   // points bottom to top: faces outward
+    const shapeG = (pts, depth) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2); };
+    const ringG = (sec, rings) => {   // a prism through cross-sections (rings top to bottom: [y, half width, half thickness]); flat facets
+      const P = [], ix = [], n = sec.length;
+      for (const [y, sx, sz] of rings) for (const [x, z] of sec) P.push(x * sx, y, z * sz);
+      for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + (i + 1) % n, c = a + n, d = b + n; ix.push(a, b, c, b, d, c); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(ix); const f = g.toNonIndexed(); f.computeVertexNormals(); return f;
+    };
+    const root = new THREE.Group(), squash = new THREE.Group(), body = new THREE.Group();
+    root.add(squash); squash.add(body); body.position.y = 0.55;
+
+    // ---- torso: tunic, mantle collar, crossed straps with a chest clasp, belt with buckle, pouch and satchel ----
+    const onTorso = (x, y, lift) => { const ay = Math.abs(y), r2 = 0.04 - x * x - (ay > 0.09 ? (ay - 0.09) ** 2 : 0); return Math.sqrt(Math.max(0.0016, r2)) + lift; };
+    const strap = s => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...Array(7)].map((_, i) => { const t = i / 6, x = s * (-0.15 + 0.31 * t), y = 0.13 - 0.27 * t; return new V3(x, y, onTorso(x, y, 0.012)); })), seg(12), 0.016, 5);
+    const crossY = 0.13 - 0.27 * (0.15 / 0.31);
+    const torsoG = palGeo([
+      [new THREE.CapsuleGeometry(0.2, 0.18, seg(8), seg(16)), null, S.tunic, (x, y) => 0.9 + 0.1 * Math.min(1, Math.max(0, (y + 0.2) / 0.4))],
+      [lathe([[0.232, 0.08], [0.238, 0.095], [0.215, 0.135], [0.16, 0.18], [0.11, 0.215]]), M(0, 0.02), S.trim],
+      [tor(0.232, 0.013, 24), M(0, 0.098, 0, Math.PI / 2), S.cape],
+      [strap(1), null, S.belt, 0.95], [strap(-1), null, S.belt, 0.95],
+      [cyl(0.034, 0.034, 0.02), M(0, crossY, onTorso(0, crossY, 0.02), Math.PI / 2), S.metal], [new THREE.OctahedronGeometry(0.017), M(0, crossY, onTorso(0, crossY, 0.034), 0, 0, 0, 1, 1, 0.6), S.gem],
+      [cyl(0.212, 0.222, 0.075, 16), M(0, -0.14), S.belt, 0.9],
+      [new THREE.BoxGeometry(0.078, 0.064, 0.02), M(0, -0.14, 0.222), S.metal], [new THREE.BoxGeometry(0.04, 0.03, 0.02), M(0, -0.14, 0.226), S.belt, 0.8],
+      [sph(0.056, 10, 8), M(0.15, -0.195, 0.15, 0, 0.75, 0, 1, 0.95, 0.6), S.bag], [sph(0.059, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(0.15, -0.172, 0.15, 0, 0.75, 0, 1.02, 0.7, 0.64), S.belt],
+      [sph(0.1, 12, 10), M(-0.2, -0.17, 0.06, 0, -0.5, 0, 1, 0.95, 0.6), S.bag], [sph(0.103, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(-0.2, -0.14, 0.06, 0, -0.5, 0, 1.02, 0.62, 0.63), S.belt],
+      [new THREE.BoxGeometry(0.028, 0.034, 0.012), M(-0.172, -0.17, 0.112, 0, -0.5), S.metal],
+    ]);
+    const torso = mesh(torsoG, palF, body, 0, 0.2, 0, 1.05); torso.scale.set(1, 1, 0.85);
+    // ---- skirt: flared tunic hem with a trim band and a hanging front tabard (sways with the hair springs) ----
+    const tabard = [[-0.075, 0], [0.075, 0], [0.09, -0.17], [0, -0.215], [-0.09, -0.17]];
+    const skirtG = palGeo([
+      [lathe([[0.25, -0.2], [0.285, -0.17], [0.27, -0.1], [0.23, 0.02], [0.2, 0.1]]), null, S.tunic, (x, y) => 0.88 + 0.12 * Math.min(1, (y + 0.2) / 0.3)],
+      [lathe([[0.255, -0.212], [0.293, -0.18], [0.29, -0.15]]), null, S.trim],
+      [shapeG(tabard.map(([x, y]) => [x * 1.16, y * 1.08 + 0.006]), 0.01), M(0, 0.02, 0.236, -0.24), S.trim],
+      [shapeG(tabard, 0.014), M(0, 0.02, 0.243, -0.24), S.cape],
+      [shapeG([[0, 0.03], [0.022, 0], [0, -0.03], [-0.022, 0]], 0.01), M(0, -0.075, 0.27, -0.24), S.metal],
+    ]);
+    const skirt = mesh(skirtG, palF, body, 0, 0.02, 0, 1.05); skirt.scale.set(1, 1, 0.9);
+
+    // ---- head: about 40 % of the height; soft cheeks, a small chin ----
+    const head = new THREE.Group(); head.position.y = 0.6; head.scale.setScalar(1.15); body.add(head);
+    const shapeHead = (g, k = 1) => {
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = Math.max(0, -y / 0.27);
+        const wx = 1 + 0.07 * Math.sin(Math.min(1, t * 1.7) * Math.PI) - 0.24 * t ** 3;   // cheeks puff, then the chin narrows
+        p.setXYZ(i, x * wx * k, y * (y < 0 ? 0.9 : 1.02) * k, z * (z > 0 ? 1 + 0.05 * t : 1) * k);
+      }
+      g.computeVertexNormals(); return g;
+    };
+    const skullG = palGeo([[shapeHead(sph(0.27, 24, 18)), null, S.skin, (x, y) => y < -0.17 ? 0.93 : 1],
+      ...[-1, 1].map(s => [sph(0.055, 8, 6), M(0.258 * s, -0.025, -0.01, 0, 0, 0, 0.45, 0.9, 0.75), S.skin, 0.95])]);
+    mesh(skullG, palF, head, 0, 0, 0, 1.05);
+    // face: one atlas of expressions (rows: female / male, columns: neutral, blink, smile, grit, tired, hurt), picked by a UV offset
+    const CELL = lite ? 128 : 256, cv = document.createElement('canvas'); cv.width = CELL * 6; cv.height = CELL * 2;
+    const cx = cv.getContext('2d'), K = CELL / 0.44, INK = '#2c2340';
+    const drawFace = (col, row) => {
+      const male = row === 1, kind = ['neutral', 'blink', 'smile', 'grit', 'tired', 'hurt'][col];
+      const at = (x, y, sx = 1) => cx.setTransform(K * sx, 0, 0, -K, col * CELL + (x + 0.22) * K, row * CELL + (0.24 - y) * K);
+      const line = (w, c = INK) => { cx.lineWidth = w; cx.strokeStyle = c; cx.lineCap = cx.lineJoin = 'round'; };
+      // blush and a tiny nose
+      for (const s of [-1, 1]) { at(0.15 * s, -0.082); const gr = cx.createRadialGradient(0, 0, 0, 0, 0, 0.045); const a = kind === 'smile' || kind === 'tired' ? 0.6 : 0.4;
+        gr.addColorStop(0, `rgba(255,120,120,${a})`); gr.addColorStop(1, 'rgba(255,120,120,0)'); cx.fillStyle = gr; cx.beginPath(); cx.ellipse(0, 0, 0.05, 0.032, 0, 0, 7); cx.fill();
+        if (kind === 'smile') { line(0.004, 'rgba(230,90,100,0.55)'); for (let i = -1; i <= 1; i++) { cx.beginPath(); cx.moveTo(i * 0.014 - 0.005, -0.008); cx.lineTo(i * 0.014 + 0.005, 0.008); cx.stroke(); } } }
+      at(0, -0.068); line(0.006, 'rgba(190,110,95,0.6)'); cx.beginPath(); cx.moveTo(-0.004, 0); cx.lineTo(0.004, -0.004); cx.stroke();
+      for (const s of [-1, 1]) {   // eyes and brows, drawn in eye space mirrored so +x is the outer corner
+        at(0.093 * s, -0.03, s);
+        const brow = { neutral: [0.068, 0.078, 0.07], blink: [0.068, 0.078, 0.07], smile: [0.076, 0.086, 0.078], grit: [0.048, 0.07, 0.082], tired: [0.084, 0.076, 0.06], hurt: [0.082, 0.074, 0.058] }[kind];
+        line(male ? 0.017 : 0.009, '#3a2a2a'); cx.beginPath(); cx.moveTo(-0.034, brow[0]); cx.quadraticCurveTo(0, brow[1] + 0.008, 0.036, brow[2]); cx.stroke();
+        if (kind === 'blink') { line(0.011); cx.beginPath(); cx.moveTo(-0.036, -0.006); cx.quadraticCurveTo(0, -0.03, 0.038, -0.004); cx.stroke(); continue; }
+        if (kind === 'smile') { line(0.012); cx.beginPath(); cx.moveTo(-0.036, -0.018); cx.quadraticCurveTo(0, 0.034, 0.038, -0.016); cx.stroke(); continue; }
+        if (kind === 'hurt') { line(0.011); cx.beginPath(); cx.moveTo(0.03, 0.026); cx.lineTo(-0.026, 0); cx.lineTo(0.03, -0.026); cx.stroke(); continue; }
+        const lidIn = kind === 'grit' ? 0.004 : kind === 'tired' ? 0.0 : 0.05, lidOut = kind === 'grit' ? 0.03 : kind === 'tired' ? 0.004 : 0.05;
+        cx.save(); cx.beginPath(); cx.moveTo(-0.05, lidIn); cx.lineTo(0.05, lidOut); cx.lineTo(0.05, -0.07); cx.lineTo(-0.05, -0.07); cx.clip();
+        cx.fillStyle = '#ffffff'; cx.beginPath(); cx.ellipse(0, -0.002, 0.037, 0.048, 0, 0, 7); cx.fill();
+        const ig = cx.createLinearGradient(0, 0.042, 0, -0.046); ig.addColorStop(0, '#1d1838'); ig.addColorStop(0.45, '#2c5c8c'); ig.addColorStop(1, '#8fe3e6');
+        cx.fillStyle = ig; cx.beginPath(); cx.ellipse(-0.002, -0.004, 0.029, kind === 'grit' ? 0.036 : 0.043, 0, 0, 7); cx.fill();
+        cx.fillStyle = 'rgba(16,12,34,0.85)'; cx.beginPath(); cx.ellipse(-0.002, 0.0, 0.014, 0.022, 0, 0, 7); cx.fill();
+        cx.fillStyle = '#ffffff'; cx.beginPath(); cx.ellipse(-0.012 * s, 0.016, 0.011, 0.014, 0, 0, 7); cx.fill();
+        cx.beginPath(); cx.arc(0.011 * s, -0.022, 0.0055, 0, 7); cx.fill();
+        cx.restore();
+        line(0.012); cx.beginPath(); cx.moveTo(-0.04, lidIn - 0.004); cx.quadraticCurveTo(0, (lidIn + lidOut) / 2 + (kind === 'neutral' ? 0.012 : 0.004), 0.042, lidOut - 0.002); cx.stroke();
+        cx.fillStyle = INK; cx.beginPath(); cx.moveTo(0.03, lidOut + 0.002); cx.lineTo(0.056, lidOut + (male ? 0.004 : 0.014)); cx.lineTo(0.04, lidOut - 0.012); cx.fill();   // outer lash flick
+        if (!male) { line(0.005); cx.beginPath(); cx.moveTo(0.038, lidOut - 0.008); cx.lineTo(0.054, lidOut - 0.012); cx.stroke(); }
+        line(0.005, 'rgba(44,35,64,0.7)'); cx.beginPath(); cx.moveTo(0.012, -0.05); cx.quadraticCurveTo(0.028, -0.048, 0.036, -0.036); cx.stroke();   // lower lash
+      }
+      at(0, -0.118); line(0.007, '#4a1f28');
+      if (kind === 'smile') { cx.fillStyle = '#7a2a32'; cx.beginPath(); cx.moveTo(-0.034, 0.008); cx.quadraticCurveTo(0, -0.06, 0.034, 0.008); cx.closePath(); cx.fill(); cx.save(); cx.clip(); cx.fillStyle = '#ff8f8f'; cx.beginPath(); cx.ellipse(0, -0.03, 0.02, 0.012, 0, 0, 7); cx.fill(); cx.restore(); cx.stroke(); }
+      else if (kind === 'grit') { cx.fillStyle = '#ffffff'; cx.beginPath(); cx.rect(-0.03, -0.014, 0.06, 0.026); cx.fill(); cx.stroke(); line(0.004, '#4a1f28'); cx.beginPath(); cx.moveTo(-0.03, 0); cx.lineTo(0.03, 0); cx.stroke(); }
+      else if (kind === 'tired') { cx.fillStyle = '#7a2a32'; cx.beginPath(); cx.ellipse(0, -0.004, 0.012, 0.016, 0, 0, 7); cx.fill(); cx.stroke(); }
+      else if (kind === 'hurt') { cx.beginPath(); cx.moveTo(-0.028, 0); for (let i = 1; i <= 4; i++) cx.lineTo(-0.028 + i * 0.014, i % 2 ? -0.008 : 0); cx.stroke(); }
+      else { cx.beginPath(); cx.moveTo(-0.022, 0.006); cx.quadraticCurveTo(0, -0.012, 0.022, 0.006); cx.stroke(); }
+    };
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) drawFace(c, r);
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    const faceTex = new THREE.CanvasTexture(cv); faceTex.colorSpace = THREE.SRGBColorSpace; faceTex.generateMipmaps = false; faceTex.minFilter = THREE.LinearFilter; faceTex.repeat.set(1 / 6, 1 / 2);
+    const faceG = shapeHead(new THREE.SphereGeometry(0.27, seg(28), seg(20), Math.PI / 2 - 0.8, 1.6, Math.PI * 0.3, Math.PI * 0.45), 1.012);
+    { const p = faceG.attributes.position, uv = faceG.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, Math.min(1, Math.max(0, (p.getX(i) / 1.012 + 0.22) / 0.44)), Math.min(1, Math.max(0, (p.getY(i) / 1.012 + 0.2) / 0.44))); }
+    const face = new THREE.Mesh(faceG, new THREE.MeshBasicMaterial({ map: faceTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    face.renderOrder = 1; head.add(face);
+    // ---- hair: clumped, tapered locks bent from one shared lock shape and wrapped over the skull ----
+    const lockG = (() => {   // root at the origin, tip at y = -1, lens-shaped, curling toward +z
+      const pts = []; for (let i = 0; i <= 8; i++) { const t = 1 - i / 8; pts.push(new THREE.Vector2(Math.max(0.002, 0.5 * Math.pow(1 - t, 0.75) * (1 + 0.35 * Math.sin(t * Math.PI))), -t)); }
+      const g = new THREE.LatheGeometry(pts, seg(7)), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const t = -p.getY(i); p.setXYZ(i, p.getX(i), p.getY(i), p.getZ(i) * 0.42 + 0.3 * t * t); }
+      g.computeVertexNormals(); return g;
+    })();
+    let lockN = 0;
+    const wrap = (az, el, len, wid, R = 0.29, flare = 0.03, c = [0, 0, 0]) => {   // a lock lying on a sphere: down the meridian from (az, el), flaring at the tip
+      const g = lockG.clone(), p = g.attributes.position; lockN++;
+      for (let i = 0; i < p.count; i++) {
+        const t = -p.getY(i), e = el - t * len / R, a = az + p.getX(i) * wid / (R * Math.max(0.3, Math.cos(e))), r = R + p.getZ(i) * wid + flare * t * t;
+        p.setXYZ(i, c[0] + r * Math.sin(a) * Math.cos(e), c[1] + r * Math.sin(e), c[2] + r * Math.cos(a) * Math.cos(e));
+      }
+      g.computeVertexNormals(); return [g, null, S.hair];
+    };
+    // a smooth scalp only (no locks on it): every hairstyle's shape comes from its own pieces, shown by chars.js
+    const capM = mesh(palGeo([[sph(0.285, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), M(0, 0.02, -0.025, -0.35), S.hair]]), mats.hair, head, 0, 0, 0, 1.05);
+    const shagParts = []; for (const a of [0.85, 1.45, 2.05, 2.65]) for (const s of [-1, 1]) shagParts.push(wrap(a * s, 1.0 - a * 0.08, 0.17 + a * 0.01, 0.22, 0.288, 0.03));
+    const shag = mesh(palGeo(shagParts), mats.hair, head, 0, 0, 0, 1.05);   // the tousled locks of the Tufted style
+    const hbP = new V3(0, -0.04, -0.17), hb = [-hbP.x, -hbP.y, -hbP.z];
+    const hairBack = mesh(palGeo([[sph(0.2, 12, 10), M(0, 0, 0, 0, 0, 0, 1.1, 1, 0.75), S.hair],
+      wrap(Math.PI - 0.38, 0.55, 0.38, 0.24, 0.29, 0.05, hb), wrap(Math.PI, 0.6, 0.4, 0.25, 0.29, 0.06, hb), wrap(Math.PI + 0.38, 0.55, 0.38, 0.24, 0.29, 0.05, hb),
+      wrap(Math.PI - 0.8, 0.35, 0.32, 0.22, 0.29, 0.05, hb), wrap(Math.PI + 0.8, 0.35, 0.32, 0.22, 0.29, 0.05, hb)]), mats.hair, head, hbP.x, hbP.y, hbP.z, 1.05);
+    const frP = new V3(0, 0.19, 0.14), fr = [-frP.x, -frP.y, -frP.z];
+    const fringe = mesh(palGeo([[-0.5, 0.27, 0.19], [-0.17, 0.22, 0.17], [0.15, 0.25, 0.18], [0.47, 0.21, 0.18], [0.0, 0.19, 0.15]]
+      .map(([a, len, wd]) => wrap(a, 0.98, len, wd, 0.3, 0.02, fr))), mats.hair, head, frP.x, frP.y, frP.z, 1.05);
+    const locks = [-1, 1].map(s => { const lp = [0.235 * s, 0.06, 0.06], o = lp.map(v => -v);   // side locks framing the face (chars.js styles scale these)
+      return mesh(palGeo([wrap(0.95 * s, 0.5, 0.34, 0.15, 0.295, 0.03, o), wrap(1.25 * s, 0.4, 0.3, 0.15, 0.29, 0.04, o)]), mats.hair, head, ...lp, 1.05); });
+    const ahG = lockG.clone(); { const p = ahG.attributes.position; for (let i = 0; i < p.count; i++) {   // the ahoge: one lock bent into an arc that curls forward
+      const t = -p.getY(i), a = t * 2.6, r = 0.11 - (p.getZ(i) - 0.3 * t * t) * 0.07; p.setXYZ(i, p.getX(i) * 0.08, r * Math.sin(a), 0.11 - r * Math.cos(a)); } ahG.computeVertexNormals(); }
+    const ahoge = mesh(ahG, mats.hair, head, -0.05, 0.26, -0.06, 1.05); lockN++;
+    // townsfolk heads (town.js): the same chibi skull, face atlas and hair pieces, in each NPC's own colours. o: { skin, hair, fem, style: long|bob|bun|short|tufted }
+    const npcFace = {};
+    rig.npcHead = o => {
+      const g = new THREE.Group(), st = o.style || (o.fem ? 'long' : 'short'), skinM = W.toon(o.skin || 0xffd9b8), hairM = W.toon(o.hair);
+      const add = (geo, mat, p, sc) => { const m = new THREE.Mesh(geo, mat); if (p) m.position.copy(p); if (sc) m.scale.copy(sc); m.add(new THREE.Mesh(geo, olMat(mat, '0.010'))); g.add(m); return m; };
+      add(skullG, skinM);
+      const fk = o.fem ? 'f' : 'm', tex = npcFace[fk] || (npcFace[fk] = (() => { const t = faceTex.clone(); t.offset.set(0, o.fem ? 0.5 : 0); t.needsUpdate = true; return t; })());
+      const f = new THREE.Mesh(faceG, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); f.renderOrder = 1; g.add(f);
+      add(capM.geometry, hairM);
+      add(fringe.geometry, hairM, frP, st === 'short' || st === 'bun' ? new V3(1, 0.65, 1) : null);
+      if (st === 'tufted') add(shag.geometry, hairM);
+      if (st === 'long' || st === 'bob') add(hairBack.geometry, hairM, st === 'bob' ? new V3(hbP.x, hbP.y + 0.03, hbP.z) : new V3(hbP.x, hbP.y - 0.05, hbP.z), st === 'bob' ? new V3(1.15, 0.8, 1.05) : new V3(1.05, 1.25, 1));
+      if (st === 'bun') { const b = add(new THREE.SphereGeometry(0.155, 12, 10), hairM); b.position.set(0, 0.2, -0.2); }
+      if (st !== 'short') for (const l of locks) {
+        const sc = st === 'long' ? new V3(1, 2.1, 1) : st === 'bob' ? new V3(1.7, 0.6, 1.5) : st === 'bun' ? new V3(0.4, 0.4, 0.4) : new V3(0.75, 0.55, 1);
+        add(l.geometry, hairM, l.position.clone().add(new V3(0, st === 'long' ? -0.08 : st === 'bun' ? 0.1 : 0.05, 0)), sc);
+      }
+      g.scale.setScalar(head.scale.x); return g;
+    };
+    // the Novice's leaf sprouts
+    const leafShape = new THREE.Shape(); leafShape.moveTo(0, 0); leafShape.quadraticCurveTo(0.14, 0.12, 0, 0.34); leafShape.quadraticCurveTo(-0.14, 0.12, 0, 0);
+    const leafG = new THREE.ExtrudeGeometry(leafShape, { depth: 0.03, bevelEnabled: false }); leafG.translate(0, 0, -0.015);
+    const tuft = ART.use(mesh(leafG, mats.leaf, head, 0.04, 0.27, 0.0, 1.12), 'tuft_leaf'); tuft.rotation.set(-0.5, 0.3, 0.15);
+    const tuft2 = ART.use(mesh(leafG, mats.leaf, head, 0.07, 0.26, -0.05, 1.12), 'tuft_leaf'); tuft2.scale.setScalar(0.6); tuft2.rotation.set(-1.1, -0.8, -0.4);
+
+    // ---- arms (pivot at the shoulder): puff sleeve with a cuff, gloves with cuffs ----
+    const armG = palGeo([
+      [sph(0.088, 12, 10), M(0, -0.045, 0, 0, 0, 0, 1, 0.95, 1), S.tunic, (x, y) => 0.88 + 0.12 * Math.min(1, (y + 0.12) / 0.12)],
+      [tor(0.07, 0.021), M(0, -0.112, 0, Math.PI / 2), S.trim],
+      [new THREE.CapsuleGeometry(0.048, 0.08, 3, seg(8)), M(0, -0.17), S.skin],
+      [cyl(0.074, 0.06, 0.06, 10), M(0, -0.222), S.belt],
+      [tor(0.072, 0.011, 12), M(0, -0.193, 0, Math.PI / 2), S.trim],
+      [sph(0.068, 10, 8), M(0, -0.29), S.belt, 1.05],
+    ]);
+    const arm = s => { const g = new THREE.Group(); g.position.set(0.25 * s, 0.33, 0); body.add(g); mesh(armG, palF, g, 0, 0, 0, 1.06); return g; };
+    // ---- legs: cuffed shorts and stockings; boots with fold-over cuffs and laces (the boot pivots for foot roll) ----
+    const legG = palGeo([
+      [cyl(0.088, 0.098, 0.16, 12), M(0, -0.12), S.tunic, 0.78],
+      [tor(0.098, 0.022, 14), M(0, -0.2, 0, Math.PI / 2), S.trim],
+      [new THREE.CapsuleGeometry(0.062, 0.14, 3, seg(8)), M(0, -0.29), S.trim, 0.97],
+    ]);
+    const bootG = palGeo([
+      [sph(0.11, 14, 10), M(0, -0.005, 0.01, 0, 0, 0, 0.95, 0.62, 1.4), S.boot],
+      [sph(0.11, 14, 8), M(0, -0.03, 0.01, 0, 0, 0, 0.99, 0.3, 1.45), S.belt, 0.55],
+      [cyl(0.078, 0.086, 0.12, 12), M(0, 0.06, -0.03), S.boot],
+      [cyl(0.1, 0.09, 0.055, 12), M(0, 0.13, -0.03), S.bag],
+      ...[0, 1].flatMap(i => [-1, 1].map(s => [new THREE.BoxGeometry(0.046, 0.009, 0.008), M(0, 0.035 + i * 0.035, 0.056, 0, 0, 0.5 * s), S.trim])),
+    ]);
+    const leg = s => {
+      const g = new THREE.Group(); g.position.set(0.1 * s, 0.02, 0); body.add(g);
+      mesh(legG, palF, g, 0, 0, 0, 1.06);
+      g.userData.boot = mesh(bootG, palF, g, 0, -0.45, 0.05, 1.08);
+      return g;
+    };
+    // ---- cape: two halves hanging from the shoulders (outer colour, lining, trimmed hem, fold ridges); they spread into the glider ----
+    const wingG = (() => {
+      const cols = lite ? 5 : 8, rows = lite ? 8 : 14, P = [], F = [], ix = [], sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+      for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
+        const u = c / cols, v = r / rows, edge = 0.2 + 0.07 * Math.sin(v * Math.PI * 0.5), hem = 0.54 - 0.1 * sm(0, 0.5, u) + 0.08 * sm(0.5, 1, u) - 0.03 * Math.sin(u * 12) * v, fold = Math.sin(u * Math.PI * 3 + 0.4);
+        P.push(u * edge, (1 - v) * 0.02 * u - v * hem, fold * 0.026 * Math.pow(v, 0.7)); F.push(fold);
+      }
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const i = r * (cols + 1) + c; ix.push(i, i + 1, i + cols + 1, i + 1, i + cols + 2, i + cols + 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(ix); g.computeVertexNormals();
+      const f = g.toNonIndexed(), col = [];
+      for (let k = 0; k < ix.length; k++) { const row = Math.floor(Math.floor(k / 6) / cols), hemRow = row === rows - 1, sh = 0.86 + 0.14 * (0.5 + 0.5 * F[ix[k]]);
+        col.push((hemRow ? S.trim : S.cape) / 15, sh, (hemRow ? S.trim : S.capeIn) / 15); }
+      f.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return f;
+    })();
+    const capeRoot = new THREE.Group(); capeRoot.position.set(0, 0.4, -0.17); body.add(capeRoot);
+    const wing = s => { const g = new THREE.Group(); capeRoot.add(g); mesh(wingG, palD, g, 0, 0, 0, 0).scale.x = s; return g; };
+    // ---- the training sword, in the right hand: wrapped grip with a gem pommel, curled crossguard, bevelled blade with a fuller ----
+    const armR = arm(-1); armR.rotation.order = 'YXZ';
+    const wrist = new THREE.Group(); wrist.position.set(0, -0.29, 0); wrist.rotation.x = -0.6; armR.add(wrist);
+    const gripM = mesh(palGeo([[cyl(0.026, 0.028, 0.15, 8), null, S.wood], ...[-0.045, -0.015, 0.015, 0.045].map(y => [tor(0.029, 0.008, 10), M(0, y, 0, Math.PI / 2, 0, 0.3), S.belt]),
+      [sph(0.034, 10, 8), M(0, 0.092), S.brass], [new THREE.OctahedronGeometry(0.024), M(0, 0.122, 0, 0, 0.6, 0, 0.8, 1, 0.8), S.gem]]), palF, wrist, 0, 0, 0, 0);
+    const quill = new THREE.CatmullRomCurve3([[-0.118, -0.04], [-0.13, -0.008], [-0.105, 0.006], [-0.05, 0.0], [0, -0.003], [0.05, 0.0], [0.105, 0.006], [0.13, -0.008], [0.118, -0.04]].map(([x, y]) => new V3(x, y, 0)));
+    const guardM = mesh(palGeo([[new THREE.TubeGeometry(quill, seg(28), 0.015, seg(6)), null, S.brass], ...[-1, 1].map(s => [sph(0.018, 8, 6), M(0.118 * s, -0.04), S.brass]),
+      [sph(0.042, 12, 8), M(0, 0, 0, 0, 0, 0, 1, 0.8, 0.7), S.brass, 1.05], ...[-1, 1].map(s => [sph(0.016, 8, 6), M(0, 0, 0.027 * s, 0, 0, 0, 1, 1, 0.5), S.gem])]), palF, wrist, 0, -0.08, 0, 1.04);
+    const SEC = [[1, 0], [0.55, 1], [0.2, 1], [0, 0.4], [-0.2, 1], [-0.55, 1], [-1, 0], [-0.55, -1], [-0.2, -1], [0, -0.4], [0.2, -1], [0.55, -1]];
+    const hw = y => 0.042 - 0.024 * y;   // blade half width along its length (wider toward the tip)
+    const bladeShade = (x, y) => { const k = Math.abs(x) / hw(Math.max(-0.29, Math.min(0.25, y))); return k < 0.25 ? 0.72 : k > 0.8 ? 1.22 : 1; };
+    const bladeM = mesh(palGeo([[ringG(SEC, [[0.25, hw(0.25), 0.011], [0, hw(0), 0.012], [-0.25, hw(-0.25), 0.012]]), null, S.steel, bladeShade]]), palF, wrist, 0, -0.35, 0, 1.04);
+    const tipM = mesh(palGeo([[ringG(SEC, [[0.04, hw(-0.25), 0.012], [0, 0.036, 0.01], [-0.045, 0.002, 0.002]]), null, S.steel, (x, y) => Math.abs(x) / Math.max(0.004, 0.05 * (y + 0.045) / 0.085) < 0.25 ? 0.72 : 1.1]]), palF, wrist, 0, -0.64, 0, 1.04);
+    const sBase = new THREE.Object3D(), sTip = new THREE.Object3D(); sBase.position.y = -0.14; sTip.position.y = -0.66; wrist.add(sBase, sTip);
+    const wL = wing(1), wR = wing(-1), tips = [wL, wR].map((g, i) => { const t = new THREE.Object3D(); t.position.set(0.27 * (i ? -1 : 1), -0.5, 0); g.add(t); return t; });
+    Object.assign(rig, { tuft, tuft2, fringe, hairBack, skirt, tips, root, squash, body, torso, head, armL: arm(1), armR, wrist, sBase, sTip, legL: leg(1), legR: leg(-1), capeRoot, wingL: wL, wingR: wR,
+      w: { run: 0, air: 0, climb: 0, glide: 0, crouch: 0, sprint: 0, act: 0, roll: 0, hurt: 0, down: 0 }, pose: {}, sq: 1, sqv: 0, t: 0, bank: 0,
+      cs: { x: 0, v: 0 }, cz: { x: 0, v: 0 }, hx: { x: 0, v: 0 }, hz: { x: 0, v: 0 }, wo: { x: 0, v: 0 }, lk: { x: 0, v: 0 }, jk: { x: 0, v: 0 }, pv: new V3(), yaw: undefined, wl: 0, lastPos: new V3(),
+      face, shag, ahogeOn: true, faceRow: 1, expr: -1, exKey: -1, blink: 3, smile: 0, ahoge, locks, lockN, pal });
+    // shield (shown when one is equipped): a layered round plate with a rim, rivets and a domed boss, on the left forearm
+    const shield = new THREE.Group(); shield.position.set(0.085, -0.2, 0.02); shield.rotation.set(0, Math.PI / 2, 0); rig.armL.add(shield); shield.visible = false;
+    mesh(palGeo([
+      [cyl(0.17, 0.17, 0.035, 22), M(0, 0, 0, Math.PI / 2), S.shM, (x, y) => 0.85 + 0.15 * (1 - Math.hypot(x, y) / 0.17)],
+      [cyl(0.122, 0.13, 0.022, 22), M(0, 0, 0.024, Math.PI / 2), S.shM, 1.12],
+      [tor(0.166, 0.022, 26), M(0, 0, 0.006), S.shRim],
+      [cyl(0.066, 0.076, 0.022, 16), M(0, 0, 0.044, Math.PI / 2), S.shRim, 0.9],
+      [sph(0.056, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0, 0, 0.054, Math.PI / 2, 0, 0, 1, 0.6, 1), S.shRim, 1.15],
+      [sph(0.02, 8, 6), M(0, 0, 0.086), S.gem],
+      ...[...Array(8)].map((_, i) => [sph(0.011, 6, 4), M(Math.cos(i * Math.PI / 4) * 0.146, Math.sin(i * Math.PI / 4) * 0.146, 0.022), S.shRim, 1.1]),
+    ]), palF, shield, 0, 0, 0, 1.1);
+    Object.assign(rig, { shield, steel, shM, shRim, brass, bladeM, tipM, mats, swordParts: [gripM, guardM, bladeM, tipM] }); rig.w.sit = 0;
+    if (window.GEAR) GEAR.init(rig, { mesh, T, THREE, lite });   // gear.js: models for what is equipped
+    built = true;
+    return root;
+  }
+
+  const ease = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
+  function onEventForRig(e) {
+    if (e.type === 'jump' || e.type === 'glideOpen') rig.smile = Math.max(rig.smile || 0, 0.55);
+    if (e.type === 'summit') rig.smile = 2.5;
+    if (e.type === 'jump') { rig.sq = 0.78; rig.sqv = 6; rig.jk.x = 1; rig.jk.v = 0; }
+    if (e.type === 'land') { const k = Math.min(1, (e.speed || 0) / 16); rig.sq = 1 - 0.15 - 0.2 * k - (e.heavy ? 0.12 : 0); rig.sqv = 0; rig.lk.x = 0.3 + 0.7 * k; rig.lk.v = 0; }
+    if (e.type === 'glideOpen') { rig.sq = 1.12; rig.sqv = -2; }
+    if (e.type === 'climbJump') { rig.sq = 1.15; }
+    if (e.type === 'mantle') { rig.sq = 0.85; }
+  }
+  const spr = (s, target, k, c, dt) => { s.v += ((target - s.x) * k - s.v * c) * dt; s.x += s.v * dt; };
+  const sst = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  function animate(dt, renderPos) {
+    if (!built) return;
+    const R = rig, w = R.w, st = P.state; R.t += dt;
+    const sdt = Math.min(dt, 0.05);
+    const hs = Math.hypot(P.vel.x, P.vel.z), onGround = st === 'ground' || st === 'land';
+    // blended state weights (every transition eases; none snaps)
+    w.run = ease(w.run, onGround ? Math.min(1, hs / FEEL.walk) : 0, 12, dt);
+    w.sprint = ease(w.sprint, P.sprinting ? 1 : 0, 6, dt);
+    w.air = ease(w.air, st === 'air' ? 1 : 0, 10, dt);
+    w.climb = ease(w.climb, st === 'climb' || st === 'mantle' ? 1 : 0, 12, dt);
+    w.glide = ease(w.glide, st === 'glide' ? 1 : 0, 9, dt);
+    w.tired = ease(w.tired || 0, P.exhausted ? 1 : 0, 4, dt);
+    w.crouch = ease(w.crouch, st === 'land' ? 1 : st === 'mantle' ? 0.4 : 0, st === 'land' ? 30 : 8, dt);
+    w.rise = ease(w.rise || 0, st === 'air' && P.vel.y > 0.5 ? 1 : 0, 14, dt);   // arms up while rising, spread while falling
+    // combat poses crossfade in fast and out a little slower; the last sampled pose holds while it fades
+    w.act = ease(w.act, st === 'act' ? 1 : 0, st === 'act' ? 32 : 9, dt);
+    w.roll = st === 'dodge' ? 1 : ease(w.roll, 0, 18, dt);
+    w.hurt = ease(w.hurt, st === 'hurt' ? 1 : 0, st === 'hurt' ? 30 : 8, dt);
+    w.down = ease(w.down, st === 'down' ? 1 : 0, st === 'down' ? 14 : 5, dt);
+    w.chg = ease(w.chg || 0, st === 'ground' && P.chg > 0 ? 1 : 0, 16, dt);   // charging: hold the finisher's raised pose (combat.js sets P.chg 0..1)
+    if (st === 'act' && P.act) samplePose(P.act.sk.keys, P.act.t, R.pose);
+    else if (w.chg > 0.01 && P.chgKeys) { samplePose(P.chgKeys, P.chgT * (0.55 + 0.45 * Math.min(1, P.chg * 1.4)), R.pose); if (P.chg >= 1) R.pose.wr += Math.sin(performance.now() * 0.06) * 0.04; }
+    const K = R.pose, wa = Math.max(w.act, w.chg), nc = 1 - Math.max(wa, w.roll * 0.8);
+    // squash and stretch spring (stretch while rising)
+    const target = st === 'air' ? 1 + Math.max(-0.06, Math.min(0.1, P.vel.y * 0.014)) : 1;
+    R.sqv += ((target - R.sq) * 260 - R.sqv * 16) * sdt; R.sq += R.sqv * sdt;
+    const sq = Math.max(0.6, Math.min(1.3, R.sq));
+    R.squash.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+    // render yaw is eased: corners and climbing turns never pop
+    if (R.yaw === undefined || R.lastPos.distanceToSquared(renderPos) > 9) R.yaw = P.yaw; else R.yaw += angTo(R.yaw, P.yaw) * (1 - Math.exp(-dt * (w.climb > 0.5 ? 14 : 28)));
+    R.lastPos.copy(renderPos);
+    R.root.position.copy(renderPos); R.root.rotation.y = R.yaw + (K.spin || 0) * wa;
+    // local acceleration drives the secondary motion (cape, hair)
+    const ax = dt > 0 ? Math.max(-40, Math.min(40, (P.vel.x - R.pv.x) / Math.max(dt, 1 / 120))) : 0, az = dt > 0 ? Math.max(-40, Math.min(40, (P.vel.z - R.pv.z) / Math.max(dt, 1 / 120))) : 0, ay = dt > 0 ? Math.max(-40, Math.min(40, (P.vel.y - R.pv.y) / Math.max(dt, 1 / 120))) : 0;
+    R.pv.copy(P.vel);
+    const sy = Math.sin(R.yaw), cy = Math.cos(R.yaw), aF = ax * sy + az * cy, aS = ax * cy - az * sy, vF = P.vel.x * sy + P.vel.z * cy;
+    const run = w.run * (1 - w.climb) * (1 - wa), ph = P.stepPhase * Math.PI; R.br = (R.br || 0) + dt * (2.3 + w.tired * 5); const breathe = Math.sin(R.br);
+    const swing = Math.sin(ph) * (0.7 + 0.35 * w.sprint) * run;
+    spr(R.lk, 0, 120, 11, sdt); spr(R.jk, 0, 90, 9, sdt);
+    const mU = st === 'mantle' && P.mantle ? Math.min(1, P.mantle.t / P.mantle.dur) : 0;
+    // body: bob, lean, glide pitch, bank
+    R.bank = ease(R.bank, st === 'glide' ? Math.max(-0.6, Math.min(0.6, P.turnRate * 1.2)) : 0, 5, dt);
+    R.wl = ease(R.wl, st === 'climb' ? Math.asin(Math.max(-0.9, Math.min(0.9, P.wall.y))) : 0, 10, dt);   // lean with the wall's slope
+    R.body.position.y = 0.55 + Math.abs(Math.cos(ph)) * 0.06 * run - w.crouch * 0.22 + w.glide * 0.35 - R.lk.x * 0.13 - R.jk.x * 0.05;
+    R.body.rotation.x = (0.08 + 0.18 * w.sprint) * run + w.glide * 1.25 + w.crouch * 0.35 - w.climb * 0.1 + w.tired * 0.22 * (1 - w.climb) * (1 - w.glide)
+      + R.lk.x * 0.22 + w.climb * R.wl * 0.9 + Math.sin(mU * Math.PI) * 0.35 + Math.max(-0.12, Math.min(0.12, -aF * 0.004)) * run;
+    R.body.rotation.z = -R.bank + Math.max(-0.08, Math.min(0.08, aS * 0.003)) * (1 - w.glide) * (1 - w.climb);
+    R.body.position.z = w.climb * 0.05;
+    R.torso.scale.y = 1 + breathe * (0.02 + w.tired * 0.04) * (1 - run * 0.5);
+    R.head.rotation.x = -R.body.rotation.x * 0.5 + breathe * (0.02 + w.tired * 0.05) - w.glide * 0.2 + w.tired * 0.3 * (1 - w.climb);
+    R.head.rotation.y = Math.sin(R.t * 0.6) * 0.12 * (1 - run) * (1 - w.climb) * (1 - w.glide);
+    // climbing: hand over hand, legs pushing; the mantle reaches up, then presses down to push off the ledge
+    const cp = P.climbPhase / 0.55 * Math.PI, cl = w.climb;
+    const climbArm = s => st === 'mantle' ? -2.5 + 2.1 * sst((mU - 0.35) / 0.5) : -2.5 + Math.sin(cp + (s > 0 ? 0 : Math.PI)) * 0.55;
+    for (const [arm, s] of [[R.armL, 1], [R.armR, -1]]) {
+      const runA = swing * s * 1.1, idleA = Math.sin(R.t * 2.3 + s) * 0.05;
+      arm.rotation.x = (runA + idleA) * (1 - cl) * (1 - w.glide) + climbArm(s) * cl - (w.air * 0.5 + w.rise * 0.8 + R.jk.x * 0.7) * (1 - w.glide) * (1 - cl) + w.glide * 0.2;
+      arm.rotation.z = s * (0.12 + w.air * (0.5 + 0.4 * (1 - w.rise)) * (1 - cl) + w.glide * 1.15 + w.crouch * 0.4 + R.lk.x * 0.35) * (1 - cl * 0.6);
+    }
+    // legs: swing, lift on the forward stroke, boots stay flatter on the ground (foot IK-lite)
+    for (const [leg, s] of [[R.legL, 1], [R.legR, -1]]) {
+      const climbL = (st === 'mantle' ? 0.7 * (1 - mU) - 0.35 : Math.sin(cp + (s > 0 ? Math.PI : 0)) * 0.5 - 0.35);
+      const lift = Math.max(0, Math.cos(ph) * s) * (0.05 + 0.04 * w.sprint) * run;
+      leg.position.y = 0.02 + lift;
+      leg.rotation.x = -swing * s * (1 - cl) + climbL * cl + w.air * (s > 0 ? -0.7 : 0.25) * (1 - w.glide) * (0.6 + 0.4 * w.rise) + w.glide * 0.15 - w.crouch * 0.9 - R.lk.x * 0.5 - R.jk.x * 0.4 * s;
+      leg.rotation.z = s * 0.05 * w.glide;
+      leg.userData.boot.rotation.x = swing * s * 0.75 * (1 - cl) + R.lk.x * 0.4 + w.air * 0.25;
+    }
+    // cape and hair: spring-driven secondary motion that overshoots on starts, stops and turns
+    const flap = Math.sin(R.t * (st === 'glide' ? 16 : 5)) * (st === 'glide' ? 0.04 : 0.08);
+    spr(R.cs, 0.15 + run * (0.35 + 0.4 * w.sprint) + w.air * 0.8 - w.glide * 0.15 - aF * 0.012 - ay * 0.006 * (1 - w.glide), 70, 7, sdt);
+    spr(R.cz, -aS * 0.01, 60, 6, sdt);
+    R.capeRoot.rotation.x = R.cs.x + flap * (1 - w.glide); R.capeRoot.rotation.z = R.cz.x * (1 - w.glide);
+    R.wo.v += (((st === 'glide' ? 1 : 0) - R.wo.x) * 150 - R.wo.v * 11) * sdt; R.wo.x += R.wo.v * sdt;   // wings open with a little overshoot, close with a settle
+    const wo = Math.max(-0.05, R.wo.x);
+    for (const [wg, s] of [[R.wingL, 1], [R.wingR, -1]]) {
+      wg.rotation.z = s * (0.05 + wo * 1.35) + flap * w.glide * s - R.cz.x * 0.2 * (1 - w.glide);
+      wg.rotation.y = -s * wo * 0.15 - R.bank * s * 0.18 * w.glide;
+      wg.rotation.x = -wo * 0.25 - R.bank * s * 0.25 * w.glide + Math.sin(R.t * 3 + s) * 0.03 * w.glide;
+      wg.scale.set((1 + wo * 2.6) * (1 + R.bank * s * 0.12 * w.glide), 1 + wo * 0.45, 1);
+    }
+    spr(R.hx, -aF * 0.02 - ay * 0.01 - run * 0.25 - w.glide * 0.5, 120, 9, sdt); spr(R.hz, -aS * 0.02, 120, 9, sdt);
+    const hf = Math.sin(R.t * 3.1) * 0.06;
+    R.tuft.rotation.set(-0.5 + R.hx.x + hf, 0.3, 0.15 + R.hz.x); R.tuft2.rotation.set(-1.1 + R.hx.x * 1.4 - hf, -0.8, -0.4 + R.hz.x * 1.4);
+    R.hairBack.rotation.x = R.hx.x * 0.7; R.hairBack.rotation.z = R.hz.x * 0.5; R.skirt.rotation.x = R.hx.x * 0.25; R.skirt.rotation.z = R.hz.x * 0.25;
+    R.fringe.rotation.z = R.hz.x * 0.5; R.fringe.rotation.x = R.hx.x * 0.4;
+    R.ahoge.visible = R.tuft.visible && R.ahogeOn; R.ahoge.rotation.set(-0.35 + R.hx.x * 1.3 + hf * 1.5, 0, 0.25 + R.hz.x * 1.3);
+    for (const l of R.locks) { l.rotation.x = R.hx.x * 0.45; l.rotation.z = R.hz.x * 0.6; }
+    // face: the expression is a UV offset into one atlas (no extra draw calls); blinks every few seconds
+    R.blink -= dt; if (R.blink < -0.13) R.blink = 2 + Math.random() * 3.5;
+    R.smile = Math.max(0, R.smile - dt);
+    const ex = st === 'hurt' || st === 'down' || P.dead ? 5 : st === 'act' ? 3 : R.smile > 0 || w.glide > 0.5 ? 2 : R.blink < 0 ? 1 : w.tired > 0.5 ? 4 : 0;
+    if (ex * 2 + R.faceRow !== R.exKey) { R.expr = ex; R.exKey = ex * 2 + R.faceRow; R.face.material.map.offset.set(ex / 6, R.faceRow ? 0 : 0.5); }
+    // ---- combat overlay: attack poses, the dodge roll, flinch and lying down ----
+    const L = (a, b, k) => a + (b - a) * k;
+    R.body.rotation.y = (K.tw || 0) * wa;
+    R.body.rotation.x += (K.ln || 0) * wa - w.hurt * 0.45;
+    R.body.position.y -= (K.cr || 0) * 0.22 * wa;
+    R.head.rotation.x += w.hurt * 0.35;
+    const aR = R.armR, aL = R.armL;
+    aR.rotation.y = (K.ay || 0) * wa;
+    aR.rotation.x = L(aR.rotation.x, K.ap === undefined ? -0.3 : K.ap, wa) - w.hurt * 0.6;
+    aR.rotation.z = L(aR.rotation.z, K.az || 0, wa) - w.hurt * 0.7;
+    R.wrist.rotation.x = L(-0.6 + 0.5 * w.climb + 0.6 * w.glide, K.wr === undefined ? -0.6 : K.wr, wa);
+    aL.rotation.x = L(aL.rotation.x, K.la === undefined ? -0.5 : K.la, wa) - w.hurt * 0.6;
+    aL.rotation.z = L(aL.rotation.z, 0.5, wa) + w.hurt * 0.7;
+    R.legL.rotation.x = L(R.legL.rotation.x, -0.5 - (K.cr || 0) * 0.5, wa); R.legR.rotation.x = L(R.legR.rotation.x, 0.35 - (K.cr || 0) * 0.3, wa);
+    if (w.roll > 0.01) {   // a tucked forward roll (or a back roll when there is no direction)
+      const u = P.dodge ? Math.min(1, P.dodge.t / FEEL.dodgeT) : 1, a = sst(u) * Math.PI * 2 * (P.dodge && P.dodge.back ? -1 : 1), k = w.roll;
+      R.body.rotation.x = L(R.body.rotation.x, a, k); R.body.position.y = L(R.body.position.y, 0.42, k * Math.sin(u * Math.PI));
+      for (const [lg, s] of [[R.legL, 1], [R.legR, -1]]) lg.rotation.x = L(lg.rotation.x, -1.6, k);
+      for (const am of [aL, aR]) { am.rotation.x = L(am.rotation.x, -1.2, k); am.rotation.z *= 1 - k * 0.7; }
+    }
+    if (w.down > 0.01) { R.body.rotation.x = L(R.body.rotation.x, -1.45, w.down); R.body.position.y = L(R.body.position.y, 0.26, w.down); aL.rotation.z = L(aL.rotation.z, 1.3, w.down); aR.rotation.z = L(aR.rotation.z, -1.3, w.down); }
+    // sitting to rest: drop down, legs out, hands on the knees
+    w.sit = ease(w.sit, P.sit ? 1 : 0, P.sit ? 7 : 12, dt);
+    if (w.sit > 0.01) {
+      const k = w.sit; R.body.position.y = L(R.body.position.y, 0.2, k); R.body.rotation.x = L(R.body.rotation.x, -0.12 + breathe * 0.02, k);
+      for (const lg of [R.legL, R.legR]) { lg.rotation.x = L(lg.rotation.x, -1.45, k); lg.userData.boot.rotation.x = L(lg.userData.boot.rotation.x, 0.4, k); }
+      for (const [am, s] of [[aL, 1], [aR, -1]]) { am.rotation.x = L(am.rotation.x, -0.9, k); am.rotation.z = L(am.rotation.z, 0.25 * s, k); }
+      R.head.rotation.x = L(R.head.rotation.x, 0.1 + Math.sin(R.t * 0.8) * 0.05, k);
+    }
+  }
+  // gear visuals: blade colour per weapon, shield on the left arm
+  function setGear() { if (built && window.GEAR) GEAR.show(rig, LOOT.eqIds()); }
+  // keyframes: [[t, { ay, ap, az, wr, tw, ln, cr, la, spin }], ...]; smoothstep between keys, missing values carry over
+  // smooth curves through the keys (Catmull-Rom style tangents), so a swing keeps its speed through a key instead of stopping there
+  const resolved = new WeakMap();
+  function resolve(keys) {
+    let r = resolved.get(keys); if (r) return r;
+    const cur = {}; r = keys.map(([t, v]) => { Object.assign(cur, v); return [t, { ...cur }]; });
+    for (const [, v] of r) for (const k in cur) if (v[k] === undefined) v[k] = r.find(q => q[1][k] !== undefined)[1][k];
+    resolved.set(keys, r); return r;
+  }
+  function samplePose(keys, t, out) {
+    const r = resolve(keys), n = r.length;
+    if (t <= r[0][0]) { Object.assign(out, r[0][1]); return out; }
+    if (t >= r[n - 1][0]) { Object.assign(out, r[n - 1][1]); return out; }
+    let i = 0; while (i < n - 2 && t >= r[i + 1][0]) i++;
+    const [t0, a] = r[i], [t1, b] = r[i + 1], h = t1 - t0, u = (t - t0) / h, u2 = u * u, u3 = u2 * u;
+    const pa = r[i - 1], pb = r[i + 2];
+    for (const k in b) {
+      const ma = pa ? (b[k] - pa[1][k]) / (t1 - pa[0]) * h : 0, mb = pb ? (pb[1][k] - a[k]) / (pb[0] - t0) * h : 0;
+      out[k] = (2 * u3 - 3 * u2 + 1) * a[k] + (u3 - 2 * u2 + u) * ma + (-2 * u3 + 3 * u2) * b[k] + (u3 - u2) * mb;
+    }
+    return out;
+  }
+
+  return { P, FEEL, GRAV, JUMPV, step, place, build, animate, onEventForRig, rig, heightAboveGround, drain, startAct, startDodge, hurt, knockDown, angTo, setGear, lip, ledge };
+})();

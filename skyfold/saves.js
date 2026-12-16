@@ -1,5 +1,164 @@
-window.SAVES=(()=>{const v="skyfold",h=r=>document.querySelector(r),m={},i=r=>String(r).replace(/[&<>"]/g,o=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[o]),f=r=>{let o=2166136261;for(let t=0;t<r.length;t++)o^=r.charCodeAt(t),o=Math.imul(o,16777619);return(o>>>0).toString(16).padStart(8,"0")},k=r=>{let o="";for(let t=0;t<r.length;t+=32768)o+=String.fromCharCode.apply(null,r.subarray(t,t+32768));return btoa(o).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")},w=r=>{const o=atob(r.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((r.length+3)%4)),t=new Uint8Array(o.length);for(let a=0;a<o.length;a++)t[a]=o.charCodeAt(a);return t},S=async(r,o)=>new Uint8Array(await new Response(new Blob([r]).stream().pipeThrough(new o("deflate-raw"))).arrayBuffer()),$=()=>typeof CompressionStream=="function"&&typeof DecompressionStream=="function";function x(r){return{game:v,fmt:1,at:new Date().toISOString(),slots:r.map(([o,t])=>({slot:o,name:t.name,look:t.look,prog:t.prog,test:!!t.test,t:t.t||0}))}}function g(r){const o=JSON.stringify(r);return`SKYFOLD1:${k(new TextEncoder().encode(o))}.${f(o)}`}async function T(r){if(!$())return g(r);const o=JSON.stringify(r);try{return`SKYFOLD1z:${k(await S(new TextEncoder().encode(o),CompressionStream))}.${f(o)}`}catch{return g(r)}}function u(r,o){if(o&&f(r)!==o)return{ok:!1,err:"This save is damaged (the check doesn’t match). Copy the whole code again, or use the file."};let t;try{t=JSON.parse(r)}catch{return{ok:!1,err:"This doesn’t look like a Skyfold save."}}if(!t||t.game!==v||!Array.isArray(t.slots))return{ok:!1,err:"This doesn’t look like a Skyfold save."};let a=+t.fmt||1;if(a>1)return{ok:!1,err:"This save comes from a newer version of Skyfold. Update the game first."};for(;a<1;){if(!m[a])return{ok:!1,err:"This save is too old to read."};t=m[a](t),a++}const s=t.slots.filter(n=>n&&typeof n=="object"&&typeof n.name=="string").slice(0,4);return s.length?{ok:!0,data:{...t,fmt:1,slots:s}}:{ok:!1,err:"There are no characters in this save."}}const C=r=>{const o=String(r||"").replace(/\s+/g,"");if(!o)return{err:"Paste a save code or pick a save file first."};if(o[0]==="{")return{json:String(r)};const t=/^SKYFOLD(\d+)(z?):([A-Za-z0-9_-]+)\.([0-9a-f]{8})$/.exec(o);return t?{z:t[2]==="z",body:t[3],sum:t[4]}:{err:"This doesn’t look like a Skyfold save code. It starts with SKYFOLD."}};function R(r){const o=C(r);if(o.err)return{ok:!1,err:o.err};if(o.json)return u(o.json);if(o.z)return{ok:!1,err:"Compressed code: use decode() (async)."};try{return u(new TextDecoder().decode(w(o.body)),o.sum)}catch{return{ok:!1,err:"This save is damaged. Copy the whole code again, or use the file."}}}async function A(r){const o=C(r);if(o.err)return{ok:!1,err:o.err};if(o.json)return u(o.json);if(o.z&&!$())return{ok:!1,err:"This browser can’t open compressed codes. Try the save file, or a newer browser."};try{const t=w(o.body);return u(new TextDecoder().decode(o.z?await S(t,DecompressionStream):t),o.sum)}catch{return{ok:!1,err:"This save is damaged. Copy the whole code again, or use the file."}}}let d={before:()=>{},after:()=>{},playing:()=>!1},e=null;const p=()=>h("#saves"),b=()=>CHARS.data(),F=r=>`${i(r.name)} <small>Lv ${r.prog&&r.prog.lv||1}${r.test?" · test":""}</small>`;function M(){d.before(),e={tab:"export",code:"",file:"",msg:"",err:"",got:null,arm:-1},p().hidden=!1,l()}function j(){e&&(e=null,p().hidden=!0,d.after())}const P=()=>!!e;function l(){if(!e)return;const r=b(),o=r.slots.map((a,s)=>[s,a]).filter(a=>a[1]);let t=`<h2>Save backup</h2><p class="bnote">Browser saves can be lost (cleared data, private tabs, some web game hosts). Keep a backup file or code.</p>
-      <div class="seg"><button data-tab="export" class="${e.tab==="export"?"on":""}">Export</button><button data-tab="import" class="${e.tab==="import"?"on":""}">Import</button></div>`;if(e.tab==="export")t+=o.length?`<div class="svlist">${o.map(([a,s])=>`<button class="svrow" data-exp="${a}">${F(s)}<span>Export</span></button>`).join("")}
-        <button class="svrow all" data-exp="all"><b>All characters (${o.length})</b><span>Export</span></button></div>`:'<p class="bnote">No characters yet.</p>',e.code&&(t+=`<p class="bnote">${i(e.msg)}</p><textarea id="sv-code" readonly rows="4">${i(e.code)}</textarea>
-        <div class="svbtns"><button class="primary" data-do="copy">Copy code</button><button class="ghostbtn" data-do="dl">Download file</button>${navigator.canShare?'<button class="ghostbtn" data-do="share">Share</button>':""}</div>`);else if(!e.got)t+=`<p class="bnote">Paste a save code, or pick a save file.</p><textarea id="sv-in" rows="4" placeholder="SKYFOLD1…">${i(e.code)}</textarea>
-        <div class="svbtns"><button class="primary" data-do="read">Check code</button><label class="ghostbtn svfile">Pick file<input id="sv-file" type="file" accept=".txt,.json,.skyfold,text/plain,application/json"></label></div>`;else{const a=e.got.slots;t+=`<p class="bnote">Found ${a.length} character${a.length>1?"s":""}: ${a.map(s=>i(s.name)).join(", ")}. ${a.length>1?"Pick where each goes, or put them back in their own slots.":"Pick a slot for it."}</p>`,t+=a.map((s,n)=>`<div class="svpick"><b>${F(s)}</b><div class="svslots">${r.slots.map((c,y)=>{const N=n*10+y,E=e.arm===N;return`<button data-to="${n}:${y}" class="${c?"used":""} ${E?"arm":""}">${E?`Replace ${i(c.name)}?`:`Slot ${y+1}${c?": "+i(c.name):": empty"}`}</button>`}).join("")}</div></div>`).join(""),a.length>1&&(t+=`<button class="ghostbtn ${e.arm===99?"arm":""}" data-do="all">${e.arm===99?"Replace those slots? Press again":"Put all back in their own slots"}</button>`),t+='<button class="ghostbtn" data-do="again">Use a different save</button>'}e.err?t+=`<p class="sverr">${i(e.err)}</p>`:e.tab==="import"&&e.msg&&(t+=`<p class="svok">${i(e.msg)}</p>`),t+='<button class="ghostbtn" data-do="close">Close</button>',p().querySelector(".panel").innerHTML=t}const U=r=>`skyfold-${r.slots.length>1?"all":r.slots[0].name.replace(/[^\w-]+/g,"_")}-${new Date().toISOString().slice(0,10)}.txt`;async function z(r){const o=r.target.closest("button");if(!o||!e)return;const t=o.dataset;if(AUDIO.play("click"),t.tab){e.tab=t.tab,e.code="",e.err="",e.msg="",e.got=null,e.arm=-1,l();return}if(t.exp!==void 0){const a=b().slots.map((n,c)=>[c,n]).filter(n=>n[1]),s=t.exp==="all"?a:a.filter(n=>n[0]===+t.exp);e.obj=x(s),e.code=await T(e.obj),e.err="",e.msg=`${s.length>1?"All characters":s[0][1].name}: copy the code somewhere safe, or download the file.`,l();return}if(t.do==="close"){j();return}if(t.do==="copy"){const a=h("#sv-code");let s=!1;try{await navigator.clipboard.writeText(e.code),s=!0}catch{a.select();try{s=document.execCommand("copy")}catch{s=!1}}e.msg=s?"Copied. Paste it into a note or a message to yourself.":"Select the code and copy it by hand.",l();return}if(t.do==="dl"||t.do==="share"){const a=new Blob([e.code],{type:"text/plain"}),s=U(e.obj);if(t.do==="share")try{const c=new File([a],s,{type:"text/plain"});if(navigator.canShare({files:[c]})){await navigator.share({files:[c],title:"Skyfold save"});return}}catch{}const n=document.createElement("a");n.href=URL.createObjectURL(a),n.download=s,document.body.appendChild(n),n.click(),setTimeout(()=>{URL.revokeObjectURL(n.href),n.remove()},1e3),e.msg=`Saved ${s}. On a phone it is in Downloads or Files.`,l();return}if(t.do==="read"){e.code=h("#sv-in").value,await L(e.code);return}if(t.do==="again"){e.got=null,e.code="",e.err="",e.msg="",e.arm=-1,l();return}if(t.do==="all"){if(e.arm!==99){e.arm=99,l();return}e.got.slots.forEach((a,s)=>D(a,Number.isInteger(a.slot)&&a.slot>=0&&a.slot<4?a.slot:s)),O();return}if(t.to){const[a,s]=t.to.split(":").map(Number),n=a*10+s;if(b().slots[s]&&e.arm!==n){e.arm=n,l();return}D(e.got.slots[a],s),e.got.slots.splice(a,1),e.arm=-1,e.got.slots.length?(e.msg="Imported. Pick a slot for the next one.",l()):O()}}function D(r,o){CHARS.importSlot(o,r),d.playing()&&CHARS.data().active===o&&(e.reload=!0)}function O(){if(e.got=null,e.code="",e.err="",e.arm=-1,e.msg="Imported. Pick the character on the title screen.",CHARS.list(),e.reload){location.reload();return}l()}async function L(r){const o=await A(r);o.ok?(e.got=o.data,e.err="",e.msg=""):(e.got=null,e.err=o.err),e.arm=-1,l()}function I(r){if(r.target.id!=="sv-file"||!e)return;const o=r.target.files&&r.target.files[0];if(!o)return;if(o.size>2e6){e.err="That file is too big to be a Skyfold save.",l();return}const t=new FileReader;t.onload=()=>{e.code=String(t.result||""),L(e.code)},t.onerror=()=>{e.err="That file could not be read.",l()},t.readAsText(o)}function K(r){d={...d,...r};const o=p();o.addEventListener("click",z),o.addEventListener("change",I);for(const t of["pointerdown","keydown","keyup"])o.addEventListener(t,a=>a.stopPropagation())}return{FMT:1,MIGRATE:m,payload:x,encode:T,encodeSync:g,decode:A,decodeSync:R,hash:f,open:M,close:j,isOpen:P,bind:K,draw:l}})();
+// Skyfold save export and import (John, 2026-12-10: itch web games can lose browser storage).
+// A save code is text: SKYFOLD<fmt>[z]:<base64url>.<checksum>. 'z' means deflate-compressed (CompressionStream);
+// the downloaded file holds the same text, so a file and a pasted code import the same way.
+// The payload is { game: 'skyfold', fmt, at, slots: [{ slot, name, look, prog, test, t }] }; MIGRATE upgrades older formats.
+window.SAVES = (() => {
+  const FMT = 1, GAME = 'skyfold', $ = s => document.querySelector(s);
+  const MIGRATE = {   // MIGRATE[n] turns a format-n payload into format n+1 (none yet)
+  };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // ---------- encoding ----------
+  const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, '0'); };
+  const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64 = t => { const s = atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+  const pipe = async (bytes, Stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new Stream('deflate-raw'))).arrayBuffer());
+  const canZip = () => typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+
+  function payload(slots) {
+    return { game: GAME, fmt: FMT, at: new Date().toISOString(), slots: slots.map(([i, s]) => ({ slot: i, name: s.name, look: s.look, prog: s.prog, test: !!s.test, t: s.t || 0 })) };
+  }
+  function encodeSync(obj) { const json = JSON.stringify(obj); return `SKYFOLD${FMT}:${b64(new TextEncoder().encode(json))}.${hash(json)}`; }
+  async function encode(obj) {
+    if (!canZip()) return encodeSync(obj);
+    const json = JSON.stringify(obj);
+    try { return `SKYFOLD${FMT}z:${b64(await pipe(new TextEncoder().encode(json), CompressionStream))}.${hash(json)}`; } catch (e) { return encodeSync(obj); }
+  }
+  // returns { ok, data } or { ok: false, err } in plain words; never throws
+  function check(json, sum) {
+    if (sum && hash(json) !== sum) return { ok: false, err: 'This save is damaged (the check doesn’t match). Copy the whole code again, or use the file.' };
+    let d; try { d = JSON.parse(json); } catch (e) { return { ok: false, err: 'This doesn’t look like a Skyfold save.' }; }
+    if (!d || d.game !== GAME || !Array.isArray(d.slots)) return { ok: false, err: 'This doesn’t look like a Skyfold save.' };
+    let f = +d.fmt || 1;
+    if (f > FMT) return { ok: false, err: 'This save comes from a newer version of Skyfold. Update the game first.' };
+    while (f < FMT) { if (!MIGRATE[f]) return { ok: false, err: 'This save is too old to read.' }; d = MIGRATE[f](d); f++; }
+    const slots = d.slots.filter(s => s && typeof s === 'object' && typeof s.name === 'string').slice(0, 4);
+    if (!slots.length) return { ok: false, err: 'There are no characters in this save.' };
+    return { ok: true, data: { ...d, fmt: FMT, slots } };
+  }
+  const parse = text => {
+    const t = String(text || '').replace(/\s+/g, '');
+    if (!t) return { err: 'Paste a save code or pick a save file first.' };
+    if (t[0] === '{') return { json: String(text) };   // a plain JSON file also works
+    const m = /^SKYFOLD(\d+)(z?):([A-Za-z0-9_-]+)\.([0-9a-f]{8})$/.exec(t);
+    if (!m) return { err: 'This doesn’t look like a Skyfold save code. It starts with SKYFOLD.' };
+    return { z: m[2] === 'z', body: m[3], sum: m[4] };
+  };
+  function decodeSync(text) {
+    const p = parse(text); if (p.err) return { ok: false, err: p.err }; if (p.json) return check(p.json);
+    if (p.z) return { ok: false, err: 'Compressed code: use decode() (async).' };
+    try { return check(new TextDecoder().decode(unb64(p.body)), p.sum); } catch (e) { return { ok: false, err: 'This save is damaged. Copy the whole code again, or use the file.' }; }
+  }
+  async function decode(text) {
+    const p = parse(text); if (p.err) return { ok: false, err: p.err }; if (p.json) return check(p.json);
+    if (p.z && !canZip()) return { ok: false, err: 'This browser can’t open compressed codes. Try the save file, or a newer browser.' };
+    try { const raw = unb64(p.body); return check(new TextDecoder().decode(p.z ? await pipe(raw, DecompressionStream) : raw), p.sum); }
+    catch (e) { return { ok: false, err: 'This save is damaged. Copy the whole code again, or use the file.' }; }
+  }
+
+  // ---------- the screen (title and pause menu) ----------
+  let hooks = { before: () => {}, after: () => {}, playing: () => false }, U = null;
+  const el = () => $('#saves'), D = () => CHARS.data();
+  const who = s => `${esc(s.name)} <small>Lv ${esc(String((s.prog && s.prog.lv) || 1))}${s.test ? ' · test' : ''}</small>`;
+  function open() {
+    hooks.before();   // the game saves first, so an export carries the latest progress
+    U = { tab: 'export', code: '', file: '', msg: '', err: '', got: null, arm: -1 }; el().hidden = false; draw();
+  }
+  function close() { if (!U) return; U = null; el().hidden = true; hooks.after(); }
+  const isOpen = () => !!U;
+  function draw() {
+    if (!U) return; const d = D(), have = d.slots.map((s, i) => [i, s]).filter(x => x[1]);
+    let h = `<h2>Save backup</h2><p class="bnote">Browser saves can be lost (cleared data, private tabs, some web game hosts). Keep a backup file or code.</p>
+      <div class="seg"><button data-tab="export" class="${U.tab === 'export' ? 'on' : ''}">Export</button><button data-tab="import" class="${U.tab === 'import' ? 'on' : ''}">Import</button></div>`;
+    if (U.tab === 'export') {
+      h += have.length ? `<div class="svlist">${have.map(([i, s]) => `<button class="svrow" data-exp="${i}">${who(s)}<span>Export</span></button>`).join('')}
+        <button class="svrow all" data-exp="all"><b>All characters (${have.length})</b><span>Export</span></button></div>` : '<p class="bnote">No characters yet.</p>';
+      if (U.code) h += `<p class="bnote">${esc(U.msg)}</p><textarea id="sv-code" readonly rows="4">${esc(U.code)}</textarea>
+        <div class="svbtns"><button class="primary" data-do="copy">Copy code</button><button class="ghostbtn" data-do="dl">Download file</button>${navigator.canShare ? '<button class="ghostbtn" data-do="share">Share</button>' : ''}</div>`;
+    } else if (!U.got) {
+      h += `<p class="bnote">Paste a save code, or pick a save file.</p><textarea id="sv-in" rows="4" placeholder="SKYFOLD1…">${esc(U.code)}</textarea>
+        <div class="svbtns"><button class="primary" data-do="read">Check code</button><label class="ghostbtn svfile">Pick file<input id="sv-file" type="file" accept=".txt,.json,.skyfold,text/plain,application/json"></label></div>`;
+    } else {
+      const g = U.got.slots;
+      h += `<p class="bnote">Found ${g.length} character${g.length > 1 ? 's' : ''}: ${g.map(s => esc(s.name)).join(', ')}. ${g.length > 1 ? 'Pick where each goes, or put them back in their own slots.' : 'Pick a slot for it.'}</p>`;
+      h += g.map((s, k) => `<div class="svpick"><b>${who(s)}</b><div class="svslots">${d.slots.map((o, i) => { const key = k * 10 + i, armed = U.arm === key;
+        return `<button data-to="${k}:${i}" class="${o ? 'used' : ''} ${armed ? 'arm' : ''}">${armed ? `Replace ${esc(o.name)}?` : `Slot ${i + 1}${o ? ': ' + esc(o.name) : ': empty'}`}</button>`; }).join('')}</div></div>`).join('');
+      if (g.length > 1) h += `<button class="ghostbtn ${U.arm === 99 ? 'arm' : ''}" data-do="all">${U.arm === 99 ? 'Replace those slots? Press again' : 'Put all back in their own slots'}</button>`;
+      h += '<button class="ghostbtn" data-do="again">Use a different save</button>';
+    }
+    if (U.err) h += `<p class="sverr">${esc(U.err)}</p>`; else if (U.tab === 'import' && U.msg) h += `<p class="svok">${esc(U.msg)}</p>`;
+    h += '<button class="ghostbtn" data-do="close">Close</button>';
+    el().querySelector('.panel').innerHTML = h;
+  }
+  const fname = got => `skyfold-${got.slots.length > 1 ? 'all' : got.slots[0].name.replace(/[^\w-]+/g, '_')}-${new Date().toISOString().slice(0, 10)}.txt`;
+  // A newer action or a closed dialog invalidates pending browser callbacks.
+  function beginAction() {
+    const action = U.action = {};
+    return () => U && U.action === action;
+  }
+  async function onClick(e) {
+    const b = e.target.closest('button'); if (!b || !U) return; const d = b.dataset, current = beginAction(); AUDIO.play('click');
+    if (d.tab) { U.tab = d.tab; U.code = ''; U.err = ''; U.msg = ''; U.got = null; U.arm = -1; draw(); return; }
+    if (d.exp !== undefined) {
+      const all = D().slots.map((s, i) => [i, s]).filter(x => x[1]), pick = d.exp === 'all' ? all : all.filter(x => x[0] === +d.exp);
+      const obj = payload(pick), code = await encode(obj);
+      if (!current()) return;
+      U.obj = obj; U.code = code; U.err = '';
+      U.msg = `${pick.length > 1 ? 'All characters' : pick[0][1].name}: copy the code somewhere safe, or download the file.`; draw(); return;
+    }
+    if (d.do === 'close') { close(); return; }
+    if (d.do === 'copy') { const ta = $('#sv-code'); let ok = false; try { await navigator.clipboard.writeText(U.code); ok = true; } catch (er) { if (!current()) return; ta.select(); try { ok = document.execCommand('copy'); } catch (er2) { ok = false; } }
+      if (!current()) return;
+      U.msg = ok ? 'Copied. Paste it into a note or a message to yourself.' : 'Select the code and copy it by hand.'; draw(); return; }
+    if (d.do === 'dl' || d.do === 'share') {
+      const blob = new Blob([U.code], { type: 'text/plain' }), name = fname(U.obj);
+      if (d.do === 'share') { try { const f = new File([blob], name, { type: 'text/plain' }); if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Skyfold save' }); return; } } catch (er) { return; } }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      U.msg = `Saved ${name}. On a phone it is in Downloads or Files.`; draw(); return;
+    }
+    if (d.do === 'read') { U.code = $('#sv-in').value; await read(U.code, current); return; }
+    if (d.do === 'again') { U.got = null; U.code = ''; U.err = ''; U.msg = ''; U.arm = -1; draw(); return; }
+    if (d.do === 'all') {
+      if (U.arm !== 99) { U.arm = 99; draw(); return; }
+      const entries = U.got.slots.map((s, k) => [Number.isInteger(s.slot) && s.slot >= 0 && s.slot < 4 ? s.slot : k, s]);
+      if (put(entries)) done();
+      return;
+    }
+    if (d.to) {
+      const [k, i] = d.to.split(':').map(Number), key = k * 10 + i;
+      if (D().slots[i] && U.arm !== key) { U.arm = key; draw(); return; }   // ask before overwriting
+      if (!put([[i, U.got.slots[k]]])) return;
+      U.got.slots.splice(k, 1); U.arm = -1;
+      if (!U.got.slots.length) done(); else { U.msg = 'Imported. Pick a slot for the next one.'; draw(); }
+    }
+  }
+  function put(entries) {
+    U.arm = -1;
+    U.err = '';
+    if (!CHARS.importSlots(entries)) {
+      U.err = 'Import failed. Check browser storage and try again. Your characters are unchanged.';
+      draw();
+      return false;
+    }
+    if (hooks.playing() && entries.some(([i]) => i === D().active)) {
+      location.reload();
+      return false;
+    }
+    CHARS.list();
+    return true;
+  }
+  function done() { U.got = null; U.code = ''; U.err = ''; U.arm = -1; U.msg = 'Imported. Pick the character on the title screen.'; draw(); }
+  async function read(text, current) { const r = await decode(text); if (!current()) return; if (r.ok) { U.got = r.data; U.err = ''; U.msg = ''; } else { U.got = null; U.err = r.err; } U.arm = -1; draw(); }
+  function onChange(e) {
+    if (e.target.id !== 'sv-file' || !U) return; const f = e.target.files && e.target.files[0]; if (!f) return;
+    const current = beginAction();
+    if (f.size > 2e6) { U.err = 'That file is too big to be a Skyfold save.'; draw(); return; }
+    const fr = new FileReader(); fr.onload = () => { if (!current()) return; U.code = String(fr.result || ''); read(U.code, current); }; fr.onerror = () => { if (!current()) return; U.err = 'That file could not be read.'; draw(); }; fr.readAsText(f);
+  }
+  function bind(h) {
+    hooks = { ...hooks, ...h };
+    const s = el(); s.addEventListener('click', onClick); s.addEventListener('change', onChange);
+    for (const ev of ['pointerdown', 'keydown', 'keyup']) s.addEventListener(ev, e => e.stopPropagation());   // typing a code never moves the Novice
+  }
+  return { FMT, MIGRATE, payload, encode, encodeSync, decode, decodeSync, hash, open, close, isOpen, bind, draw };
+})();

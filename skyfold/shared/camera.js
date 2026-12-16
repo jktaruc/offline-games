@@ -1,1 +1,75 @@
-window.CAMERA=(()=>{const u=WORLD,m=Math.PI/180,t={yaw:Math.PI/2,pitch:14*m,want:5,dist:5,cur:5,fov:60,tgt:new THREE.Vector3,pos:new THREE.Vector3,shake:0,dip:0,dipV:0,R:.25,HEIGHT:1.6,PMIN:-60*m,PMAX:70*m,hit:99,cam:null,tGlide:0,la:new THREE.Vector3,roll:0,fovK:0,gy:0},w=()=>{t.pitch=Math.max(t.PMIN,Math.min(t.PMAX,t.pitch))};t.look=(a,h)=>{t.yaw+=a,t.pitch+=h,w()},t.zoom=a=>{t.want=Math.max(3,Math.min(8,t.want+a*.5))},t.set=(a,h,n)=>{t.yaw=a,h!==void 0&&(t.pitch=h),n!==void 0&&(t.want=t.dist=t.cur=n),w()},t.kick=(a,h=0)=>{t.shake=Math.max(t.shake,a),t.dipV-=h},t.pulse=a=>{t.fovK=Math.max(t.fovK,a)};function z(a,h,n,c,e,p,s){let l=.2;for(;l<s;){const x=u.dist(a+c*l,h+e*l,n+p*l,t.R);if(x<t.R)return Math.max(.2,l-(t.R-x)-.05);l+=Math.min(.5,Math.max(.08,x-t.R))}const k=u.dist(a+c*s,h+e*s,n+p*s,t.R);return k<t.R?Math.max(.2,s-(t.R-k)-.05):s}t.cast=z;function b(a,h,n,c){const e=n,p=t.HEIGHT-(h.state==="land"?.25:0);if(c)t.tgt.set(e.x,e.y+p,e.z);else{const o=h.state==="air"||h.state==="glide",i=1-Math.exp(-a*(o?16:18)),M=1-Math.exp(-a*(h.state==="climb"||h.state==="mantle"?5:o?9:7));t.tgt.x+=(e.x-t.tgt.x)*i,t.tgt.z+=(e.z-t.tgt.z)*i,t.tgt.y+=(e.y+p-t.tgt.y)*M,Math.abs(e.y+p-t.tgt.y)>4&&(t.tgt.y=e.y+p)}t.dipV+=(-t.dip*120-t.dipV*14)*a,t.dip+=t.dipV*a,t.shake*=Math.exp(-a*9),t.dist+=(t.want-t.dist)*(1-Math.exp(-a*10));let s=0,l=0;if(t.lk=(t.lk||0)+((t.lockOn?1:0)-(t.lk||0))*(1-Math.exp(-a*6)),t.lockOn){const o=t.lockOn.x-t.tgt.x,i=t.lockOn.z-t.tgt.z,M=Math.hypot(o,i);if(M>.8){let r=(Math.atan2(o,i)-t.yaw)%(Math.PI*2);r>Math.PI&&(r-=Math.PI*2),r<-Math.PI&&(r+=Math.PI*2),t.yaw+=r*(1-Math.exp(-a*5))}const f=Math.max(0,Math.min(1,(5.5-M)/4));t.lkc=(t.lkc||0)+(f-(t.lkc||0))*(1-Math.exp(-a*4)),t.pitch+=(.24+.14*t.lkc-t.pitch)*(1-Math.exp(-a*2.5));const H=Math.min(2.5,M*.35)/(M||1);t.lkx=o*H,t.lkz=i*H}s=(t.lkx||0)*t.lk,l=(t.lkz||0)*t.lk;const k=Math.cos(t.pitch),x=-Math.sin(t.yaw)*k,d=Math.sin(t.pitch),v=-Math.cos(t.yaw)*k,g=t.tgt.y+t.dip;t.hit=z(t.tgt.x,g,t.tgt.z,x,d,v,t.dist),c||t.hit<t.cur?t.cur=t.hit:t.cur+=(t.hit-t.cur)*(1-Math.exp(-a/.06)),t.pos.set(t.tgt.x+x*t.cur,g+d*t.cur,t.tgt.z+v*t.cur);const R=(.85+.55*(t.lkc||0))*t.lk,I=-Math.cos(t.yaw)*R,E=Math.sin(t.yaw)*R;t.pos.x+=I,t.pos.z+=E;const A=h.sprinting||h.state==="glide";t.fovK*=Math.exp(-a*5),t.fov+=((A?68:60)-t.fov)*(c?1:1-Math.exp(-a*3));const y=Math.hypot(h.vel.x,h.vel.z),V=Math.min(1.4,y*.14)*(h.state==="climb"?.3:1);if(t.la.x+=(h.vel.x/(y||1)*V-t.la.x)*(c?1:1-Math.exp(-a*2.5)),t.la.z+=(h.vel.z/(y||1)*V-t.la.z)*(c?1:1-Math.exp(-a*2.5)),t.roll+=((h.state==="glide"?Math.max(-.1,Math.min(.1,-h.turnRate*.12)):0)-t.roll)*(c?1:1-Math.exp(-a*3)),t.cam){const o=t.shake,i=()=>(Math.random()-.5)*o;t.cam.position.set(t.pos.x+i(),t.pos.y+i(),t.pos.z+i()),t.cam.lookAt(t.tgt.x+t.la.x+s+I,g,t.tgt.z+t.la.z+l+E),Math.abs(t.roll)>1e-4&&t.cam.rotateZ(t.roll);const M=t.cam.aspect||1.78,f=Math.min(100,(t.fov+t.fovK)*(1+Math.max(0,1.4-M)*.5));Math.abs(t.cam.fov-f)>.01&&(t.cam.fov=f,t.cam.updateProjectionMatrix())}}return t.update=b,t})();
+// Shared (from Skyfold): orbit camera: 5 m behind and 1.6 m up, pitch -60°..+70°, sphere cast so walls never get between it and the player.
+// Contract: needs a global WORLD with query(x,y,z,r), groundAt, hAt (see skyfold/world.js). Third-person controller games reuse it as is.
+window.CAMERA = (() => {
+  const W = WORLD, D2R = Math.PI / 180;
+  const C = { yaw: Math.PI / 2, pitch: 14 * D2R, want: 5, dist: 5, cur: 5, fov: 60, tgt: new THREE.Vector3(), pos: new THREE.Vector3(),
+    shake: 0, dip: 0, dipV: 0, R: 0.25, HEIGHT: 1.6, PMIN: -60 * D2R, PMAX: 70 * D2R, hit: 99, cam: null, tGlide: 0, la: new THREE.Vector3(), roll: 0, fovK: 0, gy: 0 };
+  const clampP = () => { C.pitch = Math.max(C.PMIN, Math.min(C.PMAX, C.pitch)); };
+  C.look = (dyaw, dpitch) => { C.yaw += dyaw; C.pitch += dpitch; clampP(); };
+  C.zoom = n => { C.want = Math.max(3, Math.min(8, C.want + n * 0.5)); };
+  C.set = (yaw, pitch, dist) => { C.yaw = yaw; if (pitch !== undefined) C.pitch = pitch; if (dist !== undefined) C.want = C.dist = C.cur = dist; clampP(); };
+  C.kick = (shake, dip = 0) => { C.shake = Math.max(C.shake, shake); C.dipV -= dip; };
+  C.pulse = n => { C.fovK = Math.max(C.fovK, n); };   // a brief FOV punch (glider opens, big jumps)
+
+  // march a sphere from the player's head toward the wanted camera spot; returns the free distance
+  function cast(ox, oy, oz, dx, dy, dz, maxD) {
+    let t = 0.2;
+    while (t < maxD) {
+      const d = W.dist(ox + dx * t, oy + dy * t, oz + dz * t, C.R);
+      if (d < C.R) return Math.max(0.2, t - (C.R - d) - 0.05);
+      t += Math.min(0.5, Math.max(0.08, d - C.R));
+    }
+    const d = W.dist(ox + dx * maxD, oy + dy * maxD, oz + dz * maxD, C.R);
+    return d < C.R ? Math.max(0.2, maxD - (C.R - d) - 0.05) : maxD;
+  }
+  C.cast = cast;
+
+  function update(dt, P, renderPos, snap) {
+    const p = renderPos, hy = C.HEIGHT - (P.state === 'land' ? 0.25 : 0);
+    if (snap) C.tgt.set(p.x, p.y + hy, p.z);
+    else {
+      // damped follow: a little softer on the ground (steps and ledges do not jitter), tighter in the air
+      const air = P.state === 'air' || P.state === 'glide', kx = 1 - Math.exp(-dt * (air ? 16 : 18)), ky = 1 - Math.exp(-dt * (P.state === 'climb' || P.state === 'mantle' ? 5 : air ? 9 : 7));
+      C.tgt.x += (p.x - C.tgt.x) * kx; C.tgt.z += (p.z - C.tgt.z) * kx; C.tgt.y += (p.y + hy - C.tgt.y) * ky;
+      if (Math.abs(p.y + hy - C.tgt.y) > 4) C.tgt.y = p.y + hy;   // respawn teleport
+    }
+    // heavy-landing dip (a spring) and impact shake
+    C.dipV += (-C.dip * 120 - C.dipV * 14) * dt; C.dip += C.dipV * dt;
+    C.shake *= Math.exp(-dt * 9);
+    C.dist += (C.want - C.dist) * (1 - Math.exp(-dt * 10));
+    // lock-on: swing around behind the player to frame the target, and look a little toward it
+    let lx = 0, lz = 0;
+    C.lk = (C.lk || 0) + ((C.lockOn ? 1 : 0) - (C.lk || 0)) * (1 - Math.exp(-dt * 6));
+    if (C.lockOn) {
+      const ex = C.lockOn.x - C.tgt.x, ez = C.lockOn.z - C.tgt.z, el = Math.hypot(ex, ez);
+      if (el > 0.8) { let d = (Math.atan2(ex, ez) - C.yaw) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; C.yaw += d * (1 - Math.exp(-dt * 5)); }
+      const close = Math.max(0, Math.min(1, (5.5 - el) / 4)); C.lkc = (C.lkc || 0) + (close - (C.lkc || 0)) * (1 - Math.exp(-dt * 4));   // a near target: look down a bit more and step further aside, so the player doesn't hide it
+      C.pitch += (0.24 + 0.14 * C.lkc - C.pitch) * (1 - Math.exp(-dt * 2.5)); const k = Math.min(2.5, el * 0.35) / (el || 1); C.lkx = ex * k; C.lkz = ez * k;
+    }
+    lx = (C.lkx || 0) * C.lk; lz = (C.lkz || 0) * C.lk;
+    const cp = Math.cos(C.pitch), dx = -Math.sin(C.yaw) * cp, dy = Math.sin(C.pitch), dz = -Math.cos(C.yaw) * cp;
+    const ty = C.tgt.y + C.dip;
+    C.hit = cast(C.tgt.x, ty, C.tgt.z, dx, dy, dz, C.dist);
+    if (snap || C.hit < C.cur) C.cur = C.hit;   // pull in at once, ease back out over about 0.25 s
+    else C.cur += (C.hit - C.cur) * (1 - Math.exp(-dt / 0.06));
+    C.pos.set(C.tgt.x + dx * C.cur, ty + dy * C.cur, C.tgt.z + dz * C.cur);
+    const sh = (0.85 + 0.55 * (C.lkc || 0)) * C.lk, shx = -Math.cos(C.yaw) * sh, shz = Math.sin(C.yaw) * sh; C.pos.x += shx; C.pos.z += shz;   // over the shoulder while locked on
+    const wide = P.sprinting || P.state === 'glide';
+    C.fovK *= Math.exp(-dt * 5);
+    C.fov += ((wide ? 68 : 60) - C.fov) * (snap ? 1 : 1 - Math.exp(-dt * 3));
+    // look-ahead: the view leans toward where the player is heading; the sphere cast above still starts at the player
+    const sp = Math.hypot(P.vel.x, P.vel.z), lk = Math.min(1.4, sp * 0.14) * (P.state === 'climb' ? 0.3 : 1);
+    C.la.x += (P.vel.x / (sp || 1) * lk - C.la.x) * (snap ? 1 : 1 - Math.exp(-dt * 2.5)); C.la.z += (P.vel.z / (sp || 1) * lk - C.la.z) * (snap ? 1 : 1 - Math.exp(-dt * 2.5));
+    C.roll += ((P.state === 'glide' ? Math.max(-0.1, Math.min(0.1, -P.turnRate * 0.12)) : 0) - C.roll) * (snap ? 1 : 1 - Math.exp(-dt * 3));
+    if (C.cam) {
+      const s = C.shake, j = () => (Math.random() - 0.5) * s;
+      C.cam.position.set(C.pos.x + j(), C.pos.y + j(), C.pos.z + j());
+      C.cam.lookAt(C.tgt.x + C.la.x + lx + shx, ty, C.tgt.z + C.la.z + lz + shz);
+      if (Math.abs(C.roll) > 1e-4) C.cam.rotateZ(C.roll);
+      const asp = C.cam.aspect || 1.78, fv = Math.min(100, (C.fov + C.fovK) * (1 + Math.max(0, 1.4 - asp) * 0.5));   // taller view on portrait screens
+      if (Math.abs(C.cam.fov - fv) > 0.01) { C.cam.fov = fv; C.cam.updateProjectionMatrix(); }
+    }
+  }
+  C.update = update;
+  return C;
+})();

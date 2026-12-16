@@ -1,6 +1,249 @@
-window.HUD=(()=>{const m=e=>document.querySelector(e),F=m("#wheel"),_=m("#w-fill"),z=m("#w-ghost"),ot=m("#prompts"),q=m("#pop"),nt=m("#fade"),C=2*Math.PI*18;_.style.strokeDasharray=z.style.strokeDasharray=C;const p={shown:0,disp:100,ghost:100,ghostHold:0,fullT:9,flashT:0,scale:.6,promptKey:"",x:0,y:0,cls:""},k=new THREE.Vector3,U=new THREE.Vector3,lt={jump:"Space",drop:"C",sprint:"Shift",attack:"J / Click",talk:"F"},it={jump:"A",drop:"B",sprint:"RT",attack:"X",talk:"X"};function ct(e,t,n,a,s,d){p.disp+=(t.stam-p.disp)*(1-Math.exp(-e*14)),t.stam<p.ghost-.5?(p.ghostHold+=e,p.ghostHold>.35&&(p.ghost+=(t.stam-p.ghost)*(1-Math.exp(-e*6)))):(p.ghost=t.stam,p.ghostHold=0);const h=t.stam>=n.stam-.01&&!t.exhausted;p.fullT=h?p.fullT+e:0;const r=p.fullT<.5?1:0;p.shown+=(r-p.shown)*(1-Math.exp(-e*(r?16:6))),p.scale+=((r?1:.7)-p.scale)*(1-Math.exp(-e*12));const i=Math.max(0,p.disp/n.stam),c=t.stam<=n.stLow;_.style.strokeDashoffset=C*(1-i),z.style.strokeDashoffset=C*(1-Math.max(i,p.ghost/n.stam)),p.flashT+=e;const b=(t.exhausted?"tired ":"")+(c?"low ":"")+(c&&!t.exhausted&&(p.flashT*6|0)%2?"flash":"");b!==p.cls&&(F.setAttribute("class",b),p.cls=b),U.set(a.matrixWorld.elements[0],0,a.matrixWorld.elements[2]).normalize(),k.copy(s).addScaledVector(U,.75).add({x:0,y:1.15,z:0}).project(a);const f=innerWidth,y=innerHeight,A=t.exhausted?1+Math.sin(p.flashT*8)*.06:1;p.x=(k.x*.5+.5)*f,p.y=(-k.y*.5+.5)*y,F.style.opacity=p.shown.toFixed(3),F.style.transform=`translate(${(p.x-27).toFixed(1)}px, ${(p.y-27).toFixed(1)}px) scale(${(p.scale*A).toFixed(3)})`,nt.style.opacity=t.fade.toFixed(3);const v=d==="pad"?it:lt,o=[];t.state==="climb"?o.push(["jump","Climb-jump"],["drop","Let go"]):t.state==="glide"?o.push(["jump","Close glider"]):t.state==="air"&&t.hag>=n.glideMinH&&!t.exhausted?o.push(["jump","Glide"]):t.state==="ground"&&t.exhausted?o.push(["","Out of breath..."]):t.dead&&o.push(["","Fainted..."]),p.talk&&!t.dead&&t.state==="ground"?o.push(["talk",p.talk]):window.TOWN&&TOWN.safe()&&!t.dead&&o.push(["","Safe zone"]);const g=d+o.map(u=>u.join(":")).join("|");g!==p.promptKey&&(p.promptKey=g,ot.innerHTML=o.map(([u,x])=>`<div>${u&&d!=="touch"?`<kbd class="${d==="pad"?"pad":""}">${v[u]}</kbd>`:""}${x}</div>`).join(""))}function dt(e,t){q.innerHTML=`${e}<small>${t||""}</small>`,q.classList.remove("on"),q.offsetWidth,q.classList.add("on")}const O=m("#stat"),rt=m("#s-hp"),pt=m("#s-hpl"),ft=m("#s-hpt"),ht=m("#s-sp"),ut=m("#s-spt"),bt=m("#s-lv"),mt=m("#s-jl"),X=m("#s-gl"),$t=m("#s-exp"),gt=m("#s-jexp"),w=m("#skillbar"),I=m("#reticle"),xt=m("#mobbars"),yt=m("#nums"),G=m("#toast"),Lt=m("#hurtv"),l={lag:1,txt:"",slots:[],tslots:[],mb:[],nums:[],toastT:0,hv:0,lockOn:!1},Y=["1","2","3","4"],St=["Y","RB","LB","LT"];function Q(e){const t=JOBS.bar();l.barKey=JOBS.barKey(),l.ids=t,w.querySelectorAll(".sk:not(.pot), .swap").forEach(a=>a.remove()),w.insertAdjacentHTML("afterbegin",t.map((a,s)=>`<div class="sk${e.SKILLS[a].job?" job":""}"><kbd>${Y[s]}</kbd><b>${e.SKILLS[a].name}</b><small>${e.SKILLS[a].sp} SP</small><i class="cd"></i></div>`).join("")+(JOBS.hasJob()?`<div class="swap"><kbd>E</kbd><small>${V().page?"Job":"Novice"}</small></div>`:"")),l.slots=[...w.querySelectorAll(".sk:not(.pot)")],l.tslots=[1,2,3,4].map(a=>m("#ts"+a)).filter(Boolean),l.tslots.forEach((a,s)=>{const d=t[s];a.hidden=!d,d&&(a.innerHTML=`<span class="nm">${e.SKILLS[d].short||e.SKILLS[d].name}</span><i class="cd"></i>`),a.classList.add("sk"),a.classList.toggle("job",!!(d&&e.SKILLS[d].job))});const n=m("#tswap");n&&(n.hidden=!JOBS.hasJob())}let V=()=>({});function Tt(e){V=()=>e.S,w.innerHTML=["red","blue"].map((t,n)=>`<div class="sk pot ${t}"><kbd>${n+5}</kbd><img src="${R(t)}" alt=""><small class="n">0</small><i class="cd"></i></div>`).join(""),Q(e),l.pots=[...w.querySelectorAll(".pot")],l.tpots=[m("#tpot1"),m("#tpot2")],l.tpots.forEach((t,n)=>{t&&(t.innerHTML=`<img src="${R(n?"blue":"red")}" alt=""><small class="n">0</small><i class="cd"></i>`,t.classList.add("sk","pot"))});for(let t=0;t<24;t++){const n=document.createElement("b");n.style.opacity=0,yt.appendChild(n),l.nums.push({el:n,life:0})}}const K=(e,t,n,a)=>(k.set(e,t,n).project(a),k.z<1?[(k.x*.5+.5)*innerWidth,(-k.y*.5+.5)*innerHeight]:null);function vt(e,t,n,a,s=""){const d=l.nums.find(h=>h.life<=0)||l.nums.reduce((h,r)=>h.life<r.life?h:r);Object.assign(d,{x:e+(Math.random()-.5)*.5,y:t,z:n+(Math.random()-.5)*.5,life:.9,max:.9,vy:2.2}),d.el.textContent=a,d.el.className=s}function Z(e){G.textContent=e,G.classList.add("on"),l.toastT=1.6}const j=(e,t)=>Math.max(0,Math.min(1,t>0?e/t:0));function kt(e,t,n,a){const s=t.S,d=j(s.hp,s.maxHp);l.lag=d>l.lag?d:l.lag+(d-l.lag)*(1-Math.exp(-e*3)),rt.style.transform=`scaleX(${d.toFixed(4)})`,pt.style.transform=`scaleX(${l.lag.toFixed(4)})`,ht.style.transform=`scaleX(${j(s.sp,s.maxSp).toFixed(4)})`;const h=`${Math.ceil(s.hp)}|${s.maxHp}|${Math.floor(s.sp)}|${s.maxSp}|${s.lv}|${s.jlv}`;if(h!==l.txt){l.txt=h;const o=JOBS.job().name;O.dataset.job!==o&&(O.dataset.job=o,O.querySelector(".who").childNodes[1].textContent=` ${o} `),ft.textContent=`${Math.ceil(s.hp)} / ${s.maxHp}`,ut.textContent=`${Math.floor(s.sp)} / ${s.maxSp}`,bt.textContent=`Lv ${s.lv}`,mt.textContent=`Job ${s.jlv}`,O.querySelector(".hp").classList.toggle("low",d<.3)}$t.style.width=(j(s.exp,t.needB(s.lv))*100).toFixed(2)+"%",gt.style.width=(s.jlv>=JOBS.maxJ()?100:j(s.jexp,t.needJ(s.jlv))*100).toFixed(2)+"%",l.barKey!==JOBS.barKey()&&Q(t),l.ids.forEach((o,g)=>{const u=t.SKILLS[o],x=JOBS.locked(u),M=(s.cd[o]||0)/u.cd,L=s.sp<u.sp;for(const S of[l.slots[g],l.tslots[g]]){if(!S)continue;const Et=S._cd||0;S._cd=M,Et>0&&M===0&&(S.classList.remove("ready"),S.offsetWidth,S.classList.add("ready"));const D=!x&&JOBS.canUse(u);S.classList.toggle("lock",x||!!D),S.classList.toggle("nosp",L&&!x&&!D),S.dataset.need=D?"Weapon":`Job Lv ${u.unlock}`,S.style.setProperty("--cd",M.toFixed(3));const N=S.querySelector(".cd"),B=s.cd[o]||0,at=B>0?B<1?B.toFixed(1):String(Math.ceil(B)):"";N&&N.textContent!==at&&(N.textContent=at)}const H=l.slots[g].querySelector("kbd"),et=a==="pad"?St[g]:Y[g];H.textContent!==et&&(H.textContent=et)});const r=w.querySelector(".swap kbd");if(r){const o=a==="pad"?"L3":"E";r.textContent!==o&&(r.textContent=o)}l.tatk===void 0&&(l.tatk=document.querySelector("#tatk"),l.tatk&&l.tatk.insertAdjacentHTML("beforeend",'<i class="cd"></i>')),l.tatk&&l.tatk.style.setProperty("--cd",(s.atkInt?s.atkCd/s.atkInt:0).toFixed(3));const i=(LOOT.L.potCd||0).toFixed(3);["red","blue"].forEach((o,g)=>{const u=LOOT.count(o);for(const L of[l.pots[g],l.tpots[g]]){if(!L)continue;const H=L.querySelector(".n");H.textContent!==String(u)&&(H.textContent=u),L.classList.toggle("empty",!u),L.style.setProperty("--cd",i)}const x=l.pots[g].querySelector("kbd"),M=a==="pad"?g?"D→":"D←":String(g+5);x.textContent!==M&&(x.textContent=M)});const c=JOBS.buffText(),b=`${LOOT.L.glints} Glints${s.weak>0?" · Weakened":""}${s.sit?" · Resting":""}${c?" · "+c:""}`;b!==l.gl&&(l.gl=b,X.textContent=b,X.classList.toggle("weak",s.weak>0));const f=s.lock,y=f&&K(f.x,f.y+.6,f.z,n);I.classList.toggle("on",!!y),y&&(I.style.transform=`translate(${y[0].toFixed(1)}px, ${y[1].toFixed(1)}px)`);const A=m("#tlock");A&&A.classList.toggle("on",!!f);const v=m("#tauto");v&&v.classList.toggle("on",s.auto),I.classList.toggle("auto",s.auto&&!!f),t.mobs.forEach((o,g)=>{let u=l.mb[g];u||(u=l.mb[g]=document.createElement("div"),xt.appendChild(u));const x=`${o.elite?"Elite ":""}${o.T.name}|${o.T.lv}`;u._k!==x&&(u._k=x,u.innerHTML=`${o.elite?"<em>Elite</em> ":""}${o.T.name} <span>Lv ${o.T.lv}</span><u><i></i></u>`,u._i=u.querySelector("i"),u.classList.toggle("elite",!!o.elite));const L=o.alive&&(o.dmgT>0||o===f||o.aggro)&&Math.hypot(o.x-n.position.x,o.z-n.position.z)<30&&K(o.x,o.y+1.45,o.z,n);u.style.display=L?"":"none",L&&(u.style.transform=`translate(${L[0].toFixed(1)}px, ${L[1].toFixed(1)}px)`,u._i.style.width=(j(o.hp,o.maxHp)*100).toFixed(1)+"%")});for(const o of l.nums){if(o.life<=0)continue;o.life-=e,o.vy-=e*4,o.y+=o.vy*e;const g=o.life>0&&K(o.x,o.y,o.z,n),u=1-o.life/o.max;if(!g){o.el.style.opacity=0;continue}const x=u<.12?.6+u/.12*.7:1.3-Math.min(.3,(u-.12)*1.5);o.el.style.opacity=Math.min(1,(1-u)*3).toFixed(3),o.el.style.transform=`translate(${g[0].toFixed(1)}px, ${g[1].toFixed(1)}px) translate(-50%, -50%) scale(${x.toFixed(3)})`}l.toastT>0&&(l.toastT-=e)<=0&&G.classList.remove("on"),l.hv*=Math.exp(-e*3),Lt.style.opacity=Math.max(l.hv,d<.3?.25+.15*Math.sin(p.flashT*5):0).toFixed(3)}let P=0;function Ot(e,t,n){if(Math.hypot(e,t)<.3)return;const a=Math.sin(n),s=Math.cos(n),d=e*a+t*s,h=-e*s+t*a,r=Math.atan2(h,d);let i=document.getElementById("hurtdir");i||(i=document.createElement("div"),i.id="hurtdir",document.body.appendChild(i));const c=document.createElement("i");for(c.style.setProperty("--a",r.toFixed(3)+"rad"),i.appendChild(c),P++,setTimeout(()=>{c.remove(),P--},900);i.children.length>4;)i.firstChild.remove()}function Mt(e=1){l.hv=Math.min(1,l.hv+.6*e),O.classList.remove("hit"),O.offsetWidth,O.classList.add("hit")}const W=m("#bag"),$={tab:"bag",sel:null,gi:0,open:!1},R=e=>{const t=LOOT.iconTex(e);return t.image._url||(t.image._url=t.image.toDataURL())},T=e=>String(e).replace(/[&<>"]/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[t]),E=e=>T(LOOT.ITEMS[e.id].name)+(e.r?` +${e.r}`:""),tt=e=>`<span class="ic"><img src="${R(e.id)}" alt="">${e.r?`<u class="rf">+${e.r}</u>`:""}</span>`;function st(e){const t=LOOT,n=t.L,a=t.ITEMS,s=e.S,d=s.b||t.bonus();let h=`<div class="bhead"><b><i class="ic glint"></i> ${n.glints} Glints</b>${window.TOWN?`<button class="bwarp" data-do="warp" title="Warp to Hearthrock"><i class="ic home"></i> Warp home · ${TOWN.WARP_COST} ✦</button>`:""}<button class="bx" data-do="close" aria-label="Close">✕</button></div>
-      <div class="btabs">${["bag","gear","stats",...window.QUESTS?["quests"]:[]].map(r=>`<button data-tab="${r}" class="${$.tab===r?"on":""}">${{bag:"Bag",gear:"Gear",stats:"Stats",quests:"Quests"}[r]}</button>`).join("")}</div><div class="bbody">`;if($.tab==="bag"){const r=Object.keys(n.inv).sort((c,b)=>"use card mat".indexOf(a[c].kind)-"use card mat".indexOf(a[b].kind));h+=r.length?`<div class="bgrid">${r.map(c=>`<button class="bit ${$.sel===c?"on":""}" data-sel="${c}" title="${T(a[c].name)}"><img src="${R(c)}" alt=""><i>${n.inv[c]}</i></button>`).join("")}</div>`:'<p class="bnone">Your bag is empty. Monsters drop things!</p>';const i=a[$.sel];if(i&&n.inv[$.sel]){if(h+=`<div class="bdet"><b>${T(i.name)}</b><p>${T(i.desc)}</p>`,i.kind==="use"&&(h+=`<button class="bact" data-use="${i.id}">Use</button>`),i.kind==="card"){const c=n.gear.map((b,f)=>[b,f]).filter(([b,f])=>b.cards.length<(a[b.id].slots||0)&&GEAR.fits(i.id,GEAR.info(b.id).slot));h+=`<p class="bnote">Fits: ${GEAR.fitNames(i.id)}. Slot it into (this is for good):</p>`+(c.length?c.map(([b,f])=>`<button class="bact" data-card="${i.id}" data-gi="${f}">${E(b)}</button>`).join(""):'<p class="bnote">No piece with a free, matching card slot.</p>')}i.kind==="mat"&&(h+=`<p class="bnote">Worth ${i.value} Glints at a shop (shops come later).</p>`),h+="</div>"}}else if($.tab==="gear"){n.gear[$.gi]||($.gi=n.eq.weapon),h+=`<div class="bslots">${t.SLOTS.map(c=>{const b=n.eq[c],f=b===null?null:n.gear[b];return`<button class="bslot ${f&&$.gi===b?"on":""}" ${f?`data-gsel="${b}" title="${E(f)}"`:"disabled"}><small>${t.SLOTNAME[c]}</small>${f?`${tt(f)}<b class="t${a[f.id].tier||0}">${E(f)}</b>${f.cards.length?`<em>${f.cards.length} card${f.cards.length>1?"s":""}</em>`:""}`:'<b class="dim">empty</b>'}</button>`}).join("")}</div>`;const i=n.gear[$.gi];if(i){const c=a[i.id],b=t.eqKey($.gi),f=GEAR.refineInfo(i.id,i.r||0),y=GEAR.canUse(c);h+=`<div class="bdet"><b class="t${c.tier||0}">${E(i)}</b> <small>${GEAR.TIERS[c.tier||0].name} ${GEAR.info(i.id).type||GEAR.KINDNAME[GEAR.info(i.id).slot].toLowerCase()}</small><p>${T(GEAR.statText(i.id,i.r||0))}</p><p class="bnote">${T(c.desc)}</p>
-          <p class="bcards">${Array.from({length:c.slots||0},(A,v)=>i.cards[v]?`<span class="cs on">${T(a[i.cards[v]].name)}<small>${T(a[i.cards[v]].desc)}</small></span>`:'<span class="cs">Empty card slot</span>').join("")}</p>
-          ${y?`<button class="bact" data-eq="${$.gi}">${b?b==="weapon"?"Worn":"Take off":"Put on"}</button>`:`<p class="bnote bjob">${GEAR.jobOnly(i.id)}</p>`}
-          ${f?`<p class="bnote">Refine it at Bram’s smithy in Hearthrock (+${f.to}: ${f.cost} ✦ and a material).</p>`:'<p class="bnote">Fully refined (+'+GEAR.MAXR+").</p>"}</div>`}h+=`<p class="bnote">All your gear (tap one to look at it):</p><div class="blist">${n.gear.map((c,b)=>{const f=a[c.id],y=t.eqKey(b);return`<button class="bgear ${$.gi===b?"sel":""} ${y?"on":""} ${GEAR.canUse(f)?"":"no"}" data-gsel="${b}" title="${E(c)}">${tt(c)}<span><b class="t${f.tier||0}">${E(c)}</b><small>${T(GEAR.statText(c.id,c.r||0))}${f.slots?` · cards ${c.cards.length}/${f.slots}`:""}</small></span>${y?"<i>On</i>":""}</button>`}).join("")}</div>`}else if($.tab==="quests")h+=QUESTS.logHTML();else{const r=t.points(s.lv);h+=`<p class="bpts">${r>0?`<b>${r}</b> point${r>1?"s":""} to spend`:"No points left. You get 3 per level."}</p><div class="bstats">${t.STATS.map(([i,c,b])=>`<div class="bst"><span><b>${c} ${n.st[i]}</b><small>${b}</small></span><button data-raise="${i}" ${r>0?"":"disabled"} aria-label="Raise ${c}">+</button></div>`).join("")}</div>
-        <div class="bsum"><span>Attack <b>${s.atk}</b></span><span>Defense <b>${Math.round(s.def)}</b></span><span>Max HP <b>${s.maxHp}</b></span><span>Max SP <b>${s.maxSp}</b></span><span>Hit <b>${Math.round(COMBAT.hitChance(null,d)*100)}%</b></span><span>Critical <b>${Math.round(d.crit*100)}% (x${d.critDmg.toFixed(2).replace(/0$/,"")})</b></span><span>Dodge <b>${Math.round(d.dodge*100)}%</b></span><span>Attacks every <b>${(s.atkInt||e.ATK_BASE).toFixed(2)} s</b></span></div>`}W.querySelector(".panel").innerHTML=h+"</div>"}const J=e=>Z(e);function wt(e,t,n){$.open=e,W.hidden=!e,e&&($.C=t,$.changed=n,st(t))}return W.addEventListener("click",e=>{const t=e.target.closest("button");if(!t||!$.C)return;const n=$.C,a=t.dataset;let s=!1,d="click";if(a.do==="close"){$.changed("close");return}if(a.do==="warp"){const h=TOWN.warpHome();h?(J(h),$.changed("deny")):$.changed("close");return}if(a.tab&&($.tab=a.tab,$.sel=null),a.sel&&($.sel=a.sel),a.use&&(s=n.usePotion(a.use),s?d="potion":d="deny"),a.card&&(s=LOOT.slotCard(a.card,+a.gi),s&&(d="equip",$.sel=null,BLOG.add("rare",`Slotted ${LOOT.ITEMS[a.card].name}`))),a.gsel&&($.gi=+a.gsel),a.eq){s=LOOT.equip(+a.eq),d=s?"equip":"deny";const h=LOOT.L.gear[+a.eq];s&&h&&BLOG.add("item",`Equip toggled: ${LOOT.ITEMS[h.id].name}`)}if(a.refine){const h=LOOT.L.gear[+a.refine],r=LOOT.refine(+a.refine),i=h&&LOOT.ITEMS[h.id].name;!r||r.err?(d="deny",r&&J(r.err)):(s=!0,d=r.ok?"rare":"deny",BLOG.add(r.ok?"rare":"hurt",r.ok?`${i} is now +${r.r}!`:`Refine failed: ${i} dropped to +${r.r}`),J(r.ok?`${i} +${r.r}!`:`It slipped back to +${r.r}`))}a.raise&&(s=LOOT.raise(a.raise,n.S.lv),d=s?"equip":"deny",s&&BLOG.add("level",`Raised ${a.raise}`)),s&&n.derive(!1),$.changed(d,s),st(n)}),{H:p,K:l,B:$,update:ct,popup:dt,CIRC:C,initCombat:Tt,combat:kt,num:vt,say:Z,hurt:Mt,hurtDir:Ot,bag:wt}})();
+// Skyfold HUD: the stamina wheel beside the player, context prompts (keyboard or gamepad glyphs), summit pops and the respawn fade.
+window.HUD = (() => {
+  const $ = s => document.querySelector(s);
+  const wheel = $('#wheel'), fill = $('#w-fill'), ghost = $('#w-ghost'), prompts = $('#prompts'), pop = $('#pop'), fade = $('#fade');
+  const CIRC = 2 * Math.PI * 18;
+  fill.style.strokeDasharray = ghost.style.strokeDasharray = CIRC;
+  const H = { shown: 0, disp: 100, ghost: 100, ghostHold: 0, fullT: 9, flashT: 0, scale: 0.6, promptKey: '', x: 0, y: 0, cls: '' };
+  const v = new THREE.Vector3(), r = new THREE.Vector3();
+  const KB = { jump: 'Space', drop: 'C', sprint: 'Shift', attack: 'J / Click', talk: 'F' }, PAD = { jump: 'A', drop: 'B', sprint: 'RT', attack: 'X', talk: 'X' };
+
+  function update(dt, P, F, camera, renderPos, device) {
+    fitTrack(dt);
+    // value rolls toward the real stamina; a white ghost shows what was just spent
+    H.disp += (P.stam - H.disp) * (1 - Math.exp(-dt * 14));
+    if (P.stam < H.ghost - 0.5) { H.ghostHold += dt; if (H.ghostHold > 0.35) H.ghost += (P.stam - H.ghost) * (1 - Math.exp(-dt * 6)); }
+    else { H.ghost = P.stam; H.ghostHold = 0; }
+    const full = P.stam >= F.stam - 0.01 && !P.exhausted;
+    H.fullT = full ? H.fullT + dt : 0;
+    const want = H.fullT < 0.5 ? 1 : 0;
+    H.shown += (want - H.shown) * (1 - Math.exp(-dt * (want ? 16 : 6)));
+    H.scale += ((want ? 1 : 0.7) - H.scale) * (1 - Math.exp(-dt * 12));
+    const frac = Math.max(0, H.disp / F.stam), low = P.stam <= F.stLow;
+    fill.style.strokeDashoffset = CIRC * (1 - frac);
+    ghost.style.strokeDashoffset = CIRC * (1 - Math.max(frac, H.ghost / F.stam));
+    H.flashT += dt;
+    const cls = (P.exhausted ? 'tired ' : '') + (low ? 'low ' : '') + (low && !P.exhausted && (H.flashT * 6 | 0) % 2 ? 'flash' : '');
+    if (cls !== H.cls) { wheel.setAttribute('class', cls); H.cls = cls; }
+    // beside the player, on the camera's right, at chest height
+    r.set(camera.matrixWorld.elements[0], 0, camera.matrixWorld.elements[2]).normalize();
+    v.copy(renderPos).addScaledVector(r, 0.75).add({ x: 0, y: 1.15, z: 0 }).project(camera);
+    const w = innerWidth, h = innerHeight, tired = P.exhausted ? 1 + Math.sin(H.flashT * 8) * 0.06 : 1;
+    H.x = (v.x * 0.5 + 0.5) * w; H.y = (-v.y * 0.5 + 0.5) * h;
+    wheel.style.opacity = H.shown.toFixed(3);
+    wheel.style.transform = `translate(${(H.x - 27).toFixed(1)}px, ${(H.y - 27).toFixed(1)}px) scale(${(H.scale * tired).toFixed(3)})`;
+    fade.style.opacity = P.fade.toFixed(3);
+    // prompts for what the player can do right now
+    const G = device === 'pad' ? PAD : KB, list = [];
+    if (P.state === 'climb') list.push(['jump', 'Climb-jump'], ['drop', 'Let go']);
+    else if (P.state === 'glide') list.push(['jump', 'Close glider']);
+    else if (P.state === 'air' && P.hag >= F.glideMinH && !P.exhausted) list.push(['jump', 'Glide']);
+    else if (P.state === 'ground' && P.exhausted) list.push(['', 'Out of breath...']);
+    else if (P.dead) list.push(['', 'Fainted...']);
+    if (H.talk && !P.dead && P.state === 'ground') list.push(['talk', H.talk]);   // town.js: someone to talk to
+    else if (window.TOWN && TOWN.safe() && !P.dead) list.push(['', 'Safe zone']);
+    const key = device + list.map(l => l.join(':')).join('|');
+    if (key !== H.promptKey) {
+      H.promptKey = key;
+      prompts.innerHTML = list.map(([k, t]) => `<div>${k && device !== 'touch' ? `<kbd class="${device === 'pad' ? 'pad' : ''}">${G[k]}</kbd>` : ''}${t}</div>`).join('');
+    }
+  }
+  function popup(title, sub) {
+    pop.innerHTML = `${title}<small>${sub || ''}</small>`;
+    pop.classList.remove('on'); void pop.offsetWidth; pop.classList.add('on');
+  }
+  // ---------- combat HUD ----------
+  const st = $('#stat'), hpI = $('#s-hp'), hpL = $('#s-hpl'), hpT = $('#s-hpt'), spI = $('#s-sp'), spT = $('#s-spt'), lvE = $('#s-lv'), jlE = $('#s-jl');
+  const glE = $('#s-gl'), expI = $('#s-exp'), jexpI = $('#s-jexp'), bar = $('#skillbar'), ret = $('#reticle'), mobbars = $('#mobbars'), numsEl = $('#nums'), toast = $('#toast'), hurtv = $('#hurtv');
+  const K = { lag: 1, txt: '', slots: [], tslots: [], mb: [], nums: [], toastT: 0, hv: 0, lockOn: false };
+  const SKEY = ['1', '2', '3', '4'], SPAD = ['Y', 'RB', 'LB', 'LT'];
+  // the skill bar follows the job and the page (job skills or Novice skills); rebuilt when either changes
+  function buildBar(C) {
+    const ids = JOBS.bar(); K.barKey = JOBS.barKey(); K.ids = ids;
+    bar.querySelectorAll('.sk:not(.pot), .swap').forEach(e => e.remove());
+    bar.insertAdjacentHTML('afterbegin', ids.map((k, i) => `<div class="sk${C.SKILLS[k].job ? ' job' : ''}"><kbd>${SKEY[i]}</kbd><b>${C.SKILLS[k].name}</b><small>${C.SKILLS[k].sp} SP</small><i class="cd"></i></div>`).join('')
+      + (JOBS.hasJob() ? `<div class="swap"><kbd>E</kbd><small>${S0().page ? 'Job' : 'Novice'}</small></div>` : ''));
+    K.slots = [...bar.querySelectorAll('.sk:not(.pot)')];
+    K.tslots = [1, 2, 3, 4].map(i => $('#ts' + i)).filter(Boolean);
+    K.tslots.forEach((b, i) => { const k = ids[i]; b.hidden = !k; if (k) b.innerHTML = `<span class="nm">${C.SKILLS[k].short || C.SKILLS[k].name}</span><i class="cd"></i>`; b.classList.add('sk'); b.classList.toggle('job', !!(k && C.SKILLS[k].job)); });
+    const sw = $('#tswap'); if (sw) sw.hidden = !JOBS.hasJob();
+  }
+  let S0 = () => ({});
+  function initCombat(C) {
+    S0 = () => C.S;
+    bar.innerHTML = ['red', 'blue'].map((id, i) => `<div class="sk pot ${id}"><kbd>${i + 5}</kbd><img src="${icon(id)}" alt=""><small class="n">0</small><i class="cd"></i></div>`).join('');
+    buildBar(C);
+    K.pots = [...bar.querySelectorAll('.pot')]; K.tpots = [$('#tpot1'), $('#tpot2')];
+    K.tpots.forEach((b, i) => { if (b) { b.innerHTML = `<img src="${icon(i ? 'blue' : 'red')}" alt=""><small class="n">0</small><i class="cd"></i>`; b.classList.add('sk', 'pot'); } });
+    for (let i = 0; i < 24; i++) { const b = document.createElement('b'); b.style.opacity = 0; numsEl.appendChild(b); K.nums.push({ el: b, life: 0 }); }
+  }
+  const proj = (x, y, z, camera) => { v.set(x, y, z).project(camera); return v.z < 1 ? [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight] : null; };
+  // a floating number or word at a world point: rises, pops, fades
+  function num(x, y, z, text, cls = '') {
+    const n = K.nums.find(q => q.life <= 0) || K.nums.reduce((a, b) => a.life < b.life ? a : b);
+    Object.assign(n, { x: x + (Math.random() - 0.5) * 0.5, y, z: z + (Math.random() - 0.5) * 0.5, life: 0.9, max: 0.9, vy: 2.2 });
+    n.el.textContent = text; n.el.className = cls;
+  }
+  function say(text) { toast.textContent = text; toast.classList.add('on'); K.toastT = 1.6; }
+  const pct = (a, b) => Math.max(0, Math.min(1, b > 0 ? a / b : 0));
+  // The meter fills to a gold release and drains during a blue counter window.
+  const timing = $('#timing');
+  function timingCue({ S, CHG, PERFECT }) {
+    const charging = S.chg > 0.12;
+    const counter = S.counter > 0;
+    if (!charging && !counter) {
+      if (!timing.hidden) timing.hidden = true;
+      return;
+    }
+    timing.hidden = false;
+    const action = S.chgFull ? 'Release!' : S.chg >= CHG.min ? 'Charging' : 'Hold';
+    const label = counter ? (charging ? 'Counter · ' + action : 'Counter ready') : action;
+    if (timing.firstChild.textContent !== label) timing.firstChild.textContent = label;
+    timing.classList.toggle('counter', counter);
+    timing.classList.toggle('full', S.chgFull);
+    timing.lastChild.style.transform = 'scaleX(' + (charging ? S.chg / CHG.full : S.counter / PERFECT.counterT) + ')';
+  }
+
+  function combat(dt, C, camera, device) {
+    timingCue(C);
+    const S = C.S, f = pct(S.hp, S.maxHp);
+    K.lag = f > K.lag ? f : K.lag + (f - K.lag) * (1 - Math.exp(-dt * 3));
+    hpI.style.transform = `scaleX(${f.toFixed(4)})`; hpL.style.transform = `scaleX(${K.lag.toFixed(4)})`; spI.style.transform = `scaleX(${pct(S.sp, S.maxSp).toFixed(4)})`;
+    const txt = `${Math.ceil(S.hp)}|${S.maxHp}|${Math.floor(S.sp)}|${S.maxSp}|${S.lv}|${S.jlv}`;
+    if (txt !== K.txt) { K.txt = txt; const jn = JOBS.job().name; if (st.dataset.job !== jn) { st.dataset.job = jn; st.querySelector('.who').childNodes[1].textContent = ` ${jn} `; } hpT.textContent = `${Math.ceil(S.hp)} / ${S.maxHp}`; spT.textContent = `${Math.floor(S.sp)} / ${S.maxSp}`; lvE.textContent = `Lv ${S.lv}`; jlE.textContent = `Job ${S.jlv}`; st.querySelector('.hp').classList.toggle('low', f < 0.3); }
+    expI.style.width = (pct(S.exp, C.needB(S.lv)) * 100).toFixed(2) + '%'; jexpI.style.width = (S.jlv >= JOBS.maxJ() ? 100 : pct(S.jexp, C.needJ(S.jlv)) * 100).toFixed(2) + '%';
+    // skill slots (desktop bar and touch buttons share the state)
+    if (K.barKey !== JOBS.barKey()) buildBar(C);
+    K.ids.forEach((k, i) => {
+      const sk = C.SKILLS[k], locked = JOBS.locked(sk), cd = (S.cd[k] || 0) / sk.cd, nosp = S.sp < sk.sp;
+      for (const el of [K.slots[i], K.tslots[i]]) {
+        if (!el) continue;
+        const was = el._cd || 0; el._cd = cd; if (was > 0 && cd === 0) { el.classList.remove('ready'); void el.offsetWidth; el.classList.add('ready'); }
+        const wrong = !locked && JOBS.canUse(sk); el.classList.toggle('lock', locked || !!wrong); el.classList.toggle('nosp', nosp && !locked && !wrong); el.dataset.need = wrong ? 'Weapon' : `Job Lv ${sk.unlock}`;
+        el.style.setProperty('--cd', cd.toFixed(3));
+        const ce = el.querySelector('.cd'), left = S.cd[k] || 0, tx = left > 0 ? (left < 1 ? left.toFixed(1) : String(Math.ceil(left))) : '';   // the countdown in seconds
+        if (ce && ce.textContent !== tx) ce.textContent = tx;
+      }
+      const kb = K.slots[i].querySelector('kbd'), want = device === 'pad' ? SPAD[i] : SKEY[i]; if (kb.textContent !== want) kb.textContent = want;
+    });
+    const swk = bar.querySelector('.swap kbd'); if (swk) { const want = device === 'pad' ? 'L3' : 'E'; if (swk.textContent !== want) swk.textContent = want; }
+    // the basic attack's recharge on the touch Attack button
+    if (K.tatk === undefined) { K.tatk = document.querySelector('#tatk'); if (K.tatk) K.tatk.insertAdjacentHTML('beforeend', '<i class="cd"></i>'); }
+    if (K.tatk) K.tatk.style.setProperty('--cd', (S.atkInt ? S.atkCd / S.atkInt : 0).toFixed(3));
+    // potions (count and shared cooldown), Glints, Weakened, sitting
+    const pcd = (LOOT.L.potCd || 0).toFixed(3);
+    ['red', 'blue'].forEach((id, i) => { const n = LOOT.count(id); for (const el of [K.pots[i], K.tpots[i]]) { if (!el) continue; const nn = el.querySelector('.n'); if (nn.textContent !== String(n)) nn.textContent = n; el.classList.toggle('empty', !n); el.style.setProperty('--cd', pcd); }
+      const kb = K.pots[i].querySelector('kbd'), want = device === 'pad' ? (i ? 'D→' : 'D←') : String(i + 5); if (kb.textContent !== want) kb.textContent = want; });
+    const bt = JOBS.buffText(), gl = `${LOOT.L.glints} Glints${S.weak > 0 ? ' · Weakened' : ''}${S.sit ? ' · Resting' : ''}${bt ? ' · ' + bt : ''}`; if (gl !== K.gl) { K.gl = gl; glE.textContent = gl; glE.classList.toggle('weak', S.weak > 0); }
+    // lock-on reticle and monster health bars
+    const L = S.lock;
+    const lp = L && proj(L.x, L.y + 0.6, L.z, camera); ret.classList.toggle('on', !!lp);
+    if (lp) ret.style.transform = `translate(${lp[0].toFixed(1)}px, ${lp[1].toFixed(1)}px)`;
+    const tl = $('#tlock'); if (tl) tl.classList.toggle('on', !!L);
+    const ta = $('#tauto'); if (ta) ta.classList.toggle('on', S.auto); ret.classList.toggle('auto', S.auto && !!L);
+    C.mobs.forEach((m, i) => {
+      let e = K.mb[i]; if (!e) { e = K.mb[i] = document.createElement('div'); mobbars.appendChild(e); }
+      const g = C.gapRaw(m), gc = g >= 8 ? 'deadly' : g >= 4 ? 'tough' : g <= -6 ? 'easy' : '';   // level gap colour: grey easy, orange tough, red deadly (skull)
+      const nk = `${m.elite ? 'Elite ' : ''}${m.T.name}|${m.T.lv}|${gc}`; if (e._k !== nk) { e._k = nk; e.innerHTML = `${m.elite ? '<em>Elite</em> ' : ''}${m.T.name} <span>${gc === 'deadly' ? '\u2620 ' : ''}Lv ${m.T.lv}</span><u><i></i></u>`; e._i = e.querySelector('i'); e.className = (m.elite ? 'elite ' : '') + gc; }
+      const show = m.alive && (m.dmgT > 0 || m === L || m.aggro) && Math.hypot(m.x - camera.position.x, m.z - camera.position.z) < 30;
+      const p = show && proj(m.x, m.y + 1.45, m.z, camera);
+      e.style.display = p ? '' : 'none';
+      if (p) { e.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`; e._i.style.width = (pct(m.hp, m.maxHp) * 100).toFixed(1) + '%'; }
+    });
+    for (const n of K.nums) {
+      if (n.life <= 0) continue; n.life -= dt; n.vy -= dt * 4; n.y += n.vy * dt;
+      const p = n.life > 0 && proj(n.x, n.y, n.z, camera), t = 1 - n.life / n.max;
+      if (!p) { n.el.style.opacity = 0; continue; }
+      const sc = t < 0.12 ? 0.6 + t / 0.12 * 0.7 : 1.3 - Math.min(0.3, (t - 0.12) * 1.5);
+      n.el.style.opacity = Math.min(1, (1 - t) * 3).toFixed(3); n.el.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%) scale(${sc.toFixed(3)})`;
+    }
+    if (K.toastT > 0 && (K.toastT -= dt) <= 0) toast.classList.remove('on');
+    K.hv *= Math.exp(-dt * 3); hurtv.style.opacity = Math.max(K.hv, f < 0.3 ? 0.25 + 0.15 * Math.sin(H.flashT * 5) : 0).toFixed(3);
+  }
+  // the quest tracker never sits under touch buttons (John's phone screenshot): if it overlaps the right-hand button column, it moves left of it
+  let ftT = 0;
+  function fitTrack(dt) {
+    if ((ftT -= dt) > 0) return; ftT = 0.5;
+    const q = document.getElementById('qtrack'); if (!q || q.hidden) return;
+    if (!document.body.classList.contains('touch')) { if (q.style.right) q.style.right = q.style.maxWidth = ''; return; }
+    q.style.right = q.style.maxWidth = ''; const r = q.getBoundingClientRect(); let left = 1e9;
+    for (const b of document.querySelectorAll('#touch .tb')) { const c = b.getBoundingClientRect(); if (!c.width) continue; if (c.right > r.left && c.left < r.right && c.bottom > r.top && c.top < r.bottom) left = Math.min(left, c.left); }
+    if (left < 1e9) { q.style.right = (innerWidth - left + 8) + 'px'; q.style.maxWidth = Math.max(140, Math.min(260, left - 16 - innerWidth * 0.45)) + 'px'; }
+  }
+  // where a hit came from: a red arc on the screen edge, turned toward the attacker (dx, dz: attacker minus player; yaw: camera)
+  let hdN = 0;
+  function hurtDir(dx, dz, yaw) {
+    if (Math.hypot(dx, dz) < 0.3) return;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), fwd = dx * fx + dz * fz, right = -dx * fz + dz * fx, a = Math.atan2(right, fwd);
+    let box = document.getElementById('hurtdir'); if (!box) { box = document.createElement('div'); box.id = 'hurtdir'; document.body.appendChild(box); }
+    const el = document.createElement('i'); el.style.setProperty('--a', a.toFixed(3) + 'rad'); box.appendChild(el); hdN++;
+    setTimeout(() => { el.remove(); hdN--; }, 900); while (box.children.length > 4) box.firstChild.remove();
+  }
+  function hurt(k = 1) { K.hv = Math.min(1, K.hv + 0.6 * k); st.classList.remove('hit'); void st.offsetWidth; st.classList.add('hit'); }
+  // ---------- bag screen: items, gear (with card slots) and stat points. The game pauses while it is open. ----------
+  const bagEl = $('#bag');
+  const B = { tab: 'bag', sel: null, gi: 0, open: false };
+  const icon = id => { const t = LOOT.iconTex(id); return t.image._url || (t.image._url = t.image.toDataURL()); };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const gname = g => esc(LOOT.ITEMS[g.id].name) + (g.r ? ` +${g.r}` : '');
+  const gic = g => `<span class="ic"><img src="${icon(g.id)}" alt="">${g.r ? `<u class="rf">+${g.r}</u>` : ''}</span>`;
+  function bagDraw(C) {
+    const LT = LOOT, L = LT.L, I = LT.ITEMS, S = C.S, b = S.b || LT.bonus();
+    let h = `<div class="bhead"><b><i class="ic glint"></i> ${L.glints} Glints</b>${window.TOWN ? `<button class="bwarp" data-do="warp" title="Warp to Hearthrock"><i class="ic home"></i> Warp home · ${TOWN.WARP_COST} ✦</button>` : ''}<button class="bx" data-do="close" aria-label="Close">✕</button></div>
+      <div class="btabs">${['bag', 'gear', 'stats', ...(window.QUESTS ? ['quests'] : [])].map(t => `<button data-tab="${t}" class="${B.tab === t ? 'on' : ''}">${{ bag: 'Bag', gear: 'Gear', stats: 'Stats', quests: 'Quests' }[t]}</button>`).join('')}</div><div class="bbody">`;
+    if (B.tab === 'bag') {
+      const ids = Object.keys(L.inv).sort((a, b) => 'use card mat'.indexOf(I[a].kind) - 'use card mat'.indexOf(I[b].kind));
+      h += ids.length ? `<div class="bgrid">${ids.map(id => `<button class="bit ${B.sel === id ? 'on' : ''}" data-sel="${id}" title="${esc(I[id].name)}"><img src="${icon(id)}" alt=""><i>${L.inv[id]}</i></button>`).join('')}</div>` : '<p class="bnone">Your bag is empty. Monsters drop things!</p>';
+      const it = I[B.sel];
+      if (it && L.inv[B.sel]) {
+        h += `<div class="bdet"><b>${esc(it.name)}</b><p>${esc(it.desc)}</p>`;
+        if (it.kind === 'use') h += `<button class="bact" data-use="${it.id}">Use</button>`;
+        if (it.kind === 'card') { const free = L.gear.map((g, i) => [g, i]).filter(([g, i]) => g.cards.length < (I[g.id].slots || 0) && GEAR.fits(it.id, GEAR.info(g.id).slot)); h += `<p class="bnote">Fits: ${GEAR.fitNames(it.id)}. Slot it into (this is for good):</p>` + (free.length ? free.map(([g, i]) => `<button class="bact" data-card="${it.id}" data-gi="${i}">${gname(g)}</button>`).join('') : '<p class="bnote">No piece with a free, matching card slot.</p>'); }
+        if (it.kind === 'mat') h += `<p class="bnote">Worth ${it.value} Glints at a shop (shops come later).</p>`;
+        h += '</div>';
+      }
+    } else if (B.tab === 'gear') {
+      const sg = L.gear[B.gi]; if (!sg) B.gi = L.eq.weapon;
+      h += `<div class="bslots">${LT.SLOTS.map(sl => { const gi = L.eq[sl], g = gi === null ? null : L.gear[gi]; return `<button class="bslot ${g && B.gi === gi ? 'on' : ''}" ${g ? `data-gsel="${gi}" title="${gname(g)}"` : 'disabled'}><small>${LT.SLOTNAME[sl]}</small>${g ? `${gic(g)}<b class="t${(I[g.id].tier || 0)}">${gname(g)}</b>${g.cards.length ? `<em>${g.cards.length} card${g.cards.length > 1 ? 's' : ''}</em>` : ''}` : '<b class="dim">empty</b>'}</button>`; }).join('')}</div>`;
+      const g = L.gear[B.gi];
+      if (g) {
+        const it = I[g.id], on = LT.eqKey(B.gi), inf = GEAR.refineInfo(g.id, g.r || 0), ok = GEAR.canUse(it);
+        h += `<div class="bdet"><b class="t${it.tier || 0}">${gname(g)}</b> <small>${GEAR.TIERS[it.tier || 0].name} ${GEAR.info(g.id).type || GEAR.KINDNAME[GEAR.info(g.id).slot].toLowerCase()}</small><p>${esc(GEAR.statText(g.id, g.r || 0))}</p><p class="bnote">${esc(it.desc)}</p>
+          <p class="bcards">${Array.from({ length: it.slots || 0 }, (_, k) => g.cards[k] ? `<span class="cs on">${esc(I[g.cards[k]].name)}<small>${esc(I[g.cards[k]].desc)}</small></span>` : '<span class="cs">Empty card slot</span>').join('')}</p>
+          ${ok ? `<button class="bact" data-eq="${B.gi}">${on ? (on === 'weapon' ? 'Worn' : 'Take off') : 'Put on'}</button>` : `<p class="bnote bjob">${GEAR.jobOnly(g.id)}</p>`}
+          ${inf ? `<p class="bnote">Refine it at Bram’s smithy in Hearthrock (+${inf.to}: ${inf.cost} ✦ and a material).</p>` : '<p class="bnote">Fully refined (+' + GEAR.MAXR + ').</p>'}</div>`;
+      }
+      h += `<p class="bnote">All your gear (tap one to look at it):</p><div class="blist">${L.gear.map((g, i) => { const it = I[g.id], on = LT.eqKey(i);
+        return `<button class="bgear ${B.gi === i ? 'sel' : ''} ${on ? 'on' : ''} ${GEAR.canUse(it) ? '' : 'no'}" data-gsel="${i}" title="${gname(g)}">${gic(g)}<span><b class="t${it.tier || 0}">${gname(g)}</b><small>${esc(GEAR.statText(g.id, g.r || 0))}${it.slots ? ` · cards ${g.cards.length}/${it.slots}` : ''}</small></span>${on ? '<i>On</i>' : ''}</button>`; }).join('')}</div>`;
+    } else if (B.tab === 'quests') {
+      h += QUESTS.logHTML();
+    } else {
+      const pts = LT.points(S.lv);
+      h += `<p class="bpts">${pts > 0 ? `<b>${pts}</b> point${pts > 1 ? 's' : ''} to spend` : 'No points left. You get 3 per level.'}</p><div class="bstats">${LT.STATS.map(([k, n, d]) => `<div class="bst"><span><b>${n} ${L.st[k]}</b><small>${d}</small></span><button data-raise="${k}" ${pts > 0 ? '' : 'disabled'} aria-label="Raise ${n}">+</button></div>`).join('')}</div>
+        <div class="bsum"><span>Attack <b>${S.atk}</b></span><span>Defense <b>${Math.round(S.def)}</b></span><span>Max HP <b>${S.maxHp}</b></span><span>Max SP <b>${S.maxSp}</b></span><span>Hit <b>${Math.round(COMBAT.hitChance(null, b) * 100)}%</b></span><span>Critical <b>${Math.round(b.crit * 100)}% (x${b.critDmg.toFixed(2).replace(/0$/, '')})</b></span><span>Dodge <b>${Math.round(b.dodge * 100)}%</b></span><span>Attacks every <b>${(S.atkInt || C.ATK_BASE).toFixed(2)} s</b></span></div>`;
+    }
+    bagEl.querySelector('.panel').innerHTML = h + '</div>';
+  }
+  const HUD_say = t => say(t);
+  function bag(on, C, changed) {
+    B.open = on; bagEl.hidden = !on; if (!on) return;
+    B.C = C; B.changed = changed; bagDraw(C);
+  }
+  bagEl.addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t || !B.C) return; const C = B.C, d = t.dataset; let ch = false, snd = 'click';
+    if (d.do === 'close') { B.changed('close'); return; }
+    if (d.do === 'warp') { const err = TOWN.warpHome(); if (err) { HUD_say(err); B.changed('deny'); } else B.changed('close'); return; }
+    if (d.tab) { B.tab = d.tab; B.sel = null; }
+    if (d.sel) B.sel = d.sel;
+    if (d.use) { ch = C.usePotion(d.use); if (!ch) snd = 'deny'; else snd = 'potion'; }
+    if (d.card) { ch = LOOT.slotCard(d.card, +d.gi); if (ch) { snd = 'equip'; B.sel = null; BLOG.add('rare', `Slotted ${LOOT.ITEMS[d.card].name}`); } }
+    if (d.gsel) B.gi = +d.gsel;
+    if (d.eq) { ch = LOOT.equip(+d.eq); snd = ch ? 'equip' : 'deny'; const g = LOOT.L.gear[+d.eq]; if (ch && g) BLOG.add('item', `Equip toggled: ${LOOT.ITEMS[g.id].name}`); }
+    if (d.refine) { const g = LOOT.L.gear[+d.refine], r = LOOT.refine(+d.refine), nm = g && LOOT.ITEMS[g.id].name;
+      if (!r || r.err) { snd = 'deny'; if (r) HUD_say(r.err); } else { ch = true; snd = r.ok ? 'rare' : 'deny'; BLOG.add(r.ok ? 'rare' : 'hurt', r.ok ? `${nm} is now +${r.r}!` : `Refine failed: ${nm} dropped to +${r.r}`); HUD_say(r.ok ? `${nm} +${r.r}!` : `It slipped back to +${r.r}`); } }
+    if (d.raise) { ch = LOOT.raise(d.raise, C.S.lv); snd = ch ? 'equip' : 'deny'; if (ch) BLOG.add('level', `Raised ${d.raise}`); }
+    if (ch) C.derive(false);
+    B.changed(snd, ch); bagDraw(C);
+  });
+  return { H, K, B, update, popup, CIRC, initCombat, combat, num, say, hurt, hurtDir, bag };
+})();

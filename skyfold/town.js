@@ -1,3 +1,471 @@
-window.TOWN=(()=>{const y=WORLD,Y=COMBAT,L=Y.S,re=PLAYER,H=re.P,w=LOOT,X=y.TOWN,g={x:X.cx,z:X.cz},Z=THREE.Vector3,_e=e=>new THREE.Color(e),Q=20,pe=[["red",15],["blue",30]],Se=e=>(e.atk||0)*3+(e.def||0)*4+(e.hp||0)*.6+(e.luck||0)*6+(e.regen||0)*20+(e.spRegen||0)*25+((e.spPct||0)+(e.crit||0)+Math.max(0,e.aspd||0))*300,ee=e=>Math.max(5,Math.round(e/5)*5);function te(e){const o=GEAR.info(e);if(!o)return 0;const r=o.tier||0,n=Se(o.st||{});return ee(r===0?Math.min(160,Math.max(80,70+n*3)):r===1?Math.min(720,Math.max(400,380+n*8)):1500+n*15)}const ie=e=>ee(te(e.id)*.25*(1+.15*(e.r||0))),ve=["moss","stone","cragshell"],le=(e,o)=>{const r=(GEAR.info(e)||{}).tier||0;return{id:ve[r],n:r?Math.ceil(o/2):o}},ze=Object.values(GEAR.DEF).filter(e=>e.tier<2&&e.id!=="sword"&&!/^wren/.test(e.id)).map(e=>e.id),c={open:null,tab:"buy",sel:null,near:null,msg:"",safe:!1,built:!1,hooks:null,npcs:[],folk:[],tags:[]};let ce,C,we,B=null;const Ie=new THREE.MeshBasicMaterial({color:2892608,side:THREE.BackSide}),be={},E=e=>be[e]||(be[e]=y.toon(e)),N=(e,o,r)=>window.DETAIL?DETAIL.apply(e,o,r):e,xe={},U=(e,o)=>xe[e]||(xe[e]=o()),K=(e,o=[1,1])=>U("pk"+e+o,()=>N(y.toon(e),"plank",{mode:"uv",rep:o,str:1.1,ao:.35})),de=e=>U("st"+e,()=>N(y.paint?y.paint(y.toon(e),.8,.14):y.toon(e),"cobble",{scale:1.3,str:1.1,ao:.5})),Ce=e=>U("rk"+e,()=>N(y.toon(e),"rock",{scale:.7,str:1.1,ao:.4}));function i(e,o,r,n=0,s=0,a=0,t=0){const l=new THREE.Mesh(e,o);if(l.position.set(n,s,a),l.castShadow=!we,l.receiveShadow=!0,r.add(l),t){const f=new THREE.Mesh(e,Ie);f.scale.setScalar(t),l.add(f)}return l}const I=(e,o)=>{const r=y.groundAt(e,o,50);return r.y>y.NONE?r.y:1.6},j=(e,o)=>[g.x+Math.cos(e)*o,g.z+Math.sin(e)*o],fe=(e,o,r,n)=>Math.atan2(r-e,n-o);function Te(e,o,r){const n=document.createElement("canvas");n.width=e,n.height=o,r(n.getContext("2d"),e,o);const s=new THREE.CanvasTexture(n);return s.anisotropy=4,s}const ge=(e,o)=>Te(64,16,(r,n,s)=>{for(let a=0;a<8;a++)r.fillStyle=a%2?o:e,r.fillRect(a*8,0,8,s);r.fillStyle="rgba(0,0,0,.12)",r.fillRect(0,s-3,n,3)}),Re=(e,o,r)=>Te(256,96,(n,s,a)=>{n.fillStyle=r,n.beginPath(),n.roundRect(4,4,s-8,a-8,18),n.fill(),n.lineWidth=6,n.strokeStyle="#5a3a28",n.stroke(),n.fillStyle="#fff8ea",n.font="bold 40px sans-serif",n.textAlign="center",n.textBaseline="middle",n.fillText((o?o+" ":"")+e,s/2,a/2+2)});function Be(){const e=0-g.x,o=0-g.z,r=Math.hypot(e,o),n=e/r,s=o/r;let a=null,t=null;for(let m=0;m<r;m+=.25){const R=g.x+n*m,p=g.z+s*m,M=y.islandF(R,p);!t&&M.I===X&&M.f>.8&&(t={x:R,z:p,t:m}),!a&&M.I===y.ISLANDS[0]&&M.f<.82&&(a={x:R,z:p,t:m})}const l=a.t-t.t,f=I(t.x,t.z)+.1,u=I(a.x,a.z)+.1,d=Math.ceil(l/.8),h=new THREE.Group;C.add(h);const G=K(10514767,[1,.5]),b=K(9067068,[1,.5]),x=E(15127459),T=[],P=Math.atan2(n,s);for(let m=0;m<=d;m++){const R=m/d,p=t.x+n*l*R,M=t.z+s*l*R,S=f+(u-f)*R-Math.sin(R*Math.PI)*.45;T.push({x:p,y:S,z:M}),y.cols.push({t:"cyl",x:p,z:M,r:1.2,y0:S-.35,y1:S,kind:"wood",noClimb:!0,bridge:!0}),i(new THREE.BoxGeometry(2.3,.12,.62),m%3?G:b,h,p,S-.06,M).rotation.set(0,P,(Math.random()-.5)*.04)}for(const[m,R,p,M]of[[T[0],-n,-s,T[0].y],[T[d],n,s,T[d].y]])for(let S=1;S<=3;S++){const D=m.x+R*.55*S,J=m.z+p*.55*S,F=I(D,J),me=Math.max(F+.02,M+(F+.02-M)*S/3);if(me<=F+.03)break;y.cols.push({t:"cyl",x:D,z:J,r:.9,y0:F-.5,y1:me,kind:"wood",noClimb:!0,bridge:!0}),i(new THREE.BoxGeometry(2.1,.1,.5),S%2?b:G,h,D,me-.05,J).rotation.set(0,P,0)}const $=[-s,n],W=[[],[]],se=[[],[]];for(let m=0;m<=d;m+=4){const R=T[m];[-1,1].forEach((p,M)=>{const S=R.x+$[0]*1.15*p,D=R.z+$[1]*1.15*p;i(new THREE.CylinderGeometry(.07,.09,1.25,6),b,h,S,R.y+.5,D),W[M].push(new Z(S,R.y+1.05,D)),se[M].push(new Z(S,R.y+.1,D))})}for(let m=0;m<T.length-1;m++)for(const R of[0,.5]){const p=T[m],M=T[m+1],S=p.x+(M.x-p.x)*R,D=p.y+(M.y-p.y)*R,J=p.z+(M.z-p.z)*R;for(const F of[-1,1])y.cols.push({t:"cyl",x:S+$[0]*1.15*F,z:J+$[1]*1.15*F,r:.1,y0:D-.3,y1:D+1.05,kind:"wood",noClimb:!0,noStand:!0,rail:!0})}for(const m of[...W,...se]){const R=new THREE.CatmullRomCurve3(m.flatMap((p,M)=>M?[new Z((m[M-1].x+p.x)/2,(m[M-1].y+p.y)/2-.12,(m[M-1].z+p.z)/2),p]:[p]));i(new THREE.TubeGeometry(R,m.length*6,.035,5),x,h)}const k=a.x+n*2.2+$[0]*2.2,v=a.z+s*2.2+$[1]*2.2,O=I(k,v);i(new THREE.CylinderGeometry(.08,.1,2.2,6),b,h,k,O+1.1,v);const z=i(new THREE.PlaneGeometry(1.5,.56),new THREE.MeshBasicMaterial({map:Re("Hearthrock","⌂","#c98d4f"),side:THREE.DoubleSide}),h,k,O+1.9,v);z.rotation.y=P+Math.PI/2,B={A:a,B:t,ux:n,uz:s,len:l,yaw:P,pts:T}}const _=[14245962,5214160,6270554,14719548,10121161,13656191];function Ae(e,o,r){const[n,s]=j(e,o),a=I(n,s)-.2,t=new THREE.Group;t.position.set(n,a,s),t.rotation.y=fe(n,s,g.x,g.z),C.add(t);const l=U("wall",()=>N(y.paint?y.paint(y.toon(16181192),.6,.12):y.toon(16181192),"plaster",{mode:"uv",rep:[6,2],str:1.2,ao:.3})),f=K(9067068,[.25,1]),u=U("roof"+r,()=>N(y.toon(_[r%_.length]),"shingle",{mode:"uv",rep:[14,2.4],str:1.3,ao:.45})),d=de(11905430),h=E(7226928);i(new THREE.CylinderGeometry(2.3,2.42,2.8,24),l,t,0,1.4,0),i(new THREE.CylinderGeometry(2.48,2.6,.55,24),d,t,0,.12,0);const G=k=>Math.abs(k)<.42||Math.abs(Math.abs(k)-.75)<.3,b=[];for(let k=0;k<14;k++){const v=(k/14*Math.PI*2+.22)%(Math.PI*2)-Math.PI;if(G(v))continue;b.push(v);const O=i(new THREE.BoxGeometry(.17,2.3,.1),f,t,Math.sin(v)*2.36,1.55,Math.cos(v)*2.36);O.rotation.y=v}for(let k=0;k<b.length-1;k++){const v=b[k],O=b[k+1];if(O-v>.6||k%2)continue;const z=(v+O)/2,m=Math.hypot((O-v)*2.36,1.9);i(new THREE.BoxGeometry(.12,m,.07),f,t,Math.sin(z)*2.35,1.55,Math.cos(z)*2.35).rotation.set(0,z,(k%4?1:-1)*Math.atan2((O-v)*2.36,1.9))}i(new THREE.TorusGeometry(2.34,.09,6,28),f,t,0,2.72,0).rotation.x=Math.PI/2,i(new THREE.TorusGeometry(2.4,.08,6,28),f,t,0,.45,0).rotation.x=Math.PI/2;const x=2.8;i(new THREE.ConeGeometry(3.05,2.45,24,1,!0),u,t,0,x+1.225,0),i(new THREE.ConeGeometry(2.2,1.8,22,1,!0),u,t,0,x+.8+.9,0),i(new THREE.ConeGeometry(1.25,1.05,18),u,t,0,x+1.7+.525,0),i(new THREE.TorusGeometry(3,.13,6,30),u,t,0,x+.02,0).rotation.x=Math.PI/2,i(new THREE.CylinderGeometry(3,2.25,.08,24,1,!0),h,t,0,x-.02,0),i(new THREE.SphereGeometry(.12,8,6),h,t,0,x+2.8,0),i(new THREE.ConeGeometry(.05,.45,6),h,t,0,x+3.05,0);const T=U("chim",()=>N(y.toon(12618346),"brick",{mode:"uv",rep:[1.5,1.2],str:1.2,ao:.4}));i(new THREE.BoxGeometry(.55,1.5,.55),T,t,1.05,x+1.5,-.85),i(new THREE.BoxGeometry(.7,.12,.7),d,t,1.05,x+2.3,-.85);const P=K(8015674,[.6,1.2]),$=i(new THREE.BoxGeometry(.95,1.6,.2),P,t,0,.85,2.36);i(new THREE.CylinderGeometry(.475,.475,.2,12,1,!1,0,Math.PI),P,$,0,.8,0).rotation.set(Math.PI/2,0,Math.PI/2),i(new THREE.SphereGeometry(.05,6,4),E(15909198),$,.3,-.05,.12);for(const k of[-1,1])i(new THREE.BoxGeometry(.14,2.15,.16),f,t,k*.56,1.08,2.4);i(new THREE.BoxGeometry(1.3,.16,.18),f,t,0,2.18,2.4),i(new THREE.BoxGeometry(1.25,.16,.5),d,t,0,.12,2.65);const W=new THREE.MeshBasicMaterial({color:16767370}),se=K(_[(r+2)%_.length],[.4,.8]);for(const k of[-1,1]){const v=Math.sin(k*.75)*2.33,O=Math.cos(k*.75)*2.33,z=i(new THREE.BoxGeometry(.6,.7,.1),W,t,v,1.75,O);z.rotation.y=k*.75,z.castShadow=!1;const m=i(new THREE.BoxGeometry(.75,.1,.12),f,z,0,0,.02);m.castShadow=!1,i(new THREE.BoxGeometry(.1,.8,.12),f,z,0,0,.02).castShadow=!1,i(new THREE.BoxGeometry(.8,.09,.16),f,z,0,.4,.03),i(new THREE.BoxGeometry(.8,.09,.16),f,z,0,-.4,.03);for(const p of[-1,1]){const M=i(new THREE.BoxGeometry(.32,.78,.05),se,z,p*.52,0,.06);M.rotation.y=p*.35}const R=i(new THREE.BoxGeometry(.85,.22,.3),f,z,0,-.5,.15);for(let p=0;p<4;p++)i(new THREE.SphereGeometry(.09,6,4),E([16743080,16767053,16777215,12167423][(p+r)%4]),R,-.3+p*.2,.15,0)}y.cols.push({t:"cyl",x:n,z:s,r:2.45,y0:a-1,y1:a+2.9,kind:"wood",noClimb:!0},{t:"cyl",x:n,z:s,r:1.6,y0:a+2.8,y1:a+4.1,kind:"wood",noClimb:!0},{t:"cyl",x:n,z:s,r:.7,y0:a+4,y1:a+5,kind:"wood",noClimb:!0})}function he(e,o,r){const[n,s]=j(e,o),a=I(n,s),t=fe(n,s,g.x,g.z),l=new THREE.Group;l.position.set(n,a,s),l.rotation.y=t,C.add(l);const f=K(10514767,[1.5,1]),u=K(8015674,[1.5,.3]);i(new THREE.BoxGeometry(2.6,.95,.9),f,l,0,.48,.35),i(new THREE.BoxGeometry(2.8,.1,1.05),u,l,0,.98,.35);for(const[$,W]of[[-1.3,.8],[1.3,.8],[-1.3,-.9],[1.3,-.9]])i(new THREE.CylinderGeometry(.06,.07,2.5,6),u,l,$,1.25,W);const d=i(new THREE.BoxGeometry(3,.06,2.2),new THREE.MeshToonMaterial({map:ge(r.c1,r.c2)}),l,0,2.55,0);d.rotation.x=-.22;const h=i(new THREE.BoxGeometry(3,.3,.04),new THREE.MeshToonMaterial({map:ge(r.c1,r.c2)}),l,0,2.2,1.13);h.rotation.x=0;const G=i(new THREE.PlaneGeometry(1.6,.6),new THREE.MeshBasicMaterial({map:Re(r.sign,r.icon,r.bg),side:THREE.DoubleSide}),l,0,2.85,1.16);G.castShadow=!1,r.goods(l);const b=Math.sin(t),x=Math.cos(t),T=Math.cos(t),P=-Math.sin(t);for(const $ of[-.7,.7])y.cols.push({t:"cyl",x:n+b*.35+T*$,z:s+x*.35+P*$,r:.62,y0:a-1,y1:a+1,kind:"wood",noClimb:!0});return{x:n-b*.55,z:s-x*.55,yaw:t,front:{x:n+b*1.6,z:s+x*1.6}}}function Pe(e,o){const[r,n]=j(e,o),s=I(r,n)-.3,a=new THREE.Group;a.position.set(r,s,n),a.rotation.y=fe(r,n,g.x,g.z),C.add(a),i(new THREE.CylinderGeometry(1.25,1.75,6,20),de(15260868),a,0,3,0),i(new THREE.CylinderGeometry(1.85,1.95,.5,20),de(11905430),a,0,.1,0),i(new THREE.TorusGeometry(1.3,.1,6,22),K(9067068,[.25,1]),a,0,5.95,0).rotation.x=Math.PI/2,i(new THREE.ConeGeometry(1.7,1.8,20,1,!0),U("roof0",()=>N(y.toon(_[0]),"shingle",{mode:"uv",rep:[14,2.4],str:1.3,ao:.45})),a,0,6.9,0),i(new THREE.SphereGeometry(.12,8,6),E(7226928),a,0,7.85,0),i(new THREE.BoxGeometry(.8,1.4,.2),K(8015674,[.6,1.2]),a,0,.7,1.68);const t=new THREE.Group;t.position.set(0,5.4,1.45),a.add(t),t.userData.keep=!0,i(new THREE.CylinderGeometry(.2,.2,.4,10),E(8015674),t).rotation.x=Math.PI/2;for(let l=0;l<4;l++){const f=new THREE.Group;f.rotation.z=l*Math.PI/2,t.add(f),i(new THREE.BoxGeometry(.12,3.2,.08),E(9067068),f,0,1.7,0),i(new THREE.BoxGeometry(.75,2.6,.04),E(16774884),f,.42,1.9,.03);for(let u=0;u<4;u++)i(new THREE.BoxGeometry(.8,.05,.07),E(9067068),f,.42,.8+u*.72,.05)}y.cols.push({t:"cyl",x:r,z:n,r:1.75,y0:s-1,y1:s+6,kind:"stone",noClimb:!0}),c.mill=t}function Le(){const e=I(g.x,g.z),o=new THREE.Group;o.position.set(g.x,e,g.z),C.add(o);const r=Ce(12169673),n=new THREE.MeshBasicMaterial({color:9430783});i(new THREE.CylinderGeometry(1.25,1.45,.45,8),r,o,0,.22,0),i(new THREE.CylinderGeometry(.85,1,.35,8),r,o,0,.6,0);for(let t=0;t<6;t++){const l=t/6*Math.PI*2,f=i(new THREE.BoxGeometry(.28,.75,.2),r,o,Math.cos(l)*2.6,.35,Math.sin(l)*2.6);f.rotation.y=-l,i(new THREE.BoxGeometry(.1,.3,.02),n,f,0,.1,.11)}const s=new THREE.Group;s.position.y=2.1,o.add(s),s.userData.keep=!0,i(new THREE.OctahedronGeometry(.55,0),new THREE.MeshToonMaterial({color:9430783,emissive:2788016}),s,0,0,0,1.06).scale.set(.8,1.5,.8);const a=new THREE.Mesh(new THREE.SphereGeometry(.95,14,10),new THREE.MeshBasicMaterial({color:9430783,transparent:!0,opacity:.16,depthWrite:!1}));s.add(a),c.crystal=s,c.halo=a,y.cols.push({t:"cyl",x:g.x,z:g.z,r:1.4,y0:e-1,y1:e+.78,kind:"stone",noClimb:!0})}function Oe(e,o){const r=I(e,o),n=new THREE.Group;n.position.set(e,r,o),C.add(n),i(new THREE.CylinderGeometry(.06,.08,2.4,6),E(4864586),n,0,1.2,0),i(new THREE.BoxGeometry(.34,.42,.34),E(4864586),n,0,2.5,0),i(new THREE.SphereGeometry(.15,8,6),new THREE.MeshBasicMaterial({color:16767370}),n,0,2.5,0).castShadow=!1,y.cols.push({t:"cyl",x:e,z:o,r:.12,y0:r-1,y1:r+2.6,kind:"wood",noClimb:!0,noStand:!0})}function De(e,o,r){const n=I(e,o),s=i(new THREE.IcosahedronGeometry(.7*r,1),U("bush",()=>N(y.toon(5941845),"bumpy",{scale:2.2,str:1,ao:.3})),C,e,n+.35*r,o);s.scale.y=.75,i(new THREE.IcosahedronGeometry(.45*r,1),E(8177495),C,e+.3*r,n+.6*r,o-.2*r)}function ue(e){const o=new THREE.Group,r=new THREE.Group;o.add(r),ce.add(o);const n=E(e.skin||16767416),s=E(e.cloth),a=E(2892608),t=[-1,1].map(b=>{const x=new THREE.Group;return x.position.set(.1*b,.38,0),r.add(x),i(new THREE.CapsuleGeometry(.075,.2,4,8),E(e.pants||5917290),x,0,-.17,0,1.08),i(new THREE.SphereGeometry(.1,8,6),E(8015674),x,0,-.33,.04,1.08).scale.set(1,.65,1.3),x});i(new THREE.CapsuleGeometry(.22,.28,4,12),s,r,0,.66,0,1.06).scale.set(1,1,.85),e.apron&&i(new THREE.BoxGeometry(.32,.38,.04),E(e.apron),r,0,.6,.19);const f=[-1,1].map(b=>{const x=new THREE.Group;return x.position.set(.27*b,.86,0),r.add(x),i(new THREE.CapsuleGeometry(.06,.2,4,8),s,x,0,-.16,0,1.08),i(new THREE.SphereGeometry(.07,8,6),n,x,0,-.32,0),x.rotation.z=.15*b,x}),u=new THREE.Group;u.position.y=1.18,r.add(u);const d=PLAYER.rig&&PLAYER.rig.npcHead;if(d)u.add(d({skin:e.skin||16767416,hair:e.hair,fem:e.fem,style:e.style})),u.position.y=1.2;else{i(new THREE.SphereGeometry(.3,16,12),n,u,0,0,0,1.05);const b=i(new THREE.SphereGeometry(.32,14,10,0,Math.PI*2,0,Math.PI*.55),E(e.hair),u,0,.03,-.02);b.rotation.x=-.25;for(const x of[-1,1])i(new THREE.SphereGeometry(.04,8,6),a,u,.1*x,.02,.27).scale.set(.8,1.2,.5)}if(e.beard&&i(new THREE.SphereGeometry(.2,10,8),E(e.hair),u,0,-.2,.17).scale.set(1,.8,.6),e.hat==="pot"&&(i(new THREE.CylinderGeometry(.24,.3,.2,12),E(e.hatC),u,0,.3,0,1.06),i(new THREE.SphereGeometry(.08,8,6),E(16777215),u,0,.44,0)),e.hat==="band"&&(i(new THREE.TorusGeometry(.3,.04,6,16),E(e.hatC),u,0,.12,0).rotation.x=Math.PI/2-.25),e.hat==="wide"&&(i(new THREE.CylinderGeometry(.5,.5,.04,16),E(e.hatC),u,0,.24,0,1.06),i(new THREE.CylinderGeometry(.22,.27,.22,12),E(e.hatC),u,0,.35,0,1.06)),e.hat==="hood"){const b=i(new THREE.SphereGeometry(.36,14,10,0,Math.PI*2,0,Math.PI*.6),E(e.hatC),u,0,.02,-.04,1.05);b.rotation.x=-.4}e.staff&&(i(new THREE.CylinderGeometry(.03,.035,1.5,6),E(9067068),f[0],0,-.25,.1).rotation.x=-.1);const h=e.scale||1;return o.scale.setScalar(h),Object.assign({g:o,body:r,head:u,legs:t,arms:f,ph:Math.random()*6,yaw:0,hy:0,walk:0},e)}function ye(e,o,r,n){return e.x=o,e.z=r,e.y=I(o,r),e.yaw=n,e.g.position.set(o,e.y,r),e.g.rotation.y=n,c.npcs.push(e),y.cols.push({t:"cyl",x:o,z:r,r:.32*(e.scale||1),y0:e.y-.5,y1:e.y+1.4*(e.scale||1),kind:"wood",noClimb:!0,noStand:!0}),e}const We={tilly:["Fresh potions, brewed this morning!","Red mends you, blue clears your head.","Sitting down helps too, you know. X, or the Sit button."],bram:["Steel, wood and shell. What do you need?","Bring me moss for Common pieces, Mossy Stone for Fine, Crag Shell for Rare.","Past +4 the metal fights back. It slips a level, but I never break a piece."],pip:["Got moss? Fangs? Feathers? I buy it all.","Old gear is worth a quarter of its price. More if it is refined.","Cards? Keep those, friend. Priceless."],wren:["I walked the Trial of the Sky once. The shrine by the Old Tower still hums.","Reach base level 10 and job level 10, then step on the shrine.","Bladeguard, Sparkweaver, Windrunner. Every path is a good one."],waystone:["The Waystone glows warmly. Your HP and SP are restored.","If you faint, you will wake here.","From anywhere, the Bag can warp you home for "+Q+" Glints."],folk1:["The bridge sways, but it has never dropped anyone. Yet.","Have you seen the big thorny thing to the west? Keep away from it!"],folk2:["Grandpa says the islands used to be one big sky.","I want to be a Windrunner when I grow up!"],folk3:["Lovely weather for gliding.","The windmill grinds flour for the whole town."]},Ke=e=>{const o=We[e],r=c.lineK[e]=((c.lineK[e]??-1)+1)%o.length;return o[r]};c.lineK={};function Ne(){C=new THREE.Group,C.name="town-static",ce.add(C),Be(),Le();const e=[];e.push(["tilly",he(-2.2,6.8,{sign:"Potions",icon:"⚗",bg:"#d9604a",c1:"#ff8a7a",c2:"#fff6e4",goods:d=>{for(let h=0;h<5;h++){const G=[16734799,4032214][h%2],b=i(new THREE.SphereGeometry(.12,10,8),E(G),d,-.9+h*.45,1.13,.4,1.08);i(new THREE.CylinderGeometry(.04,.05,.1,6),E(16183264),b,0,.14,0)}}})]),e.push(["bram",he(Math.PI,7,{sign:"Smithy",icon:"⚒",bg:"#6a6f80",c1:"#8a90a5",c2:"#f2c14e",goods:d=>{const h=i(new THREE.BoxGeometry(.6,.25,.3),E(5922672),d,-.6,1.17,.4,1.06);i(new THREE.ConeGeometry(.15,.3,6),E(5922672),h,.42,.04,0).rotation.z=-Math.PI/2;const G=i(new THREE.BoxGeometry(.08,.9,.03),E(14674162),d,.6,1.5,.4,1.1);G.rotation.z=.25,i(new THREE.BoxGeometry(.3,.05,.06),E(15909198),G,0,-.32,0)}})]),e.push(["pip",he(2.2,6.8,{sign:"Trader",icon:"✦",bg:"#c98d4f",c1:"#6cc15a",c2:"#fff6e4",goods:d=>{for(let h=0;h<3;h++)i(new THREE.BoxGeometry(.42,.36,.42),E(11565658),d,-.8+h*.8,1.2,.35,1.06).rotation.y=h;i(new THREE.SphereGeometry(.26,10,8),E(15127459),d,.4,1.25,.6,1.06).scale.y=.8}})]);const o={tilly:{name:"Tilly",role:"Potions",cloth:14245962,hair:16751194,fem:!0,style:"bun",apron:16774884,hat:"band",hatC:8376415},bram:{name:"Bram",role:"Smithy",cloth:5922672,hair:5913128,style:"short",apron:8015674,beard:!0,scale:1.12},pip:{name:"Pip",role:"Trader",cloth:5221994,hair:2892608,style:"tufted",hat:"wide",hatC:13208911,scale:.95}};for(const[d,h]of e)ye(ue(Object.assign({id:d,shop:d},o[d])),h.x,h.z,h.yaw);c.npcs.push({id:"waystone",name:"Waystone",role:"Rest · respawn",x:g.x,z:g.z,y:I(g.x,g.z),noBody:!0,reach:2.9});const r=B.A,n=r.x+B.ux*3-B.uz*2.6,s=r.z+B.uz*3+B.ux*2.6;ye(ue({id:"wren",name:"Old Wren",role:"Former knight",cloth:9406883,hair:15328495,style:"short",beard:!0,hat:"hood",hatC:6975360,staff:!0}),n,s,B.yaw+Math.PI);const a=Math.atan2(B.uz,B.ux);[1.15,1.95,2.75,3.55,4.35,5.15].forEach((d,h)=>Ae(a+d,12.6+h%2*.8,h)),Pe(a+Math.PI+.05,14.4);for(let d=0;d<6;d++){const h=a+.5+d*1.05,[G,b]=j(h,9.6);Oe(G,b)}for(let d=0;d<10;d++){const h=a+.85+d*.48,[G,b]=j(h,16+d%3*.7);De(G,b,.8+d%3*.25)}[{id:"folk1",name:"Hazel",role:"Townsfolk",cloth:7321840,hair:7031354,fem:!0,style:"bob",hat:"pot",hatC:16767053,scale:.98},{id:"folk2",name:"Kip",role:"Townsfolk",cloth:16756782,hair:2892608,style:"tufted",scale:.72},{id:"folk3",name:"Maple",role:"Townsfolk",cloth:10121161,hair:14267002,fem:!0,style:"long",hat:"band",hatC:16743080}].forEach((d,h)=>{const G=ye(ue(d),...j(a+1+h*2,4.4),0);G.walker={a:a+1+h*2,r:4.3+h*.25,dir:h%2?-1:1,speed:.6+h*.12,wait:0},c.npcs.pop(),y.cols.pop(),c.folk.push(G),c.npcs.push(G)});const[l,f]=j(a,3.2);y.WAKE={x:l,z:f,yaw:Math.atan2(B.ux,B.uz)};const u=document.getElementById("npctags");for(const d of c.npcs){const h=document.createElement("div");h.innerHTML=`${d.name}<small>${d.role||""}</small>`,u.appendChild(h),d.tag=h}window.DETAIL&&DETAIL.cfg.on&&(c.merged=DETAIL.merge(C))}function Ue(e){if(c.safe=Math.hypot(H.pos.x-g.x,H.pos.z-g.z)<X.r+1&&H.pos.y>-5,c.near=null,document.body.classList.contains("insafe")!==c.safe&&document.body.classList.toggle("insafe",c.safe),H.dead||H.state!=="ground"&&H.state!=="act"){HUD.H.talk="";return}let o=null,r=1e9;for(const s of c.npcs){const a=Math.hypot(H.pos.x-s.x,H.pos.z-s.z);a<(s.reach||2.3)&&Math.abs(H.pos.y-s.y)<2&&a<r&&(r=a,o=s)}o&&!o.travel&&!c.safe&&Y.mobs.some(s=>s.alive&&Math.hypot(s.x-H.pos.x,s.z-H.pos.z)<7)&&(o=null),c.near=o,HUD.H.talk=o?`Talk to ${o.name}`:"";const n=document.getElementById("tatk");if(n){const s=o?"Talk":"Attack";n.dataset.lbl!==s&&(n.dataset.lbl=s,n.textContent=s)}o&&(e.attack||e.talk)&&H.state==="ground"&&(e.attack=e.talk=!1,L.buf=null,je(o))}function je(e){if(AUDIO.play("talk"),e.travel&&window.MAP){MAP.open(e.travel);return}e.id==="waystone"&&(L.hp=L.maxHp,L.sp=L.maxSp,Y.emit("potion",{id:"red",n:0,hp:!0,x:H.pos.x,y:H.pos.y+1.2,z:H.pos.z})),e.g&&(e.hop=.3),!(window.QUESTS&&QUESTS.talk(e,()=>ne(e)))&&ne(e)}const oe=()=>document.getElementById("shop"),A=e=>String(e).replace(/[&<>"]/g,o=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[o]),V=e=>{const o=w.iconTex(e);return o.image._url||(o.image._url=o.image.toDataURL())},Me={tilly:["buy"],bram:["buy","refine"],pip:["sell"]},qe={buy:"Buy",refine:"Refine",sell:"Sell"};function ne(e){c.open=e,c.tab=(Me[e.shop]||[""])[0],c.sel=null,c.msg=window.QUESTS&&QUESTS.chat(e.id)||Ke(e.id),oe().hidden=!1,Ee(),c.hooks.open()}function He(){if(c.pickP)return Ge();c.open&&(c.open=null,oe().hidden=!0,c.hooks.close())}function Fe(e,o,r){let n=document.getElementById("tpick");n||(n=document.createElement("div"),n.id="tpick",n.className="screen",n.hidden=!0,n.innerHTML='<div class="panel"></div>',document.body.appendChild(n)),c.pickP=e;const s=e.role?`<small>${e.role}</small>`:"";n.firstChild.innerHTML=`<h2>${e.name}${s}</h2><p class="tag">What do you want?</p>
-      <button class="primary" data-k="q">Quest<small>${o}</small></button><button data-k="s">Shop</button><button class="ghostbtn" data-k="x" data-do="close">Leave</button>`,n.firstChild.onclick=a=>{const t=a.target.closest("button");if(!t)return;const l=t.dataset.k;Ge(),AUDIO.play("click"),l==="q"?r():l==="s"&&ne(e)},n.hidden=!1,c.hooks.open()}function Ge(){const e=document.getElementById("tpick");e&&(e.hidden=!0),c.pickP&&(c.pickP=null,c.hooks.close())}function ke(e){w.L.gear.splice(e,1);for(const o in w.L.eq){const r=w.L.eq[o];r===e?w.L.eq[o]=null:r!=null&&r>e&&(w.L.eq[o]=r-1)}}function Ee(){const e=c.open;if(!e)return;const o=w.L,r=Me[e.shop]||[];let n=`<div class="bhead"><b>${A(e.name)} <small class="srole">${A(e.role||"")}</small></b><span class="sgl"><i class="ic glint"></i> ${o.glints}</span><button class="bx" data-do="close" aria-label="Close">✕</button></div>
-      <p class="ssay">“${A(c.msg)}”</p>`;if(r.length>1&&(n+=`<div class="btabs">${r.map(s=>`<button data-tab="${s}" class="${c.tab===s?"on":""}">${qe[s]}</button>`).join("")}</div>`),n+='<div class="bbody">',e.shop==="tilly")n+=`<div class="blist">${pe.map(([s,a])=>{const t=w.ITEMS[s];return`<div class="srow"><img src="${V(s)}" alt=""><span><b>${A(t.name)}</b><small>${A(t.desc)} You have ${w.count(s)}.</small></span><button class="bact ${o.glints<a?"no":""}" data-buy="${s}" data-n="1">${a} <i class="ic glint"></i></button><button class="bact ${o.glints<a*5?"no":""}" data-buy="${s}" data-n="5">×5 · ${a*5}</button></div>`}).join("")}</div>`;else if(e.shop==="bram"&&c.tab==="buy"){const s=ze.slice().sort((a,t)=>GEAR.info(a).tier-GEAR.info(t).tier||GEAR.SLOTS.indexOf(GEAR.info(a).slot)-GEAR.SLOTS.indexOf(GEAR.info(t).slot));n+=`<p class="bnote">Common and Fine pieces. Rare ones only come from monsters.</p><div class="blist">${s.map(a=>{const t=GEAR.info(a),l=te(a),f=w.ITEMS[a],u=GEAR.canUse(f);return`<div class="srow t${t.tier} ${u?GEAR.mine(a)?"mine":"":"no"}"><img src="${V(a)}" alt=""><span><b>${A(t.name)}${GEAR.mine(a)?' <i class="son">Your job</i>':""}</b><small>${GEAR.TIERS[t.tier].name} ${GEAR.KINDNAME[t.slot==="acc1"||t.slot==="acc2"?"acc":t.slot]||""} · ${A(GEAR.statText(a,0))}${u?"":` · <em>${GEAR.jobOnly(a)}</em>`}</small></span><button class="bact ${o.glints<l?"no":""}" data-buy="${a}" data-n="1">${l} <i class="ic glint"></i></button></div>`}).join("")}</div>`}else if(e.shop==="bram")n+=`<p class="bnote">+1 to +4 always work. Past +4 a piece can slip back a level, but it never breaks.</p><div class="blist">${o.gear.map((s,a)=>{const t=GEAR.info(s.id);if(!t)return"";const l=GEAR.refineInfo(s.id,s.r||0),f=w.eqKey(a);if(!l)return`<div class="srow t${t.tier}"><img src="${V(s.id)}" alt=""><span><b>${A(t.name)} +${s.r}</b><small>Fully refined.</small></span></div>`;const u=le(s.id,l.to),d=w.count(u.id),h=o.glints>=l.cost&&d>=u.n;return`<div class="srow t${t.tier}"><img src="${V(s.id)}" alt=""><span><b>${A(t.name)}${s.r?" +"+s.r:""}${f?' <i class="son">On</i>':""}</b><small>To +${l.to}: ${l.cost} <i class="ic glint"></i> + ${u.n} ${A(w.ITEMS[u.id].name)} (you have ${d})${l.chance<1?` · ${Math.round(l.chance*100)} %`:""}</small></span><button class="bact ${h?"":"no"}" data-refine="${a}">Refine</button></div>`}).join("")}</div>`;else if(e.shop==="pip"){const s=Object.keys(o.inv).filter(t=>w.ITEMS[t]&&w.ITEMS[t].kind==="mat"),a=o.gear.map((t,l)=>[t,l]).filter(([,t])=>!w.eqKey(t));n+=s.length||a.length?"":'<p class="bnone">Nothing to sell yet. Materials and spare gear show up here.</p>',s.length&&(n+=`<p class="bnote">Materials</p><div class="blist">${s.map(t=>{const l=w.ITEMS[t],f=o.inv[t];return`<div class="srow"><img src="${V(t)}" alt=""><span><b>${A(l.name)} ×${f}</b><small>${l.value} <i class="ic glint"></i> each</small></span><button class="bact" data-sell="${t}" data-n="1">Sell 1</button>${f>1?`<button class="bact" data-sell="${t}" data-n="${f}">All · ${l.value*f}</button>`:""}</div>`}).join("")}</div>`),a.length&&(n+=`<p class="bnote">Spare gear (what you wear is not listed)</p><div class="blist">${a.map(([t,l])=>{const f=GEAR.info(t.id);return f?`<div class="srow t${f.tier}"><img src="${V(t.id)}" alt=""><span><b>${A(f.name)}${t.r?" +"+t.r:""}</b><small>${GEAR.TIERS[f.tier].name}${t.cards&&t.cards.length?" · the card inside is lost":""}</small></span><button class="bact" data-sellg="${l}">${ie(t)} <i class="ic glint"></i></button></div>`:""}).join("")}</div>`)}else n+=`<p class="bnote">${e.id==="waystone"?"Hearthrock’s Waystone. You will wake here if you faint.":""}</p><button class="bact" data-do="close">Bye</button>`;oe().querySelector(".panel").innerHTML=n+"</div>"}function $e(e){const o=e.dataset,r=w.L;let n="click",s=!1;if(o.do==="close"){He();return}if(o.tab&&(c.tab=o.tab),o.buy){const a=+o.n||1,t=(pe.find(l=>l[0]===o.buy)||[0,te(o.buy)])[1]*a;r.glints<t?(n="deny",c.msg="You need "+(t-r.glints)+" more Glints."):(r.glints-=t,w.add(o.buy,a),n="buy",s=!0,c.msg=a>1?`${a} of them. Thank you!`:"Thank you! Come back soon.",BLOG.add("glints",`Bought ${a>1?a+" ":""}${w.ITEMS[o.buy].name} for ${t} Glints`))}if(o.sell){const a=w.ITEMS[o.sell],t=Math.min(+o.n||1,w.count(o.sell));for(let l=0;l<t;l++)w.take(o.sell);r.glints+=a.value*t,n="buy",s=!0,c.msg="Pleasure doing business!",BLOG.add("glints",`Sold ${t} ${a.name} for ${a.value*t} Glints`)}if(o.sellg!==void 0){const a=+o.sellg,t=r.gear[a];if(t&&!w.eqKey(a)){const l=ie(t);ke(a),r.glints+=l,n="buy",s=!0,c.msg="I will find it a good home.",BLOG.add("glints",`Sold ${w.ITEMS[t.id].name} for ${l} Glints`)}}if(o.refine!==void 0){const a=+o.refine,t=r.gear[a],l=t&&GEAR.refineInfo(t.id,t.r||0);if(l){const f=le(t.id,l.to),u=w.ITEMS[t.id].name;if(w.count(f.id)<f.n)n="deny",c.msg=`I need ${f.n} ${w.ITEMS[f.id].name} for that.`;else{const d=w.refine(a);if(!d||d.err)n="deny",c.msg=d?d.err+".":"Hm.";else{for(let h=0;h<f.n;h++)w.take(f.id);s=!0,n=d.ok?"rare":"deny",c.msg=d.ok?`There! ${u} +${d.r}.`:`It slipped... back to +${d.r}. Not broken, though.`,BLOG.add(d.ok?"rare":"hurt",d.ok?`${u} is now +${d.r}!`:`Refine failed: ${u} dropped to +${d.r}`)}}}}s&&(Y.derive(!1),c.hooks.save()),AUDIO.play(n),Ee()}function Ye(){if(H.dead)return"Not while fainted";if(JOBS.TR&&JOBS.TR.st!=="off")return"Not during the trial";if(L.calm<3||Y.mobs.some(e=>e.alive&&e.aggro))return"Not in the middle of a fight";if(c.safe)return"You are already in Hearthrock";if(w.L.glints<Q)return`Warping home costs ${Q} Glints`;w.L.glints-=Q,L.sit=!1,H.sit=!1,L.lock=null,L.auto=!1,re.place(y.WAKE.x,y.WAKE.z,y.WAKE.yaw),H.respawn=-.5,H.fade=1,CAMERA.set(y.WAKE.yaw,.25);for(const e of Y.mobs)e.alive&&(e.st="return",e.aggro=!1);return AUDIO.play("warp"),BLOG.add("rare",`Warped home to Hearthrock (${Q} Glints)`),c.hooks.save(),null}const ae=new Z;let q=1;function Qe(e,o,r){const n=re.rig,s=c.safe&&!H.dead?0:1;if(n&&n.wrist&&q!==s){q=s?Math.min(1,q+e*4):Math.max(0,q-e*4);const t=Math.max(.001,q*q*(3-2*q));n.wrist.scale.setScalar(t);for(const l of n.armL.children)l.userData.weapon&&l.scale.setScalar(t)}if(!c.built)return;c.mill&&(c.mill.rotation.z+=e*.7),c.crystal&&(c.crystal.rotation.y+=e*.9,c.crystal.position.y=2.1+Math.sin(o*1.6)*.12,c.halo.material.opacity=.13+.06*Math.sin(o*2.3),c.crystal.visible=c.crystal.getWorldPosition(c.cwp||(c.cwp=new THREE.Vector3)).distanceTo(CAMERA.pos)>1.4);const a=!!c.open;for(const t of c.npcs){if(t.noBody)continue;if(t.walker&&!a&&c.open!==t){const T=t.walker,P=Math.hypot(H.pos.x-t.x,H.pos.z-t.z)<2.6;if(P||T.wait>0)T.wait=P?1.5:T.wait-e,t.walk+=(0-t.walk)*Math.min(1,e*6);else{T.a+=T.dir*T.speed*e/T.r;const[$,W]=j(T.a,T.r);t.yaw=Math.atan2($-t.x,W-t.z),t.x=$,t.z=W,t.y=I($,W),t.walk+=(1-t.walk)*Math.min(1,e*4),Math.random()<e*.05&&(T.wait=2+Math.random()*2)}t.g.position.set(t.x,t.y,t.z)}t.ph+=e*(t.walk>.3?9:2.2);const l=Math.sin(t.ph)*.6*(t.walk||0);t.legs[0].rotation.x=l,t.legs[1].rotation.x=-l,t.arms[0].rotation.x=-l*.8,t.arms[1].rotation.x=l*.8,t.body.position.y=(t.walk>.3?Math.abs(Math.cos(t.ph))*.05:Math.sin(t.ph)*.015)+(t.hop>0?Math.sin((.3-t.hop)/.3*Math.PI)*.15:0),t.hop>0&&(t.hop-=e);const f=H.pos.x-t.x,u=H.pos.z-t.z,d=Math.hypot(f,u),h=Math.atan2(f,u),G=d<5&&!t.walker||d<2.6;let b=t.g.rotation.y;const x=((G?h:t.yaw)-b+Math.PI*3)%(Math.PI*2)-Math.PI;b+=x*Math.min(1,e*(G?3:6)),t.g.rotation.y=b,t.arms&&c.open===t?t.arms[1].rotation.z=-.4-Math.abs(Math.sin(o*6))*.6:t.arms[1].rotation.z=-.15}for(const t of c.npcs){const l=Math.hypot(r.position.x-t.x,r.position.z-t.z),f=l<16&&!a;f&&ae.set(t.x,t.y+(t.noBody?3.4:1.75*(t.scale||1)),t.z).project(r);const u=f&&ae.z<1;t.tag.style.display=u?"":"none",u&&(t.tag.style.transform=`translate(${((ae.x*.5+.5)*innerWidth).toFixed(1)}px, ${((-ae.y*.5+.5)*innerHeight).toFixed(1)}px)`,t.tag.classList.toggle("near",t===c.near))}}function Ve(e,o,r){ce=e,we=o,c.hooks=r;let n=!!L.off;if(Object.defineProperty(L,"off",{get:()=>n||c.safe,set:s=>{n=s},enumerable:!0,configurable:!0}),oe().addEventListener("click",s=>{const a=s.target.closest("button");a&&c.open&&$e(a)}),AUDIO.add){const{tone:s,nz:a,chime:t}=AUDIO.fx;AUDIO.add("buy",()=>{t([1319,1760],{gap:.06,dur:.3,gain:.05}),a({type:"highpass",f:5e3,q:.5,gain:.04,dur:.12})}),AUDIO.add("talk",()=>{s({type:"triangle",f:660,f2:880,dur:.06,gain:.04,bus:"ui"}),s({type:"triangle",t:.07,f:990,dur:.05,gain:.03,bus:"ui"})}),AUDIO.add("dropRare",()=>{t([1047,1319,1568],{gap:.05,dur:.5,gain:.045})}),AUDIO.add("warp",()=>{a({f:300,f2:3e3,q:2,gain:.12,a:.1,dur:.7}),t([523,784,1047,1568],{gap:.08,dur:.8,gain:.06})})}Ne(),c.built=!0}return{T:c,C:g,WARP_COST:Q,init:Ve,pre:Ue,animate:Qe,warpHome:Ye,openShop:ne,closeShop:He,pick:Fe,isOpen:()=>!!c.open||!!c.pickP,price:te,sellGear:ie,refineMat:le,removeGear:ke,act:$e,draw:Ee,get bridge(){return B},safe:()=>c.safe}})();
+// Skyfold town: Hearthrock, a small floating island joined to the main island by a rope bridge.
+// Builds the bridge, plaza, cottages, stalls, windmill, Waystone and townsfolk; runs talking, the shops (Tilly's potions,
+// Bram's smithy with buying and refining, Pip the trader who buys), the safe zone, waking in town and warping home.
+window.TOWN = (() => {
+  const W = WORLD, CB = COMBAT, S = CB.S, PL = PLAYER, P = PL.P, LT = LOOT, I0 = W.TOWN;
+  const C = { x: I0.cx, z: I0.cz };
+  const V3 = THREE.Vector3, col = c => new THREE.Color(c);
+  const WARP_COST = 20;
+  // ---------- prices (Glints) ----------
+  const POTIONS = [['red', 15], ['blue', 30]];
+  const score = st => (st.atk || 0) * 3 + (st.def || 0) * 4 + (st.hp || 0) * 0.6 + (st.luck || 0) * 6 + (st.regen || 0) * 20 + (st.spRegen || 0) * 25 + ((st.spPct || 0) + (st.crit || 0) + Math.max(0, st.aspd || 0)) * 300;
+  const r5 = v => Math.max(5, Math.round(v / 5) * 5);
+  function price(id) {   // Common 80-160, Fine 400-720, Rare ~1500+ (Rare is never sold, only bought back by Pip)
+    const d = GEAR.info(id); if (!d) return 0; const t = d.tier || 0, sc = score(d.st || {});
+    if (t === 0) return r5(Math.min(160, Math.max(80, 70 + sc * 3)));
+    if (t === 1) return r5(Math.min(720, Math.max(400, 380 + sc * 8)));
+    return r5(1500 + sc * 15);
+  }
+  const sellGear = g => r5(price(g.id) * 0.25 * (1 + 0.15 * (g.r || 0)));
+  // refining at Bram's: Glints (gear.js) plus a material by tier
+  const RMAT = ['moss', 'stone', 'cragshell'];
+  const refineMat = (id, to) => { const t = (GEAR.info(id) || {}).tier || 0; return { id: RMAT[t], n: t ? Math.ceil(to / 2) : to }; };
+  const STOCK = Object.values(GEAR.DEF).filter(d => d.tier < 2 && d.id !== 'sword' && !/^wren/.test(d.id)).map(d => d.id);
+
+  // ---------- state ----------
+  const T = { open: null, tab: 'buy', sel: null, near: null, msg: '', safe: false, built: false, hooks: null, npcs: [], folk: [], tags: [] };
+  let scene, stat, lite, bridge = null;   // stat: every building and prop that never moves (merged per material after build)
+
+  // ---------- small helpers for building ----------
+  const OL = new THREE.MeshBasicMaterial({ color: 0x2c2340, side: THREE.BackSide });
+  const TM = {}, toon = c => TM[c] || (TM[c] = W.toon(c));   // one material per colour, so the static merge can batch them
+  // surface detail (shared/detail.js): plaster walls, tiled roofs, plank wood, stone footings
+  const DT = (m, k, o) => window.DETAIL ? DETAIL.apply(m, k, o) : m, DM = {};
+  const dmat = (key, make) => DM[key] || (DM[key] = make());
+  const plankM = (c, rep = [1, 1]) => dmat('pk' + c + rep, () => DT(W.toon(c), 'plank', { mode: 'uv', rep, str: 1.1, ao: 0.35 }));
+  const stoneM = c => dmat('st' + c, () => DT(W.paint ? W.paint(W.toon(c), 0.8, 0.14) : W.toon(c), 'cobble', { scale: 1.3, str: 1.1, ao: 0.5 }));
+  const rockM = c => dmat('rk' + c, () => DT(W.toon(c), 'rock', { scale: 0.7, str: 1.1, ao: 0.4 }));
+  function mesh(geo, mat, parent, x = 0, y = 0, z = 0, ol = 0) {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = !lite; m.receiveShadow = true; parent.add(m);
+    if (ol) { const o = new THREE.Mesh(geo, OL); o.scale.setScalar(ol); m.add(o); }
+    return m;
+  }
+  const gy = (x, z) => { const g = W.groundAt(x, z, 50); return g.y > W.NONE ? g.y : 1.6; };
+  const at = (a, r) => [C.x + Math.cos(a) * r, C.z + Math.sin(a) * r];
+  const facing = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
+  function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+  const stripes = (a, b) => canvasTex(64, 16, (x, w, h) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? b : a; x.fillRect(i * 8, 0, 8, h); } x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(0, h - 3, w, 3); });
+  const sign = (text, icon, bg) => canvasTex(256, 96, (x, w, h) => {
+    x.fillStyle = bg; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 18); x.fill(); x.lineWidth = 6; x.strokeStyle = '#5a3a28'; x.stroke();
+    x.fillStyle = '#fff8ea'; x.font = 'bold 40px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((icon ? icon + ' ' : '') + text, w / 2, h / 2 + 2);
+  });
+
+  // ---------- the rope bridge: walkable discs (colliders) under plank meshes, posts and sagging ropes ----------
+  function buildBridge() {
+    const dx = 0 - C.x, dz = 0 - C.z, L0 = Math.hypot(dx, dz), ux = dx / L0, uz = dz / L0;
+    let A = null, B = null;
+    for (let t = 0; t < L0; t += 0.25) {
+      const x = C.x + ux * t, z = C.z + uz * t, f = W.islandF(x, z);
+      if (!B && f.I === I0 && f.f > 0.8) B = { x, z, t };
+      if (!A && f.I === W.ISLANDS[0] && f.f < 0.82) A = { x, z, t };
+    }
+    const len = A.t - B.t, yB = gy(B.x, B.z) + 0.1, yA = gy(A.x, A.z) + 0.1, n = Math.ceil(len / 0.8);
+    const g = new THREE.Group(); stat.add(g);
+    const wood = plankM(0xa0714f, [1, 0.5]), wood2 = plankM(0x8a5a3c, [1, 0.5]), rope = toon(0xe6d3a3);
+    const pts = [], yaw = Math.atan2(ux, uz);
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, x = B.x + ux * len * u, z = B.z + uz * len * u, y = yB + (yA - yB) * u - Math.sin(u * Math.PI) * 0.45;
+      pts.push({ x, y, z });
+      W.cols.push({ t: 'cyl', x, z, r: 1.2, y0: y - 0.35, y1: y, kind: 'wood', noClimb: true, bridge: true });
+      const p = mesh(new THREE.BoxGeometry(2.3, 0.12, 0.62), i % 3 ? wood : wood2, g, x, y - 0.06, z); p.rotation.set(0, yaw, (Math.random() - 0.5) * 0.04);
+    }
+    // ramps at both ends: a few planks stepping down to the ground, each lip small enough to walk over (no jump, no hop)
+    for (const [E, ox, oz, yE] of [[pts[0], -ux, -uz, pts[0].y], [pts[n], ux, uz, pts[n].y]]) {
+      for (let k = 1; k <= 3; k++) {
+        const x = E.x + ox * 0.55 * k, z = E.z + oz * 0.55 * k, gh = gy(x, z);
+        const top = Math.max(gh + 0.02, yE + (gh + 0.02 - yE) * k / 3); if (top <= gh + 0.03) break;
+        W.cols.push({ t: 'cyl', x, z, r: 0.9, y0: gh - 0.5, y1: top, kind: 'wood', noClimb: true, bridge: true });
+        const p = mesh(new THREE.BoxGeometry(2.1, 0.1, 0.5), k % 2 ? wood2 : wood, g, x, top - 0.05, z); p.rotation.set(0, yaw, 0);
+      }
+    }
+    // posts every few planks on both sides, ropes through their tops (hand rail) and along the deck edge
+    const side = [-uz, ux], rails = [[], []], lows = [[], []];
+    for (let i = 0; i <= n; i += 4) {
+      const q = pts[i];
+      [-1, 1].forEach((s, k) => {
+        const x = q.x + side[0] * 1.15 * s, z = q.z + side[1] * 1.15 * s;
+        mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.25, 6), wood2, g, x, q.y + 0.5, z);
+        rails[k].push(new V3(x, q.y + 1.05, z)); lows[k].push(new V3(x, q.y + 0.1, z));
+      });
+    }
+    // the rails are solid (John: you could walk through the ropes): thin posts every 0.4 m along both sides, deck to rail height
+    for (let i = 0; i < pts.length - 1; i++) for (const f of [0, 0.5]) {
+      const a = pts[i], b = pts[i + 1], x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f, z = a.z + (b.z - a.z) * f;
+      for (const s of [-1, 1]) W.cols.push({ t: 'cyl', x: x + side[0] * 1.15 * s, z: z + side[1] * 1.15 * s, r: 0.1, y0: y - 0.3, y1: y + 1.05, kind: 'wood', noClimb: true, noStand: true, rail: true });
+    }
+    for (const set of [...rails, ...lows]) {
+      const curve = new THREE.CatmullRomCurve3(set.flatMap((p, i) => i ? [new V3((set[i - 1].x + p.x) / 2, (set[i - 1].y + p.y) / 2 - 0.12, (set[i - 1].z + p.z) / 2), p] : [p]));
+      mesh(new THREE.TubeGeometry(curve, set.length * 6, 0.035, 5), rope, g);
+    }
+    // a signpost at the main island end
+    const sx = A.x + ux * 2.2 + side[0] * 2.2, sz = A.z + uz * 2.2 + side[1] * 2.2, sgy = gy(sx, sz);
+    mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 6), wood2, g, sx, sgy + 1.1, sz);
+    const bd = mesh(new THREE.PlaneGeometry(1.5, 0.56), new THREE.MeshBasicMaterial({ map: sign('Hearthrock', '⌂', '#c98d4f'), side: THREE.DoubleSide }), g, sx, sgy + 1.9, sz);
+    bd.rotation.y = yaw + Math.PI / 2;
+    bridge = { A, B, ux, uz, len, yaw, pts };
+  }
+
+  // ---------- buildings ----------
+  const ROOFS = [0xd9604a, 0x4f8fd0, 0x5fae5a, 0xe09a3c, 0x9a6fc9, 0xd0607f];
+  function cottage(a, r, k) {
+    const [x, z] = at(a, r), y = gy(x, z) - 0.2, g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = facing(x, z, C.x, C.z); stat.add(g);
+    const wall = dmat('wall', () => DT(W.paint ? W.paint(W.toon(0xf6e7c8), 0.6, 0.12) : W.toon(0xf6e7c8), 'plaster', { mode: 'uv', rep: [6, 2], str: 1.2, ao: 0.3 }));
+    const beam = plankM(0x8a5a3c, [0.25, 1]), roof = dmat('roof' + k, () => DT(W.toon(ROOFS[k % ROOFS.length]), 'shingle', { mode: 'uv', rep: [14, 2.4], str: 1.3, ao: 0.45 }));
+    const stone = stoneM(0xb5a996), dark = toon(0x6e4630);
+    mesh(new THREE.CylinderGeometry(2.3, 2.42, 2.8, 24), wall, g, 0, 1.4, 0);
+    mesh(new THREE.CylinderGeometry(2.48, 2.6, 0.55, 24), stone, g, 0, 0.12, 0);   // stone footing
+    // half-timbering: posts round the wall (gaps for the door and windows), a sill and a top plate, diagonal braces between some posts
+    const skip = t => Math.abs(t) < 0.42 || Math.abs(Math.abs(t) - 0.75) < 0.3;
+    const posts = [];
+    for (let i = 0; i < 14; i++) { const t = ((i / 14) * Math.PI * 2 + 0.22) % (Math.PI * 2) - Math.PI; if (skip(t)) continue; posts.push(t);
+      const p = mesh(new THREE.BoxGeometry(0.17, 2.3, 0.1), beam, g, Math.sin(t) * 2.36, 1.55, Math.cos(t) * 2.36); p.rotation.y = t; }
+    for (let i = 0; i < posts.length - 1; i++) {
+      const t0 = posts[i], t1 = posts[i + 1]; if (t1 - t0 > 0.6 || i % 2) continue;
+      const tm = (t0 + t1) / 2, L = Math.hypot((t1 - t0) * 2.36, 1.9), br = mesh(new THREE.BoxGeometry(0.12, L, 0.07), beam, g, Math.sin(tm) * 2.35, 1.55, Math.cos(tm) * 2.35);
+      br.rotation.set(0, tm, (i % 4 ? 1 : -1) * Math.atan2((t1 - t0) * 2.36, 1.9));
+    }
+    mesh(new THREE.TorusGeometry(2.34, 0.09, 6, 28), beam, g, 0, 2.72, 0).rotation.x = Math.PI / 2;
+    mesh(new THREE.TorusGeometry(2.4, 0.08, 6, 28), beam, g, 0, 0.45, 0).rotation.x = Math.PI / 2;
+    // tiered roof: three overlapping cones (each tier's edge overhangs the one below), a thick eave and a finial
+    const RB = 2.8;
+    mesh(new THREE.ConeGeometry(3.05, 2.45, 24, 1, true), roof, g, 0, RB + 1.225, 0);
+    mesh(new THREE.ConeGeometry(2.2, 1.8, 22, 1, true), roof, g, 0, RB + 0.8 + 0.9, 0);
+    mesh(new THREE.ConeGeometry(1.25, 1.05, 18), roof, g, 0, RB + 1.7 + 0.525, 0);
+    mesh(new THREE.TorusGeometry(3.0, 0.13, 6, 30), roof, g, 0, RB + 0.02, 0).rotation.x = Math.PI / 2;
+    mesh(new THREE.CylinderGeometry(3.0, 2.25, 0.08, 24, 1, true), dark, g, 0, RB - 0.02, 0);   // shadowed soffit under the eave
+    mesh(new THREE.SphereGeometry(0.12, 8, 6), dark, g, 0, RB + 2.8, 0); mesh(new THREE.ConeGeometry(0.05, 0.45, 6), dark, g, 0, RB + 3.05, 0);
+    // brick chimney with a cap
+    const chim = dmat('chim', () => DT(W.toon(0xc08a6a), 'brick', { mode: 'uv', rep: [1.5, 1.2], str: 1.2, ao: 0.4 }));
+    mesh(new THREE.BoxGeometry(0.55, 1.5, 0.55), chim, g, 1.05, RB + 1.5, -0.85); mesh(new THREE.BoxGeometry(0.7, 0.12, 0.7), stone, g, 1.05, RB + 2.3, -0.85);
+    // plank door in a timber frame, with a stone step
+    const doorM = plankM(0x7a4f3a, [0.6, 1.2]);
+    const door = mesh(new THREE.BoxGeometry(0.95, 1.6, 0.2), doorM, g, 0, 0.85, 2.36); mesh(new THREE.CylinderGeometry(0.475, 0.475, 0.2, 12, 1, false, 0, Math.PI), doorM, door, 0, 0.8, 0).rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    mesh(new THREE.SphereGeometry(0.05, 6, 4), toon(0xf2c14e), door, 0.3, -0.05, 0.12);
+    for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.14, 2.15, 0.16), beam, g, s * 0.56, 1.08, 2.4);
+    mesh(new THREE.BoxGeometry(1.3, 0.16, 0.18), beam, g, 0, 2.18, 2.4);
+    mesh(new THREE.BoxGeometry(1.25, 0.16, 0.5), stone, g, 0, 0.12, 2.65);
+    const glow = new THREE.MeshBasicMaterial({ color: 0xffd98a }), shut = plankM(ROOFS[(k + 2) % ROOFS.length], [0.4, 0.8]);
+    for (const s of [-1, 1]) {
+      const wx = Math.sin(s * 0.75) * 2.33, wz = Math.cos(s * 0.75) * 2.33, w = mesh(new THREE.BoxGeometry(0.6, 0.7, 0.1), glow, g, wx, 1.75, wz); w.rotation.y = s * 0.75; w.castShadow = false;
+      const fr = mesh(new THREE.BoxGeometry(0.75, 0.1, 0.12), beam, w, 0, 0, 0.02); fr.castShadow = false; mesh(new THREE.BoxGeometry(0.1, 0.8, 0.12), beam, w, 0, 0, 0.02).castShadow = false;
+      mesh(new THREE.BoxGeometry(0.8, 0.09, 0.16), beam, w, 0, 0.4, 0.03); mesh(new THREE.BoxGeometry(0.8, 0.09, 0.16), beam, w, 0, -0.4, 0.03);
+      for (const q of [-1, 1]) { const sh = mesh(new THREE.BoxGeometry(0.32, 0.78, 0.05), shut, w, q * 0.52, 0, 0.06); sh.rotation.y = q * 0.35; }   // open shutters
+      const box = mesh(new THREE.BoxGeometry(0.85, 0.22, 0.3), beam, w, 0, -0.5, 0.15);
+      for (let i = 0; i < 4; i++) mesh(new THREE.SphereGeometry(0.09, 6, 4), toon([0xff7aa8, 0xffd84d, 0xffffff, 0xb9a8ff][(i + k) % 4]), box, -0.3 + i * 0.2, 0.15, 0);
+    }
+    W.cols.push({ t: 'cyl', x, z, r: 2.45, y0: y - 1, y1: y + 2.9, kind: 'wood', noClimb: true }, { t: 'cyl', x, z, r: 1.6, y0: y + 2.8, y1: y + 4.1, kind: 'wood', noClimb: true }, { t: 'cyl', x, z, r: 0.7, y0: y + 4, y1: y + 5, kind: 'wood', noClimb: true });
+  }
+  function stall(a, r, o) {
+    const [x, z] = at(a, r), y = gy(x, z), yaw = facing(x, z, C.x, C.z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; stat.add(g);
+    const wood = plankM(0xa0714f, [1.5, 1]), dark = plankM(0x7a4f3a, [1.5, 0.3]);
+    mesh(new THREE.BoxGeometry(2.6, 0.95, 0.9), wood, g, 0, 0.48, 0.35);
+    mesh(new THREE.BoxGeometry(2.8, 0.1, 1.05), dark, g, 0, 0.98, 0.35);
+    for (const [px, pz] of [[-1.3, 0.8], [1.3, 0.8], [-1.3, -0.9], [1.3, -0.9]]) mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.5, 6), dark, g, px, 1.25, pz);
+    const aw = mesh(new THREE.BoxGeometry(3.0, 0.06, 2.2), new THREE.MeshToonMaterial({ map: stripes(o.c1, o.c2) }), g, 0, 2.55, 0); aw.rotation.x = -0.22;
+    const valance = mesh(new THREE.BoxGeometry(3.0, 0.3, 0.04), new THREE.MeshToonMaterial({ map: stripes(o.c1, o.c2) }), g, 0, 2.2, 1.13); valance.rotation.x = 0;
+    const sg = mesh(new THREE.PlaneGeometry(1.6, 0.6), new THREE.MeshBasicMaterial({ map: sign(o.sign, o.icon, o.bg), side: THREE.DoubleSide }), g, 0, 2.85, 1.16); sg.castShadow = false;
+    o.goods(g);
+    const sx = Math.sin(yaw), sz = Math.cos(yaw), cx = Math.cos(yaw), cz = -Math.sin(yaw);
+    for (const s of [-0.7, 0.7]) W.cols.push({ t: 'cyl', x: x + sx * 0.35 + cx * s, z: z + sz * 0.35 + cz * s, r: 0.62, y0: y - 1, y1: y + 1.0, kind: 'wood', noClimb: true });
+    return { x: x - sx * 0.55, z: z - sz * 0.55, yaw, front: { x: x + sx * 1.6, z: z + sz * 1.6 } };
+  }
+  function windmill(a, r) {
+    const [x, z] = at(a, r), y = gy(x, z) - 0.3, g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = facing(x, z, C.x, C.z); stat.add(g);
+    mesh(new THREE.CylinderGeometry(1.25, 1.75, 6, 20), stoneM(0xe8dcc4), g, 0, 3, 0);
+    mesh(new THREE.CylinderGeometry(1.85, 1.95, 0.5, 20), stoneM(0xb5a996), g, 0, 0.1, 0);
+    mesh(new THREE.TorusGeometry(1.3, 0.1, 6, 22), plankM(0x8a5a3c, [0.25, 1]), g, 0, 5.95, 0).rotation.x = Math.PI / 2;
+    mesh(new THREE.ConeGeometry(1.7, 1.8, 20, 1, true), dmat('roof0', () => DT(W.toon(ROOFS[0]), 'shingle', { mode: 'uv', rep: [14, 2.4], str: 1.3, ao: 0.45 })), g, 0, 6.9, 0);
+    mesh(new THREE.SphereGeometry(0.12, 8, 6), toon(0x6e4630), g, 0, 7.85, 0);
+    mesh(new THREE.BoxGeometry(0.8, 1.4, 0.2), plankM(0x7a4f3a, [0.6, 1.2]), g, 0, 0.7, 1.68);
+    const hub = new THREE.Group(); hub.position.set(0, 5.4, 1.45); g.add(hub); hub.userData.keep = true; mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.4, 10), toon(0x7a4f3a), hub).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 4; i++) { const b = new THREE.Group(); b.rotation.z = i * Math.PI / 2; hub.add(b); mesh(new THREE.BoxGeometry(0.12, 3.2, 0.08), toon(0x8a5a3c), b, 0, 1.7, 0); mesh(new THREE.BoxGeometry(0.75, 2.6, 0.04), toon(0xfff6e4), b, 0.42, 1.9, 0.03); for (let j = 0; j < 4; j++) mesh(new THREE.BoxGeometry(0.8, 0.05, 0.07), toon(0x8a5a3c), b, 0.42, 0.8 + j * 0.72, 0.05); }
+    W.cols.push({ t: 'cyl', x, z, r: 1.75, y0: y - 1, y1: y + 6, kind: 'stone', noClimb: true });
+    T.mill = hub;
+  }
+  function waystone() {
+    const y = gy(C.x, C.z), g = new THREE.Group(); g.position.set(C.x, y, C.z); stat.add(g);
+    const stone = rockM(0xb9b1c9), rune = new THREE.MeshBasicMaterial({ color: 0x8fe6ff });
+    mesh(new THREE.CylinderGeometry(1.25, 1.45, 0.45, 8), stone, g, 0, 0.22, 0);
+    mesh(new THREE.CylinderGeometry(0.85, 1.0, 0.35, 8), stone, g, 0, 0.6, 0);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, s = mesh(new THREE.BoxGeometry(0.28, 0.75, 0.2), stone, g, Math.cos(a) * 2.6, 0.35, Math.sin(a) * 2.6); s.rotation.y = -a; mesh(new THREE.BoxGeometry(0.1, 0.3, 0.02), rune, s, 0, 0.1, 0.11); }
+    const cr = new THREE.Group(); cr.position.y = 2.1; g.add(cr); cr.userData.keep = true;
+    mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshToonMaterial({ color: 0x8fe6ff, emissive: 0x2a8ab0 }), cr, 0, 0, 0, 1.06).scale.set(0.8, 1.5, 0.8);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 10), new THREE.MeshBasicMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.16, depthWrite: false })); cr.add(halo);
+    T.crystal = cr; T.halo = halo;
+    W.cols.push({ t: 'cyl', x: C.x, z: C.z, r: 1.4, y0: y - 1, y1: y + 0.78, kind: 'stone', noClimb: true });
+  }
+  function lantern(x, z) {
+    const y = gy(x, z), g = new THREE.Group(); g.position.set(x, y, z); stat.add(g);
+    mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.4, 6), toon(0x4a3a4a), g, 0, 1.2, 0);
+    mesh(new THREE.BoxGeometry(0.34, 0.42, 0.34), toon(0x4a3a4a), g, 0, 2.5, 0);
+    mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd98a }), g, 0, 2.5, 0).castShadow = false;
+    W.cols.push({ t: 'cyl', x, z, r: 0.12, y0: y - 1, y1: y + 2.6, kind: 'wood', noClimb: true, noStand: true });
+  }
+  function bush(x, z, s) { const y = gy(x, z); const b = mesh(new THREE.IcosahedronGeometry(0.7 * s, 1), dmat('bush', () => DT(W.toon(0x5aaa55), 'bumpy', { scale: 2.2, str: 1, ao: 0.3 })), stat, x, y + 0.35 * s, z); b.scale.y = 0.75; mesh(new THREE.IcosahedronGeometry(0.45 * s, 1), toon(0x7cc757), stat, x + 0.3 * s, y + 0.6 * s, z - 0.2 * s); }
+
+  // ---------- people: a small chibi rig per NPC (idle bob, head follows you, walkers swing their legs) ----------
+  function person(o) {
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body); scene.add(g);
+    const skin = toon(o.skin || 0xffd9b8), cloth = toon(o.cloth), dark = toon(0x2c2340);
+    const legs = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(0.1 * s, 0.38, 0); body.add(l); mesh(new THREE.CapsuleGeometry(0.075, 0.2, 4, 8), toon(o.pants || 0x5a4a6a), l, 0, -0.17, 0, 1.08); mesh(new THREE.SphereGeometry(0.1, 8, 6), toon(0x7a4f3a), l, 0, -0.33, 0.04, 1.08).scale.set(1, 0.65, 1.3); return l; });
+    const torso = mesh(new THREE.CapsuleGeometry(0.22, 0.28, 4, 12), cloth, body, 0, 0.66, 0, 1.06); torso.scale.set(1, 1, 0.85);
+    if (o.apron) mesh(new THREE.BoxGeometry(0.32, 0.38, 0.04), toon(o.apron), body, 0, 0.6, 0.19);
+    const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(0.27 * s, 0.86, 0); body.add(a); mesh(new THREE.CapsuleGeometry(0.06, 0.2, 4, 8), cloth, a, 0, -0.16, 0, 1.08); mesh(new THREE.SphereGeometry(0.07, 8, 6), skin, a, 0, -0.32, 0); a.rotation.z = 0.15 * s; return a; });
+    const head = new THREE.Group(); head.position.y = 1.18; body.add(head);
+    // the player's chibi head (skull, anime face, hair pieces) in this NPC's own colours; the old sphere head is the fallback
+    const kitHead = PLAYER.rig && PLAYER.rig.npcHead;
+    if (kitHead) { head.add(kitHead({ skin: o.skin || 0xffd9b8, hair: o.hair, fem: o.fem, style: o.style })); head.position.y = 1.2; }
+    else {
+      mesh(new THREE.SphereGeometry(0.3, 16, 12), skin, head, 0, 0, 0, 1.05);
+      const hair = mesh(new THREE.SphereGeometry(0.32, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), toon(o.hair), head, 0, 0.03, -0.02); hair.rotation.x = -0.25;
+      for (const s of [-1, 1]) { const e = mesh(new THREE.SphereGeometry(0.04, 8, 6), dark, head, 0.1 * s, 0.02, 0.27); e.scale.set(0.8, 1.2, 0.5); }
+    }
+    if (o.beard) mesh(new THREE.SphereGeometry(0.2, 10, 8), toon(o.hair), head, 0, -0.2, 0.17).scale.set(1, 0.8, 0.6);
+    if (o.hat === 'pot') { mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.2, 12), toon(o.hatC), head, 0, 0.3, 0, 1.06); mesh(new THREE.SphereGeometry(0.08, 8, 6), toon(0xffffff), head, 0, 0.44, 0); }
+    if (o.hat === 'band') mesh(new THREE.TorusGeometry(0.3, 0.04, 6, 16), toon(o.hatC), head, 0, 0.12, 0).rotation.x = Math.PI / 2 - 0.25;
+    if (o.hat === 'wide') { mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.04, 16), toon(o.hatC), head, 0, 0.24, 0, 1.06); mesh(new THREE.CylinderGeometry(0.22, 0.27, 0.22, 12), toon(o.hatC), head, 0, 0.35, 0, 1.06); }
+    if (o.hat === 'hood') { const h = mesh(new THREE.SphereGeometry(0.36, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), toon(o.hatC), head, 0, 0.02, -0.04, 1.05); h.rotation.x = -0.4; }
+    if (o.staff) { mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.5, 6), toon(0x8a5a3c), arms[0], 0, -0.25, 0.1).rotation.x = -0.1; }
+    const sc = o.scale || 1; g.scale.setScalar(sc);
+    const p = Object.assign({ g, body, head, legs, arms, ph: Math.random() * 6, yaw: 0, hy: 0, walk: 0 }, o);
+    return p;
+  }
+  function placeNPC(p, x, z, yaw) { p.x = x; p.z = z; p.y = gy(x, z); p.yaw = yaw; p.g.position.set(x, p.y, z); p.g.rotation.y = yaw; T.npcs.push(p); W.cols.push({ t: 'cyl', x, z, r: 0.32 * (p.scale || 1), y0: p.y - 0.5, y1: p.y + 1.4 * (p.scale || 1), kind: 'wood', noClimb: true, noStand: true }); return p; }
+
+  // ---------- lines ----------
+  const LINES = {
+    tilly: ['Fresh potions, brewed this morning!', 'Red mends you, blue clears your head.', 'Sitting down helps too, you know. X, or the Sit button.'],
+    bram: ['Steel, wood and shell. What do you need?', 'Bring me moss for Common pieces, Mossy Stone for Fine, Crag Shell for Rare.', 'Past +4 the metal fights back. It slips a level, but I never break a piece.'],
+    pip: ['Got moss? Fangs? Feathers? I buy it all.', 'Old gear is worth a quarter of its price. More if it is refined.', 'Cards? Keep those, friend. Priceless.'],
+    wren: ['I walked the Trial of the Sky once. The shrine by the Old Tower still hums.', 'Reach base level 10 and job level 10, then step on the shrine.', 'Bladeguard, Sparkweaver, Windrunner. Every path is a good one.'],
+    waystone: ['The Waystone glows warmly. Your HP and SP are restored.', 'If you faint, you will wake here.', 'From anywhere, the Bag can warp you home for ' + WARP_COST + ' Glints.'],
+    folk1: ['The bridge sways, but it has never dropped anyone. Yet.', 'Have you seen the big thorny thing to the west? Keep away from it!'],
+    folk2: ['Grandpa says the islands used to be one big sky.', 'I want to be a Windrunner when I grow up!'],
+    folk3: ['Lovely weather for gliding.', 'The windmill grinds flour for the whole town.'],
+  };
+  const line = id => { const L = LINES[id]; const k = (T.lineK[id] = ((T.lineK[id] ?? -1) + 1) % L.length); return L[k]; };
+  T.lineK = {};
+
+  function build() {
+    stat = new THREE.Group(); stat.name = 'town-static'; scene.add(stat);
+    buildBridge();
+    waystone();
+    const sh = [];
+    sh.push(['tilly', stall(-2.2, 6.8, { sign: 'Potions', icon: '⚗', bg: '#d9604a', c1: '#ff8a7a', c2: '#fff6e4', goods: g => { for (let i = 0; i < 5; i++) { const c = [0xff5a4f, 0x3d86d6][i % 2], b = mesh(new THREE.SphereGeometry(0.12, 10, 8), toon(c), g, -0.9 + i * 0.45, 1.13, 0.4, 1.08); mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.1, 6), toon(0xf6efe0), b, 0, 0.14, 0); } } })]);
+    sh.push(['bram', stall(Math.PI, 7, { sign: 'Smithy', icon: '⚒', bg: '#6a6f80', c1: '#8a90a5', c2: '#f2c14e', goods: g => { const anvil = mesh(new THREE.BoxGeometry(0.6, 0.25, 0.3), toon(0x5a5f70), g, -0.6, 1.17, 0.4, 1.06); mesh(new THREE.ConeGeometry(0.15, 0.3, 6), toon(0x5a5f70), anvil, 0.42, 0.04, 0).rotation.z = -Math.PI / 2; const sw = mesh(new THREE.BoxGeometry(0.08, 0.9, 0.03), toon(0xdfe8f2), g, 0.6, 1.5, 0.4, 1.1); sw.rotation.z = 0.25; mesh(new THREE.BoxGeometry(0.3, 0.05, 0.06), toon(0xf2c14e), sw, 0, -0.32, 0); } })]);
+    sh.push(['pip', stall(2.2, 6.8, { sign: 'Trader', icon: '✦', bg: '#c98d4f', c1: '#6cc15a', c2: '#fff6e4', goods: g => { for (let i = 0; i < 3; i++) mesh(new THREE.BoxGeometry(0.42, 0.36, 0.42), toon(0xb07a5a), g, -0.8 + i * 0.8, 1.2, 0.35, 1.06).rotation.y = i; mesh(new THREE.SphereGeometry(0.26, 10, 8), toon(0xe6d3a3), g, 0.4, 1.25, 0.6, 1.06).scale.y = 0.8; } })]);
+    const NPCDEF = {
+      tilly: { name: 'Tilly', role: 'Potions', cloth: 0xd9604a, hair: 0xff9a5a, fem: true, style: 'bun', apron: 0xfff6e4, hat: 'band', hatC: 0x7fd05f },
+      bram: { name: 'Bram', role: 'Smithy', cloth: 0x5a5f70, hair: 0x5a3a28, style: 'short', apron: 0x7a4f3a, beard: true, scale: 1.12 },
+      pip: { name: 'Pip', role: 'Trader', cloth: 0x4fae6a, hair: 0x2c2340, style: 'tufted', hat: 'wide', hatC: 0xc98d4f, scale: 0.95 },
+    };
+    for (const [id, s] of sh) placeNPC(person(Object.assign({ id, shop: id }, NPCDEF[id])), s.x, s.z, s.yaw);
+    // the Waystone talks too (a "person" with no body), Wren waits at the bridge's main-island end
+    T.npcs.push({ id: 'waystone', name: 'Waystone', role: 'Rest · respawn', x: C.x, z: C.z, y: gy(C.x, C.z), noBody: true, reach: 2.9 });
+    const A = bridge.A, wx = A.x + bridge.ux * 3 - bridge.uz * 2.6, wz = A.z + bridge.uz * 3 + bridge.ux * 2.6;
+    placeNPC(person({ id: 'wren', name: 'Old Wren', role: 'Former knight', cloth: 0x8f89a3, hair: 0xe9e4ef, style: 'short', beard: true, hat: 'hood', hatC: 0x6a6f80, staff: true }), wx, wz, bridge.yaw + Math.PI);
+    // cottages on the ring (the bridge side stays open), the windmill on the rise, lanterns, bushes
+    const bridgeA = Math.atan2(bridge.uz, bridge.ux);
+    [1.15, 1.95, 2.75, 3.55, 4.35, 5.15].forEach((d, k) => cottage(bridgeA + d, 12.6 + (k % 2) * 0.8, k));
+    windmill(bridgeA + Math.PI + 0.05, 14.4);
+    for (let k = 0; k < 6; k++) { const a = bridgeA + 0.5 + k * 1.05, [x, z] = at(a, 9.6); lantern(x, z); }
+    for (let k = 0; k < 10; k++) { const a = bridgeA + 0.85 + k * 0.48, [x, z] = at(a, 16 + (k % 3) * 0.7); bush(x, z, 0.8 + (k % 3) * 0.25); }
+    // townsfolk walk a loop around the plaza
+    const FOLK = [
+      { id: 'folk1', name: 'Hazel', role: 'Townsfolk', cloth: 0x6fb8f0, hair: 0x6b4a3a, fem: true, style: 'bob', hat: 'pot', hatC: 0xffd84d, scale: 0.98 },
+      { id: 'folk2', name: 'Kip', role: 'Townsfolk', cloth: 0xffb02e, hair: 0x2c2340, style: 'tufted', scale: 0.72 },
+      { id: 'folk3', name: 'Maple', role: 'Townsfolk', cloth: 0x9a6fc9, hair: 0xd9b27a, fem: true, style: 'long', hat: 'band', hatC: 0xff7aa8 },
+    ];
+    FOLK.forEach((o, i) => { const p = placeNPC(person(o), ...at(bridgeA + 1 + i * 2, 4.4), 0); p.walker = { a: bridgeA + 1 + i * 2, r: 4.3 + i * 0.25, dir: i % 2 ? -1 : 1, speed: 0.6 + i * 0.12, wait: 0 }; T.npcs.pop(); W.cols.pop(); T.folk.push(p); T.npcs.push(p); });
+    // where you wake after fainting: beside the Waystone, facing the bridge
+    const [wkx, wkz] = at(bridgeA, 3.2); W.WAKE = { x: wkx, z: wkz, yaw: Math.atan2(bridge.ux, bridge.uz) };
+    // name tags
+    const tags = document.getElementById('npctags');
+    for (const p of T.npcs) { const d = document.createElement('div'); d.innerHTML = `${p.name}<small>${p.role || ''}</small>`; tags.appendChild(d); p.tag = d; }
+    if (window.DETAIL && DETAIL.cfg.on) T.merged = DETAIL.merge(stat);   // ~400 static meshes become one draw per material
+  }
+
+  // ---------- per step: safe zone, who you can talk to, talking ----------
+  function pre(inp) {
+    T.safe = Math.hypot(P.pos.x - C.x, P.pos.z - C.z) < I0.r + 1 && P.pos.y > -5;
+    T.near = null;
+    if (document.body.classList.contains('insafe') !== T.safe) document.body.classList.toggle('insafe', T.safe);
+    if (P.dead || P.state !== 'ground' && P.state !== 'act') { HUD.H.talk = ''; return; }
+    let best = null, bd = 1e9;
+    for (const p of T.npcs) { const d = Math.hypot(P.pos.x - p.x, P.pos.z - p.z); if (d < (p.reach || 2.3) && Math.abs(P.pos.y - p.y) < 2 && d < bd) { bd = d; best = p; } }
+    // near monsters, Attack stays Attack
+    if (best && !best.travel && !T.safe && CB.mobs.some(m => m.alive && Math.hypot(m.x - P.pos.x, m.z - P.pos.z) < 7)) best = null;
+    T.near = best; HUD.H.talk = best ? `Talk to ${best.name}` : '';
+    const ta = document.getElementById('tatk'); if (ta) { const want = best ? 'Talk' : 'Attack'; if (ta.dataset.lbl !== want) { ta.dataset.lbl = want; ta.textContent = want; } }
+    if (best && (inp.attack || inp.talk) && P.state === 'ground') { inp.attack = inp.talk = false; S.buf = null; talk(best); }
+  }
+  function talk(p) {
+    AUDIO.play('talk');
+    if (p.travel && window.MAP) { MAP.open(p.travel); return; }   // a Windstone (map.js)
+    if (p.id === 'waystone') { S.hp = S.maxHp; S.sp = S.maxSp; CB.emit('potion', { id: 'red', n: 0, hp: true, x: P.pos.x, y: P.pos.y + 1.2, z: P.pos.z }); }
+    if (p.g) p.hop = 0.3;
+    if (window.QUESTS && QUESTS.talk(p, () => openShop(p))) return;   // quest talk first (a talk box), then the shop
+    openShop(p);
+  }
+
+  // ---------- shop screen ----------
+  const el = () => document.getElementById('shop');
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const icon = id => { const t = LT.iconTex(id); return t.image._url || (t.image._url = t.image.toDataURL()); };
+  const TABS = { tilly: ['buy'], bram: ['buy', 'refine'], pip: ['sell'] };
+  const TABNAME = { buy: 'Buy', refine: 'Refine', sell: 'Sell' };
+  function openShop(p) {
+    T.open = p; T.tab = (TABS[p.shop] || [''])[0]; T.sel = null; T.msg = (window.QUESTS && QUESTS.chat(p.id)) || line(p.id);
+    el().hidden = false; draw(); T.hooks.open();
+  }
+  function closeShop() { if (T.pickP) return closePick(); if (!T.open) return; T.open = null; el().hidden = true; T.hooks.close(); }
+  // Quest / Shop / Leave for a shopkeeper who also has a quest for you (quests.js asks)
+  function pick(p, title, onQuest) {
+    let d = document.getElementById('tpick');
+    if (!d) { d = document.createElement('div'); d.id = 'tpick'; d.className = 'screen'; d.hidden = true; d.innerHTML = '<div class="panel"></div>'; document.body.appendChild(d); }
+    T.pickP = p;
+    const role = p.role ? `<small>${p.role}</small>` : '';
+    d.firstChild.innerHTML = `<h2>${p.name}${role}</h2><p class="tag">What do you want?</p>
+      <button class="primary" data-k="q">Quest<small>${title}</small></button><button data-k="s">Shop</button><button class="ghostbtn" data-k="x" data-do="close">Leave</button>`;
+    d.firstChild.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; closePick(); AUDIO.play('click');
+      if (k === 'q') onQuest(); else if (k === 's') openShop(p);
+    };
+    d.hidden = false; T.hooks.open();
+  }
+  function closePick() { const d = document.getElementById('tpick'); if (d) d.hidden = true; if (T.pickP) { T.pickP = null; T.hooks.close(); } }
+  function removeGear(gi) {
+    LT.L.gear.splice(gi, 1);
+    for (const sl in LT.L.eq) { const v = LT.L.eq[sl]; if (v === gi) LT.L.eq[sl] = null; else if (v !== null && v !== undefined && v > gi) LT.L.eq[sl] = v - 1; }
+  }
+  function draw() {
+    const p = T.open; if (!p) return; const L = LT.L, tabs = TABS[p.shop] || [];
+    let h = `<div class="bhead"><b>${esc(p.name)} <small class="srole">${esc(p.role || '')}</small></b><span class="sgl"><i class="ic glint"></i> ${L.glints}</span><button class="bx" data-do="close" aria-label="Close">✕</button></div>
+      <p class="ssay">“${esc(T.msg)}”</p>`;
+    if (tabs.length > 1) h += `<div class="btabs">${tabs.map(t => `<button data-tab="${t}" class="${T.tab === t ? 'on' : ''}">${TABNAME[t]}</button>`).join('')}</div>`;
+    h += '<div class="bbody">';
+    if (p.shop === 'tilly') {
+      h += `<div class="blist">${POTIONS.map(([id, c]) => { const it = LT.ITEMS[id]; return `<div class="srow"><img src="${icon(id)}" alt=""><span><b>${esc(it.name)}</b><small>${esc(it.desc)} You have ${LT.count(id)}.</small></span><button class="bact ${L.glints < c ? 'no' : ''}" data-buy="${id}" data-n="1">${c} <i class="ic glint"></i></button><button class="bact ${L.glints < c * 5 ? 'no' : ''}" data-buy="${id}" data-n="5">×5 · ${c * 5}</button></div>`; }).join('')}</div>`;
+    } else if (p.shop === 'bram' && T.tab === 'buy') {
+      const rows = STOCK.slice().sort((a, b) => GEAR.info(a).tier - GEAR.info(b).tier || GEAR.SLOTS.indexOf(GEAR.info(a).slot) - GEAR.SLOTS.indexOf(GEAR.info(b).slot));
+      h += `<p class="bnote">Common and Fine pieces. Rare ones only come from monsters.</p><div class="blist">${rows.map(id => { const d = GEAR.info(id), c = price(id), it = LT.ITEMS[id], ok = GEAR.canUse(it);
+        return `<div class="srow t${d.tier} ${ok ? (GEAR.mine(id) ? 'mine' : '') : 'no'}"><img src="${icon(id)}" alt=""><span><b>${esc(d.name)}${GEAR.mine(id) ? ' <i class="son">Your job</i>' : ''}</b><small>${GEAR.TIERS[d.tier].name} ${GEAR.KINDNAME[d.slot === 'acc1' || d.slot === 'acc2' ? 'acc' : d.slot] || ''} · ${esc(GEAR.statText(id, 0))}${ok ? '' : ` · <em>${GEAR.jobOnly(id)}</em>`}</small></span><button class="bact ${L.glints < c ? 'no' : ''}" data-buy="${id}" data-n="1">${c} <i class="ic glint"></i></button></div>`; }).join('')}</div>`;
+    } else if (p.shop === 'bram') {
+      h += `<p class="bnote">+1 to +4 always work. Past +4 a piece can slip back a level, but it never breaks.</p><div class="blist">${L.gear.map((g, gi) => { const d = GEAR.info(g.id); if (!d) return ''; const inf = GEAR.refineInfo(g.id, g.r || 0), on = LT.eqKey(gi);
+        if (!inf) return `<div class="srow t${d.tier}"><img src="${icon(g.id)}" alt=""><span><b>${esc(d.name)} +${g.r}</b><small>Fully refined.</small></span></div>`;
+        const m = refineMat(g.id, inf.to), have = LT.count(m.id), ok = L.glints >= inf.cost && have >= m.n;
+        return `<div class="srow t${d.tier}"><img src="${icon(g.id)}" alt=""><span><b>${esc(d.name)}${g.r ? ' +' + g.r : ''}${on ? ' <i class="son">On</i>' : ''}</b><small>To +${inf.to}: ${inf.cost} <i class="ic glint"></i> + ${m.n} ${esc(LT.ITEMS[m.id].name)} (you have ${have})${inf.chance < 1 ? ` · ${Math.round(inf.chance * 100)} %` : ''}</small></span><button class="bact ${ok ? '' : 'no'}" data-refine="${gi}">Refine</button></div>`; }).join('')}</div>`;
+    } else if (p.shop === 'pip') {
+      const mats = Object.keys(L.inv).filter(id => LT.ITEMS[id] && LT.ITEMS[id].kind === 'mat');
+      const gear = L.gear.map((g, gi) => [g, gi]).filter(([, gi]) => !LT.eqKey(gi));
+      h += mats.length || gear.length ? '' : '<p class="bnone">Nothing to sell yet. Materials and spare gear show up here.</p>';
+      if (mats.length) h += `<p class="bnote">Materials</p><div class="blist">${mats.map(id => { const it = LT.ITEMS[id], n = L.inv[id]; return `<div class="srow"><img src="${icon(id)}" alt=""><span><b>${esc(it.name)} ×${n}</b><small>${it.value} <i class="ic glint"></i> each</small></span><button class="bact" data-sell="${id}" data-n="1">Sell 1</button>${n > 1 ? `<button class="bact" data-sell="${id}" data-n="${n}">All · ${it.value * n}</button>` : ''}</div>`; }).join('')}</div>`;
+      if (gear.length) h += `<p class="bnote">Spare gear (what you wear is not listed)</p><div class="blist">${gear.map(([g, gi]) => { const d = GEAR.info(g.id); if (!d) return ''; return `<div class="srow t${d.tier}"><img src="${icon(g.id)}" alt=""><span><b>${esc(d.name)}${g.r ? ' +' + g.r : ''}</b><small>${GEAR.TIERS[d.tier].name}${g.cards && g.cards.length ? ' · the card inside is lost' : ''}</small></span><button class="bact" data-sellg="${gi}">${sellGear(g)} <i class="ic glint"></i></button></div>`; }).join('')}</div>`;
+    } else {
+      h += `<p class="bnote">${p.id === 'waystone' ? 'Hearthrock’s Waystone. You will wake here if you faint.' : ''}</p><button class="bact" data-do="close">Bye</button>`;
+    }
+    el().querySelector('.panel').innerHTML = h + '</div>';
+  }
+  function act(t) {
+    const d = t.dataset, L = LT.L; let snd = 'click', changed = false;
+    if (d.do === 'close') { closeShop(); return; }
+    if (d.tab) { T.tab = d.tab; }
+    if (d.buy) {
+      const n = +d.n || 1, c = (POTIONS.find(q => q[0] === d.buy) || [0, price(d.buy)])[1] * n;
+      if (L.glints < c) { snd = 'deny'; T.msg = 'You need ' + (c - L.glints) + ' more Glints.'; }
+      else { L.glints -= c; LT.add(d.buy, n); snd = 'buy'; changed = true; T.msg = n > 1 ? `${n} of them. Thank you!` : 'Thank you! Come back soon.'; BLOG.add('glints', `Bought ${n > 1 ? n + ' ' : ''}${LT.ITEMS[d.buy].name} for ${c} Glints`); }
+    }
+    if (d.sell) {
+      const it = LT.ITEMS[d.sell], n = Math.min(+d.n || 1, LT.count(d.sell));
+      for (let i = 0; i < n; i++) LT.take(d.sell); L.glints += it.value * n; snd = 'buy'; changed = true; T.msg = 'Pleasure doing business!'; BLOG.add('glints', `Sold ${n} ${it.name} for ${it.value * n} Glints`);
+    }
+    if (d.sellg !== undefined) {
+      const gi = +d.sellg, g = L.gear[gi]; if (g && !LT.eqKey(gi)) { const v = sellGear(g); removeGear(gi); L.glints += v; snd = 'buy'; changed = true; T.msg = 'I will find it a good home.'; BLOG.add('glints', `Sold ${LT.ITEMS[g.id].name} for ${v} Glints`); }
+    }
+    if (d.refine !== undefined) {
+      const gi = +d.refine, g = L.gear[gi], inf = g && GEAR.refineInfo(g.id, g.r || 0);
+      if (inf) {
+        const m = refineMat(g.id, inf.to), nm = LT.ITEMS[g.id].name;
+        if (LT.count(m.id) < m.n) { snd = 'deny'; T.msg = `I need ${m.n} ${LT.ITEMS[m.id].name} for that.`; }
+        else { const r = LT.refine(gi); if (!r || r.err) { snd = 'deny'; T.msg = r ? r.err + '.' : 'Hm.'; } else { for (let i = 0; i < m.n; i++) LT.take(m.id); changed = true; snd = r.ok ? 'rare' : 'deny'; T.msg = r.ok ? `There! ${nm} +${r.r}.` : `It slipped... back to +${r.r}. Not broken, though.`; BLOG.add(r.ok ? 'rare' : 'hurt', r.ok ? `${nm} is now +${r.r}!` : `Refine failed: ${nm} dropped to +${r.r}`); } }
+      }
+    }
+    if (changed) { CB.derive(false); T.hooks.save(); }
+    AUDIO.play(snd); draw();
+  }
+
+  // ---------- warp home (from the bag) ----------
+  function warpHome() {
+    if (P.dead) return 'Not while fainted';
+    if (JOBS.TR && JOBS.TR.st !== 'off') return 'Not during the trial';
+    if (S.calm < 3 || CB.mobs.some(m => m.alive && m.aggro)) return 'Not in the middle of a fight';
+    if (T.safe) return 'You are already in Hearthrock';
+    if (LT.L.glints < WARP_COST) return `Warping home costs ${WARP_COST} Glints`;
+    LT.L.glints -= WARP_COST; S.sit = false; P.sit = false; S.lock = null; S.auto = false;
+    PL.place(W.WAKE.x, W.WAKE.z, W.WAKE.yaw); P.respawn = -0.5; P.fade = 1; CAMERA.set(W.WAKE.yaw, 0.25);
+    for (const m of CB.mobs) if (m.alive) { m.st = 'return'; m.aggro = false; }
+    AUDIO.play('warp'); BLOG.add('rare', `Warped home to Hearthrock (${WARP_COST} Glints)`); T.hooks.save();
+    return null;
+  }
+
+  // ---------- render: idle motion, walkers, name tags, windmill, Waystone ----------
+  const v = new V3();
+  let sheath = 1;
+  function animate(dt, t, camera) {
+    // weapons are put away in town: the sword/staff (right wrist) and a bow (left arm) shrink away, and grow back outside
+    const rg = PL.rig, want = T.safe && !P.dead ? 0 : 1;
+    if (rg && rg.wrist && sheath !== want) {
+      sheath = want ? Math.min(1, sheath + dt * 4) : Math.max(0, sheath - dt * 4);
+      const k = Math.max(0.001, sheath * sheath * (3 - 2 * sheath));
+      rg.wrist.scale.setScalar(k);
+      for (const c of rg.armL.children) if (c.userData.weapon) c.scale.setScalar(k);
+    }
+    if (!T.built) return;
+    if (T.mill) T.mill.rotation.z += dt * 0.7;
+    if (T.crystal) { T.crystal.rotation.y += dt * 0.9; T.crystal.position.y = 2.1 + Math.sin(t * 1.6) * 0.12; T.halo.material.opacity = 0.13 + 0.06 * Math.sin(t * 2.3);
+      T.crystal.visible = T.crystal.getWorldPosition(T.cwp || (T.cwp = new THREE.Vector3())).distanceTo(CAMERA.pos) > 1.4; }   // no collider, so the camera can sit inside it: hide it then
+    const paused = !!T.open;
+    for (const p of T.npcs) {
+      if (p.noBody) continue;
+      if (p.walker && !paused && !(T.open === p)) {   // a slow loop around the plaza; stops to chat when you are close
+        const w = p.walker, close = Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 2.6;
+        if (close || w.wait > 0) { w.wait = close ? 1.5 : w.wait - dt; p.walk += (0 - p.walk) * Math.min(1, dt * 6); }
+        else { w.a += w.dir * w.speed * dt / w.r; const [nx, nz] = at(w.a, w.r); p.yaw = Math.atan2(nx - p.x, nz - p.z); p.x = nx; p.z = nz; p.y = gy(nx, nz); p.walk += (1 - p.walk) * Math.min(1, dt * 4); if (Math.random() < dt * 0.05) w.wait = 2 + Math.random() * 2; }
+        p.g.position.set(p.x, p.y, p.z);
+      }
+      p.ph += dt * (p.walk > 0.3 ? 9 : 2.2);
+      const sw = Math.sin(p.ph) * 0.6 * (p.walk || 0);
+      p.legs[0].rotation.x = sw; p.legs[1].rotation.x = -sw; p.arms[0].rotation.x = -sw * 0.8; p.arms[1].rotation.x = sw * 0.8;
+      p.body.position.y = (p.walk > 0.3 ? Math.abs(Math.cos(p.ph)) * 0.05 : Math.sin(p.ph) * 0.015) + (p.hop > 0 ? Math.sin((0.3 - p.hop) / 0.3 * Math.PI) * 0.15 : 0); if (p.hop > 0) p.hop -= dt;
+      // face the player when near (the body turns slowly, the head first)
+      const dx = P.pos.x - p.x, dz = P.pos.z - p.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz);
+      const near = d < 5 && !p.walker || d < 2.6;
+      let ry = p.g.rotation.y; const turn = ((near ? want : p.yaw) - ry + Math.PI * 3) % (Math.PI * 2) - Math.PI; ry += turn * Math.min(1, dt * (near ? 3 : 6)); p.g.rotation.y = ry;
+      if (p.arms && T.open === p) p.arms[1].rotation.z = -0.4 - Math.abs(Math.sin(t * 6)) * 0.6; else p.arms[1].rotation.z = -0.15;
+    }
+    // name tags over people within 14 m
+    for (const p of T.npcs) {
+      const d = Math.hypot(camera.position.x - p.x, camera.position.z - p.z), show = d < 16 && !paused;
+      if (show) { v.set(p.x, p.y + (p.noBody ? 3.4 : 1.75 * (p.scale || 1)), p.z).project(camera); }
+      const vis = show && v.z < 1;
+      p.tag.style.display = vis ? '' : 'none';
+      if (vis) { p.tag.style.transform = `translate(${((v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`; p.tag.classList.toggle('near', p === T.near); }
+    }
+  }
+
+  function init(sc, isLite, hooks) {
+    scene = sc; lite = isLite; T.hooks = hooks;
+    // the safe zone: monsters ignore you in town (combat and monsters read S.off as "monsters stand down")
+    let off = !!S.off; Object.defineProperty(S, 'off', { get: () => off || T.safe, set: v2 => { off = v2; }, enumerable: true, configurable: true });
+    el().addEventListener('click', e => { const t = e.target.closest('button'); if (t && T.open) act(t); });
+    if (AUDIO.add) {
+      const { tone, nz, chime } = AUDIO.fx;
+      AUDIO.add('buy', () => { chime([1319, 1760], { gap: 0.06, dur: 0.3, gain: 0.05 }); nz({ type: 'highpass', f: 5000, q: 0.5, gain: 0.04, dur: 0.12 }); });
+      AUDIO.add('talk', () => { tone({ type: 'triangle', f: 660, f2: 880, dur: 0.06, gain: 0.04, bus: 'ui' }); tone({ type: 'triangle', t: 0.07, f: 990, dur: 0.05, gain: 0.03, bus: 'ui' }); });
+      AUDIO.add('dropRare', () => { chime([1047, 1319, 1568], { gap: 0.05, dur: 0.5, gain: 0.045 }); });
+      AUDIO.add('warp', () => { nz({ f: 300, f2: 3000, q: 2, gain: 0.12, a: 0.1, dur: 0.7 }); chime([523, 784, 1047, 1568], { gap: 0.08, dur: 0.8, gain: 0.06 }); });
+    }
+    build(); T.built = true;
+  }
+  return { T, C, WARP_COST, init, pre, animate, warpHome, openShop, closeShop, pick, isOpen: () => !!T.open || !!T.pickP, price, sellGear, refineMat, removeGear, act, draw, get bridge() { return bridge; }, safe: () => T.safe };
+})();

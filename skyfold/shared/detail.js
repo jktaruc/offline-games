@@ -1,4 +1,99 @@
-window.DETAIL=(()=>{const q=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform),N={on:!q&&!/[?&]nodetail/.test(location.search),res:256},k={},H={textures:0,bytes:0},w=(e,n,t)=>{let o=e*374761393+n*668265263+t*1442695041|0;return o=Math.imul(o^o>>>13,1274126177),((o^o>>>16)>>>0)/4294967296},D=(e,n)=>(e%n+n)%n;function S(e,n,t,o,a){const s=Math.floor(e),i=Math.floor(n),d=e-s,r=n-i,l=d*d*(3-2*d),c=r*r*(3-2*r),u=D(s,t),x=D(s+1,t),m=D(i,o),p=D(i+1,o),f=w(u,m,a),v=w(x,m,a),y=w(u,p,a),z=w(x,p,a);return f+(v-f)*l+(y-f)*c+(f-v-y+z)*l*c}function M(e,n,t,o,a,s=4){let i=0,d=.5,r=1,l=0;for(let c=0;c<s;c++)i+=d*S(e*t*r,n*o*r,t*r,o*r,a+c*17),l+=d,d*=.5,r*=2;return i/l}function R(e,n,t,o,a){const s=e*t,i=n*o,d=Math.floor(s),r=Math.floor(i);let l=9,c=9,u=0;for(let x=-1;x<=1;x++)for(let m=-1;m<=1;m++){const p=d+m,f=r+x,v=D(p,t),y=D(f,o),z=p+.15+.7*w(v,y,a),E=f+.15+.7*w(v,y,a+7),g=Math.hypot(z-s,E-i);g<l?(c=l,l=g,u=w(v,y,a+13)):g<c&&(c=g)}return[l,c,u]}const h=(e,n,t)=>{const o=Math.min(1,Math.max(0,(t-e)/(n-e)));return o*o*(3-2*o)},T=e=>e-Math.floor(e),F={rock(e,n){const t=M(e,n,3,3,1)-.5,o=T(n*6+t*.8+(M(e,n,6,2,9)-.5)*.3),a=h(0,.1,o)*(1-.6*o),[s,i]=R(e,n+t*.04,3,12,3),d=h(0,.05,i-s);return .55*a+.22*d*(.6+.4*M(e,n,8,8,4))+.23*M(e,n,24,24,5)},cobble(e,n){const t=(M(e,n,4,4,2)-.5)*.1,[o,a,s]=R(e+t,n-t,6,6,11),i=a-o;return i<.06?0:Math.pow(h(.06,.4,i),.45)*(.65+.35*s)+.07*M(e,n,16,16,6)},plank(e,n){const o=Math.floor(n*4),a=T(n*4),s=T(e+w(o,0,21)),i=h(0,.07,a)*h(1,.93,a)*h(0,.012,s)*h(1,.988,s),d=M(e,n,2,40,23+o,3),r=T(e*2+w(o,1,3))-.5,l=a-.5,c=Math.exp(-(r*r*90+l*l*40));return i*(.62+.25*d+.08*w(o,2,5))-c*.12+.06*Math.sin((d+c)*40)},bark(e,n){const t=e*9+(M(e,n,3,2,31)-.5)*3,o=1-Math.abs(Math.sin(Math.PI*t)),a=h(.02,.1,Math.abs(T(n*6+w(Math.floor(t)&7,0,3))-.5));return .55*Math.pow(o,.6)*(.6+.4*a)+.3*M(e,n,18,6,33)+.15*a},shingle(e,n){const o=Math.floor(n*8),a=T(n*8),s=T(e*8+o%2*.5),i=s*2-1,d=.32*(1-Math.sqrt(Math.max(0,1-i*i))),r=a>d?1:0,l=r?.35+.65*(1-(a-d)/(1-d)):.25*a/Math.max(.01,d),c=h(0,.05,s)*h(1,.95,s);return l*(.75+.25*c)*(.85+.15*w(Math.floor(e*8+o%2*.5)&7,o,41))+.08*M(e,n,16,16,42)},plaster(e,n){const[t,o]=R(e,n,4,4,51);return .7*M(e,n,5,5,52)+.2*M(e,n,20,20,53)+.1*h(0,.04,o-t)},brick(e,n){const o=Math.floor(n*8),a=T(n*8),s=(o+1)%2*.5,i=T(e*5+s);return h(0,.12,a)*h(1,.88,a)*h(0,.07,i)*h(1,.93,i)*(.7+.15*w(Math.floor(e*5+s)%5,o,61)+.15*M(e,n,12,12,62))},bumpy(e,n){const[t]=R(e,n,10,10,71);return .55*(1-h(0,.6,t))+.45*M(e,n,12,12,72)},scale(e,n){const[t,o]=R(e,n,9,9,81);return .8*Math.sqrt(h(0,.3,o-t))+.2*M(e,n,16,16,82)},weave(e,n){const t=Math.sin(e*Math.PI*48),o=Math.sin(n*Math.PI*48);return .5+.25*(Math.floor(e*24)+Math.floor(n*24)&1?t:o)+.25*M(e,n,8,8,91)}},A={rock:6,cobble:5,plank:4,bark:5,shingle:5,plaster:2.5,brick:4,bumpy:3.5,scale:4,weave:2};function P(e){const n=e+N.res;if(k[n])return k[n];const t=N.res,o=new Float32Array(t*t),a=new Uint8Array(t*t*4),s=F[e];let i=1e9,d=-1e9;for(let u=0;u<t;u++)for(let x=0;x<t;x++){const m=s((x+.5)/t,(u+.5)/t);o[u*t+x]=m,m<i&&(i=m),m>d&&(d=m)}const r=1/Math.max(1e-5,d-i),l=A[e]*t/256;for(let u=0;u<t;u++)for(let x=0;x<t;x++){const m=(z,E)=>o[(E+t)%t*t+(z+t)%t],p=(m(x+1,u)-m(x-1,u))*r*l,f=(m(x,u+1)-m(x,u-1))*r*l,v=Math.hypot(p,f,1),y=(u*t+x)*4;a[y]=(-p/v*.5+.5)*255,a[y+1]=(-f/v*.5+.5)*255,a[y+2]=(1/v*.5+.5)*255,a[y+3]=(o[u*t+x]-i)*r*255}const c=new THREE.DataTexture(a,t,t,THREE.RGBAFormat);return c.wrapS=c.wrapT=THREE.RepeatWrapping,c.magFilter=THREE.LinearFilter,c.minFilter=THREE.LinearMipmapLinearFilter,c.generateMipmaps=!0,c.anisotropy=4,c.needsUpdate=!0,H.textures++,H.bytes+=Math.round(t*t*4*4/3),k[n]=c}const B=`
+// Surface detail for toon materials: small generated tileable normal maps (height in alpha for cavity darkening) and a shader
+// patch that applies them without needing UVs. Needs THREE. Games set DETAIL.cfg before building materials.
+//   DETAIL.apply(mat, kind, { mode, scale, str, ao, rep, mask })
+//   kind: rock | cobble | plank | bark | shingle | plaster | brick | bumpy | scale | weave
+//   mode: 'world' (triplanar in world space: terrain, rocks, instanced things), 'obj' (triplanar in the mesh's own space: moving
+//         monsters, so the pattern sticks to them), 'uv' (the mesh's UVs times rep: roofs, planks, walls)
+//   scale: texture tiles per metre (world/obj); str: bump strength; ao: how dark the grooves get (0-1)
+//   mask: GLSL that sets float dM (0-1) from vec3 dP (pattern position) and vec3 dN (world or object normal): where detail shows
+// cfg.on false (Low quality) leaves materials untouched; cfg.res is the texture size (128 on phones, 256 elsewhere).
+window.DETAIL = (() => {
+  const touchy = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)),   // phones and iPads: off until verified on a real device (build 6 stuck on iOS Safari)
+    cfg = { on: !touchy && !/[?&]nodetail/.test(location.search), res: 256 }, tex = {}, stats = { textures: 0, bytes: 0 };
+  // ---------- tileable noise ----------
+  const hash = (i, j, s) => { let h = (i * 374761393 + j * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const wrap = (a, P) => ((a % P) + P) % P;
+  function vn(x, y, Px, Py, s) {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const x0 = wrap(xi, Px), x1 = wrap(xi + 1, Px), y0 = wrap(yi, Py), y1 = wrap(yi + 1, Py);
+    const a = hash(x0, y0, s), b = hash(x1, y0, s), c = hash(x0, y1, s), d = hash(x1, y1, s);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  // fractal noise over the unit tile: Px x Py lattice cells at the first octave
+  function fbm(u, v, Px, Py, s, oct = 4) { let t = 0, a = 0.5, f = 1, n = 0; for (let o = 0; o < oct; o++) { t += a * vn(u * Px * f, v * Py * f, Px * f, Py * f, s + o * 17); n += a; a *= 0.5; f *= 2; } return t / n; }
+  function vor(u, v, Gx, Gy, s) {   // tileable cellular noise: [F1, F2, cell id]
+    const x = u * Gx, y = v * Gy, xi = Math.floor(x), yi = Math.floor(y); let f1 = 9, f2 = 9, id = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const cx = xi + i, cy = yi + j, wx = wrap(cx, Gx), wy = wrap(cy, Gy), px = cx + 0.15 + 0.7 * hash(wx, wy, s), py = cy + 0.15 + 0.7 * hash(wx, wy, s + 7), d = Math.hypot(px - x, py - y);
+      if (d < f1) { f2 = f1; f1 = d; id = hash(wx, wy, s + 13); } else if (d < f2) f2 = d;
+    }
+    return [f1, f2, id];
+  }
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const fr = x => x - Math.floor(x);
+
+  // ---------- height fields (u, v in 0..1; v runs up the surface for 'uv' and side faces) ----------
+  const H = {
+    rock(u, v) {   // layered strata: warped ledges, wide flat slabs split by short vertical joints, fine grain
+      const w = fbm(u, v, 3, 3, 1) - 0.5, b = fr(v * 6 + w * 0.8 + (fbm(u, v, 6, 2, 9) - 0.5) * 0.3);
+      const ledge = ss(0, 0.1, b) * (1 - 0.6 * b);
+      const [f1, f2] = vor(u, v + w * 0.04, 3, 12, 3), crack = ss(0.0, 0.05, f2 - f1);
+      return 0.55 * ledge + 0.22 * crack * (0.6 + 0.4 * fbm(u, v, 8, 8, 4)) + 0.23 * fbm(u, v, 24, 24, 5);
+    },
+    cobble(u, v) {   // rounded stones with deep joints
+      const w = (fbm(u, v, 4, 4, 2) - 0.5) * 0.1, [f1, f2, id] = vor(u + w, v - w, 6, 6, 11), e = f2 - f1;
+      return e < 0.06 ? 0.0 : Math.pow(ss(0.06, 0.4, e), 0.45) * (0.65 + 0.35 * id) + 0.07 * fbm(u, v, 16, 16, 6);
+    },
+    plank(u, v) {   // four boards across v, grain along u, a butt joint per board, the odd knot
+      const N = 4, r = Math.floor(v * N), fy = fr(v * N), seam = fr(u + hash(r, 0, 21));
+      const groove = ss(0, 0.07, fy) * ss(1, 0.93, fy) * ss(0, 0.012, seam) * ss(1, 0.988, seam);
+      const grain = fbm(u, v, 2, 40, 23 + r, 3), kx = fr(u * 2 + hash(r, 1, 3)) - 0.5, ky = fy - 0.5, k = Math.exp(-(kx * kx * 90 + ky * ky * 40));
+      return groove * (0.62 + 0.25 * grain + 0.08 * hash(r, 2, 5)) - k * 0.12 + 0.06 * Math.sin((grain + k) * 40);
+    },
+    bark(u, v) {   // vertical ridges that wander, broken by cross cracks
+      const x = u * 9 + (fbm(u, v, 3, 2, 31) - 0.5) * 3, ridge = 1 - Math.abs(Math.sin(Math.PI * x));
+      const brk = ss(0.02, 0.1, Math.abs(fr(v * 6 + hash(Math.floor(x) & 7, 0, 3)) - 0.5));
+      return 0.55 * Math.pow(ridge, 0.6) * (0.6 + 0.4 * brk) + 0.3 * fbm(u, v, 18, 6, 33) + 0.15 * brk;
+    },
+    shingle(u, v) {   // staggered roof tiles with round bottoms; v runs up the roof
+      const R = 8, r = Math.floor(v * R), fy = fr(v * R), fx = fr(u * 8 + (r % 2) * 0.5), cx = fx * 2 - 1;
+      const edge = 0.32 * (1 - Math.sqrt(Math.max(0, 1 - cx * cx)));   // rounded lower edge
+      const on = fy > edge ? 1 : 0, h = on ? 0.35 + 0.65 * (1 - (fy - edge) / (1 - edge)) : 0.25 * fy / Math.max(0.01, edge);
+      const side = ss(0, 0.05, fx) * ss(1, 0.95, fx);
+      return h * (0.75 + 0.25 * side) * (0.85 + 0.15 * hash(Math.floor(u * 8 + (r % 2) * 0.5) & 7, r, 41)) + 0.08 * fbm(u, v, 16, 16, 42);
+    },
+    plaster(u, v) { const [f1, f2] = vor(u, v, 4, 4, 51); return 0.7 * fbm(u, v, 5, 5, 52) + 0.2 * fbm(u, v, 20, 20, 53) + 0.1 * ss(0, 0.04, f2 - f1); },
+    brick(u, v) {   // offset brick rows with mortar
+      const R = 8, r = Math.floor(v * R), fy = fr(v * R), o = ((r + 1) % 2) * 0.5, fx = fr(u * 5 + o);   // lines up with STYLE.brickTex (5 per row)
+      const m = ss(0, 0.12, fy) * ss(1, 0.88, fy) * ss(0, 0.07, fx) * ss(1, 0.93, fx);
+      return m * (0.7 + 0.15 * hash(Math.floor(u * 5 + o) % 5, r, 61) + 0.15 * fbm(u, v, 12, 12, 62));
+    },
+    bumpy(u, v) { const [f1] = vor(u, v, 10, 10, 71); return 0.55 * (1 - ss(0, 0.6, f1)) + 0.45 * fbm(u, v, 12, 12, 72); },   // moss, soft lumpy skin
+    scale(u, v) { const [f1, f2] = vor(u, v, 9, 9, 81); return 0.8 * Math.sqrt(ss(0, 0.3, f2 - f1)) + 0.2 * fbm(u, v, 16, 16, 82); },   // shell plates, hide
+    weave(u, v) { const a = Math.sin(u * Math.PI * 48), b = Math.sin(v * Math.PI * 48); return 0.5 + 0.25 * (Math.floor(u * 24) + Math.floor(v * 24) & 1 ? a : b) + 0.25 * fbm(u, v, 8, 8, 91); },
+  };
+  const STR = { rock: 6, cobble: 5, plank: 4, bark: 5, shingle: 5, plaster: 2.5, brick: 4, bumpy: 3.5, scale: 4, weave: 2 };
+
+  // ---------- textures: RGB normal (tangent space, +v up), A height ----------
+  function texture(kind) {
+    const key = kind + cfg.res; if (tex[key]) return tex[key];
+    const N = cfg.res, h = new Float32Array(N * N), d = new Uint8Array(N * N * 4), fn = H[kind];
+    let lo = 1e9, hi = -1e9;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = fn((i + 0.5) / N, (j + 0.5) / N); h[j * N + i] = x; if (x < lo) lo = x; if (x > hi) hi = x; }
+    const sc = 1 / Math.max(1e-5, hi - lo), k = STR[kind] * N / 256;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const at = (a, b) => h[((b + N) % N) * N + (a + N) % N];
+      const dx = (at(i + 1, j) - at(i - 1, j)) * sc * k, dy = (at(i, j + 1) - at(i, j - 1)) * sc * k, l = Math.hypot(dx, dy, 1), o = (j * N + i) * 4;
+      d[o] = (-dx / l * 0.5 + 0.5) * 255; d[o + 1] = (-dy / l * 0.5 + 0.5) * 255; d[o + 2] = (1 / l * 0.5 + 0.5) * 255; d[o + 3] = (h[j * N + i] - lo) * sc * 255;
+    }
+    const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+    stats.textures++; stats.bytes += Math.round(N * N * 4 * 4 / 3);
+    return (tex[key] = t);
+  }
+
+  // ---------- shader patch ----------
+  const TRI = `
     #ifndef DET_TRI
     #define DET_TRI
     vec3 dTri(sampler2D t, vec3 p, vec3 n, float s, float k, out float hgt) {
@@ -10,7 +105,8 @@ window.DETAIL=(()=>{const q=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent
       nx = vec3(nx.xy + n.zy, abs(nx.z) * n.x); ny = vec3(ny.xy + n.xz, abs(ny.z) * n.y); nz = vec3(nz.xy + n.xy, abs(nz.z) * n.z);   // whiteout blend
       return normalize(nx.zyx * w.x + ny.xzy * w.y + nz.xyz * w.z);
     }
-    #endif`,j=`
+    #endif`;
+  const COT = `
     #ifndef DET_COT
     #define DET_COT
     mat3 dCot(vec3 ep, vec3 N, vec2 uv) {
@@ -18,23 +114,73 @@ window.DETAIL=(()=>{const q=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent
       vec3 q1p = cross(q1, N), q0p = cross(N, q0), T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y;
       float det = max(dot(T, T), dot(B, B)); return mat3(T * (det == 0.0 ? 0.0 : inversesqrt(det)), B * (det == 0.0 ? 0.0 : inversesqrt(det)), N);
     }
-    #endif`;function C(e,n,t={}){if(!N.on||!e||!F[n])return e;const o=t.mode||"world",a=(t.scale||.5).toFixed(4),s=(t.str??1).toFixed(3),i=(t.ao??.35).toFixed(3),d=t.rep||[1,1],r=e.userData.detN=(e.userData.detN||0)+1,l=P(n),c=t.mask||"dM = 1.0;",u=e.onBeforeCompile,x=e.customProgramCacheKey?e.customProgramCacheKey():"";e.onBeforeCompile=(p,f)=>{u&&u!==THREE.Material.prototype.onBeforeCompile&&u(p,f),p.uniforms["uDet"+r]={value:l};const v=o==="world"?`vec4 dw4${r} = vec4(transformed, 1.0);
+    #endif`;
+  function apply(mat, kind, o = {}) {
+    if (!cfg.on || !mat || !H[kind]) return mat;
+    const mode = o.mode || 'world', s = (o.scale || 0.5).toFixed(4), k = (o.str ?? 1).toFixed(3), ao = (o.ao ?? 0.35).toFixed(3), rep = o.rep || [1, 1];
+    const n = mat.userData.detN = (mat.userData.detN || 0) + 1, t = texture(kind), mask = o.mask || 'dM = 1.0;', prev = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+    mat.onBeforeCompile = (sh, r) => {
+      if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev(sh, r);
+      sh.uniforms['uDet' + n] = { value: t };
+      const V = mode === 'world' ? `vec4 dw4${n} = vec4(transformed, 1.0);
           #ifdef USE_INSTANCING
-          dw4${r} = instanceMatrix * dw4${r};
+          dw4${n} = instanceMatrix * dw4${n};
           #endif
-          vDP${r} = (modelMatrix * dw4${r}).xyz;`:o==="obj"?`vDP${r} = transformed; vDN${r} = objectNormal;`:"";p.vertexShader=p.vertexShader.replace("#include <common>",`#include <common>
-varying vec3 vDP${r}; varying vec3 vDN${r};`).replace("#include <project_vertex>",`#include <project_vertex>
-`+v),o==="uv"&&(p.vertexShader=p.vertexShader.replace("#include <common>",`#include <common>
-varying vec2 vDU${r};`).replace("#include <project_vertex>",`#include <project_vertex>
-vDU${r} = uv;`)),p.fragmentShader=p.fragmentShader.replace("#include <common>",`#include <common>
-        uniform sampler2D uDet${r}; varying vec3 vDP${r}; varying vec3 vDN${r}; ${o==="uv"?`varying vec2 vDU${r};`:r===1?"uniform mat3 normalMatrix;":""}
-        ${o==="uv"?j:B}`).replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+          vDP${n} = (modelMatrix * dw4${n}).xyz;` : mode === 'obj' ? `vDP${n} = transformed; vDN${n} = objectNormal;` : '';
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vDP${n}; varying vec3 vDN${n};`)
+        .replace('#include <project_vertex>', '#include <project_vertex>\n' + V);
+      if (mode === 'uv') { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vDU${n};`).replace('#include <project_vertex>', `#include <project_vertex>\nvDU${n} = uv;`); }
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        uniform sampler2D uDet${n}; varying vec3 vDP${n}; varying vec3 vDN${n}; ${mode === 'uv' ? `varying vec2 vDU${n};` : (n === 1 ? 'uniform mat3 normalMatrix;' : '')}
+        ${mode === 'uv' ? COT : TRI}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           float dH = 1.0, dM = 1.0;
-          ${o==="world"?`vec3 dN = normalize((vec4(normal, 0.0) * viewMatrix).xyz); vec3 dP = vDP${r}; ${c}
-            vec3 dW = dTri(uDet${r}, dP, dN, ${a}, ${s} * dM, dH); normal = normalize((viewMatrix * vec4(dW, 0.0)).xyz);`:o==="obj"?`vec3 dN = normalize(vDN${r}); vec3 dP = vDP${r}; ${c}
-            vec3 dO = dTri(uDet${r}, dP, dN, ${a}, ${s} * dM, dH); normal = normalize(normalMatrix * dO); normal *= faceDirection;`:`vec3 dP = vec3(vDU${r}, 0.0), dN = vec3(0.0, 0.0, 1.0); ${c}
-            vec4 dT = texture2D(uDet${r}, vDU${r} * vec2(${d[0].toFixed(3)}, ${d[1].toFixed(3)})); dH = dT.a;
-            vec3 tn = dT.xyz * 2.0 - 1.0; tn.xy *= ${s} * dM; normal = normalize(dCot(-vViewPosition, normal, vDU${r}) * tn);`}
-          diffuseColor.rgb *= mix(1.0, mix(1.0 - ${i}, 1.0, smoothstep(0.08, 0.6, dH)), dM);
-        }`)};const m=[n,o,a,s,i,d.join("x"),c].join("/");return e.customProgramCacheKey=()=>x+"|det"+m,e}function _(e){e.updateMatrixWorld(!0);const n=new THREE.Matrix4().copy(e.matrixWorld).invert(),t=new Map,o=new THREE.Matrix4,a=new THREE.Matrix3,s=r=>{if(!r.userData.keep){if(r.isMesh&&!r.isInstancedMesh&&!r.isSkinnedMesh&&r.visible&&r.geometry.attributes.normal){const l=r.material.uuid+(r.castShadow?"s":"");t.has(l)||t.set(l,[]),t.get(l).push(r)}for(const l of r.children)s(l)}};s(e);let i=0,d=0;for(const r of t.values()){if(i+=r.length,r.length<2){d++;continue}const l=r.every(f=>f.geometry.attributes.uv),c=[],u=[],x=[];for(const f of r){const v=f.geometry.index?f.geometry.toNonIndexed():f.geometry,y=v.attributes.position,z=v.attributes.normal,E=v.attributes.uv;o.multiplyMatrices(n,f.matrixWorld),a.getNormalMatrix(o);const g=new THREE.Vector3;for(let b=0;b<y.count;b++)g.fromBufferAttribute(y,b).applyMatrix4(o),c.push(g.x,g.y,g.z),g.fromBufferAttribute(z,b).applyMatrix3(a).normalize(),u.push(g.x,g.y,g.z),l&&x.push(E.getX(b),E.getY(b));if(o.determinant()<0)for(let b=c.length-y.count*3;b<c.length;b+=9)for(let $=0;$<3;$++){const I=c[b+3+$];c[b+3+$]=c[b+6+$],c[b+6+$]=I}}const m=new THREE.BufferGeometry;m.setAttribute("position",new THREE.Float32BufferAttribute(c,3)),m.setAttribute("normal",new THREE.Float32BufferAttribute(u,3)),l&&m.setAttribute("uv",new THREE.Float32BufferAttribute(x,2)),m.computeBoundingSphere();const p=new THREE.Mesh(m,r[0].material);p.castShadow=r[0].castShadow,p.receiveShadow=!0,e.add(p),d++;for(const f of r){const v=f.parent;if(f.children.length){const y=new THREE.Object3D;y.position.copy(f.position),y.quaternion.copy(f.quaternion),y.scale.copy(f.scale);for(const z of[...f.children])y.add(z);v.add(y)}v.remove(f)}}return{before:i,after:d}}return{cfg:N,apply:C,texture:P,stats:H,H:F,merge:_}})();
+          ${mode === 'world' ? `vec3 dN = normalize((vec4(normal, 0.0) * viewMatrix).xyz); vec3 dP = vDP${n}; ${mask}
+            vec3 dW = dTri(uDet${n}, dP, dN, ${s}, ${k} * dM, dH); normal = normalize((viewMatrix * vec4(dW, 0.0)).xyz);`
+          : mode === 'obj' ? `vec3 dN = normalize(vDN${n}); vec3 dP = vDP${n}; ${mask}
+            vec3 dO = dTri(uDet${n}, dP, dN, ${s}, ${k} * dM, dH); normal = normalize(normalMatrix * dO); normal *= faceDirection;`
+          : `vec3 dP = vec3(vDU${n}, 0.0), dN = vec3(0.0, 0.0, 1.0); ${mask}
+            vec4 dT = texture2D(uDet${n}, vDU${n} * vec2(${rep[0].toFixed(3)}, ${rep[1].toFixed(3)})); dH = dT.a;
+            vec3 tn = dT.xyz * 2.0 - 1.0; tn.xy *= ${k} * dM; normal = normalize(dCot(-vViewPosition, normal, vDU${n}) * tn);`}
+          diffuseColor.rgb *= mix(1.0, mix(1.0 - ${ao}, 1.0, smoothstep(0.08, 0.6, dH)), dM);
+        }`);
+    };
+    const dk = [kind, mode, s, k, ao, rep.join('x'), mask].join('/');
+    mat.customProgramCacheKey = () => key + '|det' + dk;
+    return mat;
+  }
+  // ---------- merge static meshes: one draw per material (and shadow flag) under root; subtrees with userData.keep stay as they are ----------
+  function merge(root) {
+    root.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), groups = new Map(), m4 = new THREE.Matrix4(), n3 = new THREE.Matrix3();
+    const walk = o => { if (o.userData.keep) return; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.visible && o.geometry.attributes.normal) {
+      const k = o.material.uuid + (o.castShadow ? 's' : ''); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(o); } for (const c of o.children) walk(c); };
+    walk(root);
+    let before = 0, after = 0;
+    for (const list of groups.values()) {
+      before += list.length; if (list.length < 2) { after++; continue; }
+      const uv = list.every(o => o.geometry.attributes.uv), pos = [], nor = [], uvs = [];
+      for (const o of list) {
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+        m4.multiplyMatrices(inv, o.matrixWorld); n3.getNormalMatrix(m4); const v = new THREE.Vector3();
+        for (let i = 0; i < P.count; i++) {
+          v.fromBufferAttribute(P, i).applyMatrix4(m4); pos.push(v.x, v.y, v.z);
+          v.fromBufferAttribute(N, i).applyMatrix3(n3).normalize(); nor.push(v.x, v.y, v.z);
+          if (uv) uvs.push(U.getX(i), U.getY(i));
+        }
+        if (m4.determinant() < 0) for (let i = pos.length - P.count * 3; i < pos.length; i += 9) for (let c = 0; c < 3; c++) { const t = pos[i + 3 + c]; pos[i + 3 + c] = pos[i + 6 + c]; pos[i + 6 + c] = t; }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = true; root.add(m); after++;
+      for (const o of list) {   // children (kept or merged later) move to an empty stand-in with the same transform
+        const par = o.parent; if (o.children.length) { const e = new THREE.Object3D(); e.position.copy(o.position); e.quaternion.copy(o.quaternion); e.scale.copy(o.scale); for (const c of [...o.children]) e.add(c); par.add(e); }
+        par.remove(o);
+      }
+    }
+    return { before, after };
+  }
+  return { cfg, apply, texture, stats, H, merge };
+})();

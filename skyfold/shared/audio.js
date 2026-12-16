@@ -1,1 +1,181 @@
-window.AUDIO=(()=>{let i=null,w,p,h,v,m=null,R=3,A=!1,T=1;const d={},S={},c={played:S,ready:()=>!!i,muted:()=>A,level:{}},o=(e,n)=>e+Math.random()*(n-e);c.init=()=>{if(i){i.state==="suspended"&&i.resume();return}const e=window.AudioContext||window.webkitAudioContext;if(!e)return;try{i=new e}catch{i=null;return}p=i.createDynamicsCompressor(),p.threshold.value=-16,p.knee.value=12,p.ratio.value=4,p.attack.value=.004,p.release.value=.2,w=i.createGain(),w.gain.value=A?0:.85,p.connect(w),w.connect(i.destination),h=i.createGain(),h.connect(p);const n=(f,s,g)=>{d[f]=i.createGain(),d[f].gain.value=s,d[f].connect(g)};n("sfx",.9*T,p),n("ui",.6*T,p),n("wind",.9*T,h),n("amb",.5*T,h),d.music=i.createGain(),d.music.gain.value=1,d.music.connect(p),v=i.createBuffer(1,i.sampleRate*2,i.sampleRate);const a=v.getChannelData(0);let u=0;for(let f=0;f<a.length;f++){const s=Math.random()*2-1;u=.97*u+.03*s,a[f]=s*.6+u*2.2}E()};function M(e=1){const n=i.createBufferSource();return n.buffer=v,n.loop=!0,n.playbackRate.value=e,n.start(0,Math.random()*2),n}function E(){const e=(D,V,L)=>{const F=i.createBiquadFilter();return F.type=D,F.frequency.value=V,F.Q.value=L,F},n=D=>{const V=i.createGain();return V.gain.value=D,V},a=e("bandpass",500,.9),u=n(0);M().connect(a).connect(u).connect(d.wind);const f=e("lowpass",170,.7),s=n(0);M(.7).connect(f).connect(s).connect(d.wind);const g=e("highpass",1400,.5),b=n(0),P=n(.5),k=i.createOscillator(),I=n(.5);k.frequency.value=13,k.connect(I).connect(P.gain),k.start(),M(1.2).connect(g).connect(P).connect(b).connect(d.wind);const Q=e("lowpass",520,.5),z=n(.09),O=i.createOscillator(),J=n(220);O.frequency.value=.07,O.connect(J).connect(Q.frequency),O.start(),M(.5).connect(Q).connect(z).connect(d.amb),m={hiF:a,hiG:u,loG:s,flG:b,lfo:k,bG:z}}function U(e,n,a,u,f){e.gain.setValueAtTime(1e-4,n),e.gain.exponentialRampToValueAtTime(Math.max(2e-4,u),n+a),e.gain.exponentialRampToValueAtTime(1e-4,n+a+f)}function j(e,n){if(n.pan&&i.createStereoPanner){const a=i.createStereoPanner();a.pan.value=n.pan,e.connect(a),a.connect(d[n.bus||"sfx"])}else e.connect(d[n.bus||"sfx"])}function t(e){const n=i.currentTime+(e.t||0),a=e.dur||.1,u=e.a||.004,f=i.createBufferSource();f.buffer=v,f.playbackRate.value=e.rate||1;const s=i.createBiquadFilter();s.type=e.type||"bandpass",s.Q.value=e.q||1,s.frequency.setValueAtTime(e.f||1e3,n),e.f2&&s.frequency.exponentialRampToValueAtTime(e.f2,n+u+a);const g=i.createGain();U(g,n,u,e.gain||.2,a),f.connect(s).connect(g),j(g,e),f.start(n,Math.random()*1.5),f.stop(n+u+a+.05)}function r(e){const n=i.currentTime+(e.t||0),a=e.dur||.1,u=e.a||.004,f=i.createOscillator();f.type=e.type||"sine",f.frequency.setValueAtTime(e.f,n),e.f2&&f.frequency.exponentialRampToValueAtTime(e.f2,n+u+a);const s=i.createGain();U(s,n,u,e.gain||.2,a);let g=s;if(e.lp){const b=i.createBiquadFilter();b.type="lowpass",b.frequency.value=e.lp,s.connect(b),g=b}f.connect(s),j(g,e),f.start(n),f.stop(n+u+a+.05)}const y=(e=1,n=0)=>{const a=o(.92,1.1);t({t:n,f:620*a,f2:720*a,q:5,gain:.16*e,a:.012,dur:.11}),t({t:n,f:1150*a,f2:1300*a,q:6,gain:.09*e,a:.012,dur:.1}),r({t:n,type:"sawtooth",f:190*a,f2:240*a,dur:.09,gain:.035*e,lp:900})},q=(e,n=0)=>{r({t:n,f:120,f2:42,dur:.12+.2*e,gain:.25+.4*e}),t({t:n,type:"lowpass",f:380,q:.7,gain:.25+.3*e,dur:.08+.2*e})},B=(e,n)=>{const a=o(.85,1.18);e==="stone"||e==="wood"?(t({f:(e==="wood"?1300:2600)*a,q:3,gain:.13*n,dur:.035}),r({type:"triangle",f:(e==="wood"?260:520)*a,f2:200*a,dur:.04,gain:.07*n})):(t({f:1100*a,f2:700*a,q:1.3,gain:.16*n,dur:.07}),t({type:"highpass",f:3500,q:.7,gain:.04*n,dur:.03,t:.012})),r({f:95*a,f2:55,dur:.05,gain:.12*n})},x=(e,n=1)=>{const a=o(.9,1.15),u=e==="wood"?900:e==="grass"?1300:1900;t({f:u*a,f2:u*1.6*a,q:2.2,gain:.11*n,a:.01,dur:.09,pan:o(-.3,.3)}),t({type:"highpass",f:4e3,q:.6,gain:.03*n,dur:.05,t:.03})},G=(e,n=1)=>{for(let a=0;a<e;a++)t({t:a*.045,type:"highpass",f:o(700,1100),q:.8,gain:.2*n*(1-a/(e+1)),dur:.035})},l=(e,n={})=>e.forEach((a,u)=>{r({t:u*(n.gap||.08),type:n.type||"triangle",f:a,dur:n.dur||.5,gain:n.gain||.08,bus:"ui"}),r({t:u*(n.gap||.08)+.002,type:"sine",f:a*2,dur:(n.dur||.5)*.6,gain:(n.gain||.08)*.3,bus:"ui"})}),C={step:e=>B(e.kind,e.sprint?1.25:1),jump:e=>{y(.9),t({f:700,f2:1800,q:.8,gain:.06,dur:.15}),B(e.kind,.8)},land:e=>{const n=Math.min(1,(e.speed||0)/18)+(e.heavy?.5:0);q(Math.min(1.2,n)),B(e.kind,.8+n),e.from==="glide"&&(G(2,.6),t({f:1200,f2:400,q:.7,gain:.07,dur:.25})),e.heavy&&(y(1.1,.03),t({type:"lowpass",f:900,f2:200,q:.5,gain:.2,dur:.5}),c.duck(.6,.5))},glideOpen:()=>{G(4,1),t({f:400,f2:1600,q:.7,gain:.12,a:.03,dur:.35}),r({type:"triangle",f:520,f2:780,dur:.18,gain:.03,bus:"ui"})},glideClose:e=>{e.quiet||(G(2,.8),t({f:1400,f2:500,q:.7,gain:.08,dur:.2}))},climbStart:e=>{x(e.kind,1.2),y(.6)},grip:e=>x(e.kind,.9),climbJump:()=>{y(1),x("stone",1.4),t({f:600,f2:1600,q:.8,gain:.07,dur:.18})},pant:()=>{t({f:1300,f2:900,q:3,gain:.07,a:.06,dur:.22}),t({t:.32,f:900,f2:1200,q:3,gain:.05,a:.08,dur:.2})},mantle:()=>{y(.8),x("stone",1),q(.15,.2)},drop:()=>t({f:1200,f2:500,q:.8,gain:.07,dur:.18}),letGo:()=>{t({f:900,f2:300,q:3,gain:.12,a:.04,dur:.6}),x("stone",.8)},exhausted:()=>{t({f:1e3,f2:420,q:4,gain:.14,a:.05,dur:.7}),r({f:300,f2:170,dur:.4,gain:.07,bus:"ui"})},recovered:()=>{l([660,990],{gap:.07,dur:.3,gain:.05}),t({f:800,f2:1100,q:3,gain:.05,a:.08,dur:.3})},pulse:()=>{r({f:72,f2:55,dur:.07,gain:.3,bus:"ui"}),r({t:.13,f:66,f2:50,dur:.07,gain:.22,bus:"ui"}),r({type:"triangle",f:880,dur:.03,gain:.02,bus:"ui"})},fallout:()=>{t({type:"lowpass",f:3e3,f2:250,q:.7,gain:.18,a:.05,dur:.6}),c.duck(.5,.9)},respawn:()=>{l([523,659,784],{gap:.06,dur:.4,gain:.05}),t({f:2500,f2:6e3,q:1,gain:.04,a:.1,dur:.4})},summit:()=>{l([523,659,784,1047],{gap:.11,dur:.9,gain:.09}),l([392,523],{gap:.2,dur:1.4,gain:.05,type:"sine"}),c.duck(.4,1.2)},click:()=>r({type:"triangle",f:1100,f2:900,dur:.04,gain:.05,bus:"ui"}),swing:e=>{const n=o(.9,1.12),a=e.heavy?1.3:1;t({f:900*n,f2:2600*n,q:1.6,gain:.13*a,a:.02,dur:.12*a}),t({type:"highpass",f:3e3,q:.5,gain:.04,a:.02,dur:.08}),e.heavy?y(1):Math.random()<.4&&y(.6)},cast:e=>{y(1.1),l(e.id==="skyfall"?[392,523,659]:e.id==="whirl"?[523,659,784]:[659,880],{gap:.04,dur:.25,gain:.045}),t({f:500,f2:3e3,q:1.2,gain:.14,a:.05,dur:.3})},hit:e=>{const n=o(.9,1.1),a=e.crit?1.3:1;t({type:"lowpass",f:2400,f2:600,q:.8,gain:.32*a,a:.002,dur:.09}),r({type:"square",f:180*n,f2:70,dur:.09,gain:.12*a,lp:1200}),r({type:"triangle",f:1300*n,f2:900*n,dur:.05,gain:.05*a}),t({f:700*n,f2:1500,q:6,gain:.07,t:.03,dur:.09}),e.crit&&l([1568,2093],{gap:.03,dur:.2,gain:.04})},mobDie:()=>{r({f:600,f2:1400,dur:.12,gain:.08}),t({type:"highpass",f:2500,q:.6,gain:.12,dur:.15,t:.05}),q(.3),l([784,988,1319],{gap:.06,dur:.4,gain:.05})},levelUp:()=>{l([523,659,784,1047,1319],{gap:.08,dur:.9,gain:.08}),l([262,392],{gap:.25,dur:1.4,gain:.05,type:"sine"}),c.duck(.5,1.2)},jobUp:()=>{l([659,880,1175],{gap:.09,dur:.7,gain:.07})},hurt:()=>{y(1.2),q(.35),t({type:"lowpass",f:1800,f2:400,q:.7,gain:.2,dur:.12})},miss:()=>{t({f:2e3,f2:5e3,q:1,gain:.08,dur:.15}),r({type:"triangle",f:1400,f2:1900,dur:.1,gain:.04,bus:"ui"})},faint:()=>{r({f:440,f2:110,dur:1.2,gain:.1,bus:"ui"}),t({type:"lowpass",f:1200,f2:200,q:.7,gain:.15,a:.1,dur:1}),c.duck(.7,1.5)},wake:()=>l([392,523,659],{gap:.1,dur:.6,gain:.05}),notice:()=>{r({type:"triangle",f:880,f2:1320,dur:.08,gain:.06}),r({type:"triangle",t:.09,f:1320,dur:.06,gain:.05})},tele:()=>{r({type:"sawtooth",f:220,f2:520,dur:.6,gain:.04,lp:1400,a:.1}),t({f:400,f2:900,q:4,gain:.05,a:.2,dur:.5})},lunge:()=>{t({f:700,f2:300,q:1.5,gain:.14,dur:.2}),r({f:300,f2:160,dur:.12,gain:.08})},mobLand:()=>q(.12),deny:()=>{r({type:"square",f:150,dur:.08,gain:.05,lp:800,bus:"ui"}),r({type:"square",t:.1,f:120,dur:.1,gain:.05,lp:800,bus:"ui"})},lock:()=>{r({type:"triangle",f:1200,f2:1600,dur:.06,gain:.05,bus:"ui"}),r({type:"triangle",t:.05,f:1800,dur:.05,gain:.04,bus:"ui"})},unlock:()=>r({type:"triangle",f:1300,f2:800,dur:.07,gain:.04,bus:"ui"}),pickup:e=>{const n=e&&e.coin;r({type:"triangle",f:n?1500:900,f2:n?2100:1300,dur:.06,gain:.04,bus:"ui"}),n&&r({type:"sine",t:.05,f:2600,dur:.08,gain:.025,bus:"ui"})},rare:()=>{l([880,1175,1568,2093],{gap:.07,dur:.8,gain:.06}),t({type:"highpass",f:4e3,q:.5,gain:.05,a:.05,dur:.6})},potion:()=>{t({f:500,f2:1400,q:3,gain:.08,a:.02,dur:.25}),l([659,988],{gap:.08,dur:.4,gain:.045})},equip:()=>{r({type:"square",f:420,f2:300,dur:.05,gain:.04,lp:1500,bus:"ui"}),r({type:"triangle",t:.05,f:1250,dur:.06,gain:.04,bus:"ui"})},sit:()=>{t({type:"lowpass",f:600,q:.7,gain:.08,dur:.12}),r({type:"sine",f:440,f2:330,dur:.3,gain:.03,bus:"ui"})},burst:()=>{t({f:300,f2:1200,q:1,gain:.25,a:.01,dur:.35}),q(.25)},dodge:()=>{t({f:600,f2:1800,q:.9,gain:.12,a:.02,dur:.2}),G(2,.5)},slam:()=>{q(1.1),t({type:"lowpass",f:600,f2:80,q:.6,gain:.35,dur:.6}),r({f:80,f2:35,dur:.5,gain:.3}),c.duck(.5,.5)},bird:()=>{const e=o(2300,3400),n=2+(Math.random()*3|0),a=o(-.8,.8);for(let u=0;u<n;u++)r({t:u*.11,f:e*o(.9,1.1),f2:e*o(1.15,1.35),dur:.06,gain:.025,bus:"amb",pan:a})}};return c.play=(e,n={})=>{if(S[e]=(S[e]||0)+1,!(!i||A||!C[e]))try{C[e](n)}catch{}},c.add=(e,n)=>{C[e]=n},c.fx={tone:r,nz:t,chime:l,thud:q,grunt:y,flap:G},c.duck=(e,n)=>{if(!i)return;const a=i.currentTime;h.gain.cancelScheduledValues(a),h.gain.setTargetAtTime(1-e,a,.03),h.gain.setTargetAtTime(1,a+n,.25)},c.update=(e,n)=>{const a=n.speed,u=n.glide?1:0,f=Math.min(1,Math.max(0,(a-2.5)/22));if(c.level.wind=Math.min(.6,f**1.2*.55+u*.1),c.level.flutter=u*(.05+.08*Math.min(1,a/9)),!i||!m)return;const s=i.currentTime,g=n.playing?1:0;m.hiG.gain.setTargetAtTime(c.level.wind*g,s,.12),m.hiF.frequency.setTargetAtTime(380+a*48,s,.2),m.loG.gain.setTargetAtTime(Math.min(.5,a/26)*.5*g,s,.15),m.flG.gain.setTargetAtTime(c.level.flutter*g,s,.08),m.lfo.frequency.setTargetAtTime(9+a*.8,s,.2),m.bG.gain.setTargetAtTime(.09*g+.04*Math.min(1,n.height/20),s,.5),n.playing&&(R-=e,R<=0&&(R=o(4,10),n.height<12&&c.play("bird")))},c.setSfxVol=e=>{if(T=Math.max(0,Math.min(1,e)),!i)return;const n=i.currentTime;for(const[a,u]of[["sfx",.9],["ui",.6],["wind",.9],["amb",.5]])d[a].gain.setTargetAtTime(u*T,n,.03)},c.ctx=()=>i,c.music=()=>d.music||null,c.noise=()=>v,c.setMuted=e=>{A=!!e,w&&w.gain.setTargetAtTime(A?0:.85,i.currentTime,.05)},c})();
+// Shared (from Skyfold): sound: everything synthesized with WebAudio. Mix: sfx / wind / ambience / ui buses -> duck -> compressor -> master.
+// Generic engine: keyboard, mouse, gamepad and touch feed one snapshot. Game-specific sounds live in the play() switch: add your own names there.
+// Mute zeroes the master. play(name) counts every request (QA reads the counts) even before the context exists.
+window.AUDIO = (() => {
+  let ac = null, master, comp, duckG, noiseBuf, wind = null, birdT = 3, muted = false, sfxVol = 1;
+  const bus = {}, played = {};
+  const A = { played, ready: () => !!ac, muted: () => muted, level: {} };
+  const rr = (a, b) => a + Math.random() * (b - a);
+
+  A.init = () => {
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { ac = new AC(); } catch (e) { ac = null; return; }
+    comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
+    master = ac.createGain(); master.gain.value = muted ? 0 : 0.85; comp.connect(master); master.connect(ac.destination);
+    duckG = ac.createGain(); duckG.connect(comp);
+    const mk = (name, g, out) => { bus[name] = ac.createGain(); bus[name].gain.value = g; bus[name].connect(out); };
+    mk('sfx', 0.9 * sfxVol, comp); mk('ui', 0.6 * sfxVol, comp); mk('wind', 0.9 * sfxVol, duckG); mk('amb', 0.5 * sfxVol, duckG);
+    bus.music = ac.createGain(); bus.music.gain.value = 1; bus.music.connect(comp);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); let b = 0;
+    for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = 0.97 * b + 0.03 * w; d[i] = w * 0.6 + b * 2.2; }   // white with some warmth
+    startWind();
+  };
+
+  function loopNoise(rate = 1) { const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = rate; s.start(0, Math.random() * 2); return s; }
+  function startWind() {
+    const filt = (type, f, q) => { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; };
+    const gain = v => { const g = ac.createGain(); g.gain.value = v; return g; };
+    // speed wind: a whistling band plus a low rumble
+    const hiF = filt('bandpass', 500, 0.9), hiG = gain(0); loopNoise().connect(hiF).connect(hiG).connect(bus.wind);
+    const loF = filt('lowpass', 170, 0.7), loG = gain(0); loopNoise(0.7).connect(loF).connect(loG).connect(bus.wind);
+    // glider cloth flutter: high noise chopped by a fast LFO
+    const flF = filt('highpass', 1400, 0.5), flG = gain(0), flAM = gain(0.5), lfo = ac.createOscillator(), lfoG = gain(0.5);
+    lfo.frequency.value = 13; lfo.connect(lfoG).connect(flAM.gain); lfo.start();
+    loopNoise(1.2).connect(flF).connect(flAM).connect(flG).connect(bus.wind);
+    // island breeze bed with a slow swell
+    const bF = filt('lowpass', 520, 0.5), bG = gain(0.09), sw = ac.createOscillator(), swG = gain(220);
+    sw.frequency.value = 0.07; sw.connect(swG).connect(bF.frequency); sw.start();
+    loopNoise(0.5).connect(bF).connect(bG).connect(bus.amb);
+    wind = { hiF, hiG, loG, flG, lfo, bG };
+  }
+
+  function env(g, t, a, peak, dur) {
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + dur);
+  }
+  function out(node, o) {
+    if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = o.pan; node.connect(p); p.connect(bus[o.bus || 'sfx']); }
+    else node.connect(bus[o.bus || 'sfx']);
+  }
+  function nz(o) {
+    const t = ac.currentTime + (o.t || 0), dur = o.dur || 0.1, a = o.a || 0.004;
+    const s = ac.createBufferSource(); s.buffer = noiseBuf; s.playbackRate.value = o.rate || 1;
+    const f = ac.createBiquadFilter(); f.type = o.type || 'bandpass'; f.Q.value = o.q || 1;
+    f.frequency.setValueAtTime(o.f || 1000, t); if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t + a + dur);
+    const g = ac.createGain(); env(g, t, a, o.gain || 0.2, dur);
+    s.connect(f).connect(g); out(g, o); s.start(t, Math.random() * 1.5); s.stop(t + a + dur + 0.05);
+  }
+  function tone(o) {
+    const t = ac.currentTime + (o.t || 0), dur = o.dur || 0.1, a = o.a || 0.004;
+    const s = ac.createOscillator(); s.type = o.type || 'sine'; s.frequency.setValueAtTime(o.f, t); if (o.f2) s.frequency.exponentialRampToValueAtTime(o.f2, t + a + dur);
+    const g = ac.createGain(); env(g, t, a, o.gain || 0.2, dur);
+    let n = g; if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; g.connect(f); n = f; }
+    s.connect(g); out(n, o); s.start(t); s.stop(t + a + dur + 0.05);
+  }
+  const grunt = (k = 1, t = 0) => {   // a short breathy effort, made of noise through two vowel formants
+    const p = rr(0.92, 1.1);
+    nz({ t, f: 620 * p, f2: 720 * p, q: 5, gain: 0.16 * k, a: 0.012, dur: 0.11 });
+    nz({ t, f: 1150 * p, f2: 1300 * p, q: 6, gain: 0.09 * k, a: 0.012, dur: 0.1 });
+    tone({ t, type: 'sawtooth', f: 190 * p, f2: 240 * p, dur: 0.09, gain: 0.035 * k, lp: 900 });
+  };
+  const thud = (k, t = 0) => { tone({ t, f: 120, f2: 42, dur: 0.12 + 0.2 * k, gain: 0.25 + 0.4 * k }); nz({ t, type: 'lowpass', f: 380, q: 0.7, gain: 0.25 + 0.3 * k, dur: 0.08 + 0.2 * k }); };
+  const foot = (kind, k) => {
+    const p = rr(0.85, 1.18);
+    if (kind === 'stone' || kind === 'wood') {
+      nz({ f: (kind === 'wood' ? 1300 : 2600) * p, q: 3, gain: 0.13 * k, dur: 0.035 });
+      tone({ type: 'triangle', f: (kind === 'wood' ? 260 : 520) * p, f2: 200 * p, dur: 0.04, gain: 0.07 * k });
+    } else {
+      nz({ f: 1100 * p, f2: 700 * p, q: 1.3, gain: 0.16 * k, dur: 0.07 });
+      nz({ type: 'highpass', f: 3500, q: 0.7, gain: 0.04 * k, dur: 0.03, t: 0.012 });
+    }
+    tone({ f: 95 * p, f2: 55, dur: 0.05, gain: 0.12 * k });
+  };
+  const scrape = (kind, k = 1) => {
+    const p = rr(0.9, 1.15), f = kind === 'wood' ? 900 : kind === 'grass' ? 1300 : 1900;
+    nz({ f: f * p, f2: f * 1.6 * p, q: 2.2, gain: 0.11 * k, a: 0.01, dur: 0.09, pan: rr(-0.3, 0.3) });
+    nz({ type: 'highpass', f: 4000, q: 0.6, gain: 0.03 * k, dur: 0.05, t: 0.03 });
+  };
+  const flap = (n, k = 1) => { for (let i = 0; i < n; i++) nz({ t: i * 0.045, type: 'highpass', f: rr(700, 1100), q: 0.8, gain: 0.2 * k * (1 - i / (n + 1)), dur: 0.035 }); };
+  const chime = (notes, o = {}) => notes.forEach((f, i) => {
+    tone({ t: i * (o.gap || 0.08), type: o.type || 'triangle', f, dur: o.dur || 0.5, gain: o.gain || 0.08, bus: 'ui' });
+    tone({ t: i * (o.gap || 0.08) + 0.002, type: 'sine', f: f * 2, dur: (o.dur || 0.5) * 0.6, gain: (o.gain || 0.08) * 0.3, bus: 'ui' });
+  });
+
+  const SFX = {
+    step: e => foot(e.kind, e.sprint ? 1.25 : 1),
+    jump: e => { grunt(0.9); nz({ f: 700, f2: 1800, q: 0.8, gain: 0.06, dur: 0.15 }); foot(e.kind, 0.8); },
+    land: e => {
+      const k = Math.min(1, (e.speed || 0) / 18) + (e.heavy ? 0.5 : 0);
+      thud(Math.min(1.2, k)); foot(e.kind, 0.8 + k);
+      if (e.from === 'glide') { flap(2, 0.6); nz({ f: 1200, f2: 400, q: 0.7, gain: 0.07, dur: 0.25 }); }
+      if (e.heavy) { grunt(1.1, 0.03); nz({ type: 'lowpass', f: 900, f2: 200, q: 0.5, gain: 0.2, dur: 0.5 }); A.duck(0.6, 0.5); }
+    },
+    glideOpen: () => { flap(4, 1); nz({ f: 400, f2: 1600, q: 0.7, gain: 0.12, a: 0.03, dur: 0.35 }); tone({ type: 'triangle', f: 520, f2: 780, dur: 0.18, gain: 0.03, bus: 'ui' }); },
+    glideClose: e => { if (e.quiet) return; flap(2, 0.8); nz({ f: 1400, f2: 500, q: 0.7, gain: 0.08, dur: 0.2 }); },
+    climbStart: e => { scrape(e.kind, 1.2); grunt(0.6); },
+    grip: e => scrape(e.kind, 0.9),
+    climbJump: () => { grunt(1); scrape('stone', 1.4); nz({ f: 600, f2: 1600, q: 0.8, gain: 0.07, dur: 0.18 }); },
+    pant: () => { nz({ f: 1300, f2: 900, q: 3, gain: 0.07, a: 0.06, dur: 0.22 }); nz({ t: 0.32, f: 900, f2: 1200, q: 3, gain: 0.05, a: 0.08, dur: 0.2 }); },
+    mantle: () => { grunt(0.8); scrape('stone', 1); thud(0.15, 0.2); },
+    drop: () => nz({ f: 1200, f2: 500, q: 0.8, gain: 0.07, dur: 0.18 }),
+    letGo: () => { nz({ f: 900, f2: 300, q: 3, gain: 0.12, a: 0.04, dur: 0.6 }); scrape('stone', 0.8); },
+    exhausted: () => { nz({ f: 1000, f2: 420, q: 4, gain: 0.14, a: 0.05, dur: 0.7 }); tone({ f: 300, f2: 170, dur: 0.4, gain: 0.07, bus: 'ui' }); },
+    recovered: () => { chime([660, 990], { gap: 0.07, dur: 0.3, gain: 0.05 }); nz({ f: 800, f2: 1100, q: 3, gain: 0.05, a: 0.08, dur: 0.3 }); },
+    pulse: () => { tone({ f: 72, f2: 55, dur: 0.07, gain: 0.3, bus: 'ui' }); tone({ t: 0.13, f: 66, f2: 50, dur: 0.07, gain: 0.22, bus: 'ui' }); tone({ type: 'triangle', f: 880, dur: 0.03, gain: 0.02, bus: 'ui' }); },
+    fallout: () => { nz({ type: 'lowpass', f: 3000, f2: 250, q: 0.7, gain: 0.18, a: 0.05, dur: 0.6 }); A.duck(0.5, 0.9); },
+    respawn: () => { chime([523, 659, 784], { gap: 0.06, dur: 0.4, gain: 0.05 }); nz({ f: 2500, f2: 6000, q: 1, gain: 0.04, a: 0.1, dur: 0.4 }); },
+    summit: () => { chime([523, 659, 784, 1047], { gap: 0.11, dur: 0.9, gain: 0.09 }); chime([392, 523], { gap: 0.2, dur: 1.4, gain: 0.05, type: 'sine' }); A.duck(0.4, 1.2); },
+    click: () => tone({ type: 'triangle', f: 1100, f2: 900, dur: 0.04, gain: 0.05, bus: 'ui' }),
+    // ---- combat ----
+    swing: e => { const p = rr(0.9, 1.12), h = e.heavy ? 1.3 : 1; nz({ f: 900 * p, f2: 2600 * p, q: 1.6, gain: 0.13 * h, a: 0.02, dur: 0.12 * h }); nz({ type: 'highpass', f: 3000, q: 0.5, gain: 0.04, a: 0.02, dur: 0.08 }); if (e.heavy) grunt(1); else if (Math.random() < 0.4) grunt(0.6); },
+    cast: e => { grunt(1.1); chime(e.id === 'skyfall' ? [392, 523, 659] : e.id === 'whirl' ? [523, 659, 784] : [659, 880], { gap: 0.04, dur: 0.25, gain: 0.045 });
+      nz({ f: 500, f2: 3000, q: 1.2, gain: 0.14, a: 0.05, dur: 0.3 }); },
+    hit: e => { const p = rr(0.9, 1.1), k = e.crit ? 1.3 : 1;
+      nz({ type: 'lowpass', f: 2400, f2: 600, q: 0.8, gain: 0.32 * k, a: 0.002, dur: 0.09 }); tone({ type: 'square', f: 180 * p, f2: 70, dur: 0.09, gain: 0.12 * k, lp: 1200 });
+      tone({ type: 'triangle', f: 1300 * p, f2: 900 * p, dur: 0.05, gain: 0.05 * k }); nz({ f: 700 * p, f2: 1500, q: 6, gain: 0.07, t: 0.03, dur: 0.09 });   // squeak
+      if (e.crit) chime([1568, 2093], { gap: 0.03, dur: 0.2, gain: 0.04 }); },
+    mobDie: () => { tone({ f: 600, f2: 1400, dur: 0.12, gain: 0.08 }); nz({ type: 'highpass', f: 2500, q: 0.6, gain: 0.12, dur: 0.15, t: 0.05 }); thud(0.3); chime([784, 988, 1319], { gap: 0.06, dur: 0.4, gain: 0.05 }); },
+    levelUp: () => { chime([523, 659, 784, 1047, 1319], { gap: 0.08, dur: 0.9, gain: 0.08 }); chime([262, 392], { gap: 0.25, dur: 1.4, gain: 0.05, type: 'sine' }); A.duck(0.5, 1.2); },
+    jobUp: () => { chime([659, 880, 1175], { gap: 0.09, dur: 0.7, gain: 0.07 }); },
+    hurt: () => { grunt(1.2); thud(0.35); nz({ type: 'lowpass', f: 1800, f2: 400, q: 0.7, gain: 0.2, dur: 0.12 }); },
+    miss: () => { nz({ f: 2000, f2: 5000, q: 1, gain: 0.08, dur: 0.15 }); tone({ type: 'triangle', f: 1400, f2: 1900, dur: 0.1, gain: 0.04, bus: 'ui' }); },
+    faint: () => { tone({ f: 440, f2: 110, dur: 1.2, gain: 0.1, bus: 'ui' }); nz({ type: 'lowpass', f: 1200, f2: 200, q: 0.7, gain: 0.15, a: 0.1, dur: 1 }); A.duck(0.7, 1.5); },
+    wake: () => chime([392, 523, 659], { gap: 0.1, dur: 0.6, gain: 0.05 }),
+    notice: () => { tone({ type: 'triangle', f: 880, f2: 1320, dur: 0.08, gain: 0.06 }); tone({ type: 'triangle', t: 0.09, f: 1320, dur: 0.06, gain: 0.05 }); },
+    tele: () => { tone({ type: 'sawtooth', f: 220, f2: 520, dur: 0.6, gain: 0.04, lp: 1400, a: 0.1 }); nz({ f: 400, f2: 900, q: 4, gain: 0.05, a: 0.2, dur: 0.5 }); },
+    lunge: () => { nz({ f: 700, f2: 300, q: 1.5, gain: 0.14, dur: 0.2 }); tone({ f: 300, f2: 160, dur: 0.12, gain: 0.08 }); },
+    mobLand: () => thud(0.12),
+    deny: () => { tone({ type: 'square', f: 150, dur: 0.08, gain: 0.05, lp: 800, bus: 'ui' }); tone({ type: 'square', t: 0.1, f: 120, dur: 0.1, gain: 0.05, lp: 800, bus: 'ui' }); },
+    lock: () => { tone({ type: 'triangle', f: 1200, f2: 1600, dur: 0.06, gain: 0.05, bus: 'ui' }); tone({ type: 'triangle', t: 0.05, f: 1800, dur: 0.05, gain: 0.04, bus: 'ui' }); },
+    unlock: () => tone({ type: 'triangle', f: 1300, f2: 800, dur: 0.07, gain: 0.04, bus: 'ui' }),
+    pickup: e => { const g = e && e.coin; tone({ type: 'triangle', f: g ? 1500 : 900, f2: g ? 2100 : 1300, dur: 0.06, gain: 0.04, bus: 'ui' }); if (g) tone({ type: 'sine', t: 0.05, f: 2600, dur: 0.08, gain: 0.025, bus: 'ui' }); },
+    rare: () => { chime([880, 1175, 1568, 2093], { gap: 0.07, dur: 0.8, gain: 0.06 }); nz({ type: 'highpass', f: 4000, q: 0.5, gain: 0.05, a: 0.05, dur: 0.6 }); },
+    potion: () => { nz({ f: 500, f2: 1400, q: 3, gain: 0.08, a: 0.02, dur: 0.25 }); chime([659, 988], { gap: 0.08, dur: 0.4, gain: 0.045 }); },
+    equip: () => { tone({ type: 'square', f: 420, f2: 300, dur: 0.05, gain: 0.04, lp: 1500, bus: 'ui' }); tone({ type: 'triangle', t: 0.05, f: 1250, dur: 0.06, gain: 0.04, bus: 'ui' }); },
+    sit: () => { nz({ type: 'lowpass', f: 600, q: 0.7, gain: 0.08, dur: 0.12 }); tone({ type: 'sine', f: 440, f2: 330, dur: 0.3, gain: 0.03, bus: 'ui' }); },
+    burst: () => { nz({ f: 300, f2: 1200, q: 1, gain: 0.25, a: 0.01, dur: 0.35 }); thud(0.25); },
+    dodge: () => { nz({ f: 600, f2: 1800, q: 0.9, gain: 0.12, a: 0.02, dur: 0.2 }); flap(2, 0.5); },
+    slam: () => { thud(1.1); nz({ type: 'lowpass', f: 600, f2: 80, q: 0.6, gain: 0.35, dur: 0.6 }); tone({ f: 80, f2: 35, dur: 0.5, gain: 0.3 }); A.duck(0.5, 0.5); },
+    bird: () => { const f = rr(2300, 3400), n = 2 + (Math.random() * 3 | 0), pan = rr(-0.8, 0.8); for (let i = 0; i < n; i++) tone({ t: i * 0.11, f: f * rr(0.9, 1.1), f2: f * rr(1.15, 1.35), dur: 0.06, gain: 0.025, bus: 'amb', pan }); },
+  };
+  A.play = (name, e = {}) => {
+    played[name] = (played[name] || 0) + 1;
+    if (!ac || muted || !SFX[name]) return;
+    try { SFX[name](e); } catch (err) { /* a dropped sound is never worth a crash */ }
+  };
+  A.add = (name, fn) => { SFX[name] = fn; };   // games add their own sounds, built from the same helpers
+  A.fx = { tone, nz, chime, thud, grunt, flap };
+  A.duck = (amount, time) => {
+    if (!ac) return; const t = ac.currentTime;
+    duckG.gain.cancelScheduledValues(t); duckG.gain.setTargetAtTime(1 - amount, t, 0.03); duckG.gain.setTargetAtTime(1, t + time, 0.25);
+  };
+  // continuous layers follow the player every frame
+  A.update = (dt, s) => {
+    const sp = s.speed, glide = s.glide ? 1 : 0, k = Math.min(1, Math.max(0, (sp - 2.5) / 22));
+    A.level.wind = Math.min(0.6, k ** 1.2 * 0.55 + glide * 0.1); A.level.flutter = glide * (0.05 + 0.08 * Math.min(1, sp / 9));
+    if (!ac || !wind) return;
+    const t = ac.currentTime, on = s.playing ? 1 : 0;
+    wind.hiG.gain.setTargetAtTime(A.level.wind * on, t, 0.12); wind.hiF.frequency.setTargetAtTime(380 + sp * 48, t, 0.2);
+    wind.loG.gain.setTargetAtTime(Math.min(0.5, sp / 26) * 0.5 * on, t, 0.15);
+    wind.flG.gain.setTargetAtTime(A.level.flutter * on, t, 0.08); wind.lfo.frequency.setTargetAtTime(9 + sp * 0.8, t, 0.2);
+    wind.bG.gain.setTargetAtTime(0.09 * on + 0.04 * Math.min(1, s.height / 20), t, 0.5);
+    if (s.playing) { birdT -= dt; if (birdT <= 0) { birdT = rr(4, 10); if (s.height < 12) A.play('bird'); } }
+  };
+  // volume for every sound effect bus (0-1); music has its own bus (A.music()) so it can get its own slider
+  A.setSfxVol = v => { sfxVol = Math.max(0, Math.min(1, v)); if (!ac) return; const t = ac.currentTime; for (const [n, b] of [['sfx', 0.9], ['ui', 0.6], ['wind', 0.9], ['amb', 0.5]]) bus[n].gain.setTargetAtTime(b * sfxVol, t, 0.03); };
+  A.ctx = () => ac; A.music = () => bus.music || null; A.noise = () => noiseBuf;
+  A.setMuted = m => { muted = !!m; if (master) master.gain.setTargetAtTime(muted ? 0 : 0.85, ac.currentTime, 0.05); };
+  return A;
+})();

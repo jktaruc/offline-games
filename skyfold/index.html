@@ -7,13 +7,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#a9d3f2" />
   <title>Skyfold</title>
+  <link rel="icon" type="image/svg+xml" href="ui/emblem.svg" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="look.css" />
   <link rel="stylesheet" href="menu.css" />
   <link rel="stylesheet" href="ui/icons.css" />
   <link rel="stylesheet" href="ui.css" />
-  <script>window.addEventListener("error",function(e){try{var r=document.querySelector("#title .panel")||document.body,t=document.getElementById("bootErr")||r.appendChild(document.createElement("p"));t.id="bootErr",t.style.cssText="color:#ffb0a0;font:700 13px sans-serif;word-break:break-all;margin:10px 0",t.textContent+="Startup error: "+e.message+" ("+String(e.filename||"").split("/").pop()+":"+e.lineno+") "}catch{}});
-</script>
+  <script>/* startup errors show on the title screen (so a phone screenshot tells us what broke) */
+    window.addEventListener('error', function (e) { try { var p = document.querySelector('#title .panel') || document.body, d = document.getElementById('bootErr') || p.appendChild(document.createElement('p')); d.id = 'bootErr'; d.style.cssText = 'color:#ffb0a0;font:700 13px sans-serif;word-break:break-all;margin:10px 0'; d.textContent += 'Startup error: ' + e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ') '; } catch (_) {} });
+  </script>
 <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-180.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -67,6 +69,7 @@
       <div class="gl" id="s-gl"></div>
     </div>
     <div id="expbar"><div class="b" title="Base EXP"><i id="s-exp"></i></div><div class="j" title="Job EXP"><i id="s-jexp"></i></div></div>
+    <div id="timing" hidden><span></span><i></i></div>
     <div id="skillbar"></div>
     <div id="reticle"><i></i></div>
     <div id="mobbars"></div>
@@ -79,7 +82,7 @@
   <div id="title" class="screen">
     <div class="panel">
       <h1>Sky<span>fold</span></h1>
-      <p class="tag" id="ver">Chapter 1 &middot; v1.2.0-dev (combat feel)</p>
+      <p class="tag" id="ver">Chapter 1 &middot; v1.2.0-dev (balance 2)</p>
       <p class="tag">A Novice, a cape and a sky full of islands. Climb anything. Glide from everything.</p>
       <div id="slots"></div>
       <button id="play" class="primary" hidden>Click to play</button>
@@ -145,7 +148,20 @@
   <script src="map.js"></script>
   <script src="game.js"></script>
   <script src="menu.js"></script>
-<script>"serviceWorker"in navigator&&navigator.serviceWorker.register("sw.js").then(e=>{const r=e.installing;!r||navigator.serviceWorker.controller||r.addEventListener("statechange",()=>{if(r.state!=="activated")return;const t=document.createElement("div");t.textContent="✓ Saved! This game now works without internet.",t.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004",document.body.appendChild(t),setTimeout(()=>t.remove(),5e3)})}).catch(()=>{}),"serviceWorker"in navigator&&navigator.serviceWorker.controller&&navigator.serviceWorker.addEventListener("controllerchange",()=>{const e=document.createElement("button");e.textContent="⟳ New version ready: tap to update",e.style.cssText="position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);background:#1565c0;color:#fff;border:0;padding:12px 18px;border-radius:14px;font:700 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0006;cursor:pointer",e.onclick=()=>location.reload(),document.body.appendChild(e)},{once:!0});
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
+  const w = r.installing; if (!w || navigator.serviceWorker.controller) return;
+  w.addEventListener('statechange', () => { if (w.state !== 'activated') return;
+    const b = document.createElement('div'); b.textContent = '✓ Saved! This game now works without internet.';
+    b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:14px;font:600 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0004';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 5000); });
+}).catch(() => {});
+// an update was cached in the background (the page still runs the old copy): offer a one-tap reload instead of "reload twice"
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => {
+  const b = document.createElement('button'); b.textContent = '⟳ New version ready: tap to update';
+  b.style.cssText = 'position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);background:#1565c0;color:#fff;border:0;padding:12px 18px;border-radius:14px;font:700 15px system-ui,sans-serif;z-index:99999;box-shadow:0 4px 14px #0006;cursor:pointer';
+  b.onclick = () => location.reload(); document.body.appendChild(b);
+}, { once: true });
 </script>
 </body>
 </html>

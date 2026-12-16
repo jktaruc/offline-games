@@ -1,1 +1,39 @@
-window.PHYS=(()=>{const s=WORLD,w=.35,r=[w,.85,1.3],e={ground:!1,gkind:"grass",wall:!1,wnx:0,wny:0,wnz:1,wkind:"stone",wd:1e9,ceil:!1};function a(t,i){e.ground=!1,e.ceil=!1;for(let f=0;f<4;f++){let o=!1;for(let l=0;l<r.length;l++){const n=s.query(t.x,t.y+r[l],t.z,w);if(l===0&&n.gd<w+.03&&(e.ground=!0,e.gkind=n.gkind),n.wd<w+.06&&n.wd<e.wd&&(e.wd=n.wd,e.wall=!0,e.wnx=n.wnx,e.wny=n.wny,e.wnz=n.wnz,e.wkind=n.wkind),n.d>=w)continue;const d=w-n.d;if(n.ny>=s.WALK)t.y+=Math.min(d/n.ny,.6),i.y<0&&(i.y=0),l===0&&(e.ground=!0,e.gkind=n.kind);else{t.x+=n.nx*d,t.y+=n.ny*d,t.z+=n.nz*d;const y=i.x*n.nx+i.y*n.ny+i.z*n.nz;y<0&&(i.x-=n.nx*y,i.y-=n.ny*y,i.z-=n.nz*y),n.ny<-.4&&(e.ceil=!0)}o=!0}if(!o)break}}function u(t,i,f){e.wall=!1,e.wd=1e9;const o=Math.max(1,Math.ceil(Math.hypot(i.x,i.y,i.z)*f/.2));for(let l=0;l<o;l++)t.x+=i.x*f/o,t.y+=i.y*f/o,t.z+=i.z*f/o,a(t,i);return e}return{R:w,SPH:r,C:e,resolve:a,move:u,free:(t,i,f,o=.02)=>r.every(l=>s.dist(t,i+l,f,w)>w-o)}})();
+// Shared (from Skyfold): physics: the player is a capsule made of three stacked spheres, pushed out of the world (terrain + colliders).
+// Contract: needs a global WORLD with query(x,y,z,r), groundAt, hAt (see skyfold/world.js). Third-person controller games reuse it as is.
+// Walkable contacts (up to 55°) push straight up so the player never slides on slopes; steeper ones are walls.
+window.PHYS = (() => {
+  const W = WORLD, R = 0.35, SPH = [R, 0.85, 1.3];   // sphere centres above the feet: the capsule spans 0 to 1.65 m
+  const C = { ground: false, gkind: 'grass', wall: false, wnx: 0, wny: 0, wnz: 1, wkind: 'stone', wd: 1e9, ceil: false };
+  function resolve(p, v) {
+    C.ground = false; C.ceil = false;
+    for (let it = 0; it < 4; it++) {
+      let moved = false;
+      for (let s = 0; s < SPH.length; s++) {
+        const q = W.query(p.x, p.y + SPH[s], p.z, R);
+        if (s === 0 && q.gd < R + 0.03) { C.ground = true; C.gkind = q.gkind; }
+        if (q.wd < R + 0.06 && q.wd < C.wd) { C.wd = q.wd; C.wall = true; C.wnx = q.wnx; C.wny = q.wny; C.wnz = q.wnz; C.wkind = q.wkind; }
+        if (q.d >= R) continue;
+        const pen = R - q.d;
+        if (q.ny >= W.WALK) { p.y += Math.min(pen / q.ny, 0.6); if (v.y < 0) v.y = 0; if (s === 0) { C.ground = true; C.gkind = q.kind; } }
+        else {
+          p.x += q.nx * pen; p.y += q.ny * pen; p.z += q.nz * pen;
+          const vn = v.x * q.nx + v.y * q.ny + v.z * q.nz;
+          if (vn < 0) { v.x -= q.nx * vn; v.y -= q.ny * vn; v.z -= q.nz * vn; }
+          if (q.ny < -0.4) C.ceil = true;
+        }
+        moved = true;
+      }
+      if (!moved) break;
+    }
+  }
+  // move by v*dt in sub-steps short enough that nothing tunnels; contact flags describe the whole move
+  function move(p, v, dt) {
+    C.wall = false; C.wd = 1e9;
+    const n = Math.max(1, Math.ceil(Math.hypot(v.x, v.y, v.z) * dt / 0.2));
+    for (let k = 0; k < n; k++) { p.x += v.x * dt / n; p.y += v.y * dt / n; p.z += v.z * dt / n; resolve(p, v); }
+    return C;
+  }
+  // is a capsule at p free of the world (with a little margin)?
+  const free = (x, y, z, m = 0.02) => SPH.every(o => W.dist(x, y + o, z, R) > R - m);
+  return { R, SPH, C, resolve, move, free };
+})();

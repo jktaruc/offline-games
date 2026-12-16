@@ -1,1 +1,28 @@
-window.SPRITES=(()=>{const p={},s=n=>p[n]||(p[n]=new THREE.MeshLambertMaterial({color:n})),e={leg:new THREE.CapsuleGeometry(.11,.62,3,8),body:new THREE.CapsuleGeometry(.25,.36,4,10),head:new THREE.SphereGeometry(.21,12,8),arm:new THREE.CapsuleGeometry(.07,.46,3,8),box:new THREE.BoxGeometry(1,1,1),wheel:new THREE.CylinderGeometry(.28,.28,.14,12)};e.leg.translate(0,-.42,0),e.arm.translate(0,-.3,0);const i=[9263675,11038794,12618334,8014382],R=(n,c,l,w,h,t,d,E)=>{const a=new THREE.Mesh(e.box,s(c));return a.scale.set(l,w,h),a.position.set(t,d,E),n.add(a),a};function T(n={}){let c=0;function l(w,h=3426654){const t=new THREE.Group,d=s(i[c++%i.length]),E=new THREE.Mesh(e.body,s(w));E.position.y=1.42,E.scale.z=.7,t.add(E);const a=new THREE.Mesh(e.head,d);a.position.y=2.04,t.add(a);const m=new THREE.Mesh(e.box,s(1774089));m.scale.set(.4,.14,.4),m.position.set(0,2.2,-.03),t.add(m);const u=[-1,1].map(r=>{const o=new THREE.Mesh(e.leg,s(h));return o.position.set(r*.13,1.02,0),t.add(o),o}),H=[-1,1].map(r=>{const o=new THREE.Mesh(e.arm,d);return o.position.set(r*.33,1.74,0),o.rotation.z=r*.08,t.add(o),o});if(n.shadow){const r=n.shadow(.9,.9,!0);r.position.y=.02,t.add(r)}return t.userData={legs:u,arms:H},t}return{person:l,part:R,mat:s,GEO:e}}return{make:T,mat:s,part:R,GEO:e,SKIN:i}})();
+// Shared low-poly "sprites" (procedural Three.js characters and props) for every game. Needs THREE loaded first.
+// Use: const { person, part, mat } = window.SPRITES.make({ shadow: (w, l, round) => mesh });  (shadow is optional)
+// Add new reusable figures here; games pick the ones they need. Front is +z.
+window.SPRITES = (() => {
+  const mats = {}, mat = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
+  const GEO = { leg: new THREE.CapsuleGeometry(0.11, 0.62, 3, 8), body: new THREE.CapsuleGeometry(0.25, 0.36, 4, 10), head: new THREE.SphereGeometry(0.21, 12, 8),
+    arm: new THREE.CapsuleGeometry(0.07, 0.46, 3, 8), box: new THREE.BoxGeometry(1, 1, 1), wheel: new THREE.CylinderGeometry(0.28, 0.28, 0.14, 12) };
+  GEO.leg.translate(0, -0.42, 0); GEO.arm.translate(0, -0.3, 0);   // pivots at the hip / shoulder
+  const SKIN = [0x8d5a3b, 0xa8704a, 0xc08a5e, 0x7a4a2e];
+  const part = (g, c, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(GEO.box, mat(c)); m.scale.set(sx, sy, sz); m.position.set(x, y, z); g.add(m); return m; };
+  function make(opts = {}) {
+    let skinK = 0;
+    // a person. userData: legs, arms ([left, right]; rotation.z lifts an arm sideways)
+    function person(shirt, pants = 0x34495e) {
+      const g = new THREE.Group(), skin = mat(SKIN[skinK++ % SKIN.length]);
+      const body = new THREE.Mesh(GEO.body, mat(shirt)); body.position.y = 1.42; body.scale.z = 0.7; g.add(body);
+      const head = new THREE.Mesh(GEO.head, skin); head.position.y = 2.04; g.add(head);
+      const hair = new THREE.Mesh(GEO.box, mat(0x1b1209)); hair.scale.set(0.4, 0.14, 0.4); hair.position.set(0, 2.2, -0.03); g.add(hair);
+      const legs = [-1, 1].map(s => { const l = new THREE.Mesh(GEO.leg, mat(pants)); l.position.set(s * 0.13, 1.02, 0); g.add(l); return l; });
+      const arms = [-1, 1].map(s => { const a = new THREE.Mesh(GEO.arm, skin); a.position.set(s * 0.33, 1.74, 0); a.rotation.z = s * 0.08; g.add(a); return a; });
+      if (opts.shadow) { const sh = opts.shadow(0.9, 0.9, true); sh.position.y = 0.02; g.add(sh); }
+      g.userData = { legs, arms };
+      return g;
+    }
+    return { person, part, mat, GEO };
+  }
+  return { make, mat, part, GEO, SKIN };
+})();
