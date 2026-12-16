@@ -1,0 +1,76 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><title>Embervault</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#272039,#0f0d19 80%);color:#eee7ff;margin:0;font:16px monospace;min-height:100vh;display:grid;place-items:center}main{width:min(94vw,850px);padding:18px 0}header,section{display:flex;align-items:center;justify-content:space-between;gap:8px}h1{font:bold clamp(21px,5vw,40px) Georgia;letter-spacing:.06em;margin:0;color:#ffcb78}small,footer{color:#b5aaca;font-size:14px}section{margin:16px 0;font-weight:bold}b{color:#ff788c}strong{color:#ffcb78}canvas{width:100%;display:block;image-rendering:pixelated;border:2px solid #55456e;box-shadow:0 14px 46px #05030e88;touch-action:none}button{background:#302641;color:white;border:1px solid #64527d;border-radius:5px;padding:10px;font:bold 14px monospace;cursor:pointer}button:hover{background:#604881}p{color:#82efe0;min-height:2.4em}footer{line-height:1.7}dialog{background:#211a33;color:white;border:2px solid #a788bc;text-align:center}dialog::backdrop{background:#090611bb}dialog button{display:block;width:100%;margin:10px auto}nav{text-align:center;margin-top:10px}nav button{width:53px;margin:2px}@media(max-width:560px){section,small,footer{font-size:12px}header small{display:none}}
+</style>
+<main><header><h1>✦ EMBERVAULT</h1><small>TURN-BASED DUNGEON</small><button onclick="pauseGame()">Ⅱ Menu</button></header>
+<section><b id=life></b><span id=depth></span><strong id=keyStat></strong><span id=count></span></section>
+<canvas width=360 height=216></canvas>
+<p id=logline aria-live=polite></p>
+<footer><div id="saved"></div>Move with WASD, arrows or the pad. Walk into monsters to hit them. Space waits.<br>Red flasks restore 4 HP. Find the gold key and enter the arch on each floor.</footer>
+<nav><button onclick="step(-15)">↑</button><br><button onclick="step(-1)">←</button><button onclick="step(0)">Wait</button><button onclick="step(1)">→</button><br><button onclick="step(15)">↓</button></nav></main><dialog id=modal></dialog>
+<script>
+const c=document.querySelector('canvas'),g=c.getContext('2d'),dirs=[1,-1,15,-15]
+let hp,max,power,floorNo,turn,pos,walls,mobs,loot,key,seed
+function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+function start(s=Date.now()){seed=s;hp=max=14;power=2;floorNo=1;turn=0;level()}
+function flood(from){let d={[from]:0},q=[from];for(let i of q)for(let a of dirs){let n=i+a;if(!walls.has(n)&&d[n]==null){d[n]=d[i]+1;q.push(n)}}return d}
+function level(){
+pos=106;key=false;walls=new Set;loot={};mobs=[]
+for(let i=0;i<135;i++)if(i<15||i>=120||i%15==0||i%15==14)walls.add(i)
+for(let j=0;j<50&&walls.size<64;j++){let i=16+Math.floor(rand()*103);if([106,91,107,28,27,43].includes(i)||walls.has(i))continue;walls.add(i);if(Object.keys(flood(pos)).length+walls.size!=135)walls.delete(i)}
+let d=flood(pos),pool=Object.keys(d).map(Number).filter(i=>d[i]>3&&i!=28)
+function pick(a=pool){if(!a.length)a=pool;let i=a[Math.floor(rand()*a.length)];pool.splice(pool.indexOf(i),1);return i}
+loot[pick(pool.filter(i=>i%15<9&&i<90))]='key'
+loot[pick()]='heal';loot[pick()]='heal'
+for(let j=0;j<4+floorNo;j++)mobs.push({i:pick(),h:j%3?3:5,t:j%3?1:2})
+show('You are the mint spirit. Grab the key and reach the arch ↗')}
+function choose(title,options){modal.innerHTML='<h2>'+title+'</h2>';for(let [label,fn] of options){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{modal.close();fn()};modal.append(b)}modal.showModal()}
+modal.oncancel=e=>e.preventDefault()
+function pauseGame(){choose('Vault paused',[['Resume',()=>{}],['Restart run',()=>start()]])}
+function finish(t){try{localStorage.removeItem('embervault1')}catch{}choose(t+' · '+turn+' turns',[['New run',()=>start()]])}
+function step(a){
+if(modal.open||walls.has(pos+a))return
+let n=pos+a,m=mobs.find(e=>e.i==n),msg=''
+if(n==28&&!key&&!m)return show('The arch is locked. Find the gold key.')
+turn++
+if(m){m.h-=power;msg='Hit for '+power+'. ';if(m.h<=0){mobs.splice(mobs.indexOf(m),1);msg='Monster defeated. '}}
+else{pos=n;if(pos==28){if(floorNo==3)return finish('You escaped')
+function next(){floorNo++;level()}
+return choose('Choose a blessing',[['Fury  •  +1 damage',()=>{power++;next()}],['Vitality  •  +4 max HP and full heal',()=>{max+=4;hp=max;next()}]])}
+if(loot[pos]=='key'){key=true;msg='Arch unlocked! ';delete loot[pos]}
+if(loot[pos]=='heal'&&hp<max){hp=Math.min(max,hp+4);msg='Flask used. ';delete loot[pos]}}
+let d=flood(pos),loss=0
+for(let e of mobs){if(d[e.i]==1){loss+=e.t;continue}
+if(d[e.i]<=5){let i=dirs.map(a=>e.i+a).find(i=>d[i]<d[e.i]&&!mobs.some(o=>o.i==i)&&i!=28);if(i)e.i=i}}
+hp-=loss;show(msg+(loss?'Lost '+loss+' HP.':key?'Head for the glowing arch.':'Find the gold key.'));if(hp<=0)finish('Spirit extinguished')}
+document.onkeydown=e=>{if(modal.open)return;let a={arrowup:-15,w:-15,arrowdown:15,s:15,arrowleft:-1,a:-1,arrowright:1,d:1,' ':0}[e.key.toLowerCase()];if(a!=null){e.preventDefault();if(!e.repeat)step(a)}}
+function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
+const sprites={
+hero:['...ww...','..wccw..','.wccccw.','wcccccww','wcbbbbcw','wcbyybcw','.wccccw.','wcw..wcw'],
+slime:['..rrrr..','.roooor.','roooooro','rob oobr'.replace(' ','o'),'roooooor','.rrrrrr.'],
+bat:['p......p','pp.pp.pp','pppppppp','.pbbb bp.'.replace(' ','b'),'.pbyybp.','..pppp..','.p....p.'],
+key:['.yyy....','y..y....','y..y....','.yyyyyyy','.....y.y'],
+heal:['..ww..','..w...'.replace('w.','ww'),'.wrrw.','wrrrrw','wwrrrw','wrrrrw','.wwww.']}
+function sprite(s,x,y){let rows=sprites[s];rows.forEach((r,j)=>[...r].forEach((v,k)=>{if(v!='.')rect(x+12-r.length+k*2,y+12-rows.length+j*2,2,2,({w:'#eeffff',c:'#42dfcb',b:'#22142e',y:'#ffda62',r:'#ec4766',o:'#ff8962',p:'#b183fa'})[v])}))}
+function glow(x,y,color){let f=g.createRadialGradient(x,y,0,x,y,32);f.addColorStop(0,color);f.addColorStop(1,'transparent');rect(x-32,y-32,64,64,f)}
+function show(msg){
+try{localStorage.setItem('embervault1',JSON.stringify([hp,max,power,floorNo,turn,pos,[...walls],mobs,loot,key,seed]))}catch{}
+life.textContent='♥ '+Math.max(0,hp)+'/'+max;depth.textContent='Floor '+floorNo+'/3';keyStat.textContent=key?'Unlocked':'No key';count.textContent='Turn '+turn;logline.textContent=msg
+rect(0,0,360,216,'#161225')
+for(let i=0;i<135;i++){let x=i%15*24,y=Math.floor(i/15)*24
+if(walls.has(i)){rect(x,y,23,22,'#34294b');rect(x,y,23,15,'#54466d');rect(x,y,23,2,'#706088');rect(x+1,y+16,21,1,'#211934');rect(x+6+i%11,y+16,1,6,'#211934');rect(x+3,y+4,5,1,'#64577b')}
+else{rect(x,y,23,23,i%2?'#28213d':'#2d2543');rect(x+i*7%18,y+i*11%20,3,1,'#403454');if(walls.has(i-15))rect(x,y,24,4,'#17132588')}
+}
+for(let i of [3,11,60,74,124,130]){let x=i%15*24+12,y=Math.floor(i/15)*24+12;glow(x,y,'#ff8728aa');rect(x-2,y,4,8,'#432439');rect(x-3,y-5,6,7,'#ff862d');rect(x-1,y-8,2,9,'#fff18b')}
+let col=key?'#76ffdf':'#bda3d7';if(key)glow(324,36,'#56ffddaa')
+rect(315,31,18,15,col);rect(318,27,12,5,col);rect(318,33,12,13,'#161125');rect(320,30,8,4,'#161125');rect(313,45,22,2,col);if(!key)rect(322,36,4,5,'#ac92c5')
+for(let i in loot){let x=i%15*24,y=Math.floor(i/15)*24;if(loot[i]=='key')glow(x+12,y+12,'#ffbb4477');sprite(loot[i],x,y)}
+for(let e of mobs){let x=e.i%15*24,y=Math.floor(e.i/15)*24;sprite(e.t==1?'slime':'bat',x,y);rect(x+5,y+21,14,1,'#100915');rect(x+5,y+21,Math.ceil(14*e.h/(e.t==1?3:5)),1,'#ff6780')}
+let x=pos%15*24,y=Math.floor(pos/15)*24;glow(x+12,y+12,'#39ffe477');sprite('hero',x,y)}
+function boot(){
+try{let data=JSON.parse(localStorage.getItem('embervault1'))
+if(data&&data[0]>0){[hp,max,power,floorNo,turn,pos,walls,mobs,loot,key,seed]=data;walls=new Set(walls);show("Run resumed.");return}}catch{}
+start()}
+boot()
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>document.getElementById('saved').textContent='✓ Saved!').catch(()=>document.getElementById('saved').textContent='Offline storage unavailable')
+</script>
