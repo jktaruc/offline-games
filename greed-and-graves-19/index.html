@@ -2298,7 +2298,8 @@ body.court{--ink:#0c0f14;--gold:#edc47a;--brass:#957040;--stone:#191e25;--edge:#
 }
 .court #panel-screen{width:100%;margin:4px 0}
 .court #settings svg{margin:0}
-.court.teaching.compact #status{display:none!important}
+.court.teaching.compact #status.ok{display:none!important}
+.court.teaching.compact #status:not(.ok){top:268px}
 .court #sheet .intelStats b:first-child{color:var(--gold)}
 .court #file-tools button:disabled{opacity:.55}
 .court .cue:focus-visible{outline-style:dashed}
