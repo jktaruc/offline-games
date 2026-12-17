@@ -21,3 +21,7 @@ The snared wolf near the northwestern tents can be freed with food, shelter or a
 ## 6 · Negotiate and contest the borderlands
 
 Ash Hollow, North Pack, Reed Kin and Mire Clan have independent trust, terms and outpost stores. Banners or Ssarak offer trade, treaties and demands backed by authority. Traditional boss naming stays available through victory. Tested Ash trade, loyalty, finite stores, resupply accounting and conquest persistence on both layouts. The conquest scenario forces the final damage event. The other chiefs use their existing combat encounters. Frontier ownership is local to outposts.
+
+## 7 · Let Eastford choose peace or retaliation
+
+The east road now has a trader, farmer and watch. Trade and repairs improve standing, while theft and tribute bring hunters. Supply trade, winter relief and a treaty can replace mandatory human kills, raids and the final siege. Existing hostile quests remain. Tested commerce, a peaceful winter, a seeded final negotiation, campaign completion and a caravan raid on both layouts. A neutral knight correctly ignored the old hostile test, which now uses a hunter. Eastford characters reuse the human atlas. An interrupted siege restarts after a short delay.
