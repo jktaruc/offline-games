@@ -55,18 +55,52 @@ body:has(#hud:not([hidden])):has(#toast div) #offlineState{visibility:hidden}
 .quest b{display:block;color:var(--torch)}
 .quest.tq{border-left-color:var(--gob);pointer-events:auto;cursor:pointer}.quest.tq b{color:var(--gob)}.quest[hidden]{display:none}
 .panel.wide{width:min(1000px,100%)}
-.tree2{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.6fr) minmax(0,.8fr);gap:10px;margin:12px 0;align-items:center}
-.tc{display:grid;gap:6px}.tc:nth-child(3){grid-template-columns:1fr 1fr}.tl{grid-column:1/-1;font-size:12px;color:var(--dim);font-weight:600}
-@media(max-width:700px){.tree2{grid-template-columns:minmax(0,1fr)}}
-.tn{position:relative;overflow:hidden;text-align:left;border:2px solid #4a3627;background:#1d1610;color:var(--ink);border-radius:10px;padding:7px 9px;min-height:44px;display:grid}
-.tn b{font-size:14px}.tn small{font-size:11px;color:var(--dim)}.tn i{position:absolute;left:0;bottom:0;height:3px;background:var(--gob)}
-.tn.current{border-color:#ffd34d;background:#2e2412}.tn.taken{border-color:#8a7a3a}.tn.open{border-color:#6b8f3a}.tn.ready{border-color:#b6f36a;background:#2f3a1f;box-shadow:0 0 10px #b6f36a66}
-.tn.locked{opacity:.65}.tn.closed{opacity:.35}.tn.sel{outline:3px solid var(--torch);outline-offset:1px}
-.det{background:var(--card);border-radius:12px;padding:14px 16px;text-align:left}
-.det .dh b{font-size:20px;color:var(--gob);margin-right:8px}.det .dh span{color:var(--dim);font-size:14px}
-.det h3{font-size:24px;color:var(--torch);margin:8px 0 2px}.det p{margin:4px 0;color:var(--dim)}
-.det ol{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px}.det li{color:var(--dim)}.det li.ok{color:#b6f36a}.det li.now{color:var(--ink);font-weight:600}.det em{font-style:normal;color:var(--torch);margin-left:4px}
-.det .tk{color:var(--gob)}
+.panel.evolution{width:min(850px,100%);color:#f8eacb;text-align:left;padding:16px;background:#0d1e21;border:1px solid #ab8b50;box-shadow:inset 0 0 0 4px #152d2d,0 8px 32px #0007}
+.evolution header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 4px 12px}
+.evolution small,.veiled{color:#b8cdb7;font:600 12px/1.4 system-ui}
+.evolution header small{letter-spacing:1.5px}
+.evolution .history{background:none;border:0;padding:4px 0;font:700 19px Georgia;color:#ffdf9b}
+.evolution canvas{image-rendering:pixelated}
+.paths{display:flex;gap:10px;margin:0 0 12px}
+.pathCard{display:flex;align-items:center;flex:1;flex-direction:column;justify-content:end;position:relative;background:#132827;padding:8px 4px 12px;min-width:0;border:1px solid #39534a;color:#fff1cc}
+.pathCard[aria-pressed=true]{background:#2c3226;border-color:#e2bd6a;box-shadow:inset 0 0 0 3px #151f1b}
+.pathCard[aria-pressed=true] b,.steps h3{color:#ffda8b}
+.pathCard b{font:700 18px/1.3 Georgia}
+.pathCard i{position:absolute;bottom:0;left:0;height:3px;background:#a6de88}
+.trialPage{display:grid;grid-template-columns:35% 1fr;border:1px solid #415249;background:#102223;line-height:1.4}
+.preview{text-align:center;background:#162d29;padding:0 10px 10px}
+.sighting{background:linear-gradient(0deg,#162d29,transparent 55%),var(--glade) 45% 45% / 520px auto;margin:0 -10px 4px;image-rendering:pixelated}
+.sighting canvas{width:160px;height:128px;filter:drop-shadow(0 4px 2px #091c1c99)}
+.evolution .preview h2{font:700 27px/1.2 Georgia}
+.preview b,.ready,.ok,.inherit b{color:#b6ed9c}
+.evolution p{font-size:14px;margin:6px 0 10px}
+.steps{padding:16px;font:500 15px/1.4 system-ui}
+.steps h3{margin:0;text-transform:none;font:700 25px Georgia;letter-spacing:0}
+.steps ul{padding:0;list-style:none;margin:8px 0 12px}
+.steps li{display:grid;grid-template-columns:16px 1fr auto;gap:6px;padding:7px 0;border-bottom:1px solid #32443c}
+.steps small{display:block;font-weight:400}
+.steps em{font-style:normal;font-weight:bold}
+.inherit{color:#c4d2bf}
+.inherit p{margin:12px 0 4px}
+.evolution .veiled{text-align:center;margin:12px 0 0}
+@media(max-width:630px){
+ .ov:has(.evolution){padding:calc(6px + env(safe-area-inset-top)) 6px calc(6px + env(safe-area-inset-bottom))}
+ .panel.evolution{padding:9px}
+ .paths{gap:4px;margin-bottom:7px}
+ .pathCard{padding:0 2px 7px}
+ .pathCard b{font-size:14px;min-height:36px;display:grid;place-content:center}
+ .pathCard small{font-size:11px}
+ .evolution header{padding:2px 2px 7px}
+ .evolution .history{font-size:16px}
+ .trialPage{display:block}
+ .preview{display:flow-root;padding:8px;text-align:left}
+ .sighting{float:left;margin:0 9px 0 0;background-position:46% 48%}
+ .sighting canvas{width:96px;height:84px;object-fit:contain}
+ .evolution .preview h2,.steps h3{font-size:21px}
+ .steps{padding:10px;font-size:14px}
+ .evolution p{font-size:13px;margin:3px 0}
+ .steps li{padding:5px 0}
+}
 .side{display:grid;gap:4px;justify-items:end}
 #mini{width:150px;height:120px;border-radius:8px;border:2px solid #0009;background:#000;pointer-events:auto;cursor:pointer;image-rendering:pixelated}
 @media(max-width:600px){#mini{width:104px;height:83px}}
@@ -221,7 +255,7 @@ body{background:#080f12;font-family:system-ui,sans-serif}
 .stage .tod{margin-top:53px;order:-1}
 #mapBtn{display:block}
 #mini,.birth #bEvo,.birth .res,.birth .tod{display:none}
-.stats.compact{padding-left:10px}
+body:has(#ov:not([hidden])) #offlineState,body:has(#dlg:not([hidden])) #offlineState{visibility:hidden}
 .stats.compact .nm{flex-wrap:wrap;gap:1px 6px}
 .stats.compact #hform{order:2;flex-basis:100%}
 .stats.compact #hname{max-width:65%}
@@ -236,7 +270,7 @@ body{background:#080f12;font-family:system-ui,sans-serif}
 .panel h2{color:#ffde93;font-size:clamp(26px,4vw,42px)}
 .ov.start .panel{width:min(486px,96%)}
 .ov.start .primary{width:auto}
-.card,.fl div,.tn,.det,.tabs button,.fl button{border-color:#625130;border-radius:1px}
+.card,.fl div,.tabs button,.fl button{border-color:#625130;border-radius:1px}
 .tabs button[aria-pressed=true]{background:#3a5439;border-color:#e1b45b}
 .card{background:#142426}
 .card.construct{position:relative;padding:12px 10px 12px 78px;min-height:108px}
@@ -247,7 +281,7 @@ body{background:#080f12;font-family:system-ui,sans-serif}
 }
 .construct[disabled]{opacity:.72}
 .card:hover:not([disabled]){background:#20332c}
-.card b,.tn b{color:#ffdfa2}
+.card b{color:#ffdfa2}
 @media(max-width:900px),(max-height:550px){
  .stage .topb{top:10px;right:10px}
  .stage .tod{margin-top:46px}
@@ -515,7 +549,7 @@ function newState(name){
 const totemMax=()=>600+(G.bld.palisade?400:0);
 const bareHanded=()=>P.form==='goblin' && rank()===0
 const atkOf=()=>bareHanded()?Math.max(1,Math.round(P.atk/3)):P.atk+equipment().attack+(G.bld.forge?6:0)+(G.camp.blades?3:0)
-const meleeReach=()=>pr()+(bareHanded()?15:42)
+const meleeReach=()=>pr()+(bareHanded()?15:42)+({hob:6,warlord:10,berserker:8,shaman:4,hexer:5,storm:5,king:12}[P.form]||0)
 const folCap=()=>2+G.bld.hut*2+Number(hasGift('oath'));
 const folCount=()=>G.fols.filter(f=>!f.boss).length;
 const pr=()=>FORMS[P.form].size;
@@ -921,11 +955,21 @@ function updateGroveHud(){
   $('grip').parentElement.classList.toggle('pressed',P.acd>.19)
   $('magic').parentElement.classList.toggle('pressed',now-lastCast<.25)
   const wearing=rank()>0
-  $('portrait').hidden=P.form!=='goblin' || rank()>1
-  $('portrait').parentElement.classList.toggle('compact',$('portrait').hidden)
+  const icon=$('portrait')
+  const key=P.form!=='goblin'?P.form:rank()>1?(rank()===2?'mail':'steel'):''
+  if(icon.dataset.form!==key){
+    icon.dataset.form=key
+    icon.parentElement.classList.toggle('compact',!!key)
+    icon.style.background=key?'none':''
+    icon.replaceChildren()
+    if(key){
+      const c=document.createElement('canvas');c.width=c.height=64
+      portrait(c,key);icon.appendChild(c)
+    }
+  }
   $('portrait').classList.toggle('armed',!!wearing)
   $('grip').textContent=P.form==='goblin'?equipment().weapon:'Attack'
-  $('magic').textContent=P.form==='goblin'?'Throw':'Skill'
+  $('magic').textContent=P.form==='goblin'?'Throw':FORMS[P.form].sk.split(' ').pop()
   $('action').textContent=recruit?'Name':target===scout?'Talk':target===fallenRogue?'Search':target?.action|| (target?'Steal':dist(P,TOTEM)<80 && dist(P,TOTEM)<dist(P,ELDER) && G.q>=3?'Build':dist(P,ELDER)<70?'Talk':'Use')
   $('food').textContent=G.res.meat
   $('kit').textContent=gearLabel()
@@ -1024,8 +1068,10 @@ function formSprite(actor,key,angle,moving,strike,hurt){
   const frame=vertical?(Math.sin(angle)>0?2:3):side
   const lift=moving?(advance?2:0):Math.round(.8+.8*Math.sin(now*speed*.42))
   const phase=actor===P?clamp((.36-actor.acd)/.24,0,1):.5
-  const lunge=hurt?-4:attack?Math.round(7*Math.sin(phase*Math.PI)):0
-  const x=actor.x+Math.cos(angle)*lunge,y=actor.y+11-lift+Math.sin(angle)*lunge
+  const weight=['hob','warlord','berserker','king'].includes(key)
+  const casting=['shaman','hexer','storm'].includes(key)&&actor===P&&now-lastCast<.28
+  const lunge=hurt?-4:casting?-3:attack?Math.round((weight?10:7)*Math.sin(phase*Math.PI)):0
+  const x=actor.x+Math.cos(angle)*lunge,y=actor.y+11-lift+Math.sin(angle)*lunge-(casting?4:0)
   footShadow(actor.x,actor.y+10,actor.r+2)
   cx.save()
   if(hurt)cx.filter='brightness(1.8)'
@@ -1504,6 +1550,7 @@ function openGalleryPassage(repaint=false){
  if(!repaint)paintMini()
 }
 function resetWorld(){
+ ceremony=null
  openGalleryPassage()
  G.world??=newRegion();placeMerchant()
  G.camp??={food:0,elapsed:0,watch:0,settlers:0}
@@ -1937,7 +1984,15 @@ function talkElder(){
  if(G.q===1){talk([['Elder Gobb','A newborn? Alone in the old cave? You are lucky the wolves did not find you first.'],['Elder Gobb','Our camp is dying. The wolves of the north woods take our young every moon.'],['me','(Two lives in, and I still get handed the hard job.)'],['Elder Gobb','Watch for a snare by the northwest tents. Take two rations. Then hunt north and come back to me.']],()=>completeQuest());return}
  if(G.q===2&&(G.qc>=5||loyal('alpha'))){talk([['Elder Gobb',loyal('alpha')?'You brought the whole pack to our side!':'Five wolves! No goblin of this camp has done that in my lifetime.'],['Elder Gobb','We have no chief. No name. No walls. Will you lead us?'],['me','…Fine. But we do it properly. Starting with a name for this place.']],()=>openName('Name your village','Every nation starts with a name.','Greenhollow',v=>{G.vname=v;completeQuest();talk([['Elder Gobb','{v}… I like it. Chief {name}!'],['Elder Gobb','A roof for the young ones first. Bring eight wood to the horned totem.']])},true));return}
 if(G.seekMaster&&canMaster()){masterRite();return}
-const rk=G.q>=2&&riteReady();if(rk){rite(rk);return}
+const rk=G.q>=2&&riteReady()
+ if(rk){
+   if(G.track&&G.track!==rk){
+     choose('An unexpected path','Your deeds qualify you for '+FORMS[rk].n+'. This rite closes the other paths.',[
+       ['Become '+FORMS[rk].n,()=>rite(rk)],['View trials',()=>evolveMenu(rk)]
+     ])
+   }else rite(rk)
+   return
+ }
  const lines={2:'The north woods are up the trail. Wolves hunt in packs, so watch your back.',3:'Wood comes from trees. Hit them a few times. Then use the totem to build.',4:'Weaken a slime or boar, then use your gift on it before it gets away.',5:'The Alpha den is at the very top of the north woods.',6:'The east road leads to the human lands.',7:'Palisade and forge, chief. Iron comes from adventurers.',9:'Ssarak camps on the west shore of the lake.',10:'The bog is south. Bring your strongest.'}[G.q]||(G.q>=12?'Our people have never been so happy, chief.':'Do not worry about an old goblin, chief.');
  talk([['Elder Gobb',(specialist()?'Master, ':G.gift?gifts[G.gift].name+', ':'')+lines]])}
 // Human settlements remember conduct. Campaign raiders, captors and
@@ -2090,7 +2145,7 @@ function masterRite(){
    if(!canMaster()||P.form!==form)return
    G.mastery=form;G.gift=calling(form);G.seekMaster=false
    P.maxHp+=60;P.hp=P.maxHp;P.atk+=7;P.def+=2;P.maxMp+=25
-   transformed=now;burst(P.x,P.y-20,'#98fbe4',30);checkEvo();save()
+   transformed=now;burst(P.x,P.y-20,'#98fbe4',30);checkEvo();save();unveil(form)
  })
 }
 function watchDeeds(){
@@ -2118,12 +2173,33 @@ const TRIALS={
  king:{t:'Crown of Greenmire',s:'Only a goblin who rules the whole forest may wear the crown.',steps:[["Win Chief Ssarak's loyalty",()=>loyal('ssarak')?1:0,1],["Win Warboss Grumhak's loyalty",()=>loyal('warboss')?1:0,1],['Build every village building',allBuilt,1],['Have 6 followers',()=>fols.length,6],['Reach level 22',()=>P.lv,22]]}
 };
 const nextForms=()=>{if(specialist())return [];const t=FORMS[P.form].tier+1;return Object.keys(FORMS).filter(k=>FORMS[k].tier===t&&(!FORMS[k].from||FORMS[k].from===P.form))};
-const trialDone=k=>TRIALS[k].steps.every(([,f,n])=>f()>=n);
-const curStep=k=>{const i=TRIALS[k].steps.findIndex(([,f,n])=>f()<n);return i<0?TRIALS[k].steps.length:i};
+// Keep the original test for every step. Alternate deeds read the same
+// saved history and never fabricate kills, meals, buildings or casts.
+const alternatives={
+  hob:[
+    ['Lead the northern pack',()=>loyal('alpha')],
+    ['Earn Ironhide in battle',gifts.blade.ready],
+    ['Win the crossing',()=>loyal('ash')]
+  ],
+  shaman:[
+    ['Find the Echo stone and hit six foes with skills',gifts.rune.ready],
+    ['Study the stone and the hidden gallery',()=>G.found.stone&&G.found.hollow]
+  ],
+  sneak:[null,['Earn Hushfoot in the wild',gifts.veil.ready]],
+  warlord:[['Win two alliances',()=>Object.values(G.tribes).filter(t=>t.status==='allied').length>=2]],
+  berserker:[null,['Best two rival leaders',()=>Object.values(G.boss).filter(v=>v==='recruited').length>=2]],
+  storm:[null,null,['Protect the east road by pact',peace]]
+}
+function fulfilled(k,i){
+ const [,fn,n]=TRIALS[k].steps[i]
+ return fn()>=n || !!alternatives[k]?.[i]?.[1]()
+}
+const curStep=k=>{const t=TRIALS[k].steps,i=t.findIndex((_,i)=>!fulfilled(k,i));return i<0?t.length:i}
+const trialDone=k=>curStep(k)===TRIALS[k].steps.length
 const riteReady=()=>{const o=nextForms().filter(trialDone);return o.includes(G.track)?G.track:o[0]||null};
 let evoReady=false;
 function checkEvo(){const nf=nextForms();if(G.track&&!nf.includes(G.track))G.track=null;if(!G.track&&nf.length)G.track=nf[0];
- const r=!!riteReady()||!!(G.seekMaster&&canMaster());if(r&&!evoReady)toast('Trial complete! Return to Elder Gobb for the rite.','#b6f36a');evoReady=r;$('bEvo').classList.toggle('evob',r)}
+ const ready=riteReady(),r=!!ready||!!(G.seekMaster&&canMaster());if(r&&!evoReady)toast((ready?FORMS[ready].n:'Mastery')+' ready! Return to Elder Gobb.','#b6f36a');evoReady=r;$('bEvo').classList.toggle('evob',r)}
 function formStatus(k){const f=FORMS[k];if(P.form===k)return'current';if(P.lineage.includes(k))return'taken';if(nextForms().includes(k))return trialDone(k)?'ready':'open';
  return reachable(k)?'locked':'closed'}
 function reachable(k){const f=FORMS[k];if(f.tier<=FORMS[P.form].tier)return false;if(!f.from||P.lineage.includes(f.from))return true;return FORMS[f.from].tier>FORMS[P.form].tier&&reachable(f.from)}
@@ -2131,30 +2207,133 @@ let treeSel=null;
 function knownForm(k){
   return P.lineage.includes(k)||nextForms().includes(k)
 }
-function evolveMenu(sel){S='menu';treeSel=sel||G.track||nextForms()[0]||P.form;
- const cols=[['goblin'],['hob','shaman','sneak'],['warlord','berserker','hexer','storm','assassin','trapper'],['king']];
- const lbl={current:'You are here',taken:'Path taken',ready:'Rite ready!',open:'Trial open',locked:'Locked',closed:'Not on your path'};
- const node=k=>{
-  if(!knownForm(k))return '<span class="tn locked" aria-label="Undiscovered form">?</span>'
-  const st=formStatus(k),f=FORMS[k],T=TRIALS[k];const pct=T&&(st==='open'||st==='ready')?Math.round(T.steps.filter(([,fn,n])=>fn()>=n).length/T.steps.length*100):null;
-  return`<button class="tn ${st}${treeSel===k?' sel':''}" data-n="${k}"><b>${f.n}</b><small>${lbl[st]}${pct!=null?` · ${pct}%`:''}${G.track===k?' · tracking':''}</small>${pct!=null?`<i style="width:${pct}%"></i>`:''}</button>`};
- const k=treeSel,f=FORMS[k],T=TRIALS[k],st=formStatus(k);let det='';
- if(!T)det=`<b>${f.n}</b><p>Where every goblin starts.</p>`;
- else{const cs=curStep(k);det=`<div class="dh"><b>${f.n}</b><span>${f.d} Skill: ${f.sk}.</span></div><h3>Trial · ${T.t}</h3><p>${T.s}</p><ol>${T.steps.map(([t,fn,n],i)=>{const v=Math.min(fn(),n),done=v>=n;const showP=st==='open'||st==='ready';
-   return`<li class="${done&&showP?'ok':i===cs&&showP?'now':''}">${done&&showP?'✓':i===cs&&showP?'▶':'○'} ${t}${showP?` <em>${v}/${n}</em>`:''}</li>`}).join('')}<li class="${st==='ready'?'now':''}">${st==='ready'?'▶':'○'} Return to Elder Gobb for the rite</li></ol>
-   ${st==='open'||st==='ready'?(G.track===k?'<p class="tk">You are tracking this trial.</p>':`<button class="big" id="trk">Track this trial</button>`):st==='locked'?`<p class="tk">Evolve into ${FORMS[f.from]?FORMS[f.from].n:'a tier 3 form'} first.</p>`:st==='current'||st==='taken'?'<p class="tk">You completed this trial.</p>':'<p class="tk">Your evolution went down another branch.</p>'}`}
- show(`<div class="panel wide"><h2>Evolution tree</h2><div class="tree2">${cols.map((c,i)=>`<div class="tc"><span class="tl">Tier ${i+1}</span>${c.map(node).join('')}</div>`).join('')}</div><div class="det">${det}${traits()}</div><div class="row"><button class="big alt" id="ex">Close</button></div></div>`);
+// Use the same poses and transparent padding as the field sprites.
+function portraitPose(k){
+ if(k==='goblin')return [rank()?'hero':'bare',3]
+ return archetypes[k]
+}
+function portrait(canvas,k){
+ const [sheet,row]=portraitPose(k),img=art[sheet],size=img.width/4
+ const g=canvas.getContext('2d')
+ g.imageSmoothingEnabled=false
+ g.clearRect(0,0,canvas.width,canvas.height)
+ g.drawImage(img,0,row*size,size,size,(canvas.width-size)/2,canvas.height-size,size,size)
+}
+function evolveMenu(sel){
+ S='menu'
+ const options=nextForms()
+ treeSel=sel||G.track||options[0]||P.form
+ if(!knownForm(treeSel))treeSel=P.form
+ const k=treeSel,f=FORMS[k],T=TRIALS[k],st=formStatus(k)
+ const stageKey=st==='current'||st==='taken'
+ const pic=k=>`<canvas width="80" height="64" data-portrait="${k}" aria-hidden="true"></canvas>`
+ const node=id=>{
+   const steps=TRIALS[id].steps
+   const pct=Math.floor(100*steps.reduce((a,[,fn,n],i)=>a+(fulfilled(id,i)?1:Math.min(1,fn()/n)),0)/steps.length)
+   const status=pct===100?'Rite ready':(id===G.track?'Tracking · ':'')+pct+'%'
+   return `<button class="pathCard" aria-pressed="${id===k}" data-n="${id}">${pic(id)}
+     <b>${FORMS[id].n}</b><small>${status}</small><i style="width:${pct}%"></i></button>`
+ }
+ let requirements=''
+ if(!stageKey&&T){
+   requirements=T.steps.map(([title,fn,n],i)=>{
+     const alt=alternatives[k]?.[i],done=fulfilled(k,i),byDeed=alt&&fn()<n&&done
+     return `<li class="${done?'ok':''}"><span>${done?'✓':'◇'}</span>
+       <div>${byDeed?alt[0]:title}${alt&&!done?' <small>or '+alt[0]+'</small>':''}</div>
+       <em>${byDeed?'Done':Math.min(n,fn())+'/'+n}</em></li>`
+   }).join('')
+ }
+ const history=P.lineage.map(id=>`<button class="history" data-n="${id}" aria-pressed="${id===k}">${FORMS[id].n}</button>`).join(' › ')
+ show(`<div class="panel evolution">
+   <header><div><small>EVOLUTION &nbsp; / &nbsp; TIER ${FORMS[P.form].tier}</small>
+     <div>${history} <small>· You</small></div></div><button class="big alt" id="ex">Close</button></header>
+   ${options.length?`<div class="paths">${options.map(node).join('')}</div>`:''}
+   <article class="trialPage">
+     <section class="preview"><div class="sighting">${pic(k)}</div>
+     <h2>${f.n}</h2><p>${f.d||'A small body with a gift for names.'}</p>
+     <b>${f.sk}</b><p>${f.skd}</p></section>
+     <section class="steps"><h3>${T?T.t:'Awakening'}</h3>
+       ${stageKey?`<p>${k===P.form?'Your current form':'A form you have mastered'}</p>`:
+       `<ul>${requirements}</ul>
+       ${st==='ready'?'<p class="ready">Return to Elder Gobb for the rite.</p>':''}
+       ${G.track===k?'<b class="ready">◆ Tracked trial</b>':'<button id="trk" class="big">Track this trial</button>'}`}
+       <div class="inherit">${traits()}</div>
+     </section>
+   </article>
+   ${options.some(id=>FORMS[id].tier<4)?'<p class="veiled">◇ &nbsp; Paths beyond this rite remain hidden.</p>':''}
+ </div>`)
+ ov.querySelectorAll('[data-portrait]').forEach(c=>portrait(c,c.dataset.portrait))
  ov.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{evolveMenu(b.dataset.n);const nb=ov.querySelector(`[data-n="${b.dataset.n}"]`);if(nb)nb.focus({preventScroll:true})});
  ov.querySelectorAll('[data-gift]').forEach(b=>b.onclick=()=>{G.gift=b.dataset.gift;save();evolveMenu(k)})
  if($('master'))$('master').onclick=()=>{G.seekMaster=!G.seekMaster;save();evolveMenu(k)}
  const tb=$('trk');if(tb)tb.onclick=()=>{G.track=k;G.seekMaster=false;save();hudT=0;evolveMenu(k)};
  $('ex').onclick=()=>{hide();S='play'}}
+// The rite commits once before playback. Only the visual transition is transient.
+let ceremony=null
+function unveil(old){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ ceremony={old,time:0}
+ P.tgt=null;act={};swing=null
+ $('toast').replaceChildren()
+}
+function drawRite(){
+ const t=ceremony.time,revealed=t>=.95
+ const x=Math.round((P.x-camG.x)*Z),y=Math.round((P.y+10-camG.y)*Z)
+ const scale=Math.min(2.4,Z+.55)
+ const [sheet,row]=portraitPose(revealed?P.form:ceremony.old)
+ const fade=Math.min(1,t*4,(2.7-t)*3)
+ cx.save()
+ cx.setTransform(DPR,0,0,DPR,0,0)
+ cx.fillStyle='rgba(3,12,22,'+.72*fade+')';cx.fillRect(0,0,VW,VH)
+ cx.translate(x,y)
+ cx.scale(scale,scale)
+ const flash=Math.max(0,1-Math.abs(t-.95)*2.8)
+ glowCyan(0,-21,50+40*flash)
+ cx.globalAlpha=fade
+ for(let i=0;i<48;i++){
+   const angle=i*TAU/48+t*1.8
+   const r=40+4*Math.sin(5*angle)
+   cx.fillStyle=i%3?'#5ad7c1':'#fff2a9'
+   cx.fillRect(Math.round(Math.cos(angle)*r),Math.round(Math.sin(angle)*r*.29),2,1)
+ }
+ for(let i=0;i<26;i++){
+   const a=i*2.4+t*2.7,phase=(t*.81+i*.13)%1
+   const rad=revealed?24+50*phase:10+52*(1-phase)
+   const u=Math.round(Math.sin(a)*rad),v=-Math.round(phase*82)
+   if(i%4===0)sparkle(u,v,'#ffdf84')
+   else{cx.fillStyle='#bcfff2';cx.fillRect(u,v,1,3)}
+ }
+ cx.globalAlpha=1
+ if(flash>.02)cx.filter='brightness('+(1+flash*5)+')'
+ stageSprite(sheet,row*4,0,-Math.round(7*fade))
+ cx.restore()
+ cx.save()
+ cx.textAlign='center';cx.lineWidth=4;cx.strokeStyle='#091318'
+ const base=VH-62,f=FORMS[P.form]
+ const lines=revealed?[f.n,f.sk+'  ·  '+f.d]:['The rite begins','Tap or press a key to skip']
+ lines.forEach((line,i)=>{
+   cx.font=i?'600 14px system-ui':'bold 28px Georgia'
+   cx.fillStyle=i?'#e6f7d3':'#ffe0a1'
+   cx.strokeText(line,VW/2,base+i*26,VW-22)
+   cx.fillText(line,VW/2,base+i*26,VW-22)
+ })
+ cx.restore()
+}
+function skipRite(e){
+ if(!ceremony||e.repeat)return
+ ceremony=null
+ if(e.target===cv||e.type==='keydown'){
+    e.stopImmediatePropagation();e.preventDefault()
+ }
+}
+document.addEventListener('pointerdown',skipRite,true)
+document.addEventListener('keydown',skipRite,true)
 function doEvolve(k){transformed=now;const f=FORMS[k];P.form=k;P.lineage.push(k);
  const gift=({hob:'blade',shaman:'rune',sneak:'veil'})[k]
  if(gift&&gifts[gift].ready()&&!G.gift)G.gift=gift
  f.mod(P);P.hp=P.maxHp;P.mp=P.maxMp;G.track=null;evoReady=false;
  fx.push({k:'ring',x:P.x,y:P.y,r0:10,r1:200,life:.7,max:.7,col:'#b6f36a'});burst(P.x,P.y,'#b6f36a',40);toast('You evolved into a '+f.n+'!','#b6f36a');checkEvo();save()}
-function rite(k){const f=FORMS[k];talk([['Elder Gobb',`You walked the path of "${TRIALS[k].t}". Kneel, chief.`],['Whisper','Evolution conditions met. Beginning transformation…'],['Whisper',`Species: ${f.n}. New skill: ${f.sk}.`]],()=>doEvolve(k))}
+function rite(k){const f=FORMS[k];talk([['Elder Gobb',`You walked the path of "${TRIALS[k].t}". Kneel, chief.`],['Whisper','Evolution conditions met. Beginning transformation…'],['Whisper',`Species: ${f.n}. New skill: ${f.sk}.`]],()=>{const old=P.form;doEvolve(k);unveil(old)})}
 
 /* ================= VILLAGE MENU ================= */
 let vtab='build';
@@ -2872,12 +3051,12 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
     walking=false
     playerSprite()
     cx.restore()
-  }else playerSprite()
+  }else if(!ceremony)playerSprite()
   if(P.webT>0){cx.strokeStyle='rgba(240,240,240,.6)';cx.lineWidth=1;cx.beginPath();cx.arc(P.x,P.y,pr()+4,0,TAU);cx.stroke()}}}
  for(const m of mobs)if(m.wind&&!m.dead)warning(m)
  if(woodland)groveLight();else if(!chamberView)atmosphere(camX,camY,vw,vh);
  // Draw small foot brackets above foliage so they stay visible through dense pines.
- if(S==='play' && !chamberView){
+ if(S==='play' && !chamberView&&!ceremony){
    cx.save()
    cx.beginPath()
    cx.moveTo(P.x-9,P.y+7);cx.lineTo(P.x-9,P.y+10);cx.lineTo(P.x-5,P.y+10)
@@ -3017,7 +3196,11 @@ function titleScreen(){S='title';ov.classList.add('start');stage.classList.remov
  $('nw').onsubmit=e=>{e.preventDefault();const n=($('pn').value.trim().replace(/\s+/g,' ')||'Gob').slice(0,14);newState(n);map.set(BASEMAP);seen=new Uint8Array(MW*MH);fols=[];G.fols=fols;paintMini();resetWorld();begin();
   talk([['Whisper','Confirming reincarnation… complete.'],['Whisper','Species: Goblin. A gift sleeps in your voice.'],['me','Wait. The last thing I remember is the last train home… and headlights.'],['me','And now I am… small. Green. Very hungry.'],['Whisper','Recommendation: leave this cave before something eats you.']])}}
 function begin(){hide();hudT=0;S='play';hud.hidden=false;$('pads').hidden=false;$('lpads').hidden=false;reveal(P.x,P.y);last=performance.now()}
-function frame(t){const dt=clamp((t-last)/1000,0,.15);last=t;if(S==='play'){
+function frame(t){const dt=clamp((t-last)/1000,0,.15);last=t
+ if(ceremony&&S==='play'){
+   ceremony.time+=dt
+   if(ceremony.time>=2.7)ceremony=null
+ }else if(S==='play'){
    for(let left=dt;left>1e-8 && S==='play';left-=.04)update(Math.min(left,.04))
  }
  else if(S==='falling'){
@@ -3025,7 +3208,7 @@ function frame(t){const dt=clamp((t-last)/1000,0,.15);last=t;if(S==='play'){
    now+=dt
    if(collapseTime>=.48)die()
  }else now+=dt*.3
- draw();if(S==='play')updateTrial();hudT-=dt;if(hudT<=0&&P&&G&&S!=='title'){hudT=.12;updHud()}requestAnimationFrame(frame)}
+ draw();if(ceremony&&S==='play')drawRite();if(S==='play')updateTrial();hudT-=dt;if(hudT<=0&&P&&G&&S!=='title'){hudT=.12;updHud()}requestAnimationFrame(frame)}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>G&&P&&S!=='title'?{save:snapshot()}:{});
 function start(d){if(d&&d.save){try{load(d.save);begin();requestAnimationFrame(frame);return}catch(e){}}titleScreen();requestAnimationFrame(frame)}
@@ -3042,7 +3225,7 @@ Promise.all(artReady).then(()=>{
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
     const ready = navigator.serviceWorker.ready.then(async () => {
-      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase10-01'})
+      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase10-02'})
       if (old) return true
       const worker = registration.installing || registration.waiting
       if (worker) await new Promise((resolve, reject) => {
@@ -3053,7 +3236,7 @@ Promise.all(artReady).then(()=>{
         worker.addEventListener('statechange',check)
         check()
       })
-      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase10-01'}))
+      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase10-02'}))
     })
     let timer
     const expired = new Promise(resolve => { timer=setTimeout(()=>resolve(false),60000) })

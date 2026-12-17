@@ -77,3 +77,7 @@ Run `python -u tests/demo.py` for focused scenarios at 1152 × 768, 390 × 844 a
 ### Foundation
 
 A fresh real-time campaign from the prior release reached an early rite in 241 seconds using a known route, mouse and keyboard with no game-state grants. This is a lower-bound traversal. A companion absorbed most danger, sustained attack felled trees unintentionally, and a previously solved quest played contradictory advice. Corrected the dialogue, combat hold, naming prompt and auto-targeting. Added a 130 ms attack buffer, committed charges and a longer heavy recovery. Old saves use the same keys and original gear values. Check charge avoidance and hit, naming cost, held attacks and deliberate harvest in addition to the opening, migration and journey regressions. Balance remains a human playtest decision.
+
+### Signature experience
+
+Compared six poses at identical pixel scale before changing the interface. Evolution uses existing transparent atlas cells. The panel shows lineage, immediate options, original counters, optional qualifying deeds and the selected attributes. The rite saves the new body first, then plays a 2.7 second field effect. Tap or a key skips the presentation. Reduced motion bypasses it. A different qualified branch needs an explicit choice. Tested the original and alternate paths, skip, persistence and current-form HUD at three sizes. Human reviewers should compare time to qualify on each branch.
