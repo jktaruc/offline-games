@@ -206,8 +206,10 @@ def listen(page):
     return errors
 
 
-def offline(browser):
-    global mode
+def offline(browser, revision, cache):
+    global mode, OLD
+    OLD=revision
+    original_cache='offline-games-monsterborn-'+cache
     mode='old'
     context=browser.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
     page=context.new_page()
@@ -226,7 +228,7 @@ def offline(browser):
     page.tap('#tt')
     before=ev('keys=>keys.map(k=>localStorage.getItem(k))',[SAVE,PREVIEW])
     assert all(before)
-    assert 'offline-games-monsterborn-b69c2460f17231' in ev('caches.keys()')
+    assert original_cache in ev('caches.keys()')
     ev("caches.open('unrelated-game')")
     mode='release'
     ev("""async()=>{
@@ -237,8 +239,9 @@ def offline(browser):
     }""")
     page.wait_for_function("navigator.serviceWorker.controller.state==='activated'")
     names=ev('caches.keys()')
-    assert 'unrelated-game' in names and 'offline-games-monsterborn-b69c2460f17231' not in names,names
-    assert any(n.startswith('offline-games-monsterborn-phase') for n in names)
+    assert 'unrelated-game' in names and original_cache not in names,names
+    version=(ROOT/'sw.js').read_text().split("PREFIX + '")[1].split("'")[0]
+    assert 'offline-games-monsterborn-'+version in names
     context.set_offline(True)
     response=page.reload()
     assert response.from_service_worker
@@ -278,7 +281,27 @@ def offline(browser):
     assert g['res']['iron']==6 and g['cut']==[6542] and g['rescued']==['lake']
     assert g['vil'][0]['name']=='Briar' and g['fols'][0]['name']=='Ash' and g['fols'][0]['xp']==11
     assert not errors,errors
-    print('Release upgrade, two save slots, legacy fixture, offline reload and save OK',ev('caches.keys()'))
+    assert g['world']['turn']==0 and g['camp']['food']==0 and g['people']['rep']==0
+    assert g['fols'][0]['uid']==1 and g['fols'][0]['loyalty']==55
+    # Populate existing form histories without the optional 2–9 fields.
+    # Restore each from the same source to catch accidental stat reapplication.
+    for path in [['goblin','shaman'],['goblin','sneak','assassin'],['goblin','hob','warlord','king']]:
+        ev('''([key,data,lineage])=>{
+          const d=JSON.parse(data)
+          Object.assign(d.P,{lineage,form:lineage.at(-1),lv:23,maxHp:370,hp:370,maxMp:128,atk:70})
+          Object.assign(d.G,{q:5,track:null,gear:2})
+          localStorage.setItem(key,JSON.stringify(d))
+        }''',[SAVE,before[0],path])
+        page.reload()
+        page.tap('#cont')
+        page.tap('#bMenu')
+        page.tap('#sv')
+        d=ev('key=>JSON.parse(localStorage.getItem(key))',SAVE)
+        assert d['P']['form']==path[-1] and d['P']['lineage']==path
+        assert d['P']['maxHp']==370 and d['P']['atk']==70 and d['G']['gear']==2
+        assert 'mastery' not in d['G'] and d['G']['world']['turn']==0
+    assert not errors,errors
+    print(revision,'upgrade, two save slots, legacy fixture, all tiers, offline reload and save OK',ev('caches.keys()'))
     context.close()
     mode='test'
 
@@ -442,7 +465,8 @@ if __name__=='__main__':
     URL=f'http://127.0.0.1:{server.server_port}/monsterborn/'
     with sync_playwright() as p:
         browser=p.chromium.launch(executable_path=shutil.which('chromium'))
-        offline(browser)
+        offline(browser,'c7869e1','b69c2460f17231')
+        offline(browser,'c88c677','phase1-01')
         if not os.getenv("OFFLINE_ONLY"):
             run(browser,False)
             run(browser,True)

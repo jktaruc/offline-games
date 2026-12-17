@@ -29,3 +29,11 @@ The east road now has a trader, farmer and watch. Trade and repairs improve stan
 ## 8 · Put settlement choices at the farm and forge
 
 After the first expansion, stock meals, welcome families within bed limits, feed a temporary watch, send allied supplies and invest in permanent equipment. Camp production uses the existing workers and active play clock. Verified meals, beds, watch damage reduction, blade upgrades and reload at both sizes. The original building and defence loop remains available. Human playtesting should check prices and pacing.
+
+## 9 · Simulate wildlife and the east road during active play
+
+Regional activity starts at quest 3 with a seeded turn every 20 seconds of play. Hunting and migration affect encounter composition. Nearby wolves can hunt boars without awarding player credit. Patrols, defensive strength, shared trade and contested market control influence the travelling trader and local encounters. Posting a watch temporarily protects market prices. Only the market changes hands automatically. Camp growth and named territories still require decisions in person. Combat, wandering and loot retain the original random generator.
+
+Desktop and touch checks passed. After reload, identical active time at 30 and 120 updates per second produced the same regional outcome. A 10,000-turn replay observed all three independent control states and seven pack sizes. The sample save grew from 4,352 to 4,357 bytes. The isolated loop took under 7 ms on this host. A tight render loop initially produced pauses over 350 ms. Browser-paced samples with 33 mobs took 1.8 ms median and 5.7 ms maximum on desktop, 1.3 ms median and 5.6 ms maximum in a touch viewport. Reported JS heap was about 30 MiB. These are 80 scripted frame calls per viewport, excluding display and compositor time. They cannot establish sustained performance on a phone.
+
+The integration pass also moved banners outside the leaders’ normal aggression ranges and separated the bog cache from a rescue. It checked a real pack treaty, companion evolution through training, recovery from defeat, restoration of the village pause, and hostile status for rescue guards and raiders. Regional news stays local. No world catch-up runs while the game is closed.

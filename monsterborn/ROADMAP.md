@@ -1,13 +1,13 @@
 # MONSTERBORN · Ronin Lab development roadmap
 
-Greenmire starts with a goblin who fears a wolf. Each new capability should change what that goblin can survive, whom they can protect, or how the world responds to them. The following phases are proposals for future checkpoints. Phase 1 stays on the test branch for human playtesting.
+Greenmire starts with a goblin who fears a wolf. Each new capability should change what that goblin can survive, whom they can protect, or how the world responds to them. Phase 1 is preserved on ronin/monsterborn-phase1. The development branch ronin/monsterborn-phases-2-9 builds on that checkpoint. See [the playtest notes](DEVELOPMENT.md) for implemented changes and checks. The gates below describe acceptance goals. Human review remains open for Phases 1–9. Phase 10 is future work.
 
 ## Release process
 
 - Inspect the relevant code and existing saves. Write a focused plan and agree on a playable outcome for the phase.
 - Keep the current Canvas 2D engine, embedded pixel art, campaign, geography, controls and local saves. Add defaults when loading new fields. Preserve the two save slots and the meaning of old counters.
 - Work in small commits. Add targeted tests and rerun the Phase 1 route. Play from a fresh start and a continued campaign on desktop and touch. Inspect captures at portrait, landscape and desktop sizes. Verify the offline cache upgrade using the previous release. Record remaining risks and checkpoint on a branch.
-- Human playtesting decides whether to advance. Keep main and Pages stable until release approval.
+- Human playtesting determines acceptance and release readiness. Keep main and Pages stable until release approval.
 
 ## 2 · Pixel-art consistency
 

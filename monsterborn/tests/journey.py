@@ -1,8 +1,6 @@
 """Cumulative browser checks for Greenmire. Use tests/playtest.py for the full early campaign and offline upgrade."""
-import os
 import shutil
 import threading
-from pathlib import Path
 from http.server import ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
 import playtest as game
@@ -150,7 +148,7 @@ def play(browser, mobile):
         click('[data-t=fol]')
         click('[data-m="0"]')
         click('button:text-is("Hunt")')
-        assert js("fols[0].mode==='follow' && fols[0].loyalty===30")
+        assert js("S==='menu' && fols[0].mode==='follow' && fols[0].loyalty===30")
         click('[data-m="0"]')
         click('button:has-text("Share meat")')
         click('[data-m="0"]')
@@ -160,7 +158,13 @@ def play(browser, mobile):
         tick(.3)
         resume()
         assert js("fols[0].mode==='gather' && fols[0].xp===9 && G.res.wood===2 && fols[0].uid===1")
-        print('5 recruit, refusal, food, work, identity and reload OK')
+        # A final training session triggers evolution. The companion survives a defeat.
+        js("Object.assign(fols[0],{lv:5,xp:319,mode:'train',work:24.98},tp([74,60]));P.hp=-2")
+        tick(.8)
+        click('#wake')
+        resume()
+        assert js("fols[0].name==='Cedar' && fols[0].evo && fols[0].lv===6 && fols[0].mode==='train'")
+        print('5 recruit, refusal, food, work, evolution, defeat and reload OK')
 
         fresh("G.q=3;G.res.wood=9;Object.assign(P,tp(tribes.ash.tile));P.y+=38")
         for _ in range(2):
@@ -183,7 +187,20 @@ def play(browser, mobile):
         click('button:text-is("Take the crossing")')
         resume()
         assert js("tribeState('ash').status==='held' && G.infamy===1 && G.res.stone===4 && !mobs.some(m=>m.chief)")
-        print('6 treaty, supply, challenge, conquest and reload OK')
+        # Talk to a pack that is still at full strength. This banner must be approachable.
+        fresh("G.q=5;G.res.meat=7;Object.assign(P,tp(tribes.alpha.tile));P.y+=36")
+        assert js("!blocked(P.x,P.y,P.r) && !mobs.find(m=>m.k==='alpha').hunting")
+        for _ in range(2):
+            click('[data-a=use]')
+            click('button:has-text("Trade 2 meat")')
+            tick()
+        click('[data-a=use]')
+        click('button:has-text("Ally ·")')
+        tick(.5)
+        finish()
+        resume()
+        assert js("G.q===6 && G.res.meat===0 && loyal('alpha') && !mobs.some(m=>m.k==='alpha')")
+        print('6 treaty, supply, challenge, conquest, pack loyalty and reload OK')
 
         fresh("G.q=6;G.res.meat=6;Object.assign(P,crossing);P.y+=36")
         for _ in range(2):
@@ -245,7 +262,74 @@ def play(browser, mobile):
         assert js("G.camp.blades&&G.res.iron===0&&G.res.stone===0") and js('atkOf()')==initial+3
         shot('08-forge')
         print('8 beds, meals, immigration, defence and workshop OK')
-        # NEXT
+
+        # Scripted guards retain their own allegiance even in peacetime.
+        fresh("G.q=6;Object.assign(P,tp([132,53]));qT=0")
+        assert js("mobs.filter(m=>m.stray==='cage'&&hostile(m)).length===3")
+        js("startRaid('first')")
+        assert js("mobs.filter(m=>m.raid&&hostile(m)).length===8")
+        fresh("G.q=5;Object.assign(P,tp([94,57]));P.x-=38;G.res.wood=6;G.res.meat=1")
+        origin=js('roan.x')
+        tick(.4)
+        assert js('roan.x')>origin and js('!blocked(P.x,P.y,P.r)')
+        shot('09-trader')
+        # Direct tap on a moving actor.
+        point=ev("qa.screen(...qa.scenario('[roan.x,roan.y-12]'))")
+        (page.touchscreen.tap if mobile else page.mouse.click)(*point)
+        tick()
+        click('button:has-text("Buy 1 iron")')
+        assert js('G.world.stock===1 && G.res.iron===1 && G.res.wood===3')
+        js("Object.assign(P,tp([96,55]));P.y+=36")
+        tick()
+        click('[data-a=use]')
+        shot('09-market')
+        click('button:has-text("Post a watch")')
+        resume()
+        assert js("G.world.crossing==='camp' && G.world.ward===2 && G.res.wood===1 && G.res.meat===0")
+        # Split a fractional turn at save and compare across two update rates.
+        start=js('JSON.stringify(G.world)')
+        simulate='''hz=>qa.scenario('(()=>{for(let i=0;i<'+hz+'*120;i++)worldTick(1/'+hz+');return JSON.stringify({...G.world,elapsed:+G.world.elapsed.toFixed(5)})})()')'''
+        expected=ev(simulate,30)
+        assert js('G.world.turn===6 && G.world.ward===0 && G.world.stock===3')
+        js('G.world='+start)
+        resume()
+        js('G.world.elapsed-=.12')  # account for resume() ticking 120 ms
+        assert expected==ev(simulate,120)
+        js('for(let i=0;i<3;i++)regionalTurn(G.world)')
+        assert js("G.world.crossing!=='camp' && G.q===5 && !G.flags.won")
+        stats=js('''(()=>{
+          const w=G.world,owners=new Set(),visits=new Set(),pack=new Set()
+          const bytes=()=>new Blob([JSON.stringify(snapshot())]).size
+          const before=bytes(),start=performance.now()
+          for(let i=0;i<10000;i++){
+            regionalTurn(w);owners.add(w.crossing);visits.add(w.patrol);pack.add(w.pack)
+            if(w.herd<4||w.herd>16||w.pack<2||w.pack>8||w.stock>4)throw Error('unbounded world')
+          }
+          return {ms:performance.now()-start,before,after:bytes(),owners:owners.size,patrol:visits.size,pack:pack.size}
+        })()''')
+        assert stats['owners']==3 and stats['patrol']==2 and stats['pack']>3 and stats['after']-stats['before']<60,stats
+        print('9 guards, trade, watch, 30/120 Hz replay and 10k regional turns OK',stats)
+        fresh('''G.q=5;Object.assign(P,tp([105,58]))
+            const spot=tp([94,58])
+            mkMob('wolf',spot.x,spot.y,{cd:0})
+            mkMob('boar',spot.x+28,spot.y,{hp:10})
+            pairHunters()''')
+        tick(.2)
+        assert js("!mobs.some(m=>m.k==='boar') && !G.st.beast && G.kills===0")
+        js("spawnT=0;for(let i=0;i<30;i++)spawnTick()")
+        print("Frame samples",ev('''async()=>{
+          const times=[]
+          for(let i=0;i<80;i++){
+            await new Promise(requestAnimationFrame)
+            const t=performance.now();qa.tick(1/30,30);times.push(performance.now()-t)
+          }
+          times.sort((a,b)=>a-b)
+          return {actors:qa.scenario('mobs.length'),median:times[40],p95:times[75],max:times[79],
+            heapMB:performance.memory?.usedJSHeapSize/1048576}
+        }'''))
+        assert js("S==='play' && G.q===5")
+        print('9 wild hunting with no trial credit OK')
+
         assert not errors,errors
     except Exception:
         print(errors)
