@@ -49,12 +49,12 @@ def run(browser):
     wait("hname.textContent==='Juniper'")
     page.tap("#bMenu")
     ctx.set_offline(False)
-    game.mode = 'release'
+    game.OLD = '4893313'
     ev("""async()=>{const r=await navigator.serviceWorker.ready
        const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener("controllerchange",()=>resolve(),{once:true}))
        await r.update();await changed}""")
     wait("navigator.serviceWorker.controller.state==='activated'")
-    wait("async()=> (await caches.keys()).length===1 && (await caches.keys())[0].endsWith('"+build+"')")
+    wait("async()=> (await caches.keys()).length===1 && (await caches.keys())[0].endsWith('phase12a-01')")
     assert ev(stored) == initial
     page.reload()
     page.tap('#cont')
@@ -65,7 +65,7 @@ def run(browser):
     nav = []
     page.on('framenavigated', lambda f: nav.append(f.url) if f == page.main_frame else None)
     wait("offlineState.textContent.includes('Saved')")
-    version = build+'-next'
+    game.mode = 'release'
     ctx.set_offline(True)
     page.wait_for_timeout(350)
     ctx.set_offline(False)
@@ -97,7 +97,7 @@ def run(browser):
     page.wait_for_timeout(800)
     assert len(nav) == 1 and saved == ev(stored), nav
     assert not errors, errors
-    print('Cached Phase 11, resume, reconnect, failed save, retry, single reload, offline continue and title update OK')
+    print('Cached Phase 11 to 12A to candidate, resume, reconnect, failed save, retry, single reload, offline continue and title update OK')
     ctx.close()
 
 

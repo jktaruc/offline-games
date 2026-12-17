@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="monsterborn-build" content="phase12a-01">
+<meta name="monsterborn-build" content="phase12b-01">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MONSTERBORN · Greenmire Forest</title>
 <meta name="claude:search" content="A playable open-world browser RPG where you are reincarnated as a weak goblin in a large forest. You explore caves, woods, a lake and a swamp, fight monsters and human adventurers, give names to monsters so they become loyal followers, build up a goblin village, and follow a story quest line while evolving toward Goblin King. Top-down 2D pixel-style action game in the spirit of reincarnated-as-a-monster isekai stories, with saves in the browser.">
@@ -410,6 +410,18 @@ body:has(#quick:not([hidden])) :is(#offlineState,#updateGame,#toast){visibility:
  .stage .topb:not([hidden]):has(#partyBtn:not([hidden])){display:grid;grid-template-columns:1fr 1fr;gap:5px;width:min(145px,calc(100% - 56vw - var(--left) - var(--right)))}
  .stage .topb #partyBtn,.stage .topb:not([hidden]):has(#partyBtn:not([hidden])) button{padding:0 3px;min-width:0}
 }
+#legend{height:3.4em;line-height:1.1;overflow:auto;margin:8px auto;font-size:14px;color:#e8d9b2}
+.atlas{max-width:600px}
+.atlas header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.atlas .keys{margin:5px auto;font-size:13px;line-height:1.4}
+#landmarks{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;overflow:auto;max-height:17dvh;touch-action:pan-y}
+#landmarks button{min-height:42px;background:#172a29;border:1px solid #537a65;color:#cef4df;font:600 13px system-ui;padding:4px 10px}
+.atlas .bigmap{display:block;margin:auto;touch-action:none}
+@media(max-height:510px) and (min-width:620px){
+ .atlas{max-width:850px;display:grid;grid-template-columns:48% 1fr;align-items:center;gap:0 12px}
+ .atlas .bigmap{grid-row:1/7;max-height:82dvh;width:100%}
+ #landmarks{max-height:24dvh}
+}
 .bigmap{height:auto;width:min(600px,100%,65dvh);border:2px solid #9b7c45;border-radius:0}
 .sound{margin:12px auto;width:min(420px,100%);display:grid;gap:6px}
 .sound label{display:grid;grid-template-columns:8em 1fr 3em;align-items:center;gap:8px;text-align:left;font:600 13px system-ui;color:#efe5ca}
@@ -706,9 +718,10 @@ function paintSite(o){
     const [sheet,frame,size]=o.artwork
     cx.save()
     cx.globalAlpha=canopy(o,sheet,frame,size,false,o.y+9)
-    stageSprite(sheet,frame,o.x,o.y+9,false,size)
+    if(sheet==='props')gesture(sheet,frame,o.x,o.y+9,false,size)
+    else stageSprite(sheet,frame,o.x,o.y+9,false,size)
     cx.restore()
-    if(frame===5)glowCyan(o.x,o.y-22,23)
+    if(frame===5||o.id==='spring')glowCyan(o.x,o.y-22,23)
   }
   const title=tribes[o.id]&&loyal(o.id)?o.name+' · '+tribeState(o.id).status:o.name
   if(dist(o,P)<105)label(title,o.x,(top??(o.y-40))-7,'#ffe7a1')
@@ -732,6 +745,26 @@ site('hearth',[51,48],'Abandoned camp',['buildings',7,95],findRelic)
 site('hollow',[11,27],'Hidden gallery',['details',14,88],findRelic)
 site('stone',[73,44],'Echo stone',['buildings',5,84],findRelic)
 site('ore',[70,100],'Bog iron',['details',1,82],findRelic)
+
+// These are one-time finds. The stable site id and its reward share one save.
+function trailFind(o){
+ if(G.found[o.id])return
+ G.found[o.id]=true
+ let line
+ if(o.id==='spring'){
+   P.maxHp+=6;P.hp=P.maxHp
+   line='Small paw prints circle a bowl in the moss. You drink from it. A beat like a second heart answers under the stone. +6 maximum health.'
+ }else{
+   G.res.meat+=2
+   reveal(2000,1712)
+   line='The trapper left two rations and a tally of his snares. One still holds a wolf by the northwest tents. You mark the spot on your map.'
+   if(G.found.fern)line='You recognise the wire that cut Fern’s paw. You break the last snare and keep the trapper’s two rations.'
+ }
+ gainXp(18);cue('find');save()
+ talk([[o.name,line]])
+}
+site('spring',[66,45],'Heartwell',['details',1,67],trailFind)
+site('snareKit',[80,46],'Trapper’s pack',['props',3,95],trailFind)
 
 // Only draw() sets the tap transform, so a ResizeObserver cannot mix
 // a new zoom with the last displayed camera position.
@@ -1516,6 +1549,41 @@ function drawScenery(o){
   }
   cx.restore()
 }
+// Follow paw prints west to the spring, or the fallen logs east to the pack.
+// Coordinates are in the original meadow. Scenery never changes the walk grid.
+const meadow=[
+ [65,44,'building',13,110],[67,44,'details',12,79],[64,46,'details',12,68],
+ [65,46,'details',7,77],[66,46,'details',10,82],[67,46,'details',7,93],
+ [63,47,'details',6,101],[68,43,'props',2,78],[68,46,'details',9,75],
+ [73,46,'details',6,85],[74,47,'details',8,69],[76,48,'details',6,91],
+ [78,47,'details',11,86],[79,45,'details',6,80],[81,45,'props',4,92],
+ [81,46,'details',11,88],[82,47,'details',6,94],[78,44,'details',8,93],
+ [61,43,'details',6,102],[59,45,'props',2,78],[86,43,'details',12,85]
+]
+function meadowFloor(x0,y0,x1,y1,ents){
+ if(x1<52||x0>90||y1<38||y0>53)return
+ for(const [tx,ty,sheet,frame,width] of meadow){
+   if(tx<x0-2||tx>x1+2||ty<y0||ty>y1+4||BASEMAP[tid(tx,ty)]!==0)continue
+   ents.push({x:tx*T+16,y:ty*T+27,[sheet==='details'?'detail':sheet]:frame,width,flip:hsh(tx,ty)<.5})
+ }
+ // A shallow spring uses the water tile, cut into stepped shores.
+ const x=66*T+16,y=46*T+8
+ if(x>=x0*T-70&&x<=x1*T+70){
+   for(let j=-22;j<=22;j+=2){
+     const dx=Math.round(5*Math.sin(j*.24)),r=Math.round(47*Math.sqrt(1-(j/24)**2)+hsh(j,44)*4)
+     cx.fillStyle=j<0?'#34472c':'#899944'
+     cx.fillRect(x+dx-r-3,y+j,2*r+6,2)
+     if(Math.abs(j)<22)cx.drawImage(art.terrain,64-r,320+j,2*r,2,x+dx-r,y+j,2*r,2)
+   }
+   ripples(x-17,y,11,30);ripples(x+22,y+7,8,60)
+ }
+ for(let i=0;i<9;i++){
+   const px=x+47+i*11,py=y+22+Math.round(Math.sin(i*.55)*6)+i%2*6
+   cx.fillStyle='#392f1db5'
+   cx.fillRect(px,py,4,3);cx.fillRect(px-2,py-2,2,2);cx.fillRect(px-2,py+2,2,2)
+   cx.fillRect(px,py+3,3,1)
+ }
+}
 function terrainScene(x0,y0,x1,y1,ents){
   if(!textures)terrainAssets()
   for(let by=y0>>3;by<=y1>>3;by++)for(let bx=x0>>3;bx<=x1>>3;bx++){
@@ -1525,10 +1593,22 @@ function terrainScene(x0,y0,x1,y1,ents){
     cx.drawImage(campFloor,VC.x-400,VC.y-382)
     addVillage(ents)
   }
+  meadowFloor(x0,y0,x1,y1,ents)
   for(let ty=y0;ty<=y1+3;ty++)for(let tx=x0;tx<=x1;tx++){
     const t=get(tx,ty),x=tx*T+16,y=ty*T+16,n=hsh(tx,ty)
     const hedge=(detail,width)=>ents.push({x,y:y+14,detail,width,flip:n<.5})
     const prop=(props,width)=>ents.push({x,y:y+14,props,width,flip:n<.5})
+    if(t===0&&tx>=53&&tx<=89&&ty>=40&&ty<=51){
+      if((tx>=64&&tx<=68&&ty>=43&&ty<=47)||(tx>=78&&tx<=82&&ty>=44&&ty<=47)||
+         (ty===44&&tx===73)||meadow.some(([x,y])=>x===tx&&y===ty))continue
+      if(n>.83){
+        const frame=n>.95?8:9,offset=Math.round((hsh(ty,tx)-.5)*18)
+        stageSprite('details',frame,x+offset,y,n>.93,64+offset)
+        if(n>.9)stageSprite('details',9,x-offset,y+6,n<.95,57)
+        if(n<.94)gesture('props',5,x+9,y-6,true,61)
+        continue
+      }
+    }
     if(t===1){
       const size=71+Math.floor(44*hsh(ty,tx+9))
       if(zoneAt(tx,ty)==='bog')hedge(4,size)
@@ -3248,23 +3328,46 @@ document.querySelectorAll('#pads [data-a]').forEach(b=>{const a=b.dataset.a;
 $('mapBtn').onclick=()=>{if(S==='play')toggleMap()};
 $('bMenu').onclick=()=>{if(S==='play')openPause()};$('bEvo').onclick=()=>{if(S==='play')evolveMenu()};$('tqb').onclick=()=>{if(S==='play')evolveMenu(G.track)};
 mini.addEventListener('click',()=>{if(S==='play')toggleMap()});
+function knownPlaces(){
+ const places=[{...VC,name:G.vname||'Goblin camp'},{...tp([132,58]),name:'Eastford'},
+   {...tp(LOC.start),name:'Birth Cave'}, {...scout,name:'Pip’s clearing'}]
+ for(const o of sites){
+   if(tribes[o.id]&&G.q>=tribes[o.id].q){
+     places.push({...o,name:o.name+' · '+tribeState(o.id).status})
+   }else if(o.visible()||G.found[o.id]&&['spring','stone','hearth','hollow'].includes(o.id)){
+     places.push({...o,name:o.name+(G.found[o.id]?' · visited':'')})
+   }
+ }
+ return places.filter(discovered).sort((a,b)=>dist(P,a)-dist(P,b))
+}
 function toggleMap(){
  if(bigmap){bigmap=false;hide();S='play';return}
  bigmap=true;S='menu'
  const travel=G.q>=2&&!woodland&&!chamberView
- show(`<div class="panel"><h2>Greenmire</h2>
+ const places=knownPlaces()
+ show(`<div class="panel atlas">
+   <header><h2>Greenmire</h2><button class="big alt" id="mx">Close</button></header>
    <canvas id="bm" class="bigmap" width="450" height="360" aria-label="Explored regions of Greenmire"></canvas>
-   <p class="sub" id="legend" role="status">You · white &nbsp; Goal · amber &nbsp; Discoveries · blue${travel?'<br>Tap explored ground to walk there.':''}</p>
+   <p class="keys"><strong>${esc($('qt').textContent)}</strong> · ${explPct()}% explored<br>You · white &nbsp; Goal · amber &nbsp; Finds · blue &nbsp; Fog · dark</p>
+   <p class="sub" id="legend" role="status">${travel?'Choose a landmark or tap explored ground to walk there.':'Meet Elder Gobb and leave the opening paths to walk from the map.'}</p>
+   <div id="landmarks">${places.map((o,i)=>`<button data-place="${i}">${esc(o.name)}</button>`).join('')}</div>
    <p class="keys">${caches.filter(c=>!taken(c)&&discovered(c)).map(c=>esc(c.where)+" · "+esc(outfits[c.rank].weapon)+" &amp; "+esc(outfits[c.rank].armour)).join("<br>")}</p>
-   <div class="row"><button class="big alt" id="mx">Close</button>${P.tgt?.mapTrip?'<button class="big" id="stopTrip">Stop walking</button>':''}</div></div>`)
+   ${P.tgt?.mapTrip?'<button class="big" id="stopTrip">Stop walking</button>':''}</div>`)
  $('mx').onclick=toggleMap
  if($('stopTrip'))$('stopTrip').onclick=()=>{P.tgt=null;toggleMap()}
  const mapView=$('bm')
  drawMap(mapView.getContext('2d'),450,360,true)
+ for(const b of ov.querySelectorAll('[data-place]'))b.onclick=()=>{
+   const p=places[b.dataset.place]
+   walk(p.x,p.y)
+ }
  mapView.onclick=e=>{
    const box=mapView.getBoundingClientRect()
    const x=(e.clientX-box.left-mapView.clientLeft)/mapView.clientWidth*WW
    const y=(e.clientY-box.top-mapView.clientTop)/mapView.clientHeight*WH
+   walk(x,y)
+ }
+ function walk(x,y){
    if(x<0||x>=WW||y<0||y>=WH||!discovered({x,y})){
      const a=Math.round(Math.atan2(y-P.y,x-P.x)*4/Math.PI)
      const dir=['east','southeast','south','southwest','west','northwest','north','northeast'][(a+8)%8]
@@ -3272,6 +3375,8 @@ function toggleMap(){
      return
    }
    if(!travel){$('legend').textContent='Meet Elder Gobb and leave the opening paths to use map travel.';return}
+   if(tileAt(x,y)===2){$('legend').textContent='Deep water. Follow the shore to a crossing.';return}
+   if(inGrove({x,y})){$('legend').textContent='Enter Pip’s clearing on foot through the south trail.';return}
    const path=findPath(P.x,P.y,x,y,true,true)
    if(!path.length||dist(path.at(-1),{x,y})>48){
      $('legend').textContent='No explored trail connects these points. Scout the route first.'
@@ -3854,8 +3959,35 @@ function label(s,x,y,c){
  cx.font='700 '+clamp(15/Z,8,13)+'px system-ui,sans-serif'
  cx.textAlign='center';cx.lineWidth=2;cx.lineJoin='round';cx.strokeStyle='#0c141b'
  cx.strokeText(s,x,y);cx.fillStyle=c;cx.fillText(s,x,y);cx.restore()}
-function drawMap(g,w,h,big){g.imageSmoothingEnabled=false;g.fillStyle='#000';g.fillRect(0,0,w,h);g.drawImage(mm,0,0,w,h);g.drawImage(fog,0,0,w,h);const sx=w/WW,sy=h/WH;
- if(G.q>=1){g.fillStyle='#ffd34d';g.fillRect(VC.x*sx-3,VC.y*sy-3,6,6)}
+function drawMap(g,w,h,big){g.imageSmoothingEnabled=false;g.fillStyle='#000';g.fillRect(0,0,w,h);g.drawImage(mm,0,0,w,h);if(!big)g.drawImage(fog,0,0,w,h);const sx=w/WW,sy=h/WH;
+ if(big){
+   g.save()
+   g.fillStyle='#0d1c21'
+   // Paint only the discovered road network. Avoid marking unseen shortcuts.
+   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
+     const i=tid(x,y)
+     if(!seen[i])g.fillRect(x*T*sx,y*T*sy,T*sx,T*sy)
+     else if(get(x,y)===5){
+       g.fillStyle='#cfa16a';g.fillRect(x*T*sx,y*T*sy,T*sx,T*sy);g.fillStyle='#0d1c21'
+     }
+   }
+   g.strokeStyle='#81ae981d';g.lineWidth=1
+   for(let x=0;x<w;x+=45)for(let y=0;y<h;y+=45)g.strokeRect(x+.5,y+.5,45,45)
+   g.font='bold 14px Georgia';g.fillStyle='#dfc58a';g.textAlign='center';g.fillText('N',w-21,22)
+   g.beginPath();g.moveTo(w-21,26);g.lineTo(w-16,44);g.lineTo(w-21,40);g.lineTo(w-26,44);g.fill()
+   for(const o of sites)if(tribes[o.id]&&discovered(o)&&G.q>=tribes[o.id].q){
+     const px=o.x*sx,py=o.y*sy
+     g.strokeStyle=loyal(o.id)?'#a6e783':'#f1a665'
+     g.setLineDash([4,3]);g.strokeRect(px-11,py-11,22,22)
+   }
+   for(const house of [VC,tp([132,58]),tp(LOC.lizard)])if(discovered(house)){
+     const px=Math.round(house.x*sx),py=Math.round(house.y*sy)
+     g.fillStyle='#ffd67c';g.fillRect(px-5,py-2,10,7)
+     for(let i=0;i<7;i++)g.fillRect(px-i,py-8+i,2*i+1,1)
+     g.fillStyle='#40251b';g.fillRect(px-1,py+1,3,4)
+   }
+   g.restore()
+ }else if(G.q>=1){g.fillStyle='#ffd34d';g.fillRect(VC.x*sx-3,VC.y*sy-3,6,6)}
  if(P.tgt?.mapTrip){
    g.strokeStyle='#b8ffbc';g.lineWidth=2
    g.beginPath();g.moveTo(P.x*sx,P.y*sy)
@@ -3874,8 +4006,8 @@ function drawMap(g,w,h,big){g.imageSmoothingEnabled=false;g.fillStyle='#000';g.f
    g.fillStyle='#644227'
    g.fillRect(px-1,py-2,2,4)
  }
- if(big)for(const o of sites)if(discovered(o)&&o.visible()){
-   g.fillStyle='#8fe6e0';g.fillRect(o.x*sx-2,o.y*sy-2,4,4)
+ if(big)for(const o of sites)if(discovered(o)&&(o.visible()||G.found[o.id])){
+   g.fillStyle=G.found[o.id]?'#84afbd':'#8fe6e0';g.fillRect(o.x*sx-3,o.y*sy-3,6,6)
  }
  if(big)for(const st of STRAYS)if(!G.rescued.includes(st.id)&&seen[tid(st.t[0],st.t[1])]){g.fillStyle='#b6f36a';g.beginPath();g.arc(st.t[0]*sx*T,st.t[1]*sy*T,5,0,TAU);g.fill()}
  if(big)for(const m of mobs)if(m.boss&&seen[tid(Math.floor(m.x/T),Math.floor(m.y/T))]){g.fillStyle='#e05544';g.fillRect(m.x*sx-3,m.y*sy-3,6,6)}
