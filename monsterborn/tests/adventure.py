@@ -85,10 +85,9 @@ def run(browser, width, height):
         tick(.5)
         assert 'Free her' in page.inner_text('#ov')
         print(width, 'locked Search, cancellation and rescue approach OK')
-        fresh("G.st.beast=3;G.track='hob';addFol('wolf','Fern')")
-        assert 'or ' in page.inner_text('#tqd') and '(3/15)' in page.inner_text('#tqd')
-        click('#tqb')
-        assert 'Lead the northern pack' in page.inner_text('#ov')
+        fresh("G.q=5;G.st.beast=3;G.track='hob';addFol('wolf','Fern')")
+        click('#bEvo')
+        assert '3/15' in page.inner_text('#ov') and 'Lead the northern pack' in page.inner_text('#ov')
         click('#ex')
         js("tribeState('alpha').status='allied'")
         tick(.04)
@@ -121,9 +120,8 @@ def run(browser, width, height):
         click('#mx')
         print(width, 'fog, connected route, cancellation and gap in discovered path OK')
         # Form perks and alternate credit must work without touching original counters.
-        fresh("G.track='shaman';G.found.stone=true;G.deeds.casts=4;G.st.skill=5")
-        assert 'Echo hits 4/6' in page.inner_text('#tqd')
-        click('#tqb')
+        fresh("G.q=5;G.track='shaman';G.found.stone=true;G.deeds.casts=4;G.st.skill=5")
+        click('#bEvo')
         assert '4/6 foes' in page.inner_text('#ov')
         shot('echo-deeds')
         click('#ex')
@@ -150,7 +148,7 @@ def run(browser, width, height):
         js("G.deeds.blows=12;G.deeds.champion=true")
         assert js("fulfilled('hob',1) && G.st.eat===0")
         fresh("G.rescued=['lake'];G.bld.hut=1;addFol('wolf','Fern').loyalty=75;addFol('boar','Bud').loyalty=75")
-        assert js("fulfilled('warlord',1) && fulfilled('hexer',0) && !loyal('alpha') && !G.named")
+        assert js("!trialDone('warlord') && fulfilled('hexer',0) && !loyal('alpha') && !G.named")
         print(width, 'deed progress, Life spark on hit, Slam, Sneak and legacy counters OK')
         for count in (2,4,6):
             fresh(f"""G.q=5;G.bld.hut=2;G.vname='Ivy';Object.assign(P,tp([97,58]));
@@ -164,6 +162,9 @@ def run(browser, width, height):
                 key.press('r')
             else:
                 click('#partyBtn')
+                assert js("S==='play'")
+                if count==2: shot('quick')
+                click('#roster')
             assert page.locator('[data-order]').count()==6
             assert page.locator('.partyInfo').count()==count
             assert 'Shadow Wolf' in page.inner_text('#ov')
@@ -219,7 +220,7 @@ def run(browser, width, height):
         print(width, 'unreachable target abandoned without damage OK')
         fresh("""G.q=5;G.bld.hut=1;Object.assign(P,tp([97,58]))
              const f=addFol('wolf','Fern');f.temper='wary';f.hp=9
-             addFol('goblin','Reed').mode='gather'
+             Object.assign(addFol('goblin','Reed'),tp([63,60]),{mode:'gather'})
              mkMob('orc',P.x+88,P.y,{cd:2})""")
         tick(.8)
         assert js("fols[0].flee && !fols[0].foe && fols[0].mode==='follow'")

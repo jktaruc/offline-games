@@ -72,7 +72,7 @@ def check(browser, width, height):
         click('#nf button[type=submit]')
         assert js("fols[0].name==='Wisp' && P.mp===25")
         print(width, 'charge dodge/hit, combat hold, buffered strike, explicit naming OK')
-        fresh("P.lv=6;G.st.skill=2;G.deeds.casts=6;G.found.stone=true;G.named=1;Object.assign(P,{x:ELDER.x-38,y:ELDER.y})")
+        fresh("G.q=5;P.lv=6;G.st.skill=2;checkEvo();G.deeds.casts=6;G.found.stone=true;G.named=1;Object.assign(P,{x:ELDER.x-38,y:ELDER.y})")
         click('#bEvo')
         assert page.locator('[data-portrait]').count()==4
         assert not page.locator('[data-n=king]').count()
@@ -83,7 +83,7 @@ def check(browser, width, height):
         shot('echo')
         click('#ex')
         tick()
-        assert 'Return to Elder' in page.inner_text('#tqd')
+        assert 'evob' in page.get_attribute('#bEvo','class')
         click('[data-a=use]')
         for _ in range(3):
             click('#dlg')
@@ -100,7 +100,7 @@ def check(browser, width, height):
         tick()
         assert js("P.form==='shaman' && !ceremony && P.maxMp===80")
         assert page.inner_text('#magic')=='Fireball'
-        fresh("P.lv=6;G.st.skill=25;G.named=1")
+        fresh("G.q=5;P.lv=6;G.st.skill=25;G.named=1")
         assert js("trialDone('shaman') && !trialDone('hob') && !trialDone('sneak')")
         print(width, 'old and alternate requirements, portraits, reveal, skip, reload OK')
         js("G.track='hob';Object.assign(P,{x:ELDER.x-38,y:ELDER.y})")
@@ -132,7 +132,7 @@ def check(browser, width, height):
         tick()
         assert js("authority()===4 && fols[0].loyalty===77 && P.form==='goblin'")
         js("fols[0].temper='wary';claim('ash','held')")
-        assert js("fols[0].loyalty===73 && G.people.rep===-1")
+        assert js("fols[0].loyalty===73 && G.notoriety===4")
         fresh("""Object.assign(P,tp([79,47]))
             const f=addFol('wolf','Cedar')
             Object.assign(f,tp([79,51]))

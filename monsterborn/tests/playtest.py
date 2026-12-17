@@ -53,7 +53,7 @@ class Server(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def run(browser, mobile):
+def run(browser, mobile, continue_north=None):
     context = browser.new_context(viewport=dict(width=390,height=844) if mobile else dict(width=1280,height=800),
                                   is_mobile=mobile,has_touch=mobile,device_scale_factor=3 if mobile else 1)
     page = context.new_page()
@@ -138,7 +138,7 @@ def run(browser, mobile):
         assert dialogue()==5
         assert ev("typeof window.qa==='object'")
         assert state()['scene']=='birth'
-        assert ev("document.getElementById('cv').getBoundingClientRect().bottom<=tqb.getBoundingClientRect().top")
+        assert ev("document.getElementById('cv').getBoundingClientRect().bottom<=pads.getBoundingClientRect().top && bEvo.hidden")
         if mobile:
             travel(688,624)
         else:
@@ -177,16 +177,13 @@ def run(browser, mobile):
         assert state()['q']==2
         tick(3)
         shot('village-mobile' if mobile else 'village')
-        click('#tqb')
-        click('[data-n=shaman]')
-        click('#trk')
-        click('#ex')
-        tick()
-        assert 'Shaman' in page.inner_text('#tqt')
+        assert not page.is_visible('#bEvo')
         click('[data-a=skill]')
         tick()
-        assert '(1/25)' in page.inner_text('#tqd'),page.inner_text('#tqd')
-        shot('tracker-mobile' if mobile else 'tracker')
+        if continue_north:
+            continue_north(page, tick, click, travel, shot)
+            assert not errors, errors
+            return
         travel(2256,1552)
         travel(2384,1232)
         assert state()['y']<1280
@@ -270,7 +267,7 @@ def offline(browser, revision, cache):
     read_slots='keys=>keys.map(k=>localStorage.getItem(k))'
     original=ev(read_slots,slots)
     page.tap('#fieldStart')
-    page.wait_for_function("tqd.textContent.includes('Return to Elder')")
+    page.wait_for_function("bEvo.classList.contains('evob') && !bEvo.hidden")
     page.tap('[data-a=use]')
     assert 'Kneel, chief' in page.inner_text('#dtext')
     for _ in range(3):
@@ -304,16 +301,17 @@ def offline(browser, revision, cache):
     page.wait_for_selector('#cont')
     assert not page.locator('#fieldStart,#fieldResume,#visit').count()
     page.tap('#cont')
-    page.wait_for_function("tqd.textContent.includes('(3/15)') && grip.textContent==='Dagger'")
+    page.wait_for_function("bEvo.hidden && grip.textContent==='Dagger'")
     page.tap('#bMenu')
     page.tap('#sv')
     d=ev('key=>JSON.parse(localStorage.getItem(key))',SAVE)
     g=d['G']
+    assert d['version']==2 and g['fols'][0]['history']['wins']==0
     assert d['P']['spd']==172.5 and g['track']=='hob' and g['st']['beast']==3 and g['st']['skill']==0
     assert g['res']['iron']==6 and g['cut']==[6542] and g['rescued']==['lake']
     assert g['vil'][0]['name']=='Briar' and g['fols'][0]['name']=='Ash' and g['fols'][0]['xp']==11
     assert not errors,errors
-    assert g['world']['turn']==0 and g['camp']['food']==0 and g['people']['rep']==0
+    assert g['world']['turn']==0 and g['camp']['food']==0 and 0<=g['notoriety']<=100
     assert g['fols'][0]['uid']==1 and g['fols'][0]['loyalty']==55
     # Populate existing form histories without the optional 2–9 fields.
     # Restore each from the same source to catch accidental stat reapplication.
@@ -370,7 +368,7 @@ FIXTURES = """
    fols.length=0;P.x+=72;now=original;cover.clear()
    return [player,midway,clear,follower,unrelated]
  },
- ready(){G.track='hob';G.st.beast=15;G.st.eat=5;G.bld.hut=1;P.lv=6;updateTrial()},
+ ready(){G.q=5;G.track='hob';G.st.beast=15;G.st.eat=5;G.bld.hut=1;P.lv=6;checkEvo();updateTrial()},
  crowd(){
    while(G.vil.length<10)G.vil.push(newVil())
    for(const k of Object.keys(G.bld))G.bld[k]=1
@@ -464,7 +462,7 @@ def checks(page,shot,tick,mobile):
         tick(1.3)
         assert ev('qa.state().scene')==scene,(goal,ev('qa.state()'))
     ev('qa.ready()')
-    assert page.inner_text('#tqd')=='Return to Elder Gobb for the rite.'
+    assert page.inner_text('#trialCount')=='4/4'
     if mobile:
         for w,h in [(390,844),(390,700),(844,390),(568,320),(320,568),(768,1024)]:
             page.set_viewport_size(dict(width=w,height=h))
@@ -477,8 +475,8 @@ def checks(page,shot,tick,mobile):
                 shot('landscape')
             assert ev("""()=>{
               const [x,y]=qa.screen(1254,1231)
-              const r=cv.getBoundingClientRect(),trial=tqb.getBoundingClientRect(),a=pads.getBoundingClientRect()
-              return document.elementFromPoint(x,y)?.id==='cv' && trial.top>=r.bottom-1 &&
+              const r=cv.getBoundingClientRect(),trial=bEvo.getBoundingClientRect(),a=pads.getBoundingClientRect()
+              return document.elementFromPoint(x,y)?.id==='cv' && r.bottom<=a.top &&
                 (trial.right<=a.left || trial.bottom<=a.top) && a.right<=innerWidth && a.bottom<=innerHeight
             }"""),(w,h,ev('qa.state()'))
             if w==844:
@@ -509,13 +507,15 @@ if __name__=='__main__':
     URL=f'http://127.0.0.1:{server.server_port}/monsterborn/'
     with sync_playwright() as p:
         browser=p.chromium.launch(executable_path=shutil.which('chromium'))
-        offline(browser,'c7869e1','b69c2460f17231')
-        offline(browser,'c88c677','phase1-01')
-        offline(browser,'c57e8c8','phase9-05')
-        offline(browser,'18ae0fd','phase10-03')
-        offline(browser,'0de93bc','phase10-04')
-        offline(browser,'7e35688','phase11-01')
-        offline(browser,'44eb4d7','phase11-02')
+        if not os.getenv("ROUTE_ONLY"):
+            offline(browser,'c7869e1','b69c2460f17231')
+            offline(browser,'c88c677','phase1-01')
+            offline(browser,'c57e8c8','phase9-05')
+            offline(browser,'18ae0fd','phase10-03')
+            offline(browser,'0de93bc','phase10-04')
+            offline(browser,'7e35688','phase11-01')
+            offline(browser,'44eb4d7','phase11-02')
+            offline(browser,'3838071','phase11-03')
         if not os.getenv("OFFLINE_ONLY"):
             run(browser,False)
             run(browser,True)
