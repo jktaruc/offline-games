@@ -257,6 +257,29 @@ def offline(browser, revision, cache):
     page.wait_for_selector('.grove')
     page.tap('#bMenu')
     page.tap('#tt')
+    # Dev entry can be used offline after an update. Exercise a rite and
+    # resume via the actual UI, checking byte-for-byte isolation throughout.
+    slots=[SAVE,PREVIEW]
+    read_slots='keys=>keys.map(k=>localStorage.getItem(k))'
+    original=ev(read_slots,slots)
+    page.tap('#fieldStart')
+    page.wait_for_function("tqd.textContent.includes('Return to Elder')")
+    page.tap('[data-a=use]')
+    assert 'Kneel, chief' in page.inner_text('#dtext')
+    for _ in range(3):
+        page.tap('#dlg')
+    page.wait_for_function("hform.textContent==='Hobgoblin'")
+    page.tap('#bMenu')
+    page.tap('#tt')
+    page.reload()
+    page.tap('#fieldResume')
+    page.wait_for_function("hform.textContent==='Hobgoblin'")
+    assert ev(read_slots,slots)==original
+    assert ev("JSON.parse(localStorage.getItem('monsterborn.field-test.v1')).G.fols[0].name")=='Briar'
+    page.wait_for_function("offlineState.hidden && !document.querySelector('#toast div')",timeout=8500)
+    page.screenshot(path=OUT/'field-test.png',scale='css')
+    page.tap('#bMenu')
+    page.tap('#tt')
     # Extend a release save with representative persistent data and legacy equipment.
     ev("""key=>{
       const d=JSON.parse(localStorage.getItem(key))
@@ -271,6 +294,8 @@ def offline(browser, revision, cache):
       localStorage.setItem(key,JSON.stringify(d))
     }""",SAVE)
     page.goto(URL+'index.html?offline')
+    page.wait_for_selector('#cont')
+    assert not page.locator('#fieldStart,#fieldResume,#visit').count()
     page.tap('#cont')
     page.wait_for_function("tqd.textContent.includes('(3/15)') && grip.textContent==='Dagger'")
     page.tap('#bMenu')

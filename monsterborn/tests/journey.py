@@ -59,7 +59,7 @@ def play(browser, mobile):
     try:
         page.goto(game.URL)
         page.wait_for_selector('#nw')
-        assert not page.locator('#visit,.doc').count()
+        assert not page.locator('#visit,.doc,#fieldStart,#fieldResume').count()
         shot('02-title')
         click('#nw button')
         tick()
@@ -329,6 +329,13 @@ def play(browser, mobile):
         }'''))
         assert js("S==='play' && G.q===5")
         print('9 wild hunting with no trial credit OK')
+        fresh('G.q=5;G.bld.farm=G.bld.forge=1;markBuildings()')
+        probes=js('''sites.map(o=>{
+          const route=findPath(P.x,P.y,o.x,o.y,true)
+          return [o.id,Math.round(dist(route.at(-1)||P,o)),route.some(p=>blocked(p.x,p.y,pr()))]
+        })''')
+        assert all(d<56 and not blocked for _,d,blocked in probes),probes
+        print('All',len(probes),'site approaches in reach OK')
 
         assert not errors,errors
     except Exception:

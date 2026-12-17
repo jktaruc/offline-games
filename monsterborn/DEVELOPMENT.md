@@ -34,6 +34,38 @@ After the first expansion, stock meals, welcome families within bed limits, feed
 
 Regional activity starts at quest 3 with a seeded turn every 20 seconds of play. Hunting and migration affect encounter composition. Nearby wolves can hunt boars without awarding player credit. Patrols, defensive strength, shared trade and contested market control influence the travelling trader and local encounters. Posting a watch temporarily protects market prices. Only the market changes hands automatically. Camp growth and named territories still require decisions in person. Combat, wandering and loot retain the original random generator.
 
-Desktop and touch checks passed. After reload, identical active time at 30 and 120 updates per second produced the same regional outcome. A 10,000-turn replay observed all three independent control states and seven pack sizes. The sample save grew from 4,352 to 4,357 bytes. The isolated loop took under 7 ms on this host. A tight render loop initially produced pauses over 350 ms. Browser-paced samples with 33 mobs took 1.8 ms median and 5.7 ms maximum on desktop, 1.3 ms median and 5.6 ms maximum in a touch viewport. Reported JS heap was about 30 MiB. These are 80 scripted frame calls per viewport, excluding display and compositor time. They cannot establish sustained performance on a phone.
+Desktop and touch checks passed. After reload, identical active time at 30 and 120 updates per second produced the same regional outcome. A 10,000-turn replay observed all three independent control states and seven pack sizes. The sample save grew from 4,352 to 4,357 bytes. The isolated loop took under 7 ms on this host. A tight render loop initially produced pauses over 350 ms. In the final concurrent regression run, browser-paced samples with 33 mobs on desktop took 1.8 ms median, 7.3 ms at the 95th percentile and 14.3 ms maximum. Touch emulation measured 1.1 ms median, 10.4 ms at the 95th percentile and 59.2 ms maximum. This last outlier merits device profiling. Reported JS heap was about 30 MiB. These are 80 scripted frame calls per viewport, excluding display and compositor time. They cannot establish sustained performance on a phone.
 
 The integration pass also moved banners outside the leaders’ normal aggression ranges and separated the bog cache from a rescue. It checked a real pack treaty, companion evolution through training, recovery from defeat, restoration of the village pause, and hostile status for rescue guards and raiders. Regional news stays local. No world catch-up runs while the game is closed.
+
+## How to playtest the branch
+
+From the extracted folder that contains monsterborn, run `python3 -m http.server 3000 --bind 127.0.0.1` and open [the campaign](http://127.0.0.1:3000/monsterborn/). Wait for the offline confirmation. On an existing installation, reload once after the newer worker activates. Saves are local to the browser and origin. Keep using the same hostname and port to resume.
+
+The [development title](http://127.0.0.1:3000/monsterborn/?dev=1) has a separate **Start field test** button. It places Moss, a level 8 goblin, beside the elder with Briar, one hut, a farm, a forge, supplies and two available rites. This is a prepared starting state. **Resume field test** continues this slot. **Reset field test** replaces only that slot. The main campaign and woodland preview retain their own keys. All three slots stay on the device.
+
+| Try | Watch for |
+| --- | --- |
+| Speak to Elder Gobb or select Shaman from the trial first | Read every line, then check the new silhouette, ability and next trial |
+| Walk to the farm south of the fire, then the forge southeast of the totem | Compare worker output before and after a meal, and inspect the new equipment costs |
+| Follow the north trail past the tents | Help the injured wolf, name her and try giving orders at the totem |
+| Go north to the pack banner or east to Ash Hollow | Trade twice and agree terms, or challenge a leader. Check the consequences after saving |
+| Keep walking east past the market | Follow the travelling merchant, protect the market and see whether the next price changes |
+| Meet Nell after settling matters with the pack | Buy iron twice and pledge safe passage. On a separate run try raiding the caravan |
+
+The checkpoints intentionally leave the last release and the Phase 1 branch intact. For automated upgrade checks, use a Git checkout containing c7869e1 and c88c677. The standalone game archive does not contain Git history. Python Playwright and a system Chromium executable are required for the automated suites only.
+
+## Integration review
+
+The service worker uses offline-games-monsterborn-phase9-04. The upgrade checks install c7869e1 and c88c677 in separate browser contexts. Each creates two saves using the old UI, updates the worker and reloads offline. The test compares the stored strings before resuming, opens each slot and confirms the unrelated cache survives. It also verifies missing stat defaults, a named villager, a follower, legacy equipment, the cut and rescued lists, stored speed and trial progress. Representative offline histories cover Goblin, Shaman, Assassin and King. The test does not cover every historical save.
+
+Testing the field start revealed a mobile click passing through the Talk button and dismissing the elder's first line. The pad and canvas now handle each press once. The real offline client checks the opening line of the rite, the transformation, a field-test reload and preservation of the two older slots. The ordinary title hides all three development entry points. All 19 embedded image payloads match the release.
+
+The Phase 1 route starts from a new game on 1280×800 desktop and an emulated 390×844 phone at scale 3. It includes keyboard, mouse and touch, narrower and landscape layouts, the trial, gathering, visibility and village spacing. The separate scenario suite runs at 1000×680 and 390×844. It covers the later decisions using focused setups, including the settlement and final peace negotiation, plus route probes for all 15 interaction sites. There is no claim of an uninterrupted full campaign or of device frame rates.
+
+### Open playtest gate
+
+- Review clips of individual strikes, encounter frequency and escape options with human players. Check real iPhone and Android safe areas, low-power performance and touch accuracy.
+- Compare the long-term costs of mastery, the crown and the four traits. A permanent mastery is an alternative final rite. Taking it closes the crown path on that save.
+- The prototype uses the current art sheets, four territorial groups and one human settlement. The human professions reuse combat silhouettes. Companions have trust, temperament and jobs but limited personal histories. The world model moves one trader and contests one market. It does not simulate distant settlements at full detail.
+- Validate pacing from a fresh save before the timed Phase 10 demo. No release or main-branch update is part of this playtest.
