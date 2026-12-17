@@ -222,7 +222,7 @@ def offline(browser, revision, cache):
     page=context.new_page()
     errors=listen(page)
     ev=page.evaluate
-    page.goto(URL)
+    page.goto(URL+'?dev=1')
     page.wait_for_function('navigator.serviceWorker.controller !== null')
     page.fill('#pn','Moss')
     page.tap('#nw button')
@@ -511,6 +511,7 @@ if __name__=='__main__':
         browser=p.chromium.launch(executable_path=shutil.which('chromium'))
         offline(browser,'c7869e1','b69c2460f17231')
         offline(browser,'c88c677','phase1-01')
+        offline(browser,'c57e8c8','phase9-05')
         if not os.getenv("OFFLINE_ONLY"):
             run(browser,False)
             run(browser,True)

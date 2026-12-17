@@ -69,3 +69,11 @@ The Phase 1 route starts from a new game on 1280×800 desktop and an emulated 39
 - Compare the long-term costs of mastery, the crown and the four traits. A permanent mastery is an alternative final rite. Taking it closes the crown path on that save.
 - The prototype uses the current art sheets, four territorial groups and one human settlement. The human professions reuse combat silhouettes. Companions have trust, temperament and jobs but limited personal histories. The world model moves one trader and contests one market. It does not simulate distant settlements at full detail.
 - Validate pacing from a fresh save before the timed Phase 10 demo. No release or main-branch update is part of this playtest.
+
+## 10 · Demo validation
+
+Run `python -u tests/demo.py` for focused scenarios at 1152 × 768, 390 × 844 and 360 × 800 alongside the two suites above. These viewport checks run in Chromium. A phone emulation pass cannot measure device heat, battery use or physical touch comfort.
+
+### Foundation
+
+A fresh real-time campaign from the prior release reached an early rite in 241 seconds using a known route, mouse and keyboard with no game-state grants. This is a lower-bound traversal. A companion absorbed most danger, sustained attack felled trees unintentionally, and a previously solved quest played contradictory advice. Corrected the dialogue, combat hold, naming prompt and auto-targeting. Added a 130 ms attack buffer, committed charges and a longer heavy recovery. Old saves use the same keys and original gear values. Check charge avoidance and hit, naming cost, held attacks and deliberate harvest in addition to the opening, migration and journey regressions. Balance remains a human playtest decision.

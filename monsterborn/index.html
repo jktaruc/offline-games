@@ -642,7 +642,7 @@ function useGrove(target){
     P.face=Math.atan2(scout.y-P.y,scout.x-P.x)
     const words=rank()>0
       ? 'Follow the trail south past the sign, then east to our camp.'
-      : 'See that dead rogue by the rocks? His leathers ought to fit you. Grab his dagger before the wolf catches your scent.'
+      : 'The rogue by the rocks has a dagger and leathers. Take them. If the wolf lunges, step aside and strike.'
     talk([['Pip',words]],()=>{G.flags.pipIntro=true;hudT=0;save()})
     return
   }
@@ -916,8 +916,8 @@ function slashPixels(f,k){
   }
 }
 function updateGroveHud(){
-  const target=specialTarget()
-  $('action').parentElement.classList.toggle('active',!!target)
+  const target=specialTarget(),recruit=!target&&recruitTarget()
+  $('action').parentElement.classList.toggle('active',!!(target||recruit))
   $('grip').parentElement.classList.toggle('pressed',P.acd>.19)
   $('magic').parentElement.classList.toggle('pressed',now-lastCast<.25)
   const wearing=rank()>0
@@ -926,7 +926,7 @@ function updateGroveHud(){
   $('portrait').classList.toggle('armed',!!wearing)
   $('grip').textContent=P.form==='goblin'?equipment().weapon:'Attack'
   $('magic').textContent=P.form==='goblin'?'Throw':'Skill'
-  $('action').textContent=target===scout?'Talk':target===fallenRogue?'Search':target?.action|| (target?'Steal':dist(P,TOTEM)<80 && dist(P,TOTEM)<dist(P,ELDER) && G.q>=3?'Build':dist(P,ELDER)<70?'Talk':'Use')
+  $('action').textContent=recruit?'Name':target===scout?'Talk':target===fallenRogue?'Search':target?.action|| (target?'Steal':dist(P,TOTEM)<80 && dist(P,TOTEM)<dist(P,ELDER) && G.q>=3?'Build':dist(P,ELDER)<70?'Talk':'Use')
   $('food').textContent=G.res.meat
   $('kit').textContent=gearLabel()
   $('kit').hidden=false
@@ -942,7 +942,7 @@ function updateGroveHud(){
       $('qd').textContent='Talk to Elder Gobb.'
     }
     const nearby=caches.find(c=>!taken(c) && dist(P,c)<355)
-    if(nearby&&G.q!==6){
+    if(nearby&&G.q!==6&&!peace()&&G.people.rep<0&&dist(P,nearby)<115){
       $('qt').textContent=nearby.where
       $('qd').textContent='Steal the '+outfits[nearby.rank].weapon.toLowerCase()+' and '+outfits[nearby.rank].armour.toLowerCase()+' from the supply chest.'
     }
@@ -1647,11 +1647,22 @@ function hurtT(t,d){if(t===P)return hurtP(d);if(t.totem){if(G.camp.watch>0)d=Mat
 
 /* ================= PLAYER ACTIONS ================= */
 function slash(a,r,arc,col){fx.push({k:'slash',x:P.x,y:P.y,a,r,arc,life:.18,max:.18,col})}
+// One press can queue one more committed strike. A combat hold cannot
+// turn into gathering when its last target falls.
+function pressAttack(){
+ if(act.atk)return
+ act.atk=1
+ act.harvest=!P.tgt?.m&&!nearestHostile(P.x,P.y,meleeReach()+26)
+ act.queue=P.acd>0&&P.acd<=.13
+ doAttack(act.harvest)
+}
 let swing=null
 function doAttack(gather=true){
  if(P.acd>0||swing)return
  const foe=P.tgt?.m||nearestHostile(P.x,P.y,meleeReach()+26)
  if(foe && (!walking || P.tgt?.m))P.face=Math.atan2(foe.y-P.y,foe.x-P.x)
+ act.queue=false
+ if(foe)act.harvest=false
  P.acd=.36
  swing={a:P.face,time:bareHanded()?.055:.085,gather:gather&&!foe}
 }
@@ -1667,7 +1678,10 @@ function strikePlayer({a,gather}){
    if(thp[i]>=(t===1?3:4)){thp[i]=0;setTile(tx,ty,0);G.cut.push(i);const k=t===1?'wood':'stone';G.res[k]+=2;G.st.gather+=2;addText(cx0,cy0-10,'+2 '+k,'#ffd34d')}}}}
 function doSkill(){if(P.scd>0)return;const f=P.form,A=atkOf();const costs={goblin:5,hob:12,shaman:10,sneak:8,warlord:20,berserker:15,hexer:14,storm:14,assassin:12,trapper:8,king:30};
  const c=Math.ceil(costs[f]*(hasGift('rune')?.75:1));if(P.mp<c){toast('Not enough magicules','#8fd3ff');P.scd=.3;return}
- const n=nearestHostile(P.x,P.y,f==='assassin'?320:420);const aim=n?Math.atan2(n.y-P.y,n.x-P.x):P.face;let cd=1;
+ const range=f==='assassin'?320:420
+ // A blind throw near the trade banner should not start the Alpha fight.
+ const alpha=mobs.find(m=>m.k==='alpha'&&!m.hunting&&!m.angry&&dist(m,P)>220)
+ const n=P.tgt?.m&&hostile(P.tgt.m)&&dist(P,P.tgt.m)<range?P.tgt.m:nearestHostile(P.x,P.y,range,alpha?[alpha]:null);const aim=n?Math.atan2(n.y-P.y,n.x-P.x):P.face;let cd=1;
  const aoe=(R,m,kb)=>{for(const e of mobs)if(hostile(e)&&dist(e,P)<R+e.r)hit(e,A*m,{skill:true,kb,x:P.x,y:P.y})};
  switch(f){
   case'goblin':lastCast=now;P.face=aim;proj.push({k:'rock',x:P.x,y:P.y,vx:Math.cos(aim)*420,vy:Math.sin(aim)*420,dmg:A*1.6,r:6,life:1.1,hit:[]});cd=.7;break;
@@ -1683,11 +1697,20 @@ function doSkill(){if(P.scd>0)return;const f=P.form,A=atkOf();const costs={gobli
   case'king':waves.push({x:P.x,y:P.y,r:10,max:280,dmg:A*3,hit:[]});P.buff=10;shake=.25;cd=5;break}
  lastCast=now;P.mp-=c;P.scd=cd*(specialist()?.68:1);G.st.skill++}
 function doEat(){if(G.res.meat<=0){toast('No meat. Hunt boars and wolves.');return}if(P.hp>=P.maxHp){toast('You are not hurt');return}G.res.meat--;burst(P.x,P.y-15,'#b1fa8b',9,65);G.st.eat=(G.st.eat||0)+1;P.hp=Math.min(P.maxHp,P.hp+40);addText(P.x,P.y-30,'+40','#7dff8a')}
+function recruitTarget(){
+ if(G.q<3)return null
+ let best=null,bd=90
+ for(const m of mobs)if(dazed(m)&&!m.submit){
+   const d=dist(m,P)
+   if(d<bd){best=m;bd=d}
+ }
+ return best
+}
 function doUse(){
  if(S==='talk'){advance();return}
  const target=specialTarget()
  if(target){if(target.use)useSite(target);else if(target.rank)stealCache(target);else useGrove(target);return}
- let best=null,bd=90;for(const m of mobs){if(m.dead||m.submit)continue;const d=dist(m,P);if(d<bd&&dazed(m)){best=m;bd=d}}
+ const best=recruitTarget()
  if(best){nameMob(best);return}
  for(const st of STRAYS){if(G.rescued.includes(st.id))continue;if(dist(P,tp(st.t))<70){rescue(st);return}}
  const de=dist(P,ELDER),dt2=dist(P,TOTEM);
@@ -1774,7 +1797,7 @@ function addFol(k,name,boss){const b=MOB[k];const f=mkFol({k,name,lv:1,xp:0,max:
 function nameMob(m){if(G.q<3){toast('Something stirs inside you… but not yet.','#8fd3ff');return}
  if(folCount()>=folCap()){toast('No room: build more huts in the village ('+folCount()+'/'+folCap()+')','#ffb3a6');return}
  if(P.mp<15){toast('Naming needs 15 magicules','#8fd3ff');return}
- openName('Name this '+MOB[m.k].n,'Your magicules will flow into it. It becomes yours.',rname(),nm=>{if(m.dead){toast('It got away');return}P.mp-=15;m.dead=1;if(m.groveFlag)G.flags[m.groveFlag]=true;const f=addFol(m.k,nm);G.named++;burst(f.x,f.y,'#8fd3ff',24);toast(nm+' the '+MOB[m.k].n+' joins you!','#b6f36a')})}
+ openName('Name this '+MOB[m.k].n,'Your magicules will flow into it. It becomes yours.',rname(),nm=>{if(m.dead){toast('It got away');return}P.mp-=15;m.dead=1;if(m.groveFlag)G.flags[m.groveFlag]=true;const f=addFol(m.k,nm);G.named++;save();burst(f.x,f.y,'#8fd3ff',24);toast(nm+' the '+MOB[m.k].n+' joins you!','#b6f36a')})}
 // Negotiating at a border and winning a duel are two routes to loyalty.
 // A treaty never fabricates a named companion or overwrites a recruited boss.
 const tribes={
@@ -1885,15 +1908,17 @@ function openName(title,sub,def,cb,noCancel){const prev=S;S='menu';
 const QUESTS=[
  {t:'A new life',d:()=>'Find your way out of the cave.',tg:()=>tp(LOC.mouth),chk:()=>dist(P,tp(LOC.mouth))<110,xp:0,
   done:()=>talk([['me','Light! Fresh air… and is that smoke, to the east?'],['Whisper','Recommendation: seek others of your kind.']])},
- {t:'Others like you',d:()=>'Follow the trail east to the goblin camp and talk to the elder (E).',tg:()=>rank()>0?ELDER:P.y<=grove.y+80?localPoint(156,105):localPoint(390,355),chk:()=>false,xp:30},
+ {t:'Others like you',d:()=>'Follow the trail east to camp. Talk to Elder Gobb.',tg:()=>rank()>0?ELDER:P.y<=grove.y+80?localPoint(156,105):localPoint(390,355),chk:()=>false,xp:30},
  {t:'Wolf trouble',d:()=>G.qc<5&&!loyal('alpha')?`Kill forest wolves in the north woods (${G.qc}/5).`:'Return to Elder Gobb.',tg:()=>G.qc<5&&!loyal('alpha')?tp(LOC.north):ELDER,chk:()=>false,xp:120},
- {t:'Chief of nothing',d:()=>`Chop trees for wood (hit them), then build a Hut at the village totem. Wood ${G.res.wood}/8.`,tg:()=>TOTEM,chk:()=>G.bld.hut>=1,xp:80,
-  done:()=>talk([['Elder Gobb','A real roof! The young ones are already fighting over it.'],['Elder Gobb','Chief… the old stories speak of rulers who could give names. A named monster grows strong and loyal.'],['Whisper','Unique skill Namegiver unlocked. Weaken a monster below 30% health, then press Use. Cost: 15 magicules.'],['Elder Gobb','Our own goblins will work for you too. Give them jobs or names at the totem. And if you find lost goblins out there, bring them home.']])},
- {t:'The power of names',d:()=>'Weaken a slime or boar (below 30% health), stand close and press Use (E) to name it.',tg:()=>null,chk:()=>G.named>=1,xp:100,
-  done:()=>talk([['Whisper','Naming successful. A bond has formed.'],['Elder Gobb','Ha! Look at it, it follows you like a pup.'],['Elder Gobb','Now, the wolves. Their leader, the Direwolf Alpha, lairs in a den at the far north of the woods. Break him and the woods are ours.']])},
+ {t:'Chief of nothing',d:()=>`${G.res.wood<8?'Stand beside a tree and hold attack. Wood '+G.res.wood+'/8.':'Build a hut at the horned totem.'}`,tg:()=>TOTEM,chk:()=>G.bld.hut>=1,xp:80,
+  done:()=>talk([['Elder Gobb','A real roof! The young ones are fighting over it.'],
+    ['Whisper','Namegiver awoke. Weaken a creature below 30% health, then choose Name for 15 magicules.'],
+    ['Elder Gobb',G.named?'Your companions can work or rest at our totem.':'You can also give one of our goblins a name at the totem.']])},
+ {t:'The power of names',d:()=>'Name a weakened beast or a goblin at the totem.',tg:()=>null,chk:()=>G.named>=1,xp:100,
+  done:()=>{if(!loyal('alpha'))talk([['Elder Gobb','You have a gift for winning trust. The northern pack trades meat at the banner. Or challenge their Alpha.']])}},
  {t:'The Alpha',d:()=>'Meet the pack at the banner north of the woods or challenge the Alpha.',tg:()=>mobs.find(m=>m.k==='alpha'&&(m.hunting||m.returning))||tp(tribes.alpha.tile),chk:()=>loyal('alpha'),xp:300,
   done:()=>talk([['Elder Gobb','The Alpha has pledged the pack! The forest will speak of this.'],['Elder Gobb','But hunters smell power. Humans are walking the east road. Seek Nell at the caravan, or drive their scouts off.']])},
- {t:'Strangers on the road',d:()=>`Trade with Nell on the east road or defeat adventurers (${G.qc}/4).`,tg:()=>crossing,chk:()=>G.qc>=4||peace(),xp:250,
+ {t:'Strangers on the road',d:()=>`Pledge safe passage with Nell or defeat adventurers (${G.qc}/4).`,tg:()=>crossing,chk:()=>G.qc>=4||peace(),xp:250,
   done:()=>talk([['Elder Gobb','They will come back with more. We need walls and better blades.'],['Elder Gobb','Build a Palisade and a Forge. The forge needs iron: take it from the adventurers.']])},
  {t:'Fortify',d:()=>{const b=G.bld;return`Build a Palisade ${b.palisade?'✓':'✗'} and a Forge ${b.forge?'✓':'✗'} at the totem. Trade or fight for iron.`},tg:()=>TOTEM,chk:()=>G.bld.palisade&&G.bld.forge,xp:200,
   done:()=>talk([['Whisper','Warning: a hostile party is approaching from the east.'],['Elder Gobb','Here they come! Protect the totem, chief!']],()=>{raidTimer=4})},
@@ -1909,8 +1934,8 @@ const QUESTS=[
 ];
 function completeQuest(){const q=QUESTS[G.q];G.q++;G.qc=0;if(q.xp)gainXp(q.xp);toast('Quest complete: '+q.t,'#f29b38');if(q.done&&!peacefulChapter(G.q-1))q.done();save()}
 function talkElder(){
- if(G.q===1){talk([['Elder Gobb','A newborn? Alone in the old cave? You are lucky the wolves did not find you first.'],['Elder Gobb','Our camp is dying. The wolves of the north woods take our young every moon.'],['me','(Two lives in, and I still get handed the hard job.)'],['Elder Gobb','You have strange, bright eyes, little one. Thin out those wolves, then come back to me.']],()=>completeQuest());return}
- if(G.q===2&&(G.qc>=5||loyal('alpha'))){talk([['Elder Gobb',G.qc<5?'You brought the whole pack to our side!':'Five wolves! No goblin of this camp has done that in my lifetime.'],['Elder Gobb','We have no chief. No name. No walls. Will you lead us?'],['me','…Fine. But we do it properly. Starting with a name for this place.']],()=>openName('Name your village','Every nation starts with a name.','Greenhollow',v=>{G.vname=v;completeQuest();talk([['Elder Gobb','{v}… I like it. Chief {name}!'],['Elder Gobb','First, roofs. Hit trees to chop wood, then come to the totem in the middle of camp and build a hut.']])},true));return}
+ if(G.q===1){talk([['Elder Gobb','A newborn? Alone in the old cave? You are lucky the wolves did not find you first.'],['Elder Gobb','Our camp is dying. The wolves of the north woods take our young every moon.'],['me','(Two lives in, and I still get handed the hard job.)'],['Elder Gobb','Watch for a snare by the northwest tents. Take two rations. Then hunt north and come back to me.']],()=>completeQuest());return}
+ if(G.q===2&&(G.qc>=5||loyal('alpha'))){talk([['Elder Gobb',loyal('alpha')?'You brought the whole pack to our side!':'Five wolves! No goblin of this camp has done that in my lifetime.'],['Elder Gobb','We have no chief. No name. No walls. Will you lead us?'],['me','…Fine. But we do it properly. Starting with a name for this place.']],()=>openName('Name your village','Every nation starts with a name.','Greenhollow',v=>{G.vname=v;completeQuest();talk([['Elder Gobb','{v}… I like it. Chief {name}!'],['Elder Gobb','A roof for the young ones first. Bring eight wood to the horned totem.']])},true));return}
 if(G.seekMaster&&canMaster()){masterRite();return}
 const rk=G.q>=2&&riteReady();if(rk){rite(rk);return}
  const lines={2:'The north woods are up the trail. Wolves hunt in packs, so watch your back.',3:'Wood comes from trees. Hit them a few times. Then use the totem to build.',4:'Weaken a slime or boar, then use your gift on it before it gets away.',5:'The Alpha den is at the very top of the north woods.',6:'The east road leads to the human lands.',7:'Palisade and forge, chief. Iron comes from adventurers.',9:'Ssarak camps on the west shore of the lake.',10:'The bog is south. Bring your strongest.'}[G.q]||(G.q>=12?'Our people have never been so happy, chief.':'Do not worry about an old goblin, chief.');
@@ -2303,7 +2328,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.ke
  keys[k]=true;
  if(S==='talk'&&(k==='e'||k===' '||k==='enter'||k==='j')){advance();return}
  if(S!=='play'){if(k==='escape'&&(S==='menu'||S==='pause')&&!ov.querySelector('#nf')&&!ov.querySelector('[data-f]')){hide();S='play';bigmap=false}else if(k==='m'&&bigmap){toggleMap()}return}
- if(k==='j'||k===' '){act.atk=1;doAttack()}if(k==='k'){act.skill=1;doSkill()}if(k==='e')doUse();if(k==='q')doEat();if(k==='m')toggleMap();if(k==='escape'||k==='p')openPause()});
+ if(k==='j'||k===' '){pressAttack()}if(k==='k'){act.skill=1;doSkill()}if(k==='e')doUse();if(k==='q')doEat();if(k==='m')toggleMap();if(k==='escape'||k==='p')openPause()});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;if(k==='j'||k===' ')act.atk=0;if(k==='k')act.skill=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;act={};joy=null});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S==='play')openPause()});
@@ -2449,7 +2474,7 @@ function tapAt(wx,wy){
 }
 cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
 document.querySelectorAll('#pads [data-a]').forEach(b=>{const a=b.dataset.a;
- b.addEventListener('pointerdown',e=>{e.preventDefault();if(S==='talk'){advance();return}if(S!=='play')return;if(a==='atk'){act.atk=1;doAttack()}else if(a==='skill'){act.skill=1;doSkill()}else if(a==='use')doUse();else if(a==='eat')doEat()});
+ b.addEventListener('pointerdown',e=>{e.preventDefault();if(S==='talk'){advance();return}if(S!=='play')return;if(a==='atk'){pressAttack()}else if(a==='skill'){act.skill=1;doSkill()}else if(a==='use')doUse();else if(a==='eat')doEat()});
  const up=()=>{if(a==='atk')act.atk=0;if(a==='skill')act.skill=0};b.addEventListener('pointerup',up);b.addEventListener('pointerleave',up);b.addEventListener('pointercancel',up)});
 $('mapBtn').onclick=()=>{if(S==='play')toggleMap()};
 $('bMenu').onclick=()=>{if(S==='play')openPause()};$('bEvo').onclick=()=>{if(S==='play')evolveMenu()};$('tqb').onclick=()=>{if(S==='play')evolveMenu(G.track)};
@@ -2463,18 +2488,21 @@ function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paus
 
 /* ================= UPDATE ================= */
 // Wind-ups commit to a direction. Stepping out of the arc avoids the hit.
-function windup(m,tg,b){
- const delay=b.armor?.52:m.k==='orc'?.46:b.range?.42:m.k==='wolf'?.26:.32
+function windup(m,tg,b,rush=false){
+ const delay=rush?.55:b.armor?.52:m.k==='orc'?.46:b.range?.42:m.k==='wolf'?.26:.32
  m.face=tg.x<m.x?-1:1
- m.wind={left:delay,total:delay,a:Math.atan2(tg.y-m.y,tg.x-m.x),tg}
+ m.wind={rush,left:delay,total:delay,a:Math.atan2(tg.y-m.y,tg.x-m.x),tg}
  m.strike=now+delay+.12
 }
 function releaseAttack(m,b,dt){
  const w=m.wind
  if((w.left-=dt)>0)return
- m.wind=null;m.cd=b.cd||1
+ m.wind=null;m.cd=b.cd||(m.k==='orc'?1.45:1)
  if(m.ally||w.tg.down)return
- if(b.range&&!w.tg.totem){
+ if(w.rush){
+   m.rush={a:w.a,tg:w.tg,left:.35}
+   m.cd=2.3
+ }else if(b.range&&!w.tg.totem){
    const magic=m.k==='mage',speed=magic?200:340
    eproj.push({k:magic?'fireball':'arrow',x:m.x,y:m.y,vx:Math.cos(w.a)*speed,vy:Math.sin(w.a)*speed,
      dmg:m.atk,r:magic?9:4,life:magic?2.4:1.3,a:w.a})
@@ -2486,6 +2514,13 @@ function warning(m){
  if(!w)return
  cx.save()
  cx.translate(m.x,m.y);cx.rotate(w.a)
+ if(w.rush){
+   cx.fillStyle='#f0653838';cx.fillRect(0,-14,130,28)
+   cx.fillStyle='#ffcd77'
+   for(let x=5;x<=130;x+=9)cx.fillRect(x,-1,5,3)
+   cx.fillRect(0,12,130*(1-w.left/w.total),2)
+   cx.restore();return
+ }
  const r=m.r+13+(MOB[m.k].reach||0)
  cx.strokeStyle='#ffa16e';cx.lineWidth=2
  cx.beginPath();cx.arc(0,0,r,-1.1,1.1);cx.stroke()
@@ -2524,7 +2559,7 @@ function update(dt){
       mxv=(wp.x-P.x)/len;myv=(wp.y-P.y)/len;ml=1
     }
     if(d<=m.r+meleeReach()){
-      if(dazed(m)&&G.q>=3){P.tgt=null;doUse()}else doAttack(false)
+      if(dazed(m)&&G.q>=3){P.tgt=null;hudT=0}else doAttack(false)
     }
   }
  }
@@ -2563,7 +2598,7 @@ function update(dt){
  if(swing && (swing.time-=dt)<=0){
    const pending=swing;swing=null;strikePlayer(pending)
  }
- if(act.atk)doAttack();if(act.skill)doSkill();
+ if(act.atk||act.queue)doAttack(act.harvest);if(act.skill)doSkill();
  if(P.spin>0){P.spin-=dt;P.spinT=(P.spinT||0)-dt;if(P.spinT<=0){P.spinT=.2;for(const e of mobs)if(hostile(e)&&dist(e,P)<80+e.r)hit(e,atkOf()*.8,{skill:true,quiet:1,kb:60,x:P.x,y:P.y});slash(now*12,80,TAU,'#ff9a7a')}}
 
  spawnT-=dt;if(spawnT<=0){spawnT=1.2;spawnTick();pairHunters();reveal(P.x,P.y);
@@ -2594,6 +2629,15 @@ function update(dt){
  for(const m of mobs){if(m.dead)continue;if(!m.raid&&!m.boss&&dist(m,P)>1500)continue;const b=MOB[m.k];
   m.flash-=dt;m.slow-=dt;m.cd-=dt;
   if(m.submit || (m.groveFlag && rank()===0))continue
+  if(m.rush){
+    const w=m.rush,step=360*dt,x=step*Math.cos(w.a),y=step*Math.sin(w.a)
+    const wall=blocked(m.x+x,m.y+y,m.r)
+    if(!wall)moveEnt(m,x,y)
+    const contact=!m.ally&&!w.tg.down&&dist(m,w.tg)<m.r+w.tg.r+4
+    if(contact)hurtT(w.tg,m.atk*1.4)
+    if(contact||wall||m.ally||(w.left-=dt)<=0){m.rush=null;m.recoil=.55}
+    continue
+  }
   if(m.wind){releaseAttack(m,b,dt);continue}
   if(m.recoil>0){m.recoil-=dt;continue}
   let tg=null;
@@ -2626,17 +2670,22 @@ function update(dt){
      m.tele=0
    }
    if(alpha&&m.dash>0&&blocked(m.x+m.dx*b.spd*3.2*dt,m.y+m.dy*b.spd*3.2*dt,m.r))m.dash=0
+   if(m.k==='boar'&&m.hp>=m.max*.42&&m.cd<=0&&d>55&&d<145&&!tg.totem){
+     windup(m,tg,b,true);continue
+   }
    if(!m.boss && !m.raid && (m.k==='slime'||m.k==='boar'&&m.hp<m.max*.42)){
      ux=-ux;uy=-uy;spd*=1.1
    }else if(m.k==='outcast' && d>60){
      const a=Math.atan2(uy,ux)+(m.id%2?.55:-.55);ux=Math.cos(a);uy=Math.sin(a)
    }else if(b.range&&d<b.range*.6&&!tg.totem){ux=-ux;uy=-uy;spd*=.7}else if(b.range&&d<b.range)spd*=.1;
    if(m.boss){m.scd-=dt;
-    if(m.dash>0){m.dash-=dt;ux=m.dx;uy=m.dy;spd=b.spd*3.2}
-    else if(m.tele>0){m.tele-=dt;spd=0;if(m.tele<=0){if(m.boss==='slam'){for(const c of[P,...fols])if(!c.down&&dist(c,m)<130)hurtT(c,m.atk*1.6);fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:130,life:.35,max:.35,col:'#ff7a3a'});shake=.35}else{m.dash=.42;m.dx=ux;m.dy=uy}}}
+    if(m.dash>0){m.dash-=dt;ux=m.dx;uy=m.dy;spd=b.spd*3.2
+      if(!m.connected&&d<tg.r+m.r+6){hurtT(tg,m.atk);m.connected=true}
+    }
+    else if(m.tele>0){m.tele-=dt;spd=0;if(m.tele<=0){if(m.boss==='slam'){for(const c of[P,...fols])if(!c.down&&dist(c,m)<130)hurtT(c,m.atk*1.6);fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:130,life:.35,max:.35,col:'#ff7a3a'});shake=.35}else{m.dash=.42;m.dx=m.lockX??ux;m.dy=m.lockY??uy;m.connected=false}}}
     else if(m.scd<=0&&d<450&&wp===tg){m.scd=rand(2.6,3.6);
      if(m.boss==='summon'){for(let i=0;i<3;i++){const s=mkMob('spider',m.x+rand(-50,50),m.y+rand(-50,50));s.angry=1;s.max=s.hp=40}m.scd=6}
-     else{m.tele=m.boss==='slam'?.9:.45}
+     else{m.lockX=ux;m.lockY=uy;m.tele=m.boss==='slam'?.9:.55}
      if(m.boss==='hero'&&m.hp<m.max*.5){for(let i=0;i<16;i++){const a=i*TAU/16;eproj.push({k:'light',x:m.x,y:m.y,vx:Math.cos(a)*200,vy:Math.sin(a)*200,dmg:m.atk*.6,r:7,life:3})}}}}
    if(!tg.totem||d>tg.r+m.r){}else spd=0;
    if(b.range&&m.cd<=0&&d<b.range+60&&!b.heal&&!tg.totem)windup(m,tg,b)
@@ -2778,10 +2827,15 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
   if(o.cache){treasure(o.cache);continue}
   if(o.building!==undefined || o.detail!==undefined || o.props!==undefined){drawScenery(o);continue}
   if(o.m){const m=o.m;cx.globalAlpha=m.submit?.85:1;const bar=monster(m)-9;cx.globalAlpha=1;
+   if(m.tele>0&&m.boss!=='slam'){
+     cx.save();cx.translate(m.x,m.y);cx.rotate(Math.atan2(m.lockY,m.lockX))
+     cx.fillStyle='#dd502b55';cx.fillRect(0,-m.r,m.spd*1.34,2*m.r)
+     cx.fillStyle='#ffe4a0';cx.fillRect(0,-1,m.spd*1.34,2);cx.restore()
+   }
    if(m.tele>0){cx.strokeStyle='rgba(255,80,60,.7)';cx.lineWidth=3;cx.beginPath();cx.arc(m.x,m.y,m.boss==='slam'?130:m.r+16,0,TAU);cx.stroke()}
    if(m.boss&&!m.submit&&(m.angry||m.hp<m.max)){const bw=80;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,6);cx.fillStyle='#ffd34d';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),6);label(MOB[m.k].n,m.x,bar-6,'#ffd34d')}
    else if(m.hp<m.max&&!m.submit){const bw=m.r*2;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,4);cx.fillStyle=dazed(m)?'#8fd3ff':'#e05544';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),4)}
-   if(dazed(m)&&dist(m,P)<140&&(!woodland||G.q>=3))label(G.q>=3?'E: Name':'dazed',m.x,bar-6,'#8fd3ff');
+   if(dazed(m)&&dist(m,P)<140&&(!woodland||G.q>=3))label(G.q>=3?'Name · 15 MP':'dazed',m.x,bar-6,'#8fd3ff');
    if(m.chief)label('Kes',m.x,bar-6,'#ffe8aa')
    if(m.ally&&dist(m,P)<120)label(MOB[m.k].human&&!peace()?'traveller':'ally',m.x,bar,'#b6f36a')}
   else if(o.f){
@@ -2961,7 +3015,7 @@ function titleScreen(){S='title';ov.classList.add('start');stage.classList.remov
  }
  if(hs)$('cont').onclick=()=>{try{load(JSON.parse(localStorage.getItem(SKEY)))}catch(e){toast('Save could not be read');return}begin()};
  $('nw').onsubmit=e=>{e.preventDefault();const n=($('pn').value.trim().replace(/\s+/g,' ')||'Gob').slice(0,14);newState(n);map.set(BASEMAP);seen=new Uint8Array(MW*MH);fols=[];G.fols=fols;paintMini();resetWorld();begin();
-  talk([['Whisper','Confirming reincarnation… complete.'],['Whisper','Species: Goblin. Unique skill acquired: Namegiver.'],['me','Wait. The last thing I remember is the last train home… and headlights.'],['me','And now I am… small. Green. Very hungry.'],['Whisper','Recommendation: leave this cave before something eats you.']])}}
+  talk([['Whisper','Confirming reincarnation… complete.'],['Whisper','Species: Goblin. A gift sleeps in your voice.'],['me','Wait. The last thing I remember is the last train home… and headlights.'],['me','And now I am… small. Green. Very hungry.'],['Whisper','Recommendation: leave this cave before something eats you.']])}}
 function begin(){hide();hudT=0;S='play';hud.hidden=false;$('pads').hidden=false;$('lpads').hidden=false;reveal(P.x,P.y);last=performance.now()}
 function frame(t){const dt=clamp((t-last)/1000,0,.15);last=t;if(S==='play'){
    for(let left=dt;left>1e-8 && S==='play';left-=.04)update(Math.min(left,.04))
@@ -2988,7 +3042,7 @@ Promise.all(artReady).then(()=>{
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
     const ready = navigator.serviceWorker.ready.then(async () => {
-      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase9-05'})
+      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase10-01'})
       if (old) return true
       const worker = registration.installing || registration.waiting
       if (worker) await new Promise((resolve, reject) => {
@@ -2999,7 +3053,7 @@ Promise.all(artReady).then(()=>{
         worker.addEventListener('statechange',check)
         check()
       })
-      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase9-05'}))
+      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase10-01'}))
     })
     let timer
     const expired = new Promise(resolve => { timer=setTimeout(()=>resolve(false),60000) })
