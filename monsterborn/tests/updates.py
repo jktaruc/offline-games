@@ -97,7 +97,7 @@ def run(browser):
     page.wait_for_timeout(800)
     assert len(nav) == 1 and saved == ev(stored), nav
     assert not errors, errors
-    print('Cached Phase 11 to 12A to candidate, resume, reconnect, failed save, retry, single reload, offline continue and title update OK')
+    print('Cached Phase 11 to 12D to candidate, resume, reconnect, failed save, retry, single reload, offline continue and title update OK')
     ctx.close()
 
 

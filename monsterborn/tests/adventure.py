@@ -220,7 +220,7 @@ def run(browser, width, height):
         print(width, 'unreachable target abandoned without damage OK')
         fresh("""G.q=5;G.bld.hut=1;Object.assign(P,tp([97,58]))
              const f=addFol('wolf','Fern');f.temper='wary';f.hp=9
-             addFol('goblin','Reed').mode='gather'
+             Object.assign(addFol('goblin','Reed'),tp([63,60]),{mode:'gather'})
              mkMob('orc',P.x+88,P.y,{cd:2})""")
         tick(.8)
         assert js("fols[0].flee && !fols[0].foe && fols[0].mode==='follow'")

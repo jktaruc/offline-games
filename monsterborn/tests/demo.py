@@ -72,7 +72,7 @@ def check(browser, width, height):
         click('#nf button[type=submit]')
         assert js("fols[0].name==='Wisp' && P.mp===25")
         print(width, 'charge dodge/hit, combat hold, buffered strike, explicit naming OK')
-        fresh("G.q=5;P.lv=6;G.st.skill=2;G.deeds.casts=6;G.found.stone=true;G.named=1;Object.assign(P,{x:ELDER.x-38,y:ELDER.y})")
+        fresh("G.q=5;P.lv=6;G.st.skill=2;checkEvo();G.deeds.casts=6;G.found.stone=true;G.named=1;Object.assign(P,{x:ELDER.x-38,y:ELDER.y})")
         click('#bEvo')
         assert page.locator('[data-portrait]').count()==4
         assert not page.locator('[data-n=king]').count()

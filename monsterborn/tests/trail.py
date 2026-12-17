@@ -101,7 +101,7 @@ def north(page, tick, click, travel, shot):
         print('Hunt',read())
         assert focused and read()['qc']>=5 and read()['hits']>=6 and read()['skill']<25
         travel(2256,1552)
-        for _ in range(6):
+        for _ in range(16):
             if read()['wood']>=8:
                 break
             tree=read()['tree']

@@ -136,6 +136,16 @@ def road(fresh,js,click,shot,tick,page,**kw):
 
 @case(3)
 def crusade(fresh,js,click,finish,tick,shot,page,**kw):
+    # A dash and a windup each expire at zero. A later telegraph must
+    # land at the marked distance, with a safe direction behind the hero.
+    fresh("""G.q=11;P.x=VC.x+80;P.y=VC.y
+        const m=mkMob('hero',P.x+64,P.y,{raid:1,cd:0,dash:.02,dx:1,dy:0,tele:.01,connected:true})
+        m.lockX=-1;m.lockY=0;m.scd=10""")
+    tick(.6)
+    assert js("mobs[0].dash===0&&mobs[0].tele===0&&mobs[0].wind?.left>0")
+    js("P.inv=0;P.hp=P.maxHp")
+    tick(1)
+    assert js("P.hp<75")
     for k in ['warboss','ssarak','alpha','queen']:
         fresh("G.q=5;G.bld.hut=1;const m=mkMob('%s',P.x+36,P.y);m.hp=1"%k)
         assert js("!dazed(mobs[0])")
@@ -256,7 +266,7 @@ def unlock(fresh,js,click,tick,finish,shot,page,tap,**kw):
     assert not js("trialDone('warlord')")
     click('#partyBtn')
     click('[data-order=attack]')
-    tap(2406,1862)
+    tap(*js("[mobs[0].x,mobs[0].y-10]"))
     tick(1.3)
     assert js("G.deeds.commandStrike&&trialDone('warlord')")
     click('#bEvo')
@@ -336,7 +346,6 @@ def controls(fresh,js,tick,click,tap,shot,page,**kw):
        G.bld.hut=3
        for(let i=0;i<4;i++){addFol('wolf','Fern'+i);mkMob('wolf',P.x+i,P.y+2*i)}""")
     tick(1)
-    print(js("mobs.filter(m=>m.ally).map(m=>[m.k,dist(P,m),m.x,m.y])"))
     assert js("mobs.filter(m=>m.ally).length>=4&&mobs.filter(m=>m.ally).every(m=>dist(P,m)>54)")
     shot('formation')
     perf=js("[P.x,P.y,travelSpeed()]")

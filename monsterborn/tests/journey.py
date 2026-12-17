@@ -186,7 +186,7 @@ def play(browser, mobile):
         js("hit(mobs.find(m=>m.chief),500,{src:'fol'})")
         click('button:text-is("Take the crossing")')
         resume()
-        assert js("tribeState('ash').status==='held' && G.infamy===1 && G.res.stone===4 && !mobs.some(m=>m.chief)")
+        assert js("tribeState('ash').status==='held' && G.notoriety===4 && G.res.stone===4 && !mobs.some(m=>m.chief)")
         # Talk to a pack that is still at full strength. This banner must be approachable.
         fresh("G.q=5;G.res.meat=7;Object.assign(P,tp(tribes.alpha.tile));P.y+=36")
         assert js("!blocked(P.x,P.y,P.r) && !mobs.find(m=>m.k==='alpha').hunting")
@@ -270,6 +270,7 @@ def play(browser, mobile):
         assert expected==ev(simulate,120)
         js('for(let i=0;i<3;i++)regionalTurn(G.world)')
         assert js("G.world.crossing!=='camp' && G.q===5 && !G.flags.won")
+        js("tribeState('ash').status='allied'")  # third market owner requires a pact with Kes
         stats=js('''(()=>{
           const w=G.world,owners=new Set(),visits=new Set(),pack=new Set()
           const bytes=()=>new Blob([JSON.stringify(snapshot())]).size
