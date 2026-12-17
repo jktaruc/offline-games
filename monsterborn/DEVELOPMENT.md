@@ -115,3 +115,19 @@ This medium-sized pass keeps the existing tree, counters, original portraits, sk
 Echo hits now appear alongside the original cast count. The tree displays deed progress and branch techniques. Strong opponents, loyalty and knowledge offer additional ways to qualify without fabricating traditional counters. The Hobgoblin lineage can pierce armour while armed, Shaman magic heals a nearby companion on a successful hit with a five second cooldown, and Sneaks have improved concealment and an opening bonus. The original first-form abilities and equipment are retained. The rite calls out the new technique separately from the stat line. Later forms inherit the original branch.
 
 The opening and 11A-to-11B offline upgrade passed alongside journey.py, demo.py and adventure.py. Checked a 98-frame Shaman reveal and phone trial screenshots. Comparisons between branches in the new scenarios use controlled setups.
+
+### C · Warband in the field
+
+This larger pass builds on existing species, trust, duties, movement, combat and level 6 companion evolution. The previous single pursuit loop had no field command or reserved attack position. Acceptance requires all six orders at phone and desktop widths, room to move, retreat for the injured, no hits through solid obstacles, an end to failed pursuits and unchanged village work and saved identities. Party limits stay in place.
+
+Open Party or press R after recruiting. Follow allows local fights. Attack focuses an existing target or waits for a tap on an enemy. Defend prioritises nearby threats, Hold keeps each post, Retreat breaks contact and Regroup brings the party back before returning to Follow. Changing orders affects only travelling companions. Active orders reset on reload. Names, trust, temperament, experience, wounds and settlement duties use the existing save fields.
+
+Wolves flank, scouts move quickly, goblins protect, spiders slow, orcs strike heavily and lizardfolk brace. Approach points and path searches are staggered. An unsuccessful chase after lost progress triggers a temporary avoidance period. A companion earns two XP on its first damaging contribution per enemy alongside the existing kill and work rewards. The control shows the current order and opens the roster even when its label changes.
+
+The browser scenarios cover 2, 4 and 6 companions at desktop and both phone widths. A sealed boar checks that an unreachable target takes no damage and the group abandons the order. The real-time profiler sampled solo and paired movement, then four and six allies against four opponents. In short Chromium samples with six allies the averages were 50.5 FPS at 1060 × 705, 40.5 at 390 × 844 at double density and 59.5 at 360 × 800. The slowest single frame across the samples took 133 ms. These are emulated stress cases. Two four-ally samples ended with one companion down.
+
+**Human gate before 11D.** Check the first rite on an unfamiliar route, giving orders with one thumb, keeping track of Fern in crowded melee and whether the new XP award makes level 6 arrive too quickly. Large parties, branch balance and sustained physical device performance remain open. Keep the existing recruitment caps and progression until that feedback is in.
+
+Run the four Playwright scripts from this folder with Chromium installed. The service worker suite uses Git history. Seven browser upgrades from c7869e1, c88c677, c57e8c8, 18ae0fd, 0de93bc, 7e35688 and 44eb4d7 to phase11-03 preserved the campaign and preview, left an unrelated cache alone and passed offline resume and resave. All 19 embedded image payloads matched 0de93bc.
+
+All four suites passed on the 11C candidate, including the desktop and touch routes, unreachable target checks at three widths, duty and injury checks and all 15 existing site approaches. Checked the 153-frame combat and regroup clip and the roster on narrow screens.

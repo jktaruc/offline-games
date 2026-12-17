@@ -377,6 +377,25 @@ body:has(#ov:not([hidden])) #offlineState,body:has(#dlg:not([hidden])) #offlineS
  #dock .quest{font-size:12px;padding:2px 6px}
  #dock .quest b{font-size:14px}
 }
+#partyBtn[hidden]{display:none}
+#partyBtn.ordered{border-color:#bce796;color:#ceefa4}
+.partyPanel{max-width:650px}
+.partyPanel header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.partyPanel .orders{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}
+.partyPanel .orders button{height:auto;padding:9px 5px;min-height:48px;line-height:1.3;white-space:normal}
+.partyPanel .orders button[aria-pressed=true]{border-color:#c3e79d;background:#244431}
+.partyPanel .orders button:disabled{opacity:.5}
+.partyPanel .orders small,.partyInfo small{display:block;font:500 12px/1.4 system-ui;color:#d2dccf}
+.partyInfo{padding:9px 2px;text-align:left;border-top:1px solid #435247;font:14px/1.5 system-ui;overflow-wrap:anywhere}
+.partyInfo b{color:#f9d78e}
+.partyInfo span{color:#bbeb9e;float:right;margin-left:6px}
+.partyInfo span.low{color:#ffa692}
+@media(max-width:600px){
+ .partyPanel .orders{grid-template-columns:repeat(2,1fr)}
+ .partyPanel .orders button{font-size:14px}
+ .stage .topb:not([hidden]):has(#partyBtn:not([hidden])){display:grid;grid-template-columns:1fr 1fr;gap:5px;width:min(145px,calc(100% - 56vw - var(--left) - var(--right)))}
+ .stage .topb #partyBtn,.stage .topb:not([hidden]):has(#partyBtn:not([hidden])) button{padding:0 3px;min-width:0}
+}
 .bigmap{height:auto;width:min(600px,100%,65dvh);border:2px solid #9b7c45;border-radius:0}
 .sound{margin:12px auto;width:min(420px,100%);display:grid;gap:6px}
 .sound label{display:grid;grid-template-columns:8em 1fr 3em;align-items:center;gap:8px;text-align:left;font:600 13px system-ui;color:#efe5ca}
@@ -417,7 +436,7 @@ body:has(#ov:not([hidden])) #offlineState,body:has(#dlg:not([hidden])) #offlineS
   <div class="tod" id="htod"></div>
  </div>
 </div>
-<div class="topb" id="lpads" hidden><button id="mapBtn">Map</button><button id="bMenu">Menu</button><button id="bEvo">Evolution</button></div>
+<div class="topb" id="lpads" hidden><button id="mapBtn">Map</button><button id="bMenu">Menu</button><button id="bEvo">Evolution</button><button id="partyBtn" aria-label="Party orders" aria-keyshortcuts="R" hidden>Party</button></div>
 <div id="dock"><div id="quests"><div class="quest"><b id="qt"></b><span id="qd"></span></div>
   <button class="quest tq" id="tqb" hidden><b id="tqt"></b><span id="tqd"></span></button></div>
 <div class="pads" id="pads" hidden>
@@ -1033,6 +1052,11 @@ function slashPixels(f,k){
   }
 }
 function updateGroveHud(){
+  const party=$('partyBtn')
+  party.hidden=!fols.length
+  const word=pickEnemy?'Target':order==='follow'?'Party':commands[order][0]
+  if(party.textContent!==word)party.textContent=word
+  party.classList.toggle('ordered',order!=='follow'||pickEnemy)
   const target=shownTarget=contextTarget()
   $('action').parentElement.classList.toggle('active',!!target)
   $('grip').parentElement.classList.toggle('pressed',P.acd>.19)
@@ -1739,7 +1763,7 @@ const tileAt=(x,y)=>get(Math.floor(x/T),Math.floor(y/T));
 function addText(x,y,s,c,big){if(texts.length>80)texts.shift();texts.push({x,y,s:String(s),c,life:.9,big})}
 function burst(x,y,c,n,v=150){for(let i=0;i<n;i++){const a=rand(0,TAU),s=rand(30,v);fx.push({k:'part',x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.3,.6),max:.6,col:c,s:rand(2,4)})}}
 let toastN=0;
-function toast(msg,col){const el=$('toast'),d=document.createElement('div');d.textContent=msg;if(col)d.style.color=col;el.appendChild(d);while(el.children.length>3)el.firstChild.remove();setTimeout(()=>{d.style.opacity=0;setTimeout(()=>d.remove(),400)},2600)}
+function toast(msg,col){const el=$('toast'),d=document.createElement('div');d.textContent=msg;if(col)d.style.color=col;el.appendChild(d);while(el.children.length>3)el.firstChild.remove();setTimeout(()=>{d.style.opacity=0;setTimeout(()=>d.remove(),400)},2600);return d}
 const hostile=m=>!m.ally&&!m.submit&&!m.dead;
 function nearestHostile(x,y,max,ex){let b=null,bd=max*max;for(const m of mobs){if(!hostile(m)||(ex&&ex.includes(m)))continue;const d=(m.x-x)**2+(m.y-y)**2;if(d<bd){bd=d;b=m}}return b}
 
@@ -1761,7 +1785,7 @@ function openGalleryPassage(repaint=false){
  if(!repaint)paintMini()
 }
 function resetWorld(){
- nextMend=0;shownTarget=null
+ order='follow';focus=null;endPicking();nextMend=0;shownTarget=null
  ceremony=null
  openGalleryPassage()
  G.world??=newRegion();placeMerchant()
@@ -1887,24 +1911,116 @@ function rebuildVil(){
 const entrances=[scout,localPoint(390,355),localPoint(155,100),tp([21,19]),tp([12,19])]
 // Companions screen threats. A passive animal or an unengaged chief
 // should not drag the party away from a negotiation.
+const commands={
+ follow:['Follow','Fight nearby threats'],
+ attack:['Attack','Choose an enemy'],
+ defend:['Defend','Stay close to me'],
+ hold:['Hold','Guard this spot'],
+ retreat:['Retreat','Fall back safely'],
+ regroup:['Regroup','Come back, then follow']
+}
+let order='follow',focus=null,pickEnemy=false,rallyUntil=0,targetPrompt=null
+function endPicking(){
+ pickEnemy=false;hudT=0
+ targetPrompt?.remove();targetPrompt=null
+}
+function setOrder(next,target=null){
+ order=next;focus=target;endPicking()
+ rallyUntil=now+2
+ for(const f of fols)if(f.mode==='follow'){
+   f.post=next==='hold'?{x:f.x,y:f.y}:null
+   f.slot=f.route=f.foe=f.flank=null
+   f.nextRoute=0;f.stalled=0
+ }
+}
+function orderMenu(){
+ if(S!=='play'||!fols.length)return
+ act={};joy=null;S='menu';endPicking()
+ const active=fols.filter(f=>!f.down&&f.mode==='follow')
+ const buttons=Object.entries(commands).map(([k,[name,hint]])=>
+   `<button class="big alt" data-order="${k}" aria-pressed="${order===k}" ${active.length?'':'disabled'}>${name}<small>${hint}</small></button>`).join('')
+ const roster=fols.map(f=>{
+   const state=f.down?'Recovering':f.mode!=='follow'?duties[f.mode]:
+     f.flee?'Seeking cover':commands[order][0]
+   const future=f.evo?'Evolved':'At Lv 6 · '+EVN[f.k]
+   return `<div class="partyInfo"><span class="${f.hp<f.max*.35?'low':''}">${Math.max(0,Math.ceil(f.hp))}/${f.max} HP</span>
+     <b>${esc(f.name)}</b> · ${f.evo?EVN[f.k]:MOB[f.k].n} · Lv ${f.lv}
+     <small>${roleOf(f)} · ${state} · ${f.temper} · Trust ${f.loyalty}/100</small>
+     <small>${f.xp}/${20+12*f.lv*f.lv} XP · ${future}</small></div>`
+ }).join('')
+ show(`<div class="panel partyPanel"><header><h2>Warband</h2><button class="big alt" id="partyBack">Close</button></header>
+  <p class="sub">${active.length} in the field · ${active.length?'Orders apply to travelling companions.':'Assign Follow at the village totem.'}</p>
+  <div class="orders">${buttons}</div>${roster}</div>`)
+ const resume=()=>{hide();S='play';hudT=0}
+ $('partyBack').onclick=resume
+ for(const button of ov.querySelectorAll('[data-order]'))button.onclick=()=>{
+   const k=button.dataset.order
+   resume()
+   if(k==='attack'){
+     const m=P.tgt?.m
+     if(!m||!hostile(m)||dist(P,m)>320){
+       P.tgt=null;pickEnemy=true;targetPrompt=toast('Tap a foe to attack together. Tap ground to cancel.');return
+     }
+     setOrder('attack',m)
+   }else{
+     if(k!=='follow')P.tgt=null
+     setOrder(k)
+   }
+ }
+}
+$('partyBtn').onclick=orderMenu
 function roleOf(f){
- if(f.k==='slime'||f.k==='boar'||f.k==='goblin'||f.k==='orc')return 'Defender'
- if(f.k==='spider'||f.k==='queen')return 'Binder'
- return 'Hunter'
+ return ({wolf:'Flanker',alpha:'Flanker',outcast:'Scout',spider:'Binder',queen:'Binder',
+    orc:'Breaker',warboss:'Breaker',lizard:'Sentinel',ssarak:'Sentinel',goblin:'Guard'})[f.k]||'Defender'
 }
 function companionTarget(f,anchor,guard){
- let best=null,reach=guard?240:roleOf(f)==='Hunter'?190:130
+ const role=roleOf(f),command=guard?'follow':order
+ if(command==='retreat'||command==='regroup'||f.flee)return null
+ const reach=guard?240:command==='hold'?f.r+38:command==='defend'?100:
+    role==='Flanker'||role==='Scout'?190:140
+ if(command==='attack'&&focus&&!(f.avoid===focus&&now<f.avoidUntil)){
+   if(f.hp<f.max*.45&&f.temper==='wary'&&f.loyalty<70)return null
+   return focus
+ }
+ let best=null,priority=Infinity
  for(const m of mobs){
-   if(!hostile(m)||dazed(m)&&G.q>=3&&!raid)continue
-   const chosen=!guard&&P.tgt?.m===m
-   if(!chosen&&!m.angry&&!m.raid&&!m.hunting&&!m.wind&&!m.watch){
-     if(m.boss||!MOB[m.k].agg||MOB[m.k].agg<dist(m,anchor))continue
-   }
+   if(!hostile(m)||dazed(m)&&G.q>=3&&!raid||f.avoid===m&&now<f.avoidUntil)continue
+   const chosen=command==='follow'&&!guard&&P.tgt?.m===m
    const d=dist(m,anchor)
    if(chosen&&d<225)return m
-   if(d<reach){best=m;reach=d}
+   if(d>reach)continue
+   if(!m.angry&&!m.raid&&!m.hunting&&!m.wind&&!m.watch&&
+     (m.boss||!MOB[m.k].agg||MOB[m.k].agg<d))continue
+   const threat=m.wind?.tg
+   const protect=(role==='Guard'||role==='Sentinel'||command==='defend')&&
+     (threat===P||threat?.hp<threat?.max*.5)
+   const score=d+dist(m,f)*.25-(protect?90:0)
+   if(score<priority){best=m;priority=score}
  }
  return best
+}
+// Reserve nearby approach points. The slot moves only when the quarry moves.
+function attackSlot(f,e){
+ const r=roleOf(f),range=contactGap(f,e)+(r==='Binder'?57:3)
+ if(f.flank&&dist(f.flank,e)<=range+10&&dist(f.flank,e)>=range-8)return f.flank
+ const offset=r==='Flanker'?(f.uid%2?1:-1)*1.35:0
+ const base=Math.atan2(P.y-e.y,P.x-e.x)+offset
+ for(const delta of [0,.95,-.95,1.9,-1.9,Math.PI]){
+   const x=e.x+range*Math.cos(base+delta),y=e.y+range*Math.sin(base+delta)
+   if(blocked(x,y,f.r)||foundations.has(tid(x>>5,y>>5))||Math.hypot(x-P.x,y-P.y)<f.r+pr()+5)continue
+   if(fols.some(g=>g!==f&&g.foe===e&&g.flank&&Math.hypot(g.flank.x-x,g.flank.y-y)<28))continue
+   return f.flank={x,y}
+ }
+ return e
+}
+function retreatPoint(f,anc,i,threat){
+ const a=threat?Math.atan2(anc.y-threat.y,anc.x-threat.x):P.face+Math.PI
+ for(const turn of [0,.7,-.7,1.4,-1.4]){
+   const angle=a+turn+((i%3)-1)*.4,r=82+15*(i%2)
+   const x=anc.x+r*Math.cos(angle),y=anc.y+r*Math.sin(angle)
+   if(!blocked(x,y,f.r)&&!reserved(x,y))return {x,y}
+ }
+ return formation(f,anc,i,false)
 }
 function companionStep(f,goal,dt,stop){
  const d=dist(f,goal)
@@ -1917,14 +2033,15 @@ function companionStep(f,goal,dt,stop){
  }
  while(f.route?.length&&dist(f,f.route[0])<4)f.route.shift()
  const p=f.route?.[0]||goal,len=dist(f,p)||1
- const step=Math.min(len,Math.max(158,MOB[f.k].spd*1.15)*(d>175?1.6:1)*dt)
+ const pace=roleOf(f)==='Scout'||roleOf(f)==='Flanker'?184:roleOf(f)==='Breaker'?142:158
+ const step=Math.min(len,Math.max(pace,MOB[f.k].spd*1.15)*(d>175?1.6:1)*dt)
  moveEnt(f,(p.x-f.x)*step/len,(p.y-f.y)*step/len)
  if(Math.abs(p.x-f.x)>1)f.face=p.x<f.x?-1:1
 }
 function formation(f,anc,i,guard){
-  const rr=guard?90:50+i*6
+  const rr=guard?90:order==='defend'?42+i*3:52+i*6
   for(let j=0;j<12;j++){
-    const a=i*2.1+now*.2+j*Math.PI/6
+    const a=i*2.4+j*Math.PI/6
     const x=anc.x+Math.cos(a)*rr,y=anc.y+Math.sin(a)*rr
     if(!villagers.some(v=>Math.hypot(v.x-x,v.y-y)<T) && !reserved(x,y) && !blocked(x,y,f.r) && !foundations.has(tid(x>>5,y>>5)) &&
       !entrances.some(o=>Math.hypot(o.x-x,o.y-y)<40) &&
@@ -2002,7 +2119,7 @@ function killMob(m){const b=MOB[m.k];
  if(m.raid&&raid){raid.left--}}
 function hurtP(d){if(P.inv>0||S!=='play')return;d=Math.max(1,Math.round(d-defence()));P.hp-=d;if(P.tgt?.mapTrip||P.tgt?.npc){P.tgt=null;shownTarget=null;hudT=0}cue('hurt');P.inv=.35;shake=Math.max(shake,.15);addText(P.x-12,P.y-pr()-29,'-'+d,'#ff6b5b')}
 function hurtT(t,d){if(t===P)return hurtP(d);if(t.totem){if(G.camp.watch>0)d=Math.ceil(d*.65);G.totem-=d;addText(t.x,t.y-40,'-'+Math.round(d),'#ff9a6b');return}
- if(t.down)return;t.hp-=Math.max(1,d);t.flash=.1;if(t.hp<=0){t.loyalty=Math.max(0,t.loyalty-5);t.down=30;burst(t.x,t.y,'#6a9a3a',10);toast(t.name+' is hurt and retreats to the village','#ffb3a6')}}
+ if(t.down)return;if(t.brace>now)d*=.65;t.hp-=Math.max(1,d);t.flash=.1;if(t.hp<=0){t.loyalty=Math.max(0,t.loyalty-5);t.down=30;burst(t.x,t.y,'#6a9a3a',10);toast(t.name+' is hurt and retreats to the village','#ffb3a6')}}
 
 /* ================= PLAYER ACTIONS ================= */
 function slash(a,r,arc,col){fx.push({k:'slash',x:P.x,y:P.y,a,r,arc,life:.18,max:.18,col})}
@@ -2115,7 +2232,7 @@ function assign(f,job){
     toast(f.name+(f.hp<f.max*.4?' needs rest first.':' asks you to earn more trust.'))
     save();renderVillage();return
   }
-  f.mode=job;f.work=0;f.slot=f.route=null;f.nextRoute=0;save();renderVillage()
+  f.mode=job;f.work=0;f.post=f.foe=f.flank=f.slot=f.route=null;f.nextRoute=0;save();renderVillage()
 }
 function orders(f){
   const jobs=Object.keys(duties).map(k=>[duties[k]+(f.mode===k?' ✓':''),()=>assign(f,k),!f.down])
@@ -2888,6 +3005,8 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&!(e.target.type===
  keys[k]=true;
  if(S==='talk'&&(k==='e'||k===' '||k==='enter'||k==='j')){advance();return}
  if(S!=='play'){if(k==='escape'&&(S==='menu'||S==='pause')&&!ov.querySelector('#nf')&&!ov.querySelector('[data-f]')){hide();S='play';bigmap=false}else if(k==='m'&&bigmap){toggleMap()}return}
+ if(k==='r'&&!e.repeat){orderMenu();return}
+ if(k==='escape'&&pickEnemy){endPicking();return}
  if(k==='j'||k===' '){pressAttack()}if(k==='k'){act.skill=1;doSkill()}if(k==='e')doUse();if(k==='q')doEat();if(k==='m')toggleMap();if(k==='escape'||k==='p')openPause()});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;if(k==='j'||k===' ')act.atk=0;if(k==='k')act.skill=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;act={};joy=null});
@@ -3007,7 +3126,24 @@ function trailDestination(x,y){
     if(x<chamber.x+206)return tp([12,20])
   }
 }
+function tappedEnemy(wx,wy){
+ let best=null,nearest=Infinity
+ for(const o of mobs){
+   if(!hostile(o)||Math.abs(o.x-wx)>o.r+4||wy<o.y-actorHeight(o)||wy>o.y+o.r)continue
+   const d=Math.hypot(o.x-wx,o.y-14-wy)
+   if(d<nearest){nearest=d;best=o}
+ }
+ return best
+}
 function tapAt(wx,wy){
+ if(pickEnemy){
+   const enemy=tappedEnemy(wx,wy)
+   endPicking()
+   if(!enemy||dist(P,enemy)>320){toast(enemy?'Move closer to give the order.':'Target selection cancelled.');return}
+   setOrder('attack',enemy)
+   toast('Warband · '+MOB[enemy.k].n)
+   return
+ }
  shownTarget=null;hudT=0
  const trail=trailDestination(wx,wy)
  if(trail){
@@ -3028,9 +3164,7 @@ function tapAt(wx,wy){
  if(!npc)npc=captives.find(o=>available(o)&&Math.hypot(o.x-wx,o.y-wy-12)<24)
  if(npc){approach(npc);return}
  // Only a direct hit on a foe selects combat. Ground near a foe is still ground.
- let m=null
- if(!resource)m=mobs.find(o=>hostile(o) && Math.abs(o.x-wx)<=o.r+4 &&
-   wy>=o.y-actorHeight(o) && wy<=o.y+o.r)
+ const m=resource?null:tappedEnemy(wx,wy)
  const goal=resource||{x:wx,y:wy}
  P.tgt={x:goal.x,y:goal.y,m,resource,t:0}
  if(!m)P.tgt.path=findPath(P.x,P.y,goal.x,goal.y,true)
@@ -3141,7 +3275,7 @@ function update(dt){
  let mxv=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),myv=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
  if(joy){const dx=joy.x-joy.ox,dy=joy.y-joy.oy,d=Math.hypot(dx,dy);if(d>6){const m=Math.min(1,d/50);mxv=dx/d*m;myv=dy/d*m}}
  let ml=Math.hypot(mxv,myv);if(ml>1){mxv/=ml;myv/=ml}
- if(ml>.05){if(P.tgt){shownTarget=null;hudT=0}P.tgt=null}else if(P.tgt){const t=P.tgt,m=t.m;
+ if(ml>.05){if(pickEnemy)endPicking();if(P.tgt){shownTarget=null;hudT=0}P.tgt=null}else if(P.tgt){const t=P.tgt,m=t.m;
   if(m&&!hostile(m))P.tgt=null;
   else if(t.npc){
     if(!available(t.npc)){P.tgt=null;hudT=0;toast('That opportunity has passed.')}
@@ -3208,28 +3342,68 @@ function update(dt){
 
  spawnT-=dt;if(spawnT<=0){spawnT=1.2;spawnTick();pairHunters();reveal(P.x,P.y);
   mobs.forEach(m=>{if(!m.boss&&!m.raid&&!m.stray&&!m.watch&&dist(m,P)>1900)m.dead=1})}
- // followers
+ // Orders are temporary. Work, trust and individual progression stay with the companion.
+ if(order==='attack'&&(!focus||!hostile(focus)||dist(P,focus)>360||G.q>=3&&dazed(focus)))setOrder('follow')
+ if(order==='regroup'&&now>=rallyUntil&&!pickEnemy)setOrder('follow')
+ // Keep normal duties independent of field commands.
  const fb=(hasGift('oath')?1.15:1)*(G.bld.forge?1.2:1)*(P.buff>0?1.3:1)*(P.form==='warlord'||P.lineage.includes('warlord')?1.25:1);
  fols.forEach((f,i)=>{if(f.down){f.down-=dt;if(f.down<=0){f.down=0;f.hp=f.max;f.x=VC.x+rand(-40,40);f.y=VC.y+rand(-40,40);if(f.mode==='follow'){f.x=P.x;f.y=P.y}}return}
-  f.flash-=dt;f.cd-=dt;const guard=f.mode!=='follow',anc=guard?followerAnchor(f):P
-  if(!guard&&f.hp<f.max*.22&&f.loyalty<60){
-    f.mode='guard';f.slot=null;toast(f.name+' retreats to the totem');return
-  }
+  f.flash-=dt;f.cd-=dt
+  const guard=f.mode!=='follow',holding=!guard&&order==='hold'
+  if(holding&&!f.post)f.post={x:f.x,y:f.y}
+  const anc=guard?followerAnchor(f):holding?f.post:P
   dutyTick(f,dt,anc)
-  const danger=companionTarget(f,anc,guard)
-  if(!danger&&f.flash<=0)f.hp=Math.min(f.max,f.hp+f.max*.009*dt)
-  const retreat=f.hp<f.max*(f.temper==='wary'?.35:.23)
-  const e=!retreat&&danger
-  if(!e&&(!f.slot||now>=f.nextSlot||dist(f.slot,anc)>110)){
-    f.slot=formation(f,anc,i,guard);f.nextSlot=now+.45
+  if(!f.flee&&f.hp<f.max*(f.temper==='wary'?.35:.23)){
+    f.flee=true;f.slot=null
+    if(!guard)toast(f.name+' falls back to recover.')
   }
-  companionStep(f,e||f.slot,dt,e?e.r+f.r:10)
-  if(e&&dist(f,e)<e.r+f.r+8&&f.cd<=0&&!f.down){
-    const role=roleOf(f)
-    f.strike=now+.2
-    f.cd=role==='Hunter'?.8:.95
-    if(role==='Binder')e.slow=Math.max(e.slow,1.1)
-    hit(e,f.atk*fb*(f.loyalty>=80?1.15:1),{src:'fol',kb:role==='Defender'?115:0,x:f.x,y:f.y})
+  if(f.flee&&f.hp>=f.max*.5){f.flee=false;f.slot=null}
+  const e=companionTarget(f,anc,guard)
+  if(e!==f.foe){
+    f.foe=e;f.slot=f.flank=f.route=null;f.nextRoute=0
+    f.stalled=0;f.bestGap=Infinity
+  }
+  if(!e&&f.flash<=0)f.hp=Math.min(f.max,f.hp+f.max*(f.flee?.021:.009)*dt)
+  const role=roleOf(f),reach=e&&contactGap(f,e)+(role==='Binder'?78:10)
+  // A short ray on attack checks prevents hits through trunks and walls.
+  const inReach=e&&dist(f,e)<=reach&&segmentClear({x:f.x,y:f.y,r:2},e)
+  if(!inReach){
+    if(!e&&(!f.slot||now>=f.nextSlot||dist(f.slot,anc)>110)){
+      const fallingBack=!guard&&(f.flee||order==='retreat')
+      f.slot=fallingBack?retreatPoint(f,anc,i,nearestHostile(anc.x,anc.y,230)):
+        holding?anc:formation(f,anc,i,guard)
+      f.nextSlot=now+.48
+    }
+    const goal=e?attackSlot(f,e):f.slot
+    if(!holding||f.flee)companionStep(f,goal,dt,e?3:9)
+    else{f.moving=false;if(dist(f,anc)>12)companionStep(f,anc,dt,8)}
+    if(e){
+      const gap=dist(f,e)
+      if(gap<f.bestGap-5){f.bestGap=gap;f.stalled=0}
+      else if((f.stalled+=dt)>1.8){
+        f.avoid=e;f.avoidUntil=now+4;f.foe=f.route=f.flank=null
+        if(e===focus&&fols.every(g=>g.down||g.mode!=='follow'||g.avoid===e||g.flee)){
+          toast('No clear approach. Regrouping.');setOrder('regroup')
+        }
+      }
+    }
+  }else{
+    f.moving=false;f.stalled=0;f.bestGap=Infinity;f.face=e.x<f.x?-1:1
+    if(f.cd<=0){
+      f.strike=now+.2
+      f.cd=role==='Flanker'?.8:role==='Breaker'?1.35:.95
+      const heavy=role==='Breaker',defender=role==='Defender'||role==='Guard'
+      if(role==='Binder'){
+        e.slow=Math.max(e.slow,1.1)
+        fx.push({k:'bolt',pts:[[f.x,f.y-14],[e.x,e.y-12]],life:.14,max:.14})
+      }
+      if(role==='Sentinel')f.brace=now+.65
+      hit(e,f.atk*fb*(f.loyalty>=80?1.15:1)*(heavy?1.45:1),
+        {src:'fol',kb:defender?100:heavy?145:0,x:f.x,y:f.y})
+      // One contribution award per companion and enemy, in addition to shared kill XP.
+      e.helpers??=new Set()
+      if(!e.helpers.has(f.uid)){e.helpers.add(f.uid);folXp(f,2)}
+    }
   }
   if(dist(f,anc)>650 || blocked(f.x,f.y,f.r)||foundations.has(tid(f.x>>5,f.y>>5))){
     f.route=null;f.nextRoute=0
@@ -3387,7 +3561,7 @@ function update(dt){
  saveT+=dt;if(saveT>25&&!raid){saveT=0;save()}
  if(P.hp<=0){swing=null;S='falling';collapseTime=0;act={};joy=null}}
 let collapseTime=0
-function die(){S='dead';joy=null;act={};const lost={wood:Math.floor(G.res.wood/4),stone:Math.floor(G.res.stone/4)};G.res.wood-=lost.wood;G.res.stone-=lost.stone;
+function die(){setOrder('follow');S='dead';joy=null;act={};const lost={wood:Math.floor(G.res.wood/4),stone:Math.floor(G.res.stone/4)};G.res.wood-=lost.wood;G.res.stone-=lost.stone;
  show(`<div class="panel"><h2 class="red">You collapse…</h2><p class="sub">You dropped ${lost.wood} wood and ${lost.stone} stone. You wake up ${G.q>=2?'in '+esc(G.vname||'the goblin camp'):'back in the cave'}.</p><div class="row"><button class="big" id="wake">Wake up</button></div></div>`);
  $('wake').onclick=()=>{const sp=G.q>=2?{x:VC.x+30,y:VC.y+40}:tp(LOC.start);P.x=sp.x;P.y=sp.y;P.hp=P.maxHp;P.mp=P.maxMp;P.inv=2;
   if(raid&&raid.kind!=='ambient'){mobs.forEach(m=>{if(m.raid)m.dead=1});raid=null;raidTimer=20}
@@ -3411,7 +3585,8 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  }
  const room=woodland?grove:chamberView?chamber:null
  const desired=Math.max(w/640,h/384)
- Z=room?desired:Math.max(1,Math.round(desired*DPR)/DPR)
+ const wide=!room&&fols.length>=4&&fols.filter(f=>f.mode==='follow'&&!f.down).length>=4
+ Z=room?desired:Math.max(1,Math.round(desired*(wide?.79:1)*DPR)/DPR)
  cx.imageSmoothingEnabled=false
  const vw=w/Z,vh=h/Z;let camX=clamp(P.x-vw/2,0,WW-vw),camY=clamp(P.y-vh/2,0,WH-vh);if(shake>0){camX+=rand(-3,3)*shake*6;camY+=rand(-3,3)*shake*6}
  if(room){
@@ -3446,6 +3621,12 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
   if(o.cache){treasure(o.cache);continue}
   if(o.building!==undefined || o.detail!==undefined || o.props!==undefined){drawScenery(o);continue}
   if(o.m){const m=o.m;cx.globalAlpha=m.submit?.85:1;const bar=monster(m)-9;cx.globalAlpha=1;
+   if(focus===m||P.tgt?.m===m||pickEnemy&&hostile(m)){
+     cx.save()
+     cx.strokeStyle='#ff745b';cx.lineWidth=2
+     cx.beginPath();cx.ellipse(m.x,m.y+7,m.r+5,6,0,0,TAU);cx.stroke()
+     cx.restore()
+   }
    if(m.tele>0&&m.boss!=='slam'){
      cx.save();cx.translate(m.x,m.y);cx.rotate(Math.atan2(m.lockY,m.lockX))
      cx.fillStyle='#dd502b55';cx.fillRect(0,-m.r,m.spd*1.34,2*m.r)
@@ -3460,10 +3641,11 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
   else if(o.f){
     const f=o.f
     const y=monster(f)-(f.hp<f.max?9:3)
-    label(f.name,f.x,y,'#c8f5a0')
+    cx.fillStyle='#a4df8e';cx.fillRect(Math.round(f.x)-3,Math.round(f.y)+10,7,2)
+    if(fols.length<4||!f.foe||f.flee)label(f.name,f.x,y,f.flee?'#ffb580':'#c8f5a0')
     if(f.hp<f.max){
       cx.fillStyle='#000a';cx.fillRect(f.x-14,y+3,28,3)
-      cx.fillStyle='#7dd65a';cx.fillRect(f.x-14,y+3,28*f.hp/f.max,3)
+      cx.fillStyle=f.flee?'#ff9868':'#7dd65a';cx.fillRect(f.x-14,y+3,28*f.hp/f.max,3)
     }
   }else if(o.v){
     const v=o.v
@@ -3685,7 +3867,7 @@ Promise.all(artReady).then(()=>{
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
     const ready = navigator.serviceWorker.ready.then(async () => {
-      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase11-02'})
+      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase11-03'})
       if (old) return true
       const worker = registration.installing || registration.waiting
       if (worker) await new Promise((resolve, reject) => {
@@ -3696,7 +3878,7 @@ Promise.all(artReady).then(()=>{
         worker.addEventListener('statechange',check)
         check()
       })
-      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase11-02'}))
+      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase11-03'}))
     })
     let timer
     const expired = new Promise(resolve => { timer=setTimeout(()=>resolve(false),60000) })
