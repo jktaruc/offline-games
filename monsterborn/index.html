@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="monsterborn-build" content="phase12b-01">
+<meta name="monsterborn-build" content="phase12c-01">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MONSTERBORN · Greenmire Forest</title>
 <meta name="claude:search" content="A playable open-world browser RPG where you are reincarnated as a weak goblin in a large forest. You explore caves, woods, a lake and a swamp, fight monsters and human adventurers, give names to monsters so they become loyal followers, build up a goblin village, and follow a story quest line while evolving toward Goblin King. Top-down 2D pixel-style action game in the spirit of reincarnated-as-a-monster isekai stories, with saves in the browser.">
@@ -402,6 +402,14 @@ body:has(#quick:not([hidden])) :is(#offlineState,#updateGame,#toast){visibility:
 .partyPanel .orders small,.partyInfo small{display:block;font:500 12px/1.4 system-ui;color:#d2dccf}
 .partyInfo{padding:9px 2px;text-align:left;border-top:1px solid #435247;font:14px/1.5 system-ui;overflow-wrap:anywhere}
 .partyInfo b{color:#f9d78e}
+.partyInfo{display:grid;grid-template-columns:68px 1fr;gap:10px;align-items:center}
+.partyInfo canvas{width:100%;height:auto;image-rendering:pixelated;background:linear-gradient(#162a2b,#304233);border:1px solid #6a794f}
+.partyInfo button{color:#ebda9b;background:#162827;border:1px solid #7b7046;width:100%;font:bold 13px system-ui;min-height:40px}
+.partyInfo meter{width:100%;height:10px;display:block;margin:3px 0;accent-color:#92d87b}
+.partyInfo .xp{color:#acdcec}
+.partyInfo .bond{color:#bce995}
+.partyPanel header{position:sticky;top:0;z-index:1;background:#0d191b;padding:6px 2px}
+@media(max-width:400px){.partyInfo{grid-template-columns:58px 1fr;gap:8px}}
 .partyInfo span{color:#bbeb9e;float:right;margin-left:6px}
 .partyInfo span.low{color:#ffa692}
 @media(max-width:600px){
@@ -1819,11 +1827,24 @@ function bindSound(){
 }
 
 const SKEY='goblinReborn.save.v1';
-function snapshot(){const fsave=fols.map(f=>({k:f.k,name:f.name,lv:f.lv,xp:f.xp,max:f.max,atk:f.atk,mode:f.mode,boss:f.boss,evo:f.evo,uid:f.uid,loyalty:f.loyalty,temper:f.temper,work:f.work,hp:f.hp,down:f.down}));
- return{P:{...P,tgt:null,acd:0,scd:0,inv:0,buff:0,spin:0},G:{...G,fols:fsave},seen:packSeen()}}
+// The existing loyalty field is the 0–100 trust score shown since Phase 11.
+// Store personal milestones separately. Do not infer past victories or replay rewards.
+const SAVE_VERSION=2
+function history(f){
+ return {origin:f.boss?'pledge':'named',wins:0,meals:0,...f.history}
+}
+function migrateSave(d){
+ if((d.version??1)<2){
+   for(const f of d.G.fols||[])f.history=history(f)
+   d.version=2
+ }
+ return d
+}
+function snapshot(){const fsave=fols.map(f=>({k:f.k,name:f.name,lv:f.lv,xp:f.xp,max:f.max,atk:f.atk,mode:f.mode,boss:f.boss,evo:f.evo,history:f.history,uid:f.uid,loyalty:f.loyalty,temper:f.temper,work:f.work,hp:f.hp,down:f.down}));
+ return{version:SAVE_VERSION,P:{...P,tgt:null,acd:0,scd:0,inv:0,buff:0,spin:0},G:{...G,fols:fsave},seen:packSeen()}}
 function save(){if(!G||!P)return false;try{localStorage.setItem(G.preview==='field'?fieldKey:G.preview?previewKey:SKEY,JSON.stringify(snapshot()));return true}catch(e){toast('Browser storage unavailable');return false}}
 function hasSave(){try{return!!localStorage.getItem(SKEY)}catch(e){return false}}
-function load(d){map.set(BASEMAP);P=d.P;G=d.G;G.st=Object.assign({beast:0,skill:0,night:0,human:0,gather:0,eat:0},G.st||{});delete G.pendingEvo;if(!G.vil)G.vil=[newVil(),newVil(),newVil(),newVil(),newVil()];G.rescued=G.rescued||[];G.acc=G.acc||{wood:0,stone:0};seen=new Uint8Array(MW*MH);if(d.seen)unpackSeen(d.seen);for(const i of G.cut)map[i]=0;
+function load(d){migrateSave(d);map.set(BASEMAP);P=d.P;G=d.G;G.st=Object.assign({beast:0,skill:0,night:0,human:0,gather:0,eat:0},G.st||{});delete G.pendingEvo;if(!G.vil)G.vil=[newVil(),newVil(),newVil(),newVil(),newVil()];G.rescued=G.rescued||[];G.acc=G.acc||{wood:0,stone:0};seen=new Uint8Array(MW*MH);if(d.seen)unpackSeen(d.seen);for(const i of G.cut)map[i]=0;
  restoreChamberPosition();
  fols=(G.fols||[]).map(f=>mkFol(f));G.fols=fols;paintMini();resetWorld()}
 
@@ -1887,7 +1908,7 @@ function mkFol(f){
  const b=MOB[f.k]
  G.followSeq=Math.max(G.followSeq||0,f.uid||0)
  const uid=f.uid||++G.followSeq
- return{...f,uid,loyalty:f.loyalty??(f.boss?45:55),work:f.work||0,
+ return{...f,uid,history:history(f),loyalty:f.loyalty??(f.boss?45:55),work:f.work||0,
   temper:f.temper||(f.boss?'proud':uid%2?'bold':'wary'),x:P?P.x+rand(-30,30):0,y:P?P.y+rand(-30,30):0,r:b.r*(f.evo?1.15:1)*(f.boss?.8:1),hp:f.hp??f.max,cd:0,down:f.down||0,flash:0,face:1}}
 // Equipment unlocks a return route into the cave through the side gallery.
 function openGalleryPassage(repaint=false){
@@ -1900,6 +1921,7 @@ function openGalleryPassage(repaint=false){
 }
 function resetWorld(){
  order='follow';focus=null;endPicking();nextMend=0;shownTarget=null
+ xpAwards.clear();xpBanner?.remove()
  ceremony=null
  openGalleryPassage()
  G.world??=newRegion();placeMerchant()
@@ -2079,23 +2101,46 @@ function orderMenu(){
  const active=fols.filter(f=>!f.down&&f.mode==='follow')
  const buttons=Object.entries(commands).map(([k,[name,hint]])=>
    `<button class="big alt" data-order="${k}" aria-pressed="${order===k}" ${active.length?'':'disabled'}>${name}<small>${hint}</small></button>`).join('')
- const roster=fols.map(f=>{
+ const roster=fols.map((f,i)=>{
    const state=f.down?'Recovering':f.mode!=='follow'?duties[f.mode]:
      f.flee?'Seeking cover':commands[order][0]
-   const future=f.evo?'Evolved':'At Lv 6 · '+EVN[f.k]
-   return `<div class="partyInfo"><span class="${f.hp<f.max*.35?'low':''}">${Math.max(0,Math.ceil(f.hp))}/${f.max} HP</span>
-     <b>${esc(f.name)}</b> · ${f.evo?EVN[f.k]:MOB[f.k].n} · Lv ${f.lv}
-     <small>${roleOf(f)} · ${state} · ${f.temper} · Trust ${f.loyalty}/100</small>
-     <small>${f.xp}/${20+12*f.lv*f.lv} XP · ${future}</small></div>`
+   const future=f.evo?'Evolved · '+EVN[f.k]:'Lv 6 → '+EVN[f.k]
+   const hp=Math.max(0,Math.ceil(f.hp))
+   return `<article class="partyInfo">
+     <div><canvas width="80" height="80" aria-label="${MOB[f.k].n}"></canvas>
+       <button data-bond="${i}" aria-label="Bond with ${esc(f.name)}">Bond</button></div>
+     <div><span class="${f.hp<f.max*.35?'low':''}">${hp}/${f.max} HP</span>
+       <b>${esc(f.name)}</b> · Lv ${f.lv}
+       <meter min="0" max="${f.max}" value="${hp}" aria-label="Health"></meter>
+       <small>${MOB[f.k].n} · ${roleOf(f)} · ${state}</small>
+       <small class="bond">Trust ${f.loyalty}/100 · Loyalty ${loyaltyGrade(f)}</small>
+       <small class="xp">${f.xp}/${folNeed(f)} XP · ${future}</small>
+     </div></article>`
  }).join('')
  show(`<div class="panel partyPanel"><header><h2>Warband</h2><button class="big alt" id="partyBack">Close</button></header>
   <p class="sub">${active.length} in the field · ${active.length?'Orders apply to travelling companions.':'Assign Follow at the village totem.'}</p>
   <div class="orders">${buttons}</div>${roster}</div>`)
  const resume=()=>{hide();S='play';hudT=0}
  $('partyBack').onclick=resume
+ for(const b of ov.querySelectorAll('[data-bond]')){
+   const f=fols[b.dataset.bond]
+   companionPortrait(b.previousElementSibling,f)
+   b.onclick=()=>bondMenu(f)
+ }
  for(const button of ov.querySelectorAll('[data-order]'))button.onclick=()=>{
    resume();issueOrder(button.dataset.order)
  }
+}
+function companionPortrait(canvas,f){
+ let [sheet,row]=bestiary[f.k]||['cast',{wolf:1,slime:3}[f.k]||0]
+ if(f.k==='boar'){sheet='props';row=2}
+ if(f.k==='outcast')[sheet,row]=archetypes.sneak
+ if(f.k==='goblin')[sheet,row]=f.evo?archetypes.hob:G.bld.forge?archetypes.mail:['folk',3]
+ const image=art[sheet],cell=image.width/(sheet==='props'?3:4)
+ const g=canvas.getContext('2d')
+ g.imageSmoothingEnabled=false
+ const size=sheet==='props'?144:sheet==='cast'?94:86
+ g.drawImage(image,0,row*cell,cell,cell,(80-size)/2,76-size,size,size)
 }
 function issueOrder(k){
  closeQuick()
@@ -2114,6 +2159,7 @@ function issueOrder(k){
  }
 }
 function roleOf(f){
+ if(f.history?.origin==='reed')return 'Herbalist'
  return ({wolf:'Flanker',alpha:'Flanker',outcast:'Scout',spider:'Binder',queen:'Binder',
     orc:'Breaker',warboss:'Breaker',lizard:'Sentinel',ssarak:'Sentinel',goblin:'Guard'})[f.k]||'Defender'
 }
@@ -2136,7 +2182,7 @@ function companionTarget(f,anchor,guard){
    if(!m.angry&&!m.raid&&!m.hunting&&!m.wind&&!m.watch&&
      (m.boss||!MOB[m.k].agg||MOB[m.k].agg<d))continue
    const threat=m.wind?.tg
-   const protect=(role==='Guard'||role==='Sentinel'||command==='defend')&&
+   const protect=(role==='Guard'||role==='Sentinel'||role==='Herbalist'||command==='defend')&&
      (threat===P||threat?.hp<threat?.max*.5)
    const score=d+dist(m,f)*.25-(protect?90:0)
    if(score<priority){best=m;priority=score}
@@ -2254,6 +2300,11 @@ function killMob(m){const b=MOB[m.k];
  fx.push({k:'fall',actor:m,life:.42,max:.42});
  m.dead=1;G.kills++;{const ph=G.tod/480;if(ph<.2||ph>.8)G.st.night++;if(b.human)G.st.human++;else if(['wolf','boar','spider'].includes(m.k))G.st.beast++}burst(m.x,m.y,b.human?'#b8352b':'#8b1d1d',10);gainXp(b.xp);
  for(const f of fols)if(!f.down&&dist(f,m)<390){
+   f.history.wins++
+   if(f.history.wins===3||f.history.wins===10){
+     f.loyalty=Math.min(100,f.loyalty+5)
+     toast(f.name+' trusts you more · '+f.loyalty+'/100','#bbef97')
+   }
    folXp(f,Math.ceil(b.xp*.6))
    if(m.boss||b.human)f.loyalty=Math.min(100,f.loyalty+2)
  }
@@ -2349,8 +2400,61 @@ function doUse(){
 const dazed=m=>!m.boss&&!m.chief&&!MOB[m.k].human&&!m.ally&&!m.dead&&m.hp<m.max*.3;
 
 /* ================= NAMING / FOLLOWERS ================= */
-function folXp(f,v){f.xp+=v;const need=20+f.lv*f.lv*12;if(f.xp>=need){f.xp-=need;f.lv++;f.max=Math.round(f.max*1.12);f.atk*=1.1;f.hp=f.max;addText(f.x,f.y-30,f.name+' Lv '+f.lv,'#c8f5a0');
- if(f.lv===6&&!f.evo){f.evo=1;f.max=Math.round(f.max*1.3);f.atk*=1.3;f.hp=f.max;f.r*=1.15;burst(f.x,f.y,'#b6f36a',20);toast(f.name+' evolved into a '+EVN[f.k]+'!','#b6f36a')}}}
+const folNeed=f=>20+12*f.lv*f.lv
+function loyaltyGrade(f){
+ if(f.loyalty>=75&&(f.history.wins>=3||f.history.meals>=2||f.lv>=4))return 'devoted'
+ if(f.loyalty>=55||f.history.wins>=5)return 'steady'
+ return 'guarded'
+}
+let xpBanner=null
+const xpAwards=new Map()
+function folXp(f,v){
+ f.xp+=v
+ if(f.xp<folNeed(f)){
+   if(f.mode==='follow'&&dist(P,f)<290){
+     // Combine repeated gains instead of stacking banners over a fight.
+     if(!xpBanner?.isConnected){
+       xpAwards.clear()
+       xpBanner=toast('','#ceefad')
+     }
+     xpAwards.set(f,(xpAwards.get(f)||0)+v)
+     xpBanner.textContent=xpAwards.size>2?'Warband · '+xpAwards.size+' companions gained XP':
+       [...xpAwards].map(([ally,amount])=>ally.name+' gained '+amount+' XP').join(' · ')
+   }
+   return
+ }
+ f.xp-=folNeed(f);f.lv++
+ f.max=Math.round(f.max*1.12);f.atk*=1.1;f.hp=f.max
+ xpAwards.delete(f)
+ if(!xpAwards.size)xpBanner?.remove()
+ toast(f.name+' reached level '+f.lv+'!','#ceefad')
+ if(f.lv===6&&!f.evo){
+   f.evo=1;f.max=Math.round(f.max*1.3);f.atk*=1.3;f.hp=f.max;f.r*=1.15
+   burst(f.x,f.y,'#b6f36a',20);toast(f.name+' evolved into a '+EVN[f.k]+'!','#b6f36a')
+ }
+}
+function shareMeal(f){
+ if(f.down||G.res.meat<1)return
+ G.res.meat--;f.history.meals++
+ f.loyalty=Math.min(100,f.loyalty+12)
+ f.hp=Math.min(f.max,f.hp+Math.ceil(f.max*.4))
+ toast(f.name+(f.temper==='wary'?' eats from your hand.':' settles by the fire.')+' Trust '+f.loyalty)
+ save()
+}
+function bondMenu(f){
+ const back=()=>{S='play';orderMenu()}
+ const close=!f.down&&dist(P,f)<160
+ const words={
+   snare:f.loyalty>=75?'She rolls over and offers you the paw you freed.':'She sniffs your hand, keeping her scarred paw tucked away.',
+   reed:'“Plantain for a cut. Moss for a burn. I’ll watch our wounded.”',
+   pledge:f.loyalty>=75?'“I pledged you my strength. Now you have my trust.”':'“I remember our duel. Show me how you lead.”',
+   named:f.temper==='wary'?'A pair of watchful eyes follows you.':'Your companion steps up beside you, ready for the trail.'
+ }
+ const actions=[['Share meat · 1',()=>{shareMeal(f);back()},close&&G.res.meat>0&&(f.hp<f.max||f.loyalty<100)]]
+ choose(f.name,words[f.history.origin]+' '+f.temper+' · '+f.history.wins+' shared victories · '+f.history.meals+
+   ' meals. '+(f.down?'Recovering at camp.':!close?'Come closer to share food.':
+   loyaltyGrade(f)==='devoted'?'Devoted · +15% damage.':'Fight together and share food to earn devotion at 75 trust.'),actions,back)
+}
 // A local decision pauses the world and consumes only the chosen action.
 function choose(title,story,choices,back){
   S='menu';P.tgt=null;act={};joy=null
@@ -2382,12 +2486,7 @@ function assign(f,job){
 }
 function orders(f){
   const jobs=Object.keys(duties).map(k=>[duties[k]+(f.mode===k?' ✓':''),()=>assign(f,k),!f.down])
-  jobs.push(['Share meat · 1',()=>{
-    G.res.meat--;f.loyalty=Math.min(100,f.loyalty+12)
-    f.hp=Math.min(f.max,f.hp+Math.ceil(f.max*.4))
-    toast(f.name+(f.temper==='wary'?' eats from your hand.':' settles by the fire.')+' Trust '+f.loyalty)
-    save();renderVillage()
-  },G.res.meat>0&&!f.down])
+  jobs.push(['Share meat · 1',()=>{shareMeal(f);renderVillage()},G.res.meat>0&&!f.down])
   choose(f.name,roleOf(f)+' · '+f.temper+' · Trust '+f.loyalty+'/100 · '+f.xp+'/'+(20+f.lv*f.lv*12)+' XP · Authority '+authority()+
     (f.hp<f.max*.4?' · Needs rest before risky work.':f.loyalty>=75?' · Will stand beside you.':' · Share food to build trust.'),jobs,renderVillage)
 }
@@ -2408,7 +2507,7 @@ function helpWolf(o){
    if(G.found[o.id]||G.res.meat<cost||folCount()>=folCap())return
    G.res.meat-=cost
    const f=addFol('wolf',name)
-   f.loyalty=trust;f.temper='wary';G.named++;G.found[o.id]=true
+   f.history.origin='snare';f.loyalty=trust;f.temper='wary';G.named++;G.found[o.id]=true
    toast(name+' joins you.');save()
  })
  const room=folCount()<folCap()
@@ -2421,6 +2520,26 @@ function helpWolf(o){
 site('fern',[62,53],'Snared wolf',o=>{
  footShadow(o.x,o.y+8,19);gesture('cast',4,o.x,o.y+8)
 },helpWolf,()=>G.q>=2&&!G.found.fern,'Help')
+
+// An independent gatherer checks specific deeds before abandoning her post.
+function meetReed(){
+ const space=folCount()<folCap()
+ const join=trust=>openName('A trail companion','“What will you call me on the road?”','Reed',name=>{
+   if(G.found.reed||folCount()>=folCap())return
+   const f=addFol('goblin',name)
+   f.history.origin='reed';f.temper='cautious';f.loyalty=trust
+   G.named++;G.found.reed=true
+   toast(name+' joins as your herbalist.');save()
+ })
+ choose('Reed · Herb gatherer',space?
+   '“I won’t leave the den while snares are set. Find the trapper’s pack east of the road, or tell me how you freed the wolf.”':
+   '“You have no room by your fire. Build another hut first.”',[
+   ['Bring news of the trapper’s pack',()=>join(72),space&&G.found.snareKit===true],
+   ['Tell her about the rescue',()=>join(65),space&&G.found.fern===true],
+   ['Pledge protection · authority 4 and a rescue',()=>join(58),space&&authority()>=4&&G.rescued.length>0]
+ ])
+}
+site('reed',[61,46],'Reed',o=>citizen(o.x,o.y,1),meetReed,()=>G.q>=2&&!G.found.reed,'Talk')
 
 function addFol(k,name,boss){const b=MOB[k];const f=mkFol({k,name,lv:1,xp:0,max:Math.round(b.hp*(boss?.55:1.5)),atk:b.atk*(boss?.8:1.4),mode:'follow',boss:boss?1:0,evo:0});f.x=P.x+rand(-30,30);f.y=P.y+rand(-30,30);fols.push(f);G.fols=fols;return f}
 function nameMob(m){if(G.q<3){toast('Something stirs inside you… but not yet.','#8fd3ff');return}
@@ -3539,6 +3658,22 @@ function update(dt){
     if(!guard)toast(f.name+' falls back to recover.')
   }
   if(f.flee&&f.hp>=f.max*.5){f.flee=false;f.slot=null}
+  if(!guard&&!f.flee&&order!=='retreat'&&order!=='regroup'&&now>=(f.supportAt||0)){
+    if(roleOf(f)==='Herbalist'){
+      const patient=[P,...fols].filter(a=>!a.down&&a.hp<(a.max||a.maxHp)*.65&&dist(f,a)<126&&clearStrike(f,a))
+        .sort((a,b)=>a.hp/(a.max||a.maxHp)-b.hp/(b.max||b.maxHp))[0]
+      f.supportAt=now+(patient?9:1)
+      if(patient){
+        patient.hp=Math.min(patient.max||patient.maxHp,patient.hp+12)
+        addText(patient.x,patient.y-42,'+12','#a5ffb3')
+        burst(patient.x,patient.y-18,'#a5ffb3',6,55)
+      }
+    }else if(roleOf(f)==='Scout'){
+      const spotted=mobs.find(m=>hostile(m)&&MOB[m.k].agg&&dist(m,P)>190&&dist(f,m)<275)
+      f.supportAt=now+(spotted?12:1)
+      if(spotted)toast(f.name+' spots '+MOB[spotted.k].n+' to the '+(spotted.x<P.x?'west.':'east.'))
+    }
+  }
   const e=companionTarget(f,anc,guard)
   if(e!==f.foe){
     f.foe=e;f.slot=f.flank=f.route=null;f.nextRoute=0
@@ -3579,7 +3714,7 @@ function update(dt){
         fx.push({k:'bolt',pts:[[f.x,f.y-14],[e.x,e.y-12]],life:.14,max:.14})
       }
       if(role==='Sentinel')f.brace=now+.65
-      hit(e,f.atk*fb*(f.loyalty>=80?1.15:1)*(heavy?1.45:1),
+      hit(e,f.atk*fb*(f.loyalty>=80||loyaltyGrade(f)==='devoted'?1.15:1)*(heavy?1.45:1),
         {src:'fol',kb:defender?100:heavy?145:0,x:f.x,y:f.y})
       // One contribution award per companion and enemy, in addition to shared kill XP.
       e.helpers??=new Set()
@@ -3775,6 +3910,12 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  if(room){
    camX=room.x+clamp(P.x-room.x-vw/2,0,Math.max(0,room.w-vw))
    camY=room.y+clamp(P.y-room.y-vh/2,0,Math.max(0,room.h-vh))
+ }
+ // Keep a close target and its brackets inside a narrow phone camera.
+ const framed=focus||P.tgt?.m
+ if(!room&&framed&&vw<340&&dist(framed,P)<180){
+   const shift=clamp(framed.x-P.x,-vw*.45,vw*.45)
+   camX=clamp(camX+shift*.32,0,WW-vw)
  }
  if(!room && !raid && vw>480 && vh>300){
    // Hold the square in frame near the central fire. Keep direct tracking for raids.
