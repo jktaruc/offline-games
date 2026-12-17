@@ -439,7 +439,7 @@ const cv=$('cv'),cx=cv.getContext('2d'),stage=$('stage'),mini=$('mini'),mx=mini.
 const TAU=Math.PI*2,T=32,MW=150,MH=120,WW=MW*T,WH=MH*T;
 let VW=800,VH=500,DPR=1,Z=1;
 let needsPaint=true
-function resize(){needsPaint=true;const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);VW=r.width;VH=r.height;cv.width=Math.round(VW*DPR);cv.height=Math.round(VH*DPR);Z=Math.max(.7,Math.min(1.3,Math.min(VW/820,VH/560)))}
+function resize(){needsPaint=true;const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);VW=r.width;VH=r.height;cv.width=Math.round(VW*DPR);cv.height=Math.round(VH*DPR)}
 const stRO=new ResizeObserver(resize);stRO.observe(cv);resize();
 const rand=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)],clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -574,7 +574,7 @@ function newState(name){
 const totemMax=()=>600+(G.bld.palisade?400:0);
 const bareHanded=()=>P.form==='goblin' && rank()===0
 const atkOf=()=>bareHanded()?Math.max(1,Math.round(P.atk/3)):P.atk+equipment().attack+(G.bld.forge?6:0)+(G.camp.blades?3:0)
-const meleeReach=()=>pr()+(bareHanded()?15:42)+({hob:6,warlord:10,berserker:8,shaman:4,hexer:5,storm:5,king:12}[P.form]||0)
+const meleeReach=()=>pr()+(bareHanded()?15:rank()===1?38:rank()===2?44:48)+({hob:6,warlord:10,berserker:8,shaman:4,hexer:5,storm:5,king:12}[P.form]||0)
 const folCap=()=>2+G.bld.hut*2+Number(hasGift('oath'))+Number(standing()>=4);
 const folCount=()=>G.fols.filter(f=>!f.boss).length;
 const pr=()=>FORMS[P.form].size;
@@ -688,12 +688,68 @@ site('hollow',[11,27],'Hidden gallery',['details',14,88],findRelic)
 site('stone',[73,44],'Echo stone',['buildings',5,84],findRelic)
 site('ore',[70,100],'Bog iron',['details',1,82],findRelic)
 
-function specialTarget(){
-  if(S!=='play')return null
-  if(!woodland)return cacheNear(P,58)||nearbySite(P,56)
-  if(rank()===0 && G.flags.pipIntro && dist(P,fallenRogue)<58)return fallenRogue
-  if(dist(P,scout)<58)return scout
-  return null
+// Only draw() sets the tap transform, so a ResizeObserver cannot mix
+// a new zoom with the last displayed camera position.
+const captives=STRAYS.map(st=>({...tp(st.t),stray:st,action:'Help'}))
+let shownTarget=null
+function available(o){
+ if(!o)return false
+ if(o===scout)return woodland
+ if(o===fallenRogue)return woodland&&!rank()
+ if(o===ELDER)return G.q>=1
+ if(o===TOTEM)return G.q>=3
+ if(o===SSNPC)return !G.flags.duel
+ if(o.stray&&typeof o.stray==='object')return !G.rescued.includes(o.stray.id)
+ if(o.visible)return o.visible()
+ if(o.rank)return !taken(o)
+ return G.q>=3&&dazed(o)&&!o.submit
+}
+function contextTarget(){
+ if(P.tgt?.npc)return P.tgt.npc
+ if(woodland){
+   if(!rank()&&G.flags.pipIntro&&dist(P,fallenRogue)<58)return fallenRogue
+   return dist(P,scout)<58?scout:null
+ }
+ const near=cacheNear(P,58)||nearbySite(P,58)||recruitTarget()||
+   captives.find(o=>available(o)&&dist(P,o)<60)
+ if(near)return near
+ const elder=G.q>=1&&dist(P,ELDER)<70
+ if(G.q>=3&&dist(P,TOTEM)<80&&(!elder||dist(P,TOTEM)<dist(P,ELDER)))return TOTEM
+ if(elder)return ELDER
+ if(available(SSNPC)&&dist(P,SSNPC)<80)return SSNPC
+ return null
+}
+function actionLabel(o){
+ if(!o)return 'Use'
+ if(o===fallenRogue)return 'Search'
+ if(o===TOTEM)return 'Build'
+ if(o.rank)return 'Steal'
+ if(o.k)return 'Name'
+ return o.action||'Talk'
+}
+function interact(o){
+ P.tgt=null;shownTarget=null;hudT=0
+ if(!available(o)){toast('That opportunity has passed.');return}
+ P.face=Math.atan2(o.y-P.y,o.x-P.x)
+ if(o===scout||o===fallenRogue)useGrove(o)
+ else if(o===ELDER)talkElder()
+ else if(o===TOTEM)villageMenu()
+ else if(o===SSNPC)talkSsarak()
+ else if(o.use)useSite(o)
+ else if(o.rank)stealCache(o)
+ else if(o.k)nameMob(o)
+ else rescue(o.stray)
+}
+function approach(o){
+ if(!available(o)){toast('That opportunity has passed.');return}
+ if(dist(P,o)<58||o.k&&dist(P,o)<90){interact(o);return}
+ const path=findPath(P.x,P.y,o.x,o.y,true)
+ P.tgt=null
+ if(!path.length||dist(path.at(-1),o)>=58){
+   toast('No clear approach. Try the other side.');return
+ }
+ P.tgt={x:o.x,y:o.y,npc:o,path,t:0}
+ hudT=0
 }
 function useGrove(target){
   lastUse=now
@@ -976,8 +1032,8 @@ function slashPixels(f,k){
   }
 }
 function updateGroveHud(){
-  const target=specialTarget(),recruit=!target&&recruitTarget()
-  $('action').parentElement.classList.toggle('active',!!(target||recruit))
+  const target=shownTarget=contextTarget()
+  $('action').parentElement.classList.toggle('active',!!target)
   $('grip').parentElement.classList.toggle('pressed',P.acd>.19)
   $('magic').parentElement.classList.toggle('pressed',now-lastCast<.25)
   const wearing=rank()>0
@@ -996,7 +1052,7 @@ function updateGroveHud(){
   $('portrait').classList.toggle('armed',!!wearing)
   $('grip').textContent=P.form==='goblin'?equipment().weapon:'Attack'
   $('magic').textContent=P.form==='goblin'?'Throw':FORMS[P.form].sk.split(' ').pop()
-  $('action').textContent=recruit?'Name':target===scout?'Talk':target===fallenRogue?'Search':target?.action|| (target?'Steal':dist(P,TOTEM)<80 && dist(P,TOTEM)<dist(P,ELDER) && G.q>=3?'Build':dist(P,ELDER)<70?'Talk':'Use')
+  $('action').textContent=actionLabel(target)
   $('food').textContent=G.res.meat
   $('kit').textContent=gearLabel()
   $('kit').hidden=false
@@ -1514,7 +1570,7 @@ function atmosphere(x,y,w,h){
 
 // A small Web Audio score. No downloads, timers or decoding while exploring.
 const audioKey='monsterborn.sound.v1'
-const mix={music:0,effects:45}
+const mix={music:10,effects:45}
 let audio=null,channels,noiseBuffer,nextNote=0,nextAmbience=0,noteIndex=0
 try{
  const saved=JSON.parse(localStorage.getItem(audioKey))
@@ -1704,6 +1760,7 @@ function openGalleryPassage(repaint=false){
  if(!repaint)paintMini()
 }
 function resetWorld(){
+ shownTarget=null
  ceremony=null
  openGalleryPassage()
  G.world??=newRegion();placeMerchant()
@@ -1740,6 +1797,44 @@ function spawnTick(){const wild=mobs.filter(m=>!m.boss&&!m.raid).length;if(wild>
   for(const k of party){let ox=x+rand(-30,30),oy=y+rand(-30,30);if(blocked(ox,oy,14)){ox=x;oy=y}const m=mkMob(k,ox,oy);if(k==='lizard'&&G.flags.lizAlly)m.ally=1}
   return}}
 
+// Keep feet separated without ever pushing the player or blocking an escape.
+const contactGap=(a,b)=>a.r+b.r+7
+const enemyReach=(m,t)=>contactGap(m,t)+Math.max(3,(MOB[m.k].reach||6)-5)
+function yieldSpace(a,b,gap,both=false){
+ const dx=a.x-b.x,dy=a.y-b.y
+ if(Math.abs(dx)>=gap||Math.abs(dy)>=gap)return
+ const d=Math.hypot(dx,dy)
+ if(d>=gap)return
+ const angle=d?Math.atan2(dy,dx):(a.id||a.uid||1)*2.4
+ const push=Math.min(gap-d,10)*(both?.5:1)
+ const x=Math.cos(angle)*push,y=Math.sin(angle)*push
+ function slide(w,u,v){
+   const ox=w.x,oy=w.y
+   moveEnt(w,u,v)
+   if(ox===w.x&&oy===w.y)moveEnt(w,-v,u)
+ }
+ slide(a,x,y)
+ if(both)slide(b,-x,-y)
+}
+function spaceActors(){
+ // Only actors near an active fight need separation. Distant wildlife stays asleep.
+ const near=mobs.filter(m=>!m.dead&&!m.submit&&(m.raid||dist(P,m)<700))
+ const party=fols.filter(f=>!f.down)
+ for(let i=0;i<near.length;i++){
+   const m=near[i]
+   for(let j=0;j<i;j++)yieldSpace(m,near[j],m.r+near[j].r+5,true)
+   for(const f of party)yieldSpace(m,f,contactGap(m,f),true)
+   yieldSpace(m,P,contactGap(m,P))
+ }
+ for(let i=0;i<party.length;i++){
+   const f=party[i]
+   for(let j=0;j<i;j++)yieldSpace(f,party[j],contactGap(f,party[j]),true)
+   for(const v of villagers)yieldSpace(f,v,f.r+18)
+   for(const a of [ELDER,TOTEM,SSNPC])yieldSpace(f,a,f.r+a.r+9)
+   for(const a of entrances)yieldSpace(f,a,36)
+   yieldSpace(f,P,contactGap(f,P)+3)
+ }
+}
 function reserved(x,y){
   return Math.hypot(x-ELDER.x,y-ELDER.y)<48 || Math.hypot(x-VC.x,y-VC.y)<54 ||
     foundations.has(tid(Math.floor(x/T),Math.floor(y/T)))
@@ -1747,6 +1842,7 @@ function reserved(x,y){
 function villageSpace(x,y,v){
   const gap=Math.hypot(x-P.x,y-P.y)
   return (gap>=T || (v.x!==undefined && gap>dist(P,v))) && !reserved(x,y) && !blocked(x,y,10) &&
+    !fols.some(f=>!f.down&&Math.hypot(f.x-x,f.y-y)<T && (v.x===undefined||dist(f,v)>=T)) &&
     !villagers.some(o=>o!==v && Math.hypot(o.x-x,o.y-y)<T-2)
 }
 function wander(v){
@@ -1829,7 +1925,7 @@ function formation(f,anc,i,guard){
   for(let j=0;j<12;j++){
     const a=i*2.1+now*.2+j*Math.PI/6
     const x=anc.x+Math.cos(a)*rr,y=anc.y+Math.sin(a)*rr
-    if(!reserved(x,y) && !blocked(x,y,f.r) && !foundations.has(tid(x>>5,y>>5)) &&
+    if(!villagers.some(v=>Math.hypot(v.x-x,v.y-y)<T) && !reserved(x,y) && !blocked(x,y,f.r) && !foundations.has(tid(x>>5,y>>5)) &&
       !entrances.some(o=>Math.hypot(o.x-x,o.y-y)<40) &&
       !fols.some(o=>o!==f && !o.down && Math.hypot(o.x-x,o.y-y)<T))return {x,y}
   }
@@ -1878,7 +1974,7 @@ function killMob(m){const b=MOB[m.k];
  if(b.human&&!m.stray&&!m.raid)conduct(-1)
  if(m.k==='hero'){heroDown(m)}
  if(m.raid&&raid){raid.left--}}
-function hurtP(d){if(P.inv>0||S!=='play')return;d=Math.max(1,Math.round(d-defence()));P.hp-=d;if(P.tgt?.mapTrip)P.tgt=null;cue('hurt');P.inv=.35;shake=Math.max(shake,.15);addText(P.x-12,P.y-pr()-29,'-'+d,'#ff6b5b')}
+function hurtP(d){if(P.inv>0||S!=='play')return;d=Math.max(1,Math.round(d-defence()));P.hp-=d;if(P.tgt?.mapTrip||P.tgt?.npc){P.tgt=null;shownTarget=null;hudT=0}cue('hurt');P.inv=.35;shake=Math.max(shake,.15);addText(P.x-12,P.y-pr()-29,'-'+d,'#ff6b5b')}
 function hurtT(t,d){if(t===P)return hurtP(d);if(t.totem){if(G.camp.watch>0)d=Math.ceil(d*.65);G.totem-=d;addText(t.x,t.y-40,'-'+Math.round(d),'#ff9a6b');return}
  if(t.down)return;t.hp-=Math.max(1,d);t.flash=.1;if(t.hp<=0){t.loyalty=Math.max(0,t.loyalty-5);t.down=30;burst(t.x,t.y,'#6a9a3a',10);toast(t.name+' is hurt and retreats to the village','#ffb3a6')}}
 
@@ -1886,7 +1982,11 @@ function hurtT(t,d){if(t===P)return hurtP(d);if(t.totem){if(G.camp.watch>0)d=Mat
 function slash(a,r,arc,col){fx.push({k:'slash',x:P.x,y:P.y,a,r,arc,life:.18,max:.18,col})}
 // One press can queue one more committed strike. A combat hold cannot
 // turn into gathering when its last target falls.
+function cancelApproach(){
+ if(P.tgt?.npc||P.tgt?.mapTrip){P.tgt=null;shownTarget=null;hudT=0}
+}
 function pressAttack(){
+ cancelApproach()
  if(act.atk)return
  act.atk=1
  act.harvest=!P.tgt?.m&&!nearestHostile(P.x,P.y,meleeReach()+26)
@@ -1914,7 +2014,7 @@ function strikePlayer({a,gather}){
   const t=get(tx,ty);if(tx>=0)P.face=Math.atan2(ty*T+16-P.y,tx*T+16-P.x);
   if((t===1||t===7)&&tx>1&&ty>1&&tx<MW-2&&ty<MH-2){const i=tid(tx,ty);thp[i]++;cue(t===1?'wood':'stone');const cx0=tx*T+16,cy0=ty*T+16;burst(cx0,cy0,t===1?'#6aa83a':'#9a958c',5,90);shake=Math.max(shake,.05);
    if(thp[i]>=(t===1?3:4)){thp[i]=0;setTile(tx,ty,0);G.cut.push(i);const k=t===1?'wood':'stone';G.res[k]+=2;G.st.gather+=2;addText(cx0,cy0-10,'+2 '+k,'#ffd34d')}}}}
-function doSkill(){if(P.scd>0)return;const f=P.form,A=atkOf();const costs={goblin:5,hob:12,shaman:10,sneak:8,warlord:20,berserker:15,hexer:14,storm:14,assassin:12,trapper:8,king:30};
+function doSkill(){cancelApproach();if(P.scd>0)return;const f=P.form,A=atkOf();const costs={goblin:5,hob:12,shaman:10,sneak:8,warlord:20,berserker:15,hexer:14,storm:14,assassin:12,trapper:8,king:30};
  const c=Math.ceil(costs[f]*(hasGift('rune')?.75:1));if(P.mp<c){toast('Not enough magicules','#8fd3ff');P.scd=.3;return}
  const range=f==='assassin'?320:420
  // A blind throw near the trade banner should not start the Alpha fight.
@@ -1946,17 +2046,11 @@ function recruitTarget(){
 }
 function doUse(){
  if(S==='talk'){advance();return}
- const target=specialTarget()
- if(target){if(target.use)useSite(target);else if(target.rank)stealCache(target);else useGrove(target);return}
- const best=recruitTarget()
- if(best){nameMob(best);return}
- for(const st of STRAYS){if(G.rescued.includes(st.id))continue;if(dist(P,tp(st.t))<70){rescue(st);return}}
- const de=dist(P,ELDER),dt2=dist(P,TOTEM);
- if(dt2<80&&G.q>=3&&(dt2<de||de>=70)){villageMenu();return}
- if(de<70&&G.q>=1){talkElder();return}
- if(dt2<80&&G.q>=3){villageMenu();return}
- if(dist(P,SSNPC)<80&&!G.flags.duel){talkSsarak();return}
- toast('Nothing to use here')}
+ const target=shownTarget||contextTarget()
+ if(target){approach(target);return}
+ if(P.tgt?.resource){toast('Stand beside it and use Attack.');return}
+ toast('Tap a person or landmark to approach.')
+}
 const dazed=m=>!m.boss&&!m.chief&&!MOB[m.k].human&&!m.ally&&!m.dead&&m.hp<m.max*.3;
 
 /* ================= NAMING / FOLLOWERS ================= */
@@ -2341,6 +2435,13 @@ function rankName(){
    a>=3&&fols.length?'Warband Leader':a>=2?'Recognised Goblin':'Wanderer'
 }
 const authority=()=>Math.max(standing(),FORMS[P.form].tier+Object.values(G.tribes).filter(t=>t.status==='allied').length+Math.min(3,G.rescued.length)+Number(hasGift('oath'))+Number(specialist())+Object.values(G.boss).filter(v=>v==='recruited').length)
+function nextStanding(){
+ const score=standing()
+ if(score>=8)return 'Highest standing'
+ const [goal,name]=score<2?[2,'Recognised Goblin']:score<3&&fols.length?[3,'Warband Leader']:
+   score<4?[4,'Chieftain']:score<6?[6,'Warlord']:[8,'Monster Sovereign']
+ return 'Standing '+score+'/'+goal+' toward '+name+' · Rescue goblins, earn loyalty or unite tribes.'
+}
 function standingLine(){
  const a=authority()
  return rankName()+' · Authority '+a+' · '+(a>=6?'Can demand surrender':a>=4?'Can negotiate directly':'Earn trust through trade or rescue')
@@ -2760,9 +2861,9 @@ function markBuildings(){
   }
   for(const n of [ELDER,SSNPC,scout])foundations.add(tid(Math.floor(n.x/T),Math.floor(n.y/T)))
 }
-function findPath(ax,ay,bx,by,player=false){
+function findPath(ax,ay,bx,by,player=false,explored=false){
  const sx=Math.floor(ax/T),sy=Math.floor(ay/T),tx=Math.floor(bx/T),ty=Math.floor(by/T)
- const solid=(x,y)=>BLOCK[get(x,y)] || (player && (foundations.has(tid(x,y))||playerBlocked(x*T+16,y*T+16,pr())))
+ const solid=(x,y)=>BLOCK[get(x,y)] || (explored&&!seen[tid(x,y)]) || (player && (foundations.has(tid(x,y))||playerBlocked(x*T+16,y*T+16,pr())))
  let closest=Infinity,stopRadius=0
  // A blocked goal can be approached from any reachable side.
  if(solid(tx,ty)){
@@ -2792,7 +2893,7 @@ function findPath(ax,ay,bx,by,player=false){
  let from={x:ax,y:ay,r:pr()}
  for(let i=0;i<pts.length;){
    let j=Math.min(pts.length-1,i+12)
-   while(j>i && !segmentClear(from,pts[j],true))j--
+   while(j>i && !segmentClear(from,pts[j],true,explored))j--
    path.push(pts[j])
    from={...pts[j],r:pr()}
    i=j+1
@@ -2801,12 +2902,13 @@ function findPath(ax,ay,bx,by,player=false){
 }
 // A large wolf needs almost a full tile of clearance. Check its whole
 // footprint before taking a shortcut or committing to a straight charge.
-function segmentClear(m,p,player=false){
+function segmentClear(m,p,player=false,explored=false){
   const steps=Math.max(1,Math.ceil(dist(m,p)/4))
   for(let i=1;i<=steps;i++){
     const x=m.x+(p.x-m.x)*i/steps,y=m.y+(p.y-m.y)*i/steps
     if(player){
       const px=m.x+(p.x-m.x)*(i-1)/steps,py=m.y+(p.y-m.y)*(i-1)/steps
+      if(explored&&!seen[tid(x>>5,y>>5)])return false
       if(playerBlocked(x,y,m.r)||!clearingCrossing(px,py,x,y)||foundations.has(tid(Math.floor(x/T),Math.floor(y/T))))return false
     }else if(blocked(x,y,m.r))return false
   }
@@ -2854,6 +2956,7 @@ function trailDestination(x,y){
   }
 }
 function tapAt(wx,wy){
+ shownTarget=null;hudT=0
  const trail=trailDestination(wx,wy)
  if(trail){
    P.tgt={...trail,t:0,path:findPath(P.x,P.y,trail.x,trail.y,true)}
@@ -2870,12 +2973,14 @@ function tapAt(wx,wy){
  for(const n of [ELDER,SSNPC,...(G.q>=3?[TOTEM]:[])]){
    if(Math.abs(n.x-wx)<23 && wy>=n.y-44 && wy<=n.y+12)npc=n
  }
+ if(!npc)npc=captives.find(o=>available(o)&&Math.hypot(o.x-wx,o.y-wy-12)<24)
+ if(npc){approach(npc);return}
  // Only a direct hit on a foe selects combat. Ground near a foe is still ground.
  let m=null
- if(!npc && !resource)m=mobs.find(o=>hostile(o) && Math.abs(o.x-wx)<=o.r+4 &&
+ if(!resource)m=mobs.find(o=>hostile(o) && Math.abs(o.x-wx)<=o.r+4 &&
    wy>=o.y-actorHeight(o) && wy<=o.y+o.r)
- const goal=npc||resource||{x:wx,y:wy}
- P.tgt={x:goal.x,y:goal.y,m,npc,resource,t:0}
+ const goal=resource||{x:wx,y:wy}
+ P.tgt={x:goal.x,y:goal.y,m,resource,t:0}
  if(!m)P.tgt.path=findPath(P.x,P.y,goal.x,goal.y,true)
  fx.push({k:'ring',x:wx,y:wy,r0:4,r1:18,life:.35,max:.35,col:m?'#ff6b5b':'#f6e7c8'})
 }
@@ -2892,32 +2997,36 @@ function toggleMap(){
  const travel=G.q>=2&&!woodland&&!chamberView
  show(`<div class="panel"><h2>Greenmire</h2>
    <canvas id="bm" class="bigmap" width="450" height="360" aria-label="Explored regions of Greenmire"></canvas>
-   <p class="sub" id="legend">You · white &nbsp; Goal · amber &nbsp; Discoveries · blue${travel?'<br>Tap explored ground to walk there.':''}</p>
+   <p class="sub" id="legend" role="status">You · white &nbsp; Goal · amber &nbsp; Discoveries · blue${travel?'<br>Tap explored ground to walk there.':''}</p>
    <p class="keys">${caches.filter(c=>!taken(c)&&discovered(c)).map(c=>esc(c.where)+" · "+esc(outfits[c.rank].weapon)+" &amp; "+esc(outfits[c.rank].armour)).join("<br>")}</p>
-   <div class="row"><button class="big alt" id="mx">Close</button></div></div>`)
+   <div class="row"><button class="big alt" id="mx">Close</button>${P.tgt?.mapTrip?'<button class="big" id="stopTrip">Stop walking</button>':''}</div></div>`)
  $('mx').onclick=toggleMap
+ if($('stopTrip'))$('stopTrip').onclick=()=>{P.tgt=null;toggleMap()}
  const mapView=$('bm')
  drawMap(mapView.getContext('2d'),450,360,true)
- if(travel)mapView.onclick=e=>{
+ mapView.onclick=e=>{
    const box=mapView.getBoundingClientRect()
    const x=(e.clientX-box.left-mapView.clientLeft)/mapView.clientWidth*WW
    const y=(e.clientY-box.top-mapView.clientTop)/mapView.clientHeight*WH
    if(x<0||x>=WW||y<0||y>=WH||!discovered({x,y})){
-     $('legend').textContent='Choose ground you have already explored.'
+     const a=Math.round(Math.atan2(y-P.y,x-P.x)*4/Math.PI)
+     const dir=['east','southeast','south','southwest','west','northwest','north','northeast'][(a+8)%8]
+     $('legend').textContent='Unexplored. Head '+dir+' to discover this area.'
      return
    }
-   const path=findPath(P.x,P.y,x,y,true)
-   if(!path.length||dist(path.at(-1),{x,y})>72){
-     $('legend').textContent='No clear trail. Choose open ground nearby.'
+   if(!travel){$('legend').textContent='Meet Elder Gobb and leave the opening paths to use map travel.';return}
+   const path=findPath(P.x,P.y,x,y,true,true)
+   if(!path.length||dist(path.at(-1),{x,y})>48){
+     $('legend').textContent='No explored trail connects these points. Scout the route first.'
      return
    }
-   P.tgt={x,y,path,t:0,mapTrip:true}
+   P.tgt={...path.at(-1),path,t:0,mapTrip:true};hudT=0;shownTarget=null
    toggleMap()
  }
 }
 const touchGuide='Tap a trail or drag to walk. Tap a foe to fight.<br>Stand beside a tree and hold attack to gather.'
 const controlsHint=keyboard=>matchMedia('(pointer:coarse)').matches?touchGuide:keyboard
-function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${standingLine()}</p><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview==='field'?'Field test · ':G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()}<br>Wood ${G.res.wood} · Stone ${G.res.stone} · Iron ${G.res.iron} · Meat ${G.res.meat}</p>
+function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${standingLine()}<br>${nextStanding()}</p><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview==='field'?'Field test · ':G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()}<br>Wood ${G.res.wood} · Stone ${G.res.stone} · Iron ${G.res.iron} · Meat ${G.res.meat}</p>
  ${soundOptions()}${$('tqb').hidden?'':'<p class="sub">'+esc($('tqt').textContent)+' · '+esc($('tqd').textContent)+'</p>'}<div class="row"><button class="big" id="res">Resume</button><button class="big alt" id="evb">Evolution</button><button class="big alt" id="sv">Save</button><button class="big alt" id="tt">Title screen</button></div><p class="keys">${controlsHint('Move WASD/arrows · Attack J or Space · Skill K · Use E · Eat Q · Map M')}</p></div>`);
  bindSound()
  $('res').onclick=()=>{hide();S='play'};$('evb').onclick=()=>evolveMenu();$('sv').onclick=()=>{if(save())toast('Game saved');hide();S='play'};$('tt').onclick=()=>{save();titleScreen()}}
@@ -2943,7 +3052,7 @@ function releaseAttack(m,b,dt){
    const magic=m.k==='mage',speed=magic?200:340
    eproj.push({k:magic?'fireball':'arrow',x:m.x,y:m.y,vx:Math.cos(w.a)*speed,vy:Math.sin(w.a)*speed,
      dmg:m.atk,r:magic?9:4,life:magic?2.4:1.3,a:w.a})
- }else if(dist(m,w.tg)<m.r+w.tg.r+(b.reach||6)+5 &&
+ }else if(dist(m,w.tg)<enemyReach(m,w.tg)+5 &&
     Math.abs(angDiff(Math.atan2(w.tg.y-m.y,w.tg.x-m.x),w.a))<1.15)hurtT(w.tg,m.atk)
 }
 function warning(m){
@@ -2980,16 +3089,17 @@ function update(dt){
  let mxv=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),myv=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
  if(joy){const dx=joy.x-joy.ox,dy=joy.y-joy.oy,d=Math.hypot(dx,dy);if(d>6){const m=Math.min(1,d/50);mxv=dx/d*m;myv=dy/d*m}}
  let ml=Math.hypot(mxv,myv);if(ml>1){mxv/=ml;myv/=ml}
- if(ml>.05)P.tgt=null;else if(P.tgt){const t=P.tgt,m=t.m;
+ if(ml>.05){if(P.tgt){shownTarget=null;hudT=0}P.tgt=null}else if(P.tgt){const t=P.tgt,m=t.m;
   if(m&&!hostile(m))P.tgt=null;
-  else if(t.npc===roan && dist(P,roan)>=58 && dist(t,roan)>30){
-    t.x=roan.x;t.y=roan.y;t.path=findPath(P.x,P.y,t.x,t.y,true)
+  else if(t.npc){
+    if(!available(t.npc)){P.tgt=null;hudT=0;toast('That opportunity has passed.')}
+    else if(dist(P,t.npc)<58){interact(t.npc);if(S!=='play')return}
+    else if(dist(t,t.npc)>24)approach(t.npc)
   }
-  else if(t.npc&&dist(P,t.npc)<58){const n=t.npc;P.tgt=null;if(n.use)useSite(n);else if(n===TOTEM&&G.q>=3)villageMenu();else if(n===ELDER&&G.q>=1)talkElder();else if(n===SSNPC&&!G.flags.duel)talkSsarak();else doUse()}
   else if(m){
     t.rp=(t.rp||0)-dt
     const d=dist(P,m)
-    if(d>m.r+Math.min(pr()+14,meleeReach()-3)){
+    if(d>m.r+Math.min(pr()+21,meleeReach()-3)){
       if(t.rp<=0){t.rp=.5;t.mp=findPath(P.x,P.y,m.x,m.y,true)}
       while(t.mp?.length && dist(P,t.mp[0])<3)t.mp.shift()
       const wp=t.mp?.[0]||m,len=dist(P,wp)||1
@@ -3015,9 +3125,13 @@ function update(dt){
      if(dist(P,wp)<.01)t.path.shift()
      else break
    }
-   if(!t.path.length && !(t.npc && dist(P,t.npc)<58))P.tgt=null
+   if(!t.path.length && !(t.npc && dist(P,t.npc)<58)){
+     if(t.npc)toast('No clear approach. Try the other side.')
+     P.tgt=null
+   }
  }else moveEnt(P,mxv*sp*dt,myv*sp*dt)
  if(ml>.05)P.face=Math.atan2(myv,mxv)
+ if(t?.resource&&!P.tgt&&dist(P,t.resource)>pr()+34)toast('No clear approach. Try another side.')
  if(t?.resource && !P.tgt)P.face=Math.atan2(t.resource.y-P.y,t.resource.x-P.x)
  const moved=Math.hypot(P.x-bx,P.y-by)
  walking=moved>.001
@@ -3029,8 +3143,8 @@ function update(dt){
    t.t=moved<.01?t.t+dt:0
    if(t.t>.25){
      if(t.path && !t.retried){
-       t.retried=true;t.t=0;t.path=findPath(P.x,P.y,t.x,t.y,true)
-     }else P.tgt=null
+       t.retried=true;t.t=0;t.path=findPath(P.x,P.y,t.x,t.y,true,t.mapTrip)
+     }else{if(t.npc||t.mapTrip)toast('The route is blocked.');P.tgt=null}
    }
  }
  P.acd-=dt;P.scd-=dt;P.inv-=dt;P.buff-=dt;P.mp=Math.min(P.maxMp,P.mp+P.mpr*dt);P.hp=Math.min(P.maxHp,P.hp+(.6+P.lv*.05)*dt);
@@ -3065,7 +3179,7 @@ function update(dt){
     if(role==='Binder')e.slow=Math.max(e.slow,1.1)
     hit(e,f.atk*fb*(f.loyalty>=80?1.15:1),{src:'fol',kb:role==='Defender'?115:0,x:f.x,y:f.y})
   }
-  if(dist(f,anc)>650 || blocked(f.x,f.y,f.r)){
+  if(dist(f,anc)>650 || blocked(f.x,f.y,f.r)||foundations.has(tid(f.x>>5,f.y>>5))){
     f.route=null;f.nextRoute=0
     const slot=formation(f,anc,i,guard);f.x=slot.x;f.y=slot.y
   }});
@@ -3077,7 +3191,7 @@ function update(dt){
     const w=m.rush,step=360*dt,x=step*Math.cos(w.a),y=step*Math.sin(w.a)
     const wall=blocked(m.x+x,m.y+y,m.r)
     if(!wall)moveEnt(m,x,y)
-    const contact=!m.ally&&!w.tg.down&&dist(m,w.tg)<m.r+w.tg.r+4
+    const contact=!m.ally&&!w.tg.down&&dist(m,w.tg)<contactGap(m,w.tg)+2
     if(contact)hurtT(w.tg,m.atk*1.4)
     if(contact||wall||m.ally||(w.left-=dt)<=0){m.rush=null;m.recoil=.55}
     continue
@@ -3124,7 +3238,7 @@ function update(dt){
    }else if(b.range&&d<b.range*.6&&!tg.totem){ux=-ux;uy=-uy;spd*=.7}else if(b.range&&d<b.range)spd*=.1;
    if(m.boss){m.scd-=dt;
     if(m.dash>0){m.dash-=dt;ux=m.dx;uy=m.dy;spd=b.spd*3.2
-      if(!m.connected&&d<tg.r+m.r+6){hurtT(tg,m.atk);m.connected=true}
+      if(!m.connected&&d<contactGap(m,tg)+3){hurtT(tg,m.atk);m.connected=true}
     }
     else if(m.tele>0){m.tele-=dt;spd=0;if(m.tele<=0){if(m.boss==='slam'){for(const c of[P,...fols])if(!c.down&&dist(c,m)<130)hurtT(c,m.atk*1.6);fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:130,life:.35,max:.35,col:'#ff7a3a'});shake=.35}else{m.dash=.42;m.dx=m.lockX??ux;m.dy=m.lockY??uy;m.connected=false}}}
     else if(m.scd<=0&&d<450&&wp===tg){m.scd=rand(2.6,3.6);
@@ -3135,7 +3249,7 @@ function update(dt){
    if(b.range&&m.cd<=0&&d<b.range+60&&!b.heal&&!tg.totem)windup(m,tg,b)
    if(b.heal&&m.cd<=0){m.cd=b.cd;let any=0;for(const o of mobs)if(!o.dead&&MOB[o.k].human&&o.hp<o.max&&dist(o,m)<170){o.hp=Math.min(o.max,o.hp+o.max*.2);any=1}if(any)m.strike=now+.3;if(any)fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:170,life:.5,max:.5,col:'#fff2a8'})}
    if(b.web&&m.cd<=0&&d<260&&d>60){m.cd=3;eproj.push({k:'web',x:m.x,y:m.y,vx:ux*240,vy:uy*240,dmg:m.atk*.5,r:7,life:1.4})}
-   if(d<tg.r+m.r+(b.reach||6)&&m.cd<=0&&!b.range && !m.dash && !m.tele && !dazed(m) && m.k!=='slime')windup(m,tg,b)
+   if(d<enemyReach(m,tg)&&m.cd<=0&&!b.range && !m.dash && !m.tele && !dazed(m) && m.k!=='slime')windup(m,tg,b)
    if(b.range&&tg.totem&&d<tg.r+m.r+6&&m.cd<=0){m.cd=1.2;m.strike=now+.22;hurtT(tg,m.atk)}
   }else if(alpha&&m.returning){
     if(dist(m,m.home)>=12){
@@ -3165,9 +3279,13 @@ function update(dt){
   if(tg&&tg.totem&&dist(tg,m)<=tg.r+m.r+2)spd=0;
   m.moving=Math.hypot(ux,uy)>.1;
   if(ux)m.face=ux<0?-1:1;
-  if(tg && !b.range && !m.dash && dist(m,tg)<m.r+tg.r+3) {ux=uy=0;m.moving=false}
+  if(tg&&!b.range&&!m.dash&&ux*(tg.x-m.x)+uy*(tg.y-m.y)>0){
+    const remaining=dist(m,tg)-contactGap(m,tg)
+    spd=Math.min(spd,Math.max(0,remaining)/dt)
+    if(!spd)m.moving=false
+  }
   moveEnt(m,(ux*spd+m.vx)*dt,(uy*spd+m.vy)*dt);const dm=Math.pow(.003,dt);m.vx*=dm;m.vy*=dm}
- for(let i=0;i<mobs.length;i++){const a=mobs[i];if(a.dead)continue;for(let j=i+1;j<mobs.length;j++){const c=mobs[j];if(c.dead)continue;const dx=c.x-a.x,dy=c.y-a.y,rr=a.r+c.r;if(Math.abs(dx)>rr||Math.abs(dy)>rr)continue;const d=Math.hypot(dx,dy)||.1;if(d<rr){const o=(rr-d)/2/d;moveEnt(a,-dx*o,-dy*o);moveEnt(c,dx*o,dy*o)}}}
+ spaceActors()
  mobs=mobs.filter(m=>!m.dead);
  // projectiles
  for(const q of proj){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(BLOCK[tileAt(q.x,q.y)]&&tileAt(q.x,q.y)!==2)q.life=0;
@@ -3189,6 +3307,11 @@ function update(dt){
  // villagers
  for(const v of villagers){const D=v.v;v.cd-=dt;let tgt=null;
   if(D.job==='guard'){const e=nearestHostile(TOTEM.x,TOTEM.y,300);if(e){tgt=e;v.tx=e.x;v.ty=e.y}}
+  if(dist(P,v)<T){
+    const a=Math.atan2(v.y-P.y,v.x-P.x)
+    villageStep(v,Math.cos(a),Math.sin(a),100*dt)
+    if(!tgt)continue
+  }
   if(!tgt && ((v.t-=dt)<=0 || dist(P,v)<T && !v.moving))wander(v)
   const dx=v.tx-v.x,dy=v.ty-v.y,d=Math.hypot(dx,dy)
   v.moving=d>(tgt?tgt.r+10:4)
@@ -3357,7 +3480,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  if(dark>.02){const sx=(P.x-camX)*Z,sy=(P.y-camY)*Z;const g=cx.createRadialGradient(sx,sy,(inCave?90:110)*Z,sx,sy,(inCave?320:420)*Z);g.addColorStop(0,'rgba(8,6,20,0)');g.addColorStop(1,`rgba(8,6,20,${dark})`);cx.fillStyle=g;cx.fillRect(0,0,w,h);
   if(!inCave&&night>.1){const fx0=(VC.x+30-camX)*Z,fy0=(VC.y+10-camY)*Z;cx.globalCompositeOperation='lighter';const r=220*Z;const tg=cx.createRadialGradient(fx0,fy0,0,fx0,fy0,r);tg.addColorStop(0,`rgba(255,150,60,${.35*night/.62})`);tg.addColorStop(1,'rgba(255,120,40,0)');cx.fillStyle=tg;cx.fillRect(fx0-r,fy0-r,r*2,r*2);cx.globalCompositeOperation='source-over'}}
  // quest arrow
- const q=QUESTS[G.q];const tg=q&&q.tg&&q.tg();if(tg&&S!=='title'&&!woodland&&!(tg===ELDER&&dist(tg,P)<145)){const sx=(tg.x-camX)*Z,sy=(tg.y-camY)*Z;
+ const q=QUESTS[G.q];const tg=P.tgt?.mapTrip?P.tgt:q?.tg?.();if(tg&&S!=='title'&&!woodland&&!(tg===ELDER&&dist(tg,P)<145)){const sx=(tg.x-camX)*Z,sy=(tg.y-camY)*Z;
   if(sx<30 || sy<30 || sx>w-30 || sy>h-30){
     const a=Math.atan2(sy-h/2,sx-w/2)
     const reach=Math.min((w/2-36)/Math.abs(Math.cos(a)),(h/2-92)/Math.abs(Math.sin(a)))
@@ -3384,6 +3507,12 @@ function label(s,x,y,c){cx.save()
  cx.strokeText(s,x,y);cx.fillStyle=c;cx.fillText(s,x,y);cx.restore()}
 function drawMap(g,w,h,big){g.imageSmoothingEnabled=false;g.fillStyle='#000';g.fillRect(0,0,w,h);g.drawImage(mm,0,0,w,h);g.drawImage(fog,0,0,w,h);const sx=w/WW,sy=h/WH;
  if(G.q>=1){g.fillStyle='#ffd34d';g.fillRect(VC.x*sx-3,VC.y*sy-3,6,6)}
+ if(P.tgt?.mapTrip){
+   g.strokeStyle='#b8ffbc';g.lineWidth=2
+   g.beginPath();g.moveTo(P.x*sx,P.y*sy)
+   for(const p of P.tgt.path)g.lineTo(p.x*sx,p.y*sy)
+   g.stroke();g.strokeRect(P.tgt.x*sx-5,P.tgt.y*sy-5,10,10)
+ }
  const q=QUESTS[G.q];const tg=q&&q.tg&&q.tg();if(tg){g.fillStyle='#f29b38';g.beginPath();g.arc(tg.x*sx,tg.y*sy,big?6:3,0,TAU);g.fill()}
  if(big)for(const c of caches){
    if(taken(c)||!discovered(c))continue
@@ -3412,9 +3541,14 @@ function updateTrial(){
  const button=$('tqb')
  if(button.hidden!==!tk)button.hidden=!tk
  if(!tk)return
- const step=TRIALS[tk].steps[curStep(tk)]
+ const index=curStep(tk),step=TRIALS[tk].steps[index],alt=alternatives[tk]?.[index]
  const title='Trial: '+FORMS[tk].n
- const progress=step?step[0].split(' (')[0]+' ('+Math.min(step[1](),step[2])+'/'+step[2]+')':'Return to Elder Gobb for the rite.'
+ let progress=step?step[0].split(' (')[0]+' ('+Math.min(step[1](),step[2])+'/'+step[2]+')':'Return to Elder Gobb for the rite.'
+ if(alt){
+   const short=tk==='hob'?['lead the pack','earn Ironhide','win the crossing'][index]:
+     tk==='shaman'?['stone + six hits','study both ruins'][index]:null
+   progress+=' · or '+(VW<570?(short||'tap for another way'):alt[0])
+ }
  if($('tqt').textContent!==title)$('tqt').textContent=title
  if($('tqd').textContent!==progress)$('tqd').textContent=progress
 }
@@ -3498,7 +3632,7 @@ Promise.all(artReady).then(()=>{
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
     const ready = navigator.serviceWorker.ready.then(async () => {
-      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase10-04'})
+      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase11-01'})
       if (old) return true
       const worker = registration.installing || registration.waiting
       if (worker) await new Promise((resolve, reject) => {
@@ -3509,7 +3643,7 @@ Promise.all(artReady).then(()=>{
         worker.addEventListener('statechange',check)
         check()
       })
-      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase10-04'}))
+      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase11-01'}))
     })
     let timer
     const expired = new Promise(resolve => { timer=setTimeout(()=>resolve(false),60000) })

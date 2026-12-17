@@ -97,3 +97,13 @@ On the release candidate all three Playwright suites passed. The offline test no
 The moving village sample in headless Chromium averaged 59.6 FPS at 1152 × 768, 50.0 at 390 × 844 with device scale 2, and 59.4 at 360 × 800 with scale 1. The middle sample had a 100 ms frame. Each sample was about 16 seconds. Hardware, thermal performance and sustained frame pacing need device testing.
 
 **Human gate.** Run a blind rescue route and a separate solitary route. Record time to first equipment, first purposeful harvest, first choice of ally, rite and border decision. Check the first wolf with actual thumbs, the high-density frame hitch, sightlines under pines, the readability of each rite and whether allies decide the fight too quickly. Preserve existing trial counters until those comparisons are in.
+
+## 11 · Adventure playtest
+
+### A · Interaction and field fixes
+
+This medium-sized pass reuses the current target, grid, site objects and HUD. Acceptance requires a visible gap between attackers and the player in an open field, a free escape, the same object from label to arrival, intentional gathering, both trial routes and no automatic walks through unexplored tiles. Travel changes and incoming hits cancel the approach. Contextual actions keep a live object reference excluded from saves. Existing cave and trail transitions retain their collision checks. Citizens and companions yield locally. The player never collides with a wall of enemies.
+
+Run `python -u tests/adventure.py` with the original three suites. Its browser scenarios at 1060 × 705, 390 × 844 and 360 × 800 check a crowded attack, moving Search and Help, cancellation, alternative credit, rank progress, saved mute, fog and map cancellation. In the overlap reproduction, the nearest wolf centre moved from two pixels away to 33 after settling. Closely packed sprites may still overlap at the edges. Authority progress is in the existing pause menu. New profiles start with music at 10% and effects at 45%. The first input unlocks audio. Saved zeroes are honoured.
+
+All four suites passed for 11A, including the opening, village, trial, 15 site approaches and five offline upgrade histories through 0de93bc. The short viewport cases use Chromium emulation.
