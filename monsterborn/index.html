@@ -481,9 +481,9 @@ const MOB={
 const EVN={outcast:'Ash runner',goblin:'Hobgoblin Warrior',slime:'Great Slime',boar:'Iron Tusker',wolf:'Shadow Wolf',spider:'Silk Weaver',lizard:'Lizard Knight',orc:'Orc Brute',alpha:'Storm Wolf',queen:'Arachne Empress',ssarak:'Lizard Lord',warboss:'Orc Warlord'};
 const BLD={
  hut:{n:'Hut',max:3,cost:{wood:8},d:'+2 follower slots each'},
- farm:{n:'Mushroom Farm',max:1,cost:{wood:12},d:'Grows 1 meat every 40 seconds'},
+ farm:{n:'Mushroom Farm',max:1,cost:{wood:12},d:'Grows meat. Visit to stock meals and welcome settlers.'},
  palisade:{n:'Palisade',max:1,cost:{wood:20,stone:10},d:'Walls: village totem +400 HP'},
- forge:{n:'Forge',max:1,cost:{wood:10,stone:12,iron:4},d:'+6 attack for you, +20% for followers'},
+ forge:{n:'Forge',max:1,cost:{wood:10,stone:12,iron:4},d:'+6 attack, +20% for followers. Visit for upgrades.'},
  shrine:{n:'Shrine',max:1,cost:{stone:15,wood:6},d:'+40 max magicules, faster recovery'},
  tower:{n:'Watchtower',max:1,cost:{wood:15,stone:6,iron:3},d:'Shoots raiders that come near'}
 };
@@ -513,7 +513,7 @@ function newState(name){
 }
 const totemMax=()=>600+(G.bld.palisade?400:0);
 const bareHanded=()=>P.form==='goblin' && rank()===0
-const atkOf=()=>bareHanded()?Math.max(1,Math.round(P.atk/3)):P.atk+equipment().attack+(G.bld.forge?6:0)
+const atkOf=()=>bareHanded()?Math.max(1,Math.round(P.atk/3)):P.atk+equipment().attack+(G.bld.forge?6:0)+(G.camp.blades?3:0)
 const meleeReach=()=>pr()+(bareHanded()?15:42)
 const folCap=()=>2+G.bld.hut*2+Number(hasGift('oath'));
 const folCount=()=>G.fols.filter(f=>!f.boss).length;
@@ -1246,6 +1246,9 @@ function addVillage(ents){
       place(8,Math.round(Math.cos(angle)*11.5*T),Math.round(Math.sin(angle)*10.5*T),106)
     }
   }
+  if(G.camp.food)place(11,-55,183,78)
+  if(G.camp.watch>0)place(9,205,-98,98)
+  if(G.camp.shields)place(8,201,3,94)
   place(4,0,9,108)
   place(7,45,39,120)
   place(9,-250,-74,104)
@@ -1427,7 +1430,9 @@ function mkFol(f){
  const uid=f.uid||++G.followSeq
  return{...f,uid,loyalty:f.loyalty??(f.boss?45:55),work:f.work||0,
   temper:f.temper||(f.boss?'proud':uid%2?'bold':'wary'),x:P?P.x+rand(-30,30):0,y:P?P.y+rand(-30,30):0,r:b.r*(f.evo?1.15:1)*(f.boss?.8:1),hp:f.hp??f.max,cd:0,down:f.down||0,flash:0,face:1}}
-function resetWorld(){G.people??={rep:G.infamy?-1:0,pact:false};G.tribes??={};G.found??={};G.deeds??={blows:0,casts:0};swing=null;mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
+function resetWorld(){
+ G.camp??={food:0,elapsed:0,watch:0,settlers:0}
+ G.people??={rep:G.infamy?-1:0,pact:false};G.tribes??={};G.found??={};G.deeds??={blows:0,casts:0};swing=null;mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
  for(const f of fols){const a=f.mode==='follow'?P:followerAnchor(f);f.x=a.x+rand(-40,40);f.y=a.y+rand(-40,40)}
  if(!peace()&&((G.q===8&&!G.flags.raid1)||(G.q===11&&!G.flags.hero)))raidTimer=6
  ambientT=0
@@ -1558,7 +1563,7 @@ function killMob(m){const b=MOB[m.k];
  if(m.k==='hero'){heroDown(m)}
  if(m.raid&&raid){raid.left--}}
 function hurtP(d){if(P.inv>0||S!=='play')return;d=Math.max(1,Math.round(d-defence()));P.hp-=d;P.inv=.35;shake=Math.max(shake,.15);addText(P.x-12,P.y-pr()-29,'-'+d,'#ff6b5b')}
-function hurtT(t,d){if(t===P)return hurtP(d);if(t.totem){G.totem-=d;addText(t.x,t.y-40,'-'+Math.round(d),'#ff9a6b');return}
+function hurtT(t,d){if(t===P)return hurtP(d);if(t.totem){if(G.camp.watch>0)d=Math.ceil(d*.65);G.totem-=d;addText(t.x,t.y-40,'-'+Math.round(d),'#ff9a6b');return}
  if(t.down)return;t.hp-=Math.max(1,d);t.flash=.1;if(t.hp<=0){t.loyalty=Math.max(0,t.loyalty-5);t.down=30;burst(t.x,t.y,'#6a9a3a',10);toast(t.name+' is hurt and retreats to the village','#ffb3a6')}}
 
 /* ================= PLAYER ACTIONS ================= */
@@ -2038,6 +2043,67 @@ function rite(k){const f=FORMS[k];talk([['Elder Gobb',`You walked the path of "$
 
 /* ================= VILLAGE MENU ================= */
 let vtab='build';
+// The settlement has no remote screen. Walk up to a working building.
+function homes(){return 5+2*G.bld.hut}
+function hearth(){
+ const h=G.camp
+ const next=G.vil.length<homes()&&h.settlers<4
+ const options=[
+   ['Stock the pantry · 2 meat',()=>{
+     G.res.meat-=2;h.food+=4;toast('Four meals stored')
+   },G.res.meat>=2&&h.food<=8],
+   ['Welcome a family · 3 meals',()=>{
+     h.food-=3
+     const v=newVil();v.name=['Bram','Oona','Reed','Ivy'][h.settlers++];v.job='wood'
+     G.vil.push(v);rebuildVil();toast(v.name+' joins the woodcutters.')
+   },next&&h.food>=3],
+   ['Feed the watch · 2 meals',()=>{
+     h.food-=2;h.watch=150
+     for(const f of fols)f.loyalty=Math.min(100,f.loyalty+4)
+     toast('Watch supplied · stronger totem defence')
+   },h.food>=2&&h.watch<30]
+ ]
+ if(Object.values(G.tribes).some(t=>t.status==='allied'))options.push([
+   'Send provisions to allies · 3 meals',()=>{
+     h.food-=3
+     for(const f of Object.values(G.tribes))if(f.status==='allied')f.supply=Math.min(5,f.supply+1)
+     G.res.iron++;toast('The allies sent iron.')
+   },h.food>=3])
+ choose('Camp hearth',G.vil.length+' villagers · '+homes()+' beds · '+h.food+'/12 meals. '+
+   (h.watch>0?'The watch is fed. ':h.food?'Meals speed up woodcutting and mining. ':'The pantry is empty. ')+
+   (G.vil.length>=homes()?'Build a hut for more space.':''),options)
+}
+function workshop(){
+ const h=G.camp
+ choose('Forge workshop','Bring materials here to outfit the village. Each improvement is permanent.',[
+   ['Fit guard shields · 4 wood, 2 iron',()=>{
+     G.res.wood-=4;G.res.iron-=2;h.shields=true;toast('The guards carry stronger shields.')
+   },!h.shields&&G.res.wood>=4&&G.res.iron>=2],
+   ['Hone the blades · 4 stone, 2 iron',()=>{
+     G.res.stone-=4;G.res.iron-=2;h.blades=true;toast('Village blades · +3 attack')
+   },!h.blades&&G.res.stone>=4&&G.res.iron>=2]
+ ])
+}
+function campTick(dt){
+ const h=G.camp
+ h.watch=Math.max(0,h.watch-dt)
+ if(!h.food)return
+ h.elapsed+=dt
+ if(h.elapsed>=75){
+   h.elapsed-=75;h.food--
+   if(!h.food&&dist(P,VC)<500)toast('The pantry is empty.')
+ }
+}
+function buildingSite(k,label,action,fn){
+ const [x,y]=SLOTS[k][0]
+ site('work-'+k,[70+x,58+y],label,o=>{
+   if(k==='farm'&&G.camp.food)stageSprite('details',8,o.x+21,o.y+16,false,72)
+   if(k==='forge'&&G.camp.blades)sparkle(o.x+18,o.y-32,'#b6f36a')
+ },fn,()=>G.q>=5&&!!G.bld[k],action)
+}
+buildingSite('farm','Camp hearth','Meals',hearth)
+buildingSite('forge','Workshop','Forge',workshop)
+
 function villageMenu(){S='menu';renderVillage()}
 function canPay(c){return Object.keys(c).every(k=>G.res[k]>=c[k])}
 function renderVillage(){const r=G.res;
@@ -2046,7 +2112,7 @@ function renderVillage(){const r=G.res;
  if(vtab==='build')body=`<p class="sub">Wood ${r.wood} · Stone ${r.stone} · Iron ${r.iron} · Meat ${r.meat}</p><div class="cards">${Object.keys(BLD).map(k=>{const b=BLD[k],own=G.bld[k],full=own>=b.max;const cost=Object.entries(b.cost).map(([a,v])=>v+' '+a).join(', ');
   return`<button class="card construct" data-b="${k}" style="--site:${({hut:1,farm:6,palisade:8,forge:2,shrine:5,tower:3})[k]}" ${full||!canPay(b.cost)?'disabled':''}><span class="tag">${full?'Built':cost}${b.max>1?` · ${own}/${b.max}`:''}</span><b>${b.n}</b><small>${b.d}</small></button>`}).join('')}</div>`;
  if(vtab==='fol')body=`<p class="sub">Named monsters: ${folCount()}/${folCap()} slots (bosses don't use slots). Choose a companion to change orders or share food.</p><div class="fl">${fols.length?fols.map((f,i)=>`<div><b>${esc(f.name)}</b><span>${f.evo?EVN[f.k]:MOB[f.k].n} · Lv ${f.lv} · ${f.down?'recovering':Math.ceil(f.hp)+'/'+f.max+' HP'}</span><button data-m="${i}">${duties[f.mode]} · ${f.loyalty} trust</button></div>`).join(''):'<div><span>No one yet. Weaken a monster and press Use to name it.</span></div>'}</div>`;
- if(vtab==='gob'){const rate=j=>Math.round(G.vil.filter(v=>v.job===j).reduce((a,v)=>a+(v.name?2:1),0)*(j==='wood'?3:2.4)*10)/10;
+ if(vtab==='gob'){const rate=j=>Math.round(G.vil.filter(v=>v.job===j).reduce((a,v)=>a+(v.name?2:1),0)*(j==='wood'?3:2.4)*(G.camp.food?1.5:1)*10)/10;
   body=`<p class="sub">${G.vil.length} goblins live here. Tap a job to change it. Named goblins work twice as hard and can join your party.<br>Making ${rate('wood')} wood and ${rate('stone')} stone per minute. Rescue lost goblins in the wild to grow the village.</p><div class="fl">${G.vil.map((v,i)=>`<div><b>${v.name?esc(v.name):'Unnamed goblin'}</b><span>${JOBS[v.job]}</span><button data-j="${i}">Job: ${JOBS[v.job]}</button>${v.name?`<button data-p="${i}">Join party</button>`:`<button data-nm="${i}">Name (10 magicules)</button>`}</div>`).join('')}</div>`}
  if(vtab==='rest')body=`<p class="sub">Resting heals you fully, brings back hurt followers and saves the game. You will wake here if you fall.</p><div class="row"><button class="big" id="rest">Rest and save</button></div>`;
  show(`<div class="panel"><h2>${esc(G.vname||'Goblin camp')}</h2>${tabs}${body}<div class="row"><button class="big alt" id="vx">Leave</button></div></div>`);
@@ -2443,9 +2509,11 @@ function update(dt){
   const dx=v.tx-v.x,dy=v.ty-v.y,d=Math.hypot(dx,dy)
   v.moving=d>(tgt?tgt.r+10:4)
   if(v.moving)villageStep(v,dx,dy,(tgt?110:40)*dt)
-  if(tgt&&d<tgt.r+16&&v.cd<=0){hit(tgt,D.name?11:6,{src:'fol',quiet:1});v.cd=1}
+  if(tgt&&d<tgt.r+16&&v.cd<=0){hit(tgt,(D.name?11:6)+(G.camp.shields?5:0),{src:'fol',quiet:1});v.cd=1}
   if(D.job==='wood'||D.job==='stone'){if((v.sw=(v.sw||0)-dt)<=0){v.sw=1.2;fx.push({k:'slash',x:v.x,y:v.y,a:v.f<0?Math.PI:0,r:14,arc:1.5,life:.15,max:.15,col:'#e8d6b0'})}}}
- for(const D of G.vil){if(D.job==='wood')G.acc.wood+=(D.name?2:1)/20*dt;if(D.job==='stone')G.acc.stone+=(D.name?2:1)/25*dt}
+ campTick(dt)
+ const workTime=dt*(G.camp.food?1.5:1)
+ for(const D of G.vil){if(D.job==='wood')G.acc.wood+=(D.name?2:1)/20*workTime;if(D.job==='stone')G.acc.stone+=(D.name?2:1)/25*workTime}
  for(const k of['wood','stone'])if(G.acc[k]>=1){const n=Math.floor(G.acc[k]);G.acc[k]-=n;G.res[k]+=n}
  // village buildings
  if(G.bld.farm){farmT+=dt;if(farmT>=40){farmT=0;G.res.meat++;}}
@@ -2707,7 +2775,7 @@ Promise.all(artReady).then(()=>{
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
     const ready = navigator.serviceWorker.ready.then(async () => {
-      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase7-01'})
+      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase8-01'})
       if (old) return true
       const worker = registration.installing || registration.waiting
       if (worker) await new Promise((resolve, reject) => {
@@ -2718,7 +2786,7 @@ Promise.all(artReady).then(()=>{
         worker.addEventListener('statechange',check)
         check()
       })
-      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase7-01'}))
+      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase8-01'}))
     })
     let timer
     const expired = new Promise(resolve => { timer=setTimeout(()=>resolve(false),60000) })

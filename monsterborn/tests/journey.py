@@ -220,6 +220,31 @@ def play(browser, mobile):
         resume()
         assert js("G.people.sacked && !peace() && hostile(mkMob('archer',P.x+140,P.y))")
         print('7 Eastford trade, winter aid, treaty and retaliation OK')
+
+        fresh("G.q=5;G.bld.hut=G.bld.farm=G.bld.forge=1;markBuildings();G.res.meat=4;Object.assign(P,tp([67,64]));P.y+=39")
+        click('[data-a=use]')
+        click('button:has-text("Stock the pantry")')
+        tick()
+        click('[data-a=use]')
+        shot('08-hearth')
+        click('button:has-text("Welcome a family")')
+        resume()
+        assert js('G.vil.length===6 && G.camp.food===1 && G.vil[5].job==="wood"')
+        click('[data-a=use]')
+        click('button:has-text("Stock the pantry")')
+        tick()
+        click('[data-a=use]')
+        click('button:has-text("Feed the watch")')
+        assert js('hurtT(TOTEM,20);G.totem===587')
+        js("Object.assign(P,tp([75,61]));P.y+=38;G.res.iron=2;G.res.stone=4")
+        tick()
+        initial=js('atkOf()')
+        click('[data-a=use]')
+        click('button:has-text("Hone the blades")')
+        resume()
+        assert js("G.camp.blades&&G.res.iron===0&&G.res.stone===0") and js('atkOf()')==initial+3
+        shot('08-forge')
+        print('8 beds, meals, immigration, defence and workshop OK')
         # NEXT
         assert not errors,errors
     except Exception:

@@ -25,3 +25,7 @@ Ash Hollow, North Pack, Reed Kin and Mire Clan have independent trust, terms and
 ## 7 · Let Eastford choose peace or retaliation
 
 The east road now has a trader, farmer and watch. Trade and repairs improve standing, while theft and tribute bring hunters. Supply trade, winter relief and a treaty can replace mandatory human kills, raids and the final siege. Existing hostile quests remain. Tested commerce, a peaceful winter, a seeded final negotiation, campaign completion and a caravan raid on both layouts. A neutral knight correctly ignored the old hostile test, which now uses a hunter. Eastford characters reuse the human atlas. An interrupted siege restarts after a short delay.
+
+## 8 · Put settlement choices at the farm and forge
+
+After the first expansion, stock meals, welcome families within bed limits, feed a temporary watch, send allied supplies and invest in permanent equipment. Camp production uses the existing workers and active play clock. Verified meals, beds, watch damage reduction, blade upgrades and reload at both sizes. The original building and defence loop remains available. Human playtesting should check prices and pacing.
