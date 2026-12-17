@@ -132,7 +132,7 @@ def check(browser, width, height):
         tick()
         assert js("authority()===4 && fols[0].loyalty===77 && P.form==='goblin'")
         js("fols[0].temper='wary';claim('ash','held')")
-        assert js("fols[0].loyalty===73 && G.people.rep===-1")
+        assert js("fols[0].loyalty===73 && G.notoriety===4")
         fresh("""Object.assign(P,tp([79,47]))
             const f=addFol('wolf','Cedar')
             Object.assign(f,tp([79,51]))

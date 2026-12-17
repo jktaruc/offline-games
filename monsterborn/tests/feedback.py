@@ -106,6 +106,33 @@ def walls(fresh,js,tick,tap,click,shot,page,**kw):
         print(k,r)
         assert r[0] and r[1]<65,r
 
+
+@case(2)
+def road(fresh,js,click,shot,tick,page,**kw):
+    fresh("G.q=6;Object.assign(P,crossing);P.y+=36")
+    assert js("mobs.filter(m=>m.fleeing&&hostile(m)).length===2")
+    click('[data-a=use]')
+    click('button:has-text("Raid the caravan")')
+    tick(.35)
+    assert js("G.notoriety===18&&G.res.iron===3&&G.people.sacked")
+    shot('road')
+    fresh("G.q=6;Object.assign(P,tp([131,58]));P.x-=70;P.hp=P.maxHp=600")
+    tick(3)
+    assert js("G.people.departed.mara&&mobs.some(m=>m.avenger)")
+    fresh("G.q=6;Object.assign(P,roan);P.y+=32;G.res.meat=2;G.res.wood=4")
+    for cost in ['meat','wood']:
+        click('[data-a=use]')
+        click('button:has-text("Buy 1 iron"):has-text("'+cost+'")')
+        tick()
+    assert js("G.res.iron===2&&G.world.stock===0")
+    for k in ['novice','archer','mage','cleric','knight','hero']:
+        fresh("G.q=6;P.x=VC.x+160;P.y=VC.y;mkMob('%s',P.x+60,P.y)"%k)
+        tick(2.3)
+        assert js("hostile(mobs[0])&&P.hp<90"),k
+    js("raiseThreat(150);startRaid('first')")
+    assert js("G.notoriety===100&&raid.left===12&&mobs.some(m=>m.k==='knight'&&m.atk>19)")
+    assert 'Whisper' in page.inner_text('#toast')
+
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',0),game.Server)
     threading.Thread(target=server.serve_forever,daemon=True).start()

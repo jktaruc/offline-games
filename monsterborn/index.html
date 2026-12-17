@@ -461,6 +461,7 @@ body:has(#quick:not([hidden])) :is(#offlineState,#updateGame,#toast){visibility:
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important}
 }
+#threat{font:bold 11px/15px system-ui;color:#ffcec0;background:linear-gradient(to right,#862e2b var(--heat),#321f1c var(--heat));text-align:center;margin-top:3px}
 #updateGame{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:23;
  background:#123731;color:#fff4cb;border:2px solid #dfb264;padding:9px 12px;min-height:44px;font:bold 14px system-ui;width:max-content;max-width:92vw;box-shadow:0 3px #081415}
 body:has(#hud:not([hidden])):has(#ov[hidden]) #updateGame{bottom:auto;top:calc(108px + env(safe-area-inset-top))}
@@ -478,7 +479,7 @@ body:has(#dlg:not([hidden])) #updateGame,body:has(#updateGame:not([hidden])) #of
   <div class="nm"><b id="hname"></b><span id="hform"></span><small>Lv <span id="hlv"></span></small></div>
   <div class="bar"><i id="hpf"></i><span id="hpt"></span></div>
   <div class="bar"><i id="mpf"></i><span id="mpt"></span></div>
-  <div class="bar xb"><i id="xpf"></i></div>
+  <div id="threat" hidden></div><div class="bar xb"><i id="xpf"></i></div>
   </div><div id="kit"></div>
  </div>
  <div class="side">
@@ -599,6 +600,7 @@ const MOB={
  orc:{n:'Orc',hp:140,atk:18,spd:70,r:17,xp:36,col:'#7a8a3a',agg:210,sp:'orc',drop:{meat:1}},
  outcast:{n:'Ash scout',hp:64,atk:9,spd:133,r:12,xp:18,agg:178,drop:{wood:2}},
  goblin:{n:'Goblin',hp:55,atk:8,spd:125,r:11,xp:0,col:'#7fb446',agg:0,sp:'goblin'},
+ civilian:{n:'Traveller',hp:32,atk:0,spd:110,r:11,xp:3,human:1,agg:210,sp:'human'},
  novice:{n:'Novice',hp:55,atk:10,spd:82,r:12,xp:16,col:'#8a6d4b',agg:280,sp:'human',human:1,drop:{iron:1}},
  archer:{n:'Archer',hp:42,atk:9,spd:74,r:11,xp:16,col:'#3f6b3a',agg:300,sp:'human',human:1,range:250,cd:2,drop:{iron:1}},
  mage:{n:'Mage',hp:45,atk:15,spd:70,r:12,xp:20,col:'#3b4fa8',agg:300,sp:'human',human:1,range:270,cd:2.8,drop:{iron:1}},
@@ -1185,7 +1187,7 @@ function updateGroveHud(){
       $('qd').textContent='Talk to Elder Gobb.'
     }
     const nearby=caches.find(c=>!taken(c) && dist(P,c)<355)
-    if(nearby&&G.q!==6&&!peace()&&G.people.rep<0&&dist(P,nearby)<115){
+    if(nearby&&dist(P,nearby)<115){
       $('qt').textContent=nearby.where
       $('qd').textContent='Steal the '+outfits[nearby.rank].weapon.toLowerCase()+' and '+outfits[nearby.rank].armour.toLowerCase()+' from the supply chest.'
     }
@@ -1216,7 +1218,7 @@ const caches=[
 ]
 const discovered=o=>!!seen[tid(Math.floor(o.x/T),Math.floor(o.y/T))]
 function taken(c){
-  return rank()>=c.rank || G.q<c.quest || (peace()&&c.rank===2)
+  return rank()>=c.rank || G.q<c.quest
 }
 function cacheNear(point,radius){
   return caches.find(c=>!taken(c) && dist(c,point)<radius)
@@ -1227,7 +1229,7 @@ function stealCache(c){
   P.tgt=null
   G.gear=c.rank
   G.flags.stolen=true
-  if(c.rank===2)conduct(-5)
+  if(c.rank===2)raiseThreat(12)
   const guard=mkMob(c.guard,c.x+64,c.y,{angry:1,avenger:1})
   if(blocked(guard.x,guard.y,guard.r)){
     guard.x=c.x
@@ -1336,6 +1338,12 @@ function citizen(x,y,row,moving=false,left=false){
   return spriteTop('folk',row*4+pose,base)
 }
 function monster(e){
+  if(e.k==='civilian'){
+    const frame=(e.look||0)*4+(e.moving?1+Math.floor(now*7)%2:0)
+    footShadow(e.x,e.y+9,13)
+    stageSprite('army',frame,e.x,e.y+9,e.face>0)
+    return spriteTop('army',frame,e.y+9)
+  }
   if(e.k==='outcast')return formSprite(e,'sneak',e.face<0?Math.PI:0,e.moving,e.strike>now,e.flash>0)
   if(e.k==='goblin'){
     if(e.evo||G.bld.forge)return formSprite(e,e.evo?'hob':'mail',e.face<0?Math.PI:0,e.moving,e.cd>.6,e.flash>0)
@@ -1970,9 +1978,14 @@ function resetWorld(){
  openGalleryPassage()
  G.world??=newRegion();placeMerchant()
  G.camp??={food:0,elapsed:0,watch:0,settlers:0}
- G.people??={rep:G.infamy?-1:0,pact:false};G.tribes??={};G.found??={};G.deeds??={blows:0,casts:0};swing=null;mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
+ G.people??={}
+ G.notoriety??=clamp(Math.max(G.st.human*2,(G.people.rep||0)*-4,(G.infamy||0)*4),0,100)
+ if(G.people.pact)G.flags.legacyRoad=true
+ delete G.people.rep;delete G.people.pact
+ G.people.departed??={}
+ G.tribes??={};G.found??={};G.deeds??={blows:0,casts:0};swing=null;mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
  for(const f of fols){const a=f.mode==='follow'?P:followerAnchor(f);f.x=a.x+rand(-40,40);f.y=a.y+rand(-40,40)}
- if(!peace()&&((G.q===8&&!G.flags.raid1)||(G.q===11&&!G.flags.hero)))raidTimer=6
+ if(((G.q===8&&!G.flags.raid1)||(G.q===11&&!G.flags.hero)))raidTimer=6
  ambientT=0
  markBuildings();terrainCache.clear();cover.clear();thp.fill(0);strayG={};rebuildVil();populateGrove();
  lastCast=lastUse=-1;walking=false;keys={};act={};joy=null;shake=0;hudT=0;
@@ -1996,7 +2009,7 @@ function spawnTick(){const wild=mobs.filter(m=>!m.boss&&!m.raid).length;if(wild>
   }
   else if(z==='necave')party=['spider',Math.random()<.5?'spider':null].filter(Boolean);
   else if(z==='bog')party=['orc',Math.random()<.4?'orc':null].filter(Boolean);
-  else if(z==='road')party=G.people.rep<=-4||G.world.watch===3&&G.people.rep<0?['knight','archer','mage']:G.q>=6?[pick(['novice','novice','archer']),pick(['novice','archer','mage','cleric']),Math.random()<.4?pick(['knight','mage']):null].filter(Boolean):[Math.random()<.5?'slime':'boar'];
+  else if(z==='road')party=G.notoriety>=60||G.world.watch===3&&G.notoriety>=25?['knight','archer','mage']:G.q>=6?[pick(['novice','novice','archer']),pick(['novice','archer','mage','cleric']),Math.random()<.4?pick(['knight','mage']):null].filter(Boolean):[Math.random()<.5?'slime':'boar'];
   else continue;
   if(G.q>=6 && z==='meadow' && tx>=90 && G.world.patrol && !party.includes('outcast'))party=['novice','archer']
   for(const k of party){let ox=x+rand(-30,30),oy=y+rand(-30,30);if(blocked(ox,oy,14)){ox=x;oy=y}const m=mkMob(k,ox,oy);if(k==='lizard'&&G.flags.lizAlly)m.ally=1}
@@ -2347,7 +2360,7 @@ function hit(m,d,o={}){if(!hostile(m))return
 function killMob(m){const b=MOB[m.k];
  if(m.chief==='ash'){
    m.dead=1
-   choose('Kes yields','The scouts lower their blades. Who will keep the crossing? Taking it yields 4 stone and costs 1 human standing.',[
+   choose('Kes yields','The scouts lower their blades. Who will keep the crossing? Taking it yields 4 stone and raises notoriety.',[
      ['Let the scouts govern',()=>claim('ash','allied')],
      ['Take the crossing',()=>{claim('ash','held');G.res.stone+=4}],
      ['Recruit Kes',()=>{claim('ash','joined');addFol('outcast','Kes');G.named++},folCount()<folCap()]
@@ -2369,8 +2382,10 @@ function killMob(m){const b=MOB[m.k];
  }
  if(b.drop)for(const k in b.drop){if(k==='iron'&&Math.random()<.4)continue;G.res[k]+=b.drop[k];addText(m.x,m.y-26,'+'+b.drop[k]+' '+k,'#ffd34d')}
  if(G.q===2&&m.k==='wolf')G.qc++;
- if(G.q===6&&b.human)G.qc++
- if(b.human&&!m.stray&&!m.raid)conduct(-1)
+ if(G.q===6&&b.human&&m.k!=='civilian')G.qc++
+ if(b.human)raiseThreat(m.k==='civilian'?8:m.raid?2:4)
+ if(m.civilId)G.people.departed[m.civilId]=true
+ if(m.guard)G.people.watchFell=true
  if(m.k==='hero'){heroDown(m)}
  if(m.raid&&raid){raid.left--}}
 function hurtP(d){if(P.inv>0||S!=='play')return;d=Math.max(1,Math.round(d-defence()));P.hp-=d;if(P.tgt?.mapTrip||P.tgt?.npc){P.tgt=null;shownTarget=null;hudT=0}cue('hurt');P.inv=.35;shake=Math.max(shake,.15);addText(P.x-12,P.y-pr()-29,'-'+d,'#ff6b5b')}
@@ -2659,7 +2674,7 @@ function claim(k,status){
    f.loyalty=clamp(f.loyalty+response,0,100)
    if(response<0)toast(f.name+' shies away. Trust '+response)
  }
- if(status==='held'){G.infamy=(G.infamy||0)+1;conduct(-1)}
+ if(status==='held'){raiseThreat(4)}
  toast(t.name+' · '+status)
 }
 function border(k){
@@ -2691,7 +2706,7 @@ function border(k){
    }])
  }
  choose(t.name,t.leader+' · '+f.status+' · Trust '+f.trust+' · '+rankName()+' · Authority '+authority()+
-   (loyal(k)?' · Stores '+f.supply+'. Keep the outpost supplied for local support.':'. Trade twice or bring authority. Seizing land costs human standing.'),choices)
+   (loyal(k)?' · Stores '+f.supply+'. Keep the outpost supplied for local support.':'. Trade twice or bring authority. Seizing land raises notoriety.'),choices)
 }
 function spawnChief(){
  if(tribeState('ash').status!=='contested'||mobs.some(m=>!m.dead&&m.chief==='ash'))return
@@ -2710,8 +2725,15 @@ for(const [k,t] of Object.entries(tribes)){
  },()=>border(k),()=>G.q>=t.q && tribeState(k).status!=='contested','Talk')
 }
 function fieldRelations(m){
+ if(MOB[m.k].human){
+   m.ally=0
+   if(m.k==='knight'){
+     m.atk+=Math.floor(G.notoriety/20)
+     m.max+=Math.floor(G.notoriety*.5);m.hp=m.max
+   }
+   return
+ }
  if(m.raid||m.stray||m.chief||m.boss||m.groveFlag||m.avenger)return
- if(MOB[m.k].human){m.ally=Number(G.people.rep>=0&&!m.angry);return}
  for(const [k,t] of Object.entries(tribes))if(m.k===t.kind && loyal(k)){
    m.ally=1
    return
@@ -2762,22 +2784,22 @@ const QUESTS=[
  {t:'The power of names',d:()=>'Name a weakened beast or a goblin at the totem.',tg:()=>null,chk:()=>G.named>=1||G.flags.ranger,xp:100,
   done:()=>{if(!loyal('alpha'))talk([['Elder Gobb','The northern pack trades at the banner. Bring seven meat for a pact, or challenge their Alpha.']])}},
  {t:'The Alpha',d:()=>'Meet the pack at the banner north of the woods or challenge the Alpha.',tg:()=>mobs.find(m=>m.k==='alpha'&&(m.hunting||m.returning))||tp(tribes.alpha.tile),chk:()=>loyal('alpha'),xp:300,
-  done:()=>talk([['Elder Gobb','The Alpha has pledged the pack! The forest will speak of this.'],['Elder Gobb','But hunters smell power. Humans are walking the east road. Seek Nell at the caravan, or drive their scouts off.']])},
- {t:'Strangers on the road',d:()=>`Pledge safe passage with Nell or defeat adventurers (${G.qc}/4).`,tg:()=>crossing,chk:()=>G.qc>=4||peace(),xp:250,
-  done:()=>talk([['Elder Gobb','They will come back with more. We need walls and better blades.'],['Elder Gobb','Build a Palisade and a Forge. The forge needs iron: take it from the adventurers.']])},
+  done:()=>talk([['Elder Gobb','The Alpha has pledged the pack! The forest will speak of this.'],['Elder Gobb','But hunters smell power. Humans are walking the east road. Drive their scouts off. Nell may call for reinforcements.']])},
+ {t:'Strangers on the road',d:()=>`Defeat adventurers on the east road (${G.qc}/4).`,tg:()=>crossing,chk:()=>G.qc>=4,xp:250,
+  done:()=>talk([['Elder Gobb','They will come back with more. We need walls and better blades.'],['Elder Gobb','Build a Palisade and a Forge. For iron, trade with Roan the goblin or raid the caravan.']])},
  {t:'Fortify',d:()=>{const b=G.bld;return`Build a Palisade ${b.palisade?'✓':'✗'} and a Forge ${b.forge?'✓':'✗'} at the totem. Trade or fight for iron.`},tg:()=>TOTEM,chk:()=>G.bld.palisade&&G.bld.forge,xp:200,
   done:()=>talk([['Whisper','Warning: a hostile party is approaching from the east.'],['Elder Gobb','Here they come! Protect the totem, chief!']],()=>{raidTimer=4})},
- {t:'Hold the line',d:()=>peace()?'Deliver 2 meat to Mara in Eastford.':raid?`Defend the village totem! Raiders left: ${raid.left}`:'Raiders are coming from the east road. Get to the village.',tg:()=>peace()?ford:TOTEM,chk:()=>G.flags.raid1||peace()&&G.people.winter,xp:450,
+ {t:'Hold the line',d:()=>raid?`Defend the village totem! Raiders left: ${raid.left}`:'Raiders are coming from the east road. Get to the village.',tg:()=>TOTEM,chk:()=>G.flags.raid1,xp:450,
   done:()=>talk([['Elder Gobb','We held! {v} still stands!'],['Elder Gobb','The lizardfolk of the western lake have been watching us. Their chief, Ssarak, respects only strength. Go and talk to him.']])},
  {t:'The lake people',d:()=>G.flags.duel?'Win the duel against Chief Ssarak.':'Find Chief Ssarak at the lizardfolk camp on the western lake shore.',tg:()=>SSNPC,chk:()=>loyal('ssarak'),xp:400,
   done:()=>talk([['Elder Gobb','Lizardfolk at our side! Truly, a nation is forming.'],['Elder Gobb','But listen, the orcs of the southern bog are starving. Warboss Grumhak is coming for our food. Bring food to their banner or face Grumhak in the bog.']])},
  {t:'The orc horde',d:()=>'Supply the Mire Clan at its banner or defeat Grumhak.',tg:()=>tp(tribes.warboss.tile),chk:()=>loyal('warboss'),xp:700,
   done:()=>talk([['Whisper','Alert: the human kingdom has declared Greenmire a threat.'],['Whisper','The Hero Aldric marches on {v} with knights.'],['Elder Gobb','Everyone to the village! This is the fight that decides everything.']],()=>{raidTimer=6})},
- {t:"The Hero's crusade",d:()=>peace()?'Seal the peace at the Eastford watch.':raid?`Defeat Hero Aldric and his knights at the village! Foes left: ${raid.left}`:'The Hero is coming from the east road. Defend the village.',tg:()=>peace()?tp([138,58]):TOTEM,chk:()=>G.flags.hero||peace()&&G.people.treaty,xp:1200,
+ {t:"The Hero's crusade",d:()=>raid?`Defeat Hero Aldric and his knights at the village! Foes left: ${raid.left}`:'The Hero is coming from the east road. Defend the village.',tg:()=>TOTEM,chk:()=>G.flags.hero,xp:1200,
   done:()=>talk([['Whisper','Achievement: a monster nation has been founded.'],['Elder Gobb','Long live Chief {name}! Long live {v}!'],['Elder Gobb','…They say a Spider Queen sleeps in the north-east mountain. Our chief is not done yet, I think.']],()=>{G.flags.won=1;save();S='menu';show(`<div class="panel"><h2 class="gold">${esc(G.vname)} is a nation</h2><p class="sub">You started as a nameless goblin in a cave. Now monsters and humans speak your name.<br>The world stays open: hunt the Spider Queen, evolve, grow your village.</p><div class="row"><button class="big" id="cont">Keep playing</button></div></div>`);$('cont').onclick=()=>{hide();S='play'}})},
  {t:'Free roam',d:()=>G.boss.queen==='recruited'?'Greenmire is yours. Explore, name monsters, grow the village.':'Optional: find the Spider Queen deep in the north-east mountain caves.',tg:()=>G.boss.queen==='recruited'?null:tp(LOC.queen),chk:()=>false,xp:0}
 ];
-function completeQuest(){const q=QUESTS[G.q];G.q++;G.qc=0;if(q.xp)gainXp(q.xp);toast('Quest complete: '+q.t,'#f29b38');if(q.done&&!peacefulChapter(G.q-1))q.done();save()}
+function completeQuest(){const q=QUESTS[G.q];G.q++;G.qc=0;if(q.xp)gainXp(q.xp);toast('Quest complete: '+q.t,'#f29b38');if(q.done)q.done();save()}
 function talkElder(){
  if(G.q===1){talk([['Elder Gobb','A newborn? Alone in the old cave? You are lucky the wolves did not find you first.'],['Elder Gobb','Our camp is dying. The wolves of the north woods take our young every moon.'],['me','(Two lives in, and I still get handed the hard job.)'],['Elder Gobb','Watch for a snare by the northwest tents. Take two rations. Then hunt north and come back to me.']],()=>completeQuest());return}
  if(G.q===2&&(G.qc>=5||loyal('alpha'))){talk([['Elder Gobb',loyal('alpha')?'You brought the whole pack to our side!':'Five wolves! No goblin of this camp has done that in my lifetime.'],['Elder Gobb','We have no chief. No name. No walls. Will you lead us?'],['me','…Fine. But we do it properly. Starting with a name for this place.']],()=>openName('Name your village','Every nation starts with a name.','Greenhollow',v=>{G.vname=v;completeQuest();talk([['Elder Gobb','{v}… I like it. Chief {name}!'],['Elder Gobb','Bring eight wood to the totem. Or talk to me about guarding the trails alone.']])},true));return}
@@ -2801,102 +2823,56 @@ const rk=G.q>=2&&riteReady()
  }
  const lines={2:'The north woods are up the trail. Wolves hunt in packs, so watch your back.',3:'Wood comes from trees. Hit them a few times. Then use the totem to build.',4:'Weaken a slime or boar, then use your gift on it before it gets away.',5:'The Alpha den is at the very top of the north woods.',6:'The east road leads to the human lands.',7:'Palisade and forge, chief. Iron comes from adventurers.',9:'Ssarak camps on the west shore of the lake.',10:'The bog is south. Bring your strongest.'}[G.q]||(G.q>=12?'Our people have never been so happy, chief.':'Do not worry about an old goblin, chief.');
  talk([['Elder Gobb',(specialist()?'Master, ':G.gift?gifts[G.gift].name+', ':'')+lines]])}
-// Human settlements remember conduct. Campaign raiders, captors and
-// thieves' pursuers retain their original allegiance.
-const ford=tp([131,58]),crossing=tp([109,58])
-function peace(){return G.people.pact}
-function conduct(delta){
- const h=G.people
- h.rep=clamp(h.rep+delta,-10,10)
- if(h.rep<0 && h.pact){
-   h.pact=false
-   if([8,11].includes(G.q))raidTimer=6
-   toast('The east road truce is broken.')
+// Civilians run for shelter once. A survivor brings a response, never a trade.
+const crossing=tp([109,58]),ford=tp([137,58])
+const roadPeople=[
+ ['nell','Nell',109,57,2],['porter','Caravan porter',111,58,0],
+ ['walker','Traveller',119,58,1],['mara','Mara',131,58,0],['farmer','Farmer',134,58,2]
+]
+function roadEncounters(){
+ for(const [id,name,x,y,look] of roadPeople){
+   if(G.people.departed[id]||mobs.some(m=>m.civilId===id))continue
+   const p=tp([x,y])
+   if(dist(P,p)<510)mkMob('civilian',p.x,p.y,{civilId:id,name,look})
  }
- for(const m of mobs)if(MOB[m.k].human&&!m.raid&&!m.stray&&!m.boss&&!m.avenger){
-   m.ally=Number(h.rep>=0)
-   if(m.ally){m.wind=null;m.angry=0;if(P.tgt?.m===m)P.tgt=null}
- }
+ if(dist(P,ford)<490&&!G.people.watchFell&&!mobs.some(m=>m.guard))
+   mkMob('knight',ford.x+32,ford.y,{guard:1,name:'Eastford guard',watch:355})
 }
-function humanActor(row){
- return o=>{
-   footShadow(o.x,o.y+8,15)
-   const base=o.y+9-Math.round(Math.sin(now*3))
-   stageSprite('army',4*row,o.x,base)
-   return spriteTop('army',4*row,base)
+function raiseThreat(amount){
+ const old=G.notoriety
+ G.notoriety=clamp(old+amount,0,100)
+ for(const [limit,line] of [[25,'Watch patrols are mobilising.'],[50,'Larger raids will come more often.'],[75,'Veteran knights have joined the hunt.'],[100,'The kingdom has marked you for destruction.']]){
+   if(old<limit&&G.notoriety>=limit)toast('Whisper · '+line,'#ffb193')
  }
+ hudT=0
 }
-function peopleVisit(o){
- const h=G.people,r=G.res
- const price=h.rep>=3?1:2
- const options=[]
- if(o.id==='mill'){
-   if(!h.helped)options.push(['Mend the barn · 3 wood',()=>{
-     r.wood-=3;r.meat+=4;h.helped=true;conduct(3);toast('Mara shares four rations.')
-   },r.wood>=3])
-   if(G.q===8 && peace())options.push(['Deliver winter stores · 2 meat',()=>{
-     r.meat-=2;h.winter=true;conduct(2)
-   },r.meat>=2&&!h.winter])
-   options.push(['Trade 2 stone for 2 meat',()=>{r.stone-=2;r.meat+=2},r.stone>=2&&h.rep>=0])
- }else if(o.id==='warden'){
-   if(G.q===11 && peace())options.push(['Seal the peace with Aldric',()=>{
-     h.treaty=true;conduct(3)
-   },!h.treaty])
-   if(h.rep<0)options.push(['Pay restitution · 5 wood',()=>{r.wood-=5;conduct(5)},r.wood>=5])
-   if(!h.levy)options.push(['Demand tribute · authority 5',()=>{
-     h.levy=true;r.iron+=4;conduct(-5);hunters()
-   },authority()>=5])
- }else{
-   if(h.rep<0)options.push(['Make amends · 4 meat',()=>{r.meat-=4;conduct(5)},r.meat>=4])
-   if(!h.pact && (G.q===6||G.q===7||G.q===9||G.q===10)){
-     options.push(['Pledge safe passage · standing 2',()=>{
-       h.pact=true;conduct(1);toast('The east road opens to trade.')
-     },h.rep>=2&&!raid])
-   }
-   options.push(['Buy 2 iron · '+price+' meat',()=>{
-     r.meat-=price;r.iron+=2;conduct(1);toast('Two bars of iron')
-   },r.meat>=price&&h.rep>=0])
-   if(rank()<2)options.push(['Buy shortsword and mail · 3 iron',()=>{
-     r.iron-=3;G.gear=2;toast('Equipped chain mail and shortsword')
-   },r.iron>=3&&h.rep>=1])
-   if(rank()===2 && G.q>=10)options.push(['Buy blacksteel · 6 iron',()=>{
-     r.iron-=6;G.gear=3
-   },r.iron>=6&&h.rep>=3])
-   if(!h.sacked)options.push(['Raid the caravan',()=>{
-     r.iron+=3;r.meat+=2;h.sacked=true;conduct(-6);hunters()
-   }])
+function callWatch(m){
+ const count=G.notoriety>=50?3:2
+ for(let i=0;i<count;i++)mkMob(['archer','novice','knight'][i],m.x+30+i*24,m.y,{angry:1,avenger:1,watch:600})
+ toast('The watch sends reinforcements!','#ffb193')
+}
+function fleeCivilian(m,dt){
+ if(!m.fleeing){
+   if(![P,...fols].some(f=>!f.down&&dist(m,f)<230)&&!m.angry)return
+   m.fleeing=true;addText(m.x,m.y-55,'Watch!','#ffaf97')
  }
- const greeting=h.rep<0?'The watch has put a price on your head.':peace()?'Your travellers are welcome.':
-   h.helped?'Mara told us who saved the harvest.':
-   o.id==='mill'?'The storm took our roof.':'Help Mara at the farm in Eastford or trade for iron.'
- choose(o.name,greeting+' Standing '+h.rep+' · '+r.meat+' meat · '+r.iron+' iron',options)
-}
-function hunters(){
- const h=G.people
- h.wanted=true
- for(const [i,k] of (h.rep<=-5?['knight','archer','mage']:['archer','novice']).entries()){
-   const p=tp([Math.min(146,Math.floor(P.x/T)+4+i),58])
-   mkMob(k,p.x,p.y,{angry:1,avenger:1})
+ const guard=mobs.find(o=>!o.dead&&(o.guard||o.avenger)&&dist(m,o)<dist(m,ford))
+ if(dist(m,ford)<56||guard&&dist(m,guard)<52){
+   G.people.departed[m.civilId]=true;m.dead=1;callWatch(m);return
  }
- toast('Hunters are on the road.')
+ const wp=wolfWaypoint(m,guard||ford),distance=dist(m,wp)||1
+ const step=Math.min(distance,m.spd*dt)
+ m.moving=true;m.face=wp.x<m.x?-1:1
+ moveEnt(m,(wp.x-m.x)*step/distance,(wp.y-m.y)*step/distance)
 }
-site('merchant',[109,58],'Nell · Trader',humanActor(2),peopleVisit,()=>G.q>=4,'Trade')
-site('mill',[131,58],'Mara · Farmer',humanActor(0),peopleVisit,()=>G.q>=4,'Talk')
-site('warden',[138,58],'Eastford watch',humanActor(3),peopleVisit,()=>G.q>=4,'Talk')
-function peacefulChapter(q){
- if(!peace())return false
- const scenes={
-   6:['Elder Gobb','A merchant trusts you. Raise walls and a forge so that we can keep our promise.'],
-   7:['Nell','The frost came early. Take two rations to Mara in Eastford, past the caravan.'],
-   8:['Mara','You saved our winter. The Reed Kin remember kindness too. Find Ssarak on the western shore.'],
-   10:['Elder Gobb','The clans stand together. Take our pledge to the Eastford watch before Aldric marches.'],
-   11:['Hero Aldric','Keep the crossing safe, and my riders will honour your borders.']
- }
- if(!scenes[q])return false
- talk([scenes[q]],q===11?()=>QUESTS[11].done():null)
- return true
-}
-
+site('caravan',[109,58],'Nell’s caravan',['buildings',9,107],()=>{
+ choose('Raid the caravan','Break the lock for three iron and two meat. The watch will respond.',[
+   ['Raid the caravan',()=>{
+     if(G.people.sacked)return
+     G.people.sacked=true;G.res.iron+=3;G.res.meat+=2;raiseThreat(18);callWatch(crossing)
+   }]
+ ])
+},()=>G.q>=4&&!G.people.sacked,'Raid')
 function talkSsarak(){
  if(G.q>=9)return border('ssarak')
  duelSsarak()
@@ -2906,6 +2882,7 @@ function duelSsarak(){if(G.q<9){talk([['Lizardman','Ssss. Goblin. Go away before
 
 /* ================= RAIDS ================= */
 function startRaid(kind){const list=kind==='hero'?['hero','knight','knight','knight','archer','archer','mage','mage','cleric','novice','novice','novice']:kind==='first'?['novice','novice','novice','archer','archer','cleric','mage','knight']:Array.from({length:5+Math.floor(Math.random()*4)},()=>pick(['novice','novice','archer','mage','cleric','knight']));
+ for(let i=0;i<Math.floor(G.notoriety/25);i++)list.push(i===3?'knight':i%2?'archer':'novice')
  raid={kind,left:list.length};G.totem=totemMax();
  list.forEach((k,i)=>{const x=VC.x+(17+i%3)*T,y=VC.y+rand(-60,60)+(i%2?30:-30);const m=mkMob(k,x,y,{raid:1,angry:1});m.home={x:VC.x,y:VC.y}});
  toast(kind==='hero'?'The Hero is attacking the village!':'Raid! Adventurers are attacking the village!','#ff8a6b')}
@@ -2928,7 +2905,7 @@ const specialist=()=>G.mastery===P.form
 // respect as it did in older saves, even for a solitary hunter.
 function standing(){
  return 1+Number(!!G.deeds.champion&&G.deeds.blows>=12)+Number(G.q>=2)+Number(G.bld.hut>0||!!G.flags.ranger)+
-   Number(fols.some(f=>f.loyalty>=75))+Number(!!peace())+
+   Number(fols.some(f=>f.loyalty>=75))+Number(!!(G.flags.raid1||G.flags.legacyRoad))+
    Math.min(3,G.rescued.length)+Object.values(G.tribes).filter(t=>['allied','held','joined'].includes(t.status)).length
 }
 function rankName(){
@@ -2957,7 +2934,7 @@ $('portrait').onclick=()=>{
    ['Reach 75 trust with a companion',fols.some(f=>f.loyalty>=75)],
    ['Beat a champion and land 12 armed blows',G.deeds.champion&&G.deeds.blows>=12],
    ['Rescue goblins',Math.min(G.rescued.length,3),3],
-   ['Unite territories',tribal,4],['Agree to peace on the eastern road',peace()]
+   ['Unite territories',tribal,4],['Defend the village',G.flags.raid1||G.flags.legacyRoad]
  ]
  const powers=[
    [3,'Delegate nearby duties once the totem opens · 65 trust',G.q>=3],
@@ -3060,7 +3037,7 @@ const alternatives={
   berserker:[null,['Best two rival leaders',()=>Object.values(G.boss).filter(v=>v==='recruited').length>=2]],
   hexer:[['Earn 75 trust with two companions at standing 4',trustedBand],null,
     ['Study both ruins and strike 20 foes with skills',()=>G.found.hollow&&G.found.stone&&G.deeds.casts>=20]],
-  storm:[null,['Study both ruins and strike 20 foes with skills',()=>G.found.hollow&&G.found.stone&&G.deeds.casts>=20],['Protect the east road by pact',peace]]
+  storm:[null,['Study both ruins and strike 20 foes with skills',()=>G.found.hollow&&G.found.stone&&G.deeds.casts>=20],['Survive the first raid',()=>G.flags.raid1||G.flags.legacyRoad]]
 }
 function deedProgress(k,i){
  const casts=n=>Math.min(G.deeds.casts,n)+'/'+n+' foes'
@@ -3281,13 +3258,13 @@ function regionalTurn(w){
  w.north=clamp(w.north+migration-hunt,1,9)
  w.herd=clamp(w.herd-migration+Number(roll()<.48),4,16)
  w.pack=clamp(w.pack+hunt-Number(roll()<.46),2,8)
- w.watch=clamp(w.watch+(G.people.rep<0?1:G.people.helped?1:roll()<.45?-1:0),0,3)
+ w.watch=clamp(w.watch+(G.notoriety>=25?1:roll()<.45?-1:0),0,3)
  w.patrol=roll()<.18+w.watch*.12
  if(w.turn%3===0){
    // The two neighbours compete for the roadside market, unless supplied.
    if(w.crossing==='camp' && w.ward>0)w.ward--
    else{
-     w.truce=peace()&&loyal('ash')||roll()<.28
+     w.truce=loyal('ash')&&roll()<.28
      w.crossing=w.truce?'shared':roll()<.3+.12*w.watch?'ford':'ash'
    }
    w.stock=Math.min(4,w.stock+(w.truce?2:1))
@@ -3325,19 +3302,15 @@ function roadNews(){
 }
 function market(){
  const w=G.world,r=G.res
- const cheap=w.truce||w.crossing==='camp'||(w.crossing==='ash'?loyal('ash'):peace())
+ const cheap=w.truce||w.crossing==='camp'||(w.crossing==='ash'&&loyal('ash'))
  const price=cheap?1:3
- choose('Roan · Road trader',roadNews()+' Iron in stock · '+w.stock,[
+ choose('Roan · Goblin peddler',roadNews()+' Iron in stock · '+w.stock,[
    ['Buy 1 iron · '+price+' wood',()=>{r.wood-=price;w.stock--;r.iron++;toast('One iron bar')},w.stock>0&&r.wood>=price],
+   ['Buy 1 iron · 2 meat',()=>{r.meat-=2;w.stock--;r.iron++},w.stock>0&&r.meat>=2],
    ['Sell 1 meat for 2 wood',()=>{r.meat--;r.wood+=2},r.meat>0]
  ])
 }
-site('roan',[94,57],'Roan',o=>{
- footShadow(o.x,o.y+8,15)
- const frame=4+Math.floor(now*5)%2
- stageSprite('army',frame,o.x,o.y+9,dist(P,o)<65?P.x>o.x:G.world.turn%2===0)
- return spriteTop('army',frame,o.y+9)
-},market,()=>G.q>=4,'Trade')
+site('roan',[94,57],'Roan · Goblin peddler',o=>citizen(o.x,o.y,3,true,P.x<o.x),market,()=>G.q>=4,'Trade')
 const roan=sites.find(o=>o.id==='roan')
 site('post',[96,55],'Wayside market',['details',13,80],()=>{
  const w=G.world
@@ -3670,7 +3643,7 @@ function releaseAttack(m,b,dt){
    m.rush={a:w.a,tg:w.tg,left:.35}
    m.cd=2.3
  }else if(b.range&&!w.tg.totem){
-   const magic=m.k==='mage',speed=magic?200:340
+   const magic=m.k==='mage'||m.k==='cleric',speed=magic?200:340
    eproj.push({k:magic?'fireball':'arrow',x:m.x,y:m.y,vx:Math.cos(w.a)*speed,vy:Math.sin(w.a)*speed,
      dmg:m.atk,r:magic?9:4,life:magic?2.4:1.3,a:w.a})
  }else if(dist(m,w.tg)<enemyReach(m,w.tg)+5 && clearStrike(m,w.tg) &&
@@ -3781,7 +3754,7 @@ function update(dt){
  if(P.spin>0){P.spin-=dt;P.spinT=(P.spinT||0)-dt;if(P.spinT<=0){P.spinT=.2;for(const e of mobs)if(hostile(e)&&dist(e,P)<80+e.r)hit(e,atkOf()*.8,{skill:true,quiet:1,kb:60,x:P.x,y:P.y});slash(now*12,80,TAU,'#ff9a7a')}}
 
  spawnT-=dt;if(spawnT<=0){spawnT=1.2;spawnTick();pairHunters();reveal(P.x,P.y);
-  mobs.forEach(m=>{if(!m.boss&&!m.raid&&!m.stray&&!m.watch&&dist(m,P)>1900)m.dead=1})}
+  mobs.forEach(m=>{if(!m.boss&&!m.raid&&!m.stray&&!m.watch&&!m.fleeing&&dist(m,P)>1900)m.dead=1})}
  // Orders are temporary. Work, trust and individual progression stay with the companion.
  if(order==='attack'&&(!focus||!hostile(focus)||dist(P,focus)>360||G.q>=3&&dazed(focus)))setOrder('follow')
  if(order==='regroup'&&now>=rallyUntil&&!pickEnemy)setOrder('follow')
@@ -3872,7 +3845,9 @@ function update(dt){
     const slot=formation(f,anc,i,guard);f.x=slot.x;f.y=slot.y
   }});
  // mobs
- for(const m of mobs){if(m.dead)continue;if(!m.raid&&!m.boss&&dist(m,P)>1500)continue;const b=MOB[m.k];
+ if(P.x>2900&&G.q>=4)roadEncounters()
+ for(const m of mobs){if(m.dead)continue;if(!m.raid&&!m.boss&&!m.fleeing&&dist(m,P)>1500)continue;const b=MOB[m.k];
+  if(m.k==='civilian'){fleeCivilian(m,dt);continue}
   m.flash-=dt;m.slow-=dt;m.cd-=dt;
   if(m.submit || (m.groveFlag && rank()===0))continue
   if(m.rush){
@@ -3936,8 +3911,8 @@ function update(dt){
      else{m.lockX=ux;m.lockY=uy;m.tele=m.boss==='slam'?.9:.55}
      if(m.boss==='hero'&&m.hp<m.max*.5){for(let i=0;i<16;i++){const a=i*TAU/16;eproj.push({k:'light',x:m.x,y:m.y,vx:Math.cos(a)*200,vy:Math.sin(a)*200,dmg:m.atk*.6,r:7,life:3})}}}}
    if(!tg.totem||d>tg.r+m.r){}else spd=0;
-   if(wp===tg&&b.range&&m.cd<=0&&d<b.range+60&&!b.heal&&!tg.totem)windup(m,tg,b)
-   if(b.heal&&m.cd<=0){m.cd=b.cd;let any=0;for(const o of mobs)if(!o.dead&&MOB[o.k].human&&o.hp<o.max&&dist(o,m)<170){o.hp=Math.min(o.max,o.hp+o.max*.2);any=1}if(any)m.strike=now+.3;if(any)fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:170,life:.5,max:.5,col:'#fff2a8'})}
+   if(wp===tg&&b.range&&m.cd<=0&&d<b.range+60&&!tg.totem)windup(m,tg,b)
+   if(b.heal&&now>=(m.healAt||0)){m.healAt=now+b.cd;let any=0;for(const o of mobs)if(!o.dead&&MOB[o.k].human&&o.hp<o.max&&dist(o,m)<170){o.hp=Math.min(o.max,o.hp+o.max*.2);any=1}if(any)m.strike=now+.3;if(any)fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:170,life:.5,max:.5,col:'#fff2a8'})}
    if(b.web&&m.cd<=0&&d<260&&d>60){m.cd=3;eproj.push({k:'web',x:m.x,y:m.y,vx:ux*240,vy:uy*240,dmg:m.atk*.5,r:7,life:1.4})}
    if(d<enemyReach(m,tg)&&m.cd<=0&&!b.range&&clearStrike(m,tg) && !m.dash && !m.tele && !dazed(m) && m.k!=='slime')windup(m,tg,b)
    if(b.range&&tg.totem&&d<tg.r+m.r+6&&m.cd<=0){m.cd=1.2;m.strike=now+.22;hurtT(tg,m.atk)}
@@ -4017,9 +3992,9 @@ function update(dt){
  if(G.bld.farm){farmT+=dt;if(farmT>=40){farmT=0;G.res.meat++;}}
  if(G.bld.tower){towerT-=dt;if(towerT<=0){const tw={x:VC.x+SLOTS.tower[0][0]*T,y:VC.y+SLOTS.tower[0][1]*T};const e=nearestHostile(tw.x,tw.y,380);if(e){const a=Math.atan2(e.y-tw.y,e.x-tw.x);proj.push({k:'arrow',x:tw.x,y:tw.y-30,vx:Math.cos(a)*460,vy:Math.sin(a)*460,dmg:22,r:5,life:1.2,hit:[],src:'fol'});towerT=1}else towerT=.4}}
  // raids
- if(raidTimer>0&&!peace()){raidTimer-=dt;if(raidTimer<=0){raidTimer=0;if(G.q===8)startRaid('first');else if(G.q===11)startRaid('hero')}}
- if(raid){if(raid.left<=0||!mobs.some(m=>m.raid)){const k=raid.kind;raid=null;G.totem=totemMax();if(k==='first')G.flags.raid1=1;toast('The raid is beaten!','#b6f36a');gainXp(60)}else if(G.totem<=0)raidLost()}
- if(!peace()&&G.q>=9&&G.q!==11&&!raid&&!raidTimer){ambientT+=dt;if(ambientT>420){ambientT=0;startRaid('ambient')}}
+ if(raidTimer>0){raidTimer-=dt;if(raidTimer<=0){raidTimer=0;if(G.q===8)startRaid('first');else if(G.q===11)startRaid('hero')}}
+ if(raid){if(raid.left<=0||!mobs.some(m=>m.raid)){const k=raid.kind;raid=null;G.totem=totemMax();if(k==='first')G.flags.raid1=1;raiseThreat(8);toast('The raid is beaten!','#b6f36a');gainXp(60)}else if(G.totem<=0)raidLost()}
+ if(G.q>=9&&G.q!==11&&!raid&&!raidTimer){ambientT+=dt;if(ambientT>420-2.4*G.notoriety){ambientT=0;startRaid('ambient')}}
  // quests
  qT-=dt;if(qT<=0){qT=.3;watchDeeds();checkEvo();for(const st of STRAYS){if(G.rescued.includes(st.id)||strayG[st.id])continue;const sp=tp(st.t);if(dist(P,sp)<480){strayG[st.id]=1;st.guard.forEach((k,i)=>{const a=i*2.2;const m=mkMob(k,sp.x+Math.cos(a)*60,sp.y+Math.sin(a)*60,{stray:st.id});m.home={x:sp.x,y:sp.y}})}}const q=QUESTS[G.q];if(q&&q.chk&&q.chk())completeQuest();ensureBosses()}
  saveT+=dt;if(saveT>25&&!raid){saveT=0;save()}
@@ -4101,11 +4076,11 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
      cx.fillStyle='#ffe4a0';cx.fillRect(0,-1,m.spd*1.34,2);cx.restore()
    }
    if(m.tele>0){cx.strokeStyle='rgba(255,80,60,.7)';cx.lineWidth=3;cx.beginPath();cx.arc(m.x,m.y,m.boss==='slam'?130:m.r+16,0,TAU);cx.stroke()}
-   if(m.boss&&!m.submit&&(m.angry||m.hp<m.max)){const bw=80;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,6);cx.fillStyle='#ffd34d';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),6);label(MOB[m.k].n,m.x,bar-6,'#ffd34d')}
+   if(m.boss&&!m.submit&&(m.angry||m.hp<m.max)){const bw=80;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,6);cx.fillStyle='#ffd34d';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),6);if(!MOB[m.k].human)label(MOB[m.k].n,m.x,bar-6,'#ffd34d')}
    else if(m.hp<m.max&&!m.submit){const bw=m.r*2;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,4);cx.fillStyle=dazed(m)?'#8fd3ff':'#e05544';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),4)}
    if(dazed(m)&&dist(m,P)<140&&(!woodland||G.q>=3))label(G.q>=3?'Name · 15 MP':'dazed',m.x,bar-6,'#8fd3ff');
    if(m.chief)label('Kes',m.x,bar-6,'#ffe8aa')
-   if(m.ally&&dist(m,P)<120)label(MOB[m.k].human&&!peace()?'traveller':'ally',m.x,bar,'#b6f36a')}
+   if(m.ally&&dist(m,P)<120)label('ally',m.x,bar,'#b6f36a')}
   else if(o.f){
     const f=o.f
     markers.push({f,bar:monster(f)-5})
@@ -4203,7 +4178,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
     cx.restore()
   }else if(tg!==ELDER && tg!==SSNPC){
     cx.save()
-    cx.translate(sx,sy-(tg===TOTEM?92:tg===ford||tg===crossing||G.q===11&&peace()?70:46)*Z)
+    cx.translate(sx,sy-(tg===TOTEM?92:tg===crossing?70:46)*Z)
     cx.scale(Z,Z)
     targetMarker(0,0)
     cx.restore()
@@ -4244,6 +4219,8 @@ function fieldMark(m,bar,friendly){
      cx.fillStyle='#0c181a';cx.fillRect(x-14,bar-2,28,4)
      cx.fillStyle=m.flee?'#ff9868':'#7dd65a';cx.fillRect(x-13,bar-1,26*m.hp/m.max,2)
    }
+ }else if(MOB[m.k].human){
+   label(m.name||MOB[m.k].n,x,bar-5,'#ff8980')
  }else if(locked&&!m.boss&&!dazed(m)&&!m.chief)label(MOB[m.k].n,x,bar-5,'#ff9b85')
  cx.restore()
 }
@@ -4329,10 +4306,17 @@ function updateTrial(){
  if($('tqt').textContent!==title)$('tqt').textContent=title
  if($('tqd').textContent!==progress)$('tqd').textContent=progress
 }
-function updHud(){$('hname').textContent=G.name;$('hform').textContent=(specialist()?'Master ':'')+FORMS[P.form].n;$('hlv').textContent=P.lv;
+function updHud(){
+ const threat=$('threat')
+ threat.hidden=G.q<6&&!G.notoriety
+ if(threat.dataset.value!==String(G.notoriety)){
+   threat.dataset.value=G.notoriety;threat.style.setProperty('--heat',G.notoriety+'%')
+   threat.textContent='Notoriety '+G.notoriety+'/100'
+ }
+ $('hname').textContent=G.name;$('hform').textContent=(specialist()?'Master ':'')+FORMS[P.form].n;$('hlv').textContent=P.lv;
  $('hpf').style.width=Math.max(0,P.hp/P.maxHp*100)+'%';$('hpt').textContent=Math.max(0,Math.ceil(P.hp))+' / '+P.maxHp;
  $('mpf').style.width=(P.mp/P.maxMp*100)+'%';$('mpt').textContent=Math.floor(P.mp)+' / '+P.maxMp+' magicules';$('xpf').style.width=(P.xp/xpNeed(P.lv)*100)+'%';
- const q=QUESTS[G.q];$('qt').textContent=peace()&&G.q===11?'The border treaty':peace()&&G.q===8?'Winter stores':q?q.t:'';$('qd').textContent=q?q.d():'';
+ const q=QUESTS[G.q];$('qt').textContent=q?q.t:'';$('qd').textContent=q?q.d():'';
  const resources=`<span><i>Wood</i> ${G.res.wood}</span><span><i>Stone</i> ${G.res.stone}</span><span><i>Iron</i> ${G.res.iron}</span><span><i>Meat</i> ${G.res.meat}</span>`;
  if($('hres').dataset.last!==resources){
    $('hres').dataset.last=resources

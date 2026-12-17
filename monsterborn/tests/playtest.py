@@ -318,7 +318,7 @@ def offline(browser, revision, cache):
     assert g['res']['iron']==6 and g['cut']==[6542] and g['rescued']==['lake']
     assert g['vil'][0]['name']=='Briar' and g['fols'][0]['name']=='Ash' and g['fols'][0]['xp']==11
     assert not errors,errors
-    assert g['world']['turn']==0 and g['camp']['food']==0 and g['people']['rep']==0
+    assert g['world']['turn']==0 and g['camp']['food']==0 and 0<=g['notoriety']<=100
     assert g['fols'][0]['uid']==1 and g['fols'][0]['loyalty']==55
     # Populate existing form histories without the optional 2–9 fields.
     # Restore each from the same source to catch accidental stat reapplication.
