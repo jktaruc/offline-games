@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="monsterborn-build" content="phase12d-01">
+<meta name="monsterborn-build" content="phase12e-01">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MONSTERBORN · Greenmire Forest</title>
 <meta name="claude:search" content="A playable open-world browser RPG where you are reincarnated as a weak goblin in a large forest. You explore caves, woods, a lake and a swamp, fight monsters and human adventurers, give names to monsters so they become loyal followers, build up a goblin village, and follow a story quest line while evolving toward Goblin King. Top-down 2D pixel-style action game in the spirit of reincarnated-as-a-monster isekai stories, with saves in the browser.">
@@ -2010,12 +2010,16 @@ function ensureBosses(){spawnChief();const want={alpha:LOC.den,queen:LOC.queen,w
 function zoneAt(tx,ty){const t=get(tx,ty);if(t===4)return tx>100?'necave':'nwcave';
  if(ell(tx,ty,82,104,27,15)<1)return'bog';if(ell(tx,ty,42,80,22,16)<1)return'lake';
  if(ty<42&&tx>44&&tx<114)return'north';if(tx>98&&Math.abs(ty-58)<13)return'road';return'meadow'}
-function spawnTick(){const wild=mobs.filter(m=>!m.boss&&!m.raid).length;if(wild>=30)return;
+function spawnTick(){const wild=mobs.filter(m=>!m.boss&&!m.raid&&!m.watch&&!m.dead&&!m.stray&&m.k!=='civilian').length
+ if(wild>=34)return;
  for(let tries=0;tries<12;tries++){const a=rand(0,TAU),d=rand(15,26)*T,x=P.x+Math.cos(a)*d,y=P.y+Math.sin(a)*d,tx=Math.floor(x/T),ty=Math.floor(y/T);
   if(tx<3||ty<3||tx>=MW-3||ty>=MH-3||BLOCK[get(tx,ty)])continue;if(Math.hypot(x-VC.x,y-VC.y)<16*T)continue;
   if(inGrove({x,y}))continue;const z=zoneAt(tx,ty);let party=[];
   if(z==='meadow' && G.q>=3 && tx>78 && Math.random()<.22)party=['outcast'];
-  else if(z==='meadow')party=[Math.random()<G.world.herd/20?'boar':'slime'];
+  else if(z==='meadow'){
+    party=[Math.random()<G.world.herd/20?'boar':'slime']
+    if(wild<33&&Math.random()<.42)party.push(pick(['boar','slime']))
+  }
   else if(z==='lake')party=[Math.random()<.5?'slime':'lizard'];
   else if(z==='north'){
     party=Array((ty<26?2:1)+Number(Math.random()<G.world.pack/10)).fill('wolf')
@@ -2057,9 +2061,9 @@ function spaceActors(){
  const party=fols.filter(f=>!f.down)
  for(let i=0;i<near.length;i++){
    const m=near[i]
-   for(let j=0;j<i;j++)yieldSpace(m,near[j],m.r+near[j].r+5,true)
-   for(const f of party)yieldSpace(m,f,contactGap(m,f)+3,true)
-   yieldSpace(m,P,contactGap(m,P))
+   for(let j=0;j<i;j++)yieldSpace(m,near[j],m.r+near[j].r+(m.ally&&near[j].ally?17:5),true)
+   for(const f of party)yieldSpace(m,f,contactGap(m,f)+(m.ally?15:3),true)
+   yieldSpace(m,P,contactGap(m,P)+(m.ally?38:0))
  }
  for(let i=0;i<party.length;i++){
    const f=party[i]
@@ -2067,7 +2071,7 @@ function spaceActors(){
    for(const v of villagers)yieldSpace(f,v,f.r+18)
    for(const a of [ELDER,TOTEM,SSNPC])yieldSpace(f,a,f.r+a.r+9)
    for(const a of entrances)yieldSpace(f,a,36)
-   yieldSpace(f,P,contactGap(f,P)+3)
+   yieldSpace(f,P,contactGap(f,P)+(f.foe?3:17))
  }
 }
 function reserved(x,y){
@@ -2305,7 +2309,7 @@ function companionStep(f,goal,dt,stop){
  if(Math.abs(p.x-f.x)>1)f.face=p.x<f.x?-1:1
 }
 function formation(f,anc,i,guard){
-  const rr=guard?90:order==='defend'?42+i*3:52+i*6
+  const rr=guard?90:order==='defend'?55+i*3:69+i*6
   for(let j=0;j<12;j++){
     const a=i*2.4+j*Math.PI/6
     const x=anc.x+Math.cos(a)*rr,y=anc.y+Math.sin(a)*rr
@@ -2313,7 +2317,7 @@ function formation(f,anc,i,guard){
       !entrances.some(o=>Math.hypot(o.x-x,o.y-y)<40) &&
       !fols.some(o=>o!==f && !o.down && Math.hypot(o.x-x,o.y-y)<T))return {x,y}
   }
-  return {x:anc.x,y:anc.y}
+  return {x:f.x,y:f.y}
 }
 function vilAnchor(v){return v.job==='wood'?{x:VC.x-7*T,y:VC.y+2*T}:v.job==='stone'?{x:VC.x+6*T,y:VC.y+5*T}:v.job==='guard'?{x:VC.x+5*T,y:VC.y}:VC}
 function rescue(s){if(mobs.some(m=>m.stray===s.id&&!m.dead)){toast('Deal with the '+(s.id==='cage'?'adventurers':'monsters')+' guarding it first!','#ffb3a6');return}
@@ -2480,7 +2484,7 @@ function recruitTarget(){
 }
 function doUse(){
  if(S==='talk'){advance();return}
- const target=shownTarget||contextTarget()
+ const target=P.tgt?.npc||shownTarget||contextTarget()
  if(target){approach(target);return}
  if(P.tgt?.resource){toast('Stand beside it and use Attack.');return}
  toast('Tap a person or landmark to approach.')
@@ -3414,7 +3418,7 @@ function renderVillage(){S='menu';const r=G.res;
 
 /* ================= INPUT ================= */
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&!(e.target.type==='range'&&e.key==='Escape'))return;const k=e.key.toLowerCase();
- if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)&&(S==='play'||S==='talk'))e.preventDefault();
+ if(['arrowup','arrowdown','arrowleft','arrowright',' ','e'].includes(k)&&(S==='play'||S==='talk'))e.preventDefault();
  keys[k]=true;
  if(S==='talk'&&(k==='e'||k===' '||k==='enter'||k==='j')){advance();return}
  if(S!=='play'){if(k==='escape'&&(S==='menu'||S==='pause')&&!ov.querySelector('#nf')&&!ov.querySelector('[data-f]')){hide();S='play';bigmap=false}else if(k==='m'&&bigmap){toggleMap()}return}
@@ -3464,6 +3468,9 @@ function findPath(ax,ay,bx,by,player=false,explored=false,follower=false){
  const sx=Math.floor(ax/T),sy=Math.floor(ay/T),tx=Math.floor(bx/T),ty=Math.floor(by/T)
  const solid=(x,y)=>solidTile(x,y)||(explored&&!seen[tid(x,y)])||
    ((player||follower)&&occupied(x,y))||(x>=6&&x<=27&&y<=20&&blocked(x*T+16,y*T+16,player?pr():15))
+ // Take a clear tap directly, without routing back through the tile centre.
+ if(player&&!solid(tx,ty)&&Math.hypot(ax-bx,ay-by)<520&&
+    segmentClear({x:ax,y:ay,r:pr()},{x:bx,y:by},true,explored))return [{x:bx,y:by}]
  let closest=Infinity,stopRadius=0
  // A blocked goal can be approached from any reachable side.
  if(solid(tx,ty)){
@@ -3577,6 +3584,18 @@ function tapAt(wx,wy){
    return
  }
  shownTarget=null;hudT=0
+ // Resolve the visible actor first, even when standing on a sign or NPC.
+ const enemy=tappedEnemy(wx,wy)
+ if(enemy){
+   P.tgt={x:enemy.x,y:enemy.y,m:enemy,t:0}
+   fx.push({k:'ring',x:wx,y:wy,r0:4,r1:18,life:.35,max:.35,col:'#ff6b5b'})
+   return
+ }
+ // Include the horned crown as well as the base. Keep this exact target
+ // during approach, even when crossing Elder Gobb's interaction radius.
+ if(G.q>=3&&Math.abs(wx-TOTEM.x)<26&&wy>=TOTEM.y-84&&wy<=TOTEM.y+13){
+   approach(TOTEM);return
+ }
  const trail=trailDestination(wx,wy)
  if(trail){
    P.tgt={...trail,t:0,path:findPath(P.x,P.y,trail.x,trail.y,true)}
@@ -3584,23 +3603,31 @@ function tapAt(wx,wy){
  }
  if(woodland&&!inGrove({x:wx,y:wy}))return
  const tx=Math.floor(wx/T),ty=Math.floor(wy/T)
- const resource=[1,7].includes(get(tx,ty))?tp([tx,ty]):null
+
  let npc=cacheNear({x:wx,y:wy},26)||nearbySite({x:wx,y:wy+12},24)
  if(woodland){
    if(Math.hypot(scout.x-wx,scout.y-12-wy)<22)npc=scout
    if(rank()===0 && Math.abs(fallenRogue.x-wx)<=38 && Math.abs(fallenRogue.y-10-wy)<=26)npc=fallenRogue
  }
- for(const n of [ELDER,SSNPC,...(G.q>=3?[TOTEM]:[])]){
+ for(const n of [ELDER,SSNPC]){
    if(Math.abs(n.x-wx)<23 && wy>=n.y-44 && wy<=n.y+12)npc=n
  }
  if(!npc)npc=captives.find(o=>available(o)&&Math.hypot(o.x-wx,o.y-wy-12)<24)
  if(npc){approach(npc);return}
- // Only a direct hit on a foe selects combat. Ground near a foe is still ground.
- const m=tappedEnemy(wx,wy)
+ // A canopy can be two tiles above its trunk. Leave roads and the ground
+ // at a character's feet available for ordinary movement.
+ let resource=[1,7].includes(get(tx,ty))?tp([tx,ty]):null
+ if(!resource&&get(tx,ty)===0&&Math.hypot(wx-P.x,wy-P.y)>25){
+   for(let y=ty+1;y<=ty+2;y++){
+     if(get(tx,y)!==1)continue
+     const base=tp([tx,y])
+     if(base.y-wy<52&&get(tx-1,y)!==1&&get(tx+1,y)!==1)resource=base
+     break
+   }
+ }
  const goal=resource||{x:wx,y:wy}
- P.tgt={x:goal.x,y:goal.y,m,resource:m?null:resource,t:0}
- if(!m)P.tgt.path=findPath(P.x,P.y,goal.x,goal.y,true)
- fx.push({k:'ring',x:wx,y:wy,r0:4,r1:18,life:.35,max:.35,col:m?'#ff6b5b':'#f6e7c8'})
+ P.tgt={...goal,resource,t:0,path:findPath(P.x,P.y,goal.x,goal.y,true)}
+ fx.push({k:'ring',x:goal.x,y:goal.y,r0:4,r1:18,life:.35,max:.35,col:'#f6e7c8'})
 }
 cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
 document.querySelectorAll('#pads [data-a]').forEach(b=>{const a=b.dataset.a;
@@ -3799,7 +3826,10 @@ function update(dt){
      const step=Math.min(d,budget)
      moveEnt(P,mxv*step,myv*step)
      budget-=step
-     if(dist(P,wp)<.01)t.path.shift()
+     // Detect sliding into a corner as well as a complete stop.
+     const remaining=dist(P,wp)
+     t.slow=remaining>d-step*.25?(t.slow||0)+dt:0
+     if(remaining<.01)t.path.shift()
      else break
    }
    if(t.questTrip)reveal(P.x,P.y)
@@ -3810,7 +3840,10 @@ function update(dt){
  }else moveEnt(P,mxv*sp*dt,myv*sp*dt)
  if(ml>.05)P.face=Math.atan2(myv,mxv)
  if(t?.resource&&!P.tgt&&dist(P,t.resource)>pr()+34)toast('No clear approach. Try another side.')
- if(t?.resource && !P.tgt)P.face=Math.atan2(t.resource.y-P.y,t.resource.x-P.x)
+ if(t?.resource&&!P.tgt&&dist(P,t.resource)<=pr()+34){
+   P.face=Math.atan2(t.resource.y-P.y,t.resource.x-P.x)
+   toast(tileAt(t.resource.x,t.resource.y)===1?'Hold Attack to chop wood.':'Hold Attack to mine stone.')
+ }
  const moved=Math.hypot(P.x-bx,P.y-by)
  walking=moved>.001
  striding=ml>.73
@@ -3819,7 +3852,8 @@ function update(dt){
  if(beat!==Math.floor(strideTime*3.5))cue('foot')
  if(P.tgt&&ml>.05){
    t.t=moved<.01?t.t+dt:0
-   if(t.t>.25){
+   if(t.t>.25||t.slow>.25){
+     t.slow=0
      if(t.m&&!t.retried){t.rp=0;t.t=0;t.retried=true}
      else if(t.path && !t.retried){
        t.retried=true;t.t=0;t.path=findPath(P.x,P.y,t.x,t.y,true,t.mapTrip&&!t.questTrip)
@@ -4209,15 +4243,22 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  const captions=fieldLabels
  fieldLabels=null
  // The foreground, including a fading canopy, must never paint over a name.
- const placed=texts.filter(t=>t.life>.2).map(t=>({x:t.x,y:t.y,w:10}))
+ const size=clamp(15/Z,8,13)
+ cx.save()
+ cx.font='700 '+size+'px system-ui,sans-serif'
+ const half=text=>cx.measureText(text).width/2+4
+ const placed=texts.filter(t=>t.life>.2).map(t=>({x:t.x,y:t.y,w:half(t.s)}))
  for(let [s,x,y,c] of captions){
    if(x<camX-16||x>camX+vw+16||y<camY-16||y>camY+vh+16)continue
-   const size=clamp(15/Z,8,13),w=Math.min(90,size*s.length*.34+4)
+   const w=half(s),base=y
    x=clamp(x,camX+w,camX+vw-w)
-   for(let i=0;i<6&&placed.some(t=>Math.abs(x-t.x)<w+t.w&&Math.abs(y-t.y)<size+2);i++)y-=size+3
+   const overlaps=()=>placed.some(t=>Math.abs(x-t.x)<w+t.w&&Math.abs(y-t.y)<size+4)
+   while(overlaps()&&base-y<3*(size+4))y-=size+4
+   if(overlaps()||y<camY+size)continue
    placed.push({x,y,w})
    label(s,x,y,c)
  }
+ cx.restore()
  // Draw small foot brackets above foliage so they stay visible through dense pines.
  if(S==='play' && !chamberView&&!ceremony){
    cx.save()

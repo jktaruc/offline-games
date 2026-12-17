@@ -49,12 +49,12 @@ def run(browser):
     wait("hname.textContent==='Juniper'")
     page.tap("#bMenu")
     ctx.set_offline(False)
-    game.OLD = '4893313'
+    game.OLD = 'd031772'
     ev("""async()=>{const r=await navigator.serviceWorker.ready
        const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener("controllerchange",()=>resolve(),{once:true}))
        await r.update();await changed}""")
     wait("navigator.serviceWorker.controller.state==='activated'")
-    wait("async()=> (await caches.keys()).length===1 && (await caches.keys())[0].endsWith('phase12a-01')")
+    wait("async()=> (await caches.keys()).length===1 && (await caches.keys())[0].endsWith('phase12d-01')")
     assert ev(stored) == initial
     page.reload()
     page.tap('#cont')

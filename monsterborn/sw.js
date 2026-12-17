@@ -1,5 +1,5 @@
 const PREFIX = 'offline-games-monsterborn-'
-const VERSION = PREFIX + 'phase12d-01'
+const VERSION = PREFIX + 'phase12e-01'
 const HOME = self.registration.scope
 const STATIC = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'].map(name => HOME + name)
 

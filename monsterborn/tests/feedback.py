@@ -306,6 +306,69 @@ def layout(fresh,js,tick,click,shot,page,**kw):
     page.wait_for_timeout(3300)
     shot('ready')
 
+
+@case(8)
+def controls(fresh,js,tick,click,tap,shot,page,**kw):
+    fresh("""G.q=5;G.bld.hut=1;P.x=VC.x;P.y=VC.y+126
+     mkMob('boar',P.x+32,P.y,{hp:1,spd:0})""")
+    tick(.25)
+    page.keyboard.press('e')
+    assert page.is_visible('#nmi')
+    before=page.input_value('#nmi')
+    assert len(before)>1,before
+    page.keyboard.press('e')
+    assert page.input_value('#nmi')=='e'
+    click('#nc')
+    fresh("""G.q=5;P.x=ELDER.x+24;P.y=ELDER.y
+      mkMob('knight',ELDER.x-8,ELDER.y)
+      mkMob('novice',ELDER.x+8,ELDER.y)""")
+    js("mobs[0].x=ELDER.x-8;mobs[1].x=ELDER.x+8")
+    tap(2200,1906)
+    assert js("S==='play'&&P.tgt?.m?.k==='novice'")
+    fresh("G.q=5;P.x=ELDER.x+14;P.y=ELDER.y")
+    tap(2256,1800)
+    if js("S==='play'"):
+        click('[data-a=use]')
+        tick(.6)
+    assert page.is_visible('#vx')
+    click('#vx')
+    fresh("""G.q=6;P.x=VC.x;P.y=VC.y+120;tribeState('alpha').status='allied'
+       G.bld.hut=3
+       for(let i=0;i<4;i++){addFol('wolf','Fern'+i);mkMob('wolf',P.x+i,P.y+2*i)}""")
+    tick(1)
+    print(js("mobs.filter(m=>m.ally).map(m=>[m.k,dist(P,m),m.x,m.y])"))
+    assert js("mobs.filter(m=>m.ally).length>=4&&mobs.filter(m=>m.ally).every(m=>dist(P,m)>54)")
+    shot('formation')
+    perf=js("[P.x,P.y,travelSpeed()]")
+    tap(perf[0]+140,perf[1])
+    tick(.45)
+    moved=js("P.x")-perf[0]
+    print('Crowd',moved,'of',perf[2]*.45)
+    assert moved>=perf[2]*.45*.95
+    fresh("""G.q=3;Object.assign(P,tp([72,46]))
+       for(let i=72;i<78;i++)for(let j=43;j<48;j++)setTile(i,j,0)
+       setTile(76,46,1)""")
+    tap(2448,1446)
+    assert js("P.tgt?.resource?.x===2448")
+    tick(1)
+    page.keyboard.down('j')
+    tick(1.3)
+    page.keyboard.up('j')
+    assert js('get(76,46)===0&&G.res.wood===2')
+    fresh("G.q=3;Object.assign(P,tp([71,66]))")
+    report=js("""(()=>{
+      let pairs=0
+      for(let i=0;i<60;i++){
+        const n=mobs.length;spawnTick()
+        const band=mobs.slice(n)
+        if(band.length>=2&&band.every(m=>['slime','boar'].includes(m.k)))pairs++
+        mobs.splice(n)
+      }
+      return pairs
+    })()""")
+    assert report>3,report
+    print('Meadow pairs',report)
+
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',0),game.Server)
     threading.Thread(target=server.serve_forever,daemon=True).start()
