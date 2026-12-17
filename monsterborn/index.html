@@ -220,7 +220,10 @@ body{background:#080f12;font-family:system-ui,sans-serif}
 .stage .tod{margin-top:53px;order:-1}
 #mapBtn{display:block}
 #mini,.birth #bEvo,.birth .res,.birth .tod{display:none}
-.stats.compact{padding-left:12px}
+.stats.compact{padding-left:10px}
+.stats.compact .nm{flex-wrap:wrap;gap:1px 6px}
+.stats.compact #hform{order:2;flex-basis:100%}
+.stats.compact #hname{max-width:65%}
 .stage .quest{position:absolute;left:0;bottom:22px;width:min(395px,45vw);padding:10px 12px}
 .stage .quest[hidden]{display:none}
 .stage:has(#dlg:not([hidden])) :is(.quest,.pads){visibility:hidden}
@@ -508,7 +511,7 @@ const totemMax=()=>600+(G.bld.palisade?400:0);
 const bareHanded=()=>P.form==='goblin' && rank()===0
 const atkOf=()=>bareHanded()?Math.max(1,Math.round(P.atk/3)):P.atk+equipment().attack+(G.bld.forge?6:0)
 const meleeReach=()=>pr()+(bareHanded()?15:42)
-const folCap=()=>2+G.bld.hut*2;
+const folCap=()=>2+G.bld.hut*2+Number(hasGift('oath'));
 const folCount=()=>G.fols.filter(f=>!f.boss).length;
 const pr=()=>FORMS[P.form].size;
 
@@ -936,7 +939,7 @@ const outfits=[
 ]
 const rank=()=>G.gear??(G.flags.stolen?1:0)
 const equipment=()=>outfits[rank()]
-const defence=()=>P.def+equipment().defence
+const defence=()=>P.def+equipment().defence+(hasGift('blade')?3:0)
 const gearLabel=()=>rank()?equipment().weapon+' · '+equipment().armour:'Unarmed'
 const caches=[
   {...tp([115,57]),rank:2,quest:6,guard:'knight',where:'East road'},
@@ -1000,7 +1003,12 @@ function formSprite(actor,key,angle,moving,strike,hurt){
   cx.save()
   if(hurt)cx.filter='brightness(1.8)'
   else if(actor===P)cx.filter='brightness(1.12) saturate(1.08)'
-  stageSprite(sheet,4*row+frame,x,y,left)
+  stageSprite(sheet,4*row+frame,x,y,left,actor===P&&specialist()?108:96)
+  if(actor===P&&specialist()){
+    const drift=Math.floor(now*14)%32
+    sparkle(Math.round(x+17),Math.round(y-drift-12),'#a8ffe1')
+    sparkle(Math.round(x-18),Math.round(y-44+drift),'#fff2a7')
+  }
   if(actor===P && now-transformed<1){
     glowCyan(x,y-28,65)
     for(let i=0;i<12;i++){
@@ -1409,7 +1417,7 @@ function nearestHostile(x,y,max,ex){let b=null,bd=max*max;for(const m of mobs){i
 /* ================= MOBS ================= */
 function mkMob(k,x,y,o={}){const b=MOB[k];const m={id:++uid,k,x,y,home:{x,y},r:b.r,hp:b.hp,max:b.hp,atk:b.atk,spd:b.spd*rand(.92,1.08),cd:rand(.5,1.5),flash:0,slow:0,vx:0,vy:0,face:1,wt:0,wx:x,wy:y,scd:3,...o};if(b.boss){m.boss=b.boss}mobs.push(m);return m}
 function mkFol(f){const b=MOB[f.k];return{...f,x:P?P.x+rand(-30,30):0,y:P?P.y+rand(-30,30):0,r:b.r*(f.evo?1.15:1)*(f.boss?.8:1),hp:f.max,cd:0,down:0,flash:0,face:1}}
-function resetWorld(){G.found??={};swing=null;mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
+function resetWorld(){G.found??={};G.deeds??={blows:0,casts:0};swing=null;mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
  for(const f of fols){f.hp=f.max;f.down=0;const a=f.mode==='guard'?TOTEM:P;f.x=a.x+rand(-40,40);f.y=a.y+rand(-40,40)}
  markBuildings();terrainCache.clear();cover.clear();thp.fill(0);strayG={};rebuildVil();populateGrove();
  lastCast=lastUse=-1;walking=false;keys={};act={};joy=null;shake=0;hudT=0;
@@ -1497,13 +1505,22 @@ function formation(f,anc,i,guard){
 function vilAnchor(v){return v.job==='wood'?{x:VC.x-7*T,y:VC.y+2*T}:v.job==='stone'?{x:VC.x+6*T,y:VC.y+5*T}:v.job==='guard'?{x:VC.x+5*T,y:VC.y}:VC}
 function rescue(s){if(mobs.some(m=>m.stray===s.id&&!m.dead)){toast('Deal with the '+(s.id==='cage'?'adventurers':'monsters')+' guarding it first!','#ffb3a6');return}
  talk(s.l,()=>{G.rescued.push(s.id);G.vil.push(newVil());rebuildVil();burst(tp(s.t).x,tp(s.t).y,'#b6f36a',20);toast('A goblin is heading to '+(G.vname||'the goblin camp')+'!','#b6f36a');gainXp(40);save()})}
-function hit(m,d,o={}){if(!hostile(m))return;const c=o.crit||Math.random()<P.crit&&o.src!=='fol';if(c)d*=2;d=Math.max(1,Math.round(d*rand(.9,1.1)-(MOB[m.k].armor||0)));
+function hit(m,d,o={}){if(!hostile(m))return
+ if(o.melee&&rank()){
+   G.deeds.blows++
+   if(hasGift('blade'))d+=4
+ }
+ if(o.skill && !m.countedCast){m.countedCast=true;G.deeds.casts++}
+ const c=o.crit||Math.random()<P.crit+(hasGift('veil')?.12:0)&&o.src!=='fol';if(c)d*=2;d=Math.max(1,Math.round(d*rand(.9,1.1)-(MOB[m.k].armor||0)));
  if(o.melee && !m.boss && !MOB[m.k].armor)m.recoil=.085
  m.hp-=d;m.flash=.1;m.angry=1;burst(m.x,m.y-12,'#ffda88',5,80);if(o.kb&&!m.boss){const a=Math.atan2(m.y-o.y,m.x-o.x);const push=MOB[m.k].armor?o.kb*.2:o.kb;m.vx+=Math.cos(a)*push;m.vy+=Math.sin(a)*push}
  if(P.ls&&o.src!=='fol')P.hp=Math.min(P.maxHp,P.hp+d*P.ls);
  if(!o.quiet||c)addText(m.x+rand(-6,6),m.y-actorHeight(m)-6,d,c?'#ffd34d':o.src==='fol'?'#c8f5a0':'#fff',c);
  if(m.hp<=0&&!m.boss&&!MOB[m.k].human&&!m.ally&&G.q>=3&&folCount()<folCap()&&m.hp+d>m.max*.3&&o.src!=='fol'){m.hp=Math.max(1,Math.round(m.max*.15));addText(m.x,m.y-m.r-16,'subdued!','#8fd3ff',1)}
- if(m.hp<=0)killMob(m)}
+ if(m.hp<=0){
+   if(P.hp>0&&P.hp<P.maxHp*.5&&o.src!=='fol'&&MOB[m.k].agg)G.deeds.survived=true
+   killMob(m)
+ }}
 function killMob(m){const b=MOB[m.k];
  if(b.rec&&m.boss){m.hp=1;m.submit=1;m.slow=0;burst(m.x,m.y,'#ffd34d',30);shake=.4;bossSubmit(m);return}
  if(m.groveFlag)G.flags[m.groveFlag]=true;
@@ -1540,7 +1557,7 @@ function strikePlayer({a,gather}){
   if((t===1||t===7)&&tx>1&&ty>1&&tx<MW-2&&ty<MH-2){const i=tid(tx,ty);thp[i]++;const cx0=tx*T+16,cy0=ty*T+16;burst(cx0,cy0,t===1?'#6aa83a':'#9a958c',5,90);shake=Math.max(shake,.05);
    if(thp[i]>=(t===1?3:4)){thp[i]=0;setTile(tx,ty,0);G.cut.push(i);const k=t===1?'wood':'stone';G.res[k]+=2;G.st.gather+=2;addText(cx0,cy0-10,'+2 '+k,'#ffd34d')}}}}
 function doSkill(){if(P.scd>0)return;const f=P.form,A=atkOf();const costs={goblin:5,hob:12,shaman:10,sneak:8,warlord:20,berserker:15,hexer:14,storm:14,assassin:12,trapper:8,king:30};
- const c=costs[f];if(P.mp<c){toast('Not enough magicules','#8fd3ff');P.scd=.3;return}
+ const c=Math.ceil(costs[f]*(hasGift('rune')?.75:1));if(P.mp<c){toast('Not enough magicules','#8fd3ff');P.scd=.3;return}
  const n=nearestHostile(P.x,P.y,f==='assassin'?320:420);const aim=n?Math.atan2(n.y-P.y,n.x-P.x):P.face;let cd=1;
  const aoe=(R,m,kb)=>{for(const e of mobs)if(hostile(e)&&dist(e,P)<R+e.r)hit(e,A*m,{kb,x:P.x,y:P.y})};
  switch(f){
@@ -1555,7 +1572,7 @@ function doSkill(){if(P.scd>0)return;const f=P.form,A=atkOf();const costs={gobli
   case'assassin':{if(!n){P.scd=.3;return}burst(P.x,P.y,'#3a2a55',12);P.x=n.x-Math.cos(aim)*(n.r+pr()+4);P.y=n.y-Math.sin(aim)*(n.r+pr()+4);if(blocked(P.x,P.y,P.r)){P.x=n.x;P.y=n.y}P.inv=.5;hit(n,A*5,{crit:true});fx.push({k:'ring',x:n.x,y:n.y,r0:10,r1:70,life:.3,max:.3,col:'#a77bff'});cd=2;break}
   case'trapper':if(traps.length>=6){P.scd=.3;return}traps.push({x:P.x,y:P.y,arm:.5,boom:85,dmg:A*3});cd=.9;break;
   case'king':waves.push({x:P.x,y:P.y,r:10,max:280,dmg:A*3,hit:[]});P.buff=10;shake=.25;cd=5;break}
- lastCast=now;P.mp-=c;P.scd=cd;G.st.skill++}
+ lastCast=now;P.mp-=c;P.scd=cd*(specialist()?.68:1);G.st.skill++}
 function doEat(){if(G.res.meat<=0){toast('No meat. Hunt boars and wolves.');return}if(P.hp>=P.maxHp){toast('You are not hurt');return}G.res.meat--;burst(P.x,P.y-15,'#b1fa8b',9,65);G.st.eat=(G.st.eat||0)+1;P.hp=Math.min(P.maxHp,P.hp+40);addText(P.x,P.y-30,'+40','#7dff8a')}
 function doUse(){
  if(S==='talk'){advance();return}
@@ -1631,9 +1648,10 @@ function completeQuest(){const q=QUESTS[G.q];G.q++;G.qc=0;if(q.xp)gainXp(q.xp);t
 function talkElder(){
  if(G.q===1){talk([['Elder Gobb','A newborn? Alone in the old cave? You are lucky the wolves did not find you first.'],['Elder Gobb','Our camp is dying. The wolves of the north woods take our young every moon.'],['me','(Two lives in, and I still get handed the hard job.)'],['Elder Gobb','You have strange, bright eyes, little one. Thin out those wolves, then come back to me.']],()=>completeQuest());return}
  if(G.q===2&&G.qc>=5){talk([['Elder Gobb','Five wolves! No goblin of this camp has done that in my lifetime.'],['Elder Gobb','We have no chief. No name. No walls. Will you lead us?'],['me','…Fine. But we do it properly. Starting with a name for this place.']],()=>openName('Name your village','Every nation starts with a name.','Greenhollow',v=>{G.vname=v;completeQuest();talk([['Elder Gobb','{v}… I like it. Chief {name}!'],['Elder Gobb','First, roofs. Hit trees to chop wood, then come to the totem in the middle of camp and build a hut.']])},true));return}
+if(G.seekMaster&&canMaster()){masterRite();return}
 const rk=G.q>=2&&riteReady();if(rk){rite(rk);return}
  const lines={2:'The north woods are up the trail. Wolves hunt in packs, so watch your back.',3:'Wood comes from trees. Hit them a few times. Then use the totem to build.',4:'Weaken a slime or boar, then use your gift on it before it gets away.',5:'The Alpha den is at the very top of the north woods.',6:'The east road leads to the human lands.',7:'Palisade and forge, chief. Iron comes from adventurers.',9:'Ssarak camps on the west shore of the lake.',10:'The bog is south. Bring your strongest.'}[G.q]||(G.q>=12?'Our people have never been so happy, chief.':'Do not worry about an old goblin, chief.');
- talk([['Elder Gobb',lines]])}
+ talk([['Elder Gobb',(specialist()?'Master, ':G.gift?gifts[G.gift].name+', ':'')+lines]])}
 function talkSsarak(){if(G.q<9){talk([['Lizardman','Ssss. Goblin. Go away before we eat you.']]);return}
  talk([['Chief Ssarak','The little goblin chief. You want our spears at your side?'],['Chief Ssarak','Then show me your strength. Duel me!']],()=>{G.flags.duel=1;mkMob('ssarak',SSNPC.x,SSNPC.y).angry=1})}
 
@@ -1647,6 +1665,57 @@ function raidLost(){toast('The totem fell! Raiders looted the village.','#ff6b5b
 
 /* ================= LEVELS / EVOLUTION ================= */
 function gainXp(v){P.xp+=v;while(P.xp>=xpNeed(P.lv)){P.xp-=xpNeed(P.lv);P.lv++;P.maxHp+=10;P.atk+=2;P.maxMp+=4;P.hp=P.maxHp;P.mp=P.maxMp;addText(P.x,P.y-40,'Level '+P.lv+'!','#b6f36a',1);burst(P.x,P.y,'#b6f36a',16)}}
+// Original rites remain sufficient. Deeds unlock optional inherited traits,
+// and a tier-three specialist can spend the final rite on their own lineage.
+const gifts={
+ blade:{name:'Ironhide',desc:'Land 12 armed blows and survive a fight below half health.',perk:'Bone plate · +3 defence, +4 melee damage',ready:()=>G.deeds.blows>=12&&G.deeds.survived},
+ rune:{name:'Echo blood',desc:'Find the Echo stone and hit 6 foes with skills.',perk:'Stone focus · skills cost 25% less',ready:()=>G.found.stone&&G.deeds.casts>=6},
+ veil:{name:'Hushfoot',desc:'Find the hidden gallery and slip past a northern pack.',perk:'Moss cloak · 35% less detection, +12% critical chance',ready:()=>G.found.hollow&&G.deeds.unseen},
+ oath:{name:'Kinbound',desc:'Rescue a goblin and lead two companions.',perk:'Hearth charm · +1 companion slot, +15% ally damage',ready:()=>G.rescued.length&&fols.length>=2}
+}
+const hasGift=k=>G.gift===k
+const specialist=()=>G.mastery===P.form
+const authority=()=>FORMS[P.form].tier+Math.min(3,G.rescued.length)+Number(hasGift('oath'))+Number(specialist())+Object.values(G.boss).filter(v=>v==='recruited').length
+const calling=k=>({warlord:'oath',berserker:'blade',hexer:'rune',storm:'rune',assassin:'veil',trapper:'veil'})[k]
+function canMaster(){
+ const k=calling(P.form)
+ return k && P.lv>=18 && gifts[k].ready() && !G.mastery
+}
+function traits(){
+ let html=''
+ for(const [key,g] of Object.entries(gifts)){
+   const active=hasGift(key),earned=g.ready()
+   if(!earned && key!==calling(P.form) && key!==({hob:'blade',shaman:'rune',sneak:'veil',warlord:'oath'})[treeSel])continue
+   html+='<p><b>'+g.name+'</b> · '+(earned?g.perk:g.desc)+'</p>'
+   if(earned && FORMS[P.form].tier>1)html+=active?'<small>Equipped</small>':'<button class="big alt" data-gift="'+key+'">Equip</button>'
+   else if(earned)html+='<small>Available after the first rite</small>'
+ }
+ if(specialist())html+='<p>Master of this lineage · enhanced skill and +60 health.</p>'
+ else if(calling(P.form)&&!G.mastery){
+   html+='<p>At level 18, earn '+gifts[calling(P.form)].name+' to master this form permanently instead of taking the crown. The rite adds 60 health, 25 magicules, 7 attack, 2 defence and 32% faster skill recovery.</p>'
+   if(canMaster())html+='<button class="big" id="master">'+(G.seekMaster?'Mastery tracked':'Seek mastery with Elder Gobb')+'</button>'
+ }
+ return html
+}
+function masterRite(){
+ const form=P.form
+ talk([['Elder Gobb','You have made your own path. Keep your shape, and carry its power further.']],()=>{
+   if(!canMaster()||P.form!==form)return
+   G.mastery=form;G.gift=calling(form);G.seekMaster=false
+   P.maxHp+=60;P.hp=P.maxHp;P.atk+=7;P.def+=2;P.maxMp+=25
+   transformed=now;burst(P.x,P.y-20,'#98fbe4',30);checkEvo();save()
+ })
+}
+function watchDeeds(){
+ if(!G.deeds.unseen && zoneAt(Math.floor(P.x/T),Math.floor(P.y/T))==='north'){
+   const pack=mobs.filter(m=>m.k==='wolf'&&hostile(m))
+   if(pack.some(m=>dist(P,m)<280)&&pack.every(m=>dist(P,m)>195&&!m.angry)){
+     if(!G.deeds.trail)G.deeds.trail={x:P.x,y:P.y}
+     if(dist(P,G.deeds.trail)>128){G.deeds.unseen=true;delete G.deeds.trail;toast('Passed a pack unseen')}
+   }else delete G.deeds.trail
+ }
+}
+
 const explPct=()=>{let n=0;for(let i=0;i<seen.length;i+=7)n+=seen[i];return Math.floor(n*7/seen.length*100)};
 const allBuilt=()=>Object.keys(BLD).every(k=>G.bld[k]>=BLD[k].max)?1:0;
 const TRIALS={
@@ -1661,13 +1730,13 @@ const TRIALS={
  trapper:{t:'The Cunning Path',s:'Trapmasters build, gather and let the forest do the killing.',steps:[['Gather 120 wood or stone',()=>G.st.gather,120],['Build a watchtower',()=>G.bld.tower,1],['Reach level 14',()=>P.lv,14]]},
  king:{t:'Crown of Greenmire',s:'Only a goblin who rules the whole forest may wear the crown.',steps:[["Win Chief Ssarak's loyalty",()=>G.boss.ssarak==='recruited'?1:0,1],["Win Warboss Grumhak's loyalty",()=>G.boss.warboss==='recruited'?1:0,1],['Build every village building',allBuilt,1],['Have 6 followers',()=>fols.length,6],['Reach level 22',()=>P.lv,22]]}
 };
-const nextForms=()=>{const t=FORMS[P.form].tier+1;return Object.keys(FORMS).filter(k=>FORMS[k].tier===t&&(!FORMS[k].from||FORMS[k].from===P.form))};
+const nextForms=()=>{if(specialist())return [];const t=FORMS[P.form].tier+1;return Object.keys(FORMS).filter(k=>FORMS[k].tier===t&&(!FORMS[k].from||FORMS[k].from===P.form))};
 const trialDone=k=>TRIALS[k].steps.every(([,f,n])=>f()>=n);
 const curStep=k=>{const i=TRIALS[k].steps.findIndex(([,f,n])=>f()<n);return i<0?TRIALS[k].steps.length:i};
 const riteReady=()=>{const o=nextForms().filter(trialDone);return o.includes(G.track)?G.track:o[0]||null};
 let evoReady=false;
 function checkEvo(){const nf=nextForms();if(G.track&&!nf.includes(G.track))G.track=null;if(!G.track&&nf.length)G.track=nf[0];
- const r=!!riteReady();if(r&&!evoReady)toast('Trial complete! Return to Elder Gobb for the rite.','#b6f36a');evoReady=r;$('bEvo').classList.toggle('evob',r)}
+ const r=!!riteReady()||!!(G.seekMaster&&canMaster());if(r&&!evoReady)toast('Trial complete! Return to Elder Gobb for the rite.','#b6f36a');evoReady=r;$('bEvo').classList.toggle('evob',r)}
 function formStatus(k){const f=FORMS[k];if(P.form===k)return'current';if(P.lineage.includes(k))return'taken';if(nextForms().includes(k))return trialDone(k)?'ready':'open';
  return reachable(k)?'locked':'closed'}
 function reachable(k){const f=FORMS[k];if(f.tier<=FORMS[P.form].tier)return false;if(!f.from||P.lineage.includes(f.from))return true;return FORMS[f.from].tier>FORMS[P.form].tier&&reachable(f.from)}
@@ -1687,11 +1756,16 @@ function evolveMenu(sel){S='menu';treeSel=sel||G.track||nextForms()[0]||P.form;
  else{const cs=curStep(k);det=`<div class="dh"><b>${f.n}</b><span>${f.d} Skill: ${f.sk}.</span></div><h3>Trial · ${T.t}</h3><p>${T.s}</p><ol>${T.steps.map(([t,fn,n],i)=>{const v=Math.min(fn(),n),done=v>=n;const showP=st==='open'||st==='ready';
    return`<li class="${done&&showP?'ok':i===cs&&showP?'now':''}">${done&&showP?'✓':i===cs&&showP?'▶':'○'} ${t}${showP?` <em>${v}/${n}</em>`:''}</li>`}).join('')}<li class="${st==='ready'?'now':''}">${st==='ready'?'▶':'○'} Return to Elder Gobb for the rite</li></ol>
    ${st==='open'||st==='ready'?(G.track===k?'<p class="tk">You are tracking this trial.</p>':`<button class="big" id="trk">Track this trial</button>`):st==='locked'?`<p class="tk">Evolve into ${FORMS[f.from]?FORMS[f.from].n:'a tier 3 form'} first.</p>`:st==='current'||st==='taken'?'<p class="tk">You completed this trial.</p>':'<p class="tk">Your evolution went down another branch.</p>'}`}
- show(`<div class="panel wide"><h2>Evolution tree</h2><div class="tree2">${cols.map((c,i)=>`<div class="tc"><span class="tl">Tier ${i+1}</span>${c.map(node).join('')}</div>`).join('')}</div><div class="det">${det}</div><div class="row"><button class="big alt" id="ex">Close</button></div></div>`);
+ show(`<div class="panel wide"><h2>Evolution tree</h2><div class="tree2">${cols.map((c,i)=>`<div class="tc"><span class="tl">Tier ${i+1}</span>${c.map(node).join('')}</div>`).join('')}</div><div class="det">${det}${traits()}</div><div class="row"><button class="big alt" id="ex">Close</button></div></div>`);
  ov.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{evolveMenu(b.dataset.n);const nb=ov.querySelector(`[data-n="${b.dataset.n}"]`);if(nb)nb.focus({preventScroll:true})});
- const tb=$('trk');if(tb)tb.onclick=()=>{G.track=k;save();hudT=0;evolveMenu(k)};
+ ov.querySelectorAll('[data-gift]').forEach(b=>b.onclick=()=>{G.gift=b.dataset.gift;save();evolveMenu(k)})
+ if($('master'))$('master').onclick=()=>{G.seekMaster=!G.seekMaster;save();evolveMenu(k)}
+ const tb=$('trk');if(tb)tb.onclick=()=>{G.track=k;G.seekMaster=false;save();hudT=0;evolveMenu(k)};
  $('ex').onclick=()=>{hide();S='play'}}
-function doEvolve(k){transformed=now;const f=FORMS[k];P.form=k;P.lineage.push(k);f.mod(P);P.hp=P.maxHp;P.mp=P.maxMp;G.track=null;evoReady=false;
+function doEvolve(k){transformed=now;const f=FORMS[k];P.form=k;P.lineage.push(k);
+ const gift=({hob:'blade',shaman:'rune',sneak:'veil'})[k]
+ if(gift&&gifts[gift].ready()&&!G.gift)G.gift=gift
+ f.mod(P);P.hp=P.maxHp;P.mp=P.maxMp;G.track=null;evoReady=false;
  fx.push({k:'ring',x:P.x,y:P.y,r0:10,r1:200,life:.7,max:.7,col:'#b6f36a'});burst(P.x,P.y,'#b6f36a',40);toast('You evolved into a '+f.n+'!','#b6f36a');checkEvo();save()}
 function rite(k){const f=FORMS[k];talk([['Elder Gobb',`You walked the path of "${TRIALS[k].t}". Kneel, chief.`],['Whisper','Evolution conditions met. Beginning transformation…'],['Whisper',`Species: ${f.n}. New skill: ${f.sk}.`]],()=>doEvolve(k))}
 
@@ -1981,7 +2055,7 @@ function update(dt){
  spawnT-=dt;if(spawnT<=0){spawnT=1.2;spawnTick();reveal(P.x,P.y);
   mobs.forEach(m=>{if(!m.boss&&!m.raid&&!m.stray&&!m.watch&&dist(m,P)>1900)m.dead=1})}
  // followers
- const fb=(G.bld.forge?1.2:1)*(P.buff>0?1.3:1)*(P.form==='warlord'||P.lineage.includes('warlord')?1.25:1);
+ const fb=(hasGift('oath')?1.15:1)*(G.bld.forge?1.2:1)*(P.buff>0?1.3:1)*(P.form==='warlord'||P.lineage.includes('warlord')?1.25:1);
  fols.forEach((f,i)=>{if(f.down){f.down-=dt;if(f.down<=0){f.down=0;f.hp=f.max;f.x=VC.x+rand(-40,40);f.y=VC.y+rand(-40,40);if(f.mode==='follow'){f.x=P.x;f.y=P.y}}return}
   f.flash-=dt;f.cd-=dt;const guard=f.mode==='guard',anc=guard?TOTEM:P;
   const e=nearestHostile(anc.x,anc.y,guard?300:230);
@@ -2006,7 +2080,7 @@ function update(dt){
   if(m.recoil>0){m.recoil-=dt;continue}
   let tg=null;
   const alpha=m.k==='alpha'
-  if(!m.ally){const agg=alpha&&m.hunting?600:m.angry?420:(m.watch||b.agg);if(agg){let bd=agg;const cands=[P,...fols.filter(f=>!f.down)];for(const c of cands){const d=dist(c,m);if(d<bd){bd=d;tg=c}}}
+  if(!m.ally){const agg=alpha&&m.hunting?600:m.angry?420:(m.watch||b.agg);if(agg){let bd=agg*(hasGift('veil')&&!m.angry&&!m.boss&&!m.raid?.65:1);const cands=[P,...fols.filter(f=>!f.down)];for(const c of cands){const d=dist(c,m);if(d<bd){bd=d;tg=c}}}
    if(m.raid&&(!tg||dist(tg,m)>260))tg=TOTEM}
   if(alpha){
     if(tg){
@@ -2077,8 +2151,8 @@ function update(dt){
  // projectiles
  for(const q of proj){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(BLOCK[tileAt(q.x,q.y)]&&tileAt(q.x,q.y)!==2)q.life=0;
   for(const e of mobs){if(!hostile(e)||q.hit.includes(e.id))continue;if(dist(e,q)<e.r+q.r){
-   if(q.k==='fire'){for(const o of mobs)if(hostile(o)&&dist(o,q)<q.boom+o.r)hit(o,q.dmg,{kb:120,x:q.x,y:q.y});fx.push({k:'ring',x:q.x,y:q.y,r0:8,r1:q.boom,life:.3,max:.3,col:'#ff8a3d'});burst(q.x,q.y,'#ffb347',8);q.life=0;break}
-   hit(e,q.dmg,{kb:80,x:q.x,y:q.y,src:q.src});q.life=0;break}}
+   if(q.k==='fire'){for(const o of mobs)if(hostile(o)&&dist(o,q)<q.boom+o.r)hit(o,q.dmg,{skill:true,kb:120,x:q.x,y:q.y});fx.push({k:'ring',x:q.x,y:q.y,r0:8,r1:q.boom,life:.3,max:.3,col:'#ff8a3d'});burst(q.x,q.y,'#ffb347',8);q.life=0;break}
+   hit(e,q.dmg,{skill:q.k==='rock',kb:80,x:q.x,y:q.y,src:q.src});q.life=0;break}}
   if(q.life<=0&&q.k==='fire'&&!q.boomed){q.boomed=1}}
  proj=proj.filter(q=>q.life>0);
  for(const q of eproj){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(BLOCK[tileAt(q.x,q.y)]&&tileAt(q.x,q.y)!==2){q.life=0;continue}
@@ -2110,7 +2184,7 @@ function update(dt){
  if(raid){if(raid.left<=0||!mobs.some(m=>m.raid)){const k=raid.kind;raid=null;G.totem=totemMax();if(k==='first')G.flags.raid1=1;toast('The raid is beaten!','#b6f36a');gainXp(60)}else if(G.totem<=0)raidLost()}
  if(G.q>=9&&G.q!==11&&!raid&&!raidTimer){ambientT+=dt;if(ambientT>420){ambientT=0;startRaid('ambient')}}
  // quests
- qT-=dt;if(qT<=0){qT=.3;checkEvo();for(const st of STRAYS){if(G.rescued.includes(st.id)||strayG[st.id])continue;const sp=tp(st.t);if(dist(P,sp)<480){strayG[st.id]=1;st.guard.forEach((k,i)=>{const a=i*2.2;const m=mkMob(k,sp.x+Math.cos(a)*60,sp.y+Math.sin(a)*60);m.stray=st.id;m.home={x:sp.x,y:sp.y}})}}const q=QUESTS[G.q];if(q&&q.chk&&q.chk())completeQuest();ensureBosses()}
+ qT-=dt;if(qT<=0){qT=.3;watchDeeds();checkEvo();for(const st of STRAYS){if(G.rescued.includes(st.id)||strayG[st.id])continue;const sp=tp(st.t);if(dist(P,sp)<480){strayG[st.id]=1;st.guard.forEach((k,i)=>{const a=i*2.2;const m=mkMob(k,sp.x+Math.cos(a)*60,sp.y+Math.sin(a)*60);m.stray=st.id;m.home={x:sp.x,y:sp.y}})}}const q=QUESTS[G.q];if(q&&q.chk&&q.chk())completeQuest();ensureBosses()}
  saveT+=dt;if(saveT>25&&!raid){saveT=0;save()}
  if(P.hp<=0){swing=null;S='falling';collapseTime=0;act={};joy=null}}
 let collapseTime=0
@@ -2289,6 +2363,11 @@ function drawMap(g,w,h,big){g.imageSmoothingEnabled=false;g.fillStyle='#000';g.f
  if(big)for(const m of mobs)if(m.boss&&seen[tid(Math.floor(m.x/T),Math.floor(m.y/T))]){g.fillStyle='#e05544';g.fillRect(m.x*sx-3,m.y*sy-3,6,6)}
  g.fillStyle='#fff';g.strokeStyle='#000';g.beginPath();g.arc(P.x*sx,P.y*sy,big?5:2.5,0,TAU);g.fill();g.stroke()}
 function updateTrial(){
+ if(G.seekMaster&&canMaster()){
+   $('tqb').hidden=false;$('tqt').textContent='Mastery · '+FORMS[P.form].n
+   $('tqd').textContent='Return to Elder Gobb for the rite.'
+   return
+ }
  const tk=G.track&&TRIALS[G.track]&&nextForms().includes(G.track)?G.track:null
  const button=$('tqb')
  if(button.hidden!==!tk)button.hidden=!tk
@@ -2299,7 +2378,7 @@ function updateTrial(){
  if($('tqt').textContent!==title)$('tqt').textContent=title
  if($('tqd').textContent!==progress)$('tqd').textContent=progress
 }
-function updHud(){$('hname').textContent=G.name;$('hform').textContent=FORMS[P.form].n;$('hlv').textContent=P.lv;
+function updHud(){$('hname').textContent=G.name;$('hform').textContent=(specialist()?'Master ':'')+FORMS[P.form].n;$('hlv').textContent=P.lv;
  $('hpf').style.width=Math.max(0,P.hp/P.maxHp*100)+'%';$('hpt').textContent=Math.max(0,Math.ceil(P.hp))+' / '+P.maxHp;
  $('mpf').style.width=(P.mp/P.maxMp*100)+'%';$('mpt').textContent=Math.floor(P.mp)+' / '+P.maxMp+' magicules';$('xpf').style.width=(P.xp/xpNeed(P.lv)*100)+'%';
  const q=QUESTS[G.q];$('qt').textContent=q?q.t:'';$('qd').textContent=q?q.d():'';
@@ -2356,7 +2435,7 @@ Promise.all(artReady).then(()=>{
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
     const ready = navigator.serviceWorker.ready.then(async () => {
-      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase3-01'})
+      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase4-01'})
       if (old) return true
       const worker = registration.installing || registration.waiting
       if (worker) await new Promise((resolve, reject) => {
@@ -2367,7 +2446,7 @@ Promise.all(artReady).then(()=>{
         worker.addEventListener('statechange',check)
         check()
       })
-      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase3-01'}))
+      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase4-01'}))
     })
     let timer
     const expired = new Promise(resolve => { timer=setTimeout(()=>resolve(false),60000) })

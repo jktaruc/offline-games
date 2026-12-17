@@ -9,3 +9,7 @@ Corrected inverted daylight, scaled evolved animals and shadows, tied higher-for
 ## 3 · Add committed strikes and optional field discoveries
 
 Melee impacts now follow the swing. Predators, armoured enemies, ranged parties and orcs commit to a direction before release. Wounded boars retreat, slimes flee and Ash scouts flank. The camp, gallery, stone and bog iron reward exploration once. Both browser sizes passed discovery and reload, wind-up evasion and delayed player damage. A late dodge deliberately missed the window in the first test. Retesting used the visible wind-up. Review group difficulty in person.
+
+## 4 · Reward behaviour and specialist evolution
+
+All existing forms and trial thresholds remain available. Survival with weapons, skill impacts and knowledge, stealth and rescue unlock four alternative traits. Equip one on an evolved character. Each tier-three form can choose permanent mastery at level 18 through its matching deed. Mastery excludes the crown, retains the original skill and strengthens it. Tested an original Elder rite, Berserker mastery, Shaman focus and persistent stats on desktop and touch. Full organic progression and every combination of traits still need balancing.
