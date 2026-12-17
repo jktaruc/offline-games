@@ -175,6 +175,31 @@ def crusade(fresh,js,click,finish,tick,shot,page,**kw):
     finish()
     assert 'Mossgate is a nation' in page.inner_text('#ov')
 
+
+@case(4)
+def raids(fresh,js,click,tick,shot,page,**kw):
+    fresh("""G.q=8;G.bld.palisade=G.bld.forge=G.bld.hut=1;markBuildings()
+       P.x=VC.x-102;P.y=VC.y+80;P.hp=P.maxHp=3000
+       startRaid('first');mkMob('novice',VC.x+501,VC.y+42)""")
+    assert js("raid.left===8&&mobs.filter(m=>m.raid).length===8")
+    assert page.is_visible('#mini')
+    assert js("mx.getImageData(0,0,150,120).data.some((v,i,a)=>i%4===0&&v===255&&a[i+1]===56)")
+    click('#mapBtn')
+    assert 'Raiders · red (8)' in page.inner_text('#ov')
+    assert js("$('bm').getContext('2d').getImageData(0,0,450,360).data.some((v,i,a)=>i%4===0&&v===255&&a[i+1]===56)")
+    shot('raid-map')
+    click('#mx')
+    report=js("""(()=>{
+      for(let i=0;i<410;i++)update(.04)
+      return mobs.filter(m=>m.raid).map(m=>[m.k,m.inside,Math.round(dist(m,VC))])
+    })()""")
+    print(report)
+    assert len(report)==8 and all(a and d<300 for k,a,d in report)
+    shot('raid')
+    js("for(const m of mobs)if(m.raid)m.dead=true")
+    tick(.4)
+    assert js("G.flags.raid1&&!raid&&mobs.some(m=>m.k==='novice'&&!m.raid)")
+
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',0),game.Server)
     threading.Thread(target=server.serve_forever,daemon=True).start()

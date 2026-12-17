@@ -461,6 +461,12 @@ body:has(#quick:not([hidden])) :is(#offlineState,#updateGame,#toast){visibility:
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important}
 }
+.stage #mini.siege{display:block;order:3;width:138px;height:auto;background:#122420;margin-top:2px}
+@media(max-width:760px),(max-height:540px){
+ .stage #mini.siege{position:absolute;right:0;top:92px;width:98px;margin:0}
+}
+@media(max-height:500px) and (min-width:601px){.stage #mini.siege{top:48px}}
+.stage:has(#quick:not([hidden])) #mini.siege{visibility:hidden}
 #threat{font:bold 11px/15px system-ui;color:#ffcec0;background:linear-gradient(to right,#862e2b var(--heat),#321f1c var(--heat));text-align:center;margin-top:3px}
 #updateGame{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:23;
  background:#123731;color:#fff4cb;border:2px solid #dfb264;padding:9px 12px;min-height:44px;font:bold 14px system-ui;width:max-content;max-width:92vw;box-shadow:0 3px #081415}
@@ -3599,7 +3605,7 @@ function toggleMap(){
  show(`<div class="panel atlas">
    <header><h2>Greenmire</h2><button class="big alt" id="mx">Close</button></header>
    <canvas id="bm" class="bigmap" width="450" height="360" aria-label="Explored regions of Greenmire"></canvas>
-   <p class="keys"><strong>${esc($('qt').textContent)}</strong> · ${explPct()}% explored<br>You · white &nbsp; Goal · amber &nbsp; Finds · blue &nbsp; Fog · dark</p>
+   <p class="keys"><strong>${esc($('qt').textContent)}</strong> · ${explPct()}% explored<br>You · white &nbsp; Goal · amber &nbsp; Finds · blue &nbsp; Fog · dark${raid?' &nbsp; Raiders · red ('+raid.left+')':''}</p>
    <p class="sub" id="legend" role="status">${travel?'Choose a landmark or tap explored ground to walk there.':'Meet Elder Gobb and leave the opening paths to walk from the map.'}</p>
    <div id="landmarks">${places.map((o,i)=>`<button data-place="${i}">${esc(o.name)}</button>`).join('')}</div>
    <p class="keys">${caches.filter(c=>!taken(c)&&discovered(c)).map(c=>esc(c.where)+" · "+esc(outfits[c.rank].weapon)+" &amp; "+esc(outfits[c.rank].armour)).join("<br>")}</p>
@@ -3888,7 +3894,11 @@ function update(dt){
   let tg=null;
   const alpha=m.k==='alpha'
   if(!m.ally){const agg=alpha&&m.hunting?600:m.angry?Math.max(420,m.watch||0):(m.watch||b.agg);if(agg){let bd=agg*(!m.angry&&!m.boss&&!m.raid?(hasGift('veil')?.65:heritage('sneak')?.8:1):1);const cands=[P,...fols.filter(f=>!f.down)];for(const c of cands){const d=dist(c,m);if(d<bd){bd=d;tg=c}}}
-   if(m.raid&&(!tg||dist(tg,m)>260||dist(tg,VC)>364||dist(m,VC)>402))tg=TOTEM}
+   if(m.raid){
+     // Commit to the gate until inside. Ranged units cannot kite back into the forest.
+     if(!m.inside&&dist(m,VC)<288)m.inside=true
+     if(!m.inside||!tg||dist(tg,m)>220||dist(tg,VC)>324||dist(m,VC)>335||!clearStrike(m,tg))tg=TOTEM
+   }}
   m.pursuing=!!tg
   if(alpha){
     if(tg){
@@ -3924,7 +3934,7 @@ function update(dt){
      ux=-ux;uy=-uy;spd*=1.1
    }else if(m.k==='outcast' && d>60){
      const a=Math.atan2(uy,ux)+(m.id%2?.55:-.55);ux=Math.cos(a);uy=Math.sin(a)
-   }else if(b.range&&wp===tg&&d<b.range*.6&&!tg.totem){ux=-ux;uy=-uy;spd*=.7}else if(b.range&&wp===tg&&d<b.range&&!tg.totem)spd*=.1;
+   }else if(b.range&&!m.raid&&wp===tg&&d<b.range*.6&&!tg.totem){ux=-ux;uy=-uy;spd*=.7}else if(b.range&&wp===tg&&d<b.range&&!tg.totem)spd*=.1;
    if(m.boss){m.scd-=dt;
     if(m.raid&&(tg.totem||dist(m,VC)>360)){m.dash=m.tele=0;m.scd=Math.max(.4,m.scd)}
     if(m.dash>0){m.dash-=dt;ux=m.dx;uy=m.dy;spd=b.spd*3.2
@@ -3978,7 +3988,7 @@ function update(dt){
  spaceActors()
  mobs=mobs.filter(m=>!m.dead);
  // projectiles
- for(const q of proj){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(solidTile(q.x>>5,q.y>>5)&&tileAt(q.x,q.y)!==2){q.life=0;continue}
+ for(const q of proj){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(!q.tower&&solidTile(q.x>>5,q.y>>5)&&tileAt(q.x,q.y)!==2){q.life=0;continue}
   for(const e of mobs){if(!hostile(e)||q.hit.includes(e.id))continue;if(dist(e,q)<e.r+q.r){
    if(q.k==='fire'){for(const o of mobs)if(hostile(o)&&dist(o,q)<q.boom+o.r)hit(o,q.dmg,{skill:true,kb:120,x:q.x,y:q.y});fx.push({k:'ring',x:q.x,y:q.y,r0:8,r1:q.boom,life:.3,max:.3,col:'#ff8a3d'});burst(q.x,q.y,'#ffb347',8);q.life=0;break}
    hit(e,q.dmg,{skill:q.k==='rock',kb:80,x:q.x,y:q.y,src:q.src});q.life=0;break}}
@@ -4015,11 +4025,11 @@ function update(dt){
  for(const k of['wood','stone'])if(G.acc[k]>=1){const n=Math.floor(G.acc[k]);G.acc[k]-=n;G.res[k]+=n}
  // village buildings
  if(G.bld.farm){farmT+=dt;if(farmT>=40){farmT=0;G.res.meat++;}}
- if(G.bld.tower){towerT-=dt;if(towerT<=0){const tw={x:VC.x+SLOTS.tower[0][0]*T,y:VC.y+SLOTS.tower[0][1]*T};const e=nearestHostile(tw.x,tw.y,380);if(e){const a=Math.atan2(e.y-tw.y,e.x-tw.x);proj.push({k:'arrow',x:tw.x,y:tw.y-30,vx:Math.cos(a)*460,vy:Math.sin(a)*460,dmg:22,r:5,life:1.2,hit:[],src:'fol'});towerT=1}else towerT=.4}}
+ if(G.bld.tower){towerT-=dt;if(towerT<=0){const tw={x:VC.x+SLOTS.tower[0][0]*T,y:VC.y+SLOTS.tower[0][1]*T};const e=nearestHostile(tw.x,tw.y,380);if(e){const a=Math.atan2(e.y-tw.y,e.x-tw.x);proj.push({k:'arrow',tower:true,x:tw.x,y:tw.y-30,vx:Math.cos(a)*460,vy:Math.sin(a)*460,dmg:22,r:5,life:1.2,hit:[],src:'fol'});towerT=1}else towerT=.4}}
  // raids
- if(raidTimer>0){raidTimer-=dt;if(raidTimer<=0){raidTimer=0;if(G.q===8)startRaid('first');else if(G.q===11)startRaid('hero')}}
- if(raid){if(raid.left<=0||!mobs.some(m=>m.raid)){const k=raid.kind;raid=null;G.totem=totemMax();if(k==='first')G.flags.raid1=1;raiseThreat(8);toast('The raid is beaten!','#b6f36a');gainXp(60)}else if(G.totem<=0)raidLost()}
- if(G.q>=9&&G.q!==11&&!raid&&!raidTimer){ambientT+=dt;if(ambientT>420-2.4*G.notoriety){ambientT=0;startRaid('ambient')}}
+ if(raidTimer>0&&dist(P,VC)<510&&!raid){raidTimer-=dt;if(raidTimer<=0){raidTimer=0;if(G.q===8)startRaid('first');else if(G.q===11)startRaid('hero')}}
+ if(raid){raid.left=mobs.filter(m=>m.raid&&!m.dead).length;if(raid.left===0){const k=raid.kind;raid=null;G.totem=totemMax();if(k==='first')G.flags.raid1=1;raiseThreat(8);toast('The raid is beaten!','#b6f36a');gainXp(60)}else if(G.totem<=0)raidLost()}
+ if(G.q>=9&&G.q!==11&&!raid&&!raidTimer&&dist(P,VC)<600){ambientT+=dt;if(ambientT>420-2.4*G.notoriety){ambientT=0;startRaid('ambient')}}
  // quests
  qT-=dt;if(qT<=0){qT=.3;watchDeeds();checkEvo();for(const st of STRAYS){if(G.rescued.includes(st.id)||strayG[st.id])continue;const sp=tp(st.t);if(dist(P,sp)<480){strayG[st.id]=1;st.guard.forEach((k,i)=>{const a=i*2.2;const m=mkMob(k,sp.x+Math.cos(a)*60,sp.y+Math.sin(a)*60,{stray:st.id});m.home={x:sp.x,y:sp.y}})}}const q=QUESTS[G.q];if(S==='play'&&q&&q.chk&&q.chk())completeQuest();ensureBosses()}
  saveT+=dt;if(saveT>25&&!raid){saveT=0;save()}
@@ -4214,7 +4224,7 @@ let fieldLabels=null
 function fieldMark(m,bar,friendly){
  const x=Math.round(m.x),y=Math.round(m.y+8),r=Math.round(m.r+5)
  const locked=m===focus||m===P.tgt?.m
- const danger=!friendly&&engaged(m)
+ const danger=!friendly&&(MOB[m.k].human||engaged(m))
  cx.save()
  cx.beginPath()
  if(friendly||locked){
@@ -4245,7 +4255,12 @@ function fieldMark(m,bar,friendly){
      cx.fillStyle=m.flee?'#ff9868':'#7dd65a';cx.fillRect(x-13,bar-1,26*m.hp/m.max,2)
    }
  }else if(MOB[m.k].human){
-   label(m.name||MOB[m.k].n,x,bar-5,'#ff8980')
+   label((m.raid?'⚑ ':'')+(m.name||MOB[m.k].n),x,bar-5,m.raid?'#ff615e':'#ff9991')
+   if(m.raid){
+     cx.fillStyle='#301616';cx.fillRect(x-5,y-2,11,11)
+     cx.fillStyle='#ff3c39';cx.fillRect(x-3,y,7,7)
+     cx.fillStyle='#ffebe0';cx.fillRect(x,y+1,1,3);cx.fillRect(x,y+5,1,1)
+   }
  }else if(locked&&!m.boss&&!dazed(m)&&!m.chief)label(MOB[m.k].n,x,bar-5,'#ff9b85')
  cx.restore()
 }
@@ -4255,6 +4270,22 @@ function label(s,x,y,c){
  cx.font='700 '+clamp(15/Z,8,13)+'px system-ui,sans-serif'
  cx.textAlign='center';cx.lineWidth=2;cx.lineJoin='round';cx.strokeStyle='#0c141b'
  cx.strokeText(s,x,y);cx.fillStyle=c;cx.fillText(s,x,y);cx.restore()}
+function raiderDots(g,sx,sy,dx=0,dy=0){
+ for(const m of mobs)if(m.raid&&!m.dead){
+   g.fillStyle='#ff3838';g.strokeStyle='#480d15';g.lineWidth=1
+   g.beginPath();g.arc(dx+m.x*sx,dy+m.y*sy,3,0,TAU);g.fill();g.stroke()
+ }
+}
+function raidMap(){
+ const scale=3.3/T,dx=75-VC.x*scale,dy=60-VC.y*scale
+ mx.imageSmoothingEnabled=false
+ mx.drawImage(mm,dx,dy,WW*scale,WH*scale)
+ mx.fillStyle='#4a2a1c'
+ for(const id of foundations)mx.fillRect(dx+(id%MW)*3.3,dy+Math.floor(id/MW)*3.3,3.4,3.4)
+ mx.fillStyle='#ffd662';mx.fillRect(72,57,6,6)
+ raiderDots(mx,scale,scale,dx,dy)
+ mx.fillStyle='white';mx.fillRect(dx+P.x*scale-2,dy+P.y*scale-2,4,4)
+}
 function drawMap(g,w,h,big){g.imageSmoothingEnabled=false;g.fillStyle='#000';g.fillRect(0,0,w,h);g.drawImage(mm,0,0,w,h);if(!big)g.drawImage(fog,0,0,w,h);const sx=w/WW,sy=h/WH;
  if(big){
    g.save()
@@ -4307,6 +4338,7 @@ function drawMap(g,w,h,big){g.imageSmoothingEnabled=false;g.fillStyle='#000';g.f
  }
  if(big)for(const st of STRAYS)if(!G.rescued.includes(st.id)&&seen[tid(st.t[0],st.t[1])]){g.fillStyle='#b6f36a';g.beginPath();g.arc(st.t[0]*sx*T,st.t[1]*sy*T,5,0,TAU);g.fill()}
  if(big)for(const m of mobs)if(m.boss&&seen[tid(Math.floor(m.x/T),Math.floor(m.y/T))]){g.fillStyle='#e05544';g.fillRect(m.x*sx-3,m.y*sy-3,6,6)}
+ raiderDots(g,sx,sy)
  g.fillStyle='#fff';g.strokeStyle='#000';g.beginPath();g.arc(P.x*sx,P.y*sy,big?5:2.5,0,TAU);g.fill();g.stroke()}
 function updateTrial(){
  if(G.seekMaster&&canMaster()){
@@ -4348,7 +4380,9 @@ function updHud(){
    $('hres').innerHTML=resources
  }
  const ph=G.tod/480;$('htod').textContent=(ph<.2||ph>.8)?'Night':(ph<.3?'Dawn':ph>.7?'Dusk':'Day')+(fols.length?` · ${fols.filter(f=>!f.down).length} ${fols.filter(f=>!f.down).length===1?'follower':'followers'}`:'');
- updateGroveHud();if(mini.offsetWidth)drawMap(mx,150,120)}
+ updateGroveHud()
+ if(raid&&raid.kind==='ambient'){$('qt').textContent='Village raid';$('qd').textContent='Raiders left: '+raid.left+' · Defend the totem'}
+ mini.classList.toggle('siege',!!raid);if(raid)raidMap()}
 
 /* ================= SCREENS / LOOP ================= */
 function titleScreen(){S='title';if(updateReady)queueMicrotask(applyUpdate);ov.classList.add('start');stage.classList.remove('grove','birth');woodland=chamberView=false;hud.hidden=true;$('pads').hidden=true;$('lpads').hidden=true;$('dlg').hidden=true;
