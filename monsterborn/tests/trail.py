@@ -113,6 +113,7 @@ def north(page, tick, click, travel, shot):
         assert read()['wood']>=8
         travel(2192,1920)
         talk()
+        page.fill('#nmi','Mossgate')
         click('#nf button[type=submit]')
         tick()
         talk()
@@ -124,6 +125,14 @@ def north(page, tick, click, travel, shot):
             talk()
         print('Hut',read())
         assert read()['lv']>=6 and read()['q']>=5
+        assert page.is_visible('#bEvo')
+        click('#bEvo')
+        assert page.get_attribute('[data-n=hob]','aria-pressed')=='true'
+        click('[data-n=shaman]')
+        if page.is_visible('#trk'):
+            click('#trk')
+        click('#ex')
+        tick()
         shot('pre-rite')
         travel(2192,1920)
         talk()

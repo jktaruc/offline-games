@@ -266,6 +266,46 @@ def unlock(fresh,js,click,tick,finish,shot,page,tap,**kw):
     tick()
     assert js("G.deeds.fiveDefenders&&trialDone('warlord')")
 
+
+@case(7)
+def layout(fresh,js,tick,click,shot,page,**kw):
+    fresh("""G.q=8;G.bld.palisade=G.bld.hut=1;markBuildings()
+     G.notoriety=38;G.st.beast=4;G.st.eat=2;G.track='hob';P.lv=7
+     addFol('wolf','Fern');startRaid('first')""")
+    tick(.6)
+    shot('quest')
+    def check():
+        return page.evaluate("""()=>{
+          const boxes=['#questCard','#bEvo','#pads','#mini','#partyBtn','#bMenu','#mapBtn','.stats','#kit','#hres','#htod'].map(k=>[k,document.querySelector(k).getBoundingClientRect()])
+          const errors=[]
+          for(const [k,b] of boxes){
+            if(!b.height)continue
+            for(const [l,a] of boxes)
+              if(k<l&&a.height&&b.left<a.right&&b.right>a.left&&b.top<a.bottom&&b.bottom>a.top)errors.push([k,l])
+            if(b.left<0||b.right>innerWidth||b.bottom>innerHeight)errors.push(k)
+          }
+          const s=qa.state(),[x,y]=qa.screen(s.x,s.y)
+          if(document.elementFromPoint(x,y-16)?.id!=='cv')errors.push('player')
+          return errors
+        }""")
+    assert not check(),check()
+    assert page.inner_text('#brief')=='Raiders left: 9'
+    assert page.inner_text('#trialCount')=='2/4'
+    js('G.st.eat++')
+    tick(.2)
+    assert 'meat 3/5' in page.inner_text('#toast')
+    click('#questCard')
+    assert 'Defend the village totem' in page.inner_text('#ov')
+    click('#questClose')
+    click('#bEvo')
+    assert '3/5' in page.inner_text('#ov')
+    click('#ex')
+    js('G.st.eat=5;G.st.beast=15')
+    tick(.5)
+    assert js("$('bEvo').classList.contains('evob')&&$('trialCount').textContent==='4/4'")
+    page.wait_for_timeout(3300)
+    shot('ready')
+
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',0),game.Server)
     threading.Thread(target=server.serve_forever,daemon=True).start()

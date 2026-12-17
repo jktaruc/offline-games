@@ -54,7 +54,7 @@ body:has(#hud:not([hidden])):has(#toast div) #offlineState{visibility:hidden}
 .xb{height:7px}
 .quest{margin-top:4px;background:#000a;border-left:3px solid var(--torch);border-radius:0 8px 8px 0;padding:5px 8px;font-size:13px;line-height:1.3}
 .quest b{display:block;color:var(--torch)}
-.quest.tq{border-left-color:var(--gob);pointer-events:auto;cursor:pointer}.quest.tq b{color:var(--gob)}.quest[hidden]{display:none}
+.quest[hidden]{display:none}
 .panel.wide{width:min(1000px,100%)}
 .panel.evolution{width:min(850px,100%);color:#f8eacb;text-align:left;padding:16px;background:#0d1e21;border:1px solid #ab8b50;box-shadow:inset 0 0 0 4px #152d2d,0 8px 32px #0007}
 .evolution header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 4px 12px}
@@ -342,7 +342,7 @@ body:has(#ov:not([hidden])) #offlineState,body:has(#dlg:not([hidden])) #offlineS
 .stage #cv{position:relative;min-height:0;touch-action:none}
 .stage .hud{inset:var(--top) var(--right) auto var(--left)}
 .stage .topb{top:var(--top);right:var(--right)}
-#dock{display:flex;align-items:center;justify-content:space-between;gap:10px;
+#dock{display:flex;align-items:center;justify-content:center;gap:10px;
  padding:9px var(--right) max(12px,env(safe-area-inset-bottom)) var(--left);
  background:#0c171b;border-top:2px solid #735b38}
 #dock:has(.pads[hidden]){display:none}
@@ -351,20 +351,6 @@ body:has(#ov:not([hidden])) #offlineState,body:has(#dlg:not([hidden])) #offlineS
 .choices button.big{white-space:normal;line-height:1.3;height:auto;min-height:46px;padding:10px}
 .choices button:disabled{opacity:.6;cursor:default}
 
-#quests{flex:1}
-#dock #tqb{display:block;text-align:left;pointer-events:auto;min-height:42px;width:100%;
- margin-top:4px;border-top:1px solid #344238}
-#dock #tqb[hidden]{display:none}
-#dock #tqb b:before{border-color:var(--gob)}
-#dock #tqb b{display:inline;margin-right:10px;color:var(--gob)}
-#dock #tqd{display:inline-block}
-@media(max-height:500px){
- #dock #tqb{margin-top:2px;min-height:36px}
- #dock .quest b{display:inline;margin-right:8px}
-}
-#dock .quest{position:static;width:auto;margin:0;padding:2px 10px;background:none;
- font:600 13px/1.3 system-ui;color:#efe5ca}
-#dock .quest b{font-size:16px;margin:0 8px 0 0}
 #dlg{bottom:max(16px,env(safe-area-inset-bottom))}
 @media(max-height:500px){
  .stage #toast{top:var(--top);width:34%;font-size:11px}
@@ -372,7 +358,6 @@ body:has(#ov:not([hidden])) #offlineState,body:has(#dlg:not([hidden])) #offlineS
 }
 @media(max-width:760px){
  #dock{flex-direction:column;gap:7px}
- #quests{width:100%}
  #dock .pads{width:100%}
  #dock .pads button{flex:1;justify-content:center;padding:0 3px}
  #dock .pads button small{display:none}
@@ -383,10 +368,6 @@ body:has(#ov:not([hidden])) #offlineState,body:has(#dlg:not([hidden])) #offlineS
  #dock .pads{width:auto}
  #dock .pads button{padding:0 6px;font-size:11px}
  .stage .topb{max-width:45%}
-}
-@media(max-width:900px),(max-height:550px){
- #dock .quest{font-size:12px;padding:2px 6px}
- #dock .quest b{font-size:14px}
 }
 #partyBtn[hidden],#quick[hidden]{display:none}
 #partyBtn:after{content:' ▾';color:#f2ce82}
@@ -475,6 +456,31 @@ body:has(#quick:not([hidden])) :is(#offlineState,#updateGame,#toast){visibility:
 body:has(#hud:not([hidden])):has(#ov[hidden]) #updateGame{bottom:auto;top:calc(108px + env(safe-area-inset-top))}
 body:has(#dlg:not([hidden])) #updateGame,body:has(#updateGame:not([hidden])) #offlineState{visibility:hidden}
 @media(max-height:480px){body:has(#hud:not([hidden])):has(#ov[hidden]) #updateGame{top:max(8px,env(safe-area-inset-top))}}
+.stage .me{grid-template-columns:minmax(0,1fr);align-content:start}
+.stage #questCard{position:static;display:block;pointer-events:auto;text-align:left;cursor:pointer;
+ width:100%;min-height:44px;margin:0;padding:6px 10px;line-height:1.3;color:#fff2d4;
+ background:linear-gradient(95deg,#141b1cf5,#101816d9);border:1px solid #a2844f;border-left:3px solid #ffca65}
+#questCard b,#brief{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#questCard b{font-size:16px;margin:0 0 2px}
+#questCard b:before{width:6px;height:6px;margin-right:8px}
+#questCard:hover{border-color:#ffe6a2}
+#bEvo{color:#ceffab;border-color:#87b961;line-height:1.1}
+#trialCount:not(:empty){display:block;width:max-content;min-width:34px;margin:2px auto 0;background:#263f26;
+ color:#d9ffb2;border:1px solid #659e51;font:bold 11px/13px system-ui;border-radius:12px}
+#bEvo.evob #trialCount{background:#c5ff87;color:#163516}
+.stage #toast{top:auto;bottom:calc(82px + env(safe-area-inset-bottom));width:min(92%,510px)}
+.stage:has(#quick:not([hidden])) #questCard{visibility:hidden}
+body:has(#hud:not([hidden])):has(#ov[hidden]) :is(#updateGame,#offlineState){top:auto;bottom:calc(84px + env(safe-area-inset-bottom))}
+body:has(#updateGame:not([hidden])) #toast{visibility:hidden}
+@media(max-width:760px),(max-height:540px){
+ .stage #questCard{font-size:11px;padding:4px 7px}
+ #questCard b{font-size:14px}
+}
+@media(max-height:480px){
+ .stage #questCard{width:84%;margin-top:-13px}
+ .stage #toast{font-size:11px}
+ .stage #toast div:not(:last-child){display:none}
+}
 </style>
 <div class="wrap">
 <div class="stage" id="stage">
@@ -489,6 +495,7 @@ body:has(#dlg:not([hidden])) #updateGame,body:has(#updateGame:not([hidden])) #of
   <div class="bar"><i id="mpf"></i><span id="mpt"></span></div>
   <div id="threat" hidden></div><div class="bar xb"><i id="xpf"></i></div>
   </div><div id="kit"></div>
+  <button class="quest" id="questCard" aria-haspopup="dialog"><b id="qt"></b><span id="brief"></span><span id="qd" hidden></span></button>
  </div>
  <div class="side">
   <canvas id="mini" width="150" height="120" title="Open map"></canvas>
@@ -496,10 +503,9 @@ body:has(#dlg:not([hidden])) #updateGame,body:has(#updateGame:not([hidden])) #of
   <div class="tod" id="htod"></div>
  </div>
 </div>
-<div class="topb" id="lpads" hidden><button id="mapBtn">Map</button><button id="bMenu">Menu</button><button id="bEvo">Evolution</button><button id="partyBtn" aria-label="Party orders" aria-controls="quick" aria-expanded="false" aria-keyshortcuts="R" hidden>Party</button></div>
+<div class="topb" id="lpads" hidden><button id="mapBtn">Map</button><button id="bMenu">Menu</button><button id="bEvo" hidden>Evolution<span id="trialCount"></span></button><button id="partyBtn" aria-label="Party orders" aria-controls="quick" aria-expanded="false" aria-keyshortcuts="R" hidden>Party</button></div>
 <div id="quick" role="group" aria-label="Quick orders" hidden></div>
-<div id="dock"><div id="quests"><div class="quest"><b id="qt"></b><span id="qd"></span></div>
-  <button class="quest tq" id="tqb" hidden><b id="tqt"></b><span id="tqd"></span></button></div>
+<div id="dock">
 <div class="pads" id="pads" hidden>
  <button class="atk" data-a="atk"><span id="grip">Fists</span><small>J</small></button>
  <button class="sk" data-a="skill"><span id="magic">Throw</span><small>K</small></button>
@@ -3096,7 +3102,7 @@ let evoReady=false;
 function checkEvo(){
  const unlocked=evolutionOpen()
  $('bEvo').hidden=!unlocked
- if(!unlocked){$('tqb').hidden=true;evoReady=false;return}
+ if(!unlocked){evoReady=false;lastTrial=null;return}
  const nf=nextForms();if(G.track&&!nf.includes(G.track))G.track=null;if(!G.track&&nf.length)G.track=nf[0];
  const ready=riteReady(),r=!!ready||!!(G.seekMaster&&canMaster());if(r&&!evoReady)toast((ready?FORMS[ready].n:'Mastery')+' ready! Return to Elder Gobb.','#b6f36a');evoReady=r;$('bEvo').classList.toggle('evob',r||!!G.flags.newTrial)}
 function formStatus(k){const f=FORMS[k];if(P.form===k)return'current';if(P.lineage.includes(k))return'taken';if(nextForms().includes(k))return trialDone(k)?'ready':'open';
@@ -3601,7 +3607,16 @@ document.querySelectorAll('#pads [data-a]').forEach(b=>{const a=b.dataset.a;
  b.addEventListener('pointerdown',e=>{e.preventDefault();if(S==='talk'){advance();return}if(S!=='play')return;if(a==='atk'){pressAttack()}else if(a==='skill'){act.skill=1;doSkill()}else if(a==='use')doUse();else if(a==='eat')doEat()});
  const up=()=>{if(a==='atk')act.atk=0;if(a==='skill')act.skill=0};b.addEventListener('pointerup',up);b.addEventListener('pointerleave',up);b.addEventListener('pointercancel',up)});
 $('mapBtn').onclick=()=>{if(S==='play')toggleMap()};
-$('bMenu').onclick=()=>{if(S==='play')openPause()};$('bEvo').onclick=()=>{if(S==='play')evolveMenu()};$('tqb').onclick=()=>{if(S==='play')evolveMenu(G.track)};
+$('bMenu').onclick=()=>{if(S==='play')openPause()};$('bEvo').onclick=()=>{if(S==='play')evolveMenu()};
+$('questCard').onclick=()=>{
+ if(S!=='play')return
+ S='menu'
+ show(`<div class="panel" role="dialog"><h2 class="gold">◇ ${esc($('qt').textContent)}</h2>
+ <p>${esc($('qd').textContent)}</p><div class="row">
+ <button class="big" id="questClose">Back</button><button class="big alt" id="questMap">Map</button></div></div>`)
+ $('questClose').onclick=()=>{hide();S='play'}
+ $('questMap').onclick=()=>{$('questClose').click();$('mapBtn').click()}
+}
 mini.addEventListener('click',()=>{if(S==='play')toggleMap()});
 function knownPlaces(){
  const places=[{...VC,name:G.vname||'Goblin camp'},{...tp([132,58]),name:'Eastford'},
@@ -3685,7 +3700,7 @@ function toggleMap(){
 const touchGuide='Tap a trail or drag to walk. Tap a foe to fight.<br>Stand beside a tree and hold attack to gather.'
 const controlsHint=keyboard=>matchMedia('(pointer:coarse)').matches?touchGuide:keyboard
 function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${standingLine()}<br>${nextStanding()}</p><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview==='field'?'Field test · ':G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()}<br>Wood ${G.res.wood} · Stone ${G.res.stone} · Iron ${G.res.iron} · Meat ${G.res.meat}</p>
- ${soundOptions()}${$('tqb').hidden?'':'<p class="sub">'+esc($('tqt').textContent)+' · '+esc($('tqd').textContent)+'</p>'}<div class="row"><button class="big" id="res">Resume</button><button class="big alt" id="evb" ${evolutionOpen()?"":"hidden"}>Evolution</button><button class="big alt" id="sv">Save</button><button class="big alt" id="tt">Title screen</button></div><p class="keys">${controlsHint('Move WASD/arrows · Attack J or Space · Skill K · Use E · Eat Q · Map M')}</p></div>`);
+ ${soundOptions()}<div class="row"><button class="big" id="res">Resume</button><button class="big alt" id="evb" ${evolutionOpen()?"":"hidden"}>Evolution</button><button class="big alt" id="sv">Save</button><button class="big alt" id="tt">Title screen</button></div><p class="keys">${controlsHint('Move WASD/arrows · Attack J or Space · Skill K · Use E · Eat Q · Map M')}</p></div>`);
  bindSound()
  $('res').onclick=()=>{hide();S='play'};$('evb').onclick=()=>evolveMenu();$('sv').onclick=()=>{if(save())toast('Game saved');hide();S='play'};$('tt').onclick=()=>{if(save())titleScreen();else $('tt').textContent='Save failed · Retry'}}
 
@@ -4381,29 +4396,48 @@ function drawMap(g,w,h,big){g.imageSmoothingEnabled=false;g.fillStyle='#000';g.f
  if(big)for(const m of mobs)if(m.boss&&seen[tid(Math.floor(m.x/T),Math.floor(m.y/T))]){g.fillStyle='#e05544';g.fillRect(m.x*sx-3,m.y*sy-3,6,6)}
  raiderDots(g,sx,sy)
  g.fillStyle='#fff';g.strokeStyle='#000';g.beginPath();g.arc(P.x*sx,P.y*sy,big?5:2.5,0,TAU);g.fill();g.stroke()}
+let lastTrial=null
 function updateTrial(){
- if(!evolutionOpen()){$('tqb').hidden=true;return}
- if(G.seekMaster&&canMaster()){
-   $('tqb').hidden=false;$('tqt').textContent='Mastery · '+FORMS[P.form].n
-   $('tqd').textContent='Return to Elder Gobb for the rite.'
-   return
+ if(!evolutionOpen())return
+ const button=$('bEvo'),badge=$('trialCount'),k=G.track
+ const master=G.seekMaster&&canMaster()
+ let count=master?'★':'',desc=master?'Mastery ready':''
+ if(!master&&k&&TRIALS[k]){
+   const steps=TRIALS[k].steps
+   const values=steps.map(([,fn,n],i)=>fulfilled(k,i)?n:Math.min(n,fn()))
+   const complete=steps.filter((step,i)=>values[i]===step[2]).length
+   count=complete+'/'+steps.length
+   const name=FORMS[k].n
+   desc=name+' trial '+count
+   if(lastTrial?.game===G&&lastTrial.key===k&&complete<steps.length){
+     const i=values.findIndex((v,i)=>v>lastTrial.values[i])
+     if(i>=0){
+       const [task,,total]=steps[i]
+       const label=k==='hob'?['beasts','meat','hut','level'][i]:task.split(' (')[0]
+       toast(name+' trial: '+label+' '+values[i]+'/'+total,'#b6f36a')
+     }
+   }
+   lastTrial={game:G,key:k,values}
+ }else lastTrial=null
+ if(badge.textContent!==count)badge.textContent=count
+ if(button.title!==desc){
+   button.title=desc
+   button.setAttribute('aria-label',('Evolution '+desc).trim())
  }
- const tk=G.track&&TRIALS[G.track]&&nextForms().includes(G.track)?G.track:null
- const button=$('tqb')
- if(button.hidden!==!tk)button.hidden=!tk
- if(!tk)return
- const index=curStep(tk),step=TRIALS[tk].steps[index],alt=alternatives[tk]?.[index]
- const title='Trial: '+FORMS[tk].n
- let progress=step?step[0].split(' (')[0]+' ('+Math.min(step[1](),step[2])+'/'+step[2]+')':'Return to Elder Gobb for the rite.'
- if(alt){
-   const short=tk==='hob'?['lead the pack','tap for feats','win the crossing'][index]:
-     tk==='shaman'?['stone + six hits','study both ruins'][index]:null
-   const route=tk==='shaman'&&index===0?(G.found.herbalLore?'seek the Echo stone':
-     G.found.stone?'Echo hits '+Math.min(6,G.deeds.casts)+'/6':null):null
-   progress+=' · or '+(route||(VW<570?(short||'tap for another way'):alt[0]))
- }
- if($('tqt').textContent!==title)$('tqt').textContent=title
- if($('tqd').textContent!==progress)$('tqd').textContent=progress
+}
+function questBrief(){
+ const detail=$('qd').textContent
+ if(raid)return (raid.kind==='hero'?'Foes':'Raiders')+' left: '+raid.left
+ if(chamberView)return 'Take the southeast passage.'
+ if(woodland||G.q===1)return detail.length<32?detail:
+   detail.includes('rogue')?'Find the fallen rogue.':'Follow the trail to camp.'
+ if(detail.startsWith('Steal'))return 'Open the supply chest.'
+ return [null,null,G.qc<5&&!loyal('alpha')?'Wolves '+G.qc+'/5 or trade':'Return to Elder Gobb.',
+  G.res.wood<8?'Gather wood '+G.res.wood+'/8':'Build a hut at the totem.',
+  'Name a beast or a goblin.','Visit the northern banner.','Defeat adventurers '+G.qc+'/4',
+  'Palisade '+(G.bld.palisade?'✓':'✗')+'  ·  Forge '+(G.bld.forge?'✓':'✗'),'Defend the village.',
+  G.flags.duel?'Win the duel.':'Find Ssarak at the lake.','Visit the Mire Clan.',
+  G.flags.hero?'Foes left: 0':'Defend the village.',G.boss.queen==='recruited'?'Explore Greenmire.':'Find the Spider Queen.'][G.q]||detail
 }
 function updHud(){
  const threat=$('threat')
@@ -4424,6 +4458,7 @@ function updHud(){
  const ph=G.tod/480;$('htod').textContent=(ph<.2||ph>.8)?'Night':(ph<.3?'Dawn':ph>.7?'Dusk':'Day')+(fols.length?` · ${fols.filter(f=>!f.down).length} ${fols.filter(f=>!f.down).length===1?'follower':'followers'}`:'');
  updateGroveHud()
  if(raid&&raid.kind==='ambient'){$('qt').textContent='Village raid';$('qd').textContent='Raiders left: '+raid.left+' · Defend the totem'}
+ $('brief').textContent=questBrief()
  mini.classList.toggle('siege',!!raid);if(raid)raidMap()}
 
 /* ================= SCREENS / LOOP ================= */
@@ -4477,7 +4512,7 @@ function frame(t){const dt=clamp((t-last)/1000,0,.15);last=t
    now+=dt
    if(collapseTime>=.48)die()
  }else now+=dt*.3
- soundscape();draw();if(ceremony&&S==='play')drawRite();if(S==='play')updateTrial();hudT-=dt;if(hudT<=0&&P&&G&&S!=='title'){hudT=.12;updHud()}requestAnimationFrame(frame)}
+ soundscape();draw();if(ceremony&&S==='play')drawRite();hudT-=dt;if(hudT<=0&&P&&G&&S!=='title'){hudT=.12;updHud();if(S==='play')updateTrial()}requestAnimationFrame(frame)}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>G&&P&&S!=='title'?{save:snapshot()}:{});
 function start(d){if(d&&d.save){try{load(d.save);begin();requestAnimationFrame(frame);return}catch(e){}}titleScreen();requestAnimationFrame(frame)}

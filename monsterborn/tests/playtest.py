@@ -138,7 +138,7 @@ def run(browser, mobile, continue_north=None):
         assert dialogue()==5
         assert ev("typeof window.qa==='object'")
         assert state()['scene']=='birth'
-        assert ev("document.getElementById('cv').getBoundingClientRect().bottom<=tqb.getBoundingClientRect().top")
+        assert ev("document.getElementById('cv').getBoundingClientRect().bottom<=pads.getBoundingClientRect().top && bEvo.hidden")
         if mobile:
             travel(688,624)
         else:
@@ -177,16 +177,9 @@ def run(browser, mobile, continue_north=None):
         assert state()['q']==2
         tick(3)
         shot('village-mobile' if mobile else 'village')
-        click('#tqb')
-        click('[data-n=shaman]')
-        click('#trk')
-        click('#ex')
-        tick()
-        assert 'Shaman' in page.inner_text('#tqt')
+        assert not page.is_visible('#bEvo')
         click('[data-a=skill]')
         tick()
-        assert '(1/25)' in page.inner_text('#tqd'),page.inner_text('#tqd')
-        shot('tracker-mobile' if mobile else 'tracker')
         if continue_north:
             continue_north(page, tick, click, travel, shot)
             assert not errors, errors
@@ -274,7 +267,7 @@ def offline(browser, revision, cache):
     read_slots='keys=>keys.map(k=>localStorage.getItem(k))'
     original=ev(read_slots,slots)
     page.tap('#fieldStart')
-    page.wait_for_function("tqd.textContent.includes('Return to Elder')")
+    page.wait_for_function("bEvo.classList.contains('evob') && !bEvo.hidden")
     page.tap('[data-a=use]')
     assert 'Kneel, chief' in page.inner_text('#dtext')
     for _ in range(3):
@@ -308,7 +301,7 @@ def offline(browser, revision, cache):
     page.wait_for_selector('#cont')
     assert not page.locator('#fieldStart,#fieldResume,#visit').count()
     page.tap('#cont')
-    page.wait_for_function("tqd.textContent.includes('(3/15)') && grip.textContent==='Dagger'")
+    page.wait_for_function("bEvo.hidden && grip.textContent==='Dagger'")
     page.tap('#bMenu')
     page.tap('#sv')
     d=ev('key=>JSON.parse(localStorage.getItem(key))',SAVE)
@@ -375,7 +368,7 @@ FIXTURES = """
    fols.length=0;P.x+=72;now=original;cover.clear()
    return [player,midway,clear,follower,unrelated]
  },
- ready(){G.track='hob';G.st.beast=15;G.st.eat=5;G.bld.hut=1;P.lv=6;updateTrial()},
+ ready(){G.q=5;G.track='hob';G.st.beast=15;G.st.eat=5;G.bld.hut=1;P.lv=6;checkEvo();updateTrial()},
  crowd(){
    while(G.vil.length<10)G.vil.push(newVil())
    for(const k of Object.keys(G.bld))G.bld[k]=1
@@ -469,7 +462,7 @@ def checks(page,shot,tick,mobile):
         tick(1.3)
         assert ev('qa.state().scene')==scene,(goal,ev('qa.state()'))
     ev('qa.ready()')
-    assert page.inner_text('#tqd')=='Return to Elder Gobb for the rite.'
+    assert page.inner_text('#trialCount')=='4/4'
     if mobile:
         for w,h in [(390,844),(390,700),(844,390),(568,320),(320,568),(768,1024)]:
             page.set_viewport_size(dict(width=w,height=h))
@@ -482,8 +475,8 @@ def checks(page,shot,tick,mobile):
                 shot('landscape')
             assert ev("""()=>{
               const [x,y]=qa.screen(1254,1231)
-              const r=cv.getBoundingClientRect(),trial=tqb.getBoundingClientRect(),a=pads.getBoundingClientRect()
-              return document.elementFromPoint(x,y)?.id==='cv' && trial.top>=r.bottom-1 &&
+              const r=cv.getBoundingClientRect(),trial=bEvo.getBoundingClientRect(),a=pads.getBoundingClientRect()
+              return document.elementFromPoint(x,y)?.id==='cv' && r.bottom<=a.top &&
                 (trial.right<=a.left || trial.bottom<=a.top) && a.right<=innerWidth && a.bottom<=innerHeight
             }"""),(w,h,ev('qa.state()'))
             if w==844:
