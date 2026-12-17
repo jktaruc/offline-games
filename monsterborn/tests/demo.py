@@ -144,6 +144,36 @@ def check(browser, width, height):
         tick(.04)
         shot("regroup")
         print(width, 'solo route, authority, extra capacity, regroup and passive target restraint OK')
+        # Real drawing path must retain a solid trunk with meadow underneath.
+        assert js("get(79,49)===1 && groundMaterial(79,49)===0")
+        fresh("Object.assign(P,tp([97,58]));reveal(P.x,P.y)")
+        click('#mapBtn')
+        assert js("bigmap")
+        shot('map')
+        box = page.locator('#bm').bounding_box()
+        tap(box['x'] + 10, box['y'] + 10)
+        assert js("bigmap && !P.tgt")
+        tap(*ev("""()=>{
+            const c=document.getElementById('bm'),b=c.getBoundingClientRect()
+            return [b.left+c.clientLeft+c.clientWidth*101.5/150,
+                b.top+c.clientTop+c.clientHeight*58.5/120]
+        }"""))
+        assert js("!bigmap && P.tgt.mapTrip")
+        tick(1.2)
+        assert js("P.x>3200 && !P.tgt")
+        click('#bMenu')
+        page.locator('[data-vol=music]').press('Home')
+        page.locator('[data-vol=music]').press('ArrowRight')
+        page.locator('[data-vol=effects]').press('Home')
+        shot('audio')
+        assert js("mix.music===5 && mix.effects===0 && audio.state==='running'")
+        assert ev("document.getElementById('ov').scrollWidth<=innerWidth")
+        click('#tt')
+        page.reload()
+        click('#cont')
+        tick()
+        assert js("mix.music===5 && mix.effects===0 && channels.effects.gain.value===0")
+        print(width, 'isolated ground, map fog and walking, audio settings and reload OK')
         assert not errors, errors
     except Exception:
         print(errors)

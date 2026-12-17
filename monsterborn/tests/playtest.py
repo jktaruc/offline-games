@@ -512,6 +512,7 @@ if __name__=='__main__':
         offline(browser,'c7869e1','b69c2460f17231')
         offline(browser,'c88c677','phase1-01')
         offline(browser,'c57e8c8','phase9-05')
+        offline(browser,'18ae0fd','phase10-03')
         if not os.getenv("OFFLINE_ONLY"):
             run(browser,False)
             run(browser,True)

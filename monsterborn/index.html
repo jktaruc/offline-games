@@ -377,6 +377,26 @@ body:has(#ov:not([hidden])) #offlineState,body:has(#dlg:not([hidden])) #offlineS
  #dock .quest{font-size:12px;padding:2px 6px}
  #dock .quest b{font-size:14px}
 }
+.bigmap{height:auto;width:min(600px,100%,65dvh);border:2px solid #9b7c45;border-radius:0}
+.sound{margin:12px auto;width:min(420px,100%);display:grid;gap:6px}
+.sound label{display:grid;grid-template-columns:8em 1fr 3em;align-items:center;gap:8px;text-align:left;font:600 13px system-ui;color:#efe5ca}
+.sound input{min-width:0;width:100%;accent-color:#b9e687;min-height:36px;touch-action:pan-y}
+.stage button,.stage canvas{-webkit-tap-highlight-color:transparent}
+.stage button:focus-visible{outline:2px solid #ffe9a9;outline-offset:2px}
+.ov:not(.start){padding:max(12px,env(safe-area-inset-top)) var(--right) max(12px,env(safe-area-inset-bottom)) var(--left)}
+@media(max-width:630px){
+ .trialPage .preview{display:grid;grid-template-columns:90px auto;column-gap:10px;align-items:center}
+ .trialPage .sighting{grid-column:1;grid-row:1/5;align-self:center;margin:0}
+ .trialPage .sighting canvas{width:100%;height:auto}
+ .trialPage .preview h2{font-size:20px}
+ .trialPage .preview p{line-height:1.3}
+ .stage #dock .pads button{min-width:0;min-height:44px;font-size:clamp(11px,3.1vw,13px);overflow-wrap:anywhere}
+ .stage .fl div{flex-wrap:wrap}
+ .stage .fl div span{min-width:100px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important}
+}
 </style>
 <div class="wrap">
 <div class="stage" id="stage">
@@ -418,7 +438,8 @@ const $=i=>document.getElementById(i);
 const cv=$('cv'),cx=cv.getContext('2d'),stage=$('stage'),mini=$('mini'),mx=mini.getContext('2d'),ov=$('ov'),hud=$('hud');
 const TAU=Math.PI*2,T=32,MW=150,MH=120,WW=MW*T,WH=MH*T;
 let VW=800,VH=500,DPR=1,Z=1;
-function resize(){const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);VW=r.width;VH=r.height;cv.width=Math.round(VW*DPR);cv.height=Math.round(VH*DPR);Z=Math.max(.7,Math.min(1.3,Math.min(VW/820,VH/560)))}
+let needsPaint=true
+function resize(){needsPaint=true;const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);VW=r.width;VH=r.height;cv.width=Math.round(VW*DPR);cv.height=Math.round(VH*DPR);Z=Math.max(.7,Math.min(1.3,Math.min(VW/820,VH/560)))}
 const stRO=new ResizeObserver(resize);stRO.observe(cv);resize();
 const rand=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)],clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -473,7 +494,11 @@ const fog=document.createElement('canvas');fog.width=MW;fog.height=MH;const fgx=
 let seen=new Uint8Array(MW*MH);
 function paintMini(){const im=mmx.createImageData(MW,MH);for(let i=0;i<MW*MH;i++){const c=TCOL[map[i]];im.data[i*4]=parseInt(c.slice(1,3),16);im.data[i*4+1]=parseInt(c.slice(3,5),16);im.data[i*4+2]=parseInt(c.slice(5,7),16);im.data[i*4+3]=255}mmx.putImageData(im,0,0);
  const f=fgx.createImageData(MW,MH);for(let i=0;i<MW*MH;i++){f.data[i*4+3]=seen[i]?0:255}fgx.putImageData(f,0,0)}
-function setTile(x,y,v){terrainCache.clear();map[tid(x,y)]=v;mmx.fillStyle=TCOL[v];mmx.fillRect(x,y,1,1)}
+function setTile(x,y,v){
+ // Only patches touching the changed cell or its forest edge can differ.
+ for(let by=(y-1)>>3;by<=(y+1)>>3;by++)for(let bx=(x-1)>>3;bx<=(x+1)>>3;bx++)
+   terrainCache.delete(by*32+bx)
+ map[tid(x,y)]=v;mmx.fillStyle=TCOL[v];mmx.fillRect(x,y,1,1)}
 function reveal(px,py){const cxT=Math.floor(px/T),cyT=Math.floor(py/T),r=10;for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){if(x*x+y*y>r*r)continue;const X=cxT+x,Y=cyT+y;if(X<0||Y<0||X>=MW||Y>=MH)continue;const i=tid(X,Y);if(!seen[i]){seen[i]=1;fgx.clearRect(X,Y,1,1)}}}
 const packSeen=()=>{let s='';for(let i=0;i<seen.length;i+=8){let b=0;for(let j=0;j<8;j++)if(seen[i+j])b|=1<<j;s+=String.fromCharCode(b)}return btoa(s)};
 const unpackSeen=str=>{const s=atob(str);for(let i=0;i<s.length;i++){const b=s.charCodeAt(i);for(let j=0;j<8;j++)if(i*8+j<seen.length)seen[i*8+j]=(b>>j)&1}};
@@ -640,7 +665,8 @@ function paintSite(o){
     stageSprite(sheet,frame,o.x,o.y+9,false,size)
     if(frame===5)glowCyan(o.x,o.y-22,23)
   }
-  if(dist(o,P)<105)label(o.name,o.x,(top??(o.y-40))-7,'#ffe7a1')
+  const title=tribes[o.id]&&loyal(o.id)?o.name+' · '+tribeState(o.id).status:o.name
+  if(dist(o,P)<105)label(title,o.x,(top??(o.y-40))-7,'#ffe7a1')
   else sparkle(o.x,o.y-35+Math.round(Math.sin(now*3)*2),'#ffe89c')
 }
 function findRelic(o){
@@ -654,7 +680,7 @@ function findRelic(o){
   G.found[o.id]=true
   if(item)G.res[item]+=o.id==='ore'?3:2
   else{P.maxMp+=8;P.mp=P.maxMp}
-  gainXp(18);save()
+  gainXp(18);cue('find');save()
   talk([[o.name,story[o.id]+' '+(item?'+'+(o.id==='ore'?3:2)+' '+item:'+8 max magicules')]])
 }
 site('hearth',[51,48],'Abandoned camp',['buildings',7,95],findRelic)
@@ -683,7 +709,7 @@ function useGrove(target){
   if(target!==fallenRogue || rank()>0)return
   if(!G.flags.pipIntro){toast('Talk to Pip first.');return}
   P.face=Math.atan2(fallenRogue.y-P.y,fallenRogue.x-P.x)
-  G.gear=1
+  G.gear=1;cue('find')
   openGalleryPassage(true)
   const gear=equipment()
   burst(P.x,P.y-10,'#ffd96b',12,80)
@@ -1044,7 +1070,7 @@ function treasure(c){
   footShadow(c.x,c.y+8,19)
   stageSprite('details',14,c.x,c.y+8)
   sparkle(c.x+7,c.y-34+Math.round(2*Math.sin(now*5)),'#fff6b0')
-  label(dist(c,P)<58?'E · Steal':'Supplies',c.x,c.y-45,'#ffdf87')
+  label(dist(c,P)<58?'Steal':'Supplies',c.x,c.y-45,'#ffdf87')
 }
 const archetypes={
   hob:['forms',0,9],shaman:['forms',1,6],sneak:['forms',2,14],warlord:['forms',3,8],
@@ -1203,6 +1229,16 @@ function terrainAssets(){
   v.fillStyle=fade
   v.fillRect(0,0,832,832)
 }
+function groundMaterial(x,y){
+ const t=get(x,y)
+ // A lone trunk already casts a shadow. Its whole square used to turn
+ // dark green, visible through transparent foliage. Keep dense forest soil.
+ if(t===1){
+   const neighbours=(get(x-1,y)===1)+(get(x+1,y)===1)+(get(x,y-1)===1)+(get(x,y+1)===1)
+   if(neighbours<2)return 0
+ }
+ return tileMaterials[t]
+}
 function terrainPatch(bx,by){
   const key=by*32+bx
   if(terrainCache.has(key))return terrainCache.get(key)
@@ -1212,19 +1248,26 @@ function terrainPatch(bx,by){
   const g=patch.getContext('2d')
   const data=g.createImageData(256,256)
   const pixels=new Uint32Array(data.data.buffer)
+  const layers=new Uint8Array(100)
+  for(let i=0;i<100;i++)layers[i]=groundMaterial(bx*8+i%10-1,by*8+Math.floor(i/10)-1)
+  const waveX=new Float32Array(256),edgeX=new Float32Array(256)
+  for(let i=0;i<256;i++){
+    waveX[i]=5*Math.cos((bx*256+i)*.034)
+    edgeX[i]=3*Math.sin((bx*256+i)*.15)
+  }
   for(let py=0;py<256;py++){
     const y=by*256+py
-    const waveY=4*Math.sin(y*.042)+6*Math.cos(y*.021)
+    const waveY=4*Math.sin(y*.042)+6*Math.cos(y*.021),edgeY=3*Math.sin(y*.17)
     for(let px=0;px<256;px++){
       const x=bx*256+px
       const u=Math.round(x+waveY+3*Math.cos((x-y)*.056))
-      const v=Math.round(y+5*Math.cos(x*.034)+3*Math.sin((x+y)*.05))
+      const v=Math.round(y+waveX[px]+3*Math.sin((x+y)*.05))
       const sx=(u&128)?127-(u&127):u&127
       const sy=(v&128)?127-(v&127):v&127
       const noise=hsh(x>>1,y>>1)-.5
-      const tx=(x+3*Math.sin(y*.17)+noise*5)>>5
-      const ty=(y+3*Math.sin(x*.15)+noise*5)>>5
-      const material=tileMaterials[get(tx,ty)]
+      const tx=(px+edgeY+noise*5)>>5
+      const ty=(py+edgeX[px]+noise*5)>>5
+      const material=layers[(ty+1)*10+tx+1]
       const index=(Math.floor(material/3)*128+sy)*384+material%3*128+sx
       const pos=py*256+px
       pixels[pos]=textures[index]
@@ -1468,6 +1511,117 @@ function atmosphere(x,y,w,h){
   cx.restore()
 }
 
+
+// A small Web Audio score. No downloads, timers or decoding while exploring.
+const audioKey='monsterborn.sound.v1'
+const mix={music:0,effects:45}
+let audio=null,channels,noiseBuffer,nextNote=0,nextAmbience=0,noteIndex=0
+try{
+ const saved=JSON.parse(localStorage.getItem(audioKey))
+ for(const k in mix)if(Number.isFinite(saved?.[k]))mix[k]=clamp(saved[k],0,100)
+}catch{}
+function unlockSound(){
+ if(document.hidden||(!mix.effects&&!mix.music))return
+ try{
+   if(!audio){
+     const Context=window.AudioContext||window.webkitAudioContext
+     if(!Context)return
+     audio=new Context()
+     channels={}
+     for(const k in mix){
+       const out=channels[k]=audio.createGain()
+       out.gain.value=mix[k]/100;out.connect(audio.destination)
+     }
+     noiseBuffer=audio.createBuffer(1,Math.floor(audio.sampleRate*.4),audio.sampleRate)
+     const data=noiseBuffer.getChannelData(0),r=rng(2269)
+     for(let i=0;i<data.length;i++)data[i]=r()*2-1
+   }
+   if(audio.state!=='running')audio.resume().catch(()=>{})
+ }catch{audio=null}
+}
+for(const event of ['pointerdown','keydown','touchend'])document.addEventListener(event,unlockSound,true)
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&audio)audio.suspend().catch(()=>{})
+})
+function tone(from,to,duration,volume,type='sine',delay=0,bus='effects'){
+ if(!audio||audio.state!=='running'||!mix[bus])return
+ const time=audio.currentTime+delay,end=time+duration,gain=audio.createGain()
+ let node
+ if(type==='noise'){
+   node=audio.createBufferSource();node.buffer=noiseBuffer
+   const filter=audio.createBiquadFilter()
+   filter.frequency.setValueAtTime(from,time);filter.frequency.exponentialRampToValueAtTime(to,end)
+   node.connect(filter);filter.connect(gain)
+ }else{
+   node=audio.createOscillator();node.type=type
+   node.frequency.setValueAtTime(from,time);node.frequency.exponentialRampToValueAtTime(to,end)
+   node.connect(gain)
+ }
+ gain.gain.setValueAtTime(.0001,time)
+ gain.gain.exponentialRampToValueAtTime(volume,time+Math.min(duration*.25,bus==='music'?.16:.014))
+ gain.gain.exponentialRampToValueAtTime(.0001,end)
+ gain.connect(channels[bus]);node.start(time);node.stop(end+.02)
+}
+const cues={
+ foot:()=>tone(640,130,.095,.052,'noise'),
+ wood:()=>{tone(235,110,.13,.23,'triangle');tone(820,120,.12,.21,'noise')},
+ stone:()=>tone(1180,900,.25,.12,'triangle'),
+ cast:()=>tone(330,740,.2,.075,'triangle'),
+ slash:()=>tone(1800,350,.11,.13,'noise'),
+ hit:()=>{tone(155,42,.145,.29,'triangle');tone(2400,190,.13,.17,'noise')},
+ hurt:()=>tone(142,53,.29,.24,'triangle'),
+ growl:()=>tone(185,68,.32,.12,'triangle'),
+ find:()=>[392,587,784].forEach((v,i)=>tone(v,v,.48,.13,'sine',i*.1)),
+ rite:()=>[147,220,294,440,587,880,1175].forEach((v,i)=>tone(v*.986,v,1.4,.14,'sine',i*.158))
+}
+const lastCue={}
+function cue(key){
+ if(!audio||!mix.effects||audio.state!=='running')return
+ const at=audio.currentTime
+ if(at-lastCue[key]<.08)return
+ lastCue[key]=at;cues[key]()
+}
+const melody=[294,440,392,0,330,262,220,0,196,294,330,392,440,0,330,0]
+function soundscape(){
+ if(!audio||audio.state!=='running'||S!=='play'||ceremony)return
+ const t=audio.currentTime
+ if(t<nextNote&&t<nextAmbience)return
+ const cave=tileAt(P.x,P.y)===4,village=dist(P,VC)<390
+ if(t>=nextNote){
+   const hz=melody[noteIndex++%melody.length]*(cave?.5:village?1.125:1)
+   if(hz){
+     tone(hz,hz,2.4,.13,'sine',0,'music')
+     tone(hz/2,hz/2,2.65,.061,'triangle',.045,'music')
+   }
+   nextNote=t+1.32
+ }
+ if(t>=nextAmbience){
+   if(cave){
+     tone(490,760,.24,.05);tone(490,760,.44,.017,'sine',.22)
+   }else if(village){
+     tone(840,320,.11,.09,'noise');tone(640,115,.18,.06,'noise',.17)
+   }else if(nightShade()<.2){
+     tone(1680,2150,.22,.027);tone(2010,1350,.23,.018,'sine',.16)
+   }else tone(391,310,.76,.03)
+   nextAmbience=t+6+noteIndex%7
+ }
+}
+function soundOptions(){
+ return `<div class="sound">${Object.keys(mix).map(k=>`<label>${k==='music'?'Music':'Sound effects'}
+   <input type="range" min="0" max="100" step="5" data-vol="${k}" value="${mix[k]}"><output>${mix[k]}%</output></label>`).join('')}</div>`
+}
+function bindSound(){
+ for(const slider of ov.querySelectorAll('[data-vol]')){
+   const k=slider.dataset.vol
+   slider.oninput=()=>{
+     mix[k]=Number(slider.value);unlockSound()
+     if(audio)channels[k].gain.setTargetAtTime(mix[k]/100,audio.currentTime,.02)
+     slider.nextElementSibling.textContent=mix[k]+'%'
+     try{localStorage.setItem(audioKey,JSON.stringify(mix))}catch{}
+   }
+   slider.onchange=()=>tone(440,440,.5,.16,'sine',0,k)
+ }
+}
 
 const SKEY='goblinReborn.save.v1';
 function snapshot(){const fsave=fols.map(f=>({k:f.k,name:f.name,lv:f.lv,xp:f.xp,max:f.max,atk:f.atk,mode:f.mode,boss:f.boss,evo:f.evo,uid:f.uid,loyalty:f.loyalty,temper:f.temper,work:f.work,hp:f.hp,down:f.down}));
@@ -1724,7 +1878,7 @@ function killMob(m){const b=MOB[m.k];
  if(b.human&&!m.stray&&!m.raid)conduct(-1)
  if(m.k==='hero'){heroDown(m)}
  if(m.raid&&raid){raid.left--}}
-function hurtP(d){if(P.inv>0||S!=='play')return;d=Math.max(1,Math.round(d-defence()));P.hp-=d;P.inv=.35;shake=Math.max(shake,.15);addText(P.x-12,P.y-pr()-29,'-'+d,'#ff6b5b')}
+function hurtP(d){if(P.inv>0||S!=='play')return;d=Math.max(1,Math.round(d-defence()));P.hp-=d;if(P.tgt?.mapTrip)P.tgt=null;cue('hurt');P.inv=.35;shake=Math.max(shake,.15);addText(P.x-12,P.y-pr()-29,'-'+d,'#ff6b5b')}
 function hurtT(t,d){if(t===P)return hurtP(d);if(t.totem){if(G.camp.watch>0)d=Math.ceil(d*.65);G.totem-=d;addText(t.x,t.y-40,'-'+Math.round(d),'#ff9a6b');return}
  if(t.down)return;t.hp-=Math.max(1,d);t.flash=.1;if(t.hp<=0){t.loyalty=Math.max(0,t.loyalty-5);t.down=30;burst(t.x,t.y,'#6a9a3a',10);toast(t.name+' is hurt and retreats to the village','#ffb3a6')}}
 
@@ -1753,11 +1907,12 @@ function strikePlayer({a,gather}){
  const r=meleeReach();let any=false
  for(const m of mobs){if(!hostile(m))continue;const d=dist(m,P);if(d>r+m.r)continue;if(Math.abs(angDiff(Math.atan2(m.y-P.y,m.x-P.x),a))<1||d<pr()+m.r){hit(m,atkOf(),{melee:true,kb:bareHanded()?18:150,x:P.x,y:P.y});any=true}}
  slash(a,r,2,any?'#ffdf80':'#f4ffd6')
- if(any)shake=Math.max(shake,.065)
+ if(any){cue('hit');shake=Math.max(shake,.065)}
+ else cue('slash')
  if(!any && gather){const fx0=P.x+Math.cos(a)*14,fy0=P.y+Math.sin(a)*14,ptx=Math.floor(P.x/T),pty=Math.floor(P.y/T);let tx=-1,ty=-1,bd=1e9;
   for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const X=ptx+ox,Y=pty+oy,tt=get(X,Y);if(tt!==1&&tt!==7)continue;const cxx=X*T+16,cyy=Y*T+16;if(Math.hypot(cxx-P.x,cyy-P.y)>pr()+34)continue;const d=Math.hypot(cxx-fx0,cyy-fy0);if(d<bd){bd=d;tx=X;ty=Y}}
   const t=get(tx,ty);if(tx>=0)P.face=Math.atan2(ty*T+16-P.y,tx*T+16-P.x);
-  if((t===1||t===7)&&tx>1&&ty>1&&tx<MW-2&&ty<MH-2){const i=tid(tx,ty);thp[i]++;const cx0=tx*T+16,cy0=ty*T+16;burst(cx0,cy0,t===1?'#6aa83a':'#9a958c',5,90);shake=Math.max(shake,.05);
+  if((t===1||t===7)&&tx>1&&ty>1&&tx<MW-2&&ty<MH-2){const i=tid(tx,ty);thp[i]++;cue(t===1?'wood':'stone');const cx0=tx*T+16,cy0=ty*T+16;burst(cx0,cy0,t===1?'#6aa83a':'#9a958c',5,90);shake=Math.max(shake,.05);
    if(thp[i]>=(t===1?3:4)){thp[i]=0;setTile(tx,ty,0);G.cut.push(i);const k=t===1?'wood':'stone';G.res[k]+=2;G.st.gather+=2;addText(cx0,cy0-10,'+2 '+k,'#ffd34d')}}}}
 function doSkill(){if(P.scd>0)return;const f=P.form,A=atkOf();const costs={goblin:5,hob:12,shaman:10,sneak:8,warlord:20,berserker:15,hexer:14,storm:14,assassin:12,trapper:8,king:30};
  const c=Math.ceil(costs[f]*(hasGift('rune')?.75:1));if(P.mp<c){toast('Not enough magicules','#8fd3ff');P.scd=.3;return}
@@ -1778,7 +1933,7 @@ function doSkill(){if(P.scd>0)return;const f=P.form,A=atkOf();const costs={gobli
   case'assassin':{if(!n){P.scd=.3;return}burst(P.x,P.y,'#3a2a55',12);P.x=n.x-Math.cos(aim)*(n.r+pr()+4);P.y=n.y-Math.sin(aim)*(n.r+pr()+4);if(blocked(P.x,P.y,P.r)){P.x=n.x;P.y=n.y}P.inv=.5;hit(n,A*5,{skill:true,crit:true});fx.push({k:'ring',x:n.x,y:n.y,r0:10,r1:70,life:.3,max:.3,col:'#a77bff'});cd=2;break}
   case'trapper':if(traps.length>=6){P.scd=.3;return}traps.push({x:P.x,y:P.y,arm:.5,boom:85,dmg:A*3});cd=.9;break;
   case'king':waves.push({x:P.x,y:P.y,r:10,max:280,dmg:A*3,hit:[]});P.buff=10;shake=.25;cd=5;break}
- lastCast=now;P.mp-=c;P.scd=cd*(specialist()?.68:1);G.st.skill++}
+ lastCast=now;cue('cast');P.mp-=c;P.scd=cd*(specialist()?.68:1);G.st.skill++}
 function doEat(){if(G.res.meat<=0){toast('No meat. Hunt boars and wolves.');return}if(P.hp>=P.maxHp){toast('You are not hurt');return}G.res.meat--;burst(P.x,P.y-15,'#b1fa8b',9,65);G.st.eat=(G.st.eat||0)+1;P.hp=Math.min(P.maxHp,P.hp+40);addText(P.x,P.y-30,'+40','#7dff8a')}
 function recruitTarget(){
  if(G.q<3)return null
@@ -1952,7 +2107,11 @@ for(const [k,t] of Object.entries(tribes)){
  if(k==='ssarak')continue
  site(k,t.tile,t.name,o=>{
    stageSprite('details',13,o.x,o.y+10,false,76)
-   if(loyal(k))sparkle(o.x,o.y-28,'#a0ff90')
+   if(loyal(k)){
+     const pact=tribeState(k)
+     if(pact.supply>0)stageSprite('buildings',11,o.x+25,o.y+14,false,64)
+     sparkle(o.x,o.y-28,pact.status==='held'?'#ffd782':'#a0ff90')
+   }
  },()=>border(k),()=>G.q>=t.q && tribeState(k).status!=='contested','Talk')
 }
 function fieldRelations(m){
@@ -2111,7 +2270,8 @@ function peopleVisit(o){
      r.iron+=3;r.meat+=2;h.sacked=true;conduct(-6);hunters()
    }])
  }
- const greeting=h.rep<0?'Hunters follow your trail.':peace()?'Your travellers are welcome.':
+ const greeting=h.rep<0?'The watch has put a price on your head.':peace()?'Your travellers are welcome.':
+   h.helped?'Mara told us who saved the harvest.':
    o.id==='mill'?'The storm took our roof.':'Help Mara at the farm in Eastford or trade for iron.'
  choose(o.name,greeting+' Standing '+h.rep+' · '+r.meat+' meat · '+r.iron+' iron',options)
 }
@@ -2338,6 +2498,7 @@ function evolveMenu(sel){
 // The rite commits once before playback. Only the visual transition is transient.
 let ceremony=null
 function unveil(old){
+ cue('rite')
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
  ceremony={old,time:0}
  P.tgt=null;act={};swing=null
@@ -2569,7 +2730,7 @@ function renderVillage(){S='menu';const r=G.res;
  $('vx').onclick=()=>{hide();S='play'}}
 
 /* ================= INPUT ================= */
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&!(e.target.type==='range'&&e.key==='Escape'))return;const k=e.key.toLowerCase();
  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)&&(S==='play'||S==='talk'))e.preventDefault();
  keys[k]=true;
  if(S==='talk'&&(k==='e'||k===' '||k==='enter'||k==='j')){advance();return}
@@ -2725,16 +2886,46 @@ document.querySelectorAll('#pads [data-a]').forEach(b=>{const a=b.dataset.a;
 $('mapBtn').onclick=()=>{if(S==='play')toggleMap()};
 $('bMenu').onclick=()=>{if(S==='play')openPause()};$('bEvo').onclick=()=>{if(S==='play')evolveMenu()};$('tqb').onclick=()=>{if(S==='play')evolveMenu(G.track)};
 mini.addEventListener('click',()=>{if(S==='play')toggleMap()});
-function toggleMap(){if(bigmap){bigmap=false;hide();S='play';return}bigmap=true;S='menu';show(`<div class="panel"><h2>Greenmire</h2><canvas id="bm" class="bigmap" width="450" height="360"></canvas><p class="keys">${caches.filter(c=>!taken(c)&&discovered(c)).map(c=>esc(c.where)+" · "+esc(outfits[c.rank].weapon)+" &amp; "+esc(outfits[c.rank].armour)).join("<br>")}</p><div class="row"><button class="big alt" id="mx">Close</button></div></div>`);$('mx').onclick=toggleMap;drawMap($('bm').getContext('2d'),450,360,true)}
-const touchGuide='Drag to move or tap a destination.<br>Tap to search or talk. Hold attack to fight or gather nearby.'
+function toggleMap(){
+ if(bigmap){bigmap=false;hide();S='play';return}
+ bigmap=true;S='menu'
+ const travel=G.q>=2&&!woodland&&!chamberView
+ show(`<div class="panel"><h2>Greenmire</h2>
+   <canvas id="bm" class="bigmap" width="450" height="360" aria-label="Explored regions of Greenmire"></canvas>
+   <p class="sub" id="legend">You · white &nbsp; Goal · amber &nbsp; Discoveries · blue${travel?'<br>Tap explored ground to walk there.':''}</p>
+   <p class="keys">${caches.filter(c=>!taken(c)&&discovered(c)).map(c=>esc(c.where)+" · "+esc(outfits[c.rank].weapon)+" &amp; "+esc(outfits[c.rank].armour)).join("<br>")}</p>
+   <div class="row"><button class="big alt" id="mx">Close</button></div></div>`)
+ $('mx').onclick=toggleMap
+ const mapView=$('bm')
+ drawMap(mapView.getContext('2d'),450,360,true)
+ if(travel)mapView.onclick=e=>{
+   const box=mapView.getBoundingClientRect()
+   const x=(e.clientX-box.left-mapView.clientLeft)/mapView.clientWidth*WW
+   const y=(e.clientY-box.top-mapView.clientTop)/mapView.clientHeight*WH
+   if(x<0||x>=WW||y<0||y>=WH||!discovered({x,y})){
+     $('legend').textContent='Choose ground you have already explored.'
+     return
+   }
+   const path=findPath(P.x,P.y,x,y,true)
+   if(!path.length||dist(path.at(-1),{x,y})>72){
+     $('legend').textContent='No clear trail. Choose open ground nearby.'
+     return
+   }
+   P.tgt={x,y,path,t:0,mapTrip:true}
+   toggleMap()
+ }
+}
+const touchGuide='Tap a trail or drag to walk. Tap a foe to fight.<br>Stand beside a tree and hold attack to gather.'
 const controlsHint=keyboard=>matchMedia('(pointer:coarse)').matches?touchGuide:keyboard
-function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${standingLine()}</p><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview==='field'?'Field test · ':G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()}</p>
- ${$('tqb').hidden?'':'<p class="sub">'+esc($('tqt').textContent)+' · '+esc($('tqd').textContent)+'</p>'}<div class="row"><button class="big" id="res">Resume</button><button class="big alt" id="evb">Evolution</button><button class="big alt" id="sv">Save</button><button class="big alt" id="tt">Title screen</button></div><p class="keys">${controlsHint('Move WASD/arrows · Attack J or Space · Skill K · Use E · Eat Q · Map M')}</p></div>`);
+function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${standingLine()}</p><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview==='field'?'Field test · ':G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()}<br>Wood ${G.res.wood} · Stone ${G.res.stone} · Iron ${G.res.iron} · Meat ${G.res.meat}</p>
+ ${soundOptions()}${$('tqb').hidden?'':'<p class="sub">'+esc($('tqt').textContent)+' · '+esc($('tqd').textContent)+'</p>'}<div class="row"><button class="big" id="res">Resume</button><button class="big alt" id="evb">Evolution</button><button class="big alt" id="sv">Save</button><button class="big alt" id="tt">Title screen</button></div><p class="keys">${controlsHint('Move WASD/arrows · Attack J or Space · Skill K · Use E · Eat Q · Map M')}</p></div>`);
+ bindSound()
  $('res').onclick=()=>{hide();S='play'};$('evb').onclick=()=>evolveMenu();$('sv').onclick=()=>{if(save())toast('Game saved');hide();S='play'};$('tt').onclick=()=>{save();titleScreen()}}
 
 /* ================= UPDATE ================= */
 // Wind-ups commit to a direction. Stepping out of the arc avoids the hit.
 function windup(m,tg,b,rush=false){
+ if(dist(m,P)<270&&(m.k==='wolf'||rush||m.boss))cue('growl')
  const delay=rush?.55:b.armor?.52:m.k==='orc'?.46:b.range?.42:m.k==='wolf'?.26:.32
  m.face=tg.x<m.x?-1:1
  m.wind={rush,left:delay,total:delay,a:Math.atan2(tg.y-m.y,tg.x-m.x),tg}
@@ -2831,7 +3022,9 @@ function update(dt){
  const moved=Math.hypot(P.x-bx,P.y-by)
  walking=moved>.001
  striding=ml>.73
+ const beat=Math.floor(strideTime*3.5)
  strideTime+=moved/150
+ if(beat!==Math.floor(strideTime*3.5))cue('foot')
  if(P.tgt&&ml>.05){
    t.t=moved<.01?t.t+dt:0
    if(t.t>.25){
@@ -3229,9 +3422,13 @@ function updHud(){$('hname').textContent=G.name;$('hform').textContent=(speciali
  $('hpf').style.width=Math.max(0,P.hp/P.maxHp*100)+'%';$('hpt').textContent=Math.max(0,Math.ceil(P.hp))+' / '+P.maxHp;
  $('mpf').style.width=(P.mp/P.maxMp*100)+'%';$('mpt').textContent=Math.floor(P.mp)+' / '+P.maxMp+' magicules';$('xpf').style.width=(P.xp/xpNeed(P.lv)*100)+'%';
  const q=QUESTS[G.q];$('qt').textContent=peace()&&G.q===11?'The border treaty':peace()&&G.q===8?'Winter stores':q?q.t:'';$('qd').textContent=q?q.d():'';
- $('hres').innerHTML=`<span><i>Wood</i> ${G.res.wood}</span><span><i>Stone</i> ${G.res.stone}</span><span><i>Iron</i> ${G.res.iron}</span><span><i>Meat</i> ${G.res.meat}</span>`;
- const ph=G.tod/480;$('htod').textContent=(ph<.2||ph>.8)?'Night':(ph<.3?'Dawn':ph>.7?'Dusk':'Day')+(fols.length?` · ${fols.filter(f=>!f.down).length} followers`:'');
- updateGroveHud();drawMap(mx,150,120)}
+ const resources=`<span><i>Wood</i> ${G.res.wood}</span><span><i>Stone</i> ${G.res.stone}</span><span><i>Iron</i> ${G.res.iron}</span><span><i>Meat</i> ${G.res.meat}</span>`;
+ if($('hres').dataset.last!==resources){
+   $('hres').dataset.last=resources
+   $('hres').innerHTML=resources
+ }
+ const ph=G.tod/480;$('htod').textContent=(ph<.2||ph>.8)?'Night':(ph<.3?'Dawn':ph>.7?'Dusk':'Day')+(fols.length?` · ${fols.filter(f=>!f.down).length} ${fols.filter(f=>!f.down).length===1?'follower':'followers'}`:'');
+ updateGroveHud();if(mini.offsetWidth)drawMap(mx,150,120)}
 
 /* ================= SCREENS / LOOP ================= */
 function titleScreen(){S='title';ov.classList.add('start');stage.classList.remove('grove','birth');woodland=chamberView=false;hud.hidden=true;$('pads').hidden=true;$('lpads').hidden=true;$('dlg').hidden=true;
@@ -3267,8 +3464,12 @@ function titleScreen(){S='title';ov.classList.add('start');stage.classList.remov
  if(hs)$('cont').onclick=()=>{try{load(JSON.parse(localStorage.getItem(SKEY)))}catch(e){toast('Save could not be read');return}begin()};
  $('nw').onsubmit=e=>{e.preventDefault();const n=($('pn').value.trim().replace(/\s+/g,' ')||'Gob').slice(0,14);newState(n);map.set(BASEMAP);seen=new Uint8Array(MW*MH);fols=[];G.fols=fols;paintMini();resetWorld();begin();
   talk([['Whisper','Confirming reincarnation… complete.'],['Whisper','Species: Goblin. A gift sleeps in your voice.'],['me','Wait. The last thing I remember is the last train home… and headlights.'],['me','And now I am… small. Green. Very hungry.'],['Whisper','Recommendation: leave this cave before something eats you.']])}}
-function begin(){hide();hudT=0;S='play';hud.hidden=false;$('pads').hidden=false;$('lpads').hidden=false;reveal(P.x,P.y);last=performance.now()}
+function begin(){needsPaint=true;hide();hudT=0;S='play';hud.hidden=false;$('pads').hidden=false;$('lpads').hidden=false;reveal(P.x,P.y);last=performance.now()}
 function frame(t){const dt=clamp((t-last)/1000,0,.15);last=t
+ if(!needsPaint&&(S==='menu'||S==='pause'||S==='title')){
+   requestAnimationFrame(frame);return
+ }
+ needsPaint=false
  if(ceremony&&S==='play'){
    ceremony.time+=dt
    if(ceremony.time>=2.7)ceremony=null
@@ -3280,7 +3481,7 @@ function frame(t){const dt=clamp((t-last)/1000,0,.15);last=t
    now+=dt
    if(collapseTime>=.48)die()
  }else now+=dt*.3
- draw();if(ceremony&&S==='play')drawRite();if(S==='play')updateTrial();hudT-=dt;if(hudT<=0&&P&&G&&S!=='title'){hudT=.12;updHud()}requestAnimationFrame(frame)}
+ soundscape();draw();if(ceremony&&S==='play')drawRite();if(S==='play')updateTrial();hudT-=dt;if(hudT<=0&&P&&G&&S!=='title'){hudT=.12;updHud()}requestAnimationFrame(frame)}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>G&&P&&S!=='title'?{save:snapshot()}:{});
 function start(d){if(d&&d.save){try{load(d.save);begin();requestAnimationFrame(frame);return}catch(e){}}titleScreen();requestAnimationFrame(frame)}
@@ -3297,7 +3498,7 @@ Promise.all(artReady).then(()=>{
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
     const ready = navigator.serviceWorker.ready.then(async () => {
-      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase10-03'})
+      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase10-04'})
       if (old) return true
       const worker = registration.installing || registration.waiting
       if (worker) await new Promise((resolve, reject) => {
@@ -3308,7 +3509,7 @@ Promise.all(artReady).then(()=>{
         worker.addEventListener('statechange',check)
         check()
       })
-      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase10-03'}))
+      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase10-04'}))
     })
     let timer
     const expired = new Promise(resolve => { timer=setTimeout(()=>resolve(false),60000) })
