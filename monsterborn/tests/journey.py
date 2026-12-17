@@ -161,6 +161,29 @@ def play(browser, mobile):
         resume()
         assert js("fols[0].mode==='gather' && fols[0].xp===9 && G.res.wood===2 && fols[0].uid===1")
         print('5 recruit, refusal, food, work, identity and reload OK')
+
+        fresh("G.q=3;G.res.wood=9;Object.assign(P,tp(tribes.ash.tile));P.y+=38")
+        for _ in range(2):
+            click('[data-a=use]')
+            click('[data-choice="0"]')
+            tick()
+        click('[data-a=use]')
+        shot('06-terms')
+        click('[data-choice="1"]')
+        resume()
+        assert js("loyal('ash') && G.res.wood===2 && G.res.stone===2 && tribeState('ash').supply===2")
+        click('[data-a=use]')
+        click('[data-choice="1"]')
+        resume()
+        assert js("G.res.stone===4 && tribeState('ash').supply===1")
+        fresh("G.q=3;Object.assign(P,tp(tribes.ash.tile));P.y+=38")
+        click('[data-a=use]')
+        click('button:text-is("Challenge Kes")')
+        js("hit(mobs.find(m=>m.chief),500,{src:'fol'})")
+        click('button:text-is("Take the crossing")')
+        resume()
+        assert js("tribeState('ash').status==='held' && G.infamy===1 && G.res.stone===4 && !mobs.some(m=>m.chief)")
+        print('6 treaty, supply, challenge, conquest and reload OK')
         # NEXT
         assert not errors,errors
     except Exception:

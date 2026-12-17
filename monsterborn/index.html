@@ -1419,20 +1419,20 @@ const hostile=m=>!m.ally&&!m.submit&&!m.dead;
 function nearestHostile(x,y,max,ex){let b=null,bd=max*max;for(const m of mobs){if(!hostile(m)||(ex&&ex.includes(m)))continue;const d=(m.x-x)**2+(m.y-y)**2;if(d<bd){bd=d;b=m}}return b}
 
 /* ================= MOBS ================= */
-function mkMob(k,x,y,o={}){const b=MOB[k];const m={id:++uid,k,x,y,home:{x,y},r:b.r,hp:b.hp,max:b.hp,atk:b.atk,spd:b.spd*rand(.92,1.08),cd:rand(.5,1.5),flash:0,slow:0,vx:0,vy:0,face:1,wt:0,wx:x,wy:y,scd:3,...o};if(b.boss){m.boss=b.boss}mobs.push(m);return m}
+function mkMob(k,x,y,o={}){const b=MOB[k];const m={id:++uid,k,x,y,home:{x,y},r:b.r,hp:b.hp,max:b.hp,atk:b.atk,spd:b.spd*rand(.92,1.08),cd:rand(.5,1.5),flash:0,slow:0,vx:0,vy:0,face:1,wt:0,wx:x,wy:y,scd:3,...o};if(b.boss){m.boss=b.boss}fieldRelations(m);mobs.push(m);return m}
 function mkFol(f){
  const b=MOB[f.k]
  G.followSeq=Math.max(G.followSeq||0,f.uid||0)
  const uid=f.uid||++G.followSeq
  return{...f,uid,loyalty:f.loyalty??(f.boss?45:55),work:f.work||0,
   temper:f.temper||(f.boss?'proud':uid%2?'bold':'wary'),x:P?P.x+rand(-30,30):0,y:P?P.y+rand(-30,30):0,r:b.r*(f.evo?1.15:1)*(f.boss?.8:1),hp:f.hp??f.max,cd:0,down:f.down||0,flash:0,face:1}}
-function resetWorld(){G.found??={};G.deeds??={blows:0,casts:0};swing=null;mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
+function resetWorld(){G.tribes??={};G.found??={};G.deeds??={blows:0,casts:0};swing=null;mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
  for(const f of fols){const a=f.mode==='follow'?P:followerAnchor(f);f.x=a.x+rand(-40,40);f.y=a.y+rand(-40,40)}
  markBuildings();terrainCache.clear();cover.clear();thp.fill(0);strayG={};rebuildVil();populateGrove();
  lastCast=lastUse=-1;walking=false;keys={};act={};joy=null;shake=0;hudT=0;
  ensureBosses()}
-function ensureBosses(){const want={alpha:LOC.den,queen:LOC.queen,warboss:[84,111]};
- for(const k in want){if(G.boss[k]==='recruited'||mobs.some(m=>m.k===k))continue;const p=tp(want[k]);mkMob(k,p.x,p.y)}
+function ensureBosses(){spawnChief();const want={alpha:LOC.den,queen:LOC.queen,warboss:[84,111]};
+ for(const k in want){if((tribes[k]?loyal(k):G.boss[k]==='recruited')||mobs.some(m=>m.k===k))continue;const p=tp(want[k]);mkMob(k,p.x,p.y)}
  if(G.q===9&&G.flags.duel&&G.boss.ssarak!=='recruited'&&!mobs.some(m=>m.k==='ssarak')){mkMob('ssarak',SSNPC.x,SSNPC.y)}}
 function zoneAt(tx,ty){const t=get(tx,ty);if(t===4)return tx>100?'necave':'nwcave';
  if(ell(tx,ty,82,104,27,15)<1)return'bog';if(ell(tx,ty,42,80,22,16)<1)return'lake';
@@ -1531,6 +1531,15 @@ function hit(m,d,o={}){if(!hostile(m))return
    killMob(m)
  }}
 function killMob(m){const b=MOB[m.k];
+ if(m.chief==='ash'){
+   m.dead=1
+   choose('Kes yields','The scouts lower their blades. Who will keep the crossing?',[
+     ['Let the scouts govern',()=>claim('ash','allied')],
+     ['Take the crossing',()=>{claim('ash','held');G.res.stone+=4}],
+     ['Recruit Kes',()=>{claim('ash','joined');addFol('outcast','Kes');G.named++},folCount()<folCap()]
+   ],()=>{tribeState('ash').status='neutral';save()})
+   return
+ }
  if(b.rec&&m.boss){m.hp=1;m.submit=1;m.slow=0;burst(m.x,m.y,'#ffd34d',30);shake=.4;bossSubmit(m);return}
  if(m.groveFlag)G.flags[m.groveFlag]=true;
  fx.push({k:'fall',actor:m,life:.42,max:.42});
@@ -1597,7 +1606,7 @@ function doUse(){
  if(dt2<80&&G.q>=3&&(dt2<de||de>=70)){villageMenu();return}
  if(de<70&&G.q>=1){talkElder();return}
  if(dt2<80&&G.q>=3){villageMenu();return}
- if(dist(P,SSNPC)<80&&!G.flags.duel&&G.boss.ssarak!=='recruited'){talkSsarak();return}
+ if(dist(P,SSNPC)<80&&!G.flags.duel){talkSsarak();return}
  toast('Nothing to use here')}
 const dazed=m=>!m.boss&&!MOB[m.k].human&&!m.ally&&!m.dead&&m.hp<m.max*.3;
 
@@ -1678,11 +1687,86 @@ function nameMob(m){if(G.q<3){toast('Something stirs inside you… but not yet.'
  if(folCount()>=folCap()){toast('No room: build more huts in the village ('+folCount()+'/'+folCap()+')','#ffb3a6');return}
  if(P.mp<15){toast('Naming needs 15 magicules','#8fd3ff');return}
  openName('Name this '+MOB[m.k].n,'Your magicules will flow into it. It becomes yours.',rname(),nm=>{if(m.dead){toast('It got away');return}P.mp-=15;m.dead=1;if(m.groveFlag)G.flags[m.groveFlag]=true;const f=addFol(m.k,nm);G.named++;burst(f.x,f.y,'#8fd3ff',24);toast(nm+' the '+MOB[m.k].n+' joins you!','#b6f36a')})}
+// Negotiating at a border and winning a duel are two routes to loyalty.
+// A treaty never fabricates a named companion or overwrites a recruited boss.
+const tribes={
+ ash:{name:'Ash Hollow',leader:'Kes',kind:'outcast',tile:[86,57],q:3,want:'wood',offer:'stone'},
+ alpha:{name:'North Pack',leader:'Direwolf Alpha',kind:'wolf',tile:[79,15],q:5,want:'meat',offer:'wood'},
+ ssarak:{name:'Reed Kin',leader:'Chief Ssarak',kind:'lizard',tile:[21,80],q:9,want:'wood',offer:'iron'},
+ warboss:{name:'Mire Clan',leader:'Grumhak',kind:'orc',tile:[86,103],q:10,want:'meat',offer:'iron'}
+}
+function tribeState(k){
+ return G.tribes[k]??={trust:G.boss[k]==='recruited'?3:0,status:G.boss[k]==='recruited'?'joined':'neutral',supply:0}
+}
+const loyal=k=>G.boss[k]==='recruited'||['allied','joined','held'].includes(tribeState(k).status)
+function claim(k,status){
+ const f=tribeState(k),t=tribes[k]
+ if(loyal(k))return
+ f.status=status;f.trust=status==='held'?0:3;f.supply=2
+ if(k==='ssarak'){G.flags.lizAlly=1;delete G.flags.duel}
+ for(const m of mobs){
+   if(m.k===k || m.chief===k)m.dead=1
+   if(m.k===t.kind&&!m.stray&&!m.raid)m.ally=1
+ }
+ if(status==='held')G.infamy=(G.infamy||0)+1
+ toast(t.name+' · '+status)
+}
+function border(k){
+ const t=tribes[k],f=tribeState(k),cost=t.want,price=hasGift('oath')?2:3
+ const choices=[]
+ if(loyal(k)){
+   choices.push(['Supply outpost · 2 '+cost,()=>{
+     G.res[cost]-=2;f.supply+=2;f.trust=Math.min(6,f.trust+1)
+     toast('Stores replenished')
+   },G.res[cost]>=2 && f.supply<4])
+   choices.push(['Collect 2 '+t.offer,()=>{
+     f.supply--;G.res[t.offer]+=2;toast('+2 '+t.offer)
+   },f.supply>0])
+ }else{
+   choices.push(['Trade 2 '+cost+' for 1 '+t.offer,()=>{
+     G.res[cost]-=2;G.res[t.offer]++;f.trust=Math.min(3,f.trust+1);toast(t.name+' trust +1')
+   },G.res[cost]>=2])
+   choices.push(['Ally · trust 2 or authority 4 · '+price+' '+cost,()=>{
+     G.res[cost]-=price;claim(k,'allied')
+   },G.res[cost]>=price&&(f.trust>=2||authority()>=4)])
+   choices.push(['Demand surrender · authority 6',()=>claim(k,'held'),authority()>=6])
+   if(k==='ssarak')choices.push(['Challenge Ssarak',duelSsarak,!G.flags.duel])
+   else if(k==='ash')choices.push(['Challenge Kes',()=>{
+     f.status='contested';spawnChief()
+   },f.status!=='contested'])
+   else choices.push(['Challenge the leader',()=>{
+     const boss=mobs.find(m=>m.k===k)
+     if(boss){boss.angry=1;boss.hunting=k==='alpha';toast(t.leader+' accepts your challenge!')}
+   }])
+ }
+ choose(t.name,t.leader+' · '+f.status+' · Trust '+f.trust+' · Authority '+authority()+
+   (loyal(k)?' · Stores '+f.supply+'. Keep the outpost supplied for local support.':'. Trade twice to win a hearing.'),choices)
+}
+function spawnChief(){
+ if(tribeState('ash').status!=='contested'||mobs.some(m=>!m.dead&&m.chief==='ash'))return
+ const p=tp(tribes.ash.tile)
+ mkMob('outcast',p.x,p.y,{chief:'ash',hp:165,max:165,atk:14,angry:1,watch:220})
+}
+for(const [k,t] of Object.entries(tribes)){
+ if(k==='ssarak')continue
+ site(k,t.tile,t.name,o=>{
+   stageSprite('details',13,o.x,o.y+10,false,76)
+   if(loyal(k))sparkle(o.x,o.y-28,'#a0ff90')
+ },()=>border(k),()=>G.q>=t.q && tribeState(k).status!=='contested','Talk')
+}
+function fieldRelations(m){
+ if(m.raid||m.stray||m.chief||m.boss||m.groveFlag)return
+ for(const [k,t] of Object.entries(tribes))if(m.k===t.kind && loyal(k)){
+   m.ally=1
+   return
+ }
+}
+
 function bossSubmit(m){const L={alpha:[['Direwolf Alpha','*The great wolf lowers its head. It will not fight a stronger pack leader.*']],
  queen:[['Spider Queen','Clever little goblin… I will weave for you, if you feed my brood.']],
  ssarak:[['Chief Ssarak','Ssss… strong. Small, but strong. The lake people follow you, Chief '+G.name+'.']],
  warboss:[['Warboss Grumhak','Grumhak… beaten by a goblin? Hrrm. Feed my clan, and we fight for you.']]}[m.k];
- talk(L,()=>{openName('Name the '+MOB[m.k].n,'A boss that submits keeps its strength. It does not take a hut slot.',{alpha:rname(),queen:'Arachne',ssarak:'Ssarak',warboss:'Grumhak'}[m.k],nm=>{m.dead=1;G.boss[m.k]='recruited';const f=addFol(m.k,nm,1);burst(f.x,f.y,'#ffd34d',40);toast(nm+' swears loyalty!','#ffd34d');if(m.k==='ssarak'){G.flags.lizAlly=1;mobs.forEach(o=>{if(o.k==='lizard')o.ally=1})}},true)})}
+ talk(L,()=>{openName('Name the '+MOB[m.k].n,'A boss that submits keeps its strength. It does not take a hut slot.',{alpha:rname(),queen:'Arachne',ssarak:'Ssarak',warboss:'Grumhak'}[m.k],nm=>{m.dead=1;if(tribes[m.k])claim(m.k,'joined');G.boss[m.k]='recruited';const f=addFol(m.k,nm,1);burst(f.x,f.y,'#ffd34d',40);toast(nm+' swears loyalty!','#ffd34d');save();if(m.k==='ssarak'){G.flags.lizAlly=1;mobs.forEach(o=>{if(o.k==='lizard')o.ally=1})}},true)})}
 function heroDown(m){G.flags.hero=1;if(raid){mobs.forEach(o=>{if(o.raid&&!o.dead){o.dead=1;burst(o.x,o.y,'#ccc',6)}});raid=null}
  talk([['Hero Aldric','A goblin… who builds, and names, and protects his own. Maybe the kingdom was wrong about you.'],['Hero Aldric','*He drops his sword and limps back down the east road.*']])}
 
@@ -1709,17 +1793,17 @@ const QUESTS=[
   done:()=>talk([['Elder Gobb','A real roof! The young ones are already fighting over it.'],['Elder Gobb','Chief… the old stories speak of rulers who could give names. A named monster grows strong and loyal.'],['Whisper','Unique skill Namegiver unlocked. Weaken a monster below 30% health, then press Use. Cost: 15 magicules.'],['Elder Gobb','Our own goblins will work for you too. Give them jobs or names at the totem. And if you find lost goblins out there, bring them home.']])},
  {t:'The power of names',d:()=>'Weaken a slime or boar (below 30% health), stand close and press Use (E) to name it.',tg:()=>null,chk:()=>G.named>=1,xp:100,
   done:()=>talk([['Whisper','Naming successful. A bond has formed.'],['Elder Gobb','Ha! Look at it, it follows you like a pup.'],['Elder Gobb','Now, the wolves. Their leader, the Direwolf Alpha, lairs in a den at the far north of the woods. Break him and the woods are ours.']])},
- {t:'The Alpha',d:()=>'Defeat the Direwolf Alpha in the north woods.',tg:()=>mobs.find(m=>m.k==='alpha'&&(m.hunting||m.returning))||tp(LOC.den),chk:()=>G.boss.alpha==='recruited',xp:300,
-  done:()=>talk([['Elder Gobb','The Alpha himself, at your side! The forest will speak of this.'],['Elder Gobb','But hunters smell power. Humans are walking the east road. Drive their scouts off.']])},
+ {t:'The Alpha',d:()=>'Meet the pack at the banner north of the woods or challenge the Alpha.',tg:()=>mobs.find(m=>m.k==='alpha'&&(m.hunting||m.returning))||tp(LOC.den),chk:()=>loyal('alpha'),xp:300,
+  done:()=>talk([['Elder Gobb','The Alpha has pledged the pack! The forest will speak of this.'],['Elder Gobb','But hunters smell power. Humans are walking the east road. Drive their scouts off.']])},
  {t:'Strangers on the road',d:()=>`Defeat adventurers near the east road supply chest (${G.qc}/4).`,tg:()=>tp(LOC.road),chk:()=>G.qc>=4,xp:250,
   done:()=>talk([['Elder Gobb','They will come back with more. We need walls and better blades.'],['Elder Gobb','Build a Palisade and a Forge. The forge needs iron: take it from the adventurers.']])},
  {t:'Fortify',d:()=>{const b=G.bld;return`Build a Palisade ${b.palisade?'✓':'✗'} and a Forge ${b.forge?'✓':'✗'} at the totem. Adventurers drop iron.`},tg:()=>TOTEM,chk:()=>G.bld.palisade&&G.bld.forge,xp:200,
   done:()=>talk([['Whisper','Warning: a hostile party is approaching from the east.'],['Elder Gobb','Here they come! Protect the totem, chief!']],()=>{raidTimer=4})},
  {t:'Hold the line',d:()=>raid?`Defend the village totem! Raiders left: ${raid.left}`:'Raiders are coming from the east road. Get to the village.',tg:()=>TOTEM,chk:()=>G.flags.raid1,xp:450,
   done:()=>talk([['Elder Gobb','We held! {v} still stands!'],['Elder Gobb','The lizardfolk of the western lake have been watching us. Their chief, Ssarak, respects only strength. Go and talk to him.']])},
- {t:'The lake people',d:()=>G.flags.duel?'Win the duel against Chief Ssarak.':'Find Chief Ssarak at the lizardfolk camp on the western lake shore.',tg:()=>SSNPC,chk:()=>G.boss.ssarak==='recruited',xp:400,
-  done:()=>talk([['Elder Gobb','Lizardfolk at our side! Truly, a nation is forming.'],['Elder Gobb','But listen, the orcs of the southern bog are starving. Warboss Grumhak is coming for our food. Raid his armour chest in the stronghold and stop him in the bog.']])},
- {t:'The orc horde',d:()=>'Defeat Warboss Grumhak deep in the southern bog.',tg:()=>tp([84,111]),chk:()=>G.boss.warboss==='recruited',xp:700,
+ {t:'The lake people',d:()=>G.flags.duel?'Win the duel against Chief Ssarak.':'Find Chief Ssarak at the lizardfolk camp on the western lake shore.',tg:()=>SSNPC,chk:()=>loyal('ssarak'),xp:400,
+  done:()=>talk([['Elder Gobb','Lizardfolk at our side! Truly, a nation is forming.'],['Elder Gobb','But listen, the orcs of the southern bog are starving. Warboss Grumhak is coming for our food. Bring food to their banner or face Grumhak in the bog.']])},
+ {t:'The orc horde',d:()=>'Supply the Mire Clan at its banner or defeat Grumhak.',tg:()=>tp([84,111]),chk:()=>loyal('warboss'),xp:700,
   done:()=>talk([['Whisper','Alert: the human kingdom has declared Greenmire a threat.'],['Whisper','The Hero Aldric marches on {v} with knights.'],['Elder Gobb','Everyone to the village! This is the fight that decides everything.']],()=>{raidTimer=6})},
  {t:"The Hero's crusade",d:()=>raid?`Defeat Hero Aldric and his knights at the village! Foes left: ${raid.left}`:'The Hero is coming from the east road. Defend the village.',tg:()=>TOTEM,chk:()=>G.flags.hero,xp:1200,
   done:()=>talk([['Whisper','Achievement: a monster nation has been founded.'],['Elder Gobb','Long live Chief {name}! Long live {v}!'],['Elder Gobb','…They say a Spider Queen sleeps in the north-east mountain. Our chief is not done yet, I think.']],()=>{G.flags.won=1;save();S='menu';show(`<div class="panel"><h2 class="gold">${esc(G.vname)} is a nation</h2><p class="sub">You started as a nameless goblin in a cave. Now monsters and humans speak your name.<br>The world stays open: hunt the Spider Queen, evolve, grow your village.</p><div class="row"><button class="big" id="cont">Keep playing</button></div></div>`);$('cont').onclick=()=>{hide();S='play'}})},
@@ -1733,7 +1817,11 @@ if(G.seekMaster&&canMaster()){masterRite();return}
 const rk=G.q>=2&&riteReady();if(rk){rite(rk);return}
  const lines={2:'The north woods are up the trail. Wolves hunt in packs, so watch your back.',3:'Wood comes from trees. Hit them a few times. Then use the totem to build.',4:'Weaken a slime or boar, then use your gift on it before it gets away.',5:'The Alpha den is at the very top of the north woods.',6:'The east road leads to the human lands.',7:'Palisade and forge, chief. Iron comes from adventurers.',9:'Ssarak camps on the west shore of the lake.',10:'The bog is south. Bring your strongest.'}[G.q]||(G.q>=12?'Our people have never been so happy, chief.':'Do not worry about an old goblin, chief.');
  talk([['Elder Gobb',(specialist()?'Master, ':G.gift?gifts[G.gift].name+', ':'')+lines]])}
-function talkSsarak(){if(G.q<9){talk([['Lizardman','Ssss. Goblin. Go away before we eat you.']]);return}
+function talkSsarak(){
+ if(G.q>=9)return border('ssarak')
+ duelSsarak()
+}
+function duelSsarak(){if(G.q<9){talk([['Lizardman','Ssss. Goblin. Go away before we eat you.']]);return}
  talk([['Chief Ssarak','The little goblin chief. You want our spears at your side?'],['Chief Ssarak','Then show me your strength. Duel me!']],()=>{G.flags.duel=1;mkMob('ssarak',SSNPC.x,SSNPC.y).angry=1})}
 
 /* ================= RAIDS ================= */
@@ -1756,7 +1844,7 @@ const gifts={
 }
 const hasGift=k=>G.gift===k
 const specialist=()=>G.mastery===P.form
-const authority=()=>FORMS[P.form].tier+Math.min(3,G.rescued.length)+Number(hasGift('oath'))+Number(specialist())+Object.values(G.boss).filter(v=>v==='recruited').length
+const authority=()=>FORMS[P.form].tier+Object.values(G.tribes).filter(t=>t.status==='allied').length+Math.min(3,G.rescued.length)+Number(hasGift('oath'))+Number(specialist())+Object.values(G.boss).filter(v=>v==='recruited').length
 const calling=k=>({warlord:'oath',berserker:'blade',hexer:'rune',storm:'rune',assassin:'veil',trapper:'veil'})[k]
 function canMaster(){
  const k=calling(P.form)
@@ -1803,13 +1891,13 @@ const TRIALS={
  hob:{t:"The Brute's Hunger",s:'Hobgoblins are born from goblins who hunt hard and eat well. Prove you are one of them.',steps:[['Defeat 15 beasts (wolves, boars, spiders)',()=>G.st.beast,15],['Eat 5 pieces of meat',()=>G.st.eat,5],['Build a hut in the village',()=>G.bld.hut,1],['Reach level 6',()=>P.lv,6]]},
  shaman:{t:'Whispers of Magic',s:'The Whisper speaks louder to goblins who use their magicules. Train your gift.',steps:[['Use your skill 25 times',()=>G.st.skill,25],['Name a monster',()=>G.named,1],['Reach level 6',()=>P.lv,6]]},
  sneak:{t:'The Night Path',s:'Sneaks are made in the dark. Learn the forest, then learn to hunt at night.',steps:[['Explore 12% of Greenmire',explPct,12],['Defeat 8 monsters at night',()=>G.st.night,8],['Reach level 6',()=>P.lv,6]]},
- warlord:{t:'Lord of the Pack',s:'A warlord is measured by who follows him into battle.',steps:[['Have 4 followers',()=>fols.length,4],["Win the Direwolf Alpha's loyalty",()=>G.boss.alpha==='recruited'?1:0,1],['Build a palisade',()=>G.bld.palisade,1],['Reach level 14',()=>P.lv,14]]},
+ warlord:{t:'Lord of the Pack',s:'A warlord is measured by who follows him into battle.',steps:[['Have 4 followers',()=>fols.length,4],["Win the Direwolf Alpha's loyalty",()=>loyal('alpha')?1:0,1],['Build a palisade',()=>G.bld.palisade,1],['Reach level 14',()=>P.lv,14]]},
  berserker:{t:'Blood and Fury',s:'Berserkers never stop fighting. Neither should you.',steps:[['Defeat 150 monsters',()=>G.kills,150],['Defeat 15 adventurers',()=>G.st.human,15],['Reach level 14',()=>P.lv,14]]},
  hexer:{t:'The Old Curses',s:'Hexers bind spirits with names and old stone shrines.',steps:[['Name 4 monsters',()=>G.named,4],['Build a shrine',()=>G.bld.shrine,1],['Use your skill 120 times',()=>G.st.skill,120],['Reach level 14',()=>P.lv,14]]},
  storm:{t:'Call the Storm',s:'Lightning answers goblins who pray loudly and fight often.',steps:[['Build a shrine',()=>G.bld.shrine,1],['Use your skill 150 times',()=>G.st.skill,150],['Defeat 10 adventurers',()=>G.st.human,10],['Reach level 14',()=>P.lv,14]]},
  assassin:{t:"Shadow's Edge",s:'Assassins own the night and know every path in the forest.',steps:[['Defeat 40 monsters at night',()=>G.st.night,40],['Explore 45% of Greenmire',explPct,45],['Reach level 14',()=>P.lv,14]]},
  trapper:{t:'The Cunning Path',s:'Trapmasters build, gather and let the forest do the killing.',steps:[['Gather 120 wood or stone',()=>G.st.gather,120],['Build a watchtower',()=>G.bld.tower,1],['Reach level 14',()=>P.lv,14]]},
- king:{t:'Crown of Greenmire',s:'Only a goblin who rules the whole forest may wear the crown.',steps:[["Win Chief Ssarak's loyalty",()=>G.boss.ssarak==='recruited'?1:0,1],["Win Warboss Grumhak's loyalty",()=>G.boss.warboss==='recruited'?1:0,1],['Build every village building',allBuilt,1],['Have 6 followers',()=>fols.length,6],['Reach level 22',()=>P.lv,22]]}
+ king:{t:'Crown of Greenmire',s:'Only a goblin who rules the whole forest may wear the crown.',steps:[["Win Chief Ssarak's loyalty",()=>loyal('ssarak')?1:0,1],["Win Warboss Grumhak's loyalty",()=>loyal('warboss')?1:0,1],['Build every village building',allBuilt,1],['Have 6 followers',()=>fols.length,6],['Reach level 22',()=>P.lv,22]]}
 };
 const nextForms=()=>{if(specialist())return [];const t=FORMS[P.form].tier+1;return Object.keys(FORMS).filter(k=>FORMS[k].tier===t&&(!FORMS[k].from||FORMS[k].from===P.form))};
 const trialDone=k=>TRIALS[k].steps.every(([,f,n])=>f()>=n);
@@ -2080,7 +2168,7 @@ function update(dt){
  let ml=Math.hypot(mxv,myv);if(ml>1){mxv/=ml;myv/=ml}
  if(ml>.05)P.tgt=null;else if(P.tgt){const t=P.tgt,m=t.m;
   if(m&&(m.dead||m.submit))P.tgt=null;
-  else if(t.npc&&dist(P,t.npc)<58){const n=t.npc;P.tgt=null;if(n.use)useSite(n);else if(n===TOTEM&&G.q>=3)villageMenu();else if(n===ELDER&&G.q>=1)talkElder();else if(n===SSNPC&&!G.flags.duel&&G.boss.ssarak!=='recruited')talkSsarak();else doUse()}
+  else if(t.npc&&dist(P,t.npc)<58){const n=t.npc;P.tgt=null;if(n.use)useSite(n);else if(n===TOTEM&&G.q>=3)villageMenu();else if(n===ELDER&&G.q>=1)talkElder();else if(n===SSNPC&&!G.flags.duel)talkSsarak();else doUse()}
   else if(m){
     t.rp=(t.rp||0)-dt
     const d=dist(P,m)
@@ -2324,7 +2412,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  for(const c of clouds){cx.globalAlpha=Math.min(1,c.life)*.35;circ(c.x,c.y,c.r,'#5fbf3a');cx.globalAlpha=Math.min(1,c.life)*.4;circ(c.x+Math.sin(now*3)*10,c.y,c.r*.55,'#9be36a');cx.globalAlpha=1}
  // entities
  for(const m of mobs)if(Math.abs(m.x-P.x)<vw&&Math.abs(m.y-P.y)<vh)ents.push({y:m.y,m});for(const f of fols)if(!f.down)ents.push({y:f.y,f});for(const v of villagers)ents.push({y:v.y,v});for(const st of STRAYS){if(G.rescued.includes(st.id))continue;const p=tp(st.t);if(Math.abs(p.x-P.x)<vw&&Math.abs(p.y-P.y)<vh)ents.push({y:p.y,st})}
- if(G.q>=1||dist(P,ELDER)<900)ents.push({y:ELDER.y,el:1});if(G.boss.ssarak!=='recruited'&&!mobs.some(m=>m.k==='ssarak'))ents.push({y:SSNPC.y,ss:1});ents.push({y:P.y,pl:1});ents.sort((a,b)=>a.y-b.y);
+ if(G.q>=1||dist(P,ELDER)<900)ents.push({y:ELDER.y,el:1});if(!mobs.some(m=>m.k==='ssarak')&&(!loyal('ssarak')||G.boss.ssarak!=='recruited'))ents.push({y:SSNPC.y,ss:1});ents.push({y:P.y,pl:1});ents.sort((a,b)=>a.y-b.y);
 
  for(const o of ents){
   if(o.site){paintSite(o.site);continue}
@@ -2336,6 +2424,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
    if(m.boss&&!m.submit&&(m.angry||m.hp<m.max)){const bw=80;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,6);cx.fillStyle='#ffd34d';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),6);label(MOB[m.k].n,m.x,bar-6,'#ffd34d')}
    else if(m.hp<m.max&&!m.submit){const bw=m.r*2;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,4);cx.fillStyle=dazed(m)?'#8fd3ff':'#e05544';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),4)}
    if(dazed(m)&&dist(m,P)<140&&(!woodland||G.q>=3))label(G.q>=3?'E: Name':'dazed',m.x,bar-6,'#8fd3ff');
+   if(m.chief)label('Kes',m.x,bar-6,'#ffe8aa')
    if(m.ally&&dist(m,P)<120)label('ally',m.x,bar,'#b6f36a')}
   else if(o.f){
     const f=o.f
@@ -2361,7 +2450,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
   }else if(o.ss){
     const top=monster({...SSNPC,k:'ssarak',face:-1,id:0})
     label('Chief Ssarak',SSNPC.x,top-3,'#f6e7c8')
-    if(G.q===9)targetMarker(SSNPC.x,top-23)
+    if(G.q===9&&!loyal('ssarak'))targetMarker(SSNPC.x,top-23)
   }
   else{if(P.spin>0){cx.globalAlpha=.3;circ(P.x,P.y,80,'#ff7a5a');cx.globalAlpha=1}if(S==='falling'||S==='dead'){
     cx.save()
@@ -2520,7 +2609,7 @@ Promise.all(artReady).then(()=>{
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
     const ready = navigator.serviceWorker.ready.then(async () => {
-      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase5-01'})
+      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase6-01'})
       if (old) return true
       const worker = registration.installing || registration.waiting
       if (worker) await new Promise((resolve, reject) => {
@@ -2531,7 +2620,7 @@ Promise.all(artReady).then(()=>{
         worker.addEventListener('statechange',check)
         check()
       })
-      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase5-01'}))
+      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase6-01'}))
     })
     let timer
     const expired = new Promise(resolve => { timer=setTimeout(()=>resolve(false),60000) })

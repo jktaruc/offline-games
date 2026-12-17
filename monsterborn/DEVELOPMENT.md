@@ -17,3 +17,7 @@ All existing forms and trial thresholds remain available. Survival with weapons,
 ## 5 · Give companions memories and field duties
 
 The snared wolf near the northwestern tents can be freed with food, shelter or authority. Trust and temperament govern retreats and dangerous assignments. Local work grants experience, scouting reveals the trail, patrols maintain the totem, and only nearby companions gain kill experience. Tested rescue, naming, a refused hunt, food, gathering, experience and save identity on both layouts. The management controls use the existing Followers tab. Individual companion story arcs remain limited.
+
+## 6 · Negotiate and contest the borderlands
+
+Ash Hollow, North Pack, Reed Kin and Mire Clan have independent trust, terms and outpost stores. Banners or Ssarak offer trade, treaties and demands backed by authority. Traditional boss naming stays available through victory. Tested Ash trade, loyalty, finite stores, resupply accounting and conquest persistence on both layouts. The conquest scenario forces the final damage event. The other chiefs use their existing combat encounters. Frontier ownership is local to outposts.
