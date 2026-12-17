@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MONSTERBORN · Greenmire Forest</title>
 <meta name="claude:search" content="A playable open-world browser RPG where you are reincarnated as a weak goblin in a large forest. You explore caves, woods, a lake and a swamp, fight monsters and human adventurers, give names to monsters so they become loyal followers, build up a goblin village, and follow a story quest line while evolving toward Goblin King. Top-down 2D pixel-style action game in the spirit of reincarnated-as-a-monster isekai stories, with saves in the browser.">
 <style>
@@ -145,7 +145,7 @@ body{background:#080f12;font-family:system-ui,sans-serif}
 .quest b{font-family:Georgia,serif;font-size:18px;color:#ffe6a2;margin:0 0 3px}
 .quest b:before{content:"";display:inline-block;width:7px;height:7px;border:2px solid #ffca65;transform:rotate(45deg);margin:0 10px 1px 0}
 #kit{display:inline-block;padding:5px 12px;background:#10191bcd;font-size:12px;color:#f0dfba}
-#kit[hidden],.topb[hidden],.grove #mini,.grove .res,.grove #tqb,.grove #bEvo{display:none}
+#kit[hidden],.topb[hidden],.grove #mini,.grove .res,.grove #bEvo{display:none}
 .grove .quest{position:absolute;left:0;bottom:22px;width:min(380px,48vw);padding:10px 12px}
 .side{display:flex;flex-direction:column;align-items:end}
 .tod{font-variant:small-caps;font-size:15px;letter-spacing:1.5px;color:#ffe5ae;font-weight:700;background:#0a151bd4;padding:4px 10px}
@@ -219,7 +219,7 @@ body{background:#080f12;font-family:system-ui,sans-serif}
 .stage .topb{inset:20px 22px auto auto}
 .stage .tod{margin-top:53px;order:-1}
 #mapBtn{display:block}
-#mini,#tqb,.birth #bEvo,.birth .res,.birth .tod{display:none}
+#mini,.birth #bEvo,.birth .res,.birth .tod{display:none}
 .stats.compact{padding-left:12px}
 .stage .quest{position:absolute;left:0;bottom:22px;width:min(395px,45vw);padding:10px 12px}
 .stage .quest[hidden]{display:none}
@@ -256,7 +256,7 @@ body{background:#080f12;font-family:system-ui,sans-serif}
  .stage .topb{flex-wrap:wrap;max-width:calc(100vw - 232px);justify-content:end;gap:7px}
  .topb button,#mapBtn{font-size:11px;padding:0 6px}
  .res,.stage .tod{display:none}
- .stage #toast{top:26%;font-size:13px}
+ .stage #toast{top:calc(var(--top) + 100px);font-size:12px}
  .stage #kit{font-size:11px}
  .ov.start .panel{padding:16px}
  .ov.start .big{font-size:14px;padding:8px}
@@ -286,6 +286,55 @@ body{background:#080f12;font-family:system-ui,sans-serif}
  .ov.start .big{min-height:40px;padding:6px 14px;font-size:14px}
  .ov.start .field{padding:4px 10px}
 }
+/* Reserve an input rail outside the canvas, including when the browser bars resize. */
+.stage{display:grid;grid-template-rows:minmax(0,1fr) auto;
+ --left:max(12px,env(safe-area-inset-left));--right:max(12px,env(safe-area-inset-right));
+ --top:max(10px,env(safe-area-inset-top))}
+.stage #cv{position:relative;min-height:0;touch-action:none}
+.stage .hud{inset:var(--top) var(--right) auto var(--left)}
+.stage .topb{top:var(--top);right:var(--right)}
+#dock{display:flex;align-items:center;justify-content:space-between;gap:10px;
+ padding:9px var(--right) max(12px,env(safe-area-inset-bottom)) var(--left);
+ background:#0c171b;border-top:2px solid #735b38}
+#dock:has(.pads[hidden]){display:none}
+#dock .pads{position:static;flex:none;padding:0}
+#quests{flex:1}
+#dock #tqb{display:block;text-align:left;pointer-events:auto;min-height:42px;width:100%;
+ margin-top:4px;border-top:1px solid #344238}
+#dock #tqb[hidden]{display:none}
+#dock #tqb b:before{border-color:var(--gob)}
+#dock #tqb b{display:inline;margin-right:10px;color:var(--gob)}
+#dock #tqd{display:inline-block}
+@media(max-height:500px){
+ #dock #tqb{margin-top:2px;min-height:36px}
+ #dock .quest b{display:inline;margin-right:8px}
+}
+#dock .quest{position:static;width:auto;margin:0;padding:2px 10px;background:none;
+ font:600 13px/1.3 system-ui;color:#efe5ca}
+#dock .quest b{font-size:16px;margin:0 8px 0 0}
+#dlg{bottom:max(16px,env(safe-area-inset-bottom))}
+@media(max-height:500px){
+ .stage #toast{top:var(--top);width:34%;font-size:11px}
+ .stage #toast div{padding:4px}
+}
+@media(max-width:760px){
+ #dock{flex-direction:column;gap:7px}
+ #quests{width:100%}
+ #dock .pads{width:100%}
+ #dock .pads button{flex:1;justify-content:center;padding:0 3px}
+ #dock .pads button small{display:none}
+ .stage .topb{max-width:calc(100% - 56vw - var(--left) - var(--right))}
+}
+@media(max-height:500px) and (min-width:540px){
+ #dock{flex-direction:row;padding-top:5px}
+ #dock .pads{width:auto}
+ #dock .pads button{padding:0 6px;font-size:11px}
+ .stage .topb{max-width:45%}
+}
+@media(max-width:900px),(max-height:550px){
+ #dock .quest{font-size:12px;padding:2px 6px}
+ #dock .quest b{font-size:14px}
+}
 </style>
 <div class="wrap">
 <div class="stage" id="stage">
@@ -297,8 +346,7 @@ body{background:#080f12;font-family:system-ui,sans-serif}
   <div class="bar"><i id="hpf"></i><span id="hpt"></span></div>
   <div class="bar"><i id="mpf"></i><span id="mpt"></span></div>
   <div class="bar xb"><i id="xpf"></i></div>
-  </div><div id="kit"></div><div class="quest"><b id="qt"></b><span id="qd"></span></div>
-  <div class="quest tq" id="tqb" hidden><b id="tqt"></b><span id="tqd"></span></div>
+  </div><div id="kit"></div>
  </div>
  <div class="side">
   <canvas id="mini" width="150" height="120" title="Open map"></canvas>
@@ -307,11 +355,14 @@ body{background:#080f12;font-family:system-ui,sans-serif}
  </div>
 </div>
 <div class="topb" id="lpads" hidden><button id="mapBtn">Map</button><button id="bMenu">Menu</button><button id="bEvo">Evolution</button></div>
+<div id="dock"><div id="quests"><div class="quest"><b id="qt"></b><span id="qd"></span></div>
+  <button class="quest tq" id="tqb" hidden><b id="tqt"></b><span id="tqd"></span></button></div>
 <div class="pads" id="pads" hidden>
  <button class="atk" data-a="atk"><span id="grip">Fists</span><small>J</small></button>
  <button class="sk" data-a="skill"><span id="magic">Throw</span><small>K</small></button>
  <button data-a="eat"><span>Eat · <span id="food">0</span></span><small>Q</small></button>
  <button data-a="use"><span id="action">Use</span><small>E</small></button>
+</div>
 </div>
 <div id="toast"></div>
 <div id="dlg" hidden><b id="dwho"></b><p id="dtext"></p><small>E / Space / tap to continue</small></div>
@@ -375,8 +426,8 @@ const $=i=>document.getElementById(i);
 const cv=$('cv'),cx=cv.getContext('2d'),stage=$('stage'),mini=$('mini'),mx=mini.getContext('2d'),ov=$('ov'),hud=$('hud');
 const TAU=Math.PI*2,T=32,MW=150,MH=120,WW=MW*T,WH=MH*T;
 let VW=800,VH=500,DPR=1,Z=1;
-function resize(){const r=stage.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);VW=r.width;VH=r.height;cv.width=Math.round(VW*DPR);cv.height=Math.round(VH*DPR);Z=Math.max(.7,Math.min(1.3,Math.min(VW/820,VH/560)))}
-const stRO=new ResizeObserver(resize);stRO.observe(stage);resize();
+function resize(){const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);VW=r.width;VH=r.height;cv.width=Math.round(VW*DPR);cv.height=Math.round(VH*DPR);Z=Math.max(.7,Math.min(1.3,Math.min(VW/820,VH/560)))}
+const stRO=new ResizeObserver(resize);stRO.observe(cv);resize();
 const rand=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)],clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const angDiff=(a,b)=>{let d=a-b;while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;return d};
@@ -547,7 +598,7 @@ const artReady = ['glade','hero','cast','bare','combat','props','cave','village'
   stage.style.setProperty('--'+name,'url('+img.src+')')
   return img.decode()
 })
-let woodland = false, lastCast = -1, lastUse = -1, lastStep = -1
+let woodland = false, lastCast = -1, lastUse = -1
 let walking = false, striding = false
 const clips = {
   run:{frames:[0,1,2,3],fps:12},
@@ -586,7 +637,7 @@ function useGrove(target){
   if(target===scout){
     P.face=Math.atan2(scout.y-P.y,scout.x-P.x)
     const words=rank()>0
-      ? 'Keep heading east past the sign. Our camp is just beyond the trees.'
+      ? 'Follow the trail south past the sign, then east to our camp.'
       : 'See that dead rogue by the rocks? His leathers ought to fit you. Grab his dagger before the wolf catches your scent.'
     talk([['Pip',words]])
     return
@@ -628,8 +679,11 @@ function footShadow(x,y,w){
   cx.save()
   cx.translate(Math.round(x),Math.round(y))
   cx.fillStyle='#1015204d'
-  cx.fillRect(-w+4,-5,w*2-8,9)
-  cx.fillRect(-w,-3,w*2,5)
+  // One stepped silhouette avoids dark rectangular intersections on grass.
+  for(let dy=-4;dy<=4;dy++){
+    const half=Math.round(w*Math.sqrt(1-(dy/4.5)**2))
+    cx.fillRect(-half,dy,half*2,1)
+  }
   cx.restore()
 }
 function heroSprite(){
@@ -656,7 +710,7 @@ function heroSprite(){
       frame=((geared?2:0)+row-1)*4+phase
     }
   }else{
-    const step=pose(striding?'run':'walk',now)
+    const step=pose(striding?'run':'walk',strideTime)
     frame=row*4+step
     lift=step%2?0:2
   }
@@ -670,7 +724,7 @@ function actorSprite(m){
   if(row===undefined && m.k!=='boar')return false
   const striking=m.strike>now, moving=m.moving
   let frame=striking?3:moving?pose('chase',now):0
-  const lift=moving?(frame%2)*2:Math.round(.55+.55*Math.sin(now*4+m.id))
+  const lift=moving?(frame%2)*2:Math.round(.55+.55*Math.sin(now*4+(m.id||0)))
   footShadow(m.x,m.y+10,row===1?20:15)
   if(m.flash>0)cx.filter='brightness(2)'
   if(m.k==='boar')gesture('props',6+Math.min(frame,2),m.x,m.y+10-lift,m.face>0)
@@ -679,7 +733,8 @@ function actorSprite(m){
     gesture('cast',row*4+frame,m.x+(striking?m.face*5:0),m.y+10-lift,m.face>0)
   }
   cx.filter='none'
-  return true
+  return m.k==='boar'?spriteTop('props',6+Math.min(frame,2),m.y+10-lift):
+    spriteTop('cast',row*4+frame,m.y+10-lift)
 }
 function groveObjects(ents){
   ents.push({y:scout.y,item:'scout'})
@@ -708,6 +763,39 @@ function sparkle(x,y,c){
   cx.fillRect(x-2,y,5,1)
   cx.fillRect(x,y-2,1,5)
 }
+// Cache the source alpha once. Transparent corners of a sprite are not cover.
+const spritePixels=new Map(), cover=new Map()
+function pixels(sheet){
+  if(!spritePixels.has(sheet)){
+    const a=art[sheet],canvas=document.createElement('canvas')
+    canvas.width=a.width;canvas.height=a.height
+    const g=canvas.getContext('2d')
+    g.drawImage(a,0,0)
+    spritePixels.set(sheet,g.getImageData(0,0,a.width,a.height).data)
+  }
+  return spritePixels.get(sheet)
+}
+function canopy(o,sheet,frame,size,flip,base=o.y){
+  const key=o.y*WW+o.x
+  function hides(a){
+    if(a.down || a.y>o.y || a.y<base-size-8 || Math.abs(a.x-o.x)>size/2+10)return false
+    const cols=sheet==='props'?3:4,cell=art[sheet].width/cols
+    const mask=pixels(sheet)
+    for(const dx of [0,-9,9])for(const dy of [-6,0,10,20,30,40]){
+      const u=Math.floor((.5+(a.x+dx-o.x)*(flip?-1:1)/size)*cell)
+      const v=Math.floor((1+(a.y-dy-base)/size)*cell)
+      if(u<0||v<0||u>=cell||v>=cell)continue
+      const i=(Math.floor(frame/cols)*cell+v)*art[sheet].width+frame%cols*cell+u
+      if(mask[i*4+3]>80)return true
+    }
+    return false
+  }
+  if(hides(P)||fols.some(hides))cover.set(key,now)
+  const elapsed=now-cover.get(key)
+  if(elapsed<.25)return .4+elapsed*2.4
+  cover.delete(key)
+  return 1
+}
 function groveItem(o){
   if(o.item==='scout'){
     footShadow(scout.x,scout.y+9,13)
@@ -719,16 +807,12 @@ function groveItem(o){
     cx.fillStyle='#fff4bf'
     for(let i=-1;i<=1;i++)cx.fillRect(x+i*4-1,y,2,2)
   }else if(o.item==='tree'){
-    const near=Math.abs(P.x-o.x)<52 && P.y<o.y && P.y>o.y-105
-    cx.globalAlpha=near?.32:1
     const tx=Math.floor(o.x/T),ty=Math.floor(o.y/T)
     const shrub=ty===30 || tx===30 || (ty===34 && tx===29)
-    if(shrub){
-      gesture('props',5,o.x,o.y+12,o.variant,158)
-    }else{
-      const size=ty===29?103:80+Math.floor(hsh(tx,ty)*36)
-      gesture('props',o.variant,o.x,o.y+14,ty%2===0,size)
-    }
+    const size=shrub?158:ty===29?103:80+Math.floor(hsh(tx,ty)*36)
+    const frame=shrub?5:o.variant,flip=shrub?o.variant:ty%2===0,base=o.y+(shrub?12:14)
+    cx.globalAlpha=canopy(o,'props',frame,size,flip,base)
+    gesture('props',frame,o.x,base,flip,size)
     cx.globalAlpha=1
   }else gesture('props',o.frame,o.x,o.y+6)
 }
@@ -843,7 +927,7 @@ function updateGroveHud(){
     $('qt').textContent='Greenmire Forest'
     if(target===fallenRogue)$('qd').textContent='Search the fallen rogue for his dagger and leathers.'
     else if(target===scout)$('qd').textContent='Talk to Pip'
-    else $('qd').textContent=wearing?'Follow the trail to the goblin camp':'Find the fallen rogue by the rocks.'
+    else $('qd').textContent=wearing?'Follow the trail south, then east to camp.':'Find the fallen rogue by the rocks.'
   }
 }
 
@@ -927,6 +1011,7 @@ function formSprite(actor,key,angle,moving,strike,hurt){
     }
   }
   cx.restore()
+  return spriteTop(sheet,4*row+frame,y)
 }
 function spellFlame(q){
   const direction=Math.atan2(q.vy,q.vx)
@@ -948,30 +1033,48 @@ function playerSprite(){
   const key=P.form==='goblin'?(rank()===2?'mail':'steel'):P.form
   formSprite(P,key,P.face,walking,P.acd>.14 || now-lastCast<.28 || now-lastUse<.18,P.inv>.2 && P.inv<=.35)
 }
+// Baseline of the first opaque row, in world coordinates. Account for the
+// current pose, bob and draw scale, including padding in the source atlas.
+const tops=new Map()
+function spriteTop(sheet,frame,base,size){
+  const key=sheet+'-'+frame,cols=sheet==='props'?3:4,cell=art[sheet].width/cols
+  if(!tops.has(key)){
+    const data=pixels(sheet)
+    const start=Math.floor(frame/cols)*cell*art[sheet].width+frame%cols*cell
+    let y=0
+    rows:for(;y<cell;y++)for(let x=0;x<cell;x++){
+      if(data[(start+y*art[sheet].width+x)*4+3]>80)break rows
+    }
+    tops.set(key,1-y/cell)
+  }
+  return Math.round(base)-Math.ceil(tops.get(key)*(size||cell))
+}
 function citizen(x,y,row,moving=false,left=false){
   const tick=Math.floor(now*(moving?7:2)+x*.01)
   const pose=moving?2+tick%2:tick%8===0?1:0
   footShadow(x,y+9,14)
-  stageSprite('folk',row*4+pose,x,y+9-(moving?tick%2*2:Math.round(.6+.6*Math.sin(now*3+x))),!left && moving)
+  const base=y+9-(moving?tick%2*2:Math.round(.6+.6*Math.sin(now*3+x)))
+  stageSprite('folk',row*4+pose,x,base,!left && moving)
+  return spriteTop('folk',row*4+pose,base)
 }
 function monster(e){
   if(e.k==='goblin'){
-    if(e.evo)formSprite(e,'hob',e.face<0?Math.PI:0,e.moving,e.cd>.6,e.flash>0)
-    else citizen(e.x,e.y,3,e.moving,e.face<0)
-    return
+    if(e.evo)return formSprite(e,'hob',e.face<0?Math.PI:0,e.moving,e.cd>.6,e.flash>0)
+    return citizen(e.x,e.y,3,e.moving,e.face<0)
   }
   const def=bestiary[e.k]
-  if(!def){actorSprite(e);return}
+  if(!def)return actorSprite(e)
   const [sheet,row,speed]=def
   const tick=Math.floor(now*speed)
   const strike=e.strike>now || e.dash>0 || e.tele>0
   const pose=strike?3:e.moving?[1,0,2,0][tick%4]:0
-  const lift=e.moving?tick%2:Math.round(.75+.75*Math.sin(now*3+e.id))
+  const lift=e.moving?tick%2:Math.round(.75+.75*Math.sin(now*3+(e.id||0)))
   footShadow(e.x,e.y+10,e.r+3)
   cx.save()
   if(e.flash>0)cx.filter='brightness(1.9)'
   stageSprite(sheet,4*row+pose,e.x+(strike?e.face*5:0),e.y+10-lift,e.face>0,e.evo?112:96)
   cx.restore()
+  return spriteTop(sheet,4*row+pose,e.y+10-lift,e.evo?112:96)
 }
 function actorHeight(m){
   if(m.boss)return 86
@@ -1146,7 +1249,9 @@ function drawScenery(o){
   const isBuilding=building!==undefined
   const inFront=P.y<y && P.y>y-width*.8 && Math.abs(P.x-x)<width*.34
   cx.save()
-  if(inFront)cx.globalAlpha=.31
+  if(o.props===0 || o.props===1 || o.props===5)cx.globalAlpha=canopy(o,'props',o.props,width,o.flip)
+  else if(detail===4 || detail===5)cx.globalAlpha=canopy(o,'details',detail,width,o.flip)
+  else if(inFront)cx.globalAlpha=.31
   footShadow(x,y-3,Math.round(width*(isBuilding?.25:.19)))
   if(isBuilding){
     stageSprite('buildings',building,x,y,false,width)
@@ -1300,8 +1405,8 @@ function mkMob(k,x,y,o={}){const b=MOB[k];const m={id:++uid,k,x,y,home:{x,y},r:b
 function mkFol(f){const b=MOB[f.k];return{...f,x:P?P.x+rand(-30,30):0,y:P?P.y+rand(-30,30):0,r:b.r*(f.evo?1.15:1)*(f.boss?.8:1),hp:f.max,cd:0,down:0,flash:0,face:1}}
 function resetWorld(){mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
  for(const f of fols){f.hp=f.max;f.down=0;const a=f.mode==='guard'?TOTEM:P;f.x=a.x+rand(-40,40);f.y=a.y+rand(-40,40)}
- terrainCache.clear();strayG={};rebuildVil();populateGrove();
- lastCast=lastUse=lastStep=-1;walking=false;keys={};act={};joy=null;shake=0;hudT=0;
+ markBuildings();terrainCache.clear();cover.clear();thp.fill(0);strayG={};rebuildVil();populateGrove();
+ lastCast=lastUse=-1;walking=false;keys={};act={};joy=null;shake=0;hudT=0;
  ensureBosses()}
 function ensureBosses(){const want={alpha:LOC.den,queen:LOC.queen,warboss:[84,111]};
  for(const k in want){if(G.boss[k]==='recruited'||mobs.some(m=>m.k===k))continue;const p=tp(want[k]);mkMob(k,p.x,p.y)}
@@ -1323,13 +1428,64 @@ function spawnTick(){const wild=mobs.filter(m=>!m.boss&&!m.raid).length;if(wild>
   for(const k of party){let ox=x+rand(-30,30),oy=y+rand(-30,30);if(blocked(ox,oy,14)){ox=x;oy=y}const m=mkMob(k,ox,oy);if(k==='lizard'&&G.flags.lizAlly)m.ally=1}
   return}}
 
+function reserved(x,y){
+  return Math.hypot(x-ELDER.x,y-ELDER.y)<48 || Math.hypot(x-VC.x,y-VC.y)<54 ||
+    foundations.has(tid(Math.floor(x/T),Math.floor(y/T)))
+}
+function villageSpace(x,y,v){
+  const gap=Math.hypot(x-P.x,y-P.y)
+  return (gap>=T || (v.x!==undefined && gap>dist(P,v))) && !reserved(x,y) && !blocked(x,y,10) &&
+    !villagers.some(o=>o!==v && Math.hypot(o.x-x,o.y-y)<T-2)
+}
+function wander(v){
+  const a=vilAnchor(v.v),r=v.v.job==='idle'?172:76
+  v.t=rand(2.5,6)
+  for(let i=0;i<16;i++){
+    const x=a.x+rand(-r,r),y=a.y+rand(-r*.8,r*.8)
+    if(!villageSpace(x,y,v) || villagers.some(o=>o!==v && Math.hypot(o.tx-x,o.ty-y)<T))continue
+    v.tx=x;v.ty=y
+    return
+  }
+  v.tx=v.x;v.ty=v.y
+}
+function villageStep(v,dx,dy,speed){
+  const heading=Math.atan2(dy,dx)
+  // Try a shoulder pass on either side. No route search in the crowd loop.
+  for(const turn of [0,.65,-.65,1.25,-1.25]){
+    const x=v.x+Math.cos(heading+turn)*speed,y=v.y+Math.sin(heading+turn)*speed
+    if(!villageSpace(x,y,v))continue
+    v.f=x<v.x?-1:1;v.x=x;v.y=y
+    return
+  }
+  v.moving=false;v.t=Math.min(v.t,.35)
+}
 function rebuildVil(){
- const spots=[[-112,-43],[89,16],[41,103],[158,-38],[-174,103]]
- villagers=G.vil.map((v,i)=>{
-   const [a,b]=spots[i]||[rand(-155,155),rand(-125,125)]
-   const x=VC.x+a,y=VC.y+b
-   return {v,x,y,tx:x,ty:y,t:1+i*.36,cd:0,r:9,f:i%2?1:-1,look:i%3+1}
- })
+ villagers=[]
+ for(const [i,v] of G.vil.entries()){
+   const actor={v,cd:0,r:9,f:i%2?1:-1,look:i%3+1}
+   wander(actor)
+   if(actor.tx===undefined){
+     outer:for(let y=-7;y<=7;y++)for(let x=-8;x<=8;x++){
+       if(villageSpace(VC.x+x*T,VC.y+y*T,actor)){
+         actor.tx=VC.x+x*T;actor.ty=VC.y+y*T;break outer
+       }
+     }
+   }
+   actor.x=actor.tx;actor.y=actor.ty;actor.t=1+i*.36
+   villagers.push(actor)
+ }
+}
+const entrances=[scout,localPoint(390,355),localPoint(155,100),tp([21,19]),tp([12,19])]
+function formation(f,anc,i,guard){
+  const rr=guard?90:50+i*6
+  for(let j=0;j<12;j++){
+    const a=i*2.1+now*.2+j*Math.PI/6
+    const x=anc.x+Math.cos(a)*rr,y=anc.y+Math.sin(a)*rr
+    if(!reserved(x,y) && !blocked(x,y,f.r) &&
+      !entrances.some(o=>Math.hypot(o.x-x,o.y-y)<40) &&
+      !fols.some(o=>o!==f && !o.down && Math.hypot(o.x-x,o.y-y)<T))return {x,y}
+  }
+  return {x:anc.x,y:anc.y}
 }
 function vilAnchor(v){return v.job==='wood'?{x:VC.x-7*T,y:VC.y+2*T}:v.job==='stone'?{x:VC.x+6*T,y:VC.y+5*T}:v.job==='guard'?{x:VC.x+5*T,y:VC.y}:VC}
 function rescue(s){if(mobs.some(m=>m.stray===s.id&&!m.dead)){toast('Deal with the '+(s.id==='cage'?'adventurers':'monsters')+' guarding it first!','#ffb3a6');return}
@@ -1357,11 +1513,11 @@ function hurtT(t,d){if(t===P)return hurtP(d);if(t.totem){G.totem-=d;addText(t.x,
 
 /* ================= PLAYER ACTIONS ================= */
 function slash(a,r,arc,col){fx.push({k:'slash',x:P.x,y:P.y,a,r,arc,life:.18,max:.18,col})}
-function doAttack(){if(P.acd>0)return;P.acd=.36;const n=nearestHostile(P.x,P.y,100);if(n)P.face=Math.atan2(n.y-P.y,n.x-P.x);
+function doAttack(gather=true){if(P.acd>0)return;P.acd=.36;const n=nearestHostile(P.x,P.y,100);if(n)P.face=Math.atan2(n.y-P.y,n.x-P.x);
  const a=P.face,r=meleeReach();let any=false;
  for(const m of mobs){if(!hostile(m))continue;const d=dist(m,P);if(d>r+m.r)continue;if(Math.abs(angDiff(Math.atan2(m.y-P.y,m.x-P.x),a))<1||d<pr()+m.r){hit(m,atkOf(),{kb:bareHanded()?18:150,x:P.x,y:P.y});any=true}}
  slash(a,r,2,'#f4ffd6');
- if(!any){const fx0=P.x+Math.cos(a)*14,fy0=P.y+Math.sin(a)*14,ptx=Math.floor(P.x/T),pty=Math.floor(P.y/T);let tx=-1,ty=-1,bd=1e9;
+ if(!any && gather){const fx0=P.x+Math.cos(a)*14,fy0=P.y+Math.sin(a)*14,ptx=Math.floor(P.x/T),pty=Math.floor(P.y/T);let tx=-1,ty=-1,bd=1e9;
   for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const X=ptx+ox,Y=pty+oy,tt=get(X,Y);if(tt!==1&&tt!==7)continue;const cxx=X*T+16,cyy=Y*T+16;if(Math.hypot(cxx-P.x,cyy-P.y)>pr()+34)continue;const d=Math.hypot(cxx-fx0,cyy-fy0);if(d<bd){bd=d;tx=X;ty=Y}}
   const t=get(tx,ty);if(tx>=0)P.face=Math.atan2(ty*T+16-P.y,tx*T+16-P.x);
   if((t===1||t===7)&&tx>1&&ty>1&&tx<MW-2&&ty<MH-2){const i=tid(tx,ty);thp[i]++;const cx0=tx*T+16,cy0=ty*T+16;burst(cx0,cy0,t===1?'#6aa83a':'#9a958c',5,90);shake=Math.max(shake,.05);
@@ -1511,7 +1667,7 @@ function evolveMenu(sel){S='menu';treeSel=sel||G.track||nextForms()[0]||P.form;
    ${st==='open'||st==='ready'?(G.track===k?'<p class="tk">You are tracking this trial.</p>':`<button class="big" id="trk">Track this trial</button>`):st==='locked'?`<p class="tk">Evolve into ${FORMS[f.from]?FORMS[f.from].n:'a tier 3 form'} first.</p>`:st==='current'||st==='taken'?'<p class="tk">You completed this trial.</p>':'<p class="tk">Your evolution went down another branch.</p>'}`}
  show(`<div class="panel wide"><h2>Evolution tree</h2><div class="tree2">${cols.map((c,i)=>`<div class="tc"><span class="tl">Tier ${i+1}</span>${c.map(node).join('')}</div>`).join('')}</div><div class="det">${det}</div><div class="row"><button class="big alt" id="ex">Close</button></div></div>`);
  ov.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{evolveMenu(b.dataset.n);const nb=ov.querySelector(`[data-n="${b.dataset.n}"]`);if(nb)nb.focus({preventScroll:true})});
- const tb=$('trk');if(tb)tb.onclick=()=>{G.track=k;evolveMenu(k)};
+ const tb=$('trk');if(tb)tb.onclick=()=>{G.track=k;save();hudT=0;evolveMenu(k)};
  $('ex').onclick=()=>{hide();S='play'}}
 function doEvolve(k){transformed=now;const f=FORMS[k];P.form=k;P.lineage.push(k);f.mod(P);P.hp=P.maxHp;P.mp=P.maxMp;G.track=null;evoReady=false;
  fx.push({k:'ring',x:P.x,y:P.y,r0:10,r1:200,life:.7,max:.7,col:'#b6f36a'});burst(P.x,P.y,'#b6f36a',40);toast('You evolved into a '+f.n+'!','#b6f36a');checkEvo();save()}
@@ -1532,7 +1688,7 @@ function renderVillage(){const r=G.res;
  if(vtab==='rest')body=`<p class="sub">Resting heals you fully, brings back hurt followers and saves the game. You will wake here if you fall.</p><div class="row"><button class="big" id="rest">Rest and save</button></div>`;
  show(`<div class="panel"><h2>${esc(G.vname||'Goblin camp')}</h2>${tabs}${body}<div class="row"><button class="big alt" id="vx">Leave</button></div></div>`);
  ov.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{vtab=b.dataset.t;renderVillage();ov.querySelector(`[data-t="${vtab}"]`).focus()});
- ov.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const k=b.dataset.b,d=BLD[k];if(!canPay(d.cost)||G.bld[k]>=d.max)return;for(const a in d.cost)G.res[a]-=d.cost[a];G.bld[k]++;
+ ov.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const k=b.dataset.b,d=BLD[k];if(!canPay(d.cost)||G.bld[k]>=d.max)return;for(const a in d.cost)G.res[a]-=d.cost[a];G.bld[k]++;markBuildings();rebuildVil();
   if(k==='shrine'){P.maxMp+=40;P.mpr+=1.5}if(k==='palisade')G.totem=totemMax();toast(d.n+' built!','#b6f36a');burst(VC.x,VC.y,'#e0c27a',20);save();renderVillage()});
  ov.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{const v=G.vil[+b.dataset.j];v.job=JOBK[(JOBK.indexOf(v.job)+1)%JOBK.length];renderVillage();const nb=ov.querySelector(`[data-j="${b.dataset.j}"]`);if(nb)nb.focus()});
  ov.querySelectorAll('[data-nm]').forEach(b=>b.onclick=()=>{const v=G.vil[+b.dataset.nm];if(P.mp<10){toast('Naming needs 10 magicules','#8fd3ff');return}openName('Name this goblin','A named goblin grows stronger, works harder and can fight at your side.',rname(),nm=>{P.mp-=10;v.name=nm;G.named++;toast(nm+' bows to you, chief!','#b6f36a');vtab='gob';villageMenu()})});
@@ -1551,33 +1707,77 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.ke
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;if(k==='j'||k===' ')act.atk=0;if(k==='k')act.skill=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;act={};joy=null});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S==='play')openPause()});
-cv.addEventListener('pointerdown',e=>{if(S==='talk'){advance();return}if(S!=='play')return;const r=stage.getBoundingClientRect();joy={id:e.pointerId,ox:e.clientX-r.left,oy:e.clientY-r.top,x:e.clientX-r.left,y:e.clientY-r.top,t:performance.now()};cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(joy&&e.pointerId===joy.id){const r=stage.getBoundingClientRect();joy.x=e.clientX-r.left;joy.y=e.clientY-r.top}});
+cv.addEventListener('pointerdown',e=>{if(S==='talk'){advance();return}if(S!=='play')return;const r=cv.getBoundingClientRect();joy={id:e.pointerId,ox:e.clientX-r.left,oy:e.clientY-r.top,x:e.clientX-r.left,y:e.clientY-r.top,t:performance.now()};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(joy&&e.pointerId===joy.id){const r=cv.getBoundingClientRect();joy.x=e.clientX-r.left;joy.y=e.clientY-r.top}});
 const endJoy=e=>{if(joy&&e.pointerId===joy.id){if(e.type==='pointerup'&&S==='play'&&Math.hypot(joy.x-joy.ox,joy.y-joy.oy)<12&&performance.now()-joy.t<400)tapAt(camG.x+joy.ox/Z,camG.y+joy.oy/Z);joy=null}};
 let camG={x:0,y:0};
-const gS=new Float32Array(MW*MH),came=new Int32Array(MW*MH),stamp=new Int32Array(MW*MH);let stampN=0;
-function findPath(ax,ay,bx,by){const sx=Math.floor(ax/T),sy=Math.floor(ay/T);let tx=Math.floor(bx/T),ty=Math.floor(by/T);
- if(BLOCK[get(tx,ty)]){let best=null,bd=1e9;for(let oy=-2;oy<=2;oy++)for(let ox=-2;ox<=2;ox++)if(!BLOCK[get(tx+ox,ty+oy)]){const d=ox*ox+oy*oy;if(d<bd){bd=d;best=[tx+ox,ty+oy]}}if(!best)return null;[tx,ty]=best;bx=tx*T+16;by=ty*T+16}
+const gS=new Float64Array(MW*MH),came=new Int32Array(MW*MH),stamp=new Int32Array(MW*MH);let stampN=0;
+// Use the same placement data as the painter. Props, palisade gaps and
+// moving actors stay passable. Only route around occupied building bases.
+const foundations=new Set()
+function markBuildings(){
+  foundations.clear()
+  const sites=[]
+  addVillage(sites)
+  for(const [tx,ty,building] of landmarks)sites.push({...tp([tx,ty]),building,width:128})
+  for(const o of sites){
+    if([8,9,10,11].includes(o.building))continue
+    const tx=Math.floor(o.x/T),ty=Math.floor((o.y-14)/T)
+    const r=[4,7].includes(o.building)?0:1
+    for(let i=-r;i<=r;i++)foundations.add(tid(tx+i,ty))
+  }
+  for(const n of [ELDER,SSNPC,scout])foundations.add(tid(Math.floor(n.x/T),Math.floor(n.y/T)))
+}
+function findPath(ax,ay,bx,by,player=false){
+ const sx=Math.floor(ax/T),sy=Math.floor(ay/T),tx=Math.floor(bx/T),ty=Math.floor(by/T)
+ const solid=(x,y)=>BLOCK[get(x,y)] || (player && foundations.has(tid(x,y)))
+ let closest=Infinity,stopRadius=0
+ // A blocked goal can be approached from any reachable side.
+ if(solid(tx,ty)){
+   stopRadius=1
+   if(solid(tx-1,ty)&&solid(tx+1,ty)&&solid(tx,ty-1)&&solid(tx,ty+1))stopRadius=2
+ }
  stampN++;const open=[];
  const push=(i,f)=>{open.push([f,i]);let k=open.length-1;while(k>0){const q=(k-1)>>1;if(open[q][0]<=open[k][0])break;[open[q],open[k]]=[open[k],open[q]];k=q}};
  const pop=()=>{const top=open[0],l=open.pop();if(open.length){open[0]=l;let k=0;for(;;){const a=2*k+1,b=a+1;let m=k;if(a<open.length&&open[a][0]<open[m][0])m=a;if(b<open.length&&open[b][0]<open[m][0])m=b;if(m===k)break;[open[m],open[k]]=[open[k],open[m]];k=m}}return top};
- const st=tid(sx,sy),goal=tid(tx,ty);gS[st]=0;stamp[st]=stampN;came[st]=-1;push(st,0);let n=0;
- while(open.length&&n++<8000){const i=pop()[1];if(i===goal)break;const x=i%MW,y=(i/MW)|0;
-  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X=x+dx,Y=y+dy;if(BLOCK[get(X,Y)])continue;if(dx&&dy&&(BLOCK[get(x+dx,y)]||BLOCK[get(x,y+dy)]))continue;
+ const st=tid(sx,sy),goal=tid(tx,ty);let best=st;gS[st]=0;stamp[st]=stampN;came[st]=-1;push(st,0);let n=0;
+ while(open.length&&n++<8000){const i=pop()[1];const x=i%MW,y=(i/MW)|0;
+  const d=(tx-x)**2+(ty-y)**2
+  if(d<closest){best=i;closest=d}
+  if(d<=stopRadius)break
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X=x+dx,Y=y+dy;if(solid(X,Y))continue;if(dx&&dy&&(solid(x+dx,y)||solid(x,y+dy)))continue;
    const j=tid(X,Y),g=gS[i]+(dx&&dy?1.414:1);if(stamp[j]===stampN&&gS[j]<=g)continue;stamp[j]=stampN;gS[j]=g;came[j]=i;push(j,g+Math.hypot(X-tx,Y-ty))}}
- if(stamp[goal]!==stampN)return null;
- const pts=[];let c=goal;while(c!==-1&&c!==st){pts.push({x:(c%MW)*T+16,y:((c/MW)|0)*T+16});c=came[c]}pts.reverse();if(pts.length)pts[pts.length-1]={x:bx,y:by};return pts}
+ const pts=[]
+ for(let c=best;c!==-1 && c!==st;c=came[c])pts.push(tp([c%MW,Math.floor(c/MW)]))
+ pts.reverse()
+ if(!player)return pts
+ if(best===goal && !solid(tx,ty) && !blocked(bx,by,pr()))pts.push({x:bx,y:by})
+ // Starting at a tile edge can clip the first diagonal. Keep its centre as
+ // a fallback, then remove waypoints only with full clearance.
+ pts.unshift(tp([sx,sy]))
+ const path=[]
+ let from={x:ax,y:ay,r:pr()}
+ for(let i=0;i<pts.length;){
+   let j=Math.min(pts.length-1,i+12)
+   while(j>i && !segmentClear(from,pts[j],true))j--
+   path.push(pts[j])
+   from={...pts[j],r:pr()}
+   i=j+1
+ }
+ return path
+}
 // A large wolf needs almost a full tile of clearance. Check its whole
 // footprint before taking a shortcut or committing to a straight charge.
-function wolfClear(m,p){
+function segmentClear(m,p,player=false){
   const steps=Math.max(1,Math.ceil(dist(m,p)/4))
   for(let i=1;i<=steps;i++){
-    if(blocked(m.x+(p.x-m.x)*i/steps,m.y+(p.y-m.y)*i/steps,m.r))return false
+    const x=m.x+(p.x-m.x)*i/steps,y=m.y+(p.y-m.y)*i/steps
+    if(blocked(x,y,m.r) || (player && foundations.has(tid(Math.floor(x/T),Math.floor(y/T)))))return false
   }
   return true
 }
 function wolfWaypoint(m,goal){
-  if(dist(m,goal)<640 && wolfClear(m,goal)){
+  if(dist(m,goal)<640 && segmentClear(m,goal)){
     m.route=null
     return goal
   }
@@ -1593,7 +1793,7 @@ function wolfWaypoint(m,goal){
   const path=m.route
   while(path.length && dist(m,path[0])<1)path.shift()
   for(let i=Math.min(5,path.length-1);i>=0;i--){
-    if(wolfClear(m,path[i])){
+    if(segmentClear(m,path[i])){
       if(i)path.splice(0,i)
       return path[0]
     }
@@ -1602,14 +1802,45 @@ function wolfWaypoint(m,goal){
   if(now>=m.nextRoute)m.route=null
   return tile(m)
 }
-function tapAt(wx,wy){let m=null,bd=90;for(const o of mobs){if(o.dead||o.ally)continue;const d=Math.hypot(o.x-wx,o.y-wy)-o.r;if(d<bd){bd=d;m=o}}
- let npc=cacheNear({x:wx,y:wy},32);
- if(woodland){
-   if(Math.hypot(scout.x-wx,scout.y-wy)<30)npc=scout
-   if(rank()===0 && Math.abs(fallenRogue.x-wx)<=38 && Math.abs(fallenRogue.y-10-wy)<=32)npc=fallenRogue
+// The painted trails cross the room boundaries before the last row of pixels.
+// Let a tap on the lip of the path carry the player through in either direction.
+function trailDestination(x,y){
+  if(woodland){
+    const u=x-grove.x,v=y-grove.y
+    if(u>=346 && u<=437 && v>=326)return tp([39,39])
+    if(u>=122 && u<=193 && v<=128)return tp([31,28])
+  }
+  if(chamberView && y>=chamber.y+304){
+    if(x>chamber.x+400)return tp([21,19])
+    if(x<chamber.x+206)return tp([12,20])
+  }
+}
+function tapAt(wx,wy){
+ const trail=trailDestination(wx,wy)
+ if(trail){
+   P.tgt={...trail,t:0,path:findPath(P.x,P.y,trail.x,trail.y,true)}
+   return
  }
- for(const n of[ELDER,TOTEM,SSNPC])if(Math.hypot(n.x-wx,n.y-wy)<40)npc=n;
- P.tgt={x:wx,y:wy,m:npc?null:m,npc,t:0};if(!P.tgt.m){const ct=get(Math.floor(wx/T),Math.floor(wy/T));if(!npc&&(ct===1||ct===7))P.tgt.chop={x:Math.floor(wx/T),y:Math.floor(wy/T)};const goal=npc||{x:wx,y:wy};P.tgt.path=findPath(P.x,P.y,goal.x,goal.y)||[{x:goal.x,y:goal.y}]}fx.push({k:'ring',x:wx,y:wy,r0:4,r1:18,life:.35,max:.35,col:m&&!npc?'#ff6b5b':'#f6e7c8'})}cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
+ const tx=Math.floor(wx/T),ty=Math.floor(wy/T)
+ const resource=[1,7].includes(get(tx,ty))?tp([tx,ty]):null
+ let npc=cacheNear({x:wx,y:wy},26)
+ if(woodland){
+   if(Math.hypot(scout.x-wx,scout.y-12-wy)<22)npc=scout
+   if(rank()===0 && Math.abs(fallenRogue.x-wx)<=38 && Math.abs(fallenRogue.y-10-wy)<=26)npc=fallenRogue
+ }
+ for(const n of [ELDER,SSNPC,...(G.q>=3?[TOTEM]:[])]){
+   if(Math.abs(n.x-wx)<23 && wy>=n.y-44 && wy<=n.y+12)npc=n
+ }
+ // Only a direct hit on a foe selects combat. Ground near a foe is still ground.
+ let m=null
+ if(!npc && !resource)m=mobs.find(o=>hostile(o) && Math.abs(o.x-wx)<=o.r+4 &&
+   wy>=o.y-actorHeight(o) && wy<=o.y+o.r)
+ const goal=npc||resource||{x:wx,y:wy}
+ P.tgt={x:goal.x,y:goal.y,m,npc,resource,t:0}
+ if(!m)P.tgt.path=findPath(P.x,P.y,goal.x,goal.y,true)
+ fx.push({k:'ring',x:wx,y:wy,r0:4,r1:18,life:.35,max:.35,col:m?'#ff6b5b':'#f6e7c8'})
+}
+cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
 document.querySelectorAll('#pads [data-a]').forEach(b=>{const a=b.dataset.a;
  b.addEventListener('pointerdown',e=>{e.preventDefault();if(S==='talk'){advance();return}if(S!=='play')return;if(a==='atk'){act.atk=1;doAttack()}else if(a==='skill'){act.skill=1;doSkill()}else if(a==='use')doUse();else if(a==='eat')doEat()});
  const up=()=>{if(a==='atk')act.atk=0;if(a==='skill')act.skill=0};b.addEventListener('pointerup',up);b.addEventListener('pointerleave',up);b.addEventListener('pointercancel',up)});
@@ -1617,13 +1848,21 @@ $('mapBtn').onclick=()=>{if(S==='play')toggleMap()};
 $('bMenu').onclick=()=>{if(S==='play')openPause()};$('bEvo').onclick=()=>{if(S==='play')evolveMenu()};$('tqb').onclick=()=>{if(S==='play')evolveMenu(G.track)};
 mini.addEventListener('click',()=>{if(S==='play')toggleMap()});
 function toggleMap(){if(bigmap){bigmap=false;hide();S='play';return}bigmap=true;S='menu';show(`<div class="panel"><h2>Greenmire</h2><canvas id="bm" class="bigmap" width="450" height="360"></canvas><p class="keys">${caches.filter(c=>!taken(c)).map(c=>esc(c.where)+" · "+esc(outfits[c.rank].weapon)+" &amp; "+esc(outfits[c.rank].armour)).join("<br>")}</p><div class="row"><button class="big alt" id="mx">Close</button></div></div>`);$('mx').onclick=toggleMap;drawMap($('bm').getContext('2d'),450,360,true)}
-const touchGuide='Drag to move or tap a destination.<br>Tap to search or talk. Hold the attack button to fight.'
+const touchGuide='Drag to move or tap a destination.<br>Tap to search or talk. Hold attack to fight or gather nearby.'
 const controlsHint=keyboard=>matchMedia('(pointer:coarse)').matches?touchGuide:keyboard
 function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()}</p>
  ${$('tqb').hidden?'':'<p class="sub">'+esc($('tqt').textContent)+' · '+esc($('tqd').textContent)+'</p>'}<div class="row"><button class="big" id="res">Resume</button><button class="big alt" id="evb">Evolution</button><button class="big alt" id="sv">Save</button><button class="big alt" id="tt">Title screen</button></div><p class="keys">${controlsHint('Move WASD/arrows · Attack J or Space · Skill K · Use E · Eat Q · Map M')}</p></div>`);
  $('res').onclick=()=>{hide();S='play'};$('evb').onclick=()=>evolveMenu();$('sv').onclick=()=>{if(save())toast('Game saved');hide();S='play'};$('tt').onclick=()=>{save();titleScreen()}}
 
 /* ================= UPDATE ================= */
+function travelSpeed(){
+  const tile=tileAt(P.x,P.y)
+  const fighting=P.acd>0 || P.inv>0 || P.spin>0 || P.tgt?.m ||
+    mobs.some(m=>hostile(m) && (m.angry || m.raid || m.hunting || m.watch || MOB[m.k].agg) && dist(P,m)<160)
+  const pace=fighting?1:1.25*(tile===5?1.3:1)
+  return P.spd*pace*(tile===8?.65:1)*(P.webT>0?.55:1)
+}
+let strideTime=0
 function update(dt){
  now+=dt;G.tod=(G.tod+dt)%480;
  let mxv=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),myv=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
@@ -1632,21 +1871,51 @@ function update(dt){
  if(ml>.05)P.tgt=null;else if(P.tgt){const t=P.tgt,m=t.m;
   if(m&&(m.dead||m.submit))P.tgt=null;
   else if(t.npc&&dist(P,t.npc)<58){const n=t.npc;P.tgt=null;if(n===TOTEM&&G.q>=3)villageMenu();else if(n===ELDER&&G.q>=1)talkElder();else if(n===SSNPC&&!G.flags.duel&&G.boss.ssarak!=='recruited')talkSsarak();else doUse()}
-  else{if(m){t.rp=(t.rp||0)-dt;const dm=dist(m,P);if(dm>70&&t.rp<=0){t.rp=.5;t.mp=findPath(P.x,P.y,m.x,m.y)}if(dm<=70)t.mp=null;if(t.mp&&t.mp.length>1&&Math.hypot(t.mp[0].x-P.x,t.mp[0].y-P.y)<10)t.mp.shift()}
-   const wp=m?(t.mp&&t.mp.length>1?t.mp[0]:m):(t.path&&t.path.length?t.path[0]:t),dx=wp.x-P.x,dy=wp.y-P.y,d0=Math.hypot(dx,dy)||1,d=m?dist(m,P):d0;
-   const stop=m?m.r+Math.min(pr()+14,meleeReach()-3):5;
-   if(d>stop){mxv=dx/d0;myv=dy/d0;ml=1}
-   else if(!m){if(t.path&&t.path.length>1)t.path.shift();else if(t.npc&&t.path&&t.path.length){t.path=[]}else if(t.chop&&[1,7].includes(get(t.chop.x,t.chop.y))&&Math.hypot(t.chop.x*T+16-P.x,t.chop.y*T+16-P.y)<pr()+40){P.face=Math.atan2(t.chop.y*T+16-P.y,t.chop.x*T+16-P.x);doAttack()}else P.tgt=null}
-   if(m&&d<=m.r+meleeReach()){if(dazed(m)&&G.q>=3){P.tgt=null;doUse()}else doAttack()}}}
- if(ml>.05)P.face=Math.atan2(myv,mxv);
- const sp=P.spd*(tileAt(P.x,P.y)===8?.65:1)*(P.webT>0?.55:1);P.r=pr();const bx=P.x,by=P.y;moveEnt(P,mxv*sp*dt,myv*sp*dt);
- walking=P.x!==bx || P.y!==by
- striding=ml>.73
- if(walking && now-lastStep>.19){
-   lastStep=now
-   fx.push({k:'part',x:P.x,y:P.y+7,s:2,vx:-mxv*16,vy:-14,life:.24,max:.3,col:'#d3b875'})
+  else if(m){
+    t.rp=(t.rp||0)-dt
+    const d=dist(P,m)
+    if(d>m.r+Math.min(pr()+14,meleeReach()-3)){
+      if(t.rp<=0){t.rp=.5;t.mp=findPath(P.x,P.y,m.x,m.y,true)}
+      while(t.mp?.length && dist(P,t.mp[0])<3)t.mp.shift()
+      const wp=t.mp?.[0]||m,len=dist(P,wp)||1
+      mxv=(wp.x-P.x)/len;myv=(wp.y-P.y)/len;ml=1
+    }
+    if(d<=m.r+meleeReach()){
+      if(dazed(m)&&G.q>=3){P.tgt=null;doUse()}else doAttack(false)
+    }
+  }
  }
- if(P.tgt&&ml>.05){if(Math.hypot(P.x-bx,P.y-by)<sp*dt*.25){P.tgt.t+=dt;if(P.tgt.t>.4)P.tgt=null}else P.tgt.t=0}
+ P.r=pr()
+ const sp=travelSpeed(),bx=P.x,by=P.y,t=P.tgt
+ if(t?.path){
+   // Carry unused distance across turns, even on a slow frame.
+   let budget=sp*dt
+   while(budget>0 && t.path.length){
+     const wp=t.path[0],d=dist(P,wp)
+     if(d<.01){t.path.shift();continue}
+     mxv=(wp.x-P.x)/d;myv=(wp.y-P.y)/d;ml=1
+     const step=Math.min(d,budget)
+     moveEnt(P,mxv*step,myv*step)
+     budget-=step
+     if(dist(P,wp)<.01)t.path.shift()
+     else break
+   }
+   if(!t.path.length && !(t.npc && dist(P,t.npc)<58))P.tgt=null
+ }else moveEnt(P,mxv*sp*dt,myv*sp*dt)
+ if(ml>.05)P.face=Math.atan2(myv,mxv)
+ if(t?.resource && !P.tgt)P.face=Math.atan2(t.resource.y-P.y,t.resource.x-P.x)
+ const moved=Math.hypot(P.x-bx,P.y-by)
+ walking=moved>.001
+ striding=ml>.73
+ strideTime+=moved/150
+ if(P.tgt&&ml>.05){
+   t.t=moved<.01?t.t+dt:0
+   if(t.t>.25){
+     if(t.path && !t.retried){
+       t.retried=true;t.t=0;t.path=findPath(P.x,P.y,t.x,t.y,true)
+     }else P.tgt=null
+   }
+ }
  P.acd-=dt;P.scd-=dt;P.inv-=dt;P.buff-=dt;P.mp=Math.min(P.maxMp,P.mp+P.mpr*dt);P.hp=Math.min(P.maxHp,P.hp+(.6+P.lv*.05)*dt);
  if(act.atk)doAttack();if(act.skill)doSkill();
  if(P.spin>0){P.spin-=dt;P.spinT=(P.spinT||0)-dt;if(P.spinT<=0){P.spinT=.2;for(const e of mobs)if(hostile(e)&&dist(e,P)<80+e.r)hit(e,atkOf()*.8,{quiet:1,kb:60,x:P.x,y:P.y});slash(now*12,80,TAU,'#ff9a7a')}}
@@ -1659,11 +1928,18 @@ function update(dt){
   f.flash-=dt;f.cd-=dt;const guard=f.mode==='guard',anc=guard?TOTEM:P;
   const e=nearestHostile(anc.x,anc.y,guard?300:230);
   let tx,ty;const filtered=e&&(!dazed(e)||raid);
-  if(filtered){tx=e.x;ty=e.y}else{const a=i*2.1+now*.2,rr=guard?90:50+i*6;tx=anc.x+Math.cos(a)*rr;ty=anc.y+Math.sin(a)*rr}
+  if(filtered){tx=e.x;ty=e.y}else{
+    if(!f.slot || now>=f.nextSlot || dist(f.slot,anc)>110){
+      f.slot=formation(f,anc,i,guard);f.nextSlot=now+.3
+    }
+    tx=f.slot.x;ty=f.slot.y
+  }
   const dx=tx-f.x,dy=ty-f.y,d=Math.hypot(dx,dy)||1;const fs=Math.max(150,MOB[f.k].spd*1.15)*(d>200?1.4:1);
   f.moving=d>(filtered?e.r+f.r:12);if(f.moving){moveEnt(f,dx/d*fs*dt,dy/d*fs*dt);f.face=dx<0?-1:1}
   if(filtered&&d<e.r+f.r+8&&f.cd<=0){hit(e,f.atk*fb,{src:'fol',quiet:0});f.cd=.85}
-  if(!guard&&dist(f,P)>650){f.x=P.x+rand(-30,30);f.y=P.y+rand(-30,30)}});
+  if((!guard && dist(f,P)>650) || (!filtered && blocked(f.x,f.y,f.r))){
+    const slot=formation(f,anc,i,guard);f.x=slot.x;f.y=slot.y
+  }});
  // mobs
  for(const m of mobs){if(m.dead)continue;if(!m.raid&&!m.boss&&dist(m,P)>1500)continue;const b=MOB[m.k];
   m.flash-=dt;m.slow-=dt;m.cd-=dt;
@@ -1754,8 +2030,10 @@ function update(dt){
  // villagers
  for(const v of villagers){const D=v.v;v.cd-=dt;let tgt=null;
   if(D.job==='guard'){const e=nearestHostile(TOTEM.x,TOTEM.y,300);if(e){tgt=e;v.tx=e.x;v.ty=e.y}}
-  if(!tgt){v.t-=dt;if(v.t<=0){const a=vilAnchor(D),r=D.job==='idle'?130:60;v.t=rand(2,5);v.tx=a.x+rand(-r,r);v.ty=a.y+rand(-r*.8,r*.8)}}
-  const dx=v.tx-v.x,dy=v.ty-v.y,d=Math.hypot(dx,dy);v.moving=d>(tgt?tgt.r+10:4);if(v.moving){const sp=tgt?110:40;v.x+=dx/d*sp*dt;v.y+=dy/d*sp*dt;v.f=dx<0?-1:1}
+  if(!tgt && ((v.t-=dt)<=0 || dist(P,v)<T && !v.moving))wander(v)
+  const dx=v.tx-v.x,dy=v.ty-v.y,d=Math.hypot(dx,dy)
+  v.moving=d>(tgt?tgt.r+10:4)
+  if(v.moving)villageStep(v,dx,dy,(tgt?110:40)*dt)
   if(tgt&&d<tgt.r+16&&v.cd<=0){hit(tgt,D.name?11:6,{src:'fol',quiet:1});v.cd=1}
   if(D.job==='wood'||D.job==='stone'){if((v.sw=(v.sw||0)-dt)<=0){v.sw=1.2;fx.push({k:'slash',x:v.x,y:v.y,a:v.f<0?Math.PI:0,r:14,arc:1.5,life:.15,max:.15,col:'#e8d6b0'})}}}
  for(const D of G.vil){if(D.job==='wood')G.acc.wood+=(D.name?2:1)/20*dt;if(D.job==='stone')G.acc.stone+=(D.name?2:1)/25*dt}
@@ -1812,6 +2090,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  camX=Math.round(camX);camY=Math.round(camY)
  camG.x=camX;camG.y=camY;cx.setTransform(DPR*Z,0,0,DPR*Z,-camX*DPR*Z,-camY*DPR*Z);
  const x0=Math.max(0,Math.floor(camX/T)-1),y0=Math.max(0,Math.floor(camY/T)-1),x1=Math.min(MW-1,Math.ceil((camX+vw)/T)),y1=Math.min(MH-1,Math.ceil((camY+vh)/T));
+ for(const [key,time] of cover)if(now-time>=.25)cover.delete(key)
  const ents=[]
  if(woodland){
    paintGrove()
@@ -1828,16 +2107,15 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
   if(o.item){groveItem(o);continue}
   if(o.cache){treasure(o.cache);continue}
   if(o.building!==undefined || o.detail!==undefined || o.props!==undefined){drawScenery(o);continue}
-  if(o.m){const m=o.m;cx.globalAlpha=m.submit?.85:1;monster(m);cx.globalAlpha=1;
+  if(o.m){const m=o.m;cx.globalAlpha=m.submit?.85:1;const bar=monster(m)-9;cx.globalAlpha=1;
    if(m.tele>0){cx.strokeStyle='rgba(255,80,60,.7)';cx.lineWidth=3;cx.beginPath();cx.arc(m.x,m.y,m.boss==='slam'?130:m.r+16,0,TAU);cx.stroke()}
-   if(m.boss&&!m.submit&&(m.angry||m.hp<m.max)){const bw=80;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,m.y-actorHeight(m),bw,6);cx.fillStyle='#ffd34d';cx.fillRect(m.x-bw/2,m.y-actorHeight(m),bw*Math.max(0,m.hp/m.max),6);label(MOB[m.k].n,m.x,m.y-actorHeight(m)-6,'#ffd34d')}
-   else if(m.hp<m.max&&!m.submit){const bw=m.r*2;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,m.y-actorHeight(m),bw,4);cx.fillStyle=dazed(m)?'#8fd3ff':'#e05544';cx.fillRect(m.x-bw/2,m.y-actorHeight(m),bw*Math.max(0,m.hp/m.max),4)}
-   if(dazed(m)&&dist(m,P)<140&&(!woodland||G.q>=3))label(G.q>=3?'E: Name':'dazed',m.x,m.y-actorHeight(m)-6,'#8fd3ff');
-   if(m.ally&&dist(m,P)<120)label('ally',m.x,m.y-actorHeight(m),'#b6f36a')}
+   if(m.boss&&!m.submit&&(m.angry||m.hp<m.max)){const bw=80;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,6);cx.fillStyle='#ffd34d';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),6);label(MOB[m.k].n,m.x,bar-6,'#ffd34d')}
+   else if(m.hp<m.max&&!m.submit){const bw=m.r*2;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,4);cx.fillStyle=dazed(m)?'#8fd3ff':'#e05544';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),4)}
+   if(dazed(m)&&dist(m,P)<140&&(!woodland||G.q>=3))label(G.q>=3?'E: Name':'dazed',m.x,bar-6,'#8fd3ff');
+   if(m.ally&&dist(m,P)<120)label('ally',m.x,bar,'#b6f36a')}
   else if(o.f){
     const f=o.f
-    monster(f)
-    const y=f.y-actorHeight(f)
+    const y=monster(f)-(f.hp<f.max?9:3)
     label(f.name,f.x,y,'#c8f5a0')
     if(f.hp<f.max){
       cx.fillStyle='#000a';cx.fillRect(f.x-14,y+3,28,3)
@@ -1846,20 +2124,20 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
   }else if(o.v){
     const v=o.v
     const row={idle:v.look,stone:2,wood:2,guard:3}[v.v.job]
-    citizen(v.x,v.y,row,v.moving,v.f<0)
-    if(v.v.name && dist(v,P)<200)label(v.v.name,v.x,v.y-36,'#fff5cc')
+    const top=citizen(v.x,v.y,row,v.moving,v.f<0)
+    if(v.v.name && dist(v,P)<200)label(v.v.name,v.x,top-3,'#fff5cc')
   }
-  else if(o.st){const st=o.st,p=tp(st.t),free=!mobs.some(m=>m.stray===st.id&&!m.dead);citizen(p.x,p.y,1);if(st.id==='web'){cx.strokeStyle='rgba(240,240,240,.75)';cx.lineWidth=1.5;for(let a=0;a<6;a++){cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(p.x+Math.cos(a)*22,p.y+Math.sin(a)*22);cx.stroke()}cx.beginPath();cx.arc(p.x,p.y,12,0,TAU);cx.stroke();cx.beginPath();cx.arc(p.x,p.y,20,0,TAU);cx.stroke()}if(st.id==='cage')stageSprite('details',15,p.x,p.y+14)
-    label(st.n,p.x,p.y-46,free?'#b6f36a':'#f6e7c8')
-    if(free)targetMarker(p.x,p.y-62)
+  else if(o.st){const st=o.st,p=tp(st.t),free=!mobs.some(m=>m.stray===st.id&&!m.dead);const top=citizen(p.x,p.y,1);if(st.id==='web'){cx.strokeStyle='rgba(240,240,240,.75)';cx.lineWidth=1.5;for(let a=0;a<6;a++){cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(p.x+Math.cos(a)*22,p.y+Math.sin(a)*22);cx.stroke()}cx.beginPath();cx.arc(p.x,p.y,12,0,TAU);cx.stroke();cx.beginPath();cx.arc(p.x,p.y,20,0,TAU);cx.stroke()}if(st.id==='cage')stageSprite('details',15,p.x,p.y+14)
+    label(st.n,p.x,top-3,free?'#b6f36a':'#f6e7c8')
+    if(free)targetMarker(p.x,top-23)
   }else if(o.el){
-    citizen(ELDER.x,ELDER.y,0,false)
-    label('Elder Gobb',ELDER.x,ELDER.y-50,'#fff4c5')
-    if(G.q===1 || (G.q===2&&G.qc>=5) || evoReady)targetMarker(ELDER.x,ELDER.y-68)
+    const top=citizen(ELDER.x,ELDER.y,0,false)
+    label('Elder Gobb',ELDER.x,top-3,'#fff4c5')
+    if(G.q===1 || (G.q===2&&G.qc>=5) || evoReady)targetMarker(ELDER.x,top-23)
   }else if(o.ss){
-    monster({...SSNPC,k:'ssarak',face:-1,id:0})
-    label('Chief Ssarak',SSNPC.x,SSNPC.y-70,'#f6e7c8')
-    if(G.q===9)targetMarker(SSNPC.x,SSNPC.y-86)
+    const top=monster({...SSNPC,k:'ssarak',face:-1,id:0})
+    label('Chief Ssarak',SSNPC.x,top-3,'#f6e7c8')
+    if(G.q===9)targetMarker(SSNPC.x,top-23)
   }
   else{if(P.spin>0){cx.globalAlpha=.3;circ(P.x,P.y,80,'#ff7a5a');cx.globalAlpha=1}if(S==='falling'||S==='dead'){
     cx.save()
@@ -1920,7 +2198,10 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
   }
  }
  if(joy&&S==='play'){cx.strokeStyle='rgba(255,255,255,.35)';cx.lineWidth=3;cx.beginPath();cx.arc(joy.ox,joy.oy,50,0,TAU);cx.stroke();const dx=joy.x-joy.ox,dy=joy.y-joy.oy,d=Math.hypot(dx,dy),m=Math.min(d,50)/(d||1);circ(joy.ox+dx*m,joy.oy+dy*m,20,'rgba(255,255,255,.3)')}}
-function label(s,x,y,c){cx.font='600 11px Rubik,sans-serif';cx.textAlign='center';cx.fillStyle='#000';cx.fillText(s,x+1,y+1);cx.fillStyle=c;cx.fillText(s,x,y)}
+function label(s,x,y,c){cx.save()
+ cx.font='700 '+clamp(16/Z,9,13)+'px system-ui,sans-serif'
+ cx.textAlign='center';cx.lineWidth=2;cx.lineJoin='round';cx.strokeStyle='#0c141b'
+ cx.strokeText(s,x,y);cx.fillStyle=c;cx.fillText(s,x,y);cx.restore()}
 function drawMap(g,w,h,big){g.imageSmoothingEnabled=false;g.fillStyle='#000';g.fillRect(0,0,w,h);g.drawImage(mm,0,0,w,h);g.drawImage(fog,0,0,w,h);const sx=w/WW,sy=h/WH;
  if(G.q>=1){g.fillStyle='#ffd34d';g.fillRect(VC.x*sx-3,VC.y*sy-3,6,6)}
  const q=QUESTS[G.q];const tg=q&&q.tg&&q.tg();if(tg){g.fillStyle='#f29b38';g.beginPath();g.arc(tg.x*sx,tg.y*sy,big?6:3,0,TAU);g.fill()}
@@ -1938,11 +2219,21 @@ function drawMap(g,w,h,big){g.imageSmoothingEnabled=false;g.fillStyle='#000';g.f
  if(big)for(const st of STRAYS)if(!G.rescued.includes(st.id)&&seen[tid(st.t[0],st.t[1])]){g.fillStyle='#b6f36a';g.beginPath();g.arc(st.t[0]*sx*T,st.t[1]*sy*T,5,0,TAU);g.fill()}
  if(big)for(const m of mobs)if(m.boss&&seen[tid(Math.floor(m.x/T),Math.floor(m.y/T))]){g.fillStyle='#e05544';g.fillRect(m.x*sx-3,m.y*sy-3,6,6)}
  g.fillStyle='#fff';g.strokeStyle='#000';g.beginPath();g.arc(P.x*sx,P.y*sy,big?5:2.5,0,TAU);g.fill();g.stroke()}
+function updateTrial(){
+ const tk=G.track&&TRIALS[G.track]&&nextForms().includes(G.track)?G.track:null
+ const button=$('tqb')
+ if(button.hidden!==!tk)button.hidden=!tk
+ if(!tk)return
+ const step=TRIALS[tk].steps[curStep(tk)]
+ const title='Trial: '+FORMS[tk].n
+ const progress=step?step[0].split(' (')[0]+' ('+Math.min(step[1](),step[2])+'/'+step[2]+')':'Return to Elder Gobb for the rite.'
+ if($('tqt').textContent!==title)$('tqt').textContent=title
+ if($('tqd').textContent!==progress)$('tqd').textContent=progress
+}
 function updHud(){$('hname').textContent=G.name;$('hform').textContent=FORMS[P.form].n;$('hlv').textContent=P.lv;
  $('hpf').style.width=Math.max(0,P.hp/P.maxHp*100)+'%';$('hpt').textContent=Math.max(0,Math.ceil(P.hp))+' / '+P.maxHp;
  $('mpf').style.width=(P.mp/P.maxMp*100)+'%';$('mpt').textContent=Math.floor(P.mp)+' / '+P.maxMp+' magicules';$('xpf').style.width=(P.xp/xpNeed(P.lv)*100)+'%';
  const q=QUESTS[G.q];$('qt').textContent=q?q.t:'';$('qd').textContent=q?q.d():'';
- const tk=G.track&&TRIALS[G.track]&&nextForms().includes(G.track)?G.track:null;$('tqb').hidden=!tk;if(tk){const T=TRIALS[tk],cs=curStep(tk);$('tqt').textContent='Trial: '+FORMS[tk].n;if(cs>=T.steps.length)$('tqd').textContent='Return to Elder Gobb for the rite.';else{const[t,fn,n]=T.steps[cs];$('tqd').textContent=`${t} (${Math.min(fn(),n)}/${n})`}}
  $('hres').innerHTML=`<span><i>Wood</i> ${G.res.wood}</span><span><i>Stone</i> ${G.res.stone}</span><span><i>Iron</i> ${G.res.iron}</span><span><i>Meat</i> ${G.res.meat}</span>`;
  const ph=G.tod/480;$('htod').textContent=(ph<.2||ph>.8)?'Night':(ph<.3?'Dawn':ph>.7?'Dusk':'Day')+(fols.length?` · ${fols.filter(f=>!f.down).length} followers`:'');
  updateGroveHud();drawMap(mx,150,120)}
@@ -1968,13 +2259,15 @@ function titleScreen(){S='title';ov.classList.add('start');stage.classList.remov
  $('nw').onsubmit=e=>{e.preventDefault();const n=($('pn').value.trim().replace(/\s+/g,' ')||'Gob').slice(0,14);newState(n);map.set(BASEMAP);seen=new Uint8Array(MW*MH);fols=[];G.fols=fols;paintMini();resetWorld();begin();
   talk([['Whisper','Confirming reincarnation… complete.'],['Whisper','Species: Goblin. Unique skill acquired: Namegiver.'],['me','Wait. The last thing I remember is the last train home… and headlights.'],['me','And now I am… small. Green. Very hungry.'],['Whisper','Recommendation: leave this cave before something eats you.']])}}
 function begin(){hide();hudT=0;S='play';hud.hidden=false;$('pads').hidden=false;$('lpads').hidden=false;reveal(P.x,P.y);last=performance.now()}
-function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(S==='play')update(dt)
+function frame(t){const dt=clamp((t-last)/1000,0,.15);last=t;if(S==='play'){
+   for(let left=dt;left>1e-8 && S==='play';left-=.04)update(Math.min(left,.04))
+ }
  else if(S==='falling'){
    collapseTime+=dt
    now+=dt
    if(collapseTime>=.48)die()
  }else now+=dt*.3
- draw();hudT-=dt;if(hudT<=0&&P&&G&&S!=='title'){hudT=.12;updHud()}requestAnimationFrame(frame)}
+ draw();if(S==='play')updateTrial();hudT-=dt;if(hudT<=0&&P&&G&&S!=='title'){hudT=.12;updHud()}requestAnimationFrame(frame)}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>G&&P&&S!=='title'?{save:snapshot()}:{});
 function start(d){if(d&&d.save){try{load(d.save);begin();requestAnimationFrame(frame);return}catch(e){}}titleScreen();requestAnimationFrame(frame)}
@@ -1991,7 +2284,7 @@ Promise.all(artReady).then(()=>{
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
     const ready = navigator.serviceWorker.ready.then(async () => {
-      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-b69c2460f17231'})
+      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase1-01'})
       if (old) return true
       const worker = registration.installing || registration.waiting
       if (worker) await new Promise((resolve, reject) => {
@@ -2002,7 +2295,7 @@ Promise.all(artReady).then(()=>{
         worker.addEventListener('statechange',check)
         check()
       })
-      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-b69c2460f17231'}))
+      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase1-01'}))
     })
     let timer
     const expired = new Promise(resolve => { timer=setTimeout(()=>resolve(false),60000) })
