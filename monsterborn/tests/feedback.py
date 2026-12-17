@@ -200,6 +200,31 @@ def raids(fresh,js,click,tick,shot,page,**kw):
     tick(.4)
     assert js("G.flags.raid1&&!raid&&mobs.some(m=>m.k==='novice'&&!m.raid)")
 
+
+@case(5)
+def map_walk(fresh,js,click,tick,shot,**kw):
+    for q in range(2,13):
+        fresh("""G.q=%d;G.flags.raid1=true;G.bld.palisade=1
+          markBuildings();P.x=VC.x+65;P.y=VC.y+50
+          if(G.q===7)G.bld.forge=0
+          if(G.q===4)G.named=0
+          // Suppress encounter spawns, so this test measures travel alone.
+          qT=1000;spawnT=1000;raidTimer=0"""%q)
+        goal=js("QUESTS[G.q].tg()")
+        click('#mapBtn')
+        if q==9:shot('guided')
+        assert js("!!$('walkQuest')"),(q,goal)
+        click('#walkQuest')
+        assert js('P.tgt?.mapTrip&&P.tgt.questTrip')
+        gap=js("""(()=>{
+           const goal=QUESTS[G.q].tg()
+           for(let i=0;P.tgt&&i<1800;i++)update(.04)
+           return Math.round(dist(P,goal))
+        })()""")
+        print(q,gap)
+        assert gap<=60,(q,goal,js('[P.x,P.y]'))
+        if q==10:shot('mire')
+
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',0),game.Server)
     threading.Thread(target=server.serve_forever,daemon=True).start()

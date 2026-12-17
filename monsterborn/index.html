@@ -433,6 +433,7 @@ body:has(#quick:not([hidden])) :is(#offlineState,#updateGame,#toast){visibility:
 .atlas header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .atlas .keys{margin:5px auto;font-size:13px;line-height:1.4}
 #landmarks{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;overflow:auto;max-height:17dvh;touch-action:pan-y}
+#landmarks #walkQuest{border-color:#eab458;color:#ffd586}
 #landmarks button{min-height:42px;background:#172a29;border:1px solid #537a65;color:#cef4df;font:600 13px system-ui;padding:4px 10px}
 .atlas .bigmap{display:block;margin:auto;touch-action:none}
 @media(max-height:510px) and (min-width:620px){
@@ -2806,7 +2807,7 @@ const QUESTS=[
   done:()=>G.flags.ranger?talk([['Elder Gobb','We can follow your trail to shelter. Your voice carries the gift of names, even if you travel alone.']]):talk([['Elder Gobb','A real roof! The young ones are fighting over it.'],
     ['Whisper','Namegiver awoke. Weaken a creature below 30% health, then choose Name for 15 magicules.'],
     ['Elder Gobb',G.named?'Your companions can work or rest at our totem.':'You can also give one of our goblins a name at the totem.']])},
- {t:'The power of names',d:()=>'Name a weakened beast or a goblin at the totem.',tg:()=>null,chk:()=>G.named>=1||G.flags.ranger,xp:100,
+ {t:'The power of names',d:()=>'Name a weakened beast or a goblin at the totem.',tg:()=>TOTEM,chk:()=>G.named>=1||G.flags.ranger,xp:100,
   done:()=>{if(!loyal('alpha'))talk([['Elder Gobb','The northern pack trades at the banner. Bring seven meat for a pact, or challenge their Alpha.']])}},
  {t:'The Alpha',d:()=>'Meet the pack at the banner north of the woods or challenge the Alpha.',tg:()=>mobs.find(m=>m.k==='alpha'&&(m.hunting||m.returning))||tp(tribes.alpha.tile),chk:()=>loyal('alpha'),xp:300,
   done:()=>talk([['Elder Gobb','The Alpha has pledged the pack! The forest will speak of this.'],['Elder Gobb','But hunters smell power. Humans are walking the east road. Drive their scouts off. Nell may call for reinforcements.']])},
@@ -3597,23 +3598,39 @@ function knownPlaces(){
  }
  return places.filter(discovered).sort((a,b)=>dist(P,a)-dist(P,b))
 }
+// Trace a guide on the map for the active objective only. Opening distant
+// routes never moves the character, reveals adjacent sites or grants XP.
+function questTrail(){
+ const goal=QUESTS[G.q]?.tg?.()
+ if(!goal||G.q<2||woodland||chamberView)return null
+ const path=findPath(P.x,P.y,goal.x,goal.y,true)
+ if(!path.length||dist(path.at(-1),goal)>60)return null
+ return {goal,path}
+}
 function toggleMap(){
  if(bigmap){bigmap=false;hide();S='play';return}
  bigmap=true;S='menu'
  const travel=G.q>=2&&!woodland&&!chamberView
- const places=knownPlaces()
+ const places=knownPlaces(),guide=questTrail()
  show(`<div class="panel atlas">
    <header><h2>Greenmire</h2><button class="big alt" id="mx">Close</button></header>
    <canvas id="bm" class="bigmap" width="450" height="360" aria-label="Explored regions of Greenmire"></canvas>
    <p class="keys"><strong>${esc($('qt').textContent)}</strong> · ${explPct()}% explored<br>You · white &nbsp; Goal · amber &nbsp; Finds · blue &nbsp; Fog · dark${raid?' &nbsp; Raiders · red ('+raid.left+')':''}</p>
    <p class="sub" id="legend" role="status">${travel?'Choose a landmark or tap explored ground to walk there.':'Meet Elder Gobb and leave the opening paths to walk from the map.'}</p>
-   <div id="landmarks">${places.map((o,i)=>`<button data-place="${i}">${esc(o.name)}</button>`).join('')}</div>
+   <div id="landmarks">${guide?'<button id="walkQuest">◇ Walk to objective</button>':''}${places.map((o,i)=>`<button data-place="${i}">${esc(o.name)}</button>`).join('')}</div>
    <p class="keys">${caches.filter(c=>!taken(c)&&discovered(c)).map(c=>esc(c.where)+" · "+esc(outfits[c.rank].weapon)+" &amp; "+esc(outfits[c.rank].armour)).join("<br>")}</p>
    ${P.tgt?.mapTrip?'<button class="big" id="stopTrip">Stop walking</button>':''}</div>`)
  $('mx').onclick=toggleMap
  if($('stopTrip'))$('stopTrip').onclick=()=>{P.tgt=null;toggleMap()}
  const mapView=$('bm')
  drawMap(mapView.getContext('2d'),450,360,true)
+ if(guide){
+   const g=mapView.getContext('2d')
+   g.save();g.beginPath();g.moveTo(P.x*450/WW,P.y*360/WH)
+   for(const p of guide.path)g.lineTo(p.x*450/WW,p.y*360/WH)
+   g.strokeStyle='#ffce7a';g.lineWidth=1.8;g.setLineDash([3,4]);g.stroke();g.restore()
+   $('walkQuest').onclick=()=>walk(guide.goal.x,guide.goal.y)
+ }
  for(const b of ov.querySelectorAll('[data-place]'))b.onclick=()=>{
    const p=places[b.dataset.place]
    walk(p.x,p.y)
@@ -3625,6 +3642,11 @@ function toggleMap(){
    walk(x,y)
  }
  function walk(x,y){
+   if(guide&&Math.hypot(guide.goal.x-x,guide.goal.y-y)<105){
+     const path=guide.path
+     P.tgt={...path.at(-1),path,t:0,mapTrip:true,questTrip:true}
+     hudT=0;shownTarget=null;toggleMap();return
+   }
    if(x<0||x>=WW||y<0||y>=WH||!discovered({x,y})){
      const a=Math.round(Math.atan2(y-P.y,x-P.x)*4/Math.PI)
      const dir=['east','southeast','south','southwest','west','northwest','north','northeast'][(a+8)%8]
@@ -3748,6 +3770,7 @@ function update(dt){
      if(dist(P,wp)<.01)t.path.shift()
      else break
    }
+   if(t.questTrip)reveal(P.x,P.y)
    if(!t.path.length && !(t.npc && dist(P,t.npc)<58)){
      if(t.npc)toast('No clear approach. Try the other side.')
      P.tgt=null
@@ -3767,7 +3790,7 @@ function update(dt){
    if(t.t>.25){
      if(t.m&&!t.retried){t.rp=0;t.t=0;t.retried=true}
      else if(t.path && !t.retried){
-       t.retried=true;t.t=0;t.path=findPath(P.x,P.y,t.x,t.y,true,t.mapTrip)
+       t.retried=true;t.t=0;t.path=findPath(P.x,P.y,t.x,t.y,true,t.mapTrip&&!t.questTrip)
      }else{if(t.npc||t.mapTrip||t.m)toast('The route is blocked.');P.tgt=null}
    }
  }
