@@ -238,7 +238,7 @@ def offline(browser):
     page.wait_for_function("navigator.serviceWorker.controller.state==='activated'")
     names=ev('caches.keys()')
     assert 'unrelated-game' in names and 'offline-games-monsterborn-b69c2460f17231' not in names,names
-    assert any(n.startswith('offline-games-monsterborn-phase1') for n in names)
+    assert any(n.startswith('offline-games-monsterborn-phase') for n in names)
     context.set_offline(True)
     response=page.reload()
     assert response.from_service_worker
@@ -249,6 +249,7 @@ def offline(browser):
     assert page.inner_text('#hname')=='Moss'
     page.tap('#bMenu')
     page.tap('#tt')
+    page.goto(URL+'?dev=1')
     page.tap('#back')
     page.wait_for_selector('.grove')
     page.tap('#bMenu')

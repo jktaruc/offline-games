@@ -1,0 +1,112 @@
+"""Cumulative browser checks for Greenmire. Use tests/playtest.py for the full early campaign and offline upgrade."""
+import os
+import shutil
+import threading
+from pathlib import Path
+from http.server import ThreadingHTTPServer
+from playwright.sync_api import sync_playwright
+import playtest as game
+
+OUT = game.OUT
+# Inject only into the local server response. This gives each scenario its own
+# real campaign state without exposing cheats or test code on the public page.
+game.FIXTURES += """,
+ scenario(body){return eval(body)},
+ fresh(){
+   hide();$('dlg').hidden=true;$('toast').replaceChildren()
+   newState('Moss');map.set(BASEMAP);seen.fill(0);fols=[];G.fols=fols
+   G.q=2;G.gear=1;resetWorld();begin();this.set(2190,1980)
+   G.tod=218;P.face=0;P.hp=P.maxHp;hudT=0;paintMini()
+ }
+"""
+
+
+def play(browser, mobile):
+    width,height = (390,844) if mobile else (1000,680)
+    context = browser.new_context(viewport=dict(width=width,height=height),has_touch=mobile,
+                                  is_mobile=mobile,device_scale_factor=1,reduced_motion='reduce')
+    page = context.new_page()
+    errors = game.listen(page)
+    ev = page.evaluate
+    click = page.tap if mobile else page.click
+
+    def js(code):
+        return ev('code=>qa.scenario(code)', code)
+
+    def tick(t=.12):
+        ev('t=>qa.tick(t)',t)
+        page.wait_for_timeout(35)
+
+    def shot(name):
+        tick(.04)
+        page.screenshot(path=OUT/(name+('-touch' if mobile else '')+'.png'),scale='css')
+
+    def fresh(code=''):
+        ev('qa.fresh()')
+        js(code)
+        tick()
+        tick()
+
+    def finish():
+        while js('S')=='talk':
+            click('#dlg')
+        tick()
+
+    def resume():
+        js('save()')
+        page.reload()
+        click('#cont')
+        tick()
+
+    try:
+        page.goto(game.URL)
+        page.wait_for_selector('#nw')
+        assert not page.locator('#visit,.doc').count()
+        shot('02-title')
+        click('#nw button')
+        tick()
+        finish()
+        assert js('chamberView && G.q===0')
+        fresh()
+        click('#bEvo')
+        assert not page.locator('[data-n=king]').count()
+        click('#ex')
+        resume()
+        assert js("G.name==='Moss' && rank()===1")
+        if not mobile:
+            # Paired daylight walk / night attack across the existing locations.
+            ev("""()=>{
+              const sheet=document.createElement('canvas')
+              sheet.width=1200;sheet.height=824
+              const g=sheet.getContext('2d')
+              g.imageSmoothingEnabled=false
+              const points=[[16,14],[35,34],[70,59],[78,22],[21,80],[82,110],[136,15],[118,58]]
+              for(const [i,p] of points.entries())for(const night of [0,1]){
+                qa.scenario('Object.assign(P,tp(['+p+']));G.tod='+(night?10:220)+';walking='+!night+';P.acd='+(night?.22:0)+';draw()')
+                g.drawImage(cv,(i%4)*300,(Math.floor(i/4)*2+night)*206,300,206)
+              }
+              sheet.id='sheet';sheet.style='position:absolute;left:0;top:0;z-index:100'
+              document.body.append(sheet)
+            }""")
+            page.locator('#sheet').screenshot(path=OUT/'02-atlas.png')
+            ev('sheet.remove()')
+        print('2 presentation and resume OK',width)
+        # NEXT
+        assert not errors,errors
+    except Exception:
+        print(errors)
+        page.screenshot(path=OUT/'failed.png')
+        raise
+    finally:
+        context.close()
+
+
+if __name__=='__main__':
+    server=ThreadingHTTPServer(('127.0.0.1',0),game.Server)
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    game.URL=f'http://127.0.0.1:{server.server_port}/monsterborn/'
+    with sync_playwright() as p:
+        browser=p.chromium.launch(executable_path=shutil.which('chromium'))
+        for mobile in (False, True):
+            play(browser,mobile)
+        browser.close()

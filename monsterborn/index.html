@@ -370,56 +370,6 @@ body{background:#080f12;font-family:system-ui,sans-serif}
 </div>
 </div>
 
-<style>
-.doc{max-width:1240px;margin:0 auto;padding:36px 16px 60px}
-.doc h2{font-size:clamp(30px,4vw,42px);color:var(--torch);margin:32px 0 10px}
-.doc p{max-width:70ch;color:var(--dim)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px}
-.grid div{background:var(--wall);border-radius:12px;padding:14px;border-top:4px solid var(--gob)}
-.grid b{display:block;font-size:18px;margin-bottom:4px}
-.grid span{color:var(--dim);font-size:15px}
-.steps{display:grid;gap:6px;counter-reset:s;max-width:900px}
-.steps div{display:flex;gap:12px;align-items:baseline;background:var(--wall);border-radius:10px;padding:9px 12px}
-.steps div b{flex:none;width:150px;color:var(--ink)}
-.steps div span{color:var(--dim)}
-@media(max-width:600px){.steps div{display:block}.steps div b{display:block;width:auto}}
-.regions div{border-top-color:var(--c)}
-</style>
-<section class="doc">
-<h2>The world: Greenmire Forest</h2>
-<div class="grid regions">
- <div style="--c:#8a6f4a"><b>Birth cave · north-west</b><span>Where you wake up. Safe, dark, quiet.</span></div>
- <div style="--c:#9a7a4e"><b>Goblin camp · centre</b><span>Becomes your village. Build huts, a farm, walls, a forge, a shrine and a watchtower.</span></div>
- <div style="--c:#4f7d3a"><b>Meadows</b><span>Slimes and boars. Easy prey and good monsters for a first name.</span></div>
- <div style="--c:#2f5a26"><b>North woods</b><span>Wolf packs and the Direwolf Alpha's den.</span></div>
- <div style="--c:#2f6f9a"><b>Western lake</b><span>The lizardfolk and their chief, Ssarak.</span></div>
- <div style="--c:#4a4a2a"><b>Southern bog</b><span>Orc warbands led by Warboss Grumhak. The toughest area.</span></div>
- <div style="--c:#77736b"><b>North-east mountain</b><span>Spider caves. The Spider Queen waits deep inside (optional boss).</span></div>
- <div style="--c:#cdb57a"><b>East road</b><span>Adventurers come from the human kingdom this way, and so do raids.</span></div>
-</div>
-
-<h2>Story chapters</h2>
-<div class="steps">
- <div><b>1 · A new life</b><span>Wake up as a goblin with one strange gift from the Whisper: Namegiver.</span></div>
- <div><b>2 · Wolf trouble</b><span>Help the dying goblin camp. Elder Gobb makes you chief and you name the village.</span></div>
- <div><b>3 · Names have power</b><span>Weaken a monster, give it a name and it becomes a follower that levels up and evolves.</span></div>
- <div><b>4 · The Alpha</b><span>Break the Direwolf Alpha. He submits and joins you.</span></div>
- <div><b>5 · Strangers on the road</b><span>Adventurers arrive. Fortify the village with walls and a forge.</span></div>
- <div><b>6 · Hold the line</b><span>Defend the village totem from the first raid.</span></div>
- <div><b>7 · Lake and bog</b><span>Win a duel with the lizardfolk chief, then defeat the orc Warboss.</span></div>
- <div><b>8 · The Hero's crusade</b><span>The kingdom's Hero marches on your village. Win, and your monster nation is born.</span></div>
-</div>
-
-<h2>Systems</h2>
-<div class="grid">
- <div><b>Evolution</b><span>Each form has a level minimum plus goals to meet: Hobgoblins hunt beasts, Shamans train their magic, Sneaks explore at night. Tier 2 from level 6, tier 3 from level 14, Goblin King at 22 with a finished village. Each form changes your skill.</span></div>
- <div><b>Naming</b><span>Costs magicules. Named monsters follow you or guard the village. At level 6 they evolve. Defeated bosses submit and can be named too.</span></div>
- <div><b>Your goblins</b><span>Villagers can be named and given jobs: woodcutters, miners and guards. Named goblins work twice as hard and can join your party, then evolve into Hobgoblin Warriors. Five lost goblins wait to be rescued around the forest, some guarded by spiders, wolves, orcs or adventurers.</span></div>
- <div><b>Village</b><span>Chop trees for wood and break boulders for stone. Adventurers drop iron. Huts add follower slots.</span></div>
- <div><b>World</b><span>Day and night, a map that reveals as you explore, monsters that get tougher the further you go, and an automatic save.</span></div>
-</div>
-</section>
-
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -727,14 +677,15 @@ function actorSprite(m){
   const lift=moving?(frame%2)*2:Math.round(.55+.55*Math.sin(now*4+(m.id||0)))
   footShadow(m.x,m.y+10,row===1?20:15)
   if(m.flash>0)cx.filter='brightness(2)'
-  if(m.k==='boar')gesture('props',6+Math.min(frame,2),m.x,m.y+10-lift,m.face>0)
+  const scale=m.evo?1.17:1,base=m.y+10-lift
+  if(m.k==='boar')gesture('props',6+Math.min(frame,2),m.x,base,m.face>0,Math.round(112*scale))
   else{
     if(row===3)frame=pose('chase',now*.55)
-    gesture('cast',row*4+frame,m.x+(striking?m.face*5:0),m.y+10-lift,m.face>0)
+    gesture('cast',row*4+frame,m.x+(striking?m.face*5:0),base,m.face>0,Math.round(64*scale))
   }
   cx.filter='none'
-  return m.k==='boar'?spriteTop('props',6+Math.min(frame,2),m.y+10-lift):
-    spriteTop('cast',row*4+frame,m.y+10-lift)
+  return m.k==='boar'?spriteTop('props',6+Math.min(frame,2),base,Math.round(112*scale)):
+    spriteTop('cast',row*4+frame,base,Math.round(64*scale))
 }
 function groveObjects(ents){
   ents.push({y:scout.y,item:'scout'})
@@ -850,7 +801,7 @@ function groveLight(){
   cx.fillStyle=shade
   cx.fillRect(0,0,640,384)
   cx.globalCompositeOperation='screen'
-  const daylight=Math.max(0,Math.min(1,Math.sin((G.tod-60)/360*Math.PI)*2))
+  const daylight=1-nightShade()/.56
   if(daylight){
     cx.save()
     cx.transform(1,0,-1.42,1,0,0)
@@ -947,6 +898,7 @@ const caches=[
   {...tp([115,57]),rank:2,quest:6,guard:'knight',where:'East road'},
   {...tp([83,110]),rank:3,quest:10,guard:'orc',where:'Orc stronghold'}
 ]
+const discovered=o=>!!seen[tid(Math.floor(o.x/T),Math.floor(o.y/T))]
 function taken(c){
   return rank()>=c.rank || G.q<c.quest
 }
@@ -991,18 +943,20 @@ function formSprite(actor,key,angle,moving,strike,hurt){
   const [sheet,row,speed]=archetypes[key]
   const vertical=Math.abs(Math.sin(angle))>.707
   const left=!vertical && Math.cos(angle)<0
-  const tick=Math.floor(now*speed)
+  const tick=Math.floor((actor===P?strideTime:now)*speed)
   const advance=moving && tick%2
   const attack=!!strike
   const side=attack||advance?1:0
   const frame=vertical?(Math.sin(angle)>0?2:3):side
-  const lift=moving?(advance?3:0):Math.round(.8+.8*Math.sin(now*speed*.42))
-  const lunge=hurt?-4:attack?6:0
+  const lift=moving?(advance?2:0):Math.round(.8+.8*Math.sin(now*speed*.42))
+  const phase=actor===P?clamp((.36-actor.acd)/.24,0,1):.5
+  const lunge=hurt?-4:attack?Math.round(7*Math.sin(phase*Math.PI)):0
   const x=actor.x+Math.cos(angle)*lunge,y=actor.y+11-lift+Math.sin(angle)*lunge
   footShadow(actor.x,actor.y+10,actor.r+2)
   cx.save()
   if(hurt)cx.filter='brightness(1.8)'
-  stageSprite(sheet,4*row+frame,x,y,left || (vertical && advance))
+  else if(actor===P)cx.filter='brightness(1.12) saturate(1.08)'
+  stageSprite(sheet,4*row+frame,x,y,left)
   if(actor===P && now-transformed<1){
     glowCyan(x,y-28,65)
     for(let i=0;i<12;i++){
@@ -1069,7 +1023,7 @@ function monster(e){
   const strike=e.strike>now || e.dash>0 || e.tele>0
   const pose=strike?3:e.moving?[1,0,2,0][tick%4]:0
   const lift=e.moving?tick%2:Math.round(.75+.75*Math.sin(now*3+(e.id||0)))
-  footShadow(e.x,e.y+10,e.r+3)
+  footShadow(e.x,e.y+10,Math.round(e.r*(e.evo?1.18:1))+3)
   cx.save()
   if(e.flash>0)cx.filter='brightness(1.9)'
   stageSprite(sheet,4*row+pose,e.x+(strike?e.face*5:0),e.y+10-lift,e.face>0,e.evo?112:96)
@@ -1333,6 +1287,11 @@ const landmarks=[
   [127,53,12],[134,54,12],[140,56,12],[140,61,12],[135,61,9],[144,56,12],
   [115,56,9],[117,56,11],[110,60,7],[111,61,0],[104,55,13],[94,26,13]
 ]
+// Light follows the same clock as the HUD, nocturnal encounters and trials.
+function nightShade(){
+  return clamp((Math.abs(G.tod-240)-108)/64,0,1)*.56
+}
+
 function atmosphere(x,y,w,h){
   const inTunnel=tileAt(P.x,P.y)===4
   const zone=zoneAt(Math.floor(P.x/T),Math.floor(P.y/T))
@@ -1350,7 +1309,7 @@ function atmosphere(x,y,w,h){
       cx.fillStyle=zone==='bog'?'#dfff88':'#ffe891'
       cx.fillRect(Math.round(hsh(i,76)*w+8*Math.cos(now+i)),Math.round((hsh(i,133)*h+now*6)%h),2,1)
     }
-    if(zone!=='bog' && G.tod>65 && G.tod<345){
+    if(zone!=='bog' && nightShade()<.12){
       const sun=cx.createLinearGradient(0,0,0,h*.8)
       sun.addColorStop(0,'#ffe4a643')
       sun.addColorStop(1,'#ffe4a600')
@@ -1655,10 +1614,15 @@ function formStatus(k){const f=FORMS[k];if(P.form===k)return'current';if(P.linea
  return reachable(k)?'locked':'closed'}
 function reachable(k){const f=FORMS[k];if(f.tier<=FORMS[P.form].tier)return false;if(!f.from||P.lineage.includes(f.from))return true;return FORMS[f.from].tier>FORMS[P.form].tier&&reachable(f.from)}
 let treeSel=null;
+function knownForm(k){
+  return P.lineage.includes(k)||nextForms().includes(k)
+}
 function evolveMenu(sel){S='menu';treeSel=sel||G.track||nextForms()[0]||P.form;
  const cols=[['goblin'],['hob','shaman','sneak'],['warlord','berserker','hexer','storm','assassin','trapper'],['king']];
  const lbl={current:'You are here',taken:'Path taken',ready:'Rite ready!',open:'Trial open',locked:'Locked',closed:'Not on your path'};
- const node=k=>{const st=formStatus(k),f=FORMS[k],T=TRIALS[k];const pct=T&&(st==='open'||st==='ready')?Math.round(T.steps.filter(([,fn,n])=>fn()>=n).length/T.steps.length*100):null;
+ const node=k=>{
+  if(!knownForm(k))return '<span class="tn locked" aria-label="Undiscovered form">?</span>'
+  const st=formStatus(k),f=FORMS[k],T=TRIALS[k];const pct=T&&(st==='open'||st==='ready')?Math.round(T.steps.filter(([,fn,n])=>fn()>=n).length/T.steps.length*100):null;
   return`<button class="tn ${st}${treeSel===k?' sel':''}" data-n="${k}"><b>${f.n}</b><small>${lbl[st]}${pct!=null?` · ${pct}%`:''}${G.track===k?' · tracking':''}</small>${pct!=null?`<i style="width:${pct}%"></i>`:''}</button>`};
  const k=treeSel,f=FORMS[k],T=TRIALS[k],st=formStatus(k);let det='';
  if(!T)det=`<b>${f.n}</b><p>Where every goblin starts.</p>`;
@@ -1847,7 +1811,7 @@ document.querySelectorAll('#pads [data-a]').forEach(b=>{const a=b.dataset.a;
 $('mapBtn').onclick=()=>{if(S==='play')toggleMap()};
 $('bMenu').onclick=()=>{if(S==='play')openPause()};$('bEvo').onclick=()=>{if(S==='play')evolveMenu()};$('tqb').onclick=()=>{if(S==='play')evolveMenu(G.track)};
 mini.addEventListener('click',()=>{if(S==='play')toggleMap()});
-function toggleMap(){if(bigmap){bigmap=false;hide();S='play';return}bigmap=true;S='menu';show(`<div class="panel"><h2>Greenmire</h2><canvas id="bm" class="bigmap" width="450" height="360"></canvas><p class="keys">${caches.filter(c=>!taken(c)).map(c=>esc(c.where)+" · "+esc(outfits[c.rank].weapon)+" &amp; "+esc(outfits[c.rank].armour)).join("<br>")}</p><div class="row"><button class="big alt" id="mx">Close</button></div></div>`);$('mx').onclick=toggleMap;drawMap($('bm').getContext('2d'),450,360,true)}
+function toggleMap(){if(bigmap){bigmap=false;hide();S='play';return}bigmap=true;S='menu';show(`<div class="panel"><h2>Greenmire</h2><canvas id="bm" class="bigmap" width="450" height="360"></canvas><p class="keys">${caches.filter(c=>!taken(c)&&discovered(c)).map(c=>esc(c.where)+" · "+esc(outfits[c.rank].weapon)+" &amp; "+esc(outfits[c.rank].armour)).join("<br>")}</p><div class="row"><button class="big alt" id="mx">Close</button></div></div>`);$('mx').onclick=toggleMap;drawMap($('bm').getContext('2d'),450,360,true)}
 const touchGuide='Drag to move or tap a destination.<br>Tap to search or talk. Hold attack to fight or gather nearby.'
 const controlsHint=keyboard=>matchMedia('(pointer:coarse)').matches?touchGuide:keyboard
 function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()}</p>
@@ -2173,7 +2137,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  cx.textAlign='center';for(const x of texts){cx.globalAlpha=Math.min(1,x.life*2);cx.font=`800 ${x.big?15:11}px system-ui,sans-serif`;cx.fillStyle='#000';cx.fillText(x.s,x.x+1,x.y+1);cx.fillStyle=x.c;cx.fillText(x.s,x.x,x.y)}cx.globalAlpha=1;
  // lighting
  cx.setTransform(DPR,0,0,DPR,0,0);
- const night=Math.max(0,-Math.cos(G.tod/480*TAU))*.62,inCave=tileAt(P.x,P.y)===4;const dark=chamberView?.05:inCave?.47:night;
+ const night=nightShade(),inCave=tileAt(P.x,P.y)===4;const dark=chamberView?.05:inCave?.47:night;
  if(dark>.02){const sx=(P.x-camX)*Z,sy=(P.y-camY)*Z;const g=cx.createRadialGradient(sx,sy,(inCave?90:110)*Z,sx,sy,(inCave?320:420)*Z);g.addColorStop(0,'rgba(8,6,20,0)');g.addColorStop(1,`rgba(8,6,20,${dark})`);cx.fillStyle=g;cx.fillRect(0,0,w,h);
   if(!inCave&&night>.1){const fx0=(VC.x+30-camX)*Z,fy0=(VC.y+10-camY)*Z;cx.globalCompositeOperation='lighter';const r=220*Z;const tg=cx.createRadialGradient(fx0,fy0,0,fx0,fy0,r);tg.addColorStop(0,`rgba(255,150,60,${.35*night/.62})`);tg.addColorStop(1,'rgba(255,120,40,0)');cx.fillStyle=tg;cx.fillRect(fx0-r,fy0-r,r*2,r*2);cx.globalCompositeOperation='source-over'}}
  // quest arrow
@@ -2206,7 +2170,7 @@ function drawMap(g,w,h,big){g.imageSmoothingEnabled=false;g.fillStyle='#000';g.f
  if(G.q>=1){g.fillStyle='#ffd34d';g.fillRect(VC.x*sx-3,VC.y*sy-3,6,6)}
  const q=QUESTS[G.q];const tg=q&&q.tg&&q.tg();if(tg){g.fillStyle='#f29b38';g.beginPath();g.arc(tg.x*sx,tg.y*sy,big?6:3,0,TAU);g.fill()}
  if(big)for(const c of caches){
-   if(taken(c))continue
+   if(taken(c)||!discovered(c))continue
    const px=Math.round(c.x*sx),py=Math.round(c.y*sy)
    g.fillStyle='#301d16'
    g.fillRect(px-6,py-5,12,10)
@@ -2241,20 +2205,23 @@ function updHud(){$('hname').textContent=G.name;$('hform').textContent=FORMS[P.f
 /* ================= SCREENS / LOOP ================= */
 function titleScreen(){S='title';ov.classList.add('start');stage.classList.remove('grove','birth');woodland=chamberView=false;hud.hidden=true;$('pads').hidden=true;$('lpads').hidden=true;$('dlg').hidden=true;
  const hs=hasSave()
+ const dev=new URLSearchParams(location.search).get('dev')==='1'
  let hasPreview=false
  try{hasPreview=!!localStorage.getItem(previewKey)}catch{}
  show(`<div class="panel"><h2>MONSTERBORN</h2><h3>Greenmire Forest</h3>
  ${hs?'<div class="row"><button class="big primary" id="cont">Continue campaign</button></div>':''}
  <p class="sub">Wake in the birth cave with nothing but your fists.</p>
  <form id="nw"><input class="field" id="pn" maxlength="14" value="Gob" aria-label="Your goblin's name"><button class="big primary" type="submit">${hs?'Replace save':'New game'}</button></form>
- <hr style="margin:20px 0 14px;border:1px solid #735e37">
+ ${dev?`<hr style="margin:20px 0 14px;border:1px solid #735e37">
  <p class="keys">Preview a location with a separate save</p>
  <div class="row"><button class="big alt" id="visit">Woodland</button><button class="big alt" id="camp">Goblin village</button></div>
- ${hasPreview?'<div class="row"><button class="big alt" id="back">Resume preview</button></div>':''}
+ ${hasPreview?'<div class="row"><button class="big alt" id="back">Resume preview</button></div>':''}`: ''}
  <p class="keys">${controlsHint('WASD or arrows to move · J to attack · K to use skill<br>E to interact · Q to eat · M for map · Esc for menu')}</p></div>`)
+ if(dev){
  $('visit').onclick=()=>enterPreview()
  $('camp').onclick=()=>enterPreview(true)
  if(hasPreview)$('back').onclick=()=>{try{load(JSON.parse(localStorage.getItem(previewKey)));begin()}catch{toast('Preview could not be read')}}
+ }
  if(hs)$('cont').onclick=()=>{try{load(JSON.parse(localStorage.getItem(SKEY)))}catch(e){toast('Save could not be read');return}begin()};
  $('nw').onsubmit=e=>{e.preventDefault();const n=($('pn').value.trim().replace(/\s+/g,' ')||'Gob').slice(0,14);newState(n);map.set(BASEMAP);seen=new Uint8Array(MW*MH);fols=[];G.fols=fols;paintMini();resetWorld();begin();
   talk([['Whisper','Confirming reincarnation… complete.'],['Whisper','Species: Goblin. Unique skill acquired: Namegiver.'],['me','Wait. The last thing I remember is the last train home… and headlights.'],['me','And now I am… small. Green. Very hungry.'],['Whisper','Recommendation: leave this cave before something eats you.']])}}
@@ -2284,7 +2251,7 @@ Promise.all(artReady).then(()=>{
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
     const ready = navigator.serviceWorker.ready.then(async () => {
-      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase1-01'})
+      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase2-01'})
       if (old) return true
       const worker = registration.installing || registration.waiting
       if (worker) await new Promise((resolve, reject) => {
@@ -2295,7 +2262,7 @@ Promise.all(artReady).then(()=>{
         worker.addEventListener('statechange',check)
         check()
       })
-      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase1-01'}))
+      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase2-01'}))
     })
     let timer
     const expired = new Promise(resolve => { timer=setTimeout(()=>resolve(false),60000) })
