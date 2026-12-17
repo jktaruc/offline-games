@@ -301,6 +301,10 @@ body{background:#080f12;font-family:system-ui,sans-serif}
  background:#0c171b;border-top:2px solid #735b38}
 #dock:has(.pads[hidden]){display:none}
 #dock .pads{position:static;flex:none;padding:0}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(234px,100%),1fr));gap:10px;margin:16px auto;max-width:620px}
+.choices button.big{white-space:normal;line-height:1.3;height:auto;min-height:46px;padding:10px}
+.choices button:disabled{opacity:.6;cursor:default}
+
 #quests{flex:1}
 #dock #tqb{display:block;text-align:left;pointer-events:auto;min-height:42px;width:100%;
  margin-top:4px;border-top:1px solid #344238}
@@ -1394,7 +1398,7 @@ function atmosphere(x,y,w,h){
 
 
 const SKEY='goblinReborn.save.v1';
-function snapshot(){const fsave=fols.map(f=>({k:f.k,name:f.name,lv:f.lv,xp:f.xp,max:f.max,atk:f.atk,mode:f.mode,boss:f.boss,evo:f.evo}));
+function snapshot(){const fsave=fols.map(f=>({k:f.k,name:f.name,lv:f.lv,xp:f.xp,max:f.max,atk:f.atk,mode:f.mode,boss:f.boss,evo:f.evo,uid:f.uid,loyalty:f.loyalty,temper:f.temper,work:f.work,hp:f.hp,down:f.down}));
  return{P:{...P,tgt:null,acd:0,scd:0,inv:0,buff:0,spin:0},G:{...G,fols:fsave},seen:packSeen()}}
 function save(){if(!G||!P)return false;try{localStorage.setItem(G.preview?previewKey:SKEY,JSON.stringify(snapshot()));return true}catch(e){toast('Browser storage unavailable');return false}}
 function hasSave(){try{return!!localStorage.getItem(SKEY)}catch(e){return false}}
@@ -1416,9 +1420,14 @@ function nearestHostile(x,y,max,ex){let b=null,bd=max*max;for(const m of mobs){i
 
 /* ================= MOBS ================= */
 function mkMob(k,x,y,o={}){const b=MOB[k];const m={id:++uid,k,x,y,home:{x,y},r:b.r,hp:b.hp,max:b.hp,atk:b.atk,spd:b.spd*rand(.92,1.08),cd:rand(.5,1.5),flash:0,slow:0,vx:0,vy:0,face:1,wt:0,wx:x,wy:y,scd:3,...o};if(b.boss){m.boss=b.boss}mobs.push(m);return m}
-function mkFol(f){const b=MOB[f.k];return{...f,x:P?P.x+rand(-30,30):0,y:P?P.y+rand(-30,30):0,r:b.r*(f.evo?1.15:1)*(f.boss?.8:1),hp:f.max,cd:0,down:0,flash:0,face:1}}
+function mkFol(f){
+ const b=MOB[f.k]
+ G.followSeq=Math.max(G.followSeq||0,f.uid||0)
+ const uid=f.uid||++G.followSeq
+ return{...f,uid,loyalty:f.loyalty??(f.boss?45:55),work:f.work||0,
+  temper:f.temper||(f.boss?'proud':uid%2?'bold':'wary'),x:P?P.x+rand(-30,30):0,y:P?P.y+rand(-30,30):0,r:b.r*(f.evo?1.15:1)*(f.boss?.8:1),hp:f.hp??f.max,cd:0,down:f.down||0,flash:0,face:1}}
 function resetWorld(){G.found??={};G.deeds??={blows:0,casts:0};swing=null;mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
- for(const f of fols){f.hp=f.max;f.down=0;const a=f.mode==='guard'?TOTEM:P;f.x=a.x+rand(-40,40);f.y=a.y+rand(-40,40)}
+ for(const f of fols){const a=f.mode==='follow'?P:followerAnchor(f);f.x=a.x+rand(-40,40);f.y=a.y+rand(-40,40)}
  markBuildings();terrainCache.clear();cover.clear();thp.fill(0);strayG={};rebuildVil();populateGrove();
  lastCast=lastUse=-1;walking=false;keys={};act={};joy=null;shake=0;hudT=0;
  ensureBosses()}
@@ -1526,7 +1535,10 @@ function killMob(m){const b=MOB[m.k];
  if(m.groveFlag)G.flags[m.groveFlag]=true;
  fx.push({k:'fall',actor:m,life:.42,max:.42});
  m.dead=1;G.kills++;{const ph=G.tod/480;if(ph<.2||ph>.8)G.st.night++;if(b.human)G.st.human++;else if(['wolf','boar','spider'].includes(m.k))G.st.beast++}burst(m.x,m.y,b.human?'#b8352b':'#8b1d1d',10);gainXp(b.xp);
- for(const f of fols)if(!f.down)folXp(f,Math.ceil(b.xp*.6));
+ for(const f of fols)if(!f.down&&dist(f,m)<390){
+   folXp(f,Math.ceil(b.xp*.6))
+   if(m.boss||b.human)f.loyalty=Math.min(100,f.loyalty+2)
+ }
  if(b.drop)for(const k in b.drop){if(k==='iron'&&Math.random()<.4)continue;G.res[k]+=b.drop[k];addText(m.x,m.y-26,'+'+b.drop[k]+' '+k,'#ffd34d')}
  if(G.q===2&&m.k==='wolf')G.qc++;
  if(G.q===6&&b.human)G.qc++;
@@ -1534,7 +1546,7 @@ function killMob(m){const b=MOB[m.k];
  if(m.raid&&raid){raid.left--}}
 function hurtP(d){if(P.inv>0||S!=='play')return;d=Math.max(1,Math.round(d-defence()));P.hp-=d;P.inv=.35;shake=Math.max(shake,.15);addText(P.x-12,P.y-pr()-29,'-'+d,'#ff6b5b')}
 function hurtT(t,d){if(t===P)return hurtP(d);if(t.totem){G.totem-=d;addText(t.x,t.y-40,'-'+Math.round(d),'#ff9a6b');return}
- if(t.down)return;t.hp-=Math.max(1,d);t.flash=.1;if(t.hp<=0){t.down=30;burst(t.x,t.y,'#6a9a3a',10);toast(t.name+' is hurt and retreats to the village','#ffb3a6')}}
+ if(t.down)return;t.hp-=Math.max(1,d);t.flash=.1;if(t.hp<=0){t.loyalty=Math.max(0,t.loyalty-5);t.down=30;burst(t.x,t.y,'#6a9a3a',10);toast(t.name+' is hurt and retreats to the village','#ffb3a6')}}
 
 /* ================= PLAYER ACTIONS ================= */
 function slash(a,r,arc,col){fx.push({k:'slash',x:P.x,y:P.y,a,r,arc,life:.18,max:.18,col})}
@@ -1592,6 +1604,75 @@ const dazed=m=>!m.boss&&!MOB[m.k].human&&!m.ally&&!m.dead&&m.hp<m.max*.3;
 /* ================= NAMING / FOLLOWERS ================= */
 function folXp(f,v){f.xp+=v;const need=20+f.lv*f.lv*12;if(f.xp>=need){f.xp-=need;f.lv++;f.max=Math.round(f.max*1.12);f.atk*=1.1;f.hp=f.max;addText(f.x,f.y-30,f.name+' Lv '+f.lv,'#c8f5a0');
  if(f.lv===6&&!f.evo){f.evo=1;f.max=Math.round(f.max*1.3);f.atk*=1.3;f.hp=f.max;f.r*=1.15;burst(f.x,f.y,'#b6f36a',20);toast(f.name+' evolved into a '+EVN[f.k]+'!','#b6f36a')}}}
+// A local decision pauses the world and consumes only the chosen action.
+function choose(title,story,choices,back){
+  S='menu';P.tgt=null;act={};joy=null
+  show(`<div class="panel"><h2>${esc(title)}</h2><p class="sub">${esc(story)}</p>
+    <div class="choices">${choices.map(([label,run,enabled=true],i)=>
+      `<button class="big" data-choice="${i}" ${enabled?'':'disabled'}>${esc(label)}</button>`).join('')}
+    <button class="big alt" id="leave">Back</button></div></div>`)
+  ov.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{
+    hide();S='play';choices[Number(b.dataset.choice)][1]()
+    if(S==='play')save()
+  })
+  $('leave').onclick=()=>{hide();S='play';if(back)back()}
+}
+const duties={follow:'Follow',guard:'Guard',gather:'Gather',hunt:'Hunt',patrol:'Patrol',train:'Train',scout:'Scout'}
+function followerAnchor(f){
+  const sites={gather:[63,60],hunt:[61,62],train:[74,60],scout:[71,49]}
+  if(f.mode==='patrol')return tp([[63,58],[70,51],[77,58],[70,65]][Math.floor(now/7)%4])
+  return sites[f.mode]?tp(sites[f.mode]):TOTEM
+}
+function assign(f,job){
+  const risk=['hunt','scout','patrol'].includes(job)
+  const respect=authority()+Math.floor(f.loyalty/20)
+  if(risk && (f.hp<f.max*.4 || respect<(f.temper==='wary'?5:3))){
+    f.loyalty=Math.max(0,f.loyalty-2)
+    toast(f.name+(f.hp<f.max*.4?' needs rest first.':' asks you to earn more trust.'))
+    save();renderVillage();return
+  }
+  f.mode=job;f.work=0;f.slot=null;save();renderVillage()
+}
+function orders(f){
+  const jobs=Object.keys(duties).map(k=>[duties[k]+(f.mode===k?' ✓':''),()=>assign(f,k),!f.down])
+  jobs.push(['Share meat · 1',()=>{
+    G.res.meat--;f.loyalty=Math.min(100,f.loyalty+12)
+    f.hp=Math.min(f.max,f.hp+Math.ceil(f.max*.4));save();renderVillage()
+  },G.res.meat>0&&!f.down])
+  choose(f.name,f.temper+' · Trust '+f.loyalty+'/100 · Authority '+authority()+
+    '. Wary companions need greater trust for dangerous work.',jobs,renderVillage)
+}
+function dutyTick(f,dt,anc){
+  if(f.mode==='follow'||dist(f,anc)>155)return
+  f.work+=dt
+  if(f.work<25)return
+  f.work-=25
+  if(f.mode==='gather')G.res.wood+=2
+  if(f.mode==='hunt')G.res.meat++
+  if(f.mode==='scout')reveal(anc.x,anc.y-6*T)
+  if(f.mode==='patrol')G.totem=Math.min(totemMax(),G.totem+10)
+  f.loyalty=Math.min(100,f.loyalty+1)
+  folXp(f,f.mode==='train'?24:9)
+}
+function helpWolf(o){
+ const join=(cost,trust)=>openName('A place by the fire','The wounded wolf rests its head on your knee.','Fern',name=>{
+   if(G.found[o.id]||G.res.meat<cost||folCount()>=folCap())return
+   G.res.meat-=cost
+   const f=addFol('wolf',name)
+   f.loyalty=trust;f.temper='wary';G.named++;G.found[o.id]=true
+   toast(name+' joins you.');save()
+ })
+ const room=folCount()<folCap()
+ choose(o.name,room?'A snare has cut into her paw. She watches the meat at your belt.':'Build another hut to shelter her.',[
+   ['Free her and share 2 meat',()=>join(2,66),room&&G.res.meat>=2],
+   ['Offer a safe den · hut and 1 meat',()=>join(1,58),room&&G.bld.hut>0&&G.res.meat>=1],
+   ['Call her to your pack · authority 4',()=>join(0,42),room&&authority()>=4]
+ ])
+}
+site('fern',[62,53],'Snared wolf',o=>{
+ footShadow(o.x,o.y+8,19);gesture('cast',4,o.x,o.y+8)
+},helpWolf,()=>G.q>=2&&!G.found.fern,'Help')
+
 function addFol(k,name,boss){const b=MOB[k];const f=mkFol({k,name,lv:1,xp:0,max:Math.round(b.hp*(boss?.55:1.5)),atk:b.atk*(boss?.8:1.4),mode:'follow',boss:boss?1:0,evo:0});f.x=P.x+rand(-30,30);f.y=P.y+rand(-30,30);fols.push(f);G.fols=fols;return f}
 function nameMob(m){if(G.q<3){toast('Something stirs inside you… but not yet.','#8fd3ff');return}
  if(folCount()>=folCap()){toast('No room: build more huts in the village ('+folCount()+'/'+folCap()+')','#ffb3a6');return}
@@ -1778,7 +1859,7 @@ function renderVillage(){const r=G.res;
  let body='';
  if(vtab==='build')body=`<p class="sub">Wood ${r.wood} · Stone ${r.stone} · Iron ${r.iron} · Meat ${r.meat}</p><div class="cards">${Object.keys(BLD).map(k=>{const b=BLD[k],own=G.bld[k],full=own>=b.max;const cost=Object.entries(b.cost).map(([a,v])=>v+' '+a).join(', ');
   return`<button class="card construct" data-b="${k}" style="--site:${({hut:1,farm:6,palisade:8,forge:2,shrine:5,tower:3})[k]}" ${full||!canPay(b.cost)?'disabled':''}><span class="tag">${full?'Built':cost}${b.max>1?` · ${own}/${b.max}`:''}</span><b>${b.n}</b><small>${b.d}</small></button>`}).join('')}</div>`;
- if(vtab==='fol')body=`<p class="sub">Named monsters: ${folCount()}/${folCap()} slots (bosses don't use slots). Guards stay and defend the village.</p><div class="fl">${fols.length?fols.map((f,i)=>`<div><b>${esc(f.name)}</b><span>${f.evo?EVN[f.k]:MOB[f.k].n} · Lv ${f.lv} · ${f.down?'recovering':Math.ceil(f.hp)+'/'+f.max+' HP'}</span><button data-m="${i}">${f.mode==='guard'?'Guarding · make follow':'Following · make guard'}</button></div>`).join(''):'<div><span>No one yet. Weaken a monster and press Use to name it.</span></div>'}</div>`;
+ if(vtab==='fol')body=`<p class="sub">Named monsters: ${folCount()}/${folCap()} slots (bosses don't use slots). Choose a companion to change orders or share food.</p><div class="fl">${fols.length?fols.map((f,i)=>`<div><b>${esc(f.name)}</b><span>${f.evo?EVN[f.k]:MOB[f.k].n} · Lv ${f.lv} · ${f.down?'recovering':Math.ceil(f.hp)+'/'+f.max+' HP'}</span><button data-m="${i}">${duties[f.mode]} · ${f.loyalty} trust</button></div>`).join(''):'<div><span>No one yet. Weaken a monster and press Use to name it.</span></div>'}</div>`;
  if(vtab==='gob'){const rate=j=>Math.round(G.vil.filter(v=>v.job===j).reduce((a,v)=>a+(v.name?2:1),0)*(j==='wood'?3:2.4)*10)/10;
   body=`<p class="sub">${G.vil.length} goblins live here. Tap a job to change it. Named goblins work twice as hard and can join your party.<br>Making ${rate('wood')} wood and ${rate('stone')} stone per minute. Rescue lost goblins in the wild to grow the village.</p><div class="fl">${G.vil.map((v,i)=>`<div><b>${v.name?esc(v.name):'Unnamed goblin'}</b><span>${JOBS[v.job]}</span><button data-j="${i}">Job: ${JOBS[v.job]}</button>${v.name?`<button data-p="${i}">Join party</button>`:`<button data-nm="${i}">Name (10 magicules)</button>`}</div>`).join('')}</div>`}
  if(vtab==='rest')body=`<p class="sub">Resting heals you fully, brings back hurt followers and saves the game. You will wake here if you fall.</p><div class="row"><button class="big" id="rest">Rest and save</button></div>`;
@@ -1789,7 +1870,7 @@ function renderVillage(){const r=G.res;
  ov.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{const v=G.vil[+b.dataset.j];v.job=JOBK[(JOBK.indexOf(v.job)+1)%JOBK.length];renderVillage();const nb=ov.querySelector(`[data-j="${b.dataset.j}"]`);if(nb)nb.focus()});
  ov.querySelectorAll('[data-nm]').forEach(b=>b.onclick=()=>{const v=G.vil[+b.dataset.nm];if(P.mp<10){toast('Naming needs 10 magicules','#8fd3ff');return}openName('Name this goblin','A named goblin grows stronger, works harder and can fight at your side.',rname(),nm=>{P.mp-=10;v.name=nm;G.named++;toast(nm+' bows to you, chief!','#b6f36a');vtab='gob';villageMenu()})});
  ov.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const i=+b.dataset.p,v=G.vil[i];if(folCount()>=folCap()){toast('No room: build more huts ('+folCount()+'/'+folCap()+')','#ffb3a6');return}G.vil.splice(i,1);const f=addFol('goblin',v.name);f.x=VC.x;f.y=VC.y;rebuildVil();toast(v.name+' joins your party!','#b6f36a');renderVillage()});
- ov.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const f=fols[+b.dataset.m];f.mode=f.mode==='guard'?'follow':'guard';renderVillage()});
+ ov.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>orders(fols[+b.dataset.m]))
  const rb=$('rest');if(rb)rb.onclick=()=>{P.hp=P.maxHp;P.mp=P.maxMp;fols.forEach(f=>{f.down=0;f.hp=f.max;f.x=P.x+rand(-40,40);f.y=P.y+rand(-40,40)});G.flags.restV=1;save();toast('Rested. Game saved.','#b6f36a');hide();S='play'};
  $('vx').onclick=()=>{hide();S='play'}}
 
@@ -2057,7 +2138,11 @@ function update(dt){
  // followers
  const fb=(hasGift('oath')?1.15:1)*(G.bld.forge?1.2:1)*(P.buff>0?1.3:1)*(P.form==='warlord'||P.lineage.includes('warlord')?1.25:1);
  fols.forEach((f,i)=>{if(f.down){f.down-=dt;if(f.down<=0){f.down=0;f.hp=f.max;f.x=VC.x+rand(-40,40);f.y=VC.y+rand(-40,40);if(f.mode==='follow'){f.x=P.x;f.y=P.y}}return}
-  f.flash-=dt;f.cd-=dt;const guard=f.mode==='guard',anc=guard?TOTEM:P;
+  f.flash-=dt;f.cd-=dt;const guard=f.mode!=='follow',anc=guard?followerAnchor(f):P
+  if(!guard&&f.hp<f.max*.22&&f.loyalty<60){
+    f.mode='guard';f.slot=null;toast(f.name+' retreats to the totem');return
+  }
+  dutyTick(f,dt,anc)
   const e=nearestHostile(anc.x,anc.y,guard?300:230);
   let tx,ty;const filtered=e&&(!dazed(e)||raid);
   if(filtered){tx=e.x;ty=e.y}else{
@@ -2068,8 +2153,8 @@ function update(dt){
   }
   const dx=tx-f.x,dy=ty-f.y,d=Math.hypot(dx,dy)||1;const fs=Math.max(150,MOB[f.k].spd*1.15)*(d>200?1.4:1);
   f.moving=d>(filtered?e.r+f.r:12);if(f.moving){moveEnt(f,dx/d*fs*dt,dy/d*fs*dt);f.face=dx<0?-1:1}
-  if(filtered&&d<e.r+f.r+8&&f.cd<=0){hit(e,f.atk*fb,{src:'fol',quiet:0});f.cd=.85}
-  if((!guard && dist(f,P)>650) || (!filtered && blocked(f.x,f.y,f.r))){
+  if(filtered&&d<e.r+f.r+8&&f.cd<=0){hit(e,f.atk*fb*(f.loyalty>=80?1.15:1),{src:'fol',quiet:0});f.cd=.85}
+  if(dist(f,anc)>650 || (!filtered && blocked(f.x,f.y,f.r))){
     const slot=formation(f,anc,i,guard);f.x=slot.x;f.y=slot.y
   }});
  // mobs
@@ -2435,7 +2520,7 @@ Promise.all(artReady).then(()=>{
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
     const ready = navigator.serviceWorker.ready.then(async () => {
-      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase4-01'})
+      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase5-01'})
       if (old) return true
       const worker = registration.installing || registration.waiting
       if (worker) await new Promise((resolve, reject) => {
@@ -2446,7 +2531,7 @@ Promise.all(artReady).then(()=>{
         worker.addEventListener('statechange',check)
         check()
       })
-      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase4-01'}))
+      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase5-01'}))
     })
     let timer
     const expired = new Promise(resolve => { timer=setTimeout(()=>resolve(false),60000) })

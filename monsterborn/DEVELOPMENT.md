@@ -13,3 +13,7 @@ Melee impacts now follow the swing. Predators, armoured enemies, ranged parties 
 ## 4 · Reward behaviour and specialist evolution
 
 All existing forms and trial thresholds remain available. Survival with weapons, skill impacts and knowledge, stealth and rescue unlock four alternative traits. Equip one on an evolved character. Each tier-three form can choose permanent mastery at level 18 through its matching deed. Mastery excludes the crown, retains the original skill and strengthens it. Tested an original Elder rite, Berserker mastery, Shaman focus and persistent stats on desktop and touch. Full organic progression and every combination of traits still need balancing.
+
+## 5 · Give companions memories and field duties
+
+The snared wolf near the northwestern tents can be freed with food, shelter or authority. Trust and temperament govern retreats and dangerous assignments. Local work grants experience, scouting reveals the trail, patrols maintain the totem, and only nearby companions gain kill experience. Tested rescue, naming, a refused hunt, food, gathering, experience and save identity on both layouts. The management controls use the existing Followers tab. Individual companion story arcs remain limited.
