@@ -62,3 +62,22 @@ Use rng, zoneAt, spawnTick, time of day and raid timers as starting points. Pers
 Time a 30–60 minute route through awakening, danger, equipment, goblin contact, recruitment, a meaningful rite, a rival leader and visible settlement influence. Use the current quest callbacks, dialogue, fog, offline shell and regression route. Tune onboarding from observed confusion, then review touch comfort, input accessibility, contrast, reduced motion, audio, impact and performance. End on an earned change in status with more to discover.
 
 **Gate** — Independent timed sessions on desktop and real mobile hardware complete the route. Verify production assets, performance, accessibility, offline launch, updates, old saves, interrupted sessions and all previous regressions. Record the tested commit and remaining release risks before publishing.
+
+## 12 · Return to the northern trail
+
+Work from main 3838071 (Phase 11C). Preserve the Canvas engine, map grid, all three device-local slots and embedded art. See [the Phase 12 record](PHASE12.md). Each checkpoint needs a playable browser build, control-driven checks, visual inspection and a commit.
+
+| Checkpoint | Reuse and acceptance |
+| --- | --- |
+| 12A · Field fixes | Extend the worker, save routine, sprite masks, actor spacing, pathfinding and orders. A returning campaign can update safely, identify Fern, target a wolf through foliage and issue six orders without pausing. Recheck exits and intentional harvests. |
+| 12B · Northern trail | Extend seeded terrain, sites, fog and map travel. A player can follow a visual clue to a lasting reward, read the map without shifting the controls and still walk every existing approach. |
+| 12C · Companions | Extend the roster, duties, rescue and role AI. Show identity, milestones and individual care. Test an alternate recruit and travel, battle, save and recovery together. |
+| 12D · Authority and rites | Surface standing and earned powers. Retain every original rite and prior evolution. Check alternate deeds through an actual first transformation and preserve a named companion through a personal evolution. |
+
+**Stop after 12 for a player decision.** Check the route blind, first evolution, companion behaviour and real installed iPhone Safari before any expansion or release.
+
+## 13–15 · Future gates
+
+- **13 · Rival tribes and first settlement.** After approval, deepen existing border negotiations, disputes, chiefs, surrender and the village work loop. Test peaceful unification and resistance, storage, training, defence and expeditions without tying the player to camp.
+- **14 · Frontier and first conquest.** Build from Eastford, the merchant, farmers and patrols. Give ranked adventurer teams distinct jobs and alternatives to fighting. Compare alliance, negotiation, intimidation and siege outcomes, including resistance, trade and guild responses.
+- **15 · Living world.** Only once village conquest is enjoyable and stable, extend seeded active-play turns with selective diplomacy, migration, night events, territorial consequences, companion growth and local quests. Budget mobile frame time and verify deterministic reloads.
