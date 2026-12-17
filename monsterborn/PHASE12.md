@@ -2,7 +2,7 @@
 
 ## Baseline
 
-The workspace began at d3c7b63. GitHub main and ronin/monsterborn-phase11 both pointed to 3838071f6d71c75673f6893fdd02454135f5b5b4, worker phase11-03. Created ronin/monsterborn-phase12 from that main. The public Pages host was denied by the environment proxy, so this identifies the source revision only. No repository AGENTS.md or installed Ronin Lab specialists were found.
+The workspace began at d3c7b63. GitHub main and ronin/monsterborn-phase11 both pointed to 3838071f6d71c75673f6893fdd02454135f5b5b4, worker phase11-03. Created ronin/monsterborn-phase12 from that main. GitHub [Pages run 69](https://github.com/jktaruc/offline-games/actions/runs/50165185808) confirmed successful build and deploy jobs for that SHA. The public Pages host returned HTTP 403 through the environment proxy. The live response remains unverified. No repository AGENTS.md or installed Ronin Lab specialists were found.
 
 Before game changes all four Chromium Playwright scripts passed, including seven Git-history worker upgrades, the desktop and touch opening, fog routes, injuries and tactical scenarios. The latter use focused fixtures. Keep the distinction between campaigns and scenario setups.
 
@@ -29,6 +29,29 @@ Before game changes all four Chromium Playwright scripts passed, including seven
 
 ## 12C · phase12c-01
 
-- **index.html and sw.js** extend the roster with atlas portraits, HP, XP, growth, role, order, trust and loyalty. Bond uses individual dialogue and shared meals. A scout signals distant threats. Reed, west of Heartwell, joins for news of the pack or rescue, or after a rescue backed by authority. She heals a nearby wounded ally. Existing recruitment, roles, injuries and jobs remain. Shared wins raise trust and devoted companions gain a combat bonus.
+- **index.html and sw.js** extend the roster with atlas portraits, HP, XP, growth, role, order, trust and loyalty. Bond uses individual dialogue and shared meals. A scout signals distant threats. Reed, west of Heartwell, accepts news of the pack, a report of Fern’s rescue or a promise of protection backed by authority and a goblin rescue. She heals a nearby wounded ally. Existing recruitment, roles, injuries and jobs remain. Shared wins raise trust and devoted companions gain a combat bonus.
 - **Save format 2** adds follower history in the existing slots. Unversioned saves keep all stats, trust, IDs and forms. New memories start at zero. No old wins or rewards are invented. The existing loyalty number remains the trust score. The separate loyalty grade reflects that trust and shared history.
 - **tests/field.py** recruited and named Thyme, shared food, saved, reloaded, verified no duplicate and observed healing from a controlled injury on all four viewports. The trail replay again reached Shaman in seven casts. Adventure and journey scenarios passed, including 18 site approaches and old training and recovery. The 33-actor medians were 1.6/1.5 ms with a 57 ms worst sample. The 11 → 12A → 12C upgrade passed. Reviewed the portrait roster, mobile quick strip and a two-ally battle. Combined XP notices and moved close locked targets away from the edge of the phone camera. Check six-member readability and pace in person before release. Next focus on authority and evolution.
+
+## 12D · phase12d-01
+
+- **index.html and sw.js** expose authority on the portrait. Existing physical authority and rank thresholds remain. A champion victory and 12 armed hits can raise standing. Authority 3, trust 65 and the active totem unlock delegation from Bond. The old duty safety and refusal rules still apply.
+- Each existing branch explains its strengths and limitations. The new Heartwell route replaces just the first Shaman condition. An evolved follower can choose a second permanent rite with 75 trust and either three shared victories or level seven. Briar changes the role to Sentinel, including for a healer. Echo takes the stone discovery and retains the role. Both preserve the same follower. Wolves use the existing Alpha atlas at a smaller scale. Other species retain their current art with a rite mark. No third-party assets.
+- **tests/field.py** walked the herbalist to the spring and the stone for the Shaman requirement without casts or kills. The later fight starts with a level-five Fern one XP short. An actual attack order led to the level-six transformation. The test chose one adaptation per viewport, observed a Sentinel brace or Echo slow and magic return, delegated training and reloaded the same ID, history, health limit, trust and job. Both choices ran twice across the four sizes. The first captures revealed a narrow text column and an oversized wolf. Rechecked the full-width form details and the smaller silhouette. The controlled-clock capture now waits for a drawn frame after a canvas resize.
+- **tests/playtest.py** checks migration to version 2, previous follower stats, equipment, quests, maps and old save slots. All eight historical cache upgrades through Phase 11 passed. The campaign and separate field test also resumed offline from a plain static server with the normal animation loop. **tests/updates.py** checked a cached Phase 11, Phase 12A and the candidate, including failure and retry. The title-only follow-up deployment changes the build identifier to exercise automatic activation.
+- The extended **trail.py** route finished with seven casts, six distinct skill targets, eight wood, one hut, a level-six Shaman and level-two Fern with 30 XP on reload. The shorter campaign covered touch and desktop. **demo.py**, **adventure.py** and **journey.py** also passed. Their focused scenarios include two, four and six companions, recovery, original rites, legacy jobs, trade, diplomacy and outpost control. A conquest fixture supplies the deciding damage. There was no full campaign through village conquest. The 33-actor desktop and portrait frame medians measured 2.0 and 1.3 ms, p95 6.5 and 6.1 ms, maxima 24.8 and 8.2 ms. These concurrent browser samples exclude presentation and device overhead.
+- **Next gate** is a human playtest. Check thumb reach, landscape notches, six-companion fights, the time to the first rite, offline launch and the first online return on an installed iPhone. WebKit installation returned HTTP 403. All screen sizes here are Chromium simulations. No push, PR, merge or new Pages release. Keep Phases 13–15 on the roadmap until approval.
+
+## Reproduce the checks
+
+From the game directory with Python Playwright, Chromium on PATH and full Git history including the 12A checkpoint, run each script below. CAPTURES sets the destination. Instrumentation is confined to the local test server. The update tests serve the original documents. The route driver uses read-only queries for navigation and a controlled clock. Later encounters use prepared scenarios and real browser inputs.
+
+```sh
+export CAPTURES=/tmp/monsterborn-captures
+for suite in playtest trail field updates demo adventure journey
+do
+  python3 -u "tests/$suite.py" || exit 1
+done
+```
+
+For a local build, serve the parent directory on loopback and visit `/monsterborn/`. The existing `?dev=1` title offers an independent level-eight field save. A different origin has its own local storage. Keep previews separate from production. The first Phase 11 page lacks an update listener. A future approved rollout must include a first-visit check from a previously cached installation, followed by public verification.

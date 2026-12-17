@@ -313,6 +313,7 @@ def offline(browser, revision, cache):
     page.tap('#sv')
     d=ev('key=>JSON.parse(localStorage.getItem(key))',SAVE)
     g=d['G']
+    assert d['version']==2 and g['fols'][0]['history']['wins']==0
     assert d['P']['spd']==172.5 and g['track']=='hob' and g['st']['beast']==3 and g['st']['skill']==0
     assert g['res']['iron']==6 and g['cut']==[6542] and g['rescued']==['lake']
     assert g['vil'][0]['name']=='Briar' and g['fols'][0]['name']=='Ash' and g['fols'][0]['xp']==11

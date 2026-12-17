@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="monsterborn-build" content="phase12c-01">
+<meta name="monsterborn-build" content="phase12d-01">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MONSTERBORN · Greenmire Forest</title>
 <meta name="claude:search" content="A playable open-world browser RPG where you are reincarnated as a weak goblin in a large forest. You explore caves, woods, a lake and a swamp, fight monsters and human adventurers, give names to monsters so they become loyal followers, build up a goblin village, and follow a story quest line while evolving toward Goblin King. Top-down 2D pixel-style action game in the spirit of reincarnated-as-a-monster isekai stories, with saves in the browser.">
@@ -166,6 +166,16 @@ body{background:#080f12;font-family:system-ui,sans-serif}
 }
 .stats{padding:8px 12px 9px 70px;position:relative}
 .portrait{position:absolute;left:4px;bottom:6px;width:62px;height:60px;background:var(--bare) -33px -168px / 512px auto}
+#portrait{pointer-events:auto;border:none;padding:0;overflow:visible}
+#portrait:after{content:attr(data-rank);position:absolute;top:-3px;left:-2px;font:bold 11px system-ui;
+ color:#ffdf92;background:#0b191bd9;line-height:15px;border:1px solid #a48753;min-width:15px}
+#portrait canvas{max-width:100%;height:auto}
+.rankPage{max-width:530px;background:#0c191bef;border:2px solid #a58751;padding:16px}
+.rankPage h3{font:700 19px Georgia;color:#eec984;margin:14px 0 6px}
+.rankPage ul{text-align:left;padding:0;margin:10px auto;list-style:none;font:14px/1.45 system-ui}
+.rankPage li{border-top:1px solid #384b3f;padding:8px}
+.rankPage li.earned{color:#c0eea2}
+.rankPage small{display:block;color:#cdd4c1}
 .portrait.armed{background-image:var(--hero)}
 .nm{display:flex;gap:6px;align-items:baseline;font-size:14px;margin-bottom:5px}
 .nm b{font-size:16px;color:#fff1c5;overflow:hidden;text-overflow:ellipsis}
@@ -442,7 +452,7 @@ body:has(#quick:not([hidden])) :is(#offlineState,#updateGame,#toast){visibility:
  .trialPage .sighting{grid-column:1;grid-row:1/5;align-self:center;margin:0}
  .trialPage .sighting canvas{width:100%;height:auto}
  .trialPage .preview h2{font-size:20px}
- .trialPage .preview .ready{grid-column:1/-1;margin:5px 0 0}
+ .trialPage .preview :is(.tradeoff,.ready){grid-column:1/-1;margin:5px 0 0}
  .trialPage .preview p{line-height:1.3}
  .stage #dock .pads button{min-width:0;min-height:44px;font-size:clamp(11px,3.1vw,13px);overflow-wrap:anywhere}
  .stage .fl div{flex-wrap:wrap}
@@ -464,7 +474,7 @@ body:has(#dlg:not([hidden])) #updateGame,body:has(#updateGame:not([hidden])) #of
 <div id="offlineState" role="status">Saving for offline play…</div>
 <div class="hud" id="hud" hidden>
  <div class="me">
-  <div class="stats"><div id="portrait" class="portrait"></div>
+  <div class="stats"><button id="portrait" class="portrait" title="Authority and standing" aria-label="Authority and standing"></button>
   <div class="nm"><b id="hname"></b><span id="hform"></span><small>Lv <span id="hlv"></span></small></div>
   <div class="bar"><i id="hpf"></i><span id="hpt"></span></div>
   <div class="bar"><i id="mpf"></i><span id="mpt"></span></div>
@@ -1140,6 +1150,11 @@ function updateGroveHud(){
   $('magic').parentElement.classList.toggle('pressed',now-lastCast<.25)
   const wearing=rank()>0
   const icon=$('portrait')
+  const rankText=String(authority())
+  if(icon.dataset.rank!==rankText){
+    icon.dataset.rank=rankText
+    icon.setAttribute('aria-label','Authority and standing · '+rankText)
+  }
   const key=P.form!=='goblin'?P.form:rank()>1?(rank()===2?'mail':'steel'):''
   if(icon.dataset.form!==key){
     icon.dataset.form=key
@@ -1326,7 +1341,11 @@ function monster(e){
     if(e.evo||G.bld.forge)return formSprite(e,e.evo?'hob':'mail',e.face<0?Math.PI:0,e.moving,e.cd>.6,e.flash>0)
     return citizen(e.x,e.y,3,e.moving,e.face<0)
   }
-  const def=bestiary[e.k]
+  // The Alpha fills its atlas cell. Keep a newly evolved wolf close
+  // to its original footprint so nearby targets remain legible.
+  const direwolf=e.k==='wolf'&&e.history?.rite
+  const def=direwolf?bestiary.alpha:bestiary[e.k]
+  const size=direwolf?72:e.evo?112:96
   if(!def)return actorSprite(e)
   const [sheet,row,speed]=def
   const tick=Math.floor(now*speed)
@@ -1336,9 +1355,9 @@ function monster(e){
   footShadow(e.x,e.y+10,Math.round(e.r*(e.evo?1.18:1))+3)
   cx.save()
   if(e.flash>0)cx.filter='brightness(1.9)'
-  stageSprite(sheet,4*row+pose,e.x+(strike?e.face*5:0),e.y+10-lift,e.face>0,e.evo?112:96)
+  stageSprite(sheet,4*row+pose,e.x+(strike?e.face*5:0),e.y+10-lift,e.face>0,size)
   cx.restore()
-  return spriteTop(sheet,4*row+pose,e.y+10-lift,e.evo?112:96)
+  return spriteTop(sheet,4*row+pose,e.y+10-lift,size)
 }
 function actorHeight(m){
   if(m.boss)return 86
@@ -2104,7 +2123,8 @@ function orderMenu(){
  const roster=fols.map((f,i)=>{
    const state=f.down?'Recovering':f.mode!=='follow'?duties[f.mode]:
      f.flee?'Seeking cover':commands[order][0]
-   const future=f.evo?'Evolved · '+EVN[f.k]:'Lv 6 → '+EVN[f.k]
+   const future=!f.evo?'Lv 6 → '+EVN[f.k]:f.history.rite?companionForm(f):
+     EVN[f.k]+(canAwaken(f)?' · Rite ready':' · Bond for next rite')
    const hp=Math.max(0,Math.ceil(f.hp))
    return `<article class="partyInfo">
      <div><canvas width="80" height="80" aria-label="${MOB[f.k].n}"></canvas>
@@ -2133,6 +2153,7 @@ function orderMenu(){
 }
 function companionPortrait(canvas,f){
  let [sheet,row]=bestiary[f.k]||['cast',{wolf:1,slime:3}[f.k]||0]
+ if(f.k==='wolf'&&f.history.rite)[sheet,row]=bestiary.alpha
  if(f.k==='boar'){sheet='props';row=2}
  if(f.k==='outcast')[sheet,row]=archetypes.sneak
  if(f.k==='goblin')[sheet,row]=f.evo?archetypes.hob:G.bld.forge?archetypes.mail:['folk',3]
@@ -2159,6 +2180,7 @@ function issueOrder(k){
  }
 }
 function roleOf(f){
+ if(f.history?.rite==='briar')return 'Sentinel'
  if(f.history?.origin==='reed')return 'Herbalist'
  return ({wolf:'Flanker',alpha:'Flanker',outcast:'Scout',spider:'Binder',queen:'Binder',
     orc:'Breaker',warboss:'Breaker',lizard:'Sentinel',ssarak:'Sentinel',goblin:'Guard'})[f.k]||'Defender'
@@ -2248,6 +2270,18 @@ const lineagePerks={
  hob:'Armour breaker · Armed blows pierce 3 armour. Slam staggers lesser beasts.',
  shaman:'Life spark · Skill hits mend a wounded companion every 5 seconds.',
  sneak:'Quiet step · Shorter detection range and stronger opening strikes.'
+}
+const formTradeoffs={
+ hob:'Broad shoulders extend your melee reach but need more room between trees.',
+ shaman:'Magic recovers faster. Fireball needs magicules and a clear line of fire.',
+ sneak:'Keep your light frame and dodge through foes. Solid obstacles end your dash.',
+ warlord:'War Cry heals your pack and strengthens it for 8 seconds. Stay close to hit foes.',
+ berserker:'Steal health on hits. Whirlwind needs close contact.',
+ hexer:'A lingering cloud slows pursuers. Fast enemies can leave it.',
+ storm:'Lightning jumps between foes. A lone target offers no chain.',
+ assassin:'Strike from the shadows. A leap puts you within melee reach.',
+ trapper:'Arm a trap ahead of a charge. Enemies must cross it.',
+ king:'Your largest form commands the strongest shockwave and needs the widest clearance.'
 }
 const heritage=k=>P.form===k||P.lineage.includes(k)
 let nextMend=0
@@ -2441,6 +2475,29 @@ function shareMeal(f){
  toast(f.name+(f.temper==='wary'?' eats from your hand.':' settles by the fire.')+' Trust '+f.loyalty)
  save()
 }
+// Level six remains automatic for every old and new companion. Further
+// specialisation is a one-time, voluntary change to that same individual.
+const canAwaken=f=>f.evo&&!f.history.rite&&f.loyalty>=75&&(f.history.wins>=3||f.lv>=7)
+function companionForm(f){
+ const prefix=f.history.rite==='briar'?'Briar':'Echo'
+ return prefix+' '+(f.k==='wolf'?'Direwolf':EVN[f.k])
+}
+function companionRite(f,back){
+ const settle=path=>{
+   if(!canAwaken(f)||f.down||dist(f,P)>160)return back()
+   f.history.rite=path
+   if(path==='briar'){
+     f.max=Math.round(f.max*1.2);f.hp=f.max
+   }
+   burst(f.x,f.y-12,path==='briar'?'#bbe381':'#8eeeff',24)
+   cue('find');save()
+   toast(f.name+' became a '+companionForm(f)+'!','#ceefad')
+ }
+ choose(f.name+' · Second rite','Choose one permanent adaptation. The Echo path also needs the Echo stone.',[
+   ['Briar · Become a Sentinel with 20% more health and guard vulnerable allies',()=>settle('briar')],
+   ['Echo · Keep your role, slow foes and restore 4 magicules on hit every 5 seconds',()=>settle('echo'),!!G.found.stone]
+ ],back)
+}
 function bondMenu(f){
  const back=()=>{S='play';orderMenu()}
  const close=!f.down&&dist(P,f)<160
@@ -2451,7 +2508,12 @@ function bondMenu(f){
    named:f.temper==='wary'?'A pair of watchful eyes follows you.':'Your companion steps up beside you, ready for the trail.'
  }
  const actions=[['Share meat · 1',()=>{shareMeal(f);back()},close&&G.res.meat>0&&(f.hp<f.max||f.loyalty<100)]]
- choose(f.name,words[f.history.origin]+' '+f.temper+' · '+f.history.wins+' shared victories · '+f.history.meals+
+ if(canAwaken(f))actions.push(['Choose a permanent rite',()=>companionRite(f,back),close])
+ if(authority()>=3&&f.loyalty>=65&&G.q>=3&&close)
+   actions.push(['Delegate a duty',()=>orders(f,back)])
+ const growth=f.history.rite?companionForm(f)+'. ':!f.evo?'At level 6, become a '+EVN[f.k]+'. ':
+   canAwaken(f)?'A second rite is ready. ':'Second rite · Reach 75 trust, then qualify with three shared victories or level 7. '
+ choose(f.name,growth+words[f.history.origin]+' '+f.temper+' · '+f.history.wins+' shared victories · '+f.history.meals+
    ' meals. '+(f.down?'Recovering at camp.':!close?'Come closer to share food.':
    loyaltyGrade(f)==='devoted'?'Devoted · +15% damage.':'Fight together and share food to earn devotion at 75 trust.'),actions,back)
 }
@@ -2474,21 +2536,21 @@ function followerAnchor(f){
   if(f.mode==='patrol')return tp([[63,58],[70,51],[77,58],[70,65]][Math.floor(now/7)%4])
   return sites[f.mode]?tp(sites[f.mode]):TOTEM
 }
-function assign(f,job){
+function assign(f,job,after=renderVillage){
   const risk=['hunt','scout','patrol'].includes(job)
   const respect=authority()+Math.floor(f.loyalty/20)
   if(risk && (f.hp<f.max*.4 || respect<(f.temper==='wary'?5:3))){
     f.loyalty=Math.max(0,f.loyalty-2)
     toast(f.name+(f.hp<f.max*.4?' needs rest first.':' asks you to earn more trust.'))
-    save();renderVillage();return
+    save();after();return
   }
-  f.mode=job;f.work=0;f.post=f.foe=f.flank=f.slot=f.route=null;f.nextRoute=0;save();renderVillage()
+  f.mode=job;f.work=0;f.post=f.foe=f.flank=f.slot=f.route=null;f.nextRoute=0;save();after()
 }
-function orders(f){
-  const jobs=Object.keys(duties).map(k=>[duties[k]+(f.mode===k?' ✓':''),()=>assign(f,k),!f.down])
-  jobs.push(['Share meat · 1',()=>{shareMeal(f);renderVillage()},G.res.meat>0&&!f.down])
+function orders(f,after=renderVillage){
+  const jobs=Object.keys(duties).map(k=>[duties[k]+(f.mode===k?' ✓':''),()=>assign(f,k,after),!f.down])
+  jobs.push(['Share meat · 1',()=>{shareMeal(f);after()},G.res.meat>0&&!f.down])
   choose(f.name,roleOf(f)+' · '+f.temper+' · Trust '+f.loyalty+'/100 · '+f.xp+'/'+(20+f.lv*f.lv*12)+' XP · Authority '+authority()+
-    (f.hp<f.max*.4?' · Needs rest before risky work.':f.loyalty>=75?' · Will stand beside you.':' · Share food to build trust.'),jobs,renderVillage)
+    (f.hp<f.max*.4?' · Needs rest before risky work.':f.loyalty>=75?' · Will stand beside you.':' · Share food to build trust.'),jobs,after)
 }
 function dutyTick(f,dt,anc){
   if(f.mode==='follow'||dist(f,anc)>155)return
@@ -2840,7 +2902,7 @@ const specialist=()=>G.mastery===P.form
 // Rank is earned socially. A formidable body can still command the same
 // respect as it did in older saves, even for a solitary hunter.
 function standing(){
- return 1+Number(G.q>=2)+Number(G.bld.hut>0||!!G.flags.ranger)+
+ return 1+Number(!!G.deeds.champion&&G.deeds.blows>=12)+Number(G.q>=2)+Number(G.bld.hut>0||!!G.flags.ranger)+
    Number(fols.some(f=>f.loyalty>=75))+Number(!!peace())+
    Math.min(3,G.rescued.length)+Object.values(G.tribes).filter(t=>['allied','held','joined'].includes(t.status)).length
 }
@@ -2860,6 +2922,32 @@ function nextStanding(){
 function standingLine(){
  const a=authority()
  return rankName()+' · Authority '+a+' · '+(a>=6?'Can demand surrender':a>=4?'Can negotiate directly':'Earn trust through trade or rescue')
+}
+$('portrait').onclick=()=>{
+ if(S!=='play')return
+ S='menu';act={};joy=null
+ const a=authority(),score=standing(),tribal=Object.values(G.tribes).filter(t=>['allied','held','joined'].includes(t.status)).length
+ const honours=[
+   ['Meet Elder Gobb',G.q>=2],['Raise a hut or report both landmarks',G.bld.hut||G.flags.ranger],
+   ['Reach 75 trust with a companion',fols.some(f=>f.loyalty>=75)],
+   ['Beat a champion and land 12 armed blows',G.deeds.champion&&G.deeds.blows>=12],
+   ['Rescue goblins',Math.min(G.rescued.length,3),3],
+   ['Unite territories',tribal,4],['Agree to peace on the eastern road',peace()]
+ ]
+ const powers=[
+   [3,'Delegate nearby duties once the totem opens · 65 trust',G.q>=3],
+   [4,'Invite Fern without food and negotiate directly'],
+   [6,'Demand submission at rival banners']
+ ]
+ show(`<div class="panel rankPage"><h2>${rankName()}</h2>
+   <h3>Authority ${a} · Warband ${folCount()}/${folCap()}</h3>
+   <small>Standing or the strength of your form and allies, whichever is higher. Standing 4 adds a companion slot.</small>
+   <ul>${powers.map(([need,text,available=true])=>`<li class="${a>=need&&available?'earned':''}">${a>=need?(available?'✓':'◇'):'At '+need+' ·'} ${text}</li>`).join('')}</ul>
+   <h3>Standing ${score}</h3><small>${nextStanding()}</small>
+   <ul>${honours.map(([text,value,goal=1])=>`<li class="${value>=goal?'earned':''}">${value>=goal?'✓':'◇'} ${text}${goal>1?' · '+value+'/'+goal:''}</li>`).join('')}</ul>
+   <div class="row"><button class="big" id="rankBack">Close</button>${fols.length?'<button class="big alt" id="rankParty">Warband</button>':''}</div></div>`)
+ $('rankBack').onclick=()=>{hide();S='play'}
+ if($('rankParty'))$('rankParty').onclick=()=>{S='play';orderMenu()}
 }
 const calling=k=>({warlord:'oath',berserker:'blade',hexer:'rune',storm:'rune',assassin:'veil',trapper:'veil'})[k]
 function canMaster(){
@@ -2892,6 +2980,16 @@ function masterRite(){
  })
 }
 function watchDeeds(){
+ for(const f of fols)if(canAwaken(f)&&!f.history.announced){
+   f.history.announced=true
+   toast(f.name+' is ready to evolve · Warband → Bond','#ceefad')
+ }
+ if(G.found.spring&&!G.found.herbalLore&&dist(P,tp([66,45]))<80&&
+    fols.some(f=>f.history.origin==='reed'&&!f.down&&f.mode==='follow'&&dist(P,f)<160)){
+   G.found.herbalLore=true
+   toast('Heartwell studied · The spring answers the Echo stone.','#a8efce')
+   save()
+ }
  if(!G.deeds.unseen && zoneAt(Math.floor(P.x/T),Math.floor(P.y/T))==='north'){
    const pack=mobs.filter(m=>m.k==='wolf'&&!m.dead&&!m.stray)
    if(pack.some(m=>dist(P,m)<280)&&pack.every(m=>dist(P,m)>195&&(m.ally||!m.angry))){
@@ -2927,7 +3025,8 @@ const alternatives={
     ['Win the crossing',()=>loyal('ash')]
   ],
   shaman:[
-    ['Find the Echo stone and hit six foes with skills',gifts.rune.ready],
+    ['Find the Echo stone and hit six foes with skills, or bring the herbalist to Heartwell and study the stone',
+      ()=>gifts.rune.ready()||G.found.stone&&G.found.herbalLore],
     ['Study the stone and the hidden gallery',()=>G.found.stone&&G.found.hollow]
   ],
   sneak:[null,['Earn Hushfoot in the wild',gifts.veil.ready]],
@@ -2941,7 +3040,7 @@ const alternatives={
 function deedProgress(k,i){
  const casts=n=>Math.min(G.deeds.casts,n)+'/'+n+' foes'
  const stone=G.found.stone?'Echo stone found':'Seek the Echo stone'
- if(k==='shaman'&&i===0)return stone+' · '+casts(6)
+ if(k==='shaman'&&i===0)return stone+' · '+casts(6)+(G.found.herbalLore?' · Heartwell studied':'')
  if(k==='shaman'&&i===1)return (Number(!!G.found.stone)+Number(!!G.found.hollow))+'/2 landmarks'
  if(k==='hob'&&i===1)return Math.min(12,G.deeds.blows)+'/12 blows'+(G.deeds.champion?' · strong foe defeated':'')
  if(k==='hexer'&&i===2||k==='storm'&&i===1)return casts(20)
@@ -3010,6 +3109,7 @@ function evolveMenu(sel){
      <section class="preview"><div class="sighting">${pic(k)}</div>
      <h2>${f.n}</h2><p>${f.d||'A small body with a gift for names.'}</p>
      <b>${f.sk}</b><p>${f.skd}</p>
+     ${formTradeoffs[k]?'<p class="tradeoff">'+formTradeoffs[k]+'</p>':''}
      ${lineagePerks[k]?'<p class="ready">'+lineagePerks[k]+'</p>':''}</section>
      <section class="steps"><h3>${T?T.t:'Awakening'}</h3>
        ${stageKey?`<p>${k===P.form?'Your current form':'A form you have mastered'}</p>`:
@@ -3250,7 +3350,7 @@ function renderVillage(){S='menu';const r=G.res;
  let body='';
  if(vtab==='build')body=`<p class="sub">Wood ${r.wood} · Stone ${r.stone} · Iron ${r.iron} · Meat ${r.meat}</p><div class="cards">${Object.keys(BLD).map(k=>{const b=BLD[k],own=G.bld[k],full=own>=b.max;const cost=Object.entries(b.cost).map(([a,v])=>v+' '+a).join(', ');
   return`<button class="card construct" data-b="${k}" style="--site:${({hut:1,farm:6,palisade:8,forge:2,shrine:5,tower:3})[k]}" ${full||!canPay(b.cost)?'disabled':''}><span class="tag">${full?'Built':cost}${b.max>1?` · ${own}/${b.max}`:''}</span><b>${b.n}</b><small>${b.d}</small></button>`}).join('')}</div>`;
- if(vtab==='fol')body=`<p class="sub">${standingLine()}<br>Named monsters: ${folCount()}/${folCap()} slots (bosses don't use slots). Choose a companion to change orders or share food.</p><div class="fl">${fols.length?fols.map((f,i)=>`<div><b>${esc(f.name)}</b><span>${f.evo?EVN[f.k]:MOB[f.k].n} · ${roleOf(f)} · Lv ${f.lv} · ${f.down?'recovering':Math.ceil(f.hp)+'/'+f.max+' HP'}</span><button data-m="${i}">${duties[f.mode]} · ${f.loyalty} trust</button></div>`).join(''):'<div><span>No one yet. Weaken a monster and press Use to name it.</span></div>'}</div>`;
+ if(vtab==='fol')body=`<p class="sub">${standingLine()}<br>Named monsters: ${folCount()}/${folCap()} slots (bosses don't use slots). Choose a companion to change orders or share food.</p><div class="fl">${fols.length?fols.map((f,i)=>`<div><b>${esc(f.name)}</b><span>${f.history.rite?companionForm(f):f.evo?EVN[f.k]:MOB[f.k].n} · ${roleOf(f)} · Lv ${f.lv} · ${f.down?'recovering':Math.ceil(f.hp)+'/'+f.max+' HP'}</span><button data-m="${i}">${duties[f.mode]} · ${f.loyalty} trust</button></div>`).join(''):'<div><span>No one yet. Weaken a monster and press Use to name it.</span></div>'}</div>`;
  if(vtab==='gob'){const rate=j=>Math.round(G.vil.filter(v=>v.job===j).reduce((a,v)=>a+(v.name?2:1),0)*(j==='wood'?3:2.4)*(G.camp.food?1.5:1)*10)/10;
   body=`<p class="sub">${G.vil.length} goblins live here. Tap a job to change it. Named goblins work twice as hard and can join your party.<br>Making ${rate('wood')} wood and ${rate('stone')} stone per minute. Rescue lost goblins in the wild to grow the village.</p><div class="fl">${G.vil.map((v,i)=>`<div><b>${v.name?esc(v.name):'Unnamed goblin'}</b><span>${JOBS[v.job]}</span><button data-j="${i}">Job: ${JOBS[v.job]}</button>${v.name?`<button data-p="${i}">Join party</button>`:`<button data-nm="${i}">Name (10 magicules)</button>`}</div>`).join('')}</div>`}
  if(vtab==='rest')body=`<p class="sub">Resting heals you fully, brings back hurt followers and saves the game. You will wake here if you fall.</p><div class="row"><button class="big" id="rest">Rest and save</button></div>`;
@@ -3714,6 +3814,11 @@ function update(dt){
         fx.push({k:'bolt',pts:[[f.x,f.y-14],[e.x,e.y-12]],life:.14,max:.14})
       }
       if(role==='Sentinel')f.brace=now+.65
+      if(f.history.rite==='echo'&&now>=(f.echoAt||0)){
+        f.echoAt=now+5;e.slow=Math.max(e.slow,1)
+        P.mp=Math.min(P.maxMp,P.mp+4)
+        burst(e.x,e.y-10,'#94eeff',6,55)
+      }
       hit(e,f.atk*fb*(f.loyalty>=80||loyaltyGrade(f)==='devoted'?1.15:1)*(heavy?1.45:1),
         {src:'fol',kb:defender?100:heavy?145:0,x:f.x,y:f.y})
       // One contribution award per companion and enemy, in addition to shared kill XP.
@@ -4086,6 +4191,13 @@ function fieldMark(m,bar,friendly){
  cx.strokeStyle='#0b171bd9';cx.lineWidth=3;cx.stroke()
  cx.strokeStyle=friendly?'#79fa95':danger?'#ff624e':'#ffe1a3';cx.lineWidth=locked||danger?2:1.5;cx.stroke()
  if(friendly){
+   if(m.history.rite){
+     cx.fillStyle='#132021'
+     cx.fillRect(x-4,y+2,9,7)
+     cx.fillStyle=m.history.rite==='echo'?'#7de8fa':'#dff48a'
+     cx.fillRect(x-2,y+3,5,5)
+     cx.fillRect(x-3,y+4,7,3)
+   }
    label(m.name,x,bar-(m.hp<m.max?5:0),'#afffa8')
    if(m.hp<m.max){
      cx.fillStyle='#0c181a';cx.fillRect(x-14,bar-2,28,4)
@@ -4169,7 +4281,8 @@ function updateTrial(){
  if(alt){
    const short=tk==='hob'?['lead the pack','tap for feats','win the crossing'][index]:
      tk==='shaman'?['stone + six hits','study both ruins'][index]:null
-   const route=tk==='shaman'&&index===0&&G.found.stone?'Echo hits '+Math.min(6,G.deeds.casts)+'/6':null
+   const route=tk==='shaman'&&index===0?(G.found.herbalLore?'seek the Echo stone':
+     G.found.stone?'Echo hits '+Math.min(6,G.deeds.casts)+'/6':null):null
    progress+=' · or '+(route||(VW<570?(short||'tap for another way'):alt[0]))
  }
  if($('tqt').textContent!==title)$('tqt').textContent=title
