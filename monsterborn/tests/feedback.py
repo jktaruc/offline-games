@@ -133,6 +133,48 @@ def road(fresh,js,click,shot,tick,page,**kw):
     assert js("G.notoriety===100&&raid.left===12&&mobs.some(m=>m.k==='knight'&&m.atk>19)")
     assert 'Whisper' in page.inner_text('#toast')
 
+
+@case(3)
+def crusade(fresh,js,click,finish,tick,shot,page,**kw):
+    for k in ['warboss','ssarak','alpha','queen']:
+        fresh("G.q=5;G.bld.hut=1;const m=mkMob('%s',P.x+36,P.y);m.hp=1"%k)
+        assert js("!dazed(mobs[0])")
+        click('[data-a=atk]')
+        tick(.5)
+        assert js("G.boss['%s']==='recruited'"%k),k
+        finish()
+        assert not page.locator('#nf').count()
+    fresh("G.q=8;G.bld.palisade=1;markBuildings();G.people.pact=true")
+    assert js("!QUESTS[8].chk()")
+    js("raid={kind:'first',left:1};mkMob('knight',P.x+42,P.y,{raid:1,hp:1})")
+    click('[data-a=atk]')
+    tick(.6)
+    assert js("G.flags.raid1&&G.q===9&&G.notoriety>=10")
+    fresh("""G.q=11;raid={kind:'hero',left:4};P.x=VC.x+90;P.y=VC.y
+        for(let i=0;i<4;i++)addFol('wolf','Wolf '+i).hp=10
+        mkMob('hero',VC.x+320,VC.y,{raid:1,cd:3})""")
+    assert js("fols.filter(f=>f.flee).length===1")
+    tick(3.5)
+    assert js("!fols[0].flee&&fols.filter(f=>f.flee).length<4")
+    fresh("""G.q=11;G.vname='Mossgate';P.x=VC.x-490;P.y=VC.y
+      raid={kind:'hero',left:2}
+      mkMob('knight',P.x+140,P.y,{raid:1});mkMob('hero',P.x+170,P.y,{raid:1})""")
+    tick(2)
+    assert js("mobs.filter(m=>m.raid).every(m=>dist(m,VC)<260)")
+    fresh("""G.q=11;G.vname='Mossgate';P.x=VC.x+80;P.y=VC.y
+      raid={kind:'hero',left:7}
+      mkMob('hero',P.x+40,P.y,{raid:1,hp:1,cd:0})
+      for(let i=0;i<6;i++)mkMob('knight',P.x+210,P.y+i*36,{raid:1})""")
+    assert js("mobs[0].atk===22&&mobs[0].wind?.left>.5")
+    click('[data-a=atk]')
+    tick(.5)
+    assert js("G.flags.hero&&!raid&&!mobs.some(m=>m.raid&&!m.dead)&&!texts.some(t=>t.s==='subdued!')")
+    assert 'Foes left: 0' in page.text_content('#qd'),page.text_content('#qd')
+    finish()
+    tick(.5)
+    finish()
+    assert 'Mossgate is a nation' in page.inner_text('#ov')
+
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',0),game.Server)
     threading.Thread(target=server.serve_forever,daemon=True).start()

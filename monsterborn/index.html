@@ -610,7 +610,7 @@ const MOB={
  queen:{n:'Spider Queen',hp:900,atk:22,spd:80,r:28,xp:600,col:'#5b2e6e',agg:260,sp:'spider',boss:'summon',rec:1,web:1},
  ssarak:{n:'Chief Ssarak',hp:800,atk:22,spd:95,r:20,xp:450,col:'#2f7a5a',agg:320,sp:'lizard',boss:'dash',rec:1},
  warboss:{n:'Warboss Grumhak',hp:1400,atk:28,spd:72,r:26,xp:800,col:'#5e7030',agg:300,sp:'orc',boss:'slam',rec:1},
- hero:{n:'Hero Aldric',hp:2600,atk:32,spd:92,r:22,xp:1500,col:'#d9b13b',agg:500,sp:'human',human:1,boss:'hero',armor:5}
+ hero:{n:'Hero Aldric',hp:2600,atk:22,spd:92,r:22,xp:1500,col:'#d9b13b',agg:500,sp:'human',human:1,boss:'hero',armor:5}
 };
 const EVN={outcast:'Ash runner',goblin:'Hobgoblin Warrior',slime:'Great Slime',boar:'Iron Tusker',wolf:'Shadow Wolf',spider:'Silk Weaver',lizard:'Lizard Knight',orc:'Orc Brute',alpha:'Storm Wolf',queen:'Arachne Empress',ssarak:'Lizard Lord',warboss:'Orc Warlord'};
 const BLD={
@@ -2351,7 +2351,7 @@ function hit(m,d,o={}){if(!hostile(m))return
  m.hp-=d;m.flash=.1;m.angry=1;burst(m.x,m.y-12,'#ffda88',5,80);if(o.kb&&!m.boss){const a=Math.atan2(m.y-o.y,m.x-o.x);const push=MOB[m.k].armor?o.kb*.2:o.kb;m.vx+=Math.cos(a)*push;m.vy+=Math.sin(a)*push}
  if(P.ls&&o.src!=='fol')P.hp=Math.min(P.maxHp,P.hp+d*P.ls);
  if(!o.quiet||c)addText(m.x+rand(-6,6),m.y-actorHeight(m)-6,d,c?'#ffd34d':o.src==='fol'?'#c8f5a0':'#fff',c);
- if(m.hp<=0&&!m.boss&&!m.chief&&!MOB[m.k].human&&!m.ally&&G.q>=3&&folCount()<folCap()&&m.hp+d>m.max*.3&&o.src!=='fol'){m.hp=Math.max(1,Math.round(m.max*.15));addText(m.x,m.y-m.r-16,'subdued!','#8fd3ff',1)}
+ if(m.hp<=0&&nameable(m)&&G.q>=3&&folCount()<folCap()&&m.hp+d>m.max*.3&&o.src!=='fol'){m.hp=Math.max(1,Math.round(m.max*.15));addText(m.x,m.y-m.r-16,'subdued!','#8fd3ff',1)}
  if(m.hp<=0){
    if(P.hp>0&&P.hp<P.maxHp*.5&&o.src!=='fol'&&MOB[m.k].agg)G.deeds.survived=true
    if(o.src!=='fol'&&(m.boss||m.chief||m.k==='knight'||m.k==='orc'))G.deeds.champion=true
@@ -2367,7 +2367,7 @@ function killMob(m){const b=MOB[m.k];
    ],()=>{tribeState('ash').status='neutral';save()})
    return
  }
- if(b.rec&&m.boss){m.hp=1;m.submit=1;m.slow=0;burst(m.x,m.y,'#ffd34d',30);shake=.4;bossSubmit(m);return}
+ if(b.rec&&b.boss){m.dead=1;burst(m.x,m.y,'#ffd34d',30);shake=.4;bossSubmit(m);return}
  if(m.groveFlag)G.flags[m.groveFlag]=true;
  fx.push({k:'fall',actor:m,life:.42,max:.42});
  m.dead=1;G.kills++;{const ph=G.tod/480;if(ph<.2||ph>.8)G.st.night++;if(b.human)G.st.human++;else if(['wolf','boar','spider'].includes(m.k))G.st.beast++}burst(m.x,m.y,b.human?'#b8352b':'#8b1d1d',10);gainXp(b.xp);
@@ -2386,11 +2386,11 @@ function killMob(m){const b=MOB[m.k];
  if(b.human)raiseThreat(m.k==='civilian'?8:m.raid?2:4)
  if(m.civilId)G.people.departed[m.civilId]=true
  if(m.guard)G.people.watchFell=true
- if(m.k==='hero'){heroDown(m)}
- if(m.raid&&raid){raid.left--}}
+ if(m.raid&&raid)raid.left=Math.max(0,raid.left-1)
+ if(m.k==='hero')heroDown(m)}
 function hurtP(d){if(P.inv>0||S!=='play')return;d=Math.max(1,Math.round(d-defence()));P.hp-=d;if(P.tgt?.mapTrip||P.tgt?.npc){P.tgt=null;shownTarget=null;hudT=0}cue('hurt');P.inv=.35;shake=Math.max(shake,.15);addText(P.x-12,P.y-pr()-29,'-'+d,'#ff6b5b')}
 function hurtT(t,d){if(t===P)return hurtP(d);if(t.totem){if(G.camp.watch>0)d=Math.ceil(d*.65);G.totem-=d;addText(t.x,t.y-40,'-'+Math.round(d),'#ff9a6b');return}
- if(t.down)return;if(t.brace>now)d*=.65;t.hp-=Math.max(1,d);t.flash=.1;if(t.hp<=0){t.loyalty=Math.max(0,t.loyalty-5);t.down=30;burst(t.x,t.y,'#6a9a3a',10);toast(t.name+' is hurt and retreats to the village','#ffb3a6')}}
+ if(t.down)return;if(t.flee&&t.rejoin)d*=.35;if(t.brace>now)d*=.65;t.hp-=Math.max(1,d);t.flash=.1;if(t.hp<=0){t.loyalty=Math.max(0,t.loyalty-5);t.flee=false;t.rejoin=0;t.down=raid?7:30;burst(t.x,t.y,'#6a9a3a',10);toast(t.name+' is hurt and retreats to the village','#ffb3a6')}}
 
 /* ================= PLAYER ACTIONS ================= */
 function slash(a,r,arc,col){fx.push({k:'slash',x:P.x,y:P.y,a,r,arc,life:.18,max:.18,col})}
@@ -2471,7 +2471,8 @@ function doUse(){
  if(P.tgt?.resource){toast('Stand beside it and use Attack.');return}
  toast('Tap a person or landmark to approach.')
 }
-const dazed=m=>!m.boss&&!m.chief&&!MOB[m.k].human&&!m.ally&&!m.dead&&m.hp<m.max*.3;
+const nameable=m=>!MOB[m.k].boss&&!m.boss&&!m.chief&&!MOB[m.k].human&&!m.ally&&!m.dead
+const dazed=m=>nameable(m)&&m.hp<m.max*.3
 
 /* ================= NAMING / FOLLOWERS ================= */
 const folNeed=f=>20+12*f.lv*f.lv
@@ -2644,7 +2645,7 @@ function meetReed(){
 site('reed',[61,46],'Reed',o=>citizen(o.x,o.y,1),meetReed,()=>G.q>=2&&!G.found.reed,'Talk')
 
 function addFol(k,name,boss){const b=MOB[k];const f=mkFol({k,name,lv:1,xp:0,max:Math.round(b.hp*(boss?.55:1.5)),atk:b.atk*(boss?.8:1.4),mode:'follow',boss:boss?1:0,evo:0});f.x=P.x+rand(-30,30);f.y=P.y+rand(-30,30);unstick(f);fols.push(f);G.fols=fols;return f}
-function nameMob(m){if(G.q<3){toast('Something stirs inside you… but not yet.','#8fd3ff');return}
+function nameMob(m){if(!dazed(m))return;if(G.q<3){toast('Something stirs inside you… but not yet.','#8fd3ff');return}
  if(folCount()>=folCap()){toast('No room: build more huts in the village ('+folCount()+'/'+folCap()+')','#ffb3a6');return}
  if(P.mp<15){toast('Naming needs 15 magicules','#8fd3ff');return}
  openName('Name this '+MOB[m.k].n,'Your magicules will flow into it. It becomes yours.',rname(),nm=>{if(m.dead){toast('It got away');return}P.mp-=15;m.dead=1;if(m.groveFlag)G.flags[m.groveFlag]=true;const f=addFol(m.k,nm);G.named++;save();burst(f.x,f.y,'#8fd3ff',24);toast(nm+' the '+MOB[m.k].n+' joins you!','#b6f36a')})}
@@ -2729,7 +2730,7 @@ function fieldRelations(m){
    m.ally=0
    if(m.k==='knight'){
      m.atk+=Math.floor(G.notoriety/20)
-     m.max+=Math.floor(G.notoriety*.5);m.hp=m.max
+     m.max+=Math.floor(G.notoriety*.5);m.hp+=Math.floor(G.notoriety*.5)
    }
    return
  }
@@ -2744,9 +2745,27 @@ function bossSubmit(m){const L={alpha:[['Direwolf Alpha','*The great wolf lowers
  queen:[['Spider Queen','Clever little goblin… I will weave for you, if you feed my brood.']],
  ssarak:[['Chief Ssarak','Ssss… strong. Small, but strong. The lake people follow you, Chief '+G.name+'.']],
  warboss:[['Warboss Grumhak','Grumhak… beaten by a goblin? Hrrm. Feed my clan, and we fight for you.']]}[m.k];
- talk(L,()=>{openName('Name the '+MOB[m.k].n,'A boss that submits keeps its strength. It does not take a hut slot.',{alpha:rname(),queen:'Arachne',ssarak:'Ssarak',warboss:'Grumhak'}[m.k],nm=>{m.dead=1;if(tribes[m.k])claim(m.k,'joined');G.boss[m.k]='recruited';const f=addFol(m.k,nm,1);burst(f.x,f.y,'#ffd34d',40);toast(nm+' swears loyalty!','#ffd34d');save();if(m.k==='ssarak'){G.flags.lizAlly=1;mobs.forEach(o=>{if(o.k==='lizard')o.ally=1})}},true)})}
-function heroDown(m){G.flags.hero=1;if(raid){mobs.forEach(o=>{if(o.raid&&!o.dead){o.dead=1;burst(o.x,o.y,'#ccc',6)}});raid=null}
- talk([['Hero Aldric','A goblin… who builds, and names, and protects his own. Maybe the kingdom was wrong about you.'],['Hero Aldric','*He drops his sword and limps back down the east road.*']])}
+ // A chief pledges under their own name. No capture or naming prompt.
+ const nm={alpha:'Alpha',queen:'Spider Queen',ssarak:'Ssarak',warboss:'Grumhak'}[m.k]
+ if(tribes[m.k])claim(m.k,'joined')
+ G.boss[m.k]='recruited'
+ const f=addFol(m.k,nm,1)
+ burst(f.x,f.y,'#ffd34d',40);save()
+ talk(L,()=>toast(nm+' swears loyalty!','#ffd34d'))
+}
+function heroDown(m){
+ G.flags.hero=1
+ if(raid){
+   for(const o of mobs)if(o.raid&&!o.dead){
+     o.dead=true;o.wind=o.rush=null
+     addText(o.x,o.y-36,'Surrender','#fff1a6')
+   }
+   raid.left=0;raid=null;raiseThreat(8);G.totem=totemMax()
+   eproj=eproj.filter(p=>!p.raid)
+ }
+ hudT=0
+ talk([['Hero Aldric','I yield. Knights, lower your weapons.'],['Whisper','The crusade is over. The survivors withdraw. Foes left: 0.']])
+}
 
 /* ================= DIALOGUE / UI ================= */
 function talk(lines,after){closeQuick();dlgQ=lines.slice();dlgAfter=after||null;S='talk';act={};joy=null;showLine()}
@@ -2795,7 +2814,7 @@ const QUESTS=[
   done:()=>talk([['Elder Gobb','Lizardfolk at our side! Truly, a nation is forming.'],['Elder Gobb','But listen, the orcs of the southern bog are starving. Warboss Grumhak is coming for our food. Bring food to their banner or face Grumhak in the bog.']])},
  {t:'The orc horde',d:()=>'Supply the Mire Clan at its banner or defeat Grumhak.',tg:()=>tp(tribes.warboss.tile),chk:()=>loyal('warboss'),xp:700,
   done:()=>talk([['Whisper','Alert: the human kingdom has declared Greenmire a threat.'],['Whisper','The Hero Aldric marches on {v} with knights.'],['Elder Gobb','Everyone to the village! This is the fight that decides everything.']],()=>{raidTimer=6})},
- {t:"The Hero's crusade",d:()=>raid?`Defeat Hero Aldric and his knights at the village! Foes left: ${raid.left}`:'The Hero is coming from the east road. Defend the village.',tg:()=>TOTEM,chk:()=>G.flags.hero,xp:1200,
+ {t:"The Hero's crusade",d:()=>G.flags.hero?'Aldric yielded. Foes left: 0':raid?`Defeat Aldric to break the crusade. Foes left: ${raid.left}`:'The Hero is coming from the east road. Defend the village.',tg:()=>TOTEM,chk:()=>G.flags.hero,xp:1200,
   done:()=>talk([['Whisper','Achievement: a monster nation has been founded.'],['Elder Gobb','Long live Chief {name}! Long live {v}!'],['Elder Gobb','…They say a Spider Queen sleeps in the north-east mountain. Our chief is not done yet, I think.']],()=>{G.flags.won=1;save();S='menu';show(`<div class="panel"><h2 class="gold">${esc(G.vname)} is a nation</h2><p class="sub">You started as a nameless goblin in a cave. Now monsters and humans speak your name.<br>The world stays open: hunt the Spider Queen, evolve, grow your village.</p><div class="row"><button class="big" id="cont">Keep playing</button></div></div>`);$('cont').onclick=()=>{hide();S='play'}})},
  {t:'Free roam',d:()=>G.boss.queen==='recruited'?'Greenmire is yours. Explore, name monsters, grow the village.':'Optional: find the Spider Queen deep in the north-east mountain caves.',tg:()=>G.boss.queen==='recruited'?null:tp(LOC.queen),chk:()=>false,xp:0}
 ];
@@ -3629,7 +3648,7 @@ function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paus
 // Wind-ups commit to a direction. Stepping out of the arc avoids the hit.
 function windup(m,tg,b,rush=false){
  if(dist(m,P)<270&&(m.k==='wolf'||rush||m.boss))cue('growl')
- const delay=rush?.55:b.armor?.52:m.k==='orc'?.46:b.range?.42:m.k==='wolf'?.26:.32
+ const delay=m.k==='hero'?.85:rush?.55:b.armor?.52:m.k==='orc'?.46:b.range?.42:m.k==='wolf'?.26:.32
  m.face=tg.x<m.x?-1:1
  m.wind={rush,left:delay,total:delay,a:Math.atan2(tg.y-m.y,tg.x-m.x),tg}
  m.strike=now+delay+.12
@@ -3644,7 +3663,7 @@ function releaseAttack(m,b,dt){
    m.cd=2.3
  }else if(b.range&&!w.tg.totem){
    const magic=m.k==='mage'||m.k==='cleric',speed=magic?200:340
-   eproj.push({k:magic?'fireball':'arrow',x:m.x,y:m.y,vx:Math.cos(w.a)*speed,vy:Math.sin(w.a)*speed,
+   eproj.push({k:magic?'fireball':'arrow',raid:m.raid,x:m.x,y:m.y,vx:Math.cos(w.a)*speed,vy:Math.sin(w.a)*speed,
      dmg:m.atk,r:magic?9:4,life:magic?2.4:1.3,a:w.a})
  }else if(dist(m,w.tg)<enemyReach(m,w.tg)+5 && clearStrike(m,w.tg) &&
     Math.abs(angDiff(Math.atan2(w.tg.y-m.y,w.tg.x-m.x),w.a))<1.15)hurtT(w.tg,m.atk)
@@ -3766,11 +3785,16 @@ function update(dt){
   if(holding&&!f.post)f.post={x:f.x,y:f.y}
   const anc=guard?followerAnchor(f):holding?f.post:P
   dutyTick(f,dt,anc)
-  if(!f.flee&&f.hp<f.max*(f.temper==='wary'?.35:.23)){
+  // Rotate wounded allies through cover. Keep player-issued Retreat immediate.
+  const low=f.hp<f.max*(f.temper==='wary'?.35:.23)
+  if(!f.flee&&low&&now>=(f.ralliedUntil||0)&&(!raid||guard||now>=(raid.nextFallBack||0))){
     f.flee=true;f.slot=null
+    if(raid&&!guard){raid.nextFallBack=now+1.5;f.rejoin=now+3.3}
     if(!guard)toast(f.name+' falls back to recover.')
   }
-  if(f.flee&&f.hp>=f.max*.5){f.flee=false;f.slot=null}
+  if(f.flee&&(f.hp>=f.max*.5||f.rejoin&&now>=f.rejoin)){
+    f.flee=false;f.slot=null;f.rejoin=0;f.ralliedUntil=now+4
+  }
   if(!guard&&!f.flee&&order!=='retreat'&&order!=='regroup'&&now>=(f.supportAt||0)){
     if(roleOf(f)==='Herbalist'){
       const patient=[P,...fols].filter(a=>!a.down&&a.hp<(a.max||a.maxHp)*.65&&dist(f,a)<126&&clearStrike(f,a))
@@ -3792,7 +3816,7 @@ function update(dt){
     f.foe=e;f.slot=f.flank=f.route=null;f.nextRoute=0
     f.stalled=0;f.bestGap=Infinity
   }
-  if(!e&&f.flash<=0)f.hp=Math.min(f.max,f.hp+f.max*(f.flee?.021:.009)*dt)
+  if(!e&&f.flash<=0)f.hp=Math.min(f.max,f.hp+f.max*(f.flee?(f.rejoin?.12:.021):.009)*dt)
   const role=roleOf(f),reach=e&&contactGap(f,e)+(role==='Binder'?78:10)
   // A short ray on attack checks prevents hits through trunks and walls.
   const inReach=e&&dist(f,e)<=reach&&clearStrike(f,e)
@@ -3864,7 +3888,7 @@ function update(dt){
   let tg=null;
   const alpha=m.k==='alpha'
   if(!m.ally){const agg=alpha&&m.hunting?600:m.angry?Math.max(420,m.watch||0):(m.watch||b.agg);if(agg){let bd=agg*(!m.angry&&!m.boss&&!m.raid?(hasGift('veil')?.65:heritage('sneak')?.8:1):1);const cands=[P,...fols.filter(f=>!f.down)];for(const c of cands){const d=dist(c,m);if(d<bd){bd=d;tg=c}}}
-   if(m.raid&&(!tg||dist(tg,m)>260))tg=TOTEM}
+   if(m.raid&&(!tg||dist(tg,m)>260||dist(tg,VC)>364||dist(m,VC)>402))tg=TOTEM}
   m.pursuing=!!tg
   if(alpha){
     if(tg){
@@ -3902,14 +3926,15 @@ function update(dt){
      const a=Math.atan2(uy,ux)+(m.id%2?.55:-.55);ux=Math.cos(a);uy=Math.sin(a)
    }else if(b.range&&wp===tg&&d<b.range*.6&&!tg.totem){ux=-ux;uy=-uy;spd*=.7}else if(b.range&&wp===tg&&d<b.range&&!tg.totem)spd*=.1;
    if(m.boss){m.scd-=dt;
+    if(m.raid&&(tg.totem||dist(m,VC)>360)){m.dash=m.tele=0;m.scd=Math.max(.4,m.scd)}
     if(m.dash>0){m.dash-=dt;ux=m.dx;uy=m.dy;spd=b.spd*3.2
       if(!m.connected&&d<contactGap(m,tg)+3){hurtT(tg,m.atk);m.connected=true}
     }
     else if(m.tele>0){m.tele-=dt;spd=0;if(m.tele<=0){if(m.boss==='slam'){for(const c of[P,...fols])if(!c.down&&dist(c,m)<130)hurtT(c,m.atk*1.6);fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:130,life:.35,max:.35,col:'#ff7a3a'});shake=.35}else{m.dash=.42;m.dx=m.lockX??ux;m.dy=m.lockY??uy;m.connected=false}}}
     else if(m.scd<=0&&d<450&&wp===tg){m.scd=rand(2.6,3.6);
      if(m.boss==='summon'){for(let i=0;i<3;i++){const s=mkMob('spider',m.x+rand(-50,50),m.y+rand(-50,50));s.angry=1;s.max=s.hp=40}m.scd=6}
-     else{m.lockX=ux;m.lockY=uy;m.tele=m.boss==='slam'?.9:.55}
-     if(m.boss==='hero'&&m.hp<m.max*.5){for(let i=0;i<16;i++){const a=i*TAU/16;eproj.push({k:'light',x:m.x,y:m.y,vx:Math.cos(a)*200,vy:Math.sin(a)*200,dmg:m.atk*.6,r:7,life:3})}}}}
+     else{m.lockX=ux;m.lockY=uy;m.tele=m.boss==='slam'?.9:m.k==='hero'?.9:.55}
+     if(m.boss==='hero'&&m.hp<m.max*.5){for(let i=0;i<16;i++){const a=i*TAU/16;eproj.push({k:'light',raid:m.raid,x:m.x,y:m.y,vx:Math.cos(a)*200,vy:Math.sin(a)*200,dmg:m.atk*.6,r:7,life:3})}}}}
    if(!tg.totem||d>tg.r+m.r){}else spd=0;
    if(wp===tg&&b.range&&m.cd<=0&&d<b.range+60&&!tg.totem)windup(m,tg,b)
    if(b.heal&&now>=(m.healAt||0)){m.healAt=now+b.cd;let any=0;for(const o of mobs)if(!o.dead&&MOB[o.k].human&&o.hp<o.max&&dist(o,m)<170){o.hp=Math.min(o.max,o.hp+o.max*.2);any=1}if(any)m.strike=now+.3;if(any)fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:170,life:.5,max:.5,col:'#fff2a8'})}
@@ -3996,7 +4021,7 @@ function update(dt){
  if(raid){if(raid.left<=0||!mobs.some(m=>m.raid)){const k=raid.kind;raid=null;G.totem=totemMax();if(k==='first')G.flags.raid1=1;raiseThreat(8);toast('The raid is beaten!','#b6f36a');gainXp(60)}else if(G.totem<=0)raidLost()}
  if(G.q>=9&&G.q!==11&&!raid&&!raidTimer){ambientT+=dt;if(ambientT>420-2.4*G.notoriety){ambientT=0;startRaid('ambient')}}
  // quests
- qT-=dt;if(qT<=0){qT=.3;watchDeeds();checkEvo();for(const st of STRAYS){if(G.rescued.includes(st.id)||strayG[st.id])continue;const sp=tp(st.t);if(dist(P,sp)<480){strayG[st.id]=1;st.guard.forEach((k,i)=>{const a=i*2.2;const m=mkMob(k,sp.x+Math.cos(a)*60,sp.y+Math.sin(a)*60,{stray:st.id});m.home={x:sp.x,y:sp.y}})}}const q=QUESTS[G.q];if(q&&q.chk&&q.chk())completeQuest();ensureBosses()}
+ qT-=dt;if(qT<=0){qT=.3;watchDeeds();checkEvo();for(const st of STRAYS){if(G.rescued.includes(st.id)||strayG[st.id])continue;const sp=tp(st.t);if(dist(P,sp)<480){strayG[st.id]=1;st.guard.forEach((k,i)=>{const a=i*2.2;const m=mkMob(k,sp.x+Math.cos(a)*60,sp.y+Math.sin(a)*60,{stray:st.id});m.home={x:sp.x,y:sp.y}})}}const q=QUESTS[G.q];if(S==='play'&&q&&q.chk&&q.chk())completeQuest();ensureBosses()}
  saveT+=dt;if(saveT>25&&!raid){saveT=0;save()}
  if(P.hp<=0){swing=null;S='falling';collapseTime=0;act={};joy=null}}
 let collapseTime=0
