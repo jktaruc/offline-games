@@ -143,14 +143,21 @@ def run(browser, mobile):
             travel(688,624)
         else:
             keys('sd',1.2)
+            keys('s',.3)
         assert state()['scene']=='world',state()
         travel(1020,970)
         assert dialogue()==2
         travel(1020,995)
         assert state()['scene']=='grove'
         print('Awakening and cave OK',mobile,state(),flush=True)
+        assert page.inner_text('#qd')=='Talk to Pip.'
         travel(1072,1051)
         assert dialogue()==1
+        assert 'fallen rogue' in page.inner_text('#qd')
+        travel(1250,1168)
+        keys('s',.7)
+        assert state()['scene']=='grove' and state()['gear']==0 and state()['hp']==90,state()
+        # Approach the rogue with the phone camera following the player.
         travel(1304,1007)
         assert state()['gear']==1,state()
         print('Pip and rogue OK',state(),flush=True)
@@ -336,6 +343,16 @@ def offline(browser, revision, cache):
 FIXTURES = """
  set(x,y){P.tgt=null;P.acd=0;P.inv=0;P.x=x;P.y=y;spawnT=1000;mobs=[];fols=[];G.fols=fols;cover.clear();hudT=0},
  node(tx,ty){return [get(tx,ty),thp[tid(tx,ty)],G.st.gather,P.mp,cover.size,P.acd>0]},
+ openingWalls(){
+   const results=[]
+   for(const [x,y,dx,dy] of [[150,84,0,-1],[590,190,1,0],[41,200,-1,0],[310,352,0,1]]){
+     const p=localPoint(x,y)
+     this.set(p.x,p.y)
+     for(let i=0;i<20;i++)moveEnt(P,dx,dy)
+     results.push(inGrove(P))
+   }
+   return results
+ },
  coverTest(x,y){
    const o={x,y:y+14},size=71+Math.floor(44*hsh(49,88))
    const alpha=()=>canopy(o,'props',1,size,true)
@@ -431,9 +448,9 @@ def checks(page,shot,tick,mobile):
             tick(.4)
         cut=ev('p=>qa.node(...p)',[x,y])
         assert cut[0]==0 and cut[2]==before[2]+2,cut
-    # Tap the north door, then test both chamber passages and reverse entry.
+    # Test the one-way north entrance and the painted chamber passages.
     for origin,goal,scene in [
-        ((1020,1004),(1020,974),'world'),
+        ((1020,1004),(1020,974),'grove'),
         ((1020,912),(1020,1000),'grove'),
         ((610,550),(658,585),'world'),
         ((400,550),(365,586),'world'),
@@ -470,6 +487,8 @@ def checks(page,shot,tick,mobile):
     else:
         ev('qa.set(2140,1945)')
         tick()
+        assert ev('qa.openingWalls()')==[True]*4
+        ev('qa.set(2140,1945)')
         distances=ev('qa.boundaries()')
         assert max(distances.values())<=32,distances
         print('Routes (px from anchors)',distances)

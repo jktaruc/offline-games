@@ -631,7 +631,7 @@ site('ore',[70,100],'Bog iron',['details',1,82],findRelic)
 function specialTarget(){
   if(S!=='play')return null
   if(!woodland)return cacheNear(P,58)||nearbySite(P,56)
-  if(rank()===0 && dist(P,fallenRogue)<58)return fallenRogue
+  if(rank()===0 && G.flags.pipIntro && dist(P,fallenRogue)<58)return fallenRogue
   if(dist(P,scout)<58)return scout
   return null
 }
@@ -643,12 +643,14 @@ function useGrove(target){
     const words=rank()>0
       ? 'Follow the trail south past the sign, then east to our camp.'
       : 'See that dead rogue by the rocks? His leathers ought to fit you. Grab his dagger before the wolf catches your scent.'
-    talk([['Pip',words]])
+    talk([['Pip',words]],()=>{G.flags.pipIntro=true;hudT=0;save()})
     return
   }
   if(target!==fallenRogue || rank()>0)return
+  if(!G.flags.pipIntro){toast('Talk to Pip first.');return}
   P.face=Math.atan2(fallenRogue.y-P.y,fallenRogue.x-P.x)
   G.gear=1
+  openGalleryPassage(true)
   const gear=equipment()
   burst(P.x,P.y-10,'#ffd96b',12,80)
   toast('Recovered dagger  +'+gear.attack+' ATK    ·    Leather armour  +'+gear.defence+' DEF','#ffe39d')
@@ -762,7 +764,7 @@ function groveObjects(ents){
   const {x,y}=fallenRogue
   footShadow(x,y+5,30)
   cx.drawImage(art.rogue,0,rank()>0?40:0,80,40,x-40,y-24,80,40)
-  if(rank()===0){
+  if(rank()===0 && G.flags.pipIntro){
     const lift=Math.round(2*Math.sin(now*4))
     sparkle(x+5,y-10+lift,'#fff6ae')
     targetMarker(x,y-32)
@@ -933,7 +935,9 @@ function updateGroveHud(){
     $('qd').textContent='Take the southeast passage to Greenmire.'
   }
   if(!woodland && !chamberView){
-    if(G.q===1 && dist(P,ELDER)<185){
+    if(G.q===1 && rank()===0){
+      $('qd').textContent='Find Pip in the clearing and recover the rogue’s gear.'
+    }else if(G.q===1 && dist(P,ELDER)<185){
       $('qt').textContent='Goblin camp'
       $('qd').textContent='Talk to Elder Gobb.'
     }
@@ -946,7 +950,7 @@ function updateGroveHud(){
   if(woodland && (G.q<=1 || target===fallenRogue)){
     $('qt').textContent='Greenmire Forest'
     if(target===fallenRogue)$('qd').textContent='Search the fallen rogue for his dagger and leathers.'
-    else if(target===scout)$('qd').textContent='Talk to Pip'
+    else if(!wearing && !G.flags.pipIntro)$('qd').textContent='Talk to Pip.'
     else $('qd').textContent=wearing?'Follow the trail south, then east to camp.':'Find the fallen rogue by the rocks.'
   }
 }
@@ -1425,13 +1429,55 @@ function snapshot(){const fsave=fols.map(f=>({k:f.k,name:f.name,lv:f.lv,xp:f.xp,
 function save(){if(!G||!P)return false;try{localStorage.setItem(G.preview==='field'?fieldKey:G.preview?previewKey:SKEY,JSON.stringify(snapshot()));return true}catch(e){toast('Browser storage unavailable');return false}}
 function hasSave(){try{return!!localStorage.getItem(SKEY)}catch(e){return false}}
 function load(d){map.set(BASEMAP);P=d.P;G=d.G;G.st=Object.assign({beast:0,skill:0,night:0,human:0,gather:0,eat:0},G.st||{});delete G.pendingEvo;if(!G.vil)G.vil=[newVil(),newVil(),newVil(),newVil(),newVil()];G.rescued=G.rescued||[];G.acc=G.acc||{wood:0,stone:0};seen=new Uint8Array(MW*MH);if(d.seen)unpackSeen(d.seen);for(const i of G.cut)map[i]=0;
+ restoreChamberPosition();
  fols=(G.fols||[]).map(f=>mkFol(f));G.fols=fols;paintMini();resetWorld()}
 
 /* ================= HELPERS ================= */
 function circ(x,y,r,c){cx.fillStyle=c;cx.beginPath();cx.arc(x,y,r,0,TAU);cx.fill()}
 function ellipse(x,y,rx,ry,c){cx.fillStyle=c;cx.beginPath();cx.ellipse(x,y,rx,ry,0,0,TAU);cx.fill()}
 function blocked(x,y,r){const k=r*.7;for(const[ox,oy]of[[-k,-k],[k,-k],[-k,k],[k,k]]){if(BLOCK[get(Math.floor((x+ox)/T),Math.floor((y+oy)/T))])return true}return false}
-function moveEnt(e,dx,dy){if(!blocked(e.x+dx,e.y,e.r))e.x+=dx;if(!blocked(e.x,e.y+dy,e.r))e.y+=dy}
+// Match the painted chamber's upper floor and keep both lower passages.
+function chamberWall(x,y){
+ const u=x-chamber.x,v=y-chamber.y
+ if(u<0||u>=640||v<0||v>=343)return false
+ if(v<128)return true
+ if(v<160)return u<176||u>467
+ if(v<224)return u<82||u>558
+ if(v<288)return u<48||u>594
+ return u<35||u>607||(v>=315&&u>197&&u<447)
+}
+function playerBlocked(x,y,r){
+ const inset=r*.7
+ return blocked(x,y,r)||chamberWall(x-inset,y-inset)||chamberWall(x+inset,y-inset)||
+   chamberWall(x-inset,y+inset)||chamberWall(x+inset,y+inset)
+}
+function restoreChamberPosition(){
+ if(tileAt(P.x,P.y)!==4||!playerBlocked(P.x,P.y,pr()))return
+ const {x,y}=P
+ if(x<chamber.x||x>=chamber.x+chamber.w||y<chamber.y||y>=chamber.y+343)return
+ let nearest=Infinity
+ for(let ty=10;ty<=19;ty++)for(let tx=7;tx<=26;tx++){
+   const floor=tp([tx,ty]),distance=Math.hypot(floor.x-x,floor.y-y)
+   if(distance>=nearest||playerBlocked(floor.x,floor.y,pr()))continue
+   nearest=distance
+   Object.assign(P,floor)
+ }
+}
+function clearingCrossing(ax,ay,bx,by){
+ const from=inGrove({x:ax,y:ay}),to=inGrove({x:bx,y:by})
+ if(from===to)return true
+ const x=(from?bx:ax)-grove.x,y=(from?by:ay)-grove.y
+ if(y>356&&x>=346&&x<=437)return !from||rank()>0
+ // The north passage admits arrivals from the cave only.
+ return !from&&y<=80&&x>=128&&x<=192
+}
+function moveEnt(e,dx,dy){
+ const canMove=(x,y)=>e===P
+   ? !playerBlocked(x,y,e.r)&&clearingCrossing(e.x,e.y,x,y)
+   : !blocked(x,y,e.r)
+ if(canMove(e.x+dx,e.y))e.x+=dx
+ if(canMove(e.x,e.y+dy))e.y+=dy
+}
 const tileAt=(x,y)=>get(Math.floor(x/T),Math.floor(y/T));
 function addText(x,y,s,c,big){if(texts.length>80)texts.shift();texts.push({x,y,s:String(s),c,life:.9,big})}
 function burst(x,y,c,n,v=150){for(let i=0;i<n;i++){const a=rand(0,TAU),s=rand(30,v);fx.push({k:'part',x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.3,.6),max:.6,col:c,s:rand(2,4)})}}
@@ -1448,7 +1494,17 @@ function mkFol(f){
  const uid=f.uid||++G.followSeq
  return{...f,uid,loyalty:f.loyalty??(f.boss?45:55),work:f.work||0,
   temper:f.temper||(f.boss?'proud':uid%2?'bold':'wary'),x:P?P.x+rand(-30,30):0,y:P?P.y+rand(-30,30):0,r:b.r*(f.evo?1.15:1)*(f.boss?.8:1),hp:f.hp??f.max,cd:0,down:f.down||0,flash:0,face:1}}
+// Equipment unlocks a return route into the cave through the side gallery.
+function openGalleryPassage(repaint=false){
+ if(!rank())return
+ for(const y of [31,32,33]){
+   if(repaint)setTile(11,y,4)
+   else map[tid(11,y)]=4
+ }
+ if(!repaint)paintMini()
+}
 function resetWorld(){
+ openGalleryPassage()
  G.world??=newRegion();placeMerchant()
  G.camp??={food:0,elapsed:0,watch:0,settlers:0}
  G.people??={rep:G.infamy?-1:0,pact:false};G.tribes??={};G.found??={};G.deeds??={blows:0,casts:0};swing=null;mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
@@ -1829,7 +1885,7 @@ function openName(title,sub,def,cb,noCancel){const prev=S;S='menu';
 const QUESTS=[
  {t:'A new life',d:()=>'Find your way out of the cave.',tg:()=>tp(LOC.mouth),chk:()=>dist(P,tp(LOC.mouth))<110,xp:0,
   done:()=>talk([['me','Light! Fresh air… and is that smoke, to the east?'],['Whisper','Recommendation: seek others of your kind.']])},
- {t:'Others like you',d:()=>'Follow the trail east to the goblin camp and talk to the elder (E).',tg:()=>ELDER,chk:()=>false,xp:30},
+ {t:'Others like you',d:()=>'Follow the trail east to the goblin camp and talk to the elder (E).',tg:()=>rank()>0?ELDER:P.y<=grove.y+80?localPoint(156,105):localPoint(390,355),chk:()=>false,xp:30},
  {t:'Wolf trouble',d:()=>G.qc<5&&!loyal('alpha')?`Kill forest wolves in the north woods (${G.qc}/5).`:'Return to Elder Gobb.',tg:()=>G.qc<5&&!loyal('alpha')?tp(LOC.north):ELDER,chk:()=>false,xp:120},
  {t:'Chief of nothing',d:()=>`Chop trees for wood (hit them), then build a Hut at the village totem. Wood ${G.res.wood}/8.`,tg:()=>TOTEM,chk:()=>G.bld.hut>=1,xp:80,
   done:()=>talk([['Elder Gobb','A real roof! The young ones are already fighting over it.'],['Elder Gobb','Chief… the old stories speak of rulers who could give names. A named monster grows strong and loyal.'],['Whisper','Unique skill Namegiver unlocked. Weaken a monster below 30% health, then press Use. Cost: 15 magicules.'],['Elder Gobb','Our own goblins will work for you too. Give them jobs or names at the totem. And if you find lost goblins out there, bring them home.']])},
@@ -2274,7 +2330,7 @@ function markBuildings(){
 }
 function findPath(ax,ay,bx,by,player=false){
  const sx=Math.floor(ax/T),sy=Math.floor(ay/T),tx=Math.floor(bx/T),ty=Math.floor(by/T)
- const solid=(x,y)=>BLOCK[get(x,y)] || (player && foundations.has(tid(x,y)))
+ const solid=(x,y)=>BLOCK[get(x,y)] || (player && (foundations.has(tid(x,y))||playerBlocked(x*T+16,y*T+16,pr())))
  let closest=Infinity,stopRadius=0
  // A blocked goal can be approached from any reachable side.
  if(solid(tx,ty)){
@@ -2290,12 +2346,13 @@ function findPath(ax,ay,bx,by,player=false){
   if(d<closest){best=i;closest=d}
   if(d<=stopRadius)break
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X=x+dx,Y=y+dy;if(solid(X,Y))continue;if(dx&&dy&&(solid(x+dx,y)||solid(x,y+dy)))continue;
+   if(player&&!clearingCrossing(x*T+16,y*T+16,X*T+16,Y*T+16))continue;
    const j=tid(X,Y),g=gS[i]+(dx&&dy?1.414:1);if(stamp[j]===stampN&&gS[j]<=g)continue;stamp[j]=stampN;gS[j]=g;came[j]=i;push(j,g+Math.hypot(X-tx,Y-ty))}}
  const pts=[]
  for(let c=best;c!==-1 && c!==st;c=came[c])pts.push(tp([c%MW,Math.floor(c/MW)]))
  pts.reverse()
  if(!player)return pts
- if(best===goal && !solid(tx,ty) && !blocked(bx,by,pr()))pts.push({x:bx,y:by})
+ if(best===goal && !solid(tx,ty) && !playerBlocked(bx,by,pr()))pts.push({x:bx,y:by})
  // Starting at a tile edge can clip the first diagonal. Keep its centre as
  // a fallback, then remove waypoints only with full clearance.
  pts.unshift(tp([sx,sy]))
@@ -2316,7 +2373,10 @@ function segmentClear(m,p,player=false){
   const steps=Math.max(1,Math.ceil(dist(m,p)/4))
   for(let i=1;i<=steps;i++){
     const x=m.x+(p.x-m.x)*i/steps,y=m.y+(p.y-m.y)*i/steps
-    if(blocked(x,y,m.r) || (player && foundations.has(tid(Math.floor(x/T),Math.floor(y/T)))))return false
+    if(player){
+      const px=m.x+(p.x-m.x)*(i-1)/steps,py=m.y+(p.y-m.y)*(i-1)/steps
+      if(playerBlocked(x,y,m.r)||!clearingCrossing(px,py,x,y)||foundations.has(tid(Math.floor(x/T),Math.floor(y/T))))return false
+    }else if(blocked(x,y,m.r))return false
   }
   return true
 }
@@ -2351,8 +2411,10 @@ function wolfWaypoint(m,goal){
 function trailDestination(x,y){
   if(woodland){
     const u=x-grove.x,v=y-grove.y
-    if(u>=346 && u<=437 && v>=326)return tp([39,39])
-    if(u>=122 && u<=193 && v<=128)return tp([31,28])
+    if(u>=346 && u<=437 && v>=326){
+      if(rank()>0)return tp([39,39])
+      toast(G.flags.pipIntro?'Search the fallen rogue before leaving.':'Talk to Pip before leaving.')
+    }
   }
   if(chamberView && y>=chamber.y+304){
     if(x>chamber.x+400)return tp([21,19])
@@ -2365,6 +2427,7 @@ function tapAt(wx,wy){
    P.tgt={...trail,t:0,path:findPath(P.x,P.y,trail.x,trail.y,true)}
    return
  }
+ if(woodland&&!inGrove({x:wx,y:wy}))return
  const tx=Math.floor(wx/T),ty=Math.floor(wy/T)
  const resource=[1,7].includes(get(tx,ty))?tp([tx,ty]):null
  let npc=cacheNear({x:wx,y:wy},26)||nearbySite({x:wx,y:wy+12},24)
@@ -2530,7 +2593,7 @@ function update(dt){
  // mobs
  for(const m of mobs){if(m.dead)continue;if(!m.raid&&!m.boss&&dist(m,P)>1500)continue;const b=MOB[m.k];
   m.flash-=dt;m.slow-=dt;m.cd-=dt;
-  if(m.submit)continue
+  if(m.submit || (m.groveFlag && rank()===0))continue
   if(m.wind){releaseAttack(m,b,dt);continue}
   if(m.recoil>0){m.recoil-=dt;continue}
   let tg=null;
@@ -2759,6 +2822,16 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
   if(P.webT>0){cx.strokeStyle='rgba(240,240,240,.6)';cx.lineWidth=1;cx.beginPath();cx.arc(P.x,P.y,pr()+4,0,TAU);cx.stroke()}}}
  for(const m of mobs)if(m.wind&&!m.dead)warning(m)
  if(woodland)groveLight();else if(!chamberView)atmosphere(camX,camY,vw,vh);
+ // Draw small foot brackets above foliage so they stay visible through dense pines.
+ if(S==='play' && !chamberView){
+   cx.save()
+   cx.beginPath()
+   cx.moveTo(P.x-9,P.y+7);cx.lineTo(P.x-9,P.y+10);cx.lineTo(P.x-5,P.y+10)
+   cx.moveTo(P.x+9,P.y+7);cx.lineTo(P.x+9,P.y+10);cx.lineTo(P.x+5,P.y+10)
+   cx.strokeStyle='#19251f';cx.lineWidth=3;cx.stroke()
+   cx.strokeStyle='#ffe29a';cx.lineWidth=1;cx.stroke()
+   cx.restore()
+ }
  for(const q of proj){if(q.k==='rock'){
     const rx=Math.round(q.x),ry=Math.round(q.y)
     cx.fillStyle='#2d2124';cx.fillRect(rx-4,ry-4,8,8)
@@ -2915,7 +2988,7 @@ Promise.all(artReady).then(()=>{
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
     const ready = navigator.serviceWorker.ready.then(async () => {
-      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase9-04'})
+      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase9-05'})
       if (old) return true
       const worker = registration.installing || registration.waiting
       if (worker) await new Promise((resolve, reject) => {
@@ -2926,7 +2999,7 @@ Promise.all(artReady).then(()=>{
         worker.addEventListener('statechange',check)
         check()
       })
-      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase9-04'}))
+      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase9-05'}))
     })
     let timer
     const expired = new Promise(resolve => { timer=setTimeout(()=>resolve(false),60000) })
