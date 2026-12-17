@@ -53,7 +53,7 @@ class Server(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def run(browser, mobile):
+def run(browser, mobile, continue_north=None):
     context = browser.new_context(viewport=dict(width=390,height=844) if mobile else dict(width=1280,height=800),
                                   is_mobile=mobile,has_touch=mobile,device_scale_factor=3 if mobile else 1)
     page = context.new_page()
@@ -187,6 +187,10 @@ def run(browser, mobile):
         tick()
         assert '(1/25)' in page.inner_text('#tqd'),page.inner_text('#tqd')
         shot('tracker-mobile' if mobile else 'tracker')
+        if continue_north:
+            continue_north(page, tick, click, travel, shot)
+            assert not errors, errors
+            return
         travel(2256,1552)
         travel(2384,1232)
         assert state()['y']<1280
@@ -509,13 +513,15 @@ if __name__=='__main__':
     URL=f'http://127.0.0.1:{server.server_port}/monsterborn/'
     with sync_playwright() as p:
         browser=p.chromium.launch(executable_path=shutil.which('chromium'))
-        offline(browser,'c7869e1','b69c2460f17231')
-        offline(browser,'c88c677','phase1-01')
-        offline(browser,'c57e8c8','phase9-05')
-        offline(browser,'18ae0fd','phase10-03')
-        offline(browser,'0de93bc','phase10-04')
-        offline(browser,'7e35688','phase11-01')
-        offline(browser,'44eb4d7','phase11-02')
+        if not os.getenv("ROUTE_ONLY"):
+            offline(browser,'c7869e1','b69c2460f17231')
+            offline(browser,'c88c677','phase1-01')
+            offline(browser,'c57e8c8','phase9-05')
+            offline(browser,'18ae0fd','phase10-03')
+            offline(browser,'0de93bc','phase10-04')
+            offline(browser,'7e35688','phase11-01')
+            offline(browser,'44eb4d7','phase11-02')
+            offline(browser,'3838071','phase11-03')
         if not os.getenv("OFFLINE_ONLY"):
             run(browser,False)
             run(browser,True)

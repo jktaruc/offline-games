@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="monsterborn-build" content="phase12a-01">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MONSTERBORN · Greenmire Forest</title>
 <meta name="claude:search" content="A playable open-world browser RPG where you are reincarnated as a weak goblin in a large forest. You explore caves, woods, a lake and a swamp, fight monsters and human adventurers, give names to monsters so they become loyal followers, build up a goblin village, and follow a story quest line while evolving toward Goblin King. Top-down 2D pixel-style action game in the spirit of reincarnated-as-a-monster isekai stories, with saves in the browser.">
@@ -377,7 +378,20 @@ body:has(#ov:not([hidden])) #offlineState,body:has(#dlg:not([hidden])) #offlineS
  #dock .quest{font-size:12px;padding:2px 6px}
  #dock .quest b{font-size:14px}
 }
-#partyBtn[hidden]{display:none}
+#partyBtn[hidden],#quick[hidden]{display:none}
+#partyBtn:after{content:' ▾';color:#f2ce82}
+#partyBtn[aria-expanded=true]:after{content:' ▴'}
+#quick{position:absolute;z-index:4;top:calc(var(--top) + 48px);right:var(--right);display:grid;
+ width:min(288px,100% - var(--left) - var(--right));grid-template-columns:repeat(3,1fr);
+ background:#0b1719f5;border:2px solid #af884c;padding:5px;gap:4px;box-shadow:0 3px #081415}
+body:has(#quick:not([hidden])) :is(#offlineState,#updateGame,#toast){visibility:hidden}
+#quick button{background:#253332;color:#ffedcb;font:700 13px system-ui;border:1px solid #827050;min-height:44px;padding:2px}
+#quick button[aria-pressed=true]{color:#d0ffb2;background:#22452f;border-color:#c5e78a}
+#quick button:disabled{opacity:.55}
+#quick #roster{grid-column:1/-1;background:#152426;color:#f6ce7a}
+@media(max-width:600px){#quick{top:calc(var(--top) + 93px)}.stage .topb #partyBtn{font-size:clamp(10px,2.85vw,13px)}}
+@media(max-height:480px){#quick{width: min(32vw,230px);grid-template-columns:1fr 1fr}#quick button{font-size:12px;min-height:38px}}
+
 #partyBtn.ordered{border-color:#bce796;color:#ceefa4}
 .partyPanel{max-width:650px}
 .partyPanel header{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -417,10 +431,17 @@ body:has(#ov:not([hidden])) #offlineState,body:has(#dlg:not([hidden])) #offlineS
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important}
 }
+#updateGame{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:23;
+ background:#123731;color:#fff4cb;border:2px solid #dfb264;padding:9px 12px;min-height:44px;font:bold 14px system-ui;width:max-content;max-width:92vw;box-shadow:0 3px #081415}
+body:has(#hud:not([hidden])):has(#ov[hidden]) #updateGame{bottom:auto;top:calc(108px + env(safe-area-inset-top))}
+body:has(#dlg:not([hidden])) #updateGame,body:has(#updateGame:not([hidden])) #offlineState{visibility:hidden}
+@media(max-height:480px){body:has(#hud:not([hidden])):has(#ov[hidden]) #updateGame{top:max(8px,env(safe-area-inset-top))}}
 </style>
 <div class="wrap">
 <div class="stage" id="stage">
 <canvas id="cv"></canvas>
+<button id="updateGame" hidden>New version ready — tap to update</button>
+<div id="offlineState" role="status">Saving for offline play…</div>
 <div class="hud" id="hud" hidden>
  <div class="me">
   <div class="stats"><div id="portrait" class="portrait"></div>
@@ -436,7 +457,8 @@ body:has(#ov:not([hidden])) #offlineState,body:has(#dlg:not([hidden])) #offlineS
   <div class="tod" id="htod"></div>
  </div>
 </div>
-<div class="topb" id="lpads" hidden><button id="mapBtn">Map</button><button id="bMenu">Menu</button><button id="bEvo">Evolution</button><button id="partyBtn" aria-label="Party orders" aria-keyshortcuts="R" hidden>Party</button></div>
+<div class="topb" id="lpads" hidden><button id="mapBtn">Map</button><button id="bMenu">Menu</button><button id="bEvo">Evolution</button><button id="partyBtn" aria-label="Party orders" aria-controls="quick" aria-expanded="false" aria-keyshortcuts="R" hidden>Party</button></div>
+<div id="quick" role="group" aria-label="Quick orders" hidden></div>
 <div id="dock"><div id="quests"><div class="quest"><b id="qt"></b><span id="qd"></span></div>
   <button class="quest tq" id="tqb" hidden><b id="tqt"></b><span id="tqd"></span></button></div>
 <div class="pads" id="pads" hidden>
@@ -682,7 +704,10 @@ function paintSite(o){
   if(typeof o.artwork==='function')top=o.artwork(o)
   else{
     const [sheet,frame,size]=o.artwork
+    cx.save()
+    cx.globalAlpha=canopy(o,sheet,frame,size,false,o.y+9)
     stageSprite(sheet,frame,o.x,o.y+9,false,size)
+    cx.restore()
     if(frame===5)glowCyan(o.x,o.y-22,23)
   }
   const title=tribes[o.id]&&loyal(o.id)?o.name+' · '+tribeState(o.id).status:o.name
@@ -923,6 +948,10 @@ function sparkle(x,y,c){
 }
 // Cache the source alpha once. Transparent corners of a sprite are not cover.
 const spritePixels=new Map(), cover=new Map()
+let visibleThreats=[]
+function engaged(m){
+ return hostile(m)&&(pickEnemy||m===focus||m===P.tgt?.m||m.pursuing||m.angry||m.wind||m.rush||m.tele>0||fols.some(f=>f.foe===m))
+}
 function pixels(sheet){
   if(!spritePixels.has(sheet)){
     const a=art[sheet],canvas=document.createElement('canvas')
@@ -934,7 +963,7 @@ function pixels(sheet){
   return spritePixels.get(sheet)
 }
 function canopy(o,sheet,frame,size,flip,base=o.y){
-  const key=o.y*WW+o.x
+  const key=(o.y*WW+o.x)*64+frame+(sheet==='props'?16:sheet==='buildings'?32:0)
   function hides(a){
     if(a.down || a.y>o.y || a.y<base-size-8 || Math.abs(a.x-o.x)>size/2+10)return false
     const cols=sheet==='props'?3:4,cell=art[sheet].width/cols
@@ -948,7 +977,7 @@ function canopy(o,sheet,frame,size,flip,base=o.y){
     }
     return false
   }
-  if(hides(P)||fols.some(hides))cover.set(key,now)
+  if(hides(P)||fols.some(hides)||visibleThreats.some(hides)||(shownTarget&&shownTarget!==TOTEM&&hides(shownTarget)))cover.set(key,now)
   const elapsed=now-cover.get(key)
   if(elapsed<.25)return .4+elapsed*2.4
   cover.delete(key)
@@ -1054,8 +1083,15 @@ function slashPixels(f,k){
 function updateGroveHud(){
   const party=$('partyBtn')
   party.hidden=!fols.length
-  const word=pickEnemy?'Target':order==='follow'?'Party':commands[order][0]
-  if(party.textContent!==word)party.textContent=word
+  const word=pickEnemy?'Target':commands[order][0]
+  if(party.textContent!==word){
+    party.textContent=word
+    party.setAttribute('aria-label','Party orders · '+word)
+  }
+  if(!quick.hidden)for(const b of quick.querySelectorAll('[data-order]')){
+    b.disabled=!fols.some(f=>!f.down&&f.mode==='follow')
+    b.setAttribute('aria-pressed',order===b.dataset.order)
+  }
   party.classList.toggle('ordered',order!=='follow'||pickEnemy)
   const target=shownTarget=contextTarget()
   $('action').parentElement.classList.toggle('active',!!target)
@@ -1454,11 +1490,9 @@ function addVillage(ents){
 function drawScenery(o){
   const {x,y,width,building,detail}=o
   const isBuilding=building!==undefined
-  const inFront=P.y<y && P.y>y-width*.8 && Math.abs(P.x-x)<width*.34
   cx.save()
-  if(o.props===0 || o.props===1 || o.props===5)cx.globalAlpha=canopy(o,'props',o.props,width,o.flip)
-  else if(detail===4 || detail===5)cx.globalAlpha=canopy(o,'details',detail,width,o.flip)
-  else if(inFront)cx.globalAlpha=.31
+  const sheet=isBuilding?'buildings':o.props!==undefined?'props':'details'
+  cx.globalAlpha=canopy(o,sheet,building??o.props??detail,width,o.flip)
   footShadow(x,y-3,Math.round(width*(isBuilding?.25:.19)))
   if(isBuilding){
     stageSprite('buildings',building,x,y,false,width)
@@ -1836,7 +1870,10 @@ function yieldSpace(a,b,gap,both=false){
  function slide(w,u,v){
    const ox=w.x,oy=w.y
    moveEnt(w,u,v)
-   if(ox===w.x&&oy===w.y)moveEnt(w,-v,u)
+   if(ox===w.x&&oy===w.y){
+     moveEnt(w,-v,u)
+     if(ox===w.x&&oy===w.y)moveEnt(w,v,-u)
+   }
  }
  slide(a,x,y)
  if(both)slide(b,-x,-y)
@@ -1848,12 +1885,12 @@ function spaceActors(){
  for(let i=0;i<near.length;i++){
    const m=near[i]
    for(let j=0;j<i;j++)yieldSpace(m,near[j],m.r+near[j].r+5,true)
-   for(const f of party)yieldSpace(m,f,contactGap(m,f),true)
+   for(const f of party)yieldSpace(m,f,contactGap(m,f)+3,true)
    yieldSpace(m,P,contactGap(m,P))
  }
  for(let i=0;i<party.length;i++){
    const f=party[i]
-   for(let j=0;j<i;j++)yieldSpace(f,party[j],contactGap(f,party[j]),true)
+   for(let j=0;j<i;j++)yieldSpace(f,party[j],contactGap(f,party[j])+5,true)
    for(const v of villagers)yieldSpace(f,v,f.r+18)
    for(const a of [ELDER,TOTEM,SSNPC])yieldSpace(f,a,f.r+a.r+9)
    for(const a of entrances)yieldSpace(f,a,36)
@@ -1933,7 +1970,30 @@ function setOrder(next,target=null){
    f.nextRoute=0;f.stalled=0
  }
 }
+const quick=$('quick')
+function closeQuick(){
+ if(quick.hidden)return
+ quick.hidden=true;quick.replaceChildren()
+ $('partyBtn').setAttribute('aria-expanded','false')
+}
+$('partyBtn').onclick=()=>{
+ if(!quick.hidden)return closeQuick()
+ if(S!=='play')return
+ endPicking()
+ quick.innerHTML=Object.entries(commands).map(([key,[name,hint]])=>
+   `<button data-order="${key}" title="${hint}">${name}</button>`).join('')+
+   `<button id="roster">Warband · ${fols.length} &nbsp; ›</button>`
+ quick.hidden=false
+ $('partyBtn').setAttribute('aria-expanded','true')
+ updateGroveHud()
+ $('roster').onclick=orderMenu
+ for(const b of quick.querySelectorAll('[data-order]'))b.onclick=()=>issueOrder(b.dataset.order)
+}
+document.addEventListener('pointerdown',e=>{
+ if(!quick.hidden&&!quick.contains(e.target)&&e.target!==$('partyBtn'))closeQuick()
+},true)
 function orderMenu(){
+ closeQuick()
  if(S!=='play'||!fols.length)return
  act={};joy=null;S='menu';endPicking()
  const active=fols.filter(f=>!f.down&&f.mode==='follow')
@@ -1954,21 +2014,25 @@ function orderMenu(){
  const resume=()=>{hide();S='play';hudT=0}
  $('partyBack').onclick=resume
  for(const button of ov.querySelectorAll('[data-order]'))button.onclick=()=>{
-   const k=button.dataset.order
-   resume()
-   if(k==='attack'){
-     const m=P.tgt?.m
-     if(!m||!hostile(m)||dist(P,m)>320){
-       P.tgt=null;pickEnemy=true;targetPrompt=toast('Tap a foe to attack together. Tap ground to cancel.');return
-     }
-     setOrder('attack',m)
-   }else{
-     if(k!=='follow')P.tgt=null
-     setOrder(k)
-   }
+   resume();issueOrder(button.dataset.order)
  }
 }
-$('partyBtn').onclick=orderMenu
+function issueOrder(k){
+ closeQuick()
+ if(S!=='play'||!fols.some(f=>!f.down&&f.mode==='follow'))return
+ if(k==='attack'){
+   const m=P.tgt?.m
+   if(!m||!hostile(m)||dist(P,m)>320){
+     P.tgt=null;pickEnemy=true;hudT=0
+     targetPrompt=toast('Tap a foe to attack together. Tap ground to cancel.')
+     return
+   }
+   setOrder(k,m)
+ }else{
+   if(k!=='follow')P.tgt=null
+   setOrder(k)
+ }
+}
 function roleOf(f){
  return ({wolf:'Flanker',alpha:'Flanker',outcast:'Scout',spider:'Binder',queen:'Binder',
     orc:'Breaker',warboss:'Breaker',lizard:'Sentinel',ssarak:'Sentinel',goblin:'Guard'})[f.k]||'Defender'
@@ -2002,12 +2066,13 @@ function companionTarget(f,anchor,guard){
 // Reserve nearby approach points. The slot moves only when the quarry moves.
 function attackSlot(f,e){
  const r=roleOf(f),range=contactGap(f,e)+(r==='Binder'?57:3)
- if(f.flank&&dist(f.flank,e)<=range+10&&dist(f.flank,e)>=range-8)return f.flank
+ if(f.flank&&dist(f.flank,e)<=range+8&&dist(f.flank,e)>=range-8&&
+    dist(f.flank,P)>f.r+pr()+5&&clearStrike(f.flank,e))return f.flank
  const offset=r==='Flanker'?(f.uid%2?1:-1)*1.35:0
  const base=Math.atan2(P.y-e.y,P.x-e.x)+offset
  for(const delta of [0,.95,-.95,1.9,-1.9,Math.PI]){
    const x=e.x+range*Math.cos(base+delta),y=e.y+range*Math.sin(base+delta)
-   if(blocked(x,y,f.r)||foundations.has(tid(x>>5,y>>5))||Math.hypot(x-P.x,y-P.y)<f.r+pr()+5)continue
+   if(blocked(x,y,f.r)||!clearStrike({x,y},e)||foundations.has(tid(x>>5,y>>5))||Math.hypot(x-P.x,y-P.y)<f.r+pr()+5)continue
    if(fols.some(g=>g!==f&&g.foe===e&&g.flank&&Math.hypot(g.flank.x-x,g.flank.y-y)<28))continue
    return f.flank={x,y}
  }
@@ -2029,9 +2094,10 @@ function companionStep(f,goal,dt,stop){
  // Stagger route searches. A straight line usually needs no search at all.
  if(!f.nextRoute||now>=f.nextRoute){
    f.nextRoute=now+.48+(f.uid%5)*.035
-   f.route=d<480&&!segmentClear(f,goal)?findPath(f.x,f.y,goal.x,goal.y):null
+   f.route=!segmentClear(f,goal)?findPath(f.x,f.y,goal.x,goal.y,false,false,true):null
  }
- while(f.route?.length&&dist(f,f.route[0])<4)f.route.shift()
+ while(f.route?.length&&dist(f,f.route[0])<2)f.route.shift()
+ if(f.route?.length>1&&segmentClear(f,f.route[1]))f.route.shift()
  const p=f.route?.[0]||goal,len=dist(f,p)||1
  const pace=roleOf(f)==='Scout'||roleOf(f)==='Flanker'?184:roleOf(f)==='Breaker'?142:158
  const step=Math.min(len,Math.max(pace,MOB[f.k].spd*1.15)*(d>175?1.6:1)*dt)
@@ -2148,7 +2214,7 @@ function doAttack(gather=true){
 }
 function strikePlayer({a,gather}){
  const r=meleeReach();let any=false
- for(const m of mobs){if(!hostile(m))continue;const d=dist(m,P);if(d>r+m.r)continue;if(Math.abs(angDiff(Math.atan2(m.y-P.y,m.x-P.x),a))<1||d<pr()+m.r){hit(m,atkOf(),{melee:true,kb:bareHanded()?18:150,x:P.x,y:P.y});any=true}}
+ for(const m of mobs){if(!hostile(m))continue;const d=dist(m,P);if(d>r+m.r||!clearStrike(P,m))continue;if(Math.abs(angDiff(Math.atan2(m.y-P.y,m.x-P.x),a))<1||d<pr()+m.r){hit(m,atkOf(),{melee:true,kb:bareHanded()?18:150,x:P.x,y:P.y});any=true}}
  slash(a,r,2,any?'#ffdf80':'#f4ffd6')
  if(any){cue('hit');shake=Math.max(shake,.065)}
  else cue('slash')
@@ -2375,7 +2441,7 @@ function heroDown(m){G.flags.hero=1;if(raid){mobs.forEach(o=>{if(o.raid&&!o.dead
  talk([['Hero Aldric','A goblin… who builds, and names, and protects his own. Maybe the kingdom was wrong about you.'],['Hero Aldric','*He drops his sword and limps back down the east road.*']])}
 
 /* ================= DIALOGUE / UI ================= */
-function talk(lines,after){dlgQ=lines.slice();dlgAfter=after||null;S='talk';act={};joy=null;showLine()}
+function talk(lines,after){closeQuick();dlgQ=lines.slice();dlgAfter=after||null;S='talk';act={};joy=null;showLine()}
 function showLine(){const[w,t]=dlgQ.shift();const b=$('dwho');b.textContent=w==='me'?G.name:w;b.className=w==='Whisper'?'w':'';$('dtext').textContent=t.replace(/\{name\}/g,G.name).replace(/\{v\}/g,G.vname||'the village');$('dlg').hidden=false}
 // The pad and canvas use pointer events. Mobile browsers can send a
 // subsequent click to a newly revealed dialogue or menu under the finger.
@@ -2388,7 +2454,7 @@ document.addEventListener('click',e=>{
 },true)
 $('dlg').addEventListener('click',()=>{if(S==='talk')advance()})
 function advance(){if(dlgQ.length)showLine();else{$('dlg').hidden=true;S='play';const a=dlgAfter;dlgAfter=null;if(a)a()}}
-function show(html){ov.innerHTML=html;ov.hidden=false;const f=ov.querySelector('input,button');if(f&&!(f.tagName==='INPUT'&&matchMedia('(pointer:coarse)').matches))f.focus({preventScroll:true})}
+function show(html){closeQuick();ov.innerHTML=html;ov.hidden=false;const f=ov.querySelector('input,button');if(f&&!(f.tagName==='INPUT'&&matchMedia('(pointer:coarse)').matches))f.focus({preventScroll:true})}
 function hide(){ov.classList.remove('start');ov.hidden=true;ov.innerHTML='';last=performance.now()}
 function openName(title,sub,def,cb,noCancel){const prev=S;S='menu';
  show(`<div class="panel"><h2>${esc(title)}</h2><p class="sub">${esc(sub)}</p><form id="nf"><input class="field" id="nmi" maxlength="14" value="${esc(def)}" aria-label="Name" autocomplete="off"><div class="row"><button class="big" type="submit">Give the name</button>${noCancel?'':'<button class="big alt" type="button" id="nc">Not now</button>'}</div></form></div>`);
@@ -2400,7 +2466,8 @@ function openName(title,sub,def,cb,noCancel){const prev=S;S='menu';
 const QUESTS=[
  {t:'A new life',d:()=>'Find your way out of the cave.',tg:()=>tp(LOC.mouth),chk:()=>dist(P,tp(LOC.mouth))<110,xp:0,
   done:()=>talk([['me','Light! Fresh air… and is that smoke, to the east?'],['Whisper','Recommendation: seek others of your kind.']])},
- {t:'Others like you',d:()=>'Follow the trail east to camp. Talk to Elder Gobb.',tg:()=>rank()>0?ELDER:P.y<=grove.y+80?localPoint(156,105):localPoint(390,355),chk:()=>false,xp:30},
+ {t:'Others like you',d:()=>'Follow the trail east to camp. Talk to Elder Gobb.',tg:()=>rank()>0?ELDER:P.y<=grove.y+80?localPoint(156,105):localPoint(390,355),chk:()=>false,xp:30,
+  done:()=>{G.res.meat+=2;toast('Gobb gave you 2 meat.')}},
  {t:'Wolf trouble',d:()=>G.qc<5&&!loyal('alpha')?`Hunt northern wolves (${G.qc}/5) or trade at their banner.`:'Return to Elder Gobb.',tg:()=>G.qc<5&&!loyal('alpha')?tp(LOC.north):ELDER,chk:()=>false,xp:120},
  {t:'Chief of nothing',d:()=>`${G.res.wood<8?'Stand beside a tree and hold attack. Wood '+G.res.wood+'/8.':'Build a hut at the horned totem.'}`,tg:()=>TOTEM,chk:()=>G.bld.hut>=1||G.flags.ranger,xp:80,
   done:()=>G.flags.ranger?talk([['Elder Gobb','We can follow your trail to shelter. Your voice carries the gift of names, even if you travel alone.']]):talk([['Elder Gobb','A real roof! The young ones are fighting over it.'],
@@ -3005,6 +3072,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&!(e.target.type===
  keys[k]=true;
  if(S==='talk'&&(k==='e'||k===' '||k==='enter'||k==='j')){advance();return}
  if(S!=='play'){if(k==='escape'&&(S==='menu'||S==='pause')&&!ov.querySelector('#nf')&&!ov.querySelector('[data-f]')){hide();S='play';bigmap=false}else if(k==='m'&&bigmap){toggleMap()}return}
+ if(k==='escape'&&!quick.hidden){closeQuick();return}
  if(k==='r'&&!e.repeat){orderMenu();return}
  if(k==='escape'&&pickEnemy){endPicking();return}
  if(k==='j'||k===' '){pressAttack()}if(k==='k'){act.skill=1;doSkill()}if(k==='e')doUse();if(k==='q')doEat();if(k==='m')toggleMap();if(k==='escape'||k==='p')openPause()});
@@ -3032,9 +3100,9 @@ function markBuildings(){
   }
   for(const n of [ELDER,SSNPC,scout])foundations.add(tid(Math.floor(n.x/T),Math.floor(n.y/T)))
 }
-function findPath(ax,ay,bx,by,player=false,explored=false){
+function findPath(ax,ay,bx,by,player=false,explored=false,follower=false){
  const sx=Math.floor(ax/T),sy=Math.floor(ay/T),tx=Math.floor(bx/T),ty=Math.floor(by/T)
- const solid=(x,y)=>BLOCK[get(x,y)] || (explored&&!seen[tid(x,y)]) || (player && (foundations.has(tid(x,y))||playerBlocked(x*T+16,y*T+16,pr())))
+ const solid=(x,y)=>BLOCK[get(x,y)] || (follower&&foundations.has(tid(x,y))) || (explored&&!seen[tid(x,y)]) || (player && (foundations.has(tid(x,y))||playerBlocked(x*T+16,y*T+16,pr())))
  let closest=Infinity,stopRadius=0
  // A blocked goal can be approached from any reachable side.
  if(solid(tx,ty)){
@@ -3045,7 +3113,7 @@ function findPath(ax,ay,bx,by,player=false,explored=false){
  const push=(i,f)=>{open.push([f,i]);let k=open.length-1;while(k>0){const q=(k-1)>>1;if(open[q][0]<=open[k][0])break;[open[q],open[k]]=[open[k],open[q]];k=q}};
  const pop=()=>{const top=open[0],l=open.pop();if(open.length){open[0]=l;let k=0;for(;;){const a=2*k+1,b=a+1;let m=k;if(a<open.length&&open[a][0]<open[m][0])m=a;if(b<open.length&&open[b][0]<open[m][0])m=b;if(m===k)break;[open[m],open[k]]=[open[k],open[m]];k=m}}return top};
  const st=tid(sx,sy),goal=tid(tx,ty);let best=st;gS[st]=0;stamp[st]=stampN;came[st]=-1;push(st,0);let n=0;
- while(open.length&&n++<8000){const i=pop()[1];const x=i%MW,y=(i/MW)|0;
+ while(open.length&&n++<(player?MW*MH*2:8000)){const i=pop()[1];const x=i%MW,y=(i/MW)|0;
   const d=(tx-x)**2+(ty-y)**2
   if(d<closest){best=i;closest=d}
   if(d<=stopRadius)break
@@ -3084,6 +3152,9 @@ function segmentClear(m,p,player=false,explored=false){
     }else if(blocked(x,y,m.r))return false
   }
   return true
+}
+function clearStrike(a,b){
+ return segmentClear({x:a.x,y:a.y,r:2},b)
 }
 function wolfWaypoint(m,goal){
   if(dist(m,goal)<640 && segmentClear(m,goal)){
@@ -3164,9 +3235,9 @@ function tapAt(wx,wy){
  if(!npc)npc=captives.find(o=>available(o)&&Math.hypot(o.x-wx,o.y-wy-12)<24)
  if(npc){approach(npc);return}
  // Only a direct hit on a foe selects combat. Ground near a foe is still ground.
- const m=resource?null:tappedEnemy(wx,wy)
+ const m=tappedEnemy(wx,wy)
  const goal=resource||{x:wx,y:wy}
- P.tgt={x:goal.x,y:goal.y,m,resource,t:0}
+ P.tgt={x:goal.x,y:goal.y,m,resource:m?null:resource,t:0}
  if(!m)P.tgt.path=findPath(P.x,P.y,goal.x,goal.y,true)
  fx.push({k:'ring',x:wx,y:wy,r0:4,r1:18,life:.35,max:.35,col:m?'#ff6b5b':'#f6e7c8'})
 }
@@ -3215,7 +3286,7 @@ const controlsHint=keyboard=>matchMedia('(pointer:coarse)').matches?touchGuide:k
 function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${standingLine()}<br>${nextStanding()}</p><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview==='field'?'Field test · ':G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()}<br>Wood ${G.res.wood} · Stone ${G.res.stone} · Iron ${G.res.iron} · Meat ${G.res.meat}</p>
  ${soundOptions()}${$('tqb').hidden?'':'<p class="sub">'+esc($('tqt').textContent)+' · '+esc($('tqd').textContent)+'</p>'}<div class="row"><button class="big" id="res">Resume</button><button class="big alt" id="evb">Evolution</button><button class="big alt" id="sv">Save</button><button class="big alt" id="tt">Title screen</button></div><p class="keys">${controlsHint('Move WASD/arrows · Attack J or Space · Skill K · Use E · Eat Q · Map M')}</p></div>`);
  bindSound()
- $('res').onclick=()=>{hide();S='play'};$('evb').onclick=()=>evolveMenu();$('sv').onclick=()=>{if(save())toast('Game saved');hide();S='play'};$('tt').onclick=()=>{save();titleScreen()}}
+ $('res').onclick=()=>{hide();S='play'};$('evb').onclick=()=>evolveMenu();$('sv').onclick=()=>{if(save())toast('Game saved');hide();S='play'};$('tt').onclick=()=>{if(save())titleScreen();else $('tt').textContent='Save failed · Retry'}}
 
 /* ================= UPDATE ================= */
 // Wind-ups commit to a direction. Stepping out of the arc avoids the hit.
@@ -3238,7 +3309,7 @@ function releaseAttack(m,b,dt){
    const magic=m.k==='mage',speed=magic?200:340
    eproj.push({k:magic?'fireball':'arrow',x:m.x,y:m.y,vx:Math.cos(w.a)*speed,vy:Math.sin(w.a)*speed,
      dmg:m.atk,r:magic?9:4,life:magic?2.4:1.3,a:w.a})
- }else if(dist(m,w.tg)<enemyReach(m,w.tg)+5 &&
+ }else if(dist(m,w.tg)<enemyReach(m,w.tg)+5 && clearStrike(m,w.tg) &&
     Math.abs(angDiff(Math.atan2(w.tg.y-m.y,w.tg.x-m.x),w.a))<1.15)hurtT(w.tg,m.atk)
 }
 function warning(m){
@@ -3285,13 +3356,17 @@ function update(dt){
   else if(m){
     t.rp=(t.rp||0)-dt
     const d=dist(P,m)
-    if(d>m.r+Math.min(pr()+21,meleeReach()-3)){
-      if(t.rp<=0){t.rp=.5;t.mp=findPath(P.x,P.y,m.x,m.y,true)}
+    const clear=d<=m.r+meleeReach()&&clearStrike(P,m)
+    if(!clear||d>m.r+Math.min(pr()+21,meleeReach()-3)){
+      if(t.rp<=0){
+        t.rp=.32
+        t.mp=segmentClear(P,m,true)?null:findPath(P.x,P.y,m.x,m.y,true)
+      }
       while(t.mp?.length && dist(P,t.mp[0])<3)t.mp.shift()
       const wp=t.mp?.[0]||m,len=dist(P,wp)||1
       mxv=(wp.x-P.x)/len;myv=(wp.y-P.y)/len;ml=1
     }
-    if(d<=m.r+meleeReach()){
+    if(clear){
       if(dazed(m)&&G.q>=3){P.tgt=null;hudT=0}else doAttack(false)
     }
   }
@@ -3328,9 +3403,10 @@ function update(dt){
  if(P.tgt&&ml>.05){
    t.t=moved<.01?t.t+dt:0
    if(t.t>.25){
-     if(t.path && !t.retried){
+     if(t.m&&!t.retried){t.rp=0;t.t=0;t.retried=true}
+     else if(t.path && !t.retried){
        t.retried=true;t.t=0;t.path=findPath(P.x,P.y,t.x,t.y,true,t.mapTrip)
-     }else{if(t.npc||t.mapTrip)toast('The route is blocked.');P.tgt=null}
+     }else{if(t.npc||t.mapTrip||t.m)toast('The route is blocked.');P.tgt=null}
    }
  }
  P.acd-=dt;P.scd-=dt;P.inv-=dt;P.buff-=dt;P.mp=Math.min(P.maxMp,P.mp+P.mpr*dt);P.hp=Math.min(P.maxHp,P.hp+(.6+P.lv*.05)*dt);
@@ -3366,7 +3442,7 @@ function update(dt){
   if(!e&&f.flash<=0)f.hp=Math.min(f.max,f.hp+f.max*(f.flee?.021:.009)*dt)
   const role=roleOf(f),reach=e&&contactGap(f,e)+(role==='Binder'?78:10)
   // A short ray on attack checks prevents hits through trunks and walls.
-  const inReach=e&&dist(f,e)<=reach&&segmentClear({x:f.x,y:f.y,r:2},e)
+  const inReach=e&&dist(f,e)<=reach&&clearStrike(f,e)
   if(!inReach){
     if(!e&&(!f.slot||now>=f.nextSlot||dist(f.slot,anc)>110)){
       const fallingBack=!guard&&(f.flee||order==='retreat')
@@ -3428,6 +3504,7 @@ function update(dt){
   const alpha=m.k==='alpha'
   if(!m.ally){const agg=alpha&&m.hunting?600:m.angry?Math.max(420,m.watch||0):(m.watch||b.agg);if(agg){let bd=agg*(!m.angry&&!m.boss&&!m.raid?(hasGift('veil')?.65:heritage('sneak')?.8:1):1);const cands=[P,...fols.filter(f=>!f.down)];for(const c of cands){const d=dist(c,m);if(d<bd){bd=d;tg=c}}}
    if(m.raid&&(!tg||dist(tg,m)>260))tg=TOTEM}
+  m.pursuing=!!tg
   if(alpha){
     if(tg){
       if(!m.hunting)m.route=null
@@ -3446,7 +3523,8 @@ function update(dt){
   }else if(m.boss&&!m.raid&&dist(m,m.home)>520){tg=null;m.angry=0;m.hp=Math.min(m.max,m.hp+m.max*.2*dt)}
   let ux=0,uy=0,spd=m.spd*(m.slow>0?.5:1)*(dazed(m)?.45:1);
   if(tg){
-   const wp=alpha?wolfWaypoint(m,tg):tg
+   const chase=!b.range&&!tg.totem&&!m.dash&&m.k!=='slime'&&m.k!=='boar'&&dist(m,tg)<300
+   const wp=alpha||chase?wolfWaypoint(m,tg):tg
    const dx=wp.x-m.x,dy=wp.y-m.y,step=Math.hypot(dx,dy)||1,d=dist(m,tg)
    ux=dx/step;uy=dy/step
    if(wp!==tg){
@@ -3475,7 +3553,7 @@ function update(dt){
    if(b.range&&m.cd<=0&&d<b.range+60&&!b.heal&&!tg.totem)windup(m,tg,b)
    if(b.heal&&m.cd<=0){m.cd=b.cd;let any=0;for(const o of mobs)if(!o.dead&&MOB[o.k].human&&o.hp<o.max&&dist(o,m)<170){o.hp=Math.min(o.max,o.hp+o.max*.2);any=1}if(any)m.strike=now+.3;if(any)fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:170,life:.5,max:.5,col:'#fff2a8'})}
    if(b.web&&m.cd<=0&&d<260&&d>60){m.cd=3;eproj.push({k:'web',x:m.x,y:m.y,vx:ux*240,vy:uy*240,dmg:m.atk*.5,r:7,life:1.4})}
-   if(d<enemyReach(m,tg)&&m.cd<=0&&!b.range && !m.dash && !m.tele && !dazed(m) && m.k!=='slime')windup(m,tg,b)
+   if(d<enemyReach(m,tg)&&m.cd<=0&&!b.range&&clearStrike(m,tg) && !m.dash && !m.tele && !dazed(m) && m.k!=='slime')windup(m,tg,b)
    if(b.range&&tg.totem&&d<tg.r+m.r+6&&m.cd<=0){m.cd=1.2;m.strike=now+.22;hurtT(tg,m.atk)}
   }else if(alpha&&m.returning){
     if(dist(m,m.home)>=12){
@@ -3561,7 +3639,7 @@ function update(dt){
  saveT+=dt;if(saveT>25&&!raid){saveT=0;save()}
  if(P.hp<=0){swing=null;S='falling';collapseTime=0;act={};joy=null}}
 let collapseTime=0
-function die(){setOrder('follow');S='dead';joy=null;act={};const lost={wood:Math.floor(G.res.wood/4),stone:Math.floor(G.res.stone/4)};G.res.wood-=lost.wood;G.res.stone-=lost.stone;
+function die(){closeQuick();setOrder('follow');S='dead';joy=null;act={};const lost={wood:Math.floor(G.res.wood/4),stone:Math.floor(G.res.stone/4)};G.res.wood-=lost.wood;G.res.stone-=lost.stone;
  show(`<div class="panel"><h2 class="red">You collapse…</h2><p class="sub">You dropped ${lost.wood} wood and ${lost.stone} stone. You wake up ${G.q>=2?'in '+esc(G.vname||'the goblin camp'):'back in the cave'}.</p><div class="row"><button class="big" id="wake">Wake up</button></div></div>`);
  $('wake').onclick=()=>{const sp=G.q>=2?{x:VC.x+30,y:VC.y+40}:tp(LOC.start);P.x=sp.x;P.y=sp.y;P.hp=P.maxHp;P.mp=P.maxMp;P.inv=2;
   if(raid&&raid.kind!=='ambient'){mobs.forEach(m=>{if(m.raid)m.dead=1});raid=null;raidTimer=20}
@@ -3604,6 +3682,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  const x0=Math.max(0,Math.floor(camX/T)-1),y0=Math.max(0,Math.floor(camY/T)-1),x1=Math.min(MW-1,Math.ceil((camX+vw)/T)),y1=Math.min(MH-1,Math.ceil((camY+vh)/T));
  for(const [key,time] of cover)if(now-time>=.25)cover.delete(key)
  const ents=[]
+ visibleThreats=mobs.filter(m=>Math.abs(P.x-m.x)<vw&&Math.abs(P.y-m.y)<vh&&engaged(m))
  if(woodland){
    paintGrove()
    groveObjects(ents)
@@ -3615,18 +3694,15 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  for(const m of mobs)if(Math.abs(m.x-P.x)<vw&&Math.abs(m.y-P.y)<vh)ents.push({y:m.y,m});for(const f of fols)if(!f.down)ents.push({y:f.y,f});for(const v of villagers)ents.push({y:v.y,v});for(const st of STRAYS){if(G.rescued.includes(st.id))continue;const p=tp(st.t);if(Math.abs(p.x-P.x)<vw&&Math.abs(p.y-P.y)<vh)ents.push({y:p.y,st})}
  if(G.q>=1||dist(P,ELDER)<900)ents.push({y:ELDER.y,el:1});if(!mobs.some(m=>m.k==='ssarak')&&(!loyal('ssarak')||G.boss.ssarak!=='recruited'))ents.push({y:SSNPC.y,ss:1});ents.push({y:P.y,pl:1});ents.sort((a,b)=>a.y-b.y);
 
+ const markers=[]
+ fieldLabels=[]
  for(const o of ents){
   if(o.site){paintSite(o.site);continue}
   if(o.item){groveItem(o);continue}
   if(o.cache){treasure(o.cache);continue}
   if(o.building!==undefined || o.detail!==undefined || o.props!==undefined){drawScenery(o);continue}
   if(o.m){const m=o.m;cx.globalAlpha=m.submit?.85:1;const bar=monster(m)-9;cx.globalAlpha=1;
-   if(focus===m||P.tgt?.m===m||pickEnemy&&hostile(m)){
-     cx.save()
-     cx.strokeStyle='#ff745b';cx.lineWidth=2
-     cx.beginPath();cx.ellipse(m.x,m.y+7,m.r+5,6,0,0,TAU);cx.stroke()
-     cx.restore()
-   }
+   markers.push({m,bar})
    if(m.tele>0&&m.boss!=='slam'){
      cx.save();cx.translate(m.x,m.y);cx.rotate(Math.atan2(m.lockY,m.lockX))
      cx.fillStyle='#dd502b55';cx.fillRect(0,-m.r,m.spd*1.34,2*m.r)
@@ -3640,13 +3716,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
    if(m.ally&&dist(m,P)<120)label(MOB[m.k].human&&!peace()?'traveller':'ally',m.x,bar,'#b6f36a')}
   else if(o.f){
     const f=o.f
-    const y=monster(f)-(f.hp<f.max?9:3)
-    cx.fillStyle='#a4df8e';cx.fillRect(Math.round(f.x)-3,Math.round(f.y)+10,7,2)
-    if(fols.length<4||!f.foe||f.flee)label(f.name,f.x,y,f.flee?'#ffb580':'#c8f5a0')
-    if(f.hp<f.max){
-      cx.fillStyle='#000a';cx.fillRect(f.x-14,y+3,28,3)
-      cx.fillStyle=f.flee?'#ff9868':'#7dd65a';cx.fillRect(f.x-14,y+3,28*f.hp/f.max,3)
-    }
+    markers.push({f,bar:monster(f)-5})
   }else if(o.v){
     const v=o.v
     const row={idle:v.look,stone:2,wood:2,guard:3}[v.v.job]
@@ -3677,6 +3747,19 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
   if(P.webT>0){cx.strokeStyle='rgba(240,240,240,.6)';cx.lineWidth=1;cx.beginPath();cx.arc(P.x,P.y,pr()+4,0,TAU);cx.stroke()}}}
  for(const m of mobs)if(m.wind&&!m.dead)warning(m)
  if(woodland)groveLight();else if(!chamberView)atmosphere(camX,camY,vw,vh);
+ for(const {m,f,bar} of markers)fieldMark(f||m,bar,!!f)
+ const captions=fieldLabels
+ fieldLabels=null
+ // The foreground, including a fading canopy, must never paint over a name.
+ const placed=texts.filter(t=>t.life>.2).map(t=>({x:t.x,y:t.y,w:10}))
+ for(let [s,x,y,c] of captions){
+   if(x<camX-16||x>camX+vw+16||y<camY-16||y>camY+vh+16)continue
+   const size=clamp(15/Z,8,13),w=Math.min(90,size*s.length*.34+4)
+   x=clamp(x,camX+w,camX+vw-w)
+   for(let i=0;i<6&&placed.some(t=>Math.abs(x-t.x)<w+t.w&&Math.abs(y-t.y)<size+2);i++)y-=size+3
+   placed.push({x,y,w})
+   label(s,x,y,c)
+ }
  // Draw small foot brackets above foliage so they stay visible through dense pines.
  if(S==='play' && !chamberView&&!ceremony){
    cx.save()
@@ -3735,8 +3818,40 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
   }
  }
  if(joy&&S==='play'){cx.strokeStyle='rgba(255,255,255,.35)';cx.lineWidth=3;cx.beginPath();cx.arc(joy.ox,joy.oy,50,0,TAU);cx.stroke();const dx=joy.x-joy.ox,dy=joy.y-joy.oy,d=Math.hypot(dx,dy),m=Math.min(d,50)/(d||1);circ(joy.ox+dx*m,joy.oy+dy*m,20,'rgba(255,255,255,.3)')}}
-function label(s,x,y,c){cx.save()
- cx.font='700 '+clamp(16/Z,9,13)+'px system-ui,sans-serif'
+let fieldLabels=null
+function fieldMark(m,bar,friendly){
+ const x=Math.round(m.x),y=Math.round(m.y+8),r=Math.round(m.r+5)
+ const locked=m===focus||m===P.tgt?.m
+ const danger=!friendly&&engaged(m)
+ cx.save()
+ cx.beginPath()
+ if(friendly||locked){
+   cx.ellipse(x,y,r,5,0,0,TAU)
+ }else if(danger){
+   cx.moveTo(x-7,y);cx.lineTo(x,y+5);cx.lineTo(x+7,y)
+ }else if(dist(P,m)<150&&!m.submit){
+   cx.moveTo(x-4,y+2);cx.lineTo(x,y-1);cx.lineTo(x+4,y+2);cx.lineTo(x,y+5);cx.closePath()
+ }
+ if(locked){
+   for(const sign of [-1,1]){
+     cx.moveTo(x+sign*(r+7),y-13);cx.lineTo(x+sign*(r+2),y-9);cx.lineTo(x+sign*(r+7),y-5)
+   }
+ }
+ cx.strokeStyle='#0b171bd9';cx.lineWidth=3;cx.stroke()
+ cx.strokeStyle=friendly?'#79fa95':danger?'#ff624e':'#ffe1a3';cx.lineWidth=locked||danger?2:1.5;cx.stroke()
+ if(friendly){
+   label(m.name,x,bar-(m.hp<m.max?5:0),'#afffa8')
+   if(m.hp<m.max){
+     cx.fillStyle='#0c181a';cx.fillRect(x-14,bar-2,28,4)
+     cx.fillStyle=m.flee?'#ff9868':'#7dd65a';cx.fillRect(x-13,bar-1,26*m.hp/m.max,2)
+   }
+ }else if(locked&&!m.boss&&!dazed(m)&&!m.chief)label(MOB[m.k].n,x,bar-5,'#ff9b85')
+ cx.restore()
+}
+function label(s,x,y,c){
+ if(fieldLabels){fieldLabels.push([s,x,y,c]);return}
+ cx.save()
+ cx.font='700 '+clamp(15/Z,8,13)+'px system-ui,sans-serif'
  cx.textAlign='center';cx.lineWidth=2;cx.lineJoin='round';cx.strokeStyle='#0c141b'
  cx.strokeText(s,x,y);cx.fillStyle=c;cx.fillText(s,x,y);cx.restore()}
 function drawMap(g,w,h,big){g.imageSmoothingEnabled=false;g.fillStyle='#000';g.fillRect(0,0,w,h);g.drawImage(mm,0,0,w,h);g.drawImage(fog,0,0,w,h);const sx=w/WW,sy=h/WH;
@@ -3800,7 +3915,7 @@ function updHud(){$('hname').textContent=G.name;$('hform').textContent=(speciali
  updateGroveHud();if(mini.offsetWidth)drawMap(mx,150,120)}
 
 /* ================= SCREENS / LOOP ================= */
-function titleScreen(){S='title';ov.classList.add('start');stage.classList.remove('grove','birth');woodland=chamberView=false;hud.hidden=true;$('pads').hidden=true;$('lpads').hidden=true;$('dlg').hidden=true;
+function titleScreen(){S='title';if(updateReady)queueMicrotask(applyUpdate);ov.classList.add('start');stage.classList.remove('grove','birth');woodland=chamberView=false;hud.hidden=true;$('pads').hidden=true;$('lpads').hidden=true;$('dlg').hidden=true;
  const hs=hasSave()
  const dev=new URLSearchParams(location.search).get('dev')==='1'
  let hasPreview=false,hasField=false
@@ -3816,7 +3931,7 @@ function titleScreen(){S='title';ov.classList.add('start');stage.classList.remov
  <p class="keys">Level 8 at camp · separate field test save</p>
  <div class="row">${hasField?'<button class="big alt" id="fieldResume">Resume field test</button>':''}
  <button class="big alt" id="fieldStart">${hasField?'Reset field test':'Start field test'}</button></div>`: ''}
- <p class="keys">${controlsHint('WASD or arrows to move · J to attack · K to use skill<br>E to interact · Q to eat · M for map · Esc for menu')}</p></div>`)
+ <p class="keys">${controlsHint('WASD or arrows to move · J to attack · K to use skill<br>E to interact · Q to eat · M for map · Esc for menu')}<br><small id=build>Build ${build}</small></p></div>`)
  if(dev){
  $('fieldStart').onclick=fieldTest
  if(hasField)$('fieldResume').onclick=()=>{
@@ -3857,41 +3972,82 @@ function start(d){if(d&&d.save){try{load(d.save);begin();requestAnimationFrame(f
 Promise.all(artReady).then(()=>{
  if(hot?.ready)hot.ready(start);else start(hot?.data??{})
 }).catch(()=>show('<p>Could not load woodland art. Open the game with its art folder alongside it.</p>'))
+
+// Register inside the game closure so activation shares the normal save path.
+const build=document.querySelector('[name=monsterborn-build]').content
+const updateButton=$('updateGame'),workers=navigator.serviceWorker
+let updateReady=null,applying=false,reloading=false
+function applyUpdate(){
+ if(!updateReady||applying)return
+ if(!['title','play','pause'].includes(S)||ceremony){
+   updateButton.textContent='Finish this action, then tap to update'
+   return
+ }
+ if(S!=='title'&&!save()){
+   updateButton.textContent='Save failed · Check storage and tap to retry'
+   return
+ }
+ applying=true
+ document.body.inert=true
+ if(S==='play')openPause()
+ updateButton.textContent='Updating…'
+ if(workers.controller===updateReady)reloadBuild()
+ else updateReady.postMessage({type:'SKIP_WAITING'})
 }
-</script>
-<div id="offlineState" role="status">Saving for offline play…</div>
-<script>
-;(async () => {
-  const badge = document.getElementById('offlineState')
-  const timeout = setTimeout(() => { badge.textContent = 'Still saving for offline play…' }, 12000)
-  try {
-    const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
-    const ready = navigator.serviceWorker.ready.then(async () => {
-      const old = await caches.match(registration.scope, {cacheName: 'offline-games-monsterborn-phase11-03'})
-      if (old) return true
-      const worker = registration.installing || registration.waiting
-      if (worker) await new Promise((resolve, reject) => {
-        const check = () => {
-          if (worker.state === 'activated') resolve()
-          if (worker.state === 'redundant') reject()
-        }
-        worker.addEventListener('statechange',check)
-        check()
-      })
-      return !!(await caches.match(registration.scope, {cacheName:'offline-games-monsterborn-phase11-03'}))
-    })
-    let timer
-    const expired = new Promise(resolve => { timer=setTimeout(()=>resolve(false),60000) })
-    const saved = await Promise.race([ready,expired])
-    clearTimeout(timer)
-    if (!saved) throw Error()
-    badge.textContent='✓ Saved!'
-  } catch {
-    badge.textContent='Offline copy unavailable. Reload online to retry.'
-  }
-  clearTimeout(timeout)
-  setTimeout(()=>badge.hidden=true,4800)
-})()
+function reloadBuild(){
+ if(!applying||reloading)return
+ reloading=true
+ location.reload()
+}
+async function offlineCopy(){
+ const badge=$('offlineState')
+ const timeout=setTimeout(()=>badge.textContent='Still saving for offline play…',12000)
+ try{
+   const prior=workers.controller
+   workers.addEventListener('controllerchange',()=>{
+     if(applying)return reloadBuild()
+     // A different tab may have accepted. Never discard this tab's progress.
+     if(prior&&prior!==workers.controller)offer(workers.controller)
+   })
+   function offer(worker){
+     if(!worker||applying)return
+     updateReady=worker
+     if(S==='title')applyUpdate()
+     else updateButton.hidden=false
+   }
+   updateButton.onclick=applyUpdate
+   const reg=await workers.register('./sw.js',{scope:'./',updateViaCache:'none'})
+   function check(){
+     if(reg.waiting&&workers.controller)offer(reg.waiting)
+   }
+   function observe(){
+     reg.installing?.addEventListener('statechange',check)
+     check()
+   }
+   reg.addEventListener('updatefound',observe)
+   observe()
+   let lastCheck=Date.now()
+   function refresh(event){
+     if(document.hidden||applying)return
+     check()
+     if(event.type!=='online'&&Date.now()-lastCheck<60000)return
+     lastCheck=Date.now()
+     reg.update().catch(()=>{})
+   }
+   document.addEventListener('visibilitychange',refresh)
+   addEventListener('pageshow',refresh)
+   addEventListener('online',refresh)
+   await workers.ready
+   if(!await window.caches.match(reg.scope,{cacheName:'offline-games-monsterborn-'+build}))throw Error()
+   badge.textContent='✓ Saved!'
+ }catch{
+   badge.textContent='Offline copy unavailable. Reload online to retry.'
+ }
+ clearTimeout(timeout)
+ setTimeout(()=>badge.hidden=true,4800)
+}
+offlineCopy()
+}
 </script>
 </body>
 </html>

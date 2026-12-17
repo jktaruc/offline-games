@@ -164,6 +164,9 @@ def run(browser, width, height):
                 key.press('r')
             else:
                 click('#partyBtn')
+                assert js("S==='play'")
+                if count==2: shot('quick')
+                click('#roster')
             assert page.locator('[data-order]').count()==6
             assert page.locator('.partyInfo').count()==count
             assert 'Shadow Wolf' in page.inner_text('#ov')
