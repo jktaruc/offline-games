@@ -91,6 +91,26 @@ def play(browser, mobile):
             page.locator('#sheet').screenshot(path=OUT/'02-atlas.png')
             ev('sheet.remove()')
         print('2 presentation and resume OK',width)
+
+        fresh("Object.assign(P,tp([51,48]));P.x-=32")
+        click('[data-a=use]')
+        finish()
+        assert js('G.found.hearth && G.res.meat===2')
+        resume()
+        assert js("G.found.hearth && !nearbySite(P,50)")
+        fresh("Object.assign(P,tp([97,58]));mkMob('wolf',P.x+30,P.y,{cd:.18})")
+        assert js('!!mobs[0].wind && P.hp===90')
+        shot('03-windup')
+        page.keyboard.down('a')
+        tick(.3)
+        page.keyboard.up('a')
+        assert js('P.hp===90')
+        fresh("Object.assign(P,tp([97,58]));mkMob('knight',P.x+40,P.y,{cd:1})")
+        click('[data-a=atk]')
+        assert js('mobs[0].hp===190')
+        tick(.16)
+        assert js('mobs[0].hp<190')
+        print('3 discovery, attack delay and evasion OK')
         # NEXT
         assert not errors,errors
     except Exception:
