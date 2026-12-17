@@ -2,6 +2,16 @@
 
 ## Phase 12 · Awaiting playtest
 
+### phase12e-01 · Mossgate playtest fixes
+
+- Solid palisades now have four road gates. Building bases, trunks, rock edges, pillars and ruins also block movement and knockback. Loading or building moves trapped characters to nearby open ground.
+- Armed humans attack. Civilians run for the watch. Raid Nell’s caravan or buy iron from Roan the goblin peddler. The notoriety meter warns of stronger knights and larger, more frequent raids.
+- Defeat four adventurers and defend the totem before going west. Red flags and red map dots identify raid members. Aldric and his knights stay near the village. His sword swing gives you 0.85 seconds to dodge. The remaining attackers surrender when he falls.
+- Open the map and choose **Walk to objective** to follow the amber line into fog. Taking damage interrupts travel.
+- Elder Gobb introduces Evolution after **Chief of nothing**. Track your trial on the green button. Warlord requires level 14 and either five companions standing at the end of a defence or a chief’s allegiance and a successful Attack order.
+- Tap the gold quest card below health to read the full objective. The bottom row holds actions. Taps prioritise enemies, the horned totem accepts taps along its full height, and pressing E leaves a suggested name intact.
+- Hold Attack beside a trunk to gather wood. Allies leave more room to move, crowded labels yield space, and more animals roam the meadows.
+
 ### phase12d-01 · Authority and rites
 
 - Tap your portrait to see your rank, sources of standing, warband capacity and your next unlocks.

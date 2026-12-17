@@ -42,13 +42,35 @@ Before game changes all four Chromium Playwright scripts passed, including seven
 - The extended **trail.py** route finished with seven casts, six distinct skill targets, eight wood, one hut, a level-six Shaman and level-two Fern with 30 XP on reload. The shorter campaign covered touch and desktop. **demo.py**, **adventure.py** and **journey.py** also passed. Their focused scenarios include two, four and six companions, recovery, original rites, legacy jobs, trade, diplomacy and outpost control. A conquest fixture supplies the deciding damage. There was no full campaign through village conquest. The 33-actor desktop and portrait frame medians measured 2.0 and 1.3 ms, p95 6.5 and 6.1 ms, maxima 24.8 and 8.2 ms. These concurrent browser samples exclude presentation and device overhead.
 - **Next gate** is a human playtest. Check thumb reach, landscape notches, six-companion fights, the time to the first rite, offline launch and the first online return on an installed iPhone. WebKit installation returned HTTP 403. All screen sizes here are Chromium simulations. No push, PR, merge or new Pages release. Keep Phases 13–15 on the roadmap until approval.
 
+## 12E · phase12e-01 · Mossgate
+
+The playtest branch is `ronin/monsterborn-playtest-fixes`. The starting point was `d031772`. The game and worker at `91891e3` use the existing assets, save keys and version 2 format. This is a private playtest build. The public release still needs approval.
+
+| Request | Implementation | Browser check |
+| --- | --- | --- |
+| Walls | `5de10e5` | Built the Palisade at the totem. Checked all 52 pieces, four gate gaps, eight directions for five actor types, blocked-position recovery and gate entry for Aldric, an archer and a knight. |
+| Humans | `3f78b89` | Confirmed hostile attacks, civilian flight to the watch, caravan loot, both iron prices and stronger forces at high notoriety. |
+| Crusade | `4b59a1e` | Checked rotating retreats, the village leash, boss naming exclusions, a required raid and surrender with six surviving knights. |
+| Raids | `c0fb7c1` | Matched red pixels on both maps to the wave. All eight attackers entered the village. A separate roadside novice did not count. |
+| Map | `dfbb5cb` | Walked to all active world-map objectives from Wolf trouble to the Spider Queen. The longest remaining gap was 40 pixels. Isolated path tests suppressed incidental combat. The opening cave and glade still use local movement. |
+| Trials | `9342e8a` | Verified Gobb’s introduction, automatic Hobgoblin tracking, saved unlocks and the two Warlord routes. The existing Ranger alternative to Chief of nothing also unlocks Evolution. |
+| Interface | `e7cbc6c` | Measured control, player, minimap and card clearance at 390×844, 844×390, 768×1024 and 1280×800. Opened quest details, changed meat progress and checked the ready badge. |
+| Controls | `7555928` | Exercised E, enemy selection in front of an NPC, the totem crown, harvesting, animal pairs and a crowded movement of 84.375 pixels in 0.45 seconds. |
+| Campaign | `91891e3` | Fixed negative dash and windup timers that prevented further swings. Restored flanking when a companion is behind Gob. Repeated trial toasts replace the previous progress message. |
+
+**Campaign** · `tests/nation.py` starts at New Game. The test controls the clock, seeds randomness and reads positions to select taps. All interactions use the interface. It follows Pip, rescues Fern, hunts wolves, names Mossgate, builds the Hut, chooses Shaman, reloads, gives the goblins jobs, allies with the North Pack, raids the caravan, fights adventurers, builds both defences and continues west and south. In the level-13 run the first wave fell from 9 to 0. The crusade fell from 14 to 3 before surrender cleared the counter. Two companions went down, Gob reached 154 of 210 HP and notoriety rose from 60 to 92. The player reached **Mossgate is a nation** and chose Keep playing. The level after victory includes boss and quest XP. A second level-13 run on the packaged game confirmed the saved victory after closing and reloading. Notoriety reached 100 on that run.
+
+**Compatibility** · Past saves retain form and campaign progress. Old human reputation and infamy inform the initial notoriety score. A previous human pact cannot skip a future required defence. The eight historical worker upgrades passed. The reconnect test exercised a cached 3838071 installation, d031772 and the new worker, including a failed save, retry, single reload and offline resume. A separate test served the unchanged game files without the clock harness and verified campaign and field saves offline.
+
+**Performance and limits** · The two 40-actor journey samples measured 1.7 ms median and 3.1–5.5 ms p95 for the scripted frame call in headless Chromium. These figures exclude display presentation. Physical phones, Safari and the public host remain unverified. The next check is a hands-on campaign, especially timing the dodge and using the attack and map controls with one thumb.
+
 ## Reproduce the checks
 
-From the game directory with Python Playwright, Chromium on PATH and full Git history including the 12A checkpoint, run each script below. CAPTURES sets the destination. Instrumentation is confined to the local test server. The update tests serve the original documents. The route driver uses read-only queries for navigation and a controlled clock. Later encounters use prepared scenarios and real browser inputs.
+From the game directory with Python Playwright, Chromium on PATH and full Git history including the 12D checkpoint, run each script below. CAPTURES sets the destination. Instrumentation is confined to the local test server. The update tests serve the original documents. The route driver uses read-only queries for navigation and a controlled clock. Later encounters use prepared scenarios and real browser inputs.
 
 ```sh
 export CAPTURES=/tmp/monsterborn-captures
-for suite in playtest trail field updates demo adventure journey
+for suite in feedback nation playtest field updates demo adventure journey
 do
   python3 -u "tests/$suite.py" || exit 1
 done
