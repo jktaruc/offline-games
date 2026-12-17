@@ -81,3 +81,7 @@ A fresh real-time campaign from the prior release reached an early rite in 241 s
 ### Signature experience
 
 Compared six poses at identical pixel scale before changing the interface. Evolution uses existing transparent atlas cells. The panel shows lineage, immediate options, original counters, optional qualifying deeds and the selected attributes. The rite saves the new body first, then plays a 2.7 second field effect. Tap or a key skips the presentation. Reduced motion bypasses it. A different qualified branch needs an explicit choice. Tested the original and alternate paths, skip, persistence and current-form HUD at three sizes. Human reviewers should compare time to qualify on each branch.
+
+### Identity and companions
+
+The pause menu and follower roster now distinguish the reputation earned through service from the respect commanded by a powerful form. The higher value backs negotiations. Trust, relief, territory and skilled leadership open opportunities, including one more companion slot. Companions avoid starting fights with passive wildlife and use staggered route checks when the direct line is blocked. The field role changes target range, pushback or slowing. A solo scout can report discoveries to the elder and the northern banner offers a peaceful route earlier. The later campaign still has shared objectives. Check spontaneous fights, duties, injuries, trading, solo progress and a saved party after a change in standing.
