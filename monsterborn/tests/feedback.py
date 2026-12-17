@@ -1,0 +1,117 @@
+"""Playtest regressions. Each encounter runs in an isolated loopback browser."""
+import sys,shutil,threading
+from http.server import ThreadingHTTPServer
+from playwright.sync_api import sync_playwright
+import journey
+game=journey.game
+
+def run(browser,which,w=1060,h=750):
+    ctx=browser.new_context(viewport=dict(width=w,height=h),has_touch=True,is_mobile=w<900)
+    page=ctx.new_page()
+    errors=game.listen(page)
+    ev=page.evaluate
+    page.goto(game.URL)
+    page.wait_for_selector('#nw')
+    def js(body):
+        return ev('code=>qa.scenario(code)',body)
+    def fresh(code=''):
+        ev("qa.fresh()")
+        js(code+';reveal(P.x,P.y)')
+        tick()
+        page.wait_for_timeout(70)
+        tick()
+    def tick(t=.1):
+        ev('t=>qa.tick(t)',t)
+    def shot(name):
+        tick(.04)
+        page.screenshot(path=game.OUT/f'{name}-{w}.png',scale='css')
+    def tap(x,y):
+        page.touchscreen.tap(*ev("p=>qa.screen(...p)",[x,y]))
+    click=page.tap
+    def finish():
+        while js("S==='talk'"):
+            click('#dlg')
+        tick()
+    try:
+        scenarios[which](**locals())
+        assert not errors,errors
+        print(which,w,'OK')
+    except Exception:
+        print(errors)
+        shot('error-'+which)
+        raise
+    finally:
+        ctx.close()
+
+scenarios={}
+def case(n):
+    def register(fn):
+        scenarios[str(n)]=fn
+        return fn
+    return register
+
+@case(1)
+def walls(fresh,js,tick,tap,click,shot,page,**kw):
+    fresh('G.q=5;G.res.wood=50;G.res.stone=30;P.x=VC.x;P.y=VC.y+36')
+    click('[data-a=use]')
+    click('[data-b=palisade]')
+    click('#vx')
+    tick()
+    assert js('G.bld.palisade===1')
+    result=js("""(()=>{
+      const all=[];addVillage(all)
+      const fences=all.filter(o=>o.building===8)
+      for(const o of fences)if(!blocked(o.x,o.y-12,1))throw Error('missing segment')
+      for(const [x,y] of [[0,-10],[0,10],[11,0],[-11,0]])if(blocked(VC.x+x*T,VC.y+y*T,22))throw Error('gate')
+      const f=addFol('wolf','Fern'),m=mkMob('hero',VC.x,VC.y,{raid:1}),k=mkMob('knight',VC.x,VC.y)
+      for(const e of [P,f,m,k,villagers[0]])for(const [x,y,dx,dy] of [[3,10,0,1],[3,-10,0,1],[11,3,1,0],[-11,3,1,0]]){
+        for(const s of [-1,1]){
+          const p=tp([70+x,58+y]);e.x=p.x+s*dx*48;e.y=p.y+s*dy*48
+          moveEnt(e,-s*dx*128,-s*dy*128)
+          if(((e.x-p.x)*dx+(e.y-p.y)*dy)*s<=0)throw Error('tunnel')
+          Object.assign(e,p);unstick(e);if(blocked(e.x,e.y,e.r))throw Error('rescue')
+        }
+      }
+      return fences.length
+    })()""")
+    print(result,'fences, eight approaches × five actors')
+    for x,y in [(11,4),(-11,4),(4,10),(4,-10)]:
+        fresh(f'G.bld.palisade=1;markBuildings();P.x=VC.x+{x}*32+{48 if x==11 else -48 if x==-11 else 0};P.y=VC.y+{y}*32+{48 if y==10 else -48 if y==-10 else 0}')
+        key='a' if x==11 else 'd' if x==-11 else 'w' if y==10 else 's'
+        before=js('[P.x,P.y]')
+        page.keyboard.down(key)
+        tick(.5)
+        page.keyboard.up(key)
+        assert not js('blocked(P.x,P.y,P.r)')
+        assert 0<js('Math.hypot(P.x-%s,P.y-%s)'%tuple(before))<30
+    fresh("P.x=400;P.y=550")
+    tap(365,586)
+    tick(1.3)
+    assert js("!chamberView")
+    fresh("G.bld.palisade=1;markBuildings();P.x=VC.x+300;P.y=VC.y")
+    shot('gate')
+    for k in ('hero','knight','archer'):
+        r=js("""(k=>{
+          mobs=[];P.x=VC.x-200;P.y=VC.y;G.q=5
+          const m=mkMob(k,VC.x+500,VC.y+127,{raid:1,angry:1})
+          let crossed=false
+          for(let i=0;i<520;i++){
+             update(.04)
+             if(blocked(m.x,m.y,m.r))throw Error('inside wall')
+             if(Math.abs(m.x-VC.x-352)<7&&Math.abs(m.y-VC.y)<48)crossed=true
+             if(dist(m,VC)<65)break
+          }
+          return [crossed,dist(m,VC),m.x,m.y]
+        })('%s')"""%k)
+        print(k,r)
+        assert r[0] and r[1]<65,r
+
+if __name__=='__main__':
+    server=ThreadingHTTPServer(('127.0.0.1',0),game.Server)
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    game.URL=f'http://127.0.0.1:{server.server_port}/monsterborn/'
+    with sync_playwright() as p:
+        browser=p.chromium.launch(executable_path=shutil.which('chromium'))
+        for n in sys.argv[1:] or scenarios:
+            for size in ([(390,844),(844,390),(768,1024),(1280,800)] if n=='7' else [(1060,750)]):
+                run(browser,n,*size)

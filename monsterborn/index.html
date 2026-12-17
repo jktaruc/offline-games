@@ -1528,10 +1528,13 @@ function addVillage(ents){
     place(frame,x*T,y*T+18)
   }
   if(G.bld.palisade){
-    for(let i=0;i<48;i++){
-      const angle=i*TAU/48
-      if(i%12===0 || i===1 || i===47)continue
-      place(8,Math.round(Math.cos(angle)*11.5*T),Math.round(Math.sin(angle)*10.5*T),106)
+    // Four three-tile road gates, joined by stepped corners.
+    for(let y=-10;y<=10;y++){
+      const edge=11-Math.max(0,Math.abs(y)-5)
+      for(let x=-edge;x<=edge;x++){
+        if(Math.abs(x)<2||Math.abs(y)<2)continue
+        if(Math.abs(y)===10||Math.abs(x)===edge)place(8,x*T,y*T+12,96)
+      }
     }
   }
   if(G.camp.food)place(11,-55,183,78)
@@ -1577,7 +1580,7 @@ function drawScenery(o){
   cx.restore()
 }
 // Follow paw prints west to the spring, or the fallen logs east to the pack.
-// Coordinates are in the original meadow. Scenery never changes the walk grid.
+// Solid landmarks also feed markBuildings().
 const meadow=[
  [65,44,'building',13,110],[67,44,'details',12,79],[64,46,'details',12,68],
  [65,46,'details',7,77],[66,46,'details',10,82],[67,46,'details',7,93],
@@ -1870,7 +1873,31 @@ function load(d){migrateSave(d);map.set(BASEMAP);P=d.P;G=d.G;G.st=Object.assign(
 /* ================= HELPERS ================= */
 function circ(x,y,r,c){cx.fillStyle=c;cx.beginPath();cx.arc(x,y,r,0,TAU);cx.fill()}
 function ellipse(x,y,rx,ry,c){cx.fillStyle=c;cx.beginPath();cx.ellipse(x,y,rx,ry,0,0,TAU);cx.fill()}
-function blocked(x,y,r){const k=r*.7;for(const[ox,oy]of[[-k,-k],[k,-k],[-k,k],[k,k]]){if(BLOCK[get(Math.floor((x+ox)/T),Math.floor((y+oy)/T))])return true}return false}
+function solidTile(x,y){
+ return BLOCK[get(x,y)]||foundations.has(tid(x,y))
+}
+function blocked(x,y,r=10){
+ const k=Math.min(15,r*.7)
+ for(let j=(y-k)>>5;j<=(y+k)>>5;j++)for(let i=(x-k)>>5;i<=(x+k)>>5;i++)
+   if(solidTile(i,j))return true
+ return chamberWall(x-k,y-k)||chamberWall(x+k,y-k)||chamberWall(x-k,y+k)||chamberWall(x+k,y+k)
+}
+// Resolve invalid positions after loading, construction, spawns and growth.
+// Search by distance from the original feet rather than favouring one side.
+function unstick(e){
+ if(!e||!blocked(e.x,e.y,e.r))return
+ const tx=e.x>>5,ty=e.y>>5
+ let best,near=Infinity
+ for(let d=0;d<Math.max(MW,MH);d++){
+   for(let j=-d;j<=d;j++)for(let i=-d;i<=d;i++){
+     if(Math.abs(i)!==d&&Math.abs(j)!==d)continue
+     const p=tp([tx+i,ty+j]),gap=dist(e,p)
+     if(gap<near&&!blocked(p.x,p.y,e.r)){best=p;near=gap}
+   }
+   if(best&&near<=(d+.5)*T)break
+ }
+ if(best){Object.assign(e,best);e.route=null;if(e===P)e.tgt=null}
+}
 // Match the painted chamber's upper floor and keep both lower passages.
 function chamberWall(x,y){
  const u=x-chamber.x,v=y-chamber.y
@@ -1881,11 +1908,7 @@ function chamberWall(x,y){
  if(v<288)return u<48||u>594
  return u<35||u>607||(v>=315&&u>197&&u<447)
 }
-function playerBlocked(x,y,r){
- const inset=r*.7
- return blocked(x,y,r)||chamberWall(x-inset,y-inset)||chamberWall(x+inset,y-inset)||
-   chamberWall(x-inset,y+inset)||chamberWall(x+inset,y+inset)
-}
+const playerBlocked=blocked
 function restoreChamberPosition(){
  if(tileAt(P.x,P.y)!==4||!playerBlocked(P.x,P.y,pr()))return
  const {x,y}=P
@@ -1907,11 +1930,13 @@ function clearingCrossing(ax,ay,bx,by){
  return !from&&y<=80&&x>=128&&x<=192
 }
 function moveEnt(e,dx,dy){
- const canMove=(x,y)=>e===P
-   ? !playerBlocked(x,y,e.r)&&clearingCrossing(e.x,e.y,x,y)
-   : !blocked(x,y,e.r)
- if(canMove(e.x+dx,e.y))e.x+=dx
- if(canMove(e.x,e.y+dy))e.y+=dy
+ const canMove=(x,y)=>!blocked(x,y,e.r)&&(e!==P||clearingCrossing(e.x,e.y,x,y))
+ // Bound each sweep, including knockback, lunges and movement while hasted.
+ const count=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/6))
+ for(let i=0;i<count;i++){
+   if(dx&&canMove(e.x+dx/count,e.y))e.x+=dx/count
+   if(dy&&canMove(e.x,e.y+dy/count))e.y+=dy/count
+ }
 }
 const tileAt=(x,y)=>get(Math.floor(x/T),Math.floor(y/T));
 function addText(x,y,s,c,big){if(texts.length>80)texts.shift();texts.push({x,y,s:String(s),c,life:.9,big})}
@@ -1922,7 +1947,7 @@ const hostile=m=>!m.ally&&!m.submit&&!m.dead;
 function nearestHostile(x,y,max,ex){let b=null,bd=max*max;for(const m of mobs){if(!hostile(m)||(ex&&ex.includes(m)))continue;const d=(m.x-x)**2+(m.y-y)**2;if(d<bd){bd=d;b=m}}return b}
 
 /* ================= MOBS ================= */
-function mkMob(k,x,y,o={}){const b=MOB[k];const m={id:++uid,k,x,y,home:{x,y},r:b.r,hp:b.hp,max:b.hp,atk:b.atk,spd:b.spd*rand(.92,1.08),cd:rand(.5,1.5),flash:0,slow:0,vx:0,vy:0,face:1,wt:0,wx:x,wy:y,scd:3,...o};if(b.boss){m.boss=b.boss}fieldRelations(m);mobs.push(m);return m}
+function mkMob(k,x,y,o={}){const b=MOB[k];const m={id:++uid,k,x,y,home:{x,y},r:b.r,hp:b.hp,max:b.hp,atk:b.atk,spd:b.spd*rand(.92,1.08),cd:rand(.5,1.5),flash:0,slow:0,vx:0,vy:0,face:1,wt:0,wx:x,wy:y,scd:3,...o};if(b.boss){m.boss=b.boss}unstick(m);m.home={x:m.x,y:m.y};fieldRelations(m);mobs.push(m);return m}
 function mkFol(f){
  const b=MOB[f.k]
  G.followSeq=Math.max(G.followSeq||0,f.uid||0)
@@ -2045,7 +2070,7 @@ function villageStep(v,dx,dy,speed){
   for(const turn of [0,.65,-.65,1.25,-1.25]){
     const x=v.x+Math.cos(heading+turn)*speed,y=v.y+Math.sin(heading+turn)*speed
     if(!villageSpace(x,y,v))continue
-    v.f=x<v.x?-1:1;v.x=x;v.y=y
+    v.f=x<v.x?-1:1;moveEnt(v,x-v.x,y-v.y)
     return
   }
   v.moving=false;v.t=Math.min(v.t,.35)
@@ -2410,7 +2435,7 @@ function doSkill(){cancelApproach();if(P.scd>0)return;const f=P.form,A=atkOf();c
   case'berserker':P.spin=1.4;cd=4;break;
   case'hexer':{const t=n||P;clouds.push({x:t.x,y:t.y,r:90,life:5,tick:0,dmg:A*.6});cd=2.6;break}
   case'storm':{let cur=P,hl=[],pts=[[P.x,P.y]];for(let j=0;j<6;j++){const e=nearestHostile(cur.x,cur.y,j?190:420,hl);if(!e)break;hl.push(e);pts.push([e.x,e.y]);cur=e}if(!hl.length){P.scd=.3;return}hl.forEach(e=>hit(e,A*2.2,{skill:true}));fx.push({k:'bolt',pts,life:.2,max:.2});cd=1.4;break}
-  case'assassin':{if(!n){P.scd=.3;return}burst(P.x,P.y,'#3a2a55',12);P.x=n.x-Math.cos(aim)*(n.r+pr()+4);P.y=n.y-Math.sin(aim)*(n.r+pr()+4);if(blocked(P.x,P.y,P.r)){P.x=n.x;P.y=n.y}P.inv=.5;hit(n,A*5,{skill:true,crit:true});fx.push({k:'ring',x:n.x,y:n.y,r0:10,r1:70,life:.3,max:.3,col:'#a77bff'});cd=2;break}
+  case'assassin':{if(!n){P.scd=.3;return}burst(P.x,P.y,'#3a2a55',12);if(!segmentClear(P,n,true))return;const leap=Math.max(0,dist(P,n)-n.r-pr()-4);moveEnt(P,Math.cos(aim)*leap,Math.sin(aim)*leap);P.inv=.5;hit(n,A*5,{skill:true,crit:true});fx.push({k:'ring',x:n.x,y:n.y,r0:10,r1:70,life:.3,max:.3,col:'#a77bff'});cd=2;break}
   case'trapper':if(traps.length>=6){P.scd=.3;return}traps.push({x:P.x,y:P.y,arm:.5,boom:85,dmg:A*3});cd=.9;break;
   case'king':waves.push({x:P.x,y:P.y,r:10,max:280,dmg:A*3,hit:[]});P.buff=10;shake=.25;cd=5;break}
  lastCast=now;cue('cast');P.mp-=c;P.scd=cd*(specialist()?.68:1);G.st.skill++}
@@ -2603,7 +2628,7 @@ function meetReed(){
 }
 site('reed',[61,46],'Reed',o=>citizen(o.x,o.y,1),meetReed,()=>G.q>=2&&!G.found.reed,'Talk')
 
-function addFol(k,name,boss){const b=MOB[k];const f=mkFol({k,name,lv:1,xp:0,max:Math.round(b.hp*(boss?.55:1.5)),atk:b.atk*(boss?.8:1.4),mode:'follow',boss:boss?1:0,evo:0});f.x=P.x+rand(-30,30);f.y=P.y+rand(-30,30);fols.push(f);G.fols=fols;return f}
+function addFol(k,name,boss){const b=MOB[k];const f=mkFol({k,name,lv:1,xp:0,max:Math.round(b.hp*(boss?.55:1.5)),atk:b.atk*(boss?.8:1.4),mode:'follow',boss:boss?1:0,evo:0});f.x=P.x+rand(-30,30);f.y=P.y+rand(-30,30);unstick(f);fols.push(f);G.fols=fols;return f}
 function nameMob(m){if(G.q<3){toast('Something stirs inside you… but not yet.','#8fd3ff');return}
  if(folCount()>=folCap()){toast('No room: build more huts in the village ('+folCount()+'/'+folCap()+')','#ffb3a6');return}
  if(P.mp<15){toast('Naming needs 15 magicules','#8fd3ff');return}
@@ -3383,25 +3408,40 @@ cv.addEventListener('pointermove',e=>{if(joy&&e.pointerId===joy.id){const r=cv.g
 const endJoy=e=>{if(joy&&e.pointerId===joy.id){if(e.type==='pointerup'&&S==='play'&&Math.hypot(joy.x-joy.ox,joy.y-joy.oy)<12&&performance.now()-joy.t<400)tapAt(camG.x+joy.ox/Z,camG.y+joy.oy/Z);joy=null}};
 let camG={x:0,y:0};
 const gS=new Float64Array(MW*MH),came=new Int32Array(MW*MH),stamp=new Int32Array(MW*MH);let stampN=0;
-// Use the same placement data as the painter. Props, palisade gaps and
-// moving actors stay passable. Only route around occupied building bases.
+// Footprints and terrain share one query. Roofs and canopies stay walkable.
 const foundations=new Set()
+const occupied=(x,y)=>[ELDER,SSNPC,scout,TOTEM].some(o=>o.x>>5===x&&o.y>>5===y)
 function markBuildings(){
-  foundations.clear()
-  const sites=[]
-  addVillage(sites)
-  for(const [tx,ty,building] of landmarks)sites.push({...tp([tx,ty]),building,width:128})
-  for(const o of sites){
-    if([8,9,10,11].includes(o.building))continue
-    const tx=Math.floor(o.x/T),ty=Math.floor((o.y-14)/T)
-    const r=[4,7].includes(o.building)?0:1
-    for(let i=-r;i<=r;i++)foundations.add(tid(tx+i,ty))
-  }
-  for(const n of [ELDER,SSNPC,scout])foundations.add(tid(Math.floor(n.x/T),Math.floor(n.y/T)))
+ foundations.clear()
+ const pieces=[]
+ addVillage(pieces)
+ for(const [x,y,building] of landmarks)pieces.push({...tp([x,y]),building,width:128})
+ for(const [x,y,sheet,id] of meadow){
+   if(BASEMAP[tid(x,y)]!==0)continue
+   if(sheet==='building'||sheet==='details'&&id===12||sheet==='props'&&id===2)
+     pieces.push({...tp([x,y]),building:sheet==='building'?id:16})
+ }
+ for(const o of pieces){
+   const frame=o.building
+   if([4,7,9,10,11].includes(frame))continue
+   const tx=o.x>>5,ty=(o.y-10)>>5
+   const half=frame===8||frame===16?0:1
+   for(let i=-half;i<=half;i++){
+     foundations.add(tid(tx+i,ty))
+     if([1,2,3,5,12,14,15].includes(frame))foundations.add(tid(tx+i,ty-1))
+   }
+ }
+ // Standalone stone pillars on the lake shore.
+ for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(get(x,y)===6&&hsh(x,y)<.04)foundations.add(tid(x,y))
+ for(const e of [P,...fols,...mobs,...villagers]){
+   unstick(e);e.route=null
+ }
+ if(P)P.tgt=null
 }
 function findPath(ax,ay,bx,by,player=false,explored=false,follower=false){
  const sx=Math.floor(ax/T),sy=Math.floor(ay/T),tx=Math.floor(bx/T),ty=Math.floor(by/T)
- const solid=(x,y)=>BLOCK[get(x,y)] || (follower&&foundations.has(tid(x,y))) || (explored&&!seen[tid(x,y)]) || (player && (foundations.has(tid(x,y))||playerBlocked(x*T+16,y*T+16,pr())))
+ const solid=(x,y)=>solidTile(x,y)||(explored&&!seen[tid(x,y)])||
+   ((player||follower)&&occupied(x,y))||(x>=6&&x<=27&&y<=20&&blocked(x*T+16,y*T+16,player?pr():15))
  let closest=Infinity,stopRadius=0
  // A blocked goal can be approached from any reachable side.
  if(solid(tx,ty)){
@@ -3447,7 +3487,7 @@ function segmentClear(m,p,player=false,explored=false){
     if(player){
       const px=m.x+(p.x-m.x)*(i-1)/steps,py=m.y+(p.y-m.y)*(i-1)/steps
       if(explored&&!seen[tid(x>>5,y>>5)])return false
-      if(playerBlocked(x,y,m.r)||!clearingCrossing(px,py,x,y)||foundations.has(tid(Math.floor(x/T),Math.floor(y/T))))return false
+      if(playerBlocked(x,y,m.r)||!clearingCrossing(px,py,x,y)||occupied(x>>5,y>>5))return false
     }else if(blocked(x,y,m.r))return false
   }
   return true
@@ -3695,7 +3735,7 @@ function update(dt){
     }
   }
  }
- P.r=pr()
+ P.r=pr();unstick(P)
  const sp=travelSpeed(),bx=P.x,by=P.y,t=P.tgt
  if(t?.path){
    // Carry unused distance across turns, even on a slow frame.
@@ -3826,7 +3866,8 @@ function update(dt){
       if(!e.helpers.has(f.uid)){e.helpers.add(f.uid);folXp(f,2)}
     }
   }
-  if(dist(f,anc)>650 || blocked(f.x,f.y,f.r)||foundations.has(tid(f.x>>5,f.y>>5))){
+  if(blocked(f.x,f.y,f.r))unstick(f)
+  if(dist(f,anc)>650 && segmentClear(f,anc)){
     f.route=null;f.nextRoute=0
     const slot=formation(f,anc,i,guard);f.x=slot.x;f.y=slot.y
   }});
@@ -3869,7 +3910,7 @@ function update(dt){
   let ux=0,uy=0,spd=m.spd*(m.slow>0?.5:1)*(dazed(m)?.45:1);
   if(tg){
    const chase=!b.range&&!tg.totem&&!m.dash&&m.k!=='slime'&&m.k!=='boar'&&dist(m,tg)<300
-   const wp=alpha||chase?wolfWaypoint(m,tg):tg
+   const wp=alpha||chase||m.raid||!segmentClear(m,tg)?wolfWaypoint(m,tg):tg
    const dx=wp.x-m.x,dy=wp.y-m.y,step=Math.hypot(dx,dy)||1,d=dist(m,tg)
    ux=dx/step;uy=dy/step
    if(wp!==tg){
@@ -3884,7 +3925,7 @@ function update(dt){
      ux=-ux;uy=-uy;spd*=1.1
    }else if(m.k==='outcast' && d>60){
      const a=Math.atan2(uy,ux)+(m.id%2?.55:-.55);ux=Math.cos(a);uy=Math.sin(a)
-   }else if(b.range&&d<b.range*.6&&!tg.totem){ux=-ux;uy=-uy;spd*=.7}else if(b.range&&d<b.range)spd*=.1;
+   }else if(b.range&&wp===tg&&d<b.range*.6&&!tg.totem){ux=-ux;uy=-uy;spd*=.7}else if(b.range&&wp===tg&&d<b.range&&!tg.totem)spd*=.1;
    if(m.boss){m.scd-=dt;
     if(m.dash>0){m.dash-=dt;ux=m.dx;uy=m.dy;spd=b.spd*3.2
       if(!m.connected&&d<contactGap(m,tg)+3){hurtT(tg,m.atk);m.connected=true}
@@ -3895,7 +3936,7 @@ function update(dt){
      else{m.lockX=ux;m.lockY=uy;m.tele=m.boss==='slam'?.9:.55}
      if(m.boss==='hero'&&m.hp<m.max*.5){for(let i=0;i<16;i++){const a=i*TAU/16;eproj.push({k:'light',x:m.x,y:m.y,vx:Math.cos(a)*200,vy:Math.sin(a)*200,dmg:m.atk*.6,r:7,life:3})}}}}
    if(!tg.totem||d>tg.r+m.r){}else spd=0;
-   if(b.range&&m.cd<=0&&d<b.range+60&&!b.heal&&!tg.totem)windup(m,tg,b)
+   if(wp===tg&&b.range&&m.cd<=0&&d<b.range+60&&!b.heal&&!tg.totem)windup(m,tg,b)
    if(b.heal&&m.cd<=0){m.cd=b.cd;let any=0;for(const o of mobs)if(!o.dead&&MOB[o.k].human&&o.hp<o.max&&dist(o,m)<170){o.hp=Math.min(o.max,o.hp+o.max*.2);any=1}if(any)m.strike=now+.3;if(any)fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:170,life:.5,max:.5,col:'#fff2a8'})}
    if(b.web&&m.cd<=0&&d<260&&d>60){m.cd=3;eproj.push({k:'web',x:m.x,y:m.y,vx:ux*240,vy:uy*240,dmg:m.atk*.5,r:7,life:1.4})}
    if(d<enemyReach(m,tg)&&m.cd<=0&&!b.range&&clearStrike(m,tg) && !m.dash && !m.tele && !dazed(m) && m.k!=='slime')windup(m,tg,b)
@@ -3937,13 +3978,13 @@ function update(dt){
  spaceActors()
  mobs=mobs.filter(m=>!m.dead);
  // projectiles
- for(const q of proj){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(BLOCK[tileAt(q.x,q.y)]&&tileAt(q.x,q.y)!==2)q.life=0;
+ for(const q of proj){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(solidTile(q.x>>5,q.y>>5)&&tileAt(q.x,q.y)!==2){q.life=0;continue}
   for(const e of mobs){if(!hostile(e)||q.hit.includes(e.id))continue;if(dist(e,q)<e.r+q.r){
    if(q.k==='fire'){for(const o of mobs)if(hostile(o)&&dist(o,q)<q.boom+o.r)hit(o,q.dmg,{skill:true,kb:120,x:q.x,y:q.y});fx.push({k:'ring',x:q.x,y:q.y,r0:8,r1:q.boom,life:.3,max:.3,col:'#ff8a3d'});burst(q.x,q.y,'#ffb347',8);q.life=0;break}
    hit(e,q.dmg,{skill:q.k==='rock',kb:80,x:q.x,y:q.y,src:q.src});q.life=0;break}}
   if(q.life<=0&&q.k==='fire'&&!q.boomed){q.boomed=1}}
  proj=proj.filter(q=>q.life>0);
- for(const q of eproj){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(BLOCK[tileAt(q.x,q.y)]&&tileAt(q.x,q.y)!==2){q.life=0;continue}
+ for(const q of eproj){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(solidTile(q.x>>5,q.y>>5)&&tileAt(q.x,q.y)!==2){q.life=0;continue}
   for(const c of[P,...fols]){if(c.down)continue;if(dist(c,q)<(c===P?pr():c.r)+q.r){hurtT(c,q.dmg);if(q.k==='web'&&c===P)P.webT=1.5;q.life=0;break}}}
  eproj=eproj.filter(q=>q.life>0);
  if(P.webT>0){P.webT-=dt}
