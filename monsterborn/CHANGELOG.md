@@ -10,6 +10,8 @@
 - Find gear on the map or visit the forge. Compare reach, power and dodge recovery. Defeat a knight for a plate and earn armour penetration from Aldric.
 - Try Offer near a calm boar. Companions learn a duty after three shifts and remember how you settled a border.
 - Workers specialise after 45 seconds. Check your stock and work estimates at the totem. Help repair the jetty or the Mire pots, trade for trust, and spend outpost stores on escorted travel after the first defence.
+- After the ending, visit the four new East Road holdings. Help the towns or challenge a guild company. Repair trust to restart shipments.
+- Recruit the Queen to escape webs with Dodge. Her allegiance and four trusted towns can replace the level 22 condition for King once you reach 18.
 
 ## Phase 12 · Greenmire Forest
 

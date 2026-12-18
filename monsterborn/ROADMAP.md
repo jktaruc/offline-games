@@ -90,3 +90,4 @@ Combat and equipment gates passed in Chromium, including the weak-kit run and a 
 The original evolution tree now accepts additional campaign deeds. All six specialist routes have browser checks.
 Companion duty progression and food recruitment are implemented. Longer personal stories remain open.
 Work, southern treaty terms and supply-funded travel passed both campaign replays. Further expansion is optional after the ending.
+The first four optional human holdings, ranked encounters, trust, supplies and a second route to the last King requirement are playable. Persistent guild politics and independent kingdoms are deferred.

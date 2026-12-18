@@ -2080,6 +2080,7 @@ function spawnTick(){const wild=mobs.filter(m=>!m.boss&&!m.raid&&!m.watch&&!m.de
   }
   else if(z==='necave')party=['spider',Math.random()<.5?'spider':null].filter(Boolean);
   else if(z==='bog')party=['orc',Math.random()<.4?'orc':null].filter(Boolean);
+  else if(z==='road'&&G.people.town&&tx>=125)continue;
   else if(z==='road')party=G.notoriety>=60||G.world.watch===3&&G.notoriety>=25?['knight','archer','mage']:G.q>=6?[pick(['novice','novice','archer']),pick(['novice','archer','mage','cleric']),Math.random()<.4?pick(['knight','mage']):null].filter(Boolean):[Math.random()<.5?'slime':'boar'];
   else continue;
   if(G.q>=6 && z==='meadow' && tx>=90 && G.world.patrol && !party.includes('outcast'))party=['novice','archer']
@@ -2494,6 +2495,8 @@ function killMob(m){const b=MOB[m.k];
    toast('Knight’s plate · Craft Blacksteel at the forge.','#ffe49c')
  }
  if(m.guard)G.people.watchFell=true
+ if(m.company&&!mobs.some(o=>!o.dead&&o.company===m.company))
+   settleRoad(charters.find(c=>c.id===m.company),false)
  if(m.raid&&raid)raid.left=Math.max(0,raid.left-1)
  if(m.k==='hero')heroDown(m)}
 function hurtP(d){if(P.inv>0||S!=='play')return;d=Math.max(1,Math.round(d-defence()));P.hp-=d;cancelApproach();cue('hurt');P.inv=.35;shake=Math.max(shake,.15);addText(P.x-12,P.y-pr()-29,'-'+d,'#ff6b5b')}
@@ -2578,6 +2581,7 @@ function dodge(){
  if(joy&&Math.hypot(joy.x-joy.ox,joy.y-joy.oy)>6){x=joy.x-joy.ox;y=joy.y-joy.oy}
  const angle=x||y?Math.atan2(y,x):foe?Math.atan2(P.y-foe.y,P.x-foe.x):P.face
  cancelApproach();P.tgt=null;swing=null;act.queue=false
+ if(G.boss.queen==='recruited')P.webT=0
  dodgeWait=equipment().dodge;P.inv=Math.max(P.inv,.32);P.acd=Math.max(P.acd,.18)
  burst(P.x,P.y-8,'#a7efdd',9,70);cue('step')
  moveEnt(P,Math.cos(angle)*73,Math.sin(angle)*73)
@@ -2953,6 +2957,10 @@ function bossSubmit(m){const L={alpha:[['Direwolf Alpha','*The great wolf lowers
  warboss:[['Warboss Grumhak','Grumhak… beaten by a goblin? Hrrm. Feed my clan, and we fight for you.']]}[m.k];
  // A chief pledges under their own name. No capture or naming prompt.
  const nm={alpha:'Alpha',queen:'Spider Queen',ssarak:'Ssarak',warboss:'Grumhak'}[m.k]
+ if(m.k==='queen'){
+   gainXp(MOB.queen.xp)
+   toast('The Queen’s silk · Your dodges break webs.','#abb5ff')
+ }
  if(tribes[m.k])claim(m.k,'joined')
  G.boss[m.k]='recruited'
  const f=addFol(m.k,nm,1)
@@ -3034,8 +3042,10 @@ const QUESTS=[
  {t:'The orc horde',d:()=>'Supply the Mire Clan at its banner or defeat Grumhak.',tg:()=>tp(tribes.warboss.tile),chk:()=>loyal('warboss'),xp:700,
   done:()=>talk([['Whisper','Alert: the human kingdom has declared Greenmire a threat.'],['Whisper','The Hero Aldric marches on {v} with knights.'],['Elder Gobb','Everyone to the village! This is the fight that decides everything.']],()=>{raidTimer=6})},
  {t:"The Hero's crusade",d:()=>G.flags.hero?'Aldric yielded. Foes left: 0':raid?`Defeat Aldric to break the crusade. Foes left: ${raid.left}`:'The Hero is coming from the east road. Defend the village.',tg:()=>TOTEM,chk:()=>G.flags.hero,xp:1200,
-  done:()=>talk([['Whisper','Achievement: a monster nation has been founded.'],['Elder Gobb','Long live Chief {name}! Long live {v}!'],['Elder Gobb','…They say a Spider Queen sleeps in the north-east mountain. Our chief is not done yet, I think.']],()=>{G.flags.won=1;save();S='menu';show(`<div class="panel"><h3>Monsterborn: Fang to Crown</h3><h2 class="gold">${esc(G.vname)} is a nation</h2><p class="sub">You started as a nameless goblin in a cave. Now monsters and humans speak your name.<br>The world stays open: hunt the Spider Queen, evolve, grow your village.</p><div class="row"><button class="big" id="cont">Keep playing</button></div></div>`);$('cont').onclick=()=>{hide();S='play'}})},
- {t:'Free roam',d:()=>G.boss.queen==='recruited'?'Greenmire is yours. Explore, name monsters, grow the village.':'Optional: find the Spider Queen deep in the north-east mountain caves.',tg:()=>G.boss.queen==='recruited'?null:tp(LOC.queen),chk:()=>false,xp:0}
+  done:()=>talk([['Whisper','Achievement: a monster nation has been founded.'],['Elder Gobb','Long live Chief {name}! Long live {v}!'],['Elder Gobb','…They say a Spider Queen sleeps in the north-east mountain. Our chief is not done yet, I think.']],()=>{G.flags.won=1;save();S='menu';show(`<div class="panel"><h3>Monsterborn: Fang to Crown</h3><h2 class="gold">${esc(G.vname)} is a nation</h2><p class="sub">You started as a nameless goblin in a cave. Now monsters and humans speak your name.<br>The Spider Queen waits in the northeast. East of Nell’s caravan, four towns will hear your terms.</p><div class="row"><button class="big" id="cont">Keep playing</button></div></div>`);$('cont').onclick=()=>{hide();S='play'}})},
+ {t:'Free roam',d:()=>G.boss.queen!=='recruited'?'Optional: find the Spider Queen deep in the north-east mountain caves.':
+   nextCharter()?'Earn the trust of '+nextCharter().name+' on the East Road. '+charterCount()+'/4 towns.':'All four towns fly your colours. Collect shipments on the East Road.',
+  tg:()=>G.boss.queen!=='recruited'?tp(LOC.queen):nextCharter()?tp(nextCharter().tile):null,chk:()=>false,xp:0}
 ];
 function completeQuest(){const q=QUESTS[G.q];G.q++;hudT=0;G.qc=0;if(q.xp)gainXp(q.xp);toast('Quest complete: '+q.t,'#f29b38');if(q.done)q.done();save()}
 function talkElder(){
@@ -3088,7 +3098,74 @@ function crossingPatrol(dt){
  }
  toast('A patrol approaches from Eastford.')
 }
+// These road charters are optional after the ending. A challenged company
+// lives in the current encounter. Only settled holdings survive a reload.
+const charters=[
+ {id:'croft',name:'Barley End',tile:[120,58],want:'wood',give:'meat',frame:6,
+   story:'The mill wheel split in the siege. The farmers offer a share of the harvest for new spokes.'},
+ {id:'market',name:'Bell Market',tile:[126,58],want:'meat',give:'iron',frame:9,
+   story:'The drovers lost their winter stores. Feed the caravan and the merchants will reopen the ore route.'},
+ {id:'town',name:'Eastford council',tile:[136,58],want:'stone',give:'wood',frame:13,
+   story:'Mara offers a truce. Rebuild the bridge and the watch will stand down.'},
+ {id:'keep',name:'Greywatch guild',tile:[143,58],want:'iron',give:'stone',frame:3,
+   story:'The last royal company watches the ford. Supply their armourers or break their shield line.'}
+]
+const nextCharter=()=>G.flags.won&&charters.find(c=>!(G.people[c.id]?.trust>=2))
+function settleRoad(c,peace){
+ if(G.people[c.id])return
+ G.people[c.id]={pact:peace,trust:peace?3:1,stores:1,turn:G.world.turn}
+ if(peace)G.notoriety=Math.max(0,G.notoriety-15)
+ else raiseThreat(16)
+ if(c.id==='town'){
+   G.people.watchFell=true
+   for(const m of mobs)if(m.guard)m.dead=true
+ }
+ gainXp(peace?450:250);cue('find')
+ toast(c.name+(peace?' signs a charter.':' lowers its flag.'))
+ save()
+}
+function roadCouncil(c,index){
+ const land=G.people[c.id]
+ if(land){
+   choose(c.name,(land.pact?'Treaty':'Occupation')+' · Trust '+land.trust+'/3 · Stores '+land.stores+'/3. '+
+     (land.trust<2?'Repair the damage to resume shipments.':'One shipment each minute of active play.'),[
+     ['Collect 3 '+c.give,()=>{land.stores--;G.res[c.give]+=3;toast('+3 '+c.give)},land.stores>0],
+     ['Restore trust · 2 '+c.want,()=>{G.res[c.want]-=2;land.trust++;land.turn=G.world.turn},land.trust<3&&G.res[c.want]>=2]
+   ])
+   return
+ }
+ if(mobs.some(m=>!m.dead&&m.company===c.id)){toast('Defeat the guild company first.');return}
+ const rank=clamp(Math.floor((G.notoriety/40+index+FORMS[P.form].tier-2+G.world.watch/3)/2),0,3)
+ const title=['Copper','Silver','Gold','Royal'][rank]
+ const allies=charterCount()
+ const ready=index<2||allies>=index-1
+ choose(c.name,c.story+' A pact lowers notoriety by 15. Taking land leaves it short of trust.',[
+   ['Pact · 4 '+c.want+(index>=2?' · '+(index-1)+' trusted road '+(index===2?'town':'towns'):''),()=>{
+     G.res[c.want]-=4;settleRoad(c,true)
+   },ready&&G.res[c.want]>=4],
+   ['Challenge the '+title+' company',()=>{
+     const squad=['knight','archer','cleric','mage','knight','archer'].slice(0,3+rank)
+     squad.forEach((k,i)=>{
+       const m=mkMob(k,P.x+(i%2?1:-1)*(78+22*i),P.y+(i%3-1)*57,
+         {company:c.id,avenger:1,angry:1,watch:400})
+       m.max+=60*rank+(i===0?420:0);m.hp=m.max;m.atk+=rank*2
+       if(!i){m.name=title+' captain';m.captain=true}
+     })
+     cue('horn');toast(title+' company · '+squad.length+' to defeat')
+   },!raid&&!mobs.some(m=>m.company&&!m.dead)]
+ ])
+}
+charters.forEach((c,index)=>site(c.id,c.tile,c.name,o=>{
+ const land=G.people[c.id]
+ drawScenery({x:o.x,y:o.y,building:c.frame,width:106})
+ if(land){
+   cx.fillStyle=land.pact?'#b9ef8f':'#ffb668'
+   cx.fillRect(o.x-2,o.y-66,3,26);cx.fillRect(o.x,o.y-66,16,9)
+ }
+ return o.y-66
+},()=>roadCouncil(c,index),()=>!!G.flags.won,'Parley'))
 function roadEncounters(){
+ if(G.people.town)return
  for(const [id,name,x,y,look] of roadPeople){
    if(G.people.departed[id]||mobs.some(m=>m.civilId===id))continue
    const p=tp([x,y])
@@ -3317,8 +3394,11 @@ const alternatives={
     ()=>G.found.hollow&&G.found.stone&&G.deeds.casts>=20||G.deeds.breaks>=2],['Survive the first raid',()=>G.flags.raid1||G.flags.legacyRoad]],
   assassin:[['Land six unseen opening blows',()=>G.deeds.ambush>=6],
     ['Scout Eastford and free the caged goblin',()=>discovered(ford)&&G.rescued.includes('cage')]],
-  trapper:[['Recover the trapper’s pack and free Fern',()=>G.found.snareKit&&G.found.fern]]
+  trapper:[['Recover the trapper’s pack and free Fern',()=>G.found.snareKit&&G.found.fern]],
+  king:[null,null,null,null,['Reach 18, win the Queen and earn all four road charters at trust 2',
+    ()=>P.lv>=18&&G.boss.queen==='recruited'&&charterCount()===4]]
 }
+const charterCount=()=>charters.filter(c=>G.people[c.id]?.trust>=2).length
 const alliedTribes=()=>Object.values(G.tribes).filter(t=>t.status==='allied').length
 // Keep level 14 sufficient. A successful defence can bring the same rite forward.
 for(const [k,form] of Object.entries(FORMS))if(form.tier===3){
@@ -3327,6 +3407,7 @@ for(const [k,form] of Object.entries(FORMS))if(form.tier===3){
 function deedProgress(k,i){
  const casts=n=>Math.min(G.deeds.casts,n)+'/'+n+' foes'
  const stone=G.found.stone?'Echo stone found':'Seek the Echo stone'
+ if(k==='king'&&i===4)return charterCount()+'/4 trusted towns · '+(G.boss.queen?'Queen won':'Seek the Queen')
  if(k==='shaman'&&i===0)return stone+' · '+casts(6)+(G.found.herbalLore?' · Heartwell studied':'')
  if(k==='shaman'&&i===1)return (Number(!!G.found.stone)+Number(!!G.found.hollow))+'/2 landmarks'
  if(k==='hob'&&i===1)return Math.min(12,G.deeds.blows)+'/12 blows'+(G.deeds.champion?' · strong foe defeated':'')
@@ -3556,6 +3637,12 @@ function newRegion(){
 }
 function regionalTurn(w){
  const roll=rng(w.seed+(++w.turn))
+ if(G.flags.won)for(const c of charters){
+   const land=G.people[c.id]
+   if(land?.trust>=2&&w.turn-land.turn>=3){
+     land.stores=Math.min(3,land.stores+1);land.turn=w.turn
+   }
+ }
  const hunt=Number(roll()<w.pack/9 && w.north>1)
  const migration=w.herd>5 && w.north<7 ? Number(roll()<.62) : w.north>4?-1:0
  w.north=clamp(w.north+migration-hunt,1,9)
@@ -3936,6 +4023,8 @@ function knownPlaces(){
  for(const o of sites){
    if(tribes[o.id]&&G.q>=tribes[o.id].q){
      places.push({...o,name:o.name+' · '+tribeState(o.id).status})
+   }else if(G.flags.won&&G.people[o.id]?.trust){
+     places.push({...o,name:o.name+' · Trust '+G.people[o.id].trust+' · Stores '+G.people[o.id].stores})
    }else if(o.visible()||G.found[o.id]&&['spring','stone','hearth','hollow'].includes(o.id)){
      places.push({...o,name:o.name+(G.found[o.id]?' · visited':'')})
    }
@@ -4073,8 +4162,11 @@ function windup(m,tg,b,rush=false){
  const delay=m.k==='mage'?.9:m.k==='hero'?.85:m.k==='ssarak'?.7:rush?.55:b.armor?.52:m.k==='orc'?.46:b.range?.42:m.k==='wolf'?.26:.32
  m.face=tg.x<m.x?-1:1
  m.wind={rush,left:delay,total:delay,a:Math.atan2(tg.y-m.y,tg.x-m.x),tg}
+ if(m.captain&&!tg.totem&&now>=(m.bashAt||0)){
+   m.bashAt=now+5;m.wind.left=m.wind.total=1.05;m.wind.zone={x:m.x,y:m.y,r:105}
+ }
  if(m.k==='mage'&&!tg.totem)m.wind.zone={x:tg.x,y:tg.y,r:60}
- m.strike=now+delay+.12
+ m.strike=now+m.wind.total+.12
 }
 function releaseAttack(m,b,dt){
  const w=m.wind
@@ -4243,6 +4335,12 @@ function update(dt){
  if(P.spin>0){P.spin-=dt;P.spinT=(P.spinT||0)-dt;if(P.spinT<=0){P.spinT=.2;for(const e of mobs)if(hostile(e)&&dist(e,P)<80+e.r)hit(e,atkOf()*.8,{skill:true,quiet:1,kb:60,x:P.x,y:P.y});slash(now*12,80,TAU,'#ff9a7a')}}
 
  spawnT-=dt;if(spawnT<=0){spawnT=1.2;spawnTick();pairHunters();reveal(P.x,P.y);
+  // Retreat abandons the entire challenge. Never award control for a despawn.
+  const company=mobs.find(m=>m.company&&!m.dead)?.company
+  if(company&&dist(P,tp(charters.find(c=>c.id===company).tile))>880){
+    for(const m of mobs)if(m.company===company)m.dead=true
+    toast('The guild regroups. Challenge them again at the flag.')
+  }
   mobs.forEach(m=>{if(!m.boss&&!m.raid&&!m.stray&&!m.watch&&!m.fleeing&&dist(m,P)>1900)m.dead=1})}
  // Orders are temporary. Work, trust and individual progression stay with the companion.
  if(order==='attack'&&(!focus||!hostile(focus)||dist(P,focus)>360||G.q>=3&&dazed(focus)))setOrder('follow')
@@ -4532,6 +4630,7 @@ let collapseTime=0
 function die(){closeQuick();setOrder('follow');S='dead';joy=null;act={};const lost={wood:Math.floor(G.res.wood/4),stone:Math.floor(G.res.stone/4)};G.res.wood-=lost.wood;G.res.stone-=lost.stone;
  show(`<div class="panel"><h2 class="red">You collapse…</h2><p class="sub">You dropped ${lost.wood} wood and ${lost.stone} stone. You wake up ${G.q>=2?'in '+esc(G.vname||'the goblin camp'):'back in the cave'}.</p><div class="row"><button class="big" id="wake">Wake up</button></div></div>`);
  $('wake').onclick=()=>{const sp=G.q>=2?{x:VC.x+30,y:VC.y+40}:tp(LOC.start);P.x=sp.x;P.y=sp.y;P.hp=P.maxHp;P.mp=P.maxMp;P.inv=2;
+  for(const m of mobs)if(m.company)m.dead=true
   if(raid&&raid.kind!=='ambient'){mobs.forEach(m=>{if(m.raid)m.dead=1});raid=null;raidTimer=20}
   if(G.flags.duel&&G.boss.ssarak!=='recruited'){mobs.forEach(m=>{if(m.k==='ssarak')m.dead=1});G.flags.duel=0}
   mobs.forEach(m=>{if(m.boss){m.hp=m.max;m.provoked=false;m.angry=0;m.wind=m.rush=null;m.dash=m.tele=0;m.x=m.home.x;m.y=m.home.y;unstick(m);if(m.k==='alpha')Object.assign(m,{hunting:false,returning:false,route:null,tele:0,dash:0})}});
@@ -4616,6 +4715,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
    if(m.boss&&!m.submit&&(m.angry||m.hp<m.max)){const bw=80;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,6);cx.fillStyle='#ffd34d';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),6);if(!MOB[m.k].human)label(MOB[m.k].n,m.x,bar-6,'#ffd34d',true)}
    else if(m.hp<m.max&&!m.submit){const bw=m.r*2;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,4);cx.fillStyle=dazed(m)?'#8fd3ff':'#e05544';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),4)}
    if(!fighting&&dazed(m)&&dist(m,P)<140&&(!woodland||G.q>=3))label(G.q>=3?'Name · 15 MP':'dazed',m.x,bar-6,'#8fd3ff');
+   if(m.captain)label(m.name,m.x,bar-5,'#ffd787',true)
    if(m.chief)label('Kes',m.x,bar-6,'#ffe8aa',true)
    if(!fighting&&m.ally&&dist(m,P)<120)label('ally',m.x,bar,'#b6f36a')}
   else if(o.f){
@@ -4948,7 +5048,7 @@ function questBrief(){
   'Name a beast or a goblin.','Visit the northern banner.','Defeat adventurers '+G.qc+'/4',
   'Palisade '+(G.bld.palisade?'✓':'✗')+'  ·  Forge '+(G.bld.forge?'✓':'✗'),'Defend the village.',
   G.flags.duel?'Win the duel.':'Find Ssarak at the lake.','Visit the Mire Clan.',
-  G.flags.hero?'Foes left: 0':'Defend the village.',G.boss.queen==='recruited'?'Explore Greenmire.':'Find the Spider Queen.'][G.q]||detail
+  G.flags.hero?'Foes left: 0':'Defend the village.',G.boss.queen!=='recruited'?'Find the Spider Queen.':nextCharter()?nextCharter().name+' · '+charterCount()+'/4':'East Road united.'][G.q]||detail
 }
 function updHud(){
  const threat=$('threat')

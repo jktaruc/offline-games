@@ -762,6 +762,72 @@ def economy(fresh,js,tick,click,page,shot,**kw):
     assert js("dist(P,VC)<90&&!tribeState('alpha').supply")
 
 
+@case(20)
+def borders(fresh,js,tick,click,page,shot,tap,ev,**kw):
+    fresh("""G.q=12;G.flags.won=G.flags.hero=1;G.notoriety=100;P.lv=17
+      G.people.departed={nell:true,porter:true,walker:true,mara:true,farmer:true}
+      G.res={wood:10,iron:10,stone:10,meat:10};P.maxHp=P.hp=450;P.atk=100
+      G.gear=3;doEvolve('hob');doEvolve('warlord')
+      Object.assign(P,tp([120,58]));P.y+=36""")
+    for i in range(4):
+        if i:
+            js(f"Object.assign(P,tp(charters[{i}].tile));P.y+=36")
+            tick(.4)
+        click('[data-a=use]')
+        if i==0:
+            shot('mill')
+            click('[data-choice="0"]')
+            assert js('G.people.croft.pact&&G.res.wood===6&&G.notoriety===85')
+        elif i<3:
+            click('[data-choice="0"]')
+        else:
+            shot('charter')
+            click('[data-choice="1"]')
+            assert js("mobs.filter(m=>m.company).length>=4")
+            shot('guild')
+            for _ in range(140):
+                if js('!!G.people.keep'): break
+                foe=js("mobs.filter(m=>m.company&&!m.dead).sort((a,b)=>dist(a,P)-dist(b,P)).map(m=>[m.x,m.y-8])[0]")
+                x,y=ev('p=>qa.screen(...p)',foe)
+                el=ev('p=>document.elementFromPoint(...p)?.id',[x,y])
+                if el=='cv':
+                    tap(*foe)
+                else:
+                    # Walk until the distant archer clears the HUD.
+                    key='d' if js('P.x')<foe[0] else 'a'
+                    page.keyboard.down(key)
+                    tick(.24)
+                    page.keyboard.up(key)
+                page.keyboard.press('j')
+                page.keyboard.press('k')
+                tick(.25)
+            assert js("G.people.keep?.trust===1&&!G.people.keep.pact&&charterCount()===3")
+    js("Object.assign(P,tp([143,58]));P.y+=36")
+    tick(.5)
+    click('[data-a=use]')
+    click('[data-choice="1"]')
+    js("for(let i=0;i<3;i++)regionalTurn(G.world);save()")
+    page.reload()
+    click('#cont')
+    tick(.4)
+    assert js('G.people.keep.stores===2&&charterCount()===4&&!mobs.some(m=>m.company)')
+    assert not js("fulfilled('king',4)")
+    js("P.lv=18;G.boss.queen='recruited';P.webT=2")
+    click('#evade')
+    assert js("fulfilled('king',4)&&!P.webT")
+    assert js('!nextCharter()&&!QUESTS[12].tg()')
+    shot('watch')
+    fresh("""G.q=12;G.flags.won=G.flags.hero=1;G.notoriety=0;G.world.watch=0
+      G.boss.queen='recruited';Object.assign(P,tp([120,58]));P.y+=36""")
+    assert js('dist(QUESTS[12].tg(),P)<50')
+    click('[data-a=use]')
+    assert 'Copper' in page.inner_text('[data-choice="1"]')
+    click('[data-choice="1"]')
+    js("Object.assign(P,VC);spawnT=0")
+    tick(.2)
+    assert js('!mobs.some(m=>m.company)&&!G.people.croft')
+
+
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',0),game.Server)
     threading.Thread(target=server.serve_forever,daemon=True).start()
