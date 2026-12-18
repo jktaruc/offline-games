@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#101d32" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Through Wild Eyes — Parramatta Park</title>
+    <!-- Resolve the shared v2 material loader against its existing asset root. -->
+    <base href="../parramatta-park-v2/" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="../through-wild-eyes/flight.css" />
+    <link
+      rel="preload"
+      href="../wild-parramatta-park/barlow.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
+  </head>
+  <body>
+    <canvas id="world" aria-label="Parramatta Park flight. Drag to look around."></canvas>
+    <section id="menu">
+      <div class="art"></div>
+
+      <div class="location"><i data-i="pin"></i>Parramatta Park</div>
+      <h1><small>Through</small>Wild Eyes</h1>
+      <div class="start">
+        <div class="kicker">Free Roam</div>
+        <div class="choose">
+          <button id="cockatoo" class="choice" aria-label="Fly as a sulphur-crested cockatoo">
+            <i data-i="sun"></i><span><small>Sulphur-crested</small>Cockatoo</span
+            ><i data-i="go"></i>
+          </button>
+          <button id="fox" class="choice" aria-label="Fly as a grey-headed flying-fox">
+            <i data-i="moon"></i><span><small>Grey-headed</small>Flying Fox</span
+            ><i data-i="go"></i>
+          </button>
+        </div>
+      </div>
+      <div id="top">
+        <button id="guide" class="glass round" aria-label="How to fly">
+          <i data-i="game"></i>
+        </button>
+        <button class="round glass sound" aria-label="Sound"></button>
+        <button id="settings" class="round glass" aria-label="Settings">
+          <i data-i="tune"></i>
+        </button>
+      </div>
+      <button id="info" aria-label="About and credits">Ronin Lab <i data-i="info"></i></button>
+      <div id="loading" role="status" hidden>
+        <strong>Preparing the park</strong><progress max="1" value="0"></progress><span></span>
+      </div>
+      <noscript>Please enable JavaScript to fly.</noscript>
+    </section>
+    <section id="hud" hidden>
+      <div id="readout" class="glass">
+        <div id="state"><i data-i="feather"></i><strong></strong></div>
+        <small
+          ><i data-i="height"></i><span id="alt"></span> m &nbsp;·&nbsp;
+          <span id="vel"></span> km/h</small
+        >
+      </div>
+      <div id="toolbar">
+        <button class="glass" id="camera" aria-label="Switch camera">
+          <i data-i="camera"></i><span>3rd</span>
+        </button>
+        <button class="glass round" id="pause" aria-label="Pause"><i data-i="pause"></i></button>
+      </div>
+      <div id="hint" role="status"></div>
+      <button id="target" aria-label="Fly to marked perch" hidden>
+        <i data-i="branch"></i><span></span>
+      </button>
+      <div id="stick" role="group" aria-label="Steer by dragging">
+        <div class="base">
+          <b></b><b></b><b></b><b></b>
+          <div id="nub"></div>
+        </div>
+      </div>
+      <div id="controls">
+        <button id="perch" class="glass action" aria-label="Perch on nearby branch">
+          <i data-i="branch"></i><span>Perch</span>
+        </button>
+        <button id="land" class="glass action" aria-label="Land on the ground">
+          <i data-i="down"></i><span>Land</span>
+        </button>
+        <button id="flap" class="gold action"><i data-i="wing"></i><span>Take off</span></button>
+      </div>
+      <small id="credit"
+        >©
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a> ·
+        GA LiDAR · Mapzen</small
+      >
+    </section>
+    <dialog id="sheet">
+      <button id="close" class="round" aria-label="Close"><i data-i="close"></i></button>
+      <article id="tips">
+        <h2>How to fly</h2>
+
+        <p>
+          <i data-i="wing"></i
+          ><span
+            ><strong>Hold to climb.</strong> A cockatoo springs up. A flying fox drops first to open
+            its wings. Release to glide.</span
+          >
+        </p>
+        <p>
+          <i data-i="game"></i
+          ><span
+            ><strong>Steer with the stick.</strong> Pull up to climb, down to dive. Drag the scenery
+            to look around. Tap the camera to change views.</span
+          >
+        </p>
+        <p>
+          <i data-i="branch"></i
+          ><span
+            ><strong>Tap a gold branch</strong> or use Perch or Hang. The cockatoo can also land on
+            dry ground. Return guides the flying fox to the nearest roost. Flap to cancel.</span
+          >
+        </p>
+        <small
+          >WASD or arrows to steer · Space to flap · L to land or return · P for a branch · C for
+          camera · Esc to pause</small
+        >
+      </article>
+      <article id="controlsPage">
+        <h2>Flight settings</h2>
+        <label
+          >Graphics<select id="quality">
+            <option value="0">Low</option>
+            <option value="1">Medium</option>
+            <option value="2">High</option>
+            <option value="3">Ultra</option>
+          </select></label
+        >
+        <small id="qualityNote">Choose Low for a lighter start.</small>
+        <label>Steering<input type="range" id="sensitivity" min=".5" max="1.6" step=".1" /></label>
+        <label>Left-handed actions<input type="checkbox" id="left" /></label>
+        <label>Reduced camera motion<input type="checkbox" id="reduced" /></label>
+        <button class="secondary sound"></button>
+      </article>
+      <article id="atlas">
+        <h2>Flight area</h2>
+        <canvas
+          id="map"
+          width="880"
+          height="728"
+          aria-label="Map of branches between the river, Old Government House and George Street"
+        ></canvas>
+        <small
+          >North is up · White arrow is you · Gold dots are branches<br />© OpenStreetMap
+          contributors</small
+        >
+      </article>
+      <article id="about">
+        <h2>Parramatta Park</h2>
+        <p>
+          A Ronin Lab Free Roam preview in the
+          <a href="./" target="_blank" rel="noopener">V2 park</a>. Explore the corridor from George
+          Street to Old Government House and the river. The roost here is fictional. The
+          <a
+            href="https://www.greatersydneyparklands.nsw.gov.au/explore/grey-headed-flying-fox-camp"
+            target="_blank"
+            rel="noopener"
+            >real camp</a
+          >
+          is outside this area. Cover art is AI-generated.
+        </p>
+        <p>
+          Map data ©
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+            >OpenStreetMap contributors</a
+          >
+          (ODbL). Adapted LiDAR DEM © Commonwealth of Australia (Geoscience Australia) 2015, 2025,
+          <a href="https://doi.org/10.26186/89644" target="_blank" rel="noopener">5 m grid</a>,
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener"
+            >CC BY 4.0</a
+          >. Mapzen Terrain Tiles, Geoscience Australia 2017 and USGS.
+        </p>
+        <p>
+          Three.js · Poly Haven materials · Barlow Condensed by The Barlow Project Authors.
+          <a
+            href="https://github.com/jktaruc/offline-games/blob/main/docs/ASSET_MANIFEST.md"
+            target="_blank"
+            rel="noopener"
+            >Full credits</a
+          >
+        </p>
+      </article>
+      <article id="paused">
+        <h2>Free Roam</h2>
+        <div id="animal" class="species"></div>
+        <section class="pauseGrid">
+          <div>
+            <p>Start from another tree</p>
+            <div id="spots"><button>House</button><button>River</button><button>Gates</button></div>
+            <label
+              >Light<select id="light">
+                <option value="day">Day</option>
+                <option value="dusk">Dusk</option>
+                <option value="night">Night</option>
+              </select></label
+            >
+            <button class="secondary" id="home"><i data-i="wing"></i>Change animal</button>
+          </div>
+          <div>
+            <button class="secondary" id="showMap"><i data-i="pin"></i>Branch map</button>
+            <button class="secondary" id="help"><i data-i="game"></i>How to fly</button>
+            <button class="secondary" id="options"><i data-i="tune"></i>Settings</button>
+            <button class="secondary sound"></button>
+          </div>
+        </section>
+      </article>
+      <article id="error">
+        <h2>Flight unavailable</h2>
+        <p></p>
+        <a href="./">Open the park map</a><button class="secondary" id="low">Restart on Low</button>
+      </article>
+      <button id="ok" class="gold">Got it</button>
+    </dialog>
+    <script src="../through-wild-eyes/game.js"></script>
+  </body>
+</html>

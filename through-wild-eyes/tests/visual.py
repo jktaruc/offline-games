@@ -1,0 +1,115 @@
+"""Fixed-camera regression and optional simulation-time capture. No runtime debug API."""
+
+import base64, os, sys, subprocess
+from pathlib import Path
+from io import BytesIO
+from PIL import Image, ImageChops, ImageStat
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+out = root / "docs" / "benchmark"
+write = "--update" in sys.argv
+movie = "--movie" in sys.argv
+source = (root / "motion.js").read_text()
+anchor = "return { run, stop, reset, select, drawMap };"
+hook = """
+ window.frame = (i) => {
+   if(i===0){reset(species.start);clock=0;}
+   if(i===5)yawDrag=-0.82;
+   if(i===11)yawDrag=0;
+   if(i===14){launch();keys.add("Space")}
+   if(i===25)steer=.65;
+   if(i===33){keys.delete("Space");steer=0}
+   if(i===43)descend(true);
+   for(let k=0;k<5;k++)physics(1/60);
+   draw(1/12);
+   return [state,canvas.toDataURL("image/jpeg",.94).split(",")[1]]
+ };
+"""
+assert anchor in source
+with sync_playwright() as a:
+    b = a.chromium.launch(
+        executable_path=os.getenv("CHROMIUM"), args=["--enable-unsafe-swiftshader"]
+    )
+    p = b.new_page(
+        service_workers="block",
+        is_mobile=True,
+        has_touch=True,
+        viewport=dict(width=704, height=396),
+    )
+    p.set_default_timeout(90000)
+    p.add_init_script(
+        "const rAF=requestAnimationFrame;window.requestAnimationFrame=f=>f.name==='tick'?0:rAF(f)"
+    )
+    p.route(
+        "**/motion.js",
+        lambda r: r.fulfill(
+            body=source.replace(anchor, hook + anchor), content_type="text/javascript"
+        ),
+    )
+    p.goto("http://localhost:3000/through-wild-eyes/")
+    if movie:
+        enc = subprocess.Popen(
+            [
+                "ffmpeg",
+                "-loglevel",
+                "error",
+                "-y",
+                "-framerate",
+                "12",
+                "-f",
+                "image2pipe",
+                "-vcodec",
+                "mjpeg",
+                "-i",
+                "-",
+                "-pix_fmt",
+                "yuv420p",
+                "-vcodec",
+                "libx264",
+                "-crf",
+                "21",
+                "-threads",
+                "2",
+                "-movflags",
+                "+faststart",
+                str(out / "flight.mp4"),
+            ],
+            stdin=subprocess.PIPE,
+        )
+    for animal, rest in [("fox", "Hanging"), ("cockatoo", "Perched")]:
+        p.locator("#" + animal).tap()
+        p.wait_for_selector("#hud[data-state=" + rest + "]")
+        p.wait_for_load_state("networkidle")
+        ticks = {3: "contact", 8: "side", 15: "launch", 29: "bank", 40: "glide"}
+        if animal == "fox":
+            ticks[66] = "grip-turn"
+        states = set()
+        for i in range(122 if movie else max(ticks) + 1):
+            state, raw = p.evaluate("i=>frame(i)", i)
+            states.add(state)
+            jpg = base64.b64decode(raw)
+            if i in ticks:
+                file = out / (animal + "-" + ticks[i] + ".jpg")
+                print(file.name, state, flush=True)
+                if write:
+                    file.write_bytes(jpg)
+                else:
+                    ref = Image.open(file).convert("RGB")
+                    diff = ImageChops.difference(
+                        ref, Image.open(BytesIO(jpg)).convert("RGB")
+                    )
+                    for region in [(0, 0, 704, 396), (266, 96, 438, 300)]:
+                        assert max(ImageStat.Stat(diff.crop(region)).mean) < 9, (
+                            file.name
+                        )
+            if movie:
+                enc.stdin.write(jpg)
+        if movie:
+            assert state == rest and len(states) >= 4, states
+        p.locator("#pause").tap()
+        p.locator("#home").tap()
+    if movie:
+        enc.stdin.close()
+        assert enc.wait() == 0
+    b.close()

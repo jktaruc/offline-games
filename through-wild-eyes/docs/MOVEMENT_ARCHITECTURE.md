@@ -13,3 +13,17 @@ The V2 frame is metres east, up and south. Zero heading faces north. A shared Th
 Fly from all 24 sites, cancel an assisted approach, reacquire a branch and check the final position within 1 cm of the configured contact. Test both aspects, both cameras, concurrent touch inputs, keyboard and repeated species changes. Compare equal input traces for initial vertical velocity, turn angle and glide. Test state transitions independently of GPU speed, then capture WebGL frames to detect mesh or camera faults. Ground clearance and branch contact constrain reference points. They cannot prove individual toe placement or full-body collision.
 
 Future water movement needs depth, shoreline and surface velocity. Branch climbing needs a connected graph and multiple simultaneous contacts. Add these as independent motion solvers. Do not simulate them by retuning flight.
+
+## Repeatable input comparison
+
+The Chromium harness starts each at river branch 1 with the same heading, holds right and flap for one second and releases both for two seconds. Speed and rise are simulated world values. Steering and assistance are on default settings.
+
+|Measurement|Cockatoo|Flying fox|
+|---|---:|---:|
+|Height change at 0.2 s|+0.858 m|−0.423 m|
+|Horizontal speed at 1 s|10.57 m/s|5.73 m/s|
+|Heading change at 1 s|1.00 rad|0.65 rad|
+|Horizontal speed at 3 s|9.64 m/s|3.62 m/s|
+|Vertical speed at 3 s|−1.24 m/s|−1.17 m/s|
+
+Both species launch from every one of 24 starting branches. Each short flight must finish at the selected endpoint within 1 mm. The bird references the upper surface. The bat root lies 92 mm below that reference so its digits curl toward the underside. These are authored contact points. Grip success does not establish that every landing path avoids all foliage. The automated checks exercise two-finger steering, interrupted approaches, the altitude cap, a long return, dry ground and repeated switching.
