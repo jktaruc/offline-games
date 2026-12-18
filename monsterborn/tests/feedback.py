@@ -148,9 +148,15 @@ def crusade(fresh,js,click,finish,tick,shot,page,**kw):
     assert js("P.hp<75")
     for k in ['warboss','ssarak','alpha','queen']:
         fresh("G.q=5;G.bld.hut=1;const m=mkMob('%s',P.x+36,P.y,{provoked:true});m.hp=1"%k)
+        if k=='queen':
+            finish()
+            js("mobs[0].hp=1")
         assert js("!dazed(mobs[0])")
         click('[data-a=atk]')
         tick(.5)
+        if k=='queen':
+            assert js("G.flags.queenVictory&&!G.boss.queen")
+            finish()
         assert js("G.boss['%s']==='recruited'"%k),k
         finish()
         assert not page.locator('#nf').count()
@@ -809,15 +815,15 @@ def borders(fresh,js,tick,click,page,shot,tap,ev,**kw):
                 page.keyboard.press('k')
                 tick(.25)
             assert js("G.people.keep?.trust===1&&!G.people.keep.pact&&charterCount()===3")
-    js("Object.assign(P,tp([143,58]));P.y+=36")
-    tick(.5)
-    click('[data-a=use]')
+    assert 'Greywatch guild occupied' in page.inner_text('#ov')
+    assert 'Restore trust or collect stores' in page.inner_text('#ov')
     click('[data-choice="1"]')
     js("for(let i=0;i<3;i++)regionalTurn(G.world);save()")
     page.reload()
     click('#cont')
     tick(.4)
     assert js('G.people.keep.stores===2&&charterCount()===4&&!mobs.some(m=>m.company)')
+    assert js("G.flags.united&&G.notoriety<=20&&!G.world.watch&&!G.world.patrol")
     assert not js("fulfilled('king',4)")
     js("P.lv=18;G.boss.queen='recruited';P.webT=2")
     click('#evade')
@@ -902,6 +908,63 @@ def retest(fresh,js,tick,click,page,finish,**kw):
     tick()
     assert js("!raid&&tribeState('warboss').proven&&!tribeState('ssarak').proven")
     print('Totem opacity and faction-specific raid credit OK')
+
+
+@case(23)
+def coronation(fresh,js,tick,click,page,finish,shot,**kw):
+    fresh("""G.q=12;G.flags.won=G.flags.hero=1;G.vname='Mossgate'
+       P.lv=19;doEvolve('hob');doEvolve('warlord')
+       for(const [k,b] of Object.entries(BLD))G.bld[k]=b.max
+       for(const k of ['ssarak','warboss','queen'])G.boss[k]='recruited'
+       for(let i=0;i<6;i++)addFol('wolf','Fern')
+       Object.assign(P,ELDER);markBuildings();G.tod=479;G.kills=73""")
+    page.set_viewport_size(dict(width=390,height=844))
+    tick(.4)
+    page.set_viewport_size(dict(width=844,height=390))
+    tick(.4)
+    assert js("S==='play'")
+    page.set_viewport_size(dict(width=390,height=844))
+    tick(.4)
+    assert js("S==='play'&&G.day===2")
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    assert js("S==='pause'")
+    click('#res')
+    page.evaluate("""()=>{
+      Object.defineProperty(document,'hidden',{value:true,configurable:true})
+      document.dispatchEvent(new Event('visibilitychange'))
+      delete document.hidden
+    }""")
+    assert js("S==='pause'")
+    click('#res')
+    click('#bEvo')
+    assert 'Reach level 22' in page.inner_text('#ov') and not js("trialDone('king')")
+    click('#ex')
+    js("""for(const c of charters)G.people[c.id]={trust:2,stores:1,turn:0}
+        G.notoriety=96;mkMob('knight',crossing.x,crossing.y,{avenger:1});uniteRoad()
+        callWatch(crossing);checkEvo()""")
+    assert js("""G.notoriety===20&&!mobs.some(m=>m.avenger&&!m.dead)&&riteReady()==='king'""")
+    click('#bEvo')
+    assert 'Reach level 18' in page.inner_text('#ov') and 'level 22' not in page.inner_text('#ov')
+    click('#ex')
+    click('[data-a=use]')
+    click('button:has-text("Become Goblin King")')
+    finish()
+    tick(3)
+    summary=page.inner_text('#ov')
+    for text in ['Monsterborn: Fang to Crown','Long live the Goblin King','Credits','Level 19',
+                 'Followers 6','Towns united 4/4','Days 2','Kills 73','Keep playing']:
+        assert text in summary,summary
+    shot('coronation')
+    click('#continueKing')
+    assert js("S==='play'&&P.form==='king'")
+    page.reload()
+    click('#cont')
+    tick()
+    assert js("S==='play'&&P.form==='king'&&G.flags.united&&G.day===2")
+    js("""Object.assign(P,crossing)
+       for(let i=0;i<100;i++){regionalTurn(G.world);spawnTick()}""")
+    assert js("!G.world.watch&&!G.world.patrol&&!mobs.some(m=>human(m.k)&&!m.dead)")
+    print('Resize, blur, visibility, crown levels, summary, King resume and peaceful road OK')
 
 
 if __name__=='__main__':

@@ -40,7 +40,8 @@ game.FIXTURES += """,
        .sort((a,b)=>dist(P,a)-dist(P,b))
    const target=near[0],hero=near.find(m=>m.k==='hero')
    const foe=m=>m&&[m.k,Math.ceil(m.hp),Math.round(dist(m,P)),m.x,m.y]
-   return {S,q:G.q,form:P.form,trial:riteReady(),deeds:G.deeds,skill:G.st.skill,
+   const warning=near.find(m=>m.k==='queen')?.wind
+   return {dodge:!!warning?.kind&&warning.left<=.30,S,q:G.q,form:P.form,trial:riteReady(),deeds:G.deeds,skill:G.st.skill,
      boss:foe(mobs.find(m=>m.boss&&!m.dead&&(m.provoked||m.k==='queen'&&dist(m,P)<400))),
      team:fols.map(f=>[f.name,f.k,f.lv,f.evo]),claims:Object.values(G.tribes).map(t=>t.status),progress:G.qc,lv:P.lv,hp:Math.ceil(P.hp),max:P.maxHp,mp:Math.floor(P.mp),
      x:Math.round(P.x),y:Math.round(P.y),goal:goal&&[goal.x,goal.y,Math.round(dist(P,goal))],
@@ -98,6 +99,8 @@ def finish(page,travel):
         q=read()['q']
         for i in range(90):
             s=read()
+            if q==12 and s['S']=='talk':
+                return
             if s['q']!=q:
                 return
             assert s['S']=='play',s
@@ -162,6 +165,10 @@ def finish(page,travel):
             if q==8 and i==20:
                 shot('defence')
             eat(s)
+            if q==12 and s['dodge']:
+                key('l')
+                s=tick(.32)
+                continue
             if foe:
                 _,_,d,x,y=foe
                 if warrior and q in (5,6,8) and not s['deeds'].get('commandStrike') and d<125:
@@ -329,8 +336,10 @@ def finish(page,travel):
         print('Win persisted in free roam after reloading')
         if warrior:
             objective()
+            assert 'Every thread' in page.inner_text('#dtext')
             shot('queen')
-            combat(12,200)
+            talk()
+            combat(12,240)
             assert any(f[1]=='queen' for f in read()['team'])
             shot('brood')
             print('Free roam',read(),ev('qa.metrics()'))
