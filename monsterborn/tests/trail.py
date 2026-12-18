@@ -104,11 +104,10 @@ def north(page, tick, click, travel, shot):
         for _ in range(16):
             if read()['wood']>=8:
                 break
+            before=read()['wood']
             tree=read()['tree']
             travel(tree['x'],tree['y'])
-            page.keyboard.down('j')
-            tick(1.2)
-            page.keyboard.up('j')
+            assert read()['wood']==before+2
         print('Harvest',read())
         assert read()['wood']>=8
         travel(2192,1920)

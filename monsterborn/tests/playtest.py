@@ -133,6 +133,11 @@ def run(browser, mobile, continue_north=None):
         for k in names: page.keyboard.up(k)
         tick(.04)
     try:
+        page.wait_for_selector('#nw')
+        assert page.title()=='Monsterborn: Fang to Crown'
+        assert page.inner_text('#ov h2')=='MONSTERBORN'
+        assert page.inner_text('#ov h3')=='FANG TO CROWN'
+        page.screenshot(path=OUT/('title-mobile.png' if mobile else 'title.png'),scale='css')
         click('#nw button')
         tick()
         assert dialogue()==5
@@ -431,19 +436,16 @@ def checks(page,shot,tick,mobile):
         before=ev('p=>qa.node(...p)',[x,y])
         assert before[0]==t and before[1]==0,before
         tap(*ev('p=>qa.screen(...p)',[wx,wy]))
-        tick(.8)
+        tick(.5)
         after=ev('p=>qa.node(...p)',[x,y])
-        assert after[:4]==before[:4] and not after[-1],after
+        assert after[0]==t and 0<after[1]<hits and after[2:4]==before[2:4],after
         assert abs(ev('qa.state().y')-wy+32)<1
         if t==1:
             assert after[4]>0,after
             opacity=ev('p=>qa.coverTest(...p)',[wx,wy])
             assert opacity==[.4,.7,1,.4,1],opacity
             shot('canopy-mobile' if mobile else 'canopy')
-        for _ in range(hits):
-            if mobile: page.tap('[data-a=atk]')
-            else: page.keyboard.press('j')
-            tick(.4)
+        tick(1.6)  # No additional tap or Attack input.
         cut=ev('p=>qa.node(...p)',[x,y])
         assert cut[0]==0 and cut[2]==before[2]+2,cut
     # Test the one-way north entrance and the painted chamber passages.

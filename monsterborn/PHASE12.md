@@ -64,9 +64,17 @@ The playtest branch is `ronin/monsterborn-playtest-fixes`. The starting point wa
 
 **Performance and limits** · The two 40-actor journey samples measured 1.7 ms median and 3.1–5.5 ms p95 for the scripted frame call in headless Chromium. These figures exclude display presentation. Physical phones, Safari and the public host remain unverified. The next check is a hands-on campaign, especially timing the dodge and using the attack and map controls with one thumb.
 
+## 12F · Monsterborn: Fang to Crown
+
+The release follows 44ef5bd and uses cache version `phase12f-01`. The manifest, title screen, tab, game catalog and ending use the new name. The Greenmire region, manifest identity, game path and save keys stay unchanged.
+
+- **New game to free roam** · The seeded `nation.py` run uses game controls to recruit Fern, hunt, tap trees for wood, name Mossgate, become a Shaman, negotiate the three monster alliances, defend the village and defeat Aldric. It checks the title at both ends and reloads the finished save. The four road kills and victory in Hold the line are required. Diplomacy with Ssarak and Grumhak is still available.
+- **Alternative encounters** · `feedback.py` cases 9–13 check all three factions, dialogue key repeats, eating at full health, all seven human types, crowded captions, Ssarak’s duel, Ground Slam against the first raid, travel recovery and gathering. The duel adjustment leaves the recruited chief’s attack unchanged. Only the first raid gets the extra 90 HP and spacing.
+- **Compatibility** · `updates.py` exercises an upgrade from phase11-03 through phase12e-01, interrupted saving, retry and offline play. `playtest.py` also checks eight older releases, the desktop and touch opening, and tap-only tree and rock harvesting.
+
 ## Reproduce the checks
 
-From the game directory with Python Playwright, Chromium on PATH and full Git history including the 12D checkpoint, run each script below. CAPTURES sets the destination. Instrumentation is confined to the local test server. The update tests serve the original documents. The route driver uses read-only queries for navigation and a controlled clock. Later encounters use prepared scenarios and real browser inputs.
+From the game directory with Python Playwright, Chromium on PATH and full Git history including the 12E checkpoint, run each script below. CAPTURES sets the destination. Instrumentation is confined to the local test server. The update tests serve the original documents. The route driver uses read-only queries for navigation and a controlled clock. Later encounters use prepared scenarios and real browser inputs.
 
 ```sh
 export CAPTURES=/tmp/monsterborn-captures

@@ -147,13 +147,15 @@ def crusade(fresh,js,click,finish,tick,shot,page,**kw):
     tick(1)
     assert js("P.hp<75")
     for k in ['warboss','ssarak','alpha','queen']:
-        fresh("G.q=5;G.bld.hut=1;const m=mkMob('%s',P.x+36,P.y);m.hp=1"%k)
+        fresh("G.q=5;G.bld.hut=1;const m=mkMob('%s',P.x+36,P.y,{provoked:true});m.hp=1"%k)
         assert js("!dazed(mobs[0])")
         click('[data-a=atk]')
         tick(.5)
         assert js("G.boss['%s']==='recruited'"%k),k
         finish()
         assert not page.locator('#nf').count()
+        if k=='ssarak':
+            assert js("fols.find(f=>f.k==='ssarak').atk===22*.8")
     fresh("G.q=8;G.bld.palisade=1;markBuildings();G.people.pact=true")
     assert js("!QUESTS[8].chk()")
     js("raid={kind:'first',left:1};mkMob('knight',P.x+42,P.y,{raid:1,hp:1})")
@@ -178,7 +180,7 @@ def crusade(fresh,js,click,finish,tick,shot,page,**kw):
     assert js("mobs[0].atk===22&&mobs[0].wind?.left>.5")
     click('[data-a=atk]')
     tick(.5)
-    assert js("G.flags.hero&&!raid&&!mobs.some(m=>m.raid&&!m.dead)&&!texts.some(t=>t.s==='subdued!')")
+    assert js("G.flags.hero&&!raid&&!mobs.some(m=>m.raid)&&!texts.some(t=>t.s==='subdued!')")
     assert 'Foes left: 0' in page.text_content('#qd'),page.text_content('#qd')
     finish()
     tick(.5)
@@ -359,10 +361,7 @@ def controls(fresh,js,tick,click,tap,shot,page,**kw):
        setTile(76,46,1)""")
     tap(2448,1446)
     assert js("P.tgt?.resource?.x===2448")
-    tick(1)
-    page.keyboard.down('j')
-    tick(1.3)
-    page.keyboard.up('j')
+    tick(2.3)
     assert js('get(76,46)===0&&G.res.wood===2')
     fresh("G.q=3;Object.assign(P,tp([71,66]))")
     report=js("""(()=>{
@@ -377,6 +376,182 @@ def controls(fresh,js,tick,click,tap,shot,page,**kw):
     })()""")
     assert report>3,report
     print('Meadow pairs',report)
+
+
+@case(9)
+def treaties(fresh,js,tick,tap,click,finish,**kw):
+    for leader,member in [('alpha','wolf'),('ssarak','lizard'),('warboss','orc')]:
+        fresh("""G.q=5;Object.assign(P,tp([97,58]));P.hp=P.maxHp=500
+          addFol('wolf','Fern');addFol('goblin','Reed')
+          window.chief=mkMob('%s',P.x+64,P.y)
+          window.scoutMob=mkMob('%s',P.x-50,P.y,{spd:0})
+          qT=1000"""%(leader,member))
+        # Proximity, regular orders, guard duty, focus and a pending player swing
+        # are all distinct from a player hit.
+        assert js("""(()=>{
+          for(const command of ['follow','defend','hold','attack']){
+            for(const target of [chief,scoutMob]){
+              setOrder(command,target)
+              for(let i=0;i<20;i++)update(.04)
+              if(fols.some(f=>f.foe)||companionTarget(fols[0],target,true))return false
+              hit(target,40,{src:'fol'})
+              if(target.hp!==target.max||chief.hunting||chief.pursuing)return false
+            }
+          }
+          setOrder('follow')
+          return true
+        })()"""),leader
+        x,y=js('[chief.x,chief.y]')
+        tap(x,y-12)
+        assert js("P.tgt.m===chief&&!companionTarget(fols[0],P,false)")
+        tick(.85)
+        assert js("chief.provoked&&chief.hp<chief.max&&fols.some(f=>f.foe===chief)&&scoutMob.hp===scoutMob.max"),leader
+        js("hit(scoutMob,1,{melee:true});setOrder('attack',scoutMob)")
+        assert js("companionTarget(fols[0],P,false)===scoutMob")
+        js("claim('%s','allied');hit(scoutMob,120,{src:'fol'})"%leader)
+        tick(.4)
+        assert js("scoutMob.ally&&scoutMob.hp===scoutMob.max-1&&!fols.some(f=>f.foe)"),leader
+        fresh("""G.q=10;Object.assign(P,tp([97,58]));addFol('wolf','Fern')
+            window.rival=mkMob('%s',P.x+52,P.y);doEvolve('hob')"""%leader)
+        click('[data-a=skill]')
+        tick(.2)
+        assert js("rival.hp===rival.max&&!rival.provoked"),leader
+        if leader!='ssarak':
+            js("border('%s')"%leader)
+            click('button:has-text("Challenge the leader")')
+            tick(.6)
+            assert js("rival.provoked&&rival.pursuing&&fols[0].foe===rival")
+        print(leader,member,'neutral, first strike, assistance, alliance OK')
+
+
+@case(10)
+def keyboard_and_trial(fresh,js,tick,click,page,shot,**kw):
+    for key in ['Space','e']:
+        fresh('G.qc=5;Object.assign(P,{x:ELDER.x-32,y:ELDER.y})')
+        page.keyboard.press('e')
+        assert js("S==='talk'")
+        while js('dlgQ.length'):
+            page.keyboard.press(key)
+        page.keyboard.down(key)
+        page.keyboard.down(key)  # the OS repeat goes to the newly focused input
+        page.keyboard.up(key)
+        assert 'Name your village' in page.inner_text('#ov')
+        assert page.input_value('#nmi')=='Greenhollow'
+        if key=='Space':shot('greenhollow')
+        page.keyboard.press('e')
+        assert page.input_value('#nmi')=='e'
+        click('#nf button')
+        assert js("G.vname==='e'")
+    fresh("G.q=5;G.track='hob';G.res.meat=6;P.hp=P.maxHp")
+    for i in range(5):
+        click('[data-a=eat]')
+        tick(.13)
+        assert js('P.hp===P.maxHp&&G.st.eat===%d'%(i+1))
+    page.keyboard.press('q')
+    assert js("fulfilled('hob',1)&&G.res.meat===1&&G.st.eat===5")
+    print('Space and E held across naming, five full-HP portions and no waste after trial OK')
+
+
+@case(11)
+def humans_and_captions(fresh,js,tick,shot,**kw):
+    fresh("G.q=5;G.bld.hut=3;Object.assign(P,tp([97,58]))")
+    types=js("""(()=>{
+        const kinds=Object.keys(MOB).filter(k=>MOB[k].sp==='human'||MOB[k].human)
+        for(const k of kinds){
+          const m=mkMob(k,P.x+32,P.y,{hp:1})
+          if(dazed(m)||nameable(m)||available(m)||actionLabel(m)==='Name'||recruitTarget())throw Error(k)
+          nameMob(m);addFol(k,'Human')
+          if(S!=='play'||fols.length)throw Error(k)
+          m.dead=1
+        }
+        const mage=mkMob('mage',P.x+32,P.y)
+        hit(mage,1000,{melee:true})
+        if(!mage.dead||texts.some(t=>t.s==='subdued!'))throw Error('mage survived')
+        return kinds
+    })()""")
+    assert len(types)>=7
+    print('No human naming, recruitment or subdual',types)
+    fresh("""G.q=11;Object.assign(P,tp([97,58]));raid={kind:'hero',left:5}
+      for(const k of ['wolf','goblin','orc'])addFol(k,'Friend '+k)
+      for(const [i,k] of ['hero','knight','mage','novice','cleric'].entries())
+        mkMob(k,P.x+66,P.y+40*(i-2),{raid:1,cd:3})""")
+    names=js("""(()=>{
+       const words=[],fill=cx.fillText
+       cx.fillText=function(word,...args){words.push(String(word));return fill.call(this,word,...args)}
+       try{draw()}finally{cx.fillText=fill}
+       return words
+    })()""")
+    assert any('Aldric' in word for word in names),names
+    assert 'Moss' in names,names
+    assert not any(s in word for word in names for s in ['Friend','Knight','Mage','Novice','Cleric','15 MP']),names
+    shot('clash')
+
+
+@case(12)
+def balance(fresh,js,click,tick,finish,shot,**kw):
+    fresh("""G.q=9;G.flags.raid1=1;P.lv=11;doEvolve('hob');P.maxHp=P.hp=238
+        P.x=SSNPC.x+38;P.y=SSNPC.y;P.inv=0""")
+    click('[data-a=use]')
+    click('button:has-text("Challenge Ssarak")')
+    finish()
+    assert js("G.flags.duel&&mobs.find(m=>m.k==='ssarak').provoked")
+    tick(1.1)
+    shot('duel')
+    tick(1.76)
+    hp=js('P.hp')
+    print('238 HP solo Hobgoblin after three seconds with Ssarak',round(hp,1))
+    assert 158<hp<238,hp
+    fresh("""G.q=8;G.bld.palisade=G.bld.forge=1;markBuildings()
+        G.people.pact=true;doEvolve('hob');P.maxHp=P.hp=238;P.atk=36
+        P.x=VC.x+17*T;P.y=VC.y;startRaid('first')""")
+    assert js("!QUESTS[8].chk()&&!G.flags.raid1&&raid.left===8")
+    click('[data-a=skill]')
+    assert js("mobs.some(m=>m.raid&&m.hp<m.max)")
+    tick(2)
+    print('Raiders left after a direct Ground Slam and two seconds',js('raid?.left'))
+    assert js("G.q===8&&!G.flags.raid1&&raid.left>=5&&mobs.some(m=>m.raid&&m.hp===m.max)")
+
+
+@case(13)
+def interruptions(fresh,js,click,tick,tap,page,**kw):
+    fresh("""G.q=9;G.bld.palisade=1;markBuildings()
+        P.x=VC.x+64;P.y=VC.y+50;qT=1000;spawnT=1000""")
+    click('#mapBtn')
+    click('#walkQuest')
+    tick(.6)
+    assert js("P.tgt?.questTrip&&dist(P,SSNPC)>800")
+    js("P.tgt.path.length=0")
+    tick(.2)
+    assert js('P.tgt?.path.length>0')
+    js("P.tgt.slow=1;P.tgt.t=1;P.tgt.retried=true;P.tgt.path=[{x:VC.x+11*T,y:VC.y+4*T}]")
+    gap=js("""(()=>{
+       for(let i=0;P.tgt&&i<1800;i++)update(.04)
+       return dist(P,SSNPC)
+    })()""")
+    assert gap<58,gap
+    js('G.q=10')
+    click('#mapBtn')
+    click('#walkQuest')
+    tick(.6)
+    assert js('P.tgt?.questTrip')
+    js('hurtP(20)')
+    assert js('!P.tgt')
+    fresh("""G.q=3;Object.assign(P,tp([72,46]))
+       for(let i=72;i<78;i++)for(let j=43;j<48;j++)setTile(i,j,0)
+       setTile(76,46,7);setTile(75,45,1)""")
+    tap(2448,1488)
+    tick(.8)
+    assert js("P.tgt?.resource&&thp[tid(76,46)]>0")
+    page.keyboard.down('a')
+    tick(.2)
+    page.keyboard.up('a')
+    tick(1.3)
+    assert js("!P.tgt&&get(76,46)===7&&!G.st.gather")
+    tap(2448,1488)
+    tick(2)
+    assert js("get(76,46)===0&&get(75,45)===1&&G.res.stone===2&&!G.res.wood")
+    print('Route recovery, combat interruption, gathering cancellation and exact rock OK')
+
 
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',0),game.Server)

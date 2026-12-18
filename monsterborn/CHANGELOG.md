@@ -1,6 +1,15 @@
-# MONSTERBORN · Greenmire Forest
+# Monsterborn: Fang to Crown
 
 ## Phase 12 · Greenmire Forest
+
+### phase12f-01 · Fang to Crown
+
+- The game has a new title. Greenmire Forest, your saved adventures and the game link stay the same.
+- Your warband waits for your first hit or a challenge before joining a fight with the North Pack, Reed Kin or Mire Clan. Their leaders let you approach in peace.
+- Hold the line remains mandatory before the crusade. The raiders approach in groups and have 90 more HP each. Ssarak hits less hard and gives more warning in his duel.
+- Gob has a gold ring at his feet. In battle, only the player and bosses keep their combatant names. Humans cannot be subdued or recruited. Surviving crusaders withdraw when Aldric yields.
+- Tap a tree or rock to walk over and start gathering. **Walk to objective** retries blocked turns. Taking damage or steering manually stops either action.
+- Holding Space or E through dialogue preserves the suggested village name. The first five portions of meat count for the Hobgoblin trial even at full health.
 
 ### phase12e-01 · Mossgate playtest fixes
 

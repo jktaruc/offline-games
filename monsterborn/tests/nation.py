@@ -20,7 +20,7 @@ game.FIXTURES += """,
      notoriety:G.notoriety,...G.res,party:fols.map(f=>f.down?0:Math.ceil(f.hp)),totem:G.totem,
      left:raid?.left||0,raid:raid?.kind,hero:foe(hero),near:foe(target),ready:P.scd<=0,
      won:G.flags.won,heroDown:G.flags.hero,sacked:G.people.sacked,
-     live:mobs.filter(m=>m.raid&&!m.dead).length}
+     live:mobs.filter(m=>m.raid&&!m.dead).length,withdrawn:!mobs.some(m=>m.raid)}
  }
 """
 
@@ -112,6 +112,7 @@ def finish(page):
         s=read()
         start=s['notoriety']
         counts=[]
+        first_contact=None
         low=s['hp']
         for i in range(limit):
             if s['S']=='talk' or s['q']!=q:
@@ -120,6 +121,8 @@ def finish(page):
             low=min(low,s['hp'])
             if s['left'] and (not counts or counts[-1]!=s['left']):
                 counts.append(s['left'])
+                if q==8 and len(counts)==2:
+                    first_contact=s['time']
                 assert s['left']==s['live']
             foe=s.get('hero') or s.get('near')
             if i%12==0:
@@ -142,8 +145,11 @@ def finish(page):
         if q in (8,11):
             print('Raid counts',counts+[s['left']],'lowest HP',low,'notoriety',start,s['notoriety'])
             assert counts and s['left']==s['live']==0 and s['notoriety']>=min(100,start+8)
+        if q==8:
+            assert first_contact and s['time']-first_contact>=4
+            print('First raider down to wave cleared',s['time']-first_contact,'seconds')
         if q==11:
-            assert s['heroDown'] and 'yield' in page.inner_text('#dtext')
+            assert s['heroDown'] and s['withdrawn'] and 'yield' in page.inner_text('#dtext')
             key('e')
             tick(.2)
             assert 'Foes left: 0' in page.inner_text('#dtext')
@@ -218,6 +224,8 @@ def finish(page):
         assert 12<=read()['lv']<=14
         combat(11,260)
         assert read()['won'] and 'Mossgate is a nation' in page.inner_text('#ov')
+        assert page.inner_text('#ov h3')=='Monsterborn: Fang to Crown'
+        assert page.title()=='Monsterborn: Fang to Crown'
         shot('nation')
         print('Mossgate is a nation')
         click('#cont')

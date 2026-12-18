@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="monsterborn-build" content="phase12e-01">
+<meta name="monsterborn-build" content="phase12f-01">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MONSTERBORN · Greenmire Forest</title>
-<meta name="claude:search" content="A playable open-world browser RPG where you are reincarnated as a weak goblin in a large forest. You explore caves, woods, a lake and a swamp, fight monsters and human adventurers, give names to monsters so they become loyal followers, build up a goblin village, and follow a story quest line while evolving toward Goblin King. Top-down 2D pixel-style action game in the spirit of reincarnated-as-a-monster isekai stories, with saves in the browser.">
+<title>Monsterborn: Fang to Crown</title>
+<meta name="application-name" content="Monsterborn: Fang to Crown">
+<meta property="og:title" content="Monsterborn: Fang to Crown">
+<meta name="claude:search" content="Monsterborn: Fang to Crown. A playable open-world browser RPG where you are reincarnated as a weak goblin in a large forest. You explore caves, woods, a lake and a swamp, fight monsters and human adventurers, give names to monsters so they become loyal followers, build up a goblin village, and follow a story quest line while evolving toward Goblin King. Top-down 2D pixel-style action game in the spirit of reincarnated-as-a-monster isekai stories, with saves in the browser.">
 <style>
 :root{color-scheme:dark;--bg:#13110c;--wall:#211c14;--ink:#f1e7d6;--dim:#b9a88f;--gob:#8bc34a;--torch:#f29b38;--blood:#d9473b;--card:#29211a}
 *{box-sizing:border-box;min-width:0}
@@ -19,7 +21,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--torch);outline-
 <meta name="theme-color" content="#10191b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Monsterborn">
+<meta name="apple-mobile-web-app-title" content="Monsterborn: Fang to Crown">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -622,7 +624,7 @@ const MOB={
  knight:{n:'Knight',hp:190,atk:19,spd:56,r:17,xp:40,col:'#9aa3ad',agg:280,sp:'human',human:1,armor:4,reach:23,drop:{iron:2}},
  alpha:{n:'Direwolf Alpha',hp:520,atk:18,spd:135,r:21,xp:300,col:'#4e5263',agg:280,sp:'wolf',boss:'dash',rec:1},
  queen:{n:'Spider Queen',hp:900,atk:22,spd:80,r:28,xp:600,col:'#5b2e6e',agg:260,sp:'spider',boss:'summon',rec:1,web:1},
- ssarak:{n:'Chief Ssarak',hp:800,atk:22,spd:95,r:20,xp:450,col:'#2f7a5a',agg:320,sp:'lizard',boss:'dash',rec:1},
+ ssarak:{n:'Chief Ssarak',hp:800,atk:22,duelAtk:14,cd:1.35,spd:95,r:20,xp:450,col:'#2f7a5a',agg:320,sp:'lizard',boss:'dash',rec:1},
  warboss:{n:'Warboss Grumhak',hp:1400,atk:28,spd:72,r:26,xp:800,col:'#5e7030',agg:300,sp:'orc',boss:'slam',rec:1},
  hero:{n:'Hero Aldric',hp:2600,atk:22,spd:92,r:22,xp:1500,col:'#d9b13b',agg:500,sp:'human',human:1,boss:'hero',armor:5}
 };
@@ -836,7 +838,7 @@ function actionLabel(o){
  if(o===fallenRogue)return 'Search'
  if(o===TOTEM)return 'Build'
  if(o.rank)return 'Steal'
- if(o.k)return 'Name'
+ if(o.k&&dazed(o))return 'Name'
  return o.action||'Talk'
 }
 function interact(o){
@@ -1918,7 +1920,12 @@ function unstick(e){
    }
    if(best&&near<=(d+.5)*T)break
  }
- if(best){Object.assign(e,best);e.route=null;if(e===P)e.tgt=null}
+ if(!best)return
+ Object.assign(e,best);e.route=null
+ if(e===P){
+   if(e.tgt?.questTrip)e.tgt.path=[]
+   else e.tgt=null
+ }
 }
 // Match the painted chamber's upper floor and keep both lower passages.
 function chamberWall(x,y){
@@ -1966,10 +1973,14 @@ function burst(x,y,c,n,v=150){for(let i=0;i<n;i++){const a=rand(0,TAU),s=rand(30
 let toastN=0;
 function toast(msg,col){const el=$('toast'),d=document.createElement('div');d.textContent=msg;if(col)d.style.color=col;el.appendChild(d);while(el.children.length>3)el.firstChild.remove();setTimeout(()=>{d.style.opacity=0;setTimeout(()=>d.remove(),400)},2600);return d}
 const hostile=m=>!m.ally&&!m.submit&&!m.dead;
-function nearestHostile(x,y,max,ex){let b=null,bd=max*max;for(const m of mobs){if(!hostile(m)||(ex&&ex.includes(m)))continue;const d=(m.x-x)**2+(m.y-y)**2;if(d<bd){bd=d;b=m}}return b}
+// Selection and proximity do not authorize a companion strike. A hit opens
+// combat with that individual only. A challenge opens it with the leader.
+const canAssist=m=>hostile(m)&&(!m.tribe||m.provoked)
+const canStrike=m=>hostile(m)&&(!m.boss||!m.tribe||m.provoked||m===P.tgt?.m)
+function nearestHostile(x,y,max,ex,eligible=canStrike){let b=null,bd=max*max;for(const m of mobs){if(!eligible(m)||(ex&&ex.includes(m)))continue;const d=(m.x-x)**2+(m.y-y)**2;if(d<bd){bd=d;b=m}}return b}
 
 /* ================= MOBS ================= */
-function mkMob(k,x,y,o={}){const b=MOB[k];const m={id:++uid,k,x,y,home:{x,y},r:b.r,hp:b.hp,max:b.hp,atk:b.atk,spd:b.spd*rand(.92,1.08),cd:rand(.5,1.5),flash:0,slow:0,vx:0,vy:0,face:1,wt:0,wx:x,wy:y,scd:3,...o};if(b.boss){m.boss=b.boss}unstick(m);m.home={x:m.x,y:m.y};fieldRelations(m);mobs.push(m);return m}
+function mkMob(k,x,y,o={}){const b=MOB[k];const m={id:++uid,k,x,y,home:{x,y},r:b.r,hp:b.hp,max:b.hp,atk:b.duelAtk??b.atk,spd:b.spd*rand(.92,1.08),cd:rand(.5,1.5),flash:0,slow:0,vx:0,vy:0,face:1,wt:0,wx:x,wy:y,scd:3,...o};if(b.boss){m.boss=b.boss}unstick(m);m.home={x:m.x,y:m.y};fieldRelations(m);mobs.push(m);return m}
 function mkFol(f){
  const b=MOB[f.k]
  G.followSeq=Math.max(G.followSeq||0,f.uid||0)
@@ -2248,13 +2259,13 @@ function companionTarget(f,anchor,guard){
  if(command==='retreat'||command==='regroup'||f.flee)return null
  const reach=guard?240:command==='hold'?f.r+38:command==='defend'?100:
     role==='Flanker'||role==='Scout'?190:140
- if(command==='attack'&&focus&&!(f.avoid===focus&&now<f.avoidUntil)){
+ if(command==='attack'&&focus&&canAssist(focus)&&!(f.avoid===focus&&now<f.avoidUntil)){
    if(f.hp<f.max*.45&&f.temper==='wary'&&f.loyalty<70)return null
    return focus
  }
  let best=null,priority=Infinity
  for(const m of mobs){
-   if(!hostile(m)||dazed(m)&&G.q>=3&&!raid||f.avoid===m&&now<f.avoidUntil)continue
+   if(!canAssist(m)||dazed(m)&&G.q>=3&&!raid||f.avoid===m&&now<f.avoidUntil)continue
    const chosen=command==='follow'&&!guard&&P.tgt?.m===m
    const d=dist(m,anchor)
    if(chosen&&d<225)return m
@@ -2366,7 +2377,9 @@ function lifeSpark(){
  burst(ally.x,ally.y-8,'#81efbd',10,60)
  addText(ally.x,ally.y-55,'+'+Math.ceil(heal),'#a2ffd6')
 }
-function hit(m,d,o={}){if(!hostile(m))return
+function hit(m,d,o={}){
+ if(!(o.src==='fol'?canAssist(m):canStrike(m)))return
+ if(m.tribe&&o.src!=='fol')m.provoked=true
  if(o.skill&&o.src!=='fol')lifeSpark()
  if((o.melee||o.skill)&&!m.angry&&!m.wind&&!m.boss&&heritage('sneak'))d*=1.25
  if(o.melee&&rank()){
@@ -2417,7 +2430,7 @@ function killMob(m){const b=MOB[m.k];
  if(m.guard)G.people.watchFell=true
  if(m.raid&&raid)raid.left=Math.max(0,raid.left-1)
  if(m.k==='hero')heroDown(m)}
-function hurtP(d){if(P.inv>0||S!=='play')return;d=Math.max(1,Math.round(d-defence()));P.hp-=d;if(P.tgt?.mapTrip||P.tgt?.npc){P.tgt=null;shownTarget=null;hudT=0}cue('hurt');P.inv=.35;shake=Math.max(shake,.15);addText(P.x-12,P.y-pr()-29,'-'+d,'#ff6b5b')}
+function hurtP(d){if(P.inv>0||S!=='play')return;d=Math.max(1,Math.round(d-defence()));P.hp-=d;cancelApproach();cue('hurt');P.inv=.35;shake=Math.max(shake,.15);addText(P.x-12,P.y-pr()-29,'-'+d,'#ff6b5b')}
 function hurtT(t,d){if(t===P)return hurtP(d);if(t.totem){if(G.camp.watch>0)d=Math.ceil(d*.65);G.totem-=d;addText(t.x,t.y-40,'-'+Math.round(d),'#ff9a6b');return}
  if(t.down)return;if(t.flee&&t.rejoin)d*=.35;if(t.brace>now)d*=.65;t.hp-=Math.max(1,d);t.flash=.1;if(t.hp<=0){t.loyalty=Math.max(0,t.loyalty-5);t.flee=false;t.rejoin=0;t.down=raid?7:30;burst(t.x,t.y,'#6a9a3a',10);toast(t.name+' is hurt and retreats to the village','#ffb3a6')}}
 
@@ -2426,7 +2439,7 @@ function slash(a,r,arc,col){fx.push({k:'slash',x:P.x,y:P.y,a,r,arc,life:.18,max:
 // One press can queue one more committed strike. A combat hold cannot
 // turn into gathering when its last target falls.
 function cancelApproach(){
- if(P.tgt?.npc||P.tgt?.mapTrip){P.tgt=null;shownTarget=null;hudT=0}
+ if(P.tgt?.npc||P.tgt?.mapTrip||P.tgt?.resource){P.tgt=null;shownTarget=null;hudT=0}
 }
 function pressAttack(){
  cancelApproach()
@@ -2437,8 +2450,14 @@ function pressAttack(){
  doAttack(act.harvest)
 }
 let swing=null
-function doAttack(gather=true){
+function doAttack(gather=true,node=null){
  if(P.acd>0||swing)return
+ if(node){
+   P.face=Math.atan2(node.y-P.y,node.x-P.x)
+   P.acd=.36
+   swing={a:P.face,time:.085,node}
+   return
+ }
  const foe=P.tgt?.m||nearestHostile(P.x,P.y,meleeReach()+26)
  if(foe && (!walking || P.tgt?.m))P.face=Math.atan2(foe.y-P.y,foe.x-P.x)
  act.queue=false
@@ -2446,23 +2465,35 @@ function doAttack(gather=true){
  P.acd=.36
  swing={a:P.face,time:bareHanded()?.055:.085,gather:gather&&!foe}
 }
-function strikePlayer({a,gather}){
+function strikePlayer({a,gather,node}){
+ if(node){
+   if(P.tgt?.resource===node&&dist(P,node)<=pr()+34){
+     slash(a,meleeReach(),2,'#f4ffd6')
+     gatherTile(node.x>>5,node.y>>5)
+     if(![1,7].includes(tileAt(node.x,node.y)))P.tgt=null
+   }
+   return
+ }
  const r=meleeReach();let any=false
- for(const m of mobs){if(!hostile(m))continue;const d=dist(m,P);if(d>r+m.r||!clearStrike(P,m))continue;if(Math.abs(angDiff(Math.atan2(m.y-P.y,m.x-P.x),a))<1||d<pr()+m.r){hit(m,atkOf(),{melee:true,kb:bareHanded()?18:150,x:P.x,y:P.y});any=true}}
+ for(const m of mobs){if(!canStrike(m))continue;const d=dist(m,P);if(d>r+m.r||!clearStrike(P,m))continue;if(Math.abs(angDiff(Math.atan2(m.y-P.y,m.x-P.x),a))<1||d<pr()+m.r){hit(m,atkOf(),{melee:true,kb:bareHanded()?18:150,x:P.x,y:P.y});any=true}}
  slash(a,r,2,any?'#ffdf80':'#f4ffd6')
  if(any){cue('hit');shake=Math.max(shake,.065)}
  else cue('slash')
  if(!any && gather){const fx0=P.x+Math.cos(a)*14,fy0=P.y+Math.sin(a)*14,ptx=Math.floor(P.x/T),pty=Math.floor(P.y/T);let tx=-1,ty=-1,bd=1e9;
   for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const X=ptx+ox,Y=pty+oy,tt=get(X,Y);if(tt!==1&&tt!==7)continue;const cxx=X*T+16,cyy=Y*T+16;if(Math.hypot(cxx-P.x,cyy-P.y)>pr()+34)continue;const d=Math.hypot(cxx-fx0,cyy-fy0);if(d<bd){bd=d;tx=X;ty=Y}}
-  const t=get(tx,ty);if(tx>=0)P.face=Math.atan2(ty*T+16-P.y,tx*T+16-P.x);
+  if(tx>=0)gatherTile(tx,ty)
+ }
+}
+function gatherTile(tx,ty){
+  const t=get(tx,ty)
+  P.face=Math.atan2(ty*T+16-P.y,tx*T+16-P.x);
   if((t===1||t===7)&&tx>1&&ty>1&&tx<MW-2&&ty<MH-2){const i=tid(tx,ty);thp[i]++;cue(t===1?'wood':'stone');const cx0=tx*T+16,cy0=ty*T+16;burst(cx0,cy0,t===1?'#6aa83a':'#9a958c',5,90);shake=Math.max(shake,.05);
-   if(thp[i]>=(t===1?3:4)){thp[i]=0;setTile(tx,ty,0);G.cut.push(i);const k=t===1?'wood':'stone';G.res[k]+=2;G.st.gather+=2;addText(cx0,cy0-10,'+2 '+k,'#ffd34d')}}}}
+   if(thp[i]>=(t===1?3:4)){thp[i]=0;setTile(tx,ty,0);G.cut.push(i);const k=t===1?'wood':'stone';G.res[k]+=2;G.st.gather+=2;addText(cx0,cy0-10,'+2 '+k,'#ffd34d')}}
+}
 function doSkill(){cancelApproach();if(P.scd>0)return;const f=P.form,A=atkOf();const costs={goblin:5,hob:12,shaman:10,sneak:8,warlord:20,berserker:15,hexer:14,storm:14,assassin:12,trapper:8,king:30};
  const c=Math.ceil(costs[f]*(hasGift('rune')?.75:1));if(P.mp<c){toast('Not enough magicules','#8fd3ff');P.scd=.3;return}
  const range=f==='assassin'?320:420
- // A blind throw near the trade banner should not start the Alpha fight.
- const alpha=mobs.find(m=>m.k==='alpha'&&!m.hunting&&!m.angry&&dist(m,P)>220)
- const n=P.tgt?.m&&hostile(P.tgt.m)&&dist(P,P.tgt.m)<range?P.tgt.m:nearestHostile(P.x,P.y,range,alpha?[alpha]:null);const aim=n?Math.atan2(n.y-P.y,n.x-P.x):P.face;let cd=1;
+ const n=P.tgt?.m&&hostile(P.tgt.m)&&dist(P,P.tgt.m)<range?P.tgt.m:nearestHostile(P.x,P.y,range);const aim=n?Math.atan2(n.y-P.y,n.x-P.x):P.face;let cd=1;
  const aoe=(R,m,kb)=>{for(const e of mobs)if(hostile(e)&&dist(e,P)<R+e.r)hit(e,A*m,{skill:true,kb,x:P.x,y:P.y})};
  switch(f){
   case'goblin':lastCast=now;P.face=aim;proj.push({k:'rock',x:P.x,y:P.y,vx:Math.cos(aim)*420,vy:Math.sin(aim)*420,dmg:A*1.6,r:6,life:1.1,hit:[]});cd=.7;break;
@@ -2483,7 +2514,14 @@ function doSkill(){cancelApproach();if(P.scd>0)return;const f=P.form,A=atkOf();c
   case'trapper':if(traps.length>=6){P.scd=.3;return}traps.push({x:P.x,y:P.y,arm:.5,boom:85,dmg:A*3});cd=.9;break;
   case'king':waves.push({x:P.x,y:P.y,r:10,max:280,dmg:A*3,hit:[]});P.buff=10;shake=.25;cd=5;break}
  lastCast=now;cue('cast');P.mp-=c;P.scd=cd*(specialist()?.68:1);G.st.skill++}
-function doEat(){if(G.res.meat<=0){toast('No meat. Hunt boars and wolves.');return}if(P.hp>=P.maxHp){toast('You are not hurt');return}G.res.meat--;burst(P.x,P.y-15,'#b1fa8b',9,65);G.st.eat=(G.st.eat||0)+1;P.hp=Math.min(P.maxHp,P.hp+40);addText(P.x,P.y-30,'+40','#7dff8a')}
+function doEat(){
+ if(G.res.meat<=0){toast('No meat. Hunt boars and wolves.');return}
+ const healed=Math.min(40,P.maxHp-P.hp)
+ if(!healed&&(G.st.eat>=5||P.form!=='goblin')){toast('You are not hurt');return}
+ G.res.meat--;G.st.eat=(G.st.eat||0)+1;P.hp+=healed
+ burst(P.x,P.y-15,'#b1fa8b',9,65)
+ addText(P.x,P.y-30,healed?'+'+Math.ceil(healed):'Meat '+G.st.eat+'/5','#7dff8a')
+}
 function recruitTarget(){
  if(G.q<3)return null
  let best=null,bd=90
@@ -2497,10 +2535,11 @@ function doUse(){
  if(S==='talk'){advance();return}
  const target=P.tgt?.npc||shownTarget||contextTarget()
  if(target){approach(target);return}
- if(P.tgt?.resource){toast('Stand beside it and use Attack.');return}
+ if(P.tgt?.resource)return
  toast('Tap a person or landmark to approach.')
 }
-const nameable=m=>!MOB[m.k].boss&&!m.boss&&!m.chief&&!MOB[m.k].human&&!m.ally&&!m.dead
+const human=k=>MOB[k].human||MOB[k].sp==='human'
+const nameable=m=>!human(m.k)&&!m.raid&&!MOB[m.k].boss&&!m.boss&&!m.chief&&hostile(m)
 const dazed=m=>nameable(m)&&m.hp<m.max*.3
 
 /* ================= NAMING / FOLLOWERS ================= */
@@ -2673,11 +2712,11 @@ function meetReed(){
 }
 site('reed',[61,46],'Reed',o=>citizen(o.x,o.y,1),meetReed,()=>G.q>=2&&!G.found.reed,'Talk')
 
-function addFol(k,name,boss){const b=MOB[k];const f=mkFol({k,name,lv:1,xp:0,max:Math.round(b.hp*(boss?.55:1.5)),atk:b.atk*(boss?.8:1.4),mode:'follow',boss:boss?1:0,evo:0});f.x=P.x+rand(-30,30);f.y=P.y+rand(-30,30);unstick(f);fols.push(f);G.fols=fols;return f}
+function addFol(k,name,boss){if(human(k))return;const b=MOB[k];const f=mkFol({k,name,lv:1,xp:0,max:Math.round(b.hp*(boss?.55:1.5)),atk:b.atk*(boss?.8:1.4),mode:'follow',boss:boss?1:0,evo:0});f.x=P.x+rand(-30,30);f.y=P.y+rand(-30,30);unstick(f);fols.push(f);G.fols=fols;return f}
 function nameMob(m){if(!dazed(m))return;if(G.q<3){toast('Something stirs inside you… but not yet.','#8fd3ff');return}
  if(folCount()>=folCap()){toast('No room: build more huts in the village ('+folCount()+'/'+folCap()+')','#ffb3a6');return}
  if(P.mp<15){toast('Naming needs 15 magicules','#8fd3ff');return}
- openName('Name this '+MOB[m.k].n,'Your magicules will flow into it. It becomes yours.',rname(),nm=>{if(m.dead){toast('It got away');return}P.mp-=15;m.dead=1;if(m.groveFlag)G.flags[m.groveFlag]=true;const f=addFol(m.k,nm);G.named++;save();burst(f.x,f.y,'#8fd3ff',24);toast(nm+' the '+MOB[m.k].n+' joins you!','#b6f36a')})}
+ openName('Name this '+MOB[m.k].n,'Your magicules will flow into it. It becomes yours.',rname(),nm=>{if(!dazed(m)){toast('It got away');return}P.mp-=15;m.dead=1;if(m.groveFlag)G.flags[m.groveFlag]=true;const f=addFol(m.k,nm);G.named++;save();burst(f.x,f.y,'#8fd3ff',24);toast(nm+' the '+MOB[m.k].n+' joins you!','#b6f36a')})}
 // Negotiating at a border and winning a duel are two routes to loyalty.
 // A treaty never fabricates a named companion or overwrites a recruited boss.
 const tribes={
@@ -2697,7 +2736,7 @@ function claim(k,status){
  if(k==='ssarak'){G.flags.lizAlly=1;delete G.flags.duel}
  for(const m of mobs){
    if(m.k===k || m.chief===k)m.dead=1
-   if(m.k===t.kind&&!m.stray&&!m.raid&&!m.groveFlag&&!m.avenger){m.ally=1;m.angry=0;m.wind=null}
+   if(m.k===t.kind&&!m.stray&&!m.raid&&!m.groveFlag&&!m.avenger){m.ally=1;m.angry=0;m.wind=m.rush=null;m.pursuing=false}
  }
  for(const f of fols)if(!f.down&&f.mode==='follow'&&dist(f,P)<300){
    const response=status==='allied'?3:status==='held'?(f.temper==='wary'?-4:2):1
@@ -2732,7 +2771,7 @@ function border(k){
    },f.status!=='contested'])
    else choices.push(['Challenge the leader',()=>{
      const boss=mobs.find(m=>m.k===k)
-     if(boss){boss.angry=1;boss.hunting=k==='alpha';boss.watch=460;toast(t.leader+' accepts your challenge!')}
+     if(boss){boss.provoked=true;boss.angry=1;boss.hunting=k==='alpha';boss.watch=460;toast(t.leader+' accepts your challenge!')}
    }])
  }
  choose(t.name,t.leader+' · '+f.status+' · Trust '+f.trust+' · '+rankName()+' · Authority '+authority()+
@@ -2763,9 +2802,13 @@ function fieldRelations(m){
    }
    return
  }
- if(m.raid||m.stray||m.chief||m.boss||m.groveFlag||m.avenger)return
- for(const [k,t] of Object.entries(tribes))if(m.k===t.kind && loyal(k)){
-   m.ally=1
+ // Captors, grove encounters and treasure guards act independently.
+ if(m.raid||m.stray||m.chief||m.groveFlag||m.avenger)return
+ for(const [k,t] of Object.entries(tribes)){
+   if(m.k!==t.kind&&m.k!==k)continue
+   if(k!=='ash')m.tribe=k
+   if(loyal(k))m.ally=1
+   if(m.k==='ssarak'&&G.flags.duel)m.provoked=true
    return
  }
 }
@@ -2794,6 +2837,11 @@ function heroDown(m){
    }
    recordDefence();raid.left=0;raid=null;raiseThreat(8);G.totem=totemMax()
    eproj=eproj.filter(p=>!p.raid)
+   // The surrender dialogue pauses the next update. Withdraw before drawing it.
+   mobs=mobs.filter(o=>!o.raid)
+   if(P.tgt?.m?.raid)P.tgt=null
+   if(focus?.raid)setOrder('follow')
+   for(const f of fols)if(f.foe?.raid)f.foe=f.slot=f.route=null
  }
  hudT=0
  talk([['Hero Aldric','I yield. Knights, lower your weapons.'],['Whisper','The crusade is over. The survivors withdraw. Foes left: 0.']])
@@ -2828,12 +2876,12 @@ const QUESTS=[
  {t:'Others like you',d:()=>'Follow the trail east to camp. Talk to Elder Gobb.',tg:()=>rank()>0?ELDER:P.y<=grove.y+80?localPoint(156,105):localPoint(390,355),chk:()=>false,xp:30,
   done:()=>{G.res.meat+=2;toast('Gobb gave you 2 meat.')}},
  {t:'Wolf trouble',d:()=>G.qc<5&&!loyal('alpha')?`Hunt northern wolves (${G.qc}/5) or trade at their banner.`:'Return to Elder Gobb.',tg:()=>G.qc<5&&!loyal('alpha')?tp(LOC.north):ELDER,chk:()=>false,xp:120},
- {t:'Chief of nothing',d:()=>`${G.res.wood<8?'Stand beside a tree and hold attack. Wood '+G.res.wood+'/8.':'Build a hut at the horned totem.'}`,tg:()=>TOTEM,chk:()=>G.bld.hut>=1||G.flags.ranger,xp:80,
+ {t:'Chief of nothing',d:()=>`${G.res.wood<8?'Tap a tree to chop it. Wood '+G.res.wood+'/8.':'Build a hut at the horned totem.'}`,tg:()=>TOTEM,chk:()=>G.bld.hut>=1||G.flags.ranger,xp:80,
   done:()=>{
     G.track='hob';G.flags.newTrial=true
     talk([['Elder Gobb',G.flags.ranger?'Your trail leads to shelter. You have earned the gift of names.':'A real roof! The young ones are fighting over it.'],
     ['Elder Gobb','Every hunt leaves a mark. Open Evolution to see the Hobgoblin trial. Follow a different path if you like. Come to me for your first rite.'],
-    ['Whisper','Namegiver awoke. Weaken a creature below 30% health, then choose Name for 15 magicules.'],
+    ['Whisper','Namegiver awoke. Weaken a monster below 30% health, then choose Name for 15 magicules.'],
     ['Elder Gobb',G.named?'Your companions can work or rest at our totem.':'You can also give one of our goblins a name at the totem.']]);checkEvo()}},
  {t:'The power of names',d:()=>'Name a weakened beast or a goblin at the totem.',tg:()=>TOTEM,chk:()=>G.named>=1||G.flags.ranger,xp:100,
   done:()=>{if(!loyal('alpha'))talk([['Elder Gobb','The northern pack trades at the banner. Bring seven meat for a pact, or challenge their Alpha.']])}},
@@ -2850,7 +2898,7 @@ const QUESTS=[
  {t:'The orc horde',d:()=>'Supply the Mire Clan at its banner or defeat Grumhak.',tg:()=>tp(tribes.warboss.tile),chk:()=>loyal('warboss'),xp:700,
   done:()=>talk([['Whisper','Alert: the human kingdom has declared Greenmire a threat.'],['Whisper','The Hero Aldric marches on {v} with knights.'],['Elder Gobb','Everyone to the village! This is the fight that decides everything.']],()=>{raidTimer=6})},
  {t:"The Hero's crusade",d:()=>G.flags.hero?'Aldric yielded. Foes left: 0':raid?`Defeat Aldric to break the crusade. Foes left: ${raid.left}`:'The Hero is coming from the east road. Defend the village.',tg:()=>TOTEM,chk:()=>G.flags.hero,xp:1200,
-  done:()=>talk([['Whisper','Achievement: a monster nation has been founded.'],['Elder Gobb','Long live Chief {name}! Long live {v}!'],['Elder Gobb','…They say a Spider Queen sleeps in the north-east mountain. Our chief is not done yet, I think.']],()=>{G.flags.won=1;save();S='menu';show(`<div class="panel"><h2 class="gold">${esc(G.vname)} is a nation</h2><p class="sub">You started as a nameless goblin in a cave. Now monsters and humans speak your name.<br>The world stays open: hunt the Spider Queen, evolve, grow your village.</p><div class="row"><button class="big" id="cont">Keep playing</button></div></div>`);$('cont').onclick=()=>{hide();S='play'}})},
+  done:()=>talk([['Whisper','Achievement: a monster nation has been founded.'],['Elder Gobb','Long live Chief {name}! Long live {v}!'],['Elder Gobb','…They say a Spider Queen sleeps in the north-east mountain. Our chief is not done yet, I think.']],()=>{G.flags.won=1;save();S='menu';show(`<div class="panel"><h3>Monsterborn: Fang to Crown</h3><h2 class="gold">${esc(G.vname)} is a nation</h2><p class="sub">You started as a nameless goblin in a cave. Now monsters and humans speak your name.<br>The world stays open: hunt the Spider Queen, evolve, grow your village.</p><div class="row"><button class="big" id="cont">Keep playing</button></div></div>`);$('cont').onclick=()=>{hide();S='play'}})},
  {t:'Free roam',d:()=>G.boss.queen==='recruited'?'Greenmire is yours. Explore, name monsters, grow the village.':'Optional: find the Spider Queen deep in the north-east mountain caves.',tg:()=>G.boss.queen==='recruited'?null:tp(LOC.queen),chk:()=>false,xp:0}
 ];
 function completeQuest(){const q=QUESTS[G.q];G.q++;G.qc=0;if(q.xp)gainXp(q.xp);toast('Quest complete: '+q.t,'#f29b38');if(q.done)q.done();save()}
@@ -2871,7 +2919,7 @@ const rk=evolutionOpen()&&riteReady()
    const ready=G.found.hearth&&G.found.stone
    choose('Keeper of the trails','A lone scout can serve the village. Find the abandoned camp on the western trail and the Echo stone north of us.',[
      ['Report both discoveries · travel alone',()=>{G.flags.ranger=true;qT=0},ready],
-     [G.q===3?'Help with the hut':'Learn about names',()=>talk([['Elder Gobb',G.q===3?'Hold attack beside a tree, then spend eight wood at our totem.':'Stand beside a weakened beast and choose Name. You can name goblins at the totem too.']])]
+     [G.q===3?'Help with the hut':'Learn about names',()=>talk([['Elder Gobb',G.q===3?'Tap trees to chop them, then spend eight wood at our totem.':'Stand beside a weakened beast and choose Name. You can name goblins at the totem too.']])]
    ])
    return
  }
@@ -2938,7 +2986,14 @@ function duelSsarak(){if(G.q<9){talk([['Lizardman','Ssss. Goblin. Go away before
 function startRaid(kind){const list=kind==='hero'?['hero','knight','knight','knight','archer','archer','mage','mage','cleric','novice','novice','novice']:kind==='first'?['novice','novice','novice','archer','archer','cleric','mage','knight']:Array.from({length:5+Math.floor(Math.random()*4)},()=>pick(['novice','novice','archer','mage','cleric','knight']));
  for(let i=0;i<Math.floor(G.notoriety/25);i++)list.push(i===3?'knight':i%2?'archer':'novice')
  raid={kind,left:list.length};G.totem=totemMax();
- list.forEach((k,i)=>{const x=VC.x+(17+i%3)*T,y=VC.y+rand(-60,60)+(i%2?30:-30);const m=mkMob(k,x,y,{raid:1,angry:1});m.home={x:VC.x,y:VC.y}});
+ // Send the first raid down the east road in files, two to three seconds apart.
+ list.forEach((k,i)=>{
+   const file=kind==='first'?Math.floor(i/3)*5:0
+   const x=VC.x+(17+i%3+file)*T,y=VC.y+rand(-60,60)+(i%2?30:-30)
+   const m=mkMob(k,x,y,{raid:1,angry:1})
+   if(kind==='first'){m.max+=90;m.hp=m.max}
+   m.home={x:VC.x,y:VC.y}
+ })
  toast(kind==='hero'?'The Hero is attacking the village!':'Raid! Adventurers are attacking the village!','#ff8a6b')}
 function raidLost(){toast('The totem fell! Raiders looted the village.','#ff6b5b');for(const k of['wood','stone','iron'])G.res[k]=Math.floor(G.res[k]/2);
  mobs.forEach(m=>{if(m.raid)m.dead=1});const k=raid.kind;raid=null;G.totem=totemMax();if(k!=='ambient')raidTimer=25}
@@ -3428,17 +3483,26 @@ function renderVillage(){S='menu';const r=G.res;
  $('vx').onclick=()=>{hide();S='play'}}
 
 /* ================= INPUT ================= */
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&!(e.target.type==='range'&&e.key==='Escape'))return;const k=e.key.toLowerCase();
+// A held dialogue key can repeat after focus has moved to the naming form.
+const advanceKeys=new Set()
+addEventListener('keydown',e=>{
+ if(advanceKeys.has(e.code)&&e.repeat){e.preventDefault();return}
+ if(e.target.tagName==='INPUT'&&!(e.target.type==='range'&&e.key==='Escape'))return;const k=e.key.toLowerCase();
  if(['arrowup','arrowdown','arrowleft','arrowright',' ','e'].includes(k)&&(S==='play'||S==='talk'))e.preventDefault();
  keys[k]=true;
- if(S==='talk'&&(k==='e'||k===' '||k==='enter'||k==='j')){advance();return}
+ if(S==='talk'&&(k==='e'||k===' '||k==='enter'||k==='j')){
+   e.preventDefault()
+   advanceKeys.add(e.code)
+   if(!e.repeat)advance()
+   return
+ }
  if(S!=='play'){if(k==='escape'&&(S==='menu'||S==='pause')&&!ov.querySelector('#nf')&&!ov.querySelector('[data-f]')){hide();S='play';bigmap=false}else if(k==='m'&&bigmap){toggleMap()}return}
  if(k==='escape'&&!quick.hidden){closeQuick();return}
  if(k==='r'&&!e.repeat){orderMenu();return}
  if(k==='escape'&&pickEnemy){endPicking();return}
  if(k==='j'||k===' '){pressAttack()}if(k==='k'){act.skill=1;doSkill()}if(k==='e')doUse();if(k==='q')doEat();if(k==='m')toggleMap();if(k==='escape'||k==='p')openPause()});
-addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;if(k==='j'||k===' ')act.atk=0;if(k==='k')act.skill=0});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;act={};joy=null});
+addEventListener('keyup',e=>{advanceKeys.delete(e.code);const k=e.key.toLowerCase();keys[k]=false;if(k==='j'||k===' ')act.atk=0;if(k==='k')act.skill=0});
+addEventListener('blur',()=>{advanceKeys.clear();for(const k in keys)keys[k]=false;act={};joy=null});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S==='play')openPause()});
 cv.addEventListener('pointerdown',e=>{if(S==='talk'){advance();return}if(S!=='play')return;const r=cv.getBoundingClientRect();joy={id:e.pointerId,ox:e.clientX-r.left,oy:e.clientY-r.top,x:e.clientX-r.left,y:e.clientY-r.top,t:performance.now()};cv.setPointerCapture(e.pointerId)});
 cv.addEventListener('pointermove',e=>{if(joy&&e.pointerId===joy.id){const r=cv.getBoundingClientRect();joy.x=e.clientX-r.left;joy.y=e.clientY-r.top}});
@@ -3473,14 +3537,15 @@ function markBuildings(){
  for(const e of [P,...fols,...mobs,...villagers]){
    unstick(e);e.route=null
  }
- if(P)P.tgt=null
+ if(P?.tgt?.questTrip)P.tgt.path=[]
+ else if(P)P.tgt=null
 }
-function findPath(ax,ay,bx,by,player=false,explored=false,follower=false){
+function findPath(ax,ay,bx,by,player=false,explored=false,follower=false,precise=false){
  const sx=Math.floor(ax/T),sy=Math.floor(ay/T),tx=Math.floor(bx/T),ty=Math.floor(by/T)
  const solid=(x,y)=>solidTile(x,y)||(explored&&!seen[tid(x,y)])||
    ((player||follower)&&occupied(x,y))||(x>=6&&x<=27&&y<=20&&blocked(x*T+16,y*T+16,player?pr():15))
  // Take a clear tap directly, without routing back through the tile centre.
- if(player&&!solid(tx,ty)&&Math.hypot(ax-bx,ay-by)<520&&
+ if(player&&!precise&&!solid(tx,ty)&&Math.hypot(ax-bx,ay-by)<520&&
     segmentClear({x:ax,y:ay,r:pr()},{x:bx,y:by},true,explored))return [{x:bx,y:by}]
  let closest=Infinity,stopRadius=0
  // A blocked goal can be approached from any reachable side.
@@ -3507,6 +3572,7 @@ function findPath(ax,ay,bx,by,player=false,explored=false,follower=false){
  // Starting at a tile edge can clip the first diagonal. Keep its centre as
  // a fallback, then remove waypoints only with full clearance.
  pts.unshift(tp([sx,sy]))
+ if(precise)return pts
  const path=[]
  let from={x:ax,y:ay,r:pr()}
  for(let i=0;i<pts.length;){
@@ -3591,7 +3657,7 @@ function tapAt(wx,wy){
    endPicking()
    if(!enemy||dist(P,enemy)>320){toast(enemy?'Move closer to give the order.':'Target selection cancelled.');return}
    setOrder('attack',enemy)
-   toast('Warband · '+MOB[enemy.k].n)
+   toast(canAssist(enemy)?'Warband · '+MOB[enemy.k].n:'Strike first for your warband to join in.')
    return
  }
  shownTarget=null;hudT=0
@@ -3636,6 +3702,10 @@ function tapAt(wx,wy){
      break
    }
  }
+ if(resource){
+   const x=resource.x>>5,y=resource.y>>5
+   if(x<=1||y<=1||x>=MW-2||y>=MH-2)resource=null
+ }
  const goal=resource||{x:wx,y:wy}
  P.tgt={...goal,resource,t:0,path:findPath(P.x,P.y,goal.x,goal.y,true)}
  fx.push({k:'ring',x:goal.x,y:goal.y,r0:4,r1:18,life:.35,max:.35,col:'#f6e7c8'})
@@ -3670,6 +3740,15 @@ function knownPlaces(){
 }
 // Trace a guide on the map for the active objective only. Opening distant
 // routes never moves the character, reveals adjacent sites or grants XP.
+// Re-route to the requested objective, even when the first route ended
+// on an adjacent tile. Tile centres avoid a second slide into the same corner.
+function rerouteObjective(t){
+ t.t=t.slow=0
+ t.path=findPath(P.x,P.y,t.x,t.y,true,false,false,true)
+ if(!t.path.length||dist(t.path.at(-1),t)>60){
+   toast('The route is blocked.');P.tgt=null
+ }
+}
 function questTrail(){
  const goal=QUESTS[G.q]?.tg?.()
  if(!goal||G.q<2||woodland||chamberView)return null
@@ -3714,7 +3793,7 @@ function toggleMap(){
  function walk(x,y){
    if(guide&&Math.hypot(guide.goal.x-x,guide.goal.y-y)<105){
      const path=guide.path
-     P.tgt={...path.at(-1),path,t:0,mapTrip:true,questTrip:true}
+     P.tgt={x:guide.goal.x,y:guide.goal.y,path,t:0,mapTrip:true,questTrip:true}
      hudT=0;shownTarget=null;toggleMap();return
    }
    if(x<0||x>=WW||y<0||y>=WH||!discovered({x,y})){
@@ -3735,7 +3814,7 @@ function toggleMap(){
    toggleMap()
  }
 }
-const touchGuide='Tap a trail or drag to walk. Tap a foe to fight.<br>Stand beside a tree and hold attack to gather.'
+const touchGuide='Tap a trail or drag to walk. Tap a foe to fight.<br>Tap a tree to chop or a rock to mine.'
 const controlsHint=keyboard=>matchMedia('(pointer:coarse)').matches?touchGuide:keyboard
 function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${standingLine()}<br>${nextStanding()}</p><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview==='field'?'Field test · ':G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()}<br>Wood ${G.res.wood} · Stone ${G.res.stone} · Iron ${G.res.iron} · Meat ${G.res.meat}</p>
  ${soundOptions()}<div class="row"><button class="big" id="res">Resume</button><button class="big alt" id="evb" ${evolutionOpen()?"":"hidden"}>Evolution</button><button class="big alt" id="sv">Save</button><button class="big alt" id="tt">Title screen</button></div><p class="keys">${controlsHint('Move WASD/arrows · Attack J or Space · Skill K · Use E · Eat Q · Map M')}</p></div>`);
@@ -3746,7 +3825,7 @@ function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paus
 // Wind-ups commit to a direction. Stepping out of the arc avoids the hit.
 function windup(m,tg,b,rush=false){
  if(dist(m,P)<270&&(m.k==='wolf'||rush||m.boss))cue('growl')
- const delay=m.k==='hero'?.85:rush?.55:b.armor?.52:m.k==='orc'?.46:b.range?.42:m.k==='wolf'?.26:.32
+ const delay=m.k==='hero'?.85:m.k==='ssarak'?.7:rush?.55:b.armor?.52:m.k==='orc'?.46:b.range?.42:m.k==='wolf'?.26:.32
  m.face=tg.x<m.x?-1:1
  m.wind={rush,left:delay,total:delay,a:Math.atan2(tg.y-m.y,tg.x-m.x),tg}
  m.strike=now+delay+.12
@@ -3855,16 +3934,15 @@ function update(dt){
    }
    if(t.questTrip)reveal(P.x,P.y)
    if(!t.path.length && !(t.npc && dist(P,t.npc)<58)){
-     if(t.npc)toast('No clear approach. Try the other side.')
-     P.tgt=null
+     if(t.questTrip&&dist(P,t)>60)rerouteObjective(t)
+     else if(t.resource&&dist(P,t.resource)<=pr()+34)doAttack(true,t.resource)
+     else{
+       if(t.npc||t.resource)toast('No clear approach. Try the other side.')
+       P.tgt=null
+     }
    }
  }else moveEnt(P,mxv*sp*dt,myv*sp*dt)
  if(ml>.05)P.face=Math.atan2(myv,mxv)
- if(t?.resource&&!P.tgt&&dist(P,t.resource)>pr()+34)toast('No clear approach. Try another side.')
- if(t?.resource&&!P.tgt&&dist(P,t.resource)<=pr()+34){
-   P.face=Math.atan2(t.resource.y-P.y,t.resource.x-P.x)
-   toast(tileAt(t.resource.x,t.resource.y)===1?'Hold Attack to chop wood.':'Hold Attack to mine stone.')
- }
  const moved=Math.hypot(P.x-bx,P.y-by)
  walking=moved>.001
  striding=ml>.73
@@ -3875,7 +3953,8 @@ function update(dt){
    t.t=moved<.01?t.t+dt:0
    if(t.t>.25||t.slow>.25){
      t.slow=0
-     if(t.m&&!t.retried){t.rp=0;t.t=0;t.retried=true}
+     if(t.questTrip)rerouteObjective(t)
+     else if(t.m&&!t.retried){t.rp=0;t.t=0;t.retried=true}
      else if(t.path && !t.retried){
        t.retried=true;t.t=0;t.path=findPath(P.x,P.y,t.x,t.y,true,t.mapTrip&&!t.questTrip)
      }else{if(t.npc||t.mapTrip||t.m)toast('The route is blocked.');P.tgt=null}
@@ -4005,7 +4084,7 @@ function update(dt){
   if(m.recoil>0){m.recoil-=dt;continue}
   let tg=null;
   const alpha=m.k==='alpha'
-  if(!m.ally){const agg=alpha&&m.hunting?600:m.angry?Math.max(420,m.watch||0):(m.watch||b.agg);if(agg){let bd=agg*(!m.angry&&!m.boss&&!m.raid?(hasGift('veil')?.65:heritage('sneak')?.8:1):1);const cands=[P,...fols.filter(f=>!f.down)];for(const c of cands){const d=dist(c,m);if(d<bd){bd=d;tg=c}}}
+  if(!m.ally&&(!m.boss||canAssist(m))){const agg=alpha&&m.hunting?600:m.angry?Math.max(420,m.watch||0):(m.watch||b.agg);if(agg){let bd=agg*(!m.angry&&!m.boss&&!m.raid?(hasGift('veil')?.65:heritage('sneak')?.8:1):1);const cands=canAssist(m)?[P,...fols.filter(f=>!f.down)]:[P];for(const c of cands){const d=dist(c,m);if(d<bd){bd=d;tg=c}}}
    if(m.raid){
      // Commit to the gate until inside. Ranged units cannot kite back into the forest.
      if(!m.inside&&dist(m,VC)<288)m.inside=true
@@ -4056,7 +4135,7 @@ function update(dt){
     else if(m.tele>0){m.tele=Math.max(0,m.tele-dt);spd=0;if(m.tele<=0){if(m.boss==='slam'){for(const c of[P,...fols])if(!c.down&&dist(c,m)<130)hurtT(c,m.atk*1.6);fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:130,life:.35,max:.35,col:'#ff7a3a'});shake=.35}else{m.dash=.42;m.dx=m.lockX??ux;m.dy=m.lockY??uy;m.connected=false}}}
     else if(m.scd<=0&&d<450&&wp===tg){m.scd=rand(2.6,3.6);
      if(m.boss==='summon'){for(let i=0;i<3;i++){const s=mkMob('spider',m.x+rand(-50,50),m.y+rand(-50,50));s.angry=1;s.max=s.hp=40}m.scd=6}
-     else{m.lockX=ux;m.lockY=uy;m.tele=m.boss==='slam'?.9:m.k==='hero'?.9:.55}
+     else{m.lockX=ux;m.lockY=uy;m.tele=(m.boss==='slam'||m.k==='hero'||m.k==='ssarak')?.9:.55}
      if(m.boss==='hero'&&m.hp<m.max*.5){for(let i=0;i<16;i++){const a=i*TAU/16;eproj.push({k:'light',raid:m.raid,x:m.x,y:m.y,vx:Math.cos(a)*200,vy:Math.sin(a)*200,dmg:m.atk*.6,r:7,life:3})}}}}
    if(!tg.totem||d>tg.r+m.r){}else spd=0;
    if(wp===tg&&b.range&&m.cd<=0&&d<b.range+60&&!tg.totem)windup(m,tg,b)
@@ -4102,7 +4181,7 @@ function update(dt){
  mobs=mobs.filter(m=>!m.dead);
  // projectiles
  for(const q of proj){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(!q.tower&&solidTile(q.x>>5,q.y>>5)&&tileAt(q.x,q.y)!==2){q.life=0;continue}
-  for(const e of mobs){if(!hostile(e)||q.hit.includes(e.id))continue;if(dist(e,q)<e.r+q.r){
+  for(const e of mobs){if(!(q.src==='fol'?canAssist(e):canStrike(e))||q.hit.includes(e.id))continue;if(dist(e,q)<e.r+q.r){
    if(q.k==='fire'){for(const o of mobs)if(hostile(o)&&dist(o,q)<q.boom+o.r)hit(o,q.dmg,{skill:true,kb:120,x:q.x,y:q.y});fx.push({k:'ring',x:q.x,y:q.y,r0:8,r1:q.boom,life:.3,max:.3,col:'#ff8a3d'});burst(q.x,q.y,'#ffb347',8);q.life=0;break}
    hit(e,q.dmg,{skill:q.k==='rock',kb:80,x:q.x,y:q.y,src:q.src});q.life=0;break}}
   if(q.life<=0&&q.k==='fire'&&!q.boomed){q.boomed=1}}
@@ -4111,15 +4190,15 @@ function update(dt){
   for(const c of[P,...fols]){if(c.down)continue;if(dist(c,q)<(c===P?pr():c.r)+q.r){hurtT(c,q.dmg);if(q.k==='web'&&c===P)P.webT=1.5;q.life=0;break}}}
  eproj=eproj.filter(q=>q.life>0);
  if(P.webT>0){P.webT-=dt}
- for(const c of clouds){c.life-=dt;c.tick-=dt;if(c.tick<=0){c.tick=.4;for(const e of mobs)if(hostile(e)&&dist(e,c)<c.r+e.r){hit(e,c.dmg,{skill:true,quiet:1});e.slow=.6}}}clouds=clouds.filter(c=>c.life>0);
- for(const t of traps){t.arm-=dt;if(t.arm>0)continue;for(const e of mobs)if(hostile(e)&&dist(e,t)<e.r+14){for(const o of mobs)if(hostile(o)&&dist(o,t)<t.boom+o.r)hit(o,t.dmg,{skill:true,kb:220,x:t.x,y:t.y});fx.push({k:'ring',x:t.x,y:t.y,r0:10,r1:t.boom,life:.3,max:.3,col:'#e0c070'});t.used=1;break}}traps=traps.filter(t=>!t.used);
+ for(const c of clouds){c.life-=dt;c.tick-=dt;if(c.tick<=0){c.tick=.4;for(const e of mobs)if(canStrike(e)&&dist(e,c)<c.r+e.r){hit(e,c.dmg,{skill:true,quiet:1});e.slow=.6}}}clouds=clouds.filter(c=>c.life>0);
+ for(const t of traps){t.arm-=dt;if(t.arm>0)continue;for(const e of mobs)if(canStrike(e)&&dist(e,t)<e.r+14){for(const o of mobs)if(hostile(o)&&dist(o,t)<t.boom+o.r)hit(o,t.dmg,{skill:true,kb:220,x:t.x,y:t.y});fx.push({k:'ring',x:t.x,y:t.y,r0:10,r1:t.boom,life:.3,max:.3,col:'#e0c070'});t.used=1;break}}traps=traps.filter(t=>!t.used);
  for(const w of waves){w.r+=540*dt;for(const e of mobs){if(!hostile(e)||w.hit.includes(e.id))continue;if(Math.abs(dist(e,w)-w.r)<e.r+16){hit(e,w.dmg,{skill:true,kb:320,x:w.x,y:w.y});w.hit.push(e.id)}}}waves=waves.filter(w=>w.r<w.max);
  for(const f of fx){f.life-=dt;if(f.k==='part'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.92;f.vy*=.92}}fx=fx.filter(f=>f.life>0);
  for(const x of texts){x.life-=dt;x.y-=42*dt}texts=texts.filter(x=>x.life>0);
  shake=Math.max(0,shake-dt);
  // villagers
  for(const v of villagers){const D=v.v;v.cd-=dt;let tgt=null;
-  if(D.job==='guard'){const e=nearestHostile(TOTEM.x,TOTEM.y,300);if(e){tgt=e;v.tx=e.x;v.ty=e.y}}
+  if(D.job==='guard'){const e=nearestHostile(TOTEM.x,TOTEM.y,300,null,canAssist);if(e){tgt=e;v.tx=e.x;v.ty=e.y}}
   if(dist(P,v)<T){
     const a=Math.atan2(v.y-P.y,v.x-P.x)
     villageStep(v,Math.cos(a),Math.sin(a),100*dt)
@@ -4138,7 +4217,7 @@ function update(dt){
  for(const k of['wood','stone'])if(G.acc[k]>=1){const n=Math.floor(G.acc[k]);G.acc[k]-=n;G.res[k]+=n}
  // village buildings
  if(G.bld.farm){farmT+=dt;if(farmT>=40){farmT=0;G.res.meat++;}}
- if(G.bld.tower){towerT-=dt;if(towerT<=0){const tw={x:VC.x+SLOTS.tower[0][0]*T,y:VC.y+SLOTS.tower[0][1]*T};const e=nearestHostile(tw.x,tw.y,380);if(e){const a=Math.atan2(e.y-tw.y,e.x-tw.x);proj.push({k:'arrow',tower:true,x:tw.x,y:tw.y-30,vx:Math.cos(a)*460,vy:Math.sin(a)*460,dmg:22,r:5,life:1.2,hit:[],src:'fol'});towerT=1}else towerT=.4}}
+ if(G.bld.tower){towerT-=dt;if(towerT<=0){const tw={x:VC.x+SLOTS.tower[0][0]*T,y:VC.y+SLOTS.tower[0][1]*T};const e=nearestHostile(tw.x,tw.y,380,null,canAssist);if(e){const a=Math.atan2(e.y-tw.y,e.x-tw.x);proj.push({k:'arrow',tower:true,x:tw.x,y:tw.y-30,vx:Math.cos(a)*460,vy:Math.sin(a)*460,dmg:22,r:5,life:1.2,hit:[],src:'fol'});towerT=1}else towerT=.4}}
  // raids
  if(raidTimer>0&&dist(P,VC)<510&&!raid){raidTimer-=dt;if(raidTimer<=0){raidTimer=0;if(G.q===8)startRaid('first');else if(G.q===11)startRaid('hero')}}
  if(raid){raid.left=mobs.filter(m=>m.raid&&!m.dead).length;if(raid.left===0){recordDefence();const k=raid.kind;raid=null;G.totem=totemMax();if(k==='first')G.flags.raid1=1;raiseThreat(8);toast('The raid is beaten!','#b6f36a');gainXp(60)}else if(G.totem<=0)raidLost()}
@@ -4153,7 +4232,7 @@ function die(){closeQuick();setOrder('follow');S='dead';joy=null;act={};const lo
  $('wake').onclick=()=>{const sp=G.q>=2?{x:VC.x+30,y:VC.y+40}:tp(LOC.start);P.x=sp.x;P.y=sp.y;P.hp=P.maxHp;P.mp=P.maxMp;P.inv=2;
   if(raid&&raid.kind!=='ambient'){mobs.forEach(m=>{if(m.raid)m.dead=1});raid=null;raidTimer=20}
   if(G.flags.duel&&G.boss.ssarak!=='recruited'){mobs.forEach(m=>{if(m.k==='ssarak')m.dead=1});G.flags.duel=0}
-  mobs.forEach(m=>{if(m.boss){m.hp=m.max;m.angry=0;m.x=m.home.x;m.y=m.home.y;unstick(m);if(m.k==='alpha')Object.assign(m,{hunting:false,returning:false,route:null,tele:0,dash:0})}});
+  mobs.forEach(m=>{if(m.boss){m.hp=m.max;m.provoked=false;m.angry=0;m.wind=m.rush=null;m.dash=m.tele=0;m.x=m.home.x;m.y=m.home.y;unstick(m);if(m.k==='alpha')Object.assign(m,{hunting:false,returning:false,route:null,tele:0,dash:0})}});
   fols.forEach(f=>{if(!f.down&&f.mode==='follow'){f.x=P.x+rand(-30,30);f.y=P.y+rand(-30,30);unstick(f)}});hide();S='play';save()}}
 
 /* ================= DRAW ================= */
@@ -4198,6 +4277,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  for(const [key,time] of cover)if(now-time>=.25)cover.delete(key)
  const ents=[]
  visibleThreats=mobs.filter(m=>Math.abs(P.x-m.x)<vw&&Math.abs(P.y-m.y)<vh&&engaged(m))
+ const fighting=!!raid||visibleThreats.some(m=>!dazed(m)&&dist(P,m)<360&&(m.pursuing||m.angry||m.wind||m.rush||m===P.tgt?.m||m===focus))
  if(woodland){
    paintGrove()
    groveObjects(ents)
@@ -4224,11 +4304,11 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
      cx.fillStyle='#ffe4a0';cx.fillRect(0,-1,m.spd*1.34,2);cx.restore()
    }
    if(m.tele>0){cx.strokeStyle='rgba(255,80,60,.7)';cx.lineWidth=3;cx.beginPath();cx.arc(m.x,m.y,m.boss==='slam'?130:m.r+16,0,TAU);cx.stroke()}
-   if(m.boss&&!m.submit&&(m.angry||m.hp<m.max)){const bw=80;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,6);cx.fillStyle='#ffd34d';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),6);if(!MOB[m.k].human)label(MOB[m.k].n,m.x,bar-6,'#ffd34d')}
+   if(m.boss&&!m.submit&&(m.angry||m.hp<m.max)){const bw=80;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,6);cx.fillStyle='#ffd34d';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),6);if(!MOB[m.k].human)label(MOB[m.k].n,m.x,bar-6,'#ffd34d',true)}
    else if(m.hp<m.max&&!m.submit){const bw=m.r*2;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,4);cx.fillStyle=dazed(m)?'#8fd3ff':'#e05544';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),4)}
-   if(dazed(m)&&dist(m,P)<140&&(!woodland||G.q>=3))label(G.q>=3?'Name · 15 MP':'dazed',m.x,bar-6,'#8fd3ff');
-   if(m.chief)label('Kes',m.x,bar-6,'#ffe8aa')
-   if(m.ally&&dist(m,P)<120)label('ally',m.x,bar,'#b6f36a')}
+   if(!fighting&&dazed(m)&&dist(m,P)<140&&(!woodland||G.q>=3))label(G.q>=3?'Name · 15 MP':'dazed',m.x,bar-6,'#8fd3ff');
+   if(m.chief)label('Kes',m.x,bar-6,'#ffe8aa',true)
+   if(!fighting&&m.ally&&dist(m,P)<120)label('ally',m.x,bar,'#b6f36a')}
   else if(o.f){
     const f=o.f
     markers.push({f,bar:monster(f)-5})
@@ -4236,7 +4316,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
     const v=o.v
     const row={idle:v.look,stone:2,wood:2,guard:3}[v.v.job]
     const top=citizen(v.x,v.y,row,v.moving,v.f<0)
-    if(v.v.name && dist(v,P)<200)label(v.v.name,v.x,top-3,'#fff5cc')
+    if(!fighting&&v.v.name && dist(v,P)<200)label(v.v.name,v.x,top-3,'#fff5cc')
   }
   else if(o.st){const st=o.st,p=tp(st.t),free=!mobs.some(m=>m.stray===st.id&&!m.dead);const top=citizen(p.x,p.y,1);if(st.id==='web'){cx.strokeStyle='rgba(240,240,240,.75)';cx.lineWidth=1.5;for(let a=0;a<6;a++){cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(p.x+Math.cos(a)*22,p.y+Math.sin(a)*22);cx.stroke()}cx.beginPath();cx.arc(p.x,p.y,12,0,TAU);cx.stroke();cx.beginPath();cx.arc(p.x,p.y,20,0,TAU);cx.stroke()}if(st.id==='cage')stageSprite('details',15,p.x,p.y+14)
     label(st.n,p.x,top-3,free?'#b6f36a':'#f6e7c8')
@@ -4258,11 +4338,19 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
     walking=false
     playerSprite()
     cx.restore()
-  }else if(!ceremony)playerSprite()
+  }else if(!ceremony){
+    cx.save()
+    cx.beginPath();cx.ellipse(P.x,P.y+7,pr()+9,8,0,0,TAU)
+    cx.lineWidth=5;cx.strokeStyle='#171409';cx.stroke()
+    cx.lineWidth=2.5;cx.strokeStyle='#ffdf63';cx.stroke()
+    cx.restore()
+    playerSprite()
+    if(fighting)label(G.name,P.x,P.y+27,'#ffe695',true)
+  }
   if(P.webT>0){cx.strokeStyle='rgba(240,240,240,.6)';cx.lineWidth=1;cx.beginPath();cx.arc(P.x,P.y,pr()+4,0,TAU);cx.stroke()}}}
  for(const m of mobs)if(m.wind&&!m.dead)warning(m)
  if(woodland)groveLight();else if(!chamberView)atmosphere(camX,camY,vw,vh);
- for(const {m,f,bar} of markers)fieldMark(f||m,bar,!!f)
+ for(const {m,f,bar} of markers)fieldMark(f||m,bar,!!f,fighting)
  const captions=fieldLabels
  fieldLabels=null
  // The foreground, including a fading canopy, must never paint over a name.
@@ -4271,12 +4359,19 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  cx.font='700 '+size+'px system-ui,sans-serif'
  const half=text=>cx.measureText(text).width/2+4
  const placed=texts.filter(t=>t.life>.2).map(t=>({x:t.x,y:t.y,w:half(t.s)}))
- for(let [s,x,y,c] of captions){
+ for(let [s,x,y,c,priority] of captions){
+   // Keep an on-screen boss identifiable even if the caption is just above the frame.
+   if(priority&&y>=camY-60&&y<camY+size+2)y=camY+size+2
    if(x<camX-16||x>camX+vw+16||y<camY-16||y>camY+vh+16)continue
    const w=half(s),base=y
    x=clamp(x,camX+w,camX+vw-w)
    const overlaps=()=>placed.some(t=>Math.abs(x-t.x)<w+t.w&&Math.abs(y-t.y)<size+4)
-   while(overlaps()&&base-y<3*(size+4))y-=size+4
+   const step=size+4
+   while(overlaps()&&base-y<3*step&&y>=camY+size+step)y-=step
+   if(priority&&overlaps()){
+     y=base
+     while(overlaps()&&y-base<3*step&&y+step<camY+vh)y+=step
+   }
    if(overlaps()||y<camY+size)continue
    placed.push({x,y,w})
    label(s,x,y,c)
@@ -4341,7 +4436,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  }
  if(joy&&S==='play'){cx.strokeStyle='rgba(255,255,255,.35)';cx.lineWidth=3;cx.beginPath();cx.arc(joy.ox,joy.oy,50,0,TAU);cx.stroke();const dx=joy.x-joy.ox,dy=joy.y-joy.oy,d=Math.hypot(dx,dy),m=Math.min(d,50)/(d||1);circ(joy.ox+dx*m,joy.oy+dy*m,20,'rgba(255,255,255,.3)')}}
 let fieldLabels=null
-function fieldMark(m,bar,friendly){
+function fieldMark(m,bar,friendly,fighting){
  const x=Math.round(m.x),y=Math.round(m.y+8),r=Math.round(m.r+5)
  const locked=m===focus||m===P.tgt?.m
  const danger=!friendly&&(MOB[m.k].human||engaged(m))
@@ -4369,23 +4464,28 @@ function fieldMark(m,bar,friendly){
      cx.fillRect(x-2,y+3,5,5)
      cx.fillRect(x-3,y+4,7,3)
    }
-   label(m.name,x,bar-(m.hp<m.max?5:0),'#afffa8')
+   if(!fighting)label(m.name,x,bar-(m.hp<m.max?5:0),'#afffa8')
    if(m.hp<m.max){
      cx.fillStyle='#0c181a';cx.fillRect(x-14,bar-2,28,4)
      cx.fillStyle=m.flee?'#ff9868':'#7dd65a';cx.fillRect(x-13,bar-1,26*m.hp/m.max,2)
    }
  }else if(MOB[m.k].human){
-   label((m.raid?'⚑ ':'')+(m.name||MOB[m.k].n),x,bar-5,m.raid?'#ff615e':'#ff9991')
+   if(!fighting||m.boss)label((m.raid?'⚑ ':'')+(m.name||MOB[m.k].n),x,bar-5,m.raid?'#ff615e':'#ff9991',!!m.boss)
    if(m.raid){
      cx.fillStyle='#301616';cx.fillRect(x-5,y-2,11,11)
      cx.fillStyle='#ff3c39';cx.fillRect(x-3,y,7,7)
      cx.fillStyle='#ffebe0';cx.fillRect(x,y+1,1,3);cx.fillRect(x,y+5,1,1)
    }
- }else if(locked&&!m.boss&&!dazed(m)&&!m.chief)label(MOB[m.k].n,x,bar-5,'#ff9b85')
+ }else if(!fighting&&locked&&!m.boss&&!dazed(m)&&!m.chief)label(MOB[m.k].n,x,bar-5,'#ff9b85')
  cx.restore()
 }
-function label(s,x,y,c){
- if(fieldLabels){fieldLabels.push([s,x,y,c]);return}
+function label(s,x,y,c,priority=false){
+ if(fieldLabels){
+   const item=[s,x,y,c,priority]
+   if(priority)fieldLabels.unshift(item)
+   else fieldLabels.push(item)
+   return
+ }
  cx.save()
  cx.font='700 '+clamp(15/Z,8,13)+'px system-ui,sans-serif'
  cx.textAlign='center';cx.lineWidth=2;cx.lineJoin='round';cx.strokeStyle='#0c141b'
@@ -4535,7 +4635,7 @@ function titleScreen(){S='title';if(updateReady)queueMicrotask(applyUpdate);ov.c
  const dev=new URLSearchParams(location.search).get('dev')==='1'
  let hasPreview=false,hasField=false
  if(dev)try{hasPreview=!!localStorage.getItem(previewKey);hasField=!!localStorage.getItem(fieldKey)}catch{}
- show(`<div class="panel"><h2>MONSTERBORN</h2><h3>Greenmire Forest</h3>
+ show(`<div class="panel"><h2>MONSTERBORN</h2><h3>FANG TO CROWN</h3>
  ${hs?'<div class="row"><button class="big primary" id="cont">Continue campaign</button></div>':''}
  <p class="sub">Wake in the birth cave with nothing but your fists.</p>
  <form id="nw"><input class="field" id="pn" maxlength="14" value="Gob" aria-label="Your goblin's name"><button class="big primary" type="submit">${hs?'Replace save':'New game'}</button></form>
