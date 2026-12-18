@@ -38,6 +38,7 @@ def check(browser, width, height, platform):
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && [...document.images].every(i=>i.naturalWidth)')
     context.set_offline(False)
     games = {
+        'through-wild-eyes': ('#cockatoo', '#hud[data-state="Perched"]'),
         'cube-quest': ('text=Continue Adventure', 'text=Meet your cube'),
         'sunny-isle': ('#play', '#jump'),
         'detective-pip': ('#go-myst', '#pop-ok'),
@@ -64,6 +65,10 @@ def check(browser, width, height, platform):
         control.tap(force=True)
         page.wait_for_selector(target)
         page.wait_for_function('!!navigator.serviceWorker.controller')
+        if slug == 'through-wild-eyes':
+            assert page.input_value('#quality') == '0'
+            page.tap('#flap')
+            page.wait_for_selector('#hud[data-state="Gliding"]')
         if slug == 'monsterborn':
             for _ in range(5):
                 page.tap('#dlg')
@@ -127,6 +132,9 @@ def check(browser, width, height, platform):
             assert page.inner_text('#hname') == 'Gob'
         else:
             page.wait_for_selector(start)
+            if slug == 'through-wild-eyes':
+                page.tap('#fox')
+                page.wait_for_selector('#hud[data-state="Hanging"]')
             if slug in ('cube-quest', 'sunny-isle', 'detective-pip', 'jeepney',
                         'pandesal', 'bubble-reef', 'sari-sari', 'skyfold'):
                 assert page.evaluate("window.mini4Graphics && !!CanvasRenderingContext2D.prototype.roundRect")

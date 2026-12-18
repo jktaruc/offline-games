@@ -33,6 +33,10 @@ h1{font-size:clamp(32px,5vw,48px);letter-spacing:-.055em}
 .game h3{font-size:19px;letter-spacing:-.03em}
 .game p,footer,details p{font-size:14px;line-height:1.5;color:#52685f}
 .game:after{content:"›";margin-left:auto;color:#59806d;font-size:26px}
+.wild{grid-column:1/-1}
+.game.wild img{width:clamp(92px,20vw,160px);height:clamp(64px,10vw,80px);object-fit:cover}
+.wild .play{margin:0 4px 0 auto;padding:12px 22px}
+.wild:after{display:none}
 a:active{opacity:.8}
 a:focus-visible,summary:focus-visible{outline:3px solid #198169;outline-offset:3px}
 footer{margin-top:24px;border-top:1px solid #d9ded5;gap:16px;align-items:baseline}
@@ -46,6 +50,7 @@ details{max-width:50%}
  .grid{grid-template-columns:1fr}.intro,footer{display:block}.intro span{display:inline-block;margin-top:10px}
  .hero{padding:24px 5%}.hero:after{width:32%;right:2%}.hero:before{background:linear-gradient(130deg,#062e29 10%,#062e29ab 55%,transparent)}
  .game:after{display:block}details{max-width:none}
+ .wild .play{display:none}
 }
 </style>
 </head>
@@ -67,6 +72,11 @@ details{max-width:50%}
 </a>
 <h2 class="more">More games</h2>
 <div class="grid">
+<a class="game wild" href="../through-wild-eyes/">
+<img src="../through-wild-eyes/eyes.webp" alt="">
+<div><h3>Through Wild Eyes</h3><p>Fly as a cockatoo or a flying fox</p></div>
+<span class="play">Play</span>
+</a>
 <a class="game" href="../crayon-corner/"><img src="../crayon-corner/icon-180.png" alt=""><div><h3>Crayon Corner</h3><p>Draw and color pictures</p></div></a>
 <a class="game" href="../little-doctor/"><img src="../little-doctor/icon-180.png" alt=""><div><h3>Little Doctor Clinic</h3><p>Help patients feel better</p></div></a>
 <a class="game" href="../tideborn/"><img src="../tideborn/icon-180.png" alt=""><div><h3>Tideborn</h3><p>Cast a line and catch fish</p></div></a>

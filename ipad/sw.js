@@ -1,6 +1,7 @@
 const prefix = 'roninlab-ipad-'
-const version = prefix + '2'
+const version = prefix + '3'
 const files = ['./', 'glade.webp', 'royal.png', '../crayon-corner/icon-180.png',
+  '../through-wild-eyes/eyes.webp',
   '../little-doctor/icon-180.png', '../tideborn/icon-180.png',
   '../cube-quest/icon-180.png',
   '../sunny-isle/icon-180.png',
