@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="monsterborn-build" content="phase13-01">
+<meta name="monsterborn-build" content="phase13-02">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Monsterborn: Fang to Crown</title>
 <meta name="description" content="Wake as a goblin in Greenmire. Name your companions, defend your village and choose your evolution in this offline pixel RPG.">
@@ -514,7 +514,7 @@ body:has(#updateGame:not([hidden])) #toast{visibility:hidden}
 <div class="wrap">
 <div class="stage" id="stage">
 <canvas id="cv"></canvas>
-<button id="updateGame" hidden>New version ready — tap to update</button>
+<button id="updateGame" hidden>Update available, tap to reload</button>
 <div id="offlineState" role="status">Saving for offline play…</div>
 <div class="hud" id="hud" hidden>
  <div class="me">
@@ -833,7 +833,8 @@ site('snareKit',[80,46],'Trapper’s pack',['props',3,95],trailFind)
 
 // Only draw() sets the tap transform, so a ResizeObserver cannot mix
 // a new zoom with the last displayed camera position.
-const captives=STRAYS.map(st=>({...tp(st.t),stray:st,action:'Help'}))
+// One fixed anchor for drawing, tapping and approaching each stray.
+const captives=STRAYS.map(st=>Object.freeze({...tp(st.t),stray:st,action:'Help'}))
 let shownTarget=null
 function available(o){
  if(!o)return false
@@ -848,13 +849,14 @@ function available(o){
  return canFeed(o)||G.q>=3&&dazed(o)&&!o.submit
 }
 function contextTarget(){
+ const recruit=recruitTarget()
+ if(recruit)return recruit
  if(P.tgt?.npc)return P.tgt.npc
  if(woodland){
    if(!rank()&&G.flags.pipIntro&&dist(P,fallenRogue)<58)return fallenRogue
    return dist(P,scout)<58?scout:null
  }
- const near=cacheNear(P,58)||nearbySite(P,58)||recruitTarget()||
-   captives.find(o=>available(o)&&dist(P,o)<60)
+ const near=captives.find(o=>available(o)&&dist(P,o)<70)||cacheNear(P,58)||nearbySite(P,58)
  if(near)return near
  const elder=G.q>=1&&dist(P,ELDER)<70
  if(G.q>=3&&dist(P,TOTEM)<80&&(!elder||dist(P,TOTEM)<dist(P,ELDER)))return TOTEM
@@ -890,7 +892,7 @@ function interact(o){
 function approach(o){
  selectedNode=null
  if(!available(o)){toast('That opportunity has passed.');return}
- if(dist(P,o)<58||o.k&&dist(P,o)<90){interact(o);return}
+ if(dist(P,o)<(o.stray?70:58)||o.k&&dist(P,o)<90){interact(o);return}
  const path=findPath(P.x,P.y,o.x,o.y,true)
  P.tgt=null
  if(!path.length||dist(path.at(-1),o)>=58){
@@ -1276,11 +1278,11 @@ function gearOffer(i){
 }
 const caches=[
   {...tp([115,57]),rank:2,quest:6,guard:'knight',where:'East road'},
-  {...tp([83,110]),rank:3,quest:10,guard:'orc',where:'Orc stronghold'}
+  {...tp([83,110]),rank:3,quest:10,guard:'orc',tribe:'warboss',where:'Orc stronghold'}
 ]
 const discovered=o=>!!seen[tid(Math.floor(o.x/T),Math.floor(o.y/T))]
 function taken(c){
-  return rank()>=c.rank || G.q<c.quest
+  return rank()>=c.rank || G.q<c.quest || !!(c.tribe&&loyal(c.tribe))
 }
 function cacheNear(point,radius){
   return caches.find(c=>!taken(c) && dist(c,point)<radius)
@@ -1625,7 +1627,8 @@ function drawScenery(o){
   const isBuilding=building!==undefined
   cx.save()
   const sheet=isBuilding?'buildings':o.props!==undefined?'props':'details'
-  cx.globalAlpha=canopy(o,sheet,building??o.props??detail,width,o.flip)
+  const opacity=canopy(o,sheet,building??o.props??detail,width,o.flip)
+  cx.globalAlpha=building===4?Math.max(.5,opacity):opacity
   footShadow(x,y-3,Math.round(width*(isBuilding?.25:.19)))
   if(isBuilding){
     stageSprite('buildings',building,x,y,false,width)
@@ -2063,7 +2066,7 @@ function resetWorld(){
  G.tribes??={};G.found??={};G.deeds={blows:0,casts:0,...G.deeds};swing=null;mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
  for(const f of fols){const a=f.mode==='follow'?P:followerAnchor(f);f.x=a.x+rand(-40,40);f.y=a.y+rand(-40,40)}
  if(((G.q===8&&!G.flags.raid1)||(G.q===11&&!G.flags.hero)))raidTimer=6
- ambientT=0
+ ambientT=0;nextWatch=0
  markBuildings();terrainCache.clear();cover.clear();thp.fill(0);strayG={};rebuildVil();populateGrove();
  lastCast=lastUse=-1;walking=false;keys={};act={};joy=null;shake=0;hudT=0;
  ensureBosses()}
@@ -2432,9 +2435,24 @@ function lifeSpark(){
  burst(ally.x,ally.y-8,'#81efbd',10,60)
  addText(ally.x,ally.y-55,'+'+Math.ceil(heal),'#a2ffd6')
 }
+// Snapshot combat stats at first engagement, including direct attacks on Grumhak.
+function prepareDuel(m){
+ if(!chiefDuel(m.k)||m.duel||m.raid)return
+ m.duel=true
+ const gear=equipment()
+ const melee=atkOf()*gear.power/gear.cycle
+ const support=fols.filter(f=>!f.down&&f.mode==='follow'&&dist(f,P)<300)
+   .reduce((sum,f)=>sum+f.atk,0)
+ const hpFraction=m.hp/m.max
+ // Allow for sustained skill damage in addition to ordinary swings.
+ const skill=atkOf()*({hexer:2,assassin:2,berserker:1,shaman:1,storm:1,trapper:1}[P.form]||0)
+ m.max=Math.round(21*(melee+support+skill))
+ m.hp=Math.ceil(m.max*hpFraction)
+ m.atk=defence()+Math.ceil(P.maxHp*(m.k==='ssarak'?.085:.075))
+}
 function hit(m,d,o={}){
  if(!(o.src==='fol'?canAssist(m):canStrike(m)))return
- if(m.tribe&&o.src!=='fol')m.provoked=true
+ if(m.tribe&&o.src!=='fol'){prepareDuel(m);m.provoked=true}
  if(o.skill&&o.src!=='fol')lifeSpark()
  if(m.k==='knight'&&m.wind&&!o.skill&&o.x!=null&&
     Math.abs(angDiff(Math.atan2(o.y-m.y,o.x-m.x),m.wind.a))<1.2){
@@ -2640,7 +2658,7 @@ function recruitTarget(){
 }
 function doUse(){
  if(S==='talk'){advance();return}
- const target=P.tgt?.npc||shownTarget||contextTarget()
+ const target=contextTarget()||shownTarget
  if(target){approach(target);return}
  if(P.tgt?.resource)return
  toast('Tap a person or landmark to approach.')
@@ -2887,6 +2905,7 @@ function claim(k,status){
  if(status==='held'){raiseThreat(4);f.supply=1}
  toast(t.name+' · '+status)
 }
+const chiefDuel=k=>k==='ssarak'||k==='warboss'
 function border(k){
  const t=tribes[k],f=tribeState(k),cost=t.want,price=hasGift('oath')?2:3
  const project=k==='ssarak'?['stone',2,'repair the lake jetty']:k==='warboss'?['iron',1,'mend the cooking pots']:null
@@ -2907,11 +2926,13 @@ function border(k){
    choices.push(['Trade 2 '+cost+' for 1 '+t.offer,()=>{
      G.res[cost]-=2;G.res[t.offer]++;f.trust=Math.min(3,f.trust+1);toast(t.name+' trust +1')
    },G.res[cost]>=2])
-   choices.push(['Ally · trust 2 or authority 4 · '+price+' '+cost+terms,()=>{
+   const locked=chiefDuel(k)&&!f.proven
+   if(locked)choices.push(['Prove yourself first',null,false])
+   else choices.push(['Ally · trust 2 or authority 4 · '+price+' '+cost+terms,()=>{
      if(extra)G.res[project[0]]-=project[1]
      G.res[cost]-=price;claim(k,'allied')
    },G.res[cost]>=price&&(f.trust>=2||authority()>=4&&(!extra||G.res[project[0]]>=project[1]))])
-   choices.push(['Demand surrender · authority 6'+(required?' · '+force+'/'+required+' nearby at 55 trust':''),
+   if(!locked)choices.push(['Demand surrender · authority 6'+(required?' · '+force+'/'+required+' nearby at 55 trust':''),
      ()=>claim(k,'held'),authority()>=6&&force>=required])
    if(k==='ssarak')choices.push(['Challenge Ssarak',duelSsarak,!G.flags.duel])
    else if(k==='ash')choices.push(['Challenge Kes',()=>{
@@ -2919,11 +2940,11 @@ function border(k){
    },f.status!=='contested'])
    else choices.push(['Challenge the leader',()=>{
      const boss=mobs.find(m=>m.k===k)
-     if(boss){boss.provoked=true;boss.angry=1;boss.hunting=k==='alpha';boss.watch=460;toast(t.leader+' accepts your challenge!')}
+     if(boss){prepareDuel(boss);boss.provoked=true;boss.angry=1;boss.hunting=k==='alpha';boss.watch=460;toast(t.leader+' accepts your challenge!')}
    }])
  }
  choose(t.name,t.leader+' · '+f.status+' · Trust '+f.trust+' · '+rankName()+' · Authority '+authority()+
-   (loyal(k)?' · Stores '+f.supply+'. After Hold the line, trust 2 and one store buy safe passage on the map when both ends are clear.':(extra?'. Help '+project[2]+' or trade twice to waive this cost.':'. Trade twice or bring authority.')+' Seizing land raises notoriety.'),choices)
+   (loyal(k)?' · Stores '+f.supply+'. After Hold the line, trust 2 and one store buy safe passage on the map when both ends are clear.':chiefDuel(k)&&!f.proven?'. Defeat '+t.leader+' to earn loyalty.':(extra?'. Help '+project[2]+' or trade twice to waive this cost.':'. Trade twice or bring authority.')+' Seizing land raises notoriety.'),choices)
 }
 function spawnChief(){
  if(tribeState('ash').status!=='contested'||mobs.some(m=>!m.dead&&m.chief==='ash'))return
@@ -2942,6 +2963,11 @@ for(const [k,t] of Object.entries(tribes)){
  },()=>border(k),()=>G.q>=t.q && tribeState(k).status!=='contested','Talk')
 }
 function fieldRelations(m){
+ if(m.raid&&raid){
+   for(const k of ['ssarak','warboss']){
+     if(m.k===k||m.k===tribes[k].kind)(raid.chiefs??=new Set()).add(k)
+   }
+ }
  if(MOB[m.k].human){
    m.ally=0
    if(m.k==='knight'){
@@ -2956,7 +2982,7 @@ function fieldRelations(m){
    if(m.k!==t.kind&&m.k!==k)continue
    if(k!=='ash')m.tribe=k
    if(loyal(k))m.ally=1
-   if(m.k==='ssarak'&&G.flags.duel)m.provoked=true
+   if(m.k==='ssarak'&&G.flags.duel){prepareDuel(m);m.provoked=true}
    return
  }
 }
@@ -2978,6 +3004,7 @@ function bossSubmit(m){const L={alpha:[['Direwolf Alpha','*The great wolf lowers
  talk(L,()=>toast(nm+' swears loyalty!','#ffd34d'))
 }
 function recordDefence(){
+ for(const k of raid.chiefs||[])tribeState(k).proven=true
  if(fols.filter(f=>f.mode==='follow'&&!f.down&&dist(f,VC)<520).length>=5)G.deeds.fiveDefenders=true
 }
 function heroDown(m){
@@ -3029,7 +3056,7 @@ const QUESTS=[
   done:()=>talk([['me','Light! Fresh air… and is that smoke, to the east?'],['Whisper','Recommendation: seek others of your kind.']])},
  {t:'Others like you',d:()=>'Follow the trail east to camp. Talk to Elder Gobb.',tg:()=>rank()>0?ELDER:P.y<=grove.y+80?localPoint(156,105):localPoint(390,355),chk:()=>false,xp:30,
   done:()=>{G.res.meat+=2;toast('Gobb gave you 2 meat.')}},
- {t:'Wolf trouble',d:()=>G.qc<5&&!loyal('alpha')?`Hunt northern wolves (${G.qc}/5) or trade at their banner.`:'Return to Elder Gobb.',tg:()=>G.qc<5&&!loyal('alpha')?tp(LOC.north):ELDER,chk:()=>false,xp:120},
+ {t:'Wolf trouble',d:()=>!wolvesDone()?`Hunt northern wolves (${G.qc}/5) or trade 2 meat once at their banner.`:'Return to Elder Gobb.',tg:()=>wolvesDone()?ELDER:G.res.meat>=2?tp(tribes.alpha.tile):tp([74,34]),chk:()=>false,xp:120},
  {t:'Chief of nothing',d:()=>`${G.res.wood<8?'Tap a trunk, then tap again to chop. Wood '+G.res.wood+'/8.':'Build a hut at the horned totem.'}`,tg:()=>TOTEM,chk:()=>G.bld.hut>=1||G.flags.ranger,xp:80,
   done:()=>{
     G.track='hob';G.flags.newTrial=true
@@ -3048,8 +3075,8 @@ const QUESTS=[
  {t:'Hold the line',d:()=>raid?`Defend the village totem! Raiders left: ${raid.left}`:'Raiders are coming from the east road. Get to the village.',tg:()=>TOTEM,chk:()=>G.flags.raid1,xp:450,
   done:()=>talk([['Elder Gobb','We held! {v} still stands! At level ten this victory can bring your next rite forward. Check your trial.'],['Elder Gobb','The lizardfolk of the western lake have been watching us. Their chief, Ssarak, respects only strength. Go and talk to him.']])},
  {t:'The lake people',d:()=>G.flags.duel?'Win the duel against Chief Ssarak.':'Find Chief Ssarak at the lizardfolk camp on the western lake shore.',tg:()=>SSNPC,chk:()=>loyal('ssarak'),xp:400,
-  done:()=>talk([['Elder Gobb','Lizardfolk at our side! Truly, a nation is forming.'],['Elder Gobb','But listen, the orcs of the southern bog are starving. Warboss Grumhak is coming for our food. Bring food to their banner or face Grumhak in the bog.']])},
- {t:'The orc horde',d:()=>'Supply the Mire Clan at its banner or defeat Grumhak.',tg:()=>tp(tribes.warboss.tile),chk:()=>loyal('warboss'),xp:700,
+  done:()=>talk([['Elder Gobb','Lizardfolk at our side! Truly, a nation is forming.'],['Elder Gobb','But listen, the orcs of the southern bog are starving. Warboss Grumhak is coming for our food. Challenge Grumhak at the Mire Clan banner in the bog.']])},
+ {t:'The orc horde',d:()=>'Challenge Grumhak at the Mire Clan banner and defeat him.',tg:()=>tp(tribes.warboss.tile),chk:()=>loyal('warboss'),xp:700,
   done:()=>talk([['Whisper','Alert: the human kingdom has declared Greenmire a threat.'],['Whisper','The Hero Aldric marches on {v} with knights.'],['Elder Gobb','Everyone to the village! This is the fight that decides everything.']],()=>{raidTimer=6})},
  {t:"The Hero's crusade",d:()=>G.flags.hero?'Aldric yielded. Foes left: 0':raid?`Defeat Aldric to break the crusade. Foes left: ${raid.left}`:'The Hero is coming from the east road. Defend the village.',tg:()=>TOTEM,chk:()=>G.flags.hero,xp:1200,
   done:()=>talk([['Whisper','Achievement: a monster nation has been founded.'],['Elder Gobb','Long live Chief {name}! Long live {v}!'],['Elder Gobb','…They say a Spider Queen sleeps in the north-east mountain. Our chief is not done yet, I think.']],()=>{G.flags.won=1;save();S='menu';show(`<div class="panel"><h3>Monsterborn: Fang to Crown</h3><h2 class="gold">${esc(G.vname)} is a nation</h2><p class="sub">You started as a nameless goblin in a cave. Now monsters and humans speak your name.<br>The Spider Queen waits in the northeast. East of Nell’s caravan, four towns will hear your terms.</p><div class="row"><button class="big" id="cont">Keep playing</button></div></div>`);$('cont').onclick=()=>{hide();S='play'}})},
@@ -3058,9 +3085,10 @@ const QUESTS=[
   tg:()=>G.boss.queen!=='recruited'?tp(LOC.queen):nextCharter()?tp(nextCharter().tile):null,chk:()=>false,xp:0}
 ];
 function completeQuest(){const q=QUESTS[G.q];G.q++;hudT=0;G.qc=0;if(q.xp)gainXp(q.xp);toast('Quest complete: '+q.t,'#f29b38');if(q.done)q.done();save()}
+function wolvesDone(){return G.qc>=5||loyal('alpha')||tribeState('alpha').trust>0}
 function talkElder(){
  if(G.q===1){talk([['Elder Gobb','A newborn? Alone in the old cave? You are lucky the wolves did not find you first.'],['Elder Gobb','Our camp is dying. The wolves of the north woods take our young every moon.'],['me','(Two lives in, and I still get handed the hard job.)'],['Elder Gobb','Watch for a snare by the northwest tents. Take two rations. Then hunt north and come back to me.']],()=>completeQuest());return}
- if(G.q===2&&(G.qc>=5||loyal('alpha'))){talk([['Elder Gobb',loyal('alpha')?'You brought the whole pack to our side!':'Five wolves! No goblin of this camp has done that in my lifetime.'],['Elder Gobb','We have no chief. No name. No walls. Will you lead us?'],['me','…Fine. But we do it properly. Starting with a name for this place.']],()=>openName('Name your village','Every nation starts with a name.','Greenhollow',v=>{G.vname=v;completeQuest();talk([['Elder Gobb','{v}… I like it. Chief {name}!'],['Elder Gobb','Bring eight wood to the totem. Or talk to me about guarding the trails alone.']])},true));return}
+ if(G.q===2&&wolvesDone()){talk([['Elder Gobb',loyal('alpha')?'You brought the whole pack to our side!':G.qc<5?'You traded with the pack. The trail is safe again!':'Five wolves! No goblin of this camp has done that in my lifetime.'],['Elder Gobb','We have no chief. No name. No walls. Will you lead us?'],['me','…Fine. But we do it properly. Starting with a name for this place.']],()=>openName('Name your village','Every nation starts with a name.','Greenhollow',v=>{G.vname=v;completeQuest();talk([['Elder Gobb','{v}… I like it. Chief {name}!'],['Elder Gobb','Bring eight wood to the totem. Or talk to me about guarding the trails alone.']])},true));return}
 if(G.seekMaster&&canMaster()){masterRite();return}
 const rk=evolutionOpen()&&riteReady()
  if(rk){
@@ -3192,7 +3220,11 @@ function raiseThreat(amount){
  }
  hudT=0
 }
+let nextWatch=0
 function callWatch(m){
+ // Escaping witnesses can reach the same patrol in successive frames.
+ if(now<nextWatch)return
+ nextWatch=now+25
  const count=G.notoriety>=50?3:2
  for(let i=0;i<count;i++)mkMob(['archer','novice','knight'][i],m.x+30+i*24,m.y,{angry:1,avenger:1,watch:600})
  toast('The watch sends reinforcements!','#ffb193')
@@ -4697,7 +4729,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  for(const t of traps){cx.globalAlpha=t.arm>0?.5:1;circ(t.x,t.y,12,'#5a4a32');cx.fillStyle='#d8cfb8';for(let i=0;i<6;i++){const a=i*TAU/6;cx.beginPath();cx.moveTo(t.x+Math.cos(a)*4,t.y+Math.sin(a)*4);cx.lineTo(t.x+Math.cos(a+.25)*13,t.y+Math.sin(a+.25)*13);cx.lineTo(t.x+Math.cos(a-.25)*13,t.y+Math.sin(a-.25)*13);cx.fill()}cx.globalAlpha=1}
  for(const c of clouds){cx.globalAlpha=Math.min(1,c.life)*.35;circ(c.x,c.y,c.r,'#5fbf3a');cx.globalAlpha=Math.min(1,c.life)*.4;circ(c.x+Math.sin(now*3)*10,c.y,c.r*.55,'#9be36a');cx.globalAlpha=1}
  // entities
- for(const m of mobs)if(Math.abs(m.x-P.x)<vw&&Math.abs(m.y-P.y)<vh)ents.push({y:m.y,m});for(const f of fols)if(!f.down)ents.push({y:f.y,f});for(const v of villagers)ents.push({y:v.y,v});for(const st of STRAYS){if(G.rescued.includes(st.id))continue;const p=tp(st.t);if(Math.abs(p.x-P.x)<vw&&Math.abs(p.y-P.y)<vh)ents.push({y:p.y,st})}
+ for(const m of mobs)if(Math.abs(m.x-P.x)<vw&&Math.abs(m.y-P.y)<vh)ents.push({y:m.y,m});for(const f of fols)if(!f.down)ents.push({y:f.y,f});for(const v of villagers)ents.push({y:v.y,v});for(const p of captives)if(available(p)&&Math.abs(p.x-P.x)<vw&&Math.abs(p.y-P.y)<vh)ents.push({y:p.y,captive:p})
  if(G.q>=1||dist(P,ELDER)<900)ents.push({y:ELDER.y,el:1});if(!mobs.some(m=>m.k==='ssarak')&&(!loyal('ssarak')||G.boss.ssarak!=='recruited'))ents.push({y:SSNPC.y,ss:1});ents.push({y:P.y,pl:1});ents.sort((a,b)=>a.y-b.y);
 
  const markers=[]
@@ -4737,13 +4769,13 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
     const top=citizen(v.x,v.y,row,v.moving,v.f<0)
     if(!fighting&&v.v.name && dist(v,P)<200)label(v.v.name,v.x,top-3,'#fff5cc')
   }
-  else if(o.st){const st=o.st,p=tp(st.t),free=!mobs.some(m=>m.stray===st.id&&!m.dead);const top=citizen(p.x,p.y,1);if(st.id==='web'){cx.strokeStyle='rgba(240,240,240,.75)';cx.lineWidth=1.5;for(let a=0;a<6;a++){cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(p.x+Math.cos(a)*22,p.y+Math.sin(a)*22);cx.stroke()}cx.beginPath();cx.arc(p.x,p.y,12,0,TAU);cx.stroke();cx.beginPath();cx.arc(p.x,p.y,20,0,TAU);cx.stroke()}if(st.id==='cage')stageSprite('details',15,p.x,p.y+14)
+  else if(o.captive){const p=o.captive,st=p.stray,free=!mobs.some(m=>m.stray===st.id&&!m.dead);const top=citizen(p.x,p.y,1);if(st.id==='web'){cx.strokeStyle='rgba(240,240,240,.75)';cx.lineWidth=1.5;for(let a=0;a<6;a++){cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(p.x+Math.cos(a)*22,p.y+Math.sin(a)*22);cx.stroke()}cx.beginPath();cx.arc(p.x,p.y,12,0,TAU);cx.stroke();cx.beginPath();cx.arc(p.x,p.y,20,0,TAU);cx.stroke()}if(st.id==='cage')stageSprite('details',15,p.x,p.y+14)
     label(st.n,p.x,top-3,free?'#b6f36a':'#f6e7c8')
     if(free)targetMarker(p.x,top-23)
   }else if(o.el){
     const top=citizen(ELDER.x,ELDER.y,0,false)
     label('Elder Gobb',ELDER.x,top-3,'#fff4c5')
-    if(G.q===1 || (G.q===2&&(G.qc>=5||loyal('alpha'))) || evoReady)targetMarker(ELDER.x,top-23)
+    if(G.q===1 || (G.q===2&&wolvesDone()) || evoReady)targetMarker(ELDER.x,top-23)
   }else if(o.ss){
     const top=monster({...SSNPC,k:'ssarak',face:-1,id:0})
     label('Chief Ssarak',SSNPC.x,top-3,'#f6e7c8')
@@ -5055,7 +5087,7 @@ function questBrief(){
  if(detail.startsWith('Steal'))return 'Open the supply chest.'
  if(woodland||G.q===1)return detail.length<32?detail:
    detail.includes('rogue')?'Find the fallen rogue.':'Follow the trail to camp.'
- return [null,null,G.qc<5&&!loyal('alpha')?'Wolves '+G.qc+'/5 or trade':'Return to Elder Gobb.',
+ return [null,null,!wolvesDone()?'Wolves '+G.qc+'/5 or trade 2 meat':'Return to Elder Gobb.',
   G.res.wood<8?'Gather wood '+G.res.wood+'/8':'Build a hut at the totem.',
   'Name a beast or a goblin.','Visit the northern banner.','Defeat adventurers '+G.qc+'/4',
   'Palisade '+(G.bld.palisade?'✓':'✗')+'  ·  Forge '+(G.bld.forge?'✓':'✗'),'Defend the village.',
@@ -5202,11 +5234,13 @@ async function offlineCopy(){
    }
    reg.addEventListener('updatefound',observe)
    observe()
+   // Check immediately even on a warm navigation or a restored app.
+   if(prior)reg.update().then(check).catch(()=>{})
    let lastCheck=Date.now()
    function refresh(event){
      if(document.hidden||applying)return
      check()
-     if(event.type!=='online'&&Date.now()-lastCheck<60000)return
+     if(event.type!=='online'&&event.type!=='pageshow'&&Date.now()-lastCheck<60000)return
      lastCheck=Date.now()
      reg.update().catch(()=>{})
    }

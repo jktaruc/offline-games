@@ -27,6 +27,41 @@ def run(browser):
     global version
     ctx = browser.new_context(viewport=dict(width=390, height=844), is_mobile=True, has_touch=True)
     page = ctx.new_page()
+    # A normal first visit after deployment, without manually calling update().
+    game.OLD, game.mode = '36a94d8', 'old'
+    page.goto(game.URL)
+    page.wait_for_function('!!navigator.serviceWorker.controller')
+    assert 'phase13-01' in page.inner_text('#build')
+    nav = []
+    page.on('framenavigated', lambda f: nav.append(f.url) if f == page.main_frame else None)
+    game.mode = 'release'
+    page.reload()
+    page.wait_for_function("v=>document.querySelector('#build')?.textContent.includes(v)", arg=build)
+    page.wait_for_timeout(800)
+    assert page.locator('[name=monsterborn-build]').get_attribute('content') == build
+    assert len(nav)==2, nav  # Visit and one automatic reload.
+    page.fill('#pn', 'Laurel')
+    page.tap('#nw button')
+    for _ in range(5):
+        page.tap('#dlg')
+    ctx.set_offline(True)
+    page.wait_for_timeout(350)
+    nav.clear()
+    version = build+'-next'
+    ctx.set_offline(False)
+    page.wait_for_selector('#updateGame')
+    assert page.inner_text('#updateGame') == 'Update available, tap to reload'
+    assert not nav
+    page.tap('#updateGame')
+    page.wait_for_selector('#cont')
+    assert version in page.inner_text('#build') and len(nav)==1, nav
+    page.tap('#cont')
+    page.wait_for_function("hname.textContent==='Laurel'")
+    ctx.close()
+    version = build
+    print('Phase 13 first navigation, in-game banner and save before reload OK')
+    ctx = browser.new_context(viewport=dict(width=390, height=844), is_mobile=True, has_touch=True)
+    page = ctx.new_page()
     errors = game.listen(page)
     page.set_default_timeout(15000)
     ev = page.evaluate

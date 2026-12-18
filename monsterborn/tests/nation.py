@@ -290,26 +290,22 @@ def finish(page,travel):
         assert read()['form']==form and read()['q']==9
         objective()
         log('Lake shore')
-        if warrior:
-            tap_goal()
-            click('button:has-text("Challenge Ssarak")')
-            talk()
-            combat(9,175)
-        else:
-            ally()
+        tap_goal()
+        assert page.is_disabled('button:has-text("Prove yourself first")')
+        click('button:has-text("Challenge Ssarak")')
+        talk()
+        combat(9,175)
         assert read()['q']==10
         objective()
         log('Mire Clan')
-        if warrior:
-            tap_goal()
-            click('button:has-text("Challenge the leader")')
-            tick(.5)
-            if not read().get('boss') or read()['boss'][2]>220:
-                assert tap(2670,3360)  # Close the gap while Grumhak advances.
-                tick(.65)
-            combat(10,200)
-        else:
-            ally()
+        tap_goal()
+        assert page.is_disabled('button:has-text("Prove yourself first")')
+        click('button:has-text("Challenge the leader")')
+        tick(.5)
+        if not read().get('boss') or read()['boss'][2]>220:
+            assert tap(2670,3360)  # Close the gap while Grumhak advances.
+            tick(.65)
+        combat(10,200)
         assert read()['q']==11
         objective()
         log('Crusade')

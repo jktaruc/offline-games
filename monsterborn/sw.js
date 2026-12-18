@@ -1,5 +1,5 @@
 const PREFIX = 'offline-games-monsterborn-'
-const VERSION = PREFIX + 'phase13-01'
+const VERSION = PREFIX + 'phase13-02'
 const HOME = self.registration.scope
 const STATIC = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'].map(name => HOME + name)
 
@@ -17,16 +17,11 @@ async function fetchGame() {
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const response = await fetchGame()
-    const names = await caches.keys()
     const cache = await caches.open(VERSION)
     await cache.addAll(STATIC.map(url => new Request(url, {cache: 'reload'})))
     await cache.put(HOME, response)
-    // Old cache-first documents cannot signal acceptance. Retire only
-    // those workers without navigating or touching a running campaign.
-    const previous = names.filter(n => n.startsWith(PREFIX))
-    if (previous.length && previous.every(n => /^(phase([1-9]|10|11)-|b69c2460f17231$)/.test(n.slice(PREFIX.length)))) {
-      await self.skipWaiting()
-    }
+    // Clients reload once at the title or offer a save-and-reload in play.
+    await self.skipWaiting()
   })())
 })
 self.addEventListener('message', event => {

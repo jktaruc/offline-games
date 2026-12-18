@@ -748,8 +748,8 @@ def economy(fresh,js,tick,click,page,shot,**kw):
         click('[data-choice="0"]')
         tick(.25)
         click('[data-a=use]')
-    click('[data-choice="1"]')
-    assert js("loyal('ssarak')&&G.res.wood===0&&G.res.iron===2")
+    assert page.is_disabled('button:has-text("Prove yourself first")')
+    assert js("!loyal('ssarak')&&G.res.wood===3&&G.res.iron===2")
     fresh("""G.q=9;G.flags.raid1=1;claim('alpha','allied');reveal(...Object.values(tp(tribes.alpha.tile)))
           Object.assign(P,{x:VC.x,y:VC.y+50});addFol('goblin','Thorn');P.inv=2""")
     click('#mapBtn')
@@ -833,6 +833,75 @@ def borders(fresh,js,tick,click,page,shot,tap,ev,**kw):
     js("Object.assign(P,VC);spawnT=0")
     tick(.2)
     assert js('!mobs.some(m=>m.company)&&!G.people.croft')
+
+
+@case(22)
+def retest(fresh,js,tick,click,page,finish,**kw):
+    fresh("G.res.meat=0")
+    click('#mapBtn')
+    click('#walkQuest')
+    assert js("P.tgt.questTrip&&zoneAt(P.tgt.x>>5,P.tgt.y>>5)==='north'&&dist(P.tgt,tp(LOC.den))>600")
+    fresh("G.res.meat=2;Object.assign(P,tp(tribes.alpha.tile))")
+    click('[data-a=use]')
+    click('[data-choice="0"]:has-text("Trade 2 meat")')
+    assert js("G.res.meat===0&&QUESTS[2].tg()===ELDER&&!loyal('alpha')")
+    js("Object.assign(P,ELDER)")
+    page.keyboard.press('e')
+    finish()
+    assert 'Name your village' in page.inner_text('#ov')
+    click('#nf button')
+    finish()
+    assert js('G.q===3')
+    print('Wolf route and one-trade hand-in OK')
+
+    fresh("""G.q=4;G.bld.hut=1;Object.assign(P,tp(tribes.ash.tile))
+          mkMob('boar',P.x+40,P.y,{hp:1,spd:0})""")
+    assert page.inner_text('#action')=='Name'
+    js("P.tgt={npc:nearbySite(P,58)};shownTarget=P.tgt.npc")
+    page.keyboard.press('e')
+    assert 'Name this' in page.inner_text('#ov')
+    fresh("""G.q=4;Object.assign(P,tp([33,94]));P.x+=64;spawnT=1000;P.inv=60""")
+    js("for(let i=0;i<750;i++)update(.04)")
+    assert js("contextTarget()?.stray?.id==='lake'")
+    page.keyboard.press('e')
+    assert js("S==='talk'")
+    finish()
+    assert js("G.rescued.includes('lake')")
+    print('Name before banner and shy goblin after 30 seconds OK')
+
+    fresh("""G.q=10;G.gear=2;claim('warboss','joined');Object.assign(P,caches[1])
+         stealCache(caches[1])""")
+    assert js("rank()===2&&!available(caches[1])&&!cacheNear(P,58)&&!mobs.some(m=>m.avenger)")
+    fresh("G.q=5;Object.assign(P,tp([109,58]))")
+    click('[data-a=use]')
+    click('button:has-text("Raid the caravan")')
+    assert js("""G.people.sacked&&mobs.filter(m=>m.avenger).length===2""")
+    js("callWatch(P);callWatch(P)")
+    assert js("mobs.filter(m=>m.avenger).length===2")
+    js("now+=25;callWatch(P)")
+    assert js("mobs.filter(m=>m.avenger).length===4")
+    print('Protected stores and 25-second reinforcement interval OK')
+
+    fresh("G.q=4;Object.assign(P,VC)")
+    opacity=js("""(()=>{
+        const sprite=stageSprite,coverTest=canopy
+        let alpha
+        try{
+          canopy=()=>.24
+          stageSprite=(sheet,frame,...args)=>{
+            if(sheet==='buildings'&&frame===4)alpha=cx.globalAlpha
+            sprite(sheet,frame,...args)
+          }
+          draw()
+        }finally{stageSprite=sprite;canopy=coverTest}
+        return alpha
+    })()""")
+    assert opacity==.5,opacity
+    fresh("""G.q=9;raid={kind:'ambient',left:1};mkMob('orc',P.x+40,P.y,{raid:1,hp:1})""")
+    js("hit(mobs.find(m=>m.raid),100)")
+    tick()
+    assert js("!raid&&tribeState('warboss').proven&&!tribeState('ssarak').proven")
+    print('Totem opacity and faction-specific raid credit OK')
 
 
 if __name__=='__main__':
