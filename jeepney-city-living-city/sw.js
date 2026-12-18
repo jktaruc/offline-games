@@ -1,1 +1,77 @@
-const RELEASE="v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016",EDITION="free",HASHES={"releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/assets/jeepney.glb.js":"fb74567992a825eed047b7414e279fa76e31dab82032422f327259d7c1b0b565","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/assets/props.glb.js":"5ba8f20103c95826a51389fb412b783f09e6a10d50ec4f18b12d9b48029a7bbb","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/assets/tex.js":"418a736c40efb2e5fbd6588959af8559cbad36c295146639a0bc5215782863ca","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/lib/three.min.js":"7b1c5d75b28d9de15042e2b374f83566d8c7146697af8fdeb4558b0fb528a585","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/lib/GLTFLoader.js":"95e103fb9fc552c4b02a0e7fb3d0704dd5f7c37ab001a9e4f65c8add45f1807b","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/icon.png":"840fbdc11fd77931485948f30f3d6abaeb17a11dbadc298a1ee2aca1aa55e596","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/manifest.webmanifest":"8ad37d15b852cade9a767837779bff1719e27cae60190ac506dcfdaeb9054e54","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/THIRD_PARTY.txt":"91ac2cd49edaea2ead1ad7b9cf60facb4986eb9a63f15712857da36438f1e50a","index.html":"ee8d192a7f9df064ea642a85708acf2fe55d8788d68d5971e0e10d7a121af1de","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/game.js":"61f842213a8792310a142a22d3640303682cb328d7557eee32973d2d109def68","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/details.js":"27d4430873430430e8572d931291e6183ab671b43eb3e506c70f63a65f698e9c","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/career.js":"1b5ec3efe5433a3acfedd7fec3812d15451345f533385c02579ecac30d4089c1","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/npc.js":"e9dbcb44a0e099b3af87c25df2a06e2e6bef88e30eab60426b2305c0db446411","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/passengers.js":"ee3350aea7b8c6af639548778268c96153543485a5d24cb77c6d589338486e14","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/world.js":"0c72dd2f36fd2e223e2cf56b98516ed6483666e9580839a5cf740f130f21f4ed","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/traffic.js":"946b3d7e731cf6bbf4602ed3eaaed9041350c441427079173bc0f51c29288fb6","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/days.js":"70d799538da7588e4341db0d413fe717404044c547d07facc2b9fd607001d47d","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/updates.js":"29820153eb4109b4daaa90c0e736478bdf4ac38b340c75fc9efb379bb8c9c03c","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/lang.js":"6086b0614f6b09f7e9a466a3e1c6cc4fe7d77847aeb8390501fa0cc2234f5e4a","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/storage.js":"bb1f599254de8512ceda40e21bea18cc9f5b56d498314b757834ca8f02ff5c84","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/edition.js":"d8f6c563ae2bac793b6a3d8b176d4333e61c0f40654a97f2f4ef7b64c33c5010","releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/style.css":"4ef0f85d21957bb251819dd5cd3468a6d35ab66e51b161276f5422a5573d1bb0"},scope=self.registration.scope,prefix="jc-preview/living-city/"+encodeURIComponent(scope)+"/"+EDITION+"/",name=prefix+RELEASE,url=e=>new URL(e,scope).href,shell=url("index.html"),resources=new Map(Object.entries(HASHES).map(([e,c])=>[url(e),c]));async function verified(e){const c=new AbortController,f=setTimeout(()=>c.abort(),8e3);try{return await fetchVerified(e,c.signal)}finally{clearTimeout(f)}}async function fetchVerified(e,c){const f=await fetch(e,{cache:"no-store",redirect:"error",signal:c});if(!f.ok||f.type==="opaque")throw Error("Asset unavailable");const a=await crypto.subtle.digest("SHA-256",await f.clone().arrayBuffer());if(Array.from(new Uint8Array(a),b=>b.toString(16).padStart(2,"0")).join("")!==resources.get(e))throw Error("Inconsistent build");return f}self.addEventListener("install",e=>{e.waitUntil((async()=>{const c=await Promise.all([...resources.keys()].map(async a=>[a,await verified(a)])),f=await caches.open(name);try{for(const[a,s]of c)await f.put(a,s)}catch(a){throw await caches.delete(name),a}})())}),self.addEventListener("activate",e=>{e.waitUntil((async()=>{for(const c of await caches.keys())c.startsWith(prefix)&&c!==name&&await caches.delete(c);await self.clients.claim()})())}),self.addEventListener("message",e=>{e.data?.type!=="activate-at-garage"||!e.source?.url.startsWith(scope)||e.waitUntil((async()=>{if((await self.clients.matchAll({type:"window",includeUncontrolled:!0})).some(a=>a.url.startsWith(scope)&&a.id!==e.source.id)){e.ports[0]?.postMessage("other-tabs");return}await self.skipWaiting()})())});async function serve(e,c){const f=await caches.open(name);if(c)try{return await verified(shell)}catch{return await f.match(shell)||Response.error()}const a=await f.match(e);if(a)return a;const s=await verified(e);return await f.put(e,s.clone()),s}self.addEventListener("fetch",e=>{const c=e.request;if(c.method!=="GET"||!c.url.startsWith(scope))return;const f=new URL(c.url);c.mode==="navigate"?(f.search="",(f.href===scope||f.href===shell)&&e.respondWith(serve(shell,!0))):resources.has(c.url)&&e.respondWith(serve(c.url,!1))});
+const RELEASE = "v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446", EDITION = "free", HASHES = {"index.html": "6c613ec6f1263b92d954bdbb3c8e632f98292bb81971673aaa5e4562dcf48ace", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/THIRD_PARTY.txt": "99545206aafa9a65f8ae012c9d0b88adb179391f83e58a54ee0a712c3d66244b", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/assets/jeepney.glb.js": "ea11e38cd0914640644a9c540a4cda5abb878aef40b663778df9c94c33380f93", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/assets/props.glb.js": "8e74a065cab30ce61f00aa40e8b484655e8c2caa944d2b6632892f319a4316fc", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/assets/tex.js": "95a998343dea614f60195e4300d6861d7eaf4e7f98f481d634b500e6e56f4fc8", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/career.js": "f24a72e7ac28ed71ffba51d7c3bdd18d45bff85edb56f2dc613638302d9d0772", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/days.js": "89b6f9bf5397f6c469fd136503e7ecee734020ded1f44dca7c81874c5530a318", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/details.js": "1f17a1d38afd6b507ae34c7a7a3d3c29c83304ef33bd8224e646645564d84396", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/edition.js": "5da7b5ce9cf9ba2037360aca5eeb75f26ac9696303b62292b28728bc6c87d07e", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/game.js": "dd5fe746c44c77e25696fde74d6efbb19e562bfedb3142bae48569f0edb7481f", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/icon.png": "82f259e0baf9cb3405af477a4a383a75fd99ddc643c70ecefeb8e847030b0c19", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/lang.js": "1ea02ed5f3b271414f1128d3f4d208031251b449493e01a505639286f78d591a", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/lib/GLTFLoader.js": "d00d4cfadaaba7a1cd1c0066bb75ecd77cf8b3c22a72760683d3936d7f79b7a4", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/lib/three.min.js": "7b1c5d75b28d9de15042e2b374f83566d8c7146697af8fdeb4558b0fb528a585", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/manifest.webmanifest": "5a03c62d831fc925a559548237e63341789ffc89f9c9292fed1ec3220afcb8bb", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/npc.js": "cc24223f7393a7641518a9dea37fc1f5a45f7820362d3cb797f3062c1c31dd43", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/passengers.js": "6c150e383147b694cbfbb874261ae664845f92d15fb1286bb55401577310f807", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/storage.js": "b7ac402c87e8dad87269675362926213129d2aa5208ee28f2eb59c8a0f58c347", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/style.css": "dd00954e7f13ce6f1497dacea2c5cc2e0dab2d8ae2792e604755f57cdac124e6", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/traffic.js": "78879e36ec005804f2128e4350a2cec8ae89545d901017dd07e6b2c778e186fd", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/updates.js": "16aa4932801f233a131d13100aaadc625e595a47ff793e0fee3d858e93232234", "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/world.js": "cf4c5a3417f6a384b335eec45ad2977c63f2ac63c5b76177274563e80eeb0cd7"};
+// The builder supplies RELEASE, EDITION and hashes of the complete, immutable shell.
+'use strict';
+const scope = self.registration.scope;
+const prefix = 'jc-preview/living-city/' + encodeURIComponent(scope) + '/' + EDITION + '/';
+const name = prefix + RELEASE;
+const url = file => new URL(file, scope).href;
+const shell = url('index.html');
+const resources = new Map(Object.entries(HASHES).map(([file,hash]) => [url(file),hash]));
+async function verified(path) {
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 8000);
+  try { return await fetchVerified(path,controller.signal); }
+  finally { clearTimeout(deadline); }
+}
+async function fetchVerified(path, signal) {
+  const response = await fetch(path, {cache: 'no-store', redirect: 'error', signal});
+  if (!response.ok || response.type === 'opaque') throw Error('Asset unavailable');
+  const hash = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer());
+  const digest = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2,'0')).join('');
+  if (digest !== resources.get(path)) throw Error('Inconsistent build');
+  return response;
+}
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    // Never disturb the active generation on a failed install. Publish only complete sets.
+    const files = await Promise.all([...resources.keys()].map(async path => [path, await verified(path)]));
+    const cache = await caches.open(name);
+    try {
+      for (const [path,response] of files) await cache.put(path,response);
+    } catch (e) { await caches.delete(name); throw e; }
+  })());
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    // Automatic activation happens only after the incumbent loses every client.
+    // Explicit activation is restricted to a single consenting garage window.
+    for (const key of await caches.keys()) {
+      if (key.startsWith(prefix) && key !== name) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'activate-at-garage' || !event.source?.url.startsWith(scope)) return;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const other = windows.some(c => c.url.startsWith(scope) && c.id !== event.source.id);
+    if (other) { event.ports[0]?.postMessage('other-tabs'); return; }
+    await self.skipWaiting();
+  })());
+});
+async function serve(path, navigation) {
+  const cache = await caches.open(name);
+  if (navigation) {
+    try {
+      // Refuse a new index until its entire matching asset set is installed and approved.
+      return await verified(shell);
+    } catch {
+      return await cache.match(shell) || Response.error();
+    }
+  }
+  const cached = await cache.match(path);
+  if (cached) return cached;
+  const response = await verified(path);
+  await cache.put(path, response.clone());
+  return response;
+}
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.method !== 'GET' || !req.url.startsWith(scope)) return;
+  const target = new URL(req.url);
+  if (req.mode === 'navigate') {
+    target.search = '';
+    if (target.href === scope || target.href === shell) event.respondWith(serve(shell, true));
+  } else if (resources.has(req.url)) event.respondWith(serve(req.url, false));
+});

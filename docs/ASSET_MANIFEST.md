@@ -3,17 +3,19 @@
 |Asset family|Source and rights|Classification and limits|
 |---|---|---|
 |Three.js r128|Local copy from v1, MIT notice retained|Renderer and geometry library. No runtime CDN.|
-|Park, landmarks, bridges, waterways, buildings and terrain|[Source and redistribution notes](GEOGRAPHIC_DATA_SOURCES.md)|Geographic data derived. Height grid is provisional.|
+|Park, landmarks, bridges, waterways, buildings and terrain|[Source and redistribution notes](GEOGRAPHIC_DATA_SOURCES.md)|Geographic data derived. GA LiDAR-derived surface in the pilot, provisional legacy heights outside.|
 |Gatehouse and Old Government House|Original Three geometry informed by OSM and photos below|Reference-based reconstruction. Arch profiles, dimensions, finishes and hidden walls are estimates. No verified survey model.|
 |Garden fence, paths and seats|OSM traces and nodes, R1 and H3|Geographic anchors, procedural geometry. Widths, tones, seat angles and post spacing approximate.|
 |Tree forms, foliage, grass, water, lighting and remaining v1 scenery, runners and wildlife|Project code|Procedural approximation. No species or placement survey.|
 |Material maps|[Poly Haven licence](https://polyhaven.com/license), CC0, public JPG downloads checked|Non-local materials used as visual proxies. Redistribution and resizing allowed. No claim that the textures were captured at the site.|
 
-Poly Haven 1k JPEG diffuse maps, resized for web delivery. Asterisk includes OpenGL normal. Original files follow https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/ID/ID_diff_1k.jpg and ID_nor_gl_1k.jpg.
+Poly Haven 1k JPEG diffuse maps, resized and encoded as WebP for delivery. Asterisk includes OpenGL normal. Original files follow https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/ID/ID_diff_1k.jpg and ID_nor_gl_1k.jpg.
 
 * [brick_wall_005](https://polyhaven.com/a/brick_wall_005)\* — Dimitrios Savva and Dario Barresi
-* [bark_bluegum](https://polyhaven.com/a/bark_bluegum)\* — Dimitrios Savva
-* [roof_slates_02](https://polyhaven.com/a/roof_slates_02)\* and [asphalt_02](https://polyhaven.com/a/asphalt_02) — Rob Tuytel
+* [bark_bluegum](https://polyhaven.com/a/bark_bluegum) — Dimitrios Savva
+* [roof_slates_02](https://polyhaven.com/a/roof_slates_02)\* — Rob Tuytel
+* [asphalt_01](https://polyhaven.com/a/asphalt_01) — Charlotte Baglioni and Dario Barresi
+* [plastered_wall_02](https://polyhaven.com/a/plastered_wall_02) — Charlotte Baglioni
 * [grass_ground](https://polyhaven.com/a/grass_ground) and [sandy_gravel](https://polyhaven.com/a/sandy_gravel) — Charlotte Baglioni
 
 ## Reference photographs and heritage checks
@@ -41,8 +43,24 @@ G1 EXIF gives −33.812936°, 151.000642° (reported horizontal positioning erro
 
 **3D asset search.** Inspected the first 48 [Sketchfab Parramatta results](https://api.sketchfab.com/v3/search?type=models&q=parramatta), [Old Government House](https://api.sketchfab.com/v3/search?type=models&q=old%20government%20house) and [George Street Gatehouse](https://api.sketchfab.com/v3/search?type=models&q=George%20Street%20Gatehouse). No relevant redistributable landmark model was identified in that sample. A public viewer alone does not grant a download or redistribution licence. Seek measured plans or permission for multi-angle capture before treating the unseen sides as accurate.
 
-## Delivered files
+## Updated pilot pipeline
 
-* The nine [material files](../parramatta-park-v2/materials) are 512 × 512 JPEGs. Diffuse colour uses sRGB, normal maps use linear sampling on Medium and above. Grass and gravel share an OSM-derived mask with asphalt. Indirect shading is an approximate painted contact mask, not a measured AO atlas. No reference photos are embedded.
-* [heritage.js](../parramatta-park-v2/heritage.js) batches architectural elements per material. [landscape.js](../parramatta-park-v2/landscape.js) builds alpha-tested foliage from original canvas art, Blue Gum bark, a gradient sky and animated water. High and Ultra use a reduced-resolution planar reflection near the bridge. Bank rushes and the path-edge vegetation are illustrative.
-* The cover and [benchmark captures](park-preview/) are rendered views of project assets. The mobile entry capture is Playwright WebKit. The original park screenshot is a comparison from the live v1 explorer. Map data © OpenStreetMap contributors, Mapzen and underlying providers as detailed in the [data register](GEOGRAPHIC_DATA_SOURCES.md).
+* [Nine material maps](../parramatta-park-v2/materials) use 512 × 512 WebP. High and Ultra sample renormalised OpenGL normals on slate and brick. Diffuse maps use sRGB, normals use linear data. Plaster and stone share a two-scale grain and base darkening. The clean asphalt replaces the first pilot’s regularly repeated crack. Grass, gravel and road blend through a vector mask with local contact shading. Roughness is estimated. No site-specific reflectance or scanned surface detail was available.
+* [Tree baker](../parramatta-park-v2/tools/canopy.py) creates paired branch skeletons and crown textures for two eucalypt forms, a spreading fig and a paperbark. Bent leaders, fork thickness, taper, broad versus lance-shaped leaves and colour ranges are authored approximations. [Renderer](../parramatta-park-v2/vegetation.js) uses the same skeleton endpoints for instanced near sprays and matching distant silhouettes. Upper atlas row contains sprays, lower row whole trees. Normal delivery is 2048 × 1024 on High/Ultra, 1024 × 512 on Low/Medium. If the requested atlas fails, the loader tries smaller files down to 256 × 128. Close grass and dry leaves around trunks are desktop detail. The lower bank rushes are illustrative.
+* The [geographic register](GEOGRAPHIC_DATA_SOURCES.md#planting-reference) distinguishes the mapped memorial from estimated stems. [context.bin](../parramatta-park-v2/context.bin) freezes 2,290 background placements from the seeded f092fab pilot, excluding replaced groups and a 5 m radius around authored positions. Each record contains two little-endian signed 16-bit decimetre coordinates and two bytes for form and scale. Runtime uses integer division by 64 for form and division by 154 for size. This replaces the old canvas readback and repeated spacing search. Background trees are compatibility scenery.
+* [Heritage](../parramatta-park-v2/heritage.js) batches by landmark and material. [Landscape](../parramatta-park-v2/landscape.js) creates the daylight sky, ground mask, shading, ripples and a 512 × 256 reflection near the bridge on High/Ultra. The [screenshots](park-preview/) and cover are in-engine captures. No aerial or reference photograph is packaged. Map data © OpenStreetMap contributors, Geoscience Australia, Mapzen and underlying providers as listed in the [data register](GEOGRAPHIC_DATA_SOURCES.md).
+
+### Reproduction
+
+Use Python 3 with NumPy and Pillow including WebP support, from `parramatta-park-v2/`. Download the named 1k diffuse and two OpenGL normal JPEGs to a single directory, preserving filenames. Only the optional terrain builder contacts a service when no local GeoTIFF is supplied. The browser uses committed assets.
+
+```sh
+python tools/materials.py /path/to/jpeg-cache
+python tools/canopy.py
+python tools/terrain.py /path/to/ga.tif
+# Optional comparison against the separate research file
+python tools/terrain.py /path/to/ga.tif /path/to/dem_slice.tif
+python tests/assets.py
+```
+
+The terrain builder rejects a mismatched source hash. Rebuilding the profiles, atlas pair and material files locally returned matching SHA-256s. Exact WebP bytes can vary by encoder version. The site list and historical background snapshot are inputs to the pipeline. The tests check mask exclusions, trunk clearance, background spacing around those sites, terrain seams, spot heights, atlas dimensions and transparency.

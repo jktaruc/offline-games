@@ -8,6 +8,18 @@ At base 3925e24 the live HTML and repository file matched (1,027,791 bytes). A C
 
 The pilot has a geographic basis and enough licensed reference material for **interpretive** façades. It cannot establish a surveyed twin. Ground truth for heights, tree positions and parts of both buildings remains incomplete. See [data](GEOGRAPHIC_DATA_SOURCES.md), [assets](ASSET_MANIFEST.md), [comparison](VISUAL_QUALITY_BENCHMARK.md) and [budgets](PERFORMANCE_BUDGET.md).
 
+## Current review scope
+
+The second pilot retains the four stations. The new inputs are a pinned LiDAR-derived DEM, explicit planting groups, four baked tree profiles and tiered material maps. The [paired captures and scores](VISUAL_QUALITY_BENCHMARK.md#rebenchmark-after-the-asset-pipeline-change) show progress in vegetation and ground treatment, with a 6/10 overall developer assessment. No category has reached the required 8/10. This remains a review build.
+
+|Check for this round|Outcome|
+|---|---|
+|Keep the patch seamless and RMS below 0.15 m against the downloaded samples in the inland test mask|0.097 m RMS, all edge posts match. Absolute elevation accuracy remains open.|
+|Exclude all 64 trunk bases from mapped road widths and keep both entrances open|Clearance test passed for mapped roads and selected footpaths. Only the memorial is within the compacted forecourt. On-site access remains unverified.|
+|Avoid desktop atlas and normal downloads on Medium, exercise missing assets and offline entry|Both simulated browsers loaded the mobile atlas. Chromium reopened offline and both browsers exercised the 2D fallback.|
+|Check the same four High frames and retain the previous captures|Repeated within tolerance on Chromium. No physical iPhone or visitor study.|
+|Approval to expand|Pending. Keep work confined to this corridor.|
+
 ## Proposed exit tests
 
 |Phase|Smallest change and evidence required to advance|

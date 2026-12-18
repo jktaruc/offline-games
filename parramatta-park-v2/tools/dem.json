@@ -1,0 +1,44 @@
+{
+  "source": "Digital Elevation Model (DEM) of Australia derived from LiDAR 5 Metre Grid",
+  "credit": "\u00a9 Commonwealth of Australia (Geoscience Australia) 2015 (DEM), 2025 (service)",
+  "doi": "https://doi.org/10.26186/89644",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "changes": "Cropped, exported to Float32, pixel centres mapped to local coordinates.",
+  "publication": "2015-01-01",
+  "wcs_edition": "2025-02-19",
+  "survey_range": "2001-2015 nationally; specific local flight date unknown",
+  "wcs1_terms": "https://services.ga.gov.au/gis/services/DEM_LiDAR_5m_2025/MapServer/WCSServer?SERVICE=WCS&REQUEST=GetCapabilities&VERSION=1.0.0",
+  "wcs2_terms": "https://services.ga.gov.au/gis/services/DEM_LiDAR_5m_2025/MapServer/WCSServer?request=GetCapabilities&service=WCS",
+  "record": "https://ecat.ga.gov.au/geonetwork/srv/api/records/22be4b55-2465-4320-e053-10a3070a5236/formatters/xml",
+  "native_grid": "https://services.ga.gov.au/gis/services/DEM_LiDAR_5m_2025/MapServer/WCSServer?service=WCS&request=DescribeCoverage&version=2.0.1&coverageId=Coverage1",
+  "url": "https://services.ga.gov.au/gis/services/DEM_LiDAR_5m_2025/MapServer/WCSServer?service=WCS&version=1.0.0&request=GetCoverage&coverage=1&crs=EPSG:4283&bbox=150.9952123418635,-33.8143193826360,151.0025908479404,-33.8092624618482&width=134&height=98&format=GeoTIFF",
+  "sha256_tif": "0f80f090681522e3e3635a3bebd32f2d58cfb5621891190014a6de8839b529d7",
+  "sha256_f32": "bd9d63d1b1661b8a1939d957c787c11429aad253f4d1e0712844212667a337c3",
+  "crs": "EPSG:4283",
+  "geotransform": [
+    150.9952123418635,
+    5.506347818595714e-05,
+    0.0,
+    -33.8092624618482,
+    0.0,
+    -5.160123252858458e-05
+  ],
+  "shape": [
+    98,
+    134
+  ],
+  "storage": "row-major Float32LE, first centre x0 z0, dx east dz south",
+  "x0": 22.1883082387464,
+  "z0": -79.0028664448085,
+  "dx": 5.093371732201035,
+  "dz": 5.727736810672888,
+  "min": 4.107003211975098,
+  "max": 28.04297637939453,
+  "bilinear_at_local_m": {
+    "220,236": 20.26311291330336,
+    "480,305": 9.419542207309801,
+    "224,98": 4.275318720936181,
+    "234.3,71": 5.9038456984229555,
+    "211.5,125.5": 5.553692071740764
+  }
+}
