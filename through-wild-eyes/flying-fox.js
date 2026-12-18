@@ -253,5 +253,5 @@ function flyingFox(scene) {
       g.computeVertexNormals();
     }
   }
-  return { root, pose };
+  return { root, pose, head };
 }

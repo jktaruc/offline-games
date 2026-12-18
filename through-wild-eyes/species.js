@@ -3,7 +3,12 @@ const wildlife = {
   cockatoo: {
     id: "cockatoo",
     name: "Sulphur-crested cockatoo",
-    model: cockatoo,
+    model: (scene) => cockatoo(scene),
+    // The original rig places its head in the second root group.
+    feedPose(rig, nod) {
+      rig.root.children[1].rotation.x -= 0.43 * nod;
+      rig.root.children[1].position.y -= 0.027 * nod;
+    },
     controller: birdFlight,
     movement: ["flap", "glide", "dive", "perch", "land"],
     start: 0,
@@ -16,15 +21,19 @@ const wildlife = {
     camera: { chase: 1.38, close: 0.87, eye: 0.31, centre: 0.183, yaw: 1.18 },
     range: 48,
     span: 1,
-    diet: ["seed", "nuts"],
+    diet: ["seed", "berries"],
+    needs: { food: 0.1, water: 0.14, flap: 0.41, glide: 0.082 },
     schedule: "day",
   },
   fox: {
     id: "fox",
     name: "Grey-headed flying-fox",
-    model: flyingFox,
+    model: (scene) => flyingFox(scene),
+    feedPose(rig, nod) {
+      rig.head.rotation.x -= 0.37 * nod;
+    },
     controller: foxFlight,
-    movement: ["flap", "glide", "dive", "hang", "return"],
+    movement: ["flap", "glide", "dive", "hang", "return", "skim"],
     start: 1,
     light: "dusk",
     grip: -0.092,
@@ -35,7 +44,8 @@ const wildlife = {
     camera: { chase: 1.36, close: 0.78, eye: -0.278, centre: -0.175, yaw: 2.19 },
     range: 55,
     span: 1.13,
-    diet: ["nectar", "pollen", "fruit"],
+    diet: ["nectar", "fruit"],
+    needs: { food: 0.14, water: 0.105, flap: 0.32, glide: 0.06 },
     schedule: "night",
   },
 };
@@ -98,3 +108,5 @@ function foxFlight() {
     },
   };
 }
+
+if (typeof module !== "undefined") module.exports = wildlife;

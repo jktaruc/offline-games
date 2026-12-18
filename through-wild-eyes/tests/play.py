@@ -40,6 +40,7 @@ with sync_playwright() as api:
     p.evaluate(
         """()=>{for(const k of ['ppark-stamps','ppark-v3-wild','wild-park-trail-best-v1'])localStorage.setItem(k,'sentinel')}"""
     )
+    tap("roam")
     tap("guide")
     tap("ok")
     tap("settings")
@@ -108,7 +109,14 @@ with sync_playwright() as api:
         tap("home")
         tap("cockatoo")
         status("cockatoo", "Perched")
-        print("Airplane reload, preferences, Low, both animals OK")
+        tap("pause")
+        tap("home")
+        tap("living")
+        tap("cockatoo")
+        status("cockatoo", "Perched")
+        tap("cue")
+        p.wait_for_function("simulation.animal.meals===1")
+        print("Airplane reload, preferences, Low, both animals and offline feeding OK")
         assert not errors, errors
     p.evaluate("world.dispatchEvent(new Event('webglcontextlost',{cancelable:true}))")
     p.wait_for_selector("#error")

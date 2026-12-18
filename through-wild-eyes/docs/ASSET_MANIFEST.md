@@ -6,6 +6,7 @@
 |Wild prototype|Local cockatoo rig, Barlow Condensed ExtraBold, adapted V2 adapter, contact paths, touch input, HUD, wind and wing sound, cache logic.|Same project reuse under the owner's instructions. [Barlow OFL](../../wild-parramatta-park/OFL.txt). No external licence inferred for project code.|
 |V3 Wild|Flight equations and night departure reference from [wildlife.js](../../parramatta-park-v3/js/wildlife.js).|Same repository, owner-requested reuse. No imported V3 binary, separate engine or copied camp coordinates.|
 |Flying fox|Original real-time mesh, coloured face, dark articulated membranes, ears, feet and russet mantle. Appearance informed by [museum descriptions](SPECIES_DESIGN.md).|Procedural interpretation. No third-party model, photographic texture or wildlife recording. Anatomical measurements and grip animations need expert review.|
+|Food and water sites|Original instanced seed pods, berries, figs and gum blossoms. Authored branch assignments and sampled shore approaches.|Procedural interpretation within V2. No surveyed botanical or roost locations. See [simulation](WILDLIFE_SIMULATION.md).|
 |Key art|Original generated wildlife illustration encoded as WebP for the selector.|Illustration only. It does not portray actual rendered gameplay or document the park.|
 |Captures|Local Playwright output in benchmark/.|Project screenshots. The map attribution and data sources above apply. Not wildlife observations.|
 

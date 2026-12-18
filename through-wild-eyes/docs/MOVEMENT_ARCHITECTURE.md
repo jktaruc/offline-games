@@ -27,3 +27,7 @@ The Chromium harness starts each at river branch 1 with the same heading, holds 
 |Vertical speed at 3 s|−1.24 m/s|−1.17 m/s|
 
 Both species launch from every one of 24 starting branches. Each short flight must finish at the selected endpoint within 1 mm. The bird references the upper surface. The bat root lies 92 mm below that reference so its digits curl toward the underside. These are authored contact points. Grip success does not establish that every landing path avoids all foliage. The automated checks exercise two-finger steering, interrupted approaches, the altitude cap, a long return, dry ground and repeated switching.
+
+## Phase 2 habitat contacts
+
+The guide nominates an in-range food or rest branch for the existing approach controller. Water uses a separate destination on the same clearance curve. For the cockatoo the endpoint lies on dry ground beside the water. For the flying fox the controller skips the landing flare, passes 55 mm above the water plane and resumes flight at 6 m/s with a short boost. This represents skimming in play. Drinking is awarded only on arrival, and a flap cancels the approach. The water test checks the endpoint against the rendered height and verifies the fox gains altitude afterwards. While feeding, a short nod overlays the existing rig pose. Exact beak or tongue contact still needs close-up animation review.

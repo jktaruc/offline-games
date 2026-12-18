@@ -262,7 +262,8 @@ progress {
   height: var(--g);
   font-size: 15px;
 }
-#land {
+#land,
+#sleep {
   right: calc(var(--r) + var(--g) + 13px);
 }
 #perch {
@@ -457,9 +458,7 @@ canvas#map {
     ),
     url(eyes.webp) center 47% / cover no-repeat;
 }
-.location,
 #info,
-.kicker,
 h1 small {
   display: flex;
   align-items: center;
@@ -469,16 +468,6 @@ h1 small {
   letter-spacing: 0.18em;
   font-size: 12px;
   font-weight: 750;
-}
-.location {
-  position: absolute;
-  left: var(--l);
-  top: var(--t);
-  height: 46px;
-  text-shadow: 0 2px 5px #000;
-}
-.location i {
-  color: #ffe3a2;
 }
 h1 {
   position: absolute;
@@ -503,17 +492,14 @@ h1 small {
   color: #ffe6ae;
 }
 h1 small:before,
-h1 small:after,
-.kicker:before,
-.kicker:after {
+h1 small:after {
   content: "";
   height: 1px;
   width: 3.6em;
   background: linear-gradient(90deg, transparent, currentColor);
   opacity: 0.84;
 }
-h1 small:after,
-.kicker:after {
+h1 small:after {
   transform: rotate(180deg);
 }
 #info {
@@ -540,12 +526,6 @@ h1 small:after,
 #loading {
   display: flex;
   align-items: center;
-}
-.kicker {
-  margin-bottom: 16px;
-  color: #fff3d7;
-  text-shadow: 0 1px 4px #000;
-  letter-spacing: 0.29em;
 }
 .choose {
   display: flex;
@@ -663,7 +643,8 @@ dialog {
 #hud.left #perch {
   left: calc(var(--l) + 12px);
 }
-#hud.left #land {
+#hud.left #land,
+#hud.left #sleep {
   left: calc(var(--l) + var(--g) + 13px);
 }
 #hud[data-species="fox"] #flap {
@@ -709,26 +690,11 @@ dialog {
     font-size: clamp(20px, 3.2vh, 32px);
     gap: 0.85em;
   }
-  .location {
-    font-size: 10px;
-    letter-spacing: 0.1em;
-    gap: 5px;
-  }
   #top {
     gap: 6px;
   }
-  .kicker {
-    font-size: 11px;
-    margin-bottom: 13px;
-  }
 }
 @media (max-width: 355px) {
-  .location i {
-    display: none;
-  }
-  .location {
-    font-size: 9px;
-  }
   #top .round {
     width: 43px;
     height: 44px;
@@ -738,10 +704,6 @@ dialog {
   }
 }
 @media (max-height: 530px) and (orientation: landscape) {
-  .location {
-    font-size: 10px;
-    letter-spacing: 0.07em;
-  }
   h1 {
     font-size: 13vh;
     top: 4%;
@@ -750,10 +712,6 @@ dialog {
     font-size: clamp(19px, 5.6vh, 26px);
     min-width: min(245px, 38vw);
     padding: 0.45em 0.76em;
-  }
-  .kicker {
-    margin-bottom: 8px;
-    font-size: 10px;
   }
   #info {
     left: auto;
@@ -807,14 +765,209 @@ dialog {
     width: 17px;
     height: 17px;
   }
-  .location {
-    max-width: 19vw;
-    text-align: center;
-  }
   .choice {
     min-width: 36vw;
   }
   .choice i:last-child {
     display: none;
+  }
+}
+
+/* Keep both animals one tap away, whichever mode is active. */
+#modes {
+  display: flex;
+  width: max-content;
+  margin: 0 auto clamp(12px, 2.5vh, 24px);
+  padding: 4px;
+  border-radius: 40px;
+  border: 1px solid #fff7;
+  background: #0d1c32dc;
+  box-shadow: 0 4px 18px #09172f44;
+}
+#modes button {
+  padding: 0 19px;
+  font-size: 14px;
+  color: #e3eaf6;
+}
+#modes button[aria-pressed="true"] {
+  color: #202b3f;
+  background: #ffe4ab;
+}
+#modes i {
+  width: 18px;
+  height: 18px;
+}
+#needs {
+  display: flex;
+  position: absolute;
+  left: var(--l);
+  top: calc(var(--t) + 66px);
+  padding: 2px;
+  border-radius: 18px;
+}
+#needs button {
+  color: #fcda82;
+  border-radius: 14px;
+  flex-direction: column;
+  gap: 3px;
+  width: 46px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#needs #water {
+  color: #9fe7ff;
+}
+#needs #energy {
+  color: #ade8b9;
+}
+#needs button[aria-pressed="true"] {
+  background: #fff2;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+#needs button.low {
+  color: #ff9975 !important;
+}
+#cue {
+  position: absolute;
+  top: var(--t);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 24px;
+  min-height: 52px;
+  padding: 6px 16px 6px 9px;
+  text-align: left;
+  font-size: 14px;
+}
+#cue:active {
+  transform: translateX(-50%) scale(0.97);
+}
+#cue span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+#cue small {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #d7ebf5;
+}
+#direction {
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border-radius: 50%;
+  background: #fff2;
+  color: #ffe197;
+}
+#cue.ready {
+  background: #ffe09e;
+  color: #172a3d;
+  border-color: #fff0d2;
+}
+#cue.ready #direction {
+  background: #152639;
+  color: #ffe197;
+}
+#cue.ready small {
+  color: #52432a;
+}
+#hud.living #hint {
+  top: calc(var(--t) + 64px);
+  max-width: min(45vw, 320px);
+  font-size: 13px;
+  padding: 7px 13px;
+}
+#livingOptions {
+  margin: 12px 0;
+  font-size: 14px;
+}
+#livingOptions p {
+  font-size: 14px;
+  margin: 6px 0;
+}
+#condition {
+  line-height: 1.6;
+}
+#schedule {
+  color: #37634e;
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  #modes {
+    margin-bottom: 8px;
+    padding: 2px;
+  }
+  #modes button {
+    font-size: 13px;
+    padding: 0 16px;
+  }
+  #needs {
+    top: calc(var(--t) + 56px);
+  }
+  #cue {
+    min-height: 46px;
+    font-size: 13px;
+  }
+  #hud.living #hint {
+    top: calc(var(--t) + 54px);
+    font-size: 12px;
+  }
+  #livingOptions {
+    font-size: 13px;
+  }
+}
+@media (max-width: 670px) {
+  #hud.living #readout {
+    padding: 7px 12px;
+  }
+  #needs {
+    top: calc(var(--t) + 60px);
+  }
+  #cue {
+    left: auto;
+    right: var(--r);
+    top: calc(var(--t) + 60px);
+    max-width: calc(100vw - var(--l) - var(--r) - 148px);
+    transform: none;
+    padding: 5px 10px;
+    gap: 7px;
+    min-height: 50px;
+    font-size: 13px;
+  }
+  #cue:active {
+    transform: scale(0.97);
+  }
+  #hud.living #hint {
+    top: calc(var(--t) + 118px);
+    max-width: 90vw;
+  }
+}
+@media (max-width: 370px) {
+  #modes button {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+  #needs button {
+    width: 42px;
+  }
+  #cue {
+    font-size: 12px;
+    max-width: calc(100vw - var(--l) - var(--r) - 136px);
+    padding: 5px 8px;
+    gap: 5px;
+  }
+  #direction {
+    width: 26px;
+    height: 26px;
+    padding: 5px;
+  }
+  #cue small {
+    font-size: 10px;
+  }
+}
+@media (max-width: 670px) and (orientation: landscape) {
+  #hud.living #hint {
+    top: calc(var(--t) + 5px);
+    max-width: 39vw;
   }
 }

@@ -1,5 +1,11 @@
 // Position is the foot contact point. Heading is clockwise from geographic north.
-function flight(park, audio, settings) {
+function flight(park, audio, settings, guide) {
+  // An already open v1 menu may load this controller after a worker upgrade.
+  // Refresh that obsolete menu before a flight starts.
+  if (!guide && !document.getElementById("living")) {
+    location.reload();
+    return;
+  }
   const { scene, camera, renderer, nature, H, perches, trees, obstacle } = park;
   const T = THREE,
     V = T.Vector3,
@@ -36,7 +42,7 @@ function flight(park, audio, settings) {
       "aria-label",
       species.movement.includes("land") ? "Land on the ground" : "Return to nearest roost",
     );
-    reset(species.start);
+    reset(guide.select(species, settings.living, hint));
   }
   const position = new V(),
     desired = new V(),
@@ -101,8 +107,9 @@ function flight(park, audio, settings) {
     approach = null;
     focus = null;
     chaseDist = lens.close;
+    guide.landed(p);
     hint(
-      (["Old Government House", "Parramatta River", "George Street Gatehouse"][site] || "Canopy") +
+      (["Hillside", "Riverbank", "Garden gate"][site] || "Canopy") +
         (species.rest === "Hanging" ? " · Drop to fly" : " · Hold to take off"),
       4,
     );
@@ -183,11 +190,20 @@ function flight(park, audio, settings) {
     }
     return goal;
   }
-  function descend(branch) {
+  function descend(branch, destination) {
     if (onFoot() || approach) return;
     const returning = !branch && species.movement.includes("return");
-    const site = returning ? nearest(Infinity) : branch ? focus : null;
-    const to = site ? site.pos.clone() : branch ? null : groundSite();
+    const drink = destination?.water;
+    const site = drink
+      ? null
+      : destination || (returning ? nearest(Infinity) : branch ? focus : null);
+    const to = drink
+      ? destination.pos.clone()
+      : site
+        ? site.pos.clone()
+        : branch
+          ? null
+          : groundSite();
     if (site) to.y += species.grip;
     if (!to) {
       hint(branch ? "Fly closer to a tree" : "Fly closer to the bank");
@@ -235,13 +251,18 @@ function flight(park, audio, settings) {
     }
     const peak = Math.max(...profile);
     approach = {
+      drink,
       site,
       path,
       profile,
       t: 0,
       duration: Math.max(1.17, len / 10 + 0.65, (2 * peak - start.y - to.y) / 6.7),
     };
-    state = site ? species.approach : "Landing";
+    state = site
+      ? species.approach
+      : drink && species.movement.includes("skim")
+        ? "Skimming"
+        : "Landing";
     roll = 0;
     boost = 0;
     clearFlap();
@@ -265,17 +286,25 @@ function flight(park, audio, settings) {
     pitch = smooth(pitch, clamp(atan2(rise, velocity) * 0.42, -0.37, 0.34), 7, dt);
     if (a.t >= 1) {
       state = a.site ? species.rest : "Landed";
-      if (species.grip < 0) grippedAt = clock;
+      if (a.site && species.grip < 0) grippedAt = clock;
       position.copy(a.path.v2);
       approach = null;
       velocity = rise = pitch = 0;
       if (a.site) heading = a.site.yaw;
       yawDrag = tilt = 0;
       usedLook = false;
-      hint("Drag to look around · Tap " + species.launch, 2.7);
+      if (a.drink && species.movement.includes("skim")) {
+        // Leave the water in motion with enough speed for a new wingbeat.
+        controls.resume(6, 0);
+        velocity = 6;
+        boost = 0.85;
+        state = "Flying";
+      } else hint("Drag to look around · Tap " + species.launch, 2.7);
+      guide.landed(a.site, a.drink);
     }
   }
   function physics(dt) {
+    guide.step(dt, onFoot(), powering());
     clock += dt;
     if (clock > hintUntil && $("hint").textContent) $("hint").textContent = "";
     let x = clamp(
@@ -330,6 +359,8 @@ function flight(park, audio, settings) {
       roll,
       turnBack,
     );
+    // Lower powered climb for a tired animal. Retain clearance and a safe approach.
+    if (guide.tired && flapNow && rise > 0) rise = Math.min(rise, 1.4);
     heading += yawRate * dt;
     let U = X + sin(heading) * velocity * dt,
       W = Z - cos(heading) * velocity * dt;
@@ -407,12 +438,14 @@ function flight(park, audio, settings) {
       flapping = powering();
     const ground = H(x, z),
       clearance = y - Math.max(-0.4, ground);
-    const flare = approach ? ease(clamp((approach.t - 0.69) / 0.31, 0, 1)) : 0;
+    const flare =
+      approach && state !== "Skimming" ? ease(clamp((approach.t - 0.69) / 0.31, 0, 1)) : 0;
     restBlend = smooth(restBlend, rest ? 1 : flare, 9, dt);
     bot.root.position.copy(position);
     stance = smooth(stance, rest ? lens.yaw : flare * lens.yaw, rest ? 7 : 14, dt);
     bot.root.rotation.y = -heading + stance;
     bot.pose(dt, clock, rest, flapping || !!(approach && rise > 1), flare, roll, pitch, first);
+    if (guide.feeding) species.feedPose(bot, guide.feeding);
     shadow.visible = ground > -0.23 && clearance < 5;
     if (shadow.visible) {
       shadow.position.set(x, ground + 0.013, z);
@@ -489,6 +522,7 @@ function flight(park, audio, settings) {
     }
     camera.updateMatrixWorld();
     park.updateLight(clock);
+    guide.update(position, heading + (rest && usedLook ? yawDrag : 0), rest, approach);
     renderer.render(scene, camera);
     audio.tick(velocity, flapping);
     updateHud(rest, clearance);
@@ -504,7 +538,7 @@ function flight(park, audio, settings) {
     $("vel").textContent = Math.round(velocity * 3.6);
     const movable = !rest && !approach;
     land.hidden = perch.hidden = !movable;
-    focus = movable ? nearest() : null;
+    focus = movable ? guide.branch || nearest() : null;
     perch.classList.toggle("far", !focus);
     marker.hidden = true;
     if (focus) {
@@ -519,7 +553,7 @@ function flight(park, audio, settings) {
         projection.z > 0 &&
         left > 30 &&
         left < innerWidth - 30 &&
-        top > 90 &&
+        top > (settings.living && innerWidth < 670 ? 155 : 90) &&
         top < innerHeight - 86 &&
         (left > 155 || top < innerHeight - 190) &&
         (left < innerWidth - 185 || top < innerHeight - 210) &&
@@ -628,6 +662,19 @@ function flight(park, audio, settings) {
       if (running && (!handled || e.detail === 0)) fn();
     };
   }
+  function interact() {
+    const dest = guide.interact(onFoot(), approach);
+    if (!dest) return;
+    if (dest.face) {
+      heading = atan2(dest.face.x - position.x, position.z - dest.face.z);
+      yawDrag = tilt = 0;
+      usedLook = false;
+      hint("Facing target · Tap " + species.launch);
+    } else descend(true, dest);
+  }
+  for (const key of ["food", "water", "energy"]) action($(key), () => guide.track(key));
+  action($("cue"), interact);
+  action($("sleep"), () => guide.restHere());
   action($("camera"), view);
   action(land, () => descend(false));
   action(perch, () => descend(true));
@@ -637,6 +684,10 @@ function flight(park, audio, settings) {
     if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
     if (e.repeat) return;
     keys.add(e.code);
+    if (e.code === "KeyE") interact();
+    if (e.code === "KeyR") guide.restHere();
+    if (/^Digit[123]$/.test(e.code))
+      guide.track(["food", "water", "energy"][+e.code.slice(-1) - 1]);
     if (e.code === "KeyC") view();
     if (e.code === "KeyP") descend(true);
     if (e.code === "KeyL") descend(false);
@@ -665,7 +716,7 @@ function flight(park, audio, settings) {
     cancelAnimationFrame(raf);
   }
   function drawMap() {
-    park.map($("map"), position, heading);
+    park.map($("map"), position, heading, guide.markMap);
   }
   return { run, stop, reset, select, drawMap };
 }

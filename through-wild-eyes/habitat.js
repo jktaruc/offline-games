@@ -380,7 +380,7 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
     nature.update(camera, false, light !== "day", clock);
   }
   // Top-down overview from the same V2 footprints, paths and water as the scene.
-  function map(out, player, angle) {
+  function map(out, player, angle, markSites) {
     const c = out.getContext("2d");
     c.setTransform(2, 0, 0, 2, -200, -20);
     c.drawImage(page, -640, -960);
@@ -393,6 +393,7 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
       c.lineWidth = 1.5;
       c.stroke();
     }
+    markSites(c);
     c.translate(player.x, player.z);
     c.rotate(angle);
     c.beginPath();

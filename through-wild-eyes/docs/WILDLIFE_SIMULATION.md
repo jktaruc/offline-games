@@ -1,15 +1,37 @@
-# Simulation boundary
+# Living World
 
-Phase 1 has unlimited Free Roam. No physiological drain, feeding, damage, AI colony, offspring or simulated season is active. The following describes later work.
+Phase 2 adds an optional simulation for the cockatoo and grey-headed flying fox. Select Free Roam to fly without needs or a running clock. Both animals stay available from the first launch. In the game, players recognise the setting from scenery. Place names only appear in technical documentation and external source material.
 
-## First shared simulation
+## What changes a flight
 
-A local world clock, season and seeded event stream belong to the park. Separate per-animal state stores species, stage, safe contact, energy, hydration, hunger, security, learned sites and social history. Update needs at 2 Hz with bounded elapsed time. Pause suspends the clock. Never apply offline starvation. Derive health consequences only from sustained deficits and use contextual warnings. Relaxed disables penalties, Normal adds recoverable costs, Challenging reduces reserves, and a simulation preset needs defensible calibration.
+* A cockatoo wakes on a seed branch. Crack the pods, face the next tree and take off. After the first meal, a nearby berry spray offers more water than another seed pod. Drink by touching down on dry ground at the water’s edge.
+* A flying fox starts upside down near blossom at dusk. Sip nectar and move to a different flowering tree. A second nectar meal records pollen transfer. A return to the same tree cannot score. A river skim restores water and leaves the animal airborne.
+* Tap food, water or energy to pick a nearby compatible destination. The target stays selected during turns. Tap the direction prompt from rest to face the target. In flight, the prompt turns gold inside the animal’s approach range. The map includes the entire resource network even when individual fruit is too small to render.
+* The journal on pause counts distinct branches and meals, plus pollinations for the fox. This is an open loop. Scripted flock or roost journeys belong to Phase 3.
 
-Each site declares habitat, permitted diet, position, available portions, renewal time, seasonal window, active hours, disturbance and safe approaches. Reserve and consume a portion once on contact. A seed patch can attract a cockatoo flock by day. Flowering gums can attract flying foxes at dusk. Carry pollen between distinct compatible trees. These events describe a simplified relationship, without asserting a real tree species or guaranteeing fertilisation. A depleted site or recent disturbance should change the best route. Label optional directional cues as guidance.
+## Rules
 
-## Progression and tests
+[Species profiles](../species.js) supply diet, activity window and per-minute costs. [LivingWorld](../simulation.js) owns the shared clock, food supply and two individual records. [Foraging](../foraging.js) connects the simulation to the branch geometry, map, guidance, feeding animations and safe river approaches. Positions come from the current environment. Habitat assignments are authored game choices.
 
-Start with a five-minute morning route from a branch to seeds, flock and shelter. Contrast a dusk flight from a hanging roost to nectar and back. Give a safe recovery option. Compare repeated flights with identical inputs and seed. Check resource contention, renewal, drinking at safe banks, rest, interrupted approaches and dusk returning to dawn. Test that a disturbance changes the next destination. Nearby animals can choose rest, forage, follow, investigate, flee or return at 4 Hz and distant groups can aggregate at 0.25 Hz.
+|Resource|Consumers|Branches|Hours|Food / water points|Renewal in world minutes|
+|---|---|---:|---|---|---:|
+|Seed pods|Cockatoo|6|Day|46 / 2|240|
+|Berries|Cockatoo|4|All|28 / 26|300|
+|Gum blossom|Flying fox|7|Dusk and night|36 / 32|180|
+|Figs|Flying fox|5|All|43 / 21|300|
 
-Future saves need a schema version, validated migration, per-species records and an account-wide journal of discoveries. Persist the last safe contact rather than resuming inside geometry. Offer local export/import with bounds checks. Never write to Explorer or prototype storage keys. Phase 1 stores preferences only.
+Each branch has at most one portion. An uninterrupted 1.15 seconds of feeding consumes it and restores up to 12 energy. Availability is checked again at completion. Flap to cancel a meal or approach. The last two branches without food can still provide rest. Water is available at all hours. Four candidate bank transects use the V2 height field. Bridge, elevation and clearance checks filter each species’ endpoints.
+
+One day takes 12 minutes of simulation at normal speed. Day starts at 06:00, dusk at 18:00 and night at 20:00. First selection advances to 07:00 for a new cockatoo or 18:00 for a new fox. Later switches preserve the current world time. Only the active animal incurs costs. Branch rest advances by 30 game minutes during active hours. Outside them, sleep skips to the animal’s next active window. Both restore full energy.
+
+The clock updates twice a second of simulated flight or rest. Powered flight costs more than gliding. Low food or water and flying outside active hours accelerate fatigue. At less than 20 energy, powered climb is capped at 1.4 m/s subject to safety clearance. A falling need highlights a recovery destination. There is no death or permanent penalty. Inactive tabs, paused games and Free Roam suspend the clock.
+
+## Persistence
+
+The local record `through-wild-eyes.v2` holds version 2 preferences, shared minutes and renewal deadlines, plus per-animal food, water, energy, last branch, visited branches, meals, pollen source and pollinations. Each safe branch, completed interaction and pause saves progress. Flight also saves every ten simulation seconds. Resume at the last branch even after a bank landing, mid-air departure or reload. Read preferences from v1 on first upgrade and leave the original key intact. Reject invalid branch indices and out-of-range needs. Keep future versions intact. If storage is unavailable, the pause sheet reports session-only play.
+
+## Evidence and scope
+
+See the [cockatoo](benchmark/seeds.jpg), [fox](benchmark/bloom.jpg) and [resource map](benchmark/mapped.jpg). Five [unit scenarios](../tests/simulation.test.js) cover feeding, renewal, rest, scheduling, energy, pollen and save validation. The [browser scenario](../tests/living.py) uses deterministic simulation time and real touch events. It checks cancellation, assisted arrivals, both water contacts, pollen transfer, sleep, switching modes and restoring progress.
+
+[Wildlife references](SPECIES_DESIGN.md) support broad food and activity choices. The habitat assignments, bank approaches, instant rehydration, flowering hours, compressed time and score for pollen transfer are gameplay abstractions. They cannot establish real local plant distribution or successful fertilisation. The season is fixed. Health, threats, social groups, lineage, story objectives and adjustable survival difficulty remain future work.

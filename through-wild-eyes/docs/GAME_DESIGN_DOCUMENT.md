@@ -34,3 +34,9 @@ Open the [portrait](benchmark/menu-portrait.jpg) or [landscape](benchmark/menu-l
 |Controls and rendering|Touch checks cover launch, steering, cameras, grip, landing, changing species, light and restart. See [local measurements](MOBILE_PERFORMANCE_BUDGET.md).|Playwright cannot assess thumb comfort, frame pacing on iOS hardware or what a first-time player finds intuitive.|
 
 **Decision.** Publish for movement evaluation. The controlled tests establish distinct flight and repeatable contacts. Keep the physical-device and player comfort gate open. Before starting needs or flock work, compare both animals on the same river route on a phone. Check readability, drift while gliding, cancellation and re-gripping, warm frame pacing and whether players discover the controls unaided. If that passes, Phase 2 should test one seed patch and two compatible blossom trees before adding longer stories.
+
+## Phase 2 field review
+
+The default for a new player is [Living World](WILDLIFE_SIMULATION.md). The [portrait](benchmark/menu-portrait.jpg) and [landscape](benchmark/menu-landscape.jpg) selectors lead with the animals. Omit location names from the title, interface, accessibility labels and launch prompts. Players can recognise the landscape through the architecture, river and approaches. Retain source attribution.
+
+The [first feeding opportunity](benchmark/seeds.jpg) appears within reach at launch. The player can then look for a wetter meal, head for the bank or keep flying. A [dusk departure](benchmark/bloom.jpg) offers an alternative choice between figs and another compatible blossom. Free Roam retains manual lighting, launch sites and unlimited flight. Observe whether first-time players can discover a second feeding site and drink without instructions before building Phase 3 routes.

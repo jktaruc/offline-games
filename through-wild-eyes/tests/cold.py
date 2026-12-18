@@ -42,6 +42,7 @@ with sync_playwright() as api:
         for(let i=0;i<11;i++)times.push(await new Promise(requestAnimationFrame));
         const canvas=park.renderer.domElement;
         return {quality:loadedQuality, buffer:[canvas.width,canvas.height],
+          calls:park.renderer.info.render.calls,triangles:park.renderer.info.render.triangles,
           firstHUDms:Math.round(firstHUD), shortHz:10000/(times[10]-times[0]),
           bodyBytes:performance.getEntriesByType('resource').reduce((s,r)=>s+r.encodedBodySize,0)};
     }""")

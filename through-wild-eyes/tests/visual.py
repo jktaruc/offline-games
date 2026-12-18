@@ -48,6 +48,7 @@ with sync_playwright() as a:
         ),
     )
     p.goto("http://localhost:3000/through-wild-eyes/")
+    p.locator("#roam").tap()
     if movie:
         enc = subprocess.Popen(
             [

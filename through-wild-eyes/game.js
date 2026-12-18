@@ -1,6 +1,10 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const art = {
+  food: '<path d="M12 8C6 3 1 9 4 16c3 7 6 4 8 4s5 3 8-4c3-7-2-13-8-8ZM12 8c-1-4 1-6 5-6M12 8 8 3"/>',
+  water: '<path d="M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13ZM9 15c0 2 1 3 3 3"/>',
+  energy: '<path fill="currentColor" d="M14 2 4 14h7l-1 8 10-12h-7Z"/>',
+  arrow: '<path fill="currentColor" d="M12 2 4 21l8-4 8 4Z"/>',
   bat: '<path d="m2 7 6 2 4 5 4-5 6-2-3 10-4-1-3 3-3-3-4 1z" fill="currentColor"/>',
   pin: '<path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="2.8"/>',
   tune: '<path d="M3 5h18M3 12h18M3 19h18"/><path stroke-width="4" d="M7 4v2m9 5v2M9 18v2"/>',
@@ -106,7 +110,12 @@ function breeze() {
     },
   };
 }
-const prefKey = "through-wild-eyes.v1";
+const prefKey = "through-wild-eyes.v2";
+let savedWorld,
+  simulation,
+  guide,
+  storageOK = true,
+  protectedSave = false;
 const prefs = {
   quality: matchMedia("(pointer:coarse)").matches || innerWidth < 800 ? 1 : 2,
   sensitivity: 1,
@@ -114,10 +123,17 @@ const prefs = {
   left: false,
   sound: true,
   animal: "cockatoo",
+  living: true,
 };
 try {
-  const data = JSON.parse(localStorage.getItem(prefKey));
-  if (data?.version === 1) {
+  const current = JSON.parse(localStorage.getItem(prefKey));
+  if (current && current.version !== 2) protectedSave = true;
+  const data =
+    current?.version === 2
+      ? current.prefs
+      : JSON.parse(localStorage.getItem("through-wild-eyes.v1"));
+  if (current?.version === 2) savedWorld = current.world;
+  if (data && (current?.version === 2 || data.version === 1)) {
     for (const key of Object.keys(prefs))
       if (typeof data[key] === typeof prefs[key]) prefs[key] = data[key];
   }
@@ -127,9 +143,36 @@ if (!["cockatoo", "fox"].includes(prefs.animal)) prefs.animal = "cockatoo";
 prefs.sensitivity = Math.max(0.5, Math.min(1.6, prefs.sensitivity));
 function save() {
   try {
-    localStorage.setItem(prefKey, JSON.stringify({ ...prefs, version: 1 }));
-  } catch {}
+    if (protectedSave) {
+      storageOK = false;
+      return;
+    }
+    localStorage.setItem(
+      prefKey,
+      JSON.stringify({ version: 2, prefs, world: simulation?.snapshot() ?? savedWorld }),
+    );
+    storageOK = true;
+  } catch {
+    storageOK = false;
+  }
 }
+function chooseMode(living) {
+  prefs.living = living;
+  $("living").setAttribute("aria-pressed", String(living));
+  $("roam").setAttribute("aria-pressed", String(!living));
+}
+chooseMode(prefs.living);
+$("living").onclick = () => {
+  chooseMode(true);
+  save();
+};
+$("roam").onclick = () => {
+  chooseMode(false);
+  save();
+};
+window.addEventListener("pagehide", () => {
+  if (active && prefs.living) save();
+});
 const audio = breeze();
 let game,
   park,
@@ -143,6 +186,10 @@ function panel(which) {
   if (active) {
     game.stop();
     audio.play(false);
+  }
+  if (active && prefs.living) {
+    save();
+    if (which === "paused") guide.summary(storageOK);
   }
   page = which;
   for (const a of document.querySelectorAll("article")) a.hidden = a.id !== which;
@@ -203,7 +250,7 @@ for (const key of ["quality", "sensitivity", "left", "reduced"]) {
     const restart = game && prefs.quality !== loadedQuality;
     $("ok").textContent = restart ? "Restart with new graphics" : "Done";
     $("qualityNote").textContent = restart
-      ? "Changing graphics restarts Free Roam."
+      ? "Changing graphics restarts the game."
       : "Choose Low for a lighter start.";
     save();
   };
@@ -278,6 +325,8 @@ async function prepare() {
     "../through-wild-eyes/habitat.js",
     "../wild-parramatta-park/cockatoo.js",
     "../through-wild-eyes/motion.js",
+    "../through-wild-eyes/simulation.js",
+    "../through-wild-eyes/foraging.js",
     "../through-wild-eyes/flying-fox.js",
   ];
   const controller = new AbortController();
@@ -313,7 +362,9 @@ async function prepare() {
       if (failed) return;
       progress.value = progress.max;
       park = habitat(canvas, assets, loadedQuality);
-      game = flight(park, audio, prefs);
+      simulation = new LivingWorld(savedWorld);
+      guide = createGuide(park, simulation, save);
+      game = flight(park, audio, prefs, guide);
     }
   } finally {
     clearTimeout(timeout);
@@ -335,11 +386,15 @@ async function start(id) {
     active = true;
     const species = wildlife[id];
     prefs.animal = id;
-    save();
+    $("hud").classList.toggle("living", prefs.living);
+    $("pauseTitle").textContent = prefs.living ? "Living World" : "Free Roam";
+    $("roamOptions").hidden = prefs.living;
+    $("livingOptions").hidden = $("legend").hidden = !prefs.living;
     $("animal").textContent = species.name;
     $("light").value = species.light;
     park.setLight(species.light);
     game.select(species);
+    save();
     game.run();
     audio.play(true);
     if (document.hidden) panel("paused");

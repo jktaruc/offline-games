@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#101d32" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>Through Wild Eyes — Parramatta Park</title>
+    <title>Through Wild Eyes</title>
     <!-- Resolve the shared v2 material loader against its existing asset root. -->
     <base href="../parramatta-park-v2/" />
     <link rel="icon" href="data:," />
@@ -22,14 +22,16 @@
     />
   </head>
   <body>
-    <canvas id="world" aria-label="Parramatta Park flight. Drag to look around."></canvas>
+    <canvas id="world" aria-label="Wildlife flight. Drag to look around."></canvas>
     <section id="menu">
       <div class="art"></div>
 
-      <div class="location"><i data-i="pin"></i>Parramatta Park</div>
       <h1><small>Through</small>Wild Eyes</h1>
       <div class="start">
-        <div class="kicker">Free Roam</div>
+        <div id="modes" role="group" aria-label="Game mode">
+          <button id="living" aria-pressed="true"><i data-i="branch"></i>Living World</button>
+          <button id="roam" aria-pressed="false"><i data-i="wing"></i>Free Roam</button>
+        </div>
         <div class="choose">
           <button id="cockatoo" class="choice" aria-label="Fly as a sulphur-crested cockatoo">
             <i data-i="sun"></i><span><small>Sulphur-crested</small>Cockatoo</span
@@ -64,6 +66,17 @@
           <span id="vel"></span> km/h</small
         >
       </div>
+      <div id="needs" class="glass" role="group" aria-label="Choose what to find" hidden>
+        <button id="food" aria-label="Find food"><i data-i="food"></i><span></span></button>
+        <button id="water" aria-label="Find water"><i data-i="water"></i><span></span></button>
+        <button id="energy" aria-label="Find a resting branch">
+          <i data-i="energy"></i><span></span>
+        </button>
+      </div>
+      <button id="cue" class="glass" hidden>
+        <i id="direction"></i>
+        <span><small id="time"></small><strong id="actionText"></strong></span>
+      </button>
       <div id="toolbar">
         <button class="glass" id="camera" aria-label="Switch camera">
           <i data-i="camera"></i><span>3rd</span>
@@ -86,6 +99,9 @@
         </button>
         <button id="land" class="glass action" aria-label="Land on the ground">
           <i data-i="down"></i><span>Land</span>
+        </button>
+        <button id="sleep" class="glass action" hidden>
+          <i data-i="moon"></i><span>Rest</span>
         </button>
         <button id="flap" class="gold action"><i data-i="wing"></i><span>Take off</span></button>
       </div>
@@ -121,9 +137,17 @@
             dry ground. Return guides the flying fox to the nearest roost. Flap to cancel.</span
           >
         </p>
+        <p>
+          <i data-i="food"></i
+          ><span
+            ><strong>Living World</strong> adds a clock and needs. Tap the food, water or energy
+            icon to choose a destination. Follow the arrow and tap the gold prompt to approach or
+            feed. Rest on a branch. Free Roam has no needs.</span
+          >
+        </p>
         <small
           >WASD or arrows to steer · Space to flap · L to land or return · P for a branch · C for
-          camera · Esc to pause</small
+          camera · E to interact · R to rest · 1–3 to track · Esc to pause</small
         >
       </article>
       <article id="controlsPage">
@@ -148,26 +172,22 @@
           id="map"
           width="880"
           height="728"
-          aria-label="Map of branches between the river, Old Government House and George Street"
+          aria-label="North-facing map of branches, river and flight area"
         ></canvas>
+        <p id="legend" hidden>
+          Green circles mark food. Blue diamonds mark water. A white ring marks your target.
+        </p>
         <small
           >North is up · White arrow is you · Gold dots are branches<br />© OpenStreetMap
           contributors</small
         >
       </article>
       <article id="about">
-        <h2>Parramatta Park</h2>
+        <h2>Through Wild Eyes</h2>
         <p>
-          A Ronin Lab Free Roam preview in the
-          <a href="./" target="_blank" rel="noopener">V2 park</a>. Explore the corridor from George
-          Street to Old Government House and the river. The roost here is fictional. The
-          <a
-            href="https://www.greatersydneyparklands.nsw.gov.au/explore/grey-headed-flying-fox-camp"
-            target="_blank"
-            rel="noopener"
-            >real camp</a
-          >
-          is outside this area. Cover art is AI-generated.
+          A wildlife adventure by Ronin Lab. The flight area is inspired by a real landscape. The
+          roost, food locations and compressed day cycle are game interpretations. Cover art is
+          AI-generated.
         </p>
         <p>
           Map data ©
@@ -191,20 +211,30 @@
         </p>
       </article>
       <article id="paused">
-        <h2>Free Roam</h2>
+        <h2 id="pauseTitle">Free Roam</h2>
         <div id="animal" class="species"></div>
         <section class="pauseGrid">
           <div>
-            <p>Start from another tree</p>
-            <div id="spots"><button>House</button><button>River</button><button>Gates</button></div>
-            <label
-              >Light<select id="light">
-                <option value="day">Day</option>
-                <option value="dusk">Dusk</option>
-                <option value="night">Night</option>
-              </select></label
-            >
-            <button class="secondary" id="home"><i data-i="wing"></i>Change animal</button>
+            <div id="roamOptions">
+              <p>Start from another tree</p>
+              <div id="spots">
+                <button>House</button><button>River</button><button>Gates</button>
+              </div>
+              <label
+                >Light<select id="light">
+                  <option value="day">Day</option>
+                  <option value="dusk">Dusk</option>
+                  <option value="night">Night</option>
+                </select></label
+              >
+            </div>
+            <section id="livingOptions" hidden>
+              <div id="schedule"></div>
+              <div id="condition"></div>
+              <p id="journal"></p>
+              <small id="checkpoint"></small>
+            </section>
+            <button class="secondary" id="home"><i data-i="wing"></i>Animal &amp; mode</button>
           </div>
           <div>
             <button class="secondary" id="showMap"><i data-i="pin"></i>Branch map</button>

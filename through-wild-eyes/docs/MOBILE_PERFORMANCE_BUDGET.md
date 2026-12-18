@@ -32,3 +32,9 @@ These are short callback samples from tests/play.py. Neither five-second startup
 ### Cold network sample
 
 One separate Chromium run with tests/cold.py disabled HTTP cache and service workers, set a 390 × 844 touch viewport at device scale 3 and emulated 10 Mbit/s down, 2 Mbit/s up and 80 ms latency through CDP. Medium rendered a 458 × 992 canvas. The first HUD state after render submission appeared at 4.00 s from navigation. The page reported 1,968,096 encoded resource bytes by the end of the 10-interval sample. The early callback rate was 3.13 Hz. A touch launch then reached Gliding. This local server used software rendering. The HUD timestamp does not measure presentation or fully responsive input. A second, contended WebKit smoke run took 11.49 s to the visible-selector check. Neither result predicts iPhone performance.
+
+## Phase 2 Living World
+
+One cold Medium fox launch with the same 390 × 844 Chromium test, DPR 3, HTTP cache and worker disabled, 10 Mbit/s down, 2 Mbit/s up and 80 ms latency produced a 458 × 992 buffer. The first HUD update appeared after 4.05 s. The page reported 1,994,454 encoded resource bytes at the end of the ten-frame sample, 26 draws and 89,331 triangles. The short software-rendered callback rate was 2.97 Hz. A tap then launched the animal into a glide. This sample measures submission and startup on Linux. The physical iPhone and sustained frame-rate gates are still open.
+
+Compared with the same river branch in Free Roam at 25 draws and 83,115 triangles, a flower spray contributes one draw and 6,216 triangles. Nearby sprays share that draw. Beyond 24 m, keep only the simulated resources and guidance. Recheck proximity twice per second or after changes to contact or food. No new image or model downloads are required. Profile on hardware before adding animated flocks.
