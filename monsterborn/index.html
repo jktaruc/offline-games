@@ -836,7 +836,7 @@ function available(o){
  if(o.stray&&typeof o.stray==='object')return !G.rescued.includes(o.stray.id)
  if(o.visible)return o.visible()
  if(o.rank)return !taken(o)
- return G.q>=3&&dazed(o)&&!o.submit
+ return canFeed(o)||G.q>=3&&dazed(o)&&!o.submit
 }
 function contextTarget(){
  if(P.tgt?.npc)return P.tgt.npc
@@ -851,13 +851,14 @@ function contextTarget(){
  if(G.q>=3&&dist(P,TOTEM)<80&&(!elder||dist(P,TOTEM)<dist(P,ELDER)))return TOTEM
  if(elder)return ELDER
  if(available(SSNPC)&&dist(P,SSNPC)<80)return SSNPC
- return null
+ return mobs.find(m=>canFeed(m)&&dist(P,m)<76)||null
 }
 function actionLabel(o){
  if(!o)return 'Use'
  if(o===fallenRogue)return 'Search'
  if(o===TOTEM)return 'Build'
  if(o.rank)return 'Steal'
+ if(canFeed(o))return 'Offer'
  if(o.k&&dazed(o))return 'Name'
  return o.action||'Talk'
 }
@@ -873,6 +874,7 @@ function interact(o){
  else if(o.rank)choose(o.where+' supplies',gearLabel()+' → '+gearOffer(o.rank)+'. A guard will respond.',[
    ['Take the '+outfits[o.rank].weapon,()=>stealCache(o)]
  ])
+ else if(canFeed(o))offerMeal(o)
  else if(o.k)nameMob(o)
  else rescue(o.stray)
 }
@@ -2243,7 +2245,7 @@ function orderMenu(){
      <div><span class="${f.hp<f.max*.35?'low':''}">${hp}/${f.max} HP</span>
        <b>${esc(f.name)}</b> · Lv ${f.lv}
        <meter min="0" max="${f.max}" value="${hp}" aria-label="Health"></meter>
-       <small>${MOB[f.k].n} · ${roleOf(f)} · ${state}</small>${f.boss?'<small>Rests after three strikes. Devotion shortens the pause.</small>':''}
+       <small>${MOB[f.k].n} · ${roleOf(f)} · ${state}${dutyProgress(f)}</small>${f.boss?'<small>Rests after three strikes. Devotion shortens the pause.</small>':''}
        <small class="bond">Trust ${f.loyalty}/100 · Loyalty ${loyaltyGrade(f)}</small>
        <small class="xp">${f.xp}/${folNeed(f)} XP · ${future}</small>
      </div></article>`
@@ -2496,7 +2498,7 @@ function killMob(m){const b=MOB[m.k];
  if(m.k==='hero')heroDown(m)}
 function hurtP(d){if(P.inv>0||S!=='play')return;d=Math.max(1,Math.round(d-defence()));P.hp-=d;cancelApproach();cue('hurt');P.inv=.35;shake=Math.max(shake,.15);addText(P.x-12,P.y-pr()-29,'-'+d,'#ff6b5b')}
 function hurtT(t,d){if(t===P)return hurtP(d);if(t.totem){if(G.camp.watch>0)d=Math.ceil(d*.65);G.totem-=d;addText(t.x,t.y-40,'-'+Math.round(d),'#ff9a6b');return}
- if(t.down)return;if(t.flee&&t.rejoin)d*=.35;if(t.brace>now)d*=.65;t.hp-=Math.max(1,d);t.flash=.1;if(t.hp<=0){t.loyalty=Math.max(0,t.loyalty-5);t.flee=false;t.rejoin=0;t.down=raid?7:30;burst(t.x,t.y,'#6a9a3a',10);toast(t.name+' is hurt and retreats to the village','#ffb3a6')}}
+ if(t.down)return;if(t.flee&&t.rejoin)d*=.35;if(t.brace>now)d*=.65;t.hp-=Math.max(1,d);t.flash=.1;if(t.hp<=0){t.loyalty=Math.max(0,t.loyalty-5);t.flee=false;t.rejoin=0;t.down=raid?7:30;burst(t.x,t.y,'#6a9a3a',10);toast(t.name+' retreats hurt · Trust −5','#ffb3a6')}}
 
 /* ================= PLAYER ACTIONS ================= */
 function slash(a,r,arc,col){fx.push({k:'slash',x:P.x,y:P.y,a,r,arc,life:.18,max:.18,col})}
@@ -2703,6 +2705,7 @@ function bondMenu(f){
  const close=!f.down&&dist(P,f)<160
  const words={
    snare:f.loyalty>=75?'She rolls over and offers you the paw you freed.':'She sniffs your hand, keeping her scarred paw tucked away.',
+   meal:'The tusker noses your palm for scraps.',
    reed:'“Plantain for a cut. Moss for a burn. I’ll watch our wounded.”',
    pledge:f.loyalty>=75?'“I pledged you my strength. Now you have my trust.”':'“I remember our duel. Show me how you lead.”',
    named:f.temper==='wary'?'A pair of watchful eyes follows you.':'Your companion steps up beside you, ready for the trail.'
@@ -2713,7 +2716,7 @@ function bondMenu(f){
    actions.push(['Delegate a duty',()=>orders(f,back)])
  const growth=f.history.rite?companionForm(f)+'. ':!f.evo?'At level 6, become a '+EVN[f.k]+'. ':
    canAwaken(f)?'A second rite is ready. ':'Second rite · Reach 75 trust, then qualify with three shared victories or level 7. '
- choose(f.name,growth+words[f.history.origin]+' '+f.temper+' · '+f.history.wins+' shared victories · '+f.history.meals+
+ choose(f.name,growth+(words[f.history.origin]||words.named)+' '+(f.history.verdict||'')+' '+f.temper+' · '+f.history.wins+' shared victories · '+f.history.meals+
    ' meals. '+(f.down?'Recovering at camp.':!close?'Come closer to share food.':
    loyaltyGrade(f)==='devoted'?'Devoted · +15% damage.':'Fight together and share food to earn devotion at 75 trust.'),actions,back)
 }
@@ -2752,17 +2755,48 @@ function orders(f,after=renderVillage){
   choose(f.name,roleOf(f)+' · '+f.temper+' · Trust '+f.loyalty+'/100 · '+f.xp+'/'+(20+f.lv*f.lv*12)+' XP · Authority '+authority()+
     (f.hp<f.max*.4?' · Needs rest before risky work.':f.loyalty>=75?' · Will stand beside you.':' · Share food to build trust.'),jobs,after)
 }
+function dutyProgress(f){
+ if(f.mode==='follow')return ''
+ const n=f.history.shifts?.[f.mode]||0
+ const perk={gather:'also brings stone',hunt:'double meat',train:'32 XP per shift',
+    patrol:'double repairs',guard:'braces on hit',scout:'scouts farther north'}
+ return n<3?' · '+n+'/3 shifts to specialise':' · Specialist · '+perk[f.mode]
+}
 function dutyTick(f,dt,anc){
   if(f.mode==='follow'||dist(f,anc)>155)return
   f.work+=dt
   if(f.work<25)return
   f.work-=25
+  const shifts=f.history.shifts??={}
+  const count=shifts[f.mode]=Math.min(3,(shifts[f.mode]||0)+1)
+  const skilled=count===3
+  if(skilled&&f.mode==='gather')G.res.stone++
   if(f.mode==='gather')G.res.wood+=2
-  if(f.mode==='hunt')G.res.meat++
-  if(f.mode==='scout')reveal(anc.x,anc.y-6*T)
-  if(f.mode==='patrol')G.totem=Math.min(totemMax(),G.totem+10)
+  if(f.mode==='hunt')G.res.meat+=skilled?2:1
+  if(f.mode==='scout')reveal(anc.x,anc.y-(skilled?12:6)*T)
+  if(f.mode==='patrol')G.totem=Math.min(totemMax(),G.totem+(skilled?20:10))
   f.loyalty=Math.min(100,f.loyalty+1)
-  folXp(f,f.mode==='train'?24:9)
+  folXp(f,f.mode==='train'?(skilled?32:24):9)
+}
+// Leave direct enemy taps alone. Offer is a voluntary approach through Use.
+function canFeed(m){
+ return G.q>=4&&m.k==='boar'&&nameable(m)&&!m.angry&&!m.prey&&!m.groveFlag&&m.hp===m.max
+}
+function offerMeal(m){
+ const kin=fols.some(f=>f.k===m.k&&!f.down&&f.loyalty>=65&&dist(f,m)<165)
+ const cost=kin?1:3
+ const safe=kin||authority()>=4&&P.hp>m.hp&&!raid
+ const space=folCount()<folCap()
+ choose('A wary tusker',!space?'Build a hut for another companion.':kin?'A familiar grunt brings it closer.':
+   'It watches your hands. Offer food outside a raid with authority 4 and more than '+m.hp+' HP, or bring a boar with 65 trust.',[
+   ['Offer '+cost+' meat and a name',()=>openName('Name the boar','It nudges the last scrap toward you.','Burr',name=>{
+     if(!canFeed(m)||G.res.meat<cost||folCount()>=folCap())return
+     m.dead=1;G.res.meat-=cost;G.named++
+     const f=addFol(m.k,name)
+     f.history.origin='meal';f.loyalty=kin?75:65
+     toast(name+' follows the scent of your pack.');save()
+   }),safe&&space&&G.res.meat>=cost]
+ ])
 }
 function helpWolf(o){
  const join=(cost,trust)=>openName('A place by the fire','The wounded wolf rests its head on your knee.','Fern',name=>{
@@ -2832,7 +2866,9 @@ function claim(k,status){
  for(const f of fols)if(!f.down&&f.mode==='follow'&&dist(f,P)<300){
    const response=status==='allied'?3:status==='held'?(f.temper==='wary'?-4:2):1
    f.loyalty=clamp(f.loyalty+response,0,100)
-   if(response<0)toast(f.name+' shies away. Trust '+response)
+   const reason=status==='held'?'forced surrender':status==='allied'?'peace treaty':'victory'
+   f.history.verdict=t.name+' '+reason+' · Trust '+(response>0?'+':'')+response+'.'
+   if(response<0)toast(f.name+' · '+f.history.verdict)
  }
  if(status==='held'){raiseThreat(4)}
  toast(t.name+' · '+status)
@@ -2975,7 +3011,7 @@ const QUESTS=[
     talk([['Elder Gobb',G.flags.ranger?'Your trail leads to shelter. You have earned the gift of names.':'A real roof! The young ones are fighting over it.'],
     ['Elder Gobb','Every hunt leaves a mark. Open Evolution to see the Hobgoblin trial. Follow a different path if you like. Come to me for your first rite.'],
     ['Whisper','Namegiver awoke. Weaken a monster below 30% health, then choose Name for 15 magicules.'],
-    ['Elder Gobb',G.named?'Your companions can work or rest at our totem.':'You can also give one of our goblins a name at the totem.']]);checkEvo()}},
+    ['Elder Gobb',G.named?'Your companions can work or rest at our totem.':'Name a goblin at the totem. A calm boar may follow you if you offer food.']]);checkEvo()}},
  {t:'The power of names',d:()=>'Name a weakened beast or a goblin at the totem.',tg:()=>TOTEM,chk:()=>G.named>=1||G.flags.ranger,xp:100,
   done:()=>{if(!loyal('alpha'))talk([['Elder Gobb','The northern pack trades at the banner. Bring seven meat for a pact, or challenge their Alpha.']])}},
  {t:'The Alpha',d:()=>'Meet the pack at the banner north of the woods or challenge the Alpha.',tg:()=>mobs.find(m=>m.k==='alpha'&&(m.hunting||m.returning))||tp(tribes.alpha.tile),chk:()=>loyal('alpha'),xp:300,
@@ -4239,7 +4275,7 @@ function update(dt){
         e.slow=Math.max(e.slow,1.1)
         fx.push({k:'bolt',pts:[[f.x,f.y-14],[e.x,e.y-12]],life:.14,max:.14})
       }
-      if(role==='Sentinel')f.brace=now+.65
+      if(role==='Sentinel'||guard&&f.history.shifts?.guard===3)f.brace=now+.65
       if(f.history.rite==='echo'&&now>=(f.echoAt||0)){
         f.echoAt=now+5;e.slow=Math.max(e.slow,1)
         P.mp=Math.min(P.maxMp,P.mp+4)

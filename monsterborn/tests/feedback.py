@@ -690,6 +690,31 @@ def interrupted_ending(fresh,js,tick,finish,click,page,**kw):
     assert js("S==='play'&&G.flags.won&&G.q===12") and js('[P.lv,P.xp]')==xp
 
 
+@case(18)
+def tusker(fresh,js,tick,click,page,shot,**kw):
+    fresh("""G.q=5;G.bld.hut=1;G.rescued=['lake'];G.res.meat=4;
+        Object.assign(P,tp([89,58]));mkMob('boar',P.x+50,P.y,{spd:0});P.hp=32""")
+    click('[data-a=use]')
+    assert page.is_disabled('[data-choice="0"]')
+    click('#leave')
+    js('P.hp=90')
+    click('[data-a=use]')
+    click('[data-choice="0"]')
+    click('#nf button[type=submit]')
+    assert js("G.res.meat===1&&fols[0].history.origin==='meal'&&G.kills===0")
+    js("""fols[0].temper='wary';claim('ash','held');assign(fols[0],'gather',()=>{})
+        Object.assign(fols[0],tp([63,60]))
+        for(let i=0;i<3;i++)dutyTick(fols[0],25,fols[0])
+        save()""")
+    page.reload()
+    click('#cont')
+    tick(.5)
+    assert js("G.res.stone===1&&G.res.wood===6&&fols[0].history.verdict.includes('surrender')")
+    page.keyboard.press('r')
+    assert 'Specialist' in page.inner_text('#ov')
+    shot('specialist')
+
+
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',0),game.Server)
     threading.Thread(target=server.serve_forever,daemon=True).start()

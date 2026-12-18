@@ -8,6 +8,7 @@
 - Defend your village to attempt advanced rites at level 10. Win pacts, break spells or prove yourself in the field. You can decline an advanced rite at the Elder.
 - Dodge with L or the new action button. Leave a mage’s ring or interrupt the cast with a skill. Watch for shields and Aldric’s Sunfall. Boss allies recover after three attacks.
 - Find gear on the map or visit the forge. Compare reach, power and dodge recovery. Defeat a knight for a plate and earn armour penetration from Aldric.
+- Try Offer near a calm boar. Companions learn a duty after three shifts and remember how you settled a border.
 
 ## Phase 12 · Greenmire Forest
 
