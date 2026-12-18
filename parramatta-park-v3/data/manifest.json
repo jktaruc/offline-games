@@ -1,5 +1,5 @@
 {
-"build": "63ab8d66af",
+"build": "456bb9896a",
 "files": {
 "data/ground_park.jpg": 53200,
 "data/park_v1.json": 99045,
@@ -83,11 +83,12 @@
 "assets/tex/512/sandstone_d.jpg": 19435,
 "js/vegetation.js": 17122,
 "js/audio.js": 5852,
-"js/world.js": 34164,
-"js/ui.js": 7471,
+"js/world.js": 34693,
+"js/ui.js": 7569,
 "js/landmarks.js": 29600,
+"js/wildlife.js": 29574,
 "js/sun.js": 3207,
-"js/main.js": 38548,
+"js/main.js": 41024,
 "js/player.js": 14026,
 "js/vendor/three-bundle.min.js": 883766
 }

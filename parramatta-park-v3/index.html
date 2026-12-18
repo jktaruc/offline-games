@@ -81,6 +81,25 @@ select,input[type=range]{width:100%;min-height:40px;background:rgba(255,255,255,
 #photoBar{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:none;gap:8px;align-items:center;padding:8px 10px}
 body.photo #hud,body.photo #card,body.photo #tour,body.noui #hud,body.noui #card,body.noui #tour{display:none!important}
 body.photo #photoBar{display:flex}
+#wildHud,#wildFlap,#wildExit{display:none}
+body.wild #act,body.wild #stampBtn,body.wild #tour,body.wild #card,body.wild #credits{display:none!important}
+body.wild #wildHud{display:block;position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));width:min(300px,calc(100vw - 190px));padding:8px 12px;z-index:6;font-size:13px}
+body.wild #tl,body.wild #maphint{display:none}
+body.wild #toast{top:auto;bottom:max(130px,calc(env(safe-area-inset-bottom) + 124px))}
+.wrow{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:2px 0}.wsmall{font-size:12px;color:#d4dfd2}.wsmall b{color:var(--acc)}
+.wlab{font-weight:700;font-size:12px}.wbar{flex:1;height:10px;border-radius:6px;background:rgba(255,255,255,.15);overflow:hidden}.wbar i{display:block;height:100%;width:100%;background:var(--acc);transition:width .3s}
+.warrow{display:inline-block;color:var(--acc);font-size:16px;transition:transform .2s}
+#wildMsg{margin-top:4px;font-size:12px;color:#fff;min-height:1em}
+body.wild #wildFlap{display:grid;place-items:center;position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;background:var(--acc);color:#1d2a12;font-weight:900;font-size:16px;z-index:7;box-shadow:0 4px 18px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none}
+body.wild #wildFlap:active{transform:scale(.94)}
+body.wild #wildExit{display:block;position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:7}
+.animal{display:block;width:100%;text-align:left;padding:12px;margin:8px 0;border-radius:12px;background:rgba(255,201,40,.14);border:2px solid var(--acc)}
+.animal b{display:block;font-size:16px;color:var(--sand)}.animal i{display:block;font-size:12px;color:#c9d6c6}.animal span{display:block;font-size:13px;margin-top:4px}
+.animal.soon{opacity:.5;border:2px dashed rgba(255,255,255,.3);background:rgba(255,255,255,.05);cursor:default}
+.wstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}.wstats div{background:rgba(255,255,255,.08);border-radius:10px;padding:8px;font-size:12px}.wstats b{display:block;font-size:22px;color:var(--acc)}
+.wscore{font-weight:700;color:var(--sand)}
+@media (max-width:520px){body.wild #wildHud{left:max(10px,env(safe-area-inset-left));transform:none;top:max(58px,calc(env(safe-area-inset-top) + 50px));width:calc(100vw - 152px)}}
+@media (max-height:500px){body.wild #wildHud{top:6px;padding:4px 10px}body.wild #wildFlap{width:76px;height:76px}}
 #showUI{position:fixed;right:10px;bottom:10px;z-index:9;display:none}body.noui:not(.photo) #showUI{display:block}
 @media (max-height:500px){#card{right:216px;max-height:60vh}#act{grid-template-columns:repeat(4,44px);gap:6px}.rb{width:44px;height:44px;font-size:11px}#mini{width:120px;height:84px}#maphint{display:none}#tour{top:auto;bottom:12px}}
 @media (max-width:520px){#mini{width:112px;height:96px}#compass{width:140px}#compassStrip{left:70px}#compass:after{left:69px}#act{grid-template-columns:repeat(2,48px)}.rb{width:48px;height:48px}#card{right:122px}#toast{top:150px}#credits{display:none}}
@@ -104,6 +123,7 @@ body.photo #photoBar{display:flex}
   <div id="ldDetail"></div>
   <div class="row">
     <button class="btn pri" id="ldStart" hidden>Enter the park</button>
+    <button class="btn" id="ldWild" hidden>Play as a flying-fox</button>
     <button class="btn" id="ldRetry" hidden>Retry</button>
     <button class="btn" id="ldLow" hidden>Start in low quality</button>
     <button class="btn" id="ldMap">2D map</button>
@@ -111,6 +131,7 @@ body.photo #photoBar{display:flex}
   <ul>
     <li><b>Phone:</b> drag left side to walk, right side to look, pinch to zoom, tap the map to travel.</li>
     <li><b>Keyboard:</b> WASD/arrows, Shift jog, mouse-drag look, B bike, V first person, F aerial, T time, G tour, P photo, H hide UI.</li>
+    <li><b>Wild mode (bat button):</b> fly as a grey-headed flying-fox. Joystick/WASD steer (up = climb), hold FLAP or Space.</li>
   </ul>
   <small>Phone test: <a href="?bench=1&amp;autostart=1">run the 75-second benchmark</a>. </small>
   <small>Terrain and layout from open survey data; buildings and trees are reference-based reconstructions. <a href="../parramatta-park/">Original version</a></small>
@@ -132,6 +153,7 @@ body.photo #photoBar{display:flex}
     <button class="rb panel" id="bPhoto" aria-label="Photo mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l2-3h4l2 3"/></svg></button>
     <button class="rb panel" id="bHide" aria-label="Hide interface">Hide</button>
     <button class="rb panel" id="bMenu" aria-label="Settings">Menu</button>
+    <button class="rb panel" id="bWild" aria-label="Play as wildlife"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-.9 0-1.6.5-2 1.2C8.4 8.6 5.7 7.4 2 8c1.6 1 2.3 2.4 2.5 4 1-.6 2.3-.6 3 .2.4-.7 1.4-1 2.2-.6.3.9 1.2 1.6 2.3 1.6s2-.7 2.3-1.6c.8-.4 1.8-.1 2.2.6.7-.8 2-.8 3-.2.2-1.6.9-3 2.5-4-3.7-.6-6.4.6-8 2.2-.4-.7-1.1-1.2-2-1.2z"/></svg></button>
   </div>
   <div id="fps"></div>
   <div id="credits">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Elevation © State of NSW (Spatial Services) CC BY 4.0 · Textures Poly Haven CC0</div>
@@ -169,6 +191,18 @@ body.photo #photoBar{display:flex}
 </div></div>
 
 <div class="sheet" id="benchOut"><div class="box panel"><h2>Benchmark result</h2><p>Please copy this and paste it back into the chat. Nothing is sent anywhere automatically.</p><pre style="white-space:pre-wrap;font-size:12px;background:rgba(0,0,0,.25);padding:10px;border-radius:10px;user-select:text;-webkit-user-select:text"></pre><div class="row"><button class="btn pri" id="benchCopy">Copy results</button><button class="btn" onclick="this.closest('.sheet').classList.remove('on')">Close</button></div></div></div>
+<div id="wildHud" class="panel" aria-live="polite">
+  <div class="wrow"><span class="wlab">Energy</span><div class="wbar"><i id="wEnergy"></i></div></div>
+  <div class="wrow wsmall"><span>Feeds <b id="wNectar">0</b></span><span>Pollinated <b id="wPoll">0/6</b></span></div>
+  <div class="wrow wsmall"><span id="wClock"></span></div>
+  <div class="wrow wsmall"><span class="warrow" id="wArrow">▲</span><span id="wTarget"></span></div>
+  <div class="wrow wsmall"><span id="wAlt"></span></div>
+  <div id="wildMsg"></div>
+</div>
+<button id="wildFlap" aria-label="Flap wings (hold)">FLAP</button>
+<button id="wildExit" class="btn panel">Exit</button>
+<div class="sheet" id="wildPick"><div class="box panel"><h2>Play as wildlife</h2><p>Choose an animal that lives in Parramatta Park.</p><div id="wildList"></div><div class="row"><button class="btn" id="wildPickX">Cancel</button></div></div></div>
+<div class="sheet" id="wildEnd"><div class="box panel"><div id="wildEndBody"></div><div class="row"><button class="btn pri" id="wildAgain">Fly again</button><button class="btn" id="wildBack">Back to walking</button></div></div></div>
 <div id="glLost"><div class="panel" style="padding:20px;max-width:340px;text-align:center">Graphics were interrupted by the browser. Restoring…<div class="row"><button class="btn pri" onclick="location.reload()">Reload now</button></div></div></div>
 
 <div id="fallback" role="region" aria-label="2D map of Parramatta Park"></div>
@@ -274,14 +308,14 @@ body.photo #photoBar{display:flex}
 <script>
 // ---------------------------------------------------------------- bootstrap: never leave the user on an endless loading screen
 (function(){
-  var BUILD='63ab8d66af'; var $=function(i){return document.getElementById(i)};
+  var BUILD='456bb9896a'; var $=function(i){return document.getElementById(i)};
   var api=window.PPV2={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
   api.progress=function(f,path){api.frac=Math.max(api.frac,f);var p=Math.round(api.frac*100);$('ldBar').firstChild.style.width=p+'%';$('ldBar').setAttribute('aria-valuenow',p);if(path)$('ldDetail').textContent=p+'% · '+path.split('/').pop();api.lastProgress=Date.now()};
   api.fail=function(msg){api.failed=true;$('ldStatus').textContent='Could not start the 3D park';$('ldDetail').textContent=msg||'';$('ldRetry').hidden=false;$('ldLow').hidden=false};
   api.ready=function(go){api.tReady=performance.now();$('ldStatus').textContent='Ready';$('ldDetail').textContent='';var b=$('ldStart');b.hidden=false;b.focus();
-    var enter=function(){$('loader').style.display='none';go()};b.onclick=enter;if(q.has('autostart')||sessionStorage.getItem('ppv3-auto')){sessionStorage.removeItem('ppv3-auto');enter()}};
+    var enter=function(){$('loader').style.display='none';go()};b.onclick=enter;var w=$('ldWild');w.hidden=false;w.onclick=function(){api.wildStart='ghff';enter()};if(q.has('autostart')||sessionStorage.getItem('ppv3-auto')){sessionStorage.removeItem('ppv3-auto');enter()}};
   $('ldRetry').onclick=function(){location.reload()};
   $('ldLow').onclick=function(){try{var s=JSON.parse(localStorage.getItem('ppark-v3')||'{}');s.preset='low';localStorage.setItem('ppark-v3',JSON.stringify(s))}catch(e){}location.reload()};
   $('ldMap').onclick=function(){api.showFallback('user')};
