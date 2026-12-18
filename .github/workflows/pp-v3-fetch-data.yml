@@ -1,7 +1,7 @@
 name: pp-v2 fetch open data
 on:
   push:
-    branches: [feature/parramatta-park-digital-twin]
+    branches: [feature/parramatta-park-v3]
     paths: [tools/v3/fetch_data4.py, tools/v3/fetch_data3.py, tools/v3/fetch_data2.py, tools/v3/fetch_data.py, .github/workflows/pp-v2-fetch-data.yml]
 permissions:
   contents: write

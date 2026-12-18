@@ -1,7 +1,7 @@
 name: pp-v3 browser tests
 on:
   push:
-    branches: [feature/parramatta-park-digital-twin]
+    branches: [feature/parramatta-park-v3]
     paths: [parramatta-park-v3/**, tests/parramatta-park-v3/test_v3.py, .github/workflows/pp-v3-tests.yml]
 permissions:
   contents: write
