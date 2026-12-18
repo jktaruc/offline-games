@@ -1,9 +1,23 @@
 // World units are metres. These control constants are game tuning, not animal measurements.
+// Keep the original prototype intact. Its left arm uses negative X scale.
+// Reflect the shoulder sweep and stroke about the body too. The wrist is
+// already inside the reflected transform and keeps its natural lag.
+function flightCockatoo(scene) {
+  const rig = cockatoo(scene);
+  const left = rig.root.children[0].children.find((part) => part.scale.x < 0);
+  const pose = rig.pose;
+  rig.pose = (...args) => {
+    pose(...args);
+    left.rotation.y *= -1;
+    left.rotation.z *= -1;
+  };
+  return rig;
+}
 const wildlife = {
   cockatoo: {
     id: "cockatoo",
     name: "Sulphur-crested cockatoo",
-    model: (scene) => cockatoo(scene),
+    model: flightCockatoo,
     // The original rig places its head in the second root group.
     feedPose(rig, nod) {
       rig.root.children[1].rotation.x -= 0.43 * nod;
