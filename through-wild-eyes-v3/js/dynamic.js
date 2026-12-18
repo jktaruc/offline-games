@@ -1,7 +1,7 @@
 // Optional objectives in Free Roam and Survival, built from what is happening in the world: a place you haven't
 // been, food you've noticed, thirst, the evening roost or the dawn return, or a short agility run. They never block
 // play. Tap the objective card (or press X) to skip one.
-import { CAMP } from './ambient.js';
+import { CAMP } from './ambient.js?v=abf68b99c5';
 
 export class Dynamic {
   constructor(g) { this.g = g; this.cur = null; this.next = 40; this.done = 0; }

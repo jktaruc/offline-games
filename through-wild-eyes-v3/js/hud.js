@@ -1,12 +1,12 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js';
-import { CAMP } from './ambient.js';
-import { NEED_KEYS, NEED_LABEL } from './needs.js';
-import { SENSE } from './senses.js';
-import { FOOD } from './resources.js';
-import { LIFE } from './life.js';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js';
+import { SPECIES } from './species.js?v=abf68b99c5';
+import { CAMP } from './ambient.js?v=abf68b99c5';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=abf68b99c5';
+import { SENSE } from './senses.js?v=abf68b99c5';
+import { FOOD } from './resources.js?v=abf68b99c5';
+import { LIFE } from './life.js?v=abf68b99c5';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=abf68b99c5';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

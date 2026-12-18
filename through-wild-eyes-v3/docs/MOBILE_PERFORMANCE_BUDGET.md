@@ -61,7 +61,11 @@ presets together; a session downloads only its preset's texture set. Loading has
 - context-loss handling (the animal's position is saved).
 
 The service worker precaches this game's files and the shared world for offline play. Its cache name changes when
-either this game or v3 changes.
+either this game or v3 changes. The page itself is fetched network-first, so a new build is picked up at once.
+Every import between this game's own modules carries `?v=<build>` (stamped by `tools/twe/finalize.py`), so a
+browser or offline cache can never mix files from two builds. Shared v3 modules stay unversioned, because each must
+keep a single URL (two URLs for three.js would load it twice); a change to shared v3 code therefore also needs a new
+build id, which `finalize.py` already includes.
 
 ## Known costs and next optimisations
 

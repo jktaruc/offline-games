@@ -1,8 +1,8 @@
 // Data-driven species definitions. Movement components read these numbers; they do not hard-code any animal.
 // Values marked (ref) come from published sources (see docs/SPECIES_DESIGN.md). Other values are gameplay tuning
 // chosen to make the motion read correctly, and are labelled as such in the docs.
-import { makeCockatoo } from './models/cockatoo.js';
-import { makeFlyingFox } from './models/flyingfox.js';
+import { makeCockatoo } from './models/cockatoo.js?v=abf68b99c5';
+import { makeFlyingFox } from './models/flyingfox.js?v=abf68b99c5';
 
 export const SPECIES = {
   cockatoo: {

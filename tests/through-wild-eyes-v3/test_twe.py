@@ -302,6 +302,16 @@ async def main():
                 svg = await pg.locator('#fallback svg').count(); await pg.screenshot(path=str(OUT / 'no_webgl.png'), full_page=True)
                 record('no WebGL: accessible 2D park map with the camp and both animals described', svg == 1, f'map {svg}'); await ctx.close()
             except Exception: record('failure tests crashed', False, traceback.format_exc()[-600:])
+            # ---------------------------------------------------- builds never mix: every import between this game's modules is versioned
+            try:
+                ctx, pg = await page(br, viewport={'width': 900, 'height': 560}); await pg.goto(f'{base}/through-wild-eyes-v3/?fallback=1')
+                st = await pg.evaluate(r"""(async()=>{const m=await (await fetch('manifest.json',{cache:'no-store'})).json();const bad=[];let n=0;
+                  for(const f of m.files.filter(f=>f.endsWith('.js'))){const t=await (await fetch(f,{cache:'no-store'})).text();
+                    for(const x of t.matchAll(/(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+?\.js[^'"]*)['"]/g)){if(x[1].includes('parramatta-park-v3'))continue;n++;if(!x[1].endsWith('?v='+m.build))bad.push(f+': '+x[1]);}}
+                  const idx=await (await fetch('index.html',{cache:'no-store'})).text();return {n,bad:bad.slice(0,5),index:idx.includes("var BUILD='"+m.build+"'")}})()""")
+                record('versioned modules: every import between this game\'s own files carries the build id, so caches cannot mix two builds', st['n'] > 40 and not st['bad'] and st['index'], st)
+                await ctx.close()
+            except Exception: record('module versioning check crashed', False, traceback.format_exc()[-400:])
             if A.browser == 'chromium':
                 try:
                     ctx, pg = await page(br, viewport={'width': 900, 'height': 560}); dt, ok = await boot(pg, base, 'autostart=1&q=low')
@@ -311,6 +321,16 @@ async def main():
                     await ctx.set_offline(True); await pg.reload(); await pg.wait_for_function('window.TWE && (window.TWE.started || window.TWE.failed)', timeout=180000)
                     ok2 = await pg.evaluate('window.TWE.started===true'); record('offline: restarts from the cache with the network disabled', ok2, await pg.evaluate("document.getElementById('ldDetail').textContent")); await ctx.close()
                 except Exception: record('offline test crashed', False, traceback.format_exc()[-400:])
+                try:
+                    ctx, pg = await page(br, viewport={'width': 900, 'height': 560}); dt, ok = await boot(pg, base, 'autostart=1&q=low')
+                    await pg.evaluate("navigator.serviceWorker.ready"); await asyncio.sleep(8)
+                    n = await pg.evaluate("""(async()=>{const m=await (await fetch('manifest.json',{cache:'no-store'})).json();const ks=(await caches.keys()).filter(k=>k.startsWith('twe-v3-'));let n=0;
+                      for(const k of ks){const c=await caches.open(k);for(const f of m.files.filter(f=>f.endsWith('.js'))){await c.put(f,new Response('export const stale = true; throw new Error("stale module from an older build");',{headers:{'content-type':'text/javascript'}}));n++;}}return n})()""")
+                    await pg.goto(f'{base}/through-wild-eyes-v3/?v=fresh-link&autostart=1&q=low'); await pg.wait_for_function('window.TWE && (window.TWE.started || window.TWE.failed)', timeout=180000)
+                    ok2 = await pg.evaluate('window.TWE.started===true')
+                    record('an older build left in the offline cache cannot break a new one (stale copies of every module planted, game still starts)', n > 10 and ok2, [n, await pg.evaluate("document.getElementById('ldDetail').textContent")]); await ctx.close()
+                    errors[:] = [e for e in errors if 'stale module' not in e]
+                except Exception: record('stale cache test crashed', False, traceback.format_exc()[-400:])
             await br.close()
     finally:
         if srv: srv.terminate()

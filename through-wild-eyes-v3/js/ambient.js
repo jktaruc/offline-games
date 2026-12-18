@@ -5,7 +5,7 @@
 //          player (BranchMotor, FlightMotor, ApproachMotor), driven by a small state machine: rest → pick a branch → fly → land.
 //          They update less often when far from the camera and are hidden beyond 250 m.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js';
+import { Animal } from './movement.js?v=abf68b99c5';
 
 export const CAMP = { x: 372, z: -472, r: 80 };       // riverside camp, north-east corner of the park (approximate centre)
 

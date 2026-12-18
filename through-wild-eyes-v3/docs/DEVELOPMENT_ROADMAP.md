@@ -195,6 +195,7 @@ Schema 4, with a 3 → 4 migration. It adds the Life Story record, field notes, 
 - Agility rings are placed in open air: clear of trunks, crowns and every part of a nearby roof.
 - Skimming the river works along its whole length. The low-flight assist used the terrain model, which sits above the water surface in places, and lifted the bat off the water there; over the river it now uses the water surface.
 - A save with missing settings no longer stops the game from starting; defaults fill the gaps.
+- **Mixed-build start failure (found on a phone after release):** an offline cache from the previous version served an old `movement.js` next to a new `companions.js`, and the game stopped with "Importing binding name 'TREE_H' is not found". Every import between the game's own files now carries the build id, and the page is fetched network-first. A test plants old copies of every file in the offline cache and checks that the game still starts.
 - Flying-fox branch climbing reaches 3.2 m, and trees now have up to 48 perch and hang points each (was 28), so camp trees have neighbouring branches to climb to.
 - The drinking field note now describes belly-dipping, with sources (Sydney Bats; Department for Environment and Water, South Australia).
 
