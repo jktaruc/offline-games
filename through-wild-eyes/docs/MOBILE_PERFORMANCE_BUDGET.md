@@ -58,3 +58,26 @@ The [controlled Chromium run](../tests/progression.py) recorded 49 draws and 171
 The 768 × 1,024 tablet simulation and its landscape rotation again passed in WebKit 26.5 and Chromium 156, including the forced WebGL 1 path in Chromium. The Low starting view used 419 × 559 pixels and 27 draws. The separate Chromium offline test entered all five modes with the network disabled. A local upgrade from the previous worker used the v4 cache until the v5 worker completed installation. After activation an offline reload preserved a seeded adventure count, feeding history, last branch and unrelated Explorer data.
 
 One isolated [cold Chromium sample](../tests/cold.py) used Medium, a 390 × 844 touch viewport, DPR 3, no worker or HTTP cache, 10 Mbit/s down, 2 Mbit/s up and 80 ms latency. The first HUD state appeared at 3.677 s. A touch launch reached Gliding. The river view submitted 26 draws and 89,331 triangles to a 458 × 992 buffer. The ten-interval software sample measured 3.13 Hz and reported 2,054,853 encoded resource bytes. This single startup observation is below five seconds. It cannot establish the time to responsive input or sustained 30 fps on a phone or iPad. Physical iPad mini 4 and iPhone tests remain open.
+
+## Wildlife model rebuild
+
+[The model test](../tests/models.py) isolates one animal at a time at fixed angles. Counts come from the Three.js renderer, with the previous build at fd4b3e7. The movement tests record the mirrored stroke in body space separately.
+
+|Pose|Previous triangles|New triangles|Previous draws|New draws|
+|---|---:|---:|---:|---:|
+|Cockatoo perched|22,164|13,436|7|7|
+|Cockatoo gliding|29,244|19,768|10|10|
+|Flying fox hanging or gliding|19,376|16,236|4|5|
+|Flock bird|3,920|2,332|5|5|
+
+The juvenile variants use the revised counts for their species. The game keeps at most four main rigs, including the family followers. The two flock companions share geometry. The flying fox stops uploading membrane positions and normals once fully folded. During flight, each membrane updates its own buffer and normals. GPU cost depends on shading, overdraw and draw calls as well as geometry.
+
+The new shared atlas costs 340,364 bytes over the network before HTTP headers. One 1,024 × 1,024 texture at four bytes per pixel requires about 5.33 MiB including mipmaps, plus browser decoding and driver overhead. The material can draw using vertex colours until the image decodes. Offline cache version 6 includes the atlas and local model scripts. The demonstration stills and videos stay outside that cache.
+
+The family scenes include the park and two animals. In the [portrait flight](benchmark/progress-cockatoo-pair.jpg) the count changed from 49 draws and 171,067 triangles to 49 draws and 157,603 triangles. The [landscape flight](benchmark/progress-fox-pair.jpg) went from 39 draws and 196,609 triangles to 41 draws and 195,537 triangles. One extra moving part per fox adds two draws to the family scene. The new models have not been benchmarked on a physical iPad mini 4 or iPhone.
+
+The 768 × 1,024 [tablet simulation](../tests/tablet.py) passed on WebKit 26.5 and Chromium 156 with WebGL 1 forced in Chromium. Both engines loaded the atlas on Low. The cockatoo started at 419 × 559 pixels, 27 draws and 100,920 triangles. After rotating, switching animals and returning to a roost, the flying fox used 24 draws and 94,787 triangles. Browser engines on Linux with simulated touch input do not reproduce iPadOS 15.8.7 or its GPU limits.
+
+A local upgrade from the published v5 worker to v6 retained sample adventures, feeding records, habitat discoveries, Explorer data and the previous perch. Both species rendered with the 1,024 px texture offline. With a separate request deliberately blocked in a fresh session, the cockatoo reached Gliding using vertex colours. The model test also checks that opening a review image or video after offline installation serves the correct media type.
+
+One isolated [cold Chromium run](../tests/cold.py) used Medium, 390 × 844 touch emulation at DPR 3, no worker or HTTP cache, 10 Mbit/s down, 2 Mbit/s up and 80 ms latency. The first HUD state appeared at 4.828 s and a subsequent touch launch reached Gliding. The sample reported 2,408,086 encoded resource bytes, 27 draws and 91,399 triangles at 458 × 992. Ten software-rendered intervals measured 2.90 Hz. One observation below five seconds does not establish consistent startup time, first input latency or device FPS.

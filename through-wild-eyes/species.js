@@ -1,27 +1,19 @@
-// World units are metres. These control constants are game tuning, not animal measurements.
-// Keep the original prototype intact. Its left arm uses negative X scale.
-// Reflect the shoulder sweep and stroke about the body too. The wrist is
-// already inside the reflected transform and keeps its natural lag.
-function flightCockatoo(scene) {
-  const rig = cockatoo(scene);
-  const left = rig.root.children[0].children.find((part) => part.scale.x < 0);
-  const pose = rig.pose;
-  rig.pose = (...args) => {
-    pose(...args);
-    left.rotation.y *= -1;
-    left.rotation.z *= -1;
-  };
-  return rig;
+// The juvenile in the opening chapter later appears as a follower.
+// Share the same rig across the two roles, which never overlap.
+function animalRig(park, profile, young) {
+  const key = profile.id + (young ? "-young" : "");
+  if (!park.rigs.has(key)) park.rigs.set(key, profile.model(park.scene, young));
+  return park.rigs.get(key);
 }
+// World units are metres. These control constants are game tuning, not animal measurements.
 const wildlife = {
   cockatoo: {
     id: "cockatoo",
     name: "Sulphur-crested cockatoo",
-    model: flightCockatoo,
-    // The original rig places its head in the second root group.
+    model: (scene, young) => cockatoo(scene, young),
     feedPose(rig, nod) {
-      rig.root.children[1].rotation.x -= 0.43 * nod;
-      rig.root.children[1].position.y -= 0.027 * nod;
+      rig.head.rotation.x -= 0.43 * nod;
+      rig.head.position.y -= 0.027 * nod;
     },
     controller: birdFlight,
     movement: ["flap", "glide", "dive", "perch", "land"],
@@ -32,7 +24,7 @@ const wildlife = {
     approach: "Perching",
     action: "Perch",
     launch: "Take off",
-    camera: { chase: 1.38, close: 0.87, eye: 0.31, centre: 0.183, yaw: 1.18 },
+    camera: { chase: 1.38, close: 0.785, eye: 0.31, centre: 0.185, yaw: 1.69 },
     range: 48,
     span: 1,
     diet: ["seed", "berries"],
@@ -42,7 +34,7 @@ const wildlife = {
   fox: {
     id: "fox",
     name: "Grey-headed flying-fox",
-    model: (scene) => flyingFox(scene),
+    model: (scene, young) => flyingFox(scene, young),
     feedPose(rig, nod) {
       rig.head.rotation.x -= 0.37 * nod;
     },
@@ -55,7 +47,7 @@ const wildlife = {
     approach: "Gripping",
     action: "Hang",
     launch: "Drop",
-    camera: { chase: 1.36, close: 0.78, eye: -0.278, centre: -0.175, yaw: 2.19 },
+    camera: { chase: 1.36, close: 0.695, eye: -0.278, centre: -0.165, yaw: 2.01 },
     range: 55,
     span: 1.13,
     diet: ["nectar", "fruit"],

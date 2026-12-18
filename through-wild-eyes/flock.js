@@ -1,71 +1,71 @@
-// Two companion birds, sharing five low-detail surfaces. The full player rig
-// stays reserved for the camera subject. Local flight direction is -Z.
+// Flock birds share the primary fan and bill contours with the player.
+// Coarser cross-sections, fixed head and tucked feet keep the pair to ten draws.
 function makeFlock(park) {
-  const T = THREE,
-    V = T.Vector3,
-    { sin, cos } = Math;
-  const mat = new T.MeshLambertMaterial({ vertexColors: true });
-  const white = 0xfffdf0,
-    gold = 0xffcf27,
-    feather = 0xf0efe6,
-    dark = 0x31303b;
-  const form = new T.SphereGeometry(1, 8, 6);
-  function surface(build) {
-    const positions = [],
-      colors = [],
-      indices = [];
-    build((tint, x, y, z, w, h, d, rx = 0, ry = 0) => {
-      const start = positions.length / 3;
-      const c = new T.Color(tint).convertSRGBToLinear();
-      const geom = form.clone().scale(w, h, d).rotateX(rx).rotateY(ry).translate(x, y, z);
-      positions.push(...geom.attributes.position.array);
-      for (let i = 0; i < geom.attributes.position.count; i++) colors.push(c.r, c.g, c.b);
-      for (const j of geom.index.array) indices.push(start + j);
-    });
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-    g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-    g.setIndex(indices);
-    g.computeVertexNormals();
-    return new T.Mesh(g, mat);
-  }
-  const template = surface((add) => {
-    add(white, 0, 0, 0, 0.071, 0.077, 0.175);
-    add(white, 0, 0.025, -0.145, 0.056, 0.061, 0.07);
-    add(dark, 0, 0.014, -0.21, 0.028, 0.032, 0.031);
-    add(gold, 0, 0.078, -0.108, 0.018, 0.012, 0.068, -0.16);
-    for (const s of [-1, 1]) add(dark, s * 0.05, 0.048, -0.168, 0.008, 0.009, 0.009);
-    for (let i = -3; i <= 3; i++)
-      add(i % 2 ? feather : white, i * 0.015, 0, 0.18, 0.019, 0.01, 0.12, -0.04, i * 0.07);
+  const kit = wildlifeMesh(park.scene);
+  const { grid, build, section, T, V } = kit,
+    { sin, cos, PI } = Math;
+  const face = {},
+    trunk = {},
+    wing = {},
+    tip = {};
+  parrotFace(kit, face, false, true);
+  const skull = build(face);
+  skull.geometry.translate(0, 0.042, -0.141);
+  grid(trunk, 10, 10, 0xf8f6f0, 0, (t, u) => {
+    const s = sin(2 * PI * u),
+      r = 0.083 * Math.pow(sin(PI * t) + 0.001, 0.57);
+    return [
+      cos(2 * PI * u) * r,
+      r * s,
+      0.314 * t - 0.161,
+      375 + s * 138,
+      324 + t * 266,
+      1.05 - 0.28 * t,
+    ];
   });
-  const arm = surface((add) => {
-    add(white, 0.105, 0, -0.01, 0.145, 0.028, 0.082);
-    for (let k = 0; k < 7; k++)
-      add(k % 2 ? white : feather, 0.047 + k * 0.025, 0, 0.024, 0.021, 0.012, 0.094, 0, 0.19);
-  });
-  const hand = surface((add) => {
-    add(white, 0.046, 0, 0, 0.094, 0.022, 0.06);
-    for (let i = 0; i < 9; i++) {
-      const a = 0.22 + i * 0.144;
-      add(
-        i % 2 ? feather : white,
-        0.116 * cos(a),
-        -0.004,
-        0.116 * sin(a) - 0.056,
-        0.139 - 0.006 * i,
-        0.009,
-        0.018,
-        0,
-        -a,
-      );
-    }
-  });
-  hand.position.set(0.21, 0, -0.018);
-  arm.add(hand);
-  const left = arm.clone();
+  for (let i = -3; i <= 3; i++)
+    grid(trunk, 4, 2, 0xf3ecd5, 0, (t, u) => [
+      0.015 * i * t + 0.047 * (u - 0.5) * sin(PI * t),
+      -0.02 * t - 0.002 * Math.abs(i) + 0.005 * u,
+      0.064 + 0.213 * t - 0.007 * Math.abs(i),
+      275 + 200 * t,
+      900 + 190 * t,
+      0.94,
+    ]);
+  grid(trunk, 6, 3, 0xf7d238, 0, (t, u) => [
+    (u - 0.5) * 0.036 * sin(PI * t),
+    0.076 + 0.015 * sin(PI * t) - 0.011 * t,
+    -0.161 + 0.099 * t,
+    367 + t * 110,
+    63 + t * 36,
+    1,
+  ]);
+  const centre = build(trunk);
+  // Combine the two static mesh buffers once before cloning.
+  const a = centre.geometry,
+    b = skull.geometry,
+    n = a.attributes.position.count;
+  a.setIndex([...a.index.array, ...Array.from(b.index.array, (k) => k + n)]);
+  for (const [key, attribute] of Object.entries(a.attributes))
+    a.setAttribute(
+      key,
+      new T.Float32BufferAttribute(
+        [...attribute.array, ...b.attributes[key].array],
+        attribute.itemSize,
+      ),
+    );
+  b.dispose();
+  parrotFan(kit, wing, tip, true);
+  const right = build(wing),
+    wrist = build(tip);
+  right.position.set(0.045, 0.02, -0.055);
+  wrist.position.set(0.183, 0.006, -0.016);
+  right.add(wrist);
+  const left = right.clone();
   left.scale.x = -1;
-  template.add(arm, left);
-  const birds = [template, template.clone()];
+  left.position.x *= -1;
+  centre.add(right, left);
+  const birds = [centre, centre.clone()];
   const offset = new V(),
     to = new V();
   let active = false,
@@ -110,9 +110,15 @@ function makeFlock(park) {
       const p = b.position;
       p.y = Math.max(p.y, Math.max(park.H(p.x, p.z), park.obstacle(p.x, p.z), -0.4) + 0.62);
       const beat = time * (17.4 + i * 0.72) + i * 2;
-      const drive = T.MathUtils.clamp((speed - 0.6) * 0.63 + 0.48 * sin(phase) + 0.25, 0, 1);
+      const drive = T.MathUtils.clamp(
+        (speed - 0.6) * 0.63 + 0.48 * sin(phase) + 0.25,
+        0,
+        1,
+      );
       for (const arm of b.children) {
+        arm.rotation.y = -arm.scale.x * 0.09 * drive;
         arm.rotation.z = arm.scale.x * (0.13 + 0.72 * drive * sin(beat));
+        arm.children[0].rotation.y = -0.09 - 0.17 * drive * (1 - cos(beat));
         arm.children[0].rotation.z = -0.12 + 0.52 * drive * sin(beat - 0.87);
       }
     }

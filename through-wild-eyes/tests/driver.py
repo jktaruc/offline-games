@@ -19,7 +19,7 @@ hook = """
    get contact(){return perches.findIndex(p=>Math.hypot(p.pos.x-position.x,p.pos.y+species.grip-position.y,p.pos.z-position.z)<.001)},
    get snap(){return this.contact>=0},
    get target(){return focus?.id},
-   get sitesVisible(){return [...rigs.values()].filter(r=>r.root.visible).length}
+   get sitesVisible(){return [...park.rigs.values()].filter(r=>r.root.visible).length}
   };
   window.sim.capture=renderer.render.bind(renderer,scene,camera);
   renderer.render=()=>{};

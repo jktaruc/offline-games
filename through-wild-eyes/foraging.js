@@ -4,7 +4,7 @@ function forageMesh(park) {
   const T = THREE;
   const mesh = new T.InstancedMesh(
     new T.SphereGeometry(1, 7, 5),
-    new T.MeshLambertMaterial({ emissive: 0x21180e }),
+    new T.MeshLambertMaterial({ emissive: 0x0d0803 }),
     1024,
   );
   mesh.frustumCulled = false;
@@ -38,19 +38,53 @@ function forageMesh(park) {
       const side = new T.Vector3(Math.cos(p.yaw), 0, Math.sin(p.yaw)).multiplyScalar(-1);
       const end = anchor.clone().addScaledVector(side, 0.148);
       end.y += fox ? -0.243 : 0.205;
-      stem(anchor, end, 0.0065, 0x805438);
+      stem(anchor, end, 0.0042, 0x76553c);
+      for (let j = 0; j < 3; j++) {
+        const a = 1.97 * j + p.id;
+        const dir = new T.Vector3(Math.sin(a), -0.48, Math.cos(a)).normalize();
+        const origin = anchor.clone().lerp(end, 0.51 + 0.14 * j);
+        draw(
+          origin.addScaledVector(dir, 0.055),
+          [0.014, 0.064, 0.003],
+          j === 1 ? 0x5d8451 : 0x748b49,
+          dir,
+        );
+      }
       for (let i = 0; i < 5; i++) {
         const a = i * 2.4,
           bud = end
             .clone()
             .add(new T.Vector3(0.046 * Math.cos(a), 0.033 * Math.sin(a), 0.038 * Math.sin(a * 2)));
-        stem(end, bud, 0.0028, 0x94a04b);
+        stem(end, bud, 0.0019, 0x849656);
         const pod = site.kind === "seed";
-        draw(bud, pod ? [0.016, 0.024, 0.016] : [0.022, 0.021, 0.022], type.color);
+        const size = 0.019 + 0.003 * Math.sin(a * 2);
+        const bloom = site.kind === "nectar";
+        const fig = site.kind === "fruit";
+        const hue = pod
+          ? [0x9a6836, 0xb98439]
+          : bloom
+            ? [0xce607c, 0xde8698]
+            : fig
+              ? [0x734361, 0x93516a]
+              : [type.color, 0x9d3024];
+        draw(
+          bud,
+          bloom
+            ? [0.012, 0.01, 0.012]
+            : pod
+              ? [0.016, 0.021, 0.016]
+              : [size, size * (fig ? 1.23 : 0.97), size],
+          hue[i % 2],
+        );
+        if (!pod && !bloom) {
+          const eye = bud.clone();
+          eye.y -= size * (fig ? 1.18 : 0.9);
+          draw(eye, [0.005, 0.003, 0.005], 0x442826);
+        }
         if (pod) {
           const rim = bud.clone();
           rim.y += 0.015;
-          draw(rim, [0.021, 0.007, 0.021], 0xbd7638);
+          draw(rim, [0.021, 0.007, 0.021], 0xd59c60);
           rim.y += 0.004;
           draw(rim, [0.014, 0.004, 0.014], 0x5b3821);
         }
@@ -62,7 +96,7 @@ function forageMesh(park) {
               .add(
                 new T.Vector3(0.028 * Math.sin(f), -0.024 - (k % 3) * 0.009, 0.028 * Math.cos(f)),
               );
-            stem(bud, tip, 0.0023, 0xff95ad);
+            stem(bud, tip, 0.0023, k % 2 ? 0xff9ead : 0xffc7c1);
             draw(tip, [0.0036, 0.0036, 0.0036], 0xffdc8a);
           }
       }

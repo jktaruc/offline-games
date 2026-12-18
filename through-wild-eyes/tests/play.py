@@ -105,6 +105,7 @@ with sync_playwright() as api:
         tap("fox")
         status("fox", "Hanging")
         assert p.evaluate("loadedQuality") == 0
+        p.wait_for_function("park.scene.userData.coat.uniforms.ready.value===1")
         tap("pause")
         tap("home")
         tap("cockatoo")

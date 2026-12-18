@@ -225,7 +225,7 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
   function twig(a, b, r, s) {
     const d = b.clone().sub(a),
       length = d.length();
-    const g = new T.CylinderGeometry(s, r, length + 0.012, 9);
+    const g = new T.CylinderGeometry(s, r, length + 0.012, r > 0.04 ? 14 : 7);
     g.applyMatrix4(
       new T.Matrix4().makeRotationFromQuaternion(
         new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.normalize()),
@@ -253,17 +253,39 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
     for (let j = 0; j < 21; j++) {
       const angle = j * 2.39 + id;
       const start = b.clone().lerp(j % 2 ? c : fork, 0.2 + (0.8 * j) / 20);
-      const mid = start.clone().add(new V(Math.sin(angle) * 0.1, -0.045, Math.cos(angle) * 0.1));
-      const end = mid.clone().addScaledVector(out, 0.055);
-      end.y -= 0.13 + 0.05 * Math.sin(angle);
-      const edge = new V(Math.cos(angle) * 0.02, 0, -Math.sin(angle) * 0.02);
-      const col = new T.Color(
-        [0x809754, 0xafb458, 0x52744b, 0x596e32][j % 4],
+      // Curled gum blades, with a paler midrib and flattened tip.
+      const tint = new T.Color(
+        [0x829c70, 0x91a466, 0x648362, 0x526f50][j % 4],
       ).convertSRGBToLinear();
-      for (const v of [start, mid.clone().add(edge), end, start, end, mid.clone().sub(edge)]) {
-        leaves.push(v.x, v.y, v.z);
-        tints.push(col.r, col.g, col.b);
+      const sideAxis = new V(Math.cos(angle), 0, -Math.sin(angle));
+      function vertex(t, e) {
+        const sag = (0.155 + 0.05 * Math.sin(1.8 * angle)) * t * t;
+        const w = 0.016 * Math.sin(t * Math.PI);
+        const point = start
+          .clone()
+          .add(new V(0.115 * t * Math.sin(angle), -0.032 * t - sag, 0.115 * t * Math.cos(angle)))
+          .addScaledVector(out, 0.059 * t * t)
+          .addScaledVector(sideAxis, e * w + 0.013 * Math.sin(t * Math.PI));
+        point.y += w * (0.3 * (1 - Math.abs(e)) + e * Math.sin(t * 2 + angle) * 0.4);
+        const value = (e === 0 ? 1.27 : 1) * (0.76 + 0.31 * t);
+        leaves.push(point.x, point.y, point.z);
+        tints.push(tint.r * value, tint.g * value, tint.b * value);
       }
+      for (const e of [-1, 1])
+        for (let k = 0; k < 3; k++) {
+          const t = k / 3,
+            u = (k + 1) / 3;
+          if (k > 0) {
+            vertex(t, 0);
+            vertex(t, e);
+            vertex(u, e);
+          }
+          if (k < 2) {
+            vertex(t, 0);
+            vertex(u, e);
+            vertex(u, 0);
+          }
+        }
     }
   }
   function batch(pos, attr, values, n, material) {
@@ -373,6 +395,8 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
     light = name;
     const day = name === "day",
       dusk = name === "dusk";
+    scene.userData.skyPhase = day ? 0 : dusk ? 1 : 2;
+    if (scene.userData.coat) scene.userData.coat.uniforms.skyPhase.value = scene.userData.skyPhase;
     nightSky.visible = !day;
     nightSky.material.uniforms.dusk.value = dusk ? 1 : 0;
     sun.color.set(day ? "#fff0ce" : dusk ? "#ffb589" : "#a2c1ff");
@@ -418,6 +442,7 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
   return {
     updateLight,
     setLight,
+    rigs: new Map(),
     map,
     scene,
     renderer,

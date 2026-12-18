@@ -7,12 +7,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const THREE = require("../../parramatta-park-v2/three.min.js");
 const scope = vm.createContext({ THREE });
-for (const name of [
-  "../wild-parramatta-park/cockatoo.js",
-  "flying-fox.js",
-  "flock.js",
-  "species.js",
-])
+for (const name of ["coat.js", "cockatoo.js", "flying-fox.js", "flock.js", "species.js"])
   vm.runInContext(fs.readFileSync(path.resolve(__dirname, "..", name), "utf8"), scope);
 const profiles = vm.runInContext("wildlife", scope);
 function symmetry(name, pose, tips, tolerance = 0.0001) {
@@ -43,34 +38,35 @@ function outer(mesh) {
   return new THREE.Vector3().fromBufferAttribute(pos, i);
 }
 for (const id of ["cockatoo", "fox"])
-  for (const roll of [0, 0.45])
-    test(id + " wings · roll " + roll, () => {
-      const rig = profiles[id].model(new THREE.Scene());
-      const body = rig.root.children[0];
-      let tips;
-      if (id === "cockatoo") {
-        const hands = body.children.filter((a) => a.children[0]?.isGroup).map((a) => a.children[0]);
-        const tip = outer(hands[0].children[0]);
-        tips = () => hands.map((h) => body.worldToLocal(h.localToWorld(tip.clone())));
-      } else {
-        const webs = body.children.filter(
-          (m) => m.isMesh && m.geometry.attributes.position.count === 49 * 13,
+  for (const young of [false, true])
+    for (const roll of [0, 0.45])
+      test(id + (young ? " juvenile" : " adult") + " wings · roll " + roll, () => {
+        const rig = profiles[id].model(new THREE.Scene(), young);
+        const body = rig.root.children[0];
+        let tips;
+        if (id === "cockatoo") {
+          const hands = body.children
+            .filter((a) => a.children[0]?.isGroup)
+            .map((a) => a.children[0]);
+          const tip = outer(hands[0].children[0]);
+          tips = () => hands.map((h) => body.worldToLocal(h.localToWorld(tip.clone())));
+        } else {
+          const webs = body.children.filter((m) => m.name === "patagium");
+          tips = () =>
+            webs.map((m) =>
+              new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.position, 48 * 13),
+            );
+        }
+        symmetry(
+          id + " " + roll,
+          (t) => {
+            rig.pose(1 / 60, t, false, true, 0, roll, 0.15, false);
+            rig.root.updateMatrixWorld(true);
+          },
+          tips,
+          roll ? 0.055 : 0.0001,
         );
-        tips = () =>
-          webs.map((m) =>
-            new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.position, 48 * 13),
-          );
-      }
-      symmetry(
-        id + " " + roll,
-        (t) => {
-          rig.pose(1 / 60, t, false, true, 0, roll, 0.15, false);
-          rig.root.updateMatrixWorld(true);
-        },
-        tips,
-        roll ? 0.055 : 0.0001,
-      );
-    });
+      });
 test("each flock companion mirrors its own wingbeat", () => {
   const scene = new THREE.Scene();
   const flock = scope.makeFlock({ scene, H: () => 0, obstacle: () => -Infinity });
@@ -86,4 +82,46 @@ test("each flock companion mirrors its own wingbeat", () => {
         bird.children.map((arm) => bird.worldToLocal(arm.children[0].localToWorld(tip.clone()))),
     );
   }
+});
+
+test("Juveniles have different geometry, reuse their rig and share one coat map", () => {
+  const park = { scene: new THREE.Scene(), rigs: new Map() };
+  const materials = new Set();
+  for (const id of ["cockatoo", "fox"]) {
+    const adult = scope.animalRig(park, profiles[id], false);
+    const young = scope.animalRig(park, profiles[id], true);
+    assert.equal(scope.animalRig(park, profiles[id], true), young);
+    assert.notEqual(young, adult);
+    assert.notDeepEqual(young.head.scale.toArray(), adult.head.scale.toArray());
+    for (const rig of [adult, young]) {
+      rig.pose(1, 0, true, false, 0, 0, 0, false);
+      for (let k = 0; k < 40; k++) rig.pose(1 / 60, k / 60, false, true, 0, 0.15, -0.11, false);
+      rig.root.traverse((m) => {
+        if (!m.isMesh) return;
+        materials.add(m.material);
+        for (const attribute of Object.values(m.geometry.attributes)) {
+          assert.ok(attribute.array.every(Number.isFinite));
+          assert.equal(attribute.count, m.geometry.attributes.position.count);
+        }
+        assert.ok(m.geometry.index.array.every((i) => i < m.geometry.attributes.position.count));
+      });
+      rig.pose(0.05, 1, true, false, 0, 0, 0, true);
+      assert.equal(rig.root.visible, false);
+    }
+  }
+  assert.equal(park.rigs.size, 4);
+  assert.equal(materials.size, 1);
+  assert.equal(park.scene.userData.coat.uniforms.ready.value, 0);
+});
+test("Folded flying fox membranes stay still while the head looks around", () => {
+  const rig = profiles.fox.model(new THREE.Scene());
+  const web = rig.root.getObjectByName("patagium").geometry.attributes.position;
+  rig.pose(1, 0.2, true, false, 0, 0, 0, false);
+  const version = web.version,
+    gaze = rig.head.rotation.y;
+  for (let t = 1; t <= 60; t++) rig.pose(1 / 60, t / 60, true, false, 0, 0, 0, false);
+  assert.equal(web.version, version);
+  assert.notEqual(rig.head.rotation.y, gaze);
+  rig.pose(0.05, 1.05, false, true, 0, 0, 0.1, false);
+  assert.ok(web.version > version);
 });

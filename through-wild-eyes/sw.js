@@ -1,5 +1,5 @@
 // Control only this game's pages. Never write into the explorer's cache.
-const name = "through-wild-eyes-5";
+const name = "through-wild-eyes-6";
 const park = "../parramatta-park-v2/";
 const core = [
   "./",
@@ -8,7 +8,9 @@ const core = [
   "../wild-parramatta-park/barlow.ttf",
   "game.js",
   "habitat.js",
-  "../wild-parramatta-park/cockatoo.js",
+  "coat.js",
+  "wildlife.webp",
+  "cockatoo.js",
   "flying-fox.js",
   "motion.js",
   "species.js",
@@ -79,11 +81,11 @@ self.addEventListener("fetch", (e) => {
     root = self.registration.scope;
   if (
     r.method !== "GET" ||
+    // Review images and videos must open directly even after an offline install.
+    r.url.startsWith(root + "docs/") ||
     (!r.url.startsWith(root) &&
       !r.url.startsWith(new URL(park, root).href) &&
-      !["cockatoo.js", "barlow.ttf"].some(
-        (n) => r.url === new URL("../wild-parramatta-park/" + n, root).href,
-      ))
+      r.url !== new URL("../wild-parramatta-park/barlow.ttf", root).href)
   )
     return;
   e.respondWith(

@@ -2,7 +2,7 @@
 function flight(park, audio, settings, guide) {
   // An already open older menu may load this controller after a worker upgrade.
   // Refresh that obsolete menu before a flight starts.
-  if (!document.getElementById("life")) {
+  if (!document.getElementById("life") || typeof wildlifeMesh !== "function") {
     location.reload();
     return;
   }
@@ -18,7 +18,7 @@ function flight(park, audio, settings, guide) {
   // has dropped clear. Otherwise the branch occludes the first downstroke.
   let droppedAt = -Infinity,
     grippedAt = -Infinity;
-  const rigs = new Map();
+  let juvenileStory;
   let bot,
     species,
     controls,
@@ -29,8 +29,9 @@ function flight(park, audio, settings, guide) {
     species = profile;
     controls = species.controller();
     lens = species.camera;
-    if (!rigs.has(species.id)) rigs.set(species.id, species.model(scene));
-    bot = rigs.get(species.id);
+    juvenileStory = journey?.stage === "Juvenile" ? journey : null;
+    bot = animalRig(park, species, !!juvenileStory);
+    bot.root.scale.setScalar(juvenileStory ? 0.93 : 1);
     $("hud").dataset.species = species.id;
     $("state").querySelector("i").innerHTML = svg(species.id === "fox" ? "bat" : "feather");
     perch.querySelector("span").textContent = species.action;
@@ -448,6 +449,13 @@ function flight(park, audio, settings, guide) {
     const flare =
       approach && state !== "Skimming" ? ease(clamp((approach.t - 0.69) / 0.31, 0, 1)) : 0;
     restBlend = smooth(restBlend, rest ? 1 : flare, 9, dt);
+    if (juvenileStory && juvenileStory.stage !== "Juvenile") {
+      // Independence happens on a feeding branch, at the story's time skip.
+      juvenileStory = null;
+      bot.root.visible = false;
+      bot = animalRig(park, species, false);
+      bot.pose(1, clock, true, false, 0, 0, 0, first);
+    }
     bot.root.position.copy(position);
     stance = smooth(stance, rest ? lens.yaw : flare * lens.yaw, rest ? 7 : 14, dt);
     bot.root.rotation.y = -heading + stance;

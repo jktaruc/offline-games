@@ -53,8 +53,9 @@ with sync_playwright() as api:
     assert p.is_hidden("#error"), (errors, p.inner_text("#error"))
     layout(["stick", "cue", "camera", "flap", "sleep", "needs"])
     data = p.evaluate(
-        """()=>({q:loadedQuality,gl2:park.renderer.capabilities.isWebGL2,width:world.width,height:world.height,draws:park.renderer.info.render.calls})"""
+        """()=>({q:loadedQuality,gl2:park.renderer.capabilities.isWebGL2,width:world.width,height:world.height,draws:park.renderer.info.render.calls,triangles:park.renderer.info.render.triangles})"""
     )
+    p.wait_for_function("park.scene.userData.coat.uniforms.ready.value===1")
     print(engine, b.version, data, errors)
     assert data["q"] == 0 and data["width"] * data["height"] <= 235000
     if engine == "chromium":
@@ -73,6 +74,12 @@ with sync_playwright() as api:
     tap("home")
     tap("fox")
     p.wait_for_selector("#hud[data-state=Hanging]")
+    print(
+        "Hanging",
+        p.evaluate(
+            "[park.renderer.info.render.calls,park.renderer.info.render.triangles]"
+        ),
+    )
     tap("flap")
     p.wait_for_selector("#hud[data-state=Gliding]")
     tap("land")

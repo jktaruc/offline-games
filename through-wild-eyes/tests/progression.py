@@ -121,11 +121,15 @@ with sync_playwright() as api:
             )
             print(animal, i, kind, stage, action())
             stages.add(stage)
+            key = animal + ("-young" if stage == "Juvenile" else "")
+            assert js("k=>park.rigs.get(k)?.root.visible", key), (stage, key)
+            assert js("park.rigs.size<=4")
             if kind == "glide" or site is None or js("sim.contact") != site:
                 fly()
             if js("trip.index") != i:
                 continue
             if kind == "care":
+                assert js("sim.sitesVisible===2")
                 shot(animal + "-family")
             tap("cue")
             if kind == "meal":
@@ -145,6 +149,7 @@ with sync_playwright() as api:
         tap("again")
         p.wait_for_selector("#briefing")
         assert js("trip.round===1 && trip.stage==='Juvenile'")
+        assert js("sim.sitesVisible===1")
         tap("ok")
         home()
     tap("survival")

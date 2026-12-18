@@ -1,8 +1,7 @@
 // Only one juvenile is active. Reuse the articulated animal rigs and the
 // branch's actual tip axis for feet contact. Distant roosts need no animation.
 function familyActor(park) {
-  const rigs = new Map(),
-    v = new THREE.Vector3(),
+  const v = new THREE.Vector3(),
     grip = new THREE.Vector3();
   let rig,
     age = 0,
@@ -19,10 +18,7 @@ function familyActor(park) {
       if (rig) rig.root.visible = false;
       return;
     }
-    if (!rig) {
-      if (!rigs.has(species.id)) rigs.set(species.id, species.model(park.scene));
-      rig = rigs.get(species.id);
-    }
+    if (!rig) rig = animalRig(park, species, true);
     const scale = route.flyingYoung ? 0.86 : 0.64;
     const root = rig.root;
     root.scale.setScalar(scale);

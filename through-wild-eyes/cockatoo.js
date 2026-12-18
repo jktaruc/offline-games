@@ -1,0 +1,448 @@
+// A hand-shaped Cacatua galerita. The horizontal face contours describe
+// pixel height, bill-side edge, nape edge, half-width and cheek apex.
+// The two sides meet at the forehead, chin and back of the skull.
+function parrotFace(kit, head, young, low = false) {
+  const { grid, section, eyes } = kit,
+    { sin, cos, PI } = Math;
+  const unit = 0.000243,
+    Z = (u) => (u - 324) * unit,
+    Y = (v) => (225 - v) * unit;
+  const face = [
+    [48, 275, 279, 0.5, 277],
+    [58, 200, 388, 49, 286],
+    [83, 142, 462, 111, 292],
+    [122, 95, 505, 166, 290],
+    [172, 74, 550, 203, 285],
+    [207, 83, 569, 216, 283],
+    [253, 126, 578, 222, 278],
+    [294, 170, 588, 220, 293],
+    [347, 180, 598, 215, 313],
+    [412, 163, 605, 218, 352],
+    [465, 160, 604, 218, 367],
+    [521, 183, 586, 201, 380],
+    [592, 235, 537, 149, 388],
+    [617, 337, 456, 60, 390],
+    [619, 388, 390, 0.2, 389],
+  ];
+  function skull(t, s) {
+    const [v, a, b, w, mid] = section(face, t),
+      q = sin(s),
+      u = mid + q * (q < 0 ? mid - a : b - mid);
+    // Keep the yellow area in the atlas on the independently moving crest.
+    const cap =
+      Math.max(0, Math.min(1, (u - 245) / 158)) * Math.max(0, Math.min(1, (204 - v) / 70));
+    const U = u - (u - 181) * cap * 0.81;
+    return [cos(s) * w * unit, Y(v), Z(u), U, v + cap * 26, 1.07 - 0.2 * Math.pow(t, 5)];
+  }
+  grid(head, low ? 10 : 32, low ? 12 : 40, 0xf7f5ed, 0, (t, u) => skull(t, 2 * PI * u));
+  const beak = young ? 0.87 : 1;
+  function bill(shape, tint, shade) {
+    grid(head, low ? 7 : 20, low ? 8 : 22, tint, 3, (t, f) => {
+      const [v, a, b, w] = section(shape, t);
+      const z = sin(2 * PI * f),
+        u = (a + b) * 0.5 + (b - a) * 0.5 * z;
+      return [
+        unit * w * cos(2 * PI * f) * beak,
+        Y(231 + (v - 231) * beak),
+        Z(179 + (u - 179) * beak),
+        u * 0.93 + 0.07 * (a + b) * 0.5,
+        v,
+        shade,
+      ];
+    });
+  }
+  bill(
+    [
+      [211, 87, 103, 13],
+      [233, 74, 142, 69],
+      [270, 47, 174, 101],
+      [309, 32, 172, 105],
+      [348, 28, 133, 83],
+      [372, 32, 92, 59],
+      [399, 43, 73, 37],
+      [431, 60, 76, 20],
+      [456, 84, 85, 0.2],
+    ],
+    0x454044,
+    0.74,
+  );
+  bill(
+    [
+      [294, 154, 186, 72],
+      [334, 116, 189, 90],
+      [378, 82, 184, 91],
+      [409, 111, 171, 68],
+      [428, 154, 160, 5],
+    ],
+    0x463c38,
+    0.68,
+  );
+  if (low) return;
+  // Tiny loose feathers along the neck break the otherwise continuous profile.
+  for (let k = 0; k < 46; k++) {
+    const a = k * 2.39996,
+      start = 0.47 + (0.32 * ((k * 19) % 47)) / 47;
+    grid(head, 4, 2, 0xf5f4e9, 0, (t, u) => {
+      const phi = a + (u - 0.5) * 0.26 * Math.pow(1 - t + 0.002, 0.45);
+      const p = skull(start + 0.105 * t, phi);
+      p[0] += cos(phi) * (0.0004 + t * 0.0026);
+      p[2] += sin(phi) * (0.0004 + t * 0.0026);
+      p[5] *= 0.93 + 0.16 * t;
+      return p;
+    });
+  }
+  return eyes(
+    head,
+    [0.0521, Y(223), Z(260)],
+    [0.0033, 0.0058, 0.0061],
+    [260, 222, 25, 24],
+    0.00055,
+    false,
+  );
+}
+
+// Flight feathers are cambered vanes. The shaft sits off centre in each
+// primary. Secondary feathers make a continuous fan between wrist and back.
+function parrotFan(kit, arm, hand, low = false) {
+  const { grid } = kit,
+    { sin, cos, PI } = Math;
+  function vane(b, x, y, z, X, Y, Z, width, kind, i) {
+    const a = Math.atan2(Z - z, X - x),
+      sz = cos(a),
+      sx = -sin(a);
+    grid(b, low ? 5 : 9, low ? 2 : 4, 0xf3f3ed, 0, (t, u) => {
+      const e = u * 2 - 1,
+        bow = sin(PI * t);
+      const d = width * (e + 0.14) * Math.pow(bow + 0.001, 0.36) * (0.76 + 0.44 * t);
+      const q = kind === 0 ? 0.006 : kind === 1 ? 0.011 : 0.004;
+      const curve = d + q * bow;
+      const U = kind === 2 ? 89 + i * 19 + 42 * t + 19 * e : 387 + 184 * t + 15 * e,
+        W = kind === 2 ? 708 + i * 6 + 111 * t - 12 * e : 987 + 195 * t - 13 * e;
+      return [
+        x + (X - x) * t + sx * curve,
+        y + (Y - y) * t + bow * (0.01 - 0.002 * e * e) + d * 0.064,
+        z + (Z - z) * t + sz * curve,
+        U,
+        W,
+        (0.85 + 0.22 * t + 0.035 * (i % 3)) * (kind === 2 ? 1.23 : 1.07),
+      ];
+    });
+  }
+  const tips = [
+    [0.137, 0.149],
+    [0.169, 0.143],
+    [0.194, 0.131],
+    [0.222, 0.102],
+    [0.257, 0.075],
+    [0.284, 0.04],
+    [0.294, -0.007],
+    [0.268, -0.047],
+    [0.228, -0.086],
+    [0.169, -0.112],
+  ];
+  for (let i = 0; i < tips.length; i++) {
+    const [x, z] = tips[i];
+    vane(
+      hand,
+      -0.023,
+      0.014,
+      0.034 - 0.008 * i,
+      x,
+      -0.032 + 0.0025 * i,
+      z,
+      0.034 - 0.0017 * i,
+      1,
+      i,
+    );
+  }
+  for (let i = 0; i < 10; i++) {
+    const u = i / 9;
+    vane(
+      arm,
+      0.169 * u,
+      0.012,
+      -0.015 - 0.028 * u,
+      -0.006 + u * 0.304,
+      -0.016 - 0.002 * u,
+      0.138 + 0.024 * sin(u * PI),
+      0.029,
+      0,
+      i,
+    );
+  }
+  for (const b of [arm, hand]) {
+    const out = b === hand;
+    const depth = out ? 0.19 : 0.198;
+    grid(b, low ? 5 : 10, low ? 6 : 12, 0xfcfaf3, 0, (t, u) => {
+      const r = out ? Math.pow(1 - t + 0.002, 0.45) : 1 - 0.26 * t;
+      const a = 2 * PI * u;
+      return [
+        depth * t - 0.014,
+        (0.021 + cos(a) * 0.026) * r,
+        r * sin(a) * 0.084 + (out ? -0.016 - 0.069 * t : 0.002 - 0.024 * t),
+        55 + t * 220,
+        736 + sin(a) * 60 + 117 * t,
+        1.15,
+      ];
+    });
+    for (let row = 0; row < (low ? 1 : 2); row++)
+      for (let i = 0; i < (low ? 6 : 10); i++) {
+        const u = i / (low ? 5 : 9),
+          x = 0.15 * u;
+        const z = out ? -0.016 - 0.064 * u : -0.023 * u;
+        const length = out ? 0.126 - 0.1 * u : 0.115 + 0.014 * sin(u * PI);
+        vane(
+          b,
+          x - 0.031,
+          0.029 + 0.015 * row,
+          z - 0.038,
+          x + 0.068 + u * (out ? 0.053 : 0.033),
+          0.004 + 0.024 * row,
+          z + length - 0.048 * row,
+          0.028,
+          2,
+          i,
+        );
+      }
+  }
+}
+function cockatoo(scene, young = false) {
+  const kit = wildlifeMesh(scene);
+  const { group, grid, line, section, finish, T } = kit,
+    { sin, cos, PI } = Math;
+  const root = group(scene),
+    body = group(root),
+    head = group(root),
+    feet = group(root),
+    tail = group(body, 0, -0.003, 0.079),
+    closed = group(body);
+  head.scale.setScalar(young ? 1.06 : 1);
+  const blink = parrotFace(kit, head, young);
+  const crest = group(head, 0, 0.03, -0.018);
+  for (let i = 0; i < 11; i++) {
+    const s = i % 2 ? 1 : -1,
+      k = i / 10;
+    grid(crest, 12, 4, 0xf7ce35, 0, (t, u) => {
+      const e = u * 2 - 1,
+        p = sin(PI * t),
+        r = (young ? 0.64 : 1) * (1 - 0.44 * k);
+      const x =
+        s * (0.003 + 0.025 * k) * (0.61 + 0.47 * t) + e * 0.011 * Math.sqrt(p + 0.0001);
+      return [
+        x,
+        0.003 +
+          0.019 * p +
+          0.021 * t -
+          (0.023 * k + 0.004 * sin(4 * i)) * t +
+          0.006 * sin(PI * t * 1.81) +
+          0.008 * e * p +
+          0.004 * s * t,
+        0.01 * k + (0.1 * t + 0.007 * p + 0.006 * e * p) * r,
+        409 + 132 * t,
+        79 + 43 * t + e * 6 + 12 * p,
+        0.97 + 0.16 * t,
+      ];
+    });
+  }
+  const frame = [
+    [-0.15, 0.032, 0.006, 0.005],
+    [-0.119, 0.026, 0.064, 0.064],
+    [-0.066, 0.005, 0.081, 0.084],
+    [-0.009, -0.005, 0.086, 0.093],
+    [0.052, -0.006, 0.076, 0.078],
+    [0.125, 0.004, 0.05, 0.048],
+    [0.173, 0.007, 0.021, 0.021],
+    [0.18, 0.002, 0.003, 0.003],
+  ];
+  grid(body, 25, 30, 0xfdfbf5, 0, (t, u) => {
+    const [z, y, w, r] = section(frame, t),
+      a = 2 * PI * u;
+    return [
+      w * cos(a),
+      y + r * sin(a),
+      z,
+      361 + sin(a) * 148 + 19 * cos(15 * t + 3 * a),
+      331 + 263 * t + 13 * sin(3 * a),
+      1.06 - 0.23 * t + 0.1 * sin(a),
+    ];
+  });
+  // The folded wing has its own compound curvature. Each row follows a
+  // band of coverts on the atlas, from the belly to the scapular edge.
+  const folds = [
+    [-0.115, 0.022, 0.04, 0.033, 0.035, 23, 680, 74, 653],
+    [-0.095, -0.023, 0.078, 0.049, 0.042, 16, 789, 151, 665],
+    [-0.054, -0.047, 0.081, 0.068, 0.044, 26, 892, 228, 675],
+    [0.012, -0.054, 0.073, 0.073, 0.049, 85, 967, 335, 721],
+    [0.07, -0.049, 0.063, 0.066, 0.046, 148, 1037, 420, 799],
+    [0.124, -0.03, 0.04, 0.05, 0.035, 239, 1080, 505, 922],
+    [0.181, -0.012, 0.022, 0.04, 0.028, 386, 1135, 548, 1030],
+    [0.218, -0.011, 0.008, 0.032, 0.028, 490, 1163, 581, 1134],
+    [0.246, -0.008, -0.006, 0.026, 0.026, 594, 1228, 593, 1224],
+  ];
+  for (const s of [-1, 1]) {
+    grid(closed, 31, 22, 0xf7f4ed, 0, (t, u) => {
+      const [z, b, h, left, right, lx, ly, rx, ry] = section(folds, t),
+        phi = 2 * PI * u,
+        v = 0.5 + 0.5 * sin(phi);
+      const x =
+        left +
+        (right - left) * v +
+        cos(phi) * (0.037 * sin(PI * Math.pow(t, 0.66)) + 0.008) * (1 - 0.61 * t);
+      return [
+        s * x,
+        b + (h - b) * v,
+        z,
+        lx + (rx - lx) * v,
+        ly + (ry - ly) * v,
+        1.06 + 0.17 * v - 0.1 * t,
+      ];
+    });
+    for (let i = 0; i < 5; i++) {
+      grid(closed, 9, 3, 0xf1eee4, 0, (t, u) => {
+        const q = (2 * u - 1) * Math.pow(0.001 + sin(t * PI), 0.42);
+        return [
+          s * (0.052 - 0.006 * i - 0.023 * t + 0.003 * q),
+          0.008 + 0.01 * i - (0.012 + 0.006 * i) * t + q * 0.013,
+          0.058 + (0.112 + 0.014 * i) * t,
+          258 + 254 * t + q * 27,
+          886 + 259 * t - q * 19,
+          0.94 + 0.11 * t,
+        ];
+      });
+    }
+  }
+  for (let i = -5; i <= 5; i++) {
+    grid(tail, 10, 4, 0xf6f1d7, 0, (t, u) => {
+      const e = (u - 0.5) * 2,
+        k = Math.abs(i) / 5;
+      return [
+        i * (0.003 + 0.009 * t) + e * 0.016 * Math.pow(0.001 + sin(t * PI), 0.36),
+        -0.021 * t - 0.011 * t * k + 0.003 * (1 - e * e),
+        0.017 + (0.205 - 0.033 * k) * t * (young ? 0.8 : 1),
+        294 + 225 * t + e * 29,
+        883 + 236 * t - e * 17,
+        0.66 + 0.38 * t,
+      ];
+    });
+  }
+  for (const s of [-1, 1]) {
+    const x = 0.033 * s;
+    grid(feet, 8, 10, 0xe2e0d6, 0, (t, u) => {
+      const r = 0.008 + 0.021 * Math.pow(t, 0.68),
+        b = 2 * PI * u;
+      return [
+        x + cos(b) * r,
+        0.04 + 0.064 * t,
+        0.014 - 0.018 * t + sin(b) * r,
+        418 + sin(b) * 60,
+        555 - 155 * t,
+        0.79 + 0.18 * t,
+      ];
+    });
+    line(
+      feet,
+      [
+        [x, 0.075, 0.008, 0.011],
+        [x, 0.055, 0.014, 0.009],
+        [x, 0.015, 0, 0.007],
+        [x, 0.008, 0, 0.004],
+      ],
+      0x736961,
+      9,
+    );
+    for (let i = 0; i < 6; i++)
+      line(
+        feet,
+        [
+          [x - 0.006, 0.015 + i * 0.004, -0.005 + i * 0.001, 0.0004],
+          [x, 0.015 + i * 0.004, -0.007 + i * 0.001, 0.0012],
+          [x + 0.006, 0.015 + i * 0.004, -0.005 + i * 0.001, 0.0005],
+        ],
+        0x98938e,
+      );
+    for (const h of [-1, 1])
+      for (const f of [-1, 1]) {
+        const d = h * 0.015,
+          z = f * (h === s ? 0.034 : 0.029);
+        line(
+          feet,
+          [
+            [x, 0.011, 0.001, 0.0067],
+            [x + d * 0.68, 0.008, z * 0.56, 0.005],
+            [x + d, -0.001, z * 0.92, 0.0045],
+            [x + d, -0.007, z, 0.004],
+          ],
+          0x736f71,
+          7,
+        );
+        line(
+          feet,
+          [
+            [x + d, -0.006, z, 0.0042],
+            [x + d, -0.014, z * 1.08, 0.0033],
+            [x + d * 0.9, -0.021, z * 1.02, 0.002],
+            [x + d * 0.8, -0.026, z * 0.85, 0.0002],
+          ],
+          0x282327,
+        );
+      }
+  }
+  const wings = [1, -1].map((s) => {
+    const arm = group(body, s * 0.045, 0.019, -0.056),
+      hand = group(arm, 0.183, 0.006, -0.016);
+    parrotFan(kit, arm, hand);
+    return { arm, hand, s };
+  });
+  finish();
+  let tuck = 1,
+    thrust = 0,
+    phase = 0;
+  function pose(dt, t, rest, flap, flare, bank, pitch, first) {
+    root.visible = !first;
+    tuck = T.MathUtils.clamp(tuck + dt * (rest ? 3.8 : -4.6), 0, 1);
+    thrust = T.MathUtils.damp(thrust, flap ? 1 : 0, 10, dt);
+    phase += dt * (18 + 2 * thrust) * (young ? 1.09 : 1);
+    const a = tuck * tuck * (3 - 2 * tuck),
+      air = 1 - a,
+      heave = thrust * sin(phase),
+      breath = sin(3 * t) * 0.002 * a;
+    body.rotation.set(0.712 * a + pitch + 0.28 * flare + 0.037 * heave, 0, bank, "ZXY");
+    body.position.set(0, 0.16 + breath - 0.009 * heave, 0.011 * a);
+    head.position.set(
+      0,
+      0.199 + 0.091 * a + 0.11 * pitch + breath - 0.004 * heave,
+      -0.144 + 0.07 * a,
+    );
+    head.rotation.set(
+      0.28 * pitch + 0.022 * cos(3.3 * t) + 0.03 * a,
+      a * (0.31 * sin(t * 1.63) + 0.095 * sin(t * 4.1)),
+      0.38 * bank,
+      "YXZ",
+    );
+    blink(t, young ? 0.74 : 0);
+    const raise = Math.pow(0.5 + 0.5 * sin(t * 1.33 - 0.15), 5);
+    crest.rotation.x = 0.26 * air + a * (0.147 - 1.04 * raise) + 0.024 * heave;
+    tail.rotation.x = 0.16 * flare - 0.138 * a + 0.039 * heave;
+    tail.scale.x = 0.73 + 0.29 * air + 0.6 * flare;
+    const pull = air * (1 - flare);
+    feet.position.set(0, pull * 0.102, pull * 0.074);
+    feet.rotation.x = -pull * 0.94;
+    closed.visible = a > 0.47;
+    for (const { arm, hand, s } of wings) {
+      arm.visible = a < 0.82;
+      arm.scale.x = s * (1 - 0.92 * a);
+      arm.rotation.set(
+        0.025 * heave,
+        -s * (a * 1.05 + 0.082 * thrust),
+        s * (0.108 + 0.805 * heave + 0.12 * flare + 0.02 * sin(t * 3)) + 0.077 * bank,
+        "YZX",
+      );
+      hand.rotation.set(
+        0.107 * thrust * cos(phase),
+        -0.035 - 0.174 * thrust * (1 - cos(phase)),
+        -0.14 + 0.53 * thrust * sin(phase - 0.81) + 0.17 * flare,
+      );
+    }
+  }
+  return { root, head, pose };
+}
