@@ -19,4 +19,4 @@ Each row needs a separate behaviour review and local evidence before describing 
 |Laughing kookaburra|Lookout, controlled dive, return. Choose a sight line and observe prey.|Readable non-graphic hunting and territory.|
 |Eastern water dragon|Bask, run, submerge. Trade warmth for refuge.|Temperature tracks sun, shade and water.|
 
-Future ages unlock responsibilities, from practising movement to feeding independently and caring for young. Core Free Roam access stays unconditional.
+[Life Story](GAME_DESIGN_DOCUMENT.md#life-story) compresses five stages into ten goals. The cockatoo gathers seeds for its chick. The flying fox forages before nursing. The timing, care actions and follower behaviour are authored for play. Core Free Roam access stays unconditional.

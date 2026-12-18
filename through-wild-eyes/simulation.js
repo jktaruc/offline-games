@@ -1,5 +1,5 @@
 // Simulation time is measured in game minutes. The world advances only while
-// playing Living World, one game minute per half-second. All rates are tuning.
+// playing a mode with needs, one game minute per half-second. All rates are tuning.
 const foodTypes = {
   seed: {
     name: "Seed pods",
@@ -134,16 +134,17 @@ class LivingWorld {
     this.animal.branch = branch;
     if (!this.animal.seen.includes(branch)) this.animal.seen.push(branch);
   }
-  step(rest, powered) {
+  step(rest, powered, pressure = 1, efficiency = 1) {
     this.minutes++;
     const s = this.animal,
       rates = this.species.needs;
     const cost = powered ? 1.45 : rest ? 0.28 : 0.78;
-    s.food = Math.max(0, s.food - cost * rates.food);
-    s.water = Math.max(0, s.water - cost * rates.water);
+    s.food = Math.max(0, s.food - cost * rates.food * pressure);
+    s.water = Math.max(0, s.water - cost * rates.water * pressure);
     const fatigue = (this.active ? 1 : 1.28) * (Math.min(s.food, s.water) < 20 ? 1.35 : 1);
     s.energy = limit(
-      s.energy + (rest ? 0.58 : -(powered ? rates.flap : rates.glide) * fatigue),
+      s.energy +
+        (rest ? 0.58 : -(powered ? rates.flap : rates.glide * efficiency) * fatigue * pressure),
       0,
       100,
     );

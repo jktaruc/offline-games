@@ -37,3 +37,15 @@ The guide nominates an in-range food or rest branch for the existing approach co
 A route can supply a target to the existing contact controller. A tap on a distant arrow steers along its bearing using the species’ normal bank and turn limits. Stick input, a target change or entering approach range releases that assistance. Altitude, gliding and final approach stay under player control. The route line and target arrow use the same 3D branch or shoreline point as the contact calculation.
 
 After the meeting call, two companion rigs share geometry and material. Each uses a body, two shoulder pivots and two wrists. Offsets circle a perched animal and move ahead of the player in flight, with height clamped against the terrain, water and structures. The two birds have different wing phases and respond to turning and lag. Broader autonomous flock simulation belongs to a later phase.
+
+## Wingbeat review
+
+The imported cockatoo used negative X scale to reflect the feathers. Both shoulder groups still rotated in the same direction about Z, lifting one tip while lowering the other. The [game adapter](../species.js) reflects the left shoulder’s sweep and stroke after each pose. The wrist already inherits the reflection. The original prototype is unchanged. A small trim difference during turns is intentional.
+
+The [wing test](../tests/wings.test.js) compares mirrored wingtip coordinates in body space at 60 steps per second for three seconds. It also requires a measurable stroke so a frozen pose cannot pass. The cockatoo’s peak mismatch in straight powered flight fell from 705 mm to below 0.1 mm. At 0.45 radians of bank it fell from 699 to 32 mm. The flying fox measured below 0.1 mm straight and 43 mm banked. Both flock birds passed separately. Individual birds keep different rhythms.
+
+The [slow-motion check](benchmark/wingbeat.mp4) shows the flying fox, then the cockatoo. Each rendered frame represents 1/60 s and plays back at 12 fps. The [regular speed sequence](benchmark/flight.mp4) includes gliding, banking and landing.
+
+## Family framing
+
+The shared branch has a second foot contact 0.41 m back along its horizontal tip. The third-person camera eases toward the midpoint and moves back while mother or father and young share that branch. On departure the view returns to the player. First person retains the animal’s eye position. In flight the young animal is farther to one side in landscape so the objective stays readable. See the [perched pair](benchmark/progress-cockatoo-family.jpg) and [flying pair](benchmark/progress-fox-pair.jpg). A follower checks ground and roof height but can pass through leaves.

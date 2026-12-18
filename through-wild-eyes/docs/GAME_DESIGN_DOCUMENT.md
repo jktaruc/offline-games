@@ -62,3 +62,25 @@ Allow detours for food, water and rest. The objective button returns the player 
 In the [touch test](../tests/adventure.py) both animals completed their routes without repositioning or directly advancing the objective index. A reload after the second goal checked resumption from the last branch. The test uses a controlled clock, instant decisions, a direct heading and frequent assisted arrivals. The first cockatoo route logged about 1,103 m in 2m 00s. The first flying fox route logged about 812 m in 2m 29s and two pollinations. It excludes time spent in menus or thinking between inputs. These runs are shorter than the 5–10 minute first-session target. Measure first-time navigation, missed approaches, detours and enjoyment with players before setting a duration or moving to broader progression. No delay or compulsory grinding has been added for pacing.
 
 Each replay alternates selected branches while keeping the same behaviours and stretch of landscape. The first routes passed in WebKit and Chromium. The alternate branches passed a second Chromium run with a 1,086 m cockatoo trip (1m 59s) and 697 m flying fox trip (2m 07s). The two flock companions respond to a call, circle a resting bird and bank into formation in flight. They do not yet navigate complex foliage, occupy individual roost branches or maintain long-term relationships. The night story has no hard deadline. A player who misses a flowering window can wait on the branch. The score represents a game interpretation of pollen transfer.
+
+## Phase 4 progression
+
+Choose a mode on the [portrait](benchmark/progress-modes.jpg) or [landscape](benchmark/progress-wide.jpg) title screen. Each animal can start either new mode immediately. On a new device Living World stays selected. Route guidance, the branch map and manual steering work in both new modes.
+
+### Life Story
+
+|Stage|[A place in the flock](benchmark/progress-cockatoo-intro.jpg)|[Wings after dark](benchmark/progress-fox-intro.jpg)|
+|---|---|---|
+|Juvenile|Make a short first landing. Eat berries.|Drop from the branch. Hang and sip nectar.|
+|Independent|Find a meeting tree and call the flock.|Carry pollen to a second blossom.|
+|Flock member or forager|Reach the bank for a drink.|Skim the river.|
+|Adult|Choose a sheltered tree.|Join the colony.|
+|Parent|Collect seeds, [feed a chick](benchmark/progress-cockatoo-family.jpg), [glide together](benchmark/progress-cockatoo-pair.jpg), land at the lookout and [bring the chick home](benchmark/progress-cockatoo-finish.jpg).|Eat figs, [nurse a pup](benchmark/progress-fox-family.jpg), [fly together](benchmark/progress-fox-pair.jpg), share a blossom trail and [return to the roost](benchmark/progress-fox-finish.jpg).|
+
+A generation spans ten goals. Detours are allowed. The family glide accumulates across short unpowered flights. The young animal waits at the family branch until care, then follows in flight and shares perches. Completion starts a new generation on request. The two route variants alternate family sites and feeding stops. Stage changes compress development into a few actions. These stages and the family interactions are narrative shorthand. They do not simulate reproduction, genetics or a persistent colony.
+
+The [touch scenario](../tests/progression.py) completed both stories in Chromium and WebKit, resumed each after choosing a home and started the next generation. Controlled, direct flights took 1m 46s for the cockatoo (958 m) and 3m 35s for the flying fox (1,160 m). These times omit player decisions. A first-time player trial is still needed.
+
+### Survival
+
+Choose [difficulty](benchmark/progress-intensity.jpg) separately for each animal. Eat and drink in either order. Settle at the indicated shelter with enough food and water to [begin another day](benchmark/progress-day-two.jpg). A changing objective responds to scarce food, low needs and the last landing. Shelter rotates each day. Exposure and fatigue create a choice between resting and pressing on. [Recovery](benchmark/progress-recovery.jpg) returns the animal safely to its starting branch. Personal bests and [field journal](benchmark/progress-journal.jpg) entries persist. See the [simulation rules](WILDLIFE_SIMULATION.md#phase-4-survival-and-journal).

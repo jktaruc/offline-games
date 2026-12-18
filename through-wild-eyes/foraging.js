@@ -93,7 +93,17 @@ function drinkingSites(park, skim) {
             !park.trees.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 1.6 * t.scale)),
     );
 }
-function createGuide(park, sandbox, save, audio, completed) {
+function createGuide(park, sandbox, save, audio, completed, book, rescue) {
+  let family,
+    survival,
+    efficiency,
+    recovering = false;
+  function goalCount() {
+    const count = survival
+      ? "Day " + (route.days + 1) + " · " + Math.ceil(route.health) + "♥"
+      : route.index + 1 + "/" + route.steps.length;
+    if ($("progress").textContent !== count) $("progress").textContent = count;
+  }
   let world = sandbox,
     route,
     flock,
@@ -122,11 +132,21 @@ function createGuide(park, sandbox, save, audio, completed) {
         : goal.event === "meal"
           ? forageSites.find((f) => f.id === goal.site)
           : park.perches[goal.site];
-    $("progress").textContent = route.index + 1 + "/" + route.steps.length;
+    goalCount();
     $("objective").textContent = route.label;
   }
   function event(kind, id) {
-    if (route?.advance(kind, id)) advance();
+    const day = route?.days,
+      stage = route?.stage;
+    if (route?.advance(kind, id)) {
+      if (kind === "call") book[species.id].calls++;
+      advance();
+      if (survival && route.days > day) {
+        refresh();
+        notify("Safe return · Day " + (route.days + 1) + " begins", 4);
+      } else if (route.kind === "life" && stage !== route.stage)
+        notify(route.stage + " · " + route.goal.title, 4);
+    }
   }
   const cue = $("cue"),
     sleep = $("sleep"),
@@ -183,7 +203,11 @@ function createGuide(park, sandbox, save, audio, completed) {
     sleep.querySelector("span").textContent = world.active ? "Rest" : "Sleep";
   }
   function select(profile, live, hint, journey) {
+    family?.(null);
     route = journey;
+    recovering = false;
+    survival = route?.kind === "survival";
+    efficiency = 1;
     assist = false;
     world = route?.world || sandbox;
     goalTarget = null;
@@ -209,8 +233,12 @@ function createGuide(park, sandbox, save, audio, completed) {
     refresh();
     return branch;
   }
-  function landed(site, drank = false) {
-    if (!enabled) return;
+  function landed(site, drank = false, spawn = false) {
+    if (site) book.visit(species.id, site.id, !spawn);
+    if (!enabled) {
+      save();
+      return;
+    }
     contact = site;
     assist = false;
     if (site) {
@@ -219,12 +247,13 @@ function createGuide(park, sandbox, save, audio, completed) {
       if (route) {
         if (site.id === route.goal?.site) choose("goal");
         else if (tracking === "food" && available.some((f) => f.id === site.id)) choose("food");
-        event("land", site.id);
+        if (!spawn) event("land", site.id);
       } else if (available.some((f) => f.id === site.id)) choose("food");
       else if (tracking === "energy") choose("energy");
     }
     if (drank) {
       world.drink();
+      book[species.id].drinks++;
       choose(route ? "goal" : "food");
       refresh();
       notify("River water · Hydration restored");
@@ -233,7 +262,8 @@ function createGuide(park, sandbox, save, audio, completed) {
     save();
   }
   function step(dt, rest, powered, approach, speed) {
-    if (!enabled) return;
+    if (!rest && !powered && !approach) book[species.id].glide += speed * dt;
+    if (!enabled || recovering) return;
     if (route?.tick(dt, rest, powered, approach, speed)) advance();
     elapsed += dt;
     if (!rest) {
@@ -247,6 +277,8 @@ function createGuide(park, sandbox, save, audio, completed) {
         const result = world.feed(contact.id);
         notify(result || "This tree is resting");
         if (result) {
+          book[species.id].meals++;
+          if (world.animal.pollinated > previousPollen) book[species.id].pollen++;
           event("meal", contact.id);
           if (route && world.animal.pollinated > previousPollen)
             notify("Pollen delivered · " + route.goal.title, 4);
@@ -259,7 +291,25 @@ function createGuide(park, sandbox, save, audio, completed) {
     elapsed -= 0.5;
     const wasActive = world.active;
     const healthy = choices.filter((key) => world.animal[key] >= 20);
-    world.step(rest, powered);
+    if (route?.kind) efficiency = book.efficiency(species.id);
+    if (survival) {
+      const previous = route.weather,
+        wasSecure = route.security > 20,
+        wasHealthy = route.health > 30;
+      const transition = route.minute(rest, powered, contact?.id, efficiency);
+      if (transition === "rescue") {
+        recovering = true;
+        queueMicrotask(() => {
+          if (recovering) rescue();
+        });
+        return;
+      }
+      if (transition === "redirect") advance();
+      if (previous !== route.weather) notify(route.weather + " · " + route.conditions, 5);
+      if (wasSecure && route.security <= 20) notify("Exposed · Find a branch to recover", 5);
+      if (wasHealthy && route.health <= 30) notify("Low health · Refill empty needs and rest", 5);
+      goalCount();
+    } else world.step(rest, powered, 1, efficiency);
     if (wasActive !== world.active)
       notify(world.active ? "Time to forage" : "Sleep on a branch to skip ahead", 4);
     for (const id of healthy)
@@ -285,6 +335,8 @@ function createGuide(park, sandbox, save, audio, completed) {
   }
   function update(position, heading, rest, approach, dt, yaw) {
     if (!enabled) return;
+    if (route?.child && !family) family = familyActor(park);
+    family?.(route, species, position, yaw, contact, rest, dt, approach);
     if (route?.flock && !flock) flock = makeFlock(park);
     flock?.(dt, position, yaw, rest, !!route?.flock);
     if (route?.goal) {
@@ -347,13 +399,19 @@ function createGuide(park, sandbox, save, audio, completed) {
         ? "River"
         : {
             call: "Flock tree",
-            glide: "Lookout",
-            land: "Lookout",
+            nest: species.id === "fox" ? "Colony" : "Family tree",
+            care: species.id === "fox" ? "Pup" : "Chick",
+            glide: route?.kind === "life" ? "Family flight" : "Lookout",
+            land: route?.kind === "life" ? "Branch" : "Lookout",
             rest: "Fig tree",
             home: species.id === "fox" ? "Roost" : "Shelter",
           }[goal?.event] || "Resting tree");
     let text = title + " · " + Math.round(range) + " m";
     if (feedTime) text = "Feeding…";
+    else if (here && goal?.event === "nest")
+      text = species.id === "fox" ? "Join colony" : "Claim tree";
+    else if (here && goal?.event === "care")
+      text = species.id === "fox" ? "Nurse pup" : "Feed chick";
     else if (here)
       text = data
         ? world.available(target)
@@ -428,7 +486,7 @@ function createGuide(park, sandbox, save, audio, completed) {
   function restHere() {
     if (!enabled || !contact || feedTime) return;
     const active = world.active;
-    world.sleep();
+    if (!survival || route.goal.event !== "home" || route.goal.site !== contact.id) world.sleep();
     notify(
       active
         ? "Rested for 30 minutes"
@@ -438,14 +496,15 @@ function createGuide(park, sandbox, save, audio, completed) {
     );
     choose(route ? "goal" : "food");
     refresh();
-    event("rest", contact.id);
-    event("home", contact.id);
+    event(route?.goal?.event === "home" ? "home" : "rest", contact.id);
     save();
   }
   function interact(rest, approach) {
     if (!enabled || !target || approach || feedTime) return;
     if (rest && contact && contact.id === target.id) {
-      if (tracking === "goal" && route.goal.event === "call") {
+      if (tracking === "goal" && ["nest", "care"].includes(route.goal.event)) {
+        event(route.goal.event, contact.id);
+      } else if (tracking === "goal" && route.goal.event === "call") {
         audio.call();
         event("call", contact.id);
         notify("Two birds answer · Take off and glide", 4);
@@ -493,6 +552,27 @@ function createGuide(park, sandbox, save, audio, completed) {
       (species.id === "fox"
         ? " · " + a.pollinated + (a.pollinated === 1 ? " pollination" : " pollinations")
         : "");
+    $("runStats").hidden = !route?.kind;
+    if (survival) {
+      $("runStats").textContent =
+        route.name +
+        " · " +
+        route.weather +
+        " · Day " +
+        (route.days + 1) +
+        " · Best " +
+        route.best +
+        " safe returns · Health " +
+        Math.ceil(route.health) +
+        " · Security " +
+        Math.round(route.security) +
+        " · " +
+        Math.round(route.distance) +
+        " m flown";
+    } else if (route?.kind === "life") {
+      $("runStats").textContent =
+        "Generation " + (route.round + 1) + " · " + route.stage + " · " + route.label;
+    }
     $("checkpoint").textContent = canSave
       ? "Saved at your last branch"
       : "Session only · Storage unavailable";
@@ -549,6 +629,11 @@ function createGuide(park, sandbox, save, audio, completed) {
     restHere,
     interact,
     markMap,
+    get familyBranch() {
+      return route?.child && contact && (route.flyingYoung || contact.id === route.familySite)
+        ? contact
+        : null;
+    },
     get tired() {
       return enabled && world.animal.energy < 20;
     },

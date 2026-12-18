@@ -335,6 +335,9 @@ dialog {
   overscroll-behavior: contain;
   touch-action: pan-y;
 }
+dialog button {
+  touch-action: pan-y;
+}
 dialog::backdrop {
   background: #092c34a3;
   backdrop-filter: blur(6px);
@@ -1140,7 +1143,11 @@ dialog {
   }
   #steps li {
     font-size: 12px;
-    padding: 3px 7px;
+    padding: 2px 7px;
+  }
+  #steps li::before {
+    width: 19px;
+    height: 19px;
   }
   #briefing p {
     font-size: 13px;
@@ -1167,5 +1174,229 @@ dialog {
   #hud.adventure #hint {
     top: calc(var(--t) + 53px);
     max-width: 37vw;
+  }
+}
+#book {
+  position: absolute;
+  left: var(--l);
+  top: var(--t);
+  min-height: 46px;
+  padding: 0 16px;
+  font-size: 14px;
+  gap: 8px;
+}
+#book i {
+  color: #ffe0a6;
+}
+#modes button {
+  padding: 0 16px;
+}
+#career,
+#runStats,
+#forecast {
+  font-size: 13px;
+  color: #316650;
+  line-height: 1.5;
+  margin: 12px 0;
+}
+#bookTabs,
+#fileActions {
+  display: flex;
+  gap: 4px;
+  background: #ebe9db;
+  border-radius: 15px;
+  padding: 4px;
+}
+#bookTabs button,
+#fileActions button {
+  flex: 1;
+  font-size: 14px;
+  border-radius: 12px;
+  gap: 7px;
+}
+#bookTabs button[aria-pressed="true"],
+#replaceSave {
+  background: #1b3b4c;
+  color: #fff6d3;
+}
+#replaceSave {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 14px;
+  margin-top: 10px;
+}
+#fieldbook h3 {
+  font-size: 16px;
+  margin: 12px 0 5px;
+  color: #1b3b4c;
+}
+#skills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  margin-bottom: 10px;
+}
+#skills span {
+  font-size: 12px;
+  display: block;
+}
+#skills progress {
+  height: 7px;
+  width: 100%;
+  accent-color: #337559;
+  display: block;
+  margin-top: 5px;
+}
+#skills progress::-webkit-progress-value {
+  background: #337559;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.tags span {
+  border: 1px solid #d9d9ca;
+  color: #52606a;
+  background: #f7f3e5;
+  font-size: 12px;
+  padding: 5px 9px;
+  border-radius: 16px;
+}
+.tags span.earned {
+  background: #d9efd6;
+  border-color: #b9d9b8;
+  color: #265337;
+}
+#fileActions button {
+  background: #fffdf4;
+  color: #254755;
+}
+#fileStatus {
+  display: block;
+  margin-top: 8px;
+}
+#intensities {
+  display: grid;
+  gap: 7px;
+}
+#intensities button {
+  display: block;
+  border: 1px solid #d4d6c9;
+  border-radius: 14px;
+  padding: 10px 14px;
+  text-align: left;
+}
+#intensities button[aria-pressed="true"] {
+  background: #19374a;
+  color: #fff4ca;
+}
+#intensities small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.25;
+  opacity: 0.9;
+  font-weight: 500;
+}
+#intensities strong {
+  font-size: 15px;
+}
+#fieldbook,
+#challenge {
+  max-width: min(78vw, 410px);
+}
+@media (max-width: 850px), (max-height: 530px) {
+  #modes button {
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  #modes button:not([aria-pressed="true"]) i {
+    display: none;
+  }
+}
+@media (max-width: 670px) and (orientation: portrait) {
+  #modes {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    width: min(95vw, 412px);
+    border-radius: 23px;
+    padding: 4px;
+  }
+  #modes button {
+    grid-column: span 2;
+    border-radius: 19px;
+    font-size: 13px;
+    padding: 0 4px;
+    white-space: nowrap;
+  }
+  #modes button:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+  #modes button:nth-child(-n + 2) i {
+    display: inline-flex;
+  }
+  #modes button:nth-child(n + 3) i {
+    display: none;
+  }
+  #book {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+  .start {
+    bottom: calc(20px + var(--b));
+  }
+}
+@media (max-width: 360px) {
+  #modes button {
+    font-size: 12px;
+  }
+  #book span {
+    display: none;
+  }
+  #book {
+    min-width: 43px;
+    min-height: 43px;
+  }
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  #book span {
+    display: none;
+  }
+  #book {
+    width: 46px;
+    padding: 0;
+  }
+  #modes button {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  #fieldbook,
+  #challenge {
+    max-width: 100%;
+  }
+  #intensities {
+    grid-template-columns: 1fr 1fr;
+  }
+  #intensities button {
+    padding: 8px 10px;
+  }
+  #challenge p {
+    font-size: 13px;
+    margin: 6px 0;
+  }
+  #challenge h2 {
+    margin: 6px 0;
+  }
+}
+@media (orientation: landscape) and (max-width: 670px) {
+  #modes button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  #modes button i {
+    display: none;
+  }
+  #chapter {
+    white-space: normal;
   }
 }

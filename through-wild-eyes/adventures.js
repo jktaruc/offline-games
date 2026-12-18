@@ -110,9 +110,9 @@ const journeys = {
 };
 
 class Adventure {
-  constructor(profile, World, data) {
+  constructor(profile, World, data, routes = journeys) {
     const id = profile.id;
-    this.route = journeys[id];
+    this.route = routes[id];
     this.id = id;
     const valid = (v) => (Number.isFinite(v) && v >= 0 && v < 1e9 ? v : 0);
     this.round = Math.floor(valid(data?.round));
@@ -170,4 +170,168 @@ class Adventure {
     };
   }
 }
-if (typeof module !== "undefined") module.exports = { journeys, Adventure };
+
+// Stage changes represent the passage of time, not literal biological ages.
+const lifeRoutes = {
+  cockatoo: {
+    title: "A place in the flock",
+    intro:
+      "From your first short hop to your chick’s first glide, learn where to feed, who to call and how to bring a young bird home.",
+    closing:
+      "Your young bird has made the flight home. Start the next generation with a different family branch.",
+    steps(alt) {
+      const nest = alt ? 23 : 15,
+        grove = alt ? 10 : 2,
+        hill = alt ? 8 : 21;
+      return [
+        ["land", 3, "First landing", "Take off, release to glide and perch on the berry branch."],
+        ["meal", 3, "Feed yourself", "Eat the berries at your feet to start foraging on your own."],
+        [
+          "call",
+          alt ? 21 : 14,
+          "Find your flock",
+          "Perch at the meeting tree and answer the flock.",
+        ],
+        ["drink", null, "Visit the river", "Land on the bank to drink with the flock."],
+        [
+          "nest",
+          nest,
+          "Choose a home",
+          "Perch on the marked branch and claim this sheltered family tree.",
+        ],
+        [
+          "meal",
+          grove,
+          "Gather seeds",
+          "Visit a seed tree. Crack pods and carry a share back to the family.",
+        ],
+        [
+          "care",
+          nest,
+          "Feed your chick",
+          "Return to the family branch. Feed the waiting chick before its first flight.",
+        ],
+        [
+          "glide",
+          hill,
+          "Lead your chick",
+          "Launch together and glide for eight seconds. Short glides add up.",
+        ],
+        ["land", hill, "Land together", "Show the young bird how to land on the lookout branch."],
+        [
+          "home",
+          nest,
+          "Return as a family",
+          "Guide your young bird home and settle on the family branch.",
+        ],
+      ];
+    },
+  },
+  fox: {
+    title: "Wings after dark",
+    intro:
+      "Leave the roost on your first evening flight. Follow the blossom trail, join a colony and raise a pup that can fly beside you.",
+    closing:
+      "Your pup has found its own feeding tree and returned to the roost. Its first independent journey can begin.",
+    steps(alt) {
+      const roost = alt ? 11 : 13,
+        first = alt ? 13 : 11,
+        flower = alt ? 4 : 18;
+      return [
+        [
+          "land",
+          first,
+          "First night flight",
+          "Drop from the branch. Fly across the river and hang under the marked tree.",
+        ],
+        ["meal", first, "Find blossom", "Sip nectar to begin carrying pollen."],
+        [
+          "meal",
+          flower,
+          "Spread pollen",
+          "Fly to the next flowering tree. Sip again to leave pollen behind.",
+        ],
+        [
+          "drink",
+          null,
+          "Skim the water",
+          "Use the gold Skim & drink prompt when close to the river.",
+        ],
+        [
+          "nest",
+          roost,
+          "Join the colony",
+          "Hang beneath the marked branch and join the family roost.",
+        ],
+        [
+          "meal",
+          alt ? 20 : 17,
+          "Forage for energy",
+          "Eat ripe figs to replenish your energy before nursing.",
+        ],
+        ["care", roost, "Nurse your pup", "Return to the family roost and nurse your pup."],
+        [
+          "glide",
+          22,
+          "Lead your pup",
+          "Time passes. Launch with your newly flying pup and glide for eight seconds.",
+        ],
+        [
+          "meal",
+          22,
+          "Share the blossom trail",
+          "Hang and sip at a flowering gum to show your pup where to forage.",
+        ],
+        [
+          "home",
+          roost,
+          "Guide your pup home",
+          "Find the family roost and hang there together to settle in.",
+        ],
+      ];
+    },
+  },
+};
+class LifeStory extends Adventure {
+  constructor(profile, World, data) {
+    super(profile, World, data, lifeRoutes);
+    this.kind = "life";
+  }
+  get stage() {
+    if (this.index < 2) return "Juvenile";
+    if (this.index < 3) return "Independent";
+    if (this.index < 4) return this.id === "fox" ? "Forager" : "Flock member";
+    if (this.index < 5) return "Adult";
+    return "Parent";
+  }
+  get label() {
+    if (this.goal?.event === "glide")
+      return this.goal.title + " · " + Math.floor(this.gliding) + "/8 s";
+    return super.label;
+  }
+  get flock() {
+    return super.flock && this.index < 5;
+  }
+  get familySite() {
+    return this.steps[4].site;
+  }
+  get child() {
+    return this.index >= 5 && !!this.goal;
+  }
+  get flyingYoung() {
+    return this.index >= 7;
+  }
+  advance(event, site) {
+    const before = this.stage;
+    if (!super.advance(event, site)) return false;
+    if (before !== this.stage || event === "care") {
+      // Skip a season of learning while retaining the active feeding window.
+      const w = this.world;
+      w.minutes += 24 * 60;
+      if (!w.active) w.sleep();
+      w.animal.energy = 100;
+    }
+    return true;
+  }
+}
+if (typeof module !== "undefined") module.exports = { journeys, Adventure, LifeStory };

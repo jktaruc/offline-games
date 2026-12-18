@@ -8,6 +8,7 @@
 |Flying fox|Original real-time mesh, coloured face, dark articulated membranes, ears, feet and russet mantle. Appearance informed by [museum descriptions](SPECIES_DESIGN.md).|Procedural interpretation. No third-party model, photographic texture or wildlife recording. Anatomical measurements and grip animations need expert review.|
 |Food and water sites|Original instanced seed pods, berries, figs and gum blossoms. Authored branch assignments and sampled shore approaches.|Procedural interpretation within V2. No surveyed botanical or roost locations. See [simulation](WILDLIFE_SIMULATION.md).|
 |Flock and calls|Two original low-detail companion rigs in flock.js, a synthesised call and responses in game.js.|Gameplay approximations. No field recordings, sampled calls or external meshes.|
+|Life Story companions|One scaled copy of the active species rig, using the same flight and branch poses. Generated on first approach to the family site.|Original game behaviour using existing assets. Juvenile anatomy, nursing and food transfer remain approximations.|
 |Key art|Original generated wildlife illustration encoded as WebP for the selector.|Illustration only. It does not portray actual rendered gameplay or document the park.|
 |Captures|Local Playwright output in benchmark/.|Project screenshots. The map attribution and data sources above apply. Not wildlife observations.|
 

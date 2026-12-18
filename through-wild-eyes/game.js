@@ -1,6 +1,8 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const art = {
+  book: '<path d="M3 4c3-1 6 0 9 2 3-2 6-3 9-2v15c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6v14"/>',
+  heart: '<path d="M12 21 4 13C-3 4 8 0 12 7c4-7 15-3 8 6z"/>',
   food: '<path d="M12 8C6 3 1 9 4 16c3 7 6 4 8 4s5 3 8-4c3-7-2-13-8-8ZM12 8c-1-4 1-6 5-6M12 8 8 3"/>',
   water: '<path d="M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13ZM9 15c0 2 1 3 3 3"/>',
   energy: '<path fill="currentColor" d="M14 2 4 14h7l-1 8 10-12h-7Z"/>',
@@ -138,7 +140,8 @@ function breeze() {
 const prefKey = "through-wild-eyes.v2";
 let trip,
   records = {};
-let savedWorld,
+let savedProgress,
+  savedWorld,
   simulation,
   guide,
   storageOK = true,
@@ -156,6 +159,8 @@ const prefs = {
   animal: "cockatoo",
   living: true,
   adventure: false,
+  extraMode: "",
+  difficulty: "normal",
 };
 try {
   const current = JSON.parse(localStorage.getItem(prefKey));
@@ -166,6 +171,8 @@ try {
       : JSON.parse(localStorage.getItem("through-wild-eyes.v1"));
   if (current?.version === 2) {
     savedWorld = current.world;
+    if (current.progression?.version === 1) savedProgress = current.progression;
+    else if (current.progression) protectedSave = true;
     if (current.adventures?.version === 1)
       records = { cockatoo: current.adventures.cockatoo, fox: current.adventures.fox };
     else if (current.adventures) protectedSave = true;
@@ -178,51 +185,70 @@ try {
 if (![0, 1, 2, 3].includes(prefs.quality)) prefs.quality = 1;
 if (!["cockatoo", "fox"].includes(prefs.animal)) prefs.animal = "cockatoo";
 prefs.sensitivity = Math.max(0.5, Math.min(1.6, prefs.sensitivity));
+if (!["life", "survival"].includes(prefs.extraMode)) prefs.extraMode = "";
+if (!Object.keys(difficulties).includes(prefs.difficulty)) prefs.difficulty = "normal";
+const book = new FieldJournal(savedProgress, savedWorld, records);
+function snapshot() {
+  if (trip?.kind === "life") book[trip.id].life = trip.snapshot();
+  else if (trip?.kind === "survival") book[trip.id].survival[trip.difficulty] = trip.snapshot();
+  else if (trip) records[trip.id] = trip.snapshot();
+  return {
+    game: "through-wild-eyes",
+    version: 2,
+    prefs,
+    adventures: { version: 1, ...records },
+    world: simulation?.snapshot() ?? savedWorld,
+    progression: book,
+  };
+}
 function save() {
-  if (trip) records[trip.id] = trip.snapshot();
+  const state = snapshot();
   try {
     if (protectedSave) {
       storageOK = false;
       return;
     }
-    localStorage.setItem(
-      prefKey,
-      JSON.stringify({
-        version: 2,
-        prefs,
-        adventures: { version: 1, ...records },
-        world: simulation?.snapshot() ?? savedWorld,
-      }),
-    );
+    localStorage.setItem(prefKey, JSON.stringify(state));
     storageOK = true;
   } catch {
     storageOK = false;
   }
 }
-const modes = ["adventure", "living", "roam"];
+const modes = ["life", "survival", "adventure", "living", "roam"];
 function chooseMode(mode) {
+  prefs.extraMode = mode === "life" || mode === "survival" ? mode : "";
   prefs.living = mode !== "roam";
   prefs.adventure = mode === "adventure";
   for (const id of modes) $(id).setAttribute("aria-pressed", String(mode === id));
   for (const id of ["cockatoo", "fox"]) {
     const bird = id === "cockatoo";
-    $(id).querySelector("small").textContent = prefs.adventure
-      ? bird
-        ? "Morning chorus"
-        : "Before dawn"
-      : bird
-        ? "Sulphur-crested"
-        : "Grey-headed";
+    const life = book[id].life;
+    $(id).querySelector("small").textContent =
+      mode === "life"
+        ? life?.index
+          ? "Continue · " + (life.index + 1) + "/10"
+          : "Generation " + ((life?.round || 0) + 1)
+        : mode === "survival"
+          ? bird
+            ? "Day forager"
+            : "Night forager"
+          : prefs.adventure
+            ? bird
+              ? "Morning chorus"
+              : "Before dawn"
+            : bird
+              ? "Sulphur-crested"
+              : "Grey-headed";
   }
 }
-chooseMode(prefs.adventure ? "adventure" : prefs.living ? "living" : "roam");
+chooseMode(prefs.extraMode || (prefs.adventure ? "adventure" : prefs.living ? "living" : "roam"));
 for (const mode of modes)
   $(mode).onclick = () => {
     chooseMode(mode);
     save();
   };
 window.addEventListener("pagehide", () => {
-  if (active && prefs.living) save();
+  if (active) save();
 });
 const audio = breeze();
 let game,
@@ -239,6 +265,8 @@ function briefing() {
   $("routeStatus").textContent = fresh
     ? "Adventure · " + trip.steps.length + " goals"
     : "Goal " + (trip.index + 1) + " of " + trip.steps.length;
+  if (trip.kind === "life")
+    $("routeStatus").textContent = "Generation " + (trip.round + 1) + " · " + trip.stage;
   $("routeTitle").textContent = trip.route.title;
   $("story").textContent = trip.route.intro;
   $("steps").replaceChildren(
@@ -256,6 +284,12 @@ function briefing() {
 }
 function completed() {
   if (!trip || trip.goal || !active) return;
+  const life = trip.kind === "life";
+  if (!life) book[trip.id].adventures++;
+  $("finishCaption").textContent = life
+    ? "Generation " + (trip.round + 1) + " complete"
+    : "Adventure complete";
+  $("nextRun").textContent = life ? "Play as your descendant" : "Fly another route";
   $("endingTitle").textContent = trip.route.title;
   $("ending").textContent = trip.route.closing;
   const time = Math.floor(trip.seconds / 60) + "m " + Math.floor(trip.seconds % 60) + "s";
@@ -265,7 +299,11 @@ function completed() {
     " m flown · " +
     time +
     " · " +
-    (trip.id === "fox" ? animal.pollinated + " pollinations" : "Flock reunited");
+    (life
+      ? "Family raised"
+      : trip.id === "fox"
+        ? animal.pollinated + " pollinations"
+        : "Flock reunited");
   panel("finish");
   $("ok").textContent = "Choose animal";
 }
@@ -280,20 +318,30 @@ function panel(which) {
     game.stop();
     audio.play(false);
   }
-  if (active && prefs.living) {
+  if (active) {
     save();
-    if (which === "paused") guide.summary(storageOK);
+    if (prefs.living && which === "paused") guide.summary(storageOK);
   }
   page = which;
   for (const a of document.querySelectorAll("article")) a.hidden = a.id !== which;
   $("ok").textContent =
-    { paused: "Resume flight", error: "Retry", controlsPage: "Done", atlas: "Back" }[which] ||
-    "Got it";
+    {
+      paused: "Resume flight",
+      error: "Retry",
+      controlsPage: "Done",
+      atlas: "Back",
+      fieldbook: "Done",
+      rescued: "Try again",
+    }[which] || "Got it";
   $("close").hidden = which === "error";
   sheet.scrollTop = 0;
   if (!sheet.open) sheet.showModal();
 }
 function back() {
+  if (page === "challenge") {
+    sheet.close();
+    return;
+  }
   if (page === "finish") {
     $("home").click();
     return;
@@ -306,7 +354,7 @@ function back() {
     location.reload();
     return;
   }
-  if (active && page !== "paused" && page !== "briefing") {
+  if (active && page !== "paused" && page !== "briefing" && page !== "rescued") {
     panel("paused");
     return;
   }
@@ -324,7 +372,12 @@ $("guide").onclick = $("help").onclick = () => panel("tips");
 $("pause").onclick = () => panel("paused");
 $("info").onclick = () => panel("about");
 $("close").onclick = back;
-$("ok").onclick = back;
+$("ok").onclick = () => {
+  if (page === "challenge") {
+    sheet.close();
+    start(selectedAnimal);
+  } else back();
+};
 $("settings").onclick = $("options").onclick = () => panel("controlsPage");
 $("showMap").onclick = () => {
   game.drawMap();
@@ -359,6 +412,7 @@ $("home").onclick = () => {
   active = false;
   $("hud").hidden = true;
   $("menu").hidden = false;
+  if (prefs.extraMode) chooseMode(prefs.extraMode);
   $(prefs.animal).focus();
 };
 [...$("spots").children].forEach(
@@ -445,6 +499,8 @@ async function prepare() {
     "../through-wild-eyes/foraging.js",
     "../through-wild-eyes/adventures.js",
     "../through-wild-eyes/flock.js",
+    "../through-wild-eyes/family.js",
+    "../through-wild-eyes/survival.js",
     "../through-wild-eyes/flying-fox.js",
   ];
   const controller = new AbortController();
@@ -481,20 +537,21 @@ async function prepare() {
       progress.value = progress.max;
       park = habitat(canvas, assets, loadedQuality, gl);
       simulation = new LivingWorld(savedWorld);
-      guide = createGuide(park, simulation, save, audio, completed);
+      guide = createGuide(park, simulation, save, audio, completed, book, recoverRun);
       game = flight(park, audio, prefs, guide);
     }
   } finally {
     clearTimeout(timeout);
   }
 }
-for (const id of ["cockatoo", "fox"]) $(id).onclick = () => start(id);
+for (const id of fieldSpecies)
+  $(id).onclick = () => (prefs.extraMode === "survival" ? pickDifficulty(id) : start(id));
 async function start(id) {
   if (busy || failed) return;
   busy = true;
   audio.unlock();
   $("loading").hidden = false;
-  $("info").hidden = $("top").hidden = true;
+  $("info").hidden = $("book").hidden = $("top").hidden = true;
   document.querySelector(".start").hidden = true;
   try {
     if (!game) await prepare();
@@ -504,17 +561,34 @@ async function start(id) {
     active = true;
     const species = wildlife[id];
     prefs.animal = id;
-    trip = prefs.adventure ? new Adventure(species, LivingWorld, records[id]) : null;
-    $("itinerary").hidden = !trip;
+    trip =
+      prefs.extraMode === "life"
+        ? new LifeStory(species, LivingWorld, book[id].life)
+        : prefs.extraMode === "survival"
+          ? new Survival(
+              species,
+              LivingWorld,
+              book[id].survival[prefs.difficulty],
+              prefs.difficulty,
+              park,
+            )
+          : prefs.adventure
+            ? new Adventure(species, LivingWorld, records[id])
+            : null;
+    const survival = trip?.kind === "survival";
+    $("guideName").textContent = trip?.kind === "life" ? "Life story" : "Adventure guide";
+    $("itinerary").hidden = !trip || survival;
     $("routeKey").hidden = !trip;
 
     $("hud").classList.toggle("adventure", !!trip);
     $("hud").classList.toggle("living", prefs.living);
-    $("pauseTitle").textContent = trip
-      ? trip.route.title
-      : prefs.living
-        ? "Living World"
-        : "Free Roam";
+    $("pauseTitle").textContent = survival
+      ? "Survival"
+      : trip
+        ? trip.route.title
+        : prefs.living
+          ? "Living World"
+          : "Free Roam";
     $("roamOptions").hidden = prefs.living;
     $("livingOptions").hidden = $("legend").hidden = !prefs.living;
     $("animal").textContent = species.name;
@@ -524,17 +598,170 @@ async function start(id) {
     save();
     game.run();
     audio.play(true);
-    if (trip) briefing();
+    if (survival) {
+      $("hint").textContent = trip.weather + " · " + trip.goal.tip;
+    } else if (trip) briefing();
     else if (document.hidden) panel("paused");
   } catch (err) {
     console.warn(err);
     fail("The park could not start. Check your connection and retry.");
   } finally {
     $("loading").hidden = true;
-    $("info").hidden = $("top").hidden = false;
+    $("info").hidden = $("book").hidden = $("top").hidden = false;
     document.querySelector(".start").hidden = false;
     busy = false;
   }
 }
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register(new URL("sw.js", location.href)).catch(() => {});
+
+let selectedAnimal, pendingImport;
+function pickDifficulty(id) {
+  selectedAnimal = id;
+  $("challengeAnimal").textContent =
+    id === "fox" ? "Grey-headed flying fox" : "Sulphur-crested cockatoo";
+  $("forecast").textContent =
+    id === "fox"
+      ? "Glide in headwinds to save energy. Return to a roost before daylight."
+      : "Dry heat increases thirst. Drink at the bank and rest under cover.";
+  panel("challenge");
+  const buttons = [];
+  function highlight(key) {
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.value === key));
+    $("ok").textContent = book[id].survival[key] ? "Resume survival" : "Start survival";
+  }
+  for (const [key, [name, desc]] of Object.entries(difficulties)) {
+    const button = document.createElement("button"),
+      title = document.createElement("strong"),
+      description = document.createElement("small");
+    const prior = book[id].survival[key];
+    button.value = key;
+    title.textContent =
+      name + (prior ? " · Day " + (prior.days + 1) + " · Best " + prior.best : "");
+    description.textContent = desc;
+    button.append(title, description);
+    button.onclick = () => {
+      prefs.difficulty = key;
+      highlight(key);
+      save();
+    };
+    buttons.push(button);
+  }
+  $("intensities").replaceChildren(...buttons);
+  highlight(prefs.difficulty);
+}
+function recoverRun() {
+  if (!active || trip?.kind !== "survival") return;
+  const run = trip;
+  const reason =
+    run.security <= 0
+      ? "Exposure"
+      : run.world.animal.water <= 0
+        ? "Thirst"
+        : run.world.animal.food <= 0
+          ? "Hunger"
+          : "Exhaustion";
+  $("rescueText").textContent =
+    reason + " cut this trip short. Safe returns this run · " + run.days + " · Best " + run.best;
+  game.stop();
+  run.recover();
+  game.select(wildlife[run.id], run);
+  panel("rescued");
+}
+
+function showBook(id) {
+  const a = book[id];
+  for (const [button, animal] of [
+    ["birdTab", "cockatoo"],
+    ["foxTab", "fox"],
+  ]) {
+    $(button).setAttribute("aria-pressed", String(id === animal));
+  }
+  const best = Math.max(0, ...Object.values(a.survival).map((s) => s?.best ?? 0));
+  const lives = a.life?.round ?? 0;
+  $("career").textContent = [
+    lives + (lives === 1 ? " life story" : " life stories"),
+    a.adventures + (a.adventures === 1 ? " adventure" : " adventures"),
+    best + (best === 1 ? " safe return" : " safe returns in a row"),
+  ].join(" · ");
+  const skills = book.skills(id);
+  $("skills").replaceChildren(
+    ...skills.map(([name, n, target, unit]) => {
+      const row = document.createElement("div"),
+        title = document.createElement("span"),
+        bar = document.createElement("progress");
+      title.textContent = name + " · " + n + " / " + target + " " + unit;
+      bar.max = target;
+      bar.value = Math.min(n, target);
+      bar.setAttribute("aria-label", name);
+      row.append(title, bar);
+      return row;
+    }),
+  );
+  $("efficiency").textContent =
+    Math.round(100 * (1 - book.efficiency(id))) +
+    "% less glide energy used in Survival and Life Story.";
+  const areas = book.areas(id);
+  $("habitatTitle").textContent = "Habitats · " + areas.length + "/" + habitatAreas.length;
+  function tag([text, earned]) {
+    const el = document.createElement("span");
+    el.classList.toggle("earned", earned);
+    el.textContent = (earned ? "✓ " : "○ ") + text;
+    return el;
+  }
+  $("areas").replaceChildren(...habitatAreas.map(([name]) => tag([name, areas.includes(name)])));
+  $("awards").replaceChildren(...book.achievements(id).map(tag));
+}
+$("book").onclick = $("viewBook").onclick = () => {
+  panel("fieldbook");
+  pendingImport = null;
+  $("replaceSave").hidden = true;
+  $("transfer").hidden = active;
+  $("fileStatus").textContent = protectedSave
+    ? "A newer save is present. Transfers disabled."
+    : "Export both animals and all modes to one file.";
+  $("importSave").disabled = $("exportSave").disabled = protectedSave;
+  showBook(prefs.animal);
+};
+$("birdTab").onclick = () => showBook("cockatoo");
+$("foxTab").onclick = () => showBook("fox");
+$("exportSave").onclick = () => {
+  const blob = new Blob([JSON.stringify(snapshot())], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "through-wild-eyes-" + new Date().toISOString().slice(0, 10) + ".json";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+};
+$("importSave").onclick = () => {
+  $("saveFile").value = "";
+  $("saveFile").click();
+};
+$("saveFile").onchange = async () => {
+  pendingImport = null;
+  $("replaceSave").hidden = true;
+  const file = $("saveFile").files[0];
+  if (!file) return;
+  try {
+    if (file.size > 131072) throw new Error("Size");
+    const candidate = readBackup(await file.text());
+    if (file !== $("saveFile").files[0] || page !== "fieldbook" || active) return;
+    pendingImport = candidate;
+    $("fileStatus").textContent =
+      "This will replace all local progress and settings for both animals. Export first to keep a copy.";
+    $("replaceSave").hidden = false;
+  } catch {
+    $("fileStatus").textContent = "Could not read this backup. Your current save is unchanged.";
+  }
+};
+$("replaceSave").onclick = () => {
+  if (!pendingImport || active || protectedSave) return;
+  try {
+    localStorage.setItem(prefKey, JSON.stringify(pendingImport));
+    location.reload();
+  } catch {
+    $("fileStatus").textContent = "Storage is unavailable. The backup was not imported.";
+  }
+};

@@ -9,7 +9,8 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).resolve().parents[1]
 out = root / "docs" / "benchmark"
 write = "--update" in sys.argv
-movie = "--movie" in sys.argv
+wingbeat = "--wingbeat" in sys.argv
+movie = "--movie" in sys.argv or wingbeat
 source = (root / "motion.js").read_text()
 anchor = "return { run, stop, reset, select, drawMap };"
 hook = """
@@ -23,6 +24,16 @@ hook = """
    if(i===43)descend(true);
    for(let k=0;k<5;k++)physics(1/60);
    draw(1/12);
+   return [state,canvas.toDataURL("image/jpeg",.94).split(",")[1]]
+ };
+"""
+if wingbeat:
+    # Both chase views at one fifth speed. Keep the production pose and flight loop.
+    hook = """
+ window.frame = (i) => {
+   if(i===0){reset(species.start);clock=0;keys.add("Space");launch()}
+   physics(1/60);
+   draw(1/60);
    return [state,canvas.toDataURL("image/jpeg",.94).split(",")[1]]
  };
 """
@@ -74,7 +85,7 @@ with sync_playwright() as a:
                 "2",
                 "-movflags",
                 "+faststart",
-                str(out / "flight.mp4"),
+                str(out / ("wingbeat.mp4" if wingbeat else "flight.mp4")),
             ],
             stdin=subprocess.PIPE,
         )
@@ -85,8 +96,10 @@ with sync_playwright() as a:
         ticks = {3: "contact", 8: "side", 15: "launch", 29: "bank", 40: "glide"}
         if animal == "fox":
             ticks[66] = "grip-turn"
+        if wingbeat:
+            ticks = {}
         states = set()
-        for i in range(122 if movie else max(ticks) + 1):
+        for i in range(90 if wingbeat else 122 if movie else max(ticks) + 1):
             state, raw = p.evaluate("i=>frame(i)", i)
             states.add(state)
             jpg = base64.b64decode(raw)
@@ -106,7 +119,9 @@ with sync_playwright() as a:
                         )
             if movie:
                 enc.stdin.write(jpg)
-        if movie:
+        if wingbeat:
+            assert states == {"Flying"}, states
+        elif movie:
             assert state == rest and len(states) >= 4, states
         p.locator("#pause").tap()
         p.locator("#home").tap()

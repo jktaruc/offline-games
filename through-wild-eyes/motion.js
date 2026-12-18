@@ -2,7 +2,7 @@
 function flight(park, audio, settings, guide) {
   // An already open older menu may load this controller after a worker upgrade.
   // Refresh that obsolete menu before a flight starts.
-  if (!document.getElementById("chapter")) {
+  if (!document.getElementById("life")) {
     location.reload();
     return;
   }
@@ -47,6 +47,7 @@ function flight(park, audio, settings, guide) {
   const position = new V(),
     desired = new V(),
     aim = new V(),
+    familyOffset = new V(),
     projection = new V();
   const stick = $("stick"),
     nub = $("nub"),
@@ -106,8 +107,9 @@ function flight(park, audio, settings, guide) {
     usedLook = false;
     approach = null;
     focus = null;
+    familyOffset.set(0, 0, 0);
     chaseDist = lens.close;
-    guide.landed(p);
+    guide.landed(p, false, true);
     hint(
       (["Hillside", "Riverbank", "Garden gate"][site] || "Canopy") +
         (species.rest === "Hanging" ? " · Drop to fly" : " · Hold to take off"),
@@ -459,8 +461,13 @@ function flight(park, audio, settings, guide) {
     }
     chaseYaw += delta(heading - chaseYaw) * (1 - exp(-dt * (first ? 40 : 7)));
     const a = (first ? heading : chaseYaw) + yawDrag;
+    // Frame both animals on a shared branch, then ease back to the player on departure.
+    const shared = rest && !first && guide.familyBranch;
+    const blend = 1 - exp(-dt * 7);
+    familyOffset.multiplyScalar(1 - blend);
+    if (shared) familyOffset.addScaledVector(shared.out, -0.205 * blend);
     const dist = rest
-      ? lens.close
+      ? lens.close * (shared ? 1.34 : 1)
       : Math.max(lens.chase, (lens.chase * 0.86) / Math.min(1, camera.aspect * 1.16));
     chaseDist = smooth(chaseDist, dist, 3.6, dt);
     const airHeight = species.grip < 0 ? 0.115 : 0.228;
@@ -476,6 +483,7 @@ function flight(park, audio, settings, guide) {
         "YXZ",
       );
     } else {
+      aim.add(familyOffset);
       const slope = clamp(
         T.MathUtils.lerp(species.grip < 0 ? 0.43 : 0.355, 0.12, restBlend) -
           tilt -

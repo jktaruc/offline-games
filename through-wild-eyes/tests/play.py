@@ -92,8 +92,8 @@ with sync_playwright() as api:
     assert not errors, errors
     print("Touch launch, landing, perch and save isolation OK")
     if engine == "chromium":
-        p.wait_for_function("navigator.serviceWorker.controller!==null")
-        p.wait_for_function(
+        p.wait_for_function("navigator.serviceWorker.controller?.state==='activated'")
+        assert p.evaluate(
             "async()=>!!await caches.match(new URL('materials/canopy-lite.webp',document.baseURI))"
         )
         ctx.set_offline(True)
@@ -124,8 +124,24 @@ with sync_playwright() as api:
         tap("ok")
         status("fox", "Hanging")
         assert p.is_visible("#chapter")
+        tap("pause")
+        tap("home")
+        tap("life")
+        tap("fox")
+        p.wait_for_selector("#briefing")
+        tap("ok")
+        status("fox", "Hanging")
+        assert p.evaluate("trip.kind==='life' && trip.index===0")
+        tap("pause")
+        tap("home")
+        tap("survival")
+        tap("cockatoo")
+        p.wait_for_selector("#intensities button")
+        tap("ok")
+        status("cockatoo", "Perched")
+        assert p.evaluate("trip.kind==='survival' && trip.days===0")
         print(
-            "Airplane reload, preferences, Low, both animals, feeding and adventure guide OK"
+            "Airplane reload, preferences, Low, both animals, feeding and all five modes OK"
         )
         assert not errors, errors
     p.evaluate("world.dispatchEvent(new Event('webglcontextlost',{cancelable:true}))")

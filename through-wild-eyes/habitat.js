@@ -332,7 +332,7 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
       0.077,
       0.018,
     );
-    return { id, pos: end.add(new V(0, 0.049, 0)), yaw: Math.atan2(tx - X, Z - tz) };
+    return { id, out, pos: end.add(new V(0, 0.049, 0)), yaw: Math.atan2(tx - X, Z - tz) };
   });
   batch(sticks, "uv", texcoords, 2, branchMat);
   batch(

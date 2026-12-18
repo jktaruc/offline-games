@@ -1,6 +1,26 @@
 # Through Wild Eyes
 
-Ronin Lab’s two-animal preview offers **Adventures**, **Living World** and **Free Roam**. Choose a mode, then tap either animal. The setting is a real landscape. Let the scenery give it away.
+Choose one of five modes, then tap the cockatoo or flying fox. The setting is a real landscape. Let the scenery give it away.
+
+## Life Story
+
+Choose **Life Story** and tap **Begin flight**. Tap the arrow to face your first branch. Hold **Take off** or **Drop**, release to glide, then tap the gold prompt to land. Eat on the branch. Tap the numbered objective if you wander off course.
+
+* The cockatoo joins the flock, claims a tree, brings food to a chick and teaches it to fly.
+* The flying fox follows blossom at dusk, joins a colony, nurses a pup and leads it back to the roost.
+* Pause to review the ten goals. Each species resumes at its last branch. Finish a story to play as a descendant with different feeding and shelter sites.
+
+## Survival
+
+Pick an animal and a difficulty. Each combination has its own save and best streak. Eat, drink and settle at the marked shelter with at least 24 food and water. You can choose other feeding sites. Follow your current goal again by tapping the day counter.
+
+Use shelter to recover in dry heat. Glide in headwinds. Check health, security and your record in Pause. At zero health you recover on your starting branch and begin a fresh streak. **Relaxed** disables health loss.
+
+## Field journal
+
+Tap the book on the title screen or choose **Field journal** in Pause. The journal tracks six habitats, four skills and seven achievements per animal across modes. Glide 800 m to reach the full 6% saving on gliding energy in Life Story and Survival. Free Roam stays open.
+
+From the title screen journal, use **Export save** to back up both animals, all modes and preferences to a JSON file. **Import save** checks the file before asking to replace local progress. Export first to keep a copy.
 
 ## Adventures
 
@@ -25,7 +45,7 @@ Choose **Adventures** and an animal, then tap **Begin flight**. [Morning chorus]
 * Both species can take off from the same tree. Use the settings sliders icon on the title screen for Low startup, left-handed actions, steering sensitivity and reduced camera motion. Changing quality after loading requires a restart.
 * On desktop use WASD or arrows, Space to flap, C for camera, L for land or return, P for branch and Escape for pause. Drag to look around. Use 1–3 to select food, water or rest, E to interact and R to rest.
 
-The game uses local assets and prefers WebGL 2. Older iPads should use **Settings → Low**. A WebGL 1 fallback is available with compatible extensions. See the [device test limits](docs/MOBILE_PERFORMANCE_BUDGET.md#phase-3-tablet-compatibility). For offline play, finish a connected launch and let the game worker cache the park and its materials. The fallback links to the existing Explorer, which needs its own cache for offline use. Local key `through-wild-eyes.v2` stores preferences, adventure checkpoints and Living World progress. The game reads existing v1 preferences and preserves the original data. Explorer and both prototype saves remain separate.
+The game uses local assets and prefers WebGL 2. Older iPads should use **Settings → Low**. A WebGL 1 fallback is available with compatible extensions. See the [device test limits](docs/MOBILE_PERFORMANCE_BUDGET.md#phase-3-tablet-compatibility). For offline play, finish a connected launch and let the game worker cache the park and its materials. If you see the previous three-mode menu, leave it open while online to let the update finish, then reload. Keep site data to preserve your save. The fallback links to the existing Explorer, which needs its own cache for offline use. Local key `through-wild-eyes.v2` stores preferences, checkpoints, the journal and all mode progress. The game reads existing v1 preferences and preserves the original data. Explorer and both prototype saves remain separate.
 
 ## Benchmark
 
@@ -36,6 +56,10 @@ Serve the repository root on port 3000. Run with Python Playwright, Pillow and i
 ```sh
 node through-wild-eyes/tests/simulation.test.js
 node through-wild-eyes/tests/adventures.test.js
+node through-wild-eyes/tests/wings.test.js
+node through-wild-eyes/tests/progression.test.js
+python through-wild-eyes/tests/progression.py chromium
+python through-wild-eyes/tests/progression.py webkit
 python through-wild-eyes/tests/adventure.py chromium
 python through-wild-eyes/tests/adventure.py chromium --alternate
 python through-wild-eyes/tests/adventure.py webkit
@@ -50,6 +74,6 @@ python through-wild-eyes/tests/visual.py
 python through-wild-eyes/tests/cold.py
 ```
 
-The mechanics, Adventures and Living World harnesses intercept the flight script in their own pages and drive real inputs against deterministic simulation time with GPU submission disabled. Use adventure.py with `--capture` to render selected frames for the adventure screenshots. The tablet, play and cold sessions use unmodified WebGL. The visual test renders controlled poses from the real rigs and compares both the full image and animal region to fixed Chromium references. To deliberately refresh references and the silent review clip, run visual.py with `--update --movie` and FFmpeg with libx264. This clip uses a fixed simulation step and omits the DOM controls. It cannot demonstrate live device FPS. Review outputs before updating baselines.
+The mechanics, progression, Adventures and Living World harnesses intercept the flight script in their own pages and drive real inputs against deterministic simulation time with GPU submission disabled. Use adventure.py or progression.py with `--capture` to render selected frames. The tablet, play and cold sessions use unmodified WebGL. The visual test renders controlled poses from the real rigs and compares both the full image and animal region to fixed Chromium references. To deliberately refresh references and the silent review clip, run visual.py with `--update --movie` and FFmpeg with libx264. This clip uses a fixed simulation step and omits the DOM controls. It cannot demonstrate live device FPS. Use visual.py with `--wingbeat` for the separate one-fifth-speed flight check. Review outputs before updating baselines.
 
-[Visual review](docs/benchmark/) · [Motion clip](docs/benchmark/flight.mp4)
+[Visual review](docs/benchmark/) · [Motion clip](docs/benchmark/flight.mp4) · [Slow-motion wingbeats](docs/benchmark/wingbeat.mp4)
