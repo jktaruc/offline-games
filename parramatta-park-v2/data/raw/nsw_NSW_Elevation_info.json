@@ -1,0 +1,7 @@
+{
+ "error": {
+  "code": 500,
+  "message": "Service public/NSW_Elevation/ImageServer not found ",
+  "details": []
+ }
+}
