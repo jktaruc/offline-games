@@ -57,8 +57,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #credits a{color:inherit}
 #joyB{position:fixed;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(20,40,28,.22);display:none;z-index:6;pointer-events:none}
 #joyK{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(255,255,255,.85)}
-#card{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translate(-50%,calc(100% + 40px));width:min(460px,calc(100vw - 140px));padding:14px 16px;z-index:7;transition:transform .35s}
-#card.on{transform:translate(-50%,0)}
+#card{position:fixed;left:max(10px,env(safe-area-inset-left));right:136px;bottom:max(14px,env(safe-area-inset-bottom));transform:translateY(calc(100% + 40px));max-width:460px;max-height:45vh;overflow:auto;padding:14px 16px;z-index:7;transition:transform .35s}
+#card.on{transform:none}
 #card h3{margin:0 36px 4px 0;font-size:19px;color:var(--sand)}#card p{margin:0;font-size:14px}#card .src{margin-top:6px;color:#b9cbb9;font-size:12px}
 #card .tag{display:inline-block;margin-bottom:6px;padding:2px 10px;border-radius:99px;background:var(--acc);color:#1d2a12;font-size:12px;font-weight:800}
 #card .x{position:absolute;top:4px;right:4px;width:44px;height:44px;font-size:22px}
@@ -82,8 +82,8 @@ select,input[type=range]{width:100%;min-height:40px;background:rgba(255,255,255,
 body.photo #hud,body.photo #card,body.photo #tour,body.noui #hud,body.noui #card,body.noui #tour{display:none!important}
 body.photo #photoBar{display:flex}
 #showUI{position:fixed;right:10px;bottom:10px;z-index:9;display:none}body.noui:not(.photo) #showUI{display:block}
-@media (max-height:500px){#act{grid-template-columns:repeat(4,44px);gap:6px}.rb{width:44px;height:44px;font-size:11px}#mini{width:120px;height:84px}#maphint{display:none}#tour{top:auto;bottom:12px}}
-@media (max-width:520px){#mini{width:112px;height:96px}#compass{width:140px}#compassStrip{left:70px}#compass:after{left:69px}#act{grid-template-columns:repeat(2,48px)}.rb{width:48px;height:48px}#card{width:calc(100vw - 130px)}#credits{display:none}}
+@media (max-height:500px){#card{right:216px;max-height:60vh}#act{grid-template-columns:repeat(4,44px);gap:6px}.rb{width:44px;height:44px;font-size:11px}#mini{width:120px;height:84px}#maphint{display:none}#tour{top:auto;bottom:12px}}
+@media (max-width:520px){#mini{width:112px;height:96px}#compass{width:140px}#compassStrip{left:70px}#compass:after{left:69px}#act{grid-template-columns:repeat(2,48px)}.rb{width:48px;height:48px}#card{right:122px}#toast{top:150px}#credits{display:none}}
 
 /* 2D fallback map */
 #fallback{position:fixed;inset:0;z-index:35;overflow:auto;display:none;background:#efeee3;color:#1d2a20;padding:max(14px,env(safe-area-inset-top)) 14px 30px}

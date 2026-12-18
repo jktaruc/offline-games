@@ -1,12 +1,12 @@
 {
  "browser": "chromium",
- "when": "2026-12-18 23:35",
+ "when": "2026-12-18 23:38",
  "note": "Software-rendered headless browser; mobile cases are emulated, not physical devices.",
  "results": [
   {
    "test": "initial load (medium)",
    "ok": true,
-   "detail": "1.2s to interactive (local server, software GL)"
+   "detail": "1.5s to interactive (local server, software GL)"
   },
   {
    "test": "save migration: v1 stamps read from ppark-stamps",
@@ -25,8 +25,8 @@
   },
   {
    "test": "desktop: mouse-drag look",
-   "ok": false,
-   "detail": "yaw changed 0.00 rad"
+   "ok": true,
+   "detail": "yaw changed -0.75 rad"
   },
   {
    "test": "cycling mode",
@@ -61,7 +61,7 @@
   {
    "test": "perf sample captured",
    "ok": true,
-   "detail": "{\"fps\": 20.6, \"calls\": 255, \"triangles\": 415016, \"geometries\": 238, \"textures\": 38, \"heapMB\": 126, \"trees\": {\"hi\": 0, \"lo\": 14, \"imp\": 1314}, \"pixelRatio\": 0.85}"
+   "detail": "{\"fps\": 20.6, \"calls\": 255, \"triangles\": 415016, \"geometries\": 238, \"textures\": 38, \"heapMB\": 133, \"trees\": {\"hi\": 0, \"lo\": 14, \"imp\": 1314}, \"pixelRatio\": 0.85}"
   },
   {
    "test": "screenshot regression: baselines created (first run)",
@@ -71,7 +71,7 @@
   {
    "test": "mobile_portrait: loads, auto preset, HUD inside viewport without overlap",
    "ok": true,
-   "detail": "preset medium, 1.1s, boxes [{'id': 'tl', 'l': 10, 't': 10, 'r': 244, 'b': 142.59375}, {'id': 'mapWrap', 'l': 258, 't': 10, 'r': 380, 'b': 134.9375}, {'id': 'act', 'l': 276, 't': 616, 'r': 380, 'b': 832}]"
+   "detail": "preset medium, 1.2s, boxes [{'id': 'tl', 'l': 10, 't': 10, 'r': 244, 'b': 142.59375}, {'id': 'mapWrap', 'l': 258, 't': 10, 'r': 380, 'b': 134.9375}, {'id': 'act', 'l': 276, 't': 616, 'r': 380, 'b': 832}]"
   },
   {
    "test": "touch: virtual joystick walking",
@@ -91,12 +91,12 @@
   {
    "test": "mobile_landscape: loads, auto preset, HUD inside viewport without overlap",
    "ok": true,
-   "detail": "preset medium, 1.1s, boxes [{'id': 'tl', 'l': 10, 't': 10, 'r': 244.609375, 'b': 142}, {'id': 'mapWrap', 'l': 704, 't': 10, 'r': 834, 'b': 104}, {'id': 'act', 'l': 640, 't': 284, 'r': 834, 'b': 378}]"
+   "detail": "preset medium, 1.2s, boxes [{'id': 'tl', 'l': 10, 't': 10, 'r': 244.609375, 'b': 142}, {'id': 'mapWrap', 'l': 704, 't': 10, 'r': 834, 'b': 104}, {'id': 'act', 'l': 640, 't': 284, 'r': 834, 'b': 378}]"
   },
   {
    "test": "graphics preset low",
    "ok": true,
-   "detail": "1.1s, 0.0 fps (software GL)"
+   "detail": "1.2s, 0.0 fps (software GL)"
   },
   {
    "test": "graphics preset high",
@@ -135,14 +135,14 @@
   }
  ],
  "perf": {
-  "time_to_interactive_s": 1.2,
+  "time_to_interactive_s": 1.5,
   "medium_desktop_swiftshader": {
    "fps": 20.6,
    "calls": 255,
    "triangles": 415016,
    "geometries": 238,
    "textures": 38,
-   "heapMB": 126,
+   "heapMB": 133,
    "trees": {
     "hi": 0,
     "lo": 14,
