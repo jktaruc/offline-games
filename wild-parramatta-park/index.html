@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#123c3a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Wild — Parramatta Park</title>
+    <!-- Resolve the shared v2 material loader against its existing asset root. -->
+    <base href="../parramatta-park-v2/" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="../wild-parramatta-park/flight.css" />
+    <link
+      rel="preload"
+      href="../wild-parramatta-park/barlow.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
+  </head>
+  <body>
+    <canvas id="world" aria-label="Parramatta Park flight. Drag to look around."></canvas>
+    <section id="menu">
+      <div class="art"></div>
+      <div class="title">
+        <h1><span>Wild</span> <span>Parramatta Park</span></h1>
+      </div>
+      <div class="start">
+        <button id="play" class="gold"><i data-i="play"></i><span>Fly as a cockatoo</span></button>
+        <button id="guide" class="glass"><i data-i="game"></i>How to fly</button>
+      </div>
+      <div id="top">
+        <button class="round glass sound" aria-label="Sound"></button
+        ><button id="info" class="round glass" aria-label="About and credits">
+          <i data-i="info"></i>
+        </button>
+      </div>
+      <div id="loading" role="status" hidden>
+        <strong>Preparing the park</strong><progress max="1" value="0"></progress><span></span>
+      </div>
+      <noscript>Please enable JavaScript to fly.</noscript>
+    </section>
+    <section id="hud" hidden>
+      <div id="readout" class="glass">
+        <div id="state"><i data-i="feather"></i><strong></strong></div>
+        <small
+          ><i data-i="height"></i><span id="alt"></span> m &nbsp;·&nbsp;
+          <span id="vel"></span> km/h</small
+        >
+      </div>
+      <div id="toolbar">
+        <button class="glass" id="camera" aria-label="Switch camera">
+          <i data-i="camera"></i><span>3rd</span>
+        </button>
+        <button class="glass round" id="pause" aria-label="Pause"><i data-i="pause"></i></button>
+      </div>
+      <div id="hint" role="status"></div>
+      <button id="target" aria-label="Fly to marked perch" hidden>
+        <i data-i="branch"></i><span></span>
+      </button>
+      <div id="stick" role="group" aria-label="Steer by dragging">
+        <div class="base">
+          <b></b><b></b><b></b><b></b>
+          <div id="nub"></div>
+        </div>
+      </div>
+      <div id="controls">
+        <button id="perch" class="glass action" aria-label="Perch on nearby branch">
+          <i data-i="branch"></i>Perch
+        </button>
+        <button id="land" class="glass action" aria-label="Land on the ground">
+          <i data-i="down"></i>Land
+        </button>
+        <button id="flap" class="gold action"><i data-i="wing"></i><span>Take off</span></button>
+      </div>
+      <small id="credit"
+        >©
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a> ·
+        GA LiDAR · Mapzen</small
+      >
+    </section>
+    <dialog id="sheet">
+      <button id="close" class="round" aria-label="Close"><i data-i="close"></i></button>
+      <article id="tips">
+        <h2>How to fly</h2>
+        <div class="species">Sulphur-crested cockatoo</div>
+        <p>
+          <i data-i="wing"></i
+          ><span
+            ><strong>Tap to take off.</strong> Hold the wing button to climb. Let go to spread your
+            wings and glide.</span
+          >
+        </p>
+        <p>
+          <i data-i="game"></i
+          ><span
+            ><strong>Steer with your left thumb.</strong> Drag sideways to turn, up to lift your
+            beak or down to dive. Drag the scenery to look around.</span
+          >
+        </p>
+        <p>
+          <i data-i="branch"></i
+          ><span
+            ><strong>Tap a gold marker or Perch</strong> to swoop onto a branch within 48 m. Tap
+            Land for a ground landing. Flap to cancel either approach.</span
+          >
+        </p>
+        <p>
+          <i data-i="camera"></i
+          ><span
+            ><strong>Switch views</strong> with the camera button. Pause to start from another
+            tree.</span
+          >
+        </p>
+        <small
+          >Keyboard · WASD or arrows to steer, Space to flap, L to land, P to perch, C for camera,
+          Esc to pause.</small
+        >
+      </article>
+      <article id="about">
+        <h2>Parramatta Park</h2>
+        <p>
+          Fly as a sulphur-crested cockatoo from Old Government House to George Street and the
+          Parramatta River. This small flight area uses the
+          <a href="./" target="_blank" rel="noopener">2.0 park preview</a>. Trees, perches,
+          architecture and flight are interpretive.
+        </p>
+        <p>
+          Map data ©
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+            >OpenStreetMap contributors</a
+          >
+          (ODbL). Adapted LiDAR DEM © Commonwealth of Australia (Geoscience Australia) 2015, 2025,
+          <a href="https://doi.org/10.26186/89644" target="_blank" rel="noopener">5 m grid</a>,
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener"
+            >CC BY 4.0</a
+          >. Mapzen Terrain Tiles, Geoscience Australia 2017 and USGS.
+        </p>
+        <p>
+          Three.js · Poly Haven materials · Barlow Condensed by The Barlow Project Authors.
+          <a
+            href="https://github.com/jktaruc/offline-games/blob/main/docs/ASSET_MANIFEST.md"
+            target="_blank"
+            rel="noopener"
+            >Full credits</a
+          >
+        </p>
+      </article>
+      <article id="paused">
+        <h2>Paused</h2>
+        <div class="species">Sulphur-crested cockatoo</div>
+        <p>Start from another perch</p>
+        <div id="spots"><button>House</button><button>River</button><button>Gates</button></div>
+        <button class="secondary" id="help"><i data-i="game"></i>How to fly</button>
+        <button class="secondary sound"></button>
+        <button class="secondary" id="home"><i data-i="home"></i>Title screen</button>
+      </article>
+      <article id="error">
+        <h2>Flight unavailable</h2>
+        <p></p>
+        <a href="./">Open the park map</a>
+      </article>
+      <button id="ok" class="gold">Got it</button>
+    </dialog>
+    <script src="../wild-parramatta-park/game.js"></script>
+  </body>
+</html>

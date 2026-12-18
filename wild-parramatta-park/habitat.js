@@ -1,0 +1,348 @@
+// V2's shared terrain, vector surfaces, structure models and tree profiles.
+// Flight coordinates are metres east, up and south in the explorer's frame.
+function habitat(canvas, [D, detail, base, relief, profiles, groves, context]) {
+  const T = THREE,
+    V = T.Vector3;
+  const small = matchMedia("(pointer:coarse)").matches || innerWidth < 800;
+  const quality = small ? 1 : 2;
+  const renderer = new T.WebGLRenderer({ canvas, antialias: !small, alpha: false });
+  renderer.outputEncoding = T.sRGBEncoding;
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(61, 1, 0.024, 390);
+  const sun = new T.DirectionalLight("#fff0ce", 1.03);
+  sun.position.set(63, 78, -40);
+  scene.background = new T.Color("#b0dce9");
+  scene.fog = new T.Fog(0xc0dce1, 77, 340);
+  scene.add(new T.HemisphereLight("#deeefe", "#a59d87", 0.64), sun);
+  function fit() {
+    const aspect = innerWidth / innerHeight;
+    renderer.setPixelRatio(
+      Math.min(
+        devicePixelRatio || 1,
+        small ? 1.18 : 1.6,
+        Math.sqrt((small ? 455000 : 1900000) / (innerWidth * innerHeight)),
+      ),
+    );
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = aspect;
+    camera.fov = aspect < 1 ? 72 : 56;
+    camera.updateProjectionMatrix();
+  }
+  fit();
+  window.addEventListener("resize", fit);
+  if (base.byteLength !== 385 * 513 || relief.byteLength !== 129 * 97 * 2 || context.byteLength % 6)
+    throw Error("Incomplete park data");
+  const grid = Float32Array.from(new Uint8Array(base), (b) => (b - 12) / 5);
+  const patch = new DataView(relief);
+  for (let j = 0; j < 97; j++)
+    for (let i = 0; i < 129; i++)
+      grid[(240 + j) * 385 + 176 + i] = patch.getInt16((j * 129 + i) * 2, true) / 100;
+  function H(x, z) {
+    const u = Math.max(0, Math.min(383.99, (x + 640) / 4)),
+      v = Math.max(0, Math.min(511.99, (z + 960) / 4)),
+      i = Math.floor(u) + 385 * Math.floor(v),
+      a = u % 1,
+      b = v % 1;
+    const h = (k) => grid[i + k];
+    return a + b <= 1
+      ? h(0) * (1 - a - b) + h(1) * a + h(385) * b
+      : h(386) * (a + b - 1) + h(385) * (1 - a) + h(1) * (1 - b);
+  }
+  // The far ground only shows through beyond the shared fine surface mask.
+  const page = document.createElement("canvas");
+  page.width = 1536;
+  page.height = 2048;
+  const ink = page.getContext("2d");
+  ink.translate(640, 960);
+  ink.fillStyle = "#a1a585";
+  ink.fillRect(-640, -960, 1536, 2048);
+  function trace(c, a) {
+    c.beginPath();
+    for (const p of a) c.lineTo(...p);
+  }
+  function fill(a, c) {
+    trace(ink, a);
+    ink.fillStyle = c;
+    ink.fill();
+  }
+  for (const a of D.park) fill(a, "#8f9f52");
+  for (const a of D.water) fill(a, "#497779");
+  for (const [a, w] of D.roads) {
+    trace(ink, a);
+    ink.lineWidth = w;
+    ink.strokeStyle = w > 4 ? "#777977" : "#d9cab7";
+    ink.stroke();
+  }
+  for (const [a] of D.buildings) fill(a, "#9d9383");
+  const texture = new T.CanvasTexture(page);
+  texture.encoding = T.sRGBEncoding;
+  const nature = landscape({
+    scene,
+    renderer,
+    quality,
+    D,
+    detail,
+    H,
+    texture,
+    sun,
+    profiles,
+    trace,
+  });
+  for (let x = -128; x < 896; x += 256)
+    for (let z = -448; z < 832; z += 256) {
+      const g = new T.PlaneGeometry(256, 256, 64, 64);
+      g.rotateX(-Math.PI / 2);
+      const a = g.attributes.position;
+      for (let i = 0; i < a.count; i++) {
+        const u = a.getX(i) + 128 + x,
+          v = a.getZ(i) + 128 + z;
+        a.setXYZ(i, u, H(u, v), v);
+        g.attributes.uv.setXY(i, (u + 640) / 1536, 1 - (v + 960) / 2048);
+      }
+      g.computeVertexNormals();
+      const m = new T.Mesh(g, nature.landMat);
+      m.receiveShadow = true;
+      scene.add(m);
+    }
+  heritage({ scene, H, detail, solids: [], quality });
+  const trees = [];
+  function tree(x, z, kind, scale, authored) {
+    const y = H(x, z);
+    if (y < -0.25) return;
+    trees.push({
+      x,
+      y,
+      z,
+      kind,
+      scale,
+      angle: (x * 37 + z * 71) % 6.28,
+      pilot: authored || (x > 115 && x < 520 && z > 28 && z < 363),
+      authored,
+    });
+  }
+  for (const p of groves) tree(...p, true);
+  const data = new DataView(context);
+  for (let i = 0; i < context.byteLength; i += 6) {
+    const x = data.getInt16(i, true) / 10,
+      z = data.getInt16(i + 2, true) / 10;
+    if (x > -210 && x < 830 && z > -300 && z < 700)
+      tree(x, z, data.getUint8(i + 4) >> 6, data.getUint8(i + 5) / 154, false);
+  }
+  nature.plant(trees);
+  // A flying camera may pass straight through leaf clusters. Cut back
+  // only the sprays near the lens, preserving the explorer’s wind shader.
+  const canopy = new Set();
+  for (const m of scene.children) {
+    if (m.isInstancedMesh && m.material.alphaTest > 0) canopy.add(m.material);
+  }
+  for (const mat of canopy) {
+    const wind = mat.onBeforeCompile;
+    mat.onBeforeCompile = function (shader, renderer) {
+      wind.call(this, shader, renderer);
+      shader.vertexShader =
+        "varying vec3 flightPos;\n" +
+        shader.vertexShader.replace(
+          "#include <project_vertex>",
+          "#include <project_vertex>\nflightPos=mvPosition.xyz;",
+        );
+      shader.fragmentShader =
+        "varying vec3 flightPos;\n" +
+        shader.fragmentShader.replace(
+          "#include <alphatest_fragment>",
+          `
+        float dist=length(flightPos);
+        float along=max(0.,-flightPos.z/dist);
+        float guard=2.4 + pow(along,6.)*3.6;
+        diffuseColor.a*=smoothstep(guard,guard+4.,dist);
+        #include <alphatest_fragment>
+       `,
+        );
+    };
+    mat.customProgramCacheKey = () => (mat.vertexColors ? "flight-sprays" : "flight-crowns");
+  }
+  // Noller Footbridge. Match the pilot deck and handrails with instanced beams.
+  const [[x, z], [u, v]] = D.bridges[0],
+    L = Math.hypot(u - x, v - z);
+  const low = Math.max(1, H(x, z)) + 0.14,
+    high = Math.max(1, H(u, v)) + 0.14;
+  const deck = new T.Group();
+  deck.position.set((x + u) / 2, (low + high) / 2, (z + v) / 2);
+  deck.rotation.set(Math.atan2(low - high, L), Math.atan2(u - x, v - z), 0, "YXZ");
+  scene.add(deck);
+  const boards = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), 60);
+  deck.add(boards);
+  let count = 0;
+  function board(X, Y, Z, w, h, d, c) {
+    boards.setMatrixAt(count, new T.Matrix4().makeScale(w, h, d).setPosition(X, Y, Z));
+    boards.setColorAt(count++, new T.Color(c).convertSRGBToLinear());
+  }
+  board(0, -0.22, 0, 2, 0.44, L + 0.5, 0xae9b79);
+  for (const sign of [-1, 1]) {
+    for (let i = -L / 2; i <= L / 2; i += 2.5)
+      board(sign * 0.98, 0.6, i, 0.12, 1.2, 0.12, 0x45504b);
+    for (const y of [0.53, 1.17]) board(sign * 0.98, y, 0, 0.14, 0.1, L, 0xe7dfcd);
+  }
+  boards.count = count;
+  // Conservative clearance envelopes give the bird time to climb before the roofline.
+  const house = H(220, 236),
+    gate = H(480, 308);
+  function obstacle(X, Z) {
+    const f = ((X - x) * (u - x) + (Z - z) * (v - z)) / (L * L);
+    if (f >= 0 && f <= 1 && Math.abs((X - x) * (v - z) - (Z - z) * (u - x)) / L < 1.26)
+      return low + f * (high - low) + 1.26;
+    let a = X - 218.3,
+      b = Z - 236.9;
+    if (Math.abs(a) < 30 && Math.abs(b) < 35) {
+      const i = Math.abs(0.272 * a - 0.962 * b),
+        j = 0.962 * a + 0.272 * b;
+      if (i < 11 && j > -8.5 && j < 11.8) return house + 10.7;
+      if (i < 28.3 && j > -17 && j < 5.3) return house + 8;
+    }
+    a = X - 479.8;
+    b = Z - 309.43;
+    const i = 0.215 * a - 0.977 * b,
+      j = 0.977 * a + 0.215 * b;
+    if (i > -7 && i < 14.5 && j > -6.5 && j < 5) return gate + (i > -3 && i < 6 ? 13.8 : 7);
+    return -Infinity;
+  }
+  const branchMat = new T.MeshLambertMaterial({
+    map: pixels("bark_bluegum", "#887662", quality),
+    color: 0xddc8ac,
+  });
+  // Static limbs and gum leaves are two draw calls for the whole corridor.
+  const sticks = [],
+    texcoords = [],
+    leaves = [],
+    tints = [];
+  function twig(a, b, r, s) {
+    const d = b.clone().sub(a),
+      length = d.length();
+    const g = new T.CylinderGeometry(s, r, length + 0.012, 9);
+    g.applyMatrix4(
+      new T.Matrix4().makeRotationFromQuaternion(
+        new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.normalize()),
+      ),
+    );
+    g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    const { position, uv } = g.attributes;
+    for (const i of g.index.array) {
+      sticks.push(position.getX(i), position.getY(i), position.getZ(i));
+      texcoords.push(uv.getX(i), uv.getY(i) * Math.max(0.35, length * 0.9));
+    }
+    g.dispose();
+  }
+  function tips(p, out, side, id) {
+    const a = p.clone().addScaledVector(out, 0.29);
+    const b = a.clone().addScaledVector(out, 0.44).addScaledVector(side, 0.23);
+    b.y += 0.14;
+    const c = b.clone().addScaledVector(out, 0.45).addScaledVector(side, -0.27);
+    c.y += 0.27;
+    twig(a, b, 0.045, 0.031);
+    twig(b, c, 0.032, 0.012);
+    const fork = b.clone().addScaledVector(side, 0.4).addScaledVector(out, 0.28);
+    fork.y -= 0.125;
+    twig(b, fork, 0.024, 0.008);
+    for (let j = 0; j < 21; j++) {
+      const angle = j * 2.39 + id;
+      const start = b.clone().lerp(j % 2 ? c : fork, 0.2 + (0.8 * j) / 20);
+      const mid = start.clone().add(new V(Math.sin(angle) * 0.1, -0.045, Math.cos(angle) * 0.1));
+      const end = mid.clone().addScaledVector(out, 0.055);
+      end.y -= 0.13 + 0.05 * Math.sin(angle);
+      const edge = new V(Math.cos(angle) * 0.02, 0, -Math.sin(angle) * 0.02);
+      const col = new T.Color(
+        [0x809754, 0xafb458, 0x52744b, 0x596e32][j % 4],
+      ).convertSRGBToLinear();
+      for (const v of [start, mid.clone().add(edge), end, start, end, mid.clone().sub(edge)]) {
+        leaves.push(v.x, v.y, v.z);
+        tints.push(col.r, col.g, col.b);
+      }
+    }
+  }
+  function batch(pos, attr, values, n, material) {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute(attr, new T.Float32BufferAttribute(values, n));
+    g.computeVertexNormals();
+    const m = new T.Mesh(g, material);
+    m.castShadow = true;
+    scene.add(m);
+  }
+  // Game branches sprout from the actual transformed centre lines of the v2 trees.
+  // Tree index, endpoint x/z, height above trunk base, initial look-at x/z.
+  const sites = [
+    [21, 250, 234, 4.15, 218, 238],
+    [56, 216, 125, 6.1, 170, 78],
+    [1, 464, 295, 7.4, 480, 309],
+    [29, 278, 243, 7.3, 244, 237],
+    [34, 248, 267, 6.4, 305, 281],
+    [16, 367, 291, 7.3, 270, 273],
+    [14, 382, 306, 5.9, 461, 307],
+    [7, 446, 313, 6.5, 367, 292],
+    [12, 403, 269, 6.3, 438, 291],
+    [6, 455, 319, 6, 477, 308],
+    [37, 232, 188, 6, 225, 112],
+    [45, 213, 72, 5.4, 180, 86],
+    [49, 268, 81, 6.8, 229, 102],
+    [54, 163, 106, 6.5, 220, 105],
+    [57, 244, 130, 5.8, 221, 88],
+    [4, 446, 283, 6, 473, 307],
+    [25, 279, 225, 4.4, 345, 285],
+    [19, 346, 239, 5.4, 324, 284],
+    [32, 308, 255, 6, 373, 292],
+    [35, 224, 275, 5.6, 334, 290],
+    [39, 204, 204, 6.3, 235, 228],
+    [38, 209, 188, 6.9, 214, 135],
+    [58, 263, 137, 3.9, 223, 108],
+    [52, 302, 104, 4.3, 239, 97],
+  ];
+  const perches = sites.map(([index, X, Z, h, tx, tz], id) => {
+    const t = trees[index],
+      origin = new V(t.x, t.y, t.z);
+    const line = profiles[t.kind].wood[0];
+    const root = line.filter((p) => p[1] * t.scale < h * 0.77).pop();
+    const basePoint = new V(...root)
+      .multiplyScalar(t.scale)
+      .applyAxisAngle(new V(0, 1, 0), t.angle)
+      .add(origin);
+    const end = new V(X, t.y + h, Z);
+    const out = end.clone().sub(basePoint);
+    out.y = 0;
+    out.normalize();
+    const side = new V(out.z, 0, -out.x);
+    const elbow = basePoint.clone().lerp(end, 0.42).addScaledVector(side, 0.36);
+    const tip = end.clone().addScaledVector(out, -0.47);
+    twig(basePoint, elbow, 0.159, 0.107);
+    twig(elbow, tip, 0.109, 0.052);
+    twig(tip, end.clone().addScaledVector(out, 0.3), 0.054, 0.045);
+    tips(end, out, side, id);
+    twig(
+      elbow,
+      elbow
+        .clone()
+        .addScaledVector(side, 1.1)
+        .add(new V(0, 1.6, 0.2)),
+      0.077,
+      0.018,
+    );
+    return { id, pos: end.add(new V(0, 0.049, 0)), yaw: Math.atan2(tx - X, Z - tz) };
+  });
+  batch(sticks, "uv", texcoords, 2, branchMat);
+  batch(
+    leaves,
+    "color",
+    tints,
+    3,
+    new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }),
+  );
+  return {
+    scene,
+    renderer,
+    camera,
+    nature,
+    trees: trees.filter((t) => t.pilot),
+    H,
+    perches,
+    obstacle,
+    small,
+  };
+}
