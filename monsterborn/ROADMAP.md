@@ -89,3 +89,4 @@ Field controls and the Phase 12f upgrade check are complete. See the campaign re
 Combat and equipment gates passed in Chromium, including the weak-kit run and a separate crafting scenario.
 The original evolution tree now accepts additional campaign deeds. All six specialist routes have browser checks.
 Companion duty progression and food recruitment are implemented. Longer personal stories remain open.
+Work, southern treaty terms and supply-funded travel passed both campaign replays. Further expansion is optional after the ending.

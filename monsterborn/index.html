@@ -2870,11 +2870,16 @@ function claim(k,status){
    f.history.verdict=t.name+' '+reason+' · Trust '+(response>0?'+':'')+response+'.'
    if(response<0)toast(f.name+' · '+f.history.verdict)
  }
- if(status==='held'){raiseThreat(4)}
+ if(status==='held'){raiseThreat(4);f.supply=1}
  toast(t.name+' · '+status)
 }
 function border(k){
  const t=tribes[k],f=tribeState(k),cost=t.want,price=hasGift('oath')?2:3
+ const project=k==='ssarak'?['stone',2,'repair the lake jetty']:k==='warboss'?['iron',1,'mend the cooking pots']:null
+ const extra=project&&f.trust<2
+ const terms=extra?' + '+project[1]+' '+project[0]:''
+ const force=fols.filter(a=>a.mode==='follow'&&!a.down&&a.loyalty>=55&&dist(a,P)<290).length
+ const required=k==='warboss'?3:k==='ssarak'?2:0
  const choices=[]
  if(loyal(k)){
    choices.push(['Supply outpost · 2 '+cost,()=>{
@@ -2888,10 +2893,12 @@ function border(k){
    choices.push(['Trade 2 '+cost+' for 1 '+t.offer,()=>{
      G.res[cost]-=2;G.res[t.offer]++;f.trust=Math.min(3,f.trust+1);toast(t.name+' trust +1')
    },G.res[cost]>=2])
-   choices.push(['Ally · trust 2 or authority 4 · '+price+' '+cost,()=>{
+   choices.push(['Ally · trust 2 or authority 4 · '+price+' '+cost+terms,()=>{
+     if(extra)G.res[project[0]]-=project[1]
      G.res[cost]-=price;claim(k,'allied')
-   },G.res[cost]>=price&&(f.trust>=2||authority()>=4)])
-   choices.push(['Demand surrender · authority 6',()=>claim(k,'held'),authority()>=6])
+   },G.res[cost]>=price&&(f.trust>=2||authority()>=4&&(!extra||G.res[project[0]]>=project[1]))])
+   choices.push(['Demand surrender · authority 6'+(required?' · '+force+'/'+required+' nearby at 55 trust':''),
+     ()=>claim(k,'held'),authority()>=6&&force>=required])
    if(k==='ssarak')choices.push(['Challenge Ssarak',duelSsarak,!G.flags.duel])
    else if(k==='ash')choices.push(['Challenge Kes',()=>{
      f.status='contested';spawnChief()
@@ -2902,7 +2909,7 @@ function border(k){
    }])
  }
  choose(t.name,t.leader+' · '+f.status+' · Trust '+f.trust+' · '+rankName()+' · Authority '+authority()+
-   (loyal(k)?' · Stores '+f.supply+'. Keep the outpost supplied for local support.':'. Trade twice or bring authority. Seizing land raises notoriety.'),choices)
+   (loyal(k)?' · Stores '+f.supply+'. After Hold the line, trust 2 and one store buy safe passage on the map when both ends are clear.':(extra?'. Help '+project[2]+' or trade twice to waive this cost.':'. Trade twice or bring authority.')+' Seizing land raises notoriety.'),choices)
 }
 function spawnChief(){
  if(tribeState('ash').status!=='contested'||mobs.some(m=>!m.dead&&m.chief==='ash'))return
@@ -3637,22 +3644,41 @@ function buildingSite(k,label,action,fn){
 buildingSite('farm','Camp hearth','Meals',hearth)
 buildingSite('forge','Workshop','Forge',workshop)
 
+// The village display and active simulation share one rate, in units per second.
+function workRate(v){
+ return (v.name?2:1)*(v.practice?.[v.job]>=45?1.25:1)/(v.job==='wood'?14:18)
+}
+function production(job){
+ return G.vil.reduce((rate,v)=>rate+(v.job===job?workRate(v):0),0)*(G.camp.food?1.5:1)
+}
+function needs(){
+ if(G.bld.palisade&&G.bld.forge)return ''
+ const pending=['palisade','forge'].filter(k=>!G.bld[k])
+ const items=[]
+ for(const job of ['wood','stone','iron']){
+   const gap=pending.reduce((sum,k)=>sum+(BLD[k].cost[job]||0),0)-G.res[job]
+   if(gap<=0)continue
+   const rate=production(job)
+   items.push(gap+' '+job+' · '+(rate?'~'+Math.ceil((gap-G.acc[job])/rate)+'s':job==='iron'?'trade or loot':'assign workers'))
+ }
+ return items.length?'Fortify at current rates · '+items.join(' / '):'Enough supplies to fortify'
+}
 function villageMenu(){S='menu';renderVillage()}
 function canPay(c){return Object.keys(c).every(k=>G.res[k]>=c[k])}
 function renderVillage(){S='menu';const r=G.res;
  const tabs=`<div class="tabs">${[['build','Build'],['gob','Goblins'],['fol','Followers'],['rest','Rest']].map(([k,n])=>`<button data-t="${k}" aria-pressed="${vtab===k}">${n}</button>`).join('')}</div>`;
  let body='';
- if(vtab==='build')body=`<p class="sub">Wood ${r.wood} · Stone ${r.stone} · Iron ${r.iron} · Meat ${r.meat}</p><div class="cards">${Object.keys(BLD).map(k=>{const b=BLD[k],own=G.bld[k],full=own>=b.max;const cost=Object.entries(b.cost).map(([a,v])=>v+' '+a).join(', ');
+ if(vtab==='build')body=`<p class="sub">Wood ${r.wood} · Stone ${r.stone} · Iron ${r.iron} · Meat ${r.meat}${G.q>=6?'<br>'+needs():''}</p><div class="cards">${Object.keys(BLD).map(k=>{const b=BLD[k],own=G.bld[k],full=own>=b.max;const cost=Object.entries(b.cost).map(([a,v])=>v+' '+a).join(', ');
   return`<button class="card construct" data-b="${k}" style="--site:${({hut:1,farm:6,palisade:8,forge:2,shrine:5,tower:3})[k]}" ${full||!canPay(b.cost)?'disabled':''}><span class="tag">${full?'Built':cost}${b.max>1?` · ${own}/${b.max}`:''}</span><b>${b.n}</b><small>${b.d}</small></button>`}).join('')}</div>`;
  if(vtab==='fol')body=`<p class="sub">${standingLine()}<br>Named monsters: ${folCount()}/${folCap()} slots (bosses don't use slots). Choose a companion to change orders or share food.</p><div class="fl">${fols.length?fols.map((f,i)=>`<div><b>${esc(f.name)}</b><span>${f.history.rite?companionForm(f):f.evo?EVN[f.k]:MOB[f.k].n} · ${roleOf(f)} · Lv ${f.lv} · ${f.down?'recovering':Math.ceil(f.hp)+'/'+f.max+' HP'}</span><button data-m="${i}">${duties[f.mode]} · ${f.loyalty} trust</button></div>`).join(''):'<div><span>No one yet. Weaken a monster and press Use to name it.</span></div>'}</div>`;
- if(vtab==='gob'){const rate=j=>Math.round(G.vil.filter(v=>v.job===j).reduce((a,v)=>a+(v.name?2:1),0)*(j==='wood'?3:2.4)*(G.camp.food?1.5:1)*10)/10;
-  body=`<p class="sub">${G.vil.length} goblins live here. Tap a job to change it. Named goblins work twice as hard and can join your party.<br>Making ${rate('wood')} wood and ${rate('stone')} stone per minute. Rescue lost goblins in the wild to grow the village.</p><div class="fl">${G.vil.map((v,i)=>`<div><b>${v.name?esc(v.name):'Unnamed goblin'}</b><span>${JOBS[v.job]}</span><button data-j="${i}">Job: ${JOBS[v.job]}</button>${v.name?`<button data-p="${i}">Join party</button>`:`<button data-nm="${i}">Name (10 magicules)</button>`}</div>`).join('')}</div>`}
+ if(vtab==='gob'){const rate=j=>Math.round(production(j)*600)/10
+  body=`<p class="sub">${G.vil.length} goblins live here. Tap a job to change it. Named goblins work twice as hard and can join your party.<br>Making ${rate('wood')} wood and ${rate('stone')} stone per minute. Work for 45s to earn +25% in that job.<br>${G.q>=6?needs():'Rescue lost goblins to grow the village.'}</p><div class="fl">${G.vil.map((v,i)=>`<div><b>${v.name?esc(v.name):'Unnamed goblin'}</b><span>${JOBS[v.job]}${v.practice?.[v.job]>=45?' ★':''}</span><button data-j="${i}">Job: ${JOBS[v.job]}</button>${v.name?`<button data-p="${i}">Join party</button>`:`<button data-nm="${i}">Name (10 magicules)</button>`}</div>`).join('')}</div>`}
  if(vtab==='rest')body=`<p class="sub">Resting heals you fully, brings back hurt followers and saves the game. You will wake here if you fall.</p><div class="row"><button class="big" id="rest">Rest and save</button></div>`;
  show(`<div class="panel"><h2>${esc(G.vname||'Goblin camp')}</h2>${tabs}${body}<div class="row"><button class="big alt" id="vx">Leave</button></div></div>`);
  ov.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{vtab=b.dataset.t;renderVillage();ov.querySelector(`[data-t="${vtab}"]`).focus()});
  ov.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const k=b.dataset.b,d=BLD[k];if(!canPay(d.cost)||G.bld[k]>=d.max)return;for(const a in d.cost)G.res[a]-=d.cost[a];G.bld[k]++;markBuildings();rebuildVil();
   if(k==='shrine'){P.maxMp+=40;P.mpr+=1.5}if(k==='palisade')G.totem=totemMax();toast(d.n+' built!','#b6f36a');burst(VC.x,VC.y,'#e0c27a',20);save();renderVillage()});
- ov.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{const v=G.vil[+b.dataset.j];v.job=JOBK[(JOBK.indexOf(v.job)+1)%JOBK.length];renderVillage();const nb=ov.querySelector(`[data-j="${b.dataset.j}"]`);if(nb)nb.focus()});
+ ov.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{const v=G.vil[+b.dataset.j];v.job=JOBK[(JOBK.indexOf(v.job)+1)%JOBK.length];save();renderVillage();const nb=ov.querySelector(`[data-j="${b.dataset.j}"]`);if(nb)nb.focus()});
  ov.querySelectorAll('[data-nm]').forEach(b=>b.onclick=()=>{const v=G.vil[+b.dataset.nm];if(P.mp<10){toast('Naming needs 10 magicules','#8fd3ff');return}openName('Name this goblin','A named goblin grows stronger, works harder and can fight at your side.',rname(),nm=>{P.mp-=10;v.name=nm;G.named++;toast(nm+' bows to you, chief!','#b6f36a');vtab='gob';villageMenu()})});
  ov.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const i=+b.dataset.p,v=G.vil[i];if(folCount()>=folCap()){toast('No room: build more huts ('+folCount()+'/'+folCap()+')','#ffb3a6');return}G.vil.splice(i,1);const f=addFol('goblin',v.name);f.x=VC.x;f.y=VC.y;rebuildVil();toast(v.name+' joins your party!','#b6f36a');renderVillage()});
  ov.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>orders(fols[+b.dataset.m]))
@@ -3938,21 +3964,49 @@ function questTrail(){
  if(!path.length||dist(path.at(-1),goal)>60)return null
  return {goal,path}
 }
+function safePassages(){
+ if(G.q<9||G.q===11||!G.flags.raid1||raid||P.inv>0||P.acd>0||P.tgt?.m)return []
+ const danger=point=>mobs.some(m=>canStrike(m)&&(MOB[m.k].agg||m.angry)&&dist(m,point)<260)
+ if(danger(P))return []
+ const home=dist(P,VC)<160
+ const trips=[]
+ for(const [key,t] of Object.entries(tribes)){
+   const pact=tribeState(key),post=tp(t.tile)
+   if(!loyal(key)||pact.supply<1||pact.trust<2||!discovered(post))continue
+   if(!home&&dist(P,post)>110)continue
+   const end=home?post:{x:VC.x,y:VC.y+64}
+   if(!blocked(end.x,end.y,pr())&&!danger(end))trips.push({end,pact,name:home?t.name:G.vname||'Camp'})
+ }
+ return trips
+}
 function toggleMap(){
  if(bigmap){bigmap=false;hide();S='play';return}
  bigmap=true;S='menu'
  const travel=G.q>=2&&!woodland&&!chamberView
- const places=knownPlaces(),guide=questTrail()
+ const places=knownPlaces(),guide=questTrail(),trips=travel?safePassages():[]
  if(interruptedTrip?.questTrip&&interruptedTrip.q!==G.q)interruptedTrip=null
  show(`<div class="panel atlas">
    <header><h2>Greenmire</h2><button class="big alt" id="mx">Close</button></header>
    <canvas id="bm" class="bigmap" width="450" height="360" aria-label="Explored regions of Greenmire"></canvas>
    <p class="keys"><strong>${esc($('qt').textContent)}</strong> · ${explPct()}% explored<br>You · white &nbsp; Goal · amber &nbsp; Finds · blue &nbsp; Fog · dark${raid?' &nbsp; Raiders · red ('+raid.left+')':''}</p>
    <p class="sub" id="legend" role="status">${travel?'Choose a landmark or tap explored ground to walk there.':'Meet Elder Gobb and leave the opening paths to walk from the map.'}</p>
-   <div id="landmarks">${travel&&interruptedTrip?'<button id="resumeTrip">Resume walk</button>':''}${guide?'<button id="walkQuest">◇ Walk to objective</button>':''}${places.map((o,i)=>`<button data-place="${i}">${esc(o.name)}</button>`).join('')}</div>
+   <div id="landmarks">${trips.map((t,i)=>`<button data-trip="${i}">Escort to ${esc(t.name)} · 1 store</button>`).join('')}${travel&&interruptedTrip?'<button id="resumeTrip">Resume walk</button>':''}${guide?'<button id="walkQuest">◇ Walk to objective</button>':''}${places.map((o,i)=>`<button data-place="${i}">${esc(o.name)}</button>`).join('')}</div>
    <p class="keys">${caches.filter(c=>!taken(c)&&discovered(c)).map(c=>esc(c.where)+" · "+esc(outfits[c.rank].weapon)+" &amp; "+esc(outfits[c.rank].armour)).join("<br>")}</p>
    ${P.tgt?.mapTrip?'<button class="big" id="stopTrip">Stop walking</button>':''}</div>`)
  $('mx').onclick=toggleMap
+ for(const b of ov.querySelectorAll('[data-trip]'))b.onclick=()=>{
+   const {end,pact}=trips[b.dataset.trip]
+   pact.supply--
+   selectedNode=interruptedTrip=P.tgt=shownTarget=null
+   Object.assign(P,end);reveal(P.x,P.y)
+   fols.forEach((f,i)=>{
+     if(f.mode!=='follow'||f.down)return
+     f.route=f.foe=f.slot=f.post=null
+     Object.assign(f,end);Object.assign(f,formation(f,P,i,false));unstick(f)
+   })
+   setOrder('follow');toggleMap();hudT=0;save();cue('find')
+   toast('Your escort used one outpost store.')
+ }
  if($('resumeTrip'))$('resumeTrip').onclick=()=>{
    const goal=interruptedTrip.questTrip?guide?.goal:interruptedTrip
    if(goal)walk(goal.x,goal.y)
@@ -4457,7 +4511,11 @@ function update(dt){
  campTick(dt)
  worldTick(dt)
  const workTime=dt*(G.camp.food?1.5:1)
- for(const D of G.vil){if(D.job==='wood')G.acc.wood+=(D.name?2:1)/20*workTime;if(D.job==='stone')G.acc.stone+=(D.name?2:1)/25*workTime}
+ for(const D of G.vil)if(D.job==='wood'||D.job==='stone'){
+   const practice=D.practice??={}
+   practice[D.job]=Math.min(45,(practice[D.job]||0)+dt)
+   G.acc[D.job]+=workRate(D)*workTime
+ }
  for(const k of['wood','stone'])if(G.acc[k]>=1){const n=Math.floor(G.acc[k]);G.acc[k]-=n;G.res[k]+=n}
  // village buildings
  if(G.bld.farm){farmT+=dt;if(farmT>=40){farmT=0;G.res.meat++;}}

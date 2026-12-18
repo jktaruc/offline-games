@@ -715,6 +715,53 @@ def tusker(fresh,js,tick,click,page,shot,**kw):
     shot('specialist')
 
 
+@case(19)
+def economy(fresh,js,tick,click,page,shot,**kw):
+    fresh("""G.q=7;Object.assign(P,{x:VC.x,y:VC.y+38})
+        G.vil.forEach((v,i)=>{v.name='Worker'+i;v.job=i<3?'wood':'stone'})
+        G.res.iron=4;spawnT=1000""")
+    click('[data-a=use]')
+    click('[data-t=gob]')
+    assert '22 stone · ~99s' in page.inner_text('#ov')
+    shot('jobs')
+    click('#vx')
+    elapsed=js("""(()=>{
+        let t=0
+        while(t<140 && (G.res.wood<30||G.res.stone<22)){update(.04);t+=.04}
+        return t
+    })()""")
+    print('Fortification material seconds',elapsed)
+    assert 87 < elapsed < 90
+    fresh("""G.q=9;G.flags.raid1=1;G.bld.hut=1;claim('alpha','allied');G.res.wood=7
+       Object.assign(P,{x:SSNPC.x-36,y:SSNPC.y})""")
+    click('[data-a=use]')
+    assert page.is_disabled('[data-choice="1"]')
+    shot('jetty')
+    for _ in range(2):
+        click('[data-choice="0"]')
+        tick(.25)
+        click('[data-a=use]')
+    click('[data-choice="1"]')
+    assert js("loyal('ssarak')&&G.res.wood===0&&G.res.iron===2")
+    fresh("""G.q=9;G.flags.raid1=1;claim('alpha','allied');reveal(...Object.values(tp(tribes.alpha.tile)))
+          Object.assign(P,{x:VC.x,y:VC.y+50});addFol('goblin','Thorn');P.inv=2""")
+    click('#mapBtn')
+    assert not page.locator('[data-trip]').count()
+    click('#mx')
+    tick(2.5)
+    click('#mapBtn')
+    shot('escort')
+    click('[data-trip="0"]')
+    tick(.25)
+    assert js("dist(P,tp(tribes.alpha.tile))<2&&dist(fols[0],P)<135&&tribeState('alpha').supply===1")
+    click('#mapBtn')
+    click('[data-trip="0"]')
+    tick(.4)
+    page.reload()
+    click('#cont')
+    assert js("dist(P,VC)<90&&!tribeState('alpha').supply")
+
+
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',0),game.Server)
     threading.Thread(target=server.serve_forever,daemon=True).start()

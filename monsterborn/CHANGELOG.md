@@ -9,6 +9,7 @@
 - Dodge with L or the new action button. Leave a mage’s ring or interrupt the cast with a skill. Watch for shields and Aldric’s Sunfall. Boss allies recover after three attacks.
 - Find gear on the map or visit the forge. Compare reach, power and dodge recovery. Defeat a knight for a plate and earn armour penetration from Aldric.
 - Try Offer near a calm boar. Companions learn a duty after three shifts and remember how you settled a border.
+- Workers specialise after 45 seconds. Check your stock and work estimates at the totem. Help repair the jetty or the Mire pots, trade for trust, and spend outpost stores on escorted travel after the first defence.
 
 ## Phase 12 · Greenmire Forest
 
