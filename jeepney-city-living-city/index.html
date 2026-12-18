@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016" data-edition="free">
+<html lang="en" data-build="v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446" data-edition="free">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Jeepney City</title>
-  <link rel="stylesheet" href="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/style.css" />
-  <link rel="icon" href="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/icon.png" />
-  <link rel="manifest" href="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/manifest.webmanifest" />
+  <link rel="stylesheet" href="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/style.css" />
+  <link rel="icon" href="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/icon.png" />
+  <link rel="manifest" href="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/manifest.webmanifest" />
 </head>
 <body>
   <div class="screen" id="boot" role="status" aria-live="polite">
@@ -34,26 +34,39 @@
       <h1>Jeepney <span>City</span></h1>
       <p class="tag">Drive your route. Pick up passengers at the loading zones, give the right change, pay the boundary, keep the rest.</p>
       <div class="g-top"><b id="g-day">Day 1</b><span><span id="g-sav-l">Savings</span> <b id="g-money">₱0</b></span><button id="g-lang" class="small" aria-label="Language">🌐 Filipino</button></div>
+      <div id="first-run" hidden><b></b><span></span></div>
       <p id="g-boundary" class="muted"></p>
-      <p class="appeal">Jeep style: <b id="g-appeal"></b></p>
+      <div id="g-career"></div>
       <p id="g-event" class="g-event"></p>
-      <p id="g-thanks" class="g-thanks" hidden>⭐ Thank you for buying the full version! You keep this game going.</p>
-      <h3 id="h-shift">Shift</h3>
-      <div id="g-modes" class="g-routes"></div>
-      <h3 id="h-route">Route</h3>
-      <div id="g-routes" class="g-routes"></div>
       <h3 id="h-signs">Signwriting</h3>
+      <section class="workshop">
+        <canvas id="g-preview" width="1100" height="376" role="img"></canvas>
+        <div class="try-on">
+          <button type="button" id="try-paint" aria-pressed="false"></button>
+          <button type="button" id="try-leds" aria-pressed="false"></button>
+          <button type="button" id="try-long" aria-pressed="false"></button>
+        </div>
+        <small id="g-trial" aria-live="polite"></small>
       <div class="g-signs">
         <label><span id="l-sign-side">Sides</span> <input id="g-sign-side" maxlength="22" placeholder="BAYAN · PALENGKE"></label>
         <label><span id="l-sign-back">Back</span> <input id="g-sign-back" maxlength="28" placeholder="GOD KNOWS HUDAS NOT PAY"></label>
         <button id="g-sign-save" class="small">Paint it</button>
       </div>
+      </section>
       <div id="g-designs-wrap" hidden><h3 id="h-design">Jeep design</h3><div id="g-designs" class="g-routes"></div></div>
+      <p class="appeal">Jeep style: <b id="g-appeal"></b></p>
       <h3><span id="h-diesel-t">Diesel</span> <span id="g-fuel" class="muted"></span> <button id="g-fill" class="small">Fill up</button></h3>
+      <h3 id="h-shift">Shift</h3>
+      <div id="g-modes" class="g-routes"></div>
+      <h3 id="h-route">Route</h3>
+      <div id="g-routes" class="g-routes"></div>
+      <div id="g-goals"></div>
       <h3 id="h-garahe">Garage</h3>
       <div id="g-upgrades" class="g-ups"></div>
+      <p id="g-fleet-rule" class="muted"></p>
       <h3 id="h-ach">Achievements</h3>
       <div id="g-ach" class="g-ach"></div>
+      <p id="g-thanks" class="g-thanks" hidden>⭐ Thank you for buying the full version! You keep this game going.</p>
       <p id="g-full" class="g-full">🔒 <b>Full version</b> ($5 download on itch): the <b>Probinsya</b> expansion (a 2.7 km highway route through rice fields to the beach and a barangay terminal, fares ×1.8), Terminal Express route, night shift, sandbox mode, 6 jeep designs, a fleet of up to 5 jeepneys, photo mode, 3 save slots and save backups.</p>
       <p id="g-backup" class="g-backup" hidden><span id="g-backup-t">💾 Saves by itself in this browser.</span> <button id="g-slots" class="small">Save slots</button></p>
       <button id="start" disabled data-testid="start-shift" class="primary">Start driving!</button>
@@ -72,7 +85,7 @@
 
   <div id="hud" hidden>
     <div class="speedo" id="speedo"><b id="speed">0</b><span>km/h</span><div id="lightind" hidden><s></s><s></s><s></s></div></div>
-    <div id="nextturn">↑ Straight</div>
+    <div id="directions"><div id="nextturn">↑ Straight</div><div id="stopcue" hidden></div></div>
     <div class="purse"><b id="money">₱0</b><span>🧍 <b id="seats">0/10</b></span></div>
     <button id="kond" aria-label="Conductor">👤 Conductor</button>
     <div id="clock">5:00 AM</div>
@@ -92,6 +105,7 @@
       <h2 id="p-title">⏸ Paused</h2>
       <p id="p-info" class="muted"></p>
       <button id="p-resume" data-testid="p-resume" class="primary">▶ Resume</button>
+      <button id="p-motion" class="small" aria-pressed="false"></button>
       <button id="p-home" data-testid="p-home" class="small">🏠 Go home: end the shift now (keep the fares, pay the boundary)</button>
       <button id="p-slots" class="small full-only" hidden>💾 Save slots</button>
     </div>
@@ -132,24 +146,75 @@
     </div>
   </div>
 
-  <script>window.CityBoot=(()=>{const a=e=>document.getElementById(e);let t="",n=!1;const r={gpu:["WebGL is unavailable","Enable hardware acceleration in your browser or try a WebGL-capable device. Your save has not been reset.","Hindi gumagana ang WebGL","I-on ang hardware acceleration o gumamit ng device na may WebGL. Hindi nabura ang save mo."],lost:["Graphics interrupted","Driving is paused. Wait for graphics to recover, then resume. Retrying now restarts an unfinished day from the morning.","Naputol ang graphics","Naka-pause ang pasada. Hintaying bumalik ang graphics. Kapag nag-reload, uulit ang hindi natapos na araw."],files:["The game could not load","Check the connection or extract the complete ZIP. Retry to load all the game files together.","Hindi ma-load ang laro","Suriin ang koneksyon o i-extract ang buong ZIP. Subukang muli."],slow:["Still getting ready","Keep waiting or retry with low graphics.","Inihahanda pa ang laro","Maghintay o subukang muli sa mababang graphics."]};function i(e){if(t==="files"||t&&e==="slow")return;const o=window.LANG==="fil"?2:0;t=e,n=!1,a("start").disabled=!0,a("boot-title").textContent=r[e][o],a("boot-help").textContent=r[e][o+1],a("boot-retry").textContent=o?"Subukang muli":"Retry",a("boot-lite").textContent=o?"Mababang graphics":"Try low graphics",a("boot-actions").hidden=!1,a("boot").hidden=!1}a("boot-retry").onclick=()=>location.reload(),a("boot-lite").onclick=()=>{const e=new URL(location.href);e.searchParams.has("lite")?location.reload():(e.searchParams.set("lite","1"),location.replace(e))},addEventListener("error",e=>{(e.target instanceof HTMLScriptElement||!n&&!t&&e.error)&&i("files")},!0);const l=setTimeout(()=>{n||i("slow")},3e4);return{fail:i,get ready(){return n},restored(){t==="lost"&&(t="")},rendered(){n||t&&t!=="slow"||(clearTimeout(l),n=!0,t="",a("boot").hidden=!0,a("start").disabled=!1,dispatchEvent(new Event("cityready")))}}})(),window.cityRandom=()=>Math.random();
+  <script>
+// Register before the game scripts. This UI works even if the renderer never exists.
+window.CityBoot = (() => {
+  const $ = id => document.getElementById(id);
+  let problem = '', ready = false;
+  const messages = {
+    gpu: ['WebGL is unavailable', 'Enable hardware acceleration in your browser or try a WebGL-capable device. Your save has not been reset.',
+      'Hindi gumagana ang WebGL', 'I-on ang hardware acceleration o gumamit ng device na may WebGL. Hindi nabura ang save mo.'],
+    lost: ['Graphics interrupted', 'Driving is paused. Wait for graphics to recover, then resume. Retrying now restarts an unfinished day from the morning.',
+      'Naputol ang graphics', 'Naka-pause ang pasada. Hintaying bumalik ang graphics. Kapag nag-reload, uulit ang hindi natapos na araw.'],
+    files: ['The game could not load', 'Check the connection or extract the complete ZIP. Retry to load all the game files together.',
+      'Hindi ma-load ang laro', 'Suriin ang koneksyon o i-extract ang buong ZIP. Subukang muli.'],
+    slow: ['Still getting ready', 'Keep waiting or retry with low graphics.', 'Inihahanda pa ang laro', 'Maghintay o subukang muli sa mababang graphics.']
+  };
+  function fail(reason) {
+    if (problem === 'files' || (problem && reason === 'slow')) return;
+    const i = window.LANG === 'fil' ? 2 : 0;
+    problem = reason; ready = false;
+    $('start').disabled = true;
+    $('boot-title').textContent = messages[reason][i];
+    $('boot-help').textContent = messages[reason][i + 1];
+    $('boot-retry').textContent = i ? 'Subukang muli' : 'Retry';
+    $('boot-lite').textContent = i ? 'Mababang graphics' : 'Try low graphics';
+    $('boot-actions').hidden = false;
+    $('boot').hidden = false;
+  }
+  $('boot-retry').onclick = () => location.reload();
+  $('boot-lite').onclick = () => {
+    const url = new URL(location.href);
+    if (url.searchParams.has('lite')) location.reload();
+    else { url.searchParams.set('lite', '1'); location.replace(url); }
+  };
+  addEventListener('error', event => {
+    if (event.target instanceof HTMLScriptElement || (!ready && !problem && event.error)) fail('files');
+  }, true);
+  const timer = setTimeout(() => { if (!ready) fail('slow'); }, 30000);
+  return {
+    fail,
+    get ready() { return ready; },
+    restored() { if (problem === 'lost') problem = ''; },
+    rendered() {
+      if (ready || (problem && problem !== 'slow')) return;
+      clearTimeout(timer);
+      ready = true; problem = '';
+      $('boot').hidden = true;
+      $('start').disabled = false;
+      dispatchEvent(new Event('cityready'));
+    }
+  };
+})();
+// Keep gameplay randomness separate from camera, render cadence and audio effects.
+window.cityRandom = () => Math.random();
 </script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/edition.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/storage.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/lang.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/lib/three.min.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/lib/GLTFLoader.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/assets/jeepney.glb.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/assets/props.glb.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/assets/tex.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/world.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/passengers.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/traffic.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/npc.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/career.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/days.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/details.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/updates.js"></script>
-  <script src="releases/v2-free-public-fbcbc562d204f8d4e757b3041cf59014e341f016/game.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/edition.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/storage.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/lang.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/lib/three.min.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/lib/GLTFLoader.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/assets/jeepney.glb.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/assets/props.glb.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/assets/tex.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/world.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/passengers.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/traffic.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/npc.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/career.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/days.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/details.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/updates.js"></script>
+  <script src="releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/game.js"></script>
 </body>
 </html>
