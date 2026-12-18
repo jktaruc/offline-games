@@ -214,3 +214,8 @@ select {
   padding: 12px 26px 12px 9px;
   text-overflow: ellipsis;
 }
+
+/* An empty, translated card can still cover the attribution in landscape. */
+#card:not(.on) {
+  visibility: hidden;
+}
