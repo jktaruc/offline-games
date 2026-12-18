@@ -7,6 +7,7 @@ import { Trees, Grass, wind } from './vegetation.js';
 import { Player, Colliders, makePerson, animatePerson, makeBike, pip } from './player.js';
 import { Ambience } from './audio.js';
 import { HUD } from './ui.js';
+import { FlyingFoxMode, ANIMALS } from './wildlife.js';
 import { presetDate, PRESETS as TIME, sydneyDate, sydneyOffsetHours, fmtSydneyTime } from './sun.js';
 
 const $ = id => document.getElementById(id);
@@ -196,6 +197,11 @@ class App {
     this.bindInput();
     this.setTime(this.timeName, true);
     this.tour = new Tour(this);
+    // flight colliders for Wild mode: building prisms (footprint + roof height) in the detailed slice
+    const prism = (poly, top) => ({ poly, top, x0: Math.min(...poly.map(q => q[0])), x1: Math.max(...poly.map(q => q[0])), z0: Math.min(...poly.map(q => q[1])), z1: Math.max(...poly.map(q => q[1])) });
+    this.airColliders = F.buildings.filter(b => b.b !== 'roof' && b.pts.length > 2).map(b => { let y = 1e9; for (const [x, z] of b.pts) y = Math.min(y, H(x, z));
+      const small = b.hist || /cottage|gatehouse/.test(b.b) || b.h <= 3.6; return prism(b.pts, y + (b.id === 214519085 ? 11.5 : b.id === 925449560 ? 14.5 : small ? 6.5 : b.h + 1)); });
+    this.wild = new FlyingFoxMode(this);
     // screen-space ambient occlusion (High/Ultra only; Low/Medium rely on the cheap contact shading in materials)
     if (this.P.ao) { try {
       const c = this.composer = new EffectComposer(r); c.addPass(new RenderPass(scene, camera));
@@ -215,6 +221,7 @@ class App {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register(`sw.js?v=${this.build}`).catch(() => { });
     this.hud.toast('Welcome to Parramatta Park — George St entrance');
     if (/[?&]bench(=|&|$)/.test(location.search)) this.startBench();
+    if (/[?&]wild=ghff/.test(location.search) || window.PPV2.wildStart) this.wild.start();
   }
 
   /* ------------------------------------------------ benchmark: fixed cycling route, frame-time statistics */
@@ -320,6 +327,8 @@ class App {
       if (e.target.closest?.('input,select,textarea')) return;
       this.keys[e.code] = true;
       const k = e.code;
+      if (k === 'Space') e.preventDefault();
+      if (this.wild?.active) { if (k === 'Escape') this.wild.stop(); return; }
       if (k === 'KeyB') this.toggleBike(); if (k === 'KeyV') this.cycleView(); if (k === 'KeyF') this.toggleAerial(); if (k === 'KeyT') this.cycleTime();
       if (k === 'KeyH') this.setHideUI(!this.hideUI); if (k === 'KeyP') this.setPhoto(!this.photo); if (k === 'KeyM') this.hud.passport(); if (k === 'KeyG') this.toggleTour();
       if (k === 'Escape') { this.hud.hideCard(); $('pass').classList.remove('on'); $('menu').classList.remove('on'); if (this.photo) this.setPhoto(false); }
@@ -351,12 +360,22 @@ class App {
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('wheel', e => { I.zoom *= Math.exp(e.deltaY * 0.001); e.preventDefault(); }, { passive: false });
+    // Wild mode controls
+    const fb = $('wildFlap'), setFlap = v => e => { e.preventDefault(); this.flapHeld = v; this.audio.start(); };
+    fb.addEventListener('pointerdown', setFlap(true)); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) fb.addEventListener(ev, setFlap(false));
+    $('bWild').onclick = () => { $('wildList').innerHTML = ANIMALS.map(a => `<button class="animal${a.ready ? '' : ' soon'}" data-id="${a.id}" ${a.ready ? '' : 'disabled'}><b>${a.name}</b><i>${a.sci}</i><span>${a.blurb}</span></button>`).join(''); $('wildPick').classList.add('on'); };
+    $('wildList').onclick = e => { const b = e.target.closest('.animal'); if (!b || b.disabled) return; $('wildPick').classList.remove('on'); this.wild.start(); };
+    $('wildPickX').onclick = () => $('wildPick').classList.remove('on');
+    $('wildExit').onclick = () => this.wild.stop();
+    $('wildAgain').onclick = () => { this.wild.stop(false); this.wild.start(); };
+    $('wildBack').onclick = () => this.wild.stop();
   }
   readInput() {
     const k = this.keys, I = this.input; let x = 0, y = 0;
     if (k.KeyW || k.ArrowUp) y += 1; if (k.KeyS || k.ArrowDown) y -= 1; if (k.KeyA || k.ArrowLeft) x -= 1; if (k.KeyD || k.ArrowRight) x += 1;
     if (this.joy) { x += this.joy[0]; y += this.joy[1]; }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+    I.flap = !!k.Space || !!this.flapHeld;
     I.x = x; I.y = y; I.sprint = !!(k.ShiftLeft || k.ShiftRight) || (this.joy && Math.hypot(...this.joy) > 0.97);
     if (k.KeyQ) I.lookX -= 0.03; if (k.KeyE) I.lookX += 0.03;
   }
@@ -413,27 +432,29 @@ class App {
     this.clock.update(); const dt = Math.min(0.05, this.clock.getDelta()); this.t += dt;
     this.readInput();
     const p = this.player;
-    if (this.bench) this.benchStep(dt);
-    p.update(dt, this.input, this.camera);
+    const W = this.wild && this.wild.active;
+    if (W) this.wild.update(dt, this.input);
+    else { if (this.bench) this.benchStep(dt); p.update(dt, this.input, this.camera); }
     this.input.lookX = this.input.lookY = 0; this.input.zoom = 1; this.input.panX = this.input.panZ = 0;
     if (this.timeName === 'live' && (this.liveAcc = (this.liveAcc || 0) + dt) > 30) { this.liveAcc = 0; this.date = new Date(); this.applySun(); }
     wind.time.value = this.t; this.water.userData.uniforms.time.value = this.t;
-    const focus = p.view === 'aerial' ? p.aerial.focus : p.pos;
+    const focus = W ? this.wild.pos : p.view === 'aerial' ? p.aerial.focus : p.pos;
     this.atmo.follow(focus, dt, this.t);
     this.trees.update(this.camera, dt);
-    if (this.grass && p.view !== 'aerial') this.grass.update(p.pos);
-    if (this.grass) this.grass.mesh.visible = this.grass.leaves.visible = p.view !== 'aerial';
+    const lowView = W ? this.wild.pos.y - this.H(this.wild.pos.x, this.wild.pos.z) < 20 : p.view !== 'aerial';
+    if (this.grass && lowView) this.grass.update(focus);
+    if (this.grass) this.grass.mesh.visible = this.grass.leaves.visible = lowView;
     this.updateLife(dt);
     // footsteps & audio context
-    if (p.stepped) { const sp = this.splat(p.pos.x, p.pos.z) || [0, 1, 0, 0]; const surf = sp[1] > 0.5 ? 'asphalt' : sp[0] > 0.5 ? 'gravel' : 'grass'; this.audio.step(surf, p.vel); }
+    if (!W && p.stepped) { const sp = this.splat(p.pos.x, p.pos.z) || [0, 1, 0, 0]; const surf = sp[1] > 0.5 ? 'asphalt' : sp[0] > 0.5 ? 'gravel' : 'grass'; this.audio.step(surf, p.vel); }
     if ((this.audioAcc = (this.audioAcc || 0) + dt) > 0.25) {
       this.audioAcc = 0;
-      const rd = Math.min(...this.data.F.river[0].filter((_, i) => i % 3 === 0).map(([x, z]) => Math.hypot(x - p.pos.x, z - p.pos.z)));
-      this.audio.update(0.25, { riverDist: Math.max(0, rd - 10), cityDist: Math.max(0, 495 - p.pos.x) + Math.abs(Math.min(0, p.pos.z - 240)) * 0.3, day: this.day || 1, wind: 0.5 + 0.5 * Math.sin(this.t * 0.05) });
-      this.checkStamps(); this.tour.update();
+      const rd = Math.min(...this.data.F.river[0].filter((_, i) => i % 3 === 0).map(([x, z]) => Math.hypot(x - focus.x, z - focus.z)));
+      this.audio.update(0.25, { riverDist: Math.max(0, rd - 10), cityDist: Math.max(0, 495 - focus.x) + Math.abs(Math.min(0, focus.z - 240)) * 0.3, day: this.day || 1, wind: 0.5 + 0.5 * Math.sin(this.t * 0.05) });
+      if (!W) { this.checkStamps(); this.tour.update(); }
     }
-    this.hud.drawMini(p, p.view === 'aerial' ? p.aerial.yaw : (p.view === 'first' ? p.camYaw : p.camYaw));
-    this.hud.setStatus(p.distance, this.placeName());
+    if (W) { this.hud.drawMini({ pos: this.wild.pos, heading: this.wild.yaw }, this.wild.yaw + this.wild.camYawOff); this.hud.setStatus(p.distance, 'Flying-fox · Parramatta Park'); }
+    else { this.hud.drawMini(p, p.view === 'aerial' ? p.aerial.yaw : p.camYaw); this.hud.setStatus(p.distance, this.placeName()); }
     if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.camera);
     // dynamic resolution (Low/Medium): keep frame time near 33 ms on phones
     this.frames++; this.fpsAcc += dt;
@@ -445,7 +466,7 @@ class App {
   }
   // deterministic simulation step (no rendering) — used by automated tests so results don't depend on GPU speed
   step(n = 30, dt = 1 / 30) {
-    for (let i = 0; i < n; i++) { this.readInput(); this.player.update(dt, this.input, this.camera); this.input.lookX = this.input.lookY = 0; this.input.zoom = 1; this.input.panX = this.input.panZ = 0; if (i % 8 === 0) this.checkStamps(); }
+    for (let i = 0; i < n; i++) { this.readInput(); if (this.wild?.active) this.wild.update(dt, this.input); else this.player.update(dt, this.input, this.camera); this.input.lookX = this.input.lookY = 0; this.input.zoom = 1; this.input.panX = this.input.panZ = 0; if (i % 8 === 0 && !this.wild?.active) this.checkStamps(); }
   }
   placeName() {
     const p = this.player.pos; let best = null, bd = 1e9;

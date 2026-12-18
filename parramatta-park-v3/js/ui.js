@@ -37,6 +37,7 @@ export class HUD {
       if (!this.app.inSlice(l.x, l.z)) continue; const [x, z] = this.P(l.x, l.z);
       g.beginPath(); g.arc(x, z, 4.5 * dpr, 0, 6.283); g.fillStyle = this.app.visited.has(l.id) ? '#ffc928' : '#fff'; g.fill(); g.lineWidth = 1.5 * dpr; g.strokeStyle = '#1f3d2a'; g.stroke();
     }
+    if (this.app.wild?.active) this.app.wild.drawMap(g, this.P, dpr);
     if (this.app.tour?.active) { const w = this.app.tour.current(); if (w) { const [x, z] = this.P(w.x, w.z); g.beginPath(); g.arc(x, z, 7 * dpr, 0, 6.283); g.strokeStyle = '#ffc928'; g.lineWidth = 2.5 * dpr; g.stroke(); } }
     const [px, pz] = this.P(player.pos.x, player.pos.z);
     g.save(); g.translate(px, pz); g.rotate(-player.heading);
@@ -78,7 +79,7 @@ export class HUD {
     $('plist').onclick = e => { const b = e.target.closest('.st'); if (!b) return; const l = A.data.landmarks.find(o => o.id === b.dataset.id); $('pass').classList.remove('on');
       this.card({ ...l, source: A.inSlice(l.x, l.z) ? '' : 'This landmark is outside the vertical-slice preview. Visit it in the original park explorer.' }, false, A.inSlice(l.x, l.z)); };
     $('cardX').onclick = () => this.hideCard();
-    $('mini').addEventListener('click', e => { const [x, z] = this.mapToWorld(e.clientX, e.clientY); A.tapTravel(x, z); });
+    $('mini').addEventListener('click', e => { if (A.wild?.active) return; const [x, z] = this.mapToWorld(e.clientX, e.clientY); A.tapTravel(x, z); });
     $('bMenu').onclick = () => $('menu').classList.toggle('on');
     $('menuX').onclick = () => $('menu').classList.remove('on');
     $('bView').onclick = () => A.cycleView();

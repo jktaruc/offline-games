@@ -278,6 +278,13 @@ void main(){ vec2 p=vP*0.0011+vec2(time*0.004,time*0.0017); float d=fbm(p); floa
       cu.shade.value.setRGB(0.62, 0.66, 0.74).multiplyScalar(0.18 + 0.82 * day).lerp(new THREE.Color(0.75, 0.55, 0.5), lowSun * day * 0.5);
     }
     this.renderer.toneMappingExposure = 0.8 + this.night * 1.1 + lowSun * day * 0.3;
+    // Wild mode: flying-foxes see well in low light, so the night is lifted with cool moonlight instead of going black
+    const nv = (this.nightVision || 0) * this.night;
+    if (nv > 0) {
+      this.hemi.intensity += 0.55 * nv; this.hemi.color.lerp(new THREE.Color(0.55, 0.66, 0.9), nv * 0.6);
+      this.sun.intensity += 0.9 * nv; this.renderer.toneMappingExposure += 1.4 * nv;
+      this.scene.fog.color.lerp(new THREE.Color(0x24324a), nv); if (!this.sky.visible) this.scene.background = this.scene.fog.color.clone();
+    }
     // environment for PBR reflections / ambient (water, glass, all materials)
     if (this.env) this.env.dispose();
     this.envSky.material.uniforms.turbidity.value = 3.2; this.envSky.material.uniforms.rayleigh.value = 1.1 + lowSun;

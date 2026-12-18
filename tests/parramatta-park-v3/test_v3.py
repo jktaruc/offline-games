@@ -136,6 +136,50 @@ async def main():
                     record('tap-to-travel from minimap', abs(p2[0] - p0b[0]) + abs(p2[1] - p0b[1]) > 20, f'{p0b} -> {[round(v) for v in p2]}')
                 await ctx.close()
             except Exception: record(f'{name} crashed', False, traceback.format_exc()[-600:])
+        # ---------------------------------------------------------------- Wild mode: grey-headed flying-fox
+        try:
+            ctx, pg = await new_page(br, viewport={'width': 1100, 'height': 680})
+            dt, ok = await boot(pg, base, '&q=medium')
+            await pg.evaluate(FREEZE); await pg.evaluate("document.body.classList.remove('noui')")
+            stamps0 = await pg.evaluate("localStorage.getItem('ppark-stamps')")
+            await pg.click('#bWild'); n = await pg.locator('#wildList .animal').count(); en = await pg.locator('#wildList .animal:not([disabled])').count()
+            await pg.click('#wildList .animal[data-id=ghff]')
+            st = await pg.evaluate("[document.body.classList.contains('wild'), window.__app.wild.active, window.__app.wild.state]")
+            record('wild: animal picker opens flying-fox mode (others marked coming soon)', n == 3 and en == 1 and st == [True, True, 'roost'], f'{n} animals, {en} playable, {st}')
+            await pg.keyboard.down('Space'); await pg.evaluate('window.__app.step(150)'); await pg.keyboard.up('Space')
+            f = await pg.evaluate("(()=>{const w=window.__app.wild;return [w.state,+(w.pos.y-window.__app.H(w.pos.x,w.pos.z)).toFixed(1),+w.speed.toFixed(1),+w.energy.toFixed(1),+w.dist.toFixed(0)]})()")
+            record('wild: hold flap to take off and fly at a realistic speed', f[0] == 'fly' and f[2] > 4.5 and f[2] < 12 and f[4] > 25, f'state, height above ground, m/s, energy, metres: {f}')
+            g = await pg.evaluate("""(()=>{const w=window.__app.wild,I=window.__app.input;const gums=w.food.filter(x=>x.kind==='gum').slice(0,2);let out=[];
+              for(const t of gums){w.pos.set(t.c.x+t.R+6,t.c.y,t.c.z);w.yaw=Math.PI/2;w.pitch=0;w.speed=6;w.state='fly';
+                let i=0;while(w.state!=='feed'&&i++<120)window.__app.step(1);const fed=w.state;window.__app.step(100);out.push([fed,t.visited,w.state]);}
+              return {out,nectar:w.nectar,poll:w.pollinated.size}})()""")
+            record('wild: landing in blossom feeds, and carrying pollen to a 2nd gum pollinates', g['out'][0][:2] == ['feed', True] and g['out'][1][:2] == ['feed', True] and g['poll'] == 2 and g['nectar'] >= 6, str(g))
+            c = await pg.evaluate("""(()=>{const w=window.__app.wild,a=window.__app;const b=a.airColliders.find(b=>b.top-a.H(b.x0,b.z0)>9);const cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;
+              w.pos.set(b.x0-8,a.H(b.x0,cz)+4,cz);w.yaw=-Math.PI/2;w.pitch=0;w.speed=7;w.state='fly';let inside=0;
+              for(let i=0;i<90;i++){a.step(1);if(w.pos.y<b.top&&w.pos.x>b.x0+0.5&&w.pos.x<b.x1-0.5&&w.pos.z>b.z0+0.5&&w.pos.z<b.z1-0.5&&a.wild.state==='fly'&&__pip(w.pos.x,w.pos.z,b.poly))inside++;}
+              return [a.airColliders.length,inside]})()""".replace('__pip', "((x,z,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const[xi,zi]=poly[i],[xj,zj]=poly[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c}return c})"))
+            record('wild: buildings block flight below roof height', c[0] > 10 and c[1] == 0, f'{c[0]} building prisms, frames inside: {c[1]}')
+            e = await pg.evaluate("""(()=>{const w=window.__app.wild,a=window.__app;w.t=420*0.85;w.pos.set(372,a.H(372,-472)+12,-472);w.state='fly';w.speed=6;a.step(3);
+              return [w.over,document.getElementById('wildEnd').classList.contains('on'),document.getElementById('wildEndBody').textContent.slice(0,60),JSON.parse(localStorage.getItem('ppark-v3-wild')||'{}').score]})()""")
+            await pg.screenshot(path=str(OUT / 'wild_end.png'))
+            await pg.click('#wildBack')
+            back = await pg.evaluate("[document.body.classList.contains('wild'),window.__app.wild.active,window.__app.player.person.visible,localStorage.getItem('ppark-stamps')]")
+            record('wild: return to camp at dawn ends the night, saves best score, back to walking', e[0] and e[1] and ('Home safe' in e[2] or 'great night' in e[2]) and bool(e[3]) and back[:3] == [False, False, True], f'{e} -> {back[:3]}')
+            record('wild: passport stamps unchanged by wild mode', back[3] == stamps0)
+            await ctx.close()
+        except Exception: record('wild mode crashed', False, traceback.format_exc()[-600:])
+        try:   # direct link + simulated phone: big FLAP button drives flight
+            ctx, pg = await new_page(br, viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
+            dt, ok = await boot(pg, base, '&wild=ghff')
+            await pg.evaluate(FREEZE); await pg.evaluate("document.body.classList.remove('noui')")
+            box = await pg.locator('#wildFlap').bounding_box(); hud = await pg.locator('#wildHud').bounding_box(); mini = await pg.locator('#mapWrap').bounding_box()
+            await pg.dispatch_event('#wildFlap', 'pointerdown'); await pg.evaluate('window.__app.step(90)'); await pg.dispatch_event('#wildFlap', 'pointerup')
+            s = await pg.evaluate("[window.__app.wild.active,window.__app.wild.state,+window.__app.wild.dist.toFixed(0)]")
+            await pg.evaluate("(()=>{const a=window.__app;a.wild.updateCamera(0.1,a.input);a.renderer.render(a.scene,a.camera)})()"); await pg.screenshot(path=str(OUT / 'wild_mobile_portrait.png'))
+            overlap = not (hud['x'] + hud['width'] <= mini['x'] or mini['x'] + mini['width'] <= hud['x'] or hud['y'] + hud['height'] <= mini['y'] or mini['y'] + mini['height'] <= hud['y'])
+            record('wild (simulated iPhone portrait): ?wild=ghff link, FLAP button flies, HUD clear of minimap', ok and s[0] and s[1] == 'fly' and s[2] > 10 and box['width'] >= 70 and not overlap, f'{s}, flap {box["width"]:.0f}px, overlap={overlap}')
+            await ctx.close()
+        except Exception: record('wild mobile crashed', False, traceback.format_exc()[-600:])
         # ---------------------------------------------------------------- graphics presets
         for q in ['low', 'high', 'ultra']:
             try:
