@@ -25,7 +25,7 @@ game.FIXTURES += """,
 """
 
 
-def north(page, tick, click, travel, shot):
+def north(page, tick, click, travel, shot, form='shaman'):
     ev = page.evaluate
 
     def read():
@@ -139,7 +139,13 @@ def north(page, tick, click, travel, shot):
         assert page.is_visible('#bEvo')
         click('#bEvo')
         assert page.get_attribute('[data-n=hob]','aria-pressed')=='true'
-        click('[data-n=shaman]')
+        if form=='hob':
+            click('#ex')
+            for _ in range(5):
+                click('[data-a=eat]')
+            tick()
+            click('#trialTrack')
+        click(f'[data-n={form}]')
         if page.is_visible('#trk'):
             click('#trk')
         click('#ex')
@@ -148,7 +154,7 @@ def north(page, tick, click, travel, shot):
         travel(2192,1920)
         talk()
         tick(3)
-        assert read()['form']=='shaman'
+        assert read()['form']==form,read()
         shot('post-rite')
         click('#bMenu')
         click('#tt')

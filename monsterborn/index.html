@@ -2048,7 +2048,7 @@ function resetWorld(){
  if(G.people.pact)G.flags.legacyRoad=true
  delete G.people.rep;delete G.people.pact
  G.people.departed??={}
- G.tribes??={};G.found??={};G.deeds??={blows:0,casts:0};swing=null;mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
+ G.tribes??={};G.found??={};G.deeds={blows:0,casts:0,...G.deeds};swing=null;mobs=[];proj=[];eproj=[];fx=[];texts=[];traps=[];clouds=[];waves=[];raid=null;raidTimer=0;
  for(const f of fols){const a=f.mode==='follow'?P:followerAnchor(f);f.x=a.x+rand(-40,40);f.y=a.y+rand(-40,40)}
  if(((G.q===8&&!G.flags.raid1)||(G.q===11&&!G.flags.hero)))raidTimer=6
  ambientT=0
@@ -2428,10 +2428,14 @@ function hit(m,d,o={}){
    d*=.38;cue('block');addText(m.x,m.y-48,'Block','#aad9fb')
  }
  if(m.wind?.zone&&o.src!=='fol'&&(o.skill||o.melee&&rank()===3)){
+   G.deeds.breaks=(G.deeds.breaks||0)+1
    m.wind=null;m.cd=2;m.recoil=.65;cue('block')
    addText(m.x,m.y-62,'Interrupted','#fff2b5',true)
  }
- if((o.melee||o.skill)&&!m.angry&&!m.wind&&!m.boss&&heritage('sneak'))d*=1.25
+ if((o.melee||o.skill)&&!m.angry&&!m.wind&&!m.boss&&heritage('sneak')){
+   if(!m.surprised&&!m.pursuing){m.surprised=true;G.deeds.ambush=(G.deeds.ambush||0)+1}
+   d*=1.25
+ }
  if(o.melee&&rank()){
    G.deeds.blows++
    if(hasGift('blade'))d+=4
@@ -2981,7 +2985,7 @@ const QUESTS=[
  {t:'Fortify',d:()=>{const b=G.bld;return`Build a Palisade ${b.palisade?'✓':'✗'} and a Forge ${b.forge?'✓':'✗'} at the totem. Trade or fight for iron.`},tg:()=>TOTEM,chk:()=>G.bld.palisade&&G.bld.forge,xp:200,
   done:()=>talk([['Whisper','Warning: a hostile party is approaching from the east.'],['Elder Gobb','Here they come! Protect the totem, chief!']],()=>{raidTimer=4})},
  {t:'Hold the line',d:()=>raid?`Defend the village totem! Raiders left: ${raid.left}`:'Raiders are coming from the east road. Get to the village.',tg:()=>TOTEM,chk:()=>G.flags.raid1,xp:450,
-  done:()=>talk([['Elder Gobb','We held! {v} still stands!'],['Elder Gobb','The lizardfolk of the western lake have been watching us. Their chief, Ssarak, respects only strength. Go and talk to him.']])},
+  done:()=>talk([['Elder Gobb','We held! {v} still stands! At level ten this victory can bring your next rite forward. Check your trial.'],['Elder Gobb','The lizardfolk of the western lake have been watching us. Their chief, Ssarak, respects only strength. Go and talk to him.']])},
  {t:'The lake people',d:()=>G.flags.duel?'Win the duel against Chief Ssarak.':'Find Chief Ssarak at the lizardfolk camp on the western lake shore.',tg:()=>SSNPC,chk:()=>loyal('ssarak'),xp:400,
   done:()=>talk([['Elder Gobb','Lizardfolk at our side! Truly, a nation is forming.'],['Elder Gobb','But listen, the orcs of the southern bog are starving. Warboss Grumhak is coming for our food. Bring food to their banner or face Grumhak in the bog.']])},
  {t:'The orc horde',d:()=>'Supply the Mire Clan at its banner or defeat Grumhak.',tg:()=>tp(tribes.warboss.tile),chk:()=>loyal('warboss'),xp:700,
@@ -2997,7 +3001,11 @@ function talkElder(){
 if(G.seekMaster&&canMaster()){masterRite();return}
 const rk=evolutionOpen()&&riteReady()
  if(rk){
-   if(G.track&&G.track!==rk){
+   if(FORMS[rk].tier>=3){
+     choose('The next rite','Choose a form or keep your current gifts. Taking a rite closes its sibling path.',
+       [...nextForms().filter(trialDone).map(k=>['Become '+FORMS[k].n,()=>rite(k)]),
+        ['Review trials',()=>evolveMenu(rk)]])
+   }else if(G.track&&G.track!==rk){
      choose('An unexpected path','Your deeds qualify you for '+FORMS[rk].n+'. This rite closes the other paths.',[
        ['Become '+FORMS[rk].n,()=>rite(rk)],['View trials',()=>evolveMenu(rk)]
      ])
@@ -3243,7 +3251,7 @@ const nextForms=()=>{if(specialist())return [];const t=FORMS[P.form].tier+1;retu
 const trustedBand=()=>standing()>=4&&fols.filter(f=>f.loyalty>=75).length>=2
 const alternatives={
   hob:[
-    ['Lead the northern pack',()=>loyal('alpha')],
+    ['Lead the North Pack or rescue Fern and hunt five beasts',()=>loyal('alpha')||G.found.fern&&G.st.beast>=5],
     ['Earn Ironhide or beat an orc, knight or chief and land 12 armed hits',
       ()=>gifts.blade.ready()||G.deeds.champion&&G.deeds.blows>=12],
     ['Win the crossing',()=>loyal('ash')]
@@ -3254,11 +3262,24 @@ const alternatives={
     ['Study the stone and the hidden gallery',()=>G.found.stone&&G.found.hollow]
   ],
   sneak:[null,['Earn Hushfoot in the wild',gifts.veil.ready]],
-  warlord:[['Defeat or ally a chief and direct an ally’s strike with Attack',()=>!!G.deeds.commandStrike&&Object.keys(tribes).some(loyal)]],
-  berserker:[null,['Best two rival leaders',()=>Object.values(G.boss).filter(v=>v==='recruited').length>=2]],
-  hexer:[['Earn 75 trust with two companions at standing 4',trustedBand],null,
-    ['Study both ruins and strike 20 foes with skills',()=>G.found.hollow&&G.found.stone&&G.deeds.casts>=20]],
-  storm:[null,['Study both ruins and strike 20 foes with skills',()=>G.found.hollow&&G.found.stone&&G.deeds.casts>=20],['Survive the first raid',()=>G.flags.raid1||G.flags.legacyRoad]]
+  warlord:[['Win a chief and direct an ally’s strike with Attack, or ally two tribes and name five subjects',
+    ()=>G.deeds.commandStrike&&Object.keys(tribes).some(loyal)||alliedTribes()>=2&&G.named>=5]],
+  berserker:[['Defeat a chief and land 24 weapon blows',()=>Object.values(G.boss).includes('recruited')&&G.deeds.blows>=24],['Best two rival leaders',()=>Object.values(G.boss).filter(v=>v==='recruited').length>=2]],
+  hexer:[['Earn 75 trust with two companions at standing 4',trustedBand],
+    ['Study Heartwell with Reed or defend with the Echo stone and five names',
+      ()=>G.found.herbalLore||G.found.stone&&G.flags.raid1&&G.named>=5],
+    ['Study the Echo stone and hit twelve foes with skills',
+      ()=>G.found.stone&&G.deeds.casts>=12]],
+  storm:[null,['Study both ruins and strike 20 foes with skills, or interrupt two spells',
+    ()=>G.found.hollow&&G.found.stone&&G.deeds.casts>=20||G.deeds.breaks>=2],['Survive the first raid',()=>G.flags.raid1||G.flags.legacyRoad]],
+  assassin:[['Land six unseen opening blows',()=>G.deeds.ambush>=6],
+    ['Scout Eastford and free the caged goblin',()=>discovered(ford)&&G.rescued.includes('cage')]],
+  trapper:[['Recover the trapper’s pack and free Fern',()=>G.found.snareKit&&G.found.fern]]
+}
+const alliedTribes=()=>Object.values(G.tribes).filter(t=>t.status==='allied').length
+// Keep level 14 sufficient. A successful defence can bring the same rite forward.
+for(const [k,form] of Object.entries(FORMS))if(form.tier===3){
+ alternatives[k][TRIALS[k].steps.length-1]=['Reach level 10 and win Hold the line',()=>P.lv>=10&&G.flags.raid1]
 }
 function deedProgress(k,i){
  const casts=n=>Math.min(G.deeds.casts,n)+'/'+n+' foes'
@@ -3266,8 +3287,12 @@ function deedProgress(k,i){
  if(k==='shaman'&&i===0)return stone+' · '+casts(6)+(G.found.herbalLore?' · Heartwell studied':'')
  if(k==='shaman'&&i===1)return (Number(!!G.found.stone)+Number(!!G.found.hollow))+'/2 landmarks'
  if(k==='hob'&&i===1)return Math.min(12,G.deeds.blows)+'/12 blows'+(G.deeds.champion?' · strong foe defeated':'')
- if(k==='hexer'&&i===2||k==='storm'&&i===1)return casts(20)
- if(k==='warlord'&&i===0)return (Object.keys(tribes).some(loyal)?'Chief won':'Seek a chief')+' · '+(G.deeds.commandStrike?'Strike led':'Issue Attack in battle')
+ if(k==='hexer'&&i===2)return casts(12)
+ if(k==='storm'&&i===1)return casts(20)+' · '+Math.min(2,G.deeds.breaks||0)+'/2 interrupts'
+ if(k==='assassin'&&i===0)return Math.min(6,G.deeds.ambush||0)+'/6 surprise attacks'
+ if(k==='hob'&&i===0&&G.found.fern)return 'Fern rescued · '+Math.min(5,G.st.beast)+'/5 beasts'
+ if(k==='warlord'&&i===0)return (Object.keys(tribes).some(loyal)?'Chief won':'Seek a chief')+' · '+
+   (G.deeds.commandStrike?'Strike led':'Issue Attack in battle')+' · '+Math.min(2,alliedTribes())+'/2 pacts · '+Math.min(G.named,5)+'/5 names'
  if(k==='hexer'&&i===0)return Math.min(2,fols.filter(f=>f.loyalty>=75).length)+'/2 at 75 trust'
  return ''
 }
@@ -4760,9 +4785,13 @@ const shortTasks={
 }
 function trackedTask(k){
  const i=curStep(k),[task,fn,n]=TRIALS[k].steps[i]
- if(task.startsWith('Reach level'))return 'Reach level '+n+' · '+P.lv+'/'+n
- const hint=k==='warlord'?deedProgress(k,i):shortTasks[k][i]+(n>1?' '+fn()+'/'+n:'')
- const level=TRIALS[k].steps.at(-1)[2]
+ const level=FORMS[k].tier===3&&G.flags.raid1?10:TRIALS[k].steps.at(-1)[2]
+ if(task.startsWith('Reach level'))return 'Reach level '+level+' · '+P.lv+'/'+level
+ let hint=shortTasks[k]?.[i]+(n>1?' '+Math.min(n,fn())+'/'+n:'')
+ if(k==='warlord')hint=Object.keys(tribes).some(loyal)?'Lead a hit with Attack':'Win a chief'
+ if(k==='hob'&&!i&&G.found.fern)hint='Hunt beasts '+G.st.beast+'/5'
+ if(k==='hexer'&&i===2&&G.found.stone)hint='Skill hits '+G.deeds.casts+'/12'
+ if(k==='berserker'&&!i&&Object.values(G.boss).includes('recruited'))hint='Weapon hits '+G.deeds.blows+'/24'
  return (P.lv<level?'Lv '+P.lv+'/'+level+' · ':'')+hint
 }
 $('trialTrack').onclick=()=>{if(S==='play')evolveMenu(riteReady()||G.track)}
@@ -4885,7 +4914,11 @@ function titleScreen(){S='title';if(updateReady)queueMicrotask(applyUpdate);ov.c
  if(hs)$('cont').onclick=()=>{try{load(JSON.parse(localStorage.getItem(SKEY)))}catch(e){toast('Save could not be read');return}begin()};
  $('nw').onsubmit=e=>{e.preventDefault();const n=($('pn').value.trim().replace(/\s+/g,' ')||'Gob').slice(0,14);newState(n);map.set(BASEMAP);seen=new Uint8Array(MW*MH);fols=[];G.fols=fols;paintMini();resetWorld();begin();
   talk([['Whisper','Confirming reincarnation… complete.'],['Whisper','Species: Goblin. A gift sleeps in your voice.'],['me','Wait. The last thing I remember is the last train home… and headlights.'],['me','And now I am… small. Green. Very hungry.'],['Whisper','Recommendation: leave this cave before something eats you.']])}}
-function begin(){needsPaint=true;checkEvo();hide();hudT=0;S='play';hud.hidden=false;$('pads').hidden=false;$('lpads').hidden=false;reveal(P.x,P.y);last=performance.now()}
+function begin(){needsPaint=true;checkEvo();hide();hudT=0;S='play';hud.hidden=false;$('pads').hidden=false;$('lpads').hidden=false;reveal(P.x,P.y);last=performance.now()
+ // The quest index and XP commit before the victory conversation. If the
+ // browser closed mid-dialogue, replay just the ending, never the rewards.
+ if(G.q===12&&G.flags.hero&&!G.flags.won)QUESTS[11].done()
+}
 function frame(t){const dt=clamp((t-last)/1000,0,.15);last=t
  if(!needsPaint&&(S==='menu'||S==='pause'||S==='title')){
    requestAnimationFrame(frame);return

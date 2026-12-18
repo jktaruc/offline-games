@@ -1,4 +1,6 @@
 """Play a seeded new game through the ending using pointer and keyboard input."""
+import sys
+import time
 import shutil
 import threading
 from http.server import ThreadingHTTPServer
@@ -6,6 +8,30 @@ from playwright.sync_api import sync_playwright
 import trail
 
 game = trail.game
+warrior = '--combat' in sys.argv
+# Measure play time without counting menus or browser automation pauses.
+game.HOOK += """
+const record=JSON.parse(sessionStorage.metrics||'null')||
+ {active:0,gather:0,damage:0,eaten:0,magic:0,deaths:0,boss:{},gear:[],forms:[]}
+addEventListener('pagehide',()=>sessionStorage.metrics=JSON.stringify(record))
+qa.metrics=()=>record
+const step=update,damage=hurtP,meal=doEat,cast=doSkill
+hurtP=d=>{const hp=P.hp;damage(d);record.damage+=Math.round(hp-P.hp)}
+doEat=()=>{const amount=G.res.meat;meal();record.eaten+=amount-G.res.meat}
+doSkill=()=>{const mp=P.mp;cast();record.magic+=Math.round(mp-P.mp)}
+update=dt=>{
+ record.active+=dt
+ if(P.tgt?.resource)record.gather+=dt
+ for(const m of mobs)if(!m.dead&&m.boss&&(m.provoked||m.pursuing||m.raid||m.hp<m.max)){
+   record.boss[m.k]=(record.boss[m.k]||0)+dt
+ }
+ if(record.gear.at(-1)!==rank())record.gear.push(rank())
+ if(record.forms.at(-1)!==P.form)record.forms.push(P.form)
+ step(dt)
+ if(S==='falling')record.deaths++
+}
+"""
+
 # Read positions from the game to select actions, never modify the save or world.
 game.FIXTURES += """,
  view(){
@@ -14,7 +40,9 @@ game.FIXTURES += """,
        .sort((a,b)=>dist(P,a)-dist(P,b))
    const target=near[0],hero=near.find(m=>m.k==='hero')
    const foe=m=>m&&[m.k,Math.ceil(m.hp),Math.round(dist(m,P)),m.x,m.y]
-   return {S,q:G.q,progress:G.qc,lv:P.lv,hp:Math.ceil(P.hp),max:P.maxHp,mp:Math.floor(P.mp),
+   return {S,q:G.q,form:P.form,trial:riteReady(),deeds:G.deeds,skill:G.st.skill,
+     boss:foe(mobs.find(m=>m.boss&&!m.dead&&(m.provoked||m.k==='queen'&&dist(m,P)<400))),
+     team:fols.map(f=>[f.name,f.k,f.lv,f.evo]),claims:Object.values(G.tribes).map(t=>t.status),progress:G.qc,lv:P.lv,hp:Math.ceil(P.hp),max:P.maxHp,mp:Math.floor(P.mp),
      x:Math.round(P.x),y:Math.round(P.y),goal:goal&&[goal.x,goal.y,Math.round(dist(P,goal))],
      time:Math.round(now),trip:!!P.tgt?.mapTrip,walking:!!P.tgt,authority:authority(),gear:rank(),
      notoriety:G.notoriety,...G.res,party:fols.map(f=>f.down?0:Math.ceil(f.hp)),totem:G.totem,
@@ -25,7 +53,7 @@ game.FIXTURES += """,
 """
 
 
-def finish(page):
+def finish(page,travel):
     page.set_default_timeout(7500)
     ev=page.evaluate
     click=page.click
@@ -73,6 +101,8 @@ def finish(page):
             if s['q']!=q:
                 return
             assert s['S']=='play',s
+            if q==12 and s.get('boss') and s['boss'][2]<170:
+                return
             if s['goal'][2]<53:
                 print('Reached',q,'gap',s['goal'][2])
                 return
@@ -124,7 +154,7 @@ def finish(page):
                 if q==8 and len(counts)==2:
                     first_contact=s['time']
                 assert s['left']==s['live']
-            foe=s.get('hero') or s.get('near')
+            foe=s.get('hero') or (s.get('boss') if q in (5,9,10,12) else None) or s.get('near')
             if i%12==0:
                 print('Fight',s['time'],s['lv'],s['hp'],s['mp'],s['totem'],s['left'],s['party'],foe and foe[:3])
             if q==11 and i in (20,42,63):
@@ -134,9 +164,13 @@ def finish(page):
             eat(s)
             if foe:
                 _,_,d,x,y=foe
+                if warrior and q in (5,6,8) and not s['deeds'].get('commandStrike') and d<125:
+                    click('#partyBtn')
+                    click('[data-order=attack]')
+                    tap(x,y-12)
                 if d<235:
                     tap(x,y-12)
-                if d<325 and s['ready'] and s['mp']>=8:
+                if d<(115 if s['form'] in ('hob','warlord') else 325) and s['ready'] and s['mp']>=8:
                     key('k')
                 if d<68:
                     key('j')
@@ -156,7 +190,8 @@ def finish(page):
             shot('surrender')
         talk()
         talk()
-        assert read()['q']==q+1,read()
+        if q!=12:
+            assert read()['q']==q+1,read()
 
     try:
         log('At the first rite')
@@ -176,7 +211,14 @@ def finish(page):
         tick()
         objective()
         log('North Pack')
-        ally()
+        if warrior:
+            tap_goal()
+            click('button:has-text("Challenge the leader")')
+            shot('challenge')
+            combat(5,160)
+            assert any(f[1]=='alpha' for f in read()['team'])
+        else:
+            ally()
         assert read()['q']==6
         objective()
         log('Caravan')
@@ -190,6 +232,27 @@ def finish(page):
             talk()
         assert read()['q']==7
         log('Fortify')
+        if warrior:
+            click('#mapBtn')
+            click('button:has-text("Supplies · Shortsword")')
+            for _ in range(20):
+                if not tick(.2)['trip']:
+                    break
+            travel(3696,1840)
+            if read()['S']=='play':
+                key('e')
+            click('button:has-text("Take the Shortsword")')
+            tick(.4)
+            for _ in range(35):
+                s=read()
+                if not s.get('near') or s['near'][2]>130:
+                    break
+                eat(s)
+                key('k')
+                key('j')
+                tick(.35)
+            assert read()['gear']==2
+            shot('mail')
         objective()
         # Five named workers supply the two building projects while we are away.
         for _ in range(35):
@@ -210,24 +273,54 @@ def finish(page):
         talk()
         assert read()['q']==8
         combat(8,175)
+        log('After the defence')
+        form='warlord' if warrior else 'hexer'
+        assert read()['trial']==form,read()
+        travel(2192,1920)
+        click('button:has-text("Become")')
+        talk()
+        tick(3)
+        assert read()['form']==form
+        shot('advanced')
+        click('#bMenu')
+        click('#tt')
+        page.reload()
+        click('#cont')
+        tick()
+        assert read()['form']==form and read()['q']==9
         objective()
         log('Lake shore')
-        ally()
+        if warrior:
+            tap_goal()
+            click('button:has-text("Challenge Ssarak")')
+            talk()
+            combat(9,175)
+        else:
+            ally()
         assert read()['q']==10
         objective()
         log('Mire Clan')
-        ally()
+        if warrior:
+            tap_goal()
+            click('button:has-text("Challenge the leader")')
+            tick(.5)
+            if not read().get('boss') or read()['boss'][2]>220:
+                assert tap(2670,3360)  # Close the gap while Grumhak advances.
+                tick(.65)
+            combat(10,200)
+        else:
+            ally()
         assert read()['q']==11
         objective()
         log('Crusade')
         shot('crusade')
-        assert 12<=read()['lv']<=14
+        assert read()['lv']>=12
         combat(11,260)
         assert read()['won'] and 'Mossgate is a nation' in page.inner_text('#ov')
         assert page.inner_text('#ov h3')=='Monsterborn: Fang to Crown'
         assert page.title()=='Monsterborn: Fang to Crown'
         shot('nation')
-        print('Mossgate is a nation')
+        print('Mossgate is a nation',read(),ev('qa.metrics()'))
         click('#cont')
         tick()
         assert read()['q']==12
@@ -238,6 +331,13 @@ def finish(page):
         s=tick(.65)
         assert s['q']==12 and s['won'] and s['heroDown'] and s['live']==0
         print('Win persisted in free roam after reloading')
+        if warrior:
+            objective()
+            shot('queen')
+            combat(12,200)
+            assert any(f[1]=='queen' for f in read()['team'])
+            shot('brood')
+            print('Free roam',read(),ev('qa.metrics()'))
     except Exception:
         print('Interrupted',read(),page.inner_text('#ov')[:350],page.inner_text('#toast')[-200:])
         shot('stopped')
@@ -245,8 +345,8 @@ def finish(page):
 
 
 def campaign(page,*args):
-    trail.north(page,*args)
-    finish(page)
+    trail.north(page,*args,form='hob' if warrior else 'shaman')
+    finish(page,args[2])
 
 
 if __name__=='__main__':
@@ -254,4 +354,6 @@ if __name__=='__main__':
     threading.Thread(target=server.serve_forever,daemon=True).start()
     game.URL=f'http://127.0.0.1:{server.server_port}/monsterborn/'
     with sync_playwright() as p:
+        start=time.monotonic()
         game.run(p.chromium.launch(executable_path=shutil.which('chromium')),False,campaign)
+        print("Wall seconds",time.monotonic()-start)

@@ -635,6 +635,61 @@ def smith(fresh,js,click,tick,tap,shot,page,**kw):
     assert js("raid?.kind==='first'&&G.totem>0&&G.q===8")
 
 
+@case(16)
+def paths(fresh,js,tick,click,finish,shot,page,**kw):
+    paths=[
+      ('hob','warlord',"G.deeds.commandStrike=true;claim('alpha','joined')"),
+      ('hob','berserker',"G.boss.alpha='recruited';G.deeds.blows=24;G.st.human=15"),
+      ('shaman','hexer',"G.found.stone=true;G.named=5;G.deeds.casts=12"),
+      ('shaman','storm',"G.bld.shrine=1;G.deeds.breaks=2"),
+      ('sneak','assassin',"G.deeds.ambush=6;reveal(ford.x,ford.y);G.rescued.push('cage')"),
+      ('sneak','trapper',"G.found.snareKit=G.found.fern=true;G.bld.tower=1")]
+    for parent,form,deeds in paths:
+        fresh(f"""G.q=9;G.flags.raid1=1;doEvolve('{parent}');G.track='{form}';P.lv=9;
+              Object.assign(P,{{x:ELDER.x-36,y:ELDER.y}});{deeds}""")
+        assert js("!riteReady()"),form
+        js("gainXp(xpNeed(9))")
+        tick(.4)
+        assert js("riteReady()") == form
+        assert 'Return to Elder' in page.inner_text('#trialTrack')
+        click('[data-a=use]')
+        click('#leave')
+        assert js('P.form')==parent
+        click('[data-a=use]')
+        click('button:has-text("Become")')
+        finish()
+        tick(3)
+        assert js("P.form")==form and js("G.track")== 'king'
+        assert 'King' in page.inner_text('#trialTrack')
+        if form=='storm':
+            shot('storm')
+            page.reload()
+            click('#cont')
+            tick(.35)
+            assert js("P.form==='storm'&&G.deeds.breaks===2&&P.lv===10")
+    fresh("G.q=9;doEvolve('hob');P.lv=14;G.deeds.fiveDefenders=true")
+    assert js("trialDone('warlord')&&!G.flags.raid1")
+    fresh("G.q=10;doEvolve('hob');P.lv=10;G.flags.raid1=1;G.named=5;claim('alpha','allied');claim('ssarak','allied')")
+    assert js("trialDone('warlord')&&!G.deeds.commandStrike&&!G.deeds.fiveDefenders")
+
+
+@case(17)
+def interrupted_ending(fresh,js,tick,finish,click,page,**kw):
+    fresh("G.q=11;G.flags.hero=1;G.vname='Reeds'")
+    tick(.5)
+    assert js("G.q===12&&S==='talk'&&!G.flags.won")
+    xp=js('[P.lv,P.xp]')
+    page.reload()
+    click('#cont')
+    finish()
+    assert 'Reeds is a nation' in page.inner_text('#ov')
+    click('#cont')
+    page.reload()
+    click('#cont')
+    tick()
+    assert js("S==='play'&&G.flags.won&&G.q===12") and js('[P.lv,P.xp]')==xp
+
+
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',0),game.Server)
     threading.Thread(target=server.serve_forever,daemon=True).start()
