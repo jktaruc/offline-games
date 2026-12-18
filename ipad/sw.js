@@ -1,7 +1,15 @@
 const prefix = 'roninlab-ipad-'
-const version = prefix + '1'
+const version = prefix + '2'
 const files = ['./', 'glade.webp', 'royal.png', '../crayon-corner/icon-180.png',
-  '../little-doctor/icon-180.png', '../tideborn/icon-180.png']
+  '../little-doctor/icon-180.png', '../tideborn/icon-180.png',
+  '../cube-quest/icon-180.png',
+  '../sunny-isle/icon-180.png',
+  '../detective-pip/icon-180.png',
+  '../jeepney/icon-180.png',
+  '../pandesal/icon-180.png',
+  '../bubble-reef/icon-180.png',
+  '../sari-sari/icon-180.png',
+  '../skyfold/icon-180.png']
 const urls = new Set(files.map(file => new URL(file, self.location).href))
 
 self.addEventListener('install', event => event.waitUntil((async () => {

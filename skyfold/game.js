@@ -27,7 +27,7 @@
   // no GPU (software WebGL) means low power too; #qa keeps full quality so every effect is tested
   const softGL = (() => { try { const gl = document.createElement('canvas').getContext('webgl2'), x = gl && gl.getExtension('WEBGL_debug_renderer_info');
     return !!x && /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)); } catch (e) { return false; } })();
-  const QL = LOOK.quality(opts.q, IN.isTouch, softGL), lite = QL.lite;   // Auto picks Low on software GL, Medium on touch, High on desktop
+  const QL = LOOK.quality(opts.q, IN.isTouch, softGL || window.mini4Graphics), lite = QL.lite;   // Auto picks Low on software GL, Medium on touch, High on desktop
 
   // ---------- renderer and scene ----------
   const canvas = $('#c');
