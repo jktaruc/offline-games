@@ -1,0 +1,8 @@
+{
+ "elvis_index_err_0": "URLError(gaierror(-2, 'Name or service not known'))",
+ "elvis_index_err_1": "URLError(gaierror(-2, 'Name or service not known'))",
+ "dem1m_tiles_found": [],
+ "dem1m_used": [],
+ "dem1m_coverage": 0.0,
+ "ga5m": "<HTTPError 400: ''>"
+}
