@@ -81,3 +81,7 @@ Work from main 3838071 (Phase 11C). Preserve the Canvas engine, map grid, all th
 - **13 · Rival tribes and first settlement.** After approval, deepen existing border negotiations, disputes, chiefs, surrender and the village work loop. Test peaceful unification and resistance, storage, training, defence and expeditions without tying the player to camp.
 - **14 · Frontier and first conquest.** Build from Eastford, the merchant, farmers and patrols. Give ranked adventurer teams distinct jobs and alternatives to fighting. Compare alliance, negotiation, intimidation and siege outcomes, including resistance, trade and guild responses.
 - **15 · Living world.** Only once village conquest is enjoyable and stable, extend seeded active-play turns with selective diplomacy, migration, night events, territorial consequences, companion growth and local quests. Budget mobile frame time and verify deterministic reloads.
+
+## Campaign expansion
+
+Follow [the audit, acceptance checks and playtest record](CAMPAIGN.md). Preserve phase12f-01 as the reference build.
