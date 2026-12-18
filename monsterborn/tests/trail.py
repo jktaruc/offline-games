@@ -105,8 +105,20 @@ def north(page, tick, click, travel, shot):
             if read()['wood']>=8:
                 break
             before=read()['wood']
+            # An incoming wolf can interrupt the approach or a later swing.
+            wolf=read().get('wolf')
+            if wolf and wolf[2]<180:
+                tap(wolf[0],wolf[1]-10)
+                tick(1.5)
+                continue
             tree=read()['tree']
             travel(tree['x'],tree['y'])
+            assert read()['wood']==before
+            tap(tree['x'],tree['y'])
+            tick(1.4)
+            if read()['wood']==before:
+                print('Gathering interrupted',read().get('wolf'))
+                continue
             assert read()['wood']==before+2
         print('Harvest',read())
         assert read()['wood']>=8

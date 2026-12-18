@@ -85,3 +85,4 @@ Work from main 3838071 (Phase 11C). Preserve the Canvas engine, map grid, all th
 ## Campaign expansion
 
 Follow [the audit, acceptance checks and playtest record](CAMPAIGN.md). Preserve phase12f-01 as the reference build.
+Field controls and the Phase 12f upgrade check are complete. See the campaign record for limitations.

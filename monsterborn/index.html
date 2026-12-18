@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="monsterborn-build" content="phase12f-01">
+<meta name="monsterborn-build" content="phase13-01">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Monsterborn: Fang to Crown</title>
 <meta name="application-name" content="Monsterborn: Fang to Crown">
@@ -382,7 +382,7 @@ body:has(#quick:not([hidden])) :is(#offlineState,#updateGame,#toast){visibility:
 #quick button[aria-pressed=true]{color:#d0ffb2;background:#22452f;border-color:#c5e78a}
 #quick button:disabled{opacity:.55}
 #quick #roster{grid-column:1/-1;background:#152426;color:#f6ce7a}
-@media(max-width:600px){#quick{top:calc(var(--top) + 93px)}.stage .topb #partyBtn{font-size:clamp(10px,2.85vw,13px)}}
+@media(max-width:600px){#quick{top:calc(var(--top) + 100px)}.stage .topb #partyBtn{font-size:clamp(10px,2.85vw,13px)}}
 @media(max-height:480px){#quick{width: min(32vw,230px);grid-template-columns:1fr 1fr}#quick button{font-size:12px;min-height:38px}}
 
 #partyBtn.ordered{border-color:#bce796;color:#ceefa4}
@@ -447,9 +447,9 @@ body:has(#quick:not([hidden])) :is(#offlineState,#updateGame,#toast){visibility:
 }
 .stage #mini.siege{display:block;order:3;width:138px;height:auto;background:#122420;margin-top:2px}
 @media(max-width:760px),(max-height:540px){
- .stage #mini.siege{position:absolute;right:0;top:92px;width:98px;margin:0}
+ .stage #mini.siege{position:absolute;right:0;top:102px;width:98px;margin:0}
 }
-@media(max-height:500px) and (min-width:601px){.stage #mini.siege{top:48px}}
+@media(max-height:500px) and (min-width:601px){.stage #mini.siege{top:52px}}
 .stage:has(#quick:not([hidden])) #mini.siege{visibility:hidden}
 #bEvo[hidden],#evb[hidden]{display:none!important}
 #threat{font:bold 11px/15px system-ui;color:#ffcec0;background:linear-gradient(to right,#862e2b var(--heat),#321f1c var(--heat));text-align:center;margin-top:3px}
@@ -483,6 +483,20 @@ body:has(#updateGame:not([hidden])) #toast{visibility:hidden}
  .stage #toast{font-size:11px}
  .stage #toast div:not(:last-child){display:none}
 }
+#trialTrack:not([hidden]){display:block;width:100%;min-height:44px;pointer-events:auto;cursor:pointer;
+ border:1px solid #608453;border-left:3px solid #a2e673;background:#10251fee;
+ text-align:left;color:#e3f1dd;padding:5px 9px;font:600 12px/1.35 system-ui}
+#trialTrack b{display:block;color:#b9ef8f;font:700 14px/1.2 Georgia,serif}
+#trialTrack.ready{border-color:#c7f593;background:#21402b}
+.stage:has(#quick:not([hidden]),#dlg:not([hidden])) #trialTrack{visibility:hidden}
+#partyBtn[data-count]:after{content:' ' attr(data-count) ' ▾';color:#ffe195}
+@media(max-width:600px),(max-height:500px){
+ #trialTrack:not([hidden]){font-size:11px;padding:4px 6px}
+ #trialTrack b{font-size:13px}
+ #partyBtn[data-count]:after{display:block;font-size:11px}
+}
+@media(max-height:480px){#trialTrack:not([hidden]){width:84%}}
+.stage .topb button,.stage .portrait{min-height:44px}
 </style>
 <div class="wrap">
 <div class="stage" id="stage">
@@ -498,6 +512,7 @@ body:has(#updateGame:not([hidden])) #toast{visibility:hidden}
   <div id="threat" hidden></div><div class="bar xb"><i id="xpf"></i></div>
   </div><div id="kit"></div>
   <button class="quest" id="questCard" aria-haspopup="dialog"><b id="qt"></b><span id="brief"></span><span id="qd" hidden></span></button>
+  <button id="trialTrack" hidden><b id="trialName"></b><span id="trialTask"></span></button>
  </div>
  <div class="side">
   <canvas id="mini" width="150" height="120" title="Open map"></canvas>
@@ -855,6 +870,7 @@ function interact(o){
  else rescue(o.stray)
 }
 function approach(o){
+ selectedNode=null
  if(!available(o)){toast('That opportunity has passed.');return}
  if(dist(P,o)<58||o.k&&dist(P,o)<90){interact(o);return}
  const path=findPath(P.x,P.y,o.x,o.y,true)
@@ -1034,10 +1050,11 @@ function pixels(sheet){
 function canopy(o,sheet,frame,size,flip,base=o.y){
   const key=(o.y*WW+o.x)*64+frame+(sheet==='props'?16:sheet==='buildings'?32:0)
   function hides(a){
-    if(a.down || a.y>o.y || a.y<base-size-8 || Math.abs(a.x-o.x)>size/2+10)return false
+    if(a.down || a.y>o.y || a.y<base-size-8 || Math.abs(a.x-o.x)>size/2+24)return false
     const cols=sheet==='props'?3:4,cell=art[sheet].width/cols
     const mask=pixels(sheet)
-    for(const dx of [0,-9,9])for(const dy of [-6,0,10,20,30,40]){
+    const span=a.boss?24:Math.max(10,a.r||10),top=a===P?60:actorHeight(a)
+    for(const dx of [0,-span,span])for(let dy=-5;dy<=top;dy+=9){
       const u=Math.floor((.5+(a.x+dx-o.x)*(flip?-1:1)/size)*cell)
       const v=Math.floor((1+(a.y-dy-base)/size)*cell)
       if(u<0||v<0||u>=cell||v>=cell)continue
@@ -1048,7 +1065,7 @@ function canopy(o,sheet,frame,size,flip,base=o.y){
   }
   if(hides(P)||fols.some(hides)||visibleThreats.some(hides)||(shownTarget&&shownTarget!==TOTEM&&hides(shownTarget)))cover.set(key,now)
   const elapsed=now-cover.get(key)
-  if(elapsed<.25)return .4+elapsed*2.4
+  if(elapsed<.25)return .24+elapsed*3.04
   cover.delete(key)
   return 1
 }
@@ -1152,10 +1169,13 @@ function slashPixels(f,k){
 function updateGroveHud(){
   const party=$('partyBtn')
   party.hidden=!fols.length
+  const count=fols.filter(f=>!f.down).length
+  if(party.dataset.count!==String(count))party.dataset.count=count
   const word=pickEnemy?'Target':commands[order][0]
-  if(party.textContent!==word){
+  if(party.textContent!==word||party.dataset.active!==String(count)){
+    party.dataset.active=count
     party.textContent=word
-    party.setAttribute('aria-label','Party orders · '+word)
+    party.setAttribute('aria-label','Party orders · '+word+' · '+count+' active')
   }
   if(!quick.hidden)for(const b of quick.querySelectorAll('[data-order]')){
     b.disabled=!fols.some(f=>!f.down&&f.mode==='follow')
@@ -1996,7 +2016,9 @@ function openGalleryPassage(repaint=false){
  }
  if(!repaint)paintMini()
 }
+let selectedNode=null,interruptedTrip=null
 function resetWorld(){
+ selectedNode=interruptedTrip=null;patrolWait=0
  order='follow';focus=null;endPicking();nextMend=0;shownTarget=null
  xpAwards.clear();xpBanner?.remove()
  ceremony=null
@@ -2075,20 +2097,22 @@ function spaceActors(){
  for(let i=0;i<near.length;i++){
    const m=near[i]
    for(let j=0;j<i;j++)yieldSpace(m,near[j],m.r+near[j].r+(m.ally&&near[j].ally?17:5),true)
-   for(const f of party)yieldSpace(m,f,contactGap(m,f)+(m.ally?15:3),true)
+   for(const f of party)yieldSpace(m,f,contactGap(m,f)+(m.ally?15:f.boss?6:3),true)
    yieldSpace(m,P,contactGap(m,P)+(m.ally?38:0))
  }
  for(let i=0;i<party.length;i++){
    const f=party[i]
    for(let j=0;j<i;j++)yieldSpace(f,party[j],contactGap(f,party[j])+5,true)
    for(const v of villagers)yieldSpace(f,v,f.r+18)
-   for(const a of [ELDER,TOTEM,SSNPC])yieldSpace(f,a,f.r+a.r+9)
+   for(const a of [ELDER,TOTEM,SSNPC])yieldSpace(f,a,f.r+a.r+(f.boss?36:17))
+   for(const a of sites)if(Math.abs(f.x-a.x)<75&&Math.abs(f.y-a.y)<75&&a.visible())yieldSpace(f,a,f.r+(f.boss?41:25))
    for(const a of entrances)yieldSpace(f,a,36)
    yieldSpace(f,P,playerGap(f))
  }
 }
 function reserved(x,y){
   return Math.hypot(x-ELDER.x,y-ELDER.y)<48 || Math.hypot(x-VC.x,y-VC.y)<54 ||
+    sites.some(o=>Math.abs(x-o.x)<48&&Math.hypot(x-o.x,y-o.y)<45&&o.visible())||
     foundations.has(tid(Math.floor(x/T),Math.floor(y/T)))
 }
 function villageSpace(x,y,v){
@@ -2290,7 +2314,7 @@ function attackSlot(f,e){
  for(const delta of [0,.95,-.95,1.9,-1.9,Math.PI]){
    const x=e.x+range*Math.cos(base+delta),y=e.y+range*Math.sin(base+delta)
    if(blocked(x,y,f.r)||!clearStrike({x,y},e)||foundations.has(tid(x>>5,y>>5))||Math.hypot(x-P.x,y-P.y)<f.r+pr()+5)continue
-   if(fols.some(g=>g!==f&&g.foe===e&&g.flank&&Math.hypot(g.flank.x-x,g.flank.y-y)<28))continue
+   if(fols.some(g=>g!==f&&g.foe===e&&g.flank&&Math.hypot(g.flank.x-x,g.flank.y-y)<contactGap(g,f)))continue
    return f.flank={x,y}
  }
  return e
@@ -2331,13 +2355,13 @@ function companionStep(f,goal,dt,stop){
  if(Math.abs(p.x-f.x)>1)f.face=p.x<f.x?-1:1
 }
 function formation(f,anc,i,guard){
-  const rr=guard?90:order==='defend'?55+i*3:69+i*6
+  const rr=(guard?90:order==='defend'?55+i*3:69+i*6)+(f.boss?21:0)
   for(let j=0;j<12;j++){
     const a=i*2.4+j*Math.PI/6
     const x=anc.x+Math.cos(a)*rr,y=anc.y+Math.sin(a)*rr
     if(!villagers.some(v=>Math.hypot(v.x-x,v.y-y)<T) && !reserved(x,y) && !blocked(x,y,f.r) && !foundations.has(tid(x>>5,y>>5)) &&
       !entrances.some(o=>Math.hypot(o.x-x,o.y-y)<40) &&
-      !fols.some(o=>o!==f && !o.down && Math.hypot(o.x-x,o.y-y)<T))return {x,y}
+      !fols.some(o=>o!==f && !o.down && Math.hypot(o.x-x,o.y-y)<contactGap(o,f)+6))return {x,y}
   }
   return {x:f.x,y:f.y}
 }
@@ -2439,9 +2463,21 @@ function slash(a,r,arc,col){fx.push({k:'slash',x:P.x,y:P.y,a,r,arc,life:.18,max:
 // One press can queue one more committed strike. A combat hold cannot
 // turn into gathering when its last target falls.
 function cancelApproach(){
+ selectedNode=null
+ if(P.tgt?.mapTrip){
+   const {x,y,questTrip}=P.tgt
+   interruptedTrip={x,y,questTrip,q:G.q}
+ }
  if(P.tgt?.npc||P.tgt?.mapTrip||P.tgt?.resource){P.tgt=null;shownTarget=null;hudT=0}
 }
 function pressAttack(){
+ const node=selectedNode||P.tgt?.resource
+ if(node&&!node.id&&!nearestHostile(P.x,P.y,meleeReach()+26)){
+   if(P.tgt?.resource)P.tgt.harvest=true
+   else P.tgt={...node,t:0,path:[],resource:node,harvest:true}
+   selectedNode=null
+   return
+ }
  cancelApproach()
  if(act.atk)return
  act.atk=1
@@ -2876,7 +2912,7 @@ const QUESTS=[
  {t:'Others like you',d:()=>'Follow the trail east to camp. Talk to Elder Gobb.',tg:()=>rank()>0?ELDER:P.y<=grove.y+80?localPoint(156,105):localPoint(390,355),chk:()=>false,xp:30,
   done:()=>{G.res.meat+=2;toast('Gobb gave you 2 meat.')}},
  {t:'Wolf trouble',d:()=>G.qc<5&&!loyal('alpha')?`Hunt northern wolves (${G.qc}/5) or trade at their banner.`:'Return to Elder Gobb.',tg:()=>G.qc<5&&!loyal('alpha')?tp(LOC.north):ELDER,chk:()=>false,xp:120},
- {t:'Chief of nothing',d:()=>`${G.res.wood<8?'Tap a tree to chop it. Wood '+G.res.wood+'/8.':'Build a hut at the horned totem.'}`,tg:()=>TOTEM,chk:()=>G.bld.hut>=1||G.flags.ranger,xp:80,
+ {t:'Chief of nothing',d:()=>`${G.res.wood<8?'Tap a trunk, then tap again to chop. Wood '+G.res.wood+'/8.':'Build a hut at the horned totem.'}`,tg:()=>TOTEM,chk:()=>G.bld.hut>=1||G.flags.ranger,xp:80,
   done:()=>{
     G.track='hob';G.flags.newTrial=true
     talk([['Elder Gobb',G.flags.ranger?'Your trail leads to shelter. You have earned the gift of names.':'A real roof! The young ones are fighting over it.'],
@@ -2901,7 +2937,7 @@ const QUESTS=[
   done:()=>talk([['Whisper','Achievement: a monster nation has been founded.'],['Elder Gobb','Long live Chief {name}! Long live {v}!'],['Elder Gobb','…They say a Spider Queen sleeps in the north-east mountain. Our chief is not done yet, I think.']],()=>{G.flags.won=1;save();S='menu';show(`<div class="panel"><h3>Monsterborn: Fang to Crown</h3><h2 class="gold">${esc(G.vname)} is a nation</h2><p class="sub">You started as a nameless goblin in a cave. Now monsters and humans speak your name.<br>The world stays open: hunt the Spider Queen, evolve, grow your village.</p><div class="row"><button class="big" id="cont">Keep playing</button></div></div>`);$('cont').onclick=()=>{hide();S='play'}})},
  {t:'Free roam',d:()=>G.boss.queen==='recruited'?'Greenmire is yours. Explore, name monsters, grow the village.':'Optional: find the Spider Queen deep in the north-east mountain caves.',tg:()=>G.boss.queen==='recruited'?null:tp(LOC.queen),chk:()=>false,xp:0}
 ];
-function completeQuest(){const q=QUESTS[G.q];G.q++;G.qc=0;if(q.xp)gainXp(q.xp);toast('Quest complete: '+q.t,'#f29b38');if(q.done)q.done();save()}
+function completeQuest(){const q=QUESTS[G.q];G.q++;hudT=0;G.qc=0;if(q.xp)gainXp(q.xp);toast('Quest complete: '+q.t,'#f29b38');if(q.done)q.done();save()}
 function talkElder(){
  if(G.q===1){talk([['Elder Gobb','A newborn? Alone in the old cave? You are lucky the wolves did not find you first.'],['Elder Gobb','Our camp is dying. The wolves of the north woods take our young every moon.'],['me','(Two lives in, and I still get handed the hard job.)'],['Elder Gobb','Watch for a snare by the northwest tents. Take two rations. Then hunt north and come back to me.']],()=>completeQuest());return}
  if(G.q===2&&(G.qc>=5||loyal('alpha'))){talk([['Elder Gobb',loyal('alpha')?'You brought the whole pack to our side!':'Five wolves! No goblin of this camp has done that in my lifetime.'],['Elder Gobb','We have no chief. No name. No walls. Will you lead us?'],['me','…Fine. But we do it properly. Starting with a name for this place.']],()=>openName('Name your village','Every nation starts with a name.','Greenhollow',v=>{G.vname=v;completeQuest();talk([['Elder Gobb','{v}… I like it. Chief {name}!'],['Elder Gobb','Bring eight wood to the totem. Or talk to me about guarding the trails alone.']])},true));return}
@@ -2919,7 +2955,7 @@ const rk=evolutionOpen()&&riteReady()
    const ready=G.found.hearth&&G.found.stone
    choose('Keeper of the trails','A lone scout can serve the village. Find the abandoned camp on the western trail and the Echo stone north of us.',[
      ['Report both discoveries · travel alone',()=>{G.flags.ranger=true;qT=0},ready],
-     [G.q===3?'Help with the hut':'Learn about names',()=>talk([['Elder Gobb',G.q===3?'Tap trees to chop them, then spend eight wood at our totem.':'Stand beside a weakened beast and choose Name. You can name goblins at the totem too.']])]
+     [G.q===3?'Help with the hut':'Learn about names',()=>talk([['Elder Gobb',G.q===3?'Tap a trunk twice, then spend eight wood at our totem.':'Stand beside a weakened beast and choose Name. You can name goblins at the totem too.']])]
    ])
    return
  }
@@ -2931,6 +2967,23 @@ const roadPeople=[
  ['nell','Nell',109,57,2],['porter','Caravan porter',111,58,0],
  ['walker','Traveller',119,58,1],['mara','Mara',131,58,0],['farmer','Farmer',134,58,2]
 ]
+// The caravan calls only two guards. Keep the four-kill objective viable
+// on a quiet road, after a prior raid or after reloading at the crossing.
+let patrolWait=0
+function crossingPatrol(dt){
+ if(G.q!==6||G.qc>=4||dist(P,crossing)>210||
+    mobs.some(m=>hostile(m)&&human(m.k)&&m.k!=='civilian'&&dist(m,P)<300)){
+   patrolWait=0
+   return
+ }
+ patrolWait+=dt
+ if(patrolWait<4)return
+ patrolWait=0
+ for(let i=0;i<Math.min(2,4-G.qc);i++){
+   mkMob(i?'archer':'novice',crossing.x+185+i*32,crossing.y,{angry:1,avenger:1})
+ }
+ toast('A patrol approaches from Eastford.')
+}
 function roadEncounters(){
  for(const [id,name,x,y,look] of roadPeople){
    if(G.people.departed[id]||mobs.some(m=>m.civilId===id))continue
@@ -2999,7 +3052,7 @@ function raidLost(){toast('The totem fell! Raiders looted the village.','#ff6b5b
  mobs.forEach(m=>{if(m.raid)m.dead=1});const k=raid.kind;raid=null;G.totem=totemMax();if(k!=='ambient')raidTimer=25}
 
 /* ================= LEVELS / EVOLUTION ================= */
-function gainXp(v){P.xp+=v;while(P.xp>=xpNeed(P.lv)){P.xp-=xpNeed(P.lv);P.lv++;P.maxHp+=10;P.atk+=2;P.maxMp+=4;P.hp=P.maxHp;P.mp=P.maxMp;addText(P.x,P.y-40,'Level '+P.lv+'!','#b6f36a',1);burst(P.x,P.y,'#b6f36a',16)}}
+function gainXp(v){hudT=0;P.xp+=v;while(P.xp>=xpNeed(P.lv)){P.xp-=xpNeed(P.lv);P.lv++;P.maxHp+=10;P.atk+=2;P.maxMp+=4;P.hp=P.maxHp;P.mp=P.maxMp;addText(P.x,P.y-40,'Level '+P.lv+'!','#b6f36a',1);burst(P.x,P.y,'#b6f36a',16)}}
 // Original rites remain sufficient. Deeds unlock optional inherited traits,
 // and a tier-three specialist can spend the final rite on their own lineage.
 const gifts={
@@ -3172,7 +3225,7 @@ let evoReady=false;
 function checkEvo(){
  const unlocked=evolutionOpen()
  $('bEvo').hidden=!unlocked
- if(!unlocked){evoReady=false;lastTrial=null;return}
+ if(!unlocked){evoReady=false;lastTrial=null;$('trialTrack').hidden=true;return}
  const nf=nextForms();if(G.track&&!nf.includes(G.track))G.track=null;if(!G.track&&nf.length)G.track=nf[0];
  const ready=riteReady(),r=!!ready||!!(G.seekMaster&&canMaster());if(r&&!evoReady)toast((ready?FORMS[ready].n:'Mastery')+' ready! Return to Elder Gobb.','#b6f36a');evoReady=r;$('bEvo').classList.toggle('evob',r||!!G.flags.newTrial)}
 function formStatus(k){const f=FORMS[k];if(P.form===k)return'current';if(P.lineage.includes(k))return'taken';if(nextForms().includes(k))return trialDone(k)?'ready':'open';
@@ -3652,6 +3705,8 @@ function tappedEnemy(wx,wy){
  return best
 }
 function tapAt(wx,wy){
+ const previous=selectedNode||P.tgt?.resource
+ selectedNode=null
  if(pickEnemy){
    const enemy=tappedEnemy(wx,wy)
    endPicking()
@@ -3690,24 +3745,22 @@ function tapAt(wx,wy){
    if(Math.abs(n.x-wx)<23 && wy>=n.y-44 && wy<=n.y+12)npc=n
  }
  if(!npc)npc=captives.find(o=>available(o)&&Math.hypot(o.x-wx,o.y-wy-12)<24)
- if(npc){approach(npc);return}
- // A canopy can be two tiles above its trunk. Leave roads and the ground
- // at a character's feet available for ordinary movement.
- let resource=[1,7].includes(get(tx,ty))?tp([tx,ty]):null
- if(!resource&&get(tx,ty)===0&&Math.hypot(wx-P.x,wy-P.y)>25){
-   for(let y=ty+1;y<=ty+2;y++){
-     if(get(tx,y)!==1)continue
-     const base=tp([tx,y])
-     if(base.y-wy<52&&get(tx-1,y)!==1&&get(tx+1,y)!==1)resource=base
-     break
-   }
+ if(npc?.id==='ore'){
+   // Bog iron uses a one-time relic callback. Require Search or a second tap.
+   if(previous===npc){approach(npc);return}
+   P.tgt={x:npc.x,y:npc.y,resource:npc,t:0,path:findPath(P.x,P.y,npc.x,npc.y,true)}
+   return
  }
+ if(npc){approach(npc);return}
+ // Trunk and stone bases only. Never project a tap down from a canopy.
+ let resource=[1,7].includes(get(tx,ty))?tp([tx,ty]):null
  if(resource){
    const x=resource.x>>5,y=resource.y>>5
    if(x<=1||y<=1||x>=MW-2||y>=MH-2)resource=null
  }
  const goal=resource||{x:wx,y:wy}
- P.tgt={...goal,resource,t:0,path:findPath(P.x,P.y,goal.x,goal.y,true)}
+ const harvest=!!(resource&&previous&&dist(resource,previous)<1)
+ P.tgt={...goal,resource,harvest,t:0,path:findPath(P.x,P.y,goal.x,goal.y,true)}
  fx.push({k:'ring',x:goal.x,y:goal.y,r0:4,r1:18,life:.35,max:.35,col:'#f6e7c8'})
 }
 cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
@@ -3744,7 +3797,11 @@ function knownPlaces(){
 // on an adjacent tile. Tile centres avoid a second slide into the same corner.
 function rerouteObjective(t){
  t.t=t.slow=0
- t.path=findPath(P.x,P.y,t.x,t.y,true,false,false,true)
+ if(t.questTrip){
+   const goal=QUESTS[G.q].tg()
+   if(goal){t.x=goal.x;t.y=goal.y}
+ }
+ t.path=findPath(P.x,P.y,t.x,t.y,true,!t.questTrip,false,true)
  if(!t.path.length||dist(t.path.at(-1),t)>60){
    toast('The route is blocked.');P.tgt=null
  }
@@ -3761,15 +3818,21 @@ function toggleMap(){
  bigmap=true;S='menu'
  const travel=G.q>=2&&!woodland&&!chamberView
  const places=knownPlaces(),guide=questTrail()
+ if(interruptedTrip?.questTrip&&interruptedTrip.q!==G.q)interruptedTrip=null
  show(`<div class="panel atlas">
    <header><h2>Greenmire</h2><button class="big alt" id="mx">Close</button></header>
    <canvas id="bm" class="bigmap" width="450" height="360" aria-label="Explored regions of Greenmire"></canvas>
    <p class="keys"><strong>${esc($('qt').textContent)}</strong> · ${explPct()}% explored<br>You · white &nbsp; Goal · amber &nbsp; Finds · blue &nbsp; Fog · dark${raid?' &nbsp; Raiders · red ('+raid.left+')':''}</p>
    <p class="sub" id="legend" role="status">${travel?'Choose a landmark or tap explored ground to walk there.':'Meet Elder Gobb and leave the opening paths to walk from the map.'}</p>
-   <div id="landmarks">${guide?'<button id="walkQuest">◇ Walk to objective</button>':''}${places.map((o,i)=>`<button data-place="${i}">${esc(o.name)}</button>`).join('')}</div>
+   <div id="landmarks">${travel&&interruptedTrip?'<button id="resumeTrip">Resume walk</button>':''}${guide?'<button id="walkQuest">◇ Walk to objective</button>':''}${places.map((o,i)=>`<button data-place="${i}">${esc(o.name)}</button>`).join('')}</div>
    <p class="keys">${caches.filter(c=>!taken(c)&&discovered(c)).map(c=>esc(c.where)+" · "+esc(outfits[c.rank].weapon)+" &amp; "+esc(outfits[c.rank].armour)).join("<br>")}</p>
    ${P.tgt?.mapTrip?'<button class="big" id="stopTrip">Stop walking</button>':''}</div>`)
  $('mx').onclick=toggleMap
+ if($('resumeTrip'))$('resumeTrip').onclick=()=>{
+   const goal=interruptedTrip.questTrip?guide?.goal:interruptedTrip
+   if(goal)walk(goal.x,goal.y)
+   else $('legend').textContent='The objective has changed.'
+ }
  if($('stopTrip'))$('stopTrip').onclick=()=>{P.tgt=null;toggleMap()}
  const mapView=$('bm')
  drawMap(mapView.getContext('2d'),450,360,true)
@@ -3791,8 +3854,10 @@ function toggleMap(){
    walk(x,y)
  }
  function walk(x,y){
+   selectedNode=null
    if(guide&&Math.hypot(guide.goal.x-x,guide.goal.y-y)<105){
      const path=guide.path
+     interruptedTrip=null
      P.tgt={x:guide.goal.x,y:guide.goal.y,path,t:0,mapTrip:true,questTrip:true}
      hudT=0;shownTarget=null;toggleMap();return
    }
@@ -3810,11 +3875,12 @@ function toggleMap(){
      $('legend').textContent='No explored trail connects these points. Scout the route first.'
      return
    }
+   interruptedTrip=null
    P.tgt={...path.at(-1),path,t:0,mapTrip:true};hudT=0;shownTarget=null
    toggleMap()
  }
 }
-const touchGuide='Tap a trail or drag to walk. Tap a foe to fight.<br>Tap a tree to chop or a rock to mine.'
+const touchGuide='Tap a trail or drag to walk. Tap a foe to fight.<br>Tap a trunk or rock to approach. Tap again to gather.'
 const controlsHint=keyboard=>matchMedia('(pointer:coarse)').matches?touchGuide:keyboard
 function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${standingLine()}<br>${nextStanding()}</p><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview==='field'?'Field test · ':G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()}<br>Wood ${G.res.wood} · Stone ${G.res.stone} · Iron ${G.res.iron} · Meat ${G.res.meat}</p>
  ${soundOptions()}<div class="row"><button class="big" id="res">Resume</button><button class="big alt" id="evb" ${evolutionOpen()?"":"hidden"}>Evolution</button><button class="big alt" id="sv">Save</button><button class="big alt" id="tt">Title screen</button></div><p class="keys">${controlsHint('Move WASD/arrows · Attack J or Space · Skill K · Use E · Eat Q · Map M')}</p></div>`);
@@ -3880,7 +3946,7 @@ function travelSpeed(){
   const tile=tileAt(P.x,P.y)
   const fighting=P.acd>0 || P.inv>0 || P.spin>0 || P.tgt?.m ||
     mobs.some(m=>hostile(m) && (m.angry || m.raid || m.hunting || m.watch || MOB[m.k].agg) && dist(P,m)<160)
-  const pace=fighting?1:1.25*(tile===5?1.3:1)
+  const pace=fighting?1:1.25*(tile===5?1.45:1)
   return P.spd*pace*(tile===8?.65:1)*(P.webT>0?.55:1)
 }
 let strideTime=0
@@ -3889,7 +3955,7 @@ function update(dt){
  let mxv=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),myv=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
  if(joy){const dx=joy.x-joy.ox,dy=joy.y-joy.oy,d=Math.hypot(dx,dy);if(d>6){const m=Math.min(1,d/50);mxv=dx/d*m;myv=dy/d*m}}
  let ml=Math.hypot(mxv,myv);if(ml>1){mxv/=ml;myv/=ml}
- if(ml>.05){if(pickEnemy)endPicking();if(P.tgt){shownTarget=null;hudT=0}P.tgt=null}else if(P.tgt){const t=P.tgt,m=t.m;
+ if(ml>.05){selectedNode=null;if(pickEnemy)endPicking();if(P.tgt){shownTarget=null;hudT=0}P.tgt=null}else if(P.tgt){const t=P.tgt,m=t.m;
   if(m&&!hostile(m))P.tgt=null;
   else if(t.npc){
     if(!available(t.npc)){P.tgt=null;hudT=0;toast('That opportunity has passed.')}
@@ -3934,8 +4000,16 @@ function update(dt){
    }
    if(t.questTrip)reveal(P.x,P.y)
    if(!t.path.length && !(t.npc && dist(P,t.npc)<58)){
-     if(t.questTrip&&dist(P,t)>60)rerouteObjective(t)
-     else if(t.resource&&dist(P,t.resource)<=pr()+34)doAttack(true,t.resource)
+     if(t.mapTrip&&dist(P,t)>60)rerouteObjective(t)
+     else if(t.mapTrip){toast('Destination reached');P.tgt=null;hudT=0}
+     else if(t.resource&&dist(P,t.resource)<=pr()+34){
+       if(t.harvest)doAttack(true,t.resource)
+       else{
+         selectedNode=t.resource;P.tgt=null;hudT=0
+         P.face=Math.atan2(selectedNode.y-P.y,selectedNode.x-P.x)
+         toast(selectedNode.id==='ore'?'Search to collect iron':'Tap again to gather or hold Attack')
+       }
+     }
      else{
        if(t.npc||t.resource)toast('No clear approach. Try the other side.')
        P.tgt=null
@@ -3953,7 +4027,7 @@ function update(dt){
    t.t=moved<.01?t.t+dt:0
    if(t.t>.25||t.slow>.25){
      t.slow=0
-     if(t.questTrip)rerouteObjective(t)
+     if(t.mapTrip&&!(t.retries>=3)){t.retries=(t.retries||0)+1;rerouteObjective(t)}
      else if(t.m&&!t.retried){t.rp=0;t.t=0;t.retried=true}
      else if(t.path && !t.retried){
        t.retried=true;t.t=0;t.path=findPath(P.x,P.y,t.x,t.y,true,t.mapTrip&&!t.questTrip)
@@ -4067,6 +4141,7 @@ function update(dt){
   }});
  // mobs
  if(P.x>2900&&G.q>=4)roadEncounters()
+ crossingPatrol(dt)
  for(const m of mobs){if(m.dead)continue;if(!m.raid&&!m.boss&&!m.fleeing&&dist(m,P)>1500)continue;const b=MOB[m.k];
   if(m.k==='civilian'){fleeCivilian(m,dt);continue}
   m.flash-=dt;m.slow-=dt;m.cd-=dt;
@@ -4560,6 +4635,22 @@ function drawMap(g,w,h,big){g.imageSmoothingEnabled=false;g.fillStyle='#000';g.f
  if(big)for(const m of mobs)if(m.boss&&seen[tid(Math.floor(m.x/T),Math.floor(m.y/T))]){g.fillStyle='#e05544';g.fillRect(m.x*sx-3,m.y*sy-3,6,6)}
  raiderDots(g,sx,sy)
  g.fillStyle='#fff';g.strokeStyle='#000';g.beginPath();g.arc(P.x*sx,P.y*sy,big?5:2.5,0,TAU);g.fill();g.stroke()}
+// The first incomplete index is not the number of finished steps.
+const shortTasks={
+ hob:['Hunt beasts','Eat meat','Build a hut'],shaman:['Cast skills','Name a monster'],
+ sneak:['Explore %','Night hunts'],berserker:['Defeat monsters','Beat adventurers'],
+ hexer:['Give names','Build a shrine','Cast skills'],storm:['Build a shrine','Cast skills','Beat adventurers'],
+ assassin:['Night hunts','Explore %'],trapper:['Gather','Build a tower'],
+ king:['Win the Reed Kin','Win the Mire Clan','Build every structure','Recruit followers']
+}
+function trackedTask(k){
+ const i=curStep(k),[task,fn,n]=TRIALS[k].steps[i]
+ if(task.startsWith('Reach level'))return 'Reach level '+n+' · '+P.lv+'/'+n
+ const hint=k==='warlord'?deedProgress(k,i):shortTasks[k][i]+(n>1?' '+fn()+'/'+n:'')
+ const level=TRIALS[k].steps.at(-1)[2]
+ return (P.lv<level?'Lv '+P.lv+'/'+level+' · ':'')+hint
+}
+$('trialTrack').onclick=()=>{if(S==='play')evolveMenu(riteReady()||G.track)}
 let lastTrial=null,trialNotice=null
 function updateTrial(){
  if(!evolutionOpen())return
@@ -4587,6 +4678,15 @@ function updateTrial(){
    }
    lastTrial={game:G,key:k,values}
  }else lastTrial=null
+ const track=$('trialTrack'),ready=riteReady(),branch=ready||k
+ track.hidden=!branch&&!master
+ if(!track.hidden){
+   track.classList.toggle('ready',!!ready||!!master)
+   const name=master?'Mastery ready':(ready?'Ready · ':'Trial · ')+FORMS[branch].n
+   const task=ready||master?'Return to Elder Gobb':trackedTask(k)
+   if($('trialName').textContent!==name)$('trialName').textContent=name
+   if($('trialTask').textContent!==task)$('trialTask').textContent=task
+ }
  if(badge.textContent!==count)badge.textContent=count
  if(button.title!==desc){
    button.title=desc
@@ -4595,6 +4695,11 @@ function updateTrial(){
 }
 function questBrief(){
  const detail=$('qd').textContent
+ if(P.tgt?.mapTrip&&!raid){
+   let from=P,total=0
+   for(const point of P.tgt.path){total+=dist(from,point);from=point}
+   return 'Walking · '+Math.ceil(total/T)+' tiles left'
+ }
  if(raid)return (raid.kind==='hero'?'Foes':'Raiders')+' left: '+raid.left
  if(chamberView)return 'Take the southeast passage.'
  if(detail.startsWith('Steal'))return 'Open the supply chest.'
@@ -4623,7 +4728,9 @@ function updHud(){
    $('hres').dataset.last=resources
    $('hres').innerHTML=resources
  }
- const ph=G.tod/480;$('htod').textContent=(ph<.2||ph>.8)?'Night':(ph<.3?'Dawn':ph>.7?'Dusk':'Day')+(fols.length?` · ${fols.filter(f=>!f.down).length} ${fols.filter(f=>!f.down).length===1?'follower':'followers'}`:'');
+ const ph=G.tod/480,active=fols.filter(f=>!f.down).length
+ const time=ph<.2||ph>.8?'Night':ph<.3?'Dawn':ph>.7?'Dusk':'Day'
+ $('htod').textContent=time+(fols.length?' · '+active+(active===1?' follower':' followers'):'')
  updateGroveHud()
  if(raid&&raid.kind==='ambient'){$('qt').textContent='Village raid';$('qd').textContent='Raiders left: '+raid.left+' · Defend the totem'}
  $('brief').textContent=questBrief()
@@ -4680,7 +4787,7 @@ function frame(t){const dt=clamp((t-last)/1000,0,.15);last=t
    now+=dt
    if(collapseTime>=.48)die()
  }else now+=dt*.3
- soundscape();draw();if(ceremony&&S==='play')drawRite();hudT-=dt;if(hudT<=0&&P&&G&&S!=='title'){hudT=.12;updHud();if(S==='play')updateTrial()}requestAnimationFrame(frame)}
+ soundscape();draw();if(ceremony&&S==='play')drawRite();hudT-=dt;if(hudT<=0&&P&&G&&S!=='title'){hudT=.12;updHud();updateTrial()}requestAnimationFrame(frame)}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>G&&P&&S!=='title'?{save:snapshot()}:{});
 function start(d){if(d&&d.save){try{load(d.save);begin();requestAnimationFrame(frame);return}catch(e){}}titleScreen();requestAnimationFrame(frame)}

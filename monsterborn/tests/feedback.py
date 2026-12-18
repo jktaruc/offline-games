@@ -288,7 +288,7 @@ def layout(fresh,js,tick,click,shot,page,**kw):
     shot('quest')
     def check():
         return page.evaluate("""()=>{
-          const boxes=['#questCard','#bEvo','#pads','#mini','#partyBtn','#bMenu','#mapBtn','.stats','#kit','#hres','#htod'].map(k=>[k,document.querySelector(k).getBoundingClientRect()])
+          const boxes=['#questCard','#trialTrack','#bEvo','#pads','#mini','#partyBtn','#bMenu','#mapBtn','.stats','#kit','#hres','#htod'].map(k=>[k,document.querySelector(k).getBoundingClientRect()])
           const errors=[]
           for(const [k,b] of boxes){
             if(!b.height)continue
@@ -359,8 +359,15 @@ def controls(fresh,js,tick,click,tap,shot,page,**kw):
     fresh("""G.q=3;Object.assign(P,tp([72,46]))
        for(let i=72;i<78;i++)for(let j=43;j<48;j++)setTile(i,j,0)
        setTile(76,46,1)""")
-    tap(2448,1446)
+    tap(2448,1446)  # canopy
+    assert js("!P.tgt?.resource")
+    tick(1)
+    js("Object.assign(addFol('wolf','Fern'),tp([76,45]))")
+    tap(2448,1488)
     assert js("P.tgt?.resource?.x===2448")
+    tick(2)
+    assert js("!thp[tid(76,46)]&&get(76,46)===1")
+    tap(2448,1488)
     tick(2.3)
     assert js('get(76,46)===0&&G.res.wood===2')
     fresh("G.q=3;Object.assign(P,tp([71,66]))")
@@ -536,9 +543,13 @@ def interruptions(fresh,js,click,tick,tap,page,**kw):
     assert js('P.tgt?.questTrip')
     js('hurtP(20)')
     assert js('!P.tgt')
+    click('#mapBtn')
+    click('#resumeTrip')
+    assert js('P.tgt?.questTrip')
     fresh("""G.q=3;Object.assign(P,tp([72,46]))
        for(let i=72;i<78;i++)for(let j=43;j<48;j++)setTile(i,j,0)
        setTile(76,46,7);setTile(75,45,1)""")
+    tap(2448,1488)
     tap(2448,1488)
     tick(.8)
     assert js("P.tgt?.resource&&thp[tid(76,46)]>0")
@@ -548,9 +559,39 @@ def interruptions(fresh,js,click,tick,tap,page,**kw):
     tick(1.3)
     assert js("!P.tgt&&get(76,46)===7&&!G.st.gather")
     tap(2448,1488)
+    tick(1)
+    click('[data-a=atk]')
     tick(2)
     assert js("get(76,46)===0&&get(75,45)===1&&G.res.stone===2&&!G.res.wood")
     print('Route recovery, combat interruption, gathering cancellation and exact rock OK')
+
+
+@case(14)
+def night(fresh,js,tick,click,shot,page,tap,**kw):
+    fresh("""G.q=12;G.flags.won=G.flags.hero=G.flags.raid1=1;G.bld.hut=1;P.lv=16;
+        G.tod=4;doEvolve('hob');addFol('alpha','Alpha',1);claim('alpha','joined');save()""")
+    for load in (False,True):
+        if load:
+            page.reload()
+            click('#cont')
+        tick(.5)
+        assert page.inner_text('#trialCount')=='1/2'
+        assert 'Attack' in page.inner_text('#trialTrack')
+        assert page.inner_text('#htod')=='Night · 1 follower'
+        click('#trialTrack')
+        assert page.get_attribute('[data-n=warlord]','aria-pressed')=='true'
+        click('#ex')
+    js('Object.assign(fols[0],ELDER,{r:17});G.deeds.commandStrike=true')
+    tick(1)
+    assert js("dist(ELDER,fols[0])>55")
+    assert 'Return to Elder' in page.inner_text('#trialTrack')
+    shot('night')
+    fresh("G.q=10;Object.assign(P,tp([70,98]))")
+    tap(2256,3204)
+    tick(1.2)
+    assert js('!G.found.ore&&!G.res.iron&&dist(P,tp([70,100]))<58')
+    click('[data-a=use]')
+    assert js('G.found.ore&&G.res.iron===3')
 
 
 if __name__=='__main__':

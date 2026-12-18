@@ -438,14 +438,20 @@ def checks(page,shot,tick,mobile):
         tap(*ev('p=>qa.screen(...p)',[wx,wy]))
         tick(.5)
         after=ev('p=>qa.node(...p)',[x,y])
-        assert after[0]==t and 0<after[1]<hits and after[2:4]==before[2:4],after
+        assert after[0]==t and after[1]==0 and after[2:4]==before[2:4],after
         assert abs(ev('qa.state().y')-wy+32)<1
         if t==1:
             assert after[4]>0,after
             opacity=ev('p=>qa.coverTest(...p)',[wx,wy])
-            assert opacity==[.4,.7,1,.4,1],opacity
+            assert opacity==[.24,.62,1,.24,1],opacity
             shot('canopy-mobile' if mobile else 'canopy')
-        tick(1.6)  # No additional tap or Attack input.
+        tick(1.6)
+        assert ev('p=>qa.node(...p)',[x,y])[:3]==before[:3]
+        if t==1:
+            page.keyboard.press('j')
+        else:
+            tap(*ev('p=>qa.screen(...p)',[wx,wy]))
+        tick(2)
         cut=ev('p=>qa.node(...p)',[x,y])
         assert cut[0]==0 and cut[2]==before[2]+2,cut
     # Test the one-way north entrance and the painted chamber passages.
@@ -498,7 +504,7 @@ def checks(page,shot,tick,mobile):
         speeds=ev('qa.speed()')
         assert speeds[-1]==150,speeds
         for tile,hz,d in speeds[:-1]:
-            assert abs(d-(243.75 if tile==5 else 187.5))<.001,speeds
+            assert abs(d-(271.875 if tile==5 else 187.5))<.001,speeds
         print('Movement, crowd and label fixtures OK',crowd,speeds)
     print('Gathering, occlusion and rite OK',mobile)
 
