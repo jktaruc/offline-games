@@ -5,6 +5,14 @@ has **not yet been measured on a physical phone**. Every number below comes from
 which renders on the CPU with 2 cores. Those numbers show draw-call and triangle cost and relative changes, not device
 frame rates.
 
+## Older iPads and iPhones (iPadOS / iOS 15)
+
+The 3D engine (three.js r187) is down-levelled with esbuild to Safari 15 syntax, because class static blocks need Safari 16.4. Without that, Safari 15 shows the 2D map fallback instead of starting.
+
+Safari 15 and older start on **Low**: player cockatoo at `detail 0.6`, 2 AI cockatoos, 350 camp bats, no shadows or grass, and dynamic resolution. Safari does not report device memory, so this rule goes by browser version.
+
+The iPad mini 4 (A8, 2 GB, 2015) is far below the target device. Expect Low quality and modest frame rates, and Safari may reload the tab under memory pressure. **It has not been tested on a real iPad mini 4.** Please run `?bench=1&autostart=1` on it.
+
 ## How to measure on a phone
 
 1. Open https://jktaruc.github.io/offline-games/through-wild-eyes-v3/?bench=1&autostart=1 on the phone.
@@ -21,9 +29,10 @@ The world budgets are inherited from v3 (see `parramatta-park-v3/docs/PERFORMANC
 
 | Item | Low | Medium | High | Ultra | Notes |
 |---|---|---|---|---|---|
-| Player animal | 1 | 1 | 1 | 1 | Cockatoo 33k triangles; flying-fox 4k (its membrane is rebuilt every frame, 2 × 14 vertices) |
+| Player animal | 1 | 1 | 1 | 1 | Cockatoo 33k triangles (Low: about 13k at detail 0.6); flying-fox 4k (its membrane is rebuilt every frame, 2 × 14 vertices) |
+| Food visuals | about 3.4k instances, 4 draw calls | same | same | same | Blossom, figs, seed heads, gum nuts; plus one scent-glow point cloud |
 | AI cockatoos | 2 | 3 | 5 | 6 | 8.3k triangles each; 4× fewer updates beyond 120 m; hidden beyond 250 m |
-| Camp roost | 700 instances, 1 draw call | same | same | same | |
+| Camp roost | 350 instances, 1 draw call | 700 | 700 | 700 | |
 | Fly-out bats | ≤ 120 instances, 1 draw call | same | same | same | Only at dusk and at night |
 | Branch-site queries | grid lookup ≤ ~40 trees × 28 sites | | | | Only while flying (one nearest-site query per frame) |
 | Shadows, grass, AO | as v3 | | | | |

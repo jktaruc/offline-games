@@ -1,6 +1,86 @@
 # Wildlife simulation
 
-What runs in the preview build today, and the plan for Phases 2–5.
+What runs in the preview build today (Phases 1–3, plus Survival), and the plan for Phases 4–5.
+
+## Phase 2 systems (built)
+
+### Needs
+
+There are five needs, each 0–100, where 100 is good: food, water, energy, health and safety. Rates are gameplay tuning, per real second at Normal intensity:
+
+| Need | Drain | Restored by |
+|---|---|---|
+| Food | −0.11, plus −0.08 when flying | A feed: blossom +30 (and energy +10), figs +35, lawn seeds and roots +18, gum nuts +24 |
+| Water | −0.09, plus −0.05 when flying; up to ×1.5 in midday heat | Bank drink +40 (cockatoo); river skim +20 (flying-fox) |
+| Energy | Flapping and gliding costs (see movement) | Resting: ×0.3 when food is below 20 |
+| Health | −0.35 each when food or water is below 5; −0.15 at zero energy; −0.2 when unsafe | +0.25 when resting with food and water above 40 |
+| Safety | Eases towards a target set by where you are | — |
+
+Safety targets:
+
+- **Flying-fox:** camp roost 100; another branch 82; flying 72; climbing 45; on the ground 25. In daylight away from the camp: 12 (40 if hanging).
+- **Cockatoo:** a high perch 92; a low perch 75; flying 76; on the ground 58. At night when not on a high perch: 35.
+- **People:** a person within 7 m (or 3 m when perched) caps safety at 25.
+
+Intensities:
+
+| Level | Effect |
+|---|---|
+| Relaxed | ×0.5 drain; floors at 15; never fails (Free Roam needs and Story chapters use this) |
+| Normal | ×1 |
+| Challenging | ×1.6; food regrows at half speed |
+| Realistic | ×1 drain with a 4× slower clock |
+
+When health reaches 0:
+
+- **Story:** the screen fades with "Exhausted… you rest until you feel better", and the animal wakes in a safe roost (the camp, or the flock's roost tree).
+- **Survival:** the run ends with a summary.
+
+### Food and water
+
+See `js/resources.js`. Locations are seeded per day and per replay:
+
+- 20 flowering gums (about a third within 110–360 m of the camp);
+- 3–4 fruiting figs;
+- 16 open-lawn patches (half near the cockatoo's start);
+- 10 gum-nut trees;
+- up to 14 drinking spots on the bank.
+
+Each patch holds 3–5 feeds and regrows one every 3–8 game hours. Visuals: cream blossom clusters, dark fig clusters, seed-head stalks on the lawn, and gum nuts under the tree. Eaten food disappears in proportion.
+
+**Pollination** is credited when a flying-fox feeds at a flowering gum after feeding at a different one.
+
+**Adaptations.** Which trees flower, how much a feed restores, and the regrowth times are invented for play. That flying-foxes feed on eucalypt nectar, pollen and native fruit is real; so is cockatoos foraging on the ground for seeds and roots, with lookouts.
+
+### Senses
+
+See `js/senses.js`:
+
+- **Sniff the air (flying-fox):** reveals trees with food within 350 m and brightens their scent glow for about 6 s.
+- **Look around (cockatoo):** marks food, water, other cockatoos and people within 150 m, in a wide arc ahead.
+- **Passive discovery:** within 60 m (flying-fox) or 25 m (cockatoo).
+- **Cooldown:** 4 s.
+
+In-game text calls both markers "a game visualisation".
+
+### Clock and schedules
+
+The clock runs at a mode's speed:
+
+| Mode | Speed |
+|---|---|
+| Free Roam | stopped, or 60× with "Time flows" |
+| Survival | 60× (Realistic: 15×) |
+| First Day | 40× (320× while waiting for evening) |
+| First Night | 70× |
+
+Sunrise and sunset come from the solar model, and lighting is refreshed every 3 s. At sunset the flock flies to its roost tree; after sunrise it goes back to foraging.
+
+### Flock (built)
+
+- **Wander:** home range of about 80 m. 35 % of moves are to lawn patches to forage, but only while another bird stays up in a tree as a lookout. A person within 7 m flushes ground-feeding birds with an alarm screech.
+- **Follow:** when a cockatoo player screeches near the flock, it answers and follows. Birds land near the player and forage beside it.
+- **Roost:** at sunset all birds go to the tallest big gum in their range.
 
 ## Built now
 

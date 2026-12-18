@@ -15,8 +15,12 @@ export const GRAPHICS = {
   ultra:  { label: 'Ultra',  pr: 2,    shadows: 4096, shadowRange: 110, normalMaps: true,  tex: '1k',  terrainStep: 1, parkStep: 1, grass: 2800, treeHi: 110, treeLo: 280, treeFar: 2600, fog: 0.0010, clouds: true,  aa: true,  msaa: true,  dyn: false, ao: true },
 };
 export function autoPreset() {
-  const touch = matchMedia('(pointer: coarse)').matches, mem = navigator.deviceMemory || 4;
-  if (mem <= 2) return 'low';
+  const ua = navigator.userAgent, touch = matchMedia('(pointer: coarse)').matches, mem = navigator.deviceMemory || 4;
+  // Safari doesn't report memory. Safari 15 and older (iPadOS/iOS 15: iPad mini 4, iPad Air 2, iPhone 6s/7, …) means an
+  // older device, so start on Low; the player can raise it in the menu.
+  const safari = /Safari\//.test(ua) && !/Chrome|CriOS|FxiOS|Edg/.test(ua), v = +(ua.match(/Version\/(\d+)/) || [])[1] || 99;
+  const iPad = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  if (mem <= 2 || (safari && v < 16) || ((iPad || /iPhone|iPad/.test(ua)) && v < 16)) return 'low';
   return touch ? 'medium' : 'high';
 }
 

@@ -1,12 +1,12 @@
 {
  "browser": "chromium",
- "when": "2026-12-19 08:16",
+ "when": "2026-12-19 09:07",
  "note": "Software-rendered headless browser; mobile cases are emulated, not physical devices.",
  "results": [
   {
    "test": "initial load (medium)",
    "ok": true,
-   "detail": "1.3s to interactive (local server, software GL)"
+   "detail": "1.2s to interactive (local server, software GL)"
   },
   {
    "test": "save migration: v1 stamps read from ppark-stamps",
@@ -61,7 +61,7 @@
   {
    "test": "perf sample captured",
    "ok": true,
-   "detail": "{\"fps\": 20.6, \"calls\": 257, \"triangles\": 403428, \"geometries\": 242, \"textures\": 38, \"heapMB\": 54, \"trees\": {\"hi\": 0, \"lo\": 14, \"imp\": 1221}, \"pixelRatio\": 0.85}"
+   "detail": "{\"fps\": 20.6, \"calls\": 257, \"triangles\": 403428, \"geometries\": 242, \"textures\": 38, \"heapMB\": 123, \"trees\": {\"hi\": 0, \"lo\": 14, \"imp\": 1221}, \"pixelRatio\": 0.85}"
   },
   {
    "test": "screenshot regression: baselines created (first run)",
@@ -71,7 +71,7 @@
   {
    "test": "mobile_portrait: loads, auto preset, HUD inside viewport without overlap",
    "ok": true,
-   "detail": "preset medium, 1.0s, boxes [{'id': 'tl', 'l': 10, 't': 10, 'r': 244, 'b': 142.59375}, {'id': 'mapWrap', 'l': 258, 't': 10, 'r': 380, 'b': 134.9375}, {'id': 'act', 'l': 276, 't': 560, 'r': 380, 'b': 832}]"
+   "detail": "preset medium, 1.1s, boxes [{'id': 'tl', 'l': 10, 't': 10, 'r': 244, 'b': 142.59375}, {'id': 'mapWrap', 'l': 258, 't': 10, 'r': 380, 'b': 134.9375}, {'id': 'act', 'l': 276, 't': 560, 'r': 380, 'b': 832}]"
   },
   {
    "test": "touch: virtual joystick walking",
@@ -131,7 +131,7 @@
   {
    "test": "graphics preset low",
    "ok": true,
-   "detail": "1.0s, 0.0 fps (software GL)"
+   "detail": "0.9s, 0.0 fps (software GL)"
   },
   {
    "test": "graphics preset high",
@@ -141,7 +141,7 @@
   {
    "test": "graphics preset ultra",
    "ok": true,
-   "detail": "1.4s, 0.0 fps (software GL)"
+   "detail": "1.6s, 0.0 fps (software GL)"
   },
   {
    "test": "asset load retry after transient failure",
@@ -170,14 +170,14 @@
   }
  ],
  "perf": {
-  "time_to_interactive_s": 1.3,
+  "time_to_interactive_s": 1.2,
   "medium_desktop_swiftshader": {
    "fps": 20.6,
    "calls": 257,
    "triangles": 403428,
    "geometries": 242,
    "textures": 38,
-   "heapMB": 54,
+   "heapMB": 123,
    "trees": {
     "hi": 0,
     "lo": 14,

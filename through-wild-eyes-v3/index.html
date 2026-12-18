@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#16251b">
 <link rel="icon" href="data:,">
-<title>Through Wild Eyes — Parramatta Park</title>
-<meta name="description" content="Fly Parramatta Park as a sulphur-crested cockatoo or a grey-headed flying-fox. A Ronin Lab wildlife game built on a geographic 3D recreation of the park.">
+<title>Through Wild Eyes</title>
+<meta name="description" content="See a familiar park through wild eyes: fly it as a sulphur-crested cockatoo or a grey-headed flying-fox. A Ronin Lab wildlife game.">
 <style>
 :root{--acc:#ffc928;--ink:#f4f1e8;--panel:rgba(17,28,21,.78);--line:rgba(255,255,255,.14);--sand:#f1dfb0}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -74,11 +74,25 @@ body.lefty #bPrimary{left:0}body.lefty #bLand{left:110px}body.lefty #bAlt{left:2
 select{background:#21342a;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
 #stats{margin:4px 0;padding-left:18px;font-size:12px}
 .small{font-size:12px;opacity:.8}
+#place{font-size:12px;color:var(--sand);min-height:0}
+#needs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:5px}#needs[hidden]{display:none}
+.nd{font-size:9px;text-transform:uppercase;letter-spacing:.3px;opacity:.85}.nd i{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:2px}.nd i b{display:block;height:100%;background:var(--acc)}.nd.low i b{background:#e2603c}.nd.low{color:#ffb39e;opacity:1}
+#obj{position:fixed;left:max(10px,env(safe-area-inset-left));z-index:5;padding:8px 12px;max-width:min(330px,calc(100vw - 150px));top:calc(max(10px,env(safe-area-inset-top)) + var(--statusH,110px))}
+#objHead{font-size:11px;color:var(--acc);font-weight:800;text-transform:uppercase;letter-spacing:.5px}#objText{font-size:13px}
+#objNav{display:flex;gap:8px;align-items:center;font-size:12px;margin-top:3px}#objArrow{display:inline-block;color:var(--acc);font-size:16px;transition:transform .15s}
+#bSense{right:176px;bottom:150px;width:54px;height:54px;background:rgba(20,32,24,.85);border:2px solid #9fd3ff;font-size:11px}
+body.lefty #bSense{left:176px}
+#marks .smark{position:fixed;left:0;top:0;z-index:4;pointer-events:none;font-size:10px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;display:flex;flex-direction:column;align-items:center;gap:2px}
+#marks .smark:before{content:"";width:18px;height:18px;border-radius:50%;border:2px solid #9fd3ff;box-shadow:0 0 8px #9fd3ff}
+#marks .smark.threat:before{border-color:#ff7a5c;box-shadow:0 0 8px #ff7a5c}#marks .smark.flock:before{border-color:#fff;box-shadow:0 0 8px #fff}
+#fade{position:fixed;inset:0;z-index:15;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s;display:grid;place-items:center;color:#fff;font-size:18px;text-align:center;padding:20px}#fade.on{opacity:.92;pointer-events:auto}
+body.photo #obj,body.photo #marks{display:none!important}
+@media (max-width:560px){#toast{top:44%}#obj{max-width:calc(100vw - 186px)}#objText{font-size:12px}}
 /* photo mode */
 #photoBar{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:none;gap:10px;padding:8px}
 body.photo #photoBar{display:flex}
 body.photo #status,body.photo #topR,body.photo #acts,body.photo #prompt,body.photo #marker,body.photo #labBar,body.photo #fps{display:none!important}
-body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #prompt,body.noui #fps{visibility:hidden}
+body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #prompt,body.noui #fps,body.noui #obj,body.noui #marks{visibility:hidden}
 #glLost,#fallback{position:fixed;inset:0;z-index:40;display:none;background:#16251b;padding:20px;overflow:auto}
 #glLost.on{display:grid;place-items:center}#fallback.on{display:block}
 #fallback svg{width:100%;max-width:620px;height:auto;background:#d8d3c4;border-radius:12px}
@@ -87,12 +101,12 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="3D view of Parramatta Park"></canvas>
+<canvas id="c" aria-label="3D view of the park"></canvas>
 
 <div id="loader" role="dialog" aria-label="Loading">
   <div class="card">
     <h1>Through Wild Eyes</h1>
-    <p class="sub">Parramatta Park, Sydney · Ronin Lab preview</p>
+    <p class="sub">A Ronin Lab preview · somewhere you might know</p>
     <div id="ldStatus" aria-live="polite">Starting…</div>
     <div id="ldBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
     <div id="ldDetail"></div>
@@ -110,8 +124,10 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 
 <div id="status" class="panel" aria-live="polite">
   <div id="spName">—</div><div id="spState"></div><div id="spInfo"></div><div id="clock"></div>
-  <div id="energy" hidden>Energy <div><div id="energyBar"></div></div></div>
+  <div id="place"></div>
+  <div id="needs" hidden></div>
 </div>
+<div id="obj" class="panel" hidden><div id="objHead"></div><div id="objText"></div><div id="objNav"><span id="objArrow">▲</span><span id="objDist"></span></div></div>
 <div id="topR">
   <div class="panel" id="mapWrap"><canvas id="mini" aria-label="Minimap"></canvas></div>
   <div class="tb"><button class="sb panel" id="bCam" aria-label="Change camera">Cam</button><button class="sb panel" id="bPhoto" aria-label="Photo mode">Photo</button><button class="sb panel" id="bMenu" aria-label="Menu">Menu</button></div>
@@ -120,12 +136,15 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 <div id="toast" role="status"></div>
 <div id="prompt" aria-live="polite"></div>
 <button id="marker" hidden aria-label="Land on the marked branch"><span></span></button>
+<div id="marks"></div>
+<div id="fade"><div id="fadeTxt"></div></div>
 <div id="stickBase"><div id="stickNub"></div></div>
 <div id="acts">
   <button id="bPrimary" aria-label="Primary action"><span>Take off</span></button>
   <button id="bLand" aria-label="Land"><span>Perch</span></button>
   <button id="bAlt" aria-label="Secondary action"><span>Hop</span></button>
   <button id="bCall" aria-label="Call"><span>Call</span></button>
+  <button id="bSense" aria-label="Use senses"><span>Look</span></button>
   <button id="bUp" aria-label="Climb">▲</button>
   <button id="bDown" aria-label="Descend">▼</button>
 </div>
@@ -136,8 +155,8 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
   <h2>Through Wild Eyes</h2>
   <h3>Animals</h3><div id="animals"></div>
   <h3>Mode</h3>
-  <div class="row" style="justify-content:flex-start"><button class="btn pri" id="mFree">Free Roam</button><button class="btn" id="mLab">Flight Lab</button></div>
-  <p class="small">Survival, Life Story, Wildlife Career, Daily Challenge, Discovery, Sandbox and Scenic Journey modes come in later phases.</p>
+  <div class="row" style="justify-content:flex-start"><button class="btn pri" id="mFree">Free Roam</button><button class="btn" id="mStory">Story</button><button class="btn" id="mSurv">Survival</button><button class="btn" id="mLab">Flight Lab</button></div>
+  <p class="small" id="modeNote">Story: the first day of a young cockatoo, or a flying-fox’s first night out, in 5–10 minutes. Survival: needs, time flowing, and how long you can last. Life Story, Wildlife Career, Daily Challenge, Discovery, Sandbox and Scenic Journey come in later phases.</p>
   <h3>World</h3>
   <div class="set">
     <label for="qTime">Time of day</label><select id="qTime"><option value="auto">Species default</option><option value="morning">Morning</option><option value="midday">Midday</option><option value="golden">Golden hour</option><option value="dusk">Dusk</option><option value="night">Night</option></select>
@@ -147,7 +166,9 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
   <h3>Play</h3>
   <div class="set">
     <label for="qAssist">Assisted flight (auto-level, clearance help, no stalls)</label><input type="checkbox" id="qAssist">
-    <label for="qMeters">Show energy (optional survival pressure)</label><input type="checkbox" id="qMeters">
+    <label for="qMeters">Needs in Free Roam (relaxed: food, water, energy, health, safety)</label><input type="checkbox" id="qMeters">
+    <label for="qTimeFlow">Time flows in Free Roam (1 hour a minute)</label><input type="checkbox" id="qTimeFlow">
+    <label for="qIntensity">Survival intensity</label><select id="qIntensity"><option value="relaxed">Relaxed</option><option value="normal">Normal</option><option value="challenging">Challenging</option><option value="realistic">Realistic (slow clock)</option></select>
   </div>
   <h3>Controls &amp; accessibility</h3>
   <div class="set">
@@ -157,7 +178,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
     <label for="qReduced">Reduced motion (no camera roll or drift)</label><input type="checkbox" id="qReduced">
     <label for="qSubs">Subtitles for animal calls</label><input type="checkbox" id="qSubs">
   </div>
-  <p class="small">Keyboard: WASD or arrows to steer (W dives, S climbs), Space to take off or flap, E to perch or hang, Q to land on the ground or hop or climb, R to call, C to change camera, V for animal-eye view, P for photo mode, T for time, M or Esc for this menu. Gamepad: left stick, right stick to look, A flap, B land, X secondary, Y camera.</p>
+  <p class="small">Keyboard: WASD or arrows to steer (W dives, S climbs), Space to take off or flap, E to perch or hang (or feed and drink when you can), Q to land on the ground or hop or climb, F to use your senses, R to call, C to change camera, V for animal-eye view, P for photo mode, T for time, M or Esc for this menu. Gamepad: left stick, right stick to look, A flap, B land, X secondary, Y camera.</p>
   <h3>Sound</h3>
   <div class="set">
     <label for="a_master">Master</label><input type="range" id="a_master" min="0" max="1" step="0.05">
@@ -167,9 +188,10 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
   </div>
   <h3>Progress</h3><ul id="stats"></ul>
   <div class="row" style="justify-content:flex-start"><button class="btn" id="sExport">Export save</button><label class="btn" style="display:grid;place-items:center">Import save<input type="file" id="sImport" accept="application/json" hidden></label><button class="btn" id="sReset">Reset</button></div>
-  <p class="small">Built on the Parramatta Park v3 recreation (OpenStreetMap © contributors, ODbL; NSW Spatial Services and Geoscience Australia elevation data). Animals, sounds and behaviour are simplified for play: see the design documents for what is real and what is adapted.</p>
+  <p class="small">Credits: map data © OpenStreetMap contributors (ODbL). Elevation © State of New South Wales (Spatial Services) and Geoscience Australia, CC BY 4.0. Textures: Poly Haven (CC0). Animals, sounds and behaviour are simplified for play: the design documents say what is real and what is adapted.</p>
   <div class="row"><button class="btn pri" id="menuX">Back to the park</button></div>
 </div></div>
+<div class="sheet" id="summary"><div class="box panel"><div id="sumBody"></div><div class="row"><button class="btn pri" id="sumAgain">Play again</button><button class="btn" id="sumFree">Free Roam</button></div></div></div>
 <div class="sheet" id="labEnd"><div class="box panel"><div id="labEndBody"></div><div class="row"><button class="btn pri" id="labAgain">Fly again</button><button class="btn" id="labFree">Free Roam</button></div></div></div>
 <div id="glLost"><div style="text-align:center"><h2>The graphics context was lost</h2><p>Your device paused 3D graphics. Your animal's position was saved.</p><button class="btn pri" onclick="location.reload()">Reload</button></div></div>
 <div id="fallback"></div>
@@ -177,7 +199,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='6cabe05148'; var $=function(i){return document.getElementById(i)};
+  var BUILD='8974176246'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
@@ -198,13 +220,13 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
   api.showFallback=function(reason){
     var el=$('fallback');el.classList.add('on');
     var why=reason==='no-webgl'?'Your browser could not start 3D graphics (WebGL 2 is required), so here is the park as a map.':reason==='user'?'':'The 3D park could not start, so here is the park as a map.';
-    el.innerHTML='<h2>Parramatta Park — map</h2>'+(why?'<p>'+why+'</p>':'')+'<div id="fmap"><p>Loading map…</p></div>'+
+    el.innerHTML='<h2>The park — map</h2>'+(why?'<p>'+why+'</p>':'')+'<div id="fmap"><p>Loading map…</p></div>'+
       '<h2>The animals</h2><p><b>Sulphur-crested cockatoo</b> (Cacatua galerita). A large white cockatoo with a yellow crest. It flies, perches high in trees and on roofs, and forages on the ground in noisy groups.</p>'+
-      '<p><b>Grey-headed flying-fox</b> (Pteropus poliocephalus). Australia\'s largest bat. A breeding camp sits on the Parramatta River banks in the park\'s north-east corner (the dark ring on the map). At dusk the bats fly out to feed on blossom and fruit, then return to hang in the trees.</p>'+
-      '<div class="row"><button class="btn" onclick="document.getElementById(\'fallback\').classList.remove(\'on\')">Close</button><a class="btn" style="display:grid;place-items:center;text-decoration:none" href="../parramatta-park-v3/">Parramatta Park explorer</a></div><p class="small">© OpenStreetMap contributors (ODbL).</p>';
+      '<p><b>Grey-headed flying-fox</b> (Pteropus poliocephalus). Australia\'s largest bat. A breeding camp sits on the river banks in the park\'s north-east corner (the dark ring on the map). At dusk the bats fly out to feed on blossom and fruit, then return to hang in the trees.</p>'+
+      '<div class="row"><button class="btn" onclick="document.getElementById(\'fallback\').classList.remove(\'on\')">Close</button></div><p class="small">© OpenStreetMap contributors (ODbL).</p>';
     fetch('../parramatta-park-v3/data/park_v1.json').then(function(r){return r.json()}).then(function(D){
       var pts=function(a){return a.map(function(p){return p[0].toFixed(0)+','+p[1].toFixed(0)}).join(' ')};
-      var s='<svg viewBox="-700 -1000 1650 2150" role="img" aria-label="Map of Parramatta Park with the flying-fox camp marked">';
+      var s='<svg viewBox="-700 -1000 1650 2150" role="img" aria-label="Map of the park with the flying-fox camp marked">';
       D.park.forEach(function(a){s+='<polygon points="'+pts(a)+'" fill="#b9cf98"/>'});D.water.forEach(function(a){s+='<polygon points="'+pts(a)+'" fill="#6f9aa6"/>'});
       s+='<polyline points="'+pts(D.river)+'" fill="none" stroke="#6f9aa6" stroke-width="22"/>';
       D.buildings.forEach(function(b){s+='<polygon points="'+pts(b[0])+'" fill="#8f8f97"/>'});

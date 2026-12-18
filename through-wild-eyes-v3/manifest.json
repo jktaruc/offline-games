@@ -1,8 +1,9 @@
 {
- "build": "6cabe05148",
+ "build": "8974176246",
  "files": [
   "js/ambient.js",
   "js/camera.js",
+  "js/clock.js",
   "js/game.js",
   "js/hud.js",
   "js/input.js",
@@ -10,13 +11,18 @@
   "js/models/cockatoo.js",
   "js/models/flyingfox.js",
   "js/movement.js",
+  "js/needs.js",
+  "js/places.js",
+  "js/resources.js",
   "js/save.js",
+  "js/senses.js",
   "js/sites.js",
   "js/sound.js",
-  "js/species.js"
+  "js/species.js",
+  "js/story.js"
  ],
  "shared": {
-  "build": "ef66180573",
+  "build": "a67140162f",
   "code": [
    "../parramatta-park-v3/js/audio.js",
    "../parramatta-park-v3/js/landmarks.js",

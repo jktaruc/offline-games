@@ -40,6 +40,24 @@ FLY_AND_LAND = r"""(sp)=>{const g=window.__twe; g.setSpecies(sp,{quiet:true}); c
   const site=a.site, c=site?(a.contact==='top'?site.top:site.bottom):null;
   return {log:L, approach:app, end:a.state, d, contactErr: c?+a.pos.distanceTo(c).toFixed(3):null, branchR: site?+site.r.toFixed(3):null}}"""
 
+COCK_STORY = r"""(()=>{const g=window.__twe,E=g.env;document.getElementById('summary').classList.remove('on');g.setSpecies('cockatoo',{quiet:true});g.setMode('story');const a=g.animal,S=g.story,f=S.flags;
+ const t0=a.site.tree;g.onAction('primary-down');g.step(30);let s=null,k=0;while((!s||s.tree===t0)&&k++<40){g.step(5);s=E.branches.nearest(a.pos,a.yaw,60,'top',0.02);} a.act('perchAt',{site:s});k=0;while(a.state==='approach'&&k++<600)g.step(1);g.step(2);
+ g.senseReady=0;g.onAction('sense');g.step(2);
+ const n=g.res.nearest(a.pos,'cockatoo',x=>x.kind==='lawn');a.placeOnGround(n.x,n.z,0);g.step(2);g.onAction('land');g.step(100);
+ const w=g.res.nearest(a.pos,'cockatoo',x=>x.kind==='water');a.placeOnGround(w.x,w.z,0);g.step(2);g.onAction('land');g.step(80);
+ const c=g.flock.centre();a.placeOnSite(E.branches.nearest(new a.pos.constructor(c.x,E.H(c.x,c.z)+12,c.z),0,40,'top',0.02));g.step(2);g.onAction('call');k=0;while(S.step&&S.step.id==='flock'&&k++<60)g.step(30);
+ k=0;while(S.step&&S.step.id==='roost'&&S.step.wait(g)&&k++<200)g.step(30);
+ const rs=E.branches.siblings({tree:g.flock.roostTree,id:-1}).filter(x=>x.height>5)[0];a.placeOnSite(rs);g.step(30);
+ return {done:S.done,fed:f.fed,drank:f.drank,joined:f.joined,trees:f.trees.size,summary:document.getElementById('summary').classList.contains('on'),clock:g.clock.text}})()"""
+BAT_STORY = r"""(()=>{const g=window.__twe,E=g.env;document.getElementById('summary').classList.remove('on');g.setSpecies('flyingfox',{quiet:true});g.setMode('story');const a=g.animal,S=g.story,f=S.flags;
+ g.onAction('primary-down');g.input.held.primary=true;g.step(40);g.input.held.primary=false;a.pos.set(a.pos.x-120,a.pos.y+5,a.pos.z+120);g.step(20);
+ g.senseReady=0;g.onAction('sense');g.step(2);
+ const bl=g.res.nodes.filter(n=>n.kind==='blossom'&&n.found);const hangAt=n=>{a.placeOnSite(E.branches.siblings({tree:n.tree,id:-1}).find(x=>x.r>0.01));g.step(2);g.onAction('land');g.step(100);};
+ hangAt(bl[0]);hangAt(bl[1]);
+ const rp=g.riverPoint();a.state='fly';a.site=null;a.pos.set(rp.x,E.waterLevel+0.5,rp.z);a.speed=6;a.vy=0;g.step(15);
+ a.placeOnSite(g.camp.sites.find(s=>s.height>5));g.step(10);
+ return {done:S.done,found:bl.length,fedBlossom:f.fedBlossom,pollinated:f.pollinated,skimmed:f.skimmed,left:f.left}})()"""
+
 async def main():
     srv = None; base = A.base
     if not base:
@@ -93,7 +111,7 @@ async def main():
                   const climbed=a.act('climb');I.keys.KeyW=true;g.step(300);I.keys.KeyW=false;const h=+a.climb.h.toFixed(2),st=a.state;
                   g.onAction('primary-down');g.step(30);return {acts,afterShortFlap:hop[0],climbed,climbState:st,h,after:a.state}})()""")
                 record('flying-fox: a short flap does not lift it off the ground; it climbs a trunk and lets go into flight', fx['climbed'] and fx['afterShortFlap'] == 'ground' and fx['climbState'] == 'climb' and fx['h'] > 2.5 and fx['after'] == 'fly', fx)
-                gl = await pg.evaluate("""(()=>{const g=window.__twe;const a=g.animal,I=g.input;a.placeOnGround(320,230,0);g.save.settings.meters=true;a.energy=50;I.held.primary=true;g.step(60);I.held.primary=false;g.save.settings.meters=false;return [a.state,+a.energy.toFixed(1)]})()""")
+                gl = await pg.evaluate("""(()=>{const g=window.__twe;const a=g.animal,I=g.input;a.placeOnGround(320,230,0);g.save.settings.freeNeeds=true;g.applyModeRules();a.energy=50;I.held.primary=true;g.step(60);I.held.primary=false;const r=[a.state,+a.energy.toFixed(1)];g.save.settings.freeNeeds=false;g.applyModeRules();return r})()""")
                 record('flying-fox: holding FLAP for about 1.4 s makes a laboured take-off from the ground that costs energy', gl[0] == 'fly' and gl[1] < 46, gl)
                 # ---- collisions: a building blocks flight below roof height
                 cb = await pg.evaluate("""(()=>{const g=window.__twe;g.setSpecies('cockatoo',{quiet:true});g.save.settings.assist=false;const a=g.animal,E=g.env;
@@ -127,6 +145,35 @@ async def main():
                 record('cameras: third, animal-eye, cinematic and aerial all frame the animal', [c[0] for c in cams] == ['first', 'cinematic', 'aerial', 'third'] and cams[0][1] < 0.5 and cams[2][1] > 20, cams)
                 await pg.evaluate("window.__twe.onAction('photo')"); ph = await pg.evaluate("[document.body.classList.contains('photo'), window.__twe.rig.mode]"); await pg.evaluate("window.__twe.onAction('photo')")
                 record('photo mode hides the HUD and pauses the animal', ph == [True, 'photo'], ph)
+                # ---- Phase 2–3: needs, food, senses, stories, survival
+                st = await pg.evaluate("""(()=>{const g=window.__twe,R=g.res.nodes,c={};for(const n of R)c[n.kind]=(c[n.kind]||0)+1;
+                  const t1=R.filter(n=>n.kind==='blossom').map(n=>n.tree).join(',');g.res.place(12345,{cockatoo:{x:340,z:262},flyingfox:{x:372,z:-472}});const t2=g.res.nodes.filter(n=>n.kind==='blossom').map(n=>n.tree).join(',');
+                  return {counts:c,reseeded:t1!==t2}})()""")
+                record('resources: flowering gums, figs, lawn seeds, gum nuts and drinking spots placed; a new seed moves them', all(st['counts'].get(k, 0) >= n for k, n in [('blossom', 15), ('fig', 2), ('lawn', 10), ('gumnut', 6), ('water', 4)]) and st['reseeded'], st)
+                cs = await pg.evaluate(COCK_STORY); await pg.evaluate(RENDER); await pg.screenshot(path=str(OUT / 'story_cockatoo_end.png'))
+                record('Story "First Day" (cockatoo): fly, look, forage, drink, join the flock, roost at sunset', cs['done'] and cs['fed'] and cs['drank'] and cs['joined'] and cs['summary'], cs)
+                bs = await pg.evaluate(BAT_STORY)
+                record('Story "First Night" (flying-fox): leave camp, sniff, feed, pollinate a second gum, skim the river, hang in camp', bs['done'] and bs['pollinated'] >= 1 and bs['skimmed'], bs)
+                dawn = await pg.evaluate("""(()=>{const g=window.__twe;document.getElementById('summary').classList.remove('on');g.setSpecies('flyingfox',{quiet:true});g.setMode('story');g.clock.h=g.clock.sunrise+0.05;g.step(2);
+                  return [g.story===null, document.getElementById('summary').classList.contains('on'), document.getElementById('sumBody').textContent.slice(0,22)]})()""")
+                record('First Night fails gently if dawn comes before the bat is home (summary, retry)', dawn[0] and dawn[1] and 'Dawn' in dawn[2], dawn)
+                sv = await pg.evaluate("""(()=>{const g=window.__twe;document.getElementById('summary').classList.remove('on');g.save.settings.intensity='normal';g.setSpecies('cockatoo',{quiet:true});g.setMode('survival');const N=g.needs,a=g.animal;
+                  const f0=N.v.food,h0=g.clock.h;g.step(30*20);const drained=N.v.food<f0,flowed=g.clock.h>h0+0.2;
+                  const n=g.res.nearest(a.pos,'cockatoo',x=>x.kind==='lawn');a.placeOnGround(n.x,n.z,0);g.step(2);const fb=N.v.food;g.onAction('land');g.step(100);const ate=N.v.food>fb+10;
+                  a.placeOnGround(n.x+1,n.z,0);g.step(2);N.v.food=0;N.v.water=0;N.v.health=0.5;g.step(60);
+                  return {drained,flowed,ate,ended:document.getElementById('summary').classList.contains('on'),text:document.getElementById('sumBody').textContent.slice(0,40),record:g.save.species.cockatoo.records.survival}})()""")
+                record('Survival: needs drain as time flows, foraging restores food, exhaustion ends the run (non-graphic) with a record', sv['drained'] and sv['flowed'] and sv['ate'] and sv['ended'] and 'Exhausted' in sv['text'] and sv['record'], sv)
+                rx = await pg.evaluate("""(()=>{const g=window.__twe;document.getElementById('summary').classList.remove('on');g.setMode('free');g.save.settings.freeNeeds=true;g.applyModeRules();const N=g.needs;N.v.food=0;N.v.water=0;N.v.health=20;g.step(120);const r=[N.level,Math.round(N.v.food),Math.round(N.v.health),!!g.blackout];g.save.settings.freeNeeds=false;g.applyModeRules();return r})()""")
+                record('Free Roam needs are relaxed: meters floor at 15 and never fail', rx[0] == 'relaxed' and rx[1] >= 15 and rx[2] >= 15 and not rx[3], rx)
+                sn = await pg.evaluate("""(()=>{const g=window.__twe;g.setSpecies('flyingfox',{quiet:true});g.res.place(777,{cockatoo:{x:340,z:262},flyingfox:{x:372,z:-472}});g.senseReady=0;g.onAction('sense');g.step(1);const shown=g.hud.marks.filter(m=>!m.hidden).length;
+                  return [g.res.nodes.filter(n=>n.found&&(n.kind==='blossom'||n.kind==='fig')).length, (g.hud.markPts||[]).length]})()""")
+                record('senses: "Sniff the air" reveals flowering trees and marks them on screen', sn[0] >= 1 and sn[1] >= 1, sn)
+                await pg.evaluate("(()=>{const g=window.__twe;g.setSpecies('cockatoo',{quiet:true});g.onAction('menu')})()")
+                txt = await pg.evaluate("document.title + ' ' + document.body.innerText")
+                await pg.evaluate("window.__twe.hud.closeMenu()")
+                record('no place names on screen (title, HUD, menu): players should recognise the park themselves', 'Parramatta' not in txt and 'Government House' not in txt, [w for w in ['Parramatta', 'Government House'] if w in txt])
+                bundle = await pg.evaluate("fetch('../parramatta-park-v3/js/vendor/three-bundle.min.js').then(r=>r.text()).then(t=>t.includes('static{'))")
+                record('Safari 15 compatibility: the 3D engine has no class static blocks (needed Safari 16.4)', not bundle, bundle)
                 await ctx.close()
             except Exception: record('desktop suite crashed', False, traceback.format_exc()[-900:])
             # ---------------------------------------------------- save migration from an older schema
@@ -135,8 +182,13 @@ async def main():
                 await pg.goto(f'{base}/through-wild-eyes-v3/?fallback=1')
                 await pg.evaluate("localStorage.setItem('twe-v3-save', JSON.stringify({current:'flyingfox', settings:{assist:false}, species:{flyingfox:{flights:3}}}))")
                 await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1&q=low'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
-                m = await pg.evaluate("(()=>{const s=window.__twe.save;return [s.schema,s.current,s.settings.assist,s.settings.weather,s.species.flyingfox.flights,typeof s.species.flyingfox.records]})()")
-                record('save migration: an unversioned save upgrades to schema 2 and keeps its data', m == [2, 'flyingfox', False, 'calm', 3, 'object'], m)
+                m = await pg.evaluate("(()=>{const s=window.__twe.save;return [s.schema,s.current,s.settings.assist,s.settings.weather,s.species.flyingfox.flights,typeof s.species.flyingfox.records,typeof s.species.flyingfox.stats]})()")
+                record('save migration: an unversioned save upgrades to schema 3 and keeps its data', m == [3, 'flyingfox', False, 'calm', 3, 'object', 'object'], m)
+                await pg.goto(f'{base}/through-wild-eyes-v3/?fallback=1')          # leave the running game first (it saves on exit)
+                await pg.evaluate("localStorage.setItem('twe-v3-save', JSON.stringify({schema:2,current:'cockatoo',settings:{meters:true,assist:true},species:{cockatoo:{flights:5,records:{},skills:{},discoveries:['ogh']}}}))")
+                await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1&q=low'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
+                m2 = await pg.evaluate("(()=>{const s=window.__twe.save;return [s.schema,s.settings.freeNeeds,'meters' in s.settings,s.settings.intensity,s.species.cockatoo.flights,s.species.cockatoo.discoveries[0],s.species.cockatoo.stats.feeds,window.__twe.needs.level]})()")
+                record('save migration 2→3: "show energy" becomes relaxed Free Roam needs; progress kept', m2 == [3, True, False, 'normal', 5, 'ogh', 0, 'relaxed'], m2)
                 await ctx.close()
             except Exception: record('migration crashed', False, traceback.format_exc()[-600:])
             # ---------------------------------------------------- mobile (simulated)
@@ -168,6 +220,12 @@ async def main():
                         record('left-handed layout moves the action buttons to the left', lb < 120, lb)
                     await ctx.close()
                 except Exception: record(f'mobile {name} crashed', False, traceback.format_exc()[-600:])
+            try:   # older iPad (iPadOS 15 Safari reports itself as a Mac with touch): starts on Low
+                ctx, pg = await page(br, viewport={'width': 768, 'height': 1024}, user_agent='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Safari/605.1.15', has_touch=True, is_mobile=False, device_scale_factor=2)
+                dt, ok = await boot(pg, base, 'autostart=1&species=flyingfox'); pr = await pg.evaluate('[window.__twe.presetName, window.__twe.camp.N, window.__twe.flock.birds.length]')
+                await pg.evaluate(FREEZE); await pg.evaluate(RENDER); await pg.screenshot(path=str(OUT / 'ipad_safari15_ua.png'))
+                record('iPadOS 15 Safari user agent starts on Low with a lighter camp and flock (emulated, not a real iPad)', ok and pr[0] == 'low' and pr[1] <= 350 and pr[2] <= 2, pr); await ctx.close()
+            except Exception: record('ipad check crashed', False, traceback.format_exc()[-400:])
             # ---------------------------------------------------- graphics presets
             for q in ['low', 'high']:
                 try:

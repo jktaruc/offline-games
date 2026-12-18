@@ -1,0 +1,122 @@
+// Food and water. Every resource defines who can use it, what it gives, how many feeds it holds, how fast it grows
+// back, and where it is found. Locations are seeded per day (and per story replay), so the best route changes.
+//   blossom  flowering eucalypts, flying-fox (nectar and pollen; feeding at a second tree pollinates)
+//   fig      fruiting figs, flying-fox
+//   lawn     grass seeds and roots on open lawn, cockatoo (on the ground; best in the morning and late afternoon)
+//   gumnut   gum nuts under and in eucalypts, cockatoo (on the ground below, or chewed while perched in the tree)
+//   water    river edges, cockatoo drinks from the bank; flying-fox skims (handled by flight)
+// Which trees flower, and how much a feed restores, are gameplay choices (documented in WILDLIFE_SIMULATION.md).
+import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+
+export const FOOD = {
+  blossom: { label: 'Eucalypt blossom', verb: 'Feed on blossom', species: 'flyingfox', gives: { food: 30, energy: 10 }, uses: 3, renewH: 3, contact: 'hang' },
+  fig: { label: 'Native figs', verb: 'Eat figs', species: 'flyingfox', gives: { food: 35, water: 8 }, uses: 4, renewH: 4, contact: 'hang' },
+  lawn: { label: 'Seeds and roots in the grass', verb: 'Forage', species: 'cockatoo', gives: { food: 18 }, uses: 5, renewH: 6, contact: 'ground' },
+  gumnut: { label: 'Gum nuts', verb: 'Eat gum nuts', species: 'cockatoo', gives: { food: 24 }, uses: 4, renewH: 8, contact: 'ground|perch' },
+  water: { label: 'River water', verb: 'Drink', species: 'cockatoo', gives: { water: 40 }, uses: 99, renewH: 0, contact: 'ground' },
+};
+const HT = [27, 15, 15, 11, 21], RT = [6, 5, 8, 3.5, 8.5];
+const isGum = t => t === 0 || t === 1 || t === 4;
+
+export class Resources {
+  constructor(env, scene, W, camp) { this.env = env; this.scene = scene; this.W = W; this.camp = camp; this.nodes = []; this.group = new THREE.Group(); scene.add(this.group); this.t = 0; }
+  // seed: integer; anchors: { cockatoo:{x,z}, flyingfox:{x,z} } for placing some food within reach of where stories start
+  place(seed, anchors, renew = 1) {
+    let s = (seed % 2147483646) + 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    this.renew = renew; this.nodes = []; this.group.clear();
+    const env = this.env, W = this.W, trees = env.trees;
+    const inPark = (x, z) => W.inPark(x, z) && !env.overWater(x, z);
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const far = (list, x, z, d) => list.every(n => Math.hypot(n.x - x, n.z - z) > d);
+    const near = (o, a, r0, r1) => { const d = Math.hypot(o.x - a.x, o.z - a.z); return d >= r0 && d <= r1; };
+    const idx = shuffle(trees.map((_, i) => i).filter(i => inPark(trees[i].x, trees[i].z)));
+    const add = (kind, o) => { const F = FOOD[kind]; const n = { id: `${kind}:${this.nodes.length}`, kind, uses: F.uses, max: F.uses, found: false, regrow: 0, ...o }; this.nodes.push(n); return n; };
+    // flowering gums: about a third within a short flight of the camp, the rest anywhere (bats commute far)
+    const fa = anchors.flyingfox, gums = idx.filter(i => isGum(trees[i].t)), bl = [];
+    for (const i of gums) { const o = trees[i]; if (bl.length >= 7) break; if (near(o, fa, 110, 360) && far(bl, o.x, o.z, 45)) bl.push(add('blossom', { tree: i, x: o.x, z: o.z, y: o.y + HT[o.t] * o.s * 0.72, r: RT[o.t] * o.s })); }
+    for (const i of gums) { const o = trees[i]; if (bl.length >= 20) break; if (near(o, fa, 110, 2000) && far(bl, o.x, o.z, 80)) bl.push(add('blossom', { tree: i, x: o.x, z: o.z, y: o.y + HT[o.t] * o.s * 0.72, r: RT[o.t] * o.s })); }
+    const figs = idx.filter(i => trees[i].t === 2), fg = [];
+    for (const i of figs) { const o = trees[i]; if (fg.length >= 4) break; if (far(fg, o.x, o.z, 120)) fg.push(add('fig', { tree: i, x: o.x, z: o.z, y: o.y + HT[2] * o.s * 0.7, r: RT[2] * o.s })); }
+    // open lawn patches (away from trunks, buildings and water); half near the cockatoo's start
+    const ca = anchors.cockatoo, lw = [];
+    for (let k = 0; k < 4000 && lw.length < 16; k++) {
+      const nearStart = lw.length < 8, x = nearStart ? ca.x + (rnd() - 0.5) * 420 : -420 + rnd() * 1100, z = nearStart ? ca.z + (rnd() - 0.5) * 420 : -800 + rnd() * 1700;
+      if (!inPark(x, z) || env.roofAt(x, z) > -Infinity || env.branches.treesNear(x, z, 7).length || !far(lw, x, z, 60)) continue;
+      const h = env.H(x, z); if (Math.abs(env.H(x + 3, z) - h) > 0.6 || Math.abs(env.H(x, z + 3) - h) > 0.6) continue;
+      lw.push(add('lawn', { x, z, y: h, r: 6 }));
+    }
+    // gum nuts under eucalypts (also reachable from the tree's branches)
+    const gn = [];
+    for (const i of gums) { const o = trees[i]; if (gn.length >= 10) break; if (bl.some(b => b.tree === i)) continue; const close = gn.length < 5;
+      if ((close ? near(o, ca, 0, 260) : true) && far(gn, o.x, o.z, 70) && !env.overWater(o.x, o.z)) gn.push(add('gumnut', { tree: i, x: o.x, z: o.z, y: o.y, r: Math.max(3, RT[o.t] * o.s * 0.7) })); }
+    // drinking spots: dry bank within a stride of the water, low enough to reach it
+    const wt = [], river = W.data.F.river.flat();
+    for (let k = 0; k < river.length && wt.length < 14; k += 3) {
+      const [rx, rz] = river[k];
+      for (let a = 0; a < 8; a++) { const x = rx + Math.cos(a * 0.785) * 1.6, z = rz + Math.sin(a * 0.785) * 1.6;
+        if (env.overWater(x, z) || !W.inPark(x, z) || env.H(x, z) - env.waterLevel > 1.1 || !far(wt, x, z, 70)) continue;
+        wt.push(add('water', { x, z, y: env.H(x, z), r: 2.2 })); break; }
+    }
+    this.buildVisuals(rnd);
+    return this.nodes;
+  }
+  buildVisuals(rnd) {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+    const make = (geo, mat, nodes, per, placeFn, colorFn) => {
+      const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, nodes.length * per)); mesh.frustumCulled = false; mesh.castShadow = false;
+      const base = []; nodes.forEach((n, i) => { n.mesh = mesh; n.first = i * per; n.per = per; for (let k = 0; k < per; k++) { placeFn(n, k, v, q, sc); m.compose(v, q, sc); base.push(m.clone()); mesh.setMatrixAt(i * per + k, m); if (colorFn) mesh.setColorAt(i * per + k, colorFn(n, k, col)); } });
+      mesh.userData.base = base; this.group.add(mesh); return mesh;
+    };
+    const bl = this.nodes.filter(n => n.kind === 'blossom'), fg = this.nodes.filter(n => n.kind === 'fig'), lw = this.nodes.filter(n => n.kind === 'lawn'), gn = this.nodes.filter(n => n.kind === 'gumnut');
+    const crown = (n, k, v, q, sc, small) => { const c = Math.floor(k / 8); const r0 = (c * 9301 + n.tree * 49297) % 233280 / 233280, a = r0 * 6.283 + c * 0.7, e = 0.1 + ((c * 37) % 9) / 10;
+      const R = n.r * (0.78 + 0.25 * rnd()); v.set(n.x + Math.cos(a) * Math.cos(e) * R + (rnd() - 0.5) * 0.45, n.y + Math.sin(e) * R * 0.5 - n.r * 0.06 + (rnd() - 0.5) * 0.3, n.z + Math.sin(a) * Math.cos(e) * R + (rnd() - 0.5) * 0.45); q.identity(); sc.setScalar(small * (0.7 + rnd() * 0.7)); };
+    make(new THREE.IcosahedronGeometry(0.07, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, emissive: 0x3a3018 }), bl, 96, (n, k, v, q, sc) => crown(n, k, v, q, sc, 1), (n, k, c) => c.set(rnd() < 0.7 ? 0xf5efd2 : 0xe6d79c));
+    this.blossomMat = this.group.children[0].material;
+    make(new THREE.IcosahedronGeometry(0.03, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }), fg, 64, (n, k, v, q, sc) => crown(n, k, v, q, sc, 1.1), (n, k, c) => c.set(rnd() < 0.5 ? 0x7a3a2a : 0x4d2440));
+    const stalk = new THREE.ConeGeometry(0.012, 0.16, 4); stalk.translate(0, 0.08, 0);
+    make(stalk, new THREE.MeshStandardMaterial({ color: 0xc9b37a, roughness: 0.9 }), lw, 40, (n, k, v, q, sc) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n.r; const x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r; v.set(x, this.env.H(x, z), z); q.setFromAxisAngle(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), (rnd() - 0.5) * 0.6); sc.setScalar(0.7 + rnd() * 0.8); });
+    make(new THREE.SphereGeometry(0.014, 6, 4), new THREE.MeshStandardMaterial({ color: 0x5b3d25, roughness: 0.8 }), gn, 40, (n, k, v, q, sc) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n.r; const x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r; v.set(x, this.env.H(x, z) + 0.01, z); q.identity(); sc.set(1, 0.8, 1.2); });
+    // scent glow above trees with nectar or fruit (visible at night; brighter after the bat sniffs)
+    const gc = document.createElement('canvas'); gc.width = gc.height = 64; const g = gc.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(0.35, 'rgba(255,225,150,.45)'); gr.addColorStop(1, 'rgba(255,220,140,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const sc2 = [...bl, ...fg]; this.scented = sc2;
+    const gp = new THREE.BufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute(sc2.flatMap(n => [n.x, n.y + n.r * 0.35, n.z]), 3)); gp.setAttribute('color', new THREE.Float32BufferAttribute(sc2.flatMap(() => [1, 1, 1]), 3));
+    this.glow = new THREE.Points(gp, new THREE.PointsMaterial({ size: 9, map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true, fog: false }));
+    this.glow.frustumCulled = false; this.group.add(this.glow); this.glowBoost = 0; this.refreshGlow();
+  }
+  refreshGlow() { const c = this.glow.geometry.attributes.color; this.scented.forEach((n, i) => { const f = n.uses > 0 ? (n.kind === 'fig' ? [1, 0.6, 0.45] : [1, 0.95, 0.75]) : [0, 0, 0]; c.setXYZ(i, ...f); }); c.needsUpdate = true; }
+  showUses(n) {                                                 // hide eaten food in proportion
+    if (!n.mesh) return; const show = Math.ceil(n.per * n.uses / n.max), zero = new THREE.Matrix4().makeScale(0, 0, 0), B = n.mesh.userData.base;
+    for (let k = 0; k < n.per; k++) n.mesh.setMatrixAt(n.first + k, k < show ? B[n.first + k] : zero);
+    n.mesh.instanceMatrix.needsUpdate = true;
+  }
+  setNight(night, species) { if (!this.glow) return; this.glow.visible = species === 'flyingfox'; this.glow.material.opacity = 0.15 + night * 0.5 + this.glowBoost * 0.5; this.blossomMat.emissiveIntensity = 0.3 + night * 1.4; }
+  // the food or water the animal can use where it is now
+  at(a) {
+    const sp = a.species.id, st = a.state;
+    for (const n of this.nodes) {
+      const F = FOOD[n.kind]; if (F.species !== sp || n.uses <= 0) continue;
+      if (st === 'hang' && F.contact === 'hang' && a.site && a.site.tree === n.tree) return n;
+      if (st === 'perch' && n.kind === 'gumnut' && a.site && a.site.tree === n.tree) return n;
+      if (st === 'ground' && F.contact.includes('ground') && Math.hypot(a.pos.x - n.x, a.pos.z - n.z) < n.r) return n;
+    }
+    if (st === 'ground' && sp === 'cockatoo') {                 // any river edge counts for drinking, not only the marked spots
+      for (let k = 0; k < 8; k++) { const x = a.pos.x + Math.cos(k * 0.785) * 1.3, z = a.pos.z + Math.sin(k * 0.785) * 1.3; if (this.env.overWater(x, z)) return { kind: 'water', id: 'water:bank', uses: 99, max: 99, x: a.pos.x, z: a.pos.z }; }
+    }
+    return null;
+  }
+  consume(n) { n.uses = Math.max(0, n.uses - 1); if (n.uses < n.max && !n.regrow) n.regrow = FOOD[n.kind].renewH; this.showUses(n); this.refreshGlow(); return FOOD[n.kind].gives; }
+  // gameHours passed since last update
+  update(gameHours) {
+    if (!gameHours || !this.renew) return;
+    for (const n of this.nodes) if (n.regrow) { n.regrow -= gameHours * this.renew; if (n.regrow <= 0) { n.uses = Math.min(n.max, n.uses + 1); n.regrow = n.uses < n.max ? FOOD[n.kind].renewH : 0; this.showUses(n); } }
+    this.refreshGlow();
+  }
+  // discover food the animal can sense from here; returns newly found nodes
+  reveal(pos, range, species, kinds) {
+    const out = [];
+    for (const n of this.nodes) { if (n.found || FOOD[n.kind].species !== species || (kinds && !kinds.includes(n.kind))) continue; if (Math.hypot(n.x - pos.x, n.z - pos.z) < range) { n.found = true; out.push(n); } }
+    return out;
+  }
+  nearest(pos, species, filter = () => true) { let best = null, bd = 1e9; for (const n of this.nodes) { if (FOOD[n.kind].species !== species || n.uses <= 0 || !filter(n)) continue; const d = Math.hypot(n.x - pos.x, n.z - pos.z); if (d < bd) { bd = d; best = n; } } return best; }
+}

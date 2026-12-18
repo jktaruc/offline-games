@@ -11,7 +11,7 @@ export class Input {
       if (e.target.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey) return;
       const k = e.code; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
       if (e.repeat) return; this.keys[k] = true;
-      const map = { Space: 'primary-down', KeyE: 'land', KeyQ: 'alt', KeyR: 'call', KeyC: 'camera', KeyV: 'first', KeyP: 'photo', KeyM: 'menu', Escape: 'escape', KeyT: 'time', KeyH: 'hideui', KeyL: 'ground' };
+      const map = { Space: 'primary-down', KeyE: 'land', KeyQ: 'alt', KeyR: 'call', KeyF: 'sense', KeyC: 'camera', KeyV: 'first', KeyP: 'photo', KeyM: 'menu', Escape: 'escape', KeyT: 'time', KeyH: 'hideui', KeyL: 'ground' };
       if (map[k]) this.on(map[k]);
     });
     addEventListener('keyup', e => { this.keys[e.code] = false; if (e.code === 'Space') this.on('primary-up'); });
@@ -45,7 +45,7 @@ export class Input {
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { if (!this.held[key]) return; this.held[key] = false; up?.(); el.classList.remove('held'); }); };
     hold('bPrimary', 'primary', () => this.on('primary-down'), () => this.on('primary-up'));
     hold('bUp', 'up'); hold('bDown', 'down');
-    for (const [id, a] of [['bLand', 'land'], ['bAlt', 'alt'], ['bCall', 'call'], ['bCam', 'camera'], ['bMenu', 'menu'], ['bPhoto', 'photo']]) { const el = $(id); if (el) el.addEventListener('click', e => { e.preventDefault(); this.on(a); }); }
+    for (const [id, a] of [['bLand', 'land'], ['bAlt', 'alt'], ['bCall', 'call'], ['bSense', 'sense'], ['bCam', 'camera'], ['bMenu', 'menu'], ['bPhoto', 'photo']]) { const el = $(id); if (el) el.addEventListener('click', e => { e.preventDefault(); this.on(a); }); }
     addEventListener('gamepadconnected', () => { this.pads = true; });
   }
   showStick(x, y, dx, dy) { const b = $('stickBase'); b.classList.add('on'); b.style.left = x + 'px'; b.style.top = y + 'px'; $('stickNub').style.transform = `translate(${dx}px,${dy}px)`; }

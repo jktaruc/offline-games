@@ -1,0 +1,26 @@
+// Senses: simplified, and labelled as game visualisations, not claims about animal perception.
+//   flying-fox "Sniff the air": flying-foxes find flowering and fruiting trees by smell and sight. Trees with food
+//     within 350 m are revealed and their scent glow brightens for a few seconds.
+//   cockatoo "Look around": cockatoos have keen eyesight. Food patches, drinking spots and other cockatoos ahead
+//     (within 150 m, a wide field of view) are marked, and nearby people are flagged.
+// Passive senses discover food that is very close (bat 60 m, cockatoo 25 m) without pressing anything.
+export const SENSE = {
+  flyingfox: { label: 'Sniff', name: 'Sniff the air', range: 350, passive: 60, kinds: ['blossom', 'fig'], fov: Math.PI * 2,
+    note: 'Flying-foxes find flowering and fruiting trees by smell and sight. The glow is a game visualisation.' },
+  cockatoo: { label: 'Look', name: 'Look around', range: 150, passive: 25, kinds: ['lawn', 'gumnut', 'water'], fov: Math.PI * 1.35,
+    note: 'Cockatoos spot food and danger by sight. The markers are a game visualisation.' },
+};
+// returns marker points [{x,y,z,label,kind}] and marks the food found
+export function sense(g) {
+  const a = g.animal, S = SENSE[a.species.id], pts = [], fwd = { x: -Math.sin(a.yaw), z: -Math.cos(a.yaw) };
+  const inView = (x, z) => { if (S.fov >= Math.PI * 2) return true; const dx = x - a.pos.x, dz = z - a.pos.z, d = Math.hypot(dx, dz) || 1; return (dx * fwd.x + dz * fwd.z) / d > Math.cos(S.fov / 2); };
+  for (const n of g.res.nodes) {
+    if (!S.kinds.includes(n.kind) || n.uses <= 0) continue; const d = Math.hypot(n.x - a.pos.x, n.z - a.pos.z); if (d > S.range || !inView(n.x, n.z)) continue;
+    n.found = true; pts.push({ x: n.x, y: n.kind === 'blossom' || n.kind === 'fig' ? n.y + n.r * 0.4 : n.y + 0.3, z: n.z, kind: n.kind, label: n.kind === 'water' ? 'Water' : n.kind === 'lawn' ? 'Seeds' : n.kind === 'gumnut' ? 'Gum nuts' : n.kind === 'fig' ? 'Figs' : 'Blossom' });
+  }
+  if (a.species.id === 'cockatoo') {
+    for (const b of g.flock.birds) { const d = b.pos.distanceTo(a.pos); if (d < 220 && inView(b.pos.x, b.pos.z)) pts.push({ x: b.pos.x, y: b.pos.y + 0.4, z: b.pos.z, kind: 'flock', label: 'Cockatoo' }); }
+    for (const p of g.life.people) { if (!p.m.visible) continue; const d = Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z); if (d < 40) pts.push({ x: p.pos.x, y: p.pos.y + 2, z: p.pos.z, kind: 'threat', label: 'Person' }); }
+  } else g.res.glowBoost = 1;
+  return pts.sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z)).slice(0, 14);
+}

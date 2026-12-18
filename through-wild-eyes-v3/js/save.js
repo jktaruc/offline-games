@@ -1,9 +1,9 @@
 // Local save with schema versioning. Key 'twe-v3-save'. Explorer saves ('ppark-stamps', 'ppark-v3*') are never touched.
 // Each species keeps its own progress record.
-export const SAVE_KEY = 'twe-v3-save', SCHEMA = 2;
+export const SAVE_KEY = 'twe-v3-save', SCHEMA = 3;
 const blank = () => ({
   schema: SCHEMA, created: Date.now(), current: 'cockatoo', mode: 'free',
-  settings: { preset: null, time: null, weather: 'calm', assist: true, meters: false, sens: 1, lefty: false, updown: false, reduced: false, subtitles: true,
+  settings: { preset: null, time: null, weather: 'calm', assist: true, freeNeeds: false, timeFlow: false, intensity: 'normal', sens: 1, lefty: false, updown: false, reduced: false, subtitles: true,
     audio: { master: 0.8, ambience: 0.7, effects: 0.8, calls: 0.8 } },
   species: {},                      // id -> { pos:[x,y,z], yaw, state, site, stage, skills:{}, discoveries:[], records:{}, flights, distance }
   achievements: [], encyclopedia: [], photos: 0, tutorials: {},
@@ -12,6 +12,10 @@ const blank = () => ({
 const migrations = {
   0: s => ({ ...blank(), ...s, schema: 1 }),                                  // pre-release drafts had no schema field
   1: s => { s.settings = { ...blank().settings, ...s.settings }; for (const v of Object.values(s.species || {})) { v.records ||= {}; v.skills ||= {}; } s.schema = 2; return s; },
+  // 2 → 3: the "show energy" switch becomes Free Roam needs; per-species stats and story progress
+  2: s => { const st = s.settings || {}; st.freeNeeds = !!st.meters; delete st.meters; st.timeFlow ??= false; st.intensity ??= 'normal'; s.settings = { ...blank().settings, ...st };
+    for (const v of Object.values(s.species || {})) { v.stats ||= { feeds: 0, drinks: 0, pollinated: 0, closeCalls: 0 }; v.story ||= {}; v.food ||= []; }
+    s.schema = 3; return s; },
 };
 export function migrate(s) {
   if (!s || typeof s !== 'object') return blank();
@@ -22,7 +26,10 @@ export function migrate(s) {
 }
 export function loadSave() { try { return migrate(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')); } catch { return blank(); } }
 export function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); return true; } catch { return false; } }
-export function speciesRecord(s, id) { return (s.species[id] ||= { stage: 'Adult', skills: {}, discoveries: [], records: {}, flights: 0, distance: 0 }); }
+export function speciesRecord(s, id) {          // always returns a complete record, whatever an older or imported save held
+  const r = (s.species[id] ||= {}); r.stage ||= 'Adult'; r.skills ||= {}; r.discoveries ||= []; r.records ||= {}; r.flights ||= 0; r.distance ||= 0;
+  r.stats ||= {}; for (const k of ['feeds', 'drinks', 'pollinated', 'closeCalls']) r.stats[k] ||= 0; r.story ||= {}; r.food ||= []; return r;
+}
 export function exportSave(s) {
   const blob = new Blob([JSON.stringify(s, null, 1)], { type: 'application/json' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `twe-v3-save-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
