@@ -20,6 +20,13 @@ Published preview: `https://jktaruc.github.io/offline-games/parramatta-park-v3/`
 | 11 Automated testing | Playwright Chromium (local) plus Chromium and WebKit (GitHub Actions) | **Done** (26 checks) | See `tests/parramatta-park-v3/results/` |
 | 12 Deployment | GitHub Pages under `parramatta-park-v3/` | See the commit message for the deployed SHA | Live URL verified by HTTP fetch |
 
+## Round 2 (19 Dec 2026, approved by the owner: "Ok go")
+* Eucalypt generator and textures: vegetation 4 → 6.
+* Old Government House reference corrections, gatehouse details, contact shading, GTAO: materials 5 → 6, overall 5 → 6.
+* `?bench=1` one-tap device benchmark.
+* 1 m LiDAR: not obtainable automatically; manual ELVIS order documented.
+* The 8/10 gate is still not met, so no expansion beyond the slice.
+
 ## Recommended next steps (awaiting approval of the slice)
 1. **Asset pipeline before expansion.** Blender models for OGH and the gatehouse, with baked AO, KTX2 textures and GLB.
    Purpose-built eucalypt assets. Target 8/10 in architecture, vegetation and materials on V1/V2.

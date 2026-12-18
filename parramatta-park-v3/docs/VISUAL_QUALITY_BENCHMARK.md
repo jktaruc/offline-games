@@ -1,5 +1,7 @@
 # Visual quality benchmark — Phase 10 vertical slice (v3)
 
+> Round 2 (19 Dec 2026) is at the end of this file. Round 1 is kept below it unchanged for comparison.
+
 **Slice:** George Street entrance and gatehouse → the George Street axis path → Old Government House and surrounding
 lawns and trees → river viewpoint at the footbridge. Area: x 40–680 m, z −60–460 m (640 × 520 m).
 
@@ -44,3 +46,42 @@ materials) is what needs the next investment.
 Iteration log (three-attempt rule): the tree foliage needed 3 iterations (dark maple-like → lighter → own eucalypt leaf
 cards plus a packer fix). Lighting needed 2 (AgX was washed out, then neutral tone mapping). Water needed 2 and stays at
 "acceptable". None of these was pushed past three attempts.
+
+
+---
+
+# Round 2 — asset-pipeline improvements (19 Dec 2026)
+
+**What changed**
+* **Eucalypts:** a new generator written for this project (`tools/v3/eucalypt/`) replaces ez-tree for all gums. It produces sympodial forked limbs, gravitropic curvature, pipe-model radii and drooping leaf clumps at branch tips, which leave sky gaps in the crown. It uses an original pendulous lanceolate leaf-card texture and smooth patchy "gum" bark. There are three habits: tall Sydney blue/grey gum, medium gum, and a spreading forest red gum on the river flats. Three iterations were used (the three-iteration rule). Gum GLBs are now 26–83 kB, down from 112–209 kB.
+* **Old Government House** was corrected from a second reference (oblique NE view, Commons `(1)Old_Government_House_001.jpg`). Each side wall now has one window per floor with closed shutters, the north ground-floor front windows have closed shutters, a rear chimney stack is added, downpipes are added, the unseen string course is removed, and a gravel carriage forecourt is added.
+* **George St Gatehouse:** label (hood) moulds over the windows, and chimney pots.
+* **Shading:** contact shading in the landmark materials (darker within about 1 m of the ground and under soffits) and crown self-shading on foliage, on all presets. GTAO screen-space AO on High and Ultra.
+* **City buildings:** five masonry/glazing variants replace the single pale-blue façade.
+
+| View | Round 2 render |
+|---|---|
+| V1 gatehouse from George St | ![](benchmark/r2_v1_gatehouse.jpg) |
+| V2 Old Government House front | ![](benchmark/r2_v2_ogh_front.jpg) |
+| V2b oblique (compare Commons `(1)Old_Government_House_001.jpg`) | ![](benchmark/r2_ogh_oblique.jpg) |
+| V3 axis path, golden hour | ![](benchmark/r2_v3_axis_golden.jpg) |
+| V4 river and footbridge | ![](benchmark/r2_v4_river_footbridge.jpg) |
+| Eucalypt habits (tall, medium, spreading) | ![](benchmark/r2_eucalypt_species.jpg) |
+
+| Category | R1 | R2 | Evidence for change |
+|---|---|---|---|
+| Geographic accuracy | 7 | **7** | Unchanged data |
+| Terrain accuracy | 6 | **6** | 1 m LiDAR still not obtained (ELVIS needs a manual order; see GEOGRAPHIC_DATA_SOURCES) |
+| Architectural resemblance | 6 | **6** | OGH side elevation and shutters now match the oblique reference, and both buildings gained details. Mouldings are still box-based and there's no carved detail, so the score doesn't move a full point |
+| Vegetation realism | 4 | **6** | Crowns now have eucalypt structure: forked limbs, clumped drooping foliage, sky gaps, pale smooth trunks (V2b, V3, V4). Still missing: species-accurate positions, understorey, bark peeling, and leaf cards visible within a few metres |
+| Material quality | 5 | **6** | Contact shading removes the "floating clean box" look at wall bases and eaves; GTAO on High/Ultra |
+| Lighting realism | 6 | **6** | Unchanged model; AO helps material reading rather than lighting |
+| Environmental detail | 4 | **4** | Forecourt added; otherwise unchanged |
+| Overall visual coherence | 5 | **6** | Vegetation and buildings now share a consistent level of finish |
+
+**Result: the 8/10 gate is still not met.** The biggest remaining gaps, in order:
+1. Hand-modelled (Blender) landmark meshes with real mouldings and baked AO.
+2. 1 m LiDAR terrain.
+3. Surveyed tree positions and species.
+4. A better water shader.
+5. Device performance numbers. These now take one tap: `?bench=1` (see PERFORMANCE_BUDGET).

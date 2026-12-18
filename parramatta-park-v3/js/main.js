@@ -1,6 +1,6 @@
 // Parramatta Park v3 — digital twin vertical slice (George St entrance → Old Government House → river viewpoint).
 import * as THREE from './vendor/three-bundle.min.js';
-import { GLTFLoader, MeshoptDecoder } from './vendor/three-bundle.min.js';
+import { GLTFLoader, MeshoptDecoder, EffectComposer, RenderPass, GTAOPass, OutputPass } from './vendor/three-bundle.min.js';
 import { HeightField, makeHeight, texLoader, buildSliceTerrain, buildParkTerrain, noiseTexture, waterNormalTexture, buildWater, Atmosphere, buildGenericBuildings, buildFurniture, buildBridges } from './world.js';
 import { buildOGH, buildGatehouse } from './landmarks.js';
 import { Trees, Grass, wind } from './vegetation.js';
@@ -15,8 +15,8 @@ const UI = window.PPV2;                         // bootstrap API from index.html
 export const GRAPHICS = {
   low:    { label: 'Low',    pr: 0.85, shadows: 0,    shadowRange: 0,   normalMaps: false, tex: '512', terrainStep: 2, parkStep: 3, grass: 0,    treeHi: 0,   treeLo: 55,  treeFar: 900,  fog: 0.0016, clouds: false, aa: false, msaa: false, dyn: true },
   medium: { label: 'Medium', pr: 1.5,  shadows: 1024, shadowRange: 45,  normalMaps: true,  tex: '512', terrainStep: 1, parkStep: 2, grass: 650,  treeHi: 28,  treeLo: 95,  treeFar: 1300, fog: 0.0013, clouds: true,  aa: false, msaa: false, dyn: true },
-  high:   { label: 'High',   pr: 2,    shadows: 2048, shadowRange: 70,  normalMaps: true,  tex: '1k',  terrainStep: 1, parkStep: 1, grass: 1500, treeHi: 60,  treeLo: 170, treeFar: 1900, fog: 0.0011, clouds: true,  aa: true,  msaa: false, dyn: false },
-  ultra:  { label: 'Ultra',  pr: 2,    shadows: 4096, shadowRange: 110, normalMaps: true,  tex: '1k',  terrainStep: 1, parkStep: 1, grass: 2800, treeHi: 110, treeLo: 280, treeFar: 2600, fog: 0.0010, clouds: true,  aa: true,  msaa: true,  dyn: false },
+  high:   { label: 'High',   pr: 2,    shadows: 2048, shadowRange: 70,  normalMaps: true,  tex: '1k',  terrainStep: 1, parkStep: 1, grass: 1500, treeHi: 60,  treeLo: 170, treeFar: 1900, fog: 0.0011, clouds: true,  aa: true,  msaa: false, dyn: false, ao: true },
+  ultra:  { label: 'Ultra',  pr: 2,    shadows: 4096, shadowRange: 110, normalMaps: true,  tex: '1k',  terrainStep: 1, parkStep: 1, grass: 2800, treeHi: 110, treeLo: 280, treeFar: 2600, fog: 0.0010, clouds: true,  aa: true,  msaa: true,  dyn: false, ao: true },
 };
 function autoPreset() {
   const touch = matchMedia('(pointer: coarse)').matches, mem = navigator.deviceMemory || 4;
@@ -90,8 +90,8 @@ class App {
     const texDir = `assets/tex/${this.P.tex}/`;
     const texNames = ['grass_d', 'grass2_d', 'gravel_d', 'asphalt_d', 'riverbank_d', 'litter_d', 'plaster_d', 'brick_d', 'sandstone_d', 'roof_slate_d', 'timber_d']
       .concat(this.P.normalMaps ? ['grass_n', 'gravel_n', 'asphalt_n', 'riverbank_n', 'litter_n', 'plaster_n', 'brick_n', 'roof_slate_n'] : []);
-    const treeFiles = ['gum_tall', 'gum_med', 'fig', 'paperbark'].flatMap(n => [`assets/trees/${n}.glb`, `assets/trees/${n}_lo.glb`]);
-    const barkFiles = ['bark_gum_d', 'bark_fig_d'].concat(this.P.normalMaps ? ['bark_gum_n', 'bark_fig_n'] : []).map(n => `assets/trees/tex/${n}.jpg`);
+    const treeFiles = ['gum_tall', 'gum_med', 'fig', 'paperbark', 'gum_spread'].flatMap(n => [`assets/trees/${n}.glb`, `assets/trees/${n}_lo.glb`]);
+    const barkFiles = ['bark_euc_d', 'bark_fig_d'].concat(this.P.normalMaps ? ['bark_euc_n', 'bark_fig_n'] : []).map(n => `assets/trees/tex/${n}.jpg`).concat(['assets/trees/tex/leaf_euc.png']);
     const essentials = ['data/features.json', 'data/park_v1.json', 'data/trees.json', 'data/landmarks.json', 'data/terrain_slice.bin', 'data/terrain_park.bin', 'data/splat_slice.png', 'data/ground_park.jpg', 'data/ground_park.json',
       ...texNames.map(n => texDir + n + '.jpg'), ...treeFiles, ...barkFiles];
     L.plan(essentials);
@@ -172,8 +172,8 @@ class App {
         o.geometry = geo; o.name = (o.material?.name || o.name || '').toLowerCase().includes('lea') ? 'leaves' : 'bark'; } });
       gltfs[p.split('/').pop().replace('.glb', '')] = g;
     }
-    const bt = n => { const t = new THREE.Texture(imgs[`assets/trees/tex/${n}.jpg`]); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = /_n$/.test(n) ? THREE.NoColorSpace : THREE.SRGBColorSpace; return imgs[`assets/trees/tex/${n}.jpg`] ? t : null; };
-    this.trees = new Trees(scene, r, gltfs, { gum: bt('bark_gum_d'), fig: bt('bark_fig_d'), gumN: bt('bark_gum_n'), figN: bt('bark_fig_n') }, trees, H, this.P);
+    const bt = n => { const t = new THREE.Texture(imgs[`assets/trees/tex/${n}.jpg`] || imgs[`assets/trees/tex/${n}.png`]); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = /_n$/.test(n) ? THREE.NoColorSpace : THREE.SRGBColorSpace; return (imgs[`assets/trees/tex/${n}.jpg`] || imgs[`assets/trees/tex/${n}.png`]) ? t : null; };
+    this.trees = new Trees(scene, r, gltfs, { gum: bt('bark_euc_d'), fig: bt('bark_fig_d'), gumN: bt('bark_euc_n'), figN: bt('bark_fig_n'), leafEuc: bt('leaf_euc') }, trees, H, this.P);
     this.grass = this.P.grass ? new Grass(scene, H, this.splat, this.P, F.terrain.water) : null;
 
     /* colliders */
@@ -196,6 +196,12 @@ class App {
     this.bindInput();
     this.setTime(this.timeName, true);
     this.tour = new Tour(this);
+    // screen-space ambient occlusion (High/Ultra only; Low/Medium rely on the cheap contact shading in materials)
+    if (this.P.ao) { try {
+      const c = this.composer = new EffectComposer(r); c.addPass(new RenderPass(scene, camera));
+      const ao = this.aoPass = new GTAOPass(scene, camera, innerWidth, innerHeight); ao.blendIntensity = 0.85; ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.2, scale: 1.0, samples: this.presetName === 'ultra' ? 16 : 10 }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+      c.addPass(ao); c.addPass(new OutputPass());
+    } catch (e) { console.warn('AO disabled', e); this.composer = null; } }
     this.resize();
     // warm up: compile shaders before the first visible frame to avoid a hitch
     this.trees.update(camera, 0, true); this.player.update(0.016, this.input, camera);
@@ -208,6 +214,36 @@ class App {
     this.clock = new THREE.Timer(); this.clock.connect?.(document); this.renderer.setAnimationLoop(() => this.frame());
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register(`sw.js?v=${this.build}`).catch(() => { });
     this.hud.toast('Welcome to Parramatta Park — George St entrance');
+    if (/[?&]bench(=|&|$)/.test(location.search)) this.startBench();
+  }
+
+  /* ------------------------------------------------ benchmark: fixed cycling route, frame-time statistics */
+  startBench() {
+    const p = this.player; if (p.view === 'aerial') this.toggleAerial(); p.view = 'third'; p.setMode('bike');
+    p.teleport(470.5, 303.5, 1.315); this.setTime('midday', true); this.hud.hideCard();
+    this.bench = { route: [[404, 284], [300, 258], [266, 246], [255, 200], [240, 150], [234, 142]], i: 0, t: 0, dts: [], tLoad: (window.PPV2.tReady || 0) / 1000 };
+    this.hud.toast('Benchmark running — about 75 s, please don’t touch the screen');
+  }
+  benchStep(dt) {
+    const B = this.bench, p = this.player; B.t += dt; if (B.t > 1.5) B.dts.push(dt);       // skip the first 1.5 s (warm-up)
+    if (B.t > 110) return this.endBench();
+    const [tx, tz] = B.route[B.i], dx = tx - p.pos.x, dz = tz - p.pos.z, d = Math.hypot(dx, dz);
+    if (d < 5) { B.i++; if (B.i >= B.route.length) return this.endBench(); }
+    const want = Math.atan2(-dx, -dz); let diff = ((want - p.camYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; p.camYaw += diff * Math.min(1, dt * 3);
+    this.input.y = 1; this.input.x = 0;
+  }
+  endBench() {
+    const B = this.bench; this.bench = null; this.input.y = 0;
+    const f = B.dts.map(d => 1 / d).sort((a, b) => a - b), q = k => f[Math.min(f.length - 1, Math.floor(f.length * k))] || 0;
+    const gl = this.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const info = this.renderer.info.render;
+    const res = { when: new Date().toISOString(), build: this.build, preset: this.presetName, loadSeconds: +B.tLoad.toFixed(1), frames: f.length, seconds: +B.t.toFixed(1),
+      medianFps: +q(0.5).toFixed(1), fps1Low: +q(0.01).toFixed(1), fps5Low: +q(0.05).toFixed(1), minFps: +(f[0] || 0).toFixed(1), pixelRatioEnd: +this.pr.toFixed(2),
+      drawCalls: info.calls, triangles: info.triangles, gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'n/a', screen: `${screen.width}x${screen.height}@${devicePixelRatio}`, ua: navigator.userAgent };
+    const txt = JSON.stringify(res, null, 1);
+    const el = document.getElementById('benchOut'); el.querySelector('pre').textContent = txt; el.classList.add('on');
+    document.getElementById('benchCopy').onclick = () => navigator.clipboard?.writeText(txt).then(() => this.hud.toast('Copied'), () => this.hud.toast('Select the text and copy it'));
+    try { localStorage.setItem('ppark-v3-bench', txt); } catch { }
   }
 
   /* ------------------------------------------------ life: pedestrians, cyclists, ibis, ducks */
@@ -349,7 +385,7 @@ class App {
   setHideUI(v) { this.hideUI = v; document.body.classList.toggle('noui', v); }
   setPhoto(v) { this.photo = v; document.body.classList.toggle('photo', v); if (v && this.player.view !== 'aerial') { this.photoPrev = this.player.view; } }
   screenshot() {
-    this.renderer.render(this.scene, this.camera);
+    if (this.composer) this.composer.render(0); else this.renderer.render(this.scene, this.camera);
     this.renderer.domElement.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `parramatta-park-${Date.now()}.png`; document.body.appendChild(a); a.click(); a.remove(); }, 'image/png');
   }
   changePreset(name) { this.settings.preset = name; this.saveSettings(); this.saveResume(); location.reload(); }
@@ -369,7 +405,7 @@ class App {
   }
   saveSettings() { store(SAVE_KEY, { preset: this.settings.preset, time: this.timeName, audio: this.audio.levels, distance: Math.round(this.player?.distance || 0) }); }
   saveResume() { if (this.player) store('ppark-v3-resume', { x: this.player.pos.x, z: this.player.pos.z, yaw: this.player.heading, t: Date.now() }); }
-  resize() { const r = this.renderer; if (!r) return; r.setSize(innerWidth, innerHeight, false); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.hud && (this.hud.bg = null); }
+  resize() { const r = this.renderer; if (!r) return; r.setSize(innerWidth, innerHeight, false); if (this.composer) { this.composer.setPixelRatio(this.pr); this.composer.setSize(innerWidth, innerHeight); } this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.hud && (this.hud.bg = null); }
 
   /* ------------------------------------------------ loop */
   frame() {
@@ -377,6 +413,7 @@ class App {
     this.clock.update(); const dt = Math.min(0.05, this.clock.getDelta()); this.t += dt;
     this.readInput();
     const p = this.player;
+    if (this.bench) this.benchStep(dt);
     p.update(dt, this.input, this.camera);
     this.input.lookX = this.input.lookY = 0; this.input.zoom = 1; this.input.panX = this.input.panZ = 0;
     if (this.timeName === 'live' && (this.liveAcc = (this.liveAcc || 0) + dt) > 30) { this.liveAcc = 0; this.date = new Date(); this.applySun(); }
@@ -397,7 +434,7 @@ class App {
     }
     this.hud.drawMini(p, p.view === 'aerial' ? p.aerial.yaw : (p.view === 'first' ? p.camYaw : p.camYaw));
     this.hud.setStatus(p.distance, this.placeName());
-    this.renderer.render(this.scene, this.camera);
+    if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.camera);
     // dynamic resolution (Low/Medium): keep frame time near 33 ms on phones
     this.frames++; this.fpsAcc += dt;
     if (this.fpsAcc > 1.5) {

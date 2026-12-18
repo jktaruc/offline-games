@@ -52,31 +52,42 @@ function addWind(mat, amount, leaves) {
  transformed.z += sway * ${(amount * 0.6).toFixed(4)} * hgt * hgt;
  ${leaves ? 'transformed += normal * sin(wTime * 5.0 + dot(transformed, vec3(1.3, 0.7, 1.1))) * 0.04 * wStr;' : ''}`);
   };
+  if (leaves) {        // inner and lower foliage is darker (crown self-shading, cheap stand-in for AO)
+    const p2 = mat.onBeforeCompile;
+    mat.onBeforeCompile = sh => { p2(sh);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCrown;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vCrown = clamp(0.5 + length(position.xz) / 9.0 * 0.35 + (position.y - 9.0) / 22.0, 0.45, 1.05);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCrown;').replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= vCrown; reflectedLight.directDiffuse *= mix(1.0, vCrown, 0.6);');
+    };
+  }
   mat.customProgramCacheKey = () => 'wind' + amount + leaves;
 }
 
 /* ---------------- trees ---------------- */
-const TYPES = ['gum_tall', 'gum_med', 'fig', 'paperbark'];
+const TYPES = ['gum_tall', 'gum_med', 'fig', 'paperbark', 'gum_spread'];
+const NT = TYPES.length;
 export class Trees {
   constructor(scene, renderer, gltfs, barkTex, data, H, preset) {
     this.scene = scene; this.preset = preset; this.H = H;
     this.list = data.trees.map(([x, z, t, s, r]) => ({ x, z, t, s, r, y: H(x, z) - 0.15 }));
-    this.colliders = this.list.map(o => ({ x: o.x, z: o.z, r: [0.45, 0.4, 1.0, 0.35][o.t] * o.s }));
-    const leafTex = { euc: leafCard('euc'), fig: leafCard('fig'), mel: leafCard('mel') };
-    const leafKind = ['euc', 'euc', 'fig', 'mel'];
-    const barkMats = [0, 1, 2, 3].map(t => {
-      const fig = t === 2, m = new THREE.MeshStandardMaterial({ map: fig ? barkTex.fig : barkTex.gum, normalMap: preset.normalMaps ? (fig ? barkTex.figN : barkTex.gumN) : null, color: fig ? 0x9c9890 : [0xefe8da, 0xe4dccb, 0, 0xd8cfc0][t], roughness: 0.92 });
+    this.colliders = this.list.map(o => ({ x: o.x, z: o.z, r: [0.45, 0.35, 1.0, 0.35, 0.6][o.t] * o.s }));
+    if (barkTex.leafEuc) { barkTex.leafEuc.wrapS = barkTex.leafEuc.wrapT = THREE.ClampToEdgeWrapping; }
+    const leafTex = { euc: barkTex.leafEuc || leafCard('euc'), fig: leafCard('fig'), mel: leafCard('mel') };
+    const leafKind = ['euc', 'euc', 'fig', 'mel', 'euc'];
+    const isGum = t => t === 0 || t === 1 || t === 4;
+    const barkMats = TYPES.map((_, t) => {
+      const fig = t === 2, m = new THREE.MeshStandardMaterial({ map: fig ? barkTex.fig : barkTex.gum, normalMap: preset.normalMaps ? (fig ? barkTex.figN : barkTex.gumN) : null, color: fig ? 0x9c9890 : [0xf4efe4, 0xeee8da, 0, 0xc9c0b0, 0xe8e0d0][t], roughness: 0.9 });
       addWind(m, 0.0009, false); return m;
     });
-    const leafMats = [0, 1, 2, 3].map(t => {
-      const m = new THREE.MeshStandardMaterial({ map: leafTex[leafKind[t]], alphaTest: 0.42, side: THREE.DoubleSide, roughness: t === 2 ? 0.55 : 0.82, color: [0xb8bc9e, 0xb2b898, 0xd2d8c2, 0xc2c8aa][t], alphaToCoverage: preset.msaa });
+    const leafMats = TYPES.map((_, t) => {
+      const m = new THREE.MeshStandardMaterial({ map: leafTex[leafKind[t]], alphaTest: 0.42, side: THREE.DoubleSide, roughness: t === 2 ? 0.55 : 0.82, color: isGum(t) ? 0xffffff : [0, 0, 0xd2d8c2, 0xc2c8aa][t], alphaToCoverage: preset.msaa });
       addWind(m, 0.0016, true); return m;
     });
     this.meshes = [];         // [type][lod] -> {bark, leaves}
     const mk = (geo, mat, cap, cast) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.count = 0; m.castShadow = cast; m.receiveShadow = preset.shadows >= 2048; m.frustumCulled = false; scene.add(m); return m; };
-    const counts = [0, 0, 0, 0]; for (const o of this.list) counts[o.t]++;
+    const counts = TYPES.map(() => 0); for (const o of this.list) counts[o.t]++;
     TYPES.forEach((name, t) => {
       this.meshes[t] = [0, 1].map(lod => {
+        if (!counts[t]) return { bark: mk(new THREE.BufferGeometry(), barkMats[t], 0, false), leaves: mk(new THREE.BufferGeometry(), leafMats[t], 0, false), cap: 0 };
         const root = gltfs[name + (lod ? '_lo' : '')].scene; const part = {};
         root.traverse(o => { if (o.isMesh) part[o.name.startsWith('leaves') ? 'leaves' : 'bark'] = o.geometry; });
         const cap = Math.min(counts[t], lod ? 1400 : 500);
@@ -91,7 +102,7 @@ export class Trees {
   }
   buildImpostors(renderer, gltfs, barkMats, leafMats) {
     // render each species once into an atlas (4 columns), lit neutrally; tinted by daylight at draw time
-    const CW = 256, CH = 512, rt = new THREE.WebGLRenderTarget(CW * 4, CH, { samples: 4 });
+    const CW = 256, CH = 512, rt = new THREE.WebGLRenderTarget(CW * NT, CH, { samples: 4 });
     rt.texture.colorSpace = THREE.SRGBColorSpace;
     const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xdfe8f5, 0x6b6450, 1.4)); const d = new THREE.DirectionalLight(0xfff4e6, 2.4); d.position.set(0.4, 1, 0.8); sc.add(d);
     const prevTarget = renderer.getRenderTarget(), prevClear = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha(), prevTM = renderer.toneMapping;
@@ -115,7 +126,7 @@ export class Trees {
     const mat = new THREE.MeshBasicMaterial({ map: this.atlas, alphaTest: 0.45, color: 0xffffff, side: THREE.DoubleSide });
     mat.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\n vMapUv = vec2((uv.x + aCell) * 0.25, uv.y);\n#endif')
+        .replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\n vMapUv = vec2((uv.x + aCell) * ${(1 / NT).toFixed(6)}, uv.y);\n#endif`)
         .replace('#include <project_vertex>', `
  vec3 ctr = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vec3 scl = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), 1.0);
  vec3 toCam = cameraPosition - ctr; toCam.y = 0.0; vec3 fw = normalize(toCam); vec3 rt = vec3(fw.z, 0.0, -fw.x);

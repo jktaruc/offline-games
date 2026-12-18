@@ -17,6 +17,7 @@ class Builder {                      // collects geometry per material and merge
   }
   box(key, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) { this.add(new THREE.BoxGeometry(w, h, d), key, T(x, y + h / 2, z, ry, rx, rz)); }
   build(mats, opts = {}) {
+    for (const m of Object.values(mats)) if (m && !m.userData.ao && opts.groundY !== undefined) { m.userData.ao = true; contactShade(m, opts.groundY); }
     const g = new THREE.Group();
     for (const [k, list] of Object.entries(this.parts)) {
       const m = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(list), mats[k]);
@@ -25,6 +26,17 @@ class Builder {                      // collects geometry per material and merge
     }
     return g;
   }
+}
+// cheap baked-looking contact shading: walls darken within ~1 m of the ground; downward faces (soffits) darker
+export function contactShade(mat, groundY) {
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev && prev(sh, r); sh.uniforms.gY = { value: groundY };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPc; varying vec3 vWNc;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPc = (modelMatrix * vec4(transformed, 1.0)).xyz; vWNc = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPc; varying vec3 vWNc; uniform float gY;')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n float cAO = mix(0.55, 1.0, smoothstep(gY - 0.2, gY + 1.1, vWPc.y)) * mix(1.0, 0.55, smoothstep(-0.3, -0.9, vWNc.y));\n reflectedLight.indirectDiffuse *= cAO; reflectedLight.directDiffuse *= mix(1.0, cAO, 0.5);');
+  };
+  mat.customProgramCacheKey = () => (mat.type + 'cAO' + groundY.toFixed(1));
 }
 const T = (x, y, z, ry = 0, rx = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s));
 
@@ -143,13 +155,15 @@ export function buildOGH(ctx) {
   // along positions measured from the reference photograph (scaled to the 21 m OSM façade)
   const upA = [3.0, 5.8, 10.45, 15.1, 17.9], gA = [3.0, 5.8, 15.1, 17.9];
   const doorA = 10.45;
-  const frontOpen = [...upA.map(a => uwin(W - a - 0.525)), ...gA.map(a => gwin(W - a - 0.55)), { x: W - doorA - 1.1, y: 0.0, w: 2.2, h: 3.45, shape: 'round' }];
+  const frontOpen = [...upA.map(a => uwin(W - a - 0.525)), ...gA.map(a => ({ ...gwin(W - a - 0.55), closed: a < 7 })), { x: W - doorA - 1.1, y: 0.0, w: 2.2, h: 3.45, shape: 'round' }];
   // front façade (x runs right->left in along space, so x_face = W - along)
   const [fx, fz] = L(W, 0);
   B.add(slab(W, Hm, t, frontOpen), 'render', face(fx, floor, fz, 0));
   // windows placed in world-of-building coordinates
   const putWin = (fxo, ry, o, shutters = true) => {
-    const B2 = new Builder(); sashWindow(B2, o.x, o.y, o.w, o.h, { shutters });
+    const B2 = new Builder();
+    if (o.closed) { for (const s2 of [0, 1]) B2.add(new THREE.BoxGeometry(o.w / 2 - 0.01, o.h, 0.05), 'shutter', T(o.x + o.w / 4 + s2 * o.w / 2, o.y + o.h / 2, -0.06)); B2.box('sill', o.w + 0.2, 0.09, 0.28, o.x + o.w / 2, o.y - 0.09, 0.08); }
+    else sashWindow(B2, o.x, o.y, o.w, o.h, { shutters });
     for (const [k, list] of Object.entries(B2.parts)) for (const g of list) B.add(g, k, face(fxo[0], floor, fxo[1], ry));
   };
   for (const o of frontOpen) if (o.shape !== 'round') putWin([fx, fz], 0, o);
@@ -159,7 +173,7 @@ export function buildOGH(ctx) {
     fanlight(B2, dx, 2.55, 1.05);
     for (const [k, list] of Object.entries(B2.parts)) for (const g of list) B.add(g, k, face(fx, floor, fz, 0)); }
   // side and rear façades (approximation: regular bays; not verified from references)
-  const sideOpen = [0.25, 0.5, 0.75].flatMap(p => [{ x: D * p - 0.55, y: 0.75, w: 1.1, h: 2.2 }, { x: D * p - 0.52, y: 4.45, w: 1.05, h: 1.8 }]);
+  const sideOpen = [{ x: D * 0.55 - 0.55, y: 0.75, w: 1.1, h: 2.2, closed: true }, { x: D * 0.55 - 0.52, y: 4.45, w: 1.05, h: 1.8, closed: true }];   // oblique reference: one per floor, shutters closed
   const rearOpen = [0.15, 0.32, 0.5, 0.68, 0.85].flatMap(p => [{ x: W * p - 0.55, y: 0.75, w: 1.1, h: 2.2 }, { x: W * p - 0.52, y: 4.45, w: 1.05, h: 1.8 }]);
   const right = L(0, 0), left = L(W, D);
   B.add(slab(D, Hm, t, sideOpen), 'render', face(right[0], floor, right[1], Math.PI / 2));   // north side
@@ -172,14 +186,15 @@ export function buildOGH(ctx) {
   // plinth, string course, eaves
   const mid = L(W / 2, D / 2);
   B.box('stone', W + 0.3, floor - gmin + 0.5, D + 0.3, mid[0], gmin - 0.5, mid[1]);
-  B.box('trim', W + 0.08, 0.16, D + 0.08, mid[0], floor + 4.05, mid[1]);
   B.box('trim', W + 1.9, 0.24, D + 1.9, mid[0], floor + Hm - 0.02, mid[1]);                    // fascia / boxed eaves
   B.box('trim', W + 1.7, 0.05, D + 1.7, mid[0], floor + Hm - 0.06, mid[1]);
   // hipped roof, low pitch (~21°), deep eaves
   const roof = hip(W, D, 0.37, 0.95); roof.translate(mid[0], floor + Hm + 0.2, mid[1]);
   B.add(roof, 'roof');
-  // chimney stacks are omitted: not visible in the reference views used
-  // --- portico (Greenway, c.1816): along 7.1..13.2 (OSM), projection 1.4 m + steps
+  // chimney: one low rendered stack visible towards the rear of the north hip in the oblique reference (south one assumed by symmetry)
+  for (const a of [2.6, W - 2.6]) { const c = L(a, D - 3.2); B.box('render', 1.1, 2.6, 0.75, c[0], floor + Hm + 1.0, c[1]); B.box('trim', 1.3, 0.16, 0.95, c[0], floor + Hm + 3.6, c[1]); }
+  // downpipes at the front corners (oblique reference)
+  for (const a of [0.15, W - 0.15]) { const c = L(a, -0.08); B.add(new THREE.CylinderGeometry(0.05, 0.05, Hm, 8), 'trim', T(c[0], floor + Hm / 2, c[1])); }  // --- portico (Greenway, c.1816): along 7.1..13.2 (OSM), projection 1.4 m + steps
   const pc = L(doorA, 0);
   for (const a of [7.75, 8.95, 11.95, 13.15]) { const p = L(a, -1.15); tuscanColumn(B, 'column', p[0], floor, p[1], 3.55, 0.2); }
   for (const a of [7.75, 13.15]) { const p = L(a, -0.1); B.box('column', 0.42, 3.55, 0.25, p[0], floor, p[1]); }  // pilasters
@@ -213,7 +228,7 @@ export function buildOGH(ctx) {
     B.box('render', w, 3.7, d - 0.4, c[0], floor, c[1] - 0.2);
     const r = hip(w, d, 0.4, 0.5); r.translate(c[0], floor + 3.75, c[1]); B.add(r, 'roof'); };
   link(-6.0, 0, 7.0, 13.9); link(21.0, 27.1, 6.7, 13.0);
-  const g = B.build(mats);
+  const g = B.build(mats, { groundY: gmin });
   g.position.set(origin.x, 0, origin.y); g.rotation.y = yaw; g.name = 'Old Government House';
   g.updateMatrixWorld(true);
   // colliders: OSM footprints in world space (+ portico columns)
@@ -270,6 +285,7 @@ export function buildGatehouse(ctx) {
     if (n > 1) BB.box('dress', 0.12, h, 0.08, x, y, 0.03);
     for (let i = 0; i < n; i++) { const cx = x - (n * w + (n - 1) * 0.12) / 2 + w / 2 + i * (w + 0.12); BB.box('glass', w, h, 0.01, cx, y, -0.06); BB.box('frame', 0.04, h, 0.03, cx, y, -0.04); BB.box('frame', w, 0.04, 0.03, cx, y + h * 0.62, -0.04); }
     BB.box('sill', n * w + (n + 1) * 0.12 + 0.3, 0.1, 0.26, x, y - 0.32, 0.1);
+    BB.box('dress', SW + 0.3, 0.14, 0.2, x, y + h + 0.2, 0.1); for (const sx of [-1, 1]) BB.box('dress', 0.14, 0.4, 0.2, x + sx * (SW / 2 + 0.08), y + h - 0.12, 0.1);   // label (hood) mould
   };
   const put = (BB, m) => { for (const [k, list] of Object.entries(BB.parts)) for (const g of list) B.add(g, k, m); };
   // ---- north lodge (two storeys, parapet): along 0..9, depth 0..4.6, rear wing along 5..10.5, depth 4.5..8.2
@@ -284,6 +300,7 @@ export function buildGatehouse(ctx) {
     const [rx, rz] = L(10.5, 4.5); B.box('brick', 5.4, 6.4, 3.7, rx + 2.7, base, rz - 1.85);
     B.box('dress', 5.5, 0.22, 3.8, rx + 2.7, base + 6.4, rz - 1.85);
     B.box('brick', 0.9, 2.0, 0.7, x + 1.2, base + h, z - 3.6); B.box('dress', 1.05, 0.18, 0.85, x + 1.2, base + h + 2.0, z - 3.6);  // chimney
+    for (const px of [-0.2, 0.2]) B.add(new THREE.CylinderGeometry(0.11, 0.14, 0.5, 10), 'plinth', T(x + 1.2 + px, base + h + 2.43, z - 3.6));   // terracotta-dark pots
     quoins(x, z, 0, base + 0.75, base + h, 1); }
   // ---- tower (projects 1.1 m, along 9.0..11.6), crenellated, ~13.5 m
   { const w = 2.6, d = 2.6, h = 12.6, [x, z] = L(11.6, -1.1);
@@ -332,7 +349,7 @@ export function buildGatehouse(ctx) {
   { const [x, z] = L(16.0, 0.2);
     for (const s of [0, 1]) for (let i = 0; i < 16; i++) { const gx = x + (s ? 4.0 - 0.12 : 0.12), gz = z - 0.15 - i * 0.12; B.box('iron', 0.03, 3.6 + Math.sin(i / 15 * Math.PI) * 0.4, 0.03, gx, base, gz); }
     for (const s of [0, 1]) for (const yy of [0.3, 1.8, 3.4]) B.box('iron', 0.05, 0.05, 2.0, x + (s ? 4.0 - 0.12 : 0.12), base + yy, z - 1.1); }
-  const g = B.build(mats);
+  const g = B.build(mats, { groundY: base });
   g.position.set(origin.x, 0, origin.y); g.rotation.y = yaw; g.name = 'George St Gatehouse'; g.updateMatrixWorld(true);
   // colliders: solid parts only, leaving the carriage arch and pedestrian arch passable
   const W = (a, d) => { const p = G0.clone().addScaledVector(f, a).addScaledVector(inN, d); return [p.x, p.y]; };
