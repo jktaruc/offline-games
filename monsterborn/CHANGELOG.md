@@ -5,6 +5,8 @@
 - Tap a trunk or rock to approach. Tap again or use Attack to gather. Search the bog cart for iron.
 - Check the green trial below your quest, follow the next deed, and see active companions at night. Roads are faster. Resume interrupted walks on the map.
 - Look for a patrol if the crossing is quiet while driving adventurers off the East Road.
+- Dodge with L or the new action button. Leave a mage’s ring or interrupt the cast with a skill. Watch for shields and Aldric’s Sunfall. Boss allies recover after three attacks.
+- Find gear on the map or visit the forge. Compare reach, power and dodge recovery. Defeat a knight for a plate and earn armour penetration from Aldric.
 
 ## Phase 12 · Greenmire Forest
 

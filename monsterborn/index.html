@@ -483,6 +483,10 @@ body:has(#updateGame:not([hidden])) #toast{visibility:hidden}
  .stage #toast{font-size:11px}
  .stage #toast div:not(:last-child){display:none}
 }
+#evade[hidden]{display:none}
+.stage #dock .pads #evade{background:#163636;color:#c8ffeb;border-color:#81bdad}
+.stage #dock .pads #evade:disabled{color:#9eb4b6;background:#192224}
+.stage #dock .pads button span{pointer-events:none}
 #trialTrack:not([hidden]){display:block;width:100%;min-height:44px;pointer-events:auto;cursor:pointer;
  border:1px solid #608453;border-left:3px solid #a2e673;background:#10251fee;
  text-align:left;color:#e3f1dd;padding:5px 9px;font:600 12px/1.35 system-ui}
@@ -526,6 +530,7 @@ body:has(#updateGame:not([hidden])) #toast{visibility:hidden}
 <div class="pads" id="pads" hidden>
  <button class="atk" data-a="atk"><span id="grip">Fists</span><small>J</small></button>
  <button class="sk" data-a="skill"><span id="magic">Throw</span><small>K</small></button>
+ <button data-a="dodge" id="evade" hidden aria-label="Dodge" aria-keyshortcuts="L"><span id="roll">Dodge</span><small>L</small></button>
  <button data-a="eat"><span>Eat · <span id="food">0</span></span><small>Q</small></button>
  <button data-a="use"><span id="action">Use</span><small>E</small></button>
 </div>
@@ -865,7 +870,9 @@ function interact(o){
  else if(o===TOTEM)villageMenu()
  else if(o===SSNPC)talkSsarak()
  else if(o.use)useSite(o)
- else if(o.rank)stealCache(o)
+ else if(o.rank)choose(o.where+' supplies',gearLabel()+' → '+gearOffer(o.rank)+'. A guard will respond.',[
+   ['Take the '+outfits[o.rank].weapon,()=>stealCache(o)]
+ ])
  else if(o.k)nameMob(o)
  else rescue(o.stray)
 }
@@ -1208,6 +1215,9 @@ function updateGroveHud(){
   $('grip').textContent=P.form==='goblin'?equipment().weapon:'Attack'
   $('magic').textContent=P.form==='goblin'?'Throw':FORMS[P.form].sk.split(' ').pop()
   $('action').textContent=actionLabel(target)
+  $('evade').hidden=G.q<2
+  $('evade').disabled=dodgeWait>0
+  $('roll').textContent=dodgeWait>0?(Math.ceil(dodgeWait*10)/10).toFixed(1)+'s':'Dodge'
   $('food').textContent=G.res.meat
   $('kit').textContent=gearLabel()
   $('kit').hidden=false
@@ -1239,15 +1249,20 @@ function updateGroveHud(){
 
 // Gear rank is saved once. Older woodland saves used only flags.stolen.
 const outfits=[
-  {weapon:'Fists',armour:'Unarmoured',attack:0,defence:0},
-  {weapon:'Dagger',armour:'Leather armour',attack:4,defence:2},
-  {weapon:'Shortsword',armour:'Chain mail',attack:7,defence:4},
-  {weapon:'Warblade',armour:'Blacksteel',attack:11,defence:6}
+  {weapon:'Fists',armour:'Unarmoured',attack:0,defence:0,dodge:2,arc:1,cycle:.36,power:1},
+  {weapon:'Dagger',armour:'Leather armour',attack:4,defence:2,dodge:2,arc:1,cycle:.36,power:1},
+  {weapon:'Shortsword',armour:'Chain mail',attack:7,defence:4,dodge:2.4,arc:1.23,cycle:.36,power:1.1},
+  {weapon:'Warblade',armour:'Blacksteel',attack:11,defence:6,dodge:2.9,arc:1.52,cycle:.44,power:1.45}
 ]
 const rank=()=>G.gear??(G.flags.stolen?1:0)
 const equipment=()=>outfits[rank()]
 const defence=()=>P.def+equipment().defence+(hasGift('blade')?3:0)
 const gearLabel=()=>rank()?equipment().weapon+' · '+equipment().armour:'Unarmed'
+function gearOffer(i){
+ const g=outfits[i],old=equipment()
+ return g.weapon+' & '+g.armour+' · +'+(g.attack-old.attack)+' ATK, +'+(g.defence-old.defence)+
+   ' DEF · '+(i===2?'Wide cut, +10% melee':'Heavy cleave, +45% melee, slower swings')+' · Dodge every '+g.dodge+'s'
+}
 const caches=[
   {...tp([115,57]),rank:2,quest:6,guard:'knight',where:'East road'},
   {...tp([83,110]),rank:3,quest:10,guard:'orc',where:'Orc stronghold'}
@@ -1304,7 +1319,7 @@ function formSprite(actor,key,angle,moving,strike,hurt){
   const side=attack||advance?1:0
   const frame=vertical?(Math.sin(angle)>0?2:3):side
   const lift=moving?(advance?2:0):Math.round(.8+.8*Math.sin(now*speed*.42))
-  const phase=actor===P?clamp((.36-actor.acd)/.24,0,1):.5
+  const phase=actor===P?clamp((equipment().cycle-actor.acd)/(.67*equipment().cycle),0,1):.5
   const weight=['hob','warlord','berserker','king'].includes(key)
   const casting=['shaman','hexer','storm'].includes(key)&&actor===P&&now-lastCast<.28
   const lunge=hurt?-4:casting?-3:attack?Math.round((weight?10:7)*Math.sin(phase*Math.PI)):0
@@ -1832,6 +1847,9 @@ function tone(from,to,duration,volume,type='sine',delay=0,bus='effects'){
  gain.connect(channels[bus]);node.start(time);node.stop(end+.02)
 }
 const cues={
+ step:()=>tone(1200,170,.18,.1,'noise'),
+ block:()=>{tone(760,430,.2,.13,'triangle');tone(1260,450,.14,.08,'sine')},
+ horn:()=>[147,196,147].forEach((v,i)=>tone(v,v*.98,.45,.1,'triangle',i*.18)),
  foot:()=>tone(640,130,.095,.052,'noise'),
  wood:()=>{tone(235,110,.13,.23,'triangle');tone(820,120,.12,.21,'noise')},
  stone:()=>tone(1180,900,.25,.12,'triangle'),
@@ -2018,7 +2036,7 @@ function openGalleryPassage(repaint=false){
 }
 let selectedNode=null,interruptedTrip=null
 function resetWorld(){
- selectedNode=interruptedTrip=null;patrolWait=0
+ selectedNode=interruptedTrip=null;patrolWait=dodgeWait=0
  order='follow';focus=null;endPicking();nextMend=0;shownTarget=null
  xpAwards.clear();xpBanner?.remove()
  ceremony=null
@@ -2225,7 +2243,7 @@ function orderMenu(){
      <div><span class="${f.hp<f.max*.35?'low':''}">${hp}/${f.max} HP</span>
        <b>${esc(f.name)}</b> · Lv ${f.lv}
        <meter min="0" max="${f.max}" value="${hp}" aria-label="Health"></meter>
-       <small>${MOB[f.k].n} · ${roleOf(f)} · ${state}</small>
+       <small>${MOB[f.k].n} · ${roleOf(f)} · ${state}</small>${f.boss?'<small>Rests after three strikes. Devotion shortens the pause.</small>':''}
        <small class="bond">Trust ${f.loyalty}/100 · Loyalty ${loyaltyGrade(f)}</small>
        <small class="xp">${f.xp}/${folNeed(f)} XP · ${future}</small>
      </div></article>`
@@ -2405,16 +2423,30 @@ function hit(m,d,o={}){
  if(!(o.src==='fol'?canAssist(m):canStrike(m)))return
  if(m.tribe&&o.src!=='fol')m.provoked=true
  if(o.skill&&o.src!=='fol')lifeSpark()
+ if(m.k==='knight'&&m.wind&&!o.skill&&o.x!=null&&
+    Math.abs(angDiff(Math.atan2(o.y-m.y,o.x-m.x),m.wind.a))<1.2){
+   d*=.38;cue('block');addText(m.x,m.y-48,'Block','#aad9fb')
+ }
+ if(m.wind?.zone&&o.src!=='fol'&&(o.skill||o.melee&&rank()===3)){
+   m.wind=null;m.cd=2;m.recoil=.65;cue('block')
+   addText(m.x,m.y-62,'Interrupted','#fff2b5',true)
+ }
  if((o.melee||o.skill)&&!m.angry&&!m.wind&&!m.boss&&heritage('sneak'))d*=1.25
  if(o.melee&&rank()){
    G.deeds.blows++
    if(hasGift('blade'))d+=4
  }
  if(o.skill && !m.countedCast){m.countedCast=true;G.deeds.casts++}
- const pierce=o.melee&&rank()&&heritage('hob')?3:0
+ const pierce=o.melee&&rank()?3*(Number(heritage('hob'))+Number(!!G.flags.sunsteel)):0
  const c=o.crit||Math.random()<P.crit+(hasGift('veil')?.12:0)&&o.src!=='fol';if(c)d*=2;d=Math.max(1,Math.round(d*rand(.9,1.1)-Math.max(0,(MOB[m.k].armor||0)-pierce)));
  if(o.melee && !m.boss && !MOB[m.k].armor)m.recoil=.085
- m.hp-=d;m.flash=.1;m.angry=1;burst(m.x,m.y-12,'#ffda88',5,80);if(o.kb&&!m.boss){const a=Math.atan2(m.y-o.y,m.x-o.x);const push=MOB[m.k].armor?o.kb*.2:o.kb;m.vx+=Math.cos(a)*push;m.vy+=Math.sin(a)*push}
+ m.hp-=d
+ if(m.k==='hero'&&m.hp>0&&m.hp<=m.max*.55&&!m.enraged){
+   m.enraged=true;m.dash=m.tele=0;m.scd=3
+   m.wind={a:0,tg:P,left:1.65,total:1.65,zone:{x:m.x,y:m.y,r:145}}
+   cue('horn');toast('Aldric · Break Sunfall with a skill or leave the ring!','#ffe193')
+ }
+ m.flash=.1;m.angry=1;burst(m.x,m.y-12,'#ffda88',5,80);if(o.kb&&!m.boss){const a=Math.atan2(m.y-o.y,m.x-o.x);const push=MOB[m.k].armor?o.kb*.2:o.kb;m.vx+=Math.cos(a)*push;m.vy+=Math.sin(a)*push}
  if(P.ls&&o.src!=='fol')P.hp=Math.min(P.maxHp,P.hp+d*P.ls);
  if(!o.quiet||c)addText(m.x+rand(-6,6),m.y-actorHeight(m)-6,d,c?'#ffd34d':o.src==='fol'?'#c8f5a0':'#fff',c);
  if(m.hp<=0&&nameable(m)&&G.q>=3&&folCount()<folCap()&&m.hp+d>m.max*.3&&o.src!=='fol'){m.hp=Math.max(1,Math.round(m.max*.15));addText(m.x,m.y-m.r-16,'subdued!','#8fd3ff',1)}
@@ -2451,6 +2483,10 @@ function killMob(m){const b=MOB[m.k];
  if(G.q===6&&b.human&&m.k!=='civilian')G.qc++
  if(b.human)raiseThreat(m.k==='civilian'?8:m.raid?2:4)
  if(m.civilId)G.people.departed[m.civilId]=true
+ if(m.k==='knight'&&!G.flags.armourPlate){
+   G.flags.armourPlate=true
+   toast('Knight’s plate · Craft Blacksteel at the forge.','#ffe49c')
+ }
  if(m.guard)G.people.watchFell=true
  if(m.raid&&raid)raid.left=Math.max(0,raid.left-1)
  if(m.k==='hero')heroDown(m)}
@@ -2498,8 +2534,8 @@ function doAttack(gather=true,node=null){
  if(foe && (!walking || P.tgt?.m))P.face=Math.atan2(foe.y-P.y,foe.x-P.x)
  act.queue=false
  if(foe)act.harvest=false
- P.acd=.36
- swing={a:P.face,time:bareHanded()?.055:.085,gather:gather&&!foe}
+ P.acd=equipment().cycle
+ swing={a:P.face,time:bareHanded()?.055:rank()===3?.14:.085,gather:gather&&!foe}
 }
 function strikePlayer({a,gather,node}){
  if(node){
@@ -2511,8 +2547,8 @@ function strikePlayer({a,gather,node}){
    return
  }
  const r=meleeReach();let any=false
- for(const m of mobs){if(!canStrike(m))continue;const d=dist(m,P);if(d>r+m.r||!clearStrike(P,m))continue;if(Math.abs(angDiff(Math.atan2(m.y-P.y,m.x-P.x),a))<1||d<pr()+m.r){hit(m,atkOf(),{melee:true,kb:bareHanded()?18:150,x:P.x,y:P.y});any=true}}
- slash(a,r,2,any?'#ffdf80':'#f4ffd6')
+ for(const m of mobs){if(!canStrike(m))continue;const d=dist(m,P);if(d>r+m.r||!clearStrike(P,m))continue;if(Math.abs(angDiff(Math.atan2(m.y-P.y,m.x-P.x),a))<equipment().arc||d<pr()+m.r){hit(m,atkOf()*equipment().power,{melee:true,kb:bareHanded()?18:150,x:P.x,y:P.y});any=true}}
+ slash(a,r,equipment().arc*2,any?'#ffdf80':'#f4ffd6')
  if(any){cue('hit');shake=Math.max(shake,.065)}
  else cue('slash')
  if(!any && gather){const fx0=P.x+Math.cos(a)*14,fy0=P.y+Math.sin(a)*14,ptx=Math.floor(P.x/T),pty=Math.floor(P.y/T);let tx=-1,ty=-1,bd=1e9;
@@ -2525,6 +2561,21 @@ function gatherTile(tx,ty){
   P.face=Math.atan2(ty*T+16-P.y,tx*T+16-P.x);
   if((t===1||t===7)&&tx>1&&ty>1&&tx<MW-2&&ty<MH-2){const i=tid(tx,ty);thp[i]++;cue(t===1?'wood':'stone');const cx0=tx*T+16,cy0=ty*T+16;burst(cx0,cy0,t===1?'#6aa83a':'#9a958c',5,90);shake=Math.max(shake,.05);
    if(thp[i]>=(t===1?3:4)){thp[i]=0;setTile(tx,ty,0);G.cut.push(i);const k=t===1?'wood':'stone';G.res[k]+=2;G.st.gather+=2;addText(cx0,cy0-10,'+2 '+k,'#ffd34d')}}
+}
+// A single tap steps away from danger. Steering overrides the automatic direction.
+let dodgeWait=0
+function dodge(){
+ if(G.q<2||dodgeWait>0||ceremony)return
+ const foe=nearestHostile(P.x,P.y,280)
+ let x=Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft))
+ let y=Number(!!(keys.s||keys.arrowdown))-Number(!!(keys.w||keys.arrowup))
+ if(joy&&Math.hypot(joy.x-joy.ox,joy.y-joy.oy)>6){x=joy.x-joy.ox;y=joy.y-joy.oy}
+ const angle=x||y?Math.atan2(y,x):foe?Math.atan2(P.y-foe.y,P.x-foe.x):P.face
+ cancelApproach();P.tgt=null;swing=null;act.queue=false
+ dodgeWait=equipment().dodge;P.inv=Math.max(P.inv,.32);P.acd=Math.max(P.acd,.18)
+ burst(P.x,P.y-8,'#a7efdd',9,70);cue('step')
+ moveEnt(P,Math.cos(angle)*73,Math.sin(angle)*73)
+ hudT=0
 }
 function doSkill(){cancelApproach();if(P.scd>0)return;const f=P.form,A=atkOf();const costs={goblin:5,hob:12,shaman:10,sneak:8,warlord:20,berserker:15,hexer:14,storm:14,assassin:12,trapper:8,king:30};
  const c=Math.ceil(costs[f]*(hasGift('rune')?.75:1));if(P.mp<c){toast('Not enough magicules','#8fd3ff');P.scd=.3;return}
@@ -2866,6 +2917,8 @@ function recordDefence(){
 }
 function heroDown(m){
  G.flags.hero=1
+ G.flags.sunsteel=true
+ toast('Aldric’s sunsteel · your strikes pierce 3 armour.','#ffe49c')
  if(raid){
    for(const o of mobs)if(o.raid&&!o.dead){
      o.dead=true;o.wind=o.rush=null
@@ -2922,7 +2975,7 @@ const QUESTS=[
  {t:'The power of names',d:()=>'Name a weakened beast or a goblin at the totem.',tg:()=>TOTEM,chk:()=>G.named>=1||G.flags.ranger,xp:100,
   done:()=>{if(!loyal('alpha'))talk([['Elder Gobb','The northern pack trades at the banner. Bring seven meat for a pact, or challenge their Alpha.']])}},
  {t:'The Alpha',d:()=>'Meet the pack at the banner north of the woods or challenge the Alpha.',tg:()=>mobs.find(m=>m.k==='alpha'&&(m.hunting||m.returning))||tp(tribes.alpha.tile),chk:()=>loyal('alpha'),xp:300,
-  done:()=>talk([['Elder Gobb','The Alpha has pledged the pack! The forest will speak of this.'],['Elder Gobb','But hunters smell power. Humans are walking the east road. Drive their scouts off. Nell may call for reinforcements.']])},
+  done:()=>talk([['Elder Gobb','The Alpha has pledged the pack! The forest will speak of this.'],['Elder Gobb','But hunters smell power. Humans are walking the east road. Drive their scouts off. Six steps east of Nell’s caravan, a chest holds a shortsword and mail.']])},
  {t:'Strangers on the road',d:()=>`Defeat adventurers on the east road (${G.qc}/4).`,tg:()=>crossing,chk:()=>G.qc>=4,xp:250,
   done:()=>talk([['Elder Gobb','They will come back with more. We need walls and better blades.'],['Elder Gobb','Build a Palisade and a Forge. For iron, trade with Roan the goblin or raid the caravan.']])},
  {t:'Fortify',d:()=>{const b=G.bld;return`Build a Palisade ${b.palisade?'✓':'✗'} and a Forge ${b.forge?'✓':'✗'} at the totem. Trade or fight for iron.`},tg:()=>TOTEM,chk:()=>G.bld.palisade&&G.bld.forge,xp:200,
@@ -3041,12 +3094,17 @@ function startRaid(kind){const list=kind==='hero'?['hero','knight','knight','kni
  raid={kind,left:list.length};G.totem=totemMax();
  // Send the first raid down the east road in files, two to three seconds apart.
  list.forEach((k,i)=>{
-   const file=kind==='first'?Math.floor(i/3)*5:0
+   const file=kind==='first'?Math.floor(i/3)*5:
+      kind==='hero'?(k==='hero'?3:MOB[k].range?5:k==='knight'?0:2):0
    const x=VC.x+(17+i%3+file)*T,y=VC.y+rand(-60,60)+(i%2?30:-30)
    const m=mkMob(k,x,y,{raid:1,angry:1})
    if(kind==='first'){m.max+=90;m.hp=m.max}
+    if(kind==='hero'&&k!=='hero'){
+      m.max+=MOB[k].range?70:95;m.hp=m.max
+    }
    m.home={x:VC.x,y:VC.y}
  })
+ if(kind==='hero')cue('horn')
  toast(kind==='hero'?'The Hero is attacking the village!':'Raid! Adventurers are attacking the village!','#ff8a6b')}
 function raidLost(){toast('The totem fell! Raiders looted the village.','#ff6b5b');for(const k of['wood','stone','iron'])G.res[k]=Math.floor(G.res[k]/2);
  mobs.forEach(m=>{if(m.raid)m.dead=1});const k=raid.kind;raid=null;G.totem=totemMax();if(k!=='ambient')raidTimer=25}
@@ -3407,13 +3465,18 @@ function hearth(){
 }
 function workshop(){
  const h=G.camp
- choose('Forge workshop','Bring materials here to outfit the village. Each improvement is permanent.',[
+ const tier=Math.max(2,rank()+1),iron=tier===2?2:4
+ const offer=tier<=3?[['Craft '+outfits[tier].weapon+' kit · '+iron+' iron'+(tier===3?' + knight’s plate':''),()=>{
+   G.res.iron-=iron;G.gear=tier;cue('block');toast(gearLabel()+' equipped')
+ },G.res.iron>=iron&&(tier===2||!!G.flags.armourPlate)]]:[]
+ choose('Forge workshop',offer.length?gearLabel()+' → '+gearOffer(tier)+
+   (tier===3&&!G.flags.armourPlate?'. Take a plate from a knight.':''):'You wear Blacksteel. Strengthen the village below.',[
    ['Fit guard shields · 4 wood, 2 iron',()=>{
      G.res.wood-=4;G.res.iron-=2;h.shields=true;toast('The guards carry stronger shields.')
    },!h.shields&&G.res.wood>=4&&G.res.iron>=2],
    ['Hone the blades · 4 stone, 2 iron',()=>{
      G.res.stone-=4;G.res.iron-=2;h.blades=true;toast('Village blades · +3 attack')
-   },!h.blades&&G.res.stone>=4&&G.res.iron>=2]
+   },!h.blades&&G.res.stone>=4&&G.res.iron>=2],...offer
  ])
 }
 // Regional simulation runs in active play time. It cannot change a campaign
@@ -3553,7 +3616,7 @@ addEventListener('keydown',e=>{
  if(k==='escape'&&!quick.hidden){closeQuick();return}
  if(k==='r'&&!e.repeat){orderMenu();return}
  if(k==='escape'&&pickEnemy){endPicking();return}
- if(k==='j'||k===' '){pressAttack()}if(k==='k'){act.skill=1;doSkill()}if(k==='e')doUse();if(k==='q')doEat();if(k==='m')toggleMap();if(k==='escape'||k==='p')openPause()});
+ if(k==='j'||k===' '){pressAttack()}if(k==='k'){act.skill=1;doSkill()}if(k==='l'&&!e.repeat)dodge();if(k==='e')doUse();if(k==='q')doEat();if(k==='m')toggleMap();if(k==='escape'||k==='p')openPause()});
 addEventListener('keyup',e=>{advanceKeys.delete(e.code);const k=e.key.toLowerCase();keys[k]=false;if(k==='j'||k===' ')act.atk=0;if(k==='k')act.skill=0});
 addEventListener('blur',()=>{advanceKeys.clear();for(const k in keys)keys[k]=false;act={};joy=null});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S==='play')openPause()});
@@ -3736,7 +3799,7 @@ function tapAt(wx,wy){
  if(woodland&&!inGrove({x:wx,y:wy}))return
  const tx=Math.floor(wx/T),ty=Math.floor(wy/T)
 
- let npc=cacheNear({x:wx,y:wy},26)||nearbySite({x:wx,y:wy+12},24)
+ let npc=cacheNear({x:wx,y:wy+12},30)||nearbySite({x:wx,y:wy+12},24)
  if(woodland){
    if(Math.hypot(scout.x-wx,scout.y-12-wy)<22)npc=scout
    if(rank()===0 && Math.abs(fallenRogue.x-wx)<=38 && Math.abs(fallenRogue.y-10-wy)<=26)npc=fallenRogue
@@ -3765,7 +3828,7 @@ function tapAt(wx,wy){
 }
 cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
 document.querySelectorAll('#pads [data-a]').forEach(b=>{const a=b.dataset.a;
- b.addEventListener('pointerdown',e=>{e.preventDefault();if(S==='talk'){advance();return}if(S!=='play')return;if(a==='atk'){pressAttack()}else if(a==='skill'){act.skill=1;doSkill()}else if(a==='use')doUse();else if(a==='eat')doEat()});
+ b.addEventListener('pointerdown',e=>{e.preventDefault();if(S==='talk'){advance();return}if(S!=='play')return;if(a==='atk'){pressAttack()}else if(a==='skill'){act.skill=1;doSkill()}else if(a==='dodge')dodge();else if(a==='use')doUse();else if(a==='eat')doEat()});
  const up=()=>{if(a==='atk')act.atk=0;if(a==='skill')act.skill=0};b.addEventListener('pointerup',up);b.addEventListener('pointerleave',up);b.addEventListener('pointercancel',up)});
 $('mapBtn').onclick=()=>{if(S==='play')toggleMap()};
 $('bMenu').onclick=()=>{if(S==='play')openPause()};$('bEvo').onclick=()=>{if(S==='play')evolveMenu()};
@@ -3780,8 +3843,9 @@ $('questCard').onclick=()=>{
 }
 mini.addEventListener('click',()=>{if(S==='play')toggleMap()});
 function knownPlaces(){
- const places=[{...VC,name:G.vname||'Goblin camp'},{...tp([132,58]),name:'Eastford'},
-   {...tp(LOC.start),name:'Birth Cave'}, {...scout,name:'Pip’s clearing'}]
+ const places=caches.filter(c=>!taken(c)).map(c=>({...c,name:'Supplies · '+outfits[c.rank].weapon}))
+ places.push({...VC,name:G.vname||'Goblin camp'},{...tp([132,58]),name:'Eastford'},
+   {...tp(LOC.start),name:'Birth Cave'}, {...scout,name:'Pip’s clearing'})
  for(const o of sites){
    if(tribes[o.id]&&G.q>=tribes[o.id].q){
      places.push({...o,name:o.name+' · '+tribeState(o.id).status})
@@ -3880,10 +3944,10 @@ function toggleMap(){
    toggleMap()
  }
 }
-const touchGuide='Tap a trail or drag to walk. Tap a foe to fight.<br>Tap a trunk or rock to approach. Tap again to gather.'
+const touchGuide='Tap a trail or drag to walk. Tap a foe to fight. Dodge out of red attacks.<br>Tap a trunk or rock to approach. Tap again to gather.'
 const controlsHint=keyboard=>matchMedia('(pointer:coarse)').matches?touchGuide:keyboard
-function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${standingLine()}<br>${nextStanding()}</p><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview==='field'?'Field test · ':G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()}<br>Wood ${G.res.wood} · Stone ${G.res.stone} · Iron ${G.res.iron} · Meat ${G.res.meat}</p>
- ${soundOptions()}<div class="row"><button class="big" id="res">Resume</button><button class="big alt" id="evb" ${evolutionOpen()?"":"hidden"}>Evolution</button><button class="big alt" id="sv">Save</button><button class="big alt" id="tt">Title screen</button></div><p class="keys">${controlsHint('Move WASD/arrows · Attack J or Space · Skill K · Use E · Eat Q · Map M')}</p></div>`);
+function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${standingLine()}<br>${nextStanding()}</p><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview==='field'?'Field test · ':G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()} · Dodge ${equipment().dodge}s${G.flags.sunsteel?' · Sunsteel pierces 3 armour':''}<br>Wood ${G.res.wood} · Stone ${G.res.stone} · Iron ${G.res.iron} · Meat ${G.res.meat}</p>
+ ${soundOptions()}<div class="row"><button class="big" id="res">Resume</button><button class="big alt" id="evb" ${evolutionOpen()?"":"hidden"}>Evolution</button><button class="big alt" id="sv">Save</button><button class="big alt" id="tt">Title screen</button></div><p class="keys">${controlsHint('Move WASD/arrows · Attack J or Space · Skill K · Dodge L · Use E · Eat Q · Map M')}</p></div>`);
  bindSound()
  $('res').onclick=()=>{hide();S='play'};$('evb').onclick=()=>evolveMenu();$('sv').onclick=()=>{if(save())toast('Game saved');hide();S='play'};$('tt').onclick=()=>{if(save())titleScreen();else $('tt').textContent='Save failed · Retry'}}
 
@@ -3891,16 +3955,28 @@ function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paus
 // Wind-ups commit to a direction. Stepping out of the arc avoids the hit.
 function windup(m,tg,b,rush=false){
  if(dist(m,P)<270&&(m.k==='wolf'||rush||m.boss))cue('growl')
- const delay=m.k==='hero'?.85:m.k==='ssarak'?.7:rush?.55:b.armor?.52:m.k==='orc'?.46:b.range?.42:m.k==='wolf'?.26:.32
+ const delay=m.k==='mage'?.9:m.k==='hero'?.85:m.k==='ssarak'?.7:rush?.55:b.armor?.52:m.k==='orc'?.46:b.range?.42:m.k==='wolf'?.26:.32
  m.face=tg.x<m.x?-1:1
  m.wind={rush,left:delay,total:delay,a:Math.atan2(tg.y-m.y,tg.x-m.x),tg}
+ if(m.k==='mage'&&!tg.totem)m.wind.zone={x:tg.x,y:tg.y,r:60}
  m.strike=now+delay+.12
 }
 function releaseAttack(m,b,dt){
  const w=m.wind
  if((w.left-=dt)>0)return
  m.wind=null;m.cd=b.cd||(m.k==='orc'?1.45:1)
- if(m.ally||w.tg.down)return
+ if(m.ally)return
+ if(w.zone){
+   const z=w.zone,hero=m.k==='hero'
+   for(const c of [P,...fols])if(!c.down&&dist(c,z)<z.r){
+     if(c===P&&P.inv<=0&&!hero)P.webT=1.4
+     hurtT(c,m.atk*(hero?2:1.25))
+   }
+   fx.push({k:'ring',x:z.x,y:z.y,r0:8,r1:z.r,life:.28,max:.28,col:hero?'#ffd768':'#cb9afe'})
+   cue('cast');return
+ }
+ if(w.tg.down)return
+ if(m.k==='outcast')m.withdraw=.7
  if(m.k==='hero'&&!w.tg.totem){
    // Lock the marked arc at windup. Anyone can step behind him to evade it.
    for(const c of [P,...fols]){
@@ -3921,6 +3997,15 @@ function warning(m){
  const w=m.wind
  if(!w)return
  cx.save()
+ if(w.zone){
+   const {x,y,r}=w.zone
+   circ(x,y,r,'#f54c3026')
+   cx.strokeStyle='#ff7252';cx.lineWidth=2
+   cx.beginPath();cx.arc(x,y,r,0,TAU);cx.stroke()
+   cx.strokeStyle=m.k==='hero'?'#ffdc66':'#f3b0ff'
+   cx.beginPath();cx.arc(x,y,r*(1-w.left/w.total),0,TAU);cx.stroke()
+   cx.restore();return
+ }
  cx.translate(m.x,m.y);cx.rotate(w.a)
  if(w.rush){
    cx.fillStyle='#f0653838';cx.fillRect(0,-14,130,28)
@@ -3934,7 +4019,7 @@ function warning(m){
    cx.fillStyle='rgba(240,63,22,'+(.16+.24*(1-w.left/w.total))+')'
    cx.beginPath();cx.moveTo(0,0);cx.arc(0,0,r,-1.1,1.1);cx.closePath();cx.fill()
  }
- cx.strokeStyle='#ffa16e';cx.lineWidth=2
+ cx.strokeStyle=m.k==='knight'?'#aad9fb':'#ffa16e';cx.lineWidth=m.k==='knight'?4:2
  cx.beginPath();cx.arc(0,0,r,-1.1,1.1);cx.stroke()
  cx.fillStyle='#ffdf87'
  const reach=r*(1-w.left/w.total)
@@ -3951,6 +4036,7 @@ function travelSpeed(){
 }
 let strideTime=0
 function update(dt){
+ dodgeWait=Math.max(0,dodgeWait-dt)
  now+=dt;G.tod=(G.tod+dt)%480;
  let mxv=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),myv=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
  if(joy){const dx=joy.x-joy.ox,dy=joy.y-joy.oy,d=Math.hypot(dx,dy);if(d>6){const m=Math.min(1,d/50);mxv=dx/d*m;myv=dy/d*m}}
@@ -4085,6 +4171,7 @@ function update(dt){
     f.foe=e;f.slot=f.flank=f.route=null;f.nextRoute=0
     f.stalled=0;f.bestGap=Infinity
   }
+  if(!e&&f.cd<=0)f.flurry=0
   if(!e&&f.flash<=0)f.hp=Math.min(f.max,f.hp+f.max*(f.flee?(f.rejoin?.12:.021):.009)*dt)
   const role=roleOf(f),reach=e&&contactGap(f,e)+(role==='Binder'?78:10)
   // A short ray on attack checks prevents hits through trunks and walls.
@@ -4114,6 +4201,14 @@ function update(dt){
     if(f.cd<=0){
       f.strike=now+.2
       f.cd=role==='Flanker'?.8:role==='Breaker'?1.35:.95
+      if(f.boss){
+        f.flurry=(f.flurry||0)+1
+        if(f.flurry===3){
+          f.flurry=0
+          f.cd+=loyaltyGrade(f)==='devoted'?1.15:1.85
+          addText(f.x,f.y-48,'Recovering','#c3e5d1')
+        }
+      }
       const heavy=role==='Breaker',defender=role==='Defender'||role==='Guard'
       if(role==='Binder'){
         e.slow=Math.max(e.slow,1.1)
@@ -4151,7 +4246,11 @@ function update(dt){
     const wall=blocked(m.x+x,m.y+y,m.r)
     if(!wall)moveEnt(m,x,y)
     const contact=!m.ally&&!w.tg.down&&dist(m,w.tg)<contactGap(m,w.tg)+2
-    if(contact)hurtT(w.tg,m.atk*1.4)
+    if(contact){
+      const avoid=w.tg===P&&P.inv>0
+      hurtT(w.tg,m.atk*1.4)
+      if(!avoid&&!w.tg.totem)moveEnt(w.tg,Math.cos(w.a)*36,Math.sin(w.a)*36)
+    }
     if(contact||wall||m.ally||(w.left-=dt)<=0){m.rush=null;m.recoil=.55}
     continue
   }
@@ -4199,6 +4298,10 @@ function update(dt){
    }
    if(!m.boss && !m.raid && (m.k==='slime'||m.k==='boar'&&m.hp<m.max*.42)){
      ux=-ux;uy=-uy;spd*=1.1
+   }else if(m.k==='outcast'&&m.withdraw>0){
+     m.withdraw-=dt;ux=-ux;uy=-uy
+   }else if(m.k==='wolf'&&wp===tg&&d>74&&d<160&&G.q>=3){
+     const a=Math.atan2(uy,ux)+(m.id%2?.48:-.48);ux=Math.cos(a);uy=Math.sin(a);spd*=1.18
    }else if(m.k==='outcast' && d>60){
      const a=Math.atan2(uy,ux)+(m.id%2?.55:-.55);ux=Math.cos(a);uy=Math.sin(a)
    }else if(b.range&&!m.raid&&wp===tg&&d<b.range*.6&&!tg.totem){ux=-ux;uy=-uy;spd*=.7}else if(b.range&&wp===tg&&d<b.range&&!tg.totem)spd*=.1;
@@ -4207,11 +4310,16 @@ function update(dt){
     if(m.dash>0){m.dash=Math.max(0,m.dash-dt);ux=m.dx;uy=m.dy;spd=b.spd*3.2
       if(!m.connected&&d<contactGap(m,tg)+3){hurtT(tg,m.atk);m.connected=true}
     }
-    else if(m.tele>0){m.tele=Math.max(0,m.tele-dt);spd=0;if(m.tele<=0){if(m.boss==='slam'){for(const c of[P,...fols])if(!c.down&&dist(c,m)<130)hurtT(c,m.atk*1.6);fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:130,life:.35,max:.35,col:'#ff7a3a'});shake=.35}else{m.dash=.42;m.dx=m.lockX??ux;m.dy=m.lockY??uy;m.connected=false}}}
+    else if(m.tele>0){m.tele=Math.max(0,m.tele-dt);spd=0;if(m.tele<=0){if(m.boss==='slam'){for(const c of[P,...fols])if(!c.down&&dist(c,m)<130)hurtT(c,m.atk*1.6);fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:130,life:.35,max:.35,col:'#ff7a3a'});shake=.35}else{
+       if(m.enraged)for(let i=0;i<12;i++){
+         const a=i*TAU/12
+         eproj.push({k:'light',raid:m.raid,x:m.x,y:m.y,vx:Math.cos(a)*200,vy:Math.sin(a)*200,dmg:m.atk*.75,r:7,life:3})
+       }
+       m.dash=.42;m.dx=m.lockX??ux;m.dy=m.lockY??uy;m.connected=false}}}
     else if(m.scd<=0&&d<450&&wp===tg){m.scd=rand(2.6,3.6);
      if(m.boss==='summon'){for(let i=0;i<3;i++){const s=mkMob('spider',m.x+rand(-50,50),m.y+rand(-50,50));s.angry=1;s.max=s.hp=40}m.scd=6}
      else{m.lockX=ux;m.lockY=uy;m.tele=(m.boss==='slam'||m.k==='hero'||m.k==='ssarak')?.9:.55}
-     if(m.boss==='hero'&&m.hp<m.max*.5){for(let i=0;i<16;i++){const a=i*TAU/16;eproj.push({k:'light',raid:m.raid,x:m.x,y:m.y,vx:Math.cos(a)*200,vy:Math.sin(a)*200,dmg:m.atk*.6,r:7,life:3})}}}}
+    }}
    if(!tg.totem||d>tg.r+m.r){}else spd=0;
    if(wp===tg&&b.range&&m.cd<=0&&d<b.range+60&&!tg.totem)windup(m,tg,b)
    if(b.heal&&now>=(m.healAt||0)){m.healAt=now+b.cd;let any=0;for(const o of mobs)if(!o.dead&&MOB[o.k].human&&o.hp<o.max&&dist(o,m)<170){o.hp=Math.min(o.max,o.hp+o.max*.2);any=1}if(any)m.strike=now+.3;if(any)fx.push({k:'ring',x:m.x,y:m.y,r0:20,r1:170,life:.5,max:.5,col:'#fff2a8'})}
@@ -4377,6 +4485,13 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
      cx.save();cx.translate(m.x,m.y);cx.rotate(Math.atan2(m.lockY,m.lockX))
      cx.fillStyle='#dd502b55';cx.fillRect(0,-m.r,m.spd*1.34,2*m.r)
      cx.fillStyle='#ffe4a0';cx.fillRect(0,-1,m.spd*1.34,2);cx.restore()
+   }
+   if(m.enraged&&m.tele>0){
+     cx.fillStyle='#ffd768'
+     for(let i=0;i<12;i++){
+       const a=TAU*i/12
+       for(let r=42;r<=112;r+=14)cx.fillRect(Math.round(m.x+r*Math.cos(a)),Math.round(m.y+r*Math.sin(a)),3,3)
+     }
    }
    if(m.tele>0){cx.strokeStyle='rgba(255,80,60,.7)';cx.lineWidth=3;cx.beginPath();cx.arc(m.x,m.y,m.boss==='slam'?130:m.r+16,0,TAU);cx.stroke()}
    if(m.boss&&!m.submit&&(m.angry||m.hp<m.max)){const bw=80;cx.fillStyle='#000a';cx.fillRect(m.x-bw/2,bar,bw,6);cx.fillStyle='#ffd34d';cx.fillRect(m.x-bw/2,bar,bw*Math.max(0,m.hp/m.max),6);if(!MOB[m.k].human)label(MOB[m.k].n,m.x,bar-6,'#ffd34d',true)}

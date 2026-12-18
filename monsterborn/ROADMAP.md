@@ -86,3 +86,4 @@ Work from main 3838071 (Phase 11C). Preserve the Canvas engine, map grid, all th
 
 Follow [the audit, acceptance checks and playtest record](CAMPAIGN.md). Preserve phase12f-01 as the reference build.
 Field controls and the Phase 12f upgrade check are complete. See the campaign record for limitations.
+Combat and equipment gates passed in Chromium, including the weak-kit run and a separate crafting scenario.
