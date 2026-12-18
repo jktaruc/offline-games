@@ -34,7 +34,8 @@ function leafCard(kind) {
 }
 
 /* ---------------- wind (shared) ---------------- */
-export const wind = { time: { value: 0 }, strength: { value: 1 } };
+// fade: optional (x, y, z, radius) — foliage within `radius` of that point dithers away (games use it to keep a perched animal visible). Off when radius = 0.
+export const wind = { time: { value: 0 }, strength: { value: 1 }, fade: { value: new THREE.Vector4(0, 0, 0, 0) } };
 function addWind(mat, amount, leaves) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.wTime = wind.time; sh.uniforms.wStr = wind.strength;
@@ -57,6 +58,10 @@ function addWind(mat, amount, leaves) {
     mat.onBeforeCompile = sh => { p2(sh);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCrown;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vCrown = clamp(0.5 + length(position.xz) / 9.0 * 0.35 + (position.y - 9.0) / 22.0, 0.45, 1.05);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCrown;').replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= vCrown; reflectedLight.directDiffuse *= mix(1.0, vCrown, 0.6);');
+      // near-viewer fade (dithered) so leaves next to a perched animal or the camera don't fill the screen
+      sh.uniforms.wFade = wind.fade;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFadeW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_INSTANCING\n vFadeW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\n vFadeW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 wFade; varying vec3 vFadeW;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (wFade.w > 0.0) { float fk = smoothstep(wFade.w * 0.45, wFade.w, distance(vFadeW, wFade.xyz)); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > fk) discard; }');
     };
   }
   mat.customProgramCacheKey = () => 'wind' + amount + leaves;

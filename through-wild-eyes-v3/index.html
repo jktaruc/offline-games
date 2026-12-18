@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#16251b">
+<link rel="icon" href="data:,">
+<title>Through Wild Eyes — Parramatta Park</title>
+<meta name="description" content="Fly Parramatta Park as a sulphur-crested cockatoo or a grey-headed flying-fox. A Ronin Lab wildlife game built on a geographic 3D recreation of the park.">
+<style>
+:root{--acc:#ffc928;--ink:#f4f1e8;--panel:rgba(17,28,21,.78);--line:rgba(255,255,255,.14);--sand:#f1dfb0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#16251b;color:var(--ink);font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+canvas#c{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.btn{padding:10px 16px;border-radius:12px;background:rgba(255,255,255,.12);font-weight:700;min-height:44px}
+.btn.pri{background:var(--acc);color:#1d2a12}
+/* loader */
+#loader{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#2b4a33,#101a13 70%);padding:20px}
+#loader .card{max-width:460px;width:100%;text-align:center}
+#loader h1{font-size:34px;letter-spacing:.5px;margin:0 0 2px;color:var(--sand)}
+#loader .sub{opacity:.8;margin:0 0 18px}
+#ldBar{height:8px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin:16px 0 6px}#ldBar div{height:100%;width:0;background:var(--acc);transition:width .2s}
+#ldDetail{font-size:12px;opacity:.7;min-height:1.2em}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.pick{padding:14px 10px;border-radius:14px;background:rgba(255,201,40,.13);border:2px solid var(--acc);text-align:left;min-height:84px}
+.pick b{display:block;font-size:15px;color:var(--sand)}.pick span{font-size:12px;opacity:.85}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+/* HUD */
+#status{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:5;padding:8px 12px;min-width:200px;max-width:calc(100vw - 170px)}
+#spName{font-weight:800;color:var(--sand)}#spState{font-size:12px;color:var(--acc);font-weight:700}
+#spInfo,#clock{font-size:12px;opacity:.85}
+#energy{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:11px}#energy div{flex:1;height:7px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden}#energyBar{height:100%;width:100%;background:var(--acc)}#energyBar.low{background:#e2603c}
+#topR{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#mapWrap{padding:4px}#mini{display:block;width:118px;height:118px;border-radius:10px}
+.tb{display:flex;gap:6px}.sb{width:44px;height:44px;border-radius:12px;font-size:12px;font-weight:800}
+#fps{position:fixed;left:10px;bottom:4px;font-size:10px;opacity:.45;z-index:4;pointer-events:none}
+#toast{position:fixed;left:50%;top:max(84px,calc(env(safe-area-inset-top) + 74px));transform:translate(-50%,-10px);opacity:0;z-index:9;padding:8px 16px;border-radius:99px;background:var(--acc);color:#1d2a12;font-weight:700;transition:.25s;pointer-events:none;max-width:86vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#prompt{position:fixed;left:50%;bottom:max(150px,calc(env(safe-area-inset-bottom) + 140px));transform:translateX(-50%);z-index:6;padding:8px 14px;border-radius:12px;background:rgba(10,16,12,.72);font-size:14px;max-width:min(520px,80vw);text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+#prompt.on{opacity:1}
+/* actions (right-handed by default; .lefty mirrors) */
+#acts{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:6;width:220px;height:210px;pointer-events:none}
+#acts>button{position:absolute;pointer-events:auto;border-radius:50%;display:grid;place-items:center;font-weight:800;text-align:center;line-height:1.05;padding:6px;box-shadow:0 4px 16px rgba(0,0,0,.35);user-select:none;-webkit-user-select:none;touch-action:none}
+#acts>button[hidden]{display:none}
+#bPrimary{right:0;bottom:0;width:100px;height:100px;background:var(--acc);color:#1d2a12;font-size:14px}
+#bPrimary.held{transform:scale(.94);filter:brightness(.92)}
+#bLand{right:110px;bottom:4px;width:76px;height:76px;background:#f4f1e8;color:#16251b;font-size:12px}
+#bAlt{right:28px;bottom:112px;width:66px;height:66px;background:rgba(20,32,24,.85);border:2px solid var(--acc);color:var(--ink);font-size:11px}
+#bCall{right:112px;bottom:96px;width:54px;height:54px;background:rgba(20,32,24,.85);border:1px solid var(--line);font-size:11px}
+.dim{opacity:.45}
+#acts>#bUp,#acts>#bDown{display:none}
+body.updown #acts>#bUp,body.updown #acts>#bDown{display:grid;right:-2px;width:48px;height:48px;background:rgba(20,32,24,.85);border:1px solid var(--line);font-size:18px}
+body.updown #bUp{bottom:186px}body.updown #bDown{bottom:186px;right:52px}
+body.lefty #acts{right:auto;left:max(14px,env(safe-area-inset-left))}
+body.lefty #acts>button{right:auto!important}
+body.lefty #bPrimary{left:0}body.lefty #bLand{left:110px}body.lefty #bAlt{left:28px}body.lefty #bCall{left:112px}body.lefty.updown #bUp{left:-2px}body.lefty.updown #bDown{left:52px}
+#stickBase{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.15);z-index:5;display:none;pointer-events:none}
+#stickBase.on{display:block}#stickNub{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.55)}
+#marker{position:fixed;left:0;top:0;width:48px;height:48px;border-radius:50%;border:3px solid var(--acc);background:rgba(255,201,40,.12);z-index:4;color:var(--acc);font-size:11px;font-weight:800;display:grid;place-items:end center;padding-bottom:0}
+#marker span{transform:translateY(18px);text-shadow:0 1px 3px #000}#marker[hidden]{display:none}
+#labBar{position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));z-index:6;padding:6px 12px;font-size:12px;max-width:min(560px,calc(100vw - 340px))}
+/* sheets */
+.sheet{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:rgba(0,0,0,.45);padding:14px}
+.sheet.on{display:grid}.sheet .box{width:min(560px,100%);max-height:calc(100vh - 28px);overflow:auto;padding:16px 18px}
+.sheet h2{margin:0 0 8px;color:var(--sand);font-size:19px}.sheet h3{margin:16px 0 6px;font-size:14px;color:var(--acc);text-transform:uppercase;letter-spacing:.6px}
+.animal{display:block;width:100%;text-align:left;padding:10px 12px;margin:6px 0;border-radius:12px;background:rgba(255,201,40,.13);border:2px solid var(--acc)}
+.animal b{display:block;color:var(--sand)}.animal i{display:block;font-size:12px;opacity:.8}.animal span{display:block;font-size:12px;margin-top:3px}
+.animal.soon{opacity:.55;border:2px dashed rgba(255,255,255,.3);background:rgba(255,255,255,.04);cursor:default}
+.set{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center}
+.set label{font-size:13px}.set select,.set input[type=range]{min-height:36px;min-width:140px}.set input[type=checkbox]{width:22px;height:22px}
+select{background:#21342a;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+#stats{margin:4px 0;padding-left:18px;font-size:12px}
+.small{font-size:12px;opacity:.8}
+/* photo mode */
+#photoBar{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:none;gap:10px;padding:8px}
+body.photo #photoBar{display:flex}
+body.photo #status,body.photo #topR,body.photo #acts,body.photo #prompt,body.photo #marker,body.photo #labBar,body.photo #fps{display:none!important}
+body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #prompt,body.noui #fps{visibility:hidden}
+#glLost,#fallback{position:fixed;inset:0;z-index:40;display:none;background:#16251b;padding:20px;overflow:auto}
+#glLost.on{display:grid;place-items:center}#fallback.on{display:block}
+#fallback svg{width:100%;max-width:620px;height:auto;background:#d8d3c4;border-radius:12px}
+@media (max-width:560px){#mini{width:92px;height:92px}#status{min-width:0;max-width:calc(100vw - 130px)}#labBar{top:auto;bottom:240px;max-width:90vw}}
+@media (max-height:480px){#acts{transform:scale(.82);transform-origin:bottom right}body.lefty #acts{transform-origin:bottom left}#prompt{bottom:12px;max-width:44vw}#mini{width:84px;height:84px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D view of Parramatta Park"></canvas>
+
+<div id="loader" role="dialog" aria-label="Loading">
+  <div class="card">
+    <h1>Through Wild Eyes</h1>
+    <p class="sub">Parramatta Park, Sydney · Ronin Lab preview</p>
+    <div id="ldStatus" aria-live="polite">Starting…</div>
+    <div id="ldBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+    <div id="ldDetail"></div>
+    <div class="picks" id="ldPicks" hidden>
+      <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flight, high perches and roofs</span></button>
+      <button class="pick" id="ldBat"><b>Grey-headed flying-fox</b><span>Dusk at the riverside camp</span></button>
+    </div>
+    <div class="row">
+      <button class="btn" id="ldRetry" hidden>Retry</button>
+      <button class="btn" id="ldLow" hidden>Start in Low quality</button>
+      <button class="btn" id="ldMap">2D map</button>
+    </div>
+  </div>
+</div>
+
+<div id="status" class="panel" aria-live="polite">
+  <div id="spName">—</div><div id="spState"></div><div id="spInfo"></div><div id="clock"></div>
+  <div id="energy" hidden>Energy <div><div id="energyBar"></div></div></div>
+</div>
+<div id="topR">
+  <div class="panel" id="mapWrap"><canvas id="mini" aria-label="Minimap"></canvas></div>
+  <div class="tb"><button class="sb panel" id="bCam" aria-label="Change camera">Cam</button><button class="sb panel" id="bPhoto" aria-label="Photo mode">Photo</button><button class="sb panel" id="bMenu" aria-label="Menu">Menu</button></div>
+</div>
+<div id="labBar" class="panel" hidden><span id="labTxt"></span></div>
+<div id="toast" role="status"></div>
+<div id="prompt" aria-live="polite"></div>
+<button id="marker" hidden aria-label="Land on the marked branch"><span></span></button>
+<div id="stickBase"><div id="stickNub"></div></div>
+<div id="acts">
+  <button id="bPrimary" aria-label="Primary action"><span>Take off</span></button>
+  <button id="bLand" aria-label="Land"><span>Perch</span></button>
+  <button id="bAlt" aria-label="Secondary action"><span>Hop</span></button>
+  <button id="bCall" aria-label="Call"><span>Call</span></button>
+  <button id="bUp" aria-label="Climb">▲</button>
+  <button id="bDown" aria-label="Descend">▼</button>
+</div>
+<div id="fps"></div>
+<div id="photoBar" class="panel"><button class="btn pri" id="pCapture">Capture</button><button class="btn" id="pExit">Exit photo mode</button></div>
+
+<div class="sheet" id="menu"><div class="box panel">
+  <h2>Through Wild Eyes</h2>
+  <h3>Animals</h3><div id="animals"></div>
+  <h3>Mode</h3>
+  <div class="row" style="justify-content:flex-start"><button class="btn pri" id="mFree">Free Roam</button><button class="btn" id="mLab">Flight Lab</button></div>
+  <p class="small">Survival, Life Story, Wildlife Career, Daily Challenge, Discovery, Sandbox and Scenic Journey modes come in later phases.</p>
+  <h3>World</h3>
+  <div class="set">
+    <label for="qTime">Time of day</label><select id="qTime"><option value="auto">Species default</option><option value="morning">Morning</option><option value="midday">Midday</option><option value="golden">Golden hour</option><option value="dusk">Dusk</option><option value="night">Night</option></select>
+    <label for="qWeather">Weather</label><select id="qWeather"><option value="calm">Calm</option><option value="breezy">Breezy</option><option value="windy">Windy (gusts drift you)</option></select>
+    <label for="qPreset">Graphics</label><select id="qPreset"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select>
+  </div>
+  <h3>Play</h3>
+  <div class="set">
+    <label for="qAssist">Assisted flight (auto-level, clearance help, no stalls)</label><input type="checkbox" id="qAssist">
+    <label for="qMeters">Show energy (optional survival pressure)</label><input type="checkbox" id="qMeters">
+  </div>
+  <h3>Controls &amp; accessibility</h3>
+  <div class="set">
+    <label for="qSens">Look sensitivity</label><input type="range" id="qSens" min="0.3" max="2.5" step="0.1">
+    <label for="qLefty">Left-handed layout</label><input type="checkbox" id="qLefty">
+    <label for="qUpDown">Show climb / descend buttons</label><input type="checkbox" id="qUpDown">
+    <label for="qReduced">Reduced motion (no camera roll or drift)</label><input type="checkbox" id="qReduced">
+    <label for="qSubs">Subtitles for animal calls</label><input type="checkbox" id="qSubs">
+  </div>
+  <p class="small">Keyboard: WASD or arrows to steer (W dives, S climbs), Space to take off or flap, E to perch or hang, Q to land on the ground or hop or climb, R to call, C to change camera, V for animal-eye view, P for photo mode, T for time, M or Esc for this menu. Gamepad: left stick, right stick to look, A flap, B land, X secondary, Y camera.</p>
+  <h3>Sound</h3>
+  <div class="set">
+    <label for="a_master">Master</label><input type="range" id="a_master" min="0" max="1" step="0.05">
+    <label for="a_ambience">Ambience</label><input type="range" id="a_ambience" min="0" max="1" step="0.05">
+    <label for="a_effects">Effects</label><input type="range" id="a_effects" min="0" max="1" step="0.05">
+    <label for="a_calls">Animal calls</label><input type="range" id="a_calls" min="0" max="1" step="0.05">
+  </div>
+  <h3>Progress</h3><ul id="stats"></ul>
+  <div class="row" style="justify-content:flex-start"><button class="btn" id="sExport">Export save</button><label class="btn" style="display:grid;place-items:center">Import save<input type="file" id="sImport" accept="application/json" hidden></label><button class="btn" id="sReset">Reset</button></div>
+  <p class="small">Built on the Parramatta Park v3 recreation (OpenStreetMap © contributors, ODbL; NSW Spatial Services and Geoscience Australia elevation data). Animals, sounds and behaviour are simplified for play: see the design documents for what is real and what is adapted.</p>
+  <div class="row"><button class="btn pri" id="menuX">Back to the park</button></div>
+</div></div>
+<div class="sheet" id="labEnd"><div class="box panel"><div id="labEndBody"></div><div class="row"><button class="btn pri" id="labAgain">Fly again</button><button class="btn" id="labFree">Free Roam</button></div></div></div>
+<div id="glLost"><div style="text-align:center"><h2>The graphics context was lost</h2><p>Your device paused 3D graphics. Your animal's position was saved.</p><button class="btn pri" onclick="location.reload()">Reload</button></div></div>
+<div id="fallback"></div>
+
+<script>
+// bootstrap: never leave the player on an endless loading screen
+(function(){
+  var BUILD='bf90df1223'; var $=function(i){return document.getElementById(i)};
+  var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
+  var q=new URLSearchParams(location.search);
+  api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
+  api.progress=function(f,path){api.frac=Math.max(api.frac,f);var p=Math.round(api.frac*100);$('ldBar').firstChild.style.width=p+'%';$('ldBar').setAttribute('aria-valuenow',p);if(path)$('ldDetail').textContent=p+'% · '+path.split('/').pop();api.lastProgress=Date.now()};
+  api.fail=function(msg){api.failed=true;$('ldStatus').textContent='Could not start the 3D park';$('ldDetail').textContent=msg||'';$('ldRetry').hidden=false;$('ldLow').hidden=false};
+  api.ready=function(go){api.tReady=performance.now();$('ldStatus').textContent='Choose your animal';$('ldDetail').textContent='';$('ldPicks').hidden=false;
+    var enter=function(id){$('loader').style.display='none';go(id)};
+    $('ldCockatoo').onclick=function(){enter('cockatoo')};$('ldBat').onclick=function(){enter('flyingfox')};
+    try{var s=JSON.parse(localStorage.getItem('twe-save')||'{}');($(s.current==='flyingfox'?'ldBat':'ldCockatoo')).focus()}catch(e){$('ldCockatoo').focus()}
+    if(q.has('autostart'))enter(q.get('species')||null)};
+  $('ldRetry').onclick=function(){location.reload()};
+  $('ldLow').onclick=function(){try{var s=JSON.parse(localStorage.getItem('twe-save')||'{}');s.settings=s.settings||{};s.settings.preset='low';if(!s.schema)s.schema=2;localStorage.setItem('twe-save',JSON.stringify(s))}catch(e){}location.reload()};
+  $('ldMap').onclick=function(){api.showFallback('user')};
+  setInterval(function(){if(api.started||api.failed)return;if(Date.now()-api.lastProgress>20000){$('ldStatus').textContent='Still loading… your connection may be slow';$('ldRetry').hidden=false;$('ldLow').hidden=false}},2000);
+  window.addEventListener('error',function(e){if(!api.started)api.fail((e.message||'Script error')+'')});
+  window.addEventListener('unhandledrejection',function(e){if(!api.started)api.fail(String(e.reason&&e.reason.message||e.reason))});
+  // accessible fallback without WebGL: the park as a map, and the two animals
+  api.showFallback=function(reason){
+    var el=$('fallback');el.classList.add('on');
+    var why=reason==='no-webgl'?'Your browser could not start 3D graphics (WebGL 2 is required), so here is the park as a map.':reason==='user'?'':'The 3D park could not start, so here is the park as a map.';
+    el.innerHTML='<h2>Parramatta Park — map</h2>'+(why?'<p>'+why+'</p>':'')+'<div id="fmap"><p>Loading map…</p></div>'+
+      '<h2>The animals</h2><p><b>Sulphur-crested cockatoo</b> (Cacatua galerita). A large white cockatoo with a yellow crest. It flies, perches high in trees and on roofs, and forages on the ground in noisy groups.</p>'+
+      '<p><b>Grey-headed flying-fox</b> (Pteropus poliocephalus). Australia\'s largest bat. A breeding camp sits on the Parramatta River banks in the park\'s north-east corner (the dark ring on the map). At dusk the bats fly out to feed on blossom and fruit, then return to hang in the trees.</p>'+
+      '<div class="row"><button class="btn" onclick="document.getElementById(\'fallback\').classList.remove(\'on\')">Close</button><a class="btn" style="display:grid;place-items:center;text-decoration:none" href="../parramatta-park-v3/">Parramatta Park explorer</a></div><p class="small">© OpenStreetMap contributors (ODbL).</p>';
+    fetch('../parramatta-park-v3/data/park_v1.json').then(function(r){return r.json()}).then(function(D){
+      var pts=function(a){return a.map(function(p){return p[0].toFixed(0)+','+p[1].toFixed(0)}).join(' ')};
+      var s='<svg viewBox="-700 -1000 1650 2150" role="img" aria-label="Map of Parramatta Park with the flying-fox camp marked">';
+      D.park.forEach(function(a){s+='<polygon points="'+pts(a)+'" fill="#b9cf98"/>'});D.water.forEach(function(a){s+='<polygon points="'+pts(a)+'" fill="#6f9aa6"/>'});
+      s+='<polyline points="'+pts(D.river)+'" fill="none" stroke="#6f9aa6" stroke-width="22"/>';
+      D.buildings.forEach(function(b){s+='<polygon points="'+pts(b[0])+'" fill="#8f8f97"/>'});
+      s+='<circle cx="372" cy="-472" r="60" fill="none" stroke="#2a1d18" stroke-width="10"/><text x="372" y="-560" font-size="44" text-anchor="middle" fill="#2a1d18">Flying-fox camp</text>';
+      $('fmap').innerHTML=s+'</svg>';
+    }).catch(function(){$('fmap').innerHTML='<p>Map data could not be loaded.</p>'});
+  };
+  var gl=null;try{gl=document.createElement('canvas').getContext('webgl2')}catch(e){}
+  if(!gl||q.has('fallback')){api.status('3D is not available here');api.showFallback('no-webgl');return}
+  api.status('Loading engine…');
+  import('./js/game.js?v='+BUILD).then(function(m){api.status('Loading the park…');return m.boot({build:BUILD,preset:q.get('q')||undefined})})
+    .catch(function(e){console.error(e);api.fail(e&&e.message?e.message:String(e))});
+})();
+</script>
+</body>
+</html>

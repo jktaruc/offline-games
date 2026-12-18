@@ -1,0 +1,52 @@
+// Data-driven species definitions. Movement components read these numbers; they do not hard-code any animal.
+// Values marked (ref) come from published sources (see docs/SPECIES_DESIGN.md). Other values are gameplay tuning
+// chosen to make the motion read correctly, and are labelled as such in the docs.
+import { makeCockatoo } from './models/cockatoo.js';
+import { makeFlyingFox } from './models/flyingfox.js';
+
+export const SPECIES = {
+  cockatoo: {
+    id: 'cockatoo', name: 'Sulphur-crested cockatoo', sci: 'Cacatua galerita', darug: 'garraway', status: 'playable',
+    blurb: 'Loud, clever and social. Fast and agile in the air, at home on high branches and roofs, and happy to waddle on the grass.',
+    make: detail => makeCockatoo(detail),
+    size: { length: 0.48, span: 1.0, mass: 0.85, eye: 0.24 },       // length 45–55 cm, wingspan ≈ 1 m (ref)
+    schedule: 'diurnal', startTime: 'morning', social: 'flock', calls: 'screech',
+    movement: ['ground', 'flight', 'glide', 'perch', 'clamber'],
+    camera: { fov: 66, dist: 1.75, height: 0.4, near: 1.4, first: 0.22, cine: 5 },
+    flight: {                                                        // agile flapper: quick take-offs, tight turns, frequent landings
+      cruise: 13.5, glide: 10.5, max: 24, min: 4.5, accel: 3.2, climb: 4.2, sink: 1.25, dive: 7.5, zoom: 1.0,
+      turn: 2.05, bank: 1.15, flapHz: 3.0, takeoff: { from: ['perch', 'ground'], v: 5.5, vy: 3.8, boost: 0.5 },
+      land: 'top', range: 42, cost: { flap: 0.45, glide: 0.05 }, inertia: 1,
+    },
+    ground: { walk: 0.55, run: 1.4, turn: 2.6, gait: 'waddle' },
+    perch: { contact: 'top', sidle: 0.45, hop: 3.0, minR: 0.012 },
+    diet: ['seeds', 'nuts', 'berries', 'roots', 'insects'], habitats: ['canopy', 'open grassland', 'roofs and urban edges', 'hollows (nesting)'],
+    progression: ['Juvenile', 'Independent bird', 'Experienced adult', 'Flock member', 'Successful parent'],
+  },
+  flyingfox: {
+    id: 'flyingfox', name: 'Grey-headed flying-fox', sci: 'Pteropus poliocephalus', darug: '', status: 'playable',
+    blurb: 'Australia’s largest bat. Leaves the riverside camp at dusk on slow, powerful wingbeats, and lands by grabbing a branch and hanging upside down.',
+    make: () => makeFlyingFox(),
+    size: { length: 0.26, span: 1.0, mass: 0.7, eye: 0.05 },        // wingspan up to ≈ 1 m, 0.6–1 kg (ref)
+    schedule: 'nocturnal', startTime: 'dusk', social: 'colony', calls: 'chatter', nightVision: true,
+    movement: ['flight', 'glide', 'hang', 'clamber', 'crawl', 'climb'],
+    camera: { fov: 60, dist: 2.3, height: 0.5, near: 1.5, first: 0.05, cine: 6 },
+    flight: {                                                        // cruise ≈ 21–24 km/h in wind-tunnel tests (ref); long glides, wide turns
+      cruise: 6.7, glide: 6.2, max: 16, min: 3.0, accel: 1.8, climb: 2.1, sink: 0.8, dive: 5.0, zoom: 0.8,
+      turn: 1.15, bank: 0.8, flapHz: 2.8, takeoff: { from: ['hang', 'climb'], drop: 1.4, v: 2.5, vy: -1.6, boost: 0.8 },
+      land: 'bottom', range: 36, cost: { flap: 0.55, glide: 0.08 }, inertia: 1.6, groundTakeoff: { hold: 1.4, cost: 6 },
+    },
+    ground: { walk: 0.22, run: 0.35, turn: 1.4, gait: 'crawl' },
+    hang: { contact: 'bottom', sidle: 0.25, hop: 2.2, minR: 0.012 },
+    climb: { speed: 0.35, maxHeight: 9 },
+    diet: ['nectar', 'pollen', 'native fruit (e.g. figs)'], habitats: ['riverside camp', 'flowering eucalypts', 'fruiting figs', 'river (drinking on the wing)'],
+    progression: ['Juvenile', 'First independent flight', 'Experienced forager', 'Established colony member', 'Parent'],
+  },
+  // planned species: shown in the picker so the roadmap is visible; not playable yet
+  duck: { id: 'duck', name: 'Pacific black duck', sci: 'Anas superciliosa', status: 'planned', phase: 6, blurb: 'Swimming, dabbling, water take-off and landing.' },
+  ibis: { id: 'ibis', name: 'Australian white ibis', sci: 'Threskiornis molucca', status: 'planned', phase: 7, blurb: 'Ground foraging, probing and short flights.' },
+  possum: { id: 'possum', name: 'Common brushtail possum', sci: 'Trichosurus vulpecula', status: 'planned', phase: 7, blurb: 'Night climbing along connected canopies.' },
+  kookaburra: { id: 'kookaburra', name: 'Laughing kookaburra', sci: 'Dacelo novaeguineae', status: 'planned', phase: 7, blurb: 'Perch-and-pounce hunting and family groups.' },
+  waterdragon: { id: 'waterdragon', name: 'Eastern water dragon', sci: 'Intellagama lesueurii', status: 'planned', phase: 7, blurb: 'Basking, swimming and staying still.' },
+};
+export const PLAYABLE = Object.values(SPECIES).filter(s => s.status === 'playable').map(s => s.id);
