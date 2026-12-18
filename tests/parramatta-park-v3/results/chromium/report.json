@@ -1,12 +1,12 @@
 {
  "browser": "chromium",
- "when": "2026-12-18 23:38",
+ "when": "2026-12-19 04:38",
  "note": "Software-rendered headless browser; mobile cases are emulated, not physical devices.",
  "results": [
   {
    "test": "initial load (medium)",
    "ok": true,
-   "detail": "1.5s to interactive (local server, software GL)"
+   "detail": "1.4s to interactive (local server, software GL)"
   },
   {
    "test": "save migration: v1 stamps read from ppark-stamps",
@@ -56,12 +56,12 @@
   {
    "test": "day/night presets",
    "ok": true,
-   "detail": "{\"morning\": 0, \"midday\": 0, \"golden\": 0, \"dusk\": 0.95, \"night\": 1}"
+   "detail": "{\"morning\": 0, \"midday\": 0, \"golden\": 0, \"dusk\": 0.94, \"night\": 1}"
   },
   {
    "test": "perf sample captured",
    "ok": true,
-   "detail": "{\"fps\": 20.6, \"calls\": 255, \"triangles\": 415016, \"geometries\": 238, \"textures\": 38, \"heapMB\": 133, \"trees\": {\"hi\": 0, \"lo\": 14, \"imp\": 1314}, \"pixelRatio\": 0.85}"
+   "detail": "{\"fps\": 20.6, \"calls\": 257, \"triangles\": 403428, \"geometries\": 242, \"textures\": 38, \"heapMB\": 135, \"trees\": {\"hi\": 0, \"lo\": 14, \"imp\": 1221}, \"pixelRatio\": 0.85}"
   },
   {
    "test": "screenshot regression: baselines created (first run)",
@@ -101,12 +101,12 @@
   {
    "test": "graphics preset high",
    "ok": true,
-   "detail": "1.4s, 0.0 fps (software GL)"
+   "detail": "1.3s, 0.0 fps (software GL)"
   },
   {
    "test": "graphics preset ultra",
    "ok": true,
-   "detail": "2.5s, 0.0 fps (software GL)"
+   "detail": "1.7s, 0.0 fps (software GL)"
   },
   {
    "test": "asset load retry after transient failure",
@@ -135,18 +135,18 @@
   }
  ],
  "perf": {
-  "time_to_interactive_s": 1.5,
+  "time_to_interactive_s": 1.4,
   "medium_desktop_swiftshader": {
    "fps": 20.6,
-   "calls": 255,
-   "triangles": 415016,
-   "geometries": 238,
+   "calls": 257,
+   "triangles": 403428,
+   "geometries": 242,
    "textures": 38,
-   "heapMB": 133,
+   "heapMB": 135,
    "trees": {
     "hi": 0,
     "lo": 14,
-    "imp": 1314
+    "imp": 1221
    },
    "pixelRatio": 0.85
   },

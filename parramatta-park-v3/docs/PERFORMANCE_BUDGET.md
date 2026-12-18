@@ -26,8 +26,8 @@ under about 2.5 s on the device. That is **unverified on iPhone**. Repeat visits
 ## Runtime budget (Medium, measured in software GL at the gatehouse spawn)
 | Metric | Budget | Measured |
 |---|---|---|
-| Draw calls | ≤ 300 | 255 |
-| Triangles / frame | ≤ 600 k | 415 k |
+| Draw calls | ≤ 300 | 257 (round 2) |
+| Triangles / frame | ≤ 600 k | 403 k (round 2) |
 | GPU textures | ≤ 48 | 38 |
 | JS heap | ≤ 200 MB | ≈ 130 MB |
 | Trees drawn as hi / lo / impostor | — | 0 / 14 / 1 314 (camera at the gate) |
@@ -45,6 +45,7 @@ under about 2.5 s on the device. That is **unverified on iPhone**. Repeat visits
 | Grass per 12 m tile (×9 tiles) | 0 | 650 | 1 500 | 2 800 |
 | Tree full / reduced / impostor distances | — / 55 / 900 m | 28 / 95 / 1 300 m | 60 / 170 / 1 900 m | 110 / 280 / 2 600 m |
 | Clouds, MSAA | no, no | yes, no | yes, no | yes, alpha-to-coverage |
+| Ambient occlusion | material contact shading | material contact shading | + GTAO (10 samples) | + GTAO (16 samples) |
 
 Auto selection: touch devices → Medium, `deviceMemory ≤ 2` → Low, desktop → High. The user can override this in
 Menu → Graphics; the choice persists and the page reloads at the same position.
@@ -62,9 +63,8 @@ Menu → Graphics; the choice persists and the page reloads at the same position
 KTX2/Basis textures (about 4× less GPU memory), spatial chunking of the terrain and splat, progressive tree loading,
 baked lighting and AO for static meshes, and moving the shader-compilation warm-up behind the loading screen on iOS.
 
-## How to measure on a real iPhone 13 (procedure)
-1. Open `…/parramatta-park-v3/?q=medium` in Safari.
-2. Walk the tour route (Tour button) for 2 minutes.
-3. Read the FPS counter at the bottom left. Record minimum and median FPS and the load time (stopwatch from tap to "Ready").
-4. Record any reloads (memory pressure) and any battery or heat warnings.
-5. Add the results to this table along with the device, iOS version and network.
+## How to measure on a real iPhone 13 (one tap)
+1. In Safari, open `https://jktaruc.github.io/offline-games/parramatta-park-v3/?bench=1&autostart=1` (Medium is chosen automatically on phones; add `&q=low` to test Low). There is also a link on the loading screen.
+2. Don't touch the screen. The player cycles a fixed 400 m route (gatehouse → George St axis → Old Government House → river) for about 65–75 s.
+3. A result sheet appears with load time, median FPS, 1 % and 5 % lows, minimum FPS, final dynamic-resolution scale, draw calls, triangles and the GPU string. Tap **Copy results** and paste them into the chat. Nothing is uploaded automatically; the last result is also kept in `localStorage['ppark-v3-bench']`.
+4. Record any reloads (memory pressure) and any heat warnings.

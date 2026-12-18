@@ -124,6 +124,14 @@ for p in sorted(feat['paths'], key=lambda p: p['w']):
     for q in P(p['pts']): D[lay].ellipse([q[0] - p['w'] * S / 2, q[1] - p['w'] * S / 2, q[0] + p['w'] * S / 2, q[1] + p['w'] * S / 2], fill=255)
 for b in feat['buildings']:  # aprons around buildings read as gravel/paving in the park
     pass
+# reference-based: broad gravel carriage forecourt in front of Old Government House (photographs; not in OSM)
+F0x, F0z, fx_, fz_, nx_, nz_ = 229.3, 229.0, -0.278, 0.961, 0.961, 0.278
+fore = []
+for k in range(0, 41):
+    t = k / 40 * 2 * math.pi
+    a_ = 10.5 + 17.5 * math.cos(t); d_ = 1.0 + 11.0 * (1 + math.sin(t)) / 2 * 1.0 + 0.0
+    fore.append((F0x + fx_ * a_ + nx_ * d_, F0z + fz_ * a_ + nz_ * d_))
+D['gravel'].polygon(P(fore), fill=255)
 # river banks: mud band around the hydro polygon
 rv = Image.new('L', (SW, SH), 0); ImageDraw.Draw(rv).polygon(P(river_rings[0]), fill=255)
 for r in river_rings[1:]: ImageDraw.Draw(rv).polygon(P(r), fill=255)
@@ -213,11 +221,12 @@ for _ in range(180000):
     else:
         near_ogh = math.hypot(x - 215, z - 240) < 140
         typ = 2 if (near_ogh and u < .14) else (0 if u < .48 else (1 if u < .85 else 3))
-    r = [7, 5.5, 10, 4.5][typ]
+    if typ == 0 and random.random() < (0.6 if riparian else 0.4): typ = 4      # forest red gum (spreading) on the flats
+    r = [7, 5.5, 10, 4.5, 9][typ]
     if not ok_spacing(x, z, r): continue
     grid.setdefault((int(x // cell), int(z // cell)), []).append((x, z, r))
     trees.append([round(x, 1), round(z, 1), typ, round(random.uniform(.8, 1.2), 2), round(random.random() * 6.28, 2), 0])
-json.dump({'types': ['gum_tall', 'gum_med', 'fig', 'paperbark'], 'classification': 'procedural approximation (canopy-density guided)',
+json.dump({'types': ['gum_tall', 'gum_med', 'fig', 'paperbark', 'gum_spread'], 'classification': 'procedural approximation (canopy-density guided)',
            'trees': trees}, open(f'{ROOT}/trees.json', 'w'), separators=(',', ':'))
 print('trees', len(trees), 'in slice', sum(1 for t in trees if X0 <= t[0] <= X1 and Z0 <= t[1] <= Z1))
 
@@ -226,7 +235,7 @@ sp = np.array(Image.open(f'{ROOT}/splat_slice.png')).astype('float32')
 lit = Image.new('L', (SW, SH), 0); ld = ImageDraw.Draw(lit)
 for x, z, typ, s, rot, f in trees:
     if X0 - 15 <= x <= X1 + 15 and Z0 - 15 <= z <= Z1 + 15:
-        r = [5.5, 4.5, 8, 3.5][typ] * s * S
+        r = [5.5, 4.5, 8, 3.5, 7.5][typ] * s * S
         cx, cz = (x - X0) * S, (z - Z0) * S; ld.ellipse([cx - r, cz - r, cx + r, cz + r], fill=170)
 lit = np.array(lit.filter(ImageFilter.GaussianBlur(6))).astype('float32')
 sp[..., 3] = np.maximum(sp[..., 3], lit * (1 - np.maximum(sp[..., 0], sp[..., 1]) / 255))
@@ -245,6 +254,6 @@ for a in V1['water']: gd.polygon(Gp(a), fill=(62, 84, 70))
 for r in river_rings: gd.polygon(Gp(r), fill=(62, 84, 70))
 gd.line(Gp(V1['creek']), fill=(70, 90, 72), width=3)
 for x, z, typ, s, rot, f in trees:
-    r = [5.5, 4.5, 8, 3.5][typ] * s * G; gd.ellipse([(x - EX0) * G - r, (z - EZ0) * G - r, (x - EX0) * G + r, (z - EZ0) * G + r], fill=(78, 92, 56))
+    r = [5.5, 4.5, 8, 3.5, 7.5][typ] * s * G; gd.ellipse([(x - EX0) * G - r, (z - EZ0) * G - r, (x - EX0) * G + r, (z - EZ0) * G + r], fill=(78, 92, 56))
 gi = gi.filter(ImageFilter.GaussianBlur(0.6)); gi.save(f'{ROOT}/ground_park.jpg', quality=84)
 json.dump(dict(x0=EX0, z0=EZ0, w=EW, h=EH, scale=G), open(f'{ROOT}/ground_park.json', 'w'))

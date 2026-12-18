@@ -35,7 +35,7 @@ That median is used as a flat water plane. The DEM records the water surface rat
 
 | Source | Finding | Next step |
 |---|---|---|
-| NSW 1 m LiDAR DEM (`public/NSW_Elevation` ImageServer) | `exportImage` returned HTTP 500 from the runner; service metadata was empty | Download the Parramatta 1 m DEM tiles from **ELVIS** (Geoscience Australia portal, CC BY 4.0) manually; the portal needs an interactive order |
+| NSW 1 m LiDAR DEM | Round 1: `public/NSW_Elevation` is a **MapServer** (rendered images, not heights), so `ImageServer/exportImage` fails. Round 2: the old ELVIS index API host (`elvis2018-ga.fmecloud.com`) no longer resolves; the current portal (elevation.fsdf.org.au) is script-driven with no public index endpoint; GA's `DEM_LiDAR_5m_2025` WCS returned HTTP 400 for a GeoTIFF GetCoverage | **Manual step:** order the 1 m DEM tile(s) covering −33.814…−33.809, 150.9956…151.0019 at elevation.fsdf.org.au, drop the GeoTIFF/ASC files into `parramatta-park-v3/data/raw/lidar/`, then run `tools/v3/fetch_data5.py`'s resampler (or ask Claude to integrate them) |
 | NSW Imagery basemap (`public/NSW_Imagery`) | Licence is ambiguous: the info sheet says "Creative Commons Attribution 4.0" but links to **BY-ND 4.0**; data portals say "not specified"; includes third-party (AAM, Jacobs) captures | **Not used** for textures. Confirm with Spatial Services before draping it on terrain (a drape is arguably an adaptation, which ND forbids) |
 | Greater Sydney individual tree points 2022 | Access requires a Digital Data Deed Poll (councils and government only) | Apply, or do a field survey of slice trees |
 | Google Maps / Earth / Street View meshes | Not authorised for reuse | Never scraped |

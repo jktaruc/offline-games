@@ -21,7 +21,7 @@ export class HUD {
     const line = (pts, w, col) => { g.beginPath(); pts.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](...P(x, z))); g.lineWidth = w; g.strokeStyle = col; g.lineCap = g.lineJoin = 'round'; g.stroke(); };
     g.fillStyle = '#d9d6c6'; g.fillRect(0, 0, c.width, c.height);
     V1.park.forEach(a => poly(a, '#b9cf98'));
-    for (const t of trees.trees) { const [x, z] = P(t[0], t[1]); g.beginPath(); g.arc(x, z, Math.max(1, [5, 4, 7, 3.5][t[2]] * s), 0, 6.283); g.fillStyle = 'rgba(70,110,60,.45)'; g.fill(); }
+    for (const t of trees.trees) { const [x, z] = P(t[0], t[1]); g.beginPath(); g.arc(x, z, Math.max(1, [5, 4, 7, 3.5, 7][t[2]] * s), 0, 6.283); g.fillStyle = 'rgba(70,110,60,.45)'; g.fill(); }
     F.river.forEach(r => poly(r, '#5f8e9a'));
     for (const p of F.paths) line(p.pts, Math.max(1, p.w * s * 0.9), /primary|tertiary|secondary/.test(p.h) ? '#9a9a96' : '#f2e8cc');
     for (const b of F.buildings) poly(b.pts, b.hist ? '#b0463a' : '#8f8f97');

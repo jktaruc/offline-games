@@ -112,6 +112,7 @@ body.photo #photoBar{display:flex}
     <li><b>Phone:</b> drag left side to walk, right side to look, pinch to zoom, tap the map to travel.</li>
     <li><b>Keyboard:</b> WASD/arrows, Shift jog, mouse-drag look, B bike, V first person, F aerial, T time, G tour, P photo, H hide UI.</li>
   </ul>
+  <small>Phone test: <a href="?bench=1&amp;autostart=1">run the 75-second benchmark</a>. </small>
   <small>Terrain and layout from open survey data; buildings and trees are reference-based reconstructions. <a href="../parramatta-park/">Original version</a></small>
 </div></div>
 
@@ -167,6 +168,7 @@ body.photo #photoBar{display:flex}
   <div class="row"><button class="btn" id="b2d">2D map</button><a class="btn" style="display:grid;place-items:center;text-decoration:none" href="../parramatta-park/">Original version</a><button class="btn pri" id="menuX">Close</button></div>
 </div></div>
 
+<div class="sheet" id="benchOut"><div class="box panel"><h2>Benchmark result</h2><p>Please copy this and paste it back into the chat. Nothing is sent anywhere automatically.</p><pre style="white-space:pre-wrap;font-size:12px;background:rgba(0,0,0,.25);padding:10px;border-radius:10px;user-select:text;-webkit-user-select:text"></pre><div class="row"><button class="btn pri" id="benchCopy">Copy results</button><button class="btn" onclick="this.closest('.sheet').classList.remove('on')">Close</button></div></div></div>
 <div id="glLost"><div class="panel" style="padding:20px;max-width:340px;text-align:center">Graphics were interrupted by the browser. Restoring…<div class="row"><button class="btn pri" onclick="location.reload()">Reload now</button></div></div></div>
 
 <div id="fallback" role="region" aria-label="2D map of Parramatta Park"></div>
@@ -272,13 +274,13 @@ body.photo #photoBar{display:flex}
 <script>
 // ---------------------------------------------------------------- bootstrap: never leave the user on an endless loading screen
 (function(){
-  var BUILD='3218e7935e'; var $=function(i){return document.getElementById(i)};
+  var BUILD='63ab8d66af'; var $=function(i){return document.getElementById(i)};
   var api=window.PPV2={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
   api.progress=function(f,path){api.frac=Math.max(api.frac,f);var p=Math.round(api.frac*100);$('ldBar').firstChild.style.width=p+'%';$('ldBar').setAttribute('aria-valuenow',p);if(path)$('ldDetail').textContent=p+'% · '+path.split('/').pop();api.lastProgress=Date.now()};
   api.fail=function(msg){api.failed=true;$('ldStatus').textContent='Could not start the 3D park';$('ldDetail').textContent=msg||'';$('ldRetry').hidden=false;$('ldLow').hidden=false};
-  api.ready=function(go){$('ldStatus').textContent='Ready';$('ldDetail').textContent='';var b=$('ldStart');b.hidden=false;b.focus();
+  api.ready=function(go){api.tReady=performance.now();$('ldStatus').textContent='Ready';$('ldDetail').textContent='';var b=$('ldStart');b.hidden=false;b.focus();
     var enter=function(){$('loader').style.display='none';go()};b.onclick=enter;if(q.has('autostart')||sessionStorage.getItem('ppv3-auto')){sessionStorage.removeItem('ppv3-auto');enter()}};
   $('ldRetry').onclick=function(){location.reload()};
   $('ldLow').onclick=function(){try{var s=JSON.parse(localStorage.getItem('ppark-v3')||'{}');s.preset='low';localStorage.setItem('ppark-v3',JSON.stringify(s))}catch(e){}location.reload()};

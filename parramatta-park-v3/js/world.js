@@ -297,13 +297,16 @@ void main(){ vec2 p=vP*0.0011+vec2(time*0.004,time*0.0017); float d=fbm(p); floa
 }
 
 /* ------------------------------------------------------------------ generic buildings from OSM footprints */
-function windowTexture(levelsH = 3.3) {
+function windowTexture(wall = '#cfc8bb', glass = '#38434c') {   // one floor x one bay (3.0 m x 3.3 m): spandrel band, glazing, mullion
   const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d');
-  g.fillStyle = '#d9d6cf'; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = '#4b5865'; g.fillRect(14, 30, 100, 70);
-  g.fillStyle = '#6f7f8c'; g.fillRect(14, 30, 100, 18);
-  g.fillStyle = '#c9c5bd'; g.fillRect(62, 30, 4, 70);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+  g.fillStyle = wall; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.04})`; g.fillRect(Math.random() * 128, Math.random() * 128, 3, 3); }
+  const grd = g.createLinearGradient(0, 34, 0, 98); grd.addColorStop(0, glass); grd.addColorStop(1, '#5d6b74');
+  g.fillStyle = grd; g.fillRect(16, 34, 96, 64);
+  g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(16, 34, 96, 10);
+  g.fillStyle = wall; g.fillRect(62, 34, 4, 64);
+  g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 104, 128, 5);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function ringArea(r) { let a = 0; for (let i = 0; i < r.length; i++) { const [x1, z1] = r[i], [x2, z2] = r[(i + 1) % r.length]; a += x1 * z2 - x2 * z1; } return a / 2; }
 // walls with (u = metres along wall, v = metres up) so façade textures tile at real scale
@@ -357,8 +360,9 @@ export function hipRoof(L, W, pitch, overhang, ridgeFrac = 1) {   // centred, lo
 export function buildGenericBuildings(features, H, tex, skipIds, preset) {
   const group = new THREE.Group(); group.name = 'buildings-generic';
   const colliders = [];
-  const win = windowTexture(); win.repeat.set(1 / 3.0, 1 / 3.3);
-  const towerMat = new THREE.MeshStandardMaterial({ map: win, roughness: 0.45, metalness: 0.15 });
+  const towerMats = [['#cfc6b5', '#2f3a42'], ['#b9b3a8', '#3a454d'], ['#a8826a', '#2e3439'], ['#d8d4cc', '#46525a'], ['#8e8a84', '#2b3238']].map(([wc, gc]) => {
+    const t = windowTexture(wc, gc); t.repeat.set(1 / 3.0, 1 / 3.3); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, metalness: 0.05 });
+  });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x8d8b86, roughness: 0.9 });
   const plaster = tex('plaster_d.jpg'); const brick = tex('brick_d.jpg'); const slate = tex('roof_slate_d.jpg');
   const heritageWall = new THREE.MeshStandardMaterial({ map: plaster, color: 0xefe3c6, roughness: 0.9 });
@@ -370,7 +374,7 @@ export function buildGenericBuildings(features, H, tex, skipIds, preset) {
     const park = b.hist || /cottage|gatehouse/.test(b.b) || b.h <= 3.6;
     const top = ymin + (park ? (b.hist ? 4.2 : 3.4) : b.h);
     const { wall, roof } = extrudeFootprint(b.pts, ymin - 1.5, top);
-    const wm = b.hist ? heritageWall : (park ? brickWall : towerMat);
+    const wm = b.hist ? heritageWall : (park ? brickWall : towerMats[Math.abs(b.id) % towerMats.length]);
     const mw = new THREE.Mesh(wall, wm); mw.castShadow = mw.receiveShadow = true; mw.userData.collide = true; group.add(mw);
     if (park) {
       const o = orientedRect(b.pts); const pitch = b.hist ? 0.42 : 0.35;
