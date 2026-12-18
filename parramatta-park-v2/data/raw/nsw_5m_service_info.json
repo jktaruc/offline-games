@@ -1,0 +1,20 @@
+{
+ "description": "This Elevation service provides a full state cover of 5 metre post spacing elevation derived from stereo imagery.",
+ "copyrightText": "DFSI 2019",
+ "pixelSizeX": 5,
+ "spatialReference": {
+  "wkid": 102100,
+  "latestWkid": 3857
+ },
+ "extent": {
+  "xmin": 15696048.203000002,
+  "ymin": -4510664.9388,
+  "xmax": 17143733.203,
+  "ymax": -3248629.9388000015,
+  "spatialReference": {
+   "wkid": 102100,
+   "latestWkid": 3857
+  }
+ },
+ "serviceDescription": "This Elevation service provides a full state cover of 5 metre post spacing elevation derived from stereo imagery."
+}
