@@ -149,7 +149,7 @@ class Game {
   setPhoto(v) { this.photo = v; document.body.classList.toggle('photo', v); this.rig.set(v ? 'photo' : 'third'); if (v) this.hud.toast('Photo mode: drag to orbit, pinch or wheel to zoom', 2200); }
   capture() {
     this.W.render(0); const g = this; this.renderer.domElement.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b);
-      a.download = `through-wild-eyes-${g.animal.species.id}-${Date.now()}.png`; a.click(); g.save.photos++; g.persist(); g.hud.toast('Photo saved to your downloads'); }, 'image/png');
+      a.download = `twe-v3-${g.animal.species.id}-${Date.now()}.png`; a.click(); g.save.photos++; g.persist(); g.hud.toast('Photo saved to your downloads'); }, 'image/png');
   }
 
   /* ------------------------------------------------ prompts (first-time tutorial, then context) */
@@ -249,9 +249,9 @@ class Game {
     }
   }
   benchReport(per) {
-    const info = this.renderer.info.render, res = { game: 'through-wild-eyes', build: UI.build, preset: this.presetName, pixelRatio: +this.pr.toFixed(2), screen: `${innerWidth}x${innerHeight}@${devicePixelRatio}`,
+    const info = this.renderer.info.render, res = { game: 'through-wild-eyes-v3', build: UI.build, preset: this.presetName, pixelRatio: +this.pr.toFixed(2), screen: `${innerWidth}x${innerHeight}@${devicePixelRatio}`,
       ua: navigator.userAgent, cores: navigator.hardwareConcurrency || null, memoryGB: navigator.deviceMemory || null, drawCalls: info.calls, triangles: info.triangles, loadSeconds: +((UI.tReady || 0) / 1000).toFixed(1), species: per, when: new Date().toISOString() };
-    try { localStorage.setItem('twe-bench', JSON.stringify(res)); } catch { }
+    try { localStorage.setItem('twe-v3-bench', JSON.stringify(res)); } catch { }
     window.__benchResult = res;
     $('labEndBody').innerHTML = `<h2>Benchmark</h2><p>Cockatoo median ${per.cockatoo?.medianFps} fps (1% low ${per.cockatoo?.fps1Low}) · Flying-fox median ${per.flyingfox?.medianFps} fps (1% low ${per.flyingfox?.fps1Low}) · ${this.presetName}, pixel ratio ${res.pixelRatio}</p><pre style="white-space:pre-wrap;font-size:11px;max-height:40vh;overflow:auto">${JSON.stringify(res, null, 1)}</pre><button class="btn" id="benchCopy">Copy results</button>`;
     $('benchCopy').onclick = () => navigator.clipboard?.writeText(JSON.stringify(res)).then(() => this.hud.toast('Copied'));

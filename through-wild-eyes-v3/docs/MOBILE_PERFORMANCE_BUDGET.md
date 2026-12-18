@@ -7,12 +7,12 @@ frame rates.
 
 ## How to measure on a phone
 
-1. Open https://jktaruc.github.io/offline-games/through-wild-eyes/?bench=1&autostart=1 on the phone.
+1. Open https://jktaruc.github.io/offline-games/through-wild-eyes-v3/?bench=1&autostart=1 on the phone.
 2. Don't touch the screen for about 70 s. The game flies the cockatoo, then the flying-fox, round the Flight Lab
    course.
 3. A results sheet shows the median fps and the 1 % and 5 % lows for each species, plus the preset, pixel ratio,
    screen, draw calls and triangles.
-4. **Copy results** puts the JSON on the clipboard. The result is also kept in `localStorage['twe-bench']`.
+4. **Copy results** puts the JSON on the clipboard. The result is also kept in `localStorage['twe-v3-bench']`.
 5. Add `&q=low` or `&q=high` to the address to test other presets.
 
 ## Budgets per preset

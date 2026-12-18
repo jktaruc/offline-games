@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Version Through Wild Eyes for deployment.
+"""Version Through Wild Eyes (v3 build, through-wild-eyes-v3/) for deployment.
 
-Writes through-wild-eyes/manifest.json (own files plus the shared v3 world files to precache) and stamps the build id
+Writes through-wild-eyes-v3/manifest.json (own files plus the shared v3 world files to precache) and stamps the build id
 into index.html. The build id hashes this game's files and the v3 build id, so the offline cache refreshes when either
 one changes. Run from the repository root:  python3 tools/twe/finalize.py
 """
@@ -9,7 +9,7 @@ import hashlib, json, re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-G, V3 = ROOT / 'through-wild-eyes', ROOT / 'parramatta-park-v3'
+G, V3 = ROOT / 'through-wild-eyes-v3', ROOT / 'parramatta-park-v3'
 v3m = json.loads((V3 / 'data' / 'manifest.json').read_text())
 own = sorted(str(p.relative_to(G)) for p in (G / 'js').rglob('*.js'))
 shared_code = sorted('../parramatta-park-v3/' + str(p.relative_to(V3)) for p in (V3 / 'js').rglob('*.js')

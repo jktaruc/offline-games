@@ -1,7 +1,9 @@
 # Development roadmap
 
-Status as of 19 December 2026. Branch: `feature/parramatta-park-v3`. The game is published separately at
-`/through-wild-eyes/`.
+Status as of 19 December 2026. Branch: `feature/parramatta-park-v3`. The game is published at `/through-wild-eyes-v3/`.
+It was built on the v3 world, as requested. Codex's separate V2-based build went live at `/through-wild-eyes/` while
+this one was in progress. It is left untouched and was not audited in this round. The two builds can be compared
+before one of them takes the main path.
 
 ## Phase 0: audit (done)
 
@@ -69,7 +71,7 @@ These are in `docs/benchmark/` and were rendered by the software renderer on the
 
 ### Automated tests
 
-`tests/through-wild-eyes/test_twe.py`, Chromium:
+`tests/through-wild-eyes-v3/test_twe.py`, Chromium:
 
 - startup and species choice;
 - branch-site extraction;

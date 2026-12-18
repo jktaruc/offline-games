@@ -177,7 +177,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='bf90df1223'; var $=function(i){return document.getElementById(i)};
+  var BUILD='6cabe05148'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
@@ -186,10 +186,10 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
   api.ready=function(go){api.tReady=performance.now();$('ldStatus').textContent='Choose your animal';$('ldDetail').textContent='';$('ldPicks').hidden=false;
     var enter=function(id){$('loader').style.display='none';go(id)};
     $('ldCockatoo').onclick=function(){enter('cockatoo')};$('ldBat').onclick=function(){enter('flyingfox')};
-    try{var s=JSON.parse(localStorage.getItem('twe-save')||'{}');($(s.current==='flyingfox'?'ldBat':'ldCockatoo')).focus()}catch(e){$('ldCockatoo').focus()}
+    try{var s=JSON.parse(localStorage.getItem('twe-v3-save')||'{}');($(s.current==='flyingfox'?'ldBat':'ldCockatoo')).focus()}catch(e){$('ldCockatoo').focus()}
     if(q.has('autostart'))enter(q.get('species')||null)};
   $('ldRetry').onclick=function(){location.reload()};
-  $('ldLow').onclick=function(){try{var s=JSON.parse(localStorage.getItem('twe-save')||'{}');s.settings=s.settings||{};s.settings.preset='low';if(!s.schema)s.schema=2;localStorage.setItem('twe-save',JSON.stringify(s))}catch(e){}location.reload()};
+  $('ldLow').onclick=function(){try{var s=JSON.parse(localStorage.getItem('twe-v3-save')||'{}');s.settings=s.settings||{};s.settings.preset='low';if(!s.schema)s.schema=2;localStorage.setItem('twe-v3-save',JSON.stringify(s))}catch(e){}location.reload()};
   $('ldMap').onclick=function(){api.showFallback('user')};
   setInterval(function(){if(api.started||api.failed)return;if(Date.now()-api.lastProgress>20000){$('ldStatus').textContent='Still loading… your connection may be slow';$('ldRetry').hidden=false;$('ldLow').hidden=false}},2000);
   window.addEventListener('error',function(e){if(!api.started)api.fail((e.message||'Script error')+'')});
