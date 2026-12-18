@@ -67,6 +67,53 @@ Journey verified approaches to 20 sites. Scenario 20 negotiated three pacts, fou
 
 **Interactive review.** Used Playwright to drive a separate stock Chromium page step by step from screenshots with the live game clock, no game hooks, and reduced motion enabled. Entered Willow in landscape, played through the southeast passage, rotated to 320 × 640, spoke to Pip, saved, switched the context offline, reloaded and continued at the fallen rogue objective. The first review caught an ellipsised cave hint and two truncated labels. Shortened the instruction, separated name and form on narrow phones, repeated the scene transition and checked text widths and screenshots. In the evolution UI the badge and panel now follow a ready alternative together. Completing the selected trial gives it precedence again. The old journey assertion expected the incomplete Hobgoblin page even with Shaman ready. The replacement checks Shaman 3/3, preservation of Hobgoblin tracking and a return to 4/4 after the meals. Also updated the adventure assertion to require the new North Pack and Fern wording.
 
-**10 · Build and compatibility.** The title, manifest and ending retain Monsterborn: Fang to Crown. Added a description and keyboard instructions. Both the HTML and worker identify phase13-01. The single HTML fell from 6,301,629 to 5,142,591 bytes (18.4% smaller). The six-file demo ZIP is 3,795,880 bytes with index.html at the archive root. Use HTTPS or localhost for offline support. Existing progress remains on the same origin and browser profile. A separate itch.io origin would have its own storage.
+## 9 · Release verification
+
+### Two control-only playthroughs
+
+Separate fresh games in Chromium used clicks and keys, read-only position and counter probes, seeded randomness and a stepped clock. No inventory, stat or quest grants. Both played the opening, named Fern, studied the Echo stone, built Mossgate, passed the first rite, assigned workers, settled the north and both southern factions, defended twice and reloaded the ending. The Warlord fought the chiefs and went on to recruit the Queen. The Hexer made three pacts. Fern is a wolf. Bay, Ash and Thorn are goblins. The remaining allies are recruited bosses. Both visited the East Road and raided the caravan. The diplomatic route still fights humans.
+
+| At the nation ending | Combat | Leadership |
+| --- | --- | --- |
+| Active simulation seconds | 236.67 | 218.99 |
+| Level and path | 16 · Goblin → Hobgoblin → Warlord | 16 · Goblin → Shaman → Hexer |
+| Authority and notoriety | 9 / 100 | 9 / 100 |
+| Companions and levels (★ evolved) | Fern 5, Alpha 5, Bay 5, Ash 5, Thorn 5, Ssarak 4, Grumhak 4 | Fern 6★, Bay 5, Ash 5, Thorn 5 |
+| Gear | Fists → Dagger/Leather → Shortsword/Chain | Fists → Dagger/Leather |
+| Deaths | 0 | 0 |
+| Seconds targeting resources | 4.64 | 4.64 |
+| Boss engagement seconds | Alpha 5.76, Ssarak 4.91, Grumhak 8.75, Aldric 16.24 | Aldric 15.92 |
+| Damage taken / meat eaten / skill MP | 219 / 7 / 275 | 156 / 1 / 197 |
+| Lowest sampled HP, defence / crusade | 210 / 264 | 170 / 188 |
+| Ending HP / maximum | 340 / 340 | 270 / 270 |
+| Remaining wood / stone / iron / meat | 13 / 26 / 15 / 5 | 10 / 19 / 19 / 5 |
+| Quest failures / browser errors | 0 / 0 | 0 / 0 |
+
+After the Queen, combat reached level 16 in 252.80 active seconds. The Queen was engaged for 3.55 seconds. Cumulative damage, meals, MP spent and deaths were 222, 7, 295 and 0. Party at that point was Fern 6★, Alpha 6★, Bay 6★, Ash 6★, Thorn 5, Ssarak 4, Grumhak 4, Spider Queen 1. The next destination became Barley End.
+
+The clock excludes menus, dialogue and automation delays. It includes active worker production. Gathering measures direct resource targeting, excluding travel and passive worker time. Damage is cumulative player HP lost before healing. Boss timers count pursuit, challenge, injury or raid presence. These figures compare repeatable routes. They are poor predictors of a first-time player's session length. The first defence remains short for an organised group. From the first enemy falling to a cleared wave took four seconds for combat and five for leadership, compared with seven in the reference run. Gather human feedback before tuning that fight again.
+
+### Regression scope
+
+All eleven invocations passed after fixes and reruns. Playtest ran in its separate OFFLINE_ONLY and ROUTE_ONLY modes. Run the ten scripts in monsterborn/tests with Python, Playwright, Chromium and the repository history, plus a second invocation of `python3 tests/nation.py --combat`. Use separate CAPTURES directories. Playtest and updates need the historical Git objects. Scenario checks include state setup for isolated later encounters. They cover alternate rites and mastery, fallen companions, defeat and a failed defence, recovery, chest and forge, the postgame company, clearances, 10,000 regional turns, and 30/120 Hz consistency. The HUD overlap test covers 320 × 640, 390 × 844, 844 × 390, 768 × 1024 and 1280 × 800. Safe-area padding was simulated in landscape. These are browser viewports, with no physical notch or OS touch accuracy test.
+
+In a later scene exit test, the extra form line on narrow phones let the quest card capture the north passage tap in Pip's clearing. A smaller quest card still attracted nearby touches. The final CSS hides the redundant kit strip in the clearing at 375 px and below, and leaves a central gap beside the trial. Retested the passage before and after unlocking trials, the opening and the actual offline files. Full campaign replays were on the same game logic before this narrow-screen CSS change.
+
+The two 80-frame samples of a 40-actor scene measured median / p95 / worst step and render work in ms. Results were 2.4 / 8.2 / 30.5 and 1.8 / 6.4 / 17.8 with concurrent tests. The reference was 2.1 / 6.0 / 13.4 and 1.4 / 2.5 / 2.9. Shared CPU load varies. Do not interpret this as a frame-rate improvement.
+
+Eight past worker releases preserved campaign and preview saves during updates and left an unrelated cache alone. Legacy fixtures retained forms, stats, equipment, jobs and trial progress. A Phase 11 → 12f → alpha test covered reconnect, an intentionally failed save, retry, one reload, offline continue and automatic title update. The original level-16 player save was unavailable. Save schema 2, identifiers, URL scope and local storage keys are unchanged.
+
+## 10 · Build and compatibility
+
+The title, manifest and ending retain Monsterborn: Fang to Crown. Added a description and keyboard instructions. Both the HTML and worker identify phase13-01. The single HTML fell from 6,301,629 to 5,142,781 bytes (18.4% smaller). The six-file demo ZIP is 3,795,955 bytes with index.html at the archive root. Use HTTPS or localhost for offline support. Existing progress remains on the same origin and browser profile. A separate itch.io origin would have its own storage.
 
 A separate, unmodified loopback run compared the HTML, manifest, icons and worker byte for byte, checked title, worker activation and phase13-01 cache, started Laurel, saved and continued while offline. No console warnings or errors were observed in that run. This verifies the local build independently of GitHub publication. Physical device installation, iOS Safari, Android WebView and long-running background eviction are untested.
+
+Before the last grove-only CSS adjustment, in five fresh Chromium contexts per build on loopback, median navigation to a visible New game button fell from 870 ms to 611 ms. Observed ranges were 603–959 and 408–897 ms. Builds were interleaved while other tests ran. This measures the title, excluding offline installation time and Internet latency.
+
+### Outstanding work
+
+- Keep the original eleven forms. Dedicated new sovereign forms, more personal follower stories and deeper consequences for desertion remain design work.
+- The East Road is a small postgame adventure. Separate kingdoms, persistent guild expeditions, rebellions and large-scale settlement economies remain deferred.
+- Instrument more first-time mobile play, especially the first raid, weak gear, long names, crowded corners and endgame time to King. Both journeys finished as advanced forms. The King's alternative was verified in a prepared scenario.
+- Continue cross-browser, real-device, installation and long-session testing. GitHub publication and public HTTP verification are tracked separately from local QA.

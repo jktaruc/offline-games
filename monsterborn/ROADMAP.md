@@ -92,3 +92,4 @@ Companion duty progression and food recruitment are implemented. Longer personal
 Work, southern treaty terms and supply-funded travel passed both campaign replays. Further expansion is optional after the ending.
 The first four optional human holdings, ranked encounters, trust, supplies and a second route to the last King requirement are playable. Persistent guild politics and independent kingdoms are deferred.
 The alpha retains the original art and adds reduced motion, clearer phone labels and lossless background compression. Wider animation work and physical-device performance profiling remain open.
+Phase 9 covers two fresh, control-driven routes and prepared encounters. Phase 10 includes the six-file alpha, versioned caches and local offline continuation. Verify Pages separately for the released commit. Physical phones, Safari, first-time balance feedback and long-session stability remain open.

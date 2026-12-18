@@ -2,6 +2,8 @@
 
 ## phase13-01 · Campaign alpha
 
+[Campaign playtests, measurements and known limits](CAMPAIGN.md)
+
 - Tap a trunk or rock to approach. Tap again or use Attack to gather. Search the bog cart for iron.
 - Check the green trial below your quest, follow the next deed, and see active companions at night. Roads are faster. Resume interrupted walks on the map.
 - Look for a patrol if the crossing is quiet while driving adventurers off the East Road.

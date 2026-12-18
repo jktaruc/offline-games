@@ -277,6 +277,9 @@ body:has(#ov:not([hidden])) #offlineState,body:has(#dlg:not([hidden])) #offlineS
  .stats .nm{flex-wrap:wrap;gap:1px 6px}
  .stats #hform{order:2;flex-basis:100%}
  .stats #hname{max-width:65%}
+ /* Keep the north passage tappable when the grove camera stops scrolling. */
+ .stage.grove #kit{display:none}
+ .stage.grove #trialTrack:not([hidden]){width:calc(50vw - var(--left) - 26px)}
 }
 .stage .quest{position:absolute;left:0;bottom:22px;width:min(395px,45vw);padding:10px 12px}
 .stage .quest[hidden]{display:none}
