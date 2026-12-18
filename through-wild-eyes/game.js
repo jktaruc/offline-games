@@ -98,6 +98,31 @@ function breeze() {
       if (on && enabled) ctx.resume().catch(() => {});
       volume.gain.setTargetAtTime(on && enabled ? 1 : 0, ctx.currentTime, 0.05);
     },
+    // A short synthesised exchange. The pitch contours are gameplay cues.
+    call() {
+      if (!ctx || !enabled) return;
+      for (const [delay, freq] of [
+        [0, 1040],
+        [0.22, 1230],
+        [0.86, 890],
+        [1.14, 1060],
+        [1.43, 1200],
+      ]) {
+        const start = ctx.currentTime + delay,
+          voice = ctx.createOscillator(),
+          gain = ctx.createGain();
+        voice.type = "triangle";
+        voice.frequency.setValueAtTime(freq, start);
+        voice.frequency.exponentialRampToValueAtTime(freq * 1.55, start + 0.07);
+        voice.frequency.exponentialRampToValueAtTime(freq * 0.73, start + 0.19);
+        gain.gain.setValueAtTime(0, start);
+        gain.gain.linearRampToValueAtTime(0.064, start + 0.02);
+        gain.gain.linearRampToValueAtTime(0, start + 0.19);
+        voice.connect(gain).connect(volume);
+        voice.start(start);
+        voice.stop(start + 0.2);
+      }
+    },
     tick(speed, flap) {
       if (!ctx || !enabled) return;
       const t = ctx.currentTime;
@@ -111,19 +136,26 @@ function breeze() {
   };
 }
 const prefKey = "through-wild-eyes.v2";
+let trip,
+  records = {};
 let savedWorld,
   simulation,
   guide,
   storageOK = true,
   protectedSave = false;
+// iPadOS may report a desktop Macintosh user agent in Safari.
+const olderPad =
+  /iPad.*OS 15[_.]|Macintosh.*Version\/15\./.test(navigator.userAgent) &&
+  navigator.maxTouchPoints > 1;
 const prefs = {
-  quality: matchMedia("(pointer:coarse)").matches || innerWidth < 800 ? 1 : 2,
+  quality: olderPad ? 0 : matchMedia("(pointer:coarse)").matches || innerWidth < 800 ? 1 : 2,
   sensitivity: 1,
   reduced: matchMedia("(prefers-reduced-motion)").matches,
   left: false,
   sound: true,
   animal: "cockatoo",
   living: true,
+  adventure: false,
 };
 try {
   const current = JSON.parse(localStorage.getItem(prefKey));
@@ -132,7 +164,12 @@ try {
     current?.version === 2
       ? current.prefs
       : JSON.parse(localStorage.getItem("through-wild-eyes.v1"));
-  if (current?.version === 2) savedWorld = current.world;
+  if (current?.version === 2) {
+    savedWorld = current.world;
+    if (current.adventures?.version === 1)
+      records = { cockatoo: current.adventures.cockatoo, fox: current.adventures.fox };
+    else if (current.adventures) protectedSave = true;
+  }
   if (data && (current?.version === 2 || data.version === 1)) {
     for (const key of Object.keys(prefs))
       if (typeof data[key] === typeof prefs[key]) prefs[key] = data[key];
@@ -142,6 +179,7 @@ if (![0, 1, 2, 3].includes(prefs.quality)) prefs.quality = 1;
 if (!["cockatoo", "fox"].includes(prefs.animal)) prefs.animal = "cockatoo";
 prefs.sensitivity = Math.max(0.5, Math.min(1.6, prefs.sensitivity));
 function save() {
+  if (trip) records[trip.id] = trip.snapshot();
   try {
     if (protectedSave) {
       storageOK = false;
@@ -149,27 +187,40 @@ function save() {
     }
     localStorage.setItem(
       prefKey,
-      JSON.stringify({ version: 2, prefs, world: simulation?.snapshot() ?? savedWorld }),
+      JSON.stringify({
+        version: 2,
+        prefs,
+        adventures: { version: 1, ...records },
+        world: simulation?.snapshot() ?? savedWorld,
+      }),
     );
     storageOK = true;
   } catch {
     storageOK = false;
   }
 }
-function chooseMode(living) {
-  prefs.living = living;
-  $("living").setAttribute("aria-pressed", String(living));
-  $("roam").setAttribute("aria-pressed", String(!living));
+const modes = ["adventure", "living", "roam"];
+function chooseMode(mode) {
+  prefs.living = mode !== "roam";
+  prefs.adventure = mode === "adventure";
+  for (const id of modes) $(id).setAttribute("aria-pressed", String(mode === id));
+  for (const id of ["cockatoo", "fox"]) {
+    const bird = id === "cockatoo";
+    $(id).querySelector("small").textContent = prefs.adventure
+      ? bird
+        ? "Morning chorus"
+        : "Before dawn"
+      : bird
+        ? "Sulphur-crested"
+        : "Grey-headed";
+  }
 }
-chooseMode(prefs.living);
-$("living").onclick = () => {
-  chooseMode(true);
-  save();
-};
-$("roam").onclick = () => {
-  chooseMode(false);
-  save();
-};
+chooseMode(prefs.adventure ? "adventure" : prefs.living ? "living" : "roam");
+for (const mode of modes)
+  $(mode).onclick = () => {
+    chooseMode(mode);
+    save();
+  };
 window.addEventListener("pagehide", () => {
   if (active && prefs.living) save();
 });
@@ -182,6 +233,48 @@ let game,
   busy = false;
 const sheet = $("sheet");
 let page;
+function briefing() {
+  const fresh = trip.seconds < 1 && !trip.index;
+  $("routeIcon").innerHTML = svg(trip.id === "cockatoo" ? "sun" : "moon");
+  $("routeStatus").textContent = fresh
+    ? "Adventure · " + trip.steps.length + " goals"
+    : "Goal " + (trip.index + 1) + " of " + trip.steps.length;
+  $("routeTitle").textContent = trip.route.title;
+  $("story").textContent = trip.route.intro;
+  $("steps").replaceChildren(
+    ...trip.steps.map((step, i) => {
+      const li = document.createElement("li");
+      li.textContent = step.title;
+      if (i < trip.index) li.className = "done";
+      if (i === trip.index) li.setAttribute("aria-current", "step");
+      return li;
+    }),
+  );
+  $("nextTip").textContent = trip.goal.tip + " Tap the objective to refocus.";
+  panel("briefing");
+  $("ok").textContent = fresh ? "Begin flight" : "Continue flight";
+}
+function completed() {
+  if (!trip || trip.goal || !active) return;
+  $("endingTitle").textContent = trip.route.title;
+  $("ending").textContent = trip.route.closing;
+  const time = Math.floor(trip.seconds / 60) + "m " + Math.floor(trip.seconds % 60) + "s";
+  const animal = trip.world.animal;
+  $("results").textContent =
+    Math.round(trip.distance) +
+    " m flown · " +
+    time +
+    " · " +
+    (trip.id === "fox" ? animal.pollinated + " pollinations" : "Flock reunited");
+  panel("finish");
+  $("ok").textContent = "Choose animal";
+}
+$("itinerary").onclick = briefing;
+$("again").onclick = () => {
+  const id = trip.id;
+  $("home").click();
+  start(id);
+};
 function panel(which) {
   if (active) {
     game.stop();
@@ -201,6 +294,10 @@ function panel(which) {
   if (!sheet.open) sheet.showModal();
 }
 function back() {
+  if (page === "finish") {
+    $("home").click();
+    return;
+  }
   if (page === "error") {
     location.reload();
     return;
@@ -209,7 +306,7 @@ function back() {
     location.reload();
     return;
   }
-  if (active && page !== "paused") {
+  if (active && page !== "paused" && page !== "briefing") {
     panel("paused");
     return;
   }
@@ -258,6 +355,7 @@ for (const key of ["quality", "sensitivity", "left", "reduced"]) {
 $("home").onclick = () => {
   sheet.close();
   game.stop();
+  trip = null;
   active = false;
   $("hud").hidden = true;
   $("menu").hidden = false;
@@ -306,9 +404,27 @@ async function prepare() {
   const canvas = $("world");
   const small = matchMedia("(pointer:coarse)").matches || innerWidth < 800;
   loadedQuality = prefs.quality;
-  if (!canvas.getContext("webgl2", { antialias: !small && loadedQuality >= 2, alpha: false })) {
-    fail("This game needs WebGL 2. Open the link in Safari or Chrome, or explore the park map.");
+  const gl2 = canvas.getContext("webgl2", {
+    antialias: !small && loadedQuality >= 2,
+    alpha: false,
+  });
+  const gl = gl2 || canvas.getContext("webgl", { antialias: false, alpha: false });
+  if (
+    !gl ||
+    (!gl2 &&
+      (!gl.getExtension("ANGLE_instanced_arrays") ||
+        !gl.getExtension("OES_element_index_uint") ||
+        gl.getParameter(gl.MAX_VERTEX_ATTRIBS) < 10))
+  ) {
+    fail("3D graphics are unavailable. Try opening in Safari or Chrome, or explore the park map.");
     return;
+  }
+  if (!gl2) {
+    loadedQuality = 0;
+    prefs.quality = 0;
+    $("quality").value = "0";
+    $("quality").disabled = true;
+    $("qualityNote").textContent = "Using Low for WebGL 1 compatibility.";
   }
   const payload = [
     "park.json",
@@ -327,6 +443,8 @@ async function prepare() {
     "../through-wild-eyes/motion.js",
     "../through-wild-eyes/simulation.js",
     "../through-wild-eyes/foraging.js",
+    "../through-wild-eyes/adventures.js",
+    "../through-wild-eyes/flock.js",
     "../through-wild-eyes/flying-fox.js",
   ];
   const controller = new AbortController();
@@ -361,9 +479,9 @@ async function prepare() {
       await script("../through-wild-eyes/species.js");
       if (failed) return;
       progress.value = progress.max;
-      park = habitat(canvas, assets, loadedQuality);
+      park = habitat(canvas, assets, loadedQuality, gl);
       simulation = new LivingWorld(savedWorld);
-      guide = createGuide(park, simulation, save);
+      guide = createGuide(park, simulation, save, audio, completed);
       game = flight(park, audio, prefs, guide);
     }
   } finally {
@@ -386,18 +504,28 @@ async function start(id) {
     active = true;
     const species = wildlife[id];
     prefs.animal = id;
+    trip = prefs.adventure ? new Adventure(species, LivingWorld, records[id]) : null;
+    $("itinerary").hidden = !trip;
+    $("routeKey").hidden = !trip;
+
+    $("hud").classList.toggle("adventure", !!trip);
     $("hud").classList.toggle("living", prefs.living);
-    $("pauseTitle").textContent = prefs.living ? "Living World" : "Free Roam";
+    $("pauseTitle").textContent = trip
+      ? trip.route.title
+      : prefs.living
+        ? "Living World"
+        : "Free Roam";
     $("roamOptions").hidden = prefs.living;
     $("livingOptions").hidden = $("legend").hidden = !prefs.living;
     $("animal").textContent = species.name;
     $("light").value = species.light;
     park.setLight(species.light);
-    game.select(species);
+    game.select(species, trip);
     save();
     game.run();
     audio.play(true);
-    if (document.hidden) panel("paused");
+    if (trip) briefing();
+    else if (document.hidden) panel("paused");
   } catch (err) {
     console.warn(err);
     fail("The park could not start. Check your connection and retry.");

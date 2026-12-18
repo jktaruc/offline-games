@@ -7,7 +7,7 @@ Each row is bounded. Record inputs, screenshots, regression checks and device li
 |0 · Audit|Inspect V2, V3 Wild and Wild, confirm rights, choose renderer.|[Decision](GAME_DESIGN_DOCUMENT.md), [inputs](ASSET_MANIFEST.md), [measurements](MOBILE_PERFORMANCE_BUDGET.md).|
 |1 · Movement|Two Free Roam species on V2, first and third person, assisted contacts, launch, glide and bank.|Two distinct traces, verified grip endpoints, repeat launch, WebKit and Chromium touch checks, offline and failure paths, multi-angle footage and phone evaluation. Hold if controls, contact or readability fail.|
 |2 · Shared simulation|Needs, resource sites, schedules and versioned saves.|[Living World](WILDLIFE_SIMULATION.md) covers renewal, sleep, both drinking behaviours and safe recovery. Migration preserves existing keys. Review first-time guidance and real phone performance before story routes.|
-|3 · First sessions|Morning flock and dusk nectar routes.|Two 5–10 minute loops. New players can find the next action without a walkthrough.|
+|3 · First sessions|Morning flock and dusk nectar routes.|[Two seven-goal routes](GAME_DESIGN_DOCUMENT.md#phase-3-adventures) with guided flight, replay and checkpoint tests. Automated direct routes take 2–2½ minutes. The 5–10 minute first-time player target and physical-device trial remain open.|
 |4 · Progression|Survival intensity, Life Story, skill goals, journal.|Resume each species and stage independently. Free Roam remains open.|
 |5 · Ecosystem|Nearby social agents, path users, disturbance and weather.|Recorded seed changes route choice. Cost stays bounded with distant actors.|
 |6 · Water|Pacific black duck alone.|Paddle, coast, feed, launch from water and land without shoreline clipping.|

@@ -29,6 +29,7 @@
       <h1><small>Through</small>Wild Eyes</h1>
       <div class="start">
         <div id="modes" role="group" aria-label="Game mode">
+          <button id="adventure" aria-pressed="false"><i data-i="pin"></i>Adventures</button>
           <button id="living" aria-pressed="true"><i data-i="branch"></i>Living World</button>
           <button id="roam" aria-pressed="false"><i data-i="wing"></i>Free Roam</button>
         </div>
@@ -83,6 +84,10 @@
         </button>
         <button class="glass round" id="pause" aria-label="Pause"><i data-i="pause"></i></button>
       </div>
+      <button id="chapter" class="glass" aria-labelledby="objective progress" hidden>
+        <i data-i="pin"></i><span id="progress"></span
+        ><strong id="objective" aria-live="polite"></strong>
+      </button>
       <div id="hint" role="status"></div>
       <button id="target" aria-label="Fly to marked perch" hidden>
         <i data-i="branch"></i><span></span>
@@ -113,6 +118,20 @@
     </section>
     <dialog id="sheet">
       <button id="close" class="round" aria-label="Close"><i data-i="close"></i></button>
+      <article id="briefing">
+        <div class="routeHeading"><i id="routeIcon"></i><span id="routeStatus"></span></div>
+        <h2 id="routeTitle"></h2>
+        <p id="story"></p>
+        <ol id="steps"></ol>
+        <p id="nextTip"></p>
+      </article>
+      <article id="finish">
+        <div class="routeHeading"><i data-i="feather"></i>Adventure complete</div>
+        <h2 id="endingTitle"></h2>
+        <p id="ending"></p>
+        <div id="results"></div>
+        <button id="again" class="secondary"><i data-i="branch"></i>Fly another route</button>
+      </article>
       <article id="tips">
         <h2>How to fly</h2>
 
@@ -146,8 +165,10 @@
           >
         </p>
         <small
-          >WASD or arrows to steer · Space to flap · L to land or return · P for a branch · C for
-          camera · E to interact · R to rest · 1–3 to track · Esc to pause</small
+          >In Adventures, tap the objective to track it again. Tap the arrow to face it before
+          take-off or steer towards it in flight. Press G on a keyboard to track your objective.<br /><br />WASD
+          or arrows to steer · Space to flap · L to land or return · P for a branch · C for camera ·
+          E to interact · R to rest · 1–3 to track · Esc to pause</small
         >
       </article>
       <article id="controlsPage">
@@ -176,6 +197,7 @@
         ></canvas>
         <p id="legend" hidden>
           Green circles mark food. Blue diamonds mark water. A white ring marks your target.
+          <span id="routeKey" hidden>The gold line points to your next objective.</span>
         </p>
         <small
           >North is up · White arrow is you · Gold dots are branches<br />© OpenStreetMap
@@ -234,6 +256,9 @@
               <p id="journal"></p>
               <small id="checkpoint"></small>
             </section>
+            <button class="secondary" id="itinerary" hidden>
+              <i data-i="pin"></i>Adventure guide
+            </button>
             <button class="secondary" id="home"><i data-i="wing"></i>Animal &amp; mode</button>
           </div>
           <div>

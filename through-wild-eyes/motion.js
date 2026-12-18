@@ -1,8 +1,8 @@
 // Position is the foot contact point. Heading is clockwise from geographic north.
 function flight(park, audio, settings, guide) {
-  // An already open v1 menu may load this controller after a worker upgrade.
+  // An already open older menu may load this controller after a worker upgrade.
   // Refresh that obsolete menu before a flight starts.
-  if (!guide && !document.getElementById("living")) {
+  if (!document.getElementById("chapter")) {
     location.reload();
     return;
   }
@@ -24,7 +24,7 @@ function flight(park, audio, settings, guide) {
     controls,
     lens,
     restBlend = 1;
-  function select(profile) {
+  function select(profile, journey) {
     if (bot) bot.root.visible = false;
     species = profile;
     controls = species.controller();
@@ -42,7 +42,7 @@ function flight(park, audio, settings, guide) {
       "aria-label",
       species.movement.includes("land") ? "Land on the ground" : "Return to nearest roost",
     );
-    reset(guide.select(species, settings.living, hint));
+    reset(guide.select(species, settings.living, hint, journey));
   }
   const position = new V(),
     desired = new V(),
@@ -304,7 +304,7 @@ function flight(park, audio, settings, guide) {
     }
   }
   function physics(dt) {
-    guide.step(dt, onFoot(), powering());
+    guide.step(dt, onFoot(), powering(), !!approach, velocity);
     clock += dt;
     if (clock > hintUntil && $("hint").textContent) $("hint").textContent = "";
     let x = clamp(
@@ -335,6 +335,11 @@ function flight(park, audio, settings, guide) {
       return;
     }
     const { x: X, y: Y, z: Z } = position;
+    const course = guide.steering(Math.abs(x) > 0.08);
+    if (course) {
+      const angle = delta(atan2(course.x - X, Z - course.z) - heading);
+      x = clamp(angle * 1.6, -1, 1);
+    }
     if (!turnBack && margin(X + sin(heading) * 9, Z - cos(heading) * 9) < 2) {
       turnBack = true;
       hint("Turning back into the park", 2.2);
@@ -522,7 +527,7 @@ function flight(park, audio, settings, guide) {
     }
     camera.updateMatrixWorld();
     park.updateLight(clock);
-    guide.update(position, heading + (rest && usedLook ? yawDrag : 0), rest, approach);
+    guide.update(position, heading + (rest && usedLook ? yawDrag : 0), rest, approach, dt, heading);
     renderer.render(scene, camera);
     audio.tick(velocity, flapping);
     updateHud(rest, clearance);
@@ -665,7 +670,8 @@ function flight(park, audio, settings, guide) {
   function interact() {
     const dest = guide.interact(onFoot(), approach);
     if (!dest) return;
-    if (dest.face) {
+    if (dest.launch) launch();
+    else if (dest.face) {
       heading = atan2(dest.face.x - position.x, position.z - dest.face.z);
       yawDrag = tilt = 0;
       usedLook = false;
@@ -674,6 +680,7 @@ function flight(park, audio, settings, guide) {
   }
   for (const key of ["food", "water", "energy"]) action($(key), () => guide.track(key));
   action($("cue"), interact);
+  action($("chapter"), guide.focusGoal);
   action($("sleep"), () => guide.restHere());
   action($("camera"), view);
   action(land, () => descend(false));
@@ -685,6 +692,7 @@ function flight(park, audio, settings, guide) {
     if (e.repeat) return;
     keys.add(e.code);
     if (e.code === "KeyE") interact();
+    if (e.code === "KeyG") guide.focusGoal();
     if (e.code === "KeyR") guide.restHere();
     if (/^Digit[123]$/.test(e.code))
       guide.track(["food", "water", "energy"][+e.code.slice(-1) - 1]);

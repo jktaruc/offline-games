@@ -1,11 +1,16 @@
 // V2's shared terrain, vector surfaces, structure models and tree profiles.
 // Flight coordinates are metres east, up and south in the explorer's frame.
-function habitat(canvas, [D, detail, base, relief, profiles, groves, context], quality) {
+function habitat(canvas, [D, detail, base, relief, profiles, groves, context], quality, gl) {
   const T = THREE,
     V = T.Vector3;
   const small = matchMedia("(pointer:coarse)").matches || innerWidth < 800;
 
-  const renderer = new T.WebGLRenderer({ canvas, antialias: !small && quality >= 2, alpha: false });
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    context: gl,
+    antialias: !small && quality >= 2,
+    alpha: false,
+  });
   renderer.outputEncoding = T.sRGBEncoding;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(61, 1, 0.024, 390);
@@ -51,9 +56,11 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
   }
   // The far ground only shows through beyond the shared fine surface mask.
   const page = document.createElement("canvas");
-  page.width = 1536;
-  page.height = 2048;
+  const textureScale = quality === 0 ? 0.5 : 1;
+  page.width = 1536 * textureScale;
+  page.height = 2048 * textureScale;
   const ink = page.getContext("2d");
+  ink.scale(textureScale, textureScale);
   ink.translate(640, 960);
   ink.fillStyle = "#a1a585";
   ink.fillRect(-640, -960, 1536, 2048);
@@ -383,7 +390,7 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
   function map(out, player, angle, markSites) {
     const c = out.getContext("2d");
     c.setTransform(2, 0, 0, 2, -200, -20);
-    c.drawImage(page, -640, -960);
+    c.drawImage(page, -640, -960, 1536, 2048);
     for (const p of perches) {
       c.beginPath();
       c.arc(p.pos.x, p.pos.z, 4, 0, Math.PI * 2);
@@ -393,7 +400,7 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
       c.lineWidth = 1.5;
       c.stroke();
     }
-    markSites(c);
+    markSites(c, player);
     c.translate(player.x, player.z);
     c.rotate(angle);
     c.beginPath();

@@ -7,7 +7,7 @@ Phase 2 adds an optional simulation for the cockatoo and grey-headed flying fox.
 * A cockatoo wakes on a seed branch. Crack the pods, face the next tree and take off. After the first meal, a nearby berry spray offers more water than another seed pod. Drink by touching down on dry ground at the water’s edge.
 * A flying fox starts upside down near blossom at dusk. Sip nectar and move to a different flowering tree. A second nectar meal records pollen transfer. A return to the same tree cannot score. A river skim restores water and leaves the animal airborne.
 * Tap food, water or energy to pick a nearby compatible destination. The target stays selected during turns. Tap the direction prompt from rest to face the target. In flight, the prompt turns gold inside the animal’s approach range. The map includes the entire resource network even when individual fruit is too small to render.
-* The journal on pause counts distinct branches and meals, plus pollinations for the fox. This is an open loop. Scripted flock or roost journeys belong to Phase 3.
+* The journal on pause counts distinct branches and meals, plus pollinations for the fox. This is an open loop. Choose Adventures for the Phase 3 flock and roost routes.
 
 ## Rules
 
@@ -34,4 +34,12 @@ The local record `through-wild-eyes.v2` holds version 2 preferences, shared minu
 
 See the [cockatoo](benchmark/seeds.jpg), [fox](benchmark/bloom.jpg) and [resource map](benchmark/mapped.jpg). Five [unit scenarios](../tests/simulation.test.js) cover feeding, renewal, rest, scheduling, energy, pollen and save validation. The [browser scenario](../tests/living.py) uses deterministic simulation time and real touch events. It checks cancellation, assisted arrivals, both water contacts, pollen transfer, sleep, switching modes and restoring progress.
 
-[Wildlife references](SPECIES_DESIGN.md) support broad food and activity choices. The habitat assignments, bank approaches, instant rehydration, flowering hours, compressed time and score for pollen transfer are gameplay abstractions. They cannot establish real local plant distribution or successful fertilisation. The season is fixed. Health, threats, social groups, lineage, story objectives and adjustable survival difficulty remain future work.
+[Wildlife references](SPECIES_DESIGN.md) support broad food and activity choices. The habitat assignments, bank approaches, instant rehydration, flowering hours, compressed time and score for pollen transfer are gameplay abstractions. They cannot establish real local plant distribution or successful fertilisation. The season is fixed. Health, threats, persistent social groups, lineage and adjustable survival difficulty remain future work.
+
+## Adventures and the existing save
+
+Phase 3 uses the same needs, clock, water and interaction rules. Each animal starts its own adventure world at its preferred hour. The flying fox starts at 58 energy to make efficient gliding useful on the long crossing. The separate Living World clock and resources remain unchanged.
+
+[Adventure](../adventures.js) consumes successful meals, contacts, rest, call and drink events. A meal on the wrong branch cannot advance the current destination. Time spent resting, flapping or in an assisted landing does not count as a flock glide. If an earlier detour depleted a required food tree, wait at that branch to advance to renewal or the next activity period. The summary estimates horizontal travel from flight speed.
+
+The v2 save adds an optional `adventures` object with its own version 1. Each species stores a route number, goal index, elapsed simulation seconds, flight distance, accumulated glide time and private Living World snapshot. Resuming uses the last safe branch. Completion retains the next route number and clears that animal’s finished run. The results screen summarises a single flight. There is no permanent leaderboard. Existing v2 data with no adventures starts clean and unknown future schemas are protected.

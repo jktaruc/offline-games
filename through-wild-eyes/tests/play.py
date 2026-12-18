@@ -116,7 +116,17 @@ with sync_playwright() as api:
         status("cockatoo", "Perched")
         tap("cue")
         p.wait_for_function("simulation.animal.meals===1")
-        print("Airplane reload, preferences, Low, both animals and offline feeding OK")
+        tap("pause")
+        tap("home")
+        tap("adventure")
+        tap("fox")
+        p.wait_for_selector("#briefing")
+        tap("ok")
+        status("fox", "Hanging")
+        assert p.is_visible("#chapter")
+        print(
+            "Airplane reload, preferences, Low, both animals, feeding and adventure guide OK"
+        )
         assert not errors, errors
     p.evaluate("world.dispatchEvent(new Event('webglcontextlost',{cancelable:true}))")
     p.wait_for_selector("#error")

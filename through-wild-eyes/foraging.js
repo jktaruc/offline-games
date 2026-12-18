@@ -93,7 +93,41 @@ function drinkingSites(park, skim) {
             !park.trees.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 1.6 * t.scale)),
     );
 }
-function createGuide(park, world, save) {
+function createGuide(park, sandbox, save, audio, completed) {
+  let world = sandbox,
+    route,
+    flock,
+    assist = false,
+    goalTarget = null;
+  function focusGoal() {
+    if (!route?.goal || feedTime) return;
+    choose("goal");
+    notify(route.goal.tip, 5);
+  }
+  function advance() {
+    if (!route.goal) {
+      save();
+      queueMicrotask(completed);
+      return;
+    }
+    setGoal();
+    focusGoal();
+    save();
+  }
+  function setGoal() {
+    const goal = route.goal;
+    goalTarget =
+      goal.event === "drink"
+        ? null
+        : goal.event === "meal"
+          ? forageSites.find((f) => f.id === goal.site)
+          : park.perches[goal.site];
+    $("progress").textContent = route.index + 1 + "/" + route.steps.length;
+    $("objective").textContent = route.label;
+  }
+  function event(kind, id) {
+    if (route?.advance(kind, id)) advance();
+  }
   const cue = $("cue"),
     sleep = $("sleep"),
     direction = $("direction");
@@ -117,7 +151,9 @@ function createGuide(park, world, save) {
   let lastIcon,
     stateText = "";
   function choose(key) {
+    assist = false;
     tracking = key;
+    $("chapter").setAttribute("aria-pressed", String(key === "goal"));
     target = null;
     for (const id of choices) $(id).setAttribute("aria-pressed", String(id === key));
   }
@@ -146,7 +182,13 @@ function createGuide(park, world, save) {
     }
     sleep.querySelector("span").textContent = world.active ? "Rest" : "Sleep";
   }
-  function select(profile, live, hint) {
+  function select(profile, live, hint, journey) {
+    route = journey;
+    assist = false;
+    world = route?.world || sandbox;
+    goalTarget = null;
+    $("chapter").hidden = !route;
+    flock?.(0, null, 0, false, false);
     species = profile;
     enabled = live;
     notify = hint;
@@ -162,29 +204,37 @@ function createGuide(park, world, save) {
     updateMesh ??= forageMesh(park);
     const branch = world.select(species);
     water = drinkingSites(park, species.movement.includes("skim"));
-    choose("food");
+    if (route) setGoal();
+    choose(route ? "goal" : "food");
     refresh();
     return branch;
   }
   function landed(site, drank = false) {
     if (!enabled) return;
     contact = site;
+    assist = false;
     if (site) {
       meshDirty = true;
       world.visit(site.id);
-      if (available.some((f) => f.id === site.id)) choose("food");
+      if (route) {
+        if (site.id === route.goal?.site) choose("goal");
+        else if (tracking === "food" && available.some((f) => f.id === site.id)) choose("food");
+        event("land", site.id);
+      } else if (available.some((f) => f.id === site.id)) choose("food");
       else if (tracking === "energy") choose("energy");
     }
     if (drank) {
       world.drink();
-      choose("food");
+      choose(route ? "goal" : "food");
       refresh();
       notify("River water · Hydration restored");
+      event("drink");
     }
     save();
   }
-  function step(dt, rest, powered) {
+  function step(dt, rest, powered, approach, speed) {
     if (!enabled) return;
+    if (route?.tick(dt, rest, powered, approach, speed)) advance();
     elapsed += dt;
     if (!rest) {
       contact = null;
@@ -193,8 +243,14 @@ function createGuide(park, world, save) {
     if (feedTime > 0) {
       feedTime = Math.max(0, feedTime - dt);
       if (!feedTime) {
+        const previousPollen = world.animal.pollinated;
         const result = world.feed(contact.id);
         notify(result || "This tree is resting");
+        if (result) {
+          event("meal", contact.id);
+          if (route && world.animal.pollinated > previousPollen)
+            notify("Pollen delivered · " + route.goal.title, 4);
+        }
         refresh();
         save();
       }
@@ -208,7 +264,7 @@ function createGuide(park, world, save) {
       notify(world.active ? "Time to forage" : "Sleep on a branch to skip ahead", 4);
     for (const id of healthy)
       if (world.animal[id] < 20) {
-        choose(id);
+        if (!route) choose(id);
         notify(
           {
             food: "Hungry · Find food",
@@ -227,8 +283,20 @@ function createGuide(park, world, save) {
   function pos(t) {
     return t.pos || park.perches[t.id].pos;
   }
-  function update(position, heading, rest, approach) {
+  function update(position, heading, rest, approach, dt, yaw) {
     if (!enabled) return;
+    if (route?.flock && !flock) flock = makeFlock(park);
+    flock?.(dt, position, yaw, rest, !!route?.flock);
+    if (route?.goal) {
+      if (route.goal.event === "glide" && $("objective").textContent !== route.label)
+        $("objective").textContent = route.label;
+      if (!goalTarget)
+        goalTarget = water.reduce(
+          (a, b) =>
+            !a || position.distanceToSquared(b.pos) < position.distanceToSquared(a.pos) ? b : a,
+          null,
+        );
+    }
     // Refresh proximity twice per second. Keep all resources available for
     // map and guidance, but draw the small fruit and flowers only up close.
     if (meshDirty) {
@@ -242,8 +310,10 @@ function createGuide(park, world, save) {
     sleep.hidden = !rest || !contact || feedTime > 0;
     cue.hidden = !!approach;
     if (approach) return;
+    const goal = tracking === "goal" ? route?.goal : null;
+    if (goal && goalTarget) target = goalTarget;
     const options = tracking === "water" ? water : tracking === "energy" ? park.perches : available;
-    if (!target || !options.includes(target)) {
+    if (!target || (!goal && !options.includes(target))) {
       target = null;
       for (const option of options)
         if (
@@ -268,12 +338,36 @@ function createGuide(park, world, save) {
     const destination = pos(target);
     range = position.distanceTo(destination);
     const here = rest && contact && contact.id === target.id;
-    const ready = here || (!rest && range <= species.range);
+    const ready = here || (!rest && range <= species.range && goal?.event !== "glide");
+    if (ready) assist = false;
     const data = foodTypes[target.kind];
-    const title = data?.name || (target.water ? "River" : "Resting tree");
+    const title =
+      data?.name ||
+      (target.water
+        ? "River"
+        : {
+            call: "Flock tree",
+            glide: "Lookout",
+            land: "Lookout",
+            rest: "Fig tree",
+            home: species.id === "fox" ? "Roost" : "Shelter",
+          }[goal?.event] || "Resting tree");
     let text = title + " · " + Math.round(range) + " m";
     if (feedTime) text = "Feeding…";
-    else if (here) text = data ? data.action : world.active ? "Rest here" : "Sleep here";
+    else if (here)
+      text = data
+        ? world.available(target)
+          ? data.action
+          : "Wait for food"
+        : goal?.event === "call"
+          ? "Call flock"
+          : goal?.event === "home"
+            ? "Settle in"
+            : goal?.event === "glide"
+              ? "Take off"
+              : world.active
+                ? "Rest here"
+                : "Sleep here";
     else if (ready)
       text = target.water
         ? species.movement.includes("skim")
@@ -283,10 +377,33 @@ function createGuide(park, world, save) {
     if (text !== stateText) {
       $("actionText").textContent = stateText = text;
     }
-    const line = world.time + " · " + (ready ? title : rest ? "Tap to face" : "Follow arrow");
+    const line =
+      world.time +
+      " · " +
+      (ready
+        ? title
+        : rest
+          ? "Tap to face"
+          : goal
+            ? assist
+              ? "Steering"
+              : "Tap to steer"
+            : "Follow arrow");
     if ($("time").textContent !== line) $("time").textContent = line;
     cue.classList.toggle("ready", Boolean(ready));
-    const icon = ready ? (tracking === "energy" ? "moon" : tracking) : "arrow";
+    const icon = ready
+      ? goal
+        ? data
+          ? "food"
+          : target.water
+            ? "water"
+            : goal.event === "call"
+              ? "wing"
+              : "branch"
+        : tracking === "energy"
+          ? "moon"
+          : tracking
+      : "arrow";
     if (icon !== lastIcon) {
       direction.innerHTML = svg(icon);
       lastIcon = icon;
@@ -319,18 +436,38 @@ function createGuide(park, world, save) {
           ? "Awake at dusk"
           : "Awake at dawn",
     );
-    choose("food");
+    choose(route ? "goal" : "food");
     refresh();
+    event("rest", contact.id);
+    event("home", contact.id);
     save();
   }
   function interact(rest, approach) {
     if (!enabled || !target || approach || feedTime) return;
     if (rest && contact && contact.id === target.id) {
-      if (tracking === "energy") restHere();
+      if (tracking === "goal" && route.goal.event === "call") {
+        audio.call();
+        event("call", contact.id);
+        notify("Two birds answer · Take off and glide", 4);
+      } else if (tracking === "goal" && route.goal.event === "glide") {
+        return { launch: true };
+      } else if (!target.kind) restHere();
       else if (world.available(target)) feedTime = 1.15;
+      else if (tracking === "goal") {
+        // A detour may deplete a later destination. Wait here for renewal.
+        world.minutes = Math.max(world.minutes, world.ready[target.id] || 0);
+        if (!world.available(target)) world.sleep();
+        refresh();
+        save();
+      }
       return;
     }
     if (rest) return { face: pos(target) };
+    if (tracking === "goal" && (range > species.range || route.goal.event === "glide")) {
+      assist = !assist;
+      notify(assist ? "Steering · Move the stick to take over" : "Manual steering");
+      return;
+    }
     if (range > species.range) {
       notify("Get within " + species.range + " m");
       return;
@@ -360,7 +497,7 @@ function createGuide(park, world, save) {
       ? "Saved at your last branch"
       : "Session only · Storage unavailable";
   }
-  function markMap(ctx) {
+  function markMap(ctx, player) {
     if (!enabled) return;
     function mark(site, color, r, square = false) {
       const p = pos(site);
@@ -380,6 +517,19 @@ function createGuide(park, world, save) {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
+    if (route && goalTarget) {
+      const end = pos(goalTarget);
+      ctx.save();
+      ctx.strokeStyle = "#ffda60";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.z);
+      ctx.lineTo(end.x, end.z);
+      ctx.stroke();
+      ctx.restore();
+      mark(goalTarget, "#ffda60", 10);
+    }
     available.forEach((f) => mark(f, "#94ff85", 6));
     water.forEach((w) => mark(w, "#72ddff", 7, true));
     if (target) mark(target, null, 12);
@@ -391,6 +541,11 @@ function createGuide(park, world, save) {
     update,
     summary,
     track,
+    focusGoal,
+    steering(manual) {
+      if (manual) assist = false;
+      return assist && target ? pos(target) : null;
+    },
     restHere,
     interact,
     markMap,

@@ -40,3 +40,25 @@ Open the [portrait](benchmark/menu-portrait.jpg) or [landscape](benchmark/menu-l
 The default for a new player is [Living World](WILDLIFE_SIMULATION.md). The [portrait](benchmark/menu-portrait.jpg) and [landscape](benchmark/menu-landscape.jpg) selectors lead with the animals. Omit location names from the title, interface, accessibility labels and launch prompts. Players can recognise the landscape through the architecture, river and approaches. Retain source attribution.
 
 The [first feeding opportunity](benchmark/seeds.jpg) appears within reach at launch. The player can then look for a wetter meal, head for the bank or keep flying. A [dusk departure](benchmark/bloom.jpg) offers an alternative choice between figs and another compatible blossom. Free Roam retains manual lighting, launch sites and unlimited flight. Observe whether first-time players can discover a second feeding site and drink without instructions before building Phase 3 routes.
+
+## Phase 3 adventures
+
+Choose **Adventures** on the [portrait](benchmark/menu-portrait.jpg) or [landscape](benchmark/menu-landscape.jpg) selector. Both animals are immediately available. Each route has seven goals and its own clock. Returning players retain their chosen mode. New players still start with Living World selected.
+
+|Goal|[Morning chorus](benchmark/cockatoo-brief.jpg)|[Before dawn](benchmark/fox-brief.jpg)|
+|---|---|---|
+|1|Launch from the hillside, reach the neighbouring tree and eat its berries.|Drop at dusk and hang beneath a flowering gum to sip nectar.|
+|2|Find seed pods in the eastern grove and crack them.|Carry pollen to the far grove and sip nectar there.|
+|3|Reach the meeting branch, call and hear two replies.|Find a fig tree and feed while hanging.|
+|4|[Glide together](benchmark/formation.jpg) for eight seconds across as many glides as necessary.|Rest on that branch to recover flight energy.|
+|5|Land at a high lookout with the flock.|Take water on the wing.|
+|6|Drink on the bank.|Visit a flowering tree on the far bank.|
+|7|Guide the flock to shelter, perch and [settle in](benchmark/cockatoo-complete.jpg).|Return to the original roost and [settle in](benchmark/fox-complete.jpg).|
+
+Allow detours for food, water and rest. The objective button returns the player to route guidance. The [map](benchmark/fox-map.jpg) shows a direct bearing to the current goal. The line does not imply obstacle clearance. New players can tap the direction prompt to align before launch and ask for steering assistance in flight. The player controls height, powered flight, glide and final approach. The adventure guide in Pause repeats the current tip.
+
+### What the benchmark shows
+
+In the [touch test](../tests/adventure.py) both animals completed their routes without repositioning or directly advancing the objective index. A reload after the second goal checked resumption from the last branch. The test uses a controlled clock, instant decisions, a direct heading and frequent assisted arrivals. The first cockatoo route logged about 1,103 m in 2m 00s. The first flying fox route logged about 812 m in 2m 29s and two pollinations. It excludes time spent in menus or thinking between inputs. These runs are shorter than the 5–10 minute first-session target. Measure first-time navigation, missed approaches, detours and enjoyment with players before setting a duration or moving to broader progression. No delay or compulsory grinding has been added for pacing.
+
+Each replay alternates selected branches while keeping the same behaviours and stretch of landscape. The first routes passed in WebKit and Chromium. The alternate branches passed a second Chromium run with a 1,086 m cockatoo trip (1m 59s) and 697 m flying fox trip (2m 07s). The two flock companions respond to a call, circle a resting bird and bank into formation in flight. They do not yet navigate complex foliage, occupy individual roost branches or maintain long-term relationships. The night story has no hard deadline. A player who misses a flowering window can wait on the branch. The score represents a game interpretation of pollen transfer.

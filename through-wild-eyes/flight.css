@@ -657,6 +657,7 @@ dialog {
     height: 80%;
     top: 8%;
     background-size: auto, cover;
+    -webkit-mask-image: linear-gradient(transparent, black 24%, black 78%, transparent);
     mask-image: linear-gradient(transparent, black 24%, black 78%, transparent);
   }
   h1 {
@@ -676,6 +677,7 @@ dialog {
     height: min(56%, 105vw);
     top: 45%;
     transform: translateY(-50%);
+    -webkit-mask-image: linear-gradient(transparent, #000 19%, #000 81%, transparent);
     mask-image: linear-gradient(transparent, #000 19%, #000 81%, transparent);
   }
   .start {
@@ -969,5 +971,201 @@ dialog {
   #hud.living #hint {
     top: calc(var(--t) + 5px);
     max-width: 39vw;
+  }
+}
+/* The active objective doubles as a shortcut back from a food or water detour. */
+#chapter {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--t) + 62px);
+  min-height: 44px;
+  padding: 0 15px;
+  font-size: 13px;
+  width: max-content;
+  max-width: 54vw;
+  white-space: nowrap;
+}
+#chapter:active {
+  transform: translateX(-50%) scale(0.96);
+}
+#chapter[aria-pressed="true"] {
+  border-color: #ffdf97b0;
+}
+#chapter i,
+#progress {
+  color: #ffdc83;
+}
+#chapter[aria-pressed="false"] {
+  background: #265248;
+}
+#progress {
+  font-variant-numeric: tabular-nums;
+}
+#hud.adventure #hint {
+  top: calc(var(--t) + 112px);
+}
+.routeHeading {
+  display: flex;
+  align-items: center;
+  color: #406b55;
+  gap: 8px;
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.routeHeading i {
+  width: 22px;
+  height: 22px;
+}
+#briefing h2,
+#finish h2 {
+  margin-bottom: 8px;
+}
+#briefing p,
+#finish p {
+  line-height: 1.45;
+  margin: 10px 0;
+}
+#steps {
+  display: grid;
+  counter-reset: stages;
+  list-style: none;
+  gap: 1px;
+  padding: 0;
+  margin: 14px 0;
+}
+#steps li {
+  counter-increment: stages;
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+  gap: 10px;
+  font-size: 14px;
+  color: #46576a;
+}
+#steps li::before {
+  content: counter(stages);
+  display: grid;
+  place-content: center;
+  border-radius: 50%;
+  font-size: 12px;
+  background: #23394a12;
+  width: 23px;
+  height: 23px;
+}
+#steps li.done {
+  color: #408263;
+}
+#steps li.done::before {
+  content: "✓";
+  background: #d5ebd7;
+}
+#steps li[aria-current] {
+  color: #fff9de;
+  background: #19374a;
+  border-radius: 16px;
+}
+#steps li[aria-current]::before {
+  background: #ffe095;
+  color: #19374a;
+}
+#nextTip,
+#results {
+  background: #f5edd6;
+  border-radius: 16px;
+  color: #424431;
+  padding: 12px 14px;
+  font-size: 14px;
+}
+#results {
+  margin: 15px 0;
+}
+@media (max-width: 670px) {
+  #modes {
+    position: relative;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 3px;
+    margin-left: 0;
+  }
+  #modes button {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  #modes button[aria-pressed="false"] i {
+    display: none;
+  }
+  #chapter {
+    top: calc(var(--t) + 116px);
+    font-size: 12px;
+    max-width: 92vw;
+    padding: 0 12px;
+  }
+  #hud.adventure #hint {
+    top: calc(var(--t) + 166px);
+    font-size: 12px;
+    max-width: 88vw;
+  }
+}
+@media (max-width: 365px) {
+  #modes button {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  #modes i {
+    display: none;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  #modes button {
+    padding: 0 14px;
+  }
+  #chapter {
+    top: calc(var(--t) + 53px);
+    font-size: 12px;
+    max-width: 47vw;
+  }
+  #hud.adventure #hint {
+    top: calc(var(--t) + 102px);
+    padding: 4px 10px;
+    font-size: 11px;
+    max-width: 54vw;
+  }
+  #steps {
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    margin: 4px 0;
+  }
+  #steps li {
+    font-size: 12px;
+    padding: 3px 7px;
+  }
+  #briefing p {
+    font-size: 13px;
+    margin: 4px 0;
+  }
+  #nextTip {
+    padding: 6px 9px;
+  }
+  #briefing h2 {
+    font-size: 27px;
+  }
+  .routeHeading {
+    font-size: 11px;
+    margin-bottom: 5px;
+  }
+}
+@media (max-width: 670px) and (orientation: landscape) {
+  #chapter {
+    top: var(--t);
+    font-size: 11px;
+    padding: 0 8px;
+    max-width: 39vw;
+  }
+  #hud.adventure #hint {
+    top: calc(var(--t) + 53px);
+    max-width: 37vw;
   }
 }

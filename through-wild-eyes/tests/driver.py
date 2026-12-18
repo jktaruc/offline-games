@@ -21,6 +21,7 @@ hook = """
    get target(){return focus?.id},
    get sitesVisible(){return [...rigs.values()].filter(r=>r.root.visible).length}
   };
+  window.sim.capture=renderer.render.bind(renderer,scene,camera);
   renderer.render=()=>{};
 """
 src = src.replace(

@@ -31,3 +31,9 @@ Both species launch from every one of 24 starting branches. Each short flight mu
 ## Phase 2 habitat contacts
 
 The guide nominates an in-range food or rest branch for the existing approach controller. Water uses a separate destination on the same clearance curve. For the cockatoo the endpoint lies on dry ground beside the water. For the flying fox the controller skips the landing flare, passes 55 mm above the water plane and resumes flight at 6 m/s with a short boost. This represents skimming in play. Drinking is awarded only on arrival, and a flap cancels the approach. The water test checks the endpoint against the rendered height and verifies the fox gains altitude afterwards. While feeding, a short nod overlays the existing rig pose. Exact beak or tongue contact still needs close-up animation review.
+
+## Phase 3 guidance and companions
+
+A route can supply a target to the existing contact controller. A tap on a distant arrow steers along its bearing using the species’ normal bank and turn limits. Stick input, a target change or entering approach range releases that assistance. Altitude, gliding and final approach stay under player control. The route line and target arrow use the same 3D branch or shoreline point as the contact calculation.
+
+After the meeting call, two companion rigs share geometry and material. Each uses a body, two shoulder pivots and two wrists. Offsets circle a perched animal and move ahead of the player in flight, with height clamped against the terrain, water and structures. The two birds have different wing phases and respond to turning and lag. Broader autonomous flock simulation belongs to a later phase.
