@@ -1,12 +1,12 @@
 // Local save with schema versioning. Key 'twe-v3-save'. Explorer saves ('ppark-stamps', 'ppark-v3*') are never touched.
 // Each species keeps its own progress record.
-export const SAVE_KEY = 'twe-v3-save', SCHEMA = 3;
+export const SAVE_KEY = 'twe-v3-save', SCHEMA = 4;
 const blank = () => ({
   schema: SCHEMA, created: Date.now(), current: 'cockatoo', mode: 'free',
   settings: { preset: null, time: null, weather: 'calm', assist: true, freeNeeds: false, timeFlow: false, intensity: 'normal', sens: 1, lefty: false, updown: false, reduced: false, subtitles: true,
     audio: { master: 0.8, ambience: 0.7, effects: 0.8, calls: 0.8 } },
   species: {},                      // id -> { pos:[x,y,z], yaw, state, site, stage, skills:{}, discoveries:[], records:{}, flights, distance }
-  achievements: [], encyclopedia: [], photos: 0, tutorials: {},
+  achievements: [], encyclopedia: [], codex: [], photos: 0, tutorials: {},
 });
 // migrations[n] upgrades a save from schema n to n+1
 const migrations = {
@@ -16,19 +16,25 @@ const migrations = {
   2: s => { const st = s.settings || {}; st.freeNeeds = !!st.meters; delete st.meters; st.timeFlow ??= false; st.intensity ??= 'normal'; s.settings = { ...blank().settings, ...st };
     for (const v of Object.values(s.species || {})) { v.stats ||= { feeds: 0, drinks: 0, pollinated: 0, closeCalls: 0 }; v.story ||= {}; v.food ||= []; }
     s.schema = 3; return s; },
+  // 3 → 4: Life Story progress, field notes, mastery stats
+  3: s => { s.codex ||= []; for (const v of Object.values(s.species || {})) { v.life ||= { gen: 1, chapter: 0, done: [] }; v.stats ||= {}; v.stats.perches ||= 0; v.stats.roofs ||= []; v.stats.dawnHome ||= 0; v.kmXP ||= Math.floor((v.distance || 0) / 1000); } s.schema = 4; return s; },
 };
 export function migrate(s) {
   if (!s || typeof s !== 'object') return blank();
   let v = Number.isInteger(s.schema) ? s.schema : 0;
   while (v < SCHEMA) { const m = migrations[v]; if (!m) return blank(); s = m(s); v = s.schema; }
   if (v > SCHEMA) return s;                                                   // from a newer build: keep as is
+  // fill in any settings a save is missing (a hand-edited or partly written save must not stop the game starting)
+  const d = blank().settings; s.settings = { ...d, ...(s.settings || {}) }; s.settings.audio = { ...d.audio, ...(s.settings.audio || {}) };
+  s.species ||= {};
   return s;
 }
 export function loadSave() { try { return migrate(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')); } catch { return blank(); } }
 export function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); return true; } catch { return false; } }
 export function speciesRecord(s, id) {          // always returns a complete record, whatever an older or imported save held
   const r = (s.species[id] ||= {}); r.stage ||= 'Adult'; r.skills ||= {}; r.discoveries ||= []; r.records ||= {}; r.flights ||= 0; r.distance ||= 0;
-  r.stats ||= {}; for (const k of ['feeds', 'drinks', 'pollinated', 'closeCalls']) r.stats[k] ||= 0; r.story ||= {}; r.food ||= []; return r;
+  r.stats ||= {}; for (const k of ['feeds', 'drinks', 'pollinated', 'closeCalls', 'perches', 'dawnHome']) r.stats[k] ||= 0; r.stats.roofs ||= []; r.story ||= {}; r.food ||= [];
+  r.life ||= { gen: 1, chapter: 0, done: [] }; r.life.done ||= []; r.kmXP ||= 0; s.codex ||= []; return r;
 }
 export function exportSave(s) {
   const blob = new Blob([JSON.stringify(s, null, 1)], { type: 'application/json' }), a = document.createElement('a');

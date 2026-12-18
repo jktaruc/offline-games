@@ -5,6 +5,8 @@ import { CAMP } from './ambient.js';
 import { NEED_KEYS, NEED_LABEL } from './needs.js';
 import { SENSE } from './senses.js';
 import { FOOD } from './resources.js';
+import { LIFE } from './life.js';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -54,9 +56,12 @@ export class HUD {
     document.documentElement.style.setProperty('--statusH', ($('status').offsetHeight + 8) + 'px');
     // objective card + guidance arrow
     const st = g.story, ob = $('obj');
-    if (st && !st.done) { ob.hidden = false; $('objHead').textContent = `${st.def.title} · ${st.i + 1}/${st.total}`; $('objText').textContent = st.step.text;
+    ob.classList.toggle('opt', !st && !!g.dyn?.cur);
+    if (st && !st.done) { ob.hidden = false; $('objHead').textContent = g.mode === 'life' ? `${LIFE[sp.id].stages[st.def.stage]} · ${st.def.title} · ${st.i + 1}/${st.total}` : `${st.def.title} · ${st.i + 1}/${st.total}`; $('objText').textContent = st.step.text;
       const tg = g.objTarget; $('objNav').hidden = !tg;
       if (tg) { const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; } }
+    else if (g.dyn?.cur) { ob.hidden = false; $('objHead').textContent = (g.mode === 'survival' ? `Survival · ${g.survivedText()} · ` : '') + 'Optional (tap to skip)'; $('objText').textContent = g.dyn.cur.text;
+      const tg = g.objTarget; $('objNav').hidden = !tg; if (tg) { const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; } }
     else if (g.mode === 'survival') { ob.hidden = false; $('objHead').textContent = `Survival · ${g.save.settings.intensity}`; $('objText').textContent = `Survived ${g.survivedText()}`; $('objNav').hidden = true; }
     else ob.hidden = true;
     // landing marker over the highlighted branch
@@ -111,13 +116,25 @@ export class HUD {
     $('menuX').onclick = () => this.closeMenu();
     $('mFree').onclick = () => { g.setMode('free'); this.closeMenu(); };
     $('mStory').onclick = () => { g.setMode('story'); this.closeMenu(); };
+    $('mLife').onclick = () => { g.setMode('life'); this.closeMenu(); };
     $('mSurv').onclick = () => { g.setMode('survival'); this.closeMenu(); };
     $('mLab').onclick = () => { g.setMode('lab'); this.closeMenu(); };
     $('sExport').onclick = () => g.exportSave(); $('sImport').onchange = e => g.importSave(e.target.files[0]); $('sReset').onclick = () => { if (confirm('Erase Through Wild Eyes progress on this device?')) g.resetSave(); };
   }
   openMenu() { $('menu').classList.add('on'); this.g.paused = true; this.renderStats(); $('mStory').textContent = this.g.animal.species.id === 'flyingfox' ? 'Story: First Night' : 'Story: First Day'; }
   closeMenu() { $('menu').classList.remove('on'); this.g.paused = false; }
+  renderProgress() {
+    const g = this.g, sp = g.animal.species.id, r = g.rec(), L = LIFE[sp], life = r.life;
+    $('lifeBox').innerHTML = `<div class="small">Generation ${life.gen} · now: <b>${L.stages[L.chapters[Math.min(life.chapter, 4)].stage]}</b></div><div class="lc">${L.chapters.map((c, i) => `<span class="${life.done.includes(c.id) ? 'done' : ''} ${i === life.chapter ? 'cur' : ''}">${i + 1}. ${c.title}${life.done.includes(c.id) ? ' ✓' : ''}</span>`).join('')}</div><button class="btn pri" id="lifeGo">${life.done.length ? 'Continue life' : 'Begin life'}: ${L.chapters[Math.min(life.chapter, 4)].title}</button>`;
+    $('lifeGo').onclick = () => { g.setMode('life'); this.closeMenu(); };
+    $('skillsBox').innerHTML = Object.entries(SKILLS).map(([k, S]) => { const xp = r.skills[k] || 0, l = skillLevel(k, xp), lo = S.steps[l], hi = S.steps[Math.min(5, l + 1)], p = l >= 5 ? 1 : (xp - lo) / (hi - lo);
+      return `<div class="sk"><span>${S.label}</span><span>Level ${l}/5</span><i><b style="width:${Math.round(p * 100)}%"></b></i><small>${l ? S.effect(l) : 'practise to improve'} · ${Math.floor(xp)} ${S.unit}</small></div>`; }).join('');
+    $('masteryBox').innerHTML = MASTERY[sp].map(m => { const v = m.value(r), t = tierOf(m, v); return `<div class="ms"><span>${m.label}: ${m.fmt ? m.fmt(v) : v}${t === 'Gold' ? '' : ` / ${m.fmt ? m.fmt(m.tiers[t === 'Silver' ? 2 : t === 'Bronze' ? 1 : 0]) : m.tiers[t === 'Silver' ? 2 : t === 'Bronze' ? 1 : 0]}`}</span><span class="tier ${t}">${t || '–'}</span></div>`; }).join('');
+    const C = g.save.codex || [], mine = Object.entries(NOTES).filter(([id, n]) => !n.species || n.species === sp);
+    $('notesBox').innerHTML = mine.filter(([id]) => C.includes(id)).map(([id, n]) => `<div class="note"><b>${n.title}</b> · <span class="small">${n.cat}</span><br>${n.text}<em>Source: ${n.src}</em></div>`).join('') + `<p class="small">${mine.filter(([id]) => C.includes(id)).length} of ${mine.length} notes found for this animal. Watch, explore and try things to find more.</p>`;
+  }
   renderStats() {
+    this.renderProgress();
     const g = this.g, rows = Object.entries(g.save.species).map(([id, r]) => { const st = r.stats || {}, sv = r.records?.survival || {}, story = Object.values(r.story || {})[0];
       return `<li><b>${SPECIES[id]?.name || id}</b>: ${r.flights || 0} flights, ${((r.distance || 0) / 1000).toFixed(2)} km, ${st.feeds || 0} feeds, ${(r.discoveries || []).length} places${st.pollinated ? `, ${st.pollinated} trees pollinated` : ''}${story?.done ? `, story done (best ${story.best} min)` : ''}${Object.keys(sv).length ? `, survival best ${Object.entries(sv).map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}${r.records?.lab ? `, Flight Lab best ${r.records.lab.time}s ${r.records.lab.medal || ''}` : ''}</li>`; });
     $('stats').innerHTML = rows.length ? rows.join('') : '<li>No flights yet.</li>';

@@ -14,12 +14,13 @@ const V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const fwd = (yaw, out = new V()) => out.set(-Math.sin(yaw), 0, -Math.cos(yaw));
 const TRUNK_R = [0.45, 0.35, 1.0, 0.35, 0.6], TREE_H = [27, 15, 15, 11, 21], CROWN_R = [6, 5, 8, 3.5, 8.5];
+export { TREE_H, CROWN_R };
 
 /* ------------------------------------------------------------------ flight */
 export class FlightMotor {
   constructor(cfg) { this.c = cfg; }
   update(a, dt, I, env, o) {
-    const F = this.c, x = clamp(I.x, -1, 1), y = clamp(I.y + (I.ascend ? 1 : 0) - (I.descend ? 1 : 0), -1, 1);
+    const F = a.F || this.c, x = clamp(I.x, -1, 1), y = clamp(I.y + (I.ascend ? 1 : 0) - (I.descend ? 1 : 0), -1, 1);
     a.boost = Math.max(0, a.boost - dt);
     const tired = o.meters && a.energy <= 0;
     a.flapping = (I.flap || a.boost > 0) && !(tired && a.boost <= 0 && Math.sin(a.t * 9) < 0.4);
@@ -49,8 +50,10 @@ export class FlightMotor {
     const floor = env.floor(a.pos.x, a.pos.z), water = env.overWater(a.pos.x, a.pos.z);
     // assisted clearance: look ahead along the path and lift over rising ground and roofs (after Codex's cockatoo)
     if (o.assist) {
+      // over the river the terrain model can sit above the water surface, so use the water surface there (or skimming lifts you off)
+      const nearWater = water || floor < env.waterLevel + 3;
       for (let i = 2; i <= 18; i += 2) {
-        const px = a.pos.x + f.x * i, pz = a.pos.z + f.z * i, req = env.floor(px, pz) + 0.7 - i * 0.55;
+        const px = a.pos.x + f.x * i, pz = a.pos.z + f.z * i, req = (nearWater && env.overWater(px, pz) ? env.waterLevel : env.floor(px, pz)) + 0.7 - i * 0.55;
         if (req > a.pos.y && !(a.wantLand)) { a.pos.y = Math.min(req, a.pos.y + dt * 6); a.vy = Math.max(a.vy, 0); }
       }
     }
@@ -101,7 +104,7 @@ export class ApproachMotor {
     for (let i = 1; i < n; i++) prof[i] = Math.max(prof[i], prof[i - 1] - slope);
     for (let i = n - 1; i > 0; i--) prof[i] = Math.max(prof[i], prof[i + 1] - slope);
     for (let j = 0; j < 6; j++) { const c = prof.slice(); for (let i = 1; i < n; i++) prof[i] = Math.max(c[i], (c[i - 1] + 2 * c[i] + c[i + 1]) * 0.25); }
-    const peak = Math.max(...prof), cruise = a.species.flight.cruise;
+    const peak = Math.max(...prof), cruise = (a.F || a.species.flight).cruise;
     a.approach = { target, path, prof, t: 0, duration: Math.max(1.3, len / (cruise * 0.8) + 0.7, (2 * peak - start.y - to.y) / 6.5) };
   }
   update(a, dt) {
@@ -130,7 +133,8 @@ export class BranchMotor {
   update(a, dt, I, env) {
     const s = a.site; if (!s) return 'ground';
     // sidle along the branch (bounded), turn around with the stick pulled back
-    a.along = clamp(a.along + I.x * this.c.sidle * dt * (Math.abs(Math.cos(a.yaw - s.yaw)) > 0.5 ? Math.sign(Math.cos(a.yaw - s.yaw)) : 1), -0.6, 0.6);
+    const lim = s.hollow ? 0.04 : 0.6;                                     // at a hollow, stay on the lip
+    a.along = clamp(a.along + I.x * this.c.sidle * dt * (Math.abs(Math.cos(a.yaw - s.yaw)) > 0.5 ? Math.sign(Math.cos(a.yaw - s.yaw)) : 1), -lim, lim);
     const p = this.c.contact === 'top' ? s.top : s.bottom;
     a.pos.set(p.x + s.dir.x * a.along, p.y + s.dir.y * a.along, p.z + s.dir.z * a.along);
     if (I.y < -0.75 && !a.turnLock) { a.faceYaw = wrap(a.faceYaw + Math.PI); a.turnLock = true; } if (I.y > -0.3) a.turnLock = false;
@@ -144,6 +148,18 @@ export class BranchMotor {
     return null;
   }
   // nearest other branch in the direction the animal is facing (same tree or a touching neighbour)
+  // how many branches are within reach of this site (cached per site, so the HUD can hide the button)
+  reach(a, env) {
+    const s = a.site; if (!s) return 0;
+    if (this._rs === s.id) return this._rn;
+    const kind = this.c.contact, here = kind === 'top' ? s.top : s.bottom; let n = 0;
+    for (const ti of env.branches.treesNear(here.x, here.z, this.c.hop + 10)) {
+      const m = env.branches.local[env.trees[ti].t].length;
+      for (let i = 0; i < m; i++) { const o = env.branches.site(ti, i); if (!o || o.id === s.id || o.r < this.c.minR) continue;
+        const d = (kind === 'top' ? o.top : o.bottom).distanceTo(here); if (d <= this.c.hop && d >= 0.35) n++; }
+    }
+    this._rs = s.id; this._rn = n; return n;
+  }
   clamber(a, env) {
     const s = a.site, f = fwd(a.yaw + (a.lookYaw || 0)), here = a.pos, kind = this.c.contact;
     let best = null, bs = 1e9;
@@ -214,6 +230,15 @@ export class Animal {
     this.flight = new FlightMotor(species.flight); this.approachM = new ApproachMotor();
     const bc = species.perch || species.hang; this.branch = bc ? new BranchMotor(bc) : null;
     this.ground = new GroundMotor(species.ground); this.climbM = species.climb ? new ClimbMotor(species.climb) : null;
+    this.F = species.flight; this.mods = {};
+  }
+  /* life stage, carrying young and skills adjust the species' flight numbers for this animal only.
+     m: { size, cruise, turn, climb, flapCost, range (×), rangeAdd (+ m) } */
+  setMods(m = {}) {
+    const B = this.species.flight, k = v => v ?? 1; this.mods = m;
+    this.F = { ...B, cruise: B.cruise * k(m.cruise), glide: B.glide * k(m.cruise), max: B.max * k(m.cruise), turn: B.turn * k(m.turn), climb: B.climb * k(m.climb),
+      cost: { flap: B.cost.flap * k(m.flapCost), glide: B.cost.glide * k(m.flapCost) }, range: B.range * k(m.range) + (m.rangeAdd || 0) };
+    this.model.root.scale.setScalar(k(m.size));
   }
   emit(e) { this.events.push(e); }
   get contact() { return (this.species.perch || this.species.hang).contact; }
@@ -229,11 +254,11 @@ export class Animal {
   target(range) {
     const sp = this.species, k = this.contact;
     if (this.state !== 'fly') return null;
-    return this.env.branches.nearest(this.pos, this.yaw, range ?? sp.flight.range, k, (sp.perch || sp.hang).minR);
+    return this.env.branches.nearest(this.pos, this.yaw, range ?? this.F.range, k, (sp.perch || sp.hang).minR);
   }
   actions() {
     const s = this.state, sp = this.species, out = [];
-    if (s === 'perch' || s === 'hang') { out.push({ id: 'takeoff', label: s === 'hang' ? 'Let go' : 'Take off', primary: true }); out.push({ id: 'clamber', label: s === 'hang' ? 'Climb across' : 'Hop across' }); }
+    if (s === 'perch' || s === 'hang') { out.push({ id: 'takeoff', label: s === 'hang' ? 'Let go' : 'Take off', primary: true }); if (!this.site?.hollow && this.branch && this.env && this.branch.reach(this, this.env) > 0) out.push({ id: 'clamber', label: s === 'hang' ? 'Climb across' : 'Hop across' }); }
     else if (s === 'ground') {
       out.push({ id: 'takeoff', label: sp.flight.groundTakeoff ? 'Take off (hold)' : 'Take off', primary: true, hold: !!sp.flight.groundTakeoff });
       if (this.climbM && this.ground.trunkAhead(this, this.env) !== null) out.push({ id: 'climb', label: 'Climb trunk' });

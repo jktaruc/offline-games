@@ -129,33 +129,101 @@ These are the **Story** chapters, each 5–10 minutes. Steps are guided by an ob
 
 If an animal becomes exhausted in a story, it wakes in a safe roost and carries on, and the end screen counts it as a close call.
 
-## Phase 4, started early: Survival mode
+## Phase 4: objectives and progression (done)
+
+### Survival mode
 
 - Needs at the chosen intensity; the clock runs at 1 game hour per real minute (Realistic: a quarter of that).
 - Exhaustion ends the run with a summary and a personal best per species and intensity. Relaxed never ends.
 
-## Also in this update
+### Life Story
 
-- **The park is never named in the game.** Places are described as an animal might know them ("The big white house on the rise", "The stone gate by the city"). Locals should recognise the place without being told. Licence credits stay in the menu.
-- **iPadOS 15 (Safari 15) can start the game.** The shared three.js r187 bundle used class static blocks, which need Safari 16.4. It is now down-levelled with esbuild for Safari 15, which also fixes the v3 explorer on iPadOS 15. Safari 15 and older start on Low, which now uses a lighter player cockatoo, 2 AI cockatoos and 350 camp bats. This was tested by emulating the iPadOS 15 user agent; a real iPad mini 4 has **not** been tested.
+Five chapters per species, from juvenile to parent, built on the Story framework. Each chapter sets the life stage, so a juvenile flies slower, turns wider and tires sooner. Steps done early still count. The last chapter ends with **Continue as your chick / pup**, which starts generation 2 at chapter 1 and keeps the record of completed chapters.
 
-## Next: Phase 4, objectives and progression (recommended)
+| Cockatoo | What you do |
+|---|---|
+| 1. Fledgling | Hop between branches of the nest tree, fly to your parent in the next tree, follow it down to the grass and forage beside it. |
+| 2. First Day | The Phase 3 story. |
+| 3. Home Range | Visit 3 places, feed at 3 spots, land on a rooftop, fly a 4-ring course between the trees. |
+| 4. Lookout | Join the flock, keep watch from a high perch while it feeds, screech when a person walks towards it, then lead it to a new lawn. |
+| 5. Raising Chicks | Find a mate, find a hollow in a big old gum, carry food back to the chicks 3 times, watch the chick's first flight. |
 
-1. **Life Story:** juvenile to parent for both species, built from more chapters on the Story framework:
-   - cockatoo: hollow search, pairing, raising chicks;
-   - flying-fox: first flight from the camp as a juvenile (young fly at about 3 months), then established colony
-     member, then parent.
-2. **Dynamic objectives** from the world state: flowering shifts, a crowded picnic lawn, a storm.
-3. **Discoveries and an encyclopedia,** with sources.
-4. **Species mastery,** turning Flight Lab into bronze, silver and gold challenges.
+| Flying-fox | What you do |
+|---|---|
+| 1. Crèche | A young bat in the camp: hang in 4 camp trees, climb across a branch, call to the colony. Near dawn your mother returns; hang beside her. |
+| 2. First Night | The Phase 3 story. |
+| 3. Long Night | Feed at 3 flowering gums and a fig, range 600 m from the camp, be home before sunrise. |
+| 4. A Place in the Camp | Claim a high branch, move lower out of the midday heat, rest through the afternoon, skim the river at dusk. |
+| 5. Raising a Pup | Forage while carrying your pup (slower, heavier), leave it in the crèche, feed again, get back to it before sunrise; weeks later, lead it on a flight round the camp. |
 
-**Then:**
-- **Phase 5:** utility AI, human activity reactions and emergent events.
+Time skips inside a chapter ("Later that night…", "Midday", "Weeks later…") show a short title card.
+
+**Companions:** a parent that leads, a mate and a fledgling that follow, chicks in the hollow, a mother and a pup that hang beside you, a pup that clings to you in flight, and a walking person for the lookout chapter.
+
+**Tree hollows** are placed on large gums at 6–11 m. **Look around** reveals them in the nesting chapter.
+
+### Skills that change how you play
+
+Five skills level up from what you do. Each level has a small, stated effect:
+
+| Skill | Earned by | Effect per level |
+|---|---|---|
+| Flight efficiency | km flown | flapping costs 3% less energy |
+| Landing precision | landings | branches are spotted 2 m further away |
+| Foraging | feeds | feeding is 6% faster and gives 5% more |
+| Knowing the place | places and food spots found | senses reach 7% further |
+| Social confidence | calls answered | others answer from 8 m further away |
+
+### Dynamic objectives
+
+In Free Roam and Survival, an optional objective appears every so often from the current situation: an unexplored place nearby, food nearby, thirst, the evening roost (cockatoo), dawn coming (flying-fox), or a 3-ring agility course. Tap the card to skip one. Completing one gives skill XP.
+
+### Field notes and mastery
+
+- **Field notes** unlock as you play: species behaviour and habitat facts, each with its source (Australian Museum, NSW National Parks and Wildlife Service, BirdLife Australia and others). They are in the menu under Field notes.
+- **Mastery** gives bronze, silver and gold tiers per species. Cockatoo: branch landings, rooftops, feeds, Flight Lab medal, Life Story chapters. Flying-fox: trees pollinated, home before sunrise, feeds, Flight Lab medal, Life Story chapters.
+
+### Saves
+
+Schema 4, with a 3 → 4 migration. It adds the Life Story record, field notes, the landing and rooftop counters, and the home-before-sunrise count. Earlier progress is kept.
+
+### Fixes in this update
+
+- **Cockatoo wing beat.** The wings beat alternately because the left wing's rotation was not mirrored. Both wings now beat together. A test checks that the left and right wing tips mirror each other through the stroke, for both species.
+- **Climb across** only shows when a branch is within reach.
+- The objective arrow for drinking now points at open water, not the river bank.
+- Agility rings are placed in open air: clear of trunks, crowns and every part of a nearby roof.
+- Skimming the river works along its whole length. The low-flight assist used the terrain model, which sits above the water surface in places, and lifted the bat off the water there; over the river it now uses the water surface.
+- A save with missing settings no longer stops the game from starting; defaults fill the gaps.
+- Flying-fox branch climbing reaches 3.2 m, and trees now have up to 48 perch and hang points each (was 28), so camp trees have neighbouring branches to climb to.
+- The drinking field note now describes belly-dipping, with sources (Sydney Bats; Department for Environment and Water, South Australia).
+
+### Tests
+
+- Each species plays through all 5 chapters and continues into generation 2, from a script (`tests/through-wild-eyes-v3/life_script.js`) driving the real controls and the deterministic `step()`.
+- Skills change movement.
+- Field notes, mastery and skills show in the menu.
+- Dynamic objectives appear, can be skipped, and complete with XP.
+- Ring courses started at every landmark can be flown ring by ring (48 of 48 rings).
+- From every food tree and landmark, the drink target is open water and a low pass along it counts as a drink.
+- The wing beat is symmetric.
+- Save migration 3 → 4 keeps progress.
+
+## Next
+
+- **Phase 5:** utility AI, human activity reactions and emergent events (a crowded picnic lawn, a storm, flowering shifting between trees). This is where the Phase 4 dynamic objectives get their world events.
 - **Phase 6:** the duck. A new water movement component: swimming, water take-off and landing.
 - **Phase 7:** ibis, possum, kookaburra and water dragon, one at a time.
 - **Phase 8:** remaining modes, prioritised by play quality.
 - **Phase 9:** polish.
 - **Phase 10:** public beta.
+
+Still pending from earlier phases: a hands-on test on a physical phone and on the iPad mini 4 (iPadOS 15), and a `?bench=1&autostart=1` run on them.
+
+### Also from earlier updates
+
+- **The park is never named in the game.** Places are described as an animal might know them ("The big white house on the rise", "The stone gate by the city"). Locals should recognise the place without being told. Licence credits stay in the menu.
+- **iPadOS 15 (Safari 15) can start the game.** The shared three.js r187 bundle used class static blocks, which need Safari 16.4. It is now down-levelled with esbuild for Safari 15, which also fixes the v3 explorer on iPadOS 15. Safari 15 and older start on Low, which uses a lighter player cockatoo, 2 AI cockatoos and 350 camp bats. This was tested by emulating the iPadOS 15 user agent; a real iPad mini 4 has **not** been tested.
 
 ## Polish backlog found during Phase 1
 
@@ -164,5 +232,5 @@ If an animal becomes exhausted in a story, it wakes in a safe roost and carries 
 - **Roofs:** add ridge and gutter perches; at the moment roofs are walkable surfaces.
 - **Leaf fade:** soften the dither inside dense crowns, perhaps with alpha-to-coverage on High and Ultra.
 - **Medium-detail player cockatoo** for the Low and Medium presets.
-- **Hollows:** identify tree hollows (from fig and gum trunk geometry) for nesting in Life Story.
+- **Hollows:** placed on large gums for Life Story (done in Phase 4); a later pass could take them from real trunk geometry.
 - **Cockatoo presence:** confirm a park-specific record before in-game text calls it a park resident.

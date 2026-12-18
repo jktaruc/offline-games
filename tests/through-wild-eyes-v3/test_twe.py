@@ -5,7 +5,7 @@ Serves the repository itself when --base is omitted. Physics checks drive the ga
 dependence). Mobile layouts are *simulated* with device emulation; nothing here runs on a physical phone.
 Writes tests/through-wild-eyes-v3/results/<browser>/report.json and screenshots.
 """
-import argparse, asyncio, json, subprocess, sys, time, traceback
+import argparse, asyncio, json, os, subprocess, sys, time, traceback
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -40,6 +40,35 @@ FLY_AND_LAND = r"""(sp)=>{const g=window.__twe; g.setSpecies(sp,{quiet:true}); c
   const site=a.site, c=site?(a.contact==='top'?site.top:site.bottom):null;
   return {log:L, approach:app, end:a.state, d, contactErr: c?+a.pos.distanceTo(c).toFixed(3):null, branchR: site?+site.r.toFixed(3):null}}"""
 
+# Phase 4: skills feed back into movement, notes, mastery and dynamic objectives
+PROGRESS = r"""(()=>{const g=window.__twe;document.getElementById('summary').classList.remove('on');g.setSpecies('cockatoo',{quiet:true});g.setMode('free');const a=g.animal,r=g.rec();
+ r.skills={}; g.applyMods(); const r0=a.F.range,f0=a.F.cost.flap; g.addXP('landing',15); g.addXP('flight',6); const r1=a.F.range,f1=a.F.cost.flap;
+ g.unlock('sc_beak',true); g.hud.renderProgress(); const notes=document.getElementById('notesBox').textContent;
+ r.stats.feeds=25; g.hud.renderProgress(); const mast=document.getElementById('masteryBox').textContent, skills=document.getElementById('skillsBox').textContent;
+ g.dyn.cur=null; g.dyn.next=0; g.step(2); const first=g.dyn.cur&&g.dyn.cur.id; g.dyn.skip(); const skipped=g.dyn.cur===null;
+ const food=g.dyn.candidates().find(x=>x.id==='food'); g.dyn.cur={...food,age:0}; food.init?.(); const n=food.target(); const fx=r.skills.foraging||0;
+ a.placeOnGround(n.x,n.z,0); g.step(2); g.onAction('land'); g.step(120); const fx2=r.skills.foraging||0;
+ return {rangeUp:+(r1-r0).toFixed(2), flapDown:+(1-f1/f0).toFixed(3), note:notes.includes('Beak care')&&notes.includes('Field of Mars'), silver:/Feeds[^]*Silver/.test(mast), skillText:skills.includes('Landing precision'), first, skipped, foodDone:g.dyn.cur===null, foragingXP:fx2-fx}})()"""
+WINGS = r"""(async()=>{const T=await import('../parramatta-park-v3/js/vendor/three-bundle.min.js'); const {makeCockatoo}=await import('./js/models/cockatoo.js'); const {makeFlyingFox}=await import('./js/models/flyingfox.js');
+ const out={cockatoo:0,flyingfox:0}; const c=makeCockatoo(1), b=makeFlyingFox(1), v=new T.Vector3(), w=new T.Vector3();
+ for(let i=0;i<40;i++){ c.pose({dt:1/30,time:i/30,rest:false,flapping:true,flare:0,roll:0,pitch:0}); c.root.updateMatrixWorld(true);
+   const [L,R]=c.wings; L.wrist.localToWorld(v.set(0.1,0,0)); R.wrist.localToWorld(w.set(0.1,0,0)); out.cockatoo=Math.max(out.cockatoo,Math.abs(v.x+w.x),Math.abs(v.y-w.y),Math.abs(v.z-w.z));
+   b.pose({dt:1/30,time:i/30,mode:'fly',flapping:true,spread:1,flip:0,roll:0,pitch:0}); const [BL,BR]=b.wings; for(const k of Object.keys(BL.j)){const p=BL.j[k],q=BR.j[k]; out.flyingfox=Math.max(out.flyingfox,Math.abs(p.x+q.x),Math.abs(p.y-q.y),Math.abs(p.z-q.z));} }
+ out.cockatoo=+out.cockatoo.toFixed(5); out.flyingfox=+out.flyingfox.toFixed(5); return out})()"""
+# agility rings must be in open air: start courses from every landmark (several are buildings) and fly each ring
+RINGS = r"""(()=>{const g=window.__twe,E=g.env;document.getElementById('summary').classList.remove('on');g.setSpecies('cockatoo',{quiet:true});g.setMode('free');g.dyn.next=1e9;const a=g.animal;let tot=0,hit=0;const miss=[];
+ for(const l of g.landmarks){a.state='fly';a.site=null;a.pos.set(l.x,E.floor(l.x,l.z)+4,l.z);a.yaw=(l.x*13+l.z*7)%6.28;g.kit.reset();g.kit.rings(4);const RR=g.kit.ringRun;
+  for(const r of RR.rings){tot++;a.state='fly';a.site=null;a.pos.copy(r.c).addScaledVector(r.n,-1.5);a.yaw=Math.atan2(-r.n.x,-r.n.z);a.speed=9;a.vy=0;g.step(12);if(r.done)hit++;else miss.push(l.id);}}
+ g.kit.reset();return {tot,hit,miss}})()"""
+# the drink target is open water everywhere, and a low pass along the river from it counts as a drink
+SKIM = r"""(()=>{const g=window.__twe,E=g.env;document.getElementById('summary').classList.remove('on');g.setSpecies('flyingfox',{quiet:true});g.setMode('free');g.dyn.next=1e9;const a=g.animal,r=g.rec();let ok=0;const bad=[];
+ const pts=[...g.res.nodes.filter(n=>n.kind==='blossom'||n.kind==='fig'),...g.landmarks];
+ for(const n of pts){a.state='fly';a.site=null;a.pos.set(n.x,E.floor(n.x,n.z)+10,n.z);const rp=g.riverPoint();const d0=r.stats.drinks;g._skimT=0;let by=0,bn=-1;
+  for(let k=0;k<16;k++){const y=k/16*6.2832;let m=0;for(let d=3;d<=24;d+=3)if(E.overWater(rp.x-Math.sin(y)*d,rp.z-Math.cos(y)*d))m++;else break;if(m>bn){bn=m;by=y;}}
+  a.yaw=a.faceYaw=by;a.pos.set(rp.x,E.waterLevel+0.5,rp.z);a.speed=6;a.vy=0;g.step(15);if(r.stats.drinks>d0&&E.overWater(rp.x,rp.z))ok++;else bad.push(n.id||n.kind);}
+ return {n:pts.length,ok,bad}})()"""
+LIFE_JS = (HERE / 'life_script.js').read_text()
+
 COCK_STORY = r"""(()=>{const g=window.__twe,E=g.env;document.getElementById('summary').classList.remove('on');g.setSpecies('cockatoo',{quiet:true});g.setMode('story');const a=g.animal,S=g.story,f=S.flags;
  const t0=a.site.tree;g.onAction('primary-down');g.step(30);let s=null,k=0;while((!s||s.tree===t0)&&k++<40){g.step(5);s=E.branches.nearest(a.pos,a.yaw,60,'top',0.02);} a.act('perchAt',{site:s});k=0;while(a.state==='approach'&&k++<600)g.step(1);g.step(2);
  g.senseReady=0;g.onAction('sense');g.step(2);
@@ -54,7 +83,8 @@ BAT_STORY = r"""(()=>{const g=window.__twe,E=g.env;document.getElementById('summ
  g.senseReady=0;g.onAction('sense');g.step(2);
  const bl=g.res.nodes.filter(n=>n.kind==='blossom'&&n.found);const hangAt=n=>{a.placeOnSite(E.branches.siblings({tree:n.tree,id:-1}).find(x=>x.r>0.01));g.step(2);g.onAction('land');g.step(100);};
  hangAt(bl[0]);hangAt(bl[1]);
- const rp=g.riverPoint();a.state='fly';a.site=null;a.pos.set(rp.x,E.waterLevel+0.5,rp.z);a.speed=6;a.vy=0;g.step(15);
+ const rp=g.riverPoint();let by=0,bn=-1;for(let k=0;k<16;k++){const y=k/16*6.2832;let n=0;for(let d=3;d<=24;d+=3)if(E.overWater(rp.x-Math.sin(y)*d,rp.z-Math.cos(y)*d))n++;else break;if(n>bn){bn=n;by=y;}}
+ a.state='fly';a.site=null;a.pos.set(rp.x,E.waterLevel+0.5,rp.z);a.yaw=a.faceYaw=by;a.speed=6;a.vy=0;g.step(15);
  a.placeOnSite(g.camp.sites.find(s=>s.height>5));g.step(10);
  return {done:S.done,found:bl.length,fedBlossom:f.fedBlossom,pollinated:f.pollinated,skimmed:f.skimmed,left:f.left}})()"""
 
@@ -90,8 +120,8 @@ async def main():
                     await pg.evaluate(RENDER); await pg.screenshot(path=str(OUT / f'landed_{sp}.png'))
                 sp_ = await pg.evaluate("""(()=>{const g=window.__twe,S=g.animals.cockatoo.species.flight,B=g.animals.flyingfox.species.flight;return [S.cruise,B.cruise,S.turn,B.turn,S.land,B.land]})()""")
                 record('species feel different: cockatoo flies about twice as fast and turns tighter; the bat hangs', sp_[0] > 1.8 * sp_[1] and sp_[2] > 1.5 * sp_[3] and sp_[4] == 'top' and sp_[5] == 'bottom', sp_)
-                # measured speeds in level flapping flight
-                v = await pg.evaluate("""(()=>{const g=window.__twe,out={};for(const sp of ['cockatoo','flyingfox']){g.setSpecies(sp,{quiet:true});const a=g.animal;if(a.state!=='fly'){g.onAction('primary-down');}
+                # measured speeds in level flapping flight, in open air above the trees (foliage slows an animal down on purpose)
+                v = await pg.evaluate("""(()=>{const g=window.__twe,out={};for(const sp of ['cockatoo','flyingfox']){g.setSpecies(sp,{quiet:true});const a=g.animal;if(a.state!=='fly'){g.onAction('primary-down');g.step(5);} a.pos.y=g.env.floor(a.pos.x,a.pos.z)+45;   /* open air, clear of the crowns */
                   g.input.held.primary=true;let n=0,acc=0;for(let i=0;i<240;i++){g.step(1);if(i>150){acc+=a.speed;n++;}}g.input.held.primary=false;out[sp]=+(acc/n*3.6).toFixed(1);}return out})()""")
                 record('measured cruise (flapping): cockatoo ~45–50 km/h, flying-fox ~21–26 km/h (wind-tunnel 21–24 km/h)', 40 < v['cockatoo'] < 55 and 19 < v['flyingfox'] < 27, v)
                 # ---- branch clambering
@@ -172,23 +202,44 @@ async def main():
                 txt = await pg.evaluate("document.title + ' ' + document.body.innerText")
                 await pg.evaluate("window.__twe.hud.closeMenu()")
                 record('no place names on screen (title, HUD, menu): players should recognise the park themselves', 'Parramatta' not in txt and 'Government House' not in txt, [w for w in ['Parramatta', 'Government House'] if w in txt])
+                pr4 = await pg.evaluate(PROGRESS)
+                record('skills change movement: landing practice widens branch spotting, flight practice cuts flapping cost', pr4['rangeUp'] == 4 and pr4['flapDown'] > 0.05, pr4)
+                record('field notes, mastery and skills show in the menu (note with its source, Silver feeds tier)', pr4['note'] and pr4['silver'] and pr4['skillText'], pr4)
+                record('dynamic objectives: one appears in Free Roam, can be skipped, and a forage objective completes with foraging XP', bool(pr4['first']) and pr4['skipped'] and pr4['foodDone'] and pr4['foragingXP'] >= 1, pr4)
+                rg = await pg.evaluate(RINGS)
+                record('agility rings sit in open air: a course started at every landmark can be flown ring by ring', rg['tot'] >= 20 and rg['hit'] == rg['tot'], rg)
+                sk = await pg.evaluate(SKIM)
+                record('river drinking: from every food tree and landmark, the drink target is open water and a low pass along it counts', sk['ok'] == sk['n'] and sk['n'] > 20, sk)
+                wg = await pg.evaluate(WINGS)
+                record('wings beat together: left and right wing tips mirror each other through the stroke (both species)', wg['cockatoo'] < 1e-3 and wg['flyingfox'] < 1e-3, wg)
+                for sp, n in [('cockatoo', 'c'), ('flyingfox', 'f')]:
+                    lr = await pg.evaluate(LIFE_JS, sp)
+                    chs = [c for c in lr if 'ch' in c]; after = next((c['after'] for c in lr if 'after' in c), {}); lin = next((c['lineage'] for c in lr if 'lineage' in c), '')
+                    record(f'Life Story ({sp}): all 5 chapters play through, then the story continues as the next generation', len(chs) == 5 and all(c['done'] for c in chs) and after.get('gen') == 2 and after.get('chapter') == 0 and 'Continue as your' in lin,
+                           [(c['ch'], c['done'], c.get('step')) for c in chs] + [after] + [c['log'] for c in chs if not c['done']])
                 bundle = await pg.evaluate("fetch('../parramatta-park-v3/js/vendor/three-bundle.min.js').then(r=>r.text()).then(t=>t.includes('static{'))")
                 record('Safari 15 compatibility: the 3D engine has no class static blocks (needed Safari 16.4)', not bundle, bundle)
                 await ctx.close()
             except Exception: record('desktop suite crashed', False, traceback.format_exc()[-900:])
             # ---------------------------------------------------- save migration from an older schema
+            if os.environ.get('TWE_DESKTOP_ONLY'): await br.close(); raise SystemExit(print(f"{sum(r['ok'] for r in results)}/{len(results)} passed (desktop only)"))
             try:
                 ctx, pg = await page(br, viewport={'width': 900, 'height': 560})
                 await pg.goto(f'{base}/through-wild-eyes-v3/?fallback=1')
                 await pg.evaluate("localStorage.setItem('twe-v3-save', JSON.stringify({current:'flyingfox', settings:{assist:false}, species:{flyingfox:{flights:3}}}))")
                 await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1&q=low'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
                 m = await pg.evaluate("(()=>{const s=window.__twe.save;return [s.schema,s.current,s.settings.assist,s.settings.weather,s.species.flyingfox.flights,typeof s.species.flyingfox.records,typeof s.species.flyingfox.stats]})()")
-                record('save migration: an unversioned save upgrades to schema 3 and keeps its data', m == [3, 'flyingfox', False, 'calm', 3, 'object', 'object'], m)
+                record('save migration: an unversioned save upgrades to schema 4 and keeps its data', m == [4, 'flyingfox', False, 'calm', 3, 'object', 'object'], m)
                 await pg.goto(f'{base}/through-wild-eyes-v3/?fallback=1')          # leave the running game first (it saves on exit)
                 await pg.evaluate("localStorage.setItem('twe-v3-save', JSON.stringify({schema:2,current:'cockatoo',settings:{meters:true,assist:true},species:{cockatoo:{flights:5,records:{},skills:{},discoveries:['ogh']}}}))")
                 await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1&q=low'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
                 m2 = await pg.evaluate("(()=>{const s=window.__twe.save;return [s.schema,s.settings.freeNeeds,'meters' in s.settings,s.settings.intensity,s.species.cockatoo.flights,s.species.cockatoo.discoveries[0],s.species.cockatoo.stats.feeds,window.__twe.needs.level]})()")
-                record('save migration 2→3: "show energy" becomes relaxed Free Roam needs; progress kept', m2 == [3, True, False, 'normal', 5, 'ogh', 0, 'relaxed'], m2)
+                record('save migration 2→4: "show energy" becomes relaxed Free Roam needs; progress kept', m2 == [4, True, False, 'normal', 5, 'ogh', 0, 'relaxed'], m2)
+                await pg.goto(f'{base}/through-wild-eyes-v3/?fallback=1')
+                await pg.evaluate("localStorage.setItem('twe-v3-save', JSON.stringify({schema:3,current:'flyingfox',settings:{freeNeeds:false,intensity:'normal'},species:{flyingfox:{flights:9,records:{},skills:{flight:7},discoveries:['camp'],stats:{feeds:4,drinks:1,closeCalls:0,pollinated:3},story:{ff_first_night:{done:true,best:300}}}}}))")
+                await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1&q=low'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
+                m3 = await pg.evaluate("(()=>{const s=window.__twe.save,r=s.species.flyingfox;return [s.schema,Array.isArray(s.codex),r.life.gen,r.life.chapter,r.life.done.length,r.flights,r.skills.flight,r.stats.pollinated,r.stats.perches,Array.isArray(r.stats.roofs)]})()")
+                record('save migration 3→4: adds Life Story, field notes and mastery counters without losing progress', m3 == [4, True, 1, 0, 0, 9, 7, 3, 0, True], m3)
                 await ctx.close()
             except Exception: record('migration crashed', False, traceback.format_exc()[-600:])
             # ---------------------------------------------------- mobile (simulated)

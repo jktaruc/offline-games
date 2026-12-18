@@ -17,7 +17,7 @@ composes the components that a species supports. The same code drives the player
 |---|---|---|---|
 | `FlightMotor` | fly | `flight.{cruise, glide, max, min, accel, climb, sink, dive, zoom, turn, bank, inertia, cost}` | speed, agility, inertia, glide efficiency, energy use |
 | `ApproachMotor` | approach | `flight.cruise`; target kind | the end pose: standing on top with a flare, hanging underneath with a flip, or the ground |
-| `BranchMotor` | perch, hang | `perch` or `hang` `{contact, sidle, hop, minR}` | the contact side; hop distance (3 m bird hop vs 2.2 m hand-over-hand climb); speed |
+| `BranchMotor` | perch, hang | `perch` or `hang` `{contact, sidle, hop, minR}` | the contact side; hop distance (3 m bird hop vs 3.2 m hand-over-hand climb). **Climb across** / **Hop across** only shows when a branch is within reach; speed |
 | `GroundMotor` | ground | `ground.{walk, run, turn, gait}` | waddle and run vs slow crawl |
 | `ClimbMotor` | climb | `climb.{speed, maxHeight}` | flying-fox only |
 | Take-off rules | — | `flight.takeoff.{from, v, vy, boost, drop}`, `flight.groundTakeoff` | the cockatoo jumps; the bat drops; the bat's ground launch is laboured |
@@ -77,8 +77,9 @@ branches:
 - **Branch thickness.** The gap between the two gives the branch radius (sites kept: 1–32 cm).
 - **Branch direction.** Edges between neighbouring top vertices give the branch direction, and the animal faces across
   the branch, away from the trunk.
-- **Selection.** Farthest-point sampling keeps up to 28 well-spread sites per model, preferring branches far from the
-  trunk. The current counts are 22–28 per model.
+- **Selection.** Farthest-point sampling keeps up to 48 sites per model at least 0.8 m apart, preferring branches far
+  from the trunk. The current counts are 25–48 per model. (Phase 1 kept 28 at 1.1 m; that left too few neighbouring
+  branches for the bat to climb to.)
 - **Placement.** Sites are placed per tree instance (position, rotation, scale) on demand. A spatial grid answers
   "nearest site ahead within *r* metres" queries.
 - **Low preset.** Sites come from the simplified models that the Low preset draws.

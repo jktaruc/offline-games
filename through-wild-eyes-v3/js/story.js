@@ -31,17 +31,21 @@ export const STORIES = {
 };
 
 export class Story {
-  constructor(g, speciesId) {
-    this.g = g; this.def = STORIES[speciesId]; this.i = 0; this.done = false; this.t = 0; this.lastBlossomTree = null;
-    this.flags = { trees: new Set(), sensed: false, fed: 0, fedBlossom: 0, pollinated: 0, drank: false, skimmed: false, joined: false, left: false, closeCalls: 0, feeds: 0 };
+  // def: a chapter definition (STORIES[...] or a Life Story chapter). Steps may define start(g) (runs when the step
+  // begins), target(g) (guidance), wait(g) (time runs faster while it holds) and check(flags, g).
+  constructor(g, def) {
+    this.g = g; this.def = def; this.i = 0; this.done = false; this.t = 0; this.lastBlossomTree = null; this.started = -1;
+    this.flags = { trees: new Set(), sensed: false, fed: 0, fedBlossom: 0, pollinated: 0, drank: false, skimmed: false, joined: false, left: false, closeCalls: 0, feeds: 0,
+      count: {}, feedSpots: new Set(), blossomTrees: new Set(), campTrees: new Set(), places: new Set(), maxDist: 0, watchT: 0, alarmed: false, paired: false, atHollow: false, carrying: false };
   }
   get step() { return this.def.steps[this.i]; }
   get total() { return this.def.steps.length; }
-  target() { const s = this.step; return s && s.target ? s.target(this.g) : null; }
+  target() { const s = this.step; return s && s.target ? s.target(this.g, this.flags) : null; }
+  begin() { if (this.started !== this.i && this.step) { this.started = this.i; this.step.start?.(this.g, this.flags); } }
   update(dt) {
-    if (this.done) return null; this.t += dt;
+    if (this.done) return null; this.t += dt; this.begin();
     let advanced = false;
-    while (this.step && this.step.check(this.flags, this.g)) { this.i++; advanced = true; if (this.i >= this.total) { this.done = true; return 'done'; } }
+    while (this.step && this.step.check(this.flags, this.g)) { this.i++; advanced = true; if (this.i >= this.total) { this.done = true; return 'done'; } this.begin(); }
     return advanced ? 'step' : null;
   }
 }

@@ -75,13 +75,17 @@ export class Flock {
     this.roostTree = best >= 0 ? best : null;
   }
   reset(home) { this.home = { ...home }; this.mode = 'wander'; for (const a of this.birds) { const s = this.env.branches.nearest(new THREE.Vector3(home.x + (Math.random() - 0.5) * 40, 14, home.z + (Math.random() - 0.5) * 40), 0, 50, 'top', 0.02); if (s) a.placeOnSite(s); a.brain.rest = 2 + Math.random() * 8; a.brain.target = null; a.brain.ground = null; } }
-  join() { this.mode = 'follow'; for (const a of this.birds) a.brain.rest = Math.min(a.brain.rest, 1 + Math.random() * 3); }
+  // forage: the whole flock feeds on one lawn patch (the player keeps lookout); alarm: everyone flies up into the trees
+  forageAt(n) { this.mode = 'forage'; this.patch = n; this.birds.forEach((a, i) => { a.brain.rest = i * 0.8; a.brain.target = null; }); }
+  alarm() { this.mode = this.joinedOnce ? 'follow' : 'wander'; this.birds.forEach(a => { if (a.state === 'ground' || a.state === 'perch') { a.brain.rest = 0; a.brain.flush = true; } }); }
+  join() { this.joinedOnce = true; this.mode = 'follow'; for (const a of this.birds) a.brain.rest = Math.min(a.brain.rest, 1 + Math.random() * 3); }
   roost() { if (this.mode === 'roost' || this.roostTree === null) return; this.mode = 'roost'; this.birds.forEach((a, i) => { a.brain.rest = i * 1.5; a.brain.target = null; }); }
   centre() { const c = { x: 0, z: 0 }; for (const a of this.birds) { c.x += a.pos.x; c.z += a.pos.z; } c.x /= this.birds.length; c.z /= this.birds.length; return c; }
   roostPos() { if (this.roostTree === null) return null; const t = this.env.trees[this.roostTree]; return { x: t.x, z: t.z }; }
   nearPlayer(p, r) { return this.birds.filter(a => (a.state === 'perch' || a.state === 'ground') && a.pos.distanceTo(p.pos) < r).length; }
   pick(a, player) {
     const env = this.env, B = a.brain; B.ground = null;
+    if (this.mode === 'forage' && this.patch) { const n = this.patch, r = Math.random() * n.r * 0.8, ang = Math.random() * 6.283; B.ground = new THREE.Vector3(n.x + Math.cos(ang) * r, 0, n.z + Math.sin(ang) * r); B.ground.y = env.floor(B.ground.x, B.ground.z); return null; }
     if (this.mode === 'roost') { const sib = env.branches.siblings({ tree: this.roostTree, id: -1 }).filter(s => s.height > 5 && s.r > 0.015); return sib.length ? sib[Math.floor(Math.random() * sib.length)] : null; }
     if (this.mode === 'follow' && player) {
       const p = player.pos, ahead = player.state === 'fly' ? { x: p.x - Math.sin(player.yaw) * 30, z: p.z - Math.cos(player.yaw) * 30 } : { x: p.x, z: p.z };
@@ -109,7 +113,9 @@ export class Flock {
         const people = a.state === 'ground' && opts.people && opts.people.some(p => Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z) < 7);
         if (Math.random() < sdt * 0.04 && voices && dc < 70) { a.call = 1; voices.screech(0, 0.5 * (1 - dc / 70)); }
         const settled = this.mode === 'roost' && a.state === 'perch' && a.site?.tree === this.roostTree;
-        if (((B.rest <= 0 && !opts.night) || scared || people || (this.mode === 'roost' && !settled && B.rest <= 0)) && !(opts.night && settled)) {
+        if (this.mode === 'forage' && a.state === 'ground' && B.foraging && !B.flush && !people) B.rest = Math.max(B.rest, 2);
+        if (B.flush) { B.flush = false; B.rest = 0; B.target = env.branches.nearest(new THREE.Vector3(a.pos.x, a.pos.y + 10, a.pos.z), Math.random() * 6, 35, 'top', 0.02); B.ground = null; B.foraging = false; if (B.target) { a.act('takeoff'); B.rest = 6 + Math.random() * 6; } }
+        else if (((B.rest <= 0 && !opts.night) || scared || people || (this.mode === 'roost' && !settled && B.rest <= 0)) && !(opts.night && settled)) {
           if (people && voices && dc < 80) { a.call = 1; voices.screech(0, 0.6); }          // alarm call as it flushes
           B.target = this.pick(a, player); B.foraging = false;
           if (B.target || B.ground) { a.act('takeoff'); B.rest = (this.mode === 'follow' ? 4 : 8) + Math.random() * 14; B.retarget = 4; }

@@ -37,7 +37,7 @@ export const SPECIES = {
       land: 'bottom', range: 36, cost: { flap: 0.55, glide: 0.08 }, inertia: 1.6, groundTakeoff: { hold: 1.4, cost: 6 },
     },
     ground: { walk: 0.22, run: 0.35, turn: 1.4, gait: 'crawl' },
-    hang: { contact: 'bottom', sidle: 0.25, hop: 2.2, minR: 0.012 },
+    hang: { contact: 'bottom', sidle: 0.25, hop: 3.2, minR: 0.012 },
     climb: { speed: 0.35, maxHeight: 9 },
     diet: ['nectar', 'pollen', 'native fruit (e.g. figs)'], habitats: ['riverside camp', 'flowering eucalypts', 'fruiting figs', 'river (drinking on the wing)'],
     progression: ['Juvenile', 'First independent flight', 'Experienced forager', 'Established colony member', 'Parent'],

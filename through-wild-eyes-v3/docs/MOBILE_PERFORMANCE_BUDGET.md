@@ -71,3 +71,8 @@ either this game or v3 changes.
   the bat is off-screen.
 - **Leaf fade** adds a distance test in the leaf fragment shader. That is negligible on desktop; check it on phones.
 - **AI flock in flight** runs nearest-site queries; when this grows, throttle them to once every 0.25 s.
+- **Life Story companions (Phase 4)** add at most 3 extra animals at a time, drawn at `detail = 0.5`, plus a few
+  hollows, rings or one walking person. They are removed when the chapter ends. Their cost has not yet been measured on
+  a phone.
+- **Branch sites:** trees now keep up to 48 sites (was 28). Sites are placed per tree on demand, so this costs a little
+  more memory near the animal, not more draw calls.

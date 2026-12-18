@@ -1,0 +1,107 @@
+// Chapter toolkit: sets up places, companions and events for Life Story chapters, and cleans them up afterwards.
+import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+import { SPECIES } from './species.js';
+import { CAMP } from './ambient.js';
+import { makeHollows } from './sites.js';
+import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js';
+import { makeFlyingFox } from './models/flyingfox.js';
+
+const V = THREE.Vector3;
+export const FLOCK_HOME = { x: 290, z: 236 };
+
+export class Kit {
+  constructor(g) { this.g = g; this.items = []; }
+  get env() { return this.g.env; }
+  track(o) { this.items.push(o); return o; }
+  reset() {
+    for (const o of this.items) o.dispose?.(); this.items = [];
+    for (const k of ['parent', 'mate', 'hollows', 'hollow', 'chicks', 'fledgling2', 'mother', 'pup', 'pupHanger', 'pupF', 'walkerObj', 'ringRun', 'patch', 'patch2', 'crecheSpot', 'nest']) this[k] = null;
+    this.env.center = { x: 130, z: 80 }; this.env.radius = 1100; this.walkerWait = 0;
+  }
+  // sites of one tree that are high enough to be a believable start
+  treeSites(ti, kind, minH = 5) { return this.env.branches.siblings({ tree: ti, id: -1 }).filter(s => s.height > minH && s.r > 0.015); }
+  bigGumNear(p, R, exclude = []) {
+    const B = this.env.branches; let best = null, bd = 1e9;
+    for (const ti of B.treesNear(p.x, p.z, R)) { const t = B.trees[ti]; if (!(t.t === 0 || t.t === 4) || t.s < 0.95 || exclude.includes(ti)) continue; const d = Math.hypot(t.x - p.x, t.z - p.z); if (d < bd && this.treeSites(ti, 'top').length >= 2) { bd = d; best = ti; } }
+    return best;
+  }
+  marker(pos) { const m = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.04, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffc928, fog: false })); m.rotation.x = Math.PI / 2; m.position.copy(pos); this.g.scene.add(m); this.track({ dispose: () => this.g.scene.remove(m) }); return m; }
+
+  /* ---------------- cockatoo */
+  fledgling() {
+    const g = this.g, a = g.animal, nest = this.nest = this.bigGumNear({ x: 330, z: 225 }, 200, [g.flock.roostTree]);
+    const sites = this.treeSites(nest, 'top'); a.placeOnSite(sites[0]); g.flock.reset({ ...FLOCK_HOME });
+    // the parent waits on the nest tree, then moves to a neighbouring tree, then down to the nearest lawn patch
+    const t = this.env.trees[nest], nb = this.env.branches.treesNear(t.x, t.z, 40).filter(ti => ti !== nest && Math.hypot(this.env.trees[ti].x - t.x, this.env.trees[ti].z - t.z) > 12).map(ti => this.treeSites(ti, 'top', 4)).find(l => l.length);
+    const lawn = g.res.nearest(new V(t.x, 0, t.z), 'cockatoo', n => n.kind === 'lawn'); lawn.found = true;
+    // the parent waits on the neighbouring tree; once you reach it, it leads you down to the lawn
+    const stops = [{ kind: 'ground', pos: new V(lawn.x + 1.5, g.env.floor(lawn.x + 1.5, lawn.z), lawn.z), label: 'lawn' }];
+    this.parent = this.track(new Leader(this.env, g.scene, SPECIES.cockatoo, stops, nb ? nb[0] : sites[sites.length - 1])); this.parent.at = 'tree';
+  }
+  firstDay() { const g = this.g; g.flock.reset({ ...FLOCK_HOME }); const s = g.storyDef?.start || { x: 420, z: 292 }; g.placeAtStart(g.animal, { x: s.x, z: s.z, h: 12 }); }
+  atHome() { const g = this.g; g.flock.reset({ ...FLOCK_HOME }); g.placeAtStart(g.animal, { x: 300, z: 244, h: 12 }); }
+  nextPlace(f) { const a = this.g.animal; let best = null, bd = 1e9; for (const l of this.g.landmarks) { if (f.places.has(l.id)) continue; const d = Math.hypot(l.x - a.pos.x, l.z - a.pos.z); if (d < bd) { bd = d; best = l; } } return best ? { x: best.x, z: best.z } : null; }
+  nearestRoof() { const a = this.g.animal, H = this.env.H; let best = null, bd = 1e9; for (const b of this.g.W.airColliders) { const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; if (b.top - H(cx, cz) < 3) continue; const d = Math.hypot(cx - a.pos.x, cz - a.pos.z); if (d < bd) { bd = d; best = { x: cx, z: cz }; } } return best; }
+  rings(n) { const a = this.g.animal; this.ringRun = this.track(new RingRun(this.env, this.g.scene, a.pos, a.yaw, n)); }
+  lookout() {
+    const g = this.g; g.flock.reset({ ...FLOCK_HOME });
+    this.patch = g.res.nearest(new V(FLOCK_HOME.x, 0, FLOCK_HOME.z), 'cockatoo', n => n.kind === 'lawn'); this.patch.found = true; g.flock.forageAt(this.patch);
+    const ang = Math.atan2(this.patch.z - 330, this.patch.x - 420); g.placeAtStart(g.animal, { x: this.patch.x + Math.cos(ang) * 90, z: this.patch.z + Math.sin(ang) * 90, h: 12 });
+  }
+  walker() {
+    const p = this.patch, a = Math.random() * 6.28; this.walkerObj?.dispose();
+    let from = { x: p.x + Math.cos(a) * 75, z: p.z + Math.sin(a) * 75 }; for (let k = 0; k < 12 && this.env.overWater(from.x, from.z); k++) { const b = a + k * 0.5; from = { x: p.x + Math.cos(b) * 75, z: p.z + Math.sin(b) * 75 }; }
+    this.walkerObj = this.track(new Walker(this.env, this.g.scene, from, { x: p.x, z: p.z }, 1.5)); this.g.hud.toast('A walker is heading towards the feeding flock', 2600);
+  }
+  newPatch() { const g = this.g; this.patch2 = g.res.nearest(g.animal.pos, 'cockatoo', n => n.kind === 'lawn' && Math.hypot(n.x - this.patch.x, n.z - this.patch.z) > 100); if (this.patch2) this.patch2.found = true; }
+  nesting() {
+    const g = this.g; g.flock.reset({ ...FLOCK_HOME }); g.placeAtStart(g.animal, { x: 300, z: 244, h: 12 });
+    this.hollows = makeHollows(this.env.branches, g.scene, FLOCK_HOME, 320, 4242 + g.replay, 10); this.track(this.hollows);
+  }
+  nearestHollow() { const a = this.g.animal; let best = null, bd = 1e9; for (const h of this.hollows?.list || []) { if (!h.found) continue; const d = h.top.distanceTo(a.pos); if (d < bd) { bd = d; best = h; } } return best ? best.entrance : null; }
+  revealHollows(range) { const a = this.g.animal, out = []; for (const h of this.hollows?.list || []) { if (h.top.distanceTo(a.pos) < range) { h.found = true; out.push({ x: h.entrance.x, y: h.entrance.y + 0.3, z: h.entrance.z, kind: 'hollow', label: 'Hollow' }); } } return out; }
+  hollowSiteNear(p, r) { return (this.hollows?.list || []).filter(h => h.top.distanceTo(p) < r).sort((u, v) => u.top.distanceTo(p) - v.top.distanceTo(p))[0] || null; }
+  atHollow(h) { if (this.hollow === h) return; this.hollow = h; this.chicks?.dispose(); this.chicks = this.track(chickHeads(this.g.scene, h)); }
+  fledge() { if (!this.hollow) return; this.fledgling2 = this.track(new Fledge(this.env, this.g.scene, SPECIES.cockatoo, this.hollow)); }
+
+  /* ---------------- flying-fox */
+  creche() {
+    const g = this.g; this.env.center = { x: CAMP.x, z: CAMP.z }; this.env.radius = 110;          // a young bat stays near the camp
+    const s = g.camp.sites.filter(o => o.height > 5 && o.height < 13 && Math.hypot(o.bottom.x - CAMP.x, o.bottom.z - CAMP.z) < 35)[0] || g.camp.sites[0];
+    g.animal.placeOnSite(s); this.crecheSite = s;
+  }
+  motherBack() {
+    const g = this.g; g.timeCard?.('Later that night…'); g.clock.h = g.clock.sunrise - 0.6; g.applyLighting();
+    // she hangs where there is room for you beside her
+    const a = g.animal, cand = g.camp.sites.filter(o => o.height > 5 && o.height < 16 && o.bottom.distanceTo(a.pos) > 12 && o.bottom.distanceTo(a.pos) < 45);
+    const s = cand.find(o => this.env.branches.nearest(o.bottom, 0, 3, 'bottom', 0.01, o.id)) || cand[0] || g.camp.sites[1];
+    this.mother = this.track(new Hanger(this.env, g.scene, SPECIES.flyingfox, s)); g.hud.toast('Your mother is back from foraging', 2500);
+  }
+  firstNight() { this.g.placeAtStart(this.g.animal); }
+  atCamp() { this.g.placeAtStart(this.g.animal); }
+  heat() { const g = this.g; g.timeCard?.('Midday'); g.clock.h = 13.2; g.applyLighting(); g.hud.toast('The afternoon is hot. Bats high in the sun get thirsty fast.', 3200); }
+  pupStart() {
+    const g = this.g; g.placeAtStart(g.animal);
+    this.pup = this.track(attachPup(g.scene, g.animal, makeFlyingFox));
+    this.crecheSpot = g.camp.sites.filter(o => o.height > 5 && Math.hypot(o.bottom.x - CAMP.x, o.bottom.z - CAMP.z) < 25)[1] || g.camp.sites[2];
+    this.marker(this.crecheSpot.bottom.clone().add(new V(0, 0.15, 0)));
+  }
+  leavePup() {
+    const g = this.g; this.pup?.dispose(); this.pup = null; this.pupHanger = this.track(new Hanger(this.env, g.scene, SPECIES.flyingfox, this.crecheSpot, 0.45));
+    g.stageMods = {}; g.applyMods(); g.hud.toast('Your pup hangs in the crèche with the other young. You can fly lighter now.', 3000);
+  }
+  pupFlight() {
+    const g = this.g; g.timeCard?.('Weeks later…'); g.clock.h = g.clock.sunset + 0.3; g.applyLighting(); this.pupHanger?.dispose(); this.pupHanger = null;
+    this.pupF = this.track(new Follower(this.env, g.scene, SPECIES.flyingfox, g.animal.pos.clone(), 0.78)); this.pupF.flown = 0;
+  }
+  update(dt) {
+    const g = this.g, a = g.animal;
+    for (const o of [this.parent, this.mother, this.pupHanger, this.fledgling2]) o?.update(dt, a);
+    for (const o of [this.mate, this.pupF]) o?.update(dt, a);
+    this.pup?.update(dt, g.t); this.chicks?.update(dt, g.story?.step?.id === 'feed');
+    if (this.walkerObj) { this.walkerObj.update(dt);
+      const f = g.story?.flags; if (f && !f.alarmed && this.patch && Math.hypot(this.walkerObj.pos.x - this.patch.x, this.walkerObj.pos.z - this.patch.z) < 9) {
+        g.flock.alarm(); g.hud.toast('Too late: the flock scattered. Watch for the next walker.', 3000); this.walkerObj.dispose(); this.walkerObj = null; this.walkerWait = 6; } }
+    else if (this.walkerWait > 0 && (this.walkerWait -= dt) <= 0 && g.story?.step?.id === 'alarm') { g.flock.forageAt(this.patch); this.walker(); }
+  }
+}

@@ -14,6 +14,11 @@ v3 recreation (`../parramatta-park-v3/`), loaded at runtime. Its data sources an
 | Roosting colony | Original: an instanced capsule hanging from its feet | Ronin Lab | 700 instances | Reduced fidelity |
 | Fly-out silhouettes | Original instanced triangle silhouettes with wingbeat in the vertex shader | Ronin Lab | 120 instances | Adapted from the v3 Wild mode |
 
+| Life Story companions (parent, mate, chicks, fledgling, mother, pup, crèche pup) | The same two models at `detail = 0.5`, scaled for age (`js/companions.js`) | as above | as the AI cockatoo / bat | Chicks are heads only, shown in the hollow entrance. |
+| Walking person (Lookout chapter) | The v3 explorer's person model | Repository owner's own work | v3 | Reused from `ParkLife` |
+| Tree hollows | Original (`js/sites.js` `makeHollows`): a dark ellipse with a bark rim on the trunk of large gums | Ronin Lab | 2 meshes per hollow | Up to 6 per nesting chapter |
+| Agility rings, chapter markers | Original torus and ring markers | Ronin Lab | small | |
+
 **Rigging:** none of the animals uses glTF skinning yet. Both are procedural hierarchies posed in code.
 
 - **Why:** this kept the benchmark fast to iterate. The bat's wing membrane must deform with the fingers, which a

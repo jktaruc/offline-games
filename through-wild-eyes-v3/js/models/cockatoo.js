@@ -370,12 +370,14 @@ export function makeCockatoo(detail = 1) {
       arm.visible = fold < 0.86;
       arm.scale.x = sd * Math.max(0.06, spread);
       arm.rotation.order = "YZX";
-      arm.rotation.z = 0.095 + stroke * 0.79 + 0.09 * flare + 0.038 * sin(time * 2.4) + sd * 0.08 * roll;
-      arm.rotation.y = -fold * 1.12 - 0.1 * power;
+      // The left arm is mirrored with a negative x scale, so its z and y rotations must be negated (a mirror flips
+      // the sense of rotation about the other axes). Without this the wings beat alternately instead of together.
+      arm.rotation.z = sd * (0.095 + stroke * 0.79 + 0.09 * flare + 0.038 * sin(time * 2.4));
+      arm.rotation.y = sd * (-fold * 1.12 - 0.1 * power);
       wrist.rotation.z = -0.1 + 0.58 * power * sin(beat - 0.94) + 0.11 * flare;
       wrist.rotation.y = -0.08 - 0.19 * power * (1 - cos(beat));
     }
     return stroke;
   }
-  return { root, pose, tris, eye: 0.24 };
+  return { root, pose, tris, eye: 0.24, wings };
 }

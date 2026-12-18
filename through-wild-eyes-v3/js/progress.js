@@ -1,0 +1,65 @@
+// Persistent progression: skills (practice makes small, plausible improvements), field notes (an encyclopedia
+// unlocked by what you see and do, with general species sources) and mastery tracks (bronze, silver, gold).
+// None of this is a magic upgrade. Skill effects stay within a few percent per level, as practice would give.
+
+export const SKILLS = {
+  flight: { label: 'Flight efficiency', unit: 'km flown', steps: [0, 2, 6, 15, 30, 60], effect: l => `flapping costs ${3 * l}% less energy` },
+  landing: { label: 'Landing precision', unit: 'landings', steps: [0, 5, 15, 40, 80, 150], effect: l => `spot landing branches ${2 * l} m further away` },
+  foraging: { label: 'Foraging', unit: 'feeds', steps: [0, 3, 10, 25, 50, 100], effect: l => `feed ${6 * l}% faster and get ${5 * l}% more from each feed` },
+  knowledge: { label: 'Knowing the place', unit: 'places and food spots found', steps: [0, 3, 8, 15, 25, 40], effect: l => `senses reach ${7 * l}% further` },
+  social: { label: 'Social confidence', unit: 'calls answered', steps: [0, 2, 6, 15, 30, 60], effect: l => `others answer from ${8 * l} m further away` },
+};
+export const skillLevel = (k, xp = 0) => { const s = SKILLS[k].steps; let l = 0; while (l + 1 < s.length && xp >= s[l + 1]) l++; return l; };
+export function skillMods(skills = {}) {
+  const L = k => skillLevel(k, skills[k]);
+  return { flapCost: 1 - 0.03 * L('flight'), rangeAdd: 2 * L('landing'), feedTime: 1 - 0.06 * L('foraging'), gain: 1 + 0.05 * L('foraging'), sense: 1 + 0.07 * L('knowledge'), joinRange: 60 + 8 * L('social') };
+}
+
+// Field notes. `species` limits a note to one animal's notebook; `src` is shown as the source.
+const NPWS = 'NSW National Parks and Wildlife Service', AM = 'Australian Museum', BL = 'BirdLife Australia', CW = 'ClimateWatch', NSWE = 'NSW Department of Climate Change, Energy, the Environment and Water', FOM = 'Field of Mars Environmental Education Centre', NZB = 'New Zealand Birds Online';
+export const NOTES = {
+  // grey-headed flying-fox
+  ff_species: { species: 'flyingfox', cat: 'Species', title: 'Grey-headed flying-fox', text: 'Australia’s largest native bat, with a wingspan of up to about 1 m. It has a grey head, a rusty red-brown collar and fur down to its ankles.', src: NPWS },
+  ff_hang: { species: 'flyingfox', cat: 'Behaviour', title: 'Hanging to rest', text: 'Locking tendons in the legs let flying-foxes hang upside down without effort. To take off, they simply let go and drop.', src: NPWS },
+  ff_camp: { species: 'flyingfox', cat: 'Behaviour', title: 'Camps', text: 'Flying-foxes roost together in camps that can hold many thousands of animals, hanging from tree branches.', src: AM },
+  ff_flyout: { species: 'flyingfox', cat: 'Behaviour', title: 'Fly-out at dusk', text: 'At sunset the colony leaves the camp to feed, and returns in the early hours or at dawn.', src: CW },
+  ff_travel: { species: 'flyingfox', cat: 'Behaviour', title: 'Long commutes', text: 'A grey-headed flying-fox may travel 50 km in a night to reach feeding areas.', src: AM },
+  ff_pollinate: { species: 'flyingfox', cat: 'Ecology', title: 'Pollinator and seed spreader', text: 'Feeding on nectar, pollen and fruit, flying-foxes carry pollen between trees and spread seeds. This helps native forests regenerate.', src: NSWE },
+  ff_calls: { species: 'flyingfox', cat: 'Behaviour', title: 'A noisy camp', text: 'More than 30 different calls have been described, used for things like finding young, defending a space and squabbling over food.', src: CW },
+  ff_young: { species: 'flyingfox', cat: 'Life', title: 'Growing up', text: 'Young flying-foxes can fly at about three months old and feed independently at five to six months.', src: CW },
+  ff_status: { species: 'flyingfox', cat: 'Conservation', title: 'Vulnerable', text: 'The species is listed as vulnerable to extinction in New South Wales and nationally, and is protected.', src: NSWE },
+  ff_drink: { species: 'flyingfox', cat: 'Behaviour', title: 'Belly-dipping', text: 'To drink, grey-headed flying-foxes skim a river or pool so their belly fur gets wet, then land in a tree and lick the water off. They do it more on hot days. The game simplifies this: a low pass over the river counts as the drink.', src: 'Sydney Bats (sydneybats.org.au); Department for Environment and Water, South Australia' },
+  // sulphur-crested cockatoo
+  sc_species: { species: 'cockatoo', cat: 'Species', title: 'Sulphur-crested cockatoo', text: 'A large white cockatoo with a dark grey-black bill, a sulphur-yellow crest and a yellow wash under the wings. The sexes look alike. Darug name: garraway.', src: `${BL}; ${FOM}` },
+  sc_screech: { species: 'cockatoo', cat: 'Behaviour', title: 'The screech', text: 'Its most common call is a loud, harsh screech, given in flight, when perched and when alarmed.', src: `${BL}; ${NZB}` },
+  sc_lookout: { species: 'cockatoo', cat: 'Behaviour', title: 'Lookouts', text: 'Flocks often forage on the ground while a few birds stay up in nearby trees, keeping watch for danger.', src: BL },
+  sc_diet: { species: 'cockatoo', cat: 'Food', title: 'What cockatoos eat', text: 'Seeds, nuts, berries and roots, plus grass seeds and insects. They mostly feed in the morning and evening.', src: `${BL}; ${FOM}` },
+  sc_beak: { species: 'cockatoo', cat: 'Behaviour', title: 'Beak care', text: 'Cockatoos keep their powerful beaks in shape by biting off small branches and leaves.', src: FOM },
+  sc_roost: { species: 'cockatoo', cat: 'Behaviour', title: 'Communal roosts', text: 'Outside the breeding season, cockatoos gather to roost together in stands of tall trees.', src: NZB },
+  sc_hollow: { species: 'cockatoo', cat: 'Life', title: 'Nest hollows', text: 'Cockatoos nest in tree hollows, which breeding pairs defend. Hollows take many decades to form in old trees.', src: NZB },
+  sc_range: { species: 'cockatoo', cat: 'Behaviour', title: 'Staying local', text: 'Wing-tagged cockatoos in Sydney mostly spend their lives within a 2–5 km range, despite being strong fliers.', src: AM },
+  sc_roofs: { species: 'cockatoo', cat: 'Behaviour', title: 'At home in town', text: 'Cockatoos are common around people and can damage timber decking and buildings with their bills.', src: BL },
+  // both
+  habitat_river: { cat: 'Habitat', title: 'The river', text: 'Water to drink, insects above it, and a corridor of trees along its banks.', src: 'Game note' },
+  habitat_lawn: { cat: 'Habitat', title: 'Open lawns', text: 'Grass seed, roots and insects, but out in the open, so safety is lower.', src: 'Game note' },
+  habitat_canopy: { cat: 'Habitat', title: 'Tree canopy', text: 'Branches to perch or hang on, blossom and gum nuts to eat, and safety from the ground.', src: 'Game note' },
+};
+
+// Mastery tracks: value(rec) gives progress; tiers are bronze/silver/gold thresholds
+export const MASTERY = {
+  cockatoo: [
+    { id: 'perches', label: 'Branch landings', tiers: [10, 40, 120], value: r => r.stats.perches || 0 },
+    { id: 'roofs', label: 'Different rooftops landed on', tiers: [1, 3, 6], value: r => (r.stats.roofs || []).length },
+    { id: 'feeds', label: 'Feeds', tiers: [5, 25, 60], value: r => r.stats.feeds || 0 },
+    { id: 'lab', label: 'Flight Lab medal', tiers: [1, 2, 3], value: r => ({ Bronze: 1, Silver: 2, Gold: 3 })[r.records.lab?.medal] || 0, fmt: v => ['none', 'bronze', 'silver', 'gold'][v] },
+    { id: 'life', label: 'Life Story chapters', tiers: [1, 3, 5], value: r => r.life?.done?.length || 0 },
+  ],
+  flyingfox: [
+    { id: 'pollinated', label: 'Trees pollinated', tiers: [2, 10, 30], value: r => r.stats.pollinated || 0 },
+    { id: 'dawn', label: 'Home before sunrise', tiers: [1, 3, 7], value: r => r.stats.dawnHome || 0 },
+    { id: 'feeds', label: 'Feeds', tiers: [5, 25, 60], value: r => r.stats.feeds || 0 },
+    { id: 'lab', label: 'Flight Lab medal', tiers: [1, 2, 3], value: r => ({ Bronze: 1, Silver: 2, Gold: 3 })[r.records.lab?.medal] || 0, fmt: v => ['none', 'bronze', 'silver', 'gold'][v] },
+    { id: 'life', label: 'Life Story chapters', tiers: [1, 3, 5], value: r => r.life?.done?.length || 0 },
+  ],
+};
+export const tierOf = (m, v) => v >= m.tiers[2] ? 'Gold' : v >= m.tiers[1] ? 'Silver' : v >= m.tiers[0] ? 'Bronze' : '';

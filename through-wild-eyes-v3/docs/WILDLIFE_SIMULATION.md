@@ -82,11 +82,45 @@ Sunrise and sunset come from the solar model, and lighting is refreshed every 3 
 - **Follow:** when a cockatoo player screeches near the flock, it answers and follows. Birds land near the player and forage beside it.
 - **Roost:** at sunset all birds go to the tallest big gum in their range.
 
-## Built now
+## Phase 4 systems (built)
+
+### Life stages
+
+Each Life Story chapter applies movement modifiers through `Animal.setMods`, on top of the species' flight values:
+
+| Stage | Modifiers |
+|---|---|
+| Juvenile (both) | drawn at 0.8 scale (the crèche bat at 0.75), cruise ×0.85, turn ×0.9, flapping cost ×1.3, landing range ×0.8 |
+| Flying-fox carrying a pup | cruise ×0.9, flapping cost ×1.3, climb ×0.85 |
+| Adults | none |
+
+### Skills
+
+Skill levels multiply into the same modifiers: flapping cost (−3% per Flight level), landing range (+2 m per Landing level), feed time and food value (Foraging), sense range (Knowing the place) and the distance at which the flock or colony answers a call (Social, +8 m per level).
+
+### Companions
+
+Chapter companions are lightweight AI animals that reuse the player's movement components (`js/companions.js`):
+
+- **Leader** (cockatoo parent): waits until you are close for a moment, then flies to its next stop (a tree, then the lawn) and feeds there.
+- **Follower** (mate, flying pup): keeps a few metres behind you, lands near you, and counts how far it has flown with you.
+- **Hanger** (mother, crèche pup): hangs from a camp branch and waits for you.
+- **Pup on the body:** a small bat attached under the player; carrying it changes the flight modifiers.
+- **Walker:** a person who walks towards the feeding flock until the flock is warned, or turns back if you are too late.
+
+### Hollows
+
+Up to 6 hollows are placed on large gums at 6–11 m, facing out from the trunk. Hollow sites behave like perch sites, except that sidling is clamped to the lip. Food carried back to a hollow feeds the chicks.
+
+### Dynamic objectives
+
+A new objective is chosen about every 40 s when none is active. Urgent ones come first: dawn for the bat, the evening roost for the cockatoo, and thirst. Otherwise one is picked at random from an unexplored place, nearby food and a ring course. An objective expires after 4 minutes.
+
+## Phase 1 baseline
 
 ### Player animal
 
-The movement states are described in MOVEMENT_ARCHITECTURE.md. Energy is the only need, and it is optional ("Show
+The movement states are described in MOVEMENT_ARCHITECTURE.md. In Phase 1, energy was the only need, and it was optional ("Show
 energy" in the menu, off by default in Free Roam):
 
 | Activity | Energy per second | Notes |

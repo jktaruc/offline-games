@@ -11,11 +11,11 @@ export const SENSE = {
     note: 'Cockatoos spot food and danger by sight. The markers are a game visualisation.' },
 };
 // returns marker points [{x,y,z,label,kind}] and marks the food found
-export function sense(g) {
-  const a = g.animal, S = SENSE[a.species.id], pts = [], fwd = { x: -Math.sin(a.yaw), z: -Math.cos(a.yaw) };
+export function sense(g, mult = 1) {
+  const a = g.animal, S = SENSE[a.species.id], range = S.range * mult, pts = [], fwd = { x: -Math.sin(a.yaw), z: -Math.cos(a.yaw) };
   const inView = (x, z) => { if (S.fov >= Math.PI * 2) return true; const dx = x - a.pos.x, dz = z - a.pos.z, d = Math.hypot(dx, dz) || 1; return (dx * fwd.x + dz * fwd.z) / d > Math.cos(S.fov / 2); };
   for (const n of g.res.nodes) {
-    if (!S.kinds.includes(n.kind) || n.uses <= 0) continue; const d = Math.hypot(n.x - a.pos.x, n.z - a.pos.z); if (d > S.range || !inView(n.x, n.z)) continue;
+    if (!S.kinds.includes(n.kind) || n.uses <= 0) continue; const d = Math.hypot(n.x - a.pos.x, n.z - a.pos.z); if (d > range || !inView(n.x, n.z)) continue;
     n.found = true; pts.push({ x: n.x, y: n.kind === 'blossom' || n.kind === 'fig' ? n.y + n.r * 0.4 : n.y + 0.3, z: n.z, kind: n.kind, label: n.kind === 'water' ? 'Water' : n.kind === 'lawn' ? 'Seeds' : n.kind === 'gumnut' ? 'Gum nuts' : n.kind === 'fig' ? 'Figs' : 'Blossom' });
   }
   if (a.species.id === 'cockatoo') {

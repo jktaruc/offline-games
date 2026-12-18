@@ -130,5 +130,5 @@ export function makeFlyingFox() {
     return stroke;
   }
   let tris = 0; root.traverse(o => { if (o.isMesh && o.geometry.index) tris += o.geometry.index.count / 3; });
-  return { root, pose, tris, eye: 0.05 };
+  return { root, pose, tris, eye: 0.05, wings };
 }

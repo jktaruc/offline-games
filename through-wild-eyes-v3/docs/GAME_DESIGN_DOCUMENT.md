@@ -40,12 +40,13 @@ The brief's priorities, in order:
 8. **Geographic and ecological accuracy.** The park geometry is the v3 digital twin. Species facts are sourced, and
    gameplay adaptations are labelled as such (SPECIES_DESIGN.md).
 
-## 3. What this build contains (Phase 1 benchmark)
+## 3. What this build contains (through Phase 4)
 
 | Area | Implemented |
 |---|---|
 | Species | Sulphur-crested cockatoo and grey-headed flying-fox, both fully playable. Duck, ibis, possum, kookaburra and water dragon appear in the picker as planned. |
-| Modes | **Free Roam**: instant species choice, time-of-day and weather controls, optional relaxed needs, optional flowing time, photo mode. **Story**: *First Day* (cockatoo) and *First Night* (flying-fox), 5–10 minutes each. **Survival**: needs at a chosen intensity, flowing time, a personal best. **Flight Lab**: the test course with medals. |
+| Modes | **Free Roam**: instant species choice, time-of-day and weather controls, optional relaxed needs, optional flowing time, photo mode. **Story**: *First Day* (cockatoo) and *First Night* (flying-fox), 5–10 minutes each. **Life Story**: five chapters per species from juvenile to parent, then continue as your chick or pup (see DEVELOPMENT_ROADMAP.md). **Survival**: needs at a chosen intensity, flowing time, a personal best. **Flight Lab**: the test course with medals. |
+| Progression | Five skills (flight, landing, foraging, knowing the place, social) that level up from play and each give a small stated bonus. Optional dynamic objectives in Free Roam and Survival. Field notes with sources. Bronze, silver and gold mastery per species. |
 | Simulation | Needs: food, water, energy, health, safety. Seeded food and water. Senses: Sniff and Look. A day/night clock with species schedules. A flock that forages with a lookout, follows you when you join it, and roosts at sunset. |
 | Movement | Flight (flapping, gliding, banking, climbing, diving, stalls in advanced mode) and an assisted approach and landing (perch on top or hang underneath). Branch sidling and clambering, ground walking (cockatoo) or crawling (bat), and trunk climbing (bat). |
 | World use | Perch and hang points come from the real branch geometry of every tree. Roofs are solid and can be landed on. The river can be skimmed, and the camp is home for the bats. |
@@ -85,12 +86,10 @@ land. Nothing fails.
 
 These follow DEVELOPMENT_ROADMAP.md:
 
-- **Survival** (Phase 4): needs, shelter, hazards and the day/night cycle, at Relaxed, Normal, Challenging and
-  Realistic intensity.
-- **Life Story** (Phase 4): juvenile to parent milestones per species.
-- **Wildlife Career** (Phase 8): species mastery with bronze, silver and gold. Flight Lab is its prototype.
+- **Survival** and **Life Story** are built (Phase 4). Survival gains shelter and hazards with the Phase 5 events.
+- **Wildlife Career** (Phase 8): builds on the Phase 4 mastery tiers and Flight Lab medals.
 - **Daily Challenge** (Phase 8): seeded and offline.
-- **Discovery** (Phase 8): an encyclopedia with sources.
+- **Discovery** (Phase 8): grows the Phase 4 field notes into a full encyclopedia with sources.
 - **Sandbox** (Phase 8): configurable world and switching species without a restart. Switching already works in Free
   Roam.
 - **Scenic Journey** (Phase 8): cinematic routes.
