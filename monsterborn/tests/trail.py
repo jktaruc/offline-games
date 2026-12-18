@@ -137,14 +137,21 @@ def north(page, tick, click, travel, shot, form='shaman'):
         print('Hut',read())
         assert read()['lv']>=6 and read()['q']>=5
         assert page.is_visible('#bEvo')
+        # Echo and Fern have unlocked Shaman while the chosen Hobgoblin
+        # trial still needs its meals. The badge and panel follow the ready rite.
+        assert 'Shaman' in page.inner_text('#trialTrack')
+        assert page.inner_text('#trialCount')=='3/3'
         click('#bEvo')
-        assert page.get_attribute('[data-n=hob]','aria-pressed')=='true'
+        assert page.get_attribute('[data-n=shaman]','aria-pressed')=='true'
+        assert 'Tracking' in page.inner_text('[data-n=hob]')
         if form=='hob':
             click('#ex')
             for _ in range(5):
                 click('[data-a=eat]')
             tick()
+            assert page.inner_text('#trialCount')=='4/4'
             click('#trialTrack')
+            assert page.get_attribute('[data-n=hob]','aria-pressed')=='true'
         click(f'[data-n={form}]')
         if page.is_visible('#trk'):
             click('#trk')

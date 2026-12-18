@@ -586,6 +586,13 @@ def night(fresh,js,tick,click,shot,page,tap,**kw):
     assert js("dist(ELDER,fols[0])>55")
     assert 'Return to Elder' in page.inner_text('#trialTrack')
     shot('night')
+    # A different branch can become ready before the tracked one.
+    js("G.track='berserker'")
+    tick(.5)
+    assert page.inner_text('#trialCount')=='2/2' and 'Warlord' in page.inner_text('#trialTrack')
+    click('#bEvo')
+    assert page.get_attribute('[data-n=warlord]','aria-pressed')=='true'
+    click('#ex')
     fresh("G.q=10;Object.assign(P,tp([70,98]))")
     tap(2256,3204)
     tick(1.2)
@@ -835,5 +842,5 @@ if __name__=='__main__':
     with sync_playwright() as p:
         browser=p.chromium.launch(executable_path=shutil.which('chromium'))
         for n in sys.argv[1:] or scenarios:
-            for size in ([(390,844),(844,390),(768,1024),(1280,800)] if n=='7' else [(1060,750)]):
+            for size in ([(320,640),(390,844),(844,390),(768,1024),(1280,800)] if n=='7' else [(1060,750)]):
                 run(browser,n,*size)

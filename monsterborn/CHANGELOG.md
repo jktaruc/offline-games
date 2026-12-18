@@ -12,6 +12,9 @@
 - Workers specialise after 45 seconds. Check your stock and work estimates at the totem. Help repair the jetty or the Mire pots, trade for trust, and spend outpost stores on escorted travel after the first defence.
 - After the ending, visit the four new East Road holdings. Help the towns or challenge a guild company. Repair trust to restart shipments.
 - Recruit the Queen to escape webs with Dodge. Her allegiance and four trusted towns can replace the level 22 condition for King once you reach 18.
+- Reduced background motion during fights, honoured reduced motion for shake and particles, and made the opening easier to read on narrow screens.
+- The ready rite now opens directly from Evolution. Your selected branch stays tracked until you choose a form.
+- This release keeps the original save slots and uses a smaller offline download.
 
 ## Phase 12 · Greenmire Forest
 

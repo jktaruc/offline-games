@@ -87,7 +87,7 @@ def run(browser, width, height):
         print(width, 'locked Search, cancellation and rescue approach OK')
         fresh("G.q=5;G.st.beast=3;G.track='hob';addFol('wolf','Fern')")
         click('#bEvo')
-        assert '3/15' in page.inner_text('#ov') and 'Lead the northern pack' in page.inner_text('#ov')
+        assert '3/15' in page.inner_text('#ov') and 'Lead the North Pack or rescue Fern and hunt five beasts' in page.inner_text('#ov')
         click('#ex')
         js("tribeState('alpha').status='allied'")
         tick(.04)

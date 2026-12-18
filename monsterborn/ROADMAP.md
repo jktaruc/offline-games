@@ -91,3 +91,4 @@ The original evolution tree now accepts additional campaign deeds. All six speci
 Companion duty progression and food recruitment are implemented. Longer personal stories remain open.
 Work, southern treaty terms and supply-funded travel passed both campaign replays. Further expansion is optional after the ending.
 The first four optional human holdings, ranked encounters, trust, supplies and a second route to the last King requirement are playable. Persistent guild politics and independent kingdoms are deferred.
+The alpha retains the original art and adds reduced motion, clearer phone labels and lossless background compression. Wider animation work and physical-device performance profiling remain open.

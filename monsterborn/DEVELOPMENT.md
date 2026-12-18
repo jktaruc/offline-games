@@ -1,6 +1,6 @@
 # Greenmire playtest notes
 
-Phase 12 has a [playtest record](PHASE12.md) and a [player change log](CHANGELOG.md). Start there for the latest branch, test commands, save format and release gate.
+See [the campaign audit and release checks](CAMPAIGN.md) for phase13-01. Phase 12 has a [playtest record](PHASE12.md) and a [player change log](CHANGELOG.md).
 
 Development follows the acceptance goals in ROADMAP.md. Each numbered entry records the implemented increment. Browser checks use Python Playwright, headless Chromium and isolated local storage. Run `python -u tests/journey.py` for repeatable encounters and `python -u tests/playtest.py` for the opening campaign and offline release upgrade. Screenshots go to captures. The scenario harness uses in-memory state setup for later content and genuine mouse, touch and keyboard input. Human acceptance, balance and physical phone performance remain open.
 
