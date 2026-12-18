@@ -21,6 +21,14 @@ v3 recreation (`../parramatta-park-v3/`), loaded at runtime. Its data sources an
 - **When to revisit:** in Phase 9 polish, if a licensed or commissioned rigged model clearly beats these. The brief
   warns against sinking effort into an automated asset pipeline before it has proved its worth.
 
+## Food and markers
+
+All original and procedural (`js/resources.js`): blossom clusters, fig clusters, seed-head stalks, gum nuts and the scent-glow sprite (a canvas gradient). Sense markers are HTML overlays.
+
+## Engine build
+
+The shared three.js r187 bundle (MIT licence) is down-levelled with esbuild 0.24 (`--target=safari15`) so Safari 15 can parse it. No code was changed, only syntax.
+
 ## Sound
 
 Everything is synthesised at runtime with the Web Audio API (`js/sound.js`, plus v3 `audio.js` for park ambience):

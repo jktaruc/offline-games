@@ -1,0 +1,47 @@
+// Story chapters (the first 5–10 minutes for each species) and the Survival mode rules.
+// Steps run in order, but the flags they check are recorded from the start, so doing things early still counts.
+// Each step can name a target for the guidance arrow.
+import { CAMP } from './ambient.js';
+
+export const STORIES = {
+  cockatoo: {
+    id: 'firstDay', title: 'First Day', scale: 40, intensity: 'relaxed', start: { x: 420, z: 292, h: 15.4 },
+    intro: 'A young cockatoo on its own for the first time. Learn to fly, find food, find your flock and roost with them by sunset.',
+    steps: [
+      { id: 'fly', text: 'Learn to fly: take off and land in a different tree', check: s => s.trees.size >= 2 },
+      { id: 'look', text: 'Look around to spot food on the grass', check: s => s.sensed },
+      { id: 'feed', text: 'Land on the grass and forage', check: s => s.fed >= 1, target: g => g.res.nearest(g.animal.pos, 'cockatoo', n => n.found && n.kind !== 'water') },
+      { id: 'drink', text: 'Drink at the river bank', check: s => s.drank, target: g => g.res.nearest(g.animal.pos, 'cockatoo', n => n.kind === 'water') },
+      { id: 'flock', text: 'Find the flock. Screech near them, then perch with them', check: (s, g) => s.joined && g.flock.nearPlayer(g.animal, 30) >= Math.min(2, g.flock.birds.length), target: g => g.flock.centre() },
+      { id: 'roost', text: 'Sunset: roost with the flock in the tall tree', check: (s, g) => g.clock.h > g.clock.sunset - 1.3 && g.animal.state === 'perch' && g.animal.site?.tree === g.flock.roostTree, target: g => g.flock.roostPos(), wait: g => g.clock.h < g.clock.sunset - 1.3 },
+    ],
+  },
+  flyingfox: {
+    id: 'firstNight', title: 'First Night', scale: 70, intensity: 'relaxed', start: { camp: true, h: null },
+    intro: 'Dusk in the camp. Leave with the colony, find flowering trees by scent, keep your energy up, and get back before sunrise.',
+    steps: [
+      { id: 'depart', text: 'Let go and leave the camp with the colony', check: (s, g) => s.left },
+      { id: 'sniff', text: 'Sniff the air for flowering trees', check: s => s.sensed },
+      { id: 'feed', text: 'Hang in a flowering gum and feed', check: s => s.fedBlossom >= 1, target: g => g.res.nearest(g.animal.pos, 'flyingfox', n => n.found && n.kind === 'blossom') },
+      { id: 'pollinate', text: 'Feed at a second flowering tree to carry its pollen', check: s => s.pollinated >= 1, target: g => g.res.nearest(g.animal.pos, 'flyingfox', n => n.found && n.kind === 'blossom' && n.tree !== g.story.lastBlossomTree) },
+      { id: 'drink', text: 'Skim low over the river for a drink', check: s => s.skimmed, target: g => g.riverPoint() },
+      { id: 'home', text: 'Fly back to the camp and hang before sunrise', check: (s, g) => g.animal.state === 'hang' && Math.hypot(g.animal.pos.x - CAMP.x, g.animal.pos.z - CAMP.z) < CAMP.r, target: () => ({ x: CAMP.x, z: CAMP.z }) },
+    ],
+  },
+};
+
+export class Story {
+  constructor(g, speciesId) {
+    this.g = g; this.def = STORIES[speciesId]; this.i = 0; this.done = false; this.t = 0; this.lastBlossomTree = null;
+    this.flags = { trees: new Set(), sensed: false, fed: 0, fedBlossom: 0, pollinated: 0, drank: false, skimmed: false, joined: false, left: false, closeCalls: 0, feeds: 0 };
+  }
+  get step() { return this.def.steps[this.i]; }
+  get total() { return this.def.steps.length; }
+  target() { const s = this.step; return s && s.target ? s.target(this.g) : null; }
+  update(dt) {
+    if (this.done) return null; this.t += dt;
+    let advanced = false;
+    while (this.step && this.step.check(this.flags, this.g)) { this.i++; advanced = true; if (this.i >= this.total) { this.done = true; return 'done'; } }
+    return advanced ? 'step' : null;
+  }
+}

@@ -1,7 +1,12 @@
 # Through Wild Eyes — Game Design Document
 
 Ronin Lab · working title · preview build. The environment is the Parramatta Park v3 recreation. This document covers
-the Phase 0 audit and the Phase 1 two-species benchmark.
+Phases 0–3 and the start of Phase 4.
+
+**Unnamed on purpose.** The game never names the park or its landmarks. The page title, loading screen, HUD,
+discoveries and menu describe places as an animal might know them, such as "The big white house on the rise" or "The
+river bend". The goal is that someone from the area realises where they are by themselves. Licence credits stay in
+the menu, and the design documents use real names.
 
 ## 1. Vision
 
@@ -40,7 +45,8 @@ The brief's priorities, in order:
 | Area | Implemented |
 |---|---|
 | Species | Sulphur-crested cockatoo and grey-headed flying-fox, both fully playable. Duck, ibis, possum, kookaburra and water dragon appear in the picker as planned. |
-| Mode | **Free Roam**: instant species choice on the loading screen and in the menu, time-of-day and weather controls, optional energy meter, no mandatory objectives, photo mode. **Flight Lab**: the development test course (six rings, then a landing) with times and medals. |
+| Modes | **Free Roam**: instant species choice, time-of-day and weather controls, optional relaxed needs, optional flowing time, photo mode. **Story**: *First Day* (cockatoo) and *First Night* (flying-fox), 5–10 minutes each. **Survival**: needs at a chosen intensity, flowing time, a personal best. **Flight Lab**: the test course with medals. |
+| Simulation | Needs: food, water, energy, health, safety. Seeded food and water. Senses: Sniff and Look. A day/night clock with species schedules. A flock that forages with a lookout, follows you when you join it, and roosts at sunset. |
 | Movement | Flight (flapping, gliding, banking, climbing, diving, stalls in advanced mode) and an assisted approach and landing (perch on top or hang underneath). Branch sidling and clambering, ground walking (cockatoo) or crawling (bat), and trunk climbing (bat). |
 | World use | Perch and hang points come from the real branch geometry of every tree. Roofs are solid and can be landed on. The river can be skimmed, and the camp is home for the bats. |
 | Ambient life | A flying-fox camp of about 700 bats hanging from real branch undersides; part of the colony streams out at dusk. A small AI cockatoo flock uses the player's movement components. Walkers, cyclists, ibis and ducks come from v3. |

@@ -99,24 +99,57 @@ These are in `docs/benchmark/` and were rendered by the software renderer on the
 WebKit runs through the same script, but this environment's WebKit has never reported back from CI, so the CI result
 is pending.
 
-## Next: Phase 2, shared wildlife simulation (recommended)
+## Phase 2: shared wildlife simulation (done)
 
-Bounded to the two existing species:
+See WILDLIFE_SIMULATION.md for the details.
 
-1. Needs: hunger, hydration, energy, health, security; the bat's daylight sensitivity. Relaxed/Normal/Challenging/
-   Realistic intensity.
-2. Resources with seasonal and daily availability:
-   - flowering eucalypts and figs for the bat (port the v3 Wild loop, including pollination credit);
-   - lawn seeds and gum nuts for the cockatoo, with lookout behaviour;
-   - the river for water.
-3. Day/night schedules: the bat returns before sunrise; the cockatoo forages in the morning and evening and roosts
-   communally at night.
-4. Save the needs and discoveries per species. Schema 3, with a migration from 2.
+- **Needs:** food, water, energy, health and safety, at five intensity levels (Off, Relaxed, Normal, Challenging, Realistic). Failure is non-graphic.
+- **Food and water:** seeded per day and per replay, so food moves between plays.
+  - Flowering gums and figs for the flying-fox; feeding at a second flowering gum counts as pollination.
+  - Lawn seeds and roots, and gum nuts (on the ground or in the tree), for the cockatoo.
+  - River drinking: the bat skims; the cockatoo drinks at the bank.
+  - Food depletes visibly and regrows.
+- **Senses:**
+  - The bat's **Sniff the air** reveals flowering trees up to 350 m away and brightens their scent glow.
+  - The cockatoo's **Look around** marks food, water, other cockatoos and nearby people.
+  - Both are labelled in-game as game visualisations.
+- **Day and night:**
+  - A game clock with sunrise and sunset from the solar model.
+  - The bat is unsafe in daylight away from the camp.
+  - The cockatoo forages in the morning and afternoon and roosts communally at sunset.
+  - Food regrows as time passes.
+- **Saves:** schema 3, with a 2 → 3 migration (the energy switch becomes Free Roam needs; new per-species stats and story records).
+
+## Phase 3: first playable loops (done)
+
+These are the **Story** chapters, each 5–10 minutes. Steps are guided by an objective card, an arrow and a minimap ring, and anything done early still counts.
+
+- **First Day (cockatoo, 15:24 → sunset).** Learn to fly to another tree → look around → forage on the grass → drink at the bank → find the flock and screech (it answers and starts following you) → roost with the flock in the tall tree at sunset. Time speeds up while you wait for evening.
+- **First Night (flying-fox, dusk → before sunrise).** Let go and leave the camp → sniff the air → feed at a flowering gum → feed at a second gum (pollination) → skim the river → hang in the camp before sunrise. If dawn comes first, the night ends with a gentle retry screen.
+
+If an animal becomes exhausted in a story, it wakes in a safe roost and carries on, and the end screen counts it as a close call.
+
+## Phase 4, started early: Survival mode
+
+- Needs at the chosen intensity; the clock runs at 1 game hour per real minute (Realistic: a quarter of that).
+- Exhaustion ends the run with a summary and a personal best per species and intensity. Relaxed never ends.
+
+## Also in this update
+
+- **The park is never named in the game.** Places are described as an animal might know them ("The big white house on the rise", "The stone gate by the city"). Locals should recognise the place without being told. Licence credits stay in the menu.
+- **iPadOS 15 (Safari 15) can start the game.** The shared three.js r187 bundle used class static blocks, which need Safari 16.4. It is now down-levelled with esbuild for Safari 15, which also fixes the v3 explorer on iPadOS 15. Safari 15 and older start on Low, which now uses a lighter player cockatoo, 2 AI cockatoos and 350 camp bats. This was tested by emulating the iPadOS 15 user agent; a real iPad mini 4 has **not** been tested.
+
+## Next: Phase 4, objectives and progression (recommended)
+
+1. **Life Story:** juvenile to parent for both species, built from more chapters on the Story framework:
+   - cockatoo: hollow search, pairing, raising chicks;
+   - flying-fox: first flight from the camp as a juvenile (young fly at about 3 months), then established colony
+     member, then parent.
+2. **Dynamic objectives** from the world state: flowering shifts, a crowded picnic lawn, a storm.
+3. **Discoveries and an encyclopedia,** with sources.
+4. **Species mastery,** turning Flight Lab into bronze, silver and gold challenges.
 
 **Then:**
-
-- **Phase 3:** the first 5–10-minute structured loops, as defined in the brief.
-- **Phase 4:** Survival, Life Story and dynamic objectives.
 - **Phase 5:** utility AI, human activity reactions and emergent events.
 - **Phase 6:** the duck. A new water movement component: swimming, water take-off and landing.
 - **Phase 7:** ibis, possum, kookaburra and water dragon, one at a time.

@@ -70,9 +70,10 @@ export class FlightMotor {
     }
     // ground and water
     const surface = water ? env.waterLevel : floor;
+    if (water && a.pos.y < env.waterLevel + 0.9 && a.speed > 3 && a.species.id === 'flyingfox') a.emit('skim');   // low and fast over the river: a drink
     if (a.pos.y < surface + 0.3) {
       a.pos.y = surface + 0.3;
-      if (water) { if (a.speed > 3 && a.species.id === 'flyingfox') a.emit('skim'); a.vy = Math.max(a.vy, 0.4); }
+      if (water) a.vy = Math.max(a.vy, 0.4);
       else if (a.vy < -2.5 && !o.assist) { a.speed *= 0.5; a.emit('bump'); }
       else if (!a.flapping && y < -0.3) return 'ground';            // glide in low with the stick held down: land on the ground
       a.vy = Math.max(a.vy, 0);
@@ -272,6 +273,9 @@ export class Animal {
       const g = this.groundSite(); if (!g) return false;
       this.approachTarget = { kind: 'ground', pos: g, yaw: this.yaw }; this.approachM.start(this, this.approachTarget, env); this.state = 'approach'; this.emit('approach'); return true;
     }
+    if (id === 'landAt' && this.state === 'fly' && opts.pos) {                 // land on a given patch of ground (AI foraging)
+      this.approachTarget = { kind: 'ground', pos: opts.pos.clone(), yaw: this.yaw }; this.approachM.start(this, this.approachTarget, env); this.state = 'approach'; this.emit('approach'); return true;
+    }
     if (id === 'abort' && this.state === 'approach') { this.approach = null; this.state = 'fly'; this.boost = 0.4; this.flare = this.flip = 0; return true; }
     return false;
   }
@@ -288,14 +292,19 @@ export class Animal {
     return best;
   }
   /* --------------------------------------- per-frame */
+  startFeed(dur) { if (!['perch', 'hang', 'ground'].includes(this.state)) return false; this.feedT = dur; this.feedFrom = this.state; return true; }
   update(dt, I, o) {
     this.t += dt; this.call = Math.max(0, this.call - dt * 0.8); this.inLeaves = Math.max(0, this.inLeaves - dt);
+    if (this.feedT > 0) {                                                   // feeding holds the animal in place
+      if (this.state !== this.feedFrom) this.feedT = 0;
+      else { this.feedT -= dt; this.feedAnim = 1; if (this.feedT <= 0) { this.feedT = 0; this.emit('fed'); } I = { x: 0, y: 0, flap: false, ascend: false, descend: false }; }
+    } else if (!this.ai) this.feedAnim = Math.max(0, (this.feedAnim || 0) - dt * 3);
     let next = null;
     if (this.state === 'fly') next = this.flight.update(this, dt, I, this.env, o);
     else if (this.state === 'approach') next = this.approachM.update(this, dt);
-    else if (this.state === 'perch' || this.state === 'hang') { next = this.branch.update(this, dt, I, this.env); if (o.meters) this.energy = Math.min(100, this.energy + dt * 1.2); }
+    else if (this.state === 'perch' || this.state === 'hang') { next = this.branch.update(this, dt, I, this.env); if (o.meters) this.energy = Math.min(100, this.energy + dt * 1.2 * (o.regen ?? 1)); }
     else if (this.state === 'ground') {
-      next = this.ground.update(this, dt, I, this.env); if (o.meters) this.energy = Math.min(100, this.energy + dt * 0.6);
+      next = this.ground.update(this, dt, I, this.env); if (o.meters) this.energy = Math.min(100, this.energy + dt * 0.6 * (o.regen ?? 1));
       const G = this.species.flight.groundTakeoff;
       if (G) { if (I.flap) { this.hold += dt; this.flapping = true; if (this.hold > G.hold) this.act('groundLaunch', o); } else { this.hold = Math.max(0, this.hold - dt * 2); this.flapping = false; } }
     }
@@ -310,12 +319,12 @@ export class Animal {
     if (sp === 'cockatoo') {
       const rest = this.state === 'perch' || this.state === 'ground';
       m.root.rotation.set(0, this.yaw, 0);
-      return m.pose({ dt, time: this.t, rest, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, look: rest ? (this.lookYaw || 0) * 0.6 : 0 });
+      return m.pose({ dt, time: this.t, rest, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? (this.lookYaw || 0) * 0.6 : 0 });
     }
     // flying-fox: in flight the model origin is the body centre; hanging, its origin is the feet
     const mode = this.state === 'hang' ? 'hang' : this.state === 'ground' ? 'ground' : this.state === 'climb' ? 'climb' : 'fly';
     m.root.rotation.set(0, this.yaw, 0);
     if (mode === 'fly' && this.state !== 'approach') m.root.position.y += 0.0;
-    return m.pose({ dt, time: this.t, mode, flapping: this.flapping, spread: this.state === 'fly' || this.state === 'approach' ? 1 : 0, flip: this.flip, roll: this.roll, pitch: this.pitch, first: firstPerson, crawl: this.state === 'ground' ? this.walk : 0, climb: this.climbV, look: this.state === 'hang' ? (this.lookYaw || 0) * 0.5 : 0, chew: 0 });
+    return m.pose({ dt, time: this.t, mode, flapping: this.flapping, spread: this.state === 'fly' || this.state === 'approach' ? 1 : 0, flip: this.flip, roll: this.roll, pitch: this.pitch, first: firstPerson, crawl: this.state === 'ground' ? this.walk : 0, climb: this.climbV, look: this.state === 'hang' ? (this.lookYaw || 0) * 0.5 : 0, chew: this.feedAnim || 0 });
   }
 }

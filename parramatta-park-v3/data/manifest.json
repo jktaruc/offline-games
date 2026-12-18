@@ -1,5 +1,5 @@
 {
-"build": "ef66180573",
+"build": "a67140162f",
 "files": {
 "data/ground_park.jpg": 53200,
 "data/park_v1.json": 99045,
@@ -86,11 +86,11 @@
 "js/world.js": 34693,
 "js/ui.js": 7569,
 "js/landmarks.js": 29600,
-"js/park.js": 20693,
+"js/park.js": 21180,
 "js/wildlife.js": 29574,
 "js/sun.js": 3207,
 "js/main.js": 22758,
 "js/player.js": 14026,
-"js/vendor/three-bundle.min.js": 883766
+"js/vendor/three-bundle.min.js": 883694
 }
 }

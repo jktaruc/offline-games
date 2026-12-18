@@ -1,10 +1,10 @@
-// Through Wild Eyes — main game. The world is the shared Parramatta Park v3 build (../parramatta-park-v3/js/park.js);
-// everything here is wildlife gameplay.
+// Through Wild Eyes (v3 build). The world is the shared park build in ../parramatta-park-v3/js/park.js; everything
+// here is wildlife gameplay. In-game text never names the park.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { loadPark, ParkLife, autoPreset, GRAPHICS } from '../../parramatta-park-v3/js/park.js';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 import { Ambience } from '../../parramatta-park-v3/js/audio.js';
-import { presetDate, fmtSydneyTime } from '../../parramatta-park-v3/js/sun.js';
+import { PRESETS } from '../../parramatta-park-v3/js/sun.js';
 import { SPECIES, PLAYABLE } from './species.js';
 import { Animal } from './movement.js';
 import { BranchIndex } from './sites.js';
@@ -15,11 +15,19 @@ import { Voices } from './sound.js';
 import { Camp, Flock, CAMP } from './ambient.js';
 import { FlightLab } from './lab.js';
 import { HUD } from './hud.js';
+import { Clock } from './clock.js';
+import { Needs, INTENSITY } from './needs.js';
+import { Resources, FOOD } from './resources.js';
+import { sense, SENSE } from './senses.js';
+import { Story, STORIES } from './story.js';
+import { placeName, PLACE_NAMES } from './places.js';
 
 const $ = id => document.getElementById(id), UI = window.TWE;
 const START = { cockatoo: { x: 300, z: 244, h: 12, yaw: 1.3 }, flyingfox: { x: CAMP.x, z: CAMP.z, h: 12, yaw: 2.4 } };
-const WEATHER = { calm: { s: 0.6, w: 0.4 }, breezy: { s: 1.3, w: 2.2 }, windy: { s: 2.3, w: 4.5 } };   // tree sway strength, wind m/s (from the WSW)
+const FLOCK_HOME = { x: 290, z: 236 };
+const WEATHER = { calm: { s: 0.6, w: 0.4 }, breezy: { s: 1.3, w: 2.2 }, windy: { s: 2.3, w: 4.5 } };
 const FLOCK_N = { low: 2, medium: 3, high: 5, ultra: 6 };
+const daySeed = () => Math.floor(Date.now() / 86400000);
 
 export async function boot(opts = {}) {
   const g = new Game(opts); window.__twe = g;
@@ -32,7 +40,7 @@ class Game {
     this.opts = opts; this.save = loadSave(); const S = this.save.settings;
     this.presetName = GRAPHICS[opts.preset] ? opts.preset : GRAPHICS[S.preset] ? S.preset : autoPreset();
     this.t = 0; this.paused = false; this.photo = false; this.mode = 'free'; this.animals = {}; this.target = null; this.frames = 0; this.fpsAcc = 0; this.fps = 0;
-    this.landmarks = [];
+    this.clock = new Clock(); this.needs = new Needs(); this.story = null; this.replay = 0; this.lastBlossomTree = null; this.senseReady = 0;
   }
   async init() {
     const W = this.W = await loadPark({ base: '../parramatta-park-v3/', build: this.opts.build, preset: this.presetName, canvas: $('c'), ui: UI,
@@ -43,8 +51,10 @@ class Game {
     this.env = { H: W.H, roofAt: W.roofAt, floor: (x, z) => Math.max(W.H(x, z), W.roofAt(x, z)), overWater: W.overWater, waterLevel: W.waterLevel,
       branches, trees: W.trees.list, col: W.col, center: { x: 130, z: 80 }, radius: 1100, wind: new THREE.Vector3() };
     this.life = new ParkLife(W, this.scene);
-    this.camp = new Camp(this.env, this.scene);
-    this.flock = new Flock(this.env, this.scene, SPECIES.cockatoo, FLOCK_N[this.presetName] || 3, { x: 290, z: 236 });
+    this.camp = new Camp(this.env, this.scene, this.presetName === 'low' ? 350 : 700);
+    this.flock = new Flock(this.env, this.scene, SPECIES.cockatoo, FLOCK_N[this.presetName] ?? 3, { ...FLOCK_HOME });
+    this.res = new Resources(this.env, this.scene, W, CAMP); this.flock.res = this.res;
+    this.res.place(daySeed(), { cockatoo: { x: 340, z: 262 }, flyingfox: CAMP });
     this.lab = new FlightLab(this.env, this.scene);
     this.landmarks = W.data.landmarks;
     this.amb = new Ambience({ master: this.save.settings.audio.master }); this.voices = new Voices(this.amb);
@@ -56,42 +66,44 @@ class Game {
     this.setSpecies(PLAYABLE.includes(this.save.current) ? this.save.current : 'cockatoo', { quiet: true });
     this.applyWeather();
     W.resize();
-    // warm up: compile shaders, then hand over to the loading screen's Start button
     W.trees.update(this.camera, 0, true); this.rig.update(0.016, this.animal, this.input.I); this.animal.animate(0.016, false);
     try { this.renderer.compile(this.scene, this.camera); } catch { }
     addEventListener('visibilitychange', () => { if (document.hidden) this.persist(); }); addEventListener('pagehide', () => this.persist());
     $('pCapture').onclick = () => this.capture(); $('pExit').onclick = () => this.setPhoto(false);
+    $('sumFree').onclick = () => { $('summary').classList.remove('on'); this.setMode('free'); };
     UI.ready(pick => this.start(pick));
   }
   start(pick) {
     if (pick && PLAYABLE.includes(pick) && pick !== this.animal.species.id) this.setSpecies(pick, { quiet: true });
     this.started = true; UI.started = true; this.amb.start(); this.applyAudio();
-    this.clock = new THREE.Timer(); this.clock.connect?.(document); this.renderer.setAnimationLoop(() => this.frame());
+    this.timer = new THREE.Timer(); this.timer.connect?.(document); this.renderer.setAnimationLoop(() => this.frame());
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register(`sw.js?v=${UI.build}`).catch(() => { });
     const q = new URLSearchParams(location.search);
     if (q.get('species') && PLAYABLE.includes(q.get('species'))) this.setSpecies(q.get('species'));
-    if (q.get('mode') === 'lab') this.setMode('lab');
+    const m = q.get('mode'); if (['lab', 'story', 'survival'].includes(m)) this.setMode(m);
     if (q.has('bench')) this.startBench();
-    this.hud.toast(`${this.animal.species.name} · Free Roam`);
+    if (this.mode === 'free') this.hud.toast(`${this.animal.species.name} · Free Roam`);
   }
 
   /* ------------------------------------------------ species, modes, time, weather */
   makeAnimal(id) {
-    const a = new Animal(SPECIES[id], this.env); this.scene.add(a.model.root);
-    const rec = speciesRecord(this.save, id), st = START[id], k = a.contact;
+    const a = new Animal(SPECIES[id], this.env, { detail: id === 'cockatoo' && this.presetName === 'low' ? 0.6 : 1 }); this.scene.add(a.model.root);
+    const rec = speciesRecord(this.save, id), k = a.contact;
     let placed = false;
-    if (rec.pos && rec.state) {                         // resume where this animal was left
+    if (rec.pos && rec.state) {
       const p = new THREE.Vector3(...rec.pos);
       if (rec.state === 'perch' || rec.state === 'hang') { const s = this.env.branches.nearest(p, rec.yaw || 0, 1.5, k, 0.005); if (s) { a.placeOnSite(s); placed = true; } }
       if (!placed && rec.state === 'ground') { a.placeOnGround(p.x, p.z, rec.yaw || 0); placed = true; }
     }
-    if (!placed) {
-      const pick = new THREE.Vector3(st.x, this.env.H(st.x, st.z) + st.h, st.z);
-      const pool = id === 'flyingfox' ? this.camp.sites : this.env.branches.treesNear(st.x, st.z, 45).flatMap(ti => this.env.branches.siblings({ tree: ti, id: -1 }));
-      const s = pool.filter(o => o.height > 6 && o.r > 0.025).sort((u, v) => u.top.distanceTo(pick) - v.top.distanceTo(pick))[0];
-      if (s) a.placeOnSite(s); else a.placeOnGround(st.x, st.z, st.yaw);
-    }
+    if (!placed) this.placeAtStart(a);
     return a;
+  }
+  // a high branch near a spot (cockatoo) or a hang site in the camp (flying-fox)
+  placeAtStart(a, at) {
+    const id = a.species.id, st = at || START[id], pick = new THREE.Vector3(st.x, this.env.H(st.x, st.z) + (st.h || 12), st.z);
+    const pool = id === 'flyingfox' && !at ? this.camp.sites : this.env.branches.treesNear(st.x, st.z, 45).flatMap(ti => this.env.branches.siblings({ tree: ti, id: -1 }));
+    const s = pool.filter(o => o.height > 6 && o.r > 0.025).sort((u, v) => u.top.distanceTo(pick) - v.top.distanceTo(pick))[0];
+    if (s) a.placeOnSite(s); else a.placeOnGround(st.x, st.z, st.yaw || 0);
   }
   setSpecies(id, o = {}) {
     if (!PLAYABLE.includes(id)) return;
@@ -99,23 +111,52 @@ class Game {
     this.animal = this.animals[id] ||= this.makeAnimal(id); this.animal.model.root.visible = true;
     this.save.current = id; document.body.dataset.species = id;
     this.rig.set(this.rig.mode === 'photo' ? 'third' : this.rig.mode); this.camera.fov = this.animal.species.camera.fov;
-    if (this.mode === 'lab') this.lab.start(this.animal);
-    this.applyTime(); this.persist();
+    if (this.mode === 'story' || this.mode === 'survival') this.setMode(this.mode); else if (this.mode === 'lab') this.lab.start(this.animal);
+    this.applyModeRules(); this.persist();
     if (!o.quiet) this.hud.toast(`You are a ${this.animal.species.name.toLowerCase()}`);
   }
+  presetHours(name) { const p = PRESETS[name] || PRESETS.midday; return p.hours ? p.hours(this.clock.base) : 12; }
   setMode(m) {
-    this.mode = m;
-    if (m === 'lab') { this.lab.start(this.animal); this.hud.toast('Flight Lab: fly through the six rings, then land on the beacon tree'); }
-    else { this.lab.stop(); this.hud.toast('Free Roam'); }
+    const a = this.animal, sp = a.species.id, S = this.save.settings;
+    this.mode = m; this.story = null; this.lab.stop(); $('summary').classList.remove('on');
+    if (m === 'lab') { this.lab.start(a); this.hud.toast('Flight Lab: fly through the six rings, then land on the beacon tree'); }
+    if (m === 'story') {
+      const def = STORIES[sp]; this.replay++; this.story = new Story(this, sp); this.lastBlossomTree = null;
+      this.res.place(daySeed() + this.replay * 7919, { cockatoo: { x: 340, z: 262 }, flyingfox: CAMP });
+      if (sp === 'cockatoo') { this.flock.reset({ ...FLOCK_HOME }); this.placeAtStart(a, { x: def.start.x, z: def.start.z, h: 12 }); }
+      else this.placeAtStart(a);
+      if (a.site) this.story.flags.trees.add(a.site.tree);              // the tree you start in counts as your first
+      this.storyStartH = def.start.h ?? this.clock.sunset + 0.15; this.clock.set(this.storyStartH, def.scale);
+      this.needs.set(def.intensity); this.needs.reset(75); a.energy = 100; this.storyT0 = this.t;
+      this.hud.toast(`${def.title}: ${def.intro}`, 6000);
+    }
+    if (m === 'survival') {
+      const L = INTENSITY[S.intensity] || INTENSITY.normal; this.res.place(daySeed() + 31 * (++this.replay), { cockatoo: { x: 340, z: 262 }, flyingfox: CAMP }, L.renew || 1);
+      if (sp === 'cockatoo') this.flock.reset({ ...FLOCK_HOME });
+      this.placeAtStart(a); this.needs.set(S.intensity); this.needs.reset(80); a.energy = 100;
+      this.survStart = { day: 1, h: sp === 'flyingfox' ? this.clock.sunset + 0.15 : 7.0 }; this.clock.day = 1; this.clock.set(this.survStart.h, 60 * (L.slowTime || 1));
+      this.hud.toast(`Survival (${L.label}): eat, drink, rest and stay safe for as long as you can.`, 5000);
+    }
+    if (m === 'free') this.hud.toast('Free Roam');
+    this.applyModeRules();
+  }
+  applyModeRules() {
+    const S = this.save.settings;
+    if (this.mode === 'free') { this.needs.set(S.freeNeeds ? 'relaxed' : 'off'); this.clock.set(this.presetHours(this.timeName()), S.timeFlow ? 60 : 0); }
+    if (this.mode === 'lab') { this.needs.set('off'); this.clock.set(this.presetHours(this.timeName()), 0); }
+    this.applyLighting();
   }
   timeName() { const s = this.save.settings.time; return !s || s === 'auto' ? this.animal.species.startTime : s; }
-  applyTime() {
-    this.date = presetDate(this.timeName()); const s = this.W.atmo.set(this.date); this.day = s.day;
-    this.W.atmo.nightVision = this.animal.species.nightVision ? 1 : 0.35; this.W.atmo.set(this.date);
-    this.W.trees.setDaylight(s.day, this.W.atmo.night); this.clockText = fmtSydneyTime(this.date);
+  applyTime() { this.applyModeRules(); }
+  applyLighting() {
+    const at = this.W.atmo; at.nightVision = this.animal.species.nightVision ? 1 : 0.35; const s = at.set(this.clock.date); this.day = s.day;
+    this.W.trees.setDaylight(s.day, at.night); this.res.setNight(at.night, this.animal.species.id); this.clockText = this.clock.text;
   }
   applyWeather() { const w = WEATHER[this.save.settings.weather] || WEATHER.calm; wind.strength.value = w.s; this.windBase = w.w; }
   applyAudio() { const A = this.save.settings.audio; this.amb.set('master', A.master); for (const k of ['wind', 'river', 'city', 'birds', 'steps']) this.amb.set(k, A.ambience); this.voices.set('effects', A.effects); this.voices.set('calls', A.calls); }
+  get meters() { return this.needs.on; }
+  riverPoint() { const a = this.animal; let best = null, bd = 1e9; for (const [x, z] of this.W.data.F.river[0]) { const d = Math.hypot(x - a.pos.x, z - a.pos.z); if (d < bd) { bd = d; best = { x, z }; } } return best; }
+  survivedText() { const h = (this.clock.day - 1) * 24 + this.clock.h - (this.survStart?.h || 0); const d = Math.floor(h / 24); return `${d ? d + ' d ' : ''}${Math.floor(h % 24)} h`; }
 
   /* ------------------------------------------------ input actions */
   onAction(a, d) {
@@ -127,23 +168,38 @@ class Game {
     if (a === 'hideui') { document.body.classList.toggle('noui'); return; }
     if (a === 'camera') { const i = VIEWS.indexOf(this.rig.mode); this.rig.set(VIEWS[(i + 1) % VIEWS.length]); this.hud.toast({ third: 'Third-person camera', first: 'Animal-eye camera', cinematic: 'Cinematic camera', aerial: 'Aerial camera' }[this.rig.mode], 1400); return; }
     if (a === 'first') { this.rig.set(this.rig.mode === 'first' ? 'third' : 'first'); return; }
-    if (a === 'time') { const order = ['auto', 'morning', 'midday', 'golden', 'dusk', 'night'], s = this.save.settings; s.time = order[(order.indexOf(s.time || 'auto') + 1) % order.length]; this.applyTime(); $('qTime').value = s.time; this.hud.toast(`Time: ${s.time === 'auto' ? 'species default' : s.time} · ${this.clockText}`); return; }
-    if (this.paused || this.photo) return;
-    if (a === 'primary-down') { if (['perch', 'hang', 'climb'].includes(an.state) || (an.state === 'ground' && !an.species.flight.groundTakeoff)) an.act('takeoff'); else if (an.state === 'approach') an.act('abort'); }
-    if (a === 'land') { if (an.state === 'fly') { if (!an.act('perchAt', { site: this.target })) this.hud.toast(an.contact === 'top' ? 'No branch close enough to perch on' : 'No branch close enough to hang from', 1500); } else if (an.state === 'climb') an.act('hangnear'); }
+    if (a === 'time') { if (this.mode !== 'free') { this.hud.toast('Time follows the mode here', 1400); return; } const order = ['auto', 'morning', 'midday', 'golden', 'dusk', 'night'], s = this.save.settings; s.time = order[(order.indexOf(s.time || 'auto') + 1) % order.length]; this.applyModeRules(); $('qTime').value = s.time; this.hud.toast(`Time: ${s.time === 'auto' ? 'species default' : s.time} · ${this.clockText}`); return; }
+    if (this.paused || this.photo || this.blackout) return;
+    if (a === 'primary-down') { if (['perch', 'hang', 'climb'].includes(an.state) || (an.state === 'ground' && !an.species.flight.groundTakeoff)) { an.feedT = 0; an.act('takeoff'); } else if (an.state === 'approach') an.act('abort'); }
+    if (a === 'land') { if (an.state === 'fly') { if (!an.act('perchAt', { site: this.target })) this.hud.toast(an.contact === 'top' ? 'No branch close enough to perch on' : 'No branch close enough to hang from', 1500); } else if (an.state === 'climb') an.act('hangnear'); else this.interact(); }
     if (a === 'ground' || a === 'alt') {
       if (an.state === 'fly') { if (!an.act('ground')) this.hud.toast('Nowhere clear to land here', 1500); }
       else if (an.state === 'perch' || an.state === 'hang') { if (!an.act('clamber')) this.hud.toast('No branch within reach that way', 1400); }
       else if (an.state === 'ground') { if (!an.act('climb')) this.hud.toast(an.climbM ? 'Face a tree trunk to climb it' : 'Take off to fly to a branch', 1500); }
     }
     if (a === 'call') this.call();
+    if (a === 'sense') this.useSense();
     if (a === 'tap' && an.state === 'fly' && this.target) an.act('perchAt', { site: this.target });
+  }
+  interact() {
+    const a = this.animal, n = this.food; if (!n || a.feedT) return false;
+    if (!a.startFeed(n.kind === 'water' ? 2 : 2.6)) return false; this.feeding = n; return true;
+  }
+  useSense() {
+    if (this.t < this.senseReady) return; this.senseReady = this.t + 4;
+    const pts = sense(this), S = SENSE[this.animal.species.id]; this.hud.showMarks(pts, 7);
+    if (this.story) this.story.flags.sensed = true;
+    const T = this.save.tutorials, k = this.animal.species.id + ':sense';
+    if (!T[k]) { T[k] = true; this.hud.toast(S.note, 5000); } else this.hud.toast(pts.length ? `${S.name}: ${pts.filter(p => p.kind !== 'threat' && p.kind !== 'flock').length} food or water spots` : `${S.name}: nothing nearby`, 1800);
+    this.voices.burst({ f: 2400, q: 4, dur: 0.15, vol: 0.03 });
   }
   call() {
     const a = this.animal; a.call = 1;
     if (a.species.calls === 'screech') { this.voices.screech(0, 1); if (this.save.settings.subtitles) this.hud.toast('[Cockatoo screech]', 1200);
-      // nearby AI cockatoos answer (a social hook for later phases)
+      const near = this.flock.birds.filter(b => b.pos.distanceTo(a.pos) < 60), need = Math.min(2, this.flock.birds.length);
       setTimeout(() => { for (const b of this.flock.birds) if (b.pos.distanceTo(a.pos) < 80 && Math.random() < 0.6) { b.call = 1; this.voices.screech(Math.random() - 0.5, 0.45); } }, 500 + Math.random() * 500);
+      if (near.length >= need && this.flock.mode === 'wander') { this.flock.join(); if (this.story) this.story.flags.joined = true; this.hud.toast('The flock answers. They’ll keep you company now.', 3000); }
+      else if (near.length >= need && this.story) this.story.flags.joined = true;
     } else { this.voices.chatter(0, 1); if (this.save.settings.subtitles) this.hud.toast('[Flying-fox chatter]', 1200); }
   }
   setPhoto(v) { this.photo = v; document.body.classList.toggle('photo', v); this.rig.set(v ? 'photo' : 'third'); if (v) this.hud.toast('Photo mode: drag to orbit, pinch or wheel to zoom', 2200); }
@@ -156,28 +212,28 @@ class Game {
   promptText() {
     const a = this.animal, sp = a.species, T = this.save.tutorials, k = sp.id, st = a.state, touch = matchMedia('(pointer: coarse)').matches;
     const key = (desk, tch) => touch ? tch : desk;
-    if (this.photo || this.paused) return '';
+    if (this.photo || this.paused || this.blackout) return '';
     if (!T[k + ':takeoff']) return st === 'hang' ? key('Press Space to let go and drop into flight', 'Tap LET GO to drop into flight') : st === 'climb' ? '' : key('Hold Space to take off and flap', 'Hold TAKE OFF to take off and flap');
     if (!T[k + ':fly'] && st === 'fly') return key('Steer with A/D. W dives, S climbs. Release Space to glide.', 'Steer with the left stick: push to dive, pull to climb. Release FLAP to glide.');
     if (!T[k + ':land'] && st === 'fly') return this.target ? key(`Press E to ${sp.flight.land === 'top' ? 'perch on' : 'hang from'} the marked branch`, `Tap ${sp.flight.land === 'top' ? 'PERCH' : 'HANG'} (or the gold marker) to land`) : 'Fly towards a tree to find a branch';
+    if (this.food && !a.feedT && !T[k + ':feed']) return key(`Press E: ${FOOD[this.food.kind].verb.toLowerCase()}`, `Tap ${FOOD[this.food.kind].verb.toUpperCase()}`);
+    if (this.story && this.story.step?.wait?.(this)) return 'Evening is coming. Time passes faster while you wait.';
     if (a.turningBack) return 'Turning back towards the park';
     if (st === 'ground' && sp.flight.groundTakeoff) return a.hold > 0 ? 'Keep flapping…' : key('Flying-foxes struggle to take off from the ground: hold Space, or Q to climb a trunk', 'Hard take-off from the ground: hold TAKE OFF, or climb a trunk');
     if (st === 'climb') return this.animal.climb.h < 2.2 ? 'Climb higher (up), then let go to drop into flight' : '';
-    if (this.save.settings.meters && a.energy < 15 && st === 'fly') return sp.id === 'flyingfox' ? 'Tired: glide to a branch and hang to rest' : 'Tired: land and rest';
+    if (sp.id === 'flyingfox' && this.dawnWarn) return 'First light is coming. Get back to the camp!';
     return '';
   }
 
   /* ------------------------------------------------ loop */
   frame() {
     if (this.lost) return;
-    this.clock.update(); this.rawDt = this.clock.getDelta(); const dt = Math.min(0.05, this.rawDt); this.t += dt;
-    const I = this.input.read(), a = this.animal, S = this.save.settings;
-    // wind: steady breeze from the west-south-west with gusts
+    this.timer.update(); this.rawDt = this.timer.getDelta(); const dt = Math.min(0.05, this.rawDt); this.t += dt;
+    const I = this.input.read(), a = this.animal;
     const ws = (this.windBase || 0) * (0.75 + 0.35 * Math.sin(this.t * 0.37) + 0.15 * Math.sin(this.t * 1.9)); this.env.wind.set(ws * 0.92, 0, -ws * 0.38);
     if (this.bench) this.benchStep(dt, I);
-    if (!this.paused && !this.photo) this.simulate(dt, I);
+    if (!this.paused && !this.photo && !this.blackout) this.simulate(dt, I);
     this.rig.update(dt, a, I); this.input.consume();
-    // world upkeep shared with v3
     wind.time.value = this.t; this.W.water.userData.uniforms.time.value = this.t;
     const focus = a.pos; this.W.atmo.follow(focus, dt, this.t); this.W.trees.update(this.camera, dt);
     const low = a.pos.y - this.env.H(a.pos.x, a.pos.z) < 25 && this.rig.mode !== 'aerial';
@@ -189,34 +245,120 @@ class Game {
       const P = this.W.P; if (P.dyn) { const target = this.fps < 27 ? this.pr * 0.85 : this.fps > 50 ? this.pr * 1.1 : this.pr, np = Math.max(0.55, Math.min(this.W.maxPR, target)); if (Math.abs(np - this.pr) > 0.04) { this.pr = this.W.pr = np; this.renderer.setPixelRatio(np); this.W.resize(); } }
       if ((this.saveAcc = (this.saveAcc || 0) + 1) % 6 === 0) this.persist(); }
   }
+  safetyTarget() {
+    const a = this.animal, st = a.state, c = this.clock, inCamp = Math.hypot(a.pos.x - CAMP.x, a.pos.z - CAMP.z) < CAMP.r;
+    const h = a.site ? a.site.height : 0, people = this.life.people.some(p => p.m.visible && Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z) < (st === 'ground' ? 7 : 3) && a.pos.y - p.pos.y < 4);
+    let t;
+    if (a.species.id === 'flyingfox') {
+      t = st === 'hang' ? (inCamp ? 100 : 82) : st === 'fly' || st === 'approach' ? 72 : st === 'climb' ? 45 : 25;
+      const daylight = c.h > c.sunrise + 0.2 && c.h < c.sunset - 0.4; if (daylight && !(st === 'hang' && inCamp)) t = Math.min(t, st === 'hang' ? 40 : 12);
+    } else {
+      t = st === 'perch' ? (h > 6 ? 92 : 75) : st === 'fly' || st === 'approach' ? 76 : 58;
+      if (c.isNight && !(st === 'perch' && h > 6)) t = Math.min(t, 35);
+    }
+    if (people) t = Math.min(t, 25);
+    return t;
+  }
   // one simulation step (also used by the deterministic tests, without rendering)
   simulate(dt, I) {
-    const a = this.animal, S = this.save.settings, prev = (this._prev ||= new THREE.Vector3()).copy(a.pos), st0 = a.state;
+    const a = this.animal, S = this.save.settings, prev = (this._prev ||= new THREE.Vector3()).copy(a.pos), st0 = a.state, c = this.clock;
+    // clock, light and regrowth
+    const h0 = c.h; let scale = c.scale;
+    if (this.story && this.story.step?.wait?.(this)) c.scale = this.story.def.scale * 8; else if (this.story) c.scale = this.story.def.scale;
+    if (c.tick(dt)) this.applyLighting();
+    const dh = ((c.h - h0) + 24) % 24; this.res.update(dh); c.scale = this.story ? c.scale : scale;
+    if (c.scale && c.h > c.sunset - (this.story ? 1.3 : 1.0) && c.h < c.sunset + 3 && this.flock.mode !== 'roost' && (this.mode !== 'story' || this.story?.step?.id === 'roost')) this.flock.roost();
+    if (this.flock.mode === 'roost' && c.scale && c.h > c.sunrise + 0.5 && c.h < c.sunrise + 2) this.flock.mode = 'wander';
+    // the animal
     a.lookYaw = this.rig.mode === 'third' ? this.rig.yawOff : 0;
-    a.update(dt, I, { assist: S.assist, meters: S.meters });
+    a.update(dt, I, { assist: S.assist, meters: this.needs.on, regen: this.needs.regenFactor });
     this.target = a.state === 'fly' ? a.target() : null; if (this.target) this.target._d = this.target[a.contact === 'top' ? 'top' : 'bottom'].distanceTo(a.pos);
+    this.food = ['perch', 'hang', 'ground'].includes(a.state) ? this.res.at(a) : null;
     const stroke = a.animate(dt, this.rig.mode === 'first');
     if (a.flapping && (a.state === 'fly' || a.state === 'approach' || a.state === 'ground') && Math.sign(stroke) !== Math.sign(this._stroke || 0) && stroke < 0) this.voices.wing(a.species.id, 1);
     this._stroke = stroke;
     for (const e of a.events) this.onEvent(e, st0); a.events.length = 0;
     if (a.inLeaves > 0.35 && !this._rustle) { this.voices.leaves(); this._rustle = 0.6; } this._rustle = Math.max(0, (this._rustle || 0) - dt);
     if (a.state === 'ground' && a.walk > 0.05 && (this._stepT = (this._stepT || 0) + dt * a.walk * 6) > 1) { this._stepT = 0; this.voices.step(a.species.id); }
-    // progress and discoveries (Free Roam keeps these light; no mandatory objectives)
+    // needs
+    if (this.needs.on) {
+      this.needs.v.energy = a.energy;
+      const r = this.needs.update(dt, { state: a.state, hot: c.heat, safetyTarget: this.safetyTarget() }); a.energy = this.needs.v.energy;
+      if (r === 'exhausted') this.exhausted();
+    }
+    // senses, places, discoveries
     const rec = speciesRecord(this.save, a.species.id); if (a.state === 'fly') rec.distance = (rec.distance || 0) + a.speed * dt;
-    if ((this._discAcc = (this._discAcc || 0) + dt) > 0.5) { this._discAcc = 0; for (const l of this.landmarks) if (!rec.discoveries.includes(l.id) && Math.hypot(l.x - a.pos.x, l.z - a.pos.z) < l.r * 1.3) { rec.discoveries.push(l.id); this.hud.toast(`Discovered: ${l.name}`); } }
+    this.res.glowBoost = Math.max(0, this.res.glowBoost - dt / 6); if (this.res.glowBoost > 0) this.res.setNight(this.W.atmo.night, a.species.id);
+    if ((this._discAcc = (this._discAcc || 0) + dt) > 0.5) {
+      this._discAcc = 0;
+      this.placeText = placeName(this.landmarks, a.pos.x, a.pos.z, CAMP) || '';
+      for (const l of this.landmarks) if (!rec.discoveries.includes(l.id) && Math.hypot(l.x - a.pos.x, l.z - a.pos.z) < l.r * 1.3) { rec.discoveries.push(l.id); this.hud.toast(`Discovered: ${PLACE_NAMES[l.id]}`); }
+      const found = this.res.reveal(a.pos, SENSE[a.species.id].passive, a.species.id, SENSE[a.species.id].kinds);
+      if (found.length && !found.every(n => n.kind === 'water')) this.hud.toast(`You notice ${FOOD[found.find(n => n.kind !== 'water').kind].label.toLowerCase()} nearby`, 1800);
+      if (this.story) { const f = this.story.flags; if (a.species.id === 'flyingfox' && !f.left && Math.hypot(a.pos.x - CAMP.x, a.pos.z - CAMP.z) > 150) f.left = true; }
+      this.dawnWarn = a.species.id === 'flyingfox' && c.scale && c.hoursUntil(c.sunrise) > 0 && c.hoursUntil(c.sunrise) < 1 && !(a.state === 'hang' && Math.hypot(a.pos.x - CAMP.x, a.pos.z - CAMP.z) < CAMP.r);
+    }
+    // modes
+    if (this.story) {
+      const r = this.story.update(dt); this.objTarget = this.story.target();
+      if (r === 'step') { this.voices.grip(); this.hud.toast(this.story.step ? `Next: ${this.story.step.text}` : '', 3200); }
+      if (r === 'done') this.storyEnd(true);
+      else if (a.species.id === 'flyingfox' && c.h > c.sunrise && c.h < 12) this.storyEnd(false);
+    } else this.objTarget = null;
     if (this.lab.active) { const r = this.lab.update(dt, a, prev); if (r === 'ring') this.voices.grip(); if (r === 'done') this.labDone(); }
-    this.flock.update(dt, this.camera, a, { night: (this.W.atmo.night || 0) > 0.6 }, this.voices);
+    this.flock.update(dt, this.camera, a, { night: (this.W.atmo.night || 0) > 0.6, people: this.life.people }, this.voices);
     this.camp.update(dt, this.W.atmo.night || 0, a.pos, this.voices);
     this.life.update(dt, this.camera.position, a.state === 'ground' ? a.pos : null);
   }
   onEvent(e, st0) {
-    const a = this.animal, T = this.save.tutorials, k = a.species.id, rec = speciesRecord(this.save, k);
+    const a = this.animal, T = this.save.tutorials, k = a.species.id, rec = speciesRecord(this.save, k), N = this.needs, f = this.story?.flags;
     if (e === 'takeoff' || e === 'drop') { T[k + ':takeoff'] = true; rec.flights = (rec.flights || 0) + 1; this.voices.wing(k, 1.4); this._flyT = this.t; }
-    if (e === 'grip') { this.voices.grip(); if (st0 === 'approach') { T[k + ':land'] = true; T[k + ':fly'] = true; } }
+    if (e === 'grip') { this.voices.grip(); if (st0 === 'approach') { T[k + ':land'] = true; T[k + ':fly'] = true; } if (f && a.site) f.trees.add(a.site.tree); }
     if (e === 'touchdown') this.voices.step(k);
-    if (e === 'bump') { this.hud.toast('Bump!', 900); }
-    if (e === 'skim') { if (!this._skimT || this.t - this._skimT > 3) { this._skimT = this.t; this.voices.splash(); this.hud.toast('Skimmed the river for a drink', 1500); if (this.save.settings.meters) a.energy = Math.min(100, a.energy + 8); } }
+    if (e === 'bump') { this.hud.toast('Bump!', 900); if (N.on) N.add('health', -3); }
+    if (e === 'skim') { if (!this._skimT || this.t - this._skimT > 3) { this._skimT = this.t; this.voices.splash(); this.hud.toast('Skimmed the river for a drink', 1500); if (N.on) N.add('water', 20); if (f) f.skimmed = true; rec.stats.drinks++; } }
+    if (e === 'fed') {
+      const n = this.feeding; this.feeding = null; if (!n) return; T[k + ':feed'] = true;
+      const gives = n.id === 'water:bank' ? FOOD.water.gives : this.res.consume(n);
+      if (N.on) for (const [key, v] of Object.entries(gives)) { if (key === 'energy') a.energy = Math.min(100, a.energy + v); else N.add(key, v); }
+      if (n.kind === 'water') { rec.stats.drinks++; if (f) f.drank = true; this.hud.toast('A good drink', 1400); }
+      else { rec.stats.feeds++; if (f) { f.fed++; f.feeds++; } this.hud.toast(FOOD[n.kind].label, 1400);
+        if (n.kind === 'blossom') { if (f) f.fedBlossom++;
+          if (this.lastBlossomTree !== null && this.lastBlossomTree !== n.tree) { rec.stats.pollinated++; if (f) f.pollinated++; this.hud.toast('Pollinated! You carried pollen from one gum to another.', 3000); }
+          this.lastBlossomTree = n.tree; if (this.story) this.story.lastBlossomTree = n.tree; } }
+    }
     if (a.state === 'fly' && this._flyT && this.t - this._flyT > 6) T[k + ':fly'] = true;
+  }
+  // non-graphic failure: the animal is exhausted and wakes later somewhere safe
+  exhausted() {
+    if (this.blackout) return; const a = this.animal, rec = speciesRecord(this.save, a.species.id);
+    if (this.mode === 'survival') return this.survivalEnd();
+    this.blackout = true; rec.stats.closeCalls++; if (this.story) this.story.flags.closeCalls++;
+    $('fadeTxt').textContent = 'Exhausted… you rest until you feel better.'; $('fade').classList.add('on');
+    setTimeout(() => {
+      if (a.species.id === 'flyingfox') this.placeAtStart(a); else { const r = this.flock.roostPos(); this.placeAtStart(a, r ? { x: r.x, z: r.z, h: 14 } : null); }
+      this.needs.reset(45); this.needs.v.health = 60; a.energy = 70; this.clock.h = (this.clock.h + 1) % 24; this.applyLighting();
+      $('fade').classList.remove('on'); this.blackout = false; this.hud.toast('You wake in a safe place. Eat, drink and rest.', 3500);
+    }, 2200);
+  }
+  storyEnd(ok) {
+    const st = this.story; if (!st) return; this.story = null; const a = this.animal, rec = speciesRecord(this.save, a.species.id), mins = +((this.t - this.storyT0) / 60).toFixed(1), f = st.flags;
+    const R = rec.story[st.def.id] ||= { done: false, best: null, runs: 0 }; R.runs++;
+    if (ok) { R.done = true; if (!R.best || mins < R.best) R.best = mins; }
+    $('sumBody').innerHTML = ok
+      ? `<h2>${st.def.title}: complete</h2><p>${a.species.id === 'flyingfox' ? 'You made it home before sunrise.' : 'You’re roosting with your flock as the light goes.'} ${mins} minutes${R.best === mins ? ' (best yet)' : ''}.</p><p>${f.feeds} feeds${f.pollinated ? ` · ${f.pollinated} tree${f.pollinated > 1 ? 's' : ''} pollinated` : ''}${f.closeCalls ? ` · ${f.closeCalls} close call${f.closeCalls > 1 ? 's' : ''}` : ''}</p><p class="small">${a.species.id === 'flyingfox' ? 'Real grey-headed flying-foxes leave their camps at dusk and return before dawn. They pollinate eucalypts and spread seeds as they feed.' : 'Sulphur-crested cockatoos forage in groups, often with a lookout in a tree, and roost together in tall trees.'} Food and flowering trees change each time you play.</p>`
+      : `<h2>Dawn caught you out</h2><p>Flying-foxes need to be back in their camp before daylight. Try again: food is in different places each time.</p>`;
+    $('summary').classList.add('on'); this.persist();
+    $('sumAgain').onclick = () => { $('summary').classList.remove('on'); this.setMode('story'); };
+  }
+  survivalEnd() {
+    const a = this.animal, rec = speciesRecord(this.save, a.species.id), lvl = this.save.settings.intensity, hrs = (this.clock.day - 1) * 24 + this.clock.h - this.survStart.h;
+    rec.records.survival ||= {}; const prevBest = rec.records.survival[lvl]; const txt = this.survivedText();
+    const prevH = prevBest ? parseFloat(prevBest) : 0; if (!prevBest || hrs > (rec.records.survivalH?.[lvl] || 0)) { rec.records.survival[lvl] = txt; (rec.records.survivalH ||= {})[lvl] = +hrs.toFixed(1); }
+    this.clock.scale = 0; this.needs.set('off'); this.blackout = false;
+    $('sumBody').innerHTML = `<h2>Exhausted after ${txt}</h2><p>Survival (${INTENSITY[lvl].label}). ${rec.stats.feeds} feeds recorded for this animal in total.</p><p>Best at this level: ${rec.records.survival[lvl]}.</p><p class="small">Nothing bad happens to your animal: it rests and recovers. Start a new run to try again.</p>`;
+    $('summary').classList.add('on'); this.persist();
+    $('sumAgain').onclick = () => { $('summary').classList.remove('on'); this.setMode('survival'); };
   }
   labDone() {
     const r = this.lab.result, rec = speciesRecord(this.save, this.animal.species.id), best = rec.records.lab;
@@ -262,7 +404,7 @@ class Game {
   storeAnimal() { const a = this.animal; if (!a) return; const r = speciesRecord(this.save, a.species.id);
     const st = a.state === 'approach' || a.state === 'fly' || a.state === 'climb' ? null : a.state;
     if (st) { r.pos = [+a.pos.x.toFixed(3), +a.pos.y.toFixed(3), +a.pos.z.toFixed(3)]; r.yaw = +a.yaw.toFixed(3); r.state = st; } }
-  persist(withPreset) { this.storeAnimal(); if (withPreset === undefined) this.save.settings.preset ||= null; writeSave(this.save); }
+  persist() { this.storeAnimal(); writeSave(this.save); }
   exportSave() { this.persist(); exportSave(this.save); }
   importSave(f) { if (!f) return; importSave(f).then(() => location.reload()).catch(e => this.hud.toast('Could not import: ' + e.message, 3500)); }
   resetSave() { resetSave(); this.save = loadSave(); writeSave(this.save); location.reload(); }
