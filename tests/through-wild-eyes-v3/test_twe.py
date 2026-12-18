@@ -1,9 +1,9 @@
 """Playwright tests for Through Wild Eyes (Free Roam benchmark: cockatoo + flying-fox).
 
-Usage:  python3 tests/through-wild-eyes/test_twe.py --browser chromium|webkit [--chrome /usr/bin/google-chrome] [--base URL]
+Usage:  python3 tests/through-wild-eyes-v3/test_twe.py --browser chromium|webkit [--chrome /usr/bin/google-chrome] [--base URL]
 Serves the repository itself when --base is omitted. Physics checks drive the game's deterministic `step()` (no GPU
 dependence). Mobile layouts are *simulated* with device emulation; nothing here runs on a physical phone.
-Writes tests/through-wild-eyes/results/<browser>/report.json and screenshots.
+Writes tests/through-wild-eyes-v3/results/<browser>/report.json and screenshots.
 """
 import argparse, asyncio, json, subprocess, sys, time, traceback
 from pathlib import Path
@@ -25,7 +25,7 @@ async def page(br, **kw):
     return ctx, pg
 
 async def boot(pg, base, q):
-    t0 = time.time(); await pg.goto(f'{base}/through-wild-eyes/?{q}')
+    t0 = time.time(); await pg.goto(f'{base}/through-wild-eyes-v3/?{q}')
     await pg.wait_for_function('window.TWE && (window.TWE.started === true || window.TWE.failed === true)', timeout=180000)
     return time.time() - t0, await pg.evaluate('window.TWE.started === true')
 
@@ -53,7 +53,7 @@ async def main():
             # ---------------------------------------------------- startup + species choice on the loading screen
             try:
                 ctx, pg = await page(br, viewport={'width': 1200, 'height': 720})
-                await pg.goto(f'{base}/through-wild-eyes/?q=medium')
+                await pg.goto(f'{base}/through-wild-eyes-v3/?q=medium')
                 await pg.wait_for_selector('#ldPicks:not([hidden])', timeout=180000)
                 saves0 = await pg.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('ppark'))")
                 await pg.click('#ldBat'); await pg.wait_for_function('window.TWE.started===true', timeout=20000)
@@ -106,7 +106,7 @@ async def main():
                 record('switching species keeps the world loaded and each animal where it was left', all(sw), sw)
                 before = await pg.evaluate("""(()=>{const g=window.__twe;g.setSpecies('cockatoo',{quiet:true});const a=g.animal;if(a.state!=='perch'){const s=g.env.branches.nearest(a.pos,0,60,'top',0.02);a.placeOnSite(s);}
                   g.save.settings.weather='breezy';g.persist();return {pos:a.pos.toArray().map(v=>+v.toFixed(2)),state:a.state,cur:g.save.current}})()""")
-                await pg.goto(f'{base}/through-wild-eyes/?autostart=1&q=medium'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
+                await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1&q=medium'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
                 after = await pg.evaluate("(()=>{const g=window.__twe,a=g.animal;return {pos:a.pos.toArray().map(v=>+v.toFixed(2)),state:a.state,cur:a.species.id,weather:g.save.settings.weather}})()")
                 d = sum((x - y) ** 2 for x, y in zip(before['pos'], after['pos'])) ** 0.5
                 record('save/load: species, perch position and settings persist across a reload', after['cur'] == 'cockatoo' and after['state'] == 'perch' and d < 0.05 and after['weather'] == 'breezy', {'before': before, 'after': after})
@@ -132,9 +132,9 @@ async def main():
             # ---------------------------------------------------- save migration from an older schema
             try:
                 ctx, pg = await page(br, viewport={'width': 900, 'height': 560})
-                await pg.goto(f'{base}/through-wild-eyes/?fallback=1')
-                await pg.evaluate("localStorage.setItem('twe-save', JSON.stringify({current:'flyingfox', settings:{assist:false}, species:{flyingfox:{flights:3}}}))")
-                await pg.goto(f'{base}/through-wild-eyes/?autostart=1&q=low'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
+                await pg.goto(f'{base}/through-wild-eyes-v3/?fallback=1')
+                await pg.evaluate("localStorage.setItem('twe-v3-save', JSON.stringify({current:'flyingfox', settings:{assist:false}, species:{flyingfox:{flights:3}}}))")
+                await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1&q=low'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
                 m = await pg.evaluate("(()=>{const s=window.__twe.save;return [s.schema,s.current,s.settings.assist,s.settings.weather,s.species.flyingfox.flights,typeof s.species.flyingfox.records]})()")
                 record('save migration: an unversioned save upgrades to schema 2 and keeps its data', m == [2, 'flyingfox', False, 'calm', 3, 'object'], m)
                 await ctx.close()
@@ -182,14 +182,14 @@ async def main():
                 await pg.route('**/parramatta-park-v3/data/trees.json*', flaky)
                 dt, ok = await boot(pg, base, 'autostart=1&q=low'); record('shared asset retried after a transient failure', ok and hits['n'] >= 2, f'{hits["n"]} requests'); await ctx.close()
                 ctx, pg = await page(br, viewport={'width': 900, 'height': 560}); await pg.route('**/parramatta-park-v3/data/terrain_slice.bin*', lambda r: r.abort())
-                await pg.goto(f'{base}/through-wild-eyes/?autostart=1'); await pg.wait_for_function('window.TWE.failed===true', timeout=120000)
+                await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1'); await pg.wait_for_function('window.TWE.failed===true', timeout=120000)
                 vis = await pg.evaluate("[!document.getElementById('ldRetry').hidden,!document.getElementById('ldLow').hidden,document.getElementById('ldStatus').textContent]")
                 await pg.click('#ldMap'); fb = await pg.is_visible('#fallback'); await pg.screenshot(path=str(OUT / 'load_failure.png'))
                 record('permanent failure: error with Retry, Low quality and 2D map (no endless spinner)', vis[0] and vis[1] and fb, vis); await ctx.close()
                 errors[:] = [e for e in errors if 'terrain_slice' not in e and 'Could not load' not in e and 'ERR_FAILED' not in e and 'trees.json' not in e]
                 ctx, pg = await page(br, viewport={'width': 600, 'height': 800})
                 await pg.add_init_script("HTMLCanvasElement.prototype.getContext=(function(o){return function(t,...a){return /webgl/.test(t)?null:o.call(this,t,...a)}})(HTMLCanvasElement.prototype.getContext)")
-                await pg.goto(f'{base}/through-wild-eyes/'); await pg.wait_for_selector('#fallback.on', timeout=20000); await asyncio.sleep(1.5)
+                await pg.goto(f'{base}/through-wild-eyes-v3/'); await pg.wait_for_selector('#fallback.on', timeout=20000); await asyncio.sleep(1.5)
                 svg = await pg.locator('#fallback svg').count(); await pg.screenshot(path=str(OUT / 'no_webgl.png'), full_page=True)
                 record('no WebGL: accessible 2D park map with the camp and both animals described', svg == 1, f'map {svg}'); await ctx.close()
             except Exception: record('failure tests crashed', False, traceback.format_exc()[-600:])

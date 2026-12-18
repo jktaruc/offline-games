@@ -1,10 +1,14 @@
-# Through Wild Eyes (preview)
+# Through Wild Eyes: v3 build (preview)
+
+> This build runs on the **Parramatta Park v3** world. A separate Through Wild Eyes build on the V2 world, by Codex, is
+> published at [`../through-wild-eyes/`](../through-wild-eyes/). The two use different save keys
+> (`twe-v3-save` vs `through-wild-eyes.v1`) and different offline caches, so they never interfere.
 
 Fly Parramatta Park as a **sulphur-crested cockatoo** or a **grey-headed flying-fox**. This is Ronin Lab's open-world
 wildlife game, built on the Parramatta Park v3 recreation. This preview is the Phase 1 movement benchmark: both animals
 are playable in Free Roam, and there is a Flight Lab test course.
 
-Play: https://jktaruc.github.io/offline-games/through-wild-eyes/
+Play: https://jktaruc.github.io/offline-games/through-wild-eyes-v3/
 Phone benchmark: add `?bench=1&autostart=1` to the address.
 
 ## Design documents
@@ -40,8 +44,8 @@ From the repository root:
 
 ```
 python3 tools/twe/finalize.py      # stamps the build id, writes manifest.json for the offline cache
-python3 tests/through-wild-eyes/test_twe.py --browser chromium [--chrome /path/to/chrome]
+python3 tests/through-wild-eyes-v3/test_twe.py --browser chromium [--chrome /path/to/chrome]
 ```
 
-Saves use `localStorage['twe-save']` (versioned, with migrations). The Parramatta Park explorer's saves are never
+Saves use `localStorage['twe-v3-save']` (versioned, with migrations). The Parramatta Park explorer's saves are never
 touched.
