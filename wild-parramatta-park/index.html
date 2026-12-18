@@ -29,10 +29,17 @@
         <h1><span>Wild</span> <span>Parramatta Park</span></h1>
       </div>
       <div class="start">
-        <button id="play" class="gold"><i data-i="play"></i><span>Fly as a cockatoo</span></button>
-        <button id="guide" class="glass"><i data-i="game"></i>How to fly</button>
+        <button id="trail" class="gold">
+          <i data-i="flag"></i><span>Park Trail<small>5 objectives</small></span>
+        </button>
+        <button id="play" class="glass">
+          <i data-i="wing"></i><span>Free Roam<small>Explore freely</small></span>
+        </button>
       </div>
       <div id="top">
+        <button id="guide" class="glass" aria-label="How to fly">
+          <i data-i="game"></i><span>How to fly</span>
+        </button>
         <button class="round glass sound" aria-label="Sound"></button
         ><button id="info" class="round glass" aria-label="About and credits">
           <i data-i="info"></i>
@@ -57,6 +64,16 @@
         </button>
         <button class="glass round" id="pause" aria-label="Pause"><i data-i="pause"></i></button>
       </div>
+      <div id="mission" class="glass" hidden>
+        <div class="compass"><i id="bearing" data-i="arrow"></i></div>
+        <div class="task">
+          <strong id="objective" aria-live="polite"></strong>
+          <small id="instruction"></small>
+        </div>
+        <div id="range"></div>
+        <div id="progress"></div>
+      </div>
+      <div id="waypoint" hidden><i data-i="flag"></i></div>
       <div id="hint" role="status"></div>
       <button id="target" aria-label="Fly to marked perch" hidden>
         <i data-i="branch"></i><span></span>
@@ -150,13 +167,32 @@
         </p>
       </article>
       <article id="paused">
-        <h2>Paused</h2>
-        <div class="species">Sulphur-crested cockatoo</div>
-        <p>Start from another perch</p>
-        <div id="spots"><button>House</button><button>River</button><button>Gates</button></div>
+        <h2 id="modeName">Free Roam</h2>
+        <div class="species">Paused · Sulphur-crested cockatoo</div>
+        <div id="roamOptions">
+          <p>Start from another perch</p>
+          <div id="spots"><button>House</button><button>River</button><button>Gates</button></div>
+          <button class="secondary" id="startTrail"><i data-i="flag"></i>Start Park Trail</button>
+        </div>
+        <div id="trailOptions" hidden>
+          <ol id="checklist"></ol>
+          <button class="secondary" id="restart"><i data-i="retry"></i>Restart trail</button>
+          <button class="secondary" id="switchRoam">
+            <i data-i="wing"></i>Leave trail for Free Roam
+          </button>
+        </div>
         <button class="secondary" id="help"><i data-i="game"></i>How to fly</button>
         <button class="secondary sound"></button>
         <button class="secondary" id="home"><i data-i="home"></i>Title screen</button>
+      </article>
+      <article id="complete">
+        <div class="medal"><i data-i="flag"></i></div>
+        <h2>Trail complete!</h2>
+        <div class="species">George Street to Parramatta River</div>
+        <p id="result"></p>
+        <button class="secondary" id="continueRoam">
+          <i data-i="wing"></i>Free Roam from here
+        </button>
       </article>
       <article id="error">
         <h2>Flight unavailable</h2>

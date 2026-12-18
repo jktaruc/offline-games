@@ -57,6 +57,25 @@ with sync_playwright() as api:
     )
     assert page.evaluate("localStorage.getItem('ppark-stamps')") == '["bath"]'
     print("Perch, pause, travel, isolated save OK", errs)
+    assert page.is_hidden("#mission")
+    page.locator("#pause").tap()
+    page.locator("#home").tap()
+    page.locator("#trail").tap()
+    page.wait_for_selector("#mission[data-step='1']")
+    assert "Fly above" in page.inner_text("#mission")
+    page.locator("#flap").tap()
+    page.wait_for_selector("#mission[data-step='2']")
+    page.locator("#pause").tap()
+    assert page.is_hidden("#spots") and page.locator("#checklist .done").count() == 1
+    page.locator("#restart").tap()
+    page.wait_for_selector("#mission[data-step='1']")
+    page.set_viewport_size(dict(width=390, height=844))
+    page.locator("#pause").tap()
+    page.locator("#switchRoam").tap()
+    page.wait_for_selector("#hud[data-mode='roam']")
+    assert page.is_hidden("#mission") and page.is_hidden("#waypoint")
+    assert page.evaluate("localStorage.getItem('ppark-stamps')") == '["bath"]'
+    print("Trail from title, flyover, progress, restart and return to Free Roam OK")
     assert not errs, errs
     if engine == "chromium":
         page.wait_for_function("navigator.serviceWorker.controller!==null")
@@ -67,7 +86,10 @@ with sync_playwright() as api:
         page.reload()
         page.locator("#play").tap()
         page.wait_for_selector("#hud[data-state=Perched]")
-        print("offline OK")
+        page.locator("#pause").tap()
+        page.locator("#startTrail").tap()
+        page.wait_for_selector("#mission[data-step='1']")
+        print("Both modes offline OK")
         assert not errs, errs
     ctx.close()
     for case in ["webgl", "grid"]:

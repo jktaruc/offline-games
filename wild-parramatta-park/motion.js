@@ -1,5 +1,6 @@
 // Position is the foot contact point. Heading is clockwise from geographic north.
-function flight(park, audio) {
+// A cached first-release title may request this file during a worker update.
+function flight(park, audio, trail = { advance() {} }) {
   const { scene, camera, renderer, nature, H, perches, trees, obstacle } = park;
   const T = THREE,
     V = T.Vector3,
@@ -69,11 +70,16 @@ function flight(park, audio) {
     approach = null;
     focus = null;
     chaseDist = 0.87;
-    hint(
-      ["Old Government House", "Parramatta River", "George Street Gatehouse"][site] +
-        " · Hold to take off",
-      5,
-    );
+    if (trail.goal) {
+      const target = trail.goal.pos;
+      heading = chaseYaw = atan2(target.x - position.x, position.z - target.z);
+      hint("");
+    } else
+      hint(
+        ["Old Government House", "Parramatta River", "George Street Gatehouse"][site] +
+          " · Hold to take off",
+        5,
+      );
     bot.pose(1, clock, true, false, 0, 0, 0, first);
   }
   function launch() {
@@ -106,6 +112,8 @@ function flight(park, audio) {
     return Math.min(x - 121, 517 - x, z - 31, 351 - z, (z - 0.73 * (x - 284) - 33) * 0.81);
   }
   function nearest() {
+    const target = trail.goal?.site;
+    if (target) return position.distanceTo(target.pos) <= 48 ? target : null;
     let best = Infinity,
       found = null;
     for (const p of perches) {
@@ -242,6 +250,10 @@ function flight(park, audio) {
     }
   }
   function physics(dt) {
+    move(dt);
+    trail.advance(dt, position, state);
+  }
+  function move(dt) {
     clock += dt;
     if (clock > hintUntil && $("hint").textContent) $("hint").textContent = "";
     let x = clamp(
@@ -440,7 +452,10 @@ function flight(park, audio) {
     focus = movable ? nearest() : null;
     perch.classList.toggle("far", !focus);
     marker.hidden = true;
-    if (focus) {
+    if (trail.goal) {
+      trail.guide(position, heading + (rest && usedLook ? yawDrag : 0), state, camera, !!focus);
+    }
+    if (focus && (!trail.goal || trail.goal.site)) {
       const d = position.distanceTo(focus.pos);
       projection.copy(focus.pos);
       projection.y += 0.27;
@@ -452,7 +467,7 @@ function flight(park, audio) {
         projection.z > 0 &&
         left > 30 &&
         left < innerWidth - 30 &&
-        top > 85 &&
+        top > (trail.goal && innerWidth < 680 ? 180 : 100) &&
         top < innerHeight - 86 &&
         (left > 155 || top < innerHeight - 190) &&
         (left < innerWidth - 185 || top < innerHeight - 210) &&
@@ -549,7 +564,9 @@ function flight(park, audio) {
   // Act on touch release, then ignore that gesture's compatibility click.
   function action(button, fn) {
     let handled = false;
-    button.onpointerdown = () => { handled = false; };
+    button.onpointerdown = () => {
+      handled = false;
+    };
     button.onpointerup = (e) => {
       if (!running || e.pointerType !== "touch") return;
       handled = true;
@@ -578,9 +595,11 @@ function flight(park, audio) {
     if (!running) return;
     const dt = clamp((now - then) * 0.001, 0.001, 0.1);
     then = now;
-    for (let left = dt; left > 0; left -= 1 / 60) physics(Math.min(left, 1 / 60));
+    // Equal steps avoid dividing by a floating-point remainder during approach.
+    const steps = Math.ceil(dt * 60);
+    for (let i = 0; i < steps && running; i++) physics(dt / steps);
     draw(dt);
-    raf = requestAnimationFrame(tick);
+    if (running) raf = requestAnimationFrame(tick);
   }
   function run() {
     if (running) return;

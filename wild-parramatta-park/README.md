@@ -4,10 +4,18 @@ The first playable animal is a sulphur-crested cockatoo. This preview reuses the
 
 ## Playing
 
-* Tap **Fly as a cockatoo** to begin on a branch facing Old Government House. Tap **Take off** or hold it to climb. Release to glide.
+**Park Trail** starts in a tree near George Street. Fly above the drive, glide over the lawn, perch by Old Government House, cross the roof and perch beside the Parramatta River. Follow the gold compass arrow. The distance shows metres to the target centre. On a perch objective the Perch button turns gold when the correct branch is in reach. The step counts on touchdown. Pause to see your checklist, restart or leave the trail.
+
+There is no deadline. The finish screen shows time in the flight simulation from first takeoff, excluding pauses. The personal best stays on this browser under `wild-park-trail-best-v1` if local storage is available. Fly again or continue exploring from the river.
+
+**Free Roam** starts facing Old Government House with no objectives or clock. Pause to jump between the house, river and gatehouse or start a fresh trail. Switching from the trail to Free Roam keeps your current position and clears trail progress.
+
+## Controls
+
+* Tap **Take off** or hold it to climb. Release to glide.
 * Steer with the left stick. Pull up to trade speed for height or push down to dive. Drag the scenery to look around. Use the camera button to switch between first and third person.
 * Tap **Land** for an assisted approach to dry ground. Tap **Perch** or the gold marker to settle on an available branch within 48 m. Flap to abort an approach. A dim perch button means there is no branch in range.
-* Pause to change starting trees between the House, river and gatehouse. The audio toggle controls synthesised wind and wing beats.
+* The audio toggle controls synthesised wind, wing beats and the checkpoint chime.
 * On a keyboard use WASD or arrows, Space to flap, C to switch camera, L to land, P to perch and Escape to pause.
 
 The simulation uses arcade flight and clearance assistance around the buildings and bridge. It turns back near the boundaries of the pilot. Vegetation, collision envelopes and the 24 added perches are approximations. The art on the title screen is an original AI-generated illustration. The bird in the park is a separate animated 3D model.
@@ -24,7 +32,7 @@ python wild-parramatta-park/tests/play.py webkit
 python wild-parramatta-park/tests/mechanics.py
 ```
 
-The first two checks render in emulated touch viewports at reduced pixel density. The deterministic Chromium test drives the game with a second simultaneous finger and keyboard events, skips GPU draws, and checks the 24 branch contacts, terrain, roof approaches and flight limits. Physical iPhone performance is unmeasured.
+The first two checks render in emulated touch viewports at reduced pixel density. The deterministic Chromium test drives the game with a second simultaneous finger and keyboard events, skips GPU draws, and checks the 24 branch contacts, terrain, roof approaches and flight limits. It also steers through all five objectives twice, checks that flapping fails the glide objective, verifies best time storage and tests restarting and switching modes. Physical iPhone performance is unmeasured.
 
 ## Credits
 

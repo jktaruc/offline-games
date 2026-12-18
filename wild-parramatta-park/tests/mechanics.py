@@ -14,6 +14,10 @@ hook = """
      draw(.05);
      return [state,position.x,position.y,position.z,velocity,rise,roll,heading,first]
    },
+   frame() {
+     tick(then+100);
+     return [velocity,rise];
+   },
    sites: perches.map(({pos})=>[pos.x,pos.y,pos.z,obstacle(pos.x,pos.z)]),
    reset, camera, position, get ground(){return H(position.x,position.z)},
    get snap(){return perches.some(p=>p.pos.distanceTo(position)<.001)}
@@ -102,6 +106,10 @@ with sync_playwright() as a:
         step(delay)
         page.keyboard.press("l")
         assert step(0.1)[0] == "Landing"
+        # A 100 ms frame is six substeps. Floating-point leftovers once
+        # produced a near-zero divisor and implausible velocity spikes.
+        for velocity, rise in page.evaluate("Array.from({length:10},()=>sim.frame())"):
+            assert 0 <= velocity < 40 and abs(rise) < 40, (velocity, rise)
         assert step(10)[0] == "Landed" and page.evaluate(
             "Math.abs(sim.ground-sim.position.y)<.001"
         )
@@ -117,3 +125,75 @@ with sync_playwright() as a:
         page.keyboard.press("l")
         assert step(12)[0] == "Landed", step(0.1)
     print("climb, glide, cancel, ground contact, flight limits and keyboard OK")
+
+    # Complete the trail through flight controls only. Navigate by the on-screen
+    # bearing. No position edits, injected success states or checkpoint skips.
+    def tap(button):
+        page.locator("#" + button).tap()
+
+    def current():
+        return int(page.locator("#mission").get_attribute("data-step"))
+
+    def pilot(until, limit=180):
+        for _ in range(limit):
+            if until():
+                page.keyboard.up("a")
+                page.keyboard.up("d")
+                return
+            turn = page.evaluate("""() => {
+              const r = parseFloat(document.querySelector('#bearing').style.transform.slice(7));
+              return Math.atan2(Math.sin(r), Math.cos(r));
+            }""")
+            for key, press in (("a", turn < -0.1), ("d", turn > 0.1)):
+                (page.keyboard.down if press else page.keyboard.up)(key)
+            last = step(0.1)
+        raise AssertionError((page.inner_text("#mission"), last))
+
+    def fly_route():
+        assert current() == 1
+        page.keyboard.down("Space")
+        pilot(lambda: current() == 2)
+        # Flapping through the glide region cannot satisfy objective two.
+        pilot(lambda: int(page.inner_text("#range").split()[0]) <= 18)
+        assert current() == 2
+        page.keyboard.up("Space")
+        assert step(0.2)[0] == "Gliding" and current() == 3
+        pilot(lambda: "ready" in page.locator("#perch").get_attribute("class"))
+        tap("perch")
+        assert step(0.2)[0] == "Perching" and current() == 3
+        assert step(12)[0] == "Perched" and current() == 4
+        assert page.evaluate("sim.snap && sim.position.x===250")
+        tap("flap")
+        pilot(lambda: current() == 5)
+        pilot(lambda: "ready" in page.locator("#perch").get_attribute("class"))
+        tap("perch")
+        assert step(0.2)[0] == "Perching" and current() == 5
+        assert step(10)[0] == "Perched" and page.evaluate(
+            "sim.position.z===125 && sim.snap"
+        )
+        assert page.is_visible("#complete")
+        print(page.inner_text("#result"))
+
+    tap("pause")
+    tap("startTrail")
+    step(20)  # Taking time to read the instructions does not start the timer.
+    fly_route()
+    best = page.evaluate("Number(localStorage.getItem('wild-park-trail-best-v1'))")
+    assert 20 < best < 65, best
+    tap("ok")
+    assert current() == 1
+    tap("flap")
+    step(7)
+    assert current() == 2
+    tap("pause")
+    assert page.locator("#checklist .done").count() == 1
+    assert page.is_hidden("#spots")
+    tap("restart")
+    fly_route()
+    assert (
+        page.evaluate("Number(localStorage.getItem('wild-park-trail-best-v1'))") == best
+    )
+    tap("continueRoam")
+    assert page.is_hidden("#mission") and page.evaluate("sim.position.z===125")
+    assert page.locator("#hud").get_attribute("data-mode") == "roam"
+    print("Park Trail, contact checks, best time, replay, restart and Free Roam OK")

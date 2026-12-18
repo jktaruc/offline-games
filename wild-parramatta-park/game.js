@@ -1,7 +1,9 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const art = {
-  play: '<path fill="currentColor" d="M5 4Q5 1 8 3L21 11Q23 12 21 13L8 21Q5 23 5 20Z"/>',
+  flag: '<path d="M5 22V4m0 0c5-5 9 5 16 0v11c-7 5-11-5-16 0z" fill="currentColor"/>',
+  arrow: '<path d="M12 2l8 19-8-4-8 4Z" fill="currentColor"/>',
+  retry: '<path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/>',
   game: '<path d="M8 5h8c4 0 5 4 6 12 .2 3-2.2 4-4 2l-3-3H9l-3 3c-1.8 2-4.2 1-4-2C3 9 4 5 8 5ZM6 11h4M8 9v4m7-1h.15M18 10h.15"/>',
   on: '<path d="M3 9h4l5-5v16l-5-5H3ZM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
   off: '<path d="M3 9h4l5-5v16l-5-5H3Zm13 1 5 5m0-5-5 5"/>',
@@ -87,6 +89,22 @@ function breeze() {
       if (on && enabled) ctx.resume().catch(() => {});
       volume.gain.setTargetAtTime(on && enabled ? 1 : 0, ctx.currentTime, 0.05);
     },
+    chime(finished) {
+      if (!ctx || !enabled) return;
+      const notes = finished ? [659, 784, 988, 1318] : [784, 1046];
+      notes.forEach((hz, i) => {
+        const t = ctx.currentTime + 0.085 * i;
+        const tone = ctx.createOscillator(),
+          level = ctx.createGain();
+        tone.frequency.value = hz;
+        level.gain.setValueAtTime(0, t);
+        level.gain.linearRampToValueAtTime(0.07, t + 0.012);
+        level.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+        tone.connect(level).connect(ctx.destination);
+        tone.start(t);
+        tone.stop(t + 0.45);
+      });
+    },
     tick(speed, flap) {
       if (!ctx || !enabled) return;
       const t = ctx.currentTime;
@@ -101,6 +119,7 @@ function breeze() {
 }
 const audio = breeze();
 let game,
+  trail,
   active = false,
   failed = false,
   busy = false;
@@ -114,13 +133,18 @@ function panel(which) {
   page = which;
   for (const a of document.querySelectorAll("article")) a.hidden = a.id !== which;
   $("ok").textContent =
-    which === "paused" ? "Resume flight" : which === "error" ? "Retry" : "Got it";
-  $("close").hidden = which === "error";
+    { paused: "Resume flight", error: "Retry", complete: "Fly trail again" }[which] || "Got it";
+  $("close").hidden = which === "error" || which === "complete";
+  sheet.scrollTop = 0;
   if (!sheet.open) sheet.showModal();
 }
 function back() {
   if (page === "error") {
     location.reload();
+    return;
+  }
+  if (page === "complete") {
+    changeMode(false);
     return;
   }
   if (active && page === "tips") {
@@ -140,7 +164,18 @@ sheet.addEventListener("cancel", (e) => {
 $("guide").onclick = $("help").onclick = () => panel("tips");
 $("pause").onclick = () => panel("paused");
 $("info").onclick = () => panel("about");
-$("close").onclick = $("ok").onclick = back;
+$("close").onclick = back;
+$("ok").onclick = () => (page === "complete" ? changeMode(true) : back());
+
+function changeMode(guided) {
+  trail.setMode(guided);
+  if (guided) game.reset(7);
+  sheet.close();
+  game.run();
+  audio.play(true);
+}
+$("startTrail").onclick = $("restart").onclick = () => changeMode(true);
+$("switchRoam").onclick = $("continueRoam").onclick = () => changeMode(false);
 $("home").onclick = () => {
   sheet.close();
   game.stop();
@@ -210,6 +245,7 @@ async function prepare() {
     "../wild-parramatta-park/habitat.js",
     "../wild-parramatta-park/cockatoo.js",
     "../wild-parramatta-park/motion.js",
+    "../wild-parramatta-park/trail.js",
   ];
   const controller = new AbortController();
   const timeout = setTimeout(() => {
@@ -239,16 +275,23 @@ async function prepare() {
     if (failed) return;
     label.textContent = "Building the canopy…";
     await new Promise((r) => setTimeout(r, 40));
-    if (!failed) game = flight(habitat(canvas, assets), audio);
+    if (!failed) {
+      const park = habitat(canvas, assets);
+      trail = createTrail(park, audio, () => panel("complete"));
+      game = flight(park, audio, trail);
+    }
   } finally {
     clearTimeout(timeout);
   }
 }
-$("play").onclick = async () => {
+$("play").onclick = () => start(false);
+$("trail").onclick = () => start(true);
+async function start(guided) {
   if (busy || failed) return;
   busy = true;
   audio.unlock();
   $("loading").hidden = false;
+  $("top").hidden = true;
   document.querySelector(".start").hidden = true;
   try {
     if (!game) await prepare();
@@ -256,7 +299,8 @@ $("play").onclick = async () => {
     $("menu").hidden = true;
     $("hud").hidden = false;
     active = true;
-    game.reset(0);
+    trail.setMode(guided);
+    game.reset(guided ? 7 : 0);
     game.run();
     audio.play(true);
     if (document.hidden) panel("paused");
@@ -265,9 +309,10 @@ $("play").onclick = async () => {
     fail("The park could not start. Check your connection and retry.");
   } finally {
     $("loading").hidden = true;
+    $("top").hidden = false;
     document.querySelector(".start").hidden = false;
     busy = false;
   }
-};
+}
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register(new URL("sw.js", location.href)).catch(() => {});
