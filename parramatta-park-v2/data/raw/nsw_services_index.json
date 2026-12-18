@@ -1,0 +1,74 @@
+{
+ "public": {
+  "currentVersion": 10.51,
+  "folders": [],
+  "services": [
+   {
+    "name": "public/NSW_5M_Elevation",
+    "type": "ImageServer"
+   },
+   {
+    "name": "public/NSW_Administrative_Boundaries",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/NSW_Base_Map",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/NSW_Cadastre_WFS",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/NSW_Cadastre",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/NSW_Elevation",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/NSW_Hydrography",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/NSW_Imagery_Dates",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/NSW_Imagery",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/NSW_POI",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/NSW_Property",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/NSW_Query",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/NSW_Survey_Mark",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/NSW_Topo_Map",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/StrataAddress",
+    "type": "MapServer"
+   },
+   {
+    "name": "public/Valuation",
+    "type": "MapServer"
+   }
+  ]
+ },
+ "Elevation": "<HTTPError 404: 'Not Found'>",
+ "root": "<HTTPError 404: 'Not Found'>"
+}

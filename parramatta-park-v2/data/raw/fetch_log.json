@@ -1,0 +1,60 @@
+{
+ "services": "ok",
+ "dem_slice_2m": {
+  "source": "NSW Spatial Services NSW_5M_Elevation ImageServer",
+  "x0": 40,
+  "z0": -60,
+  "x1": 680,
+  "z1": 460,
+  "px": 2,
+  "shape": [
+   260,
+   320
+  ],
+  "min": 4.182629585266113,
+  "max": 26.747089385986328,
+  "bbox_lonlat": [
+   150.9954324587005,
+   -33.81414601171699,
+   151.0023517979083,
+   -33.809459215863
+  ],
+  "fetched": "2026-12-18"
+ },
+ "dem_park_5m": {
+  "source": "NSW Spatial Services NSW_5M_Elevation ImageServer",
+  "x0": -640,
+  "z0": -960,
+  "x1": 900,
+  "z1": 1090,
+  "px": 5,
+  "shape": [
+   410,
+   308
+  ],
+  "min": 1.2055978775024414,
+  "max": 42.00349044799805,
+  "bbox_lonlat": [
+   150.9880806607922,
+   -33.81982424515548,
+   151.00473032076096,
+   -33.80134745380803
+  ],
+  "fetched": "2026-12-18"
+ },
+ "osm_slice": "634 bytes",
+ "polyhaven": {
+  "grass": "grass_path_3",
+  "lawn_leaves": "forest_leaves_02",
+  "gravel": "gravel_concrete_03",
+  "asphalt": "asphalt_02",
+  "brick": "red_brick_03",
+  "sandstone": "sandstone_blocks_08",
+  "plaster": "white_plaster_02",
+  "roof_slate": "roof_slates_02",
+  "roof_shingle": "roof_tiles_14",
+  "timber": "wood_planks",
+  "bark_gum": "bark_platanus",
+  "riverbank": "brown_mud_02"
+ }
+}
