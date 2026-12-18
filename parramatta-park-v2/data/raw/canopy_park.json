@@ -1,0 +1,14 @@
+{
+ "x0": -640,
+ "z0": -960,
+ "x1": 900,
+ "z1": 1090,
+ "px": 2,
+ "size": [
+  770,
+  1025
+ ],
+ "layers": "",
+ "source": "https://mapprod2.environment.nsw.gov.au/arcgis/rest/services/UHGC/Greater_Syd_Tree_Canopy_Cover_2022/MapServer",
+ "fetched": "2026-12-18"
+}

@@ -1,0 +1,42 @@
+{
+ "leafy_grass": [
+  "Diffuse",
+  "nor_gl",
+  "arm"
+ ],
+ "grass_ground": [
+  "Diffuse",
+  "nor_gl",
+  "arm"
+ ],
+ "sparse_grass": [
+  "Diffuse",
+  "nor_gl",
+  "arm"
+ ],
+ "sandy_gravel": [
+  "Diffuse",
+  "nor_gl",
+  "arm"
+ ],
+ "park_dirt": [
+  "Diffuse",
+  "nor_gl",
+  "arm"
+ ],
+ "gravel_ground_01": [
+  "Diffuse",
+  "nor_gl",
+  "arm"
+ ],
+ "dry_decay_leaves": [
+  "Diffuse",
+  "nor_gl",
+  "arm"
+ ],
+ "brown_mud_leaves_01": [
+  "Diffuse",
+  "nor_gl",
+  "arm"
+ ]
+}

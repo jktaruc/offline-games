@@ -1,0 +1,17 @@
+{
+ "osm_slice": "https://overpass-api.de/api/interpreter 2432 elements",
+ "nsw_elevation_info": {
+  "description": null,
+  "copyrightText": null,
+  "pixelSizeX": null,
+  "serviceDataType": null
+ },
+ "lidar_1m": "FAILED: <HTTPError 500: 'Internal Server Error'>",
+ "hydro": {
+  "3 Hydroline": 2,
+  "6 Named Watercourse LS": 2,
+  "7 Damwall": 1,
+  "10 HydroArea": 2,
+  "12 HydroArea_Main": 1
+ }
+}

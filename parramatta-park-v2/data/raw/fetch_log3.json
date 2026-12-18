@@ -1,0 +1,35 @@
+{
+ "layers": [
+  [
+   0,
+   "Urban Veg Cover \u2013 Percent Tree Canopy 2022"
+  ]
+ ],
+ "copyright": "",
+ "canopy_slice": "22646 bytes 1280x1040",
+ "canopy_park": "59800 bytes 770x1025",
+ "legend": [
+  [
+   [
+    "Less than 10%",
+    ""
+   ],
+   [
+    "10 to 20%",
+    ""
+   ],
+   [
+    "20 to 30%",
+    ""
+   ],
+   [
+    "30 to 40%",
+    ""
+   ],
+   [
+    "More than 40%",
+    ""
+   ]
+  ]
+ ]
+}
