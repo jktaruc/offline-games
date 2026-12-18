@@ -1,0 +1,105 @@
+# Movement architecture
+
+`js/movement.js` holds the reusable components. `js/species.js` holds the per-species numbers. One `Animal` controller
+composes the components that a species supports. The same code drives the player and the AI cockatoos.
+
+## States and components
+
+```
+            take off / let go / climb-and-drop                  land (assisted)
+  perch ─┐  ───────────────────────────────▶  fly  ──────────────▶ approach ──▶ perch (cockatoo: branch top)
+  hang  ─┤                                    ▲ │                       │      └▶ hang  (flying-fox: branch underside)
+  ground ┤◀──── glide in low with the stick down│                       └──────▶ ground
+  climb ─┘  (flying-fox: ground → climb trunk → let go)       walk off a roof edge ─▶ fly
+```
+
+| Component | States | Reads from species | What differs per species |
+|---|---|---|---|
+| `FlightMotor` | fly | `flight.{cruise, glide, max, min, accel, climb, sink, dive, zoom, turn, bank, inertia, cost}` | speed, agility, inertia, glide efficiency, energy use |
+| `ApproachMotor` | approach | `flight.cruise`; target kind | the end pose: standing on top with a flare, hanging underneath with a flip, or the ground |
+| `BranchMotor` | perch, hang | `perch` or `hang` `{contact, sidle, hop, minR}` | the contact side; hop distance (3 m bird hop vs 2.2 m hand-over-hand climb); speed |
+| `GroundMotor` | ground | `ground.{walk, run, turn, gait}` | waddle and run vs slow crawl |
+| `ClimbMotor` | climb | `climb.{speed, maxHeight}` | flying-fox only |
+| Take-off rules | — | `flight.takeoff.{from, v, vy, boost, drop}`, `flight.groundTakeoff` | the cockatoo jumps; the bat drops; the bat's ground launch is laboured |
+
+Nothing about a species is hard-coded in the motors. The few species-specific branches in the controller (which model
+pose to drive, skimming water) are marked and kept small.
+
+## Flight model
+
+Flight is an accessible energy-style model, not a full aerodynamic simulation:
+
+- **Speed.** Speed eases towards a target: the cruise speed while flapping, the glide speed while gliding. Diving
+  raises the target.
+- **Vertical speed.** This eases towards a target too:
+  - flapping climbs at `climb × input`;
+  - gliding sinks at `sink`, and pulling up trades airspeed for height (`zoom`);
+  - a glide climb bleeds speed.
+- **Turning.** The bank angle follows the stick, and the turn rate is proportional to bank × √(speed / cruise).
+- **Assisted flight** (default, recommended on mobile):
+  - auto-levels the wings when the stick is centred;
+  - lifts over terrain and roofs using an 18 m look-ahead;
+  - prevents stalls.
+- **Advanced flight:**
+  - stalls below `min`, and the nose drops;
+  - no clearance help;
+  - hard impacts slow the animal.
+- **Collisions.**
+  - Buildings are solid prisms from OSM footprints with roof heights. In the detailed slice, Old Government House and
+    the gatehouse use their modelled heights.
+  - Trunks push the animal around them.
+  - Crowns slow it (foliage drag) and make a rustle.
+  - Terrain and water clamp height.
+  - Near the park edge the animal turns back gently.
+- **Wind.** In Breezy and Windy weather a west-south-west wind with gusts drifts the animal. It also sways the trees
+  through the shared shader.
+
+## Landing approach
+
+The landing approach is adapted from Codex's cockatoo prototype (`wild-parramatta-park/motion.js`, functions `descend`
+and `follow`):
+
+1. Build a quadratic Bézier curve from the current position to the contact point.
+2. Build a clearance profile along it: never below terrain or roof plus a margin; slopes limited; corners smoothed.
+3. Follow the curve, easing in, and turn to face the branch in the last 27 %.
+4. Flare at the end. The bat's hang approach swoops below the branch and **flips** (0 → 1) over the last 32 %, so the
+   body rotates head-down while the feet meet the branch.
+
+Pressing FLAP during an approach cancels it.
+
+## Branch sites from real geometry
+
+`js/sites.js` (`BranchIndex`) works out branch sites from each tree model's bark mesh, so animals land on visible
+branches:
+
+- **Perch points.** A vertex whose normal points up sits on top of a near-horizontal branch.
+- **Hang points.** Its partner directly below, with a downward normal, sits on the underside.
+- **Branch thickness.** The gap between the two gives the branch radius (sites kept: 1–32 cm).
+- **Branch direction.** Edges between neighbouring top vertices give the branch direction, and the animal faces across
+  the branch, away from the trunk.
+- **Selection.** Farthest-point sampling keeps up to 28 well-spread sites per model, preferring branches far from the
+  trunk. The current counts are 22–28 per model.
+- **Placement.** Sites are placed per tree instance (position, rotation, scale) on demand. A spatial grid answers
+  "nearest site ahead within *r* metres" queries.
+- **Low preset.** Sites come from the simplified models that the Low preset draws.
+- **Trunk radius.** The trunk radius profile is measured from the same mesh, in 0.5 m bins. Trunk climbing and stem
+  collisions use it.
+
+In tests, contact error at touchdown is 0.000 m for both species.
+
+## Adding a species
+
+1. Add a definition to `SPECIES`: size, camera, schedule, the movement list, and the parameter blocks for the
+   components it uses.
+2. Provide a model factory that returns `{ root, pose(state), tris }`.
+3. Add a new component only for genuinely new movement. Water is next: swimming, water take-off and landing (Phase 6).
+4. Add the species' entries to the HUD action labels and the tests.
+
+## Known limitations
+
+- Wing poses are procedural, not keyframed from reference footage.
+- There is no foot inverse kinematics; feet are placed at the contact point.
+- Perching on roofs is ground-walking on the roof surface; ridges and gutters aren't perches yet.
+- The cockatoo's hop between branches is a short arc, not true beak-and-foot climbing.
+- Branch sites aren't checked for foliage clearance, so a few sites are deep inside a crown. The near-camera leaf fade
+  keeps the animal visible.

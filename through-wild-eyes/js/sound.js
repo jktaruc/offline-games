@@ -1,0 +1,51 @@
+// Species sounds, synthesised at runtime (no recordings, so no licences). These are stylised approximations:
+//   cockatoo screech — a harsh, noisy, downward-sweeping call;
+//   flying-fox camp — high squabbling chirps;
+//   wingbeats — filtered noise pulses at the species' beat rate (feathers whoosh; the bat's membrane makes a softer, lower flap).
+// Volume groups: ambience (park ambience from v3), effects (wings, grips, steps) and calls. There is no music.
+export class Voices {
+  constructor(amb) { this.amb = amb; this.levels = { effects: 0.8, calls: 0.8 }; }
+  get ctx() { return this.amb.ctx; }
+  bus(name) {
+    const c = this.ctx; if (!c) return null; this._b ||= {};
+    if (!this._b[name]) { const g = c.createGain(); g.gain.value = this.levels[name]; g.connect(this.amb.master); this._b[name] = g; }
+    return this._b[name];
+  }
+  set(name, v) { this.levels[name] = v; if (this._b?.[name]) this._b[name].gain.value = v; }
+  noise() { const c = this.ctx; if (!this._nb) { const len = c.sampleRate, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; this._nb = b; }
+    const s = c.createBufferSource(); s.buffer = this._nb; return s; }
+  burst({ f = 600, q = 1, dur = 0.12, vol = 0.1, type = 'bandpass', bus = 'effects', pan = 0, when = 0, sweep = 0 }) {
+    const c = this.ctx, b = this.bus(bus); if (!c || !b) return; const t = c.currentTime + when, n = this.noise(), fl = c.createBiquadFilter(), g = c.createGain();
+    fl.type = type; fl.frequency.setValueAtTime(f, t); if (sweep) fl.frequency.exponentialRampToValueAtTime(Math.max(60, f * sweep), t + dur); fl.Q.value = q;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.03, dur / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let out = g; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; }
+    n.connect(fl).connect(g); out.connect(b); n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.05);
+  }
+  wing(species, strength = 1) {
+    if (species === 'cockatoo') this.burst({ f: 900, q: 0.7, dur: 0.13, vol: 0.05 * strength, sweep: 0.5 });
+    else this.burst({ f: 340, q: 0.9, dur: 0.2, vol: 0.06 * strength, type: 'lowpass', sweep: 0.6 });
+  }
+  screech(pan = 0, vol = 1) {                         // cockatoo: harsh noisy screech with a downward sweep
+    const c = this.ctx, b = this.bus('calls'); if (!c || !b) return; const t = c.currentTime;
+    for (const [f, d, v] of [[2300, 0.55, 0.12], [3400, 0.5, 0.07], [1500, 0.5, 0.06]]) {
+      const o = c.createOscillator(), g = c.createGain(), fl = c.createBiquadFilter(), n = this.noise(), ng = c.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.62, t + d);
+      fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = 2.2; ng.gain.value = 0.6;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * vol, t + 0.04); g.gain.setValueAtTime(v * vol, t + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(fl); n.connect(ng).connect(fl); fl.connect(g);
+      let out = g; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; } out.connect(b);
+      o.start(t); o.stop(t + d + 0.05); n.start(t); n.stop(t + d + 0.05);
+    }
+  }
+  chatter(pan = 0, vol = 1) {                         // flying-fox squabble
+    const c = this.ctx, b = this.bus('calls'); if (!c || !b) return; const t = c.currentTime;
+    for (let i = 0; i < 2 + Math.random() * 4; i++) { const f = 2200 + Math.random() * 2600, o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, t + i * 0.07); o.frequency.exponentialRampToValueAtTime(f * (0.7 + Math.random() * 0.6), t + i * 0.07 + 0.08);
+      g.gain.setValueAtTime(0.0001, t + i * 0.07); g.gain.exponentialRampToValueAtTime(0.035 * vol, t + i * 0.07 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.07 + 0.09);
+      let out = g; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; } o.connect(g); out.connect(b); o.start(t + i * 0.07); o.stop(t + i * 0.07 + 0.12); }
+  }
+  grip() { this.burst({ f: 1800, q: 3, dur: 0.06, vol: 0.05 }); this.burst({ f: 500, q: 1, dur: 0.18, vol: 0.04, when: 0.03 }); }
+  leaves() { this.burst({ f: 3000, q: 0.5, dur: 0.35, vol: 0.035, type: 'highpass' }); }
+  step(species) { this.burst({ f: species === 'cockatoo' ? 1200 : 700, q: 2, dur: 0.05, vol: 0.025 }); }
+  splash() { this.burst({ f: 1400, q: 0.6, dur: 0.4, vol: 0.06, sweep: 0.4 }); }
+}

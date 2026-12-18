@@ -1,0 +1,321 @@
+// Shared movement components and the animal controller.
+//
+// Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
+// mechanics, not only in looks:
+//   FlightMotor   powered flight, gliding, banking, climb/dive, stall (advanced), collisions, energy use
+//   ApproachMotor assisted landing on a branch top, a branch underside (with the bat's flip) or the ground
+//   BranchMotor   standing on a branch (cockatoo) or hanging beneath it (flying-fox); sidling, turning, clambering
+//   GroundMotor   waddling or hopping (cockatoo), crawling on thumbs and feet (flying-fox); walking on roofs
+//   ClimbMotor    climbing a trunk (flying-fox) to get high enough to drop into flight
+// Frame: x east, z south, y up; forward = (−sin yaw, −cos yaw).
+import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+
+const V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (k, dt) => 1 - Math.exp(-k * dt);
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const fwd = (yaw, out = new V()) => out.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+const TRUNK_R = [0.45, 0.35, 1.0, 0.35, 0.6], TREE_H = [27, 15, 15, 11, 21], CROWN_R = [6, 5, 8, 3.5, 8.5];
+
+/* ------------------------------------------------------------------ flight */
+export class FlightMotor {
+  constructor(cfg) { this.c = cfg; }
+  update(a, dt, I, env, o) {
+    const F = this.c, x = clamp(I.x, -1, 1), y = clamp(I.y + (I.ascend ? 1 : 0) - (I.descend ? 1 : 0), -1, 1);
+    a.boost = Math.max(0, a.boost - dt);
+    const tired = o.meters && a.energy <= 0;
+    a.flapping = (I.flap || a.boost > 0) && !(tired && a.boost <= 0 && Math.sin(a.t * 9) < 0.4);
+    const thrust = tired ? 0.45 : 1;
+    // target speed and vertical speed: flapping climbs; gliding sinks slowly and can trade speed for height
+    let vT, vyT;
+    if (a.flapping) { vT = F.cruise * (0.85 + 0.15 * thrust) - Math.min(0, y) * F.dive * 0.6; vyT = y >= 0 ? F.climb * thrust * (0.22 + 0.78 * y) : y * F.dive; }
+    else { vT = F.glide - Math.min(0, y) * F.dive * 0.9; vyT = y >= 0 ? -F.sink + y * F.zoom * Math.max(0, a.speed - F.min) : -F.sink + y * F.dive; }
+    const k = F.accel / F.inertia;
+    a.speed += (vT - a.speed) * damp(k * 0.6, dt);
+    if (!a.flapping && a.vy > 0) a.speed -= a.vy * dt * 0.9;               // a glide climb costs airspeed
+    const stalled = !o.assist && a.speed < F.min;
+    if (stalled) vyT -= 3.2;
+    a.speed = clamp(a.speed, F.min * (o.assist ? 1 : 0.6), F.max);
+    a.vy += (vyT - a.vy) * damp(2.4 / F.inertia, dt);
+    // banking turns; assisted flight levels the wings when the stick is centred
+    const rT = -x * F.bank;
+    a.roll += (rT - a.roll) * damp((o.assist && Math.abs(x) < 0.05 ? 6 : 4.5) / F.inertia, dt);
+    a.yaw += (a.roll / F.bank) * F.turn * Math.sqrt(clamp(a.speed / F.cruise, 0.35, 1.4)) * dt;
+    a.pitch += (clamp(Math.atan2(a.vy, Math.max(1, a.speed)) * 0.85, -0.8, 0.6) + (stalled ? -0.3 : 0) - a.pitch) * damp(6, dt);
+    // move (wind drifts the animal a little)
+    const f = fwd(a.yaw, a._f || (a._f = new V())), prev = a._prev || (a._prev = new V()); prev.copy(a.pos);
+    a.pos.x += (f.x * a.speed + env.wind.x * 0.6) * dt; a.pos.z += (f.z * a.speed + env.wind.z * 0.6) * dt; a.pos.y += a.vy * dt;
+    a.dist += a.speed * dt;
+    if (o.meters) a.energy = Math.max(0, a.energy - dt * (a.flapping ? F.cost.flap : F.cost.glide));
+    // ---- surroundings
+    const floor = env.floor(a.pos.x, a.pos.z), water = env.overWater(a.pos.x, a.pos.z);
+    // assisted clearance: look ahead along the path and lift over rising ground and roofs (after Codex's cockatoo)
+    if (o.assist) {
+      for (let i = 2; i <= 18; i += 2) {
+        const px = a.pos.x + f.x * i, pz = a.pos.z + f.z * i, req = env.floor(px, pz) + 0.7 - i * 0.55;
+        if (req > a.pos.y && !(a.wantLand)) { a.pos.y = Math.min(req, a.pos.y + dt * 6); a.vy = Math.max(a.vy, 0); }
+      }
+    }
+    // buildings: a roof is solid from the ground up
+    const roof = env.roofAt(a.pos.x, a.pos.z);
+    if (roof > -Infinity && a.pos.y < roof) {
+      if (prev.y >= env.roofAt(prev.x, prev.z) && env.roofAt(prev.x, prev.z) > -Infinity) a.pos.y = roof + 0.1;
+      else { a.pos.copy(prev); a.speed *= 0.4; a.yaw += Math.PI * 0.6; a.emit('bump'); if (o.meters) a.energy = Math.max(0, a.energy - 4); }
+    }
+    // trunks: slide around stems; foliage: brushing through a crown slows the animal
+    for (const ti of env.branches.treesNear(a.pos.x, a.pos.z, 12)) {
+      const t = env.trees[ti], dx = a.pos.x - t.x, dz = a.pos.z - t.z, d = Math.hypot(dx, dz), h = TREE_H[t.t] * t.s;
+      const r = env.branches.trunkR(t, a.pos.y - t.y) + 0.2;
+      if (d < r && a.pos.y < t.y + h * 0.55 && d > 1e-4) { a.pos.x = t.x + dx / d * r; a.pos.z = t.z + dz / d * r; }
+      const cy = t.y + h * 0.72, R = CROWN_R[t.t] * t.s;
+      if (d < R * 0.85 && Math.abs(a.pos.y - cy) < R * 0.55) { a.speed *= 1 - dt * 0.9; a.inLeaves = 0.4; }
+    }
+    // ground and water
+    const surface = water ? env.waterLevel : floor;
+    if (a.pos.y < surface + 0.3) {
+      a.pos.y = surface + 0.3;
+      if (water) { if (a.speed > 3 && a.species.id === 'flyingfox') a.emit('skim'); a.vy = Math.max(a.vy, 0.4); }
+      else if (a.vy < -2.5 && !o.assist) { a.speed *= 0.5; a.emit('bump'); }
+      else if (!a.flapping && y < -0.3) return 'ground';            // glide in low with the stick held down: land on the ground
+      a.vy = Math.max(a.vy, 0);
+    }
+    // stay over the park: gently turn back towards the centre near the edge
+    const dc = Math.hypot(a.pos.x - env.center.x, a.pos.z - env.center.z);
+    if (dc > env.radius) { const want = Math.atan2(-(env.center.x - a.pos.x), -(env.center.z - a.pos.z)); a.yaw += wrap(want - a.yaw) * dt * 1.2; a.turningBack = true; } else a.turningBack = false;
+    if (a.pos.y > floor + 150) { a.pos.y = floor + 150; a.vy = Math.min(0, a.vy); }
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ assisted approach (perch, hang or ground) */
+// Path and clearance profile adapted from Codex's cockatoo prototype (wild-parramatta-park/motion.js, descend/follow).
+export class ApproachMotor {
+  start(a, target, env) {
+    const start = a.pos.clone(), to = target.pos.clone(), dx = to.x - start.x, dz = to.z - start.z, len = Math.hypot(dx, dz);
+    const f = fwd(a.yaw), mid = new V(start.x + f.x * len * 0.39, (to.y + start.y) * 0.5 + (target.kind === 'bottom' ? -Math.min(2, len * 0.05) : 0), start.z + f.z * len * 0.39);
+    const path = new THREE.QuadraticBezierCurve3(start, mid, to);
+    const n = 80, arc = Math.min(1.85, len * 0.11), prof = [start.y];
+    for (let i = 1; i < n; i++) { const t = i / n, v = path.getPoint(t), fl = env.floor(v.x, v.z);
+      prof.push(Math.max(v.y + arc * Math.sin(Math.PI * t) * (target.kind === 'bottom' ? -0.4 : 1), fl + Math.min(0.6, len * (1 - t) * 0.19, len * t * 0.19))); }
+    prof.push(to.y);
+    const slope = Math.max(7, len * 0.78) / n;
+    for (let i = 1; i < n; i++) prof[i] = Math.max(prof[i], prof[i - 1] - slope);
+    for (let i = n - 1; i > 0; i--) prof[i] = Math.max(prof[i], prof[i + 1] - slope);
+    for (let j = 0; j < 6; j++) { const c = prof.slice(); for (let i = 1; i < n; i++) prof[i] = Math.max(c[i], (c[i - 1] + 2 * c[i] + c[i + 1]) * 0.25); }
+    const peak = Math.max(...prof), cruise = a.species.flight.cruise;
+    a.approach = { target, path, prof, t: 0, duration: Math.max(1.3, len / (cruise * 0.8) + 0.7, (2 * peak - start.y - to.y) / 6.5) };
+  }
+  update(a, dt) {
+    const A = a.approach; A.t = Math.min(1, A.t + dt / A.duration);
+    const t = A.t < 0.7 ? A.t / 0.85 : 1 - (1 - A.t) ** 2 / 0.51;
+    const next = A.path.getPoint(t), u = t * (A.prof.length - 1), i = Math.min(A.prof.length - 2, Math.floor(u));
+    next.y = A.prof[i] + (A.prof[i + 1] - A.prof[i]) * (u - i);
+    const dx = next.x - a.pos.x, dz = next.z - a.pos.z, dy = next.y - a.pos.y;
+    a.vy = dy / dt; a.speed = Math.hypot(dx, dz) / dt; a.pos.copy(next); a.dist += a.speed * dt;
+    const end = A.t > 0.73;
+    if (end) a.yaw += wrap(A.target.yaw - a.yaw) * damp(14, dt);
+    else if (a.speed > 0.3) a.yaw += wrap(Math.atan2(-dx, -dz) - a.yaw) * damp(6, dt);
+    a.pitch += (clamp(Math.atan2(a.vy, Math.max(0.5, a.speed)) * 0.45, -0.4, 0.35) - a.pitch) * damp(7, dt);
+    a.roll += (0 - a.roll) * damp(5, dt);
+    a.flare = end ? clamp((A.t - 0.73) / 0.27, 0, 1) : 0;
+    a.flip = A.target.kind === 'bottom' ? clamp((A.t - 0.68) / 0.32, 0, 1) : 0;
+    a.flapping = a.vy > 1 || end;
+    if (A.t >= 1) { a.pos.copy(A.target.pos); const k = A.target.kind; a.approach = null; a.flare = 0; a.flip = 0; return k === 'ground' ? 'ground' : k === 'top' ? 'perch' : 'hang'; }
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ branch contact: perch on top, or hang beneath */
+export class BranchMotor {
+  constructor(cfg) { this.c = cfg; }
+  update(a, dt, I, env) {
+    const s = a.site; if (!s) return 'ground';
+    // sidle along the branch (bounded), turn around with the stick pulled back
+    a.along = clamp(a.along + I.x * this.c.sidle * dt * (Math.abs(Math.cos(a.yaw - s.yaw)) > 0.5 ? Math.sign(Math.cos(a.yaw - s.yaw)) : 1), -0.6, 0.6);
+    const p = this.c.contact === 'top' ? s.top : s.bottom;
+    a.pos.set(p.x + s.dir.x * a.along, p.y + s.dir.y * a.along, p.z + s.dir.z * a.along);
+    if (I.y < -0.75 && !a.turnLock) { a.faceYaw = wrap(a.faceYaw + Math.PI); a.turnLock = true; } if (I.y > -0.3) a.turnLock = false;
+    a.yaw += wrap(a.faceYaw - a.yaw) * damp(5, dt);
+    a.pitch = 0; a.roll = 0; a.speed = 0; a.vy = 0; a.flapping = false;
+    if (a.hop) {                                                            // clambering between branches
+      const h = a.hop; h.t = Math.min(1, h.t + dt / h.dur); const k = h.t * h.t * (3 - 2 * h.t);
+      a.pos.lerpVectors(h.from, h.to, k); a.pos.y += Math.sin(Math.PI * h.t) * (this.c.contact === 'top' ? 0.35 : -0.15);
+      if (h.t >= 1) { a.site = h.site; a.along = 0; a.faceYaw = h.site.yaw; a.hop = null; a.emit('grip'); }
+    }
+    return null;
+  }
+  // nearest other branch in the direction the animal is facing (same tree or a touching neighbour)
+  clamber(a, env) {
+    const s = a.site, f = fwd(a.yaw + (a.lookYaw || 0)), here = a.pos, kind = this.c.contact;
+    let best = null, bs = 1e9;
+    for (const ti of env.branches.treesNear(here.x, here.z, this.c.hop + 10)) {
+      const n = env.branches.local[env.trees[ti].t].length;
+      for (let i = 0; i < n; i++) { const o = env.branches.site(ti, i); if (!o || o.id === s.id || o.r < this.c.minR) continue;
+        const p = kind === 'top' ? o.top : o.bottom, d = p.distanceTo(here); if (d > this.c.hop || d < 0.35) continue;
+        const dir = new V().subVectors(p, here).setY(0).normalize(), sc = d - dir.dot(f) * 1.5; if (sc < bs) { bs = sc; best = o; } }
+    }
+    if (!best) return false;
+    a.hop = { from: a.pos.clone(), to: (kind === 'top' ? best.top : best.bottom).clone(), t: 0, dur: kind === 'top' ? 0.55 : 1.1, site: best };
+    return true;
+  }
+}
+
+/* ------------------------------------------------------------------ ground (and roofs) */
+export class GroundMotor {
+  constructor(cfg) { this.c = cfg; }
+  update(a, dt, I, env) {
+    // run with Shift, or with a stick pushed fully
+    const G = this.c, run = I.sprint || (I.analog && Math.abs(I.y) > 0.92), v = clamp(I.y, -1, 1) * (run ? G.run : G.walk);
+    a.yaw -= clamp(I.x, -1, 1) * G.turn * dt;
+    const f = fwd(a.yaw), nx = a.pos.x + f.x * v * dt, nz = a.pos.z + f.z * v * dt;
+    if (env.overWater(nx, nz)) { a.walk = 0; return null; }                // cannot walk into the river
+    const p = { x: nx, z: nz }; env.col.resolve(p, a.species.id === 'cockatoo' ? 0.15 : 0.18);
+    const here = a.pos.y, fl = env.floor(p.x, p.z);
+    if (fl < here - 0.8) {                                                  // walked off a roof edge or a bank: drop and open the wings
+      a.pos.x = p.x; a.pos.z = p.z; a.speed = Math.max(2.5, Math.abs(v)); a.vy = -1; a.boost = a.species.id === 'cockatoo' ? 0.4 : 0; return 'fly';
+    }
+    if (fl > here + 0.6) { a.walk = 0; return null; }                       // a wall
+    a.pos.set(p.x, fl, p.z); a.walk = Math.abs(v); a.pitch = 0; a.roll = 0; a.speed = 0; a.vy = 0;
+    return null;
+  }
+  // nearest trunk in front, for climbing
+  trunkAhead(a, env) {
+    const f = fwd(a.yaw); let best = null, bd = 1.6;
+    for (const ti of env.branches.treesNear(a.pos.x, a.pos.z, 4)) { const t = env.trees[ti], dx = t.x - a.pos.x, dz = t.z - a.pos.z, d = Math.hypot(dx, dz) - env.branches.trunkR(t, 0.5);
+      if (d < bd && (dx * f.x + dz * f.z) > -0.2) { bd = d; best = ti; } }
+    return best;
+  }
+}
+
+/* ------------------------------------------------------------------ trunk climbing (flying-fox) */
+export class ClimbMotor {
+  constructor(cfg) { this.c = cfg; }
+  start(a, ti, env) {
+    const t = env.trees[ti]; a.climb = { ti, ang: Math.atan2(a.pos.x - t.x, a.pos.z - t.z), h: Math.max(0.1, a.pos.y - t.y) };
+  }
+  update(a, dt, I, env) {
+    const C = a.climb, t = env.trees[C.ti], r = env.branches.trunkR(t, C.h) + 0.05, top = Math.min(this.c.maxHeight, TREE_H[t.t] * t.s * 0.5);
+    C.h = clamp(C.h + I.y * this.c.speed * dt, 0.05, top); C.ang += I.x * this.c.speed / r * dt * 0.6;
+    a.pos.set(t.x + Math.sin(C.ang) * r, t.y + C.h, t.z + Math.cos(C.ang) * r);
+    a.yaw = Math.atan2(Math.sin(C.ang), Math.cos(C.ang)); a.faceYaw = a.yaw;   // facing the trunk (head up)
+    a.climbV = Math.abs(I.y) * this.c.speed; a.speed = 0; a.vy = 0;
+    if (C.h <= 0.06 && I.y < -0.5) return 'ground';
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ the animal */
+export class Animal {
+  constructor(species, env, opts = {}) {
+    this.species = species; this.env = env; this.ai = !!opts.ai;
+    this.model = species.make(opts.detail ?? 1);
+    this.pos = new V(); this.yaw = 0; this.pitch = 0; this.roll = 0; this.speed = 0; this.vy = 0; this.t = 0; this.dist = 0;
+    this.state = 'ground'; this.site = null; this.along = 0; this.faceYaw = 0; this.boost = 0; this.flapping = false; this.flare = 0; this.flip = 0;
+    this.energy = 100; this.walk = 0; this.climbV = 0; this.hold = 0; this.events = []; this.call = 0; this.inLeaves = 0;
+    this.flight = new FlightMotor(species.flight); this.approachM = new ApproachMotor();
+    const bc = species.perch || species.hang; this.branch = bc ? new BranchMotor(bc) : null;
+    this.ground = new GroundMotor(species.ground); this.climbM = species.climb ? new ClimbMotor(species.climb) : null;
+  }
+  emit(e) { this.events.push(e); }
+  get contact() { return (this.species.perch || this.species.hang).contact; }
+  placeOnSite(site) { this.site = site; this.along = 0; this.faceYaw = this.yaw = site.yaw; this.state = this.contact === 'top' ? 'perch' : 'hang'; this.pos.copy(this.contact === 'top' ? site.top : site.bottom); this.speed = this.vy = 0; }
+  placeOnGround(x, z, yaw) { this.state = 'ground'; this.pos.set(x, this.env.floor(x, z), z); this.yaw = this.faceYaw = yaw; this.site = null; this.speed = this.vy = 0; }
+  enter(state) {
+    this.state = state;
+    if (state === 'perch' || state === 'hang') { this.site = this.approachTarget?.site || this.site; this.along = 0; this.faceYaw = this.site.yaw; this.emit('grip'); }
+    if (state === 'ground') { this.site = null; this.faceYaw = this.yaw; this.pos.y = this.env.floor(this.pos.x, this.pos.z); this.emit('touchdown'); }
+    if (state === 'fly') this.site = null;
+  }
+  /* --------------------------------------- context actions (only what this animal can do right now) */
+  target(range) {
+    const sp = this.species, k = this.contact;
+    if (this.state !== 'fly') return null;
+    return this.env.branches.nearest(this.pos, this.yaw, range ?? sp.flight.range, k, (sp.perch || sp.hang).minR);
+  }
+  actions() {
+    const s = this.state, sp = this.species, out = [];
+    if (s === 'perch' || s === 'hang') { out.push({ id: 'takeoff', label: s === 'hang' ? 'Let go' : 'Take off', primary: true }); out.push({ id: 'clamber', label: s === 'hang' ? 'Climb across' : 'Hop across' }); }
+    else if (s === 'ground') {
+      out.push({ id: 'takeoff', label: sp.flight.groundTakeoff ? 'Take off (hold)' : 'Take off', primary: true, hold: !!sp.flight.groundTakeoff });
+      if (this.climbM && this.ground.trunkAhead(this, this.env) !== null) out.push({ id: 'climb', label: 'Climb trunk' });
+    } else if (s === 'climb') { out.push({ id: 'takeoff', label: 'Let go', primary: true, disabled: this.climb.h < 2.2 }); out.push({ id: 'hangnear', label: 'Hang on branch' }); }
+    else if (s === 'fly') { out.push({ id: 'flap', label: 'Flap', primary: true, hold: true }); out.push({ id: 'land', label: k2(sp) }); out.push({ id: 'ground', label: 'Land on ground' }); }
+    else if (s === 'approach') out.push({ id: 'abort', label: 'Abort', primary: true });
+    return out;
+    function k2(sp) { return sp.flight.land === 'bottom' ? 'Hang' : 'Perch'; }
+  }
+  act(id, opts = {}) {
+    const sp = this.species, env = this.env;
+    if (id === 'takeoff') {
+      if (this.state === 'perch' || (this.state === 'ground' && !sp.flight.groundTakeoff)) {
+        const T = sp.flight.takeoff; this.state = 'fly'; this.speed = T.v; this.vy = T.vy; this.boost = T.boost; this.yaw += this.lookYaw || 0; this.site = null; this.emit('takeoff'); return true;
+      }
+      if (this.state === 'hang' || this.state === 'climb') {
+        const T = sp.flight.takeoff, from = this.state;
+        if (from === 'climb' && this.climb.h < 2.2) return false;
+        if (from === 'climb') this.yaw = wrap(this.yaw + Math.PI);              // push off away from the trunk
+        this.state = 'fly'; this.speed = T.v; this.vy = T.vy; this.boost = T.boost; this.pitch = -0.5; this.site = null; this.emit('drop'); return true;
+      }
+      if (this.state === 'ground' && sp.flight.groundTakeoff) { this.hold += opts.dt || 0; return false; }
+    }
+    if (id === 'groundLaunch') {                                              // flying-fox: a laboured launch from the ground
+      const G = sp.flight.groundTakeoff; this.state = 'fly'; this.speed = 3.2; this.vy = 2.6; this.boost = 1.2; this.hold = 0;
+      if (opts.meters) this.energy = Math.max(0, this.energy - G.cost); this.emit('takeoff'); return true;
+    }
+    if (id === 'clamber' && this.branch && (this.state === 'perch' || this.state === 'hang')) return this.branch.clamber(this, env);
+    if (id === 'climb' && this.climbM) { const ti = this.ground.trunkAhead(this, env); if (ti === null) return false; this.climbM.start(this, ti, env); this.state = 'climb'; return true; }
+    if (id === 'hangnear' && this.state === 'climb') { const s = env.branches.nearest(this.pos, this.yaw, 3.5, 'bottom', 0.01); if (!s) return false; this.approachTarget = { site: s }; this.placeOnSite(s); this.emit('grip'); return true; }
+    if ((id === 'land' || id === 'perchAt') && this.state === 'fly') {
+      const site = opts.site || this.target(); if (!site) return false;
+      const k = this.contact; this.approachTarget = { site, kind: k, pos: (k === 'top' ? site.top : site.bottom).clone(), yaw: site.yaw };
+      this.approachM.start(this, this.approachTarget, env); this.state = 'approach'; this.emit('approach'); return true;
+    }
+    if (id === 'ground' && this.state === 'fly') {
+      const g = this.groundSite(); if (!g) return false;
+      this.approachTarget = { kind: 'ground', pos: g, yaw: this.yaw }; this.approachM.start(this, this.approachTarget, env); this.state = 'approach'; this.emit('approach'); return true;
+    }
+    if (id === 'abort' && this.state === 'approach') { this.approach = null; this.state = 'fly'; this.boost = 0.4; this.flare = this.flip = 0; return true; }
+    return false;
+  }
+  // a clear patch of ground or roof ahead (from Codex's ground-site search, simplified)
+  groundSite() {
+    const env = this.env, h = this.pos.y - env.floor(this.pos.x, this.pos.z), range = clamp(Math.max(3, this.speed) * h * 0.16, 5, 26);
+    let best = null, bs = 1e9;
+    for (let r = 3; r <= 44; r += 3) for (let k = 0; k < 16; k++) {
+      const ang = this.yaw + (k / 16) * Math.PI * 2, x = this.pos.x - Math.sin(ang) * r, z = this.pos.z - Math.cos(ang) * r;
+      if (env.overWater(x, z)) continue;
+      if (env.branches.treesNear(x, z, 3).some(ti => { const t = env.trees[ti]; return Math.hypot(t.x - x, t.z - z) < TRUNK_R[t.t] * t.s + 1; })) continue;
+      const sc = Math.abs(r - range) + r * (1 - Math.cos(ang - this.yaw)) * 1.4; if (sc < bs) { bs = sc; best = new V(x, env.floor(x, z), z); }
+    }
+    return best;
+  }
+  /* --------------------------------------- per-frame */
+  update(dt, I, o) {
+    this.t += dt; this.call = Math.max(0, this.call - dt * 0.8); this.inLeaves = Math.max(0, this.inLeaves - dt);
+    let next = null;
+    if (this.state === 'fly') next = this.flight.update(this, dt, I, this.env, o);
+    else if (this.state === 'approach') next = this.approachM.update(this, dt);
+    else if (this.state === 'perch' || this.state === 'hang') { next = this.branch.update(this, dt, I, this.env); if (o.meters) this.energy = Math.min(100, this.energy + dt * 1.2); }
+    else if (this.state === 'ground') {
+      next = this.ground.update(this, dt, I, this.env); if (o.meters) this.energy = Math.min(100, this.energy + dt * 0.6);
+      const G = this.species.flight.groundTakeoff;
+      if (G) { if (I.flap) { this.hold += dt; this.flapping = true; if (this.hold > G.hold) this.act('groundLaunch', o); } else { this.hold = Math.max(0, this.hold - dt * 2); this.flapping = false; } }
+    }
+    else if (this.state === 'climb') next = this.climbM.update(this, dt, I, this.env);
+    if (next === 'ground') { if (this.state === 'fly') { const g = this.groundSite(); if (g && g.distanceTo(this.pos) < 8) { this.act('ground'); next = null; } else { this.enter('ground'); next = null; } } else { this.enter('ground'); next = null; } }
+    if (next) this.enter(next);
+  }
+  // drive the model from the controller state
+  animate(dt, firstPerson) {
+    const m = this.model, sp = this.species.id;
+    m.root.position.copy(this.pos);
+    if (sp === 'cockatoo') {
+      const rest = this.state === 'perch' || this.state === 'ground';
+      m.root.rotation.set(0, this.yaw, 0);
+      return m.pose({ dt, time: this.t, rest, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, look: rest ? (this.lookYaw || 0) * 0.6 : 0 });
+    }
+    // flying-fox: in flight the model origin is the body centre; hanging, its origin is the feet
+    const mode = this.state === 'hang' ? 'hang' : this.state === 'ground' ? 'ground' : this.state === 'climb' ? 'climb' : 'fly';
+    m.root.rotation.set(0, this.yaw, 0);
+    if (mode === 'fly' && this.state !== 'approach') m.root.position.y += 0.0;
+    return m.pose({ dt, time: this.t, mode, flapping: this.flapping, spread: this.state === 'fly' || this.state === 'approach' ? 1 : 0, flip: this.flip, roll: this.roll, pitch: this.pitch, first: firstPerson, crawl: this.state === 'ground' ? this.walk : 0, climb: this.climbV, look: this.state === 'hang' ? (this.lookYaw || 0) * 0.5 : 0, chew: 0 });
+  }
+}

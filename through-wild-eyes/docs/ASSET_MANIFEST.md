@@ -1,0 +1,57 @@
+# Asset manifest
+
+There are no paid assets, no recorded sounds and no third-party animal models. The world comes from the Parramatta Park
+v3 recreation (`../parramatta-park-v3/`), loaded at runtime. Its data sources and licences are listed in
+`parramatta-park-v3/docs/GEOGRAPHIC_DATA_SOURCES.md` and `parramatta-park-v3/docs/ASSET_MANIFEST.md`.
+
+## Animals
+
+| Asset | Origin | Licence and status | Size | Notes |
+|---|---|---|---|---|
+| Sulphur-crested cockatoo (player) | **Ported from Codex's prototype** `wild-parramatta-park/cockatoo.js` (same repository and owner) | Repository owner's own work | 33,444 triangles, 9 draw groups | Procedural: sculpted ovals, feather ribbons and bill rings, batched per joint. The port changes: three r187 ES module; scene-lit MeshStandardMaterial (was a fixed-light shader); separate legs for walking; crest raise; a feeding head bob; a `detail` parameter. |
+| Sulphur-crested cockatoo (AI) | Same model at `detail = 0.5` | as above | 8,316 triangles | |
+| Grey-headed flying-fox | **Original** for this game (`js/models/flyingfox.js`) | Ronin Lab | 4,090 triangles | Bat-wing skeleton: arm, forearm, thumb claw and four fingers. The membrane is rebuilt from the joints every frame. Poses: flight beat with upstroke wrist flex, glide, folded, wrapped (hanging), crawl, climb. Colours follow field marks: grey head, russet collar, dark body, fur to the ankle. |
+| Roosting colony | Original: an instanced capsule hanging from its feet | Ronin Lab | 700 instances | Reduced fidelity |
+| Fly-out silhouettes | Original instanced triangle silhouettes with wingbeat in the vertex shader | Ronin Lab | 120 instances | Adapted from the v3 Wild mode |
+
+**Rigging:** none of the animals uses glTF skinning yet. Both are procedural hierarchies posed in code.
+
+- **Why:** this kept the benchmark fast to iterate. The bat's wing membrane must deform with the fingers, which a
+  procedural rebuild does directly.
+- **When to revisit:** in Phase 9 polish, if a licensed or commissioned rigged model clearly beats these. The brief
+  warns against sinking effort into an automated asset pipeline before it has proved its worth.
+
+## Sound
+
+Everything is synthesised at runtime with the Web Audio API (`js/sound.js`, plus v3 `audio.js` for park ambience):
+
+- **Cockatoo screech:** sawtooth tones plus filtered noise with a falling pitch sweep. A stylised approximation, not a
+  recording.
+- **Flying-fox chatter:** short, high, squabbling sweeps.
+- **Effects:** wingbeats (filtered noise at the species' beat rate; a feather "whoosh" vs a softer, lower membrane
+  flap), branch grips, leaf rustles, footsteps, river splashes.
+- **Ambience:** wind, river, distant city and generic birdsong, from v3.
+
+There is no music, by design. Volume controls are master, ambience, effects and animal calls. A future phase may
+replace the screech and chatter with licensed recordings. Candidates: CC-licensed recordings from Xeno-canto, after a
+per-file licence check.
+
+## Code reused
+
+| Component | From | How it is reused |
+|---|---|---|
+| Park world (terrain, water, sky, buildings, trees, grass, colliders, park life) | Parramatta Park v3 | Imported, not copied: `parramatta-park-v3/js/park.js` was split out of v3's `main.js` so both games share it |
+| Landing approach (Bézier path with clearance profile) | Codex cockatoo `motion.js` | Adapted into `ApproachMotor`; extended with the flying-fox hang and flip |
+| Ground-site search, clearance look-ahead, chase-yaw camera | Codex cockatoo `motion.js` | Adapted |
+| Camp location, roost instancing, fly-out shader, night-vision lighting, chatter | v3 Wild mode (flying-fox prototype) | Adapted |
+| Near-camera leaf fade | New, added to the shared v3 leaf shader | Off unless a game turns it on, so v3 looks unchanged |
+
+## Not reused
+
+| Item | Reason |
+|---|---|
+| v2 world data and three r128 build used by the Codex prototype | The project uses v3 |
+| Codex's 24 hand-placed perches | Replaced by branch sites taken from tree geometry, about 2,200 trees × 22–28 sites |
+| Codex's flight corridor | Flight is now allowed over the whole park |
+| Park Trail objectives | Objectives come in Phase 4 |
+| Title-screen illustration (AI-generated) | This game uses no generated imagery |

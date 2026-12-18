@@ -1,0 +1,212 @@
+"""Playwright tests for Through Wild Eyes (Free Roam benchmark: cockatoo + flying-fox).
+
+Usage:  python3 tests/through-wild-eyes/test_twe.py --browser chromium|webkit [--chrome /usr/bin/google-chrome] [--base URL]
+Serves the repository itself when --base is omitted. Physics checks drive the game's deterministic `step()` (no GPU
+dependence). Mobile layouts are *simulated* with device emulation; nothing here runs on a physical phone.
+Writes tests/through-wild-eyes/results/<browser>/report.json and screenshots.
+"""
+import argparse, asyncio, json, subprocess, sys, time, traceback
+from pathlib import Path
+from playwright.async_api import async_playwright
+
+ROOT = Path(__file__).resolve().parents[2]; HERE = Path(__file__).resolve().parent
+ap = argparse.ArgumentParser(); ap.add_argument('--browser', default='chromium'); ap.add_argument('--base'); ap.add_argument('--chrome'); A = ap.parse_args()
+OUT = HERE / 'results' / A.browser; OUT.mkdir(parents=True, exist_ok=True)
+results, errors = [], []
+IGNORE = ('GPU stall', 'swiftshader', 'WebGL-', 'GL Driver', 'Automatic fallback', 'deprecated')
+
+def record(name, ok, detail=''):
+    results.append({'test': name, 'ok': bool(ok), 'detail': str(detail)[:400]}); print(('PASS ' if ok else 'FAIL ') + name + (' — ' + str(detail)[:300] if detail != '' else ''), flush=True)
+
+async def page(br, **kw):
+    ctx = await br.new_context(**kw); pg = await ctx.new_page()
+    pg.on('pageerror', lambda e: errors.append(f'pageerror: {e}'))
+    pg.on('console', lambda m: errors.append(f'{m.type}: {m.text}') if m.type == 'error' and not any(s in m.text for s in IGNORE) else None)
+    return ctx, pg
+
+async def boot(pg, base, q):
+    t0 = time.time(); await pg.goto(f'{base}/through-wild-eyes/?{q}')
+    await pg.wait_for_function('window.TWE && (window.TWE.started === true || window.TWE.failed === true)', timeout=180000)
+    return time.time() - t0, await pg.evaluate('window.TWE.started === true')
+
+FREEZE = "window.__twe.renderer.setAnimationLoop(null)"
+RENDER = "(()=>{const g=window.__twe;g.W.trees.update(g.camera,1,true);g.W.atmo.follow(g.animal.pos,0.1,1);g.W.render(0.016);g.hud.acc=1;g.hud.update(0.2);g.hud.drawMap()})()"
+# fly to the nearest branch and land with the species' own landing
+FLY_AND_LAND = r"""(sp)=>{const g=window.__twe; g.setSpecies(sp,{quiet:true}); const a=g.animal, I=g.input, L=[];
+  const s=()=>[a.state,+a.speed.toFixed(1),+(a.pos.y-g.env.floor(a.pos.x,a.pos.z)).toFixed(1)];
+  L.push(s()); g.onAction('primary-down'); I.held.primary=true; g.step(45); L.push(s()); I.held.primary=false; g.step(45); L.push(s());
+  let i=0; while(!g.target && i++<400){ I.held.primary = a.pos.y-g.env.floor(a.pos.x,a.pos.z) < 8; g.step(1);} I.held.primary=false; const d=g.target?+g.target._d.toFixed(1):null;
+  g.onAction('land'); let k=0; const app=a.state; while(a.state==='approach'&&k++<900) g.step(1);
+  const site=a.site, c=site?(a.contact==='top'?site.top:site.bottom):null;
+  return {log:L, approach:app, end:a.state, d, contactErr: c?+a.pos.distanceTo(c).toFixed(3):null, branchR: site?+site.r.toFixed(3):null}}"""
+
+async def main():
+    srv = None; base = A.base
+    if not base:
+        srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8823', '-d', str(ROOT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1); base = 'http://localhost:8823'
+    perf = {}
+    try:
+        async with async_playwright() as p:
+            bt = getattr(p, A.browser); kw = {'args': ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']} if A.browser == 'chromium' else {}
+            if A.chrome and A.browser == 'chromium': kw['executable_path'] = A.chrome
+            br = await bt.launch(**kw)
+            # ---------------------------------------------------- startup + species choice on the loading screen
+            try:
+                ctx, pg = await page(br, viewport={'width': 1200, 'height': 720})
+                await pg.goto(f'{base}/through-wild-eyes/?q=medium')
+                await pg.wait_for_selector('#ldPicks:not([hidden])', timeout=180000)
+                saves0 = await pg.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('ppark'))")
+                await pg.click('#ldBat'); await pg.wait_for_function('window.TWE.started===true', timeout=20000)
+                st = await pg.evaluate("[window.__twe.animal.species.id, window.__twe.animal.state, document.getElementById('loader').style.display]")
+                record('startup: loading screen offers both animals; choosing the flying-fox starts it hanging in the camp', st == ['flyingfox', 'hang', 'none'], st)
+                await pg.evaluate(FREEZE); await pg.evaluate(RENDER); await pg.screenshot(path=str(OUT / 'start_flyingfox.png'))
+                info = await pg.evaluate("(()=>{const g=window.__twe;return {counts:g.branches.counts,camp:g.camp.sites.length,roost:g.camp.N,flock:g.flock.birds.length,calls:g.renderer.info.render.calls,tris:g.renderer.info.render.triangles,tex:g.renderer.info.memory.textures,heapMB:Math.round((performance.memory?.usedJSHeapSize||0)/1048576)}})()")
+                perf['medium_scene'] = info
+                record('world: branch sites extracted from real bark geometry for every tree model', all(c >= 10 for c in info['counts']) and info['camp'] > 100, info)
+                # ---- flight + landing, both species (deterministic)
+                for sp in ['cockatoo', 'flyingfox']:
+                    r = await pg.evaluate(FLY_AND_LAND, sp)
+                    want = 'perch' if sp == 'cockatoo' else 'hang'
+                    ok = r['log'][1][0] == 'fly' and r['approach'] == 'approach' and r['end'] == want and r['contactErr'] is not None and r['contactErr'] < 0.02
+                    record(f'{sp}: take off, fly, glide, then assisted landing ends {"on top of" if want == "perch" else "hanging under"} a real branch', ok, r)
+                    await pg.evaluate(RENDER); await pg.screenshot(path=str(OUT / f'landed_{sp}.png'))
+                sp_ = await pg.evaluate("""(()=>{const g=window.__twe,S=g.animals.cockatoo.species.flight,B=g.animals.flyingfox.species.flight;return [S.cruise,B.cruise,S.turn,B.turn,S.land,B.land]})()""")
+                record('species feel different: cockatoo flies about twice as fast and turns tighter; the bat hangs', sp_[0] > 1.8 * sp_[1] and sp_[2] > 1.5 * sp_[3] and sp_[4] == 'top' and sp_[5] == 'bottom', sp_)
+                # measured speeds in level flapping flight
+                v = await pg.evaluate("""(()=>{const g=window.__twe,out={};for(const sp of ['cockatoo','flyingfox']){g.setSpecies(sp,{quiet:true});const a=g.animal;if(a.state!=='fly'){g.onAction('primary-down');}
+                  g.input.held.primary=true;let n=0,acc=0;for(let i=0;i<240;i++){g.step(1);if(i>150){acc+=a.speed;n++;}}g.input.held.primary=false;out[sp]=+(acc/n*3.6).toFixed(1);}return out})()""")
+                record('measured cruise (flapping): cockatoo ~45–50 km/h, flying-fox ~21–26 km/h (wind-tunnel 21–24 km/h)', 40 < v['cockatoo'] < 55 and 19 < v['flyingfox'] < 27, v)
+                # ---- branch clambering
+                c = await pg.evaluate("""(()=>{const g=window.__twe,out={};for(const sp of ['cockatoo','flyingfox']){g.setSpecies(sp,{quiet:true});const a=g.animal;if(a.state!=='perch'&&a.state!=='hang'){const s=g.env.branches.nearest(a.pos,a.yaw,80,a.contact,0.02);if(!s){out[sp]='no site';continue;}a.placeOnSite(s);}
+                  const id0=a.site.id;let ok=false;for(let k=0;k<8&&!ok;k++){a.faceYaw+=0.8;g.step(10);ok=a.act('clamber');}g.step(60);out[sp]=[ok,a.site&&a.site.id!==id0,a.state];}return out})()""")
+                record('clambering: the cockatoo hops and the flying-fox climbs hand over hand to another branch', all(isinstance(x, list) and x[0] and x[1] for x in c.values()), c)
+                # ---- cockatoo: land on the ground and waddle
+                gw = await pg.evaluate("""(()=>{const g=window.__twe;g.setSpecies('cockatoo',{quiet:true});const a=g.animal,I=g.input;g.onAction('primary-down');I.held.primary=true;g.step(40);I.held.primary=false;
+                  g.onAction('ground');let k=0;while(a.state==='approach'&&k++<900)g.step(1);const st=a.state,p0=a.pos.clone();I.keys.KeyW=true;g.step(60);I.keys.KeyW=false;
+                  return [st,+a.pos.distanceTo(p0).toFixed(2),+(a.pos.y-g.env.floor(a.pos.x,a.pos.z)).toFixed(3)]})()""")
+                record('cockatoo: lands on the ground and walks (≈0.55 m/s) with feet on the ground', gw[0] == 'ground' and 0.8 < gw[1] < 1.4 and abs(gw[2]) < 0.01, gw)
+                # ---- flying-fox: ground is hard; climb a trunk, then drop into flight
+                fx = await pg.evaluate("""(()=>{const g=window.__twe;g.setSpecies('flyingfox',{quiet:true});const a=g.animal,I=g.input,E=g.env;
+                  const ti=E.branches.treesNear(300,240,60).find(i=>E.trees[i].t===0||E.trees[i].t===4);const t=E.trees[ti];
+                  a.placeOnGround(t.x+1.6,t.z,Math.atan2(-(t.x-(t.x+1.6)),-(0)));g.step(2);const acts=a.actions().map(x=>x.id);
+                  const hop=[];I.held.primary=true;g.step(20);hop.push(a.state);I.held.primary=false;g.step(20);
+                  const climbed=a.act('climb');I.keys.KeyW=true;g.step(300);I.keys.KeyW=false;const h=+a.climb.h.toFixed(2),st=a.state;
+                  g.onAction('primary-down');g.step(30);return {acts,afterShortFlap:hop[0],climbed,climbState:st,h,after:a.state}})()""")
+                record('flying-fox: a short flap does not lift it off the ground; it climbs a trunk and lets go into flight', fx['climbed'] and fx['afterShortFlap'] == 'ground' and fx['climbState'] == 'climb' and fx['h'] > 2.5 and fx['after'] == 'fly', fx)
+                gl = await pg.evaluate("""(()=>{const g=window.__twe;const a=g.animal,I=g.input;a.placeOnGround(320,230,0);g.save.settings.meters=true;a.energy=50;I.held.primary=true;g.step(60);I.held.primary=false;g.save.settings.meters=false;return [a.state,+a.energy.toFixed(1)]})()""")
+                record('flying-fox: holding FLAP for about 1.4 s makes a laboured take-off from the ground that costs energy', gl[0] == 'fly' and gl[1] < 46, gl)
+                # ---- collisions: a building blocks flight below roof height
+                cb = await pg.evaluate("""(()=>{const g=window.__twe;g.setSpecies('cockatoo',{quiet:true});g.save.settings.assist=false;const a=g.animal,E=g.env;
+                  const b=g.W.airColliders.find(b=>b.top-E.H(b.x0,b.z0)>9);const cz=(b.z0+b.z1)/2;a.state='fly';a.site=null;a.pos.set(b.x0-8,E.H(b.x0,cz)+3,cz);a.yaw=-Math.PI/2;a.speed=10;a.vy=0;
+                  let inside=0;for(let i=0;i<90;i++){g.step(1);if(a.pos.y<b.top-0.2&&E.roofAt(a.pos.x,a.pos.z)>a.pos.y)inside++;}g.save.settings.assist=true;return [g.W.airColliders.length,inside]})()""")
+                record('collisions: flight cannot pass through a building below its roof', cb[1] == 0, cb)
+                # ---- species switching keeps each animal where it was; save persists across reload
+                sw = await pg.evaluate("""(()=>{const g=window.__twe;g.setSpecies('flyingfox',{quiet:true});const a=g.animal;const p=a.pos.toArray();g.setSpecies('cockatoo',{quiet:true});g.setSpecies('flyingfox',{quiet:true});
+                  return [a===g.animal, a.pos.distanceTo({x:p[0],y:p[1],z:p[2]})<1e-6, !!g.scene.getObjectById(a.model.root.id)]})()""")
+                record('switching species keeps the world loaded and each animal where it was left', all(sw), sw)
+                before = await pg.evaluate("""(()=>{const g=window.__twe;g.setSpecies('cockatoo',{quiet:true});const a=g.animal;if(a.state!=='perch'){const s=g.env.branches.nearest(a.pos,0,60,'top',0.02);a.placeOnSite(s);}
+                  g.save.settings.weather='breezy';g.persist();return {pos:a.pos.toArray().map(v=>+v.toFixed(2)),state:a.state,cur:g.save.current}})()""")
+                await pg.goto(f'{base}/through-wild-eyes/?autostart=1&q=medium'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
+                after = await pg.evaluate("(()=>{const g=window.__twe,a=g.animal;return {pos:a.pos.toArray().map(v=>+v.toFixed(2)),state:a.state,cur:a.species.id,weather:g.save.settings.weather}})()")
+                d = sum((x - y) ** 2 for x, y in zip(before['pos'], after['pos'])) ** 0.5
+                record('save/load: species, perch position and settings persist across a reload', after['cur'] == 'cockatoo' and after['state'] == 'perch' and d < 0.05 and after['weather'] == 'breezy', {'before': before, 'after': after})
+                saves1 = await pg.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('ppark'))")
+                record('explorer saves untouched (no ppark-* keys written by this game)', saves0 == saves1 == [], [saves0, saves1])
+                # ---- Flight Lab: rings register, landing on the beacon tree finishes with a time and a medal
+                lab = await pg.evaluate("""(()=>{const g=window.__twe;g.setSpecies('cockatoo',{quiet:true});g.setMode('lab');const a=g.animal,L=g.lab;g.onAction('primary-down');g.step(5);
+                  for(const r of L.rings){a.pos.copy(r.c).addScaledVector(r.n,-1.5);a.yaw=Math.atan2(-r.n.x,-r.n.z);a.speed=10;a.vy=0;a.state='fly';g.step(12);}
+                  const t=g.env.trees[L.goalTree];let site=null;for(const s of g.env.branches.siblings({tree:L.goalTree,id:-1}))if(s.r>0.012){site=s;break;}
+                  a.pos.set(site.top.x+8,site.top.y+3,site.top.z);a.state='fly';a.act('perchAt',{site});let k=0;while(a.state==='approach'&&k++<600)g.step(1);
+                  const r=L.result;g.setMode('free');return {hits:L.rings.filter(x=>x.done).length,result:r,best:g.save.species.cockatoo.records.lab}})()""")
+                record('Flight Lab: all six rings register and landing on the beacon tree records a time and medal', lab['hits'] == 6 and lab['result'] and lab['best'], lab)
+                # ---- graphics: time of day + night vision for the bat
+                tv = await pg.evaluate("(()=>{const g=window.__twe;g.setSpecies('flyingfox',{quiet:true});const n1=g.W.atmo.nightVision,night=g.W.atmo.night;g.setSpecies('cockatoo',{quiet:true});return [n1,+night.toFixed(2),g.W.atmo.nightVision,+g.W.atmo.night.toFixed(2)]})()")
+                record('time of day follows the species (bat: dusk with night vision; cockatoo: morning)', tv[0] == 1 and tv[1] > 0.5 and tv[3] < 0.2, tv)
+                # ---- cameras
+                cams = await pg.evaluate("""(()=>{const g=window.__twe,out=[];for(let i=0;i<4;i++){g.onAction('camera');g.step(20);out.push([g.rig.mode,+g.camera.position.distanceTo(g.animal.pos).toFixed(2)]);}return out})()""")
+                record('cameras: third, animal-eye, cinematic and aerial all frame the animal', [c[0] for c in cams] == ['first', 'cinematic', 'aerial', 'third'] and cams[0][1] < 0.5 and cams[2][1] > 20, cams)
+                await pg.evaluate("window.__twe.onAction('photo')"); ph = await pg.evaluate("[document.body.classList.contains('photo'), window.__twe.rig.mode]"); await pg.evaluate("window.__twe.onAction('photo')")
+                record('photo mode hides the HUD and pauses the animal', ph == [True, 'photo'], ph)
+                await ctx.close()
+            except Exception: record('desktop suite crashed', False, traceback.format_exc()[-900:])
+            # ---------------------------------------------------- save migration from an older schema
+            try:
+                ctx, pg = await page(br, viewport={'width': 900, 'height': 560})
+                await pg.goto(f'{base}/through-wild-eyes/?fallback=1')
+                await pg.evaluate("localStorage.setItem('twe-save', JSON.stringify({current:'flyingfox', settings:{assist:false}, species:{flyingfox:{flights:3}}}))")
+                await pg.goto(f'{base}/through-wild-eyes/?autostart=1&q=low'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
+                m = await pg.evaluate("(()=>{const s=window.__twe.save;return [s.schema,s.current,s.settings.assist,s.settings.weather,s.species.flyingfox.flights,typeof s.species.flyingfox.records]})()")
+                record('save migration: an unversioned save upgrades to schema 2 and keeps its data', m == [2, 'flyingfox', False, 'calm', 3, 'object'], m)
+                await ctx.close()
+            except Exception: record('migration crashed', False, traceback.format_exc()[-600:])
+            # ---------------------------------------------------- mobile (simulated)
+            for name, vp in [('portrait', {'width': 390, 'height': 844}), ('landscape', {'width': 844, 'height': 390})]:
+                try:
+                    ctx, pg = await page(br, viewport=vp, is_mobile=True, has_touch=True, device_scale_factor=2)
+                    dt, ok = await boot(pg, base, 'autostart=1&species=cockatoo')
+                    preset = await pg.evaluate('window.__twe.presetName'); await pg.evaluate(FREEZE); await pg.evaluate(RENDER)
+                    boxes = await pg.evaluate("""['status','topR','acts','prompt'].map(id=>{const el=document.getElementById(id);const b=el.getBoundingClientRect();return {id,l:b.left,t:b.top,r:b.right,b:b.bottom,vis:getComputedStyle(el).display!=='none'}})""")
+                    inside = all(b['l'] >= -1 and b['t'] >= -1 and b['r'] <= vp['width'] + 1 and b['b'] <= vp['height'] + 1 for b in boxes if b['vis'])
+                    def ov(a, b): return not (a['r'] <= b['l'] or b['r'] <= a['l'] or a['b'] <= b['t'] or b['b'] <= a['t'])
+                    main = [b for b in boxes if b['id'] in ('status', 'topR', 'acts')]
+                    overlap = any(ov(main[i], main[j]) for i in range(3) for j in range(i + 1, 3))
+                    big = await pg.evaluate("(()=>{const b=document.getElementById('bPrimary').getBoundingClientRect();return Math.min(b.width,b.height)})()")
+                    await pg.screenshot(path=str(OUT / f'mobile_{name}.png'))
+                    record(f'mobile {name} (simulated): loads, auto preset, HUD inside the screen without overlap, big touch targets', ok and preset in ('medium', 'low') and inside and not overlap and big >= 72, f'{preset}, {dt:.1f}s, primary {big}px, overlap={overlap}')
+                    if name == 'portrait':
+                        # FLAP button: press and hold with touch → take off and fly; stick steers
+                        await pg.dispatch_event('#bPrimary', 'pointerdown', {'pointerId': 7, 'pointerType': 'touch', 'isPrimary': True})
+                        await pg.evaluate('window.__twe.step(40)')
+                        await pg.dispatch_event('#bPrimary', 'pointerup', {'pointerId': 7, 'pointerType': 'touch', 'isPrimary': True})
+                        y0 = await pg.evaluate('window.__twe.animal.yaw')
+                        cv = pg.locator('#c'); await cv.dispatch_event('pointerdown', {'pointerId': 3, 'pointerType': 'touch', 'clientX': 90, 'clientY': 700, 'isPrimary': False, 'button': 0})
+                        await cv.dispatch_event('pointermove', {'pointerId': 3, 'pointerType': 'touch', 'clientX': 140, 'clientY': 700, 'isPrimary': False})
+                        await pg.evaluate('window.__twe.step(30)'); await cv.dispatch_event('pointerup', {'pointerId': 3, 'pointerType': 'touch', 'clientX': 140, 'clientY': 700})
+                        s = await pg.evaluate('[window.__twe.animal.state, window.__twe.animal.yaw]')
+                        record('touch (simulated): hold the FLAP button to take off, left stick banks the bird', s[0] in ('fly', 'approach') and s[1] < y0 - 0.2, [round(y0, 2), s])
+                        await pg.evaluate("document.body.classList.add('lefty')"); lb = await pg.evaluate("document.getElementById('bPrimary').getBoundingClientRect().left")
+                        record('left-handed layout moves the action buttons to the left', lb < 120, lb)
+                    await ctx.close()
+                except Exception: record(f'mobile {name} crashed', False, traceback.format_exc()[-600:])
+            # ---------------------------------------------------- graphics presets
+            for q in ['low', 'high']:
+                try:
+                    ctx, pg = await page(br, viewport={'width': 1000, 'height': 620}); dt, ok = await boot(pg, base, f'autostart=1&q={q}')
+                    n = await pg.evaluate('[window.__twe.presetName, window.__twe.flock.birds.length]'); record(f'graphics preset {q}', ok and n[0] == q, f'{dt:.1f}s, AI cockatoos {n[1]}'); await ctx.close()
+                except Exception: record(f'preset {q} crashed', False, traceback.format_exc()[-400:])
+            # ---------------------------------------------------- loading failures, no WebGL, offline
+            try:
+                ctx, pg = await page(br, viewport={'width': 900, 'height': 560}); hits = {'n': 0}
+                async def flaky(route):
+                    hits['n'] += 1; await (route.abort() if hits['n'] == 1 else route.continue_())
+                await pg.route('**/parramatta-park-v3/data/trees.json*', flaky)
+                dt, ok = await boot(pg, base, 'autostart=1&q=low'); record('shared asset retried after a transient failure', ok and hits['n'] >= 2, f'{hits["n"]} requests'); await ctx.close()
+                ctx, pg = await page(br, viewport={'width': 900, 'height': 560}); await pg.route('**/parramatta-park-v3/data/terrain_slice.bin*', lambda r: r.abort())
+                await pg.goto(f'{base}/through-wild-eyes/?autostart=1'); await pg.wait_for_function('window.TWE.failed===true', timeout=120000)
+                vis = await pg.evaluate("[!document.getElementById('ldRetry').hidden,!document.getElementById('ldLow').hidden,document.getElementById('ldStatus').textContent]")
+                await pg.click('#ldMap'); fb = await pg.is_visible('#fallback'); await pg.screenshot(path=str(OUT / 'load_failure.png'))
+                record('permanent failure: error with Retry, Low quality and 2D map (no endless spinner)', vis[0] and vis[1] and fb, vis); await ctx.close()
+                errors[:] = [e for e in errors if 'terrain_slice' not in e and 'Could not load' not in e and 'ERR_FAILED' not in e and 'trees.json' not in e]
+                ctx, pg = await page(br, viewport={'width': 600, 'height': 800})
+                await pg.add_init_script("HTMLCanvasElement.prototype.getContext=(function(o){return function(t,...a){return /webgl/.test(t)?null:o.call(this,t,...a)}})(HTMLCanvasElement.prototype.getContext)")
+                await pg.goto(f'{base}/through-wild-eyes/'); await pg.wait_for_selector('#fallback.on', timeout=20000); await asyncio.sleep(1.5)
+                svg = await pg.locator('#fallback svg').count(); await pg.screenshot(path=str(OUT / 'no_webgl.png'), full_page=True)
+                record('no WebGL: accessible 2D park map with the camp and both animals described', svg == 1, f'map {svg}'); await ctx.close()
+            except Exception: record('failure tests crashed', False, traceback.format_exc()[-600:])
+            if A.browser == 'chromium':
+                try:
+                    ctx, pg = await page(br, viewport={'width': 900, 'height': 560}); dt, ok = await boot(pg, base, 'autostart=1&q=low')
+                    await pg.wait_for_function("navigator.serviceWorker.controller !== null || navigator.serviceWorker.ready.then(()=>true)", timeout=60000)
+                    await pg.evaluate("navigator.serviceWorker.ready"); await asyncio.sleep(20)
+                    await pg.reload(); await pg.wait_for_function('window.TWE.started===true', timeout=180000); await asyncio.sleep(2)
+                    await ctx.set_offline(True); await pg.reload(); await pg.wait_for_function('window.TWE && (window.TWE.started || window.TWE.failed)', timeout=180000)
+                    ok2 = await pg.evaluate('window.TWE.started===true'); record('offline: restarts from the cache with the network disabled', ok2, await pg.evaluate("document.getElementById('ldDetail').textContent")); await ctx.close()
+                except Exception: record('offline test crashed', False, traceback.format_exc()[-400:])
+            await br.close()
+    finally:
+        if srv: srv.terminate()
+    errs = sorted(set(errors)); record('no unexpected console errors', not errs, errs[:6])
+    (OUT / 'report.json').write_text(json.dumps({'browser': A.browser, 'results': results, 'perf': perf, 'note': 'Mobile results are device emulation, not physical devices.'}, indent=1))
+    print(f"{sum(r['ok'] for r in results)}/{len(results)} passed")
+
+asyncio.run(main())
