@@ -1,0 +1,26 @@
+name: pp-v3 browser tests
+on:
+  push:
+    branches: [feature/parramatta-park-digital-twin]
+    paths: [parramatta-park-v3/**, tests/parramatta-park-v3/test_v3.py, .github/workflows/pp-v3-tests.yml]
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { browser: [chromium, webkit] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install playwright pillow && python -m playwright install --with-deps ${{ matrix.browser }}
+      - run: python tests/parramatta-park-v3/test_v3.py --browser ${{ matrix.browser }} || true
+      - uses: actions/upload-artifact@v4
+        with: { name: results-${{ matrix.browser }}, path: tests/parramatta-park-v3/results/${{ matrix.browser }} }
+      - name: Commit report
+        run: |
+          git config user.name "pp-v3-test-bot"; git config user.email "actions@users.noreply.github.com"
+          for i in 1 2 3; do git pull --rebase -q origin ${GITHUB_REF_NAME} || true
+            git add tests/parramatta-park-v3/results/${{ matrix.browser }}
+            git commit -qm "pp-v3: ${{ matrix.browser }} test results [skip ci]" || exit 0
+            git push -q && exit 0; sleep 5; done

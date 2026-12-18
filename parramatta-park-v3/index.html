@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1f3d2a">
+<link rel="icon" href="data:,">
+<title>Parramatta Park 3.0 — digital twin preview</title>
+<meta name="description" content="A geographically based 3D recreation of Parramatta Park, Sydney. Vertical-slice preview: George Street gatehouse, Old Government House and the river.">
+<style>
+:root{--gum:#1f3d2a;--sand:#ecd29b;--acc:#ffc928;--ink:#f6f1e4;--panel:rgba(20,38,28,.86)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fb8c8;color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.panel{background:var(--panel);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.25)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* loading */
+#loader{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) 20px;background:linear-gradient(180deg,#8fb3c9 0%,#c9d8c2 55%,#4d6b3f 55.2%,#2b4a30 100%)}
+#loader .box{width:min(460px,100%);padding:24px}
+#loader h1{margin:0 0 4px;font-size:34px;line-height:1.05;color:var(--sand)}
+#loader .sub{margin:0 0 14px;color:#d9e3d6}
+.bar{height:10px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#ldStatus{margin:10px 0 2px;font-weight:600}#ldDetail{font-size:12px;color:#b9cbb9;min-height:1.4em;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:46px;padding:0 16px;border-radius:12px;background:rgba(255,255,255,.12);font-weight:700}
+.btn.pri{background:var(--acc);color:#1d2a12;flex:1}
+#loader ul{margin:12px 0 0;padding-left:18px;color:#d9e3d6;font-size:14px}
+#loader small{display:block;margin-top:12px;color:#b9cbb9;font-size:12px}
+#loader small a{color:#ffe3a1}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#hud>*{pointer-events:auto}
+#tl{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:6px;max-width:min(60vw,320px)}
+.chip{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;font-weight:600;font-size:14px}
+.chip b{color:var(--acc)}
+#compass{position:relative;width:180px;height:34px;overflow:hidden;padding:0}
+#compassStrip{position:absolute;top:0;left:90px;height:34px;white-space:nowrap;display:flex}
+#compassStrip span{width:45px;text-align:center;line-height:34px;font-size:12px;color:#cfdccd;flex:none;margin-left:-22.5px;margin-right:22.5px}
+#compassStrip span.c{color:var(--acc);font-weight:800;font-size:14px}
+#compass:after{content:"";position:absolute;left:89px;top:0;width:2px;height:8px;background:var(--acc)}
+#heading{position:absolute;right:6px;bottom:2px;font-size:10px;color:#aac0aa}
+#mapWrap{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));padding:5px}
+#mini{display:block;width:150px;height:124px;border-radius:10px;cursor:crosshair}
+#maphint{font-size:11px;text-align:center;color:#c8d6c6;padding-top:3px}
+#act{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,52px);gap:8px}
+.rb{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:12px}
+.rb[aria-pressed=true]{background:var(--acc);color:#1d2a12}
+.rb svg{width:24px;height:24px}
+#fps{position:absolute;left:max(10px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));font-size:11px;color:rgba(255,255,255,.7);text-shadow:0 1px 2px #000;pointer-events:none}
+#credits{position:absolute;left:50%;transform:translateX(-50%);bottom:max(4px,env(safe-area-inset-bottom));font-size:10px;color:rgba(255,255,255,.8);text-shadow:0 1px 2px #000;white-space:nowrap}
+#credits a{color:inherit}
+#joyB{position:fixed;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(20,40,28,.22);display:none;z-index:6;pointer-events:none}
+#joyK{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(255,255,255,.85)}
+#card{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translate(-50%,calc(100% + 40px));width:min(460px,calc(100vw - 140px));padding:14px 16px;z-index:7;transition:transform .35s}
+#card.on{transform:translate(-50%,0)}
+#card h3{margin:0 36px 4px 0;font-size:19px;color:var(--sand)}#card p{margin:0;font-size:14px}#card .src{margin-top:6px;color:#b9cbb9;font-size:12px}
+#card .tag{display:inline-block;margin-bottom:6px;padding:2px 10px;border-radius:99px;background:var(--acc);color:#1d2a12;font-size:12px;font-weight:800}
+#card .x{position:absolute;top:4px;right:4px;width:44px;height:44px;font-size:22px}
+#card .go{margin-top:10px;min-height:44px;padding:0 16px;border-radius:12px;background:var(--acc);color:#1d2a12;font-weight:800}
+#toast{position:fixed;left:50%;top:max(64px,calc(env(safe-area-inset-top) + 54px));transform:translate(-50%,-20px);opacity:0;z-index:8;padding:9px 16px;border-radius:99px;background:var(--acc);color:#1d2a12;font-weight:700;font-size:14px;transition:.3s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#tour{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 140px);width:min(300px,55vw);padding:10px 12px;font-size:13px;z-index:6;display:none}
+#tour.on{display:block}#tourDist{margin-top:4px;color:var(--acc);font-weight:700}
+.sheet{position:fixed;inset:0;z-index:10;display:none;place-items:center;padding:16px;background:rgba(0,0,0,.35)}
+.sheet.on{display:grid}
+.sheet .box{width:min(460px,100%);max-height:88vh;overflow:auto;padding:18px}
+.sheet h2{margin:0 0 6px;font-size:24px;color:var(--sand)}.sheet h3{margin:14px 0 6px;font-size:15px;color:var(--sand)}
+.sheet p,.sheet li{font-size:13px;color:#d4dfd2}
+#plist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.st{min-height:60px;padding:8px 10px;border-radius:12px;text-align:left;background:rgba(255,255,255,.07);border:2px dashed rgba(255,255,255,.25);font-size:13px;font-weight:700}
+.st.got{background:rgba(255,201,40,.16);border:2px solid var(--acc)}.st i{display:block;font-style:normal;font-size:11px;font-weight:500;color:#b9cbb9}
+label.f{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+select,input[type=range]{width:100%;min-height:40px;background:rgba(255,255,255,.1);border-radius:10px;border:0;padding:0 8px}
+#glLost{position:fixed;inset:0;z-index:40;display:none;place-items:center;background:rgba(10,20,14,.8)}#glLost.on{display:grid}
+#photoBar{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:none;gap:8px;align-items:center;padding:8px 10px}
+body.photo #hud,body.photo #card,body.photo #tour,body.noui #hud,body.noui #card,body.noui #tour{display:none!important}
+body.photo #photoBar{display:flex}
+#showUI{position:fixed;right:10px;bottom:10px;z-index:9;display:none}body.noui:not(.photo) #showUI{display:block}
+@media (max-height:500px){#act{grid-template-columns:repeat(4,44px);gap:6px}.rb{width:44px;height:44px;font-size:11px}#mini{width:120px;height:84px}#maphint{display:none}#tour{top:auto;bottom:12px}}
+@media (max-width:520px){#mini{width:112px;height:96px}#compass{width:140px}#compassStrip{left:70px}#compass:after{left:69px}#act{grid-template-columns:repeat(2,48px)}.rb{width:48px;height:48px}#card{width:calc(100vw - 130px)}#credits{display:none}}
+
+/* 2D fallback map */
+#fallback{position:fixed;inset:0;z-index:35;overflow:auto;display:none;background:#efeee3;color:#1d2a20;padding:max(14px,env(safe-area-inset-top)) 14px 30px}
+#fallback.on{display:block}
+#fallback h2{margin:4px 0 6px}#fallback svg{width:100%;max-height:70vh;background:#e4e2d2;border-radius:12px}
+#fallback ol{padding-left:22px}#fallback li{margin:8px 0}#fallback .why{color:#5b5b4f;font-size:13px}
+#fallback .btn{background:#1f3d2a;color:#fff}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D view of Parramatta Park"></canvas>
+
+<div id="loader" role="dialog" aria-labelledby="ldTitle"><div class="box panel">
+  <h1 id="ldTitle">Parramatta Park 3.0</h1>
+  <p class="sub">Digital twin preview — George Street entrance, Old Government House and the river.</p>
+  <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="ldBar"><i></i></div>
+  <div id="ldStatus" aria-live="polite">Starting…</div>
+  <div id="ldDetail"></div>
+  <div class="row">
+    <button class="btn pri" id="ldStart" hidden>Enter the park</button>
+    <button class="btn" id="ldRetry" hidden>Retry</button>
+    <button class="btn" id="ldLow" hidden>Start in low quality</button>
+    <button class="btn" id="ldMap">2D map</button>
+  </div>
+  <ul>
+    <li><b>Phone:</b> drag left side to walk, right side to look, pinch to zoom, tap the map to travel.</li>
+    <li><b>Keyboard:</b> WASD/arrows, Shift jog, mouse-drag look, B bike, V first person, F aerial, T time, G tour, P photo, H hide UI.</li>
+  </ul>
+  <small>Terrain and layout from open survey data; buildings and trees are reference-based reconstructions. <a href="../parramatta-park/">Original version</a></small>
+</div></div>
+
+<div id="hud">
+  <div id="tl">
+    <div class="chip panel" id="place" aria-live="polite">Parramatta Park</div>
+    <div class="chip panel" id="compass" aria-label="Compass"><div id="compassStrip"></div><span id="heading"></span></div>
+    <div style="display:flex;gap:6px"><button class="chip panel" id="stampBtn" aria-label="Open passport">Stamps <b id="sc">0/12</b></button><div class="chip panel"><span id="dist">0 m</span>&nbsp;·&nbsp;<span id="clock">12:00</span></div></div>
+  </div>
+  <div id="mapWrap" class="panel"><canvas id="mini" aria-label="Minimap: tap to travel"></canvas><div id="maphint">Tap map to travel</div></div>
+  <div id="act">
+    <button class="rb panel" id="bView" aria-label="Switch first or third person">3rd</button>
+    <button class="rb panel" id="bBike" aria-pressed="false" aria-label="Toggle bicycle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5.5" cy="16" r="3.5"/><circle cx="18.5" cy="16" r="3.5"/><path d="M5.5 16 9 9h6l3.5 7M9 9l3 7 3-7M8 6h3"/></svg></button>
+    <button class="rb panel" id="bAerial" aria-pressed="false" aria-label="Aerial view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12 22 4l-6 18-4-8z"/></svg></button>
+    <button class="rb panel" id="bTime" aria-label="Change time of day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+    <button class="rb panel" id="bTour" aria-pressed="false" aria-label="Guided heritage walk">Tour</button>
+    <button class="rb panel" id="bPhoto" aria-label="Photo mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l2-3h4l2 3"/></svg></button>
+    <button class="rb panel" id="bHide" aria-label="Hide interface">Hide</button>
+    <button class="rb panel" id="bMenu" aria-label="Settings">Menu</button>
+  </div>
+  <div id="fps"></div>
+  <div id="credits">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Elevation © State of NSW (Spatial Services) CC BY 4.0 · Textures Poly Haven CC0</div>
+</div>
+<div id="joyB"><div id="joyK"></div></div>
+<div id="card" class="panel" role="dialog" aria-live="polite"><button class="x" id="cardX" aria-label="Close">×</button><div id="cardBody"></div></div>
+<div id="toast"></div>
+<div id="tour" class="panel" aria-live="polite"><div id="tourTxt"></div><div id="tourDist"></div></div>
+<div id="photoBar" class="panel"><label style="font-size:13px">Time <input type="range" id="photoTime" min="5" max="21.5" step="0.05" style="width:150px"></label><button class="btn" id="photoShot">Save image</button><button class="btn" id="photoX">Done</button></div>
+<button class="btn panel" id="showUI">Show UI</button>
+
+<div class="sheet" id="pass"><div class="box panel">
+  <h2>Park passport</h2><p>Your stamps are shared with the original version. Five landmarks are inside this preview.</p>
+  <div id="plist"></div><div class="row"><button class="btn pri" id="passX">Back to the park</button></div>
+</div></div>
+
+<div class="sheet" id="menu"><div class="box panel">
+  <h2>Settings</h2>
+  <h3>Graphics</h3>
+  <label class="f">Quality <select id="qPreset"><option value="low">Low — older phones</option><option value="medium">Medium — phones</option><option value="high">High — desktop</option><option value="ultra">Ultra — screenshots</option></select></label>
+  <p>Changing quality reloads the scene and keeps your position.</p>
+  <label class="f">Time of day <select id="qTime"><option value="morning">Morning</option><option value="midday">Midday</option><option value="golden">Golden hour</option><option value="dusk">Dusk</option><option value="night">Night</option><option value="live">Live (Sydney time)</option></select></label>
+  <h3>Audio</h3>
+  <label class="f">Master <input type="range" id="a_master" min="0" max="1" step="0.05"></label>
+  <label class="f">Wind in trees <input type="range" id="a_wind" min="0" max="1" step="0.05"></label>
+  <label class="f">Birds <input type="range" id="a_birds" min="0" max="1" step="0.05"></label>
+  <label class="f">River <input type="range" id="a_river" min="0" max="1" step="0.05"></label>
+  <label class="f">Distant city <input type="range" id="a_city" min="0" max="1" step="0.05"></label>
+  <label class="f">Footsteps <input type="range" id="a_steps" min="0" max="1" step="0.05"></label>
+  <p>All sounds are synthesised in your browser (no recordings).</p>
+  <h3>About this preview</h3>
+  <p>Vertical slice of a planned digital twin. Survey-derived: park layout, paths, river boundary, building footprints (OpenStreetMap) and terrain (NSW 5 m DEM). Reference-based: Old Government House and the George St Gatehouse. Procedural approximations: tree species/positions (guided by 2022 canopy cover), hidden façades, street furniture styles, people and wildlife.</p>
+  <p>Data: © OpenStreetMap contributors (ODbL) · Elevation and hydrography © State of NSW (Spatial Services), CC BY 4.0 · Greater Sydney Tree Canopy 2022, NSW DPHI, CC BY · Textures: Poly Haven (CC0) · Tree generator: ez-tree (MIT) · three.js (MIT).</p>
+  <div class="row"><button class="btn" id="b2d">2D map</button><a class="btn" style="display:grid;place-items:center;text-decoration:none" href="../parramatta-park/">Original version</a><button class="btn pri" id="menuX">Close</button></div>
+</div></div>
+
+<div id="glLost"><div class="panel" style="padding:20px;max-width:340px;text-align:center">Graphics were interrupted by the browser. Restoring…<div class="row"><button class="btn pri" onclick="location.reload()">Reload now</button></div></div></div>
+
+<div id="fallback" role="region" aria-label="2D map of Parramatta Park"></div>
+
+<script id="lmData" type="application/json">[
+ {
+  "id": "ogh",
+  "name": "Old Government House",
+  "fact": "Country home of the early NSW governors. Governor Hunter replaced Phillip's 1790 cottage with a two-storey Georgian house in 1799, and the Macquaries later enlarged it. It's the oldest surviving public building in Australia and one of 11 UNESCO-listed Australian Convict Sites.",
+  "x": 220,
+  "z": 236,
+  "r": 26
+ },
+ {
+  "id": "crescent",
+  "name": "The Crescent",
+  "fact": "An ancient natural amphitheatre curving down toward the river, significant to the Dharug people. These days it hosts outdoor concerts and films, and from the top you can pick out the river and the cathedral spires.",
+  "x": 76,
+  "z": 101,
+  "r": 55
+ },
+ {
+  "id": "bath",
+  "name": "The Bath House",
+  "fact": "Finished in 1823 for Governor Brisbane, with a pumping system that brought water in and heated it. Colonial architects Francis Greenway and Standish Harris are linked to its design. The Park Trustees turned it into the open pavilion you see in 1886.",
+  "x": 0,
+  "z": 224,
+  "r": 14
+ },
+ {
+  "id": "boer",
+  "name": "Boer War Memorial",
+  "fact": "A sandstone memorial on the crest of the hill, honouring local men who served in the South African (Boer) War. Stairs connect it down to The Crescent and the Bath House.",
+  "x": -3,
+  "z": 179,
+  "r": 14
+ },
+ {
+  "id": "stones",
+  "name": "Observatory Transit Stones",
+  "fact": "Governor Brisbane, a keen astronomer, built an observatory here in 1822. Two stone piers that steadied its transit telescope survive. Work done here produced one of the first big catalogues of southern-sky stars.",
+  "x": 30,
+  "z": 272,
+  "r": 15
+ },
+ {
+  "id": "dairy",
+  "name": "Dairy Cottage",
+  "fact": "One of the oldest intact cottages in Australia, from the 1790s. Convicts made its bricks and timber locally. When the Domain opened as a People's Park in 1858, the precinct became the park ranger's home, and a Rangers Cottage was built beside it.",
+  "x": 164,
+  "z": -375,
+  "r": 22
+ },
+ {
+  "id": "river",
+  "name": "Parramatta River",
+  "fact": "Burramatta is the Dharug name, often translated as \"place where the eels lie down\", which is where the Parramatta Eels get their name. Watch for ducks by day, and at dusk the flying-foxes leaving their riverside camp.",
+  "x": 224,
+  "z": 98,
+  "r": 30
+ },
+ {
+  "id": "george",
+  "name": "George St Gatehouse",
+  "fact": "The Tudor-style gatehouse at the main entrance from the city, built in 1885. From here the old line of George Street carries on as a path straight up the hill to Old Government House.",
+  "x": 480,
+  "z": 305,
+  "r": 21
+ },
+ {
+  "id": "mays",
+  "name": "Mays Hill Gatehouse",
+  "fact": "A gatekeeper's lodge on the park's southern edge, beside the high ground of the Mays Hill precinct. It's one of the park's six gatehouses and lodges.",
+  "x": 5,
+  "z": 915,
+  "r": 22
+ },
+ {
+  "id": "macq",
+  "name": "Macquarie St Gatehouse",
+  "fact": "The south-eastern entrance, closest to the city centre after George Street. The path from here passes the rose gardens on its way up to Old Government House.",
+  "x": 234,
+  "z": 426,
+  "r": 20
+ },
+ {
+  "id": "roses",
+  "name": "Rumsey Rose Garden",
+  "fact": "A heritage rose garden of old-fashioned varieties next to Murray Gardens. It's at its most fragrant in spring, with another flush of flowers in autumn.",
+  "x": 218,
+  "z": 483,
+  "r": 30
+ },
+ {
+  "id": "play",
+  "name": "Domain Creek Playground",
+  "fact": "A popular play space near Domain Creek. Elsewhere in the park, the Paperbark playground is designed to be fully accessible.",
+  "x": -92,
+  "z": -251,
+  "r": 43
+ }
+]</script>
+<script>
+// ---------------------------------------------------------------- bootstrap: never leave the user on an endless loading screen
+(function(){
+  var BUILD='e5b4684458'; var $=function(i){return document.getElementById(i)};
+  var api=window.PPV2={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
+  var q=new URLSearchParams(location.search);
+  api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
+  api.progress=function(f,path){api.frac=Math.max(api.frac,f);var p=Math.round(api.frac*100);$('ldBar').firstChild.style.width=p+'%';$('ldBar').setAttribute('aria-valuenow',p);if(path)$('ldDetail').textContent=p+'% · '+path.split('/').pop();api.lastProgress=Date.now()};
+  api.fail=function(msg){api.failed=true;$('ldStatus').textContent='Could not start the 3D park';$('ldDetail').textContent=msg||'';$('ldRetry').hidden=false;$('ldLow').hidden=false};
+  api.ready=function(go){$('ldStatus').textContent='Ready';$('ldDetail').textContent='';var b=$('ldStart');b.hidden=false;b.focus();
+    var enter=function(){$('loader').style.display='none';go()};b.onclick=enter;if(q.has('autostart')||sessionStorage.getItem('ppv3-auto')){sessionStorage.removeItem('ppv3-auto');enter()}};
+  $('ldRetry').onclick=function(){location.reload()};
+  $('ldLow').onclick=function(){try{var s=JSON.parse(localStorage.getItem('ppark-v3')||'{}');s.preset='low';localStorage.setItem('ppark-v3',JSON.stringify(s))}catch(e){}location.reload()};
+  $('ldMap').onclick=function(){api.showFallback('user')};
+  // watchdog: if nothing progresses for 20 s, offer the alternatives (loading continues in the background)
+  setInterval(function(){if(api.started||api.failed)return;if(Date.now()-api.lastProgress>20000){$('ldStatus').textContent='Still loading… your connection may be slow';$('ldRetry').hidden=false;$('ldLow').hidden=false}},2000);
+  window.addEventListener('error',function(e){if(!api.started)api.fail((e.message||'Script error')+'')});
+  window.addEventListener('unhandledrejection',function(e){if(!api.started)api.fail(String(e.reason&&e.reason.message||e.reason))});
+
+  // ---------------------------------------------------------------- accessible 2D map (works without WebGL)
+  api.showFallback=function(reason){
+    var el=$('fallback');el.classList.add('on');var lm=[];try{lm=JSON.parse($('lmData').textContent)}catch(e){}
+    var why=reason==='no-webgl'?'Your browser could not start 3D graphics (WebGL 2 is required), so here is the park as a map.':reason==='user'?'':'The 3D park could not start, so here is the park as a map.';
+    var stamps=[];try{stamps=JSON.parse(localStorage.getItem('ppark-stamps')||'[]')}catch(e){}
+    var h='<h2>Parramatta Park — map</h2>'+(why?'<p class="why">'+why+'</p>':'')+'<div id="fmap"><p class="why">Loading map…</p></div><h2>Landmarks</h2><ol>';
+    lm.forEach(function(l){h+='<li><b>'+l.name+'</b>'+(stamps.indexOf(l.id)>=0?' ✓':'')+'<br>'+l.fact+'</li>'});
+    h+='</ol><div class="row"><button class="btn" onclick="document.getElementById(\'fallback\').classList.remove(\'on\')">Close map</button><a class="btn" style="display:grid;place-items:center;text-decoration:none" href="../parramatta-park/">Original version</a></div><p class="why">© OpenStreetMap contributors (ODbL).</p>';
+    el.innerHTML=h;
+    fetch('data/park_v1.json?v='+BUILD).then(function(r){return r.json()}).then(function(D){
+      var pts=function(a){return a.map(function(p){return p[0].toFixed(0)+','+p[1].toFixed(0)}).join(' ')};
+      var s='<svg viewBox="-700 -1000 1650 2150" role="img" aria-label="Map of Parramatta Park with numbered landmarks">';
+      D.park.forEach(function(a){s+='<polygon points="'+pts(a)+'" fill="#b9cf98"/>'});
+      D.water.forEach(function(a){s+='<polygon points="'+pts(a)+'" fill="#6f9aa6"/>'});
+      s+='<polyline points="'+pts(D.river)+'" fill="none" stroke="#6f9aa6" stroke-width="22"/>';
+      D.roads.forEach(function(r){s+='<polyline points="'+pts(r[0])+'" fill="none" stroke="'+(r[1]>4?'#9a9a96':'#f6ecd0')+'" stroke-width="'+Math.max(2,r[1])+'"/>'});
+      D.buildings.forEach(function(b){s+='<polygon points="'+pts(b[0])+'" fill="#8f8f97"/>'});
+      lm.forEach(function(l,i){s+='<circle cx="'+l.x+'" cy="'+l.z+'" r="26" fill="'+(stamps.indexOf(l.id)>=0?'#ffc928':'#fff')+'" stroke="#1f3d2a" stroke-width="6"/><text x="'+l.x+'" y="'+(l.z+11)+'" font-size="32" text-anchor="middle" font-weight="bold" fill="#1f3d2a">'+(i+1)+'</text>'});
+      $('fmap').innerHTML=s+'</svg>';
+    }).catch(function(){$('fmap').innerHTML='<p class="why">Map data could not be loaded. The landmark list below still works offline.</p>'});
+  };
+
+  // ---------------------------------------------------------------- capability check, then load the 3D module
+  var gl=null;try{var c=document.createElement('canvas');gl=c.getContext('webgl2')}catch(e){}
+  if(!gl||q.has('fallback')){api.status('3D is not available here');api.showFallback('no-webgl');return}
+  var strip='';var dirs=['N','NE','E','SE','S','SW','W','NW'];for(var k=-8;k<=16;k++){var i=((k%8)+8)%8;strip+='<span'+(i%2?'':' class="c"')+'>'+dirs[i]+'</span>'}
+  $('compassStrip').innerHTML=strip;
+  api.status('Loading engine…');
+  import('./js/main.js?v='+BUILD).then(function(m){api.status('Loading park data…');return m.boot({build:BUILD,preset:q.get('q')||undefined})})
+    .catch(function(e){console.error(e);api.fail(e&&e.message?e.message:String(e))});
+})();
+</script>
+</body>
+</html>
