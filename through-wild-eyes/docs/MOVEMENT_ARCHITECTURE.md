@@ -1,0 +1,15 @@
+# Movement architecture
+
+The V2 frame is metres east, up and south. Zero heading faces north. A shared Three.js scene supplies sampled height, structure clearance, branch tips, water floor and camera queries. Only the active species receives input. Resources and terrain remain independent of character selection.
+
+1. Bind a species profile to its controller, rig factory, actions, rest pose, eye and chase offsets. Switch at a safe start. Avoid duplicate render loops or input subscriptions.
+2. Sample a left steering vector, flap state, view drag and discrete actions. Split frames into equal steps at most 1/60 s, capping catch-up at 100 ms. Release controls on pause and focus loss.
+3. Cockatoo trim exchanges speed and lift. A flying fox integrates thrust, pitch, gravity and quadratic drag with a drooping nose at low speed. Its launch loses height before the first lift. Both share clearance and soft turns at the corridor edges.
+4. Find an endpoint by distance and facing. Fit a curved path over terrain, structures and the bridge. Slow near touchdown. Finish on the branch for a bird or underneath for a hanging mammal. Keep the resting contact stationary while animating the face and wings. Flapping breaks the approach.
+5. Apply the rig and cameras from the same state. Hide the body in first person. Keep the horizon stable while hanging. Draw HUD markers using the final camera matrix.
+
+## Acceptance
+
+Fly from all 24 sites, cancel an assisted approach, reacquire a branch and check the final position within 1 cm of the configured contact. Test both aspects, both cameras, concurrent touch inputs, keyboard and repeated species changes. Compare equal input traces for initial vertical velocity, turn angle and glide. Test state transitions independently of GPU speed, then capture WebGL frames to detect mesh or camera faults. Ground clearance and branch contact constrain reference points. They cannot prove individual toe placement or full-body collision.
+
+Future water movement needs depth, shoreline and surface velocity. Branch climbing needs a connected graph and multiple simultaneous contacts. Add these as independent motion solvers. Do not simulate them by retuning flight.

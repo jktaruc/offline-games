@@ -1,0 +1,22 @@
+# Field notes and game interpretation
+
+|Subject|Natural history and evidence|Interpretation for play|
+|---|---|---|
+|Sulphur-crested cockatoo · Cacatua galerita|The [Australian Museum](https://australian.museum/learn/animals/birds/sulphur-crested-cockatoo/) describes a dark bill, white feathers, yellow crest, timbered and urban habitat, seeds, berries, roots and nuts, group feeding and tree hollows. This regional account alone does not establish local residency.|Agile banks, short powered climbs, spreading primaries, upright branch contact, assisted dry-ground landing. Later investigate seed heads, join other birds and inspect hollows. No claim of a specific nest.|
+|Grey-headed flying-fox · Pteropus poliocephalus|The [Australian Museum](https://australian.museum/learn/animals/bats/grey-headed-flying-fox/) describes a span over a metre, grey head, russet mantle, dusk departure, figs, nectar and pollen. Greater Sydney Parklands documents a [breeding camp and pollination](https://www.greatersydneyparklands.nsw.gov.au/explore/grey-headed-flying-fox-camp) and places it in the [north-east](https://www.greatersydneyparklands.nsw.gov.au/natural-heritage).|Membrane wings, slower banks, gravity-assisted departure, underside grip, longer glide. The riverside starting branch is fictional and does not locate the camp. Future trips between blossoms can illustrate pollen transfer.|
+
+These sources inform design only. Do not redistribute their photos or copy recorded calls. Exact speeds, grip distances, assistance, light levels and time compression are invented tuning. The level first-person horizon is for comfort. No claim to simulate animal vision.
+
+## Expansion contracts
+
+Each row needs a separate behaviour review and local evidence before describing the species as resident. No locked selections in the preview.
+
+|Candidate|Controller and meaningful first decision|Gate|
+|---|---|---|
+|Pacific black duck|Buoyancy, current and paddle inertia. Pick a quiet bank, dabble and use a water run for lift.|Prove shoreline transitions and water take-off before ducklings.|
+|Australian white ibis|Ground stride, probe and wade. Choose wet soil over disturbance near a picnic.|Find natural food without human feeding.|
+|Common brushtail possum|Gripping and branch graph. Choose a connected route to a hollow after dark.|Continuous foot contacts, short leaps and recovery.|
+|Laughing kookaburra|Lookout, controlled dive, return. Choose a sight line and observe prey.|Readable non-graphic hunting and territory.|
+|Eastern water dragon|Bask, run, submerge. Trade warmth for refuge.|Temperature tracks sun, shade and water.|
+
+Future ages unlock responsibilities, from practising movement to feeding independently and caring for young. Core Free Roam access stays unconditional.

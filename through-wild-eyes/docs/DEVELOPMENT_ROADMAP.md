@@ -1,0 +1,19 @@
+# Through Wild Eyes roadmap
+
+Each row is bounded. Record inputs, screenshots, regression checks and device limitations before extending scope. Reassess after at most three unsuccessful asset iterations.
+
+|Phase|Deliverable|Exit evidence|
+|---|---|---|
+|0 · Audit|Inspect V2, V3 Wild and Wild, confirm rights, choose renderer.|[Decision](GAME_DESIGN_DOCUMENT.md), [inputs](ASSET_MANIFEST.md), [measurements](MOBILE_PERFORMANCE_BUDGET.md).|
+|1 · Movement|Two Free Roam species on V2, first and third person, assisted contacts, launch, glide and bank.|Two distinct traces, verified grip endpoints, repeat launch, WebKit and Chromium touch checks, offline and failure paths, multi-angle footage and phone evaluation. Hold if controls, contact or readability fail.|
+|2 · Shared simulation|Needs, resource sites, schedules and versioned saves.|Deterministic renewals and safe recovery. Migration preserves existing keys.|
+|3 · First sessions|Morning flock and dusk nectar routes.|Two 5–10 minute loops. New players can find the next action without a walkthrough.|
+|4 · Progression|Survival intensity, Life Story, skill goals, journal.|Resume each species and stage independently. Free Roam remains open.|
+|5 · Ecosystem|Nearby social agents, path users, disturbance and weather.|Recorded seed changes route choice. Cost stays bounded with distant actors.|
+|6 · Water|Pacific black duck alone.|Paddle, coast, feed, launch from water and land without shoreline clipping.|
+|7 · Species|Ibis, possum, kookaburra, water dragon in order.|Approve one movement and ecology benchmark before the next.|
+|8 · Modes|Discovery, Daily Challenge, Wildlife Career, Sandbox and Scenic Journey.|Cited observations, seeded local reruns, explicit medals, settings and quiet tours. Defer Migration until multiple environments exist.|
+|9 · Polish|Motion, audio, accessibility and mobile tuning.|Physical device runs and regression suite.|
+|10 · Beta|Publish guide, captures, trailer, credits and save compatibility.|Live verification and cold and offline launches.|
+
+No expansion of the geographic slice in this benchmark. See [species](SPECIES_DESIGN.md), [movement](MOVEMENT_ARCHITECTURE.md) and [simulation](WILDLIFE_SIMULATION.md).
