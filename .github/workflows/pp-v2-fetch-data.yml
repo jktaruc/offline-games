@@ -2,7 +2,7 @@ name: pp-v2 fetch open data
 on:
   push:
     branches: [feature/parramatta-park-digital-twin]
-    paths: [tools/v2/fetch_data2.py, tools/v2/fetch_data.py, .github/workflows/pp-v2-fetch-data.yml]
+    paths: [tools/v2/fetch_data3.py, tools/v2/fetch_data2.py, tools/v2/fetch_data.py, .github/workflows/pp-v2-fetch-data.yml]
 permissions:
   contents: write
 jobs:
@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install numpy tifffile imagecodecs
-      - run: python tools/v2/${{ hashFiles('tools/v2/fetch_data2.py') != '' && 'fetch_data2.py' || 'fetch_data.py' }}
+      - run: python tools/v2/${{ hashFiles('tools/v2/fetch_data3.py') != '' && 'fetch_data3.py' || 'fetch_data.py' }}
       - name: Commit results
         run: |
           git config user.name "pp-v2-data-bot"
