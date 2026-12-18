@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Games for iPad · roninlab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6ee;color:#163937;font:16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:0 4% 32px}
+a{color:inherit;text-decoration:none;touch-action:manipulation}
+header,.brand,.more,.game,footer{display:flex;align-items:center}
+header,.more,footer{justify-content:space-between}
+header{height:76px;border-bottom:1px solid #d9ded5}
+.brand{font-size:23px;letter-spacing:-1px;font-weight:850;gap:10px}
+header a,summary{font-weight:650;padding:14px 0;cursor:pointer}
+.intro{display:flex;align-items:center;justify-content:space-between;margin:24px 0 20px;gap:8px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(32px,5vw,48px);letter-spacing:-.055em}
+.intro span{font-weight:650;font-size:14px;color:#246450;background:#e0eddd;padding:8px 14px;border-radius:20px}
+.hero{display:block;position:relative;isolation:isolate;overflow:hidden;border-radius:26px;color:white;background:#10362d url(glade.webp) center 53%/cover;padding:32px 4%}
+.hero:before,.hero:after{content:"";position:absolute;inset:0;z-index:-1}
+.hero:before{background:linear-gradient(92deg,#062e29 2%,#062e29e8 28%,#062e2980 54%,transparent 80%)}
+.hero:after{inset:auto 5% 4% auto;width:min(30%,240px);aspect-ratio:1;background:url(royal.png) 66.6667% 33.3333%/400% 400%;image-rendering:pixelated;filter:drop-shadow(0 9px 3px #10281080)}
+.genre{font-weight:750;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#d3f292}
+.hero h2{font-size:clamp(34px,6vw,62px);letter-spacing:-.05em;margin:8px 0 0;line-height:1.12}
+.hero p{font-size:20px;margin-top:4px}
+.play{display:inline-flex;align-items:center;gap:10px;font-weight:750;background:#d8fa82;color:#143629;padding:14px 24px;border-radius:16px;margin-top:24px}
+.more{margin:26px 0 14px;letter-spacing:-.04em}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.game{gap:14px;padding:14px;border-radius:20px;background:#fff;border:1px solid #dfe3d8;box-shadow:0 3px 0 #162d2010}
+.game img,.game svg{width:68px;height:68px;flex:none;border-radius:15px}
+.game h3{font-size:19px;letter-spacing:-.03em}
+.game p,footer,details p{font-size:14px;line-height:1.5;color:#52685f}
+.game:after{content:"›";margin-left:auto;color:#59806d;font-size:26px}
+a:active{opacity:.8}
+a:focus-visible,summary:focus-visible{outline:3px solid #198169;outline-offset:3px}
+footer{margin-top:24px;border-top:1px solid #d9ded5;gap:16px;align-items:baseline}
+summary{color:#163937}
+details{max-width:50%}
+@media(max-width:800px){
+ .hero{padding:40px 5%}.game{gap:10px}.game img,.game svg{width:58px;height:58px}
+ .game:after{display:none}.game h3{font-size:17px}
+}
+@media(max-width:670px){
+ .grid{grid-template-columns:1fr}.intro,footer{display:block}.intro span{display:inline-block;margin-top:10px}
+ .hero{padding:24px 5%}.hero:after{width:32%;right:2%}.hero:before{background:linear-gradient(130deg,#062e29 10%,#062e29ab 55%,transparent)}
+ .game:after{display:block}details{max-width:none}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg aria-hidden="true" width="40" height="36" viewBox="0 0 40 36">
+<path fill="#16604b" d="M13 5h14q7 0 9 9l3 12q1 10-9 4l-5-5H15l-5 5Q0 36 1 26l3-12q2-9 9-9"/>
+<path stroke="#fff" stroke-width="3" d="M8 15h10m-5-5v10"/>
+<g fill="#d8fa82"><circle cx="25" cy="17" r="2.4"/><circle cx="30" cy="12" r="2.4"/></g></svg>roninlab</div>
+<a href="../">All games →</a>
+</header>
+<div class="intro"><h1>Games for iPad</h1><span>iPad mini 4 · iPadOS 15.8.7</span></div>
+<a class="hero" href="../monsterborn/">
+<div class="genre">Featured adventure</div>
+<h2>Monsterborn</h2>
+<p>Fang to Crown</p>
+<span class="play"><svg width="14" height="16" aria-hidden="true"><path fill="currentColor" d="M1 1L14 8 1 15Z"/></svg>Play now</span>
+</a>
+<h2 class="more">More games</h2>
+<div class="grid">
+<a class="game" href="../crayon-corner/"><img src="../crayon-corner/icon-180.png" alt=""><div><h3>Crayon Corner</h3><p>Draw and color pictures</p></div></a>
+<a class="game" href="../little-doctor/"><img src="../little-doctor/icon-180.png" alt=""><div><h3>Little Doctor Clinic</h3><p>Help patients feel better</p></div></a>
+<a class="game" href="../tideborn/"><img src="../tideborn/icon-180.png" alt=""><div><h3>Tideborn</h3><p>Cast a line and catch fish</p></div></a>
+<a class="game" href="../embervault/">
+<svg viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges">
+<rect width="24" height="24" fill="#2b2347"/><path fill="#80619b" d="M2 2h6v3H2zm8 0h11v3H10zm7 5h6v3h-6zM1 15h6v3H1zm2 5h10v3H3zm12 0h6v3h-6z"/>
+<path fill="#e67833" d="M4 8h2V6h5v2h2v3h8v6h-2v-3h-2v2h-2v-2h-2v1h-2v2H6v-2H4z"/>
+<path fill="#ffdc64" d="M4 7h2V5h5v2h2v3h8v5h-2v-3h-2v2h-2v-2h-2v1h-2v2H6v-2H4z"/>
+<path fill="#2b2347" d="M7 8h3v4H7z"/><path fill="#fff6bd" d="M6 5h5v1H6zm7 5h8v1h-8z"/></svg>
+<div><h3>Embervault</h3><p>Find the dungeon key</p></div></a>
+</div>
+<footer><details><summary>How to play offline</summary><p>Open this page in Safari while online. Open each game you want to play and wait for it to finish loading. Bookmark this page and return in the same browser to keep using your saves.</p></details>
+<p>Checked in simulated iPad layouts.</p></footer>
+</main>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.warn)
+</script>
+</body>
+</html>

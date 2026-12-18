@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="monsterborn-build" content="phase13-03">
+<meta name="monsterborn-build" content="phase13-04">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Monsterborn: Fang to Crown</title>
 <meta name="description" content="Wake as a goblin in Greenmire. Name your companions, defend your village and choose your evolution in this offline pixel RPG.">
@@ -159,8 +159,8 @@ body:has(#hud:not([hidden])):has(#toast div) #offlineState{visibility:hidden}
 /* Woodland milestone */
 :root{--ink:#fff4d3;--dim:#d8cdb4;--torch:#ffcf76;--gob:#bee378;--card:#1d2825;--wall:#17201f;--gold:#b79250}
 body{background:#080f12;font-family:system-ui,sans-serif}
-.wrap{max-width:none;padding:0;display:grid;place-items:center;height:100dvh}
-.stage{width:min(100vw,177.78dvh);height:100dvh;max-height:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
+.wrap{max-width:none;padding:0;display:grid;place-items:center;height:100vh;height:100dvh}
+.stage{width:100vw;width:min(100vw,177.78dvh);height:100vh;height:100dvh;max-height:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
 #cv,.portrait,.ov.start{image-rendering:pixelated}
 .hud{inset:20px 22px 0;font:600 14px/1.2 system-ui}
 .me{position:static;width:244px;gap:4px;display:block}
@@ -510,6 +510,11 @@ body:has(#updateGame:not([hidden])) #toast{visibility:hidden}
 }
 @media(max-height:480px){#trialTrack:not([hidden]){width:84%}}
 .stage .topb button,.stage .portrait{min-height:44px}
+.miniPad{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none}
+.miniPad input{-webkit-user-select:text}
+.miniPad #dock .pads button{min-width:86px;min-height:52px;justify-content:center}
+.miniPad #dock .pads small{display:none}
+@media(max-width:560px){.miniPad #dock .pads button{min-width:0}}
 </style>
 <div class="wrap">
 <div class="stage" id="stage">
@@ -557,7 +562,20 @@ const cv=$('cv'),cx=cv.getContext('2d'),stage=$('stage'),mini=$('mini'),mx=mini.
 const TAU=Math.PI*2,T=32,MW=150,MH=120,WW=MW*T,WH=MH*T;
 let VW=800,VH=500,DPR=1,Z=1;
 let needsPaint=true
-function resize(){needsPaint=true;const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);VW=r.width;VH=r.height;cv.width=Math.round(VW*DPR);cv.height=Math.round(VH*DPR)}
+// iPadOS can identify itself as a desktop Mac, even in Safari on the mini.
+const appleTablet=/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)
+const miniPad=appleTablet&&Math.min(screen.width,screen.height)===768&&Math.max(screen.width,screen.height)===1024
+  &&(/OS 15_|Version\/15\./.test(navigator.userAgent)||!CanvasRenderingContext2D.prototype.roundRect)
+stage.classList.toggle('miniPad',miniPad)
+function resize(){
+ needsPaint=true
+ const r=cv.getBoundingClientRect()
+ DPR=miniPad?1:Math.min(2,devicePixelRatio||1)
+ VW=r.width;VH=r.height
+ const w=Math.round(VW*DPR),h=Math.round(VH*DPR)
+ if(cv.width!==w)cv.width=w
+ if(cv.height!==h)cv.height=h
+}
 const stRO=new ResizeObserver(resize);stRO.observe(cv);resize();
 const rand=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)],clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -615,7 +633,7 @@ function paintMini(){const im=mmx.createImageData(MW,MH);for(let i=0;i<MW*MH;i++
 function setTile(x,y,v){
  // Only patches touching the changed cell or its forest edge can differ.
  for(let by=(y-1)>>3;by<=(y+1)>>3;by++)for(let bx=(x-1)>>3;bx<=(x+1)>>3;bx++)
-   terrainCache.delete(by*32+bx)
+   releasePatch(by*32+bx)
  map[tid(x,y)]=v;mmx.fillStyle=TCOL[v];mmx.fillRect(x,y,1,1)}
 function reveal(px,py){const cxT=Math.floor(px/T),cyT=Math.floor(py/T),r=10;for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){if(x*x+y*y>r*r)continue;const X=cxT+x,Y=cyT+y;if(X<0||Y<0||X>=MW||Y>=MH)continue;const i=tid(X,Y);if(!seen[i]){seen[i]=1;fgx.clearRect(X,Y,1,1)}}}
 const packSeen=()=>{let s='';for(let i=0;i<seen.length;i+=8){let b=0;for(let j=0;j<8;j++)if(seen[i+j])b|=1<<j;s+=String.fromCharCode(b)}return btoa(s)};
@@ -734,7 +752,13 @@ const artReady = ['glade','hero','cast','bare','combat','props','cave','village'
   const img = art[name] = new Image()
   img.src = embeddedArt[name]
   if(['glade','hero','bare','buildings'].includes(name))stage.style.setProperty('--'+name,'url('+img.src+')')
-  return img.decode()
+  // WebKit can reject decode() for a loaded image. Check the actual load result.
+  const loaded=()=>new Promise((resolve,reject)=>{
+    function ready(){if(img.naturalWidth)resolve();else reject(Error(name))}
+    if(img.complete)ready()
+    else{img.onload=ready;img.onerror=reject}
+  })
+  return img.decode?img.decode().catch(loaded):loaded()
 })
 let woodland = false, lastCast = -1, lastUse = -1
 let walking = false, striding = false
@@ -1063,7 +1087,11 @@ function pixels(sheet){
     canvas.width=a.width;canvas.height=a.height
     const g=canvas.getContext('2d')
     g.drawImage(a,0,0)
-    spritePixels.set(sheet,g.getImageData(0,0,a.width,a.height).data)
+    const rgba=g.getImageData(0,0,a.width,a.height).data
+    const mask=new Uint8Array(a.width*a.height)
+    for(let i=0;i<mask.length;i++)mask[i]=rgba[i*4+3]
+    spritePixels.set(sheet,mask)
+    canvas.width=canvas.height=0
   }
   return spritePixels.get(sheet)
 }
@@ -1079,7 +1107,7 @@ function canopy(o,sheet,frame,size,flip,base=o.y){
       const v=Math.floor((1+(a.y-dy-base)/size)*cell)
       if(u<0||v<0||u>=cell||v>=cell)continue
       const i=(Math.floor(frame/cols)*cell+v)*art[sheet].width+frame%cols*cell+u
-      if(mask[i*4+3]>80)return true
+      if(mask[i]>80)return true
     }
     return false
   }
@@ -1388,7 +1416,7 @@ function spriteTop(sheet,frame,base,size){
     const start=Math.floor(frame/cols)*cell*art[sheet].width+frame%cols*cell
     let y=0
     rows:for(;y<cell;y++)for(let x=0;x<cell;x++){
-      if(data[(start+y*art[sheet].width+x)*4+3]>80)break rows
+      if(data[start+y*art[sheet].width+x]>80)break rows
     }
     tops.set(key,1-y/cell)
   }
@@ -1459,6 +1487,10 @@ function targetMarker(x,y){
 
 // Cached 8 x 8 tile patches keep terrain edges continuous as the camera moves.
 const terrainCache = new Map()
+function releasePatch(key){
+ const patch=terrainCache.get(key)
+ if(patch){patch.width=patch.height=0;terrainCache.delete(key)}
+}
 const tileMaterials = [0,1,6,4,3,2,7,0,8,0,0]
 const chamber = {x:tp(LOC.start).x-320, y:tp(LOC.start).y-208, w:640, h:384}
 let textures, campFloor, chamberView=false
@@ -1468,6 +1500,7 @@ function terrainAssets(){
   const g=buffer.getContext('2d')
   g.drawImage(art.terrain,0,0)
   textures=new Uint32Array(g.getImageData(0,0,384,384).data.buffer)
+  buffer.width=buffer.height=0
   campFloor=document.createElement('canvas')
   campFloor.width=campFloor.height=832
   const v=campFloor.getContext('2d')
@@ -1492,9 +1525,16 @@ function groundMaterial(x,y){
 function terrainPatch(bx,by){
   const key=by*32+bx
   if(terrainCache.has(key))return terrainCache.get(key)
-  if(terrainCache.size>=52)terrainCache.delete(terrainCache.keys().next().value)
-  const patch=document.createElement('canvas')
-  patch.width=patch.height=256
+  // Reuse the oldest surface so scrolling does not keep allocating canvases.
+  let patch
+  if(terrainCache.size>=(miniPad?24:52)){
+    const oldest=terrainCache.keys().next().value
+    patch=terrainCache.get(oldest)
+    terrainCache.delete(oldest)
+  }else{
+    patch=document.createElement('canvas')
+    patch.width=patch.height=256
+  }
   const g=patch.getContext('2d')
   const data=g.createImageData(256,256)
   const pixels=new Uint32Array(data.data.buffer)
@@ -2073,7 +2113,7 @@ function resetWorld(){
  for(const f of fols){const a=f.mode==='follow'?P:followerAnchor(f);f.x=a.x+rand(-40,40);f.y=a.y+rand(-40,40)}
  if(((G.q===8&&!G.flags.raid1)||(G.q===11&&!G.flags.hero)))raidTimer=6
  ambientT=0;nextWatch=0
- markBuildings();terrainCache.clear();cover.clear();thp.fill(0);strayG={};rebuildVil();populateGrove();
+ markBuildings();for(const key of terrainCache.keys())releasePatch(key);cover.clear();thp.fill(0);strayG={};rebuildVil();populateGrove();
  uniteRoad()
  lastCast=lastUse=-1;walking=false;keys={};act={};joy=null;shake=0;hudT=0;
  ensureBosses()}
@@ -3924,7 +3964,11 @@ addEventListener('keydown',e=>{
  if(k==='j'||k===' '){pressAttack()}if(k==='k'){act.skill=1;doSkill()}if(k==='l'&&!e.repeat)dodge();if(k==='e')doUse();if(k==='q')doEat();if(k==='m')toggleMap();if(k==='escape'||k==='p')openPause()});
 addEventListener('keyup',e=>{advanceKeys.delete(e.code);const k=e.key.toLowerCase();keys[k]=false;if(k==='j'||k===' ')act.atk=0;if(k==='k')act.skill=0});
 addEventListener('blur',()=>{advanceKeys.clear();for(const k in keys)keys[k]=false;act={};joy=null;if(S==='play')openPause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&S==='play')openPause()});
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)return
+ if(miniPad&&(S==='pause'||S==='play')&&!raid&&!ceremony&&P.hp>0)save()
+ if(S==='play')openPause()
+})
 cv.addEventListener('pointerdown',e=>{if(S==='talk'){advance();return}if(S!=='play')return;const r=cv.getBoundingClientRect();joy={id:e.pointerId,ox:e.clientX-r.left,oy:e.clientY-r.top,x:e.clientX-r.left,y:e.clientY-r.top,t:performance.now()};cv.setPointerCapture(e.pointerId)});
 cv.addEventListener('pointermove',e=>{if(joy&&e.pointerId===joy.id){const r=cv.getBoundingClientRect();joy.x=e.clientX-r.left;joy.y=e.clientY-r.top}});
 const endJoy=e=>{if(joy&&e.pointerId===joy.id){if(e.type==='pointerup'&&S==='play'&&Math.hypot(joy.x-joy.ox,joy.y-joy.oy)<12&&performance.now()-joy.t<400)tapAt(camG.x+joy.ox/Z,camG.y+joy.oy/Z);joy=null}};
@@ -4800,7 +4844,9 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
  const room=woodland?grove:chamberView?chamber:null
  const desired=Math.max(w/640,h/384)
  const wide=!room&&fols.length>=4&&fols.filter(f=>f.mode==='follow'&&!f.down).length>=4
- Z=room?desired:Math.max(1,Math.round(desired*(wide?.79:1)*DPR)/DPR)
+ // Keep the same camera and hit targets when rendering at lower resolution.
+ const zoomSteps=miniPad?2:DPR
+ Z=room?desired:Math.max(1,Math.round(desired*(wide?.79:1)*zoomSteps)/zoomSteps)
  cx.imageSmoothingEnabled=false
  const vw=w/Z,vh=h/Z;let camX=clamp(P.x-vw/2,0,WW-vw),camY=clamp(P.y-vh/2,0,WH-vh);if(shake>0&&!reducedMotion.matches){camX+=rand(-3,3)*shake*6;camY+=rand(-3,3)*shake*6}
  if(room){
@@ -5264,7 +5310,11 @@ function begin(){needsPaint=true;checkEvo();hide();hudT=0;S='play';hud.hidden=fa
  if(G.flags.queenVictory)finishQueen()
  else if(G.q===12&&G.flags.hero&&!G.flags.won)QUESTS[11].done()
 }
-function frame(t){const dt=clamp((t-last)/1000,0,.15);last=t
+let lastPaint=0
+function frame(t){
+ // On older tablets limit painting to 30 fps. Simulation and input still run every frame.
+ const paint=!miniPad||needsPaint||S!=='play'||!!ceremony||t-lastPaint>=32
+ const dt=clamp((t-last)/1000,0,.15);last=t
  if(!needsPaint&&(S==='menu'||S==='pause'||S==='title')){
    requestAnimationFrame(frame);return
  }
@@ -5280,13 +5330,13 @@ function frame(t){const dt=clamp((t-last)/1000,0,.15);last=t
    now+=dt
    if(collapseTime>=.48)die()
  }else now+=dt*.3
- soundscape();draw();if(ceremony&&S==='play')drawRite();hudT-=dt;if(hudT<=0&&P&&G&&S!=='title'){hudT=.12;updHud();updateTrial()}requestAnimationFrame(frame)}
+ soundscape();if(paint||S!=='play'){draw();lastPaint=t}if(ceremony&&S==='play')drawRite();hudT-=dt;if(hudT<=0&&P&&G&&S!=='title'){hudT=.12;updHud();updateTrial()}requestAnimationFrame(frame)}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>G&&P&&S!=='title'?{save:snapshot()}:{});
 function start(d){if(d&&d.save){try{load(d.save);begin();requestAnimationFrame(frame);return}catch(e){}}titleScreen();requestAnimationFrame(frame)}
 Promise.all(artReady).then(()=>{
  if(hot?.ready)hot.ready(start);else start(hot?.data??{})
-}).catch(()=>show('<p>Could not load woodland art. Open the game with its art folder alongside it.</p>'))
+}).catch(()=>show('<p>Could not load the artwork. Close other tabs and reload the game.</p>'))
 
 // Register inside the game closure so activation shares the normal save path.
 const build=document.querySelector('[name=monsterborn-build]').content
