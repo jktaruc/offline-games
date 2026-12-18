@@ -1,0 +1,23 @@
+name: pp-v2 fetch open data
+on:
+  push:
+    branches: [feature/parramatta-park-digital-twin]
+    paths: [tools/v2/fetch_data.py, .github/workflows/pp-v2-fetch-data.yml]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install numpy tifffile imagecodecs
+      - run: python tools/v2/fetch_data.py
+      - name: Commit results
+        run: |
+          git config user.name "pp-v2-data-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add parramatta-park-v2
+          git commit -m "Parramatta Park v2: fetched open datasets [skip ci]" || echo "nothing to commit"
+          git push
