@@ -50,6 +50,11 @@ button.onclick = async () => {
     "park.json",
     "outlines.json",
     "terrain.bin",
+    "relief.bin",
+    "profiles.json",
+    "groves.json",
+    "context.bin",
+    "vegetation.js",
     "three.min.js",
     "heritage.js",
     "landscape.js",
@@ -66,7 +71,7 @@ button.onclick = async () => {
       return;
     }
     button.textContent = "Preparing the walk…";
-    const [park, detail, grid] = await Promise.all(
+    const [park, detail, grid, relief, profiles, groves, context] = await Promise.all(
       files.map((file) =>
         load(file, ctrl.signal).then((x) => {
           if (!failed) button.textContent = "Loaded " + ++completed + " of " + files.length;
@@ -78,7 +83,14 @@ button.onclick = async () => {
     if (grid.byteLength !== 385 * 513) throw Error("Invalid terrain");
     button.textContent = "Building the scene…";
     await new Promise((r) => setTimeout(r, 35));
-    initPark(park, detail, new Uint8Array(grid), quality);
+    if (relief.byteLength !== 129 * 97 * 2 || context.byteLength % 6)
+      throw Error("Invalid corridor data");
+    const heights = Float32Array.from(new Uint8Array(grid), (b) => (b - 12) / 5);
+    const patch = new DataView(relief);
+    for (let j = 0; j < 97; j++)
+      for (let i = 0; i < 129; i++)
+        heights[385 * (240 + j) + 176 + i] = patch.getInt16(2 * (j * 129 + i), true) / 100;
+    initPark(park, detail, heights, quality, profiles, groves, new DataView(context));
     if (!failed) document.body.dataset.ready = "true";
   } catch (e) {
     console.warn(e.message);
@@ -87,5 +99,9 @@ button.onclick = async () => {
     clearTimeout(timer);
   }
 };
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
-if (params.has("view")) button.click();
+function enableOffline() {
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+// For direct view links, let the first frame take priority over populating the offline cache.
+if (params.has("view")) button.onclick().then(enableOffline);
+else enableOffline();

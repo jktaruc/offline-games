@@ -9,34 +9,41 @@ function pixels(id, color, quality = 1, srgb = true) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = quality >= 2 ? 2 : 1;
   if (srgb) tex.encoding = THREE.sRGBEncoding;
-  const abort = new AbortController(),
-    timer = setTimeout(() => abort.abort(), 9000);
-  fetch("materials/" + id + ".jpg", { signal: abort.signal })
-    .then((r) => r.blob())
-    .then((blob) => {
-      const img = new Image(),
-        url = URL.createObjectURL(blob);
-      img.onload = () => {
-        c.width = c.height = 512;
-        ctx.drawImage(img, 0, 0);
-        tex.needsUpdate = true;
-        URL.revokeObjectURL(url);
-      };
-      img.onerror = () => URL.revokeObjectURL(url);
+  async function fill(name) {
+    const abort = new AbortController(),
+      timer = setTimeout(() => abort.abort(), 9000);
+    let url;
+    try {
+      const response = await fetch("materials/" + name + ".webp", { signal: abort.signal });
+      if (!response.ok) throw Error(name);
+      url = URL.createObjectURL(await response.blob());
+      const img = new Image();
       img.src = url;
-    })
-    .catch(() => {})
-    .finally(() => clearTimeout(timer));
+      await img.decode();
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      ctx.drawImage(img, 0, 0);
+      tex.needsUpdate = true;
+    } catch {
+      // Offline High may have only the mobile atlas from a prior visit.
+      if (name === "canopy") return fill("canopy-lite");
+      if (name === "canopy-lite") return fill("canopy-small");
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+      clearTimeout(timer);
+    }
+  }
+  fill(id);
   return tex;
 }
 function surface(mat, id, quality) {
   mat.map = pixels(id, id === "roof_slates_02" ? "#948e83" : "#b18974", quality);
-  if (quality) {
+  if (quality >= 2) {
     mat.normalMap = pixels(id + "_nor", "#8080ff", quality, false);
     mat.normalScale.set(0.65, 0.65);
   }
 }
-function landscape({ scene, renderer, quality, D, detail, H, texture, sun, ink, trace }) {
+function landscape({ scene, renderer, quality, D, detail, H, texture, sun, profiles, trace }) {
   const T = THREE,
     V = T.Vector3;
   let seed = 87;
@@ -48,7 +55,7 @@ function landscape({ scene, renderer, quality, D, detail, H, texture, sun, ink, 
   }
   // A corridor-only surface mask, R gravel, G asphalt, B grass.
   const canvas = document.createElement("canvas"),
-    res = quality ? 2048 : 1024;
+    res = quality >= 2 ? 2048 : 1024;
   canvas.width = canvas.height = res;
   const ctx = canvas.getContext("2d");
   ctx.scale(res / 512, res / 512);
@@ -125,9 +132,9 @@ function landscape({ scene, renderer, quality, D, detail, H, texture, sun, ink, 
   const mask = new T.CanvasTexture(canvas);
   // Bake indirect contact shading into a separate low-frequency channel.
   const ao = document.createElement("canvas");
-  ao.width = ao.height = 1024;
+  ao.width = ao.height = quality ? 1024 : 512;
   const ac = ao.getContext("2d");
-  ac.scale(2, 2);
+  ac.scale(ao.width / 512, ao.width / 512);
   ac.translate(-64, 32);
   ac.fillStyle = "white";
   ac.fillRect(64, -32, 512, 512);
@@ -150,8 +157,15 @@ function landscape({ scene, renderer, quality, D, detail, H, texture, sun, ink, 
   const shade = new T.CanvasTexture(ao);
   const grass = pixels("grass_ground", "#817947", quality),
     gravel = pixels("sandy_gravel", "#c6ac87", quality),
-    road = pixels("asphalt_02", "#646464", quality);
-  const landMat = new T.MeshStandardMaterial({ map: texture, roughness: 1 });
+    road = pixels("asphalt_01", "#646464", quality);
+  // Limit grazing-angle blur on the grass and gravel in desktop views.
+  if (quality >= 2)
+    for (const tex of [grass, gravel, mask])
+      tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const landMat =
+    quality >= 2
+      ? new T.MeshStandardMaterial({ map: texture, roughness: 1 })
+      : new T.MeshLambertMaterial({ map: texture });
   landMat.onBeforeCompile = (shader) => {
     for (const [name, value] of Object.entries({ mask, shade, grass, gravel, road }))
       shader.uniforms[name] = { value };
@@ -165,13 +179,17 @@ function landscape({ scene, renderer, quality, D, detail, H, texture, sun, ink, 
    vec2 q=vec2(world.x-64.,480.-world.y)/512.;
    vec2 edge=min(q,1.-q);
    float blend=smoothstep(0.,.075,min(edge.x,edge.y));
-   vec3 weights=texture2D(mask,q).rgb;
+   float grit=texture2D(gravel,world/1.7).r;
+   vec3 weights=texture2D(mask,q+vec2(grit-.7)*.0016).rgb;
+   weights=weights*weights;
+   weights/=max(.01,weights.r+weights.g+weights.b);
    vec3 lawn=mapTexelToLinear(texture2D(grass,world/3.7)).rgb;
    float value=dot(lawn,vec3(.35,.55,.1));
    float patchiness=texture2D(grass,world/53.).g+texture2D(grass,world/17.).g-.85;
-   lawn=mix(vec3(.13,.18,.052),vec3(.34,.33,.095),clamp(.42+patchiness*1.9,0.,1.))*(.32+value*3.8);
-   vec3 path=mapTexelToLinear(texture2D(gravel,world/3.)).rgb*vec3(1.08,.92,.74);
-   vec3 street=mapTexelToLinear(texture2D(road,world/4.)).rgb;
+   lawn=mix(vec3(.075,.135,.026),vec3(.36,.299,.073),clamp(.42+patchiness*2.5,0.,1.))*(.19+value*4.6);
+   ${quality >= 2 ? "lawn*=clamp(.48+texture2D(grass,world/1.14).g*1.18,.56,1.35);" : ""}
+   vec3 path=mapTexelToLinear(texture2D(gravel,world/3.)).rgb*vec3(1.,.85,.67)*(.49+.75*grit);
+   vec3 street=mapTexelToLinear(texture2D(road,world/3.3)).rgb*vec3(.82,.92,1.)*(.42+.84*grit);
    diffuseColor.rgb=mix(diffuseColor.rgb,(path*weights.r+street*weights.g+lawn*weights.b)*texture2D(shade,q).r,blend);
   `,
       );
@@ -185,7 +203,7 @@ function landscape({ scene, renderer, quality, D, detail, H, texture, sun, ink, 
   const blendMirror = { value: 0 };
   const sky = keep(
     new T.Mesh(
-      new T.SphereGeometry(1100, 32, 16),
+      new T.SphereGeometry(380, 24, 12),
       new T.ShaderMaterial({
         side: T.BackSide,
         depthWrite: false,
@@ -240,12 +258,12 @@ function landscape({ scene, renderer, quality, D, detail, H, texture, sun, ink, 
   );
   water.rotation.x = -Math.PI / 2;
   water.position.set(128, -0.4, 64);
-  if (quality) {
+  if (quality >= 2) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
     sun.castShadow = true;
-    const size = [0, 1024, 2048, 4096][quality];
+    const size = [0, 0, 2048, 4096][quality];
     sun.shadow.mapSize.set(size, size);
     Object.assign(sun.shadow.camera, { left: -53, right: 53, top: 53, bottom: -53, near: 1, far: 240 });
     sun.shadow.camera.updateProjectionMatrix();
@@ -253,143 +271,100 @@ function landscape({ scene, renderer, quality, D, detail, H, texture, sun, ink, 
     sun.shadow.normalBias = 0.038;
     scene.add(sun.target);
   }
-  // Draw branch sprays once. Their irregular alpha silhouette is shared by instanced crowns.
-  function spray() {
-    const c = document.createElement("canvas");
-    c.width = c.height = 512;
-    const a = c.getContext("2d");
-    for (let i = 0; i < 60; i++) {
-      const t = rand() * 6.283,
-        r = Math.sqrt(rand()) * 191,
-        x = 256 + Math.cos(t) * r,
-        y = 253 + Math.sin(t) * r * 0.86;
-      a.strokeStyle = "#756a4b";
-      a.lineWidth = 1.6;
-      a.beginPath();
-      a.moveTo(256, 322);
-      a.quadraticCurveTo(x, 275, x, y);
-      a.stroke();
-      const light = 51 + rand() * 112 + (300 - y) * 0.2;
-      for (let j = 0; j < 39; j++) {
-        const s = rand() * 6.28,
-          d = rand() * 58,
-          k = Math.min(255, light + rand() * 85);
-        a.fillStyle = "rgb(" + k + "," + k + "," + k + ")";
-        a.beginPath();
-        a.ellipse(
-          x + Math.cos(s) * d,
-          y + Math.sin(s) * d,
-          1.5 + rand() * 2.4,
-          5 + rand() * 7,
-          s * 0.43,
-          0,
-          6.29,
-        );
-        a.fill();
+  let updateTrees;
+  // Small stands of grass and fallen, narrow leaves against the trunks.
+  // Stay within the placement clearance and off the memorial forecourt.
+  function understory(trees) {
+    if (quality < 2) return;
+    const pos = [],
+      color = [];
+    for (const tree of trees) {
+      if (!tree.authored || tree.x === 428.9) continue;
+      for (let i = 0; i < 65; i++) {
+        const angle = rand() * Math.PI * 2,
+          radius = 0.46 * tree.scale + rand() * 0.36;
+        const x = tree.x + Math.sin(angle) * radius,
+          z = tree.z + Math.cos(angle) * radius;
+        const y = H(x, z),
+          l = 0.48 + 0.53 * rand();
+        if (y < 0) continue;
+        if (i < 35) {
+          const a = rand() * Math.PI * 2,
+            u = Math.sin(a),
+            v = Math.cos(a);
+          const leaf = (d, w) => {
+            const px = x + u * d - v * w,
+              pz = z + v * d + u * w;
+            pos.push(px, H(px, pz) + 0.014, pz);
+            color.push(0.43 * l, 0.247 * l, 0.092 * l);
+          };
+          leaf(-0.085, 0);
+          leaf(0, -0.018);
+          leaf(0.093, 0.014);
+          leaf(0.093, 0.014);
+          leaf(0, 0.019);
+          leaf(-0.085, 0);
+        } else {
+          for (let j = 0; j < 6; j++) {
+            const a = rand() * Math.PI * 2,
+              u = Math.sin(a),
+              v = Math.cos(a);
+            const lean = 0.04 + 0.1 * rand();
+            pos.push(
+              x - v * 0.013,
+              y - 0.012,
+              z + u * 0.013,
+              x + v * 0.013,
+              y - 0.012,
+              z - u * 0.013,
+              x + u * lean,
+              y + 0.05 + 0.18 * rand(),
+              z + v * lean,
+            );
+            color.push(0.043, 0.033, 0.011, 0.047, 0.049, 0.016, 0.29 * l, 0.33 * l, 0.082 * l);
+          }
+        }
       }
     }
-    return new T.CanvasTexture(c);
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new T.Float32BufferAttribute(color, 3));
+    g.computeVertexNormals();
+    keep(
+      new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })),
+    ).receiveShadow = true;
   }
-  const swaying = [];
   function plant(trees) {
-    const bark = new T.MeshStandardMaterial({ roughness: 1 });
-    surface(bark, "bark_bluegum", quality);
-    const crown = new T.MeshLambertMaterial({ map: spray(), alphaTest: 0.52, side: T.DoubleSide });
-    crown.onBeforeCompile = (s) => {
-      s.uniforms.clock = time;
-      s.vertexShader =
-        "uniform float clock;\n" +
-        s.vertexShader.replace(
-          "#include <begin_vertex>",
-          `
-    #include <begin_vertex>
-    transformed.x+=.008*sin(clock*1.4+instanceMatrix[3].x)*uv.y;
-   `,
-        );
-    };
-    const leafDepth = new T.MeshDepthMaterial({
-      depthPacking: T.RGBADepthPacking,
-      map: crown.map,
-      alphaTest: 0.52,
-      side: T.DoubleSide,
-    });
-    const cells = new Map(),
-      o = new T.Object3D();
-    for (const { x, y, z, s, t } of trees) {
-      const close = x > 122 && x < 557 && z > 12 && z < 396;
-      const key = Number(close) + ":" + Math.floor(x / 90) + "," + Math.floor(z / 90);
-      if (!cells.has(key)) cells.set(key, { wood: [], leaves: [], close });
-      const { wood, leaves } = cells.get(key),
-        fig = t > 0.67;
-      function limb(a, b, r, k) {
-        const delta = b.clone().sub(a);
-        o.position.lerpVectors(a, b, 0.5);
-        o.scale.set(r, delta.length() * 1.06, r);
-        o.quaternion.setFromUnitVectors(new V(0, 1, 0), delta.normalize());
-        o.updateMatrix();
-        wood.push([o.matrix.clone(), fig ? 0x99846a : 0xffefdb]);
-      }
-      function tuft(p, size, count) {
-        for (let j = 0; j < count; j++) {
-          o.rotation.set(rand() * 0.95 - 0.48, rand() * Math.PI, rand() * 0.88 - 0.44);
-          o.position.copy(p);
-          o.position.x += (rand() - 0.5) * size * 0.61;
-          o.position.y += (rand() - 0.5) * size * 0.65;
-          o.position.z += (rand() - 0.5) * size * 0.61;
-          o.scale.set(size, size * (0.62 + rand() * 0.48), 1);
-          o.updateMatrix();
-          const color = new T.Color().setHSL(
-            fig ? 0.235 : 0.194 + rand() * 0.06,
-            0.24 + rand() * 0.22,
-            (fig ? 0.095 : 0.145) + rand() * 0.155,
+    understory(trees);
+    // The four authored profiles supply a cheap projection of the daylight crown
+    // for mobiles. This layer is built once with the contact mask.
+    if (quality === 1) {
+      ac.fillStyle = "rgba(0,0,0,.064)";
+      for (const { x, z, angle, scale, kind, authored } of trees) {
+        if (!authored) continue;
+        const s = Math.sin(angle),
+          c = Math.cos(angle);
+        for (const [u, h, v, size] of profiles[kind].tips) {
+          ac.beginPath();
+          ac.ellipse(
+            x + (c * u + s * v - 0.81 * h) * scale,
+            z + (c * v - s * u + 0.51 * h) * scale,
+            size * scale * 0.44,
+            size * scale * 0.31,
+            angle,
+            0,
+            Math.PI * 2,
           );
-          leaves.push([o.matrix.clone(), color]);
+          ac.fill();
         }
       }
-      const h = s * (fig ? 4.8 : 7.1),
-        root = new V(x, y - 0.35, z),
-        fork = new V(x + 0.26, y + h * 0.45, z - 0.37);
-      if (close) {
-        contact(x, z, 7 * s, 0.32);
-        contact(x, z, 1.9, 0.65);
-        const mid = new V(x - 0.17, y + h * 0.19, z + 0.18);
-        limb(root, mid, s * (fig ? 0.46 : 0.31));
-        limb(mid, fork, s * (fig ? 0.36 : 0.24));
-        const count = quality ? 9 : 6;
-        for (let i = 0; i < count; i++) {
-          const a = i * 2.4 + t * 7,
-            r = (1.1 + rand() * 2.8) * s * (fig ? 1.27 : 1);
-          const tip = new V(x + Math.sin(a) * r, y + h * (0.77 + rand() * 0.46), z + Math.cos(a) * r);
-          const bend = fork.clone().lerp(tip, 0.52);
-          bend.x += rand() - 0.5;
-          bend.z += rand() - 0.5;
-          limb(fork, bend, s * 0.145);
-          limb(bend, tip, s * 0.085);
-          tuft(tip, s * (fig ? 5.6 : 4.2), quality ? 4 : 2);
-        }
-      } else {
-        const tip = new V(x, y + h, z);
-        limb(root, tip, 0.25 * s);
-        tuft(tip, s * (fig ? 10 : 8), 4);
-      }
     }
-    for (const { wood, leaves, close } of cells.values()) {
-      for (const [list, geo, mat] of [
-        [wood, new T.CylinderGeometry(0.62, 1, 1, close ? 8 : 5), bark],
-        [leaves, new T.PlaneGeometry(), crown],
-      ]) {
-        const m = new T.InstancedMesh(geo, mat, list.length);
-        list.forEach(([matrix, c], i) => {
-          m.setMatrixAt(i, matrix);
-          m.setColorAt(i, new T.Color(c));
-        });
-        if (mat === crown) m.customDepthMaterial = leafDepth;
-        m.castShadow = m.receiveShadow = close;
-        m.frustumCulled = false;
-        scene.add(m);
-        swaying.push([m, list[0][0].elements.slice(12, 15)]);
-      }
-    }
+    const atlas = pixels(quality >= 2 ? "canopy" : "canopy-lite", "transparent", quality);
+    atlas.anisotropy = 1;
+    updateTrees = forest({ scene, trees, profiles, quality, time, contact, atlas });
+    atlas.onUpdate = () => {
+      renderer.shadowMap.needsUpdate = true;
+    };
     shade.needsUpdate = true;
   }
   let lastX = -999,
@@ -425,6 +400,7 @@ function landscape({ scene, renderer, quality, D, detail, H, texture, sun, ink, 
   keep(new T.Mesh(reeds, new T.MeshLambertMaterial({ color: 0x434c18, side: T.DoubleSide })));
   function update(cam, fly, night, t) {
     time.value = t;
+    updateTrees(cam, fly, night);
     water.material.uniforms.dark.value = night ? 1 : 0;
     sky.visible = !night && !fly;
     sky.position.copy(cam.position);
@@ -446,8 +422,8 @@ function landscape({ scene, renderer, quality, D, detail, H, texture, sun, ink, 
       renderer.clippingPlanes = [];
       water.visible = true;
     }
-    for (const [m, [u, , v]] of swaying) m.visible = fly || Math.hypot(x - u, z - v) < 315;
-    if (quality && !fly && Math.hypot(lastX - x, lastZ - z) > 15) {
+
+    if (quality >= 2 && !fly && Math.hypot(lastX - x, lastZ - z) > 15) {
       lastX = x;
       lastZ = z;
       sun.target.position.set(x, H(x, z), z);

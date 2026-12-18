@@ -1,4 +1,4 @@
-function initPark(D, detail, grid, quality) {
+function initPark(D, detail, grid, quality, profiles, groves, context) {
   const $ = (id) => document.getElementById(id);
   const PI = Math.PI,
     TAU = PI * 2;
@@ -12,10 +12,18 @@ function initPark(D, detail, grid, quality) {
   /* ---------- renderer ---------- */
   const cv = $("c");
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: quality >= 2 });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [0.8, 1, 1.25, 2][quality]));
+
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.09, 1600);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.09, 390);
   function resize() {
+    const pixels = innerWidth * innerHeight;
+    renderer.setPixelRatio(
+      Math.min(
+        devicePixelRatio || 1,
+        [0.8, 1, 1.25, 2][quality],
+        Math.sqrt([220000, 400000, 2200000, 8300000][quality] / pixels),
+      ),
+    );
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
     camera.fov = Math.min(100, Math.max(60, (2 * Math.atan(0.66 / camera.aspect) * 180) / Math.PI));
@@ -46,7 +54,7 @@ function initPark(D, detail, grid, quality) {
   const hemi = new THREE.HemisphereLight(DAY.hemiS, DAY.hemiG, DAY.hemi);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(DAY.sun, DAY.sunI);
-  sun.position.set(120, 220, 90);
+  sun.position.set(63, 78, -40);
   scene.add(sun);
 
   /* ---------- geometry helpers ---------- */
@@ -152,13 +160,9 @@ function initPark(D, detail, grid, quality) {
       a = u % 1,
       b = v % 1;
     const h = (k) => grid[i + k];
-    return (
-      ((a + b <= 1
-        ? h(0) * (1 - a - b) + h(1) * a + h(385) * b
-        : h(386) * (a + b - 1) + h(385) * (1 - a) + h(1) * (1 - b)) -
-        12) /
-      5
-    );
+    return a + b <= 1
+      ? h(0) * (1 - a - b) + h(1) * a + h(385) * b
+      : h(386) * (a + b - 1) + h(385) * (1 - a) + h(1) * (1 - b);
   }
   const minH = (x, z) => H(x, z);
   function inside(x, z, A) {
@@ -200,7 +204,7 @@ function initPark(D, detail, grid, quality) {
   ink.fillStyle = "#b6b59d";
   ink.fillRect(-640, -960, 1536, 2048);
   D.park.forEach((a) => fill(a, "#95b761"));
-  for (let i = 0; i < 19000; i++) {
+  for (let i = 0; i < 3000; i++) {
     let x = rnd() * 1400 - 600,
       z = rnd() * 1800 - 800;
     if (inPark(x, z))
@@ -251,9 +255,9 @@ function initPark(D, detail, grid, quality) {
     fill(a, "#928d80");
   }
   const texture = new THREE.CanvasTexture(sheet);
-  texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  texture.anisotropy = quality >= 2 ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1;
   texture.encoding = THREE.sRGBEncoding;
-  const nature = landscape({ scene, renderer, quality, D, detail, H, texture, sun, ink, trace });
+  const nature = landscape({ scene, renderer, quality, D, detail, H, texture, sun, profiles, trace });
   const { landMat, water } = nature;
   for (let u = 0; u < 384; u += 64)
     for (let v = 0; v < 512; v += 64) {
@@ -622,115 +626,20 @@ function initPark(D, detail, grid, quality) {
       }
     }
   }
-  const trees = [],
-    avoid = document.createElement("canvas");
-  avoid.width = 1536;
-  avoid.height = 2048;
-  const ac = avoid.getContext("2d");
-  ac.translate(640, 960);
-  ac.lineJoin = ac.lineCap = "round";
-  for (const [a, w] of D.roads) {
-    trace(ac, a);
-    ac.lineWidth = w + 5;
-    ac.stroke();
+  // Preserve seeded context without rerunning a 3 MP readback and quadratic placement loop.
+  const trees = [];
+  function plant(x, z, kind, scale, pilot, authored = false) {
+    const y = H(x, z);
+    if (y < -0.25) return;
+    trees.push({ x, y, z, kind, scale, pilot, authored, angle: (x * 37 + z * 71) % 6.28 });
+    solids.push({ x, z, r: scale * (kind === 2 ? 0.64 : 0.38) });
   }
-  for (const a of [...D.surfaces, ...D.water, ...D.buildings.map((b) => b[0])]) {
-    trace(ac, a);
-    ac.fill();
-    ac.lineWidth = 5;
-    ac.stroke();
-  }
-  for (const id of [
-    214519085, 214519091, 214519092, 925449560, 925449559, 1119527209, 1119527212, 1119527213,
-  ]) {
-    trace(ac, detail[id].points);
-    ac.fill();
-    ac.lineWidth = 5;
-    ac.stroke();
-  }
-  const busy = ac.getImageData(0, 0, 1536, 2048).data;
-  {
-    let tries = 0;
-    const verge = densify(ring, 11);
-    for (const [x, z] of [
-      [428.9, 291.4],
-      [470, 324],
-      [468, 288],
-      [453, 327],
-      [461, 287],
-      [382, 301],
-      [387, 284],
-      [368, 302],
-      [266, 221],
-      [269, 271],
-      [252, 219],
-      [253, 264],
-      [292, 233],
-      [298, 280],
-      [437, 318],
-      [449, 283],
-      [394, 311],
-      [376, 279],
-      [327, 243],
-      [311, 291],
-      [234, 198],
-      [216, 276],
-    ]) {
-      if (x === 428.9 || !busy[4 * (Math.floor(x + 640) + 1536 * Math.floor(z + 960)) + 3])
-        trees.push({
-          x,
-          z,
-          y: H(x, z),
-          s: x > 456 ? 2.65 : 1.6 + rnd() * 0.55,
-          t: x > 456 ? 0.3 : rnd(),
-        });
-    }
-    while (trees.length < 2400 && tries++ < 30000) {
-      let x, z;
-      if (tries <= verge.length * 2) {
-        let j = tries - 1,
-          a = verge[j >> 1],
-          b = verge[(j >> 1) + 1] || verge[1],
-          ang = Math.atan2(b.z - a.z, b.x - a.x),
-          d = (j % 2 ? 1 : -1) * (8 + rnd() * 3);
-        x = a.x + d * Math.sin(ang);
-        z = a.z - d * Math.cos(ang);
-      } else if (rnd() < 0.44) {
-        let a = RP[Math.floor(rnd() * RP.length)],
-          ang = rnd() * TAU,
-          d = 21 + rnd() * 26;
-        x = a.x + d * Math.sin(ang);
-        z = a.z + d * Math.cos(ang);
-      } else {
-        x = rnd() * 1100 - 450;
-        z = rnd() * 1700 - 760;
-      }
-      if (
-        (x > 160 && x < 525 && z > 30 && z < 380 && rnd() < 0.76) ||
-        !inPark(x, z) ||
-        busy[4 * (Math.floor(x + 640) + 1536 * Math.floor(z + 960)) + 3] ||
-        H(x, z) < 0.2
-      )
-        continue;
-      if (
-        (x > 212 && x < 313 && Math.abs(z - 236 - (x - 220) * 0.27) < 20) ||
-        Math.hypot(x - 74, z - 100) < 68 ||
-        Math.hypot(x + 165, z + 203) < 84 ||
-        Math.hypot(x - 327, z - 265) < 64
-      )
-        continue;
-      if (
-        LM.some((l) => Math.hypot(x - l.x, z - l.z) < l.clear) ||
-        trees.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 23)
-      )
-        continue;
-      const s = 1.05 + rnd() * 0.96;
-      trees.push({ x, z, y: H(x, z), t: rnd(), s });
-      oval(x - 2 * s, z + 2 * s, 4.3 * s, 3.2 * s, "#19391e43", -0.58);
-      oval(x, z, 1.2 * s, 0.9 * s, "#2438234a");
-    }
-
-    for (const t of trees) solids.push({ x: t.x, z: t.z, r: 0.42 });
+  for (const [x, z, form, scale] of groves) plant(x, z, form, scale, true, true);
+  for (let i = 0; i < context.byteLength; i += 6) {
+    const x = context.getInt16(i, true) / 10,
+      z = context.getInt16(i + 2, true) / 10;
+    const pilot = x > 126 && x < 530 && z > 30 && z < 368;
+    plant(x, z, Math.floor(context.getUint8(i + 4) / 64), context.getUint8(i + 5) / 154, pilot);
   }
   /* ---------- labels ---------- */
   const labels = [];
@@ -1673,7 +1582,6 @@ function initPark(D, detail, grid, quality) {
     started = true;
     $("intro").style.display = "none";
   }
-  $("go").onclick = begin;
 
   function start(d) {
     d = d || {};

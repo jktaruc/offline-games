@@ -18,6 +18,18 @@ function heritage({ scene, H, detail, solids, quality }) {
     materials[key] = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.79 });
     surface(materials[key], id, quality);
   }
+  const stucco = pixels("plastered_wall_02", "#bbafa1", quality);
+  materials.render = new T.MeshStandardMaterial({ map: stucco, vertexColors: true, roughness: 0.94 });
+  materials.render.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      `
+    vec3 lime=texture2D(map,vUv*.97).rgb;
+    float grain=texture2D(map,vUv*5.).g;
+    diffuseColor.rgb*=clamp((lime-.69)*2.5+vec3(.93,.98,1.09)+(grain-.69)*.65,.53,1.19);
+   `,
+    );
+  };
   // Bake static geometry once per landmark and material, including face-scale UVs.
   let batches, frame;
   function start(x, y, z, angle) {
@@ -36,12 +48,13 @@ function heritage({ scene, H, detail, solids, quality }) {
     }
   }
   function part(g, x, y, z, c, r = 0, key = "plain") {
+    if (key === "plain" && (c === wall || c === stone || c === trim)) key = "render";
     const b = (batches[key] ??= { position: [], color: [], uv: [], normal: [] });
     g.rotateY(r);
     g.translate(x, y, z);
     const { position: p, normal: n } = g.attributes;
     const col = new T.Color(c).convertSRGBToLinear(),
-      scale = key === "brick" ? 1.55 : 3;
+      scale = key === "brick" ? 1.3 : 3;
     for (let j = 0; j < (g.index?.count ?? p.count); j++) {
       const i = g.index ? g.index.getX(j) : j,
         u = p.getX(i),
@@ -52,7 +65,8 @@ function heritage({ scene, H, detail, solids, quality }) {
         d = n.getZ(i);
       b.position.push(u, v, w);
       b.normal.push(a, h, d);
-      const ao = 0.72 + 0.28 * Math.min(1, Math.max(0, v * 0.92));
+      const ao =
+        (0.6 + 0.4 * Math.min(1, Math.max(0, v * 0.94))) * (key === "render" && v > 7.9 ? 0.86 : 1);
       b.color.push(col.r * ao, col.g * ao, col.b * ao);
       b.uv.push(
         (Math.abs(a) > Math.abs(d) ? w : u) / scale,
@@ -160,7 +174,9 @@ function heritage({ scene, H, detail, solids, quality }) {
     }
   }
   // Fanlight, six-panel entrance, Doric portico and stepped cornice.
-  for (let i = 0; i < 4; i++) box(0, i * 0.135, 9.42, 6.94 - i * 0.25, 0.14, 3.4 - i * 0.39, "#b19a7a");
+  // Carry the first riser down into the sloping DEM without changing the tread level.
+  box(0, -1.1, 9.42, 6.94, 1.24, 3.4, "#b19a7a");
+  for (let i = 1; i < 4; i++) box(0, i * 0.135, 9.42, 6.94 - i * 0.25, 0.14, 3.4 - i * 0.39, "#b19a7a");
   box(0, 0.54, 8.56, 2.37, 2.56, 0.15, glass);
   box(0, 0.54, 8.65, 1.4, 2.56, 0.13, "#664526");
   for (const s of [-1, 1]) {
