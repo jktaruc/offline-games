@@ -1,0 +1,34 @@
+{
+  "char": "Pip",
+  "clip": "idle",
+  "torch": "off",
+  "fps": 30,
+  "viewport": [
+    448,
+    448
+  ],
+  "scale": {
+    "pxPerSkeletonUnit": 700.0
+  },
+  "errors": [],
+  "seam": {
+    "meanAbsDiff": 0.0
+  },
+  "soles": {
+    "left": {
+      "maxDriftPx": 0.0
+    },
+    "right": {
+      "maxDriftPx": 0.0
+    }
+  },
+  "chestBobPx": 2.447533013026204,
+  "headAngleRangeDeg": 7.792226013779197,
+  "holes": {
+    "maxAreaPx": 4
+  },
+  "frameToFrame": {
+    "maxMeanAbsDiff": 5.427021093909056,
+    "meanMeanAbsDiff": 2.374307246142363
+  }
+}

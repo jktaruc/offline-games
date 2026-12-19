@@ -37,8 +37,12 @@ function flight(park, audio, settings, guide) {
     perch.querySelector("span").textContent = species.action;
     perch.setAttribute("aria-label", species.action + " on nearby branch");
     marker.setAttribute("aria-label", species.action + " on marked branch");
-    land.querySelector("span").textContent = species.movement.includes("land") ? "Land" : "Return";
-    land.querySelector("i").innerHTML = svg(species.movement.includes("land") ? "down" : "home");
+    land.querySelector("span").textContent = species.movement.includes("land")
+      ? "Land"
+      : "Return";
+    land.querySelector("i").innerHTML = svg(
+      species.movement.includes("land") ? "down" : "home",
+    );
     land.setAttribute(
       "aria-label",
       species.movement.includes("land") ? "Land on the ground" : "Return to nearest roost",
@@ -94,13 +98,26 @@ function flight(park, audio, settings, guide) {
     $("hint").textContent = s;
     hintUntil = clock + seconds;
   }
+  // Place the two feet along the real branch instead of facing the same
+  // direction on every tree. Compensate at the orbit camera so the portrait
+  // remains three-quarter. The default launch bearing is unchanged.
+  let gripOffset = 0,
+    orbit = 0,
+    perchHeading = 0;
+  function branchAngle(site) {
+    if (!site || species.id !== "cockatoo") return 0;
+    const offset = atan2(-site.out.z, site.out.x) + site.yaw - lens.yaw;
+    return offset - PI * Math.round(offset / PI);
+  }
   function reset(site) {
     const p = perches[site];
     grippedAt = droppedAt = -Infinity;
     position.copy(p.pos);
     position.y += species.grip;
     heading = chaseYaw = p.yaw;
-    stance = lens.yaw;
+    gripOffset = orbit = branchAngle(p);
+    perchHeading = heading;
+    stance = lens.yaw + gripOffset;
     restBlend = 1;
     state = species.rest;
     yawDrag = tilt = pitch = roll = velocity = rise = boost = 0;
@@ -122,7 +139,7 @@ function flight(park, audio, settings, guide) {
     if (onFoot()) {
       droppedAt = species.grip < 0 ? clock : -Infinity;
       ({ velocity, rise, boost } = controls.launch());
-      if (usedLook) heading += yawDrag;
+      if (usedLook) heading += yawDrag - (first ? 0 : orbit);
       chaseYaw = heading;
       yawDrag = tilt = 0;
       hint("Hold to climb · Release to glide", 3);
@@ -152,7 +169,9 @@ function flight(park, audio, settings, guide) {
     for (const p of perches) {
       const d = position.distanceTo(p.pos);
       if (d > limit) continue;
-      const angle = delta(atan2(p.pos.x - position.x, position.z - p.pos.z) - heading - yawDrag);
+      const angle = delta(
+        atan2(p.pos.x - position.x, position.z - p.pos.z) - heading - yawDrag,
+      );
       const score = limit === Infinity ? d : d * (1.2 - 0.71 * cos(angle)) + (d < 5 ? 13 : 0);
       if (score < best) {
         best = score;
@@ -174,7 +193,10 @@ function flight(park, audio, settings, guide) {
         let score = Math.abs(r - range) + r * (1 - cos(a - heading)) * 1.4;
         if (score >= best || margin(x, z) < 1 || obstacle(x, z) > -Infinity) continue;
         const y = H(x, z);
-        if (y < -0.12 || trees.some((t) => (x - t.x) ** 2 + (z - t.z) ** 2 < 3 * t.scale * t.scale))
+        if (
+          y < -0.12 ||
+          trees.some((t) => (x - t.x) ** 2 + (z - t.z) ** 2 < 3 * t.scale * t.scale)
+        )
           continue;
         // Prefer open ground with room to flare after passing a building.
         for (const radius of [3, 7, 11]) {
@@ -245,7 +267,8 @@ function flight(park, audio, settings, guide) {
     profile.push(to.y);
     const slope = Math.max(7, len * 0.78) / count;
     for (let i = 1; i < count; i++) profile[i] = Math.max(profile[i], profile[i - 1] - slope);
-    for (let i = count - 1; i > 0; i--) profile[i] = Math.max(profile[i], profile[i + 1] - slope);
+    for (let i = count - 1; i > 0; i--)
+      profile[i] = Math.max(profile[i], profile[i + 1] - slope);
     // Round the shoulders of the profile without ever dropping below the envelope.
     for (let j = 0; j < 6; j++) {
       const copy = profile.slice();
@@ -294,6 +317,8 @@ function flight(park, audio, settings, guide) {
       approach = null;
       velocity = rise = pitch = 0;
       if (a.site) heading = a.site.yaw;
+      gripOffset = branchAngle(a.site);
+      perchHeading = heading;
       yawDrag = tilt = 0;
       usedLook = false;
       if (a.drink && species.movement.includes("skim")) {
@@ -457,9 +482,26 @@ function flight(park, audio, settings, guide) {
       bot.pose(1, clock, true, false, 0, 0, 0, first);
     }
     bot.root.position.copy(position);
-    stance = smooth(stance, rest ? lens.yaw : flare * lens.yaw, rest ? 7 : 14, dt);
+    const offset = rest ? gripOffset : branchAngle(approach?.site);
+    orbit = smooth(orbit, (rest ? 1 : flare) * offset, 9, dt);
+    const planted = state === "Perched";
+    const targetAngle = (rest ? 1 : flare) * (lens.yaw + offset);
+    const turn = planted ? heading - perchHeading : 0;
+    if (species.id !== "cockatoo") stance = smooth(stance, targetAngle, rest ? 7 : 14, dt);
+    else if (planted) stance = targetAngle + turn;
+    else stance += delta(targetAngle - stance) * (1 - exp(-dt * 14));
     bot.root.rotation.y = -heading + stance;
-    bot.pose(dt, clock, rest, flapping || !!(approach && rise > 1), flare, roll, pitch, first);
+    bot.pose(
+      dt,
+      clock,
+      rest,
+      flapping || !!(approach && rise > 1),
+      flare,
+      roll,
+      pitch,
+      first,
+      state === "Landed",
+    );
     if (guide.feeding) species.feedPose(bot, guide.feeding);
     shadow.visible = ground > -0.23 && clearance < 5;
     if (shadow.visible) {
@@ -468,7 +510,7 @@ function flight(park, audio, settings, guide) {
       shadow.material.opacity = 0.52 / (1 + clearance);
     }
     chaseYaw += delta(heading - chaseYaw) * (1 - exp(-dt * (first ? 40 : 7)));
-    const a = (first ? heading : chaseYaw) + yawDrag;
+    const a = (first ? heading : chaseYaw - orbit) + yawDrag;
     // Frame both animals on a shared branch, then ease back to the player on departure.
     const shared = rest && !first && guide.familyBranch;
     const blend = 1 - exp(-dt * 7);
@@ -493,7 +535,11 @@ function flight(park, audio, settings, guide) {
     } else {
       aim.add(familyOffset);
       const slope = clamp(
-        T.MathUtils.lerp(species.grip < 0 ? 0.43 : 0.355, 0.12, restBlend) -
+        T.MathUtils.lerp(
+          species.grip < 0 ? 0.43 : 0.355,
+          species.id === "cockatoo" ? 0.036 : 0.12,
+          restBlend,
+        ) -
           tilt -
           pitch * (sway ? 0.58 : 0.27),
         -0.94,
@@ -543,7 +589,14 @@ function flight(park, audio, settings, guide) {
     }
     camera.updateMatrixWorld();
     park.updateLight(clock);
-    guide.update(position, heading + (rest && usedLook ? yawDrag : 0), rest, approach, dt, heading);
+    guide.update(
+      position,
+      heading + (rest && usedLook ? yawDrag - (first ? 0 : orbit) : 0),
+      rest,
+      approach,
+      dt,
+      heading,
+    );
     renderer.render(scene, camera);
     audio.tick(velocity, flapping);
     updateHud(rest, clearance);

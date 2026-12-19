@@ -4,6 +4,22 @@
 const wildlifeSkin = typeof Image === "undefined" ? null : new Image();
 if (wildlifeSkin) wildlifeSkin.src = "../through-wild-eyes/wildlife.webp";
 
+// Pip's UVs occupy a second sheet. Only request it for a playable bird.
+// Keep the small neutral texture bound if either sheet fails to decode.
+function pipPlumage(material) {
+  if (typeof Image === "undefined" || material.userData.pip) return;
+  const sheet = new Image();
+  material.userData.pip = sheet;
+  sheet.onload = () => {
+    const texture = new THREE.Texture(sheet);
+    texture.anisotropy = 2;
+    texture.needsUpdate = true;
+    material.uniforms.plumage.value = texture;
+    material.uniforms.pipReady.value = 1;
+  };
+  sheet.src = "../through-wild-eyes/pip.webp";
+}
+
 function animalMaterial(scene) {
   if (scene.userData.coat) return scene.userData.coat;
   const T = THREE;
@@ -12,6 +28,8 @@ function animalMaterial(scene) {
   const uniforms = {
     atlas: { value: flat },
     ready: { value: 0 },
+    plumage: { value: flat },
+    pipReady: { value: 0 },
     skyPhase: { value: scene.userData.skyPhase || 0 },
   };
   function install() {
@@ -21,7 +39,6 @@ function animalMaterial(scene) {
     tex.needsUpdate = true;
     uniforms.atlas.value = tex;
     uniforms.ready.value = 1;
-    flat.dispose();
   }
   if (wildlifeSkin) {
     if (wildlifeSkin.complete) install();
@@ -51,7 +68,8 @@ function animalMaterial(scene) {
     varying vec3 n,v,paint,info;
     varying vec2 coord;
     uniform float skyPhase,ready;
-    uniform sampler2D atlas;
+    uniform sampler2D atlas,plumage;
+    uniform float pipReady;
     void main(){
       vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
       vec3 V=normalize(v);
@@ -68,10 +86,38 @@ function animalMaterial(scene) {
       vec3 sun=mix(vec3(.58,.53,.42),vec3(.74,.37,.19),dusk);
       sun*=mix(vec3(1.),vec3(.33,.45,.74),night);
       vec3 tint=ambient+sun*smoothstep(-.20,1.,light);
-      vec3 photo=texture2D(atlas,coord).rgb;
-      float useMap=ready*info.x;
-      vec3 base=mix(paint,photo*photo, useMap)*info.y;
+      // 5 plumage, 6 bill, 7 cornea, 8 crest and 9 down. The last two
+      // sample isolated vanes over black. Restore their edge colour before
+      // depth testing, so thin barbs need no transparency sorting.
       float kind=info.z;
+      bool pip=kind>4.5;
+      vec2 st=coord;
+      if(pip && kind<5.5){
+        // A cornea moves above the lid. Exclude the baked pupil at
+        // fragment resolution so closing the eye reveals only skin.
+        vec2 offset=(coord-vec2(286./1254.,1.-230./1254.))*1254.;
+        float radius=length(offset);
+        if(radius<34.){
+          float arc=2.*(offset.x*offset.x)/1156.-1.;
+          st=vec2(286.+offset.x,1254.-230.+41.+.26*offset.y+arc*3.)/1254.;
+        }
+      }
+      vec3 photo=pip?texture2D(plumage,st).rgb:texture2D(atlas,coord).rgb;
+      float useMap=(pip?pipReady:ready)*info.x;
+      if(pip){
+        if(kind>7.5 && useMap>.5){
+          if(photo.r<.42)discard;
+          if(kind>8.5){
+            photo=mix(vec3(.94,.89,.83),photo,smoothstep(.77,.97,photo.r));
+          } else photo/=max(photo.r,.75);
+        }
+        if(kind<5.5 || kind>7.5){
+          tint=mix(tint,ambient+sun*.58,.32)*vec3(1.04,1.01,.97);
+          if(kind<8.5 && kind>7.5)tint+=vec3(.20,.17,.03)*(1.-.75*night);
+          kind=0.;
+        } else kind=kind<6.5?3.:4.;
+      }
+      vec3 base=mix(paint,photo*photo, useMap)*info.y;
       float gloss=max(dot(normalize(L+V),N),0.);
       vec3 result=base*tint;
       if(kind<1.5){
@@ -108,8 +154,7 @@ function wildlifeMesh(scene) {
     return g;
   }
   function grid(bone, rows, cols, tint, kind, at) {
-    if (!parts.has(bone))
-      parts.set(bone, { xyz: [], uv: [], tint: [], info: [], index: [] });
+    if (!parts.has(bone)) parts.set(bone, { xyz: [], uv: [], tint: [], info: [], index: [] });
     const a = parts.get(bone),
       start = a.xyz.length / 3,
       rgb = new T.Color(tint).convertSRGBToLinear();

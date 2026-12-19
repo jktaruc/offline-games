@@ -1,0 +1,80 @@
+{
+ "pass": true,
+ "kind": "idle",
+ "hero": "Pip",
+ "checks": [
+  {
+   "id": "errors",
+   "value": 0,
+   "limit": {
+    "equals": 0
+   },
+   "pass": true,
+   "note": "runtime errors during capture"
+  },
+  {
+   "id": "seamMeanAbsDiff",
+   "value": 0,
+   "limit": {
+    "max": 0.5
+   },
+   "pass": true,
+   "note": "unlit last frame against first"
+  },
+  {
+   "id": "soleDriftPx",
+   "value": 0,
+   "limit": {
+    "max": 1
+   },
+   "pass": true,
+   "note": "max over soles of drift from first position"
+  },
+  {
+   "id": "chestBobPx",
+   "value": 2.447533013026204,
+   "limit": {
+    "min": 0.8,
+    "max": 3
+   },
+   "pass": true,
+   "note": "chest bone y range"
+  },
+  {
+   "id": "headAngleRangeDeg",
+   "value": 7.792226013779197,
+   "limit": {
+    "max": 8
+   },
+   "pass": true,
+   "note": "head bone world rotation range"
+  },
+  {
+   "id": "framePopMeanAbsDiff",
+   "value": 5.427021093909056,
+   "limit": {
+    "max": 6
+   },
+   "pass": true,
+   "note": "largest frame-to-frame change over the figure (0-255)"
+  },
+  {
+   "id": "framePopRatio",
+   "value": 2.286,
+   "limit": {
+    "max": 3.2
+   },
+   "pass": true,
+   "note": "largest frame step / mean frame step"
+  },
+  {
+   "id": "holeMaxAreaPx",
+   "value": 4,
+   "limit": {
+    "max": 12
+   },
+   "pass": true,
+   "note": "largest background region enclosed by the figure"
+  }
+ ]
+}

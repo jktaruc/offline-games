@@ -84,7 +84,7 @@ test("each flock companion mirrors its own wingbeat", () => {
   }
 });
 
-test("Juveniles have different geometry, reuse their rig and share one coat map", () => {
+test("Juveniles have different geometry, reuse their rig and share the coat material", () => {
   const park = { scene: new THREE.Scene(), rigs: new Map() };
   const materials = new Set();
   for (const id of ["cockatoo", "fox"]) {
@@ -124,4 +124,41 @@ test("Folded flying fox membranes stay still while the head looks around", () =>
   assert.notEqual(rig.head.rotation.y, gaze);
   rig.pose(0.05, 1.05, false, true, 0, 0, 0.1, false);
   assert.ok(web.version > version);
+});
+
+test("Pip follows the seven-second idle, blinking without shifting the grip", () => {
+  const { root, head, pose } = profiles.cockatoo.model(new THREE.Scene(), false);
+  const crest = root.getObjectByName("Pip crest");
+  const toes = root.getObjectByName("Pip toes");
+  const eyes = root.getObjectByName("Pip eyes");
+  const samples = [];
+  for (let i = 0; i <= 210; i++) {
+    pose(1 / 30, i / 30, true, false, 0, 0, 0, false);
+    root.updateMatrixWorld(true);
+    samples.push({
+      head: head.matrixWorld.toArray(),
+      crest: crest.matrixWorld.toArray(),
+      grip: toes.matrixWorld.toArray(),
+      open: eyes.scale.y,
+    });
+  }
+  const first = samples[0];
+  assert.deepEqual(samples[210], first);
+  assert.deepEqual(
+    samples.flatMap((p, i) => (p.open < 0.04 ? [i] : [])),
+    [46, 125, 160],
+  );
+  assert.ok(samples.every((p) => p.grip.every((n, i) => n === first.grip[i])));
+  assert.ok(samples[159].head[13] < first.head[13] - 0.008);
+  assert.ok(samples[92].head[13] > first.head[13] + 0.005);
+  assert.ok(samples[46].crest[14] < first.crest[14] - 0.007);
+  pose(1, 0, false, true, 0, 0, 0, false);
+  assert.ok(crest.rotation.x > 0.5 && crest.scale.z < 0.5);
+  pose(1, 0, true, false, 0, 0, 0, false, true);
+  assert.ok(toes.scale.y < 0.25);
+  root.updateMatrixWorld(true);
+  const tail = root.children[0].children[0];
+  assert.ok(new THREE.Box3().setFromObject(tail).min.y > 0, "tail should clear the ground");
+  pose(1, 0, true, false, 0, 0, 0, false);
+  assert.equal(toes.scale.y, 1);
 });

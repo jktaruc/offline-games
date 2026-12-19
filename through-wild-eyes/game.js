@@ -237,7 +237,7 @@ function chooseMode(mode) {
               ? "Morning chorus"
               : "Before dawn"
             : bird
-              ? "Sulphur-crested"
+              ? "Cockatoo"
               : "Grey-headed";
   }
 }

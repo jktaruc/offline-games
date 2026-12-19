@@ -110,11 +110,13 @@ with sync_playwright() as api:
         tap("home")
         tap("cockatoo")
         status("cockatoo", "Perched")
+        p.wait_for_function("park.scene.userData.coat.uniforms.pipReady.value===1")
         tap("pause")
         tap("home")
         tap("living")
         tap("cockatoo")
         status("cockatoo", "Perched")
+        p.wait_for_function("park.scene.userData.coat.uniforms.pipReady.value===1")
         tap("cue")
         p.wait_for_function("simulation.animal.meals===1")
         tap("pause")
@@ -140,6 +142,7 @@ with sync_playwright() as api:
         p.wait_for_selector("#intensities button")
         tap("ok")
         status("cockatoo", "Perched")
+        p.wait_for_function("park.scene.userData.coat.uniforms.pipReady.value===1")
         assert p.evaluate("trip.kind==='survival' && trip.days===0")
         print(
             "Airplane reload, preferences, Low, both animals, feeding and all five modes OK"

@@ -1,8 +1,10 @@
 # Through Wild Eyes
 
-Choose one of five modes, then tap the cockatoo or flying fox. The setting is a real landscape. Let the scenery give it away.
+Choose one of five modes, then tap **Pip** (the sulphur-crested cockatoo) or **Flying Fox**. The setting is a real landscape. Let the scenery give it away.
 
-[Compare the animal models](docs/benchmark/comparison.jpg) · [See the young and flock birds](docs/benchmark/models.jpg) · [Watch flight and landing](docs/benchmark/flight.mp4)
+[Watch Pip take flight](docs/benchmark/pip.mp4) · [See Pip perched](docs/benchmark/cockatoo-portrait.jpg) · [Compare adults, young and flock birds](docs/benchmark/models.jpg)
+
+For a quiet introduction, tap **Free Roam** and **Pip**. Drag around him while perched. Hold **Take off** to climb, release to glide and tap **Perch** to come back to a branch. The camera button switches between third person and first person. The same bird is available in all five modes, with the existing cockatoo saves.
 
 ## Life Story
 

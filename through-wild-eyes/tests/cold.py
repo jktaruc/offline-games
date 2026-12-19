@@ -1,7 +1,7 @@
 """Cold Medium touch sample. Use fresh contexts. Measure simulated networking separately from local suite."""
 
 from playwright.sync_api import sync_playwright
-import os
+import os, sys
 
 with sync_playwright() as api:
     browser = api.chromium.launch(
@@ -34,7 +34,8 @@ with sync_playwright() as api:
         }).observe(hud,{attributes:true});
     });""")
     page.goto("http://localhost:3000/through-wild-eyes/", wait_until="domcontentloaded")
-    page.locator("#fox").tap()
+    animal = "cockatoo" if "--pip" in sys.argv else "fox"
+    page.locator("#" + animal).tap()
     page.wait_for_function("window.firstHUD>0")
     print(
         page.evaluate("""async()=>{
@@ -47,6 +48,8 @@ with sync_playwright() as api:
           bodyBytes:performance.getEntriesByType('resource').reduce((s,r)=>s+r.encodedBodySize,0)};
     }""")
     )
+    if animal == "cockatoo":
+        page.wait_for_function("park.scene.userData.coat.uniforms.pipReady.value===1")
     page.locator("#flap").tap()
     page.wait_for_selector("#hud[data-state=Gliding]")
     print("Flight input OK")

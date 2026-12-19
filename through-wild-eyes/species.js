@@ -24,7 +24,7 @@ const wildlife = {
     approach: "Perching",
     action: "Perch",
     launch: "Take off",
-    camera: { chase: 1.38, close: 0.785, eye: 0.31, centre: 0.185, yaw: 1.69 },
+    camera: { chase: 1.38, close: 0.714, eye: 0.316, centre: 0.207, yaw: 2.31 },
     range: 48,
     span: 1,
     diet: ["seed", "berries"],

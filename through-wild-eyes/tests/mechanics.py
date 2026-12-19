@@ -79,7 +79,15 @@ with sync_playwright() as a:
             site,
             arrival,
         )
-    print("24 short flights and branch contacts OK")
+        # The feet are separated along local X and should lie on the
+        # branch axis, even when the chase camera faces across the tree.
+        assert page.evaluate("""()=>{
+          const axis=park.perches[sim.contact].out;
+          const root=park.rigs.get("cockatoo").root;
+          const span=new THREE.Vector3(1,0,0).applyQuaternion(root.quaternion);
+          return Math.abs(axis.dot(span)) > .99999;
+        }"""), site
+    print("24 short flights and aligned branch contacts OK")
     for delay in (1.9, 2.5, 3.1, 4.1):
         page.evaluate("sim.reset(0)")
         page.keyboard.press("Space")
