@@ -115,7 +115,7 @@ with sync_playwright() as a:
         if animal == "fox":
             ticks[66] = "grip-turn"
         if animal == "cockatoo":
-            p.wait_for_function("park.scene.userData.coat.uniforms.pipReady.value===1")
+            p.wait_for_function("park.scene.userData.coat.uniforms.ready.value===1")
         if wingbeat:
             ticks = {}
         if pip:

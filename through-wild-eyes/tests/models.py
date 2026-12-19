@@ -33,9 +33,8 @@ with sync_playwright() as a:
     ]:
         p.add_script_tag(path=root / name)
     p.evaluate("wildlifeSkin.decode()")
-    p.evaluate("pipPlumage(animalMaterial(window.study=new THREE.Scene())); study.userData.coat.userData.pip.decode()")
     data = p.evaluate("""()=>{
-    const T=THREE,scene=study, camera=new T.OrthographicCamera(-1,1,1,-1,.01,8);
+    const T=THREE,scene=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,.01,8);
     const r=new T.WebGLRenderer({antialias:true});r.outputEncoding=T.sRGBEncoding;r.setSize(720,540);
     scene.background=new T.Color(0x405862);
     const light=new T.DirectionalLight(0xfff0ce,1.03);
@@ -53,9 +52,9 @@ with sync_playwright() as a:
       for(const young of [false,true]){
         const rig=wildlife[id].model(scene,young);
         rig.pose(1,.5,true,false,0,0,0,false);
-        const y=bird?.203:-.17;
-        if(bird)snap(-1,.12,-.86,.176,0,.78);else snap(1,.13,-.82,y,0,.68);
-        if(bird)snap(-1,.02,-.35,.332,-.049,.37);else snap(1,.02,-.14,-.274,-.045,.32);
+        const y=bird?.18:-.17;
+        snap(bird?-1:1,.13,-.82,y,0,.68);
+        snap(bird?-1:1,.02,-.14,bird?.289:-.274,bird?-.080:-.045,.32);
         for(let i=0;i<45;i++)rig.pose(1/60,i/60,false,false,0,0,0,false);
         snap(.08,1,.82,.13,bird?.025:-.09,1.23);
         rig.root.visible=false;
@@ -71,7 +70,6 @@ with sync_playwright() as a:
     snap(.5,.48,-1,0,0,1.18);
     snap(.1,1,.65,0,0,1.18);
     const skin=scene.userData.coat.uniforms;
-    if(!skin.pipReady.value || skin.plumage.value.image.width!==1024) throw Error("Pip missing");
     if(!skin.ready.value || skin.atlas.value.image.width!==1024) throw Error("Atlas missing");
     return frames;
     }""")
@@ -108,7 +106,6 @@ with sync_playwright() as a:
     print("Review links after offline installation PASS")
     # The atlas is extra detail. Losing it must leave an operable colour rig.
     plain = b.new_page(viewport={"width": 390, "height": 844}, service_workers="block")
-    plain.route("**/pip.webp", lambda route: route.abort())
     plain.route("**/wildlife.webp", lambda route: route.abort())
     plain.set_default_timeout(65000)
     plain.goto(base)
@@ -117,7 +114,6 @@ with sync_playwright() as a:
     plain.wait_for_selector("#hud[data-state=Perched]")
     plain.wait_for_function("wildlifeSkin.complete && !wildlifeSkin.naturalWidth")
     assert plain.evaluate("park.scene.userData.coat.uniforms.ready.value===0")
-    assert plain.evaluate("park.scene.userData.coat.uniforms.pipReady.value===0")
     plain.click("#flap")
     plain.wait_for_selector("#hud[data-state=Gliding]")
     assert plain.is_hidden("#error")

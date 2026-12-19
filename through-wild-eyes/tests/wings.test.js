@@ -131,6 +131,11 @@ test("Pip follows the seven-second idle, blinking without shifting the grip", ()
   const crest = root.getObjectByName("Pip crest");
   const toes = root.getObjectByName("Pip toes");
   const eyes = root.getObjectByName("Pip eyes");
+  const vanes = crest.children[0].geometry.attributes.position;
+  // Furthest swept-back vertex in the resting pose belongs to the longest plume.
+  let tip = 0;
+  for (let i = 1; i < vanes.count; i++) if (vanes.getZ(i) > vanes.getZ(tip)) tip = i;
+  const tipHeight = () => vanes.getY(tip);
   const samples = [];
   for (let i = 0; i <= 210; i++) {
     pose(1 / 30, i / 30, true, false, 0, 0, 0, false);
@@ -138,6 +143,7 @@ test("Pip follows the seven-second idle, blinking without shifting the grip", ()
     samples.push({
       head: head.matrixWorld.toArray(),
       crest: crest.matrixWorld.toArray(),
+      tip: tipHeight(),
       grip: toes.matrixWorld.toArray(),
       open: eyes.scale.y,
     });
@@ -152,8 +158,12 @@ test("Pip follows the seven-second idle, blinking without shifting the grip", ()
   assert.ok(samples[159].head[13] < first.head[13] - 0.008);
   assert.ok(samples[92].head[13] > first.head[13] + 0.005);
   assert.ok(samples[46].crest[14] < first.crest[14] - 0.007);
-  pose(1, 0, false, true, 0, 0, 0, false);
-  assert.ok(crest.rotation.x > 0.5 && crest.scale.z < 0.5);
+  assert.ok(first.tip < 0.01 && samples[92].tip > 0.08);
+  assert.ok(samples.filter((p) => p.tip < 0.01).length > 140);
+  for (let i = 1; i < samples.length; i++)
+    assert.ok(Math.abs(samples[i].tip - samples[i - 1].tip) < 0.015);
+  pose(1, 92 / 30, false, true, 0, 0, 0, false);
+  assert.equal(tipHeight(), first.tip, "the crest folds in flight even at the alert beat");
   pose(1, 0, true, false, 0, 0, 0, false, true);
   assert.ok(toes.scale.y < 0.25);
   root.updateMatrixWorld(true);

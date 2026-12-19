@@ -84,19 +84,15 @@ One isolated [cold Chromium run](../tests/cold.py) used Medium, 390 × 844 touch
 
 ## Pip
 
-The new [character](PIP.md) adds a 191,278 byte texture. The offline installer caches it in version 7. The 3D scene requests the texture on the first detailed cockatoo and shares the GPU copy between both ages. Its 1,024 square RGBA texture with mipmaps costs about 5.33 MiB in addition to the shared atlas. The new captures are outside the install list.
+[Pip](PIP.md) uses the original shared wildlife atlas again. Removing the additional 191,278-byte WebP saves about 5.33 MiB of GPU memory for the 1,024 × 1,024 RGBA texture and mipmaps. The new captures are outside the install list.
 
 |Isolated character, [test](../tests/models.py)|Draw calls|Triangles|
 |---|---:|---:|
-|Pip perched|8|17,890|
-|Pip gliding|11|19,798|
-|Previous cockatoo perched|7|13,436|
-|Previous cockatoo gliding|10|19,768|
+|Pip perched|8|15,116|
+|Pip gliding|11|20,488|
+|Superseded Pip perched|8|17,890|
+|Superseded Pip gliding|11|19,798|
 
-The extra draw lets the pads and claws flatten on land independently of the legs. Perched and extended poses meet the 11 draw and 22,000 triangle limits. During the short wing transition both folded and open meshes can be submitted. The new opening angle also changes how much park geometry is in view. Low, 768 × 1,024 tablet emulation at 419 × 559 pixels submitted 30 draws and 121,700 triangles when perched in both Chromium 156 (WebGL 1 forced) and WebKit 26.5. The flying fox roost still used 24 draws and 94,787 triangles.
+The independently folding crest is a single draw. Perched and extended poses meet the 11 draw and 22,000 triangle limits. During the short wing transition both folded and open meshes can be submitted.
 
-The first local Medium Chromium run using `tests/cold.py --pip` reported 5.846 s to the first HUD state, 2,611,129 encoded bytes and 33 draws / 120,842 triangles at 458 × 992. Ten software-rendered intervals measured 1.86 Hz. The run used a cold 390 × 844 viewport, DPR 3, no service worker, 10 Mbit/s down, 2 Mbit/s up and 80 ms latency. This missed the five-second target. The HUD measurement does not wait for optional surface detail. The test separately verified that the texture loaded and touch launch reached gliding. Browser emulation does not establish sustained device FPS or compatibility with a physical iPad mini 4 running iPadOS 15.8.7.
-
-The cache upgrade test installed the previous version 6 worker from 7752390 and activated version 7 on the same local origin. With the network disconnected, the game kept the earlier adventure, journal, world and Explorer sentinel values and rendered [Pip at the saved feeding branch](benchmark/seeds.jpg) and the flying fox at the blossom. Blocking both atlas requests in a fresh session still allowed a launch and glide with fallback colours.
-
-A repeat after the browser suites finished measured 3.425 s, 2,611,469 encoded bytes and 3.47 Hz under the same network and viewport settings. The buffer and draw counts matched, and touch launch succeeded. Only one of the two runs met five seconds. Neither is a physical-device result.
+A local Medium Chromium run using `tests/cold.py --pip` reported 3.930 s to the first HUD state, 2,413,512 encoded bytes and 33 draws / 118,068 triangles at 458 × 992. Ten software-rendered intervals measured 4.32 Hz. The run used a cold 390 × 844 viewport, DPR 3, no service worker, 10 Mbit/s down, 2 Mbit/s up and 80 ms latency. The HUD measurement does not wait for optional surface detail. The test separately verified that the texture loaded and touch launch reached gliding. Browser emulation does not establish sustained device FPS or compatibility with a physical iPad mini 4 running iPadOS 15.8.7.

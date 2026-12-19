@@ -49,7 +49,7 @@ with sync_playwright() as api:
     }""")
     )
     if animal == "cockatoo":
-        page.wait_for_function("park.scene.userData.coat.uniforms.pipReady.value===1")
+        page.wait_for_function("park.scene.userData.coat.uniforms.ready.value===1")
     page.locator("#flap").tap()
     page.wait_for_selector("#hud[data-state=Gliding]")
     print("Flight input OK")

@@ -8,7 +8,7 @@ function makeFlock(park) {
     trunk = {},
     wing = {},
     tip = {};
-  parrotFace(kit, face);
+  parrotFace(kit, face, false, true);
   const skull = build(face);
   skull.geometry.translate(0, 0.042, -0.141);
   grid(trunk, 10, 10, 0xf8f6f0, 0, (t, u) => {

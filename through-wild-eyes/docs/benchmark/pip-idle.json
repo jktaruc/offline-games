@@ -25,10 +25,10 @@
   "chestBobPx": 2.447533013026204,
   "headAngleRangeDeg": 7.792226013779197,
   "holes": {
-    "maxAreaPx": 4
+    "maxAreaPx": 1
   },
   "frameToFrame": {
-    "maxMeanAbsDiff": 5.427021093909056,
-    "meanMeanAbsDiff": 2.374307246142363
+    "maxMeanAbsDiff": 4.776032688501564,
+    "meanMeanAbsDiff": 1.6229805228301366
   }
 }

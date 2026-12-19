@@ -1,5 +1,5 @@
 // Control only this game's pages. Never write into the explorer's cache.
-const name = "through-wild-eyes-7";
+const name = "through-wild-eyes-8";
 const park = "../parramatta-park-v2/";
 const core = [
   "./",
@@ -10,7 +10,6 @@ const core = [
   "habitat.js",
   "coat.js",
   "wildlife.webp",
-  "pip.webp",
   "cockatoo.js",
   "flying-fox.js",
   "motion.js",

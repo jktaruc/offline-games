@@ -51,7 +51,7 @@
   },
   {
    "id": "framePopMeanAbsDiff",
-   "value": 5.427021093909056,
+   "value": 4.776032688501564,
    "limit": {
     "max": 6
    },
@@ -60,7 +60,7 @@
   },
   {
    "id": "framePopRatio",
-   "value": 2.286,
+   "value": 2.943,
    "limit": {
     "max": 3.2
    },
@@ -69,7 +69,7 @@
   },
   {
    "id": "holeMaxAreaPx",
-   "value": 4,
+   "value": 1,
    "limit": {
     "max": 12
    },

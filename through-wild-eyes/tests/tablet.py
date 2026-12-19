@@ -57,7 +57,6 @@ with sync_playwright() as api:
     )
     p.wait_for_function("park.scene.userData.coat.uniforms.ready.value===1")
     print(engine, b.version, data, errors)
-    p.wait_for_function("park.scene.userData.coat.uniforms.pipReady.value===1")
     assert data["q"] == 0 and data["width"] * data["height"] <= 235000
     if engine == "chromium":
         assert not data["gl2"]
