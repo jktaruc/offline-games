@@ -572,7 +572,9 @@ function flight(park, audio, settings, guide) {
     familyOffset.multiplyScalar(1 - blend);
     if (shared) familyOffset.addScaledVector(shared.out, -0.205 * blend);
     const dist = rest
-      ? lens.close * (shared ? 1.34 : 1)
+      ? guide.escorting
+        ? 1.92
+        : lens.close * (shared ? 1.34 : 1)
       : Math.max(lens.chase, (lens.chase * 0.86) / Math.min(1, camera.aspect * 1.16));
     chaseDist = smooth(chaseDist, dist, 3.6, dt);
     const airHeight = species.grip < 0 ? 0.115 : 0.228;
@@ -592,7 +594,7 @@ function flight(park, audio, settings, guide) {
       const slope = clamp(
         T.MathUtils.lerp(
           species.grip < 0 ? 0.43 : 0.355,
-          river ? 0.23 : species.id === "cockatoo" ? 0.036 : 0.12,
+          guide.escorting ? 0.39 : river ? 0.23 : species.id === "cockatoo" ? 0.036 : 0.12,
           restBlend,
         ) -
           tilt -

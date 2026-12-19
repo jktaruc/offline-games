@@ -397,5 +397,61 @@ function blackDuck(scene) {
         side * (0.24 + 0.34 * Math.min(1, speed)) * sin(paddle) * (1 - lift);
     }
   }
-  return { root, head, pose };
+  // Short bill, round cheeks and downy back, all in one draw per youngster.
+  function duckling() {
+    const part = {};
+    loft(
+      part,
+      [
+        [-0.087, 0.016, 0, 0],
+        [-0.048, 0.016, 0.043, 0.042],
+        [0.012, 0.012, 0.048, 0.043],
+        [0.068, 0.018, 0.032, 0.026],
+        [0.109, 0.037, 0, 0],
+      ],
+      0x705034,
+      (t, v) => [12 + 810 * t, 48 + 660 * v],
+      14,
+      18,
+    );
+    loft(
+      part,
+      [
+        [-0.09, 0.071, 0, 0],
+        [-0.077, 0.074, 0.029, 0.031],
+        [-0.052, 0.075, 0.037, 0.039],
+        [-0.029, 0.072, 0.031, 0.033],
+        [-0.014, 0.067, 0, 0],
+      ],
+      0xe3bd72,
+      (t, v) => [30 + 1180 * t, 785 + 451 * v],
+      14,
+      20,
+    );
+    loft(
+      part,
+      [
+        [-0.126, 0.063, 0, 0],
+        [-0.117, 0.064, 0.015, 0.005],
+        [-0.089, 0.067, 0.014, 0.008],
+        [-0.078, 0.07, 0.015, 0.011],
+      ],
+      0x463832,
+      null,
+      8,
+      12,
+      3,
+    );
+    for (const side of [-1, 1])
+      grid(part, 4, 12, 0x16110e, 4, (t, u) => [
+        side * (0.034 + 0.004 * Math.sqrt(1 - t * t)),
+        0.08 + 0.005 * t * sin(2 * PI * u),
+        -0.064 + 0.005 * t * cos(2 * PI * u),
+      ]);
+    const chick = kit.build(part);
+    chick.material = material;
+    chick.name = "Duckling";
+    return chick;
+  }
+  return { root, head, pose, duckling };
 }

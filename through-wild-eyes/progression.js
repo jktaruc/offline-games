@@ -29,7 +29,7 @@ class FieldJournal {
           ? [...new Set(known.filter((x) => Number.isInteger(x) && x >= 0 && x < 24))]
           : [],
         glide: countOf(prior?.glide),
-        ...(id === "duck" ? { swim: countOf(prior?.swim) } : {}),
+        ...(id === "duck" ? { swim: countOf(prior?.swim), family: prior?.family === true } : {}),
         flights: countOf(prior?.flights),
         meals: countOf(prior?.meals ?? legacy?.meals),
         drinks: countOf(prior?.drinks),
@@ -80,6 +80,7 @@ class FieldJournal {
       return [
         ["First splashdown", a.flights >= 1],
         ["First dabble", a.meals >= 1],
+        ["Family fed", a.family],
         ["River explorer", a.sites.length === 5],
         ["Species mastery", this.skills(id).every(([, n, goal]) => n >= goal)],
       ];

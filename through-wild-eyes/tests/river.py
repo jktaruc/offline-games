@@ -81,13 +81,24 @@ with sync_playwright() as api:
     assert js("guide.water.dip>.99 && !book.duck.meals")
     assert step(1)[0]=="Swimming"
     assert js("book.duck.meals===1 && simulation.animal.food>90 && simulation.animal.beds[0]>simulation.minutes")
+    assert js("guide.escorting && !book.duck.family")
     tap("cue")
-    step(12)
+    step(4)
+    assert js("""()=>{
+        const pair=park.scene.children.filter(m=>m.name==='Duckling' && m.visible);
+        return pair.length===2 && pair.every(m=>m.position.distanceTo(sim.position)<1 &&
+          park.H(m.position.x,m.position.z)<-.4);
+    }""")
+    if "--brood" in sys.argv:
+        js("sim.capture()")
+        p.screenshot(path=str(out/"ducklings.jpg"),quality=94)
+    step(8)
     assert p.inner_text("#actionText")=="Dabble",step()
     assert js("book.duck.swim>16 && sim.position.distanceTo(new THREE.Vector3(208,-.4,84))<2.35")
     tap("cue")
     step(2)
     assert js("book.duck.meals===2 && book.duck.sites.length===2")
+    assert js("book.duck.family")
     tap("water","sleep")
     assert js("book.duck.drinks===1 && simulation.animal.energy===100")
     tap("camera")
@@ -102,7 +113,7 @@ with sync_playwright() as api:
     tap("duck")
     p.wait_for_selector('#hud[data-state="Swimming"]')
     assert step()[1:4]==[saved[0],-.4,saved[1]]
-    assert js("book.duck.meals===2")
+    assert js("book.duck.meals===2 && book.duck.family && !guide.escorting")
     tap("pause","home","roam","duck")
     assert p.is_hidden("#needs")
     before=js("simulation.minutes")

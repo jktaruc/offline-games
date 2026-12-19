@@ -93,4 +93,4 @@ In Living World, tap the water icon to drink. Rest on the river to recover energ
 
 [Opening view](benchmark/duck-swim-hud.jpg) · [Dabbling](benchmark/duck-dabble.jpg) · [Water run](benchmark/duck-run.jpg) · [Glide](benchmark/duck-glide.jpg) · [14.4 s game recording](benchmark/duck.mp4)
 
-This pass covers aquatic movement and feeding. Duck walking on the bank, ducklings, direct flock interactions and structured campaigns remain future work. The original two species retain all five modes. The title art still depicts those two species.
+This pass covers aquatic movement and feeding. Duck walking on the bank, a full breeding cycle, direct flock interactions and structured campaigns remain future work. The original two species retain all five modes. The title art still depicts those two species.

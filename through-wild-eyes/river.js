@@ -177,6 +177,67 @@ function createRiverGuide(park, world, book, save, margin) {
   let ecosystem;
   let swimming = false,
     time = 0;
+  // Sample the parent's wake by distance. Following this short trail keeps
+  // the pair on the same side of bends as the adult, even at low frame rates.
+  let brood,
+    origin = null;
+  const trail = [];
+  function leaveBrood() {
+    origin = null;
+    if (brood) for (const chick of brood) chick.visible = false;
+  }
+  function familyMeal(site, p, h) {
+    if (!brood) {
+      const chick = park.rigs.get("duck").duckling();
+      brood = [chick, chick.clone()];
+      park.scene.add(...brood);
+    }
+    if (origin === null) {
+      origin = site;
+      trail.length = 0;
+      for (let i = 0; i <= 22; i++) {
+        const point = p.clone();
+        point.x -= sin(h) * 0.044 * i;
+        point.z += cos(h) * 0.044 * i;
+        if (!channel.wet(point.x, point.z)) break;
+        trail.push(point);
+      }
+      for (const chick of brood) {
+        chick.visible = true;
+        chick.rotation.y = -h;
+      }
+      notify("Two ducklings! Paddle to Plants and dabble again", 5);
+    } else if (site !== origin) {
+      book.duck.family = true;
+      origin = site;
+      notify("Family fed · Both ducklings made it!", 5);
+    } else notify("Try another patch with your ducklings");
+  }
+  function followBrood(p, dt) {
+    if (origin === null) return;
+    if (trail[0].distanceToSquared(p) > 0.044 ** 2) {
+      const point = trail.length >= 23 ? trail.pop() : p.clone();
+      point.copy(trail[0]).lerp(p, 0.044 / trail[0].distanceTo(p));
+      trail.unshift(point);
+    }
+    for (const [i, chick] of brood.entries()) {
+      const k = Math.min(i ? 17 : 9, trail.length - 1);
+      const point = trail[k],
+        ahead = trail[Math.max(0, k - 4)];
+      const turn = atan2(ahead.x - point.x, point.z - ahead.z) + chick.rotation.y;
+      if (k) chick.rotation.y -= atan2(sin(turn), cos(turn)) * (1 - Math.exp(-10 * dt));
+      const offset = (i ? 1 : -1) * (0.135 + 0.024 * sin(time * 2 + i));
+      const x = point.x + offset * cos(chick.rotation.y),
+        z = point.z - offset * sin(chick.rotation.y);
+      const safe = channel.wet(x, z);
+      chick.position.set(
+        safe ? x : point.x,
+        riverLevel + 0.003 * sin(time * 5 + i),
+        safe ? z : point.z,
+      );
+      chick.rotation.x = -0.8 * water.dip + 0.045 * sin(time * 6 + i);
+    }
+  }
   function refresh() {
     const next = sites.filter((s) => !(deadlines[s.id] > minutes));
     if (!open || next.length !== open.length || next.some((s, i) => s !== open[i]))
@@ -205,6 +266,7 @@ function createRiverGuide(park, world, book, save, margin) {
     }
   }
   function select(profile, enabled, hint) {
+    leaveBrood();
     open = null;
     live = enabled;
     notify = hint;
@@ -241,6 +303,7 @@ function createRiverGuide(park, world, book, save, margin) {
     }
     auto = meal = null;
     dabble = water.dip = 0;
+    leaveBrood();
     runHeading = a;
     notify("Running on water · Hold to climb");
     return true;
@@ -274,7 +337,8 @@ function createRiverGuide(park, world, book, save, margin) {
           a.water = 100;
           a.meals++;
         }
-        notify("Dabbled · Aquatic plants eaten");
+        if (live) familyMeal(meal.id, p, h);
+        else notify("Dabbled · Aquatic plants eaten");
         meal = null;
         refresh();
         save();
@@ -308,6 +372,7 @@ function createRiverGuide(park, world, book, save, margin) {
       auto = null;
       water.speed *= 0.78;
     }
+    followBrood(p, dt);
     if (live && runHeading === null) world.animal.pond = [p.x, p.z, angle(h)];
     return { h, state: runHeading !== null ? "Water run" : dabble ? "Dabbling" : "Swimming" };
   }
@@ -451,7 +516,11 @@ function createRiverGuide(park, world, book, save, margin) {
     update,
     markMap,
     landing: channel.landing,
+    get escorting() {
+      return origin !== null;
+    },
     hide() {
+      leaveBrood();
       ecosystem?.hide();
       surface.hide();
       delete $("direction").dataset.river;

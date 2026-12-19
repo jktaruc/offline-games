@@ -85,3 +85,7 @@ The animals circle trees, switch to powered flight and regroup. The approach ani
 The duck participates in the existing Living World clock. The two daily foraging groups and path visitors are shared. Five named patches provide aquatic plants. A completed 1.72 s dabble gives up to 38 food and refills water. A patch renews after 120 game minutes. Launching cancels an incomplete bite. Free Roam has its own patch timers and leaves the shared needs and time alone. Rest or drink while floating.
 
 The v2 save accepts an optional duck journal and Living World slot. The slot holds plant deadlines and the last safe swimming position and heading. On resume, water clearance is checked again. Invalid positions fall back to a feeding site. Mid-flight reload returns to water. Old two-species v2 backups remain readable, and new exports include duck records. Existing tree resource IDs and the separate Explorer storage are unchanged.
+
+### Duckling escort
+
+In Living World, dabble once to start a swim with two ducklings. Tap Plants or steer to a different patch and dabble again to earn **Family fed**. The pair follow the adult’s recent swimming path. Taking off, switching animals or reloading ends the escort. The achievement survives in the duck journal. This short activity uses fictional feeding sites and is separate from Life Story. [Phone capture](benchmark/ducklings.jpg)
