@@ -13,6 +13,10 @@ window.UBeltCanvas=(canvas,W,read)=>{
  const psCols=['#cbb7a1','#c4baa4','#b6ad9d','#c8bea9','#d2c5ab','#b2ac97'];
  for(const [h,i,ps] of D.footprints){path(g,ps,true);g.strokeStyle='#8e8778';g.lineWidth=.45;g.fillStyle=psCols[i%psCols.length];g.fill();g.stroke();}
  for(const [ps] of D.rail){path(g,ps);g.strokeStyle='#8a7864';g.lineWidth=6.3;g.stroke();g.strokeStyle='#dcd3bb';g.lineWidth=4.1;g.stroke();}
+ for(const b of W.barriers){
+  path(g,[[b.x-b.dx*b.length/2,b.z-b.dz*b.length/2],[b.x+b.dx*b.length/2,b.z+b.dz*b.length/2]]);
+  g.lineCap='butt';g.strokeStyle='#333a38';g.lineWidth=1.35;g.stroke();g.strokeStyle='#f1d898';g.lineWidth=b.width;g.stroke();
+ }
  D.landmarks.forEach(([name,[x,z]],i)=>{
   g.fillStyle=['#c6ab75','#d9c4a0','#d7bd74','#aa5743'][i];g.strokeStyle='#736954';g.lineWidth=.75;
   const size=[[12,4],[68,24],[53,23],[38,24]][i];g.fillRect(x-size[0]/2,z-size[1]/2,...size);g.strokeRect(x-size[0]/2,z-size[1]/2,...size);
@@ -20,7 +24,7 @@ window.UBeltCanvas=(canvas,W,read)=>{
  let last=0, px=0,pz=0;
  return {domElement:canvas,info:{render:{calls:1}},shadowMap:{enabled:false},setPixelRatio(){},setSize(w,h){canvas.width=w;canvas.height=h;},render(){
   const n=performance.now();if(n-last<31)return;last=n;
-  const {P,pax,npc,mode,started,paint}=read();const w=canvas.width,h=canvas.height;
+  const {P,pax,npc,mode,started,paint,checkpoint}=read();const w=canvas.width,h=canvas.height;
   const meter=Math.min(w,h)/(started?(mode===2?182:mode===1?78:105):165);
   const aim=started?(mode===2?12:mode===1?24:18):19;
   px=P.x+Math.sin(P.h)*aim;pz=P.z+Math.cos(P.h)*aim;
@@ -30,6 +34,7 @@ window.UBeltCanvas=(canvas,W,read)=>{
   path(ctx,W.route.map(p=>[p.x,p.z]),true);ctx.strokeStyle='#ffcf6c88';ctx.lineWidth=.85;ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);
   for(const q of W.zones){ctx.fillStyle='#ffcf6c';ctx.strokeStyle='#333829';ctx.lineWidth=.35;ctx.beginPath();ctx.arc(q.lane.x,q.lane.z,1.28,0,7);ctx.fill();ctx.stroke();}
   const mark=(x,z,c,r)=>{ctx.beginPath();ctx.arc(x,z,r,0,7);ctx.fillStyle=c;ctx.fill();};
+  if(checkpoint)for(let k=-6;k<=6;k+=3)mark(checkpoint.centreX+k*checkpoint.dx,checkpoint.centreZ+k*checkpoint.dz,'#ff8c39',.75);
   for(const k of pax.S.waiting)mark(k.x,k.z,'#fff6d5',.85);
   for(const q of pax.S.riders)mark(q.dest.x,q.dest.z,q.called?'#ed654b':'#ffcf6c',1.7);
   function vehicle(x,z,yaw,c,w,l){ctx.save();ctx.translate(x,z);ctx.rotate(-yaw);ctx.fillStyle=c;ctx.strokeStyle='#28352f';ctx.lineWidth=.34;ctx.beginPath();

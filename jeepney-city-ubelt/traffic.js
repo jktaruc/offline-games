@@ -38,7 +38,10 @@ window.TRAFFIC = api => {
     onewayR: face(onewayTex(1)), onewayL: face(onewayTex(-1)), back: new THREE.MeshLambertMaterial({ color: 0x8a9399, side: THREE.BackSide }),
     straight: basic(arrowTex('straight'), { depthWrite: false }), left: basic(arrowTex('left'), { depthWrite: false }), right: basic(arrowTex('right'), { depthWrite: false }),
     pole: new THREE.MeshLambertMaterial({ color: 0x8a9399 }), box: new THREE.MeshLambertMaterial({ color: 0x2b2f33 }),
-    zonePaint: new THREE.MeshBasicMaterial({ color: 0xf2c230, transparent: true, opacity: 0.35, depthWrite: false }),
+    zonePaint: basic(tex(64, 256, g => {
+      g.fillStyle = '#f6cb55'; g.fillRect(0, 0, 64, 256); g.clearRect(4, 4, 56, 248);
+      g.fillStyle = '#b28a364d'; g.fillRect(4, 4, 56, 248);
+    }), { depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
     stop: new THREE.MeshBasicMaterial({ color: 0xffffff }),
     on: { red: new THREE.MeshBasicMaterial({ color: 0xff2a1a }), yellow: new THREE.MeshBasicMaterial({ color: 0xffc400 }), green: new THREE.MeshBasicMaterial({ color: 0x2bff5a }) },
     off: new THREE.MeshLambertMaterial({ color: 0x3a3a3a }),
@@ -62,18 +65,28 @@ window.TRAFFIC = api => {
     for (let t = 20; t < sg.len - 10; t += 35) {
       const kind = t > sg.len - 45 ? turn : 'straight';
       // plane is laid flat; texture "up" must point along the travel direction
-      flat(M[kind], 2.2, 4.4, sg.a.x + sg.dx * t + r.x * W.LANE, sg.a.z + sg.dz * t + r.z * W.LANE, rot + Math.PI, 0.03, tmp);
+      flat(M[kind], 2.2, 4.4, sg.a.x + sg.dx * t + r.x * W.LANE, sg.a.z + sg.dz * t + r.z * W.LANE, rot + Math.PI, 0.048, tmp);
     }
     });
     W.mergeStatic(tmp, out); realScene.add(out); return out;
   });
-  const showRoute = k => routeArrows.forEach((g, i) => { g.visible = i === k; });
+  // The old 3 cm paint could compete with asphalt and other routes' markings in the depth buffer.
+  // Use one overlay for this route only, above the highest asphalt surface, with its own depth bias.
+  const zoneGroups = W.ROUTES.map(R => {
+    const out = new THREE.Group(), paint = new THREE.Group();
+    for (const z of R.zones) flat(M.zonePaint, 3.2, 18, z.lane.x, z.lane.z, Math.atan2(z.dx, z.dz), .065, paint);
+    W.mergeStatic(paint, out);
+    realScene.add(out);
+    return out;
+  });
+  const showRoute = k => {
+    routeArrows.forEach((g, i) => { g.visible = i === k; });
+    zoneGroups.forEach((g, i) => { g.visible = i === k; });
+  };
   showRoute(W.routeIndex);
-  // loading zones of every route: painted box in the curb lane + a blue sign on the sidewalk (shared spots drawn once)
   const drawn = [];
   for (const z of W.ROUTES.flatMap(R => R.zones)) {
     if (drawn.some(q => Math.hypot(q.x - z.lane.x, q.z - z.lane.z) < 5)) continue; drawn.push(z.lane);
-    flat(M.zonePaint, 3.2, 18, z.lane.x, z.lane.z, Math.atan2(z.dx, z.dz));
     sign(z.curb.x + z.dx * 7, z.curb.z + z.dz * 7, z.dx, z.dz, M.zone, 1.6, 1.0, 2.6);
   }
   // one-way streets: arrow signs on both sides at every block, and arrows painted on the road

@@ -23,7 +23,7 @@
   const BaseCanvasTexture = THREE.CanvasTexture;
   THREE.CanvasTexture = class extends BaseCanvasTexture { constructor(...a) { super(...a); this.colorSpace = THREE.SRGBColorSpace; } };
   let renderer;
-  try { renderer = mapMode ? window.UBeltCanvas(canvas,W,()=>({P,pax,npc,mode:camMode,started,paint:jeep.userData.body.color.getHex()})) : new THREE.WebGLRenderer({ canvas, context, antialias: !lowGraphics }); }
+  try { renderer = mapMode ? window.UBeltCanvas(canvas,W,()=>({P,pax,npc,mode:camMode,started,paint:jeep.userData.body.color.getHex(),checkpoint:days.D.cp})) : new THREE.WebGLRenderer({ canvas, context, antialias: !lowGraphics }); }
   catch { return CityBoot.fail('gpu'); }
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
   renderer.setPixelRatio(Math.min(matchMedia("(pointer: coarse)").matches ? 1.25 : 1.6, devicePixelRatio || 1));   // phones and iPads: fewer pixels, steadier frame rate
@@ -217,7 +217,7 @@
     const s = Math.sin(h), c = Math.cos(h);
     for (const [lx, lz] of CORNERS) {
       const wx = x + lx * c + lz * s, wz = z - lx * s + lz * c;
-      if (!W.onRoad(wx, wz)) return true;   // off the streets (the town grid, or the Probinsya roads)
+      if (!W.onRoad(wx, wz) || W.barrierAt(wx,wz)) return true;   // off the streets (the town grid, or the Probinsya roads)
     }
     return false;
   }

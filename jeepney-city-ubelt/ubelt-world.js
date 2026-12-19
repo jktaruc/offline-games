@@ -9,6 +9,7 @@ const ROUTES=[
  C.buildRoute(D.paths[1],'University Belt Express','UBELT EXPRESS',3000,D.landmarks,{full:true,fareK:1.6}),
  C.buildRoute(D.paths[1],'Recto evening loop','RECTO / ESPAÑA',5000,D.landmarks,{full:true,fareK:1.8,noRivals:true})
 ];
+const barriers=C.medianBarriers(D.barriers,D.roads);
 const uses=[['school',-39,-24],['plaza',-63,-71],['palengke',-351,389],['church',-123,148],['court',-123,-42]];
 const blocks=uses.map(([kind,x,z])=>({kind,x,z}));
 const lights=[[-149,191],[-307,338],[212,-145],[-394,694]].map(([x,z],i)=>({x,z,off:i*6.1}));
@@ -29,7 +30,7 @@ const api=Object.assign(W,{geo:true,ROAD:12,LANE:2.5,CELL:67,SIZE:1240,HALF:620,
  routeNear:(x,z)=>C.routeNear(cur,x,z),
  routePoint:s=>C.sample(cur,s), ahead:(a,b)=>((b-a)%cur.LEN+cur.LEN)%cur.LEN,
  setRoute(k){ cur=ROUTES[k]||ROUTES[0];Object.assign(api,{routeIndex:ROUTES.indexOf(cur),ROUTE:cur,route:cur.route,segs:cur.segs,ROUTE_LEN:cur.LEN,zones:cur.zones});},
- ROUTES, rightOf:C.rightOf, onRoad:surf.onRoad, nearDrive:surf.nearest, isCrossing:crossing,
+ ROUTES, rightOf:C.rightOf, onRoad:surf.onRoad, nearDrive:surf.nearest, barriers, barrierAt:(x,z)=>C.barrierAt(barriers,x,z), isCrossing:crossing,
  inSchoolZone:(x,z)=>Math.hypot(x-23,z-25)<64,
  lightAt:(x,z)=>lights.find(g=>Math.hypot(g.x-x,g.z-z)<6)||null,
  lights, enforcers:[{x:-151,z:203},{x:194,z:-130},{x:-391,z:703}], ONE_WAY:[],oneWayAt:()=>null,

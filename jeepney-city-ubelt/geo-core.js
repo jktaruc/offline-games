@@ -62,6 +62,34 @@
   return {x:g.a.x+g.dx*p+r.x*lane,z:g.a.z+g.dz*p+r.z*lane,seg:g};
  }
  function routeNear(R,x,z){let best=null;for(const sg of R.segs){const p=projection(x,z,sg);if(!best||p.d2<best.d2)best=p;}return {d:Math.sqrt(best.d2),s:best.seg.s0+best.t,seg:best.seg};}
+ // Snap mapped barriers to the median *between* opposing España carriageways, not onto a lane.
+ function medianBarriers(mapped,roads){
+  const carriageways=roads.filter(([name,h])=>name==='España Boulevard'&&h==='primary')
+    .flatMap(([name,,,ps])=>segments(ps.map(p=>[p,name]),false));
+  const blocks=[];
+  for(const g of mapped.flatMap(ps=>segments(ps.map(p=>[p]),false))){
+   for(let t=1.7;t<g.len-1.3;t+=3.1){
+    const x=g.a.x+g.dx*t,z=g.a.z+g.dz*t;
+    const nearby=carriageways.map(s=>projection(x,z,s)).filter(p=>
+     p.d2<=12**2&&Math.abs(g.dx*p.seg.dx+g.dz*p.seg.dz)>.94);
+    const along=nearby.filter(p=>g.dx*p.seg.dx+g.dz*p.seg.dz>0).sort((a,b)=>a.d2-b.d2)[0];
+    const across=nearby.filter(p=>g.dx*p.seg.dx+g.dz*p.seg.dz<0).sort((a,b)=>a.d2-b.d2)[0];
+    if(!along||!across)continue;
+    const gap=Math.hypot(along.x-across.x,along.z-across.z);
+    if(gap<9||gap>19||Math.abs((along.x-across.x)*g.dx+(along.z-across.z)*g.dz)>2)continue;
+    const bx=(along.x+across.x)/2,bz=(along.z+across.z)/2;
+    if(blocks.some(p=>Math.hypot(p.x-bx,p.z-bz)<3.0))continue;
+    blocks.push({x:bx,z:bz,dx:g.dx,dz:g.dz,length:2.8,width:.68});
+   }
+  }
+  return blocks;
+ }
+ function barrierAt(blocks,x,z){
+  return blocks.some(b=>{
+   const u=x-b.x,v=z-b.z;
+   return Math.abs(u*b.dx+v*b.dz)<=b.length/2+.1&&Math.abs(-u*b.dz+v*b.dx)<=b.width/2+.1;
+  });
+ }
  function controls(p,inp,dt,weather=1){
   const cap=16,rev=4.2,brake=(12+Math.min(Math.abs(p.v),12)*.36)*weather;
   if(!inp.brake||inp.gas||p.v>.02)p.stopT=0;
@@ -80,5 +108,5 @@
   const turn=clamp(p.v/3.4*Math.tan(steerAngle),-.94,.94)*(1-(1-weather)*fast*.3);
   return p.h+turn*dt;
  }
- return {clamp,delta,projection,segments,buildRoute,surfaceGrid,sample,routeNear,controls,rightOf};
+ return {clamp,delta,projection,segments,buildRoute,surfaceGrid,sample,routeNear,medianBarriers,barrierAt,controls,rightOf};
 });

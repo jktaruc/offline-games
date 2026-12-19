@@ -4,7 +4,7 @@ import json,pathlib,re,sys
 D=pathlib.Path(sys.argv[1]); bbox=R.find('bounds').attrib
 A=([-303,345],'España Boulevard');B=([222,-143],'España Boulevard');C=([-269,297],'España Boulevard');D1=([-402,696],'C. M. Recto Avenue');E1=([-553,610],'C. M. Recto Avenue')
 a=route((A,B,C));b=route((A,B,C,D1,E1))
-roads=[];footprints=[];rail=[];greens=[]
+roads=[];footprints=[];rail=[];greens=[]; barriers=[]
 def squash(s):
  a=[]
  for p in s:
@@ -23,6 +23,9 @@ for ident,t,ids in ways:
   if lanes.isdigit(): w=max(w if major else 5.7,min(17,int(lanes)*3.25+.5))
   if name in ('España Boulevard','Lerma Street','A. H. Lacson Avenue','C. M. Recto Avenue','Nicanor Reyes Street'):w=max(w,11.9)
   roads.append([name,h,round(w,2),ps])
+ # Reuse the tagged Jersey barriers that form the España median; omit nearby turn lanes and unrelated barriers.
+ if ident == '604094387' and t.get('barrier')=='jersey_barrier':
+  barriers.append(ps)
  if t.get('railway') in ('subway','light_rail','monorail','rail') and t.get('bridge')=='viaduct' and any(inside(p,60) for p in ps):
   rail.append([ps,1 if t.get('layer')=='1' else 2])
  if len(ps)<4 or ps[0]!=ps[-1] or any(not inside(p,65) for p in ps) or area(ps)<21:continue
@@ -33,7 +36,7 @@ for ident,t,ids in ways:
   footprints.append([round(max(3,min(80,ht)),1),int(ident)%12,ps])
  if t.get('leisure') in ('park','garden','pitch') or t.get('landuse')=='grass':greens.append(ps)
 data={'bounds':[-790,260,-360,870],'origin':[14.60842,120.99084],
- 'roads':roads,'footprints':footprints,'greens':greens,'rail':rail,'paths':[a,b],
+ 'roads':roads,'footprints':footprints,'greens':greens,'rail':rail,'barriers':barriers,'paths':[a,b],
  'landmarks':[
   ['Arch of the Centuries',point(14.60843,120.99083)],
   ['UST Main Building',point(14.61028,120.98917)],

@@ -134,24 +134,26 @@ window.DAYS = api => {
       }
     }
   }
-  // checkpoint: cones, a sign and an enforcer at the curb, partway along the route
-  const cp = new THREE.Group(); cp.visible = false; scene.add(cp);
+  // Checkpoint cones divide the roadway; the sign and enforcer stay at the sidewalk.
+  const cp = new THREE.Group(), cpCurb = new THREE.Group(); cp.add(cpCurb); cp.visible = false; scene.add(cp);
   {
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 8), new THREE.MeshLambertMaterial({ color: 0xff6d00 }));
     for (let k = 0; k < 5; k++) { const c = cone.clone(); c.position.set(0, 0.4, -6 + k * 3); cp.add(c); }
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const g = cv.getContext('2d');
     g.fillStyle = '#ffd600'; g.fillRect(0, 0, 256, 96); g.fillStyle = '#111'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.fillText('CHECKPOINT', 128, 48); g.font = 'bold 22px sans-serif'; g.fillText('SLOW DOWN', 128, 82);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide }));
-    sign.position.set(-1.5, 2.2, 0); sign.rotation.y = Math.PI / 2; cp.add(sign);
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.8, 0.1), new THREE.MeshLambertMaterial({ color: 0x666666 })); post.position.set(-1.5, 0.9, 0); cp.add(post);
-    const cop = pax.person(0x1a237e, 0x8d5a3b); cop.position.set(-1.2, 0.3, 3); cp.add(cop);
+    sign.position.set(-1.5, 2.2, 0); sign.rotation.y = Math.PI / 2; cpCurb.add(sign);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.8, 0.1), new THREE.MeshLambertMaterial({ color: 0x666666 })); post.position.set(-1.5, 0.9, 0); cpCurb.add(post);
+    const cop = pax.person(0x1a237e, 0x8d5a3b); cop.position.set(-1.2, 0.3, 3); cpCurb.add(cop);
   }
   function placeCheckpoint() {
     const z = W.zones[Math.floor(W.zones.length / 2)], s = (z.s + 60) % W.ROUTE_LEN, p = W.routePoint(s);
     const sg = W.segs.find(q => s >= q.s0 && s < q.s0 + q.len) || W.segs[0], u = s - sg.s0;
-    cp.position.set(sg.a.x + sg.dx * u - sg.dz * (W.ROAD / 2 - 0.8), 0, sg.a.z + sg.dz * u + sg.dx * (W.ROAD / 2 - 0.8));   // on the right-hand curb (rightOf = (-dz, dx))
+    const x = sg.a.x + sg.dx * u, zc = sg.a.z + sg.dz * u;
+    cp.position.set(x, 0, zc);
+    cpCurb.position.x = -(W.ROAD / 2 - 0.8);
     cp.rotation.y = Math.atan2(sg.dx, sg.dz);
-    D.cp = { x: p.x, z: p.z, passed: false, slow: false };
+    D.cp = { x: p.x, z: p.z, centreX: x, centreZ: zc, dx: sg.dx, dz: sg.dz, passed: false, slow: false };
   }
   function checkpointUpdate() {
     const c = D.cp; if (!c) return;

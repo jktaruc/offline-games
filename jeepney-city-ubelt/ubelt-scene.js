@@ -52,6 +52,14 @@ function build(scene,W){ const boundary=[]; const canMove=(x,z)=>!W.onRoad(x,z);
    }
   }
  }
+ // Concrete jersey blocks: the wider foot and narrower cap make their road edge easy to read.
+ for(const b of W.barriers){
+  const r=Math.atan2(b.dx,b.dz);
+  box(b.x,.16,b.z,b.width,.32,b.length,'#77786d',r,small);
+  box(b.x,.43,b.z,.48,.37,b.length,'#beb9a0',r,small);
+  box(b.x,.66,b.z,.31,.12,b.length,'#e0d1a1',r,small);
+  for(const side of [-1,1])box(b.x+b.dz*.249*side,.52,b.z-b.dx*.249*side,.018,.13,.44,'#efb748',r,small);
+ }
  const palette=['#b9aa90','#b8b0a2','#b39e85','#c3b69b','#a5a69b','#a88f78','#ac9f90','#c7b9a1','#a5aba1'];
  for(const [h,id,ps] of D.footprints){
   const x=ps.reduce((a,b)=>a+b[0],0)/ps.length,z=ps.reduce((a,b)=>a+b[1],0)/ps.length;

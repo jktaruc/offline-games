@@ -86,8 +86,11 @@ window.PAX = api => {
   }
 
   // destination pin, shown above the stop a rider wants once they call "Para po!"
-  const pin = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 14, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xf2b632, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+  const pin = new THREE.Group();
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(.92, 1.65, 8),
+    new THREE.MeshBasicMaterial({color: 0xffbb36}));
+  arrow.rotation.x = Math.PI;
+  pin.add(arrow);
   pin.visible = false; scene.add(pin);
 
   // students, seniors and PWDs pay 20% less (Philippine law); the fare is rounded to the peso
@@ -378,7 +381,7 @@ window.PAX = api => {
       }
     }
     pin.visible = !!calling;
-    if (calling) pin.position.set(calling.dest.x, 7, calling.dest.z);
+    if (calling) pin.position.set(calling.dest.x, 2.8, calling.dest.z);
     // change: one payer at a time
     if (!S.cur && S.queue.length) { S.cur = S.queue.shift(); showChange(); }
     if (S.cur && api.konduktor() && S.cur.t > 1.2) { S.cur.given = S.cur.paid - S.cur.fare; S.cur.byK = true; give(); }   // the konduktor hands over exact change

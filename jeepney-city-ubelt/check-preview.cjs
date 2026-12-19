@@ -26,7 +26,20 @@ const THREE=require('./lib/three.min.js');
 const draw={fillRect(){},strokeRect(){},fillText(){}};
 const env={document:{createElement:()=>({getContext:()=>draw})}};env.window={THREE,UBELT_MAP:data};
 vm.runInNewContext(fs.readFileSync(__dirname+'/ubelt-scene.js','utf8'),env);
-const scene=new THREE.Scene();env.window.UBeltRender.build(scene,{onRoad:road.onRoad,camPoles:[]});
+const barriers=C.medianBarriers(data.barriers,data.roads);
+A.ok(barriers.length>=10);
+for(const b of barriers){A.ok(C.barrierAt(barriers,b.x,b.z));A.ok(road.onRoad(b.x,b.z));}
+function laneFree(x,z,dx,dz,halfLength){
+ for(const side of [-1.25,1.25])for(const t of [-halfLength,0,halfLength]){
+  A.ok(!C.barrierAt(barriers,x-dz*side+dx*t,z+dx*side+dz*t),'barrier crosses a jeep lane');
+ }
+}
+for(const [i,p] of data.paths.entries()){
+ const r=C.buildRoute(p,'a','b',0,data.landmarks);
+ for(let s=0;s<r.LEN;s+=.5){const v=C.sample(r,s);laneFree(v.x,v.z,v.seg.dx,v.seg.dz,5);}
+ for(const q of r.zones)laneFree(q.lane.x,q.lane.z,q.dx,q.dz,5);
+}
+const scene=new THREE.Scene();env.window.UBeltRender.build(scene,{onRoad:road.onRoad,camPoles:[],barriers});
 let tris=0;scene.traverse(o=>{if(o.isMesh){const a=o.geometry.attributes.position.array;A.ok(a.every(Number.isFinite));tris+=o.geometry.index?o.geometry.index.count/3:a.length/9;}});
 A.ok(tris>40000&&tris<350000);
 async function offline(){
@@ -39,7 +52,7 @@ async function offline(){
  for(const e of ['install','activate']){let p;listeners[e]({waitUntil:x=>p=x});await p;}
  A.equal(saved.size,Object.keys(build.assets).length);
  A.equal(deleted.length,1);A.ok(deleted[0].startsWith(prefix));
- disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-01/);
+ disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-02/);
  q=undefined;listeners.fetch({request:{method:'GET',url:scope+'game.js',mode:'cors'},respondWith:x=>q=x}); A.match(await (await q).text(),/function step/);
  q=undefined;listeners.fetch({request:{method:'GET',url:'https://example.test/offline-games/jeepney-city/',mode:'navigate'},respondWith:x=>q=x}); A.equal(q,undefined);
 }
