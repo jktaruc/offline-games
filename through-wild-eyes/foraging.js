@@ -267,13 +267,15 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
     assist = false;
     world = route?.world || sandbox;
     goalTarget = null;
+    lastIcon = null;
+    stateText = "";
     $("chapter").hidden = !route;
     flock?.(0, null, 0, false, false);
     species = profile;
     enabled = live;
     ecosystem?.hide();
     community = live && (!route || survival);
-    if (community) ecosystem ??= createEcosystem(park);
+    if (community) ecosystem = park.ecosystem ??= createEcosystem(park);
     notify = hint;
     elapsed = feedTime = saveTimer = 0;
     target = contact = lastLight = null;

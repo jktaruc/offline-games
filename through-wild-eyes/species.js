@@ -31,6 +31,25 @@ const wildlife = {
     needs: { food: 0.1, water: 0.14, flap: 0.41, glide: 0.082 },
     schedule: "day",
   },
+  duck: {
+    id: "duck",
+    name: "Pacific black duck",
+    aquatic: true,
+    model: (scene) => blackDuck(scene),
+    controller: duckFlight,
+    movement: ["swim", "dabble", "water run", "flap", "glide", "splashdown"],
+    start: 0,
+    light: "day",
+    grip: 0,
+    rest: "Swimming",
+    launch: "Take off",
+    action: "Dabble",
+    camera: { chase: 1.62, close: 1.04, eye: 0.197, centre: 0.106, yaw: 2.21 },
+    span: 1,
+    diet: ["water plants"],
+    schedule: "day",
+    needs: { food: 0.11, water: 0.09, flap: 0.5, glide: 0.106 },
+  },
   fox: {
     id: "fox",
     name: "Grey-headed flying-fox",
@@ -55,6 +74,24 @@ const wildlife = {
     schedule: "night",
   },
 };
+function duckFlight() {
+  return {
+    launch() {
+      return { velocity: 7.6, rise: 2.6, boost: 0.66 };
+    },
+    step(dt, steer, lift, flap, speed, rise, roll, edge) {
+      const damp = THREE.MathUtils.damp;
+      const v = damp(speed, (flap ? 14.5 : 11.4) - lift * 3.1, 1.84, dt);
+      const bank = damp(roll, -steer * 0.65, 4.3, dt);
+      return [
+        v,
+        damp(rise, flap ? 3.65 + lift * 3 : -1.52 + lift * (lift < 0 ? 5 : 2), 3, dt),
+        bank,
+        -bank * (edge ? 2.55 : 1.5),
+      ];
+    },
+  };
+}
 function birdFlight() {
   return {
     launch() {

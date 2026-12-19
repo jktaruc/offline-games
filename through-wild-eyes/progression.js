@@ -13,7 +13,8 @@ const habitatAreas = [
   ["Eastern grove", [5, 6, 8, 17]],
   ["Gate gardens", [2, 7, 9, 15]],
 ];
-const fieldSpecies = ["cockatoo", "fox"];
+const storySpecies = ["cockatoo", "fox"];
+const fieldSpecies = [...storySpecies, "duck"];
 const countOf = (n) => (Number.isFinite(n) && n >= 0 && n <= 1e9 ? n : 0);
 
 class FieldJournal {
@@ -28,6 +29,7 @@ class FieldJournal {
           ? [...new Set(known.filter((x) => Number.isInteger(x) && x >= 0 && x < 24))]
           : [],
         glide: countOf(prior?.glide),
+        ...(id === "duck" ? { swim: countOf(prior?.swim) } : {}),
         flights: countOf(prior?.flights),
         meals: countOf(prior?.meals ?? legacy?.meals),
         drinks: countOf(prior?.drinks),
@@ -48,6 +50,12 @@ class FieldJournal {
   }
   skills(id) {
     const a = this[id];
+    if (id === "duck")
+      return [
+        ["Paddle", Math.floor(a.swim), 250, "m"],
+        ["Water landing", a.flights, 5, "splashdowns"],
+        ["Dabble", a.meals, 5, "meals"],
+      ];
     return [
       ["Glide", Math.floor(a.glide), 800, "m"],
       [id === "fox" ? "Branch grip" : "Perching", a.flights, 12, "landings"],
@@ -68,6 +76,13 @@ class FieldJournal {
   }
   achievements(id) {
     const a = this[id];
+    if (id === "duck")
+      return [
+        ["First splashdown", a.flights >= 1],
+        ["First dabble", a.meals >= 1],
+        ["River explorer", a.sites.length === 5],
+        ["Species mastery", this.skills(id).every(([, n, goal]) => n >= goal)],
+      ];
     return [
       ["First landing", a.flights >= 1],
       [id === "fox" ? "River skim" : "Bank visit", a.drinks >= 1],
@@ -121,6 +136,26 @@ function readBackup(text) {
     for (const key of Object.keys(w.ready))
       if (!integer(Number(key), 23) || !integer(w.ready[key], 1e8 + 300)) invalid();
     for (const [key, s] of Object.entries(w.slots)) {
+      if (key === "duck" && record(s)) {
+        if (!integer(s.branch, 4) || !Array.isArray(s.seen) || !s.seen.every((x) => integer(x, 4)))
+          invalid();
+        if (
+          s.beds !== undefined &&
+          (!record(s.beds) ||
+            Object.entries(s.beds).some(
+              ([i, n]) => !integer(Number(i), 4) || !integer(n, 1e8 + 120),
+            ))
+        )
+          invalid();
+        if (
+          s.pond !== undefined &&
+          (!Array.isArray(s.pond) ||
+            s.pond.length !== 3 ||
+            !s.pond.every(Number.isFinite) ||
+            Math.abs(s.pond[2]) > Math.PI)
+        )
+          invalid();
+      }
       if (
         !fieldSpecies.includes(key) ||
         !record(s) ||
@@ -147,6 +182,12 @@ function readBackup(text) {
   if (obj.world !== undefined) checkWorld(obj.world);
   for (const id of fieldSpecies) {
     const a = obj.progression[id];
+    // Older v2 exports predate the optional duck record.
+    if (id === "duck") {
+      if (a === undefined && p.animal !== "duck" && !obj.world?.slots?.duck) continue;
+      if (!numeric(a?.swim) || !Array.isArray(a.sites) || !a.sites.every((x) => integer(x, 4)))
+        invalid();
+    }
     if (
       !record(a) ||
       !sites(a.sites) ||

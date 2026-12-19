@@ -1,8 +1,11 @@
+function flightMargin(x, z) {
+  return Math.min(x - 121, 517 - x, z - 31, 351 - z, (z - 0.73 * (x - 284) - 33) * 0.81);
+}
 // Position is the foot contact point. Heading is clockwise from geographic north.
 function flight(park, audio, settings, guide) {
   // An already open older menu may load this controller after a worker upgrade.
   // Refresh that obsolete menu before a flight starts.
-  if (!document.getElementById("life") || typeof wildlifeMesh !== "function") {
+  if (!document.getElementById("duck") || typeof wildlifeMesh !== "function") {
     location.reload();
     return;
   }
@@ -24,7 +27,12 @@ function flight(park, audio, settings, guide) {
     controls,
     lens,
     restBlend = 1;
-  function select(profile, journey) {
+  let river;
+  const branchGuide = guide;
+  function select(profile, journey, riverGuide) {
+    guide = riverGuide || branchGuide;
+    river = guide.water;
+
     if (bot) bot.root.visible = false;
     species = profile;
     controls = species.controller();
@@ -33,20 +41,23 @@ function flight(park, audio, settings, guide) {
     bot = animalRig(park, species, !!juvenileStory);
     bot.root.scale.setScalar(juvenileStory ? 0.93 : 1);
     $("hud").dataset.species = species.id;
-    $("state").querySelector("i").innerHTML = svg(species.id === "fox" ? "bat" : "feather");
+    $("state").querySelector("i").innerHTML = svg(
+      river ? "duck" : species.id === "fox" ? "bat" : "feather",
+    );
     perch.querySelector("span").textContent = species.action;
     perch.setAttribute("aria-label", species.action + " on nearby branch");
     marker.setAttribute("aria-label", species.action + " on marked branch");
-    land.querySelector("span").textContent = species.movement.includes("land")
-      ? "Land"
-      : "Return";
-    land.querySelector("i").innerHTML = svg(
-      species.movement.includes("land") ? "down" : "home",
-    );
+    land.querySelector("span").textContent = species.movement.includes("land") ? "Land" : "Return";
+    land.querySelector("i").innerHTML = svg(species.movement.includes("land") ? "down" : "home");
     land.setAttribute(
       "aria-label",
       species.movement.includes("land") ? "Land on the ground" : "Return to nearest roost",
     );
+    if (river) {
+      land.querySelector("span").textContent = "Land";
+      land.querySelector("i").innerHTML = svg("water");
+      land.setAttribute("aria-label", "Land on water");
+    }
     reset(guide.select(species, settings.living, hint, journey));
   }
   const position = new V(),
@@ -91,7 +102,8 @@ function flight(park, audio, settings, guide) {
     then,
     hintUntil = 0;
   const keys = new Set();
-  const onFoot = () => state === species.rest || state === "Landed";
+  const onFoot = () =>
+    state === species.rest || state === "Landed" || state === "Water run" || state === "Dabbling";
   const powering = () =>
     !approach && !onFoot() && (flapId !== null || keys.has("Space") || boost > 0);
   function hint(s, seconds = 3) {
@@ -110,12 +122,12 @@ function flight(park, audio, settings, guide) {
     return offset - PI * Math.round(offset / PI);
   }
   function reset(site) {
-    const p = perches[site];
+    const p = river ? guide.start(site) : perches[site];
     grippedAt = droppedAt = -Infinity;
     position.copy(p.pos);
     position.y += species.grip;
     heading = chaseYaw = p.yaw;
-    gripOffset = orbit = branchAngle(p);
+    gripOffset = orbit = river ? lens.yaw : branchAngle(p);
     perchHeading = heading;
     stance = lens.yaw + gripOffset;
     restBlend = 1;
@@ -127,6 +139,11 @@ function flight(park, audio, settings, guide) {
     focus = null;
     familyOffset.set(0, 0, 0);
     chaseDist = lens.close;
+    if (river) {
+      hint("Push forward to paddle · Tap Dabble", 4);
+      bot.pose(1, clock, true, false, 0, 0, 0, first, false, river);
+      return;
+    }
     guide.landed(p, false, true);
     hint(
       (["Hillside", "Riverbank", "Garden gate"][site] || "Canopy") +
@@ -136,6 +153,10 @@ function flight(park, audio, settings, guide) {
     bot.pose(1, clock, true, false, 0, 0, 0, first);
   }
   function launch() {
+    if (river && onFoot()) {
+      if (state !== "Water run" && guide.launch(position, heading)) state = "Water run";
+      return;
+    }
     if (onFoot()) {
       droppedAt = species.grip < 0 ? clock : -Infinity;
       ({ velocity, rise, boost } = controls.launch());
@@ -160,18 +181,14 @@ function flight(park, audio, settings, guide) {
     hint(first ? "First person" : "Third person", 1.4);
   }
   // The flight envelope follows the gate / hill / river corridor with a soft turn at its edges.
-  function margin(x, z) {
-    return Math.min(x - 121, 517 - x, z - 31, 351 - z, (z - 0.73 * (x - 284) - 33) * 0.81);
-  }
+  const margin = flightMargin;
   function nearest(limit = species.range) {
     let best = Infinity,
       found = null;
     for (const p of perches) {
       const d = position.distanceTo(p.pos);
       if (d > limit) continue;
-      const angle = delta(
-        atan2(p.pos.x - position.x, position.z - p.pos.z) - heading - yawDrag,
-      );
+      const angle = delta(atan2(p.pos.x - position.x, position.z - p.pos.z) - heading - yawDrag);
       const score = limit === Infinity ? d : d * (1.2 - 0.71 * cos(angle)) + (d < 5 ? 13 : 0);
       if (score < best) {
         best = score;
@@ -193,10 +210,7 @@ function flight(park, audio, settings, guide) {
         let score = Math.abs(r - range) + r * (1 - cos(a - heading)) * 1.4;
         if (score >= best || margin(x, z) < 1 || obstacle(x, z) > -Infinity) continue;
         const y = H(x, z);
-        if (
-          y < -0.12 ||
-          trees.some((t) => (x - t.x) ** 2 + (z - t.z) ** 2 < 3 * t.scale * t.scale)
-        )
+        if (y < -0.12 || trees.some((t) => (x - t.x) ** 2 + (z - t.z) ** 2 < 3 * t.scale * t.scale))
           continue;
         // Prefer open ground with room to flare after passing a building.
         for (const radius of [3, 7, 11]) {
@@ -217,6 +231,14 @@ function flight(park, audio, settings, guide) {
   }
   function descend(branch, destination) {
     if (onFoot() || approach) return;
+    if (river && !destination) {
+      const pos = guide.landing(position, heading);
+      if (!pos) {
+        hint("Fly closer to the river");
+        return;
+      }
+      destination = { water: true, pos };
+    }
     const returning = !branch && species.movement.includes("return");
     const drink = destination?.water;
     const site = drink
@@ -267,8 +289,7 @@ function flight(park, audio, settings, guide) {
     profile.push(to.y);
     const slope = Math.max(7, len * 0.78) / count;
     for (let i = 1; i < count; i++) profile[i] = Math.max(profile[i], profile[i - 1] - slope);
-    for (let i = count - 1; i > 0; i--)
-      profile[i] = Math.max(profile[i], profile[i + 1] - slope);
+    for (let i = count - 1; i > 0; i--) profile[i] = Math.max(profile[i], profile[i + 1] - slope);
     // Round the shoulders of the profile without ever dropping below the envelope.
     for (let j = 0; j < 6; j++) {
       const copy = profile.slice();
@@ -311,7 +332,7 @@ function flight(park, audio, settings, guide) {
     else if (velocity > 0.3) heading += delta(atan2(dx, -dz) - heading) * (1 - exp(-6 * dt));
     pitch = smooth(pitch, clamp(atan2(rise, velocity) * 0.42, -0.37, 0.34), 7, dt);
     if (a.t >= 1) {
-      state = a.site ? species.rest : "Landed";
+      state = a.site || river ? species.rest : "Landed";
       if (a.site && species.grip < 0) grippedAt = clock;
       position.copy(a.path.v2);
       approach = null;
@@ -328,7 +349,8 @@ function flight(park, audio, settings, guide) {
         boost = 0.85;
         state = "Flying";
       } else hint("Drag to look around · Tap " + species.launch, 2.7);
-      guide.landed(a.site, a.drink);
+      if (river) audio.splash();
+      guide.landed(a.site, a.drink, false, position, heading);
     }
   }
   function physics(dt) {
@@ -349,6 +371,23 @@ function flight(park, audio, settings, guide) {
       -1,
       1,
     );
+    if (river && onFoot()) {
+      const next = guide.swim(dt, position, heading, x, y);
+      heading = next.h;
+      velocity = river.speed;
+      if (next.air) {
+        ({ velocity, rise, boost } = controls.launch());
+        state = "Flying";
+        yawDrag = tilt = 0;
+        usedLook = false;
+        hint("Hold to climb · Release to glide", 2);
+      } else state = next.state;
+      if (viewId === null && (velocity > 0.3 || state === "Water run")) {
+        yawDrag = smooth(yawDrag, 0, 5, dt);
+        tilt = smooth(tilt, 0, 5, dt);
+      }
+      return;
+    }
     if (onFoot()) {
       heading += x * dt * 1.65;
       tilt = clamp(tilt + y * dt, -0.98, 0.86);
@@ -407,7 +446,12 @@ function flight(park, audio, settings, guide) {
       const px = U + sin(heading) * i,
         pz = W - cos(heading) * i;
       const req = Math.max(obstacle(px, pz), H(px, pz), -0.4) + 0.56 - i * 0.69;
-      if (req > altitude && req > Y && !(i === 0 && Y - H(X, Z) < 0.55 && rise > 0)) {
+      if (
+        req > altitude &&
+        req > Y &&
+        !(river && rise > 0 && Y < 0.04 && req <= riverLevel + 0.57) &&
+        !(i === 0 && Y - H(X, Z) < 0.55 && rise > 0)
+      ) {
         altitude = Math.max(altitude, Math.min(req, Y + dt * 7.4));
         rise = Math.max(0, rise);
       }
@@ -426,10 +470,18 @@ function flight(park, audio, settings, guide) {
     }
     const ground = H(U, W),
       rock = obstacle(U, W);
+    if (river && !flapNow && y < -0.5 && altitude < 0.44 && ground < -0.55 && rock === -Infinity) {
+      descend(false);
+      return;
+    }
+    // Take-off starts at the water plane. Ease into the airborne floor
+    // using vertical speed instead of stepping up to the normal glide height.
     const min =
-      rise > 0 && Y - H(X, Z) < 0.55
-        ? Math.max(ground, rock, 0.04)
-        : Math.max(ground + 0.31, rock + 0.22, 0.04);
+      river && rise > 0 && Y < 0.04 && ground < riverLevel && rock === -Infinity
+        ? riverLevel
+        : rise > 0 && Y - H(X, Z) < 0.55
+          ? Math.max(ground, rock, 0.04)
+          : Math.max(ground + 0.31, rock + 0.22, 0.04);
     position.set(U, clamp(altitude, min, 51), W);
     if (position.y >= 51) {
       rise = Math.min(0, rise);
@@ -482,12 +534,14 @@ function flight(park, audio, settings, guide) {
       bot.pose(1, clock, true, false, 0, 0, 0, first);
     }
     bot.root.position.copy(position);
+    if (river && (Math.abs(velocity) > 0.08 || state === "Water run")) gripOffset = 0;
     const offset = rest ? gripOffset : branchAngle(approach?.site);
     orbit = smooth(orbit, (rest ? 1 : flare) * offset, 9, dt);
     const planted = state === "Perched";
     const targetAngle = (rest ? 1 : flare) * (lens.yaw + offset);
     const turn = planted ? heading - perchHeading : 0;
-    if (species.id !== "cockatoo") stance = smooth(stance, targetAngle, rest ? 7 : 14, dt);
+    if (river) stance = 0;
+    else if (species.id !== "cockatoo") stance = smooth(stance, targetAngle, rest ? 7 : 14, dt);
     else if (planted) stance = targetAngle + turn;
     else stance += delta(targetAngle - stance) * (1 - exp(-dt * 14));
     bot.root.rotation.y = -heading + stance;
@@ -501,9 +555,10 @@ function flight(park, audio, settings, guide) {
       pitch,
       first,
       state === "Landed",
+      river,
     );
     if (guide.feeding) species.feedPose(bot, guide.feeding);
-    shadow.visible = ground > -0.23 && clearance < 5;
+    shadow.visible = !river && ground > -0.23 && clearance < 5;
     if (shadow.visible) {
       shadow.position.set(x, ground + 0.013, z);
       shadow.scale.setScalar((rest ? 0.48 : 0.85) + clearance * 0.2);
@@ -537,7 +592,7 @@ function flight(park, audio, settings, guide) {
       const slope = clamp(
         T.MathUtils.lerp(
           species.grip < 0 ? 0.43 : 0.355,
-          species.id === "cockatoo" ? 0.036 : 0.12,
+          river ? 0.23 : species.id === "cockatoo" ? 0.036 : 0.12,
           restBlend,
         ) -
           tilt -
@@ -561,7 +616,11 @@ function flight(park, audio, settings, guide) {
             : 0;
         desired.y = T.MathUtils.lerp(desired.y, Math.min(desired.y, y - 0.64), arriving);
       }
-      desired.y = Math.max(desired.y, H(desired.x, desired.z) + 0.22);
+      desired.y = Math.max(
+        desired.y,
+        H(desired.x, desired.z) + 0.22,
+        river ? riverLevel + 0.12 : -Infinity,
+      );
       // Pull the chase camera in when a trunk or building interrupts the view.
       for (let j = 1; j <= 8; j++) {
         const t = j / 8,
@@ -569,7 +628,7 @@ function flight(park, audio, settings, guide) {
           pz = z + (desired.z - z) * t,
           py = aim.y + (desired.y - aim.y) * t;
         if (
-          py < obstacle(px, pz) ||
+          (!(river && rest) && py < obstacle(px, pz)) ||
           trees.some(
             (q) =>
               Math.abs(q.x - px) < 1.2 &&
@@ -598,8 +657,8 @@ function flight(park, audio, settings, guide) {
       heading,
     );
     renderer.render(scene, camera);
-    audio.tick(velocity, flapping);
-    updateHud(rest, clearance);
+    audio.tick(Math.abs(velocity), flapping || state === "Water run");
+    updateHud(rest, river ? y - Math.max(ground, riverLevel) : clearance);
   }
   function updateHud(rest, h) {
     const status = $("state").querySelector("strong");
@@ -611,8 +670,10 @@ function flight(park, audio, settings, guide) {
     $("alt").textContent = Math.max(0, h).toFixed(1);
     $("vel").textContent = Math.round(velocity * 3.6);
     const movable = !rest && !approach;
-    land.hidden = perch.hidden = !movable;
-    focus = movable ? guide.branch || nearest() : null;
+    land.hidden = !movable;
+    perch.hidden = river || !movable;
+    if (state === "Water run") flap.querySelector("span").textContent = "Hold";
+    focus = movable && !river ? guide.branch || nearest() : null;
     perch.classList.toggle("far", !focus);
     marker.hidden = true;
     if (focus) {
@@ -793,7 +854,7 @@ function flight(park, audio, settings, guide) {
     cancelAnimationFrame(raf);
   }
   function drawMap() {
-    park.map($("map"), position, heading, guide.markMap);
+    park.map($("map"), position, heading, guide.markMap, !!river);
   }
   return { run, stop, reset, select, drawMap };
 }

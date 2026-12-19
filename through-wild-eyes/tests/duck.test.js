@@ -1,0 +1,117 @@
+// The physics tests sample the V2 elevation triangles used in the game.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const THREE = require("../../parramatta-park-v2/three.min.js");
+const { LivingWorld } = require("../simulation.js");
+const { duck } = require("../species.js");
+const { FieldJournal, readBackup } = require("../progression.js");
+const ctx = vm.createContext({ THREE });
+for (const name of ["motion", "river"])
+  vm.runInContext(fs.readFileSync(path.resolve(__dirname, "..", name + ".js"), "utf8"), ctx);
+const { riverBeds, swimmingChannel, flightMargin } = vm.runInContext(
+  "({riverBeds,swimmingChannel,flightMargin})",
+  ctx,
+);
+const tile = fs.readFileSync(path.resolve(__dirname, "../../parramatta-park-v2/relief.bin"));
+const terrain = (x, z) => {
+  const u = (x - 64) / 4,
+    v = z / 4,
+    i = Math.floor(u) + 129 * Math.floor(v),
+    a = u % 1,
+    b = v % 1;
+  const h = (k) => tile.readInt16LE((i + k) * 2) / 100;
+  return a + b <= 1
+    ? h(0) * (1 - a - b) + h(1) * a + h(129) * b
+    : h(130) * (a + b - 1) + h(129) * (1 - a) + h(1) * (1 - b);
+};
+const channel = swimmingChannel(
+  {
+    H: terrain,
+    obstacle: (x, z) => (Math.abs(x - 222.9 + 0.418 * (z - 98.25)) < 1.4 ? 3 : -Infinity),
+  },
+  flightMargin,
+);
+test("All five feeding patches have take-off clearance and room to paddle", () => {
+  for (const [x, z, yaw] of riverBeds) {
+    assert.ok(channel.wet(x, z));
+    const h = channel.runway({ x, z }, yaw);
+    assert.ok(Number.isFinite(h));
+    for (let r = 0; r <= 8; r += 0.1)
+      assert.ok(channel.wet(x + Math.sin(h) * r, z - Math.cos(h) * r));
+  }
+  assert.equal(channel.runway({ x: 222.9, z: 98.25 }, 0), null);
+  assert.equal(channel.wet(192, 116), false);
+  assert.equal(channel.wet(120, 45), false);
+});
+test("Return approaches find wet sites from the treetops, lawns and flight limits", () => {
+  for (const [x, z] of [
+    [125, 33],
+    [192, 96],
+    [223, 98],
+    [254, 199],
+    [514, 345],
+    [410, 240],
+    [163, 75],
+    [330, 128],
+  ]) {
+    for (let k = 0; k < 8; k++) {
+      const target = channel.landing(new THREE.Vector3(x, 24, z), (k * Math.PI) / 4);
+      assert.ok(target && channel.wet(target.x, target.z));
+      assert.equal(target.y, -0.4);
+      assert.ok(Math.abs(target.x - 222.9 + 0.418 * (target.z - 98.25)) >= 1.4);
+    }
+  }
+});
+test("Existing v2 backups survive and duck meals, water positions and records stay independent", () => {
+  const old = {
+    game: "through-wild-eyes",
+    version: 2,
+    adventures: { version: 1 },
+    progression: new FieldJournal(),
+    prefs: {
+      animal: "cockatoo",
+      quality: 1,
+      living: true,
+      adventure: false,
+      extraMode: "",
+      sound: false,
+      reduced: false,
+      left: false,
+      sensitivity: 1,
+      difficulty: "normal",
+    },
+  };
+  delete old.progression.duck;
+  old.progression.cockatoo.meals = 9;
+  const save = readBackup(JSON.stringify(old));
+  const journal = new FieldJournal(save.progression);
+  assert.equal(journal.duck.meals, 0);
+  const world = new LivingWorld();
+  world.select(duck);
+  world.animal.pond = [192, 96, -1.5];
+  world.animal.beds = { 0: world.minutes + 120 };
+  world.visit(0);
+  journal.duck.meals = 1;
+  journal.duck.swim = 23.25;
+  save.prefs.animal = "duck";
+  save.progression = journal;
+  save.world = world.snapshot();
+  const restored = readBackup(JSON.stringify(save)),
+    after = new LivingWorld(restored.world);
+  after.select(duck);
+  assert.deepEqual(after.animal.pond, world.animal.pond);
+  assert.deepEqual(after.animal.beds, world.animal.beds);
+  assert.equal(restored.progression.cockatoo.meals, 9);
+  assert.equal(restored.progression.duck.swim, 23.25);
+  for (const bad of [
+    [1, 2, 3, 4],
+    ["a", 3, 2],
+    [192, 96, Math.PI + 1],
+  ]) {
+    save.world.slots.duck.pond = bad;
+    assert.throws(() => readBackup(JSON.stringify(save)));
+  }
+});

@@ -84,3 +84,13 @@ The [touch scenario](../tests/progression.py) completed both stories in Chromium
 ### Survival
 
 Choose [difficulty](benchmark/progress-intensity.jpg) separately for each animal. Eat and drink in either order. Settle at the indicated shelter with enough food and water to [begin another day](benchmark/progress-day-two.jpg). A changing objective responds to scarce food, low needs and the last landing. Shelter rotates each day. Exposure and fatigue create a choice between resting and pressing on. [Recovery](benchmark/progress-recovery.jpg) returns the animal safely to its starting branch. Personal bests and [field journal](benchmark/progress-journal.jpg) entries persist. See the [simulation rules](WILDLIFE_SIMULATION.md#phase-4-survival-and-journal).
+
+## Phase 6 river exploration
+
+Choose **Pacific Black Duck** in **Living World** or **Free Roam**. Start at a floating plant patch. Tap **Dabble** and watch the duck tip forward. Push the stick ahead to paddle, steer sideways and release to coast. Tap **Plants** to swim towards the next patch. Steering overrides assistance. Tap **Take off** on open water, hold to climb and release to glide. Tap **Land** for a water approach or the plant prompt to fly to a feeding patch. Flap to cancel the approach. On desktop use WASD or arrow keys, E for the prompt, Space to launch or flap, L for landing and C for camera.
+
+In Living World, tap the water icon to drink. Rest on the river to recover energy and advance the clock. The river map shows unconsumed patches and circles the nearest. In Free Roam, switch between three water starts or change the lighting from pause. The journal tracks paddling distance, successful splashdowns and meals across modes.
+
+[Opening view](benchmark/duck-swim-hud.jpg) · [Dabbling](benchmark/duck-dabble.jpg) · [Water run](benchmark/duck-run.jpg) · [Glide](benchmark/duck-glide.jpg) · [14.4 s game recording](benchmark/duck.mp4)
+
+This pass covers aquatic movement and feeding. Duck walking on the bank, ducklings, direct flock interactions and structured campaigns remain future work. The original two species retain all five modes. The title art still depicts those two species.

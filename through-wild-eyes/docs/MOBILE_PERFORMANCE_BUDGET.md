@@ -113,3 +113,18 @@ These are individual frames. The view changes which terrain and animal meshes ar
 The Chromium offline upgrade check installed the version 7 service worker and assets from `012a37c`, then replaced them on the same origin with version 9. With networking disabled both animals resumed feeding prompts. The new cache contained the ecosystem script and omitted the old Pip texture. Prior adventure, journal, Living World and Explorer sentinel values survived. Captures and review videos are outside the offline install.
 
 The integrated build reached its first HUD in 3.785 s in a single cold `tests/cold.py --pip` run with the Medium network profile above, 2,428,334 encoded bytes, 34 draws and 120,068 triangles. The shared atlas loaded and a touch launched Pip. Ten software-rendered frame intervals sampled 3.68 Hz. Both tablet runs (Chromium forced WebGL 1 and WebKit 26.5 WebGL 2) passed orientation, layout, launch, grip, map, species switching and the first objective on Low with a 419 × 559 buffer. These are browser simulations. Physical iPadOS 15 compatibility, sustained 30 FPS and thermal behaviour remain unverified.
+
+## Phase 6 river benchmark
+
+The standalone model used 7 draws and 12,056 triangles while floating, 10 draws and 16,120 triangles in flight. The original 512 × 512 duck atlas is created on first use and retained with the rig. RGBA8 with mipmaps needs about 1.33 MiB. A shared mesh draws the plant patches and a separate transparent plane draws contact shading, ripples and a short wake. The offline cache includes both new scripts and excludes the gameplay video.
+
+|Fixed frame, [test](../tests/river.py)|Chromium Medium, draws / triangles|WebKit Medium|Chromium forced WebGL 1, Low tablet|
+|---|---:|---:|---:|
+|Swimming|24 / 76,609|24 / 76,609|24 / 76,765|
+|Dabbling|24 / 76,609|24 / 76,609|24 / 76,765|
+|Water run|42 / 147,341|41 / 139,147|39 / 127,135|
+|Glide|42 / 140,825|42 / 140,819|38 / 127,127|
+
+The first two frames use a 390 × 844 viewport, the last two 844 × 390. Tablet emulation uses 768 × 1,024 and its landscape rotation. Visible geometry depends on the view. The powered-flight test sampled 180 transformed wingtip pairs. Left and right vertical travel matched within 0.1 mm over a stroke of about 0.664 m in all three runs.
+
+A single local Chromium `tests/cold.py --duck` sample reached the HUD at 4.558 s with 2,465,354 encoded body bytes on the 10 Mbit/s, 80 ms profile above. The Medium drawing buffer was 458 × 992. Ten software-rendered intervals sampled 3.57 Hz. These data do not verify physical iPadOS 15.8.7 compatibility, 30 FPS or long-session thermals. The cache upgrade test installed v9 from `e14f13b` and updated to v11 on the same origin. With networking disabled, all three feeding prompts worked and the existing world, journal, adventures and Explorer test values survived.

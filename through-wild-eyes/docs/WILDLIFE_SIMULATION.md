@@ -79,3 +79,9 @@ Each group skips depleted sites and prefers trees clear of visitors. The walker 
 **Review.** [Unit cases](../tests/ecosystem.test.js) cover the seed, time windows, busy and depleted sites, reloads and full exhaustion of food. [Touch tests](../tests/ecosystem.py) follow the departure and return, eat both meals, move beyond the rendering range, switch animals, then leave for Free Roam. Run with Chromium and WebKit on localhost port 3000. The `--capture` option on Chromium updates the benchmark images. The [opening view](benchmark/flock-start.jpg) uses the game camera. [Daytime flock](benchmark/flock-route.jpg), [dusk forager](benchmark/fox-forager.jpg) and the path view use test cameras for inspection.
 
 The animals circle trees, switch to powered flight and regroup. The approach animation interpolates locally and can brush foliage. Distant groups retain a destination only. They do not consume the player's last portion. Persistent individual relationships, nest territories, larger crowds, storms and seasonal plant growth are outside this pass.
+
+## Phase 6 duck records
+
+The duck participates in the existing Living World clock. The two daily foraging groups and path visitors are shared. Five named patches provide aquatic plants. A completed 1.72 s dabble gives up to 38 food and refills water. A patch renews after 120 game minutes. Launching cancels an incomplete bite. Free Roam has its own patch timers and leaves the shared needs and time alone. Rest or drink while floating.
+
+The v2 save accepts an optional duck journal and Living World slot. The slot holds plant deadlines and the last safe swimming position and heading. On resume, water clearance is checked again. Invalid positions fall back to a feeding site. Mid-flight reload returns to water. Old two-species v2 backups remain readable, and new exports include duck records. Existing tree resource IDs and the separate Explorer storage are unchanged.

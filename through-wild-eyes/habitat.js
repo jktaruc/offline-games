@@ -411,19 +411,20 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
     nature.update(camera, false, light !== "day", clock);
   }
   // Top-down overview from the same V2 footprints, paths and water as the scene.
-  function map(out, player, angle, markSites) {
+  function map(out, player, angle, markSites, aquatic = false) {
     const c = out.getContext("2d");
     c.setTransform(2, 0, 0, 2, -200, -20);
     c.drawImage(page, -640, -960, 1536, 2048);
-    for (const p of perches) {
-      c.beginPath();
-      c.arc(p.pos.x, p.pos.z, 4, 0, Math.PI * 2);
-      c.fillStyle = "#ffda72";
-      c.fill();
-      c.strokeStyle = "#452c16";
-      c.lineWidth = 1.5;
-      c.stroke();
-    }
+    if (!aquatic)
+      for (const p of perches) {
+        c.beginPath();
+        c.arc(p.pos.x, p.pos.z, 4, 0, Math.PI * 2);
+        c.fillStyle = "#ffda72";
+        c.fill();
+        c.strokeStyle = "#452c16";
+        c.lineWidth = 1.5;
+        c.stroke();
+      }
     markSites(c, player);
     c.translate(player.x, player.z);
     c.rotate(angle);

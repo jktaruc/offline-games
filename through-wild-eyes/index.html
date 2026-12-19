@@ -22,7 +22,7 @@
     />
   </head>
   <body>
-    <canvas id="world" aria-label="Wildlife flight. Drag to look around."></canvas>
+    <canvas id="world" aria-label="Wildlife exploration. Drag to look around."></canvas>
     <section id="menu">
       <div class="art"></div>
 
@@ -42,6 +42,10 @@
           </button>
           <button id="fox" class="choice" aria-label="Fly as a grey-headed flying-fox">
             <i data-i="moon"></i><span><small>Grey-headed</small>Flying Fox</span
+            ><i data-i="go"></i>
+          </button>
+          <button id="duck" class="choice" aria-label="Swim and fly as a Pacific black duck">
+            <i data-i="duck"></i><span><small>Pacific black</small>Duck</span
             ><i data-i="go"></i>
           </button>
         </div>
@@ -148,6 +152,7 @@
         <div id="bookTabs">
           <button id="birdTab"><i data-i="feather"></i>Cockatoo</button>
           <button id="foxTab"><i data-i="bat"></i>Flying fox</button>
+          <button id="duckTab"><i data-i="duck"></i>Duck</button>
         </div>
         <div id="career"></div>
         <h3>Species mastery</h3>
@@ -218,6 +223,9 @@
             foragers. Their trees give extra food and refill twice as fast. Free Roam has no needs.</span
           >
         </p>
+        <p>
+          <i data-i="duck"></i><span><strong>Duck</strong> in Living World or Free Roam. Push the stick up to paddle, or tap Plants to paddle towards food. Tap Dabble at a patch. Use Take off on open water and Land to splash down. Tap the water icon to drink in Living World.</span>
+        </p>
         <small
           >In Life Story, Survival and Adventures, tap your objective to track it again. Tap the
           arrow to face it before take-off or steer towards it in flight. Press G on a keyboard to
@@ -251,7 +259,8 @@
           aria-label="North-facing map of branches, river and flight area"
         ></canvas>
         <p id="legend" hidden>
-          Green circles mark food. Orange marks a rich crop. Blue diamonds mark water. A white ring marks your target.
+          <span id="waterKey" hidden>Green circles mark feeding patches. The white ring marks the nearest one.</span>
+          <span id="treeKey">Green circles mark food. Orange marks a rich crop. Blue diamonds mark water. A white ring marks your target.</span>
           <span id="routeKey" hidden>The gold line points to your next objective.</span>
         </p>
         <small
@@ -293,7 +302,7 @@
         <section class="pauseGrid">
           <div>
             <div id="roamOptions">
-              <p>Start from another tree</p>
+              <p id="spotLabel">Start from another tree</p>
               <div id="spots">
                 <button>House</button><button>River</button><button>Gates</button>
               </div>
@@ -319,7 +328,7 @@
           </div>
           <div>
             <button class="secondary" id="viewBook"><i data-i="book"></i>Field journal</button>
-            <button class="secondary" id="showMap"><i data-i="pin"></i>Branch map</button>
+            <button class="secondary" id="showMap"><i data-i="pin"></i><span>Branch map</span></button>
             <button class="secondary" id="help"><i data-i="game"></i>How to fly</button>
             <button class="secondary" id="options"><i data-i="tune"></i>Settings</button>
             <button class="secondary sound"></button>

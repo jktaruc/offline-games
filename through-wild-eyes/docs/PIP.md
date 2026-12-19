@@ -1,8 +1,8 @@
-# Pip · cockatoo review
+# Cockatoo · motion reference review
 
 [Living World on a phone viewport](benchmark/flock-hud.jpg) · [Portrait](benchmark/cockatoo-portrait.jpg) · [Game camera recording](benchmark/pip.mp4) · [Adult and juvenile views](benchmark/models.jpg)
 
-Select **Free Roam** and **Pip** for the full perched pose and an unobstructed takeoff. All modes still use the cockatoo species ID and the same saved progress. There is no equipment on the bird. The flock and flying fox retain their own designs. The geographic slice is unchanged.
+The menu uses **Cockatoo**. Pip was the name of the supplied motion reference. Select **Free Roam** and **Cockatoo** for the full perched pose and an unobstructed takeoff. All modes still use the cockatoo species ID and the same saved progress. There is no equipment on the bird. The flock and flying fox retain their own designs. The geographic slice is unchanged.
 
 ## What the reference establishes
 

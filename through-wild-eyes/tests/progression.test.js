@@ -30,7 +30,7 @@ const run = (id, difficulty = "normal", save) =>
   new Survival(wildlife[id], LivingWorld, save, difficulty, park);
 const copy = (s) => JSON.parse(JSON.stringify(s));
 
-for (const id of Object.keys(wildlife)) {
+for (const id of vm.runInContext("storySpecies", context)) {
   test(id + " can complete two generations with appropriate food and separate homes", () => {
     let save, lastHome;
     for (let generation = 0; generation < 2; generation++) {

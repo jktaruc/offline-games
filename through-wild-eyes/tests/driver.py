@@ -5,9 +5,9 @@ from pathlib import Path
 src = (Path(__file__).resolve().parents[1] / "motion.js").read_text()
 hook = """
   window.sim = {
-   step(seconds) {
+   step(seconds, poseTime=.05) {
      for(let j=0; j<Math.round(seconds*60); j++) physics(1/60);
-     draw(.05);
+     draw(poseTime);
      return [state,position.x,position.y,position.z,velocity,rise,roll,heading,first]
    },
    frame() {

@@ -1,6 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const art = {
+  duck: '<path d="M2 9h4a4 4 0 1 1 6 2c3 2 7 1 10-1-1 6-4 8-10 8-4 0-7-2-7-5l2-2zM3 21q2-1 4 0t4 0 4 0 5 0"/><circle cx="9" cy="7" r="1" fill="currentColor"/>',
   book: '<path d="M3 4c3-1 6 0 9 2 3-2 6-3 9-2v15c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6v14"/>',
   heart: '<path d="M12 21 4 13C-3 4 8 0 12 7c4-7 15-3 8 6z"/>',
   food: '<path d="M12 8C6 3 1 9 4 16c3 7 6 4 8 4s5 3 8-4c3-7-2-13-8-8ZM12 8c-1-4 1-6 5-6M12 8 8 3"/>',
@@ -125,6 +126,21 @@ function breeze() {
         voice.stop(start + 0.2);
       }
     },
+    splash() {
+      if (!ctx || !enabled) return;
+      const buffer = ctx.createBuffer(1, Math.floor(0.45 * ctx.sampleRate), ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++)
+        data[i] = (Math.random() - 0.5) * 0.22 * Math.exp((-i * 8) / data.length);
+      const source = ctx.createBufferSource(),
+        filter = ctx.createBiquadFilter();
+      source.buffer = buffer;
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(3400, ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(480, ctx.currentTime + 0.34);
+      source.connect(filter).connect(volume);
+      source.start();
+    },
     tick(speed, flap) {
       if (!ctx || !enabled) return;
       const t = ctx.currentTime;
@@ -144,6 +160,8 @@ let savedProgress,
   savedWorld,
   simulation,
   guide,
+  branchGuide,
+  riverGuide,
   storageOK = true,
   protectedSave = false;
 // iPadOS may report a desktop Macintosh user agent in Safari.
@@ -183,7 +201,7 @@ try {
   }
 } catch {}
 if (![0, 1, 2, 3].includes(prefs.quality)) prefs.quality = 1;
-if (!["cockatoo", "fox"].includes(prefs.animal)) prefs.animal = "cockatoo";
+if (!fieldSpecies.includes(prefs.animal)) prefs.animal = "cockatoo";
 prefs.sensitivity = Math.max(0.5, Math.min(1.6, prefs.sensitivity));
 if (!["life", "survival"].includes(prefs.extraMode)) prefs.extraMode = "";
 if (!Object.keys(difficulties).includes(prefs.difficulty)) prefs.difficulty = "normal";
@@ -220,6 +238,8 @@ function chooseMode(mode) {
   prefs.living = mode !== "roam";
   prefs.adventure = mode === "adventure";
   for (const id of modes) $(id).setAttribute("aria-pressed", String(mode === id));
+  $("duck").hidden = mode !== "roam" && mode !== "living";
+  document.querySelector(".choose").classList.toggle("river", !$("duck").hidden);
   for (const id of ["cockatoo", "fox"]) {
     const bird = id === "cockatoo";
     const life = book[id].life;
@@ -504,6 +524,8 @@ async function prepare() {
     "../through-wild-eyes/family.js",
     "../through-wild-eyes/survival.js",
     "../through-wild-eyes/flying-fox.js",
+    "../through-wild-eyes/duck.js",
+    "../through-wild-eyes/river.js",
   ];
   const controller = new AbortController();
   const timeout = setTimeout(() => {
@@ -539,7 +561,7 @@ async function prepare() {
       progress.value = progress.max;
       park = habitat(canvas, assets, loadedQuality, gl);
       simulation = new LivingWorld(savedWorld);
-      guide = createGuide(park, simulation, save, audio, completed, book, recoverRun);
+      guide = branchGuide = createGuide(park, simulation, save, audio, completed, book, recoverRun);
       game = flight(park, audio, prefs, guide);
     }
   } finally {
@@ -583,7 +605,7 @@ async function start(id) {
     $("routeKey").hidden = !trip;
 
     $("hud").classList.toggle("adventure", !!trip);
-    $("hud").classList.toggle("living", prefs.living);
+    $("hud").classList.toggle("living", prefs.living || !!species.aquatic);
     $("pauseTitle").textContent = survival
       ? "Survival"
       : trip
@@ -592,11 +614,30 @@ async function start(id) {
           ? "Living World"
           : "Free Roam";
     $("roamOptions").hidden = prefs.living;
-    $("livingOptions").hidden = $("legend").hidden = !prefs.living;
+    $("livingOptions").hidden = !prefs.living;
     $("animal").textContent = species.name;
     $("light").value = species.light;
     park.setLight(species.light);
-    game.select(species, trip);
+    const aquatic = !!species.aquatic;
+    if (aquatic) {
+      branchGuide.select(species, false);
+      riverGuide ??= createRiverGuide(park, simulation, book, save, flightMargin);
+    } else riverGuide?.hide();
+    guide = aquatic ? riverGuide : branchGuide;
+    $("waterKey").hidden = !aquatic;
+    $("map").setAttribute(
+      "aria-label",
+      aquatic
+        ? "North-facing river map and feeding patches"
+        : "North-facing map of branches, river and flight area",
+    );
+    $("treeKey").hidden = aquatic;
+    $("legend").hidden = !aquatic && !prefs.living;
+    $("spotLabel").textContent = aquatic ? "Start on another stretch" : "Start from another tree";
+    $("showMap").querySelector("span").textContent = aquatic ? "River map" : "Branch map";
+    const labels = aquatic ? ["Bend", "Pool", "Inlet"] : ["House", "River", "Gates"];
+    [...$("spots").children].forEach((b, i) => (b.textContent = labels[i]));
+    game.select(species, trip, aquatic ? guide : null);
     save();
     game.run();
     audio.play(true);
@@ -676,6 +717,7 @@ function showBook(id) {
   for (const [button, animal] of [
     ["birdTab", "cockatoo"],
     ["foxTab", "fox"],
+    ["duckTab", "duck"],
   ]) {
     $(button).setAttribute("aria-pressed", String(id === animal));
   }
@@ -712,6 +754,16 @@ function showBook(id) {
     return el;
   }
   $("areas").replaceChildren(...habitatAreas.map(([name]) => tag([name, areas.includes(name)])));
+  if (id === "duck") {
+    $("career").textContent = "River explorer · " + Math.floor(a.swim) + " m paddled";
+    $("efficiency").textContent = "Paddle to plant patches, dabble and return to open water.";
+    $("habitatTitle").textContent = "Feeding patches · " + a.sites.length + "/5";
+    $("areas").replaceChildren(
+      ...["Bend", "Pool", "Inlet", "Far bank", "Reed bed"].map((v, i) =>
+        tag([v, a.sites.includes(i)]),
+      ),
+    );
+  }
   $("awards").replaceChildren(...book.achievements(id).map(tag));
 }
 $("book").onclick = $("viewBook").onclick = () => {
@@ -721,12 +773,13 @@ $("book").onclick = $("viewBook").onclick = () => {
   $("transfer").hidden = active;
   $("fileStatus").textContent = protectedSave
     ? "A newer save is present. Transfers disabled."
-    : "Export both animals and all modes to one file.";
+    : "Export all animals and modes to one file.";
   $("importSave").disabled = $("exportSave").disabled = protectedSave;
   showBook(prefs.animal);
 };
 $("birdTab").onclick = () => showBook("cockatoo");
 $("foxTab").onclick = () => showBook("fox");
+$("duckTab").onclick = () => showBook("duck");
 $("exportSave").onclick = () => {
   const blob = new Blob([JSON.stringify(snapshot())], { type: "application/json" });
   const link = document.createElement("a");

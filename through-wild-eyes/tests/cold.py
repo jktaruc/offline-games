@@ -34,7 +34,7 @@ with sync_playwright() as api:
         }).observe(hud,{attributes:true});
     });""")
     page.goto("http://localhost:3000/through-wild-eyes/", wait_until="domcontentloaded")
-    animal = "cockatoo" if "--pip" in sys.argv else "fox"
+    animal = "duck" if "--duck" in sys.argv else "cockatoo" if "--pip" in sys.argv else "fox"
     page.locator("#" + animal).tap()
     page.wait_for_function("window.firstHUD>0")
     print(

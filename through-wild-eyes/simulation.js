@@ -64,12 +64,12 @@ class LivingWorld {
       );
       if (until > this.minutes) this.ready[site.id] = until;
     }
-    for (const id of ["cockatoo", "fox"]) {
+    for (const id of ["cockatoo", "fox", "duck"]) {
       const s = data?.slots?.[id];
       if (!s || typeof s !== "object") continue;
       const seen = Array.isArray(s.seen) ? s.seen.filter((n) => validBranch(n, null) !== null) : [];
       this.slots[id] = {
-        branch: validBranch(s.branch, id === "fox" ? 1 : 0),
+        branch: id === "duck" && s.branch > 4 ? 0 : validBranch(s.branch, id === "fox" ? 1 : 0),
         food: validNumber(s.food, 54, 100),
         water: validNumber(s.water, 72, 100),
         energy: validNumber(s.energy, 87, 100),
@@ -81,6 +81,21 @@ class LivingWorld {
         seen: [...new Set(seen)],
         meals: Math.floor(validNumber(s.meals, 0)),
       };
+      if (id === "duck") {
+        const slot = this.slots[id];
+        if (
+          Array.isArray(s.pond) &&
+          s.pond.length === 3 &&
+          s.pond.every(Number.isFinite) &&
+          Math.abs(s.pond[2]) <= Math.PI
+        )
+          slot.pond = s.pond.slice();
+        slot.beds = {};
+        for (let i = 0; i < 5; i++) {
+          const until = Math.floor(validNumber(s.beds?.[i], 0, this.minutes + 120));
+          if (until > this.minutes) slot.beds[i] = until;
+        }
+      }
     }
   }
   snapshot() {

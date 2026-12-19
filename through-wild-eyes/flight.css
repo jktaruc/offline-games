@@ -1404,3 +1404,44 @@ dialog {
     white-space: normal;
   }
 }
+
+#duck {
+  color: #9aead5;
+  --accent: #9aead5;
+  border-color: #8de6cb99;
+}
+#duck i:first-child { background: #73e6cf21 }
+#hud[data-species="duck"] #flap {
+  background: linear-gradient(#b9f8df,#7be0c9);
+  box-shadow: 0 3px #40887d;
+}
+#bookTabs button { min-width: 0; padding: 0 4px; font-size: 13px }
+@media (min-aspect-ratio: 4/5) {
+  .choose.river {gap: min(2vw, 20px); justify-content:center}
+  .choose.river .choice {
+    min-width:0;
+    width:clamp(0px,30vw,310px);
+    font-size:clamp(18px,2.45vw,31px);
+    gap:.45em;
+    padding: .65em .72em;
+  }
+}
+@media (min-aspect-ratio: 4/5) and (max-width: 800px){
+  .choose.river .choice i:last-child {display:none}
+  .choose.river .choice small {letter-spacing:.05em; font-size:9px}
+}
+@media (min-aspect-ratio: 4/5) and (max-width: 620px){
+  .choose.river .choice i:first-child {display:none}
+}
+@media (max-aspect-ratio: 4/5) {
+  .choose.river {gap:7px}
+  .choose.river .choice {font-size:clamp(19px,2.78vh,27px);padding:.43em .83em}
+}
+@media (max-width: 450px) {
+  #bookTabs i {display:none}
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  #menu #info {bottom: auto; top: var(--t); right: auto; left: calc(var(--l) + 53px); font-size: 0; min-width:44px; width:44px; padding:0}
+  #menu #info i {width:18px;height:18px}
+  #menu #info {border-radius:50%;background:#10233ac9}
+}
