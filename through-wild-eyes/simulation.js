@@ -122,10 +122,10 @@ class LivingWorld {
     this.animal = this.slots[species.id];
     return this.animal.branch;
   }
-  available(site) {
+  available(site, profile = this.species) {
     const type = foodTypes[site.kind];
     return (
-      this.species.diet.includes(site.kind) &&
+      profile.diet.includes(site.kind) &&
       !(this.ready[site.id] > this.minutes) &&
       (!type.hours || type.hours === (this.light === "day" ? "day" : "night"))
     );
@@ -149,14 +149,14 @@ class LivingWorld {
       100,
     );
   }
-  feed(branch) {
+  feed(branch, rich = false) {
     if (branch !== this.animal.branch) return null;
     const site = forageSites.find((f) => f.id === branch);
     if (!site || !this.available(site)) return null;
     const type = foodTypes[site.kind],
       s = this.animal;
-    this.ready[branch] = this.minutes + type.renewal;
-    s.food = Math.min(100, s.food + type.food);
+    this.ready[branch] = this.minutes + type.renewal / (rich ? 2 : 1);
+    s.food = Math.min(100, s.food + type.food + (rich ? 14 : 0));
     s.water = Math.min(100, s.water + type.water);
     s.energy = Math.min(100, s.energy + 12);
     s.meals++;

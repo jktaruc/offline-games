@@ -128,6 +128,11 @@ function drinkingSites(park, skim) {
     );
 }
 function createGuide(park, sandbox, save, audio, completed, book, rescue) {
+  let ecosystem,
+    community,
+    follow = false,
+    richMeal = false;
+  const rich = (site) => community && ecosystem.rich(site);
   let family,
     survival,
     efficiency,
@@ -207,6 +212,8 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
   function choose(key) {
     assist = false;
     tracking = key;
+    follow = false;
+    $("food").classList.remove("following");
     $("chapter").setAttribute("aria-pressed", String(key === "goal"));
     target = null;
     for (const id of choices) $(id).setAttribute("aria-pressed", String(id === key));
@@ -217,6 +224,13 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
       lastLight = world.light;
     }
     meshDirty = true;
+    if (community) {
+      const wasRich = rich(target);
+      ecosystem.update(world);
+      if (follow && !feedTime && wasRich && ecosystem.movedFrom(target)) {
+        notify("Footsteps nearby · The flock moved", 3);
+      }
+    }
     const next = forageSites.filter((f) => world.available(f));
     if (available.length !== next.length || next.some((s, i) => available[i] !== s)) {
       available = next;
@@ -231,7 +245,15 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
       button.classList.toggle("low", value < 20);
       button.setAttribute(
         "aria-label",
-        id + " " + value + " percent. Track " + (id === "energy" ? "resting branch" : id),
+        id +
+          " " +
+          value +
+          " percent. Track " +
+          (id === "energy"
+            ? "resting branch"
+            : id === "food" && tracking === "food" && !follow && available.some(rich)
+              ? "a rich crop"
+              : id),
       );
     }
     sleep.querySelector("span").textContent = world.active ? "Rest" : "Sleep";
@@ -249,6 +271,9 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
     flock?.(0, null, 0, false, false);
     species = profile;
     enabled = live;
+    ecosystem?.hide();
+    community = live && (!route || survival);
+    if (community) ecosystem ??= createEcosystem(park);
     notify = hint;
     elapsed = feedTime = saveTimer = 0;
     target = contact = lastLight = null;
@@ -308,8 +333,8 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
       feedTime = Math.max(0, feedTime - dt);
       if (!feedTime) {
         const previousPollen = world.animal.pollinated;
-        const result = world.feed(contact.id);
-        notify(result || "This tree is resting");
+        const result = world.feed(contact.id, richMeal);
+        notify(result ? result + (richMeal ? " · Rich crop" : "") : "This tree is resting");
         if (result) {
           book[species.id].meals++;
           if (world.animal.pollinated > previousPollen) book[species.id].pollen++;
@@ -369,6 +394,7 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
   }
   function update(position, heading, rest, approach, dt, yaw) {
     if (!enabled) return;
+    if (community) ecosystem.draw(position, dt, elapsed);
     if (route?.child && !family) family = familyActor(park);
     family?.(route, species, position, yaw, contact, rest, dt, approach);
     if (route?.flock && !flock) flock = makeFlock(park);
@@ -398,15 +424,18 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
     if (approach) return;
     const goal = tracking === "goal" ? route?.goal : null;
     if (goal && goalTarget) target = goalTarget;
+    if (follow && !feedTime && !available.some(rich)) choose("food");
     const options = tracking === "water" ? water : tracking === "energy" ? park.perches : available;
-    if (!target || (!goal && !options.includes(target))) {
+    if (!target || (!goal && !options.includes(target)) || (follow && !rich(target) && !feedTime)) {
       target = null;
-      for (const option of options)
+      for (const option of options) {
+        if (follow && !rich(option)) continue;
         if (
           !target ||
           position.distanceToSquared(pos(option)) < position.distanceToSquared(pos(target))
         )
           target = option;
+      }
     }
     cue.disabled = !target;
     if (!target) {
@@ -472,15 +501,17 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
     const line =
       world.time +
       " · " +
-      (ready
-        ? title
-        : rest
-          ? "Tap to face"
-          : goal
-            ? assist
-              ? "Steering"
-              : "Tap to steer"
-            : "Follow arrow");
+      (rich(target) && !goal
+        ? "Rich crop"
+        : ready
+          ? title
+          : rest
+            ? "Tap to face"
+            : goal
+              ? assist
+                ? "Steering"
+                : "Tap to steer"
+              : "Follow arrow");
     if ($("time").textContent !== line) $("time").textContent = line;
     cue.classList.toggle("ready", Boolean(ready));
     const icon = ready
@@ -508,11 +539,21 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
   }
   function track(id) {
     if (!enabled || feedTime) return;
+    const seek = id === "food" && tracking === "food" && !follow && available.some(rich);
     choose(id);
+    follow = seek;
+    $("food").classList.toggle("following", follow);
+    if (follow) {
+      notify(
+        species.id === "fox" ? "Follow the flying fox · Rich crop" : "Follow the flock · Rich crop",
+        4,
+      );
+      return;
+    }
     notify(
       {
         water: "Fly to the river to drink",
-        food: "Find a feeding tree",
+        food: available.some(rich) ? "Tap food again to follow foragers" : "Find a feeding tree",
         energy: "A branch restores energy",
       }[id],
     );
@@ -545,8 +586,11 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
       } else if (tracking === "goal" && route.goal.event === "glide") {
         return { launch: true };
       } else if (!target.kind) restHere();
-      else if (world.available(target)) feedTime = 1.15;
-      else if (tracking === "goal") {
+      else if (world.available(target)) {
+        // Honour the crop at the start of the bite, even if the flock moves.
+        richMeal = rich(target);
+        feedTime = 1.15;
+      } else if (tracking === "goal") {
         // A detour may deplete a later destination. Wait here for renewal.
         world.minutes = Math.max(world.minutes, world.ready[target.id] || 0);
         if (!world.available(target)) world.sleep();
@@ -586,6 +630,12 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
       (species.id === "fox"
         ? " · " + a.pollinated + (a.pollinated === 1 ? " pollination" : " pollinations")
         : "");
+    if (community && available.some(rich)) {
+      $("journal").textContent +=
+        " · " +
+        (species.id === "fox" ? "Flying foxes" : "Cockatoos") +
+        " are feeding. Tap the selected food icon to follow them.";
+    }
     $("runStats").hidden = !route?.kind;
     if (survival) {
       $("runStats").textContent =
@@ -644,7 +694,7 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
       ctx.restore();
       mark(goalTarget, "#ffda60", 10);
     }
-    available.forEach((f) => mark(f, "#94ff85", 6));
+    available.forEach((f) => mark(f, rich(f) ? "#ff9657" : "#94ff85", 6));
     water.forEach((w) => mark(w, "#72ddff", 7, true));
     if (target) mark(target, null, 12);
   }

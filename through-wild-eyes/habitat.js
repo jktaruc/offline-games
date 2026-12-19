@@ -442,6 +442,8 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
   return {
     updateLight,
     setLight,
+    quality,
+    roads: D.roads,
     rigs: new Map(),
     map,
     scene,

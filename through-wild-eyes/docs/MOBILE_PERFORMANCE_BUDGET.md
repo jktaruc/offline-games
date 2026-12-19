@@ -96,3 +96,20 @@ One isolated [cold Chromium run](../tests/cold.py) used Medium, 390 × 844 touch
 The independently folding crest is a single draw. Perched and extended poses meet the 11 draw and 22,000 triangle limits. During the short wing transition both folded and open meshes can be submitted.
 
 A local Medium Chromium run using `tests/cold.py --pip` reported 3.930 s to the first HUD state, 2,413,512 encoded bytes and 33 draws / 118,068 triangles at 458 × 992. Ten software-rendered intervals measured 4.32 Hz. The run used a cold 390 × 844 viewport, DPR 3, no service worker, 10 Mbit/s down, 2 Mbit/s up and 80 ms latency. The HUD measurement does not wait for optional surface detail. The test separately verified that the texture loaded and touch launch reached gliding. Browser emulation does not establish sustained device FPS or compatibility with a physical iPad mini 4 running iPadOS 15.8.7.
+
+## Phase 5 ecosystem
+
+[Activity](WILDLIFE_SIMULATION.md#phase-5-ecosystem) runs in Living World and Survival. Two groups score 10 daytime or 12 nighttime sites twice per simulation second. There are two path users, drawn in one instanced batch. Only the closest feeding group gets animated meshes. The other group keeps its choice of tree. Low draws at most one additional bird, other settings at most two. After dusk, all settings use one additional flying fox. Beyond 24 m, flapping poses update at most 15 times per second. Rendering ranges are 42, 62, 82 and 98 m. Visitors use horizontal range. No new atlas is required.
+
+|390 × 844 touch capture in Chromium and WebKit|Scene draws|Scene triangles|
+|---|---:|---:|
+|Medium, opening branch|34|120,068|
+|Walker passing below Pip|41|130,594|
+|Two flock birds, inspection camera|35|90,453|
+|Flying fox, inspection camera|38|118,231|
+
+These are individual frames. The view changes which terrain and animal meshes are submitted. Both browser runs dropped the activity meshes at the distant lookout and removed them in Free Roam. The Low test in [ecosystem.test.js](../tests/ecosystem.test.js) switches between day and night four times and checks that the same three activity objects are reused.
+
+The Chromium offline upgrade check installed the version 7 service worker and assets from `012a37c`, then replaced them on the same origin with version 9. With networking disabled both animals resumed feeding prompts. The new cache contained the ecosystem script and omitted the old Pip texture. Prior adventure, journal, Living World and Explorer sentinel values survived. Captures and review videos are outside the offline install.
+
+The integrated build reached its first HUD in 3.785 s in a single cold `tests/cold.py --pip` run with the Medium network profile above, 2,428,334 encoded bytes, 34 draws and 120,068 triangles. The shared atlas loaded and a touch launched Pip. Ten software-rendered frame intervals sampled 3.68 Hz. Both tablet runs (Chromium forced WebGL 1 and WebKit 26.5 WebGL 2) passed orientation, layout, launch, grip, map, species switching and the first objective on Low with a 419 × 559 buffer. These are browser simulations. Physical iPadOS 15 compatibility, sustained 30 FPS and thermal behaviour remain unverified.

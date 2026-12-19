@@ -55,3 +55,27 @@ The [journal](../progression.js) tracks six groups of branches, four skills and 
 The existing v2 record gains a versioned progression section. Import older local discoveries, meals, pollinations and completed adventures once. Keep pre-existing adventure and shared world records. The title journal exports the complete local record as JSON. Imports check the game, versions, settings, branch indices, needs, routes and survival slots, with a 128 KiB limit and an explicit replacement step. The pause journal is read-only. Clearing browser data without a backup can still lose progress.
 
 [Unit scenarios](../tests/progression.test.js) cover alternate generations, food eligibility, weather, emergency returns, mastery and malformed imports. The browser exercise uses real controls with accelerated simulation, injects a deficit to test recovery, and checks that restoring progress leaves the Explorer key intact.
+
+## Phase 5 ecosystem
+
+**Try a morning flight.** In Living World, start Pip at the seed tree at 07:00. Tap the selected food icon to follow the flock. Watch for a [passing walker](benchmark/path-visitors.jpg) and the [change of direction](benchmark/flock-hud.jpg). Fly to the berry tree, or tap food again to stay with the nearest meal. In Survival, select food first. Tap the objective to resume its route. Free Roam, Adventures and Life Story keep their original rules.
+
+**Watching other animals pays off.** Orange dots on the branch map and the words “Rich crop” identify food that yields up to 14 additional food points and regenerates in half the usual time. The bonus locks when a bite begins. The tree still needs to be available when the bite ends. Normal meals remain possible even when a visitor scatters the flock. Finishing a meal moves the local group to a different open site. Pollen transfer still requires a second blossom.
+
+**Reproducible choices.** [Ecosystem rules](../ecosystem.js) evaluate two feeding areas per active species. Each has an ordered list of compatible branches. The seed is the whole number of 90-minute periods since the first 07:00 for birds or 18:00 for foxes. Each period advances the starting offset by five places. The second area starts one place further along. The same clock, species, and renewal deadlines reproduce the choices after a reload. No extra save key is needed.
+
+|Saved minute|Seed|Western group with all sites open|
+|---|---:|---|
+|420, 07:00|0|Seed branch 0|
+|444, 07:24|0|A visitor passes close to 0. The flock shifts to berries at 3, about 29 m away.|
+|468, 07:48|0|The path clears and the group returns to 0.|
+|510, 08:30|1|Berries at 21|
+|600, 10:00|2|Heat favours a berry tree over dry pods.|
+|1080, 18:00|0|Flying foxes seek nectar at 1.|
+|1200, 20:00|1|Headwinds favour a fruit tree.|
+
+Each group skips depleted sites and prefers trees clear of visitors. The walker follows one mapped V2 circuit at 1.42 m/s and the jogger follows another at 2.9 m/s. Their influence radii are 9 and 13 metres. Both leave at 19:00 and return at 06:00. The preferences during dry heat and headwinds use Survival's clock windows. The animals, daily routes, responses and food bonuses are gameplay fiction. There are no real visitor counts or measured tree yields.
+
+**Review.** [Unit cases](../tests/ecosystem.test.js) cover the seed, time windows, busy and depleted sites, reloads and full exhaustion of food. [Touch tests](../tests/ecosystem.py) follow the departure and return, eat both meals, move beyond the rendering range, switch animals, then leave for Free Roam. Run with Chromium and WebKit on localhost port 3000. The `--capture` option on Chromium updates the benchmark images. The [opening view](benchmark/flock-start.jpg) uses the game camera. [Daytime flock](benchmark/flock-route.jpg), [dusk forager](benchmark/fox-forager.jpg) and the path view use test cameras for inspection.
+
+The animals circle trees, switch to powered flight and regroup. The approach animation interpolates locally and can brush foliage. Distant groups retain a destination only. They do not consume the player's last portion. Persistent individual relationships, nest territories, larger crowds, storms and seasonal plant growth are outside this pass.

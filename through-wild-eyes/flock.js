@@ -1,8 +1,8 @@
 // Flock birds share the primary fan and bill contours with the player.
 // Coarser cross-sections, fixed head and tucked feet keep the pair to ten draws.
-function makeFlock(park) {
+function flockBird(park) {
   const kit = wildlifeMesh(park.scene);
-  const { grid, build, section, T, V } = kit,
+  const { grid, build, section, T } = kit,
     { sin, cos, PI } = Math;
   const face = {},
     trunk = {},
@@ -65,6 +65,22 @@ function makeFlock(park) {
   left.scale.x = -1;
   left.position.x *= -1;
   centre.add(right, left);
+  return centre;
+}
+function beatFlockBird(b, beat, drive) {
+  const { sin, cos } = Math;
+  for (const arm of b.children) {
+    arm.rotation.y = -arm.scale.x * 0.09 * drive;
+    arm.rotation.z = arm.scale.x * (0.13 + 0.72 * drive * sin(beat));
+    arm.children[0].rotation.y = -0.09 - 0.17 * drive * (1 - cos(beat));
+    arm.children[0].rotation.z = -0.12 + 0.52 * drive * sin(beat - 0.87);
+  }
+}
+function makeFlock(park) {
+  const { sin, cos } = Math,
+    T = THREE,
+    V = T.Vector3;
+  const centre = flockBird(park);
   const birds = [centre, centre.clone()];
   const offset = new V(),
     to = new V();
@@ -110,17 +126,8 @@ function makeFlock(park) {
       const p = b.position;
       p.y = Math.max(p.y, Math.max(park.H(p.x, p.z), park.obstacle(p.x, p.z), -0.4) + 0.62);
       const beat = time * (17.4 + i * 0.72) + i * 2;
-      const drive = T.MathUtils.clamp(
-        (speed - 0.6) * 0.63 + 0.48 * sin(phase) + 0.25,
-        0,
-        1,
-      );
-      for (const arm of b.children) {
-        arm.rotation.y = -arm.scale.x * 0.09 * drive;
-        arm.rotation.z = arm.scale.x * (0.13 + 0.72 * drive * sin(beat));
-        arm.children[0].rotation.y = -0.09 - 0.17 * drive * (1 - cos(beat));
-        arm.children[0].rotation.z = -0.12 + 0.52 * drive * sin(beat - 0.87);
-      }
+      const drive = T.MathUtils.clamp((speed - 0.6) * 0.63 + 0.48 * sin(phase) + 0.25, 0, 1);
+      beatFlockBird(b, beat, drive);
     }
     active = true;
   };

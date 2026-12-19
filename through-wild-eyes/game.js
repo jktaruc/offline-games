@@ -498,6 +498,7 @@ async function prepare() {
     "../through-wild-eyes/motion.js",
     "../through-wild-eyes/simulation.js",
     "../through-wild-eyes/foraging.js",
+    "../through-wild-eyes/ecosystem.js",
     "../through-wild-eyes/adventures.js",
     "../through-wild-eyes/flock.js",
     "../through-wild-eyes/family.js",
