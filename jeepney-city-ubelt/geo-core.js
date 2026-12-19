@@ -1,0 +1,84 @@
+/* Small pure route, surface and driving helpers; usable by Node tests. */
+((root,make)=>{const a=make();if(typeof module==='object')module.exports=a;else root.UBeltCore=a;})(globalThis,()=>{
+ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+ const rightOf=(dx,dz)=>({x:-dz,z:dx});
+ const delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+ function projection(x,z,sg){
+  const t=clamp((x-sg.a.x)*sg.dx+(z-sg.a.z)*sg.dz,0,sg.len), px=sg.a.x+sg.dx*t,pz=sg.a.z+sg.dz*t;
+  return {d2:(x-px)**2+(z-pz)**2,t,x:px,z:pz,seg:sg};
+ }
+ function segments(path,closed){
+  let s0=0;const out=[];
+  for(let i=0;i<path.length-(closed?0:1);i++){
+   const [x,z]=path[i][0],[X,Z]=path[(i+1)%path.length][0],len=Math.hypot(X-x,Z-z);
+   if(len<.08)continue;
+   out.push({a:{x,z},b:{x:X,z:Z},len,s0,dx:(X-x)/len,dz:(Z-z)/len,name:path[i][1]});
+   s0+=len;
+  }
+  return out;
+ }
+ function buildRoute(raw,name,sign,cost,landmarks,extra={}){
+  const segs=segments(raw,true),LEN=segs.reduce((a,s)=>a+s.len,0),zones=[];
+  function nearest(x,z){return segs.reduce((a,g)=>{const p=projection(x,z,g);return p.d2<a.d2?p:a;},{d2:Infinity});}
+  const candidates=landmarks.map(([n,p])=>{
+   const a=nearest(...p);return [n,a.seg,a.t,a.d2];
+  });
+  function zone(g,t,title){
+   const r=rightOf(g.dx,g.dz),x=g.a.x+g.dx*t,z=g.a.z+g.dz*t,s=g.s0+t;
+   if(zones.some(q=>Math.min(Math.abs(q.s-s),LEN-Math.abs(q.s-s))<32))return;
+   const lane={x:x+r.x*2.5,z:z+r.z*2.5};
+   const curb={x:x+r.x*6.4,z:z+r.z*6.4};
+   zones.push({s,dx:g.dx,dz:g.dz,lane,curb,face:Math.atan2(-r.x,-r.z),landmark:title});
+  }
+  for(const [n,g,t,d2] of candidates)if(d2<155**2&&g.len>=18&&n!=='UST Main Building')zone(g,clamp(t,8,g.len-8),n==='Arch of the Centuries'?'UST · España':n);
+  for(const g of segs){
+   if(g.len<34)continue;
+   const cut=g.len>99?[.32,.68]:[.5];
+   for(const q of cut)zone(g,g.len*q,g.name||'University Belt');
+  }
+  zones.sort((a,b)=>a.s-b.s);
+  return {name,sign,cost,segs,LEN,zones,route:segs.map(g=>g.a),fareK:1,...extra};
+ }
+ function surfaceGrid(roads,bounds){
+  const bins=new Map(),S=30,at=(x,z)=>Math.floor(x/S)+':'+Math.floor(z/S);
+  for(const [name,h,w,ps] of roads)for(const g of segments(ps.map(p=>[p,name]),false)){
+   g.r=w/2+.58;
+   if(![g.a.x,g.b.x].some(x=>x>=bounds[0]-130&&x<=bounds[1]+130)||![g.a.z,g.b.z].some(z=>z>=bounds[2]-130&&z<=bounds[3]+130))continue;
+   const x0=Math.floor((Math.min(g.a.x,g.b.x)-g.r-12)/S),x1=Math.floor((Math.max(g.a.x,g.b.x)+g.r+12)/S);
+   const z0=Math.floor((Math.min(g.a.z,g.b.z)-g.r-12)/S),z1=Math.floor((Math.max(g.a.z,g.b.z)+g.r+12)/S);
+   for(let X=x0;X<=x1;X++)for(let Z=z0;Z<=z1;Z++){
+    const k=X+':'+Z;if(!bins.has(k))bins.set(k,[]);bins.get(k).push(g);
+   }
+  }
+  function nearest(x,z){let best=null;for(const g of bins.get(at(x,z))||[]){const p=projection(x,z,g);if(!best||p.d2<best.d2)best=p;}return best;}
+  function onRoad(x,z){
+   if(x<bounds[0]+4||x>bounds[1]-4||z<bounds[2]+4||z>bounds[3]-4)return false;
+   return (bins.get(at(x,z))||[]).some(g=>projection(x,z,g).d2<=g.r*g.r);
+  }
+  return {nearest,onRoad};
+ }
+ function sample(R,s,lane=2.5){
+  s=((s%R.LEN)+R.LEN)%R.LEN;const g=R.segs.find(t=>s<t.s0+t.len)||R.segs[0],p=s-g.s0,r=rightOf(g.dx,g.dz);
+  return {x:g.a.x+g.dx*p+r.x*lane,z:g.a.z+g.dz*p+r.z*lane,seg:g};
+ }
+ function routeNear(R,x,z){let best=null;for(const sg of R.segs){const p=projection(x,z,sg);if(!best||p.d2<best.d2)best=p;}return {d:Math.sqrt(best.d2),s:best.seg.s0+best.t,seg:best.seg};}
+ function controls(p,inp,dt,weather=1){
+  const cap=16,rev=4.2,brake=(12+Math.min(Math.abs(p.v),12)*.36)*weather;
+  if(!inp.brake||inp.gas||p.v>.02)p.stopT=0;
+  const gasTarget=inp.gas&&!inp.brake&&!inp.noFuel?1:0;
+  p.throttle=(p.throttle||0)+(gasTarget-(p.throttle||0))*(1-Math.exp(-dt*(gasTarget?3.8:8.5)));
+  if(inp.brake){
+   if(p.v>0)p.v=Math.max(0,p.v-brake*dt);
+   else if(!inp.gas&&(p.stopT+=dt)>.78)p.v-=3.3*dt;
+  }else if(gasTarget){
+   p.v=Math.min(cap,p.v+(p.v<0?Math.min(-p.v/Math.max(dt,.001),10):7.4*p.throttle*(1-.62*p.v/cap))*dt);
+  }else p.v-=Math.sign(p.v)*Math.min(Math.abs(p.v),(1.2+.012*p.v*p.v)*dt);
+  p.v=clamp(p.v,-rev,cap);
+  const target=clamp(inp.steer??0,-1,1), speed=Math.abs(p.v), fast=speed/cap;
+  p.steer+=(target-p.steer)*(1-Math.exp(-dt*(target?11-4*fast:13)));
+  const steerAngle=p.steer*.46/(1+.85*fast*fast);
+  const turn=clamp(p.v/3.4*Math.tan(steerAngle),-.94,.94)*(1-(1-weather)*fast*.3);
+  return p.h+turn*dt;
+ }
+ return {clamp,delta,projection,segments,buildRoute,surfaceGrid,sample,routeNear,controls,rightOf};
+});

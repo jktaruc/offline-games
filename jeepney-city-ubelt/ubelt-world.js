@@ -1,0 +1,43 @@
+/* The archived fictional WORLD supplies shared materials/helpers; replace geometry and routing here. */
+(() => {
+const W=window.WORLD,D=window.UBELT_MAP,C=window.UBeltCore,K=C.clamp;
+const surf=C.surfaceGrid(D.roads,D.bounds),camPoles=[];
+const [arch,main,feu,ue]=D.landmarks.map(a=>a[1]);
+const ROUTES=[
+ C.buildRoute(D.paths[0],'España · Cubao–Remedios','CUBAO / REMEDIOS',0,D.landmarks),
+ C.buildRoute(D.paths[1],'Morayta–Recto detour','MORAYTA / RECTO',1500,D.landmarks),
+ C.buildRoute(D.paths[1],'University Belt Express','UBELT EXPRESS',3000,D.landmarks,{full:true,fareK:1.6}),
+ C.buildRoute(D.paths[1],'Recto evening loop','RECTO / ESPAÑA',5000,D.landmarks,{full:true,fareK:1.8,noRivals:true})
+];
+const uses=[['school',-39,-24],['plaza',-63,-71],['palengke',-351,389],['church',-123,148],['court',-123,-42]];
+const blocks=uses.map(([kind,x,z])=>({kind,x,z}));
+const lights=[[-149,191],[-307,338],[212,-145],[-394,694]].map(([x,z],i)=>({x,z,off:i*6.1}));
+const footprintBins=new Map(),cell=32;
+for(const [h,c,ps] of D.footprints){
+ const xs=ps.map(p=>p[0]),zs=ps.map(p=>p[1]);
+ for(let x=Math.floor(Math.min(...xs)/cell);x<=Math.floor(Math.max(...xs)/cell);x++)for(let z=Math.floor(Math.min(...zs)/cell);z<=Math.floor(Math.max(...zs)/cell);z++){
+  const k=x+':'+z;if(!footprintBins.has(k))footprintBins.set(k,[]);footprintBins.get(k).push(ps);
+ }
+}
+function shapeHit(x,z,pts){let result=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+ const a=pts[i],b=pts[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])result=!result;
+}return result;}
+function inBlock(x,z){let bucket=footprintBins.get(Math.floor(x/cell)+':'+Math.floor(z/cell));return bucket?.some(ps=>shapeHit(x,z,ps))?{kind:'houses'}:null;}
+function crossing(x,z){return lights.some(p=>Math.hypot(x-p.x,z-p.z)<12);}
+let cur=ROUTES[0];
+const api=Object.assign(W,{geo:true,ROAD:12,LANE:2.5,CELL:67,SIZE:1240,HALF:620, camPoles, blocks, school:blocks[0],D, inBlock,
+ routeNear:(x,z)=>C.routeNear(cur,x,z),
+ routePoint:s=>C.sample(cur,s), ahead:(a,b)=>((b-a)%cur.LEN+cur.LEN)%cur.LEN,
+ setRoute(k){ cur=ROUTES[k]||ROUTES[0];Object.assign(api,{routeIndex:ROUTES.indexOf(cur),ROUTE:cur,route:cur.route,segs:cur.segs,ROUTE_LEN:cur.LEN,zones:cur.zones});},
+ ROUTES, rightOf:C.rightOf, onRoad:surf.onRoad, nearDrive:surf.nearest, isCrossing:crossing,
+ inSchoolZone:(x,z)=>Math.hypot(x-23,z-25)<64,
+ lightAt:(x,z)=>lights.find(g=>Math.hypot(g.x-x,g.z-z)<6)||null,
+ lights, enforcers:[{x:-151,z:203},{x:194,z:-130},{x:-391,z:703}], ONE_WAY:[],oneWayAt:()=>null,
+ extraRoads:[],inExtra:()=>false,treeSpots:[],build});
+api.setRoute(0);
+function build(scene){
+ window.UBeltRender.build(scene,api);
+ // Trees are built in the geographic mesh rather than swapping the base game's tree instancing.
+ api.boxTrees=new THREE.Group();
+}
+})();

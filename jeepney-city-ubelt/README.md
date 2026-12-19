@@ -1,0 +1,14 @@
+# Jeepney City 2.0 · University Belt
+Free geographic playtest, preview 01. The published Jeepney City, Living City and private premium package are separate and unchanged.
+
+- Main drive: a compressed turnaround loop on the two actual España carriageways, from Morayta to Lacson and back. The windshield sign is inspired by the Cubao–Remedios route via Quiapo. This is not its complete real-world itinerary. Morayta–Recto is the longer second drive.
+- Mapped roads and building footprints, plus original simplified UST, FEU and UE landmark meshes and elevated LRT-2 decks on mapped alignments. Widths, façades, boarding zones, support placement and traffic timings are game approximations; not a live transport guide.
+- Existing free jeepney, garage, route unlocks, passengers and change, conductor, fuel, shift economy, language, storage support and update UI. University Belt traffic follows the new route geometry; pedestrian crossings and the full second district are not part of this preview. Same career data can be copied into this preview without touching original storage. Premium is not distributed here.
+- Keyboard (WASD/arrows, C for camera) or mobile pedals plus horizontal drag. Release the brake before accelerating; hold after a full stop to reverse. Chrome/Safari with WebGL use the 3D views. A map renderer with the same driving rules is automatic without WebGL, or available with ?map=1. Use ?touch=1 for the pedal layout on desktop.
+- Built-in save export/import for this preview. The same-browser copy action only reads the previous Living City free preview; other origins can use a compatible JSON backup if they have one. Back up your progress before replacing this preview's copy.
+- First online visit installs an independent version-checked service worker; no third-party scripts, tiles or audio files. It will not update a running shift. A ZIP can also run by opening index.html if the browser allows local JS.
+
+## Provenance and development
+Adapted from the public/free Phase 6 Living City release: jktaruc/offline-games@58c0580dee1f91d1c1decfe60b7875390845042a.
+Map: OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright), bbox and date in ubelt-map.json. Layout grounded in https://www.ust.edu.ph/campus-life/ and https://www.feu.edu.ph/campus-map/. Credits for the inherited assets are in THIRD_PARTY.txt. No university photographs, prerecorded voice or premium package assets are included.
+To reproduce the OSM data, save an OSM API XML extract using the bbox in the map metadata as map.osm in this folder, then run python3 export_map.py . . Never fetch map data at game runtime. Geometry is batched for mobile.

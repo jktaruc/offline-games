@@ -1,0 +1,47 @@
+"""Export geographic gameplay data from OpenStreetMap API XML (ODbL)."""
+from select_route import *
+import json,pathlib,re,sys
+D=pathlib.Path(sys.argv[1]); bbox=R.find('bounds').attrib
+A=([-303,345],'España Boulevard');B=([222,-143],'España Boulevard');C=([-269,297],'España Boulevard');D1=([-402,696],'C. M. Recto Avenue');E1=([-553,610],'C. M. Recto Avenue')
+a=route((A,B,C));b=route((A,B,C,D1,E1))
+roads=[];footprints=[];rail=[];greens=[]
+def squash(s):
+ a=[]
+ for p in s:
+  if not a or math.dist(a[-1],p)>.1:a.append(p)
+ return a
+def area(ps):return abs(sum(a[0]*b[1]-a[1]*b[0] for a,b in zip(ps,ps[1:]+ps[:1])))/2
+for ident,t,ids in ways:
+ ps=squash([N[i] for i in ids]);name=t.get('name','')
+ h=t.get('highway',''); lanes=t.get('lanes','')
+ if len(ps)<2:continue
+ if h in HW and t.get('access') not in ('private','no') and t.get('motor_vehicle')!='no' and t.get('service') not in ('driveway','parking_aisle') and t.get('area')!='yes':
+  ok=any(inside(p,50) for p in ps)
+  if not ok:continue
+  major=h in ('primary','secondary')
+  w=(10.4 if major else 7 if h in ('tertiary','primary_link','secondary_link') else 5.7)
+  if lanes.isdigit(): w=max(w if major else 5.7,min(17,int(lanes)*3.25+.5))
+  if name in ('España Boulevard','Lerma Street','A. H. Lacson Avenue','C. M. Recto Avenue','Nicanor Reyes Street'):w=max(w,11.9)
+  roads.append([name,h,round(w,2),ps])
+ if t.get('railway') in ('subway','light_rail','monorail','rail') and t.get('bridge')=='viaduct' and any(inside(p,60) for p in ps):
+  rail.append([ps,1 if t.get('layer')=='1' else 2])
+ if len(ps)<4 or ps[0]!=ps[-1] or any(not inside(p,65) for p in ps) or area(ps)<21:continue
+ ps=ps[:-1]; x=sum(p[0] for p in ps)/len(ps);z=sum(p[1] for p in ps)/len(ps)
+ if 'building' in t and all(math.dist([x,z],m)>r for m,r in [([-180,-205],58),([-395,465],34),([-1,-1],13)]):
+  h=t.get('height','');lv=t.get('building:levels','')
+  ht=float(h) if re.fullmatch(r'\d+(\.\d+)?',h) else float(lv)*3.25 if re.fullmatch(r'\d+(\.\d+)?',lv) else 5.3+int(ident)%7*1.25
+  footprints.append([round(max(3,min(80,ht)),1),int(ident)%12,ps])
+ if t.get('leisure') in ('park','garden','pitch') or t.get('landuse')=='grass':greens.append(ps)
+data={'bounds':[-790,260,-360,870],'origin':[14.60842,120.99084],
+ 'roads':roads,'footprints':footprints,'greens':greens,'rail':rail,'paths':[a,b],
+ 'landmarks':[
+  ['Arch of the Centuries',point(14.60843,120.99083)],
+  ['UST Main Building',point(14.61028,120.98917)],
+  ['FEU · Morayta',point(14.60422,120.98717)],
+  ['University of the East · Recto',[-117,762]]],
+ 'source':{'attribution':'© OpenStreetMap contributors','license':'https://www.openstreetmap.org/copyright','retrieved':'2026-12-20','bbox':bbox,'source':'https://api.openstreetmap.org/api/0.6/map','processing':'Local metre projection. Major road widths, selected footway scenery, buildings and transit boarding points are approximate.'}}
+assert len(roads)>200 and len(footprints)>1000 and len(rail)>2
+s=json.dumps(data,separators=(',',':'),ensure_ascii=False)
+(D/'ubelt-map.json').write_text(s)
+(D/'ubelt-map.js').write_text('window.UBELT_MAP='+s+';\n')
+print(len(roads),len(footprints),len(rail),len(a),len(b),len(s))

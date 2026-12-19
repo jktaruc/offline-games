@@ -1,0 +1,18 @@
+{
+  "background_color": "#f2a516",
+  "display": "standalone",
+  "icons": [
+    {
+      "sizes": "600x600",
+      "src": "icon.png",
+      "type": "image/png"
+    }
+  ],
+  "id": "./",
+  "name": "Jeepney City 2.0 · University Belt",
+  "orientation": "any",
+  "scope": "./",
+  "short_name": "Jeepney UBelt",
+  "start_url": "./",
+  "theme_color": "#f2a516"
+}
