@@ -40,7 +40,11 @@ window.UBeltCanvas=(canvas,W,read)=>{
   if(mode===1)ctx.rotate(Math.PI-P.h*-1);
   ctx.translate(-px,-pz);ctx.drawImage(cloth,x0-pad,z0-pad,wx,wz);
   path(ctx,W.route.map(p=>[p.x,p.z]),true);ctx.strokeStyle='#ffcf6c88';ctx.lineWidth=.85;ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);
-  for(const q of W.zones){ctx.fillStyle='#ffcf6c';ctx.strokeStyle='#333829';ctx.lineWidth=.35;ctx.beginPath();ctx.arc(q.lane.x,q.lane.z,1.28,0,7);ctx.fill();ctx.stroke();}
+  for(const q of W.zones){
+    ctx.save();ctx.translate(q.lane.x,q.lane.z);ctx.rotate(-Math.atan2(q.dx,q.dz));
+    ctx.fillStyle='#ffcf6c33';ctx.fillRect(-1.6,-9,3.2,18);
+    ctx.strokeStyle='#ffcf6c';ctx.lineWidth=.45;ctx.strokeRect(-1.6,-9,3.2,18);ctx.restore();
+  }
   const mark=(x,z,c,r)=>{ctx.beginPath();ctx.arc(x,z,r,0,7);ctx.fillStyle=c;ctx.fill();};
   if(checkpoint)for(let k=-6;k<=6;k+=3)mark(checkpoint.centreX+k*checkpoint.dx,checkpoint.centreZ+k*checkpoint.dz,'#ff8c39',.75);
   for(const k of pax.S.waiting)mark(k.x,k.z,'#fff6d5',.85);

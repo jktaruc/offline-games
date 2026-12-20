@@ -85,13 +85,18 @@ window.PAX = api => {
     return g;
   }
 
-  // destination pin, shown above the stop a rider wants once they call "Para po!"
-  const pin = new THREE.Group();
-  const arrow = new THREE.Mesh(new THREE.ConeGeometry(.92, 1.65, 8),
-    new THREE.MeshBasicMaterial({color: 0xffbb36}));
-  arrow.rotation.x = Math.PI;
-  pin.add(arrow);
-  pin.visible = false; scene.add(pin);
+  // The rider's destination is a steady labeled marker, not another direction arrow.
+  function dropLabel(text){
+    const c=document.createElement('canvas');c.width=256;c.height=80;
+    const g=c.getContext('2d');g.fillStyle='#492d18';g.fillRect(4,4,248,72);
+    g.strokeStyle='#ffcf62';g.lineWidth=5;g.strokeRect(5,5,246,70);
+    g.fillStyle='#fff1b8';g.textAlign='center';g.textBaseline='middle';g.font='900 39px sans-serif';g.fillText(text,128,42,224);
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+  }
+  const dropEN=dropLabel('DROP-OFF'),dropFIL=dropLabel('BABAAN');
+  const pin=new THREE.Sprite(new THREE.SpriteMaterial({map:dropEN,depthTest:true,depthWrite:false,toneMapped:false}));
+  pin.scale.set(4.3,1.34,1);
+  pin.visible=false;scene.add(pin);
 
   // students, seniors and PWDs pay 20% less (Philippine law); the fare is rounded to the peso
   const DISC = [{ icon: '🎓', get label() { return T('Student', 'Estudyante'); } }, { icon: '👵', label: 'Senior' }, { icon: '♿', label: 'PWD' }];
@@ -381,7 +386,10 @@ window.PAX = api => {
       }
     }
     pin.visible = !!calling;
-    if (calling) pin.position.set(calling.dest.x, 2.8, calling.dest.z);
+    if (calling) {
+      pin.position.set(calling.dest.x, 2.65, calling.dest.z);
+      pin.material.map=T(dropEN,dropFIL);
+    }
     // change: one payer at a time
     if (!S.cur && S.queue.length) { S.cur = S.queue.shift(); showChange(); }
     if (S.cur && api.konduktor() && S.cur.t > 1.2) { S.cur.given = S.cur.paid - S.cur.fare; S.cur.byK = true; give(); }   // the konduktor hands over exact change

@@ -8,6 +8,11 @@ for(const [i,p] of data.paths.entries()){
  const r=C.buildRoute(p,'a','b',0,data.landmarks);
  for(let s=0;s<r.LEN;s+=1){const xy=C.sample(r,s);A.ok(road.onRoad(xy.x,xy.z));}
  A.ok(r.zones.length>10);
+ const marks=C.turnMarks(r);if(i===2)A.ok(marks.length>=2);
+ for(const m of marks){
+  A.ok(road.onRoad(m.x,m.z));
+  for(const z of r.zones)A.ok(Math.hypot(m.x-z.lane.x,m.z-z.lane.z)>=14,'turn arrow overlaps a stop');
+ }
  for(const q of r.zones)A.ok(road.onRoad(q.lane.x,q.lane.z));
  A.ok(r.LEN>(i===1?2100:i===0?1300:1000));
 }
@@ -99,7 +104,7 @@ async function offline(){
  for(const e of ['install','activate']){let p;listeners[e]({waitUntil:x=>p=x});await p;}
  A.equal(saved.size,Object.keys(build.assets).length);
  A.equal(deleted.length,1);A.ok(deleted[0].startsWith(prefix));
- disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-05/);
+ disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-06/);
  q=undefined;listeners.fetch({request:{method:'GET',url:scope+'game.js',mode:'cors'},respondWith:x=>q=x}); A.match(await (await q).text(),/function step/);
  q=undefined;listeners.fetch({request:{method:'GET',url:'https://example.test/offline-games/jeepney-city/',mode:'navigate'},respondWith:x=>q=x}); A.equal(q,undefined);
 }

@@ -17,7 +17,7 @@ window.TRAFFIC = api => {
     lines.forEach((l, k) => { g.font = `bold ${l.size || 34}px sans-serif`; g.fillText(l.t, 128, 160 / (lines.length + 1) * (k + 1) + 4, 236); });
   });
   const arrowTex = kind => tex(128, 256, (g) => {
-    g.fillStyle = '#f2c230'; g.strokeStyle = '#f2c230'; g.lineWidth = 26; g.lineCap = 'butt';
+    g.fillStyle = '#f1f3e7'; g.strokeStyle = '#f1f3e7'; g.lineWidth = 26; g.lineCap = 'butt';
     if (kind === 'straight') { g.fillRect(52, 90, 24, 150); g.beginPath(); g.moveTo(64, 10); g.lineTo(112, 100); g.lineTo(16, 100); g.fill(); }
     else {   // a turn arrow; 'left' bends toward -x of the texture (mirrored for right)
       const s = kind === 'left' ? -1 : 1;
@@ -38,9 +38,13 @@ window.TRAFFIC = api => {
     onewayR: face(onewayTex(1)), onewayL: face(onewayTex(-1)), back: new THREE.MeshLambertMaterial({ color: 0x8a9399, side: THREE.BackSide }),
     straight: basic(arrowTex('straight'), { depthWrite: false }), left: basic(arrowTex('left'), { depthWrite: false }), right: basic(arrowTex('right'), { depthWrite: false }),
     pole: new THREE.MeshLambertMaterial({ color: 0x8a9399 }), box: new THREE.MeshLambertMaterial({ color: 0x2b2f33 }),
-    zonePaint: basic(tex(64, 256, g => {
-      g.fillStyle = '#f6cb55'; g.fillRect(0, 0, 64, 256); g.clearRect(4, 4, 56, 248);
-      g.fillStyle = '#b28a364d'; g.fillRect(4, 4, 56, 248);
+    zonePaint: basic(tex(128, 512, g => {
+      g.fillStyle = '#f6cb55'; g.fillRect(0, 0, 128, 512); g.clearRect(5, 5, 118, 502);
+      g.fillStyle = '#492b1f52'; g.fillRect(5, 5, 118, 502);
+      // Mark the approach end; the rest of the bay stays clear of graphics.
+      g.fillStyle = '#f6cb55'; g.fillRect(12, 432, 104, 5);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 31px sans-serif';
+      g.fillText('JEEP',64,376,103);g.fillText('STOP',64,411,103);
     }), { depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
     stop: new THREE.MeshBasicMaterial({ color: 0xffffff }),
     on: { red: new THREE.MeshBasicMaterial({ color: 0xff2a1a }), yellow: new THREE.MeshBasicMaterial({ color: 0xffc400 }), green: new THREE.MeshBasicMaterial({ color: 0x2bff5a }) },
@@ -48,47 +52,27 @@ window.TRAFFIC = api => {
   };
 
   // a sign on a pole at (x, z), facing a driver who travels along (dx, dz)
-  function sign(x, z, dx, dz, mat, w = 1.6, h = 1.6, y = 3) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, y, 6), M.pole); pole.position.set(x, y / 2 + 0.3, z); scene.add(pole);
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); p.position.set(x, y + 0.3 + h / 2 - 0.2, z); p.rotation.y = Math.atan2(-dx, -dz); scene.add(p);
-    const b = new THREE.Mesh(p.geometry, M.back); b.position.copy(p.position); b.rotation.copy(p.rotation); scene.add(b);
+  function sign(x, z, dx, dz, mat, w = 1.6, h = 1.6, y = 3, parent = scene) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, y, 6), M.pole); pole.position.set(x, y / 2 + 0.3, z); parent.add(pole);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); p.position.set(x, y + 0.3 + h / 2 - 0.2, z); p.rotation.y = Math.atan2(-dx, -dz); parent.add(p);
+    const b = new THREE.Mesh(p.geometry, M.back); b.position.copy(p.position); b.rotation.copy(p.rotation); parent.add(b);
   }
   const flat = (mat, w, l, x, z, rot, y = 0.03, into = scene) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), mat); m.rotation.set(-Math.PI / 2, 0, rot); m.position.set(x, y, z); into.add(m); return m; };
 
-  // ---------- route paint: arrows in the curb lane (one group per route, only the active route's shows) ----------
-  const routeArrows = W.ROUTES.map(R => {
+  // Use white arrows for actual turns only, never inside/alongside a yellow stop bay.
+  // Signs belong to the current route, just like the painted bays.
+  const routePaint = W.ROUTES.map(R => {
     const tmp = new THREE.Group(), out = new THREE.Group();
-    R.segs.forEach((sg, k) => {
-    const next = R.segs[(k + 1) % R.segs.length], cross = sg.dx * next.dz - sg.dz * next.dx;
-    const turn = cross < 0 ? 'left' : 'right';   // with +x right of the screen when heading +z: negative cross = left
-    const r = W.rightOf(sg.dx, sg.dz), rot = Math.atan2(sg.dx, sg.dz);
-    for (let t = 20; t < sg.len - 10; t += 35) {
-      const kind = t > sg.len - 45 ? turn : 'straight';
-      // plane is laid flat; texture "up" must point along the travel direction
-      flat(M[kind], 2.2, 4.4, sg.a.x + sg.dx * t + r.x * W.LANE, sg.a.z + sg.dz * t + r.z * W.LANE, rot + Math.PI, 0.048, tmp);
+    for(const m of window.UBeltCore.turnMarks(R)) flat(M[m.kind],1.9,4.2,m.x,m.z,m.h+Math.PI,.059,tmp);
+    for(const z of R.zones){
+      const h=Math.atan2(z.dx,z.dz);
+      flat(M.zonePaint,3.2,18,z.lane.x,z.lane.z,h+Math.PI,.065,tmp);
+      sign(z.curb.x + z.dx * 7, z.curb.z + z.dz * 7, z.dx, z.dz, M.zone, 1.6, 1, 2.6, tmp);
     }
-    });
-    W.mergeStatic(tmp, out); realScene.add(out); return out;
+    W.mergeStatic(tmp,out);realScene.add(out);return out;
   });
-  // The old 3 cm paint could compete with asphalt and other routes' markings in the depth buffer.
-  // Use one overlay for this route only, above the highest asphalt surface, with its own depth bias.
-  const zoneGroups = W.ROUTES.map(R => {
-    const out = new THREE.Group(), paint = new THREE.Group();
-    for (const z of R.zones) flat(M.zonePaint, 3.2, 18, z.lane.x, z.lane.z, Math.atan2(z.dx, z.dz), .065, paint);
-    W.mergeStatic(paint, out);
-    realScene.add(out);
-    return out;
-  });
-  const showRoute = k => {
-    routeArrows.forEach((g, i) => { g.visible = i === k; });
-    zoneGroups.forEach((g, i) => { g.visible = i === k; });
-  };
+  const showRoute = k => routePaint.forEach((g,i)=>{g.visible=i===k;});
   showRoute(W.routeIndex);
-  const drawn = [];
-  for (const z of W.ROUTES.flatMap(R => R.zones)) {
-    if (drawn.some(q => Math.hypot(q.x - z.lane.x, q.z - z.lane.z) < 5)) continue; drawn.push(z.lane);
-    sign(z.curb.x + z.dx * 7, z.curb.z + z.dz * 7, z.dx, z.dz, M.zone, 1.6, 1.0, 2.6);
-  }
   // one-way streets: arrow signs on both sides at every block, and arrows painted on the road
   for (const o of W.ONE_WAY) {
     const c = W.roadC(o.index);

@@ -76,6 +76,24 @@
   }
   return best;
  }
+ function turnMarks(R){
+  const marks=[];
+  for(let i=0;i<R.segs.length;i++){
+   const a=R.segs[i],b=R.segs[(i+1)%R.segs.length];
+   const h=Math.atan2(a.dx,a.dz), other=Math.atan2(b.dx,b.dz),bend=delta(other,h);
+   if(Math.abs(bend)<.52||Math.abs(bend)>2.48)continue;
+   for(const ahead of [14,22,30,38]){
+    const q=sample(R,a.s0+a.len-ahead);
+    if(Math.abs(delta(Math.atan2(q.seg.dx,q.seg.dz),h))>.29)continue;
+    // Conservative separation beyond both rectangles, also across adjacent streets.
+    if(R.zones.some(z=>Math.hypot(q.x-z.lane.x,q.z-z.lane.z)<14)||
+       marks.some(m=>Math.hypot(m.x-q.x,m.z-q.z)<12))continue;
+    marks.push({x:q.x,z:q.z,h:Math.atan2(q.seg.dx,q.seg.dz),kind:bend>0?'left':'right'});
+    break;
+   }
+  }
+  return marks;
+ }
  function mapFrame(bounds,w,h,overview,pose){
   const [minX,maxX,minZ,maxZ]=bounds;
   const s=overview?Math.min(w/(maxX-minX),h/(maxZ-minZ))*.94:Math.min(w,h)/240;
@@ -129,5 +147,5 @@
   const turn=clamp(p.v/3.4*Math.tan(steerAngle),-.94,.94)*(1-(1-weather)*fast*.3);
   return p.h+turn*dt;
  }
- return {clamp,delta,projection,segments,buildRoute,surfaceGrid,sample,routeNear,navMatch,mapFrame,medianBarriers,barrierAt,controls,rightOf};
+ return {clamp,delta,projection,segments,buildRoute,surfaceGrid,sample,routeNear,navMatch,turnMarks,mapFrame,medianBarriers,barrierAt,controls,rightOf};
 });

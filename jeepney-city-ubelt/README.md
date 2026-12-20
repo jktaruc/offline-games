@@ -1,5 +1,5 @@
 # Jeepney City 2.0 · University Belt
-Free geographic playtest, preview 05. The published Jeepney City, Living City and private premium package are separate and unchanged.
+Free geographic playtest, preview 06. The published Jeepney City, Living City and private premium package are separate and unchanged.
 
 - Main drive: a compressed turnaround loop on the two actual España carriageways, from Morayta to Lacson and back. The windshield sign is inspired by the Cubao–Remedios route via Quiapo. This is not its complete real-world itinerary. Morayta–Recto is the longer second drive.
 - España Side Streets is an optional free challenge from day one: turn onto Cayco, Loyola and Tolentino before returning to España. It is a game loop, not a claim of a jeepney franchise route. Route selection is temporary; career gains save normally.
@@ -7,6 +7,7 @@ Free geographic playtest, preview 05. The published Jeepney City, Living City an
 - España’s mapped median barriers sit between carriageways. Checkpoint cones are centred, and curbside drop-off markers stay steady.
 - Preview 05 adds authored UST tower and courtyard geometry, Art Deco facades on mapped FEU hulls, Recto frontage, and batched shopfront and rooftop detail. Architectural references: https://www.ust.edu.ph/the-ust-main-building-and-its-treasures/ and https://www.feu.edu.ph/6-feu-buildings-are-national-cultural-treasures/ . No photos are distributed.
 - Existing free jeepney, garage, route unlocks, passengers and change, conductor, fuel, shift economy, language, storage support and update UI. University Belt traffic follows the new route geometry; pedestrian crossings and the full second district are not part of this preview. Same career data can be copied into this preview without touching original storage. Premium is not distributed here.
+- Yellow bays read JEEP STOP. White arrows mark turns only and never overlap a bay. A rider’s active destination has a steady DROP-OFF / BABAAN sign.
 - The street-level mini-map follows the jeep. Tap it to see the full loop; the marked ring and on-screen label identify the next pickup or drop-off.
 - Keyboard (WASD/arrows, C for camera) or mobile pedals plus horizontal drag. Release the brake before accelerating; hold after a full stop to reverse. Chrome/Safari with WebGL use the 3D views. A map renderer with the same driving rules is automatic without WebGL, or available with ?map=1. Use ?touch=1 for the pedal layout on desktop.
 - Built-in save export/import for this preview. The same-browser copy action only reads the previous Living City free preview; other origins can use a compatible JSON backup if they have one. Back up your progress before replacing this preview's copy.
