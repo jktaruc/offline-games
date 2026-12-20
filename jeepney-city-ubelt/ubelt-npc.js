@@ -9,20 +9,22 @@ window.NPC=api=>{
  const type={kind:'car'}, wmat=new T.MeshLambertMaterial({color:0x2d4546});
  function material(c){return new T.MeshLambertMaterial({color:c});}
  function carMesh(i) {
-  const g=new T.Group(),base=new T.Mesh(new T.BoxGeometry(1.9,1.04,4.2),material([0xb65b38,0xd4d0c2,0x586e72,0x627149,0xba9955][i%5]));
-  base.position.y=.79;g.add(base);
-  const cab=new T.Mesh(new T.BoxGeometry(1.68,.65,2.36),wmat);cab.position.set(0,1.51,-.13);g.add(cab);
+  const g=new T.Group(),bus=i%7===5,bike=i%7===4;
+  const base=new T.Mesh(new T.BoxGeometry(bus?2.27:bike?.63:1.9,bus?2.45:bike?.55:1.04,bus?7.4:bike?2.0:4.2),material([0xb65b38,0xd4d0c2,0x586e72,0x627149,0xba9955][i%5]));
+  base.position.y=bus?1.48:bike?.49:.79;g.add(base);
+  const cab=new T.Mesh(new T.BoxGeometry(bus?2.30:bike?.46:1.68,bus?.71:bike?.88:.65,bus?6.9:bike?.54:2.36),wmat);
+  cab.position.set(0,bus?2.09:bike?1.08:1.51,bus?0:-.13);g.add(cab);
   return g;
  }
  function newCar(i){
   const mesh=carMesh(i);scene.add(mesh);
-  return {mesh, type,len:4.2,wid:1.9,v:0,s:0,lane:0,goal:8+i%4,i};
+  return {mesh,type,len:i%7===5?7.4:i%7===4?2:4.2,wid:i%7===5?2.27:i%7===4?.68:1.9,v:0,s:0,lane:0,goal:8+i%4,i};
  }
  function setCount(n){count=Math.min(14,Math.max(5,Math.floor(n*.60)));}
  function useProps(){
   if(!window.PROPS)return;
   const models=[window.PROPS.hatch,window.PROPS.taxi,window.PROPS.wagon];
-  for(const c of cars){const m=models[c.i%3];if(m&&!c.model){c.mesh.clear();c.mesh.add(m.clone());c.model=true;}}
+  for(const c of cars){if(c.i%7===5||c.i%7===4)continue;const m=models[c.i%3];if(m&&!c.model){c.mesh.clear();c.mesh.add(m.clone());c.model=true;}}
  }
  function place(o){
   const q=C.sample(route,o.s,o.lane); o.mesh.position.set(q.x,0,q.z); 

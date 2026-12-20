@@ -1018,6 +1018,13 @@
     if (photo) photoCam(); else if (!started) showcaseCam(); else placeCamera(dt, false);   // freeCam: screenshot tool aims the camera itself
     showMarket(camera);
     hud(dt);
+    if(!mapMode){
+      W.updateRail?.(started&&!paused?dt:0,P.x,P.z);
+      if(W.liveRoadMaterial){
+        const damp=days?.D.event==='rain'?.74:1;
+        W.liveRoadMaterial.color.lerp(new THREE.Color(damp,damp,damp),Math.min(1,dt*1.3));
+      }
+    }
     renderer.render(scene, camera);
     if (MODEL && window.PROPS && !context.isContextLost()) CityBoot.rendered();
     requestAnimationFrame(frame);

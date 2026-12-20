@@ -16,7 +16,7 @@ function geometryBatch(){
   if(!p.length)return;
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();g.computeBoundingSphere();
   const mat=flat?new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}):new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-  parent.add(new T.Mesh(g,mat));
+  parent.add(new T.Mesh(g,mat));return mat;
  }
  return {add,build};
 }
@@ -458,7 +458,7 @@ B(arch,ar,0,8.16,0,12.8,.64,2.85,stone);
   }
  }
  const ground=new T.Mesh(new T.PlaneGeometry(3100,3100),new T.MeshLambertMaterial({color:'#a5a58c'}));ground.rotation.x=-Math.PI/2;ground.position.set(-270,-.15,210);scene.add(ground);
- surfaces.build(scene);world.build(scene);small.build(scene);
+ W.liveRoadMaterial=surfaces.build(scene);world.build(scene);small.build(scene);
 
 
 }

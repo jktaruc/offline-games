@@ -37,8 +37,44 @@ const api=Object.assign(W,{geo:true,ROAD:12,LANE:2.5,CELL:67,SIZE:1240,HALF:620,
  lights, enforcers:[{x:-151,z:203},{x:194,z:-130},{x:-391,z:703}], ONE_WAY:[],oneWayAt:()=>null,
  extraRoads:[],inExtra:()=>false,treeSpots:[],build});
 api.setRoute(0);
+const railMain=D.rail.filter(([pts,level])=>level===2&&pts.length>20).slice(0,2);
+const railLine=railMain.map(([pts])=>C.segments(pts.map(p=>[p,'rail']),false));
+const trips=railLine.map((segs,i)=>({segs,len:segs.at(-1).s0+segs.at(-1).len,t:0,phase:27+57*i}));
+let sets=null;
+const box=(w,h,d,c,x=0,y=0,z=0)=>{
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));
+ m.position.set(x,y,z);return m;
+};
+function installVehicles(scene){
+ sets=trips.map((t,i)=>{
+  const g=new THREE.Group();
+  for(let car=0;car<3;car++){
+   const z=-car*13.3;
+   g.add(box(2.52,2.65,12.8,0xddd4c1,0,1.43,z),box(2.56,.41,12.85,0x6d5488,0,1.05,z));
+   for(const side of [-1,1])for(let j=-3;j<=3;j++)g.add(box(.035,.72,1.29,0x4a5e62,side*1.27,1.96,z+j*1.63));
+   for(const side of [-1,1])g.add(box(.51,.41,10.1,0x696969,side*.69,.27,z));
+  }
+  g.add(box(1.84,.72,.065,0x536b68,0,2.03,6.438));
+  scene.add(g);return g;
+ });
+}
+function updateRail(dt,x,z){
+ let nearest=Infinity;
+ for(let i=0;i<trips.length;i++){
+  const t=trips[i];t.t+=dt;
+  const g=sets?.[i];if(!g)continue;
+  const span=t.len/12.5+21,elapsed=(t.t+t.phase)%span;
+  if(elapsed*12.5>=t.len){g.visible=false;continue;}
+  const s=elapsed*12.5,q=C.sample({segs:t.segs,LEN:t.len},s,0);
+  const d=Math.hypot(q.x-x,q.z-z); nearest=Math.min(nearest,d);
+  g.visible=d<450&&s>43; if(!g.visible)continue;
+  g.position.set(q.x,12.02,q.z);g.rotation.y=Math.atan2(q.seg.dx,q.seg.dz);
+ }
+ return nearest;
+}
+api.updateRail=updateRail;
 function build(scene){
- window.UBeltRender.build(scene,api);
+ window.UBeltRender.build(scene,api); installVehicles(scene);
  // Trees are built in the geographic mesh rather than swapping the base game's tree instancing.
  api.boxTrees=new THREE.Group();
 }
