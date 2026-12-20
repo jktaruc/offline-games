@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="ubelt-preview-13-input2" data-edition="free">
+<html lang="en" data-build="ubelt-preview-14-input2" data-edition="free">
 <head>
   <meta name="robots" content="noindex" />
   <meta charset="utf-8" />
@@ -282,7 +282,7 @@
 
   <div id="garage" data-testid="garage" class="screen">
     <div class="panel wide">
-      <h1>Jeepney <span>City 2.0</span></h1><p class="ub-route">UNIVERSITY BELT · FREE PREVIEW 13</p>
+      <h1>Jeepney <span>City 2.0</span></h1><p class="ub-route">UNIVERSITY BELT · FREE PREVIEW 14</p>
       <p class="tag">UST to Morayta on real Manila streets. Drive your route. Pick up passengers at the loading zones, give the right change, pay the boundary, keep the rest.</p>
       <div class="g-top"><b id="g-day">Day 1</b><span><span id="g-sav-l">Savings</span> <b id="g-money">₱0</b></span><button id="g-lang" class="small" aria-label="Language">🌐 Filipino</button></div>
       <div id="first-run" hidden><b></b><span></span></div>
@@ -328,6 +328,7 @@
      <p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="./ubelt-map.json" download>Map data (ODbL)</a> · <a href="./THIRD_PARTY.txt">Asset credits</a>. Stops, building details and the return loop are adapted for play, not a transit guide.</p></details>
       <button id="start" disabled data-testid="start-shift" class="primary">Start driving!</button>
       <button id="g-reset" class="small reset">🔄 New game</button>
+      <p class="help">Optional: park in a teal Pahinga bay and open Pause to buy a snack or drink when a vendor is open.</p>
       <p id="keys-help" class="help keys-only"><kbd>W</kbd>/<kbd>↑</kbd> gas · <kbd>S</kbd>/<kbd>↓</kbd> brake &amp; reverse · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>H</kbd> horn · <kbd>K</kbd> conductor<br>Change: click the coins, or <kbd>1</kbd>–<kbd>5</kbd> then <kbd>Enter</kbd></p>
     </div>
   </div>
@@ -364,6 +365,11 @@
       <h2 id="p-title">⏸ Paused</h2>
       <p id="p-info" class="muted"></p>
       <button id="p-resume" data-testid="p-resume" class="primary">▶ Resume</button>
+      <section id="p-street-break" hidden>
+        <p><b>Pahinga</b> · <span id="p-break-label"></span></p>
+        <button id="p-break-buy" type="button" class="small"></button>
+        <p id="p-break-result" class="muted" role="status"></p>
+      </section>
       <button id="p-motion" class="small" aria-pressed="false"></button>
       <fieldset class="drive-settings"><legend>Driving controls</legend>
         <label for="p-steer-mode">Mobile steering</label><select id="p-steer-mode"><option value="buttons">Buttons / drag</option><option value="wheel">Virtual wheel</option></select>

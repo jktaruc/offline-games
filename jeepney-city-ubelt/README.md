@@ -59,3 +59,8 @@ Street actors use age- and role-specific silhouettes, including uniformed studen
 ### Preview 13 · Daily routines (Phase D)
 
 Time windows govern the vendor models and sidewalk roles: morning taho, midday food and deliveries, afternoon carts and campus crowds, and a balut stall with warm storefront lighting in the evening. Two additional traffic slots can become active in the afternoon, away from the player. School dismissal now uses the existing UST · España loading zone on each playable loop; not a blanket expansion of the school radius and not an assertion about the real campus timetable. Dawn, daytime and evening use the same existing career clock, saves and fare rules. On devices with a local Tagalog voice, vendor calls and route announcements are optional, distance-scaled, and share the Voices slider with passenger lines. No cloud speech or bundled spoken recordings.
+
+
+### Preview 14 · A short driver break (Phase E)
+
+Teal Pahinga pull-outs mark validated curb spots near vendors. Park, apply the parking brake and open Pause to buy a snack/drink during that vendor's hours. Once per shift, optional, charged in the existing receipt. No hunger or pressure to buy. Rest and fuel still use the existing pause and refuelling systems. Larger encounters and collectible ornaments are not introduced.

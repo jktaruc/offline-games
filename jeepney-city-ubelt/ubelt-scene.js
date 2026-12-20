@@ -393,7 +393,15 @@ function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
   }
   place();
  }
- const stone='#c2a67d', trim='#dec5a0', dark='#aa8e69';
+ for(const bay of W.streetLife?.breaks||[]){
+  const p=[bay.x,bay.z],r=bay.h;
+  for(const side of [-1,1]){
+   const a=local(p,r,side*1.13,0);box(a[0],.078,a[1],.095,.018,8.1,'#7fcbb6',r,surfaces);
+   const b=local(p,r,0,side*3.99);box(b[0],.078,b[1],2.23,.018,.090,'#7fcbb6',r,surfaces);
+  }
+  const q=bay.place;plaque([q.x,q.z],q.face,2.49,.23,'PAHINGA',1.3,'#2c6f64','#ebefd8',0,.25);
+ }
+ const stone='#c2a67d' , trim='#dec5a0', dark='#aa8e69';
  // A true open arch: the opening has no hidden wall and can be walked through.
  for(const side of [-1,1]){
   const x=side*4.5;B(arch,ar,x,.31,0,4.1,.62,3.2,dark);B(arch,ar,x,.85,0,3.72,.46,2.88,trim);

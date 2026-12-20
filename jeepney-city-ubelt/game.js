@@ -850,11 +850,29 @@
   $('#ph-out').addEventListener('click', () => { photo.dist = clamp(photo.dist * 1.25, 5, 60); });
   $('#photo').hidden = !window.FULL;
   // pause: the clock, traffic and passengers all wait. Uwi na ends the shift now (fares kept, full boundary paid)
-  let paused = false;
+  let paused = false, breakTaken=false;
+  const offerBreak=()=>started&&paused&&window.UBeltLife.breakOffer(W.streetLife,P,career.hour(),parking,breakTaken);
+  function showBreak(){
+    const offer=offerBreak();
+    $('#p-street-break').hidden=!offer;
+    if(!offer)return;
+    $('#p-break-label').textContent=offer.place.name;
+    $('#p-break-result').textContent='';
+    $('#p-break-buy').textContent=T('Buy ','Bumili ng ')+offer.label+' · ₱'+offer.cost;
+    $('#p-break-buy').disabled=money<offer.cost;
+    if(money<offer.cost)$('#p-break-result').textContent=T('Not enough cash.','Kulang ang pera.');
+  }
+  $('#p-break-buy').addEventListener('click',()=>{
+    const offer=offerBreak();
+    if(!offer||money<offer.cost)return;
+    breakTaken=true;earn(-offer.cost,true,'streetBreak');sfx.coinExact();
+    $('#p-break-buy').disabled=true;
+    $('#p-break-result').textContent=T('Salamat po! Take your time.','Salamat po! Pahinga muna.');
+  });
   function setPause(on) {
     if (!started && on) return;
     if (on) {motionLabel();window.speechSynthesis?.cancel();}
-    paused = on; $('#pausemenu').hidden = !on; releaseControls();
+    paused = on; $('#pausemenu').hidden = !on; releaseControls(); if(on)showBreak();
     if (on) $('#p-info').textContent = `${$('#clock').textContent} · ${T('fares so far', 'kita sa ngayon')} ₱${Math.round(career.S.income)} · boundary ₱${career.boundary()}`;
   }
   $('#pause').addEventListener('click', () => setPause(!paused));
@@ -889,7 +907,7 @@
     Object.assign(P, START, { v: 0, throttle: 0, steer: 0, assist: 0, inX: false, stuckT: 0, alignT: 0 });
     placeCamera(0, true);
   }
-  function begin() { started = true; $('#hud').hidden = false; sfx.init(); }
+  function begin() { breakTaken=false; started = true; $('#hud').hidden = false; sfx.init(); }
   function end() { if (typeof setPause === 'function') setPause(false); started = false; $('#hud').hidden = true; for (const k in keys) keys[k] = false; P.v = 0; park(false); }
   career = window.CAREER({ voiceLevel:()=>streetMix.v.voices/100, setMoney: v => { money = v; }, hiredNow: v => { if (v !== undefined) setHired(v); return hired; }, clearToasts, trafficK: () => (lite ? 0.6 : 1), W, P, scene, hemi, sun, jeep, toast, sfx, pax, npc, rules, earn, money: () => money, setLength, resetToStart, begin, end,
     konduktor: { hired: () => hired, hireOrFire, KOND } });

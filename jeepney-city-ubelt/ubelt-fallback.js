@@ -50,6 +50,9 @@ window.UBeltCanvas=(canvas,W,read)=>{
     ctx.fillStyle='#ffcf6c33';ctx.fillRect(-1.6,-9,3.2,18);
     ctx.strokeStyle='#ffcf6c';ctx.lineWidth=.45;ctx.strokeRect(-1.6,-9,3.2,18);ctx.restore();
   }
+  for(const q of W.streetLife.breaks){
+   ctx.save();ctx.translate(q.x,q.z);ctx.rotate(-q.h);ctx.strokeStyle='#7fcbb6';ctx.lineWidth=.42;ctx.strokeRect(-1.20,-4,2.40,8);ctx.restore();
+  }
   const mark=(x,z,c,r)=>{ctx.beginPath();ctx.arc(x,z,r,0,7);ctx.fillStyle=c;ctx.fill();};
   // Draw small awnings and moving figures only at street zoom, distinct from rider dots.
   if(mode!==2&&meter>=2.3&&W.streetLife){

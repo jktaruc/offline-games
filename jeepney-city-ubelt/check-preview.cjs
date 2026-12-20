@@ -117,6 +117,17 @@ A.ok(Life.open('TAHO',7)&&!Life.open('TAHO',19)&&Life.open('BALUT',19)&&!Life.op
 A.ok(Life.onDuty(life.people.find(a=>a.role==='student'),15));
 A.ok(!Life.onDuty(life.people.find(a=>a.role==='rider'),20));
 
+A.ok(life.breaks.length>=4,'expected at least four safe bays, got '+life.breaks.length);
+for(const bay of life.breaks){
+ const z=env.window.WORLD;
+ A.ok(z.onRoad(bay.x,bay.z)&&!z.barrierAt(bay.x,bay.z));
+ const hour=Array.from({length:24},(_,h)=>h).find(h=>Life.open(bay.food,h));
+ const p={x:bay.x,z:bay.z,h:bay.h,v:0};
+ A.equal(Life.breakOffer(life,p,hour,true),bay);
+ A.equal(Life.breakOffer(life,{...p,v:1},hour,true),null);
+ A.equal(Life.breakOffer(life,p,hour,false),null);
+ A.equal(Life.breakOffer(life,p,hour,true,true),null);
+}
 for(const p of life.places){
  const c=Math.cos(p.face),s=Math.sin(p.face);
  for(const u of [-1.25,0,1.25])for(const v of [-1.15,0,1.11]){
