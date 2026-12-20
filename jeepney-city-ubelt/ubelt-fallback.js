@@ -54,7 +54,7 @@ window.UBeltCanvas=(canvas,W,read)=>{
   // Draw small awnings and moving figures only at street zoom, distinct from rider dots.
   if(mode!==2&&meter>=2.3&&W.streetLife){
    const near=q=>Math.abs(q.x-px)<w/meter*.63&&Math.abs(q.z-pz)<h/meter*.63;
-   for(const q of W.streetLife.places)if(near(q)){
+   for(const q of W.streetLife.places)if(q.food!=='TAHO'&&near(q)){
     ctx.save();ctx.translate(q.x,q.z);ctx.rotate(-q.face);
     ctx.fillStyle='#464340';ctx.fillRect(-1.08,-1.05,2.16,2.1);
     ctx.fillStyle=q.colors[0];ctx.fillRect(-1,-.96,2,1.91);
@@ -62,6 +62,9 @@ window.UBeltCanvas=(canvas,W,read)=>{
    }
    for(const a of W.streetLife.people)if(near(a.p)){
     const q=window.UBeltLife.pose(a,W.streetTime||0);
+    if(!a.j&&a.p.food==='TAHO'){
+     for(const side of [-1,1])mark(q.x+Math.cos(q.h)*side*.56,q.z-Math.sin(q.h)*side*.56,'#c4cbcb',.20);
+    }
     mark(q.x,q.z,'#313734',.36);mark(q.x,q.z,a.j===1?'#d1b673':a.shirt,.24);
    }
   }

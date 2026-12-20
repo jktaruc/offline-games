@@ -37,3 +37,10 @@ Nine illustrative street-food carts serve taho, banana cue, siomai and fish ball
 - A narrow seam at the Lerma junction is rendered and driveable for the long jeepney. It is a preview approximation, not a measured curb reconstruction. Traffic checks its upcoming lane rather than braking for a player on the other leg of the Lacson hairpin.
 - The sensitivity setting changes thumb response without limiting full steering lock. Buttons, keyboard, saves, edition gates and route unlocks are unchanged.
 - Run `node check-preview.cjs && node check-driving.cjs` for offline/cache, steering, route and body clearance checks. The driving test completes 24 collision-free geometry laps (three layouts, standard/long body, dry/wet, and low/high wheel settings). This test does not model traffic or passengers; automated local Chromium playtests are separate from physical phone testing.
+
+
+### Preview 10 · Street identity (Phase A)
+
+Eleven illustrative sidewalk pockets, including a walking taho hawker with an aluminum-pail yoke, a compartmented sorbetes cart, open frying counters, a buko drinks trolley, fruit crates, a balut basket, and hanging sampaguita garlands. Only the taho hawker moves between serving points in this phase. Local storefronts have original names, distinct counters, grilles, corrugated awnings, electromechanical meters and restrained street furniture, built on the existing map hulls. These are fictional vendors and businesses, not current stall listings. No additional collision bodies, gameplay tasks, or save changes.
+
+References: [The Varsitarian’s interviews on the UST-area food strip](https://varsitarian.net/like-ugbo-food-strip-near-ust-goes-viral-for-student-approved-dishes/) informed student-side retail density; [Taho street vendor reference](https://eatyourworld.com/destinations/asia/philippines/manila/what-to-eat/taho/) informed the yoke and pails. Only original game meshes and procedural signs are distributed; reference photos are not bundled.
