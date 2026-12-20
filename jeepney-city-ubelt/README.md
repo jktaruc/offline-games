@@ -1,5 +1,5 @@
 # Jeepney City 2.0 · University Belt
-Free geographic playtest, preview 07. The published Jeepney City, Living City and private premium package are separate and unchanged.
+Free geographic playtest, preview 08. The published Jeepney City, Living City and private premium package are separate and unchanged.
 
 - Main drive: a compressed turnaround loop on the two actual España carriageways, from Morayta to Lacson and back. The windshield sign is inspired by the Cubao–Remedios route via Quiapo. This is not its complete real-world itinerary. Morayta–Recto is the longer second drive.
 - España Side Streets is an optional free challenge from day one: turn onto Cayco, Loyola and Tolentino before returning to España. It is a game loop, not a claim of a jeepney franchise route. Route selection is temporary; career gains save normally.
@@ -28,3 +28,6 @@ To reproduce the OSM data, save an OSM API XML extract using the bbox in the map
 - Narrow bays tuck toward the travel lane; an opposite-heading jeep cannot board or drop off. Short change is returned and a complaint is deducted rather than crediting the shortfall.
 - OSM station buildings are simplified, and trains follow sampled OSM tracks as scenery rather than operating on the real timetable. Side-street alignment comes from the map; sidewalks, supports and clearances are play-scale approximations.
 - The 3D world uses spatial batches and distance culling for small detail. No physical-phone frame-rate target can be certified from the cloud fallback.
+
+## Preview 08: sidewalk life
+Nine illustrative street-food carts serve taho, banana cue, siomai and fish balls, with vendors and short sidewalk walks for students and commuters. Locations are selected from mapped streets, but these are not named or verified businesses. Placement avoids roads, building polygons, marked crossings and pickup/drop-off bays from all preview routes. Ambient people are not fares, do not cross traffic or trigger collision penalties, and do not affect saves. The two animated 3D batches have a distance limit; the low-graphics mode uses simpler street-zoom symbols.

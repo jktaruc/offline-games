@@ -37,6 +37,7 @@ const api=Object.assign(W,{geo:true,ROAD:12,LANE:2.5,CELL:67,SIZE:1240,HALF:620,
  lights, enforcers:[{x:-151,z:203},{x:194,z:-130},{x:-391,z:703}], ONE_WAY:[],oneWayAt:()=>null,
  extraRoads:[],inExtra:()=>false,treeSpots:[],build});
 api.setRoute(0);
+api.streetLife=window.UBeltLife.plan(api);
 const railMain=D.rail.filter(([pts,level])=>level===2&&pts.length>20).slice(0,2);
 const railLine=railMain.map(([pts])=>C.segments(pts.map(p=>[p,'rail']),false));
 const trips=railLine.map((segs,i)=>({segs,len:segs.at(-1).s0+segs.at(-1).len,t:0,phase:27+57*i}));
@@ -77,6 +78,7 @@ function updateRail(dt,x,z){
 api.updateRail=updateRail;
 function build(scene){
  window.UBeltRender.build(scene,api); installVehicles(scene);
+ api.updateStreet=window.UBeltLife.install(scene,api.streetLife);
  // Trees are built in the geographic mesh rather than swapping the base game's tree instancing.
  api.boxTrees=new THREE.Group();
 }

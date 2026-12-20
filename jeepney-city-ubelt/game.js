@@ -1018,7 +1018,9 @@
     if (photo) photoCam(); else if (!started) showcaseCam(); else placeCamera(dt, false);   // freeCam: screenshot tool aims the camera itself
     showMarket(camera);
     hud(dt);
+    W.streetTime=(W.streetTime||0)+(started&&!paused&&!photo&&!reducedMotion?dt:0);
     if(!mapMode){
+      W.updateStreet?.(W.streetTime,P.x,P.z,lite);
       W.updateRail?.(started&&!paused?dt:0,P.x,P.z);
       W.drawDetail?.(camera.position.x,camera.position.z,lite);
       if(W.liveRoadMaterial){

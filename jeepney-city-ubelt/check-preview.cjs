@@ -102,7 +102,30 @@ for(const [a,b] of cuts){
  }
  A.ok([2.5,2,1.5,.9,.4,0].some(clear),'no drivable low-speed corner at '+b.name);
 }
-const scene=new THREE.Scene(), perfW={onRoad:road.onRoad,camPoles:[],barriers};
+env.window.WORLD={};env.window.UBeltCore=C;
+for(const f of ['ubelt-life.js','ubelt-world.js'])vm.runInNewContext(fs.readFileSync(__dirname+'/'+f,'utf8'),env);
+const life=env.window.WORLD.streetLife, Life=env.window.UBeltLife;
+A.equal(life.places.length,9);A.equal(life.people.length,27);
+for(const p of life.places){
+ const c=Math.cos(p.face),s=Math.sin(p.face);
+ for(const u of [-1.25,0,1.25])for(const v of [-1.15,0,1.11]){
+  A.ok(life.clear(p.x+c*u+s*v,p.z-s*u+c*v),'stall overlaps road, building, crossing or bay');
+ }
+}
+for(const a of life.people)for(let t=0;t<24;t+=.125){
+ const p=Life.pose(a,t);A.ok(life.clear(p.x,p.z),'walker/vendor must stay clear of active bays and roads');
+ if(a.j){
+  const other=Life.pose(life.people.find(q=>q.i===a.i&&q.j===3-a.j),t);
+  A.ok(Math.hypot(p.x-other.x,p.z-other.z)>1,'walkers should not overlap');
+ }
+}
+const lifeScene=new THREE.Scene(), stepLife=Life.install(lifeScene,life);
+stepLife(4,life.places[0].x,life.places[0].z,true);
+A.equal(lifeScene.children.length,2);
+for(const o of lifeScene.children){A.ok(o.count>0&&o.count<o.instanceMatrix.count);A.ok(o.instanceMatrix.array.every(Number.isFinite));}
+stepLife(9,-3000,3000,true);
+A.ok(lifeScene.children.every(o=>o.count===0),'crowd outside render range should not draw');
+const scene=new THREE.Scene(), perfW={onRoad:road.onRoad,camPoles:[],barriers,streetLife:life};
 env.window.UBeltRender.build(scene,perfW);
 const chunks=scene.children.filter(o=>o.name.startsWith('ubelt-'));
 A.ok(chunks.length>35);
@@ -122,8 +145,8 @@ async function offline(){
  for(const e of ['install','activate']){let p;listeners[e]({waitUntil:x=>p=x});await p;}
  A.equal(saved.size,Object.keys(build.assets).length);
  A.equal(deleted.length,1);A.ok(deleted[0].startsWith(prefix));
- disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-07/);
+ disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-08/);
  q=undefined;listeners.fetch({request:{method:'GET',url:scope+'game.js',mode:'cors'},respondWith:x=>q=x}); A.match(await (await q).text(),/function step/);
  q=undefined;listeners.fetch({request:{method:'GET',url:'https://example.test/offline-games/jeepney-city/',mode:'navigate'},respondWith:x=>q=x}); A.equal(q,undefined);
 }
-offline().then(()=>console.log('Passed: three drive loops, four challenge turns, stops, acceleration, braking, reverse, save import/isolation, all release hashes, '+tris+' finite 3D triangles and worker offline/scope checks.')).catch(e=>{console.error(e);process.exitCode=1;});
+offline().then(()=>console.log('Passed: nine sidewalk stalls, 27 ambient people, three drive loops, four challenge turns, stops, acceleration, braking, reverse, save import/isolation, all release hashes, '+tris+' finite 3D triangles and worker offline/scope checks.')).catch(e=>{console.error(e);process.exitCode=1;});

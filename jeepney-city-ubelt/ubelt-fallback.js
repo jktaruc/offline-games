@@ -46,6 +46,20 @@ window.UBeltCanvas=(canvas,W,read)=>{
     ctx.strokeStyle='#ffcf6c';ctx.lineWidth=.45;ctx.strokeRect(-1.6,-9,3.2,18);ctx.restore();
   }
   const mark=(x,z,c,r)=>{ctx.beginPath();ctx.arc(x,z,r,0,7);ctx.fillStyle=c;ctx.fill();};
+  // Draw small awnings and moving figures only at street zoom, distinct from rider dots.
+  if(mode!==2&&meter>=2.3&&W.streetLife){
+   const near=q=>Math.abs(q.x-px)<w/meter*.63&&Math.abs(q.z-pz)<h/meter*.63;
+   for(const q of W.streetLife.places)if(near(q)){
+    ctx.save();ctx.translate(q.x,q.z);ctx.rotate(-q.face);
+    ctx.fillStyle='#464340';ctx.fillRect(-1.08,-1.05,2.16,2.1);
+    ctx.fillStyle=q.colors[0];ctx.fillRect(-1,-.96,2,1.91);
+    ctx.fillStyle=q.colors[1];ctx.fillRect(-.72,-.84,.56,1.74);ctx.fillRect(.18,-.84,.56,1.74);ctx.restore();
+   }
+   for(const a of W.streetLife.people)if(near(a.p)){
+    const q=window.UBeltLife.pose(a,W.streetTime||0);
+    mark(q.x,q.z,'#313734',.36);mark(q.x,q.z,a.j===1?'#d1b673':a.shirt,.24);
+   }
+  }
   if(checkpoint)for(let k=-6;k<=6;k+=3)mark(checkpoint.centreX+k*checkpoint.dx,checkpoint.centreZ+k*checkpoint.dz,'#ff8c39',.75);
   for(const k of pax.S.waiting)mark(k.x,k.z,'#fff6d5',.85);
   for(const q of pax.S.riders)mark(q.dest.x,q.dest.z,q.called?'#ed654b':'#ffcf6c',1.7);

@@ -197,6 +197,40 @@ function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
   ctx.font='700 43px Georgia';ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,384,62,710);
   const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tx,side:T.DoubleSide,toneMapped:false}));const q=local(p,r,x,z);m.position.set(q[0],y,q[1]);m.rotation.y=r;scene.add(m);
  }
+
+ // Stylised, fictional pushcarts behind the clear pedestrian path.
+ const wheelGeo=new T.CylinderGeometry(.24,.24,.115,10).rotateZ(Math.PI/2);
+ for(const q of W.streetLife?.places||[]){
+  const p=[q.x,q.z],r=q.face,[c,awn,food]=q.colors;
+  B(p,r,0,-.006,-.18,2.66,.036,2.25,'#aaa08b');
+  B(p,r,0,.58,0,1.69,.65,.76,c);
+  B(p,r,0,.93,0,1.83,.085,.91,'#d4c3a3');
+  B(p,r,0,.35,.42,1.55,.09,.06,'#393e3c');
+  B(p,r,0,.65,.391,1.32,.23,.02,'#847a64');
+  for(const i of [-1,1]){
+   B(p,r,i*.84,.278,-.09,1,1,1,'#383633',wheelGeo);
+   B(p,r,i*.85,.272,-.09,.13,.22,.21,'#a59c87');
+   for(const j of [-1,1])B(p,r,i*.76,1.515,j*.34,.044,1.19,.044,'#5f5c50');
+   B(p,r,i*.56,.432,-.49,.08,.07,.38,'#544c40');
+  }
+  // Striped canvas roof with shallow apron; the vendor stands behind it.
+  for(let i=0;i<8;i++){
+   const x=(i-3.5)*.25,tint=i%2?awn:c;
+   B(p,r,x,2.13,0,.253,.064,1.79,tint);
+   B(p,r,x,2.052,.875,.253,.115,.055,tint);
+  }
+  if(q.food==='TAHO'){
+   for(const x of [-.42,.32]){
+    B(p,r,x,1.105,.06,.35,.36,.35,'#b3b8b5',cycleGeo);
+    B(p,r,x,1.295,.06,.36,.044,.36,'#525d5c',cycleGeo);
+    B(p,r,x,1.33,.06,.08,.035,.08,'#ddd9c2');
+   }
+  }else{
+   B(p,r,0,1.01,.06,1.31,.07,.57,'#b8bfb5');
+   for(let i=0;i<9;i++)B(p,r,(i%5-2)*.205,1.08,(i<5?.15:-.062),.13,.10,.11,food,ballGeo);
+  }
+  plaque(p,r,1.913,.703,q.food,1.59,c,'#fff1cd',0,.242);
+ }
  const stone='#c2a67d', trim='#dec5a0', dark='#aa8e69';
  // A true open arch: the opening has no hidden wall and can be walked through.
  for(const side of [-1,1]){
