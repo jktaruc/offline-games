@@ -63,14 +63,14 @@ function installVehicles(scene){
  });
 }
 function updateRail(dt,x,z){
- let nearest=Infinity;
+ let nearest=Infinity;api.nearestTrain=null;
  for(let i=0;i<trips.length;i++){
   const t=trips[i];t.t+=dt;
   const g=sets?.[i];if(!g)continue;
   const span=t.len/12.5+21,elapsed=(t.t+t.phase)%span;
   if(elapsed*12.5>=t.len){g.visible=false;continue;}
   const s=elapsed*12.5,q=C.sample({segs:t.segs,LEN:t.len},s,0);
-  const d=Math.hypot(q.x-x,q.z-z); nearest=Math.min(nearest,d);
+  const d=Math.hypot(q.x-x,q.z-z); if(d<nearest&&s>43){nearest=d;api.nearestTrain=q;}
   g.visible=d<450&&s>43; if(!g.visible)continue;
   g.position.set(q.x,12.02,q.z);g.rotation.y=Math.atan2(q.seg.dx,q.seg.dz);
  }

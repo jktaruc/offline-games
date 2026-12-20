@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="ubelt-preview-10-input2" data-edition="free">
+<html lang="en" data-build="ubelt-preview-11-input2" data-edition="free">
 <head>
   <meta name="robots" content="noindex" />
   <meta charset="utf-8" />
@@ -282,7 +282,7 @@
 
   <div id="garage" data-testid="garage" class="screen">
     <div class="panel wide">
-      <h1>Jeepney <span>City 2.0</span></h1><p class="ub-route">UNIVERSITY BELT · FREE PREVIEW 10</p>
+      <h1>Jeepney <span>City 2.0</span></h1><p class="ub-route">UNIVERSITY BELT · FREE PREVIEW 11</p>
       <p class="tag">UST to Morayta on real Manila streets. Drive your route. Pick up passengers at the loading zones, give the right change, pay the boundary, keep the rest.</p>
       <div class="g-top"><b id="g-day">Day 1</b><span><span id="g-sav-l">Savings</span> <b id="g-money">₱0</b></span><button id="g-lang" class="small" aria-label="Language">🌐 Filipino</button></div>
       <div id="first-run" hidden><b></b><span></span></div>
@@ -371,6 +371,13 @@
         <label for="p-camera-distance">Chase distance</label><select id="p-camera-distance"><option value="near">Near</option><option value="normal">Normal</option><option value="far">Far</option></select>
         <small>C: camera · Space: parking brake</small>
       </fieldset>
+      <details id="p-audio"><summary>Street sound mix</summary>
+        <fieldset class="drive-settings"><legend>Volume</legend>
+          <label for="mix-vehicles">Vehicles</label><input data-ronin-native id="mix-vehicles" type="range" min="0" max="100" step="5">
+          <label for="mix-ambience">Ambience</label><input data-ronin-native id="mix-ambience" type="range" min="0" max="100" step="5">
+          <label for="mix-music">Music</label><input data-ronin-native id="mix-music" type="range" min="0" max="100" step="5">
+        </fieldset>
+      </details>
       <button id="p-home" data-testid="p-home" class="small">🏠 Go home: end the shift now (keep the fares, pay the boundary)</button>
       <button id="p-slots" class="small full-only" hidden>💾 Save slots</button>
     </div>
@@ -479,6 +486,7 @@ window.cityRandom = () => Math.random();
   <script src="./geo-core.js"></script>
   <script src="./ubelt-turns.js"></script>
   <script src="./ubelt-life.js"></script>
+  <script src="./ubelt-audio.js"></script>
   <script src="./ubelt-scene.js"></script>
   <script src="./ubelt-world.js"></script>
   <script src="./ubelt-fallback.js"></script>
