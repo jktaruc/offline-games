@@ -1,8 +1,8 @@
 {
   "assets": {
     "index.html": {
-      "bytes": 13843,
-      "sha256": "6c613ec6f1263b92d954bdbb3c8e632f98292bb81971673aaa5e4562dcf48ace"
+      "bytes": 21001,
+      "sha256": "14b56169abdd8f6b2b4e2fda902a16f559d4b82c866ce90355c9506703f35231"
     },
     "releases/v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446/THIRD_PARTY.txt": {
       "bytes": 1488,
@@ -93,7 +93,7 @@
       "sha256": "90705f289bb5e7ef9de86d2b79f80468bdddfa1da1519295b69629ea5f5a42db"
     }
   },
-  "build": "v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446",
+  "build": "v2-free-rc-a9af8bbc7a5090b3a6ef6caccffeb03011d14446-touch1",
   "cacheVersion": 2,
   "distribution": "free-preview-candidate",
   "edition": "free",

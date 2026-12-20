@@ -1,5 +1,5 @@
 const prefix = "parramatta-v2-",
-  cacheName = prefix + "3";
+  cacheName = prefix + "3-touch1";
 const core = [
   "./",
   "walk.css",

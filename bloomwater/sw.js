@@ -1,4 +1,4 @@
-const version='bloomwater-v1'
+const version='bloomwater-v1-touch1'
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(['./','index.html','compare.html','scene.js','enhanced.jpg','original.jpg','sunset.jpg','icon.png'])).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
 self.addEventListener('fetch',e=>{

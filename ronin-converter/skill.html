@@ -1,7 +1,140 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">
+<meta charset="utf-8">
+<!-- ronin-touch:start -->
+<script type="application/json" id="ronin-touch-config">{"surfaces":"canvas","tap":"#pause, #play"}</script>
+<script>
+/* Ronin Lab mobile touch protection. No input emulation on normal gestures.
+   Opt into surfaces/controls, never the whole document or a scrollable menu. */
+(() => {
+  'use strict';
+  if (window.RoninTouch) return;
+  const native = '[data-ronin-native],input,textarea,select,option,[contenteditable]:not([contenteditable="false"]),[role="textbox"]';
+  const gestures = ['gesturestart','gesturechange','gestureend'];
+  function install({surfaces='[data-ronin-play]',tap='[data-ronin-tap]',hold='',freePage=false,onReset}={}) {
+    const style=document.createElement('style'),rules=[];
+    style.dataset.roninTouch='1';
+    if(freePage)rules.push('html,body{touch-action:auto!important;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}');
+    if(surfaces)rules.push(`:is(${surfaces}){touch-action:none!important;overscroll-behavior:contain;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}`,
+      `:is(${surfaces}) img,:is(${surfaces}) svg{-webkit-user-drag:none}`);
+    if(tap)rules.push(`:is(${tap}):not(:is(${native})){touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}`);
+    rules.push(`:is(${native}){-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}`);
+    style.textContent=rules.join('\n');
+    document.head.append(style);
+
+    const pointers=new Map(),touches=new Map(),listeners=[];
+    let handlingReset=false,lastTouch=null;
+    const cssNone=window.CSS?.supports?.('touch-action','none')===true;
+    const supportsPointer=typeof PointerEvent==='function';
+    const from=(n,s)=>!!s&&n instanceof Element?n.closest(s):null;
+    function kind(target){
+      if(from(target,native))return 0;
+      return from(target,surfaces)?2:from(target,tap)?1:0;
+    }
+    function listen(target,type,fn,opts=true){
+      target.addEventListener(type,fn,opts);
+      listeners.push(()=>target.removeEventListener(type,fn,opts));
+    }
+    function prevent(e){if(e.cancelable)e.preventDefault();}
+    // Only known hold-only legacy inputs may translate a cancel to a release.
+    // A normal tap, button, editor, attack, joystick or camera never gets a fake click.
+    function legacyRelease(rec){
+      if(!hold||!from(rec.target,hold))return;
+      rec.target.dispatchEvent(new PointerEvent('pointerup',{
+        ...rec.init,bubbles:true,composed:true,buttons:0,button:0
+      }));
+    }
+    function pointerFinish(e,cancel=false){
+      const rec=pointers.get(e.pointerId);
+      if(!rec)return;
+      pointers.delete(e.pointerId);
+      if(cancel)legacyRelease(rec);
+    }
+    if(supportsPointer){
+      listen(document,'pointerdown',e=>{
+        const k=kind(e.target);
+        if(!k)return;
+        const init={pointerId:e.pointerId,pointerType:e.pointerType,isPrimary:e.isPrimary,clientX:e.clientX,clientY:e.clientY,screenX:e.screenX,screenY:e.screenY};
+        pointers.set(e.pointerId,{target:e.target,init});
+        if(e.pointerType==='touch')lastTouch={target:e.target,time:performance.now()};
+      });
+      listen(document,'pointerup',e=>pointerFinish(e));
+      listen(document,'pointercancel',e=>pointerFinish(e,true));
+      listen(document,'lostpointercapture',e=>pointerFinish(e,true));
+    }
+    // Track actual touch identifiers independently. Supports engines like Phaser
+    // which listen to touchcancel instead of pointercancel.
+    listen(document,'touchstart',e=>{
+      for(const t of e.changedTouches){
+        const k=kind(t.target);if(!k)continue;
+        touches.set(t.identifier,{t,k});lastTouch={target:t.target,time:performance.now()};
+      }
+    },{capture:true,passive:true});
+    for(const type of ['touchend','touchcancel'])
+      listen(document,type,e=>{for(const t of e.changedTouches)touches.delete(t.identifier);},{capture:true,passive:true});
+    const onlyGameTouches=e=>e.touches?.length>0&&Array.from(e.touches).every(t=>touches.get(t.identifier)?.k===2);
+    if(!cssNone)listen(document,'touchmove',e=>{
+      if(onlyGameTouches(e))prevent(e);
+    },{capture:true,passive:false});
+    // Safari can send native GestureEvents in addition to the ordinary input
+    // stream. Cancel its viewport zoom but never cancel touch/pointer delivery.
+    for(const type of gestures)listen(document,type,e=>{
+      const k=kind(e.target);
+      if(k===2||(!k&&touches.size>=2&&Array.from(touches.values()).every(q=>q.k===2)))prevent(e);
+    },{capture:true,passive:false});
+    listen(document,'contextmenu',e=>{
+      const k=kind(e.target);
+      if(!k)return;
+      const recent=lastTouch&&performance.now()-lastTouch.time<1600&&
+        (lastTouch.target===e.target||lastTouch.target.contains?.(e.target)||e.target.contains?.(lastTouch.target));
+      if(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||(!e.pointerType&&recent))prevent(e);
+    });
+    for(const type of ['dragstart','selectstart'])listen(document,type,e=>{if(kind(e.target))prevent(e);});
+
+    function release(reason='explicit'){
+      if(handlingReset)return;
+      handlingReset=true;
+      try{
+        for(const [id,rec] of [...pointers]){
+          const target=rec.target.isConnected?rec.target:document;
+          target.dispatchEvent(new PointerEvent('pointercancel',{...rec.init,bubbles:true,composed:true,buttons:0,button:-1}));
+          // A disconnected target may not have bubbled through this adapter.
+          pointers.delete(id);
+          if(rec.target.hasPointerCapture?.(id)){
+            try{rec.target.releasePointerCapture(id);}catch{/* already released by browser */}
+          }
+        }
+        if(typeof TouchEvent==='function'){
+          const byTarget=new Map();
+          for(const {t} of touches.values()){
+            const target=t.target.isConnected?t.target:document;
+            if(!byTarget.has(target))byTarget.set(target,[]);
+            byTarget.get(target).push(t);
+          }
+          for(const [target,changedTouches] of byTarget){
+            try{target.dispatchEvent(new TouchEvent('touchcancel',{bubbles:true,composed:true,changedTouches,touches:[],targetTouches:[]}));}
+            catch{/* some versions cannot construct TouchEvent; use the reset hook */}
+          }
+        }
+        touches.clear();lastTouch=null;
+        if(typeof onReset==='function')onReset(reason);
+        document.dispatchEvent(new CustomEvent('ronin:input-reset',{detail:{reason}}));
+      }finally{handlingReset=false;}
+    }
+    listen(window,'blur',()=>release('blur'));
+    listen(window,'pagehide',()=>release('pagehide'));
+    listen(document,'visibilitychange',()=>{if(document.hidden)release('hidden');});
+    listen(window,'orientationchange',()=>release('orientation'));
+    return {release,destroy(){release('destroy');for(const remove of listeners)remove();style.remove();}};
+  }
+  window.RoninTouch=Object.freeze({install});
+  const config=document.getElementById('ronin-touch-config');
+  if(config)install(JSON.parse(config.textContent));
+})();
+</script>
+<!-- ronin-touch:end -->
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">
 <title>Ronin Lab · Link · Model comparison</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#faf9f4;color:#203331;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}button,input{font:inherit;color:inherit}button{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;background:none;border:0;padding:0;font-weight:560;white-space:nowrap}button:hover{color:#bc4629}button:disabled{opacity:.48;cursor:wait}button:focus-visible,summary:focus-visible{outline:3px solid #d67e4c;outline-offset:3px}svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;flex:none}h1,h2,p{margin:0}h1,h2{font:normal 34px/1.12 Georgia,serif;letter-spacing:-1.2px}main{display:grid;grid-template-columns:350px 1fr;min-height:100dvh}aside{padding:28px 27px 24px;display:flex;flex-direction:column;gap:24px;background:#faf9f4;border-right:1px solid #22343515}header{display:flex;align-items:center;gap:10px}header b{letter-spacing:2.8px;font-size:15px;font-weight:800}header svg.logo{width:39px;height:34px;stroke:none;fill:#d44e29}#help{margin-left:auto;color:#64716f}#help:hover{color:#bb4729}.lead p,.muted,dialog p{color:#64706c;font-size:13px;line-height:1.55}.lead p{max-width:280px;margin-top:9px}.overline{text-transform:uppercase;letter-spacing:1.9px;font-weight:bold;font-size:10.5px;color:#5a6765}#drop{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:13px;margin:10px 0 9px;border-radius:13px;border:1.5px dashed #acb4ab;background:#f0efe9;width:100%;gap:10px;transition:.16s}#drop:hover,body.drag #drop{background:#f6ecdb;border-color:#c55b32}#thumb{height:clamp(122px,20vh,230px);max-width:100%;object-fit:contain;border-radius:5px;mix-blend-mode:multiply}#drop span{font-size:13px;display:flex;align-items:center;gap:7px}#drop .file{position:absolute;font-size:10px;font-weight:600;top:10px;left:10px;background:#ffffffe0;color:#52615d;padding:3px 8px;border-radius:6px;max-width:100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.small{font-size:12px;color:#6c7773}.row{display:flex;align-items:center;justify-content:space-between;gap:7px}#sample{color:#b2492c;font-size:12px}details{border-block:1px solid #dadcd5}summary{cursor:pointer;display:flex;align-items:center;gap:9px;font-weight:600;padding:15px 0;list-style:none}summary::-webkit-details-marker{display:none}summary svg:last-child{margin-left:auto}details[open] summary svg:last-child{transform:rotate(180deg)}label{display:block;font-size:12px;margin:0 0 8px}output{float:right;font-variant-numeric:tabular-nums}input[type=range]{width:100%;height:14px;accent-color:#ca4c27;margin:6px 0 0}details .row{margin:12px 0;font-size:13px}#apply{background:#25453f;color:white;padding:7px 14px;border-radius:6px}#deliver{margin-top:auto;display:grid;gap:10px}.primary,.secondary{border-radius:9px;font-size:14px;padding:13px 14px}button.primary{color:white;background:#c74924;box-shadow:0 2px 4px #80341b14}button.primary:hover{background:#a53d20}.secondary{border:1px solid #cdd0c9;background:#ffffff60}.privacy{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;color:#677672}.privacy svg{width:13px;height:13px}#stage{position:sticky;top:0;isolation:isolate;overflow:hidden;height:100dvh;min-height:460px;background:#dee6dc}#stage>canvas{width:100%;height:100%;position:absolute;inset:0;touch-action:none;display:block}#stage #view{cursor:grab}#view:active{cursor:grabbing}.hud{position:absolute;top:26px;left:28px;right:28px;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none}.hud button,.hud .glass{pointer-events:auto}.hud .overline{color:#365450}#stats{font-size:12px;color:#33504d;margin-top:5px;font-variant-numeric:tabular-nums}#status{display:flex;align-items:center;gap:7px}#status:before{content:"";display:block;width:7px;height:7px;background:#28845c;border-radius:50%}.glass{display:flex;align-items:center;gap:2px;background:#fffcf0ed;border-radius:12px;padding:5px;box-shadow:0 2px 10px #1b322516;border:1px solid #ffffff7a;backdrop-filter:blur(9px)}.glass button{font-size:13px;padding:8px 13px;border-radius:8px;min-height:35px}.glass button:hover{background:#263c3410;color:inherit}.glass button.on{background:#244039;color:white}.line{height:21px;width:1px;background:#d2d5ca;margin:0 4px}.glass .icon{padding:7px 9px}.toolbar{display:flex;gap:10px;align-items:center}.dock{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:12px}.dock .glass{border-radius:16px;padding:6px}.dock button{padding:9px 21px;font-size:14px}.dock button.on{background:#244039}.hint{color:#fdfdf2;font-size:12px;font-weight:500;white-space:nowrap;text-shadow:0 1px 4px #1a3029,0 0 13px #1a302995}.hint i{margin:0 9px;font-style:normal;opacity:.7}#msg{position:absolute;left:50%;top:17%;transform:translateX(-50%);padding:12px 18px;border-radius:10px;background:#193d36ee;color:white;font-size:13px;text-align:center;max-width:95%;width:max-content;box-shadow:0 1px 12px #0001}#msg:empty{display:none}#msg.error{background:#903820}#plain{background:#fff9}body.flat #scenery{visibility:hidden}body.flat #stage{background:radial-gradient(ellipse at center,#fdfcf3,#c5d1cb)}body.flat .hint{color:#3c554e;text-shadow:none}dialog{border:0;border-radius:16px;background:#faf9f4;color:inherit;padding:28px;max-width:min(470px,92vw)}dialog::backdrop{background:#12342d70}dialog h2{font-size:30px;margin-bottom:19px}dialog p{margin:10px 0}dialog button{margin-top:16px;width:100%}[hidden]{display:none!important}
