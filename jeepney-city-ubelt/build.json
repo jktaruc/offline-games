@@ -1,14 +1,14 @@
 {
-  "build": "ubelt-preview-04",
+  "build": "ubelt-preview-05",
   "edition": "free",
   "upstream": "58c0580dee1f91d1c1decfe60b7875390845042a",
   "assets": {
-    "index.html": "c354f75cb603b5a2abebcd5748a4a8fa8efe6296ff501682d2c0e0a3e4463ec8",
+    "index.html": "5b6a7e98afca06e05b736998b5cf0fa4b2c4e330887431a24af7e943972a4e50",
     "style.css": "ef2a7d72b95908d3b5931feca6192ecd5a732d0f288aa6d062a0d6d9c212be90",
     "icon.png": "82f259e0baf9cb3405af477a4a383a75fd99ddc643c70ecefeb8e847030b0c19",
     "manifest.webmanifest": "2d185120a07a6eacc79b5ec74044683105746fa9c8dbad0d1e3d35f4accf51c6",
     "THIRD_PARTY.txt": "99545206aafa9a65f8ae012c9d0b88adb179391f83e58a54ee0a712c3d66244b",
-    "ubelt-map.json": "8b4bd8dc66067b22087f78e21cad9e0b58778f21499ae9ec015e44cbfeb2c066",
+    "ubelt-map.json": "bcfc30488f63ddd816d6543b3ec7343b3e92a109afb776480c9c5a215fb40b1b",
     "assets/jeepney.glb.js": "ea11e38cd0914640644a9c540a4cda5abb878aef40b663778df9c94c33380f93",
     "assets/props.glb.js": "8e74a065cab30ce61f00aa40e8b484655e8c2caa944d2b6632892f319a4316fc",
     "assets/tex.js": "95a998343dea614f60195e4300d6861d7eaf4e7f98f481d634b500e6e56f4fc8",
@@ -25,11 +25,11 @@
     "passengers.js": "5b35be01bd8ef80fb2d40bc0253a86566e20f60d021a0ffa26568d19cd004e59",
     "storage.js": "26bda3cae0e51c46dc0f23b819dccce8b4fc331a1df03cf30d0ad76117f4ae65",
     "traffic.js": "590f63fe248130921c2d19c462d8c18fde345752e1f5517facf43ebb74d4a606",
-    "ubelt-fallback.js": "1cad04e7ab26d675f89982454fee4fcbcdd600d36f7ddbd6ca25e3f5ec26627c",
-    "ubelt-map.js": "adf494d31f38ed352760fd45a6e802967666b0d2154dfd330b183c6f9e6aeb56",
+    "ubelt-fallback.js": "7416e7018495dc90188144f3ff93da7a6f7ea7fd484fb70e2a5378f4c5d180df",
+    "ubelt-map.js": "19e1b3bfbe76e278003b79cd0c07bed72fe861018dce05a66f276257a6c29426",
     "ubelt-npc.js": "90d4461468ac714256f7a3bfab86955a9cfa2acc1fac0b92425a523f3fee1377",
-    "ubelt-scene.js": "4b77146e31623a00fdf8439e16cc5f84c17d01f909b784da616a99a47f55637d",
-    "ubelt-world.js": "c0af77aa7ac26fd297e72c00b900793c38f75218095990952606d4aaed07f324",
+    "ubelt-scene.js": "b26983ea3fd7ad050ab726a9122157d69a0f839f63f64f8dc304e57b937d0bcc",
+    "ubelt-world.js": "0f3f8de5cf991131170bd1b13230c6431feb082f3a66dacc526838c56abaee78",
     "updates.js": "16aa4932801f233a131d13100aaadc625e595a47ff793e0fee3d858e93232234",
     "world.js": "cf4c5a3417f6a384b335eec45ad2977c63f2ac63c5b76177274563e80eeb0cd7"
   }

@@ -6,7 +6,7 @@ A=([-303,345],'España Boulevard');B=([222,-143],'España Boulevard');C=([-269,2
 a=route((A,B,C));b=route((A,B,C,D1,E1))
 local=route((([90.3,-20.6],'España Boulevard'),([202.9,100.4],'S. H. Loyola Street'),
  ([-88.7,372.7],'S. H. Loyola Street'),([-199.8,252.1],'G. Tolentino Street')))
-roads=[];footprints=[];rail=[];greens=[]; barriers=[]
+roads=[];footprints=[];rail=[];greens=[]; barriers=[]; heritage={}
 def squash(s):
  a=[]
  for p in s:
@@ -34,13 +34,16 @@ for ident,t,ids in ways:
   rail.append([ps,1 if t.get('layer')=='1' else 2])
  if len(ps)<4 or ps[0]!=ps[-1] or any(not inside(p,65) for p in ps) or area(ps)<21:continue
  ps=ps[:-1]; x=sum(p[0] for p in ps)/len(ps);z=sum(p[1] for p in ps)/len(ps)
- if 'building' in t and all(math.dist([x,z],m)>r for m,r in [([-180,-205],58),([-395,465],34),([-1,-1],13)]):
+ if ident in ('353786663','34366389','34366381','179246611'):
+  heritage[ident]=ps
+  continue
+ if 'building' in t and all(math.dist([x,z],m)>r for m,r in [([-180,-205],53),([-1,-1],13)]):
   h=t.get('height','');lv=t.get('building:levels','')
   ht=float(h) if re.fullmatch(r'\d+(\.\d+)?',h) else float(lv)*3.25 if re.fullmatch(r'\d+(\.\d+)?',lv) else 5.3+int(ident)%7*1.25
   footprints.append([round(max(3,min(80,ht)),1),int(ident)%12,ps])
  if t.get('leisure') in ('park','garden','pitch') or t.get('landuse')=='grass':greens.append(ps)
 data={'bounds':[-790,260,-360,870],'origin':[14.60842,120.99084],
- 'roads':roads,'footprints':footprints,'greens':greens,'rail':rail,'barriers':barriers,'paths':[a,b,local],
+ 'roads':roads,'footprints':footprints,'greens':greens,'rail':rail,'barriers':barriers,'heritage':heritage,'paths':[a,b,local],
  'landmarks':[
   ['Arch of the Centuries',point(14.60843,120.99083)],
   ['UST Main Building',point(14.61028,120.98917)],

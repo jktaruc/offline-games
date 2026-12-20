@@ -2,6 +2,8 @@ const A=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node
 const data=require('./ubelt-map.json'), C=require('./geo-core.js'), factory=require('./storage.js');
 const road=C.surfaceGrid(data.roads,data.bounds);
 A.ok(data.rail.length>=6);
+A.equal(Object.keys(data.heritage).length,4);
+for(const hull of Object.values(data.heritage))A.ok(hull.length>=4&&hull.every(p=>p.every(Number.isFinite)));
 for(const [i,p] of data.paths.entries()){
  const r=C.buildRoute(p,'a','b',0,data.landmarks);
  for(let s=0;s<r.LEN;s+=1){const xy=C.sample(r,s);A.ok(road.onRoad(xy.x,xy.z));}
@@ -86,7 +88,7 @@ for(const [a,b] of cuts){
 }
 const scene=new THREE.Scene();env.window.UBeltRender.build(scene,{onRoad:road.onRoad,camPoles:[],barriers});
 let tris=0;scene.traverse(o=>{if(o.isMesh){const a=o.geometry.attributes.position.array;A.ok(a.every(Number.isFinite));tris+=o.geometry.index?o.geometry.index.count/3:a.length/9;}});
-A.ok(tris>40000&&tris<350000);
+A.ok(tris>100000&&tris<175000);
 async function offline(){
  const listeners={},saved=new Map(), prefix='jc-preview/university-belt/';
  const cache={put:async(k,r)=>saved.set(k,r),match:async(k)=>saved.get(k)};
@@ -97,7 +99,7 @@ async function offline(){
  for(const e of ['install','activate']){let p;listeners[e]({waitUntil:x=>p=x});await p;}
  A.equal(saved.size,Object.keys(build.assets).length);
  A.equal(deleted.length,1);A.ok(deleted[0].startsWith(prefix));
- disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-04/);
+ disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-05/);
  q=undefined;listeners.fetch({request:{method:'GET',url:scope+'game.js',mode:'cors'},respondWith:x=>q=x}); A.match(await (await q).text(),/function step/);
  q=undefined;listeners.fetch({request:{method:'GET',url:'https://example.test/offline-games/jeepney-city/',mode:'navigate'},respondWith:x=>q=x}); A.equal(q,undefined);
 }

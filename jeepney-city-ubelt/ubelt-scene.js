@@ -20,9 +20,15 @@ function geometryBatch(){
  }
  return {add,build};
 }
-function build(scene,W){ const boundary=[]; const canMove=(x,z)=>!W.onRoad(x,z);
+function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
  const world=geometryBatch(), surfaces=geometryBatch(), small=geometryBatch();
  const boxGeo=new T.BoxGeometry(1,1,1),coneGeo=new T.ConeGeometry(1,1,4),ballGeo=new T.IcosahedronGeometry(1,0),cycleGeo=new T.CylinderGeometry(.76,1,1,7);
+ // Visible front/top/end faces for inset facade trims; the wall hides the back and underside.
+ const stripGeo=new T.BoxGeometry(1,1,1).toNonIndexed();
+ const stripPos=stripGeo.attributes.position.array;
+ const trimGeo=new T.BufferGeometry();
+ trimGeo.setAttribute('position',new T.Float32BufferAttribute([...stripPos.slice(0,54),...stripPos.slice(72,90)],3));
+ const flatGeo=new T.PlaneGeometry(1,1);
  const o=new T.Object3D();
  function shape(g,x,y,z,w,h,d,color,rot=0,batch=world){o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,rot,0);o.updateMatrix();batch.add(g,o.matrix,color);}
  function box(x,y,z,w,h,d,c,r=0,b=world){shape(boxGeo,x,y,z,w,h,d,c,r,b);}
@@ -60,29 +66,89 @@ function build(scene,W){ const boundary=[]; const canMove=(x,z)=>!W.onRoad(x,z);
   box(b.x,.66,b.z,.31,.12,b.length,'#e0d1a1',r,small);
   for(const side of [-1,1])box(b.x+b.dz*.249*side,.52,b.z-b.dx*.249*side,.018,.13,.44,'#efb748',r,small);
  }
+ // Model the visible shopfronts and rooflines, with a hard district-wide budget.
+ const curbRoads=D.roads.filter(([n,h])=>/primary|secondary|tertiary/.test(h)).flatMap(([n,h,w,ps])=>
+  ps.slice(1).map((b,i)=>[ps[i],b,w/2]));
+ const streetGap=(x,z)=>{
+  let d=Infinity;
+  for(const [a,b,w] of curbRoads){
+   const dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz;if(l2<.002)continue;
+   const t=clamp(((x-a[0])*dx+(z-a[1])*dz)/l2,0,1);
+   d=Math.min(d,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)-w);
+  }
+  return d;
+ };
+ let streetFronts=0, streetGlass=0;
+ const focuses=[arch,[-141,199],[-268,302],[-341,441],[-366,552],[-395,685],[105,-9],[201,101],[-85,365]];
+ const detailOrder = D.footprints.map(f=>{
+  const ps=f[2], x=ps.reduce((a,p)=>a+p[0],0)/ps.length,z=ps.reduce((a,p)=>a+p[1],0)/ps.length;
+  return {f,x,z,priority:Math.min(...focuses.map(p=>Math.hypot(p[0]-x,p[1]-z)))};
+ }).sort((a,b)=>a.priority-b.priority);
  const palette=['#b9aa90','#b8b0a2','#b39e85','#c3b69b','#a5a69b','#a88f78','#ac9f90','#c7b9a1','#a5aba1'];
- for(const [h,id,ps] of D.footprints){
-  const x=ps.reduce((a,b)=>a+b[0],0)/ps.length,z=ps.reduce((a,b)=>a+b[1],0)/ps.length;
-  if(dist([x,z],main)<62||dist([x,z],feu)<34||dist([x,z],arch)<14)continue;
+ for(const {f:[h,id,ps],x,z,priority} of detailOrder){
+  if(dist([x,z],main)<53||dist([x,z],arch)<13)continue;
   const seed=id;meshShape(ps,-.04,palette[seed%palette.length],world,h);
-  boundary.push([Math.min(...ps.map(p=>p[0])),Math.max(...ps.map(p=>p[0])),Math.min(...ps.map(p=>p[1])),Math.max(...ps.map(p=>p[1])),ps]);
-  if(dist([x,z],arch)<120||dist([x,z],feu)<122){
-   let a,b,dd=0;
-   for(let i=0;i<ps.length;i++){const j=(i+1)%ps.length,d=dist(ps[i],ps[j]); if(d>dd){a=ps[i];b=ps[j];dd=d;}}
-   if(dd>5&&dd<47){
-    const yy=Math.atan2(b[0]-a[0],b[1]-a[1]);const ux=(b[0]-a[0])/dd,uz=(b[1]-a[1])/dd;
-    const count=clamp(Math.round(dd/4),2,10), floors=Math.min(4,Math.floor(h/3.3));
-    for(let ii=1;ii<=count;ii++){const f=ii/(count+1);const qx=a[0]+(b[0]-a[0])*f,qz=a[1]+(b[1]-a[1])*f;
-     for(let l=0;l<floors;l++)box(qx,2.0+l*3.1,qz,.31,1.13,1.36,l===0&&ii%3===0?'#776556':'#475a58',yy,small);
-    }
-    if(seed%4===0&&dd<30){const flip=inside((a[0]+b[0])/2+uz*.8,(a[1]+b[1])/2-ux*.8,ps)?-1:1;
-     box((a[0]+b[0])/2+uz*flip*.7,3.65,(a[1]+b[1])/2-ux*flip*.7,1.55,.23,Math.min(dd*.58,11),seed%8===0?'#8a533f':'#617a70',yy,small);
+  if(priority>180||ps.length>28||streetFronts>=105&&streetGlass>=70)continue;
+  let front=null;
+  for(let i=0;i<ps.length;i++){
+   const a=ps[i],b=ps[(i+1)%ps.length],d=dist(a,b);if(d<4||d>46)continue;
+   const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,gap=streetGap(mx,mz);
+   if(gap<-.25||gap>12||front&&gap>front.gap)continue;
+   const nx=(b[1]-a[1])/d,nz=-(b[0]-a[0])/d;
+   const flip=inside(mx+nx*.32,mz+nz*.32,ps)?-1:1;
+   front={mx,mz,d,gap,r:Math.atan2(nx*flip,nz*flip)};
+  }
+  if(!front)continue;
+  const {mx,mz,r,d,gap}=front, pt=[mx,mz];
+  if(h>=21||streetFronts>=105){
+   if(streetGlass++>=70)continue;
+   for(let i=0;i<Math.min(18,Math.floor((h-1.3)/3.25));i++){
+    const y=2.36+i*3.25, wid=d*.83;
+    B(pt,r,0,y,.034,wid,1.23,1,id%3===0?'#435753':'#596a63',flatGeo);
+    B(pt,r,0,y-.72,.11,wid+.16,.14,.25,'#aea48f',trimGeo);
+    for(let j=1;j<Math.min(12,Math.floor(d/2.6));j++){
+     const cols=Math.min(12,Math.floor(d/2.6));
+     B(pt,r,wid*(j/cols-.5),y,.058,.10,1.23,1,'#a8a695',flatGeo);
     }
    }
+   B(pt,r,0,h-.28,.1,d*.96,.37,.25,'#c0b19a',trimGeo);
+   continue;
+  }
+  streetFronts++;
+  const floors=clamp(Math.floor((h-.4)/3),1,5);
+  const bays=clamp(Math.floor(d/3.55),1,6), bay=d/(bays+1), shop=gap>1.05&&id%3!==0&&h<19;
+  B(pt,r,0,.23,.04,d*.97,.42,.18,'#928676');
+  B(pt,r,0,h-.13,.035,d*.98,.36,.28,'#b5aa91');
+  for(let i=0;i<bays;i++){
+   const dx=bay*(i-(bays-1)/2);
+   for(let f=0;f<floors;f++){
+    const fy=1.64+f*2.95;if(fy+1.1>h-.25)continue;
+    if(f===0&&shop){
+      B(pt,r,dx,1.26,.085,Math.min(2.25,bay*.81),2.34,.13,id%4===1?'#74796d':'#354a47');
+      B(pt,r,dx,.26,.22,Math.min(2.44,bay*.9),.24,.35,'#b2a48e');
+      B(pt,r,dx,2.78,.38,Math.min(2.54,bay*.93),.20,.8,['#90553f','#51706e','#6f7350','#69697c'][id%4]);
+      if(id%4===1)for(let k=0;k<5;k++)B(pt,r,dx,.57+k*.37,.16,Math.min(2.25,bay*.81),.037,.028,'#4d5751');
+      else B(pt,r,dx,1.28,.17,.065,2.23,.055,'#aaae99');
+    } else slot(pt,r,dx,fy,.012,Math.min(1.48,bay*.7),1.45,'#c0b299',i+f+id);
+    if(f===1&&id%3===0&&gap>1)B(pt,r,dx+bay*.34,fy-.58,.3,.49,.35,.5,'#a19e87');
+   }
+  }
+  if(h>8&&id%4===0&&inside(x,z,ps)){
+   B([x,z],r,0,h+.24,0,1.15,.62,1.15,'#a79c84');
+   B([x,z],r,0,h+.98,0,1.03,1.24,1.03,'#495c53',cycleGeo);
   }
  }
+
  function local(p,r,x,z){return [p[0]+x*Math.cos(r)+z*Math.sin(r),p[1]-x*Math.sin(r)+z*Math.cos(r)];}
  function B(p,r,x,y,z,w,h,d,c,g=boxGeo){const q=local(p,r,x,z);shape(g,q[0],y,q[1],w,h,d,c,r,small);}
+ // Dark inner panel, bright jambs and a shadowed lintel read as recessed without cutting the hull.
+ function slot(p,r,x,y,z,w,h,trim,seed=0){
+  B(p,r,x,y,z+.085,w,h,1,'#343e3b',flatGeo);
+  B(p,r,x,y+.02,z+.106,w*.79,h*.77,1,['#566962','#3a524f','#68776b','#3e4844'][seed%4],flatGeo);
+  B(p,r,x,y+h*.49,z+.09,w+.21,.118,.18,trim,trimGeo);
+  B(p,r,x,y-h*.49,z+.145,w+.23,.14,.35,trim,trimGeo);
+  B(p,r,x,y,z+.128,.052,h*.78,1,'#bab6a2',flatGeo);
+ }
  function plaque(p,r,y,z,text,w,sheet='#594632',color='#f0d99d',x=0,h=w*.155){
   const cv=document.createElement('canvas');cv.width=768;cv.height=120;const ctx=cv.getContext('2d');ctx.fillStyle=sheet;ctx.fillRect(0,0,768,120);ctx.strokeStyle=color;ctx.lineWidth=4;ctx.strokeRect(7,7,754,106);
   ctx.font='700 43px Georgia';ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,384,62,710);
@@ -116,33 +182,128 @@ B(arch,ar,0,8.16,0,12.8,.64,2.85,stone);
  B(arch,ar,0,8.59,0,13.25,.23,3.02,trim);B(arch,ar,0,8.89,0,12.85,.24,2.86,dark);B(arch,ar,0,9.23,0,5.48,.56,1.9,stone);
  B(arch,ar,0,9.68,0,3.74,.54,1.47,trim,coneGeo);B(arch,ar,0,10.15,0,.24,.78,.25,dark);B(arch,ar,0,10.34,0,.66,.15,.19,dark);
  plaque(arch,ar,8.16,1.45,'ARCH OF THE CENTURIES',6,'#776143','#f3dfb5',0,.48);
- // UST Main Building, with its long front, rooftop parapet and central tower.
- const ust='#d3c4a4', wcol='#526261',ustR=ar;
- B(main,ustR,0,.49,0,78,.98,31,'#aaa188');B(main,ustR,0,8.6,0,74,15.4,28,ust);B(main,ustR,0,16.65,0,76,1.05,29,'#d8c8a9');
- B(main,ustR,0,17.55,0,74,1.15,27,'#b9aa8e');
  for(const side of [-1,1]){
-  B(main,ustR,side*28,10,13,16,18,5,'#ccbe9e');B(main,ustR,side*28,19.33,13,16.8,1.15,5.6,trim);
-  for(let i=0;i<8;i++)for(let f=0;f<3;f++){
-   const x=side*(7.3+i*3.9),z=Math.abs(x- side*28)<8?15.55:14.09;
-   B(main,ustR,x,3.7+4.2*f,z,1.78,2.28,.18,wcol);B(main,ustR,x,2.54+4.2*f,z+.11,2.12,.18,.28,'#a5987f');
-  }
-  for(let i=0;i<10;i++)B(main,ustR,side*(5+i*3.3),18.53,14.13,1.23,.87,.7,'#cfc2a9');
+  B(arch,ar,side*4.52,2.7,1.279,2.29,2.9,.09,'#ac936f');
+  B(arch,ar,side*4.52,2.72,1.333,1.68,2.24,.055,'#bea17a');
+  B(arch,ar,side*4.57,3.46,1.37,.68,.56,.08,'#96805d');
+  B(arch,ar,side*4.57,2.61,1.37,.32,.95,.09,'#9d8561');
+  B(arch,ar,side*4.48,3.95,1.29,2.51,.19,.15,trim);
  }
- B(main,ustR,0,12.2,13,13,22.4,7,'#d7c7a9');
- for(let i=-2;i<=2;i++)B(main,ustR,i*2.35,10.1,16.58,1.14,11.3,.25,'#a29379');
- B(main,ustR,0,25.6,6,11.6,15,13,'#cbb89c');B(main,ustR,0,32.8,6,13.1,.97,14,'#e0d1b5');
- B(main,ustR,0,35.5,6,9.5,4.5,10.5,'#c0ad91');B(main,ustR,0,39.5,6,6.4,7,7.2,'#54675e',coneGeo);
- B(main,ustR,0,44.4,6,.34,3.5,.34,'#685d50');B(main,ustR,0,45.55,6,1.55,.32,.3,'#685d50');
- plaque(main,ustR,28.4,12.58,'UST',3.7,'#e2d1ab','#655746',0,2.05);
- plaque(main,ustR,3.1,16.63,'UNIVERSITY OF SANTO TOMAS',11,'#665c46','#f0dcad',0,1.1);
- // FEU's Art Deco massing at the Lerma–Morayta corner.
+ archBand(2.76,2.89,4.30,.085,1.37,'#a58c67');
+ archBand(3.51,3.65,4.30,.12,1.38,'#d7b98b');
+ B(arch,ar,0,7.56,1.47,.59,.78,.32,'#d5b990');
+ B(arch,ar,0,8.48,0,13.02,.13,2.98,'#a48b66');
+
+ // UST's tower, twin courtyards, braced pilasters and silhouette follow the university reference.
+ const ustR=ar,cco='#c2b9a0',cap='#dbccb0',rust='#a59b83',roof='#8a8774';
+ function ub(x,y,z,w,h,d,c,g){B(main,ustR,x,y,z,w,h,d,c,g);}
+ ub(0,.53,0,86,1.06,74,rust);
+ // Perimeter ranges and the central range leave two open-to-sky interior courtyards.
+ for(const z of [-29,29]){ub(0,8.7,z,84,15.4,14,cco);ub(0,16.6,z,85.2,.85,15.1,cap);ub(0,17.4,z,81.5,1,12.4,roof);}
+ for(const x of [-35,0,35]){ub(x,8.7,0,x?14:17,15.4,44,cco);ub(x,16.63,0,x?14.9:17.8,.84,44.9,cap);ub(x,17.4,0,x?12:16,1.04,44,roof);}
+ for(const d of [-1,1]){
+  const rr=d>0?ustR:ustR+Math.PI;
+  for(let i=-9;i<=9;i++){
+   if(Math.abs(i)<2&&d>0)continue;
+   const x=i*4.1;
+   for(let k=0;k<3;k++)slot(main,rr,x,3.6+k*4.13,36.04,1.48,2.66,cap,Math.abs(i)+k);
+   B(main,rr,x-2,8.8,36.15,.82,14.4,.36,rust);
+   for(let k=0;k<3;k++)B(main,rr,x-2,14.98+k*.31,36.22,.93+k*.19,.23,.5+k*.14,cap);
+  }
+  for(const yy of [1.33,5.6,9.75,13.9,16.27])B(main,rr,0,yy,36.12,84.7,.20,.31,rust);
+  for(let i=-9;i<=9;i++)B(main,rr,i*4.25,17.35,36.25,1.41,.66,.60,cap);
+ }
+ for(const rr of [ustR-Math.PI/2,ustR+Math.PI/2]){
+  for(let i=-6;i<=6;i++)for(let j=0;j<3;j++)slot(main,rr,i*4.9,3.68+j*4.1,42.035,1.38,2.25,cap,Math.abs(i)+j);
+  for(const yy of [1.3,5.68,9.81,14.1,16.2])B(main,rr,0,yy,42.13,71,.23,.37,rust);
+ }
+ // Manila-facing entrance, projecting central bays, horizontal cornices and tall clock tower.
+ ub(0,9.6,34.45,17.4,17.1,8.3,'#c9c0a6');
+ for(const x of [-8.4,-5.7,5.7,8.4]){
+  ub(x,7.5,38.68,.72,13.2,.60,'#a89e86');
+  for(let k=0;k<3;k++)ub(x,13.35+k*.31,38.77,.92+k*.22,.23,.64+k*.17,cap);
+ }
+ for(const x of [-3.3,0,3.3]){
+  slot(main,ustR,x,3.08,38.65,2.25,4.10,cap,1);
+  slot(main,ustR,x,8.82,38.7,1.47,3.28,cap,2);
+  slot(main,ustR,x,13.25,38.7,1.31,2.12,cap,1);
+ }
+ for(let i=0;i<5;i++)ub(0,.11+i*.18,41.5-i*.44,17.1,.21+i*.36,1.18,'#b1a791');
+ ub(0,17.4,32,18.7,.92,13.4,cap);
+ ub(0,23.3,28,14.4,11.2,13,cco);ub(0,28.98,28,15.15,.75,13.8,cap);
+ ub(0,33.2,28,12.5,7.8,11.5,cco);ub(0,36.81,28,13.56,.72,12.4,cap);
+ ub(0,39.1,28,10.6,4.2,9.8,cco);ub(0,41.17,28,11.1,.46,10.4,cap);
+ ub(0,42.41,28,9.7,2.35,9.2,'#6b7667',coneGeo);
+ ub(0,44.65,28,.27,2.14,.27,'#645346');ub(0,45.1,28,1.5,.24,.22,'#645346');
+ for(const d of [-1,1])for(const x of [-4.5,4.5]){
+  slot(main,ustR,x,24.2,28+d*6.53,1.25,3.8,cap,1);
+  if(d===1)ub(x*1.24,32.7,33.81,.55,6.4,.43,rust);
+ }
+ const clockCenter=local(main,ustR,0,33.85);
+ function disk(p,r,y,z,rad,c){
+  const g=new T.CircleGeometry(rad,24),m=new T.Matrix4().makeRotationY(r);
+  const q=local(p,r,0,z);m.setPosition(q[0],y,q[1]);small.add(g,m,c);g.dispose();
+ }
+ disk(clockCenter,ustR,33.1,0,2.13,'#5c5544');
+ disk(clockCenter,ustR,33.1,.026,1.9,'#e3d9b8');
+ for(let i=0;i<12;i++){const t=i*Math.PI/6;B(clockCenter,ustR,Math.sin(t)*1.63,33.1+Math.cos(t)*1.63,.046,.10,.12,.035,'#4c473c');}
+ for(const [le,a] of [[1.13,-.75],[.8,1.23]]){
+  const g=new T.BoxGeometry(.075,le,.04),m=new T.Matrix4().makeRotationY(ustR).multiply(new T.Matrix4().makeRotationZ(a));
+  const q=local(clockCenter,ustR,-Math.sin(a)*le/2,.076);m.setPosition(q[0],33.1+Math.cos(a)*le/2,q[1]);small.add(g,m,'#38352e');g.dispose();
+ }
+ function figure(x,z,y,tall,variant){
+  ub(x,y+.25,z,1.30,.50,1.08,rust);
+  ub(x,y+.5+tall*.42,z,tall*.48,tall*.84,tall*.39,'#c6bda5',cycleGeo);
+  ub(x,y+.5+tall*.95,z,tall*.26,tall*.29,tall*.24,'#d0c6aa',ballGeo);
+  ub(x+variant*.47,y+1.92,z+.08,.24,1,.21,'#c9c0a7');
+ }
+ for(const x of [-34,-29,-24,24,29,34])figure(x,36.6,17.55,1.9,Math.sign(x));
+ for(const [x,h] of [[-4,2.22],[0,2.55],[4,2.13]])figure(x,37.0,17.77,h,Math.sign(x)||1);
+ ub(.84,21.2,37.11,.15,1.36,.17,'#b8ad95');ub(.84,21.45,37.11,.64,.15,.15,'#b8ad95');
+ plaque(main,ustR,15.7,38.86,'UNIVERSITY OF SANTO TOMAS',11.7,'#665c46','#f0dcad',0,.83);
+
+ // Exact OSM hulls for FEU and a small Recto landmark. Add distinct Deco profiles, not copied textures.
+ function landmarkHull(id,h,c,trim,style){
+  const pts=D.heritage[id];if(!pts)return;
+  meshShape(pts,-.02,c,world,h);
+  const cx=pts.reduce((v,p)=>v+p[0],0)/pts.length,cz=pts.reduce((v,p)=>v+p[1],0)/pts.length;
+  const upper=pts.map(([x,z])=>[cx+(x-cx)*.89,cz+(z-cz)*.89]);
+  meshShape(upper,h-.03,trim,small,.65);
+  // Decorate the long visible faces; merge all of their trims into the existing detail batch.
+  for(let i=0;i<pts.length;i++){
+   const a=pts[i],b=pts[(i+1)%pts.length],d=dist(a,b);if(d<5.3)continue;
+   const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2,nx=(b[1]-a[1])/d,nz=-(b[0]-a[0])/d;
+   const flip=inside(x+nx*.30,z+nz*.30,pts)?-1:1, r=Math.atan2(nx*flip,nz*flip), p=[x,z];
+   const recto=style==='recto', bands=recto?'#9b4b3e':trim, n=clamp(Math.round(d/3.4),1,15);
+   B(p,r,0,h-.33,.15,d,.62,.42,bands);
+   B(p,r,0,.46,.09,d,.86,.21,recto?'#a56451':'#aa9a76');
+   for(let f=0;f<Math.floor(h/3.25);f++){
+    const y=2.1+f*3.23;if(y+1.15>h-.35)break;
+    if(f)B(p,r,0,y-.99,.17,d-.10,.14,.34,bands);
+    for(let k=0;k<n;k++){
+     const u=(k+.5-n/2)*d/n;
+     slot(p,r,u,y,0,d/n*.59,recto?1.63:1.97,trim,k+f+i);
+     if(f===0)B(p,r,u-d/n*.43,h*.48,.13,.22,h*.85,.29,bands);
+    }
+   }
+   if(d>12&&streetGap(x,z)<36){
+    B(p,r,0,2,.13,3.72,3.6,.23,'#364644');
+    B(p,r,0,3.96,.39,4.65,.34,.81,bands);
+    for(const q of [-1.96,1.96])B(p,r,q,2.12,.34,.37,3.8,.43,trim);
+    if(style==='main'){
+     B(p,r,0,h-.09,.18,5.5,3.03,.58,trim);
+     for(let j=-2;j<=2;j++)B(p,r,j*.62,h+.49,.5,.22,2.11-Math.abs(j)*.3,.19,'#bba477');
+     plaque(p,r,4.92,.28,'FAR EASTERN UNIVERSITY',Math.min(11,d*.77),'#315646','#f2db9e',0,.73);
+    }
+    if(recto)plaque(p,r,4.97,.28,'UNIVERSITY OF THE EAST',Math.min(12,d*.85),'#903d33','#fff0d2',0,.71);
+   }
+  }
+ }
+ landmarkHull('353786663',16.7,'#d0bd94','#e1cea1','main');
+ landmarkHull('34366389',14.9,'#c5b793','#dfd1ad','deco');
+ landmarkHull('34366381',13.4,'#cebd98','#dac9a5','deco');
+ landmarkHull('179246611',11.7,'#ded1b8','#bdab91','recto');
  const fr=Math.atan2(-332-feu[0],464-feu[1]);
- B(feu,fr,0,.48,0,55.2,.96,32,'#b2a784');B(feu,fr,0,9.6,0,51.6,18.4,29,'#d1bf8e');
- B(feu,fr,0,16.2,14.8,50,2.4,2,'#d7cda9');
- for(let i=-9;i<=9;i++){B(feu,fr,i*2.55,9,15.1,.28,14.2,.48,'#e2cfa0');for(let f=0;f<4;f++)B(feu,fr,i*2.55+.72,3.1+3.43*f,14.78,1.02,1.48,.38,'#53625b');}
- B(feu,fr,0,13,15.5,10.7,25.8,4.05,'#dfca90');B(feu,fr,0,26,15.5,8.6,2.6,3.5,'#d4bf8a');
- B(feu,fr,0,28,15.5,6.6,1.5,2.9,'#d6c89d');B(feu,fr,0,4.1,17.59,4.5,6,.25,'#3d4e43');
- plaque(feu,fr,21,17.57,'FEU',7.7,'#3c5c4b','#f7df98',0,1.55);
  function tree(p,i,sz=1){ const [x,z]=p;shape(cycleGeo,x,2.15*sz,z,.28*sz,4.3*sz,.28*sz,'#6c5e46',0,small);
   const color=i%2?'#51784b':'#638050';shape(ballGeo,x,5.3*sz,z,2.45*sz,2.56*sz,2.3*sz,color,i,small);
   shape(ballGeo,x+.92*sz,4.55*sz,z+.6,1.78*sz,1.53*sz,1.8*sz,i%2?'#5a8051':'#708954',i*.38,small);
@@ -185,11 +346,6 @@ B(arch,ar,0,8.16,0,12.8,.64,2.85,stone);
    }
   }
  }
- // UE's street frontage is a simplified landmark silhouette, not a survey model.
- const ueR=.52;
- B(ue,ueR,0,9.3,0,50,18.6,22,'#ded5bf');B(ue,ueR,0,7.1,11.9,22,14.2,3,'#a84737');
- for(let i=-5;i<=5;i++)for(let k=0;k<4;k++)B(ue,ueR,i*4,3+k*3.9,11.18,1.4,1.55,.3,'#465c60');
- plaque(ue,ueR,9.4,13.5,'UNIVERSITY OF THE EAST',16,'#a0392f','#fff4ce',0,1.4);
  const ground=new T.Mesh(new T.PlaneGeometry(2300,2300),new T.MeshLambertMaterial({color:'#a5a58c'}));ground.rotation.x=-Math.PI/2;ground.position.set(-270,-.15,210);scene.add(ground);
  surfaces.build(scene);world.build(scene);small.build(scene);
 

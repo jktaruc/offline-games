@@ -15,7 +15,7 @@ const uses=[['school',-39,-24],['plaza',-63,-71],['palengke',-351,389],['church'
 const blocks=uses.map(([kind,x,z])=>({kind,x,z}));
 const lights=[[-149,191],[-307,338],[212,-145],[-394,694]].map(([x,z],i)=>({x,z,off:i*6.1}));
 const footprintBins=new Map(),cell=32;
-for(const [h,c,ps] of D.footprints){
+for(const ps of [...D.footprints.map(d=>d[2]),...Object.values(D.heritage)]){
  const xs=ps.map(p=>p[0]),zs=ps.map(p=>p[1]);
  for(let x=Math.floor(Math.min(...xs)/cell);x<=Math.floor(Math.max(...xs)/cell);x++)for(let z=Math.floor(Math.min(...zs)/cell);z<=Math.floor(Math.max(...zs)/cell);z++){
   const k=x+':'+z;if(!footprintBins.has(k))footprintBins.set(k,[]);footprintBins.get(k).push(ps);
