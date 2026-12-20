@@ -9,6 +9,22 @@ for(const [i,p] of data.paths.entries()){
  for(const q of r.zones)A.ok(road.onRoad(q.lane.x,q.lane.z));
  A.ok(r.LEN>(i?2100:1300));
 }
+for(const path of data.paths){
+ const r=C.buildRoute(path,'a','b',0,data.landmarks);
+ let prev=null;
+ for(let s=1;s<r.LEN;s+=1){
+  const q=C.sample(r,s),h=Math.atan2(q.seg.dx,q.seg.dz),m=C.navMatch(r,q.x,q.z,h,prev);
+  A.ok(Math.min(Math.abs(s-m.s),r.LEN-Math.abs(s-m.s))<1.6,'wrong parallel lane');
+  A.ok(m.d<1.1&&m.align>.9);
+  prev=m.s;
+ }
+}
+const local=C.mapFrame(data.bounds,170,170,false,{x:30,z:45,h:0});
+A.equal(local.tx+30*local.s,85);A.ok(local.tz+45*local.s<85);
+const wide=C.mapFrame(data.bounds,170,170,true,{x:300,z:-900,h:0});
+const other=C.mapFrame(data.bounds,170,170,true,{x:-450,z:720,h:1});
+A.deepEqual(wide,other);
+A.ok(wide.tx+data.bounds[0]*wide.s>0&&wide.tz+data.bounds[3]*wide.s<170);
 const p={v:0,h:0,steer:0,stopT:0};
 for(let j=0;j<3*60;j++)p.h=C.controls(p,{gas:true,steer:0},1/60);
 A.ok(p.v>10&&p.v<=16&&p.h===0);
@@ -52,7 +68,7 @@ async function offline(){
  for(const e of ['install','activate']){let p;listeners[e]({waitUntil:x=>p=x});await p;}
  A.equal(saved.size,Object.keys(build.assets).length);
  A.equal(deleted.length,1);A.ok(deleted[0].startsWith(prefix));
- disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-02a/);
+ disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-03/);
  q=undefined;listeners.fetch({request:{method:'GET',url:scope+'game.js',mode:'cors'},respondWith:x=>q=x}); A.match(await (await q).text(),/function step/);
  q=undefined;listeners.fetch({request:{method:'GET',url:'https://example.test/offline-games/jeepney-city/',mode:'navigate'},respondWith:x=>q=x}); A.equal(q,undefined);
 }

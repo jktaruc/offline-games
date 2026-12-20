@@ -62,6 +62,27 @@
   return {x:g.a.x+g.dx*p+r.x*lane,z:g.a.z+g.dz*p+r.z*lane,seg:g};
  }
  function routeNear(R,x,z){let best=null;for(const sg of R.segs){const p=projection(x,z,sg);if(!best||p.d2<best.d2)best=p;}return {d:Math.sqrt(best.d2),s:best.seg.s0+best.t,seg:best.seg};}
+ // Match the curb lane rather than jumping to the opposite carriageway at a junction.
+ function navMatch(R,x,z,h,previous){
+  const fx=Math.sin(h),fz=Math.cos(h);
+  let best=null;
+  for(const g of R.segs){
+   const side=rightOf(g.dx,g.dz);
+   const q=projection(x-side.x*2.5,z-side.z*2.5,g);
+   const s=g.s0+q.t, align=fx*g.dx+fz*g.dz;
+   const jump=Number.isFinite(previous)?Math.abs(((s-previous+1.5*R.LEN)%R.LEN)-R.LEN*.5):0;
+   const score=q.d2+9*(1-align)**2+Math.min(12,jump*.08);
+   if(!best||score<best.score)best={s,seg:g,d:Math.sqrt(q.d2),align,score};
+  }
+  return best;
+ }
+ function mapFrame(bounds,w,h,overview,pose){
+  const [minX,maxX,minZ,maxZ]=bounds;
+  const s=overview?Math.min(w/(maxX-minX),h/(maxZ-minZ))*.94:Math.min(w,h)/240;
+  const cx=overview?(minX+maxX)/2:pose.x+32*Math.sin(pose.h);
+  const cz=overview?(minZ+maxZ)/2:pose.z+32*Math.cos(pose.h);
+  return {s,tx:w/2-cx*s,tz:h/2-cz*s};
+ }
  // Snap mapped barriers to the median *between* opposing España carriageways, not onto a lane.
  function medianBarriers(mapped,roads){
   const carriageways=roads.filter(([name,h])=>name==='España Boulevard'&&h==='primary')
@@ -108,5 +129,5 @@
   const turn=clamp(p.v/3.4*Math.tan(steerAngle),-.94,.94)*(1-(1-weather)*fast*.3);
   return p.h+turn*dt;
  }
- return {clamp,delta,projection,segments,buildRoute,surfaceGrid,sample,routeNear,medianBarriers,barrierAt,controls,rightOf};
+ return {clamp,delta,projection,segments,buildRoute,surfaceGrid,sample,routeNear,navMatch,mapFrame,medianBarriers,barrierAt,controls,rightOf};
 });

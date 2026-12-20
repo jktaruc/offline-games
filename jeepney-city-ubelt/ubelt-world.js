@@ -27,7 +27,7 @@ function inBlock(x,z){let bucket=footprintBins.get(Math.floor(x/cell)+':'+Math.f
 function crossing(x,z){return lights.some(p=>Math.hypot(x-p.x,z-p.z)<12);}
 let cur=ROUTES[0];
 const api=Object.assign(W,{geo:true,ROAD:12,LANE:2.5,CELL:67,SIZE:1240,HALF:620, camPoles, blocks, school:blocks[0],D, inBlock,
- routeNear:(x,z)=>C.routeNear(cur,x,z),
+ routeNear:(x,z)=>C.routeNear(cur,x,z), navNear:(x,z,h,s)=>C.navMatch(cur,x,z,h,s),
  routePoint:s=>C.sample(cur,s), ahead:(a,b)=>((b-a)%cur.LEN+cur.LEN)%cur.LEN,
  setRoute(k){ cur=ROUTES[k]||ROUTES[0];Object.assign(api,{routeIndex:ROUTES.indexOf(cur),ROUTE:cur,route:cur.route,segs:cur.segs,ROUTE_LEN:cur.LEN,zones:cur.zones});},
  ROUTES, rightOf:C.rightOf, onRoad:surf.onRoad, nearDrive:surf.nearest, barriers, barrierAt:(x,z)=>C.barrierAt(barriers,x,z), isCrossing:crossing,

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="ubelt-preview-02a" data-edition="free">
+<html lang="en" data-build="ubelt-preview-03" data-edition="free">
 <head>
   <meta name="robots" content="noindex" />
   <meta charset="utf-8" />
@@ -32,7 +32,7 @@
 
   <div id="garage" data-testid="garage" class="screen">
     <div class="panel wide">
-      <h1>Jeepney <span>City 2.0</span></h1><p class="ub-route">UNIVERSITY BELT · FREE PREVIEW 02</p>
+      <h1>Jeepney <span>City 2.0</span></h1><p class="ub-route">UNIVERSITY BELT · FREE PREVIEW 03</p>
       <p class="tag">UST to Morayta on real Manila streets. Drive your route. Pick up passengers at the loading zones, give the right change, pay the boundary, keep the rest.</p>
       <div class="g-top"><b id="g-day">Day 1</b><span><span id="g-sav-l">Savings</span> <b id="g-money">₱0</b></span><button id="g-lang" class="small" aria-label="Language">🌐 Filipino</button></div>
       <div id="first-run" hidden><b></b><span></span></div>
@@ -92,7 +92,7 @@
 
   <div id="hud" hidden>
     <div class="speedo" id="speedo"><b id="speed">0</b><span>km/h</span><div id="lightind" hidden><s></s><s></s><s></s></div></div>
-    <div id="directions"><div id="nextturn">↑ Straight</div><div id="stopcue" hidden></div></div>
+    <div id="directions"><div id="nextturn">↑ Straight</div><div id="stopcue" hidden><span id="stop-action"></span><small id="stop-place" hidden></small></div></div>
     <div class="purse"><b id="money">₱0</b><span>🧍 <b id="seats">0/10</b></span></div>
     <button id="kond" aria-label="Conductor">👤 Conductor</button>
     <div id="clock">5:00 AM</div>
@@ -101,7 +101,9 @@
     <button id="cam" aria-label="Driver's seat camera">🎥</button>
     <button id="pause" data-testid="pause" aria-label="Pause">⏸</button>
     <button id="photo" aria-label="Photo mode" hidden>📷</button>
-    <canvas id="map" width="170" height="170" aria-label="Mini-map"></canvas>
+    <button id="map-toggle" aria-pressed="false" aria-label="Show full route" title="Show full route">
+      <canvas id="map" width="170" height="170" aria-hidden="true"></canvas><span id="map-mode">FULL ROUTE</span>
+    </button>
     <ul id="goals" hidden></ul>
     <div id="tut" hidden><span id="tut-text"></span> <button id="tut-skip" data-testid="tut-skip">Skip</button></div>
   </div>

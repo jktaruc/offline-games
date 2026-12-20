@@ -174,7 +174,7 @@ window.TRAFFIC = api => {
   const R = { t: 0, fines: 0, caught: [] };
   function reset() {
     Object.assign(R, { inLight: null, flowStreet: null, flowWarned: false, flowTicket: false,
-      offRoute: false, offWarned: false, cueTarget: null });
+      offRoute: false, offWarned: false, cueTarget: null, navS: null, mapStop: null });
   }
   reset();
   const enforcerNear = () => W.enforcers.find(e => Math.hypot(e.x - P.x, e.z - P.z) < CATCH);
@@ -218,8 +218,9 @@ window.TRAFFIC = api => {
       }
     }
     // on or off the route
-    const near = W.routeNear(P.x, P.z), seg = near.seg;
-    const onRoute = near.d < W.ROAD / 2 + 2 && (Math.abs(P.v) < 1 || Math.sin(P.h) * seg.dx + Math.cos(P.h) * seg.dz > 0.3);
+    const near = W.navNear(P.x, P.z, P.h, R.navS), seg = near.seg;
+    const onRoute = near.d < W.ROAD / 2 + 2 && (Math.abs(P.v) < 1 || near.align > 0.3);
+    R.navS = onRoute ? near.s : null;
     R.offRoute = !onRoute; R.s = near.s; R.seg = seg;
     if (R.offRoute && !R.offWarned && R.t > 2 && P.v >= 0) { R.offWarned = true; toast(T('🗺️ <b>Off route!</b> Follow the yellow line on the map: no passengers off your route.', '🗺️ <b>Wala sa ruta!</b> Sundan ang dilaw na linya sa mapa: walang pasahero sa labas ng ruta mo.'), 'bad'); }
     if (!R.offRoute) R.offWarned = false;
@@ -234,18 +235,21 @@ window.TRAFFIC = api => {
     for (const L of W.lights) { const ax = L.x - P.x, az = L.z - P.z, f = ax * fx + az * fz, side = Math.abs(ax * fz - az * fx); if (f > 0 && f < bd && side < 6) { best = L; bd = f; } }
     return best;
   }
-  const li = $('#lightind'), nt = $('#nextturn'), cue = $('#stopcue');
-  function showCue(text, kind = '') {
-    if (cue.textContent !== text) cue.textContent = text;
+  const li = $('#lightind'), nt = $('#nextturn'), cue = $('#stopcue'), action = $('#stop-action'), place = $('#stop-place');
+  function showCue(text, kind = '', label = '') {
+    if (action.textContent !== text) action.textContent = text;
+    if (place.textContent !== label) place.textContent = label;
+    if (place.hidden === !!label) place.hidden = !label;
     if (cue.dataset.kind !== kind) cue.dataset.kind = kind;
     if (cue.hidden === !!text) cue.hidden = !text;
   }
   function stopCue(near, signal, line) {
+    R.mapStop = null;
     const fallback = () => signal
       ? showCue((signal === 'red' ? T('Red · Stop', 'Pula · Hinto') : T('Slow', 'Bagal')) + (line ? ' ' + line + ' m' : ''), signal)
       : showCue('');
     if (!near) return fallback();
-    let target = null, metres = Infinity, drop = false;
+    let target = null, targetZone = null, metres = Infinity, drop = false;
     // Use route distance around corners, local distance inside the boarding window.
     function consider(person, zone, alight) {
       if (!zone) return;
@@ -255,12 +259,13 @@ window.TRAFFIC = api => {
       const d = gap < 14 ? 0 : ahead;
       if (d >= metres || d > 450) return;
       if (!alight && gap < 14 && (point.z - P.z) * Math.sin(P.h) <= (point.x - P.x) * Math.cos(P.h)) return;
-      target = person; metres = d; drop = alight;
+      target = person; targetZone = zone; metres = d; drop = alight;
     }
     for (const r of pax.S.riders) consider(r, r.dest.zone, true);
     if (pax.canBoard() && !(target && (target.guided || metres < 60))) {
       for (const w of pax.S.waiting) consider(w, w.zone, false);
     }
+    if (target) R.mapStop = { x: targetZone.lane.x, z: targetZone.lane.z, drop };
     if (!target || (signal && line <= metres)) return fallback();
     const brake = metres < 14 + brakeDistance() + Math.max(0, P.v) * 0.65;
     if (brake && !drop && target !== R.cueTarget && P.v > 1) {
@@ -268,7 +273,8 @@ window.TRAFFIC = api => {
     }
     const label = drop ? T('Drop-off', 'Babaan') : T('Pickup', 'Sakayan');
     const distance = metres ? Math.ceil(metres) + ' m' : T('here', 'dito');
-    showCue((brake ? T('Brake', 'Preno') : label) + ' · ' + distance, brake ? 'brake' : drop ? 'drop' : 'pickup');
+    showCue((brake ? T('Brake', 'Preno') + ' · ' : '') + label + ' · ' + distance,
+      brake ? 'brake' : drop ? 'drop' : 'pickup', targetZone.landmark || '');
   }
   function hud(L, near) {
     const axis = Math.abs(Math.sin(P.h)) > Math.abs(Math.cos(P.h)) ? 'x' : 'z';

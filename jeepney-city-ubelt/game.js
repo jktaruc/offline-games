@@ -815,18 +815,44 @@
   if (matchMedia('(pointer: coarse)').matches || /[?&]touch\b/.test(location.search)) document.body.classList.add('touch');   // ?touch: phone layout on a desktop (screenshots)
 
   // ---------- HUD + mini-map ----------
-  const map = $('#map'), mg = map.getContext('2d');
+  const map = $('#map'), mg = map.getContext('2d'), mapToggle = $('#map-toggle');
+  const bounds = W.D.bounds, [minX,maxX,minZ,maxZ] = bounds, cart = document.createElement('canvas'), density = .65;
+  cart.width = Math.ceil((maxX-minX)*density); cart.height = Math.ceil((maxZ-minZ)*density);
+  const roads = cart.getContext('2d');
+  roads.scale(density,density); roads.translate(-minX,-minZ);
+  const trace = (ctx,pts) => { ctx.beginPath(); for(let i=0;i<pts.length;i++)i?ctx.lineTo(...pts[i]):ctx.moveTo(...pts[i]); };
+  for(const pts of W.D.greens){trace(roads,pts);roads.closePath();roads.fillStyle='#365b48';roads.fill();}
+  roads.lineJoin=roads.lineCap='round';
+  for(const [,h,w,pts] of W.D.roads){
+    trace(roads,pts); roads.strokeStyle=w>=11?'#697975':'#415951'; roads.lineWidth=Math.max(2.2,w*.78); roads.stroke();
+  }
+  for(const [pts] of W.D.rail){
+    trace(roads,pts); roads.strokeStyle='#907c63'; roads.lineWidth=3; roads.setLineDash([6,5]); roads.stroke();
+  }
+  let overview = false, lastMapPaint = -Infinity;
+  mapToggle.addEventListener('click', () => {
+    overview = !overview;
+    mapToggle.setAttribute('aria-pressed',String(overview));
+    const label = overview ? T('Show nearby streets','Ipakita ang malapit na kalsada') : T('Show full route','Ipakita ang buong ruta');
+    mapToggle.setAttribute('aria-label',label); mapToggle.title=label;
+    $('#map-mode').textContent=overview?T('NEARBY','MALAPIT'):T('FULL ROUTE','BUONG RUTA');
+    lastMapPaint=-Infinity;
+  });
   function drawMap() {
-    const s=Math.min(map.width/(W.D.bounds[1]-W.D.bounds[0]),map.height/(W.D.bounds[3]-W.D.bounds[2]))*.94,c=0;
-    let loX=(W.D.bounds[0]+W.D.bounds[1])/2,loZ=(W.D.bounds[2]+W.D.bounds[3])/2;
-    mg.fillStyle='#293833';mg.fillRect(0,0,map.width,map.height);mg.save();mg.translate(map.width/2-loX*s,map.height/2-loZ*s);
-    mg.lineJoin='round'; for(const [name,h,w,ps] of W.D.roads){
-      if(w<8)continue;mg.strokeStyle=w>=11?'#6b7776':'#4e615a';mg.lineWidth=Math.max(1,w*s);
-      mg.beginPath();ps.forEach(([x,z],i)=>i?mg.lineTo(x*s,z*s):mg.moveTo(x*s,z*s));mg.stroke();
-    }
+    const now=performance.now();
+    if(now-lastMapPaint<45)return;
+    lastMapPaint=now;
+    const {s,tx,tz}=window.UBeltCore.mapFrame(bounds,map.width,map.height,overview,P), c=0;
+    mg.fillStyle='#293833';mg.fillRect(0,0,map.width,map.height);mg.save();mg.translate(tx,tz);
+    mg.drawImage(cart,minX*s,minZ*s,(maxX-minX)*s,(maxZ-minZ)*s);
     rules.drawMap(mg, s, c);
     npc.drawMap(mg, s, c);
     pax.drawMap(mg, s, c);
+    const stop=rules.R.mapStop;
+    if(stop){
+      mg.save();mg.translate(stop.x*s,stop.z*s);mg.beginPath();mg.arc(0,0,6.5,0,Math.PI*2);
+      mg.strokeStyle='#182720';mg.lineWidth=4;mg.stroke();mg.strokeStyle=stop.drop?'#ffdd67':'#a6f1d0';mg.lineWidth=2;mg.stroke();mg.restore();
+    }
     // the jeep: an arrow pointing where it faces (map is not rotated: +x right, +z down)
     mg.save(); mg.translate(c + P.x * s, c + P.z * s); mg.rotate(-P.h);
     mg.fillStyle = '#d23f2a'; mg.strokeStyle = '#fff'; mg.lineWidth = 1.5;
