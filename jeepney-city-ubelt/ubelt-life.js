@@ -168,7 +168,7 @@ function pose(person,t){
  const h=posted?p.face:face+(u>=.63?Math.PI:0);
  const greet=person.role==='barker'&&Math.sin(t*.74+i)>.89?1.05:0;
  const serve=greet|| (sweep?.24+.39*Math.sin(t*3.5+i):0);
- return {x:a[0]+(b[0]-a[0])*s,z:a[1]+(b[1]-a[1])*s,h,step,bob:Math.abs(step)*.06,serve};
+ return {x:a[0]+(b[0]-a[0])*s,z:a[1]+(b[1]-a[1])*s,h,step,bob:Math.abs(step)*.06,serve,walk:posted?0:Math.min(1,Math.abs(Math.sin(Math.PI*(u<.48?(u-.12)/.36:(u-.63)/.37)))*2.8)*(walking?1:0)};
 
 }
 function install(scene,life){
@@ -193,7 +193,7 @@ function install(scene,life){
   const student=a.role==='student';
   const role=a.role;
   const style=a.cap&&(a.j!==0||a.i%2===0)?'cap':(a.i+a.j)%4===2?'bun':(a.i+2*a.j)%4===1?'bob':'short';
-  const geo=window.UBeltPeople.build({role,style,shirt:a.shirt,pants:a.pants,skin:a.skin,hairColor:a.hair,cap:a.cap,
+  const geo=window.UBeltPeople.build({role,style,shirt:a.shirt,pants:student&&a.i%2===1?'#343434':a.pants,skin:a.skin,hairColor:a.hair,cap:a.cap,
     extra:a.extra,fit:role==='guard'||role==='vendor'?1.055:student?.95:1,skirt:student&&a.i%2===0});
   const built=window.UBeltPeople.rig(geo);
   built.mesh.name='street-tailored-'+role; built.mesh.visible=false;scene.add(built.mesh);tailored.set(a,built);
@@ -218,7 +218,8 @@ function install(scene,life){
    if(near){
     const r=detail(a),m=r.mesh;
     m.visible=true;m.position.set(p.x,p.bob*.50,p.z);m.scale.setScalar(scale);m.rotation.y=p.h;
-    for(let n=0;n<2;n++){
+    if(a.role==='student')window.UBeltPeople.studentPose(r,time,{step:p.step,walk:p.walk,seed:a.phase*4});
+    else for(let n=0;n<2;n++){
      const side=n?1:-1;
      r.legs[n].rotation.x=-side*p.step*.88;
      r.arms[n].rotation.x=-side*p.step*.63-(n?p.serve*1.83:0);

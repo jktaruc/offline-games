@@ -151,12 +151,20 @@ for(const a of life.people)for(let t=0;t<24;t+=.125){
 const lifeScene=new THREE.Scene(), stepLife=Life.install(lifeScene,life);
 const people=env.window.UBeltPeople;
 const geometry=people.build({role:'student',skirt:true,extra:'pack',style:'bob'});
-A.ok(geometry.index.count/3<1800&&geometry.index.count/3>600);
+A.ok(geometry.index.count/3<2450&&geometry.index.count/3>600);
 A.ok(geometry.attributes.position.array.every(Number.isFinite));
 A.equal(geometry.attributes.position.count,geometry.attributes.skinWeight.count);
-A.ok([...geometry.attributes.skinIndex.array].every(x=>x<5));
+A.ok([...geometry.attributes.skinIndex.array].every(x=>x<8));
 const rig=people.rig(geometry);
 A.ok(rig.mesh.isSkinnedMesh&&rig.arms.length===2&&rig.legs.length===2);
+A.equal(rig.mesh.skeleton.bones.length,8);
+A.equal(people.studentPose(rig,0,{hail:false}),0);
+A.ok(people.studentPose(rig,1.3,{hail:true})>.95);
+A.ok(rig.arms[1].rotation.z>1&&rig.elbows[1].rotation.z>.35);
+A.equal(people.studentPose(rig,2.9,{hail:true}),0);
+const {skinIndex,skinWeight}=geometry.attributes;
+A.ok(Array.from({length:skinIndex.count},(_,i)=>i).some(i=>skinIndex.getY(i)===6&&skinWeight.getY(i)>.5),'forearm weighted to elbow');
+
 stepLife(4,life.places[0].x,life.places[0].z,true);
 A.equal(lifeScene.children.filter(o=>o.isInstancedMesh).length,5);
 const detail=lifeScene.children.filter(o=>o.isSkinnedMesh&&o.visible);
