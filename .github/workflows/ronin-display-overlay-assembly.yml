@@ -1,0 +1,27 @@
+name: Assemble tested display fixes
+on:
+  push:
+    branches: [ronin-display-overlay-assembly]
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: e3656f5369935cdad4d84dd946dcb3cb5073f87e
+      - name: Reproduce the exact tested tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          printf '%s' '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' | base64 -d | tar -xz -C "$work"
+          python "$work/ronin-display-apply.py" "$work"
+          python tools/sync-mobile-touch.py --only monsterborn tideborn
+          python tools/sync-mobile-touch.py --check
+          git diff --check
+          git add -- monsterborn/index.html monsterborn/sw.js tideborn/index.html tideborn/sw.js
+          test "$(git write-tree)" = '63bb9942a965311d3aaad3ae48381816ae84c6c9'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Float Monsterborn actions and add Tideborn text sizing'
+          git push origin HEAD:refs/heads/ronin-display-overlay-verified
