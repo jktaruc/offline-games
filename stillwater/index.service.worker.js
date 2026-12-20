@@ -96,6 +96,9 @@ self.addEventListener(
 	(event) => {
 		const isNavigate = event.request.mode === 'navigate';
 		const url = event.request.url || '';
+		const requested = new URL(url), home = new URL(self.registration.scope);
+		const gameNavigation = isNavigate && requested.origin === home.origin &&
+			(requested.pathname === home.pathname || requested.pathname === home.pathname + 'index.html');
 		const referrer = event.request.referrer || '';
 		const base = referrer.slice(0, referrer.lastIndexOf('/') + 1);
 		const local = url.startsWith(base) ? url.replace(base, '') : '';
@@ -121,7 +124,9 @@ self.addEventListener(
 						}
 					}
 				}
-				let cached = await cache.match(event.request);
+				// The catalog links to the directory; Godot precaches index.html.
+				// Use the same shell for both names, but only once wasm and pck are present.
+				let cached = await cache.match(gameNavigation ? CACHED_FILES[0] : event.request);
 				if (cached != null) {
 					if (ENSURE_CROSSORIGIN_ISOLATION_HEADERS) {
 						cached = ensureCrossOriginIsolationHeaders(cached);

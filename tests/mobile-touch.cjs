@@ -134,7 +134,7 @@ async function corpus(b){
  }finally{await ctx.close();}
 }
 async function offline(b){
- const target=['jeepney-city-ubelt','cube-quest','tideborn','sari-sari','greed-and-graves-19','monsterborn','guildbound/party','parramatta-park-v3','through-wild-eyes-v3'];
+ const target=['jeepney-city-ubelt','cube-quest','tideborn','sari-sari','greed-and-graves-19','monsterborn','guildbound/party','parramatta-park-v3','through-wild-eyes-v3','stillwater'];
  for(const game of (process.env.RONIN_OFFLINE_GAMES?.split(',')||target)){
   const ctx=await b.newContext({...device,viewport:box});
   try{
@@ -142,6 +142,10 @@ async function offline(b){
    const explorer=game==='parramatta-park-v3'||game==='through-wild-eyes-v3';
    await p.goto(host.replace('127.0.0.1','localhost')+'/'+game+'/'+(explorer?'?q=low&autostart':''),{waitUntil:'load',timeout:40000});
    await p.waitForFunction(()=>navigator.serviceWorker.controller&&!!window.RoninTouch,{}, {timeout:50000});
+   if(game==='stillwater')await p.waitForFunction(async()=>{
+    const root=new URL('./',location.href);
+    return (await Promise.all(['index.wasm','index.pck'].map(f=>caches.match(new URL(f,root))))).every(Boolean);
+   },{}, {timeout:60000});
    await ctx.setOffline(true); await p.reload({waitUntil:'domcontentloaded',timeout:40000});
    await p.waitForFunction(()=>!!window.RoninTouch,{}, {timeout:9000});
    if(explorer)await p.waitForFunction(()=>window.PPV2?.started||window.TWE?.started,{}, {timeout:75000});
