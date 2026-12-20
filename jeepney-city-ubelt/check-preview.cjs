@@ -93,7 +93,7 @@ for(const [a,b] of cuts){
 }
 const scene=new THREE.Scene();env.window.UBeltRender.build(scene,{onRoad:road.onRoad,camPoles:[],barriers});
 let tris=0;scene.traverse(o=>{if(o.isMesh){const a=o.geometry.attributes.position.array;A.ok(a.every(Number.isFinite));tris+=o.geometry.index?o.geometry.index.count/3:a.length/9;}});
-A.ok(tris>100000&&tris<175000);
+A.ok(tris>100000&&tris<275000);
 async function offline(){
  const listeners={},saved=new Map(), prefix='jc-preview/university-belt/';
  const cache={put:async(k,r)=>saved.set(k,r),match:async(k)=>saved.get(k)};

@@ -17,3 +17,7 @@ Free geographic playtest, preview 06. The published Jeepney City, Living City an
 Adapted from the public/free Phase 6 Living City release: jktaruc/offline-games@58c0580dee1f91d1c1decfe60b7875390845042a.
 Map: OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright), bbox and date in ubelt-map.json. Layout grounded in https://www.ust.edu.ph/campus-life/ and https://www.feu.edu.ph/campus-map/. Credits for the inherited assets are in THIRD_PARTY.txt. No university photographs, prerecorded voice or premium package assets are included.
 To reproduce the OSM data, save an OSM API XML extract using the bbox in the map metadata as map.osm in this folder, then run python3 export_map.py . . Never fetch map data at game runtime. Geometry is batched for mobile.
+
+## Geographic source notes
+- Cubao–Remedios via Quiapo/L. Guinto and Cubao–Recto via España appear in the published LTFRB GTFS snapshot: https://github.com/sakayph/gtfs/blob/master/routes.txt . The game’s round trips, turnarounds and boarding zones are adaptations, not complete live services or directions.
+- Expanded OSM coverage includes Dapitan, Recto, Legarda and the approach to Mendiola. The LRT-2 anchors are the OSM Recto and Legarda station polygons; the LRTA confirms both as elevated-line stops: https://www.lrta.gov.ph/railway-operations/ . Widths and textures are estimates, not engineering measurements.

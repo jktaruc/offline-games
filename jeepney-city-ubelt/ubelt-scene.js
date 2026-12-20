@@ -45,13 +45,22 @@ function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
  // Terrain, footpaths and paired roadway centre lines come from the clipped OSM extract.
  D.greens.forEach(ps=>meshShape(ps,-.084,'#648456',surfaces));
  line(arch,main,94,-.068,'#698957');line(arch,main,10,-.025,'#cabb9b');
- for(const [name,h,w,ps] of D.roads){
+ for(const [name,h,w,ps,lanes,oneWay] of D.roads){
   const primary=h==='primary',ped=/footway|pedestrian|path/.test(h);const asphalt=ped?'#b9af98':primary?'#525d5a':'#626b67';
   for(let i=1;i<ps.length;i++){
    const a=ps[i-1],b=ps[i];if(!inRange(a,70)&&!inRange(b,70))continue;
-   if(!ped)line(a,b,w+(primary?4.4:2),-.033,'#b1ad9c');
+   if(!ped){
+    line(a,b,w+(primary?4.4:2),-.033,'#b1ad9c');
+    if(primary||h==='secondary'){
+     const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);
+     if(l>2)for(const k of [-1,1]){
+      const o=(w/2+.19)*k, ox=-dz*o/l,oz=dx*o/l;
+      line([a[0]+ox,a[1]+oz],[b[0]+ox,b[1]+oz],.15,.048,'#d3c3a5');
+     }
+    }
+   }
    line(a,b,w,primary?.019:ped?-.015:.006,asphalt);
-   if(primary&&/España|Lerma/.test(name)){
+   if(primary&&/España|Lerma|Legarda|Recto/.test(name)){
     const d=dist(a,b);for(let j=4;j<d-2;j+=13){
      const u=j/d,v=Math.min(1,(j+4.1)/d);line([a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u],[a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v],.15,.047,'#e2d8b1');
     }
@@ -84,6 +93,23 @@ function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
   const ps=f[2], x=ps.reduce((a,p)=>a+p[0],0)/ps.length,z=ps.reduce((a,p)=>a+p[1],0)/ps.length;
   return {f,x,z,priority:Math.min(...focuses.map(p=>Math.hypot(p[0]-x,p[1]-z)))};
  }).sort((a,b)=>a.priority-b.priority);
+ // Marked-only OpenStreetMap crossings, oriented from the nearest mapped carriageway.
+ const crossRoads=D.roads.filter(([n,h])=>/primary|secondary|tertiary|residential/.test(h))
+  .flatMap(([n,h,w,p])=>p.slice(1).map((b,i)=>[p[i],b,w]));
+ for(const [x,z] of (D.crossings||[])){
+  let best=null;
+  for(const [a,b,w] of crossRoads){
+   const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz;if(l<1)continue;
+   const t=clamp(((x-a[0])*dx+(z-a[1])*dz)/l,0,1);
+   const d=Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);
+   if(d>4.0||best&&d>=best.d)continue;
+   best={d,w,r:Math.atan2(dx,dz),x:a[0]+dx*t,z:a[1]+dz*t};
+  }
+  if(best)for(let i=-Math.floor(best.w*.62);i<=Math.floor(best.w*.62);i++){
+   const p=local([best.x,best.z],best.r,i*.69,0);
+   box(p[0],.083,p[1],.33,.015,2.62,'#e0d8bc',best.r,surfaces);
+  }
+ }
  const palette=['#b9aa90','#b8b0a2','#b39e85','#c3b69b','#a5a69b','#a88f78','#ac9f90','#c7b9a1','#a5aba1'];
  for(const {f:[h,id,ps],x,z,priority} of detailOrder){
   if(dist([x,z],main)<53||dist([x,z],arch)<13)continue;
@@ -346,7 +372,7 @@ B(arch,ar,0,8.16,0,12.8,.64,2.85,stone);
    }
   }
  }
- const ground=new T.Mesh(new T.PlaneGeometry(2300,2300),new T.MeshLambertMaterial({color:'#a5a58c'}));ground.rotation.x=-Math.PI/2;ground.position.set(-270,-.15,210);scene.add(ground);
+ const ground=new T.Mesh(new T.PlaneGeometry(3100,3100),new T.MeshLambertMaterial({color:'#a5a58c'}));ground.rotation.x=-Math.PI/2;ground.position.set(-270,-.15,210);scene.add(ground);
  surfaces.build(scene);world.build(scene);small.build(scene);
 
 
