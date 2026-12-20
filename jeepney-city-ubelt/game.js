@@ -470,8 +470,9 @@
   // ---------- sound ----------
   // everything is synthesized. Mix: engine / sfx / ambience / radio buses -> compressor -> master (mute zeroes the master).
   // Ambience and radio duck under toasts and important sounds.
+  const streetMix=window.UBeltAudio.settings({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
   const sfx = (() => {
-    let ac = null, mix = null, E = null, A = null, noiseBuf = null;
+    let ac = null, mix = null, E = null, A = null, noiseBuf = null, recordings=null, levels=null, nextBell=0,nextRoof=0;
     let lastT = 0, revS = 0, lastLoad = 0, dipT = 0, nextBeep = 0, nextBird = 0, nextBeat = 0, beatN = 0;
     const BASE = { amb: 0.8, radio: 0.9 }, MASTER = 0.9;
     const gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -487,7 +488,9 @@
       const comp = ac.createDynamicsCompressor();
       comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.25;
       const master = gain(muted() ? 0 : MASTER); comp.connect(master); master.connect(ac.destination);
-      mix = { master, comp, engine: gain(1, comp), sfx: gain(1, comp), amb: gain(BASE.amb, comp), radio: gain(BASE.radio, comp) };
+      levels={vehicles:gain(streetMix.v.vehicles/100,comp),ambience:gain(streetMix.v.ambience/100,comp),music:gain(streetMix.v.music/100,comp)};
+      mix = { master, comp, engine: gain(1, levels.vehicles), sfx: gain(1, comp), amb: gain(BASE.amb, levels.ambience), radio: gain(BASE.radio, levels.music) };
+      recordings=window.UBeltAudio.create(ac,{street:mix.amb,jeep:mix.engine},()=>!muted());
       // engine: sawtooth fundamental + sub square + a harmonic, low-passed; a firing-rate pulse (diesel knock) on top; plus filtered combustion noise
       const eng = gain(0, mix.engine), knockAmp = gain(0.7, eng), lp = filt('lowpass', 500, 0.9, knockAmp), h2 = gain(0.2, lp);
       const v1 = osc('sawtooth', 40, lp), v2 = osc('square', 20, lp), v3 = osc('sawtooth', 80, h2);
@@ -495,7 +498,7 @@
       const wd = gain(2.5); osc('sine', 7, wd); wd.connect(v1.frequency); wd.connect(v2.frequency);   // the old engine's 7 Hz chug
       const nf = filt('bandpass', 300, 0.7), ng = gain(0, eng); nf.connect(ng); loopNoise(nf);
       // tyre squeal: band-passed noise, driven by cornering and hard braking
-      const sq = filt('bandpass', 2400, 6), squealG = gain(0, mix.sfx); sq.connect(squealG); loopNoise(sq);
+      const sq = filt('bandpass', 2400, 6), squealG = gain(0, mix.engine); sq.connect(squealG); loopNoise(sq);
       E = { eng, lp, h2, v1, v2, v3, knock, knockDepth, nf, ng, squealG };
       // ambience bed: distant traffic hum, rain, a fiesta crowd, crickets at night, a passing tricycle
       const hum = gain(0, mix.amb); loopNoise(filt('lowpass', 160, 0.5, hum));
@@ -506,7 +509,10 @@
       osc('sine', 4400, pulse); osc('square', 30, gain(0.5, pulse.gain)); osc('square', 1.7, gain(0.5, chirpGate.gain));
       const trikePan = panner(mix.amb), trike = gain(0, trikePan), tf = filt('bandpass', 520, 1.6, trike), tOsc = osc('sawtooth', 92, tf);
       osc('sine', 11, gain(6, tOsc.frequency));   // the two-stroke warble
-      A = { hum, rain, crowd, crick, trike, trikePan, tOsc, crowdLfo };
+      const railPan=panner(mix.amb),rail=gain(0,railPan),railFilter=filt('bandpass',208,.72,rail);
+      loopNoise(railFilter);osc('sine',48,gain(.10,rail));
+      const bellPan=panner(mix.amb), bells=gain(.16,bellPan);
+      A = { hum, rain, crowd, crick, trike, trikePan, tOsc, crowdLfo,rail,railPan,bellPan,bells };
     };
     // Browser autoplay policies can suspend or reject Web Audio. Driving is independent.
     function init() {
@@ -515,7 +521,7 @@
         if (ac && ac.state !== 'running') ac.resume()?.catch(() => {});
       } catch {
         try { ac?.close()?.catch(() => {}); } catch { /* unavailable */ }
-        ac = mix = E = A = null;
+        ac = mix = E = A = levels = recordings = null;
       }
     }
     // a pitched blip on a bus; delay in seconds
@@ -544,6 +550,27 @@
     return {
       init,
       mix: () => mix, bus: n => mix && mix[n], duck,
+      acousticStats: () => recordings?.stats(),
+      level(k,v){if(levels?.[k])set(levels[k].gain,v/100,0.06);},
+      streetAudio(on, sources) {
+        if(!ac)return;
+        on=on&&!document.hidden&&!muted()&&ac.state==='running';
+        recordings?.update(on,sources);
+        set(A.rail.gain,on?sources.rail.volume*.46:0,.25);
+        if(A.railPan.pan)set(A.railPan.pan,sources.rail.pan,.25);
+        const t=ac.currentTime;
+        if(on&&sources.bell.volume>.06&&t>nextBell&&sources.hour>=6&&sources.hour<=20){
+          nextBell=t+70+Math.random()*45;
+          set(A.bells.gain,sources.bell.volume*.46,.075);
+          if(A.bellPan.pan)set(A.bellPan.pan,sources.bell.pan,.1);
+          for(const d of [.16,1.7])for(const [f,v] of [[310,.036],[469,.022],[630,.016],[930,.009]])
+            tone(f,2.4,'sine',v,d,A.bells);
+        }
+        if(on&&sources.roof&&sources.street.volume>.08&&t>nextRoof){
+          nextRoof=t+.16+Math.random()*1.4;
+          burst(.11,'bandpass',1700+Math.random()*1500,.11*sources.street.volume,0,2.1,mix.amb);
+        }
+      },
       setMute(m) { if (mix) mix.master.gain.value = m ? 0 : MASTER; },
       engine(v, on, load = 0, slip = 0) {
         if (!ac) return; const t = ac.currentTime, dt = Math.min(0.1, t - lastT); lastT = t;
@@ -574,14 +601,14 @@
           const MEL = [784, 880, 988, 1175, 988, 880, 784, 659];
           while (nextBeat < t + 0.3) {
             const d = nextBeat - t, b = beatN++ % 8;
-            if (b % 2 === 0) tone(70, 0.25, 'sine', 0.12, d, mix.amb, 50); else burst(0.12, 'bandpass', 1800, 0.05, d, 0.7, mix.amb);
-            if (b % 2 === 0) tone(MEL[(beatN >> 1) % 8] / 2, 0.36, 'sawtooth', 0.012, d, mix.amb);
+            if (b % 2 === 0) tone(70, 0.25, 'sine', 0.12, d, mix.radio, 50); else burst(0.12, 'bandpass', 1800, 0.05, d, 0.7, mix.radio);
+            if (b % 2 === 0) tone(MEL[(beatN >> 1) % 8] / 2, 0.36, 'sawtooth', 0.012, d, mix.radio);
             nextBeat += 0.36;
           }
         }
       },
-      horn() { duck(0.6, 0.5); tone(415, 0.45, 'square', 0.1); tone(523, 0.45, 'square', 0.08); },
-      horn2() { duck(0.5, 0.8); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'square', 0.08, i * 0.16)); },   // the musical busina (original tune)
+      horn() { duck(0.6, 0.5); tone(415, 0.45, 'square', 0.1, 0, mix?.engine); tone(523, 0.45, 'square', 0.08, 0, mix?.engine); },
+      horn2() { duck(0.5, 0.8); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'square', 0.08, i * 0.16, mix?.engine)); },   // the musical busina (original tune)
       ctx: () => ac, muted: () => muted(),
       coin() { tone(2400, 0.05, 'sine', 0.045); tone(3600, 0.04, 'sine', 0.02, 0.01); },   // soft UI click (coin buttons, garage)
       coinExact() { tone(2093, 0.12, 'triangle', 0.08); tone(2637, 0.2, 'triangle', 0.07, 0.07); },   // exact fare: two coins in the tray
@@ -848,6 +875,10 @@
   setHired(hired);
   $('#mute').addEventListener('click', () => { sfx.init(); mutedFlag = !mutedFlag; CityStore.preference({muted: mutedFlag}); $('#mute').textContent = mutedFlag ? '🔇' : '🔊'; sfx.setMute(mutedFlag); if (career) career.radio.mute(mutedFlag); });
   $('#mute').textContent = mutedFlag ? '🔇' : '🔊';
+  for(const k of Object.keys(streetMix.v)){
+    const slider=$('#mix-'+k);slider.value=streetMix.v[k];
+    slider.addEventListener('input',()=>{streetMix.v[k]=Number(slider.value);sfx.level(k,streetMix.v[k]);streetMix.save();});
+  }
   function honk() { sfx.init(); if (career && career.musicalHorn()) sfx.horn2(); else sfx.horn(); npc.honkedAt(); }
   // a shift runs between begin() and end(); the garage / summary screens sit in between
   function resetToStart() {
@@ -974,6 +1005,7 @@
     }
   }
   // the ambience bed follows the clock and the day's event; the closest tricycle buzzes, panned by where it is
+  let acousticAt=0;
   function ambience() {
     let tk = 0, tp = 0;
     if (started) for (const L of [npc.cars, npc.hw]) for (const c of L) {
@@ -983,6 +1015,22 @@
     }
     const ev = days && days.D.event;
     sfx.ambience({ on: started && !paused, hour: career ? career.hour() : 9, rain: ev === 'rain', fiesta: ev === 'fiesta', trikeK: tk, trikePan: tp, lite });
+    const ac=sfx.ctx();
+    if(ac&&ac.currentTime>=acousticAt){
+      acousticAt=ac.currentTime+.15;
+      const on=started&&!paused&&!photo, zero={volume:0,pan:0};
+      const at=(point,r)=>window.UBeltAudio.spatial(P.x,P.z,P.h,point,r);
+      const closest=(source,range)=>{
+        let best=zero;
+        for(const p of source){const n=at(p,range);if(n.volume>best.volume)best=n;}
+        return best;
+      };
+      const vehicles=on?npc.rivals.filter(c=>c.active).map(c=>c.mesh.position):[];
+      const street=on?closest(W.streetLife.places,85):zero;
+      sfx.streetAudio(on,{street,jeep:closest(vehicles,42),
+        rail:W.nearestTrain&&on?at(W.nearestTrain,105):zero,
+        bell:at({x:22,z:-123},140),hour:career?.hour()??9,roof:ev==='rain'});
+    }
   }
   let contextLost = false, manual = false,roadTint=1;
   canvas.addEventListener('webglcontextlost', e => {
@@ -1030,9 +1078,9 @@
     showMarket(camera);
     hud(dt);
     W.streetTime=(W.streetTime||0)+(started&&!paused&&!photo&&!reducedMotion?dt:0);
+    W.updateRail?.(started&&!paused?dt:0,P.x,P.z);
     if(!mapMode){
       W.updateStreet?.(W.streetTime,P.x,P.z,lite);
-      W.updateRail?.(started&&!paused?dt:0,P.x,P.z);
       W.drawDetail?.(camera.position.x,camera.position.z,lite);
       if(W.liveRoadMaterial){
         const damp=days?.D.event==='rain'?.74:1;

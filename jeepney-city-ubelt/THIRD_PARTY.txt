@@ -28,3 +28,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+
+University Belt preview audio (not used by the original releases)
+- assets/manila-street.mp3: "LS_34209_PH_ManilaStreet.wav" by Kevin Luce (kevp888), Freesound. Excerpt cropped to 16 seconds, downmixed to mono and re-encoded.
+  https://freesound.org/people/kevp888/sounds/464557/
+  CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- assets/jeepney-cabin.mp3: "Jeepney Makati-Pasay.ogg" by YoeriMeulemans. Excerpt cropped to 10 seconds, downmixed to mono and re-encoded. The edited audio file, like its source, is distributed under CC BY-SA 4.0.
+  https://commons.wikimedia.org/wiki/File:Jeepney_Makati-Pasay.ogg
+  CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
