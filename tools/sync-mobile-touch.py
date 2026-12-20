@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Sync checked-in inline game adapters. Inline keeps single-file ZIPs and offline workers self-contained."""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+
+BASE=Path(__file__).resolve().parents[1]
+CONFIG=json.loads((BASE/'tools/mobile-touch-targets.json').read_bytes())
+JS=(BASE/'shared/mobile-touch.js').read_bytes().decode().strip()
+SUFFIX='-touch1'
+START='<!-- ronin-touch:start -->'
+END='<!-- ronin-touch:end -->'
+CHECK=argparse.ArgumentParser()
+CHECK.add_argument('--check',action='store_true')
+CHECK.add_argument('--only',nargs='*',help='optional list of top-level games')
+OPTS=CHECK.parse_args()
+out={}
+def read(path):
+    return out[path] if path in out else (BASE/path).read_bytes().decode()
+def set_(path,value):
+    out[path]=value
+def suffix(s): return s if s.endswith(SUFFIX) else s+SUFFIX
+def digest(path): return sha256(read(path).encode()).hexdigest()
+def one(rx,t,fn):
+    value,n=re.subn(rx,fn,t,count=1,flags=re.M)
+    if n!=1: raise ValueError('Missing asset/worker marker: '+rx)
+    return value
+picked={f:c for f,c in CONFIG.items() if not OPTS.only or f.split('/')[0] in OPTS.only}
+if not picked: raise SystemExit('No configured games matched')
+for f,c in picked.items():
+    t=read(f)
+    assert '</script' not in JS.lower()
+    block=START+'\n<script type="application/json" id="ronin-touch-config">'+json.dumps(c,separators=(',',':'))+'</script>\n<script>\n'+JS+'\n</script>\n'+END
+    # Keep a real charset declaration in the first 1024 bytes, even in file://
+    # and ZIP/itch builds that do not send an HTTP charset.
+    t=re.sub(r'\n'+re.escape(START)+r'[\s\S]*?'+re.escape(END)+r'\n?', '',t,count=1)
+    charset=r'(?i)<meta\b[^>]*\bcharset\b[^>]*>'
+    opening=charset if re.search(charset,t[:1024]) else (
+        r'(?i)<head\b[^>]*>' if re.search(r'(?i)<head\b',t) else (
+        r'(?i)<html\b[^>]*>' if re.search(r'(?i)<html\b',t) else r'(?i)<!doctype html>'))
+    t=one(opening,t,lambda m:m[0]+'\n'+block+'\n')
+    # Restore browser zoom outside gameplay, including menus and text fields.
+    def viewport(m):
+        def unclamp(c):
+            props=[p.strip() for p in c[3].split(',')]
+            props=[p for p in props if p.split('=')[0].strip().lower() not in ('maximum-scale','user-scalable')]
+            return c[1]+c[2]+', '.join(props)+c[2] if len(props)!=len(c[3].split(',')) else c[0]
+        return re.sub(r"""(\bcontent\s*=\s*)(["'])(.*?)\2""",unclamp,m[0],flags=re.I|re.S)
+    t=re.sub(r'<meta\b[^>]*\bname=["\']?viewport\b[^>]*>',viewport,t,flags=re.I)
+    if f.startswith(('jeepney-city-living-city/','jeepney-city-ubelt/')):
+        t=one(r'(data-build=")([^"]+)(")',t,lambda m:m[1]+suffix(m[2])+m[3])
+    if f.startswith(('parramatta-park-v3/','through-wild-eyes-v3/')):
+        t=one(r"(var BUILD=')([^']+)(')",t,lambda m:m[1]+suffix(m[2])+m[3])
+    set_(f,t)
+
+worker_versions={
+ 'bible-stories':'CACHE','bloomwater':'version','bubble-reef':'CACHE','crayon-corner':'CACHE',
+ 'crimson-dragon':'name','cube-quest':'version','detective-pip':'CACHE','eurasian-wolf':'name',
+ 'greed-and-graves-0.9.1':'cacheName','greed-and-graves-17c':'cacheName','greed-and-graves-18':'cacheName',
+ 'greed-and-graves-19':'cacheName','guildbound':'CACHE','jeepney-city':'CACHE','jeepney':'CACHE',
+ 'little-doctor':'CACHE','pandesal':'CACHE','pip-stars':'version','ronin-converter':'cacheName',
+ 'sari-sari':'CACHE','skyfold-art':'CACHE','skyfold':'CACHE','sunny-isle':'CACHE',
+ 'through-wild-eyes':'name','wild-parramatta-park':'name',
+}
+for game in {p.split('/')[0] for p in picked}:
+    worker=f'{game}/sw.js' if game!='stillwater' else 'stillwater/index.service.worker.js'
+    if not (BASE/worker).exists(): continue
+    text=read(worker)
+    if game in ('jeepney-city-living-city','jeepney-city-ubelt'):
+        text=one(r'(const RELEASE = ")([^"]+)(")',text,lambda m:m[1]+suffix(m[2])+m[3])
+        text=one(r'("index\.html"\s*:\s*")[0-9a-f]{64}(")',text,lambda m:m[1]+digest(f'{game}/index.html')+m[2])
+        p=f'{game}/build.json'
+        b=json.loads(read(p));b['build']=suffix(b['build'])
+        idx=b['assets']['index.html'];h=digest(f'{game}/index.html')
+        if isinstance(idx,dict):
+            idx.update(sha256=h,bytes=len(read(f'{game}/index.html').encode()))
+        else:b['assets']['index.html']=h
+        set_(p,json.dumps(b,indent=2)+'\n')
+    elif game=='tideborn':
+        text=one(r'(^\}\)\(")([^"]+)(")',text,lambda m:m[1]+suffix(m[2])+m[3])
+        text=one(r'("index\.html"\s*:\s*")[0-9a-f]{64}(")',text,lambda m:m[1]+digest(f'{game}/index.html')+m[2])
+    elif game in ('through-wild-eyes-v3','parramatta-park-v3'):
+        # Also update cached copies of the shared v3 shell through normal build-key registration.
+        text=one(r"(\|\|\s*')([^']+)(')",text,lambda m:m[1]+suffix(m[2])+m[3])
+    elif game=='embervault':
+        text=one(r"(caches\.open\(')(embervault-[^']+)(')",text,lambda m:m[1]+suffix(m[2])+m[3])
+        text=re.sub(r"caches\.open\('(embervault-[^']+)'\)",lambda m:"caches.open('"+suffix(m[1])+"')",text)
+    elif game=='parramatta-park-v2':
+        text=one(r'(cacheName\s*=\s*prefix\s*\+\s*")([^"]+)(")',text,lambda m:m[1]+suffix(m[2])+m[3])
+    elif game=='monsterborn':
+        text=one(r"(const VERSION\s*=\s*PREFIX\s*\+\s*')([^']+)(')",text,lambda m:m[1]+suffix(m[2])+m[3])
+    elif game=='stillwater':
+        text=one(r"(const CACHE_VERSION\s*=\s*')([^']+)(')",text,lambda m:m[1]+suffix(m[2])+m[3])
+    elif game in worker_versions:
+        k=worker_versions[game]
+        text=one(r'(\b'+k+r'''\s*=\s*['"])([^'"]+)(['"])''',text,lambda m:m[1]+suffix(m[2])+m[3])
+    else:
+        raise ValueError('Missing worker version rule: '+worker)
+    # Keep similarly named games' offline caches when these workers activate.
+    if game=='jeepney' and 'startsWith("jeepney-city-")' not in text:
+        text=one(r'([a-z]\.startsWith\(PREFIX\))',text,lambda m:m[1]+'&&!'+m[1][0]+'.startsWith("jeepney-city-")')
+    if game=='skyfold' and 'startsWith("skyfold-art-")' not in text:
+        text=one(r'([a-z]\.startsWith\(PREFIX\))',text,lambda m:m[1]+' && !'+m[1][0]+'.startsWith("skyfold-art-")')
+    set_(worker,text)
+
+if 'guildbound/party/index.html' in picked:
+    p='guildbound/party/sw.js'
+    set_(p,one(r'(key=prefix\+")([^"]+)(")',read(p),lambda m:m[1]+suffix(m[2])+m[3]))
+
+changed=[]
+for path,t in sorted(out.items()):
+    f=BASE/path;raw=t.encode()
+    if f.read_bytes()==raw:continue
+    changed.append(path)
+    if not OPTS.check:f.write_bytes(raw)
+if OPTS.check and changed:raise SystemExit('Generated touch assets out of date: '+', '.join(changed))
+print(f'{len(picked)} playable entry points; {len(changed)} files to sync')

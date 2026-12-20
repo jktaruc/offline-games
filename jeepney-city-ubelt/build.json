@@ -1,9 +1,9 @@
 {
-  "build": "ubelt-preview-09",
+  "build": "ubelt-preview-09-touch1",
   "edition": "free",
   "upstream": "58c0580dee1f91d1c1decfe60b7875390845042a",
   "assets": {
-    "index.html": "da2fab06ba1b84971c2b4cc125fa4601b38357fc64abd1c7e74ba74356d84829",
+    "index.html": "1ac84342fc6fa7234a9432f7613f9f60d4d3e626560b25c39b3679858b3843cb",
     "style.css": "1c7d3a1cba612bb5d602c46bb744cd4dac4200ad6d79596250df68a9dc122224",
     "icon.png": "82f259e0baf9cb3405af477a4a383a75fd99ddc643c70ecefeb8e847030b0c19",
     "manifest.webmanifest": "2d185120a07a6eacc79b5ec74044683105746fa9c8dbad0d1e3d35f4accf51c6",

@@ -1,7 +1,7 @@
 // Offline cache for Through Wild Eyes. It covers this game's files and the shared Parramatta Park v3 world it loads
 // from ../parramatta-park-v3/. The cache name follows the build id, which hashes this game's files together with v3's
 // build id, so a change to either gives a fresh cache.
-const BUILD = new URL(location.href).searchParams.get('v') || 'dev';
+const BUILD = new URL(location.href).searchParams.get('v') || 'dev-touch1';
 const CACHE = 'twe-v3-' + BUILD;
 self.addEventListener('install', e => {
   self.skipWaiting();

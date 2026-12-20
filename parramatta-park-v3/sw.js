@@ -1,5 +1,5 @@
 // Offline cache for Parramatta Park v3. Cache name follows the build id, so each deploy gets a fresh cache.
-const BUILD = new URL(location.href).searchParams.get('v') || 'dev';
+const BUILD = new URL(location.href).searchParams.get('v') || 'dev-touch1';
 const CACHE = 'ppark-v3-' + BUILD;
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(fetch('data/manifest.json?v=' + BUILD).then(r => r.json()).then(m =>
   caches.open(CACHE).then(c => c.addAll(['./', 'index.html', ...Object.keys(m.files).map(p => p + '?v=' + BUILD)]))).catch(() => {})); });

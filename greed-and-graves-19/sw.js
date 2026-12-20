@@ -1,5 +1,5 @@
 // Cache only the single-file game. Never intercept other Offline Games titles.
-const cacheName = 'ronin-greed-and-graves-19-v1'
+const cacheName = 'ronin-greed-and-graves-19-v1-touch1'
 const root = new URL('./', self.location.href)
 const game = new URL('index.html', root).href
 async function refresh(request) {
