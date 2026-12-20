@@ -98,10 +98,12 @@ async function offline(b){
   const ctx=await b.newContext({...device,viewport:box});
   try{
    const p=await ctx.newPage();
-   await p.goto(host.replace('127.0.0.1','localhost')+'/'+game+'/',{waitUntil:'load',timeout:40000});
+   const explorer=game==='parramatta-park-v3'||game==='through-wild-eyes-v3';
+   await p.goto(host.replace('127.0.0.1','localhost')+'/'+game+'/'+(explorer?'?q=low&autostart':''),{waitUntil:'load',timeout:40000});
    await p.waitForFunction(()=>navigator.serviceWorker.controller&&!!window.RoninTouch,{}, {timeout:50000});
    await ctx.setOffline(true); await p.reload({waitUntil:'domcontentloaded',timeout:40000});
    await p.waitForFunction(()=>!!window.RoninTouch,{}, {timeout:9000});
+   if(explorer)await p.waitForFunction(()=>window.PPV2?.started||window.TWE?.started,{}, {timeout:75000});
    console.log('Warm offline reload',game);
   }finally{await ctx.close();}
  }
