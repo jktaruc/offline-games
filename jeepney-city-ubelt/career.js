@@ -84,7 +84,7 @@ window.CAREER = api => {
       [T('Change difference', 'Diperensiya sa sukli'), L.change], [T('Late change fees', 'Multa sa sukli'), L.complaints],
       [T('Diesel', 'Krudo'), L.diesel], [T('Emergency fuel + fee', 'Saklolong krudo at bayad'), L.rescue],
       [T('Fines', 'Multa'), L.fines], [T('Conductor hire', 'Pagkuha ng konduktor'), L.hire],
-      [T('Wages', 'Sahod'), L.wages], [T('Goal bonus', 'Bonus sa goal'), bonus],
+      [T('Wages', 'Sahod'), L.wages], [T('Street break', 'Pahinga'), L.streetBreak], [T('Goal bonus', 'Bonus sa goal'), bonus],
       [T('Fleet income', 'Kita ng mga jeep'), extra], [b ? 'Boundary' : T('Boundary · owner', 'Boundary · may-ari'), -b]
     ];
     return lines.filter(([,v],i) => v || i === 0 || i === lines.length-1).map(([label,v]) =>

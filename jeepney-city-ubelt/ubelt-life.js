@@ -70,6 +70,12 @@ function onDuty(a,h){
 function schoolStop(zones){
  return zones.find(q=>q.landmark==='UST · España')||null;
 }
+const snacks={'TAHO':['Taho',20],'BANANA CUE':['Banana cue',15],'KWEK-KWEK':['Kwek-kwek',20],
+ 'TURON':['Turon',15],'TUBIG · MERYENDA':['Bottled water',15],'BUKO JUICE':['Buko juice',25],'BALUT':['Balut',25]};
+function breakOffer(life,p,hour,parked,used=false){
+ if(!parked||used||Math.abs(p.v)>.12)return null;
+ return life.breaks.find(q=>open(q.food,hour)&&Math.hypot(q.x-p.x,q.z-p.z)<3.4&&Math.abs(C.delta(q.h,p.h))<.50)||null;
+}
 function plan(W){
  const {D}=W,stops=W.ROUTES.flatMap(r=>r.zones.map(q=>q.curb)),places=[];
  function clear(x,z){
@@ -119,7 +125,22 @@ function plan(W){
   if(members[1].role==='parent')members.push({...dress(p,i,3,'child'),companionFirst:true});
   return members;
  });
- return {places,people,clear};
+ const breaks=[];
+ for(const q of places){
+  const meal=snacks[q.food];if(!meal)continue;
+  const h=q.face-Math.PI/2,fx=Math.sin(h),fz=Math.cos(h),nx=Math.sin(q.face),nz=Math.cos(q.face);
+  let found=null;
+  for(const lead of [0,4,-4,8,-8])for(let bump=4.4;bump<=6.7&&!found;bump+=.18){
+   const x=q.x+lead*fx+bump*nx,z=q.z+lead*fz+bump*nz;
+   if(stops.some(b=>Math.hypot(x-b.x,z-b.z)<11)||D.crossings.some(([X,Z])=>Math.hypot(x-X,z-Z)<11))continue;
+   if(W.onRoad(x-nx*2.55,z-nz*2.55))continue; // not the middle of a carriageway
+   const test=(u,v)=>[x+fx*u+nx*v,z+fz*u+nz*v];
+   if(![-4.2,0,4.2].every(u=>[-1.32,0,1.32].every(v=>W.onRoad(...test(u,v))&&!W.barrierAt(...test(u,v))&&!W.inBlock(...test(u,v)))))continue;
+   found={x,z,h,food:q.food,label:meal[0],cost:meal[1],place:q};
+  }
+  if(found)breaks.push(found);
+ }
+ return {places,people,clear,breaks};
 }
 function pose(person,t){
  const {p,j,i,phase}=person;
@@ -221,5 +242,5 @@ function install(scene,life){
  }
  return update;
 }
-window.UBeltLife={plan,pose,install,open,onDuty,schoolStop};
+window.UBeltLife={plan,pose,install,open,onDuty,schoolStop,breakOffer};
 })();
