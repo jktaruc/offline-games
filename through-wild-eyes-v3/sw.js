@@ -2,7 +2,7 @@
 // from ../parramatta-park-v3/. The cache name follows the build id, which hashes this game's files together with v3's
 // build id, so a change to either gives a fresh cache.
 const BUILD = new URL(location.href).searchParams.get('v') || 'dev';
-const CACHE = 'twe-v3-' + BUILD;
+const CACHE = 'twe-v3-' + BUILD + '-input2';
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(fetch('manifest.json?v=' + BUILD, { cache: 'reload' }).then(r => r.json()).then(m => caches.open(CACHE).then(async c => {

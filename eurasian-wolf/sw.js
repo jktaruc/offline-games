@@ -1,4 +1,4 @@
-const name="eurasian-wolf-v1";
+const name="eurasian-wolf-v1-input2";
 self.addEventListener("install",e=>e.waitUntil(caches.open(name).then(c=>c.addAll(["./","index.html","Wolf.glb","source.jpg"])).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",e=>{
