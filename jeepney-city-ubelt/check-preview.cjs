@@ -57,7 +57,7 @@ const saved=keys.get('ub/active');A.equal(store.importFile('{"game":"other"}'),f
 const build=require('./build.json');
 for(const [f,sha] of Object.entries(build.assets))A.equal(crypto.createHash('sha256').update(fs.readFileSync(__dirname+'/'+f)).digest('hex'),sha);
 const THREE=require('./lib/three.min.js');
-const draw={fillRect(){},strokeRect(){},fillText(){}};
+const draw={scale(){},fillRect(){},strokeRect(){},fillText(){}};
 const env={document:{createElement:()=>({getContext:()=>draw})}};env.window={THREE,UBELT_MAP:data};
 vm.runInNewContext(fs.readFileSync(__dirname+'/ubelt-scene.js','utf8'),env);
 const barriers=C.medianBarriers(data.barriers,data.roads);
@@ -105,7 +105,8 @@ for(const [a,b] of cuts){
 env.window.WORLD={};env.window.UBeltCore=C;env.window.UBeltTurns=require('./ubelt-turns.js');
 for(const f of ['ubelt-life.js','ubelt-world.js'])vm.runInNewContext(fs.readFileSync(__dirname+'/'+f,'utf8'),env);
 const life=env.window.WORLD.streetLife, Life=env.window.UBeltLife;
-A.equal(life.places.length,9);A.equal(life.people.length,27);
+A.equal(new Set(life.places.map(p=>p.food)).size,11);
+A.equal(life.people.length,life.places.length*3);
 for(const p of life.places){
  const c=Math.cos(p.face),s=Math.sin(p.face);
  for(const u of [-1.25,0,1.25])for(const v of [-1.15,0,1.11]){
@@ -121,7 +122,7 @@ for(const a of life.people)for(let t=0;t<24;t+=.125){
 }
 const lifeScene=new THREE.Scene(), stepLife=Life.install(lifeScene,life);
 stepLife(4,life.places[0].x,life.places[0].z,true);
-A.equal(lifeScene.children.length,2);
+A.equal(lifeScene.children.length,3);
 for(const o of lifeScene.children){A.ok(o.count>0&&o.count<o.instanceMatrix.count);A.ok(o.instanceMatrix.array.every(Number.isFinite));}
 stepLife(9,-3000,3000,true);
 A.ok(lifeScene.children.every(o=>o.count===0),'crowd outside render range should not draw');
@@ -145,8 +146,8 @@ async function offline(){
  for(const e of ['install','activate']){let p;listeners[e]({waitUntil:x=>p=x});await p;}
  A.equal(saved.size,Object.keys(build.assets).length);
  A.equal(deleted.length,1);A.ok(deleted[0].startsWith(prefix));
- disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-09/);
+ disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),new RegExp(build.build));
  q=undefined;listeners.fetch({request:{method:'GET',url:scope+'game.js',mode:'cors'},respondWith:x=>q=x}); A.match(await (await q).text(),/function step/);
  q=undefined;listeners.fetch({request:{method:'GET',url:'https://example.test/offline-games/jeepney-city/',mode:'navigate'},respondWith:x=>q=x}); A.equal(q,undefined);
 }
-offline().then(()=>console.log('Passed: nine sidewalk stalls, 27 ambient people, three drive loops, four challenge turns, stops, acceleration, braking, reverse, save import/isolation, all release hashes, '+tris+' finite 3D triangles and worker offline/scope checks.')).catch(e=>{console.error(e);process.exitCode=1;});
+offline().then(()=>console.log('Passed: eleven vendor pockets, ambient people, three drive loops, four challenge turns, stops, acceleration, braking, reverse, save import/isolation, all release hashes, '+tris+' finite 3D triangles and worker offline/scope checks.')).catch(e=>{console.error(e);process.exitCode=1;});
