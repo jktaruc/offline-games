@@ -31,43 +31,27 @@ window.PAX = api => {
   const buildSpots = () => { spots.length = 0; for (const z of W.zones) for (const t of [-4, 0, 4]) spots.push({ x: z.curb.x + z.dx * t, z: z.curb.z + z.dz * t, face: z.face, zone: z }); };
   buildSpots();
 
-  // ---------- people (low-poly) ----------
-  const mats = {};
-  const mat = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
-  // rounded low-poly people: limbs pivot at the hip and shoulder so they can swing
-  const G = { leg: new THREE.CapsuleGeometry(0.11, 0.62, 3, 8), body: new THREE.CapsuleGeometry(0.25, 0.36, 4, 10), head: new THREE.SphereGeometry(0.21, 14, 10),
-    hair: new THREE.SphereGeometry(0.225, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), arm: new THREE.CapsuleGeometry(0.07, 0.46, 3, 8),
-    sleeve: new THREE.CapsuleGeometry(0.095, 0.14, 3, 8), shoe: new THREE.BoxGeometry(0.17, 0.1, 0.3), neck: new THREE.CylinderGeometry(0.08, 0.09, 0.14, 8),
-    cap: new THREE.SphereGeometry(0.235, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.42), brim: new THREE.BoxGeometry(0.3, 0.03, 0.2) };
-  G.leg.translate(0, -0.42, 0); G.arm.translate(0, -0.3, 0); G.sleeve.translate(0, -0.08, 0);   // pivots at the hip / shoulder
-  G.body.scale(1, 1, 0.7);
-  const PMAT = new THREE.MeshLambertMaterial({ vertexColors: true }), PGEO = {}, col = new THREE.Color(), m4 = new THREE.Matrix4(), e3 = new THREE.Euler();
-  function bake(parts) {   // [geometry, colour, x, y, z, rotX, scaleY] parts -> one geometry with vertex colours
-    const p = [], n = [], c = [], v = new THREE.Vector3();
-    for (const [geo, hex, x, y, z, rx = 0, sy = 1] of parts) {
-      const g = geo.index ? geo.toNonIndexed() : geo; m4.compose(v.set(x, y, z), new THREE.Quaternion().setFromEuler(e3.set(rx, 0, 0)), new THREE.Vector3(1, sy, 1));
-      const gg = g.clone().applyMatrix4(m4); col.setHex(hex);   // setHex already converts sRGB to the linear working space
-      p.push(...gg.attributes.position.array); n.push(...gg.attributes.normal.array); for (let i = 0; i < gg.attributes.position.count; i++) c.push(col.r, col.g, col.b);
-    }
-    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-    return out;
-  }
+  // ---------- riders and the conductor ----------
+  const PGEO = new Map();
   const PANTS = [0x34495e, 0x2c3e50, 0x5d4037, 0x1e3a5f, 0x6d6d6d, 0x3e2723, 0x8d6e63], HAIR = [0x1b1209, 0x2a1a0e, 0x3b2716, 0x111111, 0x5a3a22, 0xbdbdbd];
   const RING = new THREE.RingGeometry(1.1, 1.5, 24), RING_MAT = new THREE.MeshBasicMaterial({ color: 0x3fd16a, transparent: true, opacity: 0.8 });
-  function person(shirt, skin) {
-    // each person is 5 meshes (torso+head, 2 legs, 2 arms) with colours baked into the vertices, so a crowd stays cheap to draw
+  function person(shirt, skin, trip, appearance=0) {
+    // Preserve the established gameplay RNG calls for outfit selection.
     const g = new THREE.Group(), pants = pick(PANTS), hat = cityRandom() < 0.18, hairC = hat ? pick([0xc62828, 0x1565c0, 0xfafafa, 0x2e7d32]) : pick(HAIR);
-    const key = [shirt, skin, pants, hairC, hat].join('|');
-    const geo = PGEO[key] || (PGEO[key] = {
-      users: 0,
-      top: bake([[G.body, shirt, 0, 1.42, 0], [G.neck, skin, 0, 1.86, 0], [G.head, skin, 0, 2.06, 0, 0, 1.1], [hat ? G.cap : G.hair, hairC, 0, 2.08, -0.01, -0.15]].concat(hat ? [[G.brim, hairC, 0, 2.14, 0.2]] : [])),
-      leg: bake([[G.leg, pants, 0, 0, 0], [G.shoe, 0x222222, 0, -0.86, 0.05]]),
-      arm: bake([[G.arm, skin, 0, 0, 0], [G.sleeve, shirt, 0, 0, 0]]) });
-    const torso = new THREE.Mesh(geo.top, PMAT); torso.castShadow = true; g.add(torso);
-    const legs = [-1, 1].map(s => { const l = new THREE.Mesh(geo.leg, PMAT); l.position.set(s * 0.13, 1.02, 0); l.castShadow = true; g.add(l); return l; });
-    const limb = s => { const a = new THREE.Mesh(geo.arm, PMAT); a.position.set(s * 0.33, 1.74, 0); a.rotation.z = s * 0.08; g.add(a); return a; };
-    const arm = limb(1), arm2 = limb(-1);
-    g.userData.legs = legs; g.userData.arm2 = arm2;
+    const student=trip==='student', role=student?'student':trip==='vendor'?'vendor':'commuter';
+    const extra=student?'pack':trip==='shopper'||trip==='vendor'?'satchel':'';
+    const style=hat?'cap':['short','bob','short','bun'][appearance%4];
+    const skirt=student&&appearance%2===1;
+    const key=[shirt,skin,pants,hairC,style,role,extra,skirt].join('|');
+    let geo=PGEO.get(key);
+    if(!geo){
+     geo={users:0,mesh:window.UBeltPeople.build({shirt:student?'#e1dcd0':shirt,pants,skin,hairColor:hairC,style,role,extra,skirt})};
+     PGEO.set(key,geo);
+    }
+    const r=window.UBeltPeople.rig(geo.mesh);
+    g.add(r.mesh);
+    const arm=r.arms[1];g.userData.legs=r.legs;g.userData.arm2=r.arms[0];
+    r.mesh.name='tailored-passenger';
     // green ring on the curb: "stop here" (shown while they wave at you)
     const ring = new THREE.Mesh(RING, RING_MAT); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.visible = false; g.add(ring);
     const sh = W.softShadow(1.1, 1.1, true); sh.position.y = 0.02; g.add(sh);
@@ -75,10 +59,9 @@ window.PAX = api => {
     // walkers in place and leave the scene only once their walk is complete.
     geo.users++;
     g.addEventListener('removed', () => {
-      sh.geometry.dispose();
+      sh.geometry.dispose();r.mesh.skeleton.dispose();
       if (--geo.users === 0) {
-        geo.top.dispose(); geo.leg.dispose(); geo.arm.dispose();
-        delete PGEO[key];
+        geo.mesh.dispose();PGEO.delete(key);
       }
     });
     g.userData.arm = arm; g.userData.ring = ring;
@@ -168,16 +151,6 @@ window.PAX = api => {
     if (r.trip === 'worker') return api.hour() < 9 ? ['Papasok na po ako.', 'Off to work.'] : ['Tapos na ang trabaho!', 'Shift’s over!'];
     return ['Makikisakay po!', 'Room for me?'];
   }
-  // Shared low-poly bags, attached to the torso rather than the moving arms.
-  const bagShape = new THREE.BoxGeometry(1, 1, 1);
-  function dress(mesh, trip) {
-    const pack = trip === 'student', basket = trip === 'vendor' || trip === 'shopper';
-    if (!pack && !basket) return;
-    const bag = new THREE.Mesh(bagShape, mat(pack ? 0x24529e : trip === 'vendor' ? 0xdf8b23 : 0x22956f));
-    if (pack) { bag.scale.set(.5, .59, .23); bag.position.set(0, 1.43, -.27); }
-    else { bag.scale.set(.28, .43, .43); bag.position.set(-.43, .79, .09); }
-    mesh.add(bag);
-  }
   const canBoard = () => S.riders.length < seats() &&
     (S.queue.length < 9 || S.queue.length + Number(!!S.cur) + S.riders.filter(r => !r.paid).length < 24);
   const targetCount = () => Math.min(MAX_WAITING, Math.round(WAITING * (api.busy ? api.busy() : 1)));
@@ -205,8 +178,8 @@ window.PAX = api => {
       if (!name) return false;
       const id = NAMES.indexOf(name), trip = tripFor(name, s.zone);
       const shirt = SHIRTS[id % SHIRTS.length], skin = SKIN[Math.floor(id / 3) % SKIN.length];
-      const mesh = person(shirt, skin); dress(mesh, trip);
-      mesh.position.set(s.x, 0.3, s.z); mesh.rotation.y = s.face; scene.add(mesh);
+      const mesh = person(shirt, skin, trip, id);
+      mesh.position.set(s.x, 0.03, s.z); mesh.rotation.y = s.face; scene.add(mesh);
       S.waiting.push({ guided, name, trip, regular: S.regulars.includes(id), x: s.x, z: s.z,
         face: s.face, zone: s.zone, shirt, skin, mesh, phase: cityRandom() * 6 });
       return true;
@@ -266,7 +239,7 @@ window.PAX = api => {
     S.seatsDirty = true; r.onTime = onTime; review(r);
     const arriving = S.walkers.find(k => k.boarding === r);
     if (arriving) { scene.remove(arriving.mesh); S.walkers.splice(S.walkers.indexOf(arriving), 1); }
-    const mesh = person(r.shirt, r.skin); dress(mesh, r.trip);
+    const mesh = person(r.shirt, r.skin, r.trip, NAMES.indexOf(r.name));
     const side = right(), door = rearDoor(), curb = onTime && r.dest.zone?.curb;
     const delay = S.walkers.filter(k => k.fade).length * .32;
     mesh.position.set(door.x, 0.3, door.z); scene.add(mesh);
@@ -432,9 +405,9 @@ window.PAX = api => {
     for (const k of S.walkers) {
       const f = Math.max(0, Math.min(1, k.t / k.dur));
       // boarding: a step up onto the rear step at the end; getting off: a hop down from it at the start
-      let y = 0.3 + Math.abs(Math.sin(k.t * 10)) * 0.08;
-      if (!k.fade && f > 0.65) { const u = (f - 0.65) / 0.35; y = 0.3 + u * 0.45 + Math.sin(u * Math.PI) * 0.3; }
-      if (k.fade && f < 0.2) { const u = f / 0.2; y = 0.75 - u * 0.45 + Math.sin(u * Math.PI) * 0.2; }
+      let y = 0.035 + Math.abs(Math.sin(k.t * 10)) * 0.045;
+      if (!k.fade && f > 0.65) { const u = (f - 0.65) / 0.35; y = 0.035 + u * 0.57 + Math.sin(u * Math.PI) * 0.12; }
+      if (k.fade && f < 0.2) { const u = f / 0.2; y = 0.605 - u * 0.57 + Math.sin(u * Math.PI) * 0.12; }
       // Walk down the curb side first, then turn towards the rear step.
       const end = k.fade ? k.to : rearDoor();
       const corner = k.fade ? k.from : { x: end.x - Math.cos(P.h) * 2, z: end.z + Math.sin(P.h) * 2 };

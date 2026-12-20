@@ -177,45 +177,77 @@ function install(scene,life){
  const cloth=new T.CapsuleGeometry(.5,.23,2,6);
  const make=(geo,n,name)=>{const mesh=new T.InstancedMesh(geo,mat,n);mesh.name=name;mesh.frustumCulled=false;mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);return mesh;};
  const body=make(g,life.people.length*17+3,'street-life-bodies'),heads=make(head,life.people.length*3,'street-life-heads');
- const jackets=make(cloth,life.people.length*5,'street-life-clothes');
+ const jackets=make(cloth,life.people.length,'street-life-clothes');
  const pails=make(new T.CylinderGeometry(.5,.43,1,10),6,'street-life-taho');
- const o=new T.Object3D(),col=new T.Color();
+ // Small contact shadows keep shoes visually attached to the pavement, even on Low.
+ const shade=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2), new T.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  vertexShader:'varying vec2 groundUV;void main(){groundUV=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0);}',
+  fragmentShader:'varying vec2 groundUV;void main(){float a=(1.0-smoothstep(0.13,1.0,length((groundUV-0.5)*2.0)))*0.29;gl_FragColor=vec4(0.20,0.19,0.15,a);}'
+ }),life.people.length);
+ shade.name='street-contact-shadows';shade.frustumCulled=false;shade.count=0;
+ shade.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(shade);
+ const o=new T.Object3D(),col=new T.Color(),tailored=new Map();
+ function detail(a){
+  if(tailored.has(a))return tailored.get(a);
+  const student=a.role==='student';
+  const role=a.role;
+  const style=a.cap&&(a.j!==0||a.i%2===0)?'cap':(a.i+a.j)%4===2?'bun':(a.i+2*a.j)%4===1?'bob':'short';
+  const geo=window.UBeltPeople.build({role,style,shirt:a.shirt,pants:a.pants,skin:a.skin,hairColor:a.hair,cap:a.cap,
+    extra:a.extra,fit:role==='guard'||role==='vendor'?1.055:student?.95:1,skirt:student&&a.i%2===0});
+  const built=window.UBeltPeople.rig(geo);
+  built.mesh.name='street-tailored-'+role; built.mesh.visible=false;scene.add(built.mesh);tailored.set(a,built);
+  return built;
+ }
  function update(time,x,z,lite,hour=null,density='normal'){
-  body.count=heads.count=pails.count=jackets.count=0;
+  body.count=heads.count=pails.count=jackets.count=shade.count=0;
   const range=lite?64:112;
+  for(const r of tailored.values())r.mesh.visible=false;
+  const actors=[];
   for(const a of life.people){
    if(hour!==null&&!onDuty(a,hour))continue;
    if(window.UBeltQuality&&!window.UBeltQuality.show(a,density,lite))continue;
    if((a.p.x-x)**2+(a.p.z-z)**2>range**2)continue;
-   const p=pose(a,time),sn=Math.sin(p.h),cs=Math.cos(p.h),scale=a.shape;
-   const near=(p.x-x)**2+(p.z-z)**2<(lite?28:52)**2;
+   const p=pose(a,time);
+   actors.push({a,p,d:(p.x-x)**2+(p.z-z)**2});
+  }
+  actors.sort((a,b)=>a.d-b.d);
+  for(const [i,{a,p,d}] of actors.entries()){
+   const sn=Math.sin(p.h),cs=Math.cos(p.h),scale=a.shape;
+   const near=d<(lite?23:38)**2&&i<(lite?3:7);
+   if(near){
+    const r=detail(a),m=r.mesh;
+    m.visible=true;m.position.set(p.x,p.bob*.50,p.z);m.scale.setScalar(scale);m.rotation.y=p.h;
+    for(let n=0;n<2;n++){
+     const side=n?1:-1;
+     r.legs[n].rotation.x=-side*p.step*.88;
+     r.arms[n].rotation.x=-side*p.step*.63-(n?p.serve*1.83:0);
+     r.arms[n].rotation.z=side*(.05+(n&&p.serve>.75?.20:0));
+    }
+   }
+   if(d<45**2){
+    o.rotation.set(0,p.h,0);o.position.set(p.x,.041,p.z);
+    o.scale.set(.67*scale,1,(.51+.23*Math.abs(p.step))*scale);o.updateMatrix();
+    shade.setMatrixAt(shade.count++,o.matrix);
+   }
    const put=(mesh,dx,y,dz,w,h,d,c,rx=0,rz=0)=>{
     o.rotation.set(rx,p.h,rz,'YXZ');o.position.set(p.x+(dx*cs+dz*sn)*scale,y*scale+p.bob,p.z+(-dx*sn+dz*cs)*scale);o.scale.set(w*scale,h*scale,d*scale);o.updateMatrix();
     const n=mesh.count++;mesh.setMatrixAt(n,o.matrix);mesh.setColorAt(n,col.set(c));
    };
-   put(near?jackets:body,0,1.14,0,.38,.447,.24,a.shirt);
-   put(body,0,.881,0,.287,.244,.181,a.pants);
-   put(body,0,1.367,.01,.101,.117,.109,a.skin);
-   put(heads,0,1.50,.02,.237,.278,.223,a.skin);
-   put(heads,0,1.614,-.039,.241,.163,.224,a.hair);
-   if(a.cap&&near){
-    put(heads,0,1.632,-.003,.26,.146,.265,a.cap);
-    put(body,0,1.572,.137,.217,.026,.15,a.cap);
-   }
-   for(const side of [-1,1]){
-    const k=side*p.step,arm=side===1?p.serve:0;
-    put(near?jackets:body,side*.103,.45,k*.32,.146,.647,.16,a.pants,-k);
-    put(body,side*.103,.071,k*.69+.042,.155,.122,.238,'#353433',k*.31);
-    if(near){
-     const bend=-k-arm*2.08;
-     // Shoulder, sleeve and forearm share a pivot so raised hands don't detach.
-     const ay=1.267, ax=side*.208, az=.004;
-     const link=(mesh,m,len,w,d,c)=>{
-      put(mesh,ax,ay-Math.cos(bend)*m,az-Math.sin(bend)*m,w,len,d,c,bend);
-     };
-     link(jackets,.084,.16,.127,.136,a.shirt);
-     link(body,.237,.268,.073,.08,a.skin);
-    }else put(body,side*.239,1.091,-k*.16,.105,.37,.112,a.shirt,-k);
+   if(!near){
+    put(jackets,0,1.14,0,.374,.451,.237,a.shirt);
+    put(body,0,.881,0,.278,.205,.174,a.pants);
+    put(body,0,1.367,.01,.088,.11,.10,a.skin);
+    put(heads,0,1.499,.018,.209,.247,.198,a.skin);
+    put(heads,0,1.601,-.031,.215,.124,.20,a.cap||a.hair);
+    for(const side of [-1,1]){
+     const k=side*p.step;
+     put(body,side*.100,.451,k*.30,.142,.649,.155,a.pants,-k);
+     put(body,side*.100,.071,k*.64+.041,.145,.118,.229,'#353433',k*.31);
+     put(body,side*.221,1.097,-k*.14,.09,.425,.09,a.shirt,-k);
+    }
+    if(a.extra==='pack'||a.extra==='delivery')
+     put(body,0,1.12,-.154,.277,.315,.146,a.extra==='delivery'?'#ba5743':'#506e6b');
    }
    if(!a.j&&a.p.food==='TAHO'){
     put(body,0,1.43,-.055,1.29,.039,.042,'#9a784d');
@@ -225,18 +257,13 @@ function install(scene,life){
      put(pails,s*.59,1.002,-.055,.285,.024,.285,'#d8ddd8');
     }
    }
-   if(a.extra==='pack'||a.extra==='delivery')put(body,0,1.12,-.18,.31,.34,.18,a.extra==='delivery'?'#ba5743':['#896b43','#506e6b','#736080'][a.i%3]);
-   if(near&&a.extra==='satchel')put(body,-.24,.88,.01,.19,.26,.17,'#735745',0,-.1);
-   if(near&&a.extra==='badge')put(body,.075,1.25,.136,.055,.056,.017,'#ddbd6f');
-   if(near&&a.extra==='vest')for(const dx of [-.087,.087])put(body,dx,1.16,.135,.041,.31,.012,'#ebce5c');
-   if(near&&a.extra==='cloth')put(body,-.116,1.285,.163,.11,.28,.037,'#d3c093',.08);
    if(near&&a.extra==='broom'){
     const rx=-.23+p.serve*.31;
     put(body,.32,.58,.23,.034,.92,.039,'#847151',rx,-.22);
     put(body,.43,.128,.13,.133,.17,.046,'#9e7850',rx,-.22);
    }
   }
-  for(const mesh of [body,heads,pails,jackets]){
+  for(const mesh of [body,heads,pails,jackets,shade]){
    mesh.instanceMatrix.needsUpdate=true;
    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
   }

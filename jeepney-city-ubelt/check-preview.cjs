@@ -104,6 +104,7 @@ for(const [a,b] of cuts){
 }
 env.window.WORLD={};env.window.UBeltCore=C;env.window.UBeltTurns=require('./ubelt-turns.js');
 for(const f of ['ubelt-life.js','ubelt-world.js'])vm.runInNewContext(fs.readFileSync(__dirname+'/'+f,'utf8'),env);
+vm.runInNewContext(fs.readFileSync(__dirname+'/ubelt-people.js','utf8'),env);
 vm.runInNewContext(fs.readFileSync(__dirname+'/ubelt-quality.js','utf8'),env);
 const life=env.window.WORLD.streetLife, Life=env.window.UBeltLife, Q=env.window.UBeltQuality;
 A.ok(life.people.filter(a=>Q.show(a,'low',true)).length<life.people.filter(a=>Q.show(a,'high',false)).length);
@@ -148,11 +149,23 @@ for(const a of life.people)for(let t=0;t<24;t+=.125){
  }
 }
 const lifeScene=new THREE.Scene(), stepLife=Life.install(lifeScene,life);
+const people=env.window.UBeltPeople;
+const geometry=people.build({role:'student',skirt:true,extra:'pack',style:'bob'});
+A.ok(geometry.index.count/3<1800&&geometry.index.count/3>600);
+A.ok(geometry.attributes.position.array.every(Number.isFinite));
+A.equal(geometry.attributes.position.count,geometry.attributes.skinWeight.count);
+A.ok([...geometry.attributes.skinIndex.array].every(x=>x<5));
+const rig=people.rig(geometry);
+A.ok(rig.mesh.isSkinnedMesh&&rig.arms.length===2&&rig.legs.length===2);
 stepLife(4,life.places[0].x,life.places[0].z,true);
-A.equal(lifeScene.children.length,4);
-for(const o of lifeScene.children){A.ok(o.count>=0&&o.count<o.instanceMatrix.count);A.ok(o.instanceMatrix.array.every(Number.isFinite));}
+A.equal(lifeScene.children.filter(o=>o.isInstancedMesh).length,5);
+const detail=lifeScene.children.filter(o=>o.isSkinnedMesh&&o.visible);
+A.ok(detail.length>0&&detail.length<=3);
+for(const o of lifeScene.children.filter(o=>o.isInstancedMesh)){
+ A.ok(o.count>=0&&o.count<=o.instanceMatrix.count);A.ok(o.instanceMatrix.array.every(Number.isFinite));
+}
 stepLife(9,-3000,3000,true);
-A.ok(lifeScene.children.every(o=>o.count===0),'crowd outside render range should not draw');
+A.ok(lifeScene.children.every(o=>o.isInstancedMesh?o.count===0:!o.visible),'crowd outside render range should not draw');
 const scene=new THREE.Scene(), perfW={onRoad:road.onRoad,camPoles:[],barriers,streetLife:life};
 env.window.UBeltRender.build(scene,perfW);
 const chunks=scene.children.filter(o=>o.name.startsWith('ubelt-'));
