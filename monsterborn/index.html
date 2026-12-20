@@ -252,7 +252,7 @@
 </script>
 <!-- ronin-touch:end -->
 
-<meta name="monsterborn-build" content="phase13-04-overlay1-input2">
+<meta name="monsterborn-build" content="phase13-04-wood1-input2">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Monsterborn: Fang to Crown</title>
 <meta name="description" content="Wake as a goblin in Greenmire. Name your companions, defend your village and choose your evolution in this offline pixel RPG.">
@@ -780,6 +780,7 @@ body:has(#updateGame:not([hidden])) #toast{visibility:hidden}
  .stage #dock [data-a="atk"]{grid-area:2/3;font-size:12px;background:#592623ed}
  .stage #dock [data-a="skill"]{grid-area:1/3;width:46px;justify-self:end;background:#163245ec}
  .stage #dock [data-a="use"]{grid-area:2/2;height:48px;background:#162a26ed}
+ .stage #dock [data-a="use"].active{background:#3a5738ed}
  .stage #dock [data-a="dodge"]{grid-area:1/2;width:46px}
  .stage #dock [data-a="eat"]{grid-area:2/1;height:46px;background:#192b25ed}
  .stage:has(#dlg:not([hidden])) #dock .pads button{pointer-events:none}
@@ -1161,7 +1162,29 @@ function contextTarget(){
  if(available(SSNPC)&&dist(P,SSNPC)<80)return SSNPC
  return mobs.find(m=>canFeed(m)&&dist(P,m)<76)||null
 }
-function actionLabel(o){
+function gatherKind(node){
+ if(!node||node.id)return 0
+ const tx=node.x>>5,ty=node.y>>5
+ if(tx<=1||ty<=1||tx>=MW-2||ty>=MH-2)return 0
+ const t=get(tx,ty)
+ return t===1||t===7?t:0
+}
+function gatherChoice(other){
+ if(chamberView||nearestHostile(P.x,P.y,meleeReach()+26))return null
+ const picked=P.tgt?.resource||selectedNode
+ if(gatherKind(picked))return picked
+ if(other||P.tgt?.resource||P.tgt?.m||P.tgt?.mapTrip)return null
+ let best=null,distance=pr()+34
+ const tx=P.x>>5,ty=P.y>>5
+ for(let y=ty-2;y<=ty+2;y++)for(let x=tx-2;x<=tx+2;x++){
+   if(get(x,y)!==1&&get(x,y)!==7)continue
+   const node=tp([x,y]),d=dist(P,node)
+   if(d<=distance&&gatherKind(node)&&(!woodland||inGrove(node))){best=node;distance=d}
+ }
+ return best
+}
+function actionLabel(o,node){
+ if(node)return gatherKind(node)===1?'Chop':'Mine'
  if(!o)return 'Use'
  if(o===fallenRogue)return 'Search'
  if(o===TOTEM)return 'Build'
@@ -1350,7 +1373,7 @@ function sparkle(x,y,c){
 }
 // Cache the source alpha once. Transparent corners of a sprite are not cover.
 const spritePixels=new Map(), cover=new Map()
-let visibleThreats=[]
+let visibleThreats=[],playerCovered=false
 function engaged(m){
  return hostile(m)&&(pickEnemy||m===focus||m===P.tgt?.m||m.pursuing||m.angry||m.wind||m.rush||m.tele>0||fols.some(f=>f.foe===m))
 }
@@ -1384,9 +1407,16 @@ function canopy(o,sheet,frame,size,flip,base=o.y){
     }
     return false
   }
-  if(hides(P)||fols.some(hides)||visibleThreats.some(hides)||(shownTarget&&shownTarget!==TOTEM&&hides(shownTarget)))cover.set(key,now)
+  const hidden=hides(P)
+  // An overlap can cross the gaps between alpha-mask samples, especially
+  // when several canopies are stacked. Keep the player above that foliage.
+  const foliage=sheet==='props'&&frame!==2||sheet==='details'&&frame<=7
+  const leafOverlap=foliage&&P.y<=o.y&&P.y+9>=base-size&&Math.abs(P.x-o.x)<size/2+pr()
+  if(hidden||leafOverlap)playerCovered=true
+  if(hidden||leafOverlap||fols.some(hides)||visibleThreats.some(hides)||(shownTarget&&shownTarget!==TOTEM&&hides(shownTarget)))cover.set(key,now)
+  if(hidden||leafOverlap)return .32
   const elapsed=now-cover.get(key)
-  if(elapsed<.25)return .24+elapsed*3.04
+  if(elapsed<.25)return .32+elapsed*2.72
   cover.delete(key)
   return 1
 }
@@ -1503,8 +1533,8 @@ function updateGroveHud(){
     b.setAttribute('aria-pressed',order===b.dataset.order)
   }
   party.classList.toggle('ordered',order!=='follow'||pickEnemy)
-  const target=shownTarget=contextTarget()
-  $('action').parentElement.classList.toggle('active',!!target)
+  const target=shownTarget=contextTarget(),resource=gatherChoice(target)
+  $('action').parentElement.classList.toggle('active',!!target||!!resource)
   $('grip').parentElement.classList.toggle('pressed',P.acd>.19)
   $('magic').parentElement.classList.toggle('pressed',now-lastCast<.25)
   const wearing=rank()>0
@@ -1528,7 +1558,7 @@ function updateGroveHud(){
   $('portrait').classList.toggle('armed',!!wearing)
   $('grip').textContent=P.form==='goblin'?equipment().weapon:'Attack'
   $('magic').textContent=P.form==='goblin'?'Throw':FORMS[P.form].sk.split(' ').pop()
-  $('action').textContent=actionLabel(target)
+  $('action').textContent=actionLabel(target,resource)
   $('evade').hidden=G.q<2
   $('evade').disabled=dodgeWait>0
   $('roll').textContent=dodgeWait>0?(Math.ceil(dodgeWait*10)/10).toFixed(1)+'s':'Dodge'
@@ -2980,9 +3010,17 @@ function recruitTarget(){
 function doUse(){
  if(S==='talk'){advance();return}
  const target=contextTarget()||shownTarget
+ const node=gatherChoice(target)
+ if(node){
+   if(P.tgt?.resource===node)P.tgt.harvest=true
+   else if(dist(P,node)<=pr()+34)P.tgt={...node,t:0,path:[],resource:node,harvest:true}
+   else return
+   selectedNode=null;act.atk=0;act.queue=false;hudT=0
+   return
+ }
  if(target){approach(target);return}
  if(P.tgt?.resource)return
- toast('Tap a person or landmark to approach.')
+ toast('Tap a tree trunk, rock, person or landmark.')
 }
 const human=k=>MOB[k].human||MOB[k].sp==='human'
 const nameable=m=>!human(m.k)&&!m.raid&&!MOB[m.k].boss&&!m.boss&&!m.chief&&hostile(m)
@@ -4602,7 +4640,7 @@ function toggleMap(){
    toggleMap()
  }
 }
-const touchGuide='Tap a trail or drag to walk. Tap a foe to fight. Dodge out of red attacks.<br>Tap a trunk or rock to approach. Tap again to gather.'
+const touchGuide='Tap a trail or drag to walk. Tap a foe to fight. Dodge out of red attacks.<br>Tap a tree trunk or rock to approach, then tap Chop or Mine.'
 const controlsHint=keyboard=>matchMedia('(pointer:coarse)').matches?touchGuide:keyboard
 function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${standingLine()}<br>${nextStanding()}</p><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview==='field'?'Field test · ':G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()} · Dodge ${equipment().dodge}s${G.flags.sunsteel?' · Sunsteel pierces 3 armour':''}<br>Wood ${G.res.wood} · Stone ${G.res.stone} · Iron ${G.res.iron} · Meat ${G.res.meat}</p>
  ${soundOptions()}<div class="row"><button class="big" id="res">Resume</button><button class="big alt" id="evb" ${evolutionOpen()?"":"hidden"}>Evolution</button><button class="big alt" id="sv">Save</button><button class="big alt" id="tt">Title screen</button></div><p class="keys">${controlsHint('Move WASD/arrows · Attack J or Space · Skill K · Dodge L · Use E · Eat Q · Map M')}</p></div>`);
@@ -4763,7 +4801,8 @@ function update(dt){
        else{
          selectedNode=t.resource;P.tgt=null;hudT=0
          P.face=Math.atan2(selectedNode.y-P.y,selectedNode.x-P.x)
-         toast(selectedNode.id==='ore'?'Search to collect iron':'Tap again to gather or hold Attack')
+         toast(selectedNode.id==='ore'?'Search to collect iron':
+            gatherKind(selectedNode)===1?'Tap Chop or the trunk again for wood.':'Tap Mine or the rock again for stone.')
        }
      }
      else{
@@ -5158,6 +5197,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
 
  const markers=[]
  fieldLabels=[]
+ playerCovered=false
  for(const o of ents){
   if(o.site){paintSite(o.site);continue}
   if(o.item){groveItem(o);continue}
@@ -5224,8 +5264,19 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
     if(fighting)label(G.name,P.x,P.y+27,'#ffe695',true)
   }
   if(P.webT>0){cx.strokeStyle='rgba(240,240,240,.6)';cx.lineWidth=1;cx.beginPath();cx.arc(P.x,P.y,pr()+4,0,TAU);cx.stroke()}}}
+ if(playerCovered&&!ceremony&&S!=='falling'&&S!=='dead')playerSprite()
  for(const m of mobs)if(m.wind&&!m.dead)warning(m)
  if(woodland)groveLight();else if(!chamberView)atmosphere(camX,camY,vw,vh,fighting);
+ const gather=P.tgt?.resource||selectedNode
+ const kind=gatherKind(gather)
+ if(kind&&dist(P,gather)<T*9&&!fighting){
+   const need=kind===1?3:4,hits=thp[tid(gather.x>>5,gather.y>>5)]||0
+   cx.save()
+   cx.strokeStyle='#ffe695';cx.lineWidth=2
+   cx.beginPath();cx.ellipse(gather.x,gather.y+7,14,6,0,0,TAU);cx.stroke()
+   cx.restore()
+   label((kind===1?'Tree':'Rock')+' · '+hits+'/'+need,gather.x,gather.y-14,'#ffe695',true)
+ }
  for(const {m,f,bar} of markers)fieldMark(f||m,bar,!!f,fighting)
  const captions=fieldLabels
  fieldLabels=null
@@ -5513,7 +5564,7 @@ function questBrief(){
  if(woodland||G.q===1)return detail.length<32?detail:
    detail.includes('rogue')?'Find the fallen rogue.':'Follow the trail to camp.'
  return [null,null,!wolvesDone()?'Wolves '+G.qc+'/5 or trade 2 meat':'Return to Elder Gobb.',
-  G.res.wood<8?'Gather wood '+G.res.wood+'/8':'Build a hut at the totem.',
+  G.res.wood<8?'Tap a trunk, then Chop · '+G.res.wood+'/8 wood':'Build a hut at the totem.',
   'Name a beast or a goblin.','Visit the northern banner.','Defeat adventurers '+G.qc+'/4',
   'Palisade '+(G.bld.palisade?'✓':'✗')+'  ·  Forge '+(G.bld.forge?'✓':'✗'),'Defend the village.',
   G.flags.duel?'Win the duel.':'Find Ssarak at the lake.','Visit the Mire Clan.',
@@ -5560,7 +5611,7 @@ function titleScreen(){S='title';if(updateReady)queueMicrotask(applyUpdate);ov.c
  <p class="keys">Level 8 at camp · separate field test save</p>
  <div class="row">${hasField?'<button class="big alt" id="fieldResume">Resume field test</button>':''}
  <button class="big alt" id="fieldStart">${hasField?'Reset field test':'Start field test'}</button></div>`: ''}
- <p class="keys">${controlsHint('WASD or arrows to move · J attack · K skill · L dodge<br>E use · Q eat · M map · Esc menu<br>Click a trunk or rock twice to gather.')}<br><small id=build>Build ${build}</small></p></div>`)
+ <p class="keys">${controlsHint('WASD or arrows to move · J attack · K skill · L dodge<br>E use · Q eat · M map · Esc menu<br>Click a trunk or rock to approach, then press E to Chop or Mine.')}<br><small id=build>Build ${build}</small></p></div>`)
  if(dev){
  $('fieldStart').onclick=fieldTest
  if(hasField)$('fieldResume').onclick=()=>{
