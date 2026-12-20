@@ -54,3 +54,8 @@ Two licensed Manila-area field recordings are bundled locally as positional, sho
 ### Preview 12 · Living sidewalks (Phase C)
 
 Street actors use age- and role-specific silhouettes, including uniformed students with backpacks, commuters, parents and children, guards, a cleaner with a broom, a courier, traffic staff, and barkers who gesture. A limited shared set of body meshes uses distance-based limb detail, with waits at sidewalk destinations and staggered walking. These figures are scenery: they do not enter traffic or replace real fare-paying passenger queues. Existing passenger hails and boarding use their original stop logic.
+
+
+### Preview 13 · Daily routines (Phase D)
+
+Time windows govern the vendor models and sidewalk roles: morning taho, midday food and deliveries, afternoon carts and campus crowds, and a balut stall with warm storefront lighting in the evening. Two additional traffic slots can become active in the afternoon, away from the player. School dismissal now uses the existing UST · España loading zone on each playable loop; not a blanket expansion of the school radius and not an assertion about the real campus timetable. Dawn, daytime and evening use the same existing career clock, saves and fare rules. On devices with a local Tagalog voice, vendor calls and route announcements are optional, distance-scaled, and share the Voices slider with passenger lines. No cloud speech or bundled spoken recordings.

@@ -130,6 +130,7 @@ function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
   }
  }
  const palette=['#b9aa90','#b8b0a2','#b39e85','#c3b69b','#a5a69b','#a88f78','#ac9f90','#c7b9a1','#a5aba1'];
+ const shopLights=geometryBatch('shop-lamps',205);
  const storefrontKinds=[
   ['SARI-SARI','#934b40','grille'],['TAPSILOG · TURO-TURO','#736e3f','dine'],
   ['PANADERYA','#8e5845','bread'],['XEROX · PRINT','#465878','print'],
@@ -165,6 +166,8 @@ function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
   b(0,2.42,.09,width+.13,.43,.19,c);
   storefrontSign(p,r,dx,width,index);
   const awning=Math.min(.8,Math.max(.24,gap-1.45));
+  const lamp=local(p,r,dx,.21+awning*.34);
+  box(lamp[0],2.105,lamp[1],width*.68,.030,.044,'#f7d480',r,shopLights);
   for(let i=0;i<9;i++)b((i-4)*width/9,2.155+(i%2)*.017,.14+awning*.5,width/9,.045,awning,i%2?'#d1ba8f':c);
   b(-width*.46,1.13,.151,.054,2.18,.067,'#a49b82');
   b(width*.46,1.13,.151,.054,2.18,.067,'#a49b82');
@@ -281,21 +284,26 @@ function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
   B(p,r,x,y-h*.49,z+.145,w+.23,.14,.35,trim,trimGeo);
   B(p,r,x,y,z+.128,.052,h*.78,1,'#bab6a2',flatGeo);
  }
- function plaque(p,r,y,z,text,w,sheet='#594632',color='#f0d99d',x=0,h=w*.155){
+ function plaque(p,r,y,z,text,w,sheet='#594632',color='#f0d99d',x=0,h=w*.155,parent=scene){
   const cv=document.createElement('canvas');cv.width=768;cv.height=120;const ctx=cv.getContext('2d');ctx.fillStyle=sheet;ctx.fillRect(0,0,768,120);ctx.strokeStyle=color;ctx.lineWidth=4;ctx.strokeRect(7,7,754,106);
   ctx.font='700 43px Georgia';ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,384,62,710);
-  const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tx,side:T.DoubleSide,toneMapped:false}));const q=local(p,r,x,z);m.position.set(q[0],y,q[1]);m.rotation.y=r;scene.add(m);
+  const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tx,side:T.DoubleSide,toneMapped:false}));const q=local(p,r,x,z);m.position.set(q[0],y,q[1]);m.rotation.y=r;parent.add(m);
  }
 
  // Fictional food stalls scoped to sampled, drive-clear sidewalk pockets.
  const wheelGeo=new T.CylinderGeometry(.28,.28,.093,12).rotateZ(Math.PI/2);
  const wheelHub=new T.CylinderGeometry(.087,.087,.11,8).rotateZ(Math.PI/2);
  const parasol=new T.ConeGeometry(1,1,8);
+ const stallMeshes=[];
  for(const q of W.streetLife?.places||[]){
   const p=[q.x,q.z],r=q.face,[c,awn,food]=q.colors;
   if(q.food==='TAHO')continue; // Shoulder yoke and two aluminum pails travel with the vendor.
-  const b=(x,y,z,w,h,d,col,g)=>B(p,r,x,y,z,w,h,d,col,g);
-  const sign=(name,y,z,w=1.65)=>plaque(p,r,y,z,name,w,c,'#fff1cf',0,.24);
+  const stall=new T.Group(), tile=geometryBatch('food-stall',4000);
+  const b=(x,y,z,w,h,d,col,g=boxGeo)=>{
+   const pt=local(p,r,x,z);shape(g,pt[0],y,pt[1],w,h,d,col,r,tile);
+  };
+  const sign=(name,y,z,w=1.65)=>plaque(p,r,y,z,name,w,c,'#fff1cf',0,.24,stall);
+  const place=()=>{tile.build(stall);scene.add(stall);stallMeshes.push({stall,q});};
   const wheel=(x,z,y=.29,scale=1)=>{
    b(x,y,z,scale,scale,scale,'#33363a',wheelGeo);
    b(x,y,z,scale,scale,scale,'#c7c6b6',wheelHub);
@@ -307,7 +315,7 @@ function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
    b(0,.99,-.14,.04,1,.04,'#79694d');b(0,1.48,-.14,.95,.039,.038,'#8e7b58');
    for(let j=0;j<5;j++)for(let k=0;k<5;k++)
     b((j-2)*.166+Math.abs(k-2)*.022,1.45-k*.085,-.12,.062,.075,.064,k%4===0?'#cfd6a3':food,ballGeo);
-   continue;
+   place();continue;
   }
   if(q.food==='BALUT'){
    b(0,.26,0,.46,.52,.42,'#724e3a');b(0,.61,0,.68,.45,.65,c,cycleGeo);
@@ -315,7 +323,7 @@ function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
    b(0,.855,0,.70,.061,.67,'#afa18a',cycleGeo);
    for(let i=0;i<5;i++)b((i-2)*.103,.906,.05,.082,.103,.084,food,ballGeo);
    b(.28,1.17,-.16,.033,.62,.033,'#53473d');b(.28,1.46,-.16,.17,.18,.17,'#e8be75');
-   sign('BALUT',.63,.35,.53);continue;
+   sign('BALUT',.63,.35,.53);place();continue;
   }
   if(ice){
    b(0,.66,-.01,1.44,.68,.66,c);b(0,.54,.343,1.32,.081,.035,'#efb33e');
@@ -330,7 +338,7 @@ function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
    b(.52,1.63,-.22,.035,1.55,.035,'#a7946c');
    b(.43,2.236,-.22,.91,.26,.86,awn,parasol);
    b(.43,2.14,-.22,1.76,.11,1.64,c,cycleGeo);
-   sign('SORBETES',.739,.347,1.17);continue;
+   sign('SORBETES',.739,.347,1.17);place();continue;
   }
   // Open frying counter, fruit table and drinks trolley have different silhouettes.
   const tall=!fruit&&q.food!=='TUBIG · MERYENDA';
@@ -383,6 +391,7 @@ function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
     }
    }
   }
+  place();
  }
  const stone='#c2a67d', trim='#dec5a0', dark='#aa8e69';
  // A true open arch: the opening has no hidden wall and can be walked through.
@@ -660,6 +669,17 @@ B(arch,ar,0,8.16,0,12.8,.64,2.85,stone);
  }
  const ground=new T.Mesh(new T.PlaneGeometry(3100,3100),new T.MeshLambertMaterial({color:'#a5a58c'}));ground.rotation.x=-Math.PI/2;ground.position.set(-270,-.15,210);scene.add(ground);
  W.liveRoadMaterial=surfaces.build(scene);world.build(scene);small.build(scene);
+ shopLights.build(scene,true);
+ const lamps=scene.children.filter(o=>o.name.startsWith('ubelt-shop-lamps-'));
+ W.drawMarketStalls=(x,z,hour,lite)=>{
+  const reach=lite?133:190;
+  for(const {stall,q} of stallMeshes)stall.visible=(q.x-x)**2+(q.z-z)**2<reach**2&&(hour===null||window.UBeltLife.open(q.food,hour));
+  const dark=hour!==null&&(hour%24>=17.8||hour%24<6.1);
+  for(const o of lamps){
+   const {center,radius}=o.geometry.boundingSphere;
+   o.visible=dark&&(center.x-x)**2+(center.z-z)**2<(reach+radius)**2;
+  }
+ };
  const detail=scene.children.filter(o=>o.name.startsWith('ubelt-detail-'));
  W.drawDetail=(x,z,lite)=>{
   const limit=lite?345:500;

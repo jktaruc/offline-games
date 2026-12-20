@@ -108,6 +108,15 @@ const life=env.window.WORLD.streetLife, Life=env.window.UBeltLife;
 A.equal(new Set(life.places.map(p=>p.food)).size,11);
 A.ok(life.people.length>=life.places.length*3&&life.people.length<40);
 A.equal(new Set(life.people.map(a=>a.role)).size,10);
+for(const r of env.window.WORLD.ROUTES){
+ const s=Life.schoolStop(r.zones);
+ A.ok(s&&r.zones.includes(s)&&s.landmark==='UST · España');
+}
+for(const h of [6.5,12.5,15.5,20.5]) A.ok(life.places.some(a=>Life.open(a.food,h)));
+A.ok(Life.open('TAHO',7)&&!Life.open('TAHO',19)&&Life.open('BALUT',19)&&!Life.open('BALUT',7));
+A.ok(Life.onDuty(life.people.find(a=>a.role==='student'),15));
+A.ok(!Life.onDuty(life.people.find(a=>a.role==='rider'),20));
+
 for(const p of life.places){
  const c=Math.cos(p.face),s=Math.sin(p.face);
  for(const u of [-1.25,0,1.25])for(const v of [-1.15,0,1.11]){

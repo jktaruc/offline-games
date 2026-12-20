@@ -853,7 +853,7 @@
   let paused = false;
   function setPause(on) {
     if (!started && on) return;
-    if (on) motionLabel();
+    if (on) {motionLabel();window.speechSynthesis?.cancel();}
     paused = on; $('#pausemenu').hidden = !on; releaseControls();
     if (on) $('#p-info').textContent = `${$('#clock').textContent} · ${T('fares so far', 'kita sa ngayon')} ₱${Math.round(career.S.income)} · boundary ₱${career.boundary()}`;
   }
@@ -873,11 +873,11 @@
   const kondText = () => { $('#k-cost').textContent = '₱' + KOND.cost; $('#k-wage').textContent = `₱${KOND.wage} ${T('per minute', 'kada minuto')}`; };
   kondText(); addEventListener('langchange', kondText);
   setHired(hired);
-  $('#mute').addEventListener('click', () => { sfx.init(); mutedFlag = !mutedFlag; CityStore.preference({muted: mutedFlag}); $('#mute').textContent = mutedFlag ? '🔇' : '🔊'; sfx.setMute(mutedFlag); if (career) career.radio.mute(mutedFlag); });
+  $('#mute').addEventListener('click', () => { sfx.init(); mutedFlag = !mutedFlag; CityStore.preference({muted: mutedFlag}); $('#mute').textContent = mutedFlag ? '🔇' : '🔊'; sfx.setMute(mutedFlag); if(mutedFlag)window.speechSynthesis?.cancel(); if (career) career.radio.mute(mutedFlag); });
   $('#mute').textContent = mutedFlag ? '🔇' : '🔊';
   for(const k of Object.keys(streetMix.v)){
     const slider=$('#mix-'+k);slider.value=streetMix.v[k];
-    slider.addEventListener('input',()=>{streetMix.v[k]=Number(slider.value);sfx.level(k,streetMix.v[k]);streetMix.save();});
+    slider.addEventListener('input',()=>{streetMix.v[k]=Number(slider.value);sfx.level(k,streetMix.v[k]);streetMix.save();if(k==='voices'&&!streetMix.v[k])window.speechSynthesis?.cancel();});
   }
   function honk() { sfx.init(); if (career && career.musicalHorn()) sfx.horn2(); else sfx.horn(); npc.honkedAt(); }
   // a shift runs between begin() and end(); the garage / summary screens sit in between
@@ -891,7 +891,7 @@
   }
   function begin() { started = true; $('#hud').hidden = false; sfx.init(); }
   function end() { if (typeof setPause === 'function') setPause(false); started = false; $('#hud').hidden = true; for (const k in keys) keys[k] = false; P.v = 0; park(false); }
-  career = window.CAREER({ setMoney: v => { money = v; }, hiredNow: v => { if (v !== undefined) setHired(v); return hired; }, clearToasts, trafficK: () => (lite ? 0.6 : 1), W, P, scene, hemi, sun, jeep, toast, sfx, pax, npc, rules, earn, money: () => money, setLength, resetToStart, begin, end,
+  career = window.CAREER({ voiceLevel:()=>streetMix.v.voices/100, setMoney: v => { money = v; }, hiredNow: v => { if (v !== undefined) setHired(v); return hired; }, clearToasts, trafficK: () => (lite ? 0.6 : 1), W, P, scene, hemi, sun, jeep, toast, sfx, pax, npc, rules, earn, money: () => money, setLength, resetToStart, begin, end,
     konduktor: { hired: () => hired, hireOrFire, KOND } });
   days = window.DAYS({ W, P, scene, hemi, career, pax, npc, rules, toast, sfx, earn, fine, money: () => money });
   career.setDays(days);
@@ -1005,7 +1005,7 @@
     }
   }
   // the ambience bed follows the clock and the day's event; the closest tricycle buzzes, panned by where it is
-  let acousticAt=0;
+  let acousticAt=0, nextStreetVoice=12;
   function ambience() {
     let tk = 0, tp = 0;
     if (started) for (const L of [npc.cars, npc.hw]) for (const c of L) {
@@ -1027,6 +1027,20 @@
       };
       const vehicles=on?npc.rivals.filter(c=>c.active).map(c=>c.mesh.position):[];
       const street=on?closest(W.streetLife.places,85):zero;
+      if(on&&!document.hidden&&ac.currentTime>nextStreetVoice){
+        let best=null;
+        const hour=career.hour();
+        for(const a of W.streetLife.people){
+          if((a.role!=='barker'&&(a.j!==0||!['TAHO','BALUT'].includes(a.p.food)))||!window.UBeltLife.onDuty(a,hour))continue;
+          const spot=window.UBeltLife.pose(a,W.streetTime||0), {volume}=at(spot,36);
+          if(volume>.07&&(!best||volume>best.volume))best={a,volume};
+        }
+        if(best){
+          const line=best.a.role==='barker'?(W.routeIndex===4?'España, Loyola!':W.routeIndex===0?'España, Cubao, Remedios!':'Morayta, Recto!'):(best.a.p.food==='TAHO'?'Tahooo!':'Baluut!');
+          career.speak(line,{distance:best.volume,localTagalog:true});
+          nextStreetVoice=ac.currentTime+42+Math.random()*24;
+        }else nextStreetVoice=ac.currentTime+3;
+      }
       sfx.streetAudio(on,{street,jeep:closest(vehicles,42),
         rail:W.nearestTrain&&on?at(W.nearestTrain,105):zero,
         bell:at({x:22,z:-123},140),hour:career?.hour()??9,roof:ev==='rain'});
@@ -1077,10 +1091,12 @@
     if (photo) photoCam(); else if (!started) showcaseCam(); else placeCamera(dt, false);   // freeCam: screenshot tool aims the camera itself
     showMarket(camera);
     hud(dt);
+    W.streetHour=started?career.hour():null;
     W.streetTime=(W.streetTime||0)+(started&&!paused&&!photo&&!reducedMotion?dt:0);
     W.updateRail?.(started&&!paused?dt:0,P.x,P.z);
     if(!mapMode){
-      W.updateStreet?.(W.streetTime,P.x,P.z,lite);
+      W.updateStreet?.(W.streetTime,P.x,P.z,lite,W.streetHour);
+      W.drawMarketStalls?.(camera.position.x,camera.position.z,W.streetHour,lite);
       W.drawDetail?.(camera.position.x,camera.position.z,lite);
       if(W.liveRoadMaterial){
         const damp=days?.D.event==='rain'?.74:1;
