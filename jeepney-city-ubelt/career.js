@@ -225,21 +225,22 @@ window.CAREER = api => {
     };
   })();
   let voiceAt = -Infinity, voiceShift = 0;
-  function speak(text) {
+  function speak(text, options) {
     if (!S.on || sfx.muted() || pax.S.t - voiceAt < 2.5) return;
     voiceAt = pax.S.t;
-    playLine(text);
+    playLine(text, options);
   }
-  const playLine = text => {
-    if (sfx.muted() || navigator.webdriver) return;
+  const playLine = (text,{distance=1,localTagalog=false}={}) => {
+    const volume=(api.voiceLevel?.()??.8)*distance;
+    if (sfx.muted() || navigator.webdriver || document.hidden || volume<=0) return;
     // Never send dialogue to a network-backed speech service.
     try {
       if (!window.speechSynthesis || speechSynthesis.speaking) return;
       const local = speechSynthesis.getVoices().filter(v => v.localService === true);
-      const voice = local.find(v => /^(fil|tl)(-|$)/i.test(v.lang)) || local.find(v => /^en-PH/i.test(v.lang));
+      const voice = local.find(v => /^(fil|tl)(-|$)/i.test(v.lang)) || (!localTagalog&&local.find(v => /^en-PH/i.test(v.lang)));
       if (!voice) return;
       const u = new SpeechSynthesisUtterance(text);
-      u.voice = voice; u.lang = voice.lang; u.rate = 1.05; u.volume = 0.8;
+      u.voice = voice; u.lang = voice.lang; u.rate = 1.05; u.volume = Math.min(1,volume);
       speechSynthesis.speak(u);
     } catch { /* Captions remain usable without speech. */ }
   };

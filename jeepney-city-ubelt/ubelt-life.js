@@ -45,6 +45,31 @@ const outfits=[
  ['student','enforcer'],['commuter','barker'],['parent','commuter'],
  ['student','commuter'],['commuter','parent']
 ];
+const hours={
+ 'TAHO':[5,10.25], 'BANANA CUE':[9,18.5], 'KWEK-KWEK':[12,20], 'SORBETES':[10,17.75],
+ 'FISH BALL · SQUID BALL':[11,21.5], 'TURON':[8,18], 'BUKO JUICE':[9,19], 'PRUTAS':[6,18.75],
+ 'TUBIG · MERYENDA':[5,23], 'BALUT':[17.25,23.75], 'SAMPAGUITA':[7,21]
+};
+function open(food,h){
+ const t=((h%24)+24)%24, win=hours[food];
+ return !!win&&t>=win[0]&&t<win[1];
+}
+function onDuty(a,h){
+ const t=((h%24)+24)%24;
+ switch(a.role){
+ case 'vendor':return open(a.p.food,t);
+ case 'student':return t>=6&&t<21&&((t>=6&&t<9.5)||(t>=11.5&&t<14)||(t>=14.5&&t<18)||(a.i%2===0&&t>=18));
+ case 'sweeper':return t<9||t>=16&&t<18;
+ case 'rider':return t>=9&&t<17;
+ case 'barker':return t>=6&&t<22;
+ case 'enforcer':return t>=6&&t<9||t>=14&&t<19;
+ case 'child':case 'parent':return t>=6&&t<9.5||t>=14&&t<18;
+ default:return t>=5&&t<23;
+ }
+}
+function schoolStop(zones){
+ return zones.find(q=>q.landmark==='UST · España')||null;
+}
 function plan(W){
  const {D}=W,stops=W.ROUTES.flatMap(r=>r.zones.map(q=>q.curb)),places=[];
  function clear(x,z){
@@ -134,10 +159,11 @@ function install(scene,life){
  const jackets=make(cloth,life.people.length*5,'street-life-clothes');
  const pails=make(new T.CylinderGeometry(.5,.43,1,10),6,'street-life-taho');
  const o=new T.Object3D(),col=new T.Color();
- function update(time,x,z,lite){
+ function update(time,x,z,lite,hour=null){
   body.count=heads.count=pails.count=jackets.count=0;
   const range=lite?64:112;
   for(const a of life.people){
+   if(hour!==null&&!onDuty(a,hour))continue;
    if((a.p.x-x)**2+(a.p.z-z)**2>range**2)continue;
    const p=pose(a,time),sn=Math.sin(p.h),cs=Math.cos(p.h),scale=a.shape;
    const near=(p.x-x)**2+(p.z-z)**2<(lite?28:52)**2;
@@ -195,5 +221,5 @@ function install(scene,life){
  }
  return update;
 }
-window.UBeltLife={plan,pose,install};
+window.UBeltLife={plan,pose,install,open,onDuty,schoolStop};
 })();

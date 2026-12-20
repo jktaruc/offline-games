@@ -217,7 +217,7 @@ window.DAYS = api => {
     D.event = D.noEvents ? null : eventFor(C.day);
     const ev = EVENTS[D.event];
     const i = (Math.imul(C.day, 2654435761) >>> 0) % W.zones.length;
-    D.stops = { school: nearest('school', 40), market: nearest('palengke', 82), plaza: nearest('plaza', 82),
+    D.stops = { school: W.geo ? window.UBeltLife.schoolStop(W.zones) : nearest('school', 40), market: nearest('palengke', 82), plaza: nearest('plaza', 82),
       hubs: [W.zones[i], W.zones[(i + Math.floor(W.zones.length / 2)) % W.zones.length]] };
     pax.start(C.service, D.stops);
     D.phase = null; rhythm();

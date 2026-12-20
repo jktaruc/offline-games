@@ -49,7 +49,10 @@ window.NPC=api=>{
  function update(dt){
   if(!ready||route!==W.ROUTE)initialize();t+=dt;
   for(const o of [...cars,...rivals]){
-   const shown=o.i===undefined||o.i<count;
+   const localHour=W.streetHour;
+   const rush=localHour!=null&&localHour>=14.5&&localHour<18?2:0;
+   const want=o.i===undefined||o.i<count+rush;
+   const shown=o.active===undefined||Math.hypot(o.mesh.position.x-P.x,o.mesh.position.z-P.z)>82?want:o.active;
    o.active=shown;if(!shown){o.mesh.visible=false;continue;}if(!o.mesh.userData.camHid)o.mesh.visible=true;
    const a=angleAt(route,o.s);
    let target=Math.max(3.3,o.goal/(1+a*1.9)), q=C.sample(route,o.s,o.lane), h=Math.atan2(q.seg.dx,q.seg.dz);

@@ -2,7 +2,7 @@
 window.UBeltAudio = (() => {
  const files={street:'manila-street.mp3',jeep:'jeepney-cabin.mp3'};
  function settings(storage){
-  const key='jc-ubelt/street-mix-v1', v={vehicles:90,ambience:80,music:90};
+  const key='jc-ubelt/street-mix-v1', v={vehicles:90,voices:80,ambience:80,music:90};
   try{
    const s=JSON.parse(storage.getItem(key)||'{}');
    for(const k of Object.keys(v))if(Number.isFinite(s?.[k]))v[k]=Math.min(100,Math.max(0,s[k]));
