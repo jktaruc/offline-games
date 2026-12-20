@@ -355,3 +355,15 @@ body.touch #map-toggle { margin-right: env(safe-area-inset-right); }
 #ub-transfer p{margin:.45rem 0}
 #ub-transfer a{color:#ffc76e}
 @media(pointer:coarse){#touch button{min-height:48px;touch-action:none}}
+
+/* Optional steering-side and size adjustments. Safe areas still bound the thumb rows. */
+body.touch[data-ronin-steer-side="right"] :is(#virtual-wheel,#pads #park){left:auto;right:calc(24px + env(safe-area-inset-right))}
+body.touch[data-ronin-steer-side="right"] .steer button:first-child{left:auto;right:calc(116px + env(safe-area-inset-right))}
+body.touch[data-ronin-steer-side="right"] .steer button:last-child{left:auto;right:calc(18px + env(safe-area-inset-right))}
+body.touch[data-ronin-steer-side="right"] .pedals .gas{right:auto;left:calc(18px + env(safe-area-inset-left))}
+body.touch[data-ronin-steer-side="right"] .pedals .brake{right:auto;left:calc(126px + env(safe-area-inset-left))}
+body.touch[data-ronin-steer-side="right"] #horn{right:auto;left:calc(40px + env(safe-area-inset-left))}
+body.touch[data-ronin-control-size="small"] :is(#virtual-wheel,.steer button,.pedals button,#horn){scale:.88}
+body.touch[data-ronin-control-size="large"] :is(#virtual-wheel,.steer button,.pedals button,#horn){scale:1.08}
+#pausemenu .drive-settings .ronin-input-settings{grid-column:1/-1}
+#pausemenu .panel{max-height:calc(100vh - 38px);max-height:calc(100dvh - 38px);overflow:auto;overscroll-behavior:contain}

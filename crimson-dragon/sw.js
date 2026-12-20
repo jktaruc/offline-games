@@ -1,4 +1,4 @@
-const name="crimson-dragon-v1-touch1";
+const name="crimson-dragon-v1-input2";
 self.addEventListener("install",e=>e.waitUntil(caches.open(name).then(c=>c.addAll(["./","index.html","Crimson-Dragon.glb"])).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",e=>{

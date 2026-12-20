@@ -1,4 +1,4 @@
-const cacheName = 'ronin-converter-v3-touch1'
+const cacheName = 'ronin-converter-v3-input2'
 self.addEventListener('install', event => event.waitUntil(
   caches.open(cacheName).then(cache => cache.addAll(["./","index.html","skill.html","link.html","Link-Skill.glb","Link.glb","../bloomwater/icon.png"])).then(()=>self.skipWaiting())
 ))

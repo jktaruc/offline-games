@@ -358,6 +358,26 @@
       distance:['near','normal','far'].includes(s.distance)?s.distance:'normal'};
   }catch{}
   let steerSensitivity=settings.sensitivity, camMode=0, parking=false;
+  const mobileInput=window.RoninMobileInput, mobilePrefs=mobileInput?.preferences('jeepney-city-ubelt');
+  let mobileSettings=mobilePrefs?.get();
+  const applyMobile=next=>{
+    mobileSettings=next;
+    document.body.dataset.roninSteerSide=next.hand;
+    document.body.dataset.roninControlSize=next.size;
+  };
+  if(mobileInput){
+    mobileInput.engineAdapter('three',{release:()=>releaseControls()});
+    applyMobile(mobileSettings);
+    if(matchMedia('(pointer: coarse)').matches||/[?&]touch\b/.test(location.search)){
+      mobileInput.settingsPanel(document.querySelector('#pausemenu .drive-settings'),mobilePrefs,[
+        ['hand','Steering side',[['left','Left'],['right','Right']]],
+        ['size','Control size',[['small','Small'],['normal','Default'],['large','Large']]],
+        ['haptics','Parking brake vibration','bool'],
+        ['shake','Camera shake','bool']
+      ],applyMobile,{offerFullscreen:true});
+    }
+  }
+
   const parkButton=$('#park');
   function park(on=!parking){
     parking=on;parkButton.setAttribute('aria-pressed',String(on));
@@ -378,7 +398,7 @@
   let kick = 0, camRoll = 0, fovPunch = 0, camPull = 1;   // camera feel: braking kick, roll in turns, crash punch, eased pole/building pull-in
   const local = (lx, y, lz) => new THREE.Vector3(P.x + lx * Math.cos(P.h) + lz * Math.sin(P.h), y, P.z - lx * Math.sin(P.h) + lz * Math.cos(P.h));
   function placeCamera(dt, snap) {
-    if (reducedMotion) { kick = camRoll = fovPunch = 0; fovS = baseFov; }
+    if (reducedMotion||mobileSettings?.shake===false) { kick = camRoll = fovPunch = 0; if(reducedMotion)fovS = baseFov; }
     if (camMode === 2) {
       const x=local(0,33,-23-Math.max(0,P.v)*.12), target=local(0,0,13);
       if(W.inBlock(x.x,x.z))x.y=55;
@@ -395,7 +415,7 @@
     if (camMode === 1) {   // driver's seat: left side (+x is the jeep's left)
       camera.position.copy(local(0.55, 2.0, 1.7)); camera.lookAt(local(0.45 - P.steer * 1.5, 1.7 - kick * 0.35, 14));   // braking: a small nod
       camera.rotateZ(camRoll * 0.5);
-      if (!reducedMotion && shake) camera.position.y += (Math.random() - 0.5) * shake * 0.3;
+      if (!reducedMotion && mobileSettings?.shake!==false && shake) camera.position.y += (Math.random() - 0.5) * shake * 0.3;
       cockpit.userData.wheel.rotation.z = P.steer * 1.2;
       return;
     }
@@ -427,7 +447,7 @@
     }
     camPull = snap || tMin < camPull ? tMin : camPull + (tMin - camPull) * Math.min(1, dt * 5);   // pull in at once, ease back out
     if (camPull < 0.999) { const t = Math.max(0.3, camPull); camera.position.x = P.x + vx * t; camera.position.z = P.z + vz * t; }
-    if (!reducedMotion && shake) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
+    if (!reducedMotion && mobileSettings?.shake!==false && shake) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
     camera.lookAt(camLook); camera.rotateZ(camRoll);
     camClear();
   }
@@ -722,7 +742,7 @@
   $('#horn').addEventListener('pointerdown', e => { e.preventDefault(); honk(); });
   // drag steering: on a touch screen, put a finger anywhere on the road view and slide left/right
   let dragSteer = null, dragId = null, dragX0 = 0, wheelId=null, wheelSteer=null, wheelX=0;
-  parkButton.addEventListener('click',()=>{if(driving())park();});
+  parkButton.addEventListener('click',()=>{if(driving()){park();mobileInput?.haptic(mobileSettings,parking?22:12);}});
   wheel.addEventListener('pointerdown',e=>{
     if(!driving()||wheelId!==null)return;
     e.preventDefault();wheelId=e.pointerId;wheelX=e.clientX;wheelSteer=0;
