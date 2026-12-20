@@ -64,3 +64,8 @@ Time windows govern the vendor models and sidewalk roles: morning taho, midday f
 ### Preview 14 · A short driver break (Phase E)
 
 Teal Pahinga pull-outs mark validated curb spots near vendors. Park, apply the parking brake and open Pause to buy a snack/drink during that vendor's hours. Once per shift, optional, charged in the existing receipt. No hunger or pressure to buy. Rest and fuel still use the existing pause and refuelling systems. Larger encounters and collectible ornaments are not introduced.
+
+
+### Preview 15 · Quality controls and regression pass (Phase F)
+
+Garage → Graphics and street density adds Auto, Low, Medium and High render presets and independent sidewalk/traffic density settings. Low reduces animated detail and disables shadows; Medium caps pixel ratio and halves the shadow-map width. Auto keeps the existing measured fallback. Game routes, passengers, saves and free-edition restrictions are unaffected by sidewalk setting changes. Texture-atlased shop signs, near/far character detail, 14 pooled traffic vehicles and at most two active sampled audio sources keep the added workload bounded.

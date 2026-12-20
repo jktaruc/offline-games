@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="ubelt-preview-14-input2" data-edition="free">
+<html lang="en" data-build="ubelt-preview-15-input2" data-edition="free">
 <head>
   <meta name="robots" content="noindex" />
   <meta charset="utf-8" />
@@ -282,7 +282,7 @@
 
   <div id="garage" data-testid="garage" class="screen">
     <div class="panel wide">
-      <h1>Jeepney <span>City 2.0</span></h1><p class="ub-route">UNIVERSITY BELT · FREE PREVIEW 14</p>
+      <h1>Jeepney <span>City 2.0</span></h1><p class="ub-route">UNIVERSITY BELT · FREE PREVIEW 15</p>
       <p class="tag">UST to Morayta on real Manila streets. Drive your route. Pick up passengers at the loading zones, give the right change, pay the boundary, keep the rest.</p>
       <div class="g-top"><b id="g-day">Day 1</b><span><span id="g-sav-l">Savings</span> <b id="g-money">₱0</b></span><button id="g-lang" class="small" aria-label="Language">🌐 Filipino</button></div>
       <div id="first-run" hidden><b></b><span></span></div>
@@ -326,6 +326,13 @@
      <label class="small filebtn">Import a copy<input type="file" id="ub-import" accept=".json,application/json" hidden></label>
      <button id="ub-backup" class="small" type="button">Back up this preview</button><p id="ub-save-status" role="status"></p>
      <p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="./ubelt-map.json" download>Map data (ODbL)</a> · <a href="./THIRD_PARTY.txt">Asset credits</a>. Stops, building details and the return loop are adapted for play, not a transit guide.</p></details>
+      <details id="city-quality"><summary>Graphics and street density</summary>
+        <fieldset class="drive-settings"><legend>Performance</legend>
+          <label for="city-graphics">Graphics preset</label><select id="city-graphics"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+          <label for="city-pedestrians">Sidewalk crowds</label><select id="city-pedestrians"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option></select>
+          <label for="city-traffic">Traffic density</label><select id="city-traffic"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option></select>
+        </fieldset>
+      </details>
       <button id="start" disabled data-testid="start-shift" class="primary">Start driving!</button>
       <button id="g-reset" class="small reset">🔄 New game</button>
       <p class="help">Optional: park in a teal Pahinga bay and open Pause to buy a snack or drink when a vendor is open.</p>
@@ -494,6 +501,7 @@ window.cityRandom = () => Math.random();
   <script src="./ubelt-turns.js"></script>
   <script src="./ubelt-life.js"></script>
   <script src="./ubelt-audio.js"></script>
+  <script src="./ubelt-quality.js"></script>
   <script src="./ubelt-scene.js"></script>
   <script src="./ubelt-world.js"></script>
   <script src="./ubelt-fallback.js"></script>
