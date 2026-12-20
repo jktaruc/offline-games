@@ -50,8 +50,8 @@ window.NPC=api=>{
   if(!ready||route!==W.ROUTE)initialize();t+=dt;
   for(const o of [...cars,...rivals]){
    const localHour=W.streetHour;
-   const rush=localHour!=null&&localHour>=14.5&&localHour<18?2:0;
-   const want=o.i===undefined||o.i<count+rush;
+   const rush=localHour!=null&&localHour>=14.5&&localHour<18;
+   const want=o.i===undefined||o.i<window.UBeltQuality.vehicles(count,W.trafficDensity,rush,W.lowTraffic);
    const shown=o.active===undefined||Math.hypot(o.mesh.position.x-P.x,o.mesh.position.z-P.z)>82?want:o.active;
    o.active=shown;if(!shown){o.mesh.visible=false;continue;}if(!o.mesh.userData.camHid)o.mesh.visible=true;
    const a=angleAt(route,o.s);

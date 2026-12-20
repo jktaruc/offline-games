@@ -63,7 +63,7 @@ window.UBeltCanvas=(canvas,W,read)=>{
     ctx.fillStyle=q.colors[0];ctx.fillRect(-1,-.96,2,1.91);
     ctx.fillStyle=q.colors[1];ctx.fillRect(-.72,-.84,.56,1.74);ctx.fillRect(.18,-.84,.56,1.74);ctx.restore();
    }
-   for(const a of W.streetLife.people)if(near(a.p)&&(W.streetHour==null||window.UBeltLife.onDuty(a,W.streetHour))){
+   for(const a of W.streetLife.people)if(near(a.p)&&window.UBeltQuality.show(a,W.streetDensity,true)&&(W.streetHour==null||window.UBeltLife.onDuty(a,W.streetHour))){
     const q=window.UBeltLife.pose(a,W.streetTime||0);
     if(!a.j&&a.p.food==='TAHO'){
      for(const side of [-1,1])mark(q.x+Math.cos(q.h)*side*.56,q.z-Math.sin(q.h)*side*.56,'#c4cbcb',.20);

@@ -9,7 +9,26 @@
   if (!window.JEEPNEY_GLB || !window.PROPS_GLB || !window.TEX ||
       !window.THREE?.GLTFLoader || !W || !window.CityDetails || typeof window.FULL !== 'boolean') return CityBoot.fail('files');
   const opts = new URLSearchParams(location.search);
-  let lowGraphics = opts.has('lite');
+  const quality=window.UBeltQuality.load({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
+  const preset=opts.has('lite')?'low':quality.value.graphics;
+  let lowGraphics = preset==='low';
+  W.streetDensity=quality.value.pedestrians;
+  W.trafficDensity=quality.value.traffic;
+  for(const key of Object.keys(quality.value)){
+    const el=$('#city-'+key);el.value=quality.value[key];
+    el.addEventListener('change',()=>{
+      if($('#garage').hidden || window.CityUpdates?.busy)return;
+      quality.value[key]=el.value;
+      if(key==='pedestrians')W.streetDensity=el.value;
+      if(key==='traffic')W.trafficDensity=el.value;
+      if(!quality.save())return;
+      if(key==='graphics'){
+        opts.delete('lite');
+        const qs=opts.toString();
+        location.replace(location.pathname+(qs?'?'+qs:'')+location.hash);
+      }
+    });
+  }
   function getGL(low) {
     const options = { antialias: !low, alpha: true, depth: true, stencil: true };
     try { return canvas.getContext('webgl2', options) || canvas.getContext('webgl', options); }
@@ -26,7 +45,8 @@
   try { renderer = mapMode ? window.UBeltCanvas(canvas,W,()=>({P,pax,npc,mode:camMode,started,paint:jeep.userData.body.color.getHex(),checkpoint:days.D.cp})) : new THREE.WebGLRenderer({ canvas, context, antialias: !lowGraphics }); }
   catch { return CityBoot.fail('gpu'); }
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
-  renderer.setPixelRatio(Math.min(matchMedia("(pointer: coarse)").matches ? 1.25 : 1.6, devicePixelRatio || 1));   // phones and iPads: fewer pixels, steadier frame rate
+  const ratioLimit=preset==='medium'?1.15:preset==='high'?1.55:matchMedia("(pointer: coarse)").matches?1.25:1.6;
+  renderer.setPixelRatio(Math.min(ratioLimit,devicePixelRatio||1));   // phones and iPads: fewer pixels, steadier frame rate
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fd4f5);
   scene.fog = new THREE.Fog(0x9fd4f5, 90, 460);   // soft haze toward the edge of town
@@ -35,7 +55,7 @@
   const sun = new THREE.DirectionalLight(0xffe2b8, 1.8); sun.position.set(80, 140, 40); scene.add(sun, sun.target);   // warm tropical sun
   // real shadows, only in a box around the jeep (cheap enough for iPads; off in low-power mode)
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
+  sun.castShadow = true; sun.shadow.mapSize.setScalar(preset==='medium'?512:1024); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 300 }); sun.shadow.camera.updateProjectionMatrix();
   const SUN_OFF = sun.position.clone();
   // sky reflections for the chrome: a painted sky/horizon/road panorama, pre-filtered once
@@ -986,13 +1006,14 @@
   function setLite() {
     lite = true; renderer.setPixelRatio(1); resize();
     renderer.shadowMap.enabled = false; sun.castShadow = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+    W.lowTraffic=true;
     npc.setCount(Math.round(npc.cars.length * 0.6));
   }
   if (lowGraphics) setLite();
   const fpsBox = params.has('fps') ? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fpsbox' })) : null;
   function perf(rawDt) {
     if (fpsBox && (fpsN++, (fpsT += rawDt) > 0.5)) { fpsBox.textContent = `${Math.round(fpsN / fpsT)} fps · ${renderer.info.render.calls} calls${lite ? ' · lite' : ''}`; fpsT = fpsN = 0; }
-    if (lite || !started || perfT > 6) return;
+    if (preset!=='auto' || lite || !started || perfT > 6) return;
     perfT += rawDt; perfN++;
     if (perfT > 6 && perfN / perfT < 40) { setLite(); toast(T('⚙️ Low-power mode: fewer pixels and cars, for smoother driving.', '⚙️ Low-power mode: mas kaunting pixel at sasakyan, para mas maayos ang takbo.')); }
   }
@@ -1113,7 +1134,7 @@
     W.streetTime=(W.streetTime||0)+(started&&!paused&&!photo&&!reducedMotion?dt:0);
     W.updateRail?.(started&&!paused?dt:0,P.x,P.z);
     if(!mapMode){
-      W.updateStreet?.(W.streetTime,P.x,P.z,lite,W.streetHour);
+      W.updateStreet?.(W.streetTime,P.x,P.z,lite,W.streetHour,W.streetDensity);
       W.drawMarketStalls?.(camera.position.x,camera.position.z,W.streetHour,lite);
       W.drawDetail?.(camera.position.x,camera.position.z,lite);
       if(W.liveRoadMaterial){

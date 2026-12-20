@@ -104,7 +104,13 @@ for(const [a,b] of cuts){
 }
 env.window.WORLD={};env.window.UBeltCore=C;env.window.UBeltTurns=require('./ubelt-turns.js');
 for(const f of ['ubelt-life.js','ubelt-world.js'])vm.runInNewContext(fs.readFileSync(__dirname+'/'+f,'utf8'),env);
-const life=env.window.WORLD.streetLife, Life=env.window.UBeltLife;
+vm.runInNewContext(fs.readFileSync(__dirname+'/ubelt-quality.js','utf8'),env);
+const life=env.window.WORLD.streetLife, Life=env.window.UBeltLife, Q=env.window.UBeltQuality;
+A.ok(life.people.filter(a=>Q.show(a,'low',true)).length<life.people.filter(a=>Q.show(a,'high',false)).length);
+A.ok(Q.vehicles(9,'low',true,true)<Q.vehicles(9,'high',true,false));
+A.equal(Q.vehicles(14,'high',true,false),14);
+A.equal(Q.load({getItem:()=>'{"graphics":"wrong","traffic":"low"}'}).value.traffic,'low');
+A.equal(Q.load({getItem:()=>'{"graphics":"wrong"}'}).value.graphics,'auto');
 A.equal(new Set(life.places.map(p=>p.food)).size,11);
 A.ok(life.people.length>=life.places.length*3&&life.people.length<40);
 A.equal(new Set(life.people.map(a=>a.role)).size,10);

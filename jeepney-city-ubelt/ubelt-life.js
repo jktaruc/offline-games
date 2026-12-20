@@ -180,11 +180,12 @@ function install(scene,life){
  const jackets=make(cloth,life.people.length*5,'street-life-clothes');
  const pails=make(new T.CylinderGeometry(.5,.43,1,10),6,'street-life-taho');
  const o=new T.Object3D(),col=new T.Color();
- function update(time,x,z,lite,hour=null){
+ function update(time,x,z,lite,hour=null,density='normal'){
   body.count=heads.count=pails.count=jackets.count=0;
   const range=lite?64:112;
   for(const a of life.people){
    if(hour!==null&&!onDuty(a,hour))continue;
+   if(window.UBeltQuality&&!window.UBeltQuality.show(a,density,lite))continue;
    if((a.p.x-x)**2+(a.p.z-z)**2>range**2)continue;
    const p=pose(a,time),sn=Math.sin(p.h),cs=Math.cos(p.h),scale=a.shape;
    const near=(p.x-x)**2+(p.z-z)**2<(lite?28:52)**2;
