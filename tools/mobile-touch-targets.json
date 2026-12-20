@@ -38,6 +38,6 @@
   "sunny-isle/index.html": {"surfaces":"#cv, #joy, #jump, #ride, #map, #buildbar button","tap":"#hud button","freePage":true},
   "through-wild-eyes/index.html": {"surfaces":"#world, #stick, #controls button, #map","tap":"#toolbar button","freePage":true},
   "through-wild-eyes-v3/index.html": {"surfaces":"#c, #mini, #stickBase, #acts button","tap":"#topR button, #photoBar button","freePage":true},
-  "tideborn/index.html": {"surfaces":"#world canvas, #world","tap":"#hud button, #layer button"},
+  "tideborn/index.html": {"surfaces":"#world canvas, #world, #hud[data-place=sea]","tap":"#hud button, #layer button"},
   "wild-parramatta-park/index.html": {"surfaces":"#world, #stick, #controls button","tap":"#toolbar button","freePage":true}
 }
