@@ -69,3 +69,8 @@ Teal Pahinga pull-outs mark validated curb spots near vendors. Park, apply the p
 ### Preview 15 · Quality controls and regression pass (Phase F)
 
 Garage → Graphics and street density adds Auto, Low, Medium and High render presets and independent sidewalk/traffic density settings. Low reduces animated detail and disables shadows; Medium caps pixel ratio and halves the shadow-map width. Auto keeps the existing measured fallback. Game routes, passengers, saves and free-edition restrictions are unaffected by sidewalk setting changes. Texture-atlased shop signs, near/far character detail, 14 pooled traffic vehicles and at most two active sampled audio sources keep the added workload bounded.
+
+
+### Preview 16 · Tailored pedestrian models
+
+Original skinned pedestrian meshes replace the capsule-like figures near the camera. Faces, hands and shoes are shaped rather than simple spheres, and uniform collars, bags, aprons, hair and hats give silhouettes that vary by role. At most three detailed sidewalk figures appear on Low and seven on other settings; farther walkers stay in the existing instanced batches. Riders and the conductor share the original geometry system, with their existing fare, walk and boarding logic preserved. No external assets or save migrations.
