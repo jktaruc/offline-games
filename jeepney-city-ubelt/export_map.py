@@ -38,7 +38,7 @@ for ident,t,ids in ways:
   rail.append([ps,1 if t.get('layer')=='1' else 2])
  if len(ps)<4 or ps[0]!=ps[-1] or any(not inside(p,65) for p in ps) or area(ps)<21:continue
  ps=ps[:-1]; x=sum(p[0] for p in ps)/len(ps);z=sum(p[1] for p in ps)/len(ps)
- if ident in ('353786663','34366389','34366381','179246611'):
+ if ident in ('353786663','34366389','34366381','179246611','119985346','18585108'):
   heritage[ident]=ps
   continue
  if 'building' in t and all(math.dist([x,z],m)>r for m,r in [([-180,-205],53),([-1,-1],13)]):
@@ -62,7 +62,8 @@ for i,t,refs in ways:
   if len(row)>3 and row[-1]==row[0]:row=row[:-1]
   stations.append([station_ids[i],row])
 assert {x[0] for x in stations}==set(station_ids.values())
-data={'bounds':bounds,'stations':stations,'crossings':mark_nodes(),'origin':[14.60842,120.99084],
+peace=next(squash([N[n] for n in refs]) for i,t,refs in ways if i=='595356825')
+data={'bounds':bounds,'stations':stations,'peaceArch':peace,'crossings':mark_nodes(),'origin':[14.60842,120.99084],
  'roads':roads,'footprints':footprints,'greens':greens,'rail':rail,'barriers':barriers,'heritage':heritage,'paths':[a,b,local],
  'landmarks':[
   ['Arch of the Centuries',point(14.60843,120.99083)],

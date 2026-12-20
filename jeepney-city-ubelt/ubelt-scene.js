@@ -153,6 +153,9 @@ function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
       B(pt,r,dx,1.26,.085,Math.min(2.25,bay*.81),2.34,.13,id%4===1?'#74796d':'#354a47');
       B(pt,r,dx,.26,.22,Math.min(2.44,bay*.9),.24,.35,'#b2a48e');
       B(pt,r,dx,2.78,.38,Math.min(2.54,bay*.93),.20,.8,['#90553f','#51706e','#6f7350','#69697c'][id%4]);
+      if(i===0&&priority<32&&gap>3&&id%3===1){
+       plaque(pt,r,2.98,.22,id%2?'KARINDERYA':'SARI-SARI STORE',Math.min(5,d*.8),'#754734','#f8e0a6',dx,.42);
+      }
       if(id%4===1)for(let k=0;k<5;k++)B(pt,r,dx,.57+k*.37,.16,Math.min(2.25,bay*.81),.037,.028,'#4d5751');
       else B(pt,r,dx,1.28,.17,.065,2.23,.055,'#aaae99');
     } else slot(pt,r,dx,fy,.012,Math.min(1.48,bay*.7),1.45,'#c0b299',i+f+id);
@@ -329,6 +332,88 @@ B(arch,ar,0,8.16,0,12.8,.64,2.85,stone);
  landmarkHull('34366389',14.9,'#c5b793','#dfd1ad','deco');
  landmarkHull('34366381',13.4,'#cebd98','#dac9a5','deco');
  landmarkHull('179246611',11.7,'#ded1b8','#bdab91','recto');
+ landmarkHull('18585108',24.7,'#c7bcb2','#e5d2bd','beato');
+ // The San Beda campus marker is the Abbey, not a reconstruction of the whole university.
+ const abbey=D.heritage['119985346'];
+ if(abbey){
+  meshShape(abbey,.01,'#d3b99b',world,11.4);
+  const gate=[201.3,1040.4], rr=-1.94;
+  B(gate,rr,0,6.2,0,13.6,12.1,1.8,'#d6bc9b');
+  for(const x of [-5,-2.8,2.8,5]){
+   B(gate,rr,x,5.5,1.02,.43,9.86,.51,'#e6ceb1');
+   B(gate,rr,x,10.38,1.14,.83,.31,.71,'#ead2b2');
+  }
+  B(gate,rr,0,13.2,0,10.1,3.4,2.7,'#d0af90');
+  B(gate,rr,0,15,0,6.6,2.1,2.3,'#be9576');
+  B(gate,rr,0,16.7,0,.20,1.85,.22,'#aa7657');
+  B(gate,rr,0,17.1,0,.95,.16,.20,'#aa7657');
+  B(gate,rr,0,3.4,1.08,3.5,5.8,.20,'#694d3e');
+  slot(gate,rr,0,8.4,1.01,2.2,2.39,'#ead0ac');
+  plaque(gate,rr,11.56,1.13,'SAN BEDA · ABBEY',7.2,'#773f38','#f7e2b6',0,.63);
+ }
+ const archPts=D.peaceArch;
+ if(archPts?.length){
+  const a=archPts[0],b=archPts.at(-1),span=dist(a,b),p=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const r=Math.atan2(a[1]-b[1],b[0]-a[0]);
+  for(const side of [-1,1]){
+   let x=side*span*.48;
+   for(let k=0;k<12&&W.onRoad(...local(p,r,x,0));k++)x+=side*.55;
+   B(p,r,x,3.6,0,.84,7.2,.82,'#bf7661');
+   B(p,r,x,7.2,0,1.13,.36,1.18,'#e7bd9c');
+  }
+  B(p,r,0,7.21,0,span+7,.64,.79,'#c08a70');
+  B(p,r,0,7.71,0,span*.84,.48,.65,'#d0a48a');
+  plaque(p,r,7.34,.52,'MENDIOLA PEACE ARCH',Math.min(13,span*.72),'#9e4c3a','#fff0c8',0,.59);
+  plaque(p,r+Math.PI,7.34,.52,'MENDIOLA',Math.min(11,span*.61),'#9e4c3a','#fff0c8',0,.54);
+ }
+ // Track platforms stand at their actual OSM polygons. Rail geometry remains independent.
+ for(const [name,pts] of D.stations||[]){
+  const col=name==='Recto'?'#b9a48f':'#c1b29b';
+  meshShape(pts,7.45,col,world,2.15);
+  const q=pts.reduce((p,a)=>[p[0]+a[0]/pts.length,p[1]+a[1]/pts.length],[0,0]);
+  let a,b,l=0;
+  for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+   const d=dist(pts[i],pts[j]);if(d>l){a=pts[i];b=pts[j];l=d;}
+  }
+  const r=Math.atan2(b[0]-a[0],b[1]-a[1]),span=name==='Recto'?105:87;
+  B(q,r,0,14.5,0,11.8,.55,span,'#788c89');B(q,r,0,14.96,0,9.3,.48,span*.94,'#d7c6a8');
+  for(const side of [-1,1]){
+   B(q,r,side*5.22,10.12,0,.23,.63,span,'#bdbaa5');
+   for(let j=-4;j<=4;j++){
+    B(q,r,side*4.64,12,span*j/10.4,.39,4.82,.4,'#919b8b');
+    B(q,r,side*4.88,11.08,span*j/10.4,.12,1.05,span/12,'#59726b');
+   }
+   const pt=local(q,r,side*5.66,0),rr=r+side*Math.PI/2;
+   plaque(pt,rr,13.12,.10,'LRT 2 · '+name.toUpperCase(),8.2,'#5a4775','#fff2d5',0,.84);
+  }
+  for(let j=-2;j<=2;j++)for(const side of [-1,1]){
+   const p=local(q,r,side*5.15,j*15);
+   if(!W.onRoad(...p)){
+    B(p,r,0,3.69,0,1.8,7.38,1.48,'#a79d87');
+    B(p,r,0,6.93,0,3.08,.77,1.88,'#b6a98f');
+   }
+  }
+ }
+ // A small, batched run of power lines on the sidewalk, not across the driving lanes.
+ for(const [a,b] of [[[-230,236],[-333,333]],[[-343,445],[-375,570]],[[143,753],[76,795]]]){
+  const dx=b[0]-a[0],dz=b[1]-a[1],r=Math.atan2(dx,dz);
+  let prev=null;
+  for(let i=0;i<5;i++){
+   const p=[a[0]+dx*i/4,a[1]+dz*i/4];
+   if(W.onRoad(...p)){prev=null;continue;}
+   B(p,r,0,3.34,0,.18,6.68,.18,'#777262');B(p,r,0,6.28,0,2.2,.12,.18,'#4f514d');
+   if(prev)for(const side of [-1,1]){
+    const u=local(prev,r,side*.82,0),v=local(p,r,side*.82,0),m=[(u[0]+v[0])/2,(u[1]+v[1])/2];
+    const from=new T.Vector3(u[0],6.35,u[1]),mid=new T.Vector3(m[0],5.94,m[1]),to=new T.Vector3(v[0],6.35,v[1]);
+    for(const [a,b] of [[from,mid],[mid,to]]){
+     const n=b.clone().sub(a),mat=new T.Matrix4().compose(a.clone().addScaledVector(n,.5),new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),n.clone().normalize()),new T.Vector3(.045,n.length(),.045));
+     small.add(boxGeo,mat,'#494941');
+    }
+   }
+   prev=p;
+  }
+ }
+
  const fr=Math.atan2(-332-feu[0],464-feu[1]);
  function tree(p,i,sz=1){ const [x,z]=p;shape(cycleGeo,x,2.15*sz,z,.28*sz,4.3*sz,.28*sz,'#6c5e46',0,small);
   const color=i%2?'#51784b':'#638050';shape(ballGeo,x,5.3*sz,z,2.45*sz,2.56*sz,2.3*sz,color,i,small);

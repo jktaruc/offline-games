@@ -21,3 +21,4 @@ To reproduce the OSM data, save an OSM API XML extract using the bbox in the map
 ## Geographic source notes
 - Cubao–Remedios via Quiapo/L. Guinto and Cubao–Recto via España appear in the published LTFRB GTFS snapshot: https://github.com/sakayph/gtfs/blob/master/routes.txt . The game’s round trips, turnarounds and boarding zones are adaptations, not complete live services or directions.
 - Expanded OSM coverage includes Dapitan, Recto, Legarda and the approach to Mendiola. The LRT-2 anchors are the OSM Recto and Legarda station polygons; the LRTA confirms both as elevated-line stops: https://www.lrta.gov.ph/railway-operations/ . Widths and textures are estimates, not engineering measurements.
+- Models are original approximations using OSM footprints/anchors and local references. San Beda is represented by the Abbey frontage (https://montserratmanila.org/); no interiors or exact height and material survey.

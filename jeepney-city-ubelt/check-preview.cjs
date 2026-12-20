@@ -1,8 +1,8 @@
 const A=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto'),vm=require('node:vm');
 const data=require('./ubelt-map.json'), C=require('./geo-core.js'), factory=require('./storage.js');
 const road=C.surfaceGrid(data.roads,data.bounds);
-A.ok(data.rail.length>=6);
-A.equal(Object.keys(data.heritage).length,4);
+A.ok(data.rail.length>=10); A.equal(data.stations.length,2); A.ok(data.crossings.length>=40&&data.peaceArch.length>=3);
+A.equal(Object.keys(data.heritage).length,6);
 for(const hull of Object.values(data.heritage))A.ok(hull.length>=4&&hull.every(p=>p.every(Number.isFinite)));
 for(const [i,p] of data.paths.entries()){
  const r=C.buildRoute(p,'a','b',0,data.landmarks);
