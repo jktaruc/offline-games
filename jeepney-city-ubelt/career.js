@@ -52,7 +52,9 @@ window.CAREER = api => {
   const store = window.CityStore;
   const C = store.open(FULL);
   let sandbox = null;
-  const snapshot = () => store.snapshot(C, {money: api.money(), konduktor: api.hiredNow()}, FULL);
+  // Extra route selection is temporary; its career gains still save in the existing format.
+  let careerRoute = C.route;
+  const snapshot = () => store.snapshot(W.ROUTES[C.route]?.practice ? {...C,route:careerRoute} : C, {money: api.money(), konduktor: api.hiredNow()}, FULL);
   // Save a single career + wallet transaction after each garage decision and shift.
   const save = () => sandbox ? true : store.commit(snapshot());
   const tank = () => (C.owned.tank ? ECON.BIG_TANK : ECON.TANK);
@@ -245,8 +247,9 @@ window.CAREER = api => {
   // ---------- the shift ----------
   function startShift() {
     if (!CityBoot.ready || window.CityUpdates?.busy) return;
-    if (!FULL && (C.route > 1 || C.mode !== 'day')) return;
-    if (!C.routes[C.route] || (C.mode !== 'day' && !C.tut)) return;
+    const current = W.ROUTES[C.route];
+    if (!current || (!FULL && (current.full || C.mode !== 'day'))) return;
+    if ((!current.practice && !C.routes[C.route]) || (C.mode !== 'day' && !C.tut)) return;
     trial.clear();
     voiceShift++; voiceAt = -Infinity;
     if (C.mode === 'sandbox') sandbox = snapshot();
@@ -482,6 +485,7 @@ window.CAREER = api => {
   }
 
   function routeNote(R,k) {
+    if (R.practice) return '<small>' + (R.LEN/1000).toFixed(2) + ' km · ' + T('4 tight turns · Cayco, Loyola and Tolentino','4 masisikip na liko · Cayco, Loyola at Tolentino') + '</small>';
     const notes = [
       T('España · UST and Morayta','España · UST at Morayta'),
       T('Longer loop · LRT-2 viaduct','Mas mahabang ikot · LRT-2'),
@@ -534,7 +538,7 @@ window.CAREER = api => {
     const part = Math.floor(Math.max(0, m) / ECON.DIESEL * 10) / 10;   // not enough money for a full tank: buy what you can
     $('#g-fill').disabled = need < 0.05 || (m < cost && part < 0.1); $('#g-fill').textContent = need < 0.05 ? T('Full', 'Puno') : m >= cost ? `${T('Fill up', 'Magpakarga')} ${peso(cost)}` : part < 0.1 ? T('Not enough money', 'Kulang ang pera') : `${T('Buy', 'Bumili ng')} ${part.toFixed(1)} L ${peso(Math.ceil(part * ECON.DIESEL))}`;
     $('#g-routes').innerHTML = W.ROUTES.map((R, k) => R.full && !FULL ? `<button disabled class="locked">${R.name}<small>${T('🔒 Full version', '🔒 Buong bersyon')}</small></button>`
-      : `<button data-route="${k}" class="${C.route === k ? 'sel' : ''}">${R.name}<small>${C.routes[k] ? (C.route === k ? T('✓ driving this', '✓ ito ang pasada mo') : T('tap to drive', 'pindutin para ipasada')) : `${T('franchise', 'prangkisa')} ${peso(R.cost)}`}${R.fareK > 1 ? T(' · fares ×', ' · pamasahe ×') + R.fareK : ''}</small>${routeNote(R,k)}</button>`).join('');
+      : `<button data-route="${k}" class="${C.route === k ? 'sel' : ''}">${R.name}<small>${(R.practice || C.routes[k]) ? (C.route === k ? T('✓ driving this', '✓ ito ang pasada mo') : R.practice ? T('Free · Challenge','Libre · Hamon') : T('tap to drive', 'pindutin para ipasada')) : `${T('franchise', 'prangkisa')} ${peso(R.cost)}`}${R.fareK > 1 ? T(' · fares ×', ' · pamasahe ×') + R.fareK : ''}</small>${routeNote(R,k)}</button>`).join('');
     $('#g-modes').innerHTML = MODES.map(m => m.full && !FULL ? `<button disabled class="locked">${m.icon} ${m.name}<small>${T('🔒 Full version', '🔒 Buong bersyon')}</small></button>`
       : `<button data-mode="${m.id}" class="${C.mode === m.id ? 'sel' : ''}" ${m.id !== 'day' && !C.tut ? 'disabled' : ''}>${m.icon} ${m.name}<small>${m.desc}</small></button>`).join('');
     $('#g-designs-wrap').hidden = !FULL;
@@ -573,8 +577,8 @@ window.CAREER = api => {
   $('#g-routes').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const k = +b.dataset.route, R = W.ROUTES[k];
     if (!R || (R.full && !FULL)) return;
-    if (!C.routes[k]) { if (api.money() < R.cost) { toast(T(`Not enough money: the ${R.name} franchise costs ${peso(R.cost)}.`, `Kulang ang pera: ${peso(R.cost)} ang prangkisa ng ${R.name}.`), 'bad'); return; } api.earn(-R.cost); C.routes[k] = true; sfx.kaching(); }
-    C.route = k; days?.checkAch(); save(); applyLooks(); renderGarage();
+    if (!R.practice && !C.routes[k]) { if (api.money() < R.cost) { toast(T(`Not enough money: the ${R.name} franchise costs ${peso(R.cost)}.`, `Kulang ang pera: ${peso(R.cost)} ang prangkisa ng ${R.name}.`), 'bad'); return; } api.earn(-R.cost); C.routes[k] = true; sfx.kaching(); }
+    C.route = k; if (!R.practice) careerRoute = k; days?.checkAch(); save(); applyLooks(); renderGarage();
   });
   $('#g-modes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !MODES.some(m => m.id === b.dataset.mode && (!m.full || (FULL && C.tut)))) return; C.mode = b.dataset.mode; save(); renderGarage(); });
   $('#g-designs').addEventListener('click', e => { const b = e.target.closest('button'); if (!FULL || !b || !b.dataset.design || !DESIGNS[+b.dataset.design]) return; trial.delete('paint'); C.design = +b.dataset.design; save(); applyLooks(); renderGarage(); });

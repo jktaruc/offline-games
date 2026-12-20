@@ -4,6 +4,8 @@ import json,pathlib,re,sys
 D=pathlib.Path(sys.argv[1]); bbox=R.find('bounds').attrib
 A=([-303,345],'España Boulevard');B=([222,-143],'España Boulevard');C=([-269,297],'España Boulevard');D1=([-402,696],'C. M. Recto Avenue');E1=([-553,610],'C. M. Recto Avenue')
 a=route((A,B,C));b=route((A,B,C,D1,E1))
+local=route((([90.3,-20.6],'España Boulevard'),([202.9,100.4],'S. H. Loyola Street'),
+ ([-88.7,372.7],'S. H. Loyola Street'),([-199.8,252.1],'G. Tolentino Street')))
 roads=[];footprints=[];rail=[];greens=[]; barriers=[]
 def squash(s):
  a=[]
@@ -22,6 +24,8 @@ for ident,t,ids in ways:
   w=(10.4 if major else 7 if h in ('tertiary','primary_link','secondary_link') else 5.7)
   if lanes.isdigit(): w=max(w if major else 5.7,min(17,int(lanes)*3.25+.5))
   if name in ('España Boulevard','Lerma Street','A. H. Lacson Avenue','C. M. Recto Avenue','Nicanor Reyes Street'):w=max(w,11.9)
+  # Allow turning clearance for a full-length jeep while preserving OSM street alignments.
+  if name in ('Florentino Cayco Street','S. H. Loyola Street','G. Tolentino Street'):w=max(w,9.2)
   roads.append([name,h,round(w,2),ps])
  # Reuse the tagged Jersey barriers that form the España median; omit nearby turn lanes and unrelated barriers.
  if ident == '604094387' and t.get('barrier')=='jersey_barrier':
@@ -36,7 +40,7 @@ for ident,t,ids in ways:
   footprints.append([round(max(3,min(80,ht)),1),int(ident)%12,ps])
  if t.get('leisure') in ('park','garden','pitch') or t.get('landuse')=='grass':greens.append(ps)
 data={'bounds':[-790,260,-360,870],'origin':[14.60842,120.99084],
- 'roads':roads,'footprints':footprints,'greens':greens,'rail':rail,'barriers':barriers,'paths':[a,b],
+ 'roads':roads,'footprints':footprints,'greens':greens,'rail':rail,'barriers':barriers,'paths':[a,b,local],
  'landmarks':[
   ['Arch of the Centuries',point(14.60843,120.99083)],
   ['UST Main Building',point(14.61028,120.98917)],

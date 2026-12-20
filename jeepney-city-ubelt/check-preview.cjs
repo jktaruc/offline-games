@@ -7,7 +7,7 @@ for(const [i,p] of data.paths.entries()){
  for(let s=0;s<r.LEN;s+=1){const xy=C.sample(r,s);A.ok(road.onRoad(xy.x,xy.z));}
  A.ok(r.zones.length>10);
  for(const q of r.zones)A.ok(road.onRoad(q.lane.x,q.lane.z));
- A.ok(r.LEN>(i?2100:1300));
+ A.ok(r.LEN>(i===1?2100:i===0?1300:1000));
 }
 for(const path of data.paths){
  const r=C.buildRoute(path,'a','b',0,data.landmarks);
@@ -55,6 +55,35 @@ for(const [i,p] of data.paths.entries()){
  for(let s=0;s<r.LEN;s+=.5){const v=C.sample(r,s);laneFree(v.x,v.z,v.seg.dx,v.seg.dz,5);}
  for(const q of r.zones)laneFree(q.lane.x,q.lane.z,q.dx,q.dz,5);
 }
+// At every 90-degree corner a full-size jeep has a steering-feasible arc without
+// crossing the sidewalk or the concrete median. Search lane offsets, not teleports.
+const challenge=C.buildRoute(data.paths[2],'Side Streets','',0,data.landmarks);
+const cuts=challenge.segs.map((b,i)=>[challenge.segs.at(i-1),b]).filter(([a,b])=>a.dx*b.dx+a.dz*b.dz<.7);
+A.equal(cuts.length,4);
+const det=(a,b)=>a.x*b.z-a.z*b.x;
+for(const [a,b] of cuts){
+ const h0=Math.atan2(a.dx,a.dz),bend=C.delta(Math.atan2(b.dx,b.dz),h0);
+ const da={x:a.dx,z:a.dz},db={x:b.dx,z:b.dz},ra=C.rightOf(a.dx,a.dz),rb=C.rightOf(b.dx,b.dz);
+ const radius=7.8;
+ // Keep 7.8 m within full-steering capability at low urban turning speed.
+ const driver={v:4,steer:-1,h:h0,stopT:0};
+ const h1=C.controls(driver,{steer:-1},1/60);
+ A.ok(Math.abs((h1-h0)*60)>driver.v/radius);
+ function clear(oo){
+  const oi=2.5,k=det({x:oo*rb.x-oi*ra.x,z:oo*rb.z-oi*ra.z},db)/det(da,db);
+  const f=k-radius*Math.tan(Math.abs(bend)/2),side=bend<0?1:-1;
+  const cx=b.a.x+oi*ra.x+f*da.x+side*radius*ra.x,cz=b.a.z+oi*ra.z+f*da.z+side*radius*ra.z;
+  for(let j=0;j<=32;j++){
+   const h=h0+bend*j/32,sn=Math.sin(h),cs=Math.cos(h),x=cx+side*radius*cs,z=cz-side*radius*sn;
+   for(const w of [-1.2,0,1.2])for(const l of [-3.4,0,3.9]){
+    const X=x+cs*w+sn*l,Z=z-sn*w+cs*l;
+    if(!road.onRoad(X,Z)||C.barrierAt(barriers,X,Z))return false;
+   }
+  }
+  return true;
+ }
+ A.ok([2.5,2,1.5,.9,.4,0].some(clear),'no drivable low-speed corner at '+b.name);
+}
 const scene=new THREE.Scene();env.window.UBeltRender.build(scene,{onRoad:road.onRoad,camPoles:[],barriers});
 let tris=0;scene.traverse(o=>{if(o.isMesh){const a=o.geometry.attributes.position.array;A.ok(a.every(Number.isFinite));tris+=o.geometry.index?o.geometry.index.count/3:a.length/9;}});
 A.ok(tris>40000&&tris<350000);
@@ -68,8 +97,8 @@ async function offline(){
  for(const e of ['install','activate']){let p;listeners[e]({waitUntil:x=>p=x});await p;}
  A.equal(saved.size,Object.keys(build.assets).length);
  A.equal(deleted.length,1);A.ok(deleted[0].startsWith(prefix));
- disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-03/);
+ disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-04/);
  q=undefined;listeners.fetch({request:{method:'GET',url:scope+'game.js',mode:'cors'},respondWith:x=>q=x}); A.match(await (await q).text(),/function step/);
  q=undefined;listeners.fetch({request:{method:'GET',url:'https://example.test/offline-games/jeepney-city/',mode:'navigate'},respondWith:x=>q=x}); A.equal(q,undefined);
 }
-offline().then(()=>console.log('Passed: both drive lanes, stops, acceleration, braking, reverse, save import/isolation, all release hashes, '+tris+' finite 3D triangles and worker offline/scope checks.')).catch(e=>{console.error(e);process.exitCode=1;});
+offline().then(()=>console.log('Passed: three drive loops, four challenge turns, stops, acceleration, braking, reverse, save import/isolation, all release hashes, '+tris+' finite 3D triangles and worker offline/scope checks.')).catch(e=>{console.error(e);process.exitCode=1;});

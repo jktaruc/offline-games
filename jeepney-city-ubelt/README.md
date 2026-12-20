@@ -1,7 +1,8 @@
 # Jeepney City 2.0 · University Belt
-Free geographic playtest, preview 03. The published Jeepney City, Living City and private premium package are separate and unchanged.
+Free geographic playtest, preview 04. The published Jeepney City, Living City and private premium package are separate and unchanged.
 
 - Main drive: a compressed turnaround loop on the two actual España carriageways, from Morayta to Lacson and back. The windshield sign is inspired by the Cubao–Remedios route via Quiapo. This is not its complete real-world itinerary. Morayta–Recto is the longer second drive.
+- España Side Streets is an optional free challenge from day one: turn onto Cayco, Loyola and Tolentino before returning to España. It is a game loop, not a claim of a jeepney franchise route. Route selection is temporary; career gains save normally.
 - Mapped roads and building footprints, plus original simplified UST, FEU and UE landmark meshes and elevated LRT-2 decks on mapped alignments. Widths, façades, boarding zones, support placement and traffic timings are game approximations; not a live transport guide.
 - España’s mapped median barriers sit between carriageways. Checkpoint cones are centred, and curbside drop-off markers stay steady.
 - Existing free jeepney, garage, route unlocks, passengers and change, conductor, fuel, shift economy, language, storage support and update UI. University Belt traffic follows the new route geometry; pedestrian crossings and the full second district are not part of this preview. Same career data can be copied into this preview without touching original storage. Premium is not distributed here.

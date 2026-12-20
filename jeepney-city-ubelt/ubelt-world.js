@@ -7,7 +7,8 @@ const ROUTES=[
  C.buildRoute(D.paths[0],'España · Cubao–Remedios','CUBAO / REMEDIOS',0,D.landmarks),
  C.buildRoute(D.paths[1],'Morayta–Recto detour','MORAYTA / RECTO',1500,D.landmarks),
  C.buildRoute(D.paths[1],'University Belt Express','UBELT EXPRESS',3000,D.landmarks,{full:true,fareK:1.6}),
- C.buildRoute(D.paths[1],'Recto evening loop','RECTO / ESPAÑA',5000,D.landmarks,{full:true,fareK:1.8,noRivals:true})
+ C.buildRoute(D.paths[1],'Recto evening loop','RECTO / ESPAÑA',5000,D.landmarks,{full:true,fareK:1.8,noRivals:true}),
+ C.buildRoute(D.paths[2],'España Side Streets','ESPAÑA / LOYOLA',0,D.landmarks,{practice:true})
 ];
 const barriers=C.medianBarriers(D.barriers,D.roads);
 const uses=[['school',-39,-24],['plaza',-63,-71],['palengke',-351,389],['church',-123,148],['court',-123,-42]];
