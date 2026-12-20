@@ -1,0 +1,25 @@
+name: Assemble Monsterborn touch grid correction
+on:
+  push:
+    branches: [monsterborn-dock-assembly]
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 35a0f3b2a600bd6ce84d6506bc51768fdcb712e0
+      - name: Reproduce exact touch grid patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' 'ZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCnA9UGF0aCgnbW9uc3RlcmJvcm4vaW5kZXguaHRtbCcpCnM9cC5yZWFkX2J5dGVzKCkKYmVmb3JlPWInIC5zdGFnZSAjZG9jayBbZGF0YS1hPSJ1c2UiXXtncmlkLWFyZWE6Mi8yO2hlaWdodDo0OHB4O2JhY2tncm91bmQ6IzE2MmEyNmVkfScKYWZ0ZXI9YicnJyAvKiBPdmVycmlkZSB0aGUgd29vZGxhbmQncyB3aWRlciBkZXNrdG9wIGludGVyYWN0aW9uIGJ1dHRvbiBpbnNpZGUgdGhlIHRvdWNoIGdyaWQuICovCiAuc3RhZ2UgI2RvY2sgLnBhZHMgYnV0dG9uW2RhdGEtYT0idXNlIl17Z3JpZC1hcmVhOjIvMjt3aWR0aDo0OHB4O21pbi13aWR0aDowO21heC13aWR0aDoxMDAlO2hlaWdodDo0OHB4O2JhY2tncm91bmQ6IzE2MmEyNmVkfQogLnN0YWdlICNkb2NrIC5wYWRzIGJ1dHRvbltkYXRhLWE9InVzZSJdLmFjdGl2ZXtiYWNrZ3JvdW5kOiMzYTU3MzhlZH0nJycKb2xkPWJlZm9yZStiJ1xuIC5zdGFnZSAjZG9jayBbZGF0YS1hPSJ1c2UiXS5hY3RpdmV7YmFja2dyb3VuZDojM2E1NzM4ZWR9Jwphc3NlcnQgcy5jb3VudChvbGQpPT0xCmN1cnJlbnQ9YidwaGFzZTEzLTA0LXdvb2QxLWlucHV0MicKbmV3PWIncGhhc2UxMy0wNC1kb2NrMS1pbnB1dDInCmFzc2VydCBzLmNvdW50KGN1cnJlbnQpPT0xCnAud3JpdGVfYnl0ZXMocy5yZXBsYWNlKG9sZCxhZnRlcikucmVwbGFjZShjdXJyZW50LG5ldykpCnA9UGF0aCgnbW9uc3RlcmJvcm4vc3cuanMnKQpzPXAucmVhZF9ieXRlcygpO2Fzc2VydCBzLmNvdW50KGN1cnJlbnQpPT0xCnAud3JpdGVfYnl0ZXMocy5yZXBsYWNlKGN1cnJlbnQsbmV3KSkK' | base64 -d > "$RUNNER_TEMP/monster-dock.py"
+          python "$RUNNER_TEMP/monster-dock.py"
+          python tools/sync-mobile-touch.py --check --only monsterborn
+          git diff --check
+          git add -- monsterborn/index.html monsterborn/sw.js
+          test "$(git write-tree)" = 'ccfdf255067803c6c52d5b86310fcec37918799f'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Confine Monsterborn woodland Use button to its touch grid cell'
+          git push origin HEAD:refs/heads/monsterborn-dock-verified
