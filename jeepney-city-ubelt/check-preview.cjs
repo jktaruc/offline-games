@@ -5,7 +5,7 @@ A.ok(data.rail.length>=10); A.equal(data.stations.length,2); A.ok(data.crossings
 A.equal(Object.keys(data.heritage).length,6);
 for(const hull of Object.values(data.heritage))A.ok(hull.length>=4&&hull.every(p=>p.every(Number.isFinite)));
 for(const [i,p] of data.paths.entries()){
- const r=C.buildRoute(p,'a','b',0,data.landmarks);
+ const r=C.buildRoute(p,'a','b',0,data.landmarks,{surface:road});
  for(let s=0;s<r.LEN;s+=1){const xy=C.sample(r,s);A.ok(road.onRoad(xy.x,xy.z));}
  A.ok(r.zones.length>10);
  const marks=C.turnMarks(r);if(i===2)A.ok(marks.length>=2);
@@ -13,11 +13,18 @@ for(const [i,p] of data.paths.entries()){
   A.ok(road.onRoad(m.x,m.z));
   for(const z of r.zones)A.ok(Math.hypot(m.x-z.lane.x,m.z-z.lane.z)>=14,'turn arrow overlaps a stop');
  }
- for(const q of r.zones)A.ok(road.onRoad(q.lane.x,q.lane.z));
+ for(const q of r.zones){
+   const h=Math.atan2(q.dx,q.dz);
+   A.ok(C.atStop({...q.lane,h},q));
+   A.ok(!C.atStop({...q.lane,h:h+Math.PI},q));
+   for(const side of [-1.2,1.2])for(const f of [-4.08,4.68]){
+    A.ok(road.onRoad(q.lane.x+q.dz*side+q.dx*f,q.lane.z-q.dx*side+q.dz*f),'bay misses full jeep clearance');
+   }
+ }
  A.ok(r.LEN>(i===1?2100:i===0?1300:1000));
 }
 for(const path of data.paths){
- const r=C.buildRoute(path,'a','b',0,data.landmarks);
+ const r=C.buildRoute(path,'a','b',0,data.landmarks,{surface:road});
  let prev=null;
  for(let s=1;s<r.LEN;s+=1){
   const q=C.sample(r,s),h=Math.atan2(q.seg.dx,q.seg.dz),m=C.navMatch(r,q.x,q.z,h,prev);
@@ -62,7 +69,7 @@ function laneFree(x,z,dx,dz,halfLength){
  }
 }
 for(const [i,p] of data.paths.entries()){
- const r=C.buildRoute(p,'a','b',0,data.landmarks);
+ const r=C.buildRoute(p,'a','b',0,data.landmarks,{surface:road});
  for(let s=0;s<r.LEN;s+=.5){const v=C.sample(r,s);laneFree(v.x,v.z,v.seg.dx,v.seg.dz,5);}
  for(const q of r.zones)laneFree(q.lane.x,q.lane.z,q.dx,q.dz,5);
 }

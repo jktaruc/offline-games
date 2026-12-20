@@ -2,7 +2,7 @@
 // Riders pay ("Bayad po!"), you hand back the sukli, and they call "Para po!" near their stop.
 // Rules follow Jeepney Route Rush: correct change can earn a tip and a combo bonus; a timeout costs a complaint fee.
 window.PAX = api => {
-  const { scene, W, P, earn, toast, sfx } = api;
+  const { scene, W, P, earn, toast, sfx } = api, atStop=window.UBeltCore.atStop;
   const $ = s => document.querySelector(s);
   const rnd = (a, b) => a + cityRandom() * (b - a);
   const pick = a => a[Math.floor(cityRandom() * a.length)];
@@ -318,8 +318,10 @@ window.PAX = api => {
       S.combo = 0; earn(c.fare - (c.given - need), false, 'change', need - c.given); sfx.bad();
       toast(T(`Too much change: you gave ₱${c.given - need} extra.`, `Sobra ang sukli: ₱${c.given - need} ang labis.`), 'bad');
     } else {
-      S.combo = 0; earn(c.paid - c.given, false, 'change', need - c.given); sfx.bad();
-      toast(T(`“My change is short!” ${c.name} is upset.`, `“Kulang po ang sukli!” Nainis si ${c.name}.`), 'bad');
+      const penalty=5;
+      S.combo = 0; earn(c.fare - penalty, false, 'change', -penalty); sfx.bad();
+      toast(T(`“My change is short!” ${c.name} got the rest back. −₱${penalty} complaint.`,
+        `“Kulang po ang sukli!” Ibinalik ang kulang. −₱${penalty} reklamo.`), 'bad');
     }
     S.cur = null; panel.hidden = true;
   }
@@ -361,14 +363,17 @@ window.PAX = api => {
       const d = dist(w, P);
       // board: jeep stopped, close, and they're on the curb side
       const r = right(), side = (w.x - P.x) * r.x + (w.z - P.z) * r.z;
-      if (Math.abs(P.v) < 0.6 && d < PICKUP && side > 0 && canBoard()) board(w);
+      if (Math.abs(P.v) < 0.6 && d < PICKUP && side > 0 && atStop(P,w.zone) && canBoard()) board(w);
     }
     // riders: pay a moment after boarding, call their stop, get off when you stop near it
     let calling = null;
+    const nav=S.riders.length?W.navNear(P.x,P.z,P.h,null):null;
     for (const r of [...S.riders]) {
       if (!r.paid && S.t >= r.payAt) pay(r);
       const d = dist(r.dest, P);
-      if (!r.called && d < 60) {
+      const ahead=W.ahead(nav?.s??0,r.dest.zone.s), past=W.ahead(r.dest.zone.s,nav?.s??0);
+      const rightLane=nav?.d<7&&nav.align>.30;
+      if (!r.called && d < 60 && rightLane && (ahead<69||past<6)) {
         r.called = true; r.closest = d;
         if (S.t - S.lastCall >= 2) {
           S.lastCall = S.t; sfx.para();
@@ -380,9 +385,9 @@ window.PAX = api => {
       }
       if (r.called) {
         r.closest = Math.min(r.closest, d);
-        if (Math.abs(P.v) < 0.6 && d < 14) alight(r, true);   // inside the zone box (18 m long)
-        else if (d > r.closest + 40) alight(r, false);   // drove right past it
-        else if (!calling) calling = r;
+        if (Math.abs(P.v) < 0.6 && atStop(P,r.dest.zone)) alight(r, true);
+        else if (rightLane && past>30 && past<105 && d>r.closest+23) alight(r, false);
+        else if (!calling && rightLane && (ahead<75||past<21)) calling = r;
       }
     }
     pin.visible = !!calling;

@@ -19,6 +19,12 @@
  }
  function buildRoute(raw,name,sign,cost,landmarks,extra={}){
   const segs=segments(raw,true),LEN=segs.reduce((a,s)=>a+s.len,0),zones=[];
+  for(const g of segs){
+   const hit=extra.surface?.nearest((g.a.x+g.b.x)*.5,(g.a.z+g.b.z)*.5);
+   if(hit&&hit.d2<4){
+    g.lane=clamp(hit.seg.r-1.72,1.05,2.5);g.curb=clamp(hit.seg.r+.55,3.76,6.4);
+   }else {g.lane=2.5;g.curb=6.4;}
+  }
   function nearest(x,z){return segs.reduce((a,g)=>{const p=projection(x,z,g);return p.d2<a.d2?p:a;},{d2:Infinity});}
   const candidates=landmarks.map(([n,p])=>{
    const a=nearest(...p);return [n,a.seg,a.t,a.d2];
@@ -26,8 +32,8 @@
   function zone(g,t,title){
    const r=rightOf(g.dx,g.dz),x=g.a.x+g.dx*t,z=g.a.z+g.dz*t,s=g.s0+t;
    if(zones.some(q=>Math.min(Math.abs(q.s-s),LEN-Math.abs(q.s-s))<32))return;
-   const lane={x:x+r.x*2.5,z:z+r.z*2.5};
-   const curb={x:x+r.x*6.4,z:z+r.z*6.4};
+   const lane={x:x+r.x*g.lane,z:z+r.z*g.lane};
+   const curb={x:x+r.x*g.curb,z:z+r.z*g.curb};
    zones.push({s,dx:g.dx,dz:g.dz,lane,curb,face:Math.atan2(-r.x,-r.z),landmark:title});
   }
   for(const [n,g,t,d2] of candidates)if(d2<155**2&&g.len>=18&&n!=='UST Main Building')zone(g,clamp(t,8,g.len-8),n==='Arch of the Centuries'?'UST · España':n);
@@ -57,8 +63,9 @@
   }
   return {nearest,onRoad};
  }
- function sample(R,s,lane=2.5){
+ function sample(R,s,lane){
   s=((s%R.LEN)+R.LEN)%R.LEN;const g=R.segs.find(t=>s<t.s0+t.len)||R.segs[0],p=s-g.s0,r=rightOf(g.dx,g.dz);
+  lane=lane??g.lane??2.5;
   return {x:g.a.x+g.dx*p+r.x*lane,z:g.a.z+g.dz*p+r.z*lane,seg:g};
  }
  function routeNear(R,x,z){let best=null;for(const sg of R.segs){const p=projection(x,z,sg);if(!best||p.d2<best.d2)best=p;}return {d:Math.sqrt(best.d2),s:best.seg.s0+best.t,seg:best.seg};}
@@ -68,13 +75,19 @@
   let best=null;
   for(const g of R.segs){
    const side=rightOf(g.dx,g.dz);
-   const q=projection(x-side.x*2.5,z-side.z*2.5,g);
+   const lane=g.lane??2.5, q=projection(x-side.x*lane,z-side.z*lane,g);
    const s=g.s0+q.t, align=fx*g.dx+fz*g.dz;
    const jump=Number.isFinite(previous)?Math.abs(((s-previous+1.5*R.LEN)%R.LEN)-R.LEN*.5):0;
    const score=q.d2+9*(1-align)**2+Math.min(12,jump*.08);
    if(!best||score<best.score)best={s,seg:g,d:Math.sqrt(q.d2),align,score};
   }
   return best;
+ }
+ function atStop(p,z){
+  if(!z)return false;
+  const dx=p.x-z.lane.x,dz=p.z-z.lane.z;
+  return Math.abs(dx*z.dx+dz*z.dz)<=12.2&&Math.abs(-dx*z.dz+dz*z.dx)<=2.75&&
+   Math.sin(p.h)*z.dx+Math.cos(p.h)*z.dz>.42;
  }
  function turnMarks(R){
   const marks=[];
@@ -154,5 +167,5 @@
   const turn=clamp(p.v/3.4*Math.tan(steerAngle),-.94,.94)*(1-(1-weather)*fast*.3);
   return p.h+turn*dt;
  }
- return {clamp,delta,projection,segments,buildRoute,surfaceGrid,sample,routeNear,navMatch,turnMarks,mapFrame,medianBarriers,barrierAt,wheelInput,controls,rightOf};
+ return {clamp,delta,projection,segments,buildRoute,surfaceGrid,sample,routeNear,navMatch,atStop,turnMarks,mapFrame,medianBarriers,barrierAt,wheelInput,controls,rightOf};
 });

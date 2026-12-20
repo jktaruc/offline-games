@@ -240,7 +240,7 @@ window.TRAFFIC = api => {
       const point = alight ? person.dest : person;
       const gap = Math.hypot(P.x - point.x, P.z - point.z);
       const ahead = W.ahead(near.s, zone.s);
-      const d = gap < 14 ? 0 : ahead;
+      const d = window.UBeltCore.atStop(P,zone) ? 0 : ahead;
       if (d >= metres || d > 450) return;
       if (!alight && gap < 14 && (point.z - P.z) * Math.sin(P.h) <= (point.x - P.x) * Math.cos(P.h)) return;
       target = person; targetZone = zone; metres = d; drop = alight;
