@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta name="tideborn-revision" content="ca1ca32937959341-pinch1-input2" />
+    <meta name="tideborn-revision" content="ca1ca32937959341-display1-input2" />
     <meta charset="utf-8" />
 <!-- ronin-touch:start -->
 <script type="application/json" id="ronin-touch-config">{"surfaces":"#world canvas, #world, #hud[data-place=sea], #hud[data-place=sea] button","tap":"#hud button, #layer button"}</script>
@@ -293,6 +293,68 @@
     <script type="module" crossorigin src="./assets/index-BMAqbJNq.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/phaser-DFK5Ua9d.js">
     <link rel="stylesheet" crossorigin href="./assets/index-D8hNbrqO.css">
+    <!-- Tideborn opts out of browser touch zoom in menus as well as fishing.
+         Keep scrolling and native form controls; provide local text sizing. -->
+    <style>
+      html, body, #hud:not([data-place=sea]), #hud:not([data-place=sea]) *, #layer, #layer * {
+        touch-action: pan-x pan-y !important;
+      }
+      #layer input[type=range] { touch-action: pan-y !important; }
+      html[data-tideborn-text="large"] { font-size: clamp(17.25px, 2.3vmin, 24.15px); }
+      html[data-tideborn-text="extra-large"] { font-size: clamp(19.5px, 2.6vmin, 27.3px); }
+      #layer .tide-text-row select {
+        color: var(--paper); background: var(--deep); font: inherit;
+        border: 1px solid var(--line); border-radius: 5px;
+        min-height: 44px; max-width: 58%; padding: 3px 6px;
+      }
+    </style>
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const key = 'tideborn.text-size.v1';
+        const options = [['standard', 'Standard'], ['large', 'Large'], ['extra-large', 'Extra large']];
+        let size = 'standard';
+        try {
+          const saved = localStorage.getItem(key);
+          if (options.some(([value]) => value === saved)) size = saved;
+        } catch {}
+        root.dataset.tidebornText = size;
+
+        // iOS can emit native gesture events even when CSS excludes pinch zoom.
+        for (const name of ['gesturestart', 'gesturechange', 'gestureend']) {
+          document.addEventListener(name, (event) => {
+            if (event.cancelable) event.preventDefault();
+          }, { capture: true, passive: false });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+          const layer = document.getElementById('layer');
+          function showTextSetting() {
+            const panel = layer.querySelector('.options[aria-label="Settings"]');
+            const volume = panel?.querySelector('#volume');
+            if (!volume || panel.querySelector('#tide-text-size')) return;
+            const row = document.createElement('div');
+            row.className = 'row tide-text-row';
+            const label = document.createElement('label');
+            label.htmlFor = 'tide-text-size';
+            label.textContent = 'Text size';
+            const select = document.createElement('select');
+            select.id = label.htmlFor;
+            for (const [value, name] of options) select.add(new Option(name, value));
+            select.value = size;
+            select.addEventListener('change', () => {
+              size = select.value;
+              root.dataset.tidebornText = size;
+              try { localStorage.setItem(key, size); } catch {}
+            });
+            row.append(label, select);
+            volume.closest('.row').after(row);
+          }
+          new MutationObserver(showTextSetting).observe(layer, { childList: true, subtree: true });
+          showTextSetting();
+        }, { once: true });
+      })();
+    </script>
   </head>
   <body>
     <div id="world" aria-hidden="true"></div>
