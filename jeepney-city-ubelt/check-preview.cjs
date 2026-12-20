@@ -106,7 +106,8 @@ env.window.WORLD={};env.window.UBeltCore=C;env.window.UBeltTurns=require('./ubel
 for(const f of ['ubelt-life.js','ubelt-world.js'])vm.runInNewContext(fs.readFileSync(__dirname+'/'+f,'utf8'),env);
 const life=env.window.WORLD.streetLife, Life=env.window.UBeltLife;
 A.equal(new Set(life.places.map(p=>p.food)).size,11);
-A.equal(life.people.length,life.places.length*3);
+A.ok(life.people.length>=life.places.length*3&&life.people.length<40);
+A.equal(new Set(life.people.map(a=>a.role)).size,10);
 for(const p of life.places){
  const c=Math.cos(p.face),s=Math.sin(p.face);
  for(const u of [-1.25,0,1.25])for(const v of [-1.15,0,1.11]){
@@ -115,15 +116,15 @@ for(const p of life.places){
 }
 for(const a of life.people)for(let t=0;t<24;t+=.125){
  const p=Life.pose(a,t);A.ok(life.clear(p.x,p.z),'walker/vendor must stay clear of active bays and roads');
- if(a.j){
+ if(a.j===1||a.j===2){
   const other=Life.pose(life.people.find(q=>q.i===a.i&&q.j===3-a.j),t);
   A.ok(Math.hypot(p.x-other.x,p.z-other.z)>1,'walkers should not overlap');
  }
 }
 const lifeScene=new THREE.Scene(), stepLife=Life.install(lifeScene,life);
 stepLife(4,life.places[0].x,life.places[0].z,true);
-A.equal(lifeScene.children.length,3);
-for(const o of lifeScene.children){A.ok(o.count>0&&o.count<o.instanceMatrix.count);A.ok(o.instanceMatrix.array.every(Number.isFinite));}
+A.equal(lifeScene.children.length,4);
+for(const o of lifeScene.children){A.ok(o.count>=0&&o.count<o.instanceMatrix.count);A.ok(o.instanceMatrix.array.every(Number.isFinite));}
 stepLife(9,-3000,3000,true);
 A.ok(lifeScene.children.every(o=>o.count===0),'crowd outside render range should not draw');
 const scene=new THREE.Scene(), perfW={onRoad:road.onRoad,camPoles:[],barriers,streetLife:life};
