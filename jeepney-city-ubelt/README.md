@@ -74,3 +74,8 @@ Garage → Graphics and street density adds Auto, Low, Medium and High render pr
 ### Preview 16 · Tailored pedestrian models
 
 Original skinned pedestrian meshes replace the capsule-like figures near the camera. Faces, hands and shoes are shaped rather than simple spheres, and uniform collars, bags, aprons, hair and hats give silhouettes that vary by role. At most three detailed sidewalk figures appear on Low and seven on other settings; farther walkers stay in the existing instanced batches. Riders and the conductor share the original geometry system, with their existing fare, walk and boarding logic preserved. No external assets or save migrations.
+
+
+### Preview 17 · Reference-based student
+
+The student uniform is based on the supplied art reference: warm tucked shirt with small folds, dark belt, green ID lanyard, shaped backpack with a side bottle, and swept hair variants. Nearby student walkers have a small counter-swing and a relaxed stationary stance. Fare-paying students at eligible loading spots use a short bent-elbow wave; ambient students do not hail or create fares. The far-distance crowd, schedules, boarding triggers and save format are unchanged. The reference image is not included in the game.

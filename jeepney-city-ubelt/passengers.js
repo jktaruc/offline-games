@@ -45,12 +45,13 @@ window.PAX = api => {
     const key=[shirt,skin,pants,hairC,style,role,extra,skirt].join('|');
     let geo=PGEO.get(key);
     if(!geo){
-     geo={users:0,mesh:window.UBeltPeople.build({shirt:student?'#e1dcd0':shirt,pants,skin,hairColor:hairC,style,role,extra,skirt})};
+     geo={users:0,mesh:window.UBeltPeople.build({shirt:student?'#e1dcd0':shirt,pants:student&&!skirt?'#353435':pants,skin,hairColor:hairC,style,role,extra,skirt})};
      PGEO.set(key,geo);
     }
     const r=window.UBeltPeople.rig(geo.mesh);
     g.add(r.mesh);
     const arm=r.arms[1];g.userData.legs=r.legs;g.userData.arm2=r.arms[0];
+    if(student)g.userData.studentRig=r;
     r.mesh.name='tailored-passenger';
     // green ring on the curb: "stop here" (shown while they wave at you)
     const ring = new THREE.Mesh(RING, RING_MAT); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.visible = false; g.add(ring);
@@ -398,7 +399,8 @@ window.PAX = api => {
     }
     for (const w of S.waiting) {
       const waving = dist(w, P) < 45 && canBoard(), ud = w.mesh.userData;
-      ud.arm.rotation.z = waving ? Math.PI * .85 + Math.sin(S.t * 8 + w.phase) * .35 : 0;
+      if(ud.studentRig)window.UBeltPeople.studentPose(ud.studentRig,S.t,{hail:waving,seed:w.phase});
+      else ud.arm.rotation.z = waving ? Math.PI * .85 + Math.sin(S.t * 8 + w.phase) * .35 : 0;
       w.mesh.rotation.y = waving ? Math.atan2(P.x - w.x, P.z - w.z) : w.face;
       if (ud.ring) ud.ring.visible = waving;
     }
@@ -414,7 +416,9 @@ window.PAX = api => {
       const from = f < .68 || k.fade ? k.from : corner, to = f < .68 && !k.fade ? corner : end;
       const u = k.fade ? f : f < .68 ? f / .68 : (f - .68) / .32;
       k.mesh.position.set(from.x + (to.x - from.x) * u, y, from.z + (to.z - from.z) * u);
-      const sw = Math.sin(k.t * 10) * 0.5, L = k.mesh.userData.legs; if (L) { L[0].rotation.x = sw; L[1].rotation.x = -sw; }
+      const sw = Math.sin(k.t * 10) * 0.5, L = k.mesh.userData.legs;
+      if(k.mesh.userData.studentRig)window.UBeltPeople.studentPose(k.mesh.userData.studentRig,k.t,{step:sw,walk:Math.min(1,f*9,(1-f)*9)});
+      else if (L) { L[0].rotation.x = sw; L[1].rotation.x = -sw; }
       k.mesh.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
     }
   }
