@@ -4,7 +4,7 @@
 const A=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PW_MODULE||'playwright');
 const host=process.env.RONIN_URL||'http://127.0.0.1:8770';
-const moduleJs=fs.readFileSync(path.join(__dirname,'../shared/mobile-touch.js'),'utf8');
+const moduleJs=fs.readFileSync(path.join(__dirname,'../shared/ronin-mobile-input.js'),'utf8');
 const files=Object.keys(require('../tools/mobile-touch-targets.json'));
 const device={deviceScaleFactor:1,isMobile:true,hasTouch:true};
 const box={width:390,height:800};
@@ -52,10 +52,32 @@ async function events(b,viewport,embed=false){
   await touch('touchMove',[{...controls[0],x:controls[0].x-16},{...controls[1],x:controls[1].x+18}]);
   await touch('touchMove',[{...controls[0],x:controls[0].x-32},{...controls[1],x:controls[1].x+31}]);
   state=await q.evaluate(()=>window.readTest());
+  A.equal(await q.evaluate(()=>document.documentElement.hasAttribute('data-ronin-gesture')),true);
   A.equal(state.held,2);A.equal(state.peak,2);A.ok(state.zoom.at(-1)>state.zoom[0]);A.equal(state.scale,1);A.equal(state.scroll,0);
   await q.evaluate(()=>window.dispatchEvent(new Event('orientationchange')));
   await touch('touchCancel',[]);
   state=await q.evaluate(()=>window.readTest());A.equal(state.held,0);A.equal(state.releases,1);A.equal(state.taps,7);
+  A.equal(await q.evaluate(()=>document.documentElement.hasAttribute('data-ronin-gesture')),false);
+  const kit=await q.evaluate(()=>{
+    const R=window.RoninMobileInput;
+    let time=10,released=0,down=0;
+    const fifo=R.buffer({ttl:100,limit:2,clock:()=>time});
+    fifo.offer('attack'); fifo.offer('jump'); fifo.offer('interact');
+    const bounded=!fifo.peek('attack')&&fifo.take('jump')&&!fifo.take('jump');
+    time=120; const expired=!fifo.peek('interact');
+    const target=document.createElement('button');document.body.append(target);
+    const binder=R.engineAdapter('vanilla',{target,pointer:{capture:false,down(){down++},cancel(){released++}}});
+    const pointer=id=>new PointerEvent('pointerdown',{bubbles:true,pointerId:id,pointerType:'touch',buttons:1});
+    target.dispatchEvent(pointer(5));target.dispatchEvent(pointer(5));target.dispatchEvent(pointer(6));
+    const active=binder.pointer.size;
+    window.dispatchEvent(new Event('blur'));
+    const neutral=binder.pointer.size===0;binder.dispose();target.remove();
+    const pref=R.preferences('test-runtime-only'); pref.set({size:'large',camera:6});
+    const saved=pref.get().size==='large'&&pref.get().camera===1.45;
+    localStorage.removeItem('ronin-mobile-input/v1/test-runtime-only');
+    return {bounded,expired,down,active,released,neutral,saved};
+  });
+  A.deepEqual(kit,{bounded:true,expired:true,down:2,active:2,released:2,neutral:true,saved:true});
   const cancellation=await q.evaluate(()=>{
     const game=document.querySelector('#surface'),menu=document.querySelector('input');
     const allowed=(element,type)=>element.dispatchEvent(new Event(type,{bubbles:true,cancelable:true}));
@@ -86,7 +108,26 @@ async function corpus(b){
     A.ok(!/user-scalable=no|maximum-scale=1(?:[., ]|$)/.test(v.viewport));
     // Some older SVG-only pages specify no charset in their own markup.
     if(file==='guildbound/party/index.html'||file.includes('greed-and-graves'))A.equal(v.enc,'UTF-8');
-    console.log('Loaded',file);
+    const config=await p.evaluate(()=>JSON.parse(document.querySelector('#ronin-touch-config').textContent));
+    for(const viewport of [box,{width:852,height:393}]){
+     await p.setViewportSize(viewport);
+     const result=await p.evaluate(config=>{
+      const mark=document.querySelector('style[data-ronin-touch]');
+      if(!mark?.sheet?.cssRules?.length)return {ok:false};
+      document.querySelectorAll(config.surfaces);
+      if(config.tap)document.querySelectorAll(config.tap);
+      const starts=window.RoninMobileInput.active?.activePointers;
+      const samples=[...document.querySelectorAll(config.surfaces)].filter(x=>!x.closest('[hidden]')).slice(0,3);
+      const protectedByCSS=samples.every(x=>getComputedStyle(x).touchAction==='none');
+      const guard=samples.every(x=>!x.dispatchEvent(new Event('gesturestart',{bubbles:true,cancelable:true}))&&
+        !x.dispatchEvent(new PointerEvent('contextmenu',{bubbles:true,cancelable:true,pointerType:'touch'})));
+      return {ok:starts===0&&protectedByCSS&&guard};
+
+     },config);
+     A.ok(result.ok);
+
+    }
+    console.log('Loaded in portrait and landscape',file);
    }catch(e){failures.push([file,String(e)]);}
   }
   A.deepEqual(failures,[]);

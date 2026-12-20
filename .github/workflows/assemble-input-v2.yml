@@ -1,0 +1,40 @@
+name: Assemble tested universal mobile input update
+on:
+  push:
+    branches: [ronin-input-v2-assemble]
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+      - name: Reproduce the validated files without publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline='5e7f6d91601a346099e11b6d9592fc78c50a8898'
+          expected='18a7ec6ac06bf53f8816b7c8d0d3cf64c951d1a4'
+          test "$(git rev-parse HEAD^)" = "$baseline"
+          scratch="$(mktemp -d)"
+          for f in AGENTS.md docs/MOBILE_TOUCH.md shared/ronin-mobile-input.js tests/mobile-touch.cjs tests/mobile-input-gameplay.cjs tools/mobile-touch-targets.json tools/sync-mobile-touch.py jeepney-city-ubelt/game.js jeepney-city-ubelt/style.css skyfold/shared/input.js skyfold/game.js skyfold/style.css; do
+            mkdir -p "$scratch/$(dirname "$f")"
+            git show "HEAD:$f" > "$scratch/$f"
+          done
+          git checkout --detach "$baseline"
+          rm shared/mobile-touch.js
+          for f in AGENTS.md docs/MOBILE_TOUCH.md shared/ronin-mobile-input.js tests/mobile-touch.cjs tests/mobile-input-gameplay.cjs tools/mobile-touch-targets.json tools/sync-mobile-touch.py jeepney-city-ubelt/game.js jeepney-city-ubelt/style.css skyfold/shared/input.js skyfold/game.js skyfold/style.css; do
+            mkdir -p "$(dirname "$f")"
+            cp "$scratch/$f" "$f"
+          done
+          python3 tools/sync-mobile-touch.py
+          python3 tools/sync-mobile-touch.py --check
+          git add -A
+          test "$(git write-tree)" = "$expected"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Ship universal mobile input controls and lifecycle protection"
+          git push origin HEAD:refs/heads/ronin-input-v2-validated

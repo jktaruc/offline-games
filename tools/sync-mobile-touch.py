@@ -8,8 +8,8 @@ import re
 
 BASE=Path(__file__).resolve().parents[1]
 CONFIG=json.loads((BASE/'tools/mobile-touch-targets.json').read_bytes())
-JS=(BASE/'shared/mobile-touch.js').read_bytes().decode().strip()
-SUFFIX='-touch1'
+JS=(BASE/'shared/ronin-mobile-input.js').read_bytes().decode().strip()
+SUFFIX='-input2'
 START='<!-- ronin-touch:start -->'
 END='<!-- ronin-touch:end -->'
 CHECK=argparse.ArgumentParser()
@@ -21,7 +21,7 @@ def read(path):
     return out[path] if path in out else (BASE/path).read_bytes().decode()
 def set_(path,value):
     out[path]=value
-def suffix(s): return s if s.endswith(SUFFIX) else s+SUFFIX
+def suffix(s): return re.sub(r'-(?:touch1|input2)$','',s)+SUFFIX
 def digest(path): return sha256(read(path).encode()).hexdigest()
 def one(rx,t,fn):
     value,n=re.subn(rx,fn,t,count=1,flags=re.M)
@@ -73,10 +73,12 @@ for game in {p.split('/')[0] for p in picked}:
         text=one(r'("index\.html"\s*:\s*")[0-9a-f]{64}(")',text,lambda m:m[1]+digest(f'{game}/index.html')+m[2])
         p=f'{game}/build.json'
         b=json.loads(read(p));b['build']=suffix(b['build'])
-        idx=b['assets']['index.html'];h=digest(f'{game}/index.html')
-        if isinstance(idx,dict):
-            idx.update(sha256=h,bytes=len(read(f'{game}/index.html').encode()))
-        else:b['assets']['index.html']=h
+        changed_files=['index.html']+(['game.js','style.css'] if game=='jeepney-city-ubelt' else [])
+        for f in changed_files:
+            content=read(f'{game}/{f}').encode();h=sha256(content).hexdigest()
+            if isinstance(b['assets'][f],dict):b['assets'][f].update(sha256=h,bytes=len(content))
+            else:b['assets'][f]=h
+            text=one(r'("'+re.escape(f)+r'"\s*:\s*")[0-9a-f]{64}(")',text,lambda m:m[1]+h+m[2])
         set_(p,json.dumps(b,indent=2)+'\n')
     elif game=='tideborn':
         text=one(r'(^\}\)\(")([^"]+)(")',text,lambda m:m[1]+suffix(m[2])+m[3])
@@ -85,7 +87,7 @@ for game in {p.split('/')[0] for p in picked}:
         # Keep BUILD unchanged: original JS modules import each other with this ID.
         # Give the page-update cache a new revision without breaking offline imports.
         text=re.sub(r"(\|\|\s*')dev-touch1(')",r"\1dev\2",text,count=1)
-        text=one(r"(const CACHE = '[^']+' \+ BUILD)(?: \+ '-touch1')?(;)",text,lambda m:m[1]+" + '"+SUFFIX+"'"+m[2])
+        text=one(r"(const CACHE = '[^']+' \+ BUILD)(?: \+ '-(?:touch1|input2)')?(;)",text,lambda m:m[1]+" + '"+SUFFIX+"'"+m[2])
     elif game=='embervault':
         text=one(r"(caches\.open\(')(embervault-[^']+)(')",text,lambda m:m[1]+suffix(m[2])+m[3])
         text=re.sub(r"caches\.open\('(embervault-[^']+)'\)",lambda m:"caches.open('"+suffix(m[1])+"')",text)
