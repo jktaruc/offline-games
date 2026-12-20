@@ -102,7 +102,7 @@ for(const [a,b] of cuts){
  }
  A.ok([2.5,2,1.5,.9,.4,0].some(clear),'no drivable low-speed corner at '+b.name);
 }
-env.window.WORLD={};env.window.UBeltCore=C;
+env.window.WORLD={};env.window.UBeltCore=C;env.window.UBeltTurns=require('./ubelt-turns.js');
 for(const f of ['ubelt-life.js','ubelt-world.js'])vm.runInNewContext(fs.readFileSync(__dirname+'/'+f,'utf8'),env);
 const life=env.window.WORLD.streetLife, Life=env.window.UBeltLife;
 A.equal(life.places.length,9);A.equal(life.people.length,27);
@@ -145,7 +145,7 @@ async function offline(){
  for(const e of ['install','activate']){let p;listeners[e]({waitUntil:x=>p=x});await p;}
  A.equal(saved.size,Object.keys(build.assets).length);
  A.equal(deleted.length,1);A.ok(deleted[0].startsWith(prefix));
- disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-08/);
+ disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-09/);
  q=undefined;listeners.fetch({request:{method:'GET',url:scope+'game.js',mode:'cors'},respondWith:x=>q=x}); A.match(await (await q).text(),/function step/);
  q=undefined;listeners.fetch({request:{method:'GET',url:'https://example.test/offline-games/jeepney-city/',mode:'navigate'},respondWith:x=>q=x}); A.equal(q,undefined);
 }

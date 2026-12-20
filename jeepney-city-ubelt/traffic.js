@@ -64,6 +64,11 @@ window.TRAFFIC = api => {
   const routePaint = W.ROUTES.map(R => {
     const tmp = new THREE.Group(), out = new THREE.Group();
     for(const m of window.UBeltCore.turnMarks(R)) flat(M[m.kind],1.9,4.2,m.x,m.z,m.h+Math.PI,.059,tmp);
+    const guideMat=new THREE.MeshBasicMaterial({color:0x78dcd2,toneMapped:false});
+    for(const guide of R.guides||[])for(const seg of guide.segs){
+      const d=Math.min(seg.len,.98);
+      flat(guideMat,.32,d,(seg.a.x+seg.b.x)/2,(seg.a.z+seg.b.z)/2,Math.atan2(seg.dx,seg.dz),.058,tmp);
+    }
     for(const z of R.zones){
       const h=Math.atan2(z.dx,z.dz);
       flat(M.zonePaint,3.2,18,z.lane.x,z.lane.z,h+Math.PI,.065,tmp);
@@ -203,7 +208,7 @@ window.TRAFFIC = api => {
     }
     // on or off the route
     const near = W.navNear(P.x, P.z, P.h, R.navS), seg = near.seg;
-    const onRoute = near.d < W.ROAD / 2 + 2 && (Math.abs(P.v) < 1 || near.align > 0.3);
+    const onRoute = (near.d < W.ROAD / 2 + 2 && (Math.abs(P.v) < 1 || near.align > 0.3)) || !!W.turnCue(P,null);
     R.navS = onRoute ? near.s : null;
     R.offRoute = !onRoute; R.s = near.s; R.seg = seg;
     if (R.offRoute && !R.offWarned && R.t > 2 && P.v >= 0) { R.offWarned = true; toast(T('🗺️ <b>Off route!</b> Follow the yellow line on the map: no passengers off your route.', '🗺️ <b>Wala sa ruta!</b> Sundan ang dilaw na linya sa mapa: walang pasahero sa labas ng ruta mo.'), 'bad'); }
@@ -279,6 +284,12 @@ window.TRAFFIC = api => {
         d+=next.len;index=(index+1)%W.segs.length;from=next;
       }
     }
+    const guide=W.turnCue(P,near);
+    if(guide){
+      const title=guide.kind==='around'?T('↶ Lerma turnaround','↶ Ikot sa Lerma'):T('→ Right onto Loyola','→ Kanan sa Loyola');
+      turn=guide.inside?`${title} · ${guide.limit} km/h`:
+        `${title} · ${guide.metres} m · ${T('Slow','Dahan-dahan')}`;
+    }
     if (nt.textContent !== turn) nt.textContent = turn;
     nt.classList.toggle('off', !near);
     if (L && L !== R.inLight && (state === 'red' || state === 'yellow')) {
@@ -292,6 +303,10 @@ window.TRAFFIC = api => {
   function drawMap(g, s, c) {
     g.strokeStyle = '#f2c230'; g.lineWidth = 4; g.lineJoin = 'round'; g.beginPath();
     W.route.forEach((p, k) => (k ? g.lineTo(c + p.x * s, c + p.z * s) : g.moveTo(c + p.x * s, c + p.z * s))); g.closePath(); g.stroke();
+    for(const guide of W.ROUTE.guides||[]){
+      g.beginPath();guide.points.forEach(([x,z],i)=>(i?g.lineTo(c+x*s,c+z*s):g.moveTo(c+x*s,c+z*s)));
+      g.strokeStyle='#81e4db';g.lineWidth=1.5;g.stroke();
+    }
     g.fillStyle = '#1f5fa8'; for (const z of W.zones) g.fillRect(c + z.lane.x * s - 2.5, c + z.lane.z * s - 2.5, 5, 5);
     g.fillStyle = '#ff7a00'; for (const e of W.enforcers) { g.beginPath(); g.arc(c + e.x * s, c + e.z * s, 2.5, 0, 7); g.fill(); }
   }

@@ -81,6 +81,11 @@ function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
    }
   }
  }
+ // A small carriageway seam infill at the Lerma fork; the median remains solid.
+ if(window.UBeltTurns){
+  const [x,z,r]=window.UBeltTurns.seam;
+  meshShape(Array.from({length:24},(_,i)=>[x+r*Math.cos(i*Math.PI/12),z+r*Math.sin(i*Math.PI/12)]),.013,'#626b67',surfaces);
+ }
  // Concrete jersey blocks: the wider foot and narrower cap make their road edge easy to read.
  for(const b of W.barriers){
   const r=Math.atan2(b.dx,b.dz);

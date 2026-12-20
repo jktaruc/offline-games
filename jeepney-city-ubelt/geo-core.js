@@ -94,7 +94,7 @@
   for(let i=0;i<R.segs.length;i++){
    const a=R.segs[i],b=R.segs[(i+1)%R.segs.length];
    const h=Math.atan2(a.dx,a.dz), other=Math.atan2(b.dx,b.dz),bend=delta(other,h);
-   if(Math.abs(bend)<.52||Math.abs(bend)>2.48)continue;
+   if(Math.abs(bend)<.52||Math.abs(bend)>2.48||R.guides?.some(g=>Math.abs(g.s-b.s0)<1))continue;
    for(const ahead of [14,22,30,38]){
     const q=sample(R,a.s0+a.len-ahead);
     if(Math.abs(delta(Math.atan2(q.seg.dx,q.seg.dz),h))>.29)continue;
@@ -142,10 +142,24 @@
    return Math.abs(u*b.dx+v*b.dz)<=b.length/2+.1&&Math.abs(-u*b.dz+v*b.dx)<=b.width/2+.1;
   });
  }
+ // Exact player footprint, shared with the route driving test.
+ const playerHull=[[-1.2,3.9],[1.2,3.9],[-1.2,-3.4],[1.2,-3.4],[-1.2,.3],[1.2,.3]];
+ function hullBlocked(x,z,h,length,onRoad,barrier){
+  const sn=Math.sin(h),cs=Math.cos(h);
+  for(const [a,b] of playerHull){
+   const X=x+a*cs+b*length*sn,Z=z-a*sn+b*length*cs;
+   if(!onRoad(X,Z)||barrier(X,Z))return true;
+  }
+  return false;
+ }
+ function steerResponse(q,sensitivity=1){
+  // Sensitivity changes thumb travel near centre, never the remaining steering lock.
+  q=clamp(q,0,1);
+  return Math.pow(q,1/clamp(sensitivity,.65,1.45));
+ }
  function wheelInput(delta,span,sensitivity=1){
-  const q=clamp((Math.abs(delta)-5)/Math.max(30,span*.51),0,1);
-  if(!q)return 0;
-  return clamp(-Math.sign(delta)*(.61*q+.39*q*q)*sensitivity,-1,1);
+  const q=clamp((Math.abs(delta)-5)/(Math.max(20,span*.43-5)),0,1);
+  return q?-Math.sign(delta)*steerResponse(.61*q+.39*q*q,sensitivity):0;
  }
  function controls(p,inp,dt,weather=1){
   const cap=16,rev=4.2,brake=(12+Math.min(Math.abs(p.v),12)*.36)*weather;
@@ -167,5 +181,5 @@
   const turn=clamp(p.v/3.4*Math.tan(steerAngle),-.94,.94)*(1-(1-weather)*fast*.3);
   return p.h+turn*dt;
  }
- return {clamp,delta,projection,segments,buildRoute,surfaceGrid,sample,routeNear,navMatch,atStop,turnMarks,mapFrame,medianBarriers,barrierAt,wheelInput,controls,rightOf};
+ return {clamp,delta,projection,segments,buildRoute,surfaceGrid,sample,routeNear,navMatch,atStop,turnMarks,mapFrame,medianBarriers,barrierAt,hullBlocked,wheelInput,steerResponse,controls,rightOf};
 });

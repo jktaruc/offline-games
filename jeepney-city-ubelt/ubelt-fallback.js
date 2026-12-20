@@ -13,6 +13,8 @@ window.UBeltCanvas=(canvas,W,read)=>{
  const psCols=['#cbb7a1','#c4baa4','#b6ad9d','#c8bea9','#d2c5ab','#b2ac97'];
  for(const [h,i,ps] of D.footprints){path(g,ps,true);g.strokeStyle='#8e8778';g.lineWidth=.45;g.fillStyle=psCols[i%psCols.length];g.fill();g.stroke();}
  for(const [ps] of D.rail){path(g,ps);g.strokeStyle='#8a7864';g.lineWidth=6.3;g.stroke();g.strokeStyle='#dcd3bb';g.lineWidth=4.1;g.stroke();}
+ const [sx,sz,sr]=window.UBeltTurns.seam;
+ g.beginPath();g.arc(sx,sz,sr,0,Math.PI*2);g.fillStyle='#646b70';g.fill();
  for(const b of W.barriers){
   path(g,[[b.x-b.dx*b.length/2,b.z-b.dz*b.length/2],[b.x+b.dx*b.length/2,b.z+b.dz*b.length/2]]);
   g.lineCap='butt';g.strokeStyle='#333a38';g.lineWidth=1.35;g.stroke();g.strokeStyle='#f1d898';g.lineWidth=b.width;g.stroke();
@@ -40,6 +42,9 @@ window.UBeltCanvas=(canvas,W,read)=>{
   if(mode===1)ctx.rotate(Math.PI-P.h*-1);
   ctx.translate(-px,-pz);ctx.drawImage(cloth,x0-pad,z0-pad,wx,wz);
   path(ctx,W.route.map(p=>[p.x,p.z]),true);ctx.strokeStyle='#ffcf6c88';ctx.lineWidth=.85;ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);
+  ctx.setLineDash([1.24,1.05]);
+  for(const guide of W.ROUTE.guides||[]){path(ctx,guide.points);ctx.strokeStyle='#81e4db';ctx.lineWidth=.55;ctx.stroke();}
+  ctx.setLineDash([]);
   for(const q of W.zones){
     ctx.save();ctx.translate(q.lane.x,q.lane.z);ctx.rotate(-Math.atan2(q.dx,q.dz));
     ctx.fillStyle='#ffcf6c33';ctx.fillRect(-1.6,-9,3.2,18);

@@ -209,18 +209,9 @@
   const keys = { gas: false, brake: false, left: false, right: false };
   let started = false, shake = 0;
 
-  // corners of the jeep (for collisions), relative to its centre
-  const BASE_CORNERS = [[-1.2, 3.9], [1.2, 3.9], [-1.2, -3.4], [1.2, -3.4], [-1.2, 0.3], [1.2, 0.3]];
-  let CORNERS = BASE_CORNERS, LEN_K = 1;   // the long jeepney upgrade stretches the body by LEN_K
-  const setLength = k => { LEN_K = k; CORNERS = BASE_CORNERS.map(([x, z]) => [x, z * k]); if (typeof kondMesh !== 'undefined') kondMesh.scale.z = 0.85 / k; };
-  function blocked(x, z, h) {
-    const s = Math.sin(h), c = Math.cos(h);
-    for (const [lx, lz] of CORNERS) {
-      const wx = x + lx * c + lz * s, wz = z - lx * s + lz * c;
-      if (!W.onRoad(wx, wz) || W.barrierAt(wx,wz)) return true;   // off the streets (the town grid, or the Probinsya roads)
-    }
-    return false;
-  }
+  let LEN_K = 1;  // the long jeepney upgrade stretches its collision hull
+  const setLength = k => { LEN_K = k; if (typeof kondMesh !== 'undefined') kondMesh.scale.z = 0.85 / k; };
+  const blocked=(x,z,h)=>U.hullBlocked(x,z,h,LEN_K,W.onRoad,W.barrierAt);
   // other road users: what the jeep's corners touch ('car' / 'ped' / null)
   const npcHit = (x, z, h) => npc.hitRect(x + Math.sin(h) * 0.25, z + Math.cos(h) * 0.25, h, 1.2, 3.65 * LEN_K);   // the jeep's body: 2.4 × 7.3 m (longer when upgraded)
   let hitCd = 0;
@@ -238,7 +229,7 @@
   // Conservative stopping distance, including the gentler final few metres.
   const brakeDistance = () => Math.max(P.v, 0) ** 2 / (2 * brakeRate(0));
   function step(dt) {
-    const want = wheelSteer ?? (dragSteer == null ? ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) : clamp(dragSteer*steerSensitivity,-1,1));
+    const want = wheelSteer ?? (dragSteer == null ? ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) : dragSteer);
     let nh = U.controls(P,{gas:keys.gas,brake:keys.brake,noFuel:career.noFuel(),park:parking,steer:want},dt,days.brakeK());
     if (P.alignT > 0) {
       // Only active for a pose already inside a curb. Ease parallel, then
@@ -272,7 +263,7 @@
   // lane assist: after a turn through an intersection, guide the jeep into the right-hand lane of the new street;
   // on a straight road with no steering, settle into the nearest lane (so you can stay out to overtake)
   function laneAssist(dt, want) {
-    if(want||P.v<1||W.isCrossing(P.x,P.z))return;
+    if(want||P.v<1||W.isCrossing(P.x,P.z)||W.turnCue(P,null))return;
     const near=W.routeNear(P.x,P.z);
     if(near.d>5.1)return;
     const lane=W.routePoint(near.s), dx=lane.x-P.x,dz=lane.z-P.z;
@@ -746,7 +737,7 @@
     if(e.pointerId!==wheelId)return;wheelId=wheelSteer=null;wheel.style.setProperty('--wheel-angle','0deg');
   });
   canvas.addEventListener('pointerdown', e => { if (!driving() || e.pointerType !== 'touch' || dragId !== null) return; dragId = e.pointerId; dragX0 = e.clientX; dragSteer = null; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', e => { if (e.pointerId === dragId) {const d=e.clientX-dragX0, limit=Math.max(49,Math.min(innerWidth*.19,105)); const q=clamp((Math.abs(d)-7)/limit,0,1); dragSteer=q ? -Math.sign(d)*(q*.45+q*q*.55) : null;} });
+  canvas.addEventListener('pointermove', e => { if (e.pointerId === dragId) {const d=e.clientX-dragX0, limit=Math.max(49,Math.min(innerWidth*.19,105)); const q=clamp((Math.abs(d)-7)/limit,0,1); dragSteer=q ? -Math.sign(d)*U.steerResponse(q*.45+q*q*.55,steerSensitivity) : null;} });
   const dragEnd = e => { if (e.pointerId === dragId) { dragId = null; dragSteer = null; } };
   canvas.addEventListener('lostpointercapture', dragEnd);
   canvas.addEventListener('pointerup', dragEnd); canvas.addEventListener('pointercancel', dragEnd);

@@ -54,7 +54,16 @@ window.NPC=api=>{
    const a=angleAt(route,o.s);
    let target=Math.max(3.3,o.goal/(1+a*1.9)), q=C.sample(route,o.s,o.lane), h=Math.atan2(q.seg.dx,q.seg.dz);
    const dx=P.x-q.x,dz=P.z-q.z;const ahead=dx*q.seg.dx+dz*q.seg.dz,side=Math.abs(dx*q.seg.dz-dz*q.seg.dx);
-   if(ahead>0&&ahead<19&&side<2.25)target=Math.min(target,Math.max(0,(ahead-6)*.8));
+   // Yield to the lane we are actually about to drive, not an infinite tangent
+   // that points at the opposite side of a hairpin. Collision boxes still apply.
+   if(ahead>0&&ahead<19&&side<2.45){
+    let inPath=false;
+    for(const d of [2,4,6,9,12,16,19]){
+     const q1=C.sample(route,o.s+d,o.lane);
+     if((q1.x-P.x)**2+(q1.z-P.z)**2<2.25**2){inPath=true;break;}
+    }
+    if(inPath)target=Math.min(target,Math.max(0,(ahead-6)*.8));
+   }
    for(const other of [...cars,...rivals]){
     if(other===o||!other.active)continue;const gap=((other.s-o.s)%route.LEN+route.LEN)%route.LEN;
     if(gap>0&&gap<13)target=Math.min(target,Math.max(0,(gap-6.8)*.95));

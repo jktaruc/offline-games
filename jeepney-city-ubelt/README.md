@@ -1,5 +1,5 @@
 # Jeepney City 2.0 · University Belt
-Free geographic playtest, preview 08. The published Jeepney City, Living City and private premium package are separate and unchanged.
+Free geographic playtest, preview 09. The published Jeepney City, Living City and private premium package are separate and unchanged.
 
 - Main drive: a compressed turnaround loop on the two actual España carriageways, from Morayta to Lacson and back. The windshield sign is inspired by the Cubao–Remedios route via Quiapo. This is not its complete real-world itinerary. Morayta–Recto is the longer second drive.
 - España Side Streets is an optional free challenge from day one: turn onto Cayco, Loyola and Tolentino before returning to España. It is a game loop, not a claim of a jeepney franchise route. Route selection is temporary; career gains save normally.
@@ -31,3 +31,9 @@ To reproduce the OSM data, save an OSM API XML extract using the bbox in the map
 
 ## Preview 08: sidewalk life
 Nine illustrative street-food carts serve taho, banana cue, siomai and fish balls, with vendors and short sidewalk walks for students and commuters. Locations are selected from mapped streets, but these are not named or verified businesses. Placement avoids roads, building polygons, marked crossings and pickup/drop-off bays from all preview routes. Ambient people are not fares, do not cross traffic or trigger collision penalties, and do not affect saves. The two animated 3D batches have a distance limit; the low-graphics mode uses simpler street-zoom symbols.
+
+## Preview 09: tight-turn and touch controls pass
+- Steady teal guides mark two particularly tight manoeuvres. Brake before the Cayco-to-Loyola right turn and take it at about 14 km/h; take the wide Lerma turnaround at about 18 km/h. The HUD names each manoeuvre before entry. The bay markings and route geometry stay separate.
+- A narrow seam at the Lerma junction is rendered and driveable for the long jeepney. It is a preview approximation, not a measured curb reconstruction. Traffic checks its upcoming lane rather than braking for a player on the other leg of the Lacson hairpin.
+- The sensitivity setting changes thumb response without limiting full steering lock. Buttons, keyboard, saves, edition gates and route unlocks are unchanged.
+- Run `node check-preview.cjs && node check-driving.cjs` for offline/cache, steering, route and body clearance checks. The driving test completes 24 collision-free geometry laps (three layouts, standard/long body, dry/wet, and low/high wheel settings). This test does not model traffic or passengers; automated local Chromium playtests are separate from physical phone testing.
