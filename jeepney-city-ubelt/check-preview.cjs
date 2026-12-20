@@ -102,7 +102,14 @@ for(const [a,b] of cuts){
  }
  A.ok([2.5,2,1.5,.9,.4,0].some(clear),'no drivable low-speed corner at '+b.name);
 }
-const scene=new THREE.Scene();env.window.UBeltRender.build(scene,{onRoad:road.onRoad,camPoles:[],barriers});
+const scene=new THREE.Scene(), perfW={onRoad:road.onRoad,camPoles:[],barriers};
+env.window.UBeltRender.build(scene,perfW);
+const chunks=scene.children.filter(o=>o.name.startsWith('ubelt-'));
+A.ok(chunks.length>35);
+const close=chunks.filter(o=>o.name.startsWith('ubelt-detail-')).length;
+perfW.drawDetail(-210,255,true);
+A.ok(chunks.filter(o=>o.name.startsWith('ubelt-detail-')&&o.visible).length<close);
+perfW.drawDetail(20,500,false);
 let tris=0;scene.traverse(o=>{if(o.isMesh){const a=o.geometry.attributes.position.array;A.ok(a.every(Number.isFinite));tris+=o.geometry.index?o.geometry.index.count/3:a.length/9;}});
 A.ok(tris>100000&&tris<275000);
 async function offline(){
@@ -115,7 +122,7 @@ async function offline(){
  for(const e of ['install','activate']){let p;listeners[e]({waitUntil:x=>p=x});await p;}
  A.equal(saved.size,Object.keys(build.assets).length);
  A.equal(deleted.length,1);A.ok(deleted[0].startsWith(prefix));
- disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-06/);
+ disconnected=true;let q;listeners.fetch({request:{method:'GET',url:scope+'?v=example',mode:'navigate'},respondWith:x=>q=x}); A.match(await (await q).text(),/ubelt-preview-07/);
  q=undefined;listeners.fetch({request:{method:'GET',url:scope+'game.js',mode:'cors'},respondWith:x=>q=x}); A.match(await (await q).text(),/function step/);
  q=undefined;listeners.fetch({request:{method:'GET',url:'https://example.test/offline-games/jeepney-city/',mode:'navigate'},respondWith:x=>q=x}); A.equal(q,undefined);
 }

@@ -973,7 +973,7 @@
     const ev = days && days.D.event;
     sfx.ambience({ on: started && !paused, hour: career ? career.hour() : 9, rain: ev === 'rain', fiesta: ev === 'fiesta', trikeK: tk, trikePan: tp, lite });
   }
-  let contextLost = false, manual = false;
+  let contextLost = false, manual = false,roadTint=1;
   canvas.addEventListener('webglcontextlost', e => {
     e.preventDefault();
     contextLost = true;
@@ -1020,9 +1020,10 @@
     hud(dt);
     if(!mapMode){
       W.updateRail?.(started&&!paused?dt:0,P.x,P.z);
+      W.drawDetail?.(camera.position.x,camera.position.z,lite);
       if(W.liveRoadMaterial){
         const damp=days?.D.event==='rain'?.74:1;
-        W.liveRoadMaterial.color.lerp(new THREE.Color(damp,damp,damp),Math.min(1,dt*1.3));
+        roadTint+=(damp-roadTint)*Math.min(1,dt*1.3);W.liveRoadMaterial.color.setScalar(roadTint);
       }
     }
     renderer.render(scene, camera);

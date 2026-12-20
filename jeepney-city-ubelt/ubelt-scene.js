@@ -7,21 +7,35 @@ const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)), hash=n=>((Math.sin(n*12.9898+49.
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const inRange=(p,m=0)=>p[0]>=D.bounds[0]-m&&p[0]<=D.bounds[1]+m&&p[1]>=D.bounds[2]-m&&p[1]<=D.bounds[3]+m;
 function inside(x,z,ps){let c=false;for(let i=0,j=ps.length-1;i<ps.length;j=i++){const a=ps[i],b=ps[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
-function geometryBatch(){
- const p=[],c=[];
- function add(g,m,tint){ const pos=g.getAttribute('position');const index=g.index;const v=new T.Vector3();const col=new T.Color(tint);for(let i=0,l=index?index.count:pos.count;i<l;i++) {
-  v.fromBufferAttribute(pos,index?index.getX(i):i).applyMatrix4(m);p.push(v.x,v.y,v.z);c.push(col.r,col.g,col.b);
- }}
+function geometryBatch(name,tile){
+ const chunks=new Map(),v=new T.Vector3(),tint=new T.Color();
+ function add(g,m,color){
+  const pos=g.getAttribute('position'), index=g.index;if(!pos.count)return;
+  v.fromBufferAttribute(pos,index?index.getX(0):0).applyMatrix4(m);
+  const key=Math.floor(v.x/tile)+':'+Math.floor(v.z/tile);
+  let b=chunks.get(key);if(!b){b={p:[],c:[]};chunks.set(key,b);}
+  tint.set(color);
+  for(let i=0,l=index?index.count:pos.count;i<l;i++){
+   v.fromBufferAttribute(pos,index?index.getX(i):i).applyMatrix4(m);
+   b.p.push(v.x,v.y,v.z);b.c.push(tint.r,tint.g,tint.b);
+  }
+ }
  function build(parent,flat=false){
-  if(!p.length)return;
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();g.computeBoundingSphere();
   const mat=flat?new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}):new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-  parent.add(new T.Mesh(g,mat));return mat;
+  for(const [key,{p,c}] of chunks){
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+   g.setAttribute('color',new T.Float32BufferAttribute(c,3));
+   g.computeVertexNormals();g.computeBoundingSphere();
+   const m=new T.Mesh(g,mat);m.name='ubelt-'+name+'-'+key;m.matrixAutoUpdate=false;
+   parent.add(m);
+  }
+  return mat;
  }
  return {add,build};
 }
 function build(scene,W){ const canMove=(x,z)=>!W.onRoad(x,z);
- const world=geometryBatch(), surfaces=geometryBatch(), small=geometryBatch();
+ const world=geometryBatch('world',220), surfaces=geometryBatch('surface',240), small=geometryBatch('detail',205);
  const boxGeo=new T.BoxGeometry(1,1,1),coneGeo=new T.ConeGeometry(1,1,4),ballGeo=new T.IcosahedronGeometry(1,0),cycleGeo=new T.CylinderGeometry(.76,1,1,7);
  // Visible front/top/end faces for inset facade trims; the wall hides the back and underside.
  const stripGeo=new T.BoxGeometry(1,1,1).toNonIndexed();
@@ -459,6 +473,14 @@ B(arch,ar,0,8.16,0,12.8,.64,2.85,stone);
  }
  const ground=new T.Mesh(new T.PlaneGeometry(3100,3100),new T.MeshLambertMaterial({color:'#a5a58c'}));ground.rotation.x=-Math.PI/2;ground.position.set(-270,-.15,210);scene.add(ground);
  W.liveRoadMaterial=surfaces.build(scene);world.build(scene);small.build(scene);
+ const detail=scene.children.filter(o=>o.name.startsWith('ubelt-detail-'));
+ W.drawDetail=(x,z,lite)=>{
+  const limit=lite?345:500;
+  for(const o of detail){
+   const {radius,center}=o.geometry.boundingSphere;
+   o.visible=(center.x-x)**2+(center.z-z)**2<(limit+radius)**2;
+  }
+ };
 
 
 }

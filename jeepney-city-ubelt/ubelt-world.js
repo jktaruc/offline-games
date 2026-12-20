@@ -41,8 +41,10 @@ const railMain=D.rail.filter(([pts,level])=>level===2&&pts.length>20).slice(0,2)
 const railLine=railMain.map(([pts])=>C.segments(pts.map(p=>[p,'rail']),false));
 const trips=railLine.map((segs,i)=>({segs,len:segs.at(-1).s0+segs.at(-1).len,t:0,phase:27+57*i}));
 let sets=null;
+const trainMats=new Map();
 const box=(w,h,d,c,x=0,y=0,z=0)=>{
- const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));
+ if(!trainMats.has(c))trainMats.set(c,new THREE.MeshLambertMaterial({color:c}));
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),trainMats.get(c));
  m.position.set(x,y,z);return m;
 };
 function installVehicles(scene){
@@ -55,7 +57,7 @@ function installVehicles(scene){
    for(const side of [-1,1])g.add(box(.51,.41,10.1,0x696969,side*.69,.27,z));
   }
   g.add(box(1.84,.72,.065,0x536b68,0,2.03,6.438));
-  scene.add(g);return g;
+  const packed=new THREE.Group();W.mergeStatic(g,packed);scene.add(packed);return packed;
  });
 }
 function updateRail(dt,x,z){

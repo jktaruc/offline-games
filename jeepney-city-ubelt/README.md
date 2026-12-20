@@ -1,5 +1,5 @@
 # Jeepney City 2.0 · University Belt
-Free geographic playtest, preview 06. The published Jeepney City, Living City and private premium package are separate and unchanged.
+Free geographic playtest, preview 07. The published Jeepney City, Living City and private premium package are separate and unchanged.
 
 - Main drive: a compressed turnaround loop on the two actual España carriageways, from Morayta to Lacson and back. The windshield sign is inspired by the Cubao–Remedios route via Quiapo. This is not its complete real-world itinerary. Morayta–Recto is the longer second drive.
 - España Side Streets is an optional free challenge from day one: turn onto Cayco, Loyola and Tolentino before returning to España. It is a game loop, not a claim of a jeepney franchise route. Route selection is temporary; career gains save normally.
@@ -22,3 +22,9 @@ To reproduce the OSM data, save an OSM API XML extract using the bbox in the map
 - Cubao–Remedios via Quiapo/L. Guinto and Cubao–Recto via España appear in the published LTFRB GTFS snapshot: https://github.com/sakayph/gtfs/blob/master/routes.txt . The game’s round trips, turnarounds and boarding zones are adaptations, not complete live services or directions.
 - Expanded OSM coverage includes Dapitan, Recto, Legarda and the approach to Mendiola. The LRT-2 anchors are the OSM Recto and Legarda station polygons; the LRTA confirms both as elevated-line stops: https://www.lrta.gov.ph/railway-operations/ . Widths and textures are estimates, not engineering measurements.
 - Models are original approximations using OSM footprints/anchors and local references. San Beda is represented by the Abbey frontage (https://montserratmanila.org/); no interiors or exact height and material survey.
+
+## Preview 07 drive and compatibility notes
+- Pause → Driving controls configures virtual wheel or buttons/drag, sensitivity, and chase distance. The on-screen PARK button or Space engages the parking brake. 3D cycles chase, cockpit, aerial and hood; the low-graphics map has three map views instead.
+- Narrow bays tuck toward the travel lane; an opposite-heading jeep cannot board or drop off. Short change is returned and a complaint is deducted rather than crediting the shortfall.
+- OSM station buildings are simplified, and trains follow sampled OSM tracks as scenery rather than operating on the real timetable. Side-street alignment comes from the map; sidewalks, supports and clearances are play-scale approximations.
+- The 3D world uses spatial batches and distance culling for small detail. No physical-phone frame-rate target can be certified from the cloud fallback.
