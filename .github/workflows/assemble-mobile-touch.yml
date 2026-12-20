@@ -1,0 +1,39 @@
+name: Assemble verified mobile touch release
+on:
+  push:
+    branches: [ronin-mobile-touch-build]
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+      - name: Reproduce the tested tree without publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline='e1e2335956e4fcffc14ee245644bf5a4d18353e3'
+          expected='3839b877da15420a6ed1d537b15c850a7e25b0bd'
+          test "$(git rev-parse HEAD^)" = "$baseline"
+          scratch="$(mktemp -d)"
+          for f in AGENTS.md docs/MOBILE_TOUCH.md shared/mobile-touch.js tests/mobile-touch.cjs tools/mobile-touch-targets.json tools/sync-mobile-touch.py; do
+            mkdir -p "$scratch/$(dirname "$f")"
+            git show "HEAD:$f" > "$scratch/$f"
+          done
+          git checkout --detach "$baseline"
+          for f in AGENTS.md docs/MOBILE_TOUCH.md shared/mobile-touch.js tests/mobile-touch.cjs tools/mobile-touch-targets.json tools/sync-mobile-touch.py; do
+            mkdir -p "$(dirname "$f")"
+            cp "$scratch/$f" "$f"
+          done
+          python3 tools/sync-mobile-touch.py
+          python3 tools/sync-mobile-touch.py --check
+          git add -A
+          test "$(git write-tree)" = "$expected"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Standardize mobile touch protection across Ronin Lab browser games"
+          git push origin HEAD:refs/heads/ronin-mobile-touch-validated
