@@ -1,5 +1,5 @@
 {
-  "build": "ubelt-preview-11-input2",
+  "build": "ubelt-preview-12-input2",
   "edition": "free",
   "upstream": "58c0580dee1f91d1c1decfe60b7875390845042a",
   "assets": {
@@ -16,7 +16,7 @@
     "game.js": "23ffaa12f2448b04b5f873ee95995cf289cf55f3d0d1aa80b33233d91546f600",
     "geo-core.js": "5193dccf7ccd6c1d5ba2f5fd9233539b233677e799ce89862a57e5a02e04baa7",
     "icon.png": "82f259e0baf9cb3405af477a4a383a75fd99ddc643c70ecefeb8e847030b0c19",
-    "index.html": "3afbe3a6d3d258f3bce6a5ef582b6fe650b023a89e3a341edd96cd33354dd7af",
+    "index.html": "1b48d4de492b2b1887ebae4c2046a6f82911487bbbdb26d014d9db6768fc23cb",
     "lang.js": "1ea02ed5f3b271414f1128d3f4d208031251b449493e01a505639286f78d591a",
     "lib/GLTFLoader.js": "d00d4cfadaaba7a1cd1c0066bb75ecd77cf8b3c22a72760683d3936d7f79b7a4",
     "lib/three.min.js": "7b1c5d75b28d9de15042e2b374f83566d8c7146697af8fdeb4558b0fb528a585",
@@ -28,7 +28,7 @@
     "traffic.js": "f337923d10932c2cb5d66aceb505f68b8c479020ab6003428149fb8eb3c30ef8",
     "ubelt-audio.js": "63b953e7faf5fcc43ad59271cb3a78d84fd8a1149476e3a64b216d86ed7c26d3",
     "ubelt-fallback.js": "1df18f34027c612c742ba5dc9b61f62046564c91e6b8209ba70fc6155333136a",
-    "ubelt-life.js": "7e40f1d3001f1ef390e10ed06d2a72080eecc7df1258d9c01f43aa74710501c5",
+    "ubelt-life.js": "a32e527e90cb972d7f5a949661761fd769bac8171246840af27a83a3011b1fc8",
     "ubelt-map.js": "dff2b89ddb8e02fd094fb6637d8ccf512a8b5f835eca65cdb5c5d02f0c787bef",
     "ubelt-map.json": "443e097cfa4620d75a658eaf692715d6df86906e6f1cde9e389f0d1191a974f7",
     "ubelt-npc.js": "f1c996ba5642caf655e96eb1bc42faa56de57d2ffbaef256028d08fba743f34e",

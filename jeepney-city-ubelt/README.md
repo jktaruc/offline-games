@@ -49,3 +49,8 @@ References: [The Varsitarian’s interviews on the UST-area food strip](https://
 ### Preview 11 · Soundscape foundation (Phase B)
 
 Two licensed Manila-area field recordings are bundled locally as positional, short fades: street traffic at vendor pockets and jeepney cabin/road sound around rival jeepneys. Rail rumble follows the nearest moving LRT set; bells and rain-on-roof accents are synthesized, not recordings of a specific church or train. Pause → Street sound mix offers independent Vehicles, Ambience, and Music sliders with local persistence; existing gameplay cues and master mute are retained. Audio starts under the existing browser gesture policy. Recordings have a two-source cap, are quiet in the distance, and reset on pausing or leaving earshot. Distinct vendor/passenger/barker voice recordings and karaoke are not included in this pass.
+
+
+### Preview 12 · Living sidewalks (Phase C)
+
+Street actors use age- and role-specific silhouettes, including uniformed students with backpacks, commuters, parents and children, guards, a cleaner with a broom, a courier, traffic staff, and barkers who gesture. A limited shared set of body meshes uses distance-based limb detail, with waits at sidewalk destinations and staggered walking. These figures are scenery: they do not enter traffic or replace real fare-paying passenger queues. Existing passenger hails and boarding use their original stop logic.
