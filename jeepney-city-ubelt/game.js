@@ -238,8 +238,8 @@
   // Conservative stopping distance, including the gentler final few metres.
   const brakeDistance = () => Math.max(P.v, 0) ** 2 / (2 * brakeRate(0));
   function step(dt) {
-    const want = dragSteer ?? ((keys.left ? 1 : 0) - (keys.right ? 1 : 0));
-    let nh = U.controls(P,{gas:keys.gas,brake:keys.brake,noFuel:career.noFuel(),steer:want},dt,days.brakeK());
+    const want = wheelSteer ?? (dragSteer == null ? ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) : clamp(dragSteer*steerSensitivity,-1,1));
+    let nh = U.controls(P,{gas:keys.gas,brake:keys.brake,noFuel:career.noFuel(),park:parking,steer:want},dt,days.brakeK());
     if (P.alignT > 0) {
       // Only active for a pose already inside a curb. Ease parallel, then
       // keep the wheel straight just long enough to drive out of the overlap.
@@ -360,17 +360,46 @@
   }
   motionButton.addEventListener('click', () => { reducedMotion = !reducedMotion; motionLabel(); });
   motionLabel();
-  let camMode = 0;   // 0 chase camera, 1 driver's seat
+  let settings={steer:'buttons',sensitivity:1,distance:'normal'};
+  try{
+    const s=JSON.parse(localStorage.getItem('jc-ubelt/driving-settings')||'{}');
+    settings={steer:s.steer==='wheel'?'wheel':'buttons',sensitivity:Number.isFinite(s.sensitivity)?clamp(s.sensitivity,.65,1.45):1,
+      distance:['near','normal','far'].includes(s.distance)?s.distance:'normal'};
+  }catch{}
+  let steerSensitivity=settings.sensitivity, camMode=0, parking=false;
+  const parkButton=$('#park');
+  function park(on=!parking){
+    parking=on;parkButton.setAttribute('aria-pressed',String(on));
+    if(on)P.stopT=0;
+  }
+  const steeringMode=$('#p-steer-mode'), sensitivity=$('#p-sensitivity'), distance=$('#p-camera-distance'), wheel=$('#virtual-wheel');
+  steeringMode.value=settings.steer;sensitivity.value=String(Math.round(settings.sensitivity*100));distance.value=settings.distance;
+  function applyDriveSettings(){
+    settings={steer:steeringMode.value,sensitivity:clamp(Number(sensitivity.value)/100,.65,1.45),distance:distance.value};
+    steerSensitivity=settings.sensitivity;
+    document.body.classList.toggle('wheel-drive',settings.steer==='wheel');
+    wheel.hidden=settings.steer!=='wheel';
+    try{localStorage.setItem('jc-ubelt/driving-settings',JSON.stringify(settings));}catch{}
+  }
+  for(const c of [steeringMode,sensitivity,distance])c.addEventListener('input',applyDriveSettings);
+  applyDriveSettings();
   const CAM_SIDE = 2.3;   // metres to the left of the jeep (3.2 put the camera over the oncoming lane)
   let kick = 0, camRoll = 0, fovPunch = 0, camPull = 1;   // camera feel: braking kick, roll in turns, crash punch, eased pole/building pull-in
   const local = (lx, y, lz) => new THREE.Vector3(P.x + lx * Math.cos(P.h) + lz * Math.sin(P.h), y, P.z - lx * Math.sin(P.h) + lz * Math.cos(P.h));
   function placeCamera(dt, snap) {
     if (reducedMotion) { kick = camRoll = fovPunch = 0; fovS = baseFov; }
     if (camMode === 2) {
-      const elevated=local(0,16,-19-Math.max(0,P.v)*.18), target=local(0,0,14);
+      const x=local(0,33,-23-Math.max(0,P.v)*.12), target=local(0,0,13);
+      if(W.inBlock(x.x,x.z))x.y=55;
+      const elevated=x;
       camPos.lerp(elevated,snap?1:1-Math.exp(-dt*5));
       camLook.lerp(target,snap?1:1-Math.exp(-dt*7));
       camera.position.copy(camPos);camera.lookAt(camLook);return;
+    }
+    if (camMode === 3) {
+      camera.position.copy(local(0,1.77,2.29));
+      camera.lookAt(local(P.steer*.45,1.67,P.v<-.25?7:18));
+      return;
     }
     if (camMode === 1) {   // driver's seat: left side (+x is the jeep's left)
       camera.position.copy(local(0.55, 2.0, 1.7)); camera.lookAt(local(0.45 - P.steer * 1.5, 1.7 - kick * 0.35, 14));   // braking: a small nod
@@ -384,9 +413,9 @@
     fovPunch = Math.max(0, fovPunch - dt * 20);
     const fv = fovS - fovPunch;   // a crash punches the view in for a moment
     if (Math.abs(camera.fov - fv) > 0.05 || snap) { camera.fov = fv; camera.updateProjectionMatrix(); }
-    const back = 11.8 + (reducedMotion ? 0 : P.v * 0.15);
+    const back = (settings.distance==="near"?9.2:settings.distance==="far"?15.4:11.8) + (reducedMotion ? 0 : Math.max(0,P.v) * 0.11);
     const want = local(CAM_SIDE, 5.45 + (reducedMotion ? 0 : P.v * 0.045), -back + kick * 1.2);   // a little left and fairly low: a three-quarter view (not out over the oncoming lane)
-    const lead = 5 + Math.max(0, P.v) * 0.12 + kick * 1.6;
+    const lead = (P.v<-.25?2.6:5) + Math.max(0, P.v) * 0.12 + kick * 1.0;
     const look = local(P.steer * Math.min(1, Math.abs(P.v) / 6), 1.8 - kick * 0.3, lead);
     const follow = 6.1 + Math.abs(P.steer) * 1.8;
     camPos.lerp(want, snap ? 1 : 1 - Math.exp(-dt * follow));
@@ -664,6 +693,7 @@
     if (!CityBoot.ready || e.target.closest?.('input,textarea')) return;
     if (!started && e.code === 'Enter' && !$('#garage').hidden && !e.target.closest?.('button')) start();
     if (!driving()) return;
+    if (e.code==="Space"&&!e.repeat&&!e.target.closest?.("button")){e.preventDefault();park();return;}
     if (KEYMAP[e.code]) { if (!e.repeat) hold(e.code, KEYMAP[e.code]); e.preventDefault(); }
     if (e.code === 'KeyH' && !e.repeat) honk();
     if (e.code === 'KeyK' && !e.repeat) $('#kpanel').hidden = !$('#kpanel').hidden;
@@ -672,7 +702,7 @@
   function releaseControls() {
     holds.clear(); P.stopT = 0;
     for (const k in keys) keys[k] = false;
-    dragId = dragSteer = null;
+    dragId = dragSteer = wheelId = wheelSteer = null;wheel.style.setProperty("--wheel-angle","0deg");
     if (photo) photo.drag = null;
     document.querySelectorAll('[data-key].on').forEach(button => button.classList.remove('on'));
   }
@@ -700,7 +730,21 @@
   }
   $('#horn').addEventListener('pointerdown', e => { e.preventDefault(); honk(); });
   // drag steering: on a touch screen, put a finger anywhere on the road view and slide left/right
-  let dragSteer = null, dragId = null, dragX0 = 0;
+  let dragSteer = null, dragId = null, dragX0 = 0, wheelId=null, wheelSteer=null, wheelX=0;
+  parkButton.addEventListener('click',()=>{if(driving())park();});
+  wheel.addEventListener('pointerdown',e=>{
+    if(!driving()||wheelId!==null)return;
+    e.preventDefault();wheelId=e.pointerId;wheelX=e.clientX;wheelSteer=0;
+    wheel.setPointerCapture(e.pointerId);
+  });
+  wheel.addEventListener('pointermove',e=>{
+    if(e.pointerId!==wheelId)return;
+    wheelSteer=U.wheelInput(e.clientX-wheelX,wheel.getBoundingClientRect().width,steerSensitivity);
+    wheel.style.setProperty('--wheel-angle',(-wheelSteer*112)+'deg');
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])wheel.addEventListener(type,e=>{
+    if(e.pointerId!==wheelId)return;wheelId=wheelSteer=null;wheel.style.setProperty('--wheel-angle','0deg');
+  });
   canvas.addEventListener('pointerdown', e => { if (!driving() || e.pointerType !== 'touch' || dragId !== null) return; dragId = e.pointerId; dragX0 = e.clientX; dragSteer = null; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (e.pointerId === dragId) {const d=e.clientX-dragX0, limit=Math.max(49,Math.min(innerWidth*.19,105)); const q=clamp((Math.abs(d)-7)/limit,0,1); dragSteer=q ? -Math.sign(d)*(q*.45+q*q*.55) : null;} });
   const dragEnd = e => { if (e.pointerId === dragId) { dragId = null; dragSteer = null; } };
@@ -717,15 +761,15 @@
   }
   // from the seat, only the hood and the dashboard show: the rest of the jeep would block the road
   function toggleCam() {
-    const was=camMode===1;
-    camMode=(camMode+1)%3; const cab=camMode===1; cockpit.visible=cab&&!mapMode;
+    const was=camMode===1||camMode===3;
+    camMode=(camMode+1)%(mapMode?3:4); const cab=camMode===1||camMode===3; cockpit.visible=camMode===1&&!mapMode;
     if(!mapMode&&was!==cab)for(const m of jeep.children){
       if(m===cockpit)continue;
       if(cab){m.userData.vis=m.visible;m.visible=m===jeep.userData.hood;}
       else if(m.userData.vis!==undefined)m.visible=m.userData.vis;
     }
     camera.near=cab?.1:.5; camera.fov=baseFov; camera.updateProjectionMatrix();
-    const label=(mapMode?['Map view','Heading up','Wide map']:['Chase camera','Driver camera','High chase camera'])[camMode];
+    const label=(mapMode?['Map view','Heading up','Wide map']:['Chase camera','Cockpit camera','Aerial camera','Hood camera'])[camMode];
     $('#cam').classList.toggle('on',camMode!==0);$('#cam').setAttribute('aria-label',label);$('#cam').title=label;
     placeCamera(0,true);
   }
@@ -798,13 +842,13 @@
   function resetToStart() {
     const p = W.routePoint(spawnS()), sg = p.seg;
     Object.assign(START, { x: p.x, z: p.z, h: Math.atan2(sg.dx, sg.dz) });
-    releaseControls(); rules.reset();
+    releaseControls(); park(false); rules.reset();
     shake = hitCd = kick = camRoll = fovPunch = pitch = roll = lastV = 0; fovS = baseFov;
     Object.assign(P, START, { v: 0, throttle: 0, steer: 0, assist: 0, inX: false, stuckT: 0, alignT: 0 });
     placeCamera(0, true);
   }
   function begin() { started = true; $('#hud').hidden = false; sfx.init(); }
-  function end() { if (typeof setPause === 'function') setPause(false); started = false; $('#hud').hidden = true; for (const k in keys) keys[k] = false; P.v = 0; }
+  function end() { if (typeof setPause === 'function') setPause(false); started = false; $('#hud').hidden = true; for (const k in keys) keys[k] = false; P.v = 0; park(false); }
   career = window.CAREER({ setMoney: v => { money = v; }, hiredNow: v => { if (v !== undefined) setHired(v); return hired; }, clearToasts, trafficK: () => (lite ? 0.6 : 1), W, P, scene, hemi, sun, jeep, toast, sfx, pax, npc, rules, earn, money: () => money, setLength, resetToStart, begin, end,
     konduktor: { hired: () => hired, hireOrFire, KOND } });
   days = window.DAYS({ W, P, scene, hemi, career, pax, npc, rules, toast, sfx, earn, fine, money: () => money });
@@ -964,7 +1008,7 @@
       if (w.position.z > 0) { w.rotation.order = 'YXZ'; w.rotation.y = P.steer * 0.4; }
       if (started && !paused && !photo) w.rotation.x += P.v * dt / 0.52;
     }
-    sfx.engine(P.v, started && !paused, keys.gas ? 1 : 0, slip);
+    sfx.engine(P.v, started && !paused, P.throttle||0, slip);
     puffs(dt, !reducedMotion && keys.gas && started && !paused);
     pax.render();
     ambience();

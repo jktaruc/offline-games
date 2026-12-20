@@ -44,6 +44,16 @@ body.touch .keys-only { display: none; }
 #horn { right: 40px; bottom: 136px; width: 60px; height: 60px; background: var(--yellow); font-size: 26px; }
 @media (max-width: 560px) { #map-toggle { width: 120px; height: 120px; } }
 
+.drive-settings { display:grid; grid-template-columns:1fr 1fr; text-align:left; gap:8px; border:1px solid #ddc7a0; border-radius:11px; margin:10px 0; font:700 13px system-ui; }
+.drive-settings small { grid-column:1/-1; opacity:.8; }
+.drive-settings select,.drive-settings input { font:inherit; min-width:0; }
+#virtual-wheel { position:fixed; bottom:calc(26px + env(safe-area-inset-bottom)); left:calc(24px + env(safe-area-inset-left)); z-index:5; width:110px; height:110px; touch-action:none; user-select:none; }
+#virtual-wheel i { display:block; width:100%;height:100%;border-radius:50%;border:11px solid #f2d6a4;box-sizing:border-box;background:linear-gradient(transparent 43%,#302d2a 43% 57%,transparent 57%),radial-gradient(circle,#ad6544 0 12%,transparent 13%),#30282085;transform:rotate(var(--wheel-angle,0deg));pointer-events:none; }
+body.wheel-drive .steer { display:none; }
+#pads #park { bottom:calc(154px + env(safe-area-inset-bottom));left:calc(19px + env(safe-area-inset-left)); min-width:58px; height:35px; border-radius:9px;background:#283936d9;font:800 13px system-ui; }
+#pads #park[aria-pressed=true] { background:#a02e24; }
+@media (max-height:500px) { #virtual-wheel { width:91px;height:91px; } #pads #park { bottom:calc(132px + env(safe-area-inset-bottom)); } }
+
 /* money + seats */
 #hud .purse { position: fixed; top: 12px; left: 64px; z-index: 4; background: var(--cream); border-radius: 14px; padding: 6px 14px; box-shadow: 0 3px 0 #0002; }
 .purse b#money { display: block; font: 900 24px var(--round); line-height: 1.1; color: #2e7d32; }

@@ -129,13 +129,20 @@
    return Math.abs(u*b.dx+v*b.dz)<=b.length/2+.1&&Math.abs(-u*b.dz+v*b.dx)<=b.width/2+.1;
   });
  }
+ function wheelInput(delta,span,sensitivity=1){
+  const q=clamp((Math.abs(delta)-5)/Math.max(30,span*.51),0,1);
+  if(!q)return 0;
+  return clamp(-Math.sign(delta)*(.61*q+.39*q*q)*sensitivity,-1,1);
+ }
  function controls(p,inp,dt,weather=1){
   const cap=16,rev=4.2,brake=(12+Math.min(Math.abs(p.v),12)*.36)*weather;
   if(!inp.brake||inp.gas||p.v>.02)p.stopT=0;
-  const gasTarget=inp.gas&&!inp.brake&&!inp.noFuel?1:0;
+  const gasTarget=inp.gas&&!inp.brake&&!inp.noFuel&&!inp.park?1:0;
   p.throttle=(p.throttle||0)+(gasTarget-(p.throttle||0))*(1-Math.exp(-dt*(gasTarget?3.8:8.5)));
-  if(inp.brake){
-   if(p.v>0)p.v=Math.max(0,p.v-brake*dt);
+  p.brakeLoad=(p.brakeLoad||0)+((inp.park||inp.brake?1:0)-(p.brakeLoad||0))*(1-Math.exp(-dt*17));
+  if(inp.park){p.v-=Math.sign(p.v)*Math.min(Math.abs(p.v),(6.5+9.5*p.brakeLoad)*dt);p.stopT=0;}
+  else if(inp.brake){
+   if(p.v>0)p.v=Math.max(0,p.v-brake*(.46+.54*p.brakeLoad)*dt);
    else if(!inp.gas&&(p.stopT+=dt)>.78)p.v-=3.3*dt;
   }else if(gasTarget){
    p.v=Math.min(cap,p.v+(p.v<0?Math.min(-p.v/Math.max(dt,.001),10):7.4*p.throttle*(1-.62*p.v/cap))*dt);
@@ -147,5 +154,5 @@
   const turn=clamp(p.v/3.4*Math.tan(steerAngle),-.94,.94)*(1-(1-weather)*fast*.3);
   return p.h+turn*dt;
  }
- return {clamp,delta,projection,segments,buildRoute,surfaceGrid,sample,routeNear,navMatch,turnMarks,mapFrame,medianBarriers,barrierAt,controls,rightOf};
+ return {clamp,delta,projection,segments,buildRoute,surfaceGrid,sample,routeNear,navMatch,turnMarks,mapFrame,medianBarriers,barrierAt,wheelInput,controls,rightOf};
 });

@@ -115,6 +115,12 @@
       <p id="p-info" class="muted"></p>
       <button id="p-resume" data-testid="p-resume" class="primary">▶ Resume</button>
       <button id="p-motion" class="small" aria-pressed="false"></button>
+      <fieldset class="drive-settings"><legend>Driving controls</legend>
+        <label for="p-steer-mode">Mobile steering</label><select id="p-steer-mode"><option value="buttons">Buttons / drag</option><option value="wheel">Virtual wheel</option></select>
+        <label for="p-sensitivity">Sensitivity</label><input id="p-sensitivity" type="range" min="65" max="145" value="100">
+        <label for="p-camera-distance">Chase distance</label><select id="p-camera-distance"><option value="near">Near</option><option value="normal">Normal</option><option value="far">Far</option></select>
+        <small>C: camera · Space: parking brake</small>
+      </fieldset>
       <button id="p-home" data-testid="p-home" class="small">🏠 Go home: end the shift now (keep the fares, pay the boundary)</button>
       <button id="p-slots" class="small full-only" hidden>💾 Save slots</button>
     </div>
@@ -148,6 +154,8 @@
       <button data-key="left" aria-label="Steer left">◀</button>
       <button data-key="right" aria-label="Steer right">▶</button>
     </div>
+    <div id="virtual-wheel" role="group" aria-label="Virtual wheel: drag left or right" hidden><i></i></div>
+    <button id="park" aria-pressed="false" aria-label="Parking brake">PARK</button>
     <div class="pedals">
       <button id="horn" aria-label="Horn">📯</button>
       <button id="pad-brake" data-key="brake" class="brake" aria-label="Brake">BRAKE</button>
