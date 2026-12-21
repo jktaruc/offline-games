@@ -11,6 +11,7 @@
   "embervault/index.html": {"surfaces":"canvas","tap":"button"},
   "eurasian-wolf/index.html": {"surfaces":"#stage, #pad","tap":"#pause, #move, #front, #side, #back, #reset"},
   "greed-and-graves-0.9.1/index.html": {"surfaces":"#map, #animation-lab canvas","tap":"#map button, #actions button, #animation-lab button"},
+  "greed-and-graves-intelligence/index.html": {"surfaces":"#map, #animation-lab canvas","tap":"#map button, #actions button, #animation-lab button"},
   "greed-and-graves-17c/index.html": {"surfaces":"#map, #animation-lab canvas","tap":"#map button, #actions button, #animation-lab button"},
   "greed-and-graves-18/index.html": {"surfaces":"#map, #animation-lab canvas","tap":"#map button, #actions button, #animation-lab button"},
   "greed-and-graves-19/index.html": {"surfaces":"#map, #animation-lab canvas","tap":"#map button, #actions button, #animation-lab button"},

@@ -59,7 +59,7 @@ worker_versions={
  'bible-stories':'CACHE','bloomwater':'version','bubble-reef':'CACHE','crayon-corner':'CACHE',
  'crimson-dragon':'name','cube-quest':'version','detective-pip':'CACHE','eurasian-wolf':'name',
  'greed-and-graves-0.9.1':'cacheName','greed-and-graves-17c':'cacheName','greed-and-graves-18':'cacheName',
- 'greed-and-graves-19':'cacheName','guildbound':'CACHE','jeepney-city':'CACHE','jeepney':'CACHE',
+ 'greed-and-graves-intelligence':'cacheName', 'greed-and-graves-19':'cacheName','guildbound':'CACHE','jeepney-city':'CACHE','jeepney':'CACHE',
  'little-doctor':'CACHE','pandesal':'CACHE','pip-stars':'version','ronin-converter':'cacheName',
  'sari-sari':'CACHE','skyfold-art':'CACHE','skyfold':'CACHE','sunny-isle':'CACHE',
  'through-wild-eyes':'name','wild-parramatta-park':'name',
