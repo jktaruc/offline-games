@@ -1,0 +1,32 @@
+{
+  "gesture": {
+    "scale": 1,
+    "blocked": true,
+    "scroll": 0,
+    "selection": ""
+  },
+  "realHidden": false,
+  "paused": true,
+  "resumed": true,
+  "slip": {
+    "states": [
+      "DESCENDING",
+      "CONTACT",
+      "CLOSING",
+      "GRIPPING",
+      "LIFTING",
+      "TRANSPORTING",
+      "RELEASING",
+      "RETURNING",
+      "COMPLETE",
+      "READY"
+    ],
+    "maxY": 0.4706243872642517,
+    "gripped": true,
+    "awards": [],
+    "notice": "Slipped · Aim closer to the centre"
+  },
+  "resetStart": "11",
+  "resetEnd": "11",
+  "message": "Machine reset · No token spent"
+}

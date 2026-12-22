@@ -47,6 +47,12 @@ export function controls(
     }
   }
   const bind = window.RoninMobileInput.bindPointers;
+  // Changing focus on mouse-down triggers the shared blur reset while
+  // capture is starting. Keep keyboard focus stable during either drag.
+  for (const surface of [stick, $("game")])
+    surface.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button === 0) e.preventDefault();
+    });
   bind(stick, {
     down: (e) => {
       if (joy !== undefined) return false;
@@ -84,6 +90,7 @@ export function controls(
       const other = [...points.values()].find(
         (o) => o.pointerId !== e.pointerId,
       );
+      select("");
       if (other) {
         const len = (p: PointerEvent) =>
           Math.max(
@@ -96,7 +103,6 @@ export function controls(
         yaw = Math.max(-1.57, Math.min(1.57, yaw + dx));
         view.rotate(dx, (e.clientY - old.clientY) * 0.006);
       }
-      select("");
       points.set(e.pointerId, e);
     },
     up: remove,
@@ -104,8 +110,8 @@ export function controls(
   });
   $("game").onwheel = (e) => {
     e.preventDefault();
-    view.rotate(0, 0, Math.exp(-e.deltaY * 0.001));
     select("");
+    view.rotate(0, 0, Math.exp(-e.deltaY * 0.001));
   };
   $("drop").onclick = drop;
   addEventListener("keydown", (e) => {

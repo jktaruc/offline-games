@@ -43,16 +43,12 @@ function notify(text: string, win = false) {
   clearTimeout(timeout);
   const el = $("notice");
   el.textContent = text;
+  el.classList.toggle("won", win);
   el.hidden = false;
   if (win && !document.body.classList.contains("reduce"))
-    el.animate(
-      [
-        { transform: "translate(-50%,0) scale(.7)" },
-        { transform: "translate(-50%,-50%) scale(1.1)" },
-        { transform: "translate(-50%,-50%)" },
-      ],
-      { duration: 420 },
-    );
+    el.animate([{ scale: "0.85" }, { scale: "1.05" }, { scale: "1" }], {
+      duration: 420,
+    });
   timeout = window.setTimeout(() => (el.hidden = true), win ? 2600 : 1900);
 }
 const playfield = $("playfield");
@@ -108,14 +104,17 @@ async function init() {
   const fx = new AudioFX();
   let dirty = true,
     charged = false,
+    recoveryAtDrop = 0,
     seen = 0,
     step = data.attempts ? 3 : 0;
   const lesson = () => {
     $("lesson").textContent = [
-      "Move the joystick to aim",
+      "Move the joystick toward the bear",
       "Try Top to check depth",
       "Line up a plush and tap Drop",
-      "Drag to inspect · Pinch to zoom",
+      data.practice
+        ? "Free Play · Unlimited drops"
+        : "Drag to inspect · Pinch to zoom",
     ][step];
   };
   function updateHUD() {
@@ -220,7 +219,10 @@ async function init() {
     void save();
     $("game").focus();
   };
-  $("sound").onclick = () => {
+  $("sound").onclick = (e) => {
+    // A pointer mute should not turn the next Space into a second mute.
+    // Preserve native button activation when tabbing with a keyboard.
+    if (e.detail > 0) $("game").focus();
     prefs.muted = !prefs.muted;
     preferences();
     fx.note(660);
@@ -250,7 +252,7 @@ async function init() {
   $("settings").onclick = () => {
     open(
       "Settings",
-      '<button id="how">How to play</button><small>Claw Kingdom · Ronin Lab · 0.1.1</small>',
+      '<button id="how">How to play</button><small>Claw Kingdom · Ronin Lab · 0.1.2</small>',
     );
     $("how").onclick = help;
     for (const [key, label] of [
@@ -290,8 +292,10 @@ async function init() {
     view,
     () => {
       if (playfield.inert || modal.open || !sim.drop()) return;
+      $("notice").hidden = true;
       step = 3;
       charged = false;
+      recoveryAtDrop = sim.recovered;
       seen = 0;
       fx.event(sim.state);
       pulse(22);
@@ -363,10 +367,23 @@ async function init() {
       if (sim.state !== "COMPLETE" || !seen) fx.event(sim.state);
       if (sim.state === "CONTACT") pulse(18);
       if (sim.state === "COMPLETE" && !charged) {
-        settle(data, [], true);
-        charged = true;
-        void save();
-        notify(data.practice ? "Try again · Free Play" : "Try another angle");
+        if (sim.recovered > recoveryAtDrop) {
+          notify("Machine reset · No token spent");
+        } else {
+          const lastToken = !data.practice && data.tokens === 1;
+          settle(data, [], true);
+          charged = true;
+          void save();
+          notify(
+            lastToken
+              ? "Free Play · Unlimited drops"
+              : sim.lifted
+                ? "Slipped · Aim closer to the centre"
+                : sim.touched
+                  ? "No hold · Try a clearer angle"
+                  : "Empty grab · Check depth with Top",
+          );
+        }
       }
       if (sim.state === "READY" && !sim.toys.length) stock(sim);
     }
@@ -379,10 +396,18 @@ async function init() {
       pulse(55);
       fx.note(195, 0.25, 0, 60);
       fx.win();
+      const finds = ids.map((id) => {
+        const name = prizes.find((p) => p.id === id)!.name;
+        return data.counts[id] === 1
+          ? "New · " + name
+          : name + " ×" + data.counts[id];
+      });
       notify(
         "★ " +
-          ids.map((id) => prizes.find((p) => p.id === id)!.name).join(" + ") +
-          " collected!",
+          finds.join(" + ") +
+          " · " +
+          Object.keys(data.counts).length +
+          "/10",
         true,
       );
     }
@@ -455,7 +480,13 @@ async function init() {
       if (!sim.ready) return notify("Finish your drop first");
       if (!profile) return notify("Storage unavailable");
       pause();
-      await write();
+      try {
+        await write();
+      } catch {
+        modal.close();
+        notify("Update paused · Could not save");
+        return;
+      }
       navigator.serviceWorker.addEventListener(
         "controllerchange",
         () => location.reload(),

@@ -431,7 +431,13 @@ export function cabinet(scene: T.Scene) {
   box(roof, pink, 0, 2.64, 0, 3.51, 0.56, 2.61, 0.11);
   box(roof, ivory, 0, 2.641, 1.265, 3.448, 0.552, 0.151, 0.075);
   box(roof, pink, 0, 2.64, 1.33, 3.377, 0.49, 0.084, 0.047);
-  print(roof, paint(1800, 320, sign), 0, 2.64, 1.374, 3.26, 0.465);
+  const marquee = paint(1800, 320, sign);
+  print(roof, marquee, 0, 2.64, 1.374, 3.26, 0.465);
+  for (const side of [-1, 1]) {
+    print(roof, marquee, side * 1.758, 2.64, 0, 2.32, 0.34).rotation.y =
+      (side * Math.PI) / 2;
+    box(roof, neon, side * 1.755, 2.412, 0, 0.012, 0.018, 2.26);
+  }
   box(roof, neon, 0, 2.345, 1.21, 3.16, 0.028, 0.043);
   for (const z of [-0.067, 0.067])
     box(rail, chrome, 0, 2.288, z, 2.88, 0.055, 0.049);

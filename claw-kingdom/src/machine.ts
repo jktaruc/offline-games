@@ -41,6 +41,9 @@ export class Machine {
   grips: Grip[] = [];
   awards: string[] = [];
   recovered = 0;
+  touched = false;
+  lifted = false;
+  private liftStart = new Map<Toy, number>();
   close = [0, 0, 0];
   links = Array.from({ length: 9 }, () => {
     const body = this.world.createRigidBody(
@@ -145,6 +148,8 @@ export class Machine {
   drop() {
     if (!this.ready) return false;
     this.awards = [];
+    this.touched = this.lifted = false;
+    this.liftStart.clear();
     this.change("DESCENDING");
     return true;
   }
@@ -179,12 +184,17 @@ export class Machine {
       }
     });
   }
-  contacts(t: Toy, gap = 0.006) {
+  contacts(t: Toy, gap = 0.006, stop?: () => void) {
     const points = new Map<number, V>();
     for (let j = 0; j < t.body.numColliders(); j++)
       for (let i = 0; i < 9; i++) {
         const hit = this.links[i].col.contactCollider(t.body.collider(j), gap);
-        if (hit) points.set(Math.floor(i / 3), v(hit.point2));
+        if (hit) {
+          points.set(Math.floor(i / 3), v(hit.point2));
+          // One obstructed pad can compress the fleece, but the cable
+          // must stop feeding before the link buries itself in the toy.
+          if (hit.distance < -0.018) stop?.();
+        }
       }
     return points;
   }
@@ -274,16 +284,21 @@ export class Machine {
       return t === 1;
     };
     const blocked = new Set<number>();
+    let obstructed = false;
     if (this.state === "CLOSING" || this.state === "DESCENDING") {
       for (const t of this.toys) {
-        for (const k of this.contacts(t, 0.002).keys()) blocked.add(k);
+        for (const k of this.contacts(t, 0.002, () => {
+          obstructed = true;
+        }).keys())
+          blocked.add(k);
         if (this.state === "DESCENDING")
           for (let i = 0; i < t.body.numColliders(); i++) {
             if (this.hub.collider(0).contactCollider(t.body.collider(i), 0.009))
-              blocked.add(3);
+              obstructed = true;
           }
       }
     }
+    if (blocked.size || obstructed) this.touched = true;
     switch (this.state) {
       case "DESCENDING":
         if (
@@ -293,7 +308,7 @@ export class Machine {
               i % 3 === 2 &&
               this.bed.some((tile) => col.contactCollider(tile, 0.008)),
           ) ||
-          blocked.has(3) ||
+          obstructed ||
           blocked.size >= 2
         )
           this.change("CONTACT");
@@ -308,6 +323,8 @@ export class Machine {
         );
         if (this.clock > 0.8) {
           this.capture();
+          for (const toy of this.toys)
+            this.liftStart.set(toy, toy.body.translation().y);
           this.change("GRIPPING");
         }
         break;
@@ -352,6 +369,13 @@ export class Machine {
     for (const toy of [...this.toys]) {
       const b = toy.body,
         p = b.translation();
+      // Feedback only. Count an observable rise, including a purely
+      // mechanical lift with no spring support.
+      if (
+        this.state === "LIFTING" &&
+        p.y - (this.liftStart.get(toy) ?? p.y) > 0.18
+      )
+        this.lifted = true;
       if (
         p.y < -0.27 &&
         p.x < -0.57 &&
@@ -367,9 +391,11 @@ export class Machine {
         !Number.isFinite(p.x + p.y + p.z + b.rotation().w) ||
         p.y < -0.55 ||
         p.y > 2.55 ||
-        Math.abs(p.x) > 1.52 ||
-        Math.abs(p.z) > 1.13
+        (Math.abs(p.x) > 1.52 && Math.abs(b.worldCom().x) > 1.52) ||
+        (Math.abs(p.z) > 1.13 && Math.abs(b.worldCom().z) > 1.13)
       ) {
+        // A rolling plush has its origin at its feet. Only recover a
+        // lateral escape when its mass centre has also crossed the wall.
         this.recovered++;
         b.setTranslation(toy.spawn, true);
         b.setRotation(new Quaternion().setFromAxisAngle(up, toy.angle), true);

@@ -691,3 +691,33 @@ small {
     margin-inline: auto;
   }
 }
+
+/* Keep the bed visible as the prize falls and the carriage returns. */
+#notice {
+  top: auto;
+  bottom: max(0.9%, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 7px 16px;
+  pointer-events: none;
+  font-size: clamp(14px, 2dvh, 17px);
+  max-width: 95vw;
+}
+#notice.won {
+  color: #fff4a3;
+  border-color: #ffdc76;
+  background: linear-gradient(#7e4188, #391f65);
+}
+#playfield:has(#notice:not([hidden])) footer {
+  visibility: hidden;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #notice {
+    top: 44%;
+    bottom: auto;
+    left: max(1.5vw, env(safe-area-inset-left));
+    transform: none;
+    max-width: 21vw;
+    font-size: 14px;
+    padding: 8px;
+  }
+}

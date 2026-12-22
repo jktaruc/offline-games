@@ -1,0 +1,588 @@
+{
+ "session": {
+  "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "scope": "http://127.0.0.1:4182/offline-games/claw-kingdom/",
+  "cache": [
+   "claw-kingdom-1bd2c081505b04-input2"
+  ],
+  "three": "180",
+  "wasm": 1,
+  "ready": 2473,
+  "errors": [],
+  "warnings": [],
+  "firstFrame": [
+   1689.3,
+   88,
+   87626
+  ],
+  "transferResourceBytes": 6832594,
+  "audit": {
+   "errors": [],
+   "warnings": []
+  }
+ },
+ "previous": {
+  "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "scope": "https://jktaruc.github.io/offline-games/claw-kingdom/",
+  "cache": [
+   "claw-kingdom-1bd2c081505b04-input2"
+  ],
+  "three": "180",
+  "wasm": 1,
+  "ready": 4107.099999997765,
+  "errors": [],
+  "warnings": [],
+  "firstFrame": [
+   3109.3,
+   88,
+   87626
+  ],
+  "transferResourceBytes": 2807132
+ },
+ "warm": {
+  "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "scope": "https://jktaruc.github.io/offline-games/claw-kingdom/",
+  "cache": [
+   "claw-kingdom-1bd2c081505b04-input2"
+  ],
+  "three": "180",
+  "wasm": 1,
+  "ready": 4596.89999999851,
+  "errors": [],
+  "warnings": [],
+  "firstFrame": [
+   3295.2,
+   88,
+   87626
+  ],
+  "transferResourceBytes": 2807132,
+  "audit": {
+   "online": {
+    "data": {
+     "version": 2,
+     "tokens": 9,
+     "attempts": 3,
+     "counts": {},
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "offline": {
+    "data": {
+     "version": 2,
+     "tokens": 9,
+     "attempts": 3,
+     "counts": {},
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "replay": {
+    "wasm": 1,
+    "draws": 86,
+    "tris": 81520,
+    "sounds": 93,
+    "textures": 14,
+    "texels": 3096576,
+    "ready": 1840.8999999985099,
+    "offline": true,
+    "cache": "https://jktaruc.github.io/offline-games/claw-kingdom/sw.js"
+   },
+   "saved": {
+    "data": {
+     "version": 2,
+     "tokens": 8,
+     "attempts": 4,
+     "counts": {
+      "bear": 1
+     },
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "interrupted": {
+    "data": {
+     "version": 2,
+     "tokens": 8,
+     "attempts": 4,
+     "counts": {
+      "bear": 1
+     },
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "reopened": {
+    "data": {
+     "version": 2,
+     "tokens": 8,
+     "attempts": 4,
+     "counts": {
+      "bear": 1
+     },
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "errors": [],
+   "warnings": []
+  }
+ },
+ "baselineLive": {
+  "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "scope": "https://jktaruc.github.io/offline-games/claw-kingdom/",
+  "cache": [
+   "claw-kingdom-1bd2c081505b04-input2"
+  ],
+  "three": "180",
+  "wasm": 1,
+  "ready": 2605.599999997765,
+  "errors": [],
+  "warnings": [],
+  "firstFrame": [
+   1817.4,
+   88,
+   87626
+  ],
+  "transferResourceBytes": 2807132,
+  "audit": {
+   "online": {
+    "data": {
+     "version": 2,
+     "tokens": 9,
+     "attempts": 3,
+     "counts": {
+      "bear": 1,
+      "panda": 1
+     },
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "offline": {
+    "data": {
+     "version": 2,
+     "tokens": 9,
+     "attempts": 3,
+     "counts": {
+      "bear": 1,
+      "panda": 1
+     },
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "replay": {
+    "wasm": 1,
+    "draws": 0,
+    "tris": 0,
+    "sounds": 100,
+    "textures": 14,
+    "texels": 3096576,
+    "ready": 962.3999999985099,
+    "offline": true,
+    "cache": "https://jktaruc.github.io/offline-games/claw-kingdom/sw.js"
+   },
+   "saved": {
+    "data": {
+     "version": 2,
+     "tokens": 8,
+     "attempts": 4,
+     "counts": {
+      "bear": 2,
+      "panda": 1
+     },
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "interrupted": {
+    "data": {
+     "version": 2,
+     "tokens": 8,
+     "attempts": 4,
+     "counts": {
+      "bear": 2,
+      "panda": 1
+     },
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "reopened": {
+    "data": {
+     "version": 2,
+     "tokens": 8,
+     "attempts": 4,
+     "counts": {
+      "bear": 2,
+      "panda": 1
+     },
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "errors": [],
+   "warnings": []
+  }
+ },
+ "retake": {
+  "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "scope": "http://127.0.0.1:4182/offline-games/claw-kingdom/",
+  "cache": [
+   "claw-kingdom-982214f7ef5de6-input2"
+  ],
+  "three": "180",
+  "wasm": 1,
+  "ready": 2578.89999999851,
+  "errors": [],
+  "warnings": [],
+  "firstFrame": [
+   1442.1,
+   90,
+   87846
+  ],
+  "transferResourceBytes": 6834743,
+  "audit": {
+   "online": {
+    "data": {
+     "version": 2,
+     "tokens": 7,
+     "attempts": 5,
+     "counts": {
+      "bear": 1,
+      "rabbit": 1
+     },
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "offline": {
+    "data": {
+     "version": 2,
+     "tokens": 7,
+     "attempts": 5,
+     "counts": {
+      "bear": 1,
+      "rabbit": 1
+     },
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "replay": {
+    "wasm": 1,
+    "draws": 0,
+    "tris": 0,
+    "sounds": 101,
+    "textures": 14,
+    "texels": 3096576,
+    "ready": 839.1999999992549,
+    "offline": true,
+    "cache": "http://127.0.0.1:4182/offline-games/claw-kingdom/sw.js"
+   },
+   "saved": {
+    "data": {
+     "version": 2,
+     "tokens": 6,
+     "attempts": 6,
+     "counts": {
+      "bear": 2,
+      "rabbit": 1
+     },
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "interrupted": {
+    "data": {
+     "version": 2,
+     "tokens": 6,
+     "attempts": 6,
+     "counts": {
+      "bear": 2,
+      "rabbit": 1
+     },
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "reopened": {
+    "data": {
+     "version": 2,
+     "tokens": 6,
+     "attempts": 6,
+     "counts": {
+      "bear": 2,
+      "rabbit": 1
+     },
+     "practice": false
+    },
+    "prefs": {
+     "volume": 0.5,
+     "muted": false,
+     "speed": 1,
+     "guide": true,
+     "haptics": false,
+     "reduce": true,
+     "contrast": false
+    }
+   },
+   "errors": [],
+   "warnings": []
+  }
+ },
+ "damage": {
+  "aborted": [
+   "7",
+   "2/10"
+  ],
+  "damaged": [
+   "12",
+   "0/10"
+  ],
+  "collection": [
+   "???",
+   "???",
+   "???",
+   "???",
+   "???",
+   "???",
+   "???",
+   "???",
+   "???",
+   "???"
+  ],
+  "resaved": [
+   "12",
+   "0/10"
+  ],
+  "errors": []
+ },
+ "repaired": {
+  "aborted": [
+   "7",
+   "2/10"
+  ],
+  "damaged": [
+   "7",
+   "2/10"
+  ],
+  "collection": [
+   "???",
+   "Bao Panda \u00d71",
+   "???",
+   "Yuzu Fox \u00d72",
+   "???",
+   "???",
+   "???",
+   "???",
+   "???",
+   "???"
+  ],
+  "resaved": [
+   "7",
+   "2/10"
+  ],
+  "errors": []
+ },
+ "before": {
+  "results": [
+   [
+    390,
+    "settings",
+    0
+   ],
+   [
+    390,
+    "book",
+    0
+   ],
+   [
+    390,
+    "tokens",
+    0
+   ],
+   [
+    844,
+    "settings",
+    131
+   ],
+   [
+    844,
+    "book",
+    339
+   ],
+   [
+    844,
+    "tokens",
+    0
+   ],
+   [
+    "space after sound click",
+    "Ready",
+    "Mute sound"
+   ]
+  ],
+  "errors": [],
+  "warnings": []
+ },
+ "after": {
+  "results": [
+   [
+    390,
+    "settings",
+    0
+   ],
+   [
+    390,
+    "book",
+    0
+   ],
+   [
+    390,
+    "tokens",
+    0
+   ],
+   [
+    844,
+    "settings",
+    131
+   ],
+   [
+    844,
+    "book",
+    339
+   ],
+   [
+    844,
+    "tokens",
+    0
+   ],
+   [
+    "space after sound click",
+    "Drop",
+    "Enable sound"
+   ]
+  ],
+  "errors": [],
+  "warnings": []
+ }
+}

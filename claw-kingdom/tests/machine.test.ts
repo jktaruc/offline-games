@@ -3,7 +3,7 @@ import { it, expect, beforeAll } from "vitest";
 import R from "@dimforge/rapier3d-compat";
 import { Machine, dt, home } from "../src/machine";
 import { sample, stock, layout, prizes } from "../src/prizes";
-import { migrate, settle } from "../src/save";
+import { migrate, settle, restore } from "../src/save";
 beforeAll(async () => {
   await R.init();
 });
@@ -193,4 +193,48 @@ it("keeps old rewards, counts duplicates, validates data and enables free play a
   ).toBe(12);
   expect(() => migrate({ version: 12 })).toThrow();
   expect(new Set(prizes.map((p) => p.id)).size).toBe(10);
+});
+it("restores the mirror before invalid fields can overwrite it", () => {
+  const backup = {
+    version: 2,
+    attempts: 5,
+    tokens: 7,
+    practice: false,
+    counts: { fox: 2, panda: 1 },
+  };
+  for (const bad of [
+    null,
+    { ...backup, counts: { fox: -2 } },
+    { ...backup, tokens: "invalid" },
+    { version: 2 },
+  ])
+    expect(restore(bad, backup)).toEqual(backup);
+  expect(restore({ ...backup, tokens: 4 }, backup).tokens).toBe(4);
+  expect(() => restore({ ...backup, version: 3 }, backup)).toThrow();
+  expect(
+    restore({ version: 1, won: ["panda", "panda"], tokens: 3 }, null).counts,
+  ).toEqual({ panda: 2 });
+});
+it("brakes against a single obstructed pad before it sinks into the panda", () => {
+  const m = new Machine();
+  stock(m);
+  m.aim(0.79, 0.48);
+  m.drop();
+  let depth = 0;
+  for (
+    let n = 0;
+    n < 500 && ["DESCENDING", "CONTACT", "CLOSING"].includes(m.state);
+    n++
+  ) {
+    m.step();
+    const t = m.toys[1].body;
+    for (let j = 0; j < t.numColliders(); j++)
+      for (const { col } of m.links) {
+        const hit = col.contactCollider(t.collider(j), 0);
+        if (hit) depth = Math.max(depth, -hit.distance);
+      }
+  }
+  expect(m.touched).toBe(true);
+  expect(depth).toBeLessThan(0.07);
+  m.world.free();
 });

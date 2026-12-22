@@ -285,3 +285,61 @@ test("loss of graphics during a drop stops controls and leaves an unresolved tok
   await expect(page.locator("#status")).toHaveText("Ready", { timeout: 20000 });
   await expect(page.locator("#tokens span")).toHaveText("12");
 });
+test("first drag survives camera focus and pointer mute leaves Space available", async ({
+  page,
+}) => {
+  await start(page);
+  await page.locator("#front").click();
+  await page.mouse.move(210, 340);
+  await page.mouse.down();
+  await page.mouse.move(130, 380, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator("#front")).toHaveAttribute("aria-pressed", "false");
+  await page.locator("#side").click();
+  const b = (await page.locator("#stick").boundingBox())!;
+  await page.mouse.move(b.x + b.width * 0.85, b.y + b.height * 0.5);
+  await page.mouse.down();
+  await expect(page.locator("#status")).toHaveText("Aim");
+  await page.mouse.up();
+  await page.locator("#sound").click();
+  await page.keyboard.press("Space");
+  await expect(page.locator("#drop")).toBeDisabled();
+  await expect(page.locator("#sound")).toHaveAttribute(
+    "aria-label",
+    "Enable sound",
+  );
+});
+test("an older tab cannot overwrite a newer prize record by closing settings", async ({
+  page,
+}) => {
+  await start(page);
+  await page.locator("#settings").click();
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const req = indexedDB.open("ronin.claw-kingdom");
+      req.onsuccess = () => resolve(req.result);
+    });
+    const tx = db.transaction("profile", "readwrite");
+    for (const key of ["career", "backup"])
+      tx.objectStore("profile").put(
+        {
+          version: 2,
+          attempts: 5,
+          tokens: 7,
+          practice: false,
+          counts: { fox: 2, panda: 1 },
+        },
+        key,
+      );
+    await new Promise((resolve) => (tx.oncomplete = resolve));
+    db.close();
+  });
+  await page.locator("#quit").click();
+  await expect(page.locator("#notice")).toContainText("Could not save");
+  await page.reload();
+  await expect(page.locator("#tokens span")).toHaveText("7", {
+    timeout: 20000,
+  });
+  await page.locator("#book").click();
+  await expect(page.locator("#shelf")).toContainText("Yuzu Fox ×2");
+});

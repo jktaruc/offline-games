@@ -20,7 +20,11 @@ export default defineConfig({
           executablePath:
             process.env.CHROMIUM ||
             (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined),
-          args: ["--enable-unsafe-swiftshader"],
+          args: [
+            "--use-gl=angle",
+            "--use-angle=swiftshader",
+            "--enable-unsafe-swiftshader",
+          ],
         },
       },
     },

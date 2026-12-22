@@ -59,18 +59,18 @@ export async function createView(sim: Machine) {
   const marker = new T.Group();
   scene.add(marker);
   const mark = new T.MeshBasicMaterial({
-    color: "#ffff99",
+    color: "#ffef58",
     depthTest: false,
     transparent: true,
-    opacity: 0.83,
+    opacity: 1,
   });
   mesh(marker, new T.RingGeometry(0.141, 0.163, 48), mark).rotation.x =
     -Math.PI / 2;
   mesh(
     marker,
-    new T.RingGeometry(0.134, 0.171, 48),
+    new T.RingGeometry(0.123, 0.181, 48),
     new T.MeshBasicMaterial({
-      color: "#8e316e",
+      color: "#46204f",
       transparent: true,
       opacity: 0.8,
       depthTest: false,
@@ -95,26 +95,16 @@ export async function createView(sim: Machine) {
     machine.hatch.visible =
       matchMedia("(max-aspect-ratio:6/5)").matches ||
       document.body.classList.contains("inspect");
-    for (const part of [
-      machine.rail,
-      machine.cart,
-      machine.cable,
-      machine.hub,
-    ]) {
-      part.traverse((o) => {
-        if (o instanceof T.Mesh) {
-          // Dedicated copies on the gantry keep cabinet trim opaque.
-          if (!o.userData.own) {
-            o.material = o.material.clone();
-            o.userData.own = true;
-          }
-          o.material.transparent = overhead;
-          o.material.opacity = overhead ? 0.23 : 1;
-          o.material.depthWrite = !overhead;
-        }
-      });
-    }
-    target.y = overhead ? 1.62 : 1 - 0.47 * Math.max(0, pitch - 0.16);
+    // Cut away the gantry with the roof overhead. Stacking multiple
+    // translucent layers above the ring still masked the intended target.
+    for (const part of [machine.rail, machine.cart, machine.cable, machine.hub])
+      part.visible = !overhead;
+    const blend = T.MathUtils.smoothstep(pitch, 0.82, 1.56);
+    target.y = T.MathUtils.lerp(
+      1 - 0.47 * Math.max(0, pitch - 0.16),
+      1.62,
+      blend,
+    );
     camera.position
       .setFromSphericalCoords(dist, Math.PI / 2 - pitch, yaw)
       .add(target);
@@ -175,6 +165,7 @@ export async function createView(sim: Machine) {
         if (d >= 0) height = Math.max(height, p.y + Math.sqrt(d) + 0.018);
       }
     marker.position.set(sim.claw.x, height, sim.claw.z);
+    marker.rotation.x = pitch < 0.34 ? 1.05 : 0;
     marker.visible =
       guide && sim.ready && (pitch > 0.34 || sim.state === "POSITIONING");
     renderer.render(scene, camera);
