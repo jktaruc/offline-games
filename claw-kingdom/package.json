@@ -1,6 +1,6 @@
 {
   "name": "claw-kingdom",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "",
   "scripts": {
     "test": "vitest run",
@@ -13,7 +13,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "dependencies": {
-    "@dimforge/rapier3d-compat": "^0.19.3",
+    "@dimforge/rapier3d-compat": "0.21.0",
     "@fontsource/fredoka": "^5.3.1",
     "@fontsource/lilita-one": "^5.3.1",
     "lucide": "^1.94.0",

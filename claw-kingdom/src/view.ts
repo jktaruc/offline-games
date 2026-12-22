@@ -3,14 +3,20 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { cabinet, mesh, paint } from "./cabinet";
 import type { Machine, Toy } from "./machine";
 const up = new T.Vector3(0, 1, 0);
+export class GraphicsError extends Error {}
 export async function createView(sim: Machine) {
   const canvas = document.querySelector("canvas")!;
-  const renderer = new T.WebGLRenderer({
-    canvas,
-    alpha: true,
-    antialias: true,
-    powerPreference: "high-performance",
-  });
+  let renderer: T.WebGLRenderer;
+  try {
+    renderer = new T.WebGLRenderer({
+      canvas,
+      alpha: true,
+      antialias: true,
+      powerPreference: "high-performance",
+    });
+  } catch (cause) {
+    throw new GraphicsError("Unable to create the WebGL 2 renderer", { cause });
+  }
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(27, 1, 0.05, 50);
   const models = (await new GLTFLoader().loadAsync("art/plush.glb")).scene;

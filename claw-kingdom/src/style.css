@@ -23,6 +23,53 @@ main {
     linear-gradient(#1b0d4033, #1f154b24 60%, #190a4480),
     url(../art/arcade.webp) center/cover;
 }
+#playfield {
+  height: 100%;
+}
+/* Keep the drawing buffer measurable while the renderer starts. */
+#playfield[inert] {
+  visibility: hidden;
+}
+#failure {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(360px, 90vw);
+  max-height: 90dvh;
+  overflow: auto;
+  height: fit-content;
+  padding: 18px 24px 26px;
+  text-align: center;
+  background: var(--panel);
+  border: var(--rim);
+  box-shadow: var(--shadow);
+  border-radius: 28px;
+}
+#failure h1 {
+  outline: none;
+  font:
+    30px/1.05 "Lilita One",
+    sans-serif;
+  margin: 0;
+}
+#failure p {
+  margin: 14px 0 20px;
+  line-height: 1.45;
+  font-size: 16px;
+}
+#retry {
+  width: 100%;
+  border-radius: 24px;
+  background: linear-gradient(#ff90bf, #de387a);
+  border-color: #ffdbee;
+  font-size: 20px;
+  text-shadow: 0 2px #a6225e;
+}
+@media (max-height: 450px) {
+  #failure img {
+    display: none;
+  }
+}
 #game {
   display: block;
   width: 100%;

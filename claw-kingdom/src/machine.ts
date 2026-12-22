@@ -190,7 +190,7 @@ export class Machine {
   }
   private capture() {
     for (const toy of this.toys) {
-      const pts = this.contacts(toy, 0.011);
+      const pts = this.contacts(toy);
       if (pts.size < 2) continue;
       const centre = new V();
       for (const p of pts.values()) centre.add(p);
@@ -200,9 +200,22 @@ export class Machine {
         .sub(v(toy.body.translation()))
         .applyQuaternion(rot(toy.body.rotation()).invert());
       let spread = 0;
-      for (const p of pts.values()) spread += p.distanceTo(centre);
+      // Only opposing pad pressure can sustain static friction. When the
+      // contacts bunch up on one side, their lateral forces no longer cancel.
+      const com = v(toy.body.worldCom());
+      const lateral = new V();
+      for (const p of pts.values()) {
+        spread += p.distanceTo(centre);
+        const direction = p.clone().sub(com);
+        direction.y = 0;
+        lateral.add(direction.normalize());
+      }
+      const opposition = clamp(1 - lateral.length() / pts.size, 0, 1);
       const limit =
-        ((2.35 * spread) / 0.22) * toy.spec.grip * toy.spec.friction;
+        ((2.35 * spread) / 0.22) *
+        toy.spec.grip *
+        toy.spec.friction *
+        opposition;
       this.grips.push({
         toy,
         local,
@@ -238,7 +251,8 @@ export class Machine {
           .applyQuaternion(rot(b.rotation()))
           .add(v(b.translation()));
       const d = this.claw.clone().add(g.offset).sub(p);
-      if (d.length() > 0.103 || !this.contacts(g.toy, 0.058).size) return false;
+      if (d.length() > 0.103 || this.contacts(g.toy, 0.035).size < 2)
+        return false;
       const force = d
         .multiplyScalar(130)
         .addScaledVector(vel.sub(v(b.velocityAtPoint(p))), 7);

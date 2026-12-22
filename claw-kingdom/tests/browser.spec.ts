@@ -1,9 +1,17 @@
 import { test, expect, type Page } from "@playwright/test";
 async function start(page: Page) {
+  const warnings: string[] = [];
+  page.on("console", (m) => {
+    if (
+      m.text().includes("deprecated parameters for the initialization function")
+    )
+      warnings.push(m.text());
+  });
   page.on("pageerror", (e) => console.error(e));
   await page.goto("./");
   await expect(page.locator("#loader")).toBeHidden({ timeout: 23000 });
   await expect(page.locator("#status")).toHaveText(/Ready|Free Play/);
+  expect(warnings).toEqual([]);
 }
 test("viewports and camera controls", async ({ page }, info) => {
   const failures: string[] = [];
@@ -199,4 +207,81 @@ test("waiting update reloads once and preserves the selected mode", async ({
     timeout: 15000,
   });
   await expect(page.locator("#update")).toBeHidden();
+});
+
+test("WebGL failure replaces all controls with a retry, then a fresh page can play", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("webgl-retry")) return;
+    sessionStorage.setItem("webgl-retry", "true");
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      kind: string,
+      ...args: unknown[]
+    ) {
+      if (kind === "webgl2") return null;
+      return Reflect.apply(original, this, [kind, ...args]);
+    } as typeof original;
+  });
+  await page.goto("./");
+  await expect(page.locator("#status")).toBeHidden();
+  await expect(page.getByRole("alert")).toContainText("WebGL 2");
+  await expect(
+    page.locator("#deck, header, nav, footer").filter({ visible: true }),
+  ).toHaveCount(0);
+  await expect(page.locator("#status")).toBeEmpty();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog")).toBeHidden();
+  await page.screenshot({
+    path: "captures/" + info.project.name + "-no-webgl.png",
+  });
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("#status")).toHaveText("Ready", { timeout: 20000 });
+  await expect(page.locator("#drop")).toBeEnabled();
+  await expect(page.locator("#tokens span")).toHaveText("12");
+});
+
+test("pending and failed model loading never expose gameplay", async ({
+  page,
+}) => {
+  let failRequest!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    failRequest = resolve;
+  });
+  await page.route("**/art/plush.glb", async (route) => {
+    await hold;
+    await route.abort();
+  });
+  const pending = page.waitForRequest("**/art/plush.glb");
+  await page.goto("./", { waitUntil: "domcontentloaded" });
+  await pending;
+  await expect(page.locator("#loader")).toBeVisible();
+  await expect(page.locator("#status")).toBeEmpty();
+  await expect(page.locator("#drop")).toBeHidden();
+  await expect(page.locator("#drop")).toBeDisabled();
+  failRequest();
+  await expect(page.getByRole("alert")).toContainText("Couldn’t load the game");
+  await expect(page.getByRole("alert")).not.toContainText("WebGL");
+  await expect(page.getByRole("button")).toHaveCount(1);
+  await expect(page.locator("#loader")).toBeHidden();
+});
+
+test("loss of graphics during a drop stops controls and leaves an unresolved token intact", async ({
+  page,
+}) => {
+  await start(page);
+  await page.locator("#drop").tap();
+  await expect(page.locator("#drop")).toBeDisabled();
+  await page
+    .locator("#game")
+    .dispatchEvent("webglcontextlost", { cancelable: true });
+  await expect(page.getByRole("alert")).toContainText("Graphics interrupted");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button")).toHaveCount(1);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("#status")).toHaveText("Ready", { timeout: 20000 });
+  await expect(page.locator("#tokens span")).toHaveText("12");
 });

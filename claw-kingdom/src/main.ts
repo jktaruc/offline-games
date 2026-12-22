@@ -18,7 +18,7 @@ import {
 import R from "@dimforge/rapier3d-compat";
 import { Machine, dt } from "./machine";
 import { stock, prizes } from "./prizes";
-import { createView } from "./view";
+import { createView, GraphicsError } from "./view";
 import { controls, $ } from "./input";
 import { initial, storage, settle } from "./save";
 import { AudioFX } from "./sound";
@@ -55,6 +55,27 @@ function notify(text: string, win = false) {
     );
   timeout = window.setTimeout(() => (el.hidden = true), win ? 2600 : 1900);
 }
+const playfield = $("playfield");
+const failure = $("failure");
+$("retry").onclick = () => location.reload();
+function fail(title: string, message: string) {
+  if (!failure.hidden) return;
+  playfield.inert = true;
+  $("status").textContent = "";
+  $("drop").disabled = true;
+  $("loader").hidden = true;
+  if (modal.open) modal.close();
+  $("failure-title").textContent = title;
+  $("failure-message").textContent = message;
+  failure.hidden = false;
+  $("failure-title").focus();
+}
+$("game").addEventListener("webglcontextlost", () => {
+  fail(
+    "Graphics interrupted",
+    "The browser stopped drawing the machine. Reload to play again. Saved prizes are safe.",
+  );
+});
 async function init() {
   showIcons();
   const [, , profile] = await Promise.all([
@@ -148,7 +169,6 @@ async function init() {
     dirty = true;
   }
   preferences();
-  updateHUD();
   const open = (title: string, html: string) => {
     input.clear();
     document.querySelector("h2")!.textContent = title;
@@ -230,7 +250,7 @@ async function init() {
   $("settings").onclick = () => {
     open(
       "Settings",
-      '<button id="how">How to play</button><small>Claw Kingdom · Ronin Lab · 0.1.0</small>',
+      '<button id="how">How to play</button><small>Claw Kingdom · Ronin Lab · 0.1.1</small>',
     );
     $("how").onclick = help;
     for (const [key, label] of [
@@ -269,7 +289,7 @@ async function init() {
   const input = controls(
     view,
     () => {
-      if (modal.open || !sim.drop()) return;
+      if (playfield.inert || modal.open || !sim.drop()) return;
       step = 3;
       charged = false;
       seen = 0;
@@ -286,6 +306,7 @@ async function init() {
     },
   );
   const start = () => {
+    if (playfield.inert) return;
     if (window.AudioContext) fx.start();
     dirty = true;
   };
@@ -294,10 +315,11 @@ async function init() {
   for (const event of ["pointermove", "wheel", "click"])
     addEventListener(event, () => (dirty = true));
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && !modal.open) pause();
+    if (document.hidden && !modal.open && !playfield.inert) pause();
   });
   let scale = Math.min(devicePixelRatio, 1.65);
   addEventListener("resize", () => {
+    if (playfield.inert) return;
     view.resize(scale);
     dirty = true;
   });
@@ -369,6 +391,7 @@ async function init() {
   let hudState = "",
     hudSeen = -1;
   function loop(now: number) {
+    if (playfield.inert) return;
     requestAnimationFrame(loop);
     const elapsed = now - last;
     last = now;
@@ -401,6 +424,11 @@ async function init() {
     }
   }
   view.draw();
+  if (!failure.hidden) return;
+  if (view.renderer.getContext().isContextLost())
+    throw new GraphicsError("WebGL context lost at startup");
+  updateHUD();
+  playfield.inert = false;
   $("loader").hidden = true;
   requestAnimationFrame(loop);
   const online = () => ($("offline").hidden = navigator.onLine);
@@ -439,6 +467,20 @@ async function init() {
 }
 init().catch((e) => {
   console.error(e);
-  if (!$("loader").hidden)
-    $("loader").textContent = "Could not start. Check WebGL and reload.";
+  // Optional service worker setup happens after the first successful frame.
+  if (!playfield.inert) {
+    notify("Offline setup unavailable");
+    return;
+  }
+  if (e instanceof GraphicsError) {
+    fail(
+      "3D graphics unavailable",
+      "Claw Kingdom needs WebGL 2. Open the game in a browser with graphics acceleration enabled, or try another device.",
+    );
+  } else {
+    fail(
+      "Couldn’t load the game",
+      "Check your connection and try again. Your saved prizes are safe.",
+    );
+  }
 });

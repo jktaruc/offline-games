@@ -1,6 +1,8 @@
-# Claw Kingdom · 0.1.0 · vertical slice awaiting review
+# Claw Kingdom · 0.1.1 · vertical slice awaiting review
 
 Phase 0, the Milestone A physics prototype and the Milestone B first playable are implemented. See [test evidence and screenshots](TEST_REPORT.md), [architecture and commands](ARCHITECTURE.md), [physics](PHYSICS_DESIGN.md), [asset rights](ASSET_GUIDELINES.md) and [budget](CREDIT_BUDGET.md).
+
+The 0.1.1 patch hides controls until the first frame, adds recovery guidance, updates Rapier and reduces support from unbalanced grips. The rear row sits 6 cm closer to the player so the travel stop leaves its prizes within reach. The new intermediate aim scenario captures misses the wide-offset tests overlooked. See TEST_REPORT for results. WebGL 2 is still required.
 
 The playable preview opens directly in the classic cabinet. Move with WASD, arrows or the stick. Tap Top to check depth. Front resets. Space or Drop starts a cycle. Pause with Escape. Choose Free Play via the coin counter. The paw button opens your ten-prize record. Starter allocation is 12 tokens, then unlimited Free Play. This preview shares discoveries between modes. There is no career economy.
 

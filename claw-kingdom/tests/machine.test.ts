@@ -54,7 +54,7 @@ it("compares aimed and offset attempts on stocked tiers", () => {
     dx: number;
     dz: number;
   })[] = [];
-  for (const band of ["aimed", "offset"]) {
+  for (const band of ["aimed", "near", "offset"]) {
     for (let i = 0; i < 10; i++) {
       const [x, z] = layout[i];
       for (const [a, b] of [
@@ -66,18 +66,46 @@ it("compares aimed and offset attempts on stocked tiers", () => {
       ]) {
         const m = new Machine();
         stock(m);
-        const s = band === "aimed" ? 0.045 : 0.39;
+        // Sample useful misses between the nominal aim and a neighbouring toy.
+        const sx = x > 0 ? -1 : 1,
+          sz = z > 0 ? -1 : 1;
+        const nearX = a ? (a === sx ? 0.19 : 0.13) : b ? 0 : 0.12;
+        const nearZ = b ? (b === sz ? 0.19 : 0.13) : a ? 0 : 0.12;
         const dx =
-          band === "offset" ? (x > 0 ? -1 : 1) * (0.32 + 0.08 * a) : a * s;
+          band === "near"
+            ? (a || sx) * nearX
+            : band === "offset"
+              ? sx * (0.32 + 0.08 * a)
+              : a * 0.045;
         const dz =
-          band === "offset" ? (z > 0 ? -1 : 1) * (0.23 + b * 0.18) : b * s;
-        const result = attempt(m, x + dx, z + dz);
-        rows.push({ band, target: prizes[i].id, dx, dz, ...result });
+          band === "near"
+            ? (b || sz) * nearZ
+            : band === "offset"
+              ? sz * (0.23 + b * 0.18)
+              : b * 0.045;
+        // Start from a reachable centre so clamping at a rail never erases the near error.
+        m.aim(x, z);
+        const tx =
+          band === "near"
+            ? m.claw.x + (Math.abs(m.claw.x + dx) > 1.035 ? -dx : dx)
+            : x + dx;
+        const tz =
+          band === "near"
+            ? m.claw.z + (Math.abs(m.claw.z + dz) > 0.64 ? -dz : dz)
+            : z + dz;
+        const result = attempt(m, tx, tz);
+        rows.push({
+          band,
+          target: prizes[i].id,
+          dx: +(tx - x).toFixed(3),
+          dz: +(tz - z).toFixed(3),
+          ...result,
+        });
         m.world.free();
       }
     }
   }
-  const rates = ["aimed", "offset"].map((band) => {
+  const rates = ["aimed", "near", "offset"].map((band) => {
     const group = rows.filter((r) => r.band === band);
     return {
       band,
@@ -91,8 +119,17 @@ it("compares aimed and offset attempts on stocked tiers", () => {
     "captures/physics.json",
     JSON.stringify({ rates, rows }, null, 2),
   );
-  expect(rates[0].target).toBeGreaterThan(rates[1].target + 15);
+  expect(rates[0].target).toBeGreaterThan(rates[2].target + 15);
   expect(rates[0].any).toBeGreaterThan(rates[1].any);
+  expect(rates[1].any).toBeGreaterThan(rates[2].any);
+  for (const { id } of prizes) {
+    expect(
+      rows.some(
+        (r) => r.band === "aimed" && r.target === id && r.wins.includes(id),
+      ),
+      id,
+    ).toBe(true);
+  }
 }, 90000);
 it("reuses one world with no lingering grips, escaped toys or accumulated bodies", () => {
   const m = new Machine();

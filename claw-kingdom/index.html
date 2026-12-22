@@ -260,77 +260,87 @@
     <link  rel="manifest" href="./manifest.webmanifest" />
     <link  rel="icon" href="./art/icon-192.png" />
     <title>Claw Kingdom · Ronin Lab</title>
-    <script type="module" crossorigin src="/offline-games/claw-kingdom/assets/play-BwuEX8Bq.js"></script>
-    <link rel="stylesheet" crossorigin href="/offline-games/claw-kingdom/assets/play-vAKeZhm1.css">
+    <script type="module" crossorigin src="/offline-games/claw-kingdom/assets/play-CxpRDGP-.js"></script>
+    <link rel="stylesheet" crossorigin href="/offline-games/claw-kingdom/assets/play-DZIO0EKH.css">
   </head>
   <body>
     <main>
-      <canvas
-        tabindex="-1"
-        data-ronin-play
-        id="game"
-        aria-label="Classic claw machine. Drag to inspect, pinch or scroll to zoom."
-      ></canvas>
-      <div id="loader">Loading Claw Kingdom…</div>
-      <header>
-        <button
-          id="tokens"
-          title="Tokens and Free Play"
-          aria-label="Tokens and Free Play"
-        >
-          <b class="coin">★</b><span>12</span><i data-lucide="plus"></i>
-        </button>
-        <button
-          id="book"
-          title="Prize collection"
-          aria-label="Prize collection"
-        >
-          <i data-lucide="paw-print"></i><span>0/10</span>
-        </button>
-        <div></div>
-        <button id="sound" aria-label="Mute sound">
-          <i data-lucide="volume-2"></i>
-        </button>
-        <button id="settings" aria-label="Settings">
-          <i data-lucide="settings"></i>
-        </button>
-        <button id="pause" aria-label="Pause">
-          <i data-lucide="pause"></i>
-        </button>
-      </header>
-      <nav aria-label="Camera">
-        <button id="front" aria-pressed="true">
-          <i data-lucide="scan"></i>Front
-        </button>
-        <button id="side" aria-pressed="false">
-          <i data-lucide="box"></i>Side
-        </button>
-        <button id="top" aria-pressed="false">
-          <i data-lucide="layers"></i>Top
-        </button>
-      </nav>
-      <div id="deck">
-        <button
-          data-ronin-play
-          id="stick"
-          aria-label="Move claw. Drag or use arrow keys."
-        >
-          <b></b><b></b><b></b><b></b><span></span>
-        </button>
-        <output id="status">Ready</output>
-        <button id="drop">DROP</button>
-      </div>
-      <footer>
-        <div id="tips">
-          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span
-          ><span><i data-lucide="mouse"></i> Drag to look</span
-          ><span><kbd>Space</kbd> Drop</span>
+      <div id="loader" role="status">Loading Claw Kingdom…</div>
+      <div id="failure" hidden>
+        <img  src="./art/bear.webp" alt="" width="112" height="112" />
+        <div role="alert">
+          <h1 tabindex="-1" id="failure-title"></h1>
+          <p id="failure-message"></p>
         </div>
-        <div id="lesson">Move the joystick to aim</div>
-      </footer>
-      <div id="notice" role="status" hidden></div>
-      <button id="update" hidden>Update ready</button
-      ><small id="offline" hidden>Offline</small>
+        <button id="retry" type="button">Try again</button>
+      </div>
+      <div id="playfield" inert>
+        <canvas
+          tabindex="-1"
+          data-ronin-play
+          id="game"
+          aria-label="Classic claw machine. Drag to inspect, pinch or scroll to zoom."
+        ></canvas>
+        <header>
+          <button
+            id="tokens"
+            title="Tokens and Free Play"
+            aria-label="Tokens and Free Play"
+          >
+            <b class="coin">★</b><span>12</span><i data-lucide="plus"></i>
+          </button>
+          <button
+            id="book"
+            title="Prize collection"
+            aria-label="Prize collection"
+          >
+            <i data-lucide="paw-print"></i><span>0/10</span>
+          </button>
+          <div></div>
+          <button id="sound" aria-label="Mute sound">
+            <i data-lucide="volume-2"></i>
+          </button>
+          <button id="settings" aria-label="Settings">
+            <i data-lucide="settings"></i>
+          </button>
+          <button id="pause" aria-label="Pause">
+            <i data-lucide="pause"></i>
+          </button>
+        </header>
+        <nav aria-label="Camera">
+          <button id="front" aria-pressed="true">
+            <i data-lucide="scan"></i>Front
+          </button>
+          <button id="side" aria-pressed="false">
+            <i data-lucide="box"></i>Side
+          </button>
+          <button id="top" aria-pressed="false">
+            <i data-lucide="layers"></i>Top
+          </button>
+        </nav>
+        <div id="deck">
+          <button
+            data-ronin-play
+            id="stick"
+            aria-label="Move claw. Drag or use arrow keys."
+          >
+            <b></b><b></b><b></b><b></b><span></span>
+          </button>
+          <output id="status"></output>
+          <button id="drop" disabled>DROP</button>
+        </div>
+        <footer>
+          <div id="tips">
+            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span
+            ><span><i data-lucide="mouse"></i> Drag to look</span
+            ><span><kbd>Space</kbd> Drop</span>
+          </div>
+          <div id="lesson">Move the joystick to aim</div>
+        </footer>
+        <div id="notice" role="status" hidden></div>
+        <button id="update" hidden>Update ready</button
+        ><small id="offline" hidden>Offline</small>
+      </div>
     </main>
     <dialog>
       <button id="quit" aria-label="Close"><i data-lucide="x"></i></button>

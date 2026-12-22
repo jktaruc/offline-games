@@ -110,6 +110,7 @@ export function controls(
   $("drop").onclick = drop;
   addEventListener("keydown", (e) => {
     if (
+      $("playfield").inert ||
       document.querySelector("dialog")?.open ||
       e.altKey ||
       e.ctrlKey ||

@@ -1,0 +1,1674 @@
+{
+  "rates": [
+    {
+      "band": "aimed",
+      "n": 50,
+      "target": 46,
+      "any": 46
+    },
+    {
+      "band": "near",
+      "n": 50,
+      "target": 25,
+      "any": 25
+    },
+    {
+      "band": "offset",
+      "n": 50,
+      "target": 1,
+      "any": 4
+    }
+  ],
+  "rows": [
+    {
+      "band": "aimed",
+      "target": "bear",
+      "dx": 0,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0706455707550049,
+      "wins": [
+        "bear"
+      ],
+      "duration": 8.88888888888889
+    },
+    {
+      "band": "aimed",
+      "target": "bear",
+      "dx": 0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0817137956619263,
+      "wins": [
+        "bear"
+      ],
+      "duration": 8.911111111111111
+    },
+    {
+      "band": "aimed",
+      "target": "bear",
+      "dx": -0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0834929943084717,
+      "wins": [
+        "bear"
+      ],
+      "duration": 8.855555555555556
+    },
+    {
+      "band": "aimed",
+      "target": "bear",
+      "dx": 0,
+      "dz": -0.045,
+      "grip": 3,
+      "high": 1.015163779258728,
+      "wins": [
+        "bear"
+      ],
+      "duration": 8.78888888888889
+    },
+    {
+      "band": "aimed",
+      "target": "bear",
+      "dx": 0,
+      "dz": 0.045,
+      "grip": 3,
+      "high": 1.075052261352539,
+      "wins": [
+        "bear"
+      ],
+      "duration": 8.877777777777778
+    },
+    {
+      "band": "aimed",
+      "target": "panda",
+      "dx": 0,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.1078429222106934,
+      "wins": [
+        "panda"
+      ],
+      "duration": 9.455555555555556
+    },
+    {
+      "band": "aimed",
+      "target": "panda",
+      "dx": 0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0962146520614624,
+      "wins": [
+        "panda"
+      ],
+      "duration": 9.5
+    },
+    {
+      "band": "aimed",
+      "target": "panda",
+      "dx": -0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.073938250541687,
+      "wins": [
+        "panda"
+      ],
+      "duration": 9.4
+    },
+    {
+      "band": "aimed",
+      "target": "panda",
+      "dx": 0,
+      "dz": -0.045,
+      "grip": 3,
+      "high": 0.8495970964431763,
+      "wins": [
+        "panda"
+      ],
+      "duration": 8.955555555555556
+    },
+    {
+      "band": "aimed",
+      "target": "panda",
+      "dx": 0,
+      "dz": 0.045,
+      "grip": 3,
+      "high": 1.0974231958389282,
+      "wins": [
+        "panda"
+      ],
+      "duration": 9.466666666666667
+    },
+    {
+      "band": "aimed",
+      "target": "rabbit",
+      "dx": 0,
+      "dz": 0,
+      "grip": 2,
+      "high": 0.3991657495498657,
+      "wins": [],
+      "duration": 8.366666666666667
+    },
+    {
+      "band": "aimed",
+      "target": "rabbit",
+      "dx": 0.045,
+      "dz": 0,
+      "grip": 2,
+      "high": 0.3991657495498657,
+      "wins": [],
+      "duration": 8.366666666666667
+    },
+    {
+      "band": "aimed",
+      "target": "rabbit",
+      "dx": -0.045,
+      "dz": 0,
+      "grip": 2,
+      "high": 0.3991657495498657,
+      "wins": [],
+      "duration": 8.366666666666667
+    },
+    {
+      "band": "aimed",
+      "target": "rabbit",
+      "dx": 0,
+      "dz": -0.045,
+      "grip": 2,
+      "high": 0.9497678279876709,
+      "wins": [
+        "rabbit"
+      ],
+      "duration": 8.344444444444445
+    },
+    {
+      "band": "aimed",
+      "target": "rabbit",
+      "dx": 0,
+      "dz": 0.045,
+      "grip": 3,
+      "high": 0.9906995296478271,
+      "wins": [
+        "rabbit"
+      ],
+      "duration": 8.344444444444445
+    },
+    {
+      "band": "aimed",
+      "target": "fox",
+      "dx": 0,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.026038408279419,
+      "wins": [
+        "fox"
+      ],
+      "duration": 8.533333333333333
+    },
+    {
+      "band": "aimed",
+      "target": "fox",
+      "dx": 0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0156371593475342,
+      "wins": [
+        "fox"
+      ],
+      "duration": 8.555555555555555
+    },
+    {
+      "band": "aimed",
+      "target": "fox",
+      "dx": -0.045,
+      "dz": 0,
+      "grip": 2,
+      "high": 0.9866124391555786,
+      "wins": [
+        "fox"
+      ],
+      "duration": 8.522222222222222
+    },
+    {
+      "band": "aimed",
+      "target": "fox",
+      "dx": 0,
+      "dz": -0.045,
+      "grip": 3,
+      "high": 0.9887773990631104,
+      "wins": [
+        "fox"
+      ],
+      "duration": 8.511111111111111
+    },
+    {
+      "band": "aimed",
+      "target": "fox",
+      "dx": 0,
+      "dz": 0.045,
+      "grip": 3,
+      "high": 1.0614274740219116,
+      "wins": [
+        "fox"
+      ],
+      "duration": 8.577777777777778
+    },
+    {
+      "band": "aimed",
+      "target": "frog",
+      "dx": 0,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0070501565933228,
+      "wins": [
+        "frog"
+      ],
+      "duration": 8.922222222222222
+    },
+    {
+      "band": "aimed",
+      "target": "frog",
+      "dx": 0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0139092206954956,
+      "wins": [
+        "frog"
+      ],
+      "duration": 8.944444444444445
+    },
+    {
+      "band": "aimed",
+      "target": "frog",
+      "dx": -0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0349562168121338,
+      "wins": [
+        "frog"
+      ],
+      "duration": 8.9
+    },
+    {
+      "band": "aimed",
+      "target": "frog",
+      "dx": 0,
+      "dz": -0.045,
+      "grip": 2,
+      "high": 0.5720670223236084,
+      "wins": [],
+      "duration": 8.9
+    },
+    {
+      "band": "aimed",
+      "target": "frog",
+      "dx": 0,
+      "dz": 0.045,
+      "grip": 3,
+      "high": 1.0584094524383545,
+      "wins": [
+        "frog"
+      ],
+      "duration": 8.977777777777778
+    },
+    {
+      "band": "aimed",
+      "target": "cat",
+      "dx": 0,
+      "dz": 0,
+      "grip": 3,
+      "high": 0.8170238137245178,
+      "wins": [
+        "cat"
+      ],
+      "duration": 8.966666666666667
+    },
+    {
+      "band": "aimed",
+      "target": "cat",
+      "dx": 0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 0.8170238137245178,
+      "wins": [
+        "cat"
+      ],
+      "duration": 8.966666666666667
+    },
+    {
+      "band": "aimed",
+      "target": "cat",
+      "dx": -0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 0.8170238137245178,
+      "wins": [
+        "cat"
+      ],
+      "duration": 8.966666666666667
+    },
+    {
+      "band": "aimed",
+      "target": "cat",
+      "dx": 0,
+      "dz": -0.045,
+      "grip": 2,
+      "high": 0.751495361328125,
+      "wins": [
+        "cat"
+      ],
+      "duration": 8.88888888888889
+    },
+    {
+      "band": "aimed",
+      "target": "cat",
+      "dx": 0,
+      "dz": 0.045,
+      "grip": 3,
+      "high": 1.065476417541504,
+      "wins": [
+        "cat"
+      ],
+      "duration": 9.366666666666667
+    },
+    {
+      "band": "aimed",
+      "target": "dog",
+      "dx": 0,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.1930218935012817,
+      "wins": [
+        "dog"
+      ],
+      "duration": 8.644444444444444
+    },
+    {
+      "band": "aimed",
+      "target": "dog",
+      "dx": 0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.1930218935012817,
+      "wins": [
+        "dog"
+      ],
+      "duration": 8.644444444444444
+    },
+    {
+      "band": "aimed",
+      "target": "dog",
+      "dx": -0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.1930218935012817,
+      "wins": [
+        "dog"
+      ],
+      "duration": 8.644444444444444
+    },
+    {
+      "band": "aimed",
+      "target": "dog",
+      "dx": 0,
+      "dz": -0.045,
+      "grip": 3,
+      "high": 1.1930218935012817,
+      "wins": [
+        "dog"
+      ],
+      "duration": 8.644444444444444
+    },
+    {
+      "band": "aimed",
+      "target": "dog",
+      "dx": 0,
+      "dz": 0.045,
+      "grip": 3,
+      "high": 1.1930218935012817,
+      "wins": [
+        "dog"
+      ],
+      "duration": 8.644444444444444
+    },
+    {
+      "band": "aimed",
+      "target": "penguin",
+      "dx": 0,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.132709264755249,
+      "wins": [
+        "penguin"
+      ],
+      "duration": 8.711111111111112
+    },
+    {
+      "band": "aimed",
+      "target": "penguin",
+      "dx": 0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.1409924030303955,
+      "wins": [
+        "penguin"
+      ],
+      "duration": 8.722222222222223
+    },
+    {
+      "band": "aimed",
+      "target": "penguin",
+      "dx": -0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.1227729320526123,
+      "wins": [
+        "penguin"
+      ],
+      "duration": 8.711111111111112
+    },
+    {
+      "band": "aimed",
+      "target": "penguin",
+      "dx": 0,
+      "dz": -0.045,
+      "grip": 3,
+      "high": 1.132709264755249,
+      "wins": [
+        "penguin"
+      ],
+      "duration": 8.711111111111112
+    },
+    {
+      "band": "aimed",
+      "target": "penguin",
+      "dx": 0,
+      "dz": 0.045,
+      "grip": 3,
+      "high": 1.132709264755249,
+      "wins": [
+        "penguin"
+      ],
+      "duration": 8.711111111111112
+    },
+    {
+      "band": "aimed",
+      "target": "dragon",
+      "dx": 0,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.090088963508606,
+      "wins": [
+        "dragon"
+      ],
+      "duration": 8.911111111111111
+    },
+    {
+      "band": "aimed",
+      "target": "dragon",
+      "dx": 0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.1015621423721313,
+      "wins": [
+        "dragon"
+      ],
+      "duration": 8.933333333333334
+    },
+    {
+      "band": "aimed",
+      "target": "dragon",
+      "dx": -0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0931838750839233,
+      "wins": [
+        "dragon"
+      ],
+      "duration": 8.88888888888889
+    },
+    {
+      "band": "aimed",
+      "target": "dragon",
+      "dx": 0,
+      "dz": -0.045,
+      "grip": 3,
+      "high": 1.090088963508606,
+      "wins": [
+        "dragon"
+      ],
+      "duration": 8.911111111111111
+    },
+    {
+      "band": "aimed",
+      "target": "dragon",
+      "dx": 0,
+      "dz": 0.045,
+      "grip": 3,
+      "high": 1.090088963508606,
+      "wins": [
+        "dragon"
+      ],
+      "duration": 8.911111111111111
+    },
+    {
+      "band": "aimed",
+      "target": "capybara",
+      "dx": 0,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.079862356185913,
+      "wins": [
+        "capybara"
+      ],
+      "duration": 9.211111111111112
+    },
+    {
+      "band": "aimed",
+      "target": "capybara",
+      "dx": 0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.079862356185913,
+      "wins": [
+        "capybara"
+      ],
+      "duration": 9.211111111111112
+    },
+    {
+      "band": "aimed",
+      "target": "capybara",
+      "dx": -0.045,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.079862356185913,
+      "wins": [
+        "capybara"
+      ],
+      "duration": 9.211111111111112
+    },
+    {
+      "band": "aimed",
+      "target": "capybara",
+      "dx": 0,
+      "dz": -0.045,
+      "grip": 3,
+      "high": 1.079862356185913,
+      "wins": [
+        "capybara"
+      ],
+      "duration": 9.211111111111112
+    },
+    {
+      "band": "aimed",
+      "target": "capybara",
+      "dx": 0,
+      "dz": 0.045,
+      "grip": 3,
+      "high": 1.079862356185913,
+      "wins": [
+        "capybara"
+      ],
+      "duration": 9.211111111111112
+    },
+    {
+      "band": "near",
+      "target": "bear",
+      "dx": -0.12,
+      "dz": -0.12,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.877777777777778
+    },
+    {
+      "band": "near",
+      "target": "bear",
+      "dx": 0.13,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0466248989105225,
+      "wins": [
+        "bear"
+      ],
+      "duration": 8.977777777777778
+    },
+    {
+      "band": "near",
+      "target": "bear",
+      "dx": -0.19,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0480517148971558,
+      "wins": [
+        "bear"
+      ],
+      "duration": 8.744444444444445
+    },
+    {
+      "band": "near",
+      "target": "bear",
+      "dx": 0,
+      "dz": -0.19,
+      "grip": 2,
+      "high": 0.471597284078598,
+      "wins": [],
+      "duration": 7.977777777777778
+    },
+    {
+      "band": "near",
+      "target": "bear",
+      "dx": 0,
+      "dz": -0.13,
+      "grip": 2,
+      "high": 0.47890228033065796,
+      "wins": [],
+      "duration": 7.977777777777778
+    },
+    {
+      "band": "near",
+      "target": "panda",
+      "dx": -0.12,
+      "dz": -0.12,
+      "grip": 3,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 9.4
+    },
+    {
+      "band": "near",
+      "target": "panda",
+      "dx": -0.13,
+      "dz": 0,
+      "grip": 3,
+      "high": 0.9430558681488037,
+      "wins": [
+        "panda"
+      ],
+      "duration": 8.833333333333334
+    },
+    {
+      "band": "near",
+      "target": "panda",
+      "dx": -0.19,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0393551588058472,
+      "wins": [
+        "panda"
+      ],
+      "duration": 9.3
+    },
+    {
+      "band": "near",
+      "target": "panda",
+      "dx": 0,
+      "dz": -0.19,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.622222222222222
+    },
+    {
+      "band": "near",
+      "target": "panda",
+      "dx": 0,
+      "dz": -0.13,
+      "grip": 3,
+      "high": 0.8068456649780273,
+      "wins": [],
+      "duration": 8.655555555555555
+    },
+    {
+      "band": "near",
+      "target": "rabbit",
+      "dx": 0.185,
+      "dz": 0.12,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.455555555555556
+    },
+    {
+      "band": "near",
+      "target": "rabbit",
+      "dx": 0.255,
+      "dz": 0,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 7.844444444444445
+    },
+    {
+      "band": "near",
+      "target": "rabbit",
+      "dx": 0.195,
+      "dz": 0,
+      "grip": 2,
+      "high": 0.7362426519393921,
+      "wins": [
+        "rabbit"
+      ],
+      "duration": 7.977777777777778
+    },
+    {
+      "band": "near",
+      "target": "rabbit",
+      "dx": 0.065,
+      "dz": -0.13,
+      "grip": 2,
+      "high": 0.45464080572128296,
+      "wins": [
+        "rabbit"
+      ],
+      "duration": 7.633333333333334
+    },
+    {
+      "band": "near",
+      "target": "rabbit",
+      "dx": 0.065,
+      "dz": 0.19,
+      "grip": 0,
+      "high": 1.4301687479019165,
+      "wins": [],
+      "duration": 8.622222222222222
+    },
+    {
+      "band": "near",
+      "target": "fox",
+      "dx": 0.12,
+      "dz": 0.12,
+      "grip": 3,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.811111111111112
+    },
+    {
+      "band": "near",
+      "target": "fox",
+      "dx": 0.19,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0144950151443481,
+      "wins": [
+        "fox"
+      ],
+      "duration": 8.622222222222222
+    },
+    {
+      "band": "near",
+      "target": "fox",
+      "dx": -0.13,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.021522879600525,
+      "wins": [
+        "fox"
+      ],
+      "duration": 8.488888888888889
+    },
+    {
+      "band": "near",
+      "target": "fox",
+      "dx": 0,
+      "dz": -0.13,
+      "grip": 2,
+      "high": 0.5651490688323975,
+      "wins": [
+        "fox"
+      ],
+      "duration": 7.9
+    },
+    {
+      "band": "near",
+      "target": "fox",
+      "dx": 0,
+      "dz": 0.19,
+      "grip": 2,
+      "high": 1.262395977973938,
+      "wins": [
+        "fox"
+      ],
+      "duration": 8.777777777777779
+    },
+    {
+      "band": "near",
+      "target": "frog",
+      "dx": -0.12,
+      "dz": 0.12,
+      "grip": 3,
+      "high": 1.140913486480713,
+      "wins": [
+        "frog"
+      ],
+      "duration": 9.1
+    },
+    {
+      "band": "near",
+      "target": "frog",
+      "dx": 0.13,
+      "dz": 0,
+      "grip": 3,
+      "high": 0.9937491416931152,
+      "wins": [
+        "frog"
+      ],
+      "duration": 9
+    },
+    {
+      "band": "near",
+      "target": "frog",
+      "dx": -0.19,
+      "dz": 0,
+      "grip": 0,
+      "high": 0.36010095477104187,
+      "wins": [],
+      "duration": 8.233333333333334
+    },
+    {
+      "band": "near",
+      "target": "frog",
+      "dx": 0,
+      "dz": -0.13,
+      "grip": 2,
+      "high": 0.4896639287471771,
+      "wins": [],
+      "duration": 8.4
+    },
+    {
+      "band": "near",
+      "target": "frog",
+      "dx": 0,
+      "dz": 0.19,
+      "grip": 2,
+      "high": 0.3944910764694214,
+      "wins": [],
+      "duration": 9.211111111111112
+    },
+    {
+      "band": "near",
+      "target": "cat",
+      "dx": -0.185,
+      "dz": 0.12,
+      "grip": 3,
+      "high": 1.2138943672180176,
+      "wins": [
+        "cat"
+      ],
+      "duration": 9.522222222222222
+    },
+    {
+      "band": "near",
+      "target": "cat",
+      "dx": -0.195,
+      "dz": 0,
+      "grip": 3,
+      "high": 1.0313142538070679,
+      "wins": [
+        "cat"
+      ],
+      "duration": 9.233333333333334
+    },
+    {
+      "band": "near",
+      "target": "cat",
+      "dx": -0.255,
+      "dz": 0,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.6
+    },
+    {
+      "band": "near",
+      "target": "cat",
+      "dx": -0.065,
+      "dz": -0.13,
+      "grip": 2,
+      "high": 1.049635648727417,
+      "wins": [],
+      "duration": 8.822222222222223
+    },
+    {
+      "band": "near",
+      "target": "cat",
+      "dx": -0.065,
+      "dz": 0.19,
+      "grip": 3,
+      "high": 1.2457990646362305,
+      "wins": [
+        "cat"
+      ],
+      "duration": 9.577777777777778
+    },
+    {
+      "band": "near",
+      "target": "dog",
+      "dx": 0.175,
+      "dz": 0.2,
+      "grip": 2,
+      "high": 0.4083830714225769,
+      "wins": [],
+      "duration": 8.622222222222222
+    },
+    {
+      "band": "near",
+      "target": "dog",
+      "dx": 0.245,
+      "dz": 0.08,
+      "grip": 2,
+      "high": 0.42483431100845337,
+      "wins": [],
+      "duration": 8.700000000000001
+    },
+    {
+      "band": "near",
+      "target": "dog",
+      "dx": 0.185,
+      "dz": 0.08,
+      "grip": 3,
+      "high": 1.2616056203842163,
+      "wins": [
+        "dog"
+      ],
+      "duration": 8.700000000000001
+    },
+    {
+      "band": "near",
+      "target": "dog",
+      "dx": 0.055,
+      "dz": 0.21,
+      "grip": 0,
+      "high": 1.4818989038467407,
+      "wins": [],
+      "duration": 8.61111111111111
+    },
+    {
+      "band": "near",
+      "target": "dog",
+      "dx": 0.055,
+      "dz": 0.27,
+      "grip": 3,
+      "high": 1.3491950035095215,
+      "wins": [
+        "dog"
+      ],
+      "duration": 8.577777777777778
+    },
+    {
+      "band": "near",
+      "target": "penguin",
+      "dx": 0.12,
+      "dz": 0.2,
+      "grip": 3,
+      "high": 1.2095221281051636,
+      "wins": [
+        "penguin"
+      ],
+      "duration": 8.711111111111112
+    },
+    {
+      "band": "near",
+      "target": "penguin",
+      "dx": 0.19,
+      "dz": 0.08,
+      "grip": 3,
+      "high": 1.1947015523910522,
+      "wins": [
+        "penguin"
+      ],
+      "duration": 8.855555555555556
+    },
+    {
+      "band": "near",
+      "target": "penguin",
+      "dx": -0.13,
+      "dz": 0.08,
+      "grip": 3,
+      "high": 1.1824995279312134,
+      "wins": [
+        "penguin"
+      ],
+      "duration": 8.711111111111112
+    },
+    {
+      "band": "near",
+      "target": "penguin",
+      "dx": 0,
+      "dz": 0.21,
+      "grip": 2,
+      "high": 1.480127215385437,
+      "wins": [
+        "penguin"
+      ],
+      "duration": 8.733333333333334
+    },
+    {
+      "band": "near",
+      "target": "penguin",
+      "dx": 0,
+      "dz": 0.27,
+      "grip": 2,
+      "high": 1.2121635675430298,
+      "wins": [],
+      "duration": 8.700000000000001
+    },
+    {
+      "band": "near",
+      "target": "dragon",
+      "dx": -0.12,
+      "dz": 0.2,
+      "grip": 3,
+      "high": 1.1180115938186646,
+      "wins": [
+        "dragon"
+      ],
+      "duration": 8.78888888888889
+    },
+    {
+      "band": "near",
+      "target": "dragon",
+      "dx": 0.13,
+      "dz": 0.08,
+      "grip": 3,
+      "high": 1.1470611095428467,
+      "wins": [
+        "dragon"
+      ],
+      "duration": 9.011111111111111
+    },
+    {
+      "band": "near",
+      "target": "dragon",
+      "dx": -0.19,
+      "dz": 0.08,
+      "grip": 2,
+      "high": 0.5552934408187866,
+      "wins": [],
+      "duration": 8.922222222222222
+    },
+    {
+      "band": "near",
+      "target": "dragon",
+      "dx": 0,
+      "dz": 0.21,
+      "grip": 2,
+      "high": 0.9504556059837341,
+      "wins": [],
+      "duration": 9.022222222222222
+    },
+    {
+      "band": "near",
+      "target": "dragon",
+      "dx": 0,
+      "dz": 0.27,
+      "grip": 2,
+      "high": 0.8507699370384216,
+      "wins": [],
+      "duration": 9
+    },
+    {
+      "band": "near",
+      "target": "capybara",
+      "dx": -0.17,
+      "dz": 0.2,
+      "grip": 0,
+      "high": 0.9638614058494568,
+      "wins": [],
+      "duration": 9.3
+    },
+    {
+      "band": "near",
+      "target": "capybara",
+      "dx": -0.18,
+      "dz": 0.08,
+      "grip": 3,
+      "high": 1.2148412466049194,
+      "wins": [
+        "capybara"
+      ],
+      "duration": 9.333333333333334
+    },
+    {
+      "band": "near",
+      "target": "capybara",
+      "dx": -0.24,
+      "dz": 0.08,
+      "grip": 3,
+      "high": 0.5191576480865479,
+      "wins": [],
+      "duration": 9.3
+    },
+    {
+      "band": "near",
+      "target": "capybara",
+      "dx": -0.05,
+      "dz": 0.21,
+      "grip": 2,
+      "high": 1.3165844678878784,
+      "wins": [],
+      "duration": 9.355555555555556
+    },
+    {
+      "band": "near",
+      "target": "capybara",
+      "dx": -0.05,
+      "dz": 0.27,
+      "grip": 2,
+      "high": 1.3133180141448975,
+      "wins": [
+        "capybara"
+      ],
+      "duration": 9.344444444444445
+    },
+    {
+      "band": "offset",
+      "target": "bear",
+      "dx": -0.32,
+      "dz": -0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 7.811111111111112
+    },
+    {
+      "band": "offset",
+      "target": "bear",
+      "dx": -0.4,
+      "dz": -0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 7.788888888888889
+    },
+    {
+      "band": "offset",
+      "target": "bear",
+      "dx": -0.24,
+      "dz": -0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 7.877777777777778
+    },
+    {
+      "band": "offset",
+      "target": "bear",
+      "dx": -0.32,
+      "dz": -0.05,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.044444444444444
+    },
+    {
+      "band": "offset",
+      "target": "bear",
+      "dx": -0.32,
+      "dz": -0.41,
+      "grip": 0,
+      "high": 0.3599793612957001,
+      "wins": [],
+      "duration": 8.044444444444444
+    },
+    {
+      "band": "offset",
+      "target": "panda",
+      "dx": -0.32,
+      "dz": -0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.377777777777778
+    },
+    {
+      "band": "offset",
+      "target": "panda",
+      "dx": -0.4,
+      "dz": -0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.344444444444445
+    },
+    {
+      "band": "offset",
+      "target": "panda",
+      "dx": -0.24,
+      "dz": -0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.444444444444445
+    },
+    {
+      "band": "offset",
+      "target": "panda",
+      "dx": -0.32,
+      "dz": -0.05,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.4
+    },
+    {
+      "band": "offset",
+      "target": "panda",
+      "dx": -0.32,
+      "dz": -0.41,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.588888888888889
+    },
+    {
+      "band": "offset",
+      "target": "rabbit",
+      "dx": 0.32,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.633333333333333
+    },
+    {
+      "band": "offset",
+      "target": "rabbit",
+      "dx": 0.4,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.655555555555555
+    },
+    {
+      "band": "offset",
+      "target": "rabbit",
+      "dx": 0.24,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.555555555555555
+    },
+    {
+      "band": "offset",
+      "target": "rabbit",
+      "dx": 0.32,
+      "dz": 0.05,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 7.911111111111111
+    },
+    {
+      "band": "offset",
+      "target": "rabbit",
+      "dx": 0.32,
+      "dz": 0.41,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.544444444444444
+    },
+    {
+      "band": "offset",
+      "target": "fox",
+      "dx": 0.32,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.933333333333334
+    },
+    {
+      "band": "offset",
+      "target": "fox",
+      "dx": 0.4,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.977777777777778
+    },
+    {
+      "band": "offset",
+      "target": "fox",
+      "dx": 0.24,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3618071675300598,
+      "wins": [],
+      "duration": 8.88888888888889
+    },
+    {
+      "band": "offset",
+      "target": "fox",
+      "dx": 0.32,
+      "dz": 0.05,
+      "grip": 2,
+      "high": 1.0443823337554932,
+      "wins": [
+        "fox"
+      ],
+      "duration": 8.744444444444445
+    },
+    {
+      "band": "offset",
+      "target": "fox",
+      "dx": 0.32,
+      "dz": 0.41,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.88888888888889
+    },
+    {
+      "band": "offset",
+      "target": "frog",
+      "dx": -0.32,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 9.022222222222222
+    },
+    {
+      "band": "offset",
+      "target": "frog",
+      "dx": -0.4,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.977777777777778
+    },
+    {
+      "band": "offset",
+      "target": "frog",
+      "dx": -0.24,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 9.066666666666666
+    },
+    {
+      "band": "offset",
+      "target": "frog",
+      "dx": -0.32,
+      "dz": 0.05,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.8
+    },
+    {
+      "band": "offset",
+      "target": "frog",
+      "dx": -0.32,
+      "dz": 0.41,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.988888888888889
+    },
+    {
+      "band": "offset",
+      "target": "cat",
+      "dx": -0.32,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 9.422222222222222
+    },
+    {
+      "band": "offset",
+      "target": "cat",
+      "dx": -0.4,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 9.377777777777778
+    },
+    {
+      "band": "offset",
+      "target": "cat",
+      "dx": -0.24,
+      "dz": 0.23,
+      "grip": 2,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 9.477777777777778
+    },
+    {
+      "band": "offset",
+      "target": "cat",
+      "dx": -0.32,
+      "dz": 0.05,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 9.211111111111112
+    },
+    {
+      "band": "offset",
+      "target": "cat",
+      "dx": -0.32,
+      "dz": 0.41,
+      "grip": 3,
+      "high": 1.115037441253662,
+      "wins": [
+        "panda"
+      ],
+      "duration": 9.38888888888889
+    },
+    {
+      "band": "offset",
+      "target": "dog",
+      "dx": 0.32,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3769022226333618,
+      "wins": [
+        "rabbit"
+      ],
+      "duration": 8.266666666666667
+    },
+    {
+      "band": "offset",
+      "target": "dog",
+      "dx": 0.4,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.372929185628891,
+      "wins": [
+        "rabbit"
+      ],
+      "duration": 8.28888888888889
+    },
+    {
+      "band": "offset",
+      "target": "dog",
+      "dx": 0.24,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.38235360383987427,
+      "wins": [],
+      "duration": 8.3
+    },
+    {
+      "band": "offset",
+      "target": "dog",
+      "dx": 0.32,
+      "dz": 0.05,
+      "grip": 0,
+      "high": 0.37174665927886963,
+      "wins": [],
+      "duration": 8.711111111111112
+    },
+    {
+      "band": "offset",
+      "target": "dog",
+      "dx": 0.32,
+      "dz": 0.41,
+      "grip": 0,
+      "high": 0.3599798083305359,
+      "wins": [],
+      "duration": 7.888888888888889
+    },
+    {
+      "band": "offset",
+      "target": "penguin",
+      "dx": 0.32,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.577777777777778
+    },
+    {
+      "band": "offset",
+      "target": "penguin",
+      "dx": 0.4,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.36095142364501953,
+      "wins": [],
+      "duration": 8.544444444444444
+    },
+    {
+      "band": "offset",
+      "target": "penguin",
+      "dx": 0.24,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.4229895770549774,
+      "wins": [],
+      "duration": 8.8
+    },
+    {
+      "band": "offset",
+      "target": "penguin",
+      "dx": 0.32,
+      "dz": 0.05,
+      "grip": 0,
+      "high": 0.3630656599998474,
+      "wins": [],
+      "duration": 8.177777777777779
+    },
+    {
+      "band": "offset",
+      "target": "penguin",
+      "dx": 0.32,
+      "dz": 0.41,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.133333333333333
+    },
+    {
+      "band": "offset",
+      "target": "dragon",
+      "dx": -0.32,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.36026298999786377,
+      "wins": [],
+      "duration": 8.544444444444444
+    },
+    {
+      "band": "offset",
+      "target": "dragon",
+      "dx": -0.4,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.577777777777778
+    },
+    {
+      "band": "offset",
+      "target": "dragon",
+      "dx": -0.24,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3739638030529022,
+      "wins": [],
+      "duration": 8.711111111111112
+    },
+    {
+      "band": "offset",
+      "target": "dragon",
+      "dx": -0.32,
+      "dz": 0.05,
+      "grip": 0,
+      "high": 0.3738367259502411,
+      "wins": [],
+      "duration": 8.255555555555556
+    },
+    {
+      "band": "offset",
+      "target": "dragon",
+      "dx": -0.32,
+      "dz": 0.41,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.211111111111112
+    },
+    {
+      "band": "offset",
+      "target": "capybara",
+      "dx": -0.32,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.922222222222222
+    },
+    {
+      "band": "offset",
+      "target": "capybara",
+      "dx": -0.4,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.37000274658203125,
+      "wins": [],
+      "duration": 8.855555555555556
+    },
+    {
+      "band": "offset",
+      "target": "capybara",
+      "dx": -0.24,
+      "dz": 0.23,
+      "grip": 0,
+      "high": 0.3830212950706482,
+      "wins": [],
+      "duration": 9.011111111111111
+    },
+    {
+      "band": "offset",
+      "target": "capybara",
+      "dx": -0.32,
+      "dz": 0.05,
+      "grip": 0,
+      "high": 0.36570385098457336,
+      "wins": [],
+      "duration": 8.733333333333334
+    },
+    {
+      "band": "offset",
+      "target": "capybara",
+      "dx": -0.32,
+      "dz": 0.41,
+      "grip": 0,
+      "high": 0.3599779009819031,
+      "wins": [],
+      "duration": 8.6
+    }
+  ]
+}

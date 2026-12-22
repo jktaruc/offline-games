@@ -1,4 +1,26 @@
-# First playable evidence · 0.1.0
+# Claw Kingdom verification
+
+## 0.1.1 · Startup recovery and balance
+
+The original version showed Ready after WebGL context creation failed in an automated reproduction. The fix leaves the playfield inert during loading. A [graphics error](screens/webgl-unavailable.webp) explains the WebGL 2 requirement. A model download failure has its own message. A context loss event stops the loop. Try again reloads the game. Focus moves to the error heading so a Space press intended for Drop cannot reload the page.
+
+The old Rapier compatibility wrapper passed a raw buffer to its own WASM loader. Version 0.21.0 uses the new initializer internally. Tests monitor the specific deprecation warning. This dependency change also affected the simulated grips.
+
+| Target deliveries on a freshly stocked bed | Original build | Rapier update alone | Updated grip and shelf layout |
+| --- | ---: | ---: | ---: |
+| Nominal aim or 4.5 cm adjustment | 50/50 | 45/50 | 46/50 |
+| Moderate aiming error | 41/50 | 33/50 | 25/50 |
+| Large aiming error | 4/50 | 2/50 | 1/50 |
+
+Each band uses five placements per toy. Moderate error shifts the reachable aim point by 13 or 19 cm on one axis, or 12 cm on both. A shift that would cross a travel limit is reflected inward. Nominal and large errors retain the previous protocol. Rail limits can clamp the actual motion. See the [original build with expanded trials](physics-baseline.json) and [updated results](physics-0.1.1.json). In the final large-error group, three additional drops delivered a neighbouring prize. All ten designs could be won in the aimed group.
+
+A trial with opposing-contact support exposed poor access to the back corner. Moving the rear row forward by 6 cm restored access without changing the travel limits or grip by toy rarity. No player history or payout schedule is used. Six Vitest tests covered 150 fresh attempts, 24 consecutive attempts and three empty or mass trials. All 177 cycles returned normally. The separate invalid-position test exercised recovery.
+
+All 14 browser cases passed across Chromium and Linux WebKit in two runs. New tests simulate refused WebGL 2 context creation, delayed and blocked GLB downloads, and a context loss event during a drop. They check hidden controls, retry, token recovery and warning output. The seven viewport sizes, keyboard play, touch input, collection, reload, offline and update checks also passed. Both error screen screenshots were inspected.
+
+Strict build and the repository-wide input sync check passed. The updated compatibility package increases the uncompressed cache from 5.39 MB to 7.50 MB (22 files). Vite still flags the main bundle, about 1.81 MB gzipped. Single-attempt headless callback samples including pause were 9.9/s Chromium and 25.2/s WebKit. Real phone FPS, the quality of the prize models on hardware, perceived challenge and player enjoyment remain unassessed.
+
+## First playable evidence · 0.1.0
 
 ## Phase 0
 Started at jktaruc/offline-games 994b6de on feature/claw-kingdom. The Pages API reported legacy publishing from main at /. No workflow changes. Reused shared/ronin-mobile-input.js through a selector entry and cache rule. No game catalog or other game edits. Dev smoke with Three and Rapier in Chromium at 390×844 and 1280×720 rendered a shaded ball resting at 0.19872 m for 0.20 m radius after 120 steps. Strict TypeScript and production Vite build passed.

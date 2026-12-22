@@ -1,4 +1,4 @@
-# Claw Kingdom 0.1.0
+# Claw Kingdom 0.1.1
 
 ## Working locally
 
@@ -9,6 +9,10 @@ Use Node 22.12+ and Python 3. From claw-kingdom run npm ci then npm run dev. Ope
 - npm run browser serves only the packaged game and local test fixtures. Set CHROMIUM to the Chromium executable if needed. WEBKIT=1 adds Playwright WebKit or use WEBKIT with a compatible executable path. Check captures and run python ../tools/sync-mobile-touch.py --only claw-kingdom --check.
 - For manual offline tests use node scripts/serve.mjs and http://127.0.0.1:4173/offline-games/claw-kingdom/. The test server substitutes a test-only cache prefix to exercise worker upgrades.
 - GitHub Pages serves main from / with .nojekyll. Release by a tested fast-forward respecting branch protections. No workflow change. Confirm the Pages build for the published SHA, open the game path with a fresh cache and recheck offline. No catalog edit is needed for a direct preview.
+
+## Startup and rendering failures
+
+The playfield starts inert and visually hidden. Its CSS dimensions remain measurable for Three.js. Only a successful first frame with a live context enables input and publishes the machine state. Renderer construction errors, other startup failures and loss of a running WebGL context have separate messages. Try again reloads the page, preserving the IndexedDB profile and abandoning any unsettled attempt. An optional service worker registration failure leaves the rendered cabinet playable. Rapier compatibility 0.21.0 uses the updated WASM loader internally.
 
 ## Boundaries
 
