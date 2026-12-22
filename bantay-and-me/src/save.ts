@@ -4,7 +4,7 @@ import type {Bantay} from './companion'
 import type {Player} from './player'
 import {el} from './input'
 
-const slot='ronin.bantay.adventure',backup=slot+'.backup',prefs='ronin.bantay.settings'
+const slot='ronin.scent-preview.adventure',backup=slot+'.backup',prefs='ronin.scent-preview.settings'
 interface Save{
   version:2
   player:Point

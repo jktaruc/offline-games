@@ -1,7 +1,9 @@
+import {scents} from './scent'
+import type { Reading } from './trail'
 import {Walker,distance,pt,route,nearest,face,type Point} from './navigation'
 export const poses='idle walk run sit down sleep stretch sniff dig bark wag tilt bow jump paw treat drink pet shake look startle'.split(' ')
 export type Action='five'|'pet'|'play'|'call'|'sit'
-type Mood='offer'|'search'|'five'|'greet'|'follow'|'watch'|'rest'|'curious'|'seek'|'bow'|'chase'|'return'|'pet'|'call'|'sit'|'cuddle'|'celebrate'
+type Mood='trail'|'offer'|'search'|'five'|'greet'|'follow'|'watch'|'rest'|'curious'|'seek'|'bow'|'chase'|'return'|'pet'|'call'|'sit'|'cuddle'|'celebrate'
 const interests=[pt(286,197),pt(405,197),pt(477,254),pt(179,198),pt(621,198)]
 export class Bantay extends Walker {
   mood:Mood='greet'
@@ -23,6 +25,7 @@ export class Bantay extends Walker {
   search(goal:Point,reaction:string,lookAt?:Point){
     this.ball=undefined;this.enter('search','look');this.target=goal;this.reaction=reaction;this.lookAt=lookAt
   }
+  finishSearch(){this.enter('watch','look')}
   highFive(){this.ball=undefined;this.enter('five','paw');this.love=2}
 
   command(action:Action,player:Point){
@@ -45,10 +48,50 @@ export class Bantay extends Walker {
     this.walk(dt,speed)
     this.pose=speed>80?'run':'walk'
   }
-  update(dt:number,player:Point,moving:boolean,fly:Point){
+  // Only take over ordinary following. Commands, fetch, affection and the
+  // actual slipper sniff finish on their own and then return to the trail.
+  private pausedFor=0
+  private track(reading:Reading,player:Point,dt:number,moving:boolean){
+    this.pausedFor=moving?0:this.pausedFor+dt
+    if(this.mood!=='trail')this.enter('trail','look')
+    const {direction,trend,strength,check}=reading
+    const facing=direction<0?1:3
+    const d=distance(this.pos,player)
+    const fading=trend==='fading'
+    const side=fading ? (this.pos.x<player.x?-1:1) : direction
+    // A weak smell brings him alongside. When it's clear he trots ahead.
+    const stride=fading?29:31+Math.round(27*strength)
+    const source=scents[reading.lead].source
+    const atClue=trend==='close'
+    const ahead=atClue
+      ? nearest(source.x+(reading.lead==='food'?-24:16),source.y+23)
+      : nearest(player.x+side*stride,player.y+9)
+    const gap=distance(this.pos,ahead)
+    const pause=check && d<62
+    if(!pause && gap>4 && (gap>10||this.path.length)){
+      const pace=fading && d<64?52:Math.min(117,76+gap*.78+strength*16)
+      this.go(ahead,dt,pace)
+      return
+    }
+    this.path=[]
+    this.target=undefined
+    // Glance back first, then point the nose back at the trail on a pause.
+    const glance=fading&&!check&&this.pausedFor<1.25
+    this.facing=glance?face(this.pos,player):facing
+    if(atClue)this.facing=reading.lead==='food'?1:3
+    if(glance)this.pose='tilt'
+    else if(check||trend==='close'||trend==='stronger')this.pose='sniff'
+    else this.pose=reading.lead==='food'?'tilt':'look'
+  }
+  update(dt:number,player:Point,moving:boolean,fly:Point,reading?:Reading){
     this.elapsed+=dt;this.love-=dt;this.cooldown-=dt;this.speed=0
     const t=this.elapsed,d=distance(this.pos,player)
     const toward=face(this.pos,player)
+    if(reading && (this.mood==='trail'||this.mood==='watch'||this.mood==='follow'||this.mood==='greet')){
+      this.track(reading,player,dt,moving)
+      return
+    }
+    if(this.mood==='trail')this.enter('watch','wag')
     const side=this.pos.x>player.x?1:-1
     let near=nearest(player.x+side*36,player.y+4)
     if(distance(near,player)<28)near=nearest(player.x-side*36,player.y+4)

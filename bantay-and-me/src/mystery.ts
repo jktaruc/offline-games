@@ -6,8 +6,11 @@ export class Mystery{
   step:Step='meet'
   lead:Lead='food'
   clues:Lead[]=[]
+  get tracking(){
+    return this.step==='reference'||this.step==='choose'||this.step==='track'
+  }
   get target(){
-    if(this.step==='track')return this.lead==='food'?2:3
+    if(this.tracking)return this.lead==='food'?2:3
     return this.step==='deduce'||this.step==='lift'?3:0
   }
   get title(){
@@ -18,6 +21,7 @@ export class Mystery{
     const facts=this.clues.map(l=>l==='food'?'The blue strip was a wrapper. Tiny paw prints led away.':'Tiny paw prints and one long drag mark ended at Lola’s pots.')
     if(this.step==='meet')return ['A neighbour by the bench is waving to us.']
     return ['Ate Mila lost a blue slipper. The strap smells of smoke and flowers.',...facts,
+      ...(this.tracking?['Pause or tap Sniff. Watch which way Bantay turns. Smoke curls up. Paw prints lead to familiar flowers.']:[]),
       ...(['free','return'].includes(this.step)?['A kitten was sleeping in the slipper!']:[])]
   }
   select(lead:Lead){

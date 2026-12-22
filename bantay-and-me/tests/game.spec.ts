@@ -124,11 +124,11 @@ test('extended loop keeps the scene bounded and recovers a backup',async({page:p
  }
  expect(await p.locator('*').count()).toBe(nodes)
  await p.waitForTimeout(3000)
- const backup=await p.evaluate(()=>localStorage.getItem('ronin.bantay.adventure.backup'))
+ const backup=await p.evaluate(()=>localStorage.getItem('ronin.scent-preview.adventure.backup'))
  expect(backup).toContain('scratch')
  // Stop this page before deliberately corrupting only the isolated test save.
  await p.goto('/FONT-LICENSE.txt')
- await p.evaluate(()=>localStorage.setItem('ronin.bantay.adventure','{'))
+ await p.evaluate(()=>localStorage.setItem('ronin.scent-preview.adventure','{'))
  await p.goto('/?inspect')
  await p.waitForSelector('[data-step=meet]')
  await p.locator('#book').click()

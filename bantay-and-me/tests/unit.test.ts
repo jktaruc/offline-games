@@ -79,3 +79,35 @@ test('migrate old journals and reject broken saves',()=>{
  expect(decode(JSON.stringify({...old,player:pt(202,245)}))).toBeNull()
  expect(decode(JSON.stringify({...old,version:3}))).toBeNull()
 })
+
+import {Trail} from '../src/trail'
+test('sampling the fork keeps both leads open until the player walks',()=>{
+  const q=new Mystery(),trail=new Trail()
+  q.step='choose'
+  const p=pt(154,270)
+  expect(trail.read(q,p,0,false).lead).toBe('food')
+  expect(trail.read(q,p,1,true).lead).toBe('familiar')
+  expect(q.step).toBe('choose')
+  expect(trail.read(q,pt(200,270),2,false).direction).toBe(1)
+  expect(q.step).toBe('track')
+  expect(trail.read(q,pt(254,270),3,false).trend).toBe('stronger')
+  expect(trail.read(q,pt(195,270),4,false).trend).toBe('fading')
+  expect(trail.read(q,pt(125,270),5,false).lead).toBe('food')
+  expect(trail.read(q,pt(-185,270),6,false).trend).toBe('close')
+  q.investigate(2)
+  expect(trail.read(q,pt(-210,270),7,false).lead).toBe('familiar')
+})
+test('a saved choice at the fork resumes on foot',()=>{
+  const q=new Mystery()
+  q.step='choose'
+  const s=decode(JSON.stringify({version:2,player:pt(130,270),dog:pt(104,266),story:q,memories:[],locations:[]}))
+  expect(s?.story.step).toBe('choose')
+})
+test('on losing the scent he checks back, then points to it again when still',()=>{
+  const d=new Bantay(),p=pt(395,228)
+  const reading={lead:'food',direction:-1,strength:.25,trend:'fading',check:false} as const
+  d.update(1/60,p,false,p,reading)
+  expect(d.facing).toBe(3)
+  for(let i=0;i<80;i++) d.update(1/60,p,false,p,reading)
+  expect(d.facing).toBe(1)
+})

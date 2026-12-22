@@ -15,6 +15,12 @@
 <div id="hud">
   <header>
     <div class="panel" id="place"><img src="./sun.png" alt="Sunny">Sampaguita Lane</div>
+    <button class="panel" id="fullscreen" aria-label="Fullscreen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+        <path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/>
+        <path d="M9 3V9H3 M21 9H15V3 M15 21V15H21 M3 15H9V21"/>
+      </svg>
+    </button>
     <button class="panel" id="book" aria-label="Journal"><img src="./book.png" alt=""></button>
     <button class="panel" id="pause" aria-label="Pause"><img src="./pause.png" alt=""></button>
   </header>
@@ -24,7 +30,11 @@
     <button class="panel" data-action="pet"><img src="./pet.png" alt="">Pet</button>
     <button class="panel" data-action="play"><img src="./play.png" alt="">Play</button>
   </nav>
-  <button class="panel" id="talk" hidden></button>
+  <div id="context">
+    <button class="panel" id="sniff" data-action="sniff" hidden><img src="./paw.png" alt="">Sniff</button>
+    <button class="panel" id="talk" hidden></button>
+  </div>
+  <div id="cue" role="status" hidden></div>
   <button id="task" hidden></button>
   <div id="name">Bantay</div>
   <div id="status" aria-live="polite"></div>
@@ -37,8 +47,8 @@
     <h1>Bantay &amp; Me</h1>
     <p>Little paws. Big adventures.</p>
     <h2>How to play</h2>
-    <p>Tap the brown clue to walk to a lead. Tap the ground, drag the stick or walk with WASD or arrow keys. Tap Bantay for a scratch behind the ears.</p>
-    <p>C · Call &nbsp; E · Pet &nbsp; F · Play &nbsp; X · Sit</p>
+    <p>Pause or tap Sniff to see which way Bantay turns. Guide me walks to a lead for you. Tap the ground, drag the stick or walk with WASD or arrow keys. Tap Bantay for a scratch behind the ears.</p>
+    <p>C · Call &nbsp; E · Pet &nbsp; F · Play &nbsp; X · Sit &nbsp; R · Sniff</p>
     <label><input type="checkbox" id="big"> Larger text</label>
     <label><input type="checkbox" id="tap" checked> Tap to walk</label>
     <label>Music <input type="range" id="music" value="24"></label>

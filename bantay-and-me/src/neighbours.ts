@@ -6,7 +6,8 @@ export const neighbours=[
   {name:'Lola Luz',pos:pt(907,210),line:'Tara, rest a while! Even the kittens are asleep behind my pots.'},
   {name:'Nico',pos:pt(1100,259),line:'Want to play doubles? I’ll take the one with four feet!'}
 ]
-export const nearestNeighbour=(p:Point)=>neighbours.find(n=>distance(n.pos,p)<69)
+export const nearestNeighbour=(p:Point,tracking=false)=>neighbours.find((n,i)=>
+  distance(n.pos,p)<69 || (tracking && (i===2||i===3) && Math.abs(n.pos.x-p.x)<65))
 export function locationName(x:number){
  if(x<-300)return 'Sari-sari Store'
  if(x<-45)return 'Barbecue Corner'

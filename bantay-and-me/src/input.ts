@@ -16,12 +16,13 @@ declare global{
   }
  }
 }
-const keys:Record<string,Action>={c:'call',e:'pet',f:'play',x:'sit'}
+type Command=Action|'sniff'
+const keys:Record<string,Command>={r:'sniff',c:'call',e:'pet',f:'play',x:'sit'}
 export class Controls{
   keys=new Set<string>()
   stick=pt(0,0)
   dialog=document.querySelector('dialog')!
-  constructor(command:(a:Action)=>void,reset:()=>void,memories:Set<string>){
+  constructor(command:(a:Command)=>void,reset:()=>void,memories:Set<string>){
     const controller=window.RoninMobileInput
     // Trackpad pinch arrives as Ctrl+wheel. Keep browser gestures in native menus.
     for(const surface of [el("game"),el("hud")]){
@@ -55,7 +56,7 @@ export class Controls{
     document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>{
       const act=()=>{
         this.dialog.close()
-        command(b.dataset.action as Action)
+        command(b.dataset.action as Command)
       }
       if(!b.closest('#hud')){b.onclick=act;return}
       // Multi-touch browsers can omit the compatibility click on the second contact.
@@ -76,7 +77,7 @@ export class Controls{
       if(this.dialog.open||e.ctrlKey||e.altKey||e.metaKey)return
       const k=e.key.toLowerCase()
       if(!e.repeat&&keys[k])command(keys[k])
-      if(!e.repeat&&k===' ' && !el('talk').hidden){e.preventDefault();el('talk').click()}
+      if(!e.repeat&&k===' ' && !(e.target instanceof HTMLButtonElement) && !el('talk').hidden){e.preventDefault();el('talk').click()}
       if(k==='escape'){e.preventDefault();show();return}
       this.keys.add(k)
     })

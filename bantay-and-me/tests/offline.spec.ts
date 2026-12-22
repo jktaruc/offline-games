@@ -8,7 +8,7 @@ test('a new worker waits for consent, saves, updates once and restarts offline',
  p.on("pageerror",err=>console.error(err.message))
  p.on("response",r=>{if(!r.ok())console.log(r.status(),r.url())})
  // Serve two revisions of the real worker from an isolated Pages-style path.
- const root='/offline-games/bantay-and-me/'
+ const root='/offline-games/bantay-and-me-scent/'
  let next=false
  const server=createServer((req,res)=>{
    const url=new URL(req.url!,'http://localhost')
@@ -18,7 +18,7 @@ test('a new worker waits for consent, saves, updates once and restarts offline',
    }
    const kinds:Record<string,string>={html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',png:'image/png',webmanifest:'application/manifest+json'}
    try{
-     const file=readFileSync(name)
+     const file=readFileSync('../bantay-and-me-scent/'+name)
      res.writeHead(200,{'Content-Type':kinds[name.split('.').pop()!]||'application/octet-stream','Cache-Control':'no-store'})
      res.end(name==='sw.js'&&next?file.toString().replace('-input2','-update-test'):file)
    }catch{res.writeHead(404);res.end()}
@@ -35,28 +35,33 @@ test('a new worker waits for consent, saves, updates once and restarts offline',
    await p.locator('#talk').click()
    await p.getByText('Where did you last see it?').click()
    await p.getByText('Let Bantay smell it').click()
-   await p.waitForSelector('[data-step=reference]')
+   await p.waitForSelector('[data-step=choose]')
    await p.locator('#pause').click()
    await p.getByLabel('Larger text').check()
    await p.locator('#resume').click()
    const pos=await p.locator('#game').getAttribute('data-x')
-   await p.evaluate(()=>caches.open('ronin-unrelated-test').then(()=>true))
+   await p.evaluate(()=>caches.open('ronin-bantay-release-test').then(()=>true))
    next=true
    await p.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update()})
    await expect(p.locator('#update')).toBeVisible({timeout:10000})
    let reloads=0
    p.on('framenavigated',()=>reloads++)
    await Promise.all([p.waitForEvent('load'),p.locator('#update').click()])
-   await p.waitForSelector('[data-step=reference]')
+   await p.waitForSelector('[data-step=choose]')
    expect(await p.locator('#game').getAttribute('data-x')).toBe(pos)
-   expect(await p.evaluate(()=>caches.has('ronin-unrelated-test'))).toBe(true)
+   expect(await p.evaluate(()=>caches.has('ronin-bantay-release-test'))).toBe(true)
    await expect(p.locator('#big')).toBeChecked()
    expect(reloads).toBe(1)
    await context.setOffline(true)
    await p.reload()
-   await p.waitForSelector('[data-step=reference]')
-   await p.locator('#task').click()
-   await expect(p.locator('#speaker')).toHaveText('Two scents')
+   await p.waitForSelector('[data-step=choose]')
+   await expect(p.locator('#sniff')).toBeVisible()
+   await p.keyboard.down('ArrowLeft')
+   await p.waitForSelector('[data-trend=stronger]')
+   await p.keyboard.up('ArrowLeft')
+   await expect(p.locator('#cue')).toContainText('Getting stronger')
+   expect(await p.evaluate(()=>localStorage.getItem('ronin.bantay.adventure'))).toBeNull()
+   expect(await p.evaluate(()=>localStorage.getItem('ronin.bantay.settings'))).toBeNull()
    await p.screenshot({path:'evidence/offline.png'})
  }finally{server.closeAllConnections();server.close()}
 })

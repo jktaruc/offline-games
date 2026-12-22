@@ -1,3 +1,4 @@
+import {bindFullscreen} from './fullscreen'
 import {Journal} from './save'
 import {offline} from './offline'
 import {Investigation} from './investigation'
@@ -49,7 +50,7 @@ class Lane extends Phaser.Scene {
       return this.add.sprite(x,y,'people',2*i).setOrigin(.5,68/72).setDepth(y)
     })
     el('talk').onclick=()=>{
-      const n=nearestNeighbour(this.hero.pos)
+      const n=nearestNeighbour(this.hero.pos,this.investigation.story.tracking)
       if(!n)return
       this.hero.path=[]
       this.controls.keys.clear()
@@ -72,7 +73,9 @@ class Lane extends Phaser.Scene {
     this.investigation=new Investigation(this,this.hero,this.dog)
     this.journal=new Journal(this.hero,this.dog,this.investigation.story)
     offline(this.journal.flush)
+    bindFullscreen()
     this.controls=new Controls(action=>{
+      if(action==='sniff'){this.investigation.ask();return}
       this.dog.command(action,this.hero.pos)
       if(action==='call')this.soundscape.tone('effects',690,1080,.36,.15)
       else this.soundscape.tone('effects',1100,1390,.17,.07)
@@ -80,7 +83,7 @@ class Lane extends Phaser.Scene {
     this.game.canvas.addEventListener('click',e=>{
       const cam=this.cameras.main
       const goal=pt(e.clientX*cam.width/innerWidth+cam.scrollX,e.clientY*cam.height/innerHeight+cam.scrollY)
-      const n=nearestNeighbour(this.hero.pos)
+      const n=nearestNeighbour(this.hero.pos,this.investigation.story.tracking)
       if(n&&distance(goal,pt(n.pos.x,n.pos.y-32))<32){el('talk').click();return}
       if(distance(goal,pt(this.dog.pos.x,this.dog.pos.y-17))<24)this.dog.command('pet',this.hero.pos)
       else if(el<HTMLInputElement>('tap').checked)this.hero.path=route(this.hero.pos,goal)
@@ -93,7 +96,8 @@ class Lane extends Phaser.Scene {
   positionCamera(k:number){
     const cam=this.cameras.main
     const {x,y}=this.hero.pos
-    const cx=clamp(x+(cam.width<270&&x<210?-5:21),-512+cam.width/2,1216-cam.width/2)
+    const offset=cam.width<270&&this.investigation.story.tracking?0:cam.width<270&&x<210?-5:21
+    const cx=clamp(x+offset,-512+cam.width/2,1216-cam.width/2)
     const cy=clamp(181+(y-227)*(cam.height<320?.76:.34),cam.height/2-64,416-cam.height/2)
     cam.setScroll(pixel(Phaser.Math.Linear(cam.scrollX,cx-cam.width/2,k)),pixel(Phaser.Math.Linear(cam.scrollY,cy-cam.height/2,k)))
   }
@@ -103,7 +107,7 @@ class Lane extends Phaser.Scene {
     this.elapsed+=dt
     const {dog:d,hero:h,elapsed:t}=this
     this.hero.update(dt,this.controls.axis())
-    const n=nearestNeighbour(h.pos)
+    const n=nearestNeighbour(h.pos,this.investigation.story.tracking)
     const talk=el('talk')
     talk.hidden=!n
     if(n&&talk.textContent!=='Talk · '+n.name)talk.textContent='Talk · '+n.name
@@ -119,8 +123,9 @@ class Lane extends Phaser.Scene {
     this.soundscape.update(t,dt,h.pos.x,h.speed>0)
     const fly=pt(253+37*Math.cos(t*.56),212+33*Math.sin(t*.9))
     this.fly.setPosition(pixel(fly.x),pixel(fly.y-18+4*Math.sin(4*t))).setScale(Math.abs(Math.sin(t*13))>.5?1:.5,1)
-    d.update(dt,h.pos,h.speed>0,fly)
-    this.investigation.update(t,h,d)
+    const reading=this.investigation.read(t,h,d)
+    d.update(dt,h.pos,h.speed>0,fly,reading)
+    this.investigation.update(t,h,d,reading)
     if(this.previousStep!==this.investigation.story.step){this.previousStep=this.investigation.story.step;this.journal.flush()}
     this.people.forEach(sprite=>{
       const behind=[h.pos,d.pos].some(p=>p.y<sprite.y&&sprite.y-p.y<58&&Math.abs(sprite.x-p.x)<30)
@@ -148,10 +153,10 @@ class Lane extends Phaser.Scene {
     this.ball.setVisible(!!d.ball)
     if(d.ball)this.ball.setPosition(pixel(d.ball.x),pixel(d.ball.y))
     const tag=el('name')
-    tag.hidden=d.love>0||Math.abs(d.pos.x-h.pos.x)<24||distance(h.pos,d.pos)<28||d.pose==='sleep'
+    tag.hidden=d.mood==="trail"||d.love>0||Math.abs(d.pos.x-h.pos.x)<24||distance(h.pos,d.pos)<28||d.pose==='sleep'
     tag.style.left=(this.pup.x-cam.scrollX)/cam.width*100+'%'
     tag.style.top=(this.pup.y-cam.scrollY-48)/cam.height*100+'%'
-    if(location.search.includes('inspect'))Object.assign(el('game').dataset,{x:h.pos.x,y:h.pos.y,dogX:d.pos.x,dogY:d.pos.y,step:this.investigation.story.step,pose:d.pose,mood:d.mood,frame,camX:cam.scrollX,camY:cam.scrollY,alpha:this.props[0].alpha})
+    if(location.search.includes('inspect'))Object.assign(el('game').dataset,{x:h.pos.x,y:h.pos.y,dogX:d.pos.x,dogY:d.pos.y,lead:this.investigation.story.lead,trend:reading?.trend,facing:d.facing,step:this.investigation.story.step,pose:d.pose,mood:d.mood,frame,camX:cam.scrollX,camY:cam.scrollY,alpha:this.props[0].alpha})
   }
 }
 const game=new Phaser.Game({type:Phaser.CANVAS,parent:'game',...size(),scene:Lane,pixelArt:true,backgroundColor:'#9fe4ec',input:{keyboard:false,touch:false,mouse:false}})

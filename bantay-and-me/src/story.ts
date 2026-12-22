@@ -15,16 +15,11 @@ export function interact(id:number,q:Mystery,dog:Bantay){
       }
     })
   }
-  if(id===0&&q.step==='reference'){
-    q.step='choose'
+  if(id===0&&q.tracking){
+    return dialogue(name,'That nose is working hard! Let him sniff, then walk the way he turns. You can always double back.')
   }
-  if(id===0&&q.step==='choose'){
-    return dialogue('Two scents','Bantay’s nose twitches at the smoky breeze from the left. Then one ear lifts toward the flower pots on the right. Which way first?',{
-      '← Smoke · barbecue cart'(){q.select('food');dog.search(pt(48,271),'tilt')},
-      'Flowers · Lola’s porch →'(){q.select('familiar');dog.search(pt(149,270),'look')}
-    })
-  }
-  if(q.step==='track'&&(id===2||id===3)){
+  if(q.tracking&&(id===2||id===3)){
+    if(q.step!=='track')q.step='track'
     if(q.clues.includes(id===2?'food':'familiar'))return dialogue(name,'Bantay’s already checked here. Try the other scent!')
     if(id===2)return dialogue(name,'Something blue caught under my cart. Bantay’s nose is going like a little motor!',{
       'Check the blue strip'(){
