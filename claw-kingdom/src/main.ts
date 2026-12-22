@@ -12,6 +12,7 @@ import {
   Scan,
   Box,
   Layers,
+  RotateCw,
   Mouse,
   X,
 } from "lucide";
@@ -32,6 +33,7 @@ const icons = {
   Scan,
   Box,
   Layers,
+  RotateCw,
   Mouse,
   X,
 };
@@ -59,6 +61,7 @@ function fail(title: string, message: string) {
   playfield.inert = true;
   $("status").textContent = "";
   $("drop").disabled = true;
+  $("turn").disabled = true;
   $("loader").hidden = true;
   if (modal.open) modal.close();
   $("failure-title").textContent = title;
@@ -110,8 +113,8 @@ async function init() {
   const lesson = () => {
     $("lesson").textContent = [
       "Move the joystick toward the bear",
-      "Try Top to check depth",
-      "Line up a plush and tap Drop",
+      "Check depth on the map or tap Top",
+      "Turn the fingers into gaps · Tap Drop",
       data.practice
         ? "Free Play · Unlimited drops"
         : "Drag to inspect · Pinch to zoom",
@@ -151,6 +154,7 @@ async function init() {
       sim.state === "READY" && !data.practice,
     );
     $("drop").disabled = !sim.ready;
+    $("turn").disabled = !sim.ready || sim.turning;
     lesson();
   }
   function preferences() {
@@ -187,7 +191,7 @@ async function init() {
   function help() {
     open(
       "Classic claw",
-      '<p>Move with the joystick, arrows or WASD. Try the bear in the front row.</p><p>Use Top to line up the gold ring. Drag to inspect or pinch to zoom. Front resets your view.</p><p>Tap Drop or press Space. Only prizes that fall into the left chute count.</p><button class="primary" id="go">Play</button>',
+      '<p>Move with the joystick, arrows or WASD. Try the bear in the front row.</p><p>Match the gold ring to a plush on the map. Top gives a closer look. Use Turn or R to twist the fingers 30° into gaps between toys.</p><p>Drag to look around or pinch to zoom. Front resets your view.</p><p>Tap Drop or press Space. Only prizes that fall into the left chute count.</p><button class="primary" id="go">Play</button>',
     );
     $("go").onclick = () => modal.close();
   }
@@ -252,13 +256,13 @@ async function init() {
   $("settings").onclick = () => {
     open(
       "Settings",
-      '<button id="how">How to play</button><small>Claw Kingdom · Ronin Lab · 0.1.2</small>',
+      '<button id="how">How to play</button><small>Claw Kingdom · Ronin Lab · 0.1.3</small>',
     );
     $("how").onclick = help;
     for (const [key, label] of [
       ["volume", "Volume"],
       ["speed", "Sensitivity"],
-      ["guide", "Aim ring"],
+      ["guide", "Aim ring and map"],
       ["haptics", "Vibration"],
       ["reduce", "Reduce motion"],
       ["contrast", "High contrast"],
@@ -288,6 +292,14 @@ async function init() {
   function pulse(n: number) {
     if (prefs.haptics) navigator.vibrate?.(n);
   }
+  $("turn").onclick = () => {
+    if (playfield.inert || modal.open || !sim.turn()) return;
+    dirty = true;
+    fx.note(260, 0.13, 0, 410, 0.08, "triangle");
+    pulse(12);
+    if (step < 2) step = 2;
+    updateHUD();
+  };
   const input = controls(
     view,
     () => {
@@ -345,7 +357,8 @@ async function init() {
       dirty = true;
     }
     const before = sim.state;
-    if (!sim.ready || sim.toys.some((t) => !t.body.isSleeping())) dirty = true;
+    if (sim.turning || !sim.ready || sim.toys.some((t) => !t.body.isSleeping()))
+      dirty = true;
     if (debug) dirty = true;
     if (!dirty) return;
     sim.step();
@@ -380,7 +393,7 @@ async function init() {
               : sim.lifted
                 ? "Slipped · Aim closer to the centre"
                 : sim.touched
-                  ? "No hold · Try a clearer angle"
+                  ? "No hold · Turn into a gap"
                   : "Empty grab · Check depth with Top",
           );
         }
@@ -433,6 +446,7 @@ async function init() {
       hudState = sim.state;
       hudSeen = seen;
     }
+    if (sim.ready) $("turn").disabled = sim.turning;
     view.draw();
     dirty = false;
     frames++;

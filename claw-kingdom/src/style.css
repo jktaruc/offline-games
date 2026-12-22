@@ -572,7 +572,7 @@ small {
   }
   header {
     flex-wrap: wrap;
-    max-width: 130px;
+    max-width: 148px;
     gap: 7px;
     top: 10px;
   }
@@ -719,5 +719,73 @@ small {
     max-width: 21vw;
     font-size: 14px;
     padding: 8px;
+  }
+}
+
+#turn {
+  background: linear-gradient(#4776a7, #325284);
+  border-color: #8de5f2;
+}
+#turn:disabled {
+  opacity: 0.58;
+}
+#scope {
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 23cqw;
+  border: 2px solid #db8ac2;
+  border-radius: 2.4cqw;
+  background: #231133;
+  box-shadow: 0 2px 3px #58216099;
+}
+#deck:has(#scope:not([hidden])) #status {
+  opacity: 0;
+}
+@media (max-aspect-ratio: 6/5) {
+  nav button {
+    width: min(21.8vw, 92px);
+    font-size: clamp(13px, 3.9vw, 16px);
+    gap: 3px;
+    padding-inline: 3px;
+  }
+  #scope {
+    width: 31cqw;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  nav button {
+    height: clamp(44px, 12dvh, 54px);
+  }
+  #scope {
+    width: min(22dvh, 17vw);
+    left: 9%;
+    top: calc(50% - 13dvh - 6.5cqw);
+    border-radius: 10px;
+  }
+  #deck:has(#scope:not([hidden])) #status {
+    opacity: 1;
+  }
+  #playfield:has(#scope:not([hidden])) #notice {
+    top: auto;
+    bottom: 1%;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 50vw;
+  }
+}
+@media (max-height: 355px) and (orientation: landscape) {
+  header {
+    gap: 3px;
+    top: 4px;
+  }
+  nav {
+    top: 2%;
+    gap: 3px;
+  }
+  #scope {
+    top: calc(50% - 10dvh - 6.5cqw);
   }
 }

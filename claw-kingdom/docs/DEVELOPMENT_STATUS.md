@@ -1,6 +1,16 @@
-# Claw Kingdom · 0.1.2 · vertical slice awaiting review
+# Claw Kingdom · 0.1.3 · vertical slice awaiting review
 
 Phase 0, the Milestone A physics prototype and the Milestone B first playable are implemented. See [test evidence and screenshots](TEST_REPORT.md), [architecture and commands](ARCHITECTURE.md), [physics](PHYSICS_DESIGN.md), [asset rights](ASSET_GUIDELINES.md) and [budget](CREDIT_BUDGET.md).
+
+## 0.1.3 classic machine
+
+[Playtest report](PLAYTEST_REPORT.md) · [Screenshots and records](playtest/0.1.3/) · [Load limits and empty return](PHYSICS_DESIGN.md)
+
+Turn or R rotates the claw 30° to aim the pads into gaps. The angle persists until the player changes it or reloads. Front and Side show a live overhead map during aiming. The existing guide setting also toggles the map and dashed line. Unbalanced loads have less support and a trapped tip can deflect the wrist under pressure. An empty raised claw opens on its way straight home. Award, token and save rules are unchanged.
+
+The production build uses `claw-kingdom-b58f4e3686f125-input2` with 22 resources and 7,502,581 bytes. All 11 Vitest and 20 Chromium/WebKit tests passed. Across 324 controlled attempts, 150 delivered at least one prize and none required a recovery. For matched stock, targets within 12 cm stayed at 54/60. The 12–23 cm group went from 18/40 to 11/40. The five empty cycles averaged 5.77 seconds, previously 9.03. The packed bear went from 0/5 at the default angle to 3/5 after a 30° turn. Seven standard sizes and 667 × 375 were inspected in software-rendered browsers.
+
+Keep this build in player review. Check discoverability of Turn and finger markers, side-view readability, long miss sequences and phone frame pacing. Side-lying prizes are still difficult. The map omits small limbs. A late slip can still leave the claw finishing the trip to the well. No secondary systems were started.
 
 ## 0.1.2 playtest and refinement
 

@@ -30,7 +30,15 @@ test("viewports and camera controls", async ({ page }, info) => {
   ]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(300);
-    for (const id of ["drop", "stick", "settings", "front", "side", "top"]) {
+    for (const id of [
+      "drop",
+      "stick",
+      "settings",
+      "front",
+      "side",
+      "top",
+      "turn",
+    ]) {
       const el = page.locator("#" + id);
       await expect(el).toBeInViewport({ ratio: 0.98 });
       expect(
@@ -342,4 +350,55 @@ test("an older tab cannot overwrite a newer prize record by closing settings", a
   });
   await page.locator("#book").click();
   await expect(page.locator("#shelf")).toContainText("Yuzu Fox ×2");
+});
+
+test("wrist, optional depth map and quick empty return", async ({ page }) => {
+  await start(page);
+  const map = page.locator("#scope"),
+    turn = page.locator("#turn");
+  await expect(map).toBeHidden();
+  await page.keyboard.press("r");
+  await expect(map).toBeVisible();
+  await expect(turn).toBeEnabled();
+  await page.locator("#top").tap();
+  await expect(map).toBeHidden();
+  await page.locator("#side").tap();
+  await expect(map).toBeVisible();
+  for (const [width, height] of [
+    [375, 667],
+    [667, 375],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(map).toBeInViewport();
+    expect(
+      await map.evaluate((el) => {
+        const a = el.getBoundingClientRect();
+        return [
+          ...document.querySelectorAll("header button,nav button,#deck button"),
+        ].every((b) => {
+          const r = b.getBoundingClientRect();
+          return (
+            r.right <= a.left ||
+            r.left >= a.right ||
+            r.bottom <= a.top ||
+            r.top >= a.bottom
+          );
+        });
+      }),
+    ).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#settings").tap();
+  await page.getByLabel("Aim ring and map").uncheck();
+  await page.locator("#quit").tap();
+  await expect(map).toBeHidden();
+  await page.locator("#front").tap();
+  await turn.tap();
+  await page.locator("#drop").tap();
+  await expect(turn).toBeDisabled();
+  await page.keyboard.press("r");
+  await expect(turn).toBeEnabled({ timeout: 25000 });
+  await expect(page.locator("#tokens span")).toHaveText("11");
+  await expect(page.locator("#book")).toContainText("0/10");
 });

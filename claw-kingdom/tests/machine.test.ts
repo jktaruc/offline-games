@@ -39,13 +39,19 @@ function attempt(m: Machine, x: number, z: number) {
     "CLOSING",
     "GRIPPING",
     "LIFTING",
-    "TRANSPORTING",
-    "RELEASING",
+    ...(history.has("TRANSPORTING") ? ["TRANSPORTING", "RELEASING"] : []),
     "RETURNING",
     "COMPLETE",
   ]);
   expect(m.grips.length).toBe(0);
-  return { grip, high, wins: m.awards, duration: ticks * dt };
+  expect(m.close).toEqual([0, 0, 0]);
+  return {
+    grip,
+    high,
+    wins: m.awards,
+    duration: ticks * dt,
+    viaChute: history.has("TRANSPORTING"),
+  };
 }
 it("compares aimed and offset attempts on stocked tiers", () => {
   const rows: (ReturnType<typeof attempt> & {
@@ -236,5 +242,48 @@ it("brakes against a single obstructed pad before it sinks into the panda", () =
   }
   expect(m.touched).toBe(true);
   expect(depth).toBeLessThan(0.07);
+  m.world.free();
+});
+
+it("takes the short path only with an empty claw, leaving it open for the next drop", () => {
+  const m = new Machine();
+  const empty = attempt(m, 0, 0.57);
+  expect(empty.viaChute).toBe(false);
+  expect(empty.duration).toBeLessThan(6);
+  m.add(prizes[0], 0, 0.57, 0.028);
+  for (let n = 0; n < 100; n++) m.step();
+  const loaded = attempt(m, 0, 0.57);
+  expect(loaded.viaChute).toBe(true);
+  expect(loaded.wins).toEqual(["bear"]);
+  expect(loaded.duration - empty.duration).toBeGreaterThan(2);
+  m.world.free();
+});
+it("turns real pads through a crowded gap with the same aim, load and settling time", () => {
+  for (const rotate of [false, true]) {
+    const m = new Machine();
+    m.add(prizes[0], 0, 0.57, 0.028, 0.12);
+    m.add(prizes[2], -0.61, 0.57, 0.03);
+    m.add(prizes[4], 0.61, 0.57, 0.03);
+    if (rotate) {
+      expect(m.turn()).toBe(true);
+      expect(m.turn()).toBe(false);
+    }
+    for (let s = 0; s < 100; s++) m.step();
+    const result = attempt(m, -0.045, 0.57);
+    expect(result.wins).toEqual(rotate ? ["bear"] : []);
+    m.world.free();
+  }
+});
+it("finishes the turn before descending and locks the wrist during a drop", () => {
+  const m = new Machine();
+  expect(m.turn()).toBe(true);
+  expect(m.drop()).toBe(true);
+  for (let n = 0; n < 12; n++) m.step();
+  expect(m.claw.y).toBeCloseTo(home.y);
+  for (let n = 0; n < 15; n++) m.step();
+  expect(m.turning).toBe(false);
+  expect(m.links[2].b.x - m.claw.x).toBeCloseTo(0.332 * Math.cos(Math.PI / 3));
+  expect(m.claw.y).toBeLessThan(home.y);
+  expect(m.turn()).toBe(false);
   m.world.free();
 });

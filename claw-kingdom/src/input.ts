@@ -123,6 +123,11 @@ export function controls(
       e.metaKey
     )
       return;
+    if (e.code === "KeyR") {
+      e.preventDefault();
+      if (!e.repeat) $("turn").click();
+      return;
+    }
     if (e.code === "Escape") {
       e.preventDefault();
       pause();

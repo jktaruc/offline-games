@@ -260,8 +260,8 @@
     <link  rel="manifest" href="./manifest.webmanifest" />
     <link  rel="icon" href="./art/icon-192.png" />
     <title>Claw Kingdom · Ronin Lab</title>
-    <script type="module" crossorigin src="/offline-games/claw-kingdom/assets/play-Bpuis3bJ.js"></script>
-    <link rel="stylesheet" crossorigin href="/offline-games/claw-kingdom/assets/play-D4ZEGeGG.css">
+    <script type="module" crossorigin src="/offline-games/claw-kingdom/assets/play-EH02e4KU.js"></script>
+    <link rel="stylesheet" crossorigin href="/offline-games/claw-kingdom/assets/play-C7Aj1Yb1.css">
   </head>
   <body>
     <main>
@@ -307,7 +307,7 @@
             <i data-lucide="pause"></i>
           </button>
         </header>
-        <nav aria-label="Camera">
+        <nav aria-label="Camera and claw">
           <button id="front" aria-pressed="true">
             <i data-lucide="scan"></i>Front
           </button>
@@ -316,6 +316,15 @@
           </button>
           <button id="top" aria-pressed="false">
             <i data-lucide="layers"></i>Top
+          </button>
+          <button
+            id="turn"
+            title="Turn the claw 30° (R)"
+            aria-label="Turn claw 30 degrees"
+            aria-keyshortcuts="R"
+            disabled
+          >
+            <i data-lucide="rotate-cw"></i>Turn
           </button>
         </nav>
         <div id="deck">
@@ -327,13 +336,20 @@
             <b></b><b></b><b></b><b></b><span></span>
           </button>
           <output id="status"></output>
+          <canvas
+            id="scope"
+            width="360"
+            height="260"
+            aria-hidden="true"
+            hidden
+          ></canvas>
           <button id="drop" disabled>DROP</button>
         </div>
         <footer>
           <div id="tips">
             <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span
             ><span><i data-lucide="mouse"></i> Drag to look</span
-            ><span><kbd>Space</kbd> Drop</span>
+            ><span><kbd>R</kbd> Turn</span><span><kbd>Space</kbd> Drop</span>
           </div>
           <div id="lesson">Move the joystick to aim</div>
         </footer>

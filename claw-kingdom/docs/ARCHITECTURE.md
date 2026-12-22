@@ -1,10 +1,11 @@
-# Claw Kingdom 0.1.1
+# Claw Kingdom 0.1.3
 
 ## Working locally
 
 Use Node 22.12+ and Python 3. From claw-kingdom run npm ci then npm run dev. Open /offline-games/claw-kingdom/play.html for development. Append ?lab for live colliders, contact and grip readouts, repeatable single-toy drops, model rotation and PNG capture. Keep diagnostics out of distributed builds. The gallery uses a common orthographic scale. The lab uses the current browser profile so use an isolated test origin.
 
 - npm test runs the headless Rapier and save scenarios. The raw matrix goes to captures/physics.json.
+- With Node 24, run `node scripts/trials.mjs` to write the 324-case comparison to `captures/trials.json`. Check the obstruction limits and read the paired results in the playtest report.
 - npm run build performs strict typechecking, Vite bundling and the Pages packaging step. Commit source plus index.html, sw.js, assets and art. The working Vite build directory alone is not a release.
 - npm run browser serves only the packaged game and local test fixtures. Set CHROMIUM to the Chromium executable if needed. WEBKIT=1 adds Playwright WebKit or use WEBKIT with a compatible executable path. Check captures and run python ../tools/sync-mobile-touch.py --only claw-kingdom --check.
 - For manual offline tests use node scripts/serve.mjs and http://127.0.0.1:4173/offline-games/claw-kingdom/. The test server substitutes a test-only cache prefix to exercise worker upgrades.

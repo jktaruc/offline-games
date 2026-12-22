@@ -1,5 +1,6 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { depthGuide } from "./guide";
 import { cabinet, mesh, paint } from "./cabinet";
 import type { Machine, Toy } from "./machine";
 const up = new T.Vector3(0, 1, 0);
@@ -56,6 +57,7 @@ export async function createView(sim: Machine) {
     }),
   });
   const shadow = new T.PlaneGeometry(0.85, 0.76);
+  const map = depthGuide(sim);
   const marker = new T.Group();
   scene.add(marker);
   const mark = new T.MeshBasicMaterial({
@@ -80,6 +82,21 @@ export async function createView(sim: Machine) {
   for (const a of [0, 1.57])
     mesh(marker, new T.BoxGeometry(0.08, 0.009, 0.009), mark).rotation.y = a;
   marker.children.forEach((c) => (c.renderOrder ||= 8));
+  // A dashed plumb line connects the hub and the actual surface below it.
+  const sight = new T.Line(
+    new T.BufferGeometry().setFromPoints([new T.Vector3(), up]),
+    new T.LineDashedMaterial({
+      color: 0xfff599,
+      dashSize: 0.042,
+      gapSize: 0.037,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  sight.computeLineDistances();
+  sight.renderOrder = 6;
+  scene.add(sight);
   let yaw = 0,
     pitch = 0.118,
     zoom = 1;
@@ -155,19 +172,31 @@ export async function createView(sim: Machine) {
       part.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
       bolt.position.copy(a);
     });
-    let height = 0.04;
-    for (const { body } of sim.toys)
-      for (let i = 0; i < body.numColliders(); i++) {
-        const col = body.collider(i),
-          p = col.translation();
-        const d =
-          col.radius() ** 2 - (p.x - sim.claw.x) ** 2 - (p.z - sim.claw.z) ** 2;
-        if (d >= 0) height = Math.max(height, p.y + Math.sqrt(d) + 0.018);
-      }
-    marker.position.set(sim.claw.x, height, sim.claw.z);
-    marker.rotation.x = pitch < 0.34 ? 1.05 : 0;
-    marker.visible =
+    const aiming =
       guide && sim.ready && (pitch > 0.34 || sim.state === "POSITIONING");
+    map(aiming && pitch < 1.1, yaw);
+    marker.visible = aiming;
+    sight.visible = aiming && pitch < 1.1;
+    if (aiming) {
+      let height =
+        sim.claw.z < -0.438 ? 0.38 : sim.claw.z < 0.15 ? 0.138 : 0.02;
+      for (const { body } of sim.toys)
+        for (let i = 0; i < body.numColliders(); i++) {
+          const col = body.collider(i),
+            p = col.translation();
+          const d =
+            col.radius() ** 2 -
+            (p.x - sim.claw.x) ** 2 -
+            (p.z - sim.claw.z) ** 2;
+          if (d >= 0) height = Math.max(height, p.y + Math.sqrt(d) + 0.018);
+        }
+      marker.position.set(sim.claw.x, height, sim.claw.z);
+      marker.quaternion.copy(camera.quaternion);
+      marker.rotateX(Math.PI / 2);
+      sight.position.copy(marker.position);
+      sight.scale.y = Math.max(0, sim.claw.y - height - 0.06);
+      (sight.material as T.LineDashedMaterial).scale = sight.scale.y;
+    }
     renderer.render(scene, camera);
   }
   let guide = true;

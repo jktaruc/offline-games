@@ -1,3 +1,53 @@
+# Claw Kingdom 0.1.3 · classic machine playtest
+
+**Decision** Keep the centred grab accessible. Make uneven loading matter, give players a way to work around obstacles and cut waiting after a miss. The baseline is [0.1.2](https://github.com/jktaruc/offline-games/commit/6e18e52d167683b2798857982696a291c2a981c5). The previous full review follows this update.
+
+[Before](playtest/0.1.3/before.webp) · [Front and depth map](playtest/0.1.3/front.webp) · [Turned 30° from above](playtest/0.1.3/turn.webp) · [Phone landscape](playtest/0.1.3/landscape.webp) · [Browser drops](playtest/0.1.3/browser.csv) · [Rapier records](playtest/0.1.3/physics.csv) · [Baseline trials](playtest/physics-after.csv)
+
+## Results
+
+| Measurement | 0.1.2 | 0.1.3 |
+| --- | ---: | ---: |
+| Delivered intended prize at ≤12 cm | 54/60 | 54/60 |
+| Over 12 through 23 cm | 18/40 | 11/40 |
+| Beyond 23 cm | 1/50 | 0/50 |
+| Mean full cycle on empty bed, 5 drops | 9.03 s | 5.77 s |
+| Mean misses on full stock | 8.39 s (77) | 5.05 s (85) |
+| Mean successes on full stock | 8.77 s (73) | 8.81 s (65) |
+
+The first 150 fresh-stock trials use identical initial poses and coordinates in both builds. The error bands measure actual horizontal separation from the rigid body origin after rail clamping. The body origin and mass centre diverge when a toy tips. These are designed scenarios, not player win probabilities. Times are simulated seconds from Drop through Ready at 90 Hz. The empty machine saves 3.26 seconds per drop. In the other rows the sets of winners and misses can differ.
+
+The first 195 fresh setups match the old suite. The 24 sequential drops reuse the same procedure, allowing the bed to evolve. The new script adds 45 rotated stress cases and 60 approaches at joystick speed. Across **324 final drops, 150 delivered a prize, 174 delivered none and 152 individual toys reached the well**. Of those drops 141 delivered the intended target. No timeout, recovery, duplicate award, out-of-bounds body, lingering grip or body-count error was flagged. The run averaged 0.239 ms per physics step on the host during concurrent testing. Browser performance needs separate measurement.
+
+## Problems, changes and observations
+
+- **P1 · Off-axis support.** A pinch could hold an unbalanced load too easily. The support limit now accounts for the measured distance of the centre of mass from the cable and the real hinge radius. Initial support still takes two fingers. No payout history, hidden random decision, forced drop or snap to a target. All ten toys reached the chute in the straight, accurately aimed joystick-speed series.
+- **P1 · Packed prizes.** One finger could stop on a neighbour with no way to change its route. Tap Turn or press R for each 30° step. Try the three light pad dots in the gaps. The packed bear reached the chute on 0/5, 3/5, 1/5 and 1/5 drops at 0°, 30°, 60° and 90° with equal settling time. The same angles on the stocked bed at normal movement speed delivered 10/10, 7/10, 8/10 and 10/10. A turn is useful selectively. It adds no force.
+- **P1 · Jammed tip.** A frog over a bear pinned a fully open finger. Slower hoisting and extra opening failed to resolve it. The suspension can now twist slightly under deep side pressure. Maximum sampled lift/transport overlap for that 90° setup fell from 132 to 66 mm in a direct placement and from 121 to 70 mm with a moving approach. Both now have an 80 mm regression guard. The displaced frog could reach the well. The bear underneath remained unawarded. A separate direct placement into a high pile still produces a brief 89 mm initial overlap. That shortcut in the test harness is more abrupt than normal movement.
+- **P1 · Depth.** In Front, the ring alone was ambiguous across the three tiers. A dashed line ends at the occupied surface. The console shows an optional overhead map of the main colliders and the three pad tips. It rotates with the camera and hides in Top or during a drop. Settings control both guides. The landscape pause control needed more room beside the map, so the header now fits three controls on one row.
+- **P2 · Empty travel.** On reaching lift height an empty cage opens on a direct path home. A load, including one cradled without a spring, retains the chute route. A toy that rolls into the well after being nudged still counts. A slip after transport begins still finishes the trip.
+
+## Browser playtest
+
+Isolated Playwright used real button taps, stick holds, arrows, WASD, R and Space. A read-only observer measured poses, visible statuses and notices. Timed key holds are imprecise under software rendering. The logs use metres, quaternions and wall-clock milliseconds. Award counts compare IndexedDB before and after each completed attempt. Aborted reload probes and automated integration cases are excluded.
+
+| Session | Drops | With award | Without | Evidence |
+| --- | ---: | ---: | ---: | --- |
+| v3live0, previous Pages | 2 | 1 | 1 | Bear then deliberately dropping on the cleared spot |
+| v3local, before passive wrist deflection | 25 | 5 | 20 | 24 consecutive, then an offline repeat. Six toys including the duplicate bear |
+| v3final, production package | 5 | 3 | 2 | Bear, clear spot, blocked panda, turned rabbit, offline duplicate bear |
+
+The paired cleared spot took 9.48 s on the old Pages build and 6.92 s on the final local build. The latter went straight from Lift to Return. The bear went via Carry and Release. These wall times include SwiftShader stalls. Use the simulation times above for comparisons. In the long session the rabbit missed at 17.2 cm and landed after a turn and a closer 4.5 cm retry. A late nudge sent both dog and capybara into the chute. Free Play began after token 12. Reloading offline retained the five discoveries, and an offline bear added a duplicate. An interrupted replay and browser restart preserved the settled record.
+
+## Review and limits
+
+- Rebuilt the subdirectory package, checked the shared touch runtime and passed 11 Vitest cases and 20 browser checks, ten each on Playwright Chromium and WebKit. Coverage includes map preference, wrist controls, layout, pointer cancellation, pause, empty and loaded paths, interrupted play, stale profile, waiting update, rendering errors and cached reloads. Used the isolated ANGLE SwiftShader renderer in Chromium. WebGL 2, Three r180, WASM and the scoped worker all initialised. The guide capture became interactive in 2.51 s with 90 draws and 87,846 triangles in the first frame. The production cache has 22 entries totalling 7,502,581 bytes.
+- Reviewed screenshots across seven standard viewports and checked the guide at 667 × 375. The map makes the front row and the drop axis distinguishable even when the toy faces overlap. Its finger markers are small, especially from Side. Top gives a larger view. Compare the before and after captures above.
+- A poor angle can still block an accurate drop. The sideways fixture yielded zero targets across 20 sampled poses. The test series includes a long string of misses on a rearranged bed. Test whether players recognise when to rotate, reposition a toy or target a neighbour. Continue checking clearance under the glass. A real phone and human review of comfort, perceived fairness, sustained enjoyment and sound are pending. Software frame rates cannot establish phone performance. No user rating is inferred.
+- This section records the release candidate before publication. The delivery note covers the Pages revision and update from 0.1.2. The older review below refers to its own captures, fixture counts and cache IDs.
+
+---
+
 # Claw Kingdom 0.1.2 playtest
 
 **Decision · keep the classic cabinet in player review.** A precise drop has a large measurable advantage. The machine, animations and animal faces read well on a phone-sized screen. Real hand comfort, perceived fairness, audio quality and 15-minute enjoyment are still open. No new game systems were added.

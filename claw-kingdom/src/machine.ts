@@ -43,6 +43,10 @@ export class Machine {
   recovered = 0;
   touched = false;
   lifted = false;
+  private turnTarget = 0;
+  private angle = 0;
+  private twist = 0;
+  private emptyReturn = false;
   private liftStart = new Map<Toy, number>();
   close = [0, 0, 0];
   links = Array.from({ length: 9 }, () => {
@@ -145,8 +149,20 @@ export class Machine {
     this.clock = 0;
     this.from.copy(this.claw);
   }
+  get turning() {
+    return this.angle < this.turnTarget;
+  }
+  // Three fingers repeat every 120 degrees. Four settings let a player
+  // route a finger through a gap without changing the grip force.
+  turn() {
+    if (!this.ready || this.turning) return false;
+    this.turnTarget += Math.PI / 6;
+    this.state = "POSITIONING";
+    return true;
+  }
   drop() {
     if (!this.ready) return false;
+    this.emptyReturn = false;
     this.awards = [];
     this.touched = this.lifted = false;
     this.liftStart.clear();
@@ -156,7 +172,7 @@ export class Machine {
   private pose(init = false) {
     this.hub.setNextKinematicTranslation(this.claw);
     this.close.forEach((t, f) => {
-      const a = (f * 2 * Math.PI) / 3 + Math.PI / 6;
+      const a = (f * 2 * Math.PI) / 3 + Math.PI / 6 + this.angle + this.twist;
       const at = (r: number, h: number) =>
         new V(Math.cos(a) * r, -h, Math.sin(a) * r).add(this.claw);
       const points = [
@@ -221,11 +237,16 @@ export class Machine {
         lateral.add(direction.normalize());
       }
       const opposition = clamp(1 - lateral.length() / pts.size, 0, 1);
+      // A load hanging off the cable axis uses some of the motor torque
+      // to resist tipping. Use the measured mass centre at closure and
+      // the 113 mm hinge radius. This does not alter the contact test.
+      const eccentricity = Math.hypot(com.x - this.claw.x, com.z - this.claw.z);
       const limit =
-        ((2.35 * spread) / 0.22) *
-        toy.spec.grip *
-        toy.spec.friction *
-        opposition;
+        (((2.35 * spread) / 0.22) *
+          toy.spec.grip *
+          toy.spec.friction *
+          opposition) /
+        Math.hypot(1, eccentricity / 0.113);
       this.grips.push({
         toy,
         local,
@@ -239,15 +260,34 @@ export class Machine {
   // Model back-driving a finite-torque motor. A rigid kinematic cage by itself
   // would carry arbitrary loads even when the fleece spring has slipped.
   private yieldUnderLoad() {
+    let lever = 0;
     const load = [0, 0, 0];
     this.links.forEach(({ col }, i) => {
       this.world.contactPairsWith(col, (other) => {
         this.world.contactPair(col, other, (manifold) => {
-          for (let j = 0; j < manifold.numContacts(); j++)
+          for (let j = 0; j < manifold.numContacts(); j++) {
             load[Math.floor(i / 3)] += manifold.contactImpulse(j) / dt;
+            // A trapped outside pad may have no opening travel left. A deep
+            // contact can twist the suspended wrist in the direction of
+            // its reaction, even when there is no spring-supported grip.
+            if (manifold.contactDist(j) < -0.055) {
+              const hit = col.contactCollider(other, 0);
+              if (hit) {
+                const p = hit.point1,
+                  n = hit.normal1;
+                lever += (p.z - this.claw.z) * n.x - (p.x - this.claw.x) * n.z;
+              }
+            }
+          }
         });
       });
     });
+    // Limit deflection to 15 degrees and unwind on the way home.
+    this.twist = clamp(
+      this.twist + dt * clamp(6 * lever, -1.5, 1.5),
+      -0.26,
+      0.26,
+    );
     this.close = this.close.map((q, i) =>
       Math.max(0, q - dt * clamp((load[i] - 2.6) * 0.52, 0, 3)),
     );
@@ -275,9 +315,33 @@ export class Machine {
       return true;
     });
   }
+  // A prize can be held by the metal alone. Only bypass the chute if
+  // the entire claw is clear at the top of the lift, including its tips.
+  private clearAtHeight() {
+    if (this.grips.length) return false;
+    for (const { body } of this.toys) {
+      for (let j = 0; j < body.numColliders(); j++) {
+        const c = body.collider(j),
+          p = c.translation();
+        if (
+          p.y + c.radius() >= this.claw.y - 0.68 &&
+          Math.hypot(p.x - this.claw.x, p.z - this.claw.z) <= 0.46 + c.radius()
+        )
+          return false;
+      }
+    }
+    return true;
+  }
   step() {
     this.clock += dt;
     this.previous.copy(this.claw);
+    if (this.turning) {
+      this.angle = Math.min(this.turnTarget, this.angle + dt * 2.5);
+      if (this.angle >= 2 * Math.PI) {
+        this.angle -= 2 * Math.PI;
+        this.turnTarget -= 2 * Math.PI;
+      }
+    }
     const move = (to: V, duration: number) => {
       const t = Math.min(1, this.clock / duration);
       this.claw.lerpVectors(this.from, to, t * t * (3 - 2 * t));
@@ -301,6 +365,7 @@ export class Machine {
     if (blocked.size || obstructed) this.touched = true;
     switch (this.state) {
       case "DESCENDING":
+        if (this.turning) break;
         if (
           this.claw.y <= 0.663 ||
           this.links.some(
@@ -332,8 +397,10 @@ export class Machine {
         if (this.clock > 0.18) this.change("LIFTING");
         break;
       case "LIFTING":
-        if (move(new V(this.from.x, home.y, this.from.z), 1.65))
-          this.change("TRANSPORTING");
+        if (move(new V(this.from.x, home.y, this.from.z), 1.65)) {
+          this.emptyReturn = this.clearAtHeight();
+          this.change(this.emptyReturn ? "RETURNING" : "TRANSPORTING");
+        }
         break;
       case "TRANSPORTING":
         if (move(chute, 1 + this.from.distanceTo(chute) * 0.61)) {
@@ -346,7 +413,15 @@ export class Machine {
         if (this.clock > 1.1) this.change("RETURNING");
         break;
       case "RETURNING":
-        if (move(home, 1.24)) this.change("COMPLETE");
+        if (this.emptyReturn)
+          this.close = this.close.map((t) => Math.max(0, t - dt * 2.3));
+        if (
+          move(
+            home,
+            this.emptyReturn ? 0.5 + 0.5 * this.from.distanceTo(home) : 1.24,
+          )
+        )
+          this.change("COMPLETE");
         break;
       case "COMPLETE":
         if (this.clock > 0.4) this.change("READY");
@@ -359,6 +434,8 @@ export class Machine {
     }
     if (this.state === "LIFTING" || this.state === "TRANSPORTING")
       this.yieldUnderLoad();
+    else if (this.state === "RETURNING" || this.state === "RECOVERING")
+      this.twist -= clamp(this.twist, -dt, dt);
     if (!this.ready && this.clock > 4) {
       this.recovered++;
       this.change("RECOVERING");

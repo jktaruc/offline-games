@@ -189,7 +189,7 @@ for (const band of ["aimed", "near", "far"])
       m.world.free();
     }
   }
-for (const name of [
+const fixtures = [
   "side",
   "buried",
   "neighbours",
@@ -199,6 +199,14 @@ for (const name of [
   "empty",
   "slick",
   "rim",
+];
+// Turn during the same 100 settling ticks for every orientation. Preserve
+// the unturned series and the original targeting offsets for paired runs.
+for (const [name, turns] of [
+  ...fixtures.map((name) => [name, 0]),
+  ...[1, 2, 3].flatMap((n) =>
+    ["side", "buried", "neighbours"].map((name) => [name, n]),
+  ),
 ]) {
   for (let j = 0; j < 5; j++) {
     const m = new Machine(),
@@ -232,13 +240,57 @@ for (const name of [
         for (const s of [-1, 1])
           m.add(prizes[s === 1 ? 4 : 2], x + s * 0.61, z, 0.03);
     }
-    for (let s = 0; s < 100; s++) m.step();
+    for (let s = 0; s < 100; s++) {
+      if (s % 20 === 0 && s < 20 * turns) assert(m.turn());
+      m.step();
+    }
     if (name === "rim") {
       // A separate plush on the approach to the well checks for false awards on a rim bounce.
       const o = m.add(prizes[4], -0.51 + j * 0.04, 0.57, 0.61);
       o.body.setLinvel({ x: -0.25, y: -0.6, z: 0.1 }, true);
     }
-    run(m, name, i, x + (name === "side" ? -0.38 : 0) + (j - 2) * 0.045, z);
+    run(
+      m,
+      turns ? name + "-" + 30 * turns : name,
+      i,
+      x + (name === "side" ? -0.38 : 0) + (j - 2) * 0.045,
+      z,
+    );
+    m.world.free();
+  }
+}
+// A direct aim can collide with an unusually tall pile before descent.
+// Cross-check those piles and the stocked bed at normal joystick speed.
+for (const turns of [0, 1, 2, 3]) {
+  for (let j = 0; j < 15; j++) {
+    const m = new Machine();
+    const buried = j >= 10;
+    if (buried) {
+      m.add(prizes[0], 0, 0.57, 0.028, 0.12 * (j - 10));
+      m.add(prizes[4], 0.035 * (j - 10), 0.57, 0.8);
+      for (let n = 0; n < 100; n++) m.step();
+    } else stock(m);
+    for (let n = 0; n < 60; n++) {
+      if (n % 20 === 0 && n < 20 * turns) assert(m.turn());
+      m.step();
+    }
+    const [x, z] = buried ? [(j - 12) * 0.045, 0.57] : layout[j];
+    const from = m.claw.clone();
+    const ticks = Math.ceil(Math.hypot(x - from.x, z - from.z) / (0.78 * dt));
+    for (let n = 1; n <= ticks; n++) {
+      m.aim(
+        from.x + ((x - from.x) * n) / ticks,
+        from.z + ((z - from.z) * n) / ticks,
+      );
+      m.step();
+    }
+    run(
+      m,
+      (buried ? "approach-buried-" : "approach-stock-") + turns * 30,
+      buried ? 0 : j,
+      x,
+      z,
+    );
     m.world.free();
   }
 }
@@ -268,3 +320,9 @@ for (const name of new Set(rows.map((r) => r.caseName))) {
   );
 }
 assert(!rows.some((r) => r.anomaly));
+// A fully open pad used to compress this stacked frog by over 12 cm.
+// Test both placing the carriage directly and driving it across the bed.
+for (const name of ["buried-90", "approach-buried-90"]) {
+  const pinch = rows.find((r) => r.caseName === name && r.aim[0] === -0.045);
+  assert(pinch && pinch.lateGap < 0.08, name + " pinned the frog during lift");
+}
