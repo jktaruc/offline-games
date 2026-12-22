@@ -1,4 +1,5 @@
 {
+  "claw-kingdom/index.html": {"surfaces":"#game, #stick","tap":"#drop, header button, nav button","freePage":true},
   "bible-stories/index.html": {"surfaces":"#stage","tap":"#play button, #lesson button"},
   "bloomwater/index.html": {"surfaces":"canvas","tap":"#sun, #pause, #effects"},
   "bloomwater/compare.html": {"surfaces":"canvas","tap":"button"},

@@ -1,0 +1,202 @@
+import { test, expect, type Page } from "@playwright/test";
+async function start(page: Page) {
+  page.on("pageerror", (e) => console.error(e));
+  await page.goto("./");
+  await expect(page.locator("#loader")).toBeHidden({ timeout: 23000 });
+  await expect(page.locator("#status")).toHaveText(/Ready|Free Play/);
+}
+test("viewports and camera controls", async ({ page }, info) => {
+  const failures: string[] = [];
+  page.on("response", (r) => {
+    if (r.status() >= 400) failures.push(r.url());
+  });
+  await start(page);
+  for (const [width, height] of [
+    [375, 667],
+    [390, 844],
+    [430, 932],
+    [844, 390],
+    [768, 1024],
+    [1280, 720],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    for (const id of ["drop", "stick", "settings", "front", "side", "top"]) {
+      const el = page.locator("#" + id);
+      await expect(el).toBeInViewport({ ratio: 0.98 });
+      expect(
+        await el.evaluate((e) => {
+          const b = e.getBoundingClientRect();
+          return e.contains(
+            document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2),
+          );
+        }),
+      ).toBeTruthy();
+    }
+    await page.screenshot({
+      path: "captures/" + info.project.name + width + ".png",
+    });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const id of ["side", "top", "front"]) {
+    await page.locator("#" + id).tap();
+    await expect(page.locator("#" + id)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.waitForTimeout(300);
+    await page.screenshot({
+      path: "captures/" + info.project.name + id + ".png",
+    });
+  }
+  expect(failures).toEqual([]);
+});
+test("keyboard and joystick, pause, cancel, collect, persist and replay offline", async ({
+  page,
+  context,
+}, info) => {
+  await start(page);
+  await page.keyboard.down("s");
+  await expect(page.locator("#status")).toHaveText("Aim");
+  await page.waitForTimeout(1450);
+  await page.keyboard.up("s");
+  await page.locator("#top").tap();
+  await expect(page.locator("#lesson")).toContainText("Drop");
+  await page.locator("#front").tap();
+  await page.locator("#game").focus();
+  await page.evaluate(() => {
+    const timings: number[] = [];
+    Object.assign(window, { timings });
+    const frame = (t: number) => {
+      timings.push(t);
+      if (timings.length < 1800) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  await page.keyboard.press("Space");
+  await expect(page.locator("#drop")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Paused")).toBeVisible();
+  await page.locator("#resume").tap();
+  await expect(page.locator("#status")).toHaveText(/Lift|Carry/, {
+    timeout: 25000,
+  });
+  await page.waitForTimeout(500);
+  await page.screenshot({
+    path: "captures/" + info.project.name + "-lift.png",
+  });
+  await expect(page.locator("#status")).toHaveText("Release", {
+    timeout: 25000,
+  });
+  await page.screenshot({
+    path: "captures/" + info.project.name + "-release.png",
+  });
+  await expect(page.locator("#status")).toHaveText("Ready", { timeout: 25000 });
+  const times = await page.evaluate(
+    () => (window as unknown as { timings: number[] }).timings,
+  );
+  console.log(
+    "Animation callbacks/s including pause",
+    (1000 * (times.length - 1)) / (times.at(-1)! - times[0]),
+  );
+  await expect(page.locator("#book")).toContainText("1/10");
+  await expect(page.locator("#tokens span")).toHaveText("11");
+  await page.locator("#book").tap();
+  await expect(page.locator("#shelf").getByText(/Maple Bear/)).toBeVisible();
+  await page.screenshot({
+    path: "captures/" + info.project.name + "-book.png",
+  });
+  await page.locator("#quit").tap();
+  await page.locator("#tokens").tap();
+  await page.locator("#free").tap();
+  await expect(page.locator("#status")).toHaveText("Free Play");
+  await page.waitForTimeout(300);
+  expect(
+    await page.evaluate(
+      async () => new URL((await navigator.serviceWorker.ready).scope).pathname,
+    ),
+  ).toBe("/offline-games/claw-kingdom/");
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator("#loader")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator("#book")).toContainText("1/10");
+  await expect(page.locator("#tokens span")).toHaveText("∞");
+  await page.locator("#drop").tap();
+  await page.reload();
+  await expect(page.locator("#loader")).toBeHidden({ timeout: 15000 });
+  await expect(page.locator("#book")).toContainText("1/10");
+});
+test("multitouch, rotation, reset and iframe controls", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await start(page);
+  if (browserName === "chromium") {
+    const c = await context.newCDPSession(page);
+    const stick = page.locator("#stick"),
+      b = (await stick.boundingBox())!;
+    const touch = (
+      type: "touchStart" | "touchMove" | "touchCancel",
+      touchPoints: { x: number; y: number; id: number }[],
+    ) => c.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const first = { id: 1, x: b.x + b.width * 0.85, y: b.y + b.height / 2 };
+    await touch("touchStart", [first]);
+    await touch("touchStart", [
+      first,
+      { x: 151, y: 390, id: 2 },
+      { x: 243, y: 390, id: 3 },
+    ]);
+    await touch("touchMove", [
+      first,
+      { x: 130, y: 390, id: 2 },
+      { x: 272, y: 390, id: 3 },
+    ]);
+    await expect(page.locator("#status")).toHaveText("Aim");
+    await expect(page.locator("body")).toHaveClass(/inspect/);
+    await touch("touchCancel", []);
+    await expect(stick.locator("span")).toHaveCSS(
+      "transform",
+      "matrix(1, 0, 0, 1, 0, 0)",
+    );
+  }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.locator("#settings").tap();
+  await page.getByLabel("Sensitivity").fill("1.2");
+  await page.locator("#how").tap();
+  await page.locator("#go").tap();
+  await page.locator("#drop").tap();
+  await page.locator("#drop").dispatchEvent("click");
+  await page.reload();
+  await expect(page.locator("#tokens span")).toHaveText("12");
+  await page.goto("/embed.html");
+  const frame = page.frameLocator("iframe");
+  await expect(frame.locator("#status")).toHaveText("Ready", {
+    timeout: 20000,
+  });
+  await frame.locator("#side").click();
+  await expect(frame.locator("#side")).toHaveAttribute("aria-pressed", "true");
+});
+test("waiting update reloads once and preserves the selected mode", async ({
+  page,
+  request,
+}) => {
+  await start(page);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.locator("#tokens").tap();
+  await page.locator("#free").tap();
+  await request.post("/next");
+  await page.evaluate(async () => {
+    await (await navigator.serviceWorker.ready).update();
+  });
+  await expect(page.locator("#update")).toBeVisible({ timeout: 15000 });
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.locator("#update").click(),
+  ]);
+  await expect(page.locator("#status")).toHaveText("Free Play", {
+    timeout: 15000,
+  });
+  await expect(page.locator("#update")).toBeHidden();
+});

@@ -1,0 +1,371 @@
+import R from "@dimforge/rapier3d-compat";
+import { Vector3 as V, Quaternion, MathUtils } from "three";
+import type { Prize } from "./prizes";
+export const dt = 1 / 90;
+export const chute = new V(-1.035, 1.89, 0.635);
+export const home = new V(0, 1.89, 0.12);
+const up = new V(0, 1, 0);
+const v = (p: R.Vector) => new V(p.x, p.y, p.z);
+const rot = (p: R.Rotation) => new Quaternion(p.x, p.y, p.z, p.w);
+const clamp = MathUtils.clamp;
+export type State =
+  | "READY"
+  | "POSITIONING"
+  | "DESCENDING"
+  | "CONTACT"
+  | "CLOSING"
+  | "GRIPPING"
+  | "LIFTING"
+  | "TRANSPORTING"
+  | "RELEASING"
+  | "RETURNING"
+  | "COMPLETE"
+  | "RECOVERING";
+export type Toy = { body: R.RigidBody; spec: Prize; spawn: V; angle: number };
+type Grip = {
+  toy: Toy;
+  local: V;
+  offset: V;
+  force: number;
+  limit: number;
+  fingers: number;
+};
+export class Machine {
+  world = new R.World({ x: 0, y: -9.81, z: 0 });
+  state: State = "READY";
+  clock = 0;
+  claw = home.clone();
+  from = home.clone();
+  previous = home.clone();
+  toys: Toy[] = [];
+  grips: Grip[] = [];
+  awards: string[] = [];
+  recovered = 0;
+  close = [0, 0, 0];
+  links = Array.from({ length: 9 }, () => {
+    const body = this.world.createRigidBody(
+      R.RigidBodyDesc.kinematicPositionBased(),
+    );
+    const col = this.world.createCollider(
+      R.ColliderDesc.capsule(0.1, 0.029)
+        .setFriction(0.48)
+        .setCollisionGroups(0x00020001),
+      body,
+    );
+    return { body, col, a: new V(), b: new V() };
+  });
+  hub = this.world.createRigidBody(
+    R.RigidBodyDesc.kinematicPositionBased().setTranslation(...home.toArray()),
+  );
+  private bed: R.Collider[];
+  constructor() {
+    const w = this.world;
+    w.timestep = dt;
+    w.numSolverIterations = 7;
+    w.createCollider(
+      R.ColliderDesc.ball(0.106)
+        .setTranslation(0, 0.055, 0)
+        .setCollisionGroups(0x00020001),
+      this.hub,
+    );
+    const block = (
+      x: number,
+      y: number,
+      z: number,
+      width: number,
+      height: number,
+      depth: number,
+    ) =>
+      w.createCollider(
+        R.ColliderDesc.cuboid(width / 2, height / 2, depth / 2)
+          .setTranslation(x, y, z)
+          .setFriction(0.75)
+          .setCollisionGroups(0x00040001),
+      );
+    this.bed = [
+      block(0, 0.18, -0.774, 3, 0.36, 0.672),
+      block(0, 0.059, -0.144, 3, 0.118, 0.588),
+      block(0.465, -0.07, 0, 2.07, 0.14, 2.22),
+      block(-1.035, -0.07, -0.475, 0.93, 0.14, 1.27),
+      block(-1.035, 0.003, 0.16, 0.93, 0.304, 0.035),
+      block(-0.57, 0.003, 0.635, 0.035, 0.304, 0.95),
+    ];
+    for (const s of [-1, 1]) {
+      block(s * 1.55, 0.95, 0, 0.1, 3.3, 2.5);
+      block(0, 0.95, s * 1.16, 3, 3.3, 0.1);
+    }
+    block(0, 2.47, 0, 3, 0.1, 2.22);
+    this.pose(true);
+  }
+  add(spec: Prize, x: number, z: number, y = 0.4, angle = 0) {
+    const body = this.world.createRigidBody(
+      R.RigidBodyDesc.dynamic()
+        .setTranslation(x, y, z)
+        .setRotation(new Quaternion().setFromAxisAngle(up, angle))
+        .setCcdEnabled(true)
+        .setAngularDamping(2.8)
+        .setLinearDamping(0.32),
+    );
+    for (const [a, b, c, r] of spec.balls)
+      this.world.createCollider(
+        R.ColliderDesc.ball(r)
+          .setTranslation(a, b, c)
+          .setCollisionGroups(0x00010007)
+          .setDensity(0)
+          .setFriction(spec.friction)
+          .setRestitution(spec.bounce),
+        body,
+      );
+    const i = 0.039 * spec.mass;
+    body.setAdditionalMassProperties(
+      spec.mass,
+      new V(0, spec.com, 0),
+      new V(i, i, i),
+      new Quaternion(),
+      true,
+    );
+    const toy = { body, spec, spawn: new V(x, y, z), angle };
+    this.toys.push(toy);
+    return toy;
+  }
+  get ready() {
+    return this.state === "READY" || this.state === "POSITIONING";
+  }
+  aim(x: number, z: number) {
+    if (!this.ready) return;
+    this.claw.x = clamp(x, -1.035, 1.035);
+    this.claw.z = clamp(z, -0.64, 0.64);
+    this.state = "POSITIONING";
+  }
+  private change(state: State) {
+    this.state = state;
+    this.clock = 0;
+    this.from.copy(this.claw);
+  }
+  drop() {
+    if (!this.ready) return false;
+    this.awards = [];
+    this.change("DESCENDING");
+    return true;
+  }
+  private pose(init = false) {
+    this.hub.setNextKinematicTranslation(this.claw);
+    this.close.forEach((t, f) => {
+      const a = (f * 2 * Math.PI) / 3 + Math.PI / 6;
+      const at = (r: number, h: number) =>
+        new V(Math.cos(a) * r, -h, Math.sin(a) * r).add(this.claw);
+      const points = [
+        at(0.113, 0),
+        at(0.416 - 0.158 * t, 0.222 + 0.095 * t),
+        at(0.428 - 0.262 * t, 0.53 + 0.03 * t),
+        at(0.332 - 0.302 * t, 0.623 - 0.028 * t),
+      ];
+      for (let i = 0; i < 3; i++) {
+        const link = this.links[f * 3 + i],
+          { body, col } = link;
+        link.a.copy(points[i]);
+        link.b.copy(points[i + 1]);
+        const dir = link.b.clone().sub(link.a);
+        const p = link.a.clone().lerp(link.b, 0.5),
+          q = new Quaternion().setFromUnitVectors(up, dir.clone().normalize());
+        if (Math.abs(col.halfHeight() - dir.length() / 2) > 0.0002)
+          col.setHalfHeight(dir.length() / 2);
+        if (init) {
+          body.setTranslation(p, true);
+          body.setRotation(q, true);
+        }
+        body.setNextKinematicTranslation(p);
+        body.setNextKinematicRotation(q);
+      }
+    });
+  }
+  contacts(t: Toy, gap = 0.006) {
+    const points = new Map<number, V>();
+    for (let j = 0; j < t.body.numColliders(); j++)
+      for (let i = 0; i < 9; i++) {
+        const hit = this.links[i].col.contactCollider(t.body.collider(j), gap);
+        if (hit) points.set(Math.floor(i / 3), v(hit.point2));
+      }
+    return points;
+  }
+  private capture() {
+    for (const toy of this.toys) {
+      const pts = this.contacts(toy, 0.011);
+      if (pts.size < 2) continue;
+      const centre = new V();
+      for (const p of pts.values()) centre.add(p);
+      centre.divideScalar(pts.size);
+      const local = centre
+        .clone()
+        .sub(v(toy.body.translation()))
+        .applyQuaternion(rot(toy.body.rotation()).invert());
+      let spread = 0;
+      for (const p of pts.values()) spread += p.distanceTo(centre);
+      const limit =
+        ((2.35 * spread) / 0.22) * toy.spec.grip * toy.spec.friction;
+      this.grips.push({
+        toy,
+        local,
+        offset: centre.sub(this.claw),
+        force: 0,
+        limit,
+        fingers: pts.size,
+      });
+    }
+  }
+  // Model back-driving a finite-torque motor. A rigid kinematic cage by itself
+  // would carry arbitrary loads even when the fleece spring has slipped.
+  private yieldUnderLoad() {
+    const load = [0, 0, 0];
+    this.links.forEach(({ col }, i) => {
+      this.world.contactPairsWith(col, (other) => {
+        this.world.contactPair(col, other, (manifold) => {
+          for (let j = 0; j < manifold.numContacts(); j++)
+            load[Math.floor(i / 3)] += manifold.contactImpulse(j) / dt;
+        });
+      });
+    });
+    this.close = this.close.map((q, i) =>
+      Math.max(0, q - dt * clamp((load[i] - 2.6) * 0.52, 0, 3)),
+    );
+  }
+  private support() {
+    const vel = this.claw.clone().sub(this.previous).divideScalar(dt);
+    this.grips = this.grips.filter((g) => {
+      const b = g.toy.body,
+        p = g.local
+          .clone()
+          .applyQuaternion(rot(b.rotation()))
+          .add(v(b.translation()));
+      const d = this.claw.clone().add(g.offset).sub(p);
+      if (d.length() > 0.103 || !this.contacts(g.toy, 0.058).size) return false;
+      const force = d
+        .multiplyScalar(130)
+        .addScaledVector(vel.sub(v(b.velocityAtPoint(p))), 7);
+      g.force = Math.min(force.length(), g.limit);
+      b.applyImpulseAtPoint(
+        force.clampLength(0, g.limit).multiplyScalar(dt),
+        p,
+        true,
+      );
+      return true;
+    });
+  }
+  step() {
+    this.clock += dt;
+    this.previous.copy(this.claw);
+    const move = (to: V, duration: number) => {
+      const t = Math.min(1, this.clock / duration);
+      this.claw.lerpVectors(this.from, to, t * t * (3 - 2 * t));
+      return t === 1;
+    };
+    const blocked = new Set<number>();
+    if (this.state === "CLOSING" || this.state === "DESCENDING") {
+      for (const t of this.toys) {
+        for (const k of this.contacts(t, 0.002).keys()) blocked.add(k);
+        if (this.state === "DESCENDING")
+          for (let i = 0; i < t.body.numColliders(); i++) {
+            if (this.hub.collider(0).contactCollider(t.body.collider(i), 0.009))
+              blocked.add(3);
+          }
+      }
+    }
+    switch (this.state) {
+      case "DESCENDING":
+        if (
+          this.claw.y <= 0.663 ||
+          this.links.some(
+            ({ col }, i) =>
+              i % 3 === 2 &&
+              this.bed.some((tile) => col.contactCollider(tile, 0.008)),
+          ) ||
+          blocked.has(3) ||
+          blocked.size >= 2
+        )
+          this.change("CONTACT");
+        else this.claw.y -= dt * 0.65;
+        break;
+      case "CONTACT":
+        if (this.clock > 0.14) this.change("CLOSING");
+        break;
+      case "CLOSING":
+        this.close = this.close.map((t, i) =>
+          blocked.has(i) ? t : Math.min(1, t + dt * 1.42),
+        );
+        if (this.clock > 0.8) {
+          this.capture();
+          this.change("GRIPPING");
+        }
+        break;
+      case "GRIPPING":
+        if (this.clock > 0.18) this.change("LIFTING");
+        break;
+      case "LIFTING":
+        if (move(new V(this.from.x, home.y, this.from.z), 1.65))
+          this.change("TRANSPORTING");
+        break;
+      case "TRANSPORTING":
+        if (move(chute, 1 + this.from.distanceTo(chute) * 0.61)) {
+          this.grips = [];
+          this.change("RELEASING");
+        }
+        break;
+      case "RELEASING":
+        this.close = this.close.map((t) => Math.max(0, t - dt * 2.3));
+        if (this.clock > 1.1) this.change("RETURNING");
+        break;
+      case "RETURNING":
+        if (move(home, 1.24)) this.change("COMPLETE");
+        break;
+      case "COMPLETE":
+        if (this.clock > 0.4) this.change("READY");
+        break;
+      case "RECOVERING":
+        this.grips = [];
+        this.close.fill(0);
+        if (move(home, 1.6)) this.change("COMPLETE");
+        break;
+    }
+    if (this.state === "LIFTING" || this.state === "TRANSPORTING")
+      this.yieldUnderLoad();
+    if (!this.ready && this.clock > 4) {
+      this.recovered++;
+      this.change("RECOVERING");
+    }
+    this.pose();
+    if (this.grips.length) this.support();
+    this.world.step();
+    for (const toy of [...this.toys]) {
+      const b = toy.body,
+        p = b.translation();
+      if (
+        p.y < -0.27 &&
+        p.x < -0.57 &&
+        p.z > 0.16 &&
+        p.x >= -1.5 &&
+        p.z <= 1.11
+      ) {
+        this.awards.push(toy.spec.id);
+        this.grips = this.grips.filter((g) => g.toy !== toy);
+        this.toys.splice(this.toys.indexOf(toy), 1);
+        this.world.removeRigidBody(b);
+      } else if (
+        !Number.isFinite(p.x + p.y + p.z + b.rotation().w) ||
+        p.y < -0.55 ||
+        p.y > 2.55 ||
+        Math.abs(p.x) > 1.52 ||
+        Math.abs(p.z) > 1.13
+      ) {
+        this.recovered++;
+        b.setTranslation(toy.spawn, true);
+        b.setRotation(new Quaternion().setFromAxisAngle(up, toy.angle), true);
+        b.setLinvel(new V(), true);
+        b.setAngvel(new V(), true);
+        this.change("RECOVERING");
+      } else if (!b.isSleeping()) {
+        const speed = v(b.linvel());
+        if (speed.length() > 5) b.setLinvel(speed.setLength(5), true);
+      }
+    }
+  }
+}

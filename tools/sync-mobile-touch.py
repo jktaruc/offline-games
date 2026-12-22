@@ -56,6 +56,7 @@ for f,c in picked.items():
     set_(f,t)
 
 worker_versions={
+ 'claw-kingdom':'CACHE',
  'bible-stories':'CACHE','bloomwater':'version','bubble-reef':'CACHE','crayon-corner':'CACHE',
  'crimson-dragon':'name','cube-quest':'version','detective-pip':'CACHE','eurasian-wolf':'name',
  'greed-and-graves-0.9.1':'cacheName','greed-and-graves-17c':'cacheName','greed-and-graves-18':'cacheName',

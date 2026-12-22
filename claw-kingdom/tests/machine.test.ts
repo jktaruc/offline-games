@@ -1,0 +1,159 @@
+import { writeFileSync, mkdirSync } from "node:fs";
+import { it, expect, beforeAll } from "vitest";
+import R from "@dimforge/rapier3d-compat";
+import { Machine, dt, home } from "../src/machine";
+import { sample, stock, layout, prizes } from "../src/prizes";
+import { migrate, settle } from "../src/save";
+beforeAll(async () => {
+  await R.init();
+});
+function attempt(m: Machine, x: number, z: number) {
+  m.aim(x, z);
+  expect(m.drop()).toBe(true);
+  expect(m.drop()).toBe(false);
+  let high = 0,
+    grip = 0,
+    ticks = 0;
+  const history = new Set<string>();
+  for (; ticks < 1200 && !m.ready; ticks++) {
+    history.add(m.state);
+    m.step();
+    for (const t of m.toys) {
+      const p = t.body.translation();
+      if (
+        !Number.isFinite(p.y + p.x + p.z) ||
+        Math.abs(p.x) > 1.51 ||
+        Math.abs(p.z) > 1.12
+      )
+        throw Error("Escaped bed");
+      high = Math.max(high, p.y);
+    }
+    grip = Math.max(grip, m.grips[0]?.fingers || 0);
+  }
+  expect(m.ready).toBe(true);
+  expect(m.recovered).toBe(0);
+  expect(m.claw.distanceTo(home)).toBeLessThan(0.001);
+  expect([...history]).toEqual([
+    "DESCENDING",
+    "CONTACT",
+    "CLOSING",
+    "GRIPPING",
+    "LIFTING",
+    "TRANSPORTING",
+    "RELEASING",
+    "RETURNING",
+    "COMPLETE",
+  ]);
+  expect(m.grips.length).toBe(0);
+  return { grip, high, wins: m.awards, duration: ticks * dt };
+}
+it("compares aimed and offset attempts on stocked tiers", () => {
+  const rows: (ReturnType<typeof attempt> & {
+    band: string;
+    target: string;
+    dx: number;
+    dz: number;
+  })[] = [];
+  for (const band of ["aimed", "offset"]) {
+    for (let i = 0; i < 10; i++) {
+      const [x, z] = layout[i];
+      for (const [a, b] of [
+        [0, 0],
+        [1, 0],
+        [-1, 0],
+        [0, -1],
+        [0, 1],
+      ]) {
+        const m = new Machine();
+        stock(m);
+        const s = band === "aimed" ? 0.045 : 0.39;
+        const dx =
+          band === "offset" ? (x > 0 ? -1 : 1) * (0.32 + 0.08 * a) : a * s;
+        const dz =
+          band === "offset" ? (z > 0 ? -1 : 1) * (0.23 + b * 0.18) : b * s;
+        const result = attempt(m, x + dx, z + dz);
+        rows.push({ band, target: prizes[i].id, dx, dz, ...result });
+        m.world.free();
+      }
+    }
+  }
+  const rates = ["aimed", "offset"].map((band) => {
+    const group = rows.filter((r) => r.band === band);
+    return {
+      band,
+      n: group.length,
+      target: group.filter((r) => r.wins.includes(r.target)).length,
+      any: group.filter((r) => r.wins.length).length,
+    };
+  });
+  mkdirSync("captures", { recursive: true });
+  writeFileSync(
+    "captures/physics.json",
+    JSON.stringify({ rates, rows }, null, 2),
+  );
+  expect(rates[0].target).toBeGreaterThan(rates[1].target + 15);
+  expect(rates[0].any).toBeGreaterThan(rates[1].any);
+}, 90000);
+it("reuses one world with no lingering grips, escaped toys or accumulated bodies", () => {
+  const m = new Machine();
+  stock(m);
+  for (let i = 0; i < 24; i++) {
+    if (!m.toys.length) stock(m);
+    const p = m.toys[i % m.toys.length].body.translation();
+    const count = m.toys.length;
+    const { wins } = attempt(m, p.x + (i % 3 === 0 ? 0.24 : 0), p.z);
+    expect(m.toys.length + wins.length).toBe(count);
+    expect(m.world.bodies.len()).toBe(m.toys.length + 10);
+  }
+  m.world.free();
+}, 30000);
+it("limits travel, distinguishes light and overloaded low-friction grips and empty drops", () => {
+  const m = new Machine();
+  m.aim(17, -32);
+  expect(m.claw.x).toBeCloseTo(1.035);
+  expect(m.claw.z).toBeCloseTo(-0.64);
+  expect(attempt(m, 0, 0).grip).toBe(0);
+  for (const mass of [0.14, 1.6]) {
+    m.add({ ...sample, mass, friction: mass > 1 ? 0.1 : 0.88 }, 0, 0);
+    const result = attempt(m, 0, 0);
+    expect(result.grip).toBe(3);
+    if (mass < 1) {
+      expect(result.high).toBeGreaterThan(1);
+      expect(result.wins).toEqual(["test"]);
+    } else expect(result.wins).toEqual([]);
+  }
+  m.world.free();
+});
+it("only awards a toy after it falls into the well, once", () => {
+  const m = new Machine();
+  m.add(sample, -1, 0.66, 0.42);
+  m.step();
+  expect(m.awards).toEqual([]);
+  for (let i = 0; i < 160; i++) m.step();
+  expect(m.awards).toEqual(["test"]);
+  m.world.free();
+});
+it("recovers out of bounds transforms without rewarding", () => {
+  const m = new Machine(),
+    t = m.add(sample, 0, 0);
+  t.body.setTranslation({ x: 5, y: 0, z: 0 }, true);
+  for (let i = 0; i < 250; i++) m.step();
+  expect(m.ready).toBe(true);
+  expect(m.recovered).toBe(1);
+  expect(m.awards).toEqual([]);
+  m.world.free();
+});
+it("keeps old rewards, counts duplicates, validates data and enables free play at zero", () => {
+  const s = migrate({ version: 1, tokens: 1, won: ["bear", "fox", "unknown"] });
+  settle(s, ["bear", "panda"], true);
+  settle(s, [], true);
+  expect(s.counts).toEqual({ bear: 2, fox: 1, panda: 1 });
+  expect(s.tokens).toBe(0);
+  expect(s.practice).toBe(true);
+  expect(migrate(s)).toEqual(s);
+  expect(
+    migrate({ version: 2, counts: { bear: -1 }, tokens: NaN }).tokens,
+  ).toBe(12);
+  expect(() => migrate({ version: 12 })).toThrow();
+  expect(new Set(prizes.map((p) => p.id)).size).toBe(10);
+});

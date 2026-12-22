@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#281855" />
+    <link vite-ignore rel="manifest" href="./manifest.webmanifest" />
+    <link vite-ignore rel="icon" href="./art/icon-192.png" />
+    <title>Claw Kingdom · Ronin Lab</title>
+  </head>
+  <body>
+    <main>
+      <canvas
+        tabindex="-1"
+        data-ronin-play
+        id="game"
+        aria-label="Classic claw machine. Drag to inspect, pinch or scroll to zoom."
+      ></canvas>
+      <div id="loader">Loading Claw Kingdom…</div>
+      <header>
+        <button
+          id="tokens"
+          title="Tokens and Free Play"
+          aria-label="Tokens and Free Play"
+        >
+          <b class="coin">★</b><span>12</span><i data-lucide="plus"></i>
+        </button>
+        <button
+          id="book"
+          title="Prize collection"
+          aria-label="Prize collection"
+        >
+          <i data-lucide="paw-print"></i><span>0/10</span>
+        </button>
+        <div></div>
+        <button id="sound" aria-label="Mute sound">
+          <i data-lucide="volume-2"></i>
+        </button>
+        <button id="settings" aria-label="Settings">
+          <i data-lucide="settings"></i>
+        </button>
+        <button id="pause" aria-label="Pause">
+          <i data-lucide="pause"></i>
+        </button>
+      </header>
+      <nav aria-label="Camera">
+        <button id="front" aria-pressed="true">
+          <i data-lucide="scan"></i>Front
+        </button>
+        <button id="side" aria-pressed="false">
+          <i data-lucide="box"></i>Side
+        </button>
+        <button id="top" aria-pressed="false">
+          <i data-lucide="layers"></i>Top
+        </button>
+      </nav>
+      <div id="deck">
+        <button
+          data-ronin-play
+          id="stick"
+          aria-label="Move claw. Drag or use arrow keys."
+        >
+          <b></b><b></b><b></b><b></b><span></span>
+        </button>
+        <output id="status">Ready</output>
+        <button id="drop">DROP</button>
+      </div>
+      <footer>
+        <div id="tips">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span
+          ><span><i data-lucide="mouse"></i> Drag to look</span
+          ><span><kbd>Space</kbd> Drop</span>
+        </div>
+        <div id="lesson">Move the joystick to aim</div>
+      </footer>
+      <div id="notice" role="status" hidden></div>
+      <button id="update" hidden>Update ready</button
+      ><small id="offline" hidden>Offline</small>
+    </main>
+    <dialog>
+      <button id="quit" aria-label="Close"><i data-lucide="x"></i></button>
+      <h2></h2>
+      <section></section>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
