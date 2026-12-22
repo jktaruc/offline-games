@@ -1,3 +1,6 @@
+import {neighbours,locationName,nearestNeighbour} from './neighbours'
+import {Soundscape} from './audio'
+import {dialogue} from './dialogue'
 import Phaser from 'phaser'
 import {Bantay,poses} from './companion'
 import {Player} from './player'
@@ -10,6 +13,8 @@ const size=()=>{
 }
 const pixel=Math.round
 class Lane extends Phaser.Scene {
+  soundscape=new Soundscape()
+  people:Phaser.GameObjects.Sprite[]=[]
   hero=new Player()
   dog=new Bantay()
   controls!:Controls
@@ -24,11 +29,27 @@ class Lane extends Phaser.Scene {
   fly!:Phaser.GameObjects.Image
   motes:Phaser.GameObjects.Rectangle[]=[]
   preload(){
-    for(const name of ['yard','shadow','love','fly','play',...scenery.map(p=>p.name)])this.load.image(name,'./'+name+'.png')
+    for(const name of ['west','east','trike','yard','shadow','love','fly','play',...scenery.map(p=>p.name)])this.load.image(name,'./'+name+'.png')
+    this.load.spritesheet('people','./people.png',{frameWidth:48,frameHeight:72})
     for(const name of ['child','bantay'])this.load.spritesheet(name,'./'+name+'.png',{frameWidth:64,frameHeight:64})
   }
   create(){
     this.add.image(0,-64,'yard').setOrigin(0).setDepth(-100)
+    this.add.image(-512,-64,'west').setOrigin(0).setDepth(-100)
+    this.add.image(704,-64,'east').setOrigin(0).setDepth(-100)
+    this.add.image(723,201,'trike').setDepth(0).setOrigin(.5,79/90)
+    this.people=neighbours.map(({pos:{x,y}},i)=>{
+      this.add.image(x,y-2,'shadow').setDisplaySize(30,12)
+      return this.add.sprite(x,y,'people',2*i).setOrigin(.5,68/72).setDepth(y)
+    })
+    el('talk').onclick=()=>{
+      const n=nearestNeighbour(this.hero.pos)
+      if(!n)return
+      this.hero.path=[]
+      this.controls.keys.clear()
+      el('talk').blur()
+      dialogue(n.name,n.line)
+    }
     this.props=scenery.map(({x,y,name})=>{
       const tree=name.startsWith('tree')
       if(!tree)this.add.image(x+4,y-6,'shadow').setDisplaySize(94,25)
@@ -42,11 +63,17 @@ class Lane extends Phaser.Scene {
     this.shadow=this.add.image(0,0,'shadow').setDisplaySize(38,13)
     this.shade=this.add.image(0,0,'shadow').setDisplaySize(28,12)
     this.motes=Array.from({length:32},()=>this.add.rectangle(0,0,2,2,0xfff6aa).setDepth(400))
-    this.controls=new Controls(action=>this.dog.command(action,this.hero.pos),()=>this.hero.path=[],this.dog.bond)
+    this.controls=new Controls(action=>{
+      this.dog.command(action,this.hero.pos)
+      if(action==='call')this.soundscape.tone('effects',690,1080,.36,.15)
+      else this.soundscape.tone('effects',1100,1390,.17,.07)
+    },()=>this.hero.path=[],this.dog.bond)
     this.game.canvas.oncontextmenu=e=>e.preventDefault()
     this.game.canvas.addEventListener('click',e=>{
       const cam=this.cameras.main
       const goal=pt(e.clientX*cam.width/innerWidth+cam.scrollX,e.clientY*cam.height/innerHeight+cam.scrollY)
+      const n=nearestNeighbour(this.hero.pos)
+      if(n&&distance(goal,pt(n.pos.x,n.pos.y-32))<32){el('talk').click();return}
       if(distance(goal,pt(this.dog.pos.x,this.dog.pos.y-17))<24)this.dog.command('pet',this.hero.pos)
       else if(el<HTMLInputElement>('tap').checked)this.hero.path=route(this.hero.pos,goal)
     })
@@ -57,8 +84,8 @@ class Lane extends Phaser.Scene {
   positionCamera(k:number){
     const cam=this.cameras.main
     const {x,y}=this.hero.pos
-    const cx=clamp(x+21,cam.width/2,704-cam.width/2)
-    const cy=clamp(184+(y-227)*.75,cam.height/2-64,416-cam.height/2)
+    const cx=clamp(x+21,-512+cam.width/2,1216-cam.width/2)
+    const cy=clamp(181+(y-227)*(cam.height<320?.76:.34),cam.height/2-64,416-cam.height/2)
     cam.setScroll(pixel(Phaser.Math.Linear(cam.scrollX,cx-cam.width/2,k)),pixel(Phaser.Math.Linear(cam.scrollY,cy-cam.height/2,k)))
   }
   update(_time:number,delta:number){
@@ -67,6 +94,15 @@ class Lane extends Phaser.Scene {
     this.elapsed+=dt
     const {dog:d,hero:h,elapsed:t}=this
     this.hero.update(dt,this.controls.axis())
+    const n=nearestNeighbour(h.pos)
+    const talk=el('talk')
+    talk.hidden=!n
+    if(n&&talk.textContent!=='Talk · '+n.name)talk.textContent='Talk · '+n.name
+    this.people.forEach((sprite,i)=>sprite.setFrame(i*2+Math.floor(t*2+i)%2))
+    const place=el('place').lastChild!
+    const name=locationName(h.pos.x)
+    if(place.textContent!==name)place.textContent=name
+    this.soundscape.update(t,dt,h.pos.x,h.speed>0)
     const fly=pt(253+37*Math.cos(t*.56),212+33*Math.sin(t*.9))
     this.fly.setPosition(pixel(fly.x),pixel(fly.y-18+4*Math.sin(4*t))).setScale(Math.abs(Math.sin(t*13))>.5?1:.5,1)
     d.update(dt,h.pos,h.speed>0,fly)

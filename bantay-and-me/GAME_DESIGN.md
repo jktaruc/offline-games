@@ -8,3 +8,6 @@ Bantay has lean legs, a warm saddle, one folded ear, a cream blaze and socks, a 
 
 ## First story gate
 Only after the yard and street read well, introduce the remaining slipper, two plausible scents and a decision. Both leads teach something. Let Bantay do something a human cannot, return the pair together and keep playing after the thank-you.
+
+## Case plan
+Mila has one blue slipper and a neighbour’s barbecue smell on the strap. Let the child decide which scent to follow. At the cart identify a piece of blue material. At the porch find two kinds of track. Use both observations when deciding where to search together. A kitten has a perfectly reasonable use for a slipper. A wrong guess prompts a gentle hint. A paw offered for a high five is the reward.

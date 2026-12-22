@@ -20,6 +20,7 @@
     <button class="panel" data-action="pet"><img src="./pet.png" alt="">Pet</button>
     <button class="panel" data-action="play"><img src="./play.png" alt="">Play</button>
   </nav>
+  <button class="panel" id="talk" hidden></button>
   <div id="name">Bantay</div>
   <div id="status" aria-live="polite"></div>
 </div>
@@ -34,8 +35,12 @@
     <p>C · Call &nbsp; E · Pet &nbsp; F · Play &nbsp; X · Sit</p>
     <label><input type="checkbox" id="big"> Larger text</label>
     <label><input type="checkbox" id="tap" checked> Tap to walk</label>
+    <label>Music <input type="range" id="music" value="24"></label>
+    <label>Ambience <input type="range" id="ambience" value="60"></label>
+    <label>Effects <input type="range" id="effects" value="54"></label>
     <button class="panel" data-action="sit">Ask Bantay to sit</button>
   </section>
+  <section id="conversation" hidden><h1 id="speaker"></h1><p id="speech"></p><div id="choices"></div></section>
   <section id="journal">
     <small>SAMPAGUITA LANE</small>
     <h1>Our journal</h1>

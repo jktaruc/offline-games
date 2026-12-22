@@ -4,7 +4,7 @@ import {pt,route,open,distance,nearest} from '../src/navigation'
 import {Player} from '../src/player'
 
 test('footprints admit routes around both garden obstacles and to porch',()=>{
- for(let x=24;x<681;x+=13)for(let y=162;y<=309;y+=13){
+ for(let x=-489;x<1194;x+=13)for(let y=162;y<=309;y+=13){
    const goal=nearest(x,y)
    const a=pt(37,242),path=route(a,goal)
    let good=true

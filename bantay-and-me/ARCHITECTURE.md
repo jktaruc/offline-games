@@ -7,3 +7,6 @@ Budget under 2 MiB initial transfer, 60 FPS target and 30 FPS floor on hardware,
 
 ## Companion yard
 Navigation uses continuous feet on rectangle footprints with a visibility graph through expanded corners. This keeps small diagonal paths smooth. The test yard uses one flattened background and depth-sorted props. Actor sheets use 8 columns × 4 rows per pose. The canvas holds the art grid, scaled with nearest-neighbour rendering. Query ?inspect adds read-only pose, camera and position diagnostics to #game for Playwright. Tests drive real page input.
+
+## Street
+Two 512 px side tiles meet the original 704 px yard at shared pavement height. Navigation spans all three. Only the compact home obstacles need separate occlusion planes. Shop, cart, tricycle and porch stay behind the walking line. The native dialogue panel pauses character updates and keeps menu text zoomable. The neighbour lookup and audio score live outside the Phaser scene.

@@ -37,6 +37,7 @@ export class Controls{
     const show=(journal=false)=>{
       release()
       el('memories').replaceChildren(...Array.from(memories,m=>{const li=document.createElement('li');li.textContent=m;return li}))
+      el('conversation').hidden=true
       el('journal').hidden=!journal
       el('settings').hidden=journal
       this.dialog.showModal()
@@ -54,7 +55,7 @@ export class Controls{
       // Multi-touch browsers can omit the compatibility click on the second contact.
       const touches=new Set<number>()
       let lastTouch=-Infinity
-      b.onpointerdown=e=>{if(e.pointerType==='touch')touches.add(e.pointerId)}
+      b.onpointerdown=e=>{e.preventDefault();if(e.pointerType==='touch')touches.add(e.pointerId)}
       b.onpointercancel=e=>touches.delete(e.pointerId)
       b.onlostpointercapture=e=>touches.delete(e.pointerId)
       b.onpointerup=e=>{
@@ -69,6 +70,7 @@ export class Controls{
       if(this.dialog.open||e.ctrlKey||e.altKey||e.metaKey)return
       const k=e.key.toLowerCase()
       if(!e.repeat&&keys[k])command(keys[k])
+      if(!e.repeat&&k===' ' && !el('talk').hidden){e.preventDefault();el('talk').click()}
       if(k==='escape'){e.preventDefault();show();return}
       this.keys.add(k)
     })

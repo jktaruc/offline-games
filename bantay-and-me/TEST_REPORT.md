@@ -31,3 +31,9 @@ Main checks run from bantay-and-me using the static Pages layout. Rebuild with n
 These scores are design judgments. Check recognition, pacing and comfort with families before treating them as player evidence.
 
 Final yard rerun passed 4/4 unit and 5/5 Playwright checks, including eight sampled frames from a running fetch (evidence/gait.png), 60.1 rAF/s. Reviewed home, portrait, landscape, bench, sleep, pet, west and fetch. Contact, curled tail and alternating paws read well enough for the street trial. The bench and foreground crown fade when obstructing an actor. Sky no longer shows at the landscape edge. Recommend one neighbourhood street. No public deployment at this gate.
+
+## Phase 2 · Sampaguita Lane
+
+Phase 1 baseline 02b0d88. The expanded path sweep passed. The first street test stopped at x=33 when the focused interaction disappeared. Release Talk focus on activation. The rerun walked from home to the market and the court after a conversation. Review evidence/shop.png and evidence/court.png. Revised the camera to clear more of the sign and separated the tricycle after seeing it clipped. Look for manually set shop text, hanging sachets, laundry, painted court and parked tricycle. Estimate 8/10 for a recognisable Filipino street and 7/10 for interest on foot. Same companion and input assessment as the yard. No measured physical performance or saves yet. The build carries about 340 kB of compressed JS.
+
+Final rerun passed the street walk (31.3 s scenario). Both storefront and tricycle now read in the captures. Next gate is The Missing Slipper.

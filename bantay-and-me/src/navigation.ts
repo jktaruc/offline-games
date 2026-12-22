@@ -9,10 +9,10 @@ export const scenery = [
   {name:'tree1',x:543,y:392,w:110,h:38},
 ]
 const blocked = [
-  [0,0,301,195],[385,0,704,195],[89,177,131,216],[524,177,566,216],
+  [-512,0,301,195],[385,0,1216,195],[653,178,793,218],[-218,170,-103,201],[89,177,131,216],[524,177,566,216],
   ...scenery.map(({x,y,w,h})=>[x-w/2,y-h,x+w/2,y+4])
 ]
-export const open=(x:number,y:number)=> x>=23 && x<=681 && y>=162 && y<=309 &&
+export const open=(x:number,y:number)=> x>=-489 && x<=1193 && y>=162 && y<=309 &&
   !blocked.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b)
 
 // Visibility graph through the walkable corners of inflated footprints.
@@ -32,7 +32,7 @@ function visible(a:Point,b:Point){
 }
 const corners=blocked.flatMap(([l,t,r,b])=>[pt(l-2,t-2),pt(l-2,b+2),pt(r+2,t-2),pt(r+2,b+2)]).filter(p=>open(p.x,p.y))
 export function nearest(x:number,y:number):Point{
-  const start=pt(clamp(x,23,681),clamp(y,162,309))
+  const start=pt(clamp(x,-489,1193),clamp(y,162,309))
   if(open(start.x,start.y))return start
   const choices=blocked.flatMap(([l,t,r,b])=>[pt(l-1,start.y),pt(r+1,start.y),pt(start.x,t-1),pt(start.x,b+1)])
   return [...choices,...corners].filter(p=>open(p.x,p.y)).sort((a,b)=>distance(a,start)-distance(b,start))[0]
