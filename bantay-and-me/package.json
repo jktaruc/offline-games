@@ -1,6 +1,6 @@
 {
   "name":"bantay-and-me","private":true,"type":"module","version":"0.1.0",
-  "scripts":{"dev":"vite client","build":"tsc && vite build client && python ../tools/sync-mobile-touch.py --only bantay-and-me","test":"vitest run tests/unit.test.ts","e2e":"playwright test"},
+  "scripts":{"dev":"vite client","build":"tsc && vite build client && node publish.mjs && python ../tools/sync-mobile-touch.py --only bantay-and-me","test":"vitest run tests/unit.test.ts","e2e":"playwright test"},
   "dependencies":{"phaser":"3.90.0","@fontsource/jersey-10":"5.2.6"},
   "devDependencies":{"typescript":"~5.9.3","vite":"^7.3.0","vitest":"^4.0.0","@playwright/test":"^1.57.0"}
 }

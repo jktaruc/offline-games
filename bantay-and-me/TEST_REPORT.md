@@ -3,3 +3,31 @@
 ## Phase 0
 
 Inspected main b3f6950, the shared pointer binder, mobile registry, sync script and existing static games. No executable scene at this stage. Screenshots, gameplay scores, offline saves, performance and deployment are inapplicable. Next gate is the companion yard.
+
+## Phase 1 · front yard
+
+Main checks run from bantay-and-me using the static Pages layout. Rebuild with npm run build and run npm test and npm run e2e. Review the stills in evidence at native size. Test data is exposed for observation, never used to set the game state.
+
+- Four Vitest checks cover navigation, player collisions, recall and uninterrupted affection / rest. The first collision test aimed a pixel above the bench. Moved the test path through the footprint.
+- Early Playwright runs exposed an unreliable two-touch action and a blank margin after rotation. Added per-contact release, duplicate-click suppression, an immediate camera snap and a rotation assertion. A traced run sampled 30.5 browser frames per second, compared with 60.5 without tracing over 120 callbacks. Both were software-rendered headless desktop Chromium running an idle scene. They do not establish physical phone performance.
+- The build reports 338 kB of compressed JS. The game reads local PNGs and fonts without remote CDNs. There is no persistent save, update path or offline entitlement at this phase.
+
+### Developer assessment
+
+| Question | /10 | Evidence |
+|---|---:|---|
+| Immediate appeal | 8 | One folded ear, bright eyes and the little heart greeting |
+| Feels alive | 7 | A self-initiated sniff, settling into sleep and stretching awake |
+| Reward-free contact | 8 | The player bends and Bantay shuts his eyes |
+| Exploring | 4 | A short yard with two detours |
+| Mystery clarity | — | No case in Phase 1 |
+| Meaningful choices | 4 | Recall, sit and a game of fetch |
+| Connection | 7 | Shared moments appear in the book |
+| Mobile comfort | 7 | Touch emulation only |
+| Child comprehension | 7 | Large illustrated buttons with labels, no child test |
+| Adult atmosphere | 6 | Detailed front garden, no ambient sound yet |
+| Return interest | 4 | A quiet visit is enjoyable, with few surprises on repeat |
+
+These scores are design judgments. Check recognition, pacing and comfort with families before treating them as player evidence.
+
+Final yard rerun passed 4/4 unit and 5/5 Playwright checks, including eight sampled frames from a running fetch (evidence/gait.png), 60.1 rAF/s. Reviewed home, portrait, landscape, bench, sleep, pet, west and fetch. Contact, curled tail and alternating paws read well enough for the street trial. The bench and foreground crown fade when obstructing an actor. Sky no longer shows at the landscape edge. Recommend one neighbourhood street. No public deployment at this gate.

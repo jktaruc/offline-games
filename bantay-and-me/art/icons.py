@@ -1,0 +1,58 @@
+from draw import *
+ink='512c29'
+cream='fff2cc'
+def save(i,name):
+    border(i,ink).save('public/'+name+'.png')
+def heart(x,y):
+    p('bc2e40',x-9,y-1,x-9,y-5,x-6,y-8,x-3,y-8,x,y-5,x+3,y-8,x+6,y-8,x+9,y-5,x+9,y-1,x,y+8)
+    p('ff5350',x-9,y-1,x-9,y-5,x-6,y-8,x-3,y-8,x,y-5,x+3,y-8,x+6,y-8,x+7,y-4,x+4,y+1,x,y+5)
+    l('ffaaa1',x-7,y-3,x-5,y-6,x-3,y-6,w=2)
+    dot(cream,x-6,y-5)
+i=canvas(24,24);heart(12,12);save(i,'pet')
+i=canvas(24,24)
+e('df542a',12,12,9,9)
+e('ff9431',11,10,8,7)
+for k in (ink,cream):
+    w=4 if k==ink else 2
+    l(k,3,12,7,13,10,16,11,21,w=w)
+    l(k,12,3,13,7,16,10,21,11,w=w)
+l(cream,6,9,9,6,w=2)
+save(i,'play')
+i=canvas(24,24)
+e('37829c',8,14,6,6)
+p('53c9da',4,9,18,4,21,9,13,15,6,16)
+l('ddffef',5,10,18,5)
+l(ink,12,8,14,10,w=2)
+e(ink,8,14,3,3);e('27729c',8,14,2,2)
+l(ink,1,18,3,20,5,18)
+save(i,'call')
+i=canvas(24,24)
+r('995039',4,4,19,20);r('ffebb3',5,16,19,19)
+r(ink,4,2,19,16);r('b65e37',4,2,18,15)
+r('df8851',7,3,17,14)
+l('ffbe6b',5,3,5,15)
+r('de4032',14,17,16,21)
+e(cream,12,11,2,1)
+for x,y in [(9,8),(12,7),(15,8)]:l(cream,x,y,x,y+1,w=2)
+save(i,'book')
+i=canvas(24,24)
+for x in [5,14]:
+    r('a35532',x,4,x+4,19);r('774030',x+1,5,x+4,19)
+save(i,'pause')
+i=canvas(24,24)
+for x,y in [(12,2),(12,22),(2,12),(22,12),(5,5),(19,19),(5,19),(19,5)]:
+    l('ffaf18',x,y,x+(12-x)//4,y+(12-y)//4,w=2)
+e('f99019',12,12,6,6);e('ffdb39',11,11,5,5)
+l('fff898',8,10,10,8,12,8,w=2)
+save(i,'sun')
+i=canvas(16,16)
+e(ink,8,8,1,3)
+for x in [4,12]:
+    e('e9741c',x,6,2,3);e('ffcf23',x,5,2,2);e('ffb71f',x,11,2,1)
+save(i,'fly')
+i=canvas(36,36)
+r(cream,4,5,31,25);r(cream,2,8,33,22);p(cream,14,25,17,30,21,25)
+heart(18,15);save(i,'love')
+i=canvas(48,24)
+e((66,26,41,68),24,12,23,10)
+i.save('public/shadow.png')

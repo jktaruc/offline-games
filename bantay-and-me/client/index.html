@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bantay &amp; Me · Ronin Lab</title>
+<link rel="icon" href="./pet.png">
+</head>
+<body>
+<main id="game" aria-label="Sampaguita Lane"></main>
+<div id="hud">
+  <header>
+    <div class="panel" id="place"><img src="./sun.png" alt="Sunny">Sampaguita Lane</div>
+    <button class="panel" id="book" aria-label="Journal"><img src="./book.png" alt=""></button>
+    <button class="panel" id="pause" aria-label="Pause"><img src="./pause.png" alt=""></button>
+  </header>
+  <div id="stick" data-ronin-play aria-label="Move"><i></i><b></b></div>
+  <nav aria-label="Bantay">
+    <button class="panel" data-action="call"><img src="./call.png" alt="">Call</button>
+    <button class="panel" data-action="pet"><img src="./pet.png" alt="">Pet</button>
+    <button class="panel" data-action="play"><img src="./play.png" alt="">Play</button>
+  </nav>
+  <div id="name">Bantay</div>
+  <div id="status" aria-live="polite"></div>
+</div>
+<dialog data-ronin-native>
+  <button id="close" aria-label="Close">×</button>
+  <section id="settings">
+    <small>RONIN LAB</small>
+    <h1>Bantay &amp; Me</h1>
+    <p>Little paws. Big adventures.</p>
+    <h2>How to play</h2>
+    <p>Tap the ground, drag the stick or walk with WASD or arrow keys. Tap Bantay for a scratch behind the ears.</p>
+    <p>C · Call &nbsp; E · Pet &nbsp; F · Play &nbsp; X · Sit</p>
+    <label><input type="checkbox" id="big"> Larger text</label>
+    <label><input type="checkbox" id="tap" checked> Tap to walk</label>
+    <button class="panel" data-action="sit">Ask Bantay to sit</button>
+  </section>
+  <section id="journal">
+    <small>SAMPAGUITA LANE</small>
+    <h1>Our journal</h1>
+    <h2>Welcome home, Bantay!</h2>
+    <p>He had one ear up and one ear down. When I called his name, both ears moved. I think he chose me, too.</p>
+    <ul id="memories"></ul>
+  </section>
+  <button id="resume" class="panel">Back to the lane</button>
+</dialog>
+<script type="module" src="/entry.ts"></script>
+</body></html>
