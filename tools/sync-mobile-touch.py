@@ -56,6 +56,7 @@ for f,c in picked.items():
     set_(f,t)
 
 worker_versions={
+ 'path-of-the-ronin':'CACHE',
  'bantay-and-me':'CACHE',
  'claw-kingdom':'CACHE',
  'bible-stories':'CACHE','bloomwater':'version','bubble-reef':'CACHE','crayon-corner':'CACHE',
