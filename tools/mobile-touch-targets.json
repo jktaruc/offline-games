@@ -33,6 +33,7 @@
   "parramatta-park-v2/index.html": {"surfaces":"#c, #mini, #joyB","tap":"#btns button, #fly button","freePage":true},
   "parramatta-park-v3/index.html": {"surfaces":"#c, #mini, #joyB, #wildFlap","tap":"#hud button, #photoBar button","freePage":true},
   "pip-stars/index.html": {"surfaces":"canvas, #pad, #run","tap":"#reset, #sun, #pause"},
+  "ronin-crossroads/index.html": {"surfaces":"#game:is([data-mode=road],[data-mode=forest],[data-mode=duel]) #stage, #move button","tap":"button"},
   "ronin-converter/index.html": {"surfaces":"#view","tap":"#pause, #play"},
   "ronin-converter/link.html": {"surfaces":"canvas","tap":"#pause, #play"},
   "ronin-converter/skill.html": {"surfaces":"canvas","tap":"#pause, #play"},

@@ -56,6 +56,7 @@ for f,c in picked.items():
     set_(f,t)
 
 worker_versions={
+ 'ronin-crossroads':'CACHE',
  'path-of-the-ronin':'CACHE',
  'bantay-and-me':'CACHE',
  'bantay-and-me-scent':'CACHE',
