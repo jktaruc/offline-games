@@ -10,6 +10,18 @@ A driven hub and nine oriented capsule links share endpoints with the visible me
 
 READY or POSITIONING accepts a drop. DESCENDING, CONTACT, CLOSING, GRIPPING, LIFTING, TRANSPORTING, RELEASING, RETURNING and COMPLETE advance on fixed steps. RECOVERING clears the grip. A four-second state watchdog prevents indefinite motion. A pause stops ticking. The model approximates joints and fabric. Fine features like whiskers are decorative. Pad tolerance, compound shape fit and the visual match at shelf edges need continued review on real phones.
 
+## Angled pile and contact steering in 0.1.4
+
+The new cabinet has a 20 cm rear shelf, down from 36 cm, to leave room for a second layer. The middle step stays at 11.8 cm. The renderer, shadows, projected ring and rigid bed share the rear height. The 17 initial world poses in `src/bed.ts` were settled with Rapier before export. Rotation is a unit quaternion in XYZW order. Each body has its own original transform for recovery. Repeat designs share render resources and book entries. Each physical instance must enter the well separately.
+
+If the initial stock reaches within 18 mm of the parked tips, the open sleeves retract 60 mm for clearance. They extend as the hook starts down. When fully extended the colliders use a tighter length tolerance. This avoids a residual difference of roughly 0.1 mm on the lower link. A lower bed keeps the original travel geometry. The reference tests retain the original shelf height.
+
+When a plush's local up axis lies within 30° of horizontal, a single loaded finger can yield vertically with the descending cable for about 11 cm. Its two neighbours can continue down around the lower flank. The visible metal segments and the corresponding capsule endpoints move together. The sleeve extends again during lifting. Two blocked fingers, contact with the hub or shelf, or excess pad penetration still brake the descent. Gravity, friction limits, load leverage, grip eligibility and chute detection are unchanged.
+
+After dropping, release the aim controls and hold a direction during descent or contact. The first neutral input arms steering so held aiming input cannot drift into a nudge. During CONTACT and CLOSING, steering translates the carriage at up to 24 cm/s once the pads have touched. The travel budget is 15 cm including reversals. Rail limits, a blocked hub and pressure brakes constrain it further. The moving metal applies contact forces. There is no object selection, prize translation, force boost or scripted win. The input stops affecting motion before GRIPPING. The shift notice requires a horizontal displacement of at least 8.5 cm from a toy's initial mass centre during return. The notice has no physical effect.
+
+In the guide, overlapping projections are ordered by mass-centre height. Head and torso outlines make the long axis visible. A small dark point marks the balance point of a sideways toy. The map remains an approximation for overlapping limbs.
+
 ## Classic wrist and load limits in 0.1.3
 
 Turn or R advances all three fingers by 30° at 2.5 rad/s. The four distinct arrangements repeat at 120°. Movement can continue while turning. A drop commits the angle and finishes the current turn above the bed. The wrists cannot be steered during a drop. The map in `src/guide.ts` follows camera yaw. It projects the head, torso and three pads onto the cabinet floor. The gold ring projects onto the highest collider or tier under the cable. Both cues use simulation geometry and can be switched off together. The projection omits small limbs and cannot predict the centre of mass of a tipped toy.

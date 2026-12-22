@@ -46,8 +46,14 @@ export function depthGuide(machine: Machine) {
       ctx.lineTo(1.5, z);
     }
     ctx.stroke();
-    for (const { body, spec } of machine.toys) {
+    // Draw the top layer last so buried toys cannot hide a reachable one.
+    const layers = machine.toys
+      .map((t) => ({ ...t, height: t.body.worldCom().y }))
+      .sort((a, b) => a.height - b.height);
+    for (const { body, spec } of layers) {
       ctx.fillStyle = fabrics[spec.id] ?? "#fdf2ff";
+      ctx.lineWidth = 0.025;
+      ctx.strokeStyle = "#351d4b";
       // The head and torso follow rotation, including a toy on its side.
       for (const i of [0, 2]) {
         if (i >= body.numColliders()) continue;
@@ -56,6 +62,14 @@ export function depthGuide(machine: Machine) {
         ctx.beginPath();
         ctx.arc(p.x, p.z, col.radius(), 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+      }
+      const q = body.rotation();
+      if (Math.abs(1 - 2 * (q.x * q.x + q.z * q.z)) < 0.5) {
+        // Mark the balance point on its longer silhouette.
+        const p = body.worldCom();
+        ctx.fillStyle = "#351d4b";
+        ctx.fillRect(p.x - 0.032, p.z - 0.032, 0.064, 0.064);
       }
     }
     const { x, z } = machine.claw;

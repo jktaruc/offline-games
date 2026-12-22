@@ -397,6 +397,7 @@ test("wrist, optional depth map and quick empty return", async ({ page }) => {
   await turn.tap();
   await page.locator("#drop").tap();
   await expect(turn).toBeDisabled();
+  await expect(page.locator("#lesson")).toContainText("nudge");
   await page.keyboard.press("r");
   await expect(turn).toBeEnabled({ timeout: 25000 });
   await expect(page.locator("#tokens span")).toHaveText("11");

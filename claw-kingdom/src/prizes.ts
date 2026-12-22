@@ -227,6 +227,7 @@ export const prizes = [
     0.95,
   ),
 ];
+// Fixed upright reference bed for comparison with 0.1.3.
 export const layout = [
   [0.01, 0.63, 0],
   [0.91, 0.6, -0.23],
@@ -241,7 +242,13 @@ export const layout = [
 ];
 export function stock(m: import("./machine").Machine) {
   layout.forEach(([x, z, yaw], i) =>
-    m.add(prizes[i], x, z, (i > 5 ? 0.36 : i > 1 ? 0.118 : 0) + 0.025, yaw),
+    m.add(
+      prizes[i],
+      x,
+      z,
+      (i > 5 ? m.rearHeight : i > 1 ? 0.118 : 0) + 0.025,
+      yaw,
+    ),
   );
   for (let n = 0; n < 85; n++) m.step();
 }

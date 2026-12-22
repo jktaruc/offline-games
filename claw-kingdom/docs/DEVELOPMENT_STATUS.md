@@ -1,6 +1,16 @@
-# Claw Kingdom · 0.1.3 · vertical slice awaiting review
+# Claw Kingdom · 0.1.4 · vertical slice awaiting review
 
 Phase 0, the Milestone A physics prototype and the Milestone B first playable are implemented. See [test evidence and screenshots](TEST_REPORT.md), [architecture and commands](ARCHITECTURE.md), [physics](PHYSICS_DESIGN.md), [asset rights](ASSET_GUIDELINES.md) and [budget](CREDIT_BUDGET.md).
+
+## 0.1.4 classic machine
+
+[Playtest report](PLAYTEST_REPORT.md) · [Screenshots and records](playtest/0.1.4/) · [Side contact and steering](PHYSICS_DESIGN.md)
+
+The classic cabinet now starts with 17 settled toys in ten designs across a stepped bed and an upper layer. Try Turn in 30° increments before dropping, then release the stick and steer during contact to move a neighbour. The optional guide shows the balance point of a lying toy. Steering uses the real fingers and stops at pressure and travel limits. Save format, collection IDs and token rules are unchanged.
+
+All 14 unit and 20 browser checks passed. The 740 controlled attempts completed without recovery. Matched sideways deliveries rose from 64/200 to 96/200. All 150 upright reference outcomes held. The local browser session delivered four toys in 20 consecutive attempts and one more offline. Cache `claw-kingdom-b2cd8b1766ee60-input2` contains 22 resources totalling 7,505,692 bytes.
+
+Remain in Milestone B review. Phone GPU cost is the main new risk at 135,768 front-view triangles. Check the balance map, long miss sequences, how often players discover the nudge, and side grabs near the chute with real players. The crowded tests show limited steering travel under load. Keep the original reference fixture for comparisons.
 
 ## 0.1.3 classic machine
 

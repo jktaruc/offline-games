@@ -168,7 +168,7 @@ for (const band of ["aimed", "near", "far"])
       [0, -1],
       [0, 1],
     ]) {
-      const m = new Machine();
+      const m = new Machine(0.36);
       stock(m);
       const [x, z] = layout[i],
         sx = x > 0 ? -1 : 1,
@@ -209,7 +209,7 @@ for (const [name, turns] of [
   ),
 ]) {
   for (let j = 0; j < 5; j++) {
-    const m = new Machine(),
+    const m = new Machine(0.36),
       i = name === "empty" ? -1 : name === "single" ? j * 2 : 0;
     const x =
       name === "glass"
@@ -263,7 +263,7 @@ for (const [name, turns] of [
 // Cross-check those piles and the stocked bed at normal joystick speed.
 for (const turns of [0, 1, 2, 3]) {
   for (let j = 0; j < 15; j++) {
-    const m = new Machine();
+    const m = new Machine(0.36);
     const buried = j >= 10;
     if (buried) {
       m.add(prizes[0], 0, 0.57, 0.028, 0.12 * (j - 10));
@@ -294,7 +294,7 @@ for (const turns of [0, 1, 2, 3]) {
     m.world.free();
   }
 }
-const m = new Machine();
+const m = new Machine(0.36);
 stock(m);
 for (let i = 0; i < 24; i++) {
   if (!m.toys.length) stock(m);

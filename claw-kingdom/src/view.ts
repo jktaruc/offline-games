@@ -38,7 +38,7 @@ export async function createView(sim: Machine) {
   models.traverse((o) => {
     if (o instanceof T.Mesh) o.material = fleece;
   });
-  const machine = cabinet(scene);
+  const machine = cabinet(scene, sim.rearHeight);
   const sun = new T.DirectionalLight(0xfff3dd, 2.22);
   sun.position.set(-3, 6, 4);
   const rim = new T.DirectionalLight(0xffc6ee, 2.8);
@@ -154,7 +154,11 @@ export async function createView(sim: Machine) {
       plush.position.copy(t.body.translation());
       plush.quaternion.copy(t.body.rotation());
       const bed =
-        plush.position.z < -0.438 ? 0.36 : plush.position.z < 0.15 ? 0.118 : 0;
+        plush.position.z < -0.438
+          ? sim.rearHeight
+          : plush.position.z < 0.15
+            ? 0.118
+            : 0;
       shade.position.set(plush.position.x, bed + 0.004, plush.position.z);
       shade.scale.setScalar(Math.max(0.1, 1 - plush.position.y + bed));
     }
@@ -179,7 +183,11 @@ export async function createView(sim: Machine) {
     sight.visible = aiming && pitch < 1.1;
     if (aiming) {
       let height =
-        sim.claw.z < -0.438 ? 0.38 : sim.claw.z < 0.15 ? 0.138 : 0.02;
+        sim.claw.z < -0.438
+          ? sim.rearHeight + 0.02
+          : sim.claw.z < 0.15
+            ? 0.138
+            : 0.02;
       for (const { body } of sim.toys)
         for (let i = 0; i < body.numColliders(); i++) {
           const col = body.collider(i),

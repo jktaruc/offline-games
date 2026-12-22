@@ -21,7 +21,12 @@ export type State =
   | "RETURNING"
   | "COMPLETE"
   | "RECOVERING";
-export type Toy = { body: R.RigidBody; spec: Prize; spawn: V; angle: number };
+export type Toy = {
+  body: R.RigidBody;
+  spec: Prize;
+  spawn: V;
+  rotation: Quaternion;
+};
 type Grip = {
   toy: Toy;
   local: V;
@@ -49,6 +54,13 @@ export class Machine {
   private emptyReturn = false;
   private liftStart = new Map<Toy, number>();
   close = [0, 0, 0];
+  // The pad sleeves retract while parked to clear the top layer.
+  private give = [0, 0, 0];
+  private parked = 0;
+  nudgeTravel = 0;
+  moved = false;
+  private neutral = false;
+  private startPositions = new Map<Toy, V>();
   links = Array.from({ length: 9 }, () => {
     const body = this.world.createRigidBody(
       R.RigidBodyDesc.kinematicPositionBased(),
@@ -65,7 +77,9 @@ export class Machine {
     R.RigidBodyDesc.kinematicPositionBased().setTranslation(...home.toArray()),
   );
   private bed: R.Collider[];
-  constructor() {
+  readonly rearHeight: number;
+  constructor(rearHeight = 0.2) {
+    this.rearHeight = rearHeight;
     const w = this.world;
     w.timestep = dt;
     w.numSolverIterations = 7;
@@ -90,7 +104,7 @@ export class Machine {
           .setCollisionGroups(0x00040001),
       );
     this.bed = [
-      block(0, 0.18, -0.774, 3, 0.36, 0.672),
+      block(0, rearHeight / 2, -0.774, 3, rearHeight, 0.672),
       block(0, 0.059, -0.144, 3, 0.118, 0.588),
       block(0.465, -0.07, 0, 2.07, 0.14, 2.22),
       block(-1.035, -0.07, -0.475, 0.93, 0.14, 1.27),
@@ -104,11 +118,21 @@ export class Machine {
     block(0, 2.47, 0, 3, 0.1, 2.22);
     this.pose(true);
   }
-  add(spec: Prize, x: number, z: number, y = 0.4, angle = 0) {
+  add(
+    spec: Prize,
+    x: number,
+    z: number,
+    y = 0.4,
+    angle: number | Quaternion = 0,
+  ) {
+    const rotation =
+      typeof angle === "number"
+        ? new Quaternion().setFromAxisAngle(up, angle)
+        : angle;
     const body = this.world.createRigidBody(
       R.RigidBodyDesc.dynamic()
         .setTranslation(x, y, z)
-        .setRotation(new Quaternion().setFromAxisAngle(up, angle))
+        .setRotation(rotation)
         .setCcdEnabled(true)
         .setAngularDamping(2.8)
         .setLinearDamping(0.32),
@@ -131,7 +155,21 @@ export class Machine {
       new Quaternion(),
       true,
     );
-    const toy = { body, spec, spawn: new V(x, y, z), angle };
+    // Leave the sleeves fully extended over a low bed. Only retract for
+    // stock reaching the parked tips (including 18 mm of clearance).
+    if (
+      this.ready &&
+      !this.parked &&
+      spec.balls.some(
+        ([bx, by, bz, r]) =>
+          y + new V(bx, by, bz).applyQuaternion(rotation).y + r >
+          home.y - 0.623 - 0.029 - 0.018,
+      )
+    ) {
+      this.parked = 0.06;
+      this.give.fill(this.parked);
+    }
+    const toy = { body, spec, spawn: new V(x, y, z), rotation };
     this.toys.push(toy);
     return toy;
   }
@@ -163,6 +201,10 @@ export class Machine {
   drop() {
     if (!this.ready) return false;
     this.emptyReturn = false;
+    this.nudgeTravel = 0;
+    this.moved = this.neutral = false;
+    this.startPositions.clear();
+    for (const t of this.toys) this.startPositions.set(t, v(t.body.worldCom()));
     this.awards = [];
     this.touched = this.lifted = false;
     this.liftStart.clear();
@@ -178,8 +220,8 @@ export class Machine {
       const points = [
         at(0.113, 0),
         at(0.416 - 0.158 * t, 0.222 + 0.095 * t),
-        at(0.428 - 0.262 * t, 0.53 + 0.03 * t),
-        at(0.332 - 0.302 * t, 0.623 - 0.028 * t),
+        at(0.428 - 0.262 * t, 0.53 + 0.03 * t - this.give[f] * 0.65),
+        at(0.332 - 0.302 * t, 0.623 - 0.028 * t - this.give[f]),
       ];
       for (let i = 0; i < 3; i++) {
         const link = this.links[f * 3 + i],
@@ -189,7 +231,10 @@ export class Machine {
         const dir = link.b.clone().sub(link.a);
         const p = link.a.clone().lerp(link.b, 0.5),
           q = new Quaternion().setFromUnitVectors(up, dir.clone().normalize());
-        if (Math.abs(col.halfHeight() - dir.length() / 2) > 0.0002)
+        // Reset the fully extended pad to its exact original geometry.
+        // The looser in-motion tolerance can leave a residual length error.
+        const tolerance = t === 0 && this.give[f] === 0 ? 1e-7 : 0.0002;
+        if (Math.abs(col.halfHeight() - dir.length() / 2) > tolerance)
           col.setHalfHeight(dir.length() / 2);
         if (init) {
           body.setTranslation(p, true);
@@ -332,7 +377,18 @@ export class Machine {
     }
     return true;
   }
-  step() {
+  // A short, slow carriage movement lets the pads push a toy. Keep the
+  // travel budget even on a reversal. No impulse is applied to a prize.
+  private nudge(x: number, z: number) {
+    const power = Math.hypot(x, z);
+    if (!this.neutral || power < 0.08 || this.nudgeTravel >= 0.15) return;
+    const d = Math.min(0.15 - this.nudgeTravel, dt * 0.24 * Math.min(1, power));
+    const tx = clamp(this.claw.x + (d * x) / power, -1.035, 1.035);
+    const tz = clamp(this.claw.z + (d * z) / power, -0.64, 0.64);
+    this.nudgeTravel += Math.hypot(tx - this.claw.x, tz - this.claw.z);
+    this.claw.set(tx, this.claw.y, tz);
+  }
+  step(pushX = 0, pushZ = 0) {
     this.clock += dt;
     this.previous.copy(this.claw);
     if (this.turning) {
@@ -349,13 +405,22 @@ export class Machine {
     };
     const blocked = new Set<number>();
     let obstructed = false;
-    if (this.state === "CLOSING" || this.state === "DESCENDING") {
+    let crosswise = false;
+    const pushing = this.state === "CONTACT" || this.state === "CLOSING";
+    if ((this.state === "DESCENDING" || pushing) && !pushX && !pushZ)
+      this.neutral = true;
+    if (pushing || this.state === "DESCENDING") {
       for (const t of this.toys) {
         for (const k of this.contacts(t, 0.002, () => {
           obstructed = true;
-        }).keys())
+        }).keys()) {
           blocked.add(k);
-        if (this.state === "DESCENDING")
+          const q = t.body.rotation();
+          // The local Y axis has tipped over 60 degrees from vertical.
+          // A crosswise body can brace one pad above the others.
+          crosswise ||= Math.abs(1 - 2 * (q.x * q.x + q.z * q.z)) < 0.5;
+        }
+        if (this.state === "DESCENDING" || pushX || pushZ)
           for (let i = 0; i < t.body.numColliders(); i++) {
             if (this.hub.collider(0).contactCollider(t.body.collider(i), 0.009))
               obstructed = true;
@@ -363,6 +428,8 @@ export class Machine {
       }
     }
     if (blocked.size || obstructed) this.touched = true;
+    if (pushing && !obstructed && this.touched && (pushX || pushZ))
+      this.nudge(pushX, pushZ);
     switch (this.state) {
       case "DESCENDING":
         if (this.turning) break;
@@ -377,7 +444,17 @@ export class Machine {
           blocked.size >= 2
         )
           this.change("CONTACT");
-        else this.claw.y -= dt * 0.65;
+        else {
+          // The one loaded sleeve can shorten with the cable. The other
+          // two pads keep descending. Normal compression brakes still apply.
+          if (crosswise && blocked.size === 1) {
+            for (const f of blocked)
+              if (this.give[f] < 0.112) this.give[f] += dt * 0.65;
+          }
+          if (this.claw.y > 1.67 && !blocked.size)
+            this.give = this.give.map((g) => Math.max(0, g - dt * 0.28));
+          this.claw.y -= dt * 0.65;
+        }
         break;
       case "CONTACT":
         if (this.clock > 0.14) this.change("CLOSING");
@@ -440,6 +517,19 @@ export class Machine {
       this.recovered++;
       this.change("RECOVERING");
     }
+    if (this.state === "LIFTING" || this.state === "RELEASING")
+      this.give = this.give.map((x) => Math.max(0, x - dt * 0.23));
+    if (this.state === "RETURNING" || this.state === "RECOVERING") {
+      this.give = this.give.map(
+        (g) => g + clamp(this.parked - g, -dt * 0.3, dt * 0.3),
+      );
+      if (!this.moved)
+        this.moved = this.toys.some((t) => {
+          const from = this.startPositions.get(t),
+            now = t.body.worldCom();
+          return from && Math.hypot(now.x - from.x, now.z - from.z) >= 0.085;
+        });
+    }
     this.pose();
     if (this.grips.length) this.support();
     this.world.step();
@@ -475,7 +565,7 @@ export class Machine {
         // lateral escape when its mass centre has also crossed the wall.
         this.recovered++;
         b.setTranslation(toy.spawn, true);
-        b.setRotation(new Quaternion().setFromAxisAngle(up, toy.angle), true);
+        b.setRotation(toy.rotation, true);
         b.setLinvel(new V(), true);
         b.setAngvel(new V(), true);
         this.change("RECOVERING");

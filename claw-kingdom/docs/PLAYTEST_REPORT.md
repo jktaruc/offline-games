@@ -1,3 +1,53 @@
+# Claw Kingdom 0.1.4 · a fuller classic machine
+
+[Previous bed](playtest/0.1.3/front.webp) · [New bed](playtest/0.1.4/front.webp) · [Side](playtest/0.1.4/side.webp) · [Balance map](playtest/0.1.4/map.webp) · [Turn at 60°](playtest/0.1.4/turn.webp) · [Landscape](playtest/0.1.4/landscape.webp)
+
+**What changed** The old front row left room to spare, and a pad hitting a lying plush could stop its neighbours too high to surround the toy. The cabinet now holds 17 independent toys in ten designs, with four above the lower pile. Their settled poses include upright, leaning, reclining and sideways animals. A shallower rear step and retracting open tips give the carriage clearance. The chute stays clear. The optional map shows overlapping bodies in height order with a dark balance point on sideways toys.
+
+One loaded pad can give vertically when the plush lies near horizontal. The two other fingers can then reach farther down the exposed sides. The usual contact, pressure and load limits still apply. To reposition a toy, release the aim controls after Drop, then hold a direction as the pads touch. The carriage can travel up to 15 cm through contact and closing. A blocked mechanism stops short. Only the metal can push the toys. See [physics design](PHYSICS_DESIGN.md) for the limits and [architecture](ARCHITECTURE.md) for reproduction commands.
+
+## Matched attempts
+
+The comparison uses [0.1.3](https://github.com/jktaruc/offline-games/commit/933f29d01cc76ccfc80633f9187983bf42f4493e) as the baseline. Counts below are deliveries of the intended design. They describe selected poses and offsets, not expected player win rates.
+
+| Test | 0.1.3 | 0.1.4 |
+| --- | ---: | ---: |
+| Upright reference, error ≤12 cm | 54/60 | 54/60 |
+| Upright, over 12 through 23 cm | 11/40 | 11/40 |
+| Upright, over 23 cm | 0/50 | 0/50 |
+| Side start, 0° | 32/50 | 34/50 |
+| Side start, 30° | 5/50 | 15/50 |
+| Side start, 60° | 6/50 | 17/50 |
+| Side start, 90° | 21/50 | 30/50 |
+| All side starts | 64/200 | 96/200 |
+
+The [reference sweep](playtest/0.1.4/reference.csv) preserves the original shelf height and placement. All 150 upright outcomes matched individually, including misses. This isolates the mechanism from the new arrangement. The old fixed side aim near the chute still failed 20/20 as the target rolled away. The [paired side trials](playtest/0.1.4/angles.csv) start each design on its side away from the chute, let it settle, then aim at five offsets from the measured centre of mass at four angles. The starts and rail-limited errors matched across versions. This measures a player's chance when aiming at the actual resting toy. Some toys roll onto a different face during settling.
+
+## Turn and repositioning
+
+Each column tests the same targets in fresh worlds, including buried toys and targets beyond the carriage limit. The second layout starts with a real bear delivery. The setup drops are excluded. Repeated designs share a book entry, so the delivery count is by design. A push into the well counts even without a lift.
+
+| Layout | 0° | 30° | 60° | 90° |
+| --- | ---: | ---: | ---: | ---: |
+| Full, one aim per toy | 4/17 | 1/17 | 3/17 | 2/17 |
+| Same aims with lateral input | 3/17 | 1/17 | 3/17 | 2/17 |
+| After the bear, five exposed targets | 0/5 | 1/5 | 1/5 | 0/5 |
+
+On the untouched pile the front bear came out at every angle. The sideways panda and upper frog came out only at 60° and the upper cat only at 90° for these aims. Try Turn or R to place an open finger in a gap. Blindly holding a direction can spoil a good grab. Steering moved the carriage in 39/68 tests. On 33/68 steered drops and 31/68 unsteered drops at least one toy shifted 8.5 cm or more without a delivery. The aimed toy itself shifted on 14 misses in each series.
+
+In [60 push tests](playtest/0.1.4/push.csv), each lying toy was approached from both sides at a 24 cm offset. Inward steering moved the toy over 8.5 cm without a delivery on 10/20 attempts, versus 5/20 with no steering and 6/20 steering away. Deliveries were 3, 1 and 1 respectively. The effect was clearest with room to move. In a tight pile the player may have to free a neighbour first.
+
+## Validation and remaining risks
+
+* Across 324 reference, 356 side and crowded, and 60 push attempts, 276 of 740 drops delivered 278 prizes. There were 464 misses and no recorded stuck states or recoveries. The mix deliberately includes empty and obstructed drops. It is unsuitable for estimating difficulty from a single percentage.
+* The [local production session](playtest/0.1.4/browser.csv) used normal keyboard and touch controls with read-only instrumentation. Twenty consecutive drops delivered a bear, two cats and a fox. Sixteen missed. The first 12 used tokens, followed by Free Play. Drop 9 used the full steering distance. An offline replay added a second bear. Reconnection, interrupting the next attempt and a browser restart preserved all five and the settings. No console errors or warnings. Timed input on the software renderer sometimes overshot the planned target. The target labels record intended designs and may refer to another copy.
+* All 14 Vitest checks and 20 Playwright tests passed, including graphics failure, touch cancellation, save conflicts, updates and offline replay. Inspected Chromium and WebKit captures at 375 × 667, 390 × 844, 430 × 932, 844 × 390, 768 × 1024, 1280 × 720 and 1920 × 1080. Also reviewed the map at 667 × 375, Side and three Top angles. Controls and chute remained visible. Rear toys can be hidden in Front and outlines overlap in dense areas.
+* Production has 22 cached resources totalling 7,505,692 bytes. Local Chromium SwiftShader reached interaction in 2.64 s in the session. A front frame rose from 90 draws and 87,846 triangles to 104 draws and 135,768 triangles. The reference sweep averaged about 0.12 ms per physics step on this host. Old-bed timing cannot establish phone performance on a 17-toy pile.
+* **Release decision** Ready for a classic-machine preview. Human testing is still needed for steering discoverability, legibility of buried targets, long miss sequences and sustained phone performance. No human enjoyment or physical-device scores assigned. No secondary features or save migration required.
+
+---
+
+
 # Claw Kingdom 0.1.3 · classic machine playtest
 
 **Decision** Keep the centred grab accessible. Make uneven loading matter, give players a way to work around obstacles and cut waiting after a miss. The baseline is [0.1.2](https://github.com/jktaruc/offline-games/commit/6e18e52d167683b2798857982696a291c2a981c5). The previous full review follows this update.

@@ -1,5 +1,6 @@
 import * as T from "three";
-import { prizes, stock } from "./prizes";
+import { fill } from "./bed";
+import { prizes } from "./prizes";
 import { Machine, dt } from "./machine";
 import type { createView } from "./view";
 export function lab(
@@ -70,7 +71,7 @@ export function lab(
     for (const t of sim.toys) sim.world.removeRigidBody(t.body);
     sim.toys = [];
     if (mode === "Stock") {
-      stock(sim);
+      fill(sim);
       return;
     }
     sim.add(

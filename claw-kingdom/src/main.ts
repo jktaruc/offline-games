@@ -18,7 +18,8 @@ import {
 } from "lucide";
 import R from "@dimforge/rapier3d-compat";
 import { Machine, dt } from "./machine";
-import { stock, prizes } from "./prizes";
+import { fill } from "./bed";
+import { prizes } from "./prizes";
 import { createView, GraphicsError } from "./view";
 import { controls, $ } from "./input";
 import { initial, storage, settle } from "./save";
@@ -98,7 +99,7 @@ async function init() {
   if (!profile) notify("Storage unavailable · session only");
   const save = () => write().catch(() => notify("Could not save progress"));
   const sim = new Machine();
-  stock(sim);
+  fill(sim);
   const view = await createView(sim);
   const debug =
     import.meta.env.DEV && location.search.includes("lab")
@@ -111,6 +112,10 @@ async function init() {
     seen = 0,
     step = data.attempts ? 3 : 0;
   const lesson = () => {
+    if (["DESCENDING", "CONTACT", "CLOSING"].includes(sim.state)) {
+      $("lesson").textContent = "Hold a direction to nudge on contact";
+      return;
+    }
     $("lesson").textContent = [
       "Move the joystick toward the bear",
       "Check depth on the map or tap Top",
@@ -191,7 +196,7 @@ async function init() {
   function help() {
     open(
       "Classic claw",
-      '<p>Move with the joystick, arrows or WASD. Try the bear in the front row.</p><p>Match the gold ring to a plush on the map. Top gives a closer look. Use Turn or R to twist the fingers 30° into gaps between toys.</p><p>Drag to look around or pinch to zoom. Front resets your view.</p><p>Tap Drop or press Space. Only prizes that fall into the left chute count.</p><button class="primary" id="go">Play</button>',
+      '<p>Move with the joystick, arrows or WASD. Try the bear in the front row.</p><p>Match the gold ring to a plush on the map. Top gives a closer look. Use Turn or R to twist the fingers 30° into gaps between toys.</p><p>Drag to look around or pinch to zoom. Front resets your view.</p><p>Tap Drop or press Space. To shift a toy, hold a direction as the fingers touch it. Only prizes that fall into the left chute count.</p><button class="primary" id="go">Play</button>',
     );
     $("go").onclick = () => modal.close();
   }
@@ -256,7 +261,7 @@ async function init() {
   $("settings").onclick = () => {
     open(
       "Settings",
-      '<button id="how">How to play</button><small>Claw Kingdom · Ronin Lab · 0.1.3</small>',
+      '<button id="how">How to play</button><small>Claw Kingdom · Ronin Lab · 0.1.4</small>',
     );
     $("how").onclick = help;
     for (const [key, label] of [
@@ -361,7 +366,7 @@ async function init() {
       dirty = true;
     if (debug) dirty = true;
     if (!dirty) return;
-    sim.step();
+    sim.step(x, z);
     for (const toy of sim.toys) {
       if (toy.body.isSleeping()) continue;
       const vy = toy.body.linvel().y;
@@ -392,13 +397,15 @@ async function init() {
               ? "Free Play · Unlimited drops"
               : sim.lifted
                 ? "Slipped · Aim closer to the centre"
-                : sim.touched
-                  ? "No hold · Turn into a gap"
-                  : "Empty grab · Check depth with Top",
+                : sim.moved
+                  ? "Prize shifted · Try the new gap"
+                  : sim.touched
+                    ? "No hold · Turn into a gap"
+                    : "Empty grab · Check depth with Top",
           );
         }
       }
-      if (sim.state === "READY" && !sim.toys.length) stock(sim);
+      if (sim.state === "READY" && !sim.toys.length) fill(sim);
     }
     if (sim.awards.length > seen) {
       const ids = sim.awards.slice(seen);

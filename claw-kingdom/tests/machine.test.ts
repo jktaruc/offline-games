@@ -1,12 +1,15 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { it, expect, beforeAll } from "vitest";
 import R from "@dimforge/rapier3d-compat";
+import { fill } from "../src/bed";
 import { Machine, dt, home } from "../src/machine";
 import { sample, stock, layout, prizes } from "../src/prizes";
 import { migrate, settle, restore } from "../src/save";
 beforeAll(async () => {
   await R.init();
 });
+// The previous single-layer layout has a 36 cm rear step. Preserve its
+// geometry for the reference suite. Current pile tests use the default bed.
 function attempt(m: Machine, x: number, z: number) {
   m.aim(x, z);
   expect(m.drop()).toBe(true);
@@ -70,7 +73,7 @@ it("compares aimed and offset attempts on stocked tiers", () => {
         [0, -1],
         [0, 1],
       ]) {
-        const m = new Machine();
+        const m = new Machine(0.36);
         stock(m);
         // Sample useful misses between the nominal aim and a neighbouring toy.
         const sx = x > 0 ? -1 : 1,
@@ -138,7 +141,7 @@ it("compares aimed and offset attempts on stocked tiers", () => {
   }
 }, 90000);
 it("reuses one world with no lingering grips, escaped toys or accumulated bodies", () => {
-  const m = new Machine();
+  const m = new Machine(0.36);
   stock(m);
   for (let i = 0; i < 24; i++) {
     if (!m.toys.length) stock(m);
@@ -151,7 +154,7 @@ it("reuses one world with no lingering grips, escaped toys or accumulated bodies
   m.world.free();
 }, 30000);
 it("limits travel, distinguishes light and overloaded low-friction grips and empty drops", () => {
-  const m = new Machine();
+  const m = new Machine(0.36);
   m.aim(17, -32);
   expect(m.claw.x).toBeCloseTo(1.035);
   expect(m.claw.z).toBeCloseTo(-0.64);
@@ -168,7 +171,7 @@ it("limits travel, distinguishes light and overloaded low-friction grips and emp
   m.world.free();
 });
 it("only awards a toy after it falls into the well, once", () => {
-  const m = new Machine();
+  const m = new Machine(0.36);
   m.add(sample, -1, 0.66, 0.42);
   m.step();
   expect(m.awards).toEqual([]);
@@ -177,7 +180,7 @@ it("only awards a toy after it falls into the well, once", () => {
   m.world.free();
 });
 it("recovers out of bounds transforms without rewarding", () => {
-  const m = new Machine(),
+  const m = new Machine(0.36),
     t = m.add(sample, 0, 0);
   t.body.setTranslation({ x: 5, y: 0, z: 0 }, true);
   for (let i = 0; i < 250; i++) m.step();
@@ -222,7 +225,7 @@ it("restores the mirror before invalid fields can overwrite it", () => {
   ).toEqual({ panda: 2 });
 });
 it("brakes against a single obstructed pad before it sinks into the panda", () => {
-  const m = new Machine();
+  const m = new Machine(0.36);
   stock(m);
   m.aim(0.79, 0.48);
   m.drop();
@@ -246,7 +249,7 @@ it("brakes against a single obstructed pad before it sinks into the panda", () =
 });
 
 it("takes the short path only with an empty claw, leaving it open for the next drop", () => {
-  const m = new Machine();
+  const m = new Machine(0.36);
   const empty = attempt(m, 0, 0.57);
   expect(empty.viaChute).toBe(false);
   expect(empty.duration).toBeLessThan(6);
@@ -260,7 +263,7 @@ it("takes the short path only with an empty claw, leaving it open for the next d
 });
 it("turns real pads through a crowded gap with the same aim, load and settling time", () => {
   for (const rotate of [false, true]) {
-    const m = new Machine();
+    const m = new Machine(0.36);
     m.add(prizes[0], 0, 0.57, 0.028, 0.12);
     m.add(prizes[2], -0.61, 0.57, 0.03);
     m.add(prizes[4], 0.61, 0.57, 0.03);
@@ -275,7 +278,7 @@ it("turns real pads through a crowded gap with the same aim, load and settling t
   }
 });
 it("finishes the turn before descending and locks the wrist during a drop", () => {
-  const m = new Machine();
+  const m = new Machine(0.36);
   expect(m.turn()).toBe(true);
   expect(m.drop()).toBe(true);
   for (let n = 0; n < 12; n++) m.step();
@@ -286,4 +289,93 @@ it("finishes the turn before descending and locks the wrist during a drop", () =
   expect(m.claw.y).toBeLessThan(home.y);
   expect(m.turn()).toBe(false);
   m.world.free();
+});
+
+it("fills the bed with 17 settled instances and leaves the chute and idle pads clear", () => {
+  const m = new Machine();
+  fill(m);
+  for (let n = 0; n < 140; n++) m.step();
+  expect(m.toys).toHaveLength(17);
+  expect(new Set(m.toys.map((t) => t.spec.id)).size).toBe(10);
+  expect(
+    m.toys.filter(
+      (t) =>
+        Math.abs(t.body.rotation().x ** 2 + t.body.rotation().z ** 2) > 0.25,
+    ).length,
+  ).toBeGreaterThanOrEqual(3);
+  for (const t of m.toys) {
+    expect(t.body.isSleeping()).toBe(true);
+    const p = t.body.worldCom();
+    expect(p.x < -0.57 && p.z > 0.16).toBe(false);
+    for (let i = 0; i < t.body.numColliders(); i++) {
+      const c = t.body.collider(i);
+      expect(c.translation().y + c.radius()).toBeLessThan(
+        m.links[2].b.y - 0.029,
+      );
+    }
+  }
+  expect(m.awards).toEqual([]);
+  expect(m.recovered).toBe(0);
+  m.world.free();
+});
+
+it("threads the tips around the fallen panda at 60 degrees on the same packed bed", () => {
+  for (const turns of [0, 2]) {
+    const m = new Machine();
+    fill(m);
+    for (let n = 0; n < 100; n++) {
+      if (n % 20 === 0 && n < turns * 20) expect(m.turn()).toBe(true);
+      m.step();
+    }
+    const p = m.toys[1].body.worldCom(),
+      start = m.claw.clone();
+    const ticks = Math.ceil(
+      Math.hypot(p.x - start.x, p.z - start.z) / (0.78 * dt),
+    );
+    for (let n = 1; n <= ticks; n++) {
+      m.aim(
+        start.x + ((p.x - start.x) * n) / ticks,
+        start.z + ((p.z - start.z) * n) / ticks,
+      );
+      m.step();
+    }
+    const result = attempt(m, m.claw.x, m.claw.z);
+    expect(result.wins.includes("panda")).toBe(turns === 2);
+    m.world.free();
+  }
+});
+
+it("allows a bounded nudge after release but never carries held aim into closing", () => {
+  for (const deliberate of [false, true]) {
+    const m = new Machine();
+    fill(m);
+    for (let n = 0; n < 100; n++) {
+      if (n === 0 || n === 20) m.turn();
+      m.step();
+    }
+    m.aim(0, 0.12);
+    m.step();
+    expect(m.drop()).toBe(true);
+    let ticks = 0;
+    while (!m.ready && ticks++ < 1100) {
+      const phase = m.state,
+        before = m.nudgeTravel;
+      m.step(deliberate && ticks < 10 ? 0 : 1, 0);
+      if (
+        phase !== "CLOSING" &&
+        phase !== "CONTACT" &&
+        m.nudgeTravel !== before
+      )
+        throw new Error("Carriage input leaked into " + phase);
+    }
+    expect(m.ready).toBe(true);
+    expect(m.nudgeTravel).toBeLessThanOrEqual(0.15001);
+    if (deliberate) {
+      expect(m.nudgeTravel).toBeGreaterThan(0.1);
+      expect(m.moved).toBe(true);
+    } else expect(m.nudgeTravel).toBe(0);
+    expect(m.awards).toEqual([]);
+    expect(m.recovered).toBe(0);
+    m.world.free();
+  }
 });

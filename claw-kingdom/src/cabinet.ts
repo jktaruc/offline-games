@@ -248,7 +248,7 @@ export function batch(p: T.Group) {
   }
   groups.forEach((a, m) => mesh(p, mergeGeometries(a), m));
 }
-export function cabinet(scene: T.Scene) {
+export function cabinet(scene: T.Scene, rearHeight: number) {
   const shell = new T.Group(),
     roof = new T.Group(),
     rail = new T.Group(),
@@ -361,7 +361,7 @@ export function cabinet(scene: T.Scene) {
   ]) {
     box(shell, ivory, x, -0.04, z, w, 0.08, d, 0);
   }
-  box(shell, ivory, 0, 0.18, -0.774, 3, 0.36, 0.672);
+  box(shell, ivory, 0, rearHeight / 2, -0.774, 3, rearHeight, 0.672);
   box(shell, pink, 0, 0.059, -0.144, 3, 0.118, 0.588);
   // Dark well with a lit lip on the two interior edges.
   box(shell, purple, -1.035, -0.001, 0.635, 0.93, 0.018, 0.95, 0);
