@@ -58,6 +58,7 @@ for f,c in picked.items():
 worker_versions={
  'path-of-the-ronin':'CACHE',
  'bantay-and-me':'CACHE',
+ 'bantay-and-me-scent':'CACHE',
  'claw-kingdom':'CACHE',
  'bible-stories':'CACHE','bloomwater':'version','bubble-reef':'CACHE','crayon-corner':'CACHE',
  'crimson-dragon':'name','cube-quest':'version','detective-pip':'CACHE','eurasian-wolf':'name',

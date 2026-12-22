@@ -1,6 +1,7 @@
 {
   "path-of-the-ronin/index.html": {"tap":"#choices button, .splash-btn, #audio-toggle"},
   "bantay-and-me/index.html": {"surfaces":"#game, #stick, #hud button","tap":""},
+  "bantay-and-me-scent/index.html": {"surfaces":"#game, #stick, #hud button","tap":""},
   "claw-kingdom/index.html": {"surfaces":"#game, #stick","tap":"#drop, header button, nav button","freePage":true},
   "bible-stories/index.html": {"surfaces":"#stage","tap":"#play button, #lesson button"},
   "bloomwater/index.html": {"surfaces":"canvas","tap":"#sun, #pause, #effects"},
