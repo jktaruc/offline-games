@@ -23,6 +23,12 @@ export class Controls{
   dialog=document.querySelector('dialog')!
   constructor(command:(a:Action)=>void,reset:()=>void,memories:Set<string>){
     const controller=window.RoninMobileInput
+    // Trackpad pinch arrives as Ctrl+wheel. Keep browser gestures in native menus.
+    for(const surface of [el("game"),el("hud")]){
+      surface.addEventListener("wheel",e=>{if(e.ctrlKey)e.preventDefault()},{passive:false})
+      surface.addEventListener("dblclick",e=>e.preventDefault())
+      surface.addEventListener("contextmenu",e=>e.preventDefault())
+    }
     const pad=el('stick'),knob=pad.querySelector('b')!
     let held=false
     const clear=()=>{held=false;this.stick=pt(0,0);knob.style.transform=''}

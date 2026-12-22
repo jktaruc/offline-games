@@ -1,5 +1,5 @@
-const CACHE='ronin-bantay-f3422218cde4-input2'
-const files=["assets/index-Bj0x1--k.js","assets/index-CSELb-RY.css","assets/jersey-10-latin-400-normal-B8YT2i2g.woff","assets/jersey-10-latin-400-normal-DrL73VYW.woff2","bantay.png","basket.png","bed.png","bench.png","book.png","call.png","child.png","east.png","fly.png","icon-192.png","icon-512.png","index.html","kitten.png","love.png","manifest.webmanifest","pause.png","paw.png","people.png","pet.png","play.png","shadow.png","slipper.png","smoke.png","sun.png","tree0.png","tree1.png","trike.png","west.png","yard.png"]
+const CACHE='ronin-bantay-afb32d5e4407-input2'
+const files=["assets/index-ByKW1WFK.js","assets/index-CSELb-RY.css","assets/jersey-10-latin-400-normal-B8YT2i2g.woff","assets/jersey-10-latin-400-normal-DrL73VYW.woff2","bantay.png","basket.png","bed.png","bench.png","book.png","call.png","child.png","east.png","fly.png","icon-192.png","icon-512.png","index.html","kitten.png","love.png","manifest.webmanifest","pause.png","paw.png","people.png","pet.png","play.png","shadow.png","slipper.png","smoke.png","sun.png","tree0.png","tree1.png","trike.png","west.png","yard.png"]
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(files.map(name=>new Request(name,{cache:'reload'}))))))
 self.addEventListener('message',e=>{if(e.data==='activate')e.waitUntil(self.skipWaiting())})
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

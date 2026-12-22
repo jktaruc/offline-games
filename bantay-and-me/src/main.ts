@@ -77,7 +77,6 @@ class Lane extends Phaser.Scene {
       if(action==='call')this.soundscape.tone('effects',690,1080,.36,.15)
       else this.soundscape.tone('effects',1100,1390,.17,.07)
     },()=>this.hero.path=[],this.dog.bond)
-    this.game.canvas.oncontextmenu=e=>e.preventDefault()
     this.game.canvas.addEventListener('click',e=>{
       const cam=this.cameras.main
       const goal=pt(e.clientX*cam.width/innerWidth+cam.scrollX,e.clientY*cam.height/innerHeight+cam.scrollY)
