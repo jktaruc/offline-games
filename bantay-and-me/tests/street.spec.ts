@@ -30,3 +30,52 @@ test('walk to the store, meet neighbours, then visit the court',async({page:p})=
   await headTo(p,921)
   await p.screenshot({path:'evidence/court.png'})
 })
+for(const foodFirst of [true,false])test('two trails, mistaken guess, joint discovery and free roam '+(foodFirst?'food':'porch'),async({page:p})=>{
+ test.setTimeout(130000)
+ await p.setViewportSize({width:390,height:844})
+ await p.goto('/?inspect')
+ await p.waitForSelector('[data-step=meet]')
+ const choice=async(name:string)=>p.getByRole('button',{name,exact:true}).click()
+ const go=async(name:string)=>{
+   await p.locator('#task').click()
+   await p.locator('#talk').filter({hasText:name}).waitFor()
+   await p.locator('#talk').click()
+ }
+ await go('Mila')
+ await choice('Where did you last see it?')
+ await choice('Let Bantay smell it')
+ await p.waitForSelector('[data-pose=sniff]')
+ await p.screenshot({path:'evidence/scent.png'})
+ await p.locator('#task').click()
+ await p.screenshot({path:'evidence/decision.png'})
+ await choice(foodFirst?'← Smoke · barbecue cart':'Flowers · Lola’s porch →')
+ const bbq=async()=>{
+ await go('Jun')
+ await choice('Check the blue strip')
+ await choice('Record the paw prints')
+ }
+ const porch=async()=>{
+ await go('Lola')
+ await choice('Look beside the pots')
+ await choice('Sketch the tracks')
+ }
+ if(foodFirst){await bbq();await porch()}
+ else {await porch();await bbq();await p.locator('#task').click();await p.locator('#talk').filter({hasText:'Lola'}).waitFor()}
+ await p.locator('#task').click()
+ await choice('A bird flew off with it')
+ await choice('Look again')
+ await choice('A kitten dragged it here')
+ await p.waitForSelector('[data-pose=dig]')
+ await p.locator('#task').click()
+ await choice('Lift the lid together')
+ await choice('Back to the lane')
+ await p.waitForSelector("[data-step=return]")
+ await p.screenshot({path:'evidence/kitten.png'})
+ await go('Mila')
+ await choice('Offer a high five')
+ await p.waitForSelector('[data-step=free]')
+ await expect(p.locator('#task')).toBeHidden()
+ await p.locator('#pause').click()
+ await choice('High five')
+ await p.waitForSelector('[data-pose=paw]')
+})

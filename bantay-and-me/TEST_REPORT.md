@@ -37,3 +37,9 @@ Final yard rerun passed 4/4 unit and 5/5 Playwright checks, including eight samp
 Phase 1 baseline 02b0d88. The expanded path sweep passed. The first street test stopped at x=33 when the focused interaction disappeared. Release Talk focus on activation. The rerun walked from home to the market and the court after a conversation. Review evidence/shop.png and evidence/court.png. Revised the camera to clear more of the sign and separated the tricycle after seeing it clipped. Look for manually set shop text, hanging sachets, laundry, painted court and parked tricycle. Estimate 8/10 for a recognisable Filipino street and 7/10 for interest on foot. Same companion and input assessment as the yard. No measured physical performance or saves yet. The build carries about 340 kB of compressed JS.
 
 Final rerun passed the street walk (31.3 s scenario). Both storefront and tricycle now read in the captures. Next gate is The Missing Slipper.
+
+## Phase 3 · The Missing Slipper
+
+Street baseline 25e6c10. Seven Vitest checks passed, including both investigation orders and scent overlap. The initial automated 390×844 journey took 38 seconds without reading breaks. The discovery frame hid the kitten, so the revised porch places it in a raised basket. Foreground opacity during overlap also dropped. Review evidence/scent.png, decision.png and kitten.png. Target 5–10 minutes remains unverified with a first-time player. The optional direction prompt walks to a lead when tapped. All evidence remains available after a wrong deduction. Estimate clarity 8/10, decision depth 6/10 and affection 8/10. Saves and update tests follow in the public prototype gate.
+
+Both routes passed in Chromium (39.3 and 56.9 seconds of driven play). Repositioned Bantay for the joint discovery and repeated the food-first journey successfully. Reviewed the corrected capture showing both animals and the player. No later chapters in scope.

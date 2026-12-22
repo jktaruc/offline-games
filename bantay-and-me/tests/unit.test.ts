@@ -52,3 +52,22 @@ test('stop foot cycle on collision',()=>{
  p.update(1/60,pt(-1,0))
  expect(p.phase).toBe(phase)
 })
+import {Mystery} from '../src/mystery'
+import {sniff} from '../src/scent'
+test('fresh food grows stronger toward the cart and overlaps the other scent',()=>{
+ const here=pt(112,245)
+ expect(sniff(here,'food').strength).toBeLessThan(sniff(pt(-160,215),'food').strength)
+ expect(sniff(here,'familiar').direction).toBe(1)
+ expect(sniff(here,'food').direction).toBe(-1)
+})
+test.each([2,3])('both leads needed, including when starting at neighbour %i',first=>{
+ const q=new Mystery()
+ q.step='choose'
+ q.select(first===2?'food':'familiar')
+ q.investigate(first);q.investigate(first)
+ expect(q.step).toBe('track')
+ expect(q.clues).toHaveLength(1)
+ q.investigate(5-first)
+ expect(q.step).toBe('deduce')
+ expect(q.target).toBe(3)
+})

@@ -1,7 +1,7 @@
 import {Walker,distance,pt,route,nearest,face,type Point} from './navigation'
 export const poses='idle walk run sit down sleep stretch sniff dig bark wag tilt bow jump paw treat drink pet shake look startle'.split(' ')
 export type Action='pet'|'play'|'call'|'sit'
-type Mood='greet'|'follow'|'watch'|'rest'|'curious'|'seek'|'bow'|'chase'|'return'|'pet'|'call'|'sit'|'cuddle'|'celebrate'
+type Mood='search'|'five'|'greet'|'follow'|'watch'|'rest'|'curious'|'seek'|'bow'|'chase'|'return'|'pet'|'call'|'sit'|'cuddle'|'celebrate'
 const interests=[pt(286,197),pt(405,197),pt(477,254),pt(179,198),pt(621,198)]
 export class Bantay extends Walker {
   mood:Mood='greet'
@@ -18,6 +18,13 @@ export class Bantay extends Walker {
   private enter(mode:Mood,pose:string){
     this.mood=mode;this.pose=pose;this.elapsed=0;this.path=[];this.target=undefined
   }
+  private reaction='sniff'
+  private lookAt?:Point
+  search(goal:Point,reaction:string,lookAt?:Point){
+    this.ball=undefined;this.enter('search','look');this.target=goal;this.reaction=reaction;this.lookAt=lookAt
+  }
+  highFive(){this.ball=undefined;this.enter('five','paw');this.love=2}
+
   command(action:Action,player:Point){
     this.ball=undefined
     this.cooldown=9
@@ -45,6 +52,15 @@ export class Bantay extends Walker {
     let near=nearest(player.x+side*36,player.y+4)
     if(distance(near,player)<28)near=nearest(player.x-side*36,player.y+4)
     switch(this.mood){
+      case 'five':
+        this.facing=toward
+        if(t>2)this.enter('watch','wag')
+        return
+      case 'search':
+        if(this.target&&distance(this.pos,this.target)>2)this.go(this.target,dt,87)
+        else if(this.target){this.target=undefined;this.elapsed=0;this.pose=this.reaction;if(this.lookAt)this.facing=face(this.pos,this.lookAt)}
+        else if(t>2)this.enter('watch','look')
+        return
       case 'bow':{
         if(t<.55)return
         const u=Math.min(1,(t-.55)*2),a=this.origin!,b=this.destination!

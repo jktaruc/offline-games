@@ -10,3 +10,6 @@ Navigation uses continuous feet on rectangle footprints with a visibility graph 
 
 ## Street
 Two 512 px side tiles meet the original 704 px yard at shared pavement height. Navigation spans all three. Only the compact home obstacles need separate occlusion planes. Shop, cart, tricycle and porch stay behind the walking line. The native dialogue panel pauses character updates and keeps menu text zoomable. The neighbour lookup and audio score live outside the Phaser scene.
+
+## Investigation
+Mystery holds the stage and two order-independent observations. Story supplies dialogue choices. Investigation draws the source object and patterned scent particles, updates the journal and offers an optional assisted walk. Scent strength falls with age, distance and competing smells. The current case uses smoke and a familiar scent. The player can interrupt movement or a search with no loss of evidence.

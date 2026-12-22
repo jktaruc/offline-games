@@ -1,6 +1,7 @@
+import {Investigation} from './investigation'
+import {interact} from './story'
 import {neighbours,locationName,nearestNeighbour} from './neighbours'
 import {Soundscape} from './audio'
-import {dialogue} from './dialogue'
 import Phaser from 'phaser'
 import {Bantay,poses} from './companion'
 import {Player} from './player'
@@ -15,6 +16,7 @@ const pixel=Math.round
 class Lane extends Phaser.Scene {
   soundscape=new Soundscape()
   people:Phaser.GameObjects.Sprite[]=[]
+  investigation!:Investigation
   hero=new Player()
   dog=new Bantay()
   controls!:Controls
@@ -29,7 +31,7 @@ class Lane extends Phaser.Scene {
   fly!:Phaser.GameObjects.Image
   motes:Phaser.GameObjects.Rectangle[]=[]
   preload(){
-    for(const name of ['west','east','trike','yard','shadow','love','fly','play',...scenery.map(p=>p.name)])this.load.image(name,'./'+name+'.png')
+    for(const name of ['basket','slipper','kitten','smoke','paw','west','east','trike','yard','shadow','love','fly','play',...scenery.map(p=>p.name)])this.load.image(name,'./'+name+'.png')
     this.load.spritesheet('people','./people.png',{frameWidth:48,frameHeight:72})
     for(const name of ['child','bantay'])this.load.spritesheet(name,'./'+name+'.png',{frameWidth:64,frameHeight:64})
   }
@@ -48,7 +50,7 @@ class Lane extends Phaser.Scene {
       this.hero.path=[]
       this.controls.keys.clear()
       el('talk').blur()
-      dialogue(n.name,n.line)
+      interact(neighbours.indexOf(n),this.investigation.story,this.dog)
     }
     this.props=scenery.map(({x,y,name})=>{
       const tree=name.startsWith('tree')
@@ -63,6 +65,7 @@ class Lane extends Phaser.Scene {
     this.shadow=this.add.image(0,0,'shadow').setDisplaySize(38,13)
     this.shade=this.add.image(0,0,'shadow').setDisplaySize(28,12)
     this.motes=Array.from({length:32},()=>this.add.rectangle(0,0,2,2,0xfff6aa).setDepth(400))
+    this.investigation=new Investigation(this,this.hero,this.dog)
     this.controls=new Controls(action=>{
       this.dog.command(action,this.hero.pos)
       if(action==='call')this.soundscape.tone('effects',690,1080,.36,.15)
@@ -84,7 +87,7 @@ class Lane extends Phaser.Scene {
   positionCamera(k:number){
     const cam=this.cameras.main
     const {x,y}=this.hero.pos
-    const cx=clamp(x+21,-512+cam.width/2,1216-cam.width/2)
+    const cx=clamp(x+(cam.width<270&&x<210?-5:21),-512+cam.width/2,1216-cam.width/2)
     const cy=clamp(181+(y-227)*(cam.height<320?.76:.34),cam.height/2-64,416-cam.height/2)
     cam.setScroll(pixel(Phaser.Math.Linear(cam.scrollX,cx-cam.width/2,k)),pixel(Phaser.Math.Linear(cam.scrollY,cy-cam.height/2,k)))
   }
@@ -106,6 +109,11 @@ class Lane extends Phaser.Scene {
     const fly=pt(253+37*Math.cos(t*.56),212+33*Math.sin(t*.9))
     this.fly.setPosition(pixel(fly.x),pixel(fly.y-18+4*Math.sin(4*t))).setScale(Math.abs(Math.sin(t*13))>.5?1:.5,1)
     d.update(dt,h.pos,h.speed>0,fly)
+    this.investigation.update(t,h,d)
+    this.people.forEach(sprite=>{
+      const behind=[h.pos,d.pos].some(p=>p.y<sprite.y&&sprite.y-p.y<58&&Math.abs(sprite.x-p.x)<30)
+      sprite.setAlpha(behind?.28:1)
+    })
     const pet=d.mood==='cuddle'&&!h.speed
     if(pet)h.facing=face(h.pos,d.pos)
     this.positionCamera(Math.min(1,dt*8))
@@ -113,7 +121,7 @@ class Lane extends Phaser.Scene {
     this.props.forEach((img,j)=>{
       const {x,y}=scenery[j]
       const hidden=[d.pos,h.pos].some(a=>a.y<y&&a.y>y-img.height&&Math.abs(x-a.x)<img.width/2+7)
-      img.alpha=Phaser.Math.Linear(img.alpha,hidden?.32:1,Math.min(1,dt*16))
+      img.alpha=Phaser.Math.Linear(img.alpha,hidden?(j>1?.08:.32):1,Math.min(1,dt*16))
     })
     this.motes.forEach((m,i)=>m.setPosition(pixel((i*79+t*8)%704),pixel(55+i*11%246+12*Math.cos(i+t))).setAlpha(.32+.3*Math.sin(t*1.9+i)))
     const heroFrame=pet?64+Math.floor(d.elapsed*8)%8:h.speed?32+Math.floor(h.phase/3)%8:Math.floor(t*4)%8
@@ -131,7 +139,7 @@ class Lane extends Phaser.Scene {
     tag.hidden=d.love>0||Math.abs(d.pos.x-h.pos.x)<24||distance(h.pos,d.pos)<28||d.pose==='sleep'
     tag.style.left=(this.pup.x-cam.scrollX)/cam.width*100+'%'
     tag.style.top=(this.pup.y-cam.scrollY-48)/cam.height*100+'%'
-    if(location.search.includes('inspect'))Object.assign(el('game').dataset,{x:h.pos.x,y:h.pos.y,dogX:d.pos.x,dogY:d.pos.y,pose:d.pose,mood:d.mood,frame,camX:cam.scrollX,camY:cam.scrollY,alpha:this.props[0].alpha})
+    if(location.search.includes('inspect'))Object.assign(el('game').dataset,{x:h.pos.x,y:h.pos.y,dogX:d.pos.x,dogY:d.pos.y,step:this.investigation.story.step,pose:d.pose,mood:d.mood,frame,camX:cam.scrollX,camY:cam.scrollY,alpha:this.props[0].alpha})
   }
 }
 const game=new Phaser.Game({type:Phaser.CANVAS,parent:'game',...size(),scene:Lane,pixelArt:true,backgroundColor:'#9fe4ec',input:{keyboard:false,touch:false,mouse:false}})

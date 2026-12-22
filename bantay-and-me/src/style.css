@@ -61,3 +61,6 @@ dialog .panel{width:100%;padding:8px;margin:20px 0 5px;--sand:#ffde90}
 #talk{position:absolute;right:max(32px,env(safe-area-inset-right));bottom:calc(max(38px,env(safe-area-inset-bottom)) + 122px);padding:8px 14px;font-size:calc(1rem * var(--size))}
 dialog input[type=range]{float:right;accent-color:var(--ink)}
 @media(max-width:680px),(max-height:500px){#talk{right:max(18px,env(safe-area-inset-right));bottom:calc(max(28px,env(safe-area-inset-bottom)) + 94px);font-size:calc(.83rem * var(--size))}}
+#task{position:absolute;top:calc(max(28px,env(safe-area-inset-top)) + 64px);left:max(28px,env(safe-area-inset-left));color:#ffefbf;text-shadow:1px 2px #492331;font-size:calc(.96rem * var(--size));background:#4a292aea;padding:6px 12px;border:2px solid #ffc777;border-radius:6px}
+@media(max-width:680px),(max-height:500px){#task{top:calc(max(18px,env(safe-area-inset-top)) + 53px);left:max(13px,env(safe-area-inset-left));font-size:calc(.8rem * var(--size))}}
+#case p{margin:8px 0}
