@@ -22,7 +22,7 @@ export class Investigation{
       if(distance(hero.pos,dest)<69)el('talk').click()
       else hero.path=route(hero.pos,pt(dest.x+32,dest.y+23))
     }
-    el('five').onclick=()=>{document.querySelector('dialog')!.close();dog.highFive()}
+    el("five").onclick=()=>{document.querySelector("dialog")!.close();dog.command("five",hero.pos)}
   }
   update(t:number,hero:Player,dog:Bantay){
     const q=this.story

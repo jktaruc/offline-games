@@ -78,4 +78,8 @@ for(const foodFirst of [true,false])test('two trails, mistaken guess, joint disc
  await p.locator('#pause').click()
  await choice('High five')
  await p.waitForSelector('[data-pose=paw]')
+ await p.reload()
+ await p.waitForSelector('[data-step=free]')
+ await p.locator('#book').click()
+ await expect(p.locator('#memories')).toContainText('The Missing Slipper')
 })

@@ -1,3 +1,5 @@
+import {Journal} from './save'
+import {offline} from './offline'
 import {Investigation} from './investigation'
 import {interact} from './story'
 import {neighbours,locationName,nearestNeighbour} from './neighbours'
@@ -17,6 +19,8 @@ class Lane extends Phaser.Scene {
   soundscape=new Soundscape()
   people:Phaser.GameObjects.Sprite[]=[]
   investigation!:Investigation
+  journal!:Journal
+  previousStep=''
   hero=new Player()
   dog=new Bantay()
   controls!:Controls
@@ -66,6 +70,8 @@ class Lane extends Phaser.Scene {
     this.shade=this.add.image(0,0,'shadow').setDisplaySize(28,12)
     this.motes=Array.from({length:32},()=>this.add.rectangle(0,0,2,2,0xfff6aa).setDepth(400))
     this.investigation=new Investigation(this,this.hero,this.dog)
+    this.journal=new Journal(this.hero,this.dog,this.investigation.story)
+    offline(this.journal.flush)
     this.controls=new Controls(action=>{
       this.dog.command(action,this.hero.pos)
       if(action==='call')this.soundscape.tone('effects',690,1080,.36,.15)
@@ -83,6 +89,7 @@ class Lane extends Phaser.Scene {
     this.cameras.main.setRoundPixels(true)
     this.scale.on('resize',()=>this.positionCamera(1))
     this.positionCamera(1)
+    el('title').hidden=true
   }
   positionCamera(k:number){
     const cam=this.cameras.main
@@ -104,12 +111,18 @@ class Lane extends Phaser.Scene {
     this.people.forEach((sprite,i)=>sprite.setFrame(i*2+Math.floor(t*2+i)%2))
     const place=el('place').lastChild!
     const name=locationName(h.pos.x)
+    if(!this.journal.places.has(name)||!el('places').textContent){
+      this.journal.places.add(name)
+      if(this.journal.places.size>=4)this.dog.bond.add("A long walk around the neighbourhood")
+      el('places').textContent='Walks together · '+[...this.journal.places].join(' · ')
+    }
     if(place.textContent!==name)place.textContent=name
     this.soundscape.update(t,dt,h.pos.x,h.speed>0)
     const fly=pt(253+37*Math.cos(t*.56),212+33*Math.sin(t*.9))
     this.fly.setPosition(pixel(fly.x),pixel(fly.y-18+4*Math.sin(4*t))).setScale(Math.abs(Math.sin(t*13))>.5?1:.5,1)
     d.update(dt,h.pos,h.speed>0,fly)
     this.investigation.update(t,h,d)
+    if(this.previousStep!==this.investigation.story.step){this.previousStep=this.investigation.story.step;this.journal.flush()}
     this.people.forEach(sprite=>{
       const behind=[h.pos,d.pos].some(p=>p.y<sprite.y&&sprite.y-p.y<58&&Math.abs(sprite.x-p.x)<30)
       sprite.setAlpha(behind?.28:1)

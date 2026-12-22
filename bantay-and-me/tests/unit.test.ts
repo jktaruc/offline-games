@@ -71,3 +71,11 @@ test.each([2,3])('both leads needed, including when starting at neighbour %i',fi
  expect(q.step).toBe('deduce')
  expect(q.target).toBe(3)
 })
+import {decode} from '../src/save'
+test('migrate old journals and reject broken saves',()=>{
+ const old={version:1,player:pt(200,281),dog:pt(164,270),story:new Mystery(),memories:['Pet']}
+ expect(decode(JSON.stringify(old))?.locations).toEqual([])
+ expect(decode('{bad')).toBeNull()
+ expect(decode(JSON.stringify({...old,player:pt(202,245)}))).toBeNull()
+ expect(decode(JSON.stringify({...old,version:3}))).toBeNull()
+})

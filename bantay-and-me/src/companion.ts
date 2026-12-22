@@ -1,7 +1,7 @@
 import {Walker,distance,pt,route,nearest,face,type Point} from './navigation'
 export const poses='idle walk run sit down sleep stretch sniff dig bark wag tilt bow jump paw treat drink pet shake look startle'.split(' ')
-export type Action='pet'|'play'|'call'|'sit'
-type Mood='search'|'five'|'greet'|'follow'|'watch'|'rest'|'curious'|'seek'|'bow'|'chase'|'return'|'pet'|'call'|'sit'|'cuddle'|'celebrate'
+export type Action='five'|'pet'|'play'|'call'|'sit'
+type Mood='offer'|'search'|'five'|'greet'|'follow'|'watch'|'rest'|'curious'|'seek'|'bow'|'chase'|'return'|'pet'|'call'|'sit'|'cuddle'|'celebrate'
 const interests=[pt(286,197),pt(405,197),pt(477,254),pt(179,198),pt(621,198)]
 export class Bantay extends Walker {
   mood:Mood='greet'
@@ -29,6 +29,7 @@ export class Bantay extends Walker {
     this.ball=undefined
     this.cooldown=9
     this.facing=face(this.pos,player)
+    if(action==='five'){this.enter('offer','look');return}
     if(action==='play'){
       this.enter('bow','bow')
       const dir=player.x>510?-1:player.x<180?1:this.pos.x<player.x?-1:1
@@ -72,14 +73,15 @@ export class Bantay extends Walker {
         if(distance(this.pos,this.ball!)>1)this.go(this.ball!,dt,109)
         else this.enter('return','sniff')
         return
-      case 'pet':case 'call':case 'return':case 'seek':{
+      case 'offer':case 'pet':case 'call':case 'return':case 'seek':{
         if(t<.18)return
-        const goal=this.mood==='pet'||this.mood==='seek'?near:player
+        const goal=this.mood==='offer'||this.mood==='pet'||this.mood==='seek'?near:player
         if(distance(this.pos,goal)>(goal===player?33:3)||route(this.pos,goal).length>1){
           this.go(goal,dt,d>48?114:50)
           if(this.ball)this.ball=pt(this.pos.x+(this.facing===1?-19:this.facing===3?19:0),this.pos.y-19)
         }else{
           this.facing=toward
+          if(this.mood==='offer'){this.highFive();return}
           if(this.mood==='pet'){this.bond.add('A scratch behind the ears');this.enter('cuddle','pet');this.love=2}
           else{
             if(this.ball){this.bond.add('Our first game of fetch');this.ball=undefined;this.love=2}

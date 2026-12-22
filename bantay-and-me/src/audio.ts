@@ -32,7 +32,7 @@ export class Soundscape{
     }
     if(x>970&&beat(.8))this.tone('ambience',156,66,.26,.14)
     if(walking&&beat(.23))this.tone('effects',129,83,.088,.06)
-    if(beat(.55)){
+    if(beat(.55)&&t%69<35){
       const notes=[392,494,587,0,659,587,494,0,330,392,494,0,440,392,330,0,294,330,392,494,587,0,494,440,392,0,294,0,330,0,0,0]
       const i=Math.floor(t/.55)%notes.length
       if(notes[i])this.tone('music',notes[i],notes[i],1.22,.09)

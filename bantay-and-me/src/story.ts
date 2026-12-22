@@ -64,7 +64,7 @@ export function interact(id:number,q:Mystery,dog:Bantay){
       'Offer a high five'(){
         q.step='free'
         dog.bond.add('The Missing Slipper · our first mystery')
-        dog.highFive()
+        dog.command('five',neighbours[0].pos)
       }
     })
   }

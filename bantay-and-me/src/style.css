@@ -64,3 +64,8 @@ dialog input[type=range]{float:right;accent-color:var(--ink)}
 #task{position:absolute;top:calc(max(28px,env(safe-area-inset-top)) + 64px);left:max(28px,env(safe-area-inset-left));color:#ffefbf;text-shadow:1px 2px #492331;font-size:calc(.96rem * var(--size));background:#4a292aea;padding:6px 12px;border:2px solid #ffc777;border-radius:6px}
 @media(max-width:680px),(max-height:500px){#task{top:calc(max(18px,env(safe-area-inset-top)) + 53px);left:max(13px,env(safe-area-inset-left));font-size:calc(.8rem * var(--size))}}
 #case p{margin:8px 0}
+#update{position:absolute;left:50%;top:19%;translate:-50%;padding:10px}
+#title{position:fixed;inset:0;background:#ffda8c;display:grid;justify-items:center;align-content:center;z-index:3;gap:8px}
+#title strong{font-size:clamp(52px,11vw,90px);line-height:.9;font-weight:400}
+#title img{width:min(44vw,30vh,200px)}
+#title[hidden]{display:none}

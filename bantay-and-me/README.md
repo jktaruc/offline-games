@@ -10,3 +10,11 @@ See [design](GAME_DESIGN.md), [architecture](ARCHITECTURE.md), [milestones](ROAD
 Use the stick or WASD / arrows. Tap the lane to walk. Use the illustrated buttons or C to call, E to pet and F for fetch. X asks Bantay to sit. Escape opens the pause menu. The book holds shared moments.
 
 Use CHROME to select a Chromium executable for Playwright (default /usr/bin/chromium). Regenerate original art with Python 3 and Pillow from this directory using `python art/actors.py`, `python art/icons.py` and `python art/yard.py`. Generated assets live in public/. Vite bundles the release into dist/ and the build copies that into the game folder for static Pages hosting, then inlines the canonical input runtime.
+
+## The Missing Slipper
+
+Start by meeting Ate Mila to the left of home. The brown hint button can walk you to the current lead. Use Talk or Space near a neighbour. Try the smoke or the paw prints first. Your journal keeps the evidence. You can ignore the case and walk together at any point. After returning the slipper, open Pause for High five.
+
+To try the offline version, serve the **built game folder** on localhost or HTTPS. The development server intentionally skips the worker. Wait for the initial cache to finish before going offline. Saves stay on this browser and origin. An update button saves the game and applies a waiting build. Clearing site data removes local saves.
+
+Run `python art/street.py` for the extended art after the actors. Use a recent Pillow with the scalable built-in font. The build needs Python 3 for the repository sync step. No backend, account, analytics, external assets or paid services.

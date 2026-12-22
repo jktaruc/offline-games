@@ -254,11 +254,15 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bantay &amp; Me · Ronin Lab</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#ffdd91">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" href="./pet.png">
-  <script type="module" crossorigin src="./assets/index-Bq0PwV_m.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-s_KWjEYg.css">
+  <script type="module" crossorigin src="./assets/index-Bj0x1--k.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CSELb-RY.css">
 </head>
 <body>
+<div id="title"><span>RONIN LAB</span><img src="./icon-192.png" alt=""><strong>Bantay &amp; Me</strong><span>Little paws. Big adventures.</span></div>
 <main id="game" aria-label="Sampaguita Lane"></main>
 <div id="hud">
   <header>
@@ -276,6 +280,7 @@
   <button id="task" hidden></button>
   <div id="name">Bantay</div>
   <div id="status" aria-live="polite"></div>
+  <button class="panel" id="update" hidden>Save and update</button>
 </div>
 <dialog data-ronin-native>
   <button id="close" aria-label="Close">×</button>
@@ -284,7 +289,7 @@
     <h1>Bantay &amp; Me</h1>
     <p>Little paws. Big adventures.</p>
     <h2>How to play</h2>
-    <p>Tap the ground, drag the stick or walk with WASD or arrow keys. Tap Bantay for a scratch behind the ears.</p>
+    <p>Tap the brown clue to walk to a lead. Tap the ground, drag the stick or walk with WASD or arrow keys. Tap Bantay for a scratch behind the ears.</p>
     <p>C · Call &nbsp; E · Pet &nbsp; F · Play &nbsp; X · Sit</p>
     <label><input type="checkbox" id="big"> Larger text</label>
     <label><input type="checkbox" id="tap" checked> Tap to walk</label>
@@ -298,6 +303,7 @@
   <section id="conversation" hidden><h1 id="speaker"></h1><p id="speech"></p><div id="choices"></div></section>
   <section id="journal">
     <div id="case"></div>
+    <p id="places"></p>
     <small>SAMPAGUITA LANE</small>
     <h1>Our journal</h1>
     <h2>Welcome home, Bantay!</h2>

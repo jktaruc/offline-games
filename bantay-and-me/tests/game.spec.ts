@@ -104,3 +104,33 @@ test('record actual running frames during fetch',async({page:p})=>{
  fs.writeFileSync('evidence/gait.png',Buffer.from(frames.url.split(',')[1],'base64'))
  expect(frames.i).toBe(8)
 })
+test('extended loop keeps the scene bounded and recovers a backup',async({page:p})=>{
+ test.setTimeout(105000)
+ await start(p,800,600)
+ await p.keyboard.press('e')
+ await p.waitForSelector('[data-pose=pet]')
+ await p.waitForTimeout(3000)
+ const nodes=await p.locator('*').count()
+ for(let i=0;i<6;i++){
+   await p.keyboard.press('f')
+   await p.waitForSelector('[data-mood=chase]')
+   await p.waitForSelector('[data-mood=celebrate]')
+   const key=i%2?'ArrowRight':'ArrowLeft'
+   await p.keyboard.down(key)
+   await p.waitForTimeout(800)
+   await p.keyboard.up(key)
+   await p.keyboard.press('c')
+   await p.waitForTimeout(1200)
+ }
+ expect(await p.locator('*').count()).toBe(nodes)
+ await p.waitForTimeout(3000)
+ const backup=await p.evaluate(()=>localStorage.getItem('ronin.bantay.adventure.backup'))
+ expect(backup).toContain('scratch')
+ // Stop this page before deliberately corrupting only the isolated test save.
+ await p.goto('/FONT-LICENSE.txt')
+ await p.evaluate(()=>localStorage.setItem('ronin.bantay.adventure','{'))
+ await p.goto('/?inspect')
+ await p.waitForSelector('[data-step=meet]')
+ await p.locator('#book').click()
+ await expect(p.locator('#memories')).toContainText('scratch')
+})
