@@ -698,7 +698,7 @@ dialog b {
     font-size: 13px;
   }
 }
-@media (max-height: 430px) and (max-width: 760px) {
+@media (max-height: 480px) and (max-width: 960px) {
   #story:not(.hana) {
     padding-top: 55px;
   }
@@ -727,4 +727,266 @@ dialog b {
 }
 #game[data-mode='title'] #stage {
   pointer-events: none;
+}
+
+/* Mountain pass edition */
+#game {
+  background: #10151c url(art/hero.webp) 32% center/cover;
+}
+#game[data-mode='title'] #stage:after {
+  background:
+    linear-gradient(0deg, #05080bee, transparent 37%),
+    linear-gradient(180deg, #04091057, transparent 68%),
+    radial-gradient(ellipse 34% 34% at 64% 36%, #14070147, transparent);
+}
+h1 {
+  left: 63%;
+  width: min(48vw, 83dvh);
+  top: 32%;
+  color: #ffedc8;
+  filter: drop-shadow(0 3px 8px #170903ab);
+}
+h1 img {
+  filter: invert(96%) sepia(17%) saturate(641%) hue-rotate(314deg) brightness(107%);
+}
+#start {
+  left: 63%;
+  bottom: 12dvh;
+}
+#brand {
+  color: #fff0d0;
+}
+#game #stage:after {
+  background:
+    linear-gradient(0deg, #050911ed, transparent 24%),
+    linear-gradient(180deg, #0307106e, transparent 22%);
+}
+#game .round {
+  background: #0b1017d9;
+  box-shadow:
+    inset 0 0 0 3px #0b1017e6,
+    inset 0 0 0 4px #d5b17a55;
+}
+#game .quest {
+  background: linear-gradient(90deg, #080f16e8 75%, transparent);
+}
+#journal {
+  position: absolute;
+  right: var(--safe);
+  top: calc(var(--top) + clamp(44px, 5.7dvh, 54px) + 9px);
+  padding: 5px 12px;
+  min-width: 98px;
+  border: 1px solid #d6b786a8;
+  border-radius: 3px;
+  background: linear-gradient(140deg, #30251bee, #080c11eb);
+  font: 700 15px var(--serif);
+  box-shadow: 0 3px 15px #0003;
+  z-index: 2;
+}
+#journal svg {
+  color: var(--gold);
+}
+#journal em {
+  font:
+    500 12px Inter,
+    sans-serif;
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  border-radius: 50%;
+  background: #a72d1f;
+  border: 1px solid #ffd69f;
+  color: white;
+  padding: 3px;
+}
+#labels .side span {
+  color: #ffda86;
+  border-color: #ecb64e;
+}
+#summary {
+  margin: 0 auto 0.9em;
+}
+#story.hana:before {
+  background-size: auto 166%;
+}
+#story.hana {
+  background: linear-gradient(95deg, #060d14e3, transparent 95%);
+}
+#game .panel,
+dialog {
+  border-color: #bc9965;
+  background: linear-gradient(120deg, #151c22f7, #07090df9);
+}
+#game .choice {
+  background-color: #0508105c;
+}
+#game .choice:hover {
+  background-color: #7b261c;
+}
+#game .journal {
+  padding: 24px;
+  width: min(94vw, 570px);
+  max-height: 92dvh;
+}
+.journal h2 {
+  font-size: 24px;
+  margin: 4px 0 14px;
+}
+.journal h3 {
+  font: 700 15px var(--serif);
+  color: #ffcf87;
+  text-align: left;
+  margin: 18px 0 7px;
+}
+.journal .record,
+.talents {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+}
+.journal .record {
+  border-block: 1px solid #dabb8440;
+  padding: 12px 0;
+  font-size: clamp(11px, 2.9vw, 14px);
+}
+.journal button:not(#dismiss) {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.journal .talents button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 0;
+  padding: 10px 3px;
+}
+.journal .talents button,
+.journal [data-gear] {
+  border: 1px solid #cfb07a77;
+  border-radius: 2px;
+  background: #10171b;
+}
+.journal button[aria-pressed='true'] {
+  background: linear-gradient(120deg, #51261d, #291511);
+  border-color: #ecb660;
+}
+.journal button[disabled] {
+  opacity: 0.6;
+}
+.journal [data-gear] {
+  display: flex;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 5px 8px;
+  width: 100%;
+  margin-bottom: 5px;
+}
+.journal button span,
+.journal em {
+  display: block;
+  font:
+    500 13px Inter,
+    Arial,
+    sans-serif;
+  color: #e4c9a3;
+}
+.journal em {
+  margin-left: auto;
+  color: #f2c072;
+}
+.journal p {
+  font-size: 14px;
+}
+.journal .tip {
+  font-size: 12px;
+  opacity: 0.83;
+}
+.relic {
+  display: block;
+  width: 48px;
+  aspect-ratio: 1;
+  background: url(art/relics.webp) no-repeat;
+  background-size: 300% 200%;
+}
+.r2 {
+  background-position: 100% 0;
+}
+.r4 {
+  background-position: 50% 100%;
+}
+.r5 {
+  background-position: 100% 100%;
+}
+#game .journal .brush {
+  height: 54px;
+  margin-top: 8px;
+}
+@media (max-aspect-ratio: 106/100) {
+  #game[data-mode='title'] #stage:after {
+    background: linear-gradient(#06080a70, transparent 50%, #06090abf 70%, #07090bea);
+  }
+  h1 {
+    top: 57%;
+    left: 50%;
+    width: min(88vw, 65dvh);
+  }
+  .rule {
+    font-size: min(4vw, 3dvh);
+  }
+  #start {
+    left: 50%;
+    bottom: calc(var(--bottom) + 3dvh);
+  }
+  #story.hana:before {
+    background-size: auto 115%;
+  }
+}
+@media (max-width: 440px) {
+  #game .journal {
+    padding: 19px 14px;
+  }
+  #game .journal .talents button {
+    font-size: clamp(11px, 3.5vw, 14px);
+  }
+  .journal .talents span,
+  .journal em,
+  .journal [data-gear] span {
+    font-size: 11px;
+  }
+  .journal [data-gear] strong {
+    font-size: 13px;
+  }
+  #story.hana .panel {
+    padding: 18px;
+  }
+  .relic {
+    width: 39px;
+  }
+}
+@media (min-width: 540px) and (orientation: landscape) {
+  #journal {
+    top: var(--top);
+    right: calc(var(--safe) + 2 * clamp(44px, 5.7dvh, 54px) + 24px);
+    height: clamp(44px, 5.7dvh, 54px);
+  }
+}
+@media (max-height: 560px) {
+  #start {
+    bottom: var(--bottom);
+  }
+  h1 {
+    top: 32%;
+    width: min(45vw, 85dvh);
+  }
+  #journal {
+    min-height: 40px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 430px) {
+  #summary {
+    font-size: 10px;
+    margin-bottom: 0.5em;
+  }
 }

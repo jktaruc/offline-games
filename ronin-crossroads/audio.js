@@ -56,6 +56,14 @@ export function play(sound) {
   } else if (sound === 'step') note(90, 0.11, 0.14, 0, 55, 'triangle');
   else if (sound === 'light') {
     [587, 880, 1174].forEach((p, i) => note(p, 0.22, 1.4, 0.085 * i));
+  } else if (sound === 'bell') {
+    // Close partials beat gently while the higher overtones decay first.
+    note(392, 0.34, 5.4);
+    note(393.6, 0.16, 5.1);
+    note(807, 0.12, 3.6);
+    note(1151, 0.08, 2.2);
+    note(1978, 0.07, 1.4);
+    note(3220, 0.05, 0.4);
   } else if (sound === 'win') {
     [294, 440, 587, 660, 880, 1174].forEach((p, i) => note(p, 0.4, 3, 0.18 * i));
   } else note(440, 0.18, 0.33, 0, 392);

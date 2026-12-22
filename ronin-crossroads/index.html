@@ -258,7 +258,7 @@
 <link rel="icon" href="crest.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preload" as="image" href="art/road.webp">
+<link rel="preload" as="image" href="art/hero.webp">
 <link rel="preload" as="image" href="art/ink.webp">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -298,6 +298,7 @@
     </div>
    </div>
  </section>
+ <button id="journal" aria-label="Ronin’s journal" hidden></button>
  <section id="travel" hidden>
    <div class="quest"><small id="area"></small><strong id="task"></strong></div>
    <div id="labels"></div>
@@ -310,7 +311,7 @@
  <section id="duel" hidden>
    <div class="bars">
      <div>You<div id="life"></div></div>
-     <div>Mirror<span class="long"> Ronin</span><div id="enemy"></div></div>
+     <div><span id="foe">Mirror Ronin</span><div id="enemy"></div></div>
    </div>
    <div id="call" aria-live="polite"><span></span><div></div></div>
    <div id="combat">

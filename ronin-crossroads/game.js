@@ -1,5 +1,7 @@
+import { stats, restore, sheet } from './progression.js';
+const artKeys = ['road', 'forest', 'hero', 'moon', 'relics', 'samurai', 'mirror', 'stride', 'hana'];
 import { r as phaser } from './vendor/phaser.js';
-import { frame, paint, clamp, lengthOf } from './paint.js';
+import { frame, paint, clamp, lengthOf, spriteSheet } from './paint.js';
 import { music, play, wake, toggle, silent } from './audio.js';
 
 const Phaser = phaser();
@@ -23,6 +25,13 @@ const g = {
   prayed: false,
   style: '',
   duel: null,
+  chest: 820,
+  trial: false,
+  bell: false,
+  gear: '',
+  skills: [],
+  prayerUntil: 0,
+  seeking: false,
   lights: [465, 1170, 1860],
 };
 const holds = new Map();
@@ -53,7 +62,18 @@ try {
     save = raw;
 } catch {}
 function record(mode) {
-  save = mode ? { mode, prayed: g.prayed, found: g.found, style: g.style, x: g.x } : null;
+  save = mode
+    ? {
+        mode,
+        prayed: g.prayed,
+        found: g.found,
+        style: g.style,
+        x: g.x,
+        skills: [...g.skills],
+        gear: g.gear,
+        bell: g.bell,
+      }
+    : null;
   try {
     if (save) localStorage.setItem(storageKey, JSON.stringify(save));
     else localStorage.removeItem(storageKey);
@@ -64,10 +84,39 @@ function toast(message) {
   notice = 2.2;
 }
 function quiet() {
+  g.seeking = false;
   holds.clear();
   g.target = null;
   g.walk = 0;
 }
+function journalLabel() {
+  const { level, points } = stats(g);
+  $('journal').innerHTML =
+    icon('scroll') + '<span>Lv. ' + level + '</span>' + (points ? '<em>+' + points + '</em>' : '');
+}
+function journal() {
+  if (modal.open || $('journal').hidden) return;
+  quiet();
+  sheet(
+    g,
+    modal,
+    () => {
+      play('select');
+      record(g.mode === 'loss' ? 'ready' : g.mode);
+      journalLabel();
+      if (g.mode === 'ready') updateSummary();
+    },
+    () => {
+      if (g.mode !== 'forest') {
+        g.x = 1660;
+        g.style = '';
+        mode('forest');
+      }
+      seekChest();
+    },
+  );
+}
+$('journal').onclick = journal;
 function mode(name) {
   quiet();
   g.mode = name;
@@ -77,12 +126,21 @@ function mode(name) {
   const title = name === 'title',
     walk = walking(),
     battle = name === 'duel';
-  g.zone = title || name === 'road' ? 'road' : name === 'forest' || name === 'hana' ? 'forest' : 'moon';
+  g.zone =
+    g.trial || name === 'chest' || name === 'wonChest'
+      ? 'forest'
+      : title || name === 'road'
+        ? 'road'
+        : name === 'forest' || name === 'hana'
+          ? 'forest'
+          : 'moon';
   visible('brand', title);
   visible('screen', title && !!document.fullscreenEnabled);
   visible('menu', !title);
   visible('title', title);
   visible('travel', walk);
+  visible('journal', walk || ['ready', 'hana', 'loss'].includes(name));
+  journalLabel();
   visible('duel', battle);
   visible('story', !walk && !title && !battle);
   $('story').className = name === 'hana' ? 'hana' : '';
@@ -100,9 +158,13 @@ function resumeRun() {
   play('light');
   g.flash = 0.55;
   g.x = save?.x ?? 465;
+  g.trial = false;
+  g.seeking = false;
+  g.prayerUntil = 0;
   g.prayed = !!save?.prayed;
   g.found = save?.found ?? 0;
   g.style = save?.style ?? '';
+  restore(g, save);
   g.duel = null;
   g.dir = 1;
   switch (save?.mode) {
@@ -120,9 +182,11 @@ function arrive() {
   if (g.mode === 'road') {
     if (Math.abs(g.x - 146) < 46 && !g.prayed) {
       g.prayed = true;
+      g.prayerUntil = g.time + 0.8;
+      if (!g.gear) g.gear = 'jade';
       play('light');
       g.flash = 0.32;
-      toast('Shrine blessing · One extra life');
+      toast('Pine jade · +1 health · 25 XP');
       record('road');
       landmarks();
     }
@@ -134,6 +198,10 @@ function arrive() {
     }
     return;
   }
+  if (g.seeking && Math.abs(g.x - g.chest) < 15) {
+    chest();
+    return;
+  }
   g.lights.forEach((x, i) => {
     if (Math.abs(g.x - x) < 56 && !(g.found & (1 << i))) {
       g.found |= 1 << i;
@@ -141,12 +209,82 @@ function arrive() {
       g.flash = 0.26;
       record('forest');
       landmarks();
-      toast(allLit() ? 'Three lights · Hana awaits' : 'A lantern awakens');
+      const s = stats(g);
+      toast(
+        allLit()
+          ? 'Oni mask found · +25 XP'
+          : s.xp % 50 === 0
+            ? 'Level ' + s.level + ' · Training point earned'
+            : 'Lantern lit · +25 XP',
+      );
     }
   });
   if (g.x >= 2395 && allLit()) meet();
 }
+function seekChest() {
+  if (g.mode !== 'forest' || g.bell) return;
+  if (Math.abs(g.x - g.chest) < 15) chest();
+  else {
+    walkTo(g.chest);
+    g.seeking = true;
+  }
+}
+function chest() {
+  g.seeking = false;
+  record('forest');
+  panel(
+    'chest',
+    'Side quest · The lost bell',
+    'A sealed chest',
+    'You hear a small bronze bell inside. A sentry in rusted armor steps from the mist. “I swore to guard this until the keeper returned.”',
+    [
+      [
+        'Challenge him',
+        () => {
+          g.trial = true;
+          battle();
+        },
+        'Parry gold, dodge blue, then strike',
+      ],
+      ['Leave it', () => mode('forest'), 'Continue to Hana'],
+    ],
+  );
+}
+function trialResult(won) {
+  g.trial = false;
+  if (won) {
+    g.bell = true;
+    g.gear = 'bell';
+    play('win');
+    record('forest');
+    panel(
+      'wonChest',
+      'Side quest complete · +25 XP',
+      'The temple bell',
+      'The sentry bows. “Take it to Hana. Tell her I kept my word.” The bell is equipped. It will save you from one fatal blow.',
+      [['Continue', () => mode('forest')]],
+    );
+  } else {
+    panel(
+      'chest',
+      'The lost bell',
+      'Driven back',
+      'The sentry bars your way. Match his signal, then counter when his guard drops.',
+      [
+        [
+          'Retry',
+          () => {
+            g.trial = true;
+            battle();
+          },
+        ],
+        ['Leave it', () => mode('forest'), 'The forest path is still open'],
+      ],
+    );
+  }
+}
 function landmarks() {
+  journalLabel();
   const road = g.mode === 'road';
   $('area').textContent = road ? 'I  ·  The Crossroads' : 'II  ·  Bamboo Forest';
   const count = g.lights.filter((x, i) => g.found & (1 << i)).length;
@@ -163,13 +301,16 @@ function landmarks() {
         .slice(0, 1);
   if (road && !g.prayed) marks.push({ x: 146, label: 'Shrine', action: 'To shrine', lift: 0.78 });
   if (!road && allLit()) marks.push({ x: 2440, label: 'Hana', action: 'Meet Hana', lift: 1.1 });
+  if (!road && !g.bell)
+    marks.push({ x: g.chest, label: 'Chest', action: 'Chest', lift: 0.45, optional: true });
   $('labels').replaceChildren();
   for (const marker of marks) {
     const b = document.createElement('button');
     b.innerHTML = '<span></span><i></i>';
     marker.b = b;
     b.setAttribute('aria-label', 'Walk to ' + marker.label);
-    b.onclick = () => walkTo(marker.x);
+    b.onclick = marker.optional ? seekChest : () => walkTo(marker.x);
+    if (marker.optional) b.className = 'side';
     $('labels').append(b);
   }
   $('interact').innerHTML = marks[0].action + icon(marks[0].x < g.x ? 'back' : 'next');
@@ -177,15 +318,21 @@ function landmarks() {
 function positionMarks() {
   for (const m of marks) {
     const x = f.screen(m.x);
+    if (m.optional) {
+      m.b.hidden = !g.found;
+      if (m.b.hidden) continue;
+    }
     const edge = x < 40 ? '← ' : x > f.w - 40 ? ' →' : '';
     const label = edge === '← ' ? edge + m.label : m.label + edge;
     if (m.b.firstChild.textContent !== label) m.b.firstChild.textContent = label;
     m.b.style.left = clamp(x, 54, f.w - 54) + 'px';
-    m.b.style.top = f.floor - f.height * m.lift + 'px';
+    const lift = m.optional && Math.abs(x - f.screen(g.x)) < f.height * 0.47 ? 1.09 : m.lift;
+    m.b.style.top = f.floor - f.height * lift + 'px';
   }
 }
 function walkTo(x) {
   if (!walking() || modal.open) return;
+  g.seeking = false;
   g.target = x;
   wake();
 }
@@ -202,8 +349,9 @@ function travel(dt) {
   if (g.target !== null && (g.x === g.target || old === g.x)) g.target = null;
   if (g.x !== old) {
     g.dir = direction;
+    g.prayerUntil = 0;
     const step = g.step;
-    g.step += Math.abs(g.x - old) * 0.038;
+    g.step += (Math.abs(g.x - old) * f.unit * 6.3) / f.height;
     if (Math.floor(step / Math.PI) !== Math.floor(g.step / Math.PI)) play('step');
     arrive();
   }
@@ -236,7 +384,9 @@ function meet() {
     'hana',
     'Keeper of the gate',
     'Hana',
-    '“I lit these lanterns with my brother. Tonight you carried his flame. Beyond the gate, your own shadow holds the blade. How will you meet it?”',
+    g.bell
+      ? '“That bell belonged to my brother. If you hear his voice inside the mirror, ring it. Promise me you will listen before you strike.”'
+      : '“I lit these lanterns with my brother. Tonight you carried his flame. Beyond the gate, your own shadow holds the blade. How will you meet it?”',
     [
       ['Like stone', () => choose('stone'), 'More time to parry and dodge'],
       ['Like fire', () => choose('flame'), 'Stronger counterattacks'],
@@ -248,6 +398,11 @@ function choose(style) {
   g.flash = 0.6;
   brief();
 }
+function updateSummary() {
+  const s = stats(g);
+  $('summary').textContent =
+    'Lv. ' + s.level + '   ·   ' + s.life + ' health   ·   ' + s.damage + ' damage';
+}
 function brief() {
   g.duel = makeDuel();
   panel(
@@ -257,16 +412,22 @@ function brief() {
     'Match the signal before it fades. <b style="color:#ffd076">Parry</b> a gold slash. <b style="color:#8ee5ff">Dodge</b> a blue sweep. Then <b>Strike</b> while your reflection is open.',
     [['Draw sword', battle]],
   );
+  $('story').querySelector('p').insertAdjacentHTML('afterend', '<small id="summary"></small>');
+  updateSummary();
 }
 function makeDuel() {
-  const life = g.prayed ? 4 : 3;
+  const { life, damage, delay, heal } = stats(g);
   return {
     phase: 'rest',
     duration: 1,
     left: 1,
     life,
     maxLife: life,
-    hp: 8,
+    hp: g.trial ? 4 : 8,
+    maxHP: g.trial ? 4 : 8,
+    damage,
+    delay,
+    heal,
     turn: 0,
     kind: '',
     defense: '',
@@ -291,7 +452,7 @@ function bars() {
   const d = g.duel;
   for (const [id, n, max] of [
     ['life', d.life, d.maxLife],
-    ['enemy', d.hp, 8],
+    ['enemy', d.hp, d.maxHP],
   ]) {
     $(id).innerHTML = '<i></i>'.repeat(n) + '<i class="lost"></i>'.repeat(max - n);
     $(id).setAttribute('aria-label', n + ' of ' + max);
@@ -302,13 +463,20 @@ function battle() {
   g.flash = 0.55;
   g.duel = makeDuel();
   bars();
-  phase('rest', 1.55, g.prayed ? 'Shrine blessing · +1' : 'Read the blade');
+  $('foe').innerHTML = g.trial ? 'Sentry' : 'Mirror<span class="long"> Ronin</span>';
+  phase('rest', 1.55, g.trial ? 'Forest sentry' : 'Read the blade');
 }
 function defend() {
   const d = g.duel;
   const success = d.kind === d.defense;
   phase('clash', 0.56, success ? (d.kind === 'parry' ? 'Parried' : 'Evaded') : 'Wounded');
   if (!success) {
+    if (d.life === 1 && d.heal) {
+      d.heal = false;
+      play('bell');
+      phase('clash', 0.85, 'Bell · Saved');
+      return;
+    }
     d.life--;
     g.flash = 0.36;
     bars();
@@ -324,8 +492,8 @@ function action(key) {
     d.defense = key;
     defend();
   } else if (d.phase === 'open' && key === 'strike') {
-    d.hp = Math.max(0, d.hp - (g.style === 'stone' ? 2 : 3));
-    phase('hit', 0.6, 'Counter');
+    d.hp = Math.max(0, d.hp - d.damage);
+    phase('hit', 0.6, 'Counter  −' + d.damage);
     bars();
     play('hit');
     g.flash = 0.2;
@@ -345,7 +513,7 @@ function fight(dt) {
       play('threat');
       phase(
         'cue',
-        1.18 - Math.min(d.turn * 0.085, 0.35) + (g.style === 'stone' ? 0.48 : 0),
+        1.18 - Math.min(d.turn * 0.085, 0.35) + d.delay,
         d.kind === 'parry' ? 'Parry' : 'Dodge',
         d.kind,
       );
@@ -356,6 +524,7 @@ function fight(dt) {
       break;
     case 'clash':
       if (d.life === 0) {
+        if (g.trial) return trialResult(false);
         panel(
           'loss',
           'The broken mirror',
@@ -374,6 +543,7 @@ function fight(dt) {
       break;
     case 'hit':
       if (d.hp === 0) {
+        if (g.trial) return trialResult(true);
         play('win');
         panel(
           'win',
@@ -381,6 +551,7 @@ function fight(dt) {
           'A blade at rest',
           'Your reflection kneels. In its eyes you see every fight you ever walked away from.',
           [
+            ...(g.bell ? [['Ring the bell', peace, 'Keep your promise to Hana']] : []),
             ['Lower your sword', () => end(true), 'Offer your reflection a hand'],
             ['Cut the mirror', () => end(false), 'Shatter the spell'],
           ],
@@ -388,6 +559,21 @@ function fight(dt) {
       } else phase('rest', 0.78, 'Watch closely');
       break;
   }
+}
+function peace() {
+  play('bell');
+  record(null);
+  g.flash = 0.6;
+  panel(
+    'peace',
+    'Journey complete · Hidden ending',
+    'The fourth flame',
+    'A single note. The armor falls away. Hana runs past you and catches her brother before he hits the stones. At sunrise, three travelers leave the pass.',
+    [
+      ['Walk again', resumeRun],
+      ['Title screen', () => mode('title'), 'Return to the crossroads'],
+    ],
+  );
 }
 function end(spare) {
   record(null);
@@ -440,13 +626,15 @@ function showMenu(help = false, restart = false) {
     add('Cancel', () => {});
   } else if (help) {
     content.innerHTML +=
-      '<p><b>Walk</b> · Tap a destination or hold the arrows. On a keyboard, use A / D or ← / →. Space follows the objective.</p><p><b>Explore</b> · Visit the shrine for an extra life. Walk past all three lanterns to light them and find Hana.</p><p><b>Duel</b> · Tap Parry (J) on gold, Dodge (K) on blue. When Strike (L) lights up, tap it to counter. One press per signal.</p><p><b>Pause</b> · Tap Ⅱ or press Esc. Returning to the title during a duel restarts that duel from the gate.</p>';
+      '<p><b>Walk</b> · Tap a destination or hold the arrows. On a keyboard, use A / D or ← / →. Space follows the objective.</p><p><b>Explore</b> · Visit the shrine for an extra life. Walk past all three lanterns to light them and find Hana.</p><p><b>Journal (I)</b> · Tap your level to train or equip a charm. Seek the guarded chest between the first two lanterns to find Hana’s lost bell.</p><p><b>Duel</b> · Tap Parry (J) on gold, Dodge (K) on blue. When Strike (L) lights up, tap it to counter. One press per signal.</p><p><b>Pause</b> · Tap Ⅱ or press Esc. Returning to the title during a duel restarts that duel from the gate.</p>';
     add(g.mode === 'title' ? 'Back' : 'Resume', () => {}, 'brush');
   } else {
     add('Resume', () => {}, 'brush');
+    if (!$('journal').hidden) add('Ronin’s journal', journal);
     add('How to play', () => showMenu(true));
     add('Title screen', () => {
       if (walking()) record(g.mode);
+      g.trial = false;
       mode('title');
     });
   }
@@ -478,6 +666,7 @@ for (const id of ['left', 'right']) {
     down(e) {
       if (!walking() || modal.open) return false;
       g.target = null;
+      g.seeking = false;
       holds.set(e.pointerId, id === 'left' ? -1 : 1);
     },
     up: release,
@@ -498,6 +687,10 @@ $('stage').onclick = (e) => {
 };
 window.addEventListener('keydown', (e) => {
   if (modal.open || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.code === 'KeyI') {
+    journal();
+    return;
+  }
   if (e.code === 'Escape' && g.mode !== 'title') {
     showMenu();
     return;
@@ -516,6 +709,7 @@ window.addEventListener('keydown', (e) => {
   if (walking() && dir) {
     e.preventDefault();
     g.target = null;
+    g.seeking = false;
     holds.set(e.code, dir);
   }
   if (e.repeat) return;
@@ -556,15 +750,16 @@ class Journey extends Phaser.Scene {
     this.load.on('loaderror', (file) => {
       toast('Could not load ' + file.key + '. Reload to retry.');
     });
-    for (const key of ['road', 'hero', 'forest', 'moon', 'hana'])
-      this.load.image(key, 'art/' + key + '.webp');
+    for (const key of artKeys) this.load.image(key, 'art/' + key + '.webp');
   }
   create() {
     scene = this;
-    for (const key of ['road', 'hero', 'forest', 'moon', 'hana']) {
+    for (const key of artKeys) {
       if (!this.textures.exists(key)) return;
-      art[key] = this.textures.get(key).getSourceImage();
+      const img = this.textures.get(key).getSourceImage();
+      art[key] = key === 'mirror' || key === 'stride' ? spriteSheet(img) : img;
     }
+    art.sentry = spriteSheet(art.mirror, true);
     layout();
     new ResizeObserver(layout).observe(ui);
     this.add.existing(new InkLayer(this));

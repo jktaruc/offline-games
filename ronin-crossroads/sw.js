@@ -1,7 +1,8 @@
-const CACHE = 'ronin-crossroads-v2-input2';
+const CACHE = 'ronin-crossroads-v3-input2';
 const files = [
   'index.html',
   'game.js',
+  'progression.js',
   'paint.js',
   'audio.js',
   'style.css',
@@ -13,11 +14,17 @@ const files = [
   'vendor/phaser.js',
   'vendor/cinzel.woff2',
   'vendor/inter.woff2',
-  ...['road', 'hero', 'forest', 'moon', 'hana', 'ink'].map((name) => 'art/' + name + '.webp'),
+  ...['road', 'hero', 'forest', 'moon', 'hana', 'ink', 'samurai', 'mirror', 'stride', 'relics'].map(
+    (name) => 'art/' + name + '.webp',
+  ),
 ];
 const urls = files.map((file) => new URL(file, self.registration.scope).href);
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(urls)));
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(urls.map((url) => new Request(url, { cache: 'reload' })))),
+  );
 });
 self.addEventListener('activate', (event) => {
   event.waitUntil(
