@@ -4,7 +4,7 @@ import R from "@dimforge/rapier3d-compat";
 import { Quaternion, Vector3 } from "three";
 import { Machine, dt } from "../src/machine.ts";
 import { prizes } from "../src/prizes.ts";
-import { fill } from "../src/bed.ts";
+import { fill } from "../tests/classic.ts";
 await R.init();
 const rows = [];
 const round = (x) => +x.toFixed(4);

@@ -47,6 +47,7 @@ export class Machine {
   awards: string[] = [];
   recovered = 0;
   touched = false;
+  touchedStack = false;
   lifted = false;
   private turnTarget = 0;
   private angle = 0;
@@ -60,6 +61,7 @@ export class Machine {
   nudgeTravel = 0;
   moved = false;
   private neutral = false;
+  private contactHeight = 0;
   private startPositions = new Map<Toy, V>();
   links = Array.from({ length: 9 }, () => {
     const body = this.world.createRigidBody(
@@ -173,6 +175,23 @@ export class Machine {
     this.toys.push(toy);
     return toy;
   }
+  // A refill is an idle-only operation. Clear handles and the last delivery
+  // together so an old observation cannot count against the next pile.
+  clearBed() {
+    if (!this.ready || this.turning) return false;
+    for (const toy of this.toys) this.world.removeRigidBody(toy.body);
+    this.toys.length = this.awards.length = this.grips.length = 0;
+    this.startPositions.clear();
+    this.liftStart.clear();
+    this.claw.copy(home);
+    this.previous.copy(home);
+    this.parked = this.turnTarget = this.angle = this.twist = 0;
+    this.close.fill(0);
+    this.give.fill(0);
+    this.change("READY");
+    this.pose(true);
+    return true;
+  }
   get ready() {
     return this.state === "READY" || this.state === "POSITIONING";
   }
@@ -183,6 +202,7 @@ export class Machine {
     this.state = "POSITIONING";
   }
   private change(state: State) {
+    if (state === "CONTACT") this.contactHeight = this.claw.y;
     this.state = state;
     this.clock = 0;
     this.from.copy(this.claw);
@@ -206,7 +226,7 @@ export class Machine {
     this.startPositions.clear();
     for (const t of this.toys) this.startPositions.set(t, v(t.body.worldCom()));
     this.awards = [];
-    this.touched = this.lifted = false;
+    this.touched = this.lifted = this.touchedStack = false;
     this.liftStart.clear();
     this.change("DESCENDING");
     return true;
@@ -381,7 +401,6 @@ export class Machine {
   // travel budget even on a reversal. No impulse is applied to a prize.
   private nudge(x: number, z: number) {
     const power = Math.hypot(x, z);
-    if (!this.neutral || power < 0.08 || this.nudgeTravel >= 0.15) return;
     const d = Math.min(0.15 - this.nudgeTravel, dt * 0.24 * Math.min(1, power));
     const tx = clamp(this.claw.x + (d * x) / power, -1.035, 1.035);
     const tz = clamp(this.claw.z + (d * z) / power, -0.64, 0.64);
@@ -415,6 +434,7 @@ export class Machine {
           obstructed = true;
         }).keys()) {
           blocked.add(k);
+          if (t.body.worldCom().y > 0.6) this.touchedStack = true;
           const q = t.body.rotation();
           // The local Y axis has tipped over 60 degrees from vertical.
           // A crosswise body can brace one pad above the others.
@@ -428,8 +448,21 @@ export class Machine {
       }
     }
     if (blocked.size || obstructed) this.touched = true;
-    if (pushing && !obstructed && this.touched && (pushX || pushZ))
-      this.nudge(pushX, pushZ);
+    if (
+      pushing &&
+      this.touched &&
+      this.neutral &&
+      Math.hypot(pushX, pushZ) >= 0.08 &&
+      this.nudgeTravel < 0.15
+    ) {
+      if (!obstructed) this.nudge(pushX, pushZ);
+      else {
+        // A loaded pad brakes the carriage. Ease the cable up a few cm
+        // before trying to sweep again, instead of pushing through a stack.
+        const room = Math.min(home.y, this.contactHeight + 0.055) - this.claw.y;
+        if (room > 0) this.claw.y += Math.min(room, dt * 0.19);
+      }
+    }
     switch (this.state) {
       case "DESCENDING":
         if (this.turning) break;

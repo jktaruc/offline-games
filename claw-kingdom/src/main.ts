@@ -18,7 +18,7 @@ import {
 } from "lucide";
 import R from "@dimforge/rapier3d-compat";
 import { Machine, dt } from "./machine";
-import { fill } from "./bed";
+import { refills } from "./bed";
 import { prizes } from "./prizes";
 import { createView, GraphicsError } from "./view";
 import { controls, $ } from "./input";
@@ -99,11 +99,12 @@ async function init() {
   if (!profile) notify("Storage unavailable · session only");
   const save = () => write().catch(() => notify("Could not save progress"));
   const sim = new Machine();
-  fill(sim);
+  const refill = refills(sim);
+  refill(!data.attempts);
   const view = await createView(sim);
   const debug =
     import.meta.env.DEV && location.search.includes("lab")
-      ? (await import("./lab")).lab(view, sim)
+      ? (await import("./lab")).lab(view, sim, refill)
       : null;
   const fx = new AudioFX();
   let dirty = true,
@@ -120,9 +121,11 @@ async function init() {
       "Move the joystick toward the bear",
       "Check depth on the map or tap Top",
       "Turn the fingers into gaps · Tap Drop",
-      data.practice
-        ? "Free Play · Unlimited drops"
-        : "Drag to inspect · Pinch to zoom",
+      sim.toys.length <= 12
+        ? "Pause to refill for free"
+        : data.practice
+          ? "Free Play · Unlimited drops"
+          : "Drag to inspect · Pinch to zoom",
     ][step];
   };
   function updateHUD() {
@@ -184,19 +187,39 @@ async function init() {
     modal.showModal();
     fx.level(0);
   };
+  function freshPile() {
+    if (!refill()) return;
+    seen = 0;
+    charged = false;
+    step = 3;
+    dirty = true;
+    updateHUD();
+    if (modal.open) modal.close();
+    notify("Fresh pile · 17 plush toys");
+  }
+  function offerRefill() {
+    open(
+      "Refill the machine?",
+      '<p>Replace the current pile with 17 freshly shuffled toys. Your collection and tokens stay the same.</p><button class="primary" id="shuffle">Refill for free</button><button id="keep">Keep digging</button>',
+    );
+    $("shuffle").onclick = freshPile;
+    $("keep").onclick = () => modal.close();
+  }
   function pause() {
     open(
       "Paused",
-      '<button class="primary" id="resume">Resume</button><button id="how">How to play</button><button id="mode">Play mode</button>',
+      '<button class="primary" id="resume">Resume</button><button id="how">How to play</button><button id="mode">Play mode</button><button id="refill">Refill machine</button>',
     );
     $("resume").onclick = () => modal.close();
     $("how").onclick = help;
     $("mode").onclick = modes;
+    $("refill").disabled = !sim.ready || sim.turning;
+    $("refill").onclick = offerRefill;
   }
   function help() {
     open(
       "Classic claw",
-      '<p>Move with the joystick, arrows or WASD. Try the bear in the front row.</p><p>Match the gold ring to a plush on the map. Top gives a closer look. Use Turn or R to twist the fingers 30° into gaps between toys.</p><p>Drag to look around or pinch to zoom. Front resets your view.</p><p>Tap Drop or press Space. To shift a toy, hold a direction as the fingers touch it. Only prizes that fall into the left chute count.</p><button class="primary" id="go">Play</button>',
+      '<p>Move with the joystick, arrows or WASD. Start with an exposed toy in front.</p><p>Match the gold ring to a plush on the map. Top gives a closer look. Use Turn or R to twist the fingers 30° into gaps between toys.</p><p>Drag to look around or pinch to zoom. Front resets your view.</p><p>Tap Drop or press Space. For a buried prize, aim just behind the toy on top. Release the stick after dropping, then pull toward a gap as the fingers touch.</p><p>Only prizes that fall into the left chute count. Pause to refill for free.</p><button class="primary" id="go">Play</button>',
     );
     $("go").onclick = () => modal.close();
   }
@@ -261,7 +284,7 @@ async function init() {
   $("settings").onclick = () => {
     open(
       "Settings",
-      '<button id="how">How to play</button><small>Claw Kingdom · Ronin Lab · 0.1.4</small>',
+      '<button id="how">How to play</button><small>Claw Kingdom · Ronin Lab · 0.1.5</small>',
     );
     $("how").onclick = help;
     for (const [key, label] of [
@@ -399,13 +422,14 @@ async function init() {
                 ? "Slipped · Aim closer to the centre"
                 : sim.moved
                   ? "Prize shifted · Try the new gap"
-                  : sim.touched
-                    ? "No hold · Turn into a gap"
-                    : "Empty grab · Check depth with Top",
+                  : sim.touchedStack
+                    ? "Nudge the top toy toward a gap"
+                    : sim.touched
+                      ? "No hold · Turn into a gap"
+                      : "Empty grab · Check depth with Top",
           );
         }
       }
-      if (sim.state === "READY" && !sim.toys.length) fill(sim);
     }
     if (sim.awards.length > seen) {
       const ids = sim.awards.slice(seen);
@@ -431,6 +455,10 @@ async function init() {
         true,
       );
     }
+    // Process the last chute crossing before discarding any body handles.
+    // A cleared bed refills automatically. Preserve progress on a buried
+    // prize until the player chooses to replace a partially cleared pile.
+    if (sim.ready && !sim.turning && !sim.toys.length) freshPile();
     if (!sim.ready) fx.motor(sim.state === "LIFTING" ? 255 : 121);
   }
   let hudState = "",

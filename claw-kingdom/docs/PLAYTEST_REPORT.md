@@ -1,3 +1,48 @@
+# Claw Kingdom 0.1.5 · Shuffled refills and buried toys
+
+[Previous fixed bed](playtest/0.1.4/front.webp) · [Opening pile](playtest/0.1.5/new-0.webp) · [First refill](playtest/0.1.5/new-1.webp) · [Second](playtest/0.1.5/new-2.webp) · [Third](playtest/0.1.5/new-3.webp) · [Overhead](playtest/0.1.5/top.webp) · [Refill choice](playtest/0.1.5/confirm.webp)
+
+**What to try** From the top view, turn a finger into the gap behind an upper toy. Release the stick after dropping. Pull toward an opening while the fingers touch, then inspect where the lower toy has moved. An exposed head can still have an arm trapped under a neighbour.
+
+**When the machine refills** A cleared bed automatically reloads. Choose Pause → Refill machine → Refill for free to replace a partial pile. Keep digging preserves the current arrangement. At 12 or fewer toys the mobile hint mentions the refill action. There is no automatic reshuffle after a miss or a partial win. This lets players build on their work. A page reload deals a new pile and restores the saved book and balance.
+
+## Designing the piles
+
+The previous machine always presented the same 17 poses. The updated one uses 40 distinct Rapier-settled arrangements, drawn without replacement within a session. Every deal has all ten designs and seven extra copies. Positions and rotations also vary slightly per toy on each draw. The first joystick lesson chooses among eight arrangements with a visible front bear. This only selects an opening position. It does not set the outcome.
+
+The generator simulated 428 candidates. It rejected 309 for claw clearance, 31 for continued motion, 22 for obstructed tutorial starts, 14 for losing or resetting a body, nine for insufficient layering or tilt and three near the chute lip. No grab or payout was used to accept a layout. Four passes over all 40 accepted piles left all 17 bodies in the machine with no unattended deliveries or resets. One pile needed more than 210 ticks to sleep. The local mean refill cost was about 8 ms in that Node run, including eight warm-up ticks. This is separate from rendering.
+
+## Physical tests
+
+Across the [80 front-toy attempts](playtest/0.1.5/front.csv), aiming at the actual centre of mass delivered the intended toy on 14/40 layouts, compared with 1/40 when aiming 30 cm right. The rails left up to 9.91 cm of error in the centred group. Each comparison uses the same settled stock, default wrist angle and no steering. These fixed targets are a positioning check, not a player win-rate estimate.
+
+For the [buried targets](playtest/0.1.5/dig.csv), the test scanned all 40 piles. Nineteen had an upper head or torso obstructing a vertical pad path through a lower toy's head. In these cases the mass centres were at least 28 cm apart vertically. The script tracked the exact body through up to six attempts per run and stopped on delivery. It compared identical movement and turns with or without steering toward the front on drops 1 and 4. No prize was teleported or removed by the test. The [old pressure brake](playtest/0.1.5/prior.csv) was also replayed on the new layouts.
+
+| Measure | No steering | Steering with old brake | Steering with cable relief |
+| --- | ---: | ---: | ---: |
+| First drop with lateral travel | 0/19 | 15/19 | 19/19 |
+| First drop removed blocker or moved it at least 8.5 cm | 12/19 | 12/19 | 15/19 |
+| First drop delivered the blocker | 5/19 | 8/19 | 10/19 |
+| First drop cleared the line to the head | 15/19 | 17/19 | 16/19 |
+| Exact buried toy delivered in up to six drops | 2/19 | 6/19 | 5/19 |
+
+The strongest gain was control under pressure. The old brake could cancel a whole nudge. Now the cable can take up 5.5 cm when the player holds a direction against an obstruction. Horizontal travel remains capped at 15 cm. In layout 9 a nudge and a 30° turn delivered the covering rabbit, then another 30° turn freed the dog underneath on drop two. The same target took four drops with the old brake. Layout 33 went the other way. The old brake delivered the dragon in six and the new one missed it. This small comparison does not establish an improvement in overall buried-prize win rate.
+
+Two further checks restricted cable relief to upper toys, then to upper toys only before horizontal movement began. Both retrieved 5/19 buried toys. The second moved or removed 14 blockers. Kept the pressure-based rule because it provided consistent steering without a hidden height threshold. The higher-contact flag only changes the miss hint. See [mechanical limits](PHYSICS_DESIGN.md).
+
+## Verification
+
+* 674 controlled drops comprised 324 reference attempts, 80 front comparisons, 210 digging attempts and [60 side pushes](playtest/0.1.5/push.csv). 204 drops delivered 207 toys and 470 missed. No stuck attempts, invalid awards or recoveries observed. Reference awards matched 0.1.4 individually. The old brake, alternative implementations, setup and unit runs are excluded.
+* The [packaged browser session](playtest/0.1.5/browser.csv) used ordinary joystick, key, Turn, Drop and pause controls. Read-only scene observations informed aiming. In 20 consecutive attempts there were four deliveries and 16 misses, including 11 misses in a row. Drop 20 delivered two prizes. Offline reload, free refill and one more drop brought the total to six toys in 21 drops. The interrupted next drop and browser restart preserved the book, zero tokens, Free Play and preferences. No page errors or console warnings in this session.
+* 17 unit checks and 22 browser tests passed. The collection regression pins the random seed for a repeatable bear test. The 21-drop session used live randomisation. A separate developer lab check observed the final toy crossing the chute, one token spent, one book entry and a new 17-toy pile with 27 bodies and no remaining grips. The catalogue test verified the first tile, 17 new instances on confirmation, the same instances on cancellation and no balance change. The local static host returned 404 for the browser's default /favicon.ico request outside the game path. The game icon and all game files loaded.
+* Visually reviewed the catalogue, four consecutive piles, the refill confirmation, the top and side views and seven screen sizes in Chromium and WebKit. The chute, controls and upper layer are visible. Front can hide the lower layer, so inspect from above or the side before nudging.
+* The bundle contains 22 cached resources and 7,552,742 bytes, up 47,050 bytes. Chromium SwiftShader at 390 × 844 reached interaction in 3.96 s during concurrent tests. The first frame had 104 draws and 134,780 triangles. The reference sweep used about 0.27 ms per physics step on this busy host. Software timing does not predict phone frame rate.
+
+**Preview decision** Keep the classic machine in player review. Check long miss sequences, clearing near the back rail, discoverability of the directional nudge and actual phone GPU cost. Human enjoyment and physical iOS and Android testing remain pending. The updated game and catalogue belong on GitHub Pages. No itch upload or secondary feature work was performed.
+
+---
+
+
 # Claw Kingdom 0.1.4 · a fuller classic machine
 
 [Previous bed](playtest/0.1.3/front.webp) · [New bed](playtest/0.1.4/front.webp) · [Side](playtest/0.1.4/side.webp) · [Balance map](playtest/0.1.4/map.webp) · [Turn at 60°](playtest/0.1.4/turn.webp) · [Landscape](playtest/0.1.4/landscape.webp)

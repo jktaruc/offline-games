@@ -1,6 +1,14 @@
-# Claw Kingdom · 0.1.4 · vertical slice awaiting review
+# Claw Kingdom · 0.1.5 · vertical slice awaiting review
 
 Phase 0, the Milestone A physics prototype and the Milestone B first playable are implemented. See [test evidence and screenshots](TEST_REPORT.md), [architecture and commands](ARCHITECTURE.md), [physics](PHYSICS_DESIGN.md), [asset rights](ASSET_GUIDELINES.md) and [budget](CREDIT_BUDGET.md).
+
+## 0.1.5 classic machine
+
+[Playtest report](PLAYTEST_REPORT.md) · [Screenshots and records](playtest/0.1.5/) · [Mechanism](PHYSICS_DESIGN.md)
+
+The Offline Games homepage now links to the game. The classic machine draws from 40 settled layouts and varies position and yaw per toy. It refills when empty or through Pause → Refill machine. Each pile has 17 toys from ten designs. A deliberate nudge can ease cable tension at a jam. Save v2, awards and grip limits are unchanged. The service worker uses `claw-kingdom-5863e705496f12-input2` with 22 files totalling 7,552,742 bytes.
+
+All 17 unit and 22 browser tests passed. The 674 controlled drops had no recorded recovery. A blocker moved at least 8.5 cm or left the bed in 15/19 steered attempts, up from 12/19. Retrieving the exact buried toy within six attempts was still hard at 5/19, previously 6/19 with steering. The local production playtest delivered six toys across 21 drops including offline replay. Visually checked four piles and both desktop and mobile layouts. Keep Milestone B in review, especially long miss sequences and performance on real phones. Run `node scripts/dig.mjs` and `node scripts/openers.mjs` for current layouts before changing forces.
 
 ## 0.1.4 classic machine
 

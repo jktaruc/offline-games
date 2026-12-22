@@ -1,15 +1,21 @@
-# Claw Kingdom 0.1.4
+# Claw Kingdom 0.1.5
 
 ## Working locally
 
 Use Node 22.12+ and Python 3. From claw-kingdom run npm ci then npm run dev. Open /offline-games/claw-kingdom/play.html for development. Append ?lab for live colliders, contact and grip readouts, repeatable single-toy drops, model rotation and PNG capture. Keep diagnostics out of distributed builds. The gallery uses a common orthographic scale. The lab uses the current browser profile so use an isolated test origin.
 
 - npm test runs the headless Rapier and save scenarios. The raw matrix goes to captures/physics.json.
-- With Node 24, run `node scripts/trials.mjs` to write the 324-case comparison to `captures/trials.json`. This uses a 36 cm rear step to preserve comparisons. Run `node scripts/angles.mjs` for the production pile, sideways and Turn scenarios and `node scripts/push.mjs` for paired flank approaches. See `captures/angles.json` and `captures/push.json` and the [playtest report](PLAYTEST_REPORT.md).
+- With Node 24, run `node scripts/trials.mjs` to write the 324-case comparison to `captures/trials.json`. This uses a 36 cm rear step to preserve comparisons. Run `node scripts/angles.mjs` for the frozen 0.1.4 pile, sideways and Turn scenarios and `node scripts/push.mjs` for paired flank approaches. See `captures/angles.json` and `captures/push.json` and the [playtest report](PLAYTEST_REPORT.md).
 - npm run build performs strict typechecking, Vite bundling and the Pages packaging step. Commit source plus index.html, sw.js, assets and art. The working Vite build directory alone is not a release.
 - npm run browser serves only the packaged game and local test fixtures. Set CHROMIUM to the Chromium executable if needed. WEBKIT=1 adds Playwright WebKit or use WEBKIT with a compatible executable path. Check captures and run python ../tools/sync-mobile-touch.py --only claw-kingdom --check.
 - For manual offline tests use node scripts/serve.mjs and http://127.0.0.1:4173/offline-games/claw-kingdom/. The test server substitutes a test-only cache prefix to exercise worker upgrades.
-- GitHub Pages serves main from / with .nojekyll. Release by a tested fast-forward respecting branch protections. No workflow change. Confirm the Pages build for the published SHA, open the game path with a fresh cache and recheck offline. No catalog edit is needed for a direct preview.
+- GitHub Pages serves main from / with .nojekyll. Release by a tested fast-forward respecting branch protections. No workflow change. Confirm the Pages build for the published SHA, open the game path with a fresh cache and recheck offline. The root index links to claw-kingdom/ with the existing 192 px icon. Test this link from the catalogue as well as the versioned direct URL.
+
+## Refilling the classic machine
+
+The production bed draws from `src/piles.json`. Run `node scripts/pack.mjs` with Node 24 only when the physical stock or geometry changes. It writes 40 independently shuffled and settled piles. The accepted piles are part of the versioned JavaScript bundle, so no network request or background simulation is needed at refill. Run `node scripts/openers.mjs` for paired front-toy aims in `captures/openers.json`. For covered-target trials run `node scripts/dig.mjs` and inspect `captures/dig.json`. `tests/classic.ts` preserves the old position and rotation fixtures.
+
+`src/bed.ts` owns the per-session shuffle and slightly varies positions and yaw on every draw. `src/machine.ts` only permits clearing the bed when idle and the wrist is stationary. `src/main.ts` credits chute entries before checking for an empty bed. Pause offers a free refill with a confirmation step for a partially filled machine. The player can continue working the same pile. The current arrangement, like earlier versions, is transient. A reload starts a new session. Save version 2 and the worker scope are unchanged.
 
 ## Startup and rendering failures
 

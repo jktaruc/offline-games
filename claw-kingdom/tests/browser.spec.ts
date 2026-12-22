@@ -72,6 +72,18 @@ test("keyboard and joystick, pause, cancel, collect, persist and replay offline"
   page,
   context,
 }, info) => {
+  // Pin only the layout seed in this collection regression. The grab
+  // still requires ordinary inputs, contacts, transport and chute entry.
+  await page.addInitScript(() => {
+    const random = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (array) => {
+      if (array instanceof Uint32Array && array.length === 1) {
+        array[0] = 1024;
+        return array;
+      }
+      return random(array);
+    };
+  });
   await start(page);
   await page.keyboard.down("s");
   await expect(page.locator("#status")).toHaveText("Aim");
@@ -94,6 +106,7 @@ test("keyboard and joystick, pause, cancel, collect, persist and replay offline"
   await expect(page.locator("#drop")).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(page.getByText("Paused")).toBeVisible();
+  await expect(page.locator("#refill")).toBeDisabled();
   await page.locator("#resume").tap();
   await expect(page.locator("#status")).toHaveText(/Lift|Carry/, {
     timeout: 25000,
@@ -136,6 +149,12 @@ test("keyboard and joystick, pause, cancel, collect, persist and replay offline"
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator("#loader")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator("#book")).toContainText("1/10");
+  await expect(page.locator("#tokens span")).toHaveText("∞");
+  await page.locator("#pause").tap();
+  await page.locator("#refill").tap();
+  await page.locator("#shuffle").tap();
+  await expect(page.locator("#notice")).toContainText("17 plush");
   await expect(page.locator("#book")).toContainText("1/10");
   await expect(page.locator("#tokens span")).toHaveText("∞");
   await page.locator("#drop").tap();
@@ -402,4 +421,34 @@ test("wrist, optional depth map and quick empty return", async ({ page }) => {
   await expect(turn).toBeEnabled({ timeout: 25000 });
   await expect(page.locator("#tokens span")).toHaveText("11");
   await expect(page.locator("#book")).toContainText("0/10");
+});
+
+test("free refill replaces the pile only after confirmation", async ({
+  page,
+}) => {
+  await start(page);
+  const refill = async () => {
+    await page.locator("#pause").tap();
+    await page.locator("#refill").tap();
+    await expect(page.getByRole("heading")).toContainText(
+      "Refill the machine?",
+    );
+  };
+  await refill();
+  await page.locator("#keep").tap();
+  await expect(page.locator("dialog")).not.toBeVisible();
+  await expect(page.locator("#notice")).toBeHidden();
+  for (let i = 0; i < 3; i++) {
+    await refill();
+    await page.locator("#shuffle").tap();
+    await expect(page.locator("#notice")).toContainText("Fresh pile");
+    await expect(page.locator("#tokens span")).toHaveText("12");
+    await expect(page.locator("#book")).toContainText("0/10");
+    await expect(page.locator("#status")).toHaveText("Ready");
+  }
+  await page.locator("#turn").tap();
+  await expect(page.locator("#turn")).toBeEnabled();
+  await page.locator("#drop").tap();
+  await expect(page.locator("#drop")).toBeEnabled({ timeout: 30000 });
+  await expect(page.locator("#tokens span")).toHaveText("11");
 });

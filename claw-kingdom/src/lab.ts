@@ -1,11 +1,11 @@
 import * as T from "three";
-import { fill } from "./bed";
 import { prizes } from "./prizes";
 import { Machine, dt } from "./machine";
 import type { createView } from "./view";
 export function lab(
   view: Awaited<ReturnType<typeof createView>>,
   sim: Machine,
+  refill: () => boolean,
 ) {
   const { scene, renderer, models } = view;
   const panel = document.createElement("div");
@@ -67,13 +67,11 @@ export function lab(
     panel.append(b);
   };
   const setup = (mode: string) => {
-    if (!sim.ready) return;
-    for (const t of sim.toys) sim.world.removeRigidBody(t.body);
-    sim.toys = [];
     if (mode === "Stock") {
-      fill(sim);
+      refill();
       return;
     }
+    if (!sim.clearBed()) return;
     sim.add(
       prizes[selector.selectedIndex],
       0,

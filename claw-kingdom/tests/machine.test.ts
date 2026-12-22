@@ -1,7 +1,7 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { it, expect, beforeAll } from "vitest";
 import R from "@dimforge/rapier3d-compat";
-import { fill } from "../src/bed";
+import { fill } from "./classic";
 import { Machine, dt, home } from "../src/machine";
 import { sample, stock, layout, prizes } from "../src/prizes";
 import { migrate, settle, restore } from "../src/save";

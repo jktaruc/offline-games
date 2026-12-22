@@ -1,5 +1,5 @@
-const CACHE = "claw-kingdom-b2cd8b1766ee60-input2";
-const files = ["index.html","manifest.webmanifest","assets/arcade-D6XxylFu.webp","assets/fredoka-latin-600-normal-C4zohCW5.woff2","assets/fredoka-latin-600-normal-CcrEjrB4.woff","assets/lilita-one-latin-400-normal-87r-Z-Re.woff2","assets/lilita-one-latin-400-normal-DXkechA3.woff","assets/play-BOERqMa-.js","assets/play-C7Aj1Yb1.css","art/bear.webp","art/capybara.webp","art/cat.webp","art/dog.webp","art/dragon.webp","art/fox.webp","art/frog.webp","art/icon-192.png","art/icon-512.png","art/panda.webp","art/penguin.webp","art/plush.glb","art/rabbit.webp"];
+const CACHE = "claw-kingdom-5863e705496f12-input2";
+const files = ["index.html","manifest.webmanifest","assets/arcade-D6XxylFu.webp","assets/fredoka-latin-600-normal-C4zohCW5.woff2","assets/fredoka-latin-600-normal-CcrEjrB4.woff","assets/lilita-one-latin-400-normal-87r-Z-Re.woff2","assets/lilita-one-latin-400-normal-DXkechA3.woff","assets/play-C7Aj1Yb1.css","assets/play-DSfdqIz1.js","art/bear.webp","art/capybara.webp","art/cat.webp","art/dog.webp","art/dragon.webp","art/fox.webp","art/frog.webp","art/icon-192.png","art/icon-512.png","art/panda.webp","art/penguin.webp","art/plush.glb","art/rabbit.webp"];
 const scope = self.registration.scope;
 self.addEventListener("install", (event) =>
   event.waitUntil(

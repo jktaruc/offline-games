@@ -10,6 +10,12 @@ A driven hub and nine oriented capsule links share endpoints with the visible me
 
 READY or POSITIONING accepts a drop. DESCENDING, CONTACT, CLOSING, GRIPPING, LIFTING, TRANSPORTING, RELEASING, RETURNING and COMPLETE advance on fixed steps. RECOVERING clears the grip. A four-second state watchdog prevents indefinite motion. A pause stops ticking. The model approximates joints and fabric. Fine features like whiskers are decorative. Pad tolerance, compound shape fit and the visual match at shelf edges need continued review on real phones.
 
+## Shuffled refills and pressure relief in 0.1.5
+
+The generator in `scripts/pack.mjs` shuffles ten designs and seven extras. It sets each body's orientation about its own centre, settles the lower 13 for 130 ticks, drops the upper four and runs 410 more ticks. Reject lost or awake bodies, wells at risk of receiving a free toy, insufficient depth or tilt, and any collider higher than 1.278 m. A draw selects a settled pile without replacement in the current session, then adds independent x and z offsets up to 3 mm and a yaw variation of up to 0.023 radians per body. Each body stores its own transform for recovery. No part of the grip loop uses a random number.
+
+At the transition to CONTACT record the hub height. While the player deliberately steers, a blocked pad or hub still stops horizontal travel. The cable can now take up slack at 19 cm/s, limited to 5.5 cm above the measured contact height and never beyond the home position. Once clear, the carriage can continue using its remaining 15 cm travel. No upward assistance applies without input, after steering travel runs out, or during the grip and lift. Force, the two-contact test, rail constraints and awards are unchanged. A contact above a mass-centre height of 60 cm enables a tip about moving the top toy. That height does not control the motor.
+
 ## Angled pile and contact steering in 0.1.4
 
 The new cabinet has a 20 cm rear shelf, down from 36 cm, to leave room for a second layer. The middle step stays at 11.8 cm. The renderer, shadows, projected ring and rigid bed share the rear height. The 17 initial world poses in `src/bed.ts` were settled with Rapier before export. Rotation is a unit quaternion in XYZW order. Each body has its own original transform for recovery. Repeat designs share render resources and book entries. Each physical instance must enter the well separately.
