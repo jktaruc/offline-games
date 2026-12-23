@@ -1,3 +1,4 @@
+import { herbSpot } from './valley.js';
 const { sin, cos, PI, min, max, abs } = Math;
 export const clamp = (x, lo, hi) => min(hi, max(lo, x));
 const TAU = 2 * PI;
@@ -137,7 +138,7 @@ function shrine(art, x, y, size, t, lit) {
   }
 }
 function leaves(w, h, time, zone) {
-  const bamboo = zone !== 'road';
+  const bamboo = zone !== 'road' && zone !== 'bridge';
   for (let i = 0; i < 26; i++) {
     const u = (time * (0.038 + (i % 6) * 0.006) + i * 0.2743) % 1;
     let x = ((i * 343.35 + u * w * 0.8 + cos(i + time) * 16) % (w + 90)) - 35,
@@ -206,6 +207,8 @@ function fighters(g, f, art) {
   const hero =
     g.mode === 'loss' ? 5 : evade ? 4 : blocked ? 3 : hit ? (p < 0.17 ? 1 : p < 0.76 ? 2 : 0) : 0;
   if (cue) glow(mx, floor - height * 0.7, height * 0.62, kind === 'parry' ? '#ffa220a3' : '#74eaff99');
+  if (d.gale || d.shield)
+    glow(hx, floor - height * 0.48, height * 0.7, d.shield ? '#7bddfc9a' : '#fb47199a');
   actor(art, g.trial ? 'sentry' : 'mirror', enemy, mx, floor, height, -1);
   actor(art, 'samurai', hero, hx, floor, height, 1, evade ? 0.47 * sin(PI * p) : 0);
   if ((attack || hit) && p > 0.16 && p < 0.53) {
@@ -243,6 +246,27 @@ function fighters(g, f, art) {
     c.restore();
   }
 }
+function villager(art, index, x, y, h) {
+  const w = h * 0.5;
+  shadow(x, y, h * 0.68);
+  c.drawImage(art.people, 512 * index, 0, 512, 1024, x - w / 2, y - h, w, h);
+}
+function flowers(x, floor, h, t) {
+  glow(x, floor - h * 0.17, h * 0.28, '#b6f79098');
+  for (let i = 0; i < 13; i++) {
+    const dy = h * (0.12 + 0.12 * Math.abs(cos(i))),
+      dx = h * (0.14 * sin(i * 6.8) + 0.01 * sin(i + t * 3));
+    ink('#77a65b', [x, floor, x + dx, floor - dy], 2);
+    for (let j = 0; j < 5; j++)
+      circle(
+        x + dx + h * 0.02 * cos(j * 1.26),
+        floor - dy + h * 0.012 * sin(j * 1.26),
+        h * 0.014,
+        '#fffced',
+      );
+    circle(x + dx, floor - dy, h * 0.01, '#f9c255');
+  }
+}
 export function paint(ctx, g, f, art) {
   c = ctx;
   const { h, w, cam, screen, height, floor, unit } = f;
@@ -266,7 +290,8 @@ export function paint(ctx, g, f, art) {
   const fraction = cam / max(1, lengthOf(g.zone) * unit - w);
   const bh = max(h, w / 1.777) * (forest && !duel ? 1.18 : 1);
   const bw = bh * 1.777;
-  const offset = (bw - w) * (duel ? 0.5 : forest ? fraction : 0.18 + 0.64 * fraction);
+  const offset =
+    (bw - w) * (duel ? 0.5 : forest || g.zone === 'town' ? fraction : 0.18 + 0.64 * fraction);
   c.drawImage(art[g.zone], -offset, floor - 0.777 * bh, bw, bh);
   if (duel) {
     const fade = c.createLinearGradient(0, 0, 0, h * 0.38);
@@ -279,8 +304,16 @@ export function paint(ctx, g, f, art) {
       c.fillRect(0, 0, w, h);
     }
     fighters(g, f, art);
-  } else if (g.mode !== 'hana' && g.mode !== 'bell') {
-    if (forest) {
+  } else if (!['hana', 'sumi', 'toma', 'ren'].includes(g.mode)) {
+    if (g.zone === 'town') {
+      const y = floor - height * 0.1;
+      villager(art, 0, screen(209), y, height * 0.89);
+      villager(art, 1, screen(510), y, height * 0.86);
+      glow(screen(865), floor - height * 0.45, height * 0.45, '#ffbd463e');
+    } else if (g.zone === 'bridge') {
+      if (!g.crossing) villager(art, 2, screen(771), floor, height);
+    } else if (forest) {
+      if (g.herb === 'asked') flowers(screen(herbSpot), floor, height, time);
       g.lights.forEach((pos, i) => {
         const x = screen(pos);
         if (abs(x - w / 2) < w * 0.7)

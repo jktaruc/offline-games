@@ -1,8 +1,16 @@
+import { origins, swords, purse, equip, unpack, lightCount } from './valley.js';
 // XP comes from unique milestones. Reloading an old checkpoint or revisiting a
 // lantern can never award the same experience twice.
 export function stats(g) {
-  const lights = [1, 2, 4].filter((bit) => g.found & bit).length;
-  const xp = 25 * (lights + Number(g.prayed) + Number(g.bell));
+  const lights = lightCount(g);
+  const xp =
+    25 *
+    (lights +
+      Number(g.prayed) +
+      Number(g.bell) +
+      Number(g.herb === 'given') +
+      Number(!!g.crossing) +
+      Number(!!g.forged));
   const level = 1 + Math.floor(xp / 50);
   const skills = g.skills;
   return {
@@ -18,12 +26,15 @@ export function stats(g) {
       (skills.includes('focus') ? 0.25 : 0) +
       (g.gear === 'jade' ? 0.25 : 0),
     heal: g.gear === 'bell',
+    opening: skills.includes('patience') ? 0.45 : 0,
   };
 }
 const perks = [
   ['heart', 'Vitality', '+1 health'],
   ['edge', 'Swordcraft', '+1 damage'],
   ['focus', 'Awareness', '+0.25 s to defend'],
+  ['patience', 'Patience', '+0.45 s to strike'],
+  ['resolve', 'Resolve', '+1 damage at 1 HP'],
 ];
 const items = [
   {
@@ -53,6 +64,7 @@ const items = [
 ];
 export function restore(g, save) {
   g.bell = !!save?.bell;
+  unpack(g, save);
   g.skills = [];
   const spent = Array.isArray(save?.skills) ? save.skills : [];
   g.skills = perks
@@ -61,9 +73,10 @@ export function restore(g, save) {
     .slice(0, stats(g).points);
   g.gear = items.find(({ id, owned }) => id === save?.gear && owned(g))?.id || '';
 }
-export function sheet(g, modal, onSave, onSeek) {
+export function sheet(g, modal, onSave, onSeek, onOrigin, onMap) {
   const redraw = () => {
     const s = stats(g);
+    const o = origins[g.origin];
     const atGate = ['ready', 'hana', 'loss'].includes(g.mode);
     const optional = g.bell
       ? 'Recovered the bell. You can ring it when the Mirror Ronin yields.'
@@ -72,8 +85,10 @@ export function sheet(g, modal, onSave, onSeek) {
         : 'Open the chest between the first two lanterns. Defeat its sentry to recover the bell.';
     modal.innerHTML = `
       <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
-      <small>Level ${s.level} · ${s.xp} XP</small>
+      <small>Level ${s.level} · ${s.xp} XP · ${purse(g)} mon</small>
       <h2 id="dialogTitle">Ronin’s journal</h2>
+      <div class="sheetTop">${o ? '<strong id="heroName"></strong>' : '<button id="past">Choose origin</button>'}<button id="showMap">Map & quests →</button></div>
+      ${o ? `<p class="tip">${o.art} · ${o.effect} once per duel</p>` : ''}
       <div class="record"><b>${s.life} health</b><b>${s.damage} damage</b><b>+${s.delay.toFixed(2)} s guard</b></div>
       <h3>Training · ${s.points} ${s.points === 1 ? 'point' : 'points'} left</h3>
       <div class="talents">${perks
@@ -82,7 +97,9 @@ export function sheet(g, modal, onSave, onSeek) {
           return `<button data-skill="${id}" aria-pressed="${active}" ${!active && !s.points ? 'disabled' : ''}>${label}<span>${bonus}</span></button>`;
         })
         .join('')}</div>
-      <p class="tip">${s.level === 3 ? 'Max level.' : s.level * 50 - s.xp + ' XP to level up.'} Tap a learned skill to refund it.</p>
+      <p class="tip">${s.level === 5 ? 'Max level.' : s.level * 50 - s.xp + ' XP to level up.'} Tap a learned skill to refund it.</p>
+      <h3>Weapons · ${swords[g.sword].name}</h3>
+      ${g.blades.map((id) => `<button data-sword="${id}" aria-pressed="${g.sword === id}"><svg><use href="#sword"/></svg><strong>${swords[id].name}<span>${swords[id].bonus}</span></strong><em>${g.sword === id ? 'Equipped' : 'Equip'}</em></button>`).join('')}
       <h3>Charms · Choose one</h3>
       ${items
         .map(({ id, tile, name, bonus, locked, owned }) => {
@@ -96,29 +113,46 @@ export function sheet(g, modal, onSave, onSeek) {
       <button id="return" class="brush">Back</button>`;
     modal.querySelector('#dismiss').onclick = modal.querySelector('#return').onclick = () =>
       modal.close();
+    if (o) modal.querySelector('#heroName').textContent = (g.alias || 'Ronin') + ' · ' + o.name;
+    else
+      modal.querySelector('#past').onclick = () => {
+        modal.close();
+        onOrigin();
+      };
+    modal.querySelector('#showMap').onclick = () => {
+      modal.close();
+      onMap();
+    };
     const seek = modal.querySelector('#seek');
     if (seek)
       seek.onclick = () => {
         modal.close();
         onSeek();
       };
-    for (const button of modal.querySelectorAll('[data-gear],[data-skill]')) {
+    for (const button of modal.querySelectorAll('[data-gear],[data-skill],[data-sword]')) {
       button.onclick = () => {
-        const { skill, gear } = button.dataset;
-        if (gear) g.gear = g.gear === gear ? '' : gear;
+        const { skill, gear, sword } = button.dataset;
+        if (sword) equip(g, sword);
+        else if (gear) g.gear = g.gear === gear ? '' : gear;
         else if (g.skills.includes(skill)) g.skills = g.skills.filter((x) => x !== skill);
         else if (s.points) g.skills.push(skill);
         const y = modal.scrollTop;
         onSave();
         redraw();
         modal
-          .querySelector(gear ? '[data-gear="' + gear + '"]' : '[data-skill="' + skill + '"]')
+          .querySelector(
+            sword
+              ? '[data-sword="' + sword + '"]'
+              : gear
+                ? '[data-gear="' + gear + '"]'
+                : '[data-skill="' + skill + '"]',
+          )
           .focus({ preventScroll: true });
         modal.scrollTop = y;
       };
     }
   };
-  modal.classList.add('journal');
+  modal.className = 'journal';
   modal.addEventListener('close', () => modal.classList.remove('journal'), { once: true });
   redraw();
   modal.showModal();

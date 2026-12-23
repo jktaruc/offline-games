@@ -1,5 +1,20 @@
 import { stats, restore, sheet } from './progression.js';
-const artKeys = ['road', 'forest', 'hero', 'moon', 'relics', 'samurai', 'mirror', 'stride', 'hana'];
+import { origins, pack, worldMap, chooseOrigin, routes, power, epilogue, herbSpot } from './valley.js';
+import { encounters } from './village.js';
+const artKeys = [
+  'people',
+  'town',
+  'bridge',
+  'road',
+  'forest',
+  'hero',
+  'moon',
+  'relics',
+  'samurai',
+  'mirror',
+  'stride',
+  'hana',
+];
 import { r as phaser } from './vendor/phaser.js';
 import { frame, paint, clamp, lengthOf, spriteSheet } from './paint.js';
 import { music, play, wake, toggle, silent } from './audio.js';
@@ -31,7 +46,7 @@ const g = {
   gear: '',
   skills: [],
   prayerUntil: 0,
-  seeking: false,
+  arrival: null,
   lights: [465, 1170, 1860],
 };
 const holds = new Map();
@@ -44,7 +59,8 @@ let f,
   marks = [],
   lockedUntil = 0,
   previousSize = '';
-const walking = () => g.mode === 'road' || g.mode === 'forest';
+const walking = () => routes.includes(g.mode);
+const npc = encounters(g, { panel, mode, record, play, travel: visit, battle });
 const allLit = () => g.found === 7;
 const storageKey = 'ronin-crossroads.checkpoint.v1';
 let save = null;
@@ -52,7 +68,7 @@ try {
   const raw = JSON.parse(localStorage.getItem(storageKey));
   if (
     raw &&
-    ['road', 'forest', 'hana', 'ready'].includes(raw.mode) &&
+    [...routes, 'hana', 'ready'].includes(raw.mode) &&
     Number.isFinite(raw.x) &&
     Number.isInteger(raw.found) &&
     raw.found >= 0 &&
@@ -65,6 +81,7 @@ function record(mode) {
   save = mode
     ? {
         mode,
+        ...pack(g),
         prayed: g.prayed,
         found: g.found,
         style: g.style,
@@ -84,7 +101,7 @@ function toast(message) {
   notice = 2.2;
 }
 function quiet() {
-  g.seeking = false;
+  g.arrival = null;
   holds.clear();
   g.target = null;
   g.walk = 0;
@@ -94,29 +111,80 @@ function journalLabel() {
   $('journal').innerHTML =
     icon('scroll') + '<span>Lv. ' + level + '</span>' + (points ? '<em>+' + points + '</em>' : '');
 }
+function saveSheet() {
+  play('select');
+  record(g.mode === 'loss' ? 'ready' : g.mode);
+  journalLabel();
+  if (g.mode === 'ready') updateSummary();
+}
+function origin() {
+  quiet();
+  chooseOrigin(g, modal, () => {
+    saveSheet();
+    toast(origins[g.origin].name + ' · ' + origins[g.origin].art + ' learned');
+  });
+}
+function map() {
+  if (modal.open || $('journal').hidden) return;
+  quiet();
+  worldMap(g, modal, visit);
+}
 function journal() {
   if (modal.open || $('journal').hidden) return;
   quiet();
-  sheet(
-    g,
-    modal,
-    () => {
-      play('select');
-      record(g.mode === 'loss' ? 'ready' : g.mode);
-      journalLabel();
-      if (g.mode === 'ready') updateSummary();
-    },
-    () => {
-      if (g.mode !== 'forest') {
-        g.x = 1660;
-        g.style = '';
-        mode('forest');
-      }
-      seekChest();
-    },
-  );
+  sheet(g, modal, saveSheet, () => visit('chest'), origin, map);
 }
 $('journal').onclick = journal;
+$('mapBtn').onclick = map;
+function visit(place) {
+  if (modal.open) return;
+  // A hidden, focused dialogue button can blur one frame later. Release
+  // its input before setting the destination, so travel isn't cancelled.
+  document.activeElement?.blur();
+  wake();
+  play('select');
+  g.flash = 0.5;
+  if (place === 'hana') {
+    if (allLit()) {
+      g.x = 2400;
+      meet();
+    }
+    return;
+  }
+  g.style = '';
+  g.dir = 1;
+  g.prayerUntil = 0;
+  if (['town', 'sumi', 'toma'].includes(place)) {
+    g.x = 350;
+    mode('town');
+    if (place === 'town') {
+      if (!g.origin) origin();
+    } else walkTo(place === 'sumi' ? 495 : 249, npc[place]);
+  } else if (place === 'bridge' || place === 'ren') {
+    g.x = 210;
+    mode('bridge');
+    if (place === 'ren') walkTo(665, npc.ren);
+  } else if (place === 'road') {
+    g.x = 465;
+    mode('road');
+  } else {
+    g.x =
+      place === 'chest'
+        ? 465
+        : place === 'herb'
+          ? 1050
+          : g.found & 4
+            ? 1860
+            : g.found & 2
+              ? 1170
+              : g.found & 1
+                ? 465
+                : 105;
+    mode('forest');
+    if (place === 'chest') seekChest();
+    if (place === 'herb') walkTo(herbSpot, npc.yarrow);
+  }
+}
 function mode(name) {
   quiet();
   g.mode = name;
@@ -127,13 +195,18 @@ function mode(name) {
     walk = walking(),
     battle = name === 'duel';
   g.zone =
-    g.trial || name === 'chest' || name === 'wonChest'
-      ? 'forest'
-      : title || name === 'road'
-        ? 'road'
-        : name === 'forest' || name === 'hana'
-          ? 'forest'
-          : 'moon';
+    g.trial === 'ren' || name === 'ren'
+      ? 'bridge'
+      : g.trial || ['chest', 'wonChest', 'hana', 'yarrow'].includes(name)
+        ? 'forest'
+        : ['toma', 'sumi'].includes(name)
+          ? 'town'
+          : title
+            ? 'road'
+            : walk
+              ? name
+              : 'moon';
+  visible('mapBtn', walk);
   visible('brand', title);
   visible('screen', title && !!document.fullscreenEnabled);
   visible('menu', !title);
@@ -159,7 +232,7 @@ function resumeRun() {
   g.flash = 0.55;
   g.x = save?.x ?? 465;
   g.trial = false;
-  g.seeking = false;
+  g.arrival = null;
   g.prayerUntil = 0;
   g.prayed = !!save?.prayed;
   g.found = save?.found ?? 0;
@@ -186,7 +259,7 @@ function arrive() {
       if (!g.gear) g.gear = 'jade';
       play('light');
       g.flash = 0.32;
-      toast('Pine jade · +1 health · 25 XP');
+      toast('Pine jade · +1 health · 4 mon');
       record('road');
       landmarks();
     }
@@ -198,10 +271,7 @@ function arrive() {
     }
     return;
   }
-  if (g.seeking && Math.abs(g.x - g.chest) < 15) {
-    chest();
-    return;
-  }
+  if (g.mode !== 'forest') return;
   g.lights.forEach((x, i) => {
     if (Math.abs(g.x - x) < 56 && !(g.found & (1 << i))) {
       g.found |= 1 << i;
@@ -212,10 +282,10 @@ function arrive() {
       const s = stats(g);
       toast(
         allLit()
-          ? 'Oni mask found · +25 XP'
+          ? 'Oni mask · +25 XP · 4 mon'
           : s.xp % 50 === 0
             ? 'Level ' + s.level + ' · Training point earned'
-            : 'Lantern lit · +25 XP',
+            : 'Lantern lit · +25 XP · 4 mon',
       );
     }
   });
@@ -225,12 +295,11 @@ function seekChest() {
   if (g.mode !== 'forest' || g.bell) return;
   if (Math.abs(g.x - g.chest) < 15) chest();
   else {
-    walkTo(g.chest);
-    g.seeking = true;
+    walkTo(g.chest, chest);
   }
 }
 function chest() {
-  g.seeking = false;
+  g.arrival = null;
   record('forest');
   panel(
     'chest',
@@ -259,7 +328,7 @@ function trialResult(won) {
     record('forest');
     panel(
       'wonChest',
-      'Side quest complete · +25 XP',
+      'Complete · +25 XP · 8 mon',
       'The temple bell',
       'The sentry bows. “Take it to Hana. Tell her I kept my word.” The bell is equipped. It will save you from one fatal blow.',
       [['Continue', () => mode('forest')]],
@@ -285,31 +354,58 @@ function trialResult(won) {
 }
 function landmarks() {
   journalLabel();
-  const road = g.mode === 'road';
-  $('area').textContent = road ? 'I  ·  The Crossroads' : 'II  ·  Bamboo Forest';
-  const count = g.lights.filter((x, i) => g.found & (1 << i)).length;
-  $('task').textContent = road
-    ? 'Enter the bamboo forest'
-    : allLit()
-      ? 'Speak with Hana'
-      : 'Light the lanterns · ' + count + ' / 3';
-  marks = road
-    ? [{ x: 880, label: 'Forest', action: 'To forest', lift: 0.45 }]
-    : g.lights
-        .map((x, i) => ({ x, label: 'Light', action: 'To light', i, lift: 0.86 }))
-        .filter((m) => !(g.found & (1 << m.i)))
-        .slice(0, 1);
-  if (road && !g.prayed) marks.push({ x: 146, label: 'Shrine', action: 'To shrine', lift: 0.78 });
-  if (!road && allLit()) marks.push({ x: 2440, label: 'Hana', action: 'Meet Hana', lift: 1.1 });
-  if (!road && !g.bell)
-    marks.push({ x: g.chest, label: 'Chest', action: 'Chest', lift: 0.45, optional: true });
+  const road = g.mode === 'road',
+    town = g.mode === 'town',
+    bridge = g.mode === 'bridge';
+  const count = stats(g).lights;
+  const title = {
+    road: 'I  ·  The Crossroads',
+    forest: 'II  ·  Bamboo Forest',
+    town: 'Reedbank village',
+    bridge: 'Kite bridge',
+  };
+  $('area').textContent = title[g.mode];
+  const mark = (x, label, lift, act, action = label) => ({ x, label, lift, act, action });
+  if (town) {
+    const smith = mark(249, 'Toma', 1.04, npc.toma, 'See Toma');
+    const healer = mark(495, 'Sumi', 1.04, npc.sumi, 'See Sumi');
+    const pass = mark(875, 'Bridge', 0.62, () => visit('bridge'), 'To bridge');
+    const priority =
+      g.crossing && !g.forged ? smith : g.herb !== 'given' ? healer : !g.crossing ? pass : smith;
+    $('task').textContent =
+      priority === smith ? 'Visit the forge' : priority === healer ? 'Speak to Sumi' : 'Meet Ren';
+    marks = [priority, ...[smith, healer, pass].filter((m) => m !== priority)];
+  } else if (bridge) {
+    $('task').textContent = g.crossing ? 'The road is open' : 'Free the rice carts';
+    marks = [
+      mark(665, g.crossing ? 'Crossing' : 'Ren', 1.07, npc.ren, g.crossing ? 'Inspect' : 'See Ren'),
+      mark(86, 'Village', 0.61, () => visit('town')),
+    ];
+    if (g.crossing) marks.reverse();
+  } else if (road) {
+    $('task').textContent = 'Enter the bamboo forest';
+    marks = [mark(880, 'Forest', 0.45, null, 'To forest')];
+    if (!g.prayed) marks.push(mark(146, 'Shrine', 0.78));
+    marks.push(mark(655, 'Village', 1.13, () => visit('town')));
+  } else {
+    $('task').textContent = allLit() ? 'Speak with Hana' : 'Light the lanterns · ' + count + ' / 3';
+    const light = g.lights.find((x, i) => !(g.found & (1 << i)));
+    marks = [
+      allLit()
+        ? mark(2440, 'Hana', 1.1, null, 'Meet Hana')
+        : mark(light, 'Light', 0.86, null, 'To light'),
+    ];
+    if (!g.bell && g.found) marks.push({ ...mark(g.chest, 'Chest', 0.45, chest), optional: true });
+    if (g.herb === 'asked')
+      marks.push({ ...mark(herbSpot, 'Yarrow', 0.42, npc.yarrow), optional: true });
+  }
   $('labels').replaceChildren();
   for (const marker of marks) {
     const b = document.createElement('button');
     b.innerHTML = '<span></span><i></i>';
     marker.b = b;
     b.setAttribute('aria-label', 'Walk to ' + marker.label);
-    b.onclick = marker.optional ? seekChest : () => walkTo(marker.x);
+    b.onclick = () => walkTo(marker.x, marker.act);
     if (marker.optional) b.className = 'side';
     $('labels').append(b);
   }
@@ -317,24 +413,33 @@ function landmarks() {
 }
 function positionMarks() {
   for (const m of marks) {
-    const x = f.screen(m.x);
-    if (m.optional) {
-      m.b.hidden = !g.found;
+    const x = f.screen(m.label === 'Sumi' ? 510 : m.label === 'Toma' ? 209 : m.x);
+    // Keep a local ingredient label from covering the pinned chest at the screen edge.
+    if (m.label === 'Yarrow') {
+      m.b.hidden = x < 32 || x > f.w - 32;
       if (m.b.hidden) continue;
     }
     const edge = x < 40 ? '← ' : x > f.w - 40 ? ' →' : '';
     const label = edge === '← ' ? edge + m.label : m.label + edge;
     if (m.b.firstChild.textContent !== label) m.b.firstChild.textContent = label;
-    m.b.style.left = clamp(x, 54, f.w - 54) + 'px';
-    const lift = m.optional && Math.abs(x - f.screen(g.x)) < f.height * 0.47 ? 1.09 : m.lift;
+    const centre = clamp(x, 54, f.w - 54);
+    m.b.style.left = centre + 'px';
+    let lift = m.optional && Math.abs(x - f.screen(g.x)) < f.height * 0.47 ? 1.09 : m.lift;
+    if (m.label === 'Bridge' && f.screen(510) > f.w - 150) lift = 1.04 + 58 / f.height;
+    if (m.label === 'Toma' && f.screen(495) < 125) lift = 0.56;
+    if (m.label === 'Yarrow' && centre < 156 && !g.bell) lift = 1.16;
     m.b.style.top = f.floor - f.height * lift + 'px';
   }
 }
-function walkTo(x) {
+function walkTo(x, arrival = null) {
   if (!walking() || modal.open) return;
-  g.seeking = false;
-  g.target = x;
   wake();
+  g.arrival = arrival;
+  g.target = x;
+  if (arrival && Math.abs(g.x - x) < 15) {
+    quiet();
+    arrival();
+  }
 }
 function travel(dt) {
   let direction = Math.sign([...holds.values()].reduce((a, v) => a + v, 0));
@@ -354,6 +459,11 @@ function travel(dt) {
     g.step += (Math.abs(g.x - old) * f.unit * 6.3) / f.height;
     if (Math.floor(step / Math.PI) !== Math.floor(g.step / Math.PI)) play('step');
     arrive();
+    if (g.arrival && g.target === null) {
+      const next = g.arrival;
+      g.arrival = null;
+      next();
+    }
   }
   g.walk = clamp(g.walk + (old === g.x ? -1 : 1) * dt * 11, 0, 1);
 }
@@ -362,10 +472,26 @@ function panel(id, eyebrow, title, copy, buttons) {
   const box = document.createElement('div');
   box.className = 'panel';
   box.innerHTML = '<small>' + eyebrow + '</small><h2>' + title + '</h2><p>' + copy + '</p>';
-  for (const [label, act, detail] of buttons) {
+  const speaker = ['sumi', 'ren', 'toma'].includes(id);
+  if (speaker) {
+    $('story').className = 'speaker ' + id;
+    // Player names are plain text, including when loaded from storage.
+    if (g.alias && copy.startsWith('“')) {
+      box.querySelector('p').textContent =
+        '“' +
+        g.alias +
+        ', ' +
+        (copy[1] === 'I' && copy[2] === ' ' ? copy[1] : copy[1].toLowerCase()) +
+        copy.slice(2);
+    }
+  }
+  for (const [label, act, detail, disabled = false] of buttons) {
     const b = document.createElement('button');
-    b.className = detail ? 'choice' : 'brush';
-    b.innerHTML = label + (detail ? '<span>' + detail + '</span>' : icon('next'));
+    b.disabled = disabled;
+    b.className =
+      detail || ((speaker || id === 'yarrow') && box.querySelector('button')) ? 'choice' : 'brush';
+    b.innerHTML =
+      label + (detail ? '<span>' + detail + '</span>' : b.className === 'brush' ? icon('next') : '');
     b.onclick = () => {
       if (g.mode !== id || modal.open || performance.now() < lockedUntil) return;
       wake();
@@ -416,15 +542,21 @@ function brief() {
   updateSummary();
 }
 function makeDuel() {
-  const { life, damage, delay, heal } = stats(g);
+  const { life, damage, delay, heal, opening } = stats(g);
+  const hp = g.trial === 'ren' ? 12 : g.trial ? 4 : 8;
   return {
     phase: 'rest',
     duration: 1,
     left: 1,
     life,
     maxLife: life,
-    hp: g.trial ? 4 : 8,
-    maxHP: g.trial ? 4 : 8,
+    hp,
+    maxHP: hp,
+    hits: 0,
+    artUsed: false,
+    shield: false,
+    gale: false,
+    opening,
     damage,
     delay,
     heal,
@@ -463,21 +595,60 @@ function battle() {
   g.flash = 0.55;
   g.duel = makeDuel();
   bars();
-  $('foe').innerHTML = g.trial ? 'Sentry' : 'Mirror<span class="long"> Ronin</span>';
-  phase('rest', 1.55, g.trial ? 'Forest sentry' : 'Read the blade');
+  visible('art', !!g.origin);
+  updateArt();
+  $('foe').innerHTML =
+    g.trial === 'ren' ? 'Ren' : g.trial ? 'Sentry' : 'Mirror<span class="long"> Ronin</span>';
+  phase('rest', 1.55, g.trial === 'ren' ? 'Kite bridge' : g.trial ? 'Forest sentry' : 'Read the blade');
 }
+function updateArt() {
+  if (!g.origin) return;
+  const d = g.duel,
+    role = origins[g.origin];
+  const label = d.shield ? 'Guard active' : d.gale ? 'Strike +2' : d.artUsed ? 'Used' : role.effect;
+  $('art').innerHTML = role.art + '<span>' + label + '</span>';
+  $('art').disabled =
+    d.artUsed || d.life <= 0 || d.hp <= 0 || (g.origin === 'monk' && d.life === d.maxLife);
+}
+function useArt() {
+  if (!g.origin || g.mode !== 'duel' || modal.open || $('art').disabled) return;
+  const d = g.duel;
+  d.artUsed = true;
+  if (g.origin === 'guard') d.shield = true;
+  if (g.origin === 'blade') d.gale = true;
+  if (g.origin === 'monk') {
+    d.life = Math.min(d.maxLife, d.life + 2);
+    bars();
+  }
+  play('light');
+  g.flash = 0.18;
+  updateArt();
+}
+$('art').onclick = useArt;
 function defend() {
   const d = g.duel;
   const success = d.kind === d.defense;
   phase('clash', 0.56, success ? (d.kind === 'parry' ? 'Parried' : 'Evaded') : 'Wounded');
   if (!success) {
-    if (d.life === 1 && d.heal) {
+    const wounds = g.trial === 'ren' && d.turn % 3 === 0 ? 2 : 1;
+    if (d.shield) {
+      d.shield = false;
+      play('parry');
+      phase('clash', 0.65, 'Guarded');
+      updateArt();
+      return;
+    }
+    if (d.life <= wounds && d.heal) {
+      d.life = 1;
+      bars();
+      updateArt();
       d.heal = false;
       play('bell');
       phase('clash', 0.85, 'Bell · Saved');
       return;
     }
-    d.life--;
+    d.life = Math.max(0, d.life - wounds);
+    updateArt();
     g.flash = 0.36;
     bars();
     play('hurt');
@@ -492,8 +663,12 @@ function action(key) {
     d.defense = key;
     defend();
   } else if (d.phase === 'open' && key === 'strike') {
-    d.hp = Math.max(0, d.hp - d.damage);
-    phase('hit', 0.6, 'Counter  −' + d.damage);
+    const damage = power(g, d) + Number(d.life === 1 && g.skills.includes('resolve'));
+    d.hits++;
+    d.gale = false;
+    d.hp = Math.max(0, d.hp - damage);
+    updateArt();
+    phase('hit', 0.6, 'Counter  −' + damage);
     bars();
     play('hit');
     g.flash = 0.2;
@@ -514,7 +689,8 @@ function fight(dt) {
       phase(
         'cue',
         1.18 - Math.min(d.turn * 0.085, 0.35) + d.delay,
-        d.kind === 'parry' ? 'Parry' : 'Dodge',
+        (d.kind === 'parry' ? 'Parry' : 'Dodge') +
+          (g.trial === 'ren' && d.turn % 3 === 2 ? ' · Heavy' : ''),
         d.kind,
       );
       d.turn++;
@@ -524,6 +700,10 @@ function fight(dt) {
       break;
     case 'clash':
       if (d.life === 0) {
+        if (g.trial === 'ren') {
+          g.trial = false;
+          return npc.result(false);
+        }
         if (g.trial) return trialResult(false);
         panel(
           'loss',
@@ -535,7 +715,7 @@ function fight(dt) {
             ['Change style', meet, 'Train with Hana again'],
           ],
         );
-      } else if (d.kind === d.defense) phase('open', 1.18, 'Strike', 'strike');
+      } else if (d.kind === d.defense) phase('open', 1.18 + d.opening, 'Strike', 'strike');
       else phase('rest', 0.85, 'Recover');
       break;
     case 'open':
@@ -543,6 +723,10 @@ function fight(dt) {
       break;
     case 'hit':
       if (d.hp === 0) {
+        if (g.trial === 'ren') {
+          g.trial = false;
+          return npc.result(true);
+        }
         if (g.trial) return trialResult(true);
         play('win');
         panel(
@@ -568,7 +752,8 @@ function peace() {
     'peace',
     'Journey complete · Hidden ending',
     'The fourth flame',
-    'A single note. The armor falls away. Hana runs past you and catches her brother before he hits the stones. At sunrise, three travelers leave the pass.',
+    'A single note. The armor falls away. Hana runs past you and catches her brother before he hits the stones. At sunrise, three travelers leave the pass.' +
+      epilogue(g),
     [
       ['Walk again', resumeRun],
       ['Title screen', () => mode('title'), 'Return to the crossroads'],
@@ -582,9 +767,10 @@ function end(spare) {
     spare ? 'spare' : 'blade',
     'Journey complete',
     spare ? 'Ronin Reborn' : 'Blade Ascendant',
-    spare
+    (spare
       ? 'Your hands meet. The reflection becomes your shadow once more. At dawn, two sets of footprints lead out of the forest. Hana walks beside you.'
-      : 'The mirror scatters into a thousand moons. You sheath your blade. Somewhere among the bamboo a fourth lantern catches fire.',
+      : 'The mirror scatters into a thousand moons. You sheath your blade. Somewhere among the bamboo a fourth lantern catches fire.') +
+      epilogue(g),
     [
       ['Walk again', resumeRun],
       ['Title screen', () => mode('title'), 'Return to the crossroads'],
@@ -593,6 +779,7 @@ function end(spare) {
 }
 function showMenu(help = false, restart = false) {
   quiet();
+  modal.className = '';
   modal.innerHTML =
     '<button id="dismiss" aria-label="Close">' +
     icon('close') +
@@ -626,7 +813,7 @@ function showMenu(help = false, restart = false) {
     add('Cancel', () => {});
   } else if (help) {
     content.innerHTML +=
-      '<p><b>Walk</b> · Tap a destination or hold the arrows. On a keyboard, use A / D or ← / →. Space follows the objective.</p><p><b>Explore</b> · Visit the shrine for an extra life. Walk past all three lanterns to light them and find Hana.</p><p><b>Journal (I)</b> · Tap your level to train or equip a charm. Seek the guarded chest between the first two lanterns to find Hana’s lost bell.</p><p><b>Duel</b> · Tap Parry (J) on gold, Dodge (K) on blue. When Strike (L) lights up, tap it to counter. One press per signal.</p><p><b>Pause</b> · Tap Ⅱ or press Esc. Returning to the title during a duel restarts that duel from the gate.</p>';
+      '<p><b>Walk</b> · Tap a destination or hold the arrows. On a keyboard, use A / D or ← / →. Space follows the objective.</p><p><b>Explore</b> · Visit the shrine for an extra life. Walk past all three lanterns to light them and find Hana.</p><p><b>Map (M)</b> · Travel to Reedbank to name your ronin and choose an origin. Tap a quest to follow it. Toma trades swords for mon earned from the shrine, lanterns and quests.</p><p><b>Combat art (U)</b> · Tap the art above your controls once per duel. Monks can heal after taking damage.</p><p><b>Journal (I)</b> · Tap your level to train or equip a charm. Seek the guarded chest between the first two lanterns to find Hana’s lost bell.</p><p><b>Duel</b> · Tap Parry (J) on gold, Dodge (K) on blue. When Strike (L) lights up, tap it to counter. One press per signal.</p><p><b>Pause</b> · Tap Ⅱ or press Esc. Returning to the title takes you back to the checkpoint before a duel.</p>';
     add(g.mode === 'title' ? 'Back' : 'Resume', () => {}, 'brush');
   } else {
     add('Resume', () => {}, 'brush');
@@ -658,7 +845,7 @@ $('audio').onclick = () => {
 $('screen').onclick = async () => {
   if (!(await input.fullscreen())) toast('Fullscreen unavailable');
 };
-$('interact').onclick = () => walkTo(marks[0].x);
+$('interact').onclick = () => walkTo(marks[0].x, marks[0].act);
 for (const k of moves) $(k).onclick = () => action(k);
 for (const id of ['left', 'right']) {
   const release = (e) => holds.delete(e.pointerId);
@@ -666,7 +853,7 @@ for (const id of ['left', 'right']) {
     down(e) {
       if (!walking() || modal.open) return false;
       g.target = null;
-      g.seeking = false;
+      g.arrival = null;
       holds.set(e.pointerId, id === 'left' ? -1 : 1);
     },
     up: release,
@@ -687,6 +874,14 @@ $('stage').onclick = (e) => {
 };
 window.addEventListener('keydown', (e) => {
   if (modal.open || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.code === 'KeyM') {
+    map();
+    return;
+  }
+  if (e.code === 'KeyU' && !e.repeat) {
+    useArt();
+    return;
+  }
   if (e.code === 'KeyI') {
     journal();
     return;
@@ -709,7 +904,7 @@ window.addEventListener('keydown', (e) => {
   if (walking() && dir) {
     e.preventDefault();
     g.target = null;
-    g.seeking = false;
+    g.arrival = null;
     holds.set(e.code, dir);
   }
   if (e.repeat) return;

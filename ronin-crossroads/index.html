@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- ronin-touch:start -->
-<script type="application/json" id="ronin-touch-config">{"surfaces":"#game:is([data-mode=road],[data-mode=forest],[data-mode=duel]) #stage, #move button","tap":"button"}</script>
+<script type="application/json" id="ronin-touch-config">{"surfaces":"#game:is([data-mode=road],[data-mode=forest],[data-mode=town],[data-mode=bridge],[data-mode=duel]) #stage, #move button","tap":"button"}</script>
 <script>
 /* Ronin Lab mobile input. No input emulation on normal gestures.
    Opt into surfaces/controls, never the whole document or a scrollable menu. */
@@ -261,6 +261,7 @@
 <link rel="preload" as="image" href="art/hero.webp">
 <link rel="preload" as="image" href="art/ink.webp">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="valley.css">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
@@ -271,6 +272,7 @@
 <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.5" d="M8 5v14M16 5v14"/></symbol>
 <symbol id="next" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
 <symbol id="back" viewBox="0 0 24 24"><path d="M21 12H3m7-7-7 7 7 7"/></symbol>
+<symbol id="mapIcon" viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></symbol>
 <symbol id="scroll" viewBox="0 0 24 24"><path d="M6 16H3V6a2 2 0 0 1 4 0v12a2.5 2.5 0 0 0 2.5 2.5H19a2 2 0 0 0 2-2V16H11v2q0 2-2 2M5 4h11q2 0 2 2v10M10 8h5m-5 4h4"/></symbol>
 <symbol id="sword" viewBox="0 0 24 24"><path d="m2 22 6-6M5 13l6 6M7 15 18 3l4-1-1 4L9 17M3 19l2 2"/></symbol>
 <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 9 4c0 9-4 13-9 16-5-3-9-7-9-16Zm0 4v12"/></symbol>
@@ -299,6 +301,7 @@
    </div>
  </section>
  <button id="journal" aria-label="Ronin’s journal" hidden></button>
+ <button id="mapBtn" hidden><svg><use href="#mapIcon"/></svg>Map</button>
  <section id="travel" hidden>
    <div class="quest"><small id="area"></small><strong id="task"></strong></div>
    <div id="labels"></div>
@@ -314,6 +317,7 @@
      <div><span id="foe">Mirror Ronin</span><div id="enemy"></div></div>
    </div>
    <div id="call" aria-live="polite"><span></span><div></div></div>
+   <button id="art" hidden></button>
    <div id="combat">
     <button id="parry"><svg><use href="#shield"/></svg>Parry</button>
     <button id="dodge"><svg><use href="#jump"/></svg>Dodge</button>
