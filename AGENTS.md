@@ -1,14 +1,16 @@
-# Repository instructions for Codex
+# Repository instructions for offline-games
 
-These instructions apply to all Codex sessions and agents working in this repository.
+These instructions apply to Codex and all other contributors and agents working in this repository.
 
 ## Publish game updates
 
 Deployment is part of the definition of done for game implementation tasks. Automatically publish completed, tested updates to [GitHub Pages](https://jktaruc.github.io/offline-games/) without waiting for a separate upload request.
 
+GitHub Pages at `https://jktaruc.github.io/offline-games/` is the only default public host for this repository, including playable previews and prototypes. Publish previews at a separate path so they do not replace an existing release. Do not publish a public copy to OpenAI/ChatGPT Sites, itch.io, or another host unless the user explicitly requests that destination for that build. Local or private test runs are fine. If Pages is blocked, report the blocker instead of publishing elsewhere. Keep private or personalised builds unpublished unless the user explicitly approves public release.
+
 1. Run the relevant tests and any required build before publishing. Smoke-test the changed behavior in the affected games. Never deploy unfinished experiments or untested changes. If a test or build fails, fix the failure and rerun the checks before deploying.
 2. Commit only the intended changes and push them. Respect branch protections, required checks, reviews, and pull request rules. If a PR is required, open it and merge it once the requirements are met. Otherwise, a fast-forward push to `main` is sufficient.
-3. Use the existing GitHub Pages **pages build and deployment** workflow triggered by updates to `main`. Track the run for the resulting commit on `main`. Where possible, confirm it succeeds and check that each live game loads with the expected change.
+3. Use the repository’s GitHub Pages workflow triggered by updates to `main`. After Pages switches to the GitHub Actions source, use the **Mobile touch** workflow in `.github/workflows/mobile-touch.yml`; do not bypass its check. Track the run for the resulting commit on `main`. Where possible, confirm it succeeds and check that each live game loads with the expected change.
 4. Always include a clickable live link for each updated game in the final response. Use its actual path and the deployed commit hash as a cache-busting query parameter, e.g. `https://jktaruc.github.io/offline-games/<game>/?v=<deployed-sha>`. For the game catalog, use `https://jktaruc.github.io/offline-games/?v=<deployed-sha>`.
 
 Report the tests run and the deployment status. If publishing is blocked or verification is incomplete, explain what remains and label any link accordingly. Never claim an unpublished update is live.
