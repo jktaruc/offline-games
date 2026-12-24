@@ -5,6 +5,10 @@ const dir='/roots-of-the-barrio/';
 let revision=0;
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');
+ if(url.pathname==='/probe'){
+  res.setHeader('Content-Type','text/html');
+  return res.end('<title>Update observer outside the worker scope</title>');
+ }
  if(url.pathname==='/embed'){
   res.setHeader('Content-Type','text/html');
   return res.end('<iframe width="844" height="390" src="'+dir+'"></iframe>');
@@ -81,6 +85,16 @@ async function test(browser){
  await p.waitForFunction('s.plots[6].crop==="talong"',null,{timeout:2000});
  await p.goto(root+dir+'?v=sown');await ready();
  assert(await p.evaluate('s.plots[6].crop==="talong"&&!amt("seed_talong")&&!work'));
+ await p.evaluate('player.x=86;player.y=356;selectTool("hand");resize();update(0)');
+ await p.tap('#actionBtn');
+ await p.waitForFunction('s.gathered.bamboo0&&!work');
+ await p.evaluate('player.x=736;player.y=488;resize();update(0)');
+ await p.tap('[data-tool=rod]');
+ await p.tap('#actionBtn');
+ await p.waitForFunction(()=>{if(readyToReel()&&inZone(work.pos)){$('actionBtn').click();return true}});
+ await p.waitForFunction('s.fishCaught===1');
+ await p.goto(root+dir+'?v=river');await ready();
+ assert(await p.evaluate('s.gathered.bamboo0&&amt("bamboo")===1&&s.fishCaught===1&&amt("fish")===1&&!work'));
  await ctx.setOffline(false);
  await p.evaluate('inventory()');
  revision++;
@@ -89,15 +103,25 @@ async function test(browser){
  assert(await p.evaluate('uiOpen && !!document.querySelector(".item-grid")'));
  const other=await ctx.newPage();await other.goto(root+'/embed');
  const frame=other.frames()[1];await frame.waitForFunction('elapsed>0');
- assert(await frame.evaluate('s.harvested===1 && vw===844 && vh===390'));
+ assert(await frame.evaluate('s.harvested===1 && vw===844 && vh===390 && s.fishCaught===1'));
+ await frame.tap('#actionBtn');
+ await frame.waitForFunction('readyToReel()');
+ await frame.tap('#lineCancel');
+ assert(await frame.evaluate('!work&&$("fishMeter").hidden&&s.fishCaught===1'));
  await other.close();
- const next=await ctx.newPage();
+ // Observe activation from outside the game scope. Reopening the game
+ // immediately can pin the previous worker while its last client closes.
+ const next=await ctx.newPage();await next.goto(root+'/probe');
+ assert(await next.evaluate('!navigator.serviceWorker.controller'));
  await p.close();p=next;
- await p.goto(root+dir);await ready();
- await p.waitForFunction(async()=>{
+ await p.waitForFunction(async dir=>{
+  const reg=await navigator.serviceWorker.getRegistration(dir);
+  if(!reg||reg.waiting||reg.active?.state!=='activated')return false;
   const keys=await caches.keys();
   return keys.includes('sibling-test')&&keys.filter(k=>k.startsWith('roots-barrio-v1-')).length===1&&keys.some(k=>k.includes('v1-update-'));
- });
+ },dir);
+ await p.goto(root+dir);await ready();
+ assert(await p.evaluate('s.gathered.bamboo0&&amt("bamboo")===1&&s.fishCaught===1&&amt("fish")===1'));
  assert(await p.evaluate('s.plots[2].watered && s.harvested===1 && s.plots[6].crop==="talong" && !amt("seed_talong")'));
  await p.addInitScript(()=>{if(!sessionStorage.fixture){sessionStorage.fixture='1';localStorage.setItem('ronin-roots-barrio-save-v1','bad-data')}});
  await p.reload();await ready();
@@ -107,7 +131,7 @@ async function test(browser){
  assert(await p.evaluate('uiOpen && !save() && !!saveWarning'));
  await p.getByRole('button',{name:'Play temporarily'}).click();
  assert.deepEqual(errors,[]);
- console.log('PASS touch cancellation, joystick resets, trading, icons, offline watering, hoeing, seed choice and queries, cache isolation, save/reload, waiting update, iframe, damaged and blocked storage.');
+ console.log('PASS touch cancellation, joystick resets, trading, icons, offline watering, hoeing, seed choice, bamboo, fishing and queries, cache isolation, save/reload, waiting update, iframe, damaged and blocked storage.');
 }
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

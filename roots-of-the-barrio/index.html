@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- ronin-touch:start -->
-<script type="application/json" id="ronin-touch-config">{"surfaces":"#world, #joystick","tap":"#tools button, #actionBtn, #inventoryBtn, #journalBtn, #menuBtn, #questFold","freePage":true}</script>
+<script type="application/json" id="ronin-touch-config">{"surfaces":"#world, #joystick","tap":"#tools button, #actionBtn, #inventoryBtn, #journalBtn, #menuBtn, #questFold, #lineCancel","freePage":true}</script>
 <script>
 /* Ronin Lab mobile input. No input emulation on normal gestures.
    Opt into surfaces/controls, never the whole document or a scrollable menu. */
@@ -273,6 +273,10 @@
 <div class="area" id="area">Hacienda ng Sampaguita</div>
 <aside class="quest" id="quest"><div class="quest-head"><span class="leaf">✦</span><small>JOURNAL</small><button id="questFold" aria-label="Collapse journal">−</button></div><h2 id="questTitle"></h2><p id="questText"></p><div id="questProgress"></div></aside>
 <div id="hint" class="hint" aria-live="polite"></div>
+<div id="fishMeter" hidden role="group" aria-label="Tilapia fishing">
+ <div id="biteZone"><b id="biteCue">Reel in the green</b><div class="track"><i></i><span id="needle"></span></div></div>
+ <button id="lineCancel" aria-label="Put away rod" title="Put away rod">×</button>
+</div>
 <div id="gardenResult" role="status" class="sr-only"></div>
 <div id="toast" class="toast" role="status"></div>
 <div id="joystick" data-ronin-play class="joystick" aria-label="Move"><div class="stick"></div></div>
@@ -286,6 +290,7 @@
 <script src="art/frames.js"></script>
 <script src="lane.js"></script>
 <script src="garden.js"></script>
+<script src="river.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

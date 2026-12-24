@@ -19,7 +19,7 @@ function drawPlot(p,i){
   sprite(t<50?'kernel':'unfurl_'+(t<105?0:t<165?1:2),x,y);
   return;
  }
- const tug=work?.plot.index===i&&!work.hit&&work.kind==='harvest'&&work.ms>120;
+ const tug=work?.kind==='harvest'&&work.plot.index===i&&!work.hit&&work.ms>120;
  const offset=tug?Math.round((work.ms-120)/25):0;
  sprite(p.growth>=crops[p.crop].days?'crop_'+p.crop:p.growth?'crop_green':'sprout',x,y-offset);
 }
@@ -35,12 +35,25 @@ function drawTree({x,y,type}){
  sprite(type,x,y);
  ctx.restore();
 }
-function drawBamboo({x,y}){shadow(x,y,14,5);sprite('bamboo',x,y)}
+function behindBamboo(b){
+ return player.y<b.y&&b.y-player.y<58&&Math.abs(player.x-b.x)<20;
+}
+function drawBamboo(b){
+ const {x,y}=b;
+ shadow(x,y,14,5);
+ if(s.gathered[b.id]){sprite('cutBase',x,y);return}
+ // Keep the hands legible when cutting from the far side.
+ const behind=behindBamboo(b);
+ if(behind)ctx.globalAlpha=.48;
+ sprite('bamboo',x,y);
+ if(behind)ctx.globalAlpha=1;
+}
 function drawBridge(){sprite(s.bridge?'restored':amt('bamboo')>=3?'supplies':'broken',780,328)}
 function drawWell(){shadow(445,290,20,6);sprite('well',445,290)}
 function drawSign(x,y){sprite('sign',x,y)}
 function drawFountain(){sprite('fountain',563,329)}
 function drawFarmer(x,y){
+ if(work?.kind==='cast'||work?.kind==='reel')return rodFarmer(x,y,work);
  if(work)return workingFarmer(x,y);
  const face=({0:'front',1:'east','-1':'west',2:'back'})[player.dir];
  const frame=player.walk?[0,1,0,2][Math.floor(elapsed*14)%4]:0;

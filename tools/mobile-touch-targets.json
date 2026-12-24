@@ -36,7 +36,7 @@
   "pip-stars/index.html": {"surfaces":"canvas, #pad, #run","tap":"#reset, #sun, #pause"},
   "run-baboy-run/index.html": {"surfaces":"#scene","tap":"#pause, #dash, #wiggle, #overlay button","freePage":true},
   "run-baboy-run-v02-preview/index.html": {"surfaces":"#scene, #dash","tap":"#pause, #overlay button","freePage":true},
-  "roots-of-the-barrio/index.html": {"surfaces":"#world, #joystick","tap":"#tools button, #actionBtn, #inventoryBtn, #journalBtn, #menuBtn, #questFold","freePage":true},
+  "roots-of-the-barrio/index.html": {"surfaces":"#world, #joystick","tap":"#tools button, #actionBtn, #inventoryBtn, #journalBtn, #menuBtn, #questFold, #lineCancel","freePage":true},
   "ronin-crossroads/index.html": {"surfaces":"#game:is([data-mode=road],[data-mode=forest],[data-mode=town],[data-mode=bridge],[data-mode=duel]) #stage, #move button","tap":"button"},
   "ronin-converter/index.html": {"surfaces":"#view","tap":"#pause, #play"},
   "ronin-converter/link.html": {"surfaces":"canvas","tap":"#pause, #play"},

@@ -799,8 +799,49 @@ def sow(ax,ay,bx,by,facing,i):
         oval(ax+u+2,ay+v-2,2,2,ink);box(ax+u+1,ay+v-3,3,3,'ffcd44')
     if i==5:box(ax+u-2,ay+v,6,2,'ffb96d')
 
+# A short, broad-backed field bolo. Coordinates are the grip and the
+# cutting tip. The compound sweep passes low through the outer culms.
+cuts={
+ 'east':[(5,-10,16,-15),(5,-14,12,-25),(3,-17,2,-30),(7,-16,15,-26),
+         (11,-12,24,-15),(11,-6,23,-4),(8,-6,20,-2),(5,-8,17,-9)],
+ 'front':[(5,-10,17,-10),(7,-13,17,-20),(7,-16,13,-27),(9,-12,20,-16),
+          (8,-6,20,-2),(4,0,6,14),(-2,-1,-7,11),(-3,-6,-14,0)],
+ 'back':[(7,-10,18,-12),(8,-14,20,-20),(9,-16,17,-28),(10,-14,22,-23),
+         (12,-10,24,-15),(10,-10,9,-24),(8,-7,4,-20),(7,-10,18,-13)]
+}
+def bolo(ax,ay,bx,by,facing,i):
+    x,y,u,v=cuts[facing][i]
+    dx,dy=u-x,v-y
+    length=math.hypot(dx,dy)
+    nx,ny=-dy/length,dx/length
+    x+=ax;y+=ay;u+=ax;v+=ay
+    def edge(col,*pts):
+        poly(col,*(n for f,h in pts for n in (round(x+f*dx+nx*h),round(y+f*dy+ny*h))))
+    if facing!='east':sleeve(bx-6,by+2,ax-7,by+7)
+    edge(ink,(-.25,-2),(.83,-2),(1.07,-1),(.78,3),(.61,3),(.23,1),(-.25,2))
+    edge('52768b',(.22,-1),(.95,-1),(.7,2),(.26,0))
+    edge('c1e2e2',(.32,0),(.95,-1),(.73,2),(.49,1))
+    edge('fff6ca',(.45,1),(.74,1),(.97,-1),(.76,2))
+    edge('ea9d41',(.18,-1),(.26,-1),(.26,1),(.18,1))
+    sleeve(bx+(0 if facing=='east' else 6),by+2,x,y)
+
+# The line and the flexible part of the rod are connected in the renderer.
+# Export the exact hand pivot with the frame metadata to avoid hand drift.
+grips=[(6,-9),(6,-13),(4,-15),(5,-17),(9,-14),(13,-10),(12,-9),
+       (10,-11),(9,-11),(9,-14),(7,-17),(6,-14),(8,-12),(11,-13)]
+def angler(ax,ay,bx,by,i):
+    x,y=grips[i]
+    x+=ax;y+=ay
+    sleeve(bx+3,by+1,x,y)
+    oval(x-2,y+3,3,3,ink);oval(x-2,y+3,2,2,'d67833')
+    box(x-3,y+2,2,2,'ffe193')
+    sleeve(bx-1,by+1,x-4,y+(4 if i in (8,10,12) else 2))
+    box(x-1,y-1,3,3,'ffc06b');box(x,y-1,2,1,'ffebac')
+
 # Head movement in y and x per key. Offset the shoulders less than the hat.
 poses={
+ 'cut':([1,0,-1,0,3,7,6,2],[0,-1,-3,-1,3,6,4,1]),
+ 'rod':([1,0,-1,-2,0,4,3,1,2,1,-2,-1,1,1],[0,0,-2,-3,1,6,5,2,3,0,-4,-3,0,2]),
  'water':([0,-1,1,2,0],[0,1,2,3,1]),
  'harvest':([1,4,8,3,-1],[1,4,6,4,1]),
  'till':([1,0,-2,-1,2,7,6,2],[0,0,-2,0,3,6,5,2]),
@@ -808,11 +849,12 @@ poses={
 }
 for task,(bends,leans) in poses.items():
     for facing in ('east','front','back'):
+        if task=='rod' and facing!='east':continue
         side=facing=='east'
         rear=facing=='back'
         for i,bend in enumerate(bends):
             reach=leans[i] if side else 0
-            extra=task in ('till','plant')
+            extra=task in ('till','plant','cut','rod')
             ax,ay=(20,46) if extra else (12,34)
             name=f'{task}_{facing}_{i}'
             start(name,56 if extra else 35 if side or rear else 29,70 if extra else 41,ax,ay)
@@ -843,7 +885,9 @@ for task,(bends,leans) in poses.items():
                     box(ax+reach+x,h-3,1,3,'df8f3b')
                     box(ax+reach+x,h-3,1,1,'ffe477')
             if rear:back=im.copy()
-            if task=='till':hoe(ax,ay,bx,by,facing,i)
+            if task=='cut':bolo(ax,ay,bx,by,facing,i)
+            elif task=='rod':angler(ax,ay,bx,by,i)
+            elif task=='till':hoe(ax,ay,bx,by,facing,i)
             elif task=='plant':sow(ax,ay,bx,by,facing,i)
             elif task=='water':
                 cx=ax+([5,7,10,10,7] if side or rear else [3,4,5,5,4])[i]
@@ -876,12 +920,46 @@ for i in range(3):
         oval(x,y,1+i,2+i,leaf[0]);oval(x,y-1,i,1+i,leaf[4]);box(x,y-i,1,2,leaf[6])
 
 
+# Leave living shoots around the pale cut ends. No extra random draws
+# here, since the same generator also lays out the static terrain.
+start('cutBase',34,23,17,19)
+oval(17,19,14,3,leaf[1])
+for x,h in [(6,7),(12,11),(17,6),(22,8),(27,6)]:
+    box(x-2,19-h,5,h,ink);box(x-1,19-h,3,h,leaf[2]);box(x-1,19-h,1,h,leaf[4])
+    oval(x,19-h,2,1,'ffe399');line(x-1,19-h,x+1,19-h,bark[2])
+for x,y in [(1,13),(2,8),(31,11),(20,3)]:
+    poly(leaf[1],x,y,16,20,x+3,y+5)
+    line(x,y,round((x+16)/2),round((y+20)/2),leaf[5])
+start('bundle',24,22,12,11)
+for x,y in [(1,12),(6,16),(3,14)]:
+    for w,c in [(6,ink),(4,leaf[2]),(2,leaf[4])]:line(x+2,y+1,x+14,y-9,c,w)
+    for j in (5,10):line(x+j,y+2-j,x+j+1,y+4-j,leaf[6])
+    oval(x+2,y+1,2,2,cream);oval(x+2,y+1,1,1,bark[2])
+line(8,8,14,15,ink,4);line(8,8,14,15,'f6ae58',2)
+start('float',10,14,5,11)
+box(4,0,2,8,ink);box(4,1,2,3,'ffe26a')
+oval(5,8,4,4,ink);oval(5,8,3,3,'ed5132')
+box(2,8,7,2,'fffce4');box(3,6,2,1,'ffeba5')
+for i in (0,1):
+    start('tilapia_'+str(i),23,19,19,9)
+    poly(ink,9,6,7,1,14,3,16,5,18,7,12,7)
+    line(9,3,14,4,'69adbb',2)
+    tail=4 if i else 0
+    poly(ink,8,9,1,5+tail,2,10+tail,1,15+tail,9,11)
+    poly('6195b6',7,10,3,8+tail,3,13+tail)
+    oval(13,10,8,6,ink);oval(13,10,7,5,'477bb0')
+    oval(14,11,6,4,'80d9cd');oval(14,13,4,1,'fff2bd')
+    for x in (8,11,14):line(x,6,x-1,10,'2c5277',2)
+    line(8,8,13,7,'8ce7ee');box(13,10,2,2,'ff9b49')
+    oval(17,9,2,2,'fff8d3');box(17,8,2,3,ink);box(16,8,1,1,'ffffff')
+    box(19,12,3,1,ink)
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,512))
+    atlas=Image.new('RGBA',(512,640))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
-    # the atlas keeps its original size and the UI uses the same scale.
+    # the atlas can grow vertically without changing the UI scale.
     shelves=[]
     height=0
     for key,(pic,ax,ay) in sorted(frames.items(),key=lambda pair:-pair[1][0].height):
@@ -896,7 +974,7 @@ def pack():
         atlas.alpha_composite(pic,(x,y));meta[key]=[x,y,w,h,ax,ay]
         row[0]+=w+1
     atlas.save(ROOT/'lane.png',optimize=True)
-    (ROOT/'frames.js').write_text('// Generated by art/build.py • x, y, width, height, pivotX, pivotY\nconst FRAMES='+json.dumps(meta,separators=(',',':')).replace('],','],\n')+';\n')
+    (ROOT/'frames.js').write_text('// Generated by art/build.py • x, y, width, height, pivotX, pivotY\nconst FRAMES='+json.dumps(meta,separators=(',',':')).replace('],','],\n')+';\nconst ROD_GRIPS='+json.dumps(grips)+';\n')
 if __name__=='__main__':pack()
 
 

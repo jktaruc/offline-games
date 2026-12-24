@@ -72,7 +72,7 @@ async function run(browser){
    // Advance ordinary path following at a fixed step between distant stops.
    const visit=async id=>p.evaluate(id=>{
     let t=targets().find(t=>t.id===id);moveTo(t,t);
-    for(let i=0;i<600&&path.length;i++)update(1/60);
+    for(let i=0;i<600&&(path.length||work?.kind==="cut");i++)update(1/60);
     if(path.length)throw Error('Unfinished route');
    },id);
    assert(await p.evaluate('!findPath(specials[2]) && !passable(278,242)'));
@@ -80,7 +80,8 @@ async function run(browser){
    await p.getByText(/^Restore bridge/).click();
    await shot('restored');
    await visit('fish');
-   await p.waitForFunction(()=>{if(fishing.pos>=35&&fishing.pos<=62){document.querySelector('#panelContent button').click();return true}});
+   await p.waitForFunction(()=>{if(readyToReel()&&inZone(work.pos)){$('actionBtn').click();return true}});
+   await p.waitForFunction('!work');
    assert.equal(await p.evaluate('amt("fish")'),1);
    await visit('tree');
    await p.getByText('Wait here until dusk').click();

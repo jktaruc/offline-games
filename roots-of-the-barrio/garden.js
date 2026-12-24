@@ -35,9 +35,9 @@ function plotAction(plot){
 }
 
 function gardenTarget(){
- if(work)return work.plot;
+ if(work)return work.target||work.plot;
  if(pressedAction)return pressedAction.target;
- if(pending?.type==='plot')return pending;
+ if(pending?.type==='plot'||riverSpot(pending))return pending;
  if(focusPlot&&dist(player,focusPlot)<=reach)return focusPlot;
  return near(38);
 }
@@ -109,6 +109,7 @@ function advanceWork(dt,now){
  if(!work)return;
  const a=work, spec=strokes[a.kind];
  a.ms=now===undefined?a.ms+dt*1000:Math.max(a.ms,now-a.start);
+ if(a.target){advanceField(a,spec);return}
  if(!a.hit&&a.ms+1e-6>=spec.contact){
   const check=plotAction(a.plot);
   if(dist(player,a.plot)>reach||selected!==a.tool||!check.ok||check.kind!==a.kind||
@@ -149,9 +150,10 @@ function advanceWork(dt,now){
 }
 
 function stopWork(keepTarget=false){
+ if(work?.kind==='cast')showMeter(false);
  work=null;feedback=null;pressedAction=null;
  if(!keepTarget)focusPlot=null;
- if(pending?.type==='plot'){pending=null;path=[]}
+ if(pending?.type==='plot'||riverSpot(pending)){pending=null;path=[]}
 }
 
 function workPose(a){
@@ -259,9 +261,10 @@ function scatter(a){
  }
 }
 function gardenEffects(){
- if(work&&work.dir!==2)toolEffects(work);
+ if(work&&!work.target&&work.dir!==2)toolEffects(work);
  const a=feedback;
  if(!a)return;
+ if(a.target){fieldEffects(a);return}
  const {x,y}=a.plot,wet=a.kind==='water',t=a.ms;
  ctx.save();
  ctx.globalAlpha=clamp((820-t)/180,0,1);

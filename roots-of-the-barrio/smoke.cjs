@@ -1,11 +1,11 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 let writes=0;
 const data=new Map(),buttons=[],el=new Map();
-const canvasContext=new Proxy({measureText:t=>({width:t.length*4})},{get:(o,k)=>k in o?o[k]:(()=>{}),set:(o,k,v)=>{o[k]=v;return true}});
+const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),measureText:t=>({width:t.length*4})},{get:(o,k)=>k in o?o[k]:(()=>{}),set:(o,k,v)=>{o[k]=v;return true}});
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','garden.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','garden.js','river.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -18,7 +18,7 @@ assert.equal(run('s.harvested'),2);
 assert.equal(run('amt("pechay")'),2);
 run('player.x=285;doPlot(plots[2]);update(.6)');
 assert.equal(run('s.plots[2].watered'),true);
-run('bamboos.slice(0,3).forEach(interact)');
+run('bamboos.slice(0,3).forEach(b=>{player.x=b.x-20;player.y=b.y;interact(b);update(.6)})');
 assert.equal(run('amt("bamboo")'),3);
 run('talk(npcs[1])');
 const repair=buttons.filter(b=>b.textContent.startsWith('Restore bridge')).at(-1);
@@ -31,8 +31,7 @@ assert.ok(run('findPath(specials[2])')!==null,'bridge route passes');
 run('s.time=1080;folklore()');
 buttons.filter(b=>b.textContent.startsWith('Promise')).at(-1).onclick();
 assert.equal(run('s.spirit'),true);assert.equal(run('amt("charm")'),1);
-run('startFish();fishing.pos=45');
-buttons.filter(b=>b.textContent==='Reel!').at(-1).onclick();
+run('player.x=734;player.y=488;interact(specials[1]);update(.94);draw();actNearby();update(.19);draw();update(.6)');
 assert.equal(run('amt("fish")'),1);
 run('cook()');
 buttons.filter(b=>b.textContent==='Cook sinigang').at(-1).onclick();
@@ -46,9 +45,65 @@ assert.equal(run('load().spirit'),true);
 assert.equal(run('load().day'),2);
 console.log('PASS: initial rendering, quest, harvest, watering, bamboo, blocked/repaired bridge navigation, folklore, fishing, cooking, sleep, day growth, save.');
 
+const questSave=run("JSON.stringify(s)");
+const grove='stopWork();s=blank();player.x=86;player.y=356;selectTool("hand");';
+const jetty='stopWork();s=blank();player.x=736;player.y=488;selectTool("rod");';
+const cast='interact(specials[1]);';
+run(jetty+cast+'update(.499)');
+assert(run('!readyToReel() && !work.hit && s.time===420 && s.energy===100'));
+run('actNearby();update(.001);draw()');
+assert(run('readyToReel() && work.pos===0 && !uiOpen'));
+assert(run('inZone(35)&&inZone(62)&&!inZone(34.999)&&!inZone(62.001)'));
+run('update(5);stopWork();update(1)');
+assert(run('!work && !s.fishCaught && s.time===420 && s.energy===100'));
+// Check the exact cut and hook frames. Re-load both sides of each
+// contact, including a miss. A delayed frame can cross the entire stroke.
+for(const [fresh,start,ms,energy,time,result] of [
+ [grove,'interact(bamboos[0]);',240,95,432,'s.gathered.bamboo0&&amt("bamboo")===1'],
+ [jetty,cast+'update(.94);actNearby();',190,92,445,'s.fishCaught===1&&amt("fish")===1'],
+ [jetty,cast+'update(.50);actNearby();',190,92,445,'!s.fishCaught&&!amt("fish")']
+]){
+ run(fresh);writes=0;
+ run(start+'update('+(ms-1)+'/1000);draw()');
+ assert(run('!work.hit&&s.energy===100&&s.time===420&&JSON.stringify(load())===JSON.stringify(s)'));
+ assert.equal(writes,0);
+ run('actNearby();update(.001);draw()');
+ assert(run('work.hit&&'+result+'&&JSON.stringify(load())===JSON.stringify(s)'));
+ assert.equal(run('s.energy'),energy);assert.equal(run('s.time'),time);
+ run('actNearby();update(2);stopWork()');
+ assert.equal(writes,1);
+ const after=run('JSON.stringify(s)');
+ for(const hz of [30,60,120]){
+  run(fresh+start);writes=0;
+  for(let n=1;n<=hz;n++){
+   run('update(1/'+hz+')');
+   assert.equal(writes,n*1000>=ms*hz?1:0);
+  }
+  assert.equal(run('JSON.stringify(s)'),after);
+ }
+ run(fresh+start+'update(.05,1000+'+(ms-1)+')');
+ assert(run('!work.hit'));
+ run('update(.05,2250);draw()');
+ assert.equal(run('JSON.stringify(s)'),after);
+ for(const invalid of ['stopWork()','player.y-=60','selectTool("hoe")','inventory();closePanel()','s.energy=0']){
+  run(fresh+start+'advanceWork(.1);'+invalid+';update(1)');
+  assert(run('!work&&s.time===420&&!amt("bamboo")&&!amt("fish")'));
+ }
+ for(const invalid of ['s.energy=4','player.y+=60','selectTool("water")']){
+  run(fresh+invalid+';'+start+'update(1)');
+  assert(run('!work&&s.time===420&&!amt("bamboo")&&!amt("fish")'));
+ }
+}
+run(grove+'interact(bamboos[0]);s.gathered.bamboo0=true;update(.6)');
+assert(run('!work&&s.time===420&&!amt("bamboo")'));
+run(grove+'interact(bamboos[0]);update(.24);stopWork();s=load();interact(bamboos[0]);update(1)');
+assert(run('!work&&s.time===432&&amt("bamboo")===1'));
+run('sleep();player.x=86;player.y=356;interact(bamboos[0]);update(.24)');
+assert(run('amt("bamboo")===2&&s.day===2'));
+console.log('PASS: cut, splashdown, catch and miss boundaries, one save, invalidation, sleep, 30/60/120 Hz and delayed frames.');
+
 // Each plot contact changes the whole save in one write. Compare simulated
 // clocks and re-read the stored state on either side of the exact boundary.
-const questSave=run("JSON.stringify(s)");
 for(const [id,tool,ms,energy,time,check] of [
  [0,'hand',215,97,432,'s.harvested===1 && amt("pechay")===1 && !s.plots[0].crop'],
  [2,'water',230,98,426,'s.plots[2].watered && s.plots[2].growth===0'],
