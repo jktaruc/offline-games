@@ -262,7 +262,10 @@
 <style>
 :root{color-scheme:light;--deep:#0f4c5c;--paper:#fff6e6;--ink:#17323a;--berry:#d42a63;--sun:#ffc94d}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0;overflow:hidden}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none}
+body{position:fixed;inset:0;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+button,#title,#panel,#bar,#stage,#stage *{touch-action:none!important}
+#setup{touch-action:pan-y;overscroll-behavior:contain}#setup button,#setup label,#setup input,#setup select,#setup textarea{touch-action:pan-y!important}
 body{background:var(--deep);color:var(--ink);font:500 18px/1.4 'Baloo 2','Trebuchet MS',sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 button{font:inherit;font-weight:700;color:inherit;border:0;cursor:pointer;min-height:48px;touch-action:manipulation}
 :focus-visible{outline:4px solid var(--berry);outline-offset:3px}
@@ -359,6 +362,14 @@ button{font:inherit;font-weight:700;color:inherit;border:0;cursor:pointer;min-he
 const $=i=>document.getElementById(i), hang=new Promise(()=>{});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+/* ---------- no browser gestures: pinch, double-tap zoom, pull to refresh, long-press menu, edge swipe ---------- */
+const hard={passive:false,capture:true},field=e=>e.target.closest?.('input,select,textarea');
+for(const t of ['gesturestart','gesturechange','gestureend'])document.addEventListener(t,e=>e.preventDefault(),hard);
+document.addEventListener('touchmove',e=>{if(e.cancelable&&(e.touches.length>1||!e.target.closest?.('#setup')))e.preventDefault()},hard);
+document.addEventListener('touchstart',e=>{const x=e.touches[0].clientX;if(e.cancelable&&(x<18||x>innerWidth-18)&&!e.target.closest?.('button,#setup'))e.preventDefault()},hard);
+document.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},hard);
+for(const t of ['contextmenu','dragstart','selectstart','dblclick'])document.addEventListener(t,e=>{if(!field(e))e.preventDefault()},{capture:true});
 
 /* ---------- who is who ---------- */
 const SK='#e2a981',HR='#2d1f1d',BK='#1d181b';
