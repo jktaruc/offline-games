@@ -1,0 +1,87 @@
+name: Mobile touch and Pages
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mobile-touch:
+    name: Mobile touch gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check entry point coverage and generated touch adapters
+        run: |
+          python3 tools/check-mobile-touch-coverage.py
+          python3 tools/sync-mobile-touch.py --check
+      - name: Install Chromium test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ronin-touch" --no-audit --no-fund --no-package-lock playwright@1.61.1
+          "$RUNNER_TEMP/ronin-touch/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Test mobile gameplay in Chromium
+        shell: bash
+        run: |
+          python3 -m http.server 8770 > "$RUNNER_TEMP/ronin-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"; tail -50 "$RUNNER_TEMP/ronin-http.log"' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-connrefused http://127.0.0.1:8770/ --output /dev/null
+          export PW_MODULE="$RUNNER_TEMP/ronin-touch/node_modules/playwright"
+          RONIN_URL=http://127.0.0.1:8770 node tests/mobile-touch.cjs
+
+  publish:
+    name: Publish checked Pages build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: mobile-touch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Check Pages source and current main revision
+        id: ready
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source_type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
+          if [[ "$source_type" != workflow ]]; then
+            echo "::notice::Pages still uses branch publishing. Select GitHub Actions in Settings → Pages to enforce this deployment gate."
+          elif [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping a superseded build."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.publish == 'true'
+      - uses: actions/configure-pages@v5
+        if: steps.ready.outputs.publish == 'true'
+      - name: Stage unchanged static site
+        if: steps.ready.outputs.publish == 'true'
+        run: |
+          mkdir "$RUNNER_TEMP/ronin-pages"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/ronin-pages" --exclude=.github
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.ready.outputs.publish == 'true'
+        with:
+          path: ${{ runner.temp }}/ronin-pages
+      - uses: actions/deploy-pages@v4
+        if: steps.ready.outputs.publish == 'true'
+        id: deploy
