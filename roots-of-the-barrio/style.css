@@ -5,3 +5,29 @@
 @media(max-height:510px){.hud{padding:7px 9px}.brand h1{font-size:17px}.brand-mark{height:32px;width:32px;font-size:23px}.area{top:47px}.quest{top:64px;width:180px;padding:8px}.quest h2{font-size:15px}.quest p{font-size:11px}.controls{bottom:8px}.tool{height:45px;width:47px}.action{width:63px;height:63px}.hint{bottom:81px}.joystick{bottom:50px}.footnote{display:none}}
 
 @media(max-width:360px){.controls{gap:3px;padding-inline:5px}.toolbelt{padding:3px;gap:2px}.tool{width:min(12vw,43px)}.small-action{width:38px}.quest{max-width:53vw}}
+
+/* Keep the roof, clock and first row of plants visible on short screens. */
+@media(max-width:680px){
+ .area{display:none}
+ .quest{top:max(108px,calc(99px + env(safe-area-inset-top)));width:auto;right:9px;padding:5px 9px}
+ .quest-head{float:right;margin-left:6px}
+ .quest h2{margin:1px 0}
+ .quest p{margin:3px 0}
+ .quest.collapsed{left:auto}
+ .quest-head button{min-width:32px}
+ .toast{top:auto;bottom:23%;max-width:94%}
+}
+@media(max-height:510px){
+ .area{display:none}
+ .quest{top:70px}
+ .hint{bottom:76px}
+ .status>div{padding:3px 8px}
+}
+@media(max-height:510px) and (max-width:680px){
+ .brand,.quest:not(.collapsed) p,.quest:not(.collapsed) #questProgress{display:none}
+ .hud{flex-wrap:nowrap}
+ .status{order:0}
+ .quest{top:55px;right:auto}
+ .quest h2{display:none}
+ .toast{bottom:auto;top:90px}
+}

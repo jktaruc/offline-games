@@ -41,3 +41,18 @@ assert.equal(run('amt("sitaw")'),1);
 assert.equal(run('load().spirit'),true);
 assert.equal(run('load().day'),2);
 console.log('PASS: initial rendering, quest, harvest, watering, bamboo, blocked/repaired bridge navigation, folklore, fishing, cooking, sleep, day growth, save.');
+
+// A partial v1 retains progress and unknown extension fields on every load.
+const key=run('STORE'), previous=JSON.parse(data.get(key));
+delete previous.gifts;previous.upgrades={garden:1};
+data.set(key,JSON.stringify(previous));
+run('s=load();save()');
+assert.equal(data.get(key+'-before-defaults'),JSON.stringify(previous));
+assert.equal(run('JSON.stringify(load())'),data.get(key));
+assert.equal(run('s.upgrades.garden'),1);
+for(const raw of ['broken',JSON.stringify({...previous,version:2}),JSON.stringify({...previous,plots:Array(9).fill(null)})]){
+ data.set(key,raw);
+ run('s=load();selectTool("hand");save()');
+ assert.equal(data.get(key),raw);
+}
+console.log('PASS: partial v1 backup, idempotence and incompatible save protection.');

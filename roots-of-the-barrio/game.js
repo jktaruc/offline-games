@@ -6,7 +6,45 @@ let seed=7247;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294
 const crops={pechay:{name:'Pechay',icon:'🥬',days:1,price:22,cost:8,color:'#86b34f'},talong:{name:'Talong',icon:'🍆',days:2,price:38,cost:13,color:'#765488'},kamatis:{name:'Kamatis',icon:'🍅',days:2,price:34,cost:12,color:'#cb5540'},sili:{name:'Sili',icon:'🌶',days:2,price:31,cost:10,color:'#d45239'},sitaw:{name:'Sitaw',icon:'🫛',days:1,price:24,cost:9,color:'#68a04f'},kalabasa:{name:'Kalabasa',icon:'🎃',days:3,price:60,cost:20,color:'#e7a84e'}};
 const items={...Object.fromEntries(Object.entries(crops).map(([k,v])=>[k,{name:v.name,icon:v.icon}])),bamboo:{name:'Bamboo',icon:'🎋'},fish:{name:'Tilapia',icon:'🐟'},meal:{name:'Sinigang',icon:'🍲'},shell:{name:'River shell',icon:'🐚'},mango:{name:'Mango',icon:'🥭'},flower:{name:'Sampaguita',icon:'✿'},charm:{name:'Diwata charm',icon:'✧'},...Object.fromEntries(Object.entries(crops).map(([k,v])=>['seed_'+k,{name:v.name+' seeds',icon:'🌱'}]))};
 let blank=()=>({version:VERSION,day:1,time:420,coins:150,energy:100,x:326,y:328,tool:'hand',inv:{seed_pechay:4,seed_sitaw:2},plots:Array.from({length:9},(_,i)=>i<2?{crop:'pechay',growth:1,watered:false,tilled:true}:i===2?{crop:'sitaw',growth:0,watered:false,tilled:true}:{crop:null,growth:0,watered:false,tilled:i<6}),trust:{},talked:{},gifts:{},gathered:{},harvested:0,metLola:false,bridge:false,spirit:false,fishCaught:0,cooked:0,donations:0,projects:0,weather:'sun'});
-function load(){try{let data=JSON.parse(localStorage.getItem(STORE));if(data&&data.version===1&&Array.isArray(data.plots)&&data.plots.length===9)return {...blank(),...data};}catch{}return blank()}
+// v1 stays readable by the published build. Only fill missing fields.
+function migrate(data){
+ const defaults=blank();
+ if(data?.version!==VERSION||!Array.isArray(data.plots)||data.plots.length!==9)return null;
+ const state={...defaults,...data};
+ for(const key of Object.keys(defaults)){
+  const value=state[key];
+  if(typeof value!==typeof defaults[key]||value===null)return null;
+  if(typeof value==='number'&&(!Number.isFinite(value)||value<0))return null;
+  if(key!=='plots'&&Array.isArray(value))return null;
+ }
+ if(!['hand','hoe','water','seed','rod'].includes(state.tool))return null;
+ if(Object.entries(state.inv).some(([k,v])=>!Object.hasOwn(items,k)||!Number.isSafeInteger(v)||v<0))return null;
+ for(const p of state.plots){
+  if(!p||typeof p!=='object'||Array.isArray(p)||p.crop!=null&&!Object.hasOwn(crops,p.crop))return null;
+  if(p.growth!==undefined&&(!Number.isSafeInteger(p.growth)||p.growth<0))return null;
+ }
+ state.plots=state.plots.map(p=>({crop:null,growth:0,watered:false,tilled:false,...p}));
+ return state;
+}
+let saveWarning='',protectedSave=null;
+function load(){
+ let raw;
+ try{raw=localStorage.getItem(STORE)}catch{saveWarning='Storage unavailable.';return blank()}
+ if(raw==null)return blank();
+ let data;
+ try{data=JSON.parse(raw)}catch{/* keep original bytes */}
+ const state=migrate(data);
+ if(!state){
+  protectedSave=raw;
+  saveWarning='This save is damaged or from a different version. It has been kept intact.';
+  return blank();
+ }
+ if(Object.keys(state).length!==Object.keys(data).length||state.plots.some((p,i)=>Object.keys(p).length!==Object.keys(data.plots[i]).length)){
+  try{localStorage.setItem(STORE+'-before-defaults',raw)}
+  catch{saveWarning='Could not back up the old save.';protectedSave=raw}
+ }
+ return state;
+}
 let s=load(), player={x:s.x,y:s.y,dir:0,walk:false}, selected=s.tool, uiOpen=false, path=[], pending=null, keys={}, joy={x:0,y:0}, last=performance.now(), elapsed=0, camera={x:0,y:0}, zoom=2, vw=0,vh=0, toastTimer, fishing=null, modalTimer=0, questCollapsed=false, lastAutosave=0, pulse=0;
 const tools=[['hand','✋','Hand'],['hoe','⛏','Hoe'],['water','💧','Water'],['seed','🌱','Seeds'],['rod','🎣','Rod']];
 const houses=[
@@ -35,14 +73,14 @@ const treeProps=[{x:70,y:224,type:'palm'},{x:76,y:480,type:'mango'},{x:194,y:175
 const decor=[];for(let i=0;i<165;i++){let x=22+rnd()*(W-44),y=150+rnd()*(H-170);if(!inRiver(x,y)&&!onPath(x,y)&&!houses.some(h=>Math.abs(x-h.x)<h.w/2+10&&Math.abs(y-h.y)<h.h/2+10)&&!(x>200&&x<350&&y>355&&y<490))decor.push({x,y,type:rnd()<.25?'flower':'grass',v:rnd()})}
 function inRiver(x,y){return x>760+Math.sin(y*.015)*12&&x<824+Math.sin(y*.015)*12}
 function onPath(x,y){return (y>305&&y<354&&x>95&&x<1000)||(x>526&&x<592&&y>290&&y<570)||(x>259&&x<297&&y>260&&y<335)||(x>708&&x<752&&y>325&&y<506)||(x>500&&x<550&&y>266&&y<325)||(x>642&&x<684&&y>266&&y<325)||(x>165&&x<350&&y>486&&y<503)}
-function save(){s.x=player.x;s.y=player.y;s.tool=selected;try{localStorage.setItem(STORE,JSON.stringify(s));return true}catch{return false}}
+function save(){if(saveWarning)return false;s.x=player.x;s.y=player.y;s.tool=selected;try{localStorage.setItem(STORE,JSON.stringify(s));return true}catch{return false}}
 const amt=k=>s.inv[k]||0;
 function add(k,n=1){s.inv[k]=(s.inv[k]||0)+n;if(s.inv[k]<=0)delete s.inv[k]}
 function tick(min=12,energy=0){if(s.energy<energy){notify('Too tired. Rest at your home or eat a meal.');return false}s.energy-=energy;s.time=Math.min(1350,s.time+min);updateHUD();save();return true}
 function notify(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function updateHUD(){ $('date').textContent='Day '+s.day+' · '+(s.day<=14?'Amihan':'Habagat');let h=Math.floor(s.time/60),m=s.time%60;$('clock').textContent=(h%12||12)+':'+String(m).padStart(2,'0')+' '+(h<12?'AM':'PM');$('weather').textContent=s.time>=1080?'☾':s.weather==='rain'?'☂':'☀';$('money').textContent=s.coins;$('energy').style.width=s.energy+'%';$('energyText').textContent=s.energy;
  let title,txt,prog='';
- if(!s.metLola){title='A new beginning';txt='Talk to Lola Ising on the village path.';prog='Meet Lola · 0/1'}
+ if(!s.metLola){title='A new beginning';txt='Maligayang pagdating! Talk to Lola Ising on the path.';prog='Meet Lola · 0/1'}
  else if(s.harvested<2){title='Lola’s garden';txt='Harvest the two mature pechay in your garden using Hand.';prog='Harvest pechay · '+s.harvested+'/2'}
  else if(!s.bridge){title='Bayanihan';txt='Gather bamboo, then meet Mang Nestor to repair the river bridge.';prog='Bamboo · '+Math.min(3,amt('bamboo'))+'/3 · ₱'+Math.min(60,s.coins)+'/60'}
  else if(!s.spirit){title='The light in the forest';txt='Cross the bridge to the ancient balete after 6 PM.';prog=s.time>=1080?'Dusk has arrived':'Wait at the tree until dusk'}
@@ -86,7 +124,13 @@ case 'fish':startFish();break;case 'tree':folklore();break;case 'well':notify('T
 function inventory(){let ks=Object.keys(s.inv).filter(k=>amt(k)>0);openPanel('<div class="eyebrow">YOUR BACKPACK</div><h2>Pockets full of possibility</h2><div class="item-grid">'+(ks.length?ks.map(k=>'<div class="item"><strong>'+items[k].icon+'</strong><b>'+items[k].name+'</b>× '+amt(k)+'</div>').join(''):'<p>Your bag is empty.</p>')+'</div><div class="divider"></div><small>Harvested '+s.harvested+' pechay · Caught '+s.fishCaught+' fish · Cooked '+s.cooked+' meals</small>');if(amt('meal'))button('Eat sinigang · +45 energy',()=>{add('meal',-1);s.energy=Math.min(100,s.energy+45);tick(5);inventory()},{primary:true});button('Close bag',closePanel)}
 function mapMenu(){openPanel('<div class="eyebrow">BARANGAY MAP</div><h2>Where to?</h2><p>Choose a destination and walk there automatically.</p><div id="mapList" class="map-list"></div>');let locs=[['🏡 Your home',houseTarget('home')],['🥬 Garden',plots[0]],['🛒 Sari-sari store',houseTarget('shop')],['🍲 Eatery',houseTarget('eatery')],['💬 Lola Ising',{...npcs[0],...npcPosition(npcs[0]),type:'npc'}],['🪚 Mang Nestor',{...npcs[1],...npcPosition(npcs[1]),type:'npc'}],['🎋 Bamboo grove',bamboos.find(b=>!s.gathered[b.id])||bamboos[0]],['🎣 River',specials[1]],['🤝 Barangay hall',houseTarget('hall')],['🌳 Balete tree',specials[2]]];for(const [label,t] of locs){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{closePanel();moveTo(t,null)};$('mapList').append(b)}}
 function houseTarget(id){let h=houses.find(h=>h.id===id);return {...h.door,type:'house',name:h.name,id:h.id}}
-function menu(){openPanel('<div class="eyebrow">RONIN LAB · PLAYABLE PROTOTYPE</div><h2>Roots of the Barrio</h2><p>Make a little home, grow a garden, help your neighbours and discover the spirit of the forest.</p><p>Tap places to walk. Tap a villager, crop or building to interact. Use the joystick or WASD, and the action button or E. Your progress saves on this device.</p>');button('Resume game',closePanel,{primary:true});button('Save progress',()=>{notify(save()?'Progress saved.':'Could not save on this device.');closePanel()});button('Start over',()=>{openPanel('<h2>Start a new life?</h2><p>This will replace your current local save.</p>');button('Yes, start over',()=>{s=blank();player.x=s.x;player.y=s.y;selectTool('hand');updateHUD();save();closePanel();notify('Welcome home!')},{primary:true});button('Cancel',menu)})}
+function menu(){openPanel('<div class="eyebrow">RONIN LAB · PLAYABLE PROTOTYPE</div><h2>Roots of the Barrio</h2><p>Make a little home, grow a garden, help your neighbours and discover the spirit of the forest.</p><p>Tap places to walk. Tap a villager, crop or building to interact. Use the joystick or WASD, and the action button or E. '+(saveWarning?'Saving paused. '+saveWarning:'Your progress saves on this device.')+'</p>');button('Resume game',closePanel,{primary:true});button('Save progress',()=>{notify(save()?'Progress saved.':'Could not save on this device.');closePanel()});button('Start over',()=>{openPanel('<h2>Start a new life?</h2><p>This will replace your current local save.</p>');button('Yes, start over',()=>{
+ if(protectedSave!==null){
+  try{localStorage.setItem(STORE+'-before-reset',protectedSave)}
+  catch{openPanel('<h2>Save kept</h2><p>There was no space for a backup.</p>');return}
+  protectedSave=null;saveWarning='';
+ }
+ s=blank();player.x=s.x;player.y=s.y;selectTool('hand');updateHUD();save();closePanel();notify('Welcome home!')},{primary:true});button('Cancel',menu)})}
 $('inventoryBtn').onclick=inventory;$('journalBtn').onclick=mapMenu;$('menuBtn').onclick=menu;$('questFold').onclick=()=>{$('quest').classList.toggle('collapsed');questCollapsed=!questCollapsed;$('questFold').textContent=questCollapsed?'+':'−'};
 $('actionBtn').onclick=()=>{if(!uiOpen)interact(near(38))};
 const ground=document.createElement('canvas');ground.width=W;ground.height=H;const g=ground.getContext('2d');g.imageSmoothingEnabled=false;
@@ -173,7 +217,7 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
  drawBridge();drawFountain();drawWell();drawSign(340,355);drawSign(742,314);lanterns();
  for(let f of forages){if(s.gathered[f.id])continue;oval(ctx,f.x,f.y+2,5,2,'#58774c');if(f.item==='mango'){oval(ctx,f.x,f.y-2,4,5,'#d5a754');rect(ctx,f.x-1,f.y-7,2,3,'#72a050')}else if(f.item==='shell'){poly(ctx,[[f.x-5,f.y+2],[f.x-5,f.y-2],[f.x,f.y-6],[f.x+5,f.y-2],[f.x+4,f.y+2]],'#e4c6a1');line(ctx,f.x,f.y-4,f.x,f.y+1,'#b89c7c')}else{rect(ctx,f.x,f.y-4,1,6,'#4c874e');oval(ctx,f.x,f.y-5,4,3,'#fff3c4');rect(ctx,f.x-1,f.y-6,2,2,'#d7b775')}}
  // Depth sorting gives the village a layered, walkable quality.
- let drawables=[...houses.map(h=>({y:h.y+26,fn:()=>drawHouse(h)})),...treeProps.map(t=>({y:t.y,fn:()=>drawTree(t)})),...bamboos.filter(b=>!s.gathered[b.id]).map(b=>({y:b.y,fn:()=>drawBamboo(b)})),{y:310,fn:drawBalete},...npcs.map(n=>{let p=npcPosition(n);return {y:p.y,fn:()=>{drawPerson({...n,...p});if(dist(player,p)<95||n.id==='lola'&&!s.metLola||n.id==='nestor'&&s.harvested>=2&&!s.bridge)label(n.name,p.x,p.y-31);if(n.id==='lola'&&!s.metLola||n.id==='nestor'&&s.harvested>=2&&!s.bridge){rect(ctx,p.x-3,p.y-44,6,8,'#e8ba54');ctx.fillStyle='#694d2b';ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.fillText('!',p.x,p.y-37)}}}}),{y:player.y,fn:()=>drawPerson(player,true)}];
+ let drawables=[...houses.map(h=>({y:h.y+26,fn:()=>drawHouse(h)})),...treeProps.map(t=>({y:t.y,fn:()=>drawTree(t)})),...bamboos.filter(b=>!s.gathered[b.id]).map(b=>({y:b.y,fn:()=>drawBamboo(b)})),{y:310,fn:drawBalete},...npcs.map(n=>{let p=npcPosition(n);return {y:p.y,fn:()=>{drawPerson({...n,...p});if(dist(player,p)<95||n.id==='lola'&&!s.metLola||n.id==='nestor'&&s.harvested>=2&&!s.bridge)label(n.name,p.x,p.y-31);if(n.id==='lola'&&!s.metLola||n.id==='nestor'&&s.harvested>=2&&!s.bridge){rect(ctx,p.x-3,p.y-52,6,8,'#e8ba54');ctx.fillStyle='#694d2b';ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.fillText('!',p.x,p.y-45)}}}}),{y:player.y,fn:()=>drawPerson(player,true)}];
  drawables.sort((a,b)=>a.y-b.y).forEach(o=>o.fn());
  // Fish dock, bench.
  rect(ctx,724,484,23,5,'#a28251');rect(ctx,724,489,23,3,'#7c6442');rect(ctx,728,491,2,4,'#6a573b');rect(ctx,742,491,2,4,'#6a573b');
@@ -230,4 +274,7 @@ function update(dt){if(!uiOpen){let dx=(keys.d||keys.arrowright?1:0)-(keys.a||ke
 function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;update(dt);draw();if(now-lastAutosave>8000){save();lastAutosave=now}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
-if(!s.metLola)notify('Maligayang pagdating! Meet Lola Ising on the path.');
+if(saveWarning){
+ openPanel('<h2>Saving paused</h2><p>'+saveWarning+' You can play temporarily. Progress will not be saved. To replace an incompatible save, use Start over in the menu.</p>');
+ button('Play temporarily',closePanel);
+}
