@@ -1,1 +1,34 @@
-const CACHE='ronin-baboy-v1.1-input2';self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html','./style.css','./three.min.js','./game.js','./manifest.webmanifest'])))});self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('ronin-baboy-')&&k!==CACHE).map(k=>caches.delete(k))))));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;const u=new URL(e.request.url);if(!u.href.startsWith(self.registration.scope))return;if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).catch(()=>caches.match('./index.html')));return}if(!['style.css','three.min.js','game.js','manifest.webmanifest'].some(x=>u.pathname.endsWith('/'+x)))return;e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))})
+const CACHE='ronin-baboy-v02-c4c9704fe2110891-input2';
+const files=["index.html","style.css","fiesta.js","manifest.webmanifest","assets/biik.glb","assets/body.woff2","assets/cheer.mp3","assets/icon.svg","assets/runner0.glb","assets/runner0low.glb","assets/runner1.glb","assets/runner1low.glb","assets/runner2.glb","assets/runner2low.glb","assets/runner3.glb","assets/runner3low.glb","assets/splat.mp3","assets/title.woff2"];
+// The active worker keeps HTML and all model/engine files at one revision.
+// Let the next worker take over after the last client closes.
+self.addEventListener('install', (event) =>
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(files))),
+)
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('ronin-baboy-') && k !== CACHE)
+            .map((k) => caches.delete(k)),
+        ),
+      ),
+  ),
+)
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url),
+    base = self.registration.scope
+  if (event.request.method !== 'GET' || !url.href.startsWith(base)) return
+  url.search = ''
+  const path = url.href.slice(base.length) || 'index.html'
+  if (!files.includes(path)) return
+  event.respondWith(
+    caches
+      .open(CACHE)
+      .then((c) => c.match(path))
+      .then((r) => r || fetch(event.request)),
+  )
+})

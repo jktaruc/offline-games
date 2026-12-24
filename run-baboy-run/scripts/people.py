@@ -47,7 +47,7 @@ for i,(skin,shirt,pants,hair) in enumerate([
     if i==2:
         m.tube(lambda t:((t-.5)*.063,1.571+.004*sin(t*pi),.124+.002*sin(t*pi)),lambda t:.003+.003*sin(t*pi),hair,'head')
     if i==0:
-        m.loft([(1.663,0,.014,.103,.125),(1.688,0,.014,.104,.126)],shirt,'head',26)
+        m.loft([(1.663,0,.014,.111,.132),(1.688,0,.014,.111,.132)],shirt,'head',26)
     for s in [-1,1]:
         m.oval((s*.091,1.604,.013),(.018,.033,.019),skin,'head')
         m.oval((s*.034,1.628,.112),(.017,.006,.006),'ffe3cc','head')
@@ -81,4 +81,4 @@ for i,(skin,shirt,pants,hair) in enumerate([
             y=.661+(.016,.002,0,.009)[j]
             m.loft([(y,H-s*.016,z,.006,.007),(y+.025,H-.006*s,z,.01,.009),(.743,H,z,.01,.01)],skin,'hand'+k,7,1)
         m.oval((H-.015*s,.757,.052),(.012,.039,.015),skin,'hand'+k,n=8)
-    m.save('runner'+str(i))
+    m.save('runner'+str(i)+('low' if low else ''))

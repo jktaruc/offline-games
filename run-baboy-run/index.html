@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <!-- ronin-touch:start -->
-<script type="application/json" id="ronin-touch-config">{"surfaces":"#scene","tap":"#pause, #dash, #wiggle, #overlay button","freePage":true}</script>
+<script type="application/json" id="ronin-touch-config">{"surfaces":"#scene, #dash","tap":"#pause, #overlay button","freePage":true}</script>
 <script>
 /* Ronin Lab mobile input. No input emulation on normal gestures.
    Opt into surfaces/controls, never the whole document or a scrollable menu. */
@@ -249,14 +249,21 @@
 })();
 </script>
 <!-- ronin-touch:end -->
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#182d23"><title>Run, Baboy, Run! — Ronin Lab</title><link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest"></head>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#182d23"><link rel="icon" href="assets/icon.svg"><title>Run, Baboy, Run! — Ronin Lab</title><link rel="stylesheet" href="style.css?v=02"><link rel="manifest" href="manifest.webmanifest"></head>
 <body><main id="game" aria-label="Run, Baboy, Run! game">
-<div id="scene" tabindex="-1" data-ronin-play aria-label="Drag here to move your piglet"></div><div class="vignette"></div>
-<header class="hud"><div class="brand"><span class="logo">🐷</span><div><strong>RUN, BABOY, RUN!</strong><small>RONIN LAB · FIESTA</small></div></div><button id="pause" class="round" aria-label="Pause game" title="Pause game">Ⅱ</button></header>
+<div id="scene" tabindex="-1" data-ronin-play aria-label="Drag here to move your piglet"></div><div id="warnings" aria-hidden="true"></div><div class="vignette"></div>
+<header class="hud"><div class="brand"><span class="logo">★</span><div><strong>RUN, BABOY, RUN!</strong><small>RONIN LAB · FIESTA</small></div></div><button id="pause" class="round" aria-label="Pause game" title="Pause game">❚❚</button></header>
 <div class="stats" id="stats"><div class="stat"><small>TIME LEFT</small><strong id="time">60<span>s</span></strong></div><div class="progress"><div class="track"><div id="clockBar"></div></div><small id="wave">FIESTA START</small></div><div class="stat right"><small>DODGES</small><strong id="dodges">0</strong></div></div>
-<div id="callout" role="status" aria-live="polite"></div><div id="grip" hidden><div class="griphead"><b>WIGGLE FREE!</b><span id="gripTimer">2.5s</span></div><div class="track"><div id="gripBar"></div></div><button id="wiggle">WIGGLE!</button></div>
-<div class="controlbar" id="controls"><div class="guide"><div class="thumbicon">✥</div><div><b>Drag to run</b><small>Change direction to dodge</small></div></div><div class="mudstat"><div><small>SLIPPERY</small><strong id="slip">45%</strong></div><div class="track"><div id="slipBar"></div></div></div><button id="dash" class="dash"><span>⚡</span><b>DASH</b><small id="dashStatus">READY</small></button></div>
+<div id="callout" role="status" aria-live="polite"></div><div id="grip" hidden><div class="griphead"><b>WIGGLE FREE!</b><span id="gripTimer">2.5s</span></div><div class="track"><div id="gripBar"></div></div></div>
+<div class="controlbar" id="controls"><div class="guide"><div class="thumbicon">✛</div><div><b>Drag to run</b><small>Change direction to dodge</small></div></div><div class="mudstat"><div><small>SLIPPERY</small><strong id="slip">45%</strong></div><div class="track"><div id="slipBar"></div></div></div><button id="dash" class="dash"><span>➤</span><b id="action">DASH</b><small id="dashStatus">READY</small></button></div>
 <div id="joystick" hidden><div id="knob"></div></div>
-<div id="overlay" class="overlay"><section class="panel" id="panel"><div class="kicker"><span>✺</span> A RONIN LAB MINI GAME</div><div class="pighero">🐽</div><h1>Run, Baboy,<br><em>Run!</em></h1><p class="subtitle">The fiesta is on. Don't get caught!</p><div class="how"><div><span>✥</span><p><b>Run</b><small>Drag or use arrows</small></p></div><div><span>⚡</span><p><b>Dodge</b><small>Dash past catchers</small></p></div><div><span>💦</span><p><b>Get muddy</b><small>Slip out of grabs</small></p></div></div><button class="primary" id="start">LET'S RUN! <span>▶</span></button><div class="record"><span>PERSONAL BEST</span><b id="best">—</b></div><p class="foot">Survive 60 seconds · No animals harmed</p></section></div>
-<div id="toast" aria-live="polite"></div>
-</main><script src="three.min.js"></script><script src="game.js"></script></body></html>
+<div id="overlay" class="overlay"><section class="panel" id="panel"><h2>Setting up the fiesta…</h2></section></div>
+<template id="intro">
+<div class="flags" aria-hidden="true"></div><div class="mast"><div class="studio">★ &nbsp; RONIN LAB &nbsp; ★</div><h1>Run, <em>Baboy,</em> Run!</h1><div class="edition">HABULANG BIIK</div></div>
+<div class="lobby">
+<p>Survive 60 seconds in the mud!</p>
+<button class="primary" id="start">LET’S RUN! <span>➜</span></button>
+<div class="record">PERSONAL BEST <b id="best">—</b> <button id="settings">Settings</button></div>
+<small>Drag or use arrows · Tap Dash or press Space</small>
+</div>
+</template></main><script type="module" src="fiesta.js"></script></body></html>

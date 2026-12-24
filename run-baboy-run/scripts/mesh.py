@@ -1,11 +1,13 @@
 """Small GLB skin writer. Y up, +Z forward. All dimensions in arena units."""
+import sys
+low="--low" in sys.argv
 import struct,json
 import numpy as np
 from math import sin,cos,pi,sqrt
 from scipy.interpolate import PchipInterpolator
 
 def rgb(h):
-    return np.array(bytes.fromhex(h).hex() and list(bytes.fromhex(h)))/255
+    return np.array(list(bytes.fromhex(h)))/255
 
 def smooth(t):
     t=np.clip(t,0,1)
@@ -33,6 +35,7 @@ class Model:
         self.parts.setdefault(rough,[]).append((v,np.array(f),c,j,w))
 
     def surface(self,fn,rows,n,col,bone,rough=.66,closed=True):
+        if low:rows,n=max(1,rows//2),max(4,n//2)
         v=[fn(i/rows,j*2*pi/n) for i in range(rows+1) for j in range(n)]
         f=[]
         for i in range(rows):
