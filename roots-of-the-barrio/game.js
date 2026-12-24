@@ -100,7 +100,7 @@ function updateHUD(){ $('date').textContent='Day '+s.day+' · '+(s.day<=14?'Amih
  else{title='A village in bloom';txt='Grow crops, fish, share meals and discover more of the barrio.';prog='Bayanihan restored · '+(s.projects||1)+' project'}
  $('quest').classList.toggle('arrival',!s.metLola);$('questTitle').textContent=title;$('questText').textContent=txt;$('questProgress').innerHTML='<div class="progress">'+prog+'</div>';
 }
-function selectTool(t){if(selected!==t)stopWork();selected=t;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));save()}
+function selectTool(t){if(selected!==t)stopWork(true);selected=t;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));save()}
 $('tools').innerHTML=tools.map(([id,lab],i)=>'<button class="tool" data-tool="'+id+'" aria-label="'+lab+'"><i class="key">'+(i+1)+'</i>'+icon(id)+'<small>'+lab+'</small></button>').join('');
 document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>selectTool(b.dataset.tool));selectTool(selected);updateHUD();
 $('coinIcon').innerHTML=icon('coin');$('energyIcon').innerHTML=icon('energy');
@@ -124,7 +124,6 @@ function cook(){openPanel('<div class="eyebrow">HOME COOKING</div><h2>A warm bow
 function sleep(){let watered=0;for(let p of s.plots){if(p.crop&&(p.watered||s.weather==='rain')){p.growth++;watered++}p.watered=false}s.day++;s.time=420;s.energy=100;s.gathered={};s.weather=s.day%4===0?'rain':'sun';if(s.weather==='rain')for(let p of s.plots)if(p.crop)p.watered=true;player.x=278;player.y=302;closePanel();save();updateHUD();notify('Magandang umaga! '+(watered?watered+' watered crops grew overnight.':'A fresh day awaits.'))}
 function home(){openPanel('<div class="eyebrow">YOUR ANCESTRAL HOME</div><h2>Welcome home</h2><p>A little nipa house, a patch of earth, and a whole new beginning.</p>');button('Sleep until tomorrow',sleep,{primary:true});button('Cook a meal',cook);button('Rest for an hour · +20 energy',()=>{s.energy=Math.min(100,s.energy+20);tick(60);notify('You feel refreshed.');closePanel()},{disabled:s.energy===100});button('Keep exploring',closePanel)}
 function community(){openPanel('<div class="eyebrow">BAYANIHAN</div><h2>Our barangay</h2><p>Little by little, we build a home for everyone.</p><p><b>River bridge</b> — '+(s.bridge?'Restored!':'Gather 3 bamboo, ₱60 and talk to Mang Nestor.')+'</p><p><b>Village lanterns</b> — '+(s.donations>=3?'Completed!':s.donations+'/3 contributions')+'</p>');button('Donate bamboo for village lanterns',()=>{add('bamboo',-1);s.donations++;if(s.donations===3){s.projects++;notify('New lanterns brighten the village!')}else notify('Thank you for contributing!');tick(10);community()},{primary:true,disabled:amt('bamboo')<1||s.donations>=3});button('Close',closePanel)}
-function plant(t){openPanel('<div class="eyebrow">GARDEN</div><h2>Choose a seed</h2><p>Water your crops every day so they grow.</p>');let has=false;for(const [k,c] of Object.entries(crops))if(amt('seed_'+k)>0){has=true;button(c.name+' · '+c.days+' day'+(c.days===1?'':'s')+' · '+amt('seed_'+k)+' seed(s)',()=>{if(!tick(8,2))return;add('seed_'+k,-1);Object.assign(s.plots[t.index],{crop:k,growth:0,watered:s.weather==='rain',tilled:true});closePanel();save();notify(c.name+' planted. Water it before bed!')},{primary:true,icon:k})}if(!has)$('panelContent').insertAdjacentHTML('beforeend','<p>No seeds. Buy some from Aling Cora.</p>');button('Cancel',closePanel)}
 function startFish(){if(s.energy<8){notify('You need 8 energy to fish.');return}openPanel('<div class="eyebrow">RIVER FISHING</div><h2>Wait for the bite</h2><p>Cast your line. When the moving marker enters the green zone, tap Reel!</p><div class="bar"><div class="target" style="left:35%;width:27%"></div><div class="needle" id="needle" style="left:0%"></div></div>');fishing={start:performance.now(),pos:0};modalTimer=setInterval(()=>{if(!fishing)return;fishing.pos=(Math.sin((performance.now()-fishing.start)*.0035-Math.PI/2)+1)*50;let n=$('needle');if(n)n.style.left=fishing.pos+'%'},24);button('Reel!',()=>{let success=fishing&&fishing.pos>=35&&fishing.pos<=62;closePanel();tick(25,8);if(success){add('fish');s.fishCaught++;notify('Caught a tilapia!');save()}else notify('It got away. Try again!')},{primary:true});}
 function folklore(){if(!s.bridge){notify('Restore the bridge to reach the forest.');return}if(s.spirit){openPanel('<div class="eyebrow">THE BALETE GUARDIAN</div><h2>The forest remembers</h2><p>The diwata’s soft light dances between the roots. “Share the good things you grow, and this village will always have a home in the forest.”</p>');button('Leave an offering of sampaguita',()=>{add('flower',-1);s.energy=Math.min(100,s.energy+20);tick(15);closePanel();notify('The forest’s blessing restores 20 energy.')},{disabled:amt('flower')<1,primary:true});button('Return to the village',closePanel);return}if(s.time<1080){openPanel('<div class="eyebrow">ANCIENT BALETE</div><h2>A whisper in the leaves</h2><p>A warm breeze circles the roots. Bea said something glows here after dusk.</p>');button('Wait here until dusk',()=>{s.time=1080;updateHUD();save();closePanel();notify('The forest begins to glow.');},{primary:true});button('Return later',closePanel);return}
  openPanel('<div class="eyebrow">THE FORGOTTEN GUARDIAN</div><h2>A light among the roots</h2><p>A tiny figure woven from leaves and moonlight floats through the branches.</p><p>“Your lola used to visit me. You have rebuilt a path between people. Will you remember the forest, too?”</p>');button('Promise to care for the barrio',()=>{s.spirit=true;add('charm');s.coins+=80;s.energy=Math.min(100,s.energy+30);tick(15);closePanel();updateHUD();save();notify('Diwata’s blessing received · ₱80 · +30 energy')},{primary:true})}
@@ -158,7 +157,11 @@ const actionButton=$('actionBtn');
 window.RoninMobileInput.bindPointers(document,{
  capture:false,
  down(e){
-  if(!actionButton.contains(e.target)||uiOpen||pressedAction||work||pending?.type==='plot')return false;
+  if(!actionButton.contains(e.target)||uiOpen)return false;
+  // The button commits through this binder. Suppress the compatibility
+  // mousedown that would blur the selected toolbar control mid-press.
+  e.preventDefault();
+  if(pressedAction||work||pending?.type==='plot')return false;
   const target=gardenTarget()||null;
   pressedAction={id:e.pointerId,target,tool:selected,action:target?.type==='plot'?plotAction(target):null};
  },
@@ -229,7 +232,7 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
  for(let i=0;i<s.plots.length;i++)drawPlot(s.plots[i],i);
  const target=gardenTarget();
  if(target?.type==='plot'&&!uiOpen)markPlot(target);
- if(work?.kind==='water'&&work.dir===2)pour(work);
+ if(work?.dir===2)toolEffects(work);
  if(feedback?.dir===2)scatter(feedback);
  drawBridge();drawFountain();drawWell();drawSign(340,355);drawSign(742,314);lanterns();
  sprite('jetty',734,488);
@@ -298,7 +301,7 @@ function joyUpdate(e){let r=$('joystick').getBoundingClientRect(),dx=e.clientX-r
 let joyPointer=null;
 function clearJoystick(){joyPointer=null;joy={x:0,y:0};resetStick()}
 window.RoninMobileInput.bindPointers($('joystick'),{down:e=>{if(joyPointer!==null||uiOpen)return false;e.preventDefault();joyPointer=e.pointerId;joyUpdate(e)},move:e=>{if(e.pointerId===joyPointer)joyUpdate(e)},up:e=>{if(e.pointerId===joyPointer)clearJoystick()},cancel:e=>{if(e.pointerId===joyPointer)clearJoystick()}});
-document.addEventListener('ronin:input-reset',()=>{keys={};path=[];pending=null;clearJoystick();stopWork();save()});
+document.addEventListener('ronin:input-reset',()=>{keys={};path=[];pending=null;clearJoystick();stopWork(true);save()});
 window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='escape'){if(uiOpen)closePanel();else menu();return}if(uiOpen||e.target?.closest?.('input,select,textarea,[contenteditable]')||k===' '&&e.target?.closest?.('button'))return;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(!e.repeat&&(k==='e'||k===' '))actNearby();if(!e.repeat&&k==='i')inventory();if(!e.repeat&&k==='m')mapMenu();if(!e.repeat&&Number(k)>=1&&Number(k)<=5)selectTool(tools[Number(k)-1][0])});window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 // Gameplay-only browser gesture handling is supplied by the shared Ronin mobile-input runtime.
 function resize(){let r=cvs.getBoundingClientRect();vw=Math.max(1,Math.round(r.width));vh=Math.max(1,Math.round(r.height));cvs.width=vw;cvs.height=vh;zoom=vw<=680&&vh>510?Math.max(1.45,Math.min(1.8,vw/235)):Math.max(1.45,Math.min(2.2,Math.min(vw/620,vh/370)));camera.x=clamp(player.x-vw/(2*zoom),0,Math.max(0,W-vw/zoom));camera.y=clamp(player.y-vh/(2*zoom),0,Math.max(0,H-vh/zoom));ctx.imageSmoothingEnabled=false}window.addEventListener('resize',resize);resize();
@@ -313,9 +316,13 @@ function update(dt,now){
  let t=gardenTarget(),labelText='Interact',ic='hand',hint='';
  if(t){hint=t.name;if(t.type==='plot'){
   const a=plotAction(t);
-  ic=work?(work.kind==='water'?'water':'hand'):a.tool;
-  labelText=work?(work.kind==='water'?'Watering':'Picking'):pending?'Walking':a.label;
-  hint=work?(work.kind==='water'?'Watering ':'Harvesting ')+crops[work.crop].name:a.hint;
+  if(work){
+   const spec=strokes[work.kind];
+   ic=spec.icon;labelText=spec.verb;
+   hint=work.kind==='till'?'Preparing soil':spec.verb+' '+crops[work.seed||work.crop].name;
+  }else{
+   ic=a.tool;labelText=pending?'Walking':a.label;hint=a.hint;
+  }
   if(pressedAction&&dist(player,t)>reach){labelText='Too far';hint='Move closer to this plot'}
  }
  else if(t.type==='bamboo'||t.type==='forage'){labelText='Gather';ic='hand'}else if(t.type==='npc'){labelText='Talk';ic='talk'}else if(t.type==='house'){labelText='Enter';ic='enter'}else if(t.type==='fish'){labelText='Fish';ic='rod'}else if(t.type==='tree'){labelText='Explore';ic='charm'}}

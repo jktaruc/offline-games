@@ -496,9 +496,23 @@ for key,p in [('dry',['733c32','934b33','b6643b','d7834b','eda95f']),
             x=rand(4,26)
             box(x,y+rand(-1,4),rand(1,3),rand(1,2),pick(p[1:]))
     if key=='rough':
-        for x,y in [(6,10),(18,22),(23,12)]:
+        # Dry compacted earth with cracks and wiry grass. Only prepared
+        # beds have continuous furrows.
+        box(2,4,28,24,p[0]);box(2,3,27,23,p[1])
+        box(3,3,26,21,p[2]);box(4,3,24,2,p[3])
+        for x,y in [(3,6),(16,10),(5,15),(19,18),(8,22)]:
+            box(x,y,8,2,p[3]);box(x+2,y-1,4,2,p[3]);box(x+1,y,3,1,p[4])
+        for x,y in [(10,4),(20,14),(8,17)]:
+            for i,shift in enumerate([0,1,1,2,1,0,0]):
+                box(x+shift,y+i,2,1,p[1]);box(x+shift+2,y+i,1,1,p[3])
+            box(x+3,y+3,3,1,p[1]);box(x+5,y+2,2,1,p[1])
+        for x,y in [(7,12),(18,22),(25,11)]:
             oval(x,y,3,2,p[0]);oval(x,y-1,2,1,p[4])
             box(x-2,y-2,3,1,p[3])
+        for x,y in [(7,22),(21,8)]:
+            box(x-3,y,7,2,p[0])
+            for dx,dy in [(-3,-4),(0,-6),(4,-3)]:
+                line(x,y,x+dx,y+dy,'536a32',2);line(x,y-2,x+dx,y+dy,'c3ce50')
     if key=='wet':
         for x,y in [(3,17),(23,9),(15,22)]:
             box(x,y,5,2,'619ca1');box(x,y,3,1,'a3e2cf')
@@ -726,21 +740,89 @@ def can(x,y,tilt):
             box(x+i,h+6,1,1,'ffd368')
             if i==-3:box(x+i,h+2,1,4,'adf3cd')
 
-for task in ('water','harvest'):
+# Rear grip and iron socket, measured from the standing foot pivot. The
+# swing foreshortens towards the viewer. The last three positions bite,
+# rake and rebound. Each direction keeps the hands on the same haft.
+swings={
+    'east':[(3,-9,20,-17),(3,-13,16,-28),(3,-16,7,-36),(5,-16,19,-30),
+            (6,-13,25,-17),(5,-8,21,-5),(3,-8,16,-5),(3,-10,19,-13)],
+    'front':[(-4,-9,11,-20),(-3,-12,12,-27),(-1,-14,10,-32),(-2,-12,14,-24),
+             (-4,-10,14,-9),(-2,-7,14,8),(-3,-8,10,4),(-5,-9,11,-13)],
+    'back':[(6,-10,20,-18),(7,-13,21,-28),(8,-15,15,-34),(8,-14,22,-28),
+            (7,-11,23,-20),(5,-9,7,-19),(6,-8,8,-16),(6,-10,18,-16)]
+}
+def hoe(ax,ay,bx,by,facing,i):
+    x,y,u,v=swings[facing][i]
+    dx,dy=u-x,v-y
+    x+=ax;y+=ay;u+=ax;v+=ay
+    side=facing=='east'
+    rear=facing=='back'
+    # Hands flank a binding. Tuck the far sleeve under the handle.
+    fx,fy=round(x+.41*dx),round(y+.41*dy)
+    sleeve(bx+5,by+2,fx,fy)
+    for w,c in [(5,ink),(3,bark[2]),(2,bark[4]),(1,bark[6])]:
+        line(round(x-.24*dx),round(y-.24*dy),u,v,c,w)
+    for f in (.19,.29,.78):
+        xx,yy=round(x+dx*f),round(y+dy*f)
+        box(xx-1,yy-1,3,3,clay[1]);box(xx-1,yy-1,2,2,clay[4])
+    # Blue iron, dark forged socket, pale cutting edge.
+    k=math.hypot(dx,dy)
+    a,b=dx/k,dy/k
+    def blade(col,*points):
+        poly(col,*(n for h,l in points for n in (round(u+a*h-b*l),round(v+b*h+a*l))))
+    blade(ink,(-3,-2),(2,-2),(3,2),(4,7),(-5,7),(-3,2))
+    blade('446482',(-2,0),(1,0),(3,6),(-4,6))
+    blade('82aec1',(-1,1),(1,1),(2,5),(-3,5))
+    blade('f8fcda',(-3,5),(2,5),(3,6),(-4,6))
+    box(u-2,v-2,4,4,ink);box(u-1,v-1,2,2,'ffb659')
+    sleeve(bx if side else bx+(6 if rear else -6),by+2,x,y)
+    oval(fx,fy,2,2,ink);box(fx-1,fy-1,3,3,'f79c52');box(fx-1,fy-1,2,2,'ffe193')
+
+def sow(ax,ay,bx,by,facing,i):
+    side=facing=='east'
+    rear=facing=='back'
+    # A folded kraft packet in the off hand. The free hand pinches,
+    # scatters, presses the mound flat, and returns to the pocket.
+    px,py=ax+(8 if side else -8),by+3
+    sleeve(bx+(3 if side else -5),by+1,px,py+2)
+    box(px-4,py-4,9,10,ink);box(px-3,py-3,7,8,'d68537')
+    box(px-3,py-2,6,6,'ffe383');box(px-2,py-4,6,2,'fff2bf')
+    box(px-1,py,3,3,leaf[1]);box(px+1,py-1,2,2,leaf[3])
+    if side:
+        u,v=[(2,-9),(6,-12),(10,-14),(15,-11),(17,-5),(16,1),(9,-5)][i]
+    elif rear:
+        u,v=[(7,-9),(7,-13),(9,-16),(13,-20),(12,-19),(10,-16),(9,-12)][i]
+    else:
+        u,v=[(4,-9),(-4,-12),(0,-13),(6,-6),(5,0),(2,5),(4,-4)][i]
+    sleeve(bx+(0 if side else 6),by+2,ax+u,ay+v)
+    if i==2:
+        oval(ax+u+2,ay+v-2,2,2,ink);box(ax+u+1,ay+v-3,3,3,'ffcd44')
+    if i==5:box(ax+u-2,ay+v,6,2,'ffb96d')
+
+# Head movement in y and x per key. Offset the shoulders less than the hat.
+poses={
+ 'water':([0,-1,1,2,0],[0,1,2,3,1]),
+ 'harvest':([1,4,8,3,-1],[1,4,6,4,1]),
+ 'till':([1,0,-2,-1,2,7,6,2],[0,0,-2,0,3,6,5,2]),
+ 'plant':([1,3,4,5,7,9,5],[0,2,3,5,6,7,3])
+}
+for task,(bends,leans) in poses.items():
     for facing in ('east','front','back'):
         side=facing=='east'
         rear=facing=='back'
-        for i in range(5):
-            pouring=task=='water'
-            bend=([0,-1,1,2,0] if pouring else [1,4,8,3,-1])[i]
-            reach=([0,1,2,3,1] if pouring else [1,4,6,4,1])[i] if side else 0
-            # All frames fit the last two shelves of the lane atlas.
-            ax,ay=12,34
-            start(f'{task}_{facing}_{i}',35 if side or rear else 29,41,ax,ay)
+        for i,bend in enumerate(bends):
+            reach=leans[i] if side else 0
+            extra=task in ('till','plant')
+            ax,ay=(20,46) if extra else (12,34)
+            name=f'{task}_{facing}_{i}'
+            start(name,56 if extra else 35 if side or rear else 29,70 if extra else 41,ax,ay)
             base=frames[f'player_{facing}_0'][0]
-            im.alpha_composite(base.crop((0,26,24,34)),(0,28))
+            im.alpha_composite(base.crop((0,26,24,34)),(ax-12,ay-6))
+            if extra:
+                # Keep the raised shoulders connected to the waistband.
+                box(ax-6,ay-12,12,8,ink);box(ax-5,ay-11,10,6,'3e5476')
             if bend>=3:
-                pixels("XXXXXX\nXqrrqX\nXqqqpX",13 if not side else 15,28)
+                pixels("XXXXXX\nXqrrqX\nXqqqpX",ax+(3 if side else 1),ay-6)
             by=ay-13+min(bend,4)
             bx=ax+reach//2
             if side:
@@ -751,8 +833,8 @@ for task in ('water','harvest'):
                 pixels("XllmnnmmllX\nXpqmmmmqpXX\nXpqjmmpjqX\nXpqrqqrrpX\nXpqqrrqqpX\nXppppppppX",bx-5,by)
             head_y=ay-32+bend
             if rear:head_y-=min(bend,2)
-            im.alpha_composite(base.crop((0,9,24,19)),(reach,head_y+9))
-            pixels(hat,reach,head_y+1+max(0,bend//3))
+            im.alpha_composite(base.crop((0,9,24,19)),(ax-12+reach,head_y+9))
+            pixels(hat,ax-12+reach,head_y+1+max(0,bend//3))
             if bend>=4:
                 # The brim rolls towards the viewer as the farmer looks down.
                 for x in range(-8,9):
@@ -761,7 +843,9 @@ for task in ('water','harvest'):
                     box(ax+reach+x,h-3,1,3,'df8f3b')
                     box(ax+reach+x,h-3,1,1,'ffe477')
             if rear:back=im.copy()
-            if pouring:
+            if task=='till':hoe(ax,ay,bx,by,facing,i)
+            elif task=='plant':sow(ax,ay,bx,by,facing,i)
+            elif task=='water':
                 cx=ax+([5,7,10,10,7] if side or rear else [3,4,5,5,4])[i]
                 cy=ay+[-10,-13,-14,-13,-11][i]+([-2,-5,-8,-10,-6][i] if rear else 4 if not side else 0)
                 if not side and not rear:sleeve(ax-6,by+2,ax-2,cy+5)
@@ -774,18 +858,43 @@ for task in ('water','harvest'):
                     sleeve(ax+6*a,by+2,ax+([7,8,9,10,9] if rear else [6,6,5,4,4])[i]*a,
                            ay+([-11,-14,-16,-18,-20] if rear else [-7,-3,3,-5,-13])[i])
             if rear:im.alpha_composite(back)
+            if extra:
+                bounds=im.getbbox()
+                assert min(bounds[:2])>0 and bounds[2]<im.width and bounds[3]<im.height
+                frames[name]=(im.crop(bounds),ax-bounds[0],ay-bounds[1])
+
+# From a pinched seed to two cotyledons. The final pose is the usual sprout.
+start('kernel',7,6,3,3)
+oval(3,3,3,2,ink);oval(3,2,2,2,'94502e');box(2,1,3,3,'ffb42f');box(2,1,2,2,'fffb9c')
+for i in range(3):
+    start(f'unfurl_{i}',20,20,10,13)
+    oval(10,14,5,2,'582939');oval(10,13,4,1,bark[3])
+    y=12-i*3
+    line(10,14,10,y,leaf[1],3);line(10,13,10,y,leaf[5])
+    for a in (-1,1):
+        x=10+a*(i+1)
+        oval(x,y,1+i,2+i,leaf[0]);oval(x,y-1,i,1+i,leaf[4]);box(x,y-i,1,2,leaf[6])
+
 
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
     atlas=Image.new('RGBA',(512,512))
     meta={}
-    x=y=row=0
-    for key,(pic,ax,ay) in frames.items():
+    # First-fit shelves, tallest first. Smaller frames fill the gaps so
+    # the atlas keeps its original size and the UI uses the same scale.
+    shelves=[]
+    height=0
+    for key,(pic,ax,ay) in sorted(frames.items(),key=lambda pair:-pair[1][0].height):
         w,h=pic.size
-        if x+w>512:x=0;y+=row+1;row=0
-        assert y+h<=512
+        row=next((s for s in shelves if s[0]+w<=atlas.width),None)
+        if row is None:
+            row=[0,height]
+            shelves.append(row)
+            height+=h+1
+        x,y=row
+        assert y+h<=atlas.height,(key,y,h)
         atlas.alpha_composite(pic,(x,y));meta[key]=[x,y,w,h,ax,ay]
-        x+=w+1;row=max(row,h)
+        row[0]+=w+1
     atlas.save(ROOT/'lane.png',optimize=True)
     (ROOT/'frames.js').write_text('// Generated by art/build.py • x, y, width, height, pivotX, pivotY\nconst FRAMES='+json.dumps(meta,separators=(',',':')).replace('],','],\n')+';\n')
 if __name__=='__main__':pack()

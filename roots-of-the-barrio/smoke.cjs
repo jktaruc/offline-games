@@ -51,16 +51,22 @@ console.log('PASS: initial rendering, quest, harvest, watering, bamboo, blocked/
 const questSave=run("JSON.stringify(s)");
 for(const [id,tool,ms,energy,time,check] of [
  [0,'hand',215,97,432,'s.harvested===1 && amt("pechay")===1 && !s.plots[0].crop'],
- [2,'water',230,98,426,'s.plots[2].watered && s.plots[2].growth===0']
+ [2,'water',230,98,426,'s.plots[2].watered && s.plots[2].growth===0'],
+ [6,'hoe',260,97,428,'s.plots[6].tilled && !s.plots[6].crop'],
+ [3,'seed',245,98,428,'amt("seed_pechay")===3 && s.plots[3].crop==="pechay" && !s.plots[3].watered']
 ]){
- const fresh=`stopWork();s=blank();player.x=plots[${id}].x-16;player.y=385;selectTool("${tool}");`;
- const begin=`doPlot(plots[${id}])`;
+ const fresh=`stopWork();s=blank();player.x=plots[${id}].x-16;player.y=plots[${id}].y;selectTool("${tool}");`;
+ const begin=`doPlot(plots[${id}],${tool==="seed"?'"pechay"':"null"})`;
  run(fresh);writes=0;
  run(begin+';advanceWork('+(ms-1)+'/1000)');
  assert(run('!work.hit && s.energy===100 && s.time===420 && JSON.stringify(load())===JSON.stringify(s)'));
  assert.equal(writes,0);
+ if(tool==='hoe')assert.equal(run('workPose(work)'),4);
+ if(tool==='seed')assert.equal(run('workPose(work)'),3);
  run(begin+';advanceWork(.001)');
  assert.equal(writes,1);
+ if(tool==='hoe')assert.equal(run('workPose(work)'),5);
+ if(tool==='seed')assert.equal(run('workPose(work)'),4);
  assert(run('work.hit && '+check+' && JSON.stringify(load())===JSON.stringify(s)'));
  run(begin+';advanceWork(2);stopWork()');
  assert.equal(writes,1);
@@ -90,8 +96,38 @@ for(const [id,tool,ms,energy,time,check] of [
  run(fresh+'selectTool("rod");'+begin);
  assert(run('!work && !uiOpen && s.energy===100'));
 }
+// Normal seed selection, no seeds, last seed, replayed choice, cancellation
+// and weather. A stale choice cannot replace a crop or charge an empty bag.
+const openSeeds='stopWork();s=blank();player.x=255;player.y=417;selectTool("seed");doPlot(plots[3])';
+const choose=name=>buttons.filter(b=>b.textContent.startsWith(name)).at(-1).onclick();
+run(openSeeds);
+choose('Cancel');
+assert(run('!work&&!uiOpen&&s.energy===100&&amt("seed_pechay")===4'));
+run('s.inv={};doPlot(plots[3])');
+assert(run('uiOpen&&!work&&s.energy===100'));
+choose('Cancel');
+run(openSeeds);
+run('s.plots[3].crop="sitaw"');
+choose('Pechay');
+assert(run('!work&&s.plots[3].crop==="sitaw"&&amt("seed_pechay")===4'));
+run(openSeeds);choose('Pechay');
+run('s.inv.seed_pechay=0;update(.4)');
+assert(run('!work&&!s.plots[3].crop&&s.energy===100&&s.time===420'));
+for(const id of run('Object.keys(crops)')){
+ run('stopWork();s=blank();player.x=255;player.y=417;s.inv={seed_'+id+':1};s.weather="rain";selectTool("hand");doPlot(plots[3])');
+ const name=run('crops.'+id+'.name');
+ choose(name);choose(name);
+ assert(run('work.seed==="'+id+'" && amt("seed_'+id+'")===1'));
+ run('update(.245);stopWork();s=load()');
+ assert(run('s.plots[3].crop==="'+id+'" && s.plots[3].watered && !s.plots[3].growth && !amt("seed_'+id+'") && s.energy===98'));
+ run('sleep()');
+ assert(run('s.plots[3].growth===1'));
+}
+run('s=blank();player.x=264;player.y=449;selectTool("hoe");doPlot(plots[6]);update(.6);selectTool("seed")');
+assert(run('gardenTarget()===plots[6] && !s.plots[7].tilled'));
+console.log('PASS: all six last seeds, cancellation, stale choice, rain, sleep and plot focus across tool changes.');
 run('s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
-console.log('PASS: watering/harvest boundaries, one write, retries, invalidation, low energy, 30/60/120 Hz and delayed frames.');
+console.log('PASS: four garden contact boundaries, one write, retries, invalidation, low energy, 30/60/120 Hz and delayed frames.');
 
 // A partial v1 retains progress and unknown extension fields on every load.
 const key=run('STORE'), previous=JSON.parse(data.get(key));

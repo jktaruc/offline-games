@@ -71,6 +71,16 @@ async function test(browser){
  await p.waitForFunction('s.plots[2].watered');
  await p.reload();await ready();
  assert(await p.evaluate('s.plots[2].watered'));
+ await p.tap('[data-tool=hoe]');
+ const lastBed=await p.evaluate(()=>({x:(plots[6].x-camera.x)*zoom,y:(plots[6].y-camera.y)*zoom}));
+ await p.touchscreen.tap(lastBed.x,lastBed.y);
+ await p.waitForFunction('s.plots[6].tilled&&!work',null,{timeout:4500});
+ await p.tap('[data-tool=seed]');
+ await p.tap('#actionBtn');
+ await p.getByRole('button',{name:/^Talong/}).tap({timeout:2500});
+ await p.waitForFunction('s.plots[6].crop==="talong"',null,{timeout:2000});
+ await p.goto(root+dir+'?v=sown');await ready();
+ assert(await p.evaluate('s.plots[6].crop==="talong"&&!amt("seed_talong")&&!work'));
  await ctx.setOffline(false);
  await p.evaluate('inventory()');
  revision++;
@@ -88,7 +98,7 @@ async function test(browser){
   const keys=await caches.keys();
   return keys.includes('sibling-test')&&keys.filter(k=>k.startsWith('roots-barrio-v1-')).length===1&&keys.some(k=>k.includes('v1-update-'));
  });
- assert(await p.evaluate('s.plots[2].watered && s.harvested===1'));
+ assert(await p.evaluate('s.plots[2].watered && s.harvested===1 && s.plots[6].crop==="talong" && !amt("seed_talong")'));
  await p.addInitScript(()=>{if(!sessionStorage.fixture){sessionStorage.fixture='1';localStorage.setItem('ronin-roots-barrio-save-v1','bad-data')}});
  await p.reload();await ready();
  assert(await p.evaluate('uiOpen && !save() && localStorage.getItem(STORE)==="bad-data"'));
@@ -97,7 +107,7 @@ async function test(browser){
  assert(await p.evaluate('uiOpen && !save() && !!saveWarning'));
  await p.getByRole('button',{name:'Play temporarily'}).click();
  assert.deepEqual(errors,[]);
- console.log('PASS touch cancellation, joystick resets, trading, icons, offline queries, cache isolation, save/reload, waiting update, iframe, damaged and blocked storage.');
+ console.log('PASS touch cancellation, joystick resets, trading, icons, offline watering, hoeing, seed choice and queries, cache isolation, save/reload, waiting update, iframe, damaged and blocked storage.');
 }
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

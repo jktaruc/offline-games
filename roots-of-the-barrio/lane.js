@@ -13,6 +13,12 @@ function drawPlot(p,i){
  const {x,y}=plots[i];
  sprite(!p.tilled?'rough':p.watered?'wet':'dry',x,y);
  if(!p.crop)return;
+ // The crop exists from contact. This brief emergence is visual only.
+ if(feedback?.kind==='plant'&&feedback.plot.index===i&&feedback.ms<225){
+  const t=feedback.ms;
+  sprite(t<50?'kernel':'unfurl_'+(t<105?0:t<165?1:2),x,y);
+  return;
+ }
  const tug=work?.plot.index===i&&!work.hit&&work.kind==='harvest'&&work.ms>120;
  const offset=tug?Math.round((work.ms-120)/25):0;
  sprite(p.growth>=crops[p.crop].days?'crop_'+p.crop:p.growth?'crop_green':'sprout',x,y-offset);
