@@ -116,6 +116,7 @@ export class Round {
   }
   grab(c) {
     this.holder = c
+    c.grabTimer = c.timer
     c.state = 'grip'
     c.timer = 2.6
     this.progress = this.player.slip * 0.38
@@ -146,10 +147,10 @@ export class Round {
       return
     }
     const wet = mud(c.x, c.z)
-    c.doll = new Fall(this.arena, c, wet)
+    c.doll = new Fall(this.arena, c, reason)
     c.state = 'fall'
     c.timer = 1.36
-    c.dirt = Math.min(1, c.dirt + (wet ? 0.7 : 0.14))
+    c.dirt = Math.min(1, c.dirt + (wet ? 0.12 : 0.045))
     this.chain = this.time - this.lastFall < 0.68 ? this.chain + 1 : 1
     this.lastFall = this.time
     this.falls++
@@ -169,6 +170,12 @@ export class Round {
   }
   recover(c) {
     if (c.state === 'fall') {
+      // Keep the articulated contacts until the slide has slowed. Bound
+      // the extra time if another contestant keeps pushing the pile.
+      if (c.doll.diving && c.timer > -0.44 && hypot(c.vx, c.vz) > 0.78) return
+      const chest = c.doll.parts.chest.p
+      if (hypot(chest.x - c.x, chest.z - c.z) > 0.17)
+        c.yaw = Math.atan2(chest.x - c.x, chest.z - c.z)
       c.state = 'rise'
       c.timer = 0.88
       // Keep the final bone poses for the get-up blend, but remove their
@@ -180,7 +187,7 @@ export class Round {
       // Let other bodies move the rising contestant out of the way.
       c.body.setTranslation({ x: c.x, y: 0.5, z: c.z }, true)
       c.body.setEnabled(true)
-      c.body.setLinvel({ x: 0, y: 0, z: 0 }, true)
+      c.body.setLinvel({ x: c.vx, y: 0, z: c.vz }, true)
     } else {
       c.doll = null
       c.state = 'run'
@@ -219,8 +226,8 @@ export class Round {
         runner.state !== 'stumble' &&
         hypot(runner.vx, runner.vz) > 2.3
       ) {
-        runner.state = 'stumble'
-        runner.timer = 0.15
+        sync(runner)
+        if (runner.state !== 'dive') runner.state = 'stumble'
         this.fall(runner, 'trip')
       }
     } else if (
@@ -275,6 +282,9 @@ export class Round {
         const { p } = c.doll.parts.pelvis
         c.x = p.x
         c.z = p.z
+        c.vx = c.doll.velocity.x
+        c.vz = c.doll.velocity.z
+        if (c.doll.skim) c.dirt = Math.min(1, c.dirt + dt * 2.8)
       } else {
         sync(c)
         c.phase += hypot(c.vx, c.vz) * dt * 3.9

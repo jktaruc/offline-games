@@ -234,6 +234,7 @@ export async function view(host) {
           arrow,
           ring: fx.indicator(),
           shadow: shadow(),
+          track: { contact: null },
         })
       }
       const a = people[i]
@@ -254,6 +255,9 @@ export async function view(host) {
       const o = rigged.root.position
       a.shadow.position.set(o.x, 0.025, o.z)
       a.shadow.scale.set(c.doll ? 1.61 : 1, c.doll ? 1.61 : 1, 1)
+      if (c.state === 'fall' && mode === 'play' && last !== game.frames)
+        fx.slide(a.track, c.doll)
+      else if (c.state !== 'fall') a.track.contact = null
       if (a.ring.visible) {
         a.ring.position.set(c.tx, 0.041, c.tz)
         a.ring.scale.setScalar(0.86 + Math.sin(28 * clock) * 0.13)
@@ -285,7 +289,12 @@ export async function view(host) {
         if (v > 0.4 && mud(p.x, p.z)) fx.splat(p.x, p.z, 3)
         if (v > 0.4 && p.dirt > 0.1) fx.print(p, true)
         for (const c of game.actors)
-          if (!c.doll && c.dirt > 0.1 && Math.hypot(c.vx, c.vz) > 0.45)
+          if (
+            !c.doll &&
+            c.state !== 'dive' &&
+            c.dirt > 0.1 &&
+            Math.hypot(c.vx, c.vz) > 0.45
+          )
             fx.print(c, false)
       }
       fx.particleTick(dt)
@@ -300,7 +309,7 @@ export async function view(host) {
     clear: fx.clear,
     react(c) {
       pulse = 0.53
-      fx.splat(c.x, c.z, 7)
+      if (!c.doll) fx.splat(c.x, c.z, 7)
     },
     stats: renderer.info,
   }

@@ -1,3 +1,4 @@
+import { flight } from './dive.js'
 export const pools = [
   [-3.2, -4.1, 1.72, 1.07],
   [2.6, 3.5, 1.7, 1],
@@ -32,6 +33,11 @@ export function steer(game, c, dt) {
   const wet = mud(c.x, c.z)
   if (wet) c.dirt = Math.min(1, c.dirt + dt * 0.47)
   if (c.state === 'fall' || c.state === 'rise') {
+    if (c.state === 'rise') {
+      c.vx *= 0.86
+      c.vz *= 0.86
+      c.body.setLinvel({ x: c.vx, y: 0, z: c.vz }, true)
+    }
     if (c.timer <= 0) game.recover(c)
     return
   }
@@ -44,14 +50,17 @@ export function steer(game, c, dt) {
     c.vz *= 0.82
     c.yaw += angle(c.yaw, atan2(dx, dz)) * 0.24
   } else if (c.state === 'aim') {
-    c.vx *= 0.89
-    c.vz *= 0.89
+    // Load the last step, then push off over several ticks. Once airborne
+    // the diver cannot steer or restore speed lost in a collision.
+    const push = clamp(1 - c.timer / 0.1, 0, 1)
+    const speed = c.launch ?? dive
+    c.vx += (sin(c.yaw) * speed * push - c.vx) * (0.11 + 0.89 * push)
+    c.vz += (cos(c.yaw) * speed * push - c.vz) * (0.11 + 0.89 * push)
     c.yaw += angle(c.yaw, atan2(c.tx - c.x, c.tz - c.z)) * 0.28
     if (c.timer <= 0) {
       c.state = 'dive'
-      c.timer = 0.39
-      c.vx = sin(c.yaw) * dive
-      c.vz = cos(c.yaw) * dive
+      c.timer = flight
+      c.dodged = false
     }
   } else if (c.state === 'dive') {
     const forward = dx * sin(c.yaw) + dz * cos(c.yaw)
@@ -59,6 +68,7 @@ export function steer(game, c, dt) {
     // Swept reach envelope of both hands, in the diver's local frame.
     if (
       !game.holder &&
+      !c.dodged &&
       p.safe <= 0 &&
       c.timer < 0.34 &&
       forward > 0.18 &&
@@ -70,7 +80,14 @@ export function steer(game, c, dt) {
       return
     }
     if (dist < 1.43) c.near = true
-    if (c.timer <= 0 || (c.near && p.safe > 0)) {
+    if (c.near && p.safe > 0) c.dodged = true
+    // Let Rapier resolve the hands and shoulders against the bamboo
+    // before the torso controller can carry them through the fence.
+    const reach = Math.min(1.26, 0.42 + (flight - c.timer) * 4)
+    const fence =
+      Math.abs(c.x + reach * sin(c.yaw)) > 5.9 ||
+      Math.abs(c.z + reach * cos(c.yaw)) > 8.9
+    if (c.timer <= 0 || fence) {
       if (c.near && !game.holder) game.near++
       game.fall(c, 'miss')
       return
@@ -136,7 +153,10 @@ export function steer(game, c, dt) {
       p.safe < 0.32
     ) {
       c.state = 'aim'
-      c.timer = 0.54 - time * 0.0028
+      c.launch =
+        dive * 0.78 + 0.46 * clamp(c.vx * sin(c.yaw) + c.vz * cos(c.yaw), 0, 4)
+      c.lead = sin(c.phase) > 0 ? 1 : -1
+      c.windup = c.timer = 0.54 - time * 0.0028
       c.near = false
       c.think = 1
     }

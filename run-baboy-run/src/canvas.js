@@ -1,3 +1,6 @@
+import { Object3D } from 'three'
+import { anatomy } from './physics.js'
+import { runner } from './actors.js'
 import { groundMap, width, depth } from './ground.js'
 const mix = (a, b, t) => a + (b - a) * t
 export function canvas(canvas) {
@@ -11,7 +14,30 @@ export function canvas(canvas) {
       phase: 0,
     }),
   )
-  const particles = []
+  // Reuse the flight, ragdoll and get-up poses without loading GLBs.
+  // One scratch skeleton per body type is enough for immediate-mode drawing.
+  const rigs = []
+  function skeleton(type) {
+    const root = new Object3D(),
+      b = {},
+      pivots = {}
+    for (const [name, pivot, , , , , parent] of anatomy(type)) {
+      const joint = (b[name] = new Object3D())
+      pivots[name] = pivot
+      joint.position.copy(pivot)
+      if (parent) joint.position.sub(pivots[parent])
+      ;(b[parent] ?? root).add(joint)
+    }
+    for (const s of [-1, 1]) {
+      const hand = (b['hand' + s] = new Object3D())
+      hand.position.set(0.05 * s, -0.34, 0.01)
+      b['fore' + s].add(hand)
+    }
+    b.face = new Object3D()
+    b.face.position.set(0, 0.135, 0)
+    b.head.add(b.face)
+    return { root, b, dirt: { value: 0 } }
+  }
   function person(c) {
     return {
       root: { position: { x: c.x, z: c.z, y: 0 }, rotation: { y: c.yaw } },
@@ -23,11 +49,13 @@ export function canvas(canvas) {
       canvas.width = innerWidth
       canvas.height = innerHeight
     },
-    render(game) {
+    render(game, t) {
       const pig = person(game.player).root,
         phase = game.player.phase,
         slippery = game.player.slip
       const catchers = game.actors.map((c) => ({
+        actor: c,
+        t,
         p: person(c),
         ring: { visible: c.state === 'aim', position: { x: c.tx, z: c.tz } },
         index: c.index,
@@ -217,13 +245,7 @@ export function canvas(canvas) {
     bun([-6.5, -9.6], [6.5, -9.6], 18)
     bun([-6.5, -9.6], [-6.5, 4], 18)
     bun([6.5, -9.6], [6.5, 4], 18)
-    function drawPerson(
-      p,
-      idx,
-      fallen = false,
-      reach = false,
-      isCrowd = false,
-    ) {
+    function drawPerson(p, idx, action = null, reach = false, isCrowd = false) {
       const pos = p.root.position,
         xy = project(pos.x, pos.z)
       ctx.save()
@@ -250,9 +272,37 @@ export function canvas(canvas) {
         s = Math.sin(a),
         front = Math.cos(a),
         walk = p.legs[0].leg.rotation.x
-      if (fallen) {
-        ctx.rotate((idx % 2 ? -1 : 1) * 1.11)
-        ctx.translate(0, -0.1)
+      if (action) {
+        const c = action.actor
+        const r = (rigs[c.type] ??= skeleton(c.type))
+        runner(r, c, action.t, game.player)
+        r.root.updateMatrixWorld(true)
+        function point(name) {
+          const m = r.b[name].matrixWorld.elements
+          return project(m[12] - pos.x, m[14] - pos.z, m[13])
+        }
+        const hip = point('pelvis'),
+          neck = point('head'),
+          face = point('face')
+        for (const side of [-1, 1]) {
+          const knee = point('shin' + side),
+            foot = point('foot' + side)
+          line(...hip, ...knee, '#34464a', 0.22)
+          line(...knee, ...foot, skin, 0.15)
+          ell(...foot, 0.13, 0.073, '#484331')
+        }
+        line(...hip, ...neck, shirt, 0.46)
+        for (const side of [-1, 1]) {
+          const elbow = point('fore' + side),
+            hand = point('hand' + side)
+          line(...point('arm' + side), ...elbow, shade, 0.15)
+          line(...elbow, ...hand, skin, 0.13)
+          ell(...hand, 0.09, 0.09, skin)
+        }
+        ell(...face, 0.185, 0.2, skin)
+        ell(face[0] - 0.046 * s, face[1] - 0.078, 0.18, 0.146, '#302921')
+        ctx.restore()
+        return
       }
       const armY = reach ? -0.86 : -0.67
       for (let j of [-1, 1]) {
@@ -413,7 +463,7 @@ export function canvas(canvas) {
           drawPerson(
             c.p,
             c.index,
-            c.state === 'fall',
+            c.actor.doll || c.state === 'dive' || c.state === 'aim' ? c : null,
             c.state === 'dive' || c.state === 'aim' || c.state === 'grip',
           ),
       })
@@ -421,12 +471,6 @@ export function canvas(canvas) {
     actors.push({ z: pig.position.z, draw: drawPig })
     actors.sort((a, b) => a.z - b.z).forEach((a) => a.draw())
     for (let x = -6; x < 6; x += 1.2) fence([x, 9.08], [x + 1.2, 9.08], true)
-    for (const p of particles) {
-      if (p.life > 0) {
-        const [x, y] = project(p.o.position.x, p.o.position.z, p.o.position.y)
-        ell(x, y, 0.065, 0.043, '#936a44')
-      }
-    }
     ctx.restore()
   }
 }

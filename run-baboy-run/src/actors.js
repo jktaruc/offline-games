@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { divePose, flight, ease } from './dive.js'
+import { dt } from './physics.js'
 import { gait } from './gait.js'
 import { clamp, angle } from './pursuit.js'
 const { lerp, smoothstep } = T.MathUtils
@@ -75,59 +77,85 @@ function bend(b, x, y = 0, z = 0, k = 1) {
   pose.setFromEuler(euler.set(x, y, z))
   b.quaternion.slerp(pose, k)
 }
+const launch = {}
+function dive(b, c, t) {
+  const gripping = c.state === 'grip'
+  const airborne = c.state === 'dive' || gripping
+  const k = gripping
+    ? 1 - ease((2.6 - c.timer) / 0.13)
+    : airborne
+      ? 1
+      : ease(1 - c.timer / (c.windup ?? 0.5))
+  const remaining = gripping ? c.grabTimer : c.timer
+  divePose(
+    launch,
+    airborne ? flight - remaining - (1 - t) * dt : 0,
+    c.lead ?? 1,
+  )
+  b.pelvis.position.y = lerp(b.pelvis.position.y, launch.height, k)
+  for (const name in launch) if (b[name]) bend(b[name], launch[name], 0, 0, k)
+}
+
+function standUp(b, progress) {
+  // Push off on the forearms, tuck one knee forward, then extend the legs.
+  const tuck = smoothstep(progress, 0.28, 0.67)
+  const stand = smoothstep(progress, 0.6, 1)
+  const low = 1 - stand
+  // The planted foot describes an arc as the knee straightens.
+  b.pelvis.position.y =
+    lerp(0.51 + 0.095 * tuck, 0.926, stand) + 0.082 * Math.sin(Math.PI * stand)
+  bend(b.pelvis, (1.01 - 0.85 * tuck) * low)
+  bend(b.chest, (0.19 + 0.36 * tuck) * low)
+  bend(b.head, -0.42 * low)
+  for (const s of [-1, 1]) {
+    bend(b['thigh' + s], (-1.03 - s * 0.28 * tuck) * low)
+    bend(b['shin' + s], (1.54 + 0.28 * tuck) * low)
+    bend(b['foot' + s], (0.13 - 0.85 * tuck) * low)
+    bend(b['arm' + s], (-0.96 + 0.18 * tuck) * low, 0, s * 0.18 * low)
+    bend(b['fore' + s], (-0.51 - 0.53 * tuck) * low)
+  }
+}
 export function runner(r, c, t, p) {
   const { root, b } = r
   place(r, c, t)
   const falling = c.doll
-  const rise = c.state === 'rise' ? smoothstep(0.88 - c.timer, 0, 0.88) : 0
+  const rise = c.state === 'rise' ? 1 - c.timer / 0.88 : 0
   const strength = falling
-    ? (1 - rise) * smoothstep(1.36 - c.timer, 0, 0.14)
+    ? (1 - smoothstep(rise, 0, 0.41)) *
+      (falling.diving || rise ? 1 : smoothstep(falling.age, 0, 0.12))
     : 0
   const holding = c.state === 'grip'
-  const reach = holding || c.state === 'dive' ? 1 : c.state === 'aim' ? 0.57 : 0
+  const reach = holding ? 1 : 0
   const stride = Math.sin(c.phase)
-  const power = falling
-    ? 0
-    : Math.min(1, Math.hypot(c.vx, c.vz) / 3) * (1 - reach)
-  const crouch = holding
-    ? 0.266
-    : c.state === 'dive'
-      ? 0.19
-      : c.state === 'aim'
-        ? 0.109
-        : 0
+  const speed = falling ? falling.entrySpeed : Math.hypot(c.vx, c.vz)
+  const power = Math.min(1, speed / 3) * (1 - reach)
+  const crouch = holding ? 0.266 : 0
   const stumble = c.state === 'stumble'
   const recoil = Math.sin((Math.PI * c.recoil) / 0.24)
-  const kneel = rise * (1 - rise) * 4
-  b.pelvis.position.y =
-    0.926 - 0.045 * power * Math.abs(stride) - crouch - 0.29 * kneel
+  b.pelvis.position.y = 0.926 - 0.045 * power * Math.abs(stride) - crouch
   bend(b.pelvis, 0)
   bend(
     b.chest,
-    stumble ? 0.87 : 0.17 * power + 0.98 * reach + 0.55 * kneel - 0.34 * recoil,
+    stumble ? 0.87 : 0.17 * power + 0.98 * reach - 0.34 * recoil,
     0.12 * stride * power,
     stumble ? 0.34 : 0,
   )
   bend(b.head, -0.13 * power - 0.32 * reach)
   for (const s of [-1, 1]) {
     const step = stride * s * power
-    bend(
-      b['thigh' + s],
-      -0.36 * power + 0.75 * step - 2.9 * crouch - 0.95 * kneel,
-    )
-    bend(
-      b['shin' + s],
-      0.11 * power + Math.max(0, 0.95 * step) + 5.77 * crouch + 1.63 * kneel,
-    )
-    bend(b['foot' + s], -2.85 * crouch - 0.66 * kneel)
+    bend(b['thigh' + s], -0.36 * power + 0.75 * step - 2.9 * crouch)
+    bend(b['shin' + s], 0.11 * power + Math.max(0, 0.95 * step) + 5.77 * crouch)
+    bend(b['foot' + s], -2.85 * crouch)
     bend(
       b['arm' + s],
-      -0.74 * step - 1.61 * reach - 0.83 * kneel,
+      -0.74 * step - 1.61 * reach,
       0,
       s * (stumble ? 1.2 : 0.05 + 0.18 * reach + 0.7 * recoil),
     )
     bend(b['fore' + s], -1.12 * power - 0.25 * reach)
   }
+  if (c.state === 'dive' || c.state === 'aim') dive(b, c, t)
+  if (rise) standUp(b, rise)
   if (holding) {
     // Solve in the shoulder plane for a point on either flank.
     root.updateMatrixWorld(true)
@@ -157,9 +185,14 @@ export function runner(r, c, t, p) {
       bend(fore, -flex)
     }
   }
-  if (!falling) return
+  if (holding && c.timer > 2.47) dive(b, c, t)
+  if (!falling || !strength) return
   const pelvis = falling.parts.pelvis
   vec.lerpVectors(pelvis.oldP, pelvis.p, t)
+  if (c.state === 'rise') {
+    vec.x = root.position.x
+    vec.z = root.position.z
+  }
   root.position.lerp(vec, strength)
   b.pelvis.position.y *= 1 - strength
   root.rotation.y = 0
@@ -169,7 +202,10 @@ export function runner(r, c, t, p) {
     rotation.slerpQuaternions(part.oldQ, part.q, t)
     if (par)
       rotation.premultiply(parent.slerpQuaternions(par.oldQ, par.q, t).invert())
-    if (!par) b[name].rotation.y = c.yaw
+    if (!par)
+      b[name].quaternion.premultiply(
+        parent.setFromAxisAngle(vec.set(0, 1, 0), c.yaw),
+      )
     b[name].quaternion.slerp(rotation, strength)
   }
 }

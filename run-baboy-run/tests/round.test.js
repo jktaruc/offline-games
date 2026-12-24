@@ -178,3 +178,39 @@ test('the pig stays solid against a fallen body and throughout get-up', () => {
   assert(!c.doll && c.z - p.z > 1.5)
   r.arena.free()
 })
+
+test('dodging a dive commits the runner to the miss and preserves the exit speed', () => {
+  const r = new Round(),
+    c = r.actors[0],
+    p = r.player
+  stage(c, -1.36, 1.75, 6.5, 0, 'dive')
+  c.timer = 0.32
+  p.safe = 0.12
+  for (let i = 0; i < 13; i++) r.step()
+  assert(c.dodged && !r.holder && c.state === 'dive')
+  const before = c.vx
+  for (let i = 0; i < 12 && !c.doll; i++) r.step()
+  assert(!r.holder && c.doll.diving && r.near === 1)
+  assert(c.vx > before * 0.8 && c.doll.velocity.y < 0)
+  assert.equal(c.body.collider(0).collisionGroups(), 0)
+  for (let i = 0; i < 175 && c.doll; i++) r.step()
+  assert(
+    !c.doll && c.body.isEnabled() && c.body.collider(0).collisionGroups() !== 0,
+  )
+  r.arena.free()
+})
+
+test('a dive near a fence hands off early so outstretched arms stay inside', () => {
+  const r = new Round(),
+    c = r.actors[0]
+  stage(c, 3.62, 1.6, 7.8, 0, 'dive')
+  for (let i = 0; i < 84; i++) {
+    r.step()
+    if (i === 16) assert(c.doll?.diving)
+    if (c.state === 'fall')
+      for (const part of c.doll.list) {
+        assert(part.p.x < 6.03 && part.p.y > -0.02 && part.p.y < 2.2)
+      }
+  }
+  r.arena.free()
+})
