@@ -61,7 +61,7 @@ async function run(browser){
    const tap=async (x,y)=>{
     const [u,v]=await p.evaluate(([x,y])=>[(x-camera.x)*zoom,(y-camera.y)*zoom],[x,y]);
     await p.mouse.click(u,v);
-    await p.waitForFunction('!path.length');
+    await p.waitForFunction('!path.length&&!work');
    };
    await tap(372,315);
    assert(await p.evaluate('s.metLola && uiOpen'));

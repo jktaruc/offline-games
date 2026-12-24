@@ -100,14 +100,14 @@ function updateHUD(){ $('date').textContent='Day '+s.day+' · '+(s.day<=14?'Amih
  else{title='A village in bloom';txt='Grow crops, fish, share meals and discover more of the barrio.';prog='Bayanihan restored · '+(s.projects||1)+' project'}
  $('quest').classList.toggle('arrival',!s.metLola);$('questTitle').textContent=title;$('questText').textContent=txt;$('questProgress').innerHTML='<div class="progress">'+prog+'</div>';
 }
-function selectTool(t){selected=t;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));save()}
+function selectTool(t){if(selected!==t)stopWork();selected=t;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));save()}
 $('tools').innerHTML=tools.map(([id,lab],i)=>'<button class="tool" data-tool="'+id+'" aria-label="'+lab+'"><i class="key">'+(i+1)+'</i>'+icon(id)+'<small>'+lab+'</small></button>').join('');
 document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>selectTool(b.dataset.tool));selectTool(selected);updateHUD();
 $('coinIcon').innerHTML=icon('coin');$('energyIcon').innerHTML=icon('energy');
 function npcPosition(n){if(s.time>=1140&&n.id!=='lola'&&n.id!=='bea'){return {x:n.x+(n.id==='jun'?-15:0),y:n.y-9}}return {x:n.x,y:n.y}}
 function targets(){let ts=npcs.map(n=>({...n,...npcPosition(n),type:'npc'}));return [...ts,...houses.map(h=>({id:h.id,type:'house',name:h.name,x:h.door.x,y:h.door.y,house:h})),...plots,...bamboos.filter(b=>!s.gathered[b.id]),...forages.filter(f=>!s.gathered[f.id]),...specials]}
-function near(range=32){return targets().sort((a,b)=>dist(a,player)-dist(b,player)).find(t=>dist(t,player)<range)}
-function openPanel(html){uiOpen=true;path=[];pending=null;joy={x:0,y:0};resetStick();$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
+function near(range=32){return targets().sort((a,b)=>dist(a,player)-dist(b,player)).find(t=>dist(t,player)<=(t.type==='plot'?Math.min(range,reach):range))}
+function openPanel(html){stopWork();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
 function closePanel(){uiOpen=false;fishing=null;clearInterval(modalTimer);$('modal').classList.add('hidden')}
 $('closeBtn').onclick=closePanel;$('modal').addEventListener('pointerdown',e=>{if(e.target===$('modal'))closePanel()})
 function button(text,fn,opts={}){let b=document.createElement('button');b.className='choice'+(opts.primary?' primary':'');b.textContent=text;if(opts.icon)b.insertAdjacentHTML('afterbegin',icon(opts.icon));b.disabled=!!opts.disabled;b.onclick=fn;$('panelContent').append(b);return b}
@@ -125,12 +125,13 @@ function sleep(){let watered=0;for(let p of s.plots){if(p.crop&&(p.watered||s.we
 function home(){openPanel('<div class="eyebrow">YOUR ANCESTRAL HOME</div><h2>Welcome home</h2><p>A little nipa house, a patch of earth, and a whole new beginning.</p>');button('Sleep until tomorrow',sleep,{primary:true});button('Cook a meal',cook);button('Rest for an hour · +20 energy',()=>{s.energy=Math.min(100,s.energy+20);tick(60);notify('You feel refreshed.');closePanel()},{disabled:s.energy===100});button('Keep exploring',closePanel)}
 function community(){openPanel('<div class="eyebrow">BAYANIHAN</div><h2>Our barangay</h2><p>Little by little, we build a home for everyone.</p><p><b>River bridge</b> — '+(s.bridge?'Restored!':'Gather 3 bamboo, ₱60 and talk to Mang Nestor.')+'</p><p><b>Village lanterns</b> — '+(s.donations>=3?'Completed!':s.donations+'/3 contributions')+'</p>');button('Donate bamboo for village lanterns',()=>{add('bamboo',-1);s.donations++;if(s.donations===3){s.projects++;notify('New lanterns brighten the village!')}else notify('Thank you for contributing!');tick(10);community()},{primary:true,disabled:amt('bamboo')<1||s.donations>=3});button('Close',closePanel)}
 function plant(t){openPanel('<div class="eyebrow">GARDEN</div><h2>Choose a seed</h2><p>Water your crops every day so they grow.</p>');let has=false;for(const [k,c] of Object.entries(crops))if(amt('seed_'+k)>0){has=true;button(c.name+' · '+c.days+' day'+(c.days===1?'':'s')+' · '+amt('seed_'+k)+' seed(s)',()=>{if(!tick(8,2))return;add('seed_'+k,-1);Object.assign(s.plots[t.index],{crop:k,growth:0,watered:s.weather==='rain',tilled:true});closePanel();save();notify(c.name+' planted. Water it before bed!')},{primary:true,icon:k})}if(!has)$('panelContent').insertAdjacentHTML('beforeend','<p>No seeds. Buy some from Aling Cora.</p>');button('Cancel',closePanel)}
-function doPlot(t){const p=s.plots[t.index];if(p.crop&&p.growth>=crops[p.crop].days){if(!tick(12,3))return;let k=p.crop;add(k);if(k==='pechay')s.harvested++;Object.assign(p,{crop:null,growth:0,watered:false,tilled:true});updateHUD();save();notify('Harvested '+crops[k].name+'!');return}if(p.crop){if(!p.watered&&(selected==='water'||selected==='hand')){if(!tick(6,2))return;p.watered=true;save();notify('Watered '+crops[p.crop].name+'.')}else notify(p.watered?'Growing nicely. Sleep to advance the day.':'Use the watering can.');return}if(!p.tilled){if(selected==='hoe'||selected==='hand'){if(!tick(8,3))return;p.tilled=true;save();notify('Soil prepared. Plant a seed.')}else notify('Use the hoe to prepare the soil.');return}plant(t)}
 function startFish(){if(s.energy<8){notify('You need 8 energy to fish.');return}openPanel('<div class="eyebrow">RIVER FISHING</div><h2>Wait for the bite</h2><p>Cast your line. When the moving marker enters the green zone, tap Reel!</p><div class="bar"><div class="target" style="left:35%;width:27%"></div><div class="needle" id="needle" style="left:0%"></div></div>');fishing={start:performance.now(),pos:0};modalTimer=setInterval(()=>{if(!fishing)return;fishing.pos=(Math.sin((performance.now()-fishing.start)*.0035-Math.PI/2)+1)*50;let n=$('needle');if(n)n.style.left=fishing.pos+'%'},24);button('Reel!',()=>{let success=fishing&&fishing.pos>=35&&fishing.pos<=62;closePanel();tick(25,8);if(success){add('fish');s.fishCaught++;notify('Caught a tilapia!');save()}else notify('It got away. Try again!')},{primary:true});}
 function folklore(){if(!s.bridge){notify('Restore the bridge to reach the forest.');return}if(s.spirit){openPanel('<div class="eyebrow">THE BALETE GUARDIAN</div><h2>The forest remembers</h2><p>The diwata’s soft light dances between the roots. “Share the good things you grow, and this village will always have a home in the forest.”</p>');button('Leave an offering of sampaguita',()=>{add('flower',-1);s.energy=Math.min(100,s.energy+20);tick(15);closePanel();notify('The forest’s blessing restores 20 energy.')},{disabled:amt('flower')<1,primary:true});button('Return to the village',closePanel);return}if(s.time<1080){openPanel('<div class="eyebrow">ANCIENT BALETE</div><h2>A whisper in the leaves</h2><p>A warm breeze circles the roots. Bea said something glows here after dusk.</p>');button('Wait here until dusk',()=>{s.time=1080;updateHUD();save();closePanel();notify('The forest begins to glow.');},{primary:true});button('Return later',closePanel);return}
  openPanel('<div class="eyebrow">THE FORGOTTEN GUARDIAN</div><h2>A light among the roots</h2><p>A tiny figure woven from leaves and moonlight floats through the branches.</p><p>“Your lola used to visit me. You have rebuilt a path between people. Will you remember the forest, too?”</p>');button('Promise to care for the barrio',()=>{s.spirit=true;add('charm');s.coins+=80;s.energy=Math.min(100,s.energy+30);tick(15);closePanel();updateHUD();save();notify('Diwata’s blessing received · ₱80 · +30 energy')},{primary:true})}
-function actNearby(){
- const t=near(38);
+function actNearby(t=gardenTarget()){
+ if(uiOpen||work||pressedAction||pending?.type==='plot')return;
+ if(t&&dist(player,t)>(t.type==='plot'?reach:38))return;
+ if((t?.type==='forage'||t?.type==='bamboo')&&s.gathered[t.id])return;
  if(t){path=[];pending=null}
  interact(t);
 }
@@ -151,7 +152,32 @@ function menu(){openPanel('<div class="eyebrow">RONIN LAB · PLAYABLE PROTOTYPE<
  }
  s=blank();player.x=s.x;player.y=s.y;selectTool('hand');updateHUD();save();closePanel();notify('Welcome home!')},{primary:true});button('Cancel',menu)})}
 $('inventoryBtn').onclick=inventory;$('journalBtn').onclick=mapMenu;$('menuBtn').onclick=menu;$('questFold').onclick=()=>{$('quest').classList.toggle('collapsed');questCollapsed=!questCollapsed;$('questFold').textContent=questCollapsed?'+':'−'};
-$('actionBtn').onclick=()=>{if(!uiOpen)actNearby()};
+// A secondary touch need not produce a click. The shared binder handles
+// pointer identity and cancellation. Native keyboard/AT activation stays a click.
+const actionButton=$('actionBtn');
+window.RoninMobileInput.bindPointers(document,{
+ capture:false,
+ down(e){
+  if(!actionButton.contains(e.target)||uiOpen||pressedAction||work||pending?.type==='plot')return false;
+  const target=gardenTarget()||null;
+  pressedAction={id:e.pointerId,target,tool:selected,action:target?.type==='plot'?plotAction(target):null};
+ },
+ up(e){
+  const press=pressedAction;
+  if(press?.id!==e.pointerId)return;
+  pressedAction=null;
+  const r=actionButton.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom||press.tool!==selected)return;
+  if(press.action){
+   const {kind,crop}=plotAction(press.target);
+   if(kind!==press.action.kind||crop!==press.action.crop)return;
+  }
+  actNearby(press.target);
+ },
+ cancel(e){if(pressedAction?.id===e.pointerId)pressedAction=null}
+});
+actionButton.onclick=e=>{if(e.detail===0)actNearby()};
+
 function rect(c,x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h))}
 function poly(c,ps,col){c.fillStyle=col;c.beginPath();c.moveTo(Math.round(ps[0][0]),Math.round(ps[0][1]));for(let i=1;i<ps.length;i++)c.lineTo(Math.round(ps[i][0]),Math.round(ps[i][1]));c.closePath();c.fill()}
 function oval(c,x,y,rx,ry,col){c.fillStyle=col;c.beginPath();c.ellipse(Math.round(x),Math.round(y),rx,ry,0,0,Math.PI*2);c.fill()}
@@ -201,6 +227,10 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
  // water ripples
  for(let i=0;i<24;i++){let y=140+i*28,x=772+Math.sin(y*.015)*12+(i*13%37)+Math.sin(elapsed*.9+i)*3;rect(ctx,x,y,6+(i%3)*3,1,'#c7fff2ae')}
  for(let i=0;i<s.plots.length;i++)drawPlot(s.plots[i],i);
+ const target=gardenTarget();
+ if(target?.type==='plot'&&!uiOpen)markPlot(target);
+ if(work?.kind==='water'&&work.dir===2)pour(work);
+ if(feedback?.dir===2)scatter(feedback);
  drawBridge();drawFountain();drawWell();drawSign(340,355);drawSign(742,314);lanterns();
  sprite('jetty',734,488);
   // Depth sorting gives the village a layered, walkable quality.
@@ -212,8 +242,9 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
   ...houses.map(h=>({y:h.y+26,fn:()=>drawHouse(h)})),...treeProps.map(t=>({y:t.y,fn:()=>drawTree(t)})),...bamboos.filter(b=>!s.gathered[b.id]).map(b=>({y:b.y,fn:()=>drawBamboo(b)})),{y:310,fn:drawBalete},...npcs.map(n=>{let p=npcPosition(n);return {y:p.y,fn:()=>{drawPerson({...n,...p});if(dist(player,p)<95||n.id==='lola'&&!s.metLola||n.id==='nestor'&&s.harvested>=2&&!s.bridge)label(n.name,p.x,p.y-36);if(n.id==='lola'&&!s.metLola||n.id==='nestor'&&s.harvested>=2&&!s.bridge){rect(ctx,p.x-3,p.y-55,6,8,'#e8ba54');ctx.fillStyle='#694d2b';ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.fillText('!',p.x,p.y-48)}}}}),{y:player.y,fn:()=>drawPerson(player,true)}];
  drawables.sort((a,b)=>a.y-b.y).forEach(o=>o.fn());
  if(path.length){let t=path[path.length-1];ctx.strokeStyle='#fff4be';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(t.x,t.y,7+Math.sin(elapsed*5)*2,4,0,0,Math.PI*2);ctx.stroke()}
- let t=near(38);if(t&&!uiOpen){oval(ctx,t.x,t.y+3,9,3,'#fff0b940');ctx.strokeStyle='#f9e3a4';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(t.x,t.y+3,9,4,0,0,Math.PI*2);ctx.stroke()}
+ if(target&&target.type!=='plot'&&!uiOpen){oval(ctx,target.x,target.y+3,9,3,'#fff0b940');ctx.strokeStyle='#f9e3a4';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(target.x,target.y+3,9,4,0,0,Math.PI*2);ctx.stroke()}
  if(s.time>960)evening();
+ gardenEffects();
  ctx.setTransform(1,0,0,1,0,0);
  if(s.weather==='rain'){ctx.strokeStyle='#c6e0d866';ctx.lineWidth=1;for(let i=0;i<80;i++){let x=(i*83+elapsed*220)%cvs.width,y=(i*111+elapsed*440)%cvs.height;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+6,y+13);ctx.stroke()}}
 }
@@ -231,7 +262,27 @@ function findPath(goal){let sx=clamp(Math.round(player.x/GRID),0,COLS-1),sy=clam
  if(prev[end]===-1)return null;let raw=[];for(let k=end;k!==start;k=prev[k])raw.push({x:(k%COLS)*GRID,y:Math.floor(k/COLS)*GRID});raw.reverse();
  // Compress runs into waypoints, preserving corners and walkability.
  let result=[],lastDir=null;for(let i=0;i<raw.length;i++){let p=raw[i],p0=i?raw[i-1]:{x:sx*GRID,y:sy*GRID},dr=[Math.sign(p.x-p0.x),Math.sign(p.y-p0.y)].join(',');if(lastDir!==null&&dr!==lastDir)result.push(p0);lastDir=dr}if(raw.length)result.push(raw[raw.length-1]);return result}
-function moveTo(goal,target){if(uiOpen)return;if(target&&dist(player,target)<30){path=[];pending=null;interact(target);return}let targetGoal={x:goal.x,y:goal.y};if(target?.type==='npc')targetGoal.y+=16;let p=findPath(targetGoal);if(p===null){notify(!s.bridge&&goal.x>800?'The bridge needs repair first.':'There is no path there.');return}path=p;pending=target||null;if(!path.length&&pending){let t=pending;pending=null;if(dist(player,t)<40)interact(t)}}
+function moveTo(goal,target){
+ if(uiOpen||pressedAction)return;
+ if(work){
+  if(!work.hit||target?.id===work.plot.id)return;
+  work=null;
+ }
+ const garden=target?.type==='plot';
+ focusPlot=null;
+ if(garden&&!plotAction(target).ok){
+  path=[];pending=null;notify(plotAction(target).hint);return;
+ }
+ if(target&&dist(player,target)<=(garden?reach:30)){
+  path=[];pending=null;interact(target);return;
+ }
+ const destination=garden?plotApproach(target):{x:goal.x,y:goal.y};
+ if(target?.type==='npc')destination.y+=16;
+ const route=findPath(destination);
+ if(route===null){notify(!s.bridge&&goal.x>800?'The bridge needs repair first.':'There is no path there.');return}
+ path=route;pending=target||null;
+ if(!path.length&&pending){pending=null;if(dist(player,target)<40)interact(target)}
+}
 function tapWorld(e){if(uiOpen||!atlas.naturalWidth)return;let b=cvs.getBoundingClientRect(),x=(e.clientX-b.left)*cvs.width/b.width/zoom+camera.x,y=(e.clientY-b.top)*cvs.height/b.height/zoom+camera.y,t=null;
  let np=npcs.map(n=>({...n,...npcPosition(n),type:'npc'})).find(n=>Math.abs(n.x-x)<13&&y>n.y-33&&y<n.y+8);if(np)t=np;
  if(!t){let h=houses.find(h=>x>h.x-h.w/2-8&&x<h.x+h.w/2+8&&y>h.y-(FRAMES[h.id]?.[5]||62)&&y<h.y+(h.id==='home'?40:32));if(h)t={...h.door,type:'house',id:h.id,name:h.name}}
@@ -243,26 +294,35 @@ function tapWorld(e){if(uiOpen||!atlas.naturalWidth)return;let b=cvs.getBounding
 // A cancelled contact must not commit a garden action. Let the browser complete the tap.
 cvs.addEventListener('click',tapWorld);
 function resetStick(){$('joystick').querySelector('.stick').style.transform='translate(0px,0px)'}
-function joyUpdate(e){let r=$('joystick').getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,l=Math.hypot(dx,dy),max=r.width*.27;joy={x:dx/Math.max(l,max),y:dy/Math.max(l,max)};let m=Math.min(1,max/Math.max(1,l));$('joystick').querySelector('.stick').style.transform='translate('+dx*m+'px,'+dy*m+'px)';path=[];pending=null}
+function joyUpdate(e){let r=$('joystick').getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,l=Math.hypot(dx,dy),max=r.width*.27;joy=window.RoninMobileInput.joystick(dx,dy,max);let m=Math.min(1,max/Math.max(1,l));$('joystick').querySelector('.stick').style.transform='translate('+dx*m+'px,'+dy*m+'px)';path=[];pending=null}
 let joyPointer=null;
 function clearJoystick(){joyPointer=null;joy={x:0,y:0};resetStick()}
 window.RoninMobileInput.bindPointers($('joystick'),{down:e=>{if(joyPointer!==null||uiOpen)return false;e.preventDefault();joyPointer=e.pointerId;joyUpdate(e)},move:e=>{if(e.pointerId===joyPointer)joyUpdate(e)},up:e=>{if(e.pointerId===joyPointer)clearJoystick()},cancel:e=>{if(e.pointerId===joyPointer)clearJoystick()}});
-document.addEventListener('ronin:input-reset',()=>{keys={};clearJoystick();save()});
-window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='escape'){if(uiOpen)closePanel();else menu();return}if(uiOpen||e.target?.closest?.('button,input,select,textarea,[contenteditable]'))return;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(!e.repeat&&(k==='e'||k===' '))actNearby();if(!e.repeat&&k==='i')inventory();if(!e.repeat&&k==='m')mapMenu();if(!e.repeat&&Number(k)>=1&&Number(k)<=5)selectTool(tools[Number(k)-1][0])});window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});window.addEventListener('blur',()=>{keys={};joy={x:0,y:0};resetStick();save()});document.addEventListener('visibilitychange',()=>{if(document.hidden){keys={};joy={x:0,y:0};resetStick();save()}});window.addEventListener('pagehide',save);
+document.addEventListener('ronin:input-reset',()=>{keys={};path=[];pending=null;clearJoystick();stopWork();save()});
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='escape'){if(uiOpen)closePanel();else menu();return}if(uiOpen||e.target?.closest?.('input,select,textarea,[contenteditable]')||k===' '&&e.target?.closest?.('button'))return;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(!e.repeat&&(k==='e'||k===' '))actNearby();if(!e.repeat&&k==='i')inventory();if(!e.repeat&&k==='m')mapMenu();if(!e.repeat&&Number(k)>=1&&Number(k)<=5)selectTool(tools[Number(k)-1][0])});window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 // Gameplay-only browser gesture handling is supplied by the shared Ronin mobile-input runtime.
-function resize(){let r=cvs.getBoundingClientRect();vw=Math.max(1,Math.round(r.width));vh=Math.max(1,Math.round(r.height));cvs.width=vw;cvs.height=vh;zoom=vw<=680?Math.max(1.45,Math.min(1.8,vw/235)):Math.max(1.45,Math.min(2.2,Math.min(vw/620,vh/370)));camera.x=clamp(player.x-vw/(2*zoom),0,Math.max(0,W-vw/zoom));camera.y=clamp(player.y-vh/(2*zoom),0,Math.max(0,H-vh/zoom));ctx.imageSmoothingEnabled=false}window.addEventListener('resize',resize);resize();
-function update(dt){if(!uiOpen){let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joy.y;let len=Math.hypot(dx,dy);player.walk=false;
- if(len>.07){path=[];pending=null;let speed=101*dt;dx=dx/Math.max(1,len)*speed;dy=dy/Math.max(1,len)*speed;if(passable(player.x+dx,player.y))player.x+=dx;if(passable(player.x,player.y+dy))player.y+=dy;player.walk=true}
- else if(path.length){let p=path[0],dd=dist(p,player),spd=108*dt;if(dd<=spd+.1){player.x=p.x;player.y=p.y;path.shift();if(!path.length&&pending){let t=pending;pending=null;if(dist(t,player)<45)interact(t);else notify('Come a little closer.')}}else{dx=(p.x-player.x)/dd*spd;dy=(p.y-player.y)/dd*spd;player.x+=dx;player.y+=dy;player.walk=true}}
+function resize(){let r=cvs.getBoundingClientRect();vw=Math.max(1,Math.round(r.width));vh=Math.max(1,Math.round(r.height));cvs.width=vw;cvs.height=vh;zoom=vw<=680&&vh>510?Math.max(1.45,Math.min(1.8,vw/235)):Math.max(1.45,Math.min(2.2,Math.min(vw/620,vh/370)));camera.x=clamp(player.x-vw/(2*zoom),0,Math.max(0,W-vw/zoom));camera.y=clamp(player.y-vh/(2*zoom),0,Math.max(0,H-vh/zoom));ctx.imageSmoothingEnabled=false}window.addEventListener('resize',resize);resize();
+function update(dt,now){
+ advanceWork(dt,now);
+ if(!uiOpen){let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joy.y;let len=Math.hypot(dx,dy);player.walk=false;
+ if(work?.hit&&len>.07&&work.ms>=strokes[work.kind].contact+85)work=null;
+ if(!work&&len>.07){focusPlot=null;path=[];pending=null;let speed=101*dt;dx=dx/Math.max(1,len)*speed;dy=dy/Math.max(1,len)*speed;if(passable(player.x+dx,player.y))player.x+=dx;if(passable(player.x,player.y+dy))player.y+=dy;player.walk=true}
+ else if(!work&&path.length){let p=path[0],dd=dist(p,player),spd=108*dt;if(dd<=spd+.1){player.x=p.x;player.y=p.y;path.shift();if(!path.length&&pending){let t=pending;pending=null;if(dist(t,player)<45)interact(t);else notify('Come a little closer.')}}else{dx=(p.x-player.x)/dd*spd;dy=(p.y-player.y)/dd*spd;player.x+=dx;player.y+=dy;player.walk=true}}
  if(player.walk){if(Math.abs(dx)>Math.abs(dy))player.dir=dx<0?-1:1;else player.dir=dy<0?2:0;pulse+=dt;if(pulse>=6){pulse=0;s.time=Math.min(1350,s.time+3);updateHUD()}}}
  let aimX=clamp(player.x-vw/(2*zoom),0,Math.max(0,W-vw/zoom)),aimY=clamp(player.y-vh/(2*zoom),0,Math.max(0,H-vh/zoom));camera.x+=(aimX-camera.x)*Math.min(1,dt*8);camera.y+=(aimY-camera.y)*Math.min(1,dt*8);
- let t=near(38),labelText='Interact',ic='hand',hint='';
- if(t){hint=t.name;if(t.type==='plot'){let p=s.plots[t.index];if(p.crop){labelText=p.growth>=crops[p.crop].days?'Harvest':p.watered?'Check':'Water';ic=p.growth>=crops[p.crop].days?'hand':'water';hint=crops[p.crop].name+' · '+(p.growth>=crops[p.crop].days?'Ready to harvest':p.watered?'Watered': 'Needs water')}else {labelText=p.tilled?'Plant':'Till';ic=p.tilled?'seed':'hoe';hint=p.tilled?'Empty garden plot':'Untilled garden plot'}}
+ let t=gardenTarget(),labelText='Interact',ic='hand',hint='';
+ if(t){hint=t.name;if(t.type==='plot'){
+  const a=plotAction(t);
+  ic=work?(work.kind==='water'?'water':'hand'):a.tool;
+  labelText=work?(work.kind==='water'?'Watering':'Picking'):pending?'Walking':a.label;
+  hint=work?(work.kind==='water'?'Watering ':'Harvesting ')+crops[work.crop].name:a.hint;
+  if(pressedAction&&dist(player,t)>reach){labelText='Too far';hint='Move closer to this plot'}
+ }
  else if(t.type==='bamboo'||t.type==='forage'){labelText='Gather';ic='hand'}else if(t.type==='npc'){labelText='Talk';ic='talk'}else if(t.type==='house'){labelText='Enter';ic='enter'}else if(t.type==='fish'){labelText='Fish';ic='rod'}else if(t.type==='tree'){labelText='Explore';ic='charm'}}
  if($('hint').textContent!==hint)$('hint').textContent=hint;if($('actionLabel').textContent!==labelText)$('actionLabel').textContent=labelText;if($('actionIcon').dataset.icon!==ic){$('actionIcon').dataset.icon=ic;$('actionIcon').innerHTML=icon(ic)}
  let area=player.x>828?'The Balete Grove':player.x<400&&player.y<505?'Hacienda ng Sampaguita':player.y>400&&player.x>650?'Sampaguita River':player.y>420?'Barangay Gardens':'Barangay Plaza';if($('area').textContent!==area)$('area').textContent=area;
 }
-function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;update(dt);draw();if(now-lastAutosave>8000){save();lastAutosave=now}requestAnimationFrame(frame)}
+function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;update(dt,now);draw();if(now-lastAutosave>8000){save();lastAutosave=now}requestAnimationFrame(frame)}
 window.addEventListener('load',()=>{
  if(atlas.naturalWidth!==512||ground.naturalWidth!==W||ground.naturalHeight!==H){
   $('loading').textContent='Village artwork unavailable. Reconnect and reload to try again.';

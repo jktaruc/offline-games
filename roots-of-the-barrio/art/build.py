@@ -699,6 +699,82 @@ for i in range(4):pole(0,2+i*5,43)
 for x in [2,35]:pole(x,1,9,True,5)
 box(29,14,11,8,stone[1]);oval(34,13,5,2,stone[3]);oval(34,13,4,1,teal[2])
 
+# Garden keyframes. Coordinates below are relative to the soles. Crouching
+# changes the knees, shoulder, eyes and brim independently; feet stay planted.
+def sleeve(x,y,u,v):
+    for width,c in [(6,ink),(4,'d88049'),(2,'ffbe75')]:
+        line(x,y,u,v,c,width)
+    oval(x,y,3,3,ink);oval(x,y-1,2,2,cream)
+    oval(u,v,2,2,ink);box(u-1,v-1,3,3,'f69b52');box(u-1,v-1,2,2,'ffd486')
+
+def can(x,y,tilt):
+    # Aqua enamel, brass band and perforated rose. Origin at top of handle.
+    low=[-1,3,8][tilt]
+    for w,c in [(5,ink),(3,'287797'),(1,'a8fff4')]:
+        line(x+2,y+7,x+9,y+low,c,w)
+    box(x+8,y+low-2,4,6,ink)
+    box(x+9,y+low-1,2,4,'f0ab46')
+    box(x+10,y+low,1,2,'ffeda0')
+    oval(x,y+3,5,4,ink);oval(x,y+3,4,3,'70d8dc');oval(x,y+3,3,2,ink)
+    for i in range(-5,6):
+        h=y+3+(i*tilt)//4
+        box(x+i,h,1,10,ink)
+        if abs(i)!=5:
+            box(x+i,h+1,1,8,'277088')
+            box(x+i,h+1,1,6,'38b6b2' if i<2 else '278e98')
+            box(x+i,h+1,1,1,'a8fff4')
+            box(x+i,h+6,1,1,'ffd368')
+            if i==-3:box(x+i,h+2,1,4,'adf3cd')
+
+for task in ('water','harvest'):
+    for facing in ('east','front','back'):
+        side=facing=='east'
+        rear=facing=='back'
+        for i in range(5):
+            pouring=task=='water'
+            bend=([0,-1,1,2,0] if pouring else [1,4,8,3,-1])[i]
+            reach=([0,1,2,3,1] if pouring else [1,4,6,4,1])[i] if side else 0
+            # All frames fit the last two shelves of the lane atlas.
+            ax,ay=12,34
+            start(f'{task}_{facing}_{i}',35 if side or rear else 29,41,ax,ay)
+            base=frames[f'player_{facing}_0'][0]
+            im.alpha_composite(base.crop((0,26,24,34)),(0,28))
+            if bend>=3:
+                pixels("XXXXXX\nXqrrqX\nXqqqpX",13 if not side else 15,28)
+            by=ay-13+min(bend,4)
+            bx=ax+reach//2
+            if side:
+                pixels("XbbXXnmmX\nXiibXlXpqX\nXibXlhXpqX\nXiiXlhXpqX\nXibXccXppX\nXXXXpppXX",bx-6,by)
+            elif rear:
+                pixels("XmmmmmmmmmmX\nXqXXXXXXXXqX\nXpXijjjjiXpX\nXpXckkkkcXpX\nXpXbbkkbbXpX\nXpXiijjiiXpX\nXqXXXXXXXqqX",bx-6,by)
+            else:
+                pixels("XllmnnmmllX\nXpqmmmmqpXX\nXpqjmmpjqX\nXpqrqqrrpX\nXpqqrrqqpX\nXppppppppX",bx-5,by)
+            head_y=ay-32+bend
+            if rear:head_y-=min(bend,2)
+            im.alpha_composite(base.crop((0,9,24,19)),(reach,head_y+9))
+            pixels(hat,reach,head_y+1+max(0,bend//3))
+            if bend>=4:
+                # The brim rolls towards the viewer as the farmer looks down.
+                for x in range(-8,9):
+                    h=head_y+11+bend//3-abs(x)//4
+                    box(ax+reach+x,h-2,1,4,ink)
+                    box(ax+reach+x,h-3,1,3,'df8f3b')
+                    box(ax+reach+x,h-3,1,1,'ffe477')
+            if rear:back=im.copy()
+            if pouring:
+                cx=ax+([5,7,10,10,7] if side or rear else [3,4,5,5,4])[i]
+                cy=ay+[-10,-13,-14,-13,-11][i]+([-2,-5,-8,-10,-6][i] if rear else 4 if not side else 0)
+                if not side and not rear:sleeve(ax-6,by+2,ax-2,cy+5)
+                can(cx,cy,[0,0,1,2,1][i])
+                sleeve(bx+(0 if side else 6),by+2,cx-1,cy)
+            elif side:
+                sleeve(bx,by+2,ax+[6,11,16,12,8][i],ay+[-8,-5,0,-8,-16][i])
+            else:
+                for a in (-1,1):
+                    sleeve(ax+6*a,by+2,ax+([7,8,9,10,9] if rear else [6,6,5,4,4])[i]*a,
+                           ay+([-11,-14,-16,-18,-20] if rear else [-7,-3,3,-5,-13])[i])
+            if rear:im.alpha_composite(back)
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
     atlas=Image.new('RGBA',(512,512))

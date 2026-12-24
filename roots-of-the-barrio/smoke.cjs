@@ -1,10 +1,11 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
+let writes=0;
 const data=new Map(),buttons=[],el=new Map();
 const canvasContext=new Proxy({measureText:t=>({width:t.length*4})},{get:(o,k)=>k in o?o[k]:(()=>{}),set:(o,k,v)=>{o[k]=v;return true}});
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
-const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
+for(const script of ['art/frames.js','lane.js','garden.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -12,10 +13,10 @@ assert.ok(run('findPath(npcs[0])')!==null);
 assert.equal(run('findPath(specials[2])'),null);
 run('talk(npcs[0]);closePanel()');
 assert.equal(run('s.metLola'),true);
-run('doPlot(plots[0]);doPlot(plots[1])');
+run('player.x=256;player.y=385;doPlot(plots[0]);update(.6);doPlot(plots[1]);update(.6)');
 assert.equal(run('s.harvested'),2);
 assert.equal(run('amt("pechay")'),2);
-run('doPlot(plots[2])');
+run('player.x=285;doPlot(plots[2]);update(.6)');
 assert.equal(run('s.plots[2].watered'),true);
 run('bamboos.slice(0,3).forEach(interact)');
 assert.equal(run('amt("bamboo")'),3);
@@ -39,11 +40,58 @@ assert.equal(run('amt("meal")'),1);
 run('sleep()');
 assert.equal(run('s.day'),2);assert.equal(run('s.energy'),100);
 assert.equal(run('s.plots[2].growth'),1);
-run('doPlot(plots[2]);save();draw()');
+run('player.x=285;player.y=385;doPlot(plots[2]);update(.6);save();draw()');
 assert.equal(run('amt("sitaw")'),1);
 assert.equal(run('load().spirit'),true);
 assert.equal(run('load().day'),2);
 console.log('PASS: initial rendering, quest, harvest, watering, bamboo, blocked/repaired bridge navigation, folklore, fishing, cooking, sleep, day growth, save.');
+
+// Each plot contact changes the whole save in one write. Compare simulated
+// clocks and re-read the stored state on either side of the exact boundary.
+const questSave=run("JSON.stringify(s)");
+for(const [id,tool,ms,energy,time,check] of [
+ [0,'hand',215,97,432,'s.harvested===1 && amt("pechay")===1 && !s.plots[0].crop'],
+ [2,'water',230,98,426,'s.plots[2].watered && s.plots[2].growth===0']
+]){
+ const fresh=`stopWork();s=blank();player.x=plots[${id}].x-16;player.y=385;selectTool("${tool}");`;
+ const begin=`doPlot(plots[${id}])`;
+ run(fresh);writes=0;
+ run(begin+';advanceWork('+(ms-1)+'/1000)');
+ assert(run('!work.hit && s.energy===100 && s.time===420 && JSON.stringify(load())===JSON.stringify(s)'));
+ assert.equal(writes,0);
+ run(begin+';advanceWork(.001)');
+ assert.equal(writes,1);
+ assert(run('work.hit && '+check+' && JSON.stringify(load())===JSON.stringify(s)'));
+ run(begin+';advanceWork(2);stopWork()');
+ assert.equal(writes,1);
+ const result=run('JSON.stringify(s)');
+ assert.equal(run('s.energy'),energy);assert.equal(run('s.time'),time);
+ for(const hz of [30,60,120]){
+  run(fresh+begin);writes=0;
+  for(let n=1;n<=hz;n++){
+   run('update(1/'+hz+')');
+   assert.equal(writes,n*1000>=ms*hz?1:0);
+  }
+  assert.equal(run('JSON.stringify(s)'),result);
+ }
+ run(fresh+begin+';update(.05,1000+'+(ms-1)+')');
+ assert(run('!work.hit'));
+ run('update(.05,1730)');
+ assert.equal(run('JSON.stringify(s)'),result);
+ for(const change of ['stopWork()','player.x+=70','selectTool("rod")','inventory();closePanel()',
+  's.plots['+id+'].crop="sili"','s.energy=0']){
+  run(fresh+begin+';advanceWork(.1);'+change+';advanceWork(1)');
+  assert(run('!work && s.time===420 && !amt("pechay") && !s.plots[2].watered'));
+ }
+ run(fresh+'s.energy=1;'+begin);
+ assert(run('!work && s.energy===1'));
+ run(fresh+'player.x-=13;'+begin);
+ assert(run('!work && s.energy===100'));
+ run(fresh+'selectTool("rod");'+begin);
+ assert(run('!work && !uiOpen && s.energy===100'));
+}
+run('s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
+console.log('PASS: watering/harvest boundaries, one write, retries, invalidation, low energy, 30/60/120 Hz and delayed frames.');
 
 // A partial v1 retains progress and unknown extension fields on every load.
 const key=run('STORE'), previous=JSON.parse(data.get(key));

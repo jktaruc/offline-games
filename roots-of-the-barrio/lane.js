@@ -12,7 +12,10 @@ function icon(key){
 function drawPlot(p,i){
  const {x,y}=plots[i];
  sprite(!p.tilled?'rough':p.watered?'wet':'dry',x,y);
- if(p.crop)sprite(p.growth>=crops[p.crop].days?'crop_'+p.crop:p.growth?'crop_green':'sprout',x,y);
+ if(!p.crop)return;
+ const tug=work?.plot.index===i&&!work.hit&&work.kind==='harvest'&&work.ms>120;
+ const offset=tug?Math.round((work.ms-120)/25):0;
+ sprite(p.growth>=crops[p.crop].days?'crop_'+p.crop:p.growth?'crop_green':'sprout',x,y-offset);
 }
 function shadow(x,y,r,h){
  oval(ctx,x+4,y+2,r,h,'#1a434a4d');
@@ -32,6 +35,7 @@ function drawWell(){shadow(445,290,20,6);sprite('well',445,290)}
 function drawSign(x,y){sprite('sign',x,y)}
 function drawFountain(){sprite('fountain',563,329)}
 function drawFarmer(x,y){
+ if(work)return workingFarmer(x,y);
  const face=({0:'front',1:'east','-1':'west',2:'back'})[player.dir];
  const frame=player.walk?[0,1,0,2][Math.floor(elapsed*14)%4]:0;
  sprite('player_'+face+'_'+frame,x,y);

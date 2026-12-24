@@ -67,7 +67,8 @@ async function test(browser){
  await p.goto(root+dir+'?v=cold-query');await ready();
  assert(await p.evaluate('s.harvested===1 && amt("seed_talong")===1 && atlas.naturalWidth===512 && ground.naturalWidth===W'));
  assert(await p.evaluate(async()=> (await fetch('./art/lane.png?v=2')).ok && !(await fetch('../sibling.js').catch(()=>null))));
- await p.evaluate('doPlot(plots[2]);save()');
+ await p.evaluate('moveTo(plots[2],plots[2])');
+ await p.waitForFunction('s.plots[2].watered');
  await p.reload();await ready();
  assert(await p.evaluate('s.plots[2].watered'));
  await ctx.setOffline(false);
