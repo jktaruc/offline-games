@@ -3,6 +3,7 @@
   "bantay-and-me/index.html": {"surfaces":"#game, #stick, #hud button","tap":""},
   "bantay-and-me-scent/index.html": {"surfaces":"#game, #stick, #hud button","tap":""},
   "claw-kingdom/index.html": {"surfaces":"#game, #stick","tap":"#drop, header button, nav button","freePage":true},
+  "birthday-star/index.html": {"surfaces":"#stage","tap":"#bar button, #next, #play, #cont, #grown"},
   "bible-stories/index.html": {"surfaces":"#stage","tap":"#play button, #lesson button"},
   "bloomwater/index.html": {"surfaces":"canvas","tap":"#sun, #pause, #effects"},
   "bloomwater/compare.html": {"surfaces":"canvas","tap":"button"},
