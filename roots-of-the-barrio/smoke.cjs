@@ -4,7 +4,7 @@ const canvasContext=new Proxy({measureText:t=>({width:t.length*4})},{get:(o,k)=>
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-vm.runInContext(fs.readFileSync(require('path').join(__dirname,'game.js'),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -21,7 +21,10 @@ run('bamboos.slice(0,3).forEach(interact)');
 assert.equal(run('amt("bamboo")'),3);
 run('talk(npcs[1])');
 const repair=buttons.filter(b=>b.textContent.startsWith('Restore bridge')).at(-1);
-assert.equal(repair.disabled,false);repair.onclick();
+assert.equal(repair.disabled,false);
+run("s.energy=4");repair.onclick();
+assert.equal(run("s.bridge"),false);assert.equal(run("amt('bamboo')"),3);
+run("s.energy=65");repair.onclick();
 assert.equal(run('s.bridge'),true);
 assert.ok(run('findPath(specials[2])')!==null,'bridge route passes');
 run('s.time=1080;folklore()');
@@ -44,6 +47,12 @@ console.log('PASS: initial rendering, quest, harvest, watering, bamboo, blocked/
 
 // A partial v1 retains progress and unknown extension fields on every load.
 const key=run('STORE'), previous=JSON.parse(data.get(key));
+for(const id of ['hand','hoe','water','seed','rod']){
+ data.set(key,JSON.stringify({...previous,tool:id}));
+ assert.equal(run('load().tool'),id);
+}
+assert(run('Object.keys(items).every(k=>icon(k).includes("pixel"))'));
+assert(run('Object.keys(crops).every(k=>FRAMES["crop_"+k])'));
 delete previous.gifts;previous.upgrades={garden:1};
 data.set(key,JSON.stringify(previous));
 run('s=load();save()');

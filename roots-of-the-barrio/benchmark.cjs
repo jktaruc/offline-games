@@ -37,6 +37,20 @@ async function run(browser){
   }
   await p.evaluate('s.time=420;updateHUD()');
   if(name==='portrait'){
+   if(out){
+    const frames=await p.evaluate(()=>{
+     const snapshots=[];
+     // Exercise the moving camera and the same sprite renderer at known stride phases.
+     keys.d=true;
+     for(let i=0;i<4;i++){
+      elapsed=(i+.5)/14;update(1/28);update(1/28);draw();
+      snapshots.push(cvs.toDataURL());
+     }
+     keys.d=false;
+     return snapshots;
+    });
+    frames.forEach((url,i)=>fs.writeFileSync(out+'/step-'+i+'.png',Buffer.from(url.split(',')[1],'base64')));
+   }
    for(const [x,y,id] of [[533,323,'shop'],[736,374,'river']]){
     await p.evaluate('player.x='+x+';player.y='+y+';resize();update(.01);draw()');
     await shot(id);
@@ -54,6 +68,7 @@ async function run(browser){
    await p.click('#closeBtn');
    await tap(240,385);await tap(272,385);await tap(304,385);
    assert(await p.evaluate('s.harvested===2 && s.plots[2].watered'));
+   await p.click('#inventoryBtn');await shot('bag');await p.click('#closeBtn');
    // Advance ordinary path following at a fixed step between distant stops.
    const visit=async id=>p.evaluate(id=>{
     let t=targets().find(t=>t.id===id);moveTo(t,t);
@@ -63,6 +78,7 @@ async function run(browser){
    assert(await p.evaluate('!findPath(specials[2]) && !passable(278,242)'));
    for(const id of ['bamboo0','bamboo1','bamboo2','nestor'])await visit(id);
    await p.getByText(/^Restore bridge/).click();
+   await shot('restored');
    await visit('fish');
    await p.waitForFunction(()=>{if(fishing.pos>=35&&fishing.pos<=62){document.querySelector('#panelContent button').click();return true}});
    assert.equal(await p.evaluate('amt("fish")'),1);

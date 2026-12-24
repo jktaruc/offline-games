@@ -1,0 +1,852 @@
+"""Rebuild the original home-lane sprites with Python and Pillow. No runtime dependencies."""
+from pathlib import Path
+import math, random, json
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).parent
+rng = random.Random(3814)
+rand, pick = rng.randint, rng.choice
+frames = {}
+def start(key,w,h,ax=None,ay=None):
+    global im,d
+    im=Image.new('RGBA',(w,h))
+    d=ImageDraw.Draw(im)
+    frames[key]=(im,w//2 if ax is None else ax,h-1 if ay is None else ay)
+def box(x,y,w,h,c):
+    d.rectangle((x,y,x+w-1,y+h-1),'#'+c)
+def line(x,y,u,v,c,w=1):
+    d.line((x,y,u,v),'#'+c,w)
+def oval(x,y,w,h,c):
+    d.ellipse((x-w,y-h,x+w,y+h),'#'+c)
+def poly(c,*pts):
+    d.polygon(pts,'#'+c)
+def stamp(key,x,y):
+    pic,ax,ay=frames[key]
+    im.alpha_composite(pic,(x-ax,y-ay))
+
+ink='392839'
+bark=['452737','6d3530','99462c','c57136','e99a45','ffca65','ffea9a']
+leaf=['163b40','185645','22734b','469742','7bb734','b2d938','e4ef61']
+stone=['423948','6b5860','907770','bba18a','eed5ad']
+teal=['193842','1c5053','19716b','35a48c','83ceb0']
+clay=['562943','883039','ba4034','e5603c','ff9560']
+cream='fff0bb'
+def pole(x,y,l,v=False,w=4,p=bark):
+    def strip(a,b,m,n,c):
+        if v:box(x+b,y+a,n,m,c)
+        else:box(x+a,y+b,m,n,c)
+    strip(-1,-1,l+2,w+2,ink)
+    strip(0,0,l,w,p[1])
+    strip(0,0,l,w-1,p[-3])
+    strip(0,0,l,1,p[-1])
+    for i in range(4,l,rand(9,15)):
+        strip(i,0,1,w,p[2])
+        strip(i+1,0,1,w-1,p[-2])
+def bloom(x,y,c='ff5971'):
+    oval(x,y,3,2,'842c4d')
+    box(x-2,y-2,4,4,c);box(x-1,y-3,2,1,'ffb292')
+    box(x-1,y-1,2,2,'ffce58')
+def spray(x,y,n):
+    for i in range(n):
+        a=rand(-9,9); b=rand(4,11)
+        poly(leaf[0],x-2,y,x+a-2,y-b,x+a+1,y-b,x+2,y)
+        line(x,y-1,x+a,y-b,leaf[rand(2,4)],2)
+        line(x+a,y-b,x+a//2,y-b//2,leaf[rand(4,6)])
+def pot(x,y):
+    oval(x,y-5,7,6,ink)
+    oval(x,y-5,6,5,clay[1]);oval(x-2,y-6,4,5,clay[3])
+    box(x-7,y-10,15,3,ink);box(x-6,y-10,13,2,clay[4])
+    spray(x,y-9,10)
+    for u,v in [(-5,-16),(0,-20),(5,-15),(-2,-13)]:bloom(x+u,y+v)
+def thatch(cx,top,r,h):
+    # Staggered sheaves, ragged eaves, ridge cap and lashings.
+    for j in range(3,0,-1):
+        radius=round(r*(.4+.2*j))
+        base=top+h*j//3
+        straw=[]
+        for u in range(-radius,radius+1,3):
+            yy=base+rand(-2,2)+abs(u)**2*5//(r*r)
+            dx=round(u/radius*r*.23)
+            straw.append((cx+u,yy,dx,rand(0,2)))
+        for edge in [True,False]:
+            for x,y,dx,a in straw:
+                xx=x-dx; yy=top+h*(j-1)//3-1
+                if edge:
+                    poly(ink,xx-3,yy,xx+3,yy,x+4,y-3,x+1,y+2,x-3,y)
+                    continue
+                dark=int(x>cx+r*.45)
+                poly(bark[3-dark],xx-2,yy,xx+2,yy,x+2,y-3,x,y,x-2,y-3)
+                line(xx,yy,x-1,y-3,bark[4-dark],3)
+                line(xx,yy,x,y-4-a,bark[5-dark],2)
+                if a:line(xx,yy,x-dx//3,y-6,bark[6-dark])
+    cap=int(.4*r)
+    pole(cx-cap,top-3,2*cap,False,4)
+    for x in [cx-cap+3,cx+cap-6,cx-2]:
+        for i in [0,3]:pole(x+i,top-4,6,True,2)
+    for k in [-1,1]:
+        for w,c in [(6,ink),(4,bark[2]),(2,bark[5])]:
+            line(cx-k*6,top-8,cx+k*7,top+5,c,w)
+
+start('home',136,118,68,78)
+# Stone footings and the shaded space beneath the split bamboo porch.
+for x in [21,46,84,110]:
+    pole(x,78,26,True,5)
+    box(x-4,100,13,7,ink);box(x-3,101,11,5,stone[2])
+    box(x-3,101,7,4,stone[3]);box(x-3,101,9,1,stone[4])
+box(17,37,102,58,ink)
+for y in range(46,83,4):
+    for x in range(18,116,4):
+        a=(x//4+y//4)%2
+        for i in range(4):
+            line(x+i,y,x+i-3+6*a,y+3,bark[2+(i%3)+int(y>=62)])
+box(18,48,98,12,'59282b8c')
+for x in [18,50,82,113]:pole(x,46,40,True)
+for x in [25,89]:
+    box(x-2,56,24,20,bark[1]);box(x,57,20,17,ink)
+    box(x+2,62,17,11,'49313c')
+    for a in [2,8,14]:pole(x+a,62,11,True,2)
+    for j in range(6):box(x,55+j,21,1,bark[3+j%2])
+    pole(x-1,60,22,False,2);pole(x-2,74,24,False,2)
+box(55,50,27,36,bark[1]);box(57,52,22,34,'291f31')
+for x in range(59,79,3):box(x,64,2,19,'41263a')
+pole(55,55,26,False,3)
+for y in [81,84,87,91]:pole(16,y,104,False,3)
+for x in [17,84]:
+    for u in range(x,x+35,5):pole(u,79,11,True,2)
+    pole(x-1,77,37,False,3)
+for i in range(5):pole(56-i,86+5*i,25+i*2)
+for x,dx in [(51,-4),(82,4)]:
+    pole(x,78,24,True)
+    for w,c in [(6,ink),(4,bark[3]),(2,bark[5])]:line(x+1,77,x+dx+1,94,c,w)
+    pole(x+dx,94,17,True)
+pot(17,94);pot(112,92)
+thatch(68,12,62,39)
+# A hanging glass lamp beside the steps.
+def lamp(x,y):
+    box(x-1,y-9,2,10,ink);box(x-4,y-4,9,9,ink)
+    box(x-3,y-3,7,6,'ef7336');box(x-2,y-3,4,5,'ffcf59')
+    box(x-1,y-3,2,4,cream);box(x-3,y+4,7,1,bark[3])
+lamp(82,63)
+start('shop',132,110,66,73)
+box(13,32,106,69,ink)
+for x in range(15,119,5):
+    box(x,41,4,58,bark[pick([1,2])]);line(x,70,x,97,bark[3])
+box(20,44,91,36,'311e30')
+for y in [63,74]:
+    for x in range(24,106,6):
+        box(x,y-7,5,6,pick([teal[2],clay[1],bark[2]]));box(x,y-6,5,2,bark[3])
+    pole(21,y,89,False,2)
+for x in [13,113]:
+    pole(x,39,61,True,5,teal)
+    for i in range(8):box(x+rand(0,4),rand(49,96),1,rand(2,4),bark[2])
+# Two pitches of patched corrugated metal
+poly(clay[1],13,6,118,6,129,39,2,39)
+for j in range(2):
+    for i in range(-10,11):
+        x=63+i*(5+j*.5)
+        u=x+i*.5
+        y=7+j*14
+        p=stone if (i,j) in [(-6,0),(-7,0),(6,1),(7,1)] else clay
+        for k in range(7):
+            line(round(x+k),y,round(u+k),y+16,p[[1,4,3,3,3,2,1][k]])
+        line(round(u),y+16,round(u+6),y+16,ink,2)
+        box(round(x+1),y+3,1,1,ink)
+pole(13,4,106,False,3,clay)
+for i in range(15):
+    x=6+i*8
+    shade,mid,lit=(clay[1],clay[3],clay[4]) if i%2==0 else ('b46d49','ffe2a0','fff6cf')
+    poly(mid,13+i*7,36,20+i*7,36,x+8,48,x,48)
+    box(x,46,8,2,lit);box(x,48,8,4,shade)
+    box(x+1,48,6,3,mid);box(x+1,52,6,1,ink)
+box(21,19,90,20,ink)
+box(22,20,88,17,teal[3]);box(23,21,86,15,teal[1]);box(24,22,84,12,teal[2])
+font={'S':[15,16,16,14,1,1,30],'A':[14,17,17,31,17,17,17],
+      'R':[30,17,17,30,20,18,17],'I':[7,2,2,2,2,2,7],'-':[0,0,0,7,0,0,0]}
+x=37
+for ch in 'SARI-SARI':
+    for y,row in enumerate(font[ch]):
+        for i in range(5):
+            if row>>i&1:box(x+(2 if ch in 'I-' else 4)-i,25+y,2,1,cream)
+    x+=5 if ch in 'I-' else 7
+for x in [30,101]:
+    for u,v in [(0,3),(0,-3),(3,0),(-3,0)]:oval(x+u,28+v,2,2,'ffde59')
+    oval(x,28,2,2,clay[3])
+# Sachet strips, counter jars and a returnable bottle crate.
+for i in range(4):
+    for j in range([3,2,3,2][i]):
+        x,y=22+7*i,53+7*j
+        p=[clay,bark,teal,clay][i]
+        box(x,y,6,7,p[1]);box(x,y+1,6,5,p[3]);box(x,y+1,1,5,p[-1])
+        box(x+2,y+2,3,2,cream);box(x+2,y+4,2,1,'ffda58')
+box(32,80,55,20,ink)
+for j in range(10):pole(34+j*5,82,16,True,4)
+pole(29,79,60);pole(31,96,56,False,3)
+for i,c in enumerate(['f79021','e85245','6fb768','ffb93d']):
+    x=36+i*12
+    box(x-1,68,11,11,ink);box(x,69,9,10,'9bbcaa')
+    for j in range(3):
+        for k in range(3):
+            box(x+3*j,71+k*2,3,2,pick([c,c,'ffca63']))
+            box(x+3*j,71+k*2,1,1,cream)
+    box(x+1,69,1,6,'fffbe0');box(x+1,66,7,2,clay[3] if i%2 else teal[3])
+for i in range(4):
+    x=91+i*5
+    box(x,83,4,10,leaf[1]);box(x+1,79,2,6,leaf[2]);box(x+1,83,1,5,leaf[5])
+pole(90,90,21,False,4,clay);pole(90,96,21,False,3,clay)
+for x in range(8,125,15):
+    box(x,100,15,6,stone[1]);box(x,100,14,4,stone[3]);box(x,100,14,1,stone[4])
+pot(17,102);lamp(107,60)
+# Clusters of ripe bananas
+for i in range(5):
+    x=91+i*4
+    poly('f9a82a',x,58,x+1,68,x-5,73,x,72,x+3,68)
+    line(x+1,61,x,68,'ffe95e',2)
+
+start('well',42,51,21,46)
+oval(21,37,16,10,stone[0])
+for y in [38,33,28]:
+    oval(21,y,16,8,stone[1]);oval(20,y,15,7,stone[3])
+    for i in [-11,-4,5,12]:
+        x=21+i+(y%2)*3
+        line(x,y+7-abs(i)//3,x,y+11-abs(i)//3,stone[1])
+oval(21,28,12,5,ink);oval(21,30,10,3,teal[3])
+for x in [6,33]:pole(x,13,19,True,3)
+line(21,12,21,29,bark[2])
+thatch(21,9,16,8)
+start('sign',24,24)
+pole(10,5,18,True)
+pole(2,4,19,False,8)
+for j in range(3):line(14+j,6+j,14+j,10-j,ink)
+box(6,8,9,1,ink)
+
+def branch(x,y,u,v,w):
+    for k,c in [(w+3,ink),(w,bark[1]),(w//2+1,bark[3]),(1,bark[4])]:
+        a=(w-k)//3
+        line(x-a,y,u-a,v,c,k)
+def frond(x,y,u,v,w,p=leaf,bright=0):
+    # Drooping blade with a lit fold
+    mx=(x+u)//2;my=(y+v)//2-w//2
+    poly(p[bright],x,y,mx-w,my-1,mx+2,my-w,u,v-4,u+1,v,mx,my+w)
+    poly(p[bright+1],x,y,mx-w+1,my,mx+1,my-w+1,u,v-1,mx,my+2)
+    line(x,y,mx,my-w+1,p[bright+2],2);line(mx,my-w+1,u-1,v-4,p[bright+2])
+def fruit(x,y):
+    oval(x,y,4,5,ink);oval(x,y,3,4,'e47622')
+    oval(x-1,y-1,2,3,'ffc52b');box(x-2,y-3,2,2,'fff07d')
+    line(x,y-5,x+1,y-7,leaf[0])
+start('mangoBase',56,53,28,48)
+branch(27,44,28,6,12);branch(28,31,10,10,6);branch(28,35,45,11,7)
+for x in [11,18,28,46]:branch(x,46,29,35,5)
+for x in [9,19,37,45]:spray(x,48,5)
+start('mango',104,96,52,95)
+for x,y,r in [(54,35,30),(25,42,20),(78,42,20),(41,28,20),(62,23,20)]:
+    oval(x,y,r,r-5,leaf[0])
+for x,y,b in [(22,48,0),(46,51,1),(80,48,0),(66,40,1),(30,37,1),(14,33,1),
+              (85,33,1),(48,32,2),(23,24,2),(68,21,2),(41,14,2),(58,11,3)]:
+    for u,v in [(-13,10),(13,9),(-8,15),(8,14),(0,17)]:
+        frond(x,y,x+u,y+v+rand(-2,2),5,leaf,b)
+    for i in range(7):
+        a=x+rand(-9,9)
+        line(a,y+2,a+3,y,pick(leaf[b+2:b+4]),2)
+for x,y in [(19,54),(37,40),(59,56),(83,50),(64,25)]:fruit(x,y)
+start('palmBase',42,74,21,70)
+for j in range(10):
+    x=18+j*j//9;y=65-j*6
+    branch(x,y,x+1,y-5,7)
+    line(x-3,y-4,x+4,y-5,bark[2],2)
+spray(23,71,9)
+start('palm',102,102,51,101)
+for u,v,bend,b in [(32,15,14,0),(-39,13,16,1),(17,-17,8,2),(-29,-19,9,2),
+                    (-44,-5,12,2),(39,-8,9,2),(-21,24,14,2),(16,23,13,1)]:
+    for i in range(12,0,-1):
+        t=i/12
+        x=60+round(u*t);y=37+round(v*t-bend*math.sin(t*math.pi))
+        a=4 if u>0 else -4
+        frond(x,y,x+a,y+rand(7,13),3,leaf,b)
+        line(x-a,y-1,x+1,y-2,leaf[b+3],2)
+for x,y in [(55,42),(65,43),(59,49)]:
+    oval(x,y,5,5,ink);oval(x,y,4,4,leaf[3]);oval(x-1,y-1,3,3,leaf[5])
+start('bamboo',48,58,24,54)
+for j in range(5):
+    x=13+5*j
+    pole(x,rand(5,19),34,True,3,leaf)
+    pole(x,31,23,True,3,leaf)
+    for i in range(3):
+        y=rand(7,42)
+        frond(x,y,x+pick([-12,12]),y+4,3,leaf,rand(1,3))
+spray(24,55,11)
+
+# Actors drawn on a 24 × 34 grid. Each step leaves one foot planted.
+colors=dict(zip("Xabcfghijklmnpqrstuvwz",
+    [ink,'562f39','884235','be633e','e9995b','ffc080','ffdf9e',
+    'c0863e','f3b744','ffdf71','fff3bb','d83e39','ff7754','273450',
+    '375283','497e9e','73c0c2','9b3558','e25977','ff9a91','756478','bbb1aa']))
+def pixels(rows,x,y):
+    for j,row in enumerate(rows.strip('\n').splitlines()):
+        for i,c in enumerate(row):
+            if c!='.':box(x+i,y+j,1,1,colors[c])
+hat="""
+.........XXXXXX.........
+.......XXkkkkkkXX.......
+......XkklkjjkjjjX......
+.....XkkjjjjjjijiiX.....
+.....XkjjjjijiiiiiX.....
+....XmmmmmmmmmmmmmX.....
+..XXjnnmmmmmmmmmbbjXX...
+.XkkjjjkkjjjjjjiijiiiX..
+XkkjjjjjjjjjjjjjiijiiiX.
+.XiibbccccccccccccbbiX..
+..XXaaXXXXXXXXXXXXaaX..."""
+farmer="""
+....XabbbbaaaabbbaX.....
+....XaabbcffffcbaaX.....
+....XabcfggggggfbaX.....
+...XfabgggggggggfaX.....
+...XfcfggXggggXggffX....
+...XfcfggXggggXggcfX....
+....XbffggggggggfcX.....
+.....XbffggbbggffX......
+......XXbffffffbX.......
+.....XhlmnnmnmmllX......
+....XllpqmmmmqpXllX.....
+....XlhpqjmmpjqXlhX.....
+....XlhpqrqqrrpXhhX.....
+....XcfpqqrrqqpXcfX.....
+....XfgpqqqqqqpXfgX.....
+....XffXpppppppXffX.....
+.....XXqrrppprrqXX......"""
+lola="""
+.........XXXXXX.........
+........XzllllzX........
+.......XzzllllzzX.......
+.......XwzzzzzzwX.......
+......XXXwwwwwwXXX......
+.....XzzllllllzzzwX.....
+....XzllzzzlzlzzzzwX....
+...XzzlzzzzwwzzzzzwX....
+...XzlzzzwwffwwzzzwX....
+...XzzzwwfggggfwwzzX....
+...XzzwfggggggggfwzX....
+...XzwfgwwggggwwgfzX....
+...XwffgXXggggXXgffX....
+...XcfuuggfgggguufcX....
+....XlfggggbbgggflX.....
+.....XbffggggggffX......
+......XXbffffffbX.......
+.....XuuvllffllvuuX.....
+....XvvlutvllvtulvvX....
+....XultutlllltutluX....
+....XuutXuuuuuuXtuuX....
+.....XfffgXXXXgfffX.....
+.....XtffggffggfftX.....
+.....XtuuXXffXXuutX.....
+.....XuvvuuuuuuuvuX.....
+....XtuluvutuuvlutX.....
+....XtuuvluuuvluutX.....
+....XtutuuutuuuutttX....
+.....XXXXXXXXXXXXXX.....
+......XbcX....XcbX......
+.....XbbbX....XbbbX.....
+.....XXXXX....XXXXX....."""
+start('lola',24,34,12,32);pixels(lola,0,1)
+for face in ['front','back','east','west']:
+    for step in range(3):
+        start(f'player_{face}_{step}',24,34,12,32)
+        for x,lift in [(6,step==1),(13,step==2)]:
+            pixels("XXXXXX\nXqrrqX\nXqqqqX\nXppppX\nXbccbX\nXbbbbaX\nXXXXXXX",x,26-2*lift)
+        bob=int(step!=0)
+        pixels(farmer,0,10-bob)
+        if face=='back':
+            pixels("""
+....XaaaaaaaaaaaaaX.....
+....XabbaaabbaaaaaX.....
+....XaaaaaaaaaaaaaX.....
+....XaaabaaaaaaaaaX.....
+....XaaaaaaaabaaaaX.....
+....XaaaaaaaaaaaaaX.....
+.....XaaaaaaaaaaaX......
+......XXaaaaaaaXX.......
+........XXXXXXX.........
+........mmmmmmm.........
+.......XXXXXmXXXX.......
+.......XikjjjjjiX.......
+.......XbiiiiiiiX.......
+.......XcbbkkbbbX.......
+.......XiijbbjjiX.......
+.......XiiiiiiiiX.......
+.......XXXXXXXXXX.......""",0,10-bob)
+        if face in ['west','east']:
+            pixels("""
+....XaaaaaaaaabbbaX.....
+....XaaaaabbbcfbaaX.....
+....XaaaaaaabffgfaX.....
+....XaaaafbafggggfX.....
+....XaaaaCfafgggXgX.....
+....XaaaaabfggggXfX.....
+.....XaaaabfggggggX.....
+......XXaabffgggbX......
+.......XXabfffffX.......
+......XbbXllXmmmmX......
+......XiiXlllXqmnX......
+......XibXhlhXqqX.......
+......XiiXhhhXqpX.......
+......XibXcffXqpX.......
+......XiiXfgfXqpX.......
+......XXXXfffXppX.......
+.......XqpXXXprqX.......""".replace('C','c'),0,10-bob)
+        pixels(hat,0,1-bob)
+        if face=='west':frames['player_west_'+str(step)]=(im.transpose(Image.Transpose.FLIP_LEFT_RIGHT),12,32)
+start('cora',24,34,12,32)
+pixels(lola.replace('z','a').replace('w','b').replace('llll','abaa').replace('v','n').replace('u','m').replace('t','b'),0,1)
+pixels("XsssssssssX\nXslsssssssX\nXslsssssssX\nXsssssssssX\nXrrrrrrrrrX",7,25)
+bloom(18,9)
+# Tools, produce and gifts. Each icon is a discrete 16px cell.
+def icon(key):start('icon_'+key,16,16,8,12)
+icon('pechay')
+for x,y in [(7,4),(4,7),(11,6),(8,9)]:
+    oval(x,y,4,4,leaf[0]);oval(x,y-1,3,3,leaf[3])
+    line(x-2,y-2,x,y-3,leaf[5],2)
+    line(x,y,8,14,'ecf7a7',2)
+icon('mango');fruit(8,9)
+icon('flower')
+for x,y in [(5,6),(11,6),(8,4),(6,10),(10,10)]:
+    oval(x,y,3,3,leaf[1]);oval(x,y,2,2,'fff7de')
+oval(8,7,2,2,bark[5])
+icon('bamboo')
+for x,y in [(4,4),(9,1)]:pole(x,y,11,True,3,leaf)
+icon('talong')
+for i in range(6):
+    x,y=11-i,4+i
+    oval(x,y,4,4,ink);oval(x,y,3,3,'784097')
+line(3,10,6,7,'d781cb',2);box(9,1,5,3,leaf[3])
+icon('kamatis')
+oval(8,9,7,6,ink);oval(8,9,6,5,clay[2]);oval(7,8,5,4,clay[3])
+box(4,6,3,2,'ffcea5');box(6,2,3,4,leaf[1]);box(4,3,8,2,leaf[3])
+icon('sili')
+poly(ink,0,14,7,10,10,2,15,4,12,12,7,14)
+poly('f74130',2,13,8,10,11,3,14,5,11,11,7,13)
+line(11,5,9,9,clay[4]);box(11,1,4,3,leaf[2])
+icon('sitaw')
+for x in [9,13]:
+    for i in range(4):
+        oval(x-i*2,4+i*3,2,2,leaf[1]);oval(x-i*2,4+i*3,1,1,leaf[5])
+icon('kalabasa')
+box(7,0,3,6,leaf[2])
+for x in [4,11,8]:
+    oval(x,9,4,6,bark[1]);oval(x,9,3,5,'f68728');line(x-2,8,x,5,'ffdf69')
+icon('seed')
+box(2,1,12,15,ink);box(3,2,10,13,bark[5]);box(3,3,10,2,bark[3])
+oval(7,10,3,2,bark[2]);oval(10,8,2,2,leaf[3]);box(6,9,2,1,cream)
+icon('fish')
+poly(ink,0,4,6,7,9,2,15,7,15,10,6,12,0,14)
+oval(9,8,6,4,'405481');oval(9,9,5,3,'7bc9cc');box(7,10,6,2,cream)
+box(11,7,2,2,ink);line(1,6,1,12,teal[4],2)
+icon('meal')
+oval(8,9,7,6,ink);oval(8,9,6,5,'ef9980');oval(8,7,7,4,cream);oval(8,7,6,3,bark[3])
+box(5,6,4,2,'ffe5a1');box(9,5,3,3,leaf[4])
+icon('shell')
+oval(8,8,7,6,ink);oval(8,8,6,5,'fc9572')
+for x in [3,6,9,12]:line(x,5,8,13,cream)
+icon('charm')
+for i in range(4):line(1,8,8,1+i,'ffdf79');line(8,1+i,15,8,'ffdf79')
+oval(8,8,4,4,teal[1]);oval(8,8,3,3,'55edc6');box(6,6,2,2,cream)
+icon('hand')
+for x,h in [(2,8),(5,3),(8,1),(11,2),(14,5)]:
+    box(x-1,h,3,12-h,ink);box(x,h+1,2,11-h,'ffc078')
+box(4,8,11,7,ink);box(5,7,9,7,'ffb465');box(3,9,5,3,'ffcd81')
+icon('water')
+oval(11,6,4,4,ink);oval(11,6,3,3,teal[3]);oval(11,6,2,2,ink)
+poly(ink,0,5,3,5,6,9,6,4,14,4,14,15,5,15)
+line(1,6,6,11,'7fcbd2',2);box(6,5,7,9,'39859d');box(7,6,2,7,'9fe3dd')
+box(5,4,9,2,cream)
+icon('hoe')
+for c,w in [(ink,4),(bark[4],2)]:line(2,14,12,2,c,w)
+poly(ink,6,1,13,3,15,8,14,11,9,9,10,6)
+poly('a8bccc',7,2,12,4,14,8,10,7);box(10,8,4,2,cream)
+icon('rod')
+line(1,14,10,2,ink,3);line(1,14,10,2,'ffc969')
+line(10,2,14,5,cream);line(14,5,14,11,cream)
+oval(13,12,2,2,clay[3]);box(12,11,3,1,cream)
+icon('coin')
+oval(8,8,7,7,bark[1]);oval(8,8,6,6,'ffdf52');oval(8,8,5,5,'ed912a')
+box(6,4,2,9,cream);box(5,6,8,1,cream);box(8,4,3,5,cream)
+icon('energy')
+poly(ink,6,0,14,0,10,6,15,6,4,15,6,9,2,9)
+poly('ffe765',7,1,12,1,8,7,13,7,6,13,8,8,4,8)
+icon('heart')
+for x in [5,11]:oval(x,6,4,4,'ab334e')
+poly('ff6366',2,6,14,6,8,14)
+box(4,4,3,2,cream)
+icon('talk')
+oval(8,7,7,6,ink);oval(8,7,6,5,cream);poly(cream,4,9,4,14,9,9)
+for x in [4,7,10]:box(x,6,2,2,ink)
+icon('enter')
+box(3,6,10,9,ink);box(4,6,8,8,bark[5]);box(7,8,3,6,bark[1])
+poly(clay[2],0,7,8,0,15,7)
+
+
+for key,p in [('dry',['733c32','934b33','b6643b','d7834b','eda95f']),
+              ('wet',['462c3c','64393c','82483a','a55d42','b97349']),
+              ('rough',['8d5433','ad6939','bf8146','da9c57','edb969'])]:
+    start(key,32,30,16,15)
+    for i in range(3):
+        y=4+i*8
+        box(2,y,28,8,p[0]);box(3,y-1,26,7,p[1])
+        box(3,y,26,4,p[2]);box(4,y,24,2,p[3])
+        for j in range(10):
+            x=rand(4,26)
+            box(x,y+rand(-1,4),rand(1,3),rand(1,2),pick(p[1:]))
+    if key=='rough':
+        for x,y in [(6,10),(18,22),(23,12)]:
+            oval(x,y,3,2,p[0]);oval(x,y-1,2,1,p[4])
+            box(x-2,y-2,3,1,p[3])
+    if key=='wet':
+        for x,y in [(3,17),(23,9),(15,22)]:
+            box(x,y,5,2,'619ca1');box(x,y,3,1,'a3e2cf')
+start('sprout',20,20,10,13)
+oval(10,14,5,2,'582939')
+line(10,14,10,8,leaf[1],3);line(10,14,10,8,leaf[5])
+for x,y in [(5,7),(14,5)]:
+    oval(x,y,4,3,leaf[0]);oval(x,y-1,3,2,leaf[4]);line(x-1,y-1,x+1,y-2,leaf[6])
+    line(x,y,10,10,leaf[5],2)
+for k in ['pechay','talong','sili','sitaw','kamatis','kalabasa','green']:
+    start('crop_'+k,32,30,16,19)
+    oval(16,23,13,4,'613038')
+    if k=='pechay':
+        for x,y in [(16,13),(8,20),(23,20),(16,24)]:stamp('icon_pechay',x,y)
+    else:
+        for x,y in [(15,19),(9,24),(22,24)]:spray(x,y,10)
+        if k!='green':
+            for x,y in [(10,23),(20,17)]:stamp('icon_'+k,x,y)
+
+for stage in ['broken','supplies','restored']:
+    start(stage,98,48,49,26)
+    for i in range(15):
+        x=i*6+4
+        if stage!='restored' and 3<i<12:continue
+        y=15+rand(-1,1)
+        pole(x,y,24,True,5)
+        box(x+2,y+4,2,2,bark[1]);box(x+2,y+20,2,2,bark[1])
+    for x in [4,23,76,92]:
+        for y in [8,32]:pole(x,y,12,True,4)
+    for y in [10,34]:
+        pole(2,y,25);pole(75,y,21)
+        if stage=='restored':
+            pole(25,y,51)
+            for x in [39,57]:pole(x,y-2,12,True)
+        else:line(24,y,33,y+6,bark[1],2)
+    if stage=='supplies':
+        for y in [19,23,27]:pole(0,y,25,False,3,leaf)
+        for x in [5,19]:box(x,18,2,13,bark[1])
+start('post',16,38)
+pole(6,7,30,True,4)
+lamp(8,8)
+start('fountain',36,32,18,24)
+for dy,c in [(4,stone[0]),(2,stone[2]),(0,stone[4])]:oval(18,16+dy,17,10,c)
+oval(18,16,14,8,teal[1]);oval(18,17,13,7,'53bfc5')
+for x in [9,25]:line(x,19,18,7,'b7faff',2)
+pole(16,5,14,True,4,stone);oval(18,6,7,4,stone[1]);oval(18,5,7,3,stone[4])
+oval(18,5,5,2,teal[3]);box(17,0,2,6,'d1fff9')
+start('fence',36,19,18,16)
+for y in [5,11]:pole(0,y,36,False,3)
+for x in [2,31]:
+    pole(x,1,16,True,4);box(x-1,6,6,2,bark[1]);box(x-1,7,5,1,bark[4])
+start('shrub',42,25)
+for x,y in [(10,19),(31,18),(23,13),(17,22)]:
+    oval(x,y-4,9,6,leaf[1])
+    for i in range(9):
+        u=x+rand(-7,7);v=y-rand(4,9)
+        oval(u,v,3,2,leaf[rand(2,4)]);line(u-1,v,u+1,v-1,leaf[5])
+for x,y in [(5,12),(9,8),(17,15),(25,6),(29,10),(36,9)]:bloom(x,y)
+start('rock',18,12)
+oval(8,7,8,4,stone[0]);oval(8,6,7,4,stone[2]);oval(6,4,5,3,stone[3]);line(3,3,8,2,stone[4],2)
+
+# The three neighbours on the lane to the river.
+start('nestor',26,35,13,33)
+pixels("""
+........XXXXXXX........
+......XXaaaaabbXX......
+.....XabbaaaaaaaaX.....
+....XaaaaabbaaabaaX....
+....XwwwaaaaaaawwaX....
+...XwwaacffffffawwaX...
+...XawcfgggggggfcwaX...
+...XacfaaaggggaaafaX...
+...XfcfgXggffggXgffX...
+...XcffgXggffggXgfcX...
+....XbfgggaaaagggbX....
+.....XbaaaabbaaaabX....
+.....XbcfgghhggfcbX....
+....XkkbccccccccbkkX...
+...XkjjjXbaaaaabXjjjX..
+...XkjjjpXffffXpjjjiX..
+..XkijjiprrrrrrpjjjjiX.
+..XkiiiipqrqqrqpijjiiX.
+..XkkjkjpqqppqqpkjkjjX.
+...XcffXphhrrhhpXffcX..
+...XfffXppppppppXfffX..
+...XggfXbbbbkjbbXfggX..
+...XffXabcbciibaXXffX..
+....XXapqqppppqqaXXX...
+.....XappppXppppaX.....
+......XqrrqXXqrrqX.....
+......XqqqqXXqqqqX.....
+......XppppXXppppX.....
+.....XbbccbaabccbbX....
+....XbbccbaaabccbbbX...
+....XaaaaaaXXaaaaaaX...
+....XXXXXXX..XXXXXX....""",1,2)
+line(19,22,21,27,bark[4],2);box(16,21,6,3,stone[1]);box(16,21,6,1,stone[4])
+start('jun',24,34,12,32)
+pixels(farmer.replace('g','f').replace('m','s').replace('n','r'),0,10)
+pixels("""
+........XXXXXXX........
+......XXrsssssrXX......
+.....XrrssssssrrrX.....
+.....XrrslllsrrrqX.....
+....XqrrrssssrrrqpX....
+....XppqqqrrrrrqppX....
+....XXXXXXXXXXXXXXX....
+.......XrrrrrrrrrrrrX..
+........XXXXXXXXXXXXX..""",0,3)
+pixels("""
+......XlsssssslX.......
+......XlrrrrrrlX.......
+......XlsssssslX.......
+......XlrrrrrrlX.......
+......XpppXXpppX.......
+......XrrrXXrrrX.......
+......XfffXXfffX.......
+......XfffXXfffX.......
+.....XbbbXXXXbbbX......
+.....XXXXX..XXXXX......""",0,23)
+line(17,27,21,6,bark[1],2);line(21,6,23,15,cream)
+start('lila',24,34,12,32)
+pixels("""
+.....XXXXXX.............
+....XabbbaaXXXXX........
+....XaaaaaallllXX.......
+....XaaallljjjjjlX......
+.....XaljjjjkkkkjlX.....
+....XaljkkjjjjllkjX.....
+....XajajlllllaaajX.....
+....XaaaabbaaaaaaaX.....
+....XaaaaccfffcaaaX.....
+....XaacfggggggfbaX.....
+....XacfggggggggfaX.....
+....XcfggXggggXggfX.....
+....XcfggXggggXggfX.....
+....XbfnnggggggnnfX.....
+....XabffglbbglffX......
+.....XaabffffffbX.......
+.....XjnmXffffXmmjX.....
+....XkkjjlXbbXljjjjX....
+....XkjjjlllllljjjiX....
+....XjjijlhllhljijiX....
+....XmillllllllliimX....
+.....XfXlhllllhlXfX.....
+.....XgXlmmmmmmllgX.....
+.....XfXllllllllXfX.....
+......XllhhhhhhllX......
+......XllhllllhllX......
+.....XjlllhhhhllljX.....
+.....XjjlllllllljjX.....
+.....XiiiiiiiiiiiiX.....
+......XXXfXXXXfXXX......
+......XmmX....XmmX......
+.....XXXXX....XXXXX.....""",0,1)
+# A shaded lunch counter. Hanging enamel pans, steam, and bowls on a gingham cloth.
+start('eatery',128,104,64,70)
+box(13,28,102,69,ink)
+for x in range(15,114,4):pole(x,37,58,True,3)
+box(23,46,81,35,'472538')
+for x in [13,52,74,109]:pole(x,40,55,True,5)
+for y in [68,83,88]:pole(22,y,28)
+for y in [68,83,88]:pole(81,y,24)
+for x in [22,81]:
+    for i in range(4):
+        u=x+6*i
+        box(u,72,6,11,clay[2])
+        box(u,72+i%2*4,6,5,cream)
+        box(u,72+(i+1)%2*4,6,3,clay[4])
+        oval(u+3,66,3,2,cream);box(u+1,64,5,1,clay[2])
+for x in [27,36,45]:
+    line(x,41,x,54,stone[3],2);oval(x,56,4,5,stone[2]);oval(x,57,3,4,stone[0])
+oval(92,63,9,5,ink);oval(92,62,8,5,stone[2]);pole(82,57,20,False,2,stone)
+for x in [89,95]:
+    line(x,55,x+2,52,cream);line(x+2,52,x,49,cream)
+for y in [91,96]:pole(49,y,32)
+poly(ink,16,9,111,9,127,43,0,43)
+for i in range(5):
+    y=9+i*6
+    for j in range(12):
+        x=round(64+(j-6)*(8+i*.55))
+        box(x,y,10,8,teal[0]);box(x+1,y,9,6,teal[2]);box(x+1,y,3,5,teal[3]);box(x+1,y+4,8,1,teal[4])
+pole(14,6,100,False,4,teal)
+pole(4,42,120,False,4,teal)
+box(44,28,40,15,ink);box(45,29,38,13,clay[2])
+pixels("""
+l....lll.l.....ll..
+l.....l..l....l..l.
+l.....l..l....l..l.
+l.....l..l....llll.
+l.....l..l....l..l.
+l.....l..l....l..l.
+llll.lll.llll.l..l.""",55,32)
+pot(12,97);pot(113,99)
+start('jetty',44,27,12,16)
+for x in [2,35]:pole(x,5,21,True,5)
+for i in range(4):pole(0,2+i*5,43)
+for x in [2,35]:pole(x,1,9,True,5)
+box(29,14,11,8,stone[1]);oval(34,13,5,2,stone[3]);oval(34,13,4,1,teal[2])
+
+def pack():
+    # Single PNG; DOM background positions and canvas use the very same metadata.
+    atlas=Image.new('RGBA',(512,512))
+    meta={}
+    x=y=row=0
+    for key,(pic,ax,ay) in frames.items():
+        w,h=pic.size
+        if x+w>512:x=0;y+=row+1;row=0
+        assert y+h<=512
+        atlas.alpha_composite(pic,(x,y));meta[key]=[x,y,w,h,ax,ay]
+        x+=w+1;row=max(row,h)
+    atlas.save(ROOT/'lane.png',optimize=True)
+    (ROOT/'frames.js').write_text('// Generated by art/build.py • x, y, width, height, pivotX, pivotY\nconst FRAMES='+json.dumps(meta,separators=(',',':')).replace('],','],\n')+';\n')
+if __name__=='__main__':pack()
+
+
+# Static terrain is baked once. No procedural painting or texture fetches per frame.
+def terrain():
+    start('ground',1088,800)
+    sin=math.sin
+    grass=['57934c','76ac4d','8abc50','99c955','a3ce59','b9dc64','d6e979']
+    box(0,0,1088,800,grass[3])
+    def patch(x,y,r,c):
+        oval(x,y,r,r//2,c)
+        for i in range(8):
+            w=rand(r//4,r//2)
+            oval(x+rand(-r,r),y+rand(-r//3,r//3),w,w//2,c)
+    for i in range(600):
+        x=rand(0,1088)
+        patch(x,rand(150,800),rand(6,42),grass[rand(1,4) if x<835 else rand(0,2)])
+    for i in range(4700):
+        x,y=rand(0,1088),rand(145,800)
+        c=pick(grass[1:6])
+        box(x,y,rand(2,6),1,c);box(x+4,y+2,2,1,c)
+    for i in range(1800):
+        x,y=rand(0,1088),rand(160,800)
+        h=rand(2,5)
+        box(x-2,y,6,1,grass[1])
+        for j in [-1,0,1]:
+            line(x+j*2,y-1,x+j*3,y-h+abs(j),grass[rand(0,2)])
+            box(x+j*3,y-h+abs(j),1,1,grass[6])
+        if i%6==0:
+            for j in range(3):
+                u=x+rand(-6,6);v=y+rand(-5,2)
+                line(u,v,u+1,v+3,grass[0])
+                box(u-1,v,3,2,pick([cream,cream,'ffae3c','fc7261']))
+                box(u,v,1,1,'ffc65a')
+    box(0,0,1088,115,'a6dcd5')
+    for x in range(1088):
+        for i,c in enumerate(['7ec1ad','549e91','307b70']):
+            y=int(47+i*24+13*sin(x*.026+i)+7*sin(x*.045)+2*sin(x*.15))
+            line(x,y,x,130,c)
+    for i in range(250):
+        x=rand(0,1088);y=rand(95,120)
+        patch(x,y,rand(8,25),pick(leaf[1:4]))
+    for j in range(4):
+        for x in range(1088):
+            y=round(108+14*j+6*sin(x*.023+j*.3)+2*sin(x*.046))
+            box(x,y,1,18,leaf[1]);box(x,y,1,16,leaf[3])
+            box(x,y,1,13,['b2cf51','99c33f','d5d952','adce46'][j])
+            box(x,y+11,1,2,'eced7a')
+            if x%4==0:
+                for h in [2,7]:
+                    u=y+h+rand(0,2)
+                    line(x,u,x-1,u-3,'83ae39');line(x,u,x+2,u-2,'f1ed7c')
+    # Distance to sampled path centrelines, with successive worn shoulders.
+    routes=[(28,[(x,327+round(5*sin(x*.025))) for x in range(100,994,3)]),
+            (21,[(559+round(6*sin(y*.04)),y) for y in range(328,560,3)]),
+            (15,[(730+round(4*sin(y*.03)),y) for y in range(328,510,3)]),
+            (10,[(x,493+round(4*sin(x*.06))) for x in range(166,351,3)])]
+    for x,y in [(139,240),(278,260),(524,258),(659,261)]:
+        routes.append((17,[(x+round(3*sin(u*.06)),u) for u in range(y,329,3)]))
+    sand=['97b849','c4bd56','d49d52','e8b563','f5c679','f9d085']
+    for j,c in enumerate(sand):
+        for r,points in routes:
+            for x,y in points:
+                w=r+rand(0,3)-j*2
+                if w>1:oval(x,y,w,round(w*.82),c)
+    for r,points in routes:
+        for x,y in points:
+            for _ in range(4):
+                u=x+rand(-r,r);v=y+rand(-r,r)
+                if im.getpixel((u,v))[:3] in [(249,208,133),(245,198,121)]:
+                    box(u,v,rand(1,5),rand(1,2),pick(['eaae5d','ffdf94','f5c679']))
+            if rand(0,3)==1:
+                u=x+rand(-r,r);v=y+rand(-r,r)
+                if im.getpixel((u,v))[:3]==(249,208,133):
+                    oval(u,v,3,1,'dba558');box(u-2,v-1,4,1,'ffe499')
+    for i in range(25):
+        x=rand(190,430);y=pick([rand(281,299),rand(354,359)])
+        if abs(x-278)>25 and abs(x-340)>14:
+            oval(x,y,4,2,grass[1]);spray(x,y,4)
+    for r,c in [(66,'b27848'),(64,'ffdc8b'),(59,'c38b56'),(56,'ebb46b')]:
+        oval(563,330,r,r//2,c)
+    for y in range(-22,26,8):
+        for x in range(-50,52,14):
+            if x*x+4*y*y<2250:
+                u=x+563+(y//8%2)*6
+                box(u,y+330,12,6,pick(['ffd182','f9c579','f8c982']))
+                box(u,y+330,11,1,'ffdd94')
+    for i in range(6):
+        x=274+rand(-4,5);y=284+i*6
+        oval(x,y,8,3,'c3874d');oval(x,y-1,7,3,'e5bb82');line(x-5,y-2,x+2,y-3,'ffe09a')
+    for x,y in [(187,254),(210,277),(200,286),(346,258),(364,267),(397,242),
+                (417,208),(460,237),(337,212),(176,367),(202,387),(193,443),
+                (354,454),(365,464),(216,472),(331,475),(410,425),(434,417),
+                (89,268),(92,435),(481,397),(617,410),(641,402),(703,365),
+                (704,189),(677,174),(508,161),(459,170),(131,532),(415,590)]:
+        patch(x,y,22,grass[1])
+        if x in (397,364,410,190,434,617,459,354,210):
+            for a in [-10,0,10]:spray(x+a,y,9)
+        else:stamp('shrub',x,y)
+    for x,y in [(221,210),(328,226),(190,270),(417,251),(354,435),(431,395),(479,245),(176,419)]:
+        spray(x,y,18)
+        for a in [-1,1]:
+            for j in range(3):frond(x,y-6,x+a*(12-j*3),y-9-j*6,5,leaf,1+j)
+    # Garden compost border and interrupted bamboo rails leave a central gate.
+    for i,c in enumerate(['698535','ab7239','d6974b','e9ac5c']):
+        box(216+i*2,362+i*2,113-i*4,108-i*4,c)
+    for i in range(550):
+        box(rand(220,323),rand(364,466),rand(1,4),1,pick(bark[3:6]))
+    for x in [232,312]:
+        for y in [366,473]:stamp('fence',x,y)
+    for x in [214,330]:
+        for y in [374,401,435,463]:spray(x,y,4)
+    # Shallows echo inRiver; varied bank cut, exposed stones, reflected leaves.
+    for y in range(105,800):
+        x=round(760+sin(y*.015)*12)
+        for sign,a in [(-1,x),(1,x+64)]:
+            for w,c in [(16,grass[1]),(13,'756442'),(10,'b2804c'),(8,'ffd889'),(4,'ffedac')]:
+                line(a,y,a+sign*(w+round(2*sin(y*.1))+rand(-1,1)),y,c)
+        for w,c in [(0,'f3f4b2'),(1,'89e0b8'),(4,'5ccfba'),(8,'32b7b3'),(14,'209dab'),(20,'208fa5')]:
+            k=w+round(w*.2*sin(y*.085))+rand(0,1)
+            line(x+k,y,x+64-k,y,c)
+    for i in range(470):
+        y=rand(125,794);x=round(760+sin(y*.015)*12)+rand(4,53)
+        box(x,y,rand(2,9),1,pick(['72dad0','40bdbe','56cfc8']))
+    for y in range(165,790,11):
+        if abs(y-329)<26:continue
+        side=pick([-1,1]);x=round(792+sin(y*.015)*12)
+        if rand(0,1):
+            u=x+side*rand(22,30)
+            oval(u,y,7,3,'238e95');line(u-7,y+3,u+5,y+3,'b6f6d6')
+            if rand(0,1):stamp('rock',u,y+2)
+        u=x+side*rand(39,48)
+        spray(u,y,9)
+        if rand(0,2)==1:
+            for k in [-4,1,5]:
+                line(u+k,y,u+k+1,y-16,leaf[1]);box(u+k,y-19,3,7,bark[2])
+    im.convert('RGB').save(ROOT/'ground.png',optimize=True)
+if __name__=='__main__':terrain()

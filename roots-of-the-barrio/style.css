@@ -31,3 +31,32 @@
  .quest h2{display:none}
  .toast{bottom:auto;top:90px}
 }
+.pixel{display:inline-block;vertical-align:middle;width:32px;height:32px;flex:none;background:url(art/lane.png) no-repeat;background-size:1024px 1024px;image-rendering:pixelated}
+#actionIcon,#coinIcon,#energyIcon{display:flex;align-items:center}
+.panel button.choice:has(.pixel){justify-content:flex-start}
+#loading{position:absolute;inset:0;background:#263c32;z-index:12;padding:42vh 1em 0;text-align:center}
+@media(max-width:680px),(max-height:510px){
+ .tool .pixel{margin:-3px 0;transform:scale(.8125)}
+ #coinIcon,#energyIcon{width:22px;justify-content:center}
+ #coinIcon .pixel,#energyIcon .pixel{transform:scale(.75)}
+}
+@media(min-width:1000px){
+ .area{top:22px}
+}
+@media(max-width:680px) and (min-height:511px){
+ .brand small,.brand-mark{display:none}
+ .brand h1{font-size:16px}
+ .hud{padding-top:max(4px,env(safe-area-inset-top));row-gap:2px}
+ .status>div{padding:1px 7px}
+ .quest{top:max(85px,calc(81px + env(safe-area-inset-top)))}
+ .quest-head{height:18px}
+ .quest-head button{min-height:28px}
+ .quest p{margin:2px 0}
+ .quest h2{font-size:15px}
+}
+@media(max-width:680px) and (min-height:511px){
+ .quest p{clear:both}
+ .quest.arrival .progress{position:absolute;right:10px;bottom:7px}
+ .quest.arrival:not(.collapsed) p{padding-right:80px}
+ .quest.arrival .progress{max-width:92px;text-align:right;line-height:1.1}
+}

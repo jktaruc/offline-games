@@ -254,16 +254,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#263c32">
 <meta name="description" content="Come home to a village of wonder. An original cozy barangay life adventure.">
 <title>Roots of the Barrio • Ronin Lab</title>
+<link rel="icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="game" aria-label="Roots of the Barrio game">
+<img hidden id="atlas" src="art/lane.png" alt="">
+<img hidden id="ground" src="art/ground.png" alt="">
+<div id="loading" role="status">Opening the village…</div>
 <canvas id="world" data-ronin-play aria-label="Illustrated tropical village. Tap a place to walk there."></canvas>
 <div class="vignette"></div>
 <header class="hud">
   <div class="brand"><div class="brand-mark">✿</div><div><h1>Roots of the Barrio</h1><small>RONIN LAB</small></div></div>
-  <div class="status"><div class="day"><span id="weather">☀</span><div><b id="date">Day 1</b><small id="clock">7:00 AM</small></div></div><div class="coins"><span>₱</span><b id="money">150</b></div><div class="energy" title="Energy"><span>ϟ</span><div class="meter"><i id="energy"></i></div><b id="energyText">100</b></div></div>
+  <div class="status"><div class="day"><span id="weather">☀</span><div><b id="date">Day 1</b><small id="clock">7:00 AM</small></div></div><div class="coins"><span id="coinIcon" aria-label="Pesos"></span><b id="money">150</b></div><div class="energy" title="Energy"><span id="energyIcon" aria-label="Energy"></span><div class="meter"><i id="energy"></i></div><b id="energyText">100</b></div></div>
   <button class="round menu" id="menuBtn" aria-label="Game menu">☰</button>
 </header>
 <div class="area" id="area">Hacienda ng Sampaguita</div>
@@ -273,11 +277,13 @@
 <div id="joystick" data-ronin-play class="joystick" aria-label="Move"><div class="stick"></div></div>
 <div class="controls">
   <div class="toolbelt" id="tools" aria-label="Choose a tool"></div>
-  <div class="act-group"><button id="inventoryBtn" class="small-action" aria-label="Backpack"><span>▣</span><small>Bag</small></button><button id="journalBtn" class="small-action"><span>▤</span><small>Map</small></button><button id="actionBtn" class="action"><span id="actionIcon">✋</span><b id="actionLabel">Interact</b></button></div>
+  <div class="act-group"><button id="inventoryBtn" class="small-action" aria-label="Backpack"><span>▣</span><small>Bag</small></button><button id="journalBtn" class="small-action"><span>▤</span><small>Map</small></button><button id="actionBtn" class="action"><span id="actionIcon"></span><b id="actionLabel">Interact</b></button></div>
 </div>
 <div class="footnote">WASD / arrows · E to interact · Tap to walk</div>
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true"><section class="panel" data-ronin-native><button id="closeBtn" class="panel-close" aria-label="Close">×</button><div id="panelContent"></div></section></div>
 </main>
+<script src="art/frames.js"></script>
+<script src="lane.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
