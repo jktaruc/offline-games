@@ -1,0 +1,81 @@
+export const pools=[[-3.2,-4.1,1.72,1.07],[2.6,3.5,1.7,1],[-2.8,5.3,1.3,1.4],[3.1,-3.9,1.25,1.25],[0,0,1.1,.7]].map(([x,z,rx,rz])=>({x,z,rx,rz}))
+export function mud(x,z){
+ for(const p of pools)if(((x-p.x)/p.rx)**2+((z-p.z)/p.rz)**2<1)return true
+ return false
+}
+export const clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
+const {atan2,sin,cos,hypot}=Math
+export const angle=(a,b)=>atan2(sin(b-a),cos(b-a))
+// reaction, top speed, acceleration, lead, error, dive, balance
+const styles=[
+ [.14,3.41,5,.16,.21,7.8,1],
+ [.42,2.68,3.8,.06,.68,5.9,.71],
+ [.21,3.04,4.7,.32,.15,6.5,1.26],
+ [.28,2.63,3.1,.19,.31,6,1.14]]
+export function steer(game,c,dt){
+ const [delay,speed,accel,lead,error,dive,balance]=styles[c.type]
+ const {player:p,time,actors}=game
+ const dx=p.x-c.x,dz=p.z-c.z,dist=hypot(dx,dz)
+ c.timer-=dt;c.cd-=dt;c.think-=dt
+ const wet=mud(c.x,c.z)
+ if(wet)c.dirt=Math.min(1,c.dirt+dt*.47)
+ if(c.state==='fall'||c.state==='rise'){
+   if(c.timer<=0)game.recover(c)
+   return
+ }
+ if(c.state==='grip'){
+   c.vx*=.82;c.vz*=.82
+   c.yaw+=angle(c.yaw,atan2(dx,dz))*.24
+ }else if(c.state==='aim'){
+   c.vx*=.89;c.vz*=.89
+   c.yaw+=angle(c.yaw,atan2(c.tx-c.x,c.tz-c.z))*.28
+   if(c.timer<=0){
+     c.state='dive';c.timer=.39
+     c.vx=sin(c.yaw)*dive;c.vz=cos(c.yaw)*dive
+   }
+ }else if(c.state==='dive'){
+   const forward=dx*sin(c.yaw)+dz*cos(c.yaw)
+   const side=dx*cos(c.yaw)-dz*sin(c.yaw)
+   // Swept reach envelope of both hands, in the diver's local frame.
+   if(!game.holder&&p.safe<=0&&c.timer<.34&&forward>.18&&forward<1.17&&Math.abs(side)<.45&&forward>Math.abs(side)){
+     game.grab(c);return
+   }
+   if(dist<1.43)c.near=true
+   if(c.timer<=0||c.near&&p.safe>0){
+      if(c.near&&!game.holder)game.near++
+      game.fall(c,'miss');return
+   }
+ }else if(c.state==='stumble'){
+    c.vx*=.955;c.vz*=.955
+    if(c.timer<=0){game.fall(c,'trip');return}
+ }else{
+   if(c.think<=0){
+     c.think=delay
+     c.tx=p.x+p.vx*lead+(Math.random()-.5)*error*2
+     c.tz=p.z+p.vz*lead+(Math.random()-.5)*error*2
+   }
+   let tx=c.tx-c.x,tz=c.tz-c.z
+   const len=hypot(tx,tz)||1
+   tx/=len;tz/=len
+   for(const o of actors){
+     if(o===c||o.doll)continue
+     const x=c.x-o.x,z=c.z-o.z,d=hypot(x,z)||.001
+     if(d<1.43){tx+=x/d*(1.43-d);tz+=z/d*(1.43-d)}
+   }
+   if(c.type===2&&!wet&&mud(c.x+tx,c.z+tz)){const x=tx;tx-=tz*.87;tz+=x*.87}
+   const turn=angle(c.yaw,atan2(tx,tz))
+   const v=hypot(c.vx,c.vz)
+   if(wet&&v>2.1&&Math.abs(turn)*v>5.1*balance&&c.cd<.45){
+     game.fall(c,'slip');return
+   }
+   c.yaw+=turn*Math.min(1,dt*8)
+   const pace=(speed+time*.021)*clamp((time-.35)/4,0,1)*(wet?.84:1)/(hypot(tx,tz)||1)
+   const traction=dt*accel*(wet?.47:1)
+   c.vx+=(tx*pace-c.vx)*traction;c.vz+=(tz*pace-c.vz)*traction
+   if(time>3.4&&dist<dive*.39&&c.cd<=0&&!game.holder&&p.safe<.32){
+     c.state='aim';c.timer=.54-time*.0028;c.near=false
+     c.think=1
+   }
+ }
+ c.body.setLinvel({x:c.vx,y:0,z:c.vz},true)
+}

@@ -18,3 +18,7 @@ Original signed-distance skin, weighted 18-joint GLB, spline details and cloven 
 ## 2 · Contestants
 
 Four original adult profiles with a shared 15-bone layout, weighted elbows, shoulders, knees and hips, individual fingers, hair, facial features and shoes. Two full-body and close-up passes caught scalp and shoulder clipping. 7,818–8,162 triangles each. Faces and cloth are stylised. Gameplay-distance motion and contact need review after integration. Next step is to use rest joint locations to align the physical bodies.
+
+## 3–5 · Physics, falls and holds
+
+Rapier 60 Hz, locked controller capsules, CCD, walls, buckets, separate contact masks, 13-body limited-hinge dolls, four active or recovering at most. Controller momentum seeds each fall. Spring grip follows a directional hand envelope after telegraphing. The pig can pass through runners to prevent wedging. Tests cover repeated joint gap and disposal, survival clock and ramp, dash, hold, escape, capture and recovery. Hands share forearm colliders. No independent wrist simulation or full upper-body partial ragdoll yet. Next check visual pose matching, mud and pileups.
