@@ -97,13 +97,14 @@ export function runner(r, c, t, p) {
         ? 0.109
         : 0
   const stumble = c.state === 'stumble'
+  const recoil = Math.sin((Math.PI * c.recoil) / 0.24)
   const kneel = rise * (1 - rise) * 4
   b.pelvis.position.y =
     0.926 - 0.045 * power * Math.abs(stride) - crouch - 0.29 * kneel
   bend(b.pelvis, 0)
   bend(
     b.chest,
-    stumble ? 0.87 : 0.17 * power + 0.98 * reach + 0.55 * kneel,
+    stumble ? 0.87 : 0.17 * power + 0.98 * reach + 0.55 * kneel - 0.34 * recoil,
     0.12 * stride * power,
     stumble ? 0.34 : 0,
   )
@@ -123,7 +124,7 @@ export function runner(r, c, t, p) {
       b['arm' + s],
       -0.74 * step - 1.61 * reach - 0.83 * kneel,
       0,
-      s * (stumble ? 1.2 : 0.05 + 0.18 * reach),
+      s * (stumble ? 1.2 : 0.05 + 0.18 * reach + 0.7 * recoil),
     )
     bend(b['fore' + s], -1.12 * power - 0.25 * reach)
   }

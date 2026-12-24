@@ -1,4 +1,4 @@
-const CACHE='ronin-baboy-v02-c4c9704fe2110891-input2';
+const CACHE='ronin-baboy-v02-198f9b9a95362b77-input2';
 const files=["index.html","style.css","fiesta.js","manifest.webmanifest","assets/biik.glb","assets/body.woff2","assets/cheer.mp3","assets/icon.svg","assets/runner0.glb","assets/runner0low.glb","assets/runner1.glb","assets/runner1low.glb","assets/runner2.glb","assets/runner2low.glb","assets/runner3.glb","assets/runner3low.glb","assets/splat.mp3","assets/title.woff2"];
 // The active worker keeps HTML and all model/engine files at one revision.
 // Let the next worker take over after the last client closes.

@@ -40,6 +40,7 @@ export function effects(scene) {
     return o
   }
   const particleMat = mat(0x8c633c)
+  const dustMat = mat(0xcc935c)
   const particles = []
   for (let i = 0; i < 45; i++) {
     const o = sphere(scene, particleMat, 0, -5, 0, 0.07, 0.07, 0.07, false)
@@ -50,6 +51,7 @@ export function effects(scene) {
     for (let i = 0; i < num; i++) {
       const p = particles.find((p) => p.life <= 0)
       if (!p) break
+      p.o.material = particleMat
       p.life = rand(0.25, 0.65)
       p.o.visible = true
       p.o.position.set(x, 0.16, z)
@@ -57,6 +59,27 @@ export function effects(scene) {
       p.vz = rand(-2, 2)
       p.vy = rand(1, 3)
       p.o.scale.setScalar(rand(0.045, 0.09))
+    }
+  }
+  function kickUp(pig, wet) {
+    const x = Math.sin(pig.yaw),
+      z = Math.cos(pig.yaw)
+    for (let i = 0; i < (wet ? 5 : 3); i++) {
+      const p = particles.find((o) => o.life <= 0)
+      if (!p) return
+      const lateral = (i % 2 ? 1 : -1) * 0.135
+      p.o.material = wet ? particleMat : dustMat
+      p.o.position.set(
+        pig.x - x * 0.45 + z * lateral,
+        0.062,
+        pig.z - z * 0.45 - x * lateral,
+      )
+      p.o.scale.setScalar(rand(0.02, 0.055))
+      p.life = wet ? 0.38 : 0.24
+      p.vx = -x * rand(1, 2.4) + z * lateral * 4
+      p.vz = -z * rand(1, 2.4) - x * lateral * 4
+      p.vy = rand(0.7, wet ? 2.3 : 1.35)
+      p.o.visible = true
     }
   }
   function particleTick(dt) {
@@ -108,6 +131,7 @@ export function effects(scene) {
   }
   return {
     splat,
+    kickUp,
     particleTick,
     halo,
     indicator,

@@ -21,7 +21,7 @@ Four original adult profiles with a shared 15-bone layout, weighted elbows, shou
 
 ## 3–5 · Physics, falls and holds
 
-Rapier 60 Hz, locked controller capsules, CCD, walls, buckets, separate contact masks, 13-body limited-hinge dolls, four active or recovering at most. Controller momentum seeds each fall. Spring grip follows a directional hand envelope after telegraphing. The pig can pass through runners to prevent wedging. Tests cover repeated joint gap and disposal, survival clock and ramp, dash, hold, escape, capture and recovery. Hands share forearm colliders. No independent wrist simulation or full upper-body partial ragdoll yet. Next check visual pose matching, mud and pileups.
+Rapier 60 Hz, locked controller capsules, CCD, walls, buckets, separate contact masks, 13-body limited-hinge dolls, four active or recovering at most. Controller momentum seeds each fall. Spring grip follows a directional hand envelope after telegraphing. Originally the pig could pass through runners to prevent wedging. The preview correction below supersedes this behaviour. Tests cover repeated joint gap and disposal, survival clock and ramp, dash, hold, escape, capture and recovery. Hands share forearm colliders. No independent wrist simulation or full upper-body partial ragdoll yet. Next check visual pose matching, mud and pileups.
 
 ## 6 · Mud and props
 
@@ -60,3 +60,11 @@ Eight Node cases across four files, including an actual GLB stance check at thre
 ## 14 · Release decision
 
 Keep the existing Pages build. This development candidate still needs physical device performance checks and art/animation acceptance, especially shoulders, hand contact, simultaneous falls and getting up. Hinge shoulders, simplified elbow targeting, and the occasional intersection during recovery are known limitations. No main push or production workflow was requested from GitHub by this branch. Once validated, follow AGENTS.md and verify the Pages run and exact deployed revision.
+
+## Preview correction · Contacts, dash and surface
+
+The original group masks allowed the pig through every contestant. In the straight-on test the centres approached within 0.022 arena units while running. The low, lengthwise capsule now meets the standing controller, falling limbs and the get-up controller. The same test keeps them at least 0.94 units apart. Escape protection affects grips, with pursuit yielding at close range. A hard hit interrupts thrust. An offset impact can carry the pig around the contestant.
+
+The 0.48 second dash loads the hind legs, builds speed, limits turning during push-off and coasts back to a run. The sprint uses a staggered gallop, ear and tail motion and rear hoof kick-up. A single filtered, arena-sized map replaces the repeated grain and overlaid reflective geometry. The Canvas renderer uses the same painted surface.
+
+New tests cover straight and glancing impacts, standing and fallen contestants, get-up, steering during a burst and the loaded GLB at dash speed. Chromium checks cover both render paths. These are emulation and software rendering checks. Confirm motion and shimmer on a physical phone.

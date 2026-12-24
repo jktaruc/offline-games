@@ -1,6 +1,7 @@
 import { Arena, Fall, dt } from './physics.js'
-import { steer, mud, angle, clamp } from './pursuit.js'
-const { hypot, sin, cos, atan2 } = Math
+import { dashDuration, drive } from './movement.js'
+import { steer, mud, clamp } from './pursuit.js'
+const { hypot, sin, cos } = Math
 const actor = (x, z, yaw = 0) => ({
   x,
   z,
@@ -40,6 +41,10 @@ export class Round {
       safe: 0,
       cool: 0,
       dash: 0,
+      load: 0,
+      drive: 0,
+      heading: 0,
+      bump: 0,
       slip: 0.45,
       turn: 0,
       slide: 0,
@@ -72,14 +77,24 @@ export class Round {
   spawn() {
     const index = this.actors.length
     const a = [-0.97, 0.91, 3.31, 1.99, -2.22, 0.28, -0.21][index]
+    // Don't introduce a collider on top of the player at a wave change.
+    let entry = a
+    if (
+      hypot(
+        sin(entry) * 4.45 - this.player.x,
+        -cos(entry) * 6.17 - this.player.z,
+      ) < 2
+    )
+      entry += Math.PI
     const c = {
-      ...actor(sin(a) * 4.45, -cos(a) * 6.17, -a),
+      ...actor(sin(entry) * 4.45, -cos(entry) * 6.17, -entry),
       index,
       type: [1, 0, 2, 3, 1, 0, 2][index],
       state: 'run',
       timer: 0,
       cd: 1.6,
       think: 0,
+      recoil: 0,
     }
     c.body = this.arena.controller(c, c.x, c.z)
     this.actors.push(c)
@@ -93,7 +108,8 @@ export class Round {
       if (this.progress >= 1) this.escape()
     } else if (p.cool <= 0) {
       p.cool = 3.8
-      p.dash = 0.36
+      p.dash = dashDuration
+      p.heading = p.yaw
       p.safe = 0.55
       this.notify('DASH!', p)
     }
@@ -155,21 +171,42 @@ export class Round {
     if (c.state === 'fall') {
       c.state = 'rise'
       c.timer = 0.88
-      for (const p of c.doll.list) p.body.setEnabled(false)
+      // Keep the final bone poses for the get-up blend, but remove their
+      // colliders before enabling the capsule in the same space.
+      c.doll.free()
       c.x = clamp(c.x, -5.61, 5.61)
       c.z = clamp(c.z, -8.6, 8.6)
-    } else {
-      c.doll.free()
-      c.doll = null
+      // Hand contact back to the controller at the start of get-up.
+      // Let other bodies move the rising contestant out of the way.
       c.body.setTranslation({ x: c.x, y: 0.5, z: c.z }, true)
       c.body.setEnabled(true)
       c.body.setLinvel({ x: 0, y: 0, z: 0 }, true)
+    } else {
+      c.doll = null
       c.state = 'run'
       c.vx = c.vz = c.think = 0
       c.cd = 0.93
     }
   }
   impact(a, b) {
+    // Rapier already resolved the impact. Only contestants can trip or fall.
+    if (a === this.player || b === this.player) {
+      const c = a === this.player ? b : a
+      const p = this.player
+      if (c === this.holder) return
+      const v = p.body.linvel()
+      const loss = (p.vx - v.x) * sin(p.yaw) + (p.vz - v.z) * cos(p.yaw)
+      if (loss > 2.1) {
+        p.bump = 0.16
+        p.dash = 0
+        p.drive = p.load = 0
+        if (!c.doll && c.state === 'run' && loss > 4.2) {
+          c.recoil = 0.24
+          c.think = 0.24
+        }
+      }
+      return
+    }
     if (a === this.holder || b === this.holder) {
       const other = a === this.holder ? b : a
       if (other.state === 'dive' || other.state === 'fall') this.escape()
@@ -199,7 +236,6 @@ export class Round {
   move(x, z) {
     const p = this.player
     p.cool = Math.max(0, p.cool - dt)
-    p.dash = Math.max(0, p.dash - dt)
     p.safe = Math.max(0, p.safe - dt)
     const wet = mud(p.x, p.z)
     p.slip = clamp(p.slip + dt * (wet ? 0.36 : -0.015), 0.19, 1)
@@ -207,17 +243,8 @@ export class Round {
     const len = Math.max(1, hypot(x, z))
     x /= len
     z /= len
-    if (p.dash && hypot(x, z) < 0.08) {
-      x = sin(p.yaw)
-      z = cos(p.yaw)
-    }
-    const speed = this.holder ? 1.85 : p.dash ? 9.5 : wet ? 4.75 : 5.3
-    const traction = dt * (wet ? 4.6 : 11)
-    p.vx += (x * speed - p.vx) * traction
-    p.vz += (z * speed - p.vz) * traction
-    p.slide = wet
-      ? clamp(hypot(p.vx - x * speed, p.vz - z * speed) / 6, 0, 0.84)
-      : 0
+    drive(p, x, z, wet, !!this.holder, dt)
+    this.arena.facePig(p.body, p.yaw)
     p.body.setLinvel({ x: p.vx, y: 0, z: p.vz }, true)
     if (this.holder) {
       this.progress +=
@@ -242,15 +269,13 @@ export class Round {
     sync(p)
     const v = hypot(p.vx, p.vz)
     p.phase += v * dt * 4.5
-    p.turn = v > 0.18 && !this.holder ? angle(p.yaw, atan2(p.vx, p.vz)) : 0
-    p.yaw += p.turn * 0.32
     for (const c of this.actors) {
       if (c.state === 'fall') {
         c.doll.sync()
         const { p } = c.doll.parts.pelvis
         c.x = p.x
         c.z = p.z
-      } else if (!c.doll) {
+      } else {
         sync(c)
         c.phase += hypot(c.vx, c.vz) * dt * 3.9
       }

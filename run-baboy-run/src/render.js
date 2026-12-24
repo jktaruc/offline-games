@@ -203,6 +203,7 @@ export async function view(host) {
         p.slide,
         !!game.holder,
         win,
+        p,
       )
     const pos = pig.root.position
     const focusX = pos.x * 0.84,
@@ -274,6 +275,12 @@ export async function view(host) {
       props[i].quaternion.copy(game.arena.props[i].rotation())
     }
     if (last !== game.frames && mode === 'play') {
+      if (
+        p.drive > 0.2 &&
+        v > 4 &&
+        Math.floor(last / 5) !== Math.floor(game.frames / 5)
+      )
+        fx.kickUp(p, mud(p.x, p.z))
       if (Math.floor(last / 7) !== Math.floor(game.frames / 7)) {
         if (v > 0.4 && mud(p.x, p.z)) fx.splat(p.x, p.z, 3)
         if (v > 0.4 && p.dirt > 0.1) fx.print(p, true)

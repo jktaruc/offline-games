@@ -91,10 +91,14 @@ with sync_playwright() as pw:
         page.evaluate("""Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden""")
         page.click('#resume')
         page.wait_for_selector('#grip')
+        # A second diver can break a grip between taps. Send one physical
+        # contact per attempt, without retrying a stale tap through cooldown.
+        button=page.locator('#dash').bounding_box()
         for i in range(7):
             if not page.is_visible('#grip'):break
-            page.tap('#dash')
-        assert not page.is_visible('#grip')
+            page.touchscreen.tap(button['x']+button['width']/2,button['y']+button['height']/2)
+            page.wait_for_timeout(65)
+        assert not page.is_visible('#grip') and page.is_visible('#pause')
         page.tap('#pause');page.tap('#restart')
         page.wait_for_selector('#again')
         page.tap('#again')

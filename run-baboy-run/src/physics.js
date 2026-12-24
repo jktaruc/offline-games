@@ -15,9 +15,11 @@ export class Arena {
   constructor() {
     this.world = new R.World(V(0, -9.81))
     this.world.timestep = dt
+    this.world.integrationParameters.maxCcdSubsteps = 2
     this.world.numSolverIterations = 7
     this.events = new R.EventQueue(true)
     this.owners = new Map()
+    this.facing = Q()
     this.props = []
     this.dolls = new Set()
     for (const [x, y, z, w, h, d] of [
@@ -57,26 +59,33 @@ export class Arena {
     }
   }
   controller(owner, x, z, isPig = false) {
+    // The pig's capsule runs along its back, low enough to meet fallen limbs.
+    const shape = isPig
+      ? R.ColliderDesc.capsule(0.404, 0.289).setRotation(
+          Q().setFromAxisAngle(right, Math.PI / 2),
+        )
+      : R.ColliderDesc.capsule(0.14, 0.326)
     const b = this.world.createRigidBody(
       R.RigidBodyDesc.dynamic()
-        .setTranslation(x, 0.5, z)
+        .setTranslation(x, isPig ? 0.334 : 0.5, z)
         .enabledTranslations(true, false, true)
         .lockRotations()
         .setCcdEnabled(true),
     )
     const c = this.world.createCollider(
-      R.ColliderDesc.capsule(0.14, isPig ? 0.294 : 0.326)
+      shape
         .setFriction(0.08)
         .setMass(isPig ? 19 : owner.type === 3 ? 94 : 67)
         .setRestitution(0.14)
         .setActiveEvents(R.ActiveEvents.COLLISION_EVENTS)
-        .setCollisionGroups(
-          isPig ? groups(pig, wall | prop) : groups(human, 65535 ^ pig),
-        ),
+        .setCollisionGroups(groups(isPig ? pig : human)),
       b,
     )
     this.owners.set(c.handle, owner)
     return b
+  }
+  facePig(body, yaw) {
+    body.setRotation(this.facing.setFromAxisAngle(up, yaw), true)
   }
   grip(body, other) {
     this.release()
@@ -252,7 +261,7 @@ export class Fall {
           .setFriction(muddy ? 0.045 : 0.49)
           .setRestitution(0.015)
           .setActiveEvents(R.ActiveEvents.COLLISION_EVENTS)
-          .setCollisionGroups(groups(mask, 65535 ^ mask ^ pig)),
+          .setCollisionGroups(groups(mask, 65535 ^ mask)),
         body,
       )
       arena.owners.set(collider.handle, c)

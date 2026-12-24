@@ -35,7 +35,11 @@ export function steer(game, c, dt) {
     if (c.timer <= 0) game.recover(c)
     return
   }
-  if (c.state === 'grip') {
+  if (c.recoil > 0) {
+    c.recoil = Math.max(0, c.recoil - dt)
+    c.vx *= 0.94
+    c.vz *= 0.94
+  } else if (c.state === 'grip') {
     c.vx *= 0.82
     c.vz *= 0.82
     c.yaw += angle(c.yaw, atan2(dx, dz)) * 0.24
@@ -103,6 +107,11 @@ export function steer(game, c, dt) {
       const x = tx
       tx -= tz * 0.87
       tz += x * 0.87
+    }
+    // Give the pig an exit from a crowd after a successful escape.
+    if (p.safe > 0 && dist < 1.55) {
+      tx -= (1.5 * dx) / Math.max(0.01, dist)
+      tz -= (1.5 * dz) / Math.max(0.01, dist)
     }
     const turn = angle(c.yaw, atan2(tx, tz))
     const v = hypot(c.vx, c.vz)

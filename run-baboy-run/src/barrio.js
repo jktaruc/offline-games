@@ -1,10 +1,9 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { pools as puddles, clamp } from './pursuit.js'
+import { groundMap, width, depth } from './ground.js'
 export function barrio(world) {
   const scene = new T.Group()
   const mix = T.MathUtils.lerp
-  const rand = (a, b) => a + Math.random() * (b - a)
   function rng(seed) {
     return () => {
       seed = (seed * 1664525 + 1013904223) >>> 0
@@ -20,16 +19,7 @@ export function barrio(world) {
     leaf = mat(0x446f3b),
     leaf2 = mat(0x75914c),
     grass = mat(0x81ac4b),
-    mud = mat(0x704332, 0.19),
-    mudShine = mat(0x935337, 0.27),
-    black = mat(0x2e2924),
-    pink = mat(0xf4ae9f, 0.64),
-    pinkDark = mat(0xd98883, 0.72),
-    insideEar = mat(0xe79797),
-    hoof = mat(0x5c4943),
-    nostril = mat(0x6b403c),
-    eyeBlack = mat(0x231b17, 0.3),
-    eyeWhite = mat(0xfff5e3, 0.3)
+    black = mat(0x2e2924)
   const sph = new T.SphereGeometry(1, 9, 6),
     cyl = new T.CylinderGeometry(1, 1, 1, 10),
     boxgeo = new T.BoxGeometry(1, 1, 1),
@@ -75,95 +65,17 @@ export function barrio(world) {
     o.rotation.x = -Math.PI / 2
     return o
   }
-  function groundTexture() {
-    const c = document.createElement('canvas')
-    c.width = c.height = 512
-    const ctx = c.getContext('2d')
-    ctx.fillStyle = '#ca9359'
-    ctx.fillRect(0, 0, 512, 512)
-    for (let i = 0; i < 26000; i++) {
-      let x = R() * 512,
-        y = R() * 512,
-        r = R() * 3 + 0.4
-      ctx.fillStyle =
-        R() > 0.48 ? 'rgba(57,33,17,.19)' : 'rgba(226,182,123,.24)'
-      ctx.beginPath()
-      ctx.ellipse(x, y, r, r * 0.65, R() * 6, 0, 6.28)
-      ctx.fill()
-    }
-    for (let i = 0; i < 210; i++) {
-      let x = R() * 512,
-        y = R() * 512
-      ctx.strokeStyle = 'rgba(81,51,30,.18)'
-      ctx.lineWidth = R() * 2 + 0.5
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      ctx.lineTo(x + R() * 15, y + R() * 8)
-      ctx.stroke()
-    }
-    for (let i = 0; i < 90; i++) {
-      const x = R() * 512,
-        y = R() * 512
-      ctx.beginPath()
-      ctx.ellipse(x, y, 24 + R() * 83, 2 + R() * 13, R() * 3, 0, 6.29)
-      ctx.fillStyle = i % 2 ? 'rgba(128,63,34,.075)' : 'rgba(243,203,126,.1)'
-      ctx.fill()
-    }
-    const tex = new T.CanvasTexture(c)
-    tex.wrapS = tex.wrapT = T.RepeatWrapping
-    tex.repeat.set(3, 4)
-    tex.colorSpace = T.SRGBColorSpace
-    return tex
-  }
-  plane(scene, grass, 0, -0.09, 0, 100, 100)
+  const map = new T.CanvasTexture(groundMap())
+  const roughnessMap = new T.CanvasTexture(groundMap(true))
+  map.colorSpace = T.SRGBColorSpace
+  map.minFilter = roughnessMap.minFilter = T.LinearMipmapLinearFilter
   const dirtMat = new T.MeshStandardMaterial({
-    map: groundTexture(),
-    roughness: 0.95,
+    map,
+    roughnessMap,
     color: 0xffefd8,
   })
-  plane(scene, dirtMat, 0, -0.005, 0, 12.6, 18.8)
-  function blob(x, z, rx, rz, color, y) {
-    let shape = new T.Shape()
-    for (let i = 0; i <= 46; i++) {
-      const a = (i / 46) * 2 * Math.PI,
-        r = 1 + 0.1 * Math.sin(a * 5 + 1) + 0.06 * Math.cos(a * 9)
-      const xx = Math.cos(a) * rx * r,
-        zz = Math.sin(a) * rz * r
-      i ? shape.lineTo(xx, zz) : shape.moveTo(xx, zz)
-    }
-    const o = mesh(
-      new T.ShapeGeometry(shape),
-      color,
-      scene,
-      x,
-      y,
-      z,
-      1,
-      1,
-      1,
-      false,
-    )
-    o.rotation.x = -Math.PI / 2
-    return o
-  }
-  puddles.forEach((p) => {
-    blob(p.x, p.z, p.rx * 1.11, p.rz * 1.11, mudShine, 0.007)
-    blob(p.x, p.z, p.rx, p.rz, mud, 0.012)
-    for (let i = 0; i < 6; i++) {
-      const a = R() * 6.28,
-        r = R() * 0.7
-      const sh = plane(
-        scene,
-        mat(0xad774e, 0.22),
-        p.x + Math.cos(a) * p.rx * r,
-        0.016,
-        p.z + Math.sin(a) * p.rz * r,
-        0.22 + R() * 0.35,
-        0.035 + R() * 0.07,
-      )
-      sh.rotation.z = R() * 0.29
-    }
-  })
+  plane(scene, grass, 0, -0.09, 0, 100, 100)
+  plane(scene, dirtMat, 0, 0, 0, width, depth)
   // Bamboo enclosure. A gate is suggested at the back for the victory scene.
   function pole(x, z, h = 1.38) {
     cylinder(scene, bamboo, x, h / 2, z, 0.095, h)
@@ -414,9 +326,9 @@ export function barrio(world) {
     cylinder(scene, wood, x, 1.65, -9.7, 0.066, 3.3)
   sign('HALO-HALO', -9, 1.69, -3.22, 2.21, '#b2294d')
   sign('IHAW-IHAW', 8.9, 1.69, -4.22, 2.21, '#125347')
-  // Bake static colours and transforms. Keep wet and dry batches separate.
+  // Bake static colours and transforms, preserving the mapped arena.
   scene.updateMatrixWorld(true)
-  const batches = [[], []]
+  const items = []
   scene.traverse((o) => {
     if (!o.isMesh) return
     const m = o.material
@@ -432,20 +344,20 @@ export function barrio(world) {
     const colors = new Float32Array(g.attributes.position.count * 3)
     for (let i = 0; i < colors.length; i += 3) m.color.toArray(colors, i)
     g.setAttribute('color', new T.BufferAttribute(colors, 3))
-    batches[m.roughness < 0.5 ? 1 : 0].push(g)
+    items.push(g)
   })
-  batches.forEach((items, i) => {
+  {
     const o = new T.Mesh(
       mergeGeometries(items),
       new T.MeshStandardMaterial({
         vertexColors: true,
         side: T.DoubleSide,
-        roughness: i ? 0.26 : 0.9,
+        roughness: 0.9,
       }),
     )
     o.receiveShadow = true
     world.add(o)
-  })
+  }
   const props = []
   for (let i = 0; i < 3; i++) {
     const p = group(world)

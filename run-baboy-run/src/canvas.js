@@ -1,7 +1,8 @@
-import { pools as puddles } from './pursuit.js'
+import { groundMap, width, depth } from './ground.js'
 const mix = (a, b, t) => a + (b - a) * t
 export function canvas(canvas) {
   const ctx = canvas.getContext('2d')
+  const floor = groundMap()
   const crowd = Array.from({ length: 24 }, (_, i) =>
     person({
       x: i < 10 ? -5.5 + i * 1.2 : i < 17 ? -7.1 : 7.1,
@@ -96,23 +97,11 @@ export function canvas(canvas) {
       ctx.fill()
     }
     const project = (x, z, y = 0) => [x, z * sy - y * 0.79]
-    // Arena surround and dust texture.
-    const ground = ctx.createLinearGradient(-7, -7, 6, 7)
-    ground.addColorStop(0, '#c49b65')
-    ground.addColorStop(0.5, '#b08857')
-    ground.addColorStop(1, '#936d46')
-    ctx.fillStyle = ground
-    ctx.fillRect(-6.14, -9.08 * sy, 12.28, 18.16 * sy)
+    ctx.drawImage(floor, -width / 2, (-depth * sy) / 2, width, depth * sy)
     ctx.strokeStyle = '#6f563c'
     ctx.lineWidth = 0.11
     ctx.strokeRect(-6.14, -9.08 * sy, 12.28, 18.16 * sy)
     const r = rng(339)
-    for (let i = 0; i < 570; i++) {
-      let x = (r() - 0.5) * 12,
-        z = (r() - 0.5) * 18 * sy,
-        rr = 0.023 + r() * 0.043
-      ell(x, z, rr, rr * 0.48, r() > 0.5 ? '#d6aa7650' : '#674b323d')
-    }
     for (let i = 0; i < 110; i++) {
       let x = (r() - 0.5) * 28,
         z = (r() - 0.5) * 26
@@ -120,42 +109,6 @@ export function canvas(canvas) {
       line(x, z, x - 0.08, z - 0.19, '#608548', 0.035)
       line(x, z, x + 0.13, z - 0.14, '#54733c', 0.04)
       line(x, z, x + 0.02, z - 0.25, '#a6b36c', 0.032)
-    }
-    // Mud is lumpy and glossy, so these are instantly readable power-up zones.
-    for (const p of puddles) {
-      ctx.save()
-      ctx.translate(p.x, p.z * sy)
-      ctx.scale(p.rx, p.rz * sy)
-      ctx.beginPath()
-      for (let i = 0; i <= 50; i++) {
-        let a = (i / 50) * 6.2832,
-          rr = 1 + 0.09 * Math.sin(5 * a) + 0.065 * Math.cos(8 * a)
-        let x = Math.cos(a) * rr,
-          y = Math.sin(a) * rr
-        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
-      }
-      ctx.closePath()
-      ctx.fillStyle = '#72503a'
-      ctx.fill()
-      ctx.strokeStyle = '#906747'
-      ctx.lineWidth = 0.09
-      ctx.stroke()
-      ctx.scale(0.94, 0.92)
-      const g = ctx.createLinearGradient(-1, -0.6, 1, 0.8)
-      g.addColorStop(0, '#a6815a')
-      g.addColorStop(0.35, '#7a563e')
-      g.addColorStop(1, '#664333')
-      ell(0, 0, 0.98, 0.94, g)
-      for (let j = 0; j < 5; j++)
-        line(
-          -0.6 + j * 0.17,
-          -0.27 + j * 0.09,
-          -0.23 + j * 0.16,
-          -0.29 + j * 0.09,
-          '#b8946d70',
-          0.022,
-        )
-      ctx.restore()
     }
     // Environment silhouettes: trees, nipa huts and stalls.
     function tree2(x, z, k = 1) {
@@ -354,7 +307,12 @@ export function canvas(canvas) {
       ctx.stroke()
       const a = pig.rotation.y
       ctx.rotate(Math.PI / 2 - a)
-      const anim = Math.sin(phase) * 0.13
+      const { load, drive, bump } = game.player
+      ctx.translate(0, 0.06 * load - 0.04 * drive * Math.abs(Math.sin(phase)))
+      ctx.rotate(
+        0.13 * load - 0.11 * drive + 0.1 * Math.sin((bump * Math.PI) / 0.16),
+      )
+      const anim = Math.sin(phase) * (0.13 + 0.065 * drive)
       const bodyGradient = ctx.createLinearGradient(-0.6, -0.48, 0.6, 0.3)
       bodyGradient.addColorStop(0, '#ffdbc8')
       bodyGradient.addColorStop(0.55, '#f1af9d')

@@ -20,6 +20,11 @@ const game = new Round((text, c) => {
   $('callout').textContent = text
   $('callout').classList.add('on')
   until = game.time + 0.83
+  // Footfalls drive dash effects. Reserve the camera kick and splash for impacts.
+  if (text === 'DASH!') {
+    RoninMobileInput.haptic(settings)
+    return
+  }
   arena.react?.(c)
   audio.play(
     text.includes('TUMBLE') ||

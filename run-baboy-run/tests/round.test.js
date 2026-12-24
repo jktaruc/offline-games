@@ -107,3 +107,74 @@ test('passing behind a diver cannot initiate a grip, and a miss slides', () => {
   assert(!r.holder && a.doll && a.x > 1.47)
   r.arena.free()
 })
+
+for (const dash of [false, true]) {
+  test(
+    (dash ? 'dash' : 'run') +
+      ' meets a braced contestant and transfers momentum without crossing',
+    () => {
+      const r = new Round(),
+        c = r.actors[0],
+        p = r.player
+      stage(c, 0, 2.52, 0, 0, 'aim')
+      c.timer = 2
+      if (dash) r.action()
+      for (let i = 0; i < 30; i++) {
+        r.step(0, 1)
+        assert(c.z - p.z > 0.89)
+        assert(!r.holder)
+      }
+      assert(c.z > 2.7)
+      assert.equal(p.dash, 0)
+      r.arena.free()
+    },
+  )
+}
+test('off-centre dash glances around a contestant instead of clipping through', () => {
+  const r = new Round(),
+    c = r.actors[0],
+    p = r.player
+  stage(c, 0.38, 2.52, 0, 0, 'aim')
+  c.timer = 2
+  r.action()
+  for (let i = 0; i < 40; i++) {
+    r.step(0, 1)
+    assert(Math.hypot(c.x - p.x, c.z - p.z) > 0.6)
+  }
+  assert(p.x < -0.2 && p.z > c.z)
+  r.arena.free()
+})
+test('a dash loads, accelerates and coasts without an instant U-turn', () => {
+  const r = new Round(),
+    p = r.player
+  r.action()
+  for (let i = 0; i < 5; i++) r.step(0, 1)
+  assert(p.load > 0.8 && p.vz < 3)
+  for (let i = 0; i < 11; i++) r.step(0, 1)
+  assert(p.vz > 8 && p.drive > 0.9)
+  r.step(0, -1)
+  assert(p.vz > 7 && Math.abs(p.yaw) < 0.1)
+  for (let i = 0; i < 19; i++) r.step()
+  assert(p.vz > 0 && p.vz < 4 && p.dash === 0)
+  r.arena.free()
+})
+test('the pig stays solid against a fallen body and throughout get-up', () => {
+  const r = new Round(),
+    p = r.player,
+    c = r.actors[0]
+  stage(c, 0, 3.4, 0, 0)
+  stage(r.actors[2], 4, 6, 0, 0, 'aim')
+  r.actors[2].timer = 4
+  r.fall(c, 'trip')
+  for (let i = 0; i < 55; i++) r.step()
+  const z = c.z
+  r.action()
+  for (let i = 0; i < 55; i++) {
+    r.step(0, 1)
+    assert(p.z < c.z)
+  }
+  assert(c.state === 'rise' && c.z > z && c.body.isEnabled())
+  for (let i = 0; i < 29; i++) r.step(0, -1)
+  assert(!c.doll && c.z - p.z > 1.5)
+  r.arena.free()
+})
