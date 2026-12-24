@@ -10,3 +10,7 @@ Reviewed the six runtime files, bundled Three r128 API, embedded shared input an
 4. Preserve Canvas, ronin-baboy-best-v1 (seconds, dodges), subdirectory and isolated ronin-baboy- caches. Test an update from v1.1-input2. Existing manifest has no icons. Keep main unchanged pending release tests.
 
 Three already works. Use GLB for shared skinning, Rapier for constraints and a pinned JS bundler for local modules with flat static output. A full TypeScript/Vite port adds churn to working JS and generated mobile HTML with little benefit here. Keep input sync independent of builds.
+
+## 1 · Biik
+
+Original signed-distance skin, weighted 18-joint GLB, spline details and cloven toes. Four orthographic views and successive trot frames reviewed in Chromium. Corrected inverted surface winding, lower leg offsets and ear silhouette. 15,022 triangles including eyes. Procedural gait with stance/swing, breathing, ears, tail, belly, lean, slide, struggle and celebration. Level ground only. Extreme turns and sprint transitions still need play inspection. Next, fit four humans.
