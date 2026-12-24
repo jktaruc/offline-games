@@ -14,3 +14,7 @@ Three already works. Use GLB for shared skinning, Rapier for constraints and a p
 ## 1 · Biik
 
 Original signed-distance skin, weighted 18-joint GLB, spline details and cloven toes. Four orthographic views and successive trot frames reviewed in Chromium. Corrected inverted surface winding, lower leg offsets and ear silhouette. 15,022 triangles including eyes. Procedural gait with stance/swing, breathing, ears, tail, belly, lean, slide, struggle and celebration. Level ground only. Extreme turns and sprint transitions still need play inspection. Next, fit four humans.
+
+## 2 · Contestants
+
+Four original adult profiles with a shared 15-bone layout, weighted elbows, shoulders, knees and hips, individual fingers, hair, facial features and shoes. Two full-body and close-up passes caught scalp and shoulder clipping. 7,818–8,162 triangles each. Faces and cloth are stylised. Gameplay-distance motion and contact need review after integration. Next step is to use rest joint locations to align the physical bodies.
