@@ -11,10 +11,13 @@ with tempfile.TemporaryDirectory() as directory:
     game.mkdir(parents=True)
     for file in ('index.html','game.js','style.css','three.min.js','manifest.webmanifest','sw.js'):
         (game/file).write_bytes(subprocess.check_output(['git','show','0eec840:run-baboy-run/'+file],cwd=base))
+    # Simulate a returning phone with a fresh HTTP cache entry at the
+    # bundle's stable URL, even though the worker revision has changed.
+    shutil.copy(game/'game.js',game/'fiesta.js')
     class Handler(SimpleHTTPRequestHandler):
         def log_message(self,*args):pass
         def end_headers(self):
-            self.send_header('Cache-Control','no-store')
+            self.send_header('Cache-Control','max-age=600' if self.path.endswith('/fiesta.js') else 'no-store')
             super().end_headers()
     server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
     Thread(target=server.serve_forever,daemon=True).start()
@@ -30,6 +33,7 @@ with tempfile.TemporaryDirectory() as directory:
         page.evaluate("""async()=>{
          localStorage.setItem('ronin-baboy-best-v1','{"seconds":32.8,"dodges":2}')
          await caches.open('ronin-neighbour')
+         await (await fetch('./fiesta.js')).arrayBuffer()
          await navigator.serviceWorker.register('./sw.js')
          await navigator.serviceWorker.ready
         }""")
@@ -49,6 +53,7 @@ with tempfile.TemporaryDirectory() as directory:
         page.goto(url+'?v=next')
         page.wait_for_selector('#start')
         assert page.inner_text('#best')=='32.8s'
+        assert page.evaluate("fetch('./fiesta.js').then(r=>r.arrayBuffer()).then(b=>b.byteLength)") == (base/'fiesta.js').stat().st_size
         page.click('#start')
         page.wait_for_selector('#dash')
         print('PASS old worker → current worker → offline start, other cache and save intact')

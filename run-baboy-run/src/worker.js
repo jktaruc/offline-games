@@ -1,7 +1,17 @@
 // The active worker keeps HTML and all model/engine files at one revision.
 // Let the next worker take over after the last client closes.
 self.addEventListener('install', (event) =>
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(files))),
+  // GitHub Pages can still have the old bundle in the browser HTTP cache
+  // when this worker arrives. Populate the new revision from the network.
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) =>
+        cache.addAll(
+          files.map((path) => new Request(path, { cache: 'reload' })),
+        ),
+      ),
+  ),
 )
 self.addEventListener('activate', (event) =>
   event.waitUntil(
