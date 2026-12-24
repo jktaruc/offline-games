@@ -1,0 +1,11 @@
+{
+  "name": "Run, Baboy, Run! v0.2 Preview",
+  "short_name": "Baboy v0.2",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#203f2d",
+  "theme_color": "#182d23",
+  "icons": [
+    { "src": "assets/icon.svg", "type": "image/svg+xml", "sizes": "any" }
+  ]
+}

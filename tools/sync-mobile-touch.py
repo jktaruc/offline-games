@@ -58,6 +58,7 @@ for f,c in picked.items():
 worker_versions={
  'ronin-crossroads':'CACHE',
  'run-baboy-run':'CACHE',
+ 'run-baboy-run-v02-preview':'CACHE',
  'path-of-the-ronin':'CACHE',
  'bantay-and-me':'CACHE',
  'bantay-and-me-scent':'CACHE',
