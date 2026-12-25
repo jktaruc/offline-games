@@ -11,6 +11,8 @@ composes the components that a species supports. The same code drives the player
   hang  ─┤                                    ▲ │                       │      └▶ hang  (flying-fox: branch underside)
   ground ┤◀──── glide in low with the stick down│                       └──────▶ ground
   climb ─┘  (flying-fox: ground → climb trunk → let go)       walk off a roof edge ─▶ fly
+  swim  ──── spring off the water ──▶ fly ── land on water (assisted, or glide in low) ──▶ approach ──▶ swim (duck)
+  swim ◀──▶ ground  (walk out up a low bank / walk back into the water)
 ```
 
 | Component | States | Reads from species | What differs per species |
@@ -20,7 +22,9 @@ composes the components that a species supports. The same code drives the player
 | `BranchMotor` | perch, hang | `perch` or `hang` `{contact, sidle, hop, minR}` | the contact side; hop distance (3 m bird hop vs 3.2 m hand-over-hand climb). **Climb across** / **Hop across** only shows when a branch is within reach; speed |
 | `GroundMotor` | ground | `ground.{walk, run, turn, gait}` | waddle and run vs slow crawl |
 | `ClimbMotor` | climb | `climb.{speed, maxHeight}` | flying-fox only |
-| Take-off rules | — | `flight.takeoff.{from, v, vy, boost, drop}`, `flight.groundTakeoff` | the cockatoo jumps; the bat drops; the bat's ground launch is laboured |
+| `SwimMotor` | swim | `swim.{paddle, rush, turn, drag, accel, exit}` | duck only so far: paddling with momentum (it glides on when it stops; sideways drift dies faster than forward glide, so it turns like a boat), a rush with half-flaps, walking out up a bank lower than `exit` |
+| Take-off rules | — | `flight.takeoff.{from, v, vy, boost, drop}`, `flight.groundTakeoff` | the cockatoo jumps; the bat drops; the bat's ground launch is laboured; the duck springs straight up off the water (its forward speed is held low until the spring ends) |
+| Water landing | approach → swim | `flight.land: 'water'` | a water spot ahead (open water, nothing overhead, water 3 m round it), an approach that uses the water surface for clearance, a short skid on touchdown |
 
 Nothing about a species is hard-coded in the motors. The few species-specific branches in the controller (which model
 pose to drive, skimming water) are marked and kept small.
@@ -93,11 +97,16 @@ In tests, contact error at touchdown is 0.000 m for both species.
 1. Add a definition to `SPECIES`: size, camera, schedule, the movement list, and the parameter blocks for the
    components it uses.
 2. Provide a model factory that returns `{ root, pose(state), tris }`.
-3. Add a new component only for genuinely new movement. Water is next: swimming, water take-off and landing (Phase 6).
+3. Add a new component only for genuinely new movement. The duck added `SwimMotor` and a water landing target; flight,
+   the approach and the ground motor are shared unchanged apart from small, marked branches for a swimmer (walking into
+   water, gliding in onto water, the springing take-off).
 4. Add the species' entries to the HUD action labels and the tests.
 
 ## Known limitations
 
+- Water is the river outline where the ground model is below the water surface (`env.swimmable`). About 12 % of the
+  outline has ground above the surface (bank misalignment in the shared world data); those parts count as bank.
+- Swimming has no current and no diving.
 - Wing poses are procedural, not keyframed from reference footage.
 - There is no foot inverse kinematics; feet are placed at the contact point.
 - Perching on roofs is ground-walking on the roof surface; ridges and gutters aren't perches yet.

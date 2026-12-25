@@ -165,7 +165,7 @@ These come from v3's `ParkLife` (the module is unchanged; Phase 5 moves the ibis
 
 - 9 walkers and cyclists on real paths.
 - 7 ibis on the lawns, which walk away from an animal on the ground.
-- 7 ducks drifting on the river.
+- 7 ducks drifting on the river (hidden by this game since Phase 6; its own AI ducks replace them).
 
 People more than 160 m from the camera are hidden.
 
@@ -257,6 +257,23 @@ Department of Climate Change, Energy, the Environment and Water).
 **Ibis.** The shared park's ibis are not changed; only their home and target points are moved at runtime. Within 140 m
 of a seated picnic they wait in a ring 4 m + 0.6 m per seated person from the blanket. When the picnic packs up they
 walk onto the blanket spot. They hurry away from a dog within 6 m (10 m if it is chasing).
+
+### AI ducks (built in Phase 6)
+
+A few Pacific black ducks (2 on Low, 3 on Medium, 4 on High, 5 on Ultra) on the river near the duck's start. They use
+the same `Animal` controller and `SwimMotor` as the player duck, and replace the shared park's seven placeholder ducks,
+which are hidden at runtime.
+
+| Behaviour | When |
+|---|---|
+| paddle | to somewhere else on their stretch of river, often to water plants |
+| dabble | tip up for 4–10 s, at water plants or anywhere |
+| rest | float for 4–16 s |
+| swim out | a person within about 1.6 × their reach of a duck on the water |
+| spring up and fly | a dog within 10 m (18 m if chasing), or anything inside its reach while the duck is ashore; it flies to water 70 m away and lands |
+| follow | a player duck has quacked near them: they paddle in loose formation behind it and dabble when it does |
+
+They update every frame within 100 m of the camera, every 3rd frame beyond, and are hidden beyond 220 m.
 
 ### Human activity (built in Phase 5)
 

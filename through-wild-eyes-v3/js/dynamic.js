@@ -3,7 +3,7 @@
 // that come from the ecosystem: shelter from a storm, shade on a hot afternoon, picnic scraps, warning the flock about
 // a dog, and new flowering after a storm. A storm warning replaces whatever objective is showing. They never block
 // play. Tap the objective card (or press X) to skip one.
-import { CAMP } from './ambient.js?v=280c3cf1ab';
+import { CAMP } from './ambient.js?v=bad7f5c624';
 
 export class Dynamic {
   constructor(g) { this.g = g; this.cur = null; this.next = 40; this.done = 0; this.pending = null; }
@@ -14,20 +14,21 @@ export class Dynamic {
     const g = this.g, a = g.animal, sp = a.species.id, rec = g.rec(), c = g.clock, out = [];
     const place = g.landmarks.filter(l => !rec.discoveries.includes(l.id)).sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z))[0];
     if (place && Math.hypot(place.x - a.pos.x, place.z - a.pos.z) < 800) out.push({ id: 'place', text: `Explore: ${g.placeLabel(place.id)}`, skill: 'knowledge', target: () => ({ x: place.x, z: place.z }), check: () => rec.discoveries.includes(place.id) });
-    const kinds = sp === 'cockatoo' ? ['lawn', 'gumnut'] : ['blossom', 'fig'];
+    const kinds = sp === 'cockatoo' ? ['lawn', 'gumnut'] : sp === 'duck' ? ['weed', 'lawn'] : ['blossom', 'fig'];
     const food = g.res.nodes.filter(n => kinds.includes(n.kind) && n.uses > 0).sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z))[sp === 'cockatoo' ? 1 : 2];
-    if (food) out.push({ id: 'food', text: sp === 'cockatoo' ? (food.kind === 'lawn' ? 'Fresh seed on a lawn nearby: go and forage' : 'Gum nuts are down under a tree nearby: go and feed') : (food.kind === 'fig' ? 'Figs are ripe on a tree nearby: go and eat' : 'A gum is in flower nearby: go and feed'),
+    if (food) out.push({ id: 'food', text: sp === 'duck' ? (food.kind === 'weed' ? 'Water plants near the bank: go and dabble' : 'Seed on a lawn near the water: go and graze') : sp === 'cockatoo' ? (food.kind === 'lawn' ? 'Fresh seed on a lawn nearby: go and forage' : 'Gum nuts are down under a tree nearby: go and feed') : (food.kind === 'fig' ? 'Figs are ripe on a tree nearby: go and eat' : 'A gum is in flower nearby: go and feed'),
       skill: 'foraging', target: () => food, check: () => g.lastFedNode === food.id, init: () => { food.found = true; } });
-    if (g.needs.on && g.needs.v.water < 50) out.push({ id: 'water', text: sp === 'cockatoo' ? 'You’re getting thirsty: drink at the river bank' : 'You’re getting thirsty: skim the river', skill: 'knowledge', target: () => g.riverPoint(), check: () => g.lastDrinkT > (this.t0 || 0) });
+    if (g.needs.on && g.needs.v.water < 50) out.push({ id: 'water', text: sp === 'duck' ? 'You’re getting thirsty: get on the water and drink' : sp === 'cockatoo' ? 'You’re getting thirsty: drink at the river bank' : 'You’re getting thirsty: skim the river', skill: 'knowledge', target: () => g.riverPoint(), check: () => g.lastDrinkT > (this.t0 || 0) });
     if (c.scale && sp === 'cockatoo' && c.h > c.sunset - 1.3 && c.h < c.sunset + 0.5) out.push({ id: 'roost', text: 'Evening: join the flock in the roost tree', skill: 'social', target: () => g.flock.roostPos(), check: () => a.state === 'perch' && a.site?.tree === g.flock.roostTree });
     if (c.scale && sp === 'flyingfox' && c.hoursUntil(c.sunrise) > 0 && c.hoursUntil(c.sunrise) < 1.5) out.push({ id: 'dawn', text: 'Dawn is coming: get back to the camp', skill: 'knowledge', target: () => ({ x: CAMP.x, z: CAMP.z }), check: () => a.state === 'hang' && Math.hypot(a.pos.x - CAMP.x, a.pos.z - CAMP.z) < CAMP.r });
     const E = g.eco, k = a.contact;
+    if (sp === 'duck' && !g.ducks.joined && g.ducks.birds.some(b => Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) < 250)) out.push({ id: 'ducks', text: 'Other ducks are on the river: swim over and quack to join them', skill: 'social', target: () => g.ducks.centre(), check: () => g.ducks.joined && g.ducks.nearPlayer(a, 20) >= 1, done: 'Paddling with the other ducks' });
     if (E && E.mode === 'full') {
-      if (E.weather.phase === 'building' || E.weather.phase === 'storm') out.push({ id: 'storm', text: sp === 'cockatoo' ? 'Storm coming: shelter in a dense tree, close to the trunk' : 'Storm coming: hang up in a dense tree crown out of the rain', skill: 'knowledge',
-        target: () => { if (a.state === 'perch' || a.state === 'hang') { if (E.sheltered(a)) return null; } const s = (this._ss && g.t - this._ssT < 3) ? this._ss : (this._ssT = g.t, this._ss = E.shelterSite(a.pos, 140, false, k, k === 'top' ? 0.02 : 0.012)); return s ? s[k === 'top' ? 'top' : 'bottom'] : null; },
-        check: () => (this.shelT = E.sheltered(a) && (a.state === 'perch' || a.state === 'hang') ? (this.shelT || 0) + this.dt : 0) > 8, done: 'Sheltered from the storm' });
-      if (E.heat > 0.6) out.push({ id: 'shade', text: sp === 'cockatoo' ? 'Hot afternoon: rest in the shade, low inside a tree crown' : 'Hot afternoon: move down into the shade of the crown', skill: 'knowledge',
-        target: () => { const s = E.shelterSite(a.pos, 120, true, k, k === 'top' ? 0.02 : 0.012); return E.shaded(a) || !s ? null : s[k === 'top' ? 'top' : 'bottom']; }, check: () => (this.shadeT = E.shaded(a) ? (this.shadeT || 0) + this.dt : 0) > 20, done: 'Cooling off in the shade' });
+      if (E.weather.phase === 'building' || E.weather.phase === 'storm') out.push({ id: 'storm', text: sp === 'duck' ? 'Storm coming: shelter on the water under the bank trees' : sp === 'cockatoo' ? 'Storm coming: shelter in a dense tree, close to the trunk' : 'Storm coming: hang up in a dense tree crown out of the rain', skill: 'knowledge',
+        target: () => { if (k === 'water') return E.sheltered(a) ? null : E.shelterWater(a.pos); if (a.state === 'perch' || a.state === 'hang') { if (E.sheltered(a)) return null; } const s = (this._ss && g.t - this._ssT < 3) ? this._ss : (this._ssT = g.t, this._ss = E.shelterSite(a.pos, 140, false, k, k === 'top' ? 0.02 : 0.012)); return s ? s[k === 'top' ? 'top' : 'bottom'] : null; },
+        check: () => (this.shelT = E.sheltered(a) && (a.state === 'perch' || a.state === 'hang' || a.state === 'swim') ? (this.shelT || 0) + this.dt : 0) > 8, done: 'Sheltered from the storm' });
+      if (E.heat > 0.6) out.push({ id: 'shade', text: sp === 'duck' ? 'Hot afternoon: rest in the shade of the bank trees' : sp === 'cockatoo' ? 'Hot afternoon: rest in the shade, low inside a tree crown' : 'Hot afternoon: move down into the shade of the crown', skill: 'knowledge',
+        target: () => { if (k === 'water') return E.shaded(a) ? null : E.shelterWater(a.pos); const s = E.shelterSite(a.pos, 120, true, k, k === 'top' ? 0.02 : 0.012); return E.shaded(a) || !s ? null : s[k === 'top' ? 'top' : 'bottom']; }, check: () => (this.shadeT = E.shaded(a) ? (this.shadeT || 0) + this.dt : 0) > 20, done: 'Cooling off in the shade' });
       const scraps = g.res.nodes.find(n => n.kind === 'scraps' && n.uses > 0);
       if (sp === 'cockatoo' && scraps && Math.hypot(scraps.x - a.pos.x, scraps.z - a.pos.z) < 500) out.push({ id: 'scraps', text: 'A picnic on the lawn: grab some scraps (bold birds get the best of it)', skill: 'foraging', target: () => scraps, check: () => g.lastFedNode === scraps.id, init: () => { scraps.found = true; }, done: 'Grabbed some picnic scraps' });
       const dog = E.threats.find(t => t.kind === 'dog' && g.flock.birds.some(b => b.state === 'ground' && Math.hypot(b.pos.x - t.x, b.pos.z - t.z) < 70));

@@ -1,17 +1,17 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=280c3cf1ab';
-import { CAMP } from './ambient.js?v=280c3cf1ab';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=280c3cf1ab';
-import { SENSE } from './senses.js?v=280c3cf1ab';
-import { FOOD } from './resources.js?v=280c3cf1ab';
-import { LIFE } from './life.js?v=280c3cf1ab';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=280c3cf1ab';
+import { SPECIES } from './species.js?v=bad7f5c624';
+import { CAMP } from './ambient.js?v=bad7f5c624';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=bad7f5c624';
+import { SENSE } from './senses.js?v=bad7f5c624';
+import { FOOD, eats } from './resources.js?v=bad7f5c624';
+import { LIFE } from './life.js?v=bad7f5c624';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=bad7f5c624';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-const STATE_LABEL = { fly: 'Flying', approach: 'Landing', perch: 'Perched', hang: 'Hanging', ground: 'On the ground', climb: 'Climbing' };
-const WARN = { health: 'You’re worn out. Rest somewhere safe, and eat and drink.', water: 'Thirsty: find water', food: 'Hungry: find food', safety: 'You feel exposed. Get somewhere safer.', energy: 'Tired. Rest on a branch.' };
+const STATE_LABEL = { fly: 'Flying', approach: 'Landing', perch: 'Perched', hang: 'Hanging', ground: 'On the ground', climb: 'Climbing', swim: 'Swimming' };
+const WARN = { health: 'You’re worn out. Rest somewhere safe, and eat and drink.', water: 'Thirsty: find water', food: 'Hungry: find food', safety: 'You feel exposed. Get somewhere safer.', energy: 'Tired. Rest on a branch.', energyDuck: 'Tired. Rest quietly on the water.' };
 
 export class HUD {
   constructor(g) {
@@ -34,7 +34,7 @@ export class HUD {
       m.hidden = false; m.className = 'smark ' + p.kind; m.style.transform = `translate(${x - 11}px,${y - 11}px)`; m.textContent = `${p.label} ${Math.round(Math.hypot(p.x - a.pos.x, p.z - a.pos.z))} m`; });
     this.acc += dt; if (this.acc < 0.1) return; this.acc = 0;
     // context buttons
-    const acts = a.actions(), prim = acts.find(x => x.primary), land = acts.find(x => x.id === 'land' || x.id === 'hangnear'), alt = acts.find(x => ['ground', 'clamber', 'climb'].includes(x.id));
+    const acts = a.actions(), prim = acts.find(x => x.primary), land = acts.find(x => x.id === 'land' || x.id === 'hangnear'), alt = acts.find(x => ['ground', 'clamber', 'climb', 'ashore'].includes(x.id));
     const bp = $('bPrimary'); bp.querySelector('span').textContent = prim ? (a.state === 'ground' && a.hold > 0 ? `Flapping… ${Math.round(100 * a.hold / sp.flight.groundTakeoff.hold)}%` : prim.label) : ''; bp.hidden = !prim; bp.classList.toggle('dim', !!prim?.disabled);
     const bl = $('bLand'), food = g.food;                       // at rest, the landing button becomes feed / drink
     if (land) { bl.hidden = false; bl.querySelector('span').textContent = land.label + (g.target && a.state === 'fly' ? ` · ${Math.round(g.target._d)} m` : ''); bl.classList.toggle('dim', a.state === 'fly' && !g.target); }
@@ -72,9 +72,9 @@ export class HUD {
       m.hidden = !ok; if (ok) { m.style.transform = `translate(${x - 24}px,${y - 24}px)`; m.querySelector('span').textContent = Math.round(g.target._d) + ' m'; }
     } else m.hidden = true;
     if (g.lab.active) { const r = g.lab.result; $('labBar').hidden = false;
-      $('labTxt').textContent = r ? `Done: ${r.time}s (${r.hits}/${r.of} rings)${r.medal ? ' · ' + r.medal : ''}` : `Flight Lab · ${g.lab.t.toFixed(1)} s · rings ${g.lab.rings.filter(x => x.done).length}/${g.lab.rings.length} → then ${a.contact === 'top' ? 'perch' : 'hang'} on the beacon tree`; }
+      $('labTxt').textContent = r ? `Done: ${r.time}s (${r.hits}/${r.of} rings)${r.medal ? ' · ' + r.medal : ''}` : `Flight Lab · ${g.lab.t.toFixed(1)} s · rings ${g.lab.rings.filter(x => x.done).length}/${g.lab.rings.length} → then ${a.contact === 'top' ? 'perch on the beacon tree' : a.contact === 'water' ? 'land on the water at the beacon' : 'hang on the beacon tree'}`; }
     else $('labBar').hidden = true;
-    this.say(g.promptText() || (N.on && N.warn ? WARN[N.warn] : ''));
+    this.say(g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
     if ((this.mapAcc += 0.1) > 0.25) { this.mapAcc = 0; this.drawMap(); }
   }
   drawMap() {
@@ -91,7 +91,7 @@ export class HUD {
     const [cx, cz] = P(CAMP.x, CAMP.z); x.beginPath(); x.arc(cx, cz, 5 * dpr, 0, 6.283); x.strokeStyle = '#2a1d18'; x.lineWidth = 2 * dpr; x.stroke();
     // food the animal has found
     const sp = g.animal.species.id;
-    for (const n of g.res.nodes) { if (!n.found || FOOD[n.kind].species !== sp) continue; const [u, v] = P(n.x, n.z); x.fillStyle = n.uses > 0 ? (n.kind === 'water' ? '#3b7fa0' : n.kind === 'fig' ? '#8a3a4a' : '#e8c34a') : '#8f8a7a'; x.beginPath(); x.arc(u, v, 2.6 * dpr, 0, 6.283); x.fill(); }
+    for (const n of g.res.nodes) { if (!n.found || !eats(n.kind, sp)) continue; const [u, v] = P(n.x, n.z); x.fillStyle = n.uses > 0 ? (n.kind === 'water' ? '#3b7fa0' : n.kind === 'weed' ? '#4f8a3a' : n.kind === 'fig' ? '#8a3a4a' : '#e8c34a') : '#8f8a7a'; x.beginPath(); x.arc(u, v, 2.6 * dpr, 0, 6.283); x.fill(); }
     if (g.objTarget) { const [u, v] = P(g.objTarget.x, g.objTarget.z); x.strokeStyle = '#ffc928'; x.lineWidth = 2 * dpr; x.beginPath(); x.arc(u, v, 6 * dpr, 0, 6.283); x.stroke(); }
     if (g.lab.active) for (const r of g.lab.rings) { const [u, v] = P(r.c.x, r.c.z); x.fillStyle = r.done ? '#7ee08a' : '#ffc928'; x.fillRect(u - 2 * dpr, v - 2 * dpr, 4 * dpr, 4 * dpr); }
     const a = g.animal, [px, pz] = P(a.pos.x, a.pos.z); x.save(); x.translate(px, pz); x.rotate(-a.yaw); x.fillStyle = '#d63b2a'; x.beginPath(); x.moveTo(0, -8 * dpr); x.lineTo(5 * dpr, 6 * dpr); x.lineTo(-5 * dpr, 6 * dpr); x.closePath(); x.fill(); x.restore();
@@ -121,13 +121,14 @@ export class HUD {
     $('mLab').onclick = () => { g.setMode('lab'); this.closeMenu(); };
     $('sExport').onclick = () => g.exportSave(); $('sImport').onchange = e => g.importSave(e.target.files[0]); $('sReset').onclick = () => { if (confirm('Erase Through Wild Eyes progress on this device?')) g.resetSave(); };
   }
-  openMenu() { $('menu').classList.add('on'); this.g.paused = true; this.renderStats(); $('mStory').textContent = this.g.animal.species.id === 'flyingfox' ? 'Story: First Night' : 'Story: First Day'; }
+  openMenu() { $('menu').classList.add('on'); this.g.paused = true; this.renderStats(); const id = this.g.animal.species.id; $('mStory').textContent = id === 'flyingfox' ? 'Story: First Night' : id === 'duck' ? 'Story: River Morning' : 'Story: First Day'; $('mLife').disabled = !LIFE[id]; }
   closeMenu() { $('menu').classList.remove('on'); this.g.paused = false; }
   renderProgress() {
     const g = this.g, sp = g.animal.species.id, r = g.rec(), L = LIFE[sp], life = r.life;
-    $('lifeBox').innerHTML = `<div class="small">Generation ${life.gen} · now: <b>${L.stages[L.chapters[Math.min(life.chapter, 4)].stage]}</b></div><div class="lc">${L.chapters.map((c, i) => `<span class="${life.done.includes(c.id) ? 'done' : ''} ${i === life.chapter ? 'cur' : ''}">${i + 1}. ${c.title}${life.done.includes(c.id) ? ' ✓' : ''}</span>`).join('')}</div><button class="btn pri" id="lifeGo">${life.done.length ? 'Continue life' : 'Begin life'}: ${L.chapters[Math.min(life.chapter, 4)].title}</button>`;
-    $('lifeGo').onclick = () => { g.setMode('life'); this.closeMenu(); };
-    $('skillsBox').innerHTML = Object.entries(SKILLS).map(([k, S]) => { const xp = r.skills[k] || 0, l = skillLevel(k, xp), lo = S.steps[l], hi = S.steps[Math.min(5, l + 1)], p = l >= 5 ? 1 : (xp - lo) / (hi - lo);
+    if (!L) { $('lifeBox').innerHTML = `<div class="small">Life Story for the ${g.animal.species.name.toLowerCase()} (from ${SPECIES[sp].progression[0].toLowerCase()} to ${SPECIES[sp].progression[4].toLowerCase()}) comes in a later update.</div>`; }
+    else $('lifeBox').innerHTML = `<div class="small">Generation ${life.gen} · now: <b>${L.stages[L.chapters[Math.min(life.chapter, 4)].stage]}</b></div><div class="lc">${L.chapters.map((c, i) => `<span class="${life.done.includes(c.id) ? 'done' : ''} ${i === life.chapter ? 'cur' : ''}">${i + 1}. ${c.title}${life.done.includes(c.id) ? ' ✓' : ''}</span>`).join('')}</div><button class="btn pri" id="lifeGo">${life.done.length ? 'Continue life' : 'Begin life'}: ${L.chapters[Math.min(life.chapter, 4)].title}</button>`;
+    if ($('lifeGo')) $('lifeGo').onclick = () => { g.setMode('life'); this.closeMenu(); };
+    $('skillsBox').innerHTML = Object.entries(SKILLS).filter(([, S]) => !S.only || S.only.includes(sp)).map(([k, S]) => { const xp = r.skills[k] || 0, l = skillLevel(k, xp), lo = S.steps[l], hi = S.steps[Math.min(5, l + 1)], p = l >= 5 ? 1 : (xp - lo) / (hi - lo);
       return `<div class="sk"><span>${S.label}</span><span>Level ${l}/5</span><i><b style="width:${Math.round(p * 100)}%"></b></i><small>${l ? S.effect(l) : 'practise to improve'} · ${Math.floor(xp)} ${S.unit}</small></div>`; }).join('');
     $('masteryBox').innerHTML = MASTERY[sp].map(m => { const v = m.value(r), t = tierOf(m, v); return `<div class="ms"><span>${m.label}: ${m.fmt ? m.fmt(v) : v}${t === 'Gold' ? '' : ` / ${m.fmt ? m.fmt(m.tiers[t === 'Silver' ? 2 : t === 'Bronze' ? 1 : 0]) : m.tiers[t === 'Silver' ? 2 : t === 'Bronze' ? 1 : 0]}`}</span><span class="tier ${t}">${t || '–'}</span></div>`; }).join('');
     const C = g.save.codex || [], mine = Object.entries(NOTES).filter(([id, n]) => !n.species || n.species === sp);

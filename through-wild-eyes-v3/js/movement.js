@@ -7,6 +7,7 @@
 //   BranchMotor   standing on a branch (cockatoo) or hanging beneath it (flying-fox); sidling, turning, clambering
 //   GroundMotor   waddling or hopping (cockatoo), crawling on thumbs and feet (flying-fox); walking on roofs
 //   ClimbMotor    climbing a trunk (flying-fox) to get high enough to drop into flight
+//   SwimMotor     paddling on the water surface with momentum (duck); walking out up a low bank; dabbling in place
 // Frame: x east, z south, y up; forward = (−sin yaw, −cos yaw).
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
@@ -29,12 +30,14 @@ export class FlightMotor {
     let vT, vyT;
     if (a.flapping) { vT = F.cruise * (0.85 + 0.15 * thrust) - Math.min(0, y) * F.dive * 0.6; vyT = y >= 0 ? F.climb * thrust * (0.22 + 0.78 * y) : y * F.dive; }
     else { vT = F.glide - Math.min(0, y) * F.dive * 0.9; vyT = y >= 0 ? -F.sink + y * F.zoom * Math.max(0, a.speed - F.min) : -F.sink + y * F.dive; }
+    const spring = a.boost > 0 && a.swimM;                                  // a duck's springing take-off goes up first, then forward
+    if (spring) vT = Math.min(vT, F.min * 0.7);
     const k = F.accel / F.inertia;
     a.speed += (vT - a.speed) * damp(k * 0.6, dt);
     if (!a.flapping && a.vy > 0) a.speed -= a.vy * dt * 0.9;               // a glide climb costs airspeed
     const stalled = !o.assist && a.speed < F.min;
     if (stalled) vyT -= 3.2;
-    a.speed = clamp(a.speed, F.min * (o.assist ? 1 : 0.6), F.max);
+    a.speed = clamp(a.speed, F.min * (o.assist ? 1 : 0.6) * (spring ? 0.4 : 1), F.max);
     a.vy += (vyT - a.vy) * damp(2.4 / F.inertia, dt);
     // banking turns; assisted flight levels the wings when the stick is centred
     const rT = -x * F.bank;
@@ -76,6 +79,7 @@ export class FlightMotor {
     if (water && a.pos.y < env.waterLevel + 0.9 && a.speed > 3 && a.species.id === 'flyingfox') a.emit('skim');   // low and fast over the river: a drink
     if (a.pos.y < surface + 0.3) {
       a.pos.y = surface + 0.3;
+      if (water && a.swimM && !a.flapping && y < -0.3 && env.swimmable(a.pos.x, a.pos.z)) return 'swim';   // a swimmer glides in onto the water
       if (water) a.vy = Math.max(a.vy, 0.4);
       else if (a.vy < -2.5 && !o.assist) { a.speed *= 0.5; a.emit('bump'); }
       else if (!a.flapping && y < -0.3) return 'ground';            // glide in low with the stick held down: land on the ground
@@ -97,7 +101,8 @@ export class ApproachMotor {
     const f = fwd(a.yaw), mid = new V(start.x + f.x * len * 0.39, (to.y + start.y) * 0.5 + (target.kind === 'bottom' ? -Math.min(2, len * 0.05) : 0), start.z + f.z * len * 0.39);
     const path = new THREE.QuadraticBezierCurve3(start, mid, to);
     const n = 80, arc = Math.min(1.85, len * 0.11), prof = [start.y];
-    for (let i = 1; i < n; i++) { const t = i / n, v = path.getPoint(t), fl = env.floor(v.x, v.z);
+    const wet = target.kind === 'water';
+    for (let i = 1; i < n; i++) { const t = i / n, v = path.getPoint(t), fl = wet && env.overWater(v.x, v.z) ? env.waterLevel : env.floor(v.x, v.z);
       prof.push(Math.max(v.y + arc * Math.sin(Math.PI * t) * (target.kind === 'bottom' ? -0.4 : 1), fl + Math.min(0.6, len * (1 - t) * 0.19, len * t * 0.19))); }
     prof.push(to.y);
     const slope = Math.max(7, len * 0.78) / n;
@@ -105,7 +110,7 @@ export class ApproachMotor {
     for (let i = n - 1; i > 0; i--) prof[i] = Math.max(prof[i], prof[i + 1] - slope);
     for (let j = 0; j < 6; j++) { const c = prof.slice(); for (let i = 1; i < n; i++) prof[i] = Math.max(c[i], (c[i - 1] + 2 * c[i] + c[i + 1]) * 0.25); }
     const peak = Math.max(...prof), cruise = (a.F || a.species.flight).cruise;
-    a.approach = { target, path, prof, t: 0, duration: Math.max(1.3, len / (cruise * 0.8) + 0.7, (2 * peak - start.y - to.y) / 6.5) };
+    a.approach = { target, path, prof, t: 0, duration: Math.max(1.3, len / (cruise * (wet ? 0.65 : 0.8)) + 0.7, (2 * peak - start.y - to.y) / 6.5) };
   }
   update(a, dt) {
     const A = a.approach; A.t = Math.min(1, A.t + dt / A.duration);
@@ -122,7 +127,7 @@ export class ApproachMotor {
     a.flare = end ? clamp((A.t - 0.73) / 0.27, 0, 1) : 0;
     a.flip = A.target.kind === 'bottom' ? clamp((A.t - 0.68) / 0.32, 0, 1) : 0;
     a.flapping = a.vy > 1 || end;
-    if (A.t >= 1) { a.pos.copy(A.target.pos); const k = A.target.kind; a.approach = null; a.flare = 0; a.flip = 0; return k === 'ground' ? 'ground' : k === 'top' ? 'perch' : 'hang'; }
+    if (A.t >= 1) { a.pos.copy(A.target.pos); const k = A.target.kind; a.approach = null; a.flare = 0; a.flip = 0; return k === 'ground' ? 'ground' : k === 'water' ? 'swim' : k === 'top' ? 'perch' : 'hang'; }
     return null;
   }
 }
@@ -183,7 +188,7 @@ export class GroundMotor {
     const G = this.c, run = I.sprint || (I.analog && Math.abs(I.y) > 0.92), v = clamp(I.y, -1, 1) * (run ? G.run : G.walk);
     a.yaw -= clamp(I.x, -1, 1) * G.turn * dt;
     const f = fwd(a.yaw), nx = a.pos.x + f.x * v * dt, nz = a.pos.z + f.z * v * dt;
-    if (env.overWater(nx, nz)) { a.walk = 0; return null; }                // cannot walk into the river
+    if (env.overWater(nx, nz)) { a.walk = 0; if (a.swimM && v > 0.05 && env.swimmable(nx, nz)) { a.pos.set(nx, env.waterLevel, nz); return 'swim'; } return null; }   // only a swimmer can walk into the river
     const p = { x: nx, z: nz }; env.col.resolve(p, a.species.id === 'cockatoo' ? 0.15 : 0.18);
     const here = a.pos.y, fl = env.floor(p.x, p.z);
     if (fl < here - 0.8) {                                                  // walked off a roof edge or a bank: drop and open the wings
@@ -219,6 +224,39 @@ export class ClimbMotor {
   }
 }
 
+/* ------------------------------------------------------------------ swimming (duck) */
+// The bird floats on the water surface. Paddling pushes it forward (a little astern); water drag lets it glide on
+// after it stops paddling, and sideways drift dies away faster than forward glide, so turns feel like a boat's.
+// Holding sprint (or the stick fully forward) rushes, half paddling, half flapping, at a cost in energy.
+// At a low bank it walks out; a steep bank stops it.
+export class SwimMotor {
+  constructor(cfg) { this.c = cfg; }
+  update(a, dt, I, env, o) {
+    const S = this.c, fin = clamp(I.y, -0.4, 1), rush = (I.sprint || (I.analog && I.y > 0.92)) && fin > 0.3, top = (rush ? S.rush : S.paddle) * (a.swimK || 1);
+    const W = a.wv || (a.wv = new V()), f = fwd(a.yaw, a._f || (a._f = new V()));
+    const sp0 = Math.hypot(W.x, W.z);
+    a.yaw -= clamp(I.x, -1, 1) * S.turn * (0.6 + 0.4 * (1 - Math.min(1, sp0 / S.rush))) * dt;
+    fwd(a.yaw, f);
+    W.x += f.x * fin * S.accel * (rush ? 1.7 : 1) * dt; W.z += f.z * fin * S.accel * (rush ? 1.7 : 1) * dt;
+    let vf = W.x * f.x + W.z * f.z; const lx = W.x - f.x * vf, lz = W.z - f.z * vf;
+    vf *= Math.exp(-S.drag * dt); if (vf > top) vf += (top - vf) * damp(3, dt); if (vf < -top * 0.35) vf = -top * 0.35;
+    const lk = Math.exp(-S.drag * 3.5 * dt); W.x = f.x * vf + lx * lk; W.z = f.z * vf + lz * lk;
+    W.x += env.wind.x * 0.015 * dt; W.z += env.wind.z * 0.015 * dt;              // a breeze nudges a floating bird
+    const nx = a.pos.x + W.x * dt, nz = a.pos.z + W.z * dt;
+    let next = null;
+    if (!env.swimmable(nx, nz)) {
+      const fl = env.floor(nx, nz), roof = env.roofAt(nx, nz);
+      if (!env.overWater(nx, nz) && roof === -Infinity && fl < env.waterLevel + S.exit && fin > 0.2) { a.pos.set(nx, fl, nz); W.set(0, 0, 0); next = 'ground'; }   // walk out up a low bank
+      else { W.multiplyScalar(-0.15); a.emit('bankBump'); }
+    } else { a.pos.x = nx; a.pos.z = nz; a.pos.y = env.waterLevel; }
+    a.speed = Math.hypot(W.x, W.z); a.vy = 0; a.pitch = 0; a.paddle = Math.max(0, fin) * top; a.rushing = rush; a.flapping = rush && Math.sin(a.t * 30) > -0.2;
+    a.roll += (-clamp(I.x, -1, 1) * 0.12 * Math.min(1, a.speed / S.paddle) - a.roll) * damp(4, dt);
+    a.dist += a.speed * dt;
+    if (o.meters) a.energy = clamp(a.energy + dt * (rush ? -0.9 : 0.55 * (o.regen ?? 1)), 0, 100);   // floating quietly is restful
+    return next;
+  }
+}
+
 /* ------------------------------------------------------------------ the animal */
 export class Animal {
   constructor(species, env, opts = {}) {
@@ -230,6 +268,7 @@ export class Animal {
     this.flight = new FlightMotor(species.flight); this.approachM = new ApproachMotor();
     const bc = species.perch || species.hang; this.branch = bc ? new BranchMotor(bc) : null;
     this.ground = new GroundMotor(species.ground); this.climbM = species.climb ? new ClimbMotor(species.climb) : null;
+    this.swimM = species.swim ? new SwimMotor(species.swim) : null; this.paddle = 0; this.rushing = false;
     this.F = species.flight; this.mods = {};
   }
   /* life stage, carrying young and skills adjust the species' flight numbers for this animal only.
@@ -241,19 +280,25 @@ export class Animal {
     this.model.root.scale.setScalar(k(m.size));
   }
   emit(e) { this.events.push(e); }
-  get contact() { return (this.species.perch || this.species.hang).contact; }
+  get contact() { return (this.species.perch || this.species.hang)?.contact || 'water'; }
   placeOnSite(site) { this.site = site; this.along = 0; this.faceYaw = this.yaw = site.yaw; this.state = this.contact === 'top' ? 'perch' : 'hang'; this.pos.copy(this.contact === 'top' ? site.top : site.bottom); this.speed = this.vy = 0; }
   placeOnGround(x, z, yaw) { this.state = 'ground'; this.pos.set(x, this.env.floor(x, z), z); this.yaw = this.faceYaw = yaw; this.site = null; this.speed = this.vy = 0; }
+  placeOnWater(x, z, yaw) { this.state = 'swim'; this.pos.set(x, this.env.waterLevel, z); this.yaw = this.faceYaw = yaw; this.site = null; this.speed = this.vy = 0; (this.wv ||= new V()).set(0, 0, 0); }
   enter(state) {
-    this.state = state;
+    const from = this.state; this.state = state;
     if (state === 'perch' || state === 'hang') { this.site = this.approachTarget?.site || this.site; this.along = 0; this.faceYaw = this.site.yaw; this.emit('grip'); }
     if (state === 'ground') { this.site = null; this.faceYaw = this.yaw; this.pos.y = this.env.floor(this.pos.x, this.pos.z); this.emit('touchdown'); }
     if (state === 'fly') this.site = null;
+    if (state === 'swim') {                                                 // splash down: keep some speed as a skid across the water
+      const f = fwd(this.yaw), k = Math.min(from === 'approach' ? Math.max(this.speed, 1.4) : this.speed, this.swimM.c.rush * 1.6); this.site = null;   // a short, accurate skid this.pos.y = this.env.waterLevel; this.faceYaw = this.yaw;
+      (this.wv ||= new V()).set(f.x * k, 0, f.z * k); this.emit('splash'); this.emit('touchdown');
+    }
   }
   /* --------------------------------------- context actions (only what this animal can do right now) */
   target(range) {
     const sp = this.species, k = this.contact;
     if (this.state !== 'fly') return null;
+    if (k === 'water') { if (!this._wsT || this.t - this._wsT > 0.25) { this._wsT = this.t; this._ws = this.waterSite(range ?? this.F.range); } return this._ws; }
     return this.env.branches.nearest(this.pos, this.yaw, range ?? this.F.range, k, (sp.perch || sp.hang).minR);
   }
   actions() {
@@ -265,12 +310,16 @@ export class Animal {
     } else if (s === 'climb') { out.push({ id: 'takeoff', label: 'Let go', primary: true, disabled: this.climb.h < 2.2 }); out.push({ id: 'hangnear', label: 'Hang on branch' }); }
     else if (s === 'fly') { out.push({ id: 'flap', label: 'Flap', primary: true, hold: true }); out.push({ id: 'land', label: k2(sp) }); out.push({ id: 'ground', label: 'Land on ground' }); }
     else if (s === 'approach') out.push({ id: 'abort', label: 'Abort', primary: true });
+    else if (s === 'swim') { out.push({ id: 'takeoff', label: 'Take off', primary: true }); if (this.bankAhead()) out.push({ id: 'ashore', label: 'Walk ashore' }); }
     return out;
-    function k2(sp) { return sp.flight.land === 'bottom' ? 'Hang' : 'Perch'; }
+    function k2(sp) { return sp.flight.land === 'bottom' ? 'Hang' : sp.flight.land === 'water' ? 'Land on water' : 'Perch'; }
   }
   act(id, opts = {}) {
     const sp = this.species, env = this.env;
     if (id === 'takeoff') {
+      if (this.state === 'swim') {                                          // a dabbler springs straight up off the water
+        const T = sp.flight.takeoff; this.state = 'fly'; this.speed = T.v; this.vy = T.vy; this.boost = T.boost; this.pitch = 0.5; this.yaw += this.lookYaw || 0; this.site = null; this.feedT = 0; this.emit('takeoff'); this.emit('waterTakeoff'); this.emit('splash'); return true;
+      }
       if (this.state === 'perch' || (this.state === 'ground' && !sp.flight.groundTakeoff)) {
         const T = sp.flight.takeoff; this.state = 'fly'; this.speed = T.v; this.vy = T.vy; this.boost = T.boost; this.yaw += this.lookYaw || 0; this.site = null; this.emit('takeoff'); return true;
       }
@@ -289,6 +338,11 @@ export class Animal {
     if (id === 'clamber' && this.branch && (this.state === 'perch' || this.state === 'hang')) return this.branch.clamber(this, env);
     if (id === 'climb' && this.climbM) { const ti = this.ground.trunkAhead(this, env); if (ti === null) return false; this.climbM.start(this, ti, env); this.state = 'climb'; return true; }
     if (id === 'hangnear' && this.state === 'climb') { const s = env.branches.nearest(this.pos, this.yaw, 3.5, 'bottom', 0.01); if (!s) return false; this.approachTarget = { site: s }; this.placeOnSite(s); this.emit('grip'); return true; }
+    if ((id === 'land' || id === 'perchAt') && this.state === 'fly' && this.contact === 'water') {
+      const w = opts.site?.water ? opts.site : this.waterSite(); if (!w) return false;
+      this.approachTarget = { kind: 'water', pos: w.top.clone(), yaw: w.yaw }; this.approachM.start(this, this.approachTarget, env); this.state = 'approach'; this.emit('approach'); return true;
+    }
+    if (id === 'ashore' && this.state === 'swim') { const b = this.bankAhead(); if (!b) return false; this.pos.set(b.x, env.floor(b.x, b.z), b.z); this.wv?.set(0, 0, 0); this.enter('ground'); return true; }
     if ((id === 'land' || id === 'perchAt') && this.state === 'fly') {
       const site = opts.site || this.target(); if (!site || env.branches.closed?.has(site.tree)) return false;   // a fenced-off tree (Phase 5)
       const k = this.contact; this.approachTarget = { site, kind: k, pos: (k === 'top' ? site.top : site.bottom).clone(), yaw: site.yaw };
@@ -316,8 +370,27 @@ export class Animal {
     }
     return best;
   }
+  // open water ahead to land on (a swimmer): straight ahead at a distance that suits the height, else a little to the
+  // side; at least 3 m of water round it and nothing overhead. Returns a site-like object so the HUD can mark it.
+  waterSite(range = 60) {
+    const env = this.env, h = Math.max(1, this.pos.y - env.waterLevel), want = clamp(h * 2.2 + this.speed * 0.6, 10, range);
+    const ok = (x, z) => { if (!env.swimmable(x, z) || env.roofAt(x, z) > -Infinity) return false; for (let k = 0; k < 4; k++) { const t = k * Math.PI / 2; if (!env.swimmable(x + Math.cos(t) * 3, z + Math.sin(t) * 3)) return false; } return true; };
+    for (const off of [0, 0.25, -0.25, 0.5, -0.5]) for (const d of [want, want * 0.75, want * 1.3, want * 0.5]) {
+      if (d > range) continue; const ang = this.yaw + off, x = this.pos.x - Math.sin(ang) * d, z = this.pos.z - Math.cos(ang) * d;
+      if (ok(x, z)) { const p = new V(x, env.waterLevel, z); return { water: true, top: p, bottom: p, yaw: ang, r: 1, tree: -1, id: -1 }; }
+    }
+    return null;
+  }
+  // a low bank within a stride ahead (swimming): where "Walk ashore" would step out
+  bankAhead() {
+    if (this.state !== 'swim') return null; const env = this.env;
+    if (this._baT && this.t - this._baT < 0.2) return this._ba; this._baT = this.t; this._ba = null;
+    for (const off of [0, 0.4, -0.4]) for (const d of [0.8, 1.4, 2.0]) { const ang = this.yaw + off, x = this.pos.x - Math.sin(ang) * d, z = this.pos.z - Math.cos(ang) * d;
+      if (!env.overWater(x, z) && env.roofAt(x, z) === -Infinity && env.floor(x, z) < env.waterLevel + this.swimM.c.exit) { this._ba = { x, z }; return this._ba; } }
+    return null;
+  }
   /* --------------------------------------- per-frame */
-  startFeed(dur) { if (!['perch', 'hang', 'ground'].includes(this.state)) return false; this.feedT = dur; this.feedFrom = this.state; return true; }
+  startFeed(dur) { if (!['perch', 'hang', 'ground', 'swim'].includes(this.state)) return false; this.feedT = dur; this.feedFrom = this.state; return true; }
   update(dt, I, o) {
     this.t += dt; this.call = Math.max(0, this.call - dt * 0.8); this.inLeaves = Math.max(0, this.inLeaves - dt);
     if (this.feedT > 0) {                                                   // feeding holds the animal in place
@@ -334,6 +407,7 @@ export class Animal {
       if (G) { if (I.flap) { this.hold += dt; this.flapping = true; if (this.hold > G.hold) this.act('groundLaunch', o); } else { this.hold = Math.max(0, this.hold - dt * 2); this.flapping = false; } }
     }
     else if (this.state === 'climb') next = this.climbM.update(this, dt, I, this.env);
+    else if (this.state === 'swim') next = this.swimM.update(this, dt, I, this.env, o);
     if (next === 'ground') { if (this.state === 'fly') { const g = this.groundSite(); if (g && g.distanceTo(this.pos) < 8) { this.act('ground'); next = null; } else { this.enter('ground'); next = null; } } else { this.enter('ground'); next = null; } }
     if (next) this.enter(next);
   }
@@ -345,6 +419,12 @@ export class Animal {
       const rest = this.state === 'perch' || this.state === 'ground';
       m.root.rotation.set(0, this.yaw, 0);
       return m.pose({ dt, time: this.t, rest, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? (this.lookYaw || 0) * 0.6 : 0 });
+    }
+    if (sp === 'duck') {
+      const mode = this.state === 'swim' ? 'swim' : this.state === 'ground' ? 'ground' : 'fly';
+      m.root.rotation.set(0, this.yaw, 0);
+      return m.pose({ dt, time: this.t, mode, flapping: this.flapping || (this.state === 'approach' && this.vy > 0.5), flare: this.flare, roll: this.roll, pitch: mode === 'fly' ? this.pitch : 0, first: firstPerson,
+        walk: mode === 'ground' ? this.walk : 0, paddle: mode === 'swim' ? this.paddle : 0, feed: this.feedAnim || 0, call: this.call, look: mode !== 'fly' ? (this.lookYaw || 0) * 0.6 : 0 });
     }
     // flying-fox: in flight the model origin is the body centre; hanging, its origin is the feet
     const mode = this.state === 'hang' ? 'hang' : this.state === 'ground' ? 'ground' : this.state === 'climb' ? 'climb' : 'fly';

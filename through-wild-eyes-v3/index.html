@@ -274,7 +274,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #loader .sub{opacity:.8;margin:0 0 18px}
 #ldBar{height:8px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin:16px 0 6px}#ldBar div{height:100%;width:0;background:var(--acc);transition:width .2s}
 #ldDetail{font-size:12px;opacity:.7;min-height:1.2em}
-.picks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}@media (max-width:560px){.picks{grid-template-columns:1fr}.pick{min-height:0}}
 .pick{padding:14px 10px;border-radius:14px;background:rgba(255,201,40,.13);border:2px solid var(--acc);text-align:left;min-height:84px}
 .pick b{display:block;font-size:15px;color:var(--sand)}.pick span{font-size:12px;opacity:.85}
 .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
@@ -368,6 +368,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
     <div class="picks" id="ldPicks" hidden>
       <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flight, high perches and roofs</span></button>
       <button class="pick" id="ldBat"><b>Grey-headed flying-fox</b><span>Dusk at the riverside camp</span></button>
+      <button class="pick" id="ldDuck"><b>Pacific black duck</b><span>Morning on the river</span></button>
     </div>
     <div class="row">
       <button class="btn" id="ldRetry" hidden>Retry</button>
@@ -458,7 +459,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='280c3cf1ab'; var $=function(i){return document.getElementById(i)};
+  var BUILD='bad7f5c624'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
@@ -466,8 +467,8 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
   api.fail=function(msg){api.failed=true;$('ldStatus').textContent='Could not start the 3D park';$('ldDetail').textContent=msg||'';$('ldRetry').hidden=false;$('ldLow').hidden=false};
   api.ready=function(go){api.tReady=performance.now();$('ldStatus').textContent='Choose your animal';$('ldDetail').textContent='';$('ldPicks').hidden=false;
     var enter=function(id){$('loader').style.display='none';go(id)};
-    $('ldCockatoo').onclick=function(){enter('cockatoo')};$('ldBat').onclick=function(){enter('flyingfox')};
-    try{var s=JSON.parse(localStorage.getItem('twe-v3-save')||'{}');($(s.current==='flyingfox'?'ldBat':'ldCockatoo')).focus()}catch(e){$('ldCockatoo').focus()}
+    $('ldCockatoo').onclick=function(){enter('cockatoo')};$('ldBat').onclick=function(){enter('flyingfox')};$('ldDuck').onclick=function(){enter('duck')};
+    try{var s=JSON.parse(localStorage.getItem('twe-v3-save')||'{}');($(s.current==='flyingfox'?'ldBat':s.current==='duck'?'ldDuck':'ldCockatoo')).focus()}catch(e){$('ldCockatoo').focus()}
     if(q.has('autostart'))enter(q.get('species')||null)};
   $('ldRetry').onclick=function(){location.reload()};
   $('ldLow').onclick=function(){try{var s=JSON.parse(localStorage.getItem('twe-v3-save')||'{}');s.settings=s.settings||{};s.settings.preset='low';if(!s.schema)s.schema=2;localStorage.setItem('twe-v3-save',JSON.stringify(s))}catch(e){}location.reload()};

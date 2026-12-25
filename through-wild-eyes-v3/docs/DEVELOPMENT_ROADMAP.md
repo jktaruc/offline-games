@@ -262,10 +262,43 @@ The world now runs on its own, and animals react to it rather than to scripts. O
 - Cost per frame of the ecology and the AI flock, measured.
 - Save migration 4 → 5.
 
+## Phase 6: the Pacific black duck (done)
+
+The third playable animal, and the first that isn't only a flier. It proves the movement architecture beyond flying animals: one new component (`SwimMotor`), a water landing target, and small marked branches in the shared motors.
+
+- **Swimming.** Paddle with W or the stick; Shift (or the stick pushed fully) rushes, half paddling and half flapping, at a cost in energy. The duck glides on when it stops paddling and turns like a boat. Floating quietly is restful. It walks out up a low bank and back into the water; a steep bank stops it.
+- **Water take-off.** The duck springs straight up off the water before it speeds forward, as dabbling ducks do.
+- **Water landing.** The landing button picks open water ahead (nothing overhead, water all round) and makes an assisted approach that ends in a short skid. Gliding in low with the stick held down also lands on the water.
+- **Feeding.** Dabble (the duck tips up, tail in the air) at patches of water plants near the banks, graze on lawns, and drink anywhere on the river.
+- **Flight.** Fast and direct, little gliding, wide turns. Whistling wingbeats.
+- **Model.** An original procedural Pacific black duck in the cockatoo's style: shingled, fawn-edged brown plumage (a small canvas texture), a cream face with two dark bands, a dark crown, a grey bill, a glossy green speculum (also on the folded wing), white underwings. Poses for swimming, tipping up, walking, flying and landing with feet forward.
+- **AI ducks** replace the shared park's placeholder ducks (hidden at runtime; the shared module is unchanged). They paddle about, dabble, rest, swim out from people at the bank, and spring up and fly to quieter water when a dog comes close. Quack near them and they join you and paddle behind.
+- **Ducklings** follow in a line on the water and waddle after you on a bank. They cannot fly.
+- **Water effects.** Rings spread behind a paddling duck, spray flies on take-off and landing.
+- **Story: River Morning.** Paddle, dabble, drink, spring off the water, land on the marked water downstream, find your ducklings and lead them to a quiet bank, away from people and dogs. If someone comes to the bank, the game picks another one.
+- Free Roam, Survival and the Flight Lab (finishing on the water) all work for the duck. Life Story for the duck comes later; its menu button says so.
+- Duck objectives: water plants or a lawn to feed at, a drink, other ducks to join, shelter on the water under the bank trees in a storm, shade on a hot afternoon.
+- New skill: **Swimming efficiency** (duck only): paddle 3 % faster per level, practised by paddling.
+- Field notes: Pacific black duck, yurangai, Dabbling, Straight up, The speculum, At home on land, Mixed ancestry, Ducklings (sources: Centennial Parklands, Field of Mars EEC, Ducks Unlimited, Macaulay Library).
+- Mastery: distance paddled, water landings, feeds, Flight Lab medal, River Morning completions.
+- The loading screen offers three animals.
+
+### Tests
+
+- River Morning plays through from the real controls (routes follow a path found over the water).
+- Paddling builds speed, coasts and slows; rushing is about twice as fast.
+- Walking out up a low bank and back into the water.
+- The springing take-off rises before it moves forward.
+- A glide-in landing on open water.
+- The duck's Flight Lab finishes on the water with a time and medal.
+- AI ducks paddle, dabble and rest; a dog flushes them and they land again on the river; a quack joins them.
+- Survival starts on the water; the storm objective points at water under the bank trees.
+- Measured: triangles for the player and AI duck models; AI duck and water-effect cost per frame.
+
 ## Next
 
-- **Phase 6:** the duck. A new water movement component: swimming, water take-off and landing.
-- **Phase 7:** ibis, possum, kookaburra and water dragon, one at a time.
+- **Phase 7:** ibis, possum, kookaburra and water dragon, one at a time (the ibis next).
+- **Later for the duck:** Life Story from duckling to parent.
 - **Phase 8:** remaining modes, prioritised by play quality.
 - **Phase 9:** polish.
 - **Phase 10:** public beta.

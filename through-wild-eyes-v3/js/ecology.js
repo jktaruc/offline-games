@@ -7,7 +7,7 @@
 // With time standing still (Free Roam), human activity follows the frozen hour, and storms roll through on a real-time
 // cycle when the weather setting is "Changing".
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Humans } from './humans.js?v=280c3cf1ab';
+import { Humans } from './humans.js?v=bad7f5c624';
 
 export const seeded = s => { s = (Math.abs(Math.floor(s)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -162,11 +162,18 @@ export class Ecology {
       const t = env.trees[a.site.tree], R = CROWN_R[t.t] * t.s, Hh = TREE_H[t.t] * t.s, d = Math.hypot(a.pos.x - t.x, a.pos.z - t.z), rel = (a.pos.y - t.y) / Hh;
       return d < R * 0.72 && rel > 0.3 && rel < 0.9;
     }
-    if (a.state === 'ground') { for (const ti of env.branches.treesNear(a.pos.x, a.pos.z, 10)) { const t = env.trees[ti]; if (Math.hypot(a.pos.x - t.x, a.pos.z - t.z) < CROWN_R[t.t] * t.s * 0.7) return true; } }
+    if (a.state === 'ground' || a.state === 'swim') { for (const ti of env.branches.treesNear(a.pos.x, a.pos.z, 10)) { const t = env.trees[ti]; if (Math.hypot(a.pos.x - t.x, a.pos.z - t.z) < CROWN_R[t.t] * t.s * 0.7) return true; } }
     return false;
   }
   // shade: perched low inside a crown
   shaded(a) { if (!(a.state === 'perch' || a.state === 'hang') || !a.site) return this.sheltered(a); const t = this.env.trees[a.site.tree]; return this.sheltered(a) && (a.pos.y - t.y) < TREE_H[t.t] * t.s * 0.6; }
+  // open water under an overhanging crown by the bank (a duck's shelter and shade)
+  shelterWater(pos, range = 140) {
+    const env = this.env; let best = null, bd = 1e9;
+    for (const ti of env.branches.treesNear(pos.x, pos.z, range)) { if (this.closed.has(ti)) continue; const t = env.trees[ti], R = CROWN_R[t.t] * t.s;
+      for (let k = 0; k < 24; k++) { const a = (k % 8) * 0.785, f = [0.4, 0.55, 0.68][Math.floor(k / 8)], x = t.x + Math.cos(a) * R * f, z = t.z + Math.sin(a) * R * f; if (!env.swimmable(x, z)) continue; const d = Math.hypot(x - pos.x, z - pos.z); if (d < bd) { bd = d; best = { x, y: env.waterLevel, z }; } } }
+    return best;
+  }
   // the nearest branch that counts as sheltered (or shaded): inside a dense crown, close to the trunk
   shelterSite(pos, range = 70, shade = false, kind = 'top', minR = 0.02) {
     const B = this.env.branches; let best = null, bd = 1e9;

@@ -20,19 +20,19 @@ export class CameraRig {
     this.yawOff = wrap(this.yawOff - I.lookX * 0.0065); this.pitch = Math.max(-0.6, Math.min(1.25, this.pitch + I.lookY * 0.005));
     this.zoom = Math.max(0.45, Math.min(4, this.zoom * I.zoom));
     if ((st === 'fly' || st === 'approach') && !I.looking && this.mode !== 'photo') { this.yawOff *= 1 - damp(1.2, dt); this.pitch += (0.16 - this.pitch) * damp(0.8, dt); }
-    const resting = st === 'perch' || st === 'hang' || st === 'ground' || st === 'climb';
+    const resting = st === 'perch' || st === 'hang' || st === 'ground' || st === 'climb' || st === 'swim', duck = a.species.id === 'duck';
     const fovT = this.mode === 'first' ? sp.fov + 8 : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' ? Math.min(10, a.speed * 0.5) : 0);
     cam.fov += (fovT - cam.fov) * damp(3, dt); cam.updateProjectionMatrix();
     // eye/focus point: the hanging bat's head is below its feet
     const focus = this.look.copy(a.pos);
-    if (st === 'hang' || (st === 'approach' && a.flip > 0.5)) focus.y -= 0.22; else if (a.species.id === 'cockatoo') focus.y += resting ? 0.3 : 0.2;
+    if (st === 'hang' || (st === 'approach' && a.flip > 0.5)) focus.y -= 0.22; else if (a.species.id === 'cockatoo') focus.y += resting ? 0.3 : 0.2; else if (duck) focus.y += st === 'swim' ? 0.16 : st === 'ground' ? 0.26 : 0.05;
     let want;
     // chase heading: smooth only the camera's yaw (no positional lag, so fast flight stays framed)
     if (this.chase === undefined || this.pos === null) this.chase = a.yaw;
     this.chase += wrap(a.yaw - this.chase) * damp(st === 'fly' || st === 'approach' ? 3.2 : 9, dt);
     const yaw = (this.mode === 'third' || this.mode === 'photo' ? this.chase : a.yaw) + this.yawOff;
     if (this.mode === 'first') {
-      want = new V(a.pos.x, a.pos.y + (st === 'hang' ? -0.3 : a.species.id === 'cockatoo' ? (resting ? 0.34 : 0.24) : 0.06), a.pos.z);
+      want = new V(a.pos.x, a.pos.y + (st === 'hang' ? -0.3 : a.species.id === 'cockatoo' ? (resting ? 0.34 : 0.24) : duck ? (st === 'swim' ? 0.17 : st === 'ground' ? 0.29 : 0.05) : 0.06), a.pos.z);
       cam.position.copy(want);
       cam.rotation.set(-this.pitch * 0.8 + (st === 'fly' ? a.pitch * 0.7 : 0) + 0.1, yaw, this.reduced ? 0 : a.roll * 0.4, 'YXZ');
       wind.fade.value.set(want.x, want.y, want.z, 2.2); this.pos = null; return;

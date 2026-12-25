@@ -6,6 +6,8 @@
 //   gumnut   gum nuts under and in eucalypts, cockatoo (on the ground below, or chewed while perched in the tree)
 //   water    river edges, cockatoo drinks from the bank; flying-fox skims (handled by flight)
 //   scraps   food left at a picnic (Phase 5), cockatoo, on the ground beside the blanket while the picnic lasts
+//   weed     water plants and their seeds near the banks (Phase 6), duck, by dabbling (tipping up) while swimming;
+//            ducks also graze lawns and drink anywhere on the river
 // Flowering moves (Phase 5): some gums start dormant and come into flower later; a storm or the end of a tree's
 // flowering strips one (ecology.js decides when).
 // Which trees flower, and how much a feed restores, are gameplay choices (documented in WILDLIFE_SIMULATION.md).
@@ -14,11 +16,14 @@ import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 export const FOOD = {
   blossom: { label: 'Eucalypt blossom', verb: 'Feed on blossom', species: 'flyingfox', gives: { food: 30, energy: 10 }, uses: 3, renewH: 3, contact: 'hang' },
   fig: { label: 'Native figs', verb: 'Eat figs', species: 'flyingfox', gives: { food: 35, water: 8 }, uses: 4, renewH: 4, contact: 'hang' },
-  lawn: { label: 'Seeds and roots in the grass', verb: 'Forage', species: 'cockatoo', gives: { food: 18 }, uses: 5, renewH: 6, contact: 'ground' },
+  lawn: { label: 'Seeds and roots in the grass', verb: 'Forage', species: ['cockatoo', 'duck'], gives: { food: 18 }, uses: 5, renewH: 6, contact: 'ground' },
   gumnut: { label: 'Gum nuts', verb: 'Eat gum nuts', species: 'cockatoo', gives: { food: 24 }, uses: 4, renewH: 8, contact: 'ground|perch' },
-  water: { label: 'River water', verb: 'Drink', species: 'cockatoo', gives: { water: 40 }, uses: 99, renewH: 0, contact: 'ground' },
+  water: { label: 'River water', verb: 'Drink', species: ['cockatoo', 'duck'], gives: { water: 40 }, uses: 99, renewH: 0, contact: 'ground|swim' },
   scraps: { label: 'Picnic scraps', verb: 'Grab scraps', species: 'cockatoo', gives: { food: 26 }, uses: 3, renewH: 0, contact: 'ground' },
+  weed: { label: 'Water plants and seeds', verb: 'Dabble', species: 'duck', gives: { food: 22 }, uses: 5, renewH: 5, contact: 'swim' },
 };
+// can this species use this kind of food (a food can suit more than one animal)
+export const eats = (kind, sp) => { const s = FOOD[kind].species; return Array.isArray(s) ? s.includes(sp) : s === sp; };
 const HT = [27, 15, 15, 11, 21], RT = [6, 5, 8, 3.5, 8.5];
 const isGum = t => t === 0 || t === 1 || t === 4;
 
@@ -63,6 +68,17 @@ export class Resources {
         if (env.overWater(x, z) || !W.inPark(x, z) || env.H(x, z) - env.waterLevel > 1.1 || !far(wt, x, z, 70)) continue;
         wt.push(add('water', { x, z, y: env.H(x, z), r: 2.2 })); break; }
     }
+    // water plants: in the water a few metres off the bank, where a dabbling duck can reach them; some near the
+    // duck's start, the rest spread along the river in the park
+    const da = anchors.duck, wd = [], sw = env.swimmable;
+    if (sw && da) {
+      const ring = river.filter(([x, z]) => W.inPark(x, z)); shuffle(ring);
+      ring.sort((p, q) => (Math.hypot(p[0] - da.x, p[1] - da.z) < 160 ? 0 : 1) - (Math.hypot(q[0] - da.x, q[1] - da.z) < 160 ? 0 : 1));
+      for (const [rx, rz] of ring) { if (wd.length >= 14) break;
+        for (let a = 0; a < 12; a++) { const t = a * 0.5236, x = rx + Math.cos(t) * 3.2, z = rz + Math.sin(t) * 3.2;
+          if (!sw(x, z) || !sw(x + Math.cos(t) * 2, z + Math.sin(t) * 2) || !far(wd, x, z, wd.length < 4 ? 30 : 55)) continue;
+          wd.push(add('weed', { x, z, y: env.waterLevel, r: 2.6 })); break; } }
+    }
     this.buildVisuals(rnd);
     for (const n of this.nodes) if (n.dormant) this.showUses(n);
     this.refreshGlow();
@@ -75,7 +91,7 @@ export class Resources {
       const base = []; nodes.forEach((n, i) => { n.mesh = mesh; n.first = i * per; n.per = per; for (let k = 0; k < per; k++) { placeFn(n, k, v, q, sc); m.compose(v, q, sc); base.push(m.clone()); mesh.setMatrixAt(i * per + k, m); if (colorFn) mesh.setColorAt(i * per + k, colorFn(n, k, col)); } });
       mesh.userData.base = base; this.group.add(mesh); return mesh;
     };
-    const bl = this.nodes.filter(n => n.kind === 'blossom'), fg = this.nodes.filter(n => n.kind === 'fig'), lw = this.nodes.filter(n => n.kind === 'lawn'), gn = this.nodes.filter(n => n.kind === 'gumnut');
+    const bl = this.nodes.filter(n => n.kind === 'blossom'), fg = this.nodes.filter(n => n.kind === 'fig'), lw = this.nodes.filter(n => n.kind === 'lawn'), gn = this.nodes.filter(n => n.kind === 'gumnut'), wd = this.nodes.filter(n => n.kind === 'weed');
     const crown = (n, k, v, q, sc, small) => { const c = Math.floor(k / 8); const r0 = (c * 9301 + n.tree * 49297) % 233280 / 233280, a = r0 * 6.283 + c * 0.7, e = 0.1 + ((c * 37) % 9) / 10;
       const R = n.r * (0.78 + 0.25 * rnd()); v.set(n.x + Math.cos(a) * Math.cos(e) * R + (rnd() - 0.5) * 0.45, n.y + Math.sin(e) * R * 0.5 - n.r * 0.06 + (rnd() - 0.5) * 0.3, n.z + Math.sin(a) * Math.cos(e) * R + (rnd() - 0.5) * 0.45); q.identity(); sc.setScalar(small * (0.7 + rnd() * 0.7)); };
     make(new THREE.IcosahedronGeometry(0.07, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, emissive: 0x3a3018 }), bl, 96, (n, k, v, q, sc) => crown(n, k, v, q, sc, 1), (n, k, c) => c.set(rnd() < 0.7 ? 0xf5efd2 : 0xe6d79c));
@@ -84,6 +100,11 @@ export class Resources {
     const stalk = new THREE.ConeGeometry(0.012, 0.16, 4); stalk.translate(0, 0.08, 0);
     make(stalk, new THREE.MeshStandardMaterial({ color: 0xc9b37a, roughness: 0.9 }), lw, 40, (n, k, v, q, sc) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n.r; const x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r; v.set(x, this.env.H(x, z), z); q.setFromAxisAngle(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), (rnd() - 0.5) * 0.6); sc.setScalar(0.7 + rnd() * 0.8); });
     make(new THREE.SphereGeometry(0.014, 6, 4), new THREE.MeshStandardMaterial({ color: 0x5b3d25, roughness: 0.8 }), gn, 40, (n, k, v, q, sc) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n.r; const x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r; v.set(x, this.env.H(x, z) + 0.01, z); q.identity(); sc.set(1, 0.8, 1.2); });
+    // floating water plants: small leaves on the surface with a few seed heads standing out of the water
+    const leaf = new THREE.CircleGeometry(0.09, 7); leaf.rotateX(-Math.PI / 2); leaf.scale(1, 1, 0.6);
+    make(leaf, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: THREE.DoubleSide }), wd, 36, (n, k, v, q, sc) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n.r; v.set(n.x + Math.cos(a) * r, this.env.waterLevel + 0.012, n.z + Math.sin(a) * r); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28); sc.setScalar(0.6 + rnd() * 1.1); }, (n, k, c) => c.set(rnd() < 0.6 ? 0x4f7a32 : 0x6d8f3c));
+    const head = new THREE.CylinderGeometry(0.008, 0.012, 0.32, 4); head.translate(0, 0.16, 0);
+    make(head, new THREE.MeshStandardMaterial({ color: 0x8a7a45, roughness: 0.9 }), wd, 10, (n, k, v, q, sc) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n.r * 0.8; v.set(n.x + Math.cos(a) * r, this.env.waterLevel - 0.05, n.z + Math.sin(a) * r); q.setFromAxisAngle(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), (rnd() - 0.5) * 0.4); sc.setScalar(0.8 + rnd() * 0.6); });
     // scent glow above trees with nectar or fruit (visible at night; brighter after the bat sniffs)
     const gc = document.createElement('canvas'); gc.width = gc.height = 64; const g = gc.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(0.35, 'rgba(255,225,150,.45)'); gr.addColorStop(1, 'rgba(255,220,140,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
@@ -103,12 +124,14 @@ export class Resources {
   at(a) {
     const sp = a.species.id, st = a.state;
     for (const n of this.nodes) {
-      const F = FOOD[n.kind]; if (F.species !== sp || n.uses <= 0) continue;
+      const F = FOOD[n.kind]; if (!eats(n.kind, sp) || n.uses <= 0) continue;
+      if (st === 'swim' && F.contact.includes('swim') && n.kind !== 'water' && Math.hypot(a.pos.x - n.x, a.pos.z - n.z) < n.r) return n;
       if (st === 'hang' && F.contact === 'hang' && a.site && a.site.tree === n.tree) return n;
       if (st === 'perch' && n.kind === 'gumnut' && a.site && a.site.tree === n.tree) return n;
       if (st === 'ground' && F.contact.includes('ground') && Math.hypot(a.pos.x - n.x, a.pos.z - n.z) < n.r) return n;
     }
-    if (st === 'ground' && sp === 'cockatoo') {                 // any river edge counts for drinking, not only the marked spots
+    if (st === 'swim') return { kind: 'water', id: 'water:river', uses: 99, max: 99, x: a.pos.x, z: a.pos.z };   // a swimming duck can drink anywhere
+    if (st === 'ground' && (sp === 'cockatoo' || sp === 'duck')) {   // any river edge counts for drinking, not only the marked spots
       for (let k = 0; k < 8; k++) { const x = a.pos.x + Math.cos(k * 0.785) * 1.3, z = a.pos.z + Math.sin(k * 0.785) * 1.3; if (this.env.overWater(x, z)) return { kind: 'water', id: 'water:bank', uses: 99, max: 99, x: a.pos.x, z: a.pos.z }; }
     }
     return null;
@@ -126,8 +149,8 @@ export class Resources {
   // discover food the animal can sense from here; returns newly found nodes
   reveal(pos, range, species, kinds) {
     const out = [];
-    for (const n of this.nodes) { if (n.found || FOOD[n.kind].species !== species || (kinds && !kinds.includes(n.kind))) continue; if (Math.hypot(n.x - pos.x, n.z - pos.z) < range) { n.found = true; out.push(n); } }
+    for (const n of this.nodes) { if (n.found || !eats(n.kind, species) || (kinds && !kinds.includes(n.kind))) continue; if (Math.hypot(n.x - pos.x, n.z - pos.z) < range) { n.found = true; out.push(n); } }
     return out;
   }
-  nearest(pos, species, filter = () => true) { let best = null, bd = 1e9; for (const n of this.nodes) { if (FOOD[n.kind].species !== species || n.uses <= 0 || !filter(n)) continue; const d = Math.hypot(n.x - pos.x, n.z - pos.z); if (d < bd) { bd = d; best = n; } } return best; }
+  nearest(pos, species, filter = () => true) { let best = null, bd = 1e9; for (const n of this.nodes) { if (!eats(n.kind, species) || n.uses <= 0 || !filter(n)) continue; const d = Math.hypot(n.x - pos.x, n.z - pos.z); if (d < bd) { bd = d; best = n; } } return best; }
 }

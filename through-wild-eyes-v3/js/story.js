@@ -1,7 +1,7 @@
 // Story chapters (the first 5–10 minutes for each species) and the Survival mode rules.
 // Steps run in order, but the flags they check are recorded from the start, so doing things early still counts.
 // Each step can name a target for the guidance arrow.
-import { CAMP } from './ambient.js?v=280c3cf1ab';
+import { CAMP } from './ambient.js?v=bad7f5c624';
 
 export const STORIES = {
   cockatoo: {
@@ -28,6 +28,19 @@ export const STORIES = {
       { id: 'home', text: 'Fly back to the camp and hang before sunrise', check: (s, g) => g.animal.state === 'hang' && Math.hypot(g.animal.pos.x - CAMP.x, g.animal.pos.z - CAMP.z) < CAMP.r, target: () => ({ x: CAMP.x, z: CAMP.z }) },
     ],
   },
+  duck: {
+    id: 'riverMorning', title: 'River Morning', scale: 40, intensity: 'relaxed', start: { duck: true, h: 7.2 },
+    intro: 'Early morning on the river. Feed, drink, practise your take-off and landing, then lead your ducklings to a quiet bank.',
+    steps: [
+      { id: 'paddle', text: 'Paddle along the river for 30 m', check: s => (s.swum || 0) >= 30 },
+      { id: 'dabble', text: 'Tip up and dabble at the water plants', check: s => (s.count['feed:weed'] || 0) >= 1, target: g => g.res.nearest(g.animal.pos, 'duck', n => n.kind === 'weed') },
+      { id: 'drink', text: 'Have a drink while you swim', check: s => s.drank },
+      { id: 'takeoff', text: 'Spring off the water and fly', check: s => (s.count.waterTakeoff || 0) >= 1 },
+      { id: 'land', text: 'Land on the water by the marker downstream', check: (s, g) => !!g.kit.landSpot && (s.count.waterLandNear || 0) >= 1, start: g => g.kit.duckLandSpot(), target: g => g.kit.landSpot },
+      { id: 'brood', text: 'Your ducklings are waiting by the bank. Swim to them', check: (s, g) => !!g.ducklings && g.ducklings.allNear(g.animal.pos, 5), start: g => g.kit.duckBrood(), target: g => g.kit.broodAt },
+      { id: 'quiet', text: 'Lead them to a quiet bank, away from people and dogs, and stay there together', check: s => (s.quietT || 0) >= 6, start: g => g.kit.duckQuietBank(), target: g => g.kit.quietBank },
+    ],
+  },
 };
 
 export class Story {
@@ -36,7 +49,7 @@ export class Story {
   constructor(g, def) {
     this.g = g; this.def = def; this.i = 0; this.done = false; this.t = 0; this.lastBlossomTree = null; this.started = -1;
     this.flags = { trees: new Set(), sensed: false, fed: 0, fedBlossom: 0, pollinated: 0, drank: false, skimmed: false, joined: false, left: false, closeCalls: 0, feeds: 0,
-      count: {}, feedSpots: new Set(), blossomTrees: new Set(), campTrees: new Set(), places: new Set(), maxDist: 0, watchT: 0, alarmed: false, paired: false, atHollow: false, carrying: false };
+      count: {}, swum: 0, quietT: 0, feedSpots: new Set(), blossomTrees: new Set(), campTrees: new Set(), places: new Set(), maxDist: 0, watchT: 0, alarmed: false, paired: false, atHollow: false, carrying: false };
   }
   get step() { return this.def.steps[this.i]; }
   get total() { return this.def.steps.length; }

@@ -13,11 +13,13 @@ three parts:
 |---|---|---|
 | Grey-headed flying-fox | **Established resident.** A breeding camp on the Parramatta River banks, 5,000–10,000 bats with influxes up to 20,000. It is the only threatened animal recorded in the park, noted since 1798. | Greater Sydney Parklands camp page; Sydney.com listing; park natural-heritage page (camp in the north-east corner) |
 | Sulphur-crested cockatoo | **Very likely present; no park-specific record cited yet.** Common across Sydney. Recorded at nearby Lake Parramatta Reserve (eBird checklist, June 2024) and in City of Parramatta eDNA surveys. | eBird hotspot list; City of Parramatta eDNA detection list. *A Parramatta Park survey record should be added before the game calls it a park resident.* |
-| Pacific black duck, Australian white ibis, laughing kookaburra (planned) | Recorded in nearby Parramatta-area reserves | eBird hotspot lists; still to be confirmed for the park itself |
+| Pacific black duck | **Present; numbers not documented.** A Pacific black duck × mallard hybrid is photographed at the park (Macaulay Library) and listed on an iNaturalist checklist for the park and surrounds. The species is on the Parramatta checklist (Avibase) and is the most familiar duck on Sydney's ponds (Centennial Parklands). The park's biodiversity strategy (2015) does not name it; it names domestic mallards as a nuisance species. | Macaulay Library ML224013311; iNaturalist "Parramatta Park and surrounds" checklist; Avibase Parramatta checklist; Centennial Parklands |
+| Australian white ibis, laughing kookaburra (planned) | Ibis: overabundant in the park (biodiversity strategy). Kookaburra: recorded in nearby reserves | Parramatta Park Biodiversity Strategy; eBird hotspot lists |
 | Common brushtail possum, eastern water dragon (planned) | Not yet researched | — |
 
-The in-game text describes only the flying-fox camp as a park fact. The cockatoo's text describes the species in
-general.
+The in-game text describes only the flying-fox camp as a park fact. The cockatoo's and the duck's text describe the
+species in general; the duck's "Mixed ancestry" note says hybrids have been photographed here, which the Macaulay
+Library record supports.
 
 ## Sulphur-crested cockatoo (*Cacatua galerita*; Darug: garraway)
 
@@ -86,11 +88,43 @@ challenges.
 Phase 2–3 brings back the v3 foraging loop (flowering gums, figs, pollination, return to camp before dawn) on the new
 architecture.
 
-## Planned species (Phases 6–7)
+## Pacific black duck (*Anas superciliosa*; Darug: yurangai)
+
+**Facts used:**
+
+- Mottled brown, each feather edged fawn, not black; bold dark bands from the dark grey bill across a cream face, and
+  a dark crown; a metallic green speculum edged with black on the upper wing; hybrids with mallards have odd plumage and
+  yellow instead of grey legs (Centennial Parklands).
+- 47–60 cm long (Gympie Regional Council; Greening Australia).
+- A dabbling duck: it feeds at the surface or tips up, and rarely dives; dabblers spring straight up off the water
+  instead of pattering across it like diving ducks (Ducks Unlimited; Missouri Department of Conservation).
+- It also feeds across lawns and playing fields, sometimes well away from water (Centennial Parklands; Adelaide Park
+  Lands Association).
+- Pairs can breed twice a season with large clutches because duckling losses to predatory birds and eels are high
+  (Centennial Parklands).
+- Darug name yurangai (Field of Mars EEC).
+
+**Simulated faithfully:** the springing take-off from water (up first, then forward); fast, direct flapping flight
+with little gliding and wide turns; dabbling by tipping up; grazing on lawns; drinking while swimming; the field marks
+above, including the speculum on the folded wing.
+
+**Gameplay adaptations:**
+
+| Value | Game | Note |
+|---|---|---|
+| Paddling speed | 0.75 m/s (rush 1.6 m/s) | Tuning; no measured figure used |
+| Cruise flight | 16 m/s (58 km/h) | Tuning; dabbling ducks are fast fliers |
+| Landing skid | about 1 m | Dabblers land accurately; divers skid further |
+| Water plants | 5 feeds a patch, regrow in 5 game hours | Tuning |
+| Ducklings | follow in a line; cannot fly | Story only; no growth yet |
+
+**Not yet:** Life Story (duckling to parent), nesting, moult, males' and females' different calls (the game uses the
+female's loud quack series for both).
+
+## Planned species (Phase 7)
 
 Each will get its own movement component, so none of them is a reskin:
 
-- **Duck:** swimming, water take-off and landing.
 - **Ibis:** probing and wading.
 - **Possum:** branch-network traversal.
 - **Kookaburra:** perch-and-pounce.
@@ -115,3 +149,12 @@ Each must have its park presence confirmed before its in-game text claims it liv
 - Australian Museum, Facebook for birds (Wingtag): https://australian.museum/learn/news/blog/facebook-for-birds/
 - eBird, Lake Parramatta Reserve bird list: https://ebird.org/region/L2556410/bird-list
 - City of Parramatta, eDNA species detection list: https://www.cityofparramatta.nsw.gov.au/sites/council/files/2025-06/eDNA_species_detection_list.pdf
+- Centennial Parklands, Pacific Black Duck: https://www.centennialparklands.com.au/visit/environment/birds/pacific-black-duck
+- Field of Mars EEC, Pacific black duck fact sheet (yurangai): https://fieldofmar-e.schools.nsw.gov.au/fact-sheets/birds/pacific-black-duck-fact-sheet
+- Ducks Unlimited, Dabbling ducks: https://ducks.org/hunting/waterfowl-id/dabbling-ducks
+- Missouri Department of Conservation, Dabblers vs Divers: https://mdc.mo.gov/blogs/discover-nature-notes/dabblers-vs-divers-0
+- Macaulay Library ML224013311, Pacific Black Duck × Mallard at Parramatta Park: https://macaulaylibrary.org/asset/224013311
+- iNaturalist, Parramatta Park and surrounds checklist: https://inaturalist.ala.org.au/check_lists/4370343-Parramatta-Park-and-surrounds--Check-List
+- Avibase, Parramatta bird checklist: https://avibase.bsc-eoc.org/checklist.jsp?region=AUnspa
+- Adelaide Park Lands Association, What bird is that? Pacific Black Duck: https://www.adelaide-parklands.asn.au/blog/2025/9/17/what-bird-is-that-pacific-black-duck
+- Parramatta Park Biodiversity Strategy (2015): https://www.greatersydneyparklands.nsw.gov.au/sites/default/files/2025-02/PPT-Parramatta-Park-Biodiversity-Strategy.pdf

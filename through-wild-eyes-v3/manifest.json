@@ -1,10 +1,11 @@
 {
- "build": "280c3cf1ab",
+ "build": "bad7f5c624",
  "files": [
   "js/ambient.js",
   "js/camera.js",
   "js/clock.js",
   "js/companions.js",
+  "js/ducks.js",
   "js/dynamic.js",
   "js/ecology.js",
   "js/game.js",
@@ -15,6 +16,7 @@
   "js/lab.js",
   "js/life.js",
   "js/models/cockatoo.js",
+  "js/models/duck.js",
   "js/models/flyingfox.js",
   "js/movement.js",
   "js/needs.js",
@@ -27,7 +29,8 @@
   "js/sound.js",
   "js/species.js",
   "js/story.js",
-  "js/utility.js"
+  "js/utility.js",
+  "js/waterfx.js"
  ],
  "shared": {
   "build": "a67140162f",

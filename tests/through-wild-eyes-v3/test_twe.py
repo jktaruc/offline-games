@@ -68,6 +68,7 @@ SKIM = r"""(()=>{const g=window.__twe,E=g.env;document.getElementById('summary')
   a.yaw=a.faceYaw=by;a.pos.set(rp.x,E.waterLevel+0.5,rp.z);a.speed=6;a.vy=0;g.step(15);if(r.stats.drinks>d0&&E.overWater(rp.x,rp.z))ok++;else bad.push(n.id||n.kind);}
  return {n:pts.length,ok,bad}})()"""
 LIFE_JS = (HERE / 'life_script.js').read_text()
+DUCK_JS = (HERE / 'duck_script.js').read_text()
 # Phase 5: utility scores for the AI cockatoos (pure functions, checked directly)
 UTIL = r"""(async()=>{const U=await import('./js/utility.js');const b=(o={})=>{const x=U.newBrain(0,1);Object.assign(x.needs,o.needs||{});Object.assign(x.pers,o.pers||{});x.action='rest';return x;};
  const base={threat:null,storm:0,heat:0,sheltered:false,shaded:false,feeding:true,lookout:true,foragersUnwatched:false,picnic:false,dogNear:false,distFlock:10,night:false};
@@ -164,6 +165,8 @@ async def main():
                 await pg.goto(f'{base}/through-wild-eyes-v3/?q=medium')
                 await pg.wait_for_selector('#ldPicks:not([hidden])', timeout=180000)
                 saves0 = await pg.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('ppark'))")
+                picks = await pg.evaluate("[...document.querySelectorAll('#ldPicks .pick')].map(b=>b.id)")
+                record('loading screen offers all three playable animals (cockatoo, flying-fox, duck)', picks == ['ldCockatoo', 'ldBat', 'ldDuck'], picks)
                 await pg.click('#ldBat'); await pg.wait_for_function('window.TWE.started===true', timeout=20000)
                 st = await pg.evaluate("[window.__twe.animal.species.id, window.__twe.animal.state, document.getElementById('loader').style.display]")
                 record('startup: loading screen offers both animals; choosing the flying-fox starts it hanging in the camp', st == ['flyingfox', 'hang', 'none'], st)
@@ -292,6 +295,19 @@ async def main():
                 C_ = ec['camp']; record('flying-fox camp: a daytime disturbance lifts part of it and it resettles; the fly-out turns towards where trees flower; a storm holds most bats in', C_['lifted'] >= 10 and C_['resettled'] and C_['turned'] and C_['stormOut'] < C_['clearOut'] * 0.4, C_)
                 record('ecosystem is deterministic per day, and stories stay storm-free', ec['det'] and ec['storyQuiet'] == ['quiet', 0], [ec['det'], ec['storyQuiet']])
                 record(f"ecosystem cost per frame (medium, picnic + dogs + joggers, desktop CPU): ecology {ec['ms']['eco']} ms, AI flock {ec['ms']['flock']} ms", ec['ms']['eco'] < 1.0 and ec['ms']['flock'] < 1.0, ec['ms'])
+                # ---- Phase 6: the Pacific black duck
+                dk = await pg.evaluate(DUCK_JS); perf['duck'] = {'ms': dk.get('ms'), 'tris': dk.get('tris')}
+                await pg.evaluate("(()=>{const g=window.__twe;document.getElementById('summary').classList.remove('on');g.setSpecies('duck',{quiet:true});g.setMode('free');g.animal.placeOnWater(g.duckHome.x,g.duckHome.z,1.0);g.rig.set('third');g.step(40)})()"); await pg.evaluate(RENDER); await pg.screenshot(path=str(OUT / 'duck_swimming.png'))
+                if dk.get('err'): record('duck tests ran without errors', False, dk['err'])
+                st_ = dk.get('story', {}); record('Story "River Morning" (duck): paddle, dabble, drink, spring off the water, land on the marked water, find the ducklings and lead them to a quiet bank', st_.get('done') and (st_.get('rec') or {}).get('done'), st_.get('log'))
+                P6 = dk.get('paddle', {}); record('swimming: paddling builds speed and the duck glides on and slows when it stops; holding Shift rushes about twice as fast', 0.6 < P6.get('cruise', 0) < 1.2 and 0 < P6.get('coast1s', 0) < P6.get('cruise', 0) and P6.get('coast4s', 1) < 0.1 and P6.get('rush', 0) > 1.7 * P6.get('cruise', 9) * 0.95, P6)
+                B6 = dk.get('bank', {}); record('banks: the duck walks out up a low bank and walks back into the water (floating on the surface)', isinstance(B6, dict) and B6.get('ashore') == 'ground' and B6.get('backIn') == 'swim' and B6.get('waterLevelOK'), B6)
+                T6 = dk.get('takeoff', {}); record('water take-off: the duck springs up off the water before speeding forward (a dabbler, not a runway take-off)', T6.get('state') == 'fly' and T6.get('up', 0) > 1.2 and T6.get('along', 9) < 3.5, T6)
+                record('water landing: gliding in low over open water with the stick held down lands on the water', dk.get('glideIn', {}).get('state') == 'swim', dk.get('glideIn'))
+                L6 = dk.get('lab', {}); record('Flight Lab (duck): six rings, then a landing on the water at the beacon records a time and medal', L6.get('hits') == 6 and L6.get('result') and L6.get('best'), L6)
+                A6 = dk.get('aiDucks', {}); record('AI ducks: they paddle, dabble and rest on their own; a dog at the water flushes them and they land again on the river; a quack joins them and they paddle behind you', A6.get('onWater') and 'paddle' in A6.get('modes', []) and any('feed' in m for m in A6.get('modes', [])) and A6.get('dog', {}).get('flushed') and A6.get('dog', {}).get('backOnWater') and A6.get('join', {}).get('joined') and A6.get('join', {}).get('following', 0) >= 1, A6)
+                record('duck in Survival starts on the water; a storm objective points to water under the bank trees', dk.get('survival', {}).get('state') == 'swim' and dk.get('storm', {}).get('target') and dk.get('storm', {}).get('onWater'), [dk.get('survival'), dk.get('storm')])
+                record(f"duck cost: player model {dk.get('tris', {}).get('player')} triangles, AI duck {dk.get('tris', {}).get('ai')}; AI ducks {dk.get('ms', {}).get('aiDucks')} ms per frame, water effects {dk.get('ms', {}).get('waterFx')} ms", dk.get('tris', {}).get('ai', 1e9) < 9000 and dk.get('ms', {}).get('aiDucks', 9) < 1.0, dk.get('ms'))
                 bundle = await pg.evaluate("fetch('../parramatta-park-v3/js/vendor/three-bundle.min.js').then(r=>r.text()).then(t=>t.includes('static{'))")
                 record('Safari 15 compatibility: the 3D engine has no class static blocks (needed Safari 16.4)', not bundle, bundle)
                 await ctx.close()

@@ -1,8 +1,9 @@
 // Data-driven species definitions. Movement components read these numbers; they do not hard-code any animal.
 // Values marked (ref) come from published sources (see docs/SPECIES_DESIGN.md). Other values are gameplay tuning
 // chosen to make the motion read correctly, and are labelled as such in the docs.
-import { makeCockatoo } from './models/cockatoo.js?v=280c3cf1ab';
-import { makeFlyingFox } from './models/flyingfox.js?v=280c3cf1ab';
+import { makeCockatoo } from './models/cockatoo.js?v=bad7f5c624';
+import { makeFlyingFox } from './models/flyingfox.js?v=bad7f5c624';
+import { makeDuck } from './models/duck.js?v=bad7f5c624';
 
 export const SPECIES = {
   cockatoo: {
@@ -42,8 +43,25 @@ export const SPECIES = {
     diet: ['nectar', 'pollen', 'native fruit (e.g. figs)'], habitats: ['riverside camp', 'flowering eucalypts', 'fruiting figs', 'river (drinking on the wing)'],
     progression: ['Juvenile', 'First independent flight', 'Experienced forager', 'Established colony member', 'Parent'],
   },
+  duck: {
+    id: 'duck', name: 'Pacific black duck', sci: 'Anas superciliosa', darug: 'yurangai', status: 'playable',
+    blurb: 'A dabbling duck of the river. Paddles and tips up to feed, springs straight up off the water, flies fast and straight, and lands with a skid.',
+    make: detail => makeDuck(detail),
+    size: { length: 0.55, span: 0.9, mass: 1.0, eye: 0.13 },         // 47–60 cm long (ref); wingspan ≈ 0.8–0.95 m
+    schedule: 'diurnal', startTime: 'morning', social: 'pairs and small groups', calls: 'quack',
+    movement: ['swim', 'dabble', 'ground', 'flight', 'water take-off', 'water landing'],
+    camera: { fov: 64, dist: 1.9, height: 0.35, near: 1.4, first: 0.14, cine: 5 },
+    flight: {                                                        // fast, direct flapping flight; little gliding; wide turns; needs speed to stay up
+      cruise: 16, glide: 12, max: 24, min: 7, accel: 2.8, climb: 3.6, sink: 2.6, dive: 7, zoom: 0.6,
+      turn: 1.05, bank: 0.95, flapHz: 5.5, takeoff: { from: ['swim', 'ground'], v: 3.2, vy: 5.2, boost: 1.1 },   // dabblers spring straight up (ref)
+      land: 'water', range: 60, cost: { flap: 0.5, glide: 0.12 }, inertia: 1.3,
+    },
+    ground: { walk: 0.6, run: 1.3, turn: 2.4, gait: 'waddle' },
+    swim: { paddle: 0.75, rush: 1.6, turn: 1.9, drag: 1.1, accel: 1.4, exit: 0.7 },   // gameplay tuning; a skid of a few metres on landing
+    diet: ['seeds of water plants', 'water plants', 'insects and small crustaceans', 'grass seed on banks'], habitats: ['river', 'quiet vegetated banks', 'lawns near water'],
+    progression: ['Duckling', 'Juvenile', 'Independent duck', 'Experienced adult', 'Parent'],
+  },
   // planned species: shown in the picker so the roadmap is visible; not playable yet
-  duck: { id: 'duck', name: 'Pacific black duck', sci: 'Anas superciliosa', status: 'planned', phase: 6, blurb: 'Swimming, dabbling, water take-off and landing.' },
   ibis: { id: 'ibis', name: 'Australian white ibis', sci: 'Threskiornis molucca', status: 'planned', phase: 7, blurb: 'Ground foraging, probing and short flights.' },
   possum: { id: 'possum', name: 'Common brushtail possum', sci: 'Trichosurus vulpecula', status: 'planned', phase: 7, blurb: 'Night climbing along connected canopies.' },
   kookaburra: { id: 'kookaburra', name: 'Laughing kookaburra', sci: 'Dacelo novaeguineae', status: 'planned', phase: 7, blurb: 'Perch-and-pounce hunting and family groups.' },

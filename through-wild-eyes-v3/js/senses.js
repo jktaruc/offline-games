@@ -3,12 +3,16 @@
 //     within 350 m are revealed and their scent glow brightens for a few seconds.
 //   cockatoo "Look around": cockatoos have keen eyesight. Food patches, drinking spots and other cockatoos ahead
 //     (within 150 m, a wide field of view) are marked, and nearby people are flagged.
-// Passive senses discover food that is very close (bat 60 m, cockatoo 25 m) without pressing anything.
+//   duck "Look around": water plants, lawns and drinking spots ahead (within 120 m), other ducks, and people and
+//     dogs near the water are marked.
+// Passive senses discover food that is very close (bat 60 m, cockatoo 25 m, duck 20 m) without pressing anything.
 export const SENSE = {
   flyingfox: { label: 'Sniff', name: 'Sniff the air', range: 350, passive: 60, kinds: ['blossom', 'fig'], fov: Math.PI * 2,
     note: 'Flying-foxes find flowering and fruiting trees by smell and sight. The glow is a game visualisation.' },
   cockatoo: { label: 'Look', name: 'Look around', range: 150, passive: 25, kinds: ['lawn', 'gumnut', 'water', 'scraps'], fov: Math.PI * 1.35,
     note: 'Cockatoos spot food and danger by sight. The markers are a game visualisation.' },
+  duck: { label: 'Look', name: 'Look around', range: 120, passive: 20, kinds: ['weed', 'lawn', 'water'], fov: Math.PI * 1.6,
+    note: 'Ducks watch the water and the banks for food and danger. The markers are a game visualisation.' },
 };
 // returns marker points [{x,y,z,label,kind}] and marks the food found
 export function sense(g, mult = 1) {
@@ -16,10 +20,11 @@ export function sense(g, mult = 1) {
   const inView = (x, z) => { if (S.fov >= Math.PI * 2) return true; const dx = x - a.pos.x, dz = z - a.pos.z, d = Math.hypot(dx, dz) || 1; return (dx * fwd.x + dz * fwd.z) / d > Math.cos(S.fov / 2); };
   for (const n of g.res.nodes) {
     if (!S.kinds.includes(n.kind) || n.uses <= 0) continue; const d = Math.hypot(n.x - a.pos.x, n.z - a.pos.z); if (d > range || !inView(n.x, n.z)) continue;
-    n.found = true; pts.push({ x: n.x, y: n.kind === 'blossom' || n.kind === 'fig' ? n.y + n.r * 0.4 : n.y + 0.3, z: n.z, kind: n.kind, label: n.kind === 'water' ? 'Water' : n.kind === 'lawn' ? 'Seeds' : n.kind === 'gumnut' ? 'Gum nuts' : n.kind === 'fig' ? 'Figs' : n.kind === 'scraps' ? 'Scraps' : 'Blossom' });
+    n.found = true; pts.push({ x: n.x, y: n.kind === 'blossom' || n.kind === 'fig' ? n.y + n.r * 0.4 : n.y + 0.3, z: n.z, kind: n.kind, label: n.kind === 'water' ? 'Water' : n.kind === 'weed' ? 'Water plants' : n.kind === 'lawn' ? 'Seeds' : n.kind === 'gumnut' ? 'Gum nuts' : n.kind === 'fig' ? 'Figs' : n.kind === 'scraps' ? 'Scraps' : 'Blossom' });
   }
-  if (a.species.id === 'cockatoo') {
-    for (const b of g.flock.birds) { const d = b.pos.distanceTo(a.pos); if (d < 220 && inView(b.pos.x, b.pos.z)) pts.push({ x: b.pos.x, y: b.pos.y + 0.4, z: b.pos.z, kind: 'flock', label: 'Cockatoo' }); }
+  if (a.species.id === 'cockatoo' || a.species.id === 'duck') {
+    const mates = a.species.id === 'duck' ? g.ducks?.birds || [] : g.flock.birds, name = a.species.id === 'duck' ? 'Duck' : 'Cockatoo';
+    for (const b of mates) { const d = b.pos.distanceTo(a.pos); if (d < 220 && inView(b.pos.x, b.pos.z)) pts.push({ x: b.pos.x, y: b.pos.y + 0.4, z: b.pos.z, kind: 'flock', label: name }); }
     for (const p of g.life.people) { if (!p.m.visible) continue; const d = Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z); if (d < 40) pts.push({ x: p.pos.x, y: p.pos.y + 2, z: p.pos.z, kind: 'threat', label: 'Person' }); }
     // Phase 5: dogs, picnics and tree crews (seen from further away: they matter more)
     const LB = { dog: 'Dog', crowd: 'Picnic', crew: 'Tree crew' };

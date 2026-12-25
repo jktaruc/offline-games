@@ -1,10 +1,11 @@
 // Chapter toolkit: sets up places, companions and events for Life Story chapters, and cleans them up afterwards.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=280c3cf1ab';
-import { CAMP } from './ambient.js?v=280c3cf1ab';
-import { makeHollows } from './sites.js?v=280c3cf1ab';
-import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=280c3cf1ab';
-import { makeFlyingFox } from './models/flyingfox.js?v=280c3cf1ab';
+import { SPECIES } from './species.js?v=bad7f5c624';
+import { CAMP } from './ambient.js?v=bad7f5c624';
+import { makeHollows } from './sites.js?v=bad7f5c624';
+import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=bad7f5c624';
+import { makeFlyingFox } from './models/flyingfox.js?v=bad7f5c624';
+import { Ducklings, waterNear } from './ducks.js?v=bad7f5c624';
 
 const V = THREE.Vector3;
 export const FLOCK_HOME = { x: 290, z: 236 };
@@ -15,7 +16,8 @@ export class Kit {
   track(o) { this.items.push(o); return o; }
   reset() {
     for (const o of this.items) o.dispose?.(); this.items = [];
-    for (const k of ['parent', 'mate', 'hollows', 'hollow', 'chicks', 'fledgling2', 'mother', 'pup', 'pupHanger', 'pupF', 'walkerObj', 'ringRun', 'patch', 'patch2', 'crecheSpot', 'nest']) this[k] = null;
+    for (const k of ['parent', 'mate', 'hollows', 'hollow', 'chicks', 'fledgling2', 'mother', 'pup', 'pupHanger', 'pupF', 'walkerObj', 'ringRun', 'patch', 'patch2', 'crecheSpot', 'nest', 'landSpot', 'broodAt', 'quietBank']) this[k] = null;
+    this.g.ducklings = null;
     this.env.center = { x: 130, z: 80 }; this.env.radius = 1100; this.walkerWait = 0;
   }
   // sites of one tree that are high enough to be a believable start
@@ -78,6 +80,41 @@ export class Kit {
     this.mother = this.track(new Hanger(this.env, g.scene, SPECIES.flyingfox, s)); g.hud.toast('Your mother is back from foraging', 2500);
   }
   firstNight() { this.g.placeAtStart(this.g.animal); }
+
+  /* ---------------- duck (River Morning) */
+  duckMorning() { const g = this.g; g.placeAtStart(g.animal); g.ducks.reset(g.duckHome); }
+  // river points in the park at a distance from here, open water with room to land
+  riverSpot(from, r0, r1, bank = false) {
+    const g = this.g, env = this.env, ring = g.W.data.F.river.flat().filter(([x, z]) => g.W.inPark(x, z)); let best = null, bs = 1e9;
+    for (const [x, z] of ring) { const d = Math.hypot(x - from.x, z - from.z); if (d < r0 || d > r1) continue;
+      const p = bank ? { x, z } : waterNear(env, x, z, 16); if (!p) continue; const sc = Math.abs(d - (r0 + r1) / 2) + (bank ? 0 : 0); if (sc < bs) { bs = sc; best = p; } }
+    return best;
+  }
+  duckLandSpot() {
+    const g = this.g, a = g.animal, p = this.riverSpot(a.pos, 110, 230) || waterNear(this.env, a.pos.x + 120, a.pos.z, 120); if (!p) return;
+    this.landSpot = { x: p.x, y: this.env.waterLevel, z: p.z };
+    const m = this.marker(new V(p.x, this.env.waterLevel + 0.05, p.z)); m.scale.setScalar(6);
+  }
+  // the brood waits on the water beside a bank a short swim away
+  duckBrood() {
+    const g = this.g, a = g.animal, b = this.riverSpot(a.pos, 30, 80, true) || { x: a.pos.x + 30, z: a.pos.z }, p = waterNear(this.env, b.x, b.z, 20) || { x: a.pos.x + 6, z: a.pos.z };
+    this.broodAt = { x: p.x, z: p.z };
+    const D = new Ducklings(this.env, g.scene, 5, g.fx); D.place(p.x, p.z, a.yaw); g.ducklings = D;
+    this.track({ dispose: () => { D.dispose(); if (g.ducklings === D) g.ducklings = null; } });
+  }
+  // a quiet bank: low enough to walk out on, with nobody about now; re-chosen if people or a dog arrive
+  quiet(x, z) { const T = this.g.eco?.threats || []; return !T.some(t => Math.hypot(t.x - x, t.z - z) < (t.kind === 'dog' ? 50 : t.kind === 'crowd' ? 45 : t.kind === 'crew' ? 60 : 30)); }
+  duckQuietBank(exclude) {
+    const g = this.g, a = g.animal, env = this.env, ring = g.W.data.F.river.flat().filter(([x, z]) => g.W.inPark(x, z)); let best = null, bs = 1e9;
+    for (const [x, z] of ring) { const d = Math.hypot(x - a.pos.x, z - a.pos.z); if (d < 35 || d > 260 || (exclude && Math.hypot(x - exclude.x, z - exclude.z) < 40)) continue;
+      // a bank point you can walk out onto: dry ground within 2 m that is low enough
+      let bank = null; for (let k = 0; k < 8 && !bank; k++) { const t = k * 0.785, bx = x + Math.cos(t) * 2, bz = z + Math.sin(t) * 2; if (!env.overWater(bx, bz) && env.roofAt(bx, bz) === -Infinity && env.floor(bx, bz) < env.waterLevel + 0.6) bank = { x: bx, z: bz }; }
+      if (!bank || !this.quiet(bank.x, bank.z) || !waterNear(env, bank.x, bank.z, 6)) continue;
+      const sc = Math.abs(d - 90); if (sc < bs) { bs = sc; best = bank; } }
+    if (!best) return;
+    if (this.quietMark) this.g.scene.remove(this.quietMark);
+    this.quietBank = best; this.quietMark = this.marker(new V(best.x, env.floor(best.x, best.z) + 0.05, best.z)); this.quietMark.scale.setScalar(4);
+  }
   atCamp() { this.g.placeAtStart(this.g.animal); }
   heat() { const g = this.g; g.timeCard?.('Midday'); g.clock.h = 13.2; g.applyLighting(); g.hud.toast('The afternoon is hot. Bats high in the sun get thirsty fast.', 3200); }
   pupStart() {

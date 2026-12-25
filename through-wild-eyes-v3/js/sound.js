@@ -2,7 +2,8 @@
 //   cockatoo screech — a harsh, noisy, downward-sweeping call;
 //   flying-fox camp — high squabbling chirps;
 //   wingbeats — filtered noise pulses at the species' beat rate (feathers whoosh; the bat's membrane makes a softer, lower flap);
-//   world — a dog's bark, distant thunder and rain (Phase 5).
+//   world — a dog's bark, distant thunder and rain (Phase 5);
+//   duck quacks, duckling peeps and whistling duck wingbeats (Phase 6).
 // Volume groups: ambience (park ambience from v3), effects (wings, grips, steps) and calls. There is no music.
 export class Voices {
   constructor(amb) { this.amb = amb; this.levels = { effects: 0.8, calls: 0.8 }; }
@@ -24,6 +25,7 @@ export class Voices {
   }
   wing(species, strength = 1) {
     if (species === 'cockatoo') this.burst({ f: 900, q: 0.7, dur: 0.13, vol: 0.05 * strength, sweep: 0.5 });
+    else if (species === 'duck') this.burst({ f: 1500, q: 1.4, dur: 0.07, vol: 0.04 * strength, sweep: 0.7 });   // quick, whistling duck wingbeats
     else this.burst({ f: 340, q: 0.9, dur: 0.2, vol: 0.06 * strength, type: 'lowpass', sweep: 0.6 });
   }
   screech(pan = 0, vol = 1) {                         // cockatoo: harsh noisy screech with a downward sweep
@@ -47,7 +49,25 @@ export class Voices {
   }
   grip() { this.burst({ f: 1800, q: 3, dur: 0.06, vol: 0.05 }); this.burst({ f: 500, q: 1, dur: 0.18, vol: 0.04, when: 0.03 }); }
   leaves() { this.burst({ f: 3000, q: 0.5, dur: 0.35, vol: 0.035, type: 'highpass' }); }
-  step(species) { this.burst({ f: species === 'cockatoo' ? 1200 : 700, q: 2, dur: 0.05, vol: 0.025 }); }
+  step(species) { this.burst({ f: species === 'cockatoo' ? 1200 : species === 'duck' ? 500 : 700, q: 2, dur: 0.05, vol: 0.025 }); }
+  // Pacific black duck: a loud, nasal quack, often in a falling series (a stylised approximation)
+  quack(vol = 1, n = 3, pan = 0) {
+    const c = this.ctx, b = this.bus('calls'); if (!c || !b) return; const t0 = c.currentTime;
+    for (let i = 0; i < n; i++) {
+      const t = t0 + i * 0.24, f = 430 * (1 - i * 0.07), o = c.createOscillator(), g = c.createGain(), f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), mix = c.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.08, t); o.frequency.exponentialRampToValueAtTime(f * 0.82, t + 0.17);
+      f1.type = 'bandpass'; f1.frequency.value = 1050; f1.Q.value = 3; f2.type = 'bandpass'; f2.frequency.value = 2400; f2.Q.value = 4; mix.gain.value = 1;
+      const v = 0.16 * vol * (1 - i * 0.12);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.02); g.gain.setValueAtTime(v, t + 0.09); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
+      o.connect(f1); o.connect(f2); f1.connect(mix); f2.connect(mix); mix.connect(g);
+      let out = g; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; } out.connect(b); o.start(t); o.stop(t + 0.22);
+    }
+  }
+  peep(vol = 0.4) {                                   // ducklings: thin, high peeps
+    const c = this.ctx, b = this.bus('calls'); if (!c || !b) return; const t0 = c.currentTime;
+    for (let i = 0; i < 2; i++) { const t = t0 + i * 0.13, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(3400, t); o.frequency.exponentialRampToValueAtTime(2700, t + 0.08);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05 * vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); o.connect(g).connect(b); o.start(t); o.stop(t + 0.1); }
+  }
   splash() { this.burst({ f: 1400, q: 0.6, dur: 0.4, vol: 0.06, sweep: 0.4 }); }
   // Phase 5 world sounds (also synthesised): a dog's bark, distant thunder and a rain bed whose level follows the storm
   bark(vol = 1) {

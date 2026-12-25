@@ -26,6 +26,14 @@ v3 recreation (`../parramatta-park-v3/`), loaded at runtime. Its data sources an
 - **When to revisit:** in Phase 9 polish, if a licensed or commissioned rigged model clearly beats these. The brief
   warns against sinking effort into an automated asset pipeline before it has proved its worth.
 
+## Pacific black duck and ducklings (Phase 6)
+
+Original and procedural (`js/models/duck.js`), built in the same way as the cockatoo: vertex-coloured ellipsoids and feather ribbons merged into one mesh per moving part. The body plumage is a 256 × 256 canvas texture drawn at runtime (shingled brown feathers with fawn fringes); the speculum uses a glossier material. Player detail about 25.5k triangles; AI ducks about 5.4k. The ducklings are a few ellipsoids each. Reference: field marks described by Centennial Parklands and Field of Mars EEC; no image or model was copied.
+
+## Water plants and water effects (Phase 6)
+
+Water plants are instanced leaves and seed heads (`js/resources.js`). Rings and spray are two instanced meshes (`js/waterfx.js`). All procedural.
+
 ## Food and markers
 
 All original and procedural (`js/resources.js`): blossom clusters, fig clusters, seed-head stalks, gum nuts and the scent-glow sprite (a canvas gradient). Sense markers are HTML overlays.
@@ -48,6 +56,8 @@ Everything is synthesised at runtime with the Web Audio API (`js/sound.js`, plus
 - **Flying-fox chatter:** short, high, squabbling sweeps.
 - **Effects:** wingbeats (filtered noise at the species' beat rate; a feather "whoosh" vs a softer, lower membrane
   flap), branch grips, leaf rustles, footsteps, river splashes.
+- **Duck (Phase 6):** a nasal quack series (sawtooth through two band-pass formants, falling in pitch), duckling peeps
+  and quick whistling wingbeats. Stylised approximations.
 - **World (Phase 5):** a dog's bark (two falling sawtooth yaps through a band-pass filter), distant thunder (layered
   low-passed noise, no crack) and a rain bed (looped high-passed noise whose level follows the storm).
 - **Ambience:** wind, river, distant city and generic birdsong, from v3.

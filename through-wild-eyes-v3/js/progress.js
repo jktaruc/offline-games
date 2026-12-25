@@ -8,15 +8,16 @@ export const SKILLS = {
   foraging: { label: 'Foraging', unit: 'feeds', steps: [0, 3, 10, 25, 50, 100], effect: l => `feed ${6 * l}% faster and get ${5 * l}% more from each feed` },
   knowledge: { label: 'Knowing the place', unit: 'places and food spots found', steps: [0, 3, 8, 15, 25, 40], effect: l => `senses reach ${7 * l}% further` },
   social: { label: 'Social confidence', unit: 'calls answered', steps: [0, 2, 6, 15, 30, 60], effect: l => `others answer from ${8 * l} m further away` },
+  swimming: { label: 'Swimming efficiency', unit: '100 m paddled', steps: [0, 3, 8, 20, 40, 80], effect: l => `paddle ${3 * l}% faster for the same effort`, only: ['duck'] },
 };
 export const skillLevel = (k, xp = 0) => { const s = SKILLS[k].steps; let l = 0; while (l + 1 < s.length && xp >= s[l + 1]) l++; return l; };
 export function skillMods(skills = {}) {
   const L = k => skillLevel(k, skills[k]);
-  return { flapCost: 1 - 0.03 * L('flight'), rangeAdd: 2 * L('landing'), feedTime: 1 - 0.06 * L('foraging'), gain: 1 + 0.05 * L('foraging'), sense: 1 + 0.07 * L('knowledge'), joinRange: 60 + 8 * L('social') };
+  return { flapCost: 1 - 0.03 * L('flight'), rangeAdd: 2 * L('landing'), feedTime: 1 - 0.06 * L('foraging'), gain: 1 + 0.05 * L('foraging'), sense: 1 + 0.07 * L('knowledge'), joinRange: 60 + 8 * L('social'), swim: 1 + 0.03 * L('swimming') };
 }
 
 // Field notes. `species` limits a note to one animal's notebook; `src` is shown as the source.
-const SADEW = 'South Australian Department for Environment and Water', NPWS = 'NSW National Parks and Wildlife Service', AM = 'Australian Museum', BL = 'BirdLife Australia', CW = 'ClimateWatch', NSWE = 'NSW Department of Climate Change, Energy, the Environment and Water', FOM = 'Field of Mars Environmental Education Centre', NZB = 'New Zealand Birds Online';
+const CPL = 'Centennial Parklands (Greater Sydney Parklands)', DU = 'Ducks Unlimited', MLIB = 'Macaulay Library (Cornell Lab of Ornithology)', SADEW = 'South Australian Department for Environment and Water', NPWS = 'NSW National Parks and Wildlife Service', AM = 'Australian Museum', BL = 'BirdLife Australia', CW = 'ClimateWatch', NSWE = 'NSW Department of Climate Change, Energy, the Environment and Water', FOM = 'Field of Mars Environmental Education Centre', NZB = 'New Zealand Birds Online';
 export const NOTES = {
   // grey-headed flying-fox
   ff_species: { species: 'flyingfox', cat: 'Species', title: 'Grey-headed flying-fox', text: 'Australia’s largest native bat, with a wingspan of up to about 1 m. It has a grey head, a rusty red-brown collar and fur down to its ankles.', src: NPWS },
@@ -39,6 +40,15 @@ export const NOTES = {
   sc_hollow: { species: 'cockatoo', cat: 'Life', title: 'Nest hollows', text: 'Cockatoos nest in tree hollows, which breeding pairs defend. Hollows take many decades to form in old trees.', src: NZB },
   sc_range: { species: 'cockatoo', cat: 'Behaviour', title: 'Staying local', text: 'Wing-tagged cockatoos in Sydney mostly spend their lives within a 2–5 km range, despite being strong fliers.', src: AM },
   sc_roofs: { species: 'cockatoo', cat: 'Behaviour', title: 'At home in town', text: 'Cockatoos are common around people and can damage timber decking and buildings with their bills.', src: BL },
+  // Pacific black duck
+  dk_species: { species: 'duck', cat: 'Species', title: 'Pacific black duck', text: 'Not black at all: mottled brown, each feather edged with fawn, with bold dark bands across a cream face and a dark crown. The most familiar duck on Sydney’s ponds and rivers.', src: CPL },
+  dk_name: { species: 'duck', cat: 'Culture', title: 'yurangai', text: 'Local Aboriginal peoples may have called the Pacific black duck yurangai, the Darug word for duck.', src: FOM },
+  dk_dabble: { species: 'duck', cat: 'Food', title: 'Dabbling', text: 'Dabbling ducks feed at the surface or tip up, tail in the air, to reach water plants, seeds and small animals in the shallows. They rarely dive.', src: DU },
+  dk_takeoff: { species: 'duck', cat: 'Behaviour', title: 'Straight up', text: 'Dabbling ducks spring straight up off the water, instead of pattering across the surface like diving ducks.', src: DU },
+  dk_speculum: { species: 'duck', cat: 'Species', title: 'The speculum', text: 'A metallic green panel edged with black on the upper wing. It shows clearly in flight and can often be glimpsed on a swimming duck.', src: CPL },
+  dk_land: { species: 'duck', cat: 'Behaviour', title: 'At home on land', text: 'They feed across lawns and playing fields too, sometimes well away from water.', src: CPL },
+  dk_hybrid: { species: 'duck', cat: 'Species', title: 'Mixed ancestry', text: 'Pacific black ducks interbreed with introduced mallards. Hybrids, with odd plumage and yellow legs instead of grey, have been photographed here.', src: `${CPL}; ${MLIB}` },
+  dk_ducklings: { species: 'duck', cat: 'Life', title: 'Ducklings', text: 'Pairs can breed twice in a season and lay large clutches, because many ducklings are taken by predatory birds and eels.', src: CPL },
   // both
   ff_heat: { species: 'flyingfox', cat: 'Behaviour', title: 'Coping with heat', text: 'In extreme heat flying-foxes seek shade, cluster and move lower in their trees. Some fly down to dip their bellies in a river and drink during the day, which they would not normally do.', src: `${NSWE}; ${SADEW}` },
   habitat_shelter: { cat: 'Habitat', title: 'Shelter from storms', text: 'Deep inside a dense crown, close to the trunk, the wind and rain are weaker than out on the open branches.', src: 'Game note' },
@@ -56,6 +66,13 @@ export const MASTERY = {
     { id: 'feeds', label: 'Feeds', tiers: [5, 25, 60], value: r => r.stats.feeds || 0 },
     { id: 'lab', label: 'Flight Lab medal', tiers: [1, 2, 3], value: r => ({ Bronze: 1, Silver: 2, Gold: 3 })[r.records.lab?.medal] || 0, fmt: v => ['none', 'bronze', 'silver', 'gold'][v] },
     { id: 'life', label: 'Life Story chapters', tiers: [1, 3, 5], value: r => r.life?.done?.length || 0 },
+  ],
+  duck: [
+    { id: 'swum', label: 'Distance paddled', tiers: [500, 3000, 10000], value: r => Math.round(r.stats.swum || 0), fmt: v => `${(v / 1000).toFixed(1)} km` },
+    { id: 'splash', label: 'Water landings', tiers: [5, 25, 80], value: r => r.stats.waterLandings || 0 },
+    { id: 'feeds', label: 'Feeds', tiers: [5, 25, 60], value: r => r.stats.feeds || 0 },
+    { id: 'lab', label: 'Flight Lab medal', tiers: [1, 2, 3], value: r => ({ Bronze: 1, Silver: 2, Gold: 3 })[r.records.lab?.medal] || 0, fmt: v => ['none', 'bronze', 'silver', 'gold'][v] },
+    { id: 'story', label: 'River Morning runs completed', tiers: [1, 3, 6], value: r => r.story?.riverMorning?.wins || 0 },
   ],
   flyingfox: [
     { id: 'pollinated', label: 'Trees pollinated', tiers: [2, 10, 30], value: r => r.stats.pollinated || 0 },
