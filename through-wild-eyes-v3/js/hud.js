@@ -1,12 +1,12 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=abf68b99c5';
-import { CAMP } from './ambient.js?v=abf68b99c5';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=abf68b99c5';
-import { SENSE } from './senses.js?v=abf68b99c5';
-import { FOOD } from './resources.js?v=abf68b99c5';
-import { LIFE } from './life.js?v=abf68b99c5';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=abf68b99c5';
+import { SPECIES } from './species.js?v=280c3cf1ab';
+import { CAMP } from './ambient.js?v=280c3cf1ab';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=280c3cf1ab';
+import { SENSE } from './senses.js?v=280c3cf1ab';
+import { FOOD } from './resources.js?v=280c3cf1ab';
+import { LIFE } from './life.js?v=280c3cf1ab';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=280c3cf1ab';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -49,7 +49,7 @@ export class HUD {
     const h = Math.max(0, a.pos.y - Math.max(g.env.floor(a.pos.x, a.pos.z), g.env.overWater(a.pos.x, a.pos.z) ? g.env.waterLevel : -1e9));
     const heading = ((-a.yaw * 180 / Math.PI) % 360 + 360) % 360;
     $('spInfo').textContent = `${DIRS[Math.round(heading / 45) % 8]} · ${h.toFixed(h < 10 ? 1 : 0)} m up · ${Math.round((a.state === 'fly' || a.state === 'approach' ? a.speed : a.walk || 0) * 3.6)} km/h`;
-    $('clock').textContent = (g.mode === 'survival' ? `Day ${g.clock.day} · ` : '') + g.clock.text;
+    $('clock').textContent = (g.mode === 'survival' ? `Day ${g.clock.day} · ` : '') + g.clock.text + (g.weatherText ? ` · ${g.weatherText}` : '');
     $('place').textContent = g.placeText || '';
     const N = g.needs; $('needs').hidden = !N.on;
     if (N.on) for (const k of NEED_KEYS) { const el = $('nd_' + k), val = k === 'energy' ? a.energy : N.v[k]; el.querySelector('b').style.width = val.toFixed(0) + '%'; el.classList.toggle('low', val < 20); }

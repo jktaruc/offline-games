@@ -154,15 +154,14 @@ perched/ground ──(rest timer runs out, not night) or (player within 1.2–2.
 
 - Birds occasionally screech when the player is within 70 m.
 - When the player screeches, nearby birds answer with a 60 % chance.
-- The flock's home range drifts towards a cockatoo player who stays nearby. This is the seed of "join a flock" in
-  Phase 5.
+- The flock's home range drifts towards a cockatoo player who stays nearby.
 - At night the birds stay roosted.
 - **Level of detail:** within 120 m a bird updates every frame; beyond that, every 4th frame, and its pose is animated
   at a quarter of the rate. Beyond 250 m it is hidden.
 
 ### Human activity and other wildlife
 
-These come from v3's `ParkLife`, unchanged:
+These come from v3's `ParkLife` (the module is unchanged; Phase 5 moves the ibis' home points at runtime):
 
 - 9 walkers and cyclists on real paths.
 - 7 ibis on the lawns, which walk away from an animal on the ground.
@@ -223,22 +222,67 @@ route changes.
   lookout perches (kookaburra), and connected canopy paths for possums (from the same branch data and neighbouring
   crowns).
 
-### AI behaviour states (Phase 5)
+### AI behaviour (built in Phase 5)
 
-The states are: rest, explore, forage, drink, sleep, socialise, flee, return to shelter, protect nest, follow flock,
-investigate, and species-specific actions.
+**AI cockatoos** (`js/utility.js`, `js/ambient.js`). In the home range each bird decides for itself:
 
-- The model is lightweight utility AI. Each state scores from needs, time of day, distance and threats. This gives
-  each species its own daily routine.
-- Distant animals are simulated in aggregate: a camp count, flock centroids. Only nearby animals run full
-  controllers.
+| Action | Scores higher when | What the bird does |
+|---|---|---|
+| flee | a threat is inside its flight distance | flies up and away; ground birds within 30 m follow |
+| shelter | a storm is building and it is exposed | flies to a branch deep in a dense crown, near the trunk |
+| shade | the afternoon is hot and it is in the sun | moves low inside a crown |
+| drink | it is thirsty (more so in heat) | lands on the river bank |
+| forage | it is hungry, at feeding times, with a lookout up | feeds on a known lawn or gum-nut patch, joining flockmates |
+| scavenge | it is hungry and bold, and the flock knows of a picnic | lands 2.6–3.4 m from the blanket |
+| lookout | flockmates feed on the ground with nobody watching | perches high near them |
+| regroup | it is far from the flock (sociable birds more so) | flies back to the others |
+| explore | it is rested and curious | visits another tree; may find new food, or checks out a new picnic |
+| rest | it is tired, at night, or nothing else scores | stays put |
 
-### Environmental events (Phase 5)
+- Needs drift with what the bird does: feeding fills food, drinking fills water, flying spends energy.
+- **Flight distance** is the threat's reach (a person 7–10 m, a dog 12–26 m, a crowd 8 m, a crew its tree plus
+  14 m) multiplied by 1.3 − 0.6 × boldness. Perched birds ignore everything but a crew. A bird feeding on picnic scraps
+  tolerates the picnickers.
+- The flock keeps a memory of food: lawns and gum nuts within 170 m of home at the start; exploring birds add more.
+- Stories still steer the whole flock with modes (forage, follow, roost); threats flush birds in every mode.
+- The roost is the tallest big gum near home, or the next tallest if a crew has fenced it off.
+
+**Flying-fox camp.** A storm cuts the fly-out to about 15 % of the usual 110 bats. About 65 % of outgoing bats head for
+trees in flower, so the stream's direction follows flowering. A daytime disturbance (a chasing dog, a crowd or a crew
+within 55 m of the camp) lifts 10–25 bats for 30–55 s, at most once every 90 s. Above 0.7 heat, a bat leaves every
+14–28 s to belly-dip in the river and returns. Grey-headed flying-foxes do drink by day in heatwaves, which they would
+not normally do, and seek shade lower in their trees (South Australian Department for Environment and Water; NSW
+Department of Climate Change, Energy, the Environment and Water).
+
+**Ibis.** The shared park's ibis are not changed; only their home and target points are moved at runtime. Within 140 m
+of a seated picnic they wait in a ring 4 m + 0.6 m per seated person from the blanket. When the picnic packs up they
+walk onto the blanket spot. They hurry away from a dog within 6 m (10 m if it is chasing).
+
+### Human activity (built in Phase 5)
+
+| Activity | When | Threat reach |
+|---|---|---|
+| Park walkers and cyclists (shared) | all day | 7 m (9 m cyclists) |
+| Joggers | 6:00–9:00 and 17:00–19:30 | 10 m |
+| Dog walkers | 6:30–9:30 and 16:20–19:00; off the lead on about half of days | dog 12 m on the lead, 18 m off, 26 m chasing |
+| Picnic, 3–6 people | weekends, and about half of weekdays, around midday | crowd 8 m |
+| Tree crew | about 40 % of weekdays, 8:00–14:30 | tree crown + 14 m |
+
+Everything comes from one seeded plan per game day. Activities start out of the player's view.
+
+### Environmental events (built in Phase 5)
 
 Events come out of the systems rather than being scripted:
 
-- A storm reduces visibility and pushes flying-foxes onto other foraging routes.
-- A crowded picnic area changes where ibis forage.
-- A dog off-lead flushes ground birds.
-- Heat sends animals into shade.
-- Maintenance work closes a canopy route.
+- A storm dims the light, thickens fog, brings rain and gusts, holds the camp in, and moves flowering afterwards, so
+  the flying-fox route changes.
+- A crowded picnic moves where ibis forage and draws bold cockatoos.
+- An off-lead dog flushes ground birds and can lift part of the camp.
+- Heat sends animals into shade, and some flying-foxes to the river.
+- A tree crew closes a tree; birds keep clear and the flock may roost elsewhere.
+
+### Level of detail
+
+- AI cockatoos: every frame within 120 m, every 4th frame beyond, hidden beyond 250 m.
+- People and dogs: hidden and not animated beyond 230 m (shared park walkers beyond 160 m).
+- The camp is one instanced roost mesh plus up to 120 flying silhouettes.

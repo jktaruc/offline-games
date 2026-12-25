@@ -290,7 +290,7 @@ export class Animal {
     if (id === 'climb' && this.climbM) { const ti = this.ground.trunkAhead(this, env); if (ti === null) return false; this.climbM.start(this, ti, env); this.state = 'climb'; return true; }
     if (id === 'hangnear' && this.state === 'climb') { const s = env.branches.nearest(this.pos, this.yaw, 3.5, 'bottom', 0.01); if (!s) return false; this.approachTarget = { site: s }; this.placeOnSite(s); this.emit('grip'); return true; }
     if ((id === 'land' || id === 'perchAt') && this.state === 'fly') {
-      const site = opts.site || this.target(); if (!site) return false;
+      const site = opts.site || this.target(); if (!site || env.branches.closed?.has(site.tree)) return false;   // a fenced-off tree (Phase 5)
       const k = this.contact; this.approachTarget = { site, kind: k, pos: (k === 'top' ? site.top : site.bottom).clone(), yaw: site.yaw };
       this.approachM.start(this, this.approachTarget, env); this.state = 'approach'; this.emit('approach'); return true;
     }

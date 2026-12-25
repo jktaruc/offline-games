@@ -210,9 +210,60 @@ Schema 4, with a 3 → 4 migration. It adds the Life Story record, field notes, 
 - The wing beat is symmetric.
 - Save migration 3 → 4 keeps progress.
 
+## Phase 5: ecosystem (done)
+
+The world now runs on its own, and animals react to it rather than to scripts. One seeded plan per game day (`js/ecology.js`) decides the weather, the afternoon heat, the day's people and how flowering moves, so a day replays the same way.
+
+### Wildlife AI
+
+- **AI cockatoos run utility AI** (`js/utility.js`). Each bird has its own needs (food, water, energy) and a seeded personality (boldness, curiosity, sociability). At each decision it scores shelter, shade, drink, forage, scavenge, lookout, regroup, explore and rest, and takes the best, with a small bias towards what it is already doing. Story modes still steer the whole flock (forage, follow, roost).
+- **Threats are judged per bird.** Every person, jogger, dog, picnic and tree crew is a threat with its own reach. A bird's flight distance is that reach scaled by boldness, so bold birds let people come closer. Perched birds only mind a crew's noise. When one ground bird flees, the others within 30 m go too.
+- **Flock memory.** The flock knows the food near home. Exploring birds add new feeding spots, and a picnic within 60 m is noticed. Feeding birds draw their flockmates to the same patch.
+- **Flying-fox camp.** A storm holds most of the colony in at dusk. The fly-out heads for trees in flower, so its direction moves when flowering moves (for example after a storm). A chasing dog, a crowd or a tree crew near the camp in daylight lifts 10–25 bats, which circle and resettle. On a very hot day a few bats fly down to belly-dip and drink in daylight, a sign of heat stress.
+- **Ibis** (the shared park's birds) wait in a ring round a seated picnic, further out the more people sit there, walk in for the crumbs when the people leave, and hurry away from a dog.
+
+### Human activity
+
+- **Picnics** (weekends and some weekdays): a group walks in from the nearest path, spreads a blanket and sits. Scraps appear for bold cockatoos.
+- **Dog walkers** in the morning and evening, on park paths. An off-lead dog roams and chases ground birds and barks.
+- **Joggers** in the morning and evening.
+- **A tree crew** on some weekdays: a van with a raised platform, two workers in hi-vis and a ring of cones close one big gum for the day. Nothing can land in it, and the flock roosts in another tall gum if it was theirs.
+- People and dogs arrive out of the player's sight. Beyond 230 m they are hidden.
+
+### Weather and heat
+
+- **Storms** roll in on some afternoons when time flows; with time standing still, one passes every 6–10 minutes. The sky darkens, fog thickens, rain falls (500–1,800 drops by preset), gusts bend the trees and drift a flying animal, and distant thunder rumbles. There is no lightning flash. After a storm some gums finish flowering and others open.
+- **Heat** follows the hour and the day's maximum. Shade halves its effect on water loss.
+- New setting **Weather: Changing (storms roll in)**, now the default. Stories and Life Story chapters stay storm-free and crew-free, and their dogs stay on the lead, so scripted steps stay fair. The Flight Lab and the benchmark have no events.
+
+### Gameplay
+
+- New optional objectives come from the world: **shelter before a storm** (replaces the current objective), **rest in the shade** on a hot afternoon, **grab picnic scraps**, **warn the flock** when a dog heads for it (screech from a lookout perch), and **find the new flowering** after a storm (flying-fox).
+- Safety now reacts to dogs, crowds, a crew's noise and being out in a storm. Flying into storm gusts costs extra energy.
+- Toasts tell you about nearby events: a picnic, an off-lead dog, a tree crew, the flock finding food or being flushed, the camp lifting.
+- The clock shows the weather ("Storm building", "Storm", "Clearing", "Hot").
+- New field notes: *Coping with heat* (flying-fox; NSW Department of Climate Change, Energy, the Environment and Water; South Australian Department for Environment and Water), and two game notes, *Shelter from storms* and *Sharing the park*.
+- New synthesised sounds: a dog's bark, thunder and rain.
+
+### Saves
+
+- Schema 5. A save on the old default weather ("calm") moves to "changing"; a chosen "breezy" or "windy" is kept. Explorer saves are not touched.
+
+### Tests
+
+- Utility scores: storm → shelter, heat → shade, thirst → drink, hunger → forage (less without a lookout), bold and hungry → picnic scraps, timid with a dog about → not; lookout, regroup, rest at night; flight distance shrinks with boldness.
+- Storm: gusts, rain and dim light; the shelter objective takes over and completes; AI birds shelter; flowering moves afterwards.
+- A fenced-off tree refuses a landing.
+- An off-lead dog flushes the ground-feeding flock; a screech from a lookout warns them in time.
+- Picnic: scraps, the flock spots them, ibis wait round the blanket, a bold hungry cockatoo takes scraps, the picnic packs up.
+- Exploring adds food to the flock's memory.
+- Camp: disturbance and resettling, fly-out direction follows flowering, a storm holds bats in.
+- The day plan is deterministic, and stories stay storm-free.
+- Cost per frame of the ecology and the AI flock, measured.
+- Save migration 4 → 5.
+
 ## Next
 
-- **Phase 5:** utility AI, human activity reactions and emergent events (a crowded picnic lawn, a storm, flowering shifting between trees). This is where the Phase 4 dynamic objectives get their world events.
 - **Phase 6:** the duck. A new water movement component: swimming, water take-off and landing.
 - **Phase 7:** ibis, possum, kookaburra and water dragon, one at a time.
 - **Phase 8:** remaining modes, prioritised by play quality.

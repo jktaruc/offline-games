@@ -68,6 +68,66 @@ SKIM = r"""(()=>{const g=window.__twe,E=g.env;document.getElementById('summary')
   a.yaw=a.faceYaw=by;a.pos.set(rp.x,E.waterLevel+0.5,rp.z);a.speed=6;a.vy=0;g.step(15);if(r.stats.drinks>d0&&E.overWater(rp.x,rp.z))ok++;else bad.push(n.id||n.kind);}
  return {n:pts.length,ok,bad}})()"""
 LIFE_JS = (HERE / 'life_script.js').read_text()
+# Phase 5: utility scores for the AI cockatoos (pure functions, checked directly)
+UTIL = r"""(async()=>{const U=await import('./js/utility.js');const b=(o={})=>{const x=U.newBrain(0,1);Object.assign(x.needs,o.needs||{});Object.assign(x.pers,o.pers||{});x.action='rest';return x;};
+ const base={threat:null,storm:0,heat:0,sheltered:false,shaded:false,feeding:true,lookout:true,foragersUnwatched:false,picnic:false,dogNear:false,distFlock:10,night:false};
+ const fed={needs:{food:0.95,water:0.95,energy:0.95}}, c=(o)=>({...base,...o});
+ return {
+  storm:U.choose(b(fed),c({storm:0.9})), stormSheltered:U.choose(b(fed),c({storm:0.9,sheltered:true})),
+  heat:U.choose(b(fed),c({heat:0.95})), thirsty:U.choose(b({needs:{food:0.95,water:0.1,energy:0.9}}),c({})),
+  hungry:U.choose(b({needs:{food:0.1,water:0.9,energy:0.9}}),c({})), hungryNoLookout:U.score(b({needs:{food:0.1}}),c({lookout:false})).forage<U.score(b({needs:{food:0.1}}),c({})).forage,
+  boldScraps:U.choose(b({needs:{food:0.1,water:0.9,energy:0.9},pers:{bold:0.95}}),c({picnic:true,feeding:false})),
+  timidScrapsDog:U.score(b({needs:{food:0.1},pers:{bold:0.25}}),c({picnic:true,dogNear:true})).scavenge<0.1,
+  lookout:U.choose(b(fed),c({foragersUnwatched:true})), regroup:U.choose(b({...fed,pers:{social:0.9}}),c({distFlock:140})), night:U.choose(b({needs:{food:0.4,water:0.6,energy:0.9}}),c({night:true})),
+  flightBold:+U.flightDistance(b({pers:{bold:0.9}}),{r:12,kind:'dog'},false).toFixed(1), flightTimid:+U.flightDistance(b({pers:{bold:0.25}}),{r:12,kind:'dog'},false).toFixed(1),
+  perchedIgnoresDog:U.flightDistance(b(),{r:26,kind:'dog'},true)===0, perchedMindsCrew:U.flightDistance(b(),{r:20,kind:'crew'},true)>0}})()"""
+# Phase 5: the ecosystem in play (storm, closed tree, dog, warning, picnic and ibis, camp, determinism, cost per frame)
+ECO = r"""(()=>{const g=window.__twe,E=g.eco,F=g.flock,out={};document.getElementById('summary').classList.remove('on');g.setSpecies('cockatoo',{quiet:true});g.setMode('free');g.clock.set(8,0);g.applyLighting();g.dyn.cur=null;g.dyn.next=1e9;F.mode='wander';F.joinedOnce=false;
+ const a=g.animal; out.mode=E.mode; out.noteSrc=!!(g.hud&&true);
+ // storm: gusts, rain, dim light, the shelter objective takes over; exposed AI birds go for shelter; the player shelters and it completes
+ const sun0=g.W.atmo.sun.intensity, ws0=g.updateWind(); a.act('takeoff'); g.step(10); E.forced.storm=1; g.step(30);
+ out.storm={phase:E.weather.phase,rain:E.rain.visible,gustUp:g.updateWind()>ws0+3,dim:g.W.atmo.sun.intensity<sun0*0.5,obj:g.dyn.cur&&g.dyn.cur.id,hud:g.weatherText};
+ for(const b of F.birds){b.brain.rest=0;b.brain.u.action='rest';} g.step(600); out.storm.birds=F.birds.map(b=>(b.brain.u.action==='shelter'||E.sheltered(b))?1:0).reduce((x,y)=>x+y,0)+'/'+F.birds.length;
+ const ss=E.shelterSite(a.pos,160,false,'top',0.02); a.placeOnSite(ss); const d0=g.dyn.done; g.step(330); out.storm.sheltered=E.sheltered(a); out.storm.done=g.dyn.done>d0; out.storm.note=g.save.codex.includes('habitat_shelter');
+ E.forced.storm=0; g.step(60); delete E.forced.storm; out.storm.after=E.weather.phase; out.storm.flowering=E.log.some(l=>l.flowering==='storm'&&l.started.length>0&&l.finished.length>0);
+ // a fenced-off tree refuses a landing and is skipped by branch search
+ a.act('takeoff'); g.step(20); const s=g.env.branches.nearest(a.pos,a.yaw,60,'top',0.02); E.closed.add(s.tree); out.closed=[a.act('perchAt',{site:s})===false, g.env.branches.nearest(s.top,0,2,'top',0.005)?.tree!==s.tree]; E.closed.delete(s.tree);
+ // an off-lead dog flushes the ground-feeding flock (their own flight distance), and the flock reports it
+ const lawn=g.res.nodes.find(n=>n.kind==='lawn'); const toGround=()=>{for(const b of F.birds){b.placeOnGround(lawn.x+Math.random()*3,lawn.z+Math.random()*3,0);b.brain.foraging=true;b.brain.rest=40;b.brain.flush=false;}};
+ F.mode='wander'; toGround(); g.step(5); const ev0=F.events.length; E.forced.dogs=true; E.forced.offLead=true; g.step(3); const D=E.humans.dogs[0];
+ D.pos.set(lawn.x+30,0,lawn.z); D.dpos.set(lawn.x+12,0,lawn.z); g.step(150); out.dog={n:E.humans.dogs.length,up:F.birds.filter(b=>b.state!=='ground').length+'/'+F.birds.length,event:F.events.slice(ev0).some(e=>e.type==='flush'&&e.kind==='dog')};
+ // the player warns the flock in time: screech near them while the dog is still 40 m off
+ const ps=g.env.branches.nearest(new a.pos.constructor(lawn.x,g.env.H(lawn.x,lawn.z)+10,lawn.z),0,40,'top',0.02); a.placeOnSite(ps);
+ toGround(); D.pos.set(lawn.x+70,0,lawn.z); D.dpos.set(lawn.x+40,0,lawn.z); D.chase=null; D.chaseT=1e9; D.roam={x:lawn.x+40,z:lawn.z}; g.step(2); g.dyn.cur=null; g.dyn.dogT=-1e9; g.dyn.urgAcc=0; g.dyn.update(0.1); out.dog.obj=g.dyn.cur&&g.dyn.cur.id;
+ const dd0=g.dyn.done; g.onAction('call'); g.step(40);
+ out.dog.warned=F.birds.filter(b=>b.state!=='ground').length+'/'+F.birds.length; out.dog.objDone=g.dyn.done>dd0;
+ delete E.forced.dogs; delete E.forced.offLead; D.leaving=true; D.pos.set(9999,0,9999); g.step(5); g.dyn.cur=null;
+ // picnic: scraps appear, the flock spots them, ibis gather round the blanket, a bold hungry bird goes for the scraps; the picnic packs up
+ g.clock.set(12,0); g.applyLighting(); E.humans.clear(); F.mode='wander'; F.joinedOnce=false; E.forced.picnic=true; E.forced.picnicAt={x:lawn.x+3,z:lawn.z}; g.step(20);
+ for(const b of F.birds){const st=g.env.branches.nearest(new a.pos.constructor(lawn.x+3,g.env.H(lawn.x,lawn.z)+10,lawn.z+(Math.random()-0.5)*20),0,60,'top',0.02);if(st)b.placeOnSite(st);b.brain.rest=5;} const P=E.humans.picnic; out.picnic={on:!!P,scraps:g.res.nodes.some(n=>n.kind==='scraps'&&n.uses>0)};
+ g.step(1500); out.picnic.seated=P.state; out.picnic.spotted=F.known.has('scraps:picnic'); const ib=g.life.birds.filter(b=>b.atPicnic); out.picnic.ibis=ib.length;
+ const ring=4+P.people.filter(p=>p.state==='sit').length*0.6; out.picnic.ibisRing=ib.every(b=>{const d=Math.hypot(b.tx-P.x,b.tz-P.z);return d>=ring-0.01&&d<=ring+5.01;});
+ for(const b of F.birds){b.brain.u.pers.bold=0.95;b.brain.u.needs.food=0.05;b.brain.rest=0;b.brain.u.action='rest';} let scav=0;
+ for(let k=0;k<75;k++){g.step(30);scav=Math.max(scav,F.birds.filter(b=>b.state==='ground'&&Math.hypot(b.pos.x-P.x,b.pos.z-P.z)<5).length);}
+ out.picnic.birds=F.birds.map(b=>b.brain.u.action+':'+b.state+':'+Math.round(Math.hypot(b.pos.x-P.x,b.pos.z-P.z))); out.picnic.scavenging=scav;
+ const sc=g.dyn.candidates().find(x=>x.id==='scraps'); out.picnic.objective=!!sc;
+ E.forced.picnic=false; delete E.forced.picnicAt; g.step(60); delete E.forced.picnic; out.picnic.leaving=!E.humans.picnic||E.humans.picnic.state==='leaving';
+ // exploring: a bird that reaches a tree near food the flock didn't know about adds it to the flock's memory
+ const far=g.res.nodes.find(n=>n.kind==='lawn'&&!F.known.has(n.id)); if(far){const b=F.birds[0];b.placeOnSite(g.env.branches.nearest(new a.pos.constructor(far.x,g.env.H(far.x,far.z)+10,far.z),0,60,'top',0.02));b.brain.exploring=true;const e0=F.events.length;g.step(4);out.discover=F.known.has(far.id)&&F.events.slice(e0).some(e=>e.type==='discover');} else out.discover='none unknown';
+ // the camp: a daytime disturbance lifts part of it, which resettles; flowering steers the fly-out; a storm holds most bats in
+ const C=g.camp,Cp=a.pos; C.liftCool=0; C.update(0.1,0,Cp,null,{threat:{kind:'dog'}}); out.camp={lifted:C.circling}; for(let i=0;i<70*20;i++)C.update(0.05,0,Cp,null,{}); out.camp.resettled=C.circling===0;
+ const c0=C.sites[0].top, fA=[{x:c0.x+700,z:c0.z}], fB=[{x:c0.x,z:c0.z+700}]; for(let i=0;i<60*20;i++)C.update(0.05,1,Cp,null,{food:fA}); const hA=C.heading(); for(let i=0;i<150*20;i++)C.update(0.05,1,Cp,null,{food:fB}); const hB=C.heading();
+ out.camp.headings=[hA&&+hA.brg.toFixed(2),hB&&+hB.brg.toFixed(2)]; out.camp.turned=!!(hA&&hB)&&Math.abs(Math.atan2(Math.sin(hA.brg-hB.brg),Math.cos(hA.brg-hB.brg)))>1;
+ for(let i=0;i<300*20;i++)C.update(0.05,0,Cp,null,{}); out.camp.dayEmpty=C.active; for(let i=0;i<60*20;i++)C.update(0.05,1,Cp,null,{storm:1}); out.camp.stormOut=C.active; for(let i=0;i<60*20;i++)C.update(0.05,1,Cp,null,{storm:0}); out.camp.clearOut=C.active;
+ for(let i=0;i<300*20;i++)C.update(0.05,0,Cp,null,{});
+ // the same day plays out the same way; stories stay quiet (no storms) even with changing weather
+ out.det=JSON.stringify(E.planFor(9))===JSON.stringify(E.planFor(9))&&JSON.stringify(E.planFor(9))!==JSON.stringify(E.planFor(10));
+ g.setMode('story'); E.cycle={phase:'storm',t:0,len:150}; g.step(10); out.storyQuiet=[E.mode,E.weather.storm]; document.getElementById('summary').classList.remove('on'); g.setMode('free');
+ // cost per frame with a picnic, dogs and joggers about
+ g.clock.set(11.5,0); E.forced.picnic=true; E.forced.dogs=true; E.forced.joggers=true; g.step(30); let t0=performance.now(); for(let i=0;i<300;i++)E.update(1/30); out.ms={eco:+((performance.now()-t0)/300).toFixed(3)};
+ t0=performance.now(); for(let i=0;i<300;i++)F.update(1/30,g.camera,a,{night:false,people:g.life.people},null); out.ms.flock=+((performance.now()-t0)/300).toFixed(3);
+ E.forced={}; E.humans.clear(); g.clock.set(8,0); g.applyLighting(); return out})()"""
+
 
 COCK_STORY = r"""(()=>{const g=window.__twe,E=g.env;document.getElementById('summary').classList.remove('on');g.setSpecies('cockatoo',{quiet:true});g.setMode('story');const a=g.animal,S=g.story,f=S.flags;
  const t0=a.site.tree;g.onAction('primary-down');g.step(30);let s=null,k=0;while((!s||s.tree===t0)&&k++<40){g.step(5);s=E.branches.nearest(a.pos,a.yaw,60,'top',0.02);} a.act('perchAt',{site:s});k=0;while(a.state==='approach'&&k++<600)g.step(1);g.step(2);
@@ -217,6 +277,21 @@ async def main():
                     chs = [c for c in lr if 'ch' in c]; after = next((c['after'] for c in lr if 'after' in c), {}); lin = next((c['lineage'] for c in lr if 'lineage' in c), '')
                     record(f'Life Story ({sp}): all 5 chapters play through, then the story continues as the next generation', len(chs) == 5 and all(c['done'] for c in chs) and after.get('gen') == 2 and after.get('chapter') == 0 and 'Continue as your' in lin,
                            [(c['ch'], c['done'], c.get('step')) for c in chs] + [after] + [c['log'] for c in chs if not c['done']])
+                # ---- Phase 5: ecosystem
+                ut = await pg.evaluate(UTIL)
+                record('utility AI: storms send birds to shelter, heat to shade, thirst to water, hunger to forage (a lookout matters); bold hungry birds risk picnic scraps, timid ones not with a dog about', ut['storm'] == 'shelter' and ut['stormSheltered'] == 'rest' and ut['heat'] == 'shade' and ut['thirsty'] == 'drink' and ut['hungry'] == 'forage' and ut['hungryNoLookout'] and ut['boldScraps'] == 'scavenge' and ut['timidScrapsDog'], ut)
+                record('utility AI: a fed bird keeps lookout over unwatched foragers, regroups when far from the flock, rests at night; flight distance shrinks with boldness and perched birds only mind a crew', ut['lookout'] == 'lookout' and ut['regroup'] == 'regroup' and ut['night'] == 'rest' and ut['flightBold'] < ut['flightTimid'] and ut['perchedIgnoresDog'] and ut['perchedMindsCrew'], ut)
+                ec = await pg.evaluate(ECO); perf['ecosystem_ms'] = ec.get('ms')
+                S_ = ec['storm']; record('storm: gusts rise, rain falls and the light dims; "shelter" replaces the objective and completes once sheltered; AI birds take shelter', S_['phase'] == 'storm' and S_['rain'] and S_['gustUp'] and S_['dim'] and S_['obj'] == 'storm' and S_['hud'] == 'Storm' and S_['sheltered'] and S_['done'] and S_['birds'].split('/')[0] == S_['birds'].split('/')[1] and S_['note'], S_)
+                record('after a storm: flowering moves (some gums finish, others open), so food changes', S_['after'] == 'clear' and S_['flowering'], S_)
+                record('tree crew: a fenced-off tree refuses a landing and branch search skips it', ec['closed'] == [True, True], ec['closed'])
+                D_ = ec['dog']; n_ = lambda x: x.split('/')
+                record('dogs: an off-lead dog flushes the ground-feeding flock; a screech from a lookout warns them before it arrives (objective completes)', n_(D_['up'])[0] == n_(D_['up'])[1] and D_['event'] and D_['obj'] == 'dogwarn' and n_(D_['warned'])[0] == n_(D_['warned'])[1] and D_['objDone'], D_)
+                P_ = ec['picnic']; record('picnic: scraps appear and the flock spots them; ibis wait in a ring round the blanket; a bold hungry cockatoo goes for the scraps; the picnic packs up', P_['on'] and P_['scraps'] and P_['seated'] == 'seated' and P_['spotted'] and P_['ibis'] >= 1 and P_['ibisRing'] and P_['scavenging'] >= 1 and P_['objective'] and P_['leaving'], P_)
+                record('exploring: a bird that finds food the flock did not know about adds it to the flock memory', ec['discover'] is True, ec['discover'])
+                C_ = ec['camp']; record('flying-fox camp: a daytime disturbance lifts part of it and it resettles; the fly-out turns towards where trees flower; a storm holds most bats in', C_['lifted'] >= 10 and C_['resettled'] and C_['turned'] and C_['stormOut'] < C_['clearOut'] * 0.4, C_)
+                record('ecosystem is deterministic per day, and stories stay storm-free', ec['det'] and ec['storyQuiet'] == ['quiet', 0], [ec['det'], ec['storyQuiet']])
+                record(f"ecosystem cost per frame (medium, picnic + dogs + joggers, desktop CPU): ecology {ec['ms']['eco']} ms, AI flock {ec['ms']['flock']} ms", ec['ms']['eco'] < 1.0 and ec['ms']['flock'] < 1.0, ec['ms'])
                 bundle = await pg.evaluate("fetch('../parramatta-park-v3/js/vendor/three-bundle.min.js').then(r=>r.text()).then(t=>t.includes('static{'))")
                 record('Safari 15 compatibility: the 3D engine has no class static blocks (needed Safari 16.4)', not bundle, bundle)
                 await ctx.close()
@@ -229,17 +304,24 @@ async def main():
                 await pg.evaluate("localStorage.setItem('twe-v3-save', JSON.stringify({current:'flyingfox', settings:{assist:false}, species:{flyingfox:{flights:3}}}))")
                 await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1&q=low'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
                 m = await pg.evaluate("(()=>{const s=window.__twe.save;return [s.schema,s.current,s.settings.assist,s.settings.weather,s.species.flyingfox.flights,typeof s.species.flyingfox.records,typeof s.species.flyingfox.stats]})()")
-                record('save migration: an unversioned save upgrades to schema 4 and keeps its data', m == [4, 'flyingfox', False, 'calm', 3, 'object', 'object'], m)
+                record('save migration: an unversioned save upgrades to schema 5 and keeps its data', m == [5, 'flyingfox', False, 'changing', 3, 'object', 'object'], m)
                 await pg.goto(f'{base}/through-wild-eyes-v3/?fallback=1')          # leave the running game first (it saves on exit)
                 await pg.evaluate("localStorage.setItem('twe-v3-save', JSON.stringify({schema:2,current:'cockatoo',settings:{meters:true,assist:true},species:{cockatoo:{flights:5,records:{},skills:{},discoveries:['ogh']}}}))")
                 await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1&q=low'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
                 m2 = await pg.evaluate("(()=>{const s=window.__twe.save;return [s.schema,s.settings.freeNeeds,'meters' in s.settings,s.settings.intensity,s.species.cockatoo.flights,s.species.cockatoo.discoveries[0],s.species.cockatoo.stats.feeds,window.__twe.needs.level]})()")
-                record('save migration 2→4: "show energy" becomes relaxed Free Roam needs; progress kept', m2 == [4, True, False, 'normal', 5, 'ogh', 0, 'relaxed'], m2)
+                record('save migration 2→5: "show energy" becomes relaxed Free Roam needs; progress kept', m2 == [5, True, False, 'normal', 5, 'ogh', 0, 'relaxed'], m2)
                 await pg.goto(f'{base}/through-wild-eyes-v3/?fallback=1')
                 await pg.evaluate("localStorage.setItem('twe-v3-save', JSON.stringify({schema:3,current:'flyingfox',settings:{freeNeeds:false,intensity:'normal'},species:{flyingfox:{flights:9,records:{},skills:{flight:7},discoveries:['camp'],stats:{feeds:4,drinks:1,closeCalls:0,pollinated:3},story:{ff_first_night:{done:true,best:300}}}}}))")
                 await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1&q=low'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
                 m3 = await pg.evaluate("(()=>{const s=window.__twe.save,r=s.species.flyingfox;return [s.schema,Array.isArray(s.codex),r.life.gen,r.life.chapter,r.life.done.length,r.flights,r.skills.flight,r.stats.pollinated,r.stats.perches,Array.isArray(r.stats.roofs)]})()")
-                record('save migration 3→4: adds Life Story, field notes and mastery counters without losing progress', m3 == [4, True, 1, 0, 0, 9, 7, 3, 0, True], m3)
+                record('save migration 3→5: adds Life Story, field notes and mastery counters without losing progress', m3 == [5, True, 1, 0, 0, 9, 7, 3, 0, True], m3)
+                m4 = []
+                for w in ['calm', 'windy']:
+                    await pg.goto(f'{base}/through-wild-eyes-v3/?fallback=1')
+                    await pg.evaluate("(w)=>localStorage.setItem('twe-v3-save', JSON.stringify({schema:4,current:'cockatoo',settings:{weather:w,intensity:'normal'},species:{cockatoo:{flights:2,records:{},skills:{},discoveries:[],stats:{feeds:1},life:{gen:2,chapter:1,done:['c1']}}},codex:['sc_screech']}))", w)
+                    await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1&q=low'); await pg.wait_for_function('window.TWE.started===true', timeout=180000)
+                    m4.append(await pg.evaluate("(()=>{const s=window.__twe.save,r=s.species.cockatoo;return [s.schema,s.settings.weather,r.life.gen,r.stats.feeds,r.stats.campLifts,s.codex.includes('sc_screech'),document.querySelector('#qWeather option[value=changing]')!==null]})()"))
+                record('save migration 4→5: the old default "calm" becomes "changing" (storms roll in), a chosen "windy" stays; progress kept', m4 == [[5, 'changing', 2, 1, 0, True, True], [5, 'windy', 2, 1, 0, True, True]], m4)
                 await ctx.close()
             except Exception: record('migration crashed', False, traceback.format_exc()[-600:])
             # ---------------------------------------------------- mobile (simulated)

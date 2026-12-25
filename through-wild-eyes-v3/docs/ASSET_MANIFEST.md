@@ -30,6 +30,11 @@ v3 recreation (`../parramatta-park-v3/`), loaded at runtime. Its data sources an
 
 All original and procedural (`js/resources.js`): blossom clusters, fig clusters, seed-head stalks, gum nuts and the scent-glow sprite (a canvas gradient). Sense markers are HTML overlays.
 
+## People, dogs and work gear (Phase 5)
+
+- **People** (picnickers, dog walkers, joggers, tree workers) use the shared v3 person model (`parramatta-park-v3/js/player.js`), unchanged, with new shirt colours and a seated pose set at runtime.
+- **Dogs, picnic blanket and basket, crumbs, work van with platform, traffic cones and rain** are original and procedural (`js/humans.js`, `js/ecology.js`). The blanket pattern is a canvas texture drawn at runtime.
+
 ## Engine build
 
 The shared three.js r187 bundle (MIT licence) is down-levelled with esbuild 0.24 (`--target=safari15`) so Safari 15 can parse it. No code was changed, only syntax.
@@ -43,6 +48,8 @@ Everything is synthesised at runtime with the Web Audio API (`js/sound.js`, plus
 - **Flying-fox chatter:** short, high, squabbling sweeps.
 - **Effects:** wingbeats (filtered noise at the species' beat rate; a feather "whoosh" vs a softer, lower membrane
   flap), branch grips, leaf rustles, footsteps, river splashes.
+- **World (Phase 5):** a dog's bark (two falling sawtooth yaps through a band-pass filter), distant thunder (layered
+  low-passed noise, no crack) and a rain bed (looped high-passed noise whose level follows the storm).
 - **Ambience:** wind, river, distant city and generic birdsong, from v3.
 
 There is no music, by design. Volume controls are master, ambience, effects and animal calls. A future phase may

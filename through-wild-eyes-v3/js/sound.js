@@ -1,7 +1,8 @@
 // Species sounds, synthesised at runtime (no recordings, so no licences). These are stylised approximations:
 //   cockatoo screech — a harsh, noisy, downward-sweeping call;
 //   flying-fox camp — high squabbling chirps;
-//   wingbeats — filtered noise pulses at the species' beat rate (feathers whoosh; the bat's membrane makes a softer, lower flap).
+//   wingbeats — filtered noise pulses at the species' beat rate (feathers whoosh; the bat's membrane makes a softer, lower flap);
+//   world — a dog's bark, distant thunder and rain (Phase 5).
 // Volume groups: ambience (park ambience from v3), effects (wings, grips, steps) and calls. There is no music.
 export class Voices {
   constructor(amb) { this.amb = amb; this.levels = { effects: 0.8, calls: 0.8 }; }
@@ -48,4 +49,24 @@ export class Voices {
   leaves() { this.burst({ f: 3000, q: 0.5, dur: 0.35, vol: 0.035, type: 'highpass' }); }
   step(species) { this.burst({ f: species === 'cockatoo' ? 1200 : 700, q: 2, dur: 0.05, vol: 0.025 }); }
   splash() { this.burst({ f: 1400, q: 0.6, dur: 0.4, vol: 0.06, sweep: 0.4 }); }
+  // Phase 5 world sounds (also synthesised): a dog's bark, distant thunder and a rain bed whose level follows the storm
+  bark(vol = 1) {
+    const c = this.ctx, b = this.bus('effects'); if (!c || !b) return; const t = c.currentTime;
+    for (const [k, f] of [[0, 520], [0.2, 470]].slice(0, Math.random() < 0.5 ? 1 : 2)) {
+      const o = c.createOscillator(), g = c.createGain(), fl = c.createBiquadFilter(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, t + k); o.frequency.exponentialRampToValueAtTime(f * 0.55, t + k + 0.12); fl.type = 'bandpass'; fl.frequency.value = 900; fl.Q.value = 1.2;
+      g.gain.setValueAtTime(0.0001, t + k); g.gain.exponentialRampToValueAtTime(0.09 * vol, t + k + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + k + 0.14);
+      o.connect(fl).connect(g).connect(b); o.start(t + k); o.stop(t + k + 0.18);
+      this.burst({ f: 700, q: 0.8, dur: 0.1, vol: 0.05 * vol, when: k });
+    }
+  }
+  thunder(vol = 1) {                                  // low rolling rumble, no crack (it is always distant)
+    const c = this.ctx, b = this.bus('effects'); if (!c || !b) return;
+    for (let i = 0; i < 4; i++) this.burst({ f: 90 + Math.random() * 60, q: 0.5, dur: 1.4 + Math.random() * 1.4, vol: 0.12 * vol * (1 - i * 0.18), type: 'lowpass', when: i * (0.35 + Math.random() * 0.5) });
+  }
+  rain(level) {
+    if (Math.abs(level - (this._rainL ?? 0)) < 0.01) return; const c = this.ctx, b = this.bus('effects'); if (!c || !b) return; this._rainL = level;
+    if (!this._rain) { const n = this.noise(), f = c.createBiquadFilter(), g = c.createGain(); n.loop = true; f.type = 'highpass'; f.frequency.value = 1600; g.gain.value = 0; n.connect(f).connect(g).connect(b); n.start(); this._rain = g; }
+    this._rain.gain.setTargetAtTime(0.11 * level, c.currentTime, 0.6);
+  }
 }

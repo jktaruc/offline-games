@@ -78,6 +78,7 @@ export class BranchIndex {
   nearest(pos, heading, range, kind = 'top', minR = 0.012, exclude = null) {
     let best = null, bs = 1e9;
     for (const ti of this.treesNear(pos.x, pos.z, range + 12)) {
+      if (this.closed && this.closed.has(ti)) continue;               // fenced off by a tree crew (Phase 5)
       const n = this.local[this.trees[ti].t].length;
       for (let si = 0; si < n; si++) {
         const s = this.site(ti, si); if (!s || s.r < minR || (exclude && exclude === s.id)) continue;

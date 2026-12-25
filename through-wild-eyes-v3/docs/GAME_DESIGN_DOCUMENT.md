@@ -86,7 +86,7 @@ land. Nothing fails.
 
 These follow DEVELOPMENT_ROADMAP.md:
 
-- **Survival** and **Life Story** are built (Phase 4). Survival gains shelter and hazards with the Phase 5 events.
+- **Survival** and **Life Story** are built (Phase 4). Phase 5 adds storms, heat, dogs, picnics and a tree crew to Free Roam and Survival, with optional objectives built from them (shelter before a storm, shade, picnic scraps, warn the flock, new flowering). Stories stay storm-free so their steps stay fair.
 - **Wildlife Career** (Phase 8): builds on the Phase 4 mastery tiers and Flight Lab medals.
 - **Daily Challenge** (Phase 8): seeded and offline.
 - **Discovery** (Phase 8): grows the Phase 4 field notes into a full encyclopedia with sources.

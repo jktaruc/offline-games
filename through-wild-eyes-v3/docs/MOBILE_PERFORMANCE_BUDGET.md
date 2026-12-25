@@ -37,6 +37,9 @@ The world budgets are inherited from v3 (see `parramatta-park-v3/docs/PERFORMANC
 | Branch-site queries | grid lookup ≤ ~40 trees × 28 sites | | | | Only while flying (one nearest-site query per frame) |
 | Shadows, grass, AO | as v3 | | | | |
 | Dynamic resolution | on | on | off | off | Holds about 33 ms per frame by scaling the pixel ratio (0.55 minimum) |
+| Rain (storms only) | 500 line segments, 1 draw call | 1,100 | 1,800 | 1,800 | Hidden when it is not raining |
+| People and dogs (Phase 5) | up to 6 picnickers, 2 walkers and dogs, 2 joggers, 2 crew | same | same | same | Shared v3 person model; hidden and not animated beyond 230 m |
+| Ecology and AI flock (CPU) | measured by the test suite on each run | | | | One threat list per frame; utility decisions only when a bird's rest timer runs out |
 
 ## Measured (software renderer, headless Chromium)
 

@@ -5,6 +5,9 @@
 //   lawn     grass seeds and roots on open lawn, cockatoo (on the ground; best in the morning and late afternoon)
 //   gumnut   gum nuts under and in eucalypts, cockatoo (on the ground below, or chewed while perched in the tree)
 //   water    river edges, cockatoo drinks from the bank; flying-fox skims (handled by flight)
+//   scraps   food left at a picnic (Phase 5), cockatoo, on the ground beside the blanket while the picnic lasts
+// Flowering moves (Phase 5): some gums start dormant and come into flower later; a storm or the end of a tree's
+// flowering strips one (ecology.js decides when).
 // Which trees flower, and how much a feed restores, are gameplay choices (documented in WILDLIFE_SIMULATION.md).
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
@@ -14,6 +17,7 @@ export const FOOD = {
   lawn: { label: 'Seeds and roots in the grass', verb: 'Forage', species: 'cockatoo', gives: { food: 18 }, uses: 5, renewH: 6, contact: 'ground' },
   gumnut: { label: 'Gum nuts', verb: 'Eat gum nuts', species: 'cockatoo', gives: { food: 24 }, uses: 4, renewH: 8, contact: 'ground|perch' },
   water: { label: 'River water', verb: 'Drink', species: 'cockatoo', gives: { water: 40 }, uses: 99, renewH: 0, contact: 'ground' },
+  scraps: { label: 'Picnic scraps', verb: 'Grab scraps', species: 'cockatoo', gives: { food: 26 }, uses: 3, renewH: 0, contact: 'ground' },
 };
 const HT = [27, 15, 15, 11, 21], RT = [6, 5, 8, 3.5, 8.5];
 const isGum = t => t === 0 || t === 1 || t === 4;
@@ -35,6 +39,8 @@ export class Resources {
     const fa = anchors.flyingfox, gums = idx.filter(i => isGum(trees[i].t)), bl = [];
     for (const i of gums) { const o = trees[i]; if (bl.length >= 7) break; if (near(o, fa, 110, 360) && far(bl, o.x, o.z, 45)) bl.push(add('blossom', { tree: i, x: o.x, z: o.z, y: o.y + HT[o.t] * o.s * 0.72, r: RT[o.t] * o.s })); }
     for (const i of gums) { const o = trees[i]; if (bl.length >= 20) break; if (near(o, fa, 110, 2000) && far(bl, o.x, o.z, 80)) bl.push(add('blossom', { tree: i, x: o.x, z: o.z, y: o.y + HT[o.t] * o.s * 0.72, r: RT[o.t] * o.s })); }
+    // dormant gums: they can come into flower later in the day or after a storm (start with nothing to eat)
+    for (const i of gums) { const o = trees[i]; if (bl.length >= 28) break; if (bl.some(b => b.tree === i)) continue; if (near(o, fa, 110, 1800) && far(bl, o.x, o.z, 80)) { const n = add('blossom', { tree: i, x: o.x, z: o.z, y: o.y + HT[o.t] * o.s * 0.72, r: RT[o.t] * o.s, dormant: true }); n.uses = 0; bl.push(n); } }
     const figs = idx.filter(i => trees[i].t === 2), fg = [];
     for (const i of figs) { const o = trees[i]; if (fg.length >= 4) break; if (far(fg, o.x, o.z, 120)) fg.push(add('fig', { tree: i, x: o.x, z: o.z, y: o.y + HT[2] * o.s * 0.7, r: RT[2] * o.s })); }
     // open lawn patches (away from trunks, buildings and water); half near the cockatoo's start
@@ -58,6 +64,8 @@ export class Resources {
         wt.push(add('water', { x, z, y: env.H(x, z), r: 2.2 })); break; }
     }
     this.buildVisuals(rnd);
+    for (const n of this.nodes) if (n.dormant) this.showUses(n);
+    this.refreshGlow();
     return this.nodes;
   }
   buildVisuals(rnd) {
@@ -105,11 +113,14 @@ export class Resources {
     }
     return null;
   }
+  // flowering moves (Phase 5): a tree's blossom finishes or a storm strips it; a dormant gum comes into flower
+  strip(n) { n.uses = 0; n.regrow = 0; n.dormant = true; this.showUses(n); this.refreshGlow(); }
+  bloom(n) { n.dormant = false; n.uses = n.max; n.regrow = 0; n.found = false; this.showUses(n); this.refreshGlow(); }
   consume(n) { n.uses = Math.max(0, n.uses - 1); if (n.uses < n.max && !n.regrow) n.regrow = FOOD[n.kind].renewH; this.showUses(n); this.refreshGlow(); return FOOD[n.kind].gives; }
   // gameHours passed since last update
   update(gameHours) {
     if (!gameHours || !this.renew) return;
-    for (const n of this.nodes) if (n.regrow) { n.regrow -= gameHours * this.renew; if (n.regrow <= 0) { n.uses = Math.min(n.max, n.uses + 1); n.regrow = n.uses < n.max ? FOOD[n.kind].renewH : 0; this.showUses(n); } }
+    for (const n of this.nodes) if (n.regrow && !n.dormant) { n.regrow -= gameHours * this.renew; if (n.regrow <= 0) { n.uses = Math.min(n.max, n.uses + 1); n.regrow = n.uses < n.max ? FOOD[n.kind].renewH : 0; this.showUses(n); } }
     this.refreshGlow();
   }
   // discover food the animal can sense from here; returns newly found nodes

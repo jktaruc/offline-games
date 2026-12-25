@@ -1,10 +1,10 @@
 // Chapter toolkit: sets up places, companions and events for Life Story chapters, and cleans them up afterwards.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=abf68b99c5';
-import { CAMP } from './ambient.js?v=abf68b99c5';
-import { makeHollows } from './sites.js?v=abf68b99c5';
-import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=abf68b99c5';
-import { makeFlyingFox } from './models/flyingfox.js?v=abf68b99c5';
+import { SPECIES } from './species.js?v=280c3cf1ab';
+import { CAMP } from './ambient.js?v=280c3cf1ab';
+import { makeHollows } from './sites.js?v=280c3cf1ab';
+import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=280c3cf1ab';
+import { makeFlyingFox } from './models/flyingfox.js?v=280c3cf1ab';
 
 const V = THREE.Vector3;
 export const FLOCK_HOME = { x: 290, z: 236 };

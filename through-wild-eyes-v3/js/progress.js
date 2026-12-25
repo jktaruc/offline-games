@@ -16,7 +16,7 @@ export function skillMods(skills = {}) {
 }
 
 // Field notes. `species` limits a note to one animal's notebook; `src` is shown as the source.
-const NPWS = 'NSW National Parks and Wildlife Service', AM = 'Australian Museum', BL = 'BirdLife Australia', CW = 'ClimateWatch', NSWE = 'NSW Department of Climate Change, Energy, the Environment and Water', FOM = 'Field of Mars Environmental Education Centre', NZB = 'New Zealand Birds Online';
+const SADEW = 'South Australian Department for Environment and Water', NPWS = 'NSW National Parks and Wildlife Service', AM = 'Australian Museum', BL = 'BirdLife Australia', CW = 'ClimateWatch', NSWE = 'NSW Department of Climate Change, Energy, the Environment and Water', FOM = 'Field of Mars Environmental Education Centre', NZB = 'New Zealand Birds Online';
 export const NOTES = {
   // grey-headed flying-fox
   ff_species: { species: 'flyingfox', cat: 'Species', title: 'Grey-headed flying-fox', text: 'Australia’s largest native bat, with a wingspan of up to about 1 m. It has a grey head, a rusty red-brown collar and fur down to its ankles.', src: NPWS },
@@ -40,6 +40,9 @@ export const NOTES = {
   sc_range: { species: 'cockatoo', cat: 'Behaviour', title: 'Staying local', text: 'Wing-tagged cockatoos in Sydney mostly spend their lives within a 2–5 km range, despite being strong fliers.', src: AM },
   sc_roofs: { species: 'cockatoo', cat: 'Behaviour', title: 'At home in town', text: 'Cockatoos are common around people and can damage timber decking and buildings with their bills.', src: BL },
   // both
+  ff_heat: { species: 'flyingfox', cat: 'Behaviour', title: 'Coping with heat', text: 'In extreme heat flying-foxes seek shade, cluster and move lower in their trees. Some fly down to dip their bellies in a river and drink during the day, which they would not normally do.', src: `${NSWE}; ${SADEW}` },
+  habitat_shelter: { cat: 'Habitat', title: 'Shelter from storms', text: 'Deep inside a dense crown, close to the trunk, the wind and rain are weaker than out on the open branches.', src: 'Game note' },
+  habitat_people: { cat: 'Habitat', title: 'Sharing the park', text: 'Picnics leave crumbs that bold birds and ibis are quick to find, but people, dogs and noise also keep most wildlife at a distance.', src: 'Game note' },
   habitat_river: { cat: 'Habitat', title: 'The river', text: 'Water to drink, insects above it, and a corridor of trees along its banks.', src: 'Game note' },
   habitat_lawn: { cat: 'Habitat', title: 'Open lawns', text: 'Grass seed, roots and insects, but out in the open, so safety is lower.', src: 'Game note' },
   habitat_canopy: { cat: 'Habitat', title: 'Tree canopy', text: 'Branches to perch or hang on, blossom and gum nuts to eat, and safety from the ground.', src: 'Game note' },
