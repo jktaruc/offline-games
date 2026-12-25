@@ -5,7 +5,7 @@ const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),mea
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','diwata.js','environment.js','seedporch.js','tindahan.js','lugaw.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','diwata.js','environment.js','seedporch.js','tindahan.js','lugaw.js','workshop.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -87,7 +87,7 @@ for(const [ms,pose,y,age] of [[1799,'down',-11,-1],[1800,'strike',-9,0],[2020,'f
 run('neighbours.nestor=1799;advanceResidents(.601)');
 assert(run('residentPose("nestor").pose==="drive"'));
 run('s.weather="rain"');
-assert(run('!residentPose("nestor").age&&residentPose("nestor").pose==="rest"'));
+assert(run('!residentPose("nestor").age&&residentPose("nestor").pose==="rest"&&residentPose("nestor").cloth'));
 run('s.weather="sun";s.time=1140');
 assert(run('residentPose("nestor").pose==="rest"&&npcPosition(npcs[1]).y===386'));
 run('s.time=420');
@@ -364,7 +364,7 @@ const settled=run('JSON.stringify(s)');
 complete.onclick();
 assert.equal(run('JSON.stringify(s)'),settled);
 assert(run('s.projects===1&&s.coins===90&&s.energy===95&&amt("bamboo")===3&&s.trust.nestor===3&&load().bridge'));
-console.log('PASS: mallet contacts, peg seating, no work in rain or at night, old save exit, bench collision, single project payment and reward.');
+console.log('PASS: mallet contacts, peg seating, no hammering in rain or at night, old save exit, bench collision, single project payment and reward.');
 
 // Sampling a busy carinderia never grants a meal. The same poses are
 // addressable in the close-up, including the falling broth and the hot bowl.
@@ -1026,6 +1026,70 @@ run('s.time=1120;actNearby();chooseGarnish();lugaw.garlic.onclick();advanceResid
 assert(run('load().lugaw.day===8&&todayGarnish()==="garlic"&&s.trust.lila===10&&lilaLine("").includes("crunch")'));
 console.log('PASS rain kitchen, 16,000 samples, lid, both toppings, 30/60/120 Hz, touch guard, interruption, one trust award, clearing, cap and v1.');
 
+
+// Nestor's ambient work never earns a reward. Only a completed handrail
+// in the close-up may write the chosen colour and today's friendship.
+const atBench='closePanel();'+startWalk+'gratitude=null;s.day=4;s.seedDay=4;s.parcelDay=4;s.lugaw={day:4,topping:"onion"};s.weather="rain";s.time=525;player.x=568;player.y=392;neighbours.nestor=0;';
+const passCloth='actNearby();helpNestor();workshop.wipe.onclick();';
+const redRail=passCloth+'advanceResidents(2.3);workshop.red.onclick();';
+run(atBench);
+const beforeBench=run('JSON.stringify(s)'),benchWrites=writes;
+run(`{
+ for(const cord of ['red','blue']){
+  for(let ms=0;ms<8000;ms++){
+   const a=benchPose(ms),keys=[];
+   wetBenchParts(a,(k,x,y)=>{
+    if(!FRAMES[k]||!Number.isInteger(x)||!Number.isInteger(y))throw Error(k+' at '+ms);
+    keys.push(k);
+   },cord);
+   if(keys.includes('oilGlint')!==(ms>=1610&&ms<1810))throw Error('glint '+ms);
+   if(ms<6000){
+    const n=[3400,3920,4440,5100].filter(time=>ms>=time).length;
+    if((a.turns||0)!==n||keys.filter(k=>k.startsWith('wrap_'+cord)).length!==(n?2:1))throw Error('wrap '+ms);
+   }
+  }
+ }
+}`);
+assert.equal(writes,benchWrites);
+assert.equal(run('JSON.stringify(s)'),beforeBench);
+assert(run('migrate(s).binding===undefined&&!migrate({...s,binding:null})&&!migrate({...s,binding:{day:4,cord:"other"}})&&!migrate({...s,binding:{day:5,cord:"red"}})&&!migrate({...s,binding:{day:0,cord:"red"}})'));
+for(const hz of [30,60,120]){
+ run(atBench+passCloth+'workshop.wipe.onclick();workshop.blue.onclick()');
+ const n=writes;
+ for(let i=1;i<=hz*5;i++){
+  run('advanceResidents(1/'+hz+')');
+  if(i===23*hz/10){
+   assert(run('workshop.stage==="choose"&&!workshop.red.hidden'));
+   run('workshop.red.onclick();workshop.blue.onclick()');
+  }
+  assert.equal(run('s.trust.nestor'),i/hz<4.4?1:2);
+ }
+ assert.equal(writes,n+1);
+ run('closePanel();s=load();actNearby();helpNestor()');
+ assert(run('!workshop&&s.binding.cord==="red"&&s.binding.day===4&&s.trust.nestor===2&&s.lugaw.topping==="onion"&&s.seedDay===4&&s.parcelDay===4&&s.energy===100&&s.time===533&&s.coins===150&&!s.bridge&&!amt("bamboo")'));
+}
+run(atBench+passCloth+'advanceResidents(2.299);document.hidden=true;advanceResidents(10);document.hidden=false');
+assert(run('workshop.stage==="wipe"&&workshop.red.hidden'));
+run('advanceResidents(.001);workshop.blue.onclick();advanceResidents(2.099)');
+assert(run('workshop.turns===3&&!s.binding&&s.trust.nestor===1'));
+const staleCord=run('workshop.red.onclick');
+run('closePanel();advanceResidents(4);s=load()');staleCord();
+assert(run('!workshop&&!s.binding&&s.trust.nestor===1'));
+run(redRail+'s.weather="sun";advanceResidents(3)');
+assert(run('!workshop&&!s.binding&&s.trust.nestor===1'));
+run('s.weather="rain";'+redRail+'lastChoreFrame=500;advanceResidents(.05,3099)');
+assert(run('workshop.ms===5099&&!s.binding'));
+const oneRail=writes;
+run('advanceResidents(.001,3100);advanceResidents(4)');
+assert.equal(writes,oneRail+1);
+assert(run('workshop.turns===4&&load().binding.cord==="red"&&s.trust.nestor===2'));
+run('sleep()');
+assert(run('nestorLine("").includes("dry")&&residentPose("nestor").pose!=="wet_twine"'));
+run('s.day=7;sleep();s.bridge=true;s.trust.nestor=10;player.x=568;player.y=392;s.time=760');
+assert(run('nestorLine("").includes("nipa")'));
+run('s.time=1120;'+passCloth+'advanceResidents(3);workshop.blue.onclick();advanceResidents(10)');
+assert(run('load().binding.day===8&&s.binding.cord==="blue"&&s.trust.nestor===10&&nestorLine("").includes("blue ties")'));
+console.log('PASS rain workshop, 16,000 samples, glint, three turns, both cords, knot, 30/60/120 Hz, cancellation, cap, v1 and next rain.');
 
 run('closePanel();s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
 

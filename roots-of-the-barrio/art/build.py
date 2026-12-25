@@ -3532,6 +3532,147 @@ for k,dx,dy,m,wrist,bowl in [
     lila('rice_'+k,dx,dy,m,hand=wrist,bowl=bowl)
 
 
+# A rain shop that folds out around the existing trestle. Use a separate
+# random stream so the surrounding garden and ground stay byte identical.
+shop_rng=random.Random(629)
+start('workshop',86,77,31,73)
+# Dark sawali screen and alternating diagonal slats under the eaves.
+box(10,23,66,39,ink)
+for j in range(9):
+    for i in range(15):
+        x=13+i*4
+        y=25+j*4
+        c=('825137','995937','714233')[(i*3+j+i//2)%3]
+        box(x,y,4,4,c)
+        if (i+j)%2:
+            line(x,y+3,x+3,y,'ad7045',2)
+        else:line(x,y,x+3,y+3,'623539',2)
+box(11,55,64,8,ink);box(11,56,64,3,bark[2]);box(11,56,64,1,bark[4])
+# Uprights, knee braces, pegs and ties.
+for x in [10,72]:
+    box(x-1,21,6,51,ink);box(x,24,4,47,bark[1])
+    box(x,24,3,46,bark[3]);box(x,25,1,44,bark[5])
+    for y in (30,41,53,65):
+        box(x-1,y,6,2,bark[1]);box(x,y,3,1,'ffe39e')
+    box(x-2,69,8,5,ink);box(x-1,70,6,3,stone[1]);box(x-1,70,5,1,stone[3])
+    u=x+(13 if x<20 else -12)
+    line(x+2,40,u,27,ink,5);line(x+2,40,u,27,bark[2],3)
+    line(x+1,39,u,26,bark[5])
+# Pegboard. Try square, tenon saw, spare hanks of cord and a small lamp.
+box(13,42,59,4,ink);box(14,43,57,1,bark[3])
+box(15,44,3,11,ink);box(16,45,1,9,'f7c774')
+box(14,45,8,3,ink);box(15,45,6,1,'96c4c2')
+poly(ink,(44,45),(64,45),(57,51),(44,51))
+poly('85a7ab',(46,46),(61,46),(56,50),(45,50))
+line(46,46,60,46,'fffad6')
+for x in range(46,57,3):box(x,50,1,2,ink)
+box(41,45,6,7,ink);box(42,46,4,5,'dc7532');box(43,47,2,3,ink)
+for x,c,b in [(64,'3397af','a4ecde'),(70,'c64537','ff9971')]:
+    oval(x,43,4,5,ink);oval(x,43,3,4,c);oval(x,43,1,2,ink)
+    box(x-2,40,3,1,b);box(x+1,46,1,4,b)
+    box(x-1,37,2,3,bark[5])
+lamp(13,35)
+# Three staggered rows of damp nipa shingles over a dark fascia.
+poly(ink,(1,26),(13,4),(69,4),(85,26),(83,30),(2,30))
+for j in range(3):
+    y=7+j*7
+    a=13-j*4
+    for x in range(a,72+j*5,4):
+        v=y+6+shop_rng.randrange(3)
+        dx=round((x-41)/14)
+        k=shop_rng.randrange(3)
+        poly('603538',(x,y),(x+4,y),(x+5+dx,v),(x+dx,v+1))
+        poly(['9e4a2f','af5730','8f442e'][k],(x,y),(x+3,y),(x+4+dx,v-1),(x+dx,v))
+        line(x+1,y,x+1+dx,v-2,['eda045','ffb957','d78335'][k],2)
+        box(x+1+dx,v-3,1,2,'ffdb84')
+box(11,3,61,5,ink);box(12,4,59,3,'944532');box(12,4,59,1,'ffcf69')
+for x in range(15,71,11):
+    box(x,2,3,7,ink);box(x,3,2,5,teal[2]);box(x,3,1,3,teal[4])
+for x in (6,74):
+    box(x,27,5,4,ink);box(x+1,27,3,3,bark[3]);box(x+1,27,2,1,bark[5])
+# An oilcloth and chisel. Handle pivot at the left fist, cutting edge
+# pointing away from his body. Expose polished steel after each pass.
+for k in range(4):
+    start('steel'+str(k),23,7,4,3)
+    box(0,1,10,5,ink);box(1,2,8,3,'9e4435');box(1,2,7,1,'ffa755')
+    box(8,1,2,5,'e4a04d');box(8,1,1,2,cream)
+    box(10,1,13,5,ink);box(11,2,11,3,'705869')
+    box(11,2,11,1,'b69e8d');box(21,2,1,3,'ddc8a2')
+    if k:
+        box(11,2,k*3+2,3,'518598');box(11,2,k*3+2,1,'bdf6e6')
+        box(12,3,k*3,1,'96c4cd')
+    if k==3:line(19,4,21,2,'fffad6')
+for i in range(3):
+    start('rag'+str(i),11,11,5,4)
+    poly(ink,(0,3),(2,0),(8,0),(10,4),(9-i,10),(4,9),(1,7))
+    poly('167579',(1,3),(3,1),(7,1),(9,4),(8-i,9),(4,8),(2,6))
+    box(2,3,6,3,'3bc1b0');box(2,2,5,1,'a6f4d8')
+    line(2+i,4,4+i,8,'20898b');box(6-i,7,2,1,'e3ffcb')
+start('shopHand',5,5,2,2)
+oval(2,2,2,2,ink);box(1,1,3,3,'e88448');box(1,1,3,1,'ffd287');box(0,2,2,1,'ffad5b')
+start('oilGlint',7,7,3,3)
+line(0,3,6,3,'ffe681');line(3,0,3,6,'fff5c7');box(2,2,3,3,'fffdf1')
+# Split tube and support. The old trestle feet do not shift in the rain.
+start('railStand',32,14,16,9)
+im.alpha_composite(frames['bench'][0].crop((0,8,30,19)),(1,3))
+box(0,1,32,5,ink);box(1,2,30,3,bark[2]);box(1,2,30,1,bark[5])
+for x in (4,26):
+    box(x,0,3,6,ink);box(x+1,1,1,4,'ed9755')
+start('cane',32,9,16,4)
+box(0,0,29,8,ink);box(1,1,28,6,'567735')
+box(1,1,28,4,'b1b237');box(1,1,28,1,'fff491')
+box(2,4,22,1,'8d9d29');box(3,5,13,1,'738823')
+for x in (3,23):
+    box(x,0,3,8,'4e4d27');box(x+1,1,1,5,'f1dc6f')
+oval(28,4,3,4,ink);oval(28,4,2,3,'ffe282');oval(28,4,1,2,'803735')
+line(7,5,10,3,bark[1]);line(10,3,13,4,ink)
+line(13,4,15,2,bark[1]);box(11,5,2,1,'ffe282')
+# Each extra wrap covers part of the split. A contrasting overhand knot
+# finishes the binding. The matching ties mark both rails on the bridge.
+for colour,dark,mid,light in [('blue','203455','1589bf','76f2f6'),('red','71253e','ee4231','ffb079')]:
+    for i in range(1,5):
+        start('wrap_'+colour+str(i),15,13,7,5)
+        for j in range(min(i,3)):
+            x=3+3*j
+            line(x+1,1,x-1,8,ink,4);line(x+1,1,x-1,8,mid,2)
+            line(x+1,1,x,4,light);box(x-1,7,2,2,dark)
+        if i==4:
+            line(1,3,11,7,dark,3);line(2,2,11,6,light)
+            line(12,3,3,7,dark,3);line(12,2,3,6,mid,2)
+            box(5,3,5,5,ink);box(6,4,3,3,mid);box(6,4,3,1,light)
+            line(8,6,10,11,dark,2);line(8,6,10,10,light)
+    start('cord_'+colour,9,9,4,4)
+    oval(4,4,4,4,ink);oval(4,4,3,3,mid);oval(4,4,1,1,dark)
+    box(2,2,4,1,light);box(2,5,1,2,light)
+    start('strand_'+colour,2,2,0,0)
+    box(0,0,2,2,dark);box(0,0,1,2,light)
+# Nestor's gaze and planted boots come from the dry workshop. The new
+# elbows follow the rag, the string and the lift rather than the hammer.
+for k,dx,dy,mood,elbow,hand,left in [
+    ('cloth',0,1,'aim',(9,-10),(5,-9),(-10,-10,-7,-7)),
+    ('hold',0,0,'front',(8,-11),(3,-12),(-10,-12,-7,-11)),
+    ('rub0',0,0,'aim',(8,-11),(0,-13),(-10,-13,-7,-12)),
+    ('rub1',1,1,'shut',(8,-10),(3,-13),(-10,-12,-7,-12)),
+    ('rub2',1,0,'aim',(9,-10),(6,-13),(-10,-12,-7,-12)),
+    ('rub3',2,0,'aim',(10,-11),(9,-13),(-9,-12,-7,-12)),
+    ('edge',2,-1,'sight',(11,-13),(13,-15),(-9,-13,-7,-13)),
+    ('check',0,-1,'joy',(9,-11),(11,-10),(-10,-14,-7,-14)),
+    ('stow',0,1,'front',(9,-10),(9,-8),(-10,-10,-7,-9)),
+    ('twine',1,0,'aim',(9,-11),(10,-14),(-9,-11,-4,-10)),
+    ('lead',2,0,'aim',(12,-13),(15,-17),(-7,-11,0,-11)),
+    ('over',3,1,'aim',(14,-13),(19,-15),(-6,-10,2,-10)),
+    ('round',4,2,'sight',(15,-10),(21,-10),(-6,-9,3,-9)),
+    ('tuck',4,2,'shut',(14,-8),(18,-5),(-6,-9,3,-10)),
+    ('under',3,2,'aim',(11,-7),(13,-7),(-6,-8,1,-10)),
+    ('draw',2,0,'aim',(11,-12),(12,-14),(-7,-10,-1,-10)),
+    ('pull',-1,-1,'shut',(9,-15),(9,-19),(-11,-10,-6,-11)),
+    ('lock',4,2,'sight',(14,-10),(18,-10),(-6,-9,3,-10)),
+    ('test',3,1,'joy',(12,-8),(15,-10),(-7,-9,0,-9)),
+    ('shelf',4,0,'aim',(14,-14),(19,-18),(-7,-10,1,-10)),
+    ('store',4,-1,'sight',(14,-16),(18,-22),(-7,-11,1,-11))]:
+    carpenter('wet_'+k,dx,dy,mood,elbow+hand,left=left)
+
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
     atlas=Image.new('RGBA',(512,2032))
@@ -3552,7 +3693,7 @@ def pack():
         x,y=row
         assert y+h<=atlas.height,(key,y,h)
         atlas.alpha_composite(pic,(x,y));meta[key]=[x,y,w,h,ax,ay]
-        row[0]+=w+1
+        row[0]+=w+int(15<=h<=18)
     atlas.save(ROOT/'lane.png',optimize=True)
     (ROOT/'frames.js').write_text('// Generated by art/build.py • x, y, width, height, pivotX, pivotY\nconst FRAMES='+json.dumps(meta,separators=(',',':')).replace('],','],\n')+';\nconst ROD_GRIPS='+json.dumps(grips)+';\nconst SEED_GRIPS='+json.dumps(seed_grips,separators=(',',':'))+';\nconst STOCK_GRIPS='+json.dumps(stock_grips,separators=(',',':'))+';\nconst JUN_HANDS='+json.dumps(jun_hands,separators=(',',':'))+';\nconst PAROL_GRIPS='+json.dumps(parol_grips,separators=(',',':'))+';\n')
 if __name__=='__main__':pack()

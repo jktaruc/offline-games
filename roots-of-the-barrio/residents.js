@@ -76,7 +76,8 @@ function residentPose(id){
  if(id==='jun')return junPose(ms,reaction);
  if(id==='lila')return s.weather==='rain'?lugawPose(ms,reaction,todayGarnish()):reaction?{pose:reaction}:lilaPose(ms);
  if(id==='nestor'){
-  if(reaction||s.weather==='rain'||s.time>=1140)return {pose:reaction||beatAt(nestorRest,ms)[1]};
+  if(s.weather==='rain')return benchPose(ms,reaction,s.time>=1140);
+  if(reaction||s.time>=1140)return {pose:reaction||beatAt(nestorRest,ms)[1]};
   const [,pose,x,y]=beatAt(nestorBeats,ms);
   const age=ms-(ms>=secondBlow?secondBlow:firstBlow);
   if(x!==undefined)return {pose,x,y};
@@ -111,6 +112,7 @@ function advanceResidents(dt,now){
  if(uiOpen){
   if(parcel)advanceParcel(ms,now);
   if(lugaw)advanceLugaw(ms,now);
+  if(workshop)advanceWorkshop(ms,now);
   if(seedLesson)advanceSeeds(ms,now);
   if(vigil)advanceVigil(ms,now);
   if(sighting)advanceSight(ms,now);
@@ -176,6 +178,10 @@ function drawCora(x,y,a){
 }
 function drawNestor(x,y,a){
  shadow(x+24,y+2,15,3);
+ if(s.weather==='rain'){
+  if(inView(x,y,50))wetBenchParts(a,(key,u,v)=>sprite(key,x+u,y+v),s.binding?.cord||'blue');
+  return;
+ }
  if(a.x!==undefined)sprite('dowel',x+a.x,y+a.y);
  sprite('bench',x+24,y);
  sprite('nestor_'+a.pose,x,y);
@@ -214,7 +220,7 @@ function residentHit(n,x,y){
   return [npcs[4],silong].some(p=>x>=p.x+10&&x<=p.x+30&&y>=p.y-16&&y<=p.y+3);
  }
  if(n.id==='lila')return dx>=9&&dx<=29&&dy>=(s.weather==='rain'?-35:-20)&&dy<=4;
- if(n.id==='nestor')return dx>=9&&dx<=39&&dy<=4&&dy>=(dx<=23?-24:-13);
+ if(n.id==='nestor')return dx>=9&&dx<=39&&dy<=4&&dy>=(s.weather==='rain'?-28:dx<=23?-24:-13);
  if(n.id==='lola'){
   const pot=npcs[0];
   return x>=pot.x+13&&x<=pot.x+36&&y>=pot.y-22&&y<=pot.y+4||

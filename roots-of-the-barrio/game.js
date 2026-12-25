@@ -32,6 +32,11 @@ function migrate(data){
   if(!Number.isSafeInteger(order?.day)||order.day<1||order.day>data.day||
      !['garlic','onion'].includes(order.topping))return null;
  }
+ if(data.binding!==undefined){
+  const tie=data.binding;
+  if(!Number.isSafeInteger(tie?.day)||tie.day<1||tie.day>data.day||
+     !['blue','red'].includes(tie.cord))return null;
+ }
  const state={...defaults,...data};
  for(const key of Object.keys(defaults)){
   const value=state[key];
@@ -150,9 +155,9 @@ function npcPosition(n){
 function targets(){let ts=npcs.map(n=>({...n,...npcPosition(n),type:'npc'}));return [...ts,...houses.map(h=>({id:h.id,type:'house',name:h.name,x:h.door.x,y:h.door.y,house:h})),...plots,...bamboos.filter(b=>!s.gathered[b.id]),...forages.filter(f=>!s.gathered[f.id]),...specials]}
 function interactionReach(t){return riverSpot(t)?riverReach:t.type==='plot'?reach:38}
 function near(range=32){return targets().sort((a,b)=>dist(a,player)-dist(b,player)).find(t=>dist(t,player)<=Math.min(range,interactionReach(t)))}
-function openPanel(html){vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;conversation=null;stopWork();resetGait();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
+function openPanel(html){vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;workshop=null;conversation=null;stopWork();resetGait();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
 function closePanel(){
- vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;conversation=null;uiOpen=false;$('modal').classList.add('hidden');
+ vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;workshop=null;conversation=null;uiOpen=false;$('modal').classList.add('hidden');
  // Resolve focus before starting a route or an action. Otherwise a deferred
  // blur from the hidden choice can reset the next cast, stroke or walk.
  actionButton.focus({preventScroll:true});
@@ -169,7 +174,8 @@ function talk(n){let already=s.talked[n.id]===s.day;if(!already){s.trust[n.id]=M
  if(n.id==='mika')idx=s.time>=1140?3:s.weather==='rain'?2:Math.min(1,idx);
  if(n.id==='jun')idx=s.time>=1140?2:s.weather==='rain'?3:s.fishCaught?1:0;
  if(n.id==='nestor')idx=s.bridge?1:s.harvested<2?2:amt('bamboo')>=3?3:0;
- const line=n.id==='lola'?lolaLine(n.dialog[idx]):n.id==='cora'?coraLine(n.dialog[idx]):n.id==='lila'?lilaLine(n.dialog[idx]):n.dialog[idx];
+ const weatherLine={lola:lolaLine,cora:coraLine,lila:lilaLine,nestor:nestorLine}[n.id];
+ const line=weatherLine?weatherLine(n.dialog[idx]):n.dialog[idx];
  openPanel(portrait+'<div class="eyebrow">'+n.job+'</div><h2>'+n.name+'</h2><small>Friendship '+icon('heart')+' '+(s.trust[n.id]||0)+'/10'+'</small><p>“'+line+'”</p>');
  if(animated)startPortrait(n.id);
  if(n.id==='lola'&&s.weather==='rain'&&s.seedDay!==s.day)button('Sort seeds with Lola',sortWithLola,{primary:true});
@@ -186,6 +192,7 @@ function talk(n){let already=s.talked[n.id]===s.day;if(!already){s.trust[n.id]=M
    notify('Bayanihan! The village bridge has been restored.');
   },{primary:true,disabled:amt('bamboo')<3||s.coins<60||s.harvested<2});
  }
+ if(n.id==='nestor'&&s.weather==='rain'&&s.binding?.day!==s.day)button('Help at the workbench',helpNestor);
  if(n.id==='mika')button('Read Mika’s notes',readFieldbook,{primary:true});
  if(n.id==='jun')button('Fish beside Jun',()=>{
   if(conversation?.id!=='jun')return;
@@ -267,7 +274,7 @@ function inventory(){
  if(amt('meal'))button('Eat sinigang · +45 energy',()=>{add('meal',-1);s.energy=Math.min(100,s.energy+45);tick(5);inventory()},{primary:true});
  button('Close bag',closePanel)
 }
-function mapMenu(){openPanel('<div class="eyebrow">BARANGAY MAP</div><h2>Where to?</h2><p>Choose a destination and walk there automatically.</p><div id="mapList" class="map-list"></div>');let locs=[['🏡 Your home',houseTarget('home')],['🥬 Garden',plots[0]],['🛒 Sari-sari store',houseTarget('shop')],...(s.weather==='rain'?[['Aling Cora · Under the awning',{...npcs[2],type:'npc'}]]:[]),['🍲 Eatery',houseTarget('eatery')],...(s.weather==='rain'?[['Ate Lila · Lugaw pot',{...npcs[3],type:'npc'}]]:[]),[s.weather==='rain'?'💬 Lola Ising · Home porch':'💬 Lola Ising',{...npcs[0],...npcPosition(npcs[0]),type:'npc'}],['🪚 Mang Nestor',{...npcs[1],...npcPosition(npcs[1]),type:'npc'}],['🎋 Bamboo grove',bamboos.find(b=>!s.gathered[b.id])||bamboos[0]],['🎣 River',specials[1]],[s.weather==='rain'?'Jun · Fisherman · River shelter':'Jun · Fisherman',{...npcs[4],...junPosition(),type:'npc'}],['Mika · Gardener',{...npcs[5],type:'npc'}],['Tomas · Barangay captain',{...npcs[6],type:'npc'}],['Bea · Student',{...npcs[7],type:'npc'}],['🤝 Barangay hall',houseTarget('hall')],['🌳 Balete tree',specials[2]]];for(const [label,t] of locs){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{closePanel();moveTo(t,null)};$('mapList').append(b)}}
+function mapMenu(){openPanel('<div class="eyebrow">BARANGAY MAP</div><h2>Where to?</h2><p>Choose a destination and walk there automatically.</p><div id="mapList" class="map-list"></div>');let locs=[['🏡 Your home',houseTarget('home')],['🥬 Garden',plots[0]],['🛒 Sari-sari store',houseTarget('shop')],...(s.weather==='rain'?[['Aling Cora · Under the awning',{...npcs[2],type:'npc'}]]:[]),['🍲 Eatery',houseTarget('eatery')],...(s.weather==='rain'?[['Ate Lila · Lugaw pot',{...npcs[3],type:'npc'}]]:[]),[s.weather==='rain'?'💬 Lola Ising · Home porch':'💬 Lola Ising',{...npcs[0],...npcPosition(npcs[0]),type:'npc'}],[s.weather==='rain'?'Mang Nestor · Rain workshop':'🪚 Mang Nestor',{...npcs[1],...npcPosition(npcs[1]),type:'npc'}],['🎋 Bamboo grove',bamboos.find(b=>!s.gathered[b.id])||bamboos[0]],['🎣 River',specials[1]],[s.weather==='rain'?'Jun · Fisherman · River shelter':'Jun · Fisherman',{...npcs[4],...junPosition(),type:'npc'}],['Mika · Gardener',{...npcs[5],type:'npc'}],['Tomas · Barangay captain',{...npcs[6],type:'npc'}],['Bea · Student',{...npcs[7],type:'npc'}],['🤝 Barangay hall',houseTarget('hall')],['🌳 Balete tree',specials[2]]];for(const [label,t] of locs){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{closePanel();moveTo(t,null)};$('mapList').append(b)}}
 function houseTarget(id){let h=houses.find(h=>h.id===id);return {...h.door,type:'house',name:h.name,id:h.id}}
 function menu(){openPanel('<div class="eyebrow">RONIN LAB · PLAYABLE PROTOTYPE</div><h2>Roots of the Barrio</h2><p>Make a little home, grow a garden, help your neighbours and discover the spirit of the forest.</p><p>Tap places to walk. Tap a villager, crop or building to interact. Use the joystick or WASD, and the action button or E. '+(saveWarning?'Saving paused. '+saveWarning:'Your progress saves on this device.')+'</p>');button('Resume game',closePanel,{primary:true});button('Save progress',()=>{notify(save()?'Progress saved.':'Could not save on this device.');closePanel()});
  const option=button('',()=>{
@@ -384,7 +391,8 @@ function drawPerson(n,isPlayer=false){
  if(owns(neighbours,n.id)){
   // These residents stand on walkable paths. Keep the farmer visible
   // when passing directly behind someone at almost the same depth.
-  const overlap=player.y<y&&y-player.y<19&&
+  const stack=n.id==='nestor'&&s.weather==='rain';
+  const overlap=player.y<y&&y-player.y<(stack?28:19)&&
    (Math.abs(player.x-x)<15||n.id==='cora'&&s.weather==='rain'&&player.x>x-42&&player.x<x+28||(n.id==='nestor'||n.id==='lila'||n.id==='jun'||n.id==='mika'||n.id==='tomas'||n.id==='bea')&&player.x>x&&player.x<x+(n.id==='tomas'?54:45));
   if(overlap)ctx.globalAlpha=.48;
   drawNeighbour(n);
@@ -424,11 +432,13 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
     drawPerson({...n,...p});
     const quest=n.id==='lola'&&!s.metLola||n.id==='nestor'&&s.harvested>=2&&!s.bridge;
     if(n.id==='jun'||!quest&&!close)return;
-    const behind=owns(neighbours,n.id)&&Math.abs(player.x-p.x)<30&&
+    const byBench=n.id==='nestor'&&s.weather==='rain'&&player.x>p.x&&player.x<p.x+50;
+    const behind=owns(neighbours,n.id)&&(byBench||Math.abs(player.x-p.x)<30)&&
      player.y<p.y&&player.y>p.y-48;
     const top=behind?player.y:p.y;
     if(n.id==='cora'&&s.weather==='rain')label(n.name,p.x-4,top-51);
     else if(n.id==='lila'&&s.weather==='rain')label(n.name,p.x,top-38);
+    else if(n.id==='nestor'&&s.weather==='rain')label(n.name,p.x+12,top-35);
     else label(n.name,p.x,top-(n.id==='tomas'||n.id==='bea'?42:n.id==='cora'||n.id==='mika'?39:36));
     if(quest){
      if(n.id==='nestor')rect(ctx,p.x-4,top-56,8,10,'#59363a');
@@ -447,7 +457,7 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
    ctx.ellipse(target.x,target.y+3,9,4,0,0,Math.PI*2);ctx.stroke();
   }});
  }
- if(s.weather==='rain')drawables.push({y:npcs[2].y-.1,fn:drawRainFly},{y:npcs[3].y-.1,fn:drawLugawRoof});
+ if(s.weather==='rain')drawables.push({y:npcs[2].y-.1,fn:drawRainFly},{y:npcs[3].y-.1,fn:drawLugawRoof},{y:npcs[1].y-.1,fn:drawWorkshop});
  drawables.sort((a,b)=>a.y-b.y).forEach(o=>o.fn());
  if(path.length){let t=path[path.length-1];ctx.strokeStyle='#fff4be';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(t.x,t.y,7+Math.sin(elapsed*5)*2,4,0,0,Math.PI*2);ctx.stroke()}
  if(s.time>960)evening();

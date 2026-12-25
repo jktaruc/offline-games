@@ -49,7 +49,15 @@ function drawBamboo(b){
  sprite('bamboo',x,y);
  if(behind)ctx.globalAlpha=1;
 }
-function drawBridge(){sprite(s.bridge?'restored':amt('bamboo')>=3?'supplies':'broken',780,328)}
+function drawBridge(){
+ sprite(s.bridge?'restored':amt('bamboo')>=3?'supplies':'broken',780,328);
+ if(!s.bridge||!s.binding||!inView(780,328,62))return;
+ // Matching ties at each upright make the player's work visible from either bank.
+ const tie='wrap_'+s.binding.cord+'4';
+ for(const x of [756,772,790,809]){
+  sprite(tie,x,314);sprite(tie,x,338);
+ }
+}
 function drawWell(){shadow(445,290,20,6);sprite('well',445,290)}
 function drawSign(x,y){sprite('sign',x,y)}
 function drawFountain(){sprite('fountain',563,329)}
@@ -167,6 +175,7 @@ function evening(){
  if(inView(seedPorch.x,seedPorch.y,72))warmLight(seedPorch.x+20,seedPorch.y-27);
  if(s.weather==='rain'&&inView(npcs[2].x,npcs[2].y,65))warmLight(npcs[2].x+11,npcs[2].y-36);
  if(s.weather==='rain'&&inView(npcs[3].x,npcs[3].y,75))warmLight(npcs[3].x-24,npcs[3].y-37);
+ if(s.weather==='rain'&&inView(npcs[1].x,npcs[1].y,80))warmLight(npcs[1].x-18,npcs[1].y-38);
  if(inView(silong.x,silong.y,72))warmLight(silong.x+24,silong.y-30);
  if(s.donations>=3){
   lightHall();
