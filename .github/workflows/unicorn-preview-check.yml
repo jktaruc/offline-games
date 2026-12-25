@@ -1,0 +1,66 @@
+name: Unicorn Mysteries public smoke test
+
+on:
+  push:
+    branches: [main]
+    paths: ['unicorn-mysteries-preview/**']
+
+permissions:
+  contents: read
+
+jobs:
+  signed-out:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: unicorn-mysteries-preview
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/smoke" --no-audit --no-fund --no-package-lock playwright@1.61.1
+          "$RUNNER_TEMP/smoke/node_modules/.bin/playwright" install --with-deps chromium --only-shell
+      - name: Wait for the public revision and open the golden envelope
+        env:
+          SITE: https://${{ github.repository_owner }}.github.io/offline-games/unicorn-mysteries-preview/
+        run: |
+          NODE_PATH="$RUNNER_TEMP/smoke/node_modules" node <<'JS'
+          const { chromium, devices } = require('playwright')
+          const assert = require('node:assert/strict')
+          const fs = require('node:fs')
+          const { setTimeout: pause } = require('node:timers/promises')
+          const url = process.env.SITE
+          // Pages can lag behind the push. Compare public bytes without a token.
+          async function published() {
+            const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10000) })
+            return response.ok && Buffer.from(await response.arrayBuffer())
+              .equals(fs.readFileSync('unicorn-mysteries-preview/index.html'))
+          }
+          async function verify() {
+            for (let i = 0; !(await published().catch(() => false)); i++) {
+              if (i >= 40) throw Error('The exact public entry point is not available')
+              await pause(15000)
+            }
+            const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+            try {
+              const page = await browser.newPage({ ...devices['iPhone 13'], deviceScaleFactor: 1 })
+              assert.equal((await page.context().cookies()).length, 0)
+              const response = await page.goto(url)
+              assert.equal(response.status(), 200)
+              assert.equal(page.url(), url)
+              await page.locator('[data-act=story]').tap()
+              await page.locator('dialog[open] [data-act=letter]').tap({ timeout: 60000 })
+              await page.locator('dialog[open] [data-act=go]').tap()
+              await page.locator('.controls[data-x][data-z] .stick').waitFor({ timeout: 60000 })
+              assert.equal(page.url(), url)
+              console.log('Matched public HTML, opened the letter and reached gameplay signed out.')
+            } finally {
+              await browser.close()
+            }
+          }
+          verify().catch(error => { console.error(error); process.exitCode = 1 })
+          JS

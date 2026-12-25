@@ -105,6 +105,15 @@ for game in {p.split('/')[0] for p in picked}:
         text=one(r"(const VERSION\s*=\s*PREFIX\s*\+\s*')([^']+)(')",text,lambda m:m[1]+suffix(m[2])+m[3])
     elif game=='stillwater':
         text=one(r"(const CACHE_VERSION\s*=\s*')([^']+)(')",text,lambda m:m[1]+suffix(m[2])+m[3])
+    elif game=='unicorn-mysteries-preview':
+        # The preview precaches its full release. Refresh it when any input changes.
+        assets=sorted(p for p in (BASE/game).rglob('*') if p.is_file() and p.name!='sw.js')
+        content=sha256()
+        for asset in assets:
+            path=asset.relative_to(BASE).as_posix()
+            content.update(path.encode()+b'\0')
+            content.update(read(path).encode() if path in out else asset.read_bytes())
+        text=one(r'(version=")[^"]+(")',text,lambda m:m[1]+content.hexdigest()[:14]+SUFFIX+m[2])
     elif game in worker_versions:
         k=worker_versions[game]
         text=one(r'(\b'+k+r'''\s*=\s*['"])([^'"]+)(['"])''',text,lambda m:m[1]+suffix(m[2])+m[3])
