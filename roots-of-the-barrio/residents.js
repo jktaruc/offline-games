@@ -1,6 +1,6 @@
 // Visual beats only. The sole, the hand and the object use the same atlas
 // coordinates. A sample owns exactly one packet, even across a skipped frame.
-const neighbours={lola:0,cora:0,nestor:0,lila:0,jun:0,mika:0,tomas:0};
+const neighbours={lola:0,cora:0,nestor:0,lila:0,jun:0,mika:0,tomas:0,bea:0};
 const animatedResidents=Object.keys(neighbours);
 const pourAt=2000,dropTime=200,gripAt=1200,placeAt=3100;
 const lolaBeats=[
@@ -42,6 +42,7 @@ const nestorRest=[[0,'listen'],[850,'pause'],[960,'listen'],[1860,'rest'],
  [2650,'listen'],[3960,'pause'],[4070,'glance'],[4800,'listen'],[6000,'rest'],[6720,'listen']];
 const bridgeThanks=[[0,'listen'],[120,'greet'],[280,'thumb'],[870,'greet'],[1030,'thanks']];
 const greeting={
+ bea:[[0,'greet'],[130,'wave'],[350,'greet'],[530,'wink'],[900,'listen']],
  tomas:[[0,'greet'],[130,'wave'],[350,'greet'],[530,'wink'],[900,'listen']],
  mika:[[0,'greet'],[130,'wave'],[350,'greet'],[530,'wink'],[900,'listen']],
  jun:[[0,'greet'],[130,'wave'],[350,'greet'],[530,'wink'],[900,'listen']],
@@ -52,6 +53,7 @@ const greeting={
 };
 const response=[[0,'say'],[200,'listen'],[350,'say'],[640,'listen'],[1560,'pause'],[1660,'listen']];
 const thanks={
+ bea:[[0,'listen'],[110,'thanks'],[270,'bow'],[600,'thanks'],[970,'wink']],
  tomas:[[0,'listen'],[110,'thanks'],[270,'bow'],[600,'thanks'],[970,'wink']],
  mika:[[0,'listen'],[110,'thanks'],[270,'bow'],[600,'thanks'],[970,'wink']],
  jun:[[0,'listen'],[110,'thanks'],[270,'bow'],[600,'thanks'],[970,'wink']],
@@ -68,6 +70,7 @@ function beatAt(beats,ms){
 function residentPose(id){
  const clock=Math.floor(neighbours[id]+1e-6)%16000,ms=clock%8000;
  const reaction=gratitude?.id===id?beatAt(gratitude.bridge?bridgeThanks:thanks[id],gratitude.ms)[1]:null;
+ if(id==='bea')return beaPose(ms,reaction);
  if(id==='tomas')return tomasPose(ms,reaction);
  if(id==='mika')return mikaPose(ms,reaction);
  if(id==='jun')return junPose(ms,reaction);
@@ -109,6 +112,7 @@ function advanceResidents(dt,now){
  lastChoreFrame=document.hidden?undefined:now;
  if(document.hidden)return;
  if(uiOpen){
+  if(sighting)advanceSight(ms,now);
   if(porch)advancePorch(ms,now);
   if(fieldbook)advanceBook(ms,now);
   if(kitchen?.context)advanceKitchen(ms,now);
@@ -174,6 +178,7 @@ function drawNestor(x,y,a){
 function drawNeighbour({id,x,y}){
  const pose=residentPose(id);
  if(id==='lola')drawLola(x,y,pose);
+ else if(id==='bea')drawBea(x,y,pose);
  else if(id==='tomas')drawTomas(x,y,pose);
  else if(id==='mika')drawMika(x,y,pose);
  else if(id==='jun')drawJun(x,y,pose);
@@ -181,12 +186,16 @@ function drawNeighbour({id,x,y}){
  else if(id==='nestor')drawNestor(x,y,pose);
  else drawCora(x,y,pose);
  if(gratitude?.id===id&&gratitude.ms<1000){
-  sprite('icon_heart',x+(id==='cora'||id==='lila'||id==='mika'||id==='tomas'?-21:24),y-19-Math.round(gratitude.ms/135));
+  sprite('icon_heart',x+(id==='cora'||id==='lila'||id==='mika'||id==='tomas'||id==='bea'?-21:24),y-19-Math.round(gratitude.ms/135));
  }
 }
 function residentHit(n,x,y){
  const dx=x-n.x,dy=y-n.y;
  if(Math.abs(dx)<13&&dy>-33&&dy<8)return true;
+ if(n.id==='bea'){
+  const frame=FRAMES['bea_'+residentPose('bea').pose];
+  return dx>=-frame[4]&&dx<frame[2]-frame[4]&&dy>=-frame[5]&&dy<=0;
+ }
  if(n.id==='tomas')return dx>=10&&dx<=46&&dy<=4&&dy>=(dx<39?-44:-21);
  if(n.id==='mika')return dx>=12&&dx<=37&&dy>=-31&&dy<=4;
  if(n.id==='jun')return dx>=10&&dx<=30&&dy>=-16&&dy<=3;

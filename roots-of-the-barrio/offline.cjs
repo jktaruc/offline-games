@@ -114,6 +114,7 @@ async function test(browser){
  assert(await p.evaluate(async()=>(await fetch('./kitchen.js?v=test')).ok));
  assert(await p.evaluate(async()=>(await fetch('./fisherman.js?v=test')).ok));
  assert(await p.evaluate(async()=>(await fetch('./parol.js?v=test')).ok));
+ assert(await p.evaluate(async()=>(await fetch('./sightings.js?v=test')).ok));
  assert(await p.evaluate(async()=>(await fetch('./fieldbook.js?v=test')).ok));
  await p.evaluate('player.x=350;player.y=330;resize();update(0);draw()');
  await p.tap('#actionBtn');

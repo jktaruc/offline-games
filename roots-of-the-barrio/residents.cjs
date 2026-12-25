@@ -49,7 +49,7 @@ async function controls(b,w,h){
  const center=await pos('#joystick',1),action=await pos('#actionBtn',2);
  const east={...center,x:center.x+10};
  const at=async(x,y)=>p.evaluate(([x,y])=>[(x-camera.x)*zoom,(y-camera.y)*zoom],[x,y]);
- for(const [id,x,y,dx] of [['lola',372,326,25],['nestor',589,386,25],['lila',690,286,17],['jun',720,459,20],['mika',420,513,24],['tomas',556,551,26],['cora',495,285,-18]]){
+ for(const [id,x,y,dx] of [['lola',372,326,25],['nestor',589,386,25],['lila',690,286,17],['jun',720,459,20],['mika',420,513,24],['tomas',556,551,26],['bea',691,565,0],['cora',495,285,-18]]){
   await p.evaluate(({id,x,y})=>{
    s=blank();s.metLola=id==='cora';add('flower',2);clearTimeout(toastTimer);$('toast').classList.remove('show');
    player.x=x+(id==='cora'?54:-56);player.y=y+18;

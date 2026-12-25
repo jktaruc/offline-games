@@ -2398,9 +2398,291 @@ for x in [23,120]:
     box(x-7,43,15,3,ink);box(x-6,43,13,1,'ffb454')
 oval(68,52,35,3,'813e35')
 
+# Bea's paper-tube telescope. Each tube runs from the eyepiece to the
+# objective. Both hands follow that same axis, even during the extension.
+def student(pose,look='front',lean=0,bob=0,scope=None,hand=None,near=None,swing=0):
+    k='bea_'+pose
+    start(k,66,54,25,45)
+    x,y=25+lean,45+bob
+    skin='ffb674'
+    navy='24213b'
+    hair='39304c'
+    # Loafers, knee socks and pressed pleats.
+    for u in (22,29):
+        box(u-2,36,5,8,ink);box(u-1,37,3,6,'c6674d')
+        box(u-1,39,3,4,'afa6c6');box(u-1,40,3,2,'fff1ce')
+        box(u-2,43,6,3,navy);box(u-1,43,3,1,'824147')
+    poly(navy,(x-5,y-15),(x+5,y-15),(33,38),(29,39),(19,39),(18,38))
+    poly('38487c',(x-4,y-13),(x+4,y-13),(32,37),(20,37))
+    for a,b in [(-2,22),(1,26),(4,30)]:
+        line(x+a,y-11,b,37,'5276ae',2);box(b-1,37,2,1,'82afd5')
+    for u in (x-6,x+6):
+        oval(u,y-15,3,4,navy);oval(u,y-15,2,3,'e0d5db')
+        box(u-2,y-16,4,2,'fff9dd');box(u-2,y-13,5,1,'385688')
+    box(x-5,y-18,11,8,navy);box(x-4,y-18,9,7,'fff5d9')
+    box(x-4,y-13,8,2,'d9c8cf')
+    line(x-4,y-18,x+1,y-14,'345182',2);line(x+5,y-18,x+1,y-14,'466ba2',2)
+    line(x+1,y-15,x+3,y-11,'b32f4a',2);box(x,y-15,3,2,'ff5b45')
+    line(x+5,y-18,x-6,y-10,'76333a',2);line(x+5,y-19,x-6,y-11,'d17c36')
+    box(x-10,y-12,9,7,ink);box(x-9,y-11,7,5,'b45428');box(x-9,y-11,7,2,'f19932')
+    box(x-8,y-11,3,1,'ffdc6e');box(x-6,y-9,2,2,'ffe478')
+    # High ponytail. Its tip follows a beat behind her weight shift.
+    side=look in ('right','up','sight','startled','peek')
+    down=look in ('bag','bow')
+    hx=x+int(side);hy=y-24+down-(look in ('up','startled'))
+    tail=hx-12+swing
+    oval(hx-9,hy-4,5,5,navy);oval(tail,hy+1,4,6,navy)
+    poly(navy,(tail-4,hy),(tail-5,hy+6),(tail-7,hy+7),(tail-2,hy+8),(tail+2,hy+5))
+    oval(tail,hy,3,5,hair);oval(hx-10,hy-4,3,3,hair)
+    box(tail-2,hy-2,3,2,'625073');box(tail-2,hy-2,1,1,'a07886')
+    line(tail-1,hy+4,tail-4,hy+6,'58405d')
+    oval(hx,hy-1,9,9,navy);box(hx-8,hy-4,17,8,navy)
+    oval(hx,hy-2,8,7,hair);oval(hx,hy+1,8,6,navy)
+    fx=hx+(2 if side else -1 if down else 0)
+    oval(fx,hy+1,6,5,'d66d50');oval(fx+1,hy+1,5,5,skin)
+    box(fx-4,hy-2,10,7,skin);box(fx-3,hy-1,9,4,'ffcb8b')
+    oval(fx-6,hy+2,2,2,navy);box(fx-7,hy+1,3,3,'e98a5b');box(fx-6,hy+4,1,1,'fff68f')
+    # Swept fringe, with a red bow and a brass star clip.
+    poly(navy,(hx-8,hy-5),(hx+6,hy-6),(hx+8,hy-3),(hx+8,hy-1),
+         (fx+2,hy-3),(fx-1,hy),(fx-1,hy-2),(fx-5,hy+1),(hx-7,hy+1))
+    oval(hx,hy-5,6,3,hair);box(hx-6,hy-5,3,3,hair)
+    line(hx-6,hy-5,hx-3,hy-7,'695275',2);box(hx-2,hy-7,4,1,'856582')
+    box(hx-5,hy-6,2,1,'b99497');box(hx+4,hy-6,2,1,'73536b')
+    for u,v in ((hx-11,hy-7),(hx-8,hy-10)):
+        oval(u,v,3,2,ink);oval(u,v,2,1,'fc5045');box(u-1,v-1,2,1,'ffad63')
+    box(hx-10,hy-9,3,3,'ffda54');box(hx-6,hy-4,5,1,'ffb839')
+    box(hx-4,hy-6,1,5,'ffe75c');box(hx-5,hy-5,2,2,'fff5a9')
+    eyes=hy+(2 if down else 0 if look in ('up','startled') else 1)
+    for j,u in enumerate((fx-2+side,fx+4)):
+        if look in ('pause','bow','happy','thanks') or (not j and look in ('sight','wink','peek')):
+            box(u-1,eyes+1,3,1,navy)
+            if look in ('happy','thanks','wink'):box(u,eyes,1,1,navy)
+        else:
+            box(u-1,eyes-1,2,3,navy);box(u-1,eyes-1,1,1,'fffde1')
+            if look=='startled':box(u-2,eyes-2,3,1,navy)
+        box(u-2,hy+3,3,1,'f47b5b')
+    if look in ('say','startled','happy','thanks'):
+        box(fx,hy+3,3,2,'873040');box(fx,hy+4,2,1,'fc6d58')
+    elif look not in ('bag','sight','peek'):box(fx,hy+4,2,1,'9d4944')
+    def arm(px,py,u,v):
+        line(px,py,u,v,ink,5);line(px,py,u,v,'d5714e',3)
+        line(px,py-1,u,v-1,skin)
+    def fist(u,v):
+        oval(u,v,2,2,ink);box(u-1,v-1,3,3,skin);box(u-1,v-1,2,1,'ffdd92')
+    a,b=hand or (8,-10)
+    c,e=near or (-5,-11)
+    if scope:
+        ox,oy,dx,dy=scope
+        a=ox+round(.64*dx);b=oy+round(.64*dy)+3
+        c=ox+1;e=oy+3
+    arm(x+6,y-13,x+a,y+b)
+    if scope:
+        def point(i):return x+ox+round(dx*i/10),y+oy+round(dy*i/10)
+        def tube(i,j,width,col):line(*point(i),*point(j),col,width)
+        tube(0,10,7,navy);tube(0,10,5,'a9512c');tube(0,10,3,'ffb737')
+        tube(3,9,7,navy);tube(3,9,5,'1d6968');tube(3,9,3,'3ab298')
+        for i in range(4,9):box(point(i)[0],point(i)[1]-1,2,1,'a6f3ce')
+        for i in (0,3,9):
+            u,v=point(i);box(u-1,v-3,2,7,'8c4432');box(u-1,v-2,2,4,'ffa833')
+            box(u-1,v-2,2,1,'fff7a2')
+        u,v=point(10)
+        oval(u,v,3,4,navy);oval(u,v,2,3,'ffc84f')
+        box(u,v-2,2,5,'1c5980');box(u,v-1,2,3,'34dadd');box(u,v-1,1,2,'f4ffed')
+    fist(x+a,y+b)
+    if pose=='point':box(x+a+1,y+b-3,3,3,ink);box(x+a+1,y+b-2,2,2,skin)
+    arm(x-6,y-13,x+c,y+e);fist(x+c,y+e)
+    trim(k,25,45)
+
+student('idle');student('breath',bob=-1);student('blink','pause')
+student('notice','right');student('watch','up',1,-1,swing=-1)
+student('dip','bag',-1,1,hand=(4,-11),near=(-6,-9),swing=1)
+student('fetch','bag',-1,1,(-6,-11,8,-2),swing=1)
+student('hold','bag',0,0,(-4,-13,10,0))
+student('slide','right',0,0,(-2,-14,14,1))
+student('open','right',1,0,(-1,-15,18,1),swing=-1)
+student('lift','right',1,-1,(1,-18,18,2),swing=-1)
+student('aim','peek',2,-1,(4,-21,18,2),swing=-1)
+student('low','sight',2,0,(6,-23,18,2))
+student('level','sight',2,0,(6,-23,18,0))
+student('rise','sight',1,0,(6,-23,18,-2),swing=1)
+student('focus','sight',1,-1,(6,-23,18,-4),swing=1)
+student('high','sight',0,-1,(6,-23,17,-7),swing=2)
+student('tip','sight',-1,-1,(6,-23,16,-9),swing=1)
+student('surprise','startled',-1,-1,(3,-18,17,-3),swing=2)
+student('lower','right',0,0,(0,-15,18,-1))
+student('shut','right',1,0,(-2,-13,12,0))
+student('tuck','bag',0,1,(-5,-11,8,-1))
+student('ready','right',0,0,hand=(9,-15))
+student('reach','up',1,0,hand=(12,-20),swing=-1)
+student('point','startled',2,-1,hand=(14,-25),swing=-2)
+student('smile','happy',0,-1,hand=(6,-15),swing=1)
+for mood in ('listen','say','pause','wink'):
+    student(mood,mood,hand=(4,-12) if mood=='wink' else None)
+student('greet','say',hand=(10,-17))
+student('wave','happy',-1,-1,hand=(12,-21),swing=1)
+student('thanks','thanks',0,-1,hand=(2,-13),near=(-2,-13))
+student('bow','bow',1,2,hand=(2,-12),near=(-2,-12),swing=-2)
+for i in range(3):
+    start('flutter'+str(i),13,11,6,5)
+    for side in (-1,1):
+        x=6+side*(4-i)
+        oval(x,3+i*2,2,2,ink);box(x-1,2+i*2,3,3,'ff7d25')
+        box(x-1,2+i*2,2,1,'ffed88')
+        oval(6+side*2,6,1,1,'bf3c35')
+    box(6,4,1,4,ink)
+start('glint',9,9,4,4)
+box(3,3,3,3,'ffcf59');box(4,0,1,9,'fffebb');box(0,4,9,1,'fffebb');box(4,4,1,1,'ffffff')
+
+# Keep the lane's terrain and the new vignette on independent random streams.
+def learning_hut():
+    start('school',100,103,50,62)
+    box(13,43,74,50,ink)
+    for i in range(10):
+        x=15+7*i
+        box(x,48,7,37,bark[2]);box(x+1,54,6,31,bark[4])
+        for j in range(8):
+            line(x+2,55+j*4,x+5,55+j*4+(2 if i%2 else -2),bark[3])
+    box(14,48,72,7,'632e36');box(14,54,72,3,'ab502b')
+    for x in (12,35,61,84):
+        pole(x,48,45,True,4);box(x-1,87,6,6,bark[1])
+    for x in (19,67):
+        box(x-1,57,16,21,ink);box(x,58,14,18,'1f5154')
+        for j in range(3):
+            box(x+j*5,60,4,7,'528379');box(x+j*5,60,2,4,'9ed2a5')
+            box(x+j*5,69,4,7,'32857c');box(x+j*5,74,4,2,'62bd97')
+        pole(x-2,77,18,w=3)
+    box(39,55,22,32,ink);box(41,56,18,28,'502839');box(41,56,5,28,'783834')
+    box(53,57,6,27,'a44630');box(54,58,4,24,'d96e34');box(54,71,2,2,'ffcf5e')
+    for x,y,w in [(12,85,76),(34,90,32),(31,94,38)]:pole(x,y,w,w=4)
+    # Folded metal roof in peacock green with a timber gable.
+    poly(ink,(1,46),(20,13),(80,13),(98,46),(98,51),(1,51))
+    for j in range(12):
+        x=21+j*5;u=3+8*j
+        poly('1e5858',(x,14),(x+5,14),(u+8,46),(u,46))
+        poly('23867a',(x+1,14),(x+4,14),(u+6,44),(u+1,44))
+        line(x,16,u,44,'75d4ac',2);line(x,16,u,44,'3ea990')
+    pole(19,12,62,w=3,p=teal)
+    pole(2,46,96,w=4)
+    poly(ink,(18,44),(50,4),(82,44))
+    for y in range(12,44,4):
+        w=(y-8)*3//4
+        box(50-w,y,w*2,4,bark[2]);box(50-w,y,w*2,1,bark[5])
+    for side in (-1,1):
+        for w,c in [(6,ink),(4,'ffb340'),(1,cream)]:
+            line(50,6,50+side*32,45,c,w)
+    # Open-book crest and a chalk alphabet.
+    oval(50,26,8,8,ink);oval(50,26,7,7,teal[1])
+    for side in (-1,1):
+        poly('ffc25b',(50,24),(50+side*5,23),(50+side*5,29),(50,30))
+        box(48 if side<0 else 51,24,2,5,cream)
+    box(29,34,42,18,ink);box(30,35,40,16,'ffd472');box(32,36,36,14,'144847')
+    for j,row in enumerate(['01110 11110 01111','10001 10001 10000','11111 11110 10000','10001 10001 10000','10001 11110 01111']):
+        for i,c in enumerate(row):
+            if c=='1':box(33+i*2,38+j*2,2,2,['fff0b0','9de5ce','ffac87'][i//6])
+    for i in range(9):
+        x=10+i*10;y=51+round(4*math.sin(i*math.pi/8))
+        if i in (3,4,5):continue
+        poly(ink,(x-4,y),(x+4,y),(x,y+8))
+        poly(['f85f42','f8c246','46c7af'][i%3],(x-3,y),(x+3,y),(x,y+6))
+    pot(17,96)
+    for i,c in enumerate(['42b296','ef6545','f9bc49']):
+        x,y=70+i%2*2,85-i*4
+        box(x,y,14,4,ink);box(x+1,y+1,12,2,c);box(x+3,y+1,8,2,cream)
+
+def balete():
+    # Buttresses spiral into the arch. Draw these independently of the
+    # crown so a passing farmer is visible among the aerial roots.
+    start('baleteBase',116,96,58,77)
+    wood=['251f39','493046','733d41','ac5940','d68452','fabe65']
+    def root(pts,width,lit):
+        for i in range(len(pts)-1):
+            u,v=pts[i];x,y=pts[i+1]
+            w=max(2,round(width*(len(pts)-1-i)/(len(pts)-1)))
+            for offset,r,c in [(0,w+2,0),(0,w,1),(-w//5,2*w//3,2),(-w//3,w//3,lit)]:
+                line(u+offset,v,x+offset,y,wood[c],max(1,r))
+                if i:oval(u+offset,v,r//2,r//2,wood[c])
+    for sign in (-1,1):
+        for a,b in [(9,46),(22,41),(36,32)]:
+            root([(58+sign*a,9),(58+sign*(a+3),29),(58+sign*16,47),
+                  (58+sign*14,62),(58+sign*21,73),(58+sign*b,79)],14,3)
+    oval(58,54,14,17,wood[0])
+    root([(50,14),(51,33),(68,52),(74,73),(91,84),(109,85)],16,4)
+    root([(76,20),(68,39),(45,56),(37,72),(23,80),(4,81)],15,4)
+    root([(56,4),(42,22),(45,43),(62,52),(68,76),(78,86),(97,89)],10,3)
+    root([(39,20),(39,40),(32,51),(30,72),(14,76)],7,4)
+    root([(61,12),(67,30),(57,45),(50,51),(49,70),(37,85),(25,89)],9,4)
+    root([(84,31),(80,53),(86,67),(99,74)],6,3)
+    root([(51,37),(47,46),(32,54),(29,65),(24,69)],4,5)
+    for u,v in [(16,81),(38,63),(65,42),(34,85),(89,84),(74,71),(96,76),(46,52)]:
+        for dx in [-8,-4,3,7]:frond(u,v,u+dx,v-rand(1,6),2,leaf,rand(1,3))
+        if v>75:bloom(u,v-4,'fc8f67')
+    start('baleteCrown',156,124,78,118)
+    leaves=['162c3d','163e46','12534e','1c7053','399456','6cb649','a9cf49','def16e']
+    for i in (-53,-43,-34,-26,-18,10,20,29,36,44,51):
+        x,y=78+i,rand(92,118)-abs(i)//5
+        for j in range(55,y):
+            u=x+round(math.sin(j*.16+i)*1.5)
+            box(u,j,2,1,'3a2639');box(u,j,1,1,'924d43')
+            if j%9==i%9:
+                for dx in (-4,4):frond(u,j,u+dx,j+rand(1,6),2,leaves,rand(1,3))
+    def crown(x,y,r,tone):
+        for j in range(12):
+            a=j*math.pi/6
+            u=x+round(r*.72*math.cos(a));v=y+round(r*.49*math.sin(a))
+            oval(u,v,r//2,r//3,leaves[0]);oval(u,v-2,r//2-1,r//3,leaves[1])
+        oval(x,y,r,3*r//4,leaves[1])
+        for j in range(44):
+            u=rand(-r+2,r-2);v=rand(-r//2,r//2)
+            if u*u+v*v*2>r*r:continue
+            c=max(1,min(5,tone+rand(0,1)-(2*v+u)//16))
+            a,b=x+u,y+v-4
+            oval(a,b,6,4,leaves[c]);oval(a-3,b+1,5,3,leaves[c])
+            for dx,dy in ((-5,-1),(-2,-3),(1,-2)):
+                line(a+dx,b+dy,a+dx+2,b+dy-1,leaves[c+1],2)
+            if c>=4:box(a-1,b-5,2,1,leaves[c+2])
+            if c<=2 and rand(0,8)==1:box(a,b+2,2,2,'ff9268')
+    for a in [(29,61,20,2),(127,63,20,2),(55,58,19,2),(99,57,23,2),
+              (112,39,23,3),(43,39,25,3),(76,45,24,3),(80,26,23,4)]:crown(*a)
+
+def sighting_art():
+    start('bea_view',144,72,0,0)
+    for y,c in [(0,'79578f'),(9,'b75d87'),(15,'e77277'),(24,'ff996b'),(33,'ffcf7c'),(45,'5e5494')]:
+        box(0,y,144,72-y,c)
+    oval(24,32,8,8,'ffe391')
+    for i in range(24):box(rand(0,143),rand(8,38),rand(4,27),1,'ffbc82')
+    for y,c in [(30,'9b577b'),(36,'624574'),(41,'34365c')]:
+        for x in range(-3,154,4):
+            box(x,y,5,45-y,c);oval(x,y,7,rand(3,7),c)
+    for i in range(70):
+        x,y=rand(0,144),rand(45,71)
+        box(x,y,rand(1,12),1,pick(['af6a93','ffaf7b'] if x<32 else ['8272ad','444678']))
+    oval(72,56,42,6,'20273f');oval(75,54,35,6,'2f4260')
+    stamp('baleteBase',72,55);stamp('baleteCrown',72,55)
+    # Dusk wash. Warm tips just above the near bank.
+    im.alpha_composite(Image.new('RGBA',im.size,(49,24,92,72)))
+    for x in list(range(0,33,3))+list(range(105,145,3)):
+        y=rand(68,77)
+        oval(x,y,6,5,'1a203a')
+        for i in range(3):
+            frond(x,y,x+rand(-8,8),y-rand(1,13),2,leaf,rand(0,2))
+        if x%9==0:bloom(x,y-6,'f98756')
+    for i in range(3):
+        start('mote'+str(i),23,23,11,11)
+        for r,c in [(8+i,'ffc03819'),(6+i,'ffb9223b'),(4+i,'ffe33765'),(2,'ffce43'),(1,'ffffcb')]:
+            oval(11,11,r,r,c)
+        if i==2:
+            box(11,7,1,9,'ffffbc');box(8,11,7,1,'fff7a6')
+
+lane_random=rng.getstate()
+learning_hut()
+balete()
+sighting_art()
+rng.setstate(lane_random)
+
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,1344))
+    atlas=Image.new('RGBA',(512,1536))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
     # the atlas can grow vertically without changing the UI scale.

@@ -301,3 +301,22 @@
  #parolActions .choice{font-size:14px;padding:6px}
  #bridgeNote{font-size:14px}
 }
+
+#portrait.bea{background:#ffc472}
+#sight{position:relative;max-width:432px;margin:0 auto 10px;padding-bottom:46px;border-radius:6px;
+ overflow:hidden;box-shadow:0 0 0 2px #674130;background:#21394a}
+#sightArt{display:block;width:100%;height:auto;image-rendering:pixelated}
+#lights{display:flex;position:absolute;top:0;left:0;right:0;bottom:0}
+#lights button.choice{flex:1;min-width:0;margin:0;padding:0;align-items:flex-end;
+ background:transparent;border:0;border-radius:0;color:#ffefbf;touch-action:manipulation}
+#lights span{display:block;width:100%;line-height:46px;text-align:center;background:#225458}
+#lights button+button span{border-left:1px solid #8caba0}
+#lights button:focus-visible{outline:3px dashed #fff6b8;outline-offset:-4px}
+#lights .found span{color:#253742;background:#ffcc70}
+#sightNote{font:18px/1.3 Georgia,serif;color:#3e423a}
+#sight+button[hidden]{display:none}
+#sight+button.choice{justify-content:center;min-height:48px}
+@media(max-height:515px){
+ #sight{max-width:272px}
+ #sightNote{font-size:16px;margin:5px 0}
+}

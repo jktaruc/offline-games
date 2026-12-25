@@ -5,7 +5,7 @@ const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),mea
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -637,6 +637,42 @@ assert(run('player.y>553&&passable(player.x,player.y)'));
 run('keys.w=true;for(let i=0;i<12;i++)moveFarmer(.02);keys={};');
 assert(run('player.y>553&&player.y<556'));
 console.log('PASS: Tomas knot, lift, return, 30/60/120 Hz, weather, porch close, late frame, depleted stock, three donations and one milestone, reload, map and v1 exit.');
+// A resident's sighting has no effect outside the optional activity.
+const atSchool='closePanel();'+startWalk+'gratitude=null;player.x=672;player.y=584;neighbours.bea=0;selectTool("hand");';
+run(atSchool);
+assert(run('npcs.every(n=>owns(neighbours,n.id))&&beaBeats.concat(beaRest,greeting.bea,thanks.bea,response).every(([,k])=>FRAMES["bea_"+k])'));
+for(const hz of [30,60,120]){
+ run(atSchool);
+ for(const [time,before,after] of [[1500,'dip','fetch'],[2000,'slide','open'],[2500,'aim','low'],[3300,'rise','focus'],[6300,'reach','point']]){
+  run('neighbours.bea=0;for(let i=1;i<'+time*hz/1000+';i++)advanceResidents(1/'+hz+')');
+  assert.equal(run('residentPose("bea").pose'),before);
+  run('advanceResidents(1/'+hz+');draw()');
+  assert.equal(run('residentPose("bea").pose'),after);
+ }
+ run(atSchool+'advanceResidents(35.4);talk(npcs[7]);openSight();sighting.choices[0].onclick();advanceResidents(1.4)');
+ assert(run('!sighting.job&&!s.beaLight&&s.trust.bea===1&&sighting.walk.hidden'));
+ run('sighting.choices[1].onclick();sighting.choices[2].onclick();for(let i=1;i<'+hz*.6+';i++)advanceResidents(1/'+hz+')');
+ assert(run('!s.beaLight&&!sighting.job.hit&&sighting.job.index===1&&s.trust.bea===1'));
+ const before=writes;
+ run('document.hidden=true;advanceResidents(30);document.hidden=false;advanceResidents(1/'+hz+');sighting.choices[1].onclick();advanceResidents(22)');
+ assert.equal(writes,before+1);
+ assert(run('sighting.solved&&!sighting.walk.hidden&&!s.bridge&&!s.spirit&&s.beaLight&&s.time===428&&s.energy===100&&s.trust.bea===2&&load().beaLight'));
+ run('closePanel();s=load();openSight();sighting.choices[1].onclick();advanceResidents(1)');
+ assert(run('sighting.solved&&!sighting.job&&s.trust.bea===2&&findPath(specials[2])===null'));
+}
+run(atSchool+'advanceResidents(35.4)');
+assert(run('residentPose("bea").pose==="focus"&&residentHit(npcs[7],715,537)&&!s.beaLight&&s.time===420'));
+run('s.weather="rain";openSight();sighting.choices[1].onclick();lastChoreFrame=200;advanceResidents(.05,1599)');
+assert(run('residentPose("bea").pose==="idle"&&!s.beaLight&&sighting.job.ms===599'));
+const staleLight=run('sighting.choices[1].onclick');
+run('closePanel();openSight()');staleLight();run('advanceResidents(9)');
+assert(run('!sighting.job&&!s.beaLight&&!s.trust.bea'));
+run('s.trust.bea=10;sighting.choices[1].onclick();advanceResidents(13)');
+assert(run('sighting.solved&&s.trust.bea===10&&!s.bridge&&!s.spirit'));
+run(atSchool+'s.spirit=s.bridge=true;openSight();sighting.choices[1].onclick();advanceResidents(2)');
+assert(run('sighting.solved&&!s.beaLight&&!s.trust.bea&&s.spirit&&s.bridge'));
+assert(run('migrate({...s,beaLight:"true"})===null&&migrate({...s,beaLight:false}).beaLight===false'));
+console.log('PASS: Bea scope, interrupted focus, retry, single write, 30/60/120 Hz, hidden, capped trust, v1, bridge and spirit gates.');
 run('closePanel();s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
 
 // A partial v1 retains progress and unknown extension fields on every load.
