@@ -52,7 +52,7 @@ function residentPose(id){
  return {pose:reaction||frame,x:x??(near?-14:-20),y:y??-10,hand:ms>=gripAt&&ms<placeAt};
 }
 function thankResident(id){
- if(!Object.hasOwn(neighbours,id))return;
+ if(!owns(neighbours,id))return;
  // Set down a held packet during the dialogue cut. Begin the next
  // inspection on the side where it was placed. Nothing enters the bag.
  const far=id==='cora'&&residentPose(id).x===-20;

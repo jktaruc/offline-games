@@ -6,7 +6,9 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), dist=(a,b)=>Math.hypot(a.x-b.x,a
 const crops={pechay:{name:'Pechay',days:1,price:22,cost:8},talong:{name:'Talong',days:2,price:38,cost:13},kamatis:{name:'Kamatis',days:2,price:34,cost:12},sili:{name:'Sili',days:2,price:31,cost:10},sitaw:{name:'Sitaw',days:1,price:24,cost:9},kalabasa:{name:'Kalabasa',days:3,price:60,cost:20}};
 const items={...Object.fromEntries(Object.entries(crops).map(([k,v])=>[k,{name:v.name}])),bamboo:{name:'Bamboo'},fish:{name:'Tilapia'},meal:{name:'Sinigang'},shell:{name:'River shell'},mango:{name:'Mango'},flower:{name:'Sampaguita'},charm:{name:'Diwata charm'},...Object.fromEntries(Object.entries(crops).map(([k,v])=>['seed_'+k,{name:v.name+' seeds'}]))};
 const tools=[['hand','Hand'],['hoe','Hoe'],['water','Water'],['seed','Seeds'],['rod','Rod']];
-const canCarry=k=>typeof k==='string'&&Object.hasOwn(FRAMES,'load_'+k);
+// iPadOS Safari added Object.hasOwn after the shared pointer API.
+const owns=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
+const canCarry=k=>typeof k==='string'&&owns(FRAMES,'load_'+k);
 let blank=()=>({version:VERSION,day:1,time:420,coins:150,energy:100,x:326,y:328,tool:'hand',inv:{seed_pechay:4,seed_sitaw:2},plots:Array.from({length:9},(_,i)=>i<2?{crop:'pechay',growth:1,watered:false,tilled:true}:i===2?{crop:'sitaw',growth:0,watered:false,tilled:true}:{crop:null,growth:0,watered:false,tilled:i<6}),trust:{},talked:{},gifts:{},gathered:{},harvested:0,metLola:false,bridge:false,spirit:false,fishCaught:0,cooked:0,donations:0,projects:0,weather:'sun'});
 // v1 stays readable by the published build. Only fill missing fields.
 function migrate(data){
@@ -24,9 +26,9 @@ function migrate(data){
  for(const group of [state.trust,state.gifts,state.talked]){
   if(Object.values(group).some(n=>!Number.isSafeInteger(n)||n<0))return null;
  }
- if(Object.entries(state.inv).some(([k,v])=>!Object.hasOwn(items,k)||!Number.isSafeInteger(v)||v<0))return null;
+ if(Object.entries(state.inv).some(([k,v])=>!owns(items,k)||!Number.isSafeInteger(v)||v<0))return null;
  for(const p of state.plots){
-  if(!p||typeof p!=='object'||Array.isArray(p)||p.crop!=null&&(typeof p.crop!=='string'||!Object.hasOwn(crops,p.crop)))return null;
+  if(!p||typeof p!=='object'||Array.isArray(p)||p.crop!=null&&(typeof p.crop!=='string'||!owns(crops,p.crop)))return null;
   if(['tilled','watered'].some(key=>key in p&&typeof p[key]!=='boolean'))return null;
   if(p.growth!==undefined&&(!Number.isSafeInteger(p.growth)||p.growth<0))return null;
  }
@@ -130,7 +132,7 @@ function closePanel(){
 $('closeBtn').onclick=closePanel;$('modal').addEventListener('pointerdown',e=>{if(e.target===$('modal'))closePanel()})
 function button(text,fn,opts={}){let b=document.createElement('button');b.className='choice'+(opts.primary?' primary':'');b.textContent=text;if(opts.icon)b.insertAdjacentHTML('afterbegin',icon(opts.icon));b.disabled=!!opts.disabled;b.onclick=fn;$('panelContent').append(b);return b}
 function talk(n){let already=s.talked[n.id]===s.day;if(!already){s.trust[n.id]=Math.min(10,(s.trust[n.id]||0)+1);s.talked[n.id]=s.day;tick(8)}if(n.id==='lola')s.metLola=true;
- const animated=Object.hasOwn(neighbours,n.id);
+ const animated=owns(neighbours,n.id);
  const portrait=animated?'<canvas aria-hidden="true" id="portrait" width="32" height="32" class="'+n.id+'"></canvas>':'';
  let idx=n.id==='lola'?(s.spirit?2:s.harvested>=2?1:0):Math.min(n.dialog.length-1,Math.floor((s.trust[n.id]||0)/3));openPanel(portrait+'<div class="eyebrow">'+n.job+'</div><h2>'+n.name+'</h2><small>Friendship '+icon('heart')+' '+(s.trust[n.id]||0)+'/10'+'</small><p>“'+n.dialog[idx]+'”</p>');
  if(animated)startPortrait(n.id);
@@ -302,7 +304,7 @@ function drawPerson(n,isPlayer=false){
  const {x,y}=n;
  shadow(x,y,9,3);
  if(isPlayer)return drawFarmer(x,y);
- if(Object.hasOwn(neighbours,n.id)){
+ if(owns(neighbours,n.id)){
   // These residents stand on walkable paths. Keep the farmer visible
   // when passing directly behind someone at almost the same depth.
   const overlap=player.y<y&&y-player.y<19&&Math.abs(player.x-x)<15;
@@ -344,7 +346,7 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
     drawPerson({...n,...p});
     const quest=n.id==='lola'&&!s.metLola||n.id==='nestor'&&s.harvested>=2&&!s.bridge;
     if(!quest&&dist(player,p)>=95)return;
-    const behind=Object.hasOwn(neighbours,n.id)&&Math.abs(player.x-p.x)<30&&
+    const behind=owns(neighbours,n.id)&&Math.abs(player.x-p.x)<30&&
      player.y<p.y&&player.y>p.y-48;
     const top=behind?player.y:p.y;
     label(n.name,p.x,top-(n.id==='cora'?39:36));
@@ -442,7 +444,25 @@ window.RoninMobileInput.bindPointers($('joystick'),{down:e=>{if(joyPointer!==nul
 document.addEventListener('ronin:input-reset',()=>{lastChoreFrame=undefined;keys={};path=[];pending=null;clearJoystick();stopWork(true);resetGait();save()});
 window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='escape'){if(uiOpen)closePanel();else if(work?.kind==='cast')stopWork();else menu();return}if(uiOpen||e.target?.closest?.('input,select,textarea,[contenteditable]')||k===' '&&e.target?.closest?.('button'))return;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(!e.repeat&&(k==='e'||k===' '))actNearby();if(!e.repeat&&k==='i')inventory();if(!e.repeat&&k==='m')mapMenu();if(!e.repeat&&Number(k)>=1&&Number(k)<=5)selectTool(tools[Number(k)-1][0])});window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 // Gameplay-only browser gesture handling is supplied by the shared Ronin mobile-input runtime.
-function resize(){let r=cvs.getBoundingClientRect();vw=Math.max(1,Math.round(r.width));vh=Math.max(1,Math.round(r.height));cvs.width=vw;cvs.height=vh;zoom=vw<=680&&vh>510?Math.max(1.45,Math.min(1.8,vw/235)):Math.max(1.45,Math.min(2.2,Math.min(vw/620,vh/370)));camera.x=clamp(player.x-vw/(2*zoom),0,Math.max(0,W-vw/zoom));camera.y=clamp(player.y-vh/(2*zoom),0,Math.max(0,H-vh/zoom));ctx.imageSmoothingEnabled=false}window.addEventListener('resize',resize);resize();
+function resize(){
+ const r=cvs.getBoundingClientRect();
+ // A multitasking divider can move the controls without an orientation event.
+ if(vw!==Math.round(r.width)&&(pressedAction||joyPointer!==null)){
+  window.RoninMobileInput.active?.release('resize');
+ }
+ vw=Math.max(1,Math.round(r.width));vh=Math.max(1,Math.round(r.height));
+ cvs.width=vw;cvs.height=vh;
+ // Use the current window, including Split View. Keep the scale stable
+ // through a tablet rotation and fill tall windows all the way to the edge.
+ const tablet=navigator.maxTouchPoints>0&&vw>=900&&vh>=700;
+ $('game').classList.toggle('tablet',tablet);
+ zoom=tablet?2:vw<=680&&vh>510?clamp(vw/235,1.45,1.8):clamp(Math.min(vw/620,vh/370),1.45,2.2);
+ zoom=Math.max(zoom,vw/W,vh/H);
+ camera.x=clamp(player.x-vw/(2*zoom),0,Math.max(0,W-vw/zoom));
+ camera.y=clamp(player.y-vh/(2*zoom),0,Math.max(0,H-vh/zoom));
+ ctx.imageSmoothingEnabled=false;
+}
+window.addEventListener('resize',resize);resize();
 // Resolve movement before animating. A blocked input spends no walking
 // time. A path's leftover distance carries through waypoint corners.
 function moveFarmer(dt){
