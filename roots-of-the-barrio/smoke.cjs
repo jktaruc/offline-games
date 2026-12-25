@@ -5,7 +5,7 @@ const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),mea
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','garden.js','river.js','residents.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','garden.js','river.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -363,6 +363,63 @@ complete.onclick();
 assert.equal(run('JSON.stringify(s)'),settled);
 assert(run('s.projects===1&&s.coins===90&&s.energy===95&&amt("bamboo")===3&&s.trust.nestor===3&&load().bridge'));
 console.log('PASS: mallet contacts, peg seating, no work in rain or at night, old save exit, bench collision, single project payment and reward.');
+
+// Sampling a busy carinderia never grants a meal. The same poses are
+// addressable in the close-up, including the falling broth and the hot bowl.
+const stockPot='closePanel();s=blank();s.energy=40;add("fish");add("pechay");s.carried="fish";';
+run(stockPot+'neighbours.lila=0;gratitude=null');
+const uncooked=run('JSON.stringify(s)');
+const kitchenWrites=writes;
+run(`for(let i=0;i<8000;i+=10){
+ const a=lilaPose(i);
+ lilaParts(a,key=>{if(!FRAMES[key])throw Error('Missing '+key)});
+}
+advanceResidents(8)`);
+assert.equal(run('JSON.stringify(s)'),uncooked);
+assert.equal(writes,kitchenWrites);
+assert(run('residentPose("lila").pose==="stir0"&&lilaPose(3399).pose==="tip"&&lilaPose(3400).pose==="pour"'));
+const order=stockPot+'cook(true);kitchen.cook.onclick();';
+const served='amt("meal")===1&&!amt("fish")&&!amt("pechay")&&!s.carried&&s.cooked===1&&s.time===445&&s.energy===36';
+for(const hz of [30,60,120]){
+ run(order+'kitchen.cook.onclick()');
+ const before=writes;
+ run('for(let i=1;i<'+hz+';i++)advanceResidents(1/'+hz+')');
+ assert.equal(run('JSON.stringify(s)'),uncooked);
+ assert.equal(writes,before);
+ run('advanceResidents(1/'+hz+')');
+ assert(run('kitchen.pose==="pour"&&kitchen.order.served&&'+served));
+ run('kitchen.cook.onclick();advanceResidents(2);closePanel();s=load()');
+ assert(run(served));
+ assert.equal(writes,before+1);
+}
+run(order+'advanceResidents(.999);const abandoned=kitchen.cook;closePanel();abandoned.onclick();advanceResidents(3)');
+assert.equal(run('JSON.stringify(s)'),uncooked);
+run(order+'advanceResidents(.99);document.hidden=true;advanceResidents(60);document.hidden=false;advanceResidents(.009)');
+assert(run('kitchen.pose==="tip"&&!s.cooked'));
+run('advanceResidents(.001);closePanel();s=load()');
+assert(run(served));
+// Only visible time following the click counts, even after a very long frame.
+run(order+'lastChoreFrame=100;advanceResidents(.05,1999)');
+assert(run('kitchen.order.ms===999&&!amt("meal")'));
+run('advanceResidents(.001,2000);advanceResidents(0)');
+assert(run(served));
+run(order+'s.energy=3;advanceResidents(1)');
+assert(run('!kitchen.order&&kitchen.cook.disabled&&!amt("meal")&&amt("fish")===1&&amt("pechay")===1&&s.time===420'));
+run(order+'add("pechay",-1);advanceResidents(1)');
+assert(run('!kitchen.order&&!amt("meal")&&amt("fish")===1&&s.time===420'));
+run(order+'advanceResidents(.5);sleep();advanceResidents(5)');
+assert(run('s.day===2&&!amt("meal")&&amt("fish")===1&&amt("pechay")===1'));
+run(order+'add("fish");add("pechay");advanceResidents(1);kitchen.cook.onclick();advanceResidents(10)');
+assert(run('!kitchen.order&&amt("meal")===1&&amt("fish")===1&&amt("pechay")===1&&s.time===445'));
+run('kitchen.cook.onclick();advanceResidents(3);kitchen.eat.onclick();kitchen.eat.onclick();kitchen.eat.onclick();closePanel();s=load()');
+assert(run('s.cooked===2&&s.time===480&&s.energy===100&&!amt("meal")&&!amt("fish")&&!amt("pechay")'));
+run('player.x=707;player.y=286;save();s=load();keys.s=true');
+assert(run('!passable(s.x,s.y)'));
+run('for(let i=0;i<8;i++)moveFarmer(.02);keys={};');
+assert(run('player.y>289&&passable(player.x,player.y)'));
+run('keys.w=true;for(let i=0;i<12;i++)moveFarmer(.02);keys={};');
+assert(run('player.y>289&&player.y<292'));
+console.log('PASS: Lila ambient loop, one save at pour, 30/60/120 Hz, dropped and hidden frames, cancellation, revalidation, eating, stove and old save exit.');
 run('closePanel();s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
 
 // A partial v1 retains progress and unknown extension fields on every load.

@@ -230,3 +230,27 @@
 .low-effects .vignette{display:none}
 .low-effects .modal{-webkit-backdrop-filter:none;backdrop-filter:none;background:#142c23d6}
 .low-effects .panel button[aria-pressed=true]{background:#365e4b;color:#fff3d3}
+
+/* The same stove and ladle are visible while the native choices are open. */
+#portrait.lila{background:#7ccbc6}
+.recipe{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+#kitchenArt{width:216px;max-width:100%;height:auto;image-rendering:pixelated;border-radius:6px;box-shadow:0 0 0 2px #8d6039}
+#stock{display:flex;flex-wrap:wrap;column-gap:12px;line-height:2;font-weight:650;font-size:15px}
+#stock>span{white-space:nowrap}
+#stock .pixel{margin-right:4px}
+.recipe>div{flex:1;min-width:158px}
+.panel .recipe p{font-size:14px;margin:5px 0}
+#soupNote{min-height:1.5em;font-size:15px}
+#soupNote~button.choice{min-height:46px}
+#soupNote~button.choice:disabled{opacity:1;background:#e5dbc1;color:#716346;box-shadow:none}
+@media(max-width:490px){
+ .recipe{gap:10px;justify-content:center}
+ #stock{justify-content:center;font-size:14px}
+ .recipe>div{text-align:center}
+}
+@media(max-height:480px){
+ #kitchenArt{width:144px}
+ .recipe{gap:12px}
+ .panel .recipe p,#soupNote{margin:3px 0;font-size:14px}
+ #soupNote~button.choice{margin-top:6px}
+}

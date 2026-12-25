@@ -102,6 +102,7 @@ async function test(browser){
  assert(await p.evaluate('s.carried==="bamboo"&&amt("bamboo")===1&&!work'));
  // Exercise the new script, atlas and portrait with the network still off.
  assert(await p.evaluate(async()=>(await fetch('./residents.js?v=test')).ok));
+ assert(await p.evaluate(async()=>(await fetch('./kitchen.js?v=test')).ok));
  await p.evaluate('player.x=350;player.y=330;resize();update(0);draw()');
  await p.tap('#actionBtn');
  await p.waitForFunction('conversation?.id==="lola"&&conversation.ms>=150');

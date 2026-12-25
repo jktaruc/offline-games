@@ -1506,9 +1506,179 @@ pixels('XXX\nXhX\nXjX\nXiX\nXbX',0,0)
 start('shaving',4,3,1,1)
 pixels('..ij\n.hk.\nib..',0,0)
 
+# Ate Lila. Match the existing bun, yellow scarf, cream apron and red shoes.
+# Wrists, bowl, ladle cup and burner share her sole as a world-space pivot.
+def lila(key,dx,dy,mood,grip=None,cup=None,bowl=None,filled=False,hand=None):
+    name='lila_'+key
+    start(name,64,48,25,41)
+    x,y=25+dx,41+dy
+    im.alpha_composite(frames['lila'][0].crop((0,29,24,33)),(13,38))
+    # The hem stays at the knees as the upper body leans.
+    poly(ink,(x-6,y-17),(x+6,y-17),(34,38),(16,38))
+    poly('e79534',(x-5,y-16),(x+5,y-16),(32,37),(18,37))
+    poly('fff2c9',(x-4,y-15),(x+4,y-15),(31,36),(19,36))
+    box(19,31,13,2,'d64531')
+    for i in (20,24,28):
+        box(i,34,2,3,'f28d5d');box(i,35,2,1,'cc4837')
+    box(19,35,12,1,'e45f44')
+    for a in (-4,4):
+        line(x+a,y-16,x+a,y-12,'e65e44',2)
+    def arm(side,wrist):
+        sx,sy=x+side*6,y-14
+        u,v=25+wrist[0],41+wrist[1]
+        ex,ey=sx+side*3,round((sy+v)/2)+3
+        if wrist[1]<-15:ey-=2
+        line(sx,sy,ex,ey,ink,6);oval(ex,ey,2,2,ink)
+        line(ex,ey,u,v,ink,5)
+        line(sx,sy,ex,ey,'de7d34',4)
+        line(ex,ey,u,v,'d56f49',3);line(ex,ey-1,u,v-1,'ffb36a',2)
+        oval(sx,sy,3,3,ink);oval(sx,sy,2,2,'ffbb35')
+        box(sx-1,sy-2,3,1,'ffef8c')
+        box(ex-2,ey-2,5,1,'ffde62')
+    def fingers(wrist):
+        u,v=25+wrist[0],41+wrist[1]
+        oval(u,v,2,2,ink);box(u-1,v-1,3,3,'ef9154')
+        box(u-1,v-1,3,1,'ffd48a')
+    left=(bowl[0]-3,bowl[1]+2) if bowl else (-7,-8)
+    right=grip or hand or (7,-8)
+    arm(-1,left);arm(1,right)
+    hx=x+(mood=='right')-(mood=='left')
+    hy=y-32
+    im.alpha_composite(frames['lila'][0].crop((0,1,24,17)),(hx-12,hy))
+    # Knotted scarf and a little stud just below the ear.
+    box(hx-6,hy+4,2,2,'f14d31');box(hx-7,hy+3,2,1,'ffd85f')
+    box(hx-7,hy+14,2,1,cream)
+    off={'right':1,'left':-1}.get(mood,0)
+    for a in (-3,2):
+        u=hx+a
+        box(u-1,hy+10,4,3,'ffc080')
+        box(u+off,hy+9-(mood=='hello'),2,1,'8c413d')
+        if mood in ('joy','blink') or (mood=='wink' and a>0):
+            box(u-1,hy+12,3,1,ink)
+            if mood!='blink':box(u,hy+11,1,1,ink)
+        else:box(u+off,hy+11,2,2,ink)
+        box(u-1,hy+13,3,1,'ff8566')
+    if mood in ('joy','hello','wink'):
+        box(hx-2,hy+14,4,1,'8e3335');box(hx-1,hy+15,2,1,'e04541')
+        if mood=='hello':box(hx-1,hy+14,2,1,cream)
+    if cup:
+        # The cup enters the broth below the front rim. Keep the thumb
+        # in front of the handle on both the scoop and the inward turn.
+        u,v=25+grip[0],41+grip[1]
+        cx,cy=25+cup[0],41+cup[1]
+        line(u,v,cx,cy,ink,3);line(u,v-1,cx,cy-1,'ffd083')
+        oval(cx,cy,3,2,ink);oval(cx,cy-1,2,1,'c2d6bf')
+        box(cx-2,cy,5,1,'688a93')
+        if len(cup)>2:box(cx-1,cy-1,3,1,'ff991e');box(cx+1,cy-2,1,1,'6baa33')
+    fingers(right)
+    if bowl:
+        u,v=25+bowl[0],41+bowl[1]
+        oval(u,v,6,3,ink);box(u-3,v+2,7,3,ink)
+        oval(u,v,5,2,'fff6cf');box(u-2,v+2,5,2,'90c9c5')
+        box(u-4,v+1,9,1,'30718d');box(u-1,v+2,2,1,cream)
+        box(u-4,v-1,9,1,'9f897a')
+        if filled:
+            box(u-4,v-1,9,2,'ffac28');box(u-1,v-2,3,2,'fff09e')
+            box(u-3,v-3,2,3,'35843e');box(u-4,v-3,2,1,'a7d639')
+            box(u+2,v-2,2,2,'f14f32')
+    fingers(left)
+    trim(name,25,41)
+
+for k,m,dy,hand in [
+    ('listen','front',0,(7,-8)),('say','hello',-1,(8,-9)),('pause','blink',0,(7,-8)),
+    ('greet','hello',0,(11,-14)),('wave','joy',-1,(12,-19)),('wink','wink',0,(10,-17)),
+    ('thanks','joy',0,(1,-12)),('bow','blink',2,(2,-10))]:
+    lila(k,0,dy,m,hand=hand)
+# Stir in an ellipse. The tip leads the wrist on the outside of the turn.
+for i,(hx,hy,cx,cy) in enumerate([
+    (10,-16,13,-10),(11,-17,14,-11),(12,-18,17,-12),(13,-18,20,-11),
+    (14,-17,21,-10),(13,-16,20,-9),(12,-15,17,-9),(11,-15,14,-9)]):
+    lila('stir'+str(i),1+(i in (3,4,5)),int(i in (5,6,7)),
+         'right',(hx,hy),(cx,cy),(-8,-7))
+for k,dx,dy,m,grip,cup,bowl,full in [
+    ('dip',2,2,'blink',(12,-14),(17,-8),(-7,-7),0),
+    ('scoop',2,1,'right',(12,-16),(16,-11,1),(-7,-7),0),
+    ('lift',1,0,'right',(11,-18),(15,-14,1),(-7,-8),0),
+    ('turn',1,-1,'right',(10,-18),(10,-13,1),(-6,-8),0),
+    ('across',0,0,'left',(8,-17),(5,-14,1),(-6,-8),0),
+    ('over',-1,0,'left',(4,-16),(-1,-14,1),(-5,-8),0),
+    ('tip',-1,0,'left',(2,-17),(-4,-15,1),(-5,-8),0),
+    ('pour',-1,0,'left',(2,-17),(-4,-15,1),(-5,-8),1),
+    ('drain',-1,1,'blink',(3,-16),(-3,-14),(-5,-8),1),
+    ('back',0,0,'front',(7,-16),(4,-13),(-4,-8),1),
+    ('lower',0,0,'front',(10,-15),(14,-11),(-4,-9),1),
+    ('present',0,-1,'hello',(10,-16),(15,-10),(-2,-10),1),
+    ('smile',0,-1,'joy',(10,-16),(15,-10),(-2,-10),1),
+    ('offer',-1,0,'front',(10,-16),(15,-10),(-6,-9),1),
+    ('share',-1,1,'joy',(10,-16),(15,-10),(-10,-7),1),
+    ('clear',-1,1,'blink',(10,-16),(15,-10),(-10,-7),0),
+    ('wait',0,0,'front',(10,-16),(13,-10),(-8,-7),0),
+    ('rest',0,-1,'blink',(10,-17),(13,-10),(-8,-7),0)]:
+    lila(k,dx,dy,m,grip,cup,bowl,full)
+
+# Charcoal kalan, enamel stockpot and sinigang. Split at the lip so
+# the ladle can disappear into the broth while the grip stays visible.
+for i in range(4):
+    start('kalan_'+str(i),25,21,12,17)
+    oval(12,14,7,4,ink);oval(12,14,6,3,'ae4a36')
+    box(7,13,3,4,'f78241');box(10,14,6,4,ink)
+    box(11,15,4,2,'f04422');box(11+i%3,14,2,3,'ffbf34')
+    box(12+i%2,15,1,1,'fffbaa')
+    for u in (1,19):
+        box(u,5,5,4,ink);box(u+1,6,3,1,'a2c6b8')
+    oval(12,7,9,4,ink);oval(12,7,8,3,'b8d8ce')
+    oval(12,7,7,2,'904937');box(6,7,13,2,'ffa139');box(9,6,8,2,'ffcf5b')
+    for offset,c in [(0,'5a952e'),(2,'eb4430'),(3,'fff1aa')]:
+        u,v=[(7,7),(12,6),(16,7),(11,8)][(i+offset)%4]
+        box(u,v,3,1,c);box(u+1,v-1,1,1,c)
+start('pot_lip',19,8,9,2)
+pixels("""
+XX...............XX
+XslXXX.......XXXlsX
+XqssllXXXXXXXllsrqX
+.XrssssssssssssrqX.
+.XrllsrrrrrrrrrqqX.
+..XssrqrrqqqqqqqX..
+...XXqqqqqqqqqXX...
+.....XXXXXXXXX.....""",0,0)
+# Open up the arc of the near rim, leaving the broth and ladle above it.
+start('broth',3,2,1,1)
+pixels('hkj\n.ij',0,0)
+for i in range(4):
+    start('aroma_'+str(i),9,11,4,10)
+    for j in range(8):
+        u=4+round(1.35*math.sin(i*math.pi/2+j*.91))
+        box(u,9-j,1+(j<4),1,'fff4d7')
+    box(5-i%3,0,1,1,'fff9d5')
+# A compact carinderia window for the live recipe panel.
+start('kitchen_window',72,46,0,0)
+box(0,0,72,46,'643941')
+for x in range(0,72,5):
+    box(x,0,4,46,'91503d');box(x,0,1,46,'b76a42')
+box(13,0,46,35,'3d2d38');box(15,0,42,34,'52938f')
+box(16,0,40,33,'98d0c4');box(16,13,40,9,'cce0a8')
+for x in [17,20,25,51,55]:
+    oval(x,21-(x%6),3,5,'498258');oval(x-1,17-(x%6),2,3,'8ab849')
+box(14,22,44,14,'3c6356')
+for x in [16,53]:
+    box(x,0,2,34,'75413a');box(x,0,1,34,'eba75d')
+for x in range(0,72,8):
+    c='eb6842' if x%16 else 'ffdb94'
+    box(x,0,8,4,'442b35');oval(x+4,3,4,3,ink)
+    box(x,0,8,3,c);oval(x+4,2,3,3,c)
+    box(x,0,2,3,'fff0bf' if x%16==0 else 'ff9966')
+for u in (5,63):
+    box(u+2,6,1,9,'38283a');oval(u+2,16,4,4,ink)
+    oval(u+2,16,3,3,stone[2]);oval(u+2,16,2,2,stone[0])
+box(0,32,72,14,ink);box(0,33,72,9,'d88549')
+for y in (33,37,41):
+    box(0,y,72,1,'ffce78')
+for x in range(0,72,4):
+    box(x,42,4,4,'f69569');box(x,42+(x%8)//2,4,2,'fff0bb')
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,896))
+    atlas=Image.new('RGBA',(512,1024))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
     # the atlas can grow vertically without changing the UI scale.
