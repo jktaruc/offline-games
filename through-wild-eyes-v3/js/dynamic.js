@@ -3,7 +3,7 @@
 // that come from the ecosystem: shelter from a storm, shade on a hot afternoon, picnic scraps, warning the flock about
 // a dog, and new flowering after a storm. A storm warning replaces whatever objective is showing. They never block
 // play. Tap the objective card (or press X) to skip one.
-import { CAMP } from './ambient.js?v=57422b307b';
+import { CAMP } from './ambient.js?v=e9178afdc7';
 
 export class Dynamic {
   constructor(g) { this.g = g; this.cur = null; this.next = 40; this.done = 0; this.pending = null; }
@@ -14,15 +14,19 @@ export class Dynamic {
     const g = this.g, a = g.animal, sp = a.species.id, rec = g.rec(), c = g.clock, out = [];
     const place = g.landmarks.filter(l => !rec.discoveries.includes(l.id)).sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z))[0];
     if (place && Math.hypot(place.x - a.pos.x, place.z - a.pos.z) < 800) out.push({ id: 'place', text: `Explore: ${g.placeLabel(place.id)}`, skill: 'knowledge', target: () => ({ x: place.x, z: place.z }), check: () => rec.discoveries.includes(place.id) });
-    const kinds = sp === 'cockatoo' ? ['lawn', 'gumnut'] : sp === 'duck' ? ['weed', 'lawn'] : sp === 'ibis' ? ['grubs', 'shallows'] : sp === 'possum' ? ['leaves', 'blossom'] : ['blossom', 'fig'];
+    const kinds = sp === 'cockatoo' ? ['lawn', 'gumnut'] : sp === 'duck' ? ['weed', 'lawn'] : sp === 'ibis' ? ['grubs', 'shallows'] : sp === 'possum' ? ['leaves', 'blossom'] : sp === 'waterdragon' ? ['insects', 'yabbies'] : ['blossom', 'fig'];
     const food = g.res.nodes.filter(n => kinds.includes(n.kind) && n.uses > 0).sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z))[sp === 'cockatoo' ? 1 : 2];
-    if (food) out.push({ id: 'food', text: sp === 'possum' ? (food.kind === 'leaves' ? 'Fresh leaves in a gum nearby: climb up and eat' : 'A gum in flower nearby: climb up for the blossom') : sp === 'ibis' ? (food.kind === 'grubs' ? 'Soft lawn nearby: probe for worms and grubs' : 'Shallows by the bank: wade in and probe for crayfish') : sp === 'duck' ? (food.kind === 'weed' ? 'Water plants near the bank: go and dabble' : 'Seed on a lawn near the water: go and graze') : sp === 'cockatoo' ? (food.kind === 'lawn' ? 'Fresh seed on a lawn nearby: go and forage' : 'Gum nuts are down under a tree nearby: go and feed') : (food.kind === 'fig' ? 'Figs are ripe on a tree nearby: go and eat' : 'A gum is in flower nearby: go and feed'),
+    if (food) out.push({ id: 'food', text: sp === 'waterdragon' ? (food.kind === 'insects' ? 'Insects in the plants along the bank: go and snap some up' : 'Yabbies in the shallows: swim out and catch one') : sp === 'possum' ? (food.kind === 'leaves' ? 'Fresh leaves in a gum nearby: climb up and eat' : 'A gum in flower nearby: climb up for the blossom') : sp === 'ibis' ? (food.kind === 'grubs' ? 'Soft lawn nearby: probe for worms and grubs' : 'Shallows by the bank: wade in and probe for crayfish') : sp === 'duck' ? (food.kind === 'weed' ? 'Water plants near the bank: go and dabble' : 'Seed on a lawn near the water: go and graze') : sp === 'cockatoo' ? (food.kind === 'lawn' ? 'Fresh seed on a lawn nearby: go and forage' : 'Gum nuts are down under a tree nearby: go and feed') : (food.kind === 'fig' ? 'Figs are ripe on a tree nearby: go and eat' : 'A gum is in flower nearby: go and feed'),
       skill: 'foraging', target: () => food, check: () => g.lastFedNode === food.id, init: () => { food.found = true; } });
     if (g.needs.on && g.needs.v.water < 50) out.push({ id: 'water', text: sp === 'duck' ? 'You’re getting thirsty: get on the water and drink' : sp === 'cockatoo' || sp === 'ibis' ? 'You’re getting thirsty: drink at the river bank' : 'You’re getting thirsty: skim the river', skill: 'knowledge', target: () => g.riverPoint(), check: () => g.lastDrinkT > (this.t0 || 0) });
     if (c.scale && sp === 'cockatoo' && c.h > c.sunset - 1.3 && c.h < c.sunset + 0.5) out.push({ id: 'roost', text: 'Evening: join the flock in the roost tree', skill: 'social', target: () => g.flock.roostPos(), check: () => a.state === 'perch' && a.site?.tree === g.flock.roostTree });
     if (c.scale && sp === 'flyingfox' && c.hoursUntil(c.sunrise) > 0 && c.hoursUntil(c.sunrise) < 1.5) out.push({ id: 'dawn', text: 'Dawn is coming: get back to the camp', skill: 'knowledge', target: () => ({ x: CAMP.x, z: CAMP.z }), check: () => a.state === 'hang' && Math.hypot(a.pos.x - CAMP.x, a.pos.z - CAMP.z) < CAMP.r });
     const E = g.eco, k = a.contact;
     if (sp === 'duck' && !g.ducks.joined && g.ducks.birds.some(b => Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) < 250)) out.push({ id: 'ducks', text: 'Other ducks are on the river: swim over and quack to join them', skill: 'social', target: () => g.ducks.centre(), check: () => g.ducks.joined && g.ducks.nearPlayer(a, 20) >= 1, done: 'Paddling with the other ducks' });
+    if (sp === 'waterdragon') {                                 // warmth and a branch over the water
+      if (g.warmth < 45 && !g.clock.isNight) { const p = g.kit.sunnySpot(); if (p) out.push({ id: 'warm', text: 'Cool and slow: find a sunny spot and bask', skill: 'knowledge', target: () => p, check: () => g.warmth >= 60, done: 'Warm again' }); }
+      const b0 = rec.stats.branchBasks || 0, wb = g.kit.waterBranch(); if (wb && !g.clock.isNight) out.push({ id: 'branch', text: 'A branch hangs out over the water: climb out and bask on it', skill: 'knowledge', target: () => wb.top, check: () => (rec.stats.branchBasks || 0) > b0, done: 'Basking over the river' });
+    }
     if (sp === 'possum') {                                      // canopy routes and dens
       const c0 = rec.stats.crossings || 0; if (a.state === 'perch' && g.animal.branch.leapTarget(a, g.env)) out.push({ id: 'cross', text: 'Cross to another tree through the branches, without touching the ground', skill: 'climbing', check: () => (rec.stats.crossings || 0) > c0, done: 'Across through the canopy' });
       const fd = (g.env.dens || []).filter(d => !d.occupied && !d.used).sort((u, v) => u.top.distanceTo(a.pos) - v.top.distanceTo(a.pos))[0];

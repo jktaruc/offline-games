@@ -15,6 +15,8 @@ export const SENSE = {
     note: 'Cockatoos spot food and danger by sight. The markers are a game visualisation.' },
   duck: { label: 'Look', name: 'Look around', range: 120, passive: 20, kinds: ['weed', 'lawn', 'water'], fov: Math.PI * 1.6,
     note: 'Ducks watch the water and the banks for food and danger. The markers are a game visualisation.' },
+  waterdragon: { label: 'Look', name: 'Look around', range: 60, passive: 12, kinds: ['insects', 'yabbies'], fov: Math.PI * 1.6,
+    note: 'Water dragons hunt by sight and watch for movement. The markers are a game visualisation.' },
   possum: { label: 'Sniff', name: 'Sniff the air', range: 70, passive: 14, kinds: ['leaves', 'blossom', 'fig', 'bin'], fov: Math.PI * 2,
     note: 'Possums find food and dens by smell, and read the scent marks of other possums. The markers are a game visualisation.' },
   ibis: { label: 'Look', name: 'Look around', range: 120, passive: 18, kinds: ['grubs', 'shallows', 'scraps', 'bin', 'sticks', 'water'], fov: Math.PI * 1.5,
@@ -26,7 +28,12 @@ export function sense(g, mult = 1) {
   const inView = (x, z) => { if (S.fov >= Math.PI * 2) return true; const dx = x - a.pos.x, dz = z - a.pos.z, d = Math.hypot(dx, dz) || 1; return (dx * fwd.x + dz * fwd.z) / d > Math.cos(S.fov / 2); };
   for (const n of g.res.nodes) {
     if (!S.kinds.includes(n.kind) || n.uses <= 0) continue; const d = Math.hypot(n.x - a.pos.x, n.z - a.pos.z); if (d > range || !inView(n.x, n.z)) continue;
-    n.found = true; pts.push({ x: n.x, y: n.kind === 'blossom' || n.kind === 'fig' ? n.y + n.r * 0.4 : n.y + 0.3, z: n.z, kind: n.kind, label: n.kind === 'water' ? 'Water' : n.kind === 'weed' ? 'Water plants' : n.kind === 'lawn' ? 'Seeds' : n.kind === 'gumnut' ? 'Gum nuts' : n.kind === 'fig' ? 'Figs' : n.kind === 'scraps' ? 'Scraps' : n.kind === 'grubs' ? 'Soft soil' : n.kind === 'shallows' ? 'Shallows' : n.kind === 'bin' ? 'Bin' : n.kind === 'sticks' ? 'Sticks' : n.kind === 'leaves' ? 'Leaves' : 'Blossom' });
+    n.found = true; pts.push({ x: n.x, y: n.kind === 'blossom' || n.kind === 'fig' ? n.y + n.r * 0.4 : n.y + 0.3, z: n.z, kind: n.kind, label: n.kind === 'water' ? 'Water' : n.kind === 'weed' ? 'Water plants' : n.kind === 'lawn' ? 'Seeds' : n.kind === 'gumnut' ? 'Gum nuts' : n.kind === 'fig' ? 'Figs' : n.kind === 'scraps' ? 'Scraps' : n.kind === 'grubs' ? 'Soft soil' : n.kind === 'shallows' ? 'Shallows' : n.kind === 'bin' ? 'Bin' : n.kind === 'sticks' ? 'Sticks' : n.kind === 'leaves' ? 'Leaves' : n.kind === 'insects' ? 'Insects' : n.kind === 'yabbies' ? 'Yabbies' : 'Blossom' });
+  }
+  if (a.species.id === 'waterdragon') {                              // other dragons, sunny basking spots on the bank, dogs and people
+    for (const b of g.dragons?.list || []) if (b.pos.distanceTo(a.pos) < range) pts.push({ x: b.pos.x, y: b.pos.y + 0.3, z: b.pos.z, kind: 'flock', label: b.brain.male ? 'Water dragon (male)' : 'Water dragon' });
+    for (const p of g.dragons?.spots || []) if (Math.hypot(p.x - a.pos.x, p.z - a.pos.z) < range && g.dragonSun?.(p.x, p.z)) pts.push({ x: p.x, y: g.env.floor(p.x, p.z) + 0.6, z: p.z, kind: 'hollow', label: 'Sunny spot' });
+    for (const t of g.eco?.threats || []) { if (t.kind !== 'dog' && t.kind !== 'person') continue; if (Math.hypot(t.x - a.pos.x, t.z - a.pos.z) < 60) pts.push({ x: t.x, y: t.y + 1.2, z: t.z, kind: 'threat', label: t.kind === 'dog' ? 'Dog' : 'Person' }); }
   }
   if (a.species.id === 'possum') {                                   // dens (free or taken), neighbours and their scent-marked patches
     for (const d of g.env.dens || []) { if (d.top.distanceTo(a.pos) > range) continue; d.found = true; pts.push({ x: d.entrance.x, y: d.entrance.y + 0.3, z: d.entrance.z, kind: d.occupied ? 'threat' : 'hollow', label: d.occupied ? 'Taken hollow' : 'Free hollow' }); }

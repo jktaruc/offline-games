@@ -193,12 +193,39 @@ and fruit; territorial neighbours who growl and chase rivals off; scent-marked p
 
 **Not yet:** roof dens, joeys and the Life Story, foxes and other night predators, ringtail possums.
 
+## Eastern water dragon (*Intellagama lesueurii lesueurii*)
+
+**Presence:** confirmed. The park's environment page says visitors have seen eastern water dragons; the Greater Sydney
+Parklands Nature Positive Strategy (2026) says they use the riparian vegetation near The Crescent for refuge.
+
+**Facts used:** Australia's largest dragon lizard, living along healthy waterways in Sydney; grey to brownish-grey with
+black stripes along the dorsal ridge and tail; a deep angular head and a crest of spiny scales from the nape down the
+body; habitat of flowing water with tree cover and basking sites; basks in the morning or on overcast days; juveniles
+eat insects, adults are omnivorous; signals with head-bobbing, saluting and substrate licking (Australian Museum).
+Perches on fallen trees, logs or rocks by flowing water; when startled dives and can stay submerged up to an hour;
+6–17 eggs; up to 60 cm (Museums Victoria). Adults eat insects, frogs, fruit, flowers and berries, sometimes yabbies and
+molluscs; strong swimmers using the tail; winter burrows sealed with soil (brumation) (Field of Mars EEC). Males defend
+territories with a red chest, head-bobbing and arm-waving; at night they shelter in trees, in a burrow, or floating
+with just the nostrils out (National Parks Association of NSW). Young raised from urban-population eggs are innately
+bolder (Baxter-Gilbert, Riley and Whiting 2019).
+
+**Gameplay adaptations:**
+
+| Value | Game | Note |
+|---|---|---|
+| Warmth | 0–100, basking +3.2/s, river −1.6 to −2.4/s | An abstraction; no body temperatures claimed |
+| Breath under water | 90 s | Real dragons up to an hour (Museums Victoria) |
+| Walk / sprint | 0.8 / 3.6 m/s | Tuning |
+| Swim / rush | 0.9 / 1.8 m/s | Tuning |
+| Branch "over the water" | within 4 m of open water | The tree models rarely overhang the river |
+
+**Not yet:** winter burrows, nesting, the Life Story.
+
 ## Planned species (Phase 7, next)
 
 Each will get its own movement component, so none of them is a reskin:
 
 - **Kookaburra:** perch-and-pounce.
-- **Water dragon:** basking, swimming and staying still.
 
 Each must have its park presence confirmed before its in-game text claims it lives there.
 
@@ -242,3 +269,9 @@ Each must have its park presence confirmed before its in-game text claims it liv
 - Queensland Government, Common brushtail possum: https://www.qld.gov.au/environment/plants-animals/animals/discovering-wildlife/possum/common-brushtail-possum
 - Centennial Parklands, Common Brushtail Possum: https://www.centennialparklands.com.au/visit/environment/animals/common-brushtail-possum
 - Greater Sydney Parklands, Nature Positive Strategy (2026), Parramatta Park section: https://www.greatersydneyparklands.nsw.gov.au/sites/default/files/2026-09/GSP_NaturePositiveStrategy_2026_final.pdf
+- Australian Museum, Australian Water Dragon: https://australian.museum/learn/animals/reptiles/water-dragon/
+- Museums Victoria, Eastern Water Dragon: https://collections.museumsvictoria.com.au/species/8373
+- Field of Mars EEC, Eastern water dragon fact sheet: https://fieldofmar-e.schools.nsw.gov.au/fact-sheets/reptiles/eastern-water-dragon-fact-sheet
+- National Parks Association of NSW, The Dragons Among Us (2016): https://npansw.org.au/2016/06/16/the-dragons-among-us/
+- Baxter-Gilbert J, Riley JL, Whiting MJ (2019) Bold New World: urbanization promotes an innate behavioral trait in a lizard. Behavioral Ecology and Sociobiology: https://link.springer.com/10.1007/s00265-019-2713-9
+- Greater Sydney Parklands, Parramatta Park environment: https://www.greatersydneyparklands.nsw.gov.au/parramatta-park-environment-and-nature

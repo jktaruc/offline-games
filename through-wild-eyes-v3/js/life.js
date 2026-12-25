@@ -2,8 +2,8 @@
 // Each chapter is a set of guided steps on the Story framework. `mods` adjust the animal for its life stage
 // (a young bird or bat is smaller, a little slower, turns less sharply and tires faster); `setup` places the animal
 // and any companions; `night` chapters end gently if dawn comes before the bat is home.
-import { STORIES } from './story.js?v=57422b307b';
-import { CAMP } from './ambient.js?v=57422b307b';
+import { STORIES } from './story.js?v=e9178afdc7';
+import { CAMP } from './ambient.js?v=e9178afdc7';
 
 const JUV = { size: 0.8, cruise: 0.85, turn: 0.9, flapCost: 1.3, range: 0.8 };
 const near = (g, p, r) => p && Math.hypot(g.animal.pos.x - p.x, g.animal.pos.z - p.z) < r;

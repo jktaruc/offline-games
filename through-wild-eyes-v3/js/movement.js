@@ -271,7 +271,7 @@ export class GroundMotor {
   constructor(cfg) { this.c = cfg; }
   update(a, dt, I, env) {
     // run with Shift, or with a stick pushed fully
-    const G = this.c, run = I.sprint || (I.analog && Math.abs(I.y) > 0.92), v = clamp(I.y, -1, 1) * (run ? G.run : G.walk);
+    const G = this.c, run = I.sprint || (I.analog && Math.abs(I.y) > 0.92), v = clamp(I.y, -1, 1) * (run ? G.run : G.walk) * (a.groundK || 1);   // groundK: a cold lizard is slow
     a.yaw -= clamp(I.x, -1, 1) * G.turn * dt;
     const f = fwd(a.yaw), nx = a.pos.x + f.x * v * dt, nz = a.pos.z + f.z * v * dt;
     if (env.overWater(nx, nz)) {
@@ -361,7 +361,12 @@ export class SwimMotor {
       const fl = env.floor(nx, nz), roof = env.roofAt(nx, nz);
       if (!env.overWater(nx, nz) && roof === -Infinity && fl < env.waterLevel + S.exit && fin > 0.2) { a.pos.set(nx, fl, nz); W.set(0, 0, 0); next = 'ground'; }   // walk out up a low bank
       else { W.multiplyScalar(-0.15); a.emit('bankBump'); }
-    } else { a.pos.x = nx; a.pos.z = nz; a.pos.y = env.waterLevel; }
+    } else { a.pos.x = nx; a.pos.z = nz; a.pos.y = env.waterLevel - (a.submerged ? S.dive.depth : 0) * (a.subK = Math.min(1, (a.subK || 0) + dt * 2)) * (a.submerged ? 1 : 0); }
+    if (S.dive) {                                                            // under water: holding breath, slower; up for air when it runs out
+      if (a.submerged) { a.breath = Math.max(0, (a.breath ?? S.dive.breath) - dt); if (a.breath <= 0) { a.submerged = false; a.emit('surface'); a.emit('outOfBreath'); } }
+      else { a.subK = 0; a.breath = Math.min(S.dive.breath, (a.breath ?? S.dive.breath) + dt * 6); }
+      if (next === 'ground') a.submerged = false;
+    }
     a.speed = Math.hypot(W.x, W.z); a.vy = 0; a.pitch = 0; a.paddle = Math.max(0, fin) * top; a.rushing = rush; a.flapping = rush && Math.sin(a.t * 30) > -0.2;
     a.roll += (-clamp(I.x, -1, 1) * 0.12 * Math.min(1, a.speed / S.paddle) - a.roll) * damp(4, dt);
     a.dist += a.speed * dt;
@@ -416,6 +421,14 @@ export class Animal {
   }
   actions() {
     const s = this.state, sp = this.species, out = [];
+    if (sp.lizard) {                                                         // water dragon: run, climb, perch, swim and dive; no flight
+      const env = this.env;
+      if (s === 'ground') out.push({ id: 'climb', label: 'Climb', primary: true, disabled: this.ground.trunkAhead(this, env) === null });
+      else if (s === 'climb') out.push({ id: 'onto', label: 'Onto branch', primary: true, disabled: !this.climbM.branchAt(this, env) });
+      else if (s === 'perch') { const w = this.waterBelow(); out.push(w ? { id: 'dropwater', label: 'Drop into water', primary: true } : { id: 'trunk', label: 'To trunk', primary: true }); if (w) out.push({ id: 'trunk', label: 'To trunk' }); }
+      else if (s === 'swim') { out.push({ id: 'dive', label: this.submerged ? 'Surface' : 'Dive', primary: true }); if (this.bankAhead()) out.push({ id: 'ashore', label: 'Walk ashore' }); }
+      return out;
+    }
     if (sp.canopy) {                                                         // possum: climbing, branches and leaps; no flight
       const B = this.branch, env = this.env;
       if (s === 'ground') out.push({ id: 'climb', label: 'Climb', primary: true, disabled: this.ground.trunkAhead(this, env) === null });
@@ -441,6 +454,15 @@ export class Animal {
   }
   act(id, opts = {}) {
     const sp = this.species, env = this.env;
+    if (sp.lizard) {                                                         // water dragon
+      if (id === 'climb' && this.state === 'ground') { const ti = this.ground.trunkAhead(this, env); if (ti === null) return false; this.climbM.start(this, ti, env); this.state = 'climb'; this.emit('grip'); return true; }
+      if (id === 'onto' && this.state === 'climb') { const s = this.climbM.branchAt(this, env); if (!s || s.hollow) return false; this.placeOnSite(s); this.emit('grip'); return true; }
+      if (id === 'trunk' && this.state === 'perch') { const ti = this.site.tree, t = env.trees[ti]; this.climb = { ti, ang: Math.atan2(this.pos.x - t.x, this.pos.z - t.z), h: Math.max(0.1, this.pos.y - t.y) }; this.site = null; this.state = 'climb'; this.emit('grip'); return true; }
+      if (id === 'dropwater' && this.state === 'perch' && !this.dropping) { const w = this.waterBelow(); if (!w) return false; const to = new V(w.x, env.waterLevel, w.z); this.dropping = { from: this.pos.clone(), to, t: 0, dur: 0.35 + Math.sqrt(Math.max(0.1, this.pos.y - to.y)) * 0.22 }; this.yaw = Math.atan2(-(w.x - this.pos.x), -(w.z - this.pos.z)); this.emit('leap'); return true; }
+      if (id === 'dive' && this.state === 'swim') { if (!this.submerged && (this.breath ?? 99) < 5) return false; this.submerged = !this.submerged; this.emit(this.submerged ? 'dive' : 'surface'); return true; }
+      if (id === 'ashore' && this.state === 'swim') { const b = this.bankAhead(); if (!b) return false; this.submerged = false; this.pos.set(b.x, env.floor(b.x, b.z), b.z); this.wv?.set(0, 0, 0); this.enter('ground'); return true; }
+      return false;
+    }
     if (sp.canopy) {                                                         // possum
       const B = this.branch;
       if (id === 'climb' && this.state === 'ground') { const ti = this.ground.trunkAhead(this, env); if (ti === null) return false; this.climbM.start(this, ti, env); this.state = 'climb'; this.emit('grip'); return true; }
@@ -504,6 +526,12 @@ export class Animal {
     if (id === 'abort' && this.state === 'approach') { this.approach = null; this.state = 'fly'; this.boost = 0.4; this.flare = this.flip = 0; return true; }
     return false;
   }
+  // open water under (or just beside) a perch, within a safe drop: a water dragon's escape route
+  waterBelow() {
+    if (this.state !== 'perch' || !this.site) return null; if (this._wbS === this.site.id) return this._wb; const env = this.env; let best = null;
+    for (const r of [0, 1, 2, 3, 4]) { for (let k = 0; k < (r ? 8 : 1) && !best; k++) { const x = this.pos.x + Math.cos(k * 0.785) * r, z = this.pos.z + Math.sin(k * 0.785) * r; if (env.swimmable(x, z) && this.pos.y - env.waterLevel < 12) best = { x, z }; } if (best) break; }
+    this._wbS = this.site.id; this._wb = best; return best;
+  }
   // a clear patch of ground or roof ahead (from Codex's ground-site search, simplified)
   groundSite() {
     const env = this.env, h = this.pos.y - env.floor(this.pos.x, this.pos.z), range = clamp(Math.max(3, this.speed) * h * 0.16, 5, 26);
@@ -538,6 +566,11 @@ export class Animal {
   /* --------------------------------------- per-frame */
   startFeed(dur) { if (!['perch', 'hang', 'ground', 'swim'].includes(this.state)) return false; this.feedT = dur; this.feedFrom = this.state; return true; }
   update(dt, I, o) {
+    if (this.dropping) {                                                   // a water dragon's dive off a branch into the river
+      const D = this.dropping; D.t = Math.min(1, D.t + dt / D.dur); this.pos.lerpVectors(D.from, D.to, D.t); this.pos.y += Math.sin(Math.PI * D.t) * 0.4 - 0; this.walk = 0;
+      if (D.t >= 1) { this.dropping = null; this.site = null; this.enter('swim'); this.submerged = true; this.emit('dropIn'); }
+      this.t += dt; return;
+    }
     this.t += dt; this.call = Math.max(0, this.call - dt * 0.8); this.inLeaves = Math.max(0, this.inLeaves - dt);
     if (this.feedT > 0) {                                                   // feeding holds the animal in place
       if (this.state !== this.feedFrom) this.feedT = 0;
@@ -565,6 +598,12 @@ export class Animal {
       const rest = this.state === 'perch' || this.state === 'ground';
       m.root.rotation.set(0, this.yaw, 0);
       return m.pose({ dt, time: this.t, rest, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? (this.lookYaw || 0) * 0.6 : 0 });
+    }
+    if (sp === 'waterdragon') {
+      const mode = this.state === 'perch' ? 'perch' : this.state === 'climb' ? 'climb' : this.state === 'swim' ? 'swim' : 'ground';
+      m.root.rotation.set(0, this.yaw, 0);
+      return m.pose({ dt, time: this.t, mode, walk: mode === 'swim' ? this.speed : mode === 'ground' ? this.walk : 0, climbV: mode === 'climb' ? this.climbV * Math.sign(this.lastClimbY || 1) : 0, submerged: !!this.submerged,
+        bask: this.basking ? 1 : 0, call: this.call, feed: this.feedAnim || 0, look: (this.lookYaw || 0) * 0.6, first: firstPerson });
     }
     if (sp === 'possum') {
       const mode = this.denned ? 'den' : this.hop && !this.hop.walk ? 'leap' : this.state === 'perch' ? 'branch' : this.state === 'climb' ? 'climb' : 'ground';

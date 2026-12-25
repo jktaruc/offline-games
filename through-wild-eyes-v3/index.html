@@ -371,6 +371,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
       <button class="pick" id="ldDuck"><b>Pacific black duck</b><span>Morning on the river</span></button>
       <button class="pick" id="ldIbis"><b>Australian white ibis</b><span>Lawns, shallows and picnics</span></button>
       <button class="pick" id="ldPossum"><b>Common brushtail possum</b><span>A night in the branches</span></button>
+      <button class="pick" id="ldDragon"><b>Eastern water dragon</b><span>Sun, river and stillness</span></button>
     </div>
     <div class="row">
       <button class="btn" id="ldRetry" hidden>Retry</button>
@@ -461,7 +462,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='57422b307b'; var $=function(i){return document.getElementById(i)};
+  var BUILD='e9178afdc7'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
@@ -469,8 +470,8 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
   api.fail=function(msg){api.failed=true;$('ldStatus').textContent='Could not start the 3D park';$('ldDetail').textContent=msg||'';$('ldRetry').hidden=false;$('ldLow').hidden=false};
   api.ready=function(go){api.tReady=performance.now();$('ldStatus').textContent='Choose your animal';$('ldDetail').textContent='';$('ldPicks').hidden=false;
     var enter=function(id){$('loader').style.display='none';go(id)};
-    $('ldCockatoo').onclick=function(){enter('cockatoo')};$('ldBat').onclick=function(){enter('flyingfox')};$('ldDuck').onclick=function(){enter('duck')};$('ldIbis').onclick=function(){enter('ibis')};$('ldPossum').onclick=function(){enter('possum')};
-    try{var s=JSON.parse(localStorage.getItem('twe-v3-save')||'{}');($(s.current==='flyingfox'?'ldBat':s.current==='duck'?'ldDuck':s.current==='ibis'?'ldIbis':s.current==='possum'?'ldPossum':'ldCockatoo')).focus()}catch(e){$('ldCockatoo').focus()}
+    $('ldCockatoo').onclick=function(){enter('cockatoo')};$('ldBat').onclick=function(){enter('flyingfox')};$('ldDuck').onclick=function(){enter('duck')};$('ldIbis').onclick=function(){enter('ibis')};$('ldPossum').onclick=function(){enter('possum')};$('ldDragon').onclick=function(){enter('waterdragon')};
+    try{var s=JSON.parse(localStorage.getItem('twe-v3-save')||'{}');($(s.current==='flyingfox'?'ldBat':s.current==='duck'?'ldDuck':s.current==='ibis'?'ldIbis':s.current==='possum'?'ldPossum':s.current==='waterdragon'?'ldDragon':'ldCockatoo')).focus()}catch(e){$('ldCockatoo').focus()}
     if(q.has('autostart'))enter(q.get('species')||null)};
   $('ldRetry').onclick=function(){location.reload()};
   $('ldLow').onclick=function(){try{var s=JSON.parse(localStorage.getItem('twe-v3-save')||'{}');s.settings=s.settings||{};s.settings.preset='low';if(!s.schema)s.schema=2;localStorage.setItem('twe-v3-save',JSON.stringify(s))}catch(e){}location.reload()};
@@ -488,6 +489,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
       '<p><b>Pacific black duck</b> (Anas superciliosa). A dabbling duck of rivers and ponds. It paddles, tips up to feed on water plants and springs straight up off the water.</p>'+
       '<p><b>Australian white ibis</b> (Threskiornis molucca). A big white wading bird with a bare black head and neck and a long curved bill. It probes lawns and shallows for food, and in cities it also raids bins.</p>'+
       '<p><b>Common brushtail possum</b> (Trichosurus vulpecula). A nocturnal marsupial common in Sydney suburbs. It climbs and runs the branches at night and sleeps in a tree hollow by day.</p>'+
+      '<p><b>Eastern water dragon</b> (Intellagama lesueurii). A large riverbank lizard that basks in the sun, swims with its tail and dives when disturbed. Visitors to the park see them by the river.</p>'+
       '<div class="row"><button class="btn" onclick="document.getElementById(\'fallback\').classList.remove(\'on\')">Close</button></div><p class="small">© OpenStreetMap contributors (ODbL).</p>';
     fetch('../parramatta-park-v3/data/park_v1.json').then(function(r){return r.json()}).then(function(D){
       var pts=function(a){return a.map(function(p){return p[0].toFixed(0)+','+p[1].toFixed(0)}).join(' ')};

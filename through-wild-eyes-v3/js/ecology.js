@@ -7,7 +7,7 @@
 // With time standing still (Free Roam), human activity follows the frozen hour, and storms roll through on a real-time
 // cycle when the weather setting is "Changing".
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Humans } from './humans.js?v=57422b307b';
+import { Humans } from './humans.js?v=e9178afdc7';
 
 export const seeded = s => { s = (Math.abs(Math.floor(s)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

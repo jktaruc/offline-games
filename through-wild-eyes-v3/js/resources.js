@@ -27,6 +27,8 @@ export const FOOD = {
   grubs: { label: 'Worms and grubs in the soil', verb: 'Probe', species: 'ibis', gives: { food: 20 }, uses: 5, renewH: 6, contact: 'ground' },
   shallows: { label: 'Crayfish and insects in the shallows', verb: 'Probe', species: 'ibis', gives: { food: 28, water: 10 }, uses: 4, renewH: 5, contact: 'wade' },
   bin: { label: 'A park bin', verb: 'Raid the bin', species: ['ibis', 'possum'], gives: { food: 30 }, uses: 3, renewH: 3, contact: 'ground', junkFor: ['ibis', 'possum'] },
+  insects: { label: 'Insects in the bankside plants', verb: 'Snap up insects', species: 'waterdragon', gives: { food: 20 }, uses: 4, renewH: 4, contact: 'ground' },
+  yabbies: { label: 'Yabbies and snails in the shallows', verb: 'Catch a yabby', species: 'waterdragon', gives: { food: 26 }, uses: 3, renewH: 6, contact: 'swim' },
   leaves: { label: 'Fresh eucalypt leaves', verb: 'Eat leaves', species: 'possum', gives: { food: 18, water: 6 }, uses: 4, renewH: 8, contact: 'perch' },
   sticks: { label: 'Fallen sticks', verb: 'Pick up a stick', species: 'ibis', gives: {}, uses: 6, renewH: 12, contact: 'ground' },
   weed: { label: 'Water plants and seeds', verb: 'Dabble', species: 'duck', gives: { food: 22 }, uses: 5, renewH: 5, contact: 'swim' },
@@ -96,6 +98,18 @@ export class Resources {
       const byNear = gums.filter(i => near(trees[i], pa, 0, 260)).sort((i, j) => Math.hypot(trees[i].x - pa.x, trees[i].z - pa.z) - Math.hypot(trees[j].x - pa.x, trees[j].z - pa.z));
       for (const i of byNear) { const o = trees[i]; if (lv.length >= 30) break; if ((lv.length < 14 || rnd() < 0.6) && !lv.some(n => n.tree === i)) lv.push(add('leaves', { tree: i, x: o.x, z: o.z, y: o.y + HT[o.t] * o.s * 0.6, r: RT[o.t] * o.s })); }
       let nb = 0; for (const i of gums) { const o = trees[i]; if (nb >= 4) break; if (near(o, pa, 15, 200) && !this.nodes.some(n => n.kind === 'blossom' && n.tree === i) && this.nodes.filter(n => n.kind === 'blossom').every(n => Math.hypot(n.x - o.x, n.z - o.z) > 30)) { add('blossom', { tree: i, x: o.x, z: o.z, y: o.y + HT[o.t] * o.s * 0.72, r: RT[o.t] * o.s }); nb++; } }
+    }
+    // water dragon: insects along the banks and yabbies in the shallows, mostly near its stretch of river
+    const wa = anchors.waterdragon;
+    if (wa) {
+      const ins = [], yb = [];
+      for (let k = 0; k < 8000 && (ins.length < 16 || yb.length < 8); k++) {
+        const close = k < 5000, x = close ? wa.x + (rnd() - 0.5) * 240 : -420 + rnd() * 1100, z = close ? wa.z + (rnd() - 0.5) * 240 : -800 + rnd() * 1300;
+        if (!W.inPark(x, z) || env.roofAt(x, z) > -Infinity) continue;
+        const wet = env.swimmable(x, z);
+        if (!wet && ins.length < 16 && env.floor(x, z) < env.waterLevel + 3 && far(ins, x, z, 14)) { let nearW = false; for (let j = 0; j < 8 && !nearW; j++) nearW = env.swimmable(x + Math.cos(j * 0.785) * 4, z + Math.sin(j * 0.785) * 4); if (nearW) ins.push(add('insects', { x, z, y: env.floor(x, z), r: 2.2 })); }
+        if (wet && yb.length < 8 && far(yb, x, z, 20)) { let bank = false; for (let j = 0; j < 8 && !bank; j++) bank = !env.overWater(x + Math.cos(j * 0.785) * 3, z + Math.sin(j * 0.785) * 3); if (bank) yb.push(add('yabbies', { x, z, y: env.waterLevel, r: 2.6 })); }
+      }
     }
     const ia = anchors.ibis;
     if (ia) {

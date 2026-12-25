@@ -1,12 +1,12 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=57422b307b';
-import { CAMP } from './ambient.js?v=57422b307b';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=57422b307b';
-import { SENSE } from './senses.js?v=57422b307b';
-import { FOOD, eats } from './resources.js?v=57422b307b';
-import { LIFE } from './life.js?v=57422b307b';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=57422b307b';
+import { SPECIES } from './species.js?v=e9178afdc7';
+import { CAMP } from './ambient.js?v=e9178afdc7';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=e9178afdc7';
+import { SENSE } from './senses.js?v=e9178afdc7';
+import { FOOD, eats } from './resources.js?v=e9178afdc7';
+import { LIFE } from './life.js?v=e9178afdc7';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=e9178afdc7';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -45,13 +45,17 @@ export class HUD {
     $('bCall').querySelector('span').textContent = sp.calls === 'screech' ? 'Screech' : 'Call';
     $('bSense').querySelector('span').textContent = SENSE[sp.id].label; $('bSense').classList.toggle('dim', g.t < (g.senseReady || 0));
     // status
-    $('spName').textContent = sp.name; $('spState').textContent = a.denned ? 'In a hollow' : a.hop && a.species.canopy ? 'Leaping' : a.species.canopy && a.state === 'perch' ? (a.steady > 0 ? 'Steadying' : a.site?.hollow ? 'At a hollow' : 'On a branch') : a.wading && a.state === 'ground' ? 'Wading' : a.feedT > 0 && this.g.feeding?.kind === 'bin' ? 'Raiding a bin' : STATE_LABEL[a.state] || a.state;
+    $('spName').textContent = sp.name; $('spState').textContent = a.species.lizard ? (a.state === 'swim' ? (a.submerged ? `Under water · breath ${Math.round(100 * (a.breath ?? 90) / a.species.swim.dive.breath)}%` : 'Swimming') : a.basking ? 'Basking' : (g.stillT > 2 ? 'Keeping still' : STATE_LABEL[a.state] || a.state)) + ' · ' + (g.warmth < 30 ? 'cold' : g.warmth > 88 ? 'too hot' : g.warmth < 55 ? 'cool' : 'warm') : a.denned ? 'In a hollow' : a.hop && a.species.canopy ? 'Leaping' : a.species.canopy && a.state === 'perch' ? (a.steady > 0 ? 'Steadying' : a.site?.hollow ? 'At a hollow' : 'On a branch') : a.wading && a.state === 'ground' ? 'Wading' : a.feedT > 0 && this.g.feeding?.kind === 'bin' ? 'Raiding a bin' : STATE_LABEL[a.state] || a.state;
     const h = Math.max(0, a.pos.y - Math.max(g.env.floor(a.pos.x, a.pos.z), g.env.overWater(a.pos.x, a.pos.z) ? g.env.waterLevel : -1e9));
     const heading = ((-a.yaw * 180 / Math.PI) % 360 + 360) % 360;
     $('spInfo').textContent = `${DIRS[Math.round(heading / 45) % 8]} · ${h.toFixed(h < 10 ? 1 : 0)} m up · ${Math.round((a.state === 'fly' || a.state === 'approach' ? a.speed : a.walk || 0) * 3.6)} km/h`;
     $('clock').textContent = (g.mode === 'survival' ? `Day ${g.clock.day} · ` : '') + g.clock.text + (g.weatherText ? ` · ${g.weatherText}` : '');
     $('place').textContent = g.placeText || '';
     const N = g.needs; $('needs').hidden = !N.on;
+    const dr = !!a.species.lizard; $('needs').hidden = !N.on && !dr; let wb = $('nd_warmth');
+    if (dr && !wb) { $('needs').insertAdjacentHTML('afterbegin', '<div class="nd" id="nd_warmth">Warmth<i><b></b></i></div>'); wb = $('nd_warmth'); }
+    if (wb) { wb.hidden = !dr; if (dr) { wb.querySelector('b').style.width = g.warmth.toFixed(0) + '%'; wb.classList.toggle('low', g.warmth < 30 || g.warmth > 88); } }
+    for (const k of NEED_KEYS) { const el = $('nd_' + k); if (el) el.hidden = !N.on; }
     if (N.on) for (const k of NEED_KEYS) { const el = $('nd_' + k), val = k === 'energy' ? a.energy : N.v[k]; el.querySelector('b').style.width = val.toFixed(0) + '%'; el.classList.toggle('low', val < 20); }
     document.documentElement.style.setProperty('--statusH', ($('status').offsetHeight + 8) + 'px');
     // objective card + guidance arrow
@@ -121,7 +125,7 @@ export class HUD {
     $('mLab').onclick = () => { g.setMode('lab'); this.closeMenu(); };
     $('sExport').onclick = () => g.exportSave(); $('sImport').onchange = e => g.importSave(e.target.files[0]); $('sReset').onclick = () => { if (confirm('Erase Through Wild Eyes progress on this device?')) g.resetSave(); };
   }
-  openMenu() { $('menu').classList.add('on'); this.g.paused = true; this.renderStats(); const id = this.g.animal.species.id; $('mStory').textContent = id === 'flyingfox' ? 'Story: First Night' : id === 'duck' ? 'Story: River Morning' : id === 'ibis' ? 'Story: City Ibis' : id === 'possum' ? 'Story: Night Out' : 'Story: First Day'; $('mLife').disabled = !LIFE[id]; }
+  openMenu() { $('menu').classList.add('on'); this.g.paused = true; this.renderStats(); const id = this.g.animal.species.id; $('mStory').textContent = id === 'flyingfox' ? 'Story: First Night' : id === 'duck' ? 'Story: River Morning' : id === 'ibis' ? 'Story: City Ibis' : id === 'possum' ? 'Story: Night Out' : id === 'waterdragon' ? 'Story: Sun on the River' : 'Story: First Day'; $('mLife').disabled = !LIFE[id]; }
   closeMenu() { $('menu').classList.remove('on'); this.g.paused = false; }
   renderProgress() {
     const g = this.g, sp = g.animal.species.id, r = g.rec(), L = LIFE[sp], life = r.life;

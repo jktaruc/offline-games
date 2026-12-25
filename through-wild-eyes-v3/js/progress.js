@@ -18,7 +18,7 @@ export function skillMods(skills = {}) {
 }
 
 // Field notes. `species` limits a note to one animal's notebook; `src` is shown as the source.
-const CPL = 'Centennial Parklands (Greater Sydney Parklands)', DU = 'Ducks Unlimited', MLIB = 'Macaulay Library (Cornell Lab of Ornithology)', SADEW = 'South Australian Department for Environment and Water', NPWS = 'NSW National Parks and Wildlife Service', AM = 'Australian Museum', BL = 'BirdLife Australia', CW = 'ClimateWatch', NSWE = 'NSW Department of Climate Change, Energy, the Environment and Water', FOM = 'Field of Mars Environmental Education Centre', NZB = 'New Zealand Birds Online', MV = 'Museums Victoria', CSIRO = 'CSIRO', UOW = 'Australian Museum and University of Wollongong research', PARK = 'The park’s biodiversity strategy', AMB = 'Australian Museum (Sydney’s wild mammals)';
+const CPL = 'Centennial Parklands (Greater Sydney Parklands)', DU = 'Ducks Unlimited', MLIB = 'Macaulay Library (Cornell Lab of Ornithology)', SADEW = 'South Australian Department for Environment and Water', NPWS = 'NSW National Parks and Wildlife Service', AM = 'Australian Museum', BL = 'BirdLife Australia', CW = 'ClimateWatch', NSWE = 'NSW Department of Climate Change, Energy, the Environment and Water', FOM = 'Field of Mars Environmental Education Centre', NZB = 'New Zealand Birds Online', MV = 'Museums Victoria', CSIRO = 'CSIRO', UOW = 'Australian Museum and University of Wollongong research', PARK = 'The park’s biodiversity strategy', AMB = 'Australian Museum (Sydney’s wild mammals)', PARK2 = 'The park managers’ nature strategy (2026)', NPA = 'National Parks Association of NSW', URB = 'Baxter-Gilbert, Riley and Whiting (2019), Behavioral Ecology and Sociobiology';
 export const NOTES = {
   // grey-headed flying-fox
   ff_species: { species: 'flyingfox', cat: 'Species', title: 'Grey-headed flying-fox', text: 'Australia’s largest native bat, with a wingspan of up to about 1 m. It has a grey head, a rusty red-brown collar and fur down to its ankles.', src: NPWS },
@@ -62,6 +62,17 @@ export const NOTES = {
   ib_skin: { species: 'ibis', cat: 'Species', title: 'A hidden red patch', text: 'Under each wing is a patch of bare skin that turns dark scarlet in the breeding season.', src: MV },
   ib_numbers: { species: 'ibis', cat: 'Ecology', title: 'Plenty in the park', text: 'Ibis are very common in this park, and the park’s managers monitor their numbers and their nesting.', src: PARK },
   ib_range: { species: 'ibis', cat: 'Ecology', title: 'Fewer in the wild', text: 'Away from towns, in their natural inland wetlands, ibis numbers have been falling.', src: AM },
+  // eastern water dragon
+  dr_species: { species: 'waterdragon', cat: 'Species', title: 'Eastern water dragon', text: 'Australia’s largest dragon lizard, grey to brownish-grey with black bands down the back and tail, and a crest of spiny scales from the nape to the tail.', src: AM },
+  dr_park: { species: 'waterdragon', cat: 'Ecology', title: 'Dragons of this park', text: 'In this park, water dragons shelter in the riverside vegetation below the grassy amphitheatre.', src: PARK2 },
+  dr_bask: { species: 'waterdragon', cat: 'Behaviour', title: 'Living by the sun', text: 'Water dragons are often seen basking in the morning or on overcast days, on riverbanks and rocks or lounging in trees.', src: AM },
+  dr_dive: { species: 'waterdragon', cat: 'Behaviour', title: 'Dive and wait', text: 'When startled, a water dragon dives into the water, where it can stay submerged for up to an hour. In the game it can stay under for a minute and a half.', src: MV },
+  dr_swim: { species: 'waterdragon', cat: 'Behaviour', title: 'Tail power', text: 'Water dragons are strong swimmers, pushing themselves along with their long tails.', src: FOM },
+  dr_diet: { species: 'waterdragon', cat: 'Food', title: 'A mixed diet', text: 'Young dragons eat only insects. Adults eat insects, frogs, fruit, flowers and berries, and sometimes yabbies and snails.', src: FOM },
+  dr_display: { species: 'waterdragon', cat: 'Behaviour', title: 'Bobs and waves', text: 'Water dragons signal with head-bobs, arm-waves and licking the ground. Males defend territories and show a red chest.', src: NPA },
+  dr_night: { species: 'waterdragon', cat: 'Behaviour', title: 'A place for the night', text: 'At night water dragons shelter in trees, in a burrow, or floating in the water with just their nostrils showing.', src: NPA },
+  dr_winter: { species: 'waterdragon', cat: 'Life', title: 'Winter burrows', text: 'In the colder months water dragons dig burrows, seal the entrance with soil and slow right down. This is called brumation.', src: FOM },
+  dr_urban: { species: 'waterdragon', cat: 'Ecology', title: 'Bold city dragons', text: 'Researchers who raised water dragons from eggs found that young from city populations were bolder, even without ever having lived in a city.', src: URB },
   // common brushtail possum
   pm_species: { species: 'possum', cat: 'Species', title: 'Common brushtail possum', text: 'A silver-grey marsupial with a bushy tail, pointed ears and a pink nose. It is probably the best known possum in Sydney, because it has adapted to living around people.', src: AM },
   pm_city: { species: 'possum', cat: 'Ecology', title: 'Living with people', text: 'The brushtail and ringtail possums are the only marsupials that live in Sydney’s urban areas in reasonable numbers.', src: AMB },
@@ -97,6 +108,13 @@ export const MASTERY = {
     { id: 'feeds', label: 'Feeds', tiers: [5, 25, 60], value: r => r.stats.feeds || 0 },
     { id: 'lab', label: 'Flight Lab medal', tiers: [1, 2, 3], value: r => ({ Bronze: 1, Silver: 2, Gold: 3 })[r.records.lab?.medal] || 0, fmt: v => ['none', 'bronze', 'silver', 'gold'][v] },
     { id: 'story', label: 'River Morning runs completed', tiers: [1, 3, 6], value: r => r.story?.riverMorning?.wins || 0 },
+  ],
+  waterdragon: [
+    { id: 'basks', label: 'Basks in the sun', tiers: [3, 15, 50], value: r => r.stats.basks || 0 },
+    { id: 'natural', label: 'Insects and yabbies caught', tiers: [5, 25, 60], value: r => r.stats.natural || 0 },
+    { id: 'dives', label: 'Dives (stayed under)', tiers: [3, 15, 40], value: r => r.stats.dives || 0 },
+    { id: 'branch', label: 'Basks on a branch over water', tiers: [1, 6, 20], value: r => r.stats.branchBasks || 0 },
+    { id: 'story', label: 'Sun on the River runs completed', tiers: [1, 3, 6], value: r => r.story?.sunRiver?.wins || 0 },
   ],
   possum: [
     { id: 'natural', label: 'Natural feeds (leaves, blossom, fruit)', tiers: [5, 25, 60], value: r => r.stats.natural || 0 },

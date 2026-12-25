@@ -257,6 +257,14 @@ Department of Climate Change, Energy, the Environment and Water).
 **Ibis.** Until Phase 7 the shared park's ibis were moved round picnics at runtime. Since Phase 7 the game's own AI
 ibis (below) do this, and the shared park's ibis are hidden.
 
+### AI water dragons (built in Phase 7)
+
+A few dragons (2 on Low, 3 on Medium, 4 on High, 5 on Ultra) on bank spots (dry ground within 3 m of water) round
+the dragon's start. They bask (adult males bob their heads now and then), move to a free basking spot now and again,
+and when a dog comes within 9 m, a person within 4.5 m, or a non-dragon player animal within 3 m, they run into the
+water, dive for 10–25 s and walk back out. A male displays at a player dragon within 3 m. Beyond 120 m from the camera
+a basking dragon holds still.
+
 ### AI possums (built in Phase 7)
 
 A few brushtail possums (2 on Low, 3 on Medium, 4 on High, 5 on Ultra) round the possum's home, each with a den

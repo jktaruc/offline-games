@@ -1,6 +1,6 @@
 # Development roadmap
 
-Status as of 26 December 2026. Branch: `feature/parramatta-park-v3`. The game is published at `/through-wild-eyes-v3/`.
+Status as of 26 December 2026 (water dragon added). Branch: `feature/parramatta-park-v3`. The game is published at `/through-wild-eyes-v3/`.
 It was built on the v3 world, as requested. Codex's separate V2-based build went live at `/through-wild-eyes/` while
 this one was in progress. It is left untouched and was not audited in this round. The two builds can be compared
 before one of them takes the main path.
@@ -368,9 +368,36 @@ The fifth playable animal and the first that cannot fly. It lives in the trees a
 - A neighbour growls, then disputes; neighbours in dens by day, out at night, home at dawn.
 - The Flight Lab refuses the possum politely; Survival starts in the den at dusk; field notes; cost per frame and triangles.
 
+## Phase 7, part 3: the eastern water dragon (done)
+
+The sixth playable animal, and the first reptile. Its presence is confirmed by the park's own pages (visitors see eastern water dragons) and its 2026 nature strategy (they shelter in the riverside vegetation near the amphitheatre); the dragon's stretch of bank is there.
+
+- **Warmth** (new): a 0–100 game value shown as a bar, not a temperature in degrees. Basking (keeping still in the sun) warms it fast; moving in the sun warms it a little; shade, the river and night cool it. Cold makes it slow on land and in the water; too hot and it must cool off (it loses health if needs are on). Sun means daytime, no storm, and not under a crown or roof (its own tree doesn't shade a dragon on a branch).
+- **Keeping still** is a disguise: after two seconds still, safety rises. A dog, or a person very close while it moves, disturbs it.
+- **Running** with a sideways body wave; sprints are run up on the hind legs.
+- **Swimming** (the duck's water motor, with a dragon's numbers) and **diving**: under water it is safe, cools, and holds its breath for up to 90 seconds (real dragons can stay under far longer); out of breath it comes up.
+- **Climbing** trunks and **perching** on branches; from a branch over or beside the river it can **drop into the water** and dive.
+- **Food:** insects in the bankside plants; yabbies and snails in the shallows.
+- **Display** (the Call button): head-bobs and arm-waves; a big male nearby answers.
+- **AI dragons** bask on the bank (males bob now and then), move between basking spots, and run into the river and dive when a dog or person comes close, coming back out later. A male displays at a young dragon that comes close.
+- **Story: Sun on the River.** Bask until warm; catch insects; a dog comes along the bank: get into the river and dive; climb a branch beside the water and bask there; at dusk, roost on the branch (or float quietly in the river).
+- Free Roam and Survival work; the Flight Lab says it is for flyers; Life Story comes later.
+- Field notes (10): the species, dragons of this park, living by the sun, dive and wait, tail power, a mixed diet, bobs and waves, a place for the night, winter burrows, bold city dragons (sources: Australian Museum, Museums Victoria, Field of Mars EEC, National Parks Association of NSW, the park's 2026 nature strategy, a 2019 study of urban water dragon behaviour).
+- Mastery: basks, insects and yabbies caught, dives, basks on a branch over water, story completions.
+- The tree models give few branches out over the river (two within 400 m of the bank, measured), so "over the water" means a branch within 4 m of open water, and the drop is a short leap.
+
+### Tests
+
+- Sun on the River plays through from the real controls on Low and Medium trees (the test puts the dragon on the branch nearest the water within its tree).
+- Warmth: basking gain, cooling in the river, slow when cold, the too-hot prompt, safety when still.
+- Diving: depth, surfacing when out of breath, a drop from a branch into the river.
+- AI dragons flee a dog into the water and dive; a male displays.
+- No Flight Lab; Survival; objectives; field notes; cost.
+
 ## Next
 
-- **Phase 7, next species:** kookaburra and water dragon, one at a time. The water dragon's presence is confirmed by the park's own pages; the kookaburra's still needs checking.
+- **Phase 7, last species:** the laughing kookaburra (its park presence still needs checking).
+- **Later for the water dragon:** Life Story, winter burrows, nesting.
 - **Later for the possum:** Life Story (juvenile to parent), roof dens on buildings, a climbing course.
 - **Later for the ibis:** Life Story from juvenile to nesting adult (the brief's progression: juvenile, skilled forager, adaptable adult, established nesting individual).
 - **Later for the duck:** Life Story from duckling to parent.

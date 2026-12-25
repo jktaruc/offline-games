@@ -1,11 +1,11 @@
 // Chapter toolkit: sets up places, companions and events for Life Story chapters, and cleans them up afterwards.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=57422b307b';
-import { CAMP } from './ambient.js?v=57422b307b';
-import { makeHollows } from './sites.js?v=57422b307b';
-import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=57422b307b';
-import { makeFlyingFox } from './models/flyingfox.js?v=57422b307b';
-import { Ducklings, waterNear } from './ducks.js?v=57422b307b';
+import { SPECIES } from './species.js?v=e9178afdc7';
+import { CAMP } from './ambient.js?v=e9178afdc7';
+import { makeHollows } from './sites.js?v=e9178afdc7';
+import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=e9178afdc7';
+import { makeFlyingFox } from './models/flyingfox.js?v=e9178afdc7';
+import { Ducklings, waterNear } from './ducks.js?v=e9178afdc7';
 
 const V = THREE.Vector3;
 export const FLOCK_HOME = { x: 290, z: 236 };
@@ -115,6 +115,16 @@ export class Kit {
     if (this.quietMark) this.g.scene.remove(this.quietMark);
     this.quietBank = best; this.quietMark = this.marker(new V(best.x, env.floor(best.x, best.z) + 0.05, best.z)); this.quietMark.scale.setScalar(4);
   }
+  /* ---------------- water dragon (Sun on the River) */
+  dragonMorning() { const g = this.g; g.dragons.reset(); g.placeAtStart(g.animal); g.warmth = 26; }
+  // a dog walker comes along the bank: bring the walk close (a dog off the lead), once
+  dragonDog() { const g = this.g, E = g.eco; E.forced.dogs = true; E.forced.offLead = true; this.dogNear = true; this.track({ dispose: () => { delete E.forced.dogs; delete E.forced.offLead; this.dogNear = false; } }); }
+  dragonDusk() { const g = this.g; g.clock.set(g.clock.sunset - 0.6, 40); g.applyLighting(); }
+  sunnySpot() { const g = this.g, a = g.animal; return (g.dragons?.spots || []).filter(p => g.dragonSun(p.x, p.z)).sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z))[0] || null; }
+  // a tree by the water with a branch out over it (a basking and night perch)
+  waterBranch() { const g = this.g, a = g.animal, env = g.env; let best = null, bd = 1e9;
+    for (const ti of env.branches.treesNear(a.pos.x, a.pos.z, 120)) for (const s of env.branches.siblings({ tree: ti, id: -1 })) { if (s.r < 0.03 || s.height > 12 || s.top.y - env.waterLevel > 11) continue; let w = false; for (const r of [0, 1, 2, 3, 4]) { for (let k = 0; k < (r ? 8 : 1) && !w; k++) w = env.swimmable(s.top.x + Math.cos(k * 0.785) * r, s.top.z + Math.sin(k * 0.785) * r); if (w) break; } if (!w) continue; const d = Math.hypot(s.top.x - a.pos.x, s.top.z - a.pos.z); if (d < bd) { bd = d; best = s; } }
+    return best; }
   /* ---------------- possum (Night Out) */
   possumNight() { const g = this.g; g.possums.reset(); g.placeAtStart(g.animal); }
   // the neighbour whose patch the chapter asks you to get past: the one whose den is nearest yours

@@ -1,0 +1,114 @@
+// Eastern water dragon (Intellagama lesueurii lesueurii): original procedural model for Through Wild Eyes, in the same
+// style as the other animals (vertex-coloured shapes, one merged mesh per moving part).
+//
+// Field marks (Australian Museum; Museums Victoria; Field of Mars EEC; NPA NSW):
+//   - grey to brownish-grey above, with black bands along the back and down the long tail;
+//   - a deep, angular head with a dark stripe behind the eye;
+//   - a crest of spiny scales on the nape joining the crest down the back and tail;
+//   - a long, flattened tail (about two thirds of the length; up to about 60 cm overall);
+//   - adult males show a red chest in the breeding season.
+// Local frame: snout points down −Z, +Y up; origin under the body (on the ground, a branch, or the water surface).
+import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+
+export function makeDragon(detail = 1) {
+  const T = THREE, V = T.Vector3, D = detail, pi = Math.PI, sin = Math.sin, cos = Math.cos;
+  const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });
+  const eyeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.1 });
+  const C = c => new T.Color(c), mix = (a, b, t) => a.clone().lerp(b, Math.max(0, Math.min(1, t)));
+  const grey = C(0x7d7a68), olive = C(0x6b6b52), dark = C(0x2b2a24), pale = C(0xc8c2a6), red = C(0xb0503a), stripe = C(0x1f1e1a), eyeC = C(0x2a1a0e);
+  const group = (parent, x = 0, y = 0, z = 0) => { const g = new T.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+  const batches = new Map();
+  function part(parent, geo, tone, mat = material) {
+    const key = parent.uuid + mat.uuid; let b = batches.get(key);
+    if (!b) { b = { parent, mat, p: [], n: [], c: [], ix: [] }; batches.set(key, b); }
+    const { position: p, normal: n } = geo.attributes, k = b.p.length / 3;
+    for (let i = 0; i < p.count; i++) { const c = tone(i, p.getX(i), p.getY(i), p.getZ(i), n.getY(i)); b.p.push(p.getX(i), p.getY(i), p.getZ(i)); b.n.push(n.getX(i), n.getY(i), n.getZ(i)); b.c.push(c.r, c.g, c.b); }
+    for (const i of geo.index.array) b.ix.push(k + i);
+    geo.dispose();
+  }
+  const scale = (x, y, z) => 0.9 + 0.1 * sin(x * 340 + z * 290) * sin(y * 410 + x * 170);   // a scaly speckle
+  function oval(parent, fn, x, y, z, rx, ry, rz, mat, seg = 1) {
+    const g = new T.SphereGeometry(1, Math.max(8, Math.round(18 * D * seg)), Math.max(6, Math.round(12 * D * seg)));
+    g.scale(rx, ry, rz); g.translate(x, y, z);
+    part(parent, g, (i, px, py, pz, ny) => (typeof fn === 'function' ? fn(px, py, pz, ny) : fn).clone().multiplyScalar((0.82 + 0.18 * ny) * (mat ? 1 : scale(px, py, pz))), mat);
+  }
+  function tube(parent, c, path, r) {
+    const g = new T.TubeGeometry(new T.CatmullRomCurve3(path.map(p => new V(...p))), Math.max(3, Math.round(5 * D)), r, Math.max(4, Math.round(6 * D)), false);
+    part(parent, g, () => c);
+  }
+  function spine(parent, x, y, z, h, c = dark) {                       // one spiny crest scale
+    const g = new T.ConeGeometry(0.004, h, 4); g.translate(x, y + h / 2, z); part(parent, g, () => c);
+  }
+  const root = new T.Group(), body = group(root, 0, 0.038, 0), neck = group(body, 0, 0.012, -0.08), head = group(neck, 0, 0.008, -0.035);
+  // ---- body: flattened, banded, pale underneath; red-flushed chest (an adult male)
+  const back = (x, y, z) => { const band = Math.abs(sin(z * 48)) < 0.28 ? 0.55 : 1; return mix(mix(grey, olive, 0.5 + x * 6), pale, (-y - 0.01) * 40).clone().multiplyScalar(y > 0.01 ? band * 0.5 + 0.5 : 1); };
+  oval(body, back, 0, 0, 0, 0.034, 0.028, 0.085);
+  oval(body, (x, y, z) => mix(back(x, y, z), red, (-y - 0.004) * 30 * Math.max(0, (-z - 0.03) * 25)), 0, -0.002, -0.06, 0.03, 0.026, 0.04);
+  for (let i = 0; i < 9; i++) spine(body, 0, 0.026 - Math.abs(i - 4) * 0.0005, -0.07 + i * 0.017, 0.008 + (i < 3 ? 0.005 : 0));
+  // ---- neck and head: deep, angular head; dark stripe behind the eye
+  oval(neck, back, 0, 0, 0, 0.024, 0.022, 0.03);
+  for (let i = 0; i < 4; i++) spine(neck, 0, 0.02, 0.01 - i * 0.012, 0.016 - i * 0.002);
+  oval(head, (x, y, z) => mix(mix(grey, pale, (-y - 0.004) * 40), stripe, Math.abs(y - 0.005) < 0.0025 && z > -0.03 && z < 0.005 && Math.abs(x) > 0.017 ? 0.85 : 0), 0, 0, -0.02, 0.022, 0.021, 0.04);
+  oval(head, (x, y) => mix(grey, pale, -y * 50), 0, -0.004, -0.055, 0.015, 0.012, 0.018);
+  for (const s of [-1, 1]) oval(head, eyeC, s * 0.019, 0.007, -0.032, 0.0045, 0.0045, 0.0045, eyeMat);
+  const jaw = group(head, 0, -0.008, -0.01); oval(jaw, (x, y) => mix(pale, red, 0.15), 0, -0.003, -0.03, 0.017, 0.007, 0.036);
+  // ---- legs: sprawling, with long clawed toes
+  const legs = [];
+  for (const [x, z, front] of [[-0.03, -0.06, 1], [0.03, -0.06, 1], [-0.03, 0.055, 0], [0.03, 0.055, 0]]) {
+    const s = Math.sign(x), hip = group(body, x, -0.005, z), knee = group(hip, s * (front ? 0.03 : 0.04), -0.01, 0);
+    tube(hip, grey, [[0, 0, 0], [s * 0.016, -0.004, 0], [s * (front ? 0.03 : 0.04), -0.01, 0]], front ? 0.007 : 0.009);
+    tube(knee, grey, [[0, 0, 0], [s * 0.006, -0.015, front ? -0.004 : 0.006], [s * 0.01, -0.027, front ? -0.006 : 0.008]], 0.0065);
+    for (const a of [-0.6, -0.25, 0.1, 0.45, 0.8]) tube(knee, dark, [[s * 0.01, -0.028, 0], [s * 0.01 + sin(a) * 0.016 * s, -0.031, -cos(a) * (front ? 0.02 : 0.03)]], 0.0018);
+    legs.push({ hip, knee, front, side: s });
+  }
+  // ---- tail: long and flattened side to side, banded, with the crest running down it; a chain of joints so it can
+  // sweep from side to side when swimming
+  const tail = []; let p = group(body, 0, 0.002, 0.08); const N = 9;
+  for (let i = 0; i < N; i++) {
+    const j = i ? group(p, 0, 0, 0.042) : p, t = i / (N - 1), r = 0.022 * (1 - t * 0.85);
+    oval(j, (x, y, z) => mix(mix(grey, dark, Math.sin((z + i * 0.042) * 75) > 0.55 ? 0.75 : 0.1), pale, (-y - r * 0.5) * 60), 0, 0, 0.021, r * 0.7, r, 0.034, undefined, 0.7);   // fine dark bands
+    if (i < 6) spine(j, 0, r * 0.9, 0.02, 0.008 - i * 0.001);
+    tail.push(j); p = j;
+  }
+  for (const [, b] of batches) {
+    const g = new T.BufferGeometry();
+    for (const [n, v] of [['position', b.p], ['normal', b.n], ['color', b.c]]) g.setAttribute(n, new T.Float32BufferAttribute(v, 3));
+    g.setIndex(b.ix); const m = new T.Mesh(g, b.mat); m.castShadow = true; b.parent.add(m);
+  }
+  batches.clear();
+  let tris = 0; root.traverse(o => { if (o.isMesh) tris += o.geometry.index.count / 3; });
+  let ph = 0, up = 0, vert = 0, bob = 0, swimK = 0, flat = 0;
+  /* s: { dt, time, mode: 'ground' | 'perch' | 'climb' | 'swim', walk (m/s), climbV, submerged, bask (0..1), call (head bob
+          and arm wave), feed, look, first } */
+  function pose(s) {
+    const dt = Math.min(0.1, s.dt), mode = s.mode, v = s.walk || 0, k = 1 - Math.exp(-8 * dt);
+    const run = mode === 'ground' && v > 2.2;                             // fast: up on the hind legs
+    ph += dt * (mode === 'swim' ? 5 + v * 4 : mode === 'climb' ? Math.abs(s.climbV || 0) * 14 : v * (run ? 5 : 11));
+    up += ((run ? 1 : 0) - up) * k; vert += ((mode === 'climb' ? 1 : 0) - vert) * k; swimK += ((mode === 'swim' ? 1 : 0) - swimK) * k; flat += ((s.bask ? 1 : 0) - flat) * k;
+    bob = s.call > 0 ? Math.abs(sin(s.time * 9)) * Math.min(1, s.call) : bob * (1 - k);
+    // body: pitched up when sprinting on two legs; vertical on a trunk; pressed flat and low while basking
+    body.rotation.x = vert * pi / 2 + up * 0.55; body.position.set(0, 0.038 - flat * 0.01 + up * 0.04 - swimK * 0.02 + vert * 0.04, vert * 0.06);
+    body.rotation.z = mode === 'ground' || mode === 'swim' ? sin(ph) * 0.06 * Math.min(1, v + swimK) : 0;
+    body.rotation.y = mode === 'ground' && !run ? sin(ph) * 0.12 * Math.min(1, v) : 0;   // the sideways body wave of a walking lizard
+    for (const L of legs) {
+      const off = (L.front ? 0 : pi) + (L.side > 0 ? pi : 0);
+      let a = 0, b = 0;
+      if (mode === 'swim') { a = L.front ? -0.2 : 0.9; b = 0; }                // legs folded back; the tail does the work
+      else if (run && L.front) { a = -0.9; b = 0.4; }                         // forelegs tucked on a two-legged sprint
+      else if (v > 0.05 || Math.abs(s.climbV || 0) > 0.05) { a = sin(ph + off) * 0.5; b = Math.max(0, cos(ph + off)) * 0.6; }
+      if (L.front && s.call > 0 && L.side > 0) { a = -0.4 - 0.5 * Math.abs(sin(s.time * 5)); b = 0.3; }   // arm-wave
+      L.hip.rotation.set(0, a * L.side * -0.6, (flat * 0.25 + b * 0.4) * L.side); L.knee.rotation.set(a * 0.4, 0, 0);
+    }
+    // tail: sweeps when swimming, drags gently when walking, hangs when climbing
+    for (let i = 0; i < tail.length; i++) {
+      const t = i / (tail.length - 1);
+      tail[i].rotation.y = swimK * sin(ph - i * 0.7) * 0.28 * (0.4 + t) + (mode === 'ground' ? sin(ph - i * 0.5) * 0.08 * Math.min(1, v) : 0);
+      tail[i].rotation.x = i === 0 ? -up * 0.5 + vert * -0.3 + 0.04 : (mode === 'perch' ? 0.12 : 0.015) * (1 + t);
+    }
+    neck.rotation.x = -bob * 0.35 - up * 0.4 + vert * -0.3 + (s.feed ? sin(s.time * 12) * 0.15 + 0.25 : 0); neck.rotation.y = (s.look || 0) * 0.6;
+    jaw.rotation.x = s.feed ? Math.max(0, sin(s.time * 12)) * 0.3 : 0;
+    head.visible = !s.first;
+  }
+  pose({ dt: 0.016, time: 0, mode: 'ground', walk: 0 });
+  return { root, pose, tris, eye: 0.07, head, tail };
+}

@@ -34,6 +34,10 @@ Original and procedural (`js/models/duck.js`), built in the same way as the cock
 
 Original and procedural (`js/models/ibis.js`), built in the same way as the duck: vertex-coloured ellipsoids and feather ribbons merged into one mesh per moving part, with a three-joint bare neck, a decurved bill, black-tipped primaries, lacy black tail plumes, red underwing skin and long jointed legs. Player detail about 23.9k triangles; AI ibis about 5.5k. The stick carried in the bill is a thin cylinder.
 
+## Eastern water dragon (Phase 7)
+
+Original and procedural (`js/models/dragon.js`): a banded, flattened body with a red-flushed chest, a deep head with a dark eye stripe, cone spines along the nape, back and tail, sprawling clawed legs and a long jointed tail. Player detail about 6.6k triangles; AI dragons about 2.3k.
+
 ## Common brushtail possum and den hollows (Phase 7)
 
 Original and procedural (`js/models/possum.js`): vertex-coloured ellipsoids and tubes, a jointed bushy tail, pointed ears, a dark-banded snout and pink nose. Player detail about 15.7k triangles; AI possums about 3.2k. Den hollows are dark openings with a rim on gum trunks (`js/sites.js`, shared with the cockatoo's hollows).

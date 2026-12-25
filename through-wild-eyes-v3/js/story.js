@@ -1,7 +1,7 @@
 // Story chapters (the first 5–10 minutes for each species) and the Survival mode rules.
 // Steps run in order, but the flags they check are recorded from the start, so doing things early still counts.
 // Each step can name a target for the guidance arrow.
-import { CAMP } from './ambient.js?v=57422b307b';
+import { CAMP } from './ambient.js?v=e9178afdc7';
 
 export const STORIES = {
   cockatoo: {
@@ -39,6 +39,17 @@ export const STORIES = {
       { id: 'land', text: 'Land on the water by the marker downstream', check: (s, g) => !!g.kit.landSpot && (s.count.waterLandNear || 0) >= 1, start: g => g.kit.duckLandSpot(), target: g => g.kit.landSpot },
       { id: 'brood', text: 'Your ducklings are waiting by the bank. Swim to them', check: (s, g) => !!g.ducklings && g.ducklings.allNear(g.animal.pos, 5), start: g => g.kit.duckBrood(), target: g => g.kit.broodAt },
       { id: 'quiet', text: 'Lead them to a quiet bank, away from people and dogs, and stay there together', check: s => (s.quietT || 0) >= 6, start: g => g.kit.duckQuietBank(), target: g => g.kit.quietBank },
+    ],
+  },
+  waterdragon: {
+    id: 'sunRiver', title: 'Sun on the River', scale: 40, intensity: 'relaxed', start: { waterdragon: true, h: 7.6 },
+    intro: 'A cool morning on the riverbank, and a young water dragon needs the sun. Warm up, hunt, escape a dog by diving, bask over the water, and find a safe roost for the night.',
+    steps: [
+      { id: 'warm', text: 'You’re cold and slow. Find a sunny spot and keep still to bask until you’re warm', check: (s, g) => g.warmth >= 60, target: g => g.kit.sunnySpot() },
+      { id: 'insects', text: 'Snap up insects in the plants along the bank', check: s => (s.count['feed:insects'] || 0) >= 1, target: g => g.res.nearest(g.animal.pos, 'waterdragon', n => n.kind === 'insects') },
+      { id: 'escape', text: 'A dog off its lead is coming along the bank! Get into the river and dive', check: s => (s.count.escaped || 0) >= 1, start: (g, s) => { s.count.escaped = 0; g.kit.dragonDog(); } },
+      { id: 'branch', text: 'Climb a branch out over the water and bask there', check: s => (s.count.baskBranch || 0) >= 1, target: g => g.kit.waterBranch() },
+      { id: 'roost', text: 'Evening: settle for the night on a branch over the water, or floating quietly in the river', check: s => (s.count.nightRoost || 0) >= 1, start: (g, s) => { s.count.nightRoost = 0; g.kit.dragonDusk(); }, target: g => g.kit.waterBranch() },
     ],
   },
   possum: {

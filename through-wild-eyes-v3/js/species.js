@@ -1,11 +1,12 @@
 // Data-driven species definitions. Movement components read these numbers; they do not hard-code any animal.
 // Values marked (ref) come from published sources (see docs/SPECIES_DESIGN.md). Other values are gameplay tuning
 // chosen to make the motion read correctly, and are labelled as such in the docs.
-import { makeCockatoo } from './models/cockatoo.js?v=57422b307b';
-import { makeFlyingFox } from './models/flyingfox.js?v=57422b307b';
-import { makeDuck } from './models/duck.js?v=57422b307b';
-import { makeIbis } from './models/ibis.js?v=57422b307b';
-import { makePossum } from './models/possum.js?v=57422b307b';
+import { makeCockatoo } from './models/cockatoo.js?v=e9178afdc7';
+import { makeFlyingFox } from './models/flyingfox.js?v=e9178afdc7';
+import { makeDuck } from './models/duck.js?v=e9178afdc7';
+import { makeIbis } from './models/ibis.js?v=e9178afdc7';
+import { makePossum } from './models/possum.js?v=e9178afdc7';
+import { makeDragon } from './models/dragon.js?v=e9178afdc7';
 
 export const SPECIES = {
   cockatoo: {
@@ -101,6 +102,22 @@ export const SPECIES = {
   },
   // planned species: shown in the picker so the roadmap is visible; not playable yet
   kookaburra: { id: 'kookaburra', name: 'Laughing kookaburra', sci: 'Dacelo novaeguineae', status: 'planned', phase: 7, blurb: 'Perch-and-pounce hunting and family groups.' },
-  waterdragon: { id: 'waterdragon', name: 'Eastern water dragon', sci: 'Intellagama lesueurii', status: 'planned', phase: 7, blurb: 'Basking, swimming and staying still.' },
+  waterdragon: {
+    id: 'waterdragon', name: 'Eastern water dragon', sci: 'Intellagama lesueurii lesueurii', darug: 'deregal (lizard)', status: 'playable',
+    blurb: 'A riverbank lizard that lives by the sun: bask to warm up, cool off in the water, dive and stay under when disturbed, and keep still to go unseen.',
+    make: detail => makeDragon(detail),
+    size: { length: 0.6, span: 0, mass: 1, eye: 0.07 },             // up to about 60 cm overall, most of it tail (ref)
+    schedule: 'diurnal', startTime: 'morning', social: 'territorial males, loose groups', calls: 'display',
+    movement: ['ground', 'run', 'sprint (two legs)', 'climb', 'perch', 'swim', 'dive', 'bask', 'freeze'],
+    camera: { fov: 64, dist: 1.1, height: 0.28, near: 0.9, first: 0.16, cine: 3 },
+    flight: { none: true, cruise: 4, glide: 4, max: 6, min: 1, accel: 1, climb: 1, sink: 1, dive: 1, zoom: 0, turn: 1, bank: 0, flapHz: 1, takeoff: { from: [], v: 0, vy: 0, boost: 0 }, land: 'top', range: 4, cost: { flap: 0, glide: 0 }, inertia: 1 },
+    ground: { walk: 0.8, run: 3.6, turn: 3.2, gait: 'sprawl' },     // gameplay tuning; very fast sprints are run up on the hind legs
+    climb: { speed: 0.8, maxHeight: 14, topFrac: 0.6, reach: 6, reachY: 1.6 },
+    perch: { contact: 'top', sidle: 0.3, hop: 1.5, minR: 0.03 },
+    swim: { paddle: 0.9, rush: 1.8, turn: 2.2, drag: 1.3, accel: 1.6, exit: 0.7, dive: { depth: 0.42, breath: 90 } },   // gameplay tuning; real dragons can stay under far longer
+    lizard: true,
+    diet: ['insects', 'yabbies and molluscs', 'frogs', 'fruit, flowers and berries'], habitats: ['riverbanks with trees and basking spots', 'branches over water', 'rocks and logs', 'burrows (winter)'],
+    progression: ['Hatchling', 'Juvenile', 'Subadult', 'Adult', 'Territory holder'],
+  },
 };
 export const PLAYABLE = Object.values(SPECIES).filter(s => s.status === 'playable').map(s => s.id);
