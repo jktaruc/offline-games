@@ -2,11 +2,32 @@
 // Touch-enabled desktop WebKit regression. This does not measure device FPS or iOS memory.
 const assert = require('node:assert/strict');
 const {webkit} = require(process.env.PW_MODULE || 'playwright');
-const url = new URL('/bush-guardians/', process.env.RONIN_URL || 'http://127.0.0.1:8770').href;
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const {once} = require('node:events');
+const types = {html:'text/html',js:'application/javascript',css:'text/css',woff:'font/woff',mp3:'audio/mpeg',webp:'image/webp',png:'image/png',svg:'image/svg+xml',webmanifest:'application/manifest+json'};
+// Serve only the production game directory. Stop the server before reopening.
+// This makes all network requests fail without disabling WebKit's worker dispatch.
+async function serve(){
+ const server=http.createServer((req,res)=>{
+  const route=new URL(req.url,'http://localhost').pathname;
+  const file=route.match(/^\/bush-guardians\/([a-z0-9_./-]*)$/i)?.[1];
+  if(file===undefined||file.includes('/')||file.includes('..')){res.writeHead(404);res.end();return}
+  const name=file||'index.html';
+  fs.readFile(path.join(__dirname,'../bush-guardians',name),(err,data)=>{
+   if(err){res.writeHead(404);res.end();return}
+   res.writeHead(200,{'content-type':types[name.split('.').pop()]||'application/octet-stream','cache-control':'no-store','content-length':data.length});res.end(data)
+  });
+ });
+ server.listen(0,'127.0.0.1');await once(server,'listening');return server
+}
 const portrait = {width:768,height:1024}, landscape = {width:1024,height:768};
 
 async function main(){
  const browser = await webkit.launch({headless:true});
+ const server=await serve();
+ const url='http://127.0.0.1:'+server.address().port+'/bush-guardians/';
  try {
   const ctx = await browser.newContext({viewport:portrait, isMobile:true, hasTouch:true, deviceScaleFactor:2});
   const tab = await ctx.newPage();
@@ -120,18 +141,22 @@ async function main(){
   const supported=await tab.evaluate(()=>isSecureContext&&'serviceWorker' in navigator);
   if(supported){
    await tab.waitForFunction(()=>navigator.serviceWorker.controller&&document.getElementById('offline').textContent.includes('Offline ready'),null,{timeout:30000});
-   await ctx.setOffline(true);
-   try {
-    await tab.reload({waitUntil:'load',timeout:60000});
+   const cached=await tab.evaluate(async()=>{const name=(await caches.keys()).find(k=>k.startsWith('ronin-bush-guardians-'));return (await (await caches.open(name)).keys()).length});
+   assert(cached>=50,'Expected a complete offline cache');
+   await new Promise(resolve=>{server.close(resolve);server.closeAllConnections()});
+   await assert.rejects(fetch(url));
+   console.log('Local server stopped. Reopening from',cached,'cached files.');
+   await tab.goto('about:blank');
+   const response=await tab.goto(url+'?v=offline-check',{waitUntil:'load',timeout:60000});
+   assert(response?.ok());
     await tab.locator('#begin [aria-label="Continue"]').waitFor();
     assert.deepEqual((await save()).run,savedWave);
     await tap('#begin');await action('go');
     await tab.waitForFunction(()=>run.wave===1&&run.clock>0&&run.phase==='fight');
     await tap('#pause');
     console.log('Warm offline reopen resumed wave 2.');
-   } finally {await ctx.setOffline(false)}
-  }else console.log('Offline reopen skipped. Service workers unavailable in this WebKit context.');
+  }else assert.fail('Missing service worker support in WebKit.');
   assert.deepEqual(errors,[],'WebKit page errors: '+errors.join(' | '));
- } finally {await browser.close()}
+ } finally {if(server.listening)server.close();await browser.close()}
 }
 main().catch(err=>{console.error(err);process.exitCode=1});
