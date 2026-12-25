@@ -56,7 +56,6 @@ for f,c in picked.items():
     set_(f,t)
 
 worker_versions={
- 'tcg-practice':'CACHE',
  'roots-of-the-barrio':'CACHE',
  'ronin-crossroads':'CACHE',
  'run-baboy-run':'CACHE',
