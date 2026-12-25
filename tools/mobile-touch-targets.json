@@ -1,4 +1,5 @@
 {
+  "tcg-practice/index.html": {"surfaces":".field","tap":"button","freePage":true},
   "path-of-the-ronin/index.html": {"tap":"#choices button, .splash-btn, #audio-toggle"},
   "bantay-and-me/index.html": {"surfaces":"#game, #stick, #hud button","tap":""},
   "bantay-and-me-scent/index.html": {"surfaces":"#game, #stick, #hud button","tap":""},
