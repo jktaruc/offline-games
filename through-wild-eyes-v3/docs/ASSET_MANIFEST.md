@@ -30,6 +30,14 @@ v3 recreation (`../parramatta-park-v3/`), loaded at runtime. Its data sources an
 
 Original and procedural (`js/models/duck.js`), built in the same way as the cockatoo: vertex-coloured ellipsoids and feather ribbons merged into one mesh per moving part. The body plumage is a 256 × 256 canvas texture drawn at runtime (shingled brown feathers with fawn fringes); the speculum uses a glossier material. Player detail about 25.5k triangles; AI ducks about 5.4k. The ducklings are a few ellipsoids each. Reference: field marks described by Centennial Parklands and Field of Mars EEC; no image or model was copied.
 
+## Australian white ibis (Phase 7)
+
+Original and procedural (`js/models/ibis.js`), built in the same way as the duck: vertex-coloured ellipsoids and feather ribbons merged into one mesh per moving part, with a three-joint bare neck, a decurved bill, black-tipped primaries, lacy black tail plumes, red underwing skin and long jointed legs. Player detail about 23.9k triangles; AI ibis about 5.5k. The stick carried in the bill is a thin cylinder.
+
+## Bins, sticks and soft soil (Phase 7)
+
+Park bins (green bodies with lids), fallen sticks and small worm-cast mounds on the lawns are original and procedural (`js/resources.js`).
+
 ## Water plants and water effects (Phase 6)
 
 Water plants are instanced leaves and seed heads (`js/resources.js`). Rings and spray are two instanced meshes (`js/waterfx.js`). All procedural.
@@ -58,6 +66,8 @@ Everything is synthesised at runtime with the Web Audio API (`js/sound.js`, plus
   flap), branch grips, leaf rustles, footsteps, river splashes.
 - **Duck (Phase 6):** a nasal quack series (sawtooth through two band-pass formants, falling in pitch), duckling peeps
   and quick whistling wingbeats. Stylised approximations.
+- **Ibis (Phase 7):** a drawn-out guttural croak (a low sawtooth pulsed by a fast square wave, with noise, through a
+  band-pass filter), slow soft wingbeats and a bin rummage (short high-passed noise bursts). Stylised approximations.
 - **World (Phase 5):** a dog's bark (two falling sawtooth yaps through a band-pass filter), distant thunder (layered
   low-passed noise, no crack) and a rain bed (looped high-passed noise whose level follows the storm).
 - **Ambience:** wind, river, distant city and generic birdsong, from v3.

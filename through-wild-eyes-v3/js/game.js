@@ -5,35 +5,37 @@ import { loadPark, ParkLife, autoPreset, GRAPHICS } from '../../parramatta-park-
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 import { Ambience } from '../../parramatta-park-v3/js/audio.js';
 import { PRESETS } from '../../parramatta-park-v3/js/sun.js';
-import { SPECIES, PLAYABLE } from './species.js?v=bad7f5c624';
-import { Animal } from './movement.js?v=bad7f5c624';
-import { BranchIndex } from './sites.js?v=bad7f5c624';
-import { CameraRig, VIEWS } from './camera.js?v=bad7f5c624';
-import { Input } from './input.js?v=bad7f5c624';
-import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=bad7f5c624';
-import { Voices } from './sound.js?v=bad7f5c624';
-import { Camp, Flock, CAMP } from './ambient.js?v=bad7f5c624';
-import { FlightLab } from './lab.js?v=bad7f5c624';
-import { HUD } from './hud.js?v=bad7f5c624';
-import { Clock } from './clock.js?v=bad7f5c624';
-import { Needs, INTENSITY } from './needs.js?v=bad7f5c624';
-import { Resources, FOOD } from './resources.js?v=bad7f5c624';
-import { sense, SENSE } from './senses.js?v=bad7f5c624';
-import { Story, STORIES } from './story.js?v=bad7f5c624';
-import { placeName, PLACE_NAMES } from './places.js?v=bad7f5c624';
-import { LIFE } from './life.js?v=bad7f5c624';
-import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=bad7f5c624';
-import { Dynamic } from './dynamic.js?v=bad7f5c624';
-import { Follower } from './companions.js?v=bad7f5c624';
-import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=bad7f5c624';
-import { Ecology } from './ecology.js?v=bad7f5c624';
-import { WaterFX } from './waterfx.js?v=bad7f5c624';
-import { DuckFlock, waterNear } from './ducks.js?v=bad7f5c624';
+import { SPECIES, PLAYABLE } from './species.js?v=63fa0574f0';
+import { Animal } from './movement.js?v=63fa0574f0';
+import { BranchIndex } from './sites.js?v=63fa0574f0';
+import { CameraRig, VIEWS } from './camera.js?v=63fa0574f0';
+import { Input } from './input.js?v=63fa0574f0';
+import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=63fa0574f0';
+import { Voices } from './sound.js?v=63fa0574f0';
+import { Camp, Flock, CAMP } from './ambient.js?v=63fa0574f0';
+import { FlightLab } from './lab.js?v=63fa0574f0';
+import { HUD } from './hud.js?v=63fa0574f0';
+import { Clock } from './clock.js?v=63fa0574f0';
+import { Needs, INTENSITY } from './needs.js?v=63fa0574f0';
+import { Resources, FOOD } from './resources.js?v=63fa0574f0';
+import { sense, SENSE } from './senses.js?v=63fa0574f0';
+import { Story, STORIES } from './story.js?v=63fa0574f0';
+import { placeName, PLACE_NAMES } from './places.js?v=63fa0574f0';
+import { LIFE } from './life.js?v=63fa0574f0';
+import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=63fa0574f0';
+import { Dynamic } from './dynamic.js?v=63fa0574f0';
+import { Follower } from './companions.js?v=63fa0574f0';
+import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=63fa0574f0';
+import { Ecology } from './ecology.js?v=63fa0574f0';
+import { WaterFX } from './waterfx.js?v=63fa0574f0';
+import { DuckFlock, waterNear } from './ducks.js?v=63fa0574f0';
+import { IbisFlock } from './ibises.js?v=63fa0574f0';
 
 const $ = id => document.getElementById(id), UI = window.TWE;
-const START = { cockatoo: { x: 300, z: 244, h: 12, yaw: 1.3 }, flyingfox: { x: CAMP.x, z: CAMP.z, h: 12, yaw: 2.4 }, duck: { x: 300, z: 112, yaw: 1.6 } };
-const DUCK_N = { low: 2, medium: 3, high: 4, ultra: 5 };
-const NOTE0 = { cockatoo: 'sc_species', flyingfox: 'ff_species', duck: 'dk_species' };
+const START = { cockatoo: { x: 300, z: 244, h: 12, yaw: 1.3 }, flyingfox: { x: CAMP.x, z: CAMP.z, h: 12, yaw: 2.4 }, duck: { x: 300, z: 112, yaw: 1.6 }, ibis: { x: 336, z: 214, yaw: 2.2 } };
+const DUCK_N = { low: 2, medium: 3, high: 4, ultra: 5 }, IBIS_N = { low: 3, medium: 5, high: 6, ultra: 8 };
+const NOTE0 = { cockatoo: 'sc_species', flyingfox: 'ff_species', duck: 'dk_species', ibis: 'ib_species' };
+const IBIS_HOME = { x: 340, z: 205 };
 const FLOCK_HOME = { x: 290, z: 236 };
 const WEATHER = { changing: { s: 0.9, w: 1.4 }, calm: { s: 0.6, w: 0.4 }, breezy: { s: 1.3, w: 2.2 }, windy: { s: 2.3, w: 4.5 } };
 const FLOCK_N = { low: 2, medium: 3, high: 5, ultra: 6 };
@@ -70,10 +72,13 @@ class Game {
     this.duckHome = waterNear(this.env, START.duck.x, START.duck.z, 160) || { x: START.duck.x, z: START.duck.z };
     this.ducks = new DuckFlock(this.env, this.scene, SPECIES.duck, DUCK_N[this.presetName] ?? 3, this.duckHome, this.fx);
     for (const d of this.life.ducks || []) d.g.visible = false;
-    this.res = new Resources(this.env, this.scene, W, CAMP); this.flock.res = this.res; this.ducks.res = this.res;
+    // AI ibis (Phase 7) replace the shared park's placeholder ibis the same way
+    this.ibisHome = { ...IBIS_HOME }; this.ibises = new IbisFlock(this.env, this.scene, SPECIES.ibis, IBIS_N[this.presetName] ?? 5, this.ibisHome, daySeed());
+    for (const b of this.life.birds || []) b.g.visible = false;
+    this.res = new Resources(this.env, this.scene, W, CAMP); this.flock.res = this.res; this.ducks.res = this.res; this.ibises.res = this.res;
     this.res.place(daySeed(), this.anchors());
     // the ecosystem: weather, heat, human activity and flowering, planned per game day (ecology.js)
-    this.eco = new Ecology(this, daySeed()); this.flock.eco = this.eco; this.ducks.eco = this.eco; this.ducks.onEvent = e => this.onWorld('duck:' + e.type, e);
+    this.eco = new Ecology(this, daySeed()); this.flock.eco = this.eco; this.ducks.eco = this.eco; this.ducks.onEvent = e => this.onWorld('duck:' + e.type, e); this.ibises.eco = this.eco; this.ibises.onEvent = e => this.onWorld('ibis:' + e.type, e);
     this.flock.onEvent = e => this.onWorld(e.type, e); this.camp.onEvent = e => this.onWorld(e.type, e);
     this.lab = new FlightLab(this.env, this.scene);
     this.landmarks = W.data.landmarks;
@@ -122,10 +127,11 @@ class Game {
     return a;
   }
   // a high branch near a spot (cockatoo) or a hang site in the camp (flying-fox)
-  anchors() { return { cockatoo: { x: 340, z: 262 }, flyingfox: CAMP, duck: this.duckHome }; }
+  anchors() { return { cockatoo: { x: 340, z: 262 }, flyingfox: CAMP, duck: this.duckHome, ibis: this.ibisHome }; }
   placeAtStart(a, at) {
     const id = a.species.id, st = at || START[id], pick = new THREE.Vector3(st.x, this.env.H(st.x, st.z) + (st.h || 12), st.z);
     if (a.swimM) { const w = waterNear(this.env, st.x, st.z, 160); if (w) { a.placeOnWater(w.x, w.z, st.yaw ?? START.duck.yaw); return; } a.placeOnGround(st.x, st.z, 0); return; }
+    if (id === 'ibis' && !at?.h) { a.placeOnGround(st.x, st.z, st.yaw ?? 0); return; }            // the ibis starts on its lawn
     const pool = id === 'flyingfox' && !at ? this.camp.sites : this.env.branches.treesNear(st.x, st.z, 45).flatMap(ti => this.env.branches.siblings({ tree: ti, id: -1 }));
     const s = pool.filter(o => o.height > 6 && o.r > 0.025).sort((u, v) => u.top.distanceTo(pick) - v.top.distanceTo(pick))[0];
     if (s) a.placeOnSite(s); else a.placeOnGround(st.x, st.z, st.yaw || 0);
@@ -149,7 +155,7 @@ class Game {
     if (m === 'life' && !LIFE[sp]) { this.hud.toast(`Life Story for the ${a.species.name.toLowerCase()} comes in a later update. Try its story instead.`, 4000); m = this.mode = 'free'; }
     if (m === 'story' || m === 'life') {
       const life = this.rec().life;
-      const def = this.storyDef = m === 'life' ? LIFE[sp].chapters[Math.min(life.chapter, 4)] : { ...STORIES[sp], setup: g => sp === 'cockatoo' ? g.kit.firstDay() : sp === 'duck' ? g.kit.duckMorning() : g.kit.firstNight(), night: sp === 'flyingfox' };
+      const def = this.storyDef = m === 'life' ? LIFE[sp].chapters[Math.min(life.chapter, 4)] : { ...STORIES[sp], setup: g => sp === 'cockatoo' ? g.kit.firstDay() : sp === 'duck' ? g.kit.duckMorning() : sp === 'ibis' ? g.kit.ibisDay() : g.kit.firstNight(), night: sp === 'flyingfox' };
       this.replay++; this.story = new Story(this, def); this.lastBlossomTree = null;
       this.res.place(daySeed() + this.replay * 7919, this.anchors());
       this.stageMods = def.mods || {}; this.applyMods(); a.feedT = 0;
@@ -160,7 +166,7 @@ class Game {
     }
     if (m === 'survival') {
       const L = INTENSITY[S.intensity] || INTENSITY.normal; this.res.place(daySeed() + 31 * (++this.replay), this.anchors(), L.renew || 1);
-      if (sp === 'cockatoo') this.flock.reset({ ...FLOCK_HOME }); if (sp === 'duck') this.ducks.reset(this.duckHome);
+      if (sp === 'cockatoo') this.flock.reset({ ...FLOCK_HOME }); if (sp === 'duck') this.ducks.reset(this.duckHome); if (sp === 'ibis') this.ibises.reset(this.ibisHome);
       this.placeAtStart(a); this.needs.set(S.intensity); this.needs.reset(80); a.energy = 100;
       this.survStart = { day: 1, h: sp === 'flyingfox' ? this.clock.sunset + 0.15 : 7.0 }; this.clock.day = 1; this.clock.set(this.survStart.h, 60 * (L.slowTime || 1));
       this.hud.toast(`Survival (${L.label}): eat, drink, rest and stay safe for as long as you can.`, 5000);
@@ -222,7 +228,7 @@ class Game {
     const say = (k, text, ms = 3200, gap = 60) => { if (!this.started || this.bench || this.mode === 'lab') return; if (T[k] && this.t - T[k] < gap) return; T[k] = this.t; this.hud.toast(text, ms); };
     if (type === 'stormBuilding') say('sb', sp === 'cockatoo' ? 'Dark clouds are building. A storm is coming: find a dense tree.' : 'Dark clouds are building. A storm is coming.', 3800, 30);
     if (type === 'storm') say('st', 'Heavy rain and gusts. Stay sheltered close to a trunk.', 3200, 30);
-    if (type === 'stormEnd') { say('se', sp === 'flyingfox' && d.born?.length ? 'The storm has passed. Some gums lost their flowers; others have opened.' : 'The storm has passed.', 3600, 30); if (sp === 'flyingfox' && d.born?.length) this.dyn.urgent('bloom', d.born); }
+    if (type === 'stormEnd') { this.res.rain(); this.rainedAt = this.t; if (sp === 'ibis') { say('rw', 'After the rain the worms come up. The lawns are good probing now.', 3400, 60); this.dyn.urgent('worms'); } say('se', sp === 'flyingfox' && d.born?.length ? 'The storm has passed. Some gums lost their flowers; others have opened.' : 'The storm has passed.', 3600, 30); if (sp === 'flyingfox' && d.born?.length) this.dyn.urgent('bloom', d.born); }
     if (type === 'picnic' && near(d.x, d.z, 220)) say('pi', sp === 'cockatoo' ? 'People are setting up a picnic on a lawn nearby. There could be scraps.' : 'People are having a picnic on a lawn nearby.');
     if (type === 'dog' && d.offLead && near(d.pos.x, d.pos.z, 180)) say('dg', 'A dog is running off the lead nearby. Keep off the ground.');
     if (type === 'crew' && near(d.x, d.z, 260)) say('cr', 'A tree crew has fenced off a big gum nearby. Birds keep clear of it today.', 3600, 120);
@@ -261,7 +267,38 @@ class Game {
   }
   interact() {
     const a = this.animal, n = this.food; if (!n || a.feedT) return false;
-    if (!a.startFeed((n.kind === 'water' ? 2 : n.kind === 'weed' ? 3.2 : 2.6) * (this.skill?.feedTime || 1))) return false; this.feeding = n; return true;
+    if (a.species.id === 'ibis') {
+      if (n.kind === 'sticks') {                              // nesting material: carry it in the bill to the colony tree
+        if (this.carry === 'stick') { this.hud.toast('You already have a stick. Take it to the colony tree.', 2000); return false; }
+        this.res.consume(n); this.carry = 'stick'; this.showStick(true); this.mark('stick'); this.hud.toast('Got a good stick. Take it to the colony tree.', 2600); this.voices.burst({ f: 900, q: 2, dur: 0.08, vol: 0.05 }); return true;
+      }
+      // food is contested: another ibis feeding here keeps it unless you puff up and display first (Call)
+      const h = this.ibises.holder(n);
+      if (h) { const shown = this.t - (this._displayT ?? -9) < 3.5, r = shown ? this.ibises.challenge(a, n, (this.skill?.joinRange || 60) / 100 - 0.3) : 'blocked';
+        if (r === 'blocked') { this.hud.toast('Another ibis is feeding here. Puff up and croak (Call) to claim it.', 2600); return false; }
+        if (r === 'held') { this.hud.toast('It stands its ground and croaks back. Try somewhere else, or try again.', 2400); return false; }
+        this.hud.toast('It gives way. Your turn.', 1600); this.addXP('social'); }
+      if (n.kind === 'bin' && this.peopleNear(5)) { this.shoo('bin'); return false; }
+    }
+    if (!a.startFeed((n.kind === 'water' ? 2 : n.kind === 'weed' || n.kind === 'grubs' || n.kind === 'shallows' ? 3.2 : n.kind === 'bin' ? 3.4 : 2.6) * (this.skill?.feedTime || 1))) return false; this.feeding = n; if (n.kind === 'bin') this.voices.rummage(); return true;
+  }
+  // a person within r metres of the animal (the park's walkers, picnickers, joggers and dog walkers)
+  peopleNear(r) { const a = this.animal; return this.eco.threats.some(t => (t.kind === 'person' || t.kind === 'crowd') && Math.hypot(t.x - a.pos.x, t.z - a.pos.z) < r); }
+  // shooed off (ibis): a non-graphic, comic setback; safety drops and the bird steps away
+  shoo(what) {
+    const a = this.animal, lines = what === 'bin' ? ['A passer-by flaps a newspaper at you. You retreat with dignity.', 'Shoo! Someone shoos you off the bin.'] : ['Shoo! A picnicker waves you away from the blanket.', 'The picnickers flap their arms. You back off, unimpressed.'];
+    this.shoos = (this.shoos || 0) + 1; this.hud.toast(lines[Math.floor(Math.random() * lines.length)], 2600); a.feedT = 0; this.feeding = null; if (this.needs.on) this.needs.add('safety', -15);
+    if (this.story) this.story.flags.shooed = (this.story.flags.shooed || 0) + 1; this._neared = false;
+    const P = this.eco.humans.picnic; if (what === 'picnic' && P) { const p = P.people.find(q => q.state === 'sit'); if (p) { p.shooT = 2; }
+      // you hop back a step and turn away from the blanket
+      const dx = a.pos.x - P.x, dz = a.pos.z - P.z, d = Math.hypot(dx, dz) || 1, nx = a.pos.x + dx / d * 0.9, nz = a.pos.z + dz / d * 0.9;
+      if (a.state === 'ground' && !this.env.overWater(nx, nz)) { a.pos.set(nx, this.env.floor(nx, nz), nz); a.yaw = a.faceYaw = Math.atan2(-dx, -dz); } }
+    this.voices.croak?.(0.6); this.unlock('ib_bins');
+  }
+  showStick(on) {
+    const a = this.animal; if (!a.model.head) return;
+    if (!this._stick) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.4, 5), new THREE.MeshStandardMaterial({ color: 0x6b5036, roughness: 0.95 })); m.rotation.z = Math.PI / 2; m.position.set(0, -0.02, -0.15); m.castShadow = true; this._stick = m; }
+    if (on) a.model.head.add(this._stick); else this._stick.parent?.remove(this._stick);
   }
   useSense() {
     if (this.t < this.senseReady) return; this.senseReady = this.t + 4;
@@ -287,6 +324,11 @@ class Game {
       if (step === 'mate' && near.length >= 1 && !f.paired) { f.paired = true; this.kit.mate = this.kit.track(new Follower(this.env, this.scene, SPECIES.cockatoo, a.pos.clone())); this.hud.toast('A mate answers your call and joins you', 3000); return; }
       if (near.length >= need && (this.flock.mode === 'wander' || this.flock.mode === 'forage')) { const wasForage = this.flock.mode === 'forage'; this.flock.join(); if (wasForage) this.flock.forageAt(this.kit.patch || this.flock.patch); if (f) f.joined = true; this.hud.toast('The flock answers. They’ll keep you company now.', 3000); }
       else if (near.length >= need && f) f.joined = true;
+    } else if (a.species.calls === 'croak') {
+      // a drawn-out croak with the wings raised: a threat display that can win a contested feeding spot
+      this.voices.croak(1); if (this.save.settings.subtitles) this.hud.toast('[Ibis croaks, wings raised]', 1200); this._displayT = this.t; a.call = 1.6; this.unlock('ib_skin');
+      const n = this.res.nodes.find(x => this.ibises.holder(x) && Math.hypot(x.x - a.pos.x, x.z - a.pos.z) < x.r + 3);
+      if (n) { const r = this.ibises.challenge(a, n, (this.skill?.joinRange || 60) / 100 - 0.3); this.hud.toast(r === 'won' ? 'The other ibis gives way.' : 'It croaks back and holds its spot.', 1800); if (r === 'won') { this.addXP('social'); this.mark('displayWin'); this.unlock('ib_display'); } }
     } else if (a.species.calls === 'quack') {
       this.voices.quack(1, 3); if (this.save.settings.subtitles) this.hud.toast('[Duck quacks]', 1200); this.unlock('dk_name');
       const R = this.skill?.joinRange || 60, near = this.ducks.birds.filter(b => b.pos.distanceTo(a.pos) < R);
@@ -306,6 +348,12 @@ class Game {
     const a = this.animal, sp = a.species, T = this.save.tutorials, k = sp.id, st = a.state, touch = matchMedia('(pointer: coarse)').matches;
     const key = (desk, tch) => touch ? tch : desk;
     if (this.photo || this.paused || this.blackout) return '';
+    if (k === 'ibis') {                                         // the ibis's first lessons: walk, probe, wade, carry a stick
+      if (st === 'ground' && a.walk > 0.3) T.ibis_walk = true;
+      if (st === 'ground' && !T.ibis_walk) return key('Walk with W, A, S and D. Hold Shift to run.', 'Walk with the left stick. Push it all the way to run.');
+      if (a.wading && !T.ibis_wade) { T.ibis_wade = true; this.hud.toast('Wading: long legs keep you dry in the shallows. Deeper water turns you back.', 3200); }
+      if (this.carry === 'stick' && !T.ibis_stick && !(st === 'perch' && a.site?.tree === this.ibises.roostTree)) return 'Carrying a stick: fly up and land in the colony tree';
+    }
     if (k === 'duck') {                                         // the duck's first lessons: paddle, dabble, spring up, land on water
       if (st === 'swim' && !T.duck_swim) return key('Paddle with W, steer with A and D. Hold Shift to paddle faster.', 'Paddle with the left stick. Push it all the way to paddle faster.');
       if (st === 'swim' && this.food && this.food.kind !== 'water' && !a.feedT && !T[k + ':feed']) return key(`Press E: ${FOOD[this.food.kind].verb.toLowerCase()}`, `Tap ${FOOD[this.food.kind].verb.toUpperCase()}`);
@@ -352,11 +400,15 @@ class Game {
   }
   safetyTarget() {
     const a = this.animal, st = a.state, c = this.clock, inCamp = Math.hypot(a.pos.x - CAMP.x, a.pos.z - CAMP.z) < CAMP.r;
-    const h = a.site ? a.site.height : 0, people = this.life.people.some(p => p.m.visible && Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z) < (st === 'ground' ? 7 : 3) && a.pos.y - p.pos.y < 4);
+    const h = a.site ? a.site.height : 0, people = this.life.people.some(p => p.m.visible && Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z) < (st === 'ground' ? (a.species.id === 'ibis' ? 3 : 7) : 3) && a.pos.y - p.pos.y < 4);
     let t;
     if (a.species.id === 'flyingfox') {
       t = st === 'hang' ? (inCamp ? 100 : 82) : st === 'fly' || st === 'approach' ? 72 : st === 'climb' ? 45 : 25;
       const daylight = c.h > c.sunrise + 0.2 && c.h < c.sunset - 0.4; if (daylight && !(st === 'hang' && inCamp)) t = Math.min(t, st === 'hang' ? 40 : 12);
+    } else if (a.species.id === 'ibis') {
+      // a big, bold city bird: fine on open lawns by day; safest high in a tree; wading is a little exposed
+      t = st === 'perch' ? (h > 6 ? 92 : 78) : st === 'fly' || st === 'approach' ? 76 : a.wading ? 62 : 68;
+      if (c.isNight && !(st === 'perch' && h > 6)) t = Math.min(t, 35);
     } else if (a.species.id === 'duck') {
       // on open water a duck is out of reach of dogs and foxes; on a bank it is exposed, more so at night
       const bankD = st === 'swim' ? this.distToBank() : 0;
@@ -372,6 +424,21 @@ class Game {
     if (th) t = Math.min(t, th.kind === 'dog' ? (st === 'ground' ? 18 : st === 'perch' || st === 'hang' || st === 'swim' ? 70 : 55) : th.kind === 'crew' ? 45 : st === 'ground' ? 40 : 70);
     if (E && E.weather.storm > 0.4) t = Math.min(t, st === 'fly' || st === 'approach' ? 42 : E.sheltered(a) ? t : 55);
     return t;
+  }
+  // the ibis and people (Phase 7): picnickers shoo an ibis that hangs about the blanket; a passer-by shoos it off a bin.
+  // The story's "cross the picnic ground" step counts getting close to the blanket and away again without a shoo.
+  ibisPeople(dt) {
+    const a = this.animal, P = this.eco.humans.picnic, f = this.story?.flags;
+    if (P && P.state !== 'leaving' && a.state === 'ground') {
+      const d = Math.hypot(a.pos.x - P.x, a.pos.z - P.z), seated = P.people.some(p => p.state === 'sit');
+      this._blanketT = d < 2.6 && seated ? (this._blanketT || 0) + dt : 0;
+      if (this._blanketT > 1.6) { this._blanketT = 0; this.shoo('picnic'); }
+      if (d < 5 && seated) this._neared = true;
+      if (this._neared && d > 15) { this._neared = false; this.crossedAt = this.t; this.mark('picnicCrossed'); this.unlock('habitat_people'); this.hud.toast('Past the picnic without a shoo.', 1800); }
+    }
+    if (a.feedT > 0 && this.feeding?.kind === 'bin' && this.peopleNear(4)) this.shoo('bin');
+    // a picnicker who has just shooed you keeps waving for a moment
+    for (const p of P?.people || []) if (p.shooT > 0) { p.shooT -= dt; const r = p.m.userData.rig, w = Math.sin(this.t * 14) * 0.4; r.R.sh.rotation.x = -2.5 + w; r.L.sh.rotation.x = -2.5 - w; }
   }
   // metres from a swimming animal to the nearest bank (coarse; for safety)
   distToBank() { const a = this.animal, E = this.env; if ((this._bkT || 0) > this.t) return this._bk; this._bkT = this.t + 0.5;
@@ -435,6 +502,8 @@ class Game {
       const rp = this.riverPoint(); if (rp && Math.hypot(rp.x - a.pos.x, rp.z - a.pos.z) < 25) this.unlock('habitat_river');
       if (a.species.id === 'duck') { if (a.state === 'fly' && this._flyT && this.t - this._flyT > 4) this.unlock('dk_speculum');
         if (this.ducks.birds.some(b => b.pos.distanceTo(a.pos) < 25)) this.unlock('dk_hybrid'); if (this.ducklings) this.unlock('dk_ducklings'); }
+      if (a.species.id === 'ibis') { if (a.state === 'fly' && this._flyT && this.t - this._flyT > 4) this.unlock('ib_flight'); if ((rec.discoveries || []).length >= 4) this.unlock('ib_range');
+        if (a.state === 'perch' && a.site?.tree === this.ibises.roostTree) this.unlock('ib_numbers'); }
       const E = this.eco; if (E.mode !== 'off') {
         if (E.weather.storm > 0.4 && E.sheltered(a)) this.unlock('habitat_shelter');
         if (E.threatNear(a.pos, 3, ['crowd', 'dog'])) this.unlock('habitat_people');
@@ -468,6 +537,8 @@ class Game {
     this.flock.update(dt, this.camera, a, { night: (this.W.atmo.night || 0) > 0.6, people: this.life.people, feeding: (c.h > 6.3 && c.h < 10.5) || (c.h > 15 && c.h < 18.8) }, this.voices);
     this.camp.update(dt, this.W.atmo.night || 0, a.pos, this.voices, this.campOpts());
     this.ducks.update(dt, this.camera, a, { night: (this.W.atmo.night || 0) > 0.6 }, this.voices);
+    this.ibises.update(dt, this.camera, a, { night: (this.W.atmo.night || 0) > 0.6 }, this.voices);
+    if (a.species.id === 'ibis') this.ibisPeople(dt);
     this.ducklings?.update(dt, a, this.voices);
     this.fx.update(dt);
     this.life.update(dt, this.camera.position, a.state === 'ground' ? a.pos : null); E.updateIbis(dt);
@@ -486,7 +557,9 @@ class Game {
       }
     }
     if (e === 'bankBump' && (!this._bumpT || this.t - this._bumpT > 4)) { this._bumpT = this.t; if (!a.bankAhead?.()) this.hud.toast('The bank is too steep to climb out here', 1500); }
-    if (e === 'grip') { this.voices.grip(); if (st0 === 'approach') { T[k + ':land'] = true; T[k + ':fly'] = true; this.addXP('landing'); if (k === 'cockatoo') rec.stats.perches++; this.mark('land'); }
+    if (e === 'grip' && this.carry === 'stick' && a.site && a.site.tree === this.ibises.roostTree) {   // a stick for the colony's nests
+      this.carry = null; this.showStick(false); rec.stats.sticks = (rec.stats.sticks || 0) + 1; this.mark('stickDelivered'); this.addXP('knowledge'); this.unlock('ib_twig'); T.ibis_stick = true; this.hud.toast(`You work the stick into a nest (${rec.stats.sticks} so far).`, 2400); }
+    if (e === 'grip') { this.voices.grip(); if (st0 === 'approach') { T[k + ':land'] = true; T[k + ':fly'] = true; this.addXP('landing'); if (k === 'cockatoo' || (k === 'ibis' && a.state === 'perch')) rec.stats.perches++; this.mark('land'); }
       this.unlock(k === 'flyingfox' ? 'ff_hang' : 'habitat_canopy'); if (k === 'flyingfox') this.unlock('habitat_canopy');
       if (f && a.site) { f.trees.add(a.site.tree); if (k === 'flyingfox' && Math.hypot(a.pos.x - CAMP.x, a.pos.z - CAMP.z) < CAMP.r) f.campTrees.add(a.site.tree); }
       if (a.site?.hollow && f) { f.atHollow = true; this.kit.atHollow(a.site); this.unlock('sc_hollow');
@@ -499,10 +572,14 @@ class Game {
       const n = this.feeding; this.feeding = null; if (!n) return; T[k + ':feed'] = true;
       const gives = n.id === 'water:bank' || n.id === 'water:river' ? FOOD.water.gives : this.res.consume(n), gain = this.skill?.gain || 1;
       if (N.on) for (const [key, v] of Object.entries(gives)) { if (key === 'energy') a.energy = Math.min(100, a.energy + v * gain); else N.add(key, v * gain); }
-      this.mark('feed:' + n.kind); this.lastFedNode = n.id;
+      const junk = FOOD[n.kind]?.junkFor?.includes(k);            // people food fills an ibis up but isn't good for it
+      if (junk) { if (N.on) N.add('health', -4); const finds = ['Half a sandwich. Tasty, but people food isn’t good for you.', 'A single chip. Worth it? Not really.', 'A crust. Natural food would do you more good.', 'Leftover noodles. Your stomach will regret this.'];
+        this.hud.toast(finds[Math.floor(Math.random() * finds.length)], 2600); this.unlock('ib_bins'); rec.stats.junk = (rec.stats.junk || 0) + 1; }
+      else if (k === 'ibis' && (n.kind === 'grubs' || n.kind === 'shallows')) { rec.stats.natural = (rec.stats.natural || 0) + 1; this.unlock(n.kind === 'grubs' ? 'ib_probe' : 'ib_diet'); if (n.kind === 'grubs' && this.rainedAt && this.t - this.rainedAt < 600) this.unlock('ib_rain'); }
+      this.mark('feed:' + n.kind); this.lastFedNode = n.id; this.lastFedT = this.t;
       if (n.kind === 'water') { rec.stats.drinks++; this.lastDrinkT = this.t; if (f) f.drank = true; this.hud.toast('A good drink', 1400); }
       else { rec.stats.feeds++; this.addXP('foraging'); if (f) { f.fed++; f.feeds++; f.feedSpots.add(n.id); if (n.kind === 'blossom') f.blossomTrees.add(n.tree); if (this.story.step?.id === 'feed' && this.storyDef?.id === 'c5') { f.carrying = true; this.hud.toast('Food for the chicks: take it back to the hollow', 2600); } }
-        this.hud.toast(FOOD[n.kind].label, 1400); if (n.kind === 'lawn') { this.unlock(k === 'duck' ? 'dk_land' : 'sc_diet'); this.unlock('habitat_lawn'); } if (n.kind === 'gumnut') this.unlock('sc_diet'); if (n.kind === 'weed') this.unlock('dk_dabble');
+        if (!junk) this.hud.toast(FOOD[n.kind].label, 1400); if (n.kind === 'lawn') { this.unlock(k === 'duck' ? 'dk_land' : 'sc_diet'); this.unlock('habitat_lawn'); } if (n.kind === 'gumnut') this.unlock('sc_diet'); if (n.kind === 'weed') this.unlock('dk_dabble');
         if (n.kind === 'blossom') { if (f) f.fedBlossom++;
           if (this.lastBlossomTree !== null && this.lastBlossomTree !== n.tree) { rec.stats.pollinated++; if (f) f.pollinated++; this.hud.toast('Pollinated! You carried pollen from one gum to another.', 3000); this.unlock('ff_pollinate'); }
           this.lastBlossomTree = n.tree; if (this.story) this.story.lastBlossomTree = n.tree; } }
@@ -518,7 +595,7 @@ class Game {
     this.blackout = true; rec.stats.closeCalls++; if (this.story) this.story.flags.closeCalls++;
     $('fadeTxt').textContent = 'Exhausted… you rest until you feel better.'; $('fade').classList.add('on');
     setTimeout(() => {
-      if (a.species.id === 'flyingfox' || a.species.id === 'duck') this.placeAtStart(a); else { const r = this.flock.roostPos(); this.placeAtStart(a, r ? { x: r.x, z: r.z, h: 14 } : null); }
+      if (a.species.id === 'flyingfox' || a.species.id === 'duck' || a.species.id === 'ibis') this.placeAtStart(a); else { const r = this.flock.roostPos(); this.placeAtStart(a, r ? { x: r.x, z: r.z, h: 14 } : null); }
       this.needs.reset(45); this.needs.v.health = 60; a.energy = 70; this.clock.h = (this.clock.h + 1) % 24; this.applyLighting();
       $('fade').classList.remove('on'); this.blackout = false; this.hud.toast('You wake in a safe place. Eat, drink and rest.', 3500);
     }, 2200);
@@ -529,7 +606,7 @@ class Game {
     const R = rec.story[st.def.id] ||= { done: false, best: null, runs: 0 }; R.runs++;
     if (ok) { R.done = true; R.wins = (R.wins || 0) + 1; if (!R.best || mins < R.best) R.best = mins; }
     $('sumBody').innerHTML = ok
-      ? `<h2>${st.def.title}: complete</h2><p>${a.species.id === 'flyingfox' ? 'You made it home before sunrise.' : a.species.id === 'duck' ? 'Your ducklings are tucked in at a quiet bank.' : 'You’re roosting with your flock as the light goes.'} ${mins} minutes${R.best === mins ? ' (best yet)' : ''}.</p><p>${f.feeds} feeds${f.pollinated ? ` · ${f.pollinated} tree${f.pollinated > 1 ? 's' : ''} pollinated` : ''}${f.closeCalls ? ` · ${f.closeCalls} close call${f.closeCalls > 1 ? 's' : ''}` : ''}</p><p class="small">${a.species.id === 'flyingfox' ? 'Real grey-headed flying-foxes leave their camps at dusk and return before dawn. They pollinate eucalypts and spread seeds as they feed.' : a.species.id === 'duck' ? 'Pacific black ducks dabble for water plants and seeds, spring straight up off the water, and raise large broods because so many ducklings are lost.' : 'Sulphur-crested cockatoos forage in groups, often with a lookout in a tree, and roost together in tall trees.'} Food and flowering trees change each time you play.</p>`
+      ? `<h2>${st.def.title}: complete</h2><p>${a.species.id === 'flyingfox' ? 'You made it home before sunrise.' : a.species.id === 'duck' ? 'Your ducklings are tucked in at a quiet bank.' : a.species.id === 'ibis' ? `Two sticks in the colony’s nests, and ${f.shooed ? `only ${f.shooed} shoo${f.shooed > 1 ? 's' : ''}` : 'not a single shoo'}.` : 'You’re roosting with your flock as the light goes.'} ${mins} minutes${R.best === mins ? ' (best yet)' : ''}.</p><p>${f.feeds} feeds${f.pollinated ? ` · ${f.pollinated} tree${f.pollinated > 1 ? 's' : ''} pollinated` : ''}${f.closeCalls ? ` · ${f.closeCalls} close call${f.closeCalls > 1 ? 's' : ''}` : ''}</p><p class="small">${a.species.id === 'flyingfox' ? 'Real grey-headed flying-foxes leave their camps at dusk and return before dawn. They pollinate eucalypts and spread seeds as they feed.' : a.species.id === 'duck' ? 'Pacific black ducks dabble for water plants and seeds, spring straight up off the water, and raise large broods because so many ducklings are lost.' : 'Sulphur-crested cockatoos forage in groups, often with a lookout in a tree, and roost together in tall trees.'} Food and flowering trees change each time you play.</p>`
       : `<h2>Dawn caught you out</h2><p>Flying-foxes need to be back in their camp before daylight. Try again: food is in different places each time.</p>`;
     $('summary').classList.add('on'); this.persist(); $('sumAgain').textContent = 'Play again';
     $('sumAgain').onclick = () => { $('summary').classList.remove('on'); this.setMode('story'); };

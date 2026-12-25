@@ -13,6 +13,7 @@ composes the components that a species supports. The same code drives the player
   climb ─┘  (flying-fox: ground → climb trunk → let go)       walk off a roof edge ─▶ fly
   swim  ──── spring off the water ──▶ fly ── land on water (assisted, or glide in low) ──▶ approach ──▶ swim (duck)
   swim ◀──▶ ground  (walk out up a low bank / walk back into the water)
+  ground ◀──▶ ground, wading  (ibis: walk into the shallows near a bank / walk out again)
 ```
 
 | Component | States | Reads from species | What differs per species |
@@ -20,7 +21,7 @@ composes the components that a species supports. The same code drives the player
 | `FlightMotor` | fly | `flight.{cruise, glide, max, min, accel, climb, sink, dive, zoom, turn, bank, inertia, cost}` | speed, agility, inertia, glide efficiency, energy use |
 | `ApproachMotor` | approach | `flight.cruise`; target kind | the end pose: standing on top with a flare, hanging underneath with a flip, or the ground |
 | `BranchMotor` | perch, hang | `perch` or `hang` `{contact, sidle, hop, minR}` | the contact side; hop distance (3 m bird hop vs 3.2 m hand-over-hand climb). **Climb across** / **Hop across** only shows when a branch is within reach; speed |
-| `GroundMotor` | ground | `ground.{walk, run, turn, gait}` | waddle and run vs slow crawl |
+| `GroundMotor` | ground | `ground.{walk, run, turn, gait}`, `wade.{reach, depth, slow}` | waddle and run vs slow crawl. **Wading** (ibis, Phase 7): over water within `reach` m of dry ground the bird walks on at `slow` × speed with its legs `depth` m in the water (eased in), and is turned back beyond that; each step taken must itself be over water, because the river outline and the terrain disagree in places. Leaving the water never drops a wader into flight |
 | `ClimbMotor` | climb | `climb.{speed, maxHeight}` | flying-fox only |
 | `SwimMotor` | swim | `swim.{paddle, rush, turn, drag, accel, exit}` | duck only so far: paddling with momentum (it glides on when it stops; sideways drift dies faster than forward glide, so it turns like a boat), a rush with half-flaps, walking out up a bank lower than `exit` |
 | Take-off rules | — | `flight.takeoff.{from, v, vy, boost, drop}`, `flight.groundTakeoff` | the cockatoo jumps; the bat drops; the bat's ground launch is laboured; the duck springs straight up off the water (its forward speed is held low until the spring ends) |

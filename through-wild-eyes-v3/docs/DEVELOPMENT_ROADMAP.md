@@ -1,6 +1,6 @@
 # Development roadmap
 
-Status as of 19 December 2026. Branch: `feature/parramatta-park-v3`. The game is published at `/through-wild-eyes-v3/`.
+Status as of 25 December 2026. Branch: `feature/parramatta-park-v3`. The game is published at `/through-wild-eyes-v3/`.
 It was built on the v3 world, as requested. Codex's separate V2-based build went live at `/through-wild-eyes/` while
 this one was in progress. It is left untouched and was not audited in this round. The two builds can be compared
 before one of them takes the main path.
@@ -295,9 +295,51 @@ The third playable animal, and the first that isn't only a flier. It proves the 
 - Survival starts on the water; the storm objective points at water under the bank trees.
 - Measured: triangles for the player and AI duck models; AI duck and water-effect cost per frame.
 
+## Phase 7, part 1: the Australian white ibis (done)
+
+The fourth playable animal, and the first that lives mostly on foot. Phase 7 adds the remaining species one at a time; the ibis is first.
+
+- **On foot.** Walk (about 0.7 m/s) or run with Shift (about 2 m/s). The ibis is a big, bold city bird: people only bother it when they are within about 3 m.
+- **Wading** (a new part of the ground motor, not a reskin). The ibis walks into the water near a bank, a little slower, with its legs in the water. Deeper water, further than 3.5 m from dry ground, turns it back. It does not swim. A wading ibis can drink where it stands.
+- **Probing.** Push the bill into soft lawns for worms and grubs, and into the shallows for crayfish and insects. These are its natural foods.
+- **Bins and picnics.** A bin or picnic scraps fill an ibis up, but people food costs a little health, with a joke each time ("A single chip. Worth it? Not really."). Raiding a bin with people close by, or hanging about beside a picnic blanket, gets you shooed: a newspaper is flapped, picnickers wave their arms, safety drops and you hop back a step. No objective ever sends you to a bin.
+- **Competition.** Another ibis feeding at a spot keeps it. Puff up and croak (Call): the croak-and-raised-wings display makes most give way, though a dominant bird may croak back.
+- **Nesting material.** Pick up fallen sticks and carry one in the bill to the colony tree; land in it to work the stick into a nest.
+- **Rain brings the worms up.** After a storm the soft lawns are full again, and a Free Roam objective points to one (from the 2018 Sydney research on ibis switching to earthworms after rain).
+- **Flight.** Slow, heavy wingbeats with long glides, neck stretched out, legs trailing. Takes off from the ground or a branch; perches on branches (top contact) and lands on open ground.
+- **Model.** An original procedural ibis: white body with a little grime underneath, bare black head and neck, long down-curved black bill, black-tipped flight feathers, lacy black plumes over the tail, the bare red skin under the wing (visible in the display), long dark legs. Poses for walking, probing, wading, perching, the display and flight.
+- **AI ibis** replace the shared park's placeholder ibis (hidden at runtime; the shared module is unchanged). They probe the lawns, wade the shallows and raid bins on their own, flying when a target is far; give way to a stronger bird; wait in a ring round a picnic and walk in for crumbs when it packs up; step aside from people; run from dogs and fly up into a tree if chased; roost in the colony tree at night and come down in the morning.
+- **Story: City Ibis.** Probe a lawn, wade and probe the shallows, perch in a tree, get past a picnic without being shooed (the chapter starts its own picnic nearby), and carry two sticks to the colony tree.
+- Free Roam, Survival and the Flight Lab work for the ibis. Life Story comes later; its menu button says so.
+- Ibis objectives: a lawn or the shallows to probe, a drink, a stick for the nests, getting past a busy picnic, worms after rain, shelter in a storm, shade on a hot afternoon.
+- Field notes: Australian white ibis, Probing, A natural diet, City foragers, After the rain, In formation, Croaks and displays, Nests of sticks, A hidden red patch, Plenty in the park, Fewer in the wild (sources: Australian Museum, Field of Mars EEC, CSIRO, Museums Victoria, the Australian Museum and University of Wollongong rain study, the park's biodiversity strategy).
+- Mastery: natural feeds, sticks taken to the colony, tree landings, Flight Lab medal, City Ibis completions.
+- New sounds: a drawn-out guttural croak (stylised), slow soft wingbeats, a bin rummage.
+- The loading screen offers four animals, two to a row.
+
+### Fixes in this update
+
+- The duck and ibis models shared one colour object between body parts, so tinting one part could darken another (the ibis's wings came out black). Each part now gets its own copy.
+- Picnickers can be brought in from close by (a chapter no longer waits a minute for them to walk in from the path).
+- The bank-drinking check is cached per half-metre, saving several water lookups a frame on the ground.
+
+### Tests
+
+- City Ibis plays through from the real controls (walking straight at targets; when blocked, flying over and landing on the ground again).
+- Walking and running speeds; wading in with the legs in the water, being turned back short of deep water, and walking out.
+- Take-off from the ground and a ground landing.
+- Probing is natural food; a bin feeds the ibis but costs a little health; people near a bin or a blanket shoo it off; picnickers wave.
+- A contested feeding spot: blocked, then won with a display.
+- AI ibis forage on their own, wait in a ring round a picnic, run from a dog, roost in the colony tree at night and come down in the morning.
+- After rain the lawns refill and the worms objective appears; ibis objectives include sticks and never a bin.
+- Flight Lab medal, Survival start, field notes unlocked in play.
+- Measured: triangles for the player and AI ibis models; AI ibis cost per frame.
+- The Phase 5 picnic test now checks the game's own AI ibis instead of the shared park's.
+
 ## Next
 
-- **Phase 7:** ibis, possum, kookaburra and water dragon, one at a time (the ibis next).
+- **Phase 7, next species:** possum, kookaburra and water dragon, one at a time (each needs its park presence confirmed first).
+- **Later for the ibis:** Life Story from juvenile to nesting adult (the brief's progression: juvenile, skilled forager, adaptable adult, established nesting individual).
 - **Later for the duck:** Life Story from duckling to parent.
 - **Phase 8:** remaining modes, prioritised by play quality.
 - **Phase 9:** polish.

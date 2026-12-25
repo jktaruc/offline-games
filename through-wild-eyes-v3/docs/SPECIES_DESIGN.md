@@ -121,11 +121,51 @@ above, including the speculum on the folded wing.
 **Not yet:** Life Story (duckling to parent), nesting, moult, males' and females' different calls (the game uses the
 female's loud quack series for both).
 
-## Planned species (Phase 7)
+## Australian white ibis (*Threskiornis molucca*)
+
+**Presence:** the park's biodiversity strategy (2015) describes the Australian white ibis as overabundant in the park
+and says the park's managers monitor its numbers and nesting.
+
+**Facts used:**
+
+- An almost entirely white body, a featherless black head and neck, and a long, down-curved black bill; also called
+  the "bin chicken" (Australian Museum).
+- Flight feathers tipped black; the bare skin patch under the wing turns dark scarlet in the breeding season; up to
+  76 cm from bill to tail; flocks fly in V formations (Museums Victoria; Australian Museum).
+- Feeds by probing soft mud, soil and grass with the long bill; in natural places it eats invertebrates such as
+  crayfish and large insects, and small vertebrates such as frogs and fish (CSIRO). Favourite foods are crayfish and
+  mussels, dug out with the bill (Australian Museum). Nostrils at the base of the bill let it breathe while probing
+  (Field of Mars EEC).
+- Some populations have learnt to exploit artificial foods in cities; abundance is decreasing in the natural range
+  (Australian Museum). Natural habitats are the freshwater wetlands and marshes of inland Australia (Field of Mars EEC).
+- In Sydney parks, worms were about 80 % more abundant after rain, and ibis switched towards earthworms then
+  (Chard, French, Martin and Major 2018, PLOS ONE; Australian Museum and University of Wollongong).
+- Drawn-out croaks (Australian Museum; BirdLife Australia).
+- Large, often mixed-species colonies; a courting male holds a branch with noisy displays and aggression towards other
+  males, then offers the female a twig; the pair build their nest elsewhere (Museums Victoria; Australian Museum).
+
+**Simulated faithfully:** probing lawns and the shallows; wading near banks; the bare black head and neck, down-curved
+bill, black wingtips and red underwing skin; neck stretched out and legs trailing in flight; roosting together in a
+colony tree; displays over a branch or a feeding spot; using bins and picnics in a city park; more worms after rain.
+
+**Gameplay adaptations:**
+
+| Value | Game | Note |
+|---|---|---|
+| Walk / run | 0.7 / 2.0 m/s | Tuning; no measured figure used |
+| Wading | up to 3.5 m from dry ground, legs 0.16 m in the water, 65 % speed | The river bed in the map data is unreliable near banks, so reach from the bank is used instead of depth |
+| Cruise flight | 13 m/s, long glides | Tuning |
+| People food | fills the ibis but costs 4 health | A game rule, so that the game never rewards bin raids over natural food; the urban research shows ibis prefer carbohydrates, not that they are harmed by them |
+| Display | a Call near a feeding ibis usually makes it give way | Simplified from the courtship and territorial displays |
+| Sticks | carried to the colony tree "for the nests" | The game does not model pairing or nest building; the twig note gives the real behaviour |
+| Shooing | people within a few metres of a bin or blanket shoo the ibis | Comic and harmless; no person hurts a bird |
+
+**Not yet:** Life Story (juvenile to nesting adult), pairing and nest building, juveniles' feathered necks, moult.
+
+## Planned species (Phase 7, next)
 
 Each will get its own movement component, so none of them is a reskin:
 
-- **Ibis:** probing and wading.
 - **Possum:** branch-network traversal.
 - **Kookaburra:** perch-and-pounce.
 - **Water dragon:** basking, swimming and staying still.
@@ -158,3 +198,10 @@ Each must have its park presence confirmed before its in-game text claims it liv
 - Avibase, Parramatta bird checklist: https://avibase.bsc-eoc.org/checklist.jsp?region=AUnspa
 - Adelaide Park Lands Association, What bird is that? Pacific Black Duck: https://www.adelaide-parklands.asn.au/blog/2025/9/17/what-bird-is-that-pacific-black-duck
 - Parramatta Park Biodiversity Strategy (2015): https://www.greatersydneyparklands.nsw.gov.au/sites/default/files/2025-02/PPT-Parramatta-Park-Biodiversity-Strategy.pdf
+- Australian Museum, Australian White Ibis: https://australian.museum/learn/animals/birds/australian-white-ibis/
+- Museums Victoria, Australian White Ibis: https://collections.museumsvictoria.com.au/species/8271
+- Field of Mars EEC, Australian white ibis fact sheet: https://fieldofmar-e.schools.nsw.gov.au/fact-sheets/birds/white-ibis-fact-sheet
+- CSIRO, Waterbird foraging: https://research.csiro.au/ewkrwaterbirds/activities/waterbird-foraging
+- BirdLife Australia, Australian White Ibis: https://birdlife.org.au/bird-profiles/australian-white-ibis/
+- University of Wollongong, How the urban bird gets the worm (2018): https://uow.edu.au/media/2018/how-the-urban-bird-gets-the-worm.php
+- Chard M, French K, Martin J, Major RE (2018) Rain drives foraging decisions of an urban exploiter. PLOS ONE 13(4): e0194484: https://doi.org/10.1371/journal.pone.0194484

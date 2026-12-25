@@ -43,7 +43,7 @@ export function makeDuck(detail = 1) {
       for (let i = 0; i < uv.count; i++) { const v = uv.getY(i); if (v < 0.13 || v > 0.87) uv.setXY(i, 0.0625, 0.47); else uv.setXY(i, uv.getX(i) * 3.5, v * 2.6 * rz / 0.19); }
     }
     g.scale(rx, ry, rz); g.rotateX(tilt); g.translate(x, y, z);
-    part(parent, g, (i, px, py, pz, ny) => (typeof fn === 'function' ? fn(px, py, pz, ny) : fn.clone()).multiplyScalar(0.86 + 0.14 * ny), mat);
+    part(parent, g, (i, px, py, pz, ny) => (typeof fn === 'function' ? fn(px, py, pz, ny) : fn).clone().multiplyScalar(0.86 + 0.14 * ny), mat);
   }
   function surface(parent, rows, cols, point, mat) {
     const p = [], idx = [], cols_ = [];

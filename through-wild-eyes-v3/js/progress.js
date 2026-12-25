@@ -17,7 +17,7 @@ export function skillMods(skills = {}) {
 }
 
 // Field notes. `species` limits a note to one animal's notebook; `src` is shown as the source.
-const CPL = 'Centennial Parklands (Greater Sydney Parklands)', DU = 'Ducks Unlimited', MLIB = 'Macaulay Library (Cornell Lab of Ornithology)', SADEW = 'South Australian Department for Environment and Water', NPWS = 'NSW National Parks and Wildlife Service', AM = 'Australian Museum', BL = 'BirdLife Australia', CW = 'ClimateWatch', NSWE = 'NSW Department of Climate Change, Energy, the Environment and Water', FOM = 'Field of Mars Environmental Education Centre', NZB = 'New Zealand Birds Online';
+const CPL = 'Centennial Parklands (Greater Sydney Parklands)', DU = 'Ducks Unlimited', MLIB = 'Macaulay Library (Cornell Lab of Ornithology)', SADEW = 'South Australian Department for Environment and Water', NPWS = 'NSW National Parks and Wildlife Service', AM = 'Australian Museum', BL = 'BirdLife Australia', CW = 'ClimateWatch', NSWE = 'NSW Department of Climate Change, Energy, the Environment and Water', FOM = 'Field of Mars Environmental Education Centre', NZB = 'New Zealand Birds Online', MV = 'Museums Victoria', CSIRO = 'CSIRO', UOW = 'Australian Museum and University of Wollongong research', PARK = 'The park’s biodiversity strategy';
 export const NOTES = {
   // grey-headed flying-fox
   ff_species: { species: 'flyingfox', cat: 'Species', title: 'Grey-headed flying-fox', text: 'Australia’s largest native bat, with a wingspan of up to about 1 m. It has a grey head, a rusty red-brown collar and fur down to its ankles.', src: NPWS },
@@ -49,6 +49,18 @@ export const NOTES = {
   dk_land: { species: 'duck', cat: 'Behaviour', title: 'At home on land', text: 'They feed across lawns and playing fields too, sometimes well away from water.', src: CPL },
   dk_hybrid: { species: 'duck', cat: 'Species', title: 'Mixed ancestry', text: 'Pacific black ducks interbreed with introduced mallards. Hybrids, with odd plumage and yellow legs instead of grey, have been photographed here.', src: `${CPL}; ${MLIB}` },
   dk_ducklings: { species: 'duck', cat: 'Life', title: 'Ducklings', text: 'Pairs can breed twice in a season and lay large clutches, because many ducklings are taken by predatory birds and eels.', src: CPL },
+  // Australian white ibis
+  ib_species: { species: 'ibis', cat: 'Species', title: 'Australian white ibis', text: 'A big white wading bird with a bare black head and neck and a long, down-curved black bill. City people often call it the “bin chicken”.', src: AM },
+  ib_probe: { species: 'ibis', cat: 'Food', title: 'Probing', text: 'Ibis feed by pushing the bill deep into soil and mud. Nostrils at the base of the bill let them keep breathing while they probe.', src: FOM },
+  ib_diet: { species: 'ibis', cat: 'Food', title: 'A natural diet', text: 'In wild places ibis eat small creatures such as crayfish and large insects, and small animals such as frogs and fish.', src: CSIRO },
+  ib_bins: { species: 'ibis', cat: 'Behaviour', title: 'City foragers', text: 'Some ibis have learnt to live on food from bins and picnics in cities. In this game people food costs a little health, and feeding wildlife is best avoided.', src: AM },
+  ib_rain: { species: 'ibis', cat: 'Food', title: 'After the rain', text: 'Researchers found far more earthworms in city park lawns after rain, and ibis turned to eating them.', src: UOW },
+  ib_flight: { species: 'ibis', cat: 'Behaviour', title: 'In formation', text: 'Flocks fly in distinctive V shapes. The white flight feathers have black tips.', src: MV },
+  ib_display: { species: 'ibis', cat: 'Behaviour', title: 'Croaks and displays', text: 'Ibis give drawn-out croaks. A male holding a branch puts on noisy displays and drives other males away.', src: AM },
+  ib_twig: { species: 'ibis', cat: 'Life', title: 'Nests of sticks', text: 'Ibis nest in large colonies. A courting male offers a female a twig; if she takes it, the pair build their nest somewhere else.', src: MV },
+  ib_skin: { species: 'ibis', cat: 'Species', title: 'A hidden red patch', text: 'Under each wing is a patch of bare skin that turns dark scarlet in the breeding season.', src: MV },
+  ib_numbers: { species: 'ibis', cat: 'Ecology', title: 'Plenty in the park', text: 'Ibis are very common in this park, and the park’s managers monitor their numbers and their nesting.', src: PARK },
+  ib_range: { species: 'ibis', cat: 'Ecology', title: 'Fewer in the wild', text: 'Away from towns, in their natural inland wetlands, ibis numbers have been falling.', src: AM },
   // both
   ff_heat: { species: 'flyingfox', cat: 'Behaviour', title: 'Coping with heat', text: 'In extreme heat flying-foxes seek shade, cluster and move lower in their trees. Some fly down to dip their bellies in a river and drink during the day, which they would not normally do.', src: `${NSWE}; ${SADEW}` },
   habitat_shelter: { cat: 'Habitat', title: 'Shelter from storms', text: 'Deep inside a dense crown, close to the trunk, the wind and rain are weaker than out on the open branches.', src: 'Game note' },
@@ -73,6 +85,13 @@ export const MASTERY = {
     { id: 'feeds', label: 'Feeds', tiers: [5, 25, 60], value: r => r.stats.feeds || 0 },
     { id: 'lab', label: 'Flight Lab medal', tiers: [1, 2, 3], value: r => ({ Bronze: 1, Silver: 2, Gold: 3 })[r.records.lab?.medal] || 0, fmt: v => ['none', 'bronze', 'silver', 'gold'][v] },
     { id: 'story', label: 'River Morning runs completed', tiers: [1, 3, 6], value: r => r.story?.riverMorning?.wins || 0 },
+  ],
+  ibis: [
+    { id: 'natural', label: 'Natural feeds (probing and wading)', tiers: [5, 25, 60], value: r => r.stats.natural || 0 },
+    { id: 'sticks', label: 'Sticks taken to the colony', tiers: [2, 10, 30], value: r => r.stats.sticks || 0 },
+    { id: 'perches', label: 'Tree landings', tiers: [5, 25, 80], value: r => r.stats.perches || 0 },
+    { id: 'lab', label: 'Flight Lab medal', tiers: [1, 2, 3], value: r => ({ Bronze: 1, Silver: 2, Gold: 3 })[r.records.lab?.medal] || 0, fmt: v => ['none', 'bronze', 'silver', 'gold'][v] },
+    { id: 'story', label: 'City Ibis runs completed', tiers: [1, 3, 6], value: r => r.story?.cityIbis?.wins || 0 },
   ],
   flyingfox: [
     { id: 'pollinated', label: 'Trees pollinated', tiers: [2, 10, 30], value: r => r.stats.pollinated || 0 },

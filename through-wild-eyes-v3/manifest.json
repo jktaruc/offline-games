@@ -1,5 +1,5 @@
 {
- "build": "bad7f5c624",
+ "build": "63fa0574f0",
  "files": [
   "js/ambient.js",
   "js/camera.js",
@@ -11,6 +11,7 @@
   "js/game.js",
   "js/hud.js",
   "js/humans.js",
+  "js/ibises.js",
   "js/input.js",
   "js/kit.js",
   "js/lab.js",
@@ -18,6 +19,7 @@
   "js/models/cockatoo.js",
   "js/models/duck.js",
   "js/models/flyingfox.js",
+  "js/models/ibis.js",
   "js/movement.js",
   "js/needs.js",
   "js/places.js",

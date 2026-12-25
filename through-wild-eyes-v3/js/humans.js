@@ -81,7 +81,7 @@ export class Humans {
     const grp = new THREE.Group(); grp.position.set(x, H(x, z), z); this.scene.add(grp);
     const bl = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.0), new THREE.MeshStandardMaterial({ map: blanketTexture(), roughness: 0.95 })); bl.rotation.x = -Math.PI / 2; bl.position.y = 0.02; bl.receiveShadow = true; grp.add(bl);
     const basket = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.28, 0.32), new THREE.MeshStandardMaterial({ color: 0x9a6b3a, roughness: 0.9 })); basket.position.set(0.3, 0.16, 0.1); basket.castShadow = true; grp.add(basket);
-    const from = this.nearestRoutePoint(x, z) || { x: x + 20, z: z + 20 };
+    const from = plan.from || this.nearestRoutePoint(x, z) || { x: x + 20, z: z + 20 };     // a chapter can bring them in from close by
     const people = [];
     for (let i = 0; i < n; i++) {
       const m = person(i + plan.seed); this.scene.add(m); const a = (i / n) * Math.PI * 2 + 0.4, seat = new V(x + Math.cos(a) * 1.55, 0, z + Math.sin(a) * 1.25);

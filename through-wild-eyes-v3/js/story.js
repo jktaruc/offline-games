@@ -1,7 +1,7 @@
 // Story chapters (the first 5–10 minutes for each species) and the Survival mode rules.
 // Steps run in order, but the flags they check are recorded from the start, so doing things early still counts.
 // Each step can name a target for the guidance arrow.
-import { CAMP } from './ambient.js?v=bad7f5c624';
+import { CAMP } from './ambient.js?v=63fa0574f0';
 
 export const STORIES = {
   cockatoo: {
@@ -39,6 +39,17 @@ export const STORIES = {
       { id: 'land', text: 'Land on the water by the marker downstream', check: (s, g) => !!g.kit.landSpot && (s.count.waterLandNear || 0) >= 1, start: g => g.kit.duckLandSpot(), target: g => g.kit.landSpot },
       { id: 'brood', text: 'Your ducklings are waiting by the bank. Swim to them', check: (s, g) => !!g.ducklings && g.ducklings.allNear(g.animal.pos, 5), start: g => g.kit.duckBrood(), target: g => g.kit.broodAt },
       { id: 'quiet', text: 'Lead them to a quiet bank, away from people and dogs, and stay there together', check: s => (s.quietT || 0) >= 6, start: g => g.kit.duckQuietBank(), target: g => g.kit.quietBank },
+    ],
+  },
+  ibis: {
+    id: 'cityIbis', title: 'City Ibis', scale: 40, intensity: 'relaxed', start: { ibis: true, h: 8.6 },
+    intro: 'A young ibis making its way in a busy park. Find natural food, wade the shallows, get past a picnic without being shooed, and gather sticks for the colony.',
+    steps: [
+      { id: 'probe', text: 'Probe the soft lawn for worms and grubs', check: s => (s.count['feed:grubs'] || 0) >= 1, target: g => g.res.nearest(g.animal.pos, 'ibis', n => n.kind === 'grubs') },
+      { id: 'wade', text: 'Wade into the shallows and probe for crayfish', check: s => (s.count['feed:shallows'] || 0) >= 1, target: g => g.res.nearest(g.animal.pos, 'ibis', n => n.kind === 'shallows') },
+      { id: 'perch', text: 'Fly up and land in a tree', check: s => s.trees.size >= 1 },
+      { id: 'picnic', text: 'A picnic has started. Walk close past the blanket and away again without being shooed', check: s => (s.count.picnicCrossed || 0) >= 1, start: g => g.kit.ibisPicnic(), target: g => g.eco.humans.picnic },
+      { id: 'sticks', text: 'Gather nesting material: carry 2 sticks to the colony tree', check: s => (s.count.stickDelivered || 0) >= 2, target: g => g.carry === 'stick' ? g.ibises.roostPos() : g.res.nearest(g.animal.pos, 'ibis', n => n.kind === 'sticks') },
     ],
   },
 };

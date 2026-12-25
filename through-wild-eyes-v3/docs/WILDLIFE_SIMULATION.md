@@ -254,9 +254,27 @@ within 55 m of the camp) lifts 10–25 bats for 30–55 s, at most once every 90
 not normally do, and seek shade lower in their trees (South Australian Department for Environment and Water; NSW
 Department of Climate Change, Energy, the Environment and Water).
 
-**Ibis.** The shared park's ibis are not changed; only their home and target points are moved at runtime. Within 140 m
-of a seated picnic they wait in a ring 4 m + 0.6 m per seated person from the blanket. When the picnic packs up they
-walk onto the blanket spot. They hurry away from a dog within 6 m (10 m if it is chasing).
+**Ibis.** Until Phase 7 the shared park's ibis were moved round picnics at runtime. Since Phase 7 the game's own AI
+ibis (below) do this, and the shared park's ibis are hidden.
+
+### AI ibis (built in Phase 7)
+
+A few Australian white ibis (3 on Low, 5 on Medium, 6 on High, 8 on Ultra) round a colony tree near the ibis's start.
+They use the same `Animal` controller as the player ibis (walking, wading, flying, perching), and replace the shared
+park's placeholder ibis, which are hidden at runtime.
+
+| Behaviour | When |
+|---|---|
+| probe | walk to a soft lawn (45 % of choices), the shallows (20 %) or a bin (20 %) and feed for 5–11 s; otherwise wander near home and probe about |
+| fly | the target is more than 45 m away, or the way is blocked for 4 s and the target is more than 12 m away; it lands on dry ground beside the target and walks the rest |
+| give way | arriving at a spot another ibis holds: the less dominant bird walks off, the other raises its wings and croaks |
+| step aside | a person within 2.5 m |
+| run, then fly up | a dog within 6 m (run); a chasing dog or one within 3.5 m sends it up into a tree for 20–40 s |
+| picnic ring | a picnic within 150 m of home or 200 m of the bird: wait 4 m + 0.6 m per seated person from the blanket; walk in for crumbs when it packs up |
+| roost | at night, fly up into the colony tree (birds perched elsewhere join it); come down in the morning |
+| contested by the player | a player ibis that displays (Call) near a feeding ibis makes it give way, unless that bird is very dominant and the player is new to this |
+
+They update every frame within 100 m of the camera, every 3rd frame beyond, and are hidden beyond 230 m.
 
 ### AI ducks (built in Phase 6)
 

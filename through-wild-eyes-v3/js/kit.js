@@ -1,11 +1,11 @@
 // Chapter toolkit: sets up places, companions and events for Life Story chapters, and cleans them up afterwards.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=bad7f5c624';
-import { CAMP } from './ambient.js?v=bad7f5c624';
-import { makeHollows } from './sites.js?v=bad7f5c624';
-import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=bad7f5c624';
-import { makeFlyingFox } from './models/flyingfox.js?v=bad7f5c624';
-import { Ducklings, waterNear } from './ducks.js?v=bad7f5c624';
+import { SPECIES } from './species.js?v=63fa0574f0';
+import { CAMP } from './ambient.js?v=63fa0574f0';
+import { makeHollows } from './sites.js?v=63fa0574f0';
+import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=63fa0574f0';
+import { makeFlyingFox } from './models/flyingfox.js?v=63fa0574f0';
+import { Ducklings, waterNear } from './ducks.js?v=63fa0574f0';
 
 const V = THREE.Vector3;
 export const FLOCK_HOME = { x: 290, z: 236 };
@@ -114,6 +114,18 @@ export class Kit {
     if (!best) return;
     if (this.quietMark) this.g.scene.remove(this.quietMark);
     this.quietBank = best; this.quietMark = this.marker(new V(best.x, env.floor(best.x, best.z) + 0.05, best.z)); this.quietMark.scale.setScalar(4);
+  }
+  /* ---------------- ibis (City Ibis) */
+  ibisDay() { const g = this.g; g.placeAtStart(g.animal); g.ibises.reset(g.ibisHome); g.carry = null; g.showStick?.(false); }
+  // a picnic on an open lawn a short walk away (stories keep the ecology quiet, so the chapter starts its own)
+  ibisPicnic() {
+    const g = this.g, a = g.animal, env = this.env, E = g.eco; let best = null, bs = 1e9;
+    for (let k = 0; k < 120; k++) { const t = k * 2.4, r = 25 + (k % 6) * 8, x = a.pos.x + Math.cos(t) * r, z = a.pos.z + Math.sin(t) * r;
+      if (!g.W.inPark(x, z) || env.overWater(x, z) || env.roofAt(x, z) > -Infinity || env.branches.treesNear(x, z, 7).length || env.floor(x, z) < env.waterLevel + 0.4) continue;
+      const sc = Math.abs(r - 35); if (sc < bs) { bs = sc; best = { x, z }; } }
+    if (!best) best = { x: a.pos.x + 30, z: a.pos.z };
+    E.humans.clear(); E.forced.picnic = true; E.forced.picnicAt = { x: best.x, z: best.z, size: 4, from: { x: best.x + 9, z: best.z + 7 } };
+    this.track({ dispose: () => { delete E.forced.picnic; delete E.forced.picnicAt; E.humans.endPicnic(); } });
   }
   atCamp() { this.g.placeAtStart(this.g.animal); }
   heat() { const g = this.g; g.timeCard?.('Midday'); g.clock.h = 13.2; g.applyLighting(); g.hud.toast('The afternoon is hot. Bats high in the sun get thirsty fast.', 3200); }

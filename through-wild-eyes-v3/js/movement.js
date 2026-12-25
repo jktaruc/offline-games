@@ -188,15 +188,31 @@ export class GroundMotor {
     const G = this.c, run = I.sprint || (I.analog && Math.abs(I.y) > 0.92), v = clamp(I.y, -1, 1) * (run ? G.run : G.walk);
     a.yaw -= clamp(I.x, -1, 1) * G.turn * dt;
     const f = fwd(a.yaw), nx = a.pos.x + f.x * v * dt, nz = a.pos.z + f.z * v * dt;
-    if (env.overWater(nx, nz)) { a.walk = 0; if (a.swimM && v > 0.05 && env.swimmable(nx, nz)) { a.pos.set(nx, env.waterLevel, nz); return 'swim'; } return null; }   // only a swimmer can walk into the river
+    if (env.overWater(nx, nz)) {
+      if (a.swimM && v > 0.05 && env.swimmable(nx, nz)) { a.walk = 0; a.pos.set(nx, env.waterLevel, nz); return 'swim'; }   // only a swimmer can paddle off
+      const Wd = a.species.wade;                                             // a wader walks into the shallows near the bank
+      if (Wd && this.shallow(nx, nz, env, Wd.reach)) {
+        // slower in the water; the step taken must itself be over water (the polygon edge and the terrain disagree in places)
+        const vs = v * Wd.slow; let px = a.pos.x + f.x * vs * dt, pz = a.pos.z + f.z * vs * dt; if (!env.overWater(px, pz)) { px = nx; pz = nz; }
+        const y = Math.max(env.H(px, pz), env.waterLevel - Wd.depth); a.pos.set(px, a.pos.y + (y - a.pos.y) * Math.min(1, dt * 8), pz);   // ease up or down into wading depth
+        a.walk = Math.abs(vs); a.wading = true; a.pitch = 0; a.roll = 0; a.speed = 0; a.vy = 0; return null; }
+      a.walk = 0; return null;
+    }
+    const wasWading = a.wading; a.wading = false;
     const p = { x: nx, z: nz }; env.col.resolve(p, a.species.id === 'cockatoo' ? 0.15 : 0.18);
     const here = a.pos.y, fl = env.floor(p.x, p.z);
-    if (fl < here - 0.8) {                                                  // walked off a roof edge or a bank: drop and open the wings
+    if (fl < here - 0.8 && !wasWading) {                                    // walked off a roof edge or a bank: drop and open the wings
       a.pos.x = p.x; a.pos.z = p.z; a.speed = Math.max(2.5, Math.abs(v)); a.vy = -1; a.boost = a.species.id === 'cockatoo' ? 0.4 : 0; return 'fly';
     }
-    if (fl > here + 0.6) { a.walk = 0; return null; }                       // a wall
+    if (fl > here + (wasWading ? 1.0 : 0.6)) { a.walk = 0; a.wading = wasWading; return null; }   // a wall (or a bank too steep to step up out of the water)
     a.pos.set(p.x, fl, p.z); a.walk = Math.abs(v); a.pitch = 0; a.roll = 0; a.speed = 0; a.vy = 0;
     return null;
+  }
+  // shallow enough to wade: dry land within `reach` metres (cached per half-metre cell)
+  shallow(x, z, env, reach) {
+    const k = Math.round(x * 2) + ',' + Math.round(z * 2); if (this._sk === k) return this._sv;
+    let ok = false; for (let i = 0; i < 12 && !ok; i++) { const t = i * 0.5236; for (const r of [reach * 0.5, reach]) if (!env.overWater(x + Math.cos(t) * r, z + Math.sin(t) * r)) { ok = true; break; } }
+    this._sk = k; this._sv = ok; return ok;
   }
   // nearest trunk in front, for climbing
   trunkAhead(a, env) {
@@ -282,7 +298,7 @@ export class Animal {
   emit(e) { this.events.push(e); }
   get contact() { return (this.species.perch || this.species.hang)?.contact || 'water'; }
   placeOnSite(site) { this.site = site; this.along = 0; this.faceYaw = this.yaw = site.yaw; this.state = this.contact === 'top' ? 'perch' : 'hang'; this.pos.copy(this.contact === 'top' ? site.top : site.bottom); this.speed = this.vy = 0; }
-  placeOnGround(x, z, yaw) { this.state = 'ground'; this.pos.set(x, this.env.floor(x, z), z); this.yaw = this.faceYaw = yaw; this.site = null; this.speed = this.vy = 0; }
+  placeOnGround(x, z, yaw) { this.state = 'ground'; this.wading = false; this.pos.set(x, this.env.floor(x, z), z); this.yaw = this.faceYaw = yaw; this.site = null; this.speed = this.vy = 0; }
   placeOnWater(x, z, yaw) { this.state = 'swim'; this.pos.set(x, this.env.waterLevel, z); this.yaw = this.faceYaw = yaw; this.site = null; this.speed = this.vy = 0; (this.wv ||= new V()).set(0, 0, 0); }
   enter(state) {
     const from = this.state; this.state = state;
@@ -419,6 +435,12 @@ export class Animal {
       const rest = this.state === 'perch' || this.state === 'ground';
       m.root.rotation.set(0, this.yaw, 0);
       return m.pose({ dt, time: this.t, rest, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? (this.lookYaw || 0) * 0.6 : 0 });
+    }
+    if (sp === 'ibis') {
+      const mode = this.state === 'perch' ? 'perch' : this.state === 'ground' ? 'ground' : 'fly';
+      m.root.rotation.set(0, this.yaw, 0);
+      return m.pose({ dt, time: this.t, mode, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: mode === 'fly' ? this.pitch : 0, first: firstPerson,
+        walk: mode === 'ground' ? this.walk : 0, feed: this.feedAnim || 0, call: this.call, look: mode !== 'fly' ? (this.lookYaw || 0) * 0.6 : 0 });
     }
     if (sp === 'duck') {
       const mode = this.state === 'swim' ? 'swim' : this.state === 'ground' ? 'ground' : 'fly';

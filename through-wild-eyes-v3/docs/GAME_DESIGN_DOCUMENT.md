@@ -87,6 +87,7 @@ land. Nothing fails.
 These follow DEVELOPMENT_ROADMAP.md:
 
 - **The Pacific black duck** is playable (Phase 6): swimming, dabbling, a springing take-off from water, water landings, Free Roam, Survival, the Flight Lab and its story, River Morning. Its Life Story comes later.
+- **The Australian white ibis** is playable (Phase 7, the first of the remaining species): walking, wading near banks, probing lawns and shallows, bins and picnics with harmless comic shooing (people food costs a little health, so natural food is the better choice), displays over feeding spots, carrying sticks to the colony tree, Free Roam, Survival, the Flight Lab and its story, City Ibis. Its Life Story comes later. The possum, kookaburra and water dragon follow, one at a time.
 - **Survival** and **Life Story** are built (Phase 4). Phase 5 adds storms, heat, dogs, picnics and a tree crew to Free Roam and Survival, with optional objectives built from them (shelter before a storm, shade, picnic scraps, warn the flock, new flowering). Stories stay storm-free so their steps stay fair.
 - **Wildlife Career** (Phase 8): builds on the Phase 4 mastery tiers and Flight Lab medals.
 - **Daily Challenge** (Phase 8): seeded and offline.

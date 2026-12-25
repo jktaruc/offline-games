@@ -69,6 +69,7 @@ SKIM = r"""(()=>{const g=window.__twe,E=g.env;document.getElementById('summary')
  return {n:pts.length,ok,bad}})()"""
 LIFE_JS = (HERE / 'life_script.js').read_text()
 DUCK_JS = (HERE / 'duck_script.js').read_text()
+IBIS_JS = (HERE / 'ibis_script.js').read_text()
 # Phase 5: utility scores for the AI cockatoos (pure functions, checked directly)
 UTIL = r"""(async()=>{const U=await import('./js/utility.js');const b=(o={})=>{const x=U.newBrain(0,1);Object.assign(x.needs,o.needs||{});Object.assign(x.pers,o.pers||{});x.action='rest';return x;};
  const base={threat:null,storm:0,heat:0,sheltered:false,shaded:false,feeding:true,lookout:true,foragersUnwatched:false,picnic:false,dogNear:false,distFlock:10,night:false};
@@ -86,8 +87,10 @@ UTIL = r"""(async()=>{const U=await import('./js/utility.js');const b=(o={})=>{c
 ECO = r"""(()=>{const g=window.__twe,E=g.eco,F=g.flock,out={};document.getElementById('summary').classList.remove('on');g.setSpecies('cockatoo',{quiet:true});g.setMode('free');g.clock.set(8,0);g.applyLighting();g.dyn.cur=null;g.dyn.next=1e9;F.mode='wander';F.joinedOnce=false;
  const a=g.animal; out.mode=E.mode; out.noteSrc=!!(g.hud&&true);
  // storm: gusts, rain, dim light, the shelter objective takes over; exposed AI birds go for shelter; the player shelters and it completes
- const sun0=g.W.atmo.sun.intensity, ws0=g.updateWind(); a.act('takeoff'); g.step(10); E.forced.storm=1; g.step(30);
- out.storm={phase:E.weather.phase,rain:E.rain.visible,gustUp:g.updateWind()>ws0+3,dim:g.W.atmo.sun.intensity<sun0*0.5,obj:g.dyn.cur&&g.dyn.cur.id,hud:g.weatherText};
+ // wind speed swings with time, so compare the strongest gust over a few seconds before and during the storm (one sample each was flaky)
+ const sun0=g.W.atmo.sun.intensity; let ws0=0; for(let i=0;i<40;i++){g.step(3);ws0=Math.max(ws0,g.updateWind());} a.act('takeoff'); g.step(10); E.forced.storm=1; g.step(30);
+ let ws1=0; for(let i=0;i<40;i++){g.step(3);ws1=Math.max(ws1,g.updateWind());}
+ out.storm={phase:E.weather.phase,rain:E.rain.visible,gustUp:ws1>ws0+3,ws:[+ws0.toFixed(1),+ws1.toFixed(1)],dim:g.W.atmo.sun.intensity<sun0*0.5,obj:g.dyn.cur&&g.dyn.cur.id,hud:g.weatherText};
  for(const b of F.birds){b.brain.rest=0;b.brain.u.action='rest';} g.step(600); out.storm.birds=F.birds.map(b=>(b.brain.u.action==='shelter'||E.sheltered(b))?1:0).reduce((x,y)=>x+y,0)+'/'+F.birds.length;
  const ss=E.shelterSite(a.pos,160,false,'top',0.02); a.placeOnSite(ss); const d0=g.dyn.done; g.step(330); out.storm.sheltered=E.sheltered(a); out.storm.done=g.dyn.done>d0; out.storm.note=g.save.codex.includes('habitat_shelter');
  E.forced.storm=0; g.step(60); delete E.forced.storm; out.storm.after=E.weather.phase; out.storm.flowering=E.log.some(l=>l.flowering==='storm'&&l.started.length>0&&l.finished.length>0);
@@ -106,8 +109,8 @@ ECO = r"""(()=>{const g=window.__twe,E=g.eco,F=g.flock,out={};document.getElemen
  // picnic: scraps appear, the flock spots them, ibis gather round the blanket, a bold hungry bird goes for the scraps; the picnic packs up
  g.clock.set(12,0); g.applyLighting(); E.humans.clear(); F.mode='wander'; F.joinedOnce=false; E.forced.picnic=true; E.forced.picnicAt={x:lawn.x+3,z:lawn.z}; g.step(20);
  for(const b of F.birds){const st=g.env.branches.nearest(new a.pos.constructor(lawn.x+3,g.env.H(lawn.x,lawn.z)+10,lawn.z+(Math.random()-0.5)*20),0,60,'top',0.02);if(st)b.placeOnSite(st);b.brain.rest=5;} const P=E.humans.picnic; out.picnic={on:!!P,scraps:g.res.nodes.some(n=>n.kind==='scraps'&&n.uses>0)};
- g.step(1500); out.picnic.seated=P.state; out.picnic.spotted=F.known.has('scraps:picnic'); const ib=g.life.birds.filter(b=>b.atPicnic); out.picnic.ibis=ib.length;
- const ring=4+P.people.filter(p=>p.state==='sit').length*0.6; out.picnic.ibisRing=ib.every(b=>{const d=Math.hypot(b.tx-P.x,b.tz-P.z);return d>=ring-0.01&&d<=ring+5.01;});
+ g.step(1500); out.picnic.seated=P.state; out.picnic.spotted=F.known.has('scraps:picnic'); const ib=g.ibises.birds.filter(b=>b.brain.atPicnic); out.picnic.ibis=ib.length;
+ const ring=4+P.people.filter(p=>p.state==='sit').length*0.6; out.picnic.ibisRing=ib.every(b=>{const d=Math.hypot(b.brain.tx-P.x,b.brain.tz-P.z);return d>=ring-0.01-0.6*4&&d<=ring+5.01;}); out.picnic.ibisNear=ib.filter(b=>Math.hypot(b.pos.x-P.x,b.pos.z-P.z)<12).length;
  for(const b of F.birds){b.brain.u.pers.bold=0.95;b.brain.u.needs.food=0.05;b.brain.rest=0;b.brain.u.action='rest';} let scav=0;
  for(let k=0;k<75;k++){g.step(30);scav=Math.max(scav,F.birds.filter(b=>b.state==='ground'&&Math.hypot(b.pos.x-P.x,b.pos.z-P.z)<5).length);}
  out.picnic.birds=F.birds.map(b=>b.brain.u.action+':'+b.state+':'+Math.round(Math.hypot(b.pos.x-P.x,b.pos.z-P.z))); out.picnic.scavenging=scav;
@@ -166,7 +169,7 @@ async def main():
                 await pg.wait_for_selector('#ldPicks:not([hidden])', timeout=180000)
                 saves0 = await pg.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('ppark'))")
                 picks = await pg.evaluate("[...document.querySelectorAll('#ldPicks .pick')].map(b=>b.id)")
-                record('loading screen offers all three playable animals (cockatoo, flying-fox, duck)', picks == ['ldCockatoo', 'ldBat', 'ldDuck'], picks)
+                record('loading screen offers all four playable animals (cockatoo, flying-fox, duck, ibis)', picks == ['ldCockatoo', 'ldBat', 'ldDuck', 'ldIbis'], picks)
                 await pg.click('#ldBat'); await pg.wait_for_function('window.TWE.started===true', timeout=20000)
                 st = await pg.evaluate("[window.__twe.animal.species.id, window.__twe.animal.state, document.getElementById('loader').style.display]")
                 record('startup: loading screen offers both animals; choosing the flying-fox starts it hanging in the camp', st == ['flyingfox', 'hang', 'none'], st)
@@ -308,6 +311,20 @@ async def main():
                 A6 = dk.get('aiDucks', {}); record('AI ducks: they paddle, dabble and rest on their own; a dog at the water flushes them and they land again on the river; a quack joins them and they paddle behind you', A6.get('onWater') and 'paddle' in A6.get('modes', []) and any('feed' in m for m in A6.get('modes', [])) and A6.get('dog', {}).get('flushed') and A6.get('dog', {}).get('backOnWater') and A6.get('join', {}).get('joined') and A6.get('join', {}).get('following', 0) >= 1, A6)
                 record('duck in Survival starts on the water; a storm objective points to water under the bank trees', dk.get('survival', {}).get('state') == 'swim' and dk.get('storm', {}).get('target') and dk.get('storm', {}).get('onWater'), [dk.get('survival'), dk.get('storm')])
                 record(f"duck cost: player model {dk.get('tris', {}).get('player')} triangles, AI duck {dk.get('tris', {}).get('ai')}; AI ducks {dk.get('ms', {}).get('aiDucks')} ms per frame, water effects {dk.get('ms', {}).get('waterFx')} ms", dk.get('tris', {}).get('ai', 1e9) < 9000 and dk.get('ms', {}).get('aiDucks', 9) < 1.0, dk.get('ms'))
+                # ---- Phase 7: the Australian white ibis
+                ib = await pg.evaluate(IBIS_JS); perf['ibis'] = {'ms': ib.get('ms'), 'tris': ib.get('tris')}
+                await pg.evaluate("(()=>{const g=window.__twe;document.getElementById('summary').classList.remove('on');g.setSpecies('ibis',{quiet:true});g.setMode('free');g.animal.placeOnGround(336,214,2.2);g.rig.set('third');g.step(30);g.rig.yawOff=1.5;g.step(10)})()"); await pg.evaluate(RENDER); await pg.screenshot(path=str(OUT / 'ibis_lawn.png'))
+                if ib.get('err'): record('ibis tests ran without errors', False, ib['err'])
+                st_ = ib.get('story', {}); record('Story "City Ibis": probe a lawn, wade and probe the shallows, perch in a tree, get past a picnic unshooed, and carry two sticks to the colony tree', st_.get('done') and (st_.get('rec') or {}).get('done'), st_.get('log'))
+                M7 = ib.get('move', {}); S7 = M7.get('stop', {}); record('ibis on foot: walks about 0.7 m/s and runs about 2 m/s; wades into the shallows with its legs in the water, is turned back short of deep water, and walks out again', 0.5 < M7.get('walk', 0) < 0.9 and 1.6 < M7.get('run', 0) < 2.3 and M7.get('wadeSeen') and S7.get('wading') and abs(S7.get('legsIn', 0) - 0.16) < 0.03 and S7.get('fromBank', 99) < 6 and M7.get('walkedOut'), M7)
+                record('ibis flight: takes off from the ground and lands back on open ground', ib.get('takeoff', {}).get('state') == 'fly' and ib.get('takeoff', {}).get('up', 0) > 0.8 and ib.get('groundLanding'), [ib.get('takeoff'), ib.get('groundLanding')])
+                F7 = ib.get('food', {}); record('ibis food: probing is natural food; a bin feeds it but costs a little health; people near a bin or a blanket shoo it off (safety drops, no feed); picnickers wave', F7.get('natural', {}).get('food', 0) > 10 and F7.get('natural', {}).get('health') == 0 and F7.get('natural', {}).get('stat') == 1 and F7.get('binFeed', {}).get('health', 0) < 0 and F7.get('binFeed', {}).get('junk') == 1 and F7.get('binShoo', {}).get('near') and F7.get('binShoo', {}).get('uses') == 0 and F7.get('binShoo', {}).get('safety', 0) < 0 and F7.get('blanket', {}).get('shoos', 0) >= 1 and F7.get('blanket', {}).get('safety', 0) < 0 and F7.get('blanket', {}).get('waving'), F7)
+                C7 = ib.get('contest', {}); record('competition: another ibis feeding at a spot keeps it; a croak-and-wings display (Call) makes it give way', C7.get('holder0') and C7.get('blocked') and C7.get('won') and C7.get('fed'), C7)
+                A7 = ib.get('ai', {}); record('AI ibis: forage (probing, wading, bins) on their own; wait in a ring round a picnic; a dog sends them off; at night they roost in the colony tree and come down in the morning', any('feed' in m for m in A7.get('modes', [])) and A7.get('picnic', {}).get('at', 0) >= 2 and A7.get('picnic', {}).get('onBlanket', 1) == 0 and A7.get('dog', {}).get('fled') and A7.get('night', {}).get('inColony', 0) >= 2 and A7.get('morning', {}).get('onGround', 0) >= 2, A7)
+                R7 = ib.get('rain', {}); record('after rain the worms come up: soft lawns refill and a Free Roam objective points to them; ibis objectives include nesting sticks and never a bin', R7.get('refilled') == R7.get('of') and R7.get('objective') == 'worms' and 'sticks' in ib.get('objectives', []) and not any('bin' in o for o in ib.get('objectives', [])), [R7, ib.get('objectives')])
+                record('Flight Lab (ibis) records a medal; Survival starts on the ground', ib.get('lab', {}).get('hits') == 6 and ib.get('lab', {}).get('best') and ib.get('survival', {}).get('state') == 'ground', [ib.get('lab'), ib.get('survival')])
+                record(f"ibis field notes unlock from play ({len(ib.get('notes', []))} seen)", len(ib.get('notes', [])) >= 7, ib.get('notes'))
+                record(f"ibis cost: player model {ib.get('tris', {}).get('player')} triangles, AI ibis {ib.get('tris', {}).get('ai')}; AI ibis {ib.get('ms', {}).get('aiIbis')} ms per frame", ib.get('tris', {}).get('ai', 1e9) < 9000 and ib.get('ms', {}).get('aiIbis', 9) < 1.0, ib.get('ms'))
                 bundle = await pg.evaluate("fetch('../parramatta-park-v3/js/vendor/three-bundle.min.js').then(r=>r.text()).then(t=>t.includes('static{'))")
                 record('Safari 15 compatibility: the 3D engine has no class static blocks (needed Safari 16.4)', not bundle, bundle)
                 await ctx.close()

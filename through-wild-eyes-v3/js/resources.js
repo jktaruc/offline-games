@@ -8,6 +8,10 @@
 //   scraps   food left at a picnic (Phase 5), cockatoo, on the ground beside the blanket while the picnic lasts
 //   weed     water plants and their seeds near the banks (Phase 6), duck, by dabbling (tipping up) while swimming;
 //            ducks also graze lawns and drink anywhere on the river
+//   grubs    worms and insect larvae in lawn soil (Phase 7), ibis, by probing; plentiful again after rain
+//   shallows crayfish, mussels and insects in shallow water near the banks, ibis, by wading and probing
+//   bin      a park bin (ibis): quick food, but people food costs a little health (`junk`); someone nearby shoos you off
+//   sticks   fallen sticks under trees, ibis, picked up and carried to the colony tree for nests
 // Flowering moves (Phase 5): some gums start dormant and come into flower later; a storm or the end of a tree's
 // flowering strips one (ecology.js decides when).
 // Which trees flower, and how much a feed restores, are gameplay choices (documented in WILDLIFE_SIMULATION.md).
@@ -18,8 +22,12 @@ export const FOOD = {
   fig: { label: 'Native figs', verb: 'Eat figs', species: 'flyingfox', gives: { food: 35, water: 8 }, uses: 4, renewH: 4, contact: 'hang' },
   lawn: { label: 'Seeds and roots in the grass', verb: 'Forage', species: ['cockatoo', 'duck'], gives: { food: 18 }, uses: 5, renewH: 6, contact: 'ground' },
   gumnut: { label: 'Gum nuts', verb: 'Eat gum nuts', species: 'cockatoo', gives: { food: 24 }, uses: 4, renewH: 8, contact: 'ground|perch' },
-  water: { label: 'River water', verb: 'Drink', species: ['cockatoo', 'duck'], gives: { water: 40 }, uses: 99, renewH: 0, contact: 'ground|swim' },
-  scraps: { label: 'Picnic scraps', verb: 'Grab scraps', species: 'cockatoo', gives: { food: 26 }, uses: 3, renewH: 0, contact: 'ground' },
+  water: { label: 'River water', verb: 'Drink', species: ['cockatoo', 'duck', 'ibis'], gives: { water: 40 }, uses: 99, renewH: 0, contact: 'ground|swim' },
+  scraps: { label: 'Picnic scraps', verb: 'Grab scraps', species: ['cockatoo', 'ibis'], gives: { food: 26 }, uses: 3, renewH: 0, contact: 'ground', junkFor: ['ibis'] },
+  grubs: { label: 'Worms and grubs in the soil', verb: 'Probe', species: 'ibis', gives: { food: 20 }, uses: 5, renewH: 6, contact: 'ground' },
+  shallows: { label: 'Crayfish and insects in the shallows', verb: 'Probe', species: 'ibis', gives: { food: 28, water: 10 }, uses: 4, renewH: 5, contact: 'wade' },
+  bin: { label: 'A park bin', verb: 'Raid the bin', species: 'ibis', gives: { food: 30 }, uses: 3, renewH: 3, contact: 'ground', junkFor: ['ibis'] },
+  sticks: { label: 'Fallen sticks', verb: 'Pick up a stick', species: 'ibis', gives: {}, uses: 6, renewH: 12, contact: 'ground' },
   weed: { label: 'Water plants and seeds', verb: 'Dabble', species: 'duck', gives: { food: 22 }, uses: 5, renewH: 5, contact: 'swim' },
 };
 // can this species use this kind of food (a food can suit more than one animal)
@@ -79,6 +87,26 @@ export class Resources {
           if (!sw(x, z) || !sw(x + Math.cos(t) * 2, z + Math.sin(t) * 2) || !far(wd, x, z, wd.length < 4 ? 30 : 55)) continue;
           wd.push(add('weed', { x, z, y: env.waterLevel, r: 2.6 })); break; } }
     }
+    // ibis (Phase 7): grubs under lawns, shallows along the banks, park bins beside paths, fallen sticks under trees
+    const ia = anchors.ibis;
+    if (ia) {
+      const gr = [];
+      for (let k = 0; k < 4000 && gr.length < 14; k++) { const close = gr.length < 6, x = close ? ia.x + (rnd() - 0.5) * 300 : -420 + rnd() * 1100, z = close ? ia.z + (rnd() - 0.5) * 300 : -800 + rnd() * 1700;
+        if (!inPark(x, z) || env.roofAt(x, z) > -Infinity || env.branches.treesNear(x, z, 5).length || !far(gr, x, z, 50)) continue; gr.push(add('grubs', { x, z, y: env.H(x, z), r: 5 })); }
+      const sh = [], ring = river.filter(([x, z]) => W.inPark(x, z)); shuffle(ring);
+      ring.sort((p, q) => (Math.hypot(p[0] - ia.x, p[1] - ia.z) < 260 ? 0 : 1) - (Math.hypot(q[0] - ia.x, q[1] - ia.z) < 260 ? 0 : 1));
+      for (const [rx, rz] of ring) { if (sh.length >= 10) break;
+        for (let a = 0; a < 12; a++) { const t = a * 0.5236, x = rx + Math.cos(t) * 1.6, z = rz + Math.sin(t) * 1.6, dx = rx - Math.cos(t) * 2.5, dz = rz - Math.sin(t) * 2.5;
+          if (!env.overWater(x, z) || env.overWater(dx, dz) || env.H(dx, dz) > env.waterLevel + 1.2 || !far(sh, x, z, sh.length < 3 ? 35 : 70)) continue; sh.push(add('shallows', { x, z, y: env.waterLevel, r: 2.4 })); break; } }
+      // bins beside the footpaths the park's walkers use, spread out (where people are: a raid can get you shooed)
+      const bn = [], paths = W.data.F.paths.filter(p => /footway|path|pedestrian/.test(p.h) && p.pts.length > 1 && !p.bridge);
+      for (let k = 0; k < 600 && bn.length < 7; k++) { const P = paths[Math.floor(rnd() * paths.length)]; if (!P) break; const i = Math.floor(rnd() * (P.pts.length - 1)), [x0, z0] = P.pts[i], [x1, z1] = P.pts[i + 1], t = rnd();
+        const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, x = x0 + dx * t - dz / l * 1.6, z = z0 + dz * t + dx / l * 1.6;
+        if (!inPark(x, z) || env.roofAt(x, z) > -Infinity || !far(bn, x, z, bn.length < 3 ? 60 : 110) || Math.hypot(x - ia.x, z - ia.z) > (bn.length < 3 ? 260 : 900)) continue; bn.push(add('bin', { x, z, y: env.H(x, z), r: 1.8, yaw: Math.atan2(dx, dz) })); }
+      // fallen sticks under trees near the colony
+      const st = [];
+      for (const i of idx) { if (st.length >= 8) break; const o = trees[i]; if (Math.hypot(o.x - ia.x, o.z - ia.z) > 380 || !far(st, o.x, o.z, 45)) continue; const a = rnd() * 6.28, r = RT[o.t] * o.s * 0.6, x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r; if (!inPark(x, z) || env.roofAt(x, z) > -Infinity) continue; st.push(add('sticks', { x, z, y: env.H(x, z), r: 1.8 })); }
+    }
     this.buildVisuals(rnd);
     for (const n of this.nodes) if (n.dormant) this.showUses(n);
     this.refreshGlow();
@@ -92,6 +120,7 @@ export class Resources {
       mesh.userData.base = base; this.group.add(mesh); return mesh;
     };
     const bl = this.nodes.filter(n => n.kind === 'blossom'), fg = this.nodes.filter(n => n.kind === 'fig'), lw = this.nodes.filter(n => n.kind === 'lawn'), gn = this.nodes.filter(n => n.kind === 'gumnut'), wd = this.nodes.filter(n => n.kind === 'weed');
+    const bn = this.nodes.filter(n => n.kind === 'bin'), st = this.nodes.filter(n => n.kind === 'sticks'), grb = this.nodes.filter(n => n.kind === 'grubs');
     const crown = (n, k, v, q, sc, small) => { const c = Math.floor(k / 8); const r0 = (c * 9301 + n.tree * 49297) % 233280 / 233280, a = r0 * 6.283 + c * 0.7, e = 0.1 + ((c * 37) % 9) / 10;
       const R = n.r * (0.78 + 0.25 * rnd()); v.set(n.x + Math.cos(a) * Math.cos(e) * R + (rnd() - 0.5) * 0.45, n.y + Math.sin(e) * R * 0.5 - n.r * 0.06 + (rnd() - 0.5) * 0.3, n.z + Math.sin(a) * Math.cos(e) * R + (rnd() - 0.5) * 0.45); q.identity(); sc.setScalar(small * (0.7 + rnd() * 0.7)); };
     make(new THREE.IcosahedronGeometry(0.07, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, emissive: 0x3a3018 }), bl, 96, (n, k, v, q, sc) => crown(n, k, v, q, sc, 1), (n, k, c) => c.set(rnd() < 0.7 ? 0xf5efd2 : 0xe6d79c));
@@ -105,6 +134,17 @@ export class Resources {
     make(leaf, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: THREE.DoubleSide }), wd, 36, (n, k, v, q, sc) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n.r; v.set(n.x + Math.cos(a) * r, this.env.waterLevel + 0.012, n.z + Math.sin(a) * r); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28); sc.setScalar(0.6 + rnd() * 1.1); }, (n, k, c) => c.set(rnd() < 0.6 ? 0x4f7a32 : 0x6d8f3c));
     const head = new THREE.CylinderGeometry(0.008, 0.012, 0.32, 4); head.translate(0, 0.16, 0);
     make(head, new THREE.MeshStandardMaterial({ color: 0x8a7a45, roughness: 0.9 }), wd, 10, (n, k, v, q, sc) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n.r * 0.8; v.set(n.x + Math.cos(a) * r, this.env.waterLevel - 0.05, n.z + Math.sin(a) * r); q.setFromAxisAngle(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), (rnd() - 0.5) * 0.4); sc.setScalar(0.8 + rnd() * 0.6); });
+    // park bins: a dark green bin with a lid (they don't empty as they're raided; the visuals stay)
+    const binG = new THREE.CylinderGeometry(0.27, 0.24, 0.9, 12); binG.translate(0, 0.45, 0);
+    make(binG, new THREE.MeshStandardMaterial({ color: 0x2f4a33, roughness: 0.7 }), bn, 1, (n, k, v, q, sc) => { v.set(n.x, n.y, n.z); q.identity(); sc.setScalar(1); });
+    const lid = new THREE.CylinderGeometry(0.29, 0.29, 0.05, 12); lid.translate(0, 0.92, 0);
+    make(lid, new THREE.MeshStandardMaterial({ color: 0x1f3324, roughness: 0.6 }), bn, 1, (n, k, v, q, sc) => { v.set(n.x, n.y, n.z); q.identity(); sc.setScalar(1); });
+    bn.forEach(n => { n.mesh = null; });                               // bins don't disappear as they're raided
+    // fallen sticks: thin brown cylinders lying in the leaf litter
+    const stick = new THREE.CylinderGeometry(0.012, 0.009, 0.5, 5); stick.rotateZ(Math.PI / 2);
+    make(stick, new THREE.MeshStandardMaterial({ color: 0x6b5036, roughness: 0.95 }), st, 6, (n, k, v, q, sc) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n.r * 0.8, x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r; v.set(x, this.env.H(x, z) + 0.012, z); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28); sc.set(0.6 + rnd() * 0.8, 1, 1); });
+    // grubs: a few small cast mounds where worms have come up
+    make(new THREE.SphereGeometry(0.025, 5, 3), new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 }), grb, 10, (n, k, v, q, sc) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n.r, x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r; v.set(x, this.env.H(x, z), z); q.identity(); sc.set(1, 0.45, 1); });
     // scent glow above trees with nectar or fruit (visible at night; brighter after the bat sniffs)
     const gc = document.createElement('canvas'); gc.width = gc.height = 64; const g = gc.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(0.35, 'rgba(255,225,150,.45)'); gr.addColorStop(1, 'rgba(255,220,140,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
@@ -125,17 +165,23 @@ export class Resources {
     const sp = a.species.id, st = a.state;
     for (const n of this.nodes) {
       const F = FOOD[n.kind]; if (!eats(n.kind, sp) || n.uses <= 0) continue;
+      if (F.contact === 'wade') { if (st === 'ground' && a.wading && Math.hypot(a.pos.x - n.x, a.pos.z - n.z) < n.r) return n; continue; }
       if (st === 'swim' && F.contact.includes('swim') && n.kind !== 'water' && Math.hypot(a.pos.x - n.x, a.pos.z - n.z) < n.r) return n;
       if (st === 'hang' && F.contact === 'hang' && a.site && a.site.tree === n.tree) return n;
       if (st === 'perch' && n.kind === 'gumnut' && a.site && a.site.tree === n.tree) return n;
       if (st === 'ground' && F.contact.includes('ground') && Math.hypot(a.pos.x - n.x, a.pos.z - n.z) < n.r) return n;
     }
     if (st === 'swim') return { kind: 'water', id: 'water:river', uses: 99, max: 99, x: a.pos.x, z: a.pos.z };   // a swimming duck can drink anywhere
-    if (st === 'ground' && (sp === 'cockatoo' || sp === 'duck')) {   // any river edge counts for drinking, not only the marked spots
-      for (let k = 0; k < 8; k++) { const x = a.pos.x + Math.cos(k * 0.785) * 1.3, z = a.pos.z + Math.sin(k * 0.785) * 1.3; if (this.env.overWater(x, z)) return { kind: 'water', id: 'water:bank', uses: 99, max: 99, x: a.pos.x, z: a.pos.z }; }
+    if (st === 'ground' && a.wading) return { kind: 'water', id: 'water:river', uses: 99, max: 99, x: a.pos.x, z: a.pos.z };   // a wading bird can drink where it stands
+    if (st === 'ground' && (sp === 'cockatoo' || sp === 'duck' || sp === 'ibis')) {   // any river edge counts for drinking, not only the marked spots
+      const key = Math.round(a.pos.x * 2) + ',' + Math.round(a.pos.z * 2);                 // cached per half-metre cell (overWater is not cheap)
+      if (this._bankK !== key) { this._bankK = key; this._bankV = false; for (let k = 0; k < 8 && !this._bankV; k++) { const x = a.pos.x + Math.cos(k * 0.785) * 1.3, z = a.pos.z + Math.sin(k * 0.785) * 1.3; if (this.env.overWater(x, z)) this._bankV = true; } }
+      if (this._bankV) return { kind: 'water', id: 'water:bank', uses: 99, max: 99, x: a.pos.x, z: a.pos.z };
     }
     return null;
   }
+  // rain brings worms up: every grub patch is full again (Phase 7: urban ibis turn to natural food after rain)
+  rain() { for (const n of this.nodes) if (n.kind === 'grubs') { n.uses = n.max; n.regrow = 0; this.showUses(n); } this.rainedAt = this.t; }
   // flowering moves (Phase 5): a tree's blossom finishes or a storm strips it; a dormant gum comes into flower
   strip(n) { n.uses = 0; n.regrow = 0; n.dormant = true; this.showUses(n); this.refreshGlow(); }
   bloom(n) { n.dormant = false; n.uses = n.max; n.regrow = 0; n.found = false; this.showUses(n); this.refreshGlow(); }

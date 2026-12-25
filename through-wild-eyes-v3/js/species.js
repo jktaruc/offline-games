@@ -1,9 +1,10 @@
 // Data-driven species definitions. Movement components read these numbers; they do not hard-code any animal.
 // Values marked (ref) come from published sources (see docs/SPECIES_DESIGN.md). Other values are gameplay tuning
 // chosen to make the motion read correctly, and are labelled as such in the docs.
-import { makeCockatoo } from './models/cockatoo.js?v=bad7f5c624';
-import { makeFlyingFox } from './models/flyingfox.js?v=bad7f5c624';
-import { makeDuck } from './models/duck.js?v=bad7f5c624';
+import { makeCockatoo } from './models/cockatoo.js?v=63fa0574f0';
+import { makeFlyingFox } from './models/flyingfox.js?v=63fa0574f0';
+import { makeDuck } from './models/duck.js?v=63fa0574f0';
+import { makeIbis } from './models/ibis.js?v=63fa0574f0';
 
 export const SPECIES = {
   cockatoo: {
@@ -61,8 +62,26 @@ export const SPECIES = {
     diet: ['seeds of water plants', 'water plants', 'insects and small crustaceans', 'grass seed on banks'], habitats: ['river', 'quiet vegetated banks', 'lawns near water'],
     progression: ['Duckling', 'Juvenile', 'Independent duck', 'Experienced adult', 'Parent'],
   },
+  ibis: {
+    id: 'ibis', name: 'Australian white ibis', sci: 'Threskiornis molucca', darug: '', status: 'playable',
+    blurb: 'A big, bold, opportunistic forager. Strides the lawns probing for grubs, wades the shallows for crayfish, and isn’t above raiding a bin.',
+    make: detail => makeIbis(detail),
+    size: { length: 0.72, span: 1.2, mass: 1.8, eye: 0.6 },          // bill to tail up to about 76 cm (ref)
+    schedule: 'diurnal', startTime: 'morning', social: 'flocks and colonies', calls: 'croak',
+    movement: ['ground', 'run', 'probe', 'wade', 'flight', 'glide', 'perch'],
+    camera: { fov: 64, dist: 2.4, height: 0.6, near: 1.9, first: 0.6, cine: 6 },
+    flight: {                                                        // strong flapping and long glides; a big bird turns wide
+      cruise: 13, glide: 11, max: 20, min: 6, accel: 2.2, climb: 3.0, sink: 1.0, dive: 6, zoom: 0.9,
+      turn: 1.3, bank: 1.0, flapHz: 3.2, takeoff: { from: ['ground', 'perch'], v: 4, vy: 3.4, boost: 0.7 },
+      land: 'top', range: 45, cost: { flap: 0.6, glide: 0.04 }, inertia: 1.25,
+    },
+    ground: { walk: 0.7, run: 2.0, turn: 2.2, gait: 'stride' },
+    perch: { contact: 'top', sidle: 0.3, hop: 2.5, minR: 0.025 },
+    wade: { reach: 3.5, depth: 0.16, slow: 0.65 },                    // gameplay tuning: wades up to 3.5 m out from the bank
+    diet: ['crayfish', 'mussels', 'insects and grubs', 'worms after rain', 'human food (opportunistically)'], habitats: ['lawns', 'river shallows', 'tall trees (roosting and nesting colonies)', 'picnic grounds and bins'],
+    progression: ['Juvenile', 'Skilled forager', 'Adaptable adult', 'Established nesting individual', 'Parent'],
+  },
   // planned species: shown in the picker so the roadmap is visible; not playable yet
-  ibis: { id: 'ibis', name: 'Australian white ibis', sci: 'Threskiornis molucca', status: 'planned', phase: 7, blurb: 'Ground foraging, probing and short flights.' },
   possum: { id: 'possum', name: 'Common brushtail possum', sci: 'Trichosurus vulpecula', status: 'planned', phase: 7, blurb: 'Night climbing along connected canopies.' },
   kookaburra: { id: 'kookaburra', name: 'Laughing kookaburra', sci: 'Dacelo novaeguineae', status: 'planned', phase: 7, blurb: 'Perch-and-pounce hunting and family groups.' },
   waterdragon: { id: 'waterdragon', name: 'Eastern water dragon', sci: 'Intellagama lesueurii', status: 'planned', phase: 7, blurb: 'Basking, swimming and staying still.' },

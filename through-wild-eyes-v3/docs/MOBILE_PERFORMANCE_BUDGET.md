@@ -33,6 +33,8 @@ The world budgets are inherited from v3 (see `parramatta-park-v3/docs/PERFORMANC
 | Food visuals | about 3.4k instances, 4 draw calls | same | same | same | Blossom, figs, seed heads, gum nuts; plus one scent-glow point cloud |
 | AI cockatoos | 2 | 3 | 5 | 6 | 8.3k triangles each; 4× fewer updates beyond 120 m; hidden beyond 250 m |
 | AI ducks (Phase 6) | 2 | 3 | 4 | 5 | 5.4k triangles each; 3× fewer updates beyond 100 m; hidden beyond 220 m. The player duck is 25.5k |
+| AI ibis (Phase 7) | 3 | 5 | 6 | 8 | 5.5k triangles each; 3× fewer updates beyond 100 m; hidden beyond 230 m. The player ibis is 23.9k |
+| Bins, sticks, worm casts (Phase 7) | up to 7 bins, 8 stick piles, 14 cast mounds; a few small meshes each | same | same | same | Placed once per day |
 | Water rings and spray | ≤ 48 rings and ≤ 160 drops, 2 draw calls | same | same | same | |
 | Camp roost | 350 instances, 1 draw call | 700 | 700 | 700 | |
 | Fly-out bats | ≤ 120 instances, 1 draw call | same | same | same | Only at dusk and at night |

@@ -7,7 +7,7 @@
 // With time standing still (Free Roam), human activity follows the frozen hour, and storms roll through on a real-time
 // cycle when the weather setting is "Changing".
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Humans } from './humans.js?v=bad7f5c624';
+import { Humans } from './humans.js?v=63fa0574f0';
 
 export const seeded = s => { s = (Math.abs(Math.floor(s)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -114,7 +114,7 @@ export class Ecology {
   // ibis (the shared park's walking birds): they work a seated picnic from a few metres out, move in on the blanket
   // spot once the people leave, and hurry away from a dog. Only their home and target points are moved. Runs after the
   // park's own bird update each frame (game.simulate), so a target the park has just picked is kept in the ring.
-  updateIbis(dt) { if (this.mode === 'off') return;
+  updateIbis(dt) { if (this.mode === 'off' || this.g.ibises) return;   // since Phase 7 the game's own AI ibis do this (ibises.js)
     const P = this.humans.picnic;
     for (const b of this.g.life.birds) {
       b._home ||= [b.hx, b.hz]; const o = b.g.position;
@@ -135,7 +135,7 @@ export class Ecology {
   groundBirds() {
     const g = this.g, out = [];
     for (const b of g.flock.birds) if (b.state === 'ground') out.push({ x: b.pos.x, z: b.pos.z, gone: () => b.state !== 'ground' });
-    for (const b of g.life.birds) out.push({ x: b.g.position.x, z: b.g.position.z, gone: () => false });
+    for (const b of g.ibises?.birds || []) if (b.state === 'ground') out.push({ x: b.pos.x, z: b.pos.z, gone: () => b.state !== 'ground' });
     if (g.animal.state === 'ground') out.push({ x: g.animal.pos.x, z: g.animal.pos.z, gone: () => g.animal.state !== 'ground', player: true });
     return out;
   }
