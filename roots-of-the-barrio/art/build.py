@@ -954,9 +954,194 @@ for i in (0,1):
     oval(17,9,2,2,'fff8d3');box(17,8,2,3,ink);box(16,8,1,1,'ffffff')
     box(19,12,3,1,ink)
 
+# Locomotion. The soles and upper body share one origin. Sample the legs
+# every world pixel, the shoulders every four. West reflects the whole stack.
+def trim(key,ax,ay):
+    l,t,r,b=im.getbbox()
+    assert l>0 and t>0 and r<im.width and b<im.height,key
+    frames[key]=(im.crop((l,t,r,b)),ax-l,ay-t)
+
+def boot(face,x,y,near,lift):
+    toe=1 if face=='east' else 0
+    x+=toe
+    box(x-3,y-3,6+toe,4,ink)
+    box(x-2,y-2,4+toe,2,'9f4d34' if near else '663635')
+    if near:
+        box(x if toe else x-2,y-2,2,1,'f59b4d')
+    if lift>1:box(x-2,y,4,1,'713b37')
+
+def legs(face,phase,rest=False):
+    side=face=='east'
+    key='feet_'+face+'_'+str(phase)
+    start(key,34,26,17,17)
+    feet=[]
+    for n in range(2):
+        # Stance occupies almost half the stride. On the return, the heel
+        # lifts first, then the knee passes the planted leg and extends.
+        p=(phase+16*n)%32
+        lift=0 if p<15 else [1,2,2,3,3,3,3,3,3,3,2,2,2,2,1,1,0][p-15]
+        travel=7-p if p<15 else [-8,-8,-8,-7,-6,-5,-4,-2,0,2,4,5,6,7,7,7,7][p-15]
+        if rest:travel,lift=0,0
+        if side:
+            x=17+(travel if not rest else (3 if n else -3))
+            y=17-lift
+        else:
+            x=17+(1 if n else -1)*(3 if lift>=2 else 4)
+            y=17+round(travel*.43)*(1 if face=='front' else -1)-lift
+        feet.append((x,y,n,lift))
+    if not side:feet.sort(key=lambda foot:foot[1])
+    for x,y,n,lift in feet:
+        near=n==1 if side else y>=16
+        hip=17+(1 if n else -1)*(1 if side else 3)
+        knee=(hip+x)//2+int(side)*(1+lift)
+        mid=(10+y-3)//2
+        for w,c in [(6,ink),(4,'385782' if near else '283550')]:
+            line(hip,9,knee,mid,c,w)
+            line(knee,mid,x,y-3,c,w)
+        box(x-2,y-4,4,2,'517c99' if near else '3a5972')
+        boot(face,x,y,near,lift)
+    trim(key,17,17)
+
+def upper(face,i,holding):
+    # Walking keyframes 0–7, then resting, inhale, rise, blink and glance.
+    side=face=='east'
+    rear=face=='back'
+    walk=i<8
+    key=('hold_' if holding else 'body_')+face+'_'+str(i)
+    start(key,44,44,20,37)
+    shoulder=[0,1,0,-1,0,1,0,-1,0,0,-1,0,0][i]
+    head=[0,1,0,-1,0,1,0,-1,0,-1,-1,0,0][i]
+    twist=[1,1,0,0,-1,-1,0,0,0,0,0,0,1][i]
+    cx=20+(int(walk) if side else twist)
+    by=24+shoulder
+    swing=[-6,-4,0,4,6,4,0,-4,0,0,0,0,1][i]
+    # Far arm, indigo bib, woven pack, scarf knot and cord.
+    if side and not holding:sleeve(cx+3,by+1,cx+4+swing,by+6-abs(swing)//2)
+    box(14,by,12,30-by,ink)
+    box(15,by+1,10,29-by,'273450')
+    box(16,by+3,8,27-by,'375283')
+    if side:
+        pixels('XbbXXnmmX\nXiibXlXpqX\nXibXlhXpqX\nXiiXhhhqpX\nXibXccXppX\nXiiXlhXppX\nXXXXpppXX',cx-7,by)
+    elif rear:
+        pixels('XmmmmmmmmmmX\nXqXXXXXXXXqX\nXpXijjjjiXpX\nXpXckkkkcXpX\nXpXbbkkbbXpX\nXpXiijjiiXpX\nXpXXXXXXXXpX',cx-6,by)
+    else:
+        pixels('XllmnnmmllX\nXpqmmmmqpXX\nXpqjmmpjqX\nXpqrqqrrpX\nXpqqrrqqpX\nXppppppppX',cx-5,by)
+    if side or rear:
+        tail=[1,0,-1,0,1,0,-1,0,1,0,0,1,1][i]
+        line(cx-3,by,cx-8-int(walk)*2,by+1+tail,ink,4)
+        line(cx-3,by,cx-8-int(walk)*2,by+1+tail,'e64c38',2)
+        box(cx-7,by,2,1,'ffad51')
+    if side:
+        if holding:
+            sleeve(cx+1,by+1,cx+8,by+5)
+        else:
+            sleeve(cx-2,by+1,cx-1-swing,by+6-abs(swing)//2)
+    else:
+        for sign in [-1,1]:
+            reach=swing*sign*(1 if rear else -1)
+            if holding and (not rear or sign>0):sleeve(cx+sign*5,by+1,cx+sign*9,by+4)
+            else:sleeve(cx+sign*5,by+1,cx+sign*(7+int(abs(swing)>3)),by+5+round(reach/3))
+    # Keep the familiar portrait and change the eyes under the brim.
+    hx=20+(int(walk) if side else twist)
+    hy=5+head
+    base=frames['player_'+face+'_0'][0]
+    im.alpha_composite(base.crop((0,9,24,19)),(hx-12,hy+9))
+    if not rear and i in [11,12]:
+        for px in ([16] if side else [9,14]):
+            x=hx-12+px
+            box(x,hy+14,1,2,'ffc080')
+            if i==11:box(x-1,hy+15,2,1,ink)
+            else:box(x+(0 if side else 1),hy+14,1,2,ink)
+    pixels(hat,hx-12,hy+1+int(i==9))
+    trim(key,20,37)
+
+for face in ['front','back','east']:
+    for i in range(33):legs(face,i,i==32)
+    for i in range(13):
+        upper(face,i,False)
+        upper(face,i,True)
+
+# Small woven trays, a glazed fish basin and a lidded palayok. The rim
+# overlaps the goods. Hands are a separate layer so the load can rock.
+for item in ['pechay','talong','sitaw','kamatis','sili','kalabasa','flower','shell','mango','fish','meal']:
+    start('load_'+item,34,30,17,21)
+    oval(17,19,10,5,ink)
+    if item=='meal':
+        oval(17,18,9,5,'9f3d35');oval(17,17,8,4,'e56937')
+        box(6,16,23,3,ink);box(7,16,21,1,'ffae52')
+        oval(17,15,8,3,ink);oval(17,15,7,2,'d85234')
+        box(12,14,4,1,'ffbc63');box(15,11,5,3,ink);box(16,12,3,1,'ffbb58')
+    elif item=='fish':
+        oval(17,17,11,4,ink);oval(17,17,10,3,'568d9e')
+        # A small banded tilapia peeking over the enamel rim.
+        pixels(".......XXX....\nXX...XXrrrXX..\nXrXXXsssrrssX.\nXrsrssrsrsXslX\n.XsrlslslllslX\nXsrXllllllllX.\nXX..XXXXXXXX..",10,10)
+        box(8,17,19,4,'2a6776');box(10,19,15,3,'369fa9')
+        box(6,16,23,3,ink);box(7,17,21,1,'a9fcf0');box(11,19,3,2,'bcffff')
+    else:
+        oval(17,17,11,4,ink);oval(17,17,10,3,bark[2])
+        # Compact silhouettes clear the eyes and leave the boots visible.
+        for x,u in [(9,7),(23,25),(11,12),(20,21)]:
+            poly(leaf[0],x,17,u,12,u+3,13,x+3,17)
+            line(x+1,16,u+1,13,leaf[4])
+        if item=='pechay':
+            for x,y in [(13,14),(20,14),(16,12)]:
+                oval(x,y,4,3,leaf[0]);oval(x,y-1,3,2,leaf[3])
+                box(x-1,y-3,3,1,leaf[5]);line(x,y,17,17,'ecf7a7')
+        elif item=='talong':
+            for x in [12,18]:
+                line(x,15,x+3,11,ink,6);line(x,15,x+3,11,'8c4baf',4)
+                box(x,13,2,1,'e7a0fc');box(x+2,10,4,2,leaf[4])
+        elif item=='sitaw':
+            for x in range(13,24,3):
+                line(x,10,x-4,16,leaf[1],3);line(x,10,x-4,16,leaf[5])
+        elif item=='sili':
+            for x in (11,15,20):
+                line(x,16,x+3,11,ink,4);line(x,16,x+3,11,'f74130',2)
+                box(x+2,10,3,1,leaf[4]);box(x+1,14,1,1,'ffcd87')
+        elif item=='flower':
+            for x,y in [(12,14),(20,14),(16,12)]:
+                oval(x,y,3,3,leaf[0]);oval(x,y,3,2,'fffbe8')
+                box(x-1,y-3,3,6,'fffbe8');box(x-1,y,2,2,bark[5])
+        elif item=='shell':
+            oval(17,15,6,5,ink);oval(17,15,5,4,'fc9572')
+            for x in (14,17,20):line(x,11,17,17,cream)
+        elif item=='kalabasa':
+            box(16,9,3,5,leaf[0])
+            for x in [14,20,17]:
+                oval(x,15,3,4,bark[1]);oval(x,15,2,3,'f68728');box(x-1,12,1,2,bark[5])
+        else:
+            for x in [13,20]:
+                oval(x,14,4,4,ink);oval(x,14,3,3,'e54a34' if item=='kamatis' else 'ffa72c')
+                box(x-2,12,2,1,cream);box(x-1,10,4,2,leaf[3])
+        box(8,17,19,4,bark[2])
+        box(10,20,15,3,bark[3])
+        for y in range(18,23,2):
+            for x in range(10+y%4,24,4):box(x,y,2,1,bark[5] if y<22 else bark[1])
+        box(6,16,23,3,ink);box(7,17,21,1,bark[5])
+        for x in (9,15,21,25):box(x,17,1,2,bark[3])
+    trim('load_'+item,17,21)
+start('load_bamboo',42,26,21,17)
+for x,y in [(6,13),(9,16),(8,10)]:
+    for w,c in [(6,ink),(4,leaf[2]),(2,leaf[4])]:line(x,y,x+25,y-4,c,w)
+    line(x+1,y-1,x+24,y-5,leaf[5])
+    for j in [6,17]:
+        line(x+j,y-1-j//6,x+j+1,y+1-j//6,leaf[0],2)
+        box(x+j+1,y-2-j//6,1,3,leaf[6])
+    oval(x,y,2,2,bark[1]);oval(x,y,2,1,cream);box(x-1,y,2,1,bark[2])
+for x in (14,26):
+    line(x,7,x+2,16,ink,4);line(x,7,x+2,16,bark[4],2)
+    box(x,8,2,2,cream)
+trim('load_bamboo',21,17)
+for face in ['front','back','east']:
+    start('grip_'+face,30,15,15,8)
+    for x in ([8] if face=='east' else [16] if face=='back' else [6,24]):
+        oval(x,7,3,2,ink);box(x-2,6,5,3,'d97742');box(x-2,5,4,3,'ffbd71')
+        box(x-2,5,3,1,'ffe3a2')
+    trim('grip_'+face,15,8)
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,640))
+    atlas=Image.new('RGBA',(512,768))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
     # the atlas can grow vertically without changing the UI scale.

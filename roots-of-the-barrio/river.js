@@ -64,8 +64,8 @@ function advanceField(a,spec){
  if(!a.hit){
   a.hit=true;
   const cut=a.kind==='cut';
-  if(cut){s.gathered[a.target.id]=true;add('bamboo')}
-  else if(a.caught){add('fish');s.fishCaught++}
+  if(cut){s.gathered[a.target.id]=true;pickUp('bamboo')}
+  else if(a.caught){pickUp('fish');s.fishCaught++}
   // Publish the reward and the cost in one save, even for a missed hook.
   tick(spec.minutes,spec.energy);
   const ms=Math.max(0,a.ms-spec.contact);
@@ -189,21 +189,25 @@ function fieldEffects(a){
    rect(ctx,u+(i%2?-1:2),v-1,3,2,chip?'#fffcb0':'#c4e643');
   }
   // Carry the pickup outside the brim, even on a head-on cut.
-  if(t<325){
+  if(t<transferTime(a)){
    const lift=Math.sin(Math.PI*f),side=b.x<x?-1:1;
    const u=b.x+(x-b.x)*f+side*(Math.abs(x-b.x)<13?17:4)*lift;
-   sprite('bundle',u,b.y-13+(y-b.y-25)*f-12*lift);
+   const p=intoHands(a,u,b.y-13+(y-b.y-25)*f-12*lift);
+   sprite('bundle',p.x,p.y);
   }
  }else{
   splash(landing.x,landing.y,t);
   const u=catchPoint(a);
-  if(t<560)sprite(a.caught?'tilapia_'+(Math.floor(t/75)%2):'float',u.x,u.y);
-  if(a.caught&&t>270&&t<545){sparkle(u.x-6,u.y-8);sparkle(u.x+3,u.y+4)}
+  if(a.caught&&t<transferTime(a)){
+   const p=intoHands(a,u.x-7,u.y);
+   sprite('tilapia_'+(Math.floor(t/75)%2),p.x+7,p.y);
+   if(t>270){sparkle(p.x-3,p.y-8);sparkle(p.x+8,p.y+4)}
+  }else if(!a.caught&&t<560)sprite('float',u.x,u.y);
  }
  if(t>=330){
   const text=a.kind==='cut'?'+1 Bamboo':a.caught?'+1 Tilapia':'Got away';
   const xx=a.kind==='cut'?x:x+35;
-  const yy=y-41-Math.round(t/100);
+  const yy=Math.min(y,player.y)-41-Math.round(t/100);
   ctx.font='bold 9px system-ui';ctx.textAlign='center';
   const w=Math.ceil(ctx.measureText(text).width/2)+5;
   rect(ctx,xx-w,yy-10,2*w,14,'#203933');

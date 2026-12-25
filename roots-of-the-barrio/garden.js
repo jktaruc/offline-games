@@ -134,7 +134,7 @@ function advanceWork(dt,now){
     result='Watered '+crops[a.crop].name+'.';
     break;
    case 'harvest':
-    add(a.crop);
+    pickUp(a.crop);
     if(a.crop==='pechay')s.harvested++;
     Object.assign(p,{crop:null,growth:0,watered:false,tilled:true});
     result='Harvested '+crops[a.crop].name+'.';
@@ -276,7 +276,10 @@ function gardenEffects(){
   const gripY=a.origin.y-(a.dir===2?25:12);
   const u=x+(gripX-x)*f+(x-gripX)*g;
   const v=y-3+(gripY-y+3)*f+(y-43-gripY)*g-6*Math.sin(Math.PI*g);
-  if(t<295)sprite('icon_'+a.crop,u,v);
+  if(t<transferTime(a)){
+   const p=intoHands(a,u,v);
+   sprite('icon_'+a.crop,p.x,p.y+4);
+  }
   if(t>105&&t<410){
    sparkle(u-11,v-5);sparkle(u+10,v+1);
   }
@@ -284,7 +287,7 @@ function gardenEffects(){
   sparkle(x-11,y-2);sparkle(x+10,y+1);
  }
  if(t>=(a.kind==='harvest'?295:185)){
-  const yy=Math.min(y-35,a.origin.y-40)-Math.round(t/100);
+  const yy=Math.min(y-35,a.origin.y-40,player.y-40)-Math.round(t/100);
   const text=wet?'Watered':a.kind==='till'?'Soil ready':
    a.kind==='plant'?crops[a.seed].name+' planted':'+1 '+crops[a.crop].name;
   ctx.font='bold 9px system-ui';ctx.textAlign='center';

@@ -136,3 +136,8 @@
  .quest.clear-grove{top:55px}
  .quest.clear-grove :is(h2,p,#questProgress){display:none}
 }
+
+/* Native bag controls remain scrollable and keyboard accessible. */
+.item-grid button.item{font:inherit;font-size:12px;color:#304438;border:1px solid #a48b53}
+.item-grid button.item span{display:block;margin-top:5px;padding:5px 1px;background:#345740;color:#fff2c8;border-radius:5px;font-weight:700}
+.item-grid button.item:hover,.item-grid button.item:focus-visible{background:#ffe4a8;outline:2px solid #46715d}

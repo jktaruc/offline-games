@@ -95,6 +95,11 @@ async function test(browser){
  await p.waitForFunction('s.fishCaught===1');
  await p.goto(root+dir+'?v=river');await ready();
  assert(await p.evaluate('s.gathered.bamboo0&&amt("bamboo")===1&&s.fishCaught===1&&amt("fish")===1&&!work'));
+ assert(await p.evaluate('s.carried==="fish"'));
+ await p.tap('#inventoryBtn');
+ await p.getByRole('button',{name:/^Carry Bamboo/}).tap();
+ await p.goto(root+dir+'?v=carry');await ready();
+ assert(await p.evaluate('s.carried==="bamboo"&&amt("bamboo")===1&&!work'));
  await ctx.setOffline(false);
  await p.evaluate('inventory()');
  revision++;
@@ -103,7 +108,7 @@ async function test(browser){
  assert(await p.evaluate('uiOpen && !!document.querySelector(".item-grid")'));
  const other=await ctx.newPage();await other.goto(root+'/embed');
  const frame=other.frames()[1];await frame.waitForFunction('elapsed>0');
- assert(await frame.evaluate('s.harvested===1 && vw===844 && vh===390 && s.fishCaught===1'));
+ assert(await frame.evaluate('s.harvested===1 && vw===844 && vh===390 && s.fishCaught===1 && s.carried==="bamboo"'));
  await frame.tap('#actionBtn');
  await frame.waitForFunction('readyToReel()');
  await frame.tap('#lineCancel');
@@ -121,7 +126,7 @@ async function test(browser){
   return keys.includes('sibling-test')&&keys.filter(k=>k.startsWith('roots-barrio-v1-')).length===1&&keys.some(k=>k.includes('v1-update-'));
  },dir);
  await p.goto(root+dir);await ready();
- assert(await p.evaluate('s.gathered.bamboo0&&amt("bamboo")===1&&s.fishCaught===1&&amt("fish")===1'));
+ assert(await p.evaluate('s.gathered.bamboo0&&amt("bamboo")===1&&s.fishCaught===1&&amt("fish")===1&&s.carried==="bamboo"'));
  assert(await p.evaluate('s.plots[2].watered && s.harvested===1 && s.plots[6].crop==="talong" && !amt("seed_talong")'));
  await p.addInitScript(()=>{if(!sessionStorage.fixture){sessionStorage.fixture='1';localStorage.setItem('ronin-roots-barrio-save-v1','bad-data')}});
  await p.reload();await ready();

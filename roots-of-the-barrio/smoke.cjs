@@ -102,6 +102,71 @@ run('sleep();player.x=86;player.y=356;interact(bamboos[0]);update(.24)');
 assert(run('amt("bamboo")===2&&s.day===2'));
 console.log('PASS: cut, splashdown, catch and miss boundaries, one save, invalidation, sleep, 30/60/120 Hz and delayed frames.');
 
+// The pickup sets a reference in the same transaction as the item. At
+// handoff or during a moving recovery the renderer cannot give another.
+for(const [setup,action,ms,item,transfer] of [
+ ['player.x=224;player.y=385;','doPlot(plots[0]);',215,'pechay',325],
+ ['player.x=86;player.y=356;','interact(bamboos[0]);',240,'bamboo',325],
+ ['player.x=736;player.y=488;','interact(specials[1]);update(.94);actNearby();',190,'fish',540]
+]){
+ const start='stopWork();resetGait();s=blank();pickUp("shell");'+setup+'selectTool("hand");'+action;
+ run(start);writes=0;
+ run('update('+(ms-1)+'/1000);draw()');
+ assert.equal(run('s.carried'),'shell');assert.equal(writes,0);
+ run('update(.001);draw()');
+ assert.equal(run('s.carried'),item);assert.equal(run('load().carried'),item);
+ assert.equal(run('transferTime(feedback)'),transfer);
+ run('keys.d=true;update(.084);draw()');
+ assert(!run('player.walk'));
+ run('update(.002);draw()');
+ assert(run('player.walk&&!work'));
+ run('update('+(transfer-87)+'/1000);draw();update(.001);draw();update(.6);keys={};draw()');
+ assert.equal(writes,1);assert.equal(run('amt(s.carried)'),1);
+ run(start+'update(.10);stopWork();update(1)');
+ assert(run('s.carried==="shell"&&!amt("'+item+'")'));
+}
+run('s=blank();player.x=392;player.y=401;selectTool("hand")');writes=0;
+run('interact(forages[0]);interact(forages[0])');
+assert.equal(writes,1);
+assert(run('s.carried==="mango"&&amt("mango")===1&&s.energy===99&&s.time===425'));
+run('add("mango");add("mango",-1)');
+assert.equal(run('s.carried'),'mango');
+run('add("mango",-1);save()');
+assert(run('!s.carried&&!load().carried'));
+assert(run('!migrate({...blank(),carried:"bamboo"}).carried&&!migrate({...blank(),carried:"seed_sitaw"}).carried'));
+assert(run('!Object.hasOwn(migrate(blank()),"carried")'));
+assert(run('Object.keys(items).filter(canCarry).length===12'));
+for(const k of run('Object.keys(items).filter(canCarry)')){
+ run('s=blank();pickUp("'+k+'");save();s=load()');
+ assert.equal(run('s.carried'),k);
+ run('sleep()');
+ assert(run('!s.carried&&amt("'+k+'")===1'));
+}
+console.log('PASS: carry at contact, one write, moving transfer, forage, interruption, last item, 12 loads, sleep and compatible v1 saves.');
+
+const startWalk='s=blank();stopWork();resetGait();player.x=350;player.y=600;keys={};joy={x:0,y:0};path=[];pulse=0;';
+for(const hz of [30,60,120]){
+ for(const [x,y,dir] of [[1,0,1],[-1,0,-1],[0,-1,2],[0,1,0],[.25,0,1],[.6,.8,0]]){
+  run(startWalk+'joy={x:'+x+',y:'+y+'};for(let i=0;i<'+hz+';i++)update(1/'+hz+')');
+  const distance=101*Math.hypot(x,y);
+  assert(Math.abs(run('gait.distance')-(8+distance)%32)<1e-6);
+  assert.equal(run('player.dir'),dir);
+  assert(run('player.walk'));
+  run('joy={x:0,y:0};update(.1)');
+  assert(run('!player.walk&&!gait.settle&&gait.distance===8'));
+ }
+ run(startWalk+'path=[{x:377,y:600},{x:377,y:618},{x:477,y:618}];for(let i=0;i<'+hz+';i++)update(1/'+hz+')');
+ assert(run('Math.abs(player.x-440)<1e-6&&player.y===618&&Math.abs(gait.distance-20)<1e-6'));
+ run(startWalk+'player.x=22;keys.a=true;for(let i=0;i<'+hz*7+';i++)update(1/'+hz+')');
+ assert(run('!player.walk&&player.x===22&&pulse===0&&s.time===420'));
+ run(startWalk+'keys.d=true;for(let i=0;i<'+hz*6+';i++){if(player.x>550){keys.d=false;keys.a=true}if(player.x<300){keys.a=false;keys.d=true}update(1/'+hz+')}');
+ assert.equal(run('s.time'),423);
+}
+run(startWalk+'joy={x:1,y:0};update(.03);inventory()');
+assert(run('!player.walk&&!joyPointer&&!joy.x&&uiOpen'));
+run('closePanel();resetGait()');
+console.log('PASS: distance-driven stride, analog and diagonal speed, corners, collision, walking clock and idle at 30/60/120 Hz.');
+
 // Each plot contact changes the whole save in one write. Compare simulated
 // clocks and re-read the stored state on either side of the exact boundary.
 for(const [id,tool,ms,energy,time,check] of [

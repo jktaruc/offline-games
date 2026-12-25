@@ -52,12 +52,86 @@ function drawBridge(){sprite(s.bridge?'restored':amt('bamboo')>=3?'supplies':'br
 function drawWell(){shadow(445,290,20,6);sprite('well',445,290)}
 function drawSign(x,y){sprite('sign',x,y)}
 function drawFountain(){sprite('fountain',563,329)}
+// A stride spans 32 world pixels. The stance foot moves back one pixel
+// for each pixel walked. The hips and shoulders use eight broader poses.
+const gait={distance:8,rest:0,settle:0};
+function resetGait(){
+ player.walk=false;
+ gait.distance=8;gait.rest=0;gait.settle=0;
+}
+function stepGait(dx,dy,dt){
+ const distance=Math.hypot(dx,dy);
+ if(distance>1e-6){
+  player.walk=true;
+  player.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?-1:1):(dy<0?2:0);
+  gait.distance=(gait.distance+distance)%32;
+  gait.rest=0;gait.settle=0;
+ }else{
+  if(player.walk)gait.settle=90;
+  player.walk=false;
+  gait.settle=Math.max(0,gait.settle-dt*1000);
+  if(!gait.settle){
+   gait.distance=8;
+   gait.rest=(gait.rest+dt*1000)%4600;
+  }
+ }
+}
+function idlePose(ms){
+ // A slow breath, blink and short glance between breaths.
+ if(ms>=1740&&ms<1860)return 11;
+ if(ms>=3650&&ms<4100)return 12;
+ const t=ms%2300;
+ return t<650?8:t<940?9:t<1450?10:t<1730?9:8;
+}
+function carryPoint(dir){
+ return {x:Math.abs(dir)===1?dir*15:dir===2?9:0,y:dir===2?-8:dir===0?-4:-6};
+}
+// The transaction happened at contact. Bring the existing pickup into
+// the moving hands before showing the full tray, even on early stick input.
+function transferTime(a){
+ if(a?.kind==='harvest'||a?.kind==='cut')return 325;
+ if(a?.kind==='reel'&&a.caught)return 540;
+ return 0;
+}
+function intoHands(a,x,y){
+ const end=transferTime(a);
+ const t=clamp((a.ms-end+145)/145,0,1);
+ const grip=carryPoint(player.dir),f=t*t*(3-2*t);
+ const arc=Math.sin(t*Math.PI);
+ return {x:x+(player.x+grip.x-x)*f+(player.dir===-1?-1:1)*arc*9,
+  y:y+(player.y+grip.y-4-y)*f};
+}
 function drawFarmer(x,y){
- if(work?.kind==='cast'||work?.kind==='reel')return rodFarmer(x,y,work);
- if(work)return workingFarmer(x,y);
- const face=({0:'front',1:'east','-1':'west',2:'back'})[player.dir];
- const frame=player.walk?[0,1,0,2][Math.floor(elapsed*14)%4]:0;
- sprite('player_'+face+'_'+frame,x,y);
+ const end=transferTime(feedback);
+ if(work&&(!end||feedback.ms<end-100)){
+  if(work.kind==='cast'||work.kind==='reel')return rodFarmer(x,y,work);
+  return workingFarmer(x,y);
+ }
+ const dir=player.dir,face=dir===0?'front':dir===2?'back':'east';
+ const moving=player.walk||gait.settle>0;
+ let phase=Math.round(gait.distance)%32;
+ if(gait.settle){
+  // Finish the passing step in place, then plant both feet.
+  const pass=phase<16?8:24;
+  phase=Math.round(pass+(phase-pass)*gait.settle/90);
+ }
+ const pose=moving?Math.floor((phase+2)/4)%8:idlePose(gait.rest);
+ const item=s.carried;
+ if(dir===-1){
+  ctx.save();ctx.translate(Math.round(x)*2,0);ctx.scale(-1,1);
+ }
+ sprite('feet_'+face+'_'+(moving?phase:32),x,y);
+ if(item){
+  const point=carryPoint(dir);
+  const u=x+Math.abs(point.x)+(moving&&face!=='east'?(pose<4?1:-1):0);
+  const v=y+point.y+(moving?[0,1,1,0][pose%4]:pose===10?-1:0);
+  const arrived=!end||feedback.ms>=end;
+  if(arrived&&dir===2)sprite('load_'+item,u,v);
+  sprite('hold_'+face+'_'+pose,x,y);
+  if(arrived&&dir!==2)sprite('load_'+item,u,v);
+  sprite('grip_'+face,u,v);
+ }else sprite('body_'+face+'_'+pose,x,y);
+ if(dir===-1)ctx.restore();
 }
 const lamps=[[473,307],[622,307],[472,366],[624,367]];
 function lanterns(){
