@@ -61,6 +61,21 @@ function preview() {
   letter.placeholder = greeting(player.value.trim() || defaults.player)
 }
 
+// iPad Safari can pan the visual viewport without resizing the page when typing.
+// Fit the sheet above the keyboard and leave pinch zoom and manual scrolling alone.
+const viewport = window.visualViewport
+function fitSheet() {
+  const typing = viewport && viewport.scale === 1 && window.innerHeight - viewport.height > 120
+  form.toggleAttribute('data-keyboard', !!typing)
+  if (!typing) return
+  form.style.setProperty('--sheet-top', viewport.offsetTop + 12 + 'px')
+  form.style.setProperty('--sheet-height', viewport.height - 24 + 'px')
+  const field = document.activeElement
+  if (form.contains(field) && field.matches('input, textarea')) {
+    field.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+}
+
 document.addEventListener('click', (event) => {
   if (!event.target.closest('#open-personalise')) return
   for (const field of fields) {
@@ -73,6 +88,10 @@ document.addEventListener('click', (event) => {
   preview()
   form.showModal()
   form.scrollTop = 0
+  viewport?.addEventListener('resize', fitSheet)
+  viewport?.addEventListener('scroll', fitSheet)
+  form.addEventListener('focusin', fitSheet)
+  fitSheet()
 })
 
 // Accept a single deliberate paste, including on Safari. Never request clipboard access.
@@ -132,6 +151,10 @@ form.querySelector('[data-apply]').onclick = () => apply(false)
 form.querySelector('[data-clear]').onclick = () => apply(true)
 form.querySelector('[data-back]').onclick = () => form.close()
 form.onclose = () => {
+  viewport?.removeEventListener('resize', fitSheet)
+  viewport?.removeEventListener('scroll', fitSheet)
+  form.removeEventListener('focusin', fitSheet)
+  form.removeAttribute('data-keyboard')
   for (const field of fields) field.value = ''
   letter.value = letter.placeholder = ''
 }
