@@ -11,7 +11,10 @@ async function main(){
   const ctx = await browser.newContext({viewport:portrait, isMobile:true, hasTouch:true, deviceScaleFactor:2});
   const tab = await ctx.newPage();
   const errors = [];
-  tab.on('pageerror',e=>errors.push(e.message));
+  tab.on('pageerror',e=>{errors.push(e.message);console.error('Page error',e.message,e.stack)});
+  tab.on('requestfailed',r=>console.error('Request failed',r.url(),r.failure()?.errorText));
+  tab.on('response',r=>{if(r.status()>=400)console.error('Failed response',r.status(),r.url())});
+  tab.on('console',msg=>{if(msg.type()==='error')console.error('WebKit console',msg.text())});
   tab.setDefaultTimeout(20000);
   const tap = selector=>tab.locator(selector).tap();
   const action = id=>tap('#panel [data-do="'+id+'"]');
@@ -54,7 +57,9 @@ async function main(){
     finally{if(type==='pointerdown')delete canvas.setPointerCapture}
    },type);
   }
-  await tab.goto(url,{waitUntil:'load'});
+  await tab.goto(url,{waitUntil:'load',timeout:60000});
+  console.log('Loaded',await tab.evaluate(()=>[document.title,document.readyState,innerWidth,innerHeight,document.getElementById('begin')?.outerHTML.slice(-125)]));
+  assert.deepEqual(errors,[],'WebKit boot: '+errors.join(' | '));
   await tab.locator('#begin').filter({hasText:/Play/i}).waitFor();
   await tap('#sound');
   await tap('#gear');
@@ -72,7 +77,7 @@ async function main(){
   await view(portrait);
   await tap('#begin');await action('h2');await action('pick');await action('quick');await action('go');
   await tab.locator('#game').waitFor();
-  await checkLayout();
+  await checkLayout();console.log("Gameplay layout",tab.viewportSize());
   const x0=await tab.evaluate(()=>run.p.x);
   await stick('pointerdown');await stick('pointermove');
   await tab.waitForFunction(x=>run.p.x>x+5,x0);
@@ -84,7 +89,7 @@ async function main(){
   await view(landscape);
   await tab.waitForFunction(()=>axis.id===null&&!input.x&&!input.y);
   await stick('pointerup');
-  await checkLayout();
+  await checkLayout();console.log("Gameplay layout",tab.viewportSize());
   await tap('#pause');await action('exit');
   const stored=await save();
   assert.equal(stored.run.mode,'quick');assert.equal(stored.run.hero,2);
@@ -95,6 +100,7 @@ async function main(){
   assert.deepEqual((await save()).run,stored.run);
   await view(portrait);
   await tap('#begin');await action('go');
+  console.log("Touch, rotation and reload passed");
   // Play through the actual first wave without clock changes, enemy manipulation or level skips.
   await tab.keyboard.down('ArrowUp');
   try {
