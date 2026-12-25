@@ -63,7 +63,7 @@ async function main(){
   await tab.goto(url,{waitUntil:'load',timeout:60000});
   console.log('Loaded',await tab.evaluate(()=>[document.title,document.readyState,innerWidth,innerHeight,document.getElementById('begin')?.outerHTML.slice(-125)]));
   assert.deepEqual(errors,[],'WebKit boot: '+errors.join(' | '));
-  await tab.locator('#begin').filter({hasText:/Play/i}).waitFor();
+  await tab.locator('#begin [aria-label="Play"]').waitFor();
   await tap('#sound');
   await tap('#gear');
   for(let n=0;n<3&&!/Low/.test(await tab.locator('[data-do=quality]').innerText());n++)await action('quality');
@@ -99,7 +99,7 @@ async function main(){
   assert.equal(stored.run.assist,true);assert.equal(stored.run.dodges,1);assert.equal(stored.run.specials,1);
   assert(stored.run.p.x>x0);
   await tab.reload({waitUntil:'load',timeout:60000});
-  await tab.locator('#begin').filter({hasText:/Continue/i}).waitFor();
+  await tab.locator('#begin [aria-label="Continue"]').waitFor();
   assert.deepEqual((await save()).run,stored.run);
   await view(portrait);
   await tap('#begin');await action('go');
@@ -123,7 +123,7 @@ async function main(){
    await ctx.setOffline(true);
    try {
     await tab.reload({waitUntil:'load',timeout:60000});
-    await tab.locator('#begin').filter({hasText:/Continue/i}).waitFor();
+    await tab.locator('#begin [aria-label="Continue"]').waitFor();
     assert.deepEqual((await save()).run,savedWave);
     await tap('#begin');await action('go');
     await tab.waitForFunction(()=>run.wave===1&&run.clock>0&&run.phase==='fight');
