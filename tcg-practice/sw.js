@@ -1,8 +1,9 @@
-const CACHE = 'op-practice-v3-input2'
+const CACHE = 'op-practice-v5-input2'
 const files = [
   './',
   'index.html',
   'app.mjs',
+  'artwork.mjs',
   'icons.mjs',
   'cards.mjs',
   'decks.mjs',

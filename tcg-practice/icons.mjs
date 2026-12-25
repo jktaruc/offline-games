@@ -1,4 +1,5 @@
 const paths = {
+  image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m3 17 5-5 4 4 4-6 5 7"/>',
   mark: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M1 1Q5 7 10 7L12 3L14 7Q19 7 23 1Q22 8 17 10L22 15L18 14L20 18L15 21L16 14L12 12L8 14L9 21L4 18L6 14L2 15L7 10Q2 8 1 1M8 10L12 11L16 10L12 9ZM9 15L12 16L15 15L14 20L12 23L10 20Z"/>',
   swords:
     '<path d="M3 3l4 1 13 14-2 2L4 7zM14 20l6-6M19 19l3 3M14 8l4-4 4-1-1 4-4 4M10 15l-4 5-2-2 4-5M4 14l6 6M5 19l-3 3"/>',
