@@ -149,16 +149,16 @@ async function parcelHover(p){
 // Use --profile alone on an idle host. This intentionally runs the
 // production animation clock instead of the deterministic capture clock.
 // Each series reports median, p95 and maximum after 30 warm-up frames.
-async function profile(b){
+async function profile(b,x=522,y=306){
  const p=await b.newPage({viewport:{width:768,height:1024},isMobile:true,hasTouch:true,deviceScaleFactor:2,serviceWorkers:'block'});
  const errors=[];p.on("pageerror",e=>errors.push(e.message));
  await p.goto(url);await p.waitForFunction('elapsed>0');
  for(const [w,h] of [[768,1024],[1024,768],[1024,648]]){
   await p.setViewportSize({width:w,height:h});
   await p.waitForFunction(([w,h])=>vw===w&&vh===h,[w,h]);
-  const data=await p.evaluate(async()=>{
+  const data=await p.evaluate(async([x,y])=>{
    s.time=525;s.weather='rain';s.day=4;s.bridge=true;s.metLola=true;s.harvested=2;
-   player.x=522;player.y=306;resetBank();air.rain=1;
+   player.x=x;player.y=y;resetBank();air.rain=1;
    resetLola();
    resize();updateHUD();
    const u=update,d=draw,frames=[],gaps=[],logic=[],paint=[],counts=[];
@@ -178,14 +178,15 @@ async function profile(b){
    ctx.drawImage=imageDraw;update=u;draw=d;
    const stats=v=>{v.sort((a,b)=>a-b);return [179,341,359].map(i=>+v[i].toFixed(1))};
    return {atlas:atlas.naturalHeight,loadMs:Math.round(performance.getEntriesByType("navigation")[0].loadEventEnd),lowEffects,frames:stats(frames),logic:stats(logic),paint:stats(paint),images:stats(counts),gaps};
-  });
+  },[x,y]);
   console.log(b.version(),w,h,JSON.stringify(data));
   assert(data.lowEffects);
  }
  assert.deepEqual(errors,[]);
  await p.context().close();
 }
-(async()=>{
+module.exports={profile};
+if(require.main===module)(async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME_BINARY,args:['--disable-gpu']});
  try{await (out==='--profile'?profile:visit)(b)}finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

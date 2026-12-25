@@ -5,7 +5,7 @@ const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),mea
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','diwata.js','environment.js','seedporch.js','tindahan.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','diwata.js','environment.js','seedporch.js','tindahan.js','lugaw.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -961,6 +961,70 @@ assert(run('load().parcelDay===8&&s.trust.cora===10&&s.seedDay===4&&!passable(47
 run('closePanel();player.x=470;player.y=284;keys.s=true;for(let i=0;i<12;i++)moveFarmer(.02);keys={}');
 assert(run('passable(player.x,player.y)&&player.y>287'));
 console.log('PASS Cora cover, single packets, four trips, both bag contacts, 30/60/120 Hz, one knot, trust cap, rain, cancellation, exit and v1 reload.');
+
+
+// The entire rain shift is visual. Only an explicit garnish choice
+// writes at contact. Both toppings use the same contact interval.
+const atLila='closePanel();'+startWalk+'gratitude=null;s.day=4;s.seedDay=4;s.parcelDay=4;s.weather="rain";s.time=525;player.x=680;player.y=312;neighbours.lila=0;';
+const seasonRice='actNearby();chooseGarnish();lugaw.onion.onclick();';
+run(atLila);
+const beforeRice=run('JSON.stringify(s)'),riceWrites=writes;
+run(`{
+ for(const kind of ['garlic','onion']){
+  for(let ms=0;ms<8000;ms++){
+   const seen=[];
+   lugawParts(lugawPose(ms,null,kind),(key,x,y)=>{
+    if(!FRAMES[key]||!Number.isFinite(x+y))throw Error(key+' at '+ms);
+    seen.push(key);
+   },kind);
+   if(seen.filter(k=>k.startsWith('takip')).length!==1)throw Error('lid '+ms);
+   for(const tin of ['tin_onion','tin_garlic'])if(seen.filter(k=>k===tin).length!==1)throw Error(tin+' '+ms);
+   if(seen.includes('riceBowl')!==(ms>=3400&&ms<5540))throw Error('bowl '+ms);
+   if(seen.includes('flake_'+kind)!==(ms>=4350&&ms<4490))throw Error('fall '+ms);
+   if(ms>=4350&&seen.includes('pinch_'+kind)!==(ms>=4490&&ms<5540))throw Error('garnish '+ms);
+  }
+ }
+}`);
+assert.equal(writes,riceWrites);
+assert.equal(run('JSON.stringify(s)'),beforeRice);
+assert(run('!migrate({...s,lugaw:null})&&!migrate({...s,lugaw:{day:4,topping:"other"}})&&!migrate({...s,lugaw:{day:5,topping:"onion"}})'));
+assert(run('!migrate({...s,lugaw:{day:0,topping:"garlic"}})&&migrate(s).lugaw===undefined'));
+assert(run('lugawPose(639).lid[1]===3&&lugawPose(640).lid[1]===4&&lugawPose(1100).lid[1]===8&&lugawPose(7360).lid[1]===3'));
+for(const hz of [30,60,120]){
+ run(atLila+seasonRice+'lugaw.garlic.onclick()');
+ const n=writes;
+ for(let i=1;i<=3*hz;i++){
+  run('advanceResidents(1/'+hz+')');
+  assert.equal(run('s.trust.lila'),i/hz<2.09?1:2);
+ }
+ assert.equal(writes,n+1);
+ run('lugaw.onion.onclick();advanceResidents(8);closePanel();s=load();actNearby();chooseGarnish()');
+ assert(run('!lugaw&&todayGarnish()==="onion"&&s.trust.lila===2&&s.seedDay===4&&s.parcelDay===4&&s.energy===100&&s.time===533&&s.coins===150&&!s.cooked'));
+}
+run(atLila+seasonRice+'advanceResidents(.999)');
+assert(run('lugaw.pose==="tip"&&!s.lugaw'));
+run('advanceResidents(.001);document.hidden=true;advanceResidents(15);document.hidden=false');
+assert(run('lugaw.pose==="pour"&&!s.lugaw'));
+run('advanceResidents(1.089)');
+assert(run('lugaw.pose==="rice_dust"&&!s.lugaw&&s.trust.lila===1'));
+const staleRice=run('lugaw.garlic.onclick');
+run('closePanel();advanceResidents(4);s=load()');staleRice();
+assert(run('!lugaw&&!s.lugaw&&s.trust.lila===1'));
+run(seasonRice+'s.weather="sun";advanceResidents(3)');
+assert(run('!lugaw&&!s.lugaw&&s.trust.lila===1'));
+run('s.weather="rain";'+seasonRice+'lastChoreFrame=500;advanceResidents(.05,3089)');
+assert(run('lugaw.ms===4489&&!s.lugaw'));
+const oneRice=writes;
+run('advanceResidents(.001,3090);advanceResidents(4)');
+assert.equal(writes,oneRice+1);
+assert(run('lugaw.done&&load().lugaw.topping==="onion"&&s.trust.lila===2'));
+run('sleep()');
+assert(run('!todayGarnish()&&lilaLine("").includes("roots")&&residentPose("lila").pose===lilaPose(neighbours.lila%8000).pose'));
+run('s.day=7;sleep();s.trust.lila=10;player.x=680;player.y=312;s.time=760');
+assert(run('lilaLine("").includes("garlic")&&passable(659,276)&&!passable(707,286)'));
+run('s.time=1120;actNearby();chooseGarnish();lugaw.garlic.onclick();advanceResidents(10)');
+assert(run('load().lugaw.day===8&&todayGarnish()==="garlic"&&s.trust.lila===10&&lilaLine("").includes("crunch")'));
+console.log('PASS rain kitchen, 16,000 samples, lid, both toppings, 30/60/120 Hz, touch guard, interruption, one trust award, clearing, cap and v1.');
 
 
 run('closePanel();s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');

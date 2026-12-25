@@ -112,6 +112,7 @@ async function test(browser){
  // Exercise the new script, atlas and portrait with the network still off.
  assert(await p.evaluate(async()=>(await fetch('./seedporch.js?v=test')).ok));
  assert(await p.evaluate(async()=>(await fetch('./tindahan.js?v=test')).ok));
+ assert(await p.evaluate(async()=>(await fetch('./lugaw.js?v=test')).ok));
  assert(await p.evaluate(async()=>(await fetch('./residents.js?v=test')).ok));
  assert(await p.evaluate(async()=>(await fetch('./kitchen.js?v=test')).ok));
  assert(await p.evaluate(async()=>(await fetch('./fisherman.js?v=test')).ok));

@@ -74,7 +74,7 @@ function residentPose(id){
  if(id==='tomas')return tomasPose(ms,reaction);
  if(id==='mika')return mikaPose(ms,reaction);
  if(id==='jun')return junPose(ms,reaction);
- if(id==='lila')return reaction?{pose:reaction}:lilaPose(ms);
+ if(id==='lila')return s.weather==='rain'?lugawPose(ms,reaction,todayGarnish()):reaction?{pose:reaction}:lilaPose(ms);
  if(id==='nestor'){
   if(reaction||s.weather==='rain'||s.time>=1140)return {pose:reaction||beatAt(nestorRest,ms)[1]};
   const [,pose,x,y]=beatAt(nestorBeats,ms);
@@ -110,6 +110,7 @@ function advanceResidents(dt,now){
  if(document.hidden)return;
  if(uiOpen){
   if(parcel)advanceParcel(ms,now);
+  if(lugaw)advanceLugaw(ms,now);
   if(seedLesson)advanceSeeds(ms,now);
   if(vigil)advanceVigil(ms,now);
   if(sighting)advanceSight(ms,now);
@@ -212,7 +213,7 @@ function residentHit(n,x,y){
   // Both baskets lead to the person, including while he is walking.
   return [npcs[4],silong].some(p=>x>=p.x+10&&x<=p.x+30&&y>=p.y-16&&y<=p.y+3);
  }
- if(n.id==='lila')return dx>=9&&dx<=29&&dy>=-20&&dy<=4;
+ if(n.id==='lila')return dx>=9&&dx<=29&&dy>=(s.weather==='rain'?-35:-20)&&dy<=4;
  if(n.id==='nestor')return dx>=9&&dx<=39&&dy<=4&&dy>=(dx<=23?-24:-13);
  if(n.id==='lola'){
   const pot=npcs[0];

@@ -39,7 +39,10 @@ function lilaParts(a,put){
 }
 function drawLila(x,y,a){
  shadow(x+17,y+1,10,3);
- lilaParts(a,(key,u,v)=>sprite(key,x+u,y+v));
+ const put=(key,u,v)=>sprite(key,x+u,y+v);
+ if(s.weather==='rain'){
+  if(inView(x,y,50))lugawParts(a,put,todayGarnish()||'garlic');
+ }else lilaParts(a,put);
 }
 function paintKitchen(k){
  const a=k.order?lilaPose(Math.floor(k.order.ms+1e-6),true):lilaPose(k.idle%2400);

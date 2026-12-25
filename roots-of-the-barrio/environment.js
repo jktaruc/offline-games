@@ -105,6 +105,7 @@ function drawWeather(){
     const x=col*size+seed%size+h/3,y=row*size+h;
     if(Math.abs(x-seedPorch.x)<37&&y>seedPorch.y-43&&y<=seedPorch.y+8)continue;
     if(x>457&&x<518&&y>238&&y<=291)continue;
+    if(x>666&&x<722&&y>238&&y<=291)continue;
     if(x>silong.x-49&&x<silong.x+35&&y>silong.y-40&&y<=silong.y+10)continue;
     sprite('drizzle'+(seed%3),x,y);
    }

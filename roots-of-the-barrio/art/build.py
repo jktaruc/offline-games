@@ -3420,6 +3420,118 @@ for j in range(6):
 rng.setstate(saved_rng)
 
 
+# Rain at the carinderia. The outer roof and both ties meet the old
+# eatery's beam, leaving the stairs clear. Origin at Lila's sandals.
+start('lugawRoof',72,80,29,76)
+# A woven roll-up blind behind the cook keeps spray off the charcoal.
+box(11,22,52,33,ink)
+for j in range(12):
+    y=23+2*j
+    box(12,y,50,1,'934e37' if j%2 else 'ac6241')
+    for u in (15,33,54):box(u,y,1,2,'d18a51')
+box(12,47,50,7,'622f2d')
+box(11,53,52,2,bark[2]);box(11,53,52,1,bark[4])
+for x in (16,20,24):
+    box(x,49,3,4,teal[1]);box(x+1,48,1,2,teal[3])
+    box(x,50,2,2,cream)
+# Bamboo upright, diagonal brace and the crossbar for the lid.
+for x,y,h in [(61,19,56),(8,20,17)]:
+    box(x-1,y,6,h,ink);box(x,y,4,h-1,bark[2])
+    box(x,y,2,h-2,bark[4]);box(x,y,1,h-3,bark[5])
+    for v in range(y+6,y+h-2,11):
+        box(x-1,v,6,2,bark[1]);box(x,v,3,1,bark[5])
+for x,u in [(7,19),(62,52)]:
+    line(x,36,u,23,ink,5);line(x,36,u,23,bark[2],3);line(x,35,u,22,bark[5])
+box(41,44,22,5,ink);box(42,45,20,2,bark[3]);box(42,45,20,1,bark[5])
+for x in (45,59):
+    box(x,44,2,5,'d99647');box(x,45,1,2,'fff2a0')
+box(47,42,3,5,ink);box(47,42,2,2,cream)
+box(59,72,8,4,ink);box(60,72,6,2,stone[2])
+# Split-bamboo rain hood with overlapping scalloped green and gold hems.
+poly(ink,(0,23),(9,3),(60,3),(71,23),(70,26),(0,26))
+for i in range(10):
+    x=1+7*i
+    y=10+5*i
+    cols=[teal[1],teal[2],teal[3],teal[4]] if i%2==0 else ['9c4630','de7b24','ffba43','ffeb92']
+    poly(cols[1],(x,22),(y,5),(y+4,5),(x+7,22))
+    poly(cols[2],(x,20),(y,5),(y+2,5),(x+4,20))
+    line(x+1,18,y+1,6,cols[3]);line(x+1,21,x+6,21,cols[0])
+    oval(x+3,25,4,4,ink);oval(x+3,25,3,3,cols[0])
+    box(x,23,7,3,cols[1]);box(x,23,5,2,cols[2])
+    box(x+1,23,2,1,cols[3]);box(x+2,26,2,1,cols[2])
+box(9,4,51,2,teal[0]);box(9,4,51,1,teal[4])
+box(1,21,70,2,ink);box(2,21,68,1,bark[4])
+lamp(5,39)
+# Lidded red enamel pot. The knob remains the shared grip while the
+# lid rocks up from the rim and turns face out on the bamboo peg.
+for i,h in enumerate([3,4,6,8]):
+    start('takip'+str(i),21,21,10,10)
+    oval(10,10,10,h+1,ink);oval(10,10,9,h,'b03933')
+    oval(10,9,8,h-1,'f35c35')
+    line(4,9-h//2,8,9-h,cream,2)
+    box(14,9-h//2,2,1,'ffaf52')
+    if i<2:
+        box(3,11+h-2,15,1,'ffd880');box(7,10-h-3,7,4,ink)
+        box(8,10-h-3,5,1,bark[5])
+    else:
+        oval(10,8,4,3,clay[1]);oval(10,7,3,2,ink)
+        box(9,6,3,1,bark[5])
+# Two little condiment tins and individual crunchy flakes.
+for kind,light,mid,deep in [('garlic','ffeb77','f19821','a83e1f'),('onion','cdf150','52b637','126049')]:
+    start('tin_'+kind,9,9,4,7)
+    box(0,3,9,4,ink);box(1,5,7,4,ink);box(2,5,5,3,'5896a2')
+    box(2,6,2,2,'b7dcd0');box(1,4,7,1,cream)
+    oval(4,3,4,2,ink);oval(4,3,3,1,deep)
+    for x,y in [(2,2),(4,1),(5,3)]:
+        box(x,y,2,2,mid);box(x,y,1,1,light)
+    start('pinch_'+kind,7,4,3,2)
+    for x,y in [(0,1),(3,0),(5,2)]:
+        box(x,y,2,2,deep);box(x,y,2,1,mid);box(x,y,1,1,light)
+    start('flake_'+kind,2,2,1,1)
+    box(0,0,2,2,mid);box(0,0,1,1,light)
+start('tinRack',22,6,11,3)
+box(0,0,22,5,ink);box(1,1,20,3,bark[2]);box(1,1,20,1,bark[5])
+for x in (2,18):box(x,0,2,6,bark[3]);box(x,1,1,2,bark[6])
+start('ricePot',15,5,7,2)
+oval(7,2,7,2,'d1813c');oval(7,2,6,2,'ffda80')
+for x,y in [(3,2),(7,1),(10,3),(4,4),(5,1),(11,2)]:
+    box(x,y,2,1,'fff6d3')
+start('riceCup',5,3,2,1)
+box(0,1,5,2,'f4b754');box(1,0,3,2,cream)
+start('riceDrop',3,2,1,1)
+box(0,0,3,1,cream);box(1,1,2,1,'f7c253')
+start('riceBowl',9,4,4,3)
+box(0,2,9,2,'ffda80');box(1,1,7,2,'fff8d1')
+box(2,0,2,2,'ffecab');box(6,1,1,1,'e8a14c')
+# The ladle rests in the pot while Lila pinches the garnish.
+start('restLadle',9,12,1,10)
+line(2,10,7,1,ink,3);line(2,9,6,1,bark[5]);box(5,0,3,2,ink)
+oval(2,10,2,1,'91b7ad')
+# Extra poses share the old cook's wrist and bowl conventions.
+for i,(dx,dy,m,u,v) in enumerate([
+    (0,0,'right',8,-10),(1,0,'right',11,-13),(2,1,'right',14,-16),
+    (2,2,'blink',16,-19),(2,1,'right',16,-21),(2,0,'right',16,-24),
+    (3,-1,'right',17,-26),(3,-1,'right',18,-27),(3,-1,'right',19,-29),
+    (3,0,'right',17,-24),(2,0,'right',14,-20),(1,0,'front',12,-16)]):
+    lila('lid'+str(i),dx,dy,m,hand=(u,v),bowl=(-8,-7))
+for k,dx,dy,m,wrist,bowl in [
+    ('free',0,0,'right',(11,-15),(-5,-8)),
+    ('reach',1,1,'right',(11,-10),(-5,-8)),
+    ('pluck',2,2,'right',(9,-6),(-6,-8)),
+    ('green',3,2,'right',(16,-6),(-6,-8)),
+    ('green_lift',2,1,'right',(13,-10),(-6,-8)),
+    ('raise',1,0,'right',(8,-12),(-5,-8)),
+    ('cross',0,-1,'front',(4,-16),(-4,-8)),
+    ('pinch',-1,0,'left',(0,-18),(-3,-8)),
+    ('dust',-1,1,'blink',(-2,-17),(-3,-8)),
+    ('pat',-1,0,'left',(0,-16),(-3,-8)),
+    ('show',0,-1,'joy',(5,-12),(-4,-9)),
+    ('pass',-1,1,'hello',(6,-10),(-8,-8)),
+    ('serve',-2,2,'joy',(5,-9),(-12,-7)),
+    ('collect',-1,1,'blink',(6,-10),(-11,-7))]:
+    lila('rice_'+k,dx,dy,m,hand=wrist,bowl=bowl)
+
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
     atlas=Image.new('RGBA',(512,2032))
@@ -3434,7 +3546,9 @@ def pack():
         if row is None:
             row=[0,height]
             shelves.append(row)
-            height+=h+1
+            # Keep separation around small CSS icons. Larger frames are
+            # drawn at integer source pixels with smoothing disabled.
+            height+=h+int(15<=h<=18)
         x,y=row
         assert y+h<=atlas.height,(key,y,h)
         atlas.alpha_composite(pic,(x,y));meta[key]=[x,y,w,h,ax,ay]
