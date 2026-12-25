@@ -3146,9 +3146,147 @@ fisherman('show',1,0,'right',None,(10,-12))
 fisherman('point',2,0,'right',None,(15,-13))
 fisherman('tip',2,1,'down',None,(16,-11))
 
+# The seed porch. Deck, rolled sawali, striped rain fly and low table
+# all share Lola's standing pivot. Keep the baked terrain stream intact.
+saved_rng=rng.getstate()
+rng.seed(513)
+start('seedPorch',92,91,46,72)
+oval(47,76,40,10,'15363669')
+for x in (16,35,57,76):
+    box(x-3,72,7,11,ink);box(x-2,72,5,10,bark[2]);box(x-2,72,2,10,bark[4])
+for j in range(7):
+    y=57+j*3
+    pole(19-j,y,55+j*2,False,3)
+    for i in range(5):box(rand(19,68),y+1,rand(1,5),1,pick(bark[2:5]))
+box(12,78,69,2,ink);box(13,78,67,1,bark[4])
+poly('311e38ab',17,54,76,54,80,69,68,74,27,72,14,66)
+# Woven back and a bamboo sill, with a roll of slats on either side.
+box(18,25,57,36,ink)
+for y in range(28,60,2):
+    for x in range(19,74,4):
+        box(x,y,4,2,['713933','894633','a25538','914832'][(x//4+y//2)%4])
+        if y%4==0:box(x,y,2,1,'b56840')
+for x in (20,33,56,70):
+    box(x,23,3,41,ink);box(x+1,24,1,38,bark[3])
+pole(18,56,56,False,3)
+for x in (15,74):
+    pole(x,21,54,True)
+    for y in (32,35,62,65):box(x-1,y,6,2,bark[2]);box(x,y,4,1,bark[5])
+for side in (-1,1):
+    x=46+side*20
+    for j in range(6):
+        box(x-6,28+j*2,13,2,bark[1]);box(x-6,28+j*2,13,1,bark[4])
+    for a in (-4,4):box(x+a,27,1,13,ink)
+# Suspended earthen planter and lamp.
+for x in (21,31):line(26,35,x,46,'553133')
+pot(25,53);spray(25,44,7)
+for x,y in ((23,41),(28,42),(21,46)):bloom(x,y,'f56c63')
+box(66,29,1,13,ink);box(62,40,9,12,ink)
+box(63,41,7,9,'b85939');box(64,41,4,8,'ffb14d');box(65,42,2,6,'ffe596')
+for y in (39,49):box(61,y,11,2,ink);box(63,y,6,1,bark[4])
+# Sloped canvas stitched from alternating panels. Knotted diamond trim.
+pole(16,8,61)
+for y in range(18):
+    a=14-y//2
+    box(a-1,y+10,95-2*a,1,ink)
+    for x in range(a,93-a):
+        k=int((x-a)*9/(93-2*a)*10)%10
+        c=teal[1 if k<2 else 2 if k<5 else 3 if k<9 else 4]
+        if y in (1,12,13):c='fae698' if k>2 else 'd58a58'
+        if y>14:c=teal[1 if k<5 else 2]
+        box(x,y+10,1,1,c)
+for x in range(10,83,9):
+    oval(x,27,5,5,ink);oval(x,27,4,4,teal[1])
+    box(x-4,26,9,3,teal[2]);box(x-4,26,9,1,teal[4])
+    poly('f7ba58',x,26,x-2,28,x,30,x+2,28);box(x,27,1,2,cream)
+for x in (12,80):
+    spray(x,81,7)
+    bloom(x-2,77,'ef5361');bloom(x+3,74,'ff9963')
+trim('seedPorch',46,72)
+start('seedTable',54,25,27,14)
+oval(27,19,24,4,'2d172688')
+for x in (7,43):
+    box(x,11,5,10,ink);box(x+1,13,3,7,bark[2]);box(x+1,13,1,6,bark[4])
+pole(6,15,42,False,2)
+for i in range(3):pole(5-i,5+3*i,44+2*i,False,3)
+box(4,13,46,1,bark[5])
+# Woven bilao and two glazed bowls. A single loose seed is drawn separately.
+oval(27,9,11,5,ink);oval(27,8,10,4,'f7b853');oval(27,8,9,3,'99442a')
+for j in range(6):
+    for i in range(3):box(19+j*3+i%2,6+i*2,2,1,'cf7533')
+for x,y in ((20,8),(23,10),(30,6),(33,9),(23,6),(30,10)):
+    box(x-1,y,3,2,'773232');box(x-1,y-1,2,2,cream if x%2 else 'e3643c')
+for x,glaze in ((10,clay),(44,['213553','245898','287fc3','5eb5df','c0eef3'])):
+    oval(x,8,5,5,ink);oval(x,8,4,4,glaze[1]);box(x-3,8,5,4,glaze[3])
+    box(x-3,10,7,1,cream);oval(x,6,6,3,ink);oval(x,6,5,2,glaze[4]);oval(x,6,4,1,glaze[0])
+    for i in (-2,1):box(x+i,5,2,2,'fcac6d' if x<27 else cream)
+trim('seedTable',27,14)
+for key in ('bean','squash'):
+    start('sort_'+key,9,9,4,4)
+    if key=='bean':
+        oval(4,4,3,2,ink);box(2,3,5,3,'d8562e');box(2,3,4,1,'ffb35a')
+        box(3,4,3,1,'fff3b1');box(6,4,1,2,'983032')
+    else:
+        poly(ink,1,6,2,3,5,1,7,2,7,5,4,7,2,7)
+        poly('f3b959',2,6,3,3,6,2,6,5,4,6)
+        line(3,5,5,3,'fffcce',2)
+    trim('sort_'+key,4,4)
+# A shift in the shoulders precedes each pickup. Export the seed centre
+# from the same drawing coordinates used to place the fingertips.
+seed_grips={}
+for side,look in ((-1,'left'),(1,'right')):
+    for key,dx,dy,mood,ex,ey,hx,hy in [
+        ('seek',0,1,look,9,-10,6,-10),('bend',1,2,'blink',9,-8,4,-7),
+        ('pinch',1,2,look,8,-7,2,-6),('take',1,2,look,8,-8,2,-7),
+        ('raise',1,1,look,9,-9,5,-10),
+        ('turn',1,0,look,10,-11,8,-14),('check',0,-1,look,10,-13,10,-17),
+        ('squint',1,0,'blink',10,-13,10,-17),('show',1,0,look,11,-12,12,-15),
+        ('reach',2,1,look,12,-11,14,-13),('open',2,1,look,12,-10,15,-13),
+        ('back',1,0,'joy',10,-10,10,-11)]:
+        pose='seed_'+look+'_'+key
+        hand=(side*ex,ey,side*hx,hy)
+        other=(-side*8,-8,-side*6,-9)
+        neighbour(pose,False,dx*side,dy,mood,*((hand,other) if side<0 else (other,hand)))
+        seed_grips[pose]=[side*(hx+(-2 if key=='pinch' else 2)),hy-(0 if key=='pinch' else 2)]
+# Steps around the far end of the bench. The bun, shawl, flower print and
+# alternating sandal soles remain visible as she turns away from the path.
+for way in ('up','down','across'):
+    for j,(stride,lift) in enumerate(((0,0),(2,1),(3,0),(0,0),(-2,1),(-3,0))):
+        key='lola_walk_'+way+str(j)
+        start(key,42,47,21,41)
+        x,y=21,41-lift
+        for sign in (-1,1):
+            u=x+sign*(3 if way!='across' else 2)+stride*sign
+            v=41-(2*lift if (stride>0)==(sign>0) else 0)
+            box(u-2,v-6,5,7,ink);box(u-1,v-5,3,4,'da794b');box(u-2,v-1,4,1,'ab4c39')
+        poly(ink,x-7,y-16,x+6,y-16,x+9,y-3,x-9,y-3)
+        poly('de5074',x-6,y-15,x+5,y-15,x+7,y-4,x-7,y-4)
+        for i in (-6,-1,4):
+            box(x+i,y-6,3,2,'ff9a82');box(x+i+1,y-6,1,1,cream)
+        box(x-6,y-10,13,1,'93234a')
+        for side in (-1,1):
+            u=x+side*8+stride
+            line(x+side*6,y-13,u,y-7,ink,5);line(x+side*6,y-13,u,y-7,'ed685d',3)
+            box(u-1,y-9,3,3,'ffc080')
+            line(x+side*5,y-14,x,y-11,cream)
+        if way=='down':face_pixels(False,x,y-32,'front')
+        else:
+            oval(x,y-22,8,8,ink);oval(x,y-22,7,7,'898197')
+            oval(x,y-25,6,4,'c9c2bc');box(x-4,y-28,6,2,'efe0bc')
+            if way=='across':
+                box(x-8,y-23,5,7,'ffc080');box(x-8,y-22,2,2,ink);box(x-7,y-20,3,1,'ed8661')
+                box(x-4,y-18,2,2,cream)
+            q=x+(4 if way=='across' else 0)
+            oval(q,y-28,5,5,ink);oval(q,y-28,4,4,'aca6a6')
+            box(q-2,y-31,4,2,'efe0bc');box(q-4,y-26,9,2,'994858')
+            box(q+3,y-26,3,1,'ffc363')
+        trim(key,21,41)
+rng.setstate(saved_rng)
+
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,1904))
+    atlas=Image.new('RGBA',(512,1968))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
     # the atlas can grow vertically without changing the UI scale.
@@ -3166,7 +3304,7 @@ def pack():
         atlas.alpha_composite(pic,(x,y));meta[key]=[x,y,w,h,ax,ay]
         row[0]+=w+1
     atlas.save(ROOT/'lane.png',optimize=True)
-    (ROOT/'frames.js').write_text('// Generated by art/build.py • x, y, width, height, pivotX, pivotY\nconst FRAMES='+json.dumps(meta,separators=(',',':')).replace('],','],\n')+';\nconst ROD_GRIPS='+json.dumps(grips)+';\nconst JUN_HANDS='+json.dumps(jun_hands,separators=(',',':'))+';\nconst PAROL_GRIPS='+json.dumps(parol_grips,separators=(',',':'))+';\n')
+    (ROOT/'frames.js').write_text('// Generated by art/build.py • x, y, width, height, pivotX, pivotY\nconst FRAMES='+json.dumps(meta,separators=(',',':')).replace('],','],\n')+';\nconst ROD_GRIPS='+json.dumps(grips)+';\nconst SEED_GRIPS='+json.dumps(seed_grips,separators=(',',':'))+';\nconst JUN_HANDS='+json.dumps(jun_hands,separators=(',',':'))+';\nconst PAROL_GRIPS='+json.dumps(parol_grips,separators=(',',':'))+';\n')
 if __name__=='__main__':pack()
 
 

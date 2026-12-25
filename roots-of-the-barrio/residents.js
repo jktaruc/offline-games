@@ -84,11 +84,7 @@ function residentPose(id){
   const pin=ms<secondBlow||ms>=4810;
   return {pose,age,x:pin?20:undefined,y:ms>=firstBlow&&ms<secondBlow?-9:-11};
  }
- if(id==='lola'){
-  // Rain does the watering. Keep breathing and glancing at the flowers.
-  const t=s.weather==='rain'&&ms>=1270&&ms<4000?ms+4000:ms;
-  return {pose:reaction||beatAt(lolaBeats,t)[1],ms:reaction?0:t};
- }
+ if(id==='lola')return lolaPose(ms,reaction);
  const reverse=clock>=8000;
  const [start,pose,x,y]=beatAt(coraBeats,ms);
  const near=(start<placeAt)!==reverse;
@@ -112,6 +108,7 @@ function advanceResidents(dt,now){
  lastChoreFrame=document.hidden?undefined:now;
  if(document.hidden)return;
  if(uiOpen){
+  if(seedLesson)advanceSeeds(ms,now);
   if(vigil)advanceVigil(ms,now);
   if(sighting)advanceSight(ms,now);
   if(porch)advancePorch(ms,now);
@@ -129,6 +126,7 @@ function advanceResidents(dt,now){
    active=Math.max(0,gratitude.ms-1250);
    gratitude=null;
   }
+  if(id==='lola')active=advanceLola(active);
   if(id==='jun')active=advanceBank(active);
   neighbours[id]=(neighbours[id]+active)%(id==='cora'?16000:8000);
  }
@@ -140,11 +138,15 @@ function branchPose(ms){
  if(t<150||t>=460&&t<630)return 1;
  return t<310||t>=720?2:0;
 }
-function drawLola(x,y,{pose,ms}){
- const bend=branchPose(ms);
- shadow(x+25,y+3,10,3);
- sprite('sampaguita_'+bend,x+25,y+3);
- sprite('lola_'+pose,x,y);
+function drawLola(x,y,{pose,ms,mirror}){
+ const pot=npcs[0],pouring=s.weather!=='rain'&&!lolaTravel;
+ shadow(pot.x+25,pot.y+3,10,3);
+ sprite('sampaguita_'+(pouring?branchPose(ms):0),pot.x+25,pot.y+3);
+ if(mirror){
+  ctx.save();ctx.translate(2*Math.round(x),0);ctx.scale(-1,1);
+  sprite('lola_'+pose,x,y);ctx.restore();
+ }else sprite('lola_'+pose,x,y);
+ if(!pouring)return;
  for(let i=0;i<4;i++){
   const age=ms-pourAt-i*230;
   if(age<0||age>=dropTime+170)continue;
@@ -209,7 +211,11 @@ function residentHit(n,x,y){
  }
  if(n.id==='lila')return dx>=9&&dx<=29&&dy>=-20&&dy<=4;
  if(n.id==='nestor')return dx>=9&&dx<=39&&dy<=4&&dy>=(dx<=23?-24:-13);
- if(n.id==='lola')return dx>=13&&dx<=36&&dy>=-22&&dy<=4;
+ if(n.id==='lola'){
+  const pot=npcs[0];
+  return x>=pot.x+13&&x<=pot.x+36&&y>=pot.y-22&&y<=pot.y+4||
+   (s.weather==='rain'||lolaTravel>0)&&Math.abs(x-seedPorch.x)<=24&&y>=seedPorch.y-12&&y<=seedPorch.y+8;
+ }
  if(n.id==='cora')return dx<=-13&&dx>=-30&&dy>=-26&&dy<=2;
  return false;
 }

@@ -5,7 +5,7 @@ const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),mea
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','diwata.js','environment.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','diwata.js','environment.js','seedporch.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -806,6 +806,80 @@ assert.equal(run('bank.position'),700);
 run('s.weather="sun";advanceResidents(.9)');
 assert(run('!walkingBank()&&junPosition().y===459&&junPosition().x===720'));
 console.log('PASS rainy station, both baskets, guide and return at 30/60/120 Hz, slow and hidden frames, safe old position, dry return and firefly opacity.');
+
+// Neither weather nor the background seeds can award anything. Compare
+// continuous motion with exact visual contact samples and a single late frame.
+const toPorch='closePanel();'+startWalk+'gratitude=null;s.day=3;resetLola();sleep();';
+const offerSeeds='player.x=328;player.y=296;actNearby();sortWithLola();';
+for(const hz of [30,60,120]){
+ run(toPorch);
+ const bag=run('JSON.stringify(s)'),count=writes;
+ let lastPoint=run('lolaPosition()');
+ for(let i=1;i<=hz*10.4;i++){
+  const p=run('advanceResidents(1/'+hz+');lolaPosition()');
+  assert(Math.hypot(p.x-lastPoint.x,p.y-lastPoint.y)<=33/hz+.00001);
+  assert(run('passable(lolaPosition().x,lolaPosition().y)&&FRAMES["lola_"+residentPose("lola").pose]'));
+  if(i===hz*2.4)assert(run('lolaTravel===porchMs&&neighbours.lola<1e-5'));
+  if(i===hz*3.4||i===hz*7.4)assert(run('residentPose("lola").pose.endsWith("_pinch")'));
+  if(i===hz*5||i===hz*9)assert(run('residentPose("lola").ms===seedContact'));
+  lastPoint=p;
+ }
+ assert.equal(run('JSON.stringify(s)'),bag);assert.equal(writes,count);
+ run(offerSeeds);
+ assert(run('s.metLola&&s.trust.lola===1&&s.time===428&&lolaLine("").includes("pechay")'));
+ const began=writes;
+ run('seedLesson.choices[0].onclick();seedLesson.choices[1].onclick();seedLesson.choices[1].onclick()');
+ run('for(let i=0;i<'+hz*1.5+';i++)advanceResidents(1/'+hz+')');
+ assert(run('!seedLesson.right&&!seedLesson.moving&&!s.seedDay&&amt("seed_sitaw")===2'));
+ run('seedLesson.choices[0].onclick()');
+ for(let i=1;i<=hz*1.5;i++){
+  run('advanceResidents(1/'+hz+')');
+  assert.equal(run('amt("seed_sitaw")'),i/hz<1.14?2:3);
+ }
+ run('seedLesson.choices[0].onclick();advanceResidents(3);closePanel();s=load();resetLola()');
+ assert.equal(writes,began+1);
+ assert(run('s.seedDay===4&&amt("seed_sitaw")===3&&s.energy===100&&s.time===428&&s.trust.lola===1&&s.plots[0].watered'));
+ run('actNearby();sortWithLola()');
+ assert(run('!seedLesson&&s.time===428&&amt("seed_sitaw")===3'));
+}
+run(`{
+ for(let ms=0;ms<8000;ms++){
+  neighbours.lola=ms;
+  const a=residentPose('lola'),seeds=[];
+  seedTableParts(a,(k,x,y)=>{if(!FRAMES[k])throw Error(k);if(k!=='seedTable')seeds.push([k,x,y])});
+  if(seeds.length!==Number(ms%4000<2780))throw Error('loose seed at '+ms);
+  if(ms%4000===1000&&seeds[0][1]!==0)throw Error('missed tray');
+  if(ms%4000===2600&&(seeds[0][1]!== (ms<4000?-17:17)||seeds[0][2]!==-8))throw Error('missed bowl');
+ }
+}`);
+run(toPorch+'advanceResidents(1);uiOpen=true;advanceResidents(6);uiOpen=false;document.hidden=true;advanceResidents(6);document.hidden=false');
+assert(run('lolaTravel===1000'));
+run('advanceResidents(3);draw();');
+assert(run('lolaTravel===porchMs&&residentPose("lola").ms===1600&&!passable(357,279)&&passable(278,284)'));
+run(offerSeeds+'seedLesson.choices[1].onclick();advanceResidents(4);seedLesson.choices[0].onclick();document.hidden=true;advanceResidents(20);document.hidden=false;advanceResidents(1.139)');
+assert(run('!s.seedDay&&amt("seed_sitaw")===2'));
+const abandonedSeed=run('seedLesson.choices[0].onclick');
+run('closePanel()');abandonedSeed();
+run('advanceResidents(2);'+offerSeeds+'seedLesson.choices[1].onclick();advanceResidents(4);seedLesson.choices[0].onclick();s.weather="sun";advanceResidents(3)');
+assert(run('!seedLesson&&!s.seedDay&&amt("seed_sitaw")===2'));
+run('s.weather="rain";'+offerSeeds+'seedLesson.choices[1].onclick();advanceResidents(4);seedLesson.choices[0].onclick();advanceResidents(1.139)');
+assert(run('!s.seedDay'));
+run('advanceResidents(.001);closePanel();advanceResidents(5)');
+assert(run('load().seedDay===4&&amt("seed_sitaw")===3&&migrate({...s,seedDay:5})===null'));
+run('s.harvested=2');
+assert(run('lolaLine("").includes("share")'));
+run('sleep();advanceResidents(.6);s.weather="rain";advanceResidents(.2)');
+assert(run('lolaTravel===2000'));
+run('s.weather="sun";advanceResidents(2);player.x=355;player.y=279;keys.s=true;for(let i=0;i<12;i++)moveFarmer(.02);keys={}');
+assert(run('lolaTravel===0&&passable(player.x,player.y)&&player.y>284&&lolaLine("").includes("sun")'));
+run('s.day=7;sleep();advanceResidents(3)');
+assert(run('lolaLine("").includes("Nestor")'));
+run('s.bridge=true;s.time=1080;');
+assert(run('lolaLine("").includes("balete")'));
+run('s.spirit=true;'+offerSeeds+'seedLesson.choices[1].onclick();advanceResidents(8);seedLesson.choices[0].onclick();advanceResidents(5)');
+assert(run('load().seedDay===8&&amt("seed_sitaw")===4&&s.spirit&&s.bridge'));
+console.log('PASS Lola walk, seed contacts, porch exit, rain lines, 30/60/120 Hz, interruption, one gift per wet day, reload and old v1.');
+
 
 run('closePanel();s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
 

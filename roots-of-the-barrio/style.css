@@ -350,3 +350,15 @@
  #vowScene .eyebrow,#vowScene h2{grid-column:1/-1}
  #vowLine{margin-top:0}
 }
+
+#seedArt{display:block;margin:auto;width:296px;max-width:100%;height:auto;image-rendering:pixelated;border-radius:8px;background:#618878}
+#seedNote{min-height:2.7em}
+#seedNote~button.choice{min-height:48px}
+#seedNote~button[hidden]{display:none}
+@media(max-height:620px) and (orientation:landscape){
+ #seedArt{float:left;width:34%;max-width:178px;margin-right:12px}
+ #seedNote~button.choice{width:60%}
+}
+@media(max-width:380px) and (orientation:portrait){
+ #seedArt{width:148px}
+}
