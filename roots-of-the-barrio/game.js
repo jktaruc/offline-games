@@ -8,6 +8,16 @@ const items={...Object.fromEntries(Object.entries(crops).map(([k,v])=>[k,{name:v
 const tools=[['hand','Hand'],['hoe','Hoe'],['water','Water'],['seed','Seeds'],['rod','Rod']];
 // iPadOS Safari added Object.hasOwn after the shared pointer API.
 const owns=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
+// Production target: Safari 15 / iOS 15. The same unbundled Canvas 2D
+// scripts ship everywhere, with one CSS-sized bitmap even on Retina.
+const EFFECTS='ronin-roots-barrio-effects-v1';
+let lowEffects=navigator.hardwareConcurrency<=2||navigator.deviceMemory<=2||
+ (navigator.maxTouchPoints>0&&Math.max(window.screen.width,window.screen.height)<=1024);
+try{
+ const pref=localStorage.getItem(EFFECTS);
+ if(pref==='low'||pref==='standard')lowEffects=pref==='low';
+}catch{/* Gameplay remains available when preferences are blocked. */}
+$('game').classList.toggle('low-effects',lowEffects);
 const canCarry=k=>typeof k==='string'&&owns(FRAMES,'load_'+k);
 let blank=()=>({version:VERSION,day:1,time:420,coins:150,energy:100,x:326,y:328,tool:'hand',inv:{seed_pechay:4,seed_sitaw:2},plots:Array.from({length:9},(_,i)=>i<2?{crop:'pechay',growth:1,watered:false,tilled:true}:i===2?{crop:'sitaw',growth:0,watered:false,tilled:true}:{crop:null,growth:0,watered:false,tilled:i<6}),trust:{},talked:{},gifts:{},gathered:{},harvested:0,metLola:false,bridge:false,spirit:false,fishCaught:0,cooked:0,donations:0,projects:0,weather:'sun'});
 // v1 stays readable by the published build. Only fill missing fields.
@@ -125,9 +135,10 @@ function interactionReach(t){return riverSpot(t)?riverReach:t.type==='plot'?reac
 function near(range=32){return targets().sort((a,b)=>dist(a,player)-dist(b,player)).find(t=>dist(t,player)<=Math.min(range,interactionReach(t)))}
 function openPanel(html){conversation=null;stopWork();resetGait();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
 function closePanel(){
- const talking=!!conversation;
  conversation=null;uiOpen=false;$('modal').classList.add('hidden');
- if(talking)actionButton.focus({preventScroll:true});
+ // Resolve focus before starting a route or an action. Otherwise a deferred
+ // blur from the hidden choice can reset the next cast, stroke or walk.
+ actionButton.focus({preventScroll:true});
 }
 $('closeBtn').onclick=closePanel;$('modal').addEventListener('pointerdown',e=>{if(e.target===$('modal'))closePanel()})
 function button(text,fn,opts={}){let b=document.createElement('button');b.className='choice'+(opts.primary?' primary':'');b.textContent=text;if(opts.icon)b.insertAdjacentHTML('afterbegin',icon(opts.icon));b.disabled=!!opts.disabled;b.onclick=fn;$('panelContent').append(b);return b}
@@ -198,8 +209,6 @@ function inventory(){
   if(s.carried===k)delete s.carried;
   else s.carried=k;
   closePanel();
-  // Resolve the hidden card's blur now, before the next movement key.
-  actionButton.focus({preventScroll:true});
   save();
   $('gardenResult').textContent=(s.carried?'Carrying ':'Put away ')+items[k].name+'.';
  });
@@ -208,7 +217,19 @@ function inventory(){
 }
 function mapMenu(){openPanel('<div class="eyebrow">BARANGAY MAP</div><h2>Where to?</h2><p>Choose a destination and walk there automatically.</p><div id="mapList" class="map-list"></div>');let locs=[['🏡 Your home',houseTarget('home')],['🥬 Garden',plots[0]],['🛒 Sari-sari store',houseTarget('shop')],['🍲 Eatery',houseTarget('eatery')],['💬 Lola Ising',{...npcs[0],...npcPosition(npcs[0]),type:'npc'}],['🪚 Mang Nestor',{...npcs[1],...npcPosition(npcs[1]),type:'npc'}],['🎋 Bamboo grove',bamboos.find(b=>!s.gathered[b.id])||bamboos[0]],['🎣 River',specials[1]],['🤝 Barangay hall',houseTarget('hall')],['🌳 Balete tree',specials[2]]];for(const [label,t] of locs){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{closePanel();moveTo(t,null)};$('mapList').append(b)}}
 function houseTarget(id){let h=houses.find(h=>h.id===id);return {...h.door,type:'house',name:h.name,id:h.id}}
-function menu(){openPanel('<div class="eyebrow">RONIN LAB · PLAYABLE PROTOTYPE</div><h2>Roots of the Barrio</h2><p>Make a little home, grow a garden, help your neighbours and discover the spirit of the forest.</p><p>Tap places to walk. Tap a villager, crop or building to interact. Use the joystick or WASD, and the action button or E. '+(saveWarning?'Saving paused. '+saveWarning:'Your progress saves on this device.')+'</p>');button('Resume game',closePanel,{primary:true});button('Save progress',()=>{notify(save()?'Progress saved.':'Could not save on this device.');closePanel()});button('Start over',()=>{openPanel('<h2>Start a new life?</h2><p>This will replace your current local save.</p>');button('Yes, start over',()=>{
+function menu(){openPanel('<div class="eyebrow">RONIN LAB · PLAYABLE PROTOTYPE</div><h2>Roots of the Barrio</h2><p>Make a little home, grow a garden, help your neighbours and discover the spirit of the forest.</p><p>Tap places to walk. Tap a villager, crop or building to interact. Use the joystick or WASD, and the action button or E. '+(saveWarning?'Saving paused. '+saveWarning:'Your progress saves on this device.')+'</p>');button('Resume game',closePanel,{primary:true});button('Save progress',()=>{notify(save()?'Progress saved.':'Could not save on this device.');closePanel()});
+ const option=button('',()=>{
+  lowEffects=!lowEffects;
+  $('game').classList.toggle('low-effects',lowEffects);
+  try{localStorage.setItem(EFFECTS,lowEffects?'low':'standard')}catch{/* This session only. */}
+  showEffects();
+ });
+ function showEffects(){
+  option.textContent='Low effects · '+(lowEffects?'On':'Off');
+  option.setAttribute('aria-pressed',String(lowEffects));
+ }
+ showEffects();
+ button('Start over',()=>{openPanel('<h2>Start a new life?</h2><p>This will replace your current local save.</p>');button('Yes, start over',()=>{
  if(protectedSave!==null){
   try{localStorage.setItem(STORE+'-before-reset',protectedSave)}
   catch{openPanel('<h2>Save kept</h2><p>There was no space for a backup.</p>');return}
@@ -325,7 +346,7 @@ function drawPerson(n,isPlayer=false){
 function label(text,x,y,color='#fff4ce'){ctx.font='bold 8px system-ui';ctx.textAlign='center';let ww=ctx.measureText(text).width+8;rect(ctx,x-ww/2,y-9,ww,12,'#304a39dd');ctx.fillStyle=color;ctx.fillText(text,Math.round(x),Math.round(y))}
 function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRect(0,0,cvs.width,cvs.height);ctx.imageSmoothingEnabled=false;ctx.setTransform(zoom,0,0,zoom,-Math.round(camera.x*zoom),-Math.round(camera.y*zoom));ctx.drawImage(ground,0,0);
  // water ripples
- for(let i=0;i<24;i++){let y=140+i*28,x=772+Math.sin(y*.015)*12+(i*13%37)+Math.sin(elapsed*.9+i)*3;rect(ctx,x,y,6+(i%3)*3,1,'#c7fff2ae')}
+ for(let i=0;i<24;i+=lowEffects?2:1){let y=140+i*28,x=772+Math.sin(y*.015)*12+(i*13%37)+Math.sin(elapsed*.9+i)*3;rect(ctx,x,y,6+(i%3)*3,1,'#c7fff2ae')}
  for(let i=0;i<s.plots.length;i++)drawPlot(s.plots[i],i);
  const target=gardenTarget();
  if(target?.type==='plot'&&!uiOpen)markPlot(target);
@@ -363,7 +384,7 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
  if(s.time>960)evening();
  gardenEffects();
  ctx.setTransform(1,0,0,1,0,0);
- if(s.weather==='rain'){ctx.strokeStyle='#c6e0d866';ctx.lineWidth=1;for(let i=0;i<80;i++){let x=(i*83+elapsed*220)%cvs.width,y=(i*111+elapsed*440)%cvs.height;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+6,y+13);ctx.stroke()}}
+ if(s.weather==='rain'){ctx.strokeStyle='#c6e0d866';ctx.lineWidth=1;for(let i=0;i<(lowEffects?28:80);i++){let x=(i*83+elapsed*220)%cvs.width,y=(i*111+elapsed*440)%cvs.height;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+6,y+13);ctx.stroke()}}
 }
 function passable(x,y){if(x<22||y<162||x>W-22||y>H-22)return false;if(inRiver(x,y)&&!(s.bridge&&Math.abs(y-328)<12))return false;
  if(!s.bridge&&x>753&&x<833&&Math.abs(y-328)<18)return false;
@@ -444,6 +465,12 @@ window.RoninMobileInput.bindPointers($('joystick'),{down:e=>{if(joyPointer!==nul
 document.addEventListener('ronin:input-reset',()=>{lastChoreFrame=undefined;keys={};path=[];pending=null;clearJoystick();stopWork(true);resetGait();save()});
 window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='escape'){if(uiOpen)closePanel();else if(work?.kind==='cast')stopWork();else menu();return}if(uiOpen||e.target?.closest?.('input,select,textarea,[contenteditable]')||k===' '&&e.target?.closest?.('button'))return;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(!e.repeat&&(k==='e'||k===' '))actNearby();if(!e.repeat&&k==='i')inventory();if(!e.repeat&&k==='m')mapMenu();if(!e.repeat&&Number(k)>=1&&Number(k)<=5)selectTool(tools[Number(k)-1][0])});window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 // Gameplay-only browser gesture handling is supplied by the shared Ronin mobile-input runtime.
+// On short tablet windows Safari's bars otherwise put the third garden
+// row under the toolbelt. Use the same anchor on resize and while following.
+let viewBias=0;
+function cameraTop(){
+ return clamp(player.y-(vh/2-viewBias)/zoom,0,Math.max(0,H-vh/zoom));
+}
 function resize(){
  const r=cvs.getBoundingClientRect();
  // A multitasking divider can move the controls without an orientation event.
@@ -451,15 +478,18 @@ function resize(){
   window.RoninMobileInput.active?.release('resize');
  }
  vw=Math.max(1,Math.round(r.width));vh=Math.max(1,Math.round(r.height));
- cvs.width=vw;cvs.height=vh;
+ // Setting either bitmap dimension clears it, even for repeated resize events.
+ if(cvs.width!==vw)cvs.width=vw;
+ if(cvs.height!==vh)cvs.height=vh;
  // Use the current window, including Split View. Keep the scale stable
  // through a tablet rotation and fill tall windows all the way to the edge.
- const tablet=navigator.maxTouchPoints>0&&vw>=900&&vh>=700;
+ const tablet=navigator.maxTouchPoints>0&&vw>=744&&vh>=560;
  $('game').classList.toggle('tablet',tablet);
+ viewBias=tablet?clamp((754-vh)/2,0,88):0;
  zoom=tablet?2:vw<=680&&vh>510?clamp(vw/235,1.45,1.8):clamp(Math.min(vw/620,vh/370),1.45,2.2);
  zoom=Math.max(zoom,vw/W,vh/H);
  camera.x=clamp(player.x-vw/(2*zoom),0,Math.max(0,W-vw/zoom));
- camera.y=clamp(player.y-vh/(2*zoom),0,Math.max(0,H-vh/zoom));
+ camera.y=cameraTop();
  ctx.imageSmoothingEnabled=false;
 }
 window.addEventListener('resize',resize);resize();
@@ -507,7 +537,7 @@ function update(dt,now){
  advanceResidents(dt,now);
  advanceWork(dt,now);
  moveFarmer(dt);
- let aimX=clamp(player.x-vw/(2*zoom),0,Math.max(0,W-vw/zoom)),aimY=clamp(player.y-vh/(2*zoom),0,Math.max(0,H-vh/zoom));camera.x+=(aimX-camera.x)*Math.min(1,dt*8);camera.y+=(aimY-camera.y)*Math.min(1,dt*8);
+ let aimX=clamp(player.x-vw/(2*zoom),0,Math.max(0,W-vw/zoom)),aimY=cameraTop();camera.x+=(aimX-camera.x)*Math.min(1,dt*8);camera.y+=(aimY-camera.y)*Math.min(1,dt*8);
  // At the west edge the camera cannot centre the farmer under the journal.
  $('quest').classList.toggle('clear-grove',player.x<220);
  let t=gardenTarget(),labelText='Interact',ic='hand',hint='';

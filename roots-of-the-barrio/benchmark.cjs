@@ -78,6 +78,7 @@ async function run(browser){
    assert(await p.evaluate('!findPath(specials[2]) && !passable(278,242)'));
    for(const id of ['bamboo0','bamboo1','bamboo2','nestor'])await visit(id);
    await p.getByText(/^Restore bridge/).click();
+   assert(await p.evaluate('s.bridge && !uiOpen && document.activeElement===actionButton'));
    await shot('restored');
    await visit('fish');
    await p.waitForFunction(()=>{if(readyToReel()&&inZone(work.pos)){$('actionBtn').click();return true}});

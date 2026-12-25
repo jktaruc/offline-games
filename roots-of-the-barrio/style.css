@@ -160,7 +160,7 @@
  #portrait ~ .eyebrow{font-size:10px;letter-spacing:.04em;padding-right:34px}
 }
 
-/* Larger touch windows, including iPad Air and Pro in both orientations.
+/* Tablet touch windows in both orientations, including Safari with bars visible.
    Use the regular compact controls when multitasking narrows the viewport. */
 .tablet .hud{padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}
 .tablet .round,.tablet .panel-close{width:46px;height:46px}
@@ -189,6 +189,31 @@
 @media(min-width:900px) and (max-width:1239px){
  .tablet .area{top:calc(83px + env(safe-area-inset-top))}
 }
+/* Mini 4 portrait and short landscape windows. Keep both thumb zones
+   clear of the tools even with Safari bars or an attached trackpad. */
+@media(max-width:899px),(max-height:799px){
+ .tablet .hud{padding: max(10px,env(safe-area-inset-top)) 16px 8px;gap:10px}
+ .tablet .brand-mark,.tablet .brand small{display:none}
+ .tablet .brand h1{font-size:20px}
+ .tablet .status>div{padding:5px 8px}
+ .tablet .area{top:calc(72px + env(safe-area-inset-top));font-size:15px}
+ .tablet .quest{left:16px;top:calc(82px + env(safe-area-inset-top));width:230px;padding:12px}
+ .tablet .quest p{font-size:14px}
+ .tablet .quest h2{font-size:18px}
+ .tablet .quest.clear-grove{left:auto;right:16px}
+ .tablet .joystick,.tablet .controls{bottom:max(18px,calc(8px + env(safe-area-inset-bottom)))}
+ .tablet .joystick{left:18px;width:106px;height:106px}
+ .tablet .stick{width:48px;height:48px;left:27px;top:27px}
+ .tablet .controls{left:134px;right:18px}
+ .tablet .toolbelt{padding:6px;gap:5px}
+ .tablet .tool{width:56px;height:60px}
+ .tablet .small-action{width:50px;height:54px}
+ .tablet .tool small,.tablet .small-action small{font-size:12px}
+ .tablet .action{width:84px;height:84px}
+ .tablet .action b{font-size:13px}
+ .tablet .hint{bottom:calc(116px + env(safe-area-inset-bottom))}
+ .tablet #fishMeter:not([hidden]){bottom:calc(150px + env(safe-area-inset-bottom))}
+}
 /* Safari versions predating :is() and flex gaps. The shared Ronin binder
    still owns gestures. Native menu content remains selectable and scrollable. */
 @supports not (inset:0){
@@ -199,3 +224,8 @@
  .status>div>span{margin-right:4px}
  .brand-mark{margin-right:8px}
 }
+
+/* The low preset leaves the work and feedback layers at native resolution. */
+.low-effects .vignette{display:none}
+.low-effects .modal{-webkit-backdrop-filter:none;backdrop-filter:none;background:#142c23d6}
+.low-effects .panel button[aria-pressed=true]{background:#365e4b;color:#fff3d3}

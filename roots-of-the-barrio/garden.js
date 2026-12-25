@@ -65,9 +65,6 @@ function chooseSeed(plot){
   const choice=button(label,()=>{
    if(!uiOpen||choice.isConnected===false)return;
    closePanel();
-   // Move focus out of the hidden dialog now. A deferred blur from the
-   // chooser would otherwise reset input after the new stroke begins.
-   actionButton.focus({preventScroll:true});
    doPlot(plot,id);
   },{primary:true,icon:id});
  }

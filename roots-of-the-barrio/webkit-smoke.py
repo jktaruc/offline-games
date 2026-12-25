@@ -1,0 +1,151 @@
+"""Production WebKitGTK smoke test. Run on a display or with xvfb-run.
+Requires Python 3, PyGObject, GTK 3 and WebKit2 4.1. No game dependencies.
+GTK has no iOS digitizer. Two synthetic DOM contacts exercise the Ronin binder.
+"""
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+from threading import Thread
+import sys
+import time
+
+import gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('WebKit2', '4.1')
+from gi.repository import GLib, Gtk, Gdk, WebKit2
+
+class GameFiles(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(Path(__file__).resolve().parent.parent), **kwargs)
+
+    def log_message(self, *args):
+        pass
+
+def wait_until(predicate, seconds=12):
+    limit = time.monotonic() + seconds
+    loop = GLib.MainContext.default()
+    while not predicate():
+        if time.monotonic() > limit:
+            raise TimeoutError('WebKit did not reach expected game state')
+        loop.iteration(False)
+        time.sleep(.004)
+
+def js(expression):
+    answers = []
+    def read(view, result):
+        try:
+            answers.append(json.loads(view.evaluate_javascript_finish(result).to_string()))
+        except Exception as error:
+            answers.append(error)
+    view.evaluate_javascript('JSON.stringify((' + expression + ') ?? null)', -1, None, None, None, read)
+    wait_until(lambda: answers)
+    if isinstance(answers[0], Exception):
+        raise RuntimeError(expression) from answers[0]
+    return answers[0]
+
+def expect(condition):
+    try:
+        wait_until(lambda: js(condition))
+    except TimeoutError:
+        print('Observed', js('[innerWidth,innerHeight,document.readyState,window.faults,location.href]'))
+        raise AssertionError(condition) from None
+
+def snapshot(name):
+    if len(sys.argv) < 2:
+        return
+    folder = Path(sys.argv[1])
+    folder.mkdir(parents=True, exist_ok=True)
+    # Allow the compositor to present the new orientation or dialogue.
+    settle = time.monotonic() + .35
+    wait_until(lambda: time.monotonic() >= settle)
+    width, height = window.get_size()
+    image = Gdk.pixbuf_get_from_window(window.get_window(), 0, 0, width, height)
+    image.savev(str(folder / ('webkit-'+name+'.png')), 'png', [], [])
+
+
+def choice(prefix):
+    js(f"Array.from(document.querySelectorAll('.choice')).find(b=>b.textContent.startsWith({json.dumps(prefix)})).click()")
+
+def run(base):
+    view.load_uri(base)
+    wait_until(lambda: view.get_uri() == base and not view.is_loading())
+    expect('typeof elapsed==="number" && elapsed>0 && vw===768 && vh===1024')
+    expect("lowEffects && !Object.hasOwn && zoom===2 && !saveWarning")
+    print('WebKitGTK', WebKit2.get_major_version(), WebKit2.get_minor_version(),
+          WebKit2.get_micro_version(), 'portrait', js('[vw,vh,typeof navigator.serviceWorker]'), flush=True)
+    expect('!!navigator.serviceWorker?.controller')
+    snapshot('arrival')
+    # Walk by tapping the visible flowerpot, then greet Lola.
+    js('tapAt(397,318)')
+    expect('s.metLola && conversation?.id==="lola" && conversation.ms>180')
+    js('$("closeBtn").click()')
+    # Keep one contact on each control. Changing orientation cancels both.
+    js('contact("joystick","pointerdown",11,14)')
+    js('contact("actionBtn","pointerdown",12)')
+    expect('joyPointer===11 && pressedAction?.id===12')
+    window.resize(1024, 768)
+    expect('vw===1024 && vh===768 && zoom===2 && joyPointer===null && !pressedAction && !uiOpen')
+    snapshot('landscape')
+    js('tapAt(240,385)')
+    expect('s.harvested===1 && amt("pechay")===1 && !work && s.energy===97')
+    js('tapAt(495,268)')
+    expect('conversation?.id==="cora"')
+    snapshot('talk')
+    choice('Visit sari-sari')
+    window.resize(1024, 620)
+    expect("vh===620 && document.querySelector('.panel').scrollHeight>document.querySelector('.panel').clientHeight")
+    js("document.querySelector('.panel').scrollTop=200")
+    expect("document.querySelector('.panel').scrollTop>0 && getComputedStyle(document.querySelector('.panel')).touchAction==='auto'")
+    choice('Sell produce')
+    choice('Pechay')
+    expect('s.coins===172 && !amt("pechay") && !s.carried')
+    js('$("closeBtn").click()')
+    js('$("menuBtn").click()')
+    choice('Low effects')
+    expect('!lowEffects')
+    choice('Low effects')
+    expect('lowEffects')
+    choice('Save progress')
+    expect('!uiOpen && load().coins===172 && window.faults.length===0')
+    # Removing the actual loopback server verifies the worker owns the query reload.
+    server.shutdown()
+    server.server_close()
+    window.resize(768, 1024)
+    view.load_uri(base+'?v=offline')
+    wait_until(lambda: view.get_uri() == base+'?v=offline' and not view.is_loading())
+    expect('typeof elapsed==="number" && elapsed>0 && !saveWarning && vw===768 && vh===1024')
+    expect('s.metLola && s.trust.cora===1 && s.coins===172 && s.harvested===1 && !amt("pechay") && lowEffects')
+    js('tapAt(495,268)')
+    expect('conversation?.id==="cora" && conversation.ms>=300 && window.faults.length===0')
+    print('PASS low effects, two contacts, rotation, harvest and sale, scrolling, save, offline reload and talk')
+
+server = ThreadingHTTPServer(('127.0.0.1', 0), GameFiles)
+Thread(target=server.serve_forever, daemon=True).start()
+manager = WebKit2.UserContentManager()
+manager.add_script(WebKit2.UserScript.new("""
+delete Object.hasOwn;
+Object.defineProperty(navigator,'maxTouchPoints',{value:5});
+Object.defineProperty(navigator,'hardwareConcurrency',{value:2});
+window.faults=[];
+window.addEventListener('error',e=>faults.push(e.message));
+window.addEventListener('unhandledrejection',e=>faults.push(String(e.reason)));
+window.tapAt=(x,y)=>document.getElementById('world').dispatchEvent(new MouseEvent('click',{
+ bubbles:true,clientX:Math.round((x-camera.x)*zoom),clientY:Math.round((y-camera.y)*zoom)
+}));
+window.contact=(id,type,pointerId,shift=0)=>{
+ const target=document.getElementById(id), r=target.getBoundingClientRect();
+ target.dispatchEvent(new PointerEvent(type,{pointerType:'touch',pointerId,bubbles:true,
+ cancelable:true,buttons:1,clientX:r.x+r.width/2+shift,clientY:r.y+r.height/2}));
+};
+""", WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
+window = Gtk.Window()
+window.set_default_size(768, 1024)
+view = WebKit2.WebView.new_with_user_content_manager(manager)
+window.add(view)
+window.show_all()
+try:
+    run('http://127.0.0.1:'+str(server.server_port)+'/roots-of-the-barrio/')
+finally:
+    window.destroy()
+    server.shutdown()
+    server.server_close()
