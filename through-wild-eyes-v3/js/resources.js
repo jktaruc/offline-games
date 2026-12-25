@@ -18,15 +18,16 @@
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 export const FOOD = {
-  blossom: { label: 'Eucalypt blossom', verb: 'Feed on blossom', species: 'flyingfox', gives: { food: 30, energy: 10 }, uses: 3, renewH: 3, contact: 'hang' },
-  fig: { label: 'Native figs', verb: 'Eat figs', species: 'flyingfox', gives: { food: 35, water: 8 }, uses: 4, renewH: 4, contact: 'hang' },
+  blossom: { label: 'Eucalypt blossom', verb: 'Feed on blossom', species: ['flyingfox', 'possum'], gives: { food: 30, energy: 10 }, uses: 3, renewH: 3, contact: 'hang' },
+  fig: { label: 'Native figs', verb: 'Eat figs', species: ['flyingfox', 'possum'], gives: { food: 35, water: 8 }, uses: 4, renewH: 4, contact: 'hang' },
   lawn: { label: 'Seeds and roots in the grass', verb: 'Forage', species: ['cockatoo', 'duck'], gives: { food: 18 }, uses: 5, renewH: 6, contact: 'ground' },
   gumnut: { label: 'Gum nuts', verb: 'Eat gum nuts', species: 'cockatoo', gives: { food: 24 }, uses: 4, renewH: 8, contact: 'ground|perch' },
   water: { label: 'River water', verb: 'Drink', species: ['cockatoo', 'duck', 'ibis'], gives: { water: 40 }, uses: 99, renewH: 0, contact: 'ground|swim' },
   scraps: { label: 'Picnic scraps', verb: 'Grab scraps', species: ['cockatoo', 'ibis'], gives: { food: 26 }, uses: 3, renewH: 0, contact: 'ground', junkFor: ['ibis'] },
   grubs: { label: 'Worms and grubs in the soil', verb: 'Probe', species: 'ibis', gives: { food: 20 }, uses: 5, renewH: 6, contact: 'ground' },
   shallows: { label: 'Crayfish and insects in the shallows', verb: 'Probe', species: 'ibis', gives: { food: 28, water: 10 }, uses: 4, renewH: 5, contact: 'wade' },
-  bin: { label: 'A park bin', verb: 'Raid the bin', species: 'ibis', gives: { food: 30 }, uses: 3, renewH: 3, contact: 'ground', junkFor: ['ibis'] },
+  bin: { label: 'A park bin', verb: 'Raid the bin', species: ['ibis', 'possum'], gives: { food: 30 }, uses: 3, renewH: 3, contact: 'ground', junkFor: ['ibis', 'possum'] },
+  leaves: { label: 'Fresh eucalypt leaves', verb: 'Eat leaves', species: 'possum', gives: { food: 18, water: 6 }, uses: 4, renewH: 8, contact: 'perch' },
   sticks: { label: 'Fallen sticks', verb: 'Pick up a stick', species: 'ibis', gives: {}, uses: 6, renewH: 12, contact: 'ground' },
   weed: { label: 'Water plants and seeds', verb: 'Dabble', species: 'duck', gives: { food: 22 }, uses: 5, renewH: 5, contact: 'swim' },
 };
@@ -88,6 +89,14 @@ export class Resources {
           wd.push(add('weed', { x, z, y: env.waterLevel, r: 2.6 })); break; } }
     }
     // ibis (Phase 7): grubs under lawns, shallows along the banks, park bins beside paths, fallen sticks under trees
+    // possum: young eucalypt leaves in the gums round its den (eaten up in the branches), and a few flowering gums
+    const pa = anchors.possum;
+    if (pa) {
+      const lv = [];
+      const byNear = gums.filter(i => near(trees[i], pa, 0, 260)).sort((i, j) => Math.hypot(trees[i].x - pa.x, trees[i].z - pa.z) - Math.hypot(trees[j].x - pa.x, trees[j].z - pa.z));
+      for (const i of byNear) { const o = trees[i]; if (lv.length >= 30) break; if ((lv.length < 14 || rnd() < 0.6) && !lv.some(n => n.tree === i)) lv.push(add('leaves', { tree: i, x: o.x, z: o.z, y: o.y + HT[o.t] * o.s * 0.6, r: RT[o.t] * o.s })); }
+      let nb = 0; for (const i of gums) { const o = trees[i]; if (nb >= 4) break; if (near(o, pa, 15, 200) && !this.nodes.some(n => n.kind === 'blossom' && n.tree === i) && this.nodes.filter(n => n.kind === 'blossom').every(n => Math.hypot(n.x - o.x, n.z - o.z) > 30)) { add('blossom', { tree: i, x: o.x, z: o.z, y: o.y + HT[o.t] * o.s * 0.72, r: RT[o.t] * o.s }); nb++; } }
+    }
     const ia = anchors.ibis;
     if (ia) {
       const gr = [];
@@ -169,6 +178,7 @@ export class Resources {
       if (st === 'swim' && F.contact.includes('swim') && n.kind !== 'water' && Math.hypot(a.pos.x - n.x, a.pos.z - n.z) < n.r) return n;
       if (st === 'hang' && F.contact === 'hang' && a.site && a.site.tree === n.tree) return n;
       if (st === 'perch' && n.kind === 'gumnut' && a.site && a.site.tree === n.tree) return n;
+      if (st === 'perch' && sp === 'possum' && n.tree !== undefined && a.site && !a.site.hollow && a.site.tree === n.tree && a.site.height > 2.5 && (n.kind === 'leaves' || n.kind === 'blossom' || n.kind === 'fig')) return n;   // possum: up in that tree's branches
       if (st === 'ground' && F.contact.includes('ground') && Math.hypot(a.pos.x - n.x, a.pos.z - n.z) < n.r) return n;
     }
     if (st === 'swim') return { kind: 'water', id: 'water:river', uses: 99, max: 99, x: a.pos.x, z: a.pos.z };   // a swimming duck can drink anywhere

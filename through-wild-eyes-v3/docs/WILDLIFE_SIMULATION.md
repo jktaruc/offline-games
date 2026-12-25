@@ -257,6 +257,16 @@ Department of Climate Change, Energy, the Environment and Water).
 **Ibis.** Until Phase 7 the shared park's ibis were moved round picnics at runtime. Since Phase 7 the game's own AI
 ibis (below) do this, and the shared park's ibis are hidden.
 
+### AI possums (built in Phase 7)
+
+A few brushtail possums (2 on Low, 3 on Medium, 4 on High, 5 on Ultra) round the possum's home, each with a den
+hollow and a home range: its den tree and the trees it can reach by one or two leaps. They use the same `Animal`
+controller as the player possum. By day they are curled up in their dens. After dusk they leave the den (off the lip
+or up the trunk to a branch), then walk the branches, feed for 5–11 s, sit, or leap to another branch in their range.
+Before dawn they go home: leaping back towards the den tree, along the limb to the trunk, and climbing to the den.
+A player possum within 3.5 m of one, inside its range (16 m of its den tree), gets a growl and a rearing display; if
+it stays about 2.4 s more, the neighbour lunges (a dispute). Far from the camera (over 120 m) they hold still.
+
 ### AI ibis (built in Phase 7)
 
 A few Australian white ibis (3 on Low, 5 on Medium, 6 on High, 8 on Ultra) round a colony tree near the ibis's start.

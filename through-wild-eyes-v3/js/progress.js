@@ -3,21 +3,22 @@
 // None of this is a magic upgrade. Skill effects stay within a few percent per level, as practice would give.
 
 export const SKILLS = {
-  flight: { label: 'Flight efficiency', unit: 'km flown', steps: [0, 2, 6, 15, 30, 60], effect: l => `flapping costs ${3 * l}% less energy` },
-  landing: { label: 'Landing precision', unit: 'landings', steps: [0, 5, 15, 40, 80, 150], effect: l => `spot landing branches ${2 * l} m further away` },
+  flight: { label: 'Flight efficiency', unit: 'km flown', steps: [0, 2, 6, 15, 30, 60], effect: l => `flapping costs ${3 * l}% less energy`, only: ['cockatoo', 'flyingfox', 'duck', 'ibis'] },
+  landing: { label: 'Landing precision', unit: 'landings', steps: [0, 5, 15, 40, 80, 150], effect: l => `spot landing branches ${2 * l} m further away`, only: ['cockatoo', 'flyingfox', 'duck', 'ibis'] },
   foraging: { label: 'Foraging', unit: 'feeds', steps: [0, 3, 10, 25, 50, 100], effect: l => `feed ${6 * l}% faster and get ${5 * l}% more from each feed` },
   knowledge: { label: 'Knowing the place', unit: 'places and food spots found', steps: [0, 3, 8, 15, 25, 40], effect: l => `senses reach ${7 * l}% further` },
   social: { label: 'Social confidence', unit: 'calls answered', steps: [0, 2, 6, 15, 30, 60], effect: l => `others answer from ${8 * l} m further away` },
   swimming: { label: 'Swimming efficiency', unit: '100 m paddled', steps: [0, 3, 8, 20, 40, 80], effect: l => `paddle ${3 * l}% faster for the same effort`, only: ['duck'] },
+  climbing: { label: 'Climbing', unit: 'leaps and canopy crossings', steps: [0, 3, 10, 25, 50, 100], effect: l => `climb and run the branches ${3 * l}% faster`, only: ['possum'] },
 };
 export const skillLevel = (k, xp = 0) => { const s = SKILLS[k].steps; let l = 0; while (l + 1 < s.length && xp >= s[l + 1]) l++; return l; };
 export function skillMods(skills = {}) {
   const L = k => skillLevel(k, skills[k]);
-  return { flapCost: 1 - 0.03 * L('flight'), rangeAdd: 2 * L('landing'), feedTime: 1 - 0.06 * L('foraging'), gain: 1 + 0.05 * L('foraging'), sense: 1 + 0.07 * L('knowledge'), joinRange: 60 + 8 * L('social'), swim: 1 + 0.03 * L('swimming') };
+  return { flapCost: 1 - 0.03 * L('flight'), rangeAdd: 2 * L('landing'), feedTime: 1 - 0.06 * L('foraging'), gain: 1 + 0.05 * L('foraging'), sense: 1 + 0.07 * L('knowledge'), joinRange: 60 + 8 * L('social'), swim: 1 + 0.03 * L('swimming'), climb: 1 + 0.03 * L('climbing') };
 }
 
 // Field notes. `species` limits a note to one animal's notebook; `src` is shown as the source.
-const CPL = 'Centennial Parklands (Greater Sydney Parklands)', DU = 'Ducks Unlimited', MLIB = 'Macaulay Library (Cornell Lab of Ornithology)', SADEW = 'South Australian Department for Environment and Water', NPWS = 'NSW National Parks and Wildlife Service', AM = 'Australian Museum', BL = 'BirdLife Australia', CW = 'ClimateWatch', NSWE = 'NSW Department of Climate Change, Energy, the Environment and Water', FOM = 'Field of Mars Environmental Education Centre', NZB = 'New Zealand Birds Online', MV = 'Museums Victoria', CSIRO = 'CSIRO', UOW = 'Australian Museum and University of Wollongong research', PARK = 'The park’s biodiversity strategy';
+const CPL = 'Centennial Parklands (Greater Sydney Parklands)', DU = 'Ducks Unlimited', MLIB = 'Macaulay Library (Cornell Lab of Ornithology)', SADEW = 'South Australian Department for Environment and Water', NPWS = 'NSW National Parks and Wildlife Service', AM = 'Australian Museum', BL = 'BirdLife Australia', CW = 'ClimateWatch', NSWE = 'NSW Department of Climate Change, Energy, the Environment and Water', FOM = 'Field of Mars Environmental Education Centre', NZB = 'New Zealand Birds Online', MV = 'Museums Victoria', CSIRO = 'CSIRO', UOW = 'Australian Museum and University of Wollongong research', PARK = 'The park’s biodiversity strategy', AMB = 'Australian Museum (Sydney’s wild mammals)';
 export const NOTES = {
   // grey-headed flying-fox
   ff_species: { species: 'flyingfox', cat: 'Species', title: 'Grey-headed flying-fox', text: 'Australia’s largest native bat, with a wingspan of up to about 1 m. It has a grey head, a rusty red-brown collar and fur down to its ankles.', src: NPWS },
@@ -61,6 +62,17 @@ export const NOTES = {
   ib_skin: { species: 'ibis', cat: 'Species', title: 'A hidden red patch', text: 'Under each wing is a patch of bare skin that turns dark scarlet in the breeding season.', src: MV },
   ib_numbers: { species: 'ibis', cat: 'Ecology', title: 'Plenty in the park', text: 'Ibis are very common in this park, and the park’s managers monitor their numbers and their nesting.', src: PARK },
   ib_range: { species: 'ibis', cat: 'Ecology', title: 'Fewer in the wild', text: 'Away from towns, in their natural inland wetlands, ibis numbers have been falling.', src: AM },
+  // common brushtail possum
+  pm_species: { species: 'possum', cat: 'Species', title: 'Common brushtail possum', text: 'A silver-grey marsupial with a bushy tail, pointed ears and a pink nose. It is probably the best known possum in Sydney, because it has adapted to living around people.', src: AM },
+  pm_city: { species: 'possum', cat: 'Ecology', title: 'Living with people', text: 'The brushtail and ringtail possums are the only marsupials that live in Sydney’s urban areas in reasonable numbers.', src: AMB },
+  pm_dens: { species: 'possum', cat: 'Behaviour', title: 'A den for the day', text: 'Brushtails are nocturnal. By day they shelter in a hollow log, branch or trunk, or any dark space, even inside a house roof.', src: AM },
+  pm_leaves: { species: 'possum', cat: 'Food', title: 'Mostly leaves', text: 'In the wild a brushtail’s diet is leaves, blossoms and fruits. In the suburbs it will eat almost anything.', src: AM },
+  pm_diet: { species: 'possum', cat: 'Food', title: 'Blossom and fruit', text: 'Besides leaves, brushtails eat flowers, buds and fruit, and sometimes insects. Near people they raid compost, bins and gardens.', src: FOM },
+  pm_tail: { species: 'possum', cat: 'Species', title: 'Built for trees', text: 'Strong claws, a grasping tail and opposable digits make the brushtail well suited to life in the trees. The underside of the tail tip is bare.', src: NPWS },
+  pm_territory: { species: 'possum', cat: 'Behaviour', title: 'Scent and squabbles', text: 'A male brushtail has a reddish scent gland on his chest that he uses to mark his territory.', src: CPL },
+  pm_calls: { species: 'possum', cat: 'Behaviour', title: 'Night noises', text: 'Brushtails use a range of calls, from coughs to growls and hisses, to keep in touch and to defend their territory from rivals.', src: FOM },
+  pm_joey: { species: 'possum', cat: 'Life', title: 'Pouch and piggyback', text: 'A young possum grows up in its mother’s pouch, then rides around on her back when it is old enough.', src: CPL },
+  pm_hollows: { species: 'possum', cat: 'Ecology', title: 'Short of hollows', text: 'Old trees with hollows are precious. This park’s managers plan to keep hollows, create new ones when they prune dead wood, and add artificial ones.', src: PARK },
   // both
   ff_heat: { species: 'flyingfox', cat: 'Behaviour', title: 'Coping with heat', text: 'In extreme heat flying-foxes seek shade, cluster and move lower in their trees. Some fly down to dip their bellies in a river and drink during the day, which they would not normally do.', src: `${NSWE}; ${SADEW}` },
   habitat_shelter: { cat: 'Habitat', title: 'Shelter from storms', text: 'Deep inside a dense crown, close to the trunk, the wind and rain are weaker than out on the open branches.', src: 'Game note' },
@@ -85,6 +97,13 @@ export const MASTERY = {
     { id: 'feeds', label: 'Feeds', tiers: [5, 25, 60], value: r => r.stats.feeds || 0 },
     { id: 'lab', label: 'Flight Lab medal', tiers: [1, 2, 3], value: r => ({ Bronze: 1, Silver: 2, Gold: 3 })[r.records.lab?.medal] || 0, fmt: v => ['none', 'bronze', 'silver', 'gold'][v] },
     { id: 'story', label: 'River Morning runs completed', tiers: [1, 3, 6], value: r => r.story?.riverMorning?.wins || 0 },
+  ],
+  possum: [
+    { id: 'natural', label: 'Natural feeds (leaves, blossom, fruit)', tiers: [5, 25, 60], value: r => r.stats.natural || 0 },
+    { id: 'crossings', label: 'Trees crossed through the canopy', tiers: [3, 15, 50], value: r => r.stats.crossings || 0 },
+    { id: 'dens', label: 'Hollows used', tiers: [2, 6, 12], value: r => r.stats.densFound || 0 },
+    { id: 'nights', label: 'Nights survived (in a hollow at dawn)', tiers: [1, 5, 15], value: r => r.stats.nights || 0 },
+    { id: 'story', label: 'Night Out runs completed', tiers: [1, 3, 6], value: r => r.story?.nightOut?.wins || 0 },
   ],
   ibis: [
     { id: 'natural', label: 'Natural feeds (probing and wading)', tiers: [5, 25, 60], value: r => r.stats.natural || 0 },

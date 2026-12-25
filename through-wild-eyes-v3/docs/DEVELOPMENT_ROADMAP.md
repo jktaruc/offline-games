@@ -1,6 +1,6 @@
 # Development roadmap
 
-Status as of 25 December 2026. Branch: `feature/parramatta-park-v3`. The game is published at `/through-wild-eyes-v3/`.
+Status as of 26 December 2026. Branch: `feature/parramatta-park-v3`. The game is published at `/through-wild-eyes-v3/`.
 It was built on the v3 world, as requested. Codex's separate V2-based build went live at `/through-wild-eyes/` while
 this one was in progress. It is left untouched and was not audited in this round. The two builds can be compared
 before one of them takes the main path.
@@ -336,9 +336,42 @@ The fourth playable animal, and the first that lives mostly on foot. Phase 7 add
 - Measured: triangles for the player and AI ibis models; AI ibis cost per frame.
 - The Phase 5 picnic test now checks the game's own AI ibis instead of the shared park's.
 
+## Phase 7, part 2: the common brushtail possum (done)
+
+The fifth playable animal and the first that cannot fly. It lives in the trees at night.
+
+- **Park presence.** The park's own pages and strategies do not name the brushtail possum. It is common in Sydney's suburbs (Australian Museum), and the in-game text never says it lives in this park.
+- **Climbing** (the trunk climber shared with the flying-fox, tuned higher). The possum climbs into the crown, about 1.2 m/s, and steps on to a branch beside it, or into a hollow.
+- **Running the branches** (a new canopy motor, not a reskin). Forward walks along the branch; at the end of a stretch it scampers on to the next connected one, in the same tree or a touching neighbour. Left and right choose at a fork; pulling back turns round; Shift hurries.
+- **Balance.** Thin branches slow it, and hurrying on them makes it wobble and stop to steady itself.
+- **Short leaps** of up to 3.2 m, aimed where the possum is looking, to another branch or into the next tree; a marker shows where a leap would land. It can jump down from a low branch, or run back along the limb to the trunk.
+- **On the ground** it bounds (about 3.4 m/s) but is exposed.
+- **Dens.** Tree hollows round its home; a neighbour's hollow is never free. Curled up in a hollow it is safe; out of one by day it is not. A night ends well when it is in a hollow at dawn.
+- **Neighbours.** A few AI possums, each with a den and a small home range. They sleep in their dens by day, come out after dusk to run the branches and feed, and go home before dawn. Getting close to one in its range makes it growl and rear up; staying close starts a dispute: it lunges and chases you off (non-graphic; safety drops).
+- **Food.** Fresh eucalypt leaves in the gums round home, eaten up in the branches; blossom and figs; bins on the ground (people food costs a little health, as for the ibis).
+- **Sniff** shows food, free and taken hollows, neighbours and their scent-marked patches.
+- **Story: Night Out.** Leave the hollow and step on to a branch; eat leaves; cross to another tree without touching the ground; get past a neighbour's tree without a dispute; find blossom or figs; at dawn, find a new free hollow and settle in.
+- Free Roam and Survival work; the Flight Lab says a climbing course comes later; Life Story comes later.
+- New skill: Climbing (leaps and canopy crossings make climbing and branch-running faster). Flight and landing skills are no longer listed for the possum.
+- Field notes (10): the species, living with people, dens, leaves, blossom and fruit, built for trees, scent and squabbles, night noises, pouch and piggyback, short of hollows (sources: Australian Museum, Field of Mars EEC, NSW National Parks, Centennial Parklands, the park's biodiversity strategy).
+- Mastery: natural feeds, canopy crossings, hollows used, nights survived, Night Out completions.
+- New sounds: a growl and hiss (stylised), claws on bark, leap and landing thumps.
+- The park's trees are mostly well spaced: measured from the tree models, only about 25 pairs of trees in the whole park have branches within leaping distance (the exact pairs differ between the simplified Low trees and the detailed ones). The possum's home is set in a stand with a few such pairs, and its den is on one of them.
+- The loading screen offers five animals; the no-3D map page now describes the duck, ibis and possum too.
+
+### Tests
+
+- Night Out plays through from the real controls on Low and Medium trees (within one tree the test puts the possum on the branch nearest the next tree before it leaps).
+- Climbing speed and height; trunk to branch and back; walking and scampering along branches; turning round; wobbling on a thin branch.
+- Leaps both ways across a gap between neighbouring trees, each counted as a crossing.
+- Dens: a neighbour's is refused, a free one accepted; safety by day and night in a den, on a branch and on the ground.
+- A neighbour growls, then disputes; neighbours in dens by day, out at night, home at dawn.
+- The Flight Lab refuses the possum politely; Survival starts in the den at dusk; field notes; cost per frame and triangles.
+
 ## Next
 
-- **Phase 7, next species:** possum, kookaburra and water dragon, one at a time (each needs its park presence confirmed first).
+- **Phase 7, next species:** kookaburra and water dragon, one at a time. The water dragon's presence is confirmed by the park's own pages; the kookaburra's still needs checking.
+- **Later for the possum:** Life Story (juvenile to parent), roof dens on buildings, a climbing course.
 - **Later for the ibis:** Life Story from juvenile to nesting adult (the brief's progression: juvenile, skilled forager, adaptable adult, established nesting individual).
 - **Later for the duck:** Life Story from duckling to parent.
 - **Phase 8:** remaining modes, prioritised by play quality.

@@ -162,11 +162,41 @@ colony tree; displays over a branch or a feeding spot; using bins and picnics in
 
 **Not yet:** Life Story (juvenile to nesting adult), pairing and nest building, juveniles' feathered necks, moult.
 
+## Common brushtail possum (*Trichosurus vulpecula*)
+
+**Presence:** not confirmed for this park. The park's pages and strategies name possums only in the pre-1788 timeline,
+not as a current species. The brushtail is common in Sydney's urban areas (Australian Museum), so it is included as a
+playable animal, but no in-game text says it lives in this park.
+
+**Facts used:** nocturnal; by day it shelters in a hollow log, branch or trunk, or any dark space, even inside house
+roofs; in the wild it eats leaves, blossoms and fruits, and in suburbia almost anything (Australian Museum). In urban
+areas it also raids compost, garbage and gardens; it uses calls to keep in touch and defend its territory (Field of
+Mars EEC). Strong claws, a prehensile tail and opposable digits (NSW National Parks). Silver-grey, pointed ears, a
+bushy tail; head and body 35–55 cm, tail 25–40 cm (Queensland Government). A male marks territory with a scent gland
+on his chest; young are raised in the pouch and then ride on the mother's back (Centennial Parklands). Main predators
+include foxes, cats, pythons and dingoes (Australian Museum). The brushtail and ringtail are the only marsupials living
+in Sydney's urban areas in reasonable numbers (Australian Museum).
+
+**Simulated faithfully:** active at night, in a hollow by day; climbing trunks and running branches; leaves, blossom
+and fruit; territorial neighbours who growl and chase rivals off; scent-marked patches.
+
+**Gameplay adaptations:**
+
+| Value | Game | Note |
+|---|---|---|
+| Climb | 1.2 m/s, up to 85 % of the tree's height | Tuning |
+| Branch walk / hurry | 0.7 / 1.5 m/s, 60 % on thin branches | Tuning |
+| Leap | up to 3.2 m, at most 1.5 m up | Tuning; no measured figure used |
+| Ground walk / bound | 1.0 / 3.4 m/s | Tuning |
+| Disputes | growl after a moment within 3.5 m in its range; a lunge after about 2.4 s | Simplified; no injuries |
+| Branch running | scampers between the separate branch points the tree models give | The models don't store whole branches |
+
+**Not yet:** roof dens, joeys and the Life Story, foxes and other night predators, ringtail possums.
+
 ## Planned species (Phase 7, next)
 
 Each will get its own movement component, so none of them is a reskin:
 
-- **Possum:** branch-network traversal.
 - **Kookaburra:** perch-and-pounce.
 - **Water dragon:** basking, swimming and staying still.
 
@@ -205,3 +235,10 @@ Each must have its park presence confirmed before its in-game text claims it liv
 - BirdLife Australia, Australian White Ibis: https://birdlife.org.au/bird-profiles/australian-white-ibis/
 - University of Wollongong, How the urban bird gets the worm (2018): https://uow.edu.au/media/2018/how-the-urban-bird-gets-the-worm.php
 - Chard M, French K, Martin J, Major RE (2018) Rain drives foraging decisions of an urban exploiter. PLOS ONE 13(4): e0194484: https://doi.org/10.1371/journal.pone.0194484
+- Australian Museum, Common Brushtail Possum: https://australian.museum/learn/animals/mammals/common-brushtail-possum
+- Australian Museum, Sydney's wild mammals: https://australianmuseum.net.au/blogpost/Sydneys-wild-mammals
+- Field of Mars EEC, Common brushtail possum fact sheet: https://fieldofmar-e.schools.nsw.gov.au/fact-sheets/mammals/common-brushtail-possum-fact-sheet
+- NSW National Parks, Common brushtail possum: https://www.nationalparks.nsw.gov.au/plants-and-animals/common-brushtail-possum
+- Queensland Government, Common brushtail possum: https://www.qld.gov.au/environment/plants-animals/animals/discovering-wildlife/possum/common-brushtail-possum
+- Centennial Parklands, Common Brushtail Possum: https://www.centennialparklands.com.au/visit/environment/animals/common-brushtail-possum
+- Greater Sydney Parklands, Nature Positive Strategy (2026), Parramatta Park section: https://www.greatersydneyparklands.nsw.gov.au/sites/default/files/2026-09/GSP_NaturePositiveStrategy_2026_final.pdf

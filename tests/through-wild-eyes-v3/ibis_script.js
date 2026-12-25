@@ -114,8 +114,9 @@
     out.ai.dog = { fled };
     g.clock.set(21, 0); g.applyLighting(); for (let i = 0; i < 80 && !g.ibises.birds.every(b => b.state === 'perch'); i++) g.step(30);
     out.ai.night = { perched: g.ibises.birds.filter(b => b.state === 'perch').length, inColony: g.ibises.birds.filter(b => b.site?.tree === g.ibises.roostTree).length };
-    g.clock.set(9.5, 0); g.applyLighting(); for (let i = 0; i < 90 && !g.ibises.birds.every(b => b.state === 'ground'); i++) g.step(30);
-    out.ai.morning = { onGround: g.ibises.birds.filter(b => b.state === 'ground').length };
+    // morning: they leave the roost (some may already be flying off to feed, so count those no longer perched in the colony tree)
+    g.clock.set(9.5, 0); g.applyLighting(); let left = 0; for (let i = 0; i < 90 && left < g.ibises.birds.length; i++) { g.step(30); left = Math.max(left, g.ibises.birds.filter(b => !(b.state === 'perch' && b.site?.tree === g.ibises.roostTree)).length); }
+    out.ai.morning = { leftRoost: left, onGround: g.ibises.birds.filter(b => b.state === 'ground').length };
     // ---- 6. rain brings the worms up: grubs refill and a Free Roam objective points at them
     for (const x of g.res.nodes) if (x.kind === 'grubs') x.uses = 0; a.placeOnGround(lawn.x, lawn.z, 0); g.dyn.cur = null; g.dyn.next = 1e9;
     g.eco.forced.storm = 1; g.step(40); g.eco.forced.storm = 0; g.step(60); delete g.eco.forced.storm; g.dyn.update(0.1);

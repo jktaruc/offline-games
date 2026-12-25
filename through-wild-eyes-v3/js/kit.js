@@ -1,11 +1,11 @@
 // Chapter toolkit: sets up places, companions and events for Life Story chapters, and cleans them up afterwards.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=63fa0574f0';
-import { CAMP } from './ambient.js?v=63fa0574f0';
-import { makeHollows } from './sites.js?v=63fa0574f0';
-import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=63fa0574f0';
-import { makeFlyingFox } from './models/flyingfox.js?v=63fa0574f0';
-import { Ducklings, waterNear } from './ducks.js?v=63fa0574f0';
+import { SPECIES } from './species.js?v=57422b307b';
+import { CAMP } from './ambient.js?v=57422b307b';
+import { makeHollows } from './sites.js?v=57422b307b';
+import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=57422b307b';
+import { makeFlyingFox } from './models/flyingfox.js?v=57422b307b';
+import { Ducklings, waterNear } from './ducks.js?v=57422b307b';
 
 const V = THREE.Vector3;
 export const FLOCK_HOME = { x: 290, z: 236 };
@@ -115,6 +115,16 @@ export class Kit {
     if (this.quietMark) this.g.scene.remove(this.quietMark);
     this.quietBank = best; this.quietMark = this.marker(new V(best.x, env.floor(best.x, best.z) + 0.05, best.z)); this.quietMark.scale.setScalar(4);
   }
+  /* ---------------- possum (Night Out) */
+  possumNight() { const g = this.g; g.possums.reset(); g.placeAtStart(g.animal); }
+  // the neighbour whose patch the chapter asks you to get past: the one whose den is nearest yours
+  possumNeighbour() { const g = this.g, d0 = g.possums.playerDen; return g.possums.list.slice().sort((u, v) => u.brain.den.top.distanceTo(d0.top) - v.brain.den.top.distanceTo(d0.top))[0] || null; }
+  // the night has passed: the chapter moves the clock on to just before dawn
+  possumDawn() { const g = this.g; g.clock.set(g.clock.sunrise - 0.8, 40); g.applyLighting(); }
+  // the nearest of these possum foods in a tree with branches it can climb out on to
+  possumFood(kinds) { const g = this.g, a = g.animal, ok = ti => g.env.branches.siblings({ tree: ti, id: -1 }).some(s => s.r >= 0.02 && s.height > 2.5);
+    return g.res.nodes.filter(n => kinds.includes(n.kind) && n.uses > 0 && n.tree !== undefined && ok(n.tree)).sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z))[0] || null; }
+  freeDen() { const g = this.g, a = g.animal; return (g.env.dens || []).filter(d => !d.occupied && d !== g.possums.playerDen).sort((u, v) => u.top.distanceTo(a.pos) - v.top.distanceTo(a.pos))[0] || null; }
   /* ---------------- ibis (City Ibis) */
   ibisDay() { const g = this.g; g.placeAtStart(g.animal); g.ibises.reset(g.ibisHome); g.carry = null; g.showStick?.(false); }
   // a picnic on an open lawn a short walk away (stories keep the ecology quiet, so the chapter starts its own)

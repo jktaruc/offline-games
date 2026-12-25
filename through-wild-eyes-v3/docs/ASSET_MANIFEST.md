@@ -34,6 +34,10 @@ Original and procedural (`js/models/duck.js`), built in the same way as the cock
 
 Original and procedural (`js/models/ibis.js`), built in the same way as the duck: vertex-coloured ellipsoids and feather ribbons merged into one mesh per moving part, with a three-joint bare neck, a decurved bill, black-tipped primaries, lacy black tail plumes, red underwing skin and long jointed legs. Player detail about 23.9k triangles; AI ibis about 5.5k. The stick carried in the bill is a thin cylinder.
 
+## Common brushtail possum and den hollows (Phase 7)
+
+Original and procedural (`js/models/possum.js`): vertex-coloured ellipsoids and tubes, a jointed bushy tail, pointed ears, a dark-banded snout and pink nose. Player detail about 15.7k triangles; AI possums about 3.2k. Den hollows are dark openings with a rim on gum trunks (`js/sites.js`, shared with the cockatoo's hollows).
+
 ## Bins, sticks and soft soil (Phase 7)
 
 Park bins (green bodies with lids), fallen sticks and small worm-cast mounds on the lawns are original and procedural (`js/resources.js`).
@@ -68,6 +72,7 @@ Everything is synthesised at runtime with the Web Audio API (`js/sound.js`, plus
   and quick whistling wingbeats. Stylised approximations.
 - **Ibis (Phase 7):** a drawn-out guttural croak (a low sawtooth pulsed by a fast square wave, with noise, through a
   band-pass filter), slow soft wingbeats and a bin rummage (short high-passed noise bursts). Stylised approximations.
+- **Possum (Phase 7):** a growl ending in a hiss (a low sawtooth pulsed by a triangle wave through a low-pass filter, then a burst of high-passed noise), claws on bark and leap thumps. Stylised approximations.
 - **World (Phase 5):** a dog's bark (two falling sawtooth yaps through a band-pass filter), distant thunder (layered
   low-passed noise, no crack) and a rain bed (looped high-passed noise whose level follows the storm).
 - **Ambience:** wind, river, distant city and generic birdsong, from v3.

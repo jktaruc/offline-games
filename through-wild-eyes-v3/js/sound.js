@@ -63,6 +63,18 @@ export class Voices {
     let out = env; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; env.connect(p); out = p; } out.connect(b);
     for (const x of [o, am]) { x.start(t); x.stop(t + d + 0.05); } n.start(t); n.stop(t + d + 0.05);
   }
+  // brushtail possum: a deep, rasping growl ending in a hiss (stylised)
+  growl(vol = 1, pan = 0) {
+    const c = this.ctx, b = this.bus('calls'); if (!c || !b) return; const t = c.currentTime, d = 0.9 + Math.random() * 0.4;
+    const o = c.createOscillator(), am = c.createOscillator(), amg = c.createGain(), g = c.createGain(), fl = c.createBiquadFilter(), env = c.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(70 + Math.random() * 15, t); o.frequency.linearRampToValueAtTime(95, t + d * 0.6);
+    am.type = 'triangle'; am.frequency.value = 11 + Math.random() * 4; amg.gain.value = 0.45; g.gain.value = 0.55; am.connect(amg).connect(g.gain);
+    fl.type = 'lowpass'; fl.frequency.value = 900; const v = 0.22 * vol;
+    env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(v, t + 0.08); env.gain.setValueAtTime(v, t + d * 0.6); env.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(fl).connect(env); let out = env; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; env.connect(p); out = p; } out.connect(b);
+    for (const x of [o, am]) { x.start(t); x.stop(t + d + 0.05); }
+    this.burst({ f: 3500, q: 0.7, dur: 0.35, vol: 0.05 * vol, type: 'highpass', when: d * 0.65 });   // the hiss
+  }
   rummage() { for (let i = 0; i < 4; i++) this.burst({ f: 2200 + Math.random() * 1800, q: 0.8, dur: 0.12, vol: 0.03, type: 'highpass', when: i * 0.16 + Math.random() * 0.05 }); }   // plastic and paper rustle
   // Pacific black duck: a loud, nasal quack, often in a falling series (a stylised approximation)
   quack(vol = 1, n = 3, pan = 0) {

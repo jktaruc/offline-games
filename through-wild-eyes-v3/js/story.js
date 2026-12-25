@@ -1,7 +1,7 @@
 // Story chapters (the first 5–10 minutes for each species) and the Survival mode rules.
 // Steps run in order, but the flags they check are recorded from the start, so doing things early still counts.
 // Each step can name a target for the guidance arrow.
-import { CAMP } from './ambient.js?v=63fa0574f0';
+import { CAMP } from './ambient.js?v=57422b307b';
 
 export const STORIES = {
   cockatoo: {
@@ -39,6 +39,18 @@ export const STORIES = {
       { id: 'land', text: 'Land on the water by the marker downstream', check: (s, g) => !!g.kit.landSpot && (s.count.waterLandNear || 0) >= 1, start: g => g.kit.duckLandSpot(), target: g => g.kit.landSpot },
       { id: 'brood', text: 'Your ducklings are waiting by the bank. Swim to them', check: (s, g) => !!g.ducklings && g.ducklings.allNear(g.animal.pos, 5), start: g => g.kit.duckBrood(), target: g => g.kit.broodAt },
       { id: 'quiet', text: 'Lead them to a quiet bank, away from people and dogs, and stay there together', check: s => (s.quietT || 0) >= 6, start: g => g.kit.duckQuietBank(), target: g => g.kit.quietBank },
+    ],
+  },
+  possum: {
+    id: 'nightOut', title: 'Night Out', scale: 40, intensity: 'relaxed', start: { possum: true },
+    intro: 'Dusk, and a young possum wakes in its hollow. Feed in the canopy, cross between trees without touching the ground, keep clear of a neighbour, and find a safe hollow before dawn.',
+    steps: [
+      { id: 'out', text: 'Leave your hollow and step on to a branch', check: (s, g) => !g.animal.denned && g.animal.state === 'perch' && !g.animal.site?.hollow },
+      { id: 'leaves', text: 'Eat fresh eucalypt leaves up in the branches', check: s => (s.count['feed:leaves'] || 0) >= 1, target: g => g.kit.possumFood(['leaves']) },
+      { id: 'cross', text: 'Cross to another tree through the branches, without touching the ground', check: s => (s.count.crossTree || 0) >= 1, start: (g, s) => { s.count.crossTree = 0; }, target: g => { const c = g.possums.crossing; if (!c) return null; const t = g.env.trees[g.animal.site?.tree === c.a ? c.b : c.a]; return { x: t.x, y: t.y + 6, z: t.z }; } },
+      { id: 'neighbour', text: 'A neighbour lives close by. Get past its tree and away again without a dispute', check: s => (s.count.passedNeighbour || 0) >= 1, start: (g, s) => { s.count.passedNeighbour = 0; g._nearNb = false; }, target: g => { const n = g.possums.list[0]; return n ? g.possums.territory(n) : null; } },
+      { id: 'sweet', text: 'Find something sweet: eucalypt blossom or figs', check: s => (s.count['feed:blossom'] || 0) + (s.count['feed:fig'] || 0) >= 1, target: g => g.kit.possumFood(['blossom', 'fig']) },
+      { id: 'den', text: 'Dawn is coming. Find a new, free hollow and settle in', check: (s, g) => g.animal.denned && g.animal.site !== g.possums.playerDen, start: g => g.kit.possumDawn(), target: g => g.kit.freeDen()?.entrance },
     ],
   },
   ibis: {

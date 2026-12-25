@@ -15,6 +15,8 @@ export const SENSE = {
     note: 'Cockatoos spot food and danger by sight. The markers are a game visualisation.' },
   duck: { label: 'Look', name: 'Look around', range: 120, passive: 20, kinds: ['weed', 'lawn', 'water'], fov: Math.PI * 1.6,
     note: 'Ducks watch the water and the banks for food and danger. The markers are a game visualisation.' },
+  possum: { label: 'Sniff', name: 'Sniff the air', range: 70, passive: 14, kinds: ['leaves', 'blossom', 'fig', 'bin'], fov: Math.PI * 2,
+    note: 'Possums find food and dens by smell, and read the scent marks of other possums. The markers are a game visualisation.' },
   ibis: { label: 'Look', name: 'Look around', range: 120, passive: 18, kinds: ['grubs', 'shallows', 'scraps', 'bin', 'sticks', 'water'], fov: Math.PI * 1.5,
     note: 'Ibis find food mostly by probing and feel, and watch for people and dogs. The markers are a game visualisation.' },
 };
@@ -24,7 +26,13 @@ export function sense(g, mult = 1) {
   const inView = (x, z) => { if (S.fov >= Math.PI * 2) return true; const dx = x - a.pos.x, dz = z - a.pos.z, d = Math.hypot(dx, dz) || 1; return (dx * fwd.x + dz * fwd.z) / d > Math.cos(S.fov / 2); };
   for (const n of g.res.nodes) {
     if (!S.kinds.includes(n.kind) || n.uses <= 0) continue; const d = Math.hypot(n.x - a.pos.x, n.z - a.pos.z); if (d > range || !inView(n.x, n.z)) continue;
-    n.found = true; pts.push({ x: n.x, y: n.kind === 'blossom' || n.kind === 'fig' ? n.y + n.r * 0.4 : n.y + 0.3, z: n.z, kind: n.kind, label: n.kind === 'water' ? 'Water' : n.kind === 'weed' ? 'Water plants' : n.kind === 'lawn' ? 'Seeds' : n.kind === 'gumnut' ? 'Gum nuts' : n.kind === 'fig' ? 'Figs' : n.kind === 'scraps' ? 'Scraps' : n.kind === 'grubs' ? 'Soft soil' : n.kind === 'shallows' ? 'Shallows' : n.kind === 'bin' ? 'Bin' : n.kind === 'sticks' ? 'Sticks' : 'Blossom' });
+    n.found = true; pts.push({ x: n.x, y: n.kind === 'blossom' || n.kind === 'fig' ? n.y + n.r * 0.4 : n.y + 0.3, z: n.z, kind: n.kind, label: n.kind === 'water' ? 'Water' : n.kind === 'weed' ? 'Water plants' : n.kind === 'lawn' ? 'Seeds' : n.kind === 'gumnut' ? 'Gum nuts' : n.kind === 'fig' ? 'Figs' : n.kind === 'scraps' ? 'Scraps' : n.kind === 'grubs' ? 'Soft soil' : n.kind === 'shallows' ? 'Shallows' : n.kind === 'bin' ? 'Bin' : n.kind === 'sticks' ? 'Sticks' : n.kind === 'leaves' ? 'Leaves' : 'Blossom' });
+  }
+  if (a.species.id === 'possum') {                                   // dens (free or taken), neighbours and their scent-marked patches
+    for (const d of g.env.dens || []) { if (d.top.distanceTo(a.pos) > range) continue; d.found = true; pts.push({ x: d.entrance.x, y: d.entrance.y + 0.3, z: d.entrance.z, kind: d.occupied ? 'threat' : 'hollow', label: d.occupied ? 'Taken hollow' : 'Free hollow' }); }
+    for (const b of g.possums?.list || []) { const t = g.possums.territory(b), d = Math.hypot(t.x - a.pos.x, t.z - a.pos.z);
+      if (d < range) pts.push({ x: t.x, y: g.env.H(t.x, t.z) + 2.5, z: t.z, kind: 'threat', label: 'Scent marks: a neighbour’s patch' });
+      if (!b.denned && b.pos.distanceTo(a.pos) < range) pts.push({ x: b.pos.x, y: b.pos.y + 0.4, z: b.pos.z, kind: 'flock', label: 'Possum' }); }
   }
   if (a.species.id === 'cockatoo' || a.species.id === 'duck' || a.species.id === 'ibis') {
     const id = a.species.id, mates = id === 'duck' ? g.ducks?.birds || [] : id === 'ibis' ? g.ibises?.birds || [] : g.flock.birds, name = id === 'duck' ? 'Duck' : id === 'ibis' ? 'Ibis' : 'Cockatoo';

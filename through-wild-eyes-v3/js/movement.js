@@ -180,6 +180,92 @@ export class BranchMotor {
   }
 }
 
+/* ------------------------------------------------------------------ canopy (possum) */
+// The possum runs along branches instead of sitting on one spot. Forward walks along the branch it faces (hold sprint
+// to hurry); at the end of a stretch of branch it steps onto the next connected one, in the same tree or a touching
+// neighbour, steering with left and right at forks. Pull back to turn round. Thin branches slow it down, and hurrying
+// on them makes it wobble until it stops to steady itself. Leap jumps to a branch up to `leap` m ahead (also into the
+// next tree); from a low branch it can jump down. Near the trunk it can step onto the trunk and climb.
+export class CanopyMotor extends BranchMotor {
+  update(a, dt, I, env) {
+    const s = a.site, c = this.c; if (!s) return 'ground';
+    a.pitch = 0; a.roll = 0; a.speed = 0; a.vy = 0; a.flapping = false; a.walk = 0;
+    if (a.hop) {                                                            // a leap in the air
+      const h = a.hop; h.t = Math.min(1, h.t + dt / h.dur); const k = h.t;
+      a.pos.lerpVectors(h.from, h.to, k); a.pos.y += Math.sin(Math.PI * k) * h.arc; if (h.walk) a.walk = h.v || 0.7;
+      if (h.face !== undefined) { a.faceYaw = h.face; a.yaw += wrap(a.faceYaw - a.yaw) * damp(10, dt); }
+      if (h.t >= 1) { a.hop = null; a.leaping = false;
+        if (h.ground) { a.site = null; return 'ground'; }
+        if (h.toClimb) { a.climb = h.toClimb; a.site = null; a.state = 'climb'; a.emit('grip'); return null; }
+        a.site = h.site; a.along = h.along || 0; a.bdir = h.bdir; a.emit('grip'); if (!h.walk) a.emit('leapLand'); }
+      return null;
+    }
+    if (a.denned) return null;                                              // curled up in a hollow
+    if (a.steady > 0) { a.steady -= dt; return null; }                       // steadying itself after a wobble
+    a.bdir ||= 1;
+    if (I.y < -0.75 && !a.turnLock) { a.bdir = -a.bdir; a.turnLock = true; } if (I.y > -0.3) a.turnLock = false;
+    const thin = s.r < c.thin, v = Math.max(0, I.y) * (I.sprint ? c.run : c.walk) * (thin ? 0.6 : 1) * (s.hollow ? 0 : 1) * (a.climbK || 1);
+    a.along += a.bdir * v * dt; a.walk = v;
+    a.wobble = thin && I.sprint && v > 0.3 ? (a.wobble || 0) + dt * 0.9 : Math.max(0, (a.wobble || 0) - dt * 0.6);
+    if (a.wobble > 1) { a.wobble = 0; a.steady = 1.2; a.emit('wobble'); }
+    if (Math.abs(a.along) > c.span) { if (!this.link(a, env, I.x)) a.along = clamp(a.along, -c.span, c.span); }
+    const S = a.site, p = S.top, d = S.dir.clone().multiplyScalar(a.bdir);
+    a.pos.set(p.x + S.dir.x * a.along, p.y + S.dir.y * a.along, p.z + S.dir.z * a.along);
+    const hz = Math.hypot(d.x, d.z); a.slope = Math.atan2(d.y, Math.max(0.05, hz));
+    a.faceYaw = hz > 0.25 ? Math.atan2(-d.x, -d.z) : S.yaw; a.yaw += wrap(a.faceYaw - a.yaw) * damp(9, dt);
+    return null;
+  }
+  // step on to the next connected stretch of branch ahead (steer picks left or right at a fork)
+  link(a, env, steer = 0) {
+    const s = a.site, c = this.c, f = s.dir.clone().multiplyScalar(a.bdir), end = s.top.clone().addScaledVector(s.dir, a.along);
+    let best = null, bs = 1e9;
+    for (const ti of env.branches.treesNear(end.x, end.z, c.link + 16)) {
+      const n = env.branches.local[env.trees[ti].t].length;
+      for (let i = 0; i < n; i++) { const o = env.branches.site(ti, i); if (!o || o.id === s.id || o.r < this.c.minR || env.branches.closed?.has(ti)) continue;
+        const dv = new V().subVectors(o.top, end), d = dv.length(); if (d > c.link) continue;
+        const ahead = dv.dot(f); if (ahead < -0.05) continue;
+        const side = (f.x * dv.z - f.z * dv.x) / Math.max(0.05, d);              // + = to the right of travel
+        const sc = d - ahead * 0.4 - side * steer * 0.5 + Math.abs(o.dir.dot(f)) * -0.15; if (sc < bs) { bs = sc; best = o; } }
+    }
+    if (!best) return false;
+    const bd = Math.sign(best.dir.dot(f)) || 1, along = clamp(new V().subVectors(end, best.top).dot(best.dir), -c.span * 0.9, c.span * 0.9);
+    if (best.tree !== s.tree) a.emit('crossTree');
+    // the tree models give branches as separate points, so the possum scampers across to the next one
+    const to = best.top.clone().addScaledVector(best.dir, along), d = to.distanceTo(a.pos), v = Math.max(0.5, a.walk || c.walk);
+    const fd = new V().subVectors(to, a.pos); a.hop = { from: a.pos.clone(), to, t: 0, dur: Math.max(0.12, d / v), arc: 0.04, site: best, bdir: bd, along, walk: true, v, face: Math.atan2(-fd.x, -fd.z) };
+    a.emit('step'); return true;
+  }
+  // a branch to leap to: ahead, within range, not much higher than here
+  leapTarget(a, env) {
+    const key = a.t + ':' + (a.yaw + (a.lookYaw || 0)).toFixed(3) + ':' + a.site?.id; if (this._ltK === key) return this._lt;
+    // aimed where the possum is looking (look around to pick another tree), else anything roughly ahead
+    const c = this.c, here = a.pos, f = fwd(a.yaw + (a.lookYaw || 0)); let best = null, bs = 1e9;
+    for (const ti of env.branches.treesNear(here.x, here.z, c.leap + 16)) {        // big crowns: the trunk can be far from its branch tips
+      if (env.branches.closed?.has(ti)) continue;
+      const n = env.branches.local[env.trees[ti].t].length;
+      for (let i = 0; i < n; i++) { const o = env.branches.site(ti, i); if (!o || o.id === a.site?.id || o.r < c.minR) continue;
+        const dv = new V().subVectors(o.top, here), d = dv.length(), dy = dv.y; if (d > c.leap || d < c.leapMin || dy > 1.5 || dy < -3) continue;
+        const h = Math.hypot(dv.x, dv.z), cosA = h > 0.01 ? (dv.x * f.x + dv.z * f.z) / h : 0; if (cosA < 0.35) continue;
+        const sc = d * (1.2 - cosA) + (1 - cosA) * 4 - (o.tree !== a.site?.tree ? 0.6 : 0); if (sc < bs) { bs = sc; best = o; } }   // where it's looking matters most
+    }
+    this._lt = best; this._ltK = key; return best;
+  }
+  leap(a, env) {
+    const o = this.leapTarget(a, env); if (!o) return false; const d = o.top.distanceTo(a.pos);
+    const f = new V().subVectors(o.top, a.pos).normalize(), bd = Math.sign(o.dir.dot(f)) || 1;
+    a.hop = { from: a.pos.clone(), to: o.top.clone(), t: 0, dur: 0.28 + d * 0.11, arc: 0.15 + d * 0.09, site: o, bdir: bd }; a.leaping = true; a.emit('leap');
+    if (o.tree !== a.site.tree) a.emit('crossTree'); return true;
+  }
+  // from a low branch: jump down to the ground a metre ahead
+  dropSpot(a, env) {
+    const f = fwd(a.yaw), x = a.pos.x + f.x * 1.1, z = a.pos.z + f.z * 1.1, y = env.floor(x, z);
+    if (a.pos.y - y > this.c.drop || env.overWater(x, z)) return null; return new V(x, y, z);
+  }
+  jumpDown(a, env) { const g = this.dropSpot(a, env); if (!g) return false; a.hop = { from: a.pos.clone(), to: g, t: 0, dur: 0.35 + (a.pos.y - g.y) * 0.08, arc: 0.2, ground: true }; a.leaping = true; a.emit('leap'); return true; }
+  // close enough to the trunk to step onto it
+  trunkNear(a, env) { const s = a.site; if (!s) return false; if (s.hollow) return true; const t0 = env.trees[s.tree]; return Math.hypot(a.pos.x - t0.x, a.pos.z - t0.z) < (this.c.toTrunk || 6.5); const t = env.trees[s.tree]; return Math.hypot(a.pos.x - t.x, a.pos.z - t.z) < env.branches.trunkR(t, a.pos.y - t.y) + 0.9; }
+}
+
 /* ------------------------------------------------------------------ ground (and roofs) */
 export class GroundMotor {
   constructor(cfg) { this.c = cfg; }
@@ -230,13 +316,24 @@ export class ClimbMotor {
     const t = env.trees[ti]; a.climb = { ti, ang: Math.atan2(a.pos.x - t.x, a.pos.z - t.z), h: Math.max(0.1, a.pos.y - t.y) };
   }
   update(a, dt, I, env) {
-    const C = a.climb, t = env.trees[C.ti], r = env.branches.trunkR(t, C.h) + 0.05, top = Math.min(this.c.maxHeight, TREE_H[t.t] * t.s * 0.5);
-    C.h = clamp(C.h + I.y * this.c.speed * dt, 0.05, top); C.ang += I.x * this.c.speed / r * dt * 0.6;
+    const C = a.climb, t = env.trees[C.ti], r = env.branches.trunkR(t, C.h) + 0.05, top = Math.min(this.c.maxHeight, TREE_H[t.t] * t.s * (this.c.topFrac || 0.5));
+    C.h = clamp(C.h + I.y * this.c.speed * (a.climbK || 1) * dt, 0.05, top); C.ang += I.x * this.c.speed / r * dt * 0.6;
     a.pos.set(t.x + Math.sin(C.ang) * r, t.y + C.h, t.z + Math.cos(C.ang) * r);
     a.yaw = Math.atan2(Math.sin(C.ang), Math.cos(C.ang)); a.faceYaw = a.yaw;   // facing the trunk (head up)
-    a.climbV = Math.abs(I.y) * this.c.speed; a.speed = 0; a.vy = 0;
+    a.climbV = Math.abs(I.y) * this.c.speed; if (Math.abs(I.y) > 0.1) a.lastClimbY = I.y; a.speed = 0; a.vy = 0;
     if (C.h <= 0.06 && I.y < -0.5) return 'ground';
     return null;
+  }
+  // a branch leaving the trunk beside the climber, to step on to (possum)
+  branchAt(a, env) {
+    if (this._bt === a.t) return this._b; let best = null, bd = 1.3;
+    for (const d of env.dens || []) if (d.tree === a.climb.ti && d !== a.leftDen && Math.abs(d.top.y - a.pos.y) < 0.6) { this._bt = a.t; this._b = d; return d; }   // a hollow beside the climber comes first (not the one just left)
+    if (a.leftDen && a.leftDen.top.distanceTo(a.pos) > 1.2) a.leftDen = null;
+    // a branch leaving the trunk near this height (any side: the possum can shuffle round); nearest to the climber first
+    const t = env.trees[a.climb.ti], R = env.branches.trunkR(t, a.climb.h); bd = 1e9;
+    for (const s of env.branches.siblings({ tree: a.climb.ti, id: -1 })) { if (s.r < 0.02) continue; const dy = Math.abs(s.top.y - a.pos.y), hz = Math.hypot(s.top.x - t.x, s.top.z - t.z) - R;
+      if (dy > (this.c.reachY || 0.9) || hz > (this.c.reach || 2.2)) continue; const d = s.top.distanceTo(a.pos); if (d < bd) { bd = d; best = s; } }
+    this._bt = a.t; this._b = best; return best;
   }
 }
 
@@ -282,7 +379,7 @@ export class Animal {
     this.state = 'ground'; this.site = null; this.along = 0; this.faceYaw = 0; this.boost = 0; this.flapping = false; this.flare = 0; this.flip = 0;
     this.energy = 100; this.walk = 0; this.climbV = 0; this.hold = 0; this.events = []; this.call = 0; this.inLeaves = 0;
     this.flight = new FlightMotor(species.flight); this.approachM = new ApproachMotor();
-    const bc = species.perch || species.hang; this.branch = bc ? new BranchMotor(bc) : null;
+    const bc = species.perch || species.hang; this.branch = species.canopy ? new CanopyMotor({ ...bc, ...species.canopy }) : bc ? new BranchMotor(bc) : null;
     this.ground = new GroundMotor(species.ground); this.climbM = species.climb ? new ClimbMotor(species.climb) : null;
     this.swimM = species.swim ? new SwimMotor(species.swim) : null; this.paddle = 0; this.rushing = false;
     this.F = species.flight; this.mods = {};
@@ -297,8 +394,8 @@ export class Animal {
   }
   emit(e) { this.events.push(e); }
   get contact() { return (this.species.perch || this.species.hang)?.contact || 'water'; }
-  placeOnSite(site) { this.site = site; this.along = 0; this.faceYaw = this.yaw = site.yaw; this.state = this.contact === 'top' ? 'perch' : 'hang'; this.pos.copy(this.contact === 'top' ? site.top : site.bottom); this.speed = this.vy = 0; }
-  placeOnGround(x, z, yaw) { this.state = 'ground'; this.wading = false; this.pos.set(x, this.env.floor(x, z), z); this.yaw = this.faceYaw = yaw; this.site = null; this.speed = this.vy = 0; }
+  placeOnSite(site) { this.denned = false; this.hop = null; this.site = site; this.along = 0; this.faceYaw = this.yaw = site.yaw; this.state = this.contact === 'top' ? 'perch' : 'hang'; this.pos.copy(this.contact === 'top' ? site.top : site.bottom); this.speed = this.vy = 0; }
+  placeOnGround(x, z, yaw) { this.denned = false; this.hop = null; this.state = 'ground'; this.wading = false; this.pos.set(x, this.env.floor(x, z), z); this.yaw = this.faceYaw = yaw; this.site = null; this.speed = this.vy = 0; }
   placeOnWater(x, z, yaw) { this.state = 'swim'; this.pos.set(x, this.env.waterLevel, z); this.yaw = this.faceYaw = yaw; this.site = null; this.speed = this.vy = 0; (this.wv ||= new V()).set(0, 0, 0); }
   enter(state) {
     const from = this.state; this.state = state;
@@ -319,6 +416,18 @@ export class Animal {
   }
   actions() {
     const s = this.state, sp = this.species, out = [];
+    if (sp.canopy) {                                                         // possum: climbing, branches and leaps; no flight
+      const B = this.branch, env = this.env;
+      if (s === 'ground') out.push({ id: 'climb', label: 'Climb', primary: true, disabled: this.ground.trunkAhead(this, env) === null });
+      else if (s === 'climb') out.push({ id: 'onto', label: 'Onto branch', primary: true, disabled: !this.climbM.branchAt(this, env) });
+      else if (s === 'perch' && !this.hop) {
+        if (this.denned) out.push({ id: 'leaveden', label: 'Leave hollow', primary: true });
+        else { out.push({ id: 'leap', label: 'Leap', primary: true, disabled: !B.leapTarget(this, env) });
+          if (this.site?.hollow) out.push({ id: 'den', label: 'Den here' });
+          if (B.trunkNear(this, env)) out.push({ id: 'trunk', label: 'To trunk' }); else if (B.dropSpot(this, env)) out.push({ id: 'jumpdown', label: 'Jump down' }); }
+      }
+      return out;
+    }
     if (s === 'perch' || s === 'hang') { out.push({ id: 'takeoff', label: s === 'hang' ? 'Let go' : 'Take off', primary: true }); if (!this.site?.hollow && this.branch && this.env && this.branch.reach(this, this.env) > 0) out.push({ id: 'clamber', label: s === 'hang' ? 'Climb across' : 'Hop across' }); }
     else if (s === 'ground') {
       out.push({ id: 'takeoff', label: sp.flight.groundTakeoff ? 'Take off (hold)' : 'Take off', primary: true, hold: !!sp.flight.groundTakeoff });
@@ -332,6 +441,27 @@ export class Animal {
   }
   act(id, opts = {}) {
     const sp = this.species, env = this.env;
+    if (sp.canopy) {                                                         // possum
+      const B = this.branch;
+      if (id === 'climb' && this.state === 'ground') { const ti = this.ground.trunkAhead(this, env); if (ti === null) return false; this.climbM.start(this, ti, env); this.state = 'climb'; this.emit('grip'); return true; }
+      if (id === 'onto' && this.state === 'climb') {
+        const s = this.climbM.branchAt(this, env); if (!s) return false; const t = env.trees[s.tree], bd = Math.sign(s.dir.x * (s.top.x - t.x) + s.dir.z * (s.top.z - t.z)) || 1;
+        this.state = 'perch'; this.site = s; this.along = 0; this.bdir = bd; const d = s.top.distanceTo(this.pos), fd = new V().subVectors(s.top, this.pos);
+        if (d < 0.25 || s.hollow) { this.placeOnSite(s); this.bdir = bd; this.emit('grip'); return true; }
+        this.hop = { from: this.pos.clone(), to: s.top.clone(), t: 0, dur: 0.2 + d / 2.4, arc: 0.06, site: s, bdir: bd, walk: true, v: 2.4, face: Math.atan2(-fd.x, -fd.z) }; return true;
+      }
+      if (id === 'trunk' && this.state === 'perch' && B.trunkNear(this, env)) {
+        const ti = this.site.tree, t = env.trees[ti], ang = Math.atan2(this.pos.x - t.x, this.pos.z - t.z), h = Math.max(0.1, this.pos.y - t.y), r = env.branches.trunkR(t, h) + 0.05;
+        const to = new V(t.x + Math.sin(ang) * r, t.y + h, t.z + Math.cos(ang) * r), d = to.distanceTo(this.pos);
+        if (d < 0.3 || this.site.hollow) { if (this.site.hollow) this.leftDen = this.site; this.climb = { ti, ang, h }; this.site = null; this.state = 'climb'; this.emit('grip'); return true; }
+        this.hop = { from: this.pos.clone(), to, t: 0, dur: 0.2 + d / 2.4, arc: 0.05, walk: true, v: 2.4, toClimb: { ti, ang, h }, face: Math.atan2(t.x - this.pos.x, t.z - this.pos.z) + Math.PI }; return true;
+      }
+      if (id === 'leap' && this.state === 'perch' && !this.hop && !this.denned) return B.leap(this, env);
+      if (id === 'jumpdown' && this.state === 'perch' && !this.hop && !this.denned) return B.jumpDown(this, env);
+      if (id === 'den' && this.state === 'perch' && this.site?.hollow && !this.site.occupied) { this.denned = true; this.emit('den'); return true; }
+      if (id === 'leaveden' && this.denned) { this.denned = false; this.emit('leaveden'); return true; }
+      return false;
+    }
     if (id === 'takeoff') {
       if (this.state === 'swim') {                                          // a dabbler springs straight up off the water
         const T = sp.flight.takeoff; this.state = 'fly'; this.speed = T.v; this.vy = T.vy; this.boost = T.boost; this.pitch = 0.5; this.yaw += this.lookYaw || 0; this.site = null; this.feedT = 0; this.emit('takeoff'); this.emit('waterTakeoff'); this.emit('splash'); return true;
@@ -435,6 +565,12 @@ export class Animal {
       const rest = this.state === 'perch' || this.state === 'ground';
       m.root.rotation.set(0, this.yaw, 0);
       return m.pose({ dt, time: this.t, rest, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? (this.lookYaw || 0) * 0.6 : 0 });
+    }
+    if (sp === 'possum') {
+      const mode = this.denned ? 'den' : this.hop && !this.hop.walk ? 'leap' : this.state === 'perch' ? 'branch' : this.state === 'climb' ? 'climb' : 'ground';
+      m.root.rotation.set(mode === 'branch' ? -(this.slope || 0) * 0.8 : 0, this.yaw, 0, 'YXZ');
+      const climbV = mode === 'climb' ? this.climbV * Math.sign(this.lastClimbY || 1) : 0;
+      return m.pose({ dt, time: this.t, mode, walk: mode === 'climb' ? 0 : this.walk, climbV, feed: this.feedAnim || 0, call: this.call, look: (this.lookYaw || 0) * 0.6, first: firstPerson });
     }
     if (sp === 'ibis') {
       const mode = this.state === 'perch' ? 'perch' : this.state === 'ground' ? 'ground' : 'fly';

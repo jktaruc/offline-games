@@ -1,10 +1,11 @@
 // Data-driven species definitions. Movement components read these numbers; they do not hard-code any animal.
 // Values marked (ref) come from published sources (see docs/SPECIES_DESIGN.md). Other values are gameplay tuning
 // chosen to make the motion read correctly, and are labelled as such in the docs.
-import { makeCockatoo } from './models/cockatoo.js?v=63fa0574f0';
-import { makeFlyingFox } from './models/flyingfox.js?v=63fa0574f0';
-import { makeDuck } from './models/duck.js?v=63fa0574f0';
-import { makeIbis } from './models/ibis.js?v=63fa0574f0';
+import { makeCockatoo } from './models/cockatoo.js?v=57422b307b';
+import { makeFlyingFox } from './models/flyingfox.js?v=57422b307b';
+import { makeDuck } from './models/duck.js?v=57422b307b';
+import { makeIbis } from './models/ibis.js?v=57422b307b';
+import { makePossum } from './models/possum.js?v=57422b307b';
 
 export const SPECIES = {
   cockatoo: {
@@ -81,8 +82,24 @@ export const SPECIES = {
     diet: ['crayfish', 'mussels', 'insects and grubs', 'worms after rain', 'human food (opportunistically)'], habitats: ['lawns', 'river shallows', 'tall trees (roosting and nesting colonies)', 'picnic grounds and bins'],
     progression: ['Juvenile', 'Skilled forager', 'Adaptable adult', 'Established nesting individual', 'Parent'],
   },
+  possum: {
+    id: 'possum', name: 'Common brushtail possum', sci: 'Trichosurus vulpecula', darug: 'burumin', status: 'playable',
+    blurb: 'A nocturnal climber. Runs the branches of connected canopies, eats leaves, blossom and fruit, and needs a safe hollow before dawn.',
+    make: detail => makePossum(detail),
+    size: { length: 0.45, span: 0, mass: 2.5, eye: 0.17 },          // head and body 35–55 cm, tail 25–40 cm, 1.2–4.5 kg (ref)
+    schedule: 'nocturnal', startTime: 'dusk', social: 'solitary, territorial', calls: 'growl',
+    movement: ['ground', 'bound', 'climb', 'branch', 'balance', 'leap'],
+    camera: { fov: 66, dist: 1.5, height: 0.4, near: 1.2, first: 0.17, cine: 4 },
+    // no flight: the flight block only keeps the shared controller's numbers defined; the possum never enters 'fly'
+    flight: { none: true, cruise: 4, glide: 4, max: 6, min: 1, accel: 1, climb: 1, sink: 1, dive: 1, zoom: 0, turn: 1, bank: 0, flapHz: 1, takeoff: { from: [], v: 0, vy: 0, boost: 0 }, land: 'top', range: 4, cost: { flap: 0, glide: 0 }, inertia: 1 },
+    ground: { walk: 1.0, run: 3.4, turn: 3.0, gait: 'bound' },     // gameplay tuning
+    climb: { speed: 1.2, maxHeight: 22, topFrac: 0.85, reach: 8, reachY: 1.6 },   // climbs into the crown; runs out along a limb to a branch
+    perch: { contact: 'top', sidle: 0.4, hop: 3.2, minR: 0.02 },
+    canopy: { walk: 0.7, run: 1.5, thin: 0.045, span: 0.45, link: 1.7, leap: 3.2, leapMin: 0.7, drop: 4.5, toTrunk: 12 },   // gameplay tuning
+    diet: ['eucalypt leaves', 'blossom', 'fruit', 'buds', 'almost anything in suburbia'], habitats: ['tree canopies', 'tree hollows (daytime dens)', 'house roofs'],
+    progression: ['Juvenile', 'Independent possum', 'Skilled climber', 'Established home range', 'Parent'],
+  },
   // planned species: shown in the picker so the roadmap is visible; not playable yet
-  possum: { id: 'possum', name: 'Common brushtail possum', sci: 'Trichosurus vulpecula', status: 'planned', phase: 7, blurb: 'Night climbing along connected canopies.' },
   kookaburra: { id: 'kookaburra', name: 'Laughing kookaburra', sci: 'Dacelo novaeguineae', status: 'planned', phase: 7, blurb: 'Perch-and-pounce hunting and family groups.' },
   waterdragon: { id: 'waterdragon', name: 'Eastern water dragon', sci: 'Intellagama lesueurii', status: 'planned', phase: 7, blurb: 'Basking, swimming and staying still.' },
 };
