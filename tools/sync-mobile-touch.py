@@ -101,6 +101,8 @@ for game in {p.split('/')[0] for p in picked}:
         text=re.sub(r"caches\.open\('(embervault-[^']+)'\)",lambda m:"caches.open('"+suffix(m[1])+"')",text)
     elif game=='parramatta-park-v2':
         text=one(r'(cacheName\s*=\s*prefix\s*\+\s*")([^"]+)(")',text,lambda m:m[1]+suffix(m[2])+m[3])
+    elif game=='bush-guardians':
+        text=one(r"(version=prefix\+')([^']+)(')",text,lambda m:m[1]+suffix(m[2])+m[3])
     elif game=='monsterborn':
         text=one(r"(const VERSION\s*=\s*PREFIX\s*\+\s*')([^']+)(')",text,lambda m:m[1]+suffix(m[2])+m[3])
     elif game=='stillwater':

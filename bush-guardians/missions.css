@@ -1,0 +1,72 @@
+#missions{width:100%;justify-content:flex-start;border-color:#79c4b0;background:linear-gradient(#1d5455,#123543);color:#fff2cf;font-size:clamp(.95rem,1.34vw,1.2rem);padding:8px 15px;gap:.55em;min-height:48px}
+#missions>span{margin-left:auto;white-space:nowrap;color:#aaffdc;font-size:.89em;overflow:hidden;text-overflow:ellipsis}
+#missions.available{border-color:#ffd680}#missions.available span{color:#ffd880}
+#home nav{gap:clamp(15px,2.2vh,25px)}
+#home .menu{gap:clamp(22px,5vh,66px)}
+#missions .relic{width:1.45em}
+#panel[aria-label=Missions]{background:radial-gradient(ellipse at 5% 0,#214561,transparent 54%),linear-gradient(145deg,#172d48,#0b182c 75%);padding-bottom:20px}
+#panel[aria-label=Missions] h2{margin-bottom:14px}
+#panel[aria-label=Missions] .tabs{margin:9px auto 12px;position:sticky;top:0;z-index:2;box-shadow:0 2px 0 #2d455c}
+#panel .taskhelp{color:#d0e6ff;margin:0 auto 16px;max-width:600px}
+.taskwallet,.taskwallet span,.taskmeter,.taskhead,.taskfoot,.taskfoot>span,.targetline,.taskplay{display:flex;align-items:center;justify-content:center;gap:8px}
+.taskwallet{gap:24px;color:#ffdf90;font-size:1em}
+.taskwallet span{gap:5px}
+.taskwallet .relic,.taskfoot .relic{width:1.35em}
+.mission{display:flex;flex-direction:column;position:relative;gap:10px;align-items:stretch;line-height:1.28;text-align:left;padding:15px;border:2px solid #3c5576;background:linear-gradient(120deg,#172e4d,#0b1a30);box-shadow:0 3px #091327;border-radius:10px;min-width:0}
+.mission.pinned{border-color:#79d9be;background:linear-gradient(125deg,#1d4953,#0f253b)}
+.taskhead{gap:13px;justify-content:flex-start}
+.taskhead .taskface{width:56px;flex:none;box-shadow:0 0 0 2px #0a1626,0 0 0 3px #c7a462}
+.taskhead>.relic{width:40px;height:40px}
+#panel .mission h3{font-size:1.07em;color:#ffdf93;margin-bottom:3px}
+#panel .mission p{font-size:.91em;color:#b8d4ea}
+.taskhead>div>span{color:#f5f6fa;font-size:.97em}
+.taskbar{flex:1;height:11px;border-radius:4px;background:#051629;box-shadow:inset 0 1px 1px #020815,0 0 0 1px #405876;overflow:hidden}
+.taskbar i{display:block;height:100%;background:linear-gradient(#c9ffac 0 20%,#59d8ad 20% 75%,#1ea685 75%)}
+.tasknum{color:#a4facf;font-size:.94em}
+.taskfoot{justify-content:space-between;min-height:38px;margin-top:auto;color:#a9ffda;font-size:.94em;gap:6px}
+.taskfoot .tracking{font-weight:900;color:#a9ffda}.tracking:before{content:'◆';margin-right:.36em;font-size:.84em}
+.taskfoot .minor{min-height:40px;font-size:.97em;padding:8px 17px}
+.taskfoot .recruit{background:linear-gradient(#8f5726,#6b371c);border-color:#fcbd63}
+.taskfoot .recruit .val{color:#ffeaaf}
+.mission.owned{flex-direction:row;align-items:center;justify-content:space-between}
+.owned .taskhead>div>span,.mission .joined{color:#86e7c6}
+.mission .joined{font-size:1.25em;font-weight:900}
+.taskplay{margin-top:18px}
+.mission.trail{align-items:center;text-align:center}
+.trail canvas{image-rendering:pixelated;width:min(100%,216px);border:1px solid #314663;border-radius:5px}
+.trail>span{margin-top:auto;color:#ffd98b}
+.trail .minor{margin-top:auto;width:min(100%,180px)}
+.targetline{background:#102a38;border:1px solid #457977;border-radius:7px;text-align:left;padding:8px 12px;line-height:1.22;font-size:.91em;color:#d6f9e6;gap:9px}
+.targetline b{color:#ffe59c;white-space:nowrap;margin-left:auto}
+.targetline>.relic{width:1.3em;height:1.3em}
+.eyebrow+.targetline{margin-bottom:10px}
+.recruitgoal{color:#9ff4d7;font-weight:800;line-height:1.45}
+.missionreport{background:#153941;padding:10px;border:1px solid #589889;border-radius:8px}
+.missionreport small,.missionreport strong{display:block;margin-top:5px}
+.missionreport b{color:#a7ffd2}.missionreport>span{color:#ffdc8a;font-weight:900}
+@media(max-aspect-ratio:1/1){
+ #home .menu{gap:3.4vh}
+ #home nav{gap:clamp(15px,2.18vh,23px)}
+}
+@media(max-width:660px){
+ #panel[aria-label=Missions] .tabs{gap:3px;padding:4px}
+ #panel[aria-label=Missions] .tabs button{font-size:.92rem;padding:10px 4px}
+ #panel .taskhelp{font-size:.94rem;margin-bottom:10px}
+ #panel .grid.tasks{gap:10px}.mission{padding:11px;gap:6px}
+ .taskhead .taskface{width:48px}.taskfoot{min-height:35px}.taskfoot .minor{min-height:38px}
+ #missions{padding:8px 11px}
+}
+@media(max-width:360px){#missions{font-size:.87rem;min-height:42px}#panel[aria-label=Missions] .tabs button{font-size:.84rem}}
+@media(max-height:580px) and (orientation:landscape){
+ #home .menu{gap:3.2vh;top:49%}
+ #home h1{font-size:8.4vh}
+ #home nav{gap:11px;width:max(245px,36vw)}
+ #missions{min-height:35px;font-size:.88rem;padding:5px 10px}
+ #home .twins button{height:max(34px,9.6vh)}
+ #panel .targetline{font-size:.94em;padding:5px 10px}
+ #panel[aria-label=Missions] .tabs button{padding:7px 9px}
+}
+@media(max-height:360px) and (orientation:landscape){
+ #home .menu{top:50%;gap:2.5vh}#home h1{font-size:7.1vh}
+ #home nav{gap:10px}#home .rise{display:none}
+}
