@@ -112,6 +112,7 @@ function advanceResidents(dt,now){
  lastChoreFrame=document.hidden?undefined:now;
  if(document.hidden)return;
  if(uiOpen){
+  if(vigil)advanceVigil(ms,now);
   if(sighting)advanceSight(ms,now);
   if(porch)advancePorch(ms,now);
   if(fieldbook)advanceBook(ms,now);

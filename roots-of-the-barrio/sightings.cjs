@@ -82,6 +82,8 @@ async function visit(b){
   if(i===244)await choice(/^Promise to care/);
   await shot('story/'+num(i));
  }
+ await check('vigil.job&&!vigil.job.hit&&!s.spirit');
+ await step(24);await check('vigil.job.hit&&s.spirit');
  await p.goto(url+'?v=remember');await step(10);
  await check('!uiOpen&&s.beaLight&&s.trust.bea===2&&s.bridge&&s.spirit&&amt("charm")===1&&s.coins===230');
  await p.tap('#journalBtn');await choice(/^Bea ·/);await step(430);

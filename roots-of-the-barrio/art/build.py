@@ -2680,9 +2680,234 @@ sighting_art()
 rng.setstate(lane_random)
 
 
+# The guardian of this particular river. The hair, sash and overskirt
+# breathe independently of her face and hands. All share a hem pivot.
+night='141935'
+jade=['192744','17405a','136567','199682','42cd98','8bf2bb','dcffc7']
+gold=['7d4142','cd7337','ffb344','ffdf77','fff8be']
+def sampaguita(x,y):
+    oval(x,y,2,2,'508c82')
+    for dx,dy in [(-2,0),(-1,-2),(1,-2),(1,1),(-1,1)]:
+        box(x+dx,y+dy,2,2,'ffffdc')
+    box(x,y,1,1,'ffb944')
+
+def mantle(i):
+    start('riverSilk'+str(i),68,56,27,49)
+    a,b=[(0,-1),(1,-1),(2,0),(1,1),(0,1),(-1,1),(-2,0),(-1,-1)][i]
+    # Long curls catch green light at the tips, with a second trailing
+    # lock delayed by a quarter cycle.
+    for x,y,k in [(18,22,0),(31,20,1),(36,24,0)]:
+        u=x+13 if k or x>25 else x-6
+        v=y+12+2*a
+        dx=1 if x>25 else -1
+        poly('53c798',(22,12),(32,12),(x+dx*4,y-1),(u,v-8),(u+6*dx,v-14),
+             (u+5*dx,v-5),(u-5*dx,v+2),(u-9*dx,v+1),(x,y+8),(23,32))
+        poly(night,(23,12),(31,11),(x+dx*4,y),(u,v-7),(u+5*dx,v-12),
+             (u+4*dx,v-5),(u-5*dx,v+1),(x,y+6),(22,29))
+        poly('2d305c',(x,y-3),(u-2*dx,v-6),(u+4*dx,v-9),(u+2*dx,v-5),(u-6*dx,v-2),(x,y+2))
+        line(u-4*dx,v-4,u+2*dx,v-6,'42618a')
+        line(u-10*dx,v-1,u-5*dx,v-1,'2b9688')
+        a,b=b,-a
+    # Two streaming ribbons curl around the overskirt.
+    for dx,dy in [(22,14+2*b),(-13,17-b)]:
+        x,y=27+dx,23+dy
+        side=1 if dx>0 else -1
+        poly(jade[1],(27,23),(x,y-2),(x+side*5,y-7),(x+side*4,y),(x-side*3,y+3),(27,29))
+        poly(jade[3],(27,24),(x,y-1),(x+side*4,y-5),(x+side*3,y),(x-side*3,y+2),(27,28))
+        line(27,24,x,y-1,jade[5]);line(x,y-1,x+side*4,y-5,jade[6])
+        line(x-side*3,y+2,x+side*3,y,gold[3])
+    # Overlapping tapered leaves curl out of the skirt.
+    for j,dx in enumerate([-13,15,-8,9,-2]):
+        u=27+dx+a;v=41+(j//2)*4+b
+        t=25+dx//4
+        poly(jade[0],(26,23),(t+4,28),(u+6,v-7),(u,v+1),(u-5,v-6),(t-2,29))
+        poly(jade[2+j%2],(26,25),(t+3,29),(u+5,v-7),(u,v),(u-4,v-6),(t,29))
+        poly(jade[4],(t+1,29),(u+4,v-7),(u,v),(u,v-4))
+        line(u,v-1,u+4,v-7,jade[6]);box(u,v-5,1,2,gold[3])
+    box(21,25,12,3,gold[0]);box(22,25,10,2,gold[2]);box(24,25,3,1,gold[4])
+    trim('riverSilk'+str(i),27,49)
+
+def guardian(key,mood,hand,other,bow=0):
+    name='diwata_'+key
+    start(name,62,55,27,49)
+    skin=['7c3f44','b65c46','e68b5e','ffbd79','ffdb91']
+    def arm(side,tip):
+        u,v=tip
+        x,y=27+side*6,21+bow
+        elbow=x+(u-x)//2;ey=max(y+3,(y+v)//2+2)
+        for w,c in [(5,night),(3,skin[2])]:
+            line(x,y,elbow,ey,c,w);line(elbow,ey,u,v,c,w)
+        line(elbow,ey-1,u,v-1,skin[4])
+        box(u-2,v-1,5,3,skin[3]);box(u-2,v-1,4,1,skin[4])
+        box(u+side*2,v-2,1,2,skin[4])
+        box(u-side*3,v,2,2,gold[2]);box(u-side*3,v,1,1,gold[4])
+        # Short pleated sleeve with scalloped trim.
+        oval(x,y,4,4,night);oval(x,y,3,3,'f49e53');oval(x-side,y-1,3,2,'ffe796')
+        box(x-2,y+1,5,1,'fff8bf');box(x-2,y,1,1,'fffce4')
+    box(21,18,12,8,night);box(22,18,10,7,jade[3])
+    poly(gold[3],(20,18),(25,21),(31,18),(30,23),(25,26),(21,23))
+    line(22,19,25,23,gold[4],2);line(25,24,30,20,gold[4],2)
+    box(24,22,3,3,jade[2]);box(25,22,2,2,jade[5])
+    arm(-1,hand);arm(1,other)
+    # Hands fold over the front of the sleeves on the bow.
+    if hand[0]>=15:
+        for u,v in (hand,other):
+            oval(u,v,2,2,skin[0]);box(u-1,v-1,3,3,skin[3]);box(u-1,v-1,2,1,skin[4])
+    # Face turned to the farmer. Keep the eyelid legible at 2x zoom.
+    x,y=25-bow,13+bow
+    oval(x+2,y-1,10,10,'68d2a0');oval(x+2,y-1,10,9,night)
+    oval(x+2,y-3,9,7,'293058');oval(x-1,y+1,8,7,night)
+    oval(x-1,y+1,7,6,skin[1]);oval(x-2,y+1,6,6,skin[2])
+    box(x-7,y-1,11,5,skin[3]);box(x-5,y+3,8,2,skin[3])
+    box(x-7,y,1,3,skin[4]);box(x+5,y+1,2,3,skin[2])
+    for j,u in enumerate((x-6,x+1)):
+        if mood in ('closed','smile'):
+            box(u-1,y+2,3,1,night);box(u+(-1 if j==0 else 1),y+1,1,1,night)
+        else:
+            box(u-1,y,2,3,night);box(u-1,y,1,1,'fffcdc')
+            box(u-1,y+2,1,1,'155c5e');box(u+1,y,1,1,night)
+        box(u-1,y+3,3,1,'f07856')
+    box(x-4,y+4,2,1,'933940')
+    if mood=='speak':box(x-4,y+5,2,1,'ce5648')
+    if mood=='smile':box(x-2,y+3,1,1,'a0414b')
+    poly(night,(x-8,y-1),(x-7,y-5),(x+3,y-8),(x+10,y-2),(x+9,y+4),(x+4,y+1),(x+2,y-3),(x-5,y-1))
+    line(x-7,y-3,x+1,y-6,'404a76',2);line(x+5,y-4,x+9,y,'404a76',2)
+    box(x-5,y-4,3,1,'6987a0');box(x+6,y-3,2,1,'5474a0')
+    for a,b in [(x-4,y-5),(x+1,y-6),(x+7,y-5)]:
+        line(a-2,b-1,a+2,b,gold[2]);box(a,b-1,1,1,gold[4])
+    # Jasmine held with a fan of small leaves and a gold drop earring.
+    for dx,dy in [(1,-3),(6,-2),(9,1)]:frond(x+6,y-4,x+6+dx,y-4+dy,2,jade,3)
+    sampaguita(x+6,y-6);sampaguita(x+9,y-3)
+    box(x+6,y+3,1,4,gold[3]);box(x+5,y+6,3,2,gold[2]);box(x+6,y+6,1,2,cream)
+    box(x-4,y-3,2,2,gold[3]);box(x-4,y-3,1,1,cream)
+    trim(name,27,49)
+
+for i in range(8):mantle(i)
+for pose in [
+    ('asleep','closed',(19,25),(30,25),2),('stir','closed',(16,26),(33,25),1),
+    ('awake','look',(13,27),(38,26)),('listen','look',(12,25),(40,25)),
+    ('blink','closed',(12,25),(40,25)),('speak','speak',(12,23),(39,24)),
+    ('greet','smile',(10,19),(37,23)),('breathe','look',(13,24),(39,24)),
+    ('fold','closed',(18,24),(31,25),1),('cup','closed',(15,22),(30,24)),
+    ('lift','look',(12,20),(34,23)),('reach','look',(9,19),(37,21)),
+    ('offer','smile',(7,18),(41,20)),('release','smile',(6,17),(42,18)),
+    ('follow','look',(7,20),(42,21)),('thanks','smile',(15,24),(32,24),1),
+    ('bow','closed',(20,25),(29,25),2)
+]:guardian(*pose)
+
+# The small world sprite has a separate silhouette for the root arch.
+for i in range(4):
+    start('rootKeeper'+str(i),26,27,12,23)
+    v=[0,1,0,-1][i]
+    poly(jade[4],(9,4),(15,5),(22,10+v),(19,16),(14,12),(20,20+v),(7,20),(3,18-v),(9,10))
+    oval(12,8,6,6,night);oval(11,9,4,4,'ee9362');box(8,8,7,4,'ffc47b')
+    for x in (9,13):box(x,9,1,2 if i!=3 else 1,night)
+    sampaguita(16,5)
+    box(10,13,5,3,gold[3]);box(11,14,2,1,cream)
+    for a in (-1,1):
+        line(12+a*2,14,12+a*7,14+v,'ffe79a',2)
+    poly(jade[3],(10,16),(14,16),(17,20),(12+v,23),(7,20))
+    line(9,18,12+v,22,jade[5]);line(15,18,12+v,22,jade[6])
+    trim('rootKeeper'+str(i),12,23)
+
+# Farmer reaches for the charm, or holds a single sampaguita up to her.
+for i,(x,y) in enumerate([(25,22),(28,21),(30,19),(32,17)]):
+    start('palm'+str(i),40,39,17,34)
+    line(16,21,x,y,ink,6);line(16,21,x,y,'cd7050',4);line(16,20,x,y-1,'ffc381',2)
+    oval(16,21,4,4,ink);oval(16,21,3,3,'f7d08d');box(14,19,5,2,cream)
+    box(x-1,y-1,4,3,'ffbb79');box(x+2,y-2,1,2,cream)
+    trim('palm'+str(i),17,34)
+
+# A closer view from within the roots, looking back across the river.
+# Draw only once into the atlas, including the moonlit water and distant huts.
+def grove_art():
+    start('groveArt',160,86,0,0)
+    for y,c in [(0,'252053'),(10,'3e387a'),(19,'72518e'),(27,'a35c8b'),(34,'e47a7d'),(42,'ffba83'),(49,'424481')]:
+        box(0,y,160,86-y,c)
+    for r,c in [(17,'925f95'),(13,'c77f99'),(10,'ffbd8d'),(9,'ffe7a0'),(8,'fff4ce')]:oval(43,24,r,r,c)
+    for x,y,w in [(23,25,14),(21,27,19),(48,19,17),(50,21,20),(45,31,10),(62,32,16)]:
+        box(x,y,w,1,'ffa78e');box(x+4,y-1,w-6,1,'f69289')
+    for i in range(30):box(rand(0,90),rand(0,18),1,1,'ffd6b1')
+    poly('775386',(0,30),(16,27),(39,45),(47,42),(51,38),(61,35),(68,30),(82,22),(110,39),(110,48),(0,48))
+    poly('553f76',(0,35),(13,28),(24,37),(30,39),(44,45),(63,37),(71,36),(77,32),(93,45),(93,49),(0,49))
+    for x in range(0,106,3):oval(x,47,5,rand(2,5),'313366')
+    for x,y in [(25,41),(61,43),(72,40)]:
+        box(x-4,y,9,8,'302449');box(x-3,y+2,7,4,'a3565f');box(x-2,y+2,2,2,'ffcb6f');box(x+1,y+2,1,2,'ffed9f')
+        poly('292450',(x-6,y+1),(x-2,y-3),(x+3,y-3),(x+6,y+1))
+    for x,y in [(18,27),(54,37),(79,25)]:
+        line(x,y,x+2,48,'24244e',2)
+        for dx,dy in [(-9,-1),(-6,4),(-3,-3),(4,-5),(7,-2),(9,3)]:
+            line(x,y,x+dx//2,y+dy-2,'26234f',2)
+            line(x+dx//2,y+dy-2,x+dx,y+dy+1,'26234f',2)
+    box(0,48,112,1,'24264b')
+    for i in range(90):
+        x,y=rand(0,98),rand(49,67)
+        box(x,y,rand(2,10),1,pick(['7460a4','384180','60589e','d8758a']))
+    for y in range(49,64,2):
+        w=rand(3,9);box(43-w,y,2*w,1,'ff9c80');box(41,y,rand(2,6),1,'ffe78e')
+    for y,c in [(64,'232949'),(66,'344862'),(71,'475776'),(76,'28374d')]:
+        box(0,y,160,86-y,c)
+    for i in range(70):box(rand(0,130),rand(65,80),rand(1,6),1,pick(['634c6d','676181','30455f']))
+    # Aerial roots wind around the hollow. Highlights face the moon.
+    woods=['11152d','221e3c','37274c','533757','835064','ba6e69']
+    def strand(points,width,light):
+        for size,dx,c in [(width+3,0,0),(width,0,1),(width*2//3,-width//6,2),
+                          (width//3,-width//3,light),(1,-width//2,light+1)]:
+            for (x,y),(u,v) in zip(points,points[1:]):
+                line(x+dx,y,u+dx,v,woods[c],size)
+                if width>=6:oval(u+dx,v,size//2,size//2,woods[c])
+    box(110,0,50,68,night)
+    strand([(112,-8),(87,17),(84,30),(78,54),(66,65),(59,67)],10,3)
+    strand([(90,-8),(85,7),(92,26),(90,48),(83,60),(69,69)],8,4)
+    strand([(146,-10),(129,14),(134,47),(118,64),(101,70),(74,72)],21,3)
+    strand([(123,-6),(130,11),(120,24),(125,53),(140,68),(165,73)],11,3)
+    strand([(153,0),(145,13),(150,25),(142,43),(146,62),(162,72)],13,4)
+    strand([(105,-5),(130,23),(136,42),(129,59),(117,72),(94,77)],6,4)
+    strand([(5,-8),(14,11),(8,36),(12,56),(25,71),(36,75)],14,3)
+    strand([(24,-8),(28,6),(14,22),(3,48),(-3,70)],7,4)
+    green=['101b35','112f42','185059','216d65','36917a','72bf83','c9dd86']
+    for x,h in [(30,34),(35,19),(56,11),(65,27),(72,40),(76,27),(116,18),(133,37),(154,49)]:
+        for y in range(h):
+            u=x+round(math.sin(y*.27)*1.4);box(u,y,2,1,woods[1]);box(u,y,1,1,woods[4])
+            if y%7==0:
+                frond(u,y,u+4,y+5,2,green,1);frond(u,y+2,u-3,y+6,2,green,2)
+        box(u,y,1,2,'f4b674')
+    for x in range(-5,165,6):
+        y=rand(-5,6)+(6 if x<26 or x>74 else 0)
+        oval(x,y,9,6,green[0])
+        for i in range(7):
+            u=x+rand(-6,6);v=y+rand(-5,4);n=rand(1,3)
+            oval(u,v,4,2,green[n]);line(u-3,v+2,u,v+1,green[n+1])
+    for x,y in [(8,19),(130,27),(143,51),(92,10),(80,56),(13,52),(112,72),(125,69)]:
+        for i in range(7):frond(x,y,x+rand(-11,10),y+rand(-6,6),3,green,rand(0,3))
+    for x in range(0,160,3):
+        y=rand(80,88)-(13 if x<20 or x>122 else 0)
+        oval(x,y+4,8,6,green[0])
+        for i in range(5):
+            frond(x,y+3,x+rand(-10,10),y-rand(1,10),rand(1,3),green,rand(0,3))
+        if x in (12,18,24,111,132,138,144):sampaguita(x,y-6)
+    # Rim of light behind the figure, baked with discrete pixel bands.
+    for r,alpha in [(37,12),(28,17),(20,21),(12,34)]:
+        lamp=Image.new('RGBA',im.size)
+        ImageDraw.Draw(lamp).ellipse((102-r,42-r,102+r,42+r),fill=(67,231,194,alpha))
+        im.alpha_composite(lamp)
+
+rng.seed(9207)
+grove_art()
+rng.setstate(lane_random)
+for i in range(3):
+    start('dew'+str(i),27,27,13,13)
+    for r,c in [(10+i,'49ffe811'),(7+i,'4effd42c'),(4+i,'45ffda49'),(2,'6cffe0'),(1,'faffc8')]:
+        oval(13,13,r,r,c)
+start('petal',6,5,2,2)
+line(0,3,4,1,'45cc88',2);line(1,3,4,0,'d9ff9e')
+start('jasmine',9,9,4,4)
+sampaguita(4,4)
+
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,1536))
+    atlas=Image.new('RGBA',(512,1632))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
     # the atlas can grow vertically without changing the UI scale.

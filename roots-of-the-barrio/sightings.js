@@ -45,7 +45,8 @@ function drawBalete(){
    const a=i*2.4+phase*.17;
    sprite('mote'+(i%2),x+Math.sin(a)*(33+i*2),y-33+Math.cos(a*1.2)*16);
   }
-  sprite('mote'+(s.beaLight?2:Math.round(1+Math.sin(phase))),x,y-19);
+  if(s.spirit&&s.time>=1080)rootGuardian(x,y);
+  else sprite('mote'+(s.beaLight?2:Math.round(1+Math.sin(phase))),x,y-19);
  }
  ctx.restore();
 }

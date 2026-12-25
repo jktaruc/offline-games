@@ -87,6 +87,7 @@ async function run(browser){
    await visit('tree');
    await p.getByText('Wait here until dusk').click();
    await p.click('#actionBtn');await p.getByText(/^Promise/).click();
+   await p.waitForFunction('vigil?.job?.hit&&s.spirit&&load().spirit');
    await p.reload();await p.waitForFunction('typeof s==="object"');
    assert(await p.evaluate('s.bridge&&s.metLola&&s.trust.lola===1&&s.spirit&&amt("charm")===1&&s.x>900&&s.plots[2].watered'));
    console.log('PASS movement, NPC, tapping plots, route, repair, fishing, dusk, reload');

@@ -5,7 +5,7 @@ const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),mea
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','diwata.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -34,8 +34,10 @@ const once=run('JSON.stringify(s)');
 repair.onclick();
 assert.equal(run('JSON.stringify(s)'),once);
 assert.ok(run('findPath(specials[2])')!==null,'bridge route passes');
-run('s.time=1080;folklore()');
+run('player.x=920;player.y=344;s.time=1080;folklore()');
 buttons.filter(b=>b.textContent.startsWith('Promise')).at(-1).onclick();
+assert(run('!s.spirit&&!amt("charm")'));
+run('advanceResidents(1);closePanel()');
 assert.equal(run('s.spirit'),true);assert.equal(run('amt("charm")'),1);
 run('player.x=734;player.y=488;interact(specials[1]);update(.94);draw();actNearby();update(.19);draw();update(.6)');
 assert.equal(run('amt("fish")'),1);
@@ -673,6 +675,53 @@ run(atSchool+'s.spirit=s.bridge=true;openSight();sighting.choices[1].onclick();a
 assert(run('sighting.solved&&!s.beaLight&&!s.trust.bea&&s.spirit&&s.bridge'));
 assert(run('migrate({...s,beaLight:"true"})===null&&migrate({...s,beaLight:false}).beaLight===false'));
 console.log('PASS: Bea scope, interrupted focus, retry, single write, 30/60/120 Hz, hidden, capped trust, v1, bridge and spirit gates.');
+// Guardian transactions are local to the current visit. Closing or
+// replacing the dialog invalidates both a held button and a pending gift.
+const atBalete='closePanel();'+startWalk+'player.x=920;player.y=344;s.bridge=true;s.energy=45;s.time=1080;gratitude=null;';
+run(atBalete+'s.bridge=false;folklore()');
+assert(run('!uiOpen&&!vigil'));
+run('s.bridge=true;player.x=819;folklore()');
+assert(run('!uiOpen&&!vigil'));
+run(atBalete+'s.time=1079;folklore()');
+assert(run('uiOpen&&!vigil&&!s.spirit'));
+buttons.filter(b=>b.textContent==='Wait here until dusk').at(-1).onclick();
+assert(run('!uiOpen&&s.time===1080&&!s.spirit'));
+assert(run('awakening.concat(listening,blessing,receiving).every(([,key])=>FRAMES["diwata_"+key])'));
+for(const offering of [false,true]){
+ const setup=atBalete+(offering?'s.spirit=true;add("charm");add("flower");s.carried="flower";':'')+'folklore();';
+ run(setup+'vigil.action.onclick({detail:1})');
+ assert(run('!vigil.job'));
+ const old=run('vigil.action.onclick');
+ run('vigil.action.onclick();lastChoreFrame=500;advanceResidents(.05,1999)');
+ assert(run('vigil.job.ms===999&&!vigil.job.hit&&s.time===1080&&s.energy===45'));
+ run('closePanel();folklore()');old();run('advanceResidents(5)');
+ assert(run('!vigil.job&&s.energy===45&&s.time===1080'));
+ for(const hz of [30,60,120]){
+  run(setup+'advanceResidents(2);vigil.action.onclick();vigil.action.onclick()');
+  const before=writes;
+  run('for(let i=1;i<'+hz+';i++)advanceResidents(1/'+hz+');document.hidden=true;advanceResidents(12);document.hidden=false');
+  assert(run('!vigil.job.hit&&s.time===1080&&s.coins===150&&s.energy===45'));
+  assert.equal(run('amt("flower")'),Number(offering));
+  assert.equal(run('amt("charm")'),Number(offering));
+  assert.equal(writes,before);
+  run('advanceResidents(1/'+hz+');vigil.action.onclick();draw()');
+  assert(run('vigil.job.hit&&s.spirit&&s.time===1095&&amt("charm")===1&&!amt("flower")&&!s.carried'));
+  assert.equal(run('s.energy'),offering?65:75);
+  assert.equal(run('s.coins'),offering?150:230);
+  run('advanceResidents(10);vigil.action.onclick();closePanel();s=load();folklore();vigil.action.onclick();advanceResidents(2)');
+  assert(run('vigil.offering&&vigil.action.disabled&&!vigil.job&&amt("charm")===1&&s.time===1095'));
+  assert.equal(writes,before+1);
+ }
+ run(setup+'vigil.action.onclick();'+(offering?'add("flower",-1)':'s.bridge=false')+';advanceResidents(3)');
+ assert(run('!vigil&&!uiOpen&&s.energy===45&&s.time===1080'));
+ run(setup+'s.energy=97;vigil.action.onclick();advanceResidents(22)');
+ assert(run('vigil.job.hit&&s.energy===100&&s.time===1095&&vigil.action.textContent.includes("+3 energy")'));
+ run(setup+'vigil.action.onclick();player.x=300;advanceResidents(2)');
+ assert(run('!uiOpen&&!sighting&&!vigil&&s.time===1080&&s.energy===45'));
+}
+run(atBalete+'s.spirit=true;s.time=480;add("flower",2);folklore();vigil.action.onclick();advanceResidents(1)');
+assert(run('s.time===495&&s.energy===65&&s.coins===150&&amt("flower")===1&&!amt("charm")'));
+console.log('PASS: dusk and bridge gates, range, 999/1000 ms, promise, flower, old v1, late and hidden frames, cancellation, revalidation, one write and 30/60/120 Hz.');
 run('closePanel();s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
 
 // A partial v1 retains progress and unknown extension fields on every load.
