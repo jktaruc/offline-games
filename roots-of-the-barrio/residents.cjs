@@ -49,13 +49,13 @@ async function controls(b,w,h){
  const center=await pos('#joystick',1),action=await pos('#actionBtn',2);
  const east={...center,x:center.x+10};
  const at=async(x,y)=>p.evaluate(([x,y])=>[(x-camera.x)*zoom,(y-camera.y)*zoom],[x,y]);
- for(const [id,x,y,dx] of [['lola',372,326,25],['cora',495,285,-18]]){
+ for(const [id,x,y,dx] of [['lola',372,326,25],['nestor',589,386,25],['cora',495,285,-18]]){
   await p.evaluate(({id,x,y})=>{
    s=blank();s.metLola=id==='cora';add('flower',2);clearTimeout(toastTimer);$('toast').classList.remove('show');
-   player.x=x+(id==='lola'?-56:54);player.y=y+18;
+   player.x=x+(id==='cora'?54:-56);player.y=y+18;
    neighbours[id]=1600;updateHUD();resize();update(0);draw();
   },{id,x,y});
-  // Tap her work surface from out of range, then let the ordinary route finish.
+  // Tap the work surface from out of range, then let the ordinary route finish.
   await p.touchscreen.tap(...await at(x+dx,y-9));
   await check('pending?.id==="'+id+'"&&path.length>0');
   for(let i=0;i<40&&await p.evaluate('!uiOpen');i++)await step(.05);
@@ -72,9 +72,13 @@ async function controls(b,w,h){
     &&panel.scrollWidth<=panel.clientWidth+1
     &&Array.from(panel.querySelectorAll('.choice')).every(b=>b.clientHeight>=42);
   })()`);
+  if(id==='nestor'){
+   assert(await p.getByRole('button',{name:/^Restore bridge/}).isDisabled());
+   await check('player.x<570&&$("panelContent").textContent.includes("pechay")');
+  }
   await shot(id+'-talk');
   await step(.45);
-  await check('conversation.pose==="'+(id==='lola'?'dear':'wink')+'"');
+  await check('conversation.pose==="'+(id==='lola'?'dear':id==='nestor'?'thumb':'wink')+'"');
   await step(.4);
   await check('conversation.pose==="say"');
   await p.keyboard.press('Escape');await step(.05);

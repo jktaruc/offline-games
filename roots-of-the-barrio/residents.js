@@ -1,6 +1,7 @@
 // Visual beats only. The sole, the hand and the object use the same atlas
 // coordinates. A sample owns exactly one packet, even across a skipped frame.
-const neighbours={lola:0,cora:0};
+const neighbours={lola:0,cora:0,nestor:0};
+const animatedResidents=Object.keys(neighbours);
 const pourAt=2000,dropTime=200,gripAt=1200,placeAt=3100;
 const lolaBeats=[
  [0,'idle'],[350,'in'],[790,'blink'],[900,'look'],
@@ -21,12 +22,33 @@ const coraBeats=[
  [5780,'brush'],[6060,'rub'],[6160,'ease'],[6350,'idle'],[6810,'in'],
  [7210,'blink'],[7330,'idle']
 ];
+// The two blows seat a dowel in the rail. Park the mallet to fit another.
+// Offsets after a pose are the bottom of the dowel, relative to the boots.
+const firstBlow=1800,secondBlow=2400;
+const nestorBeats=[
+ [0,'ready'],[290,'breathe'],[680,'blink'],[800,'study'],
+ [1100,'lift'],[1300,'high'],[1460,'back'],[1650,'high'],[1710,'swing'],[1760,'down'],
+ [firstBlow,'strike'],[1880,'kick'],[1960,'follow'],[2050,'lift'],[2160,'high'],
+ [2260,'swing'],[2330,'down'],[2370,'follow'],[secondBlow,'drive'],
+ [2510,'bounce'],[2590,'kick'],[2710,'lift'],[2890,'study'],[3100,'inspect'],
+ [3490,'nod'],[3740,'lower'],[3900,'pouch'],[4130,'fetch',9,-7],
+ [4290,'carry',13,-12],[4440,'reach',17,-13],[4570,'pin',20,-11],
+ [4810,'reach'],[4930,'carry'],[5040,'fetch'],[5150,'pouch'],
+ [5320,'lower'],[5490,'ready'],[5780,'sleeve'],[5920,'temple'],[6050,'wipe'],
+ [6200,'wipe_in'],[6410,'wipe'],[6540,'temple'],[6670,'sleeve'],
+ [6820,'blink'],[6940,'breathe'],[7390,'ready']
+];
+const nestorRest=[[0,'listen'],[850,'pause'],[960,'listen'],[1860,'rest'],
+ [2650,'listen'],[3960,'pause'],[4070,'glance'],[4800,'listen'],[6000,'rest'],[6720,'listen']];
+const bridgeThanks=[[0,'listen'],[120,'greet'],[280,'thumb'],[870,'greet'],[1030,'thanks']];
 const greeting={
+ nestor:[[0,'greet'],[130,'wave'],[320,'greet'],[510,'thumb'],[880,'listen']],
  lola:[[0,'greet'],[130,'wave'],[330,'greet'],[540,'dear'],[880,'listen']],
  cora:[[0,'greet'],[130,'wave'],[300,'curl'],[480,'wave'],[640,'wink'],[880,'listen']]
 };
 const response=[[0,'say'],[200,'listen'],[350,'say'],[640,'listen'],[1560,'pause'],[1660,'listen']];
 const thanks={
+ nestor:[[0,'listen'],[130,'thanks'],[270,'bow'],[560,'thanks'],[900,'thumb']],
  lola:[[0,'listen'],[130,'dear'],[340,'bow'],[680,'dear'],[980,'thanks']],
  cora:[[0,'thanks'],[160,'bow'],[430,'thanks'],[630,'greet'],[800,'wave'],[960,'wink']]
 };
@@ -37,7 +59,16 @@ function beatAt(beats,ms){
 }
 function residentPose(id){
  const clock=Math.floor(neighbours[id]+1e-6)%16000,ms=clock%8000;
- const reaction=gratitude?.id===id?beatAt(thanks[id],gratitude.ms)[1]:null;
+ const reaction=gratitude?.id===id?beatAt(gratitude.bridge?bridgeThanks:thanks[id],gratitude.ms)[1]:null;
+ if(id==='nestor'){
+  if(reaction||s.weather==='rain'||s.time>=1140)return {pose:reaction||beatAt(nestorRest,ms)[1]};
+  const [,pose,x,y]=beatAt(nestorBeats,ms);
+  const age=ms-(ms>=secondBlow?secondBlow:firstBlow);
+  if(x!==undefined)return {pose,x,y};
+  // Once flush the pin is hidden by the top of the rail.
+  const pin=ms<secondBlow||ms>=4810;
+  return {pose,age,x:pin?20:undefined,y:ms>=firstBlow&&ms<secondBlow?-9:-11};
+ }
  if(id==='lola'){
   // Rain does the watering. Keep breathing and glancing at the flowers.
   const t=s.weather==='rain'&&ms>=1270&&ms<4000?ms+4000:ms;
@@ -51,13 +82,13 @@ function residentPose(id){
  if(pose==='reach'||pose==='withdraw')frame=near?'lean':'extend';
  return {pose:reaction||frame,x:x??(near?-14:-20),y:y??-10,hand:ms>=gripAt&&ms<placeAt};
 }
-function thankResident(id){
+function thankResident(id,bridge=false){
  if(!owns(neighbours,id))return;
  // Set down a held packet during the dialogue cut. Begin the next
  // inspection on the side where it was placed. Nothing enters the bag.
  const far=id==='cora'&&residentPose(id).x===-20;
  neighbours[id]=far?8000:0;
- gratitude={id,ms:0};
+ gratitude={id,ms:0,bridge};
 }
 function advanceResidents(dt,now){
  // On a slow frame sample the full elapsed interval, independently of
@@ -69,13 +100,13 @@ function advanceResidents(dt,now){
   if(conversation){conversation.ms+=ms;paintPortrait()}
   return;
  }
- for(const id of ['lola','cora']){
+ for(const id of animatedResidents){
   if(gratitude?.id===id){
    gratitude.ms+=ms;
    if(gratitude.ms<1250-1e-6)continue;
    neighbours[id]+=Math.max(0,gratitude.ms-1250);
    gratitude=null;
-  }else neighbours[id]=(neighbours[id]+ms)%(id==='lola'?8000:16000);
+  }else neighbours[id]=(neighbours[id]+ms)%(id==='cora'?16000:8000);
  }
 }
 function branchPose(ms){
@@ -113,17 +144,31 @@ function drawCora(x,y,a){
   sprite('pinch',x+a.x+3,y+a.y);
  }
 }
+function drawNestor(x,y,a){
+ shadow(x+24,y+2,15,3);
+ if(a.x!==undefined)sprite('dowel',x+a.x,y+a.y);
+ sprite('bench',x+24,y);
+ sprite('nestor_'+a.pose,x,y);
+ // Small, short-lived shavings follow the hit, including on a slow frame.
+ if(a.age>=0&&a.age<220){
+  const t=a.age/220;
+  sprite('shaving',x+23+t*7,y-12-Math.sin(t*Math.PI)*5+t*3);
+  sprite('shaving',x+23+t*4,y-11-Math.sin(t*Math.PI)*3+t*4);
+ }
+}
 function drawNeighbour({id,x,y}){
  const pose=residentPose(id);
  if(id==='lola')drawLola(x,y,pose);
+ else if(id==='nestor')drawNestor(x,y,pose);
  else drawCora(x,y,pose);
  if(gratitude?.id===id&&gratitude.ms<1000){
-  sprite('icon_heart',x+(id==='lola'?24:-21),y-19-Math.round(gratitude.ms/135));
+  sprite('icon_heart',x+(id==='cora'?-21:24),y-19-Math.round(gratitude.ms/135));
  }
 }
 function residentHit(n,x,y){
  const dx=x-n.x,dy=y-n.y;
  if(Math.abs(dx)<13&&dy>-33&&dy<8)return true;
+ if(n.id==='nestor')return dx>=9&&dx<=39&&dy<=4&&dy>=(dx<=23?-24:-13);
  if(n.id==='lola')return dx>=13&&dx<=36&&dy>=-22&&dy<=4;
  if(n.id==='cora')return dx<=-13&&dx>=-30&&dy>=-26&&dy<=2;
  return false;

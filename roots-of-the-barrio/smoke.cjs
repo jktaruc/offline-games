@@ -27,6 +27,12 @@ run("s.energy=4");repair.onclick();
 assert.equal(run("s.bridge"),false);assert.equal(run("amt('bamboo')"),3);
 run("s.energy=65");repair.onclick();
 assert.equal(run('s.bridge'),true);
+assert(run('s.projects===1&&s.coins===90&&s.energy===60&&s.trust.nestor===3&&gratitude.bridge'));
+run('advanceResidents(.28)');
+assert(run('residentPose("nestor").pose==="thumb"'));
+const once=run('JSON.stringify(s)');
+repair.onclick();
+assert.equal(run('JSON.stringify(s)'),once);
 assert.ok(run('findPath(specials[2])')!==null,'bridge route passes');
 run('s.time=1080;folklore()');
 buttons.filter(b=>b.textContent.startsWith('Promise')).at(-1).onclick();
@@ -47,7 +53,7 @@ console.log('PASS: initial rendering, quest, harvest, watering, bamboo, blocked/
 
 const questSave=run("JSON.stringify(s)");
 // The chore clock has no economy, route, save or crop side effects.
-run('s=blank();neighbours.lola=neighbours.cora=0');
+run('s=blank();gratitude=null;neighbours.nestor=neighbours.lola=neighbours.cora=0');
 const untouched=run('JSON.stringify(s)'),beforeChores=writes;
 for(const hz of [30,60,120]){
  run('neighbours.lola=neighbours.cora=0');
@@ -63,13 +69,37 @@ for(const hz of [30,60,120]){
   assert(run(expected),hz+' hz at '+ms+' ms');
  }
 }
+// A skipped interval must land on the current peg depth, never play
+// both impacts at once. The boots and bench keep their native pivots.
+for(const hz of [30,60,120]){
+ for(const [ms,pose] of [[1800,'strike'],[2400,'drive'],[8000,'ready']]){
+  run('neighbours.nestor=0;for(let i=0;i<'+(ms*hz/1000)+';i++)advanceResidents(1/'+hz+')');
+  assert.equal(run('residentPose("nestor").pose'),pose);
+ }
+}
+for(const [ms,pose,y,age] of [[1799,'down',-11,-1],[1800,'strike',-9,0],[2020,'follow',-9,220],
+ [2399,'follow',-9,599],[2400,'drive',undefined,0],[4570,'pin',-11,undefined],[6200,'wipe_in',-11,3800]]){
+ const sample=run('neighbours.nestor='+ms+';residentPose("nestor")');
+ assert.equal(sample.pose,pose);assert.equal(sample.x===undefined?undefined:sample.y,y);assert.equal(sample.age,age);
+}
+run('neighbours.nestor=1799;advanceResidents(.601)');
+assert(run('residentPose("nestor").pose==="drive"'));
+run('s.weather="rain"');
+assert(run('!residentPose("nestor").age&&residentPose("nestor").pose==="rest"'));
+run('s.weather="sun";s.time=1140');
+assert(run('residentPose("nestor").pose==="rest"&&npcPosition(npcs[1]).y===386'));
+run('s.time=420');
 run(`{
  const original=sprite;
  const seen=[];
  sprite=key=>{if(!FRAMES[key])throw Error(key);seen.push(key)};
  try{
   for(let t=0;t<=16000;t+=10){
-   neighbours.lola=neighbours.cora=t;
+   neighbours.lola=neighbours.cora=neighbours.nestor=t;
+   seen.length=0;drawNeighbour(npcs[1]);
+   const time=t%8000,impact=time>=1800&&time<2020||time>=2400&&time<2620;
+   if(seen.filter(k=>k==='shaving').length!==(impact?2:0))throw Error('impact at '+t);
+   if(seen.filter(k=>k==='dowel').length!==Number(time<2400||time>=4130))throw Error('pin at '+t);
    seen.length=0;drawNeighbour(npcs[0]);drawNeighbour(npcs[2]);
    if(seen.filter(k=>k==='sachet').length!==1)throw Error('packet count at '+t);
   }
@@ -93,6 +123,7 @@ run('advanceResidents(.001)');
 assert(run('!residentPose("cora").hand&&residentPose("cora").x===-20'));
 assert.equal(run('JSON.stringify(s)'),untouched);
 assert.equal(writes,beforeChores);
+run('neighbours.lola=neighbours.cora=0');
 run('neighbours.lola=neighbours.cora=1150;advanceResidents(0,100);advanceResidents(.05,1150)');
 assert(run('residentPose("cora").hand&&branchPose(residentPose("lola").ms)===1'));
 run('document.hidden=true;advanceResidents(.05,9000);document.hidden=false;advanceResidents(0,10000)');
@@ -313,6 +344,26 @@ assert(run('gardenTarget()===plots[6] && !s.plots[7].tilled'));
 console.log('PASS: all six last seeds, cancellation, stale choice, rain, sleep and plot focus across tool changes.');
 run('s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
 console.log('PASS: four garden contact boundaries, one write, retries, invalidation, low energy, 30/60/120 Hz and delayed frames.');
+
+// Simulate a pre-bench save. Do not relocate the player during migration.
+run('s=blank();player.x=608;player.y=384;save();s=load();keys.w=true');
+assert(run('s.x===608&&s.y===384&&!passable(608,384)'));
+run('for(let i=0;i<10;i++)moveFarmer(.02);keys={};');
+assert(run('player.y<378 && passable(player.x,player.y)'));
+run('keys.s=true;for(let i=0;i<20;i++)moveFarmer(.02);keys={};');
+assert(run('player.y<381 && player.y>=378'));
+run('moveTo({x:608,y:410},null);for(let i=0;i<80;i++){moveFarmer(.02);if(onBench(player.x,player.y))throw Error("Crossed bench")}');
+assert(run('!path.length&&player.y===408'));
+run('s=blank();add("bamboo",6);s.harvested=2;talk(npcs[1])');
+const complete=buttons.filter(b=>b.textContent.startsWith('Restore bridge')).at(-1);
+complete.onclick();
+run('talk(npcs[1])');
+const settled=run('JSON.stringify(s)');
+complete.onclick();
+assert.equal(run('JSON.stringify(s)'),settled);
+assert(run('s.projects===1&&s.coins===90&&s.energy===95&&amt("bamboo")===3&&s.trust.nestor===3&&load().bridge'));
+console.log('PASS: mallet contacts, peg seating, no work in rain or at night, old save exit, bench collision, single project payment and reward.');
+run('closePanel();s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
 
 // A partial v1 retains progress and unknown extension fields on every load.
 const key=run('STORE'), previous=JSON.parse(data.get(key));

@@ -146,6 +146,7 @@
 #portrait{float:left;width:102px;height:102px;image-rendering:pixelated;margin:0 14px 8px 0;
  border:3px solid #936138;border-radius:12px;box-shadow:0 3px #684736,inset 0 0 0 3px #ffedb2;
  background:#bbda96}
+#portrait.nestor{background:#8ccbc3}
 #portrait.cora{background:#f9c36a}
 #portrait ~ .eyebrow{padding-right:28px;color:#72532e}
 #portrait ~ small{color:#43543d}

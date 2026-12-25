@@ -117,7 +117,18 @@ def run(base):
     expect('s.metLola && s.trust.cora===1 && s.coins===172 && s.harvested===1 && !amt("pechay") && lowEffects')
     js('tapAt(495,268)')
     expect('conversation?.id==="cora" && conversation.ms>=300 && window.faults.length===0')
-    print('PASS low effects, two contacts, rotation, harvest and sale, scrolling, save, offline reload and talk')
+    js('$("closeBtn").click()')
+    # The actual workshop is visible from the shop in portrait. Start the
+    # walk by tapping the beam rather than Mang Nestor's body.
+    js('tapAt(613,379)')
+    expect('conversation?.id==="nestor" && conversation.ms>300 && s.trust.nestor===1')
+    expect('document.querySelector(".choice").disabled && !s.bridge && amt("bamboo")===0')
+    snapshot('carpenter')
+    js('$("closeBtn").click()')
+    expect('!uiOpen && gardenTarget()?.id==="nestor" && window.faults.length===0')
+    expect('residentPose("nestor").pose==="strike"')
+    expect('residentPose("nestor").pose==="drive"')
+    print('PASS low effects, two contacts, rotation, harvest and sale, scrolling, save, offline reload, bench and both blows')
 
 server = ThreadingHTTPServer(('127.0.0.1', 0), GameFiles)
 Thread(target=server.serve_forever, daemon=True).start()

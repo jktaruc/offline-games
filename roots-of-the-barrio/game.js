@@ -78,7 +78,7 @@ const houses=[
 ];
 const npcs=[
 {id:'lola',name:'Lola Ising',job:'Your grandmother’s friend',x:372,y:326,shirt:'#a76582',skin:'#cd9169',hair:'#c9c7aa',dialog:['Anak! You’re finally home. Your lola planted those first pechay. Harvest two and the garden is yours.','A village grows when we grow together. Mang Nestor can help put the old river bridge back.','Your lola believed the balete tree could hear our kindness. It seems she was right.']},
-{id:'nestor',name:'Mang Nestor',job:'Carpenter',x:589,y:386,shirt:'#c4a15b',skin:'#ba8056',hair:'#4b3f2e',dialog:['Kumusta! The bamboo near the trail is ready to cut. Gather three for our bridge.','With enough hands, a broken bridge can become a new beginning.']},
+{id:'nestor',name:'Mang Nestor',job:'Carpenter',x:589,y:386,shirt:'#c4a15b',skin:'#ba8056',hair:'#4b3f2e',dialog:['Kumusta! The bamboo near the trail is ready to cut. Gather three for our bridge.','Hear that? Footsteps on the bridge. I missed that sound.','Lola saved those first two pechay for you. Pick them before we start on the bridge.','I’ve cut the pegs. You’ve brought the bamboo. Shall we put the bridge back together?']},
 {id:'cora',name:'Aling Cora',job:'Storekeeper',x:495,y:285,shirt:'#c86c50',skin:'#dca47a',hair:'#3b302c',dialog:['Welcome back! The sari-sari store has seeds and snacks. Yours is a good garden.','Fresh vegetables always sell well here.']},
 {id:'lila',name:'Ate Lila',job:'Cook',x:690,y:286,shirt:'#e1bc72',skin:'#b77750',hair:'#3c3030',dialog:['Nothing welcomes a tired neighbour like warm sinigang. Fish and pechay make a lovely bowl.','Food tastes better when it’s shared.']},
 {id:'jun',name:'Jun',job:'Fisherman',x:720,y:459,shirt:'#507e96',skin:'#c98e5e',hair:'#343b35',dialog:['The river is full of tilapia. Try the fishing rod by the bank. Watch for the green zone!','The best catch is the one you can share.']},
@@ -129,7 +129,7 @@ function selectTool(t){if(selected!==t)stopWork(true);selected=t;document.queryS
 $('tools').innerHTML=tools.map(([id,lab],i)=>'<button class="tool" data-tool="'+id+'" aria-label="'+lab+'"><i class="key">'+(i+1)+'</i>'+icon(id)+'<small>'+lab+'</small></button>').join('');
 document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>selectTool(b.dataset.tool));selectTool(selected);updateHUD();
 $('coinIcon').innerHTML=icon('coin');$('energyIcon').innerHTML=icon('energy');
-function npcPosition(n){if(s.time>=1140&&n.id!=='lola'&&n.id!=='bea'){return {x:n.x+(n.id==='jun'?-15:0),y:n.y-9}}return {x:n.x,y:n.y}}
+function npcPosition(n){if(s.time>=1140&&n.id!=='lola'&&n.id!=='bea'&&n.id!=='nestor'){return {x:n.x+(n.id==='jun'?-15:0),y:n.y-9}}return {x:n.x,y:n.y}}
 function targets(){let ts=npcs.map(n=>({...n,...npcPosition(n),type:'npc'}));return [...ts,...houses.map(h=>({id:h.id,type:'house',name:h.name,x:h.door.x,y:h.door.y,house:h})),...plots,...bamboos.filter(b=>!s.gathered[b.id]),...forages.filter(f=>!s.gathered[f.id]),...specials]}
 function interactionReach(t){return riverSpot(t)?riverReach:t.type==='plot'?reach:38}
 function near(range=32){return targets().sort((a,b)=>dist(a,player)-dist(b,player)).find(t=>dist(t,player)<=Math.min(range,interactionReach(t)))}
@@ -145,9 +145,23 @@ function button(text,fn,opts={}){let b=document.createElement('button');b.classN
 function talk(n){let already=s.talked[n.id]===s.day;if(!already){s.trust[n.id]=Math.min(10,(s.trust[n.id]||0)+1);s.talked[n.id]=s.day;tick(8)}if(n.id==='lola')s.metLola=true;
  const animated=owns(neighbours,n.id);
  const portrait=animated?'<canvas aria-hidden="true" id="portrait" width="32" height="32" class="'+n.id+'"></canvas>':'';
- let idx=n.id==='lola'?(s.spirit?2:s.harvested>=2?1:0):Math.min(n.dialog.length-1,Math.floor((s.trust[n.id]||0)/3));openPanel(portrait+'<div class="eyebrow">'+n.job+'</div><h2>'+n.name+'</h2><small>Friendship '+icon('heart')+' '+(s.trust[n.id]||0)+'/10'+'</small><p>“'+n.dialog[idx]+'”</p>');
+ let idx=Math.min(n.dialog.length-1,Math.floor((s.trust[n.id]||0)/3));
+ if(n.id==='lola')idx=s.spirit?2:s.harvested>=2?1:0;
+ if(n.id==='nestor')idx=s.bridge?1:s.harvested<2?2:amt('bamboo')>=3?3:0;
+ openPanel(portrait+'<div class="eyebrow">'+n.job+'</div><h2>'+n.name+'</h2><small>Friendship '+icon('heart')+' '+(s.trust[n.id]||0)+'/10'+'</small><p>“'+n.dialog[idx]+'”</p>');
  if(animated)startPortrait(n.id);
- if(n.id==='nestor'&&!s.bridge)button('Restore bridge · 3 bamboo + ₱60 + 5 energy',()=>{if(s.energy<5){notify('Rest at home before helping with the bridge.');return}if(amt('bamboo')<3||s.coins<60){notify('Gather 3 bamboo and save ₱60 first.');return}add('bamboo',-3);s.coins-=60;s.bridge=true;s.projects++;s.trust.nestor=Math.min(10,(s.trust.nestor||0)+2);closePanel();tick(45,5);notify('Bayanihan! The village bridge has been restored.');},{primary:true,disabled:amt('bamboo')<3||s.coins<60||s.harvested<2});
+ if(n.id==='nestor'&&!s.bridge){
+  const repair=button('Restore bridge · 3 bamboo + ₱60 + 5 energy',()=>{
+   // A dismissed panel or a repeated activation cannot pay or award twice.
+   if(!uiOpen||repair.isConnected===false||s.bridge||s.harvested<2)return;
+   if(s.energy<5){notify('Rest at home before helping with the bridge.');return}
+   if(amt('bamboo')<3||s.coins<60){notify('Gather 3 bamboo and save ₱60 first.');return}
+   add('bamboo',-3);s.coins-=60;s.bridge=true;s.projects++;
+   s.trust.nestor=Math.min(10,(s.trust.nestor||0)+2);
+   thankResident('nestor',true);closePanel();tick(45,5);
+   notify('Bayanihan! The village bridge has been restored.');
+  },{primary:true,disabled:amt('bamboo')<3||s.coins<60||s.harvested<2});
+ }
  if(n.id==='cora')button('Visit sari-sari store',shop,{primary:true});if(n.id==='lila')button('Cook a meal',cook,{primary:true});if(n.id==='tomas')button('Community projects',community,{primary:true});
  const gift=['flower','mango','meal','fish','pechay'].find(k=>amt(k)>0);if(gift){
   const give=button('Give '+items[gift].name,()=>{
@@ -328,7 +342,8 @@ function drawPerson(n,isPlayer=false){
  if(owns(neighbours,n.id)){
   // These residents stand on walkable paths. Keep the farmer visible
   // when passing directly behind someone at almost the same depth.
-  const overlap=player.y<y&&y-player.y<19&&Math.abs(player.x-x)<15;
+  const overlap=player.y<y&&y-player.y<19&&
+   (Math.abs(player.x-x)<15||n.id==='nestor'&&player.x>x&&player.x<x+45);
   if(overlap)ctx.globalAlpha=.48;
   drawNeighbour(n);
   if(overlap)ctx.globalAlpha=1;
@@ -372,6 +387,7 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
     const top=behind?player.y:p.y;
     label(n.name,p.x,top-(n.id==='cora'?39:36));
     if(quest){
+     if(n.id==='nestor')rect(ctx,p.x-4,top-56,8,10,'#59363a');
      rect(ctx,p.x-3,top-55,6,8,'#e8ba54');ctx.fillStyle='#694d2b';
      ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.fillText('!',p.x,top-48);
     }
@@ -386,8 +402,15 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
  ctx.setTransform(1,0,0,1,0,0);
  if(s.weather==='rain'){ctx.strokeStyle='#c6e0d866';ctx.lineWidth=1;for(let i=0;i<(lowEffects?28:80);i++){let x=(i*83+elapsed*220)%cvs.width,y=(i*111+elapsed*440)%cvs.height;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+6,y+13);ctx.stroke()}}
 }
+// Only the legs of the workbench block a route. Players saved on this
+// patch of grass before the bench existed can still step off it.
+function onBench(x,y){
+ const n=npcs[1];
+ return x>=n.x+10&&x<=n.x+37&&y>=n.y-5&&y<=n.y+4;
+}
 function passable(x,y){if(x<22||y<162||x>W-22||y>H-22)return false;if(inRiver(x,y)&&!(s.bridge&&Math.abs(y-328)<12))return false;
  if(!s.bridge&&x>753&&x<833&&Math.abs(y-328)<18)return false;
+ if(onBench(x,y))return false;
  for(let h of houses)if(x>h.x-h.w/2+2&&x<h.x+h.w/2-2&&y>h.y-36&&y<h.y+27)return false;
  if(Math.hypot(x-445,y-284)<11||Math.hypot(x-563,y-329)<12)return false;
  return true}
@@ -419,11 +442,12 @@ function moveTo(goal,target){
   path=[];pending=null;interact(target);return;
  }
  const destination=garden||goal.type==='bamboo'?plotApproach(goal):{x:goal.x,y:goal.y};
- if(target?.type==='npc'){
+ const atBench=(target||goal).id==='nestor';
+ if(target?.type==='npc'||atBench){
   destination.y+=16;
   // Leave a clear sightline to the hands and the work surface.
-  if(target.id==='lola'){destination.x-=24;destination.y-=8}
-  if(target.id==='cora')destination.x+=16;
+  if(target?.id==='lola'||atBench){destination.x-=24;destination.y-=8}
+  if(target?.id==='cora')destination.x+=16;
  }
  const route=findPath(destination);
  if(route===null){notify(!s.bridge&&goal.x>800?'The bridge needs repair first.':'There is no path there.');return}
@@ -510,8 +534,8 @@ function moveFarmer(dt){
  if(len>.07){
   focusPlot=null;path=[];pending=null;
   const speed=101*dt/Math.max(1,len);
-  if(passable(player.x+dx*speed,player.y))player.x+=dx*speed;
-  if(passable(player.x,player.y+dy*speed))player.y+=dy*speed;
+  if(onBench(player.x,player.y)||passable(player.x+dx*speed,player.y))player.x+=dx*speed;
+  if(onBench(player.x,player.y)||passable(player.x,player.y+dy*speed))player.y+=dy*speed;
   stepGait(player.x-startX,player.y-startY,dt);
   if(player.walk)walking=dt;
  }else if(path.length){
@@ -559,7 +583,7 @@ function update(dt,now){
 }
 function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;update(dt,now);draw();if(now-lastAutosave>8000){save();lastAutosave=now}requestAnimationFrame(frame)}
 window.addEventListener('load',()=>{
- if(atlas.naturalWidth!==512||atlas.naturalHeight!==832||ground.naturalWidth!==W||ground.naturalHeight!==H){
+ if(atlas.naturalWidth!==512||atlas.naturalHeight!==896||ground.naturalWidth!==W||ground.naturalHeight!==H){
   $('loading').textContent='Village artwork unavailable. Reconnect and reload to try again.';
   return;
  }

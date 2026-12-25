@@ -1361,9 +1361,154 @@ pixels('.XX.\n.XrX\nXslX\nXrsX\n.XX.',0,0)
 start('splash',3,3,1,1)
 pixels('.s.\nslr\n.r.',0,0)
 
+# Mang Nestor. Preserve the original moustache, silver temples and work clothes.
+# Each wrist is the tool's local origin. The face of the mallet is three
+# pixels below the centre of the head on the two horizontal contact frames.
+def mallet(x,y,dx,dy):
+    line(x-2,y+1,x+dx,y+dy,ink,4)
+    line(x-2,y+1,x+dx,y+dy,bark[3],2)
+    line(x,y-1,x+dx,y+dy-1,bark[6])
+    # Flat head across the shaft, with a metal ferrule and dark end grain.
+    def slab(c,left,right,top,bottom):
+        def corner(u,v):
+            return x+dx+round((u*dx-v*dy)/8),y+dy+round((u*dy+v*dx)/8)
+        poly(c,corner(left,top),corner(right,top),corner(right,bottom),corner(left,bottom))
+    slab(ink,-2,2,-4,3)
+    slab(bark[2],-1,1,-3,2)
+    slab(bark[4],-1,0,-3,1)
+    slab(stone[2],-2,2,-1,0)
+    slab(stone[4],-2,-1,-1,0)
+    slab(cream,-1,1,-3,-3)
+
+def carpenter(key,dx,dy,mood,right,angle=None,left=(-9,-10,-7,-8)):
+    name='nestor_'+key
+    start(name,64,50,24,44)
+    x,y=24+dx,44+dy
+    # Both boots stay on the same two pixels through the weight shift.
+    im.alpha_composite(frames['nestor'][0].crop((0,25,26,34)),(11,36))
+    for side in (-1,1):
+        line(x+side*4,y-16,24+side*5,37,ink,6)
+        line(x+side*4,y-16,24+side*5,37,'41699a',4)
+    box(x-6,y-17,13,7,'ffb23b')
+    box(x-4,y-16,9,6,'375283')
+    box(x-3,y-14,6,2,'6ba7b6');box(x-2,y-12,4,1,'273450')
+    for u in (-4,3):box(x+u,y-15,2,2,cream)
+    box(17,33,15,4,ink);box(18,34,13,2,bark[2])
+    box(24,34,3,2,'ffe181');box(25,35,1,1,bark[2])
+    box(17,34,5,5,ink);box(18,35,3,3,'a04c34');box(18,35,3,1,'f9a84c')
+    def arm(side,bend):
+        ex,ey,hx,hy=bend
+        ex+=24;ey+=44;hx+=24;hy+=44
+        sx,sy=x+side*6,y-15
+        line(sx,sy,ex,ey,ink,7);oval(ex,ey,3,3,ink)
+        line(ex,ey,hx,hy,ink,5)
+        line(sx,sy,ex,ey,'c47733',5);oval(sx,sy,3,3,ink)
+        oval(sx,sy,2,2,'fbb13a');box(sx-1,sy-2,3,1,'ffe277')
+        line(ex,ey,hx,hy,'c46540',3)
+        line(ex,ey-1,hx,hy-1,'ffa359',2)
+        box(ex-2,ey-2,5,1,'ffe687')
+    arm(-1,left);arm(1,right)
+    box(x-4,y-20,9,4,ink);box(x-2,y-18,5,2,'c66b43')
+    # Head and a carpenter's red pencil tucked behind the ear.
+    hx=x+(mood in ('aim','sight','hit'))
+    hy=y-31+(mood=='hit')
+    im.alpha_composite(frames['nestor'][0].crop((0,2,26,15)),(hx-13,hy))
+    line(hx-8,hy+9,hx-10,hy+3,ink,3)
+    line(hx-8,hy+8,hx-10,hy+3,'ee4736')
+    box(hx-10,hy+3,1,2,'ffdf86')
+    for a in (-4,3):
+        u=hx+a
+        box(u-1,hy+7,4,3,'ffc080')
+        off=1 if mood in ('aim','sight') else 0
+        line(u-1,hy+6-(mood in ('hello','aim')),u+1,hy+6,'673637')
+        if mood in ('shut','joy','hit') or (mood=='sight' and a<0):
+            box(u-1,hy+9,3,1,ink)
+            if mood=='joy':box(u,hy+8,1,1,ink)
+        else:box(u+off,hy+8,2,2,ink)
+    if mood in ('joy','hello'):
+        box(hx-3,hy+12,6,2,'8b3e34')
+        box(hx-2,hy+12,4,1,cream)
+    def fist(hand):
+        u,v=24+hand[2],44+hand[3]
+        oval(u,v,2,2,ink);box(u-1,v-1,3,3,'e88448')
+        box(u-1,v-1,3,1,'ffd287');box(u-2,v,2,1,'ffad5b')
+    # The raised forearm crosses the cheek during the brow wipe.
+    if left[3]<-15:
+        u,v=24+left[0],44+left[1]
+        line(u,v,24+left[2],44+left[3],ink,5)
+        line(u,v,24+left[2],44+left[3],'f39851',3)
+    if key in ('pouch','fetch','carry','reach','pin'):
+        mallet(31,41,-1,-7)
+    if angle:mallet(24+right[2],44+right[3],*angle)
+    fist(left);fist(right)
+    if key=='thumb':
+        box(34,23,3,4,ink);box(35,24,1,3,'ffd287')
+    trim(name,24,44)
+
+# Elbow, grip and shaft. Anticipate with the shoulder, lead down with the
+# elbow, keep the wrist extended through contact and recoil in two steps.
+for key,dx,dy,mood,elbow,hand,shaft in [
+    ('ready',0,0,'front',(8,-10),(10,-12),(5,-6)),
+    ('breathe',0,-1,'front',(8,-11),(10,-13),(5,-6)),
+    ('blink',0,0,'shut',(8,-10),(10,-12),(5,-6)),
+    ('study',1,1,'aim',(9,-10),(11,-12),(6,-5)),
+    ('lift',1,0,'aim',(10,-13),(13,-16),(4,-7)),
+    ('high',0,-1,'aim',(10,-16),(13,-21),(1,-8)),
+    ('back',-1,-1,'aim',(10,-17),(13,-23),(-1,-8)),
+    ('swing',1,-1,'aim',(10,-16),(14,-21),(4,-7)),
+    ('down',2,0,'aim',(10,-14),(14,-19),(7,-4)),
+    ('strike',3,1,'hit',(10,-12),(12,-16),(8,0)),
+    ('kick',2,1,'aim',(10,-12),(13,-17),(8,-2)),
+    ('follow',2,1,'aim',(10,-13),(13,-18),(7,-4)),
+    ('drive',3,2,'hit',(11,-11),(12,-14),(8,0)),
+    ('bounce',3,2,'aim',(11,-11),(13,-15),(8,-2)),
+    ('inspect',2,2,'sight',(9,-9),(10,-11),(4,-7)),
+    ('nod',1,1,'joy',(9,-10),(10,-12),(5,-6))]:
+    carpenter(key,dx,dy,mood,elbow+hand,shaft)
+# Park the mallet at his belt to fetch another peg with the free hand.
+for key,dx,dy,arm in [
+    ('lower',0,0,(9,-9,8,-10)),('pouch',0,1,(9,-9,6,-8)),
+    ('fetch',1,1,(10,-9,8,-10)),('carry',2,0,(10,-12,12,-15)),
+    ('reach',3,1,(12,-12,16,-16)),('pin',4,2,(14,-11,19,-14))]:
+    carpenter(key,dx,dy,'aim',arm,(2,-8) if key=='lower' else None)
+for key,hand,elbow,mood in [
+    ('sleeve',(-10,-14),(-11,-10),'front'),
+    ('temple',(-9,-20),(-12,-15),'shut'),
+    ('wipe',(-5,-23),(-11,-18),'shut'),
+    ('wipe_in',(-1,-22),(-9,-18),'shut')]:
+    carpenter(key,1,1,mood,(9,-10,10,-12),(5,-6),elbow+hand)
+for key,dx,dy,mood,hand in [
+    ('listen',0,0,'front',(9,-10,6,-9)),('say',0,-1,'hello',(9,-10,6,-9)),
+    ('rest',0,-1,'front',(9,-11,6,-10)),('glance',0,0,'sight',(9,-10,6,-9)),
+    ('pause',0,0,'shut',(9,-10,6,-9)),('greet',0,0,'hello',(9,-12,11,-15)),
+    ('wave',-1,-1,'joy',(10,-13,12,-19)),('thumb',0,-1,'joy',(9,-12,11,-17)),
+    ('thanks',0,0,'joy',(7,-10,2,-12)),('bow',1,2,'shut',(7,-10,2,-11))]:
+    carpenter(key,dx,dy,mood,hand)
+
+# Low timber horse, crossed feet, abaca lashings and a hollow bamboo rail.
+start('bench',30,19,15,14)
+for u in (6,23):
+    for side in (-1,1):
+        line(u-side,8,u+side*3,16,ink,5)
+        line(u-side,8,u+side*3,15,bark[2] if side<0 else bark[3],3)
+        line(u-side-1,8,u+side*3-1,15,bark[4])
+box(1,6,28,5,ink);box(2,7,26,3,bark[2]);box(2,7,26,1,bark[4])
+for u in (5,22):
+    box(u,7,3,3,bark[1]);box(u+1,8,1,1,bark[5])
+box(0,3,28,4,ink);box(1,4,26,2,'b5ae3f');box(1,4,26,1,'ffe278')
+oval(27,5,2,2,ink);box(26,4,3,2,'ffd07c');box(27,5,1,1,bark[1])
+for u in (4,23):
+    for i in (0,2):
+        line(u+i,3,u-1+i,8,bark[1],2);line(u+i,3,u-1+i,7,'ffc169')
+box(10,4,2,2,'718436');box(12,4,1,2,'fff59f')
+start('dowel',3,5,1,4)
+pixels('XXX\nXhX\nXjX\nXiX\nXbX',0,0)
+start('shaving',4,3,1,1)
+pixels('..ij\n.hk.\nib..',0,0)
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,832))
+    atlas=Image.new('RGBA',(512,896))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
     # the atlas can grow vertically without changing the UI scale.
