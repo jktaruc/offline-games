@@ -10,8 +10,16 @@ const roles = ['player', 'father', 'mother', 'baby']
 const cast = []
 let profile = {}
 
+// Keep the name editor available even on WebKit without Unicode property escapes.
+let namePattern = /^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ’'-]*$/
+try {
+  namePattern = new RegExp("^\\p{L}[\\p{L}\\p{M}’'-]*$", 'u')
+} catch {
+  // Use the Latin fallback.
+}
+
 function valid(value) {
-  return typeof value === 'string' && value.length <= 12 && /^\p{L}[\p{L}\p{M}’'-]*$/u.test(value)
+  return typeof value === 'string' && value.length <= 12 && namePattern.test(value)
 }
 
 function display(role) {
@@ -150,11 +158,11 @@ player.addEventListener('input', preview)
 form.querySelector('[data-apply]').onclick = () => apply(false)
 form.querySelector('[data-clear]').onclick = () => apply(true)
 form.querySelector('[data-back]').onclick = () => form.close()
-form.onclose = () => {
+form.addEventListener('close', () => {
   viewport?.removeEventListener('resize', fitSheet)
   viewport?.removeEventListener('scroll', fitSheet)
   form.removeEventListener('focusin', fitSheet)
   form.removeAttribute('data-keyboard')
   for (const field of fields) field.value = ''
   letter.value = letter.placeholder = ''
-}
+})

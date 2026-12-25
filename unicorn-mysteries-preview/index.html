@@ -257,7 +257,7 @@
     <title>The Unicorn Mysteries • Together We Shine</title>
     <link rel="icon" href="./star.svg" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <script type="module" crossorigin src="./assets/index-ae3b5cc6576f.js"></script>
+    <script type="module" crossorigin src="./assets/index-b94a048ffaeb.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-C-VrR0Lh.css">
     <link rel="stylesheet" href="./pets.css" />
     <meta name="referrer" content="no-referrer" />
@@ -299,14 +299,49 @@
         .pet-bar { width:610px; bottom:max(2.5%, var(--safe)); padding:13px 18px; gap:9px }
         .pet-names, .pet-actions { gap:12px }
         dialog { width:min(540px, 92vw) }
-        #personalise { width:650px; padding:1.3em }
+        #personalise { padding:1.3em }
+        #personalise :is(input,button) { min-height:54px }
+      }
+      @media (min-width:700px) and (min-height:600px) and (max-aspect-ratio:17/10) {
+        #personalise { width:min(650px, 92vw) }
         #personalise .name-grid, #personalise .stack {
           display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:14px;
         }
         #personalise .name-grid label, #personalise .stack button { grid-column:span 3 }
         #personalise .name-grid label:nth-child(n+5) { grid-column:span 2 }
         #personalise .stack [data-apply] { grid-column:1 / -1 }
-        #personalise :is(input,button) { min-height:54px }
+      }
+      @media (min-width:700px) and (max-width:1080px) and (min-height:600px) and (max-height:1080px) {
+        .controls .stick { width:136px; height:136px }
+        .controls .stick b { scale:1.12 }
+        .controls .primary { min-width:152px; min-height:56px }
+        .controls .row, .cover .top .row { gap:11px }
+        .cover .top .round, .controls .round { width:52px; height:52px }
+        .pet-bar { width:min(88vw, 520px) }
+        #personalise { padding:14px 20px }
+        #personalise .name-grid, #personalise .stack { gap:8px 12px }
+        #personalise .stack { margin-top:8px }
+      }
+      @media (min-width:700px) and (max-height:780px) and (orientation:landscape) {
+        .pet-bar { width:min(90vw, 850px); grid-template-columns:3fr 2fr; padding:10px 14px }
+        .pet-line { grid-column:1 / -1 }
+      }
+      /* The two sheets can stack when opening Names from Settings. */
+      .dialog-layer:not([hidden]) {
+        display:grid; position:fixed; inset:0; z-index:1000; place-items:center;
+        grid-template-rows:minmax(0,1fr); height:var(--visible, 100%); background:#21104680;
+      }
+      .dialog-layer dialog[open] {
+        display:block; position:static; min-height:0; overflow-y:auto; margin:0;
+        -webkit-overflow-scrolling:touch;
+      }
+      .fixed-viewport #game { height:var(--visible) }
+      .fixed-viewport dialog, .fixed-viewport #personalise { max-height:calc(var(--visible) * .9) }
+      .fixed-viewport .pet-heading h2 { font-size:clamp(30px, calc(var(--visible) * .06), 58px) }
+      .fixed-viewport .pet-bar { max-height:calc(var(--visible) * .38) }
+      .fixed-viewport .album .postcard { width:min(100%, calc(var(--visible) * .53)) }
+      @media (max-aspect-ratio:1/1) {
+        .fixed-viewport .cover .title { font-size:min(3.14vw, calc(var(--visible) * .0159)) }
       }
       #personalise[data-keyboard] {
         position:fixed; inset:var(--sheet-top) 0 auto; margin:0 auto;
