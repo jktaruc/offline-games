@@ -5,7 +5,7 @@ const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),mea
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','garden.js','river.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','garden.js','river.js','residents.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -46,6 +46,71 @@ assert.equal(run('load().day'),2);
 console.log('PASS: initial rendering, quest, harvest, watering, bamboo, blocked/repaired bridge navigation, folklore, fishing, cooking, sleep, day growth, save.');
 
 const questSave=run("JSON.stringify(s)");
+// The chore clock has no economy, route, save or crop side effects.
+run('s=blank();neighbours.lola=neighbours.cora=0');
+const untouched=run('JSON.stringify(s)'),beforeChores=writes;
+for(const hz of [30,60,120]){
+ run('neighbours.lola=neighbours.cora=0');
+ for(const [ms,expected] of [
+  [1200,'residentPose("cora").hand&&residentPose("cora").x===-14'],
+  [2000,'residentPose("lola").pose==="tip"'],
+  [2200,'branchPose(residentPose("lola").ms)===1'],
+  [3100,'!residentPose("cora").hand&&residentPose("cora").x===-20'],
+  [9200,'residentPose("cora").hand&&residentPose("cora").x===-20'],
+  [11100,'!residentPose("cora").hand&&residentPose("cora").x===-14']
+ ]){
+  run('neighbours.lola=neighbours.cora=0;for(let i=0;i<'+(ms*hz/1000)+';i++)advanceResidents(1/'+hz+')');
+  assert(run(expected),hz+' hz at '+ms+' ms');
+ }
+}
+run(`{
+ const original=sprite;
+ const seen=[];
+ sprite=key=>{if(!FRAMES[key])throw Error(key);seen.push(key)};
+ try{
+  for(let t=0;t<=16000;t+=10){
+   neighbours.lola=neighbours.cora=t;
+   seen.length=0;drawNeighbour(npcs[0]);drawNeighbour(npcs[2]);
+   if(seen.filter(k=>k==='sachet').length!==1)throw Error('packet count at '+t);
+  }
+  neighbours.lola=1999;seen.length=0;drawNeighbour(npcs[0]);
+  if(seen.includes('bead'))throw Error('early pour');
+  advanceResidents(.001);seen.length=0;drawNeighbour(npcs[0]);
+  if(!seen.includes('bead'))throw Error('no pour');
+  advanceResidents(.199);seen.length=0;drawNeighbour(npcs[0]);
+  if(seen.includes('splash')||!seen.includes('sampaguita_0'))throw Error('early bounce');
+  advanceResidents(.001);seen.length=0;drawNeighbour(npcs[0]);
+  if(!seen.includes('splash')||!seen.includes('sampaguita_1'))throw Error('no contact');
+  s.weather='rain';seen.length=0;drawNeighbour(npcs[0]);s.weather='sun';
+  if(seen.includes('splash')||seen.includes('bead'))throw Error('watering in rain');
+ }finally{sprite=original}
+}`);
+run('neighbours.cora=1199');
+assert(!run('residentPose("cora").hand'));
+run('advanceResidents(1.9)');
+assert(run('residentPose("cora").hand'));
+run('advanceResidents(.001)');
+assert(run('!residentPose("cora").hand&&residentPose("cora").x===-20'));
+assert.equal(run('JSON.stringify(s)'),untouched);
+assert.equal(writes,beforeChores);
+run('neighbours.lola=neighbours.cora=1150;advanceResidents(0,100);advanceResidents(.05,1150)');
+assert(run('residentPose("cora").hand&&branchPose(residentPose("lola").ms)===1'));
+run('document.hidden=true;advanceResidents(.05,9000);document.hidden=false;advanceResidents(0,10000)');
+assert(run('neighbours.lola===2200&&neighbours.cora===2200'));
+run('neighbours.cora=2040;add("flower",2);talk(npcs[2]);advanceResidents(.3)');
+assert(run('neighbours.cora===2040&&conversation.pose==="curl"&&s.time===428'));
+const present=buttons.filter(b=>b.textContent.startsWith('Give ')).at(-1);
+present.onclick();present.onclick();
+assert(run('!uiOpen&&amt("flower")===1&&s.trust.cora===3&&s.time===433&&load().gifts.cora===1'));
+run('advanceResidents(.16);draw()');
+assert(run('residentPose("cora").pose==="bow"'));
+run('advanceResidents(1.09);talk(npcs[2])');
+present.onclick();
+assert(run('!gratitude&&amt("flower")===1&&s.trust.cora===3&&s.time===433'));
+run('closePanel();s=blank();player.x=495;player.y=319;selectTool("hand");s.time=1140;actNearby({...npcs[2],type:"npc"})');
+assert(run('!uiOpen&&!s.trust.cora'));
+console.log('PASS: two packet directions, drop, splash, rain, pause, gift replay, range and 30/60/120 Hz.');
+
 const grove='stopWork();s=blank();player.x=86;player.y=356;selectTool("hand");';
 const jetty='stopWork();s=blank();player.x=736;player.y=488;selectTool("rod");';
 const cast='interact(specials[1]);';

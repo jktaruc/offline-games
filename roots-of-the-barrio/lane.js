@@ -133,7 +133,7 @@ function drawFarmer(x,y){
  }else sprite('body_'+face+'_'+pose,x,y);
  if(dir===-1)ctx.restore();
 }
-const lamps=[[473,307],[622,307],[472,366],[624,367]];
+const lamps=[[473,323],[622,323],[472,366],[624,367]];
 function lanterns(){
  for(const [x,y] of lamps)sprite('post',x,y);
  for(let j=0;j<4;j+=2){

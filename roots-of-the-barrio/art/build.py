@@ -1139,9 +1139,231 @@ for face in ['front','back','east']:
         box(x-2,5,3,1,'ffe3a2')
     trim('grip_'+face,15,8)
 
+# The home lane and sari-sari counter. Each pose shares the sole origin.
+# Hands, elbows and props use native pixel offsets from there.
+cora_head="""
+.......XXXXXXX.....
+.....XXbaaaabbXX...
+...XXabbbaaaabbbX..
+..XabbbbaabbbaaaaX.
+..XabbaabbbcbbbaaX.
+.XaaaabbbcffcaabaaX
+.XaaabbcfffffcabaaX
+.XaabbcfffffffcaabX
+.XabcffbbfffbbfcabX
+.XabfffffffffffcabX
+.XbcffXXffffXXffcbX
+.XcfufffffcffffufcX
+..XjfffgfffffgffjX.
+...XjcfggbbggfcjX..
+....XXcfffffcXX....
+......XbcccbX......"""
+def face_pixels(shop,x,y,mood):
+    # Punch out the brows and eyes for individual expressions below.
+    if shop:
+        oval(x+8,y+6,4,5,ink);oval(x+8,y+6,3,4,'592f38')
+        line(x+7,y+3,x+10,y+6,'974632')
+        pixels(cora_head,x-9,y)
+        bloom(x+8,y+5,'fc534b');box(x+7,y+4,2,2,'ffda69')
+        eye=y+10
+    else:
+        pixels('\n'.join(lola.strip().splitlines()[:17]),x-12,y)
+        # Hair pin, ear studs and a few silver wisps.
+        box(x-4,y+4,8,1,'984657');box(x+3,y+3,2,2,'efae4c')
+        box(x-7,y+14,2,1,cream);box(x+5,y+14,2,1,cream)
+        eye=y+12
+    skin='e9995b' if shop else 'ffc080'
+    for a in (-4,2):
+        u=x+a+(1 if shop else 0)
+        box(u-1,eye-1,4,2,skin)
+        box(u-1,eye-2,4,1,skin)
+        off={'left':-1,'right':1,'study':-1}.get(mood,0)
+        box(u+off,eye-3-(mood in ('hello','study') and a<0),2,1,'682f34' if shop else '846175')
+        if mood in ('blink','joy','bow') or (mood=='wink' and a>0):
+            box(u-1,eye,3,1,ink)
+            if mood!='blink':box(u,eye-1,1,1,ink)
+        else:
+            box(u+off,eye-1,2,2,ink)
+            if shop:box(u+off+(2 if a>0 else -1),eye-1,1,1,ink)
+        box(u-1,eye+1,3,1,'e56557' if shop else 'ff8c76')
+    mid=x-(not shop)
+    box(mid-1,eye+3,4,1,skin)
+    if mood in ('hello','joy','bow','wink'):
+        box(mid-1,eye+2,4,1,'8c3840');box(mid,eye+3,2,1,'b63346')
+        if mood=='hello':box(mid,eye+2,2,1,cream)
+    elif mood=='study':box(mid,eye+2,1,2,'90373a')
+    else:
+        box(mid,eye+3,2,1,'90373a');box(mid+2,eye+2,1,1,'90373a')
+
+def neighbour(key,shop,dx,dy,mood,left,right,cup=0):
+    name=('cora_' if shop else 'lola_')+key
+    start(name,64,46,31,40)
+    x,y=31+dx,40+dy
+    waist=31+round(dx*.45)
+    # Cropped trousers and a checked apron, or a flower-print saya.
+    for i in [-5,4]:
+        box(29+i,34,5,7,ink);box(30+i,35,3,4,'385067' if shop else 'd97a4d')
+        box(29+i,39,4,1,'ab4c39')
+    shade,main,sun=('982f3b','e35832','ff9955') if shop else ('903455','de5074','ff967d')
+    poly(ink,(23,37),(waist-7,31),(x-7,y-15),(x+6,y-15),(waist+6,31),(39,37))
+    poly(main,(24,36),(waist-6,31),(x-6,y-14),(x+5,y-14),(waist+5,31),(37,36))
+    if shop:
+        for i in [-4,3]:line(x+i,y-15,waist+i,31,'ffe4a1',2)
+        poly('133b44',(waist-5,28),(waist+4,28),(37,36),(25,36))
+        box(waist-4,28,8,4,'50c5ac');box(26,31,10,5,'228b86')
+        for i in [27,31,35]:box(i,32,1,4,'57c5a6')
+        box(26,34,10,1,'83d6ad');box(waist-5,30,10,1,'ffda87')
+    else:
+        line(waist-5,31,25,36,shade,2);line(waist+4,31,36,36,shade,2)
+        for i,j in [(28,33),(34,34),(31,36),(25,35)]:
+            box(i-1,j-1,3,2,sun);box(i,j-1,1,1,cream)
+        box(waist-6,30,12,1,shade)
+        for i in [-1,1]:line(x+5*i,y-14,x,y-10,cream,2)
+    def arm(side,pose):
+        ex,ey,hx,hy=pose
+        ex+=31;ey+=40;hx+=31;hy+=40
+        sx=x+side*5;sy=y-(14 if shop else 12)
+        line(sx,sy,ex,ey,ink,6);line(ex,ey,hx,hy,ink,5)
+        oval(ex,ey,2,2,ink);oval(hx,hy,2,2,ink)
+        line(sx,sy,ex,ey,shade,4);line(ex,ey,hx,hy,'c7633f',3)
+        line(ex,ey-1,hx,hy-1,'ffb45e' if shop else 'ffd288',2)
+        oval(sx,sy,3,3,ink);oval(sx,sy,2,2,main)
+        box(sx-1,sy-2,3,2,sun);box(sx+side,sy-1,1,1,cream)
+    arm(-1,left);arm(1,right)
+    if shop:
+        box(x-3,y-18,7,5,ink);box(x-2,y-17,5,3,'c06140')
+        box(x-4,y-16,9,2,cream);box(x-1,y-16,3,1,'e48147')
+        box(x-2,y-14,5,2,'ff8043');box(x,y-14,1,2,'fff3b7')
+    face_pixels(shop,x,y-33 if shop else y-32,mood)
+    if cup:
+        # Bamboo grip and enamel tabo in profile, then turned lip down.
+        hx,hy=31+right[2],40+right[3]
+        line(hx-3,hy,hx+6,hy,ink,3);line(hx-3,hy-1,hx+5,hy-1,'ffca65')
+        bowls=['''..XXXXXXXX..
+.XssssssssX.
+XrllllllllrX
+.XrrrrrrrrX.
+.XsrrrqqqqX.
+.XsrrrqqqqX.
+..XrrqqqqX..
+...XXXXXX...''','''..XXX.......
+.XrssXXX....
+.XsrlllsXX..
+XssrrrlllrX.
+XrrrqqrrrX..
+.XrrrrqqqX..
+..XrrqqqX...
+...XXXXX....''','''.....XX.....
+....XslX....
+...XrssX....
+..XsrrslX...
+.XsrrqrslX..
+.XrrqqqrsX..
+..XqqqqqX...
+...XXXXX....''']
+        pixels(bowls[cup-1],hx+1,hy-4)
+    for pose in (left,right):
+        u,v=31+pose[2],40+pose[3]
+        oval(u,v,2,2,ink);box(u-1,v-1,3,3,'e58b50' if shop else 'ffb96b')
+        box(u-1,v-1,3,1,'ffce7d' if shop else 'ffe19b')
+    trim(name,31,40)
+
+# A bent arm tuple describes elbow and grip. The pot is always on Lola's right.
+rest=(-8,-8,-4,-9)
+hip=(9,-9,6,-8)
+for shop in (False,True):
+    for key,dy,mood in [('idle',0,'front'),('in',-1,'front'),('blink',0,'blink'),
+                        ('look',0,'left' if shop else 'right'),('smile',0,'joy')]:
+        neighbour(key,shop,0,dy,mood,(-9,-8,-9,-6) if shop else rest,
+                  hip if shop else (7,-9,2,-9),0 if shop else 1)
+    for key,dx,dy,mood,hand in [
+        ('greet',0,0,'hello',(10,-12,11,-16)),
+        ('wave',-1,-1,'joy',(10,-13,13,-19)),
+        ('curl',0,-1,'hello',(10,-13,9,-19)),
+        ('thanks',0,0,'joy',(6,-9,1,-12)),
+        ('bow',1,2,'bow',(6,-8,1,-10))]:
+        neighbour(key,shop,dx,dy,mood,(-7,-7,-3,-9) if shop else rest,hand)
+    # The free hand settles differently in each conversation.
+    for key,mood,dy in [('listen','front',0),('say','hello',-1),('pause','blink',0)]:
+        neighbour(key,shop,0,dy,mood,(-8,-8,-5,-9) if shop else rest,
+                  hip if shop else (6,-10,1,-12))
+neighbour('wink',True,-1,0,'wink',(-8,-9,-4,-9),(10,-13,12,-17))
+neighbour('dear',False,1,1,'joy',(-6,-9,-2,-12),(7,-9,2,-12))
+for key,dx,dy,mood,elbow,hand,cup in [
+    ('dip',0,1,'blink',(7,-7),(3,-8),1),
+    ('lift',1,0,'right',(8,-9),(6,-11),1),
+    ('reach',2,-1,'right',(9,-11),(8,-14),1),
+    ('high',3,-1,'right',(10,-12),(10,-17),1),
+    ('turn',3,-1,'right',(11,-14),(11,-19),2),
+    ('tip',3,0,'right',(12,-14),(12,-20),3),
+    ('pour',3,1,'right',(12,-13),(12,-20),3),
+    ('soft',3,1,'blink',(12,-13),(12,-20),3),
+    ('lower',2,0,'joy',(9,-10),(7,-12),1)]:
+    neighbour(key,False,dx,dy,mood,(-6,-7,dx-1,-9),elbow+hand,cup)
+
+for key,dx,dy,mood,arm in [
+    ('lean',-2,1,'left',(-9,-9,-10,-9)),
+    ('extend',-4,2,'left',(-12,-9,-14,-10)),
+    ('near',-3,2,'left',(-9,-9,-11,-10)),
+    ('far',-6,3,'left',(-14,-9,-17,-10)),
+    ('pull',-4,1,'left',(-12,-10,-14,-14)),
+    ('lift',-2,0,'left',(-10,-11,-13,-16)),
+    ('read',-1,0,'study',(-9,-12,-11,-19)),
+    ('raise',0,-1,'left',(-10,-13,-12,-21)),
+    ('proud',0,-1,'joy',(-10,-13,-12,-21)),
+    ('rub',0,0,'blink',(-10,-13,-9,-18)),
+    ('brush',1,-1,'front',(-9,-14,-8,-22)),
+    ('ease',1,0,'hello',(-10,-10,-11,-13))]:
+    neighbour(key,True,dx,dy,mood,arm,(hip[0]+dx,-8,hip[2]+round(dx*.5),-8))
+# A flowering sampaguita in a glazed clay pot. Only the stems give on impact.
+for k,lift in enumerate((0,-2,1)):
+    name='sampaguita_'+str(k)
+    start(name,28,26,14,23)
+    poly(ink,(7,16),(21,16),(19,23),(9,23))
+    box(9,17,11,5,'a43b36');box(10,18,6,5,'e76533');box(10,19,2,3,'ffac54')
+    box(6,14,16,4,ink);box(7,15,14,2,'e95c32');box(8,15,9,1,'ffca61')
+    for x,y in [(8,12),(13,9-lift),(18,11-lift),(21,14),(12,14)]:
+        line(14,15,x,y,leaf[0],2)
+        oval(x,y,4,3,leaf[0]);oval(x,y-1,3,2,leaf[3])
+        line(x-2,y,x+1,y-2,leaf[5],2)
+    for x,y in [(7,10),(13,6-lift),(19,10-lift),(14,13)]:
+        oval(x,y,2,2,'286849');box(x-1,y-2,3,5,'fffad8');box(x-2,y-1,5,3,'fffad8')
+        box(x,y,1,1,'f99e28')
+    trim(name,14,23)
+# Low wooden stool with a woven bilao, packets and two open positions.
+start('bilao',28,22,14,20)
+for x in (6,18):
+    box(x,14,5,7,ink);box(x+1,15,3,5,'925032');box(x+1,15,1,5,'e49b45')
+box(5,14,19,4,ink);box(6,15,17,2,'c57837')
+oval(14,12,12,4,ink);oval(14,12,11,3,'854536')
+for x,y,c in [(5,6,'e24738'),(11,5,'65bf53'),(16,6,'f0732a'),(21,7,'42cabb')]:
+    box(x-2,y-1,6,8,ink);box(x-1,y,4,6,c);box(x-1,y+2,4,1,cream)
+trim('bilao',14,20)
+start('bilao_rim',28,10,14,9)
+box(3,1,23,4,ink);box(5,5,19,1,ink);box(4,2,21,2,'d58b3c');box(6,4,17,1,'af572c')
+for i in range(5,25,3):line(i,2,i+1,3,'ffda77')
+trim('bilao_rim',14,9)
+start('sachet',9,11,4,6)
+pixels('''.XXXXXXX.
+.XjkkkjX.
+.XjnnnmX.
+.XkllljX.
+.XklmljX.
+.XkllljX.
+.XjjjjjX.
+.XnmmmnX.
+.XjkkkjX.
+.XXXXXXX.''',0,0)
+start('pinch',4,4,2,2)
+pixels('.XXX\nXhhh\nXffg\n.XXX',0,0)
+start('bead',4,5,2,2)
+pixels('.XX.\n.XrX\nXslX\nXrsX\n.XX.',0,0)
+start('splash',3,3,1,1)
+pixels('.s.\nslr\n.r.',0,0)
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,768))
+    atlas=Image.new('RGBA',(512,832))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
     # the atlas can grow vertically without changing the UI scale.

@@ -100,6 +100,15 @@ async function test(browser){
  await p.getByRole('button',{name:/^Carry Bamboo/}).tap();
  await p.goto(root+dir+'?v=carry');await ready();
  assert(await p.evaluate('s.carried==="bamboo"&&amt("bamboo")===1&&!work'));
+ // Exercise the new script, atlas and portrait with the network still off.
+ assert(await p.evaluate(async()=>(await fetch('./residents.js?v=test')).ok));
+ await p.evaluate('player.x=350;player.y=330;resize();update(0);draw()');
+ await p.tap('#actionBtn');
+ await p.waitForFunction('conversation?.id==="lola"&&conversation.ms>=150');
+ await p.tap('#closeBtn');
+ await p.evaluate('player.x=736;player.y=488;resize();update(0);save()');
+ await p.goto(root+dir+'?v=neighbours');await ready();
+ assert(await p.evaluate('s.metLola&&s.trust.lola===1&&s.carried==="bamboo"&&!conversation'));
  await ctx.setOffline(false);
  await p.evaluate('inventory()');
  revision++;

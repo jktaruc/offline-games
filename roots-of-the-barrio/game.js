@@ -121,15 +121,28 @@ function npcPosition(n){if(s.time>=1140&&n.id!=='lola'&&n.id!=='bea'){return {x:
 function targets(){let ts=npcs.map(n=>({...n,...npcPosition(n),type:'npc'}));return [...ts,...houses.map(h=>({id:h.id,type:'house',name:h.name,x:h.door.x,y:h.door.y,house:h})),...plots,...bamboos.filter(b=>!s.gathered[b.id]),...forages.filter(f=>!s.gathered[f.id]),...specials]}
 function interactionReach(t){return riverSpot(t)?riverReach:t.type==='plot'?reach:38}
 function near(range=32){return targets().sort((a,b)=>dist(a,player)-dist(b,player)).find(t=>dist(t,player)<=Math.min(range,interactionReach(t)))}
-function openPanel(html){stopWork();resetGait();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
-function closePanel(){uiOpen=false;$('modal').classList.add('hidden')}
+function openPanel(html){conversation=null;stopWork();resetGait();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
+function closePanel(){
+ const talking=!!conversation;
+ conversation=null;uiOpen=false;$('modal').classList.add('hidden');
+ if(talking)actionButton.focus({preventScroll:true});
+}
 $('closeBtn').onclick=closePanel;$('modal').addEventListener('pointerdown',e=>{if(e.target===$('modal'))closePanel()})
 function button(text,fn,opts={}){let b=document.createElement('button');b.className='choice'+(opts.primary?' primary':'');b.textContent=text;if(opts.icon)b.insertAdjacentHTML('afterbegin',icon(opts.icon));b.disabled=!!opts.disabled;b.onclick=fn;$('panelContent').append(b);return b}
 function talk(n){let already=s.talked[n.id]===s.day;if(!already){s.trust[n.id]=Math.min(10,(s.trust[n.id]||0)+1);s.talked[n.id]=s.day;tick(8)}if(n.id==='lola')s.metLola=true;
- let idx=n.id==='lola'?(s.spirit?2:s.harvested>=2?1:0):Math.min(n.dialog.length-1,Math.floor((s.trust[n.id]||0)/3));openPanel('<div class="eyebrow">'+n.job+'</div><h2>'+n.name+'</h2><small>Friendship '+icon('heart')+' '+(s.trust[n.id]||0)+'/10'+'</small><p>“'+n.dialog[idx]+'”</p>');
+ const animated=Object.hasOwn(neighbours,n.id);
+ const portrait=animated?'<canvas aria-hidden="true" id="portrait" width="32" height="32" class="'+n.id+'"></canvas>':'';
+ let idx=n.id==='lola'?(s.spirit?2:s.harvested>=2?1:0):Math.min(n.dialog.length-1,Math.floor((s.trust[n.id]||0)/3));openPanel(portrait+'<div class="eyebrow">'+n.job+'</div><h2>'+n.name+'</h2><small>Friendship '+icon('heart')+' '+(s.trust[n.id]||0)+'/10'+'</small><p>“'+n.dialog[idx]+'”</p>');
+ if(animated)startPortrait(n.id);
  if(n.id==='nestor'&&!s.bridge)button('Restore bridge · 3 bamboo + ₱60 + 5 energy',()=>{if(s.energy<5){notify('Rest at home before helping with the bridge.');return}if(amt('bamboo')<3||s.coins<60){notify('Gather 3 bamboo and save ₱60 first.');return}add('bamboo',-3);s.coins-=60;s.bridge=true;s.projects++;s.trust.nestor=Math.min(10,(s.trust.nestor||0)+2);closePanel();tick(45,5);notify('Bayanihan! The village bridge has been restored.');},{primary:true,disabled:amt('bamboo')<3||s.coins<60||s.harvested<2});
  if(n.id==='cora')button('Visit sari-sari store',shop,{primary:true});if(n.id==='lila')button('Cook a meal',cook,{primary:true});if(n.id==='tomas')button('Community projects',community,{primary:true});
- const gift=['flower','mango','meal','fish','pechay'].find(k=>amt(k)>0);if(gift)button('Give '+items[gift].name,()=>{add(gift,-1);s.gifts[n.id]=s.day;s.trust[n.id]=Math.min(10,(s.trust[n.id]||0)+2);tick(5);notify(n.name+' appreciates your gift!');closePanel()},{disabled:s.gifts[n.id]===s.day});
+ const gift=['flower','mango','meal','fish','pechay'].find(k=>amt(k)>0);if(gift){
+  const give=button('Give '+items[gift].name,()=>{
+   if(!uiOpen||give.isConnected===false||s.gifts[n.id]===s.day||!amt(gift))return;
+   add(gift,-1);s.gifts[n.id]=s.day;s.trust[n.id]=Math.min(10,(s.trust[n.id]||0)+2);
+   tick(5);notify(n.name+' appreciates your gift!');thankResident(n.id);closePanel();
+  },{disabled:s.gifts[n.id]===s.day});
+ }
  button('See you around',closePanel);updateHUD();save()
 }
 function shop(){openPanel('<div class="eyebrow">ALING CORA · SARI-SARI STORE</div><h2>Seeds & supplies</h2><p>Available balance: <b>₱'+s.coins+'</b>. Plant seeds, then water before sleeping.</p>');for(const [k,c] of Object.entries(crops))button(c.name+' seeds · ₱'+c.cost,()=>{s.coins-=c.cost;add('seed_'+k);save();updateHUD();shop()},{icon:k,disabled:s.coins<c.cost});button('Sell produce & fish',sell,{primary:true});button('Buy snack · ₱15 (+25 energy)',()=>{s.coins-=15;s.energy=Math.min(100,s.energy+25);tick(3);shop()},{disabled:s.coins<15||s.energy===100})}
@@ -144,7 +157,12 @@ function actNearby(t=gardenTarget()){
  if(uiOpen||pressedAction)return;
  if(readyToReel()){reel(work.pos);return}
  if(work||pending?.type==='plot'||riverSpot(pending))return;
- if(t&&dist(player,t)>interactionReach(t))return;
+ if(t?.type==='npc'){
+  // Work may finish or the evening position change during a held press.
+  const n=npcs.find(n=>n.id===t.id);
+  if(!n||dist(player,npcPosition(n))>interactionReach(t))return;
+ }
+ else if(t&&dist(player,t)>interactionReach(t))return;
  if((t?.type==='forage'||t?.type==='bamboo')&&s.gathered[t.id])return;
  if(t){path=[];pending=null}
  interact(t);
@@ -284,6 +302,15 @@ function drawPerson(n,isPlayer=false){
  const {x,y}=n;
  shadow(x,y,9,3);
  if(isPlayer)return drawFarmer(x,y);
+ if(Object.hasOwn(neighbours,n.id)){
+  // These residents stand on walkable paths. Keep the farmer visible
+  // when passing directly behind someone at almost the same depth.
+  const overlap=player.y<y&&y-player.y<19&&Math.abs(player.x-x)<15;
+  if(overlap)ctx.globalAlpha=.48;
+  drawNeighbour(n);
+  if(overlap)ctx.globalAlpha=1;
+  return;
+ }
  if(FRAMES[n.id])return sprite(n.id,x,y);
  // Residents outside the benchmark retain their original clothes for now.
  rect(ctx,x-5,y-6,4,6,'#3c5d54');rect(ctx,x+1,y-6,4,6,'#3c5d54');
@@ -310,7 +337,24 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
    y:f.item==='mango'?f.y+21:f.y,
    fn:()=>{if(dist(f,player)>9||f.item!=='mango')sprite('icon_'+f.item,f.x,f.y)}
   })),
-  ...houses.map(h=>({y:h.y+26,fn:()=>drawHouse(h)})),...treeProps.map(t=>({y:t.y,fn:()=>drawTree(t)})),...bamboos.map(b=>({y:behindBamboo(b)?player.y-.1:b.y,fn:()=>drawBamboo(b)})),{y:310,fn:drawBalete},...npcs.map(n=>{let p=npcPosition(n);return {y:p.y,fn:()=>{drawPerson({...n,...p});if(dist(player,p)<95||n.id==='lola'&&!s.metLola||n.id==='nestor'&&s.harvested>=2&&!s.bridge)label(n.name,p.x,p.y-36);if(n.id==='lola'&&!s.metLola||n.id==='nestor'&&s.harvested>=2&&!s.bridge){rect(ctx,p.x-3,p.y-55,6,8,'#e8ba54');ctx.fillStyle='#694d2b';ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.fillText('!',p.x,p.y-48)}}}}),{y:player.y,fn:()=>drawPerson(player,true)}];
+  ...houses.map(h=>({y:h.y+26,fn:()=>drawHouse(h)})),...treeProps.map(t=>({y:t.y,fn:()=>drawTree(t)})),...bamboos.map(b=>({y:behindBamboo(b)?player.y-.1:b.y,fn:()=>drawBamboo(b)})),{y:310,fn:drawBalete},
+  ...npcs.map(n=>{
+   const p=npcPosition(n);
+   return {y:p.y,fn:()=>{
+    drawPerson({...n,...p});
+    const quest=n.id==='lola'&&!s.metLola||n.id==='nestor'&&s.harvested>=2&&!s.bridge;
+    if(!quest&&dist(player,p)>=95)return;
+    const behind=Object.hasOwn(neighbours,n.id)&&Math.abs(player.x-p.x)<30&&
+     player.y<p.y&&player.y>p.y-48;
+    const top=behind?player.y:p.y;
+    label(n.name,p.x,top-(n.id==='cora'?39:36));
+    if(quest){
+     rect(ctx,p.x-3,top-55,6,8,'#e8ba54');ctx.fillStyle='#694d2b';
+     ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.fillText('!',p.x,top-48);
+    }
+   }};
+  }),
+  {y:player.y,fn:()=>drawPerson(player,true)}];
  drawables.sort((a,b)=>a.y-b.y).forEach(o=>o.fn());
  if(path.length){let t=path[path.length-1];ctx.strokeStyle='#fff4be';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(t.x,t.y,7+Math.sin(elapsed*5)*2,4,0,0,Math.PI*2);ctx.stroke()}
  if(target&&target.type!=='plot'&&!uiOpen&&!work?.target){oval(ctx,target.x,target.y+3,9,3,'#fff0b940');ctx.strokeStyle='#f9e3a4';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(target.x,target.y+3,9,4,0,0,Math.PI*2);ctx.stroke()}
@@ -352,7 +396,12 @@ function moveTo(goal,target){
   path=[];pending=null;interact(target);return;
  }
  const destination=garden||goal.type==='bamboo'?plotApproach(goal):{x:goal.x,y:goal.y};
- if(target?.type==='npc')destination.y+=16;
+ if(target?.type==='npc'){
+  destination.y+=16;
+  // Leave a clear sightline to the hands and the work surface.
+  if(target.id==='lola'){destination.x-=24;destination.y-=8}
+  if(target.id==='cora')destination.x+=16;
+ }
  const route=findPath(destination);
  if(route===null){notify(!s.bridge&&goal.x>800?'The bridge needs repair first.':'There is no path there.');return}
  path=route;pending=target||null;
@@ -372,8 +421,12 @@ function tapWorld(e){
   if(!onLine({x,y}))stopWork();
   return;
  }
- let np=npcs.map(n=>({...n,...npcPosition(n),type:'npc'})).find(n=>Math.abs(n.x-x)<13&&y>n.y-33&&y<n.y+8);if(np)t=np;
- if(!t){let h=houses.find(h=>x>h.x-h.w/2-8&&x<h.x+h.w/2+8&&y>h.y-(FRAMES[h.id]?.[5]||62)&&y<h.y+(h.id==='home'?40:32));if(h)t={...h.door,type:'house',id:h.id,name:h.name}}
+ let np=npcs.map(n=>({...n,...npcPosition(n),type:'npc'})).find(n=>residentHit(n,x,y));if(np)t=np;
+ if(!t){
+  const h=houses.find(h=>(h.id==='shop'&&dist(h.door,{x,y})<=11)||
+   (x>h.x-h.w/2-8&&x<h.x+h.w/2+8&&y>h.y-(FRAMES[h.id]?.[5]||62)&&y<h.y+(h.id==='home'?40:32)));
+  if(h)t={...h.door,type:'house',id:h.id,name:h.name};
+ }
  if(!t){let pp=plots.find(p=>Math.abs(x-p.x)<15&&Math.abs(y-p.y)<15);if(pp)t=pp}
  if(!t){let b=bamboos.find(v=>!s.gathered[v.id]&&Math.abs(x-v.x)<13&&y>v.y-54&&y<v.y+7);if(b)t=b}
  if(!t&&x>900&&x<990&&y>223&&y<337)t=specials[2];
@@ -386,7 +439,7 @@ function joyUpdate(e){let r=$('joystick').getBoundingClientRect(),dx=e.clientX-r
 let joyPointer=null;
 function clearJoystick(){joyPointer=null;joy={x:0,y:0};resetStick()}
 window.RoninMobileInput.bindPointers($('joystick'),{down:e=>{if(joyPointer!==null||uiOpen)return false;e.preventDefault();joyPointer=e.pointerId;joyUpdate(e)},move:e=>{if(e.pointerId===joyPointer)joyUpdate(e)},up:e=>{if(e.pointerId===joyPointer)clearJoystick()},cancel:e=>{if(e.pointerId===joyPointer)clearJoystick()}});
-document.addEventListener('ronin:input-reset',()=>{keys={};path=[];pending=null;clearJoystick();stopWork(true);resetGait();save()});
+document.addEventListener('ronin:input-reset',()=>{lastChoreFrame=undefined;keys={};path=[];pending=null;clearJoystick();stopWork(true);resetGait();save()});
 window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='escape'){if(uiOpen)closePanel();else if(work?.kind==='cast')stopWork();else menu();return}if(uiOpen||e.target?.closest?.('input,select,textarea,[contenteditable]')||k===' '&&e.target?.closest?.('button'))return;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(!e.repeat&&(k==='e'||k===' '))actNearby();if(!e.repeat&&k==='i')inventory();if(!e.repeat&&k==='m')mapMenu();if(!e.repeat&&Number(k)>=1&&Number(k)<=5)selectTool(tools[Number(k)-1][0])});window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 // Gameplay-only browser gesture handling is supplied by the shared Ronin mobile-input runtime.
 function resize(){let r=cvs.getBoundingClientRect();vw=Math.max(1,Math.round(r.width));vh=Math.max(1,Math.round(r.height));cvs.width=vw;cvs.height=vh;zoom=vw<=680&&vh>510?Math.max(1.45,Math.min(1.8,vw/235)):Math.max(1.45,Math.min(2.2,Math.min(vw/620,vh/370)));camera.x=clamp(player.x-vw/(2*zoom),0,Math.max(0,W-vw/zoom));camera.y=clamp(player.y-vh/(2*zoom),0,Math.max(0,H-vh/zoom));ctx.imageSmoothingEnabled=false}window.addEventListener('resize',resize);resize();
@@ -431,6 +484,7 @@ function moveFarmer(dt){
  if(pulse+1e-8>=6){pulse=Math.max(0,pulse-6);s.time=Math.min(1350,s.time+3);updateHUD()}
 }
 function update(dt,now){
+ advanceResidents(dt,now);
  advanceWork(dt,now);
  moveFarmer(dt);
  let aimX=clamp(player.x-vw/(2*zoom),0,Math.max(0,W-vw/zoom)),aimY=clamp(player.y-vh/(2*zoom),0,Math.max(0,H-vh/zoom));camera.x+=(aimX-camera.x)*Math.min(1,dt*8);camera.y+=(aimY-camera.y)*Math.min(1,dt*8);
@@ -455,7 +509,7 @@ function update(dt,now){
 }
 function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;update(dt,now);draw();if(now-lastAutosave>8000){save();lastAutosave=now}requestAnimationFrame(frame)}
 window.addEventListener('load',()=>{
- if(atlas.naturalWidth!==512||atlas.naturalHeight!==768||ground.naturalWidth!==W||ground.naturalHeight!==H){
+ if(atlas.naturalWidth!==512||atlas.naturalHeight!==832||ground.naturalWidth!==W||ground.naturalHeight!==H){
   $('loading').textContent='Village artwork unavailable. Reconnect and reload to try again.';
   return;
  }

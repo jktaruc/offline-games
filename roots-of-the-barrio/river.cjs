@@ -56,6 +56,18 @@ async function controls(browser,w,h){
  const step=dt=>p.evaluate(dt=>{update(dt);draw()},dt);
  const check=async expr=>assert(await p.evaluate(expr),w+'×'+h+' '+expr);
  const action=()=>p.tap('#actionBtn');
+ async function cancelPress(){
+  await touch('touchStart',button);
+  await check('!!pressedAction');
+  // CDP may acknowledge touchCancel before Chromium dispatches pointercancel.
+  // Wait for the event itself, then check the game on the same fixed frame.
+  await p.evaluate(()=>{
+   window.sawCancel=false;
+   document.addEventListener('pointercancel',()=>{window.sawCancel=true},{once:true,capture:true});
+  });
+  await touch('touchCancel');
+  await p.waitForFunction('window.sawCancel',null,{polling:10,timeout:1500});
+ }
  const shot=async name=>{if(out)await p.screenshot({path:out+'/'+name+'-'+w+'.png'})};
  await p.evaluate('player.x=86;player.y=356;player.dir=1;s.metLola=true;s.harvested=2;updateHUD();resize();update(0);draw()');
  await p.tap('[data-tool=hoe]');await action();
@@ -64,7 +76,7 @@ async function controls(browser,w,h){
  // Let the wrong-tool hint expire before starting the visual fixture.
  await p.evaluate("clearTimeout(toastTimer);$('toast').classList.remove('show')");
  await p.waitForFunction(()=>getComputedStyle($('toast')).opacity==='0',null,{polling:50,timeout:1500});
- await touch('touchStart',button);await touch('touchCancel');
+ await cancelPress();
  await check('!pressedAction&&!work');
  await touch('touchStart',button);
  await p.evaluate('player.x=62;update(0)');
@@ -100,7 +112,7 @@ async function controls(browser,w,h){
     el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))
  })`);
  await shot('bite');
- await touch('touchStart',button);await touch('touchCancel');
+ await cancelPress();
  await check('readyToReel()&&!pressedAction');
  await touch('touchStart',button);
  await touch('touchMove',{...button,x:button.x-95});await touch('touchEnd');
