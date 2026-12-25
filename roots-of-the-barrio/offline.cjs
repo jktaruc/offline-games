@@ -104,6 +104,7 @@ async function test(browser){
  assert(await p.evaluate(async()=>(await fetch('./residents.js?v=test')).ok));
  assert(await p.evaluate(async()=>(await fetch('./kitchen.js?v=test')).ok));
  assert(await p.evaluate(async()=>(await fetch('./fisherman.js?v=test')).ok));
+ assert(await p.evaluate(async()=>(await fetch('./fieldbook.js?v=test')).ok));
  await p.evaluate('player.x=350;player.y=330;resize();update(0);draw()');
  await p.tap('#actionBtn');
  await p.waitForFunction('conversation?.id==="lola"&&conversation.ms>=150');

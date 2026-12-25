@@ -1866,9 +1866,249 @@ start('jun_fingers',5,5,2,2)
 oval(2,2,2,2,ink);box(1,1,3,3,'f29556');box(1,1,3,1,'ffca83')
 
 
+# Mika's field notebook. Local origin at the soles. The page, moving
+# fingertip and pencil are drawn on the same plate to avoid pose drift.
+def mika(key,gaze='centre',lean=0,bob=0,book='open',height=0,hand=None,turn=0,marks=0,lead=None):
+    name='mika_'+key
+    start(name,60,52,26,44)
+    x,y=26+lean,44+bob
+    # Small rubber boots, rolled hems and an indigo apron with blanket stitch.
+    for u in (22,29):
+        box(u-2,35,6,10,ink);box(u-1,36,4,7,'21464c')
+        box(u-1,40,4,2,'358383');box(u-1,40,1,3,'81cda9')
+        box(u-2,42,7,3,ink);box(u-1,42,5,1,'368b85')
+    poly(ink,(x-6,y-17),(x+6,y-17),(34,38),(30,40),(21,40),(18,38))
+    poly('ffad3e',(x-5,y-16),(x+5,y-16),(33,37),(19,37))
+    poly('236568',(x-4,y-16),(x+4,y-16),(32,38),(20,38))
+    box(22,37,9,1,'64b4a0')
+    for u in (23,26,29):box(u,37,1,1,'ffdc79')
+    for side in (-1,1):
+        xx=x+side*6
+        oval(xx,y-14,4,4,ink);oval(xx,y-14,3,3,'ef9137')
+        oval(xx,y-15,3,2,'ffcd39');box(xx-1,y-17,3,1,'fff69b')
+        box(xx-1,y-14,2,1,'fff17c');box(xx-2,y-12,5,1,'ffe497')
+    # Round chestnut waves, side braid with a sea-glass tie and a yellow flower.
+    hx=x+(1 if gaze=='plant' else -1 if gaze=='left' else 0)
+    hy=y-24+(gaze in ('down','blink','bow'))-(gaze in ('aha','hello'))
+    for j in range(3):
+        bx=hx-8-(j%2)+(lean if j==2 else 0);by=hy+4+3*j
+        oval(bx,by,3,3,ink);oval(bx,by,2,2,'71352f')
+        box(bx-1+j%2,by-1,2,1,'c66b3c')
+    box(bx-1,by+2,4,2,'58b59b');box(bx-1,by+2,2,1,'b7f7bd')
+    oval(hx,hy-1,9,9,ink);oval(hx-1,hy-2,8,7,'713833')
+    oval(hx+2,hy-5,6,4,'834032')
+    box(hx-7,hy-3,15,8,ink);box(hx-5,hy+4,11,3,ink)
+    box(hx-6,hy-3,13,7,'df8154');box(hx-4,hy-3,11,7,'ffbb79')
+    box(hx-4,hy+4,9,2,'fba666');box(hx-2,hy+5,6,1,'ffbd79')
+    box(hx-8,hy+1,3,3,'ab5242');box(hx-7,hy+1,2,2,'ffaf6e')
+    # Swept fringe. The far brow follows the glance toward the trellis.
+    poly('532b34',(hx-8,hy+1),(hx-6,hy-5),(hx+5,hy-6),(hx+7,hy-2),(hx+4,hy-3),
+         (hx+1,hy-4),(hx-2,hy-2),(hx-5,hy-1),(hx-5,hy+1))
+    box(hx-5,hy-6,7,2,'a05231');box(hx-4,hy-7,5,1,'be6435')
+    box(hx-5,hy-5,3,1,'e18442');box(hx-1,hy-6,2,1,'f49446')
+    box(hx+4,hy-6,2,1,'db8047');box(hx+6,hy-5,1,2,'bf663b')
+    for u in (-7,-6):
+        box(hx+u,hy-2,1,1,cream)
+    fx,fy=hx-8,hy-4
+    oval(fx,fy,4,4,ink)
+    for u,v in [(-2,-1),(0,-2),(2,0),(1,2),(-2,1)]:
+        oval(fx+u,fy+v,1,1,'ffdd52');box(fx+u,fy+v-1,1,1,'fff6c3')
+    box(fx-1,fy-1,3,3,'d94b28');box(fx,fy-1,1,1,'ffad39')
+    box(hx-8,hy+3,2,2,cream)
+    for u in (-3,3):
+        shift={'plant':2,'right':1,'left':-1}.get(gaze,0)
+        px=hx+u+shift;py=hy+int(gaze in ('left','right','down'))
+        box(hx+u-1,hy-2-int(gaze in ('aha','plant','hello')),3,1,'9a4b35')
+        if gaze in ('blink','joy','bow') or (gaze=='wink' and u>0):
+            box(hx+u-1,hy+1,3,1,ink)
+            if gaze in ('joy','wink'):box(hx+u,hy,1,1,ink)
+        else:
+            box(px-1,py,2,2,ink)
+            if gaze in ('plant','aha','hello'):
+                box(px-1,py-1,2,1,ink);box(px-1,py-1,1,1,'ffeed4')
+        box(hx+u-1,hy+3,3,1,'f7805c')
+    if gaze in ('hello','joy','wink'):
+        box(hx-1,hy+3,3,2,'913739');box(hx,hy+4,2,1,'ff6241')
+        if gaze=='hello':box(hx-1,hy+3,3,1,'ffecd1')
+    elif gaze=='aha':box(hx,hy+3,2,2,'99343a')
+    else:box(hx,hy+4,2,1,'b04c3c')
+    def fingers(u,v):
+        oval(u,v,2,2,ink);box(u-1,v-1,3,3,'e3804a');box(u-1,v-1,3,2,'ffbc70')
+        box(u-1,v-1,2,1,'ffdb94')
+    def arm(side,u,v):
+        sx,sy=x+7*side,y-12
+        ex,ey=round((sx+u)/2)+side*2,round((sy+v)/2)+3
+        for w,c in [(5,ink),(3,'cd6a42')]:
+            line(sx,sy,ex,ey,c,w);line(ex,ey,u,v,c,w);oval(ex,ey,w//2,w//2,c)
+        line(ex,ey-1,u,v-1,'ffb669',2)
+        box(sx-2,sy-1,5,2,'ffbf41');box(sx-1,sy-1,3,1,'fff29a')
+    # Spine, cover and ribbon. A pressed sprig faces the notes page.
+    cx,cy=26+lean,44-11-height
+    closed=book=='closed'
+    left=(cx-5,cy+2) if closed else (cx-9,cy+2)
+    right=(cx+4,cy+2) if closed else (cx+9,cy+1)
+    if hand:right=(26+hand[0],44+hand[1])
+    if lead:right=(cx+lead[0]+4,cy+lead[1]-3)
+    arm(-1,*left);arm(1,*right)
+    if closed:
+        box(cx-6,cy-7,12,14,ink);box(cx-5,cy-6,10,12,'aa3541')
+        box(cx-4,cy-5,8,10,'ed6643');box(cx-4,cy-6,9,1,cream)
+        box(cx-4,cy-4,1,9,'e24c39')
+        line(cx-1,cy+3,cx+1,cy-2,'fff3bc')
+        box(cx+1,cy-3,2,2,'fff997');box(cx-2,cy-1,2,2,'ffe273')
+        box(cx+2,cy+5,2,3,'59c6ac')
+    else:
+        w={'crack':6,'fan':9,'open':11}[book]
+        h=5 if w==11 else 6
+        for side in (-1,1):
+            edge=cx+w*side
+            poly(ink,(cx,cy-h+1),(edge,cy-h-1),(edge,cy+4),(cx,cy+6))
+            poly('c84136',(cx,cy-h+2),(edge-side,cy-h),(edge-side,cy+3),(cx,cy+5))
+            poly('e3a961',(cx,cy-h+2),(edge-2*side,cy-h),(edge-2*side,cy+2),(cx,cy+4))
+            poly('fff5c3',(cx,cy-h+2),(edge-2*side,cy-h),(edge-2*side,cy+1),(cx,cy+3))
+        box(cx,cy-h+1,1,h+4,'b77a48');box(cx-2,cy+4,2,3,'31817c')
+        if w>=9:
+            if turn<5:
+                for j in (0,2):box(cx-6,cy-2+j,4,1,'bd8962')
+                if not turn:
+                    box(cx+2,cy-2,4,1,'b08763');box(cx+2,cy,5,1,'dfab78')
+            else:
+                line(cx-6,cy+1,cx-3,cy-3,'277261')
+                box(cx-4,cy-3,2,2,'559b4a');box(cx-7,cy-2,3,2,'86ba42')
+                box(cx-5,cy,3,1,'489759')
+                if marks:box(cx+2,cy-2,min(marks,5),1,'76514b')
+                if marks>5:box(cx+2,cy,min(marks-5,4),1,'76514b')
+        if 1<=turn<=5:
+            # A lifted bottom corner, edge-on crest and falling left leaf.
+            edge,rise=[(8,2),(5,5),(1,6),(-3,5),(-7,2)][turn-1]
+            u=cx+edge
+            poly('b57c55',(cx,cy-4),(u,cy-5-rise),(u,cy+2-rise//2),(cx,cy+3))
+            poly('fffef1',(cx,cy-3),(u,cy-4-rise),(u,cy+1-rise//2),(cx,cy+2))
+            line(u,cy-4-rise,u,cy+1-rise//2,'efc375')
+            if turn==3:box(cx,cy-9,1,11,cream)
+            if turn in (4,5):
+                # Show the pressed sprig on the back of the moving page.
+                line(cx-1,cy-2,u+1,cy-4,'277261')
+                box(u+1,cy-4,2,2,'86ba42')
+    # As the page travels, the wrist passes in front of the near edge.
+    if lead or turn in (1,2,3,4,5) or key in ('smooth','track','tuck','hook'):
+        u,v=right
+        elbow=cx+(12 if lead else 10)
+        for width,col in [(5,ink),(3,'db7844')]:
+            line(elbow,cy+2,u,v,col,width)
+        line(elbow,cy+1,u,v-1,'ffba6a')
+    if lead:
+        px,py=cx+lead[0],cy+lead[1]
+        line(px+1,py-1,px+9,py-9,ink,3)
+        line(px+1,py-1,px+8,py-8,'ffbd37',2)
+        line(px+2,py-2,px+7,py-7,'fff78b')
+        box(px+7,py-9,3,3,'ad3944');box(px+8,py-9,2,1,'ff9782')
+        box(px,py,1,1,ink)
+    fingers(*left);fingers(*right)
+    trim(name,26,44)
+
+for k,m,h,hand in [
+ ('listen','centre',0,(7,-10)),('say','hello',1,(7,-11)),('pause','blink',0,(7,-10)),
+ ('greet','hello',1,(10,-15)),('wave','joy',1,(12,-19)),('wink','wink',1,(9,-16)),
+ ('thanks','joy',1,(2,-11)),('bow','bow',0,(1,-10))]:
+    mika(k,m,bob=2 if k=='bow' else 0,book='closed',height=h,hand=hand)
+
+mika('hold','centre',book='closed')
+mika('hug','joy',book='closed',height=1)
+mika('peek','down',book='closed',height=1)
+mika('crack','down',book='crack',height=1)
+mika('fan','left',book='fan',height=1)
+mika('left','left',height=1)
+mika('right','right',height=1)
+mika('track','right',hand=(6,-12),height=1)
+mika('blink','blink',height=1)
+mika('hook','right',hand=(9,-14),height=1)
+for j,(u,v) in enumerate([(9,-16),(6,-17),(2,-18),(-2,-17),(-6,-15)],1):
+    mika('turn'+str(j),'right' if j<3 else 'left',height=1,turn=j,hand=(u,v))
+mika('smooth','left',hand=(-5,-12),height=1,turn=6)
+mika('study','down',turn=6,height=1)
+mika('compare','plant',1,turn=6)
+mika('reach','plant',1,turn=6,hand=(12,-15))
+mika('touch','plant',2,1,turn=6,hand=(14,-18))
+mika('idea','aha',1,-1,turn=6,hand=(11,-16))
+mika('find','right',turn=6,hand=(10,-13))
+mika('grip','right',turn=6,lead=(8,-1))
+mika('return','down',turn=6,marks=9,lead=(8,-1))
+mika('raise','plant',turn=6,lead=(6,-5))
+mika('aim','down',turn=6,lead=(2,-4))
+for i in range(1,10):
+    mika('ink'+str(i),'right',bob=int(i>5),turn=6,marks=i,lead=(i+1 if i<6 else i-4,-2 if i<6 else 0))
+mika('next','blink',turn=6,marks=5,lead=(3,-4))
+mika('lift','down',turn=6,marks=9,lead=(7,-4))
+mika('admire','joy',turn=6,marks=9,height=1,hand=(9,-12))
+mika('done','left',turn=6,marks=9,height=1)
+mika('tuck','down',turn=6,marks=9,hand=(3,-12))
+mika('fold','blink',book='fan',turn=6,marks=9)
+mika('shut','down',book='crack',turn=6,marks=9)
+
+# Potted sitaw climbing a split bamboo support. The nearest leaflet
+# shifts under Mika's fingers, then rebounds.
+for i in range(3):
+    start('sitaw_pot_'+str(i),36,40,17,36)
+    for base,top in [(14,17),(23,18)]:
+        line(base,26,top,5,ink,3);line(base,26,top,5,'ffbf56')
+    box(15,9,6,2,'9e4e2b');box(15,9,6,1,'ffe391')
+    poly(ink,(8,26),(27,26),(24,36),(11,36))
+    poly('ac3f36',(10,27),(25,27),(23,35),(12,35))
+    box(13,30,8,5,'dc6341');box(13,30,2,4,'ff9e54')
+    box(7,24,21,6,ink);box(8,25,19,4,'de6542');box(9,27,16,1,'ffce79')
+    oval(17,24,10,3,ink);oval(17,24,9,2,'f2864a');oval(17,24,8,1,'683433')
+    line(15,24,19,10,'1b4e38',3)
+    for u,v,side in [(19,9,-1),(17,19,1),(17,13,1),(15,22,-1),(18,16,-1)]:
+        push=[0,2,-1][i] if v==16 else 0
+        end=u+side*11
+        poly('174032',(u,v),(u+side*4,v-5),(end,v-4+push),(end-side*3,v+3+push),(u+side*4,v+3))
+        poly('3e913e',(u+side,v),(u+side*5,v-4),(end-side,v-3+push),(end-side*4,v+2+push))
+        line(u+side*2,v,u+side*9,v-2+push,'bce257')
+        box(u+side*5-1,v-4,3,1,'ddf07a')
+    for u,v in [(20,14),(23,12)]:
+        line(u,v,u+3,v+9,'214c40',3);line(u+3,v+9,u+5,v+7,'214c40',2)
+        line(u,v,u+3,v+8,'b2da5a');box(u+3,v+7,1,2,'eff28a')
+    box(15,11,4,3,'7e477f');box(16,10,2,3,'ffe1e6');box(14,11,2,2,'f2a2c9')
+
+
+# A garden vignette and a clipped specimen sheet. The notebook view uses
+# the same poses, trellis and mature plant sprites as the world.
+start('field_page',144,50,0,0)
+box(0,0,144,50,'8bd8d2')
+for u,v in [(18,12),(67,7),(118,9)]:
+    for j in range(3):oval(u+5*j,v-j%2*2,6,2,'fff1bc')
+poly('549b8b',(15,33),(28,9),(51,21),(70,12),(82,18),(105,5),(123,19),(139,10),(144,26),(144,38))
+poly('6bae7d',(0,24),(33,16),(50,25),(78,16),(93,22),(105,13),(128,22),(144,17),(144,50),(0,50))
+for x,h in [(3,10),(11,7),(47,11),(55,6),(69,10),(112,6),(133,8),(141,15)]:
+    for u in range(0,h,3):
+        oval(x,30-u,4,6,'286551');box(x-1,27-u,1,3,'5caa54')
+    oval(x-1,27-h,2,3,'78be56')
+box(0,27,144,23,'5d9b41');box(0,31,144,19,'a6c94b')
+for u in (0,19,38,57,76,95,114,133):
+    box(u,29,3,9,'6f4a36');box(u,28,2,8,'e69a42')
+    box(u,28,3,1,'ffe48e')
+box(0,32,144,3,'905132');box(0,32,144,1,'ffce78')
+for u in (5,36,50,67,131,140):
+    oval(u,38,8,5,'387445');oval(u-1,37,7,3,'74b746')
+    bloom(u,35,'ff8060');bloom(u+4,38,'ffde59')
+box(0,42,144,8,'d7a158');box(0,42,144,2,'ffda74')
+for u in range(0,144,13):box(u,44+(u%4),7,1,'f7c477')
+oval(88,44,12,2,'806031');oval(112,44,11,2,'806031')
+# Leaf specimen with washi corners, red twine tab and a double rule.
+box(7,6,51,43,'754435');box(5,4,51,43,ink);box(6,5,49,41,'c55635')
+box(8,2,46,42,'ad713b');box(9,2,44,41,'fff1bf')
+box(11,4,40,37,'e8c882');box(12,5,38,35,'fff5cc')
+box(14,37,31,1,'e8bc71');box(26,39,8,1,'d6a365')
+for u,v in [(8,8),(47,43)]:
+    line(u,v,u+7,v-7,'dba64e',4);line(u,v,u+7,v-7,'ffc964',2)
+box(40,1,6,9,'c44334');box(41,1,3,7,'f66b43')
+box(42,9,2,1,'fff5cc')
+
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,1088))
+    atlas=Image.new('RGBA',(512,1184))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
     # the atlas can grow vertically without changing the UI scale.

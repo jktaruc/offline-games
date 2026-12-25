@@ -5,7 +5,7 @@ const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),mea
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -472,6 +472,85 @@ assert(run('player.y>461&&passable(player.x,player.y)'));
 run('keys.w=true;for(let i=0;i<12;i++)moveFarmer(.02);keys={};');
 assert(run('player.y>461&&player.y<464'));
 console.log('PASS: Jun casting, bite, hook, hand, basket, 30/60/120 Hz, hidden and slow frames, jetty, independent reel, evening and v1 basket exit.');
+
+// The same clock drives the eyes, paper, pencil marks and the live leaf.
+run(startWalk+'gratitude=null;player.x=400;player.y=520;neighbours.mika=0;selectTool("hand")');
+const studySave=run('JSON.stringify(s)'),studyWrites=writes;
+assert(run('studyBeats.concat(bookRest,greeting.mika,thanks.mika).every(([,pose])=>FRAMES["mika_"+pose])'));
+assert(run('pages.length===Object.keys(crops).length&&pages.every(id=>crops[id]&&FRAMES["crop_"+id])'));
+for(const hz of [30,60,120]){
+ for(const [ms,prior,next] of [[800,'fan','left'],[2100,'hook','turn1'],[2400,'turn3','turn4'],
+  [2600,'turn5','smooth'],[3400,'reach','touch'],[4500,'aim','ink1'],[5000,'next','ink6'],[7200,'shut','peek']]){
+  run('neighbours.mika=0;for(let i=1;i<'+ms*hz/1000+';i++)advanceResidents(1/'+hz+')');
+  assert.equal(run('residentPose("mika").pose'),prior);
+  run('advanceResidents(1/'+hz+')');
+  assert.equal(run('residentPose("mika").pose'),next);
+  run('neighbours.mika=0;advanceResidents('+(ms-1)/1000+')');
+  assert.equal(run('residentPose("mika").pose'),prior);
+  run('advanceResidents(.001);draw()');
+  assert.equal(run('residentPose("mika").pose'),next);
+ }
+}
+assert(run('mikaPose(3399).leaf===0&&mikaPose(3400).leaf===1&&mikaPose(3650).leaf===2&&mikaPose(3780).leaf===0'));
+run('neighbours.mika=0;advanceResidents(51.4);document.hidden=true;advanceResidents(7);document.hidden=false');
+assert(run('residentPose("mika").pose==="touch"&&residentPose("mika").leaf===1'));
+run('s.weather="rain"');
+assert(run('residentPose("mika").pose==="hold"&&!residentPose("mika").leaf'));
+run('s.weather="sun";s.time=1140');
+assert(run('residentPose("mika").pose==="hold"&&!residentPose("mika").leaf'));
+run('s.time=420;advanceResidents(4.6)');
+assert(run('residentPose("mika").pose==="hold"'));
+assert.equal(run('JSON.stringify(s)'),studySave);
+assert.equal(writes,studyWrites);
+run('actNearby();advanceResidents(.2);readFieldbook()');
+assert(run('fieldbook.index===0&&s.trust.mika===1&&s.time===428&&$("fieldBed").textContent.includes("Ready to pick")'));
+const nextPage=buttons.filter(b=>b.textContent==='Next ›').at(-1),prevPage=buttons.filter(b=>b.textContent==='‹ Previous').at(-1);
+const notebook=run('fieldbook'),bookWrites=writes;
+for(const hz of [30,60,120]){
+ nextPage.onclick();nextPage.onclick();prevPage.onclick();notebook.walk.onclick();
+ run('for(let i=1;i<'+hz/5+';i++)advanceResidents(1/'+hz+')');
+ assert(run('fieldbook.index===0&&fieldbook.walk.disabled&&fieldbook.pose==="turn3"'));
+ run('advanceResidents(1/'+hz+')');
+ assert(run('fieldbook.index===1&&fieldbook.pose==="turn4"&&$("fieldBed").textContent.includes("Water before bed")'));
+ run('advanceResidents(.149)');
+ assert(notebook.turn&&notebook.walk.disabled);
+ run('advanceResidents(.001)');
+ assert(!notebook.turn&&!notebook.walk.disabled);
+ prevPage.onclick();run('advanceResidents(.5)');
+ assert.equal(notebook.index,0);
+}
+prevPage.onclick();run('advanceResidents(1)');
+assert.equal(notebook.index,5);
+for(let i=0;i<2;i++){nextPage.onclick();run('advanceResidents(2)')}
+assert(run('fieldbook.index===1&&s.time===428&&s.energy===100&&neighbours.mika===0'));
+assert.equal(writes,bookWrites);
+notebook.walk.onclick();nextPage.onclick();notebook.walk.onclick();
+run('for(let i=0;i<180;i++)update(1/60)');
+assert(run('!fieldbook&&!path.length&&!work&&gardenTarget()?.index===2&&!s.plots[2].watered&&s.energy===100&&s.time===428'));
+run('actNearby();update(.229)');
+assert(run('!s.plots[2].watered&&s.energy===100'));
+run('update(.001);update(1)');
+assert(run('load().plots[2].watered&&s.energy===98&&s.time===434&&load().trust.mika===1'));
+run('player.x=444;player.y=513;save();s=load();keys.s=true');
+assert(run('!passable(s.x,s.y)'));
+run('for(let i=0;i<8;i++)moveFarmer(.02);keys={};');
+assert(run('player.y>515&&passable(player.x,player.y)'));
+run('keys.w=true;for(let i=0;i<12;i++)moveFarmer(.02);keys={};');
+assert(run('player.y>515&&player.y<518'));
+// Each bed can be the only match, or compete with another wet or ripe bed.
+for(let index=0;index<9;index++){
+ run(startWalk+'player.x=400;player.y=520;selectTool("hoe");s.plots[2].crop=null;'+
+     's.plots['+index+']={crop:"sitaw",growth:0,watered:false,tilled:true};actNearby();readFieldbook()');
+ buttons.filter(b=>b.textContent==='Next ›').at(-1).onclick();
+ run('advanceResidents(.35);fieldbook.walk.onclick();for(let i=0;i<240;i++)update(1/60)');
+ assert.equal(run('gardenTarget()?.index'),index);
+ assert(run('!path.length&&!work&&selected==="hoe"&&!s.plots['+index+'].watered&&s.energy===100&&s.time===428'));
+}
+run('s.plots[0]={...s.plots[8],watered:true}');
+assert.equal(run('fieldPlot("sitaw").index'),8);
+run('s.plots[0].growth=1');
+assert.equal(run('fieldPlot("sitaw").index'),0);
+console.log('PASS: Mika reading, page, leaf and pencil contacts at 30/60/120 Hz, weather, delayed frames, repeated taps, walk and water, v1 pot exit.');
 run('closePanel();s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
 
 // A partial v1 retains progress and unknown extension fields on every load.

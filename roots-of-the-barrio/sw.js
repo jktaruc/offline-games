@@ -1,5 +1,5 @@
-const CACHE='roots-barrio-v1-012-jun-input2';
-const FILES=['./','./index.html','./style.css','./game.js','./manifest.webmanifest','./icon.png','./art/lane.png','./art/ground.png','./art/frames.js','./lane.js','./garden.js','./river.js','./fisherman.js','./residents.js','./kitchen.js'];
+const CACHE='roots-barrio-v1-013-mika-input2';
+const FILES=['./','./index.html','./style.css','./game.js','./manifest.webmanifest','./icon.png','./art/lane.png','./art/ground.png','./art/frames.js','./lane.js','./garden.js','./river.js','./fisherman.js','./fieldbook.js','./residents.js','./kitchen.js'];
 const scope=new URL(self.registration.scope);
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(new URL(f,scope),{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('roots-barrio-v1-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

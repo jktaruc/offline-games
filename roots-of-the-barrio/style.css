@@ -255,3 +255,30 @@
  .panel .recipe p,#soupNote{margin:3px 0;font-size:14px}
  #soupNote~button.choice{margin-top:6px}
 }
+
+/* A native scrollable field guide. Buttons stay in place during a page turn. */
+#portrait.mika{background:#93d3c4}
+#fieldHeading{display:flex;align-items:baseline;gap:16px;margin-right:46px}
+#fieldHeading h2{margin-right:0}
+#fieldCount{color:#74532f;font-variant-numeric:tabular-nums;font-size:14px}
+#fieldArt{display:block;width:432px;max-width:100%;height:auto;margin:2px auto 9px;image-rendering:pixelated;border-radius:5px;box-shadow:0 0 0 2px #99613b}
+#fieldNav,#fieldActions{display:flex;gap:9px}
+#fieldNav .choice{flex:1;min-height:46px;justify-content:center;padding:7px;margin:4px 0;color:#314a3b}
+#fieldTip{min-height:2.6em;font-family:Georgia,serif;font-size:17px;line-height:1.3;margin:8px 0}
+#fieldFacts,#fieldBed{display:block;font-size:15px;line-height:1.5}
+#fieldBed{color:#355b38}
+#fieldActions{margin-top:11px}
+#fieldActions .choice{margin:0;width:auto;justify-content:center;min-height:46px;padding:8px 12px}
+#fieldActions .primary{flex:1}
+@media(max-width:510px){
+ #fieldTip{min-height:3.9em}
+}
+@media(max-height:480px){
+ #fieldArt{width:288px}
+ #fieldTip{font-size:16px}
+}
+@media(max-width:380px){
+ #fieldHeading{gap:8px;margin-right:0}
+ #fieldFacts,#fieldBed{font-size:14px}
+ #fieldNav .choice,#fieldActions .choice{font-size:14px;padding:6px}
+}
