@@ -1,0 +1,89 @@
+/* The new routes share the journal's illustrations, frame and palette. */
+#panel[aria-label="Choose a route"]{background:radial-gradient(ellipse at 50% -30%,#315579,#122540 67%,#0b192d)}
+#panel[aria-label="Choose a route"] h2{max-width:98%;margin-bottom:20px}
+.trailmap{display:flex;gap:5%;justify-content:space-around;position:relative;margin:4px auto 11px;max-width:540px}
+.trailmap:before{content:'';position:absolute;width:77%;top:16px;border-top:3px dashed #586c82}
+.trailmap span{display:flex;flex-direction:column;flex:1;align-items:center;position:relative;font-size:.91em;color:#a9bed5}
+.trailmap svg{box-sizing:content-box;border:2px solid #577291;background:#10223c;padding:6px;border-radius:50%;margin-bottom:4px}
+.trailmap .restored{color:#85f8d2}.restored svg{border-color:#52a997;background:#134047}
+.trailmap .coming{color:#ffe2a0}.coming svg{border-color:#ffcb63;background:#543323;box-shadow:0 0 16px #ffb1544a}
+#panel .destination,#panel .atlasintro{margin:0 auto 16px;max-width:600px;line-height:1.32}
+.routegrid .routecard{--edge:#f2b453;--base:#513223;display:flex;flex-direction:column;min-width:0;align-items:stretch;justify-content:flex-start;text-align:left;padding:0;gap:0;border:2px solid var(--edge);box-shadow:0 4px 0 #071024;overflow:hidden;background:linear-gradient(140deg,var(--base),#0e1b31 83%);border-radius:11px;line-height:1.25}
+.routegrid .rescue{--edge:#67dab3;--base:#1b5140}
+.routegrid .hunt{--edge:#ff8b73;--base:#522536}
+.routegrid .market{--edge:#e7adff;--base:#3c295e}
+.vista{display:block;flex:none;image-rendering:pixelated;width:100%;height:auto;aspect-ratio:132/76;object-fit:cover}
+.routegrid .vista{border-bottom:2px solid #182033;max-height:168px}
+.routecard>span,.routecard>div{display:flex;flex:1;flex-direction:column;padding:13px 16px;align-items:start;gap:5px}
+#panel .routecard em{color:var(--edge);font-weight:900;text-transform:uppercase;letter-spacing:.085em;font-size:.83em;font-style:normal;margin:0}
+#panel .routecard b,#panel .routecard h3{font-size:1.23em;color:#fff1d1}
+#panel .routecard small,#panel .routecard p{margin:0;color:#d4e3f4;font-weight:680;font-size:1em}
+#panel .routecard strong{color:var(--edge);margin-top:auto;font-size:.94em;padding-top:3px}
+.crossFoot p{padding:17px 0 12px}
+#panel .crossFoot button,#panel .skillpath{min-height:42px}
+.pip{max-width:245px;border-radius:7px;overflow:hidden}
+.versus{display:flex;align-items:center;justify-content:center;gap:4px;color:#ffa664;background:radial-gradient(ellipse,#32597a,#0b1a31 65%);border-radius:8px}
+.versus canvas{image-rendering:pixelated;width:min(42%,160px)}
+#panel .versus .form{width:min(46%,182px)}
+#panel .routebrief{margin:4px auto 10px;line-height:1.3;background:#133d42;border:1px solid #489885;padding:8px;border-radius:7px;font-size:.96em;color:#a3fbd9}
+.routebrief small,.pathList{display:block;font-size:.92em;color:#d1e8f4;margin-top:5px}
+#panel .pathList{font-size:.92em}
+#panel .skillpath{width:min(100%,248px);color:#aeffe1}
+#panel .roster{grid-template-columns:repeat(5,minmax(0,1fr));max-width:100%}
+#panel .roster .person{width:100%;aspect-ratio:1/1}
+#panel .roster .face{height:100%}
+.face.tiger{background:#12323e;image-rendering:pixelated;object-fit:cover}
+.face.tiger.unknown,.person.locked .face.unknown{filter:brightness(.14) saturate(.1)}
+.roster .person:last-child{border-color:#a675d3}
+.roster .person.chosen:last-child{border-color:#ffdf81}
+#panel .heroArea{grid-template-columns:1.18fr 1fr}
+#panel .heroArea .primary{min-width:74%}
+#panel .weeklink{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:8px;background:#2b2248;border:1px solid #9767bf;color:#f5ddff;margin:0 auto 14px;padding:10px;line-height:1.3;font-size:.94em}
+.weeklink .relic{width:2em;height:2em}
+.weeklink span{text-align:left}.weeklink small{display:block;color:#e9d5f1;font-size:.96em}
+@media(max-width:660px){
+ #panel .heroArea{grid-template-columns:1fr;gap:16px}
+ #panel .roster{max-width:388px;gap:6px}
+ #panel .heroArea .primary{width:min(100%,285px);margin-bottom:7px}
+ .trailmap{gap:0}.trailmap span{font-size:.85em}
+ #panel .routegrid{grid-template-columns:1fr;gap:12px}
+ #panel .routegrid .routecard{display:grid;grid-template-columns:34% 1fr}
+ #panel .routecard b,#panel .routecard h3{font-size:1.1em}
+ #panel .routecard small,#panel .routecard p{font-size:.95em}
+ #panel .routecard strong{font-size:.91em}
+ .routegrid .vista{height:100%;width:100%;max-height:none;aspect-ratio:auto;object-fit:cover;object-position:center;border:0;border-right:2px solid #102031}
+ .routecard>span,.routecard>div{padding:11px 9px;gap:4px;min-width:0}
+ #panel .destination{font-size:.94em}
+ .crossFoot p{font-size:.94em}.crossFoot .flex{gap:9px}
+ .crossFoot .minor{padding:7px 10px;font-size:.93em}
+ #panel .talentActor{image-rendering:pixelated}
+}
+@media(max-width:360px){
+ #panel .routegrid .routecard{grid-template-columns:30% 1fr}
+ #panel .routecard b,#panel .routecard h3{font-size:1.04em}
+ #panel .heroArea{gap:13px}
+ #panel .roster{gap:5px}
+}
+@media(max-height:550px) and (orientation:landscape){
+ #panel .heroArea{grid-template-columns:1fr 1fr}
+ #panel .roster{width:100%;gap:6px}
+ .trailmap{display:none}
+ .routegrid .vista{max-height:99px}
+ .routecard>span,.routecard>div{padding:9px 10px}
+ #panel[aria-label="Choose a route"] h2{margin-bottom:14px}
+}
+@media(max-width:660px){
+ #panel[aria-label="Field journal"] .tabs,#panel[aria-label="Sanctuary"] .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ #panel[aria-label="Sanctuary"] .tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #panel[aria-label="Field journal"] .tabs button,#panel[aria-label="Sanctuary"] .tabs button{padding:9px 3px;min-height:36px}
+ #panel[aria-label="Choose a route"] .crossFoot .flex{display:grid;grid-template-columns:1fr auto}
+ #panel[aria-label="Choose a route"] [data-do="swap"]{grid-column:1/-1}
+}
+@media(max-width:380px) and (max-height:720px){
+ #panel[aria-label="Choose a route"]{padding:13px}
+ #panel[aria-label="Choose a route"] .trailmap{margin-bottom:7px}
+ #panel[aria-label="Choose a route"] h2{margin-bottom:13px}
+ #panel[aria-label="Choose a route"] .destination{margin-bottom:8px}
+ .routecard>span,.routecard>div{padding:8px;gap:3px}
+ #panel[aria-label="Choose a route"] .crossFoot p{padding:12px 0 8px}
+}
