@@ -14,7 +14,7 @@ function sway(x,y){
  return Math.round((1.25+.35*air.rain)*Math.sin(t*.00185)+.42*Math.sin(t*.0047)+.24*air.rain);
 }
 const shallows=[[806,191],[765,284],[799,387],[788,526],[818,553],[778,623],[795,730]];
-const puddles=[[136,309],[237,329],[381,336],[455,324],[517,297],[661,325],[729,377],[536,549],[293,492]];
+const puddles=[[136,309],[237,329],[381,336],[455,324],[517,297],[661,325],[536,549],[293,492]];
 const streamX=y=>792+12*Math.sin(y*.015);
 const fallMs=160,ringMs=64;
 // Impact and splash share a pivot. At 160 ms the last streak is replaced
@@ -71,6 +71,7 @@ const habitats=[[793,394],[838,447],[804,516],[762,553],[866,378],[800,252],
  [428,211],[627,358],[102,308],[616,610],[496,424],[284,533]];
 function drawFireflies(){
  if(s.time<=1040)return;
+ const opacity=ctx.globalAlpha;
  ctx.globalAlpha=clamp((s.time-1040)/45,0,1)*(1-air.rain*.72);
  for(let i=0;i<habitats.length;i++){
   const [u,v]=habitats[i];
@@ -86,6 +87,7 @@ function drawFireflies(){
    sprite('alitaptap'+pulse,x,y);
   }
  }
+ ctx.globalAlpha=opacity;
 }
 function drawWeather(){
  if(air.rain>0){
@@ -100,7 +102,9 @@ function drawWeather(){
    for(let col=Math.floor(camera.x/size)-1;col*size<right;col++){
     const seed=((col+42)*73856093^(row+39)*19349663)>>>0;
     const h=(air.ms*(.23+(seed>>>10)%5*.018)+(seed>>>5))%size;
-    sprite('drizzle'+(seed%3),col*size+seed%size+h/3,row*size+h);
+    const x=col*size+seed%size+h/3,y=row*size+h;
+    if(x>silong.x-49&&x<silong.x+35&&y>silong.y-40&&y<=silong.y+10)continue;
+    sprite('drizzle'+(seed%3),x,y);
    }
   }
   ctx.globalAlpha=1;

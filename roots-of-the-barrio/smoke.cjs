@@ -759,6 +759,54 @@ for(const low of [true,false]){
 assert(run('shallows.every(([x,y])=>Math.abs(x-streamX(y))<=19&&Math.hypot(x-landing.x,y-landing.y)>22)'));
 run('sprite=realSprite;air.rain=0;air.ms=0');
 console.log('PASS weather transition, 30/60/120 Hz, interruptions, crop day, rain contacts, daylight, both effect levels and clear casting area.');
+
+// Rain changes Jun's work station. No part of this visual walk can
+// consume the player's time, catch, energy, trust or a second reward.
+run('closePanel();'+startWalk+'gratitude=null;s.day=3;resetBank();sleep();advanceResidents(.8)');
+assert(run('s.weather==="rain"&&bank.position===800&&npcPosition(npcs[4]).y===437.5'));
+run('advanceResidents(.8);s.time=830;player.x=688;player.y=424');
+assert(run('!walkingBank()&&bank.position===0&&gardenTarget().id==="jun"'));
+assert(run('inRiver(silong.x+74,silong.y-8)&&!passable(728,416)&&!passable(740,459)'));
+assert(run('[silong,npcs[4]].every(p=>residentHit(npcs[4],p.x+20,p.y-8))'));
+const dryBag=run('JSON.stringify(s)'),dryWrites=writes;
+for(const hz of [30,60,120]){
+ run('resetBank();guideToJetty();guideToJetty()');
+ let previous=run('junPosition()');
+ for(let i=1;i<=hz*5;i++){
+  const p=run('advanceResidents(1/'+hz+');junPosition()');
+  assert(Math.hypot(p.x-previous.x,p.y-previous.y)<=28/hz+.00001);
+  assert(run('passable(junPosition().x,junPosition().y)&&FRAMES["jun_"+residentPose("jun").pose]'));
+  if(i===hz*1.6)assert(run('bank.position===walkBank&&Math.abs(bank.point-showJetty)<1e-6'));
+  if(i===hz*2)assert(run('residentPose("jun").pose==="point"'));
+  if(i===hz*4)assert(run('residentPose("jun").pose.startsWith("up")'));
+  previous=p;
+ }
+ assert(run('!walkingBank()&&bank.position===0&&Math.abs(neighbours.jun-350)<1e-5'));
+}
+run('guideToJetty();advanceResidents(.4);uiOpen=true;advanceResidents(9);uiOpen=false;document.hidden=true;advanceResidents(6);document.hidden=false');
+assert.equal(run('bank.position'),400);
+run('advanceResidents(1.199)');
+assert(run('residentPose("jun").stage==="walk"'));
+run('advanceResidents(.001);draw()');
+assert(run('residentPose("jun").stage==="guide"'));
+run('advanceResidents(1.45);draw()');
+assert(run('residentPose("jun").pose==="up0"'));
+run('advanceResidents(1.6);draw()');
+assert(run('!walkingBank()&&neighbours.jun<1e-6'));
+run('guideToJetty();advanceResidents(5.85);draw()');
+assert(run('residentPose("jun").stage==="wait"&&junLine(residentPose("jun"),0,0,true)[1]===-8'));
+assert.equal(run('JSON.stringify(s)'),dryBag);
+assert.equal(writes,dryWrites);
+run('s.time=1092;air.rain=1;ctx.globalAlpha=1;draw();draw()');
+assert.equal(run('ctx.globalAlpha'),1);
+run('player.x=728;player.y=416;keys.s=true;for(let i=0;i<10;i++)moveFarmer(.02);keys={}');
+assert(run('passable(player.x,player.y)&&player.y>418'));
+run('sleep();advanceResidents(.8);s.weather="rain";advanceResidents(.1)');
+assert.equal(run('bank.position'),700);
+run('s.weather="sun";advanceResidents(.9)');
+assert(run('!walkingBank()&&junPosition().y===459&&junPosition().x===720'));
+console.log('PASS rainy station, both baskets, guide and return at 30/60/120 Hz, slow and hidden frames, safe old position, dry return and firefly opacity.');
+
 run('closePanel();s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
 
 // A partial v1 retains progress and unknown extension fields on every load.

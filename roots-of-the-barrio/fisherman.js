@@ -1,5 +1,101 @@
 'use strict';
 
+// A clear strip of bank between two creels. Position is measured in
+// milliseconds along the same path in either direction, so a change of
+// mind halfway along it never moves Jun to the other end.
+const silong={x:708,y:416},walkBank=1600,showJetty=1450;
+const bank={position:0,guide:false,point:0};
+function resetBank(){
+ bank.position=s.weather==='rain'?0:walkBank;
+ bank.guide=false;
+ bank.point=0;
+}
+function junPosition(){
+ const t=bank.position/walkBank,open=npcs[4];
+ return {x:silong.x+(open.x-silong.x)*t,y:silong.y+(open.y-silong.y)*t};
+}
+function walkingBank(){
+ return bank.guide||bank.position!==(s.weather==='rain'?0:walkBank);
+}
+function guideToJetty(){
+ if(s.weather!=='rain'||bank.guide)return;
+ bank.guide=true;
+ bank.point=showJetty;
+}
+function advanceBank(ms){
+ if(s.weather!=='rain'){bank.guide=false;bank.point=0}
+ if(!walkingBank())return ms;
+ // Consume the entire interval, including a late frame crossing the
+ // pointing gesture and the return walk. Resume casting at frame zero.
+ neighbours.jun=0;
+ if(bank.guide||s.weather!=='rain'){
+  const travel=Math.min(walkBank-bank.position,ms);
+  bank.position+=travel;
+  ms-=travel;
+  if(walkBank-bank.position<1e-6)bank.position=walkBank;
+  if(!bank.guide)return ms;
+  if(ms+1e-6<bank.point){bank.point-=ms;return 0}
+  ms=Math.max(0,ms-bank.point);
+  bank.guide=false;
+  bank.point=0;
+ }
+ const back=Math.min(ms,bank.position);
+ bank.position-=back;
+ if(bank.position<1e-6)bank.position=0;
+ return ms-back;
+}
+const directions=[[0,'listen'],[150,'show'],[280,'point'],[530,'tip'],
+ [750,'point'],[1100,'show'],[1270,'listen']];
+function bankPose(){
+ if(bank.guide&&bank.position===walkBank){
+  return {pose:beatAt(directions,showJetty-bank.point)[1],stage:'guide'};
+ }
+ const south=bank.guide||s.weather!=='rain';
+ const travel=south?bank.position:walkBank-bank.position;
+ const frame=Math.floor(travel*24/walkBank+1e-6)%8;
+ return {pose:(south?'down':'up')+frame,stage:'walk'};
+}
+function atCreel(n,x,y){
+ return x>=n.x+12&&x<=n.x+28&&y>=n.y-5&&y<=n.y+2;
+}
+function drawCreel(x,y,lid=0){
+ shadow(x,y,10,3);
+ sprite('jun_basket',x,y);
+ sprite('jun_lid_'+lid,x,y);
+}
+function drawSpare(n,position){
+ // The working basket is layered with Jun and the fish in his hand.
+ if(!walkingBank()&&position===bank.position)return;
+ drawCreel(n.x+20,n.y);
+ sprite('jun_weave',n.x+20,n.y);
+}
+function drawSilong(){
+ const {x,y}=silong;
+ if(!inView(x,y,80))return;
+ const behind=player.y<y-6&&player.y>y-72&&player.x>x-56&&player.x<x+42;
+ if(behind)ctx.globalAlpha=.36;
+ sprite('silongFrame',x,y);
+
+ sprite('silongRoof',x,y);
+ if(behind)ctx.globalAlpha=1;
+ if(!air.rain)return;
+ ctx.globalAlpha=air.rain;
+ // Gutter outflow lands beside the deck. Keep drips clear of the rod.
+ for(const side of [-1,1]){
+  const age=(air.ms+(side<0?350:0))%820;
+  const u=x+(side<0?-49:35);
+  if(age<250){
+   const v=y-45+Math.round(46*(age/250)**2);
+   rect(ctx,u,v-2,1,3,'#e2fffb');
+  }else if(age<440){
+   const r=Math.floor((age-250)/40);
+   rect(ctx,u-r,y+1,2*r+1,1,'#a8dddd');
+   if(r<3)rect(ctx,u+2,y-r,1,1,'#fffed8');
+  }
+ }
+ ctx.globalAlpha=1;
+}
+
 // Jun's upstream line is scenery. The player's jetty, meter, timing and
 // rewards belong to river.js. Sample every part of this cast on one clock.
 const junCast={land:1200,bite:3000,hook:3400,grasp:4000,release:5600,inside:5800};
@@ -30,6 +126,7 @@ const junPole=[
 const junRest=[[0,'rest'],[850,'check'],[1690,'tie'],[1930,'check'],[2850,'ready'],
  [4120,'watch'],[4870,'ready'],[5210,'check'],[6150,'tie'],[6360,'check'],[7050,'rest']];
 function junPose(ms,reaction){
+ if(!reaction&&walkingBank())return bankPose();
  const fishing=!reaction&&s.time<1140;
  const pose=reaction||beatAt(fishing?junBeats:junRest,ms)[1];
  const {land,bite,hook,grasp,release,inside}=junCast;
@@ -47,12 +144,12 @@ function poleAt(ms){
 }
 // Coordinates of the line end relative to Jun. The fish's mouth arrives
 // at the open palm, follows the carrying hand and drops behind the rim.
-function junLine({ms,pose,stage},tx,ty){
+function junLine({ms,pose,stage},tx,ty,covered=false){
  const {land,bite,hook,grasp,release,inside}=junCast;
  const free=JUN_HANDS[pose][1];
  if(stage==='cast'&&ms>=690){
   const t=(ms-690)/(land-690);
-  return [-25+99*t,-29+21*t-29*4*t*(1-t)];
+  return [-25+99*t,-29+21*t-(covered?11:29)*4*t*(1-t)];
  }
  if(stage==='wait'||stage==='bite'){
   const tug=Math.max(0,1-Math.abs(ms-2100)/110,1-Math.abs(ms-2690)/100);
@@ -60,7 +157,7 @@ function junLine({ms,pose,stage},tx,ty){
  }
  if(stage==='flight'){
   const t=(ms-hook)/(grasp-hook),[hx,hy]=JUN_HANDS.take[1];
-  return [74+(hx-74)*t,-8+(hy+8)*t-32*4*t*(1-t)];
+  return [74+(hx-74)*t,-8+(hy+8)*t-(covered?19:32)*4*t*(1-t)];
  }
  if(stage==='held')return free;
  if(stage==='drop'){
@@ -72,19 +169,24 @@ function junLine({ms,pose,stage},tx,ty){
 function drawJun(x,y,a){
  // Most frames are elsewhere in the village. Skip the curved line work.
  if(x+94<camera.x||x-34>camera.x+vw/zoom||y+8<camera.y||y-62>camera.y+vh/zoom)return;
- const {ms,stage,pose}=a,grip=JUN_HANDS[pose][0];
+ const {ms,stage,pose}=a;
+ if(walkingBank()){
+  sprite('jun_'+pose,x,y);
+  return;
+ }
+ const grip=JUN_HANDS[pose][0],covered=bank.position===0;
  const holding=stage==='held',caught=holding||stage==='flight'||stage==='drop';
  const basketX=x+20;
- shadow(basketX,y,10,3);
- sprite('jun_basket',basketX,y);
  const lid=stage==='rest'||ms<5200||ms>=6030?0:ms<5400||ms>=5910?1:2;
- sprite('jun_lid_'+lid,basketX,y);
+ drawCreel(basketX,y,lid);
  // Cast over the far shoulder. The cap masks the pole until it clears.
  const behind=stage==='cast'&&ms>=450&&ms<765;
  if(!behind)sprite('jun_'+pose,x,y);
  if(grip){
-  const [tx,ty,cx,cy]=poleAt(stage==='rest'?0:ms);
-  const [u,v]=junLine(a,tx,ty);
+  let [tx,ty,cx,cy]=poleAt(stage==='rest'?0:ms);
+  // Side cast under the eaves. Preserve grip, landing and hook times.
+  if(covered){ty=Math.max(ty,-35);cy=Math.max(cy,-33)}
+  const [u,v]=junLine(a,tx,ty,covered);
   const hx=x+grip[0],hy=y+grip[1];
   const tug=stage==='bite'||stage==='flight';
   const sag=tug?0:stage==='wait'?6:2;

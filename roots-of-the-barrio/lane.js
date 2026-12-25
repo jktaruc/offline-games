@@ -164,6 +164,7 @@ function evening(){
  ctx.restore();
  if(s.time<1080)return;
  warmLight(292,227);warmLight(565,220);
+ if(inView(silong.x,silong.y,72))warmLight(silong.x+24,silong.y-30);
  if(s.donations>=3){
   lightHall();
   for(const [x,y] of lamps)warmLight(x,y-29);

@@ -3011,9 +3011,144 @@ for i in range(5):
     for x,y,w in [(3,1,5),(5,3,6),(2,5,5),(6,7,3)]:
         box(x,y,w,1,'f9ff88'+format(25+i*31,'02x'))
 
+# Jun's open-sided river shelter. Deck, frame and roof share a sole pivot.
+# Save the terrain stream so a new lashing cannot move a garden flower.
+saved_rng=rng.getstate()
+rng.seed(418)
+start('silongDeck',98,90,56,72)
+oval(48,74,44,11,'143c4466')
+poly('173a3e78',9,61,82,60,89,76,85,80,12,80)
+for x in (14,36,62,80):
+    box(x-3,72,7,9,ink);box(x-2,73,5,7,bark[1])
+    box(x-2,75,2,4,bark[3])
+for j in range(6):
+    y=59+3*j
+    pole(15-j,y,65+j*2,False,3)
+    for i in range(7):
+        box(rand(18,70),y+1,rand(1,6),1,pick(bark[2:5]))
+box(9,77,77,2,bark[1])
+for x in (14,33,62,80):
+    box(x,74,2,5,ink);box(x+1,74,1,4,'eead51')
+poly('301f36a0',15,59,80,59,84,70,67,68,52,71,29,68,10,70)
+spray(8,76,7);spray(90,77,6)
+start('silongFrame',98,90,56,72)
+# Split bamboo windbreak, open towards the current.
+for x in range(17,80,4):
+    box(x,51,4,13,ink)
+    box(x+1,52,3,11,'78402e');box(x+1,53,1,9,'b46b36')
+pole(16,49,65,False,3)
+for x in [15,76]:
+    pole(x,26,40,True,4)
+    for y in (34,55,60):
+        box(x-1,y,6,2,'542938');box(x-1,y,5,1,'eca14b')
+    for width,c in [(5,ink),(3,bark[3]),(1,bark[5])]:
+        line(x+2,44,x+(15 if x<40 else -11),27,c,width)
+pole(12,27,72,False,4)
+# A hand-knotted dip net, white and red cork floats and a brass lamp.
+for j in range(6):
+    u=20+j*3
+    line(u,37,u+5,55,'203948',2)
+    line(u,37,u+5,54,'4d9b92')
+    line(u+6,37,u+1,53,'83c49f')
+for j in range(5):
+    y=39+3*j
+    line(21+j,y,40-j,y,'234756')
+for x,y in [(20,36),(24,37),(28,38),(32,38),(36,37),(40,36)]:
+    oval(x,y,2,2,ink);box(x-1,y-1,3,3,'e0543f' if x%8 else 'ffe9a4')
+    box(x-1,y-1,2,1,cream)
+line(80,30,80,39,ink,2)
+box(76,37,9,10,ink);box(77,39,7,6,'b44d31');box(78,39,5,6,'ffc04a')
+box(79,39,2,5,'fff695');box(77,37,7,1,'ed8f38');box(77,46,7,1,'ed8f38')
+start('silongRoof',98,90,56,72)
+thatch(48,11,42,17)
+# A teal cloth valance with a stitched fish. The ends hang from the rafters.
+for u in (23,30,37):
+    box(u-1,26,9,9,ink);box(u,26,7,8,'1a5354')
+    box(u,26,6,6,'2d8681');box(u,32,6,1,'81dfbb')
+poly('ffeaa4',24,27,28,29,24,31)
+oval(33,29,5,2,'fff5be');box(36,28,1,1,ink)
+box(26,29,5,1,cream);box(30,31,4,1,'ffaf47')
+pole(5,24,86,False,3)
+for x in [10,16,78,84]:
+    box(x,23,2,5,'703330');box(x,23,1,5,'ffe79a')
+for name in ['silongDeck','silongFrame','silongRoof']:
+    pic,ax,ay=frames[name]
+    l,t,r,b=pic.getbbox()
+    frames[name]=(pic.crop((l,t,r,b)),ax-l,ay-t)
+rng.setstate(saved_rng)
+
+# The guide holds a short bundled rod against his right shoulder. In the
+# upstroke the rear sandal lifts and the free arm passes the waistband.
+for north in (False,True):
+    for i in range(8):
+        name='jun_'+('up' if north else 'down')+str(i)
+        start(name,46,56,22,49)
+        stride=[0,1,2,1,0,-1,-2,-1][i]
+        x=22+[0,0,1,1,0,0,-1,-1][i]
+        y=49-[0,1,1,0,0,1,1,0][i]
+        for side in (-1,1):
+            phase=(i+(4 if side<0 else 0))%8
+            u=x+side*4
+            v=49-[0,0,0,0,1,3,4,2][phase]
+            box(u-3,y-10,6,v-y+10,ink)
+            box(u-2,v-6,4,6,'cc7945');box(u-1,v-4,2,3,'ffb765')
+            box(u-3,v-2,7,3,ink);box(u-2,v-2,5,1,'4d96a3')
+            box(u+1,v-2,1,1,'a1ddd4')
+            box(u-2,y-9,4,3,'375388');box(u-2,y-6,5,1,'679ab4')
+        box(x-7,y-19,15,12,ink);box(x-6,y-18,13,9,'1d5471')
+        box(x-4,y-17,10,8,'327fa2')
+        for j in (12,15):box(x-5,y-j,11,1,'96dad7')
+        # Swing on the unladen side.
+        side=-1 if north else 1
+        u=x+side*8
+        v=y-9-stride*side
+        line(x+side*5,y-16,u,v,ink,6);line(x+side*5,y-15,u,v,'ce7046',3)
+        box(u-1,v-2,3,3,'ffbb72')
+        box(u-2,y-16,5,3,'286486');box(u-2,y-15,5,1,'91d8c9')
+        box(x-5,y-18,11,3,'a72b3a');box(x-4,y-18,8,1,'ff7851')
+        if north:
+            poly('ae2735',x-3,y-17,x-5+stride,y-10,x+2,y-16)
+            line(x-2,y-16,x-4+stride,y-12,'f3543c',2)
+        # Rounded cap, back strap and ears or a sunlit face under the visor.
+        cy=y-24
+        oval(x,cy,9,7,ink)
+        for a in (-9,8):box(x+a,cy,2,3,'da7549')
+        if north:
+            box(x-6,cy,13,5,'552e32');box(x-5,cy+4,11,2,'37243a')
+        oval(x,cy-6,9,6,ink);oval(x,cy-6,8,5,'235479')
+        oval(x+1,cy-7,6,4,'307ea1')
+        box(x-5,cy-10,6,1,'4ea5b9');box(x-1,cy-12,3,1,'a2e6d0')
+        if north:
+            box(x-3,cy-3,7,3,'1c354d');box(x-5,cy-1,11,1,'52afbf')
+            box(x+1,cy-1,2,2,'ffe7aa')
+        else:
+            box(x-2,cy-8,5,4,'70d2c6');box(x-1,cy-7,3,2,'fff4bc')
+            box(x-8,cy-4,17,3,ink);box(x-7,cy-4,15,2,'34789b')
+            box(x-4,cy-3,9,1,'88ddcf')
+            # Leave a clear pixel of skin between the visor and the eyes.
+            box(x-6,cy-1,13,6,'d37443');box(x-4,cy,10,5,'ffb36b')
+            box(x-3,cy+4,7,2,'eb9455')
+            for a in (-3,3):
+                box(x+a-1,cy,2,2,ink);box(x+a-1,cy+2,3,1,'e17a46')
+            box(x-1,cy+4,3,1,ink);box(x+2,cy+3,1,1,ink)
+        u=x-side*9
+        for w,c in [(3,ink),(1,'ffd266')]:
+            line(u+side*2,y-5,u-side*6,y-36+stride,c,w)
+        box(u-side*5-1,y-32+stride,3,4,ink)
+        box(u-side*5,y-31+stride,2,2,'ff6442')
+        line(x-side*5,y-15,u,y-13,ink,6)
+        line(x-side*5,y-15,u,y-13,'4184a0',4)
+        oval(u,y-13,3,3,ink);box(u-1,y-15,3,4,'f5a059')
+        box(u-1,y-15,3,1,'fff0aa')
+        trim(name,22,49)
+# The same near hand opens towards the jetty and folds back in.
+fisherman('show',1,0,'right',None,(10,-12))
+fisherman('point',2,0,'right',None,(15,-13))
+fisherman('tip',2,1,'down',None,(16,-11))
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,1840))
+    atlas=Image.new('RGBA',(512,1904))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
     # the atlas can grow vertically without changing the UI scale.

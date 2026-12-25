@@ -122,12 +122,15 @@ function advanceResidents(dt,now){
  }
  advanceAir(ms);
  for(const id of animatedResidents){
+  let active=ms;
   if(gratitude?.id===id){
    gratitude.ms+=ms;
    if(gratitude.ms<1250-1e-6)continue;
-   neighbours[id]+=Math.max(0,gratitude.ms-1250);
+   active=Math.max(0,gratitude.ms-1250);
    gratitude=null;
-  }else neighbours[id]=(neighbours[id]+ms)%(id==='cora'?16000:8000);
+  }
+  if(id==='jun')active=advanceBank(active);
+  neighbours[id]=(neighbours[id]+active)%(id==='cora'?16000:8000);
  }
 }
 function branchPose(ms){
@@ -200,7 +203,10 @@ function residentHit(n,x,y){
  }
  if(n.id==='tomas')return dx>=10&&dx<=46&&dy<=4&&dy>=(dx<39?-44:-21);
  if(n.id==='mika')return dx>=12&&dx<=37&&dy>=-31&&dy<=4;
- if(n.id==='jun')return dx>=10&&dx<=30&&dy>=-16&&dy<=3;
+ if(n.id==='jun'){
+  // Both baskets lead to the person, including while he is walking.
+  return [npcs[4],silong].some(p=>x>=p.x+10&&x<=p.x+30&&y>=p.y-16&&y<=p.y+3);
+ }
  if(n.id==='lila')return dx>=9&&dx<=29&&dy>=-20&&dy<=4;
  if(n.id==='nestor')return dx>=9&&dx<=39&&dy<=4&&dy>=(dx<=23?-24:-13);
  if(n.id==='lola')return dx>=13&&dx<=36&&dy>=-22&&dy<=4;
