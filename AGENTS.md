@@ -15,6 +15,14 @@ GitHub Pages at `https://jktaruc.github.io/offline-games/` is the only default p
 
 Report the tests run and the deployment status. If publishing is blocked or verification is incomplete, explain what remains and label any link accordingly. Never claim an unpublished update is live.
 
+## iPad mini 4 is a required browser-game target
+
+- Design every new browser game and playable preview for **iPad mini (4th generation), Safari on iPadOS 15.8.x**, from the first playable build. Keep that baseline when updating existing games. The 13-inch iPad is a separate layout target, not a substitute.
+- Set an explicit iOS/Safari 15 production target (for example, `ios15` and `safari15` in bundlers that accept those targets). Do not rely on a bundler's latest-browser default. Check the emitted entry scripts, dependency chunks, workers and offline/service-worker scripts for unsupported syntax **and** APIs. Guard optional APIs and provide a tested fallback where the main game depends on them. A transpiler setting alone is not compatibility evidence.
+- Make the main game loop playable on the low preset. Use capability detection rather than user-agent sniffing. Do not make WebGPU or threaded WebAssembly mandatory. For demanding games, cap render resolution, texture sizes and effects and lower simulation/rendering load as needed; choose a compatible renderer or simpler mode if the main path cannot run. Keep desktop and newer-device enhancements optional.
+- Before release, test the production build in WebKit with tablet portrait and landscape layouts (start at 768×1024 and 1024×768 CSS pixels). Start a real run and complete one core gameplay loop. Exercise simultaneous touch, rotation and input release, scrolling menus, text entry with the software keyboard where applicable, save/reload and warm offline reopening. Include the low graphics path and record any compatibility gaps. Fix known boot, input, save and offline regressions before publishing.
+- Newer WebKit automation and viewport emulation are not the same as Safari on the device. Before claiming verified iPad mini 4 support, test boot, sustained playable performance, touch and offline reopening on an actual iPad mini 4 and record its OS version. Without hardware, report **“Targets iPad mini 4; physical-device testing pending.”** If the engine cannot meet the baseline, report the blocker and the proposed fallback rather than silently raising the minimum.
+
 ## Mobile touch protection is required for browser games
 
 - Scope `touch-action: none` and protection from selection, touch callouts and native dragging to the gameplay surfaces and hold controls. Use `touch-action: manipulation` for tap-only controls in scrollable areas. Keep browser zoom, scrolling, keyboard/focus, and text editing in menus and settings. Never add a globally locked viewport, a body-wide `touchmove` cancellation, or a global double-click suppression.
