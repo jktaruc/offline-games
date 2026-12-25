@@ -1676,9 +1676,199 @@ for y in (33,37,41):
 for x in range(0,72,4):
     box(x,42,4,4,'f69569');box(x,42+(x%8)//2,4,2,'fff0bb')
 
+# Jun faces the river. Sole-relative grip and free hand anchors are exported
+# with each pose so the bamboo pole, line and tilapia meet the same fingers.
+jun_hands={}
+def fisherman(name,lean,dip,look,grip,free):
+    key='jun_'+name
+    jun_hands[name]=[list(grip) if grip else None,list(free)]
+    start(key,64,56,28,47)
+    x,y=28+lean,47+dip
+    # Rolled shorts, bare shins and rubber sandals stay planted through the pull.
+    for foot in (-4,4):
+        u=28+foot
+        line(x+foot,y-10,u,45,ink,6)
+        box(u-2,42,4,4,'c36c47');box(u-1,43,3,2,'f2a664')
+        box(u-3,45,7,3,ink);box(u-2,45,5,1,'4b7c88')
+        box(u+1,44,2,2,ink);box(u+2,45,1,1,'f4ae6c')
+    poly(ink,(x-7,y-13),(x+6,y-13),(35,42),(28,42),(27,40),(26,42),(20,42))
+    for side in (-1,1):
+        u=28+side*4
+        line(x+side*3,y-11,u,40,'295078',5)
+        box(u-2,40,5,1,'5787a0')
+    def arm(side,wrist):
+        sx,sy=x+side*5,y-15
+        u,v=28+wrist[0],47+wrist[1]
+        ex=round((sx+u)/2)+side*2
+        ey=round((sy+v)/2)+max(1,5-abs(u-sx)//4)
+        for w,c in [(6,ink),(4,'b45e46')]:
+            line(sx,sy,ex,ey,c,w);oval(ex,ey,w//2-1,w//2-1,c)
+            line(ex,ey,u,v,c,w-1)
+        line(ex,ey-1,u,v-1,'ffb46c',2)
+        oval(sx,sy,3,3,ink);oval(sx,sy,2,2,'32718e')
+        box(sx-2,sy-1,5,1,'a1f4da')
+        box(sx-2,sy+1,4,1,'64b1bc')
+        oval(u,v,2,2,ink);box(u-1,v-1,3,3,'e88b52')
+        box(u-1,v-1,3,1,'ffcb7d')
+    arm(1,grip or (8,-10))
+    poly(ink,(x-5,y-18),(x+5,y-18),(x+7,y-8),(22,38),(x-7,y-10))
+    poly('236183',(x-4,y-17),(x+4,y-17),(x+5,y-10),(23,37),(x-6,y-11))
+    box(x-3,y-16,7,6,'4995b1')
+    for j in (12,15):
+        box(x-4,y-j,9,1,'9adfd8');box(x+2,y-j,3,1,'fff4cc')
+    # Tied red kerchief and shadow behind the ear.
+    box(x-4,y-18,10,3,'902f35');box(x-1,y-18,6,2,'ff6042')
+    box(x+3,y-16,2,2,'ff9b5a');box(x-7,y-18,3,2,'eb5435')
+    if look in ('front','joy','hello','wink','bow','pause'):
+        shift=0
+    elif look=='back':shift=-2
+    else:shift=2
+    hx=x+shift;hy=y-23+(look in ('down','bow'))-(look=='up')
+    oval(hx-1,hy-1,8,7,ink)
+    box(hx-6,hy-4,13,9,ink)
+    box(hx-5,hy-4,11,8,'bb6341')
+    box(hx-3,hy-4,9,7,'ec9358')
+    box(hx-3,hy+2,8,3,ink);box(hx-3,hy+2,8,2,'e58654')
+    box(hx-2,hy-2,7,4,'ffb974')
+    box(hx-6,hy-3,2,4,'64333b');box(hx-8,hy,3,3,ink)
+    box(hx-7,hy,2,2,'ea9359')
+    eyes=(-2,3) if not shift else (0,5) if shift>0 else (-4,1)
+    blink=look in ('blink','bow','pause')
+    for a in eyes:
+        u=hx+a
+        v=hy+(look=='down')-(look=='up')
+        box(u-1,v-2,2,1,'814133')
+        if blink or look=='joy' or (look=='wink' and a>0):
+            box(u-1,v,3,1,ink)
+            if not blink:box(u,v-1,1,1,ink)
+        else:
+            box(u-int(a>=3),v-1,2,2,ink)
+        box(u-1,hy+2,2,1,'df6849')
+    if look in ('joy','hello','wink'):
+        box(hx-1,hy+2,4,1,ink);box(hx,hy+3,2,1,'983536')
+        if look=='hello':box(hx,hy+2,2,1,cream)
+    if look=='pull':box(hx+1,hy+2,3,1,'84383b')
+    # Sea-blue cap with stitched patch, top button and a shaded visor.
+    cx=hx-1;cy=hy-7
+    oval(cx,cy,8,5,ink);box(cx-8,cy,17,4,ink)
+    oval(cx,cy,7,4,'235076')
+    oval(cx+2,cy,5,4,'307da0')
+    box(cx-6,cy-1,2,3,'4c8ba3')
+    box(cx-4,cy-3,6,1,'50acb6')
+    box(cx-1,cy-5,3,1,'92e8d0')
+    box(cx+shift-1,cy-2,5,3,'63ced1');box(cx+shift,cy-1,3,1,'fff2a7')
+    brim=cx+shift*2
+    by=cy+2+(look in ('down','bow'))-(look=='up')
+    box(brim-7,by-1,16,3,ink)
+    box(brim-6,by-1,14,1,'266083');box(brim-3,by-1,10,1,'63b7c8')
+    box(brim+6,by,3,1,'25405f')
+    arm(-1,free)
+    trim(key,28,47)
+
+# Back hand on the rod, near hand on the line. The free arm reaches
+# across the stripes to take the fish, then follows it to the basket.
+for row in [
+ ('ready',0,0,'right',(8,-12),(3,-11)),
+ ('watch',1,-1,'right',(8,-13),(4,-12)),
+ ('coil',0,1,'down',(7,-11),(3,-10)),
+ ('raise',-1,0,'up',(6,-16),(2,-13)),
+ ('load',-3,-1,'back',(3,-19),(-1,-15)),
+ ('spring',-2,-2,'up',(6,-20),(1,-15)),
+ ('snap',2,-1,'right',(12,-17),(6,-14)),
+ ('reach',3,2,'right',(15,-12),(8,-10)),
+ ('settle',2,1,'right',(12,-12),(6,-10)),
+ ('wait',1,0,'right',(10,-12),(5,-11)),
+ ('blink',1,0,'blink',(10,-12),(5,-11)),
+ ('nibble',2,1,'down',(11,-11),(6,-10)),
+ ('dip',3,2,'down',(13,-10),(7,-10)),
+ ('hook',0,0,'pull',(9,-14),(4,-12)),
+ ('pull',-3,1,'pull',(6,-16),(1,-14)),
+ ('heave',-3,-1,'up',(5,-18),(0,-14)),
+ ('swing',-1,0,'up',(7,-17),(5,-12)),
+ ('open',0,0,'right',(8,-16),(9,-14)),
+ ('take',1,1,'down',(9,-16),(12,-18)),
+ ('steady',1,0,'right',(9,-16),(11,-19)),
+ ('proud',0,-1,'joy',(9,-16),(10,-22)),
+ ('winkfish',0,-1,'wink',(9,-16),(10,-22)),
+ ('turn',1,0,'down',(10,-15),(11,-19)),
+ ('lower',2,1,'down',(10,-14),(13,-16)),
+ ('tuck',3,2,'down',(11,-13),(14,-12)),
+ ('leave',3,3,'down',(11,-12),(14,-11)),
+ ('pat',3,2,'blink',(11,-12),(12,-10)),
+ ('rise',1,1,'down',(10,-13),(7,-10)),
+ ('rest',0,0,'front',(9,-13),(-7,-9)),
+ ('check',0,0,'down',(8,-13),(6,-13)),
+ ('tie',0,1,'blink',(8,-12),(5,-11)),
+ ('listen',0,0,'front',None,(-7,-9)),
+ ('say',0,-1,'hello',None,(-6,-10)),
+ ('pause',0,0,'pause',None,(-7,-9)),
+ ('greet',0,0,'hello',None,(-10,-15)),
+ ('wave',0,-1,'joy',None,(-12,-20)),
+ ('wink',0,0,'wink',None,(-7,-24)),
+ ('thanks',0,-1,'joy',None,(1,-13)),
+ ('bow',1,2,'bow',None,(2,-10))]:
+    fisherman(*row)
+
+# A split, woven fish basket. A fish slipping into the mouth is occluded
+# by the nearer rim, and the hinged cover closes over it.
+start('jun_basket',24,20,12,17)
+oval(12,11,9,6,ink);box(3,6,19,7,ink)
+oval(12,7,10,4,ink);oval(12,7,9,3,'f4b551');oval(12,7,8,2,'73402e')
+box(7,6,11,3,'452939');box(6,7,11,1,'382635')
+start('jun_weave',24,20,12,17)
+for j,w in enumerate([10,10,9,9,9,8,7,6,5]):
+    v=9+j
+    box(12-w,v,w*2+1,1,ink)
+    if j==8:break
+    box(13-w,v,w*2-1,1,['ffce70','b05e36','db8a42','8a4834'][j%4])
+    for u in range(12-w+2+j%2,12+w-1,4):
+        box(u,v,2,1,'fff09a' if j==0 else 'f4b254' if j%2 else 'ac6132')
+for u in (6,17):
+    box(u,9,2,7,'754332');box(u,9,1,6,'b48236');box(u,10,2,1,'ffe191')
+box(10,9,4,3,ink);box(11,9,2,2,'70cec2')
+for i in range(3):
+    start('jun_lid_'+str(i),24,24,12,22)
+    h=[3,4,6][i];v=[12,10,7][i]
+    oval(12,v,9,h,ink);oval(12,v,8,h-1,'995132')
+    for j in range(1-h,h-1,2):
+        w=7-abs(j)//2
+        box(12-w,v+j,2*w,1,'fbb558' if not i else 'cb7b39')
+        for u in range(14-w,12+w-1,4):box(u,v+j,1,1,'ffda71')
+    box(11,v-h-1,3,2,ink);box(11,v-h-1,2,1,'ffd16a')
+
+# Tilapia facing into the arc. Each pose pivots at the mouth.
+for j in range(3):
+    start('jun_catch_'+str(j),24,22,3,7)
+    tail=[0,3,-2][j]
+    poly(ink,(13,10),(20,7+tail),(18,12+tail),(19,16+tail),(12,12))
+    poly('4999ad',(13,11),(18,9+tail),(17,13+tail),(18,14+tail))
+    line(14,11,17,11+tail,'96edde')
+    poly(ink,(6,6),(8,2),(13,5),(15,9))
+    line(9,4,13,6,'68b9ce',2)
+    oval(9,9,7,5,ink);oval(9,9,6,4,'2e628d')
+    oval(8,10,5,3,'65c5c7');box(5,11,6,2,'fff1ba')
+    for u in (8,10,12):line(u,6+(u-8)//2,u+1,9+(u-8)//2,'213e69')
+    box(8,10,3,1,'fa9253');box(9,11,2,1,'ffcf63')
+    oval(5,8,2,2,'fff4c1');box(4,7,2,3,ink);box(5,7,1,1,'fffefa')
+    box(2,10,3,1,ink)
+start('jun_bob',9,12,4,10)
+box(3,1,3,7,ink);box(4,1,1,5,'ff9849');box(4,1,1,2,'fff1a0')
+oval(4,7,3,3,ink);oval(4,7,2,2,'ef6c36')
+box(2,7,5,1,'fffadb');box(3,6,2,1,'ffea56')
+# A flick of the tail beneath the float, just before the take.
+for i in range(2):
+    start('jun_shoal_'+str(i),19,11,2,5)
+    oval(7,5,6,3,'176e82')
+    poly('176e82',(9,5),(16,1+i*2),(15,5+i*2),(16,7+i*2))
+    box(4,3,6,1,'2093a0');box(2,5,2,1,'135e78')
+    box(10,5,3,1,'168692')
+start('jun_fingers',5,5,2,2)
+oval(2,2,2,2,ink);box(1,1,3,3,'f29556');box(1,1,3,1,'ffca83')
+
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,1024))
+    atlas=Image.new('RGBA',(512,1088))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
     # the atlas can grow vertically without changing the UI scale.
@@ -1696,7 +1886,7 @@ def pack():
         atlas.alpha_composite(pic,(x,y));meta[key]=[x,y,w,h,ax,ay]
         row[0]+=w+1
     atlas.save(ROOT/'lane.png',optimize=True)
-    (ROOT/'frames.js').write_text('// Generated by art/build.py • x, y, width, height, pivotX, pivotY\nconst FRAMES='+json.dumps(meta,separators=(',',':')).replace('],','],\n')+';\nconst ROD_GRIPS='+json.dumps(grips)+';\n')
+    (ROOT/'frames.js').write_text('// Generated by art/build.py • x, y, width, height, pivotX, pivotY\nconst FRAMES='+json.dumps(meta,separators=(',',':')).replace('],','],\n')+';\nconst ROD_GRIPS='+json.dumps(grips)+';\nconst JUN_HANDS='+json.dumps(jun_hands,separators=(',',':'))+';\n')
 if __name__=='__main__':pack()
 
 

@@ -5,7 +5,7 @@ const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),mea
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','garden.js','river.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -420,6 +420,58 @@ assert(run('player.y>289&&passable(player.x,player.y)'));
 run('keys.w=true;for(let i=0;i<12;i++)moveFarmer(.02);keys={};');
 assert(run('player.y>289&&player.y<292'));
 console.log('PASS: Lila ambient loop, one save at pour, 30/60/120 Hz, dropped and hidden frames, cancellation, revalidation, eating, stove and old save exit.');
+
+// Jun's line is independent of the player, even when a slow frame spans
+// a cast, hook and handoff. Exercise every boundary at three frame rates.
+run(startWalk+'gratitude=null;player.x=696;player.y=464;neighbours.jun=0;selectTool("hand")');
+const upstreamSave=run('JSON.stringify(s)'),upstreamWrites=writes;
+assert(run('Object.keys(JUN_HANDS).every(p=>FRAMES["jun_"+p])'));
+for(const hz of [30,60,120]){
+ for(const [ms,prior,next] of [[1200,'cast','wait'],[3000,'wait','bite'],[3400,'bite','flight'],
+  [4000,'flight','held'],[5600,'held','drop'],[5800,'drop','basket'],[8000,'basket','cast']]){
+  run('neighbours.jun=0;for(let i=1;i<'+(ms*hz/1000)+';i++)advanceResidents(1/'+hz+')');
+  assert.equal(run('residentPose("jun").stage'),prior);
+  run('advanceResidents(1/'+hz+')');
+  assert.equal(run('residentPose("jun").stage'),next);
+  run('neighbours.jun=0;advanceResidents('+(ms-1)/1000+')');
+  assert.equal(run('residentPose("jun").stage'),prior);
+  run('advanceResidents(.001);draw()');
+  assert.equal(run('residentPose("jun").stage'),next);
+ }
+}
+assert(run('junLine(junPose(1200))[0]===74 && junLine(junPose(1200))[1]===-8 && inRiver(794,451)'));
+assert(run('junLine(junPose(3400))[0]===74 && junLine(junPose(3400))[1]===-8'));
+assert(run('junLine(junPose(4000))===JUN_HANDS.take[1] && junLine(junPose(4600))===JUN_HANDS.proud[1]'));
+assert(run('junLine(junPose(5799))[1]>-4 && junPose(5800).stage==="basket"'));
+run('neighbours.jun=0;advanceResidents(51.999);document.hidden=true;advanceResidents(8.5);document.hidden=false');
+assert(run('residentPose("jun").stage==="flight"'));
+run('advanceResidents(.001)');
+assert(run('residentPose("jun").stage==="held"'));
+assert.equal(run('JSON.stringify(s)'),upstreamSave);
+assert.equal(writes,upstreamWrites);
+run('actNearby();advanceResidents(5)');
+assert(run('conversation.id==="jun" && neighbours.jun===4000 && s.trust.jun===1'));
+const joinJun=buttons.filter(b=>b.textContent==='Fish beside Jun').at(-1);
+joinJun.onclick();joinJun.onclick();
+run('for(let i=0;i<60;i++)update(1/60)');
+assert(run('!path.length&&!work&&!uiOpen&&selected==="rod"&&gardenTarget().id==="fish"&&s.time===428&&s.energy===100'));
+run('neighbours.jun=3060;actNearby();update(.94)');
+assert(run('readyToReel()&&inZone(work.pos)&&residentPose("jun").stage==="held"&&!amt("fish")'));
+const beforeReel=writes;
+run('actNearby();update(.189)');
+assert(run('!amt("fish")&&s.time===428'));
+run('update(.001);advanceResidents(40)');
+assert.equal(writes,beforeReel+1);
+assert(run('s.energy===92&&s.time===453&&s.fishCaught===1&&load().inv.fish===1&&s.carried==="fish"'));
+run('stopWork();s.time=1140;draw()');
+assert(run('residentPose("jun").stage==="rest"&&npcPosition(npcs[4]).x===720&&npcPosition(npcs[4]).y===459'));
+run('player.x=740;player.y=459;save();s=load();keys.s=true');
+assert(run('!passable(s.x,s.y)'));
+run('for(let i=0;i<8;i++)moveFarmer(.02);keys={};');
+assert(run('player.y>461&&passable(player.x,player.y)'));
+run('keys.w=true;for(let i=0;i<12;i++)moveFarmer(.02);keys={};');
+assert(run('player.y>461&&player.y<464'));
+console.log('PASS: Jun casting, bite, hook, hand, basket, 30/60/120 Hz, hidden and slow frames, jetty, independent reel, evening and v1 basket exit.');
 run('closePanel();s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
 
 // A partial v1 retains progress and unknown extension fields on every load.

@@ -139,7 +139,7 @@ async function measure(browser,mini){
  if(!mini)await client.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:24,left:0,right:0,bottom:34}});
  await p.goto(url);
  await p.waitForFunction('elapsed>0');
- await p.evaluate('player.x=536;player.y=328;resize()');
+ await p.evaluate('player.x=645;player.y=388;resize()');
  if(mini)assert(await p.evaluate('lowEffects'));
  for(const [width,height] of sizes){
   await p.setViewportSize({width,height});

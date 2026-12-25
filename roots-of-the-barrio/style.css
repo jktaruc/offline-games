@@ -232,6 +232,7 @@
 .low-effects .panel button[aria-pressed=true]{background:#365e4b;color:#fff3d3}
 
 /* The same stove and ladle are visible while the native choices are open. */
+#portrait.jun{background:#f4cf87}
 #portrait.lila{background:#7ccbc6}
 .recipe{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 #kitchenArt{width:216px;max-width:100%;height:auto;image-rendering:pixelated;border-radius:6px;box-shadow:0 0 0 2px #8d6039}
