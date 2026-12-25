@@ -165,6 +165,7 @@ function evening(){
  if(s.time<1080)return;
  warmLight(292,227);warmLight(565,220);
  if(inView(seedPorch.x,seedPorch.y,72))warmLight(seedPorch.x+20,seedPorch.y-27);
+ if(s.weather==='rain'&&inView(npcs[2].x,npcs[2].y,65))warmLight(npcs[2].x+11,npcs[2].y-36);
  if(inView(silong.x,silong.y,72))warmLight(silong.x+24,silong.y-30);
  if(s.donations>=3){
   lightHall();

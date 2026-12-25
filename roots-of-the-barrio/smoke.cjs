@@ -5,7 +5,7 @@ const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),mea
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','diwata.js','environment.js','seedporch.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','diwata.js','environment.js','seedporch.js','tindahan.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -879,6 +879,88 @@ assert(run('lolaLine("").includes("balete")'));
 run('s.spirit=true;'+offerSeeds+'seedLesson.choices[1].onclick();advanceResidents(8);seedLesson.choices[0].onclick();advanceResidents(5)');
 assert(run('load().seedDay===8&&amt("seed_sitaw")===4&&s.spirit&&s.bridge'));
 console.log('PASS Lola walk, seed contacts, porch exit, rain lines, 30/60/120 Hz, interruption, one gift per wet day, reload and old v1.');
+
+
+// During a wet shift there is one coffee packet and one milk packet,
+// including on the exact frame of every handoff. Ambient work is free.
+const wetStall='closePanel();'+startWalk+'gratitude=null;s.day=4;s.seedDay=4;s.weather="rain";s.time=525;player.x=496;player.y=320;neighbours.cora=0;';
+run(wetStall);
+const dryStock=run('JSON.stringify(s)'),stockWrites=writes;
+run(`{
+ for(let t=0;t<16000;t++){
+  neighbours.cora=t;
+  const a=residentPose('cora'),seen=[];
+  stockParts(a,(key,x,y)=>{
+   if(!FRAMES[key]||!Number.isFinite(x+y))throw Error('invalid '+key+' at '+t);
+   seen.push(key);
+  },false);
+  for(const item of ['milk','coffee'])if(seen.filter(k=>k===item).length!==1)throw Error(item+' at '+t);
+  if(a.coffee!=null&&a.milk!=null&&Math.abs(a.coffee-a.milk)<9)throw Error('overlap at '+t);
+  if(t>=2400&&t<14800){
+   const phase=(t-2400)%3100;
+   if(!!a.hand!==(phase>=500&&phase<2240))throw Error('transfer at '+t);
+  }
+ }
+}`);
+assert(run('stockPose(939).shade===1&&stockPose(940).shade===0&&stockPose(1919).shade===4&&stockPose(1920).shade===5'));
+assert(run('stockPose(2900).hand==="milk"&&stockPose(4640).milk===-13&&stockPose(6000).hand==="coffee"&&stockPose(7740).coffee===14'));
+assert(run('stockPose(10840).coffee===-23&&stockPose(13940).milk===14'));
+assert.equal(run('JSON.stringify(s)'),dryStock);assert.equal(writes,stockWrites);
+const openBag='actNearby();startParcel();parcel.action.onclick();';
+for(const hz of [30,60,120]){
+ run(wetStall);
+ for(let i=1;i<=hz*16;i++){
+  run('advanceResidents(1/'+hz+')');
+  if(i===hz)assert.equal(run('residentPose("cora").shade'),0);
+  if(i===hz*2.9)assert.equal(run('residentPose("cora").hand'),'milk');
+  if(i===hz*6)assert.equal(run('residentPose("cora").hand'),'coffee');
+  if(i===hz*14)assert.equal(run('residentPose("cora").coffee'),-23);
+ }
+ const stock=run('JSON.stringify(s.inv)');
+ run(openBag+'parcel.action.onclick()');
+ const entered=writes;
+ assert(run('s.time===533&&s.trust.cora===1&&parcel.moving&&!parcel.tying'));
+ run('for(let i=0;i<'+hz*3+';i++)advanceResidents(1/'+hz+')');
+ assert(run('!parcel.moving&&parcel.ms===2460&&!s.parcelDay'));
+ run('parcel.action.onclick();parcel.action.onclick()');
+ for(let i=1;i<=hz;i++){
+  run('advanceResidents(1/'+hz+')');
+  assert.equal(run('s.trust.cora'),i/hz<.88?1:2);
+ }
+ run('advanceResidents(8);parcel.action.onclick();advanceResidents(1.3);s=load();actNearby();startParcel()');
+ assert(run('!parcel&&s.parcelDay===4&&s.seedDay===4&&s.trust.cora===2&&s.energy===100&&s.time===533&&s.coins===150'));
+ assert.equal(run('JSON.stringify(s.inv)'),stock);
+ assert.equal(writes,entered+2); // Final knot, then normal repeat conversation save.
+}
+run(wetStall+'neighbours.cora=3110;'+openBag+'advanceResidents(.899)');
+assert(run('parcel.frame==="fill750"&&neighbours.cora===3110'));
+run('advanceResidents(.001)');
+assert(run('parcel.frame==="fill900"'));
+run('advanceResidents(1.229)');
+assert(run('parcel.frame==="fill2010"'));
+run('advanceResidents(.001)');
+assert(run('parcel.frame==="fill2130"'));
+run('advanceResidents(1);parcel.action.onclick();document.hidden=true;advanceResidents(20);document.hidden=false;advanceResidents(.879)');
+assert(run('!s.parcelDay&&s.trust.cora===1'));
+const oldCord=run('parcel.action.onclick');
+run('closePanel()');oldCord();
+run('advanceResidents(3);'+openBag+'advanceResidents(3);parcel.action.onclick();s.weather="sun";advanceResidents(2)');
+assert(run('!parcel&&!s.parcelDay&&s.trust.cora===1'));
+run('s.weather="rain";'+openBag+'advanceResidents(4);parcel.action.onclick();advanceResidents(.879)');
+assert(run('!s.parcelDay'));
+const beforeTie=writes;
+run('advanceResidents(.001);advanceResidents(15)');
+assert.equal(writes,beforeTie+1);
+assert(run('s.trust.cora===2&&load().parcelDay===4&&migrate({...s,parcelDay:5})===null'));
+run('closePanel();sleep()');
+assert(run('coraLine("").includes("twine")&&!atRainStall(470,285)'));
+run('s.day=7;sleep();s.trust.cora=10;player.x=496;player.y=320;s.time=750');
+assert(run('coraLine("").includes("pandesal")&&gardenTarget().id==="cora"'));
+run('s.time=1160;'+openBag+'advanceResidents(5);parcel.action.onclick();advanceResidents(4)');
+assert(run('load().parcelDay===8&&s.trust.cora===10&&s.seedDay===4&&!passable(472,282)&&!passable(511,283)&&passable(524,276)'));
+run('closePanel();player.x=470;player.y=284;keys.s=true;for(let i=0;i<12;i++)moveFarmer(.02);keys={}');
+assert(run('passable(player.x,player.y)&&player.y>287'));
+console.log('PASS Cora cover, single packets, four trips, both bag contacts, 30/60/120 Hz, one knot, trust cap, rain, cancellation, exit and v1 reload.');
 
 
 run('closePanel();s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');

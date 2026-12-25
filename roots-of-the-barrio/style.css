@@ -362,3 +362,16 @@
 @media(max-width:380px) and (orientation:portrait){
  #seedArt{width:148px}
 }
+
+#parcelArt{display:block;margin:auto;width:304px;max-width:100%;height:auto;image-rendering:pixelated;border-radius:8px;background:#689570}
+#parcelNote{min-height:2.7em}
+#parcelNote~button.choice{min-height:48px;background:#365e4b;color:#fff3d3;-webkit-tap-highlight-color:rgba(255,243,211,.12)}
+#parcelNote~button.choice:focus-visible{outline:3px solid #70492e}
+#parcelNote~button.choice:disabled{opacity:1;color:#655034;background:#e6d4a7}
+@media(max-height:620px) and (orientation:landscape){
+ #parcelArt{float:left;width:34%;max-width:178px;margin-right:12px}
+ #parcelNote~button.choice{width:60%}
+}
+@media(max-width:380px) and (orientation:portrait){
+ #parcelArt{width:152px}
+}

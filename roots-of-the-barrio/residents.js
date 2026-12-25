@@ -85,6 +85,7 @@ function residentPose(id){
   return {pose,age,x:pin?20:undefined,y:ms>=firstBlow&&ms<secondBlow?-9:-11};
  }
  if(id==='lola')return lolaPose(ms,reaction);
+ if(s.weather==='rain')return stockPose(clock,reaction);
  const reverse=clock>=8000;
  const [start,pose,x,y]=beatAt(coraBeats,ms);
  const near=(start<placeAt)!==reverse;
@@ -108,6 +109,7 @@ function advanceResidents(dt,now){
  lastChoreFrame=document.hidden?undefined:now;
  if(document.hidden)return;
  if(uiOpen){
+  if(parcel)advanceParcel(ms,now);
   if(seedLesson)advanceSeeds(ms,now);
   if(vigil)advanceVigil(ms,now);
   if(sighting)advanceSight(ms,now);
@@ -160,6 +162,7 @@ function drawLola(x,y,{pose,ms,mirror}){
  }
 }
 function drawCora(x,y,a){
+ if(s.weather==='rain')return drawRainStock(x,y,a);
  shadow(x-18,y,11,3);
  sprite('bilao',x-18,y);
  if(!a.hand)sprite('sachet',x+a.x,y+a.y);
@@ -216,7 +219,11 @@ function residentHit(n,x,y){
   return x>=pot.x+13&&x<=pot.x+36&&y>=pot.y-22&&y<=pot.y+4||
    (s.weather==='rain'||lolaTravel>0)&&Math.abs(x-seedPorch.x)<=24&&y>=seedPorch.y-12&&y<=seedPorch.y+8;
  }
- if(n.id==='cora')return dx<=-13&&dx>=-30&&dy>=-26&&dy<=2;
+ if(n.id==='cora'){
+  if(s.weather==='rain')return dx>=-37&&dx<=-12&&dy>=-33&&dy<=3||
+   dx>=12&&dx<18&&dy>=-18&&dy<=3;
+  return dx<=-13&&dx>=-30&&dy>=-26&&dy<=2;
+ }
  return false;
 }
 

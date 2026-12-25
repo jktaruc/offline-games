@@ -3284,9 +3284,145 @@ for way in ('up','down','across'):
 rng.setstate(saved_rng)
 
 
+# Cora's rain stall, aligned to her feet at the left of the store.
+# The red fly extends the existing striped canvas, clear of the doorway.
+saved_rng=rng.getstate()
+rng.seed(651)
+start('rainFly',76,88,43,80)
+pole(8,26,54,True,4)
+for j in (36,39,66,69):
+    box(7,j,6,2,bark[1]);box(8,j,4,1,bark[5])
+line(11,49,32,27,ink,5);line(11,49,32,27,bark[3],3)
+line(11,49,32,27,bark[5])
+pole(7,28,55,False,4)
+for i in range(7):
+    a=10+i*8
+    u=5+i*9
+    base,mid,lit,dark=('b23436','ec5635','ff9452','8c2e40') if i%2==0 else ('db965d','ffe399','fff6c8','a55742')
+    poly(ink,a-1,7,a+9,7,u+10,30,u-1,30)
+    poly(base,a,8,a+7,8,u+8,29,u,29)
+    poly(mid,a+2,9,a+7,9,u+7,27,u+2,27)
+    line(a+3,10,u+3,25,lit,2)
+    box(u,25,9,2,lit)
+    oval(u+4,30,5,4,ink);oval(u+4,30,4,3,dark)
+    box(u,28,9,3,mid);box(u+1,31,7,1,base)
+    box(u+2,29,5,1,lit)
+pole(10,6,56,False,2,clay)
+# A dangling lamp and green glass beads sewn onto the corners.
+for x in (8,62):
+    line(x,34,x,38,ink);oval(x,39,2,2,ink);box(x-1,38,3,2,teal[3]);box(x-1,38,1,1,cream)
+line(54,33,54,39,ink,2)
+box(50,39,9,12,ink);box(51,40,7,9,'cc4630')
+box(52,40,5,8,'ff9f35');box(53,41,3,6,'ffde67');box(53,41,1,6,cream)
+for j in (38,48):box(49,j,11,2,ink);box(51,j,7,1,bark[4])
+trim('rainFly',43,80)
+
+# A crate of pan de sal behind a rolled oilcloth, with a dry ledge in front.
+start('breadStand',33,40,35,36)
+box(3,6,25,31,ink);box(5,7,21,27,'682f32')
+for u in (4,24):pole(u,6,30,True,3)
+for u,v in ((10,14),(16,13),(21,14),(12,18),(19,18)):
+    oval(u,v,4,4,ink);oval(u,v,3,3,'cc642c')
+    oval(u,v-1,3,2,'ffb648');line(u-2,v,u,v-2,'ffefa2',2)
+pole(4,20,23,False,3)
+for i in range(5):
+    box(6+i*4,27,3,8,bark[3]);box(6+i*4,27,1,7,bark[5])
+pole(5,30,22,False,3)
+trim('breadStand',35,36)
+for j in range(6):
+    key='oilcloth'+str(j)
+    start(key,30,25,34,34)
+    v=6+j*3
+    box(2,3,26,v-2,ink);box(3,3,24,v-3,teal[1])
+    for i in (4,10,16,22):
+        box(i,3,4,v-3,teal[2]);box(i,3,1,v-3,teal[3])
+    if j>=3:
+        box(3,6,24,1,teal[4])
+        for i in (7,15,23):
+            poly('67d4bd',i,7,i+3,10,i,13,i-3,10)
+            box(i-1,9,3,3,'fff2ac');box(i,10,1,1,'ff8d39')
+    pole(2,v,26,False,2,teal)
+    for i in (4,24):box(i,v,2,3,bark[2]);box(i,v,1,2,'ffce72')
+    trim(key,34,34)
+start('stockCrate',19,20,-5,17)
+box(2,5,15,13,ink);box(3,6,13,10,bark[1])
+for i in (3,8,13):box(i,12,3,5,bark[3])
+pole(2,14,15,False,2)
+trim('stockCrate',-5,17)
+for k,n,x in [('ledge',23,32),('crateRim',15,-5)]:
+    start(k,n+6,10,x,9)
+    pole(2,3,n,False,3)
+    for i in (3,n-1):box(i,2,2,5,bark[2]);box(i,2,1,4,'ffdf7b')
+    trim(k,x,9)
+# Distinct silhouettes and marks. A dark coffee bean and a pale milk drop.
+for k,p in [('coffee',['912638','e64330','ff9162']),('milk',['245598','309bd1','89e3eb'])]:
+    start(k,11,14,5,7)
+    box(1,1,9,12,ink);box(2,2,7,10,p[0]);box(2,3,6,7,p[1])
+    box(2,3,1,6,p[2]);box(2,2,7,1,'ffecb0');box(2,10,7,1,p[2])
+    if k=='coffee':
+        oval(5,6,2,2,'ffbf49');line(5,5,4,7,ink,2);line(6,5,5,7,cream)
+    else:
+        poly('fffada',5,4,7,7,6,8,4,8,3,7);box(4,7,1,1,'ffcc65')
+    trim(k,5,7)
+for key,top in [('paperBag',3),('foldBag',6),('wrapBag',6),('tiedBag',6)]:
+    start(key,22,23,11,21)
+    poly(ink,2,top,19,top,17,21,4,21)
+    poly('b95629',3,top+1,18,top+1,16,20,5,20)
+    poly('f5ac49',4,top+1,15,top+1,14,19,5,19)
+    box(6,top+2,2,18-top,'ffcd67');box(5,18,10,1,'d78734')
+    if key=='paperBag':
+        box(2,top,18,5,ink);box(3,top+1,16,3,'7e3631');box(3,top+3,16,1,cream)
+    else:
+        box(2,top,18,5,ink);box(3,top+1,16,3,'ffcb5c');box(3,top+1,16,1,cream)
+    if key in ('wrapBag','tiedBag'):
+        box(9,top,2,15,'933530');box(4,12,14,2,'bd3934')
+    if key=='tiedBag':
+        for x in (7,13):
+            oval(x,11,3,2,ink);oval(x,11,2,1,'f65740');box(x-1,10,2,1,'ffab66')
+        box(9,11,3,3,'ffef82')
+    trim(key,11,21)
+start('bagLip',22,14,11,21)
+box(3,7,16,5,'b95629');box(4,7,12,5,'f5ac49');box(6,7,2,5,'ffcd67')
+box(2,6,18,1,ink);box(3,5,16,1,cream)
+trim('bagLip',11,21)
+
+# Elbows lead the packet. Keep the sole fixed through a two-handed pass.
+# Coordinates here are in the same native pixels as the shelves.
+stock_grips={}
+for name,dx,dy,mood,elbow,palm,item in [
+    ('left',-2,0,'left',(-10,-10),(-10,-11),(-13,-12)),
+    ('near',-3,1,'left',(-11,-9),(-10,-10),(-13,-10)),
+    ('far',-6,3,'left',(-14,-8),(-20,-10),(-23,-10)),
+    ('draw',-4,1,'left',(-12,-10),(-16,-12),(-19,-12)),
+    ('lift',-1,-1,'study',(-10,-13),(-9,-15),(-12,-17)),
+    ('read',-1,0,'study',(-10,-13),(-9,-18),(-12,-20)),
+    ('centre',0,0,'front',(-9,-10),(-6,-12),(-8,-13)),
+    ('right',2,0,'right',(9,-10),(9,-12),(12,-13)),
+    ('hold',1,-1,'right',(9,-12),(9,-15),(12,-17)),
+    ('pick',3,2,'right',(10,-8),(11,-10),(14,-10)),
+    ('offer',1,0,'front',(9,-9),(5,-12),(7,-13)),
+    ('receive',0,1,'front',(-8,-10),(-4,-12),(-4,-12)),
+    ('pass',0,1,'front',(-8,-9),(-4,-10),(0,-11)),
+    ('pack',0,1,'blink',(-9,-8),(-4,-7),(0,-7)),
+    ('knot',0,2,'joy',(-9,-8),(-2,-7),(0,-8))]:
+    arm=elbow+palm
+    other=(7,-9,4,-9)
+    left,right=(arm,other) if palm[0]<0 else ((-8,-9,-5,-9),arm)
+    if name in ('pass','pack','knot'):right=tuple(-v if i%2==0 else v for i,v in enumerate(arm))
+    neighbour('stock_'+name,True,dx,dy,mood,left,right)
+    stock_grips['stock_'+name]=item
+for j in range(6):
+    # Catch the toggle with the near hand. The raised shoulder follows
+    # the elbow as the blind rolls up, then relaxes under its own weight.
+    y=-26+j*3
+    neighbour('shade'+str(j),True,-2,-1 if j<3 else 0,
+              'blink' if j==4 else 'left',(-14,-18+j,-16,y),(7,-10,3,-11))
+rng.setstate(saved_rng)
+
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,1968))
+    atlas=Image.new('RGBA',(512,2032))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
     # the atlas can grow vertically without changing the UI scale.
@@ -3304,7 +3440,7 @@ def pack():
         atlas.alpha_composite(pic,(x,y));meta[key]=[x,y,w,h,ax,ay]
         row[0]+=w+1
     atlas.save(ROOT/'lane.png',optimize=True)
-    (ROOT/'frames.js').write_text('// Generated by art/build.py • x, y, width, height, pivotX, pivotY\nconst FRAMES='+json.dumps(meta,separators=(',',':')).replace('],','],\n')+';\nconst ROD_GRIPS='+json.dumps(grips)+';\nconst SEED_GRIPS='+json.dumps(seed_grips,separators=(',',':'))+';\nconst JUN_HANDS='+json.dumps(jun_hands,separators=(',',':'))+';\nconst PAROL_GRIPS='+json.dumps(parol_grips,separators=(',',':'))+';\n')
+    (ROOT/'frames.js').write_text('// Generated by art/build.py • x, y, width, height, pivotX, pivotY\nconst FRAMES='+json.dumps(meta,separators=(',',':')).replace('],','],\n')+';\nconst ROD_GRIPS='+json.dumps(grips)+';\nconst SEED_GRIPS='+json.dumps(seed_grips,separators=(',',':'))+';\nconst STOCK_GRIPS='+json.dumps(stock_grips,separators=(',',':'))+';\nconst JUN_HANDS='+json.dumps(jun_hands,separators=(',',':'))+';\nconst PAROL_GRIPS='+json.dumps(parol_grips,separators=(',',':'))+';\n')
 if __name__=='__main__':pack()
 
 
