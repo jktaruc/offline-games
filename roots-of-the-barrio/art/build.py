@@ -2106,9 +2106,301 @@ box(40,1,6,9,'c44334');box(41,1,3,7,'f66b43')
 box(42,9,2,1,'fff5cc')
 
 
+# Barangay hall. Teal vent blocks, sliding capiz windows, terracotta seams
+# and a deep portico. The door and both corners keep their old footprint.
+def barangay_hall():
+    start('hall',156,118,78,80)
+    # Flag in the forecourt, with a small sun in the white triangle.
+    box(4,22,3,86,ink);box(5,23,1,84,'d9bd86');oval(5,20,2,2,ink);oval(5,20,1,1,'ffcd51')
+    for j in range(24):
+        y=24+round(1.5*math.sin(j*.27))
+        box(7+j,y,1,13,ink);box(7+j,y+1,1,6,'30599d' if j<13 else '467bb4')
+        box(7+j,y+7,1,5,'bc3147' if j<13 else 'e64841')
+    poly('fff3ce',(7,25),(16,32),(7,35));box(9,29,3,3,'ffc433')
+    box(14,43,128,66,ink);box(16,45,124,59,'bc7749')
+    for a in (17,104):
+        box(a,55,35,43,'e9b66b');box(a,68,35,30,'ffdf94')
+        # Windows have deep green shadow, reflected sky and shutters.
+        box(a+2,65,31,31,ink);box(a+3,66,29,26,'85452f')
+        for j in range(6):
+            for k in range(5):
+                u=a+5+4*j;v=67+5*k
+                box(u,v,3,4,['23505a','2d7070','479288','71b3a0','366e68'][k])
+                if (j*7+k*2)%5<2:box(u,v,2,2,'bbdda0' if k>1 else '56958b')
+        box(a+16,66,3,27,'683036');box(a+17,66,1,26,'dc8554')
+        box(a+3,77,30,2,'784437');box(a+3,77,30,1,'ad6436')
+        box(a,92,35,3,'704138');box(a,92,35,1,'fff0a6')
+        for u in range(a+3,a+33,5):
+            box(u,56,4,7,'97542e');box(u,57,3,5,'23514b');box(u,61,3,1,'63956f')
+    for j,c in enumerate(['bc855f','915849','6e4442']):
+        box(15,98+j*3,126,3,c)
+        for u in range(19+j%2*6,140,14):box(u,98+j*3,1,3,'63434a')
+    # Two leaves of the entrance, transom and carved timber tracery.
+    box(53,56,50,49,'5a3035');box(58,68,40,35,'8a4734')
+    box(61,69,34,36,ink);box(64,72,28,30,'20303a')
+    for u in (63,83):
+        box(u,71,10,31,'683335');box(u+1,71,8,30,'ba6636')
+        box(u+2,72,6,12,teal[0]);box(u+2,74,6,9,teal[2])
+        box(u+4,72,1,11,'8b5332');box(u+1,77,8,1,'804733')
+        box(u+2,89,6,11,'8e4334');box(u+3,90,4,9,'a55430')
+        box(u+4,85,2,3,'ffdf7d')
+    for j in range(3):
+        box(60-4*j,102+4*j,36+8*j,5,ink)
+        box(61-4*j,102+4*j,34+8*j,3,'b67651')
+        box(61-4*j,102+4*j,34+8*j,1,'ffdaad')
+    for a in (14,48,100,134):
+        box(a,44,8,63,ink);box(a+1,45,6,60,'a26040')
+        box(a+1,60,5,39,'e5ab60');box(a+2,60,2,38,'fff1af')
+        for v in (53,57,97,102):
+            box(a-1,v,10,4,ink);box(a,v,8,2,'338579');box(a,v,8,1,'92d094')
+    # Rows of folded metal roofing catch the low sun.
+    poly(ink,(7,48),(31,18),(125,18),(149,48),(149,54),(7,54))
+    poly('a33e37',(9,47),(32,20),(124,20),(147,47))
+    for j in range(-9,9):
+        a,b=78+j*5,78+j*7
+        c=['d85a36','dd673b','df6a3b','cb5239'][(j*7)%4]
+        poly(c,(a,21),(a+4,21),(b+6,46),(b,46))
+        line(a,21,b,46,'ff9c53');line(a+4,21,b+6,46,'963836')
+    for v in [28,38]:
+        box(53-v,v,51+2*v,1,'b64533');box(54-v,v+1,49+2*v,1,'fa8341')
+    box(30,17,96,5,ink);box(31,18,94,3,'b84a38');box(31,18,94,1,'ffb757')
+    box(8,48,140,5,'4a2836');box(8,48,140,2,'ff9a45');box(9,49,138,1,'bc5937')
+    for a in range(11,147,6):box(a,51,3,3,'884336')
+    # High central gable with a ventilated star bay.
+    poly(ink,(31,51),(78,3),(125,51))
+    poly('d0834a',(37,49),(78,10),(119,49))
+    poly(teal[0],(41,48),(78,14),(115,48))
+    for j in range(9):
+        box(75-j*4,18+j*4,7+j*8,2,teal[2]);box(75-j*4,18+j*4,7+j*8,1,teal[3])
+    for side in (-1,1):
+        for off,c in [(0,ink),(2,'ffac51'),(4,'cf5036'),(6,ink),(8,'ffdf8b')]:
+            line(78,4+off,78+side*(47-off),51,c,2)
+    oval(78,34,12,12,teal[0]);oval(78,34,10,10,'be7133');oval(78,34,9,9,'f7c558')
+    oval(78,34,7,7,teal[1]);oval(78,34,5,5,teal[0])
+    for i in range(8):
+        a=i*math.pi/4;line(78,34,78+round(6*math.cos(a)),34+round(6*math.sin(a)),'ffbf40')
+    oval(78,34,3,3,'fff3a1')
+    box(35,51,86,17,ink);box(36,52,84,14,'c67c39')
+    box(37,52,82,13,'ffdf88');box(38,53,80,11,'165253')
+    glyphs=dict(font,B=[30,17,17,30,17,17,30],N=[17,25,25,21,19,19,17],
+        G=[14,17,16,23,17,17,14],Y=[17,17,10,4,4,4,4],H=[17,17,17,31,17,17,17],
+        L=[16,16,16,16,16,16,31])
+    x=40
+    for ch in 'BARANGAY HALL':
+        if ch==' ':x+=5;continue
+        for j,row in enumerate(glyphs[ch]):
+            for i in range(5):
+                if (row>>i)&1:box(x+4-i,55+j,1,1,'fff3b0')
+        x+=6
+    for a in (23,130):
+        box(a-7,97,15,11,ink);box(a-6,99,13,8,'b34c37');box(a-4,99,4,8,'e9773c')
+        box(a-8,96,17,4,ink);box(a-7,97,15,2,'ffb24e')
+        for i in range(-2,3):
+            x=a+4*i;v=83+(i*i*3)%7
+            poly(leaf[1],(a,96),(x-3,v),(x+2,v+3),(a+3,96))
+            line(a,95,x-2,v+1,leaf[3],2);line(a,95,x,v+2,leaf[4])
+        for dx,dy in [(-4,90),(4,87),(6,94)]:bloom(a+dx,dy)
+barangay_hall()
+
+# Split bamboo, coloured paper, a sunburst and twin fringed tails.
+def parol(stage,wind=0):
+    start('parol_'+str(stage)+'_'+str(wind),34,38,16,15)
+    x,y=16,15
+    tips=[(16,3),(28,11),(23,25),(9,25),(4,11)]
+    valley=[(19,11),(21,17),(16,21),(11,17),(13,11)]
+    if stage>=3:
+        for side in (-1,1):
+            u=x+side*6
+            line(u,23,u+wind,29,ink,3)
+            box(u-1,26,3,2,'ffbf32')
+            for j in (-1,0,1):
+                v=u+wind+j*2
+                line(u+wind,28,v+wind,33-abs(j),ink,2)
+                line(u+wind,28,v+wind,32-abs(j),'ff4752' if j else 'ffba40')
+    for i,(u,v) in enumerate(tips):
+        if not stage and i==4:continue
+        p=valley[i-1];q=valley[i]
+        for end in [p,q]:
+            line(u,v,*end,ink,3);line(u,v,*end,'ffb948')
+        if stage>=2:
+            poly('a31f42',(u,v),p,(x,y),q)
+            poly('f54739',(u,v),p,(x,y))
+            line(u,v,x,y,'ff9638')
+            line(u,v,*p,'fff495')
+            line(*q,x,y,'ffda57')
+        else:
+            line(*p,*q,'6a3631',2);line(*p,*q,'ffc458')
+            line(*p,x,y,'eeb04d')
+    if stage>=2:
+        for u,v in valley:
+            line(x,y,u,v,ink,3);line(x,y,u,v,'68ecd8' if stage==4 else '31c2af',2)
+        oval(x,y,4,4,ink);oval(x,y,3,3,'ff8a27');oval(x,y,2,2,'fff684')
+        if stage==4:
+            for u,v in tips:line((x+u)//2,(y+v)//2,x,y,'fff67a',2)
+            oval(x,y,2,2,'ffffe4')
+    for u,v in tips[:4 if not stage else 5]:
+        box(u-1,v-1,3,3,'ae442c');box(u-1,v-1,2,2,'fff28d')
+for stage in range(5):
+    for wind in ([-1,0,1] if stage>=3 else [0]):parol(stage,wind)
+
+start('parol_stand',43,26,21,23)
+for j in (7,31):
+    box(j,9,5,16,ink);box(j+1,9,3,14,'9a4529');box(j+1,11,1,12,'f6a940')
+    box(j,18,5,2,'73302d');box(j,18,4,1,'ffde84')
+box(2,6,39,10,ink)
+for i in range(4):
+    box(4-i,5+i*2,34+i*2,2,'9b4f30');box(4-i,5+i*2,34+i*2,1,'f8bb5c')
+box(2,13,39,2,'62302c');box(3,13,37,1,'e99841')
+for j in (5,10,32,36):
+    box(j,11,2,4,'843629');box(j,11,1,3,cream)
+for i in (0,1):
+    line(15+2*i,10,36+2*i,6,bark[1],3);line(15+2*i,9,36+2*i,5,bark[5])
+box(32,2,8,9,ink);box(33,3,6,7,'d43b3a');box(33,3,3,6,'ff6456')
+for j in (2,9):box(32,j,7,1,'ffe478')
+
+# Tomas. The hand holding the left point and the rising parol share
+# the same foot-relative coordinates, including on the return stroke.
+parol_grips={}
+def captain(key,mood='look',tilt=0,bob=0,hand=(10,-10),near=(-9,-10),lift=None,tie=False):
+    name='tomas_'+key
+    start(name,58,52,21,46)
+    x,y=21+tilt,46+bob
+    for a in (14,22):
+        box(a,34,8,12,ink);box(a+1,35,6,8,'224050')
+        box(a+2,36,3,6,'375b66');box(a+1,42,6,1,'60878a')
+        box(a,44,9,3,ink);box(a+2,44,6,1,'965339');box(a+4,44,3,1,'ce8c4f')
+    # Embroidered placket, turned collar and rolled sleeves.
+    poly(ink,(x-8,y-20),(x+7,y-20),(29,38),(12,38))
+    poly('ce8659',(x-7,y-19),(x+6,y-19),(28,36),(13,36))
+    poly('f7ca7b',(x-5,y-18),(x+5,y-18),(27,35),(15,35))
+    box(x-5,y-17,11,6,'ffeeaf')
+    for a in (-2,4):
+        box(x+a,y-17,1,8,'dd9255')
+        for v in (y-15,y-12):box(x+a-1,v,3,1,'d67c43')
+    for v in (y-16,y-13,y-10):box(x+1,v,1,1,'8b4b34')
+    poly('ffffdb',(x-5,y-19),(x+5,y-19),(x+1,y-15))
+    # Silvered waves and temples, dark brows, high cheeks and moustache.
+    hx=x+(2 if tilt else 0)
+    hy=y-26
+    oval(hx,hy,10,10,ink);box(hx-9,hy-4,19,12,ink);box(hx-6,hy+6,13,4,ink)
+    box(hx-8,hy-5,17,11,'b66240');box(hx-6,hy+3,13,6,'c77447')
+    box(hx-6,hy-4,15,9,'ea9650');box(hx-5,hy,13,7,'fda860')
+    box(hx-10,hy+1,4,5,ink);box(hx-9,hy+1,3,4,'dd7946');box(hx-9,hy+1,2,2,'ffb661')
+    poly(ink,(hx-10,hy-3),(hx-9,hy-9),(hx,hy-12),(hx+8,hy-10),
+         (hx+11,hy-6),(hx+7,hy-3),(hx-3,hy-4),(hx-7,hy+1))
+    poly('52404a',(hx-9,hy-3),(hx-8,hy-8),(hx+1,hy-11),(hx+8,hy-8),
+         (hx+6,hy-6),(hx-4,hy-5))
+    for j,c in enumerate(['827078','b0a197','ffe3aa']):
+        box(hx-10+j,hy-5+j,3,5-j,c);box(hx-7+j*2,hy-8-j,5,1,c)
+    box(hx-6,hy-7,6,1,'a08c80');box(hx+1,hy-9,4,1,'73616a')
+    front=mood in ('greet','hello','say','wink','thanks','bow')
+    mid=hx+(0 if front else 2)
+    for side in (-1,1):
+        u=mid+4*side
+        v=hy+(2 if mood in ('down','bow') else 0 if mood in ('up','proud','hello') else 1)
+        box(u-1,v-3,3,1,ink)
+        if mood in ('blink','bow') or mood=='wink' and side>0:box(u-1,v+1,3,1,ink)
+        elif mood in ('proud','thanks'):
+            box(u-1,v,3,1,ink);box(u-2,v+1,1,1,ink)
+        else:
+            box(u-int(front),v-1,2,3,ink)
+            if mood=='up':box(u,v-1,1,1,'fff6bb')
+        box(u-1,v+2,3,1,'e3774b')
+    box(mid-1,hy+2,3,2,'ffbf71')
+    for a in (-3,1):
+        box(mid+a,hy+4,3,2,ink);box(mid+a,hy+4,2,1,'715055')
+    box(mid-4,hy+5,1,2,ink);box(mid+4,hy+5,1,2,ink)
+    if mood in ('proud','hello','say','wink','thanks'):
+        box(mid-2,hy+6,5,2,'872f35');box(mid-1,hy+6,3,1,'fffdb5')
+    else:box(mid-1,hy+6,3,1,'9d4933')
+    if lift:
+        lift=(lift[0]+4,lift[1])
+        hand=(lift[0]-12,lift[1]-4);near=(lift[0]-9,lift[1]+8)
+        parol_grips[key]=lift
+    elif key in ("guide","loop","knot","pull","taut","press","grip","release"):
+        hand=(hand[0]+4,hand[1])
+        if near[0]>5:near=(near[0]+3,near[1])
+    def arm(side,p):
+        sx,sy=x+7*side,y-16
+        u,v=21+p[0],46+p[1]
+        ex,ey=round((sx+u)/2)+side*2,round((sy+v)/2)+3
+        if side<0 and p[0]>0:
+            ex,ey=x-3,y-10
+        for w,c in [(6,ink),(4,'b6603e')]:
+            line(sx,sy,ex,ey,c,w);line(ex,ey,u,v,c,w);oval(ex,ey,w//2,w//2,c)
+        line(ex,ey-1,u,v-1,'ffad5e',2)
+        line(sx,sy,ex,ey,ink,7);line(sx,sy,ex,ey,'e7a65c',5)
+        line(sx-1,sy,ex-1,ey,'ffe7a0',3)
+        oval(u,v,3,3,ink);box(u-2,v-2,5,5,'c77042')
+        box(u-2,v-2,5,3,'ffa95f');box(u-1,v-2,3,1,'ffda84')
+        box(u+1,v,2,1,'d67840')
+    arm(1,hand)
+    if tie:
+        line(35,22,21+near[0],46+near[1],ink,3)
+        line(35,22,21+near[0],46+near[1],'ff4c3d')
+    arm(-1,near)
+    trim(name,21,46)
+
+for k,m,b,h in [('listen','greet',0,(10,-10)),('greet','hello',-1,(12,-16)),
+                ('wave','hello',0,(13,-24)),('wink','wink',0,(12,-17)),
+                ('say','say',0,(11,-14)),('pause','blink',1,(10,-10)),
+                ('thanks','thanks',-1,(7,-14)),('bow','bow',2,(6,-12))]:
+    captain(k,m,bob=b,hand=h,near=(-4,-14) if k in ('thanks','bow') else (-10,-10))
+captain('idle')
+captain('blink','blink',bob=1)
+captain('lean','down',1,1,(13,-14),(-6,-11))
+captain('thread','down',2,2,(14,-16),(2,-10))
+captain('guide','look',2,1,(12,-20),(7,-14))
+captain('loop','look',2,0,(11,-24),(9,-18))
+captain('knot','down',2,1,(10,-24),(10,-21),tie=True)
+captain('pull','look',1,0,(10,-24),(5,-16),tie=True)
+captain('taut','blink',0,0,(10,-24),(-3,-14),tie=True)
+captain('press','look',1,1,(10,-24),(9,-20))
+captain('grip','down',2,1,(10,-24),(12,-14))
+for k,m,a,b,u,v in [
+    ('brace','blink',2,2,22,-20),('raise','look',2,1,22,-22),('rise','up',1,0,22,-25),
+    ('high','up',0,-1,21,-29),('light','up',0,-1,22,-31),('show','proud',0,0,22,-30),
+    ('tilt','look',0,0,23,-28),('lower','down',1,1,23,-24),('rest','blink',2,2,22,-20)]:
+    captain(k,m,a,b,lift=(u,v))
+captain('release','down',2,1,(11,-20),(4,-12))
+captain('admire','proud',0,0,(11,-15),(-6,-10))
+captain('nod','blink',0,2,(10,-12),(-7,-11))
+
+# An open-air workbench under the porch, with a view toward the paddies.
+start('parol_porch',144,58,0,0)
+box(0,0,144,58,'92d8ca')
+for x,y in [(21,12),(120,8),(72,16)]:
+    box(x-15,y,29,2,'fff5be');box(x-9,y-3,16,4,'fff5be');box(x-5,y-5,8,3,'fff5be')
+for i in range(144):
+    y=round(21+3*math.sin(i*.08)+3*math.sin(i*.2))
+    box(i,y,1,16,'58978a');box(i,round(26+2*math.sin(i*.16)),1,13,'317561')
+for i,c in enumerate(['92c456','efcf56','9dba40','407d43','9cb443','ffc555']):
+    box(0,31+i,144,1,c)
+for x in range(1,144,7):box(x,38,3,8,'773b32');box(x,38,1,8,'e9a451')
+box(0,36,144,3,ink);box(0,36,144,1,'ffe88d');box(0,37,144,1,'d67a3a')
+box(0,43,144,15,'b96741')
+for j in (43,47,52,57):
+    box(0,j,144,1,'783736');box(0,j+1,144,1,'ed9956')
+for x in [4,130]:
+    box(x,0,10,49,ink);box(x+1,0,8,48,'813835');box(x+2,0,4,47,'cf6a37')
+    for y in (1,39,44):box(x-1,y,12,3,teal[1]);box(x-1,y,12,1,'5db893')
+for j in range(14):
+    x=2+j*10;y=round(4*math.sin(j*.59))
+    line(x,y,x+10,round(4*math.sin((j+1)*.59)),ink)
+    poly(['e94745','ffb63b','fff8c9','36ab94'][j%4],(x,y),(x+8,y+1),(x+4,y+8))
+for x in [23,120]:
+    box(x-6,43,13,10,ink);box(x-5,44,11,8,'974239');box(x-4,44,6,7,'ed7433')
+    for k in range(-2,3):
+        u=x+6*k;v=26+2*k*k
+        poly(leaf[0],(x-3,45),(u-2,v-2),(u+3,v+1),(x+3,45))
+        line(x,43,u,v,leaf[3],3);line(x,43,u,v,leaf[4])
+    for k in (-1,0,1):bloom(x+6*k,33+5*abs(k))
+    box(x-7,43,15,3,ink);box(x-6,43,13,1,'ffb454')
+oval(68,52,35,3,'813e35')
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,1184))
+    atlas=Image.new('RGBA',(512,1344))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
     # the atlas can grow vertically without changing the UI scale.
@@ -2126,7 +2418,7 @@ def pack():
         atlas.alpha_composite(pic,(x,y));meta[key]=[x,y,w,h,ax,ay]
         row[0]+=w+1
     atlas.save(ROOT/'lane.png',optimize=True)
-    (ROOT/'frames.js').write_text('// Generated by art/build.py • x, y, width, height, pivotX, pivotY\nconst FRAMES='+json.dumps(meta,separators=(',',':')).replace('],','],\n')+';\nconst ROD_GRIPS='+json.dumps(grips)+';\nconst JUN_HANDS='+json.dumps(jun_hands,separators=(',',':'))+';\n')
+    (ROOT/'frames.js').write_text('// Generated by art/build.py • x, y, width, height, pivotX, pivotY\nconst FRAMES='+json.dumps(meta,separators=(',',':')).replace('],','],\n')+';\nconst ROD_GRIPS='+json.dumps(grips)+';\nconst JUN_HANDS='+json.dumps(jun_hands,separators=(',',':'))+';\nconst PAROL_GRIPS='+json.dumps(parol_grips,separators=(',',':'))+';\n')
 if __name__=='__main__':pack()
 
 

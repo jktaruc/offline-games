@@ -24,6 +24,15 @@ const server=http.createServer((req,res)=>{
  if(file==='sw.js'&&revision)body=body.toString().replace('roots-barrio-v1-','roots-barrio-v1-update-');
  res.end(body);
 });
+// Poll resolved values. A Promise returned by a predicate must not be
+// mistaken for the worker actually finishing its install or activation.
+async function waitForWorker(page,condition){
+ const deadline=Date.now()+12000;
+ while(!await page.evaluate(condition,dir)){
+  assert(Date.now()<deadline,'Timed out waiting for worker transition');
+  await new Promise(resolve=>setTimeout(resolve,40));
+ }
+}
 async function test(browser){
  const root='http://127.0.0.1:'+server.address().port;
  const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
@@ -104,6 +113,7 @@ async function test(browser){
  assert(await p.evaluate(async()=>(await fetch('./residents.js?v=test')).ok));
  assert(await p.evaluate(async()=>(await fetch('./kitchen.js?v=test')).ok));
  assert(await p.evaluate(async()=>(await fetch('./fisherman.js?v=test')).ok));
+ assert(await p.evaluate(async()=>(await fetch('./parol.js?v=test')).ok));
  assert(await p.evaluate(async()=>(await fetch('./fieldbook.js?v=test')).ok));
  await p.evaluate('player.x=350;player.y=330;resize();update(0);draw()');
  await p.tap('#actionBtn');
@@ -116,7 +126,7 @@ async function test(browser){
  await p.evaluate('inventory()');
  revision++;
  await p.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
- await p.waitForFunction(async()=>!!(await navigator.serviceWorker.ready).waiting);
+ await waitForWorker(p,async()=>!!(await navigator.serviceWorker.ready).waiting);
  assert(await p.evaluate('uiOpen && !!document.querySelector(".item-grid")'));
  const other=await ctx.newPage();await other.goto(root+'/embed');
  const frame=other.frames()[1];await frame.waitForFunction('elapsed>0');
@@ -131,12 +141,12 @@ async function test(browser){
  const next=await ctx.newPage();await next.goto(root+'/probe');
  assert(await next.evaluate('!navigator.serviceWorker.controller'));
  await p.close();p=next;
- await p.waitForFunction(async dir=>{
+ await waitForWorker(p,async dir=>{
   const reg=await navigator.serviceWorker.getRegistration(dir);
   if(!reg||reg.waiting||reg.active?.state!=='activated')return false;
   const keys=await caches.keys();
   return keys.includes('sibling-test')&&keys.filter(k=>k.startsWith('roots-barrio-v1-')).length===1&&keys.some(k=>k.includes('v1-update-'));
- },dir);
+ });
  await p.goto(root+dir);await ready();
  assert(await p.evaluate('s.gathered.bamboo0&&amt("bamboo")===1&&s.fishCaught===1&&amt("fish")===1&&s.carried==="bamboo"'));
  assert(await p.evaluate('s.plots[2].watered && s.harvested===1 && s.plots[6].crop==="talong" && !amt("seed_talong")'));

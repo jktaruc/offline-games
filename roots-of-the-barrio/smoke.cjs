@@ -5,7 +5,7 @@ const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),mea
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -551,6 +551,92 @@ assert.equal(run('fieldPlot("sitaw").index'),8);
 run('s.plots[0].growth=1');
 assert.equal(run('fieldPlot("sitaw").index'),0);
 console.log('PASS: Mika reading, page, leaf and pencil contacts at 30/60/120 Hz, weather, delayed frames, repeated taps, walk and water, v1 pot exit.');
+
+// The star and both hands move together. Making a sample costs no bamboo.
+const atHall=startWalk+'gratitude=null;player.x=536;player.y=560;neighbours.tomas=0;selectTool("hand");';
+run(atHall);
+assert(run('parolBeats.concat(parolRest,knotBeats,lastKnot,greeting.tomas,thanks.tomas).every(([,k])=>FRAMES["tomas_"+k])'));
+assert(run('Object.values(PAROL_GRIPS).every(([x,y])=>x>=25&&x<=27&&y>=-31&&y<=-20)'));
+const hallState=run('JSON.stringify(s)'),hallWrites=writes;
+for(const hz of [30,60,120]){
+ for(const [ms,before,after] of [[1500,'loop','knot'],[3400,'brace','raise'],[3800,'high','light'],
+   [4960,'tilt','show'],[6000,'raise','rest'],[6710,'release','admire']]){
+  run('neighbours.tomas=0;advanceResidents('+(ms-1)/1000+')');
+  assert.equal(run('residentPose("tomas").pose'),before);
+  run('advanceResidents(.001);draw()');
+  assert.equal(run('residentPose("tomas").pose'),after);
+  if(ms*hz%1000===0){
+   run('neighbours.tomas=0;for(let i=1;i<'+ms*hz/1000+';i++)advanceResidents(1/'+hz+')');
+   assert.equal(run('residentPose("tomas").pose'),before);
+   run('advanceResidents(1/'+hz+')');
+   assert.equal(run('residentPose("tomas").pose'),after);
+  }
+ }
+}
+run('neighbours.tomas=0;advanceResidents(43.8);document.hidden=true;advanceResidents(10);document.hidden=false');
+assert(run('residentPose("tomas").pose==="light"'));
+run('s.weather="rain"');
+assert(run('residentPose("tomas").pose==="admire"'));
+run('s.weather="sun";s.time=1140;draw()');
+assert(run('residentPose("tomas").pose==="admire"&&npcPosition(npcs[6]).y===551'));
+run('s.time=420');
+assert.equal(run('JSON.stringify(s)'),hallState);
+assert.equal(writes,hallWrites);
+run('actNearby();advanceResidents(.2);community();advanceResidents(3)');
+assert(run('s.trust.tomas===1&&s.time===428&&neighbours.tomas===3800&&porch.give.disabled&&!porch.walk.hidden'));
+run('porch.walk.onclick();for(let i=0;i<150;i++)update(1/60)');
+assert(run('!uiOpen&&!work&&!amt("bamboo")&&gardenTarget().type==="bamboo"'));
+run('actNearby();update(.8)');
+assert(run('amt("bamboo")===1&&s.carried==="bamboo"'));
+run('community();porch.give.onclick();advanceResidents(.799)');
+const staleParol=run('porch.give');
+assert(run('porch.pose==="loop"&&!s.donations&&amt("bamboo")===1'));
+run('closePanel();advanceResidents(5);community()');
+staleParol.onclick();
+assert(run('!porch.job&&!s.donations&&amt("bamboo")===1'));
+run('porch.give.onclick();advanceResidents(.799);add("bamboo",-1);advanceResidents(.001)');
+assert(run('!porch.job&&!s.donations&&!s.projects&&s.time===440'));
+run('closePanel()');
+for(const hz of [30,60,120]){
+ run(atHall+'s.bridge=true;s.projects=1;add("bamboo",3);s.carried="bamboo";save()');
+ for(let stage=0;stage<3;stage++){
+  run('community();porch.give.onclick();porch.give.onclick();document.hidden=true;advanceResidents(4);document.hidden=false');
+  const before=writes;
+  run('for(let i=1;i<'+hz*.8+';i++)advanceResidents(1/'+hz+')');
+  assert(run('porch.pose==="loop"&&!porch.job.tied&&porch.give.disabled'));
+  assert.equal(run('s.donations'),stage);
+  assert.equal(writes,before);
+  run('advanceResidents(1/'+hz+');porch.give.onclick();draw()');
+  assert(run('porch.pose==="knot"&&porch.job.tied'));
+  assert.equal(run('porch.frame'),stage+1);
+  assert.equal(run('load().donations'),stage+1);
+  assert.equal(run('amt("bamboo")'),2-stage);
+  assert.equal(run('load().projects'),stage===2?2:1);
+  assert.equal(run('load().time'),430+stage*10);
+  assert.equal(writes,before+1);
+  if(stage===2){
+   run('advanceResidents(1.23)');
+   assert(run('porch.pose==="light"&&porch.frame===4&&!s.carried'));
+  }
+  run('closePanel();s=load();advanceResidents(15)');
+  assert.equal(writes,before+1);
+ }
+ run('s.time=1080;community();porch.give.onclick();advanceResidents(2);draw()');
+ assert(run('porch.frame===4&&porch.give.disabled&&!porch.job&&s.projects===2&&s.donations===3&&s.energy===100&&s.coins===150'));
+ run('closePanel()');
+}
+run(atHall+'add("bamboo",3);community();porch.give.onclick()');
+const lateKnot=writes;
+run('advanceResidents(28);draw()');
+assert.equal(writes,lateKnot+1);
+assert(run('!porch.job&&s.donations===1&&amt("bamboo")===2&&!s.projects&&s.time===430'));
+run('closePanel();player.x=582;player.y=551;save();s=load();keys.s=true');
+assert(run('!passable(s.x,s.y)'));
+run('for(let i=0;i<8;i++)moveFarmer(.02);keys={};');
+assert(run('player.y>553&&passable(player.x,player.y)'));
+run('keys.w=true;for(let i=0;i<12;i++)moveFarmer(.02);keys={};');
+assert(run('player.y>553&&player.y<556'));
+console.log('PASS: Tomas knot, lift, return, 30/60/120 Hz, weather, porch close, late frame, depleted stock, three donations and one milestone, reload, map and v1 exit.');
 run('closePanel();s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
 
 // A partial v1 retains progress and unknown extension fields on every load.

@@ -83,7 +83,7 @@ const npcs=[
 {id:'lila',name:'Ate Lila',job:'Cook',x:690,y:286,shirt:'#e1bc72',skin:'#b77750',hair:'#3c3030',dialog:['Nothing welcomes a tired neighbour like warm sinigang. Fish and pechay make a lovely bowl.','Food tastes better when it’s shared.']},
 {id:'jun',name:'Jun',job:'Fisherman',x:720,y:459,shirt:'#507e96',skin:'#c98e5e',hair:'#343b35',dialog:['Here, take the jetty. I’ll cast upstream. Tap Cast, then tap Reel when the gold marker enters the green band.','Nice tilapia! Save a pechay for that one. Lila makes a sinigang that’ll bring the whole lane to her window.','I’m checking my knots. You can still fish by the jetty. Tap Cast, then Reel when the marker enters the green band.']},
 {id:'mika',name:'Mika',job:'Gardener',x:420,y:513,shirt:'#ddd483',skin:'#d69a73',hair:'#6a4532',dialog:['I thought I’d drawn the same sitaw twice. Look closer. A new tendril! Want to see my notes?','I saved you a place in my notebook. Let’s see what’s growing in your garden.','I keep the pages tucked under my apron when it rains. Here, have a look.','One more page and then I’ll put the pencil away. I always say that.']},
-{id:'tomas',name:'Tomas',job:'Barangay captain',x:556,y:551,shirt:'#e9e0bd',skin:'#c18e6c',hair:'#484841',dialog:['Bayanihan means we lend each other a hand. The bridge is our first project.','Salamat! Our barangay is becoming lively again.']},
+{id:'tomas',name:'Tomas',job:'Barangay captain',x:556,y:551,shirt:'#e9e0bd',skin:'#c18e6c',hair:'#484841',dialog:['My first parol had one point longer than the rest. Lola called it a shooting star. Help me tie a lantern for the hall?','Your bamboo is up there in the frame. See the point on the left? That’s our knot.','The paper’s on. One more strip of bamboo for the tails, then we can hang the lanterns.','Even the children who made these stars stop to look up. Come back at six and you’ll see why.','See the stars over the door? We used to count our steps home in the dark. Now we count lanterns.']},
 {id:'bea',name:'Bea',job:'Curious student',x:691,y:565,shirt:'#9098bc',skin:'#d5a073',hair:'#45342c',dialog:['I saw a light beside the balete tree last night. Nobody believed me!','Maybe the forest remembers the things we forget.']}
 ];
 const plots=Array.from({length:9},(_,i)=>({id:'plot'+i,type:'plot',index:i,x:240+(i%3)*32,y:385+Math.floor(i/3)*32,name:'Garden plot'}));
@@ -122,7 +122,7 @@ function updateHUD(){ $('date').textContent='Day '+s.day+' · '+(s.day<=14?'Amih
  else if(s.harvested<2){title='Lola’s garden';txt='Harvest the two mature pechay in your garden using Hand.';prog='Harvest pechay · '+s.harvested+'/2'}
  else if(!s.bridge){title='Bayanihan';txt='Gather bamboo, then meet Mang Nestor to repair the river bridge.';prog='Bamboo · '+Math.min(3,amt('bamboo'))+'/3 · ₱'+Math.min(60,s.coins)+'/60'}
  else if(!s.spirit){title='The light in the forest';txt='Cross the bridge to the ancient balete after 6 PM.';prog=s.time>=1080?'Dusk has arrived':'Wait at the tree until dusk'}
- else{title='A village in bloom';txt='Grow crops, fish, share meals and discover more of the barrio.';prog='Bayanihan restored · '+(s.projects||1)+' project'}
+ else{title='A village in bloom';txt='Grow crops, fish, share meals and discover more of the barrio.';prog='Bayanihan restored · '+(s.projects||1)+' project'+(s.projects>1?'s':'')}
  $('quest').classList.toggle('arrival',!s.metLola);$('questTitle').textContent=title;$('questText').textContent=txt;$('questProgress').innerHTML='<div class="progress">'+prog+'</div>';
 }
 function selectTool(t){if(selected!==t)stopWork(true);selected=t;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));save()}
@@ -130,16 +130,16 @@ $('tools').innerHTML=tools.map(([id,lab],i)=>'<button class="tool" data-tool="'+
 document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>selectTool(b.dataset.tool));selectTool(selected);updateHUD();
 $('coinIcon').innerHTML=icon('coin');$('energyIcon').innerHTML=icon('energy');
 function npcPosition(n){
- // Keep Jun and Mika beside their work surfaces after dark.
- const stays=n.id==='lola'||n.id==='bea'||n.id==='nestor'||n.id==='lila'||n.id==='jun'||n.id==='mika';
+ // Cora steps toward her counter after closing.
+ const stays=n.id!=='cora';
  return {x:n.x,y:n.y-(s.time>=1140&&!stays?9:0)};
 }
 function targets(){let ts=npcs.map(n=>({...n,...npcPosition(n),type:'npc'}));return [...ts,...houses.map(h=>({id:h.id,type:'house',name:h.name,x:h.door.x,y:h.door.y,house:h})),...plots,...bamboos.filter(b=>!s.gathered[b.id]),...forages.filter(f=>!s.gathered[f.id]),...specials]}
 function interactionReach(t){return riverSpot(t)?riverReach:t.type==='plot'?reach:38}
 function near(range=32){return targets().sort((a,b)=>dist(a,player)-dist(b,player)).find(t=>dist(t,player)<=Math.min(range,interactionReach(t)))}
-function openPanel(html){fieldbook=null;kitchen=null;conversation=null;stopWork();resetGait();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
+function openPanel(html){porch=null;fieldbook=null;kitchen=null;conversation=null;stopWork();resetGait();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
 function closePanel(){
- fieldbook=null;kitchen=null;conversation=null;uiOpen=false;$('modal').classList.add('hidden');
+ porch=null;fieldbook=null;kitchen=null;conversation=null;uiOpen=false;$('modal').classList.add('hidden');
  // Resolve focus before starting a route or an action. Otherwise a deferred
  // blur from the hidden choice can reset the next cast, stroke or walk.
  actionButton.focus({preventScroll:true});
@@ -151,6 +151,7 @@ function talk(n){let already=s.talked[n.id]===s.day;if(!already){s.trust[n.id]=M
  const portrait=animated?'<canvas aria-hidden="true" id="portrait" width="32" height="32" class="'+n.id+'"></canvas>':'';
  let idx=Math.min(n.dialog.length-1,Math.floor((s.trust[n.id]||0)/3));
  if(n.id==='lola')idx=s.spirit?2:s.harvested>=2?1:0;
+ if(n.id==='tomas')idx=stageNumber()+(s.donations>=3&&s.time>=1080?1:0);
  if(n.id==='mika')idx=s.time>=1140?3:s.weather==='rain'?2:Math.min(1,idx);
  if(n.id==='jun')idx=s.time>=1140?2:s.fishCaught?1:0;
  if(n.id==='nestor')idx=s.bridge?1:s.harvested<2?2:amt('bamboo')>=3?3:0;
@@ -188,7 +189,6 @@ function sell(){openPanel('<div class="eyebrow">SARI-SARI STORE</div><h2>Sell yo
 
 function sleep(){delete s.carried;resetGait();let watered=0;for(let p of s.plots){if(p.crop&&(p.watered||s.weather==='rain')){p.growth++;watered++}p.watered=false}s.day++;s.time=420;s.energy=100;s.gathered={};s.weather=s.day%4===0?'rain':'sun';if(s.weather==='rain')for(let p of s.plots)if(p.crop)p.watered=true;player.x=278;player.y=302;closePanel();save();updateHUD();notify('Magandang umaga! '+(watered?watered+' watered crops grew overnight.':'A fresh day awaits.'))}
 function home(){openPanel('<div class="eyebrow">YOUR ANCESTRAL HOME</div><h2>Welcome home</h2><p>A little nipa house, a patch of earth, and a whole new beginning.</p>');button('Sleep until tomorrow',sleep,{primary:true});button('Cook a meal',cook);button('Rest for an hour · +20 energy',()=>{s.energy=Math.min(100,s.energy+20);tick(60);notify('You feel refreshed.');closePanel()},{disabled:s.energy===100});button('Keep exploring',closePanel)}
-function community(){openPanel('<div class="eyebrow">BAYANIHAN</div><h2>Our barangay</h2><p>Little by little, we build a home for everyone.</p><p><b>River bridge</b> — '+(s.bridge?'Restored!':'Gather 3 bamboo, ₱60 and talk to Mang Nestor.')+'</p><p><b>Village lanterns</b> — '+(s.donations>=3?'Completed!':s.donations+'/3 contributions')+'</p>');button('Donate bamboo for village lanterns',()=>{add('bamboo',-1);s.donations++;if(s.donations===3){s.projects++;notify('New lanterns brighten the village!')}else notify('Thank you for contributing!');tick(10);community()},{primary:true,disabled:amt('bamboo')<1||s.donations>=3});button('Close',closePanel)}
 function folklore(){if(!s.bridge){notify('Restore the bridge to reach the forest.');return}if(s.spirit){openPanel('<div class="eyebrow">THE BALETE GUARDIAN</div><h2>The forest remembers</h2><p>The diwata’s soft light dances between the roots. “Share the good things you grow, and this village will always have a home in the forest.”</p>');button('Leave an offering of sampaguita',()=>{add('flower',-1);s.energy=Math.min(100,s.energy+20);tick(15);closePanel();notify('The forest’s blessing restores 20 energy.')},{disabled:amt('flower')<1,primary:true});button('Return to the village',closePanel);return}if(s.time<1080){openPanel('<div class="eyebrow">ANCIENT BALETE</div><h2>A whisper in the leaves</h2><p>A warm breeze circles the roots. Bea said something glows here after dusk.</p>');button('Wait here until dusk',()=>{s.time=1080;updateHUD();save();closePanel();notify('The forest begins to glow.');},{primary:true});button('Return later',closePanel);return}
  openPanel('<div class="eyebrow">THE FORGOTTEN GUARDIAN</div><h2>A light among the roots</h2><p>A tiny figure woven from leaves and moonlight floats through the branches.</p><p>“Your lola used to visit me. You have rebuilt a path between people. Will you remember the forest, too?”</p>');button('Promise to care for the barrio',()=>{s.spirit=true;add('charm');s.coins+=80;s.energy=Math.min(100,s.energy+30);tick(15);closePanel();updateHUD();save();notify('Diwata’s blessing received · ₱80 · +30 energy')},{primary:true})}
 function actNearby(t=gardenTarget()){
@@ -240,7 +240,7 @@ function inventory(){
  if(amt('meal'))button('Eat sinigang · +45 energy',()=>{add('meal',-1);s.energy=Math.min(100,s.energy+45);tick(5);inventory()},{primary:true});
  button('Close bag',closePanel)
 }
-function mapMenu(){openPanel('<div class="eyebrow">BARANGAY MAP</div><h2>Where to?</h2><p>Choose a destination and walk there automatically.</p><div id="mapList" class="map-list"></div>');let locs=[['🏡 Your home',houseTarget('home')],['🥬 Garden',plots[0]],['🛒 Sari-sari store',houseTarget('shop')],['🍲 Eatery',houseTarget('eatery')],['💬 Lola Ising',{...npcs[0],...npcPosition(npcs[0]),type:'npc'}],['🪚 Mang Nestor',{...npcs[1],...npcPosition(npcs[1]),type:'npc'}],['🎋 Bamboo grove',bamboos.find(b=>!s.gathered[b.id])||bamboos[0]],['🎣 River',specials[1]],['Jun · Fisherman',{...npcs[4],type:'npc'}],['Mika · Gardener',{...npcs[5],type:'npc'}],['🤝 Barangay hall',houseTarget('hall')],['🌳 Balete tree',specials[2]]];for(const [label,t] of locs){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{closePanel();moveTo(t,null)};$('mapList').append(b)}}
+function mapMenu(){openPanel('<div class="eyebrow">BARANGAY MAP</div><h2>Where to?</h2><p>Choose a destination and walk there automatically.</p><div id="mapList" class="map-list"></div>');let locs=[['🏡 Your home',houseTarget('home')],['🥬 Garden',plots[0]],['🛒 Sari-sari store',houseTarget('shop')],['🍲 Eatery',houseTarget('eatery')],['💬 Lola Ising',{...npcs[0],...npcPosition(npcs[0]),type:'npc'}],['🪚 Mang Nestor',{...npcs[1],...npcPosition(npcs[1]),type:'npc'}],['🎋 Bamboo grove',bamboos.find(b=>!s.gathered[b.id])||bamboos[0]],['🎣 River',specials[1]],['Jun · Fisherman',{...npcs[4],type:'npc'}],['Mika · Gardener',{...npcs[5],type:'npc'}],['Tomas · Barangay captain',{...npcs[6],type:'npc'}],['🤝 Barangay hall',houseTarget('hall')],['🌳 Balete tree',specials[2]]];for(const [label,t] of locs){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{closePanel();moveTo(t,null)};$('mapList').append(b)}}
 function houseTarget(id){let h=houses.find(h=>h.id===id);return {...h.door,type:'house',name:h.name,id:h.id}}
 function menu(){openPanel('<div class="eyebrow">RONIN LAB · PLAYABLE PROTOTYPE</div><h2>Roots of the Barrio</h2><p>Make a little home, grow a garden, help your neighbours and discover the spirit of the forest.</p><p>Tap places to walk. Tap a villager, crop or building to interact. Use the joystick or WASD, and the action button or E. '+(saveWarning?'Saving paused. '+saveWarning:'Your progress saves on this device.')+'</p>');button('Resume game',closePanel,{primary:true});button('Save progress',()=>{notify(save()?'Progress saved.':'Could not save on this device.');closePanel()});
  const option=button('',()=>{
@@ -312,23 +312,26 @@ function rect(c,x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round
 function poly(c,ps,col){c.fillStyle=col;c.beginPath();c.moveTo(Math.round(ps[0][0]),Math.round(ps[0][1]));for(let i=1;i<ps.length;i++)c.lineTo(Math.round(ps[i][0]),Math.round(ps[i][1]));c.closePath();c.fill()}
 function oval(c,x,y,rx,ry,col){c.fillStyle=col;c.beginPath();c.ellipse(Math.round(x),Math.round(y),rx,ry,0,0,Math.PI*2);c.fill()}
 function line(c,x,y,x2,y2,col,w=1){c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(Math.round(x),Math.round(y));c.lineTo(Math.round(x2),Math.round(y2));c.stroke()}
-function drawHouse(h){
+function behindHouse(h,frame){
  // Include an outstretched load in the occlusion test. The learning hut
  // beside the jetty can otherwise obscure both the basket and the farmer.
- const frame=FRAMES[h.id];
  const edge=frame?frame[2]/2:h.w/2+10;
  const reach=s.carried&&Math.sign(h.x-player.x)===player.dir?31:12;
- const behind=player.y<h.y+26&&player.y>h.y-(frame?frame[5]:65)&&Math.abs(player.x-h.x)<edge+reach;
+ return player.y<h.y+26&&player.y>h.y-(frame?frame[5]:65)&&Math.abs(player.x-h.x)<edge+reach;
+}
+function drawHouse(h){
+ const frame=FRAMES[h.id],behind=behindHouse(h,frame);
  ctx.save();
  if(behind)ctx.globalAlpha=frame ? .37 : .18;
  if(frame){
   shadow(h.x,h.y+25,65,13);
   sprite(h.id,h.x,h.y);
+  if(h.id==='hall')hallParols(h.x,h.y);
  }else drawSimpleHouse(h);
  ctx.restore();
 }
 function drawSimpleHouse(h){
- let x=h.x,y=h.y,w=h.w,ww=Math.round(w/2),wallTop=y-32,left=x-ww,right=x+ww,base=y+26,roofTop=y-61;let theme=h.theme,roof=theme==='hall'?'#8d674c':'#c3a064',roofDark=theme==='hall'?'#654737':'#957345',wall=theme==='hall'?'#e7dbac':'#c19b62';
+ let x=h.x,y=h.y,w=h.w,ww=Math.round(w/2),wallTop=y-32,left=x-ww,right=x+ww,base=y+26,roofTop=y-61;let theme=h.theme,roof='#c3a064',roofDark='#957345',wall='#c19b62';
  oval(ctx,x+7,base+3,ww+10,12,'#46674755');rect(ctx,left+5,wallTop,w-10,57,wall);rect(ctx,left+5,wallTop,5,57,'#856744');rect(ctx,right-10,wallTop,5,57,'#987749');rect(ctx,left+4,base-5,w-8,7,'#765b3b');
  for(let j=left+12;j<right-7;j+=6)line(ctx,j,wallTop+12,j,base-5,theme.startsWith('nipa')?'#a08250':'#c2a776',1);
  for(let j=wallTop+19;j<base-5;j+=10)line(ctx,left+9,j,right-10,j,theme.startsWith('nipa')?'#d0ae76':'#dfc89e',1);
@@ -340,8 +343,6 @@ function drawSimpleHouse(h){
  for(let j=0;j<7;j++){let yy=roofTop+4+j*5,half=(yy-roofTop+4)*ww/(roofTop<0?44:39);half=Math.min(ww+5,half);line(ctx,x-half,yy,x+half,yy,theme.startsWith('nipa')?'#b18d51':roofDark,1);for(let k=-half+5;k<half;k+=9)rect(ctx,x+k,yy-2,5,1,theme.startsWith('nipa')?'#d7b67a':('#9bab91'))}
  rect(ctx,left-8,y-24,w+16,4,roofDark);rect(ctx,left-6,y-20,w+12,2,'#e1c092');rect(ctx,x-6,roofTop-4,12,3,'#d5ad72');
  rect(ctx,x-14,base,28,4,'#8c7150');rect(ctx,x-18,base+4,36,4,'#b0986a');
-
- if(theme==='hall'){rect(ctx,x-31,y-8,62,10,'#e8d29f');ctx.fillStyle='#5f6145';ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.fillText('BARANGAY HALL',x,y-1);line(ctx,right+7,y+25,right+7,y-35,'#c9c5a3',2);rect(ctx,right+8,y-35,17,6,'#395d87');rect(ctx,right+8,y-29,17,6,'#af5e47');poly(ctx,[[right+8,y-35],[right+14,y-29],[right+8,y-23]],'#f7e7b6')}
 }
 function drawBalete(){let x=943,y=310;oval(ctx,x,y+7,53,16,'#47674888');for(let i=-2;i<=2;i++){let dx=i*9;poly(ctx,[[x+dx,y],[x+dx-5,y-36],[x+dx*.8,y-69],[x+dx+9,y-55],[x+dx+5,y-11],[x+dx+18,y+10]],i%2?'#8e7552':'#6e593b');line(ctx,x+dx,y-46,x+dx+3,y-5,'#b49a69',2)}for(let [dx,dy,rx,ry] of [[-35,-49,30,22],[31,-49,36,25],[0,-72,41,29],[-16,-66,28,27],[17,-63,34,24]]){oval(ctx,x+dx,y+dy,rx,ry,'#315e47');oval(ctx,x+dx-2,y+dy-5,rx-2,ry-3,'#487d4b');oval(ctx,x+dx-9,y+dy-9,rx*.6,ry*.55,'#67994f')}for(let i=0;i<6;i++){let xx=x-35+i*14;line(ctx,xx,y-47,xx+(i%2?4:-4),y-9,'#a48c57',1.5)}
  if(s.time>=1080||s.spirit){for(let i=0;i<11;i++){let a=elapsed*.5+i*2.4;let xx=x+Math.sin(a)*(30+i*2),yy=y-20+Math.cos(a*1.2)*24;oval(ctx,xx,yy,6,6,'#d9ed7850');rect(ctx,xx-1,yy-1,3,3,'#f8ef99')}}
@@ -354,7 +355,7 @@ function drawPerson(n,isPlayer=false){
   // These residents stand on walkable paths. Keep the farmer visible
   // when passing directly behind someone at almost the same depth.
   const overlap=player.y<y&&y-player.y<19&&
-   (Math.abs(player.x-x)<15||(n.id==='nestor'||n.id==='lila'||n.id==='jun'||n.id==='mika')&&player.x>x&&player.x<x+45);
+   (Math.abs(player.x-x)<15||(n.id==='nestor'||n.id==='lila'||n.id==='jun'||n.id==='mika'||n.id==='tomas')&&player.x>x&&player.x<x+(n.id==='tomas'?54:45));
   if(overlap)ctx.globalAlpha=.48;
   drawNeighbour(n);
   if(overlap)ctx.globalAlpha=1;
@@ -400,7 +401,7 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
     const behind=owns(neighbours,n.id)&&Math.abs(player.x-p.x)<30&&
      player.y<p.y&&player.y>p.y-48;
     const top=behind?player.y:p.y;
-    label(n.name,p.x,top-(n.id==='cora'||n.id==='mika'?39:36));
+    label(n.name,p.x,top-(n.id==='tomas'?42:n.id==='cora'||n.id==='mika'?39:36));
     if(quest){
      if(n.id==='nestor')rect(ctx,p.x-4,top-56,8,10,'#59363a');
      rect(ctx,p.x-3,top-55,6,8,'#e8ba54');ctx.fillStyle='#694d2b';
@@ -424,8 +425,9 @@ function onBench(x,y){
  return x>=n.x+10&&x<=n.x+37&&y>=n.y-5&&y<=n.y+4;
 }
 function onStation(x,y){
- const cook=npcs[3],jun=npcs[4],mika=npcs[5];
- return onBench(x,y)||(x>=mika.x+16&&x<=mika.x+32&&y>=mika.y-5&&y<=mika.y+2)||
+ const cook=npcs[3],jun=npcs[4],mika=npcs[5],tomas=npcs[6];
+ return onBench(x,y)||(x>=tomas.x+10&&x<=tomas.x+43&&y>=tomas.y-5&&y<=tomas.y+2)||
+  (x>=mika.x+16&&x<=mika.x+32&&y>=mika.y-5&&y<=mika.y+2)||
   (x>=jun.x+12&&x<=jun.x+28&&y>=jun.y-5&&y<=jun.y+2)||
   (x>=cook.x+9&&x<=cook.x+25&&y>=cook.y-5&&y<=cook.y+3);
 }
@@ -463,7 +465,7 @@ function moveTo(goal,target){
   path=[];pending=null;interact(target);return;
  }
  const destination=garden||goal.type==='bamboo'?plotApproach(goal):{x:goal.x,y:goal.y};
- const id=(target||goal).id,besideStation=id==='nestor'||id==='jun'||id==='mika';
+ const id=(target||goal).id,besideStation=id==='nestor'||id==='jun'||id==='mika'||id==='tomas';
  if(target?.type==='npc'||besideStation){
   destination.y+=16;
   // Leave a clear sightline to the hands and the work surface.
@@ -515,7 +517,15 @@ window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='escape')
 // row under the toolbelt. Use the same anchor on resize and while following.
 let viewBias=0;
 function cameraTop(){
- return clamp(player.y-(vh/2-viewBias)/zoom,0,Math.max(0,H-vh/zoom));
+ // Ease up from the garden framing on approach so the roof lantern
+ // clears the tablet HUD. Keep the farmer above the controls.
+ let anchor=vh/2-viewBias;
+ if(vw>=744&&vh>=560&&anchor<420){
+  const approach=clamp((160-dist(player,npcs[6]))/100,0,1);
+  const room=Math.min(vh-168,394+clamp(player.y-560,0,20)*zoom);
+  anchor+=Math.max(0,room-anchor)*approach;
+ }
+ return clamp(player.y-anchor/zoom,0,Math.max(0,H-vh/zoom));
 }
 function resize(){
  const r=cvs.getBoundingClientRect();
@@ -601,11 +611,11 @@ function update(dt,now){
  else if(riverSpot(t)){[labelText,ic,hint]=fieldPrompt(t)}
  else if(t.type==='forage'){labelText='Gather';ic='hand'}else if(t.type==='npc'){labelText='Talk';ic='talk'}else if(t.type==='house'){labelText='Enter';ic='enter'}else if(t.type==='tree'){labelText='Explore';ic='charm'}}
  if($('hint').textContent!==hint)$('hint').textContent=hint;if($('actionLabel').textContent!==labelText)$('actionLabel').textContent=labelText;if($('actionIcon').dataset.icon!==ic){$('actionIcon').dataset.icon=ic;$('actionIcon').innerHTML=icon(ic)}
- let area=player.x>828?'The Balete Grove':player.x<400&&player.y<505?'Hacienda ng Sampaguita':player.y>400&&player.x>650?'Sampaguita River':player.y>420?'Barangay Gardens':'Barangay Plaza';if($('area').textContent!==area)$('area').textContent=area;
+ let area=dist(player,npcs[6])<65?'Barangay Hall':player.x>828?'The Balete Grove':player.x<400&&player.y<505?'Hacienda ng Sampaguita':player.y>400&&player.x>650?'Sampaguita River':player.y>420?'Barangay Gardens':'Barangay Plaza';if($('area').textContent!==area)$('area').textContent=area;
 }
 function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;update(dt,now);draw();if(now-lastAutosave>8000){save();lastAutosave=now}requestAnimationFrame(frame)}
 window.addEventListener('load',()=>{
- if(atlas.naturalWidth!==512||atlas.naturalHeight!==1184||ground.naturalWidth!==W||ground.naturalHeight!==H){
+ if(atlas.naturalWidth!==512||atlas.naturalHeight!==1344||ground.naturalWidth!==W||ground.naturalHeight!==H){
   $('loading').textContent='Village artwork unavailable. Reconnect and reload to try again.';
   return;
  }

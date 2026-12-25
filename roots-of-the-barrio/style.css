@@ -282,3 +282,22 @@
  #fieldFacts,#fieldBed{font-size:14px}
  #fieldNav .choice,#fieldActions .choice{font-size:14px;padding:6px}
 }
+
+/* The project uses native buttons inside the existing scrollable panel. */
+#portrait.tomas{background:#92cbb9}
+#parolArt{display:block;width:432px;max-width:100%;height:auto;margin:0 auto 12px;image-rendering:pixelated;box-shadow:0 0 0 2px #925033;border-radius:6px}
+#parolInfo,#parolActions{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#parolInfo{flex-wrap:wrap;font-size:15px;color:#395230}
+#parolTip{font-family:Georgia,serif;font-size:17px;line-height:1.3;min-height:2.6em;margin:8px 0}
+#parolActions .choice{padding:9px;width:auto;min-height:46px;margin:0;justify-content:center}
+#parolActions .primary{flex:1}
+#parolActions .choice[hidden]{display:none}
+#parolActions .primary:disabled{background:#e4d6af;color:#5a4a33;box-shadow:none;opacity:1}
+#bridgeNote{border-top:1px solid #c9ad77;margin-top:14px;padding-top:10px;color:#59422b;font-size:15px;line-height:1.4}
+@media(max-height:515px){#parolArt{width:288px}}
+@media(max-width:435px){
+ #parolInfo{font-size:14px;gap:2px}
+ #parolTip{min-height:3.9em;margin:6px 0;font-size:16px}
+ #parolActions .choice{font-size:14px;padding:6px}
+ #bridgeNote{font-size:14px}
+}
