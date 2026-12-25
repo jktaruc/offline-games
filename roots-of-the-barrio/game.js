@@ -69,6 +69,7 @@ function load(){
  return state;
 }
 let s=load(), player={x:s.x,y:s.y,dir:0,walk:false}, selected=s.tool, uiOpen=false, path=[], pending=null, keys={}, joy={x:0,y:0}, last=performance.now(), elapsed=0, camera={x:0,y:0}, zoom=2, vw=0,vh=0, toastTimer, questCollapsed=false, lastAutosave=0, pulse=0;
+air.rain=s.weather==='rain'?1:0;
 const houses=[
 {id:'home',x:278,y:242,w:106,h:73,theme:'nipa',name:'Your home',desc:'Rest & cook',door:{x:278,y:284}},
 {id:'shop',x:524,y:233,w:110,h:74,theme:'shop',name:'Cora’s sari-sari',desc:'Buy & sell',door:{x:524,y:276}},
@@ -371,8 +372,7 @@ function drawPerson(n,isPlayer=false){
 }
 function label(text,x,y,color='#fff4ce'){ctx.font='bold 8px system-ui';ctx.textAlign='center';let ww=ctx.measureText(text).width+8;rect(ctx,x-ww/2,y-9,ww,12,'#304a39dd');ctx.fillStyle=color;ctx.fillText(text,Math.round(x),Math.round(y))}
 function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRect(0,0,cvs.width,cvs.height);ctx.imageSmoothingEnabled=false;ctx.setTransform(zoom,0,0,zoom,-Math.round(camera.x*zoom),-Math.round(camera.y*zoom));ctx.drawImage(ground,0,0);
- // water ripples
- for(let i=0;i<24;i+=lowEffects?2:1){let y=140+i*28,x=772+Math.sin(y*.015)*12+(i*13%37)+Math.sin(elapsed*.9+i)*3;rect(ctx,x,y,6+(i%3)*3,1,'#c7fff2ae')}
+ drawWater();
  for(let i=0;i<s.plots.length;i++)drawPlot(s.plots[i],i);
  const target=gardenTarget();
  if(target?.type==='plot'&&!uiOpen)markPlot(target);
@@ -413,9 +413,9 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
  if(path.length){let t=path[path.length-1];ctx.strokeStyle='#fff4be';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(t.x,t.y,7+Math.sin(elapsed*5)*2,4,0,0,Math.PI*2);ctx.stroke()}
  if(target&&target.type!=='plot'&&!uiOpen&&!work?.target){oval(ctx,target.x,target.y+3,9,3,'#fff0b940');ctx.strokeStyle='#f9e3a4';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(target.x,target.y+3,9,4,0,0,Math.PI*2);ctx.stroke()}
  if(s.time>960)evening();
+ drawWeather();
  gardenEffects();
  ctx.setTransform(1,0,0,1,0,0);
- if(s.weather==='rain'){ctx.strokeStyle='#c6e0d866';ctx.lineWidth=1;for(let i=0;i<(lowEffects?28:80);i++){let x=(i*83+elapsed*220)%cvs.width,y=(i*111+elapsed*440)%cvs.height;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+6,y+13);ctx.stroke()}}
 }
 // Stations use a small ground footprint. A player saved at a station
 // before the prop existed must still be able to step away.
@@ -615,7 +615,7 @@ function update(dt,now){
 }
 function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;update(dt,now);draw();if(now-lastAutosave>8000){save();lastAutosave=now}requestAnimationFrame(frame)}
 window.addEventListener('load',()=>{
- if(atlas.naturalWidth!==512||atlas.naturalHeight!==1632||ground.naturalWidth!==W||ground.naturalHeight!==H){
+ if(atlas.naturalWidth!==512||atlas.naturalHeight!==1840||ground.naturalWidth!==W||ground.naturalHeight!==H){
   $('loading').textContent='Village artwork unavailable. Reconnect and reload to try again.';
   return;
  }

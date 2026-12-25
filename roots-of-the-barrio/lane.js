@@ -32,7 +32,8 @@ function drawTree({x,y,type}){
  sprite(type+'Base',x,y);
  ctx.save();
  if(player.y<y&&player.y>y-96&&Math.abs(player.x-x)<53)ctx.globalAlpha=.32;
- sprite(type,x,y);
+ const wind=sway(x,y);
+ sprite(wind?type+'Wind'+wind:type,x,y);
  ctx.restore();
 }
 function behindBamboo(b){

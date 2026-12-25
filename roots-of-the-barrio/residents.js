@@ -120,6 +120,7 @@ function advanceResidents(dt,now){
   if(conversation){conversation.ms+=ms;paintPortrait()}
   return;
  }
+ advanceAir(ms);
  for(const id of animatedResidents){
   if(gratitude?.id===id){
    gratitude.ms+=ms;

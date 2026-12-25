@@ -237,34 +237,47 @@ start('mangoBase',56,53,28,48)
 branch(27,44,28,6,12);branch(28,31,10,10,6);branch(28,35,45,11,7)
 for x in [11,18,28,46]:branch(x,46,29,35,5)
 for x in [9,19,37,45]:spray(x,48,5)
-start('mango',104,96,52,95)
-for x,y,r in [(54,35,30),(25,42,20),(78,42,20),(41,28,20),(62,23,20)]:
-    oval(x,y,r,r-5,leaf[0])
-for x,y,b in [(22,48,0),(46,51,1),(80,48,0),(66,40,1),(30,37,1),(14,33,1),
-              (85,33,1),(48,32,2),(23,24,2),(68,21,2),(41,14,2),(58,11,3)]:
-    for u,v in [(-13,10),(13,9),(-8,15),(8,14),(0,17)]:
-        frond(x,y,x+u,y+v+rand(-2,2),5,leaf,b)
-    for i in range(7):
-        a=x+rand(-9,9)
-        line(a,y+2,a+3,y,pick(leaf[b+2:b+4]),2)
-for x,y in [(19,54),(37,40),(59,56),(83,50),(64,25)]:fruit(x,y)
+# Replay the same leaf pattern in every pose and advance the terrain
+# generator by exactly one crown. Only the tips move around fixed branches.
+def sway_frames(paint):
+    state=rng.getstate()
+    for wind in range(-2,3):
+        rng.setstate(state)
+        paint(wind)
+def mango_crown(wind):
+    start('mango' if not wind else 'mangoWind'+str(wind),104,96,52,95)
+    for x,y,r in [(54,35,30),(25,42,20),(78,42,20),(41,28,20),(62,23,20)]:
+        oval(x,y,r,r-5,leaf[0])
+    for x,y,b in [(22,48,0),(46,51,1),(80,48,0),(66,40,1),(30,37,1),(14,33,1),
+                  (85,33,1),(48,32,2),(23,24,2),(68,21,2),(41,14,2),(58,11,3)]:
+        for u,v in [(-13,10),(13,9),(-8,15),(8,14),(0,17)]:
+            frond(x,y,x+u+wind,y+v+rand(-2,2)+round(wind*u/18),5,leaf,b)
+        for i in range(7):
+            a=x+rand(-9,9)
+            line(a,y+2,a+3,y,pick(leaf[b+2:b+4]),2)
+    for x,y in [(19,54),(37,40),(59,56),(83,50),(64,25)]:
+        fruit(x+round(wind*.6),y)
+sway_frames(mango_crown)
 start('palmBase',42,74,21,70)
 for j in range(10):
     x=18+j*j//9;y=65-j*6
     branch(x,y,x+1,y-5,7)
     line(x-3,y-4,x+4,y-5,bark[2],2)
 spray(23,71,9)
-start('palm',102,102,51,101)
-for u,v,bend,b in [(32,15,14,0),(-39,13,16,1),(17,-17,8,2),(-29,-19,9,2),
-                    (-44,-5,12,2),(39,-8,9,2),(-21,24,14,2),(16,23,13,1)]:
-    for i in range(12,0,-1):
-        t=i/12
-        x=60+round(u*t);y=37+round(v*t-bend*math.sin(t*math.pi))
-        a=4 if u>0 else -4
-        frond(x,y,x+a,y+rand(7,13),3,leaf,b)
-        line(x-a,y-1,x+1,y-2,leaf[b+3],2)
-for x,y in [(55,42),(65,43),(59,49)]:
-    oval(x,y,5,5,ink);oval(x,y,4,4,leaf[3]);oval(x-1,y-1,3,3,leaf[5])
+def palm_crown(wind):
+    start('palm' if not wind else 'palmWind'+str(wind),102,102,51,101)
+    for u,v,bend,b in [(32,15,14,0),(-39,13,16,1),(17,-17,8,2),(-29,-19,9,2),
+                        (-44,-5,12,2),(39,-8,9,2),(-21,24,14,2),(16,23,13,1)]:
+        for i in range(12,0,-1):
+            t=i/12
+            flex=round(wind*t*t)
+            x=60+round(u*t)+flex;y=37+round(v*t-bend*math.sin(t*math.pi))+flex*(1 if u<0 else -1)
+            a=4 if u>0 else -4
+            frond(x,y,x+a+wind,y+rand(7,13),3,leaf,b)
+            line(x-a,y-1,x+1,y-2,leaf[b+3],2)
+    for x,y in [(55,42),(65,43),(59,49)]:
+        oval(x,y,5,5,ink);oval(x,y,4,4,leaf[3]);oval(x-1,y-1,3,3,leaf[5])
+sway_frames(palm_crown)
 start('bamboo',48,58,24,54)
 for j in range(5):
     x=13+5*j
@@ -2905,9 +2918,102 @@ start('jasmine',9,9,4,4)
 sampaguita(4,4)
 
 
+# Riverbank. The pivot stays buried at the root as the stems flex.
+for wind in range(-2,3):
+    start('rush'+str(wind),32,31,16,27)
+    oval(16,28,10,2,'20494c78')
+    for x,h,bend in [(11,17,-3),(15,21,0),(20,14,2)]:
+        u=x+bend+wind*2
+        v=27-h+abs(wind)//2
+        line(x,27,x+bend//2,19,leaf[0],2)
+        line(x+bend//2,19,u,v,leaf[1],2)
+        line(x+bend//2,19,u,v,leaf[4])
+        box(u,v-6,1,5,'fff1a6')
+        box(u-1,v-4,3,7,'563442')
+        box(u-2,v-3,4,5,'7b3836')
+        box(u-1,v-4,2,5,'d17934')
+        box(u-1,v-4,1,3,'ffcd67')
+    for x,h,bend,b in [(12,13,-8,0),(14,16,-2,1),(19,14,6,1),(21,7,6,2),
+                       (16,12,4,2),(13,8,-6,2),(17,9,-2,3)]:
+        u=x+bend+wind
+        poly(leaf[b],x-2,28,x-2,22,u,27-h,x+2,23,x+1,28)
+        line(x,26,u,27-h,leaf[b+2])
+        box(u,26-h,1,2,leaf[b+3])
+
+# Three differently sized leaves, dark undersides and folded pink petals.
+for stage in range(4):
+    start('pads'+str(stage),29,19,14,13)
+    for x,y,r in [(6,7,4),(22,13,5),(11,12,7)]:
+        y+=int((x+stage)%4<2)
+        oval(x,y+1,r,r//2,'186573')
+        oval(x,y,r,r//2,'225941')
+        oval(x,y-1,r-1,r//2-1,leaf[3])
+        line(x-r+2,y-2,x+1,y-2,leaf[5])
+        line(x,y,x+r,y+1,'1b807a')
+        box(x-r+1,y+3,4,1,'9edfc5')
+    y=8-(stage==2)
+    for dx,dy in [(0,-3),(-3,-2),(3,-2),(-5,0),(5,0),(0,0)]:
+        poly('952e64',12,y+3,10+dx,y+dy-1,12+dx,y+dy-2,14+dx,y+dy-1,13,y+3)
+        line(12,y+1,12+dx,y+dy-2,'ff87a6',2)
+        box(11+dx,y+dy-2,2,1,'fff3cb')
+    box(11,y,3,2,'ffb848')
+    box(12,y-1,1,2,'fff590')
+
+# Expanding broken wavelets, with a crown and rebound at impact.
+for i,(r,h,alpha) in enumerate([(2,1,'ff'),(4,2,'ee'),(6,2,'d4'),(8,3,'b5'),
+                                (10,4,'95'),(11,4,'70'),(12,5,'50'),(13,5,'31')]):
+    start('rainRing'+str(i),27,16,13,9)
+    for sign in [-1,1]:
+        box(13-r//2,9+sign*h,r+1,1,'c4fff4'+alpha)
+        for side in [-1,1]:
+            x=13+side*r
+            line(x,9,x-side*max(1,r//3),9+sign*(h-1),'93e8eb'+alpha)
+    if i<3:
+        box(12,8,3,2,'cefffa'+alpha)
+        for side in [-1,1]:
+            x=13+side*(i+1)
+            line(x,8,x+side,6-i,'ecfff8')
+        box(13,6-i,1,2,'ffffff')
+for i in range(6):
+    start('riffle'+str(i),24,9,12,4)
+    size=[2,5,9,10,6,3][i]
+    box(9-size//2,4,size,1,'a0f6df')
+    box(13,6,size//2+1,1,'6de3dc')
+    box(5,5,3,1,'48cbd6')
+    if i in (2,3,4):
+        box(8,3,4,1,'fffacb')
+        if i==3:box(9,1,1,5,'ffffda')
+for i,h in enumerate([6,9,12]):
+    start('drizzle'+str(i),5,h,4,h-1)
+    for y in range(h):
+        box(4-(h-1-y)//3,y,1,1,'d2f6ff'+('48' if y<h//3 else '88' if y<h-2 else 'cc'))
+start('puddle',39,11,19,5)
+for x,y,r in [(18,5,13),(7,6,5),(24,3,7),(31,7,6)]:
+    oval(x,y+1,r,2,'ffe292')
+    oval(x,y,r,2,'95744d')
+    oval(x,y,r-1,1,'76b6b0')
+box(9,4,11,1,'d0ead3')
+box(14,6,7,1,'86cbca')
+box(3,5,5,1,'a5d1c4')
+box(30,6,3,1,'f9e4a2')
+box(19,2,8,1,'bce3cf')
+box(26,7,6,1,'a4dfd6')
+for i in range(5):
+    start('alitaptap'+str(i),23,23,11,11)
+    for r,a in [(11,11),(8,24),(6,41),(4,67),(2,126)]:
+        oval(11,11,r,r,'e2ff58'+format(round(a*(i+1)/5),'02x'))
+    box(10,10,2,2,'fff87f' if i>1 else 'dce97c')
+    if i>=2:
+        box(11,10,1,1,'fffff6')
+        box(12,9,1,2,'fff6b2')
+    if i==4:box(9,11,4,1,'ffffd5')
+    start('gleam'+str(i),13,9,6,4)
+    for x,y,w in [(3,1,5),(5,3,6),(2,5,5),(6,7,3)]:
+        box(x,y,w,1,'f9ff88'+format(25+i*31,'02x'))
+
 def pack():
     # Single PNG; DOM background positions and canvas use the very same metadata.
-    atlas=Image.new('RGBA',(512,1632))
+    atlas=Image.new('RGBA',(512,1840))
     meta={}
     # First-fit shelves, tallest first. Smaller frames fill the gaps so
     # the atlas can grow vertically without changing the UI scale.
@@ -3049,7 +3155,8 @@ def terrain():
             line(x+k,y,x+64-k,y,c)
     for i in range(470):
         y=rand(125,794);x=round(760+sin(y*.015)*12)+rand(4,53)
-        box(x,y,rand(2,9),1,pick(['72dad0','40bdbe','56cfc8']))
+        box(x,y,rand(2,9),1,pick(['4ac4bf','33afb4','43b8bc']))
+    banks=[]
     for y in range(165,790,11):
         if abs(y-329)<26:continue
         side=pick([-1,1]);x=round(792+sin(y*.015)*12)
@@ -3060,7 +3167,8 @@ def terrain():
         u=x+side*rand(39,48)
         spray(u,y,9)
         if rand(0,2)==1:
-            for k in [-4,1,5]:
-                line(u+k,y,u+k+1,y-16,leaf[1]);box(u+k,y-19,3,7,bark[2])
+            banks.append([u,y])
     im.convert('RGB').save(ROOT/'ground.png',optimize=True)
+    with (ROOT/'frames.js').open('a') as meta:
+        meta.write('const BANKS='+json.dumps(banks,separators=(',',':'))+';\n')
 if __name__=='__main__':terrain()

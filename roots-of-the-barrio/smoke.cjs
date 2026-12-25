@@ -5,7 +5,7 @@ const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),mea
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','diwata.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','diwata.js','environment.js','residents.js','kitchen.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -722,6 +722,43 @@ for(const offering of [false,true]){
 run(atBalete+'s.spirit=true;s.time=480;add("flower",2);folklore();vigil.action.onclick();advanceResidents(1)');
 assert(run('s.time===495&&s.energy===65&&s.coins===150&&amt("flower")===1&&!amt("charm")'));
 console.log('PASS: dusk and bridge gates, range, 999/1000 ms, promise, flower, old v1, late and hidden frames, cancellation, revalidation, one write and 30/60/120 Hz.');
+// World weather uses visible time, independent of the farmer's movement
+// step and the number of frames drawn. It cannot deliver a second reward.
+run('closePanel();'+startWalk+'s.day=3;air.rain=0;air.ms=0;sleep()');
+assert(run('s.day===4&&s.weather==="rain"&&s.plots[0].watered&&air.rain===0'));
+const wetSave=run('JSON.stringify(s)');
+for(const hz of [30,60,120]){
+ run('air.ms=0;air.rain=0;lastChoreFrame=undefined');
+ run('for(let i=0;i<'+hz*2+';i++)advanceResidents(1/'+hz+')');
+ assert(run('Math.abs(air.ms-2000)<1e-6&&air.rain===1'));
+}
+run('air.ms=0;air.rain=0;advanceResidents(0,50);advanceResidents(.05,750)');
+assert(run('air.ms===700&&air.rain===.5'));
+run('document.hidden=true;advanceResidents(.05,5000);document.hidden=false;advanceResidents(.02,9800)');
+assert.equal(run('air.ms'),720);
+run('uiOpen=true;advanceResidents(.05,10000);uiOpen=false');
+assert.equal(run('air.ms'),720);
+assert.equal(run('JSON.stringify(s)'),wetSave);
+run('sleep();advanceAir(1401)');
+assert(run('s.day===5&&s.weather==="sun"&&air.rain===0&&s.plots[0].growth===2'));
+run('var seenWeather=[],realSprite=sprite;sprite=(...args)=>seenWeather.push(args)');
+for(const [ms,key] of [[0,'drizzle2'],[159,'drizzle2'],[160,'rainRing0'],[223,'rainRing0'],[224,'rainRing1'],[671,'rainRing7'],[672,null]]){
+ run('seenWeather=[];drawDrop(791,425,'+ms+')');
+ assert.equal(run('seenWeather[0]?.[0]??null'),key);
+ if(ms>=160&&key)assert(run('seenWeather[0][1]===791&&seenWeather[0][2]===425'));
+}
+run('camera={x:672,y:312};zoom=2;vw=1024;vh=648;air.rain=1;air.ms=2400;s.time=1020;seenWeather=[];drawFireflies()');
+assert.equal(run('seenWeather.length'),0);
+for(const low of [true,false]){
+ run('lowEffects='+low+';s.time=1100;seenWeather=[];drawWater();drawWeather()');
+ for(const name of ['rush','pads','rainRing','drizzle','riffle','alitaptap','gleam']){
+  assert(run('seenWeather.some(([key])=>key.startsWith("'+name+'"))'),name);
+ }
+ assert(run('seenWeather.every(([key])=>!!FRAMES[key])'));
+}
+assert(run('shallows.every(([x,y])=>Math.abs(x-streamX(y))<=19&&Math.hypot(x-landing.x,y-landing.y)>22)'));
+run('sprite=realSprite;air.rain=0;air.ms=0');
+console.log('PASS weather transition, 30/60/120 Hz, interruptions, crop day, rain contacts, daylight, both effect levels and clear casting area.');
 run('closePanel();s='+questSave+';player.x=s.x;player.y=s.y;selectTool(s.tool)');
 
 // A partial v1 retains progress and unknown extension fields on every load.
