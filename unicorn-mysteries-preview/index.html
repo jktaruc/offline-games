@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
 <!-- ronin-touch:start -->
-<script type="application/json" id="ronin-touch-config">{"surfaces":"#game > canvas, .controls, .stick, .controls button, .studio, .party, .garden","tap":".cover button, dialog button, .playroom button","freePage":true}</script>
+<script type="application/json" id="ronin-touch-config">{"surfaces":"#game > canvas, .controls, .stick, .controls button, .studio, .party, .garden","tap":".cover button, dialog button, .playroom button, .pet-garden button","freePage":true}</script>
 <script>
 /* Ronin Lab mobile input. No input emulation on normal gestures.
    Opt into surfaces/controls, never the whole document or a scrollable menu. */
@@ -257,7 +257,7 @@
     <title>The Unicorn Mysteries • Together We Shine</title>
     <link rel="icon" href="./star.svg" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <script type="module" crossorigin src="./assets/index-c6930064fd01.js"></script>
+    <script type="module" crossorigin src="./assets/index-ae3b5cc6576f.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-C-VrR0Lh.css">
     <meta name="referrer" content="no-referrer" />
     <style>
@@ -269,6 +269,10 @@
         font:inherit; font-size:max(16px,1em); line-height:1.35; resize:vertical; touch-action:auto;
       }
       #personalise :is(input, textarea):focus { outline:3px solid #9046bb }
+      .name-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px }
+      #personalise .name-grid label { margin:0; min-width:0; font-size:max(16px,.94em); align-content:end }
+      #personalise .name-grid input { min-width:0; padding:8px }
+      #personalise .name-grid label:nth-child(5) { grid-column:1 / -1 }
       #personalise p { margin:4px 0 8px; font-size:.94em }
       #personalise .stack { gap:8px; margin-top:12px }
       #personalise [role=status]:empty { display:none }
@@ -276,6 +280,7 @@
       .birthday-letter .message { white-space:pre-wrap; overflow-wrap:anywhere }
       .controls [data-act=switch] { max-width:36vw; white-space:normal; overflow-wrap:anywhere }
     </style>
+    <link rel="stylesheet" href="./pets.css" />
   </head>
   <body>
     <main id="game">
@@ -286,10 +291,16 @@
     <dialog id="personalise" aria-labelledby="personalise-title">
       <div class="small">✦ &nbsp; Only in this browser &nbsp; ✦</div>
       <h2 id="personalise-title" tabindex="-1" autofocus>Make it yours</h2>
-      <p>Optional nickname and birthday letter</p>
-      <label>Player name
-        <input data-ronin-native maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" />
-      </label>
+      <p>Type each name or paste all seven into Player, separated by commas.</p>
+      <div class="name-grid">
+        <label>Player<input data-role="player" data-ronin-native maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" /></label>
+        <label>Baby<input data-role="baby" data-ronin-native maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" /></label>
+        <label>Mom<input data-role="mother" data-ronin-native maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" /></label>
+        <label>Dad<input data-role="father" data-ronin-native maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" /></label>
+        <label>Ginger cat<input data-role="cat" data-ronin-native maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" /></label>
+        <label>Brown Shih Tzu<input data-role="brown" data-ronin-native maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" /></label>
+        <label>Black Shih Tzu<input data-role="black" data-ronin-native maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" /></label>
+      </div>
       <label>Birthday message
         <textarea data-ronin-native maxlength="360" rows="3" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
       </label>

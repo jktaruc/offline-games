@@ -1,4 +1,4 @@
-const files=["./","./personalise.js","./credits.txt","./icon.png","./index.html","./manifest.webmanifest","./star.svg","./assets/index-c6930064fd01.js","./assets/index-C-VrR0Lh.css"],version="9f6d2d0f5f2c46-input2";
+const files=["./","./pets.js","./pets.css","./personalise.js","./credits.txt","./icon.png","./index.html","./manifest.webmanifest","./star.svg","./assets/index-ae3b5cc6576f.js","./assets/index-C-VrR0Lh.css"],version="348cc070f232f9-input2";
 const prefix = 'shine:demo:production:' + self.registration.scope + ':',
   name = prefix + version
 self.addEventListener('install', (e) =>

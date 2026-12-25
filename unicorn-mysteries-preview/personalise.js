@@ -1,72 +1,129 @@
-// Device settings for this preview only. Never part of a story slot or its export.
+// This device profile is independent of all three story slots and their exports.
 const key = 'unicorn-mysteries-preview:personalise:v1'
 const form = document.querySelector('#personalise')
-const player = form.querySelector('input')
+const fields = [...form.querySelectorAll('[data-role]')]
+const player = fields[0]
 const letter = form.querySelector('textarea')
 const status = form.querySelector('[role=status]')
-let cast, original, message = ''
+const defaults = { cat: 'Maple', brown: 'Biscuit', black: 'Soot' }
+const roles = ['player', 'father', 'mother', 'baby']
+const cast = []
+let profile = {}
 
-// The game also uses names in button markup. Validate stored values on every load.
 function valid(value) {
-  return typeof value === 'string' && value.length <= 12 &&
-    /^\p{L}[\p{L}\p{M}’'-]*$/u.test(value)
+  return typeof value === 'string' && value.length <= 12 && /^\p{L}[\p{L}\p{M}’'-]*$/u.test(value)
 }
 
-export function publicCast(defaults) {
-  original = defaults[0]
-  cast = defaults.slice()
+function display(role) {
+  return profile[role] || defaults[role]
+}
+
+function syncCast() {
+  roles.forEach((role, i) => {
+    cast[i] = display(role)
+  })
+}
+
+export function publicCast(original) {
+  roles.forEach((role, i) => {
+    defaults[role] = original[i]
+  })
   try {
-    const profile = JSON.parse(localStorage.getItem(key))
-    if (valid(profile?.player)) cast[0] = profile.player
-    if (typeof profile?.message === 'string') message = profile.message.slice(0, 360)
-  } catch { /* Use the fictional defaults if the browser blocks storage. */ }
+    const saved = JSON.parse(localStorage.getItem(key))
+    for (const role of Object.keys(defaults)) {
+      if (valid(saved?.[role])) profile[role] = saved[role]
+    }
+    if (typeof saved?.message === 'string') profile.message = saved.message.slice(0, 360)
+  } catch {
+    /* The fictional cast is also available without storage. */
+  }
+  syncCast()
   return cast
 }
 
-function greeting(name) {
-  return 'Happy birthday, ' + name + '! Seven stars are shining because you helped your friends find their way home.'
+export function petNames() {
+  return ['cat', 'brown', 'black'].map(display)
 }
 
-// The letter view sets textContent, including when it reads a saved message.
+function greeting(name) {
+  return (
+    'Happy birthday, ' +
+    name +
+    '! Seven stars are shining because you helped your friends find their way home.'
+  )
+}
+
 export function birthdayLetter() {
-  return message || greeting(cast[0])
+  return profile.message || greeting(cast[0])
 }
 
 function preview() {
-  letter.placeholder = greeting(player.value.trim() || original)
+  letter.placeholder = greeting(player.value.trim() || defaults.player)
 }
 
-document.addEventListener('click', event => {
+document.addEventListener('click', (event) => {
   if (!event.target.closest('#open-personalise')) return
-  player.placeholder = original
-  player.value = cast[0] === original ? '' : cast[0]
-  letter.value = message
+  for (const field of fields) {
+    const role = field.dataset.role
+    field.placeholder = defaults[role]
+    field.value = display(role) === defaults[role] ? '' : display(role)
+  }
+  letter.value = profile.message || ''
   status.textContent = ''
   preview()
   form.showModal()
   form.scrollTop = 0
 })
 
-function apply(reset) {
-  const name = reset ? original : player.value.trim().normalize('NFC') || original
-  if (!valid(name)) {
-    status.textContent = 'Try a short first name with letters, apostrophes or hyphens.'
-    player.focus()
+// Accept a single deliberate paste, including on Safari. Never request clipboard access.
+player.addEventListener('paste', (event) => {
+  const text = event.clipboardData?.getData('text/plain') || ''
+  if (!text.includes(',')) return
+  event.preventDefault()
+  const names = text.split(',').map((n) => n.trim().normalize('NFC'))
+  if (![4, 7].includes(names.length) || !names.every(valid)) {
+    status.textContent = 'Paste four or seven short names, separated by commas.'
     return
   }
-  const text = reset ? '' : letter.value.trim()
+  names.forEach((name, i) => {
+    fields[i].value = name
+  })
+  status.textContent = 'Check the names, then save.'
+  preview()
+})
+
+function apply(reset) {
+  const next = {}
+  if (!reset) {
+    for (const field of fields) {
+      const name = field.value.trim().normalize('NFC')
+      if (name && !valid(name)) {
+        status.textContent = 'Use up to 12 letters, apostrophes or hyphens per name.'
+        field.focus()
+        return
+      }
+      if (name) next[field.dataset.role] = name
+    }
+    next.message = letter.value.trim()
+  }
   try {
     if (reset) localStorage.removeItem(key)
-    else localStorage.setItem(key, JSON.stringify({ player: name, message: text }))
+    else localStorage.setItem(key, JSON.stringify(next))
   } catch {
     status.textContent = 'Your browser blocked this change. Check storage settings.'
     return
   }
-  cast[0] = name
-  message = text
+  profile = next
+  syncCast()
   form.close()
   const button = document.querySelector('#open-personalise')
-  button.textContent = reset ? 'Personalise · Reset to ' + original : 'Personalise · ' + name
+  const garden = button.closest('.pet-garden')
+  if (garden) {
+    garden.dispatchEvent(new Event('names-changed'))
+    button.focus()
+    return
+  }
+  button.textContent = reset ? 'Personalise · Reset to ' + cast[0] : 'Personalise · ' + cast[0]
   button.focus()
 }
 
@@ -74,4 +131,7 @@ player.addEventListener('input', preview)
 form.querySelector('[data-apply]').onclick = () => apply(false)
 form.querySelector('[data-clear]').onclick = () => apply(true)
 form.querySelector('[data-back]').onclick = () => form.close()
-form.onclose = () => { player.value = letter.value = letter.placeholder = '' }
+form.onclose = () => {
+  for (const field of fields) field.value = ''
+  letter.value = letter.placeholder = ''
+}
