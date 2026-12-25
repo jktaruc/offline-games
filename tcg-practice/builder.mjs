@@ -1,12 +1,11 @@
 import { cards, engine, starters } from './cards.mjs'
 import { parse, serialize } from './decks.mjs'
 import { icon } from './icons.mjs'
-import { imageURL } from './artwork.mjs'
 
 const { errors } = engine
 const count = (d) => Object.values(d.list).reduce((a, b) => a + b, 0)
 export function editor({ app, header, inspect, art, esc, btn, dialog, close, library, commit, exit }) {
-  let draft, source, editing, dirty, query, filter, showDeck
+  let draft, source, editing, dirty, query, filter
   const el = (id) => document.getElementById(id)
   function open(index) {
     source = index
@@ -17,7 +16,6 @@ export function editor({ app, header, inspect, art, esc, btn, dialog, close, lib
         : JSON.parse(JSON.stringify(library[index]))
     if (index >= 0 && index < starters.length) draft.name += ' copy'
     dirty = false
-    showDeck = index >= 0 && !!imageURL(draft.leader)
     query = ''
     filter = 'All'
     draw()
@@ -27,20 +25,9 @@ export function editor({ app, header, inspect, art, esc, btn, dialog, close, lib
     app.innerHTML =
       header(btn(icon('back') + 'Match Setup', 'build:exit')) +
       `
-      <main class="builder${showDeck ? ' showingDeck' : ''}">
+    <main class="builder">
       <div class="flex"><h1>Deck Builder</h1><div class="tools">
       ${btn('Import', 'build:import')}${btn('Export', 'build:export')}</div></div>
-      <div class="deckSwitch" role="group" aria-label="Deck Builder view">
-        ${btn('Cards', 'build:cards', '', 'aria-pressed="' + !showDeck + '"')}
-        ${btn('Deck · <span id="total"></span>', 'build:deck', '', 'aria-pressed="' + showDeck + '"')}
-      </div>
-      <div class="collection">
-        <div class="flex"><strong id="deckName"></strong>
-        ${btn(icon('image') + 'Artwork', 'artwork')}</div>
-        <div id="stacks"></div>
-        <div class="tools">${btn('Edit cards', 'build:edit')}${btn('Save deck', 'build:gallerySave', 'primary', 'id="gallerySave"')}</div>
-        <p id="deckIssue" role="status"></p>
-      </div>
       <div class="workspace">
       <aside>
         <div class="flex"><small>Deck library</small>${btn('+ New', 'build:new')}</div>
@@ -112,39 +99,11 @@ export function editor({ app, header, inspect, art, esc, btn, dialog, close, lib
     if (library.some((d, i) => (i !== source || !editing) && d.name.toLowerCase() === name.toLowerCase()))
       issues.push('Choose a unique deck name.')
     el('count').textContent = n + ' / 50'
-    el('total').textContent = n
-    el('deckName').textContent = name || 'New deck'
-    el('deckIssue').textContent = issues.join(' ')
-    el('gallerySave').disabled = !!issues.length
-    el('gallerySave').textContent = editing ? 'Save changes' : 'Save deck'
     el('progress').firstChild.style.width = Math.min(100, n * 2) + '%'
     el('errors').textContent = issues.join(' ') || 'Practice only · 4 copies maximum'
     el('saveDeck').disabled = !!issues.length
   }
-  function quantities(c) {
-    const n = draft.list[c.id] || 0
-    return `<div class="flex copies">${btn('−', 'build:minus:' + c.id, '', `aria-label="Remove ${c.name}" ${n ? '' : 'disabled'}`)}<b>${n}</b>${btn('+', 'build:plus:' + c.id, '', `aria-label="Add ${c.name}" ${n >= 4 ? 'disabled' : ''}`)}</div>`
-  }
-  function stack(c) {
-    const n = c.leader ? 1 : draft.list[c.id]
-    const badge = c.leader ? 'Leader' : '×' + n
-    const caption = imageURL(c.id)
-      ? ''
-      : `<span class="stackTitle">${c.short}<small>${c.leader ? c.life + ' LIFE' : 'Cost ' + c.cost} · ${c.event ? 'Event' : c.power}</small></span>`
-    return btn(
-      '<i></i>'.repeat(n - 1) + `<span class="stackFace">${art(c)}${caption}</span><b>${badge}</b>`,
-      'build:inspect:' + c.id,
-      'stack' + (c.leader ? ' stackLeader' : ''),
-      `aria-label="${c.name} · ${c.id} · ${badge}"`
-    )
-  }
   function grid() {
-    status()
-    if (showDeck) {
-      const entries = Object.values(cards).filter((c) => draft.list[c.id])
-      el('stacks').innerHTML = stack(cards[draft.leader]) + entries.map(stack).join('')
-      return
-    }
     const pool = Object.values(cards).filter(
       (c) =>
         !c.leader &&
@@ -159,11 +118,13 @@ export function editor({ app, header, inspect, art, esc, btn, dialog, close, lib
     el('grid').innerHTML =
       pool
         .map((c) => {
+          const n = draft.list[c.id] || 0
           return `<article class="Tide">${btn(art(c) + `<span><b>${c.name}</b><small>${c.id} · ${c.skill || 'Ally'}</small></span>`, 'build:inspect:' + c.id, 'thumb')}
       <div class="numbers">Cost ${c.cost} <i></i> ${c.event ? 'Counter +' + c.amount : 'Power ' + c.power + ' · +' + c.counter}</div>
-      ${quantities(c)}</article>`
+      <div class="flex">${btn('−', 'build:minus:' + c.id, '', `aria-label="Remove ${c.name}" ${n ? '' : 'disabled'}`)}<b>${n}</b>${btn('+', 'build:plus:' + c.id, '', `aria-label="Add ${c.name}" ${n >= 4 ? 'disabled' : ''}`)}</div></article>`
         })
         .join('') || '<p>No matching cards.</p>'
+    status()
   }
   function check(to) {
     if (!dirty) return go(to)
@@ -186,13 +147,7 @@ export function editor({ app, header, inspect, art, esc, btn, dialog, close, lib
         close()
         return swap(id)
       case 'inspect':
-        return inspect(id, cards[id].leader ? '' : quantities(cards[id]))
-      case 'edit':
-      case 'cards':
-      case 'deck':
-        showDeck = cmd === 'deck'
-        draw()
-        return window.scrollTo(0, 0)
+        return inspect(id)
       case 'duplicate':
         editing = false
         source = -1
@@ -206,11 +161,8 @@ export function editor({ app, header, inspect, art, esc, btn, dialog, close, lib
         if (n) draft.list[id] = n
         else delete draft.list[id]
         dirty = true
-        grid()
-        if (document.querySelector('#overlay .copies')) command('inspect', id)
-        return
+        return grid()
       }
-      case 'gallerySave':
       case 'save':
         if (!el('saveDeck').disabled)
           commit({ ...draft, name: draft.name.trim() }, editing ? source : library.length)
@@ -232,7 +184,6 @@ export function editor({ app, header, inspect, art, esc, btn, dialog, close, lib
         dirty = true
         query = ''
         filter = 'All'
-        showDeck = true
         close()
         return draw()
       }

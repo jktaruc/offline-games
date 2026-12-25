@@ -2,7 +2,6 @@ import { editor } from './builder.mjs'
 import { cards, starters, engine } from './cards.mjs'
 const { start, step, decision, errors } = engine
 import { choose } from './policy.mjs'
-import { imageURL, artwork, printCount, restoreArtwork, applyArtwork, removeArtwork } from './artwork.mjs'
 import { icon } from './icons.mjs'
 
 const app = document.querySelector('#app'),
@@ -48,96 +47,26 @@ function header(links) {
 function dialog(title, body) {
   clearTimeout(timer)
   overlay.innerHTML = `<div class="shade"><section role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="flex"><h2>${esc(title)}</h2>${tool('close', 'close', 'Close')}</div>${body}</section></div>`
-  if (overlay.querySelector('.facsimile')) overlay.querySelector('section').classList.add('cardViewer')
   overlay.querySelector('button').focus()
 }
 function close() {
-  if (overlay.querySelector('[aria-busy="true"]')) return
   overlay.innerHTML = ''
   if (page === 'table') schedule()
 }
 function settings() {
   dialog(
     'Settings',
-    btn('Card artwork<strong>' + artStatus() + '</strong>', 'artwork', 'wide') +
-      Object.entries({ hints: 'Highlight legal moves', motion: 'Card animations', why: 'Explain AI moves' })
-        .map(([k, v]) =>
-          btn(
-            v + '<strong>' + (pref[k] ? 'On' : 'Off') + '</strong>',
-            'set:' + k,
-            'wide ' + (pref[k] ? 'on' : '')
-          )
+    Object.entries({ hints: 'Highlight legal moves', motion: 'Card animations', why: 'Explain AI moves' })
+      .map(([k, v]) =>
+        btn(
+          v + '<strong>' + (pref[k] ? 'On' : 'Off') + '</strong>',
+          'set:' + k,
+          'wide ' + (pref[k] ? 'on' : '')
         )
-        .join('')
+      )
+      .join('')
   )
 }
-function artStatus() {
-  if (!imageURL('OP17-079')) return 'Default'
-  return artwork.saved ? 'Saved here' : 'This tab'
-}
-
-function artworkDialog(message = '') {
-  const active = !!imageURL('OP17-079')
-  const sample = ['OP17-079', 'OP17-086', 'OP17-095'].map((id) => art(cards[id])).join('')
-  const status = active
-    ? artwork.saved
-      ? 'Saved in this browser'
-      : 'Active until you reload'
-    : 'Default illustrations'
-  dialog(
-    'Card artwork',
-    `
-    <div class="artworkPanel">
-      <div class="artSummary"><div class="artSamples">${sample}</div>
-        <div><small>${active ? printCount + ' cards · Elbaph' : 'Elbaph Luffy'}</small><h3>${status}</h3></div>
-      </div>
-      <p>${
-        active
-          ? 'Open Deck Builder to see your full deck. Tap a card to read it or change the quantity.'
-          : 'Choose the six-page Elbaph Luffy PDF in Files. All 20 card images are matched automatically.'
-      }</p>
-      <p class="privacyNote">Nothing is uploaded. Saved images are kept in this browser’s site data. Clearing site data or leaving private browsing can erase them.</p>
-      <div role="status" id="artStatus">${esc(message || artwork.error)}</div>
-      ${
-        active
-          ? ''
-          : `<label class="rememberArt"><input type="checkbox" id="rememberArt" data-ronin-native checked>Remember artwork in this browser</label>
-        <label class="fileChoice primary">${icon('image')} Choose PDF
-          <input type="file" id="artFile" data-ronin-native accept=".pdf,application/pdf" aria-label="Choose PDF">
-        </label>`
-      }
-      ${active && page === 'setup' ? btn(icon('cards') + 'View deck', 'builder', 'wide primary') : ''}
-      ${active ? btn('Done', 'close', page === 'setup' ? 'wide' : 'wide primary') : ''}
-      ${active || artwork.saved ? btn('Remove local artwork', 'forgetArt', 'wide removeArt') : ''}
-    </div>`
-  )
-  const input = overlay.querySelector('#artFile')
-  if (input)
-    input.onchange = () => {
-      const file = input.files[0]
-      const remember = overlay.querySelector('#rememberArt').checked
-      if (file) changeArtwork(() => applyArtwork(file, remember))
-    }
-}
-
-async function changeArtwork(update) {
-  const panel = overlay.querySelector('section')
-  panel.setAttribute('aria-busy', 'true')
-  panel.querySelectorAll('input,button').forEach((el) => (el.disabled = true))
-  panel.querySelector('#artStatus').textContent = 'Updating local artwork…'
-  try {
-    await update()
-    render()
-    artworkDialog()
-  } catch (err) {
-    artworkDialog(
-      err instanceof DOMException
-        ? 'Could not access the file or browser storage. Check Files and Safari settings and try again.'
-        : err.message
-    )
-  }
-}
-
 function rules() {
   dialog(
     'How to play',
@@ -147,31 +76,24 @@ function rules() {
     <h3>Battle</h3><p>Choose an active attacker and tap Attack, then the opposing Leader or a rested Character. A newly played Character needs Rush. A ready Blocker can redirect the attack. Counters raise power for this battle. Pass to resolve. Ties favor the attacker.</p>
     <p>Defeated Characters go to trash. A hit on a Leader moves a Life card to hand unless you choose its Trigger.</p>
     <h3>Black Luffy · OP17-079</h3><p>${cards['OP17-079'].text} The table shows current cost. Tap View for the printed cost. DON!! never increases cost.</p>
-    <p>Choose Card artwork in Settings to use the Elbaph PDF on this device. Tournament restrictions are unverified. The match saves after each choice.</p>`
+    <p>Local practice using the supplied Elbaph list and original illustrations. Tournament restrictions are unverified. The match saves after each choice.</p>`
   )
 }
 const palette = (side) => (side ? 'Ember' : 'Tide')
 function art(c, side = 0) {
-  const src = imageURL(c.id)
-  if (src)
-    return `<span role="img" aria-label="${c.id}" data-print="${c.id}" class="art localPrint${c.leader ? ' hero' : ''}" style="background-image:url('${src}')"></span>`
   if (c.leader) return '<span class="art hero ' + palette(side) + '"></span>'
   const x = c.art % 4,
     y = Math.floor((c.art % 16) / 4)
   return `<span class="art ${palette(c.art >= 16)}" style="background-position:${(100 * x) / 3}% ${(100 * y) / 3}%"></span>`
 }
 function inspect(id, unitInfo = '', side = 0) {
-  const c = cards[id],
-    original = !!imageURL(id)
-  const face = original
-    ? btn(art(c), 'zoom', 'facsimile', 'aria-label="Enlarge original card" aria-pressed="false"')
-    : art(c, side)
+  const c = cards[id]
   dialog(
     c.name,
-    `<div class="view ${palette(side)}">${face}<div><small>${c.color} · ${id}</small>
+    `<div class="view ${palette(side)}">${art(c, side)}<div><small>${c.color} · ${id}</small>
     <h3>${c.leader ? 'Leader · ' + c.life + ' Life' : 'Cost ' + c.cost} · ${c.event ? 'Event' : 'Power ' + c.power}</h3>
     ${c.attribute}${c.counter ? ' · Counter +' + c.counter : ''}
-    <p>${c.traits}</p><p>${c.text}</p>${unitInfo}${original ? btn(icon('eye') + 'Enlarge card', 'zoom') : ''}</div></div>`
+    <p>${c.traits}</p><p>${c.text}</p>${unitInfo}</div></div>`
   )
 }
 const library = starters.concat(read('decks', []))
@@ -234,10 +156,7 @@ function group(title, key, options) {
 function setup() {
   const active = game && game.winner === null
   app.innerHTML =
-    header(
-      btn(icon('image') + '<span>Artwork</span>', 'artwork', 'openArt', 'aria-label="Card artwork"') +
-        btn(icon('cards') + 'Deck Builder', 'builder', 'openBuilder')
-    ) +
+    header(btn(icon('cards') + 'Deck Builder', 'builder', 'openBuilder')) +
     `
   <main class="setup">
   <h1><i></i>Match Setup<i></i></h1>
@@ -392,7 +311,7 @@ function effectDialog() {
     const c = cards[v.pending]
     return dialog(
       'Your Life · ' + c.short,
-      `${imageURL(c.id) ? `<div class="triggerPrint">${art(c)}<p>${c.text}</p></div>` : `<p>${c.text}</p>`}${btn('Take into hand', 'do:take')} ${btn('Activate Trigger', 'do:activate', 'primary')}`
+      `<p>${c.text}</p>${btn('Take into hand', 'do:take')} ${btn('Activate Trigger', 'do:activate', 'primary')}`
     )
   }
   const c = cards[e.id],
@@ -689,26 +608,6 @@ document.addEventListener('click', (e) => {
   const [cmd, arg, id] = el.dataset.cmd.split(':')
   const i = Number(sel.split('-')[1])
   switch (cmd) {
-    case 'zoom': {
-      const section = overlay.querySelector('section')
-      const zoom = section.classList.toggle('magnified')
-      const face = section.querySelector('.facsimile')
-      face.setAttribute('aria-pressed', String(zoom))
-      face.setAttribute('aria-label', zoom ? 'Return to card details' : 'Enlarge original card')
-      section.scrollTop = 0
-      return
-    }
-    case 'artwork':
-      return artworkDialog()
-    case 'forgetArt':
-      return dialog(
-        'Remove local artwork?',
-        '<p>Restore the default illustrations and delete the card images saved in this browser. Your PDF, decks and match stay intact.</p><div id="artStatus" role="status"></div>' +
-          btn('Remove artwork', 'removeArt', 'wide primary') +
-          btn('Keep artwork', 'artwork', 'wide')
-      )
-    case 'removeArt':
-      return changeArtwork(removeArtwork)
     case 'close':
       return close()
     case 'rules':
@@ -760,21 +659,13 @@ document.addEventListener('click', (e) => {
           .map((h) => '<p>' + h.turn + ' · ' + (h.who ? 'AI' : 'You') + ' · ' + h.msg + '</p>')
           .join('') || '<p>No moves yet.</p>'
       )
-    case 'print':
-      return inspect(arg)
     case 'discard':
       return dialog(
         'Trash',
         game.seats[arg].trash
           .slice()
           .reverse()
-          .map((id) =>
-            btn(
-              art(cards[id]) + '<span>' + cards[id].name + '<small>' + id + '</small></span>' + icon('eye'),
-              'print:' + id,
-              'wide deckrow Tide'
-            )
-          )
+          .map((id) => '<p>' + cards[id].name + ' · ' + id + '</p>')
           .join('') || '<p>Empty</p>'
       )
     case 'pick':
@@ -807,16 +698,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && overlay.firstChild) close()
 })
-function openLinkedArtwork() {
-  if (location.hash !== '#artwork') return
-  artworkDialog()
-  history.replaceState(null, '', location.pathname + location.search)
-}
-restoreArtwork().then(() => {
-  render()
-  openLinkedArtwork()
-  window.addEventListener('hashchange', openLinkedArtwork)
-})
+render()
 if (location.protocol !== 'file:' && 'serviceWorker' in navigator)
   navigator.serviceWorker.register('./sw.js').catch(() => {
     document.querySelector('#notice').textContent = 'Offline cache unavailable.'
