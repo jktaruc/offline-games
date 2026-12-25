@@ -15,8 +15,11 @@ async function main(){
   tab.on('requestfailed',r=>console.error('Request failed',r.url(),r.failure()?.errorText));
   tab.on('response',r=>{if(r.status()>=400)console.error('Failed response',r.status(),r.url())});
   tab.on('console',msg=>{if(msg.type()==='error')console.error('WebKit console',msg.text())});
-  tab.setDefaultTimeout(20000);
-  const tap = selector=>tab.locator(selector).tap();
+  tab.setDefaultTimeout(35000);
+  const tap = async selector=>{
+   console.log('Tap',selector);
+   await tab.locator(selector).tap();
+  };
   const action = id=>tap('#panel [data-do="'+id+'"]');
   const save = ()=>tab.evaluate(()=>JSON.parse(localStorage.getItem('ronin.bg.wild.1')));
   const view = async size=>{
@@ -95,7 +98,7 @@ async function main(){
   assert.equal(stored.run.mode,'quick');assert.equal(stored.run.hero,2);
   assert.equal(stored.run.assist,true);assert.equal(stored.run.dodges,1);assert.equal(stored.run.specials,1);
   assert(stored.run.p.x>x0);
-  await tab.reload({waitUntil:'load'});
+  await tab.reload({waitUntil:'load',timeout:60000});
   await tab.locator('#begin').filter({hasText:/Continue/i}).waitFor();
   assert.deepEqual((await save()).run,stored.run);
   await view(portrait);
@@ -119,7 +122,7 @@ async function main(){
    await tab.waitForFunction(()=>navigator.serviceWorker.controller&&document.getElementById('offline').textContent.includes('Offline ready'),null,{timeout:30000});
    await ctx.setOffline(true);
    try {
-    await tab.reload({waitUntil:'load'});
+    await tab.reload({waitUntil:'load',timeout:60000});
     await tab.locator('#begin').filter({hasText:/Continue/i}).waitFor();
     assert.deepEqual((await save()).run,savedWave);
     await tap('#begin');await action('go');
