@@ -23,6 +23,16 @@ function mikaPose(ms,reaction,reading=false){
  return {pose,leaf};
 }
 function drawMika(x,y,a){
+ if(s.weather==='rain'){
+  if(player.y<y&&Math.abs(player.x-x-10)<41&&y-player.y<70)ctx.globalAlpha=.35;
+  sprite('leafFly',x,y-22);
+  ctx.globalAlpha=1;
+  const ms=neighbours.mika%8000;
+  if(!gratitude||gratitude.id!=='mika'){
+   rainPlant(s.time<1140?ms:0,(key,u,v)=>sprite(key,x+u,y+v),s.drain===s.day);
+   return;
+  }
+ }
  shadow(x+24,y,11,3);
  sprite('sitaw_pot_'+a.leaf,x+24,y);
  sprite('mika_'+a.pose,x,y);
@@ -49,7 +59,7 @@ function describePage(book){
  const key=pages[book.index],crop=crops[key],p=fieldPlot(key);
  $('fieldCount').textContent=(book.index+1)+' / '+pages.length;
  $('fieldName').textContent=crop.name;
- $('fieldTip').textContent=notes[key];
+ $('fieldTip').textContent=key==='sitaw'&&s.drain?'“Day '+s.drain+' · We cleared the channel. The roots can breathe, even when it rains.”':notes[key];
  $('fieldFacts').textContent=crop.days+' watered '+(crop.days===1?'night':'nights')+' · Seed ₱'+crop.cost+' · Sells for ₱'+crop.price;
  const seeds=amt('seed_'+key);
  let status=seeds+(seeds===1?' seed':' seeds')+' in your bag';
@@ -101,13 +111,14 @@ function advanceBook(ms,now){
  }else book.idle=(book.idle+ms)%3700;
  paintBook(book);
 }
-function readFieldbook(){
- if(conversation?.id!=='mika')return;
+function readFieldbook(fromDrain=false){
+ const sitaw=fromDrain===true&&drainLesson?.done;
+ if(!sitaw&&conversation?.id!=='mika')return;
  openPanel('<div class="eyebrow">Mika’s field notes</div>'+
   '<div id="fieldHeading"><h2 id="fieldName" aria-live="polite"></h2><b id="fieldCount"></b></div>'+
   '<canvas id="fieldArt" width="144" height="50" aria-hidden="true"></canvas>'+
   '<div id="fieldNav"></div><p id="fieldTip"></p><div id="fieldFacts"></div><strong id="fieldBed"></strong><div id="fieldActions"></div>');
- const book={index:0,idle:0,ctx:$('fieldArt').getContext('2d')};
+ const book={index:sitaw?pages.indexOf('sitaw'):0,idle:0,ctx:$('fieldArt').getContext('2d')};
  fieldbook=book;
  for(const side of [-1,1]){
   const b=button(side<0?'‹ Previous':'Next ›',()=>{
@@ -127,4 +138,72 @@ function readFieldbook(){
  },{primary:true});
  $('fieldActions').append(book.walk,button('Close',closePanel));
  describePage(book);paintBook(book);
+}
+
+// Mika's leaf shelter. The scoop touches the silt on the fourth beat.
+let drainLesson=null;
+const scoopBeats=[[0,0],[510,1],[820,2],[1080,3],[1210,4],[1410,5],[1650,6],[1970,0]];
+function rainPlant(ms,put,drained){
+ const scoop=beatAt(scoopBeats,ms)[1];
+ if(!drained&&ms<1210)put('pool',24,1);
+ else put('furrow',23,1);
+ put('sitaw_pot_'+(ms>=1080&&ms<1410?1:ms>=1410&&ms<1650?2:0),24,0);
+ if(ms>=1210&&ms<2210){
+  for(let i=0;i<4;i++){
+   const f=(ms-1210-i*110)/640;
+   if(f>=0&&f<1)put('bead',20+26*f,1+4*f*f);
+  }
+ }
+ if(ms<2250||ms>=7030)put('mika_rain'+scoop,0,0);
+ else put('mika_'+beatAt(studyBeats,ms+350)[1],0,0);
+}
+function rainNote(text){
+ if(s.drain===s.day)return 'See the little river we made? No more soggy feet when it rains. I’ve drawn it on the sitaw page.';
+ if(s.weather==='rain')return 'When it rains, watch the puddle under my sitaw. Does it have a way out?';
+ return s.drain===s.day-1?'The soil’s still damp and the puddle’s gone. '+text:text;
+}
+function paintDrain(p){
+ const frame=Math.floor(p.ms/50);
+ if(frame===p.frame)return;
+ p.frame=frame;
+ p.ctx.clearRect(0,0,76,52);
+ const put=(key,x,y)=>{
+  const [u,v,w,h,a,b]=DETAILS[key]||FRAMES[key];
+  p.ctx.drawImage(DETAILS[key]?detail:atlas,u,v,w,h,25+x-a,43+y-b,w,h);
+ };
+ put('leafFly',0,-15);
+ rainPlant(p.ms,put,p.done);
+}
+function checkDrain(){
+ if(conversation?.id!=='mika'||s.weather!=='rain'||s.drain===s.day)return;
+ openPanel('<div class="eyebrow">Mika · Garden shelter</div><h2>Wet feet</h2><canvas id="drainArt" width="76" height="52" aria-hidden="true"></canvas><p id="drainNote" role="status">“The rain’s watered our sitaw. But the roots need air too. What should we do with this puddle?”</p>');
+ const p=drainLesson={ctx:$('drainArt').getContext('2d'),day:s.day,ms:0};
+ p.lid=button('Cover the leaves',()=>{
+  if(p===drainLesson&&!p.started)$('drainNote').textContent='“The leaves are fine under the banana fronds. Look down by the roots.”';
+ });
+ p.cut=button('Clear a channel beside the pot',()=>{
+  if(p!==drainLesson||p.started)return;
+  p.started=true;p.start=performance.now();p.cut.disabled=p.lid.disabled=true;
+  $('drainNote').textContent='“Just a shallow groove. Watch the water.”';
+ },{primary:true});
+ paintDrain(p);
+}
+function advanceDrain(ms,now){
+ const p=drainLesson;
+ if(!p.started||p.ms>=6180)return;
+ if(now!==undefined)ms=Math.min(ms,Math.max(0,now-p.start-p.ms));
+ p.ms=Math.min(6180,p.ms+ms);
+ if(p.ms+1e-6>=1210&&!p.done){
+  if(s.day!==p.day||s.weather!=='rain'||s.drain===p.day){closePanel();return}
+  p.done=true;s.drain=s.day;add('seed_sitaw');
+  s.trust.mika=Math.min(10,(s.trust.mika||0)+1);
+  save();
+  $('drainNote').textContent='“There it goes! Let’s put that in my notes.” You received a sitaw seed.';
+  p.lid.hidden=p.cut.hidden=true;
+  button('See the sitaw page',()=>{
+   if(drainLesson!==p)return;
+   readFieldbook(true);
+  },{primary:true});
+ }
+ paintDrain(p);
 }

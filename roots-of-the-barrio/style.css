@@ -401,3 +401,10 @@
 @media(max-width:380px) and (orientation:portrait){
  #benchArt{width:152px}
 }
+
+#drainArt{display:block;width:304px;max-width:100%;margin:auto;background:#698756;border-radius:8px;image-rendering:pixelated}
+#drainNote~button[hidden]{display:none}
+.village-map{width:100%;image-rendering:pixelated;border-radius:10px;display:block;margin:22px 0 14px}
+#game.big-text .panel :is(p,button,small,b,#fieldFacts,#fieldTip){font-size:19px;line-height:1.4;overflow-wrap:anywhere}
+#game.big-text .panel{max-width:600px}
+@media(max-height:460px){#drainArt{width:152px;float:left;margin-right:12px}.village-map{margin:0;width:60%}}

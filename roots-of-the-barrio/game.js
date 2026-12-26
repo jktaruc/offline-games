@@ -1,5 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id), cvs=$('world'), ctx=cvs.getContext('2d');
+const detail=$('detail');
 const atlas=$('atlas'),ground=$('ground');
 const W=1088,H=800, STORE='ronin-roots-barrio-save-v1', VERSION=1;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -14,6 +15,7 @@ const EFFECTS='ronin-roots-barrio-effects-v1';
 let lowEffects=navigator.hardwareConcurrency<=2||navigator.deviceMemory<=2||
  (navigator.maxTouchPoints>0&&Math.max(window.screen.width,window.screen.height)<=1024);
 try{
+ $('game').classList.toggle('big-text',localStorage.getItem(STORE+'-text')==='large');
  const pref=localStorage.getItem(EFFECTS);
  if(pref==='low'||pref==='standard')lowEffects=pref==='low';
 }catch{/* Gameplay remains available when preferences are blocked. */}
@@ -32,6 +34,7 @@ function migrate(data){
   if(!Number.isSafeInteger(order?.day)||order.day<1||order.day>data.day||
      !['garlic','onion'].includes(order.topping))return null;
  }
+ if(data.drain!==undefined&&(!Number.isSafeInteger(data.drain)||data.drain<1||data.drain>data.day))return null;
  if(data.binding!==undefined){
   const tie=data.binding;
   if(!Number.isSafeInteger(tie?.day)||tie.day<1||tie.day>data.day||
@@ -155,9 +158,9 @@ function npcPosition(n){
 function targets(){let ts=npcs.map(n=>({...n,...npcPosition(n),type:'npc'}));return [...ts,...houses.map(h=>({id:h.id,type:'house',name:h.name,x:h.door.x,y:h.door.y,house:h})),...plots,...bamboos.filter(b=>!s.gathered[b.id]),...forages.filter(f=>!s.gathered[f.id]),...specials]}
 function interactionReach(t){return riverSpot(t)?riverReach:t.type==='plot'?reach:38}
 function near(range=32){return targets().sort((a,b)=>dist(a,player)-dist(b,player)).find(t=>dist(t,player)<=Math.min(range,interactionReach(t)))}
-function openPanel(html){vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;workshop=null;conversation=null;stopWork();resetGait();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
+function openPanel(html){vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;workshop=null;drainLesson=null;conversation=null;stopWork();resetGait();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
 function closePanel(){
- vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;workshop=null;conversation=null;uiOpen=false;$('modal').classList.add('hidden');
+ vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;workshop=null;drainLesson=null;conversation=null;uiOpen=false;$('modal').classList.add('hidden');
  // Resolve focus before starting a route or an action. Otherwise a deferred
  // blur from the hidden choice can reset the next cast, stroke or walk.
  actionButton.focus({preventScroll:true});
@@ -174,7 +177,7 @@ function talk(n){let already=s.talked[n.id]===s.day;if(!already){s.trust[n.id]=M
  if(n.id==='mika')idx=s.time>=1140?3:s.weather==='rain'?2:Math.min(1,idx);
  if(n.id==='jun')idx=s.time>=1140?2:s.weather==='rain'?3:s.fishCaught?1:0;
  if(n.id==='nestor')idx=s.bridge?1:s.harvested<2?2:amt('bamboo')>=3?3:0;
- const weatherLine={lola:lolaLine,cora:coraLine,lila:lilaLine,nestor:nestorLine}[n.id];
+ const weatherLine={lola:lolaLine,cora:coraLine,lila:lilaLine,nestor:nestorLine,mika:rainNote}[n.id];
  const line=weatherLine?weatherLine(n.dialog[idx]):n.dialog[idx];
  openPanel(portrait+'<div class="eyebrow">'+n.job+'</div><h2>'+n.name+'</h2><small>Friendship '+icon('heart')+' '+(s.trust[n.id]||0)+'/10'+'</small><p>“'+line+'”</p>');
  if(animated)startPortrait(n.id);
@@ -194,6 +197,7 @@ function talk(n){let already=s.talked[n.id]===s.day;if(!already){s.trust[n.id]=M
  }
  if(n.id==='nestor'&&s.weather==='rain'&&s.binding?.day!==s.day)button('Help at the workbench',helpNestor);
  if(n.id==='mika')button('Read Mika’s notes',readFieldbook,{primary:true});
+ if(n.id==='mika'&&s.weather==='rain'&&s.drain!==s.day)button('Check the drainage',checkDrain);
  if(n.id==='jun')button('Fish beside Jun',()=>{
   if(conversation?.id!=='jun')return;
   closePanel();guideToJetty();selectTool('rod');moveTo(specials[1],null);
@@ -274,9 +278,14 @@ function inventory(){
  if(amt('meal'))button('Eat sinigang · +45 energy',()=>{add('meal',-1);s.energy=Math.min(100,s.energy+45);tick(5);inventory()},{primary:true});
  button('Close bag',closePanel)
 }
-function mapMenu(){openPanel('<div class="eyebrow">BARANGAY MAP</div><h2>Where to?</h2><p>Choose a destination and walk there automatically.</p><div id="mapList" class="map-list"></div>');let locs=[['🏡 Your home',houseTarget('home')],['🥬 Garden',plots[0]],['🛒 Sari-sari store',houseTarget('shop')],...(s.weather==='rain'?[['Aling Cora · Under the awning',{...npcs[2],type:'npc'}]]:[]),['🍲 Eatery',houseTarget('eatery')],...(s.weather==='rain'?[['Ate Lila · Lugaw pot',{...npcs[3],type:'npc'}]]:[]),[s.weather==='rain'?'💬 Lola Ising · Home porch':'💬 Lola Ising',{...npcs[0],...npcPosition(npcs[0]),type:'npc'}],[s.weather==='rain'?'Mang Nestor · Rain workshop':'🪚 Mang Nestor',{...npcs[1],...npcPosition(npcs[1]),type:'npc'}],['🎋 Bamboo grove',bamboos.find(b=>!s.gathered[b.id])||bamboos[0]],['🎣 River',specials[1]],[s.weather==='rain'?'Jun · Fisherman · River shelter':'Jun · Fisherman',{...npcs[4],...junPosition(),type:'npc'}],['Mika · Gardener',{...npcs[5],type:'npc'}],['Tomas · Barangay captain',{...npcs[6],type:'npc'}],['Bea · Student',{...npcs[7],type:'npc'}],['🤝 Barangay hall',houseTarget('hall')],['🌳 Balete tree',specials[2]]];for(const [label,t] of locs){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{closePanel();moveTo(t,null)};$('mapList').append(b)}}
+function mapMenu(){openPanel('<div class="eyebrow">BARANGAY MAP</div><h2>Where to?</h2><p>Gold marks you. White dots mark neighbours. Choose a stop to walk there.</p><div id="mapList" class="map-list"></div>');paintMap();let locs=[['🏡 Your home',houseTarget('home')],['🥬 Garden',plots[0]],['🛒 Sari-sari store',houseTarget('shop')],...(s.weather==='rain'?[['Aling Cora · Under the awning',{...npcs[2],type:'npc'}]]:[]),['🍲 Eatery',houseTarget('eatery')],...(s.weather==='rain'?[['Ate Lila · Lugaw pot',{...npcs[3],type:'npc'}]]:[]),[s.weather==='rain'?'💬 Lola Ising · Home porch':'💬 Lola Ising',{...npcs[0],...npcPosition(npcs[0]),type:'npc'}],[s.weather==='rain'?'Mang Nestor · Rain workshop':'🪚 Mang Nestor',{...npcs[1],...npcPosition(npcs[1]),type:'npc'}],['🎋 Bamboo grove',bamboos.find(b=>!s.gathered[b.id])||bamboos[0]],['🎣 River',specials[1]],[s.weather==='rain'?'Jun · Fisherman · River shelter':'Jun · Fisherman',{...npcs[4],...junPosition(),type:'npc'}],['Mika · Gardener',{...npcs[5],type:'npc'}],['Tomas · Barangay captain',{...npcs[6],type:'npc'}],['Bea · Student',{...npcs[7],type:'npc'}],['🤝 Barangay hall',houseTarget('hall')],['🌳 Balete tree',specials[2]]];for(const [label,t] of locs){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{closePanel();moveTo(t,null)};$('mapList').append(b)}}
 function houseTarget(id){let h=houses.find(h=>h.id===id);return {...h.door,type:'house',name:h.name,id:h.id}}
 function menu(){openPanel('<div class="eyebrow">RONIN LAB · PLAYABLE PROTOTYPE</div><h2>Roots of the Barrio</h2><p>Make a little home, grow a garden, help your neighbours and discover the spirit of the forest.</p><p>Tap places to walk. Tap a villager, crop or building to interact. Use the joystick or WASD, and the action button or E. '+(saveWarning?'Saving paused. '+saveWarning:'Your progress saves on this device.')+'</p>');button('Resume game',closePanel,{primary:true});button('Save progress',()=>{notify(save()?'Progress saved.':'Could not save on this device.');closePanel()});
+ button('Menu text · '+($('game').classList.contains('big-text')?'Large':'Normal'),()=>{
+  $('game').classList.toggle('big-text');
+  try{localStorage.setItem(STORE+'-text',$('game').classList.contains('big-text')?'large':'normal')}catch{}
+  menu();
+ });
  const option=button('',()=>{
   lowEffects=!lowEffects;
   $('game').classList.toggle('low-effects',lowEffects);
@@ -360,29 +369,15 @@ function behindHouse(h,frame){
  return player.y<h.y+26&&player.y>h.y-(frame?frame[5]:65)&&Math.abs(player.x-h.x)<edge+reach;
 }
 function drawHouse(h){
- const frame=FRAMES[h.id],behind=behindHouse(h,frame);
+ const frame=FRAMES[h.id]||DETAILS[h.id],behind=behindHouse(h,frame);
  ctx.save();
  if(behind)ctx.globalAlpha=frame ? .37 : .18;
  if(frame){
   shadow(h.x,h.y+25,h.id==='school'?47:65,13);
   sprite(h.id,h.x,h.y);
   if(h.id==='hall')hallParols(h.x,h.y);
- }else drawSimpleHouse(h);
+ }
  ctx.restore();
-}
-function drawSimpleHouse(h){
- let x=h.x,y=h.y,w=h.w,ww=Math.round(w/2),wallTop=y-32,left=x-ww,right=x+ww,base=y+26,roofTop=y-61;let theme=h.theme,roof='#c3a064',roofDark='#957345',wall='#c19b62';
- oval(ctx,x+7,base+3,ww+10,12,'#46674755');rect(ctx,left+5,wallTop,w-10,57,wall);rect(ctx,left+5,wallTop,5,57,'#856744');rect(ctx,right-10,wallTop,5,57,'#987749');rect(ctx,left+4,base-5,w-8,7,'#765b3b');
- for(let j=left+12;j<right-7;j+=6)line(ctx,j,wallTop+12,j,base-5,theme.startsWith('nipa')?'#a08250':'#c2a776',1);
- for(let j=wallTop+19;j<base-5;j+=10)line(ctx,left+9,j,right-10,j,theme.startsWith('nipa')?'#d0ae76':'#dfc89e',1);
- // front porch door and windows
- rect(ctx,x-10,y-2,20,27,'#76573f');rect(ctx,x-7,y+1,14,23,'#5b513b');rect(ctx,x+3,y+12,2,2,'#e1c58c');
- for(const side of [-1,1]){let wx=x+side*(ww*.57)-8;rect(ctx,wx-2,y+1,20,17,'#806445');rect(ctx,wx,y+3,16,13,'#476d60');rect(ctx,wx+7,y+3,2,13,'#cfac72');rect(ctx,wx,y+9,16,2,'#cfac72');rect(ctx,wx-3,y+17,22,2,'#ac8959')}
- // roof with overlapping corrugation/thatch 
- poly(ctx,[[left-10,y-20],[x-6,roofTop],[x+5,roofTop],[right+10,y-20]],roofDark);poly(ctx,[[left-7,y-23],[x,roofTop-3],[right+7,y-23]],roof);
- for(let j=0;j<7;j++){let yy=roofTop+4+j*5,half=(yy-roofTop+4)*ww/(roofTop<0?44:39);half=Math.min(ww+5,half);line(ctx,x-half,yy,x+half,yy,theme.startsWith('nipa')?'#b18d51':roofDark,1);for(let k=-half+5;k<half;k+=9)rect(ctx,x+k,yy-2,5,1,theme.startsWith('nipa')?'#d7b67a':('#9bab91'))}
- rect(ctx,left-8,y-24,w+16,4,roofDark);rect(ctx,left-6,y-20,w+12,2,'#e1c092');rect(ctx,x-6,roofTop-4,12,3,'#d5ad72');
- rect(ctx,x-14,base,28,4,'#8c7150');rect(ctx,x-18,base+4,36,4,'#b0986a');
 }
 function drawPerson(n,isPlayer=false){
  const {x,y}=n;
@@ -437,6 +432,7 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
      player.y<p.y&&player.y>p.y-48;
     const top=behind?player.y:p.y;
     if(n.id==='cora'&&s.weather==='rain')label(n.name,p.x-4,top-51);
+    else if(n.id==='mika'&&s.weather==='rain')label(n.name,p.x+9,top-52);
     else if(n.id==='lila'&&s.weather==='rain')label(n.name,p.x,top-38);
     else if(n.id==='nestor'&&s.weather==='rain')label(n.name,p.x+12,top-35);
     else label(n.name,p.x,top-(n.id==='tomas'||n.id==='bea'?42:n.id==='cora'||n.id==='mika'?39:36));
@@ -552,7 +548,7 @@ function tapWorld(e){
  let np=npcs.map(n=>({...n,...npcPosition(n),type:'npc'})).find(n=>residentHit(n,x,y));if(np)t=np;
  if(!t){
   const h=houses.find(h=>((h.id==='shop'||h.id==='eatery')&&dist(h.door,{x,y})<=11)||
-   (x>h.x-h.w/2-8&&x<h.x+h.w/2+8&&y>h.y-(FRAMES[h.id]?.[5]||62)&&y<h.y+(h.id==='home'?40:32)));
+   (x>h.x-h.w/2-8&&x<h.x+h.w/2+8&&y>h.y-(FRAMES[h.id]||DETAILS[h.id])[5]&&y<h.y+(h.id==='home'?40:32)));
   if(h)t={...h.door,type:'house',id:h.id,name:h.name};
  }
  if(!t){let pp=plots.find(p=>Math.abs(x-p.x)<15&&Math.abs(y-p.y)<15);if(pp)t=pp}
@@ -679,7 +675,7 @@ function update(dt,now){
 }
 function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;update(dt,now);draw();if(now-lastAutosave>8000){save();lastAutosave=now}requestAnimationFrame(frame)}
 window.addEventListener('load',()=>{
- if(atlas.naturalWidth!==512||atlas.naturalHeight!==2032||ground.naturalWidth!==W||ground.naturalHeight!==H){
+ if(detail.naturalHeight!==DETAIL_HEIGHT||detail.naturalWidth!==512||atlas.naturalWidth!==512||atlas.naturalHeight!==2032||ground.naturalWidth!==W||ground.naturalHeight!==H){
   $('loading').textContent='Village artwork unavailable. Reconnect and reload to try again.';
   return;
  }

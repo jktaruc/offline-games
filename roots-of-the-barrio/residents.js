@@ -112,6 +112,7 @@ function advanceResidents(dt,now){
  if(uiOpen){
   if(parcel)advanceParcel(ms,now);
   if(lugaw)advanceLugaw(ms,now);
+  if(drainLesson)advanceDrain(ms,now);
   if(workshop)advanceWorkshop(ms,now);
   if(seedLesson)advanceSeeds(ms,now);
   if(vigil)advanceVigil(ms,now);

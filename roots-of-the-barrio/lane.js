@@ -1,9 +1,9 @@
 // Atlas coordinates are native world pixels. Round each foot position before camera scaling.
 function sprite(key,x,y){
- const [u,v,w,h,ax,ay]=FRAMES[key];
+ const [u,v,w,h,ax,ay]=FRAMES[key]||DETAILS[key];
  x=Math.round(x)-ax;y=Math.round(y)-ay;
  if(x+w<camera.x-1||y+h<camera.y-1||x>camera.x+vw/zoom+1||y>camera.y+vh/zoom+1)return;
- ctx.drawImage(atlas,u,v,w,h,x,y,w,h);
+ ctx.drawImage(DETAILS[key]?detail:atlas,u,v,w,h,x,y,w,h);
 }
 function icon(key){
  const [x,y]=FRAMES['icon_'+(key.startsWith('seed_')?'seed':key)];
@@ -181,4 +181,30 @@ function evening(){
   lightHall();
   for(const [x,y] of lamps)warmLight(x,y-29);
  }
+}
+
+function paintMap(){
+ $('panelContent').insertAdjacentHTML('afterbegin','<canvas class="village-map" id="plan" width="544" height="320" role="img" aria-label="Village map. Gold ring marks you. White dots are neighbours."></canvas>');
+ const c=$('plan').getContext('2d');
+ c.imageSmoothingEnabled=false;
+ c.drawImage(ground,0,160,W,640,0,0,544,320);
+ const put=(key,x,y)=>{
+  const [u,v,w,d,a,b]=FRAMES[key]||DETAILS[key];
+  c.drawImage(DETAILS[key]?detail:atlas,u,v,w,d,(x-a)/2,(y-160-b)/2,w/2,d/2);
+ };
+ for(const t of treeProps){put(t.type+'Base',t.x,t.y);put(t.type,t.x,t.y)}
+ for(const h of houses)put(h.id,h.x,h.y);
+ for(const p of plots)put('dry',p.x,p.y);
+ put('baleteBase',943,310);put('baleteCrown',943,310);
+ put(s.bridge?'restored':'broken',780,328);put('jetty',734,488);
+ for(const [name,x,y] of [['Home',139,55],['Shop',262,53],['Lila',330,53],['Garden',136,127],['Hall',279,190],['Jetty',364,179],['Balete',478,74]]){
+  c.font='bold 14px system-ui';c.textAlign='center';
+  c.fillStyle='#213d38';c.fillRect(x-30,y-14,60,18);c.fillStyle='#fff3be';c.fillText(name,x,y);
+ }
+ for(const n of npcs){
+  const {x,y}=npcPosition(n);
+  oval(c,x/2,(y-160)/2,5,5,'#21493c');oval(c,x/2,(y-160)/2,3,3,'#fff');
+ }
+ const x=player.x/2,y=clamp((player.y-160)/2,10,310);
+ oval(c,x,y,9,9,'#613536');oval(c,x,y,7,7,'#ffcf47');oval(c,x,y,4,4,'#b93f35');
 }
