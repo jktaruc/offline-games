@@ -1,4 +1,4 @@
-const prefix='ronin-bush-guardians-'+self.registration.scope+'-',version=prefix+'2.4.1-input2';
+const prefix='ronin-bush-guardians-'+self.registration.scope+'-',version=prefix+'2.5.0-input2';
 const list=['./index.html','season.css','living.js','recruit.js','recruit.css','legacy.js','legacy.css','fusion.js','transfer.js','game.css','rise.css','missions.css','crossroads.js','crossroads.css','tiger.js','pathart.js','talents.js','talents.css','missions.js','trails.js','village.css','forms.js','land.js','fx.js','shadows.js','wild.js','controls.js','chronicle.js','village.js','pixel.js','relics.js','flora.js','arenas.js','critters.js','beasts.js','data.js','run.js','draw.js','ui.js','app.js','title.webp','camp.webp','portraits.webp','mark.svg','branch.svg','nunito.woff','icon.png','app.webmanifest','battle.mp3','boss.mp3'];
 self.addEventListener('message',evt=>{if(evt.data==='activate')evt.waitUntil(self.skipWaiting())});
 self.addEventListener('install',evt=>evt.waitUntil((async()=>{

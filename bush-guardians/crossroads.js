@@ -80,7 +80,7 @@ function routeStart(r){
  }
  if(kind==='hunt'){
   const e=spawnMob(r,'snapper');
-  e.elite=true;e.brute=true;e.sigil='guard';e.armour=2;e.hp=e.max=(46+12*r.region)*(r.mode==='legend'?1.55:r.mode==='wild'?1.33:1);
+  e.elite=true;e.brute=true;e.sigil='guard';e.armour=2;e.hp=e.max=(46+12*r.region)*(r.mode==='legend'?1.55:r.mode==='wild'?1.33:1)*healthScale(r);
   e.r=20;e.size=43;e.v*=.9;a.id=e.id
  }
  if(kind==='market'){completePath(r);return}

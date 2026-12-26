@@ -40,13 +40,13 @@ function fusionCheck(r){
  }
 }
 function fusionHint(r,k,evolve=false){
- if(!r.fusion||r.fusion.active.length>=2)return '';
+ if(!r.fusion||r.evo<0||r.fusion.active.length>=2)return '';
  for(const [i,d] of recipes.entries()){
   if(r.fusion.active.includes(i))continue;
   const need=missingParts(r,d);
   if(evolve?!need.length:need.includes(k)){
    const extra=need.filter(v=>v!==k).map(v=>gifts[v][0]);
-   return '<em class="combine">'+(extra.length?'Pair with '+extra[0]:r.evo<0&&!evolve?'At evolution':'Unlock')+' · '+d.name+'</em>'
+   return '<em class="combine">'+(extra.length?'Pair with '+extra[0]:'Unlock')+' · '+d.name+'</em>'
   }
  }
  return ''
@@ -58,10 +58,10 @@ function fusionGuide(p){
  }).join('')+'</div>'
 }
 function fusionLine(r){
- const f=r.fusion;if(!f)return '';
+ const f=r.fusion;if(!f||r.evo<0)return '';
  const made=f.active.map(i=>recipes[i].name);
  const next=recipes.filter((d,i)=>!f.active.includes(i)&&missingParts(r,d).length===1)[0];
- return '<div class="forgeLine">'+(made.length?'<b>'+made.join(' · ')+'</b>':'')+(next&&made.length<2?'<small>'+gifts[missingParts(r,next)[0]][0]+' unlocks '+next.name+(r.evo<0?' after evolving':'')+'</small>':!made.length?'<small>Collect paired gifts to forge a weapon after wave 3.</small>':'')+'</div>'
+ return '<div class="forgeLine">'+(made.length?'<b>'+made.join(' · ')+'</b>':'')+(next&&made.length<2?'<small>'+gifts[missingParts(r,next)[0]][0]+' unlocks '+next.name+'</small>':!made.length?'<small>Collect paired gifts to forge a weapon.</small>':'')+'</div>'
 }
 function nearestFusion(r,p,range){
  let target=null,best=range;

@@ -161,12 +161,12 @@ function init(){
  offline()
 }
 async function offline(){
- let label=$('offline');label.textContent='v2.4';
+ const label=$('offline'),version='v2.5';label.textContent=version;
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
  try{
   let reg=await navigator.serviceWorker.register('./sw.js',{scope:'./'});
   function ready(){
-   if(reg.waiting){
+   if(reg.waiting&&reg.active){
     label.hidden=true;$('patch').hidden=false;
     $('patch').onclick=()=>{
      stash();save();
@@ -175,10 +175,11 @@ async function offline(){
     };
     return
    }
-   if(reg.active)label.textContent='Offline ready · v2.4'
+   label.hidden=false;$('patch').hidden=true;
+   if(reg.active)label.textContent='Offline ready · '+version
   }
   if(reg.installing)reg.installing.addEventListener('statechange',ready);
   navigator.serviceWorker.ready.then(ready);reg.addEventListener('updatefound',()=>{if(reg.installing)reg.installing.addEventListener('statechange',ready)})
- }catch(e){label.textContent='v2.4'}
+ }catch(e){label.textContent=version}
 }
 init()

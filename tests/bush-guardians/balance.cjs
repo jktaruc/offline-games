@@ -27,8 +27,8 @@ r.total=7.1;r.p.cd=0;special(r);assert.equal(r.p.hp,4);
 r=build(6,0);r.p.rage=2;const hp=r.p.hp;
 behavior(r,r.mobs[0],1/60);assert.equal(r.p.hp,hp-1);
 r.p.inv=0;r.p.rage=0;behavior(r,r.mobs[0],1/60);assert.equal(r.p.hp,hp-3);
-r=newRun(1,'story',max,5);r.wave=6;startWave(r);r.p.hp=1;waveEnd(r);assert.equal(r.p.hp,2);
-r.wave=7;startWave(r);waveEnd(r);assert.equal(r.p.hp,5);
+r=newRun(1,'story',max,5);r.wave=6;startWave(r);r.p.hp=1;waveEnd(r);assert.equal(r.p.hp,4);
+r.wave=7;startWave(r);waveEnd(r);assert.equal(r.p.hp,9);
 // Advance a warning frame by frame with all other threats disabled.
 function warning(move,assist=false){
  let p=fresh();p.settings.assist=assist;

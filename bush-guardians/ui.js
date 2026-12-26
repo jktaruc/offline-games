@@ -134,11 +134,14 @@ function pickMode(){
  popup('mode','Choose a mode',stack(targetLine()+items+(profile.settings.assist?'<p>Assist is off in Daily Trail and Weekly Boss.</p>':'')),actions,pickHero)
 }
 function rules(first=false){
+ const touch=navigator.maxTouchPoints>0||matchMedia('(pointer: coarse)').matches;
+ const move=touch?'Drag anywhere in the arena.':'Drag anywhere in the arena, or use WASD or arrows.';
+ const strike=touch?'Use the on-screen buttons to dodge or trigger your special.':'Dodge with Shift or the dash button. Use Space or tap your special.';
  let text='<div class="stack compact">'+
- '<div class="tile">'+relic('boots')+'<span><b>Move to survive</b><small>Drag anywhere in the arena, or use WASD or arrows. Your guardian attacks automatically.</small></span></div>'+
- '<div class="tile">'+relic('battle')+'<span><b>Dodge and strike</b><small>Turn away from red lines and pink circles. Dodge with Shift or the dash button. Use Space or tap your special.</small></span></div>'+
+ '<div class="tile">'+relic('boots')+'<span><b>Move to survive</b><small>'+move+' Your guardian attacks automatically.</small></span></div>'+
+ '<div class="tile">'+relic('battle')+'<span><b>Dodge and strike</b><small>Turn away from red lines and pink circles. '+strike+'</small></span></div>'+
  '<div class="tile">'+relic('seed')+'<span><b>Follow the light</b><small>Gold seeds buy upgrades. Hearts with a white cross heal you. Enemies have red marks at their feet.</small></span></div>'+
- '<p class="subline">Smash sparkling objects for loot. Touch cages to rescue friends. Evolve after wave 3. Pair gifts to evolve weapons on campaigns. Visit Missions for recruitment trials.</p>'+
+ '<p class="subline">Smash sparkling objects for loot. Touch cages to rescue friends. Evolve after wave 3.'+(run?.fusion&&run.evo>=0?' Pair gifts to forge weapons.':'')+' Visit Missions for recruitment trials.</p>'+
  primary(first?'Start '+modes[selectedMode][0]:'Got it','go')+'</div>';
  const prev=page==='pause'?pauseMenu:home;
  popup('rules','How to play',text,{go:()=>{if(first){profile.guide=false;beginRun()}else prev()}},first?pickMode:prev)
@@ -214,7 +217,7 @@ function pauseMenu(){
  let h=heroes[run.hero],b=run.buffs;
  let pairs=combos.filter(([a,c])=>b[a]&&b[c]).map(x=>x[2]);
  popup('pause','Paused',stack('<p><strong>'+h.name+(run.evo>=0?' · '+h.evos[run.evo][0]:'')+'</strong><br>'+biomes[run.region].name+' · '+timeText(run.total)+'</p>'+
-  stats([['Wave',run.wave+1],['Defeated',run.kills],['Seeds',harvest(run)]])+'<p class="tone">Level '+run.level+' · Best chain '+run.bestChain+' · '+run.broken+' objects smashed</p>'+
+  stats([['Wave',run.wave+1],['Defeated',run.kills],['Seeds',harvest(run)]])+'<p class="tone">Level '+run.level+' · Best chain '+run.bestChain+' · '+run.broken+(run.broken===1?' object':' objects')+' smashed</p>'+
   (Object.keys(b).length?'<div class="pane subline">'+Object.keys(b).map(k=>gifts[k][0]+(b[k]>1?' ×'+b[k]:'')).join(' · ')+(pairs.length?'<div class="tone">'+pairs.join(' · ')+'</div>':'')+'</div>':'')+
   legacyLine(run)+fusionLine(run)+routeReminder(run)+targetLine(run)+primary('Resume','go')+flex(button('Missions','missions')+button('Settings','set')+button('How to play','help'))+flex(button('Save & exit','exit')+button('End run','forfeit'))),
   {go:resume,missions:()=>showMissions(null,pauseMenu),set:()=>settings(pauseMenu),help:()=>rules(),exit:()=>{stash();home()},forfeit:()=>confirmEnd(run,pauseMenu)},resume)
@@ -260,8 +263,20 @@ function finishRun(){
   (w&&!q?'<p>'+((profile.wins===1)?'Wildfire mode unlocked. ':r.mode==='wild'&&profile.wild===1?'Legendary mode unlocked. ':'')+'You earned a crown for '+h.name+'.</p>':'')+
   (r.day?'<p class="tone">Daily score · '+dailyScore(r)+' · Best '+profile.daily[r.day.stamp].score+'</p>':'')+
   (r.awards.length?'<p class="tone">Badges earned · '+r.awards.join(' · ')+'</p>':'')+
-  weeklyReport(r)+routeReport(r)+legacyResults(r)+(r.fusion?.active.length?'<p class="tone">Forged · '+r.fusion.active.map(i=>recipes[i].name).join(' · ')+'</p>':'')+missionResults(r)+primary(r.week?'Retry weekly boss':r.day?'Retry daily trail':'Play again','again')+flex(button('Missions','missions')+button('Sanctuary','camp')+button('Main menu','home'));
- popup('end',w?'Dawn breaks!':'Night falls',stack(body),{missions:()=>{home();showMissions(rewardTab(r))},again:()=>{home();if(r.day){selectedMode='daily';dayPreview()}else if(r.week){selectedMode='weekly';weeklyPreview()}else pickHero()},home,camp:()=>{home();openVillage()}},home,false,w&&!q);if(w)celebrate(r)
+  weeklyReport(r)+routeReport(r)+legacyResults(r)+(r.fusion?.active.length?'<p class="tone">Forged · '+r.fusion.active.map(i=>recipes[i].name).join(' · ')+'</p>':'')+missionResults(r)+
+  primary(r.week?'Retry weekly boss':r.day?'Retry daily trail':'Retry','again')+
+  (r.week||r.day?'':flex(button('Change guardian','change','minor mini')))+
+  flex(button('Missions','missions')+button('Sanctuary','camp')+button('Main menu','home'));
+ popup('end',w?'Dawn breaks!':'Night falls',stack(body),{
+  again:()=>{
+   home();selectedMode=r.mode;
+   if(r.day)return dayPreview();
+   if(r.week)return weeklyPreview();
+   chosen=r.hero;beginRun()
+  },
+  change:()=>{home();chosen=r.hero;pickHero()},
+  missions:()=>{home();showMissions(rewardTab(r))},home,camp:()=>{home();openVillage()}
+ },home,false,w&&!q);if(w)celebrate(r)
 }
 function celebrate(r){
  const wrap=document.createElement('div');wrap.className='victory';wrap.setAttribute('aria-hidden','true');

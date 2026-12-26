@@ -90,7 +90,11 @@ function shrapnel(r,n,dmg,c){
 }
 function empowered(r){
  let p=r.p,b=r.buffs,s=r.stats;
- if(evolved(r,0,0))p.wards=Math.min((b.ward||0)+1,p.wards+1);
+ // Timers are serialised mid-wave and reset in prepareLand.
+ if(evolved(r,0,0)&&(!r.timers.fortress||!tuning(r))){
+  if(tuning(r))r.timers.fortress=1;
+  p.wards=Math.min((b.ward||0)+1,p.wards+1)
+ }
  if(b.tide||evolved(r,3,1))ground(r,'tide',p,85,4.2,1.5*(b.tide||1));
  if(evolved(r,4,0)||evolved(r,5,0))ground(r,'vine',p,95,4,3.1);
  if(evolved(r,7,2))shrapnel(r,13,s.power,'#ffe567');
@@ -207,7 +211,7 @@ function bossStages(r,e,dt){
    for(let v of r.objects)if(v.hp>0){area(r,v.x,v.y,50,'#ffa04c',1.4);smash(r,v,4,2)}
   }else if(i===1)for(let j=-2;j<=2;j++)area(r,r.p.x+65*j,r.p.y,29,'#ff7443',1.36,1.35);
   else if(i===2)for(let v of r.tiles)v.rad+=14;
-  else for(let j=0;j<stage;j++)spawnMob(r,stage===2?'bat':'thorn');
+  else for(let j=0;j<stage&&fitsGroup(r);j++)spawnMob(r,stage===2?'bat':'thorn');
  }
  if(e.nova>0){
   e.nova-=dt;

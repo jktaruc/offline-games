@@ -30,6 +30,24 @@ function waveNo(r){return r.wave%5+1}
 function addSeed(r,n){r.seeds+=n}
 function harvest(r){return Math.floor(r.seeds*(1+r.levels[3]*.15)*(r.mode==='legend'?3:r.mode==='wild'?2:1))-(r.spent||0)}
 function heal(r,n,picked=false){let p=r.p,before=p.hp;p.hp=Math.min(p.max,p.hp+n);if(p.hp>before)effect(r,'heal',p,.65,{num:p.hp-before,picked})}
+// Normal difficulty only. Campaign rows use region indices, Quick Hunt uses
+// wave indices. Health and spawn intervals multiply the existing mode curves.
+// Spacing larger packs leaves a route out without shortening hazard warnings.
+const mobCap=36;
+const difficulty={
+ story: {health:[1,1.15,1.30,1.45],extra:[0,1,1,2],interval:[1,1.25,1.27,1.32],recovery:2},
+ quick: {health:[1,1,1.15,1.22,1.35],extra:[0,0,1,1,0]},
+ wild:  {health:[1,1.10,1.18,1.25],recovery:1},
+ legend:{health:[1,1,1.02,1.04],interval:[1,1.14,1.17,1.21],recovery:1}
+};
+function tuning(r){
+ // Leave the grove alone, including Wombat's original shield behaviour.
+ if(r.assist||(r.mode==='quick'?r.wave<2:!r.region))return null;
+ return difficulty[r.mode]
+}
+function fitsGroup(r,size=1){return !tuning(r)||r.mobs.length+size<=mobCap}
+function curveIndex(r){return r.mode==='quick'?r.wave:r.region}
+function healthScale(r){return tuning(r)?.health[curveIndex(r)]??1}
 function startWave(r){
  const quick=miniRun(r);r.region=r.week?r.week.region:r.day?r.day.region:quick?(r.wave===4?3:0):Math.floor(r.wave/5)%4;
  Object.assign(r,{phase:'fight',clock:0,spawn:.45,tickNo:0,zoneCD:5.1,over:false,mobs:[],effects:[],bullets:[],drops:[],zones:[],pod:null,regen:0,quakes:[],note:'',noteTime:0,compTime:[1,2,8,2],activeBoss:!!r.week||waveNo(r)===5,duration:quick?18:32+waveNo(r),waveKills:0,shake:0});
@@ -52,7 +70,7 @@ function waveEnd(r){
  if(r.week||r.mode!=='endless'&&r.wave===(miniRun(r)?4:19)){r.phase='won';sound('win');return}
  // Spring pays out on even waves. Assist keeps its full recovery.
  const restore=r.assist?(boss?6:2)+r.levels[5]:(boss?4:r.wave<4?2:1)+(r.wave%2?r.levels[5]:0);
- heal(r,restore);r.phase=boss?'region':r.wave===2?'evolve':'gift';if(r.phase==='gift')deal(r);else if(r.phase==='region')prepareFork(r);sound('clear')
+ heal(r,restore+(tuning(r)?.recovery||0));r.phase=boss?'region':r.wave===2?'evolve':'gift';if(r.phase==='gift')deal(r);else if(r.phase==='region')prepareFork(r);sound('clear')
 }
 function deal(r){
  offer(r)
@@ -84,6 +102,7 @@ function spawnMob(r,kind,boss=false){
  let hp=(boss&&miniRun(r)?138:a[2])*(boss?1:1+index*.29+(stage-1)*.058)*(elite?1.9:1)*f;
  if(boss&&!r.assist&&miniRun(r))hp*=1.12;
  if(!miniRun(r)&&!r.assist)hp*=1+index*(boss?.116:.1)+(index===3?(boss?.15:.1):0);
+ hp*=healthScale(r); // livingRole derives boss plates from the final maximum.
  let e={shell:kind==='beetle',stage:1,kind,x,y,boss,elite,hp,max:hp,v:a[3]*(1+index*(r.assist?.088:.135))*(r.mode==='legend'?1.2:r.mode==='wild'?1.12:r.mode==='endless'?1+Math.min(.94,r.wave*.018):1)*(r.assist?.87:1),size:a[4]*(elite?1.28:1),r:a[5]*(elite?1.2:1),arm:boss?.93:.57,id:r.nextId++,hurt:0,pushX:0,pushY:0,aim:0,cycle:0,warn:0,dash:0,cast:boss?1.4:1+roll(r)*1.6,t:0,chill:0,ice:0,poison:0,potency:0,ember:0,dot:.35,orbCD:0};
  if(r.week&&boss)e.hp=e.max=300;
  eliteRole(r,e);if(r.bush)livingRole(r,e);r.mobs.push(e);if(!(kind in r.seen))r.seen[kind]=0;return e
@@ -318,7 +337,7 @@ function behavior(r,e,dt){
     case 'venom':for(let i=0;i<4;i++)area(r,clamp(p.x+85*Math.sin(i*2),60,W-60),clamp(p.y+85*Math.cos(i*2),75,H-55),34,'#b28eff',1.25,3);area(r,p.x,p.y,32,'#b28eff',1.1,3);break;
     case 'ring':{let n=k==='stag'?14:10;firePattern(r,e,n,TAU/n,angry?167:116);break}
     case 'dive':e.dive=1.45;e.landX=p.x;e.landY=p.y;area(r,p.x,p.y,63,'#67eaff',1.4,.45);break;
-    case 'summon':for(let j=0;j<2;j++)spawnMob(r,'bat');break;
+    case 'summon':for(let j=0;j<2&&fitsGroup(r);j++)spawnMob(r,'bat');break;
     case 'spiral':e.storm=1.62;e.next=0;break;
    }
    e.cast=(e.boss?(angry?1.08:1.88):3.3)*(wild?.8:1)
@@ -423,8 +442,10 @@ function schedule(r){
   }else{
    let limit=2+Math.floor((stage-1)/2)+(r.mode==='legend'||r.mode==='wild'&&(i>=2||stage>=4)?1:0)+(i>1&&roll(r)<.48?1:0);
    if(r.clock<3&&i===0)limit=2;
-   for(let j=0;j<limit&&r.mobs.length<36;j++)spawnMob(r,randomOf(r,enemiesFor(r)));
-   r.spawn=Math.max(r.mode==='legend'?.82:.89,1.92-.115*stage-.1*i-(r.mode==='legend'?.21:r.mode==='wild'?.14:0)-(q?.1:0)-Math.min(.24,r.clock*.009))
+   const curve=tuning(r),index=curveIndex(r);
+   limit+=curve?.extra?.[index]||0;
+   for(let j=0;j<limit&&r.mobs.length<mobCap;j++)spawnMob(r,randomOf(r,enemiesFor(r)));
+   r.spawn=Math.max(r.mode==='legend'?.82:.89,1.92-.115*stage-.1*i-(r.mode==='legend'?.21:r.mode==='wild'?.14:0)-(q?.1:0)-Math.min(.24,r.clock*.009))*(curve?.interval?.[index]||1)
   }
  }
  if(r.zoneCD<=0){

@@ -146,7 +146,7 @@ function livingStart(r,a){
  const side=p.x<W/2?1:-1;
  if(a.kind==='carrier'){
   const e=spawnMob(r,'wisp');
-  e.x=p.x+130*side;e.y=clamp(p.y+43,91,H-79);e.role='carrier';e.hp=e.max=16+r.region*6;
+  e.x=p.x+130*side;e.y=clamp(p.y+43,91,H-79);e.role='carrier';e.hp=e.max=(16+r.region*6)*healthScale(r);
   e.elite=false;e.armour=0;e.sigil='';e.v=81;e.size=29;e.r=13;
   a.target=e.id
  }else if(a.kind==='rescue'){
@@ -165,7 +165,7 @@ function livingStart(r,a){
   for(const k of ['bat','thorn']){
    const e=spawnMob(r,k);
    e.role='';e.elite=true;e.invader=true;e.arm=1.23;e.sigil=k==='bat'?'fan':'guard';e.armour=k==='bat'?0:1;
-   e.size=35;e.r=15;e.hp=e.max=(k==='bat'?10:15)*(1+.36*r.region)
+   e.size=35;e.r=15;e.hp=e.max=(k==='bat'?10:15)*(1+.36*r.region)*healthScale(r)
   }
  }
  b.notice=r.total+3.1;announce(r,bushEvents[a.kind][1],3.1)
@@ -181,7 +181,9 @@ function livingStep(r,dt){
  }else{b.tracking=false;b.turn=b.spin=0}
  if(!a||a.phase==='done'||a.phase==='expired')return;
  if(a.phase==='wait'){
-  if(r.clock>=a.start)livingStart(r,a);
+  // Don't start an event timer until the whole group fits after schedule().
+  const slots=a.kind==='invasion'?2:a.kind==='carrier'?1:0;
+  if(r.clock>=a.start&&fitsGroup(r,slots))livingStart(r,a);
   return
  }
  a.left-=dt;a.age+=dt;
