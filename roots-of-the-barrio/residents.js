@@ -110,6 +110,7 @@ function advanceResidents(dt,now){
  lastChoreFrame=document.hidden?undefined:now;
  if(document.hidden)return;
  if(uiOpen){
+  if(feast)paintFeast(ms);
   if(parcel)advanceParcel(ms,now);
   if(lugaw)advanceLugaw(ms,now);
   if(drainLesson)advanceDrain(ms,now);

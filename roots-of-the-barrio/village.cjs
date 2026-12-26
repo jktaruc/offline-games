@@ -155,6 +155,23 @@ async function test(browser){
  await run('sleep();resize();update(0);draw()');
  await check('s.plots[2].growth===1&&s.day===8');
  console.log('PASS market construction, prices, route changes, mystery retry, three stops, spring watering and offline milestones');
+ await openMap(/^South market/);await choose('Plan the fiesta');await choose('Help Lila');
+ await check('stage("fiesta")===1&&s.bayan.dish==="meal"');
+ await reopen();await openMap(/^South market/);await choose('Gather the neighbours');await choose('Raise the flags');
+ await step(70);await shot('procession');
+ await check('stage("fiesta")===2&&!seated()&&s.time===1080');
+ await step(1400);await check('seated()');await shot('fiesta');
+ await openMap(/^South market/);await choose('Share the feast');await choose('Take your seat');
+ await step(95);await check('feast.next.disabled&&stage("fiesta")===2');
+ await p.tap('#closeBtn');await reopen();await check('seated()&&stage("fiesta")===2');
+ await openMap(/^South market/);await choose('Share the feast');await choose('Take your seat');await step(100);
+ const trust=await run('s.trust.cora');
+ await choose('Light the last parol');await step(10);await shot('closing');
+ await check('stage("fiesta")===3&&s.trust.cora==='+Math.min(10,trust+1));
+ await choose('Keep living');await reopen();
+ await run('home()');await choose('Our fiesta keepsake');await choose('Take your seat');await step(110);await choose('Light the last parol');
+ await check('s.trust.cora==='+Math.min(10,trust+1)+'&&s.time===1090&&s.bayan.fiesta===3');
+ console.log('PASS feast preparation, physical arrivals, interrupted ending, single reward, keepsake and continued play');
  // Next chapter
  assert.deepEqual(errors,[]);
  await p.context().close();

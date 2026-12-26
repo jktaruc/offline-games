@@ -91,6 +91,22 @@ async function play(style){
   log.push([s.coins,s.energy,s.harvested,s.fishCaught,s.cooked,s.bridge,s.spirit]);
   if(day<7){visit('home');click('Sleep until');step(84)}
  }
+ // Continue the same saves without changing inventory, positions or time.
+ visit('home');click('Sleep until');step(90);
+ for(let i=0;i<4;i++)visit('bamboo'+i);
+ for(let i=0;i<2;i++){visit('hall');click('Donate');step(120)}
+ visit('market');click('Set posts');
+ visit('home');click('Sleep until');step(90);
+ visit('bamboo0');visit('bamboo1');visit('home');click('Craft at');click('Woven basket');
+ visit('market');click('Hang a woven');visit('market');click('Join the crew');
+ visit('echo0');click('Listen here');click('Listen to the current');click('Continue to');
+ step(125);click('Leave the flower');click('Continue to');step(125);click('Shield the flame');
+ visit('home');click('Sleep until');step(90);visit('market');click('Plan the fiesta');click('Help Lila');
+ click('Gather the neighbours');click('Raise the flags');step(750);
+ if(!seated())throw Error('Missing neighbours');
+ visit('market');click('Share the feast');click('Take your seat');step(55);click('Light the last parol');click('Keep living');
+ if(load().bayan.fiesta!==3||s.projects!==3||s.coins<0||s.energy<0||s.day!==10||uiOpen)throw Error('ending '+JSON.stringify(s.bayan)+' '+s.projects);
+ console.log('Final day '+s.day);
  return log;
 }
 (async()=>{
@@ -103,7 +119,7 @@ async function play(style){
    await p.goto((process.env.RONIN_URL||'http://127.0.0.1:8770')+'/roots-of-the-barrio/');
    const log=await p.evaluate(play,style);
    assert.deepEqual(errors,[]);
-   console.log(style,JSON.stringify(log));
+   console.log(style,JSON.stringify(log),'PASS day 10 fiesta from a fresh save');
    await p.context().close();
   }
  }finally{await b.close()}

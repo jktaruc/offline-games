@@ -414,3 +414,6 @@
  #kitchenArt{width:158px}
  #soupNote~button.choice,#kitchenMore button.choice{min-height:48px;margin-top:5px;padding:7px 12px}
 }
+#feastView{display:block;width:100%;image-rendering:pixelated;border-radius:8px;margin:auto}
+#feastLine{min-height:5em}
+@media(max-height:480px){#feastView{width:44%;float:left;margin-right:12px}#feastLine{font-size:14px}}

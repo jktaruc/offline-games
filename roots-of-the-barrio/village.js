@@ -36,6 +36,7 @@ function villagePlans(){
  return plan;
 }
 function dayPlan(){
+ if(stage('fiesta')===2)return ['Fiesta',seats];
  const day=s.day%7;
  if(s.time>=1200)return ['At home',Object.fromEntries(npcs.map(n=>[n.id,families[n.id]]))];
  if(!s.metLola||s.weather==='rain')return [s.weather==='rain'?'Under cover':'Morning work',{}];
@@ -109,6 +110,7 @@ function advanceVillage(dt){
   }
   if(!j.path.length&&key==='station')delete journeys[id];
  }
+ feastReady();
  meeting=null;
  for(const pair of encounters){
   const a=journeys[pair[0]],other=npcs.find(n=>n.id===pair[1]);

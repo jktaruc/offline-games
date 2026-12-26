@@ -1,4 +1,4 @@
-const CACHE='roots-barrio-v1-026-market-input2';
+const CACHE='roots-barrio-v1-027-fiesta-input2';
 const FILES=['./','./index.html','./style.css','./game.js','./manifest.webmanifest','./icon.png','./art/barrio.png','./art/barrio.js','./art/lane.png','./art/ground.png','./art/frames.js','./lane.js','./garden.js','./river.js','./fisherman.js','./parol.js','./sightings.js','./diwata.js','./environment.js','./fieldbook.js','./seedporch.js','./tindahan.js','./lugaw.js','./workshop.js','./residents.js','./kitchen.js','./bayanihan.js','./livelihood.js','./village.js'];
 const scope=new URL(self.registration.scope);
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(new URL(f,scope),{cache:'reload'}))))));

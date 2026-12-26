@@ -33,7 +33,10 @@ function drawTree({x,y,type}){
  shadow(x,y,35,10);
  sprite(type+'Base',x,y);
  ctx.save();
- if(player.y<y&&player.y>y-96&&Math.abs(player.x-x)<53)ctx.globalAlpha=.32;
+ if((player.y<y&&player.y>y-96&&Math.abs(player.x-x)<53)||
+   (inView(x,y,92)&&animatedResidents.some(id=>{
+    const j=journeys[id];return j&&j.y<y&&j.y>y-96&&Math.abs(j.x-x)<53;
+   })))ctx.globalAlpha=.32;
  const wind=sway(x,y);
  sprite(wind?type+'Wind'+wind:type,x,y);
  ctx.restore();

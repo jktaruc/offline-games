@@ -18,8 +18,8 @@ function validBayan(b){
  if(b===undefined)return true;
  if(!b||typeof b!=='object'||Array.isArray(b))return false;
  const limits={market:3,echo:3,fiesta:3};
- return Object.entries(b).every(([k,n])=>owns(limits,k)&&Number.isInteger(n)&&n>=0&&n<=limits[k])&&
-  (!b.fiesta||b.market===3&&b.echo===3);
+ return Object.entries(b).every(([k,n])=>k==='dish'?['banana','mango','meal',...Object.keys(specialsBoard)].includes(n):owns(limits,k)&&Number.isInteger(n)&&n>=0&&n<=limits[k])&&
+  (!b.fiesta||b.market===3&&b.echo===3&&!!b.dish);
 }
 function stage(key){return s.bayan?.[key]||0}
 function markStage(key,n){
@@ -126,6 +126,7 @@ function drawProjectLayers(list){
   const fade=player.y<658&&player.y>561&&Math.abs(player.x-592)<82;
   if(fade)ctx.globalAlpha=.35;
   sprite('market'+phase,592,658);
+  decorate();
   if(phase===3&&s.donations>=3)sprite('parol_'+(s.time>=1080?4:3)+'_0',592,588);
   ctx.globalAlpha=1;
  }});
@@ -134,7 +135,9 @@ function drawProjectLayers(list){
   sprite(open?'spring1':'spring0',925,514);
   for(const [i,t] of echoes.entries()){
    list.push({y:t.y,fn:()=>{
-    sprite('echo'+i,t.x,t.y);
+    const fade=player.y<=t.y&&player.y>t.y-38&&Math.abs(player.x-t.x)<20;
+    if(fade)ctx.globalAlpha=.32;
+    sprite('echo'+i,t.x,t.y);ctx.globalAlpha=1;
     if(s.time>=1080&&i<=stage('echo')){
      for(let k=0;k<5;k++)sparkle(t.x+Math.sin(elapsed+k*7)*18,t.y-18+Math.cos(elapsed+k*3)*14);
     }
@@ -143,4 +146,116 @@ function drawProjectLayers(list){
   if(open)rootGuardian(927,515);
  }
 }
-function fiestaChoice(){}
+
+
+const seats={lola:[553,678],nestor:[524,708],cora:[524,672],lila:[577,718],jun:[635,713],mika:[625,678],tomas:[606,718],bea:[550,716]};
+const seated=()=>Object.keys(seats).every(id=>journeys[id]?.name==='Fiesta'&&!journeys[id].path.length);
+let feast=null,calledToTable=false;
+function fiestaReady(){return stage('market')===3&&stage('echo')===3&&s.donations>=3}
+function fiestaChoice(){
+ if(!fiestaReady()){
+  $('panelContent').insertAdjacentHTML('beforeend','<p>Fiesta preparations need a flowing spring and three finished lanterns at the hall.</p>');
+  return;
+ }
+ const progress=stage('fiesta');
+ button(['Plan the fiesta','Gather the neighbours','Share the feast','Our fiesta keepsake'][progress],()=>{
+  if(progress===3){postcard(true);return}
+  if(progress===2){
+   if(!seated()){closePanel();notify('The neighbours are walking over. Wait here by the stalls.');return}
+   postcard(false);return;
+  }
+  openPanel('<div class="eyebrow">Fiesta sa Bukal · Festival of the spring</div><h2>'+(progress?'Hang the banderitas':'A place at our table')+'</h2><p>'+(progress?'Tomas has saved your parols for the last string. We’ll meet under the flags when the lamps come on.':'Lila has the stove going. Bring a dish to share, slice fruit or join her at the counter. The village will bring the rest.')+'</p>');
+  if(!progress){
+   function pledge(k,title,minutes){
+    exchange(title,k?{[k]:1}:{},0,0,minutes,()=>{
+     markStage('fiesta',1);s.bayan.dish=k||'meal';
+     notify('Supper arranged. Gather your neighbours at the market.');
+    },marketPanel,k);
+   }
+   for(const k of ['meal','mango','banana',...Object.keys(specialsBoard)])if(amt(k))pledge(k,'Share '+items[k].name,5);
+   pledge(null,'Help Lila prepare the broth · 35 min',35);
+  }else{
+   button('Raise the flags and meet at dusk',()=>{
+    markStage('fiesta',2);planState=null;calledToTable=false;
+    closePanel();tick(Math.max(0,1080-s.time));notify('Listen for the footsteps. Let everyone find their seat.');
+   },{primary:true});
+  }
+  button('Another time',closePanel);
+ },{primary:true});
+}
+function feastReady(){
+ if(stage('fiesta')===2&&!calledToTable&&seated()){
+  calledToTable=true;
+  notify('Everyone is here! Visit the south market to share the feast.');
+ }
+}
+function decorate(){
+ const f=stage('fiesta');
+ if(f===3)sprite('parol_'+(s.time>=1080?4:3)+'_0',306,239);
+ if(f!==2)return;
+ sprite('bunting'+(Math.floor(elapsed*2)%2),592,570);
+ for(let i=0;i<4;i++){
+  const x=540+i*34;
+  sprite('icon_'+(i%2?'basket':s.bayan.dish),x,658);
+ }
+ for(let i=0;i<(lowEffects?8:18);i++){
+  const t=(elapsed*.23+i*.37)%1;
+  sprite('dew'+i%3,505+i*37%178+4*Math.sin(t*7),704-t*122);
+ }
+}
+function postcard(memory){
+ openPanel('<div class="eyebrow">Fiesta sa Bukal · '+(memory?'Keepsake':'A seat for you')+'</div><h2>One more bowl</h2>'+
+  '<canvas id="feastView" width="198" height="115" role="img" aria-label="The whole village at the market underneath star lanterns"></canvas>'+
+  '<p id="feastLine" role="status">“Eight bowls,” says Bea, counting twice. Lola reaches under the table for another. “Anak, did you think you were serving all night? Sit beside me.”</p>');
+ const f=feast={ctx:$('feastView').getContext('2d'),ms:0,step:0};
+ const next=button('Take your seat',()=>{
+  if(feast!==f)return;
+  if(f.step===0){
+   f.step=1;f.ms=0;next.disabled=true;
+   $('feastLine').textContent='Jun passes the '+items[s.bayan.dish].name.toLowerCase()+'. For a moment the only sounds are spoons on bowls and the spring running under the bridge.';
+  }else if(f.step===2){
+   f.step=3;next.textContent='Keep living in the barrio';
+   if(!memory&&stage('fiesta')===2){
+    markStage('fiesta',3);planState=null;
+    for(const n of npcs)s.trust[n.id]=Math.min(10,(s.trust[n.id]||0)+1);
+    tick(10);
+   }
+   $('feastLine').textContent='“Your lola always set an extra place,” Lola Ising says. “Now it’s your turn.” A parol hangs above your porch. You can revisit this evening from home.';
+  }else if(f.step===3)closePanel();
+ },{primary:true});
+ f.next=next;paintFeast(0);
+}
+function paintFeast(ms){
+ const f=feast;
+ f.ms+=ms;
+ if(f.step===1&&f.ms>=1600){
+  f.step=2;f.next.disabled=false;f.next.textContent='Light the last parol';
+ }
+ const index=Math.floor(f.ms/(lowEffects?100:65));
+ if(f.last===index&&f.lastStep===f.step)return;
+ f.last=index;f.lastStep=f.step;
+ const c=f.ctx,t=f.ms/1000;
+ const put=(k,x,y)=>{
+  const [u,v,w,h,a,b]=DETAILS[k]||FRAMES[k];
+  c.drawImage(DETAILS[k]?detail:atlas,u,v,w,h,Math.round(x)-a,Math.round(y)-b,w,h);
+ };
+ c.fillStyle='#203948';c.fillRect(0,0,198,115);
+ c.fillStyle='#365748';c.fillRect(0,51,198,64);
+ put('bananaStand',15,79);put('bananaStand',180,75);
+ put('market3',99,85);put('bunting'+(index%8<4?1:0),99,3);
+ const lit=f.step===3;
+ put('parol_'+(lit?4:3)+'_0',99,29);
+ for(let i=0;i<8;i++){
+  const n=npcs[i];
+  put(n.id+'_'+((Math.floor(t+i)%5===0||lit&&index%12<6)?'greet':'listen'),15+24*i,85+Math.round(Math.sin(t*3+i)));
+ }
+ c.fillStyle='#543340';c.fillRect(4,76,190,17);
+ c.fillStyle='#bc5b35';c.fillRect(4,77,190,11);
+ for(let i=0;i<9;i++)put('icon_'+(i===3?s.bayan.dish:i%2?'mango':'meal'),16+21*i,86);
+ if(f.step>0){
+  const y=112+Math.max(0,Math.round((1-t)*22));
+  put('feet_back_32',99,y);put('body_back_8',99,y);
+  if(!lit)put('icon_'+s.bayan.dish,119+Math.round(26*Math.cos(Math.min(1,t/1.6)*Math.PI)),82-Math.round(6*Math.sin(t*2)));
+ }
+ if(lit)for(let i=0;i<18;i++)put('dew'+(i%3),i*37%198,50-((i*7+t*10)%45));
+}

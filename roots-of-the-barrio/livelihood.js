@@ -21,7 +21,7 @@ function validFarm(v,day){
   farmFlags.includes(k)?n===true:farmDates.includes(k)&&Number.isSafeInteger(n)&&n>=1&&n<=day);
 }
 function farm(){return s.farm||(s.farm={})}
-function gardenReady(){return s.harvested>=2||s.metLola&&s.favours?.lola!==undefined}
+function gardenReady(){return s.bridge||s.harvested>=2||s.metLola&&s.favours?.lola!==undefined}
 function seedInfo(id){
  const c=crops[id];
  return c.days+' night'+(c.days===1?'':'s')+' · '+(climate[id]==='rain'?'Rain':'Sun')+' bonus';
