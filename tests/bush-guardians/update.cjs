@@ -1,4 +1,4 @@
-// Run with PREVIOUS_DIST=/path/to/previous/game to test an actual v2.4 upgrade.
+// Run with PREVIOUS_DIST=/path/to/previous/game to test an actual v2.6 upgrade.
 // Otherwise simulate an older worker in a temporary copy of the current game.
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),os=require('node:os');
@@ -75,11 +75,13 @@ async function test(){
    const saved=profile.run;
    document.querySelector('#panel [data-do="go"]').click();
    return {hp:run.p.hp,kills:run.kills,seed:run.seed,hero:run.hero,mode:run.mode,
-    time:run.total,identical:saved===run,seeds:profile.seeds,levels:profile.levels,unlocked:profile.unlocked}
+    time:run.total,identical:saved===run,runSeeds:run.seeds,runLevels:run.levels,
+    seeds:profile.seeds,levels:profile.levels,unlocked:profile.unlocked}
   });
   const r=before.run;
   assert.deepEqual(after,{hp:r.p.hp,kills:r.kills,seed:r.seed,hero:r.hero,mode:r.mode,time:r.total,
-   identical:true,seeds:before.seeds,levels:before.levels,unlocked:before.unlocked});
+   identical:true,runSeeds:r.seeds,runLevels:r.levels,
+   seeds:before.seeds,levels:before.levels,unlocked:before.unlocked});
   assert.deepEqual(errors,[]);
   console.log('Applied waiting update, reopened offline and resumed:',after)
  }finally{

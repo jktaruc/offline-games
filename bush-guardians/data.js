@@ -4,7 +4,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),len=Math.hypot,dist=(a,b)=>len(a.
 const timeText=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const heroes=[
  ['wombat','Wombat','Front line',12,109,.63,4,79,6,'Quake','battle','#ffaf52',0,'Sweep a flaming sword. Quake repels enemies and briefly shields you.',[
- ['Iron Fortress','shield','Gain 5 HP. Reflect 10 damage (10/8/6/4 by region in normal Expedition). Quake restores a shield once per wave in Quick Hunt and after the grove in campaigns. Assist restores it every cast.'],['Magma Burrower','ember','Ignite enemies and leave a trail of lava whenever you dodge.'],['Earth Titan','claw','Every sword swing fires three piercing rock waves.']]],
+ ['Iron Fortress','shield','Gain 5 HP. Reflect damage on contact. Quake restores a shield.'],['Magma Burrower','ember','Ignite enemies and leave a trail of lava whenever you dodge.'],['Earth Titan','claw','Every sword swing fires three piercing rock waves.']]],
  ['roo','Kangaroo','Skirmisher',10,132,.71,3.0,208,5.5,'Burst','swirl','#a4ffd2',0,'Throw a boomerang that hits twice. Burst throws ten in a circle.',[
  ['Thunder Striker','bolt','Throw twin boomerangs. Each third throw calls lightning.'],['Wind Dancer','bolt','Dodges end with a 14-damage kick. Dodge twice as often.'],['Sun Champion','sun','Returning blades explode on impact.']]],
  ['cockatoo','Cockatoo','Storm caller',10,138,.74,3.55,161,6.5,'Storm','bolt','#9ae6ff',0,'Chain lightning through three foes. Storm strikes the entire arena.',[

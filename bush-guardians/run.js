@@ -35,10 +35,10 @@ function heal(r,n,picked=false){let p=r.p,before=p.hp;p.hp=Math.min(p.max,p.hp+n
 // Spacing larger packs leaves a route out without shortening hazard warnings.
 const mobCap=36;
 const difficulty={
- story: {reflect:[10,8,6,4],health:[1,1.15,1.30,1.45],extra:[0,1,1,2],interval:[1,1.25,1.27,1.32],recovery:2},
+ story: {reflect:[10,8,6,4],health:[1,1.15,1.30,1.45],extra:[0,1,1,2],recovery:0},
  quick: {health:[1,1,1.15,1.22,1.35],extra:[0,0,1,1,0]},
  wild:  {health:[1,1.10,1.18,1.25],recovery:1},
- legend:{health:[1,1,1.02,1.04],interval:[1,1.14,1.17,1.21],recovery:1}
+ legend:{health:[1,1.05,1.10,1.15]}
 };
 function tuning(r){
  // Leave the grove alone, including Wombat's original shield behaviour.

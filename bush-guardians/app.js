@@ -161,7 +161,7 @@ function init(){
  offline()
 }
 async function offline(){
- const label=$('offline'),version='v2.6';label.textContent=version;
+ const label=$('offline'),version='v2.7';label.textContent=version;
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
  try{
   let reg=await navigator.serviceWorker.register('./sw.js',{scope:'./'});
