@@ -32,11 +32,22 @@ The world budgets are inherited from v3 (see `parramatta-park-v3/docs/PERFORMANC
 | Player animal | 1 | 1 | 1 | 1 | Cockatoo 33k triangles (Low: about 13k at detail 0.6); flying-fox 4k (its membrane is rebuilt every frame, 2 × 14 vertices) |
 | Food visuals | about 3.4k instances, 4 draw calls | same | same | same | Blossom, figs, seed heads, gum nuts; plus one scent-glow point cloud |
 | AI cockatoos | 2 | 3 | 5 | 6 | 8.3k triangles each; 4× fewer updates beyond 120 m; hidden beyond 250 m |
+| AI ducks (Phase 6) | 2 | 3 | 4 | 5 | 5.4k triangles each; 3× fewer updates beyond 100 m; hidden beyond 220 m. The player duck is 25.5k |
+| AI water dragons (Phase 7) | 2 | 3 | 4 | 5 | 2.3k triangles each; hold still beyond 120 m when basking; hidden beyond 140 m. The player dragon is 6.6k |
+| AI kookaburras (Phase 7) | 2 + 1 | 3 + 1 | 3 + 1 | 4 + 1 | family plus one neighbour; 4.2k triangles each; 3× fewer updates beyond 110 m; hidden beyond 240 m. The player kookaburra is 13.3k |
+| Prey (Phase 7, kookaburra only) | up to about 50 simulated, ≤ 40 m drawn | same | same | same | Tiny pooled meshes and up to 11 rings; about 0.2 ms per frame in Chromium on the test machine (desktop, not a phone) |
+| AI possums (Phase 7) | 2 | 3 | 4 | 5 | 3.2k triangles each; hold still beyond 120 m; hidden beyond 160 m; curled up (body hidden) by day. The player possum is 15.7k |
+| AI ibis (Phase 7) | 3 | 5 | 6 | 8 | 5.5k triangles each; 3× fewer updates beyond 100 m; hidden beyond 230 m. The player ibis is 23.9k |
+| Bins, sticks, worm casts (Phase 7) | up to 7 bins, 8 stick piles, 14 cast mounds; a few small meshes each | same | same | same | Placed once per day |
+| Water rings and spray | ≤ 48 rings and ≤ 160 drops, 2 draw calls | same | same | same | |
 | Camp roost | 350 instances, 1 draw call | 700 | 700 | 700 | |
 | Fly-out bats | ≤ 120 instances, 1 draw call | same | same | same | Only at dusk and at night |
 | Branch-site queries | grid lookup ≤ ~40 trees × 28 sites | | | | Only while flying (one nearest-site query per frame) |
 | Shadows, grass, AO | as v3 | | | | |
 | Dynamic resolution | on | on | off | off | Holds about 33 ms per frame by scaling the pixel ratio (0.55 minimum) |
+| Rain (storms only) | 500 line segments, 1 draw call | 1,100 | 1,800 | 1,800 | Hidden when it is not raining |
+| People and dogs (Phase 5) | up to 6 picnickers, 2 walkers and dogs, 2 joggers, 2 crew | same | same | same | Shared v3 person model; hidden and not animated beyond 230 m |
+| Ecology and AI flock (CPU) | measured by the test suite on each run | | | | One threat list per frame; utility decisions only when a bird's rest timer runs out |
 
 ## Measured (software renderer, headless Chromium)
 
@@ -61,7 +72,11 @@ presets together; a session downloads only its preset's texture set. Loading has
 - context-loss handling (the animal's position is saved).
 
 The service worker precaches this game's files and the shared world for offline play. Its cache name changes when
-either this game or v3 changes.
+either this game or v3 changes. The page itself is fetched network-first, so a new build is picked up at once.
+Every import between this game's own modules carries `?v=<build>` (stamped by `tools/twe/finalize.py`), so a
+browser or offline cache can never mix files from two builds. Shared v3 modules stay unversioned, because each must
+keep a single URL (two URLs for three.js would load it twice); a change to shared v3 code therefore also needs a new
+build id, which `finalize.py` already includes.
 
 ## Known costs and next optimisations
 
@@ -71,3 +86,8 @@ either this game or v3 changes.
   the bat is off-screen.
 - **Leaf fade** adds a distance test in the leaf fragment shader. That is negligible on desktop; check it on phones.
 - **AI flock in flight** runs nearest-site queries; when this grows, throttle them to once every 0.25 s.
+- **Life Story companions (Phase 4)** add at most 3 extra animals at a time, drawn at `detail = 0.5`, plus a few
+  hollows, rings or one walking person. They are removed when the chapter ends. Their cost has not yet been measured on
+  a phone.
+- **Branch sites:** trees now keep up to 48 sites (was 28). Sites are placed per tree on demand, so this costs a little
+  more memory near the animal, not more draw calls.

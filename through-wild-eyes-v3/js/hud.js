@@ -1,20 +1,24 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js';
-import { CAMP } from './ambient.js';
-import { NEED_KEYS, NEED_LABEL } from './needs.js';
-import { SENSE } from './senses.js';
-import { FOOD } from './resources.js';
+import { SPECIES } from './species.js?v=33b5952bcc';
+import { CAMP } from './ambient.js?v=33b5952bcc';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=33b5952bcc';
+import { SENSE } from './senses.js?v=33b5952bcc';
+import { FOOD, eats } from './resources.js?v=33b5952bcc';
+import { LIFE } from './life.js?v=33b5952bcc';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=33b5952bcc';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=33b5952bcc';
+import { PLACE_NAMES } from './places.js?v=33b5952bcc';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-const STATE_LABEL = { fly: 'Flying', approach: 'Landing', perch: 'Perched', hang: 'Hanging', ground: 'On the ground', climb: 'Climbing' };
-const WARN = { health: 'You’re worn out. Rest somewhere safe, and eat and drink.', water: 'Thirsty: find water', food: 'Hungry: find food', safety: 'You feel exposed. Get somewhere safer.', energy: 'Tired. Rest on a branch.' };
+const STATE_LABEL = { fly: 'Flying', approach: 'Landing', perch: 'Perched', hang: 'Hanging', ground: 'On the ground', climb: 'Climbing', swim: 'Swimming', pounce: 'Pouncing' };
+const WARN = { health: 'You’re worn out. Rest somewhere safe, and eat and drink.', water: 'Thirsty: find water', food: 'Hungry: find food', safety: 'You feel exposed. Get somewhere safer.', energy: 'Tired. Rest on a branch.', energyDuck: 'Tired. Rest quietly on the water.' };
 
 export class HUD {
   constructor(g) {
     this.g = g; this.v = new THREE.Vector3(); this.acc = 0; this.mapAcc = 0; this.prompt = ''; this.marks = []; this.markUntil = 0;
-    $('marker').addEventListener('click', e => { e.preventDefault(); if (this.g.target) this.g.animal.act('perchAt', { site: this.g.target }); });
+    $('marker').addEventListener('click', e => { e.preventDefault(); const a = this.g.animal; if (a.pounceTarget && a.state === 'perch') this.g.pounceAt(); else if (this.g.target) a.act('perchAt', { site: this.g.target }); });
     $('needs').innerHTML = NEED_KEYS.map(k => `<div class="nd" id="nd_${k}">${NEED_LABEL[k]}<i><b></b></i></div>`).join('');
     for (let i = 0; i < 14; i++) { const d = document.createElement('div'); d.className = 'smark'; d.hidden = true; $('marks').appendChild(d); this.marks.push(d); }
     this.buildMenu();
@@ -32,10 +36,11 @@ export class HUD {
       m.hidden = false; m.className = 'smark ' + p.kind; m.style.transform = `translate(${x - 11}px,${y - 11}px)`; m.textContent = `${p.label} ${Math.round(Math.hypot(p.x - a.pos.x, p.z - a.pos.z))} m`; });
     this.acc += dt; if (this.acc < 0.1) return; this.acc = 0;
     // context buttons
-    const acts = a.actions(), prim = acts.find(x => x.primary), land = acts.find(x => x.id === 'land' || x.id === 'hangnear'), alt = acts.find(x => ['ground', 'clamber', 'climb'].includes(x.id));
+    const acts = a.actions(), prim = acts.find(x => x.primary), land = acts.find(x => x.id === 'land' || x.id === 'hangnear' || x.id === 'den'), alt = acts.find(x => ['ground', 'clamber', 'climb', 'ashore', 'trunk', 'jumpdown'].includes(x.id) && !x.primary);
     const bp = $('bPrimary'); bp.querySelector('span').textContent = prim ? (a.state === 'ground' && a.hold > 0 ? `Flapping… ${Math.round(100 * a.hold / sp.flight.groundTakeoff.hold)}%` : prim.label) : ''; bp.hidden = !prim; bp.classList.toggle('dim', !!prim?.disabled);
-    const bl = $('bLand'), food = g.food;                       // at rest, the landing button becomes feed / drink
-    if (land) { bl.hidden = false; bl.querySelector('span').textContent = land.label + (g.target && a.state === 'fly' ? ` · ${Math.round(g.target._d)} m` : ''); bl.classList.toggle('dim', a.state === 'fly' && !g.target); }
+    const bl = $('bLand'), food = g.food, kl = sp.hunter ? g.kookaLand() : null;   // at rest, the landing button becomes feed / drink (kookaburra: bash, swallow, look inside)
+    if (kl) { bl.hidden = false; bl.classList.toggle('dim', kl === 'Bashing…'); bl.querySelector('span').textContent = kl; }
+    else if (land) { bl.hidden = false; bl.querySelector('span').textContent = land.label + (g.target && a.state === 'fly' ? ` · ${Math.round(g.target._d)} m` : ''); bl.classList.toggle('dim', a.state === 'fly' && !g.target); }
     else if (food && !a.feedT) { bl.hidden = false; bl.classList.remove('dim'); bl.querySelector('span').textContent = FOOD[food.kind].verb; }
     else if (a.feedT) { bl.hidden = false; bl.classList.add('dim'); bl.querySelector('span').textContent = food?.kind === 'water' ? 'Drinking…' : 'Feeding…'; }
     else bl.hidden = true;
@@ -43,34 +48,94 @@ export class HUD {
     $('bCall').querySelector('span').textContent = sp.calls === 'screech' ? 'Screech' : 'Call';
     $('bSense').querySelector('span').textContent = SENSE[sp.id].label; $('bSense').classList.toggle('dim', g.t < (g.senseReady || 0));
     // status
-    $('spName').textContent = sp.name; $('spState').textContent = STATE_LABEL[a.state] || a.state;
+    $('spName').textContent = sp.name; $('spState').textContent = sp.hunter ? (a.state === 'pounce' ? 'Pouncing' : g.bashT > 0 ? 'Bashing its catch' : a.state === 'perch' && a.watch ? 'Watching' : a.site?.nest && a.state === 'perch' ? 'At a hollow' : STATE_LABEL[a.state] || a.state) + (g.catchText ? ' · ' + g.catchText : '') : a.species.lizard ? (a.state === 'swim' ? (a.submerged ? `Under water · breath ${Math.round(100 * (a.breath ?? 90) / a.species.swim.dive.breath)}%` : 'Swimming') : a.basking ? 'Basking' : (g.stillT > 2 ? 'Keeping still' : STATE_LABEL[a.state] || a.state)) + ' · ' + (g.warmth < 30 ? 'cold' : g.warmth > 88 ? 'too hot' : g.warmth < 55 ? 'cool' : 'warm') : a.denned ? 'In a hollow' : a.hop && a.species.canopy ? 'Leaping' : a.species.canopy && a.state === 'perch' ? (a.steady > 0 ? 'Steadying' : a.site?.hollow ? 'At a hollow' : 'On a branch') : a.wading && a.state === 'ground' ? 'Wading' : a.feedT > 0 && this.g.feeding?.kind === 'bin' ? 'Raiding a bin' : STATE_LABEL[a.state] || a.state;
     const h = Math.max(0, a.pos.y - Math.max(g.env.floor(a.pos.x, a.pos.z), g.env.overWater(a.pos.x, a.pos.z) ? g.env.waterLevel : -1e9));
     const heading = ((-a.yaw * 180 / Math.PI) % 360 + 360) % 360;
     $('spInfo').textContent = `${DIRS[Math.round(heading / 45) % 8]} · ${h.toFixed(h < 10 ? 1 : 0)} m up · ${Math.round((a.state === 'fly' || a.state === 'approach' ? a.speed : a.walk || 0) * 3.6)} km/h`;
-    $('clock').textContent = (g.mode === 'survival' ? `Day ${g.clock.day} · ` : '') + g.clock.text;
+    $('clock').textContent = (g.mode === 'survival' ? `Day ${g.clock.day} · ` : '') + g.clock.text + (g.weatherText ? ` · ${g.weatherText}` : '');
     $('place').textContent = g.placeText || '';
     const N = g.needs; $('needs').hidden = !N.on;
+    const dr = !!a.species.lizard; $('needs').hidden = !N.on && !dr; let wb = $('nd_warmth');
+    if (dr && !wb) { $('needs').insertAdjacentHTML('afterbegin', '<div class="nd" id="nd_warmth">Warmth<i><b></b></i></div>'); wb = $('nd_warmth'); }
+    if (wb) { wb.hidden = !dr; if (dr) { wb.querySelector('b').style.width = g.warmth.toFixed(0) + '%'; wb.classList.toggle('low', g.warmth < 30 || g.warmth > 88); } }
+    const kb = !!sp.hunter; if (kb) $('needs').hidden = false; let hb = $('nd_home');
+    if (kb && !hb) { $('needs').insertAdjacentHTML('afterbegin', '<div class="nd" id="nd_home">Home ground<i><b></b></i></div>'); hb = $('nd_home'); }
+    if (hb) { hb.hidden = !kb; if (kb) { hb.querySelector('b').style.width = g.homeGround.toFixed(0) + '%'; hb.classList.toggle('low', g.homeGround < 25); } }
+    for (const k of NEED_KEYS) { const el = $('nd_' + k); if (el) el.hidden = !N.on; }
     if (N.on) for (const k of NEED_KEYS) { const el = $('nd_' + k), val = k === 'energy' ? a.energy : N.v[k]; el.querySelector('b').style.width = val.toFixed(0) + '%'; el.classList.toggle('low', val < 20); }
     document.documentElement.style.setProperty('--statusH', ($('status').offsetHeight + 8) + 'px');
     // objective card + guidance arrow
     const st = g.story, ob = $('obj');
-    if (st && !st.done) { ob.hidden = false; $('objHead').textContent = `${st.def.title} · ${st.i + 1}/${st.total}`; $('objText').textContent = st.step.text;
+    ob.classList.toggle('opt', !st && !!g.dyn?.cur);
+    if (st && !st.done) { ob.hidden = false; $('objHead').textContent = g.mode === 'life' ? `${LIFE[sp.id].stages[st.def.stage]} · ${st.def.title} · ${st.i + 1}/${st.total}` : `${st.def.title} · ${st.i + 1}/${st.total}`; $('objText').textContent = st.step.text;
       const tg = g.objTarget; $('objNav').hidden = !tg;
       if (tg) { const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; } }
+    else if (g.run) { ob.hidden = false; ob.classList.remove('opt'); $('objHead').textContent = `${g.run.def.daily ? 'Daily Challenge' : 'Wildlife Career'} · ${g.run.def.title}`; $('objText').textContent = g.run.text(); this.nav(g.objTarget); }
+    else if (g.mode === 'discovery') { ob.hidden = false; const c = g.discovery.counts(), n = Object.values(c).reduce((x, v) => x + v[0], 0), N = Object.values(c).reduce((x, v) => x + v[1], 0), d = g.discovery.nearest();
+      $('objHead').textContent = `Discovery · ${n} of ${N} found`; $('objText').textContent = d ? `Next place: ${d.hint.replace(/^Visit /, '').replace(/^Explore /, '')}` : 'All the places are found. Watch the animals for the behaviours still to find (see the journal in the menu).'; this.nav(g.objTarget); }
+    else if (g.dyn?.cur) { ob.hidden = false; $('objHead').textContent = (g.mode === 'survival' ? `Survival · ${g.survivedText()} · ` : '') + 'Optional (tap to skip)'; $('objText').textContent = g.dyn.cur.text;
+      const tg = g.objTarget; $('objNav').hidden = !tg; if (tg) { const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; } }
     else if (g.mode === 'survival') { ob.hidden = false; $('objHead').textContent = `Survival · ${g.save.settings.intensity}`; $('objText').textContent = `Survived ${g.survivedText()}`; $('objNav').hidden = true; }
     else ob.hidden = true;
+    const J = g.journey, cap = $('caption'); if (J && J.captionT > 0) { if (cap.textContent !== J.caption) cap.textContent = J.caption; cap.classList.add('on'); } else cap.classList.remove('on');
     // landing marker over the highlighted branch
     const m = $('marker');
     if (g.target && a.state === 'fly') {
       const p = this.v.copy(g.target[a.contact === 'top' ? 'top' : 'bottom']).project(g.camera), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
       const ok = p.z < 1 && x > 20 && x < innerWidth - 20 && y > 70 && y < innerHeight - 60;
       m.hidden = !ok; if (ok) { m.style.transform = `translate(${x - 24}px,${y - 24}px)`; m.querySelector('span').textContent = Math.round(g.target._d) + ' m'; }
+    } else if (a.pounceTarget && a.state === 'perch') {                // kookaburra: the prey a pounce would go for
+      const P = a.pounceTarget, p = this.v.set(P.x, P.y + 0.1, P.z).project(g.camera), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
+      const ok = p.z < 1 && x > 20 && x < innerWidth - 20 && y > 70 && y < innerHeight - 60;
+      m.hidden = !ok; if (ok) { m.style.transform = `translate(${x - 24}px,${y - 24}px)`; m.querySelector('span').textContent = 'Pounce · ' + Math.round(Math.hypot(P.x - a.pos.x, P.z - a.pos.z)) + ' m'; }
     } else m.hidden = true;
     if (g.lab.active) { const r = g.lab.result; $('labBar').hidden = false;
-      $('labTxt').textContent = r ? `Done: ${r.time}s (${r.hits}/${r.of} rings)${r.medal ? ' · ' + r.medal : ''}` : `Flight Lab · ${g.lab.t.toFixed(1)} s · rings ${g.lab.rings.filter(x => x.done).length}/${g.lab.rings.length} → then ${a.contact === 'top' ? 'perch' : 'hang'} on the beacon tree`; }
+      $('labTxt').textContent = r ? `Done: ${r.time}s (${r.hits}/${r.of} rings)${r.medal ? ' · ' + r.medal : ''}` : `Flight Lab · ${g.lab.t.toFixed(1)} s · rings ${g.lab.rings.filter(x => x.done).length}/${g.lab.rings.length} → then ${a.contact === 'top' ? 'perch on the beacon tree' : a.contact === 'water' ? 'land on the water at the beacon' : 'hang on the beacon tree'}`; }
     else $('labBar').hidden = true;
-    this.say(g.promptText() || (N.on && N.warn ? WARN[N.warn] : ''));
+    this.say(g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
     if ((this.mapAcc += 0.1) > 0.25) { this.mapAcc = 0; this.drawMap(); }
+  }
+  nav(tg) { const g = this.g, a = g.animal; $('objNav').hidden = !tg; if (!tg) return; const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; }
+  // Phase 8 mode sheets: Wildlife Career, Daily Challenge, Scenic Journey and Sandbox
+  openSheet(kind) {
+    const g = this.g, sp = g.animal.species, S = g.save, body = $('modeBody'), go = (m, opt) => { $('modeSheet').classList.remove('on'); this.closeMenu(); g.setMode(m, opt); };
+    if (kind === 'career') {
+      const L = CAREER[sp.id] || [], C = S.career || {}, all = Object.values(C), cnt = m => all.filter(r => r.medal === m).length;
+      body.innerHTML = `<h2>Wildlife Career</h2><p class="small">Mastery challenges for the ${sp.name.toLowerCase()}, with bronze, silver and gold. Switch animals in the menu for theirs. All animals so far: ${cnt('Gold')} gold, ${cnt('Silver')} silver, ${cnt('Bronze')} bronze.</p>` +
+        L.map(d => { const r = C[d.id]; return `<div class="chal"><b>${d.title}</b>${r?.medal ? ` <span class="tier ${r.medal}">${r.medal}</span>` : ''}<div class="small">${d.blurb}</div><div class="small">${criteria(d).join(' · ')}</div><div class="small">Best: ${r ? scoreText(d, r.best) : 'not tried yet'}${r ? ` · ${r.runs} tr${r.runs > 1 ? 'ies' : 'y'}` : ''}</div><div class="row"><button class="btn pri" data-go="${d.id}">Start</button></div></div>`; }).join('');
+      body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go('career', { def: careerDef(b.dataset.go) }));
+    }
+    if (kind === 'daily') {
+      const key = dateKey(), d = dailyDef(key, Object.keys(SPECIES).filter(k => SPECIES[k].status === 'playable')), D = S.daily || {}, r = D[key];
+      const past = Object.entries(D).sort((u, v) => v[0] < u[0] ? -1 : 1).slice(0, 7).map(([k, x]) => `<li>${k}: ${SPECIES[x.species]?.name || x.species}, ${x.title} · best ${scoreText(x, x.best)}${x.medal ? ` · ${x.medal}` : ''}</li>`).join('');
+      body.innerHTML = `<h2>Daily Challenge · ${key}</h2><p><b>${SPECIES[d.species].name}: ${d.title}</b></p><p class="small">${d.blurb}</p><p class="small">${d.kind === 'count' ? criteria(d).join(' · ') : 'Bronze, silver and gold times are set from the length of today’s course; they are shown when you start.'}</p>` +
+        `<p class="small">Today: ${r ? `${r.runs} tr${r.runs > 1 ? 'ies' : 'y'}, best ${scoreText(r, r.best)}${r.medal ? ` (${r.medal})` : ''}` : 'not tried yet'}. Medal streak: ${g.dailyStreak()} day${g.dailyStreak() === 1 ? '' : 's'}.</p><p class="small">Everyone playing today gets the same animal and task, with targets placed from the same seed. Records stay on this device; nothing is sent anywhere.</p>` +
+        `<div class="row" style="justify-content:flex-start"><button class="btn pri" id="dailyGo">Start</button></div>${past ? `<h3>Recent days</h3><ul class="small">${past}</ul>` : ''}`;
+      $('dailyGo').onclick = () => go('daily', { def: dailyDef(key, Object.keys(SPECIES).filter(k => SPECIES[k].status === 'playable')) });
+    }
+    if (kind === 'journey') {
+      const J = JOURNEYS[sp.id], n = g.rec().records.journeys?.[J?.id] || 0;
+      body.innerHTML = J ? `<h2>Scenic Journey</h2><div class="chal"><b>${J.title}</b><div class="small">${J.blurb}</div><div class="small">${J.auto ? 'Autopilot available: sit back, or steer to take the controls.' : 'You steer; follow the glowing points.'} Almost no interface; Photo mode works as usual.${n ? ` Taken ${n} time${n > 1 ? 's' : ''}.` : ''}</div><div class="row"><button class="btn pri" id="journeyGo">Start</button></div></div><p class="small">Switch animals in the menu for their journeys.</p>` : '<p>No journey for this animal yet.</p>';
+      if (J) $('journeyGo').onclick = () => go('journey', { def: { ...J, species: sp.id } });
+    }
+    if (kind === 'sandbox') {
+      const c = { ...g.sandboxDefaults(), ...(S.sandbox || {}), species: sp.id }, opt = (v, list) => list.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
+      const playable = Object.values(SPECIES).filter(x => x.status === 'playable').map(x => [x.id, x.name]), places = [['home', 'The animal’s usual place'], ...g.landmarks.map(l => [l.id, PLACE_NAMES[l.id] || l.id])];
+      body.innerHTML = `<h2>Sandbox</h2><p class="small">Set up the world, then play freely. You can switch animals at any time from the menu without restarting.</p><div class="set">
+        <label for="sbSp">Animal</label><select id="sbSp">${opt(c.species, playable)}</select>
+        <label for="sbStart">Start at</label><select id="sbStart">${opt(c.start, places)}</select>
+        <label for="sbTime">Time of day</label><select id="sbTime">${opt(c.time, [['auto', 'Animal’s usual time'], ['morning', 'Morning'], ['midday', 'Midday'], ['golden', 'Golden hour'], ['dusk', 'Dusk'], ['night', 'Night']])}</select>
+        <label for="sbFlow">Time flows (1 hour a minute)</label><input type="checkbox" id="sbFlow"${c.flow ? ' checked' : ''}>
+        <label for="sbWeather">Weather</label><select id="sbWeather">${opt(c.weather, [['calm', 'Calm'], ['breezy', 'Breezy'], ['windy', 'Windy'], ['changing', 'Changing (storms roll in)'], ['storm', 'Storm now']])}</select>
+        <label for="sbNeeds">Survival needs</label><select id="sbNeeds">${opt(c.needs, [['off', 'Off'], ['relaxed', 'Relaxed'], ['normal', 'Normal'], ['challenging', 'Challenging']])}</select>
+        <label for="sbWild">Wildlife</label><select id="sbWild">${opt(c.wildlife, [['quiet', 'Quiet (fewer animals)'], ['normal', 'Normal'], ['busy', 'Busy (an extra cockatoo flock and more ibis)']])}</select>
+        <label for="sbPeople">People</label><select id="sbPeople">${opt(c.people, [['none', 'None'], ['normal', 'Normal'], ['busy', 'Busy (picnics, dogs and joggers all day)']])}</select>
+        <label for="sbFood">Food</label><select id="sbFood">${opt(c.food, [['scarce', 'Scarce'], ['normal', 'Normal'], ['plenty', 'Plenty']])}</select>
+        <label for="sbAssist">Movement assistance</label><input type="checkbox" id="sbAssist"${c.assist ? ' checked' : ''}>
+      </div><div class="row" style="justify-content:flex-start"><button class="btn pri" id="sbGo">Start sandbox</button></div>`;
+      $('sbGo').onclick = () => go('sandbox', { cfg: { species: $('sbSp').value, start: $('sbStart').value, time: $('sbTime').value, flow: $('sbFlow').checked, weather: $('sbWeather').value, needs: $('sbNeeds').value, wildlife: $('sbWild').value, people: $('sbPeople').value, food: $('sbFood').value, assist: $('sbAssist').checked } });
+    }
+    $('modeSheet').classList.add('on');
   }
   drawMap() {
     const g = this.g, c = $('mini'), dpr = Math.min(2, devicePixelRatio || 1), W = c.clientWidth * dpr, H = c.clientHeight * dpr; if (!W) return;
@@ -86,9 +151,11 @@ export class HUD {
     const [cx, cz] = P(CAMP.x, CAMP.z); x.beginPath(); x.arc(cx, cz, 5 * dpr, 0, 6.283); x.strokeStyle = '#2a1d18'; x.lineWidth = 2 * dpr; x.stroke();
     // food the animal has found
     const sp = g.animal.species.id;
-    for (const n of g.res.nodes) { if (!n.found || FOOD[n.kind].species !== sp) continue; const [u, v] = P(n.x, n.z); x.fillStyle = n.uses > 0 ? (n.kind === 'water' ? '#3b7fa0' : n.kind === 'fig' ? '#8a3a4a' : '#e8c34a') : '#8f8a7a'; x.beginPath(); x.arc(u, v, 2.6 * dpr, 0, 6.283); x.fill(); }
+    for (const n of g.res.nodes) { if (!n.found || !eats(n.kind, sp)) continue; const [u, v] = P(n.x, n.z); x.fillStyle = n.uses > 0 ? (n.kind === 'water' ? '#3b7fa0' : n.kind === 'weed' ? '#4f8a3a' : n.kind === 'fig' ? '#8a3a4a' : n.kind === 'grubs' ? '#a07a4a' : n.kind === 'shallows' ? '#5aa0a8' : n.kind === 'bin' ? '#5c7a5c' : n.kind === 'sticks' ? '#8a6a48' : '#e8c34a') : '#8f8a7a'; x.beginPath(); x.arc(u, v, 2.6 * dpr, 0, 6.283); x.fill(); }
     if (g.objTarget) { const [u, v] = P(g.objTarget.x, g.objTarget.z); x.strokeStyle = '#ffc928'; x.lineWidth = 2 * dpr; x.beginPath(); x.arc(u, v, 6 * dpr, 0, 6.283); x.stroke(); }
     if (g.lab.active) for (const r of g.lab.rings) { const [u, v] = P(r.c.x, r.c.z); x.fillStyle = r.done ? '#7ee08a' : '#ffc928'; x.fillRect(u - 2 * dpr, v - 2 * dpr, 4 * dpr, 4 * dpr); }
+    if (sp === 'kookaburra') { const K = g.kookas, [hx, hz] = P(K.home.x, K.home.z); x.setLineDash([3 * dpr, 3 * dpr]); x.strokeStyle = '#7a4a2a'; x.lineWidth = 1.5 * dpr; x.beginPath(); x.arc(hx, hz, K.R * s, 0, 6.283); x.stroke(); x.setLineDash([]);
+      if (K.intruding) { const [u, v] = P(K.rival.pos.x, K.rival.pos.z); x.fillStyle = '#c0392b'; x.beginPath(); x.arc(u, v, 3 * dpr, 0, 6.283); x.fill(); } }
     const a = g.animal, [px, pz] = P(a.pos.x, a.pos.z); x.save(); x.translate(px, pz); x.rotate(-a.yaw); x.fillStyle = '#d63b2a'; x.beginPath(); x.moveTo(0, -8 * dpr); x.lineTo(5 * dpr, 6 * dpr); x.lineTo(-5 * dpr, 6 * dpr); x.closePath(); x.fill(); x.restore();
   }
   buildMenu() {
@@ -111,13 +178,30 @@ export class HUD {
     $('menuX').onclick = () => this.closeMenu();
     $('mFree').onclick = () => { g.setMode('free'); this.closeMenu(); };
     $('mStory').onclick = () => { g.setMode('story'); this.closeMenu(); };
+    $('mLife').onclick = () => { g.setMode('life'); this.closeMenu(); };
     $('mSurv').onclick = () => { g.setMode('survival'); this.closeMenu(); };
     $('mLab').onclick = () => { g.setMode('lab'); this.closeMenu(); };
+    $('mCareer').onclick = () => this.openSheet('career'); $('mDaily').onclick = () => this.openSheet('daily'); $('mJourney').onclick = () => this.openSheet('journey'); $('mSandbox').onclick = () => this.openSheet('sandbox');
+    $('mDisc').onclick = () => { g.setMode('discovery'); this.closeMenu(); }; $('modeBack').onclick = () => $('modeSheet').classList.remove('on');
     $('sExport').onclick = () => g.exportSave(); $('sImport').onchange = e => g.importSave(e.target.files[0]); $('sReset').onclick = () => { if (confirm('Erase Through Wild Eyes progress on this device?')) g.resetSave(); };
   }
-  openMenu() { $('menu').classList.add('on'); this.g.paused = true; this.renderStats(); $('mStory').textContent = this.g.animal.species.id === 'flyingfox' ? 'Story: First Night' : 'Story: First Day'; }
+  openMenu() { $('menu').classList.add('on'); this.g.paused = true; this.renderStats(); const id = this.g.animal.species.id; $('mStory').textContent = id === 'flyingfox' ? 'Story: First Night' : id === 'duck' ? 'Story: River Morning' : id === 'ibis' ? 'Story: City Ibis' : id === 'possum' ? 'Story: Night Out' : id === 'waterdragon' ? 'Story: Sun on the River' : id === 'kookaburra' ? 'Story: Home Ground' : 'Story: First Day'; $('mLife').disabled = !LIFE[id]; }
   closeMenu() { $('menu').classList.remove('on'); this.g.paused = false; }
+  renderProgress() {
+    const g = this.g, sp = g.animal.species.id, r = g.rec(), L = LIFE[sp], life = r.life;
+    if (!L) { $('lifeBox').innerHTML = `<div class="small">Life Story for the ${g.animal.species.name.toLowerCase()} (from ${SPECIES[sp].progression[0].toLowerCase()} to ${SPECIES[sp].progression[4].toLowerCase()}) comes in a later update.</div>`; }
+    else $('lifeBox').innerHTML = `<div class="small">Generation ${life.gen} · now: <b>${L.stages[L.chapters[Math.min(life.chapter, 4)].stage]}</b></div><div class="lc">${L.chapters.map((c, i) => `<span class="${life.done.includes(c.id) ? 'done' : ''} ${i === life.chapter ? 'cur' : ''}">${i + 1}. ${c.title}${life.done.includes(c.id) ? ' ✓' : ''}</span>`).join('')}</div><button class="btn pri" id="lifeGo">${life.done.length ? 'Continue life' : 'Begin life'}: ${L.chapters[Math.min(life.chapter, 4)].title}</button>`;
+    if ($('lifeGo')) $('lifeGo').onclick = () => { g.setMode('life'); this.closeMenu(); };
+    $('skillsBox').innerHTML = Object.entries(SKILLS).filter(([, S]) => !S.only || S.only.includes(sp)).map(([k, S]) => { const xp = r.skills[k] || 0, l = skillLevel(k, xp), lo = S.steps[l], hi = S.steps[Math.min(5, l + 1)], p = l >= 5 ? 1 : (xp - lo) / (hi - lo);
+      return `<div class="sk"><span>${S.label}</span><span>Level ${l}/5</span><i><b style="width:${Math.round(p * 100)}%"></b></i><small>${l ? S.effect(l) : 'practise to improve'} · ${Math.floor(xp)} ${S.unit}</small></div>`; }).join('');
+    $('masteryBox').innerHTML = MASTERY[sp].map(m => { const v = m.value(r), t = tierOf(m, v); return `<div class="ms"><span>${m.label}: ${m.fmt ? m.fmt(v) : v}${t === 'Gold' ? '' : ` / ${m.fmt ? m.fmt(m.tiers[t === 'Silver' ? 2 : t === 'Bronze' ? 1 : 0]) : m.tiers[t === 'Silver' ? 2 : t === 'Bronze' ? 1 : 0]}`}</span><span class="tier ${t}">${t || '–'}</span></div>`; }).join('');
+    const D = g.discovery, dc = D.counts();
+    $('discBox').innerHTML = Object.entries(DISC_CATS).map(([c, label]) => `<details><summary>${label}: ${dc[c][0]} of ${dc[c][1]}</summary>${DISCOVERIES.filter(d => d.cat === c).map(d => D.has(d.id) ? `<div class="disc"><b>${d.title}</b><br>${d.text}<em>Source: ${d.src}</em></div>` : `<div class="disc no">Not found yet: ${d.hint.charAt(0).toLowerCase() + d.hint.slice(1)}</div>`).join('')}</details>`).join('') + '<p class="small">Discoveries are shared by all your animals. Discovery mode shows beacons at the places still to find.</p>';
+    const C = g.save.codex || [], mine = Object.entries(NOTES).filter(([id, n]) => !n.species || n.species === sp);
+    $('notesBox').innerHTML = mine.filter(([id]) => C.includes(id)).map(([id, n]) => `<div class="note"><b>${n.title}</b> · <span class="small">${n.cat}</span><br>${n.text}<em>Source: ${n.src}</em></div>`).join('') + `<p class="small">${mine.filter(([id]) => C.includes(id)).length} of ${mine.length} notes found for this animal. Watch, explore and try things to find more.</p>`;
+  }
   renderStats() {
+    this.renderProgress();
     const g = this.g, rows = Object.entries(g.save.species).map(([id, r]) => { const st = r.stats || {}, sv = r.records?.survival || {}, story = Object.values(r.story || {})[0];
       return `<li><b>${SPECIES[id]?.name || id}</b>: ${r.flights || 0} flights, ${((r.distance || 0) / 1000).toFixed(2)} km, ${st.feeds || 0} feeds, ${(r.discoveries || []).length} places${st.pollinated ? `, ${st.pollinated} trees pollinated` : ''}${story?.done ? `, story done (best ${story.best} min)` : ''}${Object.keys(sv).length ? `, survival best ${Object.entries(sv).map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}${r.records?.lab ? `, Flight Lab best ${r.records.lab.time}s ${r.records.lab.medal || ''}` : ''}</li>`; });
     $('stats').innerHTML = rows.length ? rows.join('') : '<li>No flights yet.</li>';
