@@ -1,9 +1,29 @@
 # Mobile performance budget
 
 **Target:** 30 fps or better on a representative modern phone (for example an iPhone 13–15) on the Medium preset. This
-has **not yet been measured on a physical phone**. Every number below comes from headless Chromium using SwiftShader,
-which renders on the CPU with 2 cores. Those numbers show draw-call and triangle cost and relative changes, not device
-frame rates.
+has **not yet been measured on a physical phone**. These measurements come from software rendering. Device frame rates require hardware tests.
+
+## Phase 9 baseline · 26 December 2026
+
+All figures in these tables are **emulated**. Playwright Chromium 131.0.6778.0 ran ANGLE Vulkan SwiftShader on a CPU. Desktop was 1280 × 720 at DPR 1, phone 390 × 844 at DPR 2 and iPad 768 × 1024 at DPR 2. No physical phone, iPad mini 4 or hardware GPU was available. Physical performance and the 30 FPS goal remain unverified.
+
+Each row uses a new browser context, service workers blocked, local HTTP and an auto-started cockatoo in Free Roam. Playable time starts at navigation and ends after a synchronous pixel read from the first rendered gameplay frame. This includes GPU work up to that read, excluding any time a person would spend picking an animal. Frame time is the median interval between actual animation callbacks for frames 5 to 16. FPS is 1000 divided by that median. Calls and triangles include all render passes. Memory is the precise Chromium used JS heap sampled at frame 16, excluding GPU allocations and other browser processes. Busy is a second sample, frames 3 to 8 after starting Sandbox with busy wildlife. One cold run per row is directional evidence, especially for load time and garbage collection. It is a short rendering probe, not a sustained device benchmark.
+
+Reproduce from the repository root with Python Playwright installed. Pass a Chromium executable and a fresh output file to `python3 tools/twe/profile.py /path/to/chromium /tmp/twe.jsonl`. Keep raw runs outside version control.
+
+### Before · build 33b5952bcc
+
+| Emulated viewport | Preset | Frame ms | FPS | Playable s | JS heap MiB | Calls | Triangles | Busy ms | Busy calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| desktop (emulated) | low | 535.8 | 1.87 | 3.50 | 63.3 | 125 | 511,058 | 565.5 | 149 |
+| desktop (emulated) | medium | 1306.3 | 0.77 | 4.14 | 65.6 | 332 | 1,014,514 | 1329.1 | 371 |
+| desktop (emulated) | high | 2403.5 | 0.42 | 5.04 | 78.8 | 806 | 3,724,025 | 2426.5 | 892 |
+| phone (emulated) | low | 250.0 | 4.00 | 2.96 | 62.1 | 90 | 494,304 | 229.5 | 114 |
+| phone (emulated) | medium | 1199.8 | 0.83 | 3.80 | 66.0 | 200 | 912,446 | 1190.6 | 200 |
+| phone (emulated) | high | 2694.9 | 0.37 | 5.33 | 79.1 | 548 | 2,767,673 | 2754.2 | 548 |
+| ipad (emulated) | low | 433.4 | 2.31 | 2.88 | 56.4 | 103 | 500,120 | 406.0 | 127 |
+| ipad (emulated) | medium | 2843.6 | 0.35 | 3.70 | 64.9 | 246 | 953,702 | 2787.6 | 246 |
+| ipad (emulated) | high | 6026.7 | 0.17 | 6.72 | 78.0 | 626 | 3,071,865 | 6272.5 | 626 |
 
 ## Older iPads and iPhones (iPadOS / iOS 15)
 
