@@ -14,9 +14,13 @@ gi.require_version('Gtk', '3.0')
 gi.require_version('WebKit2', '4.1')
 from gi.repository import GLib, Gtk, Gdk, WebKit2
 
+profiling = sys.argv[1:2] == ['--profile']
+# An optional repository root lets the same WebKit probe sample an archived build.
+repository = Path(sys.argv[2]).resolve() if profiling and len(sys.argv)>2 else Path(__file__).resolve().parent.parent
+
 class GameFiles(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(Path(__file__).resolve().parent.parent), **kwargs)
+        super().__init__(*args, directory=str(repository), **kwargs)
 
     def log_message(self, *args):
         pass
@@ -66,6 +70,58 @@ def snapshot(name):
 def choice(prefix):
     js(f"Array.from(document.querySelectorAll('.choice')).find(b=>b.textContent.startsWith({json.dumps(prefix)})).click()")
 
+def profile(base):
+    view.load_uri(base)
+    wait_until(lambda: view.get_uri() == base and not view.is_loading())
+    expect('typeof elapsed==="number" && elapsed>0 && lowEffects && zoom===2')
+    loop = GLib.MainLoop()
+    manager.register_script_message_handler('profileDone')
+    manager.connect('script-message-received::profileDone', lambda *_: loop.quit())
+    for width,height in [(768,1024),(1024,768)]:
+        window.resize(width,height)
+        expect(f'vw==={width} && vh==={height}')
+        js("""(()=>{
+          window.profileResult=null;
+          Object.assign(s,{weather:'rain',day:4,bridge:true,metLola:true,time:525});
+          player.x=561;player.y=402;air.rain=1;
+          resetLola();resetBank();resetVillage();resize();updateHUD();
+          const intervals=[],durations=[],original=draw;
+          let remaining=30,previous,menuFrames=0,paintCount=0;
+          draw=()=>{
+            const start=performance.now();
+            original();
+            if(uiOpen)paintCount++;
+            else if(remaining<=0)durations.push(performance.now()-start);
+          };
+          const stats=arr=>{
+            arr.sort((x,y)=>x-y);
+            return [.5,.95,1].map(p=>+arr[Math.ceil(arr.length*p)-1].toFixed(2));
+          };
+          function measure(t){
+            if(remaining>0)remaining--;
+            else if(intervals.length<180){
+              intervals.push(t-previous);
+              if(intervals.length===180)menu();
+            }else if(++menuFrames===1)paintCount=0;
+            else if(menuFrames===91){
+              draw=original;closePanel();
+              window.profileResult={frames:stats(intervals),paint:stats(durations),menuPaints:paintCount};
+              window.webkit.messageHandlers.profileDone.postMessage('done');
+              return;
+            }
+            previous=t;requestAnimationFrame(measure);
+          }
+          requestAnimationFrame(measure);
+        })()""")
+        # Keep GTK dispatching normally while measuring. Polling JS once per
+        # event contends with the very frames we are sampling.
+        timer = GLib.timeout_add_seconds(40,lambda: loop.quit() or False)
+        loop.run()
+        assert js('!!window.profileResult'), 'WebKit frame sample timed out'
+        GLib.source_remove(timer)
+        assert not js('window.faults')
+        print('WebKitGTK',width,height,json.dumps(js('window.profileResult')),flush=True)
+
 def run(base):
     view.load_uri(base)
     wait_until(lambda: view.get_uri() == base and not view.is_loading())
@@ -85,6 +141,18 @@ def run(base):
     expect('joyPointer===11 && pressedAction?.id===12')
     window.resize(1024, 768)
     expect('vw===1024 && vh===768 && zoom===2 && joyPointer===null && !pressedAction && !uiOpen')
+    # Safari toolbars can resize the viewport without rotating the device.
+    js('contact("joystick","pointerdown",13,14)')
+    js('contact("actionBtn","pointerdown",14)')
+    expect('joyPointer===13 && pressedAction?.id===14')
+    window.resize(1024,648)
+    expect('vh===648 && !joy.x && !joy.y && joyPointer===null && !pressedAction && !uiOpen')
+    js('contact("actionBtn","pointerup",14)')
+    js('contact("joystick","pointerup",13)')
+    expect('!work && !uiOpen && !window.faults.length')
+    snapshot('bars-released')
+    window.resize(1024,768)
+    expect('vh===768')
     snapshot('landscape')
     js('tapAt(240,385)')
     expect('s.harvested===1 && amt("pechay")===1 && !work && s.energy===97')
@@ -449,7 +517,8 @@ view = WebKit2.WebView.new_with_user_content_manager(manager)
 window.add(view)
 window.show_all()
 try:
-    run('http://127.0.0.1:'+str(server.server_port)+'/roots-of-the-barrio/')
+    check = profile if profiling else run
+    check('http://127.0.0.1:'+str(server.server_port)+'/roots-of-the-barrio/')
 finally:
     window.destroy()
     server.shutdown()

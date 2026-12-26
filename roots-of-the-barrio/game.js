@@ -66,10 +66,12 @@ function migrate(data){
  return state;
 }
 const writeError='Storage is full or blocked.';
-let saveWarning='',protectedSave=null;
+const staleSave='Another tab saved this game. Open the latest save from the menu.';
+let saveWarning='',protectedSave=null,loadedSave=null;
 function load(){
  let raw;
  try{raw=localStorage.getItem(STORE)}catch{saveWarning='Storage unavailable.';return blank()}
+ loadedSave=raw;
  if(raw==null)return blank();
  let data;
  try{data=JSON.parse(raw)}catch{/* keep original bytes */}
@@ -121,13 +123,38 @@ const forages=[{x:392,y:401,item:'mango',name:'Fallen mango'},{x:187,y:298,item:
 const specials=[{id:'bridge',type:'bridge',x:746,y:328,name:'Old river bridge'},{id:'fish',type:'fish',x:734,y:488,name:'River fishing spot'},{id:'tree',type:'tree',x:943,y:327,name:'Ancient balete'},{id:'well',type:'well',x:445,y:290,name:'Village well'}];
 const treeProps=[{x:70,y:224,type:'palm'},{x:76,y:480,type:'mango'},{x:194,y:175,type:'palm'},{x:375,y:212,type:'mango'},{x:437,y:164,type:'palm'},{x:728,y:180,type:'palm'},{x:401,y:421,type:'mango'},{x:202,y:546,type:'palm'},{x:330,y:586,type:'mango'},{x:100,y:625,type:'palm'},{x:171,y:696,type:'mango'},{x:393,y:729,type:'palm'},{x:666,y:703,type:'palm'},{x:713,y:664,type:'mango'},{x:842,y:217,type:'palm'},{x:887,y:172,type:'mango'},{x:1021,y:215,type:'palm'},{x:1012,y:418,type:'mango'},{x:874,y:527,type:'palm'},{x:947,y:596,type:'mango'},{x:1024,y:630,type:'palm'},{x:848,y:693,type:'mango'},{x:949,y:715,type:'palm'},{x:856,y:367,type:'mango'},{x:1040,y:313,type:'palm'},{x:60,y:699,type:'mango'},{x:339,y:142,type:'palm'},{x:610,y:145,type:'mango'}];
 function inRiver(x,y){return x>760+Math.sin(y*.015)*12&&x<824+Math.sin(y*.015)*12}
-function save(){
+function holdStaleSave(){
+ if(saveWarning===staleSave)return;
+ saveWarning=staleSave;
+ $('menuBtn').classList.add('save-paused');
+ notify('Saving paused. '+staleSave);
+}
+// A background tab can wake long after another tab has written the slot.
+// Also check at write time because storage events can arrive after pagehide.
+window.addEventListener('storage',event=>{
+ if(event.key!==STORE||event.newValue===null||protectedSave!==null)return;
+ if(event.newValue!==loadedSave){
+  try{if(localStorage.getItem(STORE)===event.newValue)holdStaleSave()}catch{/* save() reports blocked storage */}
+ }
+});
+function save(skipUnchanged=false){
  if(saveWarning&&saveWarning!==writeError)return false;
  s.x=player.x;s.y=player.y;s.tool=selected;
- try{localStorage.setItem(STORE,JSON.stringify(s));saveWarning='';return true}
+ try{
+  const current=localStorage.getItem(STORE),next=JSON.stringify(s);
+  if(current!==loadedSave&&current!==next&&current!==null){
+   holdStaleSave();return false;
+  }
+  if(!skipUnchanged||current!==next)localStorage.setItem(STORE,next);
+  loadedSave=next;
+  if(saveWarning)$('menuBtn').classList.remove('save-paused');
+  saveWarning='';
+  return true;
+ }
  catch{
   if(!saveWarning)notify('Saving paused. Free up storage before leaving the game.');
   saveWarning=writeError;
+  $('menuBtn').classList.add('save-paused');
   return false;
  }
 }
@@ -157,9 +184,9 @@ function updateHUD(){ $('date').textContent='Day '+s.day+' · '+season(s.day);le
  else{[title,txt,prog]=commonGoal()}
  $('quest').classList.toggle('arrival',!s.metLola);$('questTitle').textContent=title;$('questText').textContent=txt;$('questProgress').innerHTML='<div class="progress">'+prog+'</div>';
 }
-function selectTool(t){if(selected!==t)stopWork(true);selected=t;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));save()}
+function selectTool(t,restoring=false){if(selected!==t)stopWork(true);selected=t;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));save(restoring)}
 $('tools').innerHTML=tools.map(([id,lab],i)=>'<button class="tool" data-tool="'+id+'" aria-label="'+lab+'"><i class="key">'+(i+1)+'</i>'+icon(id)+'<small>'+lab+'</small></button>').join('');
-document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>selectTool(b.dataset.tool));selectTool(selected);updateHUD();resetVillage();
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>selectTool(b.dataset.tool));selectTool(selected,true);updateHUD();resetVillage();
 $('coinIcon').innerHTML=icon('coin');$('energyIcon').innerHTML=icon('energy');
 function station(n){
  if(n.id==='lola')return lolaPosition();
@@ -170,8 +197,17 @@ function station(n){
 }
 function targets(){let ts=npcs.map(n=>({...n,...npcPosition(n),type:'npc'}));return [...ts,...houses.map(h=>({id:h.id,type:'house',name:h.name,x:h.door.x,y:h.door.y,house:h})),...plots,...bamboos.filter(b=>!s.gathered[b.id]),...forages.filter(f=>!s.gathered[f.id]),...specials,...places()]}
 function interactionReach(t){return riverSpot(t)?riverReach:t.type==='plot'?reach:38}
-function near(range=32){return targets().sort((a,b)=>dist(a,player)-dist(b,player)).find(t=>dist(t,player)<=Math.min(range,interactionReach(t)))}
-function openPanel(html){vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;workshop=null;drainLesson=null;feast=null;conversation=null;stopWork();resetGait();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
+function near(range=32){
+ // Preserve the original order on equal distances, including adjacent plots.
+ let best,closest=Infinity;
+ for(const t of targets()){
+  const d=dist(t,player);
+  if(d<closest&&d<=range&&d<=interactionReach(t)){closest=d;best=t}
+ }
+ return best;
+}
+let backdropReady=false;
+function openPanel(html){backdropReady=false;vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;workshop=null;drainLesson=null;feast=null;conversation=null;stopWork();resetGait();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
 function closePanel(){
  if(applyingUpdate)return;
  vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;workshop=null;drainLesson=null;feast=null;conversation=null;uiOpen=false;$('modal').classList.add('hidden');
@@ -332,7 +368,17 @@ function inventory(){
 }
 function mapMenu(){openPanel('<div class="eyebrow">BARANGAY MAP</div><h2>Where to?</h2><p>Gold marks you. White dots mark neighbours. Choose a stop to walk there.</p><div id="mapList" class="map-list"></div>');paintMap();button('Barangay notices & visits',bulletin);addProjectLinks();let locs=[['🏡 Your home',houseTarget('home')],['🥬 Garden',plots[0]],['🛒 Sari-sari store',houseTarget('shop')],...(s.weather==='rain'?[['Aling Cora · Under the awning',{...npcs[2],type:'npc'}]]:[]),['🍲 Eatery',houseTarget('eatery')],...(s.weather==='rain'?[['Ate Lila · Lugaw pot',{...npcs[3],type:'npc'}]]:[]),[s.weather==='rain'?'💬 Lola Ising · Home porch':'💬 Lola Ising',{...npcs[0],...npcPosition(npcs[0]),type:'npc'}],[s.weather==='rain'?'Mang Nestor · Rain workshop':'🪚 Mang Nestor',{...npcs[1],...npcPosition(npcs[1]),type:'npc'}],['🎋 Bamboo grove',bamboos.find(b=>!s.gathered[b.id])||bamboos[0]],['🎣 River',specials[1]],[s.weather==='rain'?'Jun · Fisherman · River shelter':'Jun · Fisherman',{...npcs[4],...junPosition(),type:'npc'}],['Mika · Gardener',{...npcs[5],type:'npc'}],['Tomas · Barangay captain',{...npcs[6],type:'npc'}],['Bea · Student',{...npcs[7],type:'npc'}],['🤝 Barangay hall',houseTarget('hall')],['🌳 Balete tree',specials[2]]];for(const [label,t] of locs){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{closePanel();moveTo(t,null)};$('mapList').append(b)}}
 function houseTarget(id){let h=houses.find(h=>h.id===id);return {...h.door,type:'house',name:h.name,id:h.id}}
-function menu(){openPanel('<div class="eyebrow">RONIN LAB · HOMECOMING</div><h2>Roots of the Barrio</h2><p>Make a little home, grow a garden, help your neighbours and discover the spirit of the forest.</p><p>Tap places to walk. Tap a villager, crop or building to interact. Use the joystick or WASD, and the action button or E. '+(saveWarning?'Saving paused. '+saveWarning:'Your progress saves on this device.')+'</p>');button('Resume game',closePanel,{primary:true});button('Save progress',()=>{notify(save()?'Progress saved.':'Could not save on this device.');closePanel()});
+function menu(){
+ if(saveWarning===staleSave){
+  openPanel('<div class="eyebrow">Saving paused</div><h2>Another tab saved your game</h2><p>Your latest progress is safe. Opening it will replace the unsaved changes in this tab.</p>');
+  button('Open latest save',()=>location.reload(),{primary:true});
+  button('Keep playing without saving',closePanel);
+  return;
+ }
+ openPanel('<div class="eyebrow">RONIN LAB · HOMECOMING</div><h2>Roots of the Barrio</h2><p>Make a little home, grow a garden, help your neighbours and discover the spirit of the forest.</p><p>Tap places to walk. Tap a villager, crop or building to interact. Use the joystick or WASD, and the action button or E. '+(saveWarning?'Saving paused. '+saveWarning:'Your progress saves on this device.')+'</p>');button('Resume game',closePanel,{primary:true});button('Save progress',()=>{
+  if(!save()){menu();return}
+  closePanel();notify('Progress saved.');
+ });
  button('Menu text · '+($('game').classList.contains('big-text')?'Large':'Normal'),()=>{
   $('game').classList.toggle('big-text');
   try{localStorage.setItem(STORE+'-text',$('game').classList.contains('big-text')?'large':'normal')}catch{}
@@ -351,6 +397,7 @@ function menu(){openPanel('<div class="eyebrow">RONIN LAB · HOMECOMING</div><h2
  }
  showEffects();
  button('Start over',()=>{openPanel('<h2>Start a new life?</h2><p>This will replace your current local save.</p>');button('Yes, start over',()=>{
+ if(saveWarning===staleSave){menu();return}
  if(protectedSave!==null){
   try{localStorage.setItem(STORE+'-before-reset',protectedSave)}
   catch{openPanel('<h2>Save kept</h2><p>There was no space for a backup.</p>');return}
@@ -422,6 +469,7 @@ function behindHouse(h,frame){
  return player.y<h.y+26&&player.y>h.y-(frame?frame[5]:65)&&Math.abs(player.x-h.x)<edge+reach;
 }
 function drawHouse(h){
+ if(!inView(h.x,h.y,112))return;
  const frame=FRAMES[h.id]||DETAILS[h.id],behind=behindHouse(h,frame);
  ctx.save();
  if(behind)ctx.globalAlpha=frame ? .37 : .18;
@@ -479,6 +527,7 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
   ...npcs.map(n=>{
    const p=npcPosition(n);
    return {y:p.y,fn:()=>{
+    if(!inView(p.x,p.y,112))return;
     const close=dist(player,p)<95;
     // Leave the backswing in front of Jun’s name. A high label would sit
     // under the area banner when fishing in a short tablet window.
@@ -544,21 +593,47 @@ function passable(x,y){if(x<22||y<162||x>W-22||y>H-22)return false;if(inRiver(x,
  if(Math.hypot(x-445,y-284)<11||Math.hypot(x-563,y-329)<12)return false;
  return true}
 const GRID=8,COLS=Math.ceil(W/GRID),ROWS=Math.ceil(H/GRID);
+// Searches run synchronously and return independent waypoints. Reuse the
+// queue and predecessor map for both touch destinations and village walks.
+const routePrev=new Int32Array(COLS*ROWS),routeQueue=new Int32Array(COLS*ROWS);
+const stepsX=[1,-1,0,0],stepsY=[0,0,1,-1];
+// Only test terrain reached by the search. A nearby tap should never need
+// to scan the entire island. Cache both walkable (1) and blocked (2) cells.
+function openCell(mask,x,y){
+ if(x<0||y<0||x>=COLS||y>=ROWS)return false;
+ const i=y*COLS+x;
+ if(!mask[i])mask[i]=passable(x*GRID,y*GRID)?1:2;
+ return mask[i]===1;
+}
 function findPath(goal,origin=player,mask=null){let sx=clamp(Math.round(origin.x/GRID),0,COLS-1),sy=clamp(Math.round(origin.y/GRID),0,ROWS-1),gx=clamp(Math.round(goal.x/GRID),0,COLS-1),gy=clamp(Math.round(goal.y/GRID),0,ROWS-1);
- if(mask&&!mask[sy*COLS+sx]){
+ if(mask&&!openCell(mask,sx,sy)){
   let d=Infinity;
   for(let y=Math.floor(origin.y/GRID)-1;y<=Math.ceil(origin.y/GRID)+1;y++)for(let x=Math.floor(origin.x/GRID)-1;x<=Math.ceil(origin.x/GRID)+1;x++){
    const gap=Math.hypot(x*GRID-origin.x,y*GRID-origin.y);
-   if(mask[y*COLS+x]&&gap<d){d=gap;sx=x;sy=y}
+   if(openCell(mask,x,y)&&gap<d){d=gap;sx=x;sy=y}
   }
  }
  // Locate a free adjacent destination when a building or tree is tapped.
  if(!passable(gx*GRID,gy*GRID)){let best=null,dd=Infinity;for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++){let x=gx+i,y=gy+j;if(passable(x*GRID,y*GRID)){let d=Math.hypot(x*GRID-goal.x,y*GRID-goal.y);if(d<dd){dd=d;best={x,y}}}}if(!best)return null;gx=best.x;gy=best.y}
- let start=sy*COLS+sx,end=gy*COLS+gx,prev=new Int32Array(COLS*ROWS).fill(-1),q=new Int32Array(COLS*ROWS),head=0,tail=0;q[tail++]=start;prev[start]=start;
- while(head<tail){let cur=q[head++];if(cur===end)break;let x=cur%COLS,y=Math.floor(cur/COLS);for(let [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=COLS||ny>=ROWS)continue;let ni=ny*COLS+nx;if(prev[ni]!==-1||!(mask?mask[ni]:passable(nx*GRID,ny*GRID)))continue;prev[ni]=cur;q[tail++]=ni}}
+ const start=sy*COLS+sx,end=gy*COLS+gx,prev=routePrev.fill(-1),q=routeQueue;
+ const walkable=mask||routeMask();
+ let head=0,tail=0;
+ q[tail++]=start;prev[start]=start;
+ while(head<tail){
+  const cur=q[head++];
+  if(cur===end)break;
+  const x=cur%COLS,y=Math.floor(cur/COLS);
+  for(let i=0;i<4;i++){
+   const nx=x+stepsX[i],ny=y+stepsY[i];
+   if(nx<0||ny<0||nx>=COLS||ny>=ROWS)continue;
+   const ni=ny*COLS+nx;
+   if(prev[ni]!==-1||!openCell(walkable,nx,ny))continue;
+   prev[ni]=cur;q[tail++]=ni;
+  }
+ }
  if(prev[end]===-1)return null;let raw=[];for(let k=end;k!==start;k=prev[k])raw.push({x:(k%COLS)*GRID,y:Math.floor(k/COLS)*GRID});raw.reverse();
  // Compress runs into waypoints, preserving corners and walkability.
- let result=[],lastDir=null;for(let i=0;i<raw.length;i++){let p=raw[i],p0=i?raw[i-1]:{x:sx*GRID,y:sy*GRID},dr=[Math.sign(p.x-p0.x),Math.sign(p.y-p0.y)].join(',');if(lastDir!==null&&dr!==lastDir)result.push(p0);lastDir=dr}if(raw.length)result.push(raw[raw.length-1]);if(mask&&mask[start])result.unshift({x:sx*GRID,y:sy*GRID});return result}
+ let result=[],lastDir=null;for(let i=0;i<raw.length;i++){let p=raw[i],p0=i?raw[i-1]:{x:sx*GRID,y:sy*GRID},dr=[Math.sign(p.x-p0.x),Math.sign(p.y-p0.y)].join(',');if(lastDir!==null&&dr!==lastDir)result.push(p0);lastDir=dr}if(raw.length)result.push(raw[raw.length-1]);if(mask&&openCell(mask,sx,sy))result.unshift({x:sx*GRID,y:sy*GRID});return result}
 function moveTo(goal,target){
  if(uiOpen||pressedAction)return;
  travelLock=null;
@@ -642,11 +717,11 @@ function tapWorld(e){
 // A cancelled contact must not commit a garden action. Let the browser complete the tap.
 cvs.addEventListener('click',tapWorld);
 function resetStick(){$('joystick').querySelector('.stick').style.transform='translate(0px,0px)'}
-function joyUpdate(e){let r=$('joystick').getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,l=Math.hypot(dx,dy),max=r.width*.27;joy=window.RoninMobileInput.joystick(dx,dy,max);let m=Math.min(1,max/Math.max(1,l));$('joystick').querySelector('.stick').style.transform='translate('+dx*m+'px,'+dy*m+'px)';path=[];pending=null}
-let joyPointer=null;
-function clearJoystick(){joyPointer=null;joy={x:0,y:0};resetStick()}
-window.RoninMobileInput.bindPointers($('joystick'),{down:e=>{if(joyPointer!==null||uiOpen)return false;e.preventDefault();joyPointer=e.pointerId;joyUpdate(e)},move:e=>{if(e.pointerId===joyPointer)joyUpdate(e)},up:e=>{if(e.pointerId===joyPointer)clearJoystick()},cancel:e=>{if(e.pointerId===joyPointer)clearJoystick()}});
-document.addEventListener('ronin:input-reset',()=>{lastChoreFrame=undefined;keys={};path=[];pending=null;clearJoystick();stopWork(true);resetGait();save()});
+function joyUpdate(e){const r=stickBounds,dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,l=Math.hypot(dx,dy),max=r.width*.27;joy=window.RoninMobileInput.joystick(dx,dy,max);let m=Math.min(1,max/Math.max(1,l));$('joystick').querySelector('.stick').style.transform='translate('+dx*m+'px,'+dy*m+'px)';path=[];pending=null}
+let joyPointer=null,stickBounds=null;
+function clearJoystick(){joyPointer=null;stickBounds=null;joy={x:0,y:0};resetStick()}
+window.RoninMobileInput.bindPointers($('joystick'),{down:e=>{if(joyPointer!==null||uiOpen)return false;e.preventDefault();joyPointer=e.pointerId;stickBounds=$('joystick').getBoundingClientRect();joyUpdate(e)},move:e=>{if(e.pointerId===joyPointer)joyUpdate(e)},up:e=>{if(e.pointerId===joyPointer)clearJoystick()},cancel:e=>{if(e.pointerId===joyPointer)clearJoystick()}});
+document.addEventListener('ronin:input-reset',()=>{lastChoreFrame=undefined;keys={};path=[];pending=null;clearJoystick();stopWork(true);resetGait();save(true)});
 window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='escape'){if(uiOpen)closePanel();else if(work?.kind==='cast')stopWork();else menu();return}if(uiOpen||e.target?.closest?.('input,select,textarea,[contenteditable]')||k===' '&&e.target?.closest?.('button'))return;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(!e.repeat&&(k==='e'||k===' '))actNearby();if(!e.repeat&&k==='i')inventory();if(!e.repeat&&k==='m')mapMenu();if(!e.repeat&&Number(k)>=1&&Number(k)<=5)selectTool(tools[Number(k)-1][0])});window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 // Gameplay-only browser gesture handling is supplied by the shared Ronin mobile-input runtime.
 // On short tablet windows Safari's bars otherwise put the third garden
@@ -670,9 +745,11 @@ function cameraTop(){
  return clamp(player.y-anchor/zoom,0,Math.max(0,H-vh/zoom));
 }
 function resize(){
+ backdropReady=false;
  const r=cvs.getBoundingClientRect();
  // A multitasking divider can move the controls without an orientation event.
- if(vw!==Math.round(r.width)&&(pressedAction||joyPointer!==null)){
+ // Safari may change just the height when its bars or a split pane move.
+ if((vw!==Math.round(r.width)||vh!==Math.round(r.height))&&(pressedAction||joyPointer!==null)){
   window.RoninMobileInput.active?.release('resize');
  }
  vw=Math.max(1,Math.round(r.width));vh=Math.max(1,Math.round(r.height));
@@ -757,7 +834,23 @@ function update(dt,now){
  if($('hint').textContent!==hint)$('hint').textContent=hint;if($('actionLabel').textContent!==labelText)$('actionLabel').textContent=labelText;if($('actionIcon').dataset.icon!==ic){$('actionIcon').dataset.icon=ic;$('actionIcon').innerHTML=icon(ic)}
  let area=s.bridge&&dist(player,marketSite)<87?'South Market':dist(player,npcs[7])<42?'Learning Hut':dist(player,npcs[6])<65?'Barangay Hall':player.x>828?'The Balete Grove':player.x<400&&player.y<505?'Hacienda ng Sampaguita':player.y>400&&player.x>650?'Sampaguita River':player.y>420?'Barangay Gardens':'Barangay Plaza';if($('area').textContent!==area)$('area').textContent=area;
 }
-function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;update(dt,now);draw();if(now-lastAutosave>8000){save();lastAutosave=now}requestAnimationFrame(frame)}
+function frame(now){
+ const dt=Math.min(.05,Math.max(0,(now-last)/1000));
+ last=now;
+ if(!document.hidden){
+  elapsed+=dt;
+  // Keep the dialogue canvas and action clock responsive without rebuilding
+  // the entire paused village behind a menu on every animation frame.
+  if(lowEffects&&uiOpen&&backdropReady)advanceResidents(dt,now);
+  else{
+   update(dt,now);
+   draw();
+   backdropReady=lowEffects&&uiOpen;
+  }
+  if(now-lastAutosave>8000){save(true);lastAutosave=now}
+ }
+ requestAnimationFrame(frame);
+}
 window.addEventListener('load',()=>{
  if(detail.naturalHeight!==DETAIL_HEIGHT||detail.naturalWidth!==512||atlas.naturalWidth!==512||atlas.naturalHeight!==2032||ground.naturalWidth!==W||ground.naturalHeight!==H){
   $('loading').textContent='Village artwork unavailable. Reconnect and reload to try again.';

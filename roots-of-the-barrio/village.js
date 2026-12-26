@@ -56,8 +56,10 @@ function dayPlan(){
 function routeMask(){
  const key=s.weather+Number(s.bridge);
  if(maskKey===key)return gridMask;
- maskKey=key;gridMask=new Uint8Array(COLS*ROWS);
- for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)gridMask[y*COLS+x]=passable(x*GRID,y*GRID);
+ // Station footprints change in rain and the river opens with the bridge.
+ maskKey=key;
+ if(gridMask)gridMask.fill(0);
+ else gridMask=new Uint8Array(COLS*ROWS);
  return gridMask;
 }
 function resetVillage(){

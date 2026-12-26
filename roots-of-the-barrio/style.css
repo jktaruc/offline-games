@@ -417,5 +417,8 @@
 #feastView{display:block;width:100%;image-rendering:pixelated;border-radius:8px;margin:auto}
 #feastLine{min-height:5em}
 @media(max-height:480px){#feastView{width:44%;float:left;margin-right:12px}#feastLine{font-size:14px}}
+#menuBtn{position:relative}
 #menuBtn.has-update{box-shadow:0 0 0 3px #f4c252,inset 0 0 0 2px #fff3b6}
 #menuBtn.has-update:after{content:"";width:10px;height:10px;border-radius:50%;background:#ffdf67;position:absolute;right:3px;top:3px}
+#menuBtn.save-paused{box-shadow:0 0 0 3px #f99052}
+#menuBtn.save-paused:after{content:"!";position:absolute;top:-4px;right:-5px;background:#872914;color:#fff9df;border:2px solid #ffe69b;border-radius:50%;width:18px;height:18px;font:bold 15px/18px system-ui}

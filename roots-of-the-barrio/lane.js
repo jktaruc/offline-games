@@ -30,6 +30,7 @@ function shadow(x,y,r,h){
  oval(ctx,x,y+1,r*.65,h*.65,'#20384152');
 }
 function drawTree({x,y,type}){
+ if(!inView(x,y,112))return;
  shadow(x,y,35,10);
  sprite(type+'Base',x,y);
  ctx.save();
@@ -46,6 +47,7 @@ function behindBamboo(b){
 }
 function drawBamboo(b){
  const {x,y}=b;
+ if(!inView(x,y,84))return;
  shadow(x,y,14,5);
  if(s.gathered[b.id]){sprite('cutBase',x,y);return}
  // Keep the hands legible when cutting from the far side.

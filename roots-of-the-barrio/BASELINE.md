@@ -330,3 +330,30 @@ Linux Chromium 156.0.8078.79, disabled GPU, emulated touch at DPR 2, low effects
 Median synchronous draw took 1.2 ms in all three new plaza samples, with 206, 234 and 204 image draws. Median updates took 0.1–0.2 ms. Each procession computed eight paths once, 0.1–9.9 ms per path. Long frames occurred. These measurements cannot establish a sustained device frame rate.
 
 Targets iPad mini 4; physical-device testing pending. The Safari 15 syntax check and Linux WebKitGTK 2.52.6 tests cover the production code with synthetic input. Check sustained play, menu zoom, touch, rotation and warm offline reopening on actual iPadOS 15.8.x. Physical Android, an installed PWA and a hosted itch embed remain untested.
+
+## iPad mini 4 • resuming a village
+
+Compared with `570e223` (the Homecoming game at `40ee545`). Safari 15 / iOS 15 target. All runtime changes stay inside the game. The local runtime is 911,763 bytes uncompressed. No new assets, libraries or shared input changes.
+
+- **Touch.** Two held contacts survived a 1024 × 768 to 1024 × 648 height-only resize on the previous build. The stick now keeps its bounds for one hold. Width or height changes release both contacts through the existing Ronin binder. Late releases do nothing. Browser zoom and scroll remain available in menus.
+- **Persistence.** Suspending a stale second tab used to overwrite a harvest in the first tab. An observed change to the saved bytes now pauses writes in the older tab, including on page hide, even if the storage event has yet to arrive. The game menu offers **Open latest save** or temporary play. Opening the latest save discards unsaved work in the stale tab. Sessions are not merged. If quota is temporarily exhausted, leave the game open, free space and use **Save progress** again. This guard cannot guarantee atomic simultaneous writes in different processes or prevent browser storage eviction.
+- **Compatibility.** Same `ronin-roots-barrio-save-v1` and schema. The scoped worker uses `roots-barrio-v1-029-mini-input2`. A direct 028 → 029 worker test preserved the v1 slot, a twelve-bed garden, friendships, weather, items, carried fish, bridge and story progress on an offline query reopen. A separate waiting-worker test covered an open embed, one controlled reload and an unrelated cache.
+- **Performance.** The low preset holds the paused world behind a menu while still updating portraits, work and dialogue. The renderer skips distant props. Tap and resident searches share a reusable queue, a predecessor array and terrain entries populated on demand. Changes to weather or bridge state invalidate that terrain. The closest reachable target is selected in a single pass with the original tie order.
+
+| Matched Chromium probe | Previous | Updated |
+| --- | ---: | ---: |
+| Village redraws during 90 stationary menu frames | 90 | 0 |
+| Save writes on four unchanged blur events | 4 | 0 |
+| First cross-river path, ms | 14.7 | 13.0 |
+| 39 repeated paths, median / p95 ms | 1.0 / 2.8 | 0.3 / 0.6 |
+| Rainy plaza, 768 × 1024, median / p95 / longest interval ms | 16.7 / 16.8 / 66.7 | 16.7 / 16.7 / 16.8 |
+| Rainy plaza, 1024 × 768 | 16.7 / 16.8 / 50.0 | 16.7 / 16.7 / 16.8 |
+| Rainy plaza, 1024 × 648 | 16.7 / 16.7 / 16.8 | 16.7 / 16.7 / 16.8 |
+
+Linux Chromium 156.0.8078.79 with GPU disabled, low effects, DPR 2 emulated touch. 30 warm-up frames and 360 measured intervals per layout. Single local navigations were 412 ms and 257 ms. The eight-resident rainy walk had p95 intervals of 16.7–16.8 ms after the change. Its longest portrait interval was 50 ms, up from 16.8 ms in the earlier sample. A separate run under concurrent browser load hit 49.9 ms p95 in portrait. These short samples vary with host load.
+
+Linux WebKitGTK 2.52.6 with Xvfb, two reported CPU cores and five emulated touch points, on the low preset. The rainy plaza test took 180 intervals after 30 warm-up frames. The previous / updated median, p95 and longest intervals were 16, 22, 76 / 16, 23, 71 ms in portrait and 16, 25, 98 / 16, 25, 49 ms in landscape. Median synchronous drawing was 6 ms in all four samples. Stationary menu redraws fell from 90 to zero in both orientations. The profiler uses a completion message so GTK can run normally. An earlier continuously polled harness observed larger stalls (updated p95 31 and 41 ms). Sustained device performance remains unverified.
+
+Serve the repository on port 8770. With Playwright and Chromium installed, run `node resume.cjs` from this directory. An optional output directory records the warning and resume states. To measure the older version without applying the new assertions, serve an archived checkout on 8784 and run `RONIN_URL=http://127.0.0.1:8784 node resume.cjs --baseline`. Run `node village.cjs --profile` and `node village.cjs --procession` on an idle host for frame timing. For WebKitGTK, run `xvfb-run -a python3 webkit-smoke.py` for the end-to-end test and append `--profile` for the short performance run, optionally followed by the comparison repository root. Each WebKit session uses a new local port.
+
+Targets iPad mini 4; physical-device testing pending. Check sustained play on iPadOS 15.8.x, zoom, mixed gestures, app suspension, Safari tab eviction and airplane-mode reopening on actual hardware. Physical Android, installed PWA and hosted itch tests are also unverified.
