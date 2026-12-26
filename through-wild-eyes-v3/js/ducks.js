@@ -7,8 +7,9 @@
 //   Ducklings  a brood that follows its parent in a line on the water and waddles after it on a bank. Ducklings
 //              cannot fly: if the parent flies off they wait, peeping, where they are.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=33b5952bcc';
-import { makeDuckling } from './models/duck.js?v=33b5952bcc';
+import { Animal } from './movement.js?v=bd88f6d8a1';
+import { makeDuckling } from './models/duck.js?v=bd88f6d8a1';
+import { shadowNear } from './perf.js?v=bd88f6d8a1';
 
 const V = THREE.Vector3, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -48,7 +49,7 @@ export class DuckFlock {
     const leader = this.joined && player && player.species.id === 'duck' && player.state === 'swim' ? player : null;
     this.birds.forEach((a, i) => {
       if (a.parked) { a.model.root.visible = false; return; }   // Sandbox: a quiet park
-      const dc = a.pos.distanceTo(cam.position), far = dc > 100; a.model.root.visible = dc < 220;
+      const dc = a.pos.distanceTo(cam.position), far = dc > 100; a.model.root.visible = dc < 220; shadowNear(a, dc);
       const step = far ? 3 : 1; if ((this.frame + i) % step) return; const sdt = dt * step, B = a.brain;
       I.x = I.y = 0; I.flap = false; I.sprint = false;
       B.rest -= sdt;
@@ -97,7 +98,7 @@ export class DuckFlock {
       a.update(sdt, I, { assist: true, meters: false });
       if (st0 !== 'swim' && a.state === 'swim') this.fx?.splash(a.pos.x, a.pos.z, 16, 0.8);
       a.events.length = 0;
-      if (!far || this.frame % 3 === 0) { a.animate(sdt, false); if (a.model.root.visible) this.fx?.trail(a, sdt); }
+      { a.animate(sdt, false); if (a.model.root.visible) this.fx?.trail(a, sdt); }   // (far animals already update every third frame; the old extra check froze all but the first)
     });
   }
 }

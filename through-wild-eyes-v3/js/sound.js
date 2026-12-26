@@ -6,6 +6,10 @@
 //   duck quacks, duckling peeps and whistling duck wingbeats (Phase 6);
 //   the kookaburra's laugh: low chuckles that rise into a loud, rapid 'ha-ha-ha' and fall away again (Phase 7).
 // Volume groups: ambience (park ambience from v3), effects (wings, grips, steps) and calls. There is no music.
+// Phase 9 mix, from rendering every sound offline at default levels (loudest 50 ms): calls had ranged from -27 dB (possum
+// growl) to -49 dB (flying-fox chatter) and thunder was -50 dB. These factors bring calls to about -30 to -35 dB, lift the
+// world sounds, and leave steps and claws subtle.
+const MIX = { screech: 1, laugh: 2, quack: 1.5, croak: 1.5, chatter: 5, growl: 0.7, bark: 2, thunder: 2.5, splash: 1.8, wing: 1.6 };
 export class Voices {
   constructor(amb) { this.amb = amb; this.levels = { effects: 0.8, calls: 0.8 }; }
   get ctx() { return this.amb.ctx; }
@@ -25,6 +29,7 @@ export class Voices {
     n.connect(fl).connect(g); out.connect(b); n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.05);
   }
   wing(species, strength = 1) {
+    strength *= MIX.wing;
     if (species === 'cockatoo') this.burst({ f: 900, q: 0.7, dur: 0.13, vol: 0.05 * strength, sweep: 0.5 });
     else if (species === 'duck') this.burst({ f: 1500, q: 1.4, dur: 0.07, vol: 0.04 * strength, sweep: 0.7 });   // quick, whistling duck wingbeats
     else if (species === 'ibis') this.burst({ f: 520, q: 0.8, dur: 0.24, vol: 0.055 * strength, sweep: 0.55 });  // big, slow, soft wingbeats
@@ -32,6 +37,7 @@ export class Voices {
     else this.burst({ f: 340, q: 0.9, dur: 0.2, vol: 0.06 * strength, type: 'lowpass', sweep: 0.6 });
   }
   screech(pan = 0, vol = 1) {                         // cockatoo: harsh noisy screech with a downward sweep
+    vol *= MIX.screech;
     const c = this.ctx, b = this.bus('calls'); if (!c || !b) return; const t = c.currentTime;
     for (const [f, d, v] of [[2300, 0.55, 0.12], [3400, 0.5, 0.07], [1500, 0.5, 0.06]]) {
       const o = c.createOscillator(), g = c.createGain(), fl = c.createBiquadFilter(), n = this.noise(), ng = c.createGain();
@@ -44,6 +50,7 @@ export class Voices {
     }
   }
   chatter(pan = 0, vol = 1) {                         // flying-fox squabble
+    vol *= MIX.chatter;
     const c = this.ctx, b = this.bus('calls'); if (!c || !b) return; const t = c.currentTime;
     for (let i = 0; i < 2 + Math.random() * 4; i++) { const f = 2200 + Math.random() * 2600, o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth';
       o.frequency.setValueAtTime(f, t + i * 0.07); o.frequency.exponentialRampToValueAtTime(f * (0.7 + Math.random() * 0.6), t + i * 0.07 + 0.08);
@@ -55,6 +62,7 @@ export class Voices {
   step(species) { this.burst({ f: species === 'cockatoo' ? 1200 : species === 'duck' ? 500 : species === 'ibis' ? 420 : species === 'kookaburra' ? 950 : 700, q: 2, dur: 0.05, vol: 0.025 }); }
   // Australian white ibis: a drawn-out, guttural croak (a pulsed, low, rough grunt; a stylised approximation)
   croak(vol = 1, pan = 0) {
+    vol *= MIX.croak;
     const c = this.ctx, b = this.bus('calls'); if (!c || !b) return; const t = c.currentTime, d = 0.75 + Math.random() * 0.3, f = 125 + Math.random() * 25;
     const o = c.createOscillator(), am = c.createOscillator(), amg = c.createGain(), g = c.createGain(), fl = c.createBiquadFilter(), n = this.noise(), ng = c.createGain(), env = c.createGain();
     o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.1, t); o.frequency.linearRampToValueAtTime(f * 0.86, t + d);
@@ -67,6 +75,7 @@ export class Voices {
   }
   // brushtail possum: a deep, rasping growl ending in a hiss (stylised)
   growl(vol = 1, pan = 0) {
+    vol *= MIX.growl;
     const c = this.ctx, b = this.bus('calls'); if (!c || !b) return; const t = c.currentTime, d = 0.9 + Math.random() * 0.4;
     const o = c.createOscillator(), am = c.createOscillator(), amg = c.createGain(), g = c.createGain(), fl = c.createBiquadFilter(), env = c.createGain();
     o.type = 'sawtooth'; o.frequency.setValueAtTime(70 + Math.random() * 15, t); o.frequency.linearRampToValueAtTime(95, t + d * 0.6);
@@ -80,6 +89,7 @@ export class Voices {
   // laughing kookaburra: a stylised laugh. A run of short, harsh notes: slow low chuckles that speed up and rise into
   // a loud 'ha-ha-ha', then fall away into chuckles again. `pitch` varies it per bird; `len` scales its length.
   laugh(vol = 1, pan = 0, pitch = 1, len = 1) {
+    vol *= MIX.laugh;
     const c = this.ctx, b = this.bus('calls'); if (!c || !b) return; const t0 = c.currentTime + 0.02, N = Math.round(20 * len), fl = c.createBiquadFilter(), env = c.createGain();
     fl.type = 'bandpass'; fl.frequency.value = 1500 * pitch; fl.Q.value = 0.9; env.gain.value = 1;
     let out = env; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; env.connect(p); out = p; } fl.connect(env); out.connect(b);
@@ -96,6 +106,7 @@ export class Voices {
   rummage() { for (let i = 0; i < 4; i++) this.burst({ f: 2200 + Math.random() * 1800, q: 0.8, dur: 0.12, vol: 0.03, type: 'highpass', when: i * 0.16 + Math.random() * 0.05 }); }   // plastic and paper rustle
   // Pacific black duck: a loud, nasal quack, often in a falling series (a stylised approximation)
   quack(vol = 1, n = 3, pan = 0) {
+    vol *= MIX.quack;
     const c = this.ctx, b = this.bus('calls'); if (!c || !b) return; const t0 = c.currentTime;
     for (let i = 0; i < n; i++) {
       const t = t0 + i * 0.24, f = 430 * (1 - i * 0.07), o = c.createOscillator(), g = c.createGain(), f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), mix = c.createGain();
@@ -112,9 +123,10 @@ export class Voices {
     for (let i = 0; i < 2; i++) { const t = t0 + i * 0.13, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(3400, t); o.frequency.exponentialRampToValueAtTime(2700, t + 0.08);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05 * vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); o.connect(g).connect(b); o.start(t); o.stop(t + 0.1); }
   }
-  splash() { this.burst({ f: 1400, q: 0.6, dur: 0.4, vol: 0.06, sweep: 0.4 }); }
+  splash() { this.burst({ f: 1400, q: 0.6, dur: 0.4, vol: 0.06 * MIX.splash, sweep: 0.4 }); }
   // Phase 5 world sounds (also synthesised): a dog's bark, distant thunder and a rain bed whose level follows the storm
   bark(vol = 1) {
+    vol *= MIX.bark;
     const c = this.ctx, b = this.bus('effects'); if (!c || !b) return; const t = c.currentTime;
     for (const [k, f] of [[0, 520], [0.2, 470]].slice(0, Math.random() < 0.5 ? 1 : 2)) {
       const o = c.createOscillator(), g = c.createGain(), fl = c.createBiquadFilter(); o.type = 'sawtooth';
@@ -125,6 +137,7 @@ export class Voices {
     }
   }
   thunder(vol = 1) {                                  // low rolling rumble, no crack (it is always distant)
+    vol *= MIX.thunder;
     const c = this.ctx, b = this.bus('effects'); if (!c || !b) return;
     for (let i = 0; i < 4; i++) this.burst({ f: 90 + Math.random() * 60, q: 0.5, dur: 1.4 + Math.random() * 1.4, vol: 0.12 * vol * (1 - i * 0.18), type: 'lowpass', when: i * (0.35 + Math.random() * 0.5) });
   }

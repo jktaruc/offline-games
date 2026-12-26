@@ -1,5 +1,5 @@
 {
- "build": "33b5952bcc",
+ "build": "bd88f6d8a1",
  "files": [
   "js/ambient.js",
   "js/camera.js",
@@ -28,6 +28,7 @@
   "js/modes.js",
   "js/movement.js",
   "js/needs.js",
+  "js/perf.js",
   "js/places.js",
   "js/possums.js",
   "js/progress.js",
@@ -38,6 +39,7 @@
   "js/sound.js",
   "js/species.js",
   "js/story.js",
+  "js/tips.js",
   "js/utility.js",
   "js/waterfx.js"
  ],

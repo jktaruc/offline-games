@@ -1,14 +1,15 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=33b5952bcc';
-import { CAMP } from './ambient.js?v=33b5952bcc';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=33b5952bcc';
-import { SENSE } from './senses.js?v=33b5952bcc';
-import { FOOD, eats } from './resources.js?v=33b5952bcc';
-import { LIFE } from './life.js?v=33b5952bcc';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=33b5952bcc';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=33b5952bcc';
-import { PLACE_NAMES } from './places.js?v=33b5952bcc';
+import { SPECIES } from './species.js?v=bd88f6d8a1';
+import { CAMP } from './ambient.js?v=bd88f6d8a1';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=bd88f6d8a1';
+import { SENSE } from './senses.js?v=bd88f6d8a1';
+import { FOOD, eats } from './resources.js?v=bd88f6d8a1';
+import { LIFE } from './life.js?v=bd88f6d8a1';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=bd88f6d8a1';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=bd88f6d8a1';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=bd88f6d8a1';
+import { PLACE_NAMES } from './places.js?v=bd88f6d8a1';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -34,7 +35,7 @@ export class HUD {
       this.v.set(p.x, p.y, p.z).project(g.camera); const x = (this.v.x + 1) / 2 * innerWidth, y = (1 - this.v.y) / 2 * innerHeight;
       if (this.v.z > 1 || x < 0 || x > innerWidth || y < 0 || y > innerHeight) { m.hidden = true; return; }
       m.hidden = false; m.className = 'smark ' + p.kind; m.style.transform = `translate(${x - 11}px,${y - 11}px)`; m.textContent = `${p.label} ${Math.round(Math.hypot(p.x - a.pos.x, p.z - a.pos.z))} m`; });
-    this.acc += dt; if (this.acc < 0.1) return; this.acc = 0;
+    this.acc += dt; if (this.acc < 0.1) return; this.acc = 0; this.tipCheck();
     // context buttons
     const acts = a.actions(), prim = acts.find(x => x.primary), land = acts.find(x => x.id === 'land' || x.id === 'hangnear' || x.id === 'den'), alt = acts.find(x => ['ground', 'clamber', 'climb', 'ashore', 'trunk', 'jumpdown'].includes(x.id) && !x.primary);
     const bp = $('bPrimary'); bp.querySelector('span').textContent = prim ? (a.state === 'ground' && a.hold > 0 ? `Flapping… ${Math.round(100 * a.hold / sp.flight.groundTakeoff.hold)}%` : prim.label) : ''; bp.hidden = !prim; bp.classList.toggle('dim', !!prim?.disabled);
@@ -94,6 +95,23 @@ export class HUD {
     else $('labBar').hidden = true;
     this.say(g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
     if ((this.mapAcc += 0.1) > 0.25) { this.mapAcc = 0; this.drawMap(); }
+  }
+  // first-time tip cards: a Phase 8 mode first, then the animal; each shows once (see tips.js)
+  tipCheck() {
+    const g = this.g, S = g.save, T = S.tutorials, card = $('tip');
+    if (card.classList.contains('on')) { if (g.t > this.tipUntil) this.tipClose(); return; }
+    if (!g.started || g.bench || g.mode === 'lab' || g.photo || g.paused || window.__TWE_NO_TIPS || S.settings.tips === false || $('summary').classList.contains('on') || $('modeSheet').classList.contains('on')) return;
+    const m = g.mode, mk = MODE_TIPS[m] ? 'tip:mode:' + m : null, sk = 'tip:' + g.animal.species.id;
+    const key = mk && !T[mk] ? mk : !T[sk] ? sk : null; if (!key) return;
+    const tip = key === mk ? (m === 'journey' && g.journey && !g.journey.auto && !g.journey.def.auto ? MODE_TIPS.journeyManual : MODE_TIPS[m]) : SPECIES_TIPS[g.animal.species.id]; if (!tip) { T[key] = true; return; }
+    T[key] = true; this.tipKey = key; this.tipUntil = g.t + 30;
+    $('tipHead').textContent = tip.title; $('tipText').textContent = tip.text; card.classList.add('on');
+  }
+  tipClose() { $('tip').classList.remove('on'); }
+  // a caption for an important sound the player didn't make (with subtitles on): thunder, a dog, an alarm, a laugh
+  cue(key, text, gap = 12) {
+    const g = this.g; if (!g.started || g.bench || !g.save.settings.subtitles) return; const C = this.cues ||= {};
+    if (C[key] !== undefined && g.t - C[key] < gap) return; C[key] = g.t; this.toast(text, 1600);
   }
   nav(tg) { const g = this.g, a = g.animal; $('objNav').hidden = !tg; if (!tg) return; const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; }
   // Phase 8 mode sheets: Wildlife Career, Daily Challenge, Scenic Journey and Sandbox
@@ -167,11 +185,14 @@ export class HUD {
     sel('qTime', S.time || 'auto', v => { S.time = v; if (g.mode === 'free') g.applyTime(); g.persist(); });
     sel('qWeather', S.weather, v => { S.weather = v; g.applyWeather(); g.persist(); });
     sel('qPreset', g.presetName, v => { S.preset = v; g.persist(true); location.reload(); });
+    sel('qText', S.textSize || 'normal', v => { S.textSize = v; g.applyTextSize(); g.persist(); });
     sel('qIntensity', S.intensity, v => { S.intensity = v; g.persist(); if (g.mode === 'survival') this.toast('Applies to your next Survival run'); });
     const chk = (id, key, fn) => { const el = $(id); el.checked = !!S[key]; el.onchange = () => { S[key] = el.checked; fn?.(el.checked); g.persist(); }; };
     chk('qAssist', 'assist'); chk('qMeters', 'freeNeeds', () => { if (g.mode === 'free') g.applyModeRules(); }); chk('qTimeFlow', 'timeFlow', () => { if (g.mode === 'free') g.applyModeRules(); });
     chk('qLefty', 'lefty', v => document.body.classList.toggle('lefty', v)); chk('qUpDown', 'updown', v => document.body.classList.toggle('updown', v));
     chk('qReduced', 'reduced', v => { g.rig.reduced = v; }); chk('qSubs', 'subtitles');
+    $('tipOk').onclick = () => this.tipClose(); $('tipOff').onclick = () => { g.save.settings.tips = false; this.tipClose(); g.persist?.(); };
+    $('qTips').onclick = () => { g.save.tutorials = {}; g.save.settings.tips = true; g.persist?.(); this.toast('Tips and first-time prompts will show again', 2600); };
     const rng = (id, get, set) => { const el = $(id); el.value = get(); el.oninput = () => { set(+el.value); g.persist(); }; };
     rng('qSens', () => S.sens, v => { S.sens = v; g.input.sens = v; });
     for (const k of ['master', 'ambience', 'effects', 'calls']) rng('a_' + k, () => S.audio[k], v => { S.audio[k] = v; g.applyAudio(); });

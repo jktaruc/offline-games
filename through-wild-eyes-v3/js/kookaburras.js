@@ -13,8 +13,9 @@
 // Gameplay numbers (how long prey shows, how far it darts, territory size) are tuning, documented in
 // docs/WILDLIFE_SIMULATION.md. The behaviours themselves follow the sources in docs/SPECIES_DESIGN.md.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=33b5952bcc';
-import { makeHollows } from './sites.js?v=33b5952bcc';
+import { Animal } from './movement.js?v=bd88f6d8a1';
+import { makeHollows } from './sites.js?v=bd88f6d8a1';
+import { shadowNear } from './perf.js?v=bd88f6d8a1';
 
 const V = THREE.Vector3, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const PREY = {
@@ -247,7 +248,7 @@ export class KookaFamily {
     if (o.dusk && this.duskDay !== o.dayIndex) { this.duskDay = o.dayIndex; if (this.chorus(null, 1)) this.emit('duskChorus'); }
     [...this.list, this.rival].forEach((a, i) => {
       if (a.parked) { a.model.root.visible = false; return; }   // Sandbox: a quiet park
-      const dc = a.pos.distanceTo(cam.position), far = dc > 110; a.model.root.visible = dc < 240;
+      const dc = a.pos.distanceTo(cam.position), far = dc > 110; a.model.root.visible = dc < 240; shadowNear(a, dc);
       const step = far ? 3 : 1; if ((this.frame + i) % step) return; const sdt = dt * step, B = a.brain;
       I.x = I.y = 0; I.flap = false; B.rest -= sdt;
       if (B.laughAt !== null && this.t >= B.laughAt) { B.laughAt = null; a.call = 2.6; this.emit('laugh', { a, rival: B.role === 'rival' }); }
@@ -279,7 +280,7 @@ export class KookaFamily {
       if (a.state === 'perch' && B.mode === 'nestVisit' && a.site === this.nest && B.rest > 3) B.rest = 3;
       a.update(sdt, I, { assist: true, meters: false });
       a.events.length = 0;
-      if (!far || this.frame % 3 === 0) a.animate(sdt, false);
+      a.animate(sdt, false);   // (far birds already update every third frame; the old extra check froze all but the first)
     });
     this.chicks?.update(dt, this.t, this.feeding && this.list.some(b => b.state === 'perch' && b.site === this.nest) || o.playerAtNest);
   }

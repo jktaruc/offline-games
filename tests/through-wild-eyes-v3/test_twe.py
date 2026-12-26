@@ -20,6 +20,7 @@ def record(name, ok, detail=''):
 
 async def page(br, **kw):
     ctx = await br.new_context(**kw); pg = await ctx.new_page()
+    await pg.add_init_script('window.__TWE_NO_TIPS = true')   # tip cards off, so they never cover what a test taps; one test turns them back on
     pg.on('pageerror', lambda e: errors.append(f'pageerror: {e}'))
     pg.on('console', lambda m: errors.append(f'{m.type}: {m.text}') if m.type == 'error' and not any(s in m.text for s in IGNORE) else None)
     return ctx, pg
@@ -74,6 +75,13 @@ POSSUM_JS = (HERE / 'possum_script.js').read_text()
 DRAGON_JS = (HERE / 'dragon_script.js').read_text()
 KOOKA_JS = (HERE / 'kookaburra_script.js').read_text()
 MODES_JS = (HERE / 'modes_script.js').read_text()
+PH9_JS = (HERE / 'phase9_script.js').read_text()
+# daily course targets and medal times for a handful of dates (the same at every graphics preset since Phase 9)
+DAILY_FP_JS = """(() => { const g = window.__twe, P = ['cockatoo','flyingfox','duck','ibis','possum','waterdragon','kookaburra'], r = []; let n = 0;
+  for (let i = 0; i < 90 && n < 6; i++) { const k = g.M.dateKey(new Date(2027, 0, 1 + i)), d = g.M.dailyDef(k, P); if (d.kind !== 'course') continue; n++; document.getElementById('summary')?.classList.remove('on'); g.setMode('daily', { def: d }); g.step(2);
+    r.push(k + ':' + d.task + ':' + (g.run ? g.run.cps.map(c => c.p ? Math.round(c.p.x) + ',' + Math.round(c.p.z) : '?').join(';') + '|' + d.tiers.join('/') : 'none')); g.setMode('free'); }
+  return r.join(' '); })()"""
+daily_fp = {}
 # Phase 5: utility scores for the AI cockatoos (pure functions, checked directly)
 UTIL = r"""(async()=>{const U=await import('./js/utility.js');const b=(o={})=>{const x=U.newBrain(0,1);Object.assign(x.needs,o.needs||{});Object.assign(x.pers,o.pers||{});x.action='rest';return x;};
  const base={threat:null,storm:0,heat:0,sheltered:false,shaded:false,feeding:true,lookout:true,foragersUnwatched:false,picnic:false,dogNear:false,distFlock:10,night:false};
@@ -378,7 +386,8 @@ async def main():
                 cnt = {k: C8.get(k, {}) for k in ['ib_forage', 'dr_hunt', 'ff_forage', 'kb_hunt']}
                 record('Wildlife Career counts played for real by a bot: ' + ', '.join(f"{k} {v.get('best')} ({v.get('medal') or 'no medal'})" for k, v in cnt.items()), all(v.get('done') and v.get('medal') in ('Gold', 'Silver') for v in cnt.values()), cnt)
                 H8 = C8.get('dr_habitat', {}); record(f"Wildlife Career hold: the water dragon kept warm but not too hot and out of the dog's way for {H8.get('best')} of 180 s ({H8.get('medal') or 'no medal'}) by basking, cooling in the river and diving under", H8.get('done') and (H8.get('best') or 0) >= 125, H8)
-                WI = md.get('wiring', {}); record('Wildlife Career counters for the ibis sticks and possum crossings follow the game records', all(v[0] == 0 and v[1] == 2 for v in WI.values()) and len(WI) == 2, WI)
+                N9 = {k: C8.get(k, {}) for k in ['ff_return', 'ib_sticks', 'pm_den', 'pm_canopy']}
+                record('Wildlife Career challenges timed by bots in Phase 9: ' + ', '.join(f"{k} {v.get('best')} ({v.get('medal') or 'no medal'})" for k, v in N9.items()) + '; Canopy navigation is a timed route (leap, then marked trees), ground touches add 5 s', all(v.get('done') and v.get('medal') in ('Gold', 'Silver') for v in N9.values()) and md.get('canopyRoute') == [True, True, True], [N9, md.get('canopyLeap'), md.get('canopyRoute'), md.get('ffSkim')])
                 D8 = md.get('daily', {}); R8 = D8.get('route', {}); S8 = D8.get('storm', {})
                 record(f"Daily Challenge: the same date gives the same scenario; 40 days give {D8.get('kinds')} different scenarios across {D8.get('species')} animals; a day's targets and medal times are the same whatever the player did before ({sum(D8.get('stable') or [])} of {len(D8.get('stable') or [])} sample days)", D8.get('same') and (D8.get('kinds') or 0) >= 15 and D8.get('species') == 7 and len(D8.get('stable') or []) >= 4 and all(D8.get('stable')), D8)
                 record(f"Daily Challenge route played by a bot: {R8.get('secs')} s ({R8.get('medal')}; tiers {R8.get('tiers')}); a retry gets the same targets; a storm day is sheltered from and the storm is cleared afterwards; the medal streak counts days in a row", R8.get('done') and R8.get('sameTargets') and S8.get('sheltered') and S8.get('cleared') and D8.get('streak') == 2, [R8, S8, D8.get('streak')])
@@ -395,6 +404,19 @@ async def main():
                 await pg.evaluate("(()=>{const g=window.__twe;g.setMode('journey',{def:{...g.M.JOURNEYS.cockatoo,species:'cockatoo'}});g.step(90);})()"); await pg.evaluate(RENDER); await pg.evaluate(RENDER); await pg.screenshot(path=str(OUT / 'modes_journey.png'))
                 await pg.evaluate("(()=>{const g=window.__twe;g.setMode('discovery');g.step(30);g.hud.renderProgress&&g.hud.renderProgress();})()"); await pg.evaluate(RENDER); await pg.screenshot(path=str(OUT / 'modes_discovery.png'))
                 await pg.evaluate("(()=>{const g=window.__twe;g.setMode('free');document.getElementById('summary').classList.remove('on');})()")
+                jsz = (OUT / 'modes_journey.png').stat().st_size; record(f'the Scenic Journey screenshot shows the park (not an empty frame): {jsz // 1024} KB', jsz > 150 * 1024, jsz)
+                # ---- Phase 9: polish and optimisation
+                p9 = await pg.evaluate(PH9_JS)
+                if p9.get('err'): record('Phase 9 checks ran without errors', False, p9['err'])
+                T9 = p9.get('tips', {}); record(f"tip cards: one for the animal ({T9.get('animal', ['', ''])[1]}) and one for the mode ({T9.get('mode', ['', ''])[1]}), each shown once; Got it closes; Show tips again brings them back; No more tips turns them off", T9.get('animal', [0])[0] and T9.get('mode', [0])[0] and T9.get('closes') and T9.get('once') and T9.get('replay') and T9.get('off'), T9)
+                record('sound captions for important sounds the player did not make (with subtitles on), rate-limited, and none with subtitles off', all(p9.get('cues', {}).values()) and len(p9.get('cues', {})) == 3, p9.get('cues'))
+                TS = p9.get('textSize', {}); record(f"text size: Larger makes prompt text {TS.get('larger')} px (Normal {TS.get('normal')} px)", TS.get('normal') == 14 and abs((TS.get('larger') or 0) - 18.2) < 0.3, TS)
+                record('reduced motion holds the cinematic camera steady (no orbiting drift)', p9.get('reduced', {}).get('orbitStill'), p9.get('reduced'))
+                SC = p9.get('scene', {}); record(f"scene optimisations: blossom drawn with {SC.get('blossomTris')}-triangle flowers, bridges merged into {SC.get('bridgeMeshes')} meshes, the camp roost hidden from far away and shown close by", SC.get('blossomTris') == 20 and 0 < SC.get('bridgeMeshes', 99) <= 4 and SC.get('campFar') is False and SC.get('campNear') is True, SC)
+                FS = p9.get('farSync', {}); record('far-away AI ducks, ibis, kookaburras and cockatoos keep animating (each model stays on its animal; before Phase 9 all but the first of each froze beyond about 110 m)', all(max(v or [0]) < 0.05 for v in FS.values()) and p9.get('shadowsFar'), [FS, p9.get('shadowsFar')])
+                LD = p9.get('landing', {}); record(f"landing and take-off: the pose cross-fades, the camera eases, and {LD.get('leaves')} leaves fall when landing in a crown", LD.get('state') == 'perch' and LD.get('xfTake') and LD.get('xfLand') and LD.get('xfDone') and LD.get('ease') and (LD.get('leaves') or 0) > 0, LD)
+                record('no invalid camera or animal positions during the whole desktop run, and the guard repairs one if it happens', p9.get('guards') == {'cameraFixes': 0, 'positionFixes': 0} and p9.get('guardWorks'), [p9.get('guards'), p9.get('guardWorks')])
+                daily_fp['medium'] = await pg.evaluate(DAILY_FP_JS)
                 bundle = await pg.evaluate("fetch('../parramatta-park-v3/js/vendor/three-bundle.min.js').then(r=>r.text()).then(t=>t.includes('static{'))")
                 record('Safari 15 compatibility: the 3D engine has no class static blocks (needed Safari 16.4)', not bundle, bundle)
                 await ctx.close()
@@ -466,8 +488,11 @@ async def main():
             for q in ['low', 'high']:
                 try:
                     ctx, pg = await page(br, viewport={'width': 1000, 'height': 620}); dt, ok = await boot(pg, base, f'autostart=1&q={q}')
-                    n = await pg.evaluate('[window.__twe.presetName, window.__twe.flock.birds.length]'); record(f'graphics preset {q}', ok and n[0] == q, f'{dt:.1f}s, AI cockatoos {n[1]}'); await ctx.close()
+                    n = await pg.evaluate('[window.__twe.presetName, window.__twe.flock.birds.length]'); record(f'graphics preset {q}', ok and n[0] == q, f'{dt:.1f}s, AI cockatoos {n[1]}')
+                    if ok: daily_fp[q] = await pg.evaluate(DAILY_FP_JS)
+                    await ctx.close()
                 except Exception: record(f'preset {q} crashed', False, traceback.format_exc()[-400:])
+            if 'medium' in daily_fp: record('Daily Challenge targets and medal times are the same on Low, Medium and High (6 sample days)', all(daily_fp.get(q) == daily_fp['medium'] for q in ['low', 'high']), {q: (daily_fp.get(q) or '')[:160] for q in daily_fp})
             # ---------------------------------------------------- loading failures, no WebGL, offline
             try:
                 ctx, pg = await page(br, viewport={'width': 900, 'height': 560}); hits = {'n': 0}
@@ -480,7 +505,20 @@ async def main():
                 vis = await pg.evaluate("[!document.getElementById('ldRetry').hidden,!document.getElementById('ldLow').hidden,document.getElementById('ldStatus').textContent]")
                 await pg.click('#ldMap'); fb = await pg.is_visible('#fallback'); await pg.screenshot(path=str(OUT / 'load_failure.png'))
                 record('permanent failure: error with Retry, Low quality and 2D map (no endless spinner)', vis[0] and vis[1] and fb, vis); await ctx.close()
-                errors[:] = [e for e in errors if 'terrain_slice' not in e and 'Could not load' not in e and 'ERR_FAILED' not in e and 'trees.json' not in e]
+                # Phase 9: a download that stalls brings up Retry and Low quality (the 20 s watchdog), and a missing game module ends on the failure screen with a plain-language hint
+                ctx, pg = await page(br, viewport={'width': 900, 'height': 560})
+                async def stall(route):
+                    try: await asyncio.sleep(70); await route.continue_()
+                    except Exception: pass                        # the page is closed by then
+                await pg.route('**/parramatta-park-v3/data/terrain_slice.bin*', stall); t0 = time.time()
+                await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1&q=low'); await pg.wait_for_function("!document.getElementById('ldRetry').hidden", timeout=60000)
+                st = await pg.evaluate("[document.getElementById('ldStatus').textContent, !document.getElementById('ldLow').hidden]"); await pg.screenshot(path=str(OUT / 'load_stalled.png'))
+                record(f'a stalled download brings up Retry and Low quality after {time.time() - t0:.0f} s (no endless spinner)', 'slow' in st[0] and st[1], st); await ctx.close()
+                ctx, pg = await page(br, viewport={'width': 900, 'height': 560}); await pg.route('**/through-wild-eyes-v3/js/modes.js*', lambda r: r.abort())
+                await pg.goto(f'{base}/through-wild-eyes-v3/?autostart=1'); await pg.wait_for_function('window.TWE.failed===true', timeout=60000)
+                fm = await pg.evaluate("[document.getElementById('ldHint').textContent, !document.getElementById('ldRetry').hidden, document.getElementById('ldDetail').textContent.startsWith('Details:')]")
+                record('a game file that fails to download ends on the failure screen with a plain-language hint, Retry and the technical details', len(fm[0]) > 40 and fm[1] and fm[2], fm); await ctx.close()
+                errors[:] = [e for e in errors if 'terrain_slice' not in e and 'Could not load' not in e and 'ERR_FAILED' not in e and 'trees.json' not in e and 'modes.js' not in e and 'dynamically imported' not in e]
                 ctx, pg = await page(br, viewport={'width': 600, 'height': 800})
                 await pg.add_init_script("HTMLCanvasElement.prototype.getContext=(function(o){return function(t,...a){return /webgl/.test(t)?null:o.call(this,t,...a)}})(HTMLCanvasElement.prototype.getContext)")
                 await pg.goto(f'{base}/through-wild-eyes-v3/'); await pg.wait_for_selector('#fallback.on', timeout=20000); await asyncio.sleep(1.5)

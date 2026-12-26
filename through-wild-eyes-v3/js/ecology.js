@@ -7,7 +7,7 @@
 // With time standing still (Free Roam), human activity follows the frozen hour, and storms roll through on a real-time
 // cycle when the weather setting is "Changing".
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Humans } from './humans.js?v=33b5952bcc';
+import { Humans } from './humans.js?v=bd88f6d8a1';
 
 export const seeded = s => { s = (Math.abs(Math.floor(s)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -210,7 +210,7 @@ export class Ecology {
       a.needsUpdate = true;
     }
     g.voices.rain?.(rain); if (g.amb.windGain) g.amb.windGain.gain.setTargetAtTime(0.05 + 0.14 * s, g.amb.ctx.currentTime, 0.5);
-    if (s > 0.55 && (this.thunder -= dt) < 0) { this.thunder = 9 + Math.random() * 14; g.voices.thunder?.(0.5 + 0.5 * s); }   // distant rumble, no flashes
+    if (s > 0.55 && (this.thunder -= dt) < 0) { this.thunder = 9 + Math.random() * 14; g.voices.thunder?.(0.5 + 0.5 * s); g.hud?.cue('thunder', '[Thunder rumbles]', 20); }   // distant rumble, no flashes
   }
   dispose() { this.humans.clear(); }
 }

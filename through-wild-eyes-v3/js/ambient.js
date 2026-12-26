@@ -6,8 +6,9 @@
 //          (utility.js: needs, personality, threats, weather); stories steer the whole flock with modes (forage, follow,
 //          roost). They update less often when far from the camera and are hidden beyond 250 m.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=33b5952bcc';
-import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=33b5952bcc';
+import { Animal } from './movement.js?v=bd88f6d8a1';
+import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=bd88f6d8a1';
+import { shadowNear } from './perf.js?v=bd88f6d8a1';
 
 export const CAMP = { x: 372, z: -472, r: 80 };       // riverside camp, north-east corner of the park (approximate centre)
 
@@ -54,6 +55,7 @@ export class Camp {
   //         fly down to the river to belly-dip and drink in daylight, a sign of heat stress, then return }
   update(dt, night, focus, voices, opts = {}) {
     this.t += dt; this.uT.value += dt; const env = this.env, H = env.H, rnd = this.rnd, storm = opts.storm || 0;
+    this.roost.visible = Math.hypot(focus.x - CAMP.x, focus.z - CAMP.z) < 420;   // Phase 9: from further away the roosting bats are below a pixel (350–700 of them, 112 triangles each)
     const want = night > 0.5 ? Math.round(110 * (1 - 0.85 * storm)) : 0;
     if (this.active - (this.circling || 0) < want && (this.acc += dt * 6) > 1) { this.acc = 0; const b = this.fly.find(f => !f.on); if (b) { b.on = true; this.active++;
       const ox = CAMP.x + (rnd() - 0.5) * 80, oz = CAMP.z + (rnd() - 0.5) * 80;
@@ -202,7 +204,7 @@ export class Flock {
     B.ground = null; B.foraging = false; B.node = null; B.u.action = 'flee';
     if (!B.target) return false;
     a.act('takeoff'); B.rest = 6 + Math.random() * 6; B.dwell = 0; B.retarget = 4;
-    if (voices && dc < 90) { a.call = 1; voices.screech(0, 0.6 * (1 - dc / 90)); }
+    if (voices && dc < 90) { a.call = 1; voices.screech(0, 0.6 * (1 - dc / 90)); voices.cue?.('alarm', '[Cockatoos screech an alarm]', 12); }
     for (const b of this.birds) if (b !== a && b.state === 'ground' && b.pos.distanceTo(a.pos) < 30 && !b.brain.flush) { b.brain.flush = true; b.brain.flushFrom = th; }
     if (!this._lastFlush || this.t - this._lastFlush > 5) { this._lastFlush = this.t; this.emit('flush', { kind: th.kind, x: a.pos.x, z: a.pos.z }); }
     return true;
@@ -216,7 +218,7 @@ export class Flock {
     const storm = eco ? eco.weather.storm : 0;
     this.birds.forEach((a, i) => {
       if (a.parked) { a.model.root.visible = false; return; }   // Sandbox: a quiet park
-      const dc = a.pos.distanceTo(cam.position), far = dc > 120; a.model.root.visible = dc < 250;
+      const dc = a.pos.distanceTo(cam.position), far = dc > 120; a.model.root.visible = dc < 250; shadowNear(a, dc);
       const step = far ? 4 : 1; if ((this.frame + i) % step) return; const sdt = dt * step;
       const B = a.brain, U = B.u, I = this.I; I.x = I.y = 0; I.flap = false;
       a.feedAnim = a.state === 'ground' && B.foraging ? 1 : 0;
@@ -255,7 +257,7 @@ export class Flock {
       }
       if (a.state === 'ground' && B.foraging && Math.random() < sdt * 0.5) { I.y = 0.4; I.x = (Math.random() - 0.5); }
       a.update(sdt, I, { assist: true, meters: false });
-      if (!far || this.frame % 4 === 0) a.animate(sdt, false);
+      a.animate(sdt, false);   // (far birds already update every fourth frame; the old extra check froze all but the first)
     });
   }
 }

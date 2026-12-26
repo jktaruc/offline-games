@@ -465,9 +465,62 @@ Not timed by a bot (thresholds are estimates; the counters were checked): Nest b
 - Sandbox: every setting takes effect; switching animal keeps the world; leaving restores your settings.
 - The four menu sheets build for all seven animals.
 
+## Phase 9: Polish and optimisation (done)
+
+Measured first, then fixed the biggest problems, then measured again with the same tool (`tools/twe/perf_baseline.py`). All
+measurements are emulated (headless Chromium, software rendering); nothing has been measured on a physical device yet. See
+MOBILE_PERFORMANCE_BUDGET.md for the full tables.
+
+- **Performance:** triangles down 24–40% on Low and Medium on every device; flight-scene draw calls down 9–59% (phone Low
+  111 → 45). Blossom and figs use 20-triangle flowers (3,072 blossom flowers had been 245k triangles, always drawn); the
+  flying-fox camp roost is hidden beyond 420 m; the shared park's bridges are merged at runtime into 3 meshes (up to 96 draw
+  calls before); AI animals cast shadows only within 35 m.
+- **Bug fixed:** AI ducks, ibis, kookaburras and cockatoos far from the camera froze in place, all but the first of each
+  group, because of two frame-skipping checks that never lined up.
+- **Loading:** already had retries, a watchdog, a failure screen and context-loss handling. The failure screen now says in
+  plain language what to do (offline or not). New tests cover a stalled download and a missing game file.
+- **Tutorials and UI:** a short tip card the first time you play each animal and each Phase 8 mode, with Got it and No more
+  tips; Show tips again in the menu also replays the first-time control prompts. Every menu sheet was checked on a phone in
+  portrait and landscape: dropdowns and sliders are now 44 px tall, checkbox rows and journal headings are 44 px tap targets,
+  and no text is under 12 px. Scenic Journey's Autopilot and End journey buttons were tested with taps.
+- **Accessibility:** a Text size option (Normal, Large, Larger; the fixed-size action buttons, map and markers stay as they
+  are). A contrast audit of every text element against a worst-case bright sky behind the panels found nothing below WCAG
+  AA (lowest 5.5:1); journey captions gained a dark backing. Captions for important sounds the player didn't make, when
+  subtitles are on: thunder, a dog barking, the cockatoo flock's alarm and kookaburras laughing. Reduced motion now holds
+  the cinematic camera steady. Volume sliders for each sound type already existed.
+- **Balance:** the four Wildlife Career challenges no bot had played were timed: Dawn return 108 s (now 340/230/160 s),
+  Nest builder 6 sticks (2/3/5), Hollow hunt 23 s (75/50/35 s). Canopy navigation could be farmed by leaping back and forth
+  between two branches; counting new trees instead didn't work either, because the canopy near the possum's home is patchy
+  (the biggest group of trees joined by leapable branches is 4 on Medium and 2 on Low). It is now a timed route: leap into
+  the next tree, then reach two more marked trees, with 5 s added for each touch of the ground (bot 49 s + 2 touches = 58 s;
+  185/120/85 s). The water dragon could fill its food need by foraging only about 5% of the time: bankside insects now give
+  14 food (was 20) and last 3 feeds (was 4); Bankside hunter re-timed (bot 18; 6/10/14). Survival drain rates are the same
+  for every animal (food 6.6 a minute on the ground, 11.4 in flight, on a 0–100 scale); with them, the ibis forages about
+  11% of the time and the flying-fox about 19%, so those stay as they are.
+- **Animation, audio, environment:** landings and take-offs no longer snap: every joint cross-fades for 0.25 s when the
+  animal changes between resting, flying, swimming, climbing and leaping (not the flying-fox, whose membrane is rebuilt from
+  its bones); the camera eases its distance, height and heading for 0.7 s; and a bird turns to face the perch over the last
+  45% of its approach instead of the last tenth of a second (peak turn rate down about a third). The sound mix was measured
+  by rendering every sound offline (`tools/twe/audio_levels.py`): calls had spanned 22 dB (the flying-fox chatter was 20 dB
+  quieter than the cockatoo's screech) and now sit within 6 dB of each other; thunder, barks and splashes were lifted.
+  Leaves are knocked loose when a bird lands in a crown; the flying-fox's skim drink splashes; the water dragon's dives and
+  surfacing ring the water; a wading ibis's steps ring it too. The animal models were not changed.
+- **Known issues:** the once-blank journey screenshot could not be reproduced (a lost WebGL context would have shown its
+  own overlay); the camera and the animal's position now recover from an invalid value, and the suite checks none occur.
+  Daily Challenge targets are now the same at every graphics preset: the Perch run marks trees (tree positions are the same
+  everywhere) instead of branch sites (which come from each preset's tree models); 59 daily courses compared identical.
+
+### Tests
+
+The suite gained checks for: the tip cards; sound captions; text size; the steady reduced-motion camera; the scene
+optimisations; far-away animals animating; landing cross-fades, camera easing and leaves; the position guards; a non-empty
+journey frame; a stalled download and a missing game file; the four newly timed career challenges; and daily targets matching
+on Low, Medium and High.
+
 ## Next
 
-- **Phase 8 follow-ups:** bot runs for the four challenges not yet timed; more career challenges per animal; Scenic Journeys at other times of day.
+- **Phase 10 (public beta):** description, screenshots, trailer, control guide, known limitations, credits, licences and save notes.
+- **Before or during Phase 10:** measure on a physical phone and the iPad mini 4 (`?bench=1&autostart=1`); consider simpler far-away models for AI animals; the possum's patchy canopy (more leapable links near its home).
 - **Later for the kookaburra:** Life Story (fledgling to breeding bird), fledglings learning to laugh, snakes as prey.
 - **Later for the water dragon:** Life Story, winter burrows, nesting.
 - **Later for the possum:** Life Story (juvenile to parent), roof dens on buildings, a climbing course.

@@ -30,7 +30,7 @@ The world budgets are inherited from v3 (see `parramatta-park-v3/docs/PERFORMANC
 | Item | Low | Medium | High | Ultra | Notes |
 |---|---|---|---|---|---|
 | Player animal | 1 | 1 | 1 | 1 | Cockatoo 33k triangles (Low: about 13k at detail 0.6); flying-fox 4k (its membrane is rebuilt every frame, 2 × 14 vertices) |
-| Food visuals | about 3.4k instances, 4 draw calls | same | same | same | Blossom, figs, seed heads, gum nuts; plus one scent-glow point cloud |
+| Food visuals | about 3.4k instances, about 11 draw calls | same | same | same | Blossom, figs, seed heads, gum nuts, water plants, bins, sticks, worm casts; plus one scent-glow point cloud. Blossom and figs use 20-triangle flowers since Phase 9 (they had been 80, and 3,072 blossom flowers alone were 245k triangles, drawn everywhere in the park) |
 | AI cockatoos | 2 | 3 | 5 | 6 | 8.3k triangles each; 4× fewer updates beyond 120 m; hidden beyond 250 m |
 | AI ducks (Phase 6) | 2 | 3 | 4 | 5 | 5.4k triangles each; 3× fewer updates beyond 100 m; hidden beyond 220 m. The player duck is 25.5k |
 | AI water dragons (Phase 7) | 2 | 3 | 4 | 5 | 2.3k triangles each; hold still beyond 120 m when basking; hidden beyond 140 m. The player dragon is 6.6k |
@@ -40,7 +40,9 @@ The world budgets are inherited from v3 (see `parramatta-park-v3/docs/PERFORMANC
 | AI ibis (Phase 7) | 3 | 5 | 6 | 8 | 5.5k triangles each; 3× fewer updates beyond 100 m; hidden beyond 230 m. The player ibis is 23.9k |
 | Bins, sticks, worm casts (Phase 7) | up to 7 bins, 8 stick piles, 14 cast mounds; a few small meshes each | same | same | same | Placed once per day |
 | Water rings and spray | ≤ 48 rings and ≤ 160 drops, 2 draw calls | same | same | same | |
-| Camp roost | 350 instances, 1 draw call | 700 | 700 | 700 | |
+| Camp roost | 350 instances, 1 draw call | 700 | 700 | 700 | 112 triangles each; hidden when the animal is more than 420 m from the camp (Phase 9), where they are below a pixel |
+| Bridges (shared park) | 3 meshes | 3 | 3 | 3 | Phase 9: the shared park's ~600 bridge boxes are merged at runtime into one mesh per material (they had cost up to 96 draw calls for about 1,150 triangles). The shared files are unchanged |
+| AI animal shadows | — | within 35 m | within 35 m | within 35 m | Phase 9: an AI animal is 11–16 meshes, each drawn again into the shadow map; beyond 35 m its shadow is a few pixels, so it no longer casts one |
 | Fly-out bats | ≤ 120 instances, 1 draw call | same | same | same | Only at dusk and at night |
 | Branch-site queries | grid lookup ≤ ~40 trees × 28 sites | | | | Only while flying (one nearest-site query per frame) |
 | Shadows, grass, AO | as v3 | | | | |
@@ -59,6 +61,52 @@ The world budgets are inherited from v3 (see `parramatta-park-v3/docs/PERFORMANC
 On the software renderer, the benchmark ran at a median of 10.7 fps for the cockatoo and 12.0 fps for the flying-fox.
 That CPU-rendering figure is a baseline for comparisons, not a phone result.
 
+## Phase 9 measurements (emulated)
+
+Every figure here is **emulated**: headless Chromium with SwiftShader, which renders on 2 CPU cores. **Nothing has been
+measured on a physical phone or iPad yet**, including the target iPad mini 4. Use the draw calls and triangles to compare
+presets and changes. The frame rates show the CPU renderer's pixel fill, not a device's; they barely move with draw calls.
+
+Method (`python3 tools/twe/perf_baseline.py`): for each viewport and preset, load over a throttled network (10 Mbit/s,
+100 ms), then measure 20 s of real frames in two scenes:
+
+- **Flight:** the built-in benchmark (`?bench=1`), the cockatoo round the Flight Lab course with wildlife off.
+- **Busy:** Sandbox with busy wildlife and busy people, the cockatoo on the open lawns.
+
+Draw calls and triangles count every pass of one frame (shadows and post-processing). Before Phase 9 the tool read only the
+last pass, so High's earlier counts are missing.
+
+| Viewport | Preset | Load (s) | Flight: draw calls | Flight: triangles | Busy: draw calls | Busy: triangles |
+|---|---|---|---|---|---|---|
+| Desktop 1280×720 | Low | 6.7 → 6.8 | 182 → 141 | 517k → 329k | 145 → 197 | 528k → 350k |
+| Desktop 1280×720 | Medium | 7.3 → 7.5 | 398 → 245 | 895k → 677k | 282 → 299 | 896k → 698k |
+| Desktop 1280×720 | High | 11.0 | 576 | 2.73M | 738 | 3.05M |
+| Phone 390×844 @3x | Low | 7.1 → 8.8 | 111 → 45 | 519k → 312k | 134 → 53 | 518k → 303k |
+| Phone 390×844 @3x | Medium | 8.2 → 7.7 | 254 → 139 | 838k → 606k | 155 → 151 | 796k → 598k |
+| Phone 390×844 @3x | High | 11.1 | 352 | 2.04M | 604 | 2.02M |
+| iPad 1024×768 @2x | Low | 7.1 → 8.6 | 121 → 110 | 506k → 308k | 219 → 176 | 554k → 354k |
+| iPad 1024×768 @2x | Medium | 7.3 → 7.4 | 378 → 213 | 865k → 646k | 243 → 291 | 865k → 686k |
+| iPad 1024×768 @2x | High | 11.7 | 580 | 2.28M | 474 | 2.99M |
+
+The busy scene's draw calls rose in some runs: since the fix below, animals far from the camera move into view instead of
+standing frozen where they were, and what is in view varies from run to run. Frame rates on the CPU renderer were 0.3–15 fps
+before and after.
+
+What was found, by hiding each part of the scene in turn and measuring what went away:
+
+- **Blossom flowers** were 245,760 triangles in one always-drawn batch: 43% of the Low frame at the lawns. Now 20-triangle
+  flowers; they look the same at feeding distance (before/after screenshots compared).
+- **The flying-fox camp roost** (39k triangles on Low) was drawn from anywhere in the park. Now hidden beyond 420 m.
+- **The shared park's bridges** took up to 96 draw calls for about 1,150 triangles. Now merged into 3 meshes at runtime.
+- **AI shadows:** each AI animal drew its 11–16 meshes again into the shadow map, even 75 m away. Now only within 35 m
+  (Medium: 235 → 195 draw calls at the lawns).
+- **A bug:** AI ducks, ibis, kookaburras and cockatoos more than 100–120 m from the camera froze in place, all but the first
+  of each group, and were still drawn where they had frozen (kookaburras 380 m away cost 30 draw calls). Fixed.
+
+Still heavy, for the next round: High (2–3 million triangles; desktop only); the shared park's street furniture, one
+85k-triangle mesh that the game does not own; and the AI animal models themselves, still 7–16 draw calls each. An iPad mini 4
+(A8, 2 GB) should start on Low, which is now about 300k triangles and 45–180 draw calls.
+
 ## Loading
 
 Through Wild Eyes downloads its own code (about 120 KB) plus the shared v3 world. The world is about 12.6 MB for all
@@ -67,9 +115,12 @@ presets together; a session downloads only its preset's texture set. Loading has
 - real progress, by bytes;
 - a 30 s timeout per asset with 3 retries;
 - a 20 s no-progress watchdog that offers Retry and Low quality;
-- a failure screen with Retry, Low quality and a 2D map;
+- a failure screen with Retry, Low quality and a 2D map, and (since Phase 9) a plain-language line saying what to do, including when the device is offline, above the technical details;
 - a WebGL 2 check that falls back to the 2D map;
 - context-loss handling (the animal's position is saved).
+
+The test suite checks a transient failure (retried), a permanent one (failure screen), a stalled download (Retry and Low
+quality appear after the 20 s watchdog) and a game file that fails to download (failure screen with the hint).
 
 The service worker precaches this game's files and the shared world for offline play. Its cache name changes when
 either this game or v3 changes. The page itself is fetched network-first, so a new build is picked up at once.

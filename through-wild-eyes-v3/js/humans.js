@@ -151,7 +151,7 @@ export class Humans {
       if (this.g.env.overWater(D.dpos.x, D.dpos.z)) { D.dpos.x -= dx / (dd || 1) * 2 * dt * speed; D.dpos.z -= dz / (dd || 1) * 2 * dt * speed; D.chase = null; }
       D.dpos.y = H(D.dpos.x, D.dpos.z); D.d.position.copy(D.dpos); D.dphase += (D.dspeed || 0) * dt * 6; if (!far) animateDog(D.d, D.dphase, D.dspeed || 0);
       if (!D.offLead && !far) { const a = D.lead.geometry.attributes.position; a.setXYZ(0, D.pos.x, D.pos.y + 0.95, D.pos.z); a.setXYZ(1, D.dpos.x, D.dpos.y + 0.45, D.dpos.z); a.needsUpdate = true; }
-      if (D.chase && (D.bark -= dt) < 0) { D.bark = 0.5 + Math.random() * 0.6; const c = this.g.camera.position; const dc = Math.hypot(D.dpos.x - c.x, D.dpos.z - c.z); if (dc < 70) this.g.voices.bark?.(1 - dc / 70); }
+      if (D.chase && (D.bark -= dt) < 0) { D.bark = 0.5 + Math.random() * 0.6; const c = this.g.camera.position; const dc = Math.hypot(D.dpos.x - c.x, D.dpos.z - c.z); if (dc < 70) { this.g.voices.bark?.(1 - dc / 70); this.g.hud?.cue('bark', '[A dog barks nearby]', 10); } }
       if (D.leaving && !this.visible(D.pos.x, D.pos.z, 70)) { this.scene.remove(D.walker, D.d, D.lead); this.dogs.splice(this.dogs.indexOf(D), 1); }
     }
   }

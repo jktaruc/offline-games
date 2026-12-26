@@ -24,6 +24,7 @@ export class WaterFX {
   }
   // follow a swimmer: rings every so often while it paddles, a V of rings when it moves fast
   trail(a, dt) {
+    if (a.wading && a.walk > 0.1) { a._fxT = (a._fxT || 0) - dt; if (a._fxT <= 0) { this.ring(a.pos.x, a.pos.z, 0.38, 1.2, 0.08); a._fxT = 0.45; } return; }   // Phase 9: a wading bird's steps ring the water
     if (a.state !== 'swim') { a._fxT = 0; return; }
     a._fxT = (a._fxT || 0) - dt; const sp = a.speed;
     if (a._fxT > 0) return;
@@ -41,5 +42,29 @@ export class WaterFX {
     for (const D of this.dl) { if (!D.on) continue; D.age += dt; D.v.y -= 9.8 * dt; D.p.addScaledVector(D.v, dt); if (D.p.y < this.level) { D.on = false; continue; }
       s.setScalar(1); m.compose(D.p, q.identity(), s); this.spray.setMatrixAt(d++, m); }
     this.spray.count = d; this.spray.instanceMatrix.needsUpdate = true;
+  }
+}
+
+// Phase 9: a few leaves knocked loose when a bird lands in a crown; they flutter down and fade. One instanced mesh.
+export class LeafFX {
+  constructor(scene, max = 36) {
+    const g = new THREE.PlaneGeometry(0.05, 0.022); g.translate(0.012, 0, 0);
+    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x7d8f64, roughness: 0.9, side: THREE.DoubleSide }), max);
+    this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.castShadow = false; scene.add(this.mesh);
+    this.L = Array.from({ length: max }, () => ({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), age: 0, life: 2, spin: 0, ph: 0 }));
+    this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.s = new THREE.Vector3();
+  }
+  burst(p, n = 6, floor = -Infinity) {
+    for (let i = 0; i < n; i++) { const L = this.L.find(o => !o.on); if (!L) break; const a = Math.random() * 6.283;
+      Object.assign(L, { on: true, age: 0, life: 1.8 + Math.random() * 1.4, spin: (Math.random() - 0.5) * 9, ph: Math.random() * 6.283, floor });
+      L.p.set(p.x + Math.cos(a) * 0.3, p.y + 0.2 + Math.random() * 0.4, p.z + Math.sin(a) * 0.3); L.v.set(Math.cos(a) * 0.5, 0.3 + Math.random() * 0.4, Math.sin(a) * 0.5); }
+  }
+  update(dt) {
+    let n = 0; const m = this.m, q = this.q, e = this.e, s = this.s;
+    for (const L of this.L) { if (!L.on) continue; L.age += dt; if (L.age >= L.life || L.p.y < L.floor) { L.on = false; continue; }
+      L.v.y = Math.max(-0.7, L.v.y - 2.5 * dt); L.v.x *= 1 - dt * 1.5; L.v.z *= 1 - dt * 1.5; L.p.addScaledVector(L.v, dt); L.p.x += Math.sin(L.age * 4 + L.ph) * 0.25 * dt;   // flutter
+      const k = L.age / L.life; e.set(Math.sin(L.age * 5 + L.ph) * 0.9, L.age * L.spin, Math.cos(L.age * 4 + L.ph) * 0.6); q.setFromEuler(e); s.setScalar(k > 0.8 ? (1 - k) / 0.2 : 1);
+      m.compose(L.p, q, s); this.mesh.setMatrixAt(n++, m); }
+    this.mesh.count = n; if (n) this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

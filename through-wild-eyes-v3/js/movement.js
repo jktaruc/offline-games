@@ -120,8 +120,10 @@ export class ApproachMotor {
     next.y = A.prof[i] + (A.prof[i + 1] - A.prof[i]) * (u - i);
     const dx = next.x - a.pos.x, dz = next.z - a.pos.z, dy = next.y - a.pos.y;
     a.vy = dy / dt; a.speed = Math.hypot(dx, dz) / dt; a.pos.copy(next); a.dist += a.speed * dt;
-    const end = A.t > 0.73;
-    if (end) a.yaw += wrap(A.target.yaw - a.yaw) * damp(14, dt);
+    const end = A.t > 0.73, turn = A.t > 0.55 ? (A.t - 0.55) / 0.45 : 0;
+    // Phase 9: turn to face the perch over the last 45% of the approach, faster as it closes, instead of all in the last
+    // tenth of a second (a turn of up to 180° used to snap round)
+    if (turn > 0) a.yaw += wrap(A.target.yaw - a.yaw) * damp(2.5 + 13 * turn * turn, dt);
     else if (a.speed > 0.3) a.yaw += wrap(Math.atan2(-dx, -dz) - a.yaw) * damp(6, dt);
     a.pitch += (clamp(Math.atan2(a.vy, Math.max(0.5, a.speed)) * 0.45, -0.4, 0.35) - a.pitch) * damp(7, dt);
     a.roll += (0 - a.roll) * damp(5, dt);
@@ -638,7 +640,24 @@ export class Animal {
     if (next) this.enter(next);
   }
   // drive the model from the controller state
+  // Phase 9: a quarter-second cross-fade of every joint when the animal changes between resting, flying, swimming, climbing
+  // and leaping, so landings and take-offs no longer snap the body from one attitude to the other in a single frame. The
+  // flying-fox is left out: its wing membrane is rebuilt from the wing bones inside its pose.
   animate(dt, firstPerson) {
+    const r = this.animatePose(dt, firstPerson); if (this.species.id !== 'flyingfox' && (!this.ai || this.model.root.visible)) this.crossfade(dt); return r;
+  }
+  crossfade(dt) {
+    const st = this.state, cat = this.hop && !this.hop.walk ? 'leap' : st === 'fly' || st === 'approach' || st === 'pounce' ? 'air' : st === 'swim' ? 'swim' : st === 'climb' ? 'climb' : this.denned ? 'den' : 'rest';
+    const N = this._xn ||= (() => { const L = []; this.model.root.traverse(o => { if (o !== this.model.root) L.push(o); }); return L; })();
+    if (!this._xq) { this._xq = N.map(o => o.quaternion.clone()); this._xp = N.map(o => o.position.clone()); this._xc = cat; return; }
+    if (cat !== this._xc && N.length) { this._xc = cat; this._xs = { t: 0, q: this._xq.map(q => q.clone()), p: this._xp.map(p => p.clone()) }; }
+    const X = this._xs;
+    if (X) { X.t += dt; const u = Math.min(1, X.t / 0.25), w = u * u * (3 - 2 * u);
+      for (let i = 0; i < N.length; i++) { N[i].quaternion.slerpQuaternions(X.q[i], N[i].quaternion.clone(), w); N[i].position.lerpVectors(X.p[i], N[i].position.clone(), w); }
+      if (u >= 1) this._xs = null; }
+    for (let i = 0; i < N.length; i++) { this._xq[i].copy(N[i].quaternion); this._xp[i].copy(N[i].position); }
+  }
+  animatePose(dt, firstPerson) {
     const m = this.model, sp = this.species.id;
     m.root.position.copy(this.pos);
     if (sp === 'cockatoo') {

@@ -16,6 +16,27 @@
     release(); k = 0; while (a.state === 'approach' && k++ < 600) g.step(1); g.step(2); return (a.state === 'perch' || a.state === 'hang') && a.site === site; };
   const until = (fn, max) => { let k = 0; while (!fn() && k++ < max) g.step(1); return k; };
   const career = (id, bot) => { sum(); g.setMode('career', { def: M.careerDef(id) }); g.step(2); const run = g.run, t0 = g.t; try { bot(run); } catch (e) { return { err: String(e).slice(0, 200) }; } release(); until(() => g.run !== run, 30 * 5); const r = g.save.career?.[id]; sum(); return { done: g.run !== run, secs: +(g.t - t0).toFixed(1), best: r?.best ?? null, medal: r?.medal || '' }; };
+  // ibis helpers (from ibis_script.js): fly to a spot and land on the ground; walk; perch in a given tree
+  const st2 = (x, z) => steerTo({ x, z });
+  const hop = (x, z) => { const a = g.animal; if (a.state !== 'fly') { g.onAction('primary-down'); I.held.primary = true; g.step(25); }
+    let k = 0; while (a.state === 'fly' && k++ < 1200) { st2(x, z); const d = Math.hypot(x - a.pos.x, z - a.pos.z), h = a.pos.y - E.H(a.pos.x, a.pos.z); I.held.primary = h < 9 || a.speed < 9; I.keys.KeyW = d < 25 && h > 4;
+      if (d < 6) { release(); I.held.primary = false; if (g.animal.act('ground')) break; } g.step(1); }
+    release(); I.held.primary = false; k = 0; while (a.state !== 'ground' && k++ < 600) g.step(1); return a.state === 'ground'; };
+  const walkI = (x, z, r = 1.2) => { const a = g.animal; let k = 0, best = 1e9, stuck = 0; if (Math.hypot(a.pos.x - x, a.pos.z - z) > 40) hop(x, z);
+    while (Math.hypot(a.pos.x - x, a.pos.z - z) > r && k++ < 2400) { if (a.state !== 'ground') break; const d = st2(x, z); I.keys.KeyW = Math.abs(d) < 1.2; I.keys.ShiftLeft = Math.hypot(a.pos.x - x, a.pos.z - z) > 4; g.step(1);
+      const dist = Math.hypot(a.pos.x - x, a.pos.z - z); if (dist < best - 0.05) { best = dist; stuck = 0; } else if (++stuck > 45) { release(); hop(x, z); stuck = 0; best = 1e9; } } release(); };
+  const perchIn = ti => { const a = g.animal, t = E.trees[ti], sib = E.branches.siblings({ tree: ti, id: -1 }).filter(s => s.height > 5 && s.r > 0.025);
+    if (a.state !== 'fly') { g.onAction('primary-down'); I.held.primary = true; g.step(25); }
+    let k = 0; while (a.state === 'fly' && k++ < 1500) { st2(t.x, t.z); const d = Math.hypot(t.x - a.pos.x, t.z - a.pos.z), h = a.pos.y - E.H(a.pos.x, a.pos.z); I.held.primary = h < 14 || a.speed < 9;
+      if (d < 30 && sib.length) { release(); I.held.primary = false; const s = sib.sort((u, v) => u.top.distanceTo(a.pos) - v.top.distanceTo(a.pos))[0]; if (a.act('perchAt', { site: s })) break; } g.step(1); }
+    release(); I.held.primary = false; k = 0; while (a.state === 'approach' && k++ < 900) g.step(1); g.step(3); };
+  // possum helpers (from possum_script.js): down to the ground, run, climb a tree to a height
+  const toGround = () => { const a = g.animal; if (a.denned) g.onAction('primary-down'); if (a.state === 'perch') { g.onAction('alt'); let j = 0; while (a.state === 'perch' && j++ < 300) g.step(1); } let k = 0; while (a.state === 'climb' && k++ < 900) { I.keys.KeyS = true; g.step(1); } release(); g.step(2); };
+  const runTo = (x, z, r = 1.2) => { const a = g.animal; let k = 0; while (Math.hypot(a.pos.x - x, a.pos.z - z) > r && k++ < 4000 && a.state === 'ground') { const d = st2(x, z); I.keys.KeyW = Math.abs(d) < 1.3; I.keys.ShiftLeft = Math.hypot(a.pos.x - x, a.pos.z - z) > 4; g.step(1); } release(); };
+  const climbTree = (ti, toY) => { const a = g.animal, t = E.trees[ti]; runTo(t.x, t.z, E.branches.trunkR(t, 0.5) + 1.0);
+    let k = 0; while (a.state === 'ground' && k++ < 60) { st2(t.x, t.z); g.step(1); if (k % 10 === 0) g.onAction('primary-down'); } release(); if (a.state !== 'climb') return false;
+    k = 0; while (a.state === 'climb' && k++ < 900) { const b = a.climbM.branchAt(a, E); if (toY !== undefined ? Math.abs(a.pos.y - toY) < 0.4 : (b && !b.hollow && a.climb.h > 3)) break; I.keys.KeyW = toY === undefined || a.pos.y < toY; I.keys.KeyS = toY !== undefined && a.pos.y > toY; g.step(1); }
+    release(); g.onAction('primary-down'); g.step(40); return a.state === 'perch'; };
   try {
     // ---- 0. every Wildlife Career challenge starts for its own animal, with an objective and a marker
     out.starts = {}; for (const [sp, L] of Object.entries(M.CAREER)) for (const d of L) { sum(); g.setMode('career', { def: M.careerDef(d.id) }); g.step(3); g.hud.acc = 1; g.hud.update(1 / 30); out.starts[d.id] = [g.animal.species.id === sp, !!g.run, (g.run?.text() || '').length > 5, document.getElementById('objHead').textContent.startsWith('Wildlife Career')]; g.setMode('free'); }
@@ -41,8 +62,27 @@
       while (g.run === run && k++ < 24) { const n = g.res.nodes.filter(x => x.kind === 'blossom' && x.uses > 0 && x.tree !== last).sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z))[0]; if (!n) break;
         const site = E.branches.siblings({ tree: n.tree, id: -1 }).filter(x => x.r > 0.012 && x.height > 4).sort((u, v) => Math.hypot(u.bottom.x - n.x, u.bottom.z - n.z) - Math.hypot(v.bottom.x - n.x, v.bottom.z - n.z))[0]; if (!site || !flyTo(site, 'bottom')) { last = n.tree; continue; }
         g.step(3); if (g.food) { g.onAction('land'); let w = 0; while (g.run === run && w++ < 400 && (a.feedT > 0 || w < 8)) g.step(1); } last = n.tree; } });
-    // the rest of the counts: the counters follow the game's own records
-    out.wiring = {}; for (const [id, st] of [['ib_sticks', 'sticks'], ['pm_canopy', 'crossings']]) { sum(); g.setMode('career', { def: M.careerDef(id) }); g.step(2); const r = g.run, v0 = r.value; g.rec().stats[st] = (g.rec().stats[st] || 0) + 2; g.step(2); out.wiring[id] = [v0, r.value, r.text().slice(0, 30)]; g.rec().stats[st] -= 2; g.setMode('free'); }
+    // Phase 9: the four challenges timed by bots for the first time
+    // Dawn return (flying-fox): let go, fly low over the river until it skims a drink, then to the camp and hang (lands directly from 25 m)
+    C.ff_return = career('ff_return', run => { const a = g.animal, L = E.waterLevel, rp = run.cps[0].p; takeoff(); let k = 0;
+      while (g.run === run && !run.cps[0].done && k++ < 30 * 120) { const d = Math.hypot(rp.x - a.pos.x, rp.z - a.pos.z); if (a.state !== 'fly') takeoff(); steerTo(rp); const ty = d < 45 ? L + 0.5 : L + 14; I.keys.Space = a.pos.y < ty + 0.5 || a.speed < 6; I.keys.KeyW = a.pos.y < ty - 0.5; I.keys.KeyS = a.pos.y > ty + 1.2; g.step(1); }
+      out.ffSkim = [run.cps[0].done, a.state, +(a.pos.y - L).toFixed(1), +a.speed.toFixed(1), Math.round(Math.hypot(rp.x - a.pos.x, rp.z - a.pos.z)), E.overWater(rp.x, rp.z)];
+      release(); const camp = run.cps[1].p, s = E.branches.nearest(new V(camp.x, E.H(camp.x, camp.z) + 10, camp.z), 0, 80, 'bottom', 0.012); flyTo(s, 'bottom', 9000); });
+    // Nest builder (ibis): walk to the nearest sticks, pick some up, fly up into the colony tree (which delivers them), repeat
+    C.ib_sticks = career('ib_sticks', run => { const a = g.animal; let k = 0;
+      while (g.run === run && k++ < 30) { const n = g.res.nodes.filter(x => x.kind === 'sticks' && x.uses > 0).sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z))[0]; if (!n) break;
+        if (a.state !== 'ground') hop(n.x + 2, n.z + 2); walkI(n.x, n.z, 1.2); g.step(2); if (g.run !== run) break; g.onAction('land'); g.step(5); if (g.carry !== 'stick') continue; perchIn(g.ibises.roostTree); g.step(10); } });
+    // Hollow hunt (possum): down the trunk, run to the nearest free hollow's tree, climb to it, go in (as possum_script.js does)
+    C.pm_den = career('pm_den', run => { const a = g.animal, den = g.kit.freeDen(); if (!den) return; toGround(); climbTree(den.tree, den.top.y); if (!a.denned && a.site?.hollow) g.onAction('land'); g.step(5); });
+    // Canopy navigation (possum): the leap into the next tree uses one shortcut (it waits as long as hurrying along the branches to the
+    // leap point would take, at 1.5 m/s, is placed there and leaps with the real control); the rest is real: down, run, climb
+    C.pm_canopy = career('pm_canopy', run => { const a = g.animal, c = g.possums.crossing, leap = 3.2; const sitesOf = ti => E.branches.siblings({ tree: ti, id: -1 }).filter(s => s.r >= 0.02);
+      const first = run.cps[0]; const ft = c ? (a.site?.tree === c.b ? c.a : c.b) : null; let best = null, bd = 1e9;
+      for (const s of sitesOf(a.site.tree)) for (const o of sitesOf(ft)) { const d = o.top.distanceTo(s.top), dy = o.top.y - s.top.y; if (d <= leap * 0.95 && d >= 0.8 && dy <= 1.4 && dy >= -2.8) { const w = s.top.distanceTo(a.pos) + d; if (w < bd) { bd = w; best = [s, o]; } } }
+      if (best) { const [from, to] = best; g.step(Math.max(1, Math.round(from.top.distanceTo(a.pos) / 1.5 * 30))); a.placeOnSite(from); const v = to.top.clone().sub(from.top); g.step(1); const wy = Math.atan2(-v.x, -v.z); a.lookYaw = Math.atan2(Math.sin(wy - a.yaw), Math.cos(wy - a.yaw)); g.onAction('primary-down'); g.step(36); }
+      out.canopyLeap = [!!best, a.site?.tree === ft, first.done];
+      for (const cp of run.cps.slice(1)) { if (g.run !== run) break; const ti = E.branches.treesNear(cp.p.x, cp.p.z, 3).sort((u, v) => Math.hypot(E.trees[u].x - cp.p.x, E.trees[u].z - cp.p.z) - Math.hypot(E.trees[v].x - cp.p.x, E.trees[v].z - cp.p.z))[0]; toGround(); climbTree(ti); g.step(5); }
+      out.canopyRoute = run.cps.map(c => c.done); });
     C.kb_hunt = career('kb_hunt', run => { const a = g.animal; let k = 0; while (g.run === run && k++ < 400) { if (g.catch) { if (a.state !== 'perch') flyTo(g.kit.huntPerch()); g.onAction('land'); g.step(70); continue; }
       if (a.state !== 'perch') { flyTo(g.kit.huntPerch()); continue; } let w = 0; while (g.run === run && !a.pounceTarget && w++ < 40) { release(); g.step(15); } if (g.run !== run) break; if (!a.pounceTarget) { flyTo(g.kit.huntPerch(true) || g.kit.huntPerch()); continue; }
       const p = a.pounceTarget; g.onAction('primary-down'); let j = 0; while (a.state === 'pounce' && j++ < 120) { const P = a.pounce, fx = (P.start.x - P.from.x) / P.hl, fz = (P.start.z - P.from.z) / P.hl, ex = p.x - P.aim.x, ez = p.z - P.aim.z; I.keys.KeyD = -fz * ex + fx * ez > 0.06; I.keys.KeyA = -fz * ex + fx * ez < -0.06; I.keys.KeyW = fx * ex + fz * ez > 0.06; I.keys.KeyS = fx * ex + fz * ez < -0.06; g.step(1); } release(); g.step(2); } });

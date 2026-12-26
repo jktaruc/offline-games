@@ -37,6 +37,8 @@ All are in `docs/`:
 | `js/save.js`, `js/sound.js` | Saves, synthesised animal sounds |
 | `js/ambient.js`, `js/lab.js` | Flying-fox camp and AI cockatoo flock; Flight Lab |
 | `js/ducks.js`, `js/ibises.js`, `js/possums.js`, `js/dragons.js`, `js/kookaburras.js` | AI ducks, ibis, possums and water dragons; the kookaburra family, its neighbour, nest candidates and the prey it hunts |
+| `js/perf.js` | Phase 9 runtime optimisations: merging the shared park's bridges, AI shadows only near the camera |
+| `js/tips.js` | Phase 9 first-time tip cards for each animal and mode |
 | `js/modes.js` | Phase 8 modes: Wildlife Career challenges and medals, the seeded Daily Challenge, Scenic Journey routes and autopilot, the Discovery entries and their sources |
 | `js/models/` | Cockatoo (ported from Codex's prototype), and original models for the flying-fox, duck, ibis, possum, water dragon and kookaburra |
 
@@ -53,3 +55,9 @@ python3 tests/through-wild-eyes-v3/test_twe.py --browser chromium [--chrome /pat
 
 Saves use `localStorage['twe-v3-save']` (versioned, with migrations). Career medals, daily records, discoveries and the last Sandbox setup are stored in the same save (added on first use; no schema change). The Parramatta Park explorer's saves are never
 touched.
+
+## Tools
+
+- `tools/twe/finalize.py`: stamps build ids into imports and writes `manifest.json` (run after every change).
+- `tools/twe/perf_baseline.py`: load time, frame times, draw calls, triangles and heap for each preset on emulated desktop, phone and iPad.
+- `tools/twe/audio_levels.py`: renders every synthesised sound offline and prints its level (used to balance the mix).

@@ -27,7 +27,7 @@ export const FOOD = {
   grubs: { label: 'Worms and grubs in the soil', verb: 'Probe', species: 'ibis', gives: { food: 20 }, uses: 5, renewH: 6, contact: 'ground' },
   shallows: { label: 'Crayfish and insects in the shallows', verb: 'Probe', species: 'ibis', gives: { food: 28, water: 10 }, uses: 4, renewH: 5, contact: 'wade' },
   bin: { label: 'A park bin', verb: 'Raid the bin', species: ['ibis', 'possum'], gives: { food: 30 }, uses: 3, renewH: 3, contact: 'ground', junkFor: ['ibis', 'possum'] },
-  insects: { label: 'Insects in the bankside plants', verb: 'Snap up insects', species: 'waterdragon', gives: { food: 20 }, uses: 4, renewH: 4, contact: 'ground' },
+  insects: { label: 'Insects in the bankside plants', verb: 'Snap up insects', species: 'waterdragon', gives: { food: 14 }, uses: 3, renewH: 4, contact: 'ground' },   // Phase 9: was 20 food, 4 uses (a dragon needed to forage only about 5% of the time)
   yabbies: { label: 'Yabbies and snails in the shallows', verb: 'Catch a yabby', species: 'waterdragon', gives: { food: 26 }, uses: 3, renewH: 6, contact: 'swim' },
   leaves: { label: 'Fresh eucalypt leaves', verb: 'Eat leaves', species: 'possum', gives: { food: 18, water: 6 }, uses: 4, renewH: 8, contact: 'perch' },
   sticks: { label: 'Fallen sticks', verb: 'Pick up a stick', species: 'ibis', gives: {}, uses: 6, renewH: 12, contact: 'ground' },
@@ -144,11 +144,12 @@ export class Resources {
     };
     const bl = this.nodes.filter(n => n.kind === 'blossom'), fg = this.nodes.filter(n => n.kind === 'fig'), lw = this.nodes.filter(n => n.kind === 'lawn'), gn = this.nodes.filter(n => n.kind === 'gumnut'), wd = this.nodes.filter(n => n.kind === 'weed');
     const bn = this.nodes.filter(n => n.kind === 'bin'), st = this.nodes.filter(n => n.kind === 'sticks'), grb = this.nodes.filter(n => n.kind === 'grubs');
+    // blossom and figs are a few centimetres across: 20-triangle icosahedra look the same as 80-triangle ones (Phase 9)
     const crown = (n, k, v, q, sc, small) => { const c = Math.floor(k / 8); const r0 = (c * 9301 + n.tree * 49297) % 233280 / 233280, a = r0 * 6.283 + c * 0.7, e = 0.1 + ((c * 37) % 9) / 10;
       const R = n.r * (0.78 + 0.25 * rnd()); v.set(n.x + Math.cos(a) * Math.cos(e) * R + (rnd() - 0.5) * 0.45, n.y + Math.sin(e) * R * 0.5 - n.r * 0.06 + (rnd() - 0.5) * 0.3, n.z + Math.sin(a) * Math.cos(e) * R + (rnd() - 0.5) * 0.45); q.identity(); sc.setScalar(small * (0.7 + rnd() * 0.7)); };
-    make(new THREE.IcosahedronGeometry(0.07, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, emissive: 0x3a3018 }), bl, 96, (n, k, v, q, sc) => crown(n, k, v, q, sc, 1), (n, k, c) => c.set(rnd() < 0.7 ? 0xf5efd2 : 0xe6d79c));
+    make(new THREE.IcosahedronGeometry(0.07, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, emissive: 0x3a3018 }), bl, 96, (n, k, v, q, sc) => crown(n, k, v, q, sc, 1), (n, k, c) => c.set(rnd() < 0.7 ? 0xf5efd2 : 0xe6d79c));
     this.blossomMat = this.group.children[0].material;
-    make(new THREE.IcosahedronGeometry(0.03, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }), fg, 64, (n, k, v, q, sc) => crown(n, k, v, q, sc, 1.1), (n, k, c) => c.set(rnd() < 0.5 ? 0x7a3a2a : 0x4d2440));
+    make(new THREE.IcosahedronGeometry(0.03, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }), fg, 64, (n, k, v, q, sc) => crown(n, k, v, q, sc, 1.1), (n, k, c) => c.set(rnd() < 0.5 ? 0x7a3a2a : 0x4d2440));
     const stalk = new THREE.ConeGeometry(0.012, 0.16, 4); stalk.translate(0, 0.08, 0);
     make(stalk, new THREE.MeshStandardMaterial({ color: 0xc9b37a, roughness: 0.9 }), lw, 40, (n, k, v, q, sc) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n.r; const x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r; v.set(x, this.env.H(x, z), z); q.setFromAxisAngle(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), (rnd() - 0.5) * 0.6); sc.setScalar(0.7 + rnd() * 0.8); });
     make(new THREE.SphereGeometry(0.014, 6, 4), new THREE.MeshStandardMaterial({ color: 0x5b3d25, roughness: 0.8 }), gn, 40, (n, k, v, q, sc) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n.r; const x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r; v.set(x, this.env.H(x, z) + 0.01, z); q.identity(); sc.set(1, 0.8, 1.2); });

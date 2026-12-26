@@ -12,11 +12,11 @@
 //                 landmarks), found by visiting places, watching animals and doing things. Every entry cites its source.
 //                 Landmarks are described, never named, so players who know the place recognise it themselves.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { RingRun } from './companions.js?v=33b5952bcc';
-import { waterNear } from './ducks.js?v=33b5952bcc';
-import { CAMP } from './ambient.js?v=33b5952bcc';
-import { NOTES } from './progress.js?v=33b5952bcc';
-import { PLACE_NAMES } from './places.js?v=33b5952bcc';
+import { RingRun } from './companions.js?v=bd88f6d8a1';
+import { waterNear } from './ducks.js?v=bd88f6d8a1';
+import { CAMP } from './ambient.js?v=bd88f6d8a1';
+import { NOTES } from './progress.js?v=bd88f6d8a1';
+import { PLACE_NAMES } from './places.js?v=bd88f6d8a1';
 
 const V = THREE.Vector3, GOLD = 0xffc928, GREEN = 0x7ee08a;
 export const MEDALS = ['Bronze', 'Silver', 'Gold'];
@@ -42,6 +42,18 @@ export function perchChain(env, from, n, gap, kind = 'top', seed = 1) {
       if (sc < bs) { bs = sc; best = { ti, L, a }; }
     }
     if (!best) break; used.add(best.ti); out.push(best.L[Math.floor(r() * best.L.length)]); p = { x: env.trees[best.ti].x, z: env.trees[best.ti].z }; dir = best.a + (r() - 0.5) * 1.6;
+  }
+  return out;
+}
+// Phase 9: a chain of trees chosen from tree positions alone (the same at every graphics preset, unlike branch sites,
+// which come from each preset's tree models), for the Daily Challenge
+export function treeChain(env, from, n, gap, seed = 1) {
+  const r = rng(seed), out = [], used = new Set(); let p = { x: from.x, z: from.z }, dir = r() * 6.28;
+  for (let i = 0; i < n; i++) {
+    let best = null, bs = 1e9; const near = env.branches.treesNear(p.x, p.z, gap[1] + 5).slice().sort((u, v) => u - v);
+    for (const ti of near) { if (used.has(ti)) continue; const t = env.trees[ti], d = Math.hypot(t.x - p.x, t.z - p.z); if (d < gap[0] || d > gap[1] || (t.s ?? 1) < 0.7) continue;
+      const a = Math.atan2(t.z - p.z, t.x - p.x), turn = Math.abs(Math.atan2(Math.sin(a - dir), Math.cos(a - dir))), sc = turn * 8 + Math.abs(d - (gap[0] + gap[1]) / 2) * 0.3 + r() * 6; if (sc < bs) { bs = sc; best = { ti, a }; } }
+    if (!best) break; used.add(best.ti); out.push(best.ti); p = { x: env.trees[best.ti].x, z: env.trees[best.ti].z }; dir = best.a + (r() - 0.5) * 1.6;
   }
   return out;
 }
@@ -101,7 +113,7 @@ export class ChallengeRun {
     if (d.kind === 'course') {
       for (const c of d.any ? this.cps.filter(x => !x.done) : [this.cur()].filter(Boolean)) if (this.reached(c, a, prev, st0)) { c.done = true; if (c.ring) c.ring.material.color.set(GREEN); ev = 'cp'; }
       if (ev) this.refresh();
-      if (this.cps.length && this.cps.every(c => c.done)) return this.finish(+this.t.toFixed(1));
+      if (this.cps.length && this.cps.every(c => c.done)) return this.finish(+(this.t + (d.penalty ? d.penalty(g, this) : 0)).toFixed(1));   // (a penalty adds seconds, e.g. for touching the ground)
       if (d.limit && this.t >= d.limit) return this.finish(null, 'Time’s up');
     } else {
       if (d.kind === 'count') this.value = Math.max(0, Math.round(d.count(g, this) - this.base));
@@ -120,7 +132,7 @@ export class ChallengeRun {
   }
   text() {
     const d = this.def, left = Math.max(0, Math.ceil((d.limit || 0) - this.t));
-    if (d.kind === 'course') return `${this.cps.filter(c => c.done).length} of ${this.cps.length}${this.cur()?.label ? ` · next: ${this.cur().label}` : ''} · ${Math.floor(this.t)} s${d.limit ? ` (limit ${d.limit} s)` : ''}`;
+    if (d.kind === 'course') { const pen = d.penalty ? d.penalty(this.g, this) : 0; return `${this.cps.filter(c => c.done).length} of ${this.cps.length}${this.cur()?.label ? ` · next: ${this.cur().label}` : ''} · ${Math.floor(this.t)} s${pen ? ` + ${pen} s` : ''}${d.limit ? ` (limit ${d.limit} s)` : ''}`; }
     if (d.kind === 'count') return `${this.value} ${d.unit} · ${left} s left`;
     return `${Math.floor(this.held)} s ${d.unit} · ${left} s left`;
   }
@@ -141,7 +153,7 @@ export const CAREER = {
   flyingfox: [
     { id: 'ff_forage', title: 'Night foraging', blurb: 'Feed at flowering gums, carrying pollen from tree to tree. Each tree pollinated counts.', kind: 'count', better: 'high', tiers: [2, 4, 6], unit: 'trees pollinated', limit: 240, h: g => g.clock.sunset + 0.3, scale: 60,
       setup: g => { g.placeAtStart(g.animal); g.lastBlossomTree = null; }, base: stat('pollinated'), count: stat('pollinated'), target: nearestFood(['blossom']) },
-    { id: 'ff_return', title: 'Dawn return', blurb: 'Far from the camp, with dawn close: skim the river for a drink, then hang in the camp.', kind: 'course', better: 'low', tiers: [200, 140, 105], h: g => g.clock.sunrise - 1.4,
+    { id: 'ff_return', title: 'Dawn return', blurb: 'Far from the camp, with dawn close: skim the river for a drink, then hang in the camp.', kind: 'course', better: 'low', tiers: [340, 230, 160], h: g => g.clock.sunrise - 1.4,
       setup: g => { const s = g.env.branches.nearest(new V(110, g.env.H(110, 165) + 10, 165), 0, 60, 'bottom', 0.012); if (s) g.animal.placeOnSite(s); },
       course: g => { const d0 = g.rec().stats.drinks || 0, rp = g.riverPoint(); return [{ type: 'flag', label: 'a drink from the river', test: g => (g.rec().stats.drinks || 0) > d0, p: rp ? new V(rp.x, g.env.waterLevel, rp.z) : null }, { type: 'zone', label: 'hang in the camp', r: CAMP.r, states: ['hang'], p: new V(CAMP.x, g.env.H(CAMP.x, CAMP.z), CAMP.z) }]; } },
   ],
@@ -154,14 +166,20 @@ export const CAREER = {
   ibis: [
     { id: 'ib_forage', title: 'Natural forager', blurb: 'Probe the lawns for grubs and wade the shallows for crayfish. Only natural food counts.', kind: 'count', better: 'high', tiers: [3, 5, 7], unit: 'natural feeds', limit: 180, h: 9,
       setup: g => { g.ibises.reset(g.ibisHome); g.placeAtStart(g.animal); }, base: stat('natural'), count: stat('natural'), target: nearestFood(['grubs', 'shallows']) },
-    { id: 'ib_sticks', title: 'Nest builder', blurb: 'Carry sticks to the colony tree.', kind: 'count', better: 'high', tiers: [1, 2, 4], unit: 'sticks', limit: 240, h: 10,
+    { id: 'ib_sticks', title: 'Nest builder', blurb: 'Carry sticks to the colony tree.', kind: 'count', better: 'high', tiers: [2, 3, 5], unit: 'sticks', limit: 240, h: 10,
       setup: g => { g.ibises.reset(g.ibisHome); g.placeAtStart(g.animal); g.carry = null; g.showStick?.(false); }, base: stat('sticks'), count: stat('sticks'), target: g => g.carry === 'stick' ? g.ibises.roostPos() : nearestFood(['sticks'])(g) },
   ],
   possum: [
-    { id: 'pm_canopy', title: 'Canopy navigation', blurb: 'Cross from tree to tree through the branches. Each crossing counts; touching the ground costs one.', kind: 'count', better: 'high', tiers: [2, 4, 7], unit: 'crossings', limit: 240, h: g => g.clock.sunset + 0.4,
-      setup: g => { g.possums.reset(); g.placeAtStart(g.animal); g.animal.act('leaveden'); }, base: stat('crossings'), count: (g, run) => (g.rec().stats.crossings || 0) - (run.count.ground || 0),
-      target: g => { const c = g.possums.crossing; if (!c) return null; const t = g.env.trees[g.animal.site?.tree === c.a ? c.b : c.a]; return { x: t.x, y: t.y + 6, z: t.z }; } },
-    { id: 'pm_den', title: 'Hollow hunt', blurb: 'Dawn is close. Find a free hollow (not your own) and settle in.', kind: 'course', better: 'low', tiers: [150, 90, 55], h: g => g.clock.sunrise - 0.9,
+    // Phase 9: the canopy near the possum's home is patchy (the biggest group of trees joined by leapable branches is 4 on Medium and 2 on
+    // Low), so this is a timed route through marked trees rather than a count of crossings, which could be farmed by leaping back and forth
+    { id: 'pm_canopy', title: 'Canopy navigation', blurb: 'Leap the gap into the next tree, then reach two more marked trees as fast as you can. The canopy here is patchy, so you will need the ground between some trees, but each touch of the ground adds 5 seconds.', kind: 'course', better: 'low', tiers: [185, 120, 85], limit: 300, h: g => g.clock.sunset + 0.4,
+      setup: g => { g.possums.reset(); g.placeAtStart(g.animal); g.animal.act('leaveden'); }, penalty: (g, run) => 5 * (run.count.ground || 0),
+      course: g => { const E = g.env, a = g.animal, c = g.possums.crossing, here = a.site?.tree ?? null, first = c ? (here === c.b ? c.a : c.b) : null, used = new Set([here, first]);
+        const ok = t => !E.branches.closed?.has(t) && E.branches.siblings({ tree: t, id: -1 }).some(s => s.r >= 0.02 && s.height > 3);
+        const L = []; let from = E.trees[first ?? here]; for (let i = 0; i < 2 && from; i++) { const t = E.branches.treesNear(from.x, from.z, 50).filter(x => !used.has(x) && ok(x) && Math.hypot(E.trees[x].x - from.x, E.trees[x].z - from.z) > 12).sort((u, v) => Math.hypot(E.trees[u].x - from.x, E.trees[u].z - from.z) - Math.hypot(E.trees[v].x - from.x, E.trees[v].z - from.z))[0]; if (t === undefined) break; used.add(t); L.push(t); from = E.trees[t]; }
+        const flag = (ti, label) => ({ type: 'flag', label, test: g => g.animal.state === 'perch' && g.animal.site?.tree === ti, p: new V(E.trees[ti].x, E.H(E.trees[ti].x, E.trees[ti].z) + 6, E.trees[ti].z) });
+        return [first !== null ? flag(first, 'leap into the next tree') : null, ...L.map((t, i) => flag(t, `marked tree ${i + 2}`))].filter(Boolean); } },
+    { id: 'pm_den', title: 'Hollow hunt', blurb: 'Dawn is close. Find a free hollow (not your own) and settle in.', kind: 'course', better: 'low', tiers: [75, 50, 35], h: g => g.clock.sunrise - 0.9,
       setup: g => { g.possums.reset(); g.placeAtStart(g.animal); g.animal.act('leaveden'); }, course: () => [{ type: 'flag', label: 'a free hollow', test: g => g.animal.denned && g.animal.site !== g.possums.playerDen, dyn: g => g.kit.freeDen()?.entrance }] },
   ],
   waterdragon: [
@@ -169,7 +187,7 @@ export const CAREER = {
       setup: g => { g.dragons.reset(); g.placeAtStart(g.animal); g.warmth = 30; }, tick: (g, run) => { if (run.t > 50 && !run.dog) { run.dog = true; g.kit.dragonDog(); } },
       hold: g => { const a = g.animal, W = g.warmth, dog = g.eco.threats.some(t => t.kind === 'dog' && Math.hypot(t.x - a.pos.x, t.z - a.pos.z) < 14); return W >= 45 && W <= 88 && !(dog && !(a.state === 'swim' && a.submerged)); },
       target: g => g.warmth < 45 ? g.kit.sunnySpot() : null },
-    { id: 'dr_hunt', title: 'Bankside hunter', blurb: 'Snap up insects along the bank and catch yabbies in the shallows.', kind: 'count', better: 'high', tiers: [8, 12, 16], unit: 'catches', limit: 180, h: 10,
+    { id: 'dr_hunt', title: 'Bankside hunter', blurb: 'Snap up insects along the bank and catch yabbies in the shallows.', kind: 'count', better: 'high', tiers: [6, 10, 14], unit: 'catches', limit: 180, h: 10,
       setup: g => { g.dragons.reset(); g.placeAtStart(g.animal); g.warmth = 65; }, base: stat('natural'), count: stat('natural'), target: nearestFood(['insects', 'yabbies']) },
   ],
   kookaburra: [
@@ -205,10 +223,10 @@ export function dailyDef(key, playable) {
       return pick.map(n => ({ type: 'flag', label: 'a marked food spot', test: (g, run) => g.lastFedNode === n.id && g.lastFedT > run.t0, p: new V(n.x, n.y ?? g.env.H(n.x, n.z), n.z) })); } });
   if (task === 'hunt') Object.assign(d, { title: 'Morning hunt', kind: 'count', better: 'high', tiers: [2, 3, 4], unit: 'catches', limit: 150, blurb: 'Catch as much as you can from your perches before the time runs out.',
     setup: g => { g.kookas.reset(); g.dropCatch(); home(g); }, base: stat('catches'), count: stat('catches'), target: g => g.animal.state === 'perch' ? null : g.kit.huntPerch()?.top });
-  if (task === 'perches') Object.assign(d, { title: 'Perch run', needs: true, blurb: 'Reach four marked branches, in order, without running out of energy.',
+  if (task === 'perches') Object.assign(d, { title: 'Perch run', needs: true, blurb: 'Land in four marked trees, in order, without running out of energy.',
     setup: g => { home(g); g.animal.energy = 55; }, fail: g => g.animal.energy <= 0.5 ? 'Out of energy' : null,
-    course: g => { const k = g.animal.contact === 'bottom' ? 'bottom' : 'top', o = ref(g), L = perchChain(g.env, o, 4, [35, 75], k, seed); d.tiers = timeTiers(pathLen(o, L.map(s => s.top)), SPEED[sp], 20);
-      return L.map(s => ({ type: 'perch', site: s, label: 'the marked branch', p: (k === 'bottom' ? s.bottom : s.top).clone() })); } });
+    course: g => { const E = g.env, o = ref(g), L = treeChain(E, o, 4, [35, 75], seed), P = L.map(ti => new V(E.trees[ti].x, E.H(E.trees[ti].x, E.trees[ti].z) + 7, E.trees[ti].z)); d.tiers = timeTiers(pathLen(o, P), SPEED[sp], 20);
+      return L.map((ti, i) => ({ type: 'flag', label: 'a branch in the marked tree', test: g => (g.animal.state === 'perch' || g.animal.state === 'hang') && g.animal.site?.tree === ti, p: P[i] })); } });
   if (task === 'river') Object.assign(d, { title: 'River run', blurb: 'Follow the river past five markers on the water.',
     setup: g => home(g), course: g => { const o = ref(g), L = riverChain(g, o, sp === 'duck' ? 5 : 4, sp === 'duck' ? 40 : 28, seed % 2 ? 1 : -1); d.tiers = timeTiers(pathLen(o, L), sp === 'duck' ? 3 : 1.1, 15); return L.map(p => ({ type: 'water', r: 8, p, label: 'the marker on the water' })); } });
   if (task === 'storm') Object.assign(d, { title: 'Storm warning', tiers: [80, 50, 30], limit: 180, blurb: 'A storm is coming. Get to shelter and stay there for ten seconds.',

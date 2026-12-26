@@ -8,8 +8,9 @@
 //   Competition: food is contested. Each ibis has a dominance score; at a bin or a patch already taken, the stronger
 //   bird raises its wings, croaks and the other gives way. A player ibis that displays (Call) holds its ground.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { seeded } from './ecology.js?v=33b5952bcc';
-import { Animal } from './movement.js?v=33b5952bcc';
+import { seeded } from './ecology.js?v=bd88f6d8a1';
+import { Animal } from './movement.js?v=bd88f6d8a1';
+import { shadowNear } from './perf.js?v=bd88f6d8a1';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -61,7 +62,7 @@ export class IbisFlock {
     this.frame++; const env = this.env, eco = this.eco, I = this.I, P = eco?.humans?.picnic, night = !!opts.night;
     this.birds.forEach((a, i) => {
       if (a.parked) { a.model.root.visible = false; return; }   // Sandbox: a quiet park
-      const dc = a.pos.distanceTo(cam.position), far = dc > 100; a.model.root.visible = dc < 230;
+      const dc = a.pos.distanceTo(cam.position), far = dc > 100; a.model.root.visible = dc < 230; shadowNear(a, dc);
       const step = far ? 3 : 1; if ((this.frame + i) % step) return; const sdt = dt * step, B = a.brain;
       I.x = I.y = 0; I.flap = false; I.sprint = false; B.rest -= sdt; B.display = Math.max(0, B.display - sdt); if (B.display > 0) a.call = 1;
       if (a.state === 'ground') {
@@ -115,7 +116,7 @@ export class IbisFlock {
       if (a.state === 'fly' && B.mode === 'down' && B.landAt) { const g = B.landAt, d = Math.hypot(g.x - a.pos.x, g.z - a.pos.z); const dy = wrap(Math.atan2(-(g.x - a.pos.x), -(g.z - a.pos.z)) - a.yaw); I.x = Math.max(-1, Math.min(1, -dy * 1.6)); I.flap = a.pos.y < g.y + 6; if (d < 25) { a.act('landAt', { pos: g }); B.landAt = null; if (B.node) { B.mode = 'walk'; B.best = 1e9; B.stuckT = 0; } else { B.mode = 'rest'; B.rest = 3; } } }
       a.update(sdt, I, { assist: true, meters: false });
       a.events.length = 0;
-      if (!far || this.frame % 3 === 0) a.animate(sdt, false);
+      a.animate(sdt, false);   // (far birds already update every third frame; the old extra check froze all but the first)
     });
   }
 }
