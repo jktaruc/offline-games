@@ -8,6 +8,7 @@ function readProfile(){
   let raw=JSON.parse(localStorage.getItem(keyName));
   if(raw&&raw.v===1&&Array.isArray(raw.levels)&&Array.isArray(raw.unlocked)){
    let copy={...d,...raw,settings:{...d.settings,...raw.settings}};
+   if(![0,1,2].includes(copy.assistLosses))copy.assistLosses=0;
    if(copy.run&&(!heroes[copy.run.hero]||!modes[copy.run.mode]||!copy.run.p||!Array.isArray(copy.run.mobs)))copy.run=null;
    migrate(copy.run);
    if(copy.run&&!copy.run.missionDay)copy.run.missionDay=copy.run.day?.stamp||today().stamp;
@@ -33,6 +34,14 @@ function bank(r){
  logMissions(profile,r);
  profile.paths=mergedPaths(profile,r);recordTrial(profile,r);
  let win=r.phase==='won',n=harvest(r);
+ // Bank once, even if the player closes the game during the finale.
+ if(r.mode==='story'||r.mode==='quick'){
+  if(win)profile.assistLosses=0;
+  else if(r.phase==='lost'&&!r.assist){
+   profile.assistLosses=Math.min(2,profile.assistLosses+1);
+   r.offerAssist=profile.assistLosses===2&&!profile.settings.assist
+  }
+ }
  profile.seeds+=n;profile.kills+=r.kills;profile.runs++;
  profile.record=Math.max(r.kills,profile.record);
  if(win){
@@ -66,12 +75,14 @@ function option(id,key,head,sub,badge='',more='',disabled=false){
 function cards(labels,current){
  return '<div class="tabs">'+labels.map((s,i)=>button(s,'tab'+i,current===i?'on':'','aria-pressed="'+(current===i)+'"')).join('')+'</div>'
 }
-function popup(kind,heading,html,actions,close,wide=false,camp=false,focus=null){
+function popup(kind,heading,html,actions,close,wide=false,camp=false,focus=null,pinned=''){
  page=kind;back=close;resetControls();muteMusic();
  overlay.hidden=false;overlay.className=camp?'camp':'';
  $('home').setAttribute('inert','');$('play').setAttribute('inert','');
  panel.className=wide?'wide':'';panel.setAttribute('aria-label',heading);
- panel.innerHTML=(close?button(ico('close'),'close','tiny','aria-label="Close"'):'')+title(heading)+html;
+ const content=(close?button(ico('close'),'close','tiny','aria-label="Close"'):'')+title(heading)+html;
+ if(pinned)panel.classList.add('results');
+ panel.innerHTML=pinned?'<div class="resultScroll" tabindex="0" role="region" aria-label="Run details">'+content+'</div><div class="resultFoot">'+pinned+'</div>':content;
  decorate(panel);portraitSprites();paintCards(panel);panel.scrollTop=0;
  panel.querySelectorAll('[data-do]').forEach(b=>b.onclick=()=>{
   if(page!==kind||!b.isConnected)return;
@@ -257,26 +268,32 @@ function finishRun(){
   popup('trialresult',w?'Trial passed':'Try again',stack(result+primary(w?'Return to missions':'Retry trial','next')+flex(button(w?'Replay trial':'Missions','other')+button('Main menu','home'))),{home,next:w?next:()=>{home();retryTrial(r)},other:w?()=>{home();retryTrial(r)}:next},home);
   if(w)celebrate(r);return
  }
+ const assistCard=r.offerAssist?'<aside class="assistOffer"><p><strong>Tough run?</strong> Assist gives you +4 HP and gentler enemies.</p><small>You can turn it off in Settings</small>'+
+  button('Retry with Assist','retryAssist','minor')+'</aside>':'';
+ const again=()=>{
+  home();selectedMode=r.mode;
+  if(r.day)return dayPreview();
+  if(r.week)return weeklyPreview();
+  chosen=r.hero;beginRun()
+ };
+ const retry=primary(r.week?'Retry weekly boss':r.day?'Retry daily trail':w?'Play again':'Retry','again');
  let body=(w?'':face(r.hero,'medal'))+
   '<p><strong>'+(w?q?biomes[r.region].title+' has fallen!':biomes[3].end:'The shadows prevailed in '+biomes[r.region].name+'.')+'</strong></p>'+
   '<p>'+h.name+' · '+modes[r.mode][0]+' · '+timeText(r.total)+'</p>'+stats([['Waves',w?r.wave+1:r.wave],['Defeated',r.kills],['Seeds earned',cash]])+
+  assistCard+
   (w&&!q?'<p>'+((profile.wins===1)?'Wildfire mode unlocked. ':r.mode==='wild'&&profile.wild===1?'Legendary mode unlocked. ':'')+'You earned a crown for '+h.name+'.</p>':'')+
   (r.day?'<p class="tone">Daily score · '+dailyScore(r)+' · Best '+profile.daily[r.day.stamp].score+'</p>':'')+
   (r.awards.length?'<p class="tone">Badges earned · '+r.awards.join(' · ')+'</p>':'')+
   weeklyReport(r)+routeReport(r)+legacyResults(r)+(r.fusion?.active.length?'<p class="tone">Forged · '+r.fusion.active.map(i=>recipes[i].name).join(' · ')+'</p>':'')+missionResults(r)+
-  primary(r.week?'Retry weekly boss':r.day?'Retry daily trail':w?'Play again':'Retry','again')+
   (r.week||r.day?'':flex(button('Change guardian','change','minor mini')))+
   flex(button('Missions','missions')+button('Sanctuary','camp')+button('Main menu','home'));
  popup('end',w?'Dawn breaks!':'Night falls',stack(body),{
-  again:()=>{
-   home();selectedMode=r.mode;
-   if(r.day)return dayPreview();
-   if(r.week)return weeklyPreview();
-   chosen=r.hero;beginRun()
-  },
+  again,retryAssist:()=>{profile.settings.assist=true;again()},
   change:()=>{home();chosen=r.hero;pickHero()},
   missions:()=>{home();showMissions(rewardTab(r))},home,camp:()=>{home();openVillage()}
- },home,false,w&&!q);if(w)celebrate(r)
+ },home,false,w&&!q,null,retry);
+ if(r.offerAssist){profile.assistLosses=0;save()}
+ if(w)celebrate(r)
 }
 function celebrate(r){
  const wrap=document.createElement('div');wrap.className='victory';wrap.setAttribute('aria-hidden','true');

@@ -25,6 +25,9 @@ function parseProgress(text){
   }
  }
  safe(p);
+ // Exports from v2.4–v2.7 predate the Assist prompt.
+ if(p.assistLosses===undefined)p.assistLosses=0;
+ requireValid(index(p.assistLosses,3));
  requireValid(Object.keys(modes).includes(p.mode)&&typeof p.target==='string'&&typeof p.guide==='boolean');
  for(const [k,v] of Object.entries(fresh().settings))requireValid(typeof p.settings?.[k]===typeof v);
  for(const x of [p.seen,p.board?.progress])if(x)requireValid(Object.values(x).every(count));
@@ -83,7 +86,7 @@ function transferMenu(close){
  function review(text){
   if(page!=='transfer')return;
   let incoming;
-  try{incoming=parseProgress(text)}catch(e){info('This file could not be read. Choose a save exported by Bush Guardians v2.4, v2.5, v2.6 or v2.7. Your progress is unchanged.');return}
+  try{incoming=parseProgress(text)}catch(e){info('This file could not be read. Choose a save exported by Bush Guardians v2.4, v2.5, v2.6, v2.7 or v2.8. Your progress is unchanged.');return}
   const body=stack('<p>Current game</p><div class="transferinfo">'+summary(profile)+'</div><p>Incoming game</p><div class="transferinfo">'+summary(incoming)+'</div><p>Importing will replace this browser’s progress. You can restore the previous save here.</p>'+primary('Import this save','confirm')+button('Cancel','cancel'));
   popup('confirmImport','Review save',body,{cancel:again,confirm:()=>{
    try{commitProgress(incoming)}catch(e){notify('Unable to store the save. Clear some device space and try again.');return}

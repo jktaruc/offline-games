@@ -48,12 +48,12 @@ const pals=[
  ['Firefly','star','Strikes with a flash every 3 s.','#fffd8d']
 ];
 const buildings=[
- ['Heartwood','heart','Start with 1 more HP per level.',[60,195,340,560]],
- ['Forge','battle','Add 6% attack damage per level.',[75,200,390,615]],
- ['Windmill','wing','Charge specials 5% faster per level.',[90,255,440]],
- ['Seed store','seed','Earn 15% more seeds per level.',[100,260,450]],
- ['Watchtower','book','Gain an extra gift reroll per level.',[95,355]],
- ['Spring','leaf','Heal 1 extra HP per level after every even wave.',[145,475]]
+ ['Heartwood','heart','Start with 1 more HP per level.',[60,225,400,675]],
+ ['Forge','battle','Add 6% attack damage per level.',[75,240,475,750]],
+ ['Windmill','wing','Charge specials 5% faster per level.',[90,300,525]],
+ ['Seed store','seed','Earn 15% more seeds per level.',[100,320,540]],
+ ['Watchtower','book','Gain an extra gift reroll per level.',[95,425]],
+ ['Spring','leaf','Heal 1 extra HP per level after every even wave.',[145,560]]
 ];
 const gifts={
  returner:['River boomerang','wing','Throw a returning blade every 4.2 seconds.',1],
@@ -90,4 +90,4 @@ const modes={
  legend:['Legendary','Extreme · 20 waves','Armoured bosses, denser waves and triple seeds.'],
  trial:['Guardian trial','Recruit a guardian','Pass the guardian’s trial.']
 };
-function fresh(){return {v:1,seeds:0,unlocked:[0,1,2],levels:buildings.map(()=>0),runs:0,kills:0,wins:0,quick:0,wild:0,record:0,seen:{},saved:[],cleared:[],masters:[],last:0,mode:'story',guide:true,run:null,achieved:[],forms:[],synergy:[],bestWave:0,daily:{},bestChain:0,target:'',board:null,works:[],paths:[],weekStars:0,passedTrials:[],legend:0,forged:[],trials:{},settings:{trail:'off',lootLabels:true,quality:1,haptic:false,solo:false,layout:{},music:true,sfx:true,shake:true,assist:false,left:false,large:false}}}
+function fresh(){return {v:1,seeds:0,unlocked:[0,1,2],levels:buildings.map(()=>0),runs:0,kills:0,wins:0,quick:0,wild:0,assistLosses:0,record:0,seen:{},saved:[],cleared:[],masters:[],last:0,mode:'story',guide:true,run:null,achieved:[],forms:[],synergy:[],bestWave:0,daily:{},bestChain:0,target:'',board:null,works:[],paths:[],weekStars:0,passedTrials:[],legend:0,forged:[],trials:{},settings:{trail:'off',lootLabels:true,quality:1,haptic:false,solo:false,layout:{},music:true,sfx:true,shake:true,assist:false,left:false,large:false}}}

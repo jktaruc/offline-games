@@ -1,4 +1,4 @@
-// Run with PREVIOUS_DIST=/path/to/previous/game to test an actual v2.6 upgrade.
+// Run with PREVIOUS_DIST=/path/to/previous/game to test an actual v2.7 upgrade.
 // Otherwise simulate an older worker in a temporary copy of the current game.
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),os=require('node:os');
@@ -37,6 +37,7 @@ async function test(){
   assert.equal(await fresh.evaluate(()=>window.sawUpdate),false);
   assert.equal(await fresh.locator('#patch').isHidden(),true);
   const version=await fresh.locator('#offline').textContent();
+  assert.match(version,/v2\.8$/);
   console.log('First install',version,'with no update prompt');
   await fresh.close();
   dir=previous;
@@ -70,6 +71,7 @@ async function test(){
   assert(await button.isHidden());
   await page.context().setOffline(true);
   await page.reload();
+  assert.equal(await page.evaluate(()=>profile.assistLosses),0);
   await page.locator('#begin').click();
   const after=await page.evaluate(()=>{
    const saved=profile.run;

@@ -1,6 +1,6 @@
 # Bush Guardians — Rise of the Wild
 
-Ronin Lab • version 2.7 • single-player browser game
+Ronin Lab • version 2.8 • single-player browser game
 
 ## Start a run
 
@@ -54,7 +54,9 @@ node tests/bush-guardians/recruit.cjs
 node tests/bush-guardians/living.cjs
 node tests/bush-guardians/legacy.cjs
 node tests/bush-guardians/transfer.cjs
-# Requires Playwright and Chromium. Set PREVIOUS_DIST to the v2.6 game directory for a real upgrade.
+node tests/bush-guardians/assist.cjs
+# Requires Playwright and Chromium. Set PREVIOUS_DIST to the v2.7 game directory for a real upgrade.
+node tests/bush-guardians/browser.cjs
 node tests/bush-guardians/update.cjs
 ```
 

@@ -108,7 +108,8 @@ async function check(browser,url,[width,height],embed=false){
   await press('c0');await isPage('fight');
   // Fixture wins/losses use the production finale, banking and retry handlers.
   await finish(f,'lost');await isPage('end');
-  await el('again').scrollIntoViewIfNeeded();await shot('results');
+  await checkReplay(f,'Retry');await shot('results');
+  assert.equal(await el('retryAssist').count(),0);
   assert.equal(await el('#panel .primary').textContent(),'Retry');
   assert.equal(await el('change').textContent(),'Change guardian');
   const paid=await f.evaluate(()=>[profile.seeds,profile.runs,profile.kills]);
@@ -118,18 +119,27 @@ async function check(browser,url,[width,height],embed=false){
    const p=JSON.parse(localStorage.getItem(keyName));
    return [p.run.hero,p.run.mode,p.run.wave,p.seeds,p.runs,p.kills]
   }),[1,'story',0,...paid]);
-  await finish(f,'lost');await press('change');await isPage('select');
+  await finish(f,'lost');
+  assert.equal(await el('retryAssist').count(),1);
+  // Declining the hint keeps Assist off and starts a fresh pair of losses.
+  await press('again');
+  assert.deepEqual(await f.evaluate(()=>[run.assist,profile.settings.assist,profile.assistLosses]),[false,false,0]);
+  await finish(f,'lost');
+  assert.equal(await el('retryAssist').count(),0);
+  await press('change');await isPage('select');
   assert.equal(await el('h1').getAttribute('aria-pressed'),'true');
   await press('h2');await press('pick');await press('quick');await isPage('fight');
   await press('#pause');await tab.reload();await press('#begin');await press('go');
   await finish(f,'won');await isPage('end');
-  await el('again').scrollIntoViewIfNeeded();await shot('win');
+  assert.equal(await f.evaluate(()=>profile.assistLosses),0);
+  await checkReplay(f,'Play again');await shot('win');
   assert.equal(await el('#panel .primary').textContent(),'Play again');
   assert.equal(await el('change').textContent(),'Change guardian');
   const won=await f.evaluate(()=>[profile.seeds,profile.runs,profile.quick]);
   await press('again');await isPage('fight');
   assert.deepEqual(await f.evaluate(()=>[run.hero,run.mode,run.wave,profile.seeds,profile.runs,profile.quick]),[2,'quick',0,...won]);
-  if(!touch)await specialFlows(f,press,isPage);
+  await resultCases(tab,f,press,shot);
+  await specialFlows(f,press,isPage);
   await f.evaluate(data=>{home();localStorage.setItem(keyName,JSON.stringify(data))},legacy);
   await tab.reload();await press('#begin');await isPage('resume');
   assert.deepEqual(await f.evaluate(()=>[profile.seeds,profile.levels,profile.unlocked,profile.run.p.hp,profile.run.kills]),
@@ -141,6 +151,89 @@ async function check(browser,url,[width,height],embed=false){
   await context.close();
   assert.deepEqual(errors,[],label+' console or page errors: '+errors.join('\n'))
  }
+}
+async function checkReplay(f,label){
+ const check=await f.evaluate(()=>{
+  const area=panel.querySelector('.resultScroll'),button=panel.querySelector('.primary');
+  const box=button.getBoundingClientRect(),frame=panel.getBoundingClientRect();
+  const hit=(x,y)=>button.contains(document.elementFromPoint(x,y));
+  const initial=area.scrollTop===0&&panel.scrollTop===0&&box.top>=frame.top&&box.bottom<=frame.bottom&&
+   box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight&&
+   hit(box.left+8,box.top+8)&&hit(box.right-8,box.bottom-8);
+  const focused=document.activeElement===button;
+  area.scrollTop=area.scrollHeight;
+  const pinned=button.getBoundingClientRect().top===box.top;
+  const bottom=area.getBoundingClientRect().bottom;
+  const reachable=bottom<=box.top&&area.lastElementChild.getBoundingClientRect().bottom<=bottom+1&&
+   area.scrollWidth<=area.clientWidth+1&&panel.scrollHeight<=panel.clientHeight+1;
+  area.scrollTop=0;
+  return [button.textContent,initial,focused,pinned,reachable]
+ });
+ assert.deepEqual(check,[label,true,true,true,true]);
+}
+async function resultCases(tab,f,press,shot){
+ // Use the real finale and reward code with a short run, then switch modes after a reload.
+ await f.evaluate(()=>{
+  home();profile=fresh();profile.guide=false;profile.settings.muted=true;applySettings();
+  chosen=0;selectedMode='story';beginRun();
+  Object.assign(run,{total:24,kills:12,seeds:4})
+ });
+ await finish(f,'lost');await checkReplay(f,'Retry');
+ assert.equal(await f.locator('.assistOffer').count(),0);
+ await shot('loss');
+ await tab.reload();await press('#begin');await press('h1');await press('pick');await press('quick');
+ await f.evaluate(()=>{Object.assign(run,{total:31,wave:1,kills:21,seeds:9})});
+ await finish(f,'lost');await checkReplay(f,'Retry');
+ const offer=f.locator('.assistOffer');
+ assert(await offer.evaluate(card=>{
+  const box=card.getBoundingClientRect(),area=card.closest('.resultScroll').getBoundingClientRect();
+  return box.top>=area.top&&box.bottom<=area.bottom+1
+ }));
+ assert.equal(await offer.locator('p').textContent(),'Tough run? Assist gives you +4 HP and gentler enemies.');
+ assert.equal(await offer.locator('small').textContent(),'You can turn it off in Settings');
+ assert.equal(await offer.locator('button').count(),1);
+ assert.equal(await offer.locator('button').textContent(),'Retry with Assist');
+ await shot('assist');
+ const before=await f.evaluate(()=>{
+  const stored=JSON.parse(localStorage.getItem(keyName));
+  return [stored.assistLosses,stored.settings.assist,profile.seeds,profile.runs,profile.kills]
+ });
+ assert.deepEqual(before.slice(0,2),[0,false]);
+ // Count actual starts and exercise the stale handler as well as the normal tap.
+ await f.evaluate(()=>{
+  window.starts=0;window.originalStart=beginRun;
+  beginRun=()=>{window.starts++;window.originalStart()};
+  window.oldOffer=panel.querySelector('[data-do=retryAssist]')
+ });
+ await press('retryAssist');
+ const after=await f.evaluate(()=>{
+  window.oldOffer.click();beginRun=window.originalStart;
+  const p=JSON.parse(localStorage.getItem(keyName));
+  return [window.starts,page,run.hero,run.mode,run.wave,run.assist,run.p.max-heroes[run.hero].hp,
+   p.settings.assist,p.run.assist,p.run.hero,p.run.mode,p.seeds,p.runs,p.kills]
+ });
+ assert.deepEqual(after,[1,'fight',1,'quick',0,true,4,true,true,1,'quick',...before.slice(2)]);
+ await finish(f,'lost');
+ assert.equal(await f.locator('.assistOffer').count(),0);
+ // A first Expedition win with badges, routes, a forged weapon and multiple missions.
+ await f.evaluate(()=>{
+  home();profile=fresh();profile.guide=false;profile.settings.muted=true;
+  chosen=1;selectedMode='story';beginRun();
+  Object.assign(run,{wave:19,evo:0,total:642,kills:537,seeds:785,pickups:286,broken:16,dodges:33,
+   bestChain:53,bossWins:3,specials:62,pals:[0,1,2,3],clears:[0,1,2]});
+  run.travel.taken=['hunt','rescue','cave'];run.travel.found=run.travel.taken.slice();
+  run.fusion.active=[0];startWave(run);waveEnd(run)
+ });
+ await f.waitForFunction(()=>page==='end');
+ await checkReplay(f,'Play again');
+ assert(await f.locator('.resultScroll .routebrief').count()>=2);
+ assert.equal(await f.locator('.missionreport').count(),1);
+ assert(await f.evaluate(()=>run.awards.length>=3));
+ await shot('rewards');
+ await f.evaluate(()=>{const a=panel.querySelector('.resultScroll');a.scrollTop=a.scrollHeight});
+ await shot('rewards-bottom');
+ await press('again');
+ assert.deepEqual(await f.evaluate(()=>[page,run.mode,run.hero,profile.runs,profile.kills]),['fight','story',1,1,537])
 }
 async function finish(f,phase){
  const previous=await f.evaluate(outcome=>{
@@ -165,9 +258,17 @@ async function specialFlows(f,press,isPage){
    }else beginRun()
   },kind);
   await finish(f,'lost');
+  const label=kind==='daily'?'Retry daily trail':'Retry weekly boss';
+  if(kind!=='trial')await checkReplay(f,label);
+  assert.equal(await f.locator('.assistOffer').count(),0);
   assert.equal(await f.locator('[data-do="change"]').count(),0);
   await press(kind==='trial'?'next':'again');
   await isPage(kind==='trial'?'guardiantrial':kind)
+  if(kind!=='trial'){
+   await press('go');await isPage('fight');
+   await finish(f,'won');await checkReplay(f,label);
+   await press('again');await isPage(kind)
+  }
  }
 }
 async function twoFingers(tab,f,width,height){
