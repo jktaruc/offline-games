@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- ronin-touch:start -->
-<script type="application/json" id="ronin-touch-config">{"surfaces":"#game, #stick, #dash, #power, #vgWorld","tap":"#pause, #overlay button, #home button, #village button, #positioner button","freePage":true}</script>
+<script type="application/json" id="ronin-touch-config">{"surfaces":"#game, #stick, #dash, #power, #pause, #vgWorld","tap":"#overlay button, #home button, #village button, #positioner button","freePage":true,"protectSurfaceGestures":true}</script>
 <script>
 /* Ronin Lab mobile input. No input emulation on normal gestures.
    Opt into surfaces/controls, never the whole document or a scrollable menu. */
@@ -112,7 +112,7 @@
     host.append(pane);return pane;
   }
   const gestures = ['gesturestart','gesturechange','gestureend'];
-  function install({surfaces='[data-ronin-play]',tap='[data-ronin-tap]',hold='',freePage=false,onReset}={}) {
+  function install({surfaces='[data-ronin-play]',tap='[data-ronin-tap]',hold='',freePage=false,protectSurfaceGestures=false,onReset}={}) {
     const style=document.createElement('style'),rules=[];
     rules.push('html[data-ronin-gesture]{overscroll-behavior:none!important}',
       'button[data-ronin-down]:not(:disabled):not([aria-disabled="true"]){filter:brightness(.88)}',
@@ -198,9 +198,17 @@
       const k=kind(e.target);
       if(k===2||(!k&&touches.size>=2&&Array.from(touches.values()).every(q=>q.k===2)))prevent(e);
     },{capture:true,passive:false});
+    // Opt in only for play surfaces with no native scrolling or wheel controls.
+    // Keep the original pointer and click stream, including double-tap actions.
+    if(protectSurfaceGestures){
+      for(const type of ['wheel','dblclick'])listen(document,type,e=>{
+        if(kind(e.target)===2)prevent(e);
+      },{capture:true,passive:false});
+    }
     listen(document,'contextmenu',e=>{
       const k=kind(e.target);
       if(!k)return;
+      if(protectSurfaceGestures&&k===2)return prevent(e);
       const recent=lastTouch&&performance.now()-lastTouch.time<1600&&
         (lastTouch.target===e.target||lastTouch.target.contains?.(e.target)||e.target.contains?.(lastTouch.target));
       if(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||(!e.pointerType&&recent))prevent(e);

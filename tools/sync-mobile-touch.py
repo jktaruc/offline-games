@@ -21,7 +21,14 @@ def read(path):
     return out[path] if path in out else (BASE/path).read_bytes().decode()
 def set_(path,value):
     out[path]=value
-def suffix(s): return re.sub(r'-(?:touch1|input2)$','',s)+SUFFIX
+def suffix(s,revision=SUFFIX): return re.sub(r'-(?:touch1|input[0-9]+)$','',s)+revision
+
+# Include the optional surface handlers only in opted-in builds. Other games
+# keep their existing inline scripts, cache versions and content hashes.
+def adapter(config):
+    feature=r'(?m)(?:^ +)?/\* surface-gestures:start \*/\n?(.*?)(?:^ +)?/\* surface-gestures:end \*/\n?'
+    return re.sub(feature,lambda m:m[1] if config.get('protectSurfaceGestures') else '',JS,flags=re.S)
+
 def digest(path): return sha256(read(path).encode()).hexdigest()
 def one(rx,t,fn):
     value,n=re.subn(rx,fn,t,count=1,flags=re.M)
@@ -32,7 +39,7 @@ if not picked: raise SystemExit('No configured games matched')
 for f,c in picked.items():
     t=read(f)
     assert '</script' not in JS.lower()
-    block=START+'\n<script type="application/json" id="ronin-touch-config">'+json.dumps(c,separators=(',',':'))+'</script>\n<script>\n'+JS+'\n</script>\n'+END
+    block=START+'\n<script type="application/json" id="ronin-touch-config">'+json.dumps(c,separators=(',',':'))+'</script>\n<script>\n'+adapter(c)+'\n</script>\n'+END
     # Keep a real charset declaration in the first 1024 bytes, even in file://
     # and ZIP/itch builds that do not send an HTTP charset.
     t=re.sub(r'\n'+re.escape(START)+r'[\s\S]*?'+re.escape(END)+r'\n?', '',t,count=1)
@@ -102,7 +109,7 @@ for game in {p.split('/')[0] for p in picked}:
     elif game=='parramatta-park-v2':
         text=one(r'(cacheName\s*=\s*prefix\s*\+\s*")([^"]+)(")',text,lambda m:m[1]+suffix(m[2])+m[3])
     elif game=='bush-guardians':
-        text=one(r"(version=prefix\+')([^']+)(')",text,lambda m:m[1]+suffix(m[2])+m[3])
+        text=one(r"(version=prefix\+')([^']+)(')",text,lambda m:m[1]+suffix(m[2],'-input4')+m[3])
     elif game=='monsterborn':
         text=one(r"(const VERSION\s*=\s*PREFIX\s*\+\s*')([^']+)(')",text,lambda m:m[1]+suffix(m[2])+m[3])
     elif game=='stillwater':

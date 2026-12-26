@@ -128,6 +128,7 @@ window.addEventListener('resize',()=>{resetControls();resize();locatePads();if(r
 window.onkeyup=e=>delete held[e.code];
 window.onkeydown=e=>{
  if(e.target.matches?.('input,textarea,[contenteditable]'))return;
+ if(window !== top && page === 'home' && e.code.startsWith('Arrow')) e.preventDefault();
  if(e.code==='Escape'||e.code==='KeyP'){
   if(!e.repeat){if(page==='fight')pause();else if(back)back()}return
  }

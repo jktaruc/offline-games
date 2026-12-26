@@ -105,7 +105,7 @@
     host.append(pane);return pane;
   }
   const gestures = ['gesturestart','gesturechange','gestureend'];
-  function install({surfaces='[data-ronin-play]',tap='[data-ronin-tap]',hold='',freePage=false,onReset}={}) {
+  function install({surfaces='[data-ronin-play]',tap='[data-ronin-tap]',hold='',freePage=false,/* surface-gestures:start */protectSurfaceGestures=false,/* surface-gestures:end */onReset}={}) {
     const style=document.createElement('style'),rules=[];
     rules.push('html[data-ronin-gesture]{overscroll-behavior:none!important}',
       'button[data-ronin-down]:not(:disabled):not([aria-disabled="true"]){filter:brightness(.88)}',
@@ -191,9 +191,21 @@
       const k=kind(e.target);
       if(k===2||(!k&&touches.size>=2&&Array.from(touches.values()).every(q=>q.k===2)))prevent(e);
     },{capture:true,passive:false});
+    /* surface-gestures:start */
+    // Opt in only for play surfaces with no native scrolling or wheel controls.
+    // Keep the original pointer and click stream, including double-tap actions.
+    if(protectSurfaceGestures){
+      for(const type of ['wheel','dblclick'])listen(document,type,e=>{
+        if(kind(e.target)===2)prevent(e);
+      },{capture:true,passive:false});
+    }
+    /* surface-gestures:end */
     listen(document,'contextmenu',e=>{
       const k=kind(e.target);
       if(!k)return;
+      /* surface-gestures:start */
+      if(protectSurfaceGestures&&k===2)return prevent(e);
+      /* surface-gestures:end */
       const recent=lastTouch&&performance.now()-lastTouch.time<1600&&
         (lastTouch.target===e.target||lastTouch.target.contains?.(e.target)||e.target.contains?.(lastTouch.target));
       if(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||(!e.pointerType&&recent))prevent(e);
