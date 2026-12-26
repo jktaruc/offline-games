@@ -51,6 +51,63 @@ async function test(browser){
  await p.tap('#closeBtn');await p.tap('#journalBtn');await shot('map');await p.tap('#closeBtn');
  console.log('PASS Mika drainage, cancelled stroke, contact at 1210ms, rotation, field note, map and offline reload');
  await view(1024,768);
+ const days=await run(`(()=>{
+  const samples=[];
+  for(const day of [2,3,4]){
+   s.day=day;s.weather=day===4?'rain':'sun';s.bridge=day!==2;
+   s.time=420;s.metLola=true;resetBank();resetLola();resetVillage();
+   const visits=[];
+   for(const time of [450,525,570,700,850,930,1000,1092,1200]){
+    s.time=time;
+    for(let i=0;i<220;i++){
+     advanceVillage(.1);
+     for(const j of Object.values(journeys)){
+      if(!passable(j.x,j.y))throw Error('collision '+time+' '+j.x+','+j.y);
+     }
+    }
+    const stops=villagePlans()[1];
+    for(const [id,[x,y]] of Object.entries(stops)){
+     if(journeys[id]?.x!==x||journeys[id].y!==y)throw Error('missed stop '+id);
+    }
+    if(!npcs.every(n=>findPath(npcPosition(n))!==null)||Object.values(journeys).some(j=>j.name==='Waiting'||j.path.length))throw Error('route '+time);
+    visits.push(time+' '+Object.keys(journeys).join(','));
+   }
+   samples.push({day,visits});
+  }
+  return samples;
+ })()`);
+ console.log(JSON.stringify(days));
+ await scene(642,335,2,525);await run('s.time=570;save()');
+ await step(60);await shot('on-route');await step(380);await loop('meeting',661,263,130);
+ await check('meeting?.[0]==="jun"');await shot('delivery');
+ await run('player.x=533;player.y=411;resize()');await step(3);
+ await check('meeting?.[0]==="cora"');await shot('supplies');
+ await run('s.time=850;player.x=364;player.y=372;resize()');await step(880);
+ await check('meeting?.[0]==="bea"');await shot('stories');
+ await run('save()');await p.reload();await step(2);
+ await check('journeys.bea.x===400&&s.time===850');
+ await p.tap('#journalBtn');await choose('Barangay notices');await shot('board');await choose(/Bea · Story/);await step(140);
+ await check('gardenTarget()?.id==="bea"');
+ await run('s.trust.bea=2');await p.tap('#actionBtn');await choose('What I saw');await choose('Ask Lola');
+ await check('load().favours.bea===1&&s.trust.bea===5');
+ await p.tap('#closeBtn');await p.tap('#actionBtn');
+ await check('$("panelContent").textContent.includes("Half the class")');
+ await p.tap('#closeBtn');
+ await run('s.time=1210;shop()');await check('$("panelContent").textContent.includes("7 AM")');
+ console.log('PASS eight residents, wet and dry schedules, three exchanges, travel, closed store and remembered favour');
+ await run(`(()=>{
+  for(const n of npcs)for(const k of [0,1]){
+   s=blank();s.trust[n.id]=1;add('meal');add('bamboo');add('seed_sitaw');add('shell');
+   talk(n);
+   const click=t=>Array.from(document.querySelectorAll('.choice')).find(b=>b.textContent.includes(t)).click();
+   click(favours[n.id][0]);
+   const [label,,item]=favours[n.id][k+2],before=amt(item);
+   click(label);
+   if(load().favours?.[n.id]!==k||s.trust[n.id]!==4||item&&amt(item)!==before-1)throw Error(n.id);
+   closePanel();gratitude=null;
+  }
+ })()`);
+ console.log('PASS both outcomes for each of eight favours');
  // Next chapter
  assert.deepEqual(errors,[]);
  await p.context().close();

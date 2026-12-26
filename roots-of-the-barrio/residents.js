@@ -210,6 +210,7 @@ function drawNeighbour({id,x,y}){
 function residentHit(n,x,y){
  const dx=x-n.x,dy=y-n.y;
  if(Math.abs(dx)<13&&dy>-33&&dy<8)return true;
+ if(journeys[n.id])return false;
  if(n.id==='bea'){
   const frame=FRAMES['bea_'+residentPose('bea').pose];
   return dx>=-frame[4]&&dx<frame[2]-frame[4]&&dy>=-frame[5]&&dy<=0;

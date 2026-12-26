@@ -67,6 +67,40 @@ art.thatch(59,11,52,31)
 art.pot(25,96)
 for i in range(3):pole(77+i,93-i*4,34,False,3)
 
+
+# Derive walk layers from each resident's own portrait, with side profiles,
+# back of head, sleeves and two arm swings over the shared 32-step gait.
+for who,hair,shirt,skin,accent in [
+    ('lola','9a8b80','a64e79','efac72','f9cd7e'),
+    ('nestor','614040','d68f36','cf8155','8e563c'),
+    ('cora','502e35','bb3740','ffa86e','ffc353'),
+    ('lila','523139','ffa84f','ce7144','ea6531'),
+    ('jun','23424e','34758d','d7774a','66bdad'),
+    ('mika','71352f','236568','ffbc70','ffc844'),
+    ('tomas','493543','eddaab','b36b3e','943749'),
+    ('bea','412e44','6676b8','e58e55','f44559')]:
+    src,a,b=frames[who+'_listen']
+    for face in ('front','back','east'):
+        for phase in (0,1):
+            start('walk_'+who+'_'+face+'_'+str(phase),34,43,17,42)
+            art.im.alpha_composite(src.crop((0,0,src.width,b-6)),(17-a,42-b))
+            if face=='back':
+                oval(17,20,9,7,ink);oval(17,20,8,6,hair)
+                for x in range(12,24,3):line(x,21,x-1,25,ink)
+                if who in ('mika','bea','cora','lola'):
+                    for i in range(3):oval(13+i%2,23+i*3,3,3,hair)
+                    box(11,29,5,2,accent)
+            if face=='east':
+                oval(14,20,6,7,hair);box(21,18,2,3,ink);box(25,21,2,2,skin)
+            if face!='front':
+                box(11,26,13,9,ink);box(12,26,11,8,shirt);box(12,32,11,2,accent)
+            for side in ([-1] if face=='east' else [-1,1]):
+                u=17+side*6
+                end=u+(-4 if phase else 5) if face=='east' else u+side*2
+                y=33 if (side>0)==bool(phase) else 30
+                line(u,26,end,y,ink,5);line(u,26,end,y,shirt,3)
+                oval(end,y,2,2,ink);oval(end,y,1,1,skin)
+
 # Pack on native pixels, leaving a one-pixel gutter around every cell.
 def pack():
     data={}
