@@ -6,8 +6,8 @@
 //          (utility.js: needs, personality, threats, weather); stories steer the whole flock with modes (forage, follow,
 //          roost). They update less often when far from the camera and are hidden beyond 250 m.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=91427e7741';
-import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=91427e7741';
+import { Animal } from './movement.js?v=33b5952bcc';
+import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=33b5952bcc';
 
 export const CAMP = { x: 372, z: -472, r: 80 };       // riverside camp, north-east corner of the park (approximate centre)
 
@@ -215,6 +215,7 @@ export class Flock {
       if (this.mode === 'roost' && env.branches.closed?.has(this.roostTree)) { this.roostTree = this.roostFor(); this.birds.forEach(b => { b.brain.rest = 0; b.brain.target = null; }); } }
     const storm = eco ? eco.weather.storm : 0;
     this.birds.forEach((a, i) => {
+      if (a.parked) { a.model.root.visible = false; return; }   // Sandbox: a quiet park
       const dc = a.pos.distanceTo(cam.position), far = dc > 120; a.model.root.visible = dc < 250;
       const step = far ? 4 : 1; if ((this.frame + i) % step) return; const sdt = dt * step;
       const B = a.brain, U = B.u, I = this.I; I.x = I.y = 0; I.flap = false;

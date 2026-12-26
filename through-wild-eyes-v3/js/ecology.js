@@ -7,7 +7,7 @@
 // With time standing still (Free Roam), human activity follows the frozen hour, and storms roll through on a real-time
 // cycle when the weather setting is "Changing".
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Humans } from './humans.js?v=91427e7741';
+import { Humans } from './humans.js?v=33b5952bcc';
 
 export const seeded = s => { s = (Math.abs(Math.floor(s)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -68,7 +68,7 @@ export class Ecology {
     const P = this.plan, S = g.save.settings;
     // full: Free Roam and Survival. quiet: stories and Life Story chapters keep their scripted steps fair (no storms,
     // no tree crew, dogs stay on the lead). off: the Flight Lab and the benchmark.
-    const mode = this.mode = g.bench || g.mode === 'lab' ? 'off' : g.mode === 'story' || g.mode === 'life' ? 'quiet' : 'full';
+    const mode = this.mode = g.bench || g.mode === 'lab' ? 'off' : ['story', 'life', 'career', 'daily', 'journey'].includes(g.mode) ? 'quiet' : 'full';   // runs keep their targets fair too
     if (mode === 'off') { if (this.humans.picnic || this.humans.dogs.length || this.humans.joggers.length || this.humans.crew) this.humans.clear(); this.weather.storm = this.weather.rain = this.weather.gust = 0; this.weather.phase = 'clear'; this.heat = 0; this.threats.length = 0; this.active = {}; this.updateWeatherFx(dt); return; }
     // ---- storm: game-hour window when time flows; a real-time cycle when it stands still
     let storm = 0;

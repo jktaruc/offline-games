@@ -7,8 +7,8 @@
 //   Ducklings  a brood that follows its parent in a line on the water and waddles after it on a bank. Ducklings
 //              cannot fly: if the parent flies off they wait, peeping, where they are.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=91427e7741';
-import { makeDuckling } from './models/duck.js?v=91427e7741';
+import { Animal } from './movement.js?v=33b5952bcc';
+import { makeDuckling } from './models/duck.js?v=33b5952bcc';
 
 const V = THREE.Vector3, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -47,6 +47,7 @@ export class DuckFlock {
     this.frame++; const env = this.env, eco = this.eco, I = this.I;
     const leader = this.joined && player && player.species.id === 'duck' && player.state === 'swim' ? player : null;
     this.birds.forEach((a, i) => {
+      if (a.parked) { a.model.root.visible = false; return; }   // Sandbox: a quiet park
       const dc = a.pos.distanceTo(cam.position), far = dc > 100; a.model.root.visible = dc < 220;
       const step = far ? 3 : 1; if ((this.frame + i) % step) return; const sdt = dt * step, B = a.brain;
       I.x = I.y = 0; I.flap = false; I.sprint = false;

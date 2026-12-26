@@ -13,8 +13,8 @@
 // Gameplay numbers (how long prey shows, how far it darts, territory size) are tuning, documented in
 // docs/WILDLIFE_SIMULATION.md. The behaviours themselves follow the sources in docs/SPECIES_DESIGN.md.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=91427e7741';
-import { makeHollows } from './sites.js?v=91427e7741';
+import { Animal } from './movement.js?v=33b5952bcc';
+import { makeHollows } from './sites.js?v=33b5952bcc';
 
 const V = THREE.Vector3, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const PREY = {
@@ -246,6 +246,7 @@ export class KookaFamily {
     if (this.farAt && this.t >= this.farAt) { this.farAt = 0; this.emit('farLaugh'); }
     if (o.dusk && this.duskDay !== o.dayIndex) { this.duskDay = o.dayIndex; if (this.chorus(null, 1)) this.emit('duskChorus'); }
     [...this.list, this.rival].forEach((a, i) => {
+      if (a.parked) { a.model.root.visible = false; return; }   // Sandbox: a quiet park
       const dc = a.pos.distanceTo(cam.position), far = dc > 110; a.model.root.visible = dc < 240;
       const step = far ? 3 : 1; if ((this.frame + i) % step) return; const sdt = dt * step, B = a.brain;
       I.x = I.y = 0; I.flap = false; B.rest -= sdt;

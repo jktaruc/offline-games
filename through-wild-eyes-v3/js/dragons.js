@@ -8,7 +8,7 @@
 // an arm now and then), move between basking spots, and when a person or dog comes close they run into the water,
 // dive, and come back out a while later.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=91427e7741';
+import { Animal } from './movement.js?v=33b5952bcc';
 
 const HT = [27, 15, 15, 11, 21], RT = [6, 5, 8, 3.5, 8.5];           // tree model height and crown radius (m), as resources.js
 export function inSun(env, clock, x, z, y, eco, ownTree = -1) {          // ownTree: the tree it is perched in (its own crown doesn't count)
@@ -44,6 +44,7 @@ export class DragonNeighbours {
   update(dt, cam, player, opts = {}) {
     const threats = opts.threats || [], night = !!opts.night;
     for (const a of this.list) {
+      if (a.parked) { a.model.root.visible = false; continue; }   // Sandbox: a quiet park
       const B = a.brain, I = { x: 0, y: 0, sprint: false }, d2c = a.pos.distanceTo(cam.position); a.model.root.visible = d2c < 140; B.t -= dt;
       const steer = (x, z) => { const want = Math.atan2(-(x - a.pos.x), -(z - a.pos.z)), d = Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw)); I.x = Math.max(-1, Math.min(1, -d * 2)); I.y = Math.abs(d) < 1.2 ? 1 : 0.2; return Math.hypot(x - a.pos.x, z - a.pos.z); };
       // something big close by: a person, a dog, or a player animal that isn't another dragon

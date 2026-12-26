@@ -424,9 +424,50 @@ The seventh playable animal, and the last species of Phase 7. Presence: the park
 - Family hunts, laughs with you, roosts together, laughs at dawn; an intruder moves in when the territory is neglected and leaves when laughed at; the hold fades and patrolling restores it.
 - Nest candidates; Flight Lab; Survival; objectives; field notes; cost.
 
+## Phase 8: Wildlife Career, Daily Challenge, Scenic Journey, Discovery and Sandbox (done)
+
+All five modes are built on the systems that already existed: the course and ring checkpoints of the Flight Lab and Companions, the food spots, the stats and field notes of Phase 4, the weather, people and dogs of Phase 5, and each animal's own movement. Nothing is online, and no paid service is needed. Saves gain career medals, daily records, discoveries and the last Sandbox setup the first time each is used (no schema change).
+
+Priority went by how well each mode played in measured runs: Wildlife Career and the Daily Challenge first (every course and count was played through by a bot, and the medal thresholds come from those runs), then Scenic Journey (the autopilot was made to finish every route before captions were written), then Discovery, then Sandbox.
+
+- **Wildlife Career:** 14 challenges, two per animal (see GAME_DESIGN_DOCUMENT). Each states its measure and its bronze, silver and gold before you start, and shows the result, your best and your medal at the end. The menu lists them for the current animal with best results, plus medal totals for all animals.
+- **Daily Challenge:** a seed from the local date picks the animal, the task and the targets (40 test days gave 23 different scenarios across all seven animals). Course times for medals come from the length of the day's course and the animal's speed, and are shown at the start. The best result per day and a medal streak are kept on the device.
+- **Scenic Journey:** one route per animal, with the cinematic camera, the interface hidden and captions taken from the sourced field notes. The cockatoo, flying-fox, duck, ibis and kookaburra routes have an autopilot (flying, paddling, low flight and splash-downs, perching and hanging) that hands over as soon as you steer or flap; the possum and water dragon routes are steered.
+- **Discovery:** 35 entries in six groups, each with a source (the park's biodiversity strategy and managers' pages, NSW Government and Environment pages, the local council's history and hollows pages, the Australian Museum and University of Wollongong, Parks Australia, and the field notes' own sources). Discovery mode shows beacons at the places still to find. Entries also unlock in Free Roam, Sandbox and Scenic Journey; the journal is in the menu. Landmarks are described, never named.
+- **Sandbox:** animal, start place, time and time flow, weather (up to a storm now), survival needs, wildlife (quiet hides every second AI animal; busy adds a cockatoo flock and more ibis), people (none hides them; busy brings picnics, dogs and joggers), food abundance and movement assistance. Animal switching from the menu keeps the world. Leaving restores the player's own assistance and weather settings.
+- **Fixes:** the in-game and help text said "W dives, S climbs"; the controls have always been the other way round (W climbs, S dives), so the text now matches. The river routes used by challenges stop where the river outline leaves the park instead of jumping to the far bank. A daily route shuffle used a random sort, which differs between browsers; it is now a seeded shuffle. Daily courses are built from the animal's fixed home point (or the day's start landmark), not from wherever the animal happens to be, so a day's targets and medal times are the same whatever the player did before. Every career and daily run starts clean: no storm, picnic, dogs or people left over, and nothing carried.
+
+### Measured (Medium preset, desktop Chrome, bot players)
+
+Bots fly straight at targets and land directly from 25 m, so they are faster than a person; gold was set at roughly 1.4 to 1.6 times a bot's time (or about 75% of a bot's count). Career challenges place food from a seed made from the challenge, so every attempt has the same layout (before this, the layout changed each attempt and the same bot made anything from 5 to 15 ibis feeds).
+
+| Challenge | Bot result | Bronze / silver / gold |
+|---|---|---|
+| Aerial agility (cockatoo) | 19 s | 60 / 40 / 28 s |
+| Perch precision (cockatoo) | 21 s | 80 / 55 / 36 s |
+| River exploration (duck) | 36 s | 110 / 75 / 52 s |
+| Water landings (duck) | 38 s | 150 / 95 / 60 s |
+| Territory patrol (kookaburra) | 51 s | 150 / 100 / 70 s |
+| Natural forager (ibis) | 9 feeds | 3 / 5 / 7 |
+| Bankside hunter (water dragon) | 21 catches | 8 / 12 / 16 |
+| Night foraging (flying-fox) | 7 to 10 trees | 2 / 4 / 6 |
+| Perch hunter (kookaburra) | 3 to 4 catches | 2 / 3 / 5 |
+| Habitat survival (water dragon) | 175 of 180 s | 95 / 125 / 150 s |
+
+Not timed by a bot (thresholds are estimates; the counters were checked): Nest builder (ibis), Canopy navigation and Hollow hunt (possum), Dawn return (flying-fox). Scenic Journeys with the autopilot took 1.0 to 1.8 minutes.
+
+### Tests
+
+- Every career challenge starts for its own animal with an objective card; courses, counts and the hold played by bots end with a medal.
+- Daily: same date, same scenario; variety over 40 days; a route played through; a retry gets the same targets; a storm day sheltered from, with the storm cleared afterwards; the streak.
+- Scenic Journey: five autopilot routes completed with captions and a minimal interface; taking over by steering; the possum route has no autopilot; the interface comes back afterwards.
+- Discovery: off in the stories; places, behaviours seen in other animals, people and combined entries; the journal; beacons hide when found.
+- Sandbox: every setting takes effect; switching animal keeps the world; leaving restores your settings.
+- The four menu sheets build for all seven animals.
+
 ## Next
 
-- **Phase 8:** Discovery, Daily Challenge, Wildlife Career, Sandbox and Scenic Journey, prioritised by play quality.
+- **Phase 8 follow-ups:** bot runs for the four challenges not yet timed; more career challenges per animal; Scenic Journeys at other times of day.
 - **Later for the kookaburra:** Life Story (fledgling to breeding bird), fledglings learning to laugh, snakes as prey.
 - **Later for the water dragon:** Life Story, winter burrows, nesting.
 - **Later for the possum:** Life Story (juvenile to parent), roof dens on buildings, a climbing course.

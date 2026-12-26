@@ -10,8 +10,8 @@
 // (measured from the tree models: `leapPairs`). The player's den is put on such a tree, so the story's canopy crossing
 // starts next to home.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=91427e7741';
-import { makeHollows } from './sites.js?v=91427e7741';
+import { Animal } from './movement.js?v=33b5952bcc';
+import { makeHollows } from './sites.js?v=33b5952bcc';
 
 const V = THREE.Vector3;
 const sitesOf = (env, ti, minR = 0.02) => { const n = env.branches.local[env.trees[ti].t].length, o = []; for (let i = 0; i < n; i++) { const s = env.branches.site(ti, i); if (s && s.r >= minR) o.push(s); } return o; };
@@ -59,6 +59,7 @@ export class PossumNeighbours {
   update(dt, cam, player, opts = {}) {
     this.t += dt; const night = !!opts.night, voices = opts.voices;
     for (const a of this.list) {
+      if (a.parked) { a.model.root.visible = false; continue; }   // Sandbox: a quiet park
       const B = a.brain, I = { x: 0, y: 0, sprint: false }, far = a.pos.distanceTo(cam.position) > 120;
       a.model.root.visible = a.pos.distanceTo(cam.position) < 160; B.t -= dt;
       if (a.state === 'climb') {                                       // on the trunk: climb to a branch (or, going home, to the den)

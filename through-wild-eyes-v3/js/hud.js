@@ -1,12 +1,14 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=91427e7741';
-import { CAMP } from './ambient.js?v=91427e7741';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=91427e7741';
-import { SENSE } from './senses.js?v=91427e7741';
-import { FOOD, eats } from './resources.js?v=91427e7741';
-import { LIFE } from './life.js?v=91427e7741';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=91427e7741';
+import { SPECIES } from './species.js?v=33b5952bcc';
+import { CAMP } from './ambient.js?v=33b5952bcc';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=33b5952bcc';
+import { SENSE } from './senses.js?v=33b5952bcc';
+import { FOOD, eats } from './resources.js?v=33b5952bcc';
+import { LIFE } from './life.js?v=33b5952bcc';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=33b5952bcc';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=33b5952bcc';
+import { PLACE_NAMES } from './places.js?v=33b5952bcc';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -68,10 +70,14 @@ export class HUD {
     if (st && !st.done) { ob.hidden = false; $('objHead').textContent = g.mode === 'life' ? `${LIFE[sp.id].stages[st.def.stage]} · ${st.def.title} · ${st.i + 1}/${st.total}` : `${st.def.title} · ${st.i + 1}/${st.total}`; $('objText').textContent = st.step.text;
       const tg = g.objTarget; $('objNav').hidden = !tg;
       if (tg) { const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; } }
+    else if (g.run) { ob.hidden = false; ob.classList.remove('opt'); $('objHead').textContent = `${g.run.def.daily ? 'Daily Challenge' : 'Wildlife Career'} · ${g.run.def.title}`; $('objText').textContent = g.run.text(); this.nav(g.objTarget); }
+    else if (g.mode === 'discovery') { ob.hidden = false; const c = g.discovery.counts(), n = Object.values(c).reduce((x, v) => x + v[0], 0), N = Object.values(c).reduce((x, v) => x + v[1], 0), d = g.discovery.nearest();
+      $('objHead').textContent = `Discovery · ${n} of ${N} found`; $('objText').textContent = d ? `Next place: ${d.hint.replace(/^Visit /, '').replace(/^Explore /, '')}` : 'All the places are found. Watch the animals for the behaviours still to find (see the journal in the menu).'; this.nav(g.objTarget); }
     else if (g.dyn?.cur) { ob.hidden = false; $('objHead').textContent = (g.mode === 'survival' ? `Survival · ${g.survivedText()} · ` : '') + 'Optional (tap to skip)'; $('objText').textContent = g.dyn.cur.text;
       const tg = g.objTarget; $('objNav').hidden = !tg; if (tg) { const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; } }
     else if (g.mode === 'survival') { ob.hidden = false; $('objHead').textContent = `Survival · ${g.save.settings.intensity}`; $('objText').textContent = `Survived ${g.survivedText()}`; $('objNav').hidden = true; }
     else ob.hidden = true;
+    const J = g.journey, cap = $('caption'); if (J && J.captionT > 0) { if (cap.textContent !== J.caption) cap.textContent = J.caption; cap.classList.add('on'); } else cap.classList.remove('on');
     // landing marker over the highlighted branch
     const m = $('marker');
     if (g.target && a.state === 'fly') {
@@ -88,6 +94,48 @@ export class HUD {
     else $('labBar').hidden = true;
     this.say(g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
     if ((this.mapAcc += 0.1) > 0.25) { this.mapAcc = 0; this.drawMap(); }
+  }
+  nav(tg) { const g = this.g, a = g.animal; $('objNav').hidden = !tg; if (!tg) return; const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; }
+  // Phase 8 mode sheets: Wildlife Career, Daily Challenge, Scenic Journey and Sandbox
+  openSheet(kind) {
+    const g = this.g, sp = g.animal.species, S = g.save, body = $('modeBody'), go = (m, opt) => { $('modeSheet').classList.remove('on'); this.closeMenu(); g.setMode(m, opt); };
+    if (kind === 'career') {
+      const L = CAREER[sp.id] || [], C = S.career || {}, all = Object.values(C), cnt = m => all.filter(r => r.medal === m).length;
+      body.innerHTML = `<h2>Wildlife Career</h2><p class="small">Mastery challenges for the ${sp.name.toLowerCase()}, with bronze, silver and gold. Switch animals in the menu for theirs. All animals so far: ${cnt('Gold')} gold, ${cnt('Silver')} silver, ${cnt('Bronze')} bronze.</p>` +
+        L.map(d => { const r = C[d.id]; return `<div class="chal"><b>${d.title}</b>${r?.medal ? ` <span class="tier ${r.medal}">${r.medal}</span>` : ''}<div class="small">${d.blurb}</div><div class="small">${criteria(d).join(' · ')}</div><div class="small">Best: ${r ? scoreText(d, r.best) : 'not tried yet'}${r ? ` · ${r.runs} tr${r.runs > 1 ? 'ies' : 'y'}` : ''}</div><div class="row"><button class="btn pri" data-go="${d.id}">Start</button></div></div>`; }).join('');
+      body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go('career', { def: careerDef(b.dataset.go) }));
+    }
+    if (kind === 'daily') {
+      const key = dateKey(), d = dailyDef(key, Object.keys(SPECIES).filter(k => SPECIES[k].status === 'playable')), D = S.daily || {}, r = D[key];
+      const past = Object.entries(D).sort((u, v) => v[0] < u[0] ? -1 : 1).slice(0, 7).map(([k, x]) => `<li>${k}: ${SPECIES[x.species]?.name || x.species}, ${x.title} · best ${scoreText(x, x.best)}${x.medal ? ` · ${x.medal}` : ''}</li>`).join('');
+      body.innerHTML = `<h2>Daily Challenge · ${key}</h2><p><b>${SPECIES[d.species].name}: ${d.title}</b></p><p class="small">${d.blurb}</p><p class="small">${d.kind === 'count' ? criteria(d).join(' · ') : 'Bronze, silver and gold times are set from the length of today’s course; they are shown when you start.'}</p>` +
+        `<p class="small">Today: ${r ? `${r.runs} tr${r.runs > 1 ? 'ies' : 'y'}, best ${scoreText(r, r.best)}${r.medal ? ` (${r.medal})` : ''}` : 'not tried yet'}. Medal streak: ${g.dailyStreak()} day${g.dailyStreak() === 1 ? '' : 's'}.</p><p class="small">Everyone playing today gets the same animal and task, with targets placed from the same seed. Records stay on this device; nothing is sent anywhere.</p>` +
+        `<div class="row" style="justify-content:flex-start"><button class="btn pri" id="dailyGo">Start</button></div>${past ? `<h3>Recent days</h3><ul class="small">${past}</ul>` : ''}`;
+      $('dailyGo').onclick = () => go('daily', { def: dailyDef(key, Object.keys(SPECIES).filter(k => SPECIES[k].status === 'playable')) });
+    }
+    if (kind === 'journey') {
+      const J = JOURNEYS[sp.id], n = g.rec().records.journeys?.[J?.id] || 0;
+      body.innerHTML = J ? `<h2>Scenic Journey</h2><div class="chal"><b>${J.title}</b><div class="small">${J.blurb}</div><div class="small">${J.auto ? 'Autopilot available: sit back, or steer to take the controls.' : 'You steer; follow the glowing points.'} Almost no interface; Photo mode works as usual.${n ? ` Taken ${n} time${n > 1 ? 's' : ''}.` : ''}</div><div class="row"><button class="btn pri" id="journeyGo">Start</button></div></div><p class="small">Switch animals in the menu for their journeys.</p>` : '<p>No journey for this animal yet.</p>';
+      if (J) $('journeyGo').onclick = () => go('journey', { def: { ...J, species: sp.id } });
+    }
+    if (kind === 'sandbox') {
+      const c = { ...g.sandboxDefaults(), ...(S.sandbox || {}), species: sp.id }, opt = (v, list) => list.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
+      const playable = Object.values(SPECIES).filter(x => x.status === 'playable').map(x => [x.id, x.name]), places = [['home', 'The animal’s usual place'], ...g.landmarks.map(l => [l.id, PLACE_NAMES[l.id] || l.id])];
+      body.innerHTML = `<h2>Sandbox</h2><p class="small">Set up the world, then play freely. You can switch animals at any time from the menu without restarting.</p><div class="set">
+        <label for="sbSp">Animal</label><select id="sbSp">${opt(c.species, playable)}</select>
+        <label for="sbStart">Start at</label><select id="sbStart">${opt(c.start, places)}</select>
+        <label for="sbTime">Time of day</label><select id="sbTime">${opt(c.time, [['auto', 'Animal’s usual time'], ['morning', 'Morning'], ['midday', 'Midday'], ['golden', 'Golden hour'], ['dusk', 'Dusk'], ['night', 'Night']])}</select>
+        <label for="sbFlow">Time flows (1 hour a minute)</label><input type="checkbox" id="sbFlow"${c.flow ? ' checked' : ''}>
+        <label for="sbWeather">Weather</label><select id="sbWeather">${opt(c.weather, [['calm', 'Calm'], ['breezy', 'Breezy'], ['windy', 'Windy'], ['changing', 'Changing (storms roll in)'], ['storm', 'Storm now']])}</select>
+        <label for="sbNeeds">Survival needs</label><select id="sbNeeds">${opt(c.needs, [['off', 'Off'], ['relaxed', 'Relaxed'], ['normal', 'Normal'], ['challenging', 'Challenging']])}</select>
+        <label for="sbWild">Wildlife</label><select id="sbWild">${opt(c.wildlife, [['quiet', 'Quiet (fewer animals)'], ['normal', 'Normal'], ['busy', 'Busy (an extra cockatoo flock and more ibis)']])}</select>
+        <label for="sbPeople">People</label><select id="sbPeople">${opt(c.people, [['none', 'None'], ['normal', 'Normal'], ['busy', 'Busy (picnics, dogs and joggers all day)']])}</select>
+        <label for="sbFood">Food</label><select id="sbFood">${opt(c.food, [['scarce', 'Scarce'], ['normal', 'Normal'], ['plenty', 'Plenty']])}</select>
+        <label for="sbAssist">Movement assistance</label><input type="checkbox" id="sbAssist"${c.assist ? ' checked' : ''}>
+      </div><div class="row" style="justify-content:flex-start"><button class="btn pri" id="sbGo">Start sandbox</button></div>`;
+      $('sbGo').onclick = () => go('sandbox', { cfg: { species: $('sbSp').value, start: $('sbStart').value, time: $('sbTime').value, flow: $('sbFlow').checked, weather: $('sbWeather').value, needs: $('sbNeeds').value, wildlife: $('sbWild').value, people: $('sbPeople').value, food: $('sbFood').value, assist: $('sbAssist').checked } });
+    }
+    $('modeSheet').classList.add('on');
   }
   drawMap() {
     const g = this.g, c = $('mini'), dpr = Math.min(2, devicePixelRatio || 1), W = c.clientWidth * dpr, H = c.clientHeight * dpr; if (!W) return;
@@ -133,6 +181,8 @@ export class HUD {
     $('mLife').onclick = () => { g.setMode('life'); this.closeMenu(); };
     $('mSurv').onclick = () => { g.setMode('survival'); this.closeMenu(); };
     $('mLab').onclick = () => { g.setMode('lab'); this.closeMenu(); };
+    $('mCareer').onclick = () => this.openSheet('career'); $('mDaily').onclick = () => this.openSheet('daily'); $('mJourney').onclick = () => this.openSheet('journey'); $('mSandbox').onclick = () => this.openSheet('sandbox');
+    $('mDisc').onclick = () => { g.setMode('discovery'); this.closeMenu(); }; $('modeBack').onclick = () => $('modeSheet').classList.remove('on');
     $('sExport').onclick = () => g.exportSave(); $('sImport').onchange = e => g.importSave(e.target.files[0]); $('sReset').onclick = () => { if (confirm('Erase Through Wild Eyes progress on this device?')) g.resetSave(); };
   }
   openMenu() { $('menu').classList.add('on'); this.g.paused = true; this.renderStats(); const id = this.g.animal.species.id; $('mStory').textContent = id === 'flyingfox' ? 'Story: First Night' : id === 'duck' ? 'Story: River Morning' : id === 'ibis' ? 'Story: City Ibis' : id === 'possum' ? 'Story: Night Out' : id === 'waterdragon' ? 'Story: Sun on the River' : id === 'kookaburra' ? 'Story: Home Ground' : 'Story: First Day'; $('mLife').disabled = !LIFE[id]; }
@@ -145,6 +195,8 @@ export class HUD {
     $('skillsBox').innerHTML = Object.entries(SKILLS).filter(([, S]) => !S.only || S.only.includes(sp)).map(([k, S]) => { const xp = r.skills[k] || 0, l = skillLevel(k, xp), lo = S.steps[l], hi = S.steps[Math.min(5, l + 1)], p = l >= 5 ? 1 : (xp - lo) / (hi - lo);
       return `<div class="sk"><span>${S.label}</span><span>Level ${l}/5</span><i><b style="width:${Math.round(p * 100)}%"></b></i><small>${l ? S.effect(l) : 'practise to improve'} · ${Math.floor(xp)} ${S.unit}</small></div>`; }).join('');
     $('masteryBox').innerHTML = MASTERY[sp].map(m => { const v = m.value(r), t = tierOf(m, v); return `<div class="ms"><span>${m.label}: ${m.fmt ? m.fmt(v) : v}${t === 'Gold' ? '' : ` / ${m.fmt ? m.fmt(m.tiers[t === 'Silver' ? 2 : t === 'Bronze' ? 1 : 0]) : m.tiers[t === 'Silver' ? 2 : t === 'Bronze' ? 1 : 0]}`}</span><span class="tier ${t}">${t || '–'}</span></div>`; }).join('');
+    const D = g.discovery, dc = D.counts();
+    $('discBox').innerHTML = Object.entries(DISC_CATS).map(([c, label]) => `<details><summary>${label}: ${dc[c][0]} of ${dc[c][1]}</summary>${DISCOVERIES.filter(d => d.cat === c).map(d => D.has(d.id) ? `<div class="disc"><b>${d.title}</b><br>${d.text}<em>Source: ${d.src}</em></div>` : `<div class="disc no">Not found yet: ${d.hint.charAt(0).toLowerCase() + d.hint.slice(1)}</div>`).join('')}</details>`).join('') + '<p class="small">Discoveries are shared by all your animals. Discovery mode shows beacons at the places still to find.</p>';
     const C = g.save.codex || [], mine = Object.entries(NOTES).filter(([id, n]) => !n.species || n.species === sp);
     $('notesBox').innerHTML = mine.filter(([id]) => C.includes(id)).map(([id, n]) => `<div class="note"><b>${n.title}</b> · <span class="small">${n.cat}</span><br>${n.text}<em>Source: ${n.src}</em></div>`).join('') + `<p class="small">${mine.filter(([id]) => C.includes(id)).length} of ${mine.length} notes found for this animal. Watch, explore and try things to find more.</p>`;
   }

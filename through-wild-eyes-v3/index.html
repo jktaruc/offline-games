@@ -346,6 +346,15 @@ body.photo #obj,body.photo #marks{display:none!important}
 /* photo mode */
 #photoBar{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:none;gap:10px;padding:8px}
 body.photo #photoBar{display:flex}
+#journeyBar{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:12;display:none;gap:8px;padding:6px}
+body.journey #journeyBar{display:flex}
+#caption{position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;max-width:min(640px,86vw);text-align:center;color:#fff;font-size:15px;line-height:1.4;text-shadow:0 1px 4px #000,0 0 12px rgba(0,0,0,.6);opacity:0;transition:opacity 1s;pointer-events:none}
+#caption.on{opacity:1}
+body.journey #status,body.journey #mapWrap,body.journey #obj,body.journey #prompt,body.journey #marks,body.journey #fps,body.journey #marker,body.journey #bSense,body.journey #bCall{display:none!important}
+body.journey.auto #acts{display:none!important}
+body.journey:not(.auto) #caption{bottom:auto;top:62px}
+.ms .tier.none{opacity:.5}.chal{border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 10px;margin:8px 0}.chal b{font-size:15px}.chal .small{margin:4px 0}.chal .row{justify-content:flex-start;margin-top:6px}
+.disc{margin:6px 0}.disc.no{opacity:.55}.disc em{display:block;font-size:11px;opacity:.75;font-style:normal}
 body.photo #status,body.photo #topR,body.photo #acts,body.photo #prompt,body.photo #marker,body.photo #labBar,body.photo #fps{display:none!important}
 body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #prompt,body.noui #fps,body.noui #obj,body.noui #marks{visibility:hidden}
 #glLost,#fallback{position:fixed;inset:0;z-index:40;display:none;background:#16251b;padding:20px;overflow:auto}
@@ -409,14 +418,16 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
   <button id="bDown" aria-label="Descend">▼</button>
 </div>
 <div id="fps"></div>
+<div id="journeyBar" class="panel"><button class="btn" id="jAuto">Autopilot: on</button><button class="btn" id="jExit">End journey</button></div>
+<div id="caption" aria-live="polite"></div>
 <div id="photoBar" class="panel"><button class="btn pri" id="pCapture">Capture</button><button class="btn" id="pExit">Exit photo mode</button></div>
 
 <div class="sheet" id="menu"><div class="box panel">
   <h2>Through Wild Eyes</h2>
   <h3>Animals</h3><div id="animals"></div>
   <h3>Mode</h3>
-  <div class="row" style="justify-content:flex-start"><button class="btn pri" id="mFree">Free Roam</button><button class="btn" id="mLife">Life Story</button><button class="btn" id="mStory">Story</button><button class="btn" id="mSurv">Survival</button><button class="btn" id="mLab">Flight Lab</button></div>
-  <p class="small" id="modeNote">Life Story: five chapters from young animal to parent, then carry on as your offspring. Story: a single 5–10 minute outing. Survival: needs, time flowing, and how long you can last. Life Story, Wildlife Career, Daily Challenge, Discovery, Sandbox and Scenic Journey come in later phases.</p>
+  <div class="row" style="justify-content:flex-start"><button class="btn pri" id="mFree">Free Roam</button><button class="btn" id="mLife">Life Story</button><button class="btn" id="mStory">Story</button><button class="btn" id="mSurv">Survival</button><button class="btn" id="mLab">Flight Lab</button><button class="btn" id="mCareer">Wildlife Career</button><button class="btn" id="mDaily">Daily Challenge</button><button class="btn" id="mDisc">Discovery</button><button class="btn" id="mSandbox">Sandbox</button><button class="btn" id="mJourney">Scenic Journey</button></div>
+  <p class="small" id="modeNote">Life Story: five chapters from young animal to parent. Story: a single 5–10 minute outing. Survival: needs, time flowing, and how long you can last. Wildlife Career: mastery challenges with bronze, silver and gold. Daily Challenge: a new scenario every day, the same for everyone, records kept on this device. Discovery: explore and fill a journal of habitats, behaviours, plants and landmarks. Sandbox: set up the world your way. Scenic Journey: a guided, relaxed route with almost no interface.</p>
   <h3>World</h3>
   <div class="set">
     <label for="qTime">Time of day</label><select id="qTime"><option value="auto">Species default</option><option value="morning">Morning</option><option value="midday">Midday</option><option value="golden">Golden hour</option><option value="dusk">Dusk</option><option value="night">Night</option></select>
@@ -438,7 +449,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
     <label for="qReduced">Reduced motion (no camera roll or drift)</label><input type="checkbox" id="qReduced">
     <label for="qSubs">Subtitles for animal calls</label><input type="checkbox" id="qSubs">
   </div>
-  <p class="small">Keyboard: WASD or arrows to steer (W dives, S climbs), Space to take off or flap, E to perch or hang (or feed and drink when you can), Q to land on the ground or hop or climb, F to use your senses, R to call, C to change camera, V for animal-eye view, P for photo mode, T for time, M or Esc for this menu. Gamepad: left stick, right stick to look, A flap, B land, X secondary, Y camera.</p>
+  <p class="small">Keyboard: WASD or arrows to steer (W climbs, S dives), Space to take off or flap, E to perch or hang (or feed and drink when you can), Q to land on the ground or hop or climb, F to use your senses, R to call, C to change camera, V for animal-eye view, P for photo mode, T for time, M or Esc for this menu. Gamepad: left stick, right stick to look, A flap, B land, X secondary, Y camera.</p>
   <h3>Sound</h3>
   <div class="set">
     <label for="a_master">Master</label><input type="range" id="a_master" min="0" max="1" step="0.05">
@@ -446,6 +457,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
     <label for="a_effects">Effects</label><input type="range" id="a_effects" min="0" max="1" step="0.05">
     <label for="a_calls">Animal calls</label><input type="range" id="a_calls" min="0" max="1" step="0.05">
   </div>
+  <h3>Discovery journal</h3><div id="discBox"></div>
   <h3>Life Story</h3><div id="lifeBox"></div>
   <h3>Skills</h3><div id="skillsBox"></div>
   <h3>Mastery</h3><div id="masteryBox"></div>
@@ -455,6 +467,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
   <p class="small">Credits: map data © OpenStreetMap contributors (ODbL). Elevation © State of New South Wales (Spatial Services) and Geoscience Australia, CC BY 4.0. Textures: Poly Haven (CC0). Animals, sounds and behaviour are simplified for play: the design documents say what is real and what is adapted.</p>
   <div class="row"><button class="btn pri" id="menuX">Back to the park</button></div>
 </div></div>
+<div class="sheet" id="modeSheet"><div class="box panel"><div id="modeBody"></div><div class="row"><button class="btn" id="modeBack">Back</button></div></div></div>
 <div class="sheet" id="summary"><div class="box panel"><div id="sumBody"></div><div class="row"><button class="btn pri" id="sumAgain">Play again</button><button class="btn" id="sumFree">Free Roam</button></div></div></div>
 <div class="sheet" id="labEnd"><div class="box panel"><div id="labEndBody"></div><div class="row"><button class="btn pri" id="labAgain">Fly again</button><button class="btn" id="labFree">Free Roam</button></div></div></div>
 <div id="glLost"><div style="text-align:center"><h2>The graphics context was lost</h2><p>Your device paused 3D graphics. Your animal's position was saved.</p><button class="btn pri" onclick="location.reload()">Reload</button></div></div>
@@ -463,7 +476,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='91427e7741'; var $=function(i){return document.getElementById(i)};
+  var BUILD='33b5952bcc'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
