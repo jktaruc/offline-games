@@ -8,6 +8,7 @@
 //   GroundMotor   waddling or hopping (cockatoo), crawling on thumbs and feet (flying-fox); walking on roofs
 //   ClimbMotor    climbing a trunk (flying-fox) to get high enough to drop into flight
 //   SwimMotor     paddling on the water surface with momentum (duck); walking out up a low bank; dabbling in place
+//   PounceMotor   a kookaburra's drop from a perch on to prey on the ground, steerable on the way down
 // Frame: x east, z south, y up; forward = (−sin yaw, −cos yaw).
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
@@ -375,6 +376,39 @@ export class SwimMotor {
   }
 }
 
+/* ------------------------------------------------------------------ pounce (kookaburra) */
+// From a perch the kookaburra drops on to prey on the ground below: wings swept back, an accelerating fall that
+// shoots forward at the end. Prey can dart while it falls, so the stick shifts the aim point (left/right across the
+// line of the dive, forward/back along it), up to a couple of metres. Assisted play drifts the aim towards the prey.
+// The dive always ends on the ground; whether it caught anything is up to the game (it knows where the prey is).
+export class PounceMotor {
+  constructor(cfg) { this.c = cfg; }
+  start(a, to, prey = null) {
+    const from = a.pos.clone(), hx = to.x - from.x, hz = to.z - from.z, hl = Math.hypot(hx, hz), drop = Math.max(0.5, from.y - to.y);
+    a.pounce = { from, aim: new V(to.x, to.y, to.z), start: new V(to.x, to.y, to.z), prey, t: 0, dur: clamp(0.45 + hl * 0.04 + drop * 0.035, 0.5, 1.3), hl: Math.max(0.01, hl), drop };
+    a.state = 'pounce'; a.site = null; a.feedT = 0; a.hop = null; if (hl > 0.05) a.yaw = a.faceYaw = Math.atan2(-hx, -hz); a.emit('pounce');
+  }
+  update(a, dt, I, env, o) {
+    const P = a.pounce, c = this.c; P.t = Math.min(1, P.t + dt / P.dur);
+    if (P.t < 0.95) {
+      const fx = (P.start.x - P.from.x) / P.hl, fz = (P.start.z - P.from.z) / P.hl, k = (c.steer || 3) * dt, ax = P.aim.x, az = P.aim.z;
+      P.aim.x += (-fz * clamp(I.x, -1, 1) + fx * clamp(I.y, -1, 1)) * k; P.aim.z += (fx * clamp(I.x, -1, 1) + fz * clamp(I.y, -1, 1)) * k;
+      const pr = P.prey; if (o.assist && pr && !pr.hidden) { const dx = pr.x - P.aim.x, dz = pr.z - P.aim.z, d = Math.hypot(dx, dz); if (d > 0.01) { const m = Math.min(d, 1.5 * dt); P.aim.x += dx / d * m; P.aim.z += dz / d * m; } }
+      const ox = P.aim.x - P.start.x, oz = P.aim.z - P.start.z, od = Math.hypot(ox, oz); if (od > 2.4) { P.aim.x = P.start.x + ox / od * 2.4; P.aim.z = P.start.z + oz / od * 2.4; }
+      if (env.overWater(P.aim.x, P.aim.z) || env.roofAt(P.aim.x, P.aim.z) > -Infinity) { P.aim.x = ax; P.aim.z = az; }   // it won't steer into the river or on to a roof
+      P.aim.y = env.floor(P.aim.x, P.aim.z);
+    }
+    // an accelerating drop that falls away below the straight line early on (it drops first, then shoots forward)
+    const e = P.t * P.t * (1.5 - 0.5 * P.t), px = a.pos.x, py = a.pos.y, pz = a.pos.z;
+    a.pos.lerpVectors(P.from, P.aim, e); a.pos.y = Math.max(P.aim.y, a.pos.y - Math.sin(Math.PI * Math.min(1, P.t * 1.2)) * 0.15 * P.drop);
+    const dx = a.pos.x - px, dz = a.pos.z - pz, dy = a.pos.y - py, h = Math.hypot(dx, dz); a.speed = h / dt; a.vy = dy / dt; a.dist += h;
+    if (h > 0.004) a.yaw += wrap(Math.atan2(-dx, -dz) - a.yaw) * damp(10, dt);
+    a.pitch = clamp(Math.atan2(dy, Math.max(0.02, h)), -1.25, 0.2) * 0.9; a.roll = 0; a.flapping = false; a.flare = clamp((P.t - 0.78) / 0.22, 0, 1);
+    if (P.t >= 1) { a.pos.copy(P.aim); a.flare = 0; a.pitch = 0; a.pounceLast = { aim: P.aim.clone(), prey: P.prey, start: P.start.clone() }; a.pounce = null; a.emit('pounceEnd'); return 'ground'; }
+    return null;
+  }
+}
+
 /* ------------------------------------------------------------------ the animal */
 export class Animal {
   constructor(species, env, opts = {}) {
@@ -387,6 +421,7 @@ export class Animal {
     const bc = species.perch || species.hang; this.branch = species.canopy ? new CanopyMotor({ ...bc, ...species.canopy }) : bc ? new BranchMotor(bc) : null;
     this.ground = new GroundMotor(species.ground); this.climbM = species.climb ? new ClimbMotor(species.climb) : null;
     this.swimM = species.swim ? new SwimMotor(species.swim) : null; this.paddle = 0; this.rushing = false;
+    this.pounceM = species.pounce ? new PounceMotor(species.pounce) : null; this.pounceTarget = null;
     this.F = species.flight; this.mods = {};
   }
   /* life stage, carrying young and skills adjust the species' flight numbers for this animal only.
@@ -417,7 +452,12 @@ export class Animal {
     const sp = this.species, k = this.contact;
     if (this.state !== 'fly') return null;
     if (k === 'water') { if (!this._wsT || this.t - this._wsT > 0.25) { this._wsT = this.t; this._ws = this.waterSite(range ?? this.F.range); } return this._ws; }
-    return this.env.branches.nearest(this.pos, this.yaw, range ?? this.F.range, k, (sp.perch || sp.hang).minR);
+    const R = range ?? this.F.range, best = this.env.branches.nearest(this.pos, this.yaw, R, k, (sp.perch || sp.hang).minR);
+    // the game can offer extra landing spots that aren't branches of the tree models (nest hollows): the better scored wins
+    const ex = k === 'top' ? this.env.extraSites?.(this) : null; if (!ex?.length) return best;
+    const score = p => { const d = p.distanceTo(this.pos); if (d > R) return 1e9; return d * (1.25 - 0.75 * Math.cos(Math.atan2(-(p.x - this.pos.x), -(p.z - this.pos.z)) - this.yaw)) + (d < 2 ? 6 : 0); };
+    let eb = null, es = 1e9; for (const s of ex) { const v = score(s.top) - 1.5; if (v < es) { es = v; eb = s; } }
+    return !eb || es >= 1e8 ? best : !best || es < score(best.top) ? eb : best;
   }
   actions() {
     const s = this.state, sp = this.species, out = [];
@@ -441,6 +481,8 @@ export class Animal {
       }
       return out;
     }
+    if (sp.pounce && s === 'perch' && this.pounceTarget) { out.push({ id: 'pounce', label: 'Pounce', primary: true }); out.push({ id: 'ground', label: 'Take off' }); return out; }   // kookaburra: prey marked below
+    if (s === 'pounce') { out.push({ id: 'pullup', label: 'Pull up', primary: true }); return out; }
     if (s === 'perch' || s === 'hang') { out.push({ id: 'takeoff', label: s === 'hang' ? 'Let go' : 'Take off', primary: true }); if (!this.site?.hollow && this.branch && this.env && this.branch.reach(this, this.env) > 0) out.push({ id: 'clamber', label: s === 'hang' ? 'Climb across' : 'Hop across' }); }
     else if (s === 'ground') {
       out.push({ id: 'takeoff', label: sp.flight.groundTakeoff ? 'Take off (hold)' : 'Take off', primary: true, hold: !!sp.flight.groundTakeoff });
@@ -484,6 +526,10 @@ export class Animal {
       if (id === 'leaveden' && this.denned) { this.denned = false; this.emit('leaveden'); return true; }
       return false;
     }
+    if (id === 'pounce' && this.pounceM && this.state === 'perch' && !this.hop) {   // kookaburra: on to the marked prey (or a given spot: AI)
+      const p = opts.pos || this.pounceTarget; if (!p) return false; this.pounceM.start(this, p, opts.prey ?? (opts.pos ? null : this.pounceTarget)); return true;
+    }
+    if (id === 'pullup' && this.state === 'pounce') { this.pounce = null; this.state = 'fly'; this.speed = Math.max(4.5, this.speed * 0.5); this.vy = 2.5; this.boost = 0.5; this.flare = 0; this.emit('pullup'); return true; }
     if (id === 'takeoff') {
       if (this.state === 'swim') {                                          // a dabbler springs straight up off the water
         const T = sp.flight.takeoff; this.state = 'fly'; this.speed = T.v; this.vy = T.vy; this.boost = T.boost; this.pitch = 0.5; this.yaw += this.lookYaw || 0; this.site = null; this.feedT = 0; this.emit('takeoff'); this.emit('waterTakeoff'); this.emit('splash'); return true;
@@ -587,6 +633,7 @@ export class Animal {
     }
     else if (this.state === 'climb') next = this.climbM.update(this, dt, I, this.env);
     else if (this.state === 'swim') next = this.swimM.update(this, dt, I, this.env, o);
+    else if (this.state === 'pounce') next = this.pounceM.update(this, dt, I, this.env, o);
     if (next === 'ground') { if (this.state === 'fly') { const g = this.groundSite(); if (g && g.distanceTo(this.pos) < 8) { this.act('ground'); next = null; } else { this.enter('ground'); next = null; } } else { this.enter('ground'); next = null; } }
     if (next) this.enter(next);
   }
@@ -598,6 +645,12 @@ export class Animal {
       const rest = this.state === 'perch' || this.state === 'ground';
       m.root.rotation.set(0, this.yaw, 0);
       return m.pose({ dt, time: this.t, rest, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? (this.lookYaw || 0) * 0.6 : 0 });
+    }
+    if (sp === 'kookaburra') {
+      const mode = this.state === 'perch' ? 'perch' : this.state === 'ground' ? 'ground' : this.state === 'pounce' ? 'dive' : 'fly';
+      m.root.rotation.set(0, this.yaw, 0);
+      return m.pose({ dt, time: this.t, mode, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: mode === 'fly' || mode === 'dive' ? this.pitch : 0, first: firstPerson,
+        walk: mode === 'ground' ? this.walk : 0, call: this.call, watch: this.watch || 0, bash: !!this.bashing, feed: this.feedAnim || 0, look: mode === 'perch' || mode === 'ground' ? (this.lookYaw || 0) * 0.6 : 0 });
     }
     if (sp === 'waterdragon') {
       const mode = this.state === 'perch' ? 'perch' : this.state === 'climb' ? 'climb' : this.state === 'swim' ? 'swim' : 'ground';

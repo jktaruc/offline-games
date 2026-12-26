@@ -1,11 +1,12 @@
 // Chapter toolkit: sets up places, companions and events for Life Story chapters, and cleans them up afterwards.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=e9178afdc7';
-import { CAMP } from './ambient.js?v=e9178afdc7';
-import { makeHollows } from './sites.js?v=e9178afdc7';
-import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=e9178afdc7';
-import { makeFlyingFox } from './models/flyingfox.js?v=e9178afdc7';
-import { Ducklings, waterNear } from './ducks.js?v=e9178afdc7';
+import { SPECIES } from './species.js?v=91427e7741';
+import { CAMP } from './ambient.js?v=91427e7741';
+import { makeHollows } from './sites.js?v=91427e7741';
+import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=91427e7741';
+import { makeFlyingFox } from './models/flyingfox.js?v=91427e7741';
+import { Ducklings, waterNear } from './ducks.js?v=91427e7741';
+import { huntPerchesNear } from './kookaburras.js?v=91427e7741';
 
 const V = THREE.Vector3;
 export const FLOCK_HOME = { x: 290, z: 236 };
@@ -16,7 +17,7 @@ export class Kit {
   track(o) { this.items.push(o); return o; }
   reset() {
     for (const o of this.items) o.dispose?.(); this.items = [];
-    for (const k of ['parent', 'mate', 'hollows', 'hollow', 'chicks', 'fledgling2', 'mother', 'pup', 'pupHanger', 'pupF', 'walkerObj', 'ringRun', 'patch', 'patch2', 'crecheSpot', 'nest', 'landSpot', 'broodAt', 'quietBank']) this[k] = null;
+    for (const k of ['parent', 'mate', 'hollows', 'hollow', 'chicks', 'fledgling2', 'mother', 'pup', 'pupHanger', 'pupF', 'walkerObj', 'ringRun', 'patch', 'patch2', 'crecheSpot', 'nest', 'landSpot', 'broodAt', 'quietBank', 'skink']) this[k] = null;
     this.g.ducklings = null;
     this.env.center = { x: 130, z: 80 }; this.env.radius = 1100; this.walkerWait = 0;
   }
@@ -125,10 +126,33 @@ export class Kit {
   waterBranch() { const g = this.g, a = g.animal, env = g.env; let best = null, bd = 1e9;
     for (const ti of env.branches.treesNear(a.pos.x, a.pos.z, 120)) for (const s of env.branches.siblings({ tree: ti, id: -1 })) { if (s.r < 0.03 || s.height > 12 || s.top.y - env.waterLevel > 11) continue; let w = false; for (const r of [0, 1, 2, 3, 4]) { for (let k = 0; k < (r ? 8 : 1) && !w; k++) w = env.swimmable(s.top.x + Math.cos(k * 0.785) * r, s.top.z + Math.sin(k * 0.785) * r); if (w) break; } if (!w) continue; const d = Math.hypot(s.top.x - a.pos.x, s.top.z - a.pos.z); if (d < bd) { bd = d; best = s; } }
     return best; }
+  /* ---------------- kookaburra (Home Ground) */
+  // dawn in the roost tree with the family; nests unchecked, no chicks yet, the neighbour at home
+  kookaDawn() {
+    const g = this.g, K = g.kookas; K.reset(true); K.unhatch(); for (const n of K.nests.list) n.inspected = false; K.nest = null; g.homeGround = 55; g.sectorT = []; g.dropCatch();
+    const rs = K.roostSites(), s = rs[Math.min(rs.length - 1, K.list.length)]; if (s) g.animal.placeOnSite(s); else g.placeAtStart(g.animal);
+    this.track({ dispose: () => { K.unhatch(); K.placeRival(); } });
+  }
+  kookaDawnClock() { const g = this.g; g.clock.set(g.clock.sunrise - 0.05, g.storyDef?.scale ?? 40); g.applyLighting(); }
+  // the nearest good hunting perch (one not found before, if asked): in the territory, or round about when far from it
+  huntPerch(fresh = false) {
+    const g = this.g, a = g.animal, K = g.kookas, L = g.rec().stats.huntPerches || [], keep = s => s.id !== a.site?.id && (!fresh || !L.includes(s.id));
+    let list = Math.hypot(a.pos.x - K.home.x, a.pos.z - K.home.z) < 200 ? K.perches.filter(keep) : []; if (!list.length) list = huntPerchesNear(g.env, a.pos.x, a.pos.z, 80).filter(keep);
+    return list.sort((u, v) => u.top.distanceTo(a.pos) - v.top.distanceTo(a.pos))[0] || null;
+  }
+  // put prey out in the grass in view of a perch (stories make sure there is something to hunt)
+  plantNear(kind, s, life = 25) { const g = this.g; for (let k = 0; k < 14; k++) { const yaw = s.yaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.3, d = 4.5 + (k % 4) * 1.2, x = s.top.x - Math.sin(yaw) * d, z = s.top.z - Math.cos(yaw) * d; if (g.prey.ok(x, z)) return g.prey.plant(kind, x, z, life); } return null; }
+  kookaPrey() { const g = this.g, a = g.animal, s = a.state === 'perch' && a.site && !a.site.nest ? a.site : this.huntPerch(); if (!s) return; for (const k of ['beetle', 'grasshopper', 'worm']) this.plantNear(k, s, 25); }
+  kookaSkink() { const g = this.g, a = g.animal, s = a.state === 'perch' && a.site && !a.site.nest ? a.site : this.huntPerch(); if (s) this.skink = this.plantNear('skink', s, 40); }
+  kookaRival() { this.g.kookas.intrude(this.g.animal); }
+  // weeks later: the chicks have hatched in the hollow the family chose, and the parents bring them food
+  kookaHatch() { const g = this.g, K = g.kookas; g.timeCard?.('Weeks later…'); g.clock.set(9.2, g.storyDef?.scale ?? 40); g.applyLighting(); K.hatch(K.nest); g.dropCatch(); this.track({ dispose: () => K.unhatch() }); g.hud.toast('Three chicks are begging in the nest. Everyone in the family helps to feed them.', 3600); }
+  sectorTarget(f) { const g = this.g, a = g.animal, K = g.kookas, done = f.kSectors || new Set(); return K.sectors.map((p, i) => ({ ...p, i })).filter(p => !done.has(p.i) && p.i !== K.sectorOf(a.pos.x, a.pos.z)).sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z))[0] || null; }
+  nestTarget() { const g = this.g, a = g.animal; const n = g.kookas.nests.list.filter(x => !x.inspected).sort((u, v) => u.top.distanceTo(a.pos) - v.top.distanceTo(a.pos))[0]; return n ? n.entrance : null; }
   /* ---------------- possum (Night Out) */
   possumNight() { const g = this.g; g.possums.reset(); g.placeAtStart(g.animal); }
   // the neighbour whose patch the chapter asks you to get past: the one whose den is nearest yours
-  possumNeighbour() { const g = this.g, d0 = g.possums.playerDen; return g.possums.list.slice().sort((u, v) => u.brain.den.top.distanceTo(d0.top) - v.brain.den.top.distanceTo(d0.top))[0] || null; }
+  possumNeighbour() { const g = this.g, d0 = g.possums.playerDen; if (!d0) return g.possums.list[0] || null; return g.possums.list.slice().sort((u, v) => u.brain.den.top.distanceTo(d0.top) - v.brain.den.top.distanceTo(d0.top))[0] || null; }
   // the night has passed: the chapter moves the clock on to just before dawn
   possumDawn() { const g = this.g; g.clock.set(g.clock.sunrise - 0.8, 40); g.applyLighting(); }
   // the nearest of these possum foods in a tree with branches it can climb out on to

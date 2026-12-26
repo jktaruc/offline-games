@@ -3,22 +3,23 @@
 // None of this is a magic upgrade. Skill effects stay within a few percent per level, as practice would give.
 
 export const SKILLS = {
-  flight: { label: 'Flight efficiency', unit: 'km flown', steps: [0, 2, 6, 15, 30, 60], effect: l => `flapping costs ${3 * l}% less energy`, only: ['cockatoo', 'flyingfox', 'duck', 'ibis'] },
-  landing: { label: 'Landing precision', unit: 'landings', steps: [0, 5, 15, 40, 80, 150], effect: l => `spot landing branches ${2 * l} m further away`, only: ['cockatoo', 'flyingfox', 'duck', 'ibis'] },
+  flight: { label: 'Flight efficiency', unit: 'km flown', steps: [0, 2, 6, 15, 30, 60], effect: l => `flapping costs ${3 * l}% less energy`, only: ['cockatoo', 'flyingfox', 'duck', 'ibis', 'kookaburra'] },
+  landing: { label: 'Landing precision', unit: 'landings', steps: [0, 5, 15, 40, 80, 150], effect: l => `spot landing branches ${2 * l} m further away`, only: ['cockatoo', 'flyingfox', 'duck', 'ibis', 'kookaburra'] },
   foraging: { label: 'Foraging', unit: 'feeds', steps: [0, 3, 10, 25, 50, 100], effect: l => `feed ${6 * l}% faster and get ${5 * l}% more from each feed` },
   knowledge: { label: 'Knowing the place', unit: 'places and food spots found', steps: [0, 3, 8, 15, 25, 40], effect: l => `senses reach ${7 * l}% further` },
   social: { label: 'Social confidence', unit: 'calls answered', steps: [0, 2, 6, 15, 30, 60], effect: l => `others answer from ${8 * l} m further away` },
   swimming: { label: 'Swimming efficiency', unit: '100 m paddled', steps: [0, 3, 8, 20, 40, 80], effect: l => `paddle ${3 * l}% faster for the same effort`, only: ['duck'] },
+  hunting: { label: 'Hunting', unit: 'catches', steps: [0, 3, 10, 25, 50, 100], effect: l => `spot prey ${6 * l}% faster and catch it ${10 * l}% further off-centre`, only: ['kookaburra'] },
   climbing: { label: 'Climbing', unit: 'leaps and canopy crossings', steps: [0, 3, 10, 25, 50, 100], effect: l => `climb and run the branches ${3 * l}% faster`, only: ['possum'] },
 };
 export const skillLevel = (k, xp = 0) => { const s = SKILLS[k].steps; let l = 0; while (l + 1 < s.length && xp >= s[l + 1]) l++; return l; };
 export function skillMods(skills = {}) {
   const L = k => skillLevel(k, skills[k]);
-  return { flapCost: 1 - 0.03 * L('flight'), rangeAdd: 2 * L('landing'), feedTime: 1 - 0.06 * L('foraging'), gain: 1 + 0.05 * L('foraging'), sense: 1 + 0.07 * L('knowledge'), joinRange: 60 + 8 * L('social'), swim: 1 + 0.03 * L('swimming'), climb: 1 + 0.03 * L('climbing') };
+  return { flapCost: 1 - 0.03 * L('flight'), rangeAdd: 2 * L('landing'), feedTime: 1 - 0.06 * L('foraging'), gain: 1 + 0.05 * L('foraging'), sense: 1 + 0.07 * L('knowledge'), joinRange: 60 + 8 * L('social'), swim: 1 + 0.03 * L('swimming'), climb: 1 + 0.03 * L('climbing'), spot: 1 + 0.06 * L('hunting'), huntR: 1 + 0.1 * L('hunting') };
 }
 
 // Field notes. `species` limits a note to one animal's notebook; `src` is shown as the source.
-const CPL = 'Centennial Parklands (Greater Sydney Parklands)', DU = 'Ducks Unlimited', MLIB = 'Macaulay Library (Cornell Lab of Ornithology)', SADEW = 'South Australian Department for Environment and Water', NPWS = 'NSW National Parks and Wildlife Service', AM = 'Australian Museum', BL = 'BirdLife Australia', CW = 'ClimateWatch', NSWE = 'NSW Department of Climate Change, Energy, the Environment and Water', FOM = 'Field of Mars Environmental Education Centre', NZB = 'New Zealand Birds Online', MV = 'Museums Victoria', CSIRO = 'CSIRO', UOW = 'Australian Museum and University of Wollongong research', PARK = 'The park’s biodiversity strategy', AMB = 'Australian Museum (Sydney’s wild mammals)', PARK2 = 'The park managers’ nature strategy (2026)', NPA = 'National Parks Association of NSW', URB = 'Baxter-Gilbert, Riley and Whiting (2019), Behavioral Ecology and Sociobiology';
+const CPL = 'Centennial Parklands (Greater Sydney Parklands)', DU = 'Ducks Unlimited', MLIB = 'Macaulay Library (Cornell Lab of Ornithology)', SADEW = 'South Australian Department for Environment and Water', NPWS = 'NSW National Parks and Wildlife Service', AM = 'Australian Museum', BL = 'BirdLife Australia', CW = 'ClimateWatch', NSWE = 'NSW Department of Climate Change, Energy, the Environment and Water', FOM = 'Field of Mars Environmental Education Centre', NZB = 'New Zealand Birds Online', MV = 'Museums Victoria', CSIRO = 'CSIRO', UOW = 'Australian Museum and University of Wollongong research', PARK = 'The park’s biodiversity strategy', AMB = 'Australian Museum (Sydney’s wild mammals)', PARK2 = 'The park managers’ nature strategy (2026)', NPA = 'National Parks Association of NSW', URB = 'Baxter-Gilbert, Riley and Whiting (2019), Behavioral Ecology and Sociobiology', NSWEK = 'NSW Environment and Heritage (native animal facts)', PKA = 'Parks Australia (Booderee National Park)', SDZ = 'San Diego Zoo Wildlife Alliance', WV = 'Wildlife Victoria', COUNCIL = 'The local council’s guide to hollows and nest boxes';
 export const NOTES = {
   // grey-headed flying-fox
   ff_species: { species: 'flyingfox', cat: 'Species', title: 'Grey-headed flying-fox', text: 'Australia’s largest native bat, with a wingspan of up to about 1 m. It has a grey head, a rusty red-brown collar and fur down to its ankles.', src: NPWS },
@@ -73,6 +74,20 @@ export const NOTES = {
   dr_night: { species: 'waterdragon', cat: 'Behaviour', title: 'A place for the night', text: 'At night water dragons shelter in trees, in a burrow, or floating in the water with just their nostrils showing.', src: NPA },
   dr_winter: { species: 'waterdragon', cat: 'Life', title: 'Winter burrows', text: 'In the colder months water dragons dig burrows, seal the entrance with soil and slow right down. This is called brumation.', src: FOM },
   dr_urban: { species: 'waterdragon', cat: 'Ecology', title: 'Bold city dragons', text: 'Researchers who raised water dragons from eggs found that young from city populations were bolder, even without ever having lived in a city.', src: URB },
+  // laughing kookaburra
+  kb_species: { species: 'kookaburra', cat: 'Species', title: 'Laughing kookaburra', text: 'The largest of the kingfishers: off-white below, brown on the back and wings, with a dark brown stripe through the eye and a long, strong bill.', src: `${AM}; ${NPWS}` },
+  kb_laugh: { species: 'kookaburra', cat: 'Behaviour', title: 'Not really laughing', text: 'The famous cackle is a territorial call that warns other kookaburras to stay away. It is often sung in chorus.', src: AM },
+  kb_dawn: { species: 'kookaburra', cat: 'Behaviour', title: 'First light and dusk', text: 'Kookaburras can be heard at any time of day, but most often shortly after dawn and from sunset to dusk.', src: PKA },
+  kb_pounce: { species: 'kookaburra', cat: 'Behaviour', title: 'Wait and pounce', text: 'A kookaburra takes up a post with a good view and waits. When prey appears, it drops straight down from its perch, wings back, with its bill ready.', src: NSWEK },
+  kb_bash: { species: 'kookaburra', cat: 'Behaviour', title: 'A good whack', text: 'Small prey is swallowed whole. Larger prey is beaten against the ground or a branch before it is swallowed.', src: AM },
+  kb_diet: { species: 'kookaburra', cat: 'Food', title: 'What kookaburras eat', text: 'Mostly insects, worms and crustaceans, and sometimes small snakes, mammals, frogs and birds.', src: AM },
+  kb_family: { species: 'kookaburra', cat: 'Behaviour', title: 'Family helpers', text: 'Kookaburras live in family groups: a mating pair and several helpers, usually young from earlier seasons, who help with feeding and protection.', src: WV },
+  kb_territory: { species: 'kookaburra', cat: 'Behaviour', title: 'Home all year', text: 'A family keeps the same territory all year round, and gathers to announce its boundaries with its calls.', src: SDZ },
+  kb_nest: { species: 'kookaburra', cat: 'Life', title: 'Hollows and termite nests', text: 'The nest is a bare chamber in a tree hollow, or a burrow dug into a termite mound up in a tree.', src: `${AM}; ${CPL}` },
+  kb_local: { species: 'kookaburra', cat: 'Ecology', title: 'Hollow users', text: 'Around here the laughing kookaburra is one of the native birds that depend on tree hollows. Termite nests in the trees are favoured by local kookaburras too.', src: COUNCIL },
+  kb_chicks: { species: 'kookaburra', cat: 'Life', title: 'Everyone helps', text: 'The female lays up to 3 eggs. Raising the young is a family affair: every bird in the group cares for them, and young birds can stay with the family for up to 4 years.', src: NPWS },
+  kb_season: { species: 'kookaburra', cat: 'Life', title: 'Breeding season', text: 'Kookaburras breed from August to January. Pairs are believed to stay together for life.', src: AM },
+  kb_feeding: { species: 'kookaburra', cat: 'Ecology', title: 'Please don’t feed them', text: 'Kookaburras sometimes try to join a picnic. Feeding them does them no good: they come to rely on people, then struggle in winter when fewer visitors come.', src: PKA },
   // common brushtail possum
   pm_species: { species: 'possum', cat: 'Species', title: 'Common brushtail possum', text: 'A silver-grey marsupial with a bushy tail, pointed ears and a pink nose. It is probably the best known possum in Sydney, because it has adapted to living around people.', src: AM },
   pm_city: { species: 'possum', cat: 'Ecology', title: 'Living with people', text: 'The brushtail and ringtail possums are the only marsupials that live in Sydney’s urban areas in reasonable numbers.', src: AMB },
@@ -108,6 +123,13 @@ export const MASTERY = {
     { id: 'feeds', label: 'Feeds', tiers: [5, 25, 60], value: r => r.stats.feeds || 0 },
     { id: 'lab', label: 'Flight Lab medal', tiers: [1, 2, 3], value: r => ({ Bronze: 1, Silver: 2, Gold: 3 })[r.records.lab?.medal] || 0, fmt: v => ['none', 'bronze', 'silver', 'gold'][v] },
     { id: 'story', label: 'River Morning runs completed', tiers: [1, 3, 6], value: r => r.story?.riverMorning?.wins || 0 },
+  ],
+  kookaburra: [
+    { id: 'catches', label: 'Prey caught by pouncing', tiers: [5, 25, 80], value: r => r.stats.catches || 0 },
+    { id: 'perches', label: 'Hunting perches found', tiers: [3, 10, 25], value: r => (r.stats.huntPerches || []).length },
+    { id: 'choruses', label: 'Family choruses', tiers: [3, 15, 40], value: r => r.stats.choruses || 0 },
+    { id: 'rivals', label: 'Intruders seen off', tiers: [1, 5, 15], value: r => r.stats.rivals || 0 },
+    { id: 'story', label: 'Home Ground runs completed', tiers: [1, 3, 6], value: r => r.story?.homeGround?.wins || 0 },
   ],
   waterdragon: [
     { id: 'basks', label: 'Basks in the sun', tiers: [3, 15, 50], value: r => r.stats.basks || 0 },

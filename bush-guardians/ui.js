@@ -264,7 +264,7 @@ function finishRun(){
   (r.day?'<p class="tone">Daily score · '+dailyScore(r)+' · Best '+profile.daily[r.day.stamp].score+'</p>':'')+
   (r.awards.length?'<p class="tone">Badges earned · '+r.awards.join(' · ')+'</p>':'')+
   weeklyReport(r)+routeReport(r)+legacyResults(r)+(r.fusion?.active.length?'<p class="tone">Forged · '+r.fusion.active.map(i=>recipes[i].name).join(' · ')+'</p>':'')+missionResults(r)+
-  primary(r.week?'Retry weekly boss':r.day?'Retry daily trail':'Retry','again')+
+  primary(r.week?'Retry weekly boss':r.day?'Retry daily trail':w?'Play again':'Retry','again')+
   (r.week||r.day?'':flex(button('Change guardian','change','minor mini')))+
   flex(button('Missions','missions')+button('Sanctuary','camp')+button('Main menu','home'));
  popup('end',w?'Dawn breaks!':'Night falls',stack(body),{

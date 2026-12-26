@@ -8,8 +8,8 @@
 //   Competition: food is contested. Each ibis has a dominance score; at a bin or a patch already taken, the stronger
 //   bird raises its wings, croaks and the other gives way. A player ibis that displays (Call) holds its ground.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { seeded } from './ecology.js?v=e9178afdc7';
-import { Animal } from './movement.js?v=e9178afdc7';
+import { seeded } from './ecology.js?v=91427e7741';
+import { Animal } from './movement.js?v=91427e7741';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 

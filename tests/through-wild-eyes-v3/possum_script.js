@@ -37,7 +37,7 @@
     const lt = a.branch.leapTarget(a, E); g.onAction('primary-down'); g.step(40);
     log.push(['cross', story(), { gap: +bd.toFixed(2), target: lt && lt.tree, landed: a.site?.tree, crossings: f.count.crossTree || 0 }]);
     // get past the neighbour's tree on the ground and away again
-    const nb = g.possums.list[0], tr = g.possums.territory(nb); toGround();
+    const nb = g.kit.possumNeighbour(), tr = g.possums.territory(nb); toGround();
     const away = new V(a.pos.x - tr.x, 0, a.pos.z - tr.z).normalize(); runTo(tr.x + away.z * 10, tr.z - away.x * 10, 1.5); runTo(tr.x - away.x * 30, tr.z - away.z * 30, 2);
     log.push(['neighbour', story(), { passed: f.count.passedNeighbour || 0, disputes: f.disputes || 0 }]);
     // something sweet: run to a flowering gum (or a fig), climb into it and feed

@@ -1,12 +1,13 @@
 // Data-driven species definitions. Movement components read these numbers; they do not hard-code any animal.
 // Values marked (ref) come from published sources (see docs/SPECIES_DESIGN.md). Other values are gameplay tuning
 // chosen to make the motion read correctly, and are labelled as such in the docs.
-import { makeCockatoo } from './models/cockatoo.js?v=e9178afdc7';
-import { makeFlyingFox } from './models/flyingfox.js?v=e9178afdc7';
-import { makeDuck } from './models/duck.js?v=e9178afdc7';
-import { makeIbis } from './models/ibis.js?v=e9178afdc7';
-import { makePossum } from './models/possum.js?v=e9178afdc7';
-import { makeDragon } from './models/dragon.js?v=e9178afdc7';
+import { makeCockatoo } from './models/cockatoo.js?v=91427e7741';
+import { makeFlyingFox } from './models/flyingfox.js?v=91427e7741';
+import { makeDuck } from './models/duck.js?v=91427e7741';
+import { makeIbis } from './models/ibis.js?v=91427e7741';
+import { makePossum } from './models/possum.js?v=91427e7741';
+import { makeDragon } from './models/dragon.js?v=91427e7741';
+import { makeKookaburra } from './models/kookaburra.js?v=91427e7741';
 
 export const SPECIES = {
   cockatoo: {
@@ -100,8 +101,25 @@ export const SPECIES = {
     diet: ['eucalypt leaves', 'blossom', 'fruit', 'buds', 'almost anything in suburbia'], habitats: ['tree canopies', 'tree hollows (daytime dens)', 'house roofs'],
     progression: ['Juvenile', 'Independent possum', 'Skilled climber', 'Established home range', 'Parent'],
   },
-  // planned species: shown in the picker so the roadmap is visible; not playable yet
-  kookaburra: { id: 'kookaburra', name: 'Laughing kookaburra', sci: 'Dacelo novaeguineae', status: 'planned', phase: 7, blurb: 'Perch-and-pounce hunting and family groups.' },
+  kookaburra: {
+    id: 'kookaburra', name: 'Laughing kookaburra', sci: 'Dacelo novaeguineae', darug: '', status: 'playable',
+    blurb: 'A big kingfisher that hunts from a perch: sit still, watch the ground, then drop on to its prey. Lives in a family group that laughs together to hold its territory.',
+    make: detail => makeKookaburra(detail),
+    size: { length: 0.44, span: 0.65, mass: 0.35, eye: 0.2 },        // up to about 45 cm bill to tail (ref)
+    schedule: 'diurnal', startTime: 'morning', social: 'family group', calls: 'laugh', hunter: true,
+    movement: ['flight', 'perch', 'watch', 'pounce', 'ground (hops)', 'bash'],
+    camera: { fov: 64, dist: 1.6, height: 0.36, near: 1.3, first: 0.2, cine: 5 },
+    flight: {                                                        // short flights from perch to perch: quick wingbeats and glides (gameplay tuning)
+      cruise: 11, glide: 9, max: 19, min: 4, accel: 3, climb: 3.8, sink: 1.4, dive: 7, zoom: 0.9,
+      turn: 2.2, bank: 1.15, flapHz: 4.5, takeoff: { from: ['perch', 'ground'], v: 5, vy: 3.2, boost: 0.5 },
+      land: 'top', range: 40, cost: { flap: 0.55, glide: 0.06 }, inertia: 1,
+    },
+    ground: { walk: 0.45, run: 1.0, turn: 2.6, gait: 'hop' },
+    perch: { contact: 'top', sidle: 0.3, hop: 2.8, minR: 0.015 },
+    pounce: { steer: 3.2, catchR: 0.5, minDrop: 1.2 },                // dive steering (m/s of aim shift), catch radius (m); gameplay tuning
+    diet: ['insects (beetles, grasshoppers)', 'worms', 'small lizards and snakes', 'frogs, crustaceans, small mammals and birds'], habitats: ['open woodland and parks with tall trees', 'low perches over open ground (hunting)', 'tree hollows and termite nests (nesting)'],
+    progression: ['Fledgling', 'Young helper', 'Skilled hunter', 'Territory holder', 'Breeding bird'],
+  },
   waterdragon: {
     id: 'waterdragon', name: 'Eastern water dragon', sci: 'Intellagama lesueurii lesueurii', darug: 'deregal (lizard)', status: 'playable',
     blurb: 'A riverbank lizard that lives by the sun: bask to warm up, cool off in the water, dive and stay under when disturbed, and keep still to go unseen.',

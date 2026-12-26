@@ -14,8 +14,10 @@ three parts:
 | Grey-headed flying-fox | **Established resident.** A breeding camp on the Parramatta River banks, 5,000–10,000 bats with influxes up to 20,000. It is the only threatened animal recorded in the park, noted since 1798. | Greater Sydney Parklands camp page; Sydney.com listing; park natural-heritage page (camp in the north-east corner) |
 | Sulphur-crested cockatoo | **Very likely present; no park-specific record cited yet.** Common across Sydney. Recorded at nearby Lake Parramatta Reserve (eBird checklist, June 2024) and in City of Parramatta eDNA surveys. | eBird hotspot list; City of Parramatta eDNA detection list. *A Parramatta Park survey record should be added before the game calls it a park resident.* |
 | Pacific black duck | **Present; numbers not documented.** A Pacific black duck × mallard hybrid is photographed at the park (Macaulay Library) and listed on an iNaturalist checklist for the park and surrounds. The species is on the Parramatta checklist (Avibase) and is the most familiar duck on Sydney's ponds (Centennial Parklands). The park's biodiversity strategy (2015) does not name it; it names domestic mallards as a nuisance species. | Macaulay Library ML224013311; iNaturalist "Parramatta Park and surrounds" checklist; Avibase Parramatta checklist; Centennial Parklands |
-| Australian white ibis, laughing kookaburra (planned) | Ibis: overabundant in the park (biodiversity strategy). Kookaburra: recorded in nearby reserves | Parramatta Park Biodiversity Strategy; eBird hotspot lists |
-| Common brushtail possum, eastern water dragon (planned) | Not yet researched | — |
+| Australian white ibis | Overabundant in the park (biodiversity strategy) | Parramatta Park Biodiversity Strategy |
+| Common brushtail possum | Not confirmed by the park's own sources; one of only two marsupials living in Sydney's urban areas in reasonable numbers | Australian Museum |
+| Eastern water dragon | **Confirmed.** Visitors see them; they shelter in the riverside vegetation near The Crescent | Park environment page; Nature Positive Strategy (2026) |
+| Laughing kookaburra | **Present in the area; not named by the park's own sources.** Listed by the City of Parramatta among the area's hollow-dependent native birds; listed along the river in the Parramatta River Regional Park plan; on the iNaturalist "Parramatta Park and surrounds" checklist with recent records; recorded at nearby Lake Parramatta Reserve (eBird, June 2024), where the council notes termite nests are favoured by kookaburras. The park's biodiversity strategy does not name it. | City of Parramatta nest boxes and hollows page; Parramatta River Regional Park plan of management; iNaturalist checklist; eBird; Lake Parramatta Reserve booklet |
 
 The in-game text describes only the flying-fox camp as a park fact. The cockatoo's and the duck's text describe the
 species in general; the duck's "Mixed ancestry" note says hybrids have been photographed here, which the Macaulay
@@ -221,13 +223,39 @@ bolder (Baxter-Gilbert, Riley and Whiting 2019).
 
 **Not yet:** winter burrows, nesting, the Life Story.
 
-## Planned species (Phase 7, next)
+## Laughing kookaburra (*Dacelo novaeguineae*)
 
-Each will get its own movement component, so none of them is a reskin:
+**Presence:** in the area (see the table above). In-game text describes kookaburras in general and never says they are
+established residents of this park; the "hollow users" note says the species is one of the area's hollow-dependent
+native birds and that local kookaburras favour termite nests, which the council's pages support.
 
-- **Kookaburra:** perch-and-pounce.
+**Facts used:** the largest kingfisher; off-white below faintly barred with dark brown, brown back and wings, a
+conspicuous dark brown eye-stripe; feeds mostly on insects, worms and crustaceans, also small snakes, mammals, frogs
+and birds; pounces on prey from a perch; small prey swallowed whole, larger prey beaten against the ground or a branch;
+the cackle is a territorial call, often sung in chorus; breeds August to January, believed to pair for life; nests in
+a bare chamber in a tree hollow or a burrow in an arboreal termite mound; helpers (usually young of the previous one or
+two years) share all parenting duties (Australian Museum). Wait-and-pounce from a post with a good view, dropping
+straight down with the wings back (NSW Environment and Heritage). Heard most often shortly after dawn and from sunset to
+dusk; please don't feed them, they come to depend on people and suffer in winter (Parks Australia, Booderee). Up to 3
+eggs; every bird in the group cares for the young; adolescents can stay with the family for up to 4 years (NSW
+National Parks). The same territory all year, announced by the family calling together (San Diego Zoo Wildlife
+Alliance). Family groups of a mating pair and helpers (Wildlife Victoria). Nests in hollows or termite nests; in
+Centennial Park often in the crowns of Canary Island date palms (Centennial Parklands). Up to 45 cm (Museums Victoria).
 
-Each must have its park presence confirmed before its in-game text claims it lives there.
+**Gameplay adaptations:**
+
+| Value | Game | Note |
+|---|---|---|
+| Spotting prey | about 1 s of watching once a prey animal is out, in a wide arc ahead | A game visualisation (gold ring) |
+| Watching range | 6 m + 1.6 × height above the ground, up to 24 m | Tuning: higher perches see further |
+| Dive steering | up to 2.4 m of aim shift, 3.2 m/s | Tuning |
+| Catch radius | 0.5 m (+10% per Hunting level) | Tuning |
+| Territory | 110 m radius, six parts for patrols | Real territories are about 16 to 244 ha; this is smaller to fit the park |
+| Family size | 2 to 4 birds by preset | Real groups have a pair and up to about six helpers |
+| Flight | cruise 11 m/s, short flights | Tuning |
+| Breeding | a time skip ("Weeks later") | The story compresses a season |
+
+**Not yet:** snakes as prey, fledglings learning to laugh, the Life Story.
 
 ## Sources
 
@@ -275,3 +303,15 @@ Each must have its park presence confirmed before its in-game text claims it liv
 - National Parks Association of NSW, The Dragons Among Us (2016): https://npansw.org.au/2016/06/16/the-dragons-among-us/
 - Baxter-Gilbert J, Riley JL, Whiting MJ (2019) Bold New World: urbanization promotes an innate behavioral trait in a lizard. Behavioral Ecology and Sociobiology: https://link.springer.com/10.1007/s00265-019-2713-9
 - Greater Sydney Parklands, Parramatta Park environment: https://www.greatersydneyparklands.nsw.gov.au/parramatta-park-environment-and-nature
+- Australian Museum, Laughing Kookaburra: https://australian.museum/learn/animals/birds/laughing-kookaburra/
+- NSW Environment and Heritage, Laughing kookaburra: https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/birds/laughing-kookaburra
+- NSW National Parks, Kookaburra: https://www.nationalparks.nsw.gov.au/plants-and-animals/kookaburra
+- Parks Australia, Booderee National Park, Kookaburra: https://parksaustralia.gov.au/booderee/discover/nature/birds/kookaburra
+- Centennial Parklands, Laughing Kookaburra: https://www.centennialparklands.com.au/visit/environment/birds/laughing-kookaburra
+- Wildlife Victoria, Laughing kookaburra: https://wildlifevictoria.org.au/learn/native-species-post/laughing-kookaburra/
+- San Diego Zoo Wildlife Alliance, Laughing kookaburra: https://animals.sandiegozoo.org/node/119
+- Museums Victoria, Laughing Kookaburra: https://collections.museumsvictoria.com.au/species/8174
+- City of Parramatta, Nest boxes and artificial hollows: https://www.cityofparramatta.nsw.gov.au/environment/natural-areas/wildlife/nest-boxes-and-artificial-hollows
+- City of Parramatta, Lake Parramatta Reserve booklet: https://www.cityofparramatta.nsw.gov.au/files/assets/public/v/1/environment/natural-areas/lake-parramatta-reserve-booklet.pdf
+- NSW National Parks, Parramatta River Regional Park plan of management: https://nswdpe.intersearch.com.au/nswdpejspui/bitstream/1/13826/1/parramatta-river-regional-park-plan-of-management-150150.pdf
+- Reyer HU, Schmidl D (1988) Helpers have little to laugh about: group structure and vocalisation in the laughing kookaburra. Emu 88(3): https://www.publish.csiro.au/MU/MU9880150

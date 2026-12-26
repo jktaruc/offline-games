@@ -3,7 +3,8 @@
 //   flying-fox camp — high squabbling chirps;
 //   wingbeats — filtered noise pulses at the species' beat rate (feathers whoosh; the bat's membrane makes a softer, lower flap);
 //   world — a dog's bark, distant thunder and rain (Phase 5);
-//   duck quacks, duckling peeps and whistling duck wingbeats (Phase 6).
+//   duck quacks, duckling peeps and whistling duck wingbeats (Phase 6);
+//   the kookaburra's laugh: low chuckles that rise into a loud, rapid 'ha-ha-ha' and fall away again (Phase 7).
 // Volume groups: ambience (park ambience from v3), effects (wings, grips, steps) and calls. There is no music.
 export class Voices {
   constructor(amb) { this.amb = amb; this.levels = { effects: 0.8, calls: 0.8 }; }
@@ -27,6 +28,7 @@ export class Voices {
     if (species === 'cockatoo') this.burst({ f: 900, q: 0.7, dur: 0.13, vol: 0.05 * strength, sweep: 0.5 });
     else if (species === 'duck') this.burst({ f: 1500, q: 1.4, dur: 0.07, vol: 0.04 * strength, sweep: 0.7 });   // quick, whistling duck wingbeats
     else if (species === 'ibis') this.burst({ f: 520, q: 0.8, dur: 0.24, vol: 0.055 * strength, sweep: 0.55 });  // big, slow, soft wingbeats
+    else if (species === 'kookaburra') this.burst({ f: 1050, q: 0.8, dur: 0.1, vol: 0.045 * strength, sweep: 0.55 });   // quick, whirring beats
     else this.burst({ f: 340, q: 0.9, dur: 0.2, vol: 0.06 * strength, type: 'lowpass', sweep: 0.6 });
   }
   screech(pan = 0, vol = 1) {                         // cockatoo: harsh noisy screech with a downward sweep
@@ -50,7 +52,7 @@ export class Voices {
   }
   grip() { this.burst({ f: 1800, q: 3, dur: 0.06, vol: 0.05 }); this.burst({ f: 500, q: 1, dur: 0.18, vol: 0.04, when: 0.03 }); }
   leaves() { this.burst({ f: 3000, q: 0.5, dur: 0.35, vol: 0.035, type: 'highpass' }); }
-  step(species) { this.burst({ f: species === 'cockatoo' ? 1200 : species === 'duck' ? 500 : species === 'ibis' ? 420 : 700, q: 2, dur: 0.05, vol: 0.025 }); }
+  step(species) { this.burst({ f: species === 'cockatoo' ? 1200 : species === 'duck' ? 500 : species === 'ibis' ? 420 : species === 'kookaburra' ? 950 : 700, q: 2, dur: 0.05, vol: 0.025 }); }
   // Australian white ibis: a drawn-out, guttural croak (a pulsed, low, rough grunt; a stylised approximation)
   croak(vol = 1, pan = 0) {
     const c = this.ctx, b = this.bus('calls'); if (!c || !b) return; const t = c.currentTime, d = 0.75 + Math.random() * 0.3, f = 125 + Math.random() * 25;
@@ -74,6 +76,22 @@ export class Voices {
     o.connect(g).connect(fl).connect(env); let out = env; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; env.connect(p); out = p; } out.connect(b);
     for (const x of [o, am]) { x.start(t); x.stop(t + d + 0.05); }
     this.burst({ f: 3500, q: 0.7, dur: 0.35, vol: 0.05 * vol, type: 'highpass', when: d * 0.65 });   // the hiss
+  }
+  // laughing kookaburra: a stylised laugh. A run of short, harsh notes: slow low chuckles that speed up and rise into
+  // a loud 'ha-ha-ha', then fall away into chuckles again. `pitch` varies it per bird; `len` scales its length.
+  laugh(vol = 1, pan = 0, pitch = 1, len = 1) {
+    const c = this.ctx, b = this.bus('calls'); if (!c || !b) return; const t0 = c.currentTime + 0.02, N = Math.round(20 * len), fl = c.createBiquadFilter(), env = c.createGain();
+    fl.type = 'bandpass'; fl.frequency.value = 1500 * pitch; fl.Q.value = 0.9; env.gain.value = 1;
+    let out = env; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; env.connect(p); out = p; } fl.connect(env); out.connect(b);
+    let t = t0;
+    for (let i = 0; i < N; i++) {
+      const u = i / (N - 1), peak = Math.sin(Math.PI * Math.min(1, u * 1.15)), f = (430 + 900 * peak) * pitch * (0.96 + Math.random() * 0.08), d = 0.07 + 0.06 * (1 - peak), gap = 0.05 + 0.13 * (1 - peak);
+      const o = c.createOscillator(), g = c.createGain(), n = this.noise(), ng = c.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.15, t); o.frequency.exponentialRampToValueAtTime(f * 0.78, t + d);
+      const v = (0.05 + 0.15 * peak) * vol; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      ng.gain.value = 0.35; o.connect(g); n.connect(ng).connect(g); g.connect(fl);
+      o.start(t); o.stop(t + d + 0.02); n.start(t, Math.random() * 0.5); n.stop(t + d + 0.02); t += d + gap;
+    }
   }
   rummage() { for (let i = 0; i < 4; i++) this.burst({ f: 2200 + Math.random() * 1800, q: 0.8, dur: 0.12, vol: 0.03, type: 'highpass', when: i * 0.16 + Math.random() * 0.05 }); }   // plastic and paper rustle
   // Pacific black duck: a loud, nasal quack, often in a falling series (a stylised approximation)

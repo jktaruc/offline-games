@@ -257,6 +257,39 @@ Department of Climate Change, Energy, the Environment and Water).
 **Ibis.** Until Phase 7 the shared park's ibis were moved round picnics at runtime. Since Phase 7 the game's own AI
 ibis (below) do this, and the shared park's ibis are hidden.
 
+### Kookaburras and their prey (built in Phase 7)
+
+**Prey.** Worms, beetles, grasshoppers and skinks live in open ground near trees (in the park, dry, no roof, not
+within 1.8 m of a trunk, a tree within 22 m, fairly flat). They are generated per 24 m patch from a seed: 3 per patch
+inside the family's territory, 1–2 elsewhere, so a player who comes back finds the same patches. Each one hides for 3–9
+s, then comes out for about 3.5–7.5 s (worms longer after rain is not yet wired up). Worms stay put, beetles crawl
+(0.07 m/s), grasshoppers hop every 1.5–3.5 s, skinks scuttle in bursts; they stay within 2.2 m of their spot. A bird on
+the ground within 4 m, or a person or dog within 5 m, sends them into cover for 8–14 s; at night they stay hidden.
+When a dive starts at one: a skink darts 0.9–1.4 m 60% of the time, a grasshopper hops 0.6–1 m 40% of the time, and a
+worm pulls back if the dive takes longer than 0.95 s. A caught animal is replaced in its patch after 90–160 s; one that
+escaped hides for 15–30 s. Only prey within 46 m of the player is simulated, and only when the player is a kookaburra.
+
+**Spotting.** Perched and still for 0.8 s, the player's kookaburra spots active prey in a wide arc ahead (up to about
+96° each side of where it is looking) within 6 m + 1.6 × its height above the ground (up to 24 m), at least 1.2 m
+below. Spotting takes roughly a second, quicker for skinks and grasshoppers than for worms and beetles, and quicker
+close up. Marked prey stays marked until it has been in cover for 2.5 s.
+
+**The family.** 2 birds on Low, 3 on Medium and High, 4 on Ultra: a breeding pair and helpers. Each sits on a hunting
+perch in the territory (a branch 2.5–10 m up with open ground in at least three of eight directions at 7 m) for 4–40 s,
+then either drops on to a spot 3–9 m ahead (60%), sits on the ground 1.5–3.5 s and flies to another perch, or moves to
+another perch. At first light and towards dusk they laugh together once each day, the birds joining in turn 0.4 s
+apart; they also laugh when the player laughs within 70 m. At night they fly to the roost tree (a big gum near the
+middle with at least four branches 6–16 m up) and sit together. Once there are chicks, the parents (and sometimes a
+helper) take food to the nest after a catch. Beyond 110 m from the camera they update every third frame.
+
+**The neighbour.** One bird of the next family lives 118 m away. When the player's Home ground has fallen below 35
+(Free Roam and Survival, near the territory, at most every 4 minutes) it flies in and sits on a perch 30–90 m inside
+the territory, laughing every 12–22 s. Laughing within 16 m of it sends it home; after 3 minutes it goes home anyway
+and Home ground drops by 10.
+
+**Home ground** fades by 0.12 per second in daylight; perching in a part of the territory not visited for a minute adds
+14 (3 otherwise), a family chorus 10, seeing off an intruder 15.
+
 ### AI water dragons (built in Phase 7)
 
 A few dragons (2 on Low, 3 on Medium, 4 on High, 5 on Ultra) on bank spots (dry ground within 3 m of water) round

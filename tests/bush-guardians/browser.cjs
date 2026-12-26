@@ -122,7 +122,10 @@ async function check(browser,url,[width,height],embed=false){
   assert.equal(await el('h1').getAttribute('aria-pressed'),'true');
   await press('h2');await press('pick');await press('quick');await isPage('fight');
   await press('#pause');await tab.reload();await press('#begin');await press('go');
-  await finish(f,'won');
+  await finish(f,'won');await isPage('end');
+  await el('again').scrollIntoViewIfNeeded();await shot('win');
+  assert.equal(await el('#panel .primary').textContent(),'Play again');
+  assert.equal(await el('change').textContent(),'Change guardian');
   const won=await f.evaluate(()=>[profile.seeds,profile.runs,profile.quick]);
   await press('again');await isPage('fight');
   assert.deepEqual(await f.evaluate(()=>[run.hero,run.mode,run.wave,profile.seeds,profile.runs,profile.quick]),[2,'quick',0,...won]);

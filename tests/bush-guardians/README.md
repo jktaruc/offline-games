@@ -1,6 +1,6 @@
 # Bush Guardians — Rise of the Wild
 
-Ronin Lab • version 2.4 • single-player browser game
+Ronin Lab • version 2.7 • single-player browser game
 
 ## Start a run
 
@@ -37,6 +37,14 @@ node tests/bush-guardians/missions.cjs
 node tests/bush-guardians/crossroads.cjs
 node tests/bush-guardians/talents.cjs
 node tests/bush-guardians/balance.cjs
+node tests/bush-guardians/tuning.cjs
+node tests/bush-guardians/economy.cjs
+node tests/bush-guardians/difficulty.cjs story decent 25 fresh 90001
+node tests/bush-guardians/difficulty.cjs story clumsy 25 fresh 90001
+node tests/bush-guardians/difficulty.cjs story random 25 fresh 90001
+node tests/bush-guardians/difficulty.cjs wild decent 25 high 90001
+node tests/bush-guardians/difficulty.cjs legend decent 25 high 90001
+node tests/bush-guardians/difficulty.cjs legend clumsy 25 high 90001
 node tests/bush-guardians/play.cjs
 node tests/bush-guardians/play.cjs weeks
 node tests/bush-guardians/play.cjs quick,story,wild,legend idle,circle,hunt 6
@@ -46,6 +54,8 @@ node tests/bush-guardians/recruit.cjs
 node tests/bush-guardians/living.cjs
 node tests/bush-guardians/legacy.cjs
 node tests/bush-guardians/transfer.cjs
+# Requires Playwright and Chromium. Set PREVIOUS_DIST to the v2.6 game directory for a real upgrade.
+node tests/bush-guardians/update.cjs
 ```
 
 The offline test runs the service worker with an in-memory cache and refuses network access after installation. The smoke test checks all 30 evolution choices and serialisation during the last boss. The longer simulation runs six seeds per controller, mode and guardian. It uses scripted movement and a 30 Hz update rate. These checks do not establish device performance or human difficulty.

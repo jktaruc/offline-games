@@ -23,8 +23,21 @@ for(const [i,factor] of [1,1.15,1.30,1.45].entries()){
   const normal=runAt('story',i*5+stage),reference=runAt('story',i*5+stage,true);
   for(const t of [normal,reference]){t.clock=5;t.spawn=0;schedule(t)}
   assert.equal(normal.mobs.length-reference.mobs.length,[0,1,1,2][i]);
-  assert(normal.spawn>=reference.spawn)
+  assert.equal(normal.spawn,reference.spawn)
  }
+}
+// Legendary keeps its native spawn cadence and has no extra wave recovery.
+for(const [i,factor] of [1,1.05,1.10,1.15].entries()){
+ const normal=runAt('legend',i*5),reference=runAt('legend',i*5,true);
+ assert.equal(healthScale(normal),factor);
+ for(const r of [normal,reference]){r.clock=5;r.spawn=0;schedule(r)}
+ assert.equal(normal.spawn,reference.spawn);
+ const boss=runAt('legend',i*5+4).mobs[0];
+ const hp=enemies[biomes[i].boss][2]*(1.49+i*.14)*(1+i*.116+(i===3?.15:0))*factor;
+ close(boss.max,hp);assert.equal(boss.plates,Math.ceil(hp*.08));
+}
+for(const [mode,expected] of [['story',2],['legend',2],['wild',3]]){
+ const r=runAt(mode,6);r.p.hp=1;waveEnd(r);assert.equal(r.p.hp,expected)
 }
 for(const mode of ['story','quick','wild','legend']){
  for(const wave of [0,2,3,4,5,7,9,13,19]){

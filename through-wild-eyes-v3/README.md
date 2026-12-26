@@ -34,7 +34,8 @@ All are in `docs/`:
 | `js/camera.js`, `js/input.js`, `js/hud.js` | Cameras, input, HUD |
 | `js/save.js`, `js/sound.js` | Saves, synthesised animal sounds |
 | `js/ambient.js`, `js/lab.js` | Flying-fox camp and AI cockatoo flock; Flight Lab |
-| `js/models/` | Cockatoo (ported from Codex's prototype) and flying-fox (original) |
+| `js/ducks.js`, `js/ibises.js`, `js/possums.js`, `js/dragons.js`, `js/kookaburras.js` | AI ducks, ibis, possums and water dragons; the kookaburra family, its neighbour, nest candidates and the prey it hunts |
+| `js/models/` | Cockatoo (ported from Codex's prototype), and original models for the flying-fox, duck, ibis, possum, water dragon and kookaburra |
 
 The world itself is imported from `../parramatta-park-v3/js/park.js`; it is not copied.
 
