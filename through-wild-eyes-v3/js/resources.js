@@ -43,7 +43,15 @@ export class Resources {
   // seed: integer; anchors: { cockatoo:{x,z}, flyingfox:{x,z} } for placing some food within reach of where stories start
   place(seed, anchors, renew = 1) {
     let s = (seed % 2147483646) + 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    // Every replay replaces these locally owned meshes, buffers and scent sprite.
+    for (const o of this.group.children) {
+      if (o.isInstancedMesh) o.dispose();
+      o.geometry.dispose();
+      if (o.material.map) o.material.map.dispose();
+      o.material.dispose();
+    }
     this.renew = renew; this.nodes = []; this.group.clear();
+    this.patches = []; this.view = null;
     const env = this.env, W = this.W, trees = env.trees;
     const inPark = (x, z) => W.inPark(x, z) && !env.overWater(x, z);
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -139,8 +147,18 @@ export class Resources {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
     const make = (geo, mat, nodes, per, placeFn, colorFn) => {
       const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, nodes.length * per)); mesh.frustumCulled = false; mesh.castShadow = false;
-      const base = []; nodes.forEach((n, i) => { n.mesh = mesh; n.first = i * per; n.per = per; for (let k = 0; k < per; k++) { placeFn(n, k, v, q, sc); m.compose(v, q, sc); base.push(m.clone()); mesh.setMatrixAt(i * per + k, m); if (colorFn) mesh.setColorAt(i * per + k, colorFn(n, k, col)); } });
-      mesh.userData.base = base; this.group.add(mesh); return mesh;
+      nodes.forEach((n, i) => {
+        for (let k = 0; k < per; k++) {
+          placeFn(n, k, v, q, sc); m.compose(v, q, sc);
+          mesh.setMatrixAt(i * per + k, m);
+          if (colorFn) mesh.setColorAt(i * per + k, colorFn(n, k, col));
+        }
+      });
+      // Keep a compact source buffer for nearby patches. Bins never deplete.
+      if (per > 1) this.patches.push({ nodes, mesh, per, matrices: mesh.instanceMatrix.array.slice(),
+        colours: mesh.instanceColor && mesh.instanceColor.array.slice() });
+      mesh.count = nodes.length * per;
+      this.group.add(mesh); return mesh;
     };
     const bl = this.nodes.filter(n => n.kind === 'blossom'), fg = this.nodes.filter(n => n.kind === 'fig'), lw = this.nodes.filter(n => n.kind === 'lawn'), gn = this.nodes.filter(n => n.kind === 'gumnut'), wd = this.nodes.filter(n => n.kind === 'weed');
     const bn = this.nodes.filter(n => n.kind === 'bin'), st = this.nodes.filter(n => n.kind === 'sticks'), grb = this.nodes.filter(n => n.kind === 'grubs');
@@ -177,10 +195,27 @@ export class Resources {
     this.glow.frustumCulled = false; this.group.add(this.glow); this.glowBoost = 0; this.refreshGlow();
   }
   refreshGlow() { const c = this.glow.geometry.attributes.color; this.scented.forEach((n, i) => { const f = n.uses > 0 ? (n.kind === 'fig' ? [1, 0.6, 0.45] : [1, 0.95, 0.75]) : [0, 0, 0]; c.setXYZ(i, ...f); }); c.needsUpdate = true; }
-  showUses(n) {                                                 // hide eaten food in proportion
-    if (!n.mesh) return; const show = Math.ceil(n.per * n.uses / n.max), zero = new THREE.Matrix4().makeScale(0, 0, 0), B = n.mesh.userData.base;
-    for (let k = 0; k < n.per; k++) n.mesh.setMatrixAt(n.first + k, k < show ? B[n.first + k] : zero);
-    n.mesh.instanceMatrix.needsUpdate = true;
+  showUses() { this.view = null; }
+  // Keep the scent cloud and all resource positions, timers and targets active worldwide.
+  // Only the tiny individual seeds, petals, etc. beyond visual range are left out.
+  updateView(pos) {
+    if (this.view && this.view.distanceToSquared(pos) < 9) return;
+    this.view = pos.clone();
+    const distance = this.W.presetName === 'low' ? 64 : this.W.presetName === 'medium' ? 90 : 125;
+    for (const { nodes, mesh, per, matrices, colours } of this.patches) {
+      let count = 0;
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (!n.uses || (pos.x-n.x)**2 + (pos.z-n.z)**2 > (distance+n.r)**2) continue;
+        const first = i * per, size = Math.min(per, Math.ceil(per * n.uses / n.max));
+        mesh.instanceMatrix.array.set(matrices.subarray(first * 16, (first + size) * 16), count * 16);
+        if (colours) mesh.instanceColor.array.set(colours.subarray(first * 3, (first + size) * 3), count * 3);
+        count += size;
+      }
+      mesh.count = count;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (colours) mesh.instanceColor.needsUpdate = true;
+    }
   }
   setNight(night, species) { if (!this.glow) return; this.glow.visible = species === 'flyingfox'; this.glow.material.opacity = 0.15 + night * 0.5 + this.glowBoost * 0.5; this.blossomMat.emissiveIntensity = 0.3 + night * 1.4; }
   // the food or water the animal can use where it is now
@@ -213,8 +248,9 @@ export class Resources {
   // gameHours passed since last update
   update(gameHours) {
     if (!gameHours || !this.renew) return;
-    for (const n of this.nodes) if (n.regrow && !n.dormant) { n.regrow -= gameHours * this.renew; if (n.regrow <= 0) { n.uses = Math.min(n.max, n.uses + 1); n.regrow = n.uses < n.max ? FOOD[n.kind].renewH : 0; this.showUses(n); } }
-    this.refreshGlow();
+    let changed = false;
+    for (const n of this.nodes) if (n.regrow && !n.dormant) { n.regrow -= gameHours * this.renew; if (n.regrow <= 0) { n.uses = Math.min(n.max, n.uses + 1); n.regrow = n.uses < n.max ? FOOD[n.kind].renewH : 0; this.showUses(n); changed = true; } }
+    if (changed) this.refreshGlow();
   }
   // discover food the animal can sense from here; returns newly found nodes
   reveal(pos, range, species, kinds) {

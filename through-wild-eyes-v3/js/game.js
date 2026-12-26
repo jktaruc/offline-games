@@ -5,35 +5,37 @@ import { loadPark, ParkLife, autoPreset, GRAPHICS } from '../../parramatta-park-
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 import { Ambience } from '../../parramatta-park-v3/js/audio.js';
 import { PRESETS } from '../../parramatta-park-v3/js/sun.js';
-import { SPECIES, PLAYABLE } from './species.js?v=33b5952bcc';
-import { Animal } from './movement.js?v=33b5952bcc';
-import { BranchIndex } from './sites.js?v=33b5952bcc';
-import { CameraRig, VIEWS } from './camera.js?v=33b5952bcc';
-import { Input } from './input.js?v=33b5952bcc';
-import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=33b5952bcc';
-import { Voices } from './sound.js?v=33b5952bcc';
-import { Camp, Flock, CAMP } from './ambient.js?v=33b5952bcc';
-import { FlightLab } from './lab.js?v=33b5952bcc';
-import { HUD } from './hud.js?v=33b5952bcc';
-import { Clock } from './clock.js?v=33b5952bcc';
-import { Needs, INTENSITY } from './needs.js?v=33b5952bcc';
-import { Resources, FOOD } from './resources.js?v=33b5952bcc';
-import { sense, SENSE } from './senses.js?v=33b5952bcc';
-import { Story, STORIES } from './story.js?v=33b5952bcc';
-import { placeName, PLACE_NAMES } from './places.js?v=33b5952bcc';
-import { LIFE } from './life.js?v=33b5952bcc';
-import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=33b5952bcc';
-import { Dynamic } from './dynamic.js?v=33b5952bcc';
-import { Follower } from './companions.js?v=33b5952bcc';
-import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=33b5952bcc';
-import { Ecology } from './ecology.js?v=33b5952bcc';
-import { WaterFX } from './waterfx.js?v=33b5952bcc';
-import { DuckFlock, waterNear } from './ducks.js?v=33b5952bcc';
-import { IbisFlock } from './ibises.js?v=33b5952bcc';
-import { PossumNeighbours } from './possums.js?v=33b5952bcc';
-import { DragonNeighbours, inSun } from './dragons.js?v=33b5952bcc';
-import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from './kookaburras.js?v=33b5952bcc';
-import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from './modes.js?v=33b5952bcc';
+import { SPECIES, PLAYABLE } from './species.js?v=c3e872c246';
+import { Animal } from './movement.js?v=c3e872c246';
+import { BranchIndex } from './sites.js?v=c3e872c246';
+import { CameraRig, VIEWS } from './camera.js?v=c3e872c246';
+import { Input } from './input.js?v=c3e872c246';
+import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=c3e872c246';
+import { Voices } from './sound.js?v=c3e872c246';
+import { Camp, Flock, CAMP } from './ambient.js?v=c3e872c246';
+import { FlightLab } from './lab.js?v=c3e872c246';
+import { HUD } from './hud.js?v=c3e872c246';
+import { Clock } from './clock.js?v=c3e872c246';
+import { Needs, INTENSITY } from './needs.js?v=c3e872c246';
+import { Resources, FOOD } from './resources.js?v=c3e872c246';
+import { sense, SENSE } from './senses.js?v=c3e872c246';
+import { Story, STORIES } from './story.js?v=c3e872c246';
+import { placeName, PLACE_NAMES } from './places.js?v=c3e872c246';
+import { LIFE } from './life.js?v=c3e872c246';
+import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=c3e872c246';
+import { Dynamic } from './dynamic.js?v=c3e872c246';
+import { Follower } from './companions.js?v=c3e872c246';
+import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=c3e872c246';
+import { Ecology } from './ecology.js?v=c3e872c246';
+import { WaterFX } from './waterfx.js?v=c3e872c246';
+import { DuckFlock, waterNear } from './ducks.js?v=c3e872c246';
+import { IbisFlock } from './ibises.js?v=c3e872c246';
+import { PossumNeighbours } from './possums.js?v=c3e872c246';
+import { DragonNeighbours, inSun } from './dragons.js?v=c3e872c246';
+import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from './kookaburras.js?v=c3e872c246';
+import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from './modes.js?v=c3e872c246';
+
+import { configureWorld, beginFrame } from './renderBudget.js?v=c3e872c246';
 
 const $ = id => document.getElementById(id), UI = window.TWE;
 const START = { cockatoo: { x: 300, z: 244, h: 12, yaw: 1.3 }, flyingfox: { x: CAMP.x, z: CAMP.z, h: 12, yaw: 2.4 }, duck: { x: 300, z: 112, yaw: 1.6 }, ibis: { x: 336, z: 214, yaw: 2.2 }, possum: { x: 110, z: 165, yaw: 0 }, waterdragon: { x: 70, z: 92, yaw: 0 }, kookaburra: { x: 225, z: 340, h: 7, yaw: 0 } };
@@ -64,6 +66,7 @@ class Game {
   async init() {
     const W = this.W = await loadPark({ base: '../parramatta-park-v3/', build: this.opts.build, preset: this.presetName, canvas: $('c'), ui: UI,
       onContextLost: () => { this.lost = true; $('glLost').classList.add('on'); this.persist(); } });
+    configureWorld(W);
     this.scene = W.scene; this.camera = W.camera; this.renderer = W.renderer; this.pr = W.pr;
     UI.status('Placing wildlife…');
     const branches = this.branches = new BranchIndex(W);
@@ -78,10 +81,12 @@ class Game {
     this.fx = new WaterFX(this.scene, W.waterLevel);
     this.duckHome = waterNear(this.env, START.duck.x, START.duck.z, 160) || { x: START.duck.x, z: START.duck.z };
     this.ducks = new DuckFlock(this.env, this.scene, SPECIES.duck, DUCK_N[this.presetName] ?? 3, this.duckHome, this.fx);
-    for (const d of this.life.ducks || []) d.g.visible = false;
+    for (const d of this.life.ducks) this.scene.remove(d.g);
+    this.life.ducks.length = 0;
     // AI ibis (Phase 7) replace the shared park's placeholder ibis the same way
     this.ibisHome = { ...IBIS_HOME }; this.ibises = new IbisFlock(this.env, this.scene, SPECIES.ibis, IBIS_N[this.presetName] ?? 5, this.ibisHome, daySeed());
-    for (const b of this.life.birds || []) b.g.visible = false;
+    for (const b of this.life.birds) this.scene.remove(b.g);
+    this.life.birds.length = 0;
     // possums (Phase 7): their den hollows and a few territorial neighbours; out at night whatever animal you are
     this.possumHome = { ...POSSUM_HOME }; this.possums = new PossumNeighbours(this.env, this.scene, SPECIES.possum, POSSUM_N[this.presetName] ?? 3, this.possumHome, daySeed());
     this.possums.onEvent = e => this.onWorld('possum:' + e.type, e);
@@ -112,7 +117,7 @@ class Game {
     this.setSpecies(PLAYABLE.includes(this.save.current) ? this.save.current : 'cockatoo', { quiet: true });
     this.applyWeather();
     W.resize();
-    W.trees.update(this.camera, 0, true); this.rig.update(0.016, this.animal, this.input.I); this.animal.animate(0.016, false);
+    this.rig.update(0.016, this.animal, this.input.I); this.camera.updateMatrixWorld(); W.trees.update(this.camera, 0, true); this.animal.animate(0.016, false);
     try { this.renderer.compile(this.scene, this.camera); } catch { }
     addEventListener('visibilitychange', () => { if (document.hidden) this.persist(); }); addEventListener('pagehide', () => this.persist());
     $('pCapture').onclick = () => this.capture(); $('pExit').onclick = () => this.setPhoto(false);
@@ -258,7 +263,10 @@ class Game {
   // wildlife population: quiet parks every second AI animal; busy adds a second cockatoo flock and a second group of ibis
   setPopulation(level) {
     for (const L of [this.flock.birds, this.ducks.birds, this.ibises.birds, this.possums.list, this.dragons.list, this.kookas.list]) L.forEach((b, i) => { b.parked = level === 'quiet' && i % 2 === 1; if (b.parked) b.model.root.visible = false; });
-    if (level === 'busy' && !this.extraLife) { const F = new Flock(this.env, this.scene, SPECIES.cockatoo, 4, { x: 120, z: 40 }, daySeed() + 5), B = new IbisFlock(this.env, this.scene, SPECIES.ibis, 4, { x: 160, z: 300 }, daySeed() + 9);
+    if (level === 'busy' && !this.extraLife) {
+      const count = { low: 2, medium: 3 }[this.presetName] || 4;
+      const F = new Flock(this.env, this.scene, SPECIES.cockatoo, count, { x: 120, z: 40 }, daySeed() + 5), B = new IbisFlock(this.env, this.scene, SPECIES.ibis, count, { x: 160, z: 300 }, daySeed() + 9);
+      F.background = B.background = true;
       F.res = B.res = this.res; F.eco = B.eco = this.eco; this.extraLife = [F, B]; }
     this.extraOn = level === 'busy'; for (const X of this.extraLife || []) for (const b of X.birds) b.model.root.visible = this.extraOn;
     this.population = level;
@@ -669,6 +677,7 @@ class Game {
   frame() {
     if (this.lost) return;
     this.timer.update(); this.rawDt = this.timer.getDelta(); const dt = Math.min(0.05, this.rawDt); this.t += dt;
+    beginFrame(this);
     const I = this.input.read(), a = this.animal;
     this.updateWind();
     if (this.bench) this.benchStep(dt, I);
@@ -680,11 +689,11 @@ class Game {
     const low = a.pos.y - this.env.H(a.pos.x, a.pos.z) < 25 && this.rig.mode !== 'aerial';
     if (this.W.grass) { if (low) this.W.grass.update(focus); this.W.grass.mesh.visible = this.W.grass.leaves.visible = low; }
     this.hud.update(dt);
+    this.res.updateView(this.camera.position);
     this.W.render(dt);
-    this.frames++; this.fpsAcc += dt;
-    if (this.fpsAcc > 1.5) { this.fps = this.frames / this.fpsAcc; this.frames = 0; this.fpsAcc = 0; $('fps').textContent = `${Math.round(this.fps)} fps · ${this.presetName}`;
-      const P = this.W.P; if (P.dyn) { const target = this.fps < 27 ? this.pr * 0.85 : this.fps > 50 ? this.pr * 1.1 : this.pr, np = Math.max(0.55, Math.min(this.W.maxPR, target)); if (Math.abs(np - this.pr) > 0.04) { this.pr = this.W.pr = np; this.renderer.setPixelRatio(np); this.W.resize(); } }
-      if ((this.saveAcc = (this.saveAcc || 0) + 1) % 6 === 0) this.persist(); }
+    this.frames++;
+    this.saveAcc = (this.saveAcc || 0) + dt;
+    if (this.saveAcc >= 9) { this.saveAcc = 0; this.persist(); }
   }
   // wind: the setting's base, plus storm gusts (they drift a flying animal and bend the trees)
   updateWind() {

@@ -13,8 +13,8 @@
 // Gameplay numbers (how long prey shows, how far it darts, territory size) are tuning, documented in
 // docs/WILDLIFE_SIMULATION.md. The behaviours themselves follow the sources in docs/SPECIES_DESIGN.md.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=33b5952bcc';
-import { makeHollows } from './sites.js?v=33b5952bcc';
+import { Animal } from './movement.js?v=c3e872c246';
+import { makeHollows } from './sites.js?v=c3e872c246';
 
 const V = THREE.Vector3, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const PREY = {

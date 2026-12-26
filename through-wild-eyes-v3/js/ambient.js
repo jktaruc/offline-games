@@ -6,8 +6,8 @@
 //          (utility.js: needs, personality, threats, weather); stories steer the whole flock with modes (forage, follow,
 //          roost). They update less often when far from the camera and are hidden beyond 250 m.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=33b5952bcc';
-import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=33b5952bcc';
+import { Animal } from './movement.js?v=c3e872c246';
+import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=c3e872c246';
 
 export const CAMP = { x: 372, z: -472, r: 80 };       // riverside camp, north-east corner of the park (approximate centre)
 
@@ -216,8 +216,8 @@ export class Flock {
     const storm = eco ? eco.weather.storm : 0;
     this.birds.forEach((a, i) => {
       if (a.parked) { a.model.root.visible = false; return; }   // Sandbox: a quiet park
-      const dc = a.pos.distanceTo(cam.position), far = dc > 120; a.model.root.visible = dc < 250;
-      const step = far ? 4 : 1; if ((this.frame + i) % step) return; const sdt = dt * step;
+      const dc = a.pos.distanceTo(cam.position), far = dc > 120; a.model.root.visible = dc < (this.background ? 130 : 250);
+      const step = this.background && dc > 55 ? (far ? 5 : 2) : far ? 4 : 1; if ((this.frame + i) % step) return; const sdt = dt * step;
       const B = a.brain, U = B.u, I = this.I; I.x = I.y = 0; I.flap = false;
       a.feedAnim = a.state === 'ground' && B.foraging ? 1 : 0;
       tickNeeds(U, sdt, a.state, a.state === 'ground' && B.foraging ? (B.drinking ? 'drinking' : 'feeding') : null, eco ? eco.heat : 0);
@@ -255,7 +255,7 @@ export class Flock {
       }
       if (a.state === 'ground' && B.foraging && Math.random() < sdt * 0.5) { I.y = 0.4; I.x = (Math.random() - 0.5); }
       a.update(sdt, I, { assist: true, meters: false });
-      if (!far || this.frame % 4 === 0) a.animate(sdt, false);
+      if (a.model.root.visible) a.animate(sdt, false);
     });
   }
 }

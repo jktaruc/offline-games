@@ -1,5 +1,5 @@
 {
- "build": "33b5952bcc",
+ "build": "c3e872c246",
  "files": [
   "js/ambient.js",
   "js/camera.js",
@@ -31,6 +31,7 @@
   "js/places.js",
   "js/possums.js",
   "js/progress.js",
+  "js/renderBudget.js",
   "js/resources.js",
   "js/save.js",
   "js/senses.js",
