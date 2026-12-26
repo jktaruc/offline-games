@@ -63,6 +63,19 @@ for(const wave of [4,19]){
  assert.equal(r.mobs.length,36);
  assert.equal(r.mobs.at(-1).kind,'bat')
 }
+// Only Iron Fortress in normal Expedition loses reflected damage after the grove.
+for(const [mode,wave,assist,expected] of [
+ ['story',3,false,10],['story',5,false,8],['story',13,false,6],['story',18,false,4],
+ ['story',5,true,10],['quick',3,false,10],['wild',8,false,10],['legend',11,false,10],['endless',6,false,10]
+]){
+ const r=runAt(mode,wave,assist);r.evo=0;
+ const e=spawnMob(r,'wisp');
+ Object.assign(e,{arm:0,armour:0,elite:false,sigil:'',role:'',hp:99,max:99,x:r.p.x,y:r.p.y});
+ const hp=r.p.hp;r.p.inv=0;
+ behavior(r,e,1/60);
+ assert.equal(99-e.hp,expected,mode+' '+wave);
+ assert.equal(hp-r.p.hp,1)
+}
 // A save cannot refresh a consumed Fortress shield. Gumlight Grove,
 // Assist and untouched modes still shield on every cast.
 for(const [mode,wave,assist,limited] of [

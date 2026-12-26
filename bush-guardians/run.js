@@ -35,7 +35,7 @@ function heal(r,n,picked=false){let p=r.p,before=p.hp;p.hp=Math.min(p.max,p.hp+n
 // Spacing larger packs leaves a route out without shortening hazard warnings.
 const mobCap=36;
 const difficulty={
- story: {health:[1,1.15,1.30,1.45],extra:[0,1,1,2],interval:[1,1.25,1.27,1.32],recovery:2},
+ story: {reflect:[10,8,6,4],health:[1,1.15,1.30,1.45],extra:[0,1,1,2],interval:[1,1.25,1.27,1.32],recovery:2},
  quick: {health:[1,1,1.15,1.22,1.35],extra:[0,0,1,1,0]},
  wild:  {health:[1,1.10,1.18,1.25],recovery:1},
  legend:{health:[1,1,1.02,1.04],interval:[1,1.14,1.17,1.21],recovery:1}
@@ -358,7 +358,8 @@ function behavior(r,e,dt){
  e.x=clamp(e.x+(vx+e.pushX)*dt,48,W-48);e.y=clamp(e.y+(vy+e.pushY)*dt,65,H-44);
  e.pushX*=Math.exp(-dt*9);e.pushY*=Math.exp(-dt*9);
  if(d<e.r+10&&p.inv<=0&&e.role!=='carrier'){
-  if(evolved(r,0,0)||evolved(r,5,1)){hit(r,e,r.hero===0?10:12,175);if(r.hero===5)e.ice=e.boss?.4:1.6}
+  if(evolved(r,0,0))hit(r,e,tuning(r)?.reflect?.[r.region]??10,175);
+  else if(evolved(r,5,1)){hit(r,e,12,175);e.ice=e.boss?.4:1.6}
   if(!e.dead)hurt(r,p.rage>0?1:e.boss||e.elite?2:1)
  }
 }

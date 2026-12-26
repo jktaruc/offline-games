@@ -83,7 +83,7 @@ function transferMenu(close){
  function review(text){
   if(page!=='transfer')return;
   let incoming;
-  try{incoming=parseProgress(text)}catch(e){info('This file could not be read. Choose a save exported by Bush Guardians v2.4 or v2.5. Your progress is unchanged.');return}
+  try{incoming=parseProgress(text)}catch(e){info('This file could not be read. Choose a save exported by Bush Guardians v2.4, v2.5 or v2.6. Your progress is unchanged.');return}
   const body=stack('<p>Current game</p><div class="transferinfo">'+summary(profile)+'</div><p>Incoming game</p><div class="transferinfo">'+summary(incoming)+'</div><p>Importing will replace this browser’s progress. You can restore the previous save here.</p>'+primary('Import this save','confirm')+button('Cancel','cancel'));
   popup('confirmImport','Review save',body,{cancel:again,confirm:()=>{
    try{commitProgress(incoming)}catch(e){notify('Unable to store the save. Clear some device space and try again.');return}

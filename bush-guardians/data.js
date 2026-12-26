@@ -4,7 +4,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),len=Math.hypot,dist=(a,b)=>len(a.
 const timeText=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const heroes=[
  ['wombat','Wombat','Front line',12,109,.63,4,79,6,'Quake','battle','#ffaf52',0,'Sweep a flaming sword. Quake repels enemies and briefly shields you.',[
- ['Iron Fortress','shield','Gain 5 HP and reflect 10 damage. Quake restores a shield once per wave in Quick Hunt and after the grove in campaigns. Assist restores it every cast.'],['Magma Burrower','ember','Ignite enemies and leave a trail of lava whenever you dodge.'],['Earth Titan','claw','Every sword swing fires three piercing rock waves.']]],
+ ['Iron Fortress','shield','Gain 5 HP. Reflect 10 damage (10/8/6/4 by region in normal Expedition). Quake restores a shield once per wave in Quick Hunt and after the grove in campaigns. Assist restores it every cast.'],['Magma Burrower','ember','Ignite enemies and leave a trail of lava whenever you dodge.'],['Earth Titan','claw','Every sword swing fires three piercing rock waves.']]],
  ['roo','Kangaroo','Skirmisher',10,132,.71,3.0,208,5.5,'Burst','swirl','#a4ffd2',0,'Throw a boomerang that hits twice. Burst throws ten in a circle.',[
  ['Thunder Striker','bolt','Throw twin boomerangs. Each third throw calls lightning.'],['Wind Dancer','bolt','Dodges end with a 14-damage kick. Dodge twice as often.'],['Sun Champion','sun','Returning blades explode on impact.']]],
  ['cockatoo','Cockatoo','Storm caller',10,138,.74,3.55,161,6.5,'Storm','bolt','#9ae6ff',0,'Chain lightning through three foes. Storm strikes the entire arena.',[
@@ -48,12 +48,12 @@ const pals=[
  ['Firefly','star','Strikes with a flash every 3 s.','#fffd8d']
 ];
 const buildings=[
- ['Heartwood','heart','Start with 1 more HP per level.',[20,55,95,145]],
- ['Forge','battle','Add 6% attack damage per level.',[25,55,105,160]],
- ['Windmill','wing','Charge specials 5% faster per level.',[30,70,115]],
- ['Seed store','seed','Earn 15% more seeds per level.',[25,65,110]],
- ['Watchtower','book','Gain an extra gift reroll per level.',[35,90]],
- ['Spring','leaf','Heal 1 extra HP per level after every even wave.',[55,120]]
+ ['Heartwood','heart','Start with 1 more HP per level.',[60,195,340,560]],
+ ['Forge','battle','Add 6% attack damage per level.',[75,200,390,615]],
+ ['Windmill','wing','Charge specials 5% faster per level.',[90,255,440]],
+ ['Seed store','seed','Earn 15% more seeds per level.',[100,260,450]],
+ ['Watchtower','book','Gain an extra gift reroll per level.',[95,355]],
+ ['Spring','leaf','Heal 1 extra HP per level after every even wave.',[145,475]]
 ];
 const gifts={
  returner:['River boomerang','wing','Throw a returning blade every 4.2 seconds.',1],
