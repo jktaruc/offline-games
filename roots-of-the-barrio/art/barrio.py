@@ -174,6 +174,88 @@ box(5,10,30,16,ink);box(6,13,27,12,'a5552b');box(15,14,10,12,ink)
 pole(3,26,33)
 art.thatch(20,5,16,6)
 
+
+# Three stages of the south market, from staked plot to open stalls.
+for stage in range(4):
+    start('market'+str(stage),146,100,73,87)
+    if stage==0:
+        for x in (17,122):pole(x,67,19,True,3)
+        line(19,69,70,77,ink);line(70,77,125,68,ink)
+        pole(51,45,43,False,19);pole(71,65,22,True,4)
+        for i in range(3):box(57,49+i*4,rand(19,32),2,bark[1])
+        stamp('icon_hammer' if 'icon_hammer' in frames else 'icon_bamboo',86,60)
+        art.spray(103,90,9)
+        continue
+    for x in [12,126]:
+        pole(x,30,56,True,5)
+        for y in (32,37,74,77):box(x-1,y,7,2,'faad4a')
+        box(x-2,84,10,5,'6c5343')
+    for x in (24,74):
+        for y in (81,76,71,66):pole(x,y,46)
+    if stage==1:
+        for i in range(5):pole(21+i*2,87-i*5,80)
+        stamp('icon_kit',108,69)
+        continue
+    pole(11,29,119)
+    for x,d in [(15,1),(129,-1)]:
+        line(x,57,x+d*24,31,ink,6);line(x,56,x+d*24,31,bark[4],3)
+    art.thatch(72,10,62,24)
+    if stage==2:
+        stamp('icon_basket',49,68)
+        continue
+    for i in range(14):
+        x=9+i*9
+        c=['df4e35','ffdf8f','158370','ffdf8f'][i%4]
+        poly(ink,x,34,x+10,34,x+9,43,x+4,47,x-1,44)
+        poly(c,x,34,x+8,34,x+8,42,x+4,45,x,43)
+        line(x+1,35,x+7,35,cream)
+    for x in (11,128):
+        stamp('icon_lamp',x,58)
+        art.pot(x,91)
+    for i,key in enumerate(['kalabasa','kamatis','talong','pechay','mango','sili']):
+        x=30+i*16
+        stamp('icon_basket',x,71);stamp('icon_'+key,x,65)
+    for x in [29,79]:
+        box(x,73,35,8,teal[0]);box(x+1,74,33,6,teal[2])
+        for i in range(5):line(x+3+i*6,75,x+6+i*6,78,cream)
+    stamp('icon_basket',118,88)
+    for i in range(5):bloom(112+i*3,79-i%2*4)
+# Freshwater eye. Two shapes of waterline and a flowering bank.
+for opened in (0,1):
+    start('spring'+str(opened),131,89,65,48)
+    for i in range(42):
+        u=rand(12,117);v=rand(23,69)
+        oval(u,v,9,5,leaf[2]);art.spray(u,v,5)
+    for w,h,c in [(49,24,'57443e'),(48,23,'b5945d'),(46,21,teal[0]),(45,20,teal[2]),(40,18,'429892')]:
+        oval(65,44,w,h,c)
+    for i in range(21):
+        a=art.math.pi*i/10.5
+        u=round(65+46*art.math.cos(a));v=round(44+21*art.math.sin(a))
+        oval(u,v,6,4,ink);oval(u,v-1,5,3,'85766d');box(u-3,v-3,6,1,'d9bb87')
+        if i%3==0:art.spray(u,v,4)
+    for j in range(25):
+        x=rand(34,94);y=rand(34,53)
+        box(x,y,rand(2,7),1,art.pick([teal[4],teal[2],'81ddbd']))
+    for x,y in [(33,44),(78,32),(86,53),(43,55),(57,30)]:
+        oval(x,y,6,3,leaf[1]);oval(x,y-1,5,2,leaf[4])
+        if opened:bloom(x,y-3,art.pick(['ff8987','ffda82','fff9bd']))
+for i,k in enumerate(['shell','flower','lamp']):
+    start('echo'+str(i),27,38,13,33)
+    oval(13,32,12,4,leaf[1]);art.spray(18,33,5)
+    pole(11,9,23,True,3)
+    oval(13,13,11,11,ink);oval(13,13,10,10,bark[4]);oval(13,13,9,9,teal[0])
+    stamp('icon_'+k,13,17)
+for flutter in range(2):
+    start('bunting'+str(flutter),199,28,99,5)
+    for x in range(0,198):
+        y=round(4+10*art.math.sin(art.math.pi*x/198))
+        box(x,y,2,2,ink)
+        if x%13==0 and x<190:
+            c=art.pick(['ffe566','ec5441','28b9a7','fef5cf','ef7392'])
+            poly(ink,x,y+1,x+11,y+1,x+4+flutter*3,y+13)
+            poly(c,x+1,y+1,x+10,y+1,x+4+flutter*3,y+11)
+            line(x+2,y+2,x+8,y+2,cream)
+
 # Pack on native pixels, leaving a one-pixel gutter around every cell.
 def pack():
     data={}

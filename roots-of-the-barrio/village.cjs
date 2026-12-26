@@ -129,6 +129,32 @@ async function test(browser){
  await run('s.energy=0;s.coins=0;s.inv={};shop()');await choose('Neighbour’s seed tin');
  await check('amt("seed_pechay")===1');await run('home()');await choose('Rest for an hour');await check('s.energy===20');
  console.log('PASS garden expansion, hen, fruit, decor, all recipes, paid order, fallback and reload');
+ await scene(592,678,7,800);
+ await run('s.bridge=s.spirit=true;s.projects=1;s.donations=3;add("charm");add("bamboo",2);s.trust.cora=2;save();updateHUD();draw()');
+ const openMap=async name=>{await p.tap('#journalBtn');await choose(name);await step(620)};
+ const reopen=async()=>{await p.goto(url+'?v=festival');await step(2);await check('s.bridge&&s.spirit&&amt("charm")===1&&!saveWarning')};
+ await shot('proposal');
+ for(const [i,name] of ['Set posts','Weave with Cora','Join the crew'].entries()){
+  await openMap(/^South market/);await choose(name);await step(5);await reopen();
+  await check('stage("market")==='+(i+1));
+  await shot('market-'+(i+1));
+ }
+ await check('s.projects===2&&pricesToday().fish===47&&!amt("bamboo")&&s.energy===87');
+ await run('s.time=1000;save()');await step(820);
+ await check('journeys.cora.name==="Market hour"&&!journeys.cora.path.length');await shot('trading');
+ await openMap('Follow the river song');await choose(/Listen here/);await choose('Take the shell');await choose('Try again');
+ await check('s.time===1080&&stage("echo")===0');
+ for(const [i,label] of ['Listen to the current','Leave the flower','Shield the flame'].entries()){
+  await choose(label);await check('load().bayan.echo==='+(i+1));
+  if(i<2){
+   await reopen();await openMap('Follow the river song');
+  }
+ }
+ await choose('Stay and listen');await step(20);await shot('spring');
+ await reopen();await check('stage("echo")===3&&stage("market")===3&&s.projects===2');
+ await run('sleep();resize();update(0);draw()');
+ await check('s.plots[2].growth===1&&s.day===8');
+ console.log('PASS market construction, prices, route changes, mystery retry, three stops, spring watering and offline milestones');
  // Next chapter
  assert.deepEqual(errors,[]);
  await p.context().close();

@@ -197,6 +197,8 @@ function paintMap(){
  for(const t of treeProps){put(t.type+'Base',t.x,t.y);put(t.type,t.x,t.y)}
  for(const h of houses)put(h.id,h.x,h.y);
  for(const p of plots)put('dry',p.x,p.y);
+ if(s.bridge)put('market'+stage('market'),592,658);
+ if(s.spirit)put(stage('echo')===3?'spring1':'spring0',925,514);
  put('baleteBase',943,310);put('baleteCrown',943,310);
  put(s.bridge?'restored':'broken',780,328);put('jetty',734,488);
  for(const [name,x,y] of [['Home',139,55],['Shop',262,53],['Lila',330,53],['Garden',136,127],['Hall',279,190],['Jetty',364,179],['Balete',478,74]]){

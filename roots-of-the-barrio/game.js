@@ -34,7 +34,7 @@ function migrate(data){
   if(!Number.isSafeInteger(order?.day)||order.day<1||order.day>data.day||
      !['garlic','onion'].includes(order.topping))return null;
  }
- if(!validFavours(data.favours))return null;
+ if(!validBayan(data.bayan)||!validFavours(data.favours))return null;
  if(data.drain!==undefined&&(!Number.isSafeInteger(data.drain)||data.drain<1||data.drain>data.day))return null;
  if(data.binding!==undefined){
   const tie=data.binding;
@@ -144,7 +144,7 @@ function updateHUD(){ $('date').textContent='Day '+s.day+' · '+(s.day<=14?'Amih
  else if(!gardenReady()){title='Lola’s garden';txt='Pick two pechay with Hand, or help Lola with her song at friendship 2.';prog='Harvest pechay · '+s.harvested+'/2'}
  else if(!s.bridge){title='Bayanihan';txt='Gather bamboo, then meet Mang Nestor to repair the river bridge.';prog='Bamboo · '+Math.min(3,amt('bamboo'))+'/3 · ₱'+Math.min(60,s.coins)+'/60'}
  else if(!s.spirit){title='The light in the forest';txt='Cross the bridge to the ancient balete after 6 PM.';prog=s.time>=1080?'Dusk has arrived':'Wait at the tree until dusk'}
- else{title='A village in bloom';txt='Grow crops, fish, share meals and discover more of the barrio.';prog='Bayanihan restored · '+(s.projects||1)+' project'+(s.projects>1?'s':'')}
+ else{[title,txt,prog]=commonGoal()}
  $('quest').classList.toggle('arrival',!s.metLola);$('questTitle').textContent=title;$('questText').textContent=txt;$('questProgress').innerHTML='<div class="progress">'+prog+'</div>';
 }
 function selectTool(t){if(selected!==t)stopWork(true);selected=t;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));save()}
@@ -158,7 +158,7 @@ function station(n){
  const stays=n.id!=='cora'||s.weather==='rain';
  return {x:n.x,y:n.y-(s.time>=1140&&!stays?9:0)};
 }
-function targets(){let ts=npcs.map(n=>({...n,...npcPosition(n),type:'npc'}));return [...ts,...houses.map(h=>({id:h.id,type:'house',name:h.name,x:h.door.x,y:h.door.y,house:h})),...plots,...bamboos.filter(b=>!s.gathered[b.id]),...forages.filter(f=>!s.gathered[f.id]),...specials]}
+function targets(){let ts=npcs.map(n=>({...n,...npcPosition(n),type:'npc'}));return [...ts,...houses.map(h=>({id:h.id,type:'house',name:h.name,x:h.door.x,y:h.door.y,house:h})),...plots,...bamboos.filter(b=>!s.gathered[b.id]),...forages.filter(f=>!s.gathered[f.id]),...specials,...places()]}
 function interactionReach(t){return riverSpot(t)?riverReach:t.type==='plot'?reach:38}
 function near(range=32){return targets().sort((a,b)=>dist(a,player)-dist(b,player)).find(t=>dist(t,player)<=Math.min(range,interactionReach(t)))}
 function openPanel(html){vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;workshop=null;drainLesson=null;conversation=null;stopWork();resetGait();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
@@ -222,6 +222,10 @@ function talk(n){travelLock=null;let already=s.talked[n.id]===s.day;if(!already)
    tick(5);notify(n.name+(families[n.id][2]===gift?' loves '+items[gift].name+'!':' appreciates your gift!'));thankResident(n.id);closePanel();
   },{disabled:s.gifts[n.id]===s.day});
  }
+ if(s.spirit&&['lola','bea'].includes(n.id)&&stage('echo')<3)button('Ask about the spring',()=>{
+  openPanel('<h2>Three marks by the river</h2><p>“Your lola would stop and listen before drawing water. Try it after six. First the shell on the far bank, then the flower to the east, last the lantern at the spring.”</p>');
+  button('Follow the song',()=>seek(echoes[stage('echo')]));
+ });
  button('See you around',closePanel);updateHUD();save()
 }
 function shop(){
@@ -253,7 +257,7 @@ function sell(){
  button('Back to store',shop,{primary:true});
 }
 
-function sleep(){delete s.carried;resetGait();let watered=0;for(let p of s.plots){if(p.crop&&(p.watered||s.weather==='rain')){
+function sleep(){delete s.carried;resetGait();let watered=0;for(let p of s.plots){if(p.crop&&(p.watered||s.weather==='rain'||stage('echo')===3)){
   if(++p.growth===crops[p.crop].days)p.extra=climate[p.crop]===s.weather;
   watered++;
  }p.watered=false}s.day++;s.time=420;s.energy=100;s.gathered={};s.weather=s.day%4===0?'rain':'sun';if(s.weather==='rain')for(let p of s.plots)if(p.crop)p.watered=true;player.x=278;player.y=302;closePanel();resetVillage();save();updateHUD();notify('Magandang umaga! '+(watered?watered+' watered crops grew overnight.':'A fresh day awaits.'))}
@@ -285,6 +289,7 @@ case 'house':if(t.id==='home')home();else if(t.id==='shop')shop();else if(t.id==
   button('Find Bea',()=>{closePanel();const bea={...npcs[7],type:'npc'};moveTo(bea,bea)},{primary:true});
  }else {openPanel('<div class="eyebrow">BARANGAY</div><h2>'+t.name+'</h2><p>A comfortable little place in the village.</p>');button('Continue exploring',closePanel)}break;
 case 'bridge':if(s.bridge)notify('The restored bridge connects the village and forest.');else{openPanel('<div class="eyebrow">BAYANIHAN PROJECT</div><h2>A bridge between worlds</h2><p>The old bamboo bridge is broken. Gather 3 bamboo and bring ₱60 to Mang Nestor after harvesting Lola’s pechay.</p>');button('Find Mang Nestor',()=>{closePanel();moveTo(npcPosition(npcs[1]),{...npcs[1],...npcPosition(npcs[1]),type:'npc'})},{primary:true})}break;
+case 'market':marketPanel();break;case 'echo':hearSpring(t);break;
 case 'tree':folklore();break;case 'well':notify('The well keeps your watering can full.');break;}}
 function inventory(){
  const goods=Object.keys(s.inv).filter(k=>amt(k)>0);
@@ -314,7 +319,7 @@ function inventory(){
  }
  button('Close bag',closePanel)
 }
-function mapMenu(){openPanel('<div class="eyebrow">BARANGAY MAP</div><h2>Where to?</h2><p>Gold marks you. White dots mark neighbours. Choose a stop to walk there.</p><div id="mapList" class="map-list"></div>');paintMap();button('Barangay notices & visits',bulletin);let locs=[['🏡 Your home',houseTarget('home')],['🥬 Garden',plots[0]],['🛒 Sari-sari store',houseTarget('shop')],...(s.weather==='rain'?[['Aling Cora · Under the awning',{...npcs[2],type:'npc'}]]:[]),['🍲 Eatery',houseTarget('eatery')],...(s.weather==='rain'?[['Ate Lila · Lugaw pot',{...npcs[3],type:'npc'}]]:[]),[s.weather==='rain'?'💬 Lola Ising · Home porch':'💬 Lola Ising',{...npcs[0],...npcPosition(npcs[0]),type:'npc'}],[s.weather==='rain'?'Mang Nestor · Rain workshop':'🪚 Mang Nestor',{...npcs[1],...npcPosition(npcs[1]),type:'npc'}],['🎋 Bamboo grove',bamboos.find(b=>!s.gathered[b.id])||bamboos[0]],['🎣 River',specials[1]],[s.weather==='rain'?'Jun · Fisherman · River shelter':'Jun · Fisherman',{...npcs[4],...junPosition(),type:'npc'}],['Mika · Gardener',{...npcs[5],type:'npc'}],['Tomas · Barangay captain',{...npcs[6],type:'npc'}],['Bea · Student',{...npcs[7],type:'npc'}],['🤝 Barangay hall',houseTarget('hall')],['🌳 Balete tree',specials[2]]];for(const [label,t] of locs){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{closePanel();moveTo(t,null)};$('mapList').append(b)}}
+function mapMenu(){openPanel('<div class="eyebrow">BARANGAY MAP</div><h2>Where to?</h2><p>Gold marks you. White dots mark neighbours. Choose a stop to walk there.</p><div id="mapList" class="map-list"></div>');paintMap();button('Barangay notices & visits',bulletin);addProjectLinks();let locs=[['🏡 Your home',houseTarget('home')],['🥬 Garden',plots[0]],['🛒 Sari-sari store',houseTarget('shop')],...(s.weather==='rain'?[['Aling Cora · Under the awning',{...npcs[2],type:'npc'}]]:[]),['🍲 Eatery',houseTarget('eatery')],...(s.weather==='rain'?[['Ate Lila · Lugaw pot',{...npcs[3],type:'npc'}]]:[]),[s.weather==='rain'?'💬 Lola Ising · Home porch':'💬 Lola Ising',{...npcs[0],...npcPosition(npcs[0]),type:'npc'}],[s.weather==='rain'?'Mang Nestor · Rain workshop':'🪚 Mang Nestor',{...npcs[1],...npcPosition(npcs[1]),type:'npc'}],['🎋 Bamboo grove',bamboos.find(b=>!s.gathered[b.id])||bamboos[0]],['🎣 River',specials[1]],[s.weather==='rain'?'Jun · Fisherman · River shelter':'Jun · Fisherman',{...npcs[4],...junPosition(),type:'npc'}],['Mika · Gardener',{...npcs[5],type:'npc'}],['Tomas · Barangay captain',{...npcs[6],type:'npc'}],['Bea · Student',{...npcs[7],type:'npc'}],['🤝 Barangay hall',houseTarget('hall')],['🌳 Balete tree',specials[2]]];for(const [label,t] of locs){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{closePanel();moveTo(t,null)};$('mapList').append(b)}}
 function houseTarget(id){let h=houses.find(h=>h.id===id);return {...h.door,type:'house',name:h.name,id:h.id}}
 function menu(){openPanel('<div class="eyebrow">RONIN LAB · PLAYABLE PROTOTYPE</div><h2>Roots of the Barrio</h2><p>Make a little home, grow a garden, help your neighbours and discover the spirit of the forest.</p><p>Tap places to walk. Tap a villager, crop or building to interact. Use the joystick or WASD, and the action button or E. '+(saveWarning?'Saving paused. '+saveWarning:'Your progress saves on this device.')+'</p>');button('Resume game',closePanel,{primary:true});button('Save progress',()=>{notify(save()?'Progress saved.':'Could not save on this device.');closePanel()});
  button('Menu text · '+($('game').classList.contains('big-text')?'Large':'Normal'),()=>{
@@ -496,12 +501,12 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#86ad65';ctx.fillRe
   }});
  }
  if(s.weather==='rain')drawables.push({y:npcs[2].y-.1,fn:drawRainFly},{y:npcs[3].y-.1,fn:drawLugawRoof},{y:npcs[1].y-.1,fn:drawWorkshop});
- yardLayers(drawables);
+ yardLayers(drawables);drawProjectLayers(drawables);
  for(const n of npcs)if(journeys[n.id])drawables.push({y:n.y,fn:()=>emptyStation(n)});
  drawables.sort((a,b)=>a.y-b.y).forEach(o=>o.fn());
  drawExchange();
  if(path.length){let t=path[path.length-1];ctx.strokeStyle='#fff4be';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(t.x,t.y,7+Math.sin(elapsed*5)*2,4,0,0,Math.PI*2);ctx.stroke()}
- if(s.time>960)evening();
+ if(s.time>960){evening();marketShine()}
  drawWeather();
  gardenEffects();
  ctx.setTransform(1,0,0,1,0,0);
@@ -613,10 +618,12 @@ function tapWorld(e){
    (x>h.x-h.w/2-8&&x<h.x+h.w/2+8&&y>h.y-(FRAMES[h.id]||DETAILS[h.id])[5]&&y<h.y+(h.id==='home'?40:32)));
   if(h)t={...h.door,type:'house',id:h.id,name:h.name};
  }
+ if(!t&&s.bridge&&Math.abs(x-marketSite.x)<70&&y>577&&y<674)t=marketSite;
+ if(!t&&s.spirit)t=echoes.find(e=>Math.abs(x-e.x)<15&&y>e.y-36&&y<=e.y+8);
  if(!t){let pp=plots.find(p=>Math.abs(x-p.x)<15&&Math.abs(y-p.y)<15);if(pp)t=pp}
  if(!t){let b=bamboos.find(v=>!s.gathered[v.id]&&Math.abs(x-v.x)<13&&y>v.y-54&&y<v.y+7);if(b)t=b}
  if(!t&&x>900&&x<990&&y>223&&y<337)t=specials[2];
- if(!t)t=[...forages.filter(f=>!s.gathered[f.id]),...specials].sort((a,b)=>dist(a,{x,y})-dist(b,{x,y})).find(t=>dist(t,{x,y})<17);
+ if(!t)t=[...forages.filter(f=>!s.gathered[f.id]),...specials,...places()].sort((a,b)=>dist(a,{x,y})-dist(b,{x,y})).find(t=>dist(t,{x,y})<17);
  if(t)moveTo(t,t);else moveTo({x,y},null)}
 // A cancelled contact must not commit a garden action. Let the browser complete the tap.
 cvs.addEventListener('click',tapWorld);
@@ -732,7 +739,7 @@ function update(dt,now){
   if(pressedAction&&dist(player,t)>reach){labelText='Too far';hint='Move closer to this plot'}
  }
  else if(riverSpot(t)){[labelText,ic,hint]=fieldPrompt(t)}
- else if(t.type==='forage'){labelText='Gather';ic='hand'}else if(t.type==='npc'){labelText='Talk';ic='talk'}else if(t.type==='house'){labelText='Enter';ic='enter'}else if(t.type==='tree'){labelText='Explore';ic='charm'}}
+ else if(t.type==='forage'){labelText='Gather';ic='hand'}else if(t.type==='npc'){labelText='Talk';ic='talk'}else if(t.type==='house'){labelText='Enter';ic='enter'}else if(t.type==='market'){labelText='Visit';ic='enter'}else if(t.type==='echo'){labelText='Listen';ic='charm'}else if(t.type==='tree'){labelText='Explore';ic='charm'}}
  if($('hint').textContent!==hint)$('hint').textContent=hint;if($('actionLabel').textContent!==labelText)$('actionLabel').textContent=labelText;if($('actionIcon').dataset.icon!==ic){$('actionIcon').dataset.icon=ic;$('actionIcon').innerHTML=icon(ic)}
  let area=dist(player,npcs[7])<42?'Learning Hut':dist(player,npcs[6])<65?'Barangay Hall':player.x>828?'The Balete Grove':player.x<400&&player.y<505?'Hacienda ng Sampaguita':player.y>400&&player.x>650?'Sampaguita River':player.y>420?'Barangay Gardens':'Barangay Plaza';if($('area').textContent!==area)$('area').textContent=area;
 }

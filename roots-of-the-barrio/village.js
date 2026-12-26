@@ -39,6 +39,7 @@ function dayPlan(){
  const day=s.day%7;
  if(s.time>=1200)return ['At home',Object.fromEntries(npcs.map(n=>[n.id,families[n.id]]))];
  if(!s.metLola||s.weather==='rain')return [s.weather==='rain'?'Under cover':'Morning work',{}];
+ if(stage('market')===3&&s.time>=985&&s.time<1040)return ['Market hour',{cora:[560,688],lila:[624,688],mika:[528,688],jun:[656,688],bea:[880,336]}];
  const visit=visits.find(v=>s.time>=v[0]&&s.time<v[1]);
  if(visit){
   const stops={...visit[3]};
@@ -157,6 +158,7 @@ function bulletin(){
   }).join(''));
   button('Return to notices',bulletin);
  });
+ addProjectLinks();
  if(s.time<1200)button('Wait for the next gathering',()=>{
   const next=[450,570,685,850,920,985,1080,1200].find(t=>s.time<t);
   if(next){closePanel();tick(next-s.time);notify(villagePlans()[0])}

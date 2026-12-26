@@ -137,5 +137,6 @@ function community(){
  },{primary:true});
  $('parolActions').append(p.give,p.walk,button('Close',closePanel));
  button('Barangay notices & visits',bulletin);
+ addProjectLinks();
  porchStatus(p);paintPorch(p);
 }

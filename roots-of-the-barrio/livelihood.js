@@ -31,6 +31,7 @@ function pricesToday(){
  const list={fish:42,mango:18,flower:8,shell:12,meal:70,bamboo:12};
  for(const [k,v] of Object.entries({...crops,...wares}))list[k]=v.price;
  if(s.day>1)list[demand()]+=10;
+ if(stage('market')===3)for(const k of Object.keys(list))list[k]+=5;
  return list;
 }
 function buySeed(k){
