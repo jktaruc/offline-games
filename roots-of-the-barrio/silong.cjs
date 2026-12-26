@@ -140,6 +140,9 @@ async function visit(b){
   await check('!path.length&&!uiOpen&&gardenTarget()?.id==="fish"&&bank.guide');
   await step(180);
   await p.tap('#actionBtn');await step(56);
+  // After the first tilapia, a rainy cast is hito. It hesitates 180 ms.
+  await check('readyToReel()&&work.species==="hito"&&!inZone(work.pos)');
+  await step(16);
   await check('readyToReel()&&inZone(work.pos)&&!bank.guide&&bank.position===0');
   await shot('cast-'+width+'-'+height);
   await p.tap('#lineCancel');await step(8);

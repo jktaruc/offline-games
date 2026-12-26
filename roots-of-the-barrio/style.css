@@ -417,3 +417,5 @@
 #feastView{display:block;width:100%;image-rendering:pixelated;border-radius:8px;margin:auto}
 #feastLine{min-height:5em}
 @media(max-height:480px){#feastView{width:44%;float:left;margin-right:12px}#feastLine{font-size:14px}}
+#menuBtn.has-update{box-shadow:0 0 0 3px #f4c252,inset 0 0 0 2px #fff3b6}
+#menuBtn.has-update:after{content:"";width:10px;height:10px;border-radius:50%;background:#ffdf67;position:absolute;right:3px;top:3px}

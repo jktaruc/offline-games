@@ -16,7 +16,7 @@ async function test(browser){
  const shot=async name=>{if(out)await p.screenshot({path:out+'/'+name+'.png',scale:'css',animations:'disabled'})};
  const choose=name=>p.getByRole('button',{name}).tap({timeout:4000});
  const view=async(width,height)=>{await p.setViewportSize({width,height});await run('resize();updateHUD();update(0);draw()')};
- const scene=async(x,y,day,time)=>{await run(`closePanel();s=blank();s.day=${day};s.time=${time};s.weather=s.day%4?'sun':'rain';s.metLola=true;air.rain=s.weather==='rain'?1:0;player.x=${x};player.y=${y};resetLola();resetBank();selectTool('hand');resize();updateHUD();update(0);draw()`)};
+ const scene=async(x,y,day,time)=>{await run(`closePanel();s=blank();s.day=${day};s.time=${time};s.weather=forecast(s.day);s.metLola=true;air.rain=s.weather==='rain'?1:0;player.x=${x};player.y=${y};resetLola();resetBank();selectTool('hand');resize();updateHUD();update(0);draw()`)};
  const loop=async(name,x,y,count,scale=4)=>{
   if(!out)return;
   fs.mkdirSync(out+'/'+name,{recursive:true});
@@ -104,10 +104,19 @@ async function test(browser){
    const [label,,item]=favours[n.id][k+2],before=amt(item);
    click(label);
    if(load().favours?.[n.id]!==k||s.trust[n.id]!==4||item&&amt(item)!==before-1)throw Error(n.id);
-   closePanel();gratitude=null;
+   closePanel();gratitude=null;bulletin();
+   const row=Array.from(document.querySelectorAll('.choice')).find(b=>b.textContent.startsWith(n.name+' · '));
+   if(!row?.textContent.endsWith(' · Helped'))throw Error('Missing story outcome for '+n.id);
+   closePanel();
   }
  })()`);
  console.log('PASS both outcomes for each of eight favours');
+ await run('s=blank();s.day=17;s.weather="sun";bulletin()');
+ await check('$("panelContent").textContent.includes("Tomorrow · Habagat · Rain")');
+ await run('sleep()');
+ await check('s.day===18&&s.weather==="rain"&&s.plots[0].watered');
+ await run('s.day=28;s.weather="rain";sleep()');
+ await check('s.day===29&&s.weather==="sun"&&$("date").textContent.includes("Amihan")');
  await scene(278,288,2,530);
  await run('s.coins=800;add("bamboo",12);add("shell");add("basket",2);add("kit");add("lamp");homestead()');
  for(const label of ['Three more','Bamboo porch','Banana plant','Hen & coop','Woven mat','Porch light','Collect Egg'])await choose(label);
@@ -150,7 +159,7 @@ async function test(browser){
    await reopen();await openMap('Follow the river song');
   }
  }
- await choose('Stay and listen');await step(20);await shot('spring');
+ await choose('Stay and listen');await step(20);await shot('spring');await loop('springlight',933,501,75,3);
  await reopen();await check('stage("echo")===3&&stage("market")===3&&s.projects===2');
  await run('sleep();resize();update(0);draw()');
  await check('s.plots[2].growth===1&&s.day===8');
@@ -160,23 +169,68 @@ async function test(browser){
  await reopen();await openMap(/^South market/);await choose('Gather the neighbours');await choose('Raise the flags');
  await step(70);await shot('procession');
  await check('stage("fiesta")===2&&!seated()&&s.time===1080');
+ await loop('gather',590,655,255,2);
  await step(1400);await check('seated()');await shot('fiesta');
  await openMap(/^South market/);await choose('Share the feast');await choose('Take your seat');
  await step(95);await check('feast.next.disabled&&stage("fiesta")===2');
  await p.tap('#closeBtn');await reopen();await check('seated()&&stage("fiesta")===2');
- await openMap(/^South market/);await choose('Share the feast');await choose('Take your seat');await step(100);
+ await openMap(/^South market/);await choose('Share the feast');
  const trust=await run('s.trust.cora');
- await choose('Light the last parol');await step(10);await shot('closing');
+ const table=async(start,end)=>{
+  if(!out)return step((end-start)*4);
+  fs.mkdirSync(out+'/table',{recursive:true});
+  for(let i=start;i<end;i++){
+   await step(4);
+   const frame=await run('$("feastView").toDataURL()');
+   fs.writeFileSync(out+'/table/'+String(i).padStart(3,'0')+'.png',Buffer.from(frame.split(',')[1],'base64'));
+  }
+ };
+ await table(0,18);await choose('Take your seat');await table(18,48);
+ await choose('Light the last parol');await table(48,90);await shot('closing');
  await check('stage("fiesta")===3&&s.trust.cora==='+Math.min(10,trust+1));
  await choose('Keep living');await reopen();
  await run('home()');await choose('Our fiesta keepsake');await choose('Take your seat');await step(110);await choose('Light the last parol');
  await check('s.trust.cora==='+Math.min(10,trust+1)+'&&s.time===1090&&s.bayan.fiesta===3');
  console.log('PASS feast preparation, physical arrivals, interrupted ending, single reward, keepsake and continued play');
- // Next chapter
  assert.deepEqual(errors,[]);
  await p.context().close();
 }
+// Profile all eight routes starting together in rain, on a real rAF clock.
+async function procession(browser){
+ for(const [width,height] of [[768,1024],[1024,768],[1024,648]]){
+  const p=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:2,serviceWorkers:'block'});
+  await p.goto(url);await p.waitForFunction('elapsed>0');
+  const data=await p.evaluate(async()=>{
+   Object.assign(s,{metLola:true,day:8,weather:'rain',bridge:true,spirit:true,donations:3,time:1080});
+   player.x=590;player.y=680;air.rain=1;resetBank();resetLola();resetVillage();resize();updateHUD();
+   const frame=()=>new Promise(requestAnimationFrame);
+   for(let i=0;i<30;i++)await frame();
+   const original=findPath,routes=[],intervals=[];
+   let maxWalking=0,prev=await frame();
+   findPath=(...args)=>{
+    const start=performance.now(),result=original(...args);
+    routes.push(+(performance.now()-start).toFixed(1));return result;
+   };
+   s.bayan={market:3,echo:3,fiesta:2,dish:'meal'};planState=null;
+   for(let i=0;i<360;i++){
+    const now=await frame();
+    intervals.push(now-prev);prev=now;
+    maxWalking=Math.max(maxWalking,Object.values(journeys).filter(j=>j.path.length).length);
+   }
+   findPath=original;
+   intervals.sort((a,b)=>a-b);
+   return {lowEffects,maxWalking,routes,frames:[179,341,359].map(i=>+intervals[i].toFixed(1))};
+  });
+  console.log(browser.version(),width,height,JSON.stringify(data));
+  assert(data.lowEffects&&data.maxWalking===8&&data.routes.length===8);
+  await p.context().close();
+ }
+}
 (async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME_BINARY,args:['--disable-gpu']});
- try{await test(b)}finally{await b.close()}
+ try{
+  if(out==='--profile')await require('./tindahan.cjs').profile(b,561,402);
+  else if(out==='--procession')await procession(b);
+  else await test(b);
+ }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

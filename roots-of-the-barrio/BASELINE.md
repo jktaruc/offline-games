@@ -271,3 +271,62 @@ Game baseline 9a94e75f0ee72b4ac66df9278bb8d587c8fccf89. When it rains on day 4 a
 - The 45 new sprites in `art/build.py` are original. Tighter horizontal packing keeps the 998 frames on one 512 × 2032 sheet, about 3.97 MiB decoded. The 953 existing images and pivots matched individually. Runtime including the worker totals 811,219 uncompressed bytes, up 26,393. No new dependencies, external art, audio or licence requirements.
 - Run `python art/build.py` and `node smoke.cjs`. Serve the repository on localhost port 8770. Run `CHROME_BINARY=/usr/bin/chromium node workshop.cjs OUTPUT` with Playwright. Omit OUTPUT to skip recording the 30 Hz work loop and 15 Hz visit sampled from 60 Hz updates. Tests cover both colours at every millisecond, 30/60/120 Hz, delayed and hidden frames, cancellation, rotation, two contacts, keyboard, map, bridge costs, return visits, offline reload and eight layouts from 320 × 568 through 1366 × 1024. Linux WebKitGTK 2.52.6 passed `webkit-smoke.py` in both tablet orientations with synthetic input, including rotation during polishing and offline reopening with the server stopped.
 - Run `node workshop.cjs --profile` separately. In Linux Chromium 156.0.8078.79 with GPU disabled, DPR 2, emulated touch and low effects, the rainy plaza at (561, 402) gave median and p95 frame intervals of 16.7 ms across 768 × 1024, 1024 × 768 and 1024 × 648. Each sample used 30 warm-up and 360 measured intervals. The longest intervals were 83.3, 33.4 and 16.8 ms, previously 133.3, 50.1 and 16.8 ms. Median synchronous draw was 1.2, 1.2 and 1.4 ms. One real-clock visit per size drew the final knot 2,107.2, 2,104.7 and 2,110.8 ms after choosing. Single localhost navigations took 270 ms before and 412 ms after. Short samples include occasional stalls. Targets iPad mini 4; physical-device testing pending. Check sustained play, menu zoom, touch, rotation and offline reopening on Safari for iPadOS 15.8.x. Physical Android, installed PWA and hosted itch embed remain untested.
+
+## Homecoming • Phases 2–6
+
+The story now has a playable ending and continued play. All additions are in this directory. The previous release used cache 022. The starting repository revision was `05782d7`.
+
+### Playing through the village
+
+- Meet Lola at home. Harvest twice, or earn two friendship points with Lola and help her with the song. Bring three bamboo, ₱60 and five energy to Nestor and restore the bridge. At the balete, wait until dusk and hear the keeper.
+- Open **Map → Barangay notices & visits** for the forecast, friends, meeting times and a walk to each resident. Wait for a gathering to see the deliveries, listen to the stories or sit in on a hall meeting. Time advances through actions and by three minutes per six seconds of walking. You can pause in a menu.
+- Day 4 is the first rain. Look under the eaves for Mika. Clear a channel for the sitaw and read the illustrated note. Water leaves the pot at 1,210 ms, when the game awards one packet and one friendship point. Leaving before contact costs nothing. The completed visit survives a reload.
+- Try planting in the weather your seeds like. The final night can earn extra produce. After the first tilapia, rain brings hito and dry mornings before 8 or afternoons from 4 bring dalag. Serve carinderia orders, weave baskets, extend the garden or raise a hen. Amihan and Habagat alternate every 14 days with more rain in the second fortnight.
+- The south market needs posts, a woven display and a crew meal or volunteer time. Each step persists. Its stalls bring visitors and improve sale prices. Listen at the three river markers at dusk to wake the spring. Tend three parols at the hall, arrange supper and raise the flags at the market. Wait for everyone to arrive and share the feast. The last parol is yours. Return home for the keepsake or carry on playing.
+
+### Implementation and checkpoints
+
+- `38b1a52` extended the weather routines, map and text options. `art/barrio.py` draws original sprites at the existing native scale, including the last cottage, shelter props, moving neighbours, the market and the spring. The final supplementary atlas is 512 × 515 with 92 frames. Existing art, feet and anchors are reused. No external art, music, fonts, services or runtime packages were added.
+- `70d20c9` added schedules and eight two-choice favours. The village clock selects weekly, weather and project destinations. A shared passability mask bounds route construction to one resident per update. Loads reconstruct scheduled destinations. Home visits take place on the doorstep. On dry days Jun brings fish to Lila and Cora brings supplies to Nestor at 9:30 AM. Bea visits Lola at 2:10 PM. Wet days prioritise sheltered activities. The notices link to residents even after closing.
+- `cbc69f6` added the livelihood and home choices. `5aa3c32` added the market, enhanced lanterns and spring. `0f706c6` added the gathering and the final table scene. The story has no day limit. Taking or replaying the keepsake cannot repeat the friendship award.
+- Continue using `ronin-roots-barrio-save-v1`. Optional validated properties are `drain`, `favours`, `farm` and `bayan`. The garden has nine or twelve beds. On loading a valid pre-extension save, preserve the original under the same key suffixed `-before-homecoming` once if storage permits. Older code cannot read all new item IDs or twelve plots. Incompatible saves stay protected. Text and effects preferences stay separate.
+- `roots-barrio-v1-028-homecoming-input2` precaches local files with a scoped worker. A 022 tab can save and close all Barrio tabs to transition. Subsequent updates offer an explicit save and install action when a worker is waiting. A second game tab or embed defers activation. Saving must succeed before the one requested reload.
+
+### Verification
+
+From this directory run the commands below with Python and Pillow, Node, Playwright and a local Chromium executable. Finish rebuilding art before serving it. During one development run a worker read an atlas mid-write. Rebuilding serially gave byte-identical assets.
+
+```sh
+python art/build.py
+python -B art/barrio.py
+node smoke.cjs
+# Serve the repository root on port 8770 in another shell.
+export CHROME_BINARY=/usr/bin/chromium
+node village.cjs
+node week.cjs
+node offline.cjs
+node village.cjs --profile
+node village.cjs --procession
+```
+
+Pass a directory to `node village.cjs` to record stills and 15 Hz frames sampled from 60 Hz game steps. Run the other game `.cjs` scripts one at a time. Use `xvfb-run -a python3 webkit-smoke.py` with GTK 3, WebKit2 4.1 and PyGObject. Repository mobile checks are in `../AGENTS.md`.
+
+| Fresh save, day 7 | Pesos | Energy | Harvest actions | Catches | Meals made |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Garden | 261 | 95 | 3 | 0 | 0 |
+| River | 460 | 95 | 1 | 10 | 1 |
+| Neighbours | 178 | 95 | 0 | 0 | 0 |
+
+All three 30 Hz scripts completed the bridge on day 3, met the keeper on day 6 and lit a first parol on day 7. On the same saves they finished the market, restored the spring and returned from the feast on day 10. These are scripted choices. The garden and neighbour routes paid for more beds. The river run used successful reels. The numbers measure feasibility and leave difficulty and earnings for human playtesting.
+
+Linux Chromium 156.0.8078.79, disabled GPU, emulated touch at DPR 2, low effects, 30 warm-up frames and 360 intervals per sample. Short samples with service workers blocked. Single local navigation measurements were 334 ms before and 272 ms after. Runtime files total 908,546 bytes uncompressed. The three world images use about 8.3 MiB as decoded RGBA.
+
+| CSS pixels | Rainy plaza before, median / p95 / max ms | Rainy plaza after | Eight walking to fiesta in rain |
+| --- | --- | --- | --- |
+| 768 × 1024 | 16.7 / 16.8 / 216.6 | 16.7 / 16.7 / 83.4 | 16.7 / 16.7 / 50.0 |
+| 1024 × 768 | 16.7 / 16.8 / 133.4 | 16.7 / 16.7 / 33.3 | 16.7 / 16.8 / 66.7 |
+| 1024 × 648 | 16.7 / 16.7 / 66.7 | 16.7 / 16.8 / 66.7 | 16.7 / 16.8 / 66.6 |
+
+Median synchronous draw took 1.2 ms in all three new plaza samples, with 206, 234 and 204 image draws. Median updates took 0.1–0.2 ms. Each procession computed eight paths once, 0.1–9.9 ms per path. Long frames occurred. These measurements cannot establish a sustained device frame rate.
+
+Targets iPad mini 4; physical-device testing pending. The Safari 15 syntax check and Linux WebKitGTK 2.52.6 tests cover the production code with synthetic input. Check sustained play, menu zoom, touch, rotation and warm offline reopening on actual iPadOS 15.8.x. Physical Android, an installed PWA and a hosted itch embed remain untested.

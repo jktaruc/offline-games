@@ -22,7 +22,7 @@ try{
 $('game').classList.toggle('low-effects',lowEffects);
 const canCarry=k=>typeof k==='string'&&(owns(FRAMES,'load_'+k)||owns(DETAILS,'load_'+k));
 let blank=()=>({version:VERSION,day:1,time:420,coins:150,energy:100,x:326,y:328,tool:'hand',inv:{seed_pechay:4,seed_sitaw:2},plots:Array.from({length:9},(_,i)=>i<2?{crop:'pechay',growth:1,watered:false,tilled:true}:i===2?{crop:'sitaw',growth:0,watered:false,tilled:true}:{crop:null,growth:0,watered:false,tilled:i<6}),trust:{},talked:{},gifts:{},gathered:{},harvested:0,metLola:false,bridge:false,spirit:false,fishCaught:0,cooked:0,donations:0,projects:0,weather:'sun'});
-// v1 stays readable by the published build. Only fill missing fields.
+// Preserve the v1 key and fill missing fields without rewriting a loaded save.
 function migrate(data){
  const defaults=blank();
  if(data?.version!==VERSION||!Array.isArray(data.plots)||!validFarm(data.farm,data.day)||data.plots.length!==(data.farm?.beds?12:9))return null;
@@ -79,12 +79,19 @@ function load(){
   saveWarning='This save is damaged or from a different version. It has been kept intact.';
   return blank();
  }
+ // Preserve one known-good pre-Homecoming save before new inventory
+ // types and garden rows can make a rollback incompatible.
+ if(!data.farm&&!data.favours&&!data.bayan&&!data.drain){
+  try{if(!localStorage.getItem(STORE+'-before-homecoming'))localStorage.setItem(STORE+'-before-homecoming',raw)}
+  catch{/* save() reports storage failures without erasing the current slot */}
+ }
  if(Object.keys(state).length!==Object.keys(data).length||state.plots.some((p,i)=>Object.keys(p).length!==Object.keys(data.plots[i]).length)){
   try{localStorage.setItem(STORE+'-before-defaults',raw)}
   catch{saveWarning='Could not back up the old save.';protectedSave=raw}
  }
  return state;
 }
+let applyingUpdate=false,updateRegistration=null;
 let s=load(), player={x:s.x,y:s.y,dir:0,walk:false}, selected=s.tool, uiOpen=false, path=[], pending=null, keys={}, joy={x:0,y:0}, last=performance.now(), elapsed=0, camera={x:0,y:0}, zoom=2, vw=0,vh=0, toastTimer, questCollapsed=false, lastAutosave=0, pulse=0;
 air.rain=s.weather==='rain'?1:0;
 resetBank();
@@ -99,7 +106,7 @@ const houses=[
 ];
 const npcs=[
 {id:'lola',name:'Lola Ising',job:'Your grandmother’s friend',x:372,y:326,shirt:'#a76582',skin:'#cd9169',hair:'#c9c7aa',dialog:['Anak! You’re finally home. Your lola planted those first pechay. Harvest two and the garden is yours.','A village grows when we grow together. Mang Nestor can help put the old river bridge back.','Your lola believed the balete tree could hear our kindness. It seems she was right.']},
-{id:'nestor',name:'Mang Nestor',job:'Carpenter',x:589,y:386,shirt:'#c4a15b',skin:'#ba8056',hair:'#4b3f2e',dialog:['Kumusta! The bamboo near the trail is ready to cut. Gather three for our bridge.','Hear that? Footsteps on the bridge. I missed that sound.','Lola saved those first two pechay for you. Pick them before we start on the bridge.','I’ve cut the pegs. You’ve brought the bamboo. Shall we put the bridge back together?']},
+{id:'nestor',name:'Mang Nestor',job:'Carpenter',x:589,y:386,shirt:'#c4a15b',skin:'#ba8056',hair:'#4b3f2e',dialog:['Kumusta! The bamboo near the trail is ready to cut. Gather three for our bridge.','Hear that? Footsteps on the bridge. I missed that sound.','Before we start, pick the two pechay or help Lola remember her watering song.','I’ve cut the pegs. You’ve brought the bamboo. Shall we put the bridge back together?']},
 {id:'cora',name:'Aling Cora',job:'Storekeeper',x:495,y:285,shirt:'#c86c50',skin:'#dca47a',hair:'#3b302c',dialog:['Welcome back! The sari-sari store has seeds and snacks. Yours is a good garden.','Fresh vegetables always sell well here.']},
 {id:'lila',name:'Ate Lila',job:'Cook',x:690,y:286,shirt:'#e1bc72',skin:'#b77750',hair:'#3c3030',dialog:['Nothing welcomes a tired neighbour like warm sinigang. Fish and pechay make a lovely bowl.','Food tastes better when it’s shared.']},
 {id:'jun',name:'Jun',job:'Fisherman',x:720,y:459,shirt:'#507e96',skin:'#c98e5e',hair:'#343b35',dialog:['Here, take the jetty. I’ll cast upstream. Tap Cast, then tap Reel when the gold marker enters the green band.','Nice tilapia! Save a pechay for that one. Lila makes a sinigang that’ll bring the whole lane to her window.','I’m checking my knots. You can still fish by the jetty. Tap Cast, then Reel when the marker enters the green band.','Tuloy ka! There’s room under the roof. Hear that tapping? Rain on the bamboo. Come on, I’ll show you the quiet water by the jetty.']},
@@ -138,7 +145,10 @@ function pickUp(k){
 }
 function tick(min=12,energy=0){if(s.energy<energy){notify('Too tired. Rest at your home or eat a meal.');return false}s.energy-=energy;s.time=Math.min(1350,s.time+min);updateHUD();save();return true}
 function notify(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
-function updateHUD(){ $('date').textContent='Day '+s.day+' · '+(s.day<=14?'Amihan':'Habagat');let h=Math.floor(s.time/60),m=s.time%60;$('clock').textContent=(h%12||12)+':'+String(m).padStart(2,'0')+' '+(h<12?'AM':'PM');$('weather').textContent=s.time>=1080?'☾':s.weather==='rain'?'☂':'☀';$('money').textContent=s.coins;$('energy').style.width=s.energy+'%';$('energyText').textContent=s.energy;
+// Two weeks per season. Only sleep sets the weather for the new day.
+function season(day){return (day-1)%28<14?'Amihan':'Habagat'}
+function forecast(day){return day%(season(day)==='Habagat'?2:4)===0?'rain':'sun'}
+function updateHUD(){ $('date').textContent='Day '+s.day+' · '+season(s.day);let h=Math.floor(s.time/60),m=s.time%60;$('clock').textContent=(h%12||12)+':'+String(m).padStart(2,'0')+' '+(h<12?'AM':'PM');$('weather').textContent=s.time>=1080?'☾':s.weather==='rain'?'☂':'☀';$('money').textContent=s.coins;$('energy').style.width=s.energy+'%';$('energyText').textContent=s.energy;
  let title,txt,prog='';
  if(!s.metLola&&!s.bridge){title='Maligayang pagdating!';txt=s.weather==='rain'?'Meet Lola Ising on the porch beside your home.':'Talk to Lola Ising on the path.';prog='Meet Lola · 0/1'}
  else if(!s.bridge&&!gardenReady()){title='Lola’s garden';txt='Pick two pechay with Hand, or help Lola with her song at friendship 2.';prog='Harvest pechay · '+s.harvested+'/2'}
@@ -163,6 +173,7 @@ function interactionReach(t){return riverSpot(t)?riverReach:t.type==='plot'?reac
 function near(range=32){return targets().sort((a,b)=>dist(a,player)-dist(b,player)).find(t=>dist(t,player)<=Math.min(range,interactionReach(t)))}
 function openPanel(html){vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;workshop=null;drainLesson=null;feast=null;conversation=null;stopWork();resetGait();clearJoystick();keys={};uiOpen=true;path=[];pending=null;$('panelContent').innerHTML=html;$('modal').classList.remove('hidden');$('closeBtn').focus({preventScroll:true})}
 function closePanel(){
+ if(applyingUpdate)return;
  vigil=null;$('modal').classList.remove('grove');sighting=null;porch=null;fieldbook=null;kitchen=null;seedLesson=null;parcel=null;lugaw=null;workshop=null;drainLesson=null;feast=null;conversation=null;uiOpen=false;$('modal').classList.add('hidden');
  // Resolve focus before starting a route or an action. Otherwise a deferred
  // blur from the hidden choice can reset the next cast, stroke or walk.
@@ -260,7 +271,7 @@ function sell(){
 function sleep(){delete s.carried;resetGait();let watered=0;for(let p of s.plots){if(p.crop&&(p.watered||s.weather==='rain'||stage('echo')===3)){
   if(++p.growth===crops[p.crop].days)p.extra=climate[p.crop]===s.weather;
   watered++;
- }p.watered=false}s.day++;s.time=420;s.energy=100;s.gathered={};s.weather=s.day%4===0?'rain':'sun';if(s.weather==='rain')for(let p of s.plots)if(p.crop)p.watered=true;player.x=278;player.y=302;closePanel();resetVillage();save();updateHUD();notify('Magandang umaga! '+(watered?watered+' watered crops grew overnight.':'A fresh day awaits.'))}
+ }p.watered=false}s.day++;s.time=420;s.energy=100;s.gathered={};s.weather=forecast(s.day);if(s.weather==='rain')for(let p of s.plots)if(p.crop)p.watered=true;player.x=278;player.y=302;closePanel();resetVillage();save();updateHUD();notify('Magandang umaga! '+(watered?watered+' watered crops grew overnight.':'A fresh day awaits.'))}
 function home(){openPanel('<div class="eyebrow">YOUR ANCESTRAL HOME</div><h2>Welcome home</h2><p>A little nipa house, a patch of earth, and a whole new beginning.</p>');button('Sleep until tomorrow',sleep,{primary:true});button('Cook a meal',cook);button('Rest for an hour · +20 energy',()=>{s.energy=Math.min(100,s.energy+20);tick(60);notify('You feel refreshed.');closePanel()},{disabled:s.energy===100});if(stage('fiesta')===3)button('Our fiesta keepsake',()=>postcard(true));button('Home & garden',homestead);button('Craft at the worktable',craft);button('Keep exploring',closePanel)}
 function actNearby(t=gardenTarget()){
  if(uiOpen||pressedAction)return;
@@ -288,7 +299,7 @@ case 'house':if(t.id==='home')home();else if(t.id==='shop')shop();else if(t.id==
   openPanel('<div class="eyebrow">LEARNING HUT</div><h2>Bea’s window seat</h2><p>Two paper tubes are missing from the craft basket. A note on the sill reads, “Borrowed for science. Back before class! — Bea”</p>');
   button('Find Bea',()=>{closePanel();const bea={...npcs[7],type:'npc'};moveTo(bea,bea)},{primary:true});
  }else {openPanel('<div class="eyebrow">BARANGAY</div><h2>'+t.name+'</h2><p>A comfortable little place in the village.</p>');button('Continue exploring',closePanel)}break;
-case 'bridge':if(s.bridge)notify('The restored bridge connects the village and forest.');else{openPanel('<div class="eyebrow">BAYANIHAN PROJECT</div><h2>A bridge between worlds</h2><p>The old bamboo bridge is broken. Gather 3 bamboo and bring ₱60 to Mang Nestor after harvesting Lola’s pechay.</p>');button('Find Mang Nestor',()=>{closePanel();moveTo(npcPosition(npcs[1]),{...npcs[1],...npcPosition(npcs[1]),type:'npc'})},{primary:true})}break;
+case 'bridge':if(s.bridge)notify('The restored bridge connects the village and forest.');else{openPanel('<div class="eyebrow">BAYANIHAN PROJECT</div><h2>A bridge between worlds</h2><p>Harvest twice or help Lola with her song at friendship 2. Bring 3 bamboo, ₱60 and 5 energy to Mang Nestor.</p>');button('Find Mang Nestor',()=>{closePanel();moveTo(npcPosition(npcs[1]),{...npcs[1],...npcPosition(npcs[1]),type:'npc'})},{primary:true})}break;
 case 'market':marketPanel();break;case 'echo':hearSpring(t);break;
 case 'tree':folklore();break;case 'well':notify('The well keeps your watering can full.');break;}}
 function inventory(){
@@ -327,6 +338,7 @@ function menu(){openPanel('<div class="eyebrow">RONIN LAB · HOMECOMING</div><h2
   try{localStorage.setItem(STORE+'-text',$('game').classList.contains('big-text')?'large':'normal')}catch{}
   menu();
  });
+ if(updateRegistration?.waiting)button('Save & install update',applyUpdate,{primary:true});
  const option=button('',()=>{
   lowEffects=!lowEffects;
   $('game').classList.toggle('low-effects',lowEffects);
@@ -754,8 +766,44 @@ window.addEventListener('load',()=>{
  $('loading').classList.add('hidden');
  requestAnimationFrame(frame);
 });
+function updateNotice(message){
+ openPanel('<h2>Update waiting</h2><p role="status">'+message+'</p>');
+ button('Back to menu',menu,{primary:true});
+}
+function applyUpdate(){
+ const worker=updateRegistration?.waiting;
+ if(applyingUpdate||!uiOpen||work)return;
+ if(!worker||!save()){
+  updateNotice(worker?'Saving failed. Leave this tab open and check your browser storage.':'The update is no longer waiting.');return;
+ }
+ applyingUpdate=true;
+ openPanel('<h2>Saved · Installing update…</h2><p>Your game will reopen here.</p>');
+ const service=navigator.serviceWorker;
+ function clear(){
+  clearTimeout(limit);applyingUpdate=false;
+  service.removeEventListener('controllerchange',changed);
+  service.removeEventListener('message',blocked);
+ }
+ function changed(){
+  if(!applyingUpdate)return;
+  clear();location.reload();
+ }
+ function blocked(e){
+  if(e&&e.data!=='barrio-busy')return;
+  clear();updateNotice('Close other Barrio tabs and try the update again.');
+ }
+ const limit=setTimeout(()=>blocked(),12000);
+ service.addEventListener('controllerchange',changed);
+ service.addEventListener('message',blocked);
+ try{worker.postMessage('barrio-install')}catch{blocked()}
+}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').then(reg=>{
- const ready=()=>notify('Update ready. Save and close all Barrio tabs to use it next time.');
+ const ready=()=>{
+  updateRegistration=reg;
+  $('menuBtn').classList.add('has-update');
+  $('menuBtn').setAttribute('aria-label','Game menu · Update ready');
+  notify('Update ready. Choose Save & install update in the game menu.');
+ };
  if(reg.waiting)ready();
  reg.addEventListener('updatefound',()=>{
   const next=reg.installing;

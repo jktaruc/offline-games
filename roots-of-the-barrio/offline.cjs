@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{
  res.setHeader('Content-Type',type);
  res.setHeader('Cache-Control','no-store');
  let body=fs.readFileSync(__dirname+'/'+file);
- if(file==='sw.js'&&revision)body=body.toString().replace('roots-barrio-v1-','roots-barrio-v1-update-');
+ if(file==='sw.js'&&revision)body=body.toString().replace('roots-barrio-v1-',revision===1?'roots-barrio-v1-update-':'roots-barrio-v1-fresh-');
  res.end(body);
 });
 // Poll resolved values. A Promise returned by a predicate must not be
@@ -136,6 +136,7 @@ async function test(browser){
  await p.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
  await waitForWorker(p,async()=>!!(await navigator.serviceWorker.ready).waiting);
  assert(await p.evaluate('uiOpen && !!document.querySelector(".item-grid")'));
+ await p.waitForFunction('updateRegistration?.waiting&&$("menuBtn").classList.contains("has-update")');
  const other=await ctx.newPage();await other.goto(root+'/embed');
  const frame=other.frames()[1];await frame.waitForFunction('elapsed>0');
  assert(await frame.evaluate('s.harvested===1 && vw===844 && vh===390 && s.fishCaught===1 && s.carried==="bamboo"'));
@@ -143,6 +144,10 @@ async function test(browser){
  await frame.waitForFunction('readyToReel()');
  await frame.tap('#lineCancel');
  assert(await frame.evaluate('!work&&$("fishMeter").hidden&&s.fishCaught===1'));
+ await p.evaluate('closePanel();menu();applyUpdate()');
+ await p.waitForFunction('!applyingUpdate&&updateRegistration?.waiting&&uiOpen');
+ await p.getByText('Close other Barrio tabs',{exact:false}).waitFor({state:'visible'});
+ await p.getByRole('button',{name:'Back to menu'}).tap();
  await other.close();
  // Observe activation from outside the game scope. Reopening the game
  // immediately can pin the previous worker while its last client closes.
@@ -158,6 +163,19 @@ async function test(browser){
  await p.goto(root+dir);await ready();
  assert(await p.evaluate('s.gathered.bamboo0&&amt("bamboo")===1&&s.fishCaught===1&&amt("fish")===1&&s.carried==="bamboo"'));
  assert(await p.evaluate('s.plots[2].watered && s.harvested===1 && s.plots[6].crop==="talong" && !amt("seed_talong")'));
+ revision++;
+ const saved=await p.evaluate('JSON.stringify(s)');
+ await p.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
+ await p.waitForFunction('updateRegistration?.waiting');
+ let reloads=0;
+ p.on('framenavigated',frame=>{if(frame===p.mainFrame())reloads++});
+ await p.tap('#menuBtn');
+ await p.getByRole('button',{name:'Save & install update'}).tap();
+ await p.waitForFunction('elapsed>0&&!applyingUpdate&&performance.getEntriesByType("navigation")[0].type==="reload"');
+ await ready();
+ await waitForWorker(p,async()=> (await caches.keys()).some(k=>k.includes('v1-fresh-')));
+ assert.equal(reloads,1);assert.deepEqual(await p.evaluate('s'),JSON.parse(saved));
+ console.log('PASS update badge, busy iframe guard, explicit install, one controlled reload and preserved save');
  await p.addInitScript(()=>{if(!sessionStorage.fixture){sessionStorage.fixture='1';localStorage.setItem('ronin-roots-barrio-save-v1','bad-data')}});
  await p.reload();await ready();
  assert(await p.evaluate('uiOpen && !save() && localStorage.getItem(STORE)==="bad-data"'));

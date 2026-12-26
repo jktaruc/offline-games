@@ -39,7 +39,7 @@ function dayPlan(){
  if(stage('fiesta')===2)return ['Fiesta',seats];
  const day=s.day%7;
  if(s.time>=1200)return ['At home',Object.fromEntries(npcs.map(n=>[n.id,families[n.id]]))];
- if(!s.metLola||s.weather==='rain')return [s.weather==='rain'?'Under cover':'Morning work',{}];
+ if(!s.metLola||s.weather==='rain'||s.day===1&&s.time<485)return [s.weather==='rain'?'Under cover':'Morning work',{}];
  if(stage('market')===3&&s.time>=985&&s.time<1040)return ['Market hour',{cora:[560,688],lila:[624,688],mika:[528,688],jun:[656,688],bea:[880,336]}];
  const visit=visits.find(v=>s.time>=v[0]&&s.time<v[1]);
  if(visit){
@@ -152,7 +152,7 @@ function visitResident(n){
 }
 function bulletin(){
  const [name]=villagePlans();
- openPanel('<div class="eyebrow">Barangay notices · Day '+s.day+'</div><h2>'+name+'</h2><p>Store and counter open 7 AM–8 PM. Cook at home any time. '+(s.weather==='rain'?'Rain visits today. Look under the eaves.':'Deliveries at 9:30 AM, stories at 2:10 PM and a meeting at 3:20 PM.')+'</p>');
+ openPanel('<div class="eyebrow">Barangay notices · Day '+s.day+'</div><h2>'+name+'</h2><p>Tomorrow · '+season(s.day+1)+' · '+(forecast(s.day+1)==='rain'?'Rain will water the garden.':'Sunny skies.')+'</p><p>Store and counter open 7 AM–8 PM. Cook at home any time. '+(s.weather==='rain'?'Rain visits today. Look under the eaves.':'Deliveries at 9:30 AM, stories at 2:10 PM and a meeting at 3:20 PM.')+'</p>');
  button('Neighbours & favourite gifts',()=>{
   openPanel('<h2>Neighbours</h2>'+npcs.map(n=>{
    const [,,like,pal,goal]=families[n.id],friend=npcs.find(o=>o.id===pal);
@@ -166,7 +166,7 @@ function bulletin(){
   if(next){closePanel();tick(next-s.time);notify(villagePlans()[0])}
  });
  for(const n of npcs){
-  const done=s.favours?.[n.id];
+  const done=s.favours?.[n.id]!==undefined;
   button(n.name+' · '+activity(n)+' · '+(done?'Helped':(s.trust[n.id]||0)>=2?'Request ready':'Visit'),()=>visitResident(n));
  }
  button('Close',closePanel);
