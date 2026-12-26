@@ -133,7 +133,7 @@ function openSight(){
  }
  const tree=s.bridge;
  // Stand beside the arch so the hat leaves the light and target visible.
- const guide=s.harvested>=2?npcs[1]:npcs[0];
+ const guide=gardenReady()?npcs[1]:npcs[0];
  const target=tree?{x:specials[2].x-23,y:specials[2].y+17}:{...guide,...npcPosition(guide),type:'npc'};
  p.walk=button('Walk to '+(tree?'the balete':target.name),()=>{
   if(sighting!==p||!p.solved)return;

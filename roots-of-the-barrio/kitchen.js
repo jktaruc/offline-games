@@ -89,7 +89,7 @@ function advanceKitchen(ms,now){
    recipeStatus(k,o.served?'Kain tayo! One warm bowl in your bag.':'');
   }
   if(k.order&&o.ms+1e-6>=soupEnd){
-   k.order=null;k.idle=o.ms-soupEnd;
+   k.order=null;k.idle=Math.max(0,o.ms-soupEnd);
    recipeStatus(k);
   }
  }else k.idle=(k.idle+ms)%2400;
@@ -118,6 +118,12 @@ function cook(atCounter=false){
   add('meal',-1);s.energy=Math.min(100,s.energy+45);tick(5);
   recipeStatus(k,'Energy · '+s.energy+'/100');
  });
+ const other=button('More recipes',recipeBook);
+ if(here){
+  const orders=button('Lunch & river orders',orderCounter);
+  $('panelContent').insertAdjacentHTML('beforeend','<div id="kitchenMore"></div>');
+  $('kitchenMore').append(other,orders);
+ }
  button('Close',closePanel);
  recipeStatus(k);
  if(here)paintKitchen(k);

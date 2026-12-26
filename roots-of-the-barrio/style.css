@@ -408,3 +408,9 @@
 #game.big-text .panel :is(p,button,small,b,#fieldFacts,#fieldTip){font-size:19px;line-height:1.4;overflow-wrap:anywhere}
 #game.big-text .panel{max-width:600px}
 @media(max-height:460px){#drainArt{width:152px;float:left;margin-right:12px}.village-map{margin:0;width:60%}}
+#kitchenMore{display:flex;gap:8px;flex-wrap:wrap}
+#kitchenMore button.choice{flex:1 1 153px;min-height:46px}
+@media(min-width:768px) and (max-height:700px){
+ #kitchenArt{width:158px}
+ #soupNote~button.choice,#kitchenMore button.choice{min-height:48px;margin-top:5px;padding:7px 12px}
+}

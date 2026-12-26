@@ -118,7 +118,7 @@ function advancePorch(ms,now){
  paintPorch(p);
 }
 function community(){
- const bridge=s.bridge?'Restored':(s.harvested<2?'Pick two pechay first. ':'')+'Bring Mang Nestor 3 bamboo and ₱60.';
+ const bridge=s.bridge?'Restored':(!gardenReady()?'Pick two pechay first. ':'')+'Bring Mang Nestor 3 bamboo and ₱60.';
  openPanel('<div class="eyebrow">Bayanihan · Barangay hall</div><h2>Village lanterns</h2>'+
   '<canvas id="parolArt" width="144" height="58" aria-hidden="true"></canvas>'+
   '<div id="parolInfo"><strong id="parolCount" aria-live="polite"></strong><span id="parolStock"></span></div>'+

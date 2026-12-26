@@ -5,7 +5,7 @@ const canvasContext=new Proxy({createRadialGradient:()=>({addColorStop(){}}),mea
 function element(id=''){return {id,style:{},dataset:{},textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},append(b){buttons.push(b)},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},focus(){},getContext(){return canvasContext},getBoundingClientRect(){return {left:0,top:0,width:390,height:844}},querySelector(){return {style:{}}}}}
 const document={getElementById:id=>{if(!el.has(id))el.set(id,element(id));return el.get(id)},querySelectorAll:()=>[],createElement:()=>element(),addEventListener(){},hidden:false};
 const context=vm.createContext({console,document,window:{addEventListener(){},RoninMobileInput:{bindPointers(){}}},navigator:{},location:{protocol:'https:'},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>{writes++;data.set(k,v)}},performance:{now:()=>1000},requestAnimationFrame(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Math,Date,Int32Array});
-for(const script of ['art/barrio.js','art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','diwata.js','environment.js','seedporch.js','tindahan.js','lugaw.js','workshop.js','residents.js','kitchen.js','village.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
+for(const script of ['art/barrio.js','art/frames.js','lane.js','garden.js','river.js','fisherman.js','fieldbook.js','parol.js','sightings.js','diwata.js','environment.js','seedporch.js','tindahan.js','lugaw.js','workshop.js','residents.js','kitchen.js','village.js','livelihood.js','game.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,script),'utf8'),context);
 const run=(src)=>vm.runInContext(src,context);
 assert.equal(run('s.day'),1);
 run('draw();update(.016)');
@@ -233,14 +233,14 @@ run('add("mango",-1);save()');
 assert(run('!s.carried&&!load().carried'));
 assert(run('!migrate({...blank(),carried:"bamboo"}).carried&&!migrate({...blank(),carried:"seed_sitaw"}).carried'));
 assert(run('!Object.hasOwn(migrate(blank()),"carried")'));
-assert(run('Object.keys(items).filter(canCarry).length===12'));
+assert(run('Object.keys(items).filter(canCarry).length===18'));
 for(const k of run('Object.keys(items).filter(canCarry)')){
  run('s=blank();pickUp("'+k+'");save();s=load()');
  assert.equal(run('s.carried'),k);
  run('sleep()');
  assert(run('!s.carried&&amt("'+k+'")===1'));
 }
-console.log('PASS: carry at contact, one write, moving transfer, forage, interruption, last item, 12 loads, sleep and compatible v1 saves.');
+console.log('PASS: carry at contact, one write, moving transfer, forage, interruption, last item, 18 loads, sleep and compatible v1 saves.');
 
 const startWalk='s=blank();stopWork();resetGait();player.x=350;player.y=600;keys={};joy={x:0,y:0};path=[];pulse=0;';
 for(const hz of [30,60,120]){

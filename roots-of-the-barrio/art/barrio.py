@@ -101,6 +101,79 @@ for who,hair,shirt,skin,accent in [
                 line(u,26,end,y,ink,5);line(u,26,end,y,shirt,3)
                 oval(end,y,2,2,ink);oval(end,y,1,1,skin)
 
+
+# Little market wares. The same pictures are used in trade and at pickup.
+for kind,col in [('hito','50668b'),('dalag','7eb45b')]:
+    start('icon_'+kind,16,16,8,12)
+    poly(ink,2,6,6,3,12,6,15,4,14,8,15,11,12,9,5,12,1,10)
+    oval(6,8,5,3,col);box(9,6,4,3,col);box(4,6,6,1,'c0ecb8')
+    box(2,7,3,2,ink);box(3,7,1,1,cream);box(4,10,4,1,'f9c06e')
+    if kind=='hito':
+        line(1,9,0,13,ink);line(2,9,5,14,ink)
+    else:
+        for u in (6,8,10):box(u,7,1,2,'345443')
+    start('load_'+kind,20,16,10,12);stamp('icon_'+kind,10,12)
+for kind in ('inihaw','ginisa','pinakbet','omelet'):
+    start('icon_'+kind,16,16,8,12)
+    oval(8,10,7,5,ink);oval(8,9,6,4,'92bb9a');oval(8,8,6,4,cream)
+    oval(8,7,5,3,'cd6536')
+    if kind=='inihaw':
+        for u in range(4,13,3):line(u,5,u-2,8,'862c27',2)
+    elif kind=='omelet':
+        oval(8,7,5,3,'fff37a');box(7,6,4,3,'ffac24')
+    else:
+        for j in range(12):
+            oval(rand(4,12),rand(4,8),1,1,art.pick(['79bd37','36854b','ff8a36','99445d' if kind=='pinakbet' else 'eee05b']))
+    start('load_'+kind,20,16,10,12);stamp('icon_'+kind,10,12)
+start('icon_basket',16,16,8,12)
+oval(8,8,5,6,ink);oval(8,8,4,5,'fdb857')
+oval(8,8,3,4,'853f2a')
+poly(ink,0,6,15,6,13,14,3,14)
+for j in range(3):
+    box(2+j,7+2*j,12-2*j,2,bark[3])
+    for i in range(3,13,3):box(i+j%2,7+2*j,1,2,bark[5])
+start('icon_lamp',16,16,8,12)
+oval(8,4,3,3,ink);box(3,4,11,11,ink);box(4,6,9,7,'e86728')
+box(6,6,5,7,'ffb02e');box(7,8,3,4,cream);box(3,4,11,1,'f89c41')
+start('icon_kit',16,16,8,12)
+for i in range(3):pole(1,4+4*i,14,False,2)
+box(6,2,4,13,teal[0]);box(7,2,2,13,teal[3])
+start('icon_banana',16,16,8,12)
+for j in range(3):
+    for w,c in [(4,ink),(2,'ffd547')]:
+        line(3,3,5,7+j*2,c,w);line(5,7+j*2,12,6+j*2,c,w)
+box(1,1,4,3,leaf[3])
+start('icon_egg',16,16,8,12)
+oval(8,8,5,7,ink);oval(8,8,4,6,'efb274');oval(7,7,3,5,cream)
+box(6,4,2,2,'ffffff')
+start('bananaStand',70,74,35,71)
+for u,v in [(35,26),(23,33),(44,37)]:
+    for w,c in [(7,leaf[0]),(5,leaf[3]),(2,leaf[5])]:line(35,69,u,v,c,w)
+    for dx,dy in [(-19,10),(-23,-8),(-12,-16),(6,-22),(18,-15),(23,3),(16,15)]:
+        k=rand(1,3)
+        poly(leaf[k],u,v,u+dx//2-4,v+dy//2-7,u+dx,v+dy,u+dx//2+2,v+dy//2+6)
+        line(u,v,u+dx,v+dy,leaf[k+2])
+        line(u+dx//2,v+dy//2,u+dx//2-3,v+dy//2-4,leaf[k+1])
+art.spray(36,72,10)
+for i in range(2):
+    start('hen'+str(i),21,18,10,16)
+    box(6,13,2,4,'ef954b');box(10,13,2,4,'ef954b')
+    poly(ink,0,3,6,6,12,5,15,10,11,15,5,14,2,10)
+    oval(8,10,5,4,'e5974d');oval(7,10,3,2,'ab462e')
+    x,y=13+i*2,6+i*6
+    oval(x,y,4,4,ink);oval(x,y,3,3,cream);box(x+1,y-1,1,2,ink)
+    box(x-2,y-5,4,3,'f45130');box(x+3,y,3,2,'ffba32')
+start('porchMat',36,14,18,8)
+for j in range(12):
+    box(0,j,36,1,bark[4 if j%2 else 3])
+    for i in range(3,35,8):box(i+abs(j%8-4),j,2,1,teal[1])
+for u in [1,32]:box(u,0,2,12,'ffce63')
+start('coop',41,36,20,34)
+for u in (5,32):pole(u,12,22,True)
+box(5,10,30,16,ink);box(6,13,27,12,'a5552b');box(15,14,10,12,ink)
+pole(3,26,33)
+art.thatch(20,5,16,6)
+
 # Pack on native pixels, leaving a one-pixel gutter around every cell.
 def pack():
     data={}

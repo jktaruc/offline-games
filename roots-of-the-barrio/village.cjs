@@ -108,6 +108,27 @@ async function test(browser){
   }
  })()`);
  console.log('PASS both outcomes for each of eight favours');
+ await scene(278,288,2,530);
+ await run('s.coins=800;add("bamboo",12);add("shell");add("basket",2);add("kit");add("lamp");homestead()');
+ for(const label of ['Three more','Bamboo porch','Banana plant','Hen & coop','Woven mat','Porch light','Collect Egg'])await choose(label);
+ await check('s.plots.length===12&&plots.length===12&&s.coins===600&&amt("egg")===1');
+ await p.tap('#closeBtn');await run('sleep();sleep();resize();update(0);draw();homestead()');
+ await choose('Collect Banana');await check('amt("banana")===1&&s.day===4');
+ await p.reload();await step(20);await shot('yard');
+ await check('!saveWarning&&s.farm.light&&s.farm.hen&&plots.length===12');
+ await run('add("kamatis",2);add("sitaw",2);add("fish");add("kalabasa");add("talong",2);recipeBook()');
+ await shot('recipes');
+ for(const [dish,name,prep,finish] of [['ginisa','Ginisang','Snap the','Sauté'],['pinakbet','Pinakbet','Cube the','Simmer'],['inihaw','Inihaw','Score the','Grill over'],['omelet','Tortang','Peel the','Dip in']]){
+  await choose(name);await choose(prep);await choose(finish);
+  await check('amt("'+dish+'")===1&&!uiOpen');
+  await run('recipeBook()');
+ }
+ await run('orderCounter()');await choose('Serve Tortang');await shot('orders');
+ await check('s.farm.order===s.day&&!amt("omelet")&&s.coins===692');
+ await p.reload();await step(1);await check('s.cooked===4&&s.farm.order===4&&s.plots.length===12&&s.coins===692');
+ await run('s.energy=0;s.coins=0;s.inv={};shop()');await choose('Neighbour’s seed tin');
+ await check('amt("seed_pechay")===1');await run('home()');await choose('Rest for an hour');await check('s.energy===20');
+ console.log('PASS garden expansion, hen, fruit, decor, all recipes, paid order, fallback and reload');
  // Next chapter
  assert.deepEqual(errors,[]);
  await p.context().close();

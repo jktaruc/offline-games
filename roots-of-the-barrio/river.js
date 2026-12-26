@@ -16,7 +16,7 @@ const riverSpot=t=>t?.type==='bamboo'||t?.type==='fish';
 const rightTool=t=>selected==='hand'||(t.type==='fish'&&selected==='rod');
 function fieldHint(t){
  if(!rightTool(t))return t.type==='fish'?'Select Rod or Hand to fish':'Select Hand to gather bamboo';
- return t.type==='fish'?'Tilapia · Cast · 8 energy':'Bamboo · Gather · 5 energy';
+ return t.type==='fish'?items[fishRun()].name+' · Cast · 8 energy':'Bamboo · Gather · 5 energy';
 }
 function fieldStart(t){
  if(work||uiOpen||!riverSpot(t)||dist(player,t)>riverReach||s.gathered[t.id])return;
@@ -29,7 +29,7 @@ function fieldStart(t){
  if(!saveWarning)$('toast').classList.remove('show');
  focusPlot=null;feedback=null;pending=null;path=[];
  work={kind:fish?'cast':'cut',target:t,tool:selected,start:performance.now(),ms:0,
-  hit:false,dir:player.dir,mirror:!fish&&dx<0,pos:0};
+  hit:false,dir:player.dir,mirror:!fish&&dx<0,pos:0,species:fish?fishRun():null};
 }
 function reel(pos){
  if(!readyToReel()||uiOpen)return;
@@ -56,8 +56,10 @@ function advanceField(a,spec){
  if(a.ms+1e-6<spec.contact)return;
  if(a.kind==='cast'){
   a.hit=true;
-  // Keep the original sine period and 35–62 percent catch window.
-  a.pos=(1-Math.cos((a.ms-spec.contact)*.0035))*50;
+  // The green zone is constant. Hito hesitate, dalag turn faster.
+  const age=a.ms-spec.contact;
+  const angle=a.species==='hito'?Math.max(0,age-180)*.003:a.species==='dalag'?age*.0042:age*.0035;
+  a.pos=(1-Math.cos(angle))*50;
   showMeter(true);
   return;
  }
@@ -65,12 +67,12 @@ function advanceField(a,spec){
   a.hit=true;
   const cut=a.kind==='cut';
   if(cut){s.gathered[a.target.id]=true;pickUp('bamboo')}
-  else if(a.caught){pickUp('fish');s.fishCaught++}
+  else if(a.caught){pickUp(a.species);s.fishCaught++}
   // Publish the reward and the cost in one save, even for a missed hook.
   tick(spec.minutes,spec.energy);
   const ms=Math.max(0,a.ms-spec.contact);
   feedback=ms>=820?null:{...a,origin:{x:player.x,y:player.y},start:a.start+spec.contact,ms};
-  $('gardenResult').textContent=cut?'Gathered bamboo.':a.caught?'Caught a tilapia.':'It got away. Try another cast.';
+  $('gardenResult').textContent=cut?'Gathered bamboo.':a.caught?'Caught '+items[a.species].name+'.':'It got away. Try another cast.';
  }
  if(a.ms>=spec.end)work=null;
 }
@@ -84,7 +86,7 @@ function fieldPrompt(t){
   return [label,fish?'rod':'hand',hint];
  }
  if(work.kind==='cut')return ['Cutting','bamboo','Gathering bamboo'];
- if(work.kind==='reel')return ['Pulling','rod',work.hit?(work.caught?'Tilapia!':'It got away'):'Pulling the line'];
+ if(work.kind==='reel')return ['Pulling','rod',work.hit?(work.caught?items[work.species].name+'!':'It got away'):'Pulling the line'];
  return work.hit?['Reel!','rod','']:['Casting','rod','Casting for tilapia'];
 }
 
@@ -200,12 +202,12 @@ function fieldEffects(a){
   const u=catchPoint(a);
   if(a.caught&&t<transferTime(a)){
    const p=intoHands(a,u.x-7,u.y);
-   sprite('tilapia_'+(Math.floor(t/75)%2),p.x+7,p.y);
+   sprite(a.species!=='fish'?'icon_'+a.species:'tilapia_'+(Math.floor(t/75)%2),p.x+7,p.y);
    if(t>270){sparkle(p.x-3,p.y-8);sparkle(p.x+8,p.y+4)}
   }else if(!a.caught&&t<560)sprite('float',u.x,u.y);
  }
  if(t>=330){
-  const text=a.kind==='cut'?'+1 Bamboo':a.caught?'+1 Tilapia':'Got away';
+  const text=a.kind==='cut'?'+1 Bamboo':a.caught?'+1 '+items[a.species].name:'Got away';
   const xx=a.kind==='cut'?x:x+35;
   const yy=Math.min(y,player.y)-41-Math.round(t/100);
   ctx.font='bold 9px system-ui';ctx.textAlign='center';

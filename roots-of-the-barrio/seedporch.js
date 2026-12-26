@@ -88,7 +88,7 @@ function lolaLine(original){
   if(s.seedDay===s.day-1)return 'The sun’s back, anak. I’ve put the bowls out to dry. '+original;
   return original;
  }
- if(s.harvested<2)return 'Come in out of the rain, anak! Your lola planted those first pechay. Pick two with Hand. The rain’s done the watering for us.';
+ if(!gardenReady())return 'Come in out of the rain, anak! Your lola planted those first pechay. Pick two with Hand. The rain’s done the watering for us.';
  if(lolaTravel!==porchMs)return 'Quick, under the eaves! I’ve got a whole tray of seeds to keep dry.';
  if(s.seedDay===s.day)return 'Your lola always saved a handful for the next garden. That sitaw seed was your share.';
  if(!s.bridge)return 'Hear the rain on the roof? Your lola and I used to sort seeds to that beat. When you’re ready, find Mang Nestor about the bridge.';

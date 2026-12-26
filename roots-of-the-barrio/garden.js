@@ -132,9 +132,10 @@ function advanceWork(dt,now){
     break;
    case 'harvest':
     pickUp(a.crop);
+    if(p.extra)add(a.crop);
     if(a.crop==='pechay')s.harvested++;
     Object.assign(p,{crop:null,growth:0,watered:false,tilled:true});
-    result='Harvested '+crops[a.crop].name+'.';
+    result='Harvested '+crops[a.crop].name+(p.extra?' × 2. Weather bonus!':'.');delete p.extra;
     break;
   }
   const sinceContact=Math.max(0,a.ms-spec.contact);

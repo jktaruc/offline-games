@@ -112,7 +112,7 @@ async function controls(b,w,h){
  await check('!uiOpen&&!s.carried&&amt("pechay")===1');
  await p.evaluate('for(const k of Object.keys(items).filter(canCarry))if(!amt(k))add(k);save()');
  await p.tap('#inventoryBtn');
- await check('document.querySelectorAll("[data-carry]").length===12');
+ await check('document.querySelectorAll("[data-carry]").length===18');
  await check(`Array.from(document.querySelectorAll("[data-carry]")).every(e=>e.scrollWidth<=e.clientWidth+1&&e.clientHeight>=44)`);
  await shot('bag');
  const bamboo=p.getByRole('button',{name:/^Carry Bamboo/});

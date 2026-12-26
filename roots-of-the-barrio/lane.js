@@ -6,7 +6,9 @@ function sprite(key,x,y){
  ctx.drawImage(DETAILS[key]?detail:atlas,u,v,w,h,x,y,w,h);
 }
 function icon(key){
- const [x,y]=FRAMES['icon_'+(key.startsWith('seed_')?'seed':key)];
+ const cell='icon_'+(key.startsWith('seed_')?'seed':key);
+ const [x,y]=FRAMES[cell]||DETAILS[cell];
+ if(DETAILS[cell])return '<i class="pixel" aria-hidden="true" style="background-image:url(art/barrio.png);background-position:'+(-x*2)+'px '+(-y*2)+'px"></i>';
  return '<i class="pixel" aria-hidden="true" style="background-position:'+(-x*2)+'px '+(-y*2)+'px"></i>';
 }
 function drawPlot(p,i){
