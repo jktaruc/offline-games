@@ -3,7 +3,7 @@
 // that come from the ecosystem: shelter from a storm, shade on a hot afternoon, picnic scraps, warning the flock about
 // a dog, and new flowering after a storm. A storm warning replaces whatever objective is showing. They never block
 // play. Tap the objective card (or press X) to skip one.
-import { CAMP } from './ambient.js?v=e9178afdc7';
+import { CAMP } from './ambient.js?v=91427e7741';
 
 export class Dynamic {
   constructor(g) { this.g = g; this.cur = null; this.next = 40; this.done = 0; this.pending = null; }
@@ -14,7 +14,7 @@ export class Dynamic {
     const g = this.g, a = g.animal, sp = a.species.id, rec = g.rec(), c = g.clock, out = [];
     const place = g.landmarks.filter(l => !rec.discoveries.includes(l.id)).sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z))[0];
     if (place && Math.hypot(place.x - a.pos.x, place.z - a.pos.z) < 800) out.push({ id: 'place', text: `Explore: ${g.placeLabel(place.id)}`, skill: 'knowledge', target: () => ({ x: place.x, z: place.z }), check: () => rec.discoveries.includes(place.id) });
-    const kinds = sp === 'cockatoo' ? ['lawn', 'gumnut'] : sp === 'duck' ? ['weed', 'lawn'] : sp === 'ibis' ? ['grubs', 'shallows'] : sp === 'possum' ? ['leaves', 'blossom'] : sp === 'waterdragon' ? ['insects', 'yabbies'] : ['blossom', 'fig'];
+    const kinds = sp === 'cockatoo' ? ['lawn', 'gumnut'] : sp === 'duck' ? ['weed', 'lawn'] : sp === 'ibis' ? ['grubs', 'shallows'] : sp === 'possum' ? ['leaves', 'blossom'] : sp === 'waterdragon' ? ['insects', 'yabbies'] : sp === 'kookaburra' ? [] : ['blossom', 'fig'];
     const food = g.res.nodes.filter(n => kinds.includes(n.kind) && n.uses > 0).sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z))[sp === 'cockatoo' ? 1 : 2];
     if (food) out.push({ id: 'food', text: sp === 'waterdragon' ? (food.kind === 'insects' ? 'Insects in the plants along the bank: go and snap some up' : 'Yabbies in the shallows: swim out and catch one') : sp === 'possum' ? (food.kind === 'leaves' ? 'Fresh leaves in a gum nearby: climb up and eat' : 'A gum in flower nearby: climb up for the blossom') : sp === 'ibis' ? (food.kind === 'grubs' ? 'Soft lawn nearby: probe for worms and grubs' : 'Shallows by the bank: wade in and probe for crayfish') : sp === 'duck' ? (food.kind === 'weed' ? 'Water plants near the bank: go and dabble' : 'Seed on a lawn near the water: go and graze') : sp === 'cockatoo' ? (food.kind === 'lawn' ? 'Fresh seed on a lawn nearby: go and forage' : 'Gum nuts are down under a tree nearby: go and feed') : (food.kind === 'fig' ? 'Figs are ripe on a tree nearby: go and eat' : 'A gum is in flower nearby: go and feed'),
       skill: 'foraging', target: () => food, check: () => g.lastFedNode === food.id, init: () => { food.found = true; } });
@@ -26,6 +26,15 @@ export class Dynamic {
     if (sp === 'waterdragon') {                                 // warmth and a branch over the water
       if (g.warmth < 45 && !g.clock.isNight) { const p = g.kit.sunnySpot(); if (p) out.push({ id: 'warm', text: 'Cool and slow: find a sunny spot and bask', skill: 'knowledge', target: () => p, check: () => g.warmth >= 60, done: 'Warm again' }); }
       const b0 = rec.stats.branchBasks || 0, wb = g.kit.waterBranch(); if (wb && !g.clock.isNight) out.push({ id: 'branch', text: 'A branch hangs out over the water: climb out and bask on it', skill: 'knowledge', target: () => wb.top, check: () => (rec.stats.branchBasks || 0) > b0, done: 'Basking over the river' });
+    }
+    if (sp === 'kookaburra') {                                  // hunting perches, a catch, the patrol, the family's chorus, an intruder
+      const L0 = (rec.stats.huntPerches || []).length, hp = g.kit.huntPerch(true);
+      if (hp) out.push({ id: 'huntperch', text: 'Find a new hunting perch: a low branch with open ground below. Keep still and watch', skill: 'knowledge', target: () => hp.top, check: () => (rec.stats.huntPerches || []).length > L0, done: 'A new hunting perch' });
+      const c0 = rec.stats.catches || 0; if (!c.isNight) out.push({ id: 'catch', text: 'Hunt: watch the ground from a perch, then pounce', skill: 'hunting', check: () => (rec.stats.catches || 0) > c0, done: 'A good catch' });
+      const K = g.kookas, old = K.sectors.map((p, i) => ({ p, i, t: g.sectorT[i] ?? -1e9 })).sort((u, v) => u.t - v.t)[0];
+      if (old && g.t - old.t > 120 && !c.isNight) out.push({ id: 'patrol', text: 'Patrol: you haven’t perched in this part of the territory for a while', skill: 'knowledge', target: () => old.p, check: () => (g.sectorT[old.i] ?? -1e9) > this.t0, done: 'Territory patrolled' });
+      if (K.intruding) out.push({ id: 'rival', text: 'An intruder from next door is in your territory: fly close and laugh', skill: 'social', target: () => K.rival.pos, check: () => !K.intruding, done: 'Intruder seen off' });
+      const ch0 = rec.stats.choruses || 0; if (c.scale && ((c.h > c.sunrise - 0.2 && c.h < c.sunrise + 1) || (c.h > c.sunset - 1 && c.h < c.sunset))) out.push({ id: 'chorus', text: 'Your family is laughing: join in (Call) close to them', skill: 'social', target: () => K.centre(), check: () => (rec.stats.choruses || 0) > ch0, done: 'Laughing together' });
     }
     if (sp === 'possum') {                                      // canopy routes and dens
       const c0 = rec.stats.crossings || 0; if (a.state === 'perch' && g.animal.branch.leapTarget(a, g.env)) out.push({ id: 'cross', text: 'Cross to another tree through the branches, without touching the ground', skill: 'climbing', check: () => (rec.stats.crossings || 0) > c0, done: 'Across through the canopy' });
@@ -64,6 +73,7 @@ export class Dynamic {
     if (this.pending) { const P = this.pending; this.pending = null;
       if (P.id === 'den' && g.animal.species.id === 'possum') { const a = g.animal, d = (g.env.dens || []).filter(x => !x.occupied).sort((u, v) => u.top.distanceTo(a.pos) - v.top.distanceTo(a.pos))[0];
         if (d) { this.cur?.cleanup?.(); this.cur = { id: 'den', text: 'Dawn is coming: get into a free hollow', skill: 'knowledge', target: () => d.entrance, check: () => a.denned, done: 'Safe for the day', age: 0 }; d.found = true; this.last = 'den'; this.t0 = g.t; } }
+      if (P.id === 'rival' && g.animal.species.id === 'kookaburra' && g.kookas.intruding) { const K = g.kookas; this.cur?.cleanup?.(); this.cur = { id: 'rival', text: 'An intruder from next door is in your territory: fly close and laugh', skill: 'social', target: () => K.rival.pos, check: () => !K.intruding, done: 'Intruder seen off', age: 0 }; this.last = 'rival'; this.t0 = g.t; }
       if (P.id === 'worms' && g.animal.species.id === 'ibis') { const t0 = g.t, a = g.animal, n = g.res.nearest(a.pos, 'ibis', x => x.kind === 'grubs');
         if (n) { this.cur?.cleanup?.(); this.cur = { id: 'worms', text: 'After the rain the worms are near the surface: probe a lawn', skill: 'foraging', target: () => n, check: () => g.lastFedNode?.startsWith?.('grubs') && g.lastFedT > t0, done: 'Worms after the rain', age: 0 }; n.found = true; this.last = 'worms'; this.t0 = g.t; } }
       if (P.id === 'bloom' && g.animal.species.id === 'flyingfox' && P.data?.length) { const born = P.data, ids = born.map(n => n.id), a = g.animal; const near = [...born].sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z))[0];
@@ -72,6 +82,7 @@ export class Dynamic {
       this.cur.age += dt;
       if (this.cur.id === 'storm' && !stormy) { this.cur = null; this.next = 20; return; }
       if (this.cur.id === 'dogwarn' && this.cur.age > 60) { this.cur = null; this.next = 30; return; }
+      if (this.cur.id === 'chorus' && this.cur.age > 90) { this.cur = null; this.next = 30; return; }
       if (this.cur.check()) { g.addXP(this.cur.skill, this.cur.id === 'rings' ? 2 : 1); g.hud.toast(this.cur.done ? `Done: ${this.cur.done}` : `Done: ${this.cur.text.split(':')[0]}`, 1800); g.voices.grip(); this.cur.cleanup?.(); this.cur = null; this.done++; this.next = 30 + Math.random() * 40; }
       else if (this.cur.age > 240) { this.cur.cleanup?.(); this.cur = null; this.next = 30; }
       return;

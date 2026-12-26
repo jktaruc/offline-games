@@ -1,6 +1,6 @@
 # Development roadmap
 
-Status as of 26 December 2026 (water dragon added). Branch: `feature/parramatta-park-v3`. The game is published at `/through-wild-eyes-v3/`.
+Status as of 26 December 2026 (laughing kookaburra added; Phase 7 complete). Branch: `feature/parramatta-park-v3`. The game is published at `/through-wild-eyes-v3/`.
 It was built on the v3 world, as requested. Codex's separate V2-based build went live at `/through-wild-eyes/` while
 this one was in progress. It is left untouched and was not audited in this round. The two builds can be compared
 before one of them takes the main path.
@@ -394,14 +394,44 @@ The sixth playable animal, and the first reptile. Its presence is confirmed by t
 - AI dragons flee a dog into the water and dive; a male displays.
 - No Flight Lab; Survival; objectives; field notes; cost.
 
+## Phase 7, part 4: the laughing kookaburra (done)
+
+The seventh playable animal, and the last species of Phase 7. Presence: the park's own pages and biodiversity strategy don't list it, but the local council lists the laughing kookaburra among the area's hollow-dependent native birds, the regional park plan for the river lists it along the banks, and citizen-science checklists for the park and its surroundings include recent records. In-game text never calls it an established resident of this park. Its family territory is the open parkland with big old gums between the house on the rise and the southern gardens, away from the other animals' homes.
+
+- **Watching** (new): perched and still, the kookaburra spots prey moving in the grass below after a moment (a gold ring marks it). Higher perches see further but make longer dives; moving along the branch spots nothing. The third-person view tips down and pulls back to frame the ground. The Watch button marks everything moving nearby.
+- **Prey** (new): earthworms, beetles, grasshoppers and skinks in open ground near trees. Each comes out of cover for a few seconds at a time and moves in its own way: worms stay put, beetles crawl, grasshoppers hop, skinks scuttle and stop. A bird on the ground, a person or a dog sends them into cover; at night nothing is out. Prey is generated per 24 m patch from a seed, so the same spots are there each visit, with more inside the territory.
+- **The pounce** (new movement): from a perch the bird drops on to the marked prey with its wings swept back. Skinks may dart and grasshoppers hop as it starts, and a worm seen from far off pulls back if the dive is slow, so the dive is steered (left/right across the line of the dive, forward/back along it, up to 2.4 m). Assisted play drifts the aim towards the prey. Pull up aborts the dive.
+- **Bash and swallow:** small prey is swallowed at once. A skink is too big: carry it up to a branch and bash it against the branch (E), then swallow it. Food for the chicks is carried to the nest instead.
+- **Territory:** a Home ground bar that fades over time; perching in a part of the territory not visited for a while, laughing with the family and seeing off an intruder restore it. In Free Roam, a neglected territory brings an intruder from the next family.
+- **The laugh** (Call): a territorial call. The family joins in when close; the next family answers from its own territory; an intruder close by leaves.
+- **AI family** (2 to 4 birds by preset: a breeding pair and helpers): they hunt from perches round the territory and drop on to prey, move between perches, laugh at first light and towards dusk, roost together in one tree at night, and bring food to the chicks once there are chicks.
+- **Nest candidates:** three hollows on big gums (one roomy, one too small, one already taken by lorikeets) and a termite nest high on a trunk. They are landing spots of their own; perching at one shows what it's like inside.
+- **Story: Home Ground.** Laugh with the family at first light; find a hunting perch; catch 2 prey; catch a skink and bash it on a branch; patrol 3 parts of the territory; see off an intruder; find a good nest hollow; weeks later, feed the chicks twice.
+- Free Roam objectives: a new hunting perch, a catch, a patrol of a part not visited for a while, the dawn or dusk chorus, an intruder. Survival works; the Flight Lab works (it flies); Life Story comes later.
+- Field notes (13): the species, not really laughing, first light and dusk, wait and pounce, a good whack, what kookaburras eat, family helpers, home all year, hollows and termite nests, hollow users, everyone helps, breeding season, please don't feed them (sources: Australian Museum, NSW National Parks and Wildlife Service, NSW Environment and Heritage, Parks Australia, Centennial Parklands, Wildlife Victoria, San Diego Zoo Wildlife Alliance, the local council's hollows guide).
+- New skill: Hunting (spot prey a little faster and catch it a little further off-centre with practice). Mastery: catches, hunting perches found, family choruses, intruders seen off, story completions.
+- Possum fix: Night Out's neighbour step now points at the neighbour whose den is nearest yours. It used to take whichever neighbour was listed first, which on some days (the dens are seeded by date) was 130 m away across open ground.
+- Test fix: the picnic test brings the picnickers in from close by, so its timing no longer depends on which lawn the day's seed picks.
+- Shared fix: the game can now offer landing spots that aren't tree-model branches (the nest candidates). The cockatoo's Life Story hollows use the same route once found, so a player can land at a hollow with the Perch button (before, only the test could).
+
+### Tests
+
+- Home Ground plays through from the real controls on Low and Medium trees (flights are flown until 25 m from the branch, then the test lands on it; the test turns the camera to look at a prey animal).
+- Watching: no marks while moving; marks after keeping still; all four prey kinds present; the view tips down.
+- The pounce: a beetle made to dart 1.1 m sideways is missed without steering and caught when the dive is steered; a far-off worm pulls back.
+- Bash: too big on the ground; bashed on a branch, then swallowed (food rises).
+- Prey hides from a bird on the ground; nothing to pounce on at night; perch safer than ground.
+- Family hunts, laughs with you, roosts together, laughs at dawn; an intruder moves in when the territory is neglected and leaves when laughed at; the hold fades and patrolling restores it.
+- Nest candidates; Flight Lab; Survival; objectives; field notes; cost.
+
 ## Next
 
-- **Phase 7, last species:** the laughing kookaburra (its park presence still needs checking).
+- **Phase 8:** Discovery, Daily Challenge, Wildlife Career, Sandbox and Scenic Journey, prioritised by play quality.
+- **Later for the kookaburra:** Life Story (fledgling to breeding bird), fledglings learning to laugh, snakes as prey.
 - **Later for the water dragon:** Life Story, winter burrows, nesting.
 - **Later for the possum:** Life Story (juvenile to parent), roof dens on buildings, a climbing course.
 - **Later for the ibis:** Life Story from juvenile to nesting adult (the brief's progression: juvenile, skilled forager, adaptable adult, established nesting individual).
 - **Later for the duck:** Life Story from duckling to parent.
-- **Phase 8:** remaining modes, prioritised by play quality.
 - **Phase 9:** polish.
 - **Phase 10:** public beta.
 

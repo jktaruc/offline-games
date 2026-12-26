@@ -34,6 +34,14 @@ Original and procedural (`js/models/duck.js`), built in the same way as the cock
 
 Original and procedural (`js/models/ibis.js`), built in the same way as the duck: vertex-coloured ellipsoids and feather ribbons merged into one mesh per moving part, with a three-joint bare neck, a decurved bill, black-tipped primaries, lacy black tail plumes, red underwing skin and long jointed legs. Player detail about 23.9k triangles; AI ibis about 5.5k. The stick carried in the bill is a thin cylinder.
 
+## Laughing kookaburra, prey and nests (Phase 7)
+
+Original and procedural (`js/models/kookaburra.js`): an off-white, faintly barred body with brown back and wings, blue-spotted shoulders, a big pale head with a dark brown crown and eye-stripe, a long deep bill (dark above, pale below, the lower half opens), a barred rufous tail that cocks when it laughs, white patches at the base of the flight feathers, short grey legs. Poses: perched upright, watching (leaning forward, head down), laughing (head thrown back, bill chopping, tail cocked), bashing, hopping, flying, diving with the wings swept back and the feet thrown forward to strike. Player detail about 13.3k triangles; AI kookaburras about 4.2k.
+
+Prey (`js/kookaburras.js`): tiny meshes built from primitives (a worm tube, a beetle, a grasshopper with legs, a skink with tail and legs), pooled, only near the player. Gold rings (one shared torus geometry, 10 pooled) mark spotted prey; a larger pulsing ring marks the pounce target.
+
+Nest candidates: three hollows from the shared hollow maker (scaled per kind) and a termite nest (a noise-displaced icosahedron with a dark entrance). Chicks: three simple fluffy heads with eye-stripes and dark bills.
+
 ## Eastern water dragon (Phase 7)
 
 Original and procedural (`js/models/dragon.js`): a banded, flattened body with a red-flushed chest, a deep head with a dark eye stripe, cone spines along the nape, back and tail, sprawling clawed legs and a long jointed tail. Player detail about 6.6k triangles; AI dragons about 2.3k.

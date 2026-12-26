@@ -20,19 +20,21 @@ export class CameraRig {
     this.yawOff = wrap(this.yawOff - I.lookX * 0.0065); this.pitch = Math.max(-0.6, Math.min(1.25, this.pitch + I.lookY * 0.005));
     this.zoom = Math.max(0.45, Math.min(4, this.zoom * I.zoom));
     if ((st === 'fly' || st === 'approach') && !I.looking && this.mode !== 'photo') { this.yawOff *= 1 - damp(1.2, dt); this.pitch += (0.16 - this.pitch) * damp(0.8, dt); }
+    if (a.watch && st === 'perch' && !I.looking && this.mode === 'third') this.pitch += (0.8 - this.pitch) * damp(0.9, dt);   // a watching kookaburra: the view tips down towards the ground it is watching
     const resting = st === 'perch' || st === 'hang' || st === 'ground' || st === 'climb' || st === 'swim', duck = a.species.id === 'duck';
     const fovT = this.mode === 'first' ? sp.fov + 8 : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' ? Math.min(10, a.speed * 0.5) : 0);
     cam.fov += (fovT - cam.fov) * damp(3, dt); cam.updateProjectionMatrix();
     // eye/focus point: the hanging bat's head is below its feet
     const focus = this.look.copy(a.pos);
-    if (st === 'hang' || (st === 'approach' && a.flip > 0.5)) focus.y -= 0.22; else if (a.species.id === 'cockatoo') focus.y += resting ? 0.3 : 0.2; else if (duck) focus.y += st === 'swim' ? 0.16 : st === 'ground' ? 0.26 : 0.05; else if (a.species.id === 'ibis') focus.y += st === 'ground' || st === 'perch' ? 0.5 : 0.08; else if (a.species.id === 'possum') focus.y += st === 'climb' ? 0.25 : 0.16; else if (a.species.id === 'waterdragon') focus.y += st === 'climb' ? 0.15 : st === 'swim' ? 0.04 : 0.07;
+    this.wk = (this.wk || 0) + (((a.watch && st === 'perch' && this.mode === 'third') ? 1 : 0) - (this.wk || 0)) * damp(2, dt);   // watching kookaburra: frame the ground ahead too
+    if (st === 'hang' || (st === 'approach' && a.flip > 0.5)) focus.y -= 0.22; else if (a.species.id === 'cockatoo') focus.y += resting ? 0.3 : 0.2; else if (duck) focus.y += st === 'swim' ? 0.16 : st === 'ground' ? 0.26 : 0.05; else if (a.species.id === 'ibis') focus.y += st === 'ground' || st === 'perch' ? 0.5 : 0.08; else if (a.species.id === 'possum') focus.y += st === 'climb' ? 0.25 : 0.16; else if (a.species.id === 'waterdragon') focus.y += st === 'climb' ? 0.15 : st === 'swim' ? 0.04 : 0.07; else if (a.species.id === 'kookaburra') focus.y += resting ? 0.2 : 0.04;
     let want;
     // chase heading: smooth only the camera's yaw (no positional lag, so fast flight stays framed)
     if (this.chase === undefined || this.pos === null) this.chase = a.yaw;
-    this.chase += wrap(a.yaw - this.chase) * damp(st === 'fly' || st === 'approach' ? 3.2 : 9, dt);
+    this.chase += wrap(a.yaw - this.chase) * damp(st === 'fly' || st === 'approach' ? 3.2 : st === 'pounce' ? 6 : 9, dt);
     const yaw = (this.mode === 'third' || this.mode === 'photo' ? this.chase : a.yaw) + this.yawOff;
     if (this.mode === 'first') {
-      want = new V(a.pos.x, a.pos.y + (st === 'hang' ? -0.3 : a.species.id === 'cockatoo' ? (resting ? 0.34 : 0.24) : duck ? (st === 'swim' ? 0.17 : st === 'ground' ? 0.29 : 0.05) : a.species.id === 'ibis' ? (resting ? 0.62 : 0.08) : a.species.id === 'possum' ? (st === 'climb' ? 0.3 : 0.17) : a.species.id === 'waterdragon' ? (st === 'swim' ? 0.17 : 0.16) : 0.06), a.pos.z);   // the dragon's eye is low: kept above the near clip plane
+      want = new V(a.pos.x, a.pos.y + (st === 'hang' ? -0.3 : a.species.id === 'cockatoo' ? (resting ? 0.34 : 0.24) : duck ? (st === 'swim' ? 0.17 : st === 'ground' ? 0.29 : 0.05) : a.species.id === 'ibis' ? (resting ? 0.62 : 0.08) : a.species.id === 'possum' ? (st === 'climb' ? 0.3 : 0.17) : a.species.id === 'waterdragon' ? (st === 'swim' ? 0.17 : 0.16) : a.species.id === 'kookaburra' ? (resting ? 0.21 : 0.04) : 0.06), a.pos.z);   // the dragon's eye is low: kept above the near clip plane
       cam.position.copy(want);
       cam.rotation.set(-this.pitch * 0.8 + (st === 'fly' ? a.pitch * 0.7 : 0) + 0.1, yaw, this.reduced ? 0 : a.roll * 0.4, 'YXZ');
       wind.fade.value.set(want.x, want.y, want.z, 2.2); this.pos = null; return;
@@ -44,7 +46,8 @@ export class CameraRig {
       const d = sp.cine * this.zoom, ang = yaw + Math.PI * 0.75 + Math.sin(this.orbit) * 0.9;
       want = new V(a.pos.x + Math.sin(ang) * d, focus.y + d * (0.25 + 0.12 * Math.sin(this.orbit * 0.7)), a.pos.z + Math.cos(ang) * d);
     } else {
-      const d = (resting ? sp.near : sp.dist) * this.zoom * (this.mode === 'photo' ? 1.2 : 1), p = this.pitch + (st === 'fly' ? -a.pitch * 0.35 : 0);
+      if (this.wk > 0.01) { focus.x -= Math.sin(a.yaw) * 0.8 * this.wk; focus.z -= Math.cos(a.yaw) * 0.8 * this.wk; focus.y -= 0.3 * this.wk; }   // looking down from above and behind: the bird low in the view, the ground ahead above it
+      const d = (resting ? sp.near : sp.dist) * this.zoom * (this.mode === 'photo' ? 1.2 : 1) * (1 + 0.6 * this.wk), p = this.pitch + (st === 'fly' ? -a.pitch * 0.35 : 0);
       want = new V(focus.x + Math.sin(yaw) * Math.cos(p) * d, focus.y + Math.sin(p) * d + (resting ? 0 : sp.height * 0.4), focus.z + Math.cos(yaw) * Math.cos(p) * d);
     }
     // keep the camera above ground and roofs; pull in when a roof is between camera and animal

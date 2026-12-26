@@ -7,6 +7,8 @@
 //     dogs near the water are marked.
 //   ibis "Look around": soft lawns to probe, shallows, bins, picnic scraps, sticks and water ahead (within 120 m),
 //     other ibis, and people and dogs are marked.
+//   kookaburra "Watch": kookaburras hunt by sight from a perch. Active prey within 30 m (more from higher up) gets a
+//     gold ring; the family, the neighbour, nest hollows and people and dogs are marked.
 // Passive senses discover food that is very close (bat 60 m, cockatoo 25 m, duck 20 m, ibis 18 m) without pressing anything.
 export const SENSE = {
   flyingfox: { label: 'Sniff', name: 'Sniff the air', range: 350, passive: 60, kinds: ['blossom', 'fig'], fov: Math.PI * 2,
@@ -19,6 +21,8 @@ export const SENSE = {
     note: 'Water dragons hunt by sight and watch for movement. The markers are a game visualisation.' },
   possum: { label: 'Sniff', name: 'Sniff the air', range: 70, passive: 14, kinds: ['leaves', 'blossom', 'fig', 'bin'], fov: Math.PI * 2,
     note: 'Possums find food and dens by smell, and read the scent marks of other possums. The markers are a game visualisation.' },
+  kookaburra: { label: 'Watch', name: 'Watch for prey', range: 30, passive: 15, kinds: ['water'], fov: Math.PI * 2,
+    note: 'Kookaburras hunt by sight, watching the ground for movement from a perch. The rings and markers are a game visualisation.' },
   ibis: { label: 'Look', name: 'Look around', range: 120, passive: 18, kinds: ['grubs', 'shallows', 'scraps', 'bin', 'sticks', 'water'], fov: Math.PI * 1.5,
     note: 'Ibis find food mostly by probing and feel, and watch for people and dogs. The markers are a game visualisation.' },
 };
@@ -35,6 +39,14 @@ export function sense(g, mult = 1) {
     for (const p of g.dragons?.spots || []) if (Math.hypot(p.x - a.pos.x, p.z - a.pos.z) < range && g.dragonSun?.(p.x, p.z)) pts.push({ x: p.x, y: g.env.floor(p.x, p.z) + 0.6, z: p.z, kind: 'hollow', label: 'Sunny spot' });
     for (const t of g.eco?.threats || []) { if (t.kind !== 'dog' && t.kind !== 'person') continue; if (Math.hypot(t.x - a.pos.x, t.z - a.pos.z) < 60) pts.push({ x: t.x, y: t.y + 1.2, z: t.z, kind: 'threat', label: t.kind === 'dog' ? 'Dog' : 'Person' }); }
   }
+  if (a.species.id === 'kookaburra') {                               // prey (marked with rings), the family, the neighbour, nest hollows, people and dogs
+    const h = a.pos.y - g.env.floor(a.pos.x, a.pos.z), R = Math.min(38, range + h * 1.2);
+    for (const p of g.prey?.revealAll(a.pos, R) || []) pts.push({ x: p.x, y: p.y + 0.25, z: p.z, kind: 'food', label: p.kind === 'skink' ? 'Skink' : p.kind === 'worm' ? 'Worm' : p.kind === 'beetle' ? 'Beetle' : 'Grasshopper' });
+    const K = g.kookas; if (K) { for (const b of K.list) if (b.pos.distanceTo(a.pos) < 160) pts.push({ x: b.pos.x, y: b.pos.y + 0.35, z: b.pos.z, kind: 'flock', label: b.brain.role === 'helper' ? 'Family (helper)' : b.brain.role === 'father' ? 'Family (father)' : 'Family (mother)' });
+      if (K.intruding) pts.push({ x: K.rival.pos.x, y: K.rival.pos.y + 0.4, z: K.rival.pos.z, kind: 'threat', label: 'Intruder' });
+      for (const n of K.nests.list) if (n.top.distanceTo(a.pos) < 140) pts.push({ x: n.entrance.x, y: n.entrance.y + 0.3, z: n.entrance.z, kind: 'hollow', label: n === K.nest ? 'Your nest' : n.inspected ? (n.quality === 'good' ? 'Good hollow' : 'Unsuitable hollow') : n.kind === 'termite' ? 'Termite nest' : 'Hollow' }); }
+    for (const t of g.eco?.threats || []) { if (t.kind !== 'dog' && t.kind !== 'person' && t.kind !== 'crowd') continue; if (Math.hypot(t.x - a.pos.x, t.z - a.pos.z) < 80) pts.push({ x: t.x, y: t.y + 1.2, z: t.z, kind: 'threat', label: t.kind === 'dog' ? 'Dog' : t.kind === 'crowd' ? 'Picnic' : 'Person' }); }
+  }
   if (a.species.id === 'possum') {                                   // dens (free or taken), neighbours and their scent-marked patches
     for (const d of g.env.dens || []) { if (d.top.distanceTo(a.pos) > range) continue; d.found = true; pts.push({ x: d.entrance.x, y: d.entrance.y + 0.3, z: d.entrance.z, kind: d.occupied ? 'threat' : 'hollow', label: d.occupied ? 'Taken hollow' : 'Free hollow' }); }
     for (const b of g.possums?.list || []) { const t = g.possums.territory(b), d = Math.hypot(t.x - a.pos.x, t.z - a.pos.z);
@@ -48,6 +60,6 @@ export function sense(g, mult = 1) {
     // Phase 5: dogs, picnics and tree crews (seen from further away: they matter more)
     const LB = { dog: 'Dog', crowd: 'Picnic', crew: 'Tree crew' };
     for (const t of g.eco?.threats || []) { if (!LB[t.kind]) continue; const d = Math.hypot(t.x - a.pos.x, t.z - a.pos.z); if (d < 120) pts.push({ x: t.x, y: t.y + (t.kind === 'crew' ? 4 : 1.2), z: t.z, kind: 'threat', label: LB[t.kind] }); }
-  } else g.res.glowBoost = 1;
+  } else if (a.species.id !== 'kookaburra') g.res.glowBoost = 1;
   return pts.sort((u, v) => Math.hypot(u.x - a.pos.x, u.z - a.pos.z) - Math.hypot(v.x - a.pos.x, v.z - a.pos.z)).slice(0, 14);
 }

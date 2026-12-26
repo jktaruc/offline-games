@@ -34,6 +34,8 @@ The world budgets are inherited from v3 (see `parramatta-park-v3/docs/PERFORMANC
 | AI cockatoos | 2 | 3 | 5 | 6 | 8.3k triangles each; 4× fewer updates beyond 120 m; hidden beyond 250 m |
 | AI ducks (Phase 6) | 2 | 3 | 4 | 5 | 5.4k triangles each; 3× fewer updates beyond 100 m; hidden beyond 220 m. The player duck is 25.5k |
 | AI water dragons (Phase 7) | 2 | 3 | 4 | 5 | 2.3k triangles each; hold still beyond 120 m when basking; hidden beyond 140 m. The player dragon is 6.6k |
+| AI kookaburras (Phase 7) | 2 + 1 | 3 + 1 | 3 + 1 | 4 + 1 | family plus one neighbour; 4.2k triangles each; 3× fewer updates beyond 110 m; hidden beyond 240 m. The player kookaburra is 13.3k |
+| Prey (Phase 7, kookaburra only) | up to about 50 simulated, ≤ 40 m drawn | same | same | same | Tiny pooled meshes and up to 11 rings; about 0.2 ms per frame in Chromium on the test machine (desktop, not a phone) |
 | AI possums (Phase 7) | 2 | 3 | 4 | 5 | 3.2k triangles each; hold still beyond 120 m; hidden beyond 160 m; curled up (body hidden) by day. The player possum is 15.7k |
 | AI ibis (Phase 7) | 3 | 5 | 6 | 8 | 5.5k triangles each; 3× fewer updates beyond 100 m; hidden beyond 230 m. The player ibis is 23.9k |
 | Bins, sticks, worm casts (Phase 7) | up to 7 bins, 8 stick piles, 14 cast mounds; a few small meshes each | same | same | same | Placed once per day |

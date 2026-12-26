@@ -334,7 +334,7 @@ select{background:#21342a;color:var(--ink);border:1px solid var(--line);border-r
 body.lefty #bSense{left:176px}
 #marks .smark{position:fixed;left:0;top:0;z-index:4;pointer-events:none;font-size:10px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;display:flex;flex-direction:column;align-items:center;gap:2px}
 #marks .smark:before{content:"";width:18px;height:18px;border-radius:50%;border:2px solid #9fd3ff;box-shadow:0 0 8px #9fd3ff}
-#marks .smark.threat:before{border-color:#ff7a5c;box-shadow:0 0 8px #ff7a5c}#marks .smark.flock:before{border-color:#fff;box-shadow:0 0 8px #fff}
+#marks .smark.threat:before{border-color:#ff7a5c;box-shadow:0 0 8px #ff7a5c}#marks .smark.food:before{border-color:#ffc928;box-shadow:0 0 8px #ffc928}#marks .smark.flock:before{border-color:#fff;box-shadow:0 0 8px #fff}
 #fade{position:fixed;inset:0;z-index:15;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s;display:grid;place-items:center;color:#fff;font-size:18px;text-align:center;padding:20px}#fade.on{opacity:.92;pointer-events:auto}
 body.photo #obj,body.photo #marks{display:none!important}
 @media (max-width:560px){#toast{top:44%}#obj{max-width:calc(100vw - 186px)}#objText{font-size:12px}}
@@ -372,6 +372,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
       <button class="pick" id="ldIbis"><b>Australian white ibis</b><span>Lawns, shallows and picnics</span></button>
       <button class="pick" id="ldPossum"><b>Common brushtail possum</b><span>A night in the branches</span></button>
       <button class="pick" id="ldDragon"><b>Eastern water dragon</b><span>Sun, river and stillness</span></button>
+      <button class="pick" id="ldKooka"><b>Laughing kookaburra</b><span>Perch, pounce and family</span></button>
     </div>
     <div class="row">
       <button class="btn" id="ldRetry" hidden>Retry</button>
@@ -462,7 +463,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='e9178afdc7'; var $=function(i){return document.getElementById(i)};
+  var BUILD='91427e7741'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
@@ -470,8 +471,8 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
   api.fail=function(msg){api.failed=true;$('ldStatus').textContent='Could not start the 3D park';$('ldDetail').textContent=msg||'';$('ldRetry').hidden=false;$('ldLow').hidden=false};
   api.ready=function(go){api.tReady=performance.now();$('ldStatus').textContent='Choose your animal';$('ldDetail').textContent='';$('ldPicks').hidden=false;
     var enter=function(id){$('loader').style.display='none';go(id)};
-    $('ldCockatoo').onclick=function(){enter('cockatoo')};$('ldBat').onclick=function(){enter('flyingfox')};$('ldDuck').onclick=function(){enter('duck')};$('ldIbis').onclick=function(){enter('ibis')};$('ldPossum').onclick=function(){enter('possum')};$('ldDragon').onclick=function(){enter('waterdragon')};
-    try{var s=JSON.parse(localStorage.getItem('twe-v3-save')||'{}');($(s.current==='flyingfox'?'ldBat':s.current==='duck'?'ldDuck':s.current==='ibis'?'ldIbis':s.current==='possum'?'ldPossum':s.current==='waterdragon'?'ldDragon':'ldCockatoo')).focus()}catch(e){$('ldCockatoo').focus()}
+    $('ldCockatoo').onclick=function(){enter('cockatoo')};$('ldBat').onclick=function(){enter('flyingfox')};$('ldDuck').onclick=function(){enter('duck')};$('ldIbis').onclick=function(){enter('ibis')};$('ldPossum').onclick=function(){enter('possum')};$('ldDragon').onclick=function(){enter('waterdragon')};$('ldKooka').onclick=function(){enter('kookaburra')};
+    try{var s=JSON.parse(localStorage.getItem('twe-v3-save')||'{}');($(s.current==='flyingfox'?'ldBat':s.current==='duck'?'ldDuck':s.current==='ibis'?'ldIbis':s.current==='possum'?'ldPossum':s.current==='waterdragon'?'ldDragon':s.current==='kookaburra'?'ldKooka':'ldCockatoo')).focus()}catch(e){$('ldCockatoo').focus()}
     if(q.has('autostart'))enter(q.get('species')||null)};
   $('ldRetry').onclick=function(){location.reload()};
   $('ldLow').onclick=function(){try{var s=JSON.parse(localStorage.getItem('twe-v3-save')||'{}');s.settings=s.settings||{};s.settings.preset='low';if(!s.schema)s.schema=2;localStorage.setItem('twe-v3-save',JSON.stringify(s))}catch(e){}location.reload()};
@@ -490,6 +491,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
       '<p><b>Australian white ibis</b> (Threskiornis molucca). A big white wading bird with a bare black head and neck and a long curved bill. It probes lawns and shallows for food, and in cities it also raids bins.</p>'+
       '<p><b>Common brushtail possum</b> (Trichosurus vulpecula). A nocturnal marsupial common in Sydney suburbs. It climbs and runs the branches at night and sleeps in a tree hollow by day.</p>'+
       '<p><b>Eastern water dragon</b> (Intellagama lesueurii). A large riverbank lizard that basks in the sun, swims with its tail and dives when disturbed. Visitors to the park see them by the river.</p>'+
+      '<p><b>Laughing kookaburra</b> (Dacelo novaeguineae). The largest kingfisher. It waits on a low branch, drops on to insects, worms and lizards on the ground, and lives in a family group that laughs together to hold its territory.</p>'+
       '<div class="row"><button class="btn" onclick="document.getElementById(\'fallback\').classList.remove(\'on\')">Close</button></div><p class="small">© OpenStreetMap contributors (ODbL).</p>';
     fetch('../parramatta-park-v3/data/park_v1.json').then(function(r){return r.json()}).then(function(D){
       var pts=function(a){return a.map(function(p){return p[0].toFixed(0)+','+p[1].toFixed(0)}).join(' ')};

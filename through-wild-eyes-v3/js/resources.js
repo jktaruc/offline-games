@@ -22,7 +22,7 @@ export const FOOD = {
   fig: { label: 'Native figs', verb: 'Eat figs', species: ['flyingfox', 'possum'], gives: { food: 35, water: 8 }, uses: 4, renewH: 4, contact: 'hang' },
   lawn: { label: 'Seeds and roots in the grass', verb: 'Forage', species: ['cockatoo', 'duck'], gives: { food: 18 }, uses: 5, renewH: 6, contact: 'ground' },
   gumnut: { label: 'Gum nuts', verb: 'Eat gum nuts', species: 'cockatoo', gives: { food: 24 }, uses: 4, renewH: 8, contact: 'ground|perch' },
-  water: { label: 'River water', verb: 'Drink', species: ['cockatoo', 'duck', 'ibis'], gives: { water: 40 }, uses: 99, renewH: 0, contact: 'ground|swim' },
+  water: { label: 'River water', verb: 'Drink', species: ['cockatoo', 'duck', 'ibis', 'kookaburra'], gives: { water: 40 }, uses: 99, renewH: 0, contact: 'ground|swim' },
   scraps: { label: 'Picnic scraps', verb: 'Grab scraps', species: ['cockatoo', 'ibis'], gives: { food: 26 }, uses: 3, renewH: 0, contact: 'ground', junkFor: ['ibis'] },
   grubs: { label: 'Worms and grubs in the soil', verb: 'Probe', species: 'ibis', gives: { food: 20 }, uses: 5, renewH: 6, contact: 'ground' },
   shallows: { label: 'Crayfish and insects in the shallows', verb: 'Probe', species: 'ibis', gives: { food: 28, water: 10 }, uses: 4, renewH: 5, contact: 'wade' },
