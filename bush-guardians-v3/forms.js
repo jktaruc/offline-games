@@ -548,6 +548,7 @@ function bake(panel,id,e,run,s,frame,skin){
  raw.set(fill);panel.ctx.putImageData(data,W*frame,0);panel.done|=1<<frame
 }
 function draw(c,id,e,x,y,size,t,walking,dir,state={}){
+ if(typeof guardianArt!=='undefined'&&guardianArt.draw(c,id,e,x,y,size,t,walking,dir,state))return;
  if(id===9)return drawTiger(c,e,x,y,size,t,walking,dir,state);
  if(!(size>0)||!heights[id])return;
  if(!(e>=0&&e<3))e=-1;

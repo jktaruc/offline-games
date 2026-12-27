@@ -8,11 +8,14 @@ function sprite(c,k,...args){if(locals.includes(k))paintLocal(c,k,...args);else 
 function resize(){
  const w=innerWidth,h=innerHeight;
  let z=clamp(Math.min(w/308,h/265,Math.max(w/708,h/489)),1,Math.max(4,w/910,h/830));
- z=Math.max(z*(profile.settings.quality===0?1.12:1),w/1010,h/855);VW=cv.width=Math.round(w/z);VH=cv.height=Math.round(h/z);ctx.imageSmoothingEnabled=false
+ z=Math.max(z*(profile.settings.quality===0?1.12:1),w/1010,h/855);VW=Math.round(w/z);VH=Math.round(h/z);
+ const scale=profile.settings.quality===0?1:Math.min(2,Math.max(1.25,z),Math.sqrt(1700000/(VW*VH)));
+ cv.width=Math.round(VW*scale);cv.height=Math.round(VH*scale);
+ ctx.setTransform(cv.width/VW,0,0,cv.height/VH,0,0);ctx.imageSmoothingEnabled=false
 }
 function glow(x,y,rad,c){
  if(profile.settings.quality===0)return;
- let g=ctx.createRadialGradient(x,y,0,x,y,rad);g.addColorStop(0,c);g.addColorStop(1,c.slice(0,7)+'00');ctx.fillStyle=g;ctx.fillRect(x-rad,y-rad,rad*2,rad*2)
+ daylight.pool(ctx,x,y,rad,c)
 }
 function ellipse(x,y,rx,ry,c){
  ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x|0,y|0,rx,ry,0,0,TAU);ctx.fill()
@@ -71,8 +74,7 @@ function drawMob(e,p,t){
   for(let j=-1;j<=1;j++){ctx.save();ctx.rotate(.47*j);ctx.fillRect(e.r+2,-1.6,46-32*e.fan,3.2);ctx.restore()}
   ctx.restore()
  }
- if(e.hunt&&e.warn>0)hunterWarning(e,x,y);
- else if(e.warn>0){
+ if(e.warn>0&&!e.hunt){
   if(e.move==='charge'){
    ctx.save();ctx.translate(x,y);ctx.rotate(e.aim);
    let w=e.boss?220:123,h=e.r+7;ctx.fillStyle='#ff376259';ctx.fillRect(0,-h,w,h*2);
@@ -81,7 +83,7 @@ function drawMob(e,p,t){
    circle(x,y-10,e.r+5+e.warn*12,'#ff74b1',2);shine(x,y-e.size-7,5,'#ffeb7f')
   }
  }
- ellipse(x,y,e.r+4,5,'#130f30a0');
+ daylight.shadow(x,y,e.r+4,e.boss?9:5);
  // Hostile chevrons point in at the feet. Drops have a level gold or mint base.
  const offset=Math.ceil(e.r*.68)+3;
  for(const side of [-1,1]){
@@ -97,6 +99,7 @@ function drawMob(e,p,t){
  if(e.leap>0&&e.leap<.52)y-=Math.sin(e.leap/.52*Math.PI)*37;
  if(e.boss&&e.stage>1&&e.wildBoss)bossMantle(e,x,y,t);
  if(e.hunt)drawHunter(e,p,t,x,y);
+ else if(e.boss)fauna.draw(ctx,e,t,x,y,p.x<x?-1:1)||sprite(ctx,e.kind,x,y,e.size,t+e.id,e.ice<=0,p.x<x?-1:1,e.warn>0||e.dash>0?1:0,e.stage||1);
  else if(e.rival)drawRival(e,p,t,x,y);else sprite(ctx,e.kind,x,y,e.size,t+e.id,e.ice<=0,p.x<x?-1:1,e.warn>0||e.dash>0?1:0,e.stage||1);
  ctx.globalAlpha=1;
  if(e.elite&&!e.hunt)eliteMark(e,x,y);
@@ -122,6 +125,8 @@ function renderEffect(f,t,hero,settings){
   }
  }else if(f.kind==='ring'){
   circle(x,y-6,rad*(1-u),color,3);circle(x,y-6,rad*(1-u)*.8,'#fff5ce',1)
+ }else if(f.kind==='arc'&&hero.index===0){
+  swordWake(f,u)
  }else if(f.kind==='arc'){
   let a=f.a+(.5-u)*.65,r=rad*(1-.35*u),span=f.full?Math.PI:1.79;
   ctx.beginPath();ctx.moveTo(x,y-9);ctx.arc(x,y-9,r,a-span,a+span);ctx.fillStyle=color+'59';ctx.fill();
@@ -147,19 +152,17 @@ function renderEffect(f,t,hero,settings){
 }
 function actor(r,h,t){
  let p=r.p,x=Math.round(p.x),y=Math.round(p.y),s=sizes[h.index],dir=p.face;
- ellipse(x,y,17,6,'#06132095');glow(x,y-12,31,h.color+'5d');
+ daylight.shadow(x,y,17,6);glow(x,y-12,31,h.color+'5d');
  if(p.inv>0||p.wards)circle(x,y-14,24,p.inv>0?'#fff3a7':'#98edff97',p.inv>.5?2:1);
  if(p.flash>0&&Math.sin(t*60)>0)ctx.globalAlpha=.42;
- formSprite(ctx,h.index,r.evo,x,y,s,t,p.walk,dir,{skin:r.skin,swing:p.swing,dash:p.dash,rage:p.rage,dead:r.phase==='lost'?finishProgress:0,low:p.hp<4});
+ const cast=r.effects.find(f=>f.kind==='cast'),rise=r.effects.find(f=>f.kind==='ascend');
+ formSprite(ctx,h.index,r.evo,x,y,s,t,p.walk,dir,{dy:p.dy,coarse:!profile.settings.quality,cast:cast?.t,ascend:rise?.t,flash:p.flash,won:r.phase==='won'?finishProgress:0,skin:r.skin,swing:p.swing,dash:p.dash,rage:p.rage,dead:r.phase==='lost'?finishProgress:0,low:p.hp<4});
  ctx.globalAlpha=1;
  if(r.evo>=0){
   let c=['#ffaa41','#87f8bf','#bcacff'][r.evo];for(let i=0;i<3;i++)shine(x+Math.sin(t*3+i*2)*15,y-6-(t*13+i*9)%25,2,c);
   if(r.evo===0)glow(x,y-2,15,'#ffa44370')
  }
- if(h.id==='wombat'&&r.phase!=='lost'){
-  ctx.save();ctx.translate(x+10*dir,y-12);ctx.scale(dir,1);ctx.rotate(p.swing>0?1.12-p.swing*4:.59+Math.sin(t*4)*.07);glow(0,-19,16,'#ff6600ad');
-  ctx.fillStyle='#401425';ctx.fillRect(-3,-26,6,30);ctx.fillStyle='#f95611';ctx.fillRect(-3,-23,6,20);ctx.fillStyle='#ffb426';ctx.fillRect(-2,-25,4,20);ctx.fillStyle='#fffbb9';ctx.fillRect(-1,-24,2,19);ctx.fillStyle='#f89522';ctx.fillRect(-6,-5,12,3);ctx.restore()
- }
+ if(h.index===0&&r.phase!=='lost')glow(x+dir*17,y-25,22,'#ff84254a');
  for(let i=0;i<r.stats.orbit;i++){let a=orbitPos(r,i);glow(a.x,a.y,13,'#ff8112');ellipse(a.x,a.y,5,5,r.buffs.frost?'#8cfff9':'#ffb34a');shine(a.x,a.y,4)}
  r.pals.forEach((id,i)=>{
   let a=palPos(r,i),x=a.x|0,y=a.y|0,k=pals[id][3],v=Math.round(Math.sin(t*15)*3);
@@ -181,17 +184,21 @@ function marker(m,p,cam,color){
 function draw(r,settings){
  let t=r.total,p=r.p,h=heroes[r.hero];
  const route=r.travel?.active?.kind;
- if(biome!==r.region||!arena||arena.route!==route){arena=null;biome=r.region;arena=makeArena(biome,W,H,route)}
+ if(biome!==r.region||!arena||arena.route!==route){arena=null;biome=r.region;arena=daylight.ground(biome,route)}
+ if(!arena.painted&&!route&&daylight.load(biome)?.naturalWidth)arena=daylight.ground(biome,route);
  let marginX=clamp(157*VW/innerWidth-48,28,142),marginY=clamp(185*VH/innerHeight-44,40,140);
  let cam={x:Math.round(clamp(p.x-VW/2,-marginX,Math.max(-marginX,W-VW+marginX))),y:Math.round(clamp(p.y-VH*.51,-marginY,Math.max(-marginY,H-VH+marginY)))};
+ const boss=r.activeBoss&&r.mobs.find(e=>e.boss);
+ if(boss&&boss.y<p.y)cam.y=Math.round(clamp(cam.y-Math.min((p.y-boss.y)*.67,VH*.24),-marginY,H-VH+marginY));
  if(VW>W+2*marginX)cam.x=(W-VW)>>1;
  if(VH>H+2*marginY)cam.y=(H-VH)>>1;
  if(settings.shake&&r.shake>0){cam.x+=Math.round(Math.sin(t*86)*2);cam.y+=Math.round(Math.cos(t*70)*2)}
- ctx.save();ctx.translate(-cam.x,-cam.y);ctx.drawImage(arena.canvas,-arena.pad,-arena.pad);if(settings.quality)arena.decor(ctx,t,cam,VW,VH);
+ ctx.save();ctx.translate(-cam.x,-cam.y);daylight.base(arena);if(settings.quality)arena.decor(ctx,t,cam,VW,VH);
  biomeLife(ctx,r.region,cam,VW,VH,t,settings.quality,false);showTerrain(r,t,settings.quality);
  if(r.bush)livingGround(r,t,cam,settings.quality);
  if(r.trial)trialDraw(r,t,cam);
  drawTrail(ctx,r,settings.trail,settings.quality);
+ for(const f of r.effects)if(f.kind==='cast'&&f.hero===0)quakeDust(f,settings.quality);
  for(let z of r.zones)zone(z,t);
  for(let d of r.drops)dropGround(d,t,settings);
  drawObjectives(r,t,cam);
@@ -201,12 +208,16 @@ function draw(r,settings){
   for(let j=-10;j<=10;j+=5)ctx.fillRect(x+j,y-16,1,16);shine(x,y-28,6);marker(r.pod,p,cam,'#ffe041')
  }
  legacyDraw(r,t,cam);fusionDraw(r,t,cam);
- for(let e of r.mobs){
+ const layers=r.mobs.concat(p,arena.trees||[]).sort((a,b)=>a.y-b.y);
+ for(const e of layers){
+  if(e===p){actor(r,h,t);continue}
   if(e.boss)marker(e,p,cam,'#ff638f');
-  if(e.x>cam.x-110&&e.x<cam.x+VW+110&&e.y>cam.y-90&&e.y<cam.y+VH+100||e.warn>0)drawMob(e,p,t)
+  if(e.x>cam.x-110&&e.x<cam.x+VW+110&&e.y>cam.y-90&&e.y<cam.y+VH+145||e.warn>0){
+   if(e.tree)scenery.draw(e,r,t,settings.quality);
+   else drawMob(e,p,t)
+  }
  }
  dropSigns(r,t,settings,cam);
- actor(r,h,t);
  for(let s of r.bullets)if(!s.bad){projectileTrail(s,t,settings);projectile(s,t)}
  for(let f of r.effects)renderEffect(f,t,h,settings);
  // Keep the final warning readable even beneath large attacks.
@@ -215,6 +226,7 @@ function draw(r,settings){
   circle(z.x,z.y,z.rad,'#ff9181',1.5)
  }
  for(let s of r.bullets)if(s.bad){projectileTrail(s,t,settings);projectile(s,t)}
+ for(const e of r.mobs)if(e.hunt&&e.warn>0)hunterWarning(e,e.x,e.y);
  if(finishProgress)finisher(r,finishProgress);
  biomeLife(ctx,r.region,cam,VW,VH,t,settings.quality,true);
  ctx.restore();

@@ -35,3 +35,7 @@ The first capture produced the baseline set and JSON timing log. At 844 × 390 t
 9. Validate atlases, memory, offline files and provenance.
 10. Exercise deterministic comparisons, save transfer, mobile input, layouts and offline reopening.
 11. Publish only the separate preview on GitHub Pages and record the tested revision.
+
+## Benchmark review
+
+The first pass resolved Wombat's hand and blade pivot, gave the dingo four articulated legs and replaced the tree king's face, branch hands and crown. At 844 × 390 almost all the new grove was still off screen. The next pass brought the gum and fern clusters towards the camera, redrew the flat stumps and burrows, and moved the boss camera to keep more of the approach under the HUD. At 390 × 844, the far and near foliage now frame the guardian with a readable path to the dingo. The matched sword, Quake, grove, king and portrait captures justify extending this direction. Follow-up checks should watch for a warning line across the face and for trees covering objectives.

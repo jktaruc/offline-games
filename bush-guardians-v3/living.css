@@ -1,0 +1,16 @@
+/* Sunlit bevels and dark enamel keep the silhouettes legible over foliage. */
+#hud .hudbox{border:1px solid #bb9357;background:linear-gradient(#212437f2,#111828ed);box-shadow:0 2px 0 #120f1e,inset 0 1px #fff3ce30;border-radius:7px}
+#hud .skill{box-shadow:0 0 0 2px #281425,0 3px #180d20,inset 0 0 0 2px #0d1322,inset 0 4px 12px #fff7c448}
+#hud .skill.ready{border-color:#ffda82}
+#hud #power{background:linear-gradient(#b35024,#692331)}
+#hud #dash{background:linear-gradient(#256676,#192945)}
+#hud #stick{border-color:#f6d79e8f;background:radial-gradient(#ffe5b331,#1a1a3588)}
+#hud #bossBar .meter{height:6px}
+@media (max-height:500px) and (min-width:666px){
+ #hud .hudbox{min-height:30px;padding:4px 8px;font-size:.75rem}
+ #hud #heroBar{padding:3px 7px 3px 3px}
+ #hud #regionBar{padding:4px 8px 10px}
+ #hud #bossBar{top:36px;font-size:.74rem}
+ #hud #lvBar{top:49px}
+ #hud #heroPic{width:34px}
+}

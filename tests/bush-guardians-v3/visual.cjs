@@ -33,7 +33,7 @@ fs.mkdirSync(out,{recursive:true});
   await page.reload();await page.evaluate(async()=>{await document.fonts.ready;profile.settings.muted=true;applySettings()});
  }
  await scene('grove');await scene('sword',0,1,3.4);await scene('quake',0,1,5.85,-1,true);
- await scene('king',0,19,3.15);await size(390,844);await scene('phone');
+ await scene('king',0,19,4.5);await size(390,844);await scene('phone');
  await size(844,390);
  if(scope==='all'){
   for(let h=0;h<10;h++){

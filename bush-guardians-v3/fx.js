@@ -6,8 +6,7 @@ function showTerrain(r,t,q){
   ctx.save();ctx.translate(x,y);
   let c=['#dfac68','#ff9d35','#9ac665','#4ae0dc'][kind];
   if(!kind){
-   ellipse(0,0,32,17,'#433328b0');ellipse(0,-4,29,14,'#8d5b35');ellipse(0,-6,24,11,'#c58a4a');ellipse(0,-3,20,10,'#452632');ellipse(0,0,15,7,'#140f23');
-   for(let j=-1;j<2;j++)ctx.fillStyle='#ffd886',ctx.fillRect(-6+j*11,-15+j*j*2,7,3);
+   scenery.tunnel(0,0);
    if(dist(v,r.p)<32){circle(0,0,32,'#84ffbc');shine(0,-28)}
   }else{
    ellipse(0,0,a,a,['','#d35b1957','#1c4428aa','#188db97a'][kind]);
@@ -28,11 +27,13 @@ function showTerrain(r,t,q){
   ctx.save();ctx.translate(x,y);
   let i=r.region,col=['#995134','#a44030','#437445','#57374c'][i],lit=['#f7be70','#f7995c','#8ece51','#bb7958'][i];
   const block=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+  if(i===0)scenery.log(0,0);else{
   block(-12,-18,24,19,'#301926');block(-14,-13,28,9,'#301926');
   block(-10,-17,20,15,col);block(-12,-12,24,6,col);block(-8,-20,16,9,lit);
   block(-8,-12,4,9,'#642736');block(6,-13,3,11,'#562734');block(2,-8,6,2,'#f2a437');
   if(i===0){ellipse(0,-17,12,5,'#d97e38');ellipse(0,-18,10,4,'#ffd17e');ellipse(0,-18,5,2,'#a2523c')}
   if(i===3||i===2){block(-13,-20,4,12,'#79b652');block(9,-22,4,11,'#89ce52');block(-8,-23,9,6,'#408553');block(-7,-24,5,3,'#ffdb58')}
+  }
   if(v.hp===1){block(-1,-18,4,8,'#3f2333');block(-4,-12,5,8,'#3c2134')}
   shine(0,-27+Math.sin(3*t+v.id)*2,3,'#ffe484');ctx.restore()
  }
@@ -165,7 +166,7 @@ function combatAccent(f,t,h,settings){
    shine(x+d*Math.cos(b),y-9+d*Math.sin(b),j===0?5:2,j%2?f.color:'#fffde8')
   }
  }else if(f.kind==='cast'){
-  castGlyphs(f,h,v,q)
+  if(f.hero!==0)castGlyphs(f,h,v,q)
  }else if(f.kind==='phase'){
   const c=['#ffbf75','#ff683d','#69ecff','#de88ff'][f.region]||f.color;
   // Break apart on both sides of the boss, leaving the ground warning clear.
