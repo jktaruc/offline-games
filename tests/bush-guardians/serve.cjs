@@ -10,7 +10,7 @@ module.exports=function serve(directory){
   res.setHeader('Cache-Control','no-store');
   if(pathname==='/frame'){
    res.setHeader('Content-Type','text/html');
-   return res.end('<!doctype html><meta name="viewport" content="width=device-width"><iframe title="Game" src="'+base+'" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>')
+   return res.end('<!doctype html><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width"><iframe title="Game" src="'+base+'" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>')
   }
   const file=pathname.slice(base.length)||'index.html',mime=types[path.extname(file).slice(1)];
   if(!pathname.startsWith(base)||!mime||!/^[a-zA-Z0-9._-]+$/.test(file))return res.writeHead(404).end();

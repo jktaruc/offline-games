@@ -52,4 +52,3 @@
 #regionBar.objective #where{color:#aff9f1}
 #vgTalk,#vgTalk *{touch-action:auto}
 #vgTalk button{touch-action:manipulation}
-@media(max-width:660px){#panel[aria-label="Field journal"] .tabs button:last-child{grid-column:1/-1}}

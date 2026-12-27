@@ -71,7 +71,8 @@ function drawMob(e,p,t){
   for(let j=-1;j<=1;j++){ctx.save();ctx.rotate(.47*j);ctx.fillRect(e.r+2,-1.6,46-32*e.fan,3.2);ctx.restore()}
   ctx.restore()
  }
- if(e.warn>0){
+ if(e.hunt&&e.warn>0)hunterWarning(e,x,y);
+ else if(e.warn>0){
   if(e.move==='charge'){
    ctx.save();ctx.translate(x,y);ctx.rotate(e.aim);
    let w=e.boss?220:123,h=e.r+7;ctx.fillStyle='#ff376259';ctx.fillRect(0,-h,w,h*2);
@@ -95,9 +96,10 @@ function drawMob(e,p,t){
  if(e.shell)circle(x,y-12,18,'#ffdb6f',2);
  if(e.leap>0&&e.leap<.52)y-=Math.sin(e.leap/.52*Math.PI)*37;
  if(e.boss&&e.stage>1&&e.wildBoss)bossMantle(e,x,y,t);
- if(e.rival)drawRival(e,p,t,x,y);else sprite(ctx,e.kind,x,y,e.size,t+e.id,e.ice<=0,p.x<x?-1:1,e.warn>0||e.dash>0?1:0,e.stage||1);
+ if(e.hunt)drawHunter(e,p,t,x,y);
+ else if(e.rival)drawRival(e,p,t,x,y);else sprite(ctx,e.kind,x,y,e.size,t+e.id,e.ice<=0,p.x<x?-1:1,e.warn>0||e.dash>0?1:0,e.stage||1);
  ctx.globalAlpha=1;
- if(e.elite)eliteMark(e,x,y);
+ if(e.elite&&!e.hunt)eliteMark(e,x,y);
  if(e.role||e.wildBoss)livingInsignia(e,x,y,t);
  if(e.ice>0||e.chill>0)circle(x,y-9,e.r+1,e.ice>0?'#cefaff':'#68d8ed',e.ice>0?3:1);
  if(e.ember>0)shine(x+6,y-9+4*Math.cos(t*9),4,'#ff8f3e');

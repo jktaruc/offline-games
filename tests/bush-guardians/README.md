@@ -1,6 +1,6 @@
-# Bush Guardians — Rise of the Wild
+# Bush Guardians — Natural Rivals
 
-Ronin Lab • version 2.8 • single-player browser game
+Ronin Lab • version 2.9 • single-player browser game
 
 ## Start a run
 
@@ -18,6 +18,12 @@ Expedition takes you through Gumlight Grove, Redstone Range, Rainveil Marsh and 
 
 The Sanctuary offers seven more heroes, six buildings and three projects. Building upgrades take effect on the next run. The Field Journal tracks the enemies you encounter, your records and the eleven pairs of gifts that grant extra powers. Settings include Assist, larger text, left-handed controls, sound and motion options.
 
+## Natural Rivals in v2.9
+
+From wave two, some ordinary spawn slots go to the current guardian’s rival. Watch for the arrows, move across the charge and strike as the hunter recovers. Pairs split up to flank you. Crowned alphas rally nearby hunters and speed up when wounded. A seed thief can take a loose drop for three seconds. Defeat it to get the drop back early. Any seed still being carried when the wave ends is collected automatically.
+
+The Field journal’s Rivals tab shows habitats, attack cues, counters, sightings by region, defeats and alpha defeats. Bosses, side routes, recruitment trials and weekly trials keep their own encounters. Daily trails use the loaned guardian. Assist keeps the warnings longer, caps the number of rivals at two and removes alphas.
+
 ## Save and offline behaviour
 
 A single run autosaves in this browser every four seconds of combat, on pause, when the page loses visibility and between waves. Use Pause → Save & exit to keep it. Ending a run banks its seeds and clears the battle. Browser storage is local to the game origin under `ronin.bg.wild.1`. Use one game tab at a time. Clearing site data also clears progress.
@@ -32,6 +38,7 @@ Run these commands from the offline-games repository root with Node.js 22 or lat
 
 ```sh
 node tests/bush-guardians/offline.cjs
+node tests/bush-guardians/rivals.cjs
 node tests/bush-guardians/season.cjs
 node tests/bush-guardians/missions.cjs
 node tests/bush-guardians/crossroads.cjs

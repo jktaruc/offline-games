@@ -51,12 +51,21 @@ function parseProgress(text){
   for(const a of Object.values(v.tales))requireValid(index(a.part,3)&&count(a.n));
   for(const a of Object.values(v.weeks))requireValid(Array.isArray(a)&&a.length===3&&a.every(count))
  }
+ const validTracks=t=>normal(t)&&count(t.faced)&&count(t.alphas)&&index(t.regions,16);
+ if(p.rivalBook)requireValid(normal(p.rivalBook)&&Object.entries(p.rivalBook).every(([key,t])=>hunterKinds.has(key)&&validTracks(t)));
  const r=p.run;
  if(r){
   requireValid(normal(r)&&index(r.hero,10)&&index(r.region,4)&&Number.isInteger(r.evo)&&r.evo>=-1&&r.evo<3&&count(r.wave)&&!r.banked);
   requireValid(['fight','gift','evolve','region'].includes(r.phase)&&Object.keys(modes).includes(r.mode)&&normal(r.p)&&Number.isFinite(r.p.hp)&&r.p.hp>0&&normal(r.stats)&&normal(r.buffs)&&stamp(r.missionDay));
   for(const key of ['mobs','bullets','zones','drops','effects','fields','quakes','tiles','objects','pals','choices','clears','compTime'])requireValid(Array.isArray(r[key]));
   requireValid(r.mobs.every(m=>m&&enemies[m.kind])&&r.choices.every(k=>gifts[k])&&Object.keys(r.buffs).every(k=>gifts[k]));
+  if(r.wildRivals)requireValid(validTracks(r.wildRivals)&&Number.isFinite(r.wildRivals.next)&&count(r.wildRivals.call));
+  for(const m of r.mobs)if(m.hunt||hunterKinds.has(m.kind)){
+   requireValid(r.wildRivals&&normal(m.hunt)&&hunterKinds.get(m.kind)===r.hero&&[1,-1].includes(m.hunt.side)&&count(m.hunt.group));
+   requireValid([m.hunt.homeX,m.hunt.homeY,m.hunt.rest,m.cast,m.dash,m.warn,m.aim].every(Number.isFinite));
+   requireValid(typeof m.hunt.thief==='boolean'&&(m.hunt.carrying===undefined||Number.isFinite(m.hunt.carrying)&&m.hunt.carrying>=0));
+   if(m.warn>0||m.dash>0)requireValid(m.hunt.rush>0&&m.hunt.reach>0&&[m.hunt.rush,m.hunt.reach].every(Number.isFinite));
+  }
   requireValid(!!r.trial===(r.mode==='trial')&&(!r.trial||guardianTrials[r.hero]&&Array.isArray(r.trial.marks)));
   if(r.travel)requireValid(['found','taken','works','known'].every(k=>Array.isArray(r.travel[k])));
   if(r.fusion)requireValid(list(r.fusion.active,4)&&Array.isArray(r.fusion.casts)&&Array.isArray(r.fusion.cd));
@@ -86,7 +95,7 @@ function transferMenu(close){
  function review(text){
   if(page!=='transfer')return;
   let incoming;
-  try{incoming=parseProgress(text)}catch(e){info('This file could not be read. Choose a save exported by Bush Guardians v2.4, v2.5, v2.6, v2.7 or v2.8. Your progress is unchanged.');return}
+  try{incoming=parseProgress(text)}catch(e){info('This file could not be read. Choose a save exported by Bush Guardians v2.4, v2.5, v2.6, v2.7, v2.8 or v2.9. Your progress is unchanged.');return}
   const body=stack('<p>Current game</p><div class="transferinfo">'+summary(profile)+'</div><p>Incoming game</p><div class="transferinfo">'+summary(incoming)+'</div><p>Importing will replace this browser’s progress. You can restore the previous save here.</p>'+primary('Import this save','confirm')+button('Cancel','cancel'));
   popup('confirmImport','Review save',body,{cancel:again,confirm:()=>{
    try{commitProgress(incoming)}catch(e){notify('Unable to store the save. Clear some device space and try again.');return}

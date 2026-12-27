@@ -29,6 +29,7 @@ function stash(){
 function bank(r){
  if(r.banked)return r.paid;
  if(r.trial){trialBank(profile,r);r.awards=checkBadges(profile);profile.run=null;save();return r.paid}
+ recordRivals(profile,r);
  const oldStars=starCount(profile);
  const before=missionList(profile,null,r.missionDay||today().stamp);
  logMissions(profile,r);
@@ -122,10 +123,11 @@ function showBrief(){
  panel.querySelectorAll('.person').forEach((b,i)=>{b.classList.toggle('chosen',i===chosen);b.setAttribute('aria-pressed',String(i===chosen))});
  const hidden=guardianName(chosen)!==h.name;
  $('brief').innerHTML=face(chosen)+(hidden?'<h3>Lost guardian</h3><p>A striped shadow follows your journey. Collect a track from each of the four routes to reveal it.</p>':'<div><h3>'+h.name+'</h3><div class="tone">'+h.role+' · '+(h.hp+profile.levels[0]+(profile.settings.assist?4:0))+' HP</div></div><p><strong>'+h.skill+'</strong> · '+h.info+'</p>')+
+  (hidden?'':rivalBrief(chosen))+
   (locked?'<div class="recruitgoal">'+(needsTrial?'✓ Trial ready':met?'✓ Trial passed':goal.label+' · '+goal.n+'/'+goal.goal)+'<br>'+gold(profile.seeds)+' / '+h.cost+' seeds</div>':'')+
   primary(locked?needsTrial?'Play trial':can?'Recruit '+gold(h.cost):'View mission':'Choose mode','pick')+
   (locked?'':button(relic('star')+talentLabel(profile,chosen),'talent','minor skillpath'));
- paintCards($('brief'));
+ paintCards($('brief'));paintHunters($('brief'));
  if(owned)$('brief').querySelector('[data-do="talent"]').onclick=()=>{cue('tap');showTalents(chosen,pickHero)};
  let btn=$('brief').querySelector('[data-do="pick"]');
  btn.onclick=()=>{
@@ -191,7 +193,7 @@ function sanctuary(tab=0,returnFn=home){
 }
 function journal(tab=0){
  if(checkBadges(profile).length)save();
- let html=cards(['Records','Routes','Badges','Forms','Shadows','Synergies','Forge'],tab);
+ let html=cards(['Records','Routes','Badges','Forms','Shadows','Synergies','Forge','Rivals'],tab);
  if(tab===0){
   html+=stack(flex(button(relic('crown')+' Legacy','legacy','minor mini')+button(relic('ember')+' Weapon forge','tab6','minor mini'))+stats([['Runs',profile.runs],['Defeated',profile.kills],['Best hunt',profile.record]])+stats([['Campaigns won',profile.wins],['Quick wins',profile.quick],['Wildfire wins',profile.wild]])+
    '<div class="grid">'+biomes.map((v,i)=>'<div class="tile">'+relic(profile.cleared.includes(i)?'crown':'moon')+'<span><b>'+v.name+'</b><small>'+v.title+(profile.cleared.includes(i)?' defeated':' awaits')+'</small></span></div>').join('')+'</div>'+
@@ -200,12 +202,14 @@ function journal(tab=0){
  else if(tab===2)html+=records();
  else if(tab===3)html+=gallery();
  else if(tab===4){
-  html+='<p class="atlasintro">Watch for wild rescues and raids on waves 3 and 4 of each region. Green crosses mark healers. Break the blue plates to stun a boss. Boss armour cracks under repeated attacks. Gold elites fire a fan of shots. Red elites mark a blast on the ground. Blue elites block a hit with armour.</p><div class="grid">'+Object.keys(enemies).map(k=>'<div class="tile"><canvas class="guideart" data-sprite="'+k+'" width="74" height="68"></canvas><span><b>'+enemies[k][0]+'</b><small>'+enemies[k][1]+'</small><em>'+(k in profile.seen?profile.seen[k]+' defeated':'Unseen')+'</em></span></div>').join('')+'</div>'
- }else if(tab===6)html+=fusionGuide(profile);
+  html+='<p class="atlasintro">Watch for wild rescues and raids on waves 3 and 4 of each region. Green crosses mark healers. Break the blue plates to stun a boss. Boss armour cracks under repeated attacks. Gold elites fire a fan of shots. Red elites mark a blast on the ground. Blue elites block a hit with armour.</p><div class="grid">'+Object.keys(enemies).filter(k=>!hunterKinds.has(k)).map(k=>'<div class="tile"><canvas class="guideart" data-sprite="'+k+'" width="74" height="68"></canvas><span><b>'+enemies[k][0]+'</b><small>'+enemies[k][1]+'</small><em>'+(k in profile.seen?profile.seen[k]+' defeated':'Unseen')+'</em></span></div>').join('')+'</div>'
+ }else if(tab===7)html+=rivalGuide(profile);
+ else if(tab===6)html+=fusionGuide(profile);
  else{
   html+='<div class="grid">'+combos.map(([a,b,name,desc])=>'<div class="tile">'+relic(gifts[a][1])+'<span><b>'+name+(profile.synergy.includes(name)?' ✓':'')+'</b><small>'+gifts[a][0]+' + '+gifts[b][0]+'</small><em>'+desc+'</em></span></div>').join('')+'</div><div class="caption">Combine both gifts during a run to activate the bonus.</div>'
  }
- popup('journal','Field journal',html,{tab0:()=>journal(),tab1:()=>journal(1),tab2:()=>journal(2),tab3:()=>journal(3),tab4:()=>journal(4),tab5:()=>journal(5),tab6:()=>journal(6),legacy:()=>showLegacy(()=>journal()),secret:()=>showMissions(0,()=>journal(1),9)},home,true);
+ popup('journal','Field journal',html,{tab0:()=>journal(),tab1:()=>journal(1),tab2:()=>journal(2),tab3:()=>journal(3),tab4:()=>journal(4),tab5:()=>journal(5),tab6:()=>journal(6),tab7:()=>journal(7),legacy:()=>showLegacy(()=>journal()),secret:()=>showMissions(0,()=>journal(1),9)},home,true);
+ if(tab===7)paintHunters(panel);
  panel.querySelectorAll('[data-sprite]').forEach(el=>{let k=el.dataset.sprite;sprite(el.getContext('2d'),k,37,62,enemies[k][4]>70?36:k==='snapper'?24:Math.min(57,enemies[k][4]*1.48),.4,false,1)})
 }
 function settings(prev=home){

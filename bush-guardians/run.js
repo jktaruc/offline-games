@@ -56,7 +56,7 @@ function startWave(r){
  if(r.activeBoss)spawnMob(r,biomes[r.region].boss,true);
  if(waveNo(r)===2&&!r.pals.includes(r.region))r.pod={x:W/2-116,y:H/2-78,id:r.region};
  announce(r,r.activeBoss?biomes[r.region].title+' approaches':r.pod?'Touch the golden cage to rescue a friend':r.wave===0?'Keep moving · Attacks are automatic':waveNo(r)===1?biomes[r.region].name:fieldNotes[r.region],2.5);
- routeStart(r);if(r.bush)livingWave(r)
+ routeStart(r);if(r.bush)livingWave(r);rivalWave(r)
 }
 function effect(r,kind,p,time,props={}){
  if(r.effects.length<110)r.effects.push({kind,x:p.x,y:p.y,t:time,max:time,...props})
@@ -64,6 +64,7 @@ function effect(r,kind,p,time,props={}){
 function waveEnd(r){
  if(r.phase!=='fight')return;
  let boss=r.activeBoss;
+ for(let e of r.mobs)if(e.hunt?.carrying)addSeed(r,1);
  for(let d of r.drops)if(d.kind==='seed')addSeed(r,1);
  r.drops=[];r.mobs=[];r.bullets=[];r.zones=[];r.pod=null;
  addSeed(r,boss?14:3);if(boss){r.bossWins++;r.clears.push(r.region)}
@@ -92,20 +93,22 @@ function takeChoice(r,i){
  let transform=r.phase==='evolve';r.wave++;compute(r);startWave(r);fusionCheck(r);
  if(transform){announce(r,heroes[r.hero].evos[i][0]+'!',2.3);effect(r,'ascend',r.p,1.1,{color:['#ffbb51','#7dffb1','#bca0ff'][i]});r.p.inv=2}
 }
-function spawnMob(r,kind,boss=false){
+function spawnMob(r,kind,boss=false,alpha=false){
  let a=enemies[kind],index=miniRun(r)?0:r.region,f=r.mode==='legend'?1.49+r.region*.14:r.mode==='wild'?1.26+r.region*.1:r.mode==='endless'?1+r.wave*.044:1,stage=waveNo(r);
  let x=W/2,y=147;
  if(!boss){
   for(let i=0;i<12;i++){let angle=roll(r)*TAU,d=151+roll(r)*58;x=clamp(r.p.x+Math.cos(angle)*d,51,W-51);y=clamp(r.p.y+Math.sin(angle)*d,69,H-51);if(len(x-r.p.x,y-r.p.y)>133)break}
  }
- let elite=!boss&&r.wave>2&&roll(r)<.045+index*(r.assist?.026:.039);
+ const hunter=hunterKinds.has(kind);
+ let elite=hunter?alpha:!boss&&r.wave>2&&roll(r)<.045+index*(r.assist?.026:.039);
  let hp=(boss&&miniRun(r)?138:a[2])*(boss?1:1+index*.29+(stage-1)*.058)*(elite?1.9:1)*f;
  if(boss&&!r.assist&&miniRun(r))hp*=1.12;
  if(!miniRun(r)&&!r.assist)hp*=1+index*(boss?.116:.1)+(index===3?(boss?.15:.1):0);
  hp*=healthScale(r); // livingRole derives boss plates from the final maximum.
  let e={shell:kind==='beetle',stage:1,kind,x,y,boss,elite,hp,max:hp,v:a[3]*(1+index*(r.assist?.088:.135))*(r.mode==='legend'?1.2:r.mode==='wild'?1.12:r.mode==='endless'?1+Math.min(.94,r.wave*.018):1)*(r.assist?.87:1),size:a[4]*(elite?1.28:1),r:a[5]*(elite?1.2:1),arm:boss?.93:.57,id:r.nextId++,hurt:0,pushX:0,pushY:0,aim:0,cycle:0,warn:0,dash:0,cast:boss?1.4:1+roll(r)*1.6,t:0,chill:0,ice:0,poison:0,potency:0,ember:0,dot:.35,orbCD:0};
  if(r.week&&boss)e.hp=e.max=300;
- eliteRole(r,e);if(r.bush)livingRole(r,e);r.mobs.push(e);if(!(kind in r.seen))r.seen[kind]=0;return e
+ if(!hunter){eliteRole(r,e);if(r.bush)livingRole(r,e)}
+ r.mobs.push(e);if(!(kind in r.seen))r.seen[kind]=0;return e
 }
 function enemiesFor(r){
  let stage=waveNo(r);
@@ -143,6 +146,7 @@ function dropLoot(r,kind,at,side){
 function defeat(r,e){
  if(e.dead)return;e.dead=true;r.kills++;r.waveKills++;r.seen[e.kind]++;effect(r,'burst',e,.38,{defeated:true,color:e.boss?'#fff8b2':'#eb8aff'});
  earnXP(r,e);
+ if(e.hunt)hunterFall(r,e);
  if(r.bush)livingDefeat(r,e);
  if(e.brute&&r.travel?.active?.id===e.id)completePath(r);
  if(e.kind==='ant')area(r,e.x,e.y,29,'#ff702e',.88,.72);
@@ -301,7 +305,7 @@ function behavior(r,e,dt){
  if(e.breach>0){e.breach-=dt;return}
  // After the grove, elites fire a telegraphed fan when in pursuit.
  if(e.sigil==='flare')eliteMove(r,e,dt);
- if(e.elite&&(!e.sigil||e.sigil==='fan')&&!r.assist&&!miniRun(r)&&r.region>0){
+ if(!e.hunt&&e.elite&&(!e.sigil||e.sigil==='fan')&&!r.assist&&!miniRun(r)&&r.region>0){
   if(e.fan>0){
    e.fan-=dt;
    if(e.fan<=0)for(let j=-1;j<=1;j++)hostile(r,e,e.fanAim+j*.47,128)
@@ -315,6 +319,7 @@ function behavior(r,e,dt){
   const elapsed=r.trial?e.t:r.clock;
   if(elapsed>24)speed*=1+clamp((elapsed-24)/16,0,2.6)
  }
+ if(e.hunt)return moveEnemy(r,e,dt,d,...hunterMotion(r,e,dt,a,d,speed));
  if(localMoves(r,e,dt))return;
  if(k==='owl'&&d<125)a+=Math.PI*.66;
  if(k==="bat")a+=.67*Math.sin(e.t*6+e.id);
@@ -348,6 +353,10 @@ function behavior(r,e,dt){
   e.move=e.move[(e.cycle-1)%e.move.length];
  }
  if(e.storm>0){e.storm-=dt;e.next-=dt;if(e.next<=0){e.next=.12;hostile(r,e,e.t*4);hostile(r,e,e.t*4+Math.PI)}}
+ moveEnemy(r,e,dt,d,a,speed)
+}
+function moveEnemy(r,e,dt,d,a,speed){
+ const p=r.p;
  let vx=Math.cos(a)*speed,vy=Math.sin(a)*speed;
  if(!e.boss&&!e.dash)for(let m of r.mobs){
   if(m===e||m.dead)continue;
@@ -445,7 +454,8 @@ function schedule(r){
    if(r.clock<3&&i===0)limit=2;
    const curve=tuning(r),index=curveIndex(r);
    limit+=curve?.extra?.[index]||0;
-   for(let j=0;j<limit&&r.mobs.length<mobCap;j++)spawnMob(r,randomOf(r,enemiesFor(r)));
+   const rivals=spawnRivals(r,limit);
+   for(let j=rivals;j<limit&&r.mobs.length<mobCap;j++)spawnMob(r,randomOf(r,enemiesFor(r)));
    r.spawn=Math.max(r.mode==='legend'?.82:.89,1.92-.115*stage-.1*i-(r.mode==='legend'?.21:r.mode==='wild'?.14:0)-(q?.1:0)-Math.min(.24,r.clock*.009))*(curve?.interval?.[index]||1)
   }
  }
@@ -494,6 +504,7 @@ function step(r,dt,x,y){
  for(let e of r.mobs){
   e.t+=dt;e.hurt-=dt;e.arm-=dt;e.chill-=dt;e.ice-=dt;e.orbCD-=dt;e.poison-=dt;e.ember-=dt;e.dot-=dt;
   if(e.dead||e.arm>0)continue;
+  if(e.hunt?.carrying&&e.hunt.carrying<=r.clock)returnSeed(r,e);
   if(e.boss&&bossStages(r,e,dt))continue;
   if(e.dot<=0){e.dot=.4;let n=(e.poison>0?e.potency:0)+(e.ember>0?1.2:0);if(n)dot(r,e,n)}
   if(!e.dead)behavior(r,e,dt)

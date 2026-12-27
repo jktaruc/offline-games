@@ -31,6 +31,10 @@ async function check(browser,url,[width,height],embed=false){
   await f.waitForFunction(()=>typeof profile!=='undefined'&&profile);
   await f.evaluate(async()=>{await document.fonts.ready});
   await isPage('home');await shot('home');
+  await press('#journal');await press('tab7');await isPage('journal');
+  assert.equal(await el('#panel .huntCard canvas').count(),10);
+  assert.doesNotMatch(await el('#panel').innerText(),/Thylacine/);
+  await shot('rivals');await press('close');
   await press('#help');await isPage('rules');
   const help=await el('#panel').innerText();
   for(const key of ['WASD','Shift','Space'])assert.equal(help.includes(key),!touch,label+' help '+key);
@@ -49,7 +53,9 @@ async function check(browser,url,[width,height],embed=false){
   assert.equal(await el('#transferCode').inputValue(),'Save text ');
   await press('done');await press('done');
   await f.evaluate(()=>{profile.settings.quality=0;profile.settings.muted=true;applySettings()});
-  await press('#begin');await isPage('select');await press('h1');await press('pick');await isPage('mode');
+  await press('#begin');await isPage('select');await press('h1');
+  assert.match(await el('#brief').innerText(),/Dingo Pack/);
+  await press('pick');await isPage('mode');
   await press('story');await isPage('rules');await press('go');await isPage('fight');
   await f.waitForFunction(()=>run.total>0);
   await shot('play');
@@ -87,15 +93,17 @@ async function check(browser,url,[width,height],embed=false){
   // Resume a real mid-wave save with nonzero kills and missing HP. Snapshot
   // at the Resume click, before the next animation frame can apply damage.
   const before=await f.evaluate(()=>{
-   for(let i=0;i<120;i++)step(run,1/60,.5,0);
+   for(let i=0;i<360&&!run.mobs.some(e=>e.hunt&&e.arm<=0);i++)step(run,1/60,.5,0);
+   if(!run.mobs.some(e=>e.kind==='dingoPack'&&e.hunt))throw Error('Expected rivals on the second wave');
+   draw(run,profile.settings);
    run.p.inv=0;hurt(run,2);pause();
-   return [run.p.hp,run.kills,run.wave,run.hero,run.mode]
+   return [run.p.hp,run.kills,run.wave,run.hero,run.mode,run.wildRivals.faced]
   });
   assert(before[0]<10&&before[1]>0);
   await tab.reload();await press('#begin');await isPage('resume');
   const resumed=await f.evaluate(()=>{
    panel.querySelector('[data-do=go]').click();
-   return [run.p.hp,run.kills,run.wave,run.hero,run.mode]
+   return [run.p.hp,run.kills,run.wave,run.hero,run.mode,run.wildRivals.faced]
   });
   assert.deepEqual(resumed,before);
   await f.evaluate(()=>{run.wave=2;run.phase='evolve';intermission()});
