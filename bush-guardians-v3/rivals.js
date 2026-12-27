@@ -24,13 +24,29 @@ const naturalRivals=[
   tell:'Tracks your heading and lunges towards your next step.',counter:'Double back once it commits, or Blink through the charge.'}
 ];
 const hunterKinds=new Map(naturalRivals.map((v,i)=>[v.key,i]));
-for(const v of naturalRivals)enemies[v.key]=[v.name,v.tell,4,54,35,13];
+const rivalTuning={
+ hp:8, speed:54, packHP:.79, alphaHP:.81,
+ first:2.6, soloGap:1.25, packGap:2.4, assistScale:1.7, extraGap:4,
+ wavesPerBlock:5
+};
+for(const v of naturalRivals)enemies[v.key]=[v.name,v.tell,rivalTuning.hp,rivalTuning.speed,35,13];
 const packHunter=v=>v.type==='pincer'||v.type==='relay';
 
+// Blocks are monotonic, even after Endless wraps back to the grove.
+// Quick Hunt and Daily finish inside their first block.
+function alphaBlock(r){return Math.floor(r.wave/rivalTuning.wavesPerBlock)}
+function restoreAlphaLimit(r){
+ const book=r.wildRivals;
+ if(!book||book.alphaBlock!==undefined)return;
+ // v2.9 counted kills, not spawns. An alpha may have survived a wave.
+ // Be conservative in a visited region, without changing any live enemies.
+ book.alphaBlock=book.regions&(1<<r.region)?alphaBlock(r):-1
+}
 function rivalWave(r){
  if(!r.wave||r.activeBoss||r.trial||r.week||r.travel?.active)return;
  const book=r.wildRivals||(r.wildRivals={faced:0,alphas:0,regions:0});
- book.next=2.6;
+ restoreAlphaLimit(r);
+ book.next=rivalTuning.first;
  book.call=0
 }
 // Replace ordinary spawn slots. Nominal weights 60/25/10/5 are softened by
@@ -44,7 +60,10 @@ function spawnRivals(r,slots){
  if(room<1||pack&&room<2)return 0;
  const draw=book.faced?roll(r):.65;
  if(draw<.60)return 0;
- const alpha=draw>=.85&&draw<.95&&r.wave>=2&&!r.assist&&!active.some(m=>m.elite);
+ restoreAlphaLimit(r);
+ const block=alphaBlock(r);
+ const alpha=draw>=.85&&draw<.95&&r.wave>=2&&!r.assist&&book.alphaBlock!==block&&!active.some(m=>m.elite);
+ if(alpha)book.alphaBlock=block;
  const thief=draw>=.95&&!active.some(m=>m.hunt.thief);
  const count=pack&&!thief?2:1,lead=r.nextId;
  const side=roll(r)<.5?-1:1;
@@ -68,14 +87,15 @@ function spawnRivals(r,slots){
    }
   }else first=e;
   e.hunt.homeX=e.x;e.hunt.homeY=e.y;
-  if(pack){e.hp*=.79;e.max=e.hp;e.size-=4;e.r--}
-  if(e.elite){e.hp*=.81;e.max=e.hp}
+  if(pack){e.hp*=rivalTuning.packHP;e.max=e.hp;e.size-=4;e.r--}
+  if(e.elite){e.hp*=rivalTuning.alphaHP;e.max=e.hp}
  }
  if(!book.faced||alpha&&!book.call){
   if(r.noteTime<=0)announce(r,(alpha?'Alpha · ':'Rival · ')+spec.name,1.9)
  }
  book.faced+=count;book.regions|=1<<r.region;
- book.next=r.clock+(pack?2.4:1.25)*(r.assist?1.7:1);
+ const gap=pack?rivalTuning.packGap:rivalTuning.soloGap;
+ book.next=r.clock+gap*(r.assist?rivalTuning.assistScale:1)+rivalTuning.extraGap;
  return count
 }
 
