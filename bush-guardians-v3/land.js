@@ -544,14 +544,14 @@ function undergrowth(c,region,cam,vw,vh,t,q){
   if(visible(x,y))nativePlant(c,region===0&&j%2?2:n,x,y,13+(j*11)%7,j%4)
  }
  c.globalAlpha=1;
- if(q>1){
+}
+function leafLight(c,region,t){
   // Pools of shifting light catch individual luminous tips as they flicker.
   for(let j=0;j<5;j++){
    let x=410+290*cos(j*2.38+t*.05),y=320+205*sin(j*2.38+t*.07);
    c.globalAlpha=.075+.034*sin(t*.9+j);
    glimmer(c,region,x,y,134)
   }
- }
 }
 function pollen(c,r,cam,vw,vh,t,q){
  let n=q===2?21:q===1?12:5;
@@ -588,12 +588,15 @@ function gust(c,r,cam,vw,vh,t,q){
   }
  }
 }
-window.biomeLife=function(c,region,cam,vw,vh,t,quality=1,front=false){
+window.biomeLife=function(c,region,cam,vw,vh,t,quality=1,front=false,planted=false){
  c.save();c.imageSmoothingEnabled=false;
  if(front){
   gust(c,region,cam,vw,vh,t,quality);
   if(region===0||region===3)pollen(c,region,cam,vw,vh,t,quality)
- }else undergrowth(c,region,cam,vw,vh,t,quality);
+ }else{
+  if(!planted)undergrowth(c,region,cam,vw,vh,t,quality);
+  if(quality>1)leafLight(c,region,t)
+ }
  c.restore()
 };
 })();

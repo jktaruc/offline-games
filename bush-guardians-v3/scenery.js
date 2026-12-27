@@ -81,7 +81,7 @@ const scenery=(()=>{
    a=Math.min(a,clamp(Math.max(dx,dy)/28,0,1))
   }
   fade(r.p.x,r.p.y-14,22);
-  for(const m of r.mobs)if(!m.dead)fade(m.x,m.y-m.size*.43,m.size*.6);
+  for(const m of r.mobs)if(!m.dead){fade(m.x,m.y-m.size*.43,m.size*.6);if(!a)return 0}
   for(const m of r.drops)fade(m.x,m.y,13);
   for(const m of r.zones)fade(m.x,m.y,m.rad);
   if(r.pod)fade(r.pod.x,r.pod.y,25);
@@ -97,7 +97,8 @@ const scenery=(()=>{
  function draw(tree,r,t,q){
   const {x,y,h,n,region}=tree;
   const a=occlusion(tree,r);
-  ctx.save();ctx.globalAlpha=.06+.94*a;
+  if(!a)return;
+  ctx.save();ctx.globalAlpha=a;
   const img=treeCell(n,region);
   blit(ctx,img,x,y,h/130,n%2?1:-1);
   if(q&&region!==1){

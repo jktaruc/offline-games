@@ -98,10 +98,17 @@ const BushArt=(()=>{
    if(pixels[j])raw[j]=pixels[j];
    else if(pixels[j-1]||pixels[j+1]||pixels[j-w]||pixels[j+w])raw[j]=edgeInk
   }
-  c.putImageData(edge,0,0);cells.set(key,a);return a
+  c.putImageData(edge,0,0);a.modelKey=key;cells.set(key,a);return a
  }
  function blit(c,a,x,y,z,dir){
   const width=2*round(a.width*z/2),height=round(a.height*z);
+  if(!c.imageSmoothingEnabled){
+   const flip=dir<0;
+   if(flip)c.scale(-1,1);
+   c.drawImage(a,(flip?-round(x):round(x))-width/2,round(y)-round(a.foot*height/a.height),width,height);
+   if(flip)c.scale(-1,1);
+   return
+  }
   c.save();c.imageSmoothingEnabled=false;c.translate(round(x),round(y));
   if(dir<0)c.scale(-1,1);
   c.drawImage(a,-width/2,-round(a.foot*height/a.height),width,height);c.restore()

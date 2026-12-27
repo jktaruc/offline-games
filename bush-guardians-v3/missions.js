@@ -14,7 +14,7 @@ const trialGroups=[
  [{key:'kills',icon:'claw',label:'Defeat 45 shadows',goal:45},
   {key:'waves',icon:'shield',label:'Clear 4 waves',goal:4},
   {key:'pickups',icon:'seed',label:'Pick up 8 seeds',goal:8,hint:'Move close to gold drops. End-of-wave bonuses do not count.'}],
- [{key:'broken',icon:'bolt',label:'Smash 4 sparkling objects',goal:4,hint:'Dash through stumps, rocks, vines or reeds.'},
+ [{key:'broken',icon:'bolt',label:'Smash 4 sparkling objects',goal:4,hint:'Dash through sparkling treasure chests.'},
   {key:'rescues',icon:'wing',label:'Rescue a companion',goal:1,hint:'Touch a golden cage in wave 2.'},
   {key:'dodges',icon:'boots',label:'Dodge 8 times',goal:8,hint:'Use Dodge or Shift when your boots are ready.'},
   {key:'specials',icon:'sun',label:'Use 7 specials',goal:7}],

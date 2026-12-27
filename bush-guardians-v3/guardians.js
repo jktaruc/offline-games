@@ -297,7 +297,10 @@ const guardianArt=(()=>{
   const img=frame(id,e>=0&&e<3?e:-1,skin,a);
   c.save();
   if(p.dead)c.globalAlpha*=Math.min(1,(1-p.dead)*3);
-  blit(c,img,x,y,size/[65,71,75,51,62,56,61,61,76,62][id],dir);c.restore();return true
+  const z=size/[65,71,75,51,62,56,61,61,76,62][id];
+  if(p.outline)battleArt.outlined(c,img,x,y,z,dir,p.flash,t);
+  else blit(c,img,x,y,z,dir);
+  c.restore();return true
  }
  return {draw,state,frame,cadence}
 })();

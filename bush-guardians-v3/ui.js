@@ -153,7 +153,7 @@ function rules(first=false){
  let text='<div class="stack compact">'+
  '<div class="tile">'+relic('boots')+'<span><b>Move to survive</b><small>'+move+' Your guardian attacks automatically.</small></span></div>'+
  '<div class="tile">'+relic('battle')+'<span><b>Dodge and strike</b><small>Turn away from red lines and pink circles. '+strike+'</small></span></div>'+
- '<div class="tile">'+relic('seed')+'<span><b>Follow the light</b><small>Gold seeds buy upgrades. Hearts with a white cross heal you. Enemies have red marks at their feet.</small></span></div>'+
+ '<div class="tile">'+relic('seed')+'<span><b>Follow the light</b><small>Gold seeds buy upgrades. Hearts with a white cross heal you. Pink arrows warn of a rush. Step out of pink circles.</small></span></div>'+
  '<p class="subline">Smash sparkling objects for loot. Touch cages to rescue friends. Evolve after wave 3.'+(run?.fusion&&run.evo>=0?' Pair gifts to forge weapons.':'')+' Visit Missions for recruitment trials.</p>'+
  primary(first?'Start '+modes[selectedMode][0]:'Got it','go')+'</div>';
  const prev=page==='pause'?pauseMenu:home;

@@ -33,7 +33,7 @@ const host=process.env.RONIN_URL||'http://127.0.0.1:8770';
   assert(result.scopes.endsWith('/bush-guardians-v3/sw.js'));
   await context.setOffline(true);await tab.reload();
   await tab.waitForFunction(()=>typeof profile!=='undefined'&&profile?.run);
-  console.log('Migrated active v2.9 pack, independent profile and preview worker, offline resume passed.');
+  console.log('Copied active v2.11 pack, independent profile and preview worker, offline resume passed.');
   const metrics=await tab.evaluate(async()=>{
    await Promise.all([0,1,2,3].map(n=>daylight.load(n).decode()));
    const verify=(v,label)=>{if(!v)throw Error(label)};

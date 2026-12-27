@@ -288,8 +288,10 @@ const fauna=(()=>{
   if(!paint)return;
   let f=Math.floor((e.ice>0?0:t+e.id)*(ready?13:e.boss?7:11))&7;
   if(!profile?.settings.quality)f&=6;
-  const state={kind,stage,ready,rush,f,shell:!!e.shell,phase:f*Math.PI/4};
-  return cell([kind,stage,f,ready,rush,state.shell].join('/'),e.boss?192:104,e.boss?176:88,e.boss?164:74,g=>paint(g,state))
+  // Pack the fixed state bits. Only allocate a paint state on cache misses.
+  const shell=!!e.shell,code=f+(ready?8:0)+(rush?16:0)+(shell?32:0)+64*stage;
+  return cell(kind+'/'+code,e.boss?192:104,e.boss?176:88,e.boss?164:74,
+   g=>paint(g,{kind,stage,ready,rush,f,shell,phase:f*Math.PI/4}))
  }
  function draw(c,e,t,x,y,dir){
   const a=frame(e,t);if(!a)return false;
@@ -297,5 +299,30 @@ const fauna=(()=>{
   const aim=e.dash>0||e.warn>0?Math.sign(Math.cos(e.aim))||dir:dir;
   blit(c,a,x-recoil*dir,y-recoil,e.size/(e.boss?119:e.hunt?55:47),e.hunt?dir:aim);return true
  }
- return {draw,frame,species}
+ // Reuse a rasterised actor and its cast shadow for ordinary walking
+ // enemies. Recoil, airborne bodies, elites and ambushers use separate
+ // layers so the shadow stays planted. Never retain a recyclable atlas cell.
+ const poses=new Map();
+ function walking(e,x,y,t,dir){
+  const a=frame(e,t);
+  if(!a)return false;
+  const sx=cv.width/VW,sy=cv.height/VH,z=e.size/47;
+  const w=2*Math.round(a.width*z*sx/2),h=Math.round(a.height*z*sy);
+  const key=a.modelKey+'/'+dir+'/'+e.r+'/'+w+'/'+h+'/'+(profile.settings.quality>0);
+  let tile=poses.get(key);
+  if(!tile){
+   const left=Math.max(w/2,Math.ceil((e.r+4)*sx*1.85));
+   const up=Math.round(a.foot*h/a.height),down=Math.max(h-up,Math.ceil(((e.r+4)*.46+9)*sy));
+   const pen=stampCanvas(left*2,up+down);
+   pen.imageSmoothingEnabled=false;pen.translate(left,up);
+   pen.save();pen.scale(sx,sy);daylight.shadow(0,0,e.r+4,5,pen);pen.restore();
+   pen.scale(dir,1);pen.drawImage(a,-w/2,-up,w,h);
+   tile={img:pen.canvas,left,up};
+   if(poses.size>=96)poses.delete(poses.keys().next().value);
+   poses.set(key,tile)
+  }
+  ctx.drawImage(tile.img,x-tile.left/sx,y-tile.up/sy,tile.img.width/sx,tile.img.height/sy);
+  return true
+ }
+ return {draw,frame,species,walking}
 })();

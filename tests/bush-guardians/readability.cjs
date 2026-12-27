@@ -4,10 +4,11 @@ const {chromium}=require('playwright'),serve=require('./serve.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const out=path.resolve(process.env.REVIEW_DIR||'tests/bush-guardians/.results/visual');
 const mode=process.argv[2]||'after';
+const current=process.env.CURRENT_DIST||'bush-guardians';
 const scenes=[['grove',0,11,1472],['range',1,11,1943],['marsh',2,11,996],['vale',6,7,948]];
 const previous=process.env.PREVIOUS_DIST||path.join(out,'v29');
 async function fixture(browser,old){
- const host=await serve(()=>path.resolve(old?previous:'bush-guardians'));
+ const host=await serve(()=>path.resolve(old?previous:current));
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -20,6 +21,8 @@ async function fixture(browser,old){
  });
  await page.goto(host.url);await page.evaluate(async()=>{
   await document.fonts.ready;profile.settings.muted=true;profile.settings.quality=1;applySettings();
+  // Decode the optional illustrated maps before freezing a preview scene.
+  if(typeof daylight!=='undefined')await Promise.all([0,1,2,3].map(n=>daylight.load(n).decode()));
   window.fight=([name,hero,route,last],region)=>{
    profile.levels=[3,0,0,0,0,0];
    const r=run=profile.run=newRun(hero,'legend',profile,90001);
@@ -180,7 +183,8 @@ async function matrix(browser){
        draw(r,profile.settings);
        if(JSON.stringify(r)!==raw)throw Error('Mutation '+r.hero+' '+r.evo);
        if(q===1&&innerWidth===390&&k===0){
-        g.drawImage(cv,Math.round(VW/2)-48,Math.round(VH*.51)-64,96,90,r.hero*98,(r.evo+1)*92,96,90)
+        const sx=cv.width/VW,sy=cv.height/VH;
+        g.drawImage(cv,(Math.round(VW/2)-48)*sx,(Math.round(VH*.51)-64)*sy,96*sx,90*sy,r.hero*98,(r.evo+1)*92,96,90)
        }
       }
      }
