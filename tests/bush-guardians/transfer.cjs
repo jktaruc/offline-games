@@ -31,3 +31,25 @@ const bad=raw=>assert.throws(()=>parseProgress(raw));
 for(let v of [null,'',{},'{bad}',exportProgress({v:1}),exportProgress({...p,mode:'unknown'}),exportProgress({...p,settings:{...p.settings,assist:'false'}}),exportProgress({...p,unlocked:[0,1,47]}),exportProgress({...p,mode:'<script>'}),exportProgress({...p,settings:{}}),exportProgress({...p,run:{hero:1}})])bad(v);
 const before=keys.get(keyName);storage.setItem=()=>{throw Error('quota')};assert.throws(()=>commitProgress(next));assert.equal(keys.get(keyName),before);
 console.log('Save transfers passed for 77 guardian/mode runs, v1 migration, confirmation backup, undo, malformed data and unavailable storage.');
+
+// The main build must not write the fallback profile over an unreadable record,
+// or reserve the undo slot for an import reviewed against a stale snapshot.
+{
+ const raw=new Map([[previousKey,'keep my undo slot']]);
+ const device={getItem:k=>raw.get(k)??null,setItem:(k,v)=>raw.set(k,v)};
+ const open=()=>new Function('$','localStorage',require('./source.cjs')+
+  '\nprofile=readProfile();return {save,commitProgress,profile}')(()=>null,device);
+ for(const invalid of ['{truncated',JSON.stringify({v:9}),JSON.stringify({...fresh(),run:{hero:0}})]){
+  raw.set(keyName,invalid);
+  const tab=open();tab.save();
+  assert.throws(()=>tab.commitProgress(fresh()));
+  assert.equal(raw.get(keyName),invalid);assert.equal(raw.get(previousKey),'keep my undo slot')
+ }
+ raw.set(keyName,JSON.stringify(fresh()));
+ const first=open(),second=open();
+ first.profile.seeds=523;first.save();
+ assert.throws(()=>second.commitProgress(next),/Newer save/);
+ assert.equal(raw.get(keyName),JSON.stringify(first.profile));
+ assert.equal(raw.get(previousKey),'keep my undo slot');
+ console.log('Unreadable saves, stale imports and the existing undo slot protected.')
+}

@@ -1,6 +1,6 @@
 'use strict';
 // A fork changes the first wave of the next region. Route offers are saved before
-// the panel opens. Neither inspecting them nor previewing the Atlas rolls combat dice.
+// the panel opens. Neither inspecting them nor viewing the Atlas rolls combat dice.
 const routes={
  cave:{name:'Crystal cave',tag:'Treasure',text:'Touch 3 crystals before they sink. Watch for cave-ins.',reward:'45 seeds before bonuses',tip:'Collect the 3 crystals before time runs out'},
  rescue:{name:'Hidden glade',tag:'Rescue',text:'Dodge through both locks, then touch the cage.',reward:'A companion and 3 HP',tip:'Dodge through both locks, then touch the cage'},
@@ -261,7 +261,7 @@ function worksMenu(actions,returnFn){
   return option('work'+i,icon,name,detail,owned?'✓ Built':'Build '+gold(cost),'',owned||profile.seeds<cost)
  }).join('')+'</div>'
 }
-function weeklyPreview(){
+function showWeeklyBoss(){
  const w=weeklyTrial(),b=biomes[w.region],best=profile.trials?.[w.stamp],h=heroes[w.hero];
  const html=stack('<div class="versus">'+showForm(w.hero,w.evo)+'<b>VS</b><canvas width="122" height="92" id="rival" aria-hidden="true"></canvas></div>'+
   '<p><strong>'+h.name+' · '+h.evos[w.evo][0]+'</strong><br>'+h.info+'</p>'+
@@ -269,7 +269,7 @@ function weeklyPreview(){
   '<p class="subline">Dodge the red lines and phase bursts. Fixed stats and gifts. Assist and talents are off. Loaned forms do not count as discoveries.</p>'+
   '<p class="tone">'+(best?'Best time · '+best.toFixed(2)+'s · 3 stars earned':'First win earns 3 stars')+'<br>Next challenge · '+w.until+' UTC</p>'+
   primary('Challenge boss','go'));
- popup('weekly','Weekly boss',html,{go:()=>{if(weeklyTrial().stamp!==w.stamp)return weeklyPreview();if(profile.guide)rules(true);else beginRun()}},pickMode);
+ popup('weekly','Weekly boss',html,{go:()=>{if(weeklyTrial().stamp!==w.stamp)return showWeeklyBoss();if(profile.guide)rules(true);else beginRun()}},pickMode);
  const rival=$('rival').getContext('2d');rival.imageSmoothingEnabled=false;
  sprite(rival,b.boss,61,86,54,.6,false,-1,0,2)
 }

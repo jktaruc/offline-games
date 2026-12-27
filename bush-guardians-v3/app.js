@@ -146,6 +146,7 @@ function init(){
  $('heritage').innerHTML=relic('crown')+'Legacy';
  $('sanctuary').innerHTML=relic('sanctuary')+'Sanctuary';$('journal').innerHTML=relic('book')+'Journal';
  $('gear').innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M8 0h4l1 3 2 1 3-1 2 4-3 2v2l3 2-2 4-3-1-2 1-1 3H8l-1-3-2-1-3 1-2-4 3-2V9L0 7l2-4 3 1 2-1zM10 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8"/></svg>';
+ $('exportPreview').onclick=()=>downloadSave(exportProgress(profile));
  $('pause').innerHTML=ico('pause');$('pause').onclick=pause;
  const buttons={heritage:()=>showLegacy(home),missions:()=>showMissions(),begin:continueMenu,help:()=>rules(),sanctuary:()=>openVillage(),journal:()=>journal(),vault:()=>sanctuary(),gear:()=>settings(),sound:()=>{
   if(!profile.settings.sfx&&!profile.settings.music){profile.settings.sfx=true;profile.settings.music=true;profile.settings.muted=false}

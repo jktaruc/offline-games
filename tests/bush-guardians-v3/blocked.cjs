@@ -9,7 +9,7 @@ const host=process.env.RONIN_URL||'http://127.0.0.1:8770';
   const p=await embedded.newPage(),pageErrors=[];
   p.on('pageerror',e=>pageErrors.push(e.message));
   const server=require('node:http').createServer((req,res)=>{
-   res.writeHead(200,{'Content-Type':'text/html'}).end('<meta name="viewport" content="width=device-width"><body style="height:180vh;margin:0"><iframe style="border:0;width:100vw;height:100vh" src="'+host+'/bush-guardians-v3/"></iframe>')
+   res.writeHead(200,{'Content-Type':'text/html'}).end('<meta name="viewport" content="width=device-width"><body style="height:180vh;margin:0"><iframe style="border:0;width:100vw;height:100vh" src="'+host+'/bush-guardians/"></iframe>')
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));server.unref();
   p.on('requestfailed',req=>console.log(req.url(),req.failure()));

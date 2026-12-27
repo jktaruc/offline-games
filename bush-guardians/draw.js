@@ -8,7 +8,10 @@ function sprite(c,k,...args){if(locals.includes(k))paintLocal(c,k,...args);else 
 function resize(){
  const w=innerWidth,h=innerHeight;
  let z=clamp(Math.min(w/308,h/265,Math.max(w/708,h/489)),1,Math.max(4,w/910,h/830));
- z=Math.max(z*(profile.settings.quality===0?1.12:1),w/1010,h/855);VW=cv.width=Math.round(w/z);VH=cv.height=Math.round(h/z);ctx.imageSmoothingEnabled=false
+ z=Math.max(z*(profile.settings.quality===0?1.12:1),w/1010,h/855);VW=Math.round(w/z);VH=Math.round(h/z);
+ const scale=profile.settings.quality===0?1:Math.min(2,Math.max(1.25,z),Math.sqrt(1700000/(VW*VH)));
+ cv.width=Math.round(VW*scale);cv.height=Math.round(VH*scale);
+ ctx.setTransform(cv.width/VW,0,0,cv.height/VH,0,0);ctx.imageSmoothingEnabled=false
 }
 // Combat cues only. Sprite palettes, world art and save data stay independent.
 const fightInk=Object.freeze({
@@ -16,19 +19,9 @@ const fightInk=Object.freeze({
  teal:'#42e6de',deep:'#126074',ice:'#aafff4',white:'#f3fffc',fire:'#ff893b',
  gold:'#ffce46',lemon:'#fff4ab',mint:'#72ffce',brass:'#aa6322'
 });
-// Reuse the small radial lights. A canvas glow never filters the sprites.
-const lightStamps=new Map();
 function glow(x,y,rad,c){
  if(profile.settings.quality===0)return;
- let img=lightStamps.get(c);
- if(!img){
-  if(lightStamps.size===32)lightStamps.delete(lightStamps.keys().next().value);
-  img=document.createElement('canvas');img.width=img.height=64;
-  const pen=img.getContext('2d'),g=pen.createRadialGradient(32,32,0,32,32,32);
-  g.addColorStop(0,c);g.addColorStop(1,c.slice(0,7)+'00');pen.fillStyle=g;pen.fillRect(0,0,64,64);
-  lightStamps.set(c,img)
- }
- ctx.drawImage(img,Math.round(x-rad),Math.round(y-rad),rad*2,rad*2)
+ daylight.pool(ctx,x,y,rad,c)
 }
 function ellipse(x,y,rx,ry,c){
  ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x|0,y|0,rx,ry,0,0,TAU);ctx.fill()
@@ -46,12 +39,21 @@ function stampCanvas(w,h){
  return img.getContext('2d')
 }
 const zoneStamps=new Map();
-function zonePlate(rad,hit){
- const key=hit?-rad:rad;
+function overlaps(z,zones){
+ for(let i=0;i<zones.length;i++){
+  const other=zones[i];
+  if(other===z)continue;
+  const dx=z.x-other.x,dy=z.y-other.y,r=z.rad+other.rad;
+  if(dx*dx+dy*dy<r*r)return true
+ }
+ return false
+}
+function zonePlate(rad,hit,soft=false){
+ const key=(hit?-1:1)*(soft?rad+256:rad);
  if(zoneStamps.has(key))return zoneStamps.get(key);
  const c=fightInk,r=Math.ceil(rad)+10,g=stampCanvas(2*r,2*r);
  g.translate(r,r);
- g.beginPath();g.arc(0,0,rad,0,TAU);g.fillStyle=hit?'#a21b4982':c.wine+'65';g.fill();
+ g.beginPath();g.arc(0,0,rad,0,TAU);g.fillStyle=hit?(soft?'#a21b4936':'#a21b4982'):c.wine+(soft?'28':'65');g.fill();
  g.strokeStyle=c.wine;g.lineWidth=3.5;g.stroke();
  g.strokeStyle=c.danger;g.lineWidth=2;g.stroke();
  if(!hit){
@@ -69,25 +71,78 @@ function zonePlate(rad,hit){
  }
  if(zoneStamps.size>=24)zoneStamps.delete(zoneStamps.keys().next().value);
  const plate={image:g.canvas,offset:r};
+ // Only the closing circle moves. Stamp the upper rim over loot and spells.
+ const edge=stampCanvas(2*r,2*r);
+ edge.beginPath();edge.arc(r,r,rad,0,TAU);
+ edge.strokeStyle=c.danger;edge.lineWidth=1.6;edge.stroke();
+ plate.rim=edge.canvas;
+ if(!hit&&rad>2){
+  const urgent=stampCanvas(2*r,2*r);
+  urgent.drawImage(edge.canvas,0,0);
+  urgent.beginPath();urgent.arc(r,r,rad-2,0,TAU);
+  urgent.strokeStyle=c.hot;urgent.lineWidth=1;urgent.stroke();plate.urgent=urgent.canvas
+ }
  zoneStamps.set(key,plate);return plate
 }
-function zone(z,t){
+function zone(z,t,zones,cached){
  const {x,y,rad}=z,c=fightInk;
- if(z.fire&&z.hit){livingFire(z,t);return}
+ // Attenuate only the wash. Never lower the opacity of a warning
+ // contour, countdown, spike or exclamation mark.
+ const soft=!cached&&zones?.length>1&&overlaps(z,zones);
+ if(z.fire&&z.hit){livingFire(z,t,soft);return}
  if(z.branch&&z.t>0){ctx.fillStyle='#643444';ctx.fillRect(x-20,y-42*z.t,40,8);ctx.fillStyle=c.rim;ctx.fillRect(x-20,y-42*z.t,40,2)}
  if(rad>0&&rad<=128){
-  const plate=zonePlate(rad,z.hit);
+  const plate=cached||zonePlate(rad,z.hit,soft);
   ctx.drawImage(plate.image,Math.round(x)-plate.offset,Math.round(y)-plate.offset)
  }else if(rad>0){
-  ellipse(x,y,rad,rad,c.wine+'65');circle(x,y,rad,c.danger,2)
+  ellipse(x,y,rad,rad,c.wine+(soft?'28':'65'));circle(x,y,rad,c.danger,2)
  }
- if(!z.hit){
+ if(!z.hit)countdown(z)
+}
+function countdown(z){
+  const {x,y,rad}=z,c=fightInk;
   circle(x,y,rad*z.t/z.max,c.hot,1);
   if(z.cross||z.nova||z.t<.55){
    ctx.fillStyle=c.wine;ctx.fillRect(x-4,y-10,9,19);
    ctx.fillStyle=c.hot;ctx.fillRect(x-2,y-8,5,10);ctx.fillRect(x-2,y+4,5,4)
   }
+}
+// Lines and crosses have fixed centres. Keep one compact pair of ground
+// and rim layers. With falling branches, batch only the upper rims so each
+// moving branch still lands beneath its own circle and countdown.
+let warningGroup;
+function warningLayers(zones){
+ if(zones.length<4)return;
+ let same=warningGroup?.items.length===zones.length,branches=false;
+ for(let i=0;i<zones.length;i++){
+  const z=zones[i];
+  if(z.hit||z.fire||!(z.rad>0&&z.rad<=128))return;
+  if(z.branch)branches=true;
+  if(same){
+   const old=warningGroup.items[i];
+   same=old.x===z.x&&old.y===z.y&&old.rad===z.rad&&old.urgent===(z.t<.55)
+  }
  }
+ if(same&&branches===warningGroup.branches)return warningGroup;
+ let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+ for(const z of zones){
+  const x=Math.round(z.x),y=Math.round(z.y),d=Math.ceil(z.rad)+3;
+  left=Math.min(left,x-d);top=Math.min(top,y-d);
+  right=Math.max(right,x+d);bottom=Math.max(bottom,y+d)
+ }
+ const w=right-left,h=bottom-top;
+ if(w*h>120000)return;
+ const ground=branches?null:stampCanvas(w,h),edge=stampCanvas(w,h),items=[];
+ for(const z of zones){
+  const plate=zonePlate(z.rad,false,overlaps(z,zones));
+  const x=Math.round(z.x)-left-plate.offset,y=Math.round(z.y)-top-plate.offset;
+  const urgent=z.t<.55;
+  if(ground)ground.drawImage(plate.image,x,y);
+  edge.drawImage(urgent&&plate.urgent?plate.urgent:plate.rim,x,y);
+  items.push({x:z.x,y:z.y,rad:z.rad,urgent,plate})
+ }
+ warningGroup={branches,ground:ground?.canvas,edge:edge.canvas,left,top,items};
+ return warningGroup
 }
 // The lane uses the original warning length and direction. Draw its rails and
 // arrowheads last so a pack, a swing or a loot beam cannot erase the tell.
@@ -108,48 +163,65 @@ function rushLane(e,front){
   }
   ctx.lineWidth=5;ctx.strokeStyle=c.wine;ctx.stroke();
   ctx.lineWidth=2.5;ctx.strokeStyle=e.warn<.25?c.hot:c.rim;ctx.stroke()
+  // Keep the point of the leading arrow solid at small display sizes.
+  ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(w-5,-1.5,4,3)
  }
  ctx.restore()
+}
+// Projectiles retain the exact centre and travel vector. Only the painted
+// arrowhead is sampled in 64 directions (at most half a pixel at its tip).
+const incoming=new Map();
+function enemyShot(s,q){
+ const steps=Math.round(s.angle*32/Math.PI)&63;
+ const n=q?Math.min(q===2?4:3,Math.max(0,1+Math.floor((s.age*s.v-7)/4))):0;
+ const heavy=s.damage>1,key=steps*16+2*n+Number(heavy);
+ let tile=incoming.get(key);
+ if(!tile){
+  const g=stampCanvas(44,44),c=fightInk;
+  const a=steps*Math.PI/32,dx=Math.cos(a),dy=Math.sin(a);
+  g.translate(22,22);
+  for(let i=0;i<n;i++){
+   const r=7+i*4,k=4-i;
+   g.globalAlpha=.69-.17*i;g.fillStyle=c.danger;
+   g.fillRect(Math.round(-dx*r-k*.5),Math.round(-dy*r-k*.5),k,k)
+  }
+  g.globalAlpha=1;
+  for(let i=-2;i<=2;i++){
+   const k=10-Math.abs(i)*2,x=Math.round(dx*k-dy*i*2),y=Math.round(dy*k+dx*i*2);
+   g.fillStyle=c.wine;g.fillRect(x-2,y-2,5,5);
+   g.fillStyle=c.rim;g.fillRect(x-1,y-1,3,3)
+  }
+  if(heavy){g.beginPath();g.arc(0,0,8,0,TAU);g.strokeStyle=c.rim;g.lineWidth=2;g.stroke()}
+  g.beginPath();g.arc(0,0,6,0,TAU);g.fillStyle=c.wine;g.fill();
+  g.beginPath();g.arc(0,0,5,0,TAU);g.fillStyle=c.danger;g.fill();
+  g.fillStyle=c.hot;g.fillRect(-2,-2,4,4);
+  tile=g.canvas;
+  if(incoming.size>=128)incoming.delete(incoming.keys().next().value);
+  incoming.set(key,tile)
+ }
+ ctx.drawImage(tile,(s.x|0)-22,(s.y|0)-22)
 }
 function projectile(s,time){
  const c=fightInk;
  ctx.save();ctx.translate(s.x|0,s.y|0);
- if(s.bad){
-  if(s.damage>1)circle(0,0,8,c.rim,2);
-  ellipse(0,0,6,6,c.wine);ellipse(0,0,5,5,c.danger);
-  ctx.fillStyle=c.hot;ctx.fillRect(-2,-2,4,4)
- }else{
-  ctx.rotate(s.kind==='boom'?time*22:s.angle);ctx.fillStyle=c.teal;
-  if(s.kind==='boom'){
-   ctx.fillRect(-10,-3,13,6);ctx.fillRect(-3,-3,6,13);
-   ctx.fillStyle=c.white;ctx.fillRect(-10,-3,13,2);ctx.fillRect(1,-3,2,13)
-  }else if(s.kind==='wind'){
-   ctx.beginPath();ctx.arc(-8,0,17,-1.05,1.05);ctx.lineWidth=4;ctx.strokeStyle=c.teal;ctx.stroke();ctx.lineWidth=1.5;ctx.strokeStyle=c.white;ctx.stroke()
-  }else if(s.kind==='drop'){
-   ellipse(0,0,6,6,c.deep);ellipse(0,0,5,5,c.teal);shine(2,-1,3,c.white)
-  }else if(s.kind==='leaf'){
-   ellipse(0,0,8,4,c.teal);ctx.fillStyle=c.white;ctx.fillRect(-5,-2,11,2)
-  }else{ctx.fillRect(-8,-2,16,4);ctx.fillStyle=c.white;ctx.fillRect(1,-1,9,2)}
- }
+ ctx.rotate(s.kind==='boom'?time*22:s.angle);ctx.fillStyle=c.teal;
+ if(s.kind==='boom'){
+  ctx.fillRect(-10,-3,13,6);ctx.fillRect(-3,-3,6,13);
+  ctx.fillStyle=c.white;ctx.fillRect(-10,-3,13,2);ctx.fillRect(1,-3,2,13)
+ }else if(s.kind==='wind'){
+  ctx.beginPath();ctx.arc(-8,0,17,-1.05,1.05);ctx.lineWidth=4;ctx.strokeStyle=c.teal;ctx.stroke();ctx.lineWidth=1.5;ctx.strokeStyle=c.white;ctx.stroke()
+ }else if(s.kind==='drop'){
+  ellipse(0,0,6,6,c.deep);ellipse(0,0,5,5,c.teal);shine(2,-1,3,c.white)
+ }else if(s.kind==='leaf'){
+  ellipse(0,0,8,4,c.teal);ctx.fillStyle=c.white;ctx.fillRect(-5,-2,11,2)
+ }else{ctx.fillRect(-8,-2,16,4);ctx.fillStyle=c.white;ctx.fillRect(1,-1,9,2)}
  ctx.restore()
-}
-const contactShadows=new Map();
-function contactShadow(x,y,r){
- if(!(r>0&&r<=100))return;
- let stamp=contactShadows.get(r);
- if(!stamp){
-  const w=Math.ceil(r),g=stampCanvas(w*2,10);
-  g.fillStyle='#130f30a0';g.beginPath();g.ellipse(w,5,r,5,0,0,TAU);g.fill();
-  stamp=g.canvas;
-  if(contactShadows.size>=32)contactShadows.delete(contactShadows.keys().next().value);
-  contactShadows.set(r,stamp)
- }
- ctx.drawImage(stamp,x-stamp.width/2,y-5)
 }
 function drawMob(e,p,t){
  let x=e.x|0,y=e.y|0;
  const c=fightInk;
  if(e.dive>0){for(let i=0;i<3;i++)circle(x,y,10+i*5+e.dive*6,c.rim);return}
+ if(e.boss&&e.arm>0){battleArt.entrance(e,x,y,t);return}
  if(e.arm>0){
   circle(x,y,8+e.arm*23,c.danger,1.5);shine(x,y,3,c.rim);return
  }
@@ -161,14 +233,19 @@ function drawMob(e,p,t){
  if(e.warn>0&&!e.hunt&&e.move!=='charge'){
   circle(x,y-10,e.r+5+e.warn*12,c.danger,2);shine(x,y-e.size-7,5,c.rim)
  }
- contactShadow(x,y,e.r+4);
- if(e.hurt>0)ctx.globalAlpha=.61;
- if(e.shell)circle(x,y-12,18,'#c8c6eb',1.5);
- if(e.leap>0&&e.leap<.52)y-=Math.sin(e.leap/.52*Math.PI)*37;
- if(e.boss&&e.stage>1&&e.wildBoss)bossMantle(e,x,y,t);
- if(e.hunt)drawHunter(e,p,t,x,y);
- else if(e.rival)drawRival(e,p,t,x,y);else sprite(ctx,e.kind,x,y,e.size,t+e.id,e.ice<=0,p.x<x?-1:1,e.warn>0||e.dash>0?1:0,e.stage||1);
- ctx.globalAlpha=1;
+ const dir=p.x<x?-1:1;
+ if(e.hunt||e.elite||e.boss||e.rival||e.shell||e.hurt>0||e.leap>0||e.dash>0||e.warn>0||!fauna.walking(e,x,y,t,dir)){
+  daylight.shadow(x,y,e.r+4,e.boss?9:5);
+  if(e.boss||e.elite)glow(x,y-e.size*.43,e.size*.92,e.boss?'#c941f15a':'#a780eb56');
+  if(e.hurt>0)ctx.globalAlpha=.61;
+  if(e.shell)circle(x,y-12,18,'#c8c6eb',1.5);
+  if(e.leap>0&&e.leap<.52)y-=Math.sin(e.leap/.52*Math.PI)*37;
+  if(e.boss&&e.stage>1&&e.wildBoss)bossMantle(e,x,y,t);
+  if(e.hunt)drawHunter(e,p,t,x,y);
+  else if(e.rival)drawRival(e,p,t,x,y);
+  else if(!fauna.draw(ctx,e,t,x,y,dir))sprite(ctx,e.kind,x,y,e.size,t+e.id,e.ice<=0,dir,e.warn>0||e.dash>0?1:0,e.stage||1);
+  ctx.globalAlpha=1
+ }
  if(e.elite&&!e.hunt)eliteMark(e,x,y);
  if(e.role||e.wildBoss)livingInsignia(e,x,y,t);
  if(e.ice>0||e.chill>0)circle(x,y-9,e.r+1,e.ice>0?'#cefaff':'#68d8ed',e.ice>0?3:1);
@@ -182,6 +259,7 @@ function drawMob(e,p,t){
 function renderEffect(f,t,hero,settings){
  const u=f.t/f.max,{x,y,rad}=f,c=fightInk;
  ctx.save();ctx.globalAlpha=Math.min(1,u*2);
+ if(f.kind==='cast')glow(x,y-12,65+48*u,c.teal+'43');
  if(f.kind==='loot')pickupEffect(f,settings);
  else if(f.kind==='ascend'){
   for(let j=0;j<12;j++){let a=j*TAU/12+t,d=29+76*(1-u);shine(x+d*Math.cos(a),y-20+d*Math.sin(a),3,c.ice)}
@@ -228,75 +306,16 @@ function renderEffect(f,t,hero,settings){
  ctx.restore()
 }
 
-// Two reusable, native-resolution masks work with the existing form renderer,
-// including mirrored, sheared and skinned frames. No sprite readback or blur.
-const focusSprite=(()=>{
- let pose,edge,pool,previous;
- function surface(w,h){
-  const a=document.createElement('canvas');a.width=w;a.height=h;
-  const g=a.getContext('2d');g.imageSmoothingEnabled=false;return g
- }
- return function(r,h,t,x,y){
-  const p=r.p,c=fightInk;
-  if(!pose){
-   pose=surface(144,108);edge=surface(144,108);pool=surface(76,36);
-   pool.scale(1,.47);
-   const g=pool.createRadialGradient(38,38,0,38,38,38);
-   g.addColorStop(0,c.white+'d0');g.addColorStop(.42,c.teal+'80');g.addColorStop(1,c.teal+'00');
-   pool.fillStyle=g;pool.fillRect(0,0,76,76)
-  }
-  ctx.drawImage(pool.canvas,x-38,y-19);
-  ellipse(x,y,15,4,'#101c32a0');
-  if(p.wards){
-   // The pointed shield and the moving invulnerability dashes can coexist.
-   ctx.beginPath();ctx.moveTo(x,y-43);
-   for(const [dx,dy] of [[23,-35],[22,-12],[16,-3],[0,6],[-16,-3],[-22,-12],[-23,-35]])ctx.lineTo(x+dx,y+dy);
-   ctx.closePath();ctx.fillStyle=c.teal+'28';ctx.fill();
-   ctx.strokeStyle=c.teal;ctx.lineWidth=2;ctx.stroke()
-  }
-  if(p.inv>0){
-   ctx.save();ctx.setLineDash([9,5]);ctx.lineDashOffset=-t*25;
-   circle(x,y-16,27,c.white,1.8);ctx.restore()
-  }
-  // Reuse the last outlined pose between animation frames. Include both
-  // blink thresholds, the movement clock and every input to formSprite.
-  const tick=t*3,blink=tick%10;
-  const key=[h.index,r.evo,r.skin,p.walk,p.face,p.swing,p.dash>0,p.rage>0,p.hp<4,
-   Math.floor(t*13),Math.floor(tick),blink>9.65,blink>=9.7,p.flash>0?(Math.sin(t*55)>0?1:2):0].join('/');
-  if(key!==previous){
-   pose.clearRect(0,0,144,108);
-   formSprite(pose,h.index,r.evo,72,84,sizes[h.index],t,p.walk,p.face,
-    {skin:r.skin,swing:p.swing,dash:p.dash,rage:p.rage,low:p.hp<4});
-   edge.clearRect(0,0,144,108);
-   edge.drawImage(pose.canvas,-1,0);edge.drawImage(pose.canvas,1,0);
-   edge.drawImage(pose.canvas,0,-1);edge.drawImage(pose.canvas,0,1);
-   edge.globalCompositeOperation='source-in';edge.fillStyle=c.white;edge.fillRect(0,0,144,108);
-   edge.globalCompositeOperation='source-over';
-   if(p.flash>0){
-    pose.globalCompositeOperation='source-atop';
-    pose.fillStyle=Math.sin(t*55)>0?'#ffffffa6':c.rim+'80';pose.fillRect(0,0,144,108);
-    pose.globalCompositeOperation='source-over'
-   }
-   previous=key
-  }
-  ctx.drawImage(edge.canvas,x-72,y-84);ctx.drawImage(pose.canvas,x-72,y-84)
- }
-})();
 function actor(r,h,t){
- const p=r.p,x=Math.round(p.x),y=Math.round(p.y),dir=p.face,c=fightInk;
- if(r.phase==='lost'){
-  formSprite(ctx,h.index,r.evo,x,y,sizes[h.index],t,p.walk,dir,{skin:r.skin,dead:finishProgress});return
- }
- for(let i=0;i<r.stats.orbit;i++){let a=orbitPos(r,i);glow(a.x,a.y,13,c.teal+'80');ellipse(a.x,a.y,5,5,c.teal);shine(a.x,a.y,4)}
- focusSprite(r,h,t,x,y);
- if(h.id==='wombat'){
-  ctx.save();ctx.translate(x+10*dir,y-12);ctx.scale(dir,1);ctx.rotate(p.swing>0?1.12-p.swing*4:.59+Math.sin(t*4)*.07);
-  ctx.fillStyle=c.white;ctx.fillRect(-3,-26,6,25);
-  ctx.fillStyle=c.fire;ctx.fillRect(-2,-25,4,21);
-  ctx.fillStyle=c.white;ctx.fillRect(-1,-24,2,19);
-  ctx.fillStyle=c.deep;ctx.fillRect(-6,-5,12,4);
-  ctx.fillStyle=c.ice;ctx.fillRect(-6,-5,12,2);ctx.restore()
- }
+ const p=r.p,x=Math.round(p.x),y=Math.round(p.y);
+ const cast=r.effects.find(f=>f.kind==='cast'),rise=r.effects.find(f=>f.kind==='ascend');
+ const lost=r.phase==='lost';
+ if(!lost)battleArt.focus(r,t,x,y);
+ formSprite(ctx,h.index,r.evo,x,y,sizes[h.index],t,p.walk,p.face,{
+  anchor:p,dy:p.dy,coarse:!profile.settings.quality,cast:cast?.t,ascend:rise?.t,
+  flash:p.flash,won:r.phase==='won'?finishProgress:0,skin:r.skin,swing:p.swing,
+  dash:p.dash,rage:p.rage,dead:lost?finishProgress:0,low:p.hp<4,outline:!lost
+ })
 }
 function companions(r,t){
  r.pals.forEach((id,i)=>{
@@ -319,19 +338,38 @@ function marker(m,p,cam,color){
 function draw(r,settings){
  let t=r.total,p=r.p,h=heroes[r.hero];
  const route=r.travel?.active?.kind;
- if(biome!==r.region||!arena||arena.route!==route){arena=null;biome=r.region;arena=makeArena(biome,W,H,route)}
+ if(biome!==r.region||!arena||arena.route!==route){arena=null;biome=r.region;arena=daylight.ground(biome,route)}
+ if(!arena.painted&&daylight.ready(daylight.load(biome)))arena=daylight.ground(biome,route);
+ // Endless wraps to the grove. Quick Hunt jumps directly to the Vale boss.
+ if(r.activeBoss&&!miniRun(r)&&(biome<3||r.mode==='endless'))daylight.prepare((biome+1)%4);
+ else if(r.mode==='quick'&&r.wave===3)daylight.prepare(3);
  let marginX=clamp(157*VW/innerWidth-48,28,142),marginY=clamp(185*VH/innerHeight-44,40,140);
  let cam={x:Math.round(clamp(p.x-VW/2,-marginX,Math.max(-marginX,W-VW+marginX))),y:Math.round(clamp(p.y-VH*.51,-marginY,Math.max(-marginY,H-VH+marginY)))};
+ const boss=r.activeBoss&&r.mobs.find(e=>e.boss);
+ if(boss&&boss.y<p.y){
+  // Give the crown a little headroom below the two HUD rows. Limit the
+  // shift so that a distant boss cannot push the hero into the thumb zone.
+  const safeTop=(innerHeight<=500?85:innerWidth<600?168:145)*VH/innerHeight;
+  const crown=boss.y-boss.size*1.08-safeTop;
+  const aim=cam.y-(p.y-boss.y)*.67;
+  cam.y=Math.round(clamp(Math.max(cam.y-VH*.24,Math.min(aim,crown)),-marginY,H-VH+marginY))
+ }
  if(VW>W+2*marginX)cam.x=(W-VW)>>1;
  if(VH>H+2*marginY)cam.y=(H-VH)>>1;
  if(settings.shake&&r.shake>0){cam.x+=Math.round(Math.sin(t*86)*2);cam.y+=Math.round(Math.cos(t*70)*2)}
- ctx.save();ctx.translate(-cam.x,-cam.y);ctx.drawImage(arena.canvas,-arena.pad,-arena.pad);if(settings.quality)arena.decor(ctx,t,cam,VW,VH);
- biomeLife(ctx,r.region,cam,VW,VH,t,settings.quality,false);showTerrain(r,t,settings.quality);
+ ctx.save();ctx.translate(-cam.x,-cam.y);
+ daylight.base(arena,cam);
+ // Keep weather, canopy and hazard details. Thin ambient flecks in a crowd.
+ const crowded=r.mobs.length>=24&&settings.quality<2;
+ if(settings.quality&&!crowded)arena.decor(ctx,t,cam,VW,VH);
+ if(!arena.painted||settings.quality===2)biomeLife(ctx,r.region,cam,VW,VH,t,settings.quality,false,arena.painted);
+ showTerrain(r,t,settings.quality,cam);
+ scenery.atmosphere(r,t,settings.quality,cam,arena.trees);
  if(r.bush)livingGround(r,t,cam,settings.quality);
  if(r.trial)trialDraw(r,t,cam);
  drawTrail(ctx,r,settings.trail,settings.quality);
  const c=fightInk;
- for(const d of r.drops)if(inView(d,cam,42))dropGround(d,t,settings);
+ for(const d of r.drops)if(inView(d,cam,42))dropGround(d,t,settings,crowded);
  drawObjectives(r,t,cam);
  if(r.pod){
   const {x,y,id}=r.pod;
@@ -339,13 +377,34 @@ function draw(r,settings){
   treasure.cage(x,y,id,false,t);marker(r.pod,p,cam,c.gold)
  }
  legacyDraw(r,t,cam);fusionDraw(r,t,cam);companions(r,t);
- for(const z of r.zones)if(inView(z,cam,z.rad+48))zone(z,t);
+ for(const f of r.effects)if(f.kind==='cast'&&f.hero===0)quakeDust(f,settings.quality);
+ for(let i=0;i<r.stats.orbit;i++){
+  const a=orbitPos(r,i);glow(a.x,a.y,13,c.teal+'80');ellipse(a.x,a.y,5,5,c.teal);shine(a.x,a.y,4)
+ }
+ const warnings=warningLayers(r.zones);
+ if(warnings?.ground){
+  ctx.drawImage(warnings.ground,warnings.left,warnings.top);
+  for(const z of r.zones)if(inView(z,cam,z.rad+5))countdown(z)
+ }else for(let i=0;i<r.zones.length;i++){
+  const z=r.zones[i];
+  if(inView(z,cam,z.rad+48))zone(z,t,r.zones,warnings?.items[i].plate)
+ }
  for(const e of r.mobs)if(e.warn>0&&(e.hunt||e.move==='charge'))rushLane(e,false);
+ // Trees and foes share the ground plane. The guardian is composited
+ // after warnings so a nearby crown or canopy cannot hide the player.
+ const layers=[];
  for(const e of r.mobs){
   if(e.boss)marker(e,p,cam,c.danger);
-  if(inView(e,cam,e.boss?110:62)||e.warn>0)drawMob(e,p,t)
+  if(inView(e,cam,e.boss?110:62)||e.warn>0)layers.push(e)
  }
- biomeLife(ctx,r.region,cam,VW,VH,t,settings.quality,true);
+ for(const tree of arena.trees||[])if(inView(tree,cam,145))layers.push(tree);
+ layers.sort((a,b)=>a.y-b.y);
+ fauna.beginLayer(cv.width/VW,cv.height/VH,settings.quality);
+ for(const e of layers){
+  if(e.tree)scenery.draw(e,r,t,settings.quality);
+  else drawMob(e,p,t)
+ }
+ biomeLife(ctx,r.region,cam,VW,VH,t,crowded?0:settings.quality,true);
  for(const s of r.bullets)if(!s.bad&&inView(s,cam,35)){projectileTrail(s,t,settings);projectile(s,t)}
  let departures=settings.quality?5:2,chain;
  for(const f of r.effects){
@@ -355,12 +414,7 @@ function draw(r,settings){
   else renderEffect(f,t,h,settings)
  }
  dropSigns(r,t,settings,cam);
- // Redraw warning edges without obscuring either the guardian or incoming shots.
- for(const z of r.zones)if((!z.hit||z.ongoing>0)&&inView(z,cam,z.rad+4)){
-  circle(z.x,z.y,z.rad,c.danger,1.6);
-  if(!z.hit&&z.t<.55)circle(z.x,z.y,z.rad-2,c.hot,1)
- }
- for(const e of r.mobs)if(e.warn>0&&(e.hunt||e.move==='charge'))rushLane(e,true);
+ battleArt.indicators(r,cam,warnings);
  if(chain){
   // The level HUD already shows the streak. Pin the small reward below it.
   const x=cam.x+(innerWidth<600?VW-37:36),y=cam.y+(innerWidth<600?119:87)*VH/innerHeight;
@@ -369,7 +423,7 @@ function draw(r,settings){
   ctx.strokeStyle=c.shade;ctx.fillStyle=c.gold;ctx.strokeText(chain.label,x,y);ctx.fillText(chain.label,x,y);ctx.restore()
  }
  actor(r,h,t);
- for(const s of r.bullets)if(s.bad&&inView(s,cam,30)){projectileTrail(s,t,settings);projectile(s,t)}
+ for(const s of r.bullets)if(s.bad&&inView(s,cam,30))enemyShot(s,settings.quality);
  if(finishProgress)finisher(r,finishProgress);
  ctx.restore();
  if(p.flash>0){ctx.strokeStyle=c.danger+'ad';ctx.lineWidth=10;ctx.strokeRect(0,0,VW,VH)}
@@ -388,13 +442,19 @@ function allowLabel(r,d){
  if(hints[d.kind]>=3)return false;
  hints[d.kind]++;hints.shown.add(d);return true
 }
-function dropGround(d,t,settings){
+const plinths=new Map();
+function dropGround(d,t,settings,crowded){
  const x=Math.round(d.x),y=Math.round(d.y),heart=d.kind==='heart';
  const tint=heart?fightInk.mint:fightInk.gold;
- ellipse(x,y,11,4,'#181325bf');
- ctx.fillStyle=tint;
- ctx.fillRect(x-6,y+1,13,2);ctx.fillRect(x-3,y+3,7,1);
- if(!settings.quality||d.pulling)return;
+ let base=plinths.get(tint);
+ if(!base){
+  const g=stampCanvas(24,10);
+  g.fillStyle='#181325bf';g.beginPath();g.ellipse(12,5,11,4,0,0,TAU);g.fill();
+  g.fillStyle=tint;g.fillRect(6,6,13,2);g.fillRect(9,8,7,1);
+  base=g.canvas;plinths.set(tint,base)
+ }
+ ctx.drawImage(base,x-12,y-5);
+ if(!settings.quality||d.pulling||crowded)return;
  glow(x,y-12,20,tint+'76');
  const height=Math.round(17+3*Math.sin(t*3.5+y*.16));
  ctx.fillStyle=tint+'36';ctx.fillRect(x-3,y-height,7,height);
@@ -447,6 +507,8 @@ function dropSigns(r,t,settings,cam){
   marks.push({d,x,cy,near,age,heart,c,pulling:d.pulling})
  }
  if(!settings.lootLabels)return;
+ const hints=lootHints.get(r);
+ if(hints&&!marks.some(m=>hints[m.d.kind]<3||hints.shown.has(m.d)))return;
  // Lay labels out after all sprites. Keep the closest few and give
  // priority to wounded players' hearts. Danger marks always win.
  const w=settings.large?38:32,h=settings.large?15:13;

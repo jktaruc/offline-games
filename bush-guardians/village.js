@@ -326,6 +326,18 @@ function openVillage(visitTerrace){
  function drawShop(b,t){
   let {id,x,y,h,lv,art}=b;
   c.drawImage(art,x-72,y-132);
+  if(id<5){
+   const u=x+b.r-3,v=y-17;
+   line(u-5,v-8,u+3,v-8,dark,2);line(u,v-8,u,v-4,timber);
+   oval(u,v,4,5,base);oval(u,v,3,4,'#f49a37');dot(u-1,v-2,2,4,cream);
+   dot(u-3,v+4,7,2,shade);
+   if(profile.settings.quality)daylight.pool(c,u,v,25+2*sin(4*t+id),'#ffba5560');
+   for(let k=0;k<4;k++){
+    const f=x-b.r+4+k*5;
+    dot(f,y-9+sin(t+id+k),3,3,k%2?honey:mint);
+    line(f,y-9,f+1,y-7,green)
+   }
+  }
   if(id===2)sail(x,y-h-4,t*(.35+.22*lv));
   if(id===1)for(let i=0;i<5;i++){
    let z=(t*12+i*5)%25;c.save();c.globalAlpha=1-z/25;
@@ -469,6 +481,14 @@ function openVillage(visitTerrace){
    if(profile.settings.quality)glow(x,y,10,'#83ff96be');
    dot(x-2,y,5,1,'#81ffd9');dot(x,y-2,1,5,'#fbff84');dot(x,y,1,1,'#ffffff')
   }
+  if(profile.settings.quality){
+   daylight.pool(c,camp[0],camp[1],63+3*sin(time*4),'#ffab4b53');
+   for(let j=0;j<3;j++){
+    const a=.63*time+j*3.8,x=466+12*cos(a),y=262+7*j-6*Math.max(0,sin(a*6));
+    oval(x,y,4,3,'#1e3146');oval(x-2,y-3,3,3,'#388ec2');
+    dot(x-3,y-4,1,1,cream);line(x+2,y,x+8,y-6+sin(a*3),'#14233e',2)
+   }
+  }
   flame(time);
   if(terrace){
    for(let j=0;j<9;j++){
@@ -499,6 +519,8 @@ function openVillage(visitTerrace){
    layers.push({y:a.y,draw:()=>a.pet?pet(a.id,a.x,a.y,time):drawHero(a.id,a.x,a.y,Math.abs(cos(phase))>.34,cos(phase)>0?1:-1)})
   }
   layers.sort((a,b)=>a.y-b.y);for(let obj of layers)obj.draw();
+  const near=lots.find(b=>b.id<6&&Math.hypot(player.x-b.x,player.y-b.y)<54);
+  if(near)sign(near.x,near.y-near.h-15,buildings[near.id][0]);
   for(let j=0;j<37;j++){
    let x=29+(j*141)%496+sin(time*.55+j)*16,y=70+(j*183)%307+sin(time*.86+j*7)*13;
    if(sin(j+time*2)>.1){dot(x,y,2,1,'#fdf978');if(j%3===0)glow(x,y,7,'#fff77c83')}

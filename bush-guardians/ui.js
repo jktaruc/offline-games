@@ -2,25 +2,40 @@
 const panel=$('panel'),overlay=$('overlay'),keyName='ronin.bg.wild.1';
 let profile,run=null,page='home',back=null,chosen=0,selectedMode='story',layoutBack=null,saveAvailable=true,toastTimer;
 function notify(s){clearTimeout(toastTimer);$('snack').textContent=s;$('snack').hidden=false;toastTimer=setTimeout(()=>$('snack').hidden=true,2700)}
+// Compare with the exact stored text (including a missing first save).
+// A tab left open during an update must never overwrite a newer profile.
+let loadedSave,unreadable=false;
+function checkSave(){
+ if(unreadable)throw Error('Unreadable save');
+ if(loadedSave!==undefined&&localStorage.getItem(keyName)!==loadedSave)throw Error('Newer save')
+}
+function writeProfile(value){
+ checkSave();
+ const text=JSON.stringify(value);
+ localStorage.setItem(keyName,text);
+ if(loadedSave!==undefined)loadedSave=text
+}
 function readProfile(){
  let d=fresh();
  try{
-  let raw=JSON.parse(localStorage.getItem(keyName));
+  loadedSave=localStorage.getItem(keyName);
+  const raw=JSON.parse(loadedSave);
   if(raw&&raw.v===1&&Array.isArray(raw.levels)&&Array.isArray(raw.unlocked)){
    let copy={...d,...raw,settings:{...d.settings,...raw.settings}};
    if(![0,1,2].includes(copy.assistLosses))copy.assistLosses=0;
-   if(copy.run&&(!heroes[copy.run.hero]||!modes[copy.run.mode]||!copy.run.p||!Array.isArray(copy.run.mobs)))copy.run=null;
+   if(copy.run&&(!heroes[copy.run.hero]||!modes[copy.run.mode]||!copy.run.p||!Array.isArray(copy.run.mobs)))throw Error('Unreadable run');
    migrate(copy.run);
    if(copy.run&&!copy.run.missionDay)copy.run.missionDay=copy.run.day?.stamp||today().stamp;
    if(copy.run&&campaign(copy.run)&&!copy.run.travel)routeSetup(copy.run,copy);
    d=copy
-  }
- }catch(e){saveAvailable=false}
+  }else if(loadedSave!==null)throw Error('Unreadable save');
+  unreadable=false
+ }catch(e){unreadable=true;saveAvailable=false}
  return d
 }
 function save(){
- try{localStorage.setItem(keyName,JSON.stringify(profile));saveAvailable=true}
- catch(e){if(saveAvailable)notify('Storage unavailable. Keep this tab open to play.');saveAvailable=false}
+ try{writeProfile(profile);saveAvailable=true}
+ catch(e){if(saveAvailable)notify(e.message==='Newer save'?'Progress changed in another tab. Saving here has stopped.':'Storage unavailable. Keep this tab open to play.');saveAvailable=false}
 }
 function stash(){
  if(!run||['won','lost'].includes(run.phase))return;
@@ -141,7 +156,7 @@ function pickMode(){
  const keys=Object.keys(modes).filter(m=>m!=='trial'),actions={};
  const items=keys.map((mode,i)=>{
   const locked=!modeOpen(profile,mode);
-  actions[mode]=()=>{selectedMode=mode;if(mode==='daily')return dayPreview();if(mode==='weekly')return weeklyPreview();if(profile.guide)rules(true);else beginRun()};
+  actions[mode]=()=>{selectedMode=mode;if(mode==='daily')return showDailyTrail();if(mode==='weekly')return showWeeklyBoss();if(profile.guide)rules(true);else beginRun()};
   return option(mode,locked?'lock':['battle','bolt','ember','sun','skull','moon','crown'][i],modes[mode][0],modes[mode][1],'',locked?(mode==='legend'?'Win Wildfire to unlock.':'Win an Expedition to unlock.'):mode==='daily'?heroes[today().hero].name+' · '+biomes[today().region].name+' · New each day':mode==='weekly'?biomes[weeklyTrial().region].title+(profile.trials[weeklyTrial().stamp]?' · '+profile.trials[weeklyTrial().stamp].toFixed(2)+'s':' · Win 3 stars'):modes[mode][2],locked)
  }).join('');
  popup('mode','Choose a mode',stack(targetLine()+items+(profile.settings.assist?'<p>Assist is off in Daily Trail and Weekly Boss.</p>':'')),actions,pickHero)
@@ -153,14 +168,14 @@ function rules(first=false){
  let text='<div class="stack compact">'+
  '<div class="tile">'+relic('boots')+'<span><b>Move to survive</b><small>'+move+' Your guardian attacks automatically.</small></span></div>'+
  '<div class="tile">'+relic('battle')+'<span><b>Dodge and strike</b><small>Turn away from red lines and pink circles. '+strike+'</small></span></div>'+
- '<div class="tile">'+relic('seed')+'<span><b>Follow the light</b><small>Gold seeds buy upgrades. Hearts with a white cross heal you. Enemies have red marks at their feet.</small></span></div>'+
+ '<div class="tile">'+relic('seed')+'<span><b>Follow the light</b><small>Gold seeds buy upgrades. Hearts with a white cross heal you. Pink arrows warn of a rush. Step out of pink circles.</small></span></div>'+
  '<p class="subline">Smash sparkling objects for loot. Touch cages to rescue friends. Evolve after wave 3.'+(run?.fusion&&run.evo>=0?' Pair gifts to forge weapons.':'')+' Visit Missions for recruitment trials.</p>'+
  primary(first?'Start '+modes[selectedMode][0]:'Got it','go')+'</div>';
  const prev=page==='pause'?pauseMenu:home;
  popup('rules','How to play',text,{go:()=>{if(first){profile.guide=false;beginRun()}else prev()}},first?pickMode:prev)
 }
 function stats(arr){return '<div class="pane stats">'+arr.map(([k,n])=>'<div><b>'+n+'</b>'+k+'</div>').join('')+'</div>'}
-function dayPreview(){
+function showDailyTrail(){
  const d=today(),record=profile.daily[d.stamp];
  popup('daily','Daily trail',stack(face(d.hero,'medal')+'<p><strong>'+heroes[d.hero].name+' · '+biomes[d.region].name+'</strong><br>'+heroes[d.hero].info+'</p><p>Five waves with a loaned guardian and fixed stats. Sanctuary upgrades and Assist are off. Retry as often as you like.</p><div class="pane">Best today · '+(record?.score||0)+'<br><small>Score from defeats, waves, longest chain and health on victory. Resets at midnight UTC.</small></div>'+primary('Start daily trail','go')),{go:()=>profile.guide?rules(true):beginRun()},pickMode)
 }
@@ -220,7 +235,7 @@ function settings(prev=home){
   actions[k]=()=>{if(audio&&s.muted){s.sfx=false;s.music=false;s.muted=false} s[k]=!enabled;save();applySettings();let scroll=panel.scrollTop;settings(prev);panel.scrollTop=scroll;panel.querySelector('[data-do="'+k+'"]').focus({preventScroll:true})};
   return button('<span><b>'+label+'</b><small>'+d+'</small></span><span class="switch '+(enabled?'on':'')+'">'+(enabled?'On':'Off')+'</span>',k,'setting','aria-pressed="'+!!enabled+'"')
  }).join('')+'<p class="subline">'+(saveAvailable?'Progress is saved in this browser.':'Storage unavailable. Progress lasts for this tab only.')+'</p>'+button('Done','done')+'</div>';
- const quality=['Low','Medium','High'];
+ const quality=['Low','High','Ultra'];
  actions.quality=()=>{s.quality=(s.quality+1)%3;save();applySettings();settings(prev)};
  actions.layout=()=>arrangeControls(()=>settings(prev));
  html=flex(button('Graphics · '+quality[s.quality],'quality','minor mini')+button('Move controls','layout','minor mini'))+'<div style="height:15px"></div>'+html;
@@ -276,8 +291,8 @@ function finishRun(){
   button('Retry with Assist','retryAssist','minor')+'</aside>':'';
  const again=()=>{
   home();selectedMode=r.mode;
-  if(r.day)return dayPreview();
-  if(r.week)return weeklyPreview();
+  if(r.day)return showDailyTrail();
+  if(r.week)return showWeeklyBoss();
   chosen=r.hero;beginRun()
  };
  const retry=primary(r.week?'Retry weekly boss':r.day?'Retry daily trail':w?'Play again':'Retry','again');

@@ -4,8 +4,8 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const playwright=require('playwright'),serve=require('./serve.cjs');
-const engine=process.argv[2]||'chromium',dist=path.resolve(__dirname,'../dist');
-const game=fs.existsSync(path.join(dist,'app.js'))?dist:path.resolve(__dirname,'../../bush-guardians');
+const engine=process.argv[2]||'chromium';
+const game=path.resolve(__dirname,'../../bush-guardians');
 const legacy=require('./legacy.json');
 const sizes=[[320,568],[390,844],[844,390],[1366,768],[768,1024],[1024,768]];
 async function check(browser,url,[width,height],embed=false){

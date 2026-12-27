@@ -15,7 +15,7 @@ const host=process.env.RONIN_URL||'http://127.0.0.1:8770';
    await tab.waitForFunction(()=>navigator.serviceWorker.controller&&$('offline').textContent.includes('Offline ready'));
    assert.equal(await tab.locator('#patch').isHidden(),true)
   }
-  await open('bush-guardians');
+  await open('bush-guardians-v3');
   const old=await tab.evaluate(()=>{
    const p=profile;p.levels=[1,1,1,1,0,0];p.seeds=758;
    const r=p.run=newRun(1,'story',p,90001);r.wave=1;startWave(r);
@@ -23,17 +23,17 @@ const host=process.env.RONIN_URL||'http://127.0.0.1:8770';
    save();return {key:keyName,raw:localStorage.getItem(keyName),transfer:exportProgress(p)}
   });
   assert(JSON.parse(old.raw).run.mobs.some(m=>m.hunt));
-  await open('bush-guardians-v3');
+  await open('bush-guardians');
   const result=await tab.evaluate(old=>{
-   if(localStorage.getItem(keyName)||keyName===old.key)throw Error('preview read the live profile');
+   if(localStorage.getItem(keyName)||keyName===old.key)throw Error('main read the separate profile');
    const copy=parseProgress(old.transfer);commitProgress(copy);
    return {old:localStorage.getItem(old.key),run:copy.run,scopes:navigator.serviceWorker.controller.scriptURL}
   },old);
   assert.equal(result.old,old.raw);assert.deepEqual(result.run,JSON.parse(old.raw).run);
-  assert(result.scopes.endsWith('/bush-guardians-v3/sw.js'));
+  assert(result.scopes.endsWith('/bush-guardians/sw.js'));
   await context.setOffline(true);await tab.reload();
   await tab.waitForFunction(()=>typeof profile!=='undefined'&&profile?.run);
-  console.log('Copied active v2.11 pack, independent profile and preview worker, offline resume passed.');
+  console.log('Copied active pack, independent profile and main worker, offline resume passed.');
   const metrics=await tab.evaluate(async()=>{
    await Promise.all([0,1,2,3].map(n=>daylight.load(n).decode()));
    const verify=(v,label)=>{if(!v)throw Error(label)};
@@ -112,10 +112,10 @@ const host=process.env.RONIN_URL||'http://127.0.0.1:8770';
   console.log(JSON.stringify(metrics));
   const raw=await tab.evaluate(k=>localStorage.getItem(k),old.key);
   assert.equal(old.raw,raw);
-  await open('bush-guardians');
+  await open('bush-guardians-v3');
   assert.equal(await tab.evaluate(()=>keyName),old.key);
   assert.deepEqual(errors,[]);
-  console.log('Offline production still loads. No page or console errors.');
+  console.log('Offline preview still loads. No page or console errors.');
   await context.close();
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

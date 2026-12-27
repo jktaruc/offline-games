@@ -155,7 +155,7 @@ function drawHunter(e,p,t,x,y){
   ctx.globalAlpha*=.28
  }
  const lift=i===2||i===4?e.dash>0?0:e.warn>0?6:3+2*Math.sin(time*7):0;
- ctx.drawImage(hunterFrame(i,frame),Math.round(-26*s),Math.round(-38*s-lift),Math.round(52*s),Math.round(42*s));
+ if(!fauna.draw(ctx,e,t,0,-lift,1))ctx.drawImage(hunterFrame(i,frame),Math.round(-26*s),Math.round(-38*s-lift),Math.round(52*s),Math.round(42*s));
  ctx.restore();
  if(e.elite){
   const top=y-Math.ceil(e.size)-8;
@@ -179,7 +179,8 @@ function hunterPortrait(i){
 }
 function paintHunters(root){
  for(const slot of root.querySelectorAll('[data-hunter]')){
-  slot.getContext('2d').drawImage(hunterFrame(Number(slot.dataset.hunter),0),0,0)
+  const i=Number(slot.dataset.hunter),c=slot.getContext('2d');
+  fauna.draw(c,{kind:naturalRivals[i].key,id:i,size:33},0,26,37,1)
  }
 }
 function rivalBrief(i){

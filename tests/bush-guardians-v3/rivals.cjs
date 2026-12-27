@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {fresh,newRun,step,heroes,naturalRivals,enemies,startWave,waveEnd,spawnRivals,behavior,defeat,bank,exportProgress,parseProgress,createGuardianTrial,dropLoot,assign}=
- new Function('$','localStorage',require('./source.cjs')+'\nreturn {fresh,newRun,step,heroes,naturalRivals,enemies,startWave,waveEnd,spawnRivals,behavior,defeat,bank,exportProgress,parseProgress,createGuardianTrial,dropLoot,assign:p=>profile=p}')(()=>null,{setItem(){}});
+ new Function('$','localStorage',require('../bush-guardians/source.cjs')+'\nreturn {fresh,newRun,step,heroes,naturalRivals,enemies,startWave,waveEnd,spawnRivals,behavior,defeat,bank,exportProgress,parseProgress,createGuardianTrial,dropLoot,assign:p=>profile=p}')(()=>null,{setItem(){}});
 const names=['shadowDingo','dingoPack','peregrine','waterPython','shadowOwl','giantGoanna','rivalDevil','phantomFox','feralPack','ancientDingo'];
 assert.equal(heroes.length,10);
 assert.deepEqual(naturalRivals.map(v=>v.key),names);

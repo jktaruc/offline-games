@@ -1,22 +1,16 @@
-// Run with PREVIOUS_DIST=/path/to/previous/game to test an earlier preview upgrade.
-// Otherwise simulate an older worker in a temporary copy of the current game.
+// Start with the actual tagged release unless a separate baseline is supplied.
 'use strict';
-const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),os=require('node:os');
+const assert=require('node:assert/strict'),path=require('node:path');
 const {chromium}=require('playwright'),serve=require('../bush-guardians/serve.cjs');
-const current=fs.existsSync(path.join(__dirname,'../dist/app.js'))?path.resolve(__dirname,'../dist'):path.resolve(__dirname,'../../bush-guardians-v3');
+const {tag,tree}=require('../bush-guardians/baseline.js');
+const game='bush-guardians-v3',current=path.resolve(__dirname,'../../'+game);
 const launch=process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{};
 async function test(){
- let dir=current,previous=process.env.PREVIOUS_DIST,temp;
+ let dir=current;
+ const previous=process.env.PREVIOUS_PREVIEW_DIST||tree(tag,game);
  const server=await serve(()=>dir);
  let browser;
  try{
-  if(!previous){
-   temp=fs.mkdtempSync(path.join(os.tmpdir(),'bg-update-'));
-   previous=path.join(temp,'previous');
-   fs.cpSync(current,previous,{recursive:true});
-   const worker=path.join(previous,'sw.js');
-   fs.writeFileSync(worker,fs.readFileSync(worker,'utf8').replace(/version=prefix\+'[^']+'/, "version=prefix+'old-test'"))
-  }
   browser=await chromium.launch(launch);
   const errors=[];
   async function open(){
@@ -96,7 +90,6 @@ async function test(){
  }finally{
   if(browser)await browser.close();
   server.close();
-  if(temp)fs.rmSync(temp,{recursive:true,force:true})
  }
 }
 test().catch(e=>{console.error(e);process.exitCode=1});

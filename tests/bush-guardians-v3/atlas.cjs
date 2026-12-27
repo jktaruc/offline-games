@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
 const out=process.argv[2]||'captures',all=process.argv[3]==='all';
 fs.mkdirSync(out,{recursive:true});
 (async()=>{
- const host=await require('../bush-guardians/serve.cjs')(()=>require('node:path').resolve('bush-guardians-v3'));
+ const host=await require('../bush-guardians/serve.cjs')(()=>require('node:path').resolve('bush-guardians'));
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--disable-gpu']});
  try{
   const page=await browser.newPage();

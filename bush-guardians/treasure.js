@@ -112,8 +112,9 @@ const treasure=(()=>{
    }
   })
  }
- function boxes(r,t,q){
+ function boxes(r,t,q,cam){
   for(const v of r.objects){
+   if(!inView(v,cam,48))continue;
    const x=Math.round(v.x),y=Math.round(v.y);
    let pose=v.hp===2?0:1,fade=1;
    if(v.hp<=0){

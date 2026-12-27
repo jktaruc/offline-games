@@ -1,10 +1,11 @@
 // Compare the released game, the preceding preview, and all 30 new silhouettes.
-// PREVIOUS_DIST must point to a clean preview tree (0a7db2a). Captures are game pixels.
+// The tag holds both the original v2.11 tree and the approved Preview 9.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require('playwright'),serve=require('../bush-guardians/serve.cjs');
 const out=path.resolve(process.argv[2]||'tests/bush-guardians-v3/.results/evolutions');
-const previous=process.env.PREVIOUS_DIST;
+const {tree,tag}=require('../bush-guardians/baseline.js');
+const previous=tree(tag,'bush-guardians-v3');
 fs.mkdirSync(out,{recursive:true});
 const opts={viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'};
 async function edition(browser,dir,label){
@@ -41,7 +42,7 @@ async function edition(browser,dir,label){
     },{id,e});
     const file=await page.screenshot({clip});
     row.push('data:image/png;base64,'+file.toString('base64'));idle.push(mask);
-    if(label==='Preview 9'&&e>=0)await page.screenshot({path:path.join(out,'phone-'+id+'-'+e+'.png')})
+    if(label==='v3.0'&&e>=0)await page.screenshot({path:path.join(out,'phone-'+id+'-'+e+'.png')})
    }
    crops.push(row);shapes.push(idle);
    scores.push(await page.evaluate(async masks=>{
@@ -67,7 +68,7 @@ async function edition(browser,dir,label){
    },idle))
   }
   console.log(label,'phone silhouette differences',JSON.stringify(scores));
-  if(label==='Preview 9'){
+  if(label==='v3.0'){
    const result=await page.evaluate(()=>{
     let total=0;
     const issues=[];
@@ -113,7 +114,7 @@ async function sheet(browser,editions){
  await page.locator('aside').screenshot({path:path.join(out,'silhouettes.png')});
  await page.close();
  if(previous){
-  for(let id=0;id<3;id++)assert.deepEqual(now.shapes[id],base.shapes[id],'Starter silhouette changed');
+  assert.deepEqual(now.shapes,base.shapes,'Approved evolution silhouette changed');
   for(let id=0;id<now.names.length;id++)assert.equal(now.shapes[id][0],base.shapes[id][0],'Base shape changed')
  }
  for(const [id,scores] of now.scores.entries()){
@@ -123,9 +124,9 @@ async function sheet(browser,editions){
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--disable-gpu']});
  try{
-  const versions=[await edition(browser,'bush-guardians','v2.11')];
-  if(previous)versions.push(await edition(browser,previous,'Preview 8'));
-  versions.push(await edition(browser,'bush-guardians-v3','Preview 9'));
+  const versions=[await edition(browser,tree(),'v2.11')];
+  if(previous)versions.push(await edition(browser,previous,'Preview 9'));
+  versions.push(await edition(browser,'bush-guardians','v3.0'));
   await sheet(browser,versions)
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

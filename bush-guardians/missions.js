@@ -14,7 +14,7 @@ const trialGroups=[
  [{key:'kills',icon:'claw',label:'Defeat 45 shadows',goal:45},
   {key:'waves',icon:'shield',label:'Clear 4 waves',goal:4},
   {key:'pickups',icon:'seed',label:'Pick up 8 seeds',goal:8,hint:'Move close to gold drops. End-of-wave bonuses do not count.'}],
- [{key:'broken',icon:'bolt',label:'Smash 4 sparkling objects',goal:4,hint:'Dash through stumps, rocks, vines or reeds.'},
+ [{key:'broken',icon:'bolt',label:'Smash 4 sparkling objects',goal:4,hint:'Dash through sparkling treasure chests.'},
   {key:'rescues',icon:'wing',label:'Rescue a companion',goal:1,hint:'Touch a golden cage in wave 2.'},
   {key:'dodges',icon:'boots',label:'Dodge 8 times',goal:8,hint:'Use Dodge or Shift when your boots are ready.'},
   {key:'specials',icon:'sun',label:'Use 7 specials',goal:7}],
@@ -166,7 +166,7 @@ function showMissions(tab,close=home,focusId=null){
    const w=weeklyTrial(),best=profile.trials[w.stamp],playable=!profile.run&&close!==pauseMenu;
    const info=relic('skull')+'<span>Weekly boss · '+biomes[w.region].title+'<small>'+(best?'Best '+best.toFixed(2)+'s · 3 stars earned':playable?'Win 3 stars · View challenge':'Win 3 stars · Finish your run first')+'</small></span>';
    html+=playable?button(info,'weekly','weeklink'):'<div class="weeklink">'+info+'</div>';
-   actions.weekly=()=>{home();selectedMode='weekly';weeklyPreview()}
+   actions.weekly=()=>{home();selectedMode='weekly';showWeeklyBoss()}
   }
   const q=projected(profile,profile.run);
   let items=list.filter(t=>t.tab===tab);

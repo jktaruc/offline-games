@@ -6,7 +6,7 @@ const out=path.resolve(process.env.REVIEW_DIR||'tests/bush-guardians/.results/vi
 const mode=process.argv[2]||'after';
 const current=process.env.CURRENT_DIST||'bush-guardians';
 const scenes=[['grove',0,11,1472],['range',1,11,1943],['marsh',2,11,996],['vale',6,7,948]];
-const previous=process.env.PREVIOUS_DIST||path.join(out,'v29');
+const previous=process.env.PREVIOUS_DIST||path.join(out,'v211');
 async function fixture(browser,old){
  const host=await serve(()=>path.resolve(old?previous:current));
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
@@ -21,7 +21,7 @@ async function fixture(browser,old){
  });
  await page.goto(host.url);await page.evaluate(async()=>{
   await document.fonts.ready;profile.settings.muted=true;profile.settings.quality=1;applySettings();
-  // Decode the optional illustrated maps before freezing a preview scene.
+  // Decode the illustrated maps before freezing a comparison scene.
   if(typeof daylight!=='undefined')await Promise.all([0,1,2,3].map(n=>daylight.load(n).decode()));
   window.fight=([name,hero,route,last],region)=>{
    profile.levels=[3,0,0,0,0,0];

@@ -141,7 +141,8 @@ window.onkeydown=e=>{
  }
 };
 function init(){
- profile=readProfile();chosen=profile.last;decorate(document);applySettings();
+ profile=readProfile();daylight.prepare(profile.run?.region??0);
+ chosen=profile.last;decorate(document);applySettings();
  $('heritage').innerHTML=relic('crown')+'Legacy';
  $('sanctuary').innerHTML=relic('sanctuary')+'Sanctuary';$('journal').innerHTML=relic('book')+'Journal';
  $('gear').innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M8 0h4l1 3 2 1 3-1 2 4-3 2v2l3 2-2 4-3-1-2 1-1 3H8l-1-3-2-1-3 1-2-4 3-2V9L0 7l2-4 3 1 2-1zM10 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8"/></svg>';
@@ -162,7 +163,7 @@ function init(){
  offline()
 }
 async function offline(){
- const label=$('offline'),version='v2.11';label.textContent=version;
+ const label=$('offline'),version='v3.0';label.textContent=version;
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
  try{
   let reg=await navigator.serviceWorker.register('./sw.js',{scope:'./'});
@@ -170,7 +171,8 @@ async function offline(){
    if(reg.waiting&&reg.active){
     label.hidden=true;$('patch').hidden=false;
     $('patch').onclick=()=>{
-     stash();save();
+     // The title screen already has a saved run. Never write a stale tab on update.
+     stash();
      navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});
      if(reg.waiting)reg.waiting.postMessage('activate');else location.reload()
     };

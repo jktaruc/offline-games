@@ -1,13 +1,13 @@
 'use strict';
 // Combat layers share the arena camera. Keep the tells visible over vegetation.
-function showTerrain(r,t,q){
+function showTerrain(r,t,q,cam){
  for(let v of r.tiles){
   let {x,y,kind}=v,a=tidalRadius(r,v);
+  if(!inView(v,cam,Math.max(48,a+24)))continue;
   ctx.save();ctx.translate(x,y);
   let c=['#dfac68',fightInk.danger,'#9ac665','#4ae0dc'][kind];
   if(!kind){
-   ellipse(0,0,32,17,'#433328b0');ellipse(0,-4,29,14,'#8d5b35');ellipse(0,-6,24,11,'#c58a4a');ellipse(0,-3,20,10,'#452632');ellipse(0,0,15,7,'#140f23');
-   for(let j=-1;j<2;j++)ctx.fillStyle='#ffd886',ctx.fillRect(-6+j*11,-15+j*j*2,7,3);
+   scenery.tunnel(0,0);
    if(dist(v,r.p)<32){circle(0,0,32,'#84ffbc');shine(0,-28)}
   }else{
    ellipse(0,0,a,a,['',fightInk.wine+'65','#1c4428aa','#188db97a'][kind]);
@@ -21,7 +21,7 @@ function showTerrain(r,t,q){
   }
   ctx.restore()
  }
- treasure.boxes(r,t,q);
+ treasure.boxes(r,t,q,cam);
  if(r.swirl){
   let {x,y}=r.swirl;for(let j=0;j<14;j++)ellipse(x+Math.sin(j*1.6+t*10)*j*1.5,y-j*4,6+j,4,j%2?'#f9c677c9':'#dcc69c73');
   circle(x,y,27,fightInk.danger,2)
@@ -70,7 +70,11 @@ function finisher(r,v){
  if(r.finish&&['scorpion','shade','serpent','stag'].includes(r.finish.kind)){
   if(v<.64){
    ctx.save();ctx.globalAlpha=1-v*.98;
-   drawColossus(ctx,p.kind,x+Math.sin(v*71)*3,p.y,p.size*(1-v*.92),r.total+v,false,1,true,3);
+   fauna.draw(ctx,{kind:p.kind,id:0,size:p.size*(1-v*.73),boss:true,stage:3},r.total+v,x+Math.sin(v*71)*3,p.y,1);
+   for(let k=-2;k<=2;k++){
+    const a=x+k*p.size*.24;
+    ctx.fillStyle=biomes[r.region].color;ctx.fillRect(a,p.y-13-p.size*v,3,p.size*v)
+   }
    ctx.restore()
   }
   glow(x,y,86+30*v,'#ffdd749f');circle(x,y,v*165,'#ffe574',3);
@@ -133,7 +137,7 @@ function combatAccent(f,t,h,settings){
    ctx.fillStyle='#f1ffdb';ctx.fillRect(px-1,py-2,2,3)
   }
  }else if(f.kind==='cast'){
-  castGlyphs(f,h,v,q)
+  if(f.hero!==0)castGlyphs(f,h,v,q)
  }else if(f.kind==='phase'){
   const c=ink.rim;
   // Break apart on both sides of the boss, leaving the ground warning clear.
@@ -201,19 +205,10 @@ function castGlyphs(f,h,v,q){
 
 function projectileTrail(s,time,settings){
  const q=settings.quality;
- if(!q&&!s.bad)return;
+ if(!q)return;
  const sign=s.kind==='boom'&&s.age>s.life*.5?-1:1;
  const dx=Math.cos(s.angle)*sign,dy=Math.sin(s.angle)*sign;
- if(s.bad){
-  // A short dark-edged arrowhead always points along the incoming vector.
-  for(let i=-2;i<=2;i++){
-   const k=10-Math.abs(i)*2,x=Math.round(s.x+dx*k-dy*i*2),y=Math.round(s.y+dy*k+dx*i*2);
-   ctx.fillStyle=fightInk.wine;ctx.fillRect(x-2,y-2,5,5);
-   ctx.fillStyle=fightInk.rim;ctx.fillRect(x-1,y-1,3,3)
-  }
-  if(!q)return
- }
- const c=s.bad?fightInk.danger:fightInk.teal;
+ const c=fightInk.teal;
  const alpha=ctx.globalAlpha;
  for(let i=0;i<(q===2?4:3);i++){
   const r=7+i*4,k=4-i;

@@ -81,6 +81,9 @@ function commitProgress(next){
  localStorage.setItem(keyName,JSON.stringify(copy));
  profile=copy;chosen=profile.last;saveAvailable=true
 }
+function downloadSave(data){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='Bush-Guardians-'+today().stamp+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
 function transferMenu(close){
  const summary=p=>p.unlocked.length+' guardians · '+p.seeds+' seeds · '+p.runs+(p.runs===1?' run':' runs')+(p.run?'<br>Saved run · '+modes[p.run.mode][0]+' · '+heroes[p.run.hero].name:'');
  let backup='';
@@ -103,7 +106,7 @@ function transferMenu(close){
   }},again,false,false,'[data-do="cancel"]')
  }
  popup('transfer','Transfer save',html,{done:close,undo:()=>review(backup),read:()=>review($('transferCode').value.trim()),export:()=>{
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='Bush-Guardians-'+today().stamp+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+  downloadSave(data)
  },copy:async()=>{
   const field=$('transferCode');field.value=data;
   try{await navigator.clipboard.writeText(data);info('Save copied. Paste it into the other game.')}

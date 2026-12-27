@@ -1,4 +1,4 @@
-// Run from the repo root. PREVIOUS_DIST points to 0a7db2a:bush-guardians-v3.
+// Run from the repo root. Compare against the former preview on the tagged v2.11 release.
 // The old and new crops are real Playwright screenshots, at 1 CSS pixel per pixel.
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
@@ -136,7 +136,8 @@ async function inspect(browser,folder,old){
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--disable-gpu']});
  try{
-  if(process.env.PREVIOUS_DIST)await inspect(browser,process.env.PREVIOUS_DIST,true);
-  await inspect(browser,'bush-guardians-v3',false)
+  const {tree,tag}=require('../bush-guardians/baseline.js');
+  await inspect(browser,tree(tag,'bush-guardians-v3'),true);
+  await inspect(browser,'bush-guardians',false)
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

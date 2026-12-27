@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),{chromium}=require('playwr
 const out=path.resolve(process.argv[2]||'living-atlas');
 fs.mkdirSync(out,{recursive:true});
 (async()=>{
- const host=await require('../bush-guardians/serve.cjs')(()=>path.resolve('bush-guardians-v3'));
+ const host=await require('../bush-guardians/serve.cjs')(()=>path.resolve('bush-guardians'));
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--disable-gpu']});
  const manifest={version:1,units:'pixels',direction:'east, mirror for west',sheets:[]};
  try{

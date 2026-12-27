@@ -1,7 +1,7 @@
 // Capture the same simulation and camera on both editions. Run from the repo root.
 'use strict';
 const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict');
-const dir=process.argv[2]||'bush-guardians-v3',out=process.argv[3]||'captures',scope=process.argv[4]||'all';
+const dir=process.argv[2]||'bush-guardians',out=process.argv[3]||'captures',scope=process.argv[4]||'all';
 const serve=require('../bush-guardians/serve.cjs');
 fs.mkdirSync(out,{recursive:true});
 (async()=>{

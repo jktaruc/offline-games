@@ -3,7 +3,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright'),serve=require('../bush-guardians/serve.cjs');
-const root=path.resolve(process.argv[2]||'bush-guardians-v3'),out=process.argv[3];
+const root=path.resolve(process.argv[2]||'bush-guardians'),out=process.argv[3];
 const plates=['grove','range','marsh','vale'];
 if(out)fs.mkdirSync(out,{recursive:true});
 async function capture(p,name){

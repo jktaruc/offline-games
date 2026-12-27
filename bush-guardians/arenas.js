@@ -1,7 +1,7 @@
 /* Bush Guardians · Four hand-themed battlegrounds.
    Each map has a 148 px bleed. Render the baked canvas at (-pad,-pad), followed
    by decor in world coordinates, then the actors. No props affect collisions. */
-function makeArena(index,W,H,route) {
+function makeArena(index,W,H,route,plate) {
   "use strict"; W=W||820;H=H||630;
   const pad=148,ww=W+pad*2,hh=H+pad*2,cx=W/2,cy=H/2,TAU=Math.PI*2;
   const {round,floor,ceil,abs,min,max,sin,cos,sqrt}=Math;
@@ -104,8 +104,9 @@ function makeArena(index,W,H,route) {
     }
     c.putImageData(im,0,0);
   }
-  paintGround();
   function cell(x,y){return cells[((y+pad)>>1)*ceil(ww/2)+((x+pad)>>1)]||0}
+  if(!plate){
+  paintGround();
   // Local soil grit follows the light level of its underlying tile.
   for(let i=0;i<ww*hh/46;i++){
     let x=R(-pad,W+pad-1),y=R(-pad,H+pad-1),base=cell(x,y),wet=base>=16;
@@ -132,6 +133,7 @@ function makeArena(index,W,H,route) {
       }
     }
   }
+  }
   // Individual stones have a low sunlit ledge above a darker bevel.
   function slab(x,y,rx,ry,shade=3){
     x=round(x);y=round(y);rx=round(rx);ry=round(ry);
@@ -142,6 +144,7 @@ function makeArena(index,W,H,route) {
     stroke(l,t+2,l,b-3,S[shade+1]);rect(l+3,b-1,rx,1,S[shade-1]);
     rect(l+cut+2,t+2,R(1,rx),1,S[shade+1]);rect(r-4,y-1,2,1,S[shade-1])
   }
+  if(!plate){
   for(let i=0;i<106;i++){
     const x=R(32,W-32),y=R(59,H-41);
     if((x-cx)**2+(y-cy)**2<168**2||cell(x,y)>=16)continue;
@@ -152,6 +155,7 @@ function makeArena(index,W,H,route) {
     }
   }
   // The old seal consists of concentric rings of broken tesserae. Wear exposes
+  }
   // the local earth beneath the stone, keeping its contrast below that of actors.
   function arcStone(ri,ro,a,b,yOffset,k){
     let pts=[];
@@ -174,6 +178,7 @@ function makeArena(index,W,H,route) {
     }
     c.restore()
   }
+  if(!plate){
   band(177,9,52,.48,true,.15);
   band(147,4,32,.52,true);band(132,12,32,.71,true);
   band(72,4,20,.68,false);band(53,15,24,.74,false,TAU/48);
@@ -186,6 +191,7 @@ function makeArena(index,W,H,route) {
     if(i%2===0)lamps.push([x,y,mark,1])
   }
   // Weathered centre mosaic. Each land carries a different emblem.
+  }
   function emblem(){
     const light=S[5],med=S[4],shadow=S[1];
     for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){
@@ -218,6 +224,7 @@ function makeArena(index,W,H,route) {
       shape([12,-19,16,-9,26,-5,16,-2,12,9,9,-2,-1,-5,9,-9],light)
     }
   }
+  if(!plate){
   c.save();c.globalAlpha=.66;emblem();c.restore();
   // Weathered sun rays, tidal channels, and a constellation identify the seal
   // even on a near camera, where the outer forest is no longer visible.
@@ -245,6 +252,7 @@ function makeArena(index,W,H,route) {
       }
     }
   }
+  }
   // Eroded edges, grasses and fallen petals.
   function tuft(x,y,high=false){
     let colors=grove?['#214b3b','#427a46','#6c9c44','#abbd57']:marsh?['#103442','#1c645e','#459470','#77cc86']:sand?['#773e32','#a35730','#d38738','#f0b752']:['#222047','#3e386e','#61538a','#9679be'];
@@ -264,6 +272,7 @@ function makeArena(index,W,H,route) {
       rect(X,Y,3,2,F[0]);rect(X-1,Y,3,1,F[1]);rect(X,Y-1,1,1,F[2])
     }
   }
+  if(!plate){
   for(let i=0;i<650;i++){
     let x=R(30,W-30),y=R(40,H-30),distance=Math.hypot(x-cx,(y-cy)/.85);
     if(cell(x,y)>=16||distance<52)continue;
@@ -275,6 +284,7 @@ function makeArena(index,W,H,route) {
     let u=random()*TAU,r=pick([69,132,147,180]),x=cx+cos(u)*r,y=cy+sin(u)*r*.85;
     for(let i=0;i<R(3,7);i++)rect(x+R(-10,10),y+R(-5,4),R(2,8),R(1,3),pick(G.slice(3,7)));
     tuft(round(x),round(y),random()<.28);
+  }
   }
   // Border architecture.
   function mesa(x,y,h) {
@@ -379,6 +389,7 @@ function makeArena(index,W,H,route) {
   }
   function add(type,x,y,h){props.push({type,x:round(x),y:round(y),h:round(h)})}
   // Winding broken causeways run from the clear playfield into the shallows.
+  if(!plate){
   if(marsh){
     for(let i=0;i<550;i++){
       const x=R(-pad,W+pad),y=R(-pad,H+pad);
@@ -462,6 +473,8 @@ function makeArena(index,W,H,route) {
     glow(cx,cy,254,'#8360fb',.12);glow(cx-112,cy-182,174,'#cc70ff',.09)
   }
   // Cool atmospheric shadows keep the centre almost a stop brighter than the rim.
+  }
+  if(plate)plate(c);
   const tint=grove?'#071c3096':sand?'#3214249f':marsh?'#080f2e8e':'#0f0924a0';
   const mask=c.createRadialGradient(cx,cy,25,cx,cy,W*.71);
   mask.addColorStop(0,tint.slice(0,7)+'05');mask.addColorStop(.49,tint.slice(0,7)+'15');mask.addColorStop(.75,tint.slice(0,7)+'42');mask.addColorStop(1,tint);

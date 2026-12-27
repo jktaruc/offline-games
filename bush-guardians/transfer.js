@@ -77,8 +77,9 @@ function parseProgress(text){
 function commitProgress(next){
  // Reserve the undo slot before replacing the main save. No partial profile merge.
  const before=exportProgress(profile),copy=parseProgress(exportProgress(next));
+ checkSave();
  localStorage.setItem(previousKey,before);
- localStorage.setItem(keyName,JSON.stringify(copy));
+ writeProfile(copy);
  profile=copy;chosen=profile.last;saveAvailable=true
 }
 function transferMenu(close){
@@ -95,10 +96,10 @@ function transferMenu(close){
  function review(text){
   if(page!=='transfer')return;
   let incoming;
-  try{incoming=parseProgress(text)}catch(e){info('This file could not be read. Choose a save exported by Bush Guardians v2.4, v2.5, v2.6, v2.7, v2.8, v2.9 or v2.11. Your progress is unchanged.');return}
+  try{incoming=parseProgress(text)}catch(e){info('This file could not be read. Choose a save exported by Bush Guardians v2.4 to v2.11 or v3.0. Your progress is unchanged.');return}
   const body=stack('<p>Current game</p><div class="transferinfo">'+summary(profile)+'</div><p>Incoming game</p><div class="transferinfo">'+summary(incoming)+'</div><p>Importing will replace this browser’s progress. You can restore the previous save here.</p>'+primary('Import this save','confirm')+button('Cancel','cancel'));
   popup('confirmImport','Review save',body,{cancel:again,confirm:()=>{
-   try{commitProgress(incoming)}catch(e){notify('Unable to store the save. Clear some device space and try again.');return}
+   try{commitProgress(incoming)}catch(e){notify(e.message==='Newer save'?'Another tab changed this save. Reload before importing.':'Import stopped. Your current save is unchanged.');return}
    applySettings();home();notify('Save imported')
   }},again,false,false,'[data-do="cancel"]')
  }

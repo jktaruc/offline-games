@@ -109,7 +109,7 @@ console.log('Turn prediction, flanking, retreat, shield interceptions, healing, 
 {
 // Exercise each quality level on a mock canvas. Actual presentation still needs visual QA.
 const fs=require('node:fs');
-const drawSrc=['draw','fx'].map(k=>fs.readFileSync('bush-guardians/'+k+'.js','utf8')).join('\n');
+const drawSrc=['draw','fx','daylight'].map(k=>fs.readFileSync('bush-guardians/'+k+'.js','utf8')).join('\n');
 let depth=0,count=0;
 const proxy=new Proxy({},{
  get(o,k){if(k==='getContext'||k==='createRadialGradient')return ()=>proxy;
@@ -149,7 +149,7 @@ for(let q of [0,1,2]){
  }
 }
 `;
-new Function('document',drawSrc+'\n'+src+'\n'+code)(document);
+new Function('document','Image',drawSrc+'\n'+src+'\n'+code)(document,class {});
 assert.equal(depth,0);assert(count>500);
 console.log('Three graphics settings passed finite-coordinate and canvas-state checks.');
 }

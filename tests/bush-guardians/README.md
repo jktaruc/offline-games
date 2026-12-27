@@ -1,6 +1,8 @@
-# Bush Guardians — Natural Rivals
+# Bush Guardians — The Living Bush
 
-Ronin Lab • version 2.11 • single-player browser game
+Ronin Lab • version 3.0 • single-player browser game
+
+The Living Bush brings illustrated Australian landscapes and distinct silhouettes for all 30 evolutions. Choose Low, High or Ultra in Settings. The rules, rewards and combat are the same as v2.11.
 
 ## Start a run
 
@@ -18,21 +20,25 @@ Expedition takes you through Gumlight Grove, Redstone Range, Rainveil Marsh and 
 
 The Sanctuary offers seven more heroes, six buildings and three projects. Building upgrades take effect on the next run. The Field Journal tracks the enemies you encounter, your records and the eleven pairs of gifts that grant extra powers. Settings include Assist, larger text, left-handed controls, sound and motion options.
 
-## Reading the fight in v2.11
+## Reading the fight in v3.0
 
 Look for the white outline and light at your guardian’s feet. A pointed shield shows a ward, a moving dashed ring shows invulnerability and a flash shows a hit. Teal and white mark friendly attacks. Pink circles close in before impact. Pink arrows show the direction of a rush. Enemy shots pass in front of the guardian.
 
 Break a sparkling brass-bound chest for seeds or a seed and a healing heart. The lid lifts after a single hit. A cage with a rounded roof holds a companion. Loot labels introduce up to three seeds and three hearts per run in memory. Reloading the page resets this visual guide. No label counters are written to a save.
 
-To compare visuals, point `PREVIOUS_DIST` at a local copy of the v2.9 game directory. Run `node tests/bush-guardians/readability.cjs` with each of the arguments `before`, `after`, `matrix` and `bench` in that order. Use `CHROMIUM_PATH` for a system Chromium binary. Captures and measurements go under `tests/bush-guardians/.results/visual/` unless you set `REVIEW_DIR`. The benchmark uses fourfold CPU throttling and software rendering. It measures drawing the same 36-enemy frame in each build.
+To compare visuals, point `PREVIOUS_DIST` at the tagged v2.11 game directory. Run `node tests/bush-guardians/readability.cjs` with each of the arguments `before`, `after`, `matrix` and `bench` in that order. Use `CHROMIUM_PATH` for a system Chromium binary. Captures and measurements go under `tests/bush-guardians/.results/visual/` unless you set `REVIEW_DIR`. The benchmark uses fourfold CPU throttling and software rendering. It measures drawing the same 36-enemy frame in each build.
 
-## Natural Rivals in v2.9
+## Natural Rivals
 
 From wave two, some ordinary spawn slots go to the current guardian’s rival. Watch for the arrows, move across the charge and strike as the hunter recovers. Pairs split up to flank you. Crowned alphas rally nearby hunters and speed up when wounded. A seed thief can take a loose drop for three seconds. Defeat it to get the drop back early. Any seed still being carried when the wave ends is collected automatically.
 
 The Field journal’s Rivals tab shows habitats, attack cues, counters, sightings by region, defeats and alpha defeats. Bosses, side routes, recruitment trials and weekly trials keep their own encounters. Daily trails use the loaned guardian. Assist keeps the warnings longer, caps the number of rivals at two and removes alphas.
 
 ## Save and offline behaviour
+
+Keep using the same browser, device and main game address. Your existing save loads automatically, including an unfinished wave. Use **Save & exit** in your current game. If several copies were open during download, the update waits for them to close or reload. Reopen one tab online to retry. Keep only one game open when pressing **Apply update**. Once v3.0 loads, a stale tab cannot save over progress already written by another tab. Reload that tab to read the newer save.
+
+The old preview has its own save. To bring it across, use **Export preview save** on its title screen, then open **Settings → Transfer save** in the main game. Check both summaries before confirming. Import replaces your main progress. **Review previous save** can restore the backup made immediately before the last import. The main backup uses `ronin.bg.wild.1.beforeTransfer`. Save files exported by versions 2.4 through 2.11 and the v3.0 preview are supported.
 
 A single run autosaves in this browser every four seconds of combat, on pause, when the page loses visibility and between waves. Use Pause → Save & exit to keep it. Ending a run banks its seeds and clears the battle. Browser storage is local to the game origin under `ronin.bg.wild.1`. Use one game tab at a time. Clearing site data also clears progress.
 
@@ -42,7 +48,9 @@ Load online first. Wait for **Offline ready** before disconnecting. Service work
 
 Serve the contents of `bush-guardians/` as static files. The game has no install step, framework, CDN dependency, backend, advertising or analytics. It runs with a 2D canvas and DOM controls. The worker and assets use relative URLs so another host may serve it under a subdirectory. Nunito is distributed with its licence in `bush-guardians/OFL.txt`.
 
-Run these commands from the offline-games repository root with Node.js 22 or later.
+Run these commands from the offline-games repository root with Node.js 22 or later. Keep the Git history and the `bush-guardians-2.11-final` tag available for release checks. The game itself does not use Git.
+
+The v3 checks target `bush-guardians/`. Only the tests for isolation and the separate title screen also open the old address. The `v210.json` fixture was exported from the unreleased v2.10 candidate. The other old editions are extracted from Git into temporary directories. The handover test runs each case from v2.11 on a new localhost origin. Boss waves normally exclude rivals, so the combined stress saves add a real rival from the same Expedition to a boss snapshot in the test harness only.
 
 ```sh
 node tests/bush-guardians/offline.cjs
@@ -70,9 +78,17 @@ node tests/bush-guardians/living.cjs
 node tests/bush-guardians/legacy.cjs
 node tests/bush-guardians/transfer.cjs
 node tests/bush-guardians/assist.cjs
-# Requires Playwright and Chromium. Set PREVIOUS_DIST to the v2.9 game directory for a real upgrade.
+# Requires Playwright and Chromium. The upgrade check uses the local bush-guardians-2.11-final tag by default.
 node tests/bush-guardians/browser.cjs
 node tests/bush-guardians/update.cjs
+node tests/bush-guardians/editions.cjs
+node tests/bush-guardians/handover.cjs
+# In a disposable desktop session with Chromium and Xvfb
+xvfb-run -a node tests/bush-guardians/handover.cjs installed
+node tests/bush-guardians-v3/parity.cjs
+node tests/bush-guardians-v3/floors.cjs
+node tests/bush-guardians-v3/evolutions.cjs
+node tests/bush-guardians-v3/preview.cjs
 ```
 
 The offline test runs the service worker with an in-memory cache and refuses network access after installation. The smoke test checks all 30 evolution choices and serialisation during the last boss. The longer simulation runs six seeds per controller, mode and guardian. It uses scripted movement and a 30 Hz update rate. These checks do not establish device performance or human difficulty.
