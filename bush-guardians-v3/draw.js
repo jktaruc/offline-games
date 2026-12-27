@@ -84,15 +84,15 @@ function zonePlate(rad,hit,soft=false){
  }
  zoneStamps.set(key,plate);return plate
 }
-function zone(z,t,zones){
+function zone(z,t,zones,cached){
  const {x,y,rad}=z,c=fightInk;
  // Attenuate only the wash. Never lower the opacity of a warning
  // contour, countdown, spike or exclamation mark.
- const soft=zones?.length>1&&overlaps(z,zones);
+ const soft=!cached&&zones?.length>1&&overlaps(z,zones);
  if(z.fire&&z.hit){livingFire(z,t,soft);return}
  if(z.branch&&z.t>0){ctx.fillStyle='#643444';ctx.fillRect(x-20,y-42*z.t,40,8);ctx.fillStyle=c.rim;ctx.fillRect(x-20,y-42*z.t,40,2)}
  if(rad>0&&rad<=128){
-  const plate=zonePlate(rad,z.hit,soft);
+  const plate=cached||zonePlate(rad,z.hit,soft);
   ctx.drawImage(plate.image,Math.round(x)-plate.offset,Math.round(y)-plate.offset)
  }else if(rad>0){
   ellipse(x,y,rad,rad,c.wine+(soft?'28':'65'));circle(x,y,rad,c.danger,2)
@@ -107,38 +107,41 @@ function countdown(z){
    ctx.fillStyle=c.hot;ctx.fillRect(x-2,y-8,5,10);ctx.fillRect(x-2,y+4,5,4)
   }
 }
-// A line or cross of warnings stays planted until impact. Batch its two
-// static layers in world pixels. Only retain one compact group. Moving
-// branches, fire, spikes and scattered hazards use the individual path.
+// Lines and crosses have fixed centres. Keep one compact pair of ground
+// and rim layers. With falling branches, batch only the upper rims so each
+// moving branch still lands beneath its own circle and countdown.
 let warningGroup;
 function warningLayers(zones){
  if(zones.length<4)return;
- let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
- let same=warningGroup?.items.length===zones.length;
+ let same=warningGroup?.items.length===zones.length,branches=false;
  for(let i=0;i<zones.length;i++){
   const z=zones[i];
-  if(z.hit||z.branch||z.fire||!(z.rad>0&&z.rad<=128))return;
-  const x=Math.round(z.x),y=Math.round(z.y),d=Math.ceil(z.rad)+3;
-  left=Math.min(left,x-d);top=Math.min(top,y-d);
-  right=Math.max(right,x+d);bottom=Math.max(bottom,y+d);
+  if(z.hit||z.fire||!(z.rad>0&&z.rad<=128))return;
+  if(z.branch)branches=true;
   if(same){
    const old=warningGroup.items[i];
    same=old.x===z.x&&old.y===z.y&&old.rad===z.rad&&old.urgent===(z.t<.55)
   }
  }
- if(same)return warningGroup;
+ if(same&&branches===warningGroup.branches)return warningGroup;
+ let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+ for(const z of zones){
+  const x=Math.round(z.x),y=Math.round(z.y),d=Math.ceil(z.rad)+3;
+  left=Math.min(left,x-d);top=Math.min(top,y-d);
+  right=Math.max(right,x+d);bottom=Math.max(bottom,y+d)
+ }
  const w=right-left,h=bottom-top;
  if(w*h>120000)return;
- const ground=stampCanvas(w,h),edge=stampCanvas(w,h),items=[];
+ const ground=branches?null:stampCanvas(w,h),edge=stampCanvas(w,h),items=[];
  for(const z of zones){
   const plate=zonePlate(z.rad,false,overlaps(z,zones));
   const x=Math.round(z.x)-left-plate.offset,y=Math.round(z.y)-top-plate.offset;
   const urgent=z.t<.55;
-  ground.drawImage(plate.image,x,y);
+  if(ground)ground.drawImage(plate.image,x,y);
   edge.drawImage(urgent&&plate.urgent?plate.urgent:plate.rim,x,y);
-  items.push({x:z.x,y:z.y,rad:z.rad,urgent})
+  items.push({x:z.x,y:z.y,rad:z.rad,urgent,plate})
  }
- warningGroup={ground:ground.canvas,edge:edge.canvas,left,top,items};
+ warningGroup={branches,ground:ground?.canvas,edge:edge.canvas,left,top,items};
  return warningGroup
 }
 // The lane uses the original warning length and direction. Draw its rails and
@@ -379,10 +382,13 @@ function draw(r,settings){
   const a=orbitPos(r,i);glow(a.x,a.y,13,c.teal+'80');ellipse(a.x,a.y,5,5,c.teal);shine(a.x,a.y,4)
  }
  const warnings=warningLayers(r.zones);
- if(warnings){
+ if(warnings?.ground){
   ctx.drawImage(warnings.ground,warnings.left,warnings.top);
   for(const z of r.zones)if(inView(z,cam,z.rad+5))countdown(z)
- }else for(const z of r.zones)if(inView(z,cam,z.rad+48))zone(z,t,r.zones);
+ }else for(let i=0;i<r.zones.length;i++){
+  const z=r.zones[i];
+  if(inView(z,cam,z.rad+48))zone(z,t,r.zones,warnings?.items[i].plate)
+ }
  for(const e of r.mobs)if(e.warn>0&&(e.hunt||e.move==='charge'))rushLane(e,false);
  // Trees and foes share the ground plane. The guardian is composited
  // after warnings so a nearby crown or canopy cannot hide the player.
@@ -393,6 +399,7 @@ function draw(r,settings){
  }
  for(const tree of arena.trees||[])if(inView(tree,cam,145))layers.push(tree);
  layers.sort((a,b)=>a.y-b.y);
+ fauna.beginLayer(cv.width/VW,cv.height/VH,settings.quality);
  for(const e of layers){
   if(e.tree)scenery.draw(e,r,t,settings.quality);
   else drawMob(e,p,t)

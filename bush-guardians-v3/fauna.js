@@ -309,20 +309,25 @@ const fauna=(()=>{
  // Reuse a rasterised actor and its cast shadow for ordinary walking
  // enemies. Recoil, airborne bodies, elites and ambushers use separate
  // layers so the shadow stays planted. Never retain a recyclable atlas cell.
+ // Each ordinary species has 64 possible gait, facing and lighting states.
+ // Keep dimensions on the tile so a variant cannot inherit the wrong scale.
+ const poseBase=new Map(Object.keys(species).map((kind,i)=>[kind,i*64]));
  const poses=new Map();
- let scaleX,scaleY,quality;
- function walking(e,x,y,t,dir){
-  // A walking tile already contains the final pixels and shadow. Check it
-  // before touching the source atlas, which may have recycled this frame.
-  const sx=cv.width/VW,sy=cv.height/VH,q=profile.settings.quality;
-  if(scaleX!==sx||scaleY!==sy||quality!==q){
-   poses.clear();scaleX=sx;scaleY=sy;quality=q
+ let sx,sy,quality;
+ function beginLayer(xScale,yScale,q){
+  if(sx!==xScale||sy!==yScale||quality!==q){
+   poses.clear();sx=xScale;sy=yScale;quality=q
   }
+ }
+ function walking(e,x,y,t,dir){
+  // These tiles own their final pixels, independent of atlas recycling.
   const lit=biome===3&&darkSpecies.has(e.kind);
   const pose=phaseIndex(e,t)+(dir<0?8:0)+(lit?16:0)+(e.fan>0?32:0);
-  const key=e.kind+'/'+pose+'/'+e.r+'/'+e.size+'/'+e.stage;
+  const base=poseBase.get(e.kind);
+  if(base===undefined)return false;
+  const key=base+pose;
   let tile=poses.get(key);
-  if(!tile){
+  if(!tile||tile.size!==e.size||tile.r!==e.r||tile.stage!==e.stage){
    const a=frame(e,t,lit);
    if(!a)return false;
    const z=e.size/47,w=2*Math.round(a.width*z*sx/2),h=Math.round(a.height*z*sy);
@@ -332,12 +337,13 @@ const fauna=(()=>{
    pen.imageSmoothingEnabled=false;pen.translate(left,up);
    pen.save();pen.scale(sx,sy);daylight.shadow(0,0,e.r+4,5,pen);pen.restore();
    pen.scale(dir,1);pen.drawImage(a,-w/2,-up,w,h);
-   tile={img:pen.canvas,left,up};
-   if(poses.size>=96)poses.delete(poses.keys().next().value);
+   tile={img:pen.canvas,size:e.size,r:e.r,stage:e.stage,
+    left:left/sx,up:up/sy,w:pen.canvas.width/sx,h:pen.canvas.height/sy};
+   if(poses.size>=96&&!poses.has(key))poses.delete(poses.keys().next().value);
    poses.set(key,tile)
   }
-  ctx.drawImage(tile.img,x-tile.left/sx,y-tile.up/sy,tile.img.width/sx,tile.img.height/sy);
+  ctx.drawImage(tile.img,x-tile.left,y-tile.up,tile.w,tile.h);
   return true
  }
- return {draw,frame,species,walking}
+ return {draw,frame,species,beginLayer,walking}
 })();

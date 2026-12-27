@@ -91,6 +91,23 @@ async function inspect(browser,folder,old){
     if(batch!==warningLayers(line))throw Error('Countdown invalidated static artwork');
     line[1].t=.54;
     if(batch===checkBatch())throw Error('Urgent rim missing');
+    // A falling branch moves each tick. Compare its full ground pass against
+    // the individual path and reuse just the stationary rim layer.
+    const normalEdge=bytes(warningLayers(line).edge);
+    line[0].branch=true;
+    const mixed=warningLayers(line);
+    if(!mixed||mixed.ground||!equal(mixed.edge,normalEdge))throw Error('Branch batching');
+    const renderLine=group=>{
+     ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#302029';ctx.fillRect(0,0,260,95);
+     line.forEach((z,i)=>zone(z,0,line,group?.items[i].plate));
+     ctx.restore();return ctx.getImageData(0,0,260,95).data
+    };
+    for(const t of [.82,.63]){
+     line[0].t=t;
+     if(mixed!==warningLayers(line))throw Error('Branch invalidated static rims');
+     const a=renderLine(),b=renderLine(mixed);
+     if(!a.every((n,i)=>n===b[i]))throw Error('Branch ground order changed')
+    }
     line[1].hit=true;
     if(warningLayers(line))throw Error('Stale group on impact');
     let edges=0;
