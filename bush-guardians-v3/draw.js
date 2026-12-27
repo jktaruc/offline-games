@@ -100,7 +100,7 @@ function drawMob(e,p,t){
  if(e.boss&&e.stage>1&&e.wildBoss)bossMantle(e,x,y,t);
  if(e.hunt)drawHunter(e,p,t,x,y);
  else if(e.boss)fauna.draw(ctx,e,t,x,y,p.x<x?-1:1)||sprite(ctx,e.kind,x,y,e.size,t+e.id,e.ice<=0,p.x<x?-1:1,e.warn>0||e.dash>0?1:0,e.stage||1);
- else if(e.rival)drawRival(e,p,t,x,y);else sprite(ctx,e.kind,x,y,e.size,t+e.id,e.ice<=0,p.x<x?-1:1,e.warn>0||e.dash>0?1:0,e.stage||1);
+ else if(e.rival)drawRival(e,p,t,x,y);else fauna.draw(ctx,e,t,x,y,p.x<x?-1:1)||sprite(ctx,e.kind,x,y,e.size,t+e.id,e.ice<=0,p.x<x?-1:1,e.warn>0||e.dash>0?1:0,e.stage||1);
  ctx.globalAlpha=1;
  if(e.elite&&!e.hunt)eliteMark(e,x,y);
  if(e.role||e.wildBoss)livingInsignia(e,x,y,t);

@@ -56,7 +56,7 @@ fs.mkdirSync(out,{recursive:true});
      }
     }
    }
-   return {issues:issues.slice(0,15),count:issues.length,tried,used:BushArt.cells.size,max:BushArt.limit,url:canvas.toDataURL()}
+   return {issues:issues.slice(0,45),count:issues.length,tried,used:BushArt.cells.size,max:BushArt.limit,url:canvas.toDataURL()}
   },all);
   fs.writeFileSync(out+'/atlas.png',Buffer.from(result.url.split(',')[1],'base64'));delete result.url;
   console.log(JSON.stringify(result));assert.equal(result.count,0);assert(result.used<=result.max);assert.deepEqual(errors,[])
