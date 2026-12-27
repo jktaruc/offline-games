@@ -111,7 +111,7 @@ const scenery=(()=>{
   ctx.restore()
  }
  function bed(c,region){
- 
+
   const rand=stream(621);
   for(const [x,y,h] of sites){
    const g=c.createRadialGradient(x+18,y-14,3,x+18,y-14,h*.94);

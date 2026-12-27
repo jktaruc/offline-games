@@ -46,4 +46,3 @@ fs.mkdirSync(out,{recursive:true});
   console.log('Exported',sheets.length,'transparent PNG atlases and manifest')
  }finally{await browser.close();host.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
-
