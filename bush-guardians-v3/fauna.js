@@ -283,18 +283,25 @@ const fauna=(()=>{
   shadowDingo:hound,dingoPack:hound,feralPack:hound,phantomFox:hound,rivalDevil:hound,ancientDingo:hound
  };
 
- function frame(e,t){
+ // Replace the one-pixel ink on dark species in the Vale. Keep the
+ // journal and all other regions on their normal atlas entries.
+ const darkSpecies=new Set(['bat','wisp','thorn','moth','owl','shadowOwl','shadowDingo','rivalDevil','stag']);
+ function phaseIndex(e,t){
+  const f=Math.floor((e.ice>0?0:t+e.id)*(e.warn>0||e.fan>0?13:e.boss?7:11));
+  return f&(profile?.settings.quality?7:6)
+ }
+ function frame(e,t,vale=false){
   const kind=e.kind,ready=e.warn>0||e.fan>0,rush=e.dash>0,stage=e.stage||1,paint=species[kind];
   if(!paint)return;
-  let f=Math.floor((e.ice>0?0:t+e.id)*(ready?13:e.boss?7:11))&7;
-  if(!profile?.settings.quality)f&=6;
+  const f=phaseIndex(e,t);
   // Pack the fixed state bits. Only allocate a paint state on cache misses.
   const shell=!!e.shell,code=f+(ready?8:0)+(rush?16:0)+(shell?32:0)+64*stage;
-  return cell(kind+'/'+code,e.boss?192:104,e.boss?176:88,e.boss?164:74,
-   g=>paint(g,{kind,stage,ready,rush,f,shell,phase:f*Math.PI/4}))
+  const lit=vale&&darkSpecies.has(kind);
+  return cell(kind+'/'+(lit?code+512:code),e.boss?192:104,e.boss?176:88,e.boss?164:74,
+   g=>paint(g,{kind,stage,ready,rush,f,shell,phase:f*Math.PI/4}),lit?'#94afdd':undefined)
  }
  function draw(c,e,t,x,y,dir){
-  const a=frame(e,t);if(!a)return false;
+  const a=frame(e,t,c===ctx&&biome===3);if(!a)return false;
   const recoil=e.hurt>0&&!e.boss?Math.min(3,Math.round(e.hurt*30)):0;
   const aim=e.dash>0||e.warn>0?Math.sign(Math.cos(e.aim))||dir:dir;
   blit(c,a,x-recoil*dir,y-recoil,e.size/(e.boss?119:e.hunt?55:47),e.hunt?dir:aim);return true
@@ -303,14 +310,22 @@ const fauna=(()=>{
  // enemies. Recoil, airborne bodies, elites and ambushers use separate
  // layers so the shadow stays planted. Never retain a recyclable atlas cell.
  const poses=new Map();
+ let scaleX,scaleY,quality;
  function walking(e,x,y,t,dir){
-  const a=frame(e,t);
-  if(!a)return false;
-  const sx=cv.width/VW,sy=cv.height/VH,z=e.size/47;
-  const w=2*Math.round(a.width*z*sx/2),h=Math.round(a.height*z*sy);
-  const key=a.modelKey+'/'+dir+'/'+e.r+'/'+w+'/'+h+'/'+(profile.settings.quality>0);
+  // A walking tile already contains the final pixels and shadow. Check it
+  // before touching the source atlas, which may have recycled this frame.
+  const sx=cv.width/VW,sy=cv.height/VH,q=profile.settings.quality;
+  if(scaleX!==sx||scaleY!==sy||quality!==q){
+   poses.clear();scaleX=sx;scaleY=sy;quality=q
+  }
+  const lit=biome===3&&darkSpecies.has(e.kind);
+  const pose=phaseIndex(e,t)+(dir<0?8:0)+(lit?16:0)+(e.fan>0?32:0);
+  const key=e.kind+'/'+pose+'/'+e.r+'/'+e.size+'/'+e.stage;
   let tile=poses.get(key);
   if(!tile){
+   const a=frame(e,t,lit);
+   if(!a)return false;
+   const z=e.size/47,w=2*Math.round(a.width*z*sx/2),h=Math.round(a.height*z*sy);
    const left=Math.max(w/2,Math.ceil((e.r+4)*sx*1.85));
    const up=Math.round(a.foot*h/a.height),down=Math.max(h-up,Math.ceil(((e.r+4)*.46+9)*sy));
    const pen=stampCanvas(left*2,up+down);

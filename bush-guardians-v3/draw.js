@@ -39,12 +39,21 @@ function stampCanvas(w,h){
  return img.getContext('2d')
 }
 const zoneStamps=new Map();
-function zonePlate(rad,hit){
- const key=hit?-rad:rad;
+function overlaps(z,zones){
+ for(let i=0;i<zones.length;i++){
+  const other=zones[i];
+  if(other===z)continue;
+  const dx=z.x-other.x,dy=z.y-other.y,r=z.rad+other.rad;
+  if(dx*dx+dy*dy<r*r)return true
+ }
+ return false
+}
+function zonePlate(rad,hit,soft=false){
+ const key=(hit?-1:1)*(soft?rad+256:rad);
  if(zoneStamps.has(key))return zoneStamps.get(key);
  const c=fightInk,r=Math.ceil(rad)+10,g=stampCanvas(2*r,2*r);
  g.translate(r,r);
- g.beginPath();g.arc(0,0,rad,0,TAU);g.fillStyle=hit?'#a21b4982':c.wine+'65';g.fill();
+ g.beginPath();g.arc(0,0,rad,0,TAU);g.fillStyle=hit?(soft?'#a21b4936':'#a21b4982'):c.wine+(soft?'28':'65');g.fill();
  g.strokeStyle=c.wine;g.lineWidth=3.5;g.stroke();
  g.strokeStyle=c.danger;g.lineWidth=2;g.stroke();
  if(!hit){
@@ -75,23 +84,62 @@ function zonePlate(rad,hit){
  }
  zoneStamps.set(key,plate);return plate
 }
-function zone(z,t){
+function zone(z,t,zones){
  const {x,y,rad}=z,c=fightInk;
- if(z.fire&&z.hit){livingFire(z,t);return}
+ // Attenuate only the wash. Never lower the opacity of a warning
+ // contour, countdown, spike or exclamation mark.
+ const soft=zones?.length>1&&overlaps(z,zones);
+ if(z.fire&&z.hit){livingFire(z,t,soft);return}
  if(z.branch&&z.t>0){ctx.fillStyle='#643444';ctx.fillRect(x-20,y-42*z.t,40,8);ctx.fillStyle=c.rim;ctx.fillRect(x-20,y-42*z.t,40,2)}
  if(rad>0&&rad<=128){
-  const plate=zonePlate(rad,z.hit);
+  const plate=zonePlate(rad,z.hit,soft);
   ctx.drawImage(plate.image,Math.round(x)-plate.offset,Math.round(y)-plate.offset)
  }else if(rad>0){
-  ellipse(x,y,rad,rad,c.wine+'65');circle(x,y,rad,c.danger,2)
+  ellipse(x,y,rad,rad,c.wine+(soft?'28':'65'));circle(x,y,rad,c.danger,2)
  }
- if(!z.hit){
+ if(!z.hit)countdown(z)
+}
+function countdown(z){
+  const {x,y,rad}=z,c=fightInk;
   circle(x,y,rad*z.t/z.max,c.hot,1);
   if(z.cross||z.nova||z.t<.55){
    ctx.fillStyle=c.wine;ctx.fillRect(x-4,y-10,9,19);
    ctx.fillStyle=c.hot;ctx.fillRect(x-2,y-8,5,10);ctx.fillRect(x-2,y+4,5,4)
   }
+}
+// A line or cross of warnings stays planted until impact. Batch its two
+// static layers in world pixels. Only retain one compact group. Moving
+// branches, fire, spikes and scattered hazards use the individual path.
+let warningGroup;
+function warningLayers(zones){
+ if(zones.length<4)return;
+ let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+ let same=warningGroup?.items.length===zones.length;
+ for(let i=0;i<zones.length;i++){
+  const z=zones[i];
+  if(z.hit||z.branch||z.fire||!(z.rad>0&&z.rad<=128))return;
+  const x=Math.round(z.x),y=Math.round(z.y),d=Math.ceil(z.rad)+3;
+  left=Math.min(left,x-d);top=Math.min(top,y-d);
+  right=Math.max(right,x+d);bottom=Math.max(bottom,y+d);
+  if(same){
+   const old=warningGroup.items[i];
+   same=old.x===z.x&&old.y===z.y&&old.rad===z.rad&&old.urgent===(z.t<.55)
+  }
  }
+ if(same)return warningGroup;
+ const w=right-left,h=bottom-top;
+ if(w*h>120000)return;
+ const ground=stampCanvas(w,h),edge=stampCanvas(w,h),items=[];
+ for(const z of zones){
+  const plate=zonePlate(z.rad,false,overlaps(z,zones));
+  const x=Math.round(z.x)-left-plate.offset,y=Math.round(z.y)-top-plate.offset;
+  const urgent=z.t<.55;
+  ground.drawImage(plate.image,x,y);
+  edge.drawImage(urgent&&plate.urgent?plate.urgent:plate.rim,x,y);
+  items.push({x:z.x,y:z.y,rad:z.rad,urgent})
+ }
+ warningGroup={ground:ground.canvas,edge:edge.canvas,left,top,items};
+ return warningGroup
 }
 // The lane uses the original warning length and direction. Draw its rails and
 // arrowheads last so a pack, a swing or a loot beam cannot erase the tell.
@@ -330,7 +378,11 @@ function draw(r,settings){
  for(let i=0;i<r.stats.orbit;i++){
   const a=orbitPos(r,i);glow(a.x,a.y,13,c.teal+'80');ellipse(a.x,a.y,5,5,c.teal);shine(a.x,a.y,4)
  }
- for(const z of r.zones)if(inView(z,cam,z.rad+48))zone(z,t);
+ const warnings=warningLayers(r.zones);
+ if(warnings){
+  ctx.drawImage(warnings.ground,warnings.left,warnings.top);
+  for(const z of r.zones)if(inView(z,cam,z.rad+5))countdown(z)
+ }else for(const z of r.zones)if(inView(z,cam,z.rad+48))zone(z,t,r.zones);
  for(const e of r.mobs)if(e.warn>0&&(e.hunt||e.move==='charge'))rushLane(e,false);
  // Trees and foes share the ground plane. The guardian is composited
  // after warnings so a nearby crown or canopy cannot hide the player.
@@ -355,7 +407,7 @@ function draw(r,settings){
   else renderEffect(f,t,h,settings)
  }
  dropSigns(r,t,settings,cam);
- battleArt.indicators(r);
+ battleArt.indicators(r,cam,warnings);
  if(chain){
   // The level HUD already shows the streak. Pin the small reward below it.
   const x=cam.x+(innerWidth<600?VW-37:36),y=cam.y+(innerWidth<600?119:87)*VH/innerHeight;

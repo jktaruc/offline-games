@@ -295,6 +295,235 @@ const guardianArt=(()=>{
   }
   g.ball(s.silk,x+d*4,y,9,7);g.line(bronze[6],2,x-5*d,y,x+3*d,y+4,x+11*d,y+2)
  }
+ // These pieces sit between the cape and the body. Their local origin is
+ // the shoulder joint. Keep the face, grasping paw and feet in front.
+ function leaf(g,p,x,y,u,v,w){
+  const dx=u-x,dy=v-y,len=Math.hypot(dx,dy);
+  const a=x+dx*.48,b=y+dy*.48,l=-dy*w/len,h=dx*w/len;
+  g.poly(p[1],x,y,a+l,b+h,u,v,a-l,b-h);
+  g.poly(p[4],x,y,a+l*.75,b+h*.75,u,v,a-l*.72,b-h*.72);
+  g.poly(p[6],x,y,a-l*.7,b-h*.7,u,v);
+  g.line(p[2],1,x,y,u,v)
+ }
+ function star(g,x,y,p,r){
+  const points=[];
+  for(let i=0;i<10;i++){
+   const a=(i*2-5)*Math.PI/10,d=i%2?r*.48:r;
+   points.push(x+Math.cos(a)*d,y+Math.sin(a)*d)
+  }
+  g.poly(p[5],...points);g.poly(p[7],...points.slice(0,6),x,y,...points.slice(-4));
+  g.ball(ivory,x,y,2)
+ }
+ function platypusGear(g,s,x,y,w){
+  const {ball,box,line,poly,gem}=g;
+  if(s.evo===0){
+   // A stoppered glass reservoir with two sprigs of venom leaves.
+   const u=x-29,v=y-15;
+   leaf(g,fern,u,v-17,u-18,v-37+w,7);leaf(g,jade,u,v-20,u+6,v-45+w,6);
+   box(jade[2],u-8,v-24,16,14);box(bronze[3],u-10,v-27,20,6);box(bronze[6],u-9,v-27,18,2);
+   ball(ink,u,v,17,18);ball(jade,u,v,15,16);ball(fern,u,v+3,13,11);
+   line(fern[7],2,u-12,v,u-3,v-3,u+10,v-1);
+   for(let j=0;j<3;j++)ball(fern[7],u-6+j*5,v+5+3*Math.sin(s.phase+j),2);
+   line(blue[7],3,u-11,v-3,u-9,v-9,u-4,v-11);line(bronze[4],4,u-12,v+11,u,v+16,x,y+5)
+  }else if(s.evo===1){
+   // A curling, white-tipped wave runs from the paddle to the collar.
+   const u=x-37,v=y-26+w;
+   poly(blue[1],x,y+9,x-46,y+3,x-55,y-9,u-10,v-7,u,v-15,u+17,v-17,u+24,v-7,u+17,v-9,u+7,v-4,u+6,v+9,x,y-5);
+   for(let j=0;j<3;j++)line(moon[3+j],5,x-14,y+4-j*4,u-8+j*5,y-4-j*5,u-11+j*6,v+1,u-6+j*5,v-9);
+   line(moon[7],4,u-12,v+4,u-10,v-5,u-3,v-12,u+10,v-15,u+18,v-11,u+13,v-6);
+   for(let j=0;j<3;j++)ball(moon[6],u-11+j*6,v-7-j*3,4);
+   gem(bronze,x-26,y-4,5)
+  }else{
+   // Bat-like fins make a broad cowl, split into two trailing lobes.
+   poly(shade[1],x-5,y+9,x-56,y-3,x-38,y-15,x-48,y-32,x-27,y-26,x-22,y-49,x+4,y-35,x+22,y-45,x+17,y-9);
+   poly(shade[3],x-10,y+5,x-49,y-3,x-31,y-14,x-41,y-29,x-10,y-20);
+   for(const d of [-1,1]){
+    line(shade[5],4,x+d*20,y-43,x+d*17,y-26,x+d*12,y-12);
+    line(moon[6],2,x+d*19,y-40,x+d*16,y-24)
+   }
+   line(shade[6],2,x-46,y-4,x-26,y-13,x-42,y-29);gem(moon,x-29,y-12,4)
+  }
+ }
+ function koalaGear(g,s,x,y,w){
+  const {tube,ball,line,gem}=g;
+  if(s.evo===0){
+   // Branches on the pack divide above the ears, leaving the muzzle clear.
+   for(const d of [-1,1]){
+    const u=x+32*d;
+    tube(bark,6,x+12*d,y,u,y-31,u+3*d,y-54+w);
+    tube(bark,4,u,y-30,u+12*d,y-37,u+14*d,y-47+w);
+    leaf(g,fern,u,y-45,u-10*d,y-63+w,6);
+    leaf(g,jade,u+10*d,y-37,u+22*d,y-52+w,5);
+    for(let i=0;i<3;i++)ball(honey,u+d*(5+i*4),y-37-i%2*4,4)
+   }
+  }else if(s.evo===1){
+   // Leave the inside of the crescent open, including against dark terrain.
+   const u=x-32,v=y-16;
+   g.poly(shade[3],u+12,v-32,u-4,v-27,u-17,v-15,u-21,v,u-16,v+15,u-4,v+24,u+19,v+25,u+12,v+14,u-4,v+5,u-7,v-9,u-2,v-20);
+   line(moon[6],5,u+6,v-29,u-5,v-23,u-15,v-11,u-17,v+3,u-12,v+14,u-1,v+21,u+16,v+21);
+   line(moon[7],2,u+8,v-30,u-8,v-22,u-17,v-10,u-19,v+5,u-13,v+16);
+   star(g,u+2,v+w,moon,8);gem(shade,u-8,v+16,4)
+  }else{
+   const u=x-26;
+   tube(bark,5,x,y,u,y-12,u-5,y-42);
+   for(let j=0;j<4;j++){
+    const v=y-36+j*11;
+    leaf(g,j%2?fern:jade,u,v-5,x-54+w,v+15,10);
+    ball(fern,u-6,v,5,4)
+   }
+   leaf(g,jade,u-4,y-30,x-48,y-51+w,8);
+   line(bronze[6],2,u-5,y-28,u-3,y-11,x-14,y+2)
+  }
+ }
+ function quillGear(g,s,x,y,w){
+  const {line,ball,poly}=g;
+  if(s.evo===0){
+   for(let j=0;j<7;j++){
+    const a=(1.01+j*.18)*Math.PI;
+    const dx=Math.cos(a),dy=Math.sin(a),r=(j%2?44:54)+s.atk*3;
+    const at=(n,d)=>[x+dx*n-dy*d,y+dy*n+dx*d];
+    poly(bark[1],...at(12,-12),...at(r,0),...at(12,12));
+    poly(honey[4],...at(15,-9),...at(r-3,0),...at(15,8));
+    line(honey[7],3,...at(20,-4),...at(r-4,0));ball(fern,...at(20,0),6)
+   }
+  }else if(s.evo===1){
+   for(const [n,dx,h] of [[-9,0,67],[-21,-12,54],[-31,-20,39]]){
+    slab(g,moon,x+n,y,dx,-h+w,13);
+    line(blue[7],2,x+n-5,y-h*.4,x+n+dx,y-h+6+w)
+   }
+   star(g,x-19,y-34,moon,7)
+  }else{
+   // Backward-facing sickles. The claws on the paw keep their normal sweep.
+   for(const d of [-1,1]){
+    const u=x+39*d,v=y-17;
+    poly(ink,x+9*d,y+6,u+11*d,v+15,u+15*d,v-8,u+5*d,v-24,u-4*d,v-28,u+3*d,v-6,x+18*d,y-9);
+    poly(steel[4],x+14*d,y+3,u+9*d,v+13,u+12*d,v-8,u+d,v-23,u+5*d,v-6,x+22*d,y-8);
+    line(steel[7],2,u-d,v-25,u+10*d,v-13,u+13*d,v-3,u+9*d,v+13,x+15*d,y+4);
+    g.gem(ruby,u,v+9,4)
+   }
+  }
+ }
+ function devilGear(g,s,x,y,w){
+  const {line,ball,poly}=g;
+  if(s.evo===0){
+   const u=x-27,v=y-23;
+   ball(ink,u,v,22);ball(bronze,u,v,21);ball(ruby,u,v,18);
+   ball(shade[1],u+6,v-4,15);ball(ruby[2],u+6,v-3,12);
+   for(let j=0;j<3;j++)line(ruby[7],2,u-12+j*5,v+8,u-5+j*5,v-7);
+   line(bronze[4],4,u,v+19,x-11,y+7)
+  }else if(s.evo===1){
+   for(const d of [-1,1]){
+    plume(g,x+25*d,y-8,39+d*w,11,10*d);
+    slab(g,bark,x+15*d,y-21,d*11,-34,7);
+    line(flame[5],2,x+12*d,y-28,x+24*d,y-46)
+   }
+   plume(g,x-4,y-29,33+w,10,-4)
+  }else{
+   // Both hooks extend away from the jaw, with sky between the barbs.
+   for(const d of [-1,1]){
+    const at=(u,v)=>[x+d*u,y+v+w*u/54];
+    poly(shade[1],...at(9,6),...at(19,-20),...at(49,-40),...at(39,-15),...at(51,-18),...at(39,3),...at(28,-1),...at(20,7));
+    poly(shade[4],...at(16,1),...at(21,-19),...at(46,-36),...at(33,-9),...at(46,-15),...at(37,0),...at(28,-5));
+    line(shade[6],2,...at(18,-11),...at(26,-20),...at(45,-35),...at(31,-10));
+    g.gem(shade,...at(26,-10),4)
+   }
+  }
+ }
+ function quokkaGear(g,s,x,y,w){
+  const {tube,line,ball,box,gem}=g;
+  if(s.evo===0){
+   // A little shrine lantern hangs from a bent yoke on the pack.
+   tube(bark,5,x-12,y+2,x-26,y-43,x-44,y-48);
+   const u=x-40+w,v=y-23;
+   line(bronze[6],2,x-40,y-46,u,v-12);
+   ball(jade,u,v,11,14);ball(jade[6],u,v,8,11);ball(ivory,u-2,v-2,4,7);
+   for(const d of [-1,1]){
+    line(bronze[3],2,u+5*d,v-12,u+8*d,v,u+5*d,v+12);
+    box(bronze[3],u-10,v+12*d-2,21,4);box(honey[6],u-8,v+12*d-2,16,1)
+   }
+   line(jade[5],3,u,v+13,u+w,v+21)
+  }else if(s.evo===1){
+   for(const d of [-1,1]){
+    for(let i=0;i<4;i++){
+     const u=x+d*(53-i*4),v=y-28+i*10+w;
+     leaf(g,bronze,x+8*d,y+1,u,v,8);
+     line(honey[7],2,x+14*d,y,u-d*4,v+1)
+    }
+    star(g,x+26*d,y-7,flame,9)
+   }
+   star(g,x,y-36,bronze,13)
+  }else{
+   const u=x-23;
+   for(let j=0;j<2;j++){
+    const v=y-3-j*7,dx=21-j*10,dy=22+j*16+w;
+    ball(ink,u-dx,v-dy+6,12,12+j*5);
+    ball(moon,u-dx,v-dy+6,10,10+j*5);
+    line(moon[7],2,u,v,u-dx-3,v-dy)
+   }
+   for(let j=0;j<3;j++){
+    const a=u-j*6,b=y-4+(j%2)*7;
+    ball(bronze,a,b,8);ball(honey[2],a,b,5);ball(flame[5],a,b,3)
+   }
+  }
+ }
+ function cassowaryGear(g,s,x,y,w){
+  const {poly,line,gem}=g;
+  if(s.evo===0){
+   for(let j=0;j<3;j++){
+    const u=x-57+j*7,v=y-25+j*15+w;
+    poly(steel[1],x,y-8,u,v,u+15,v+11,x-8,y+9);
+    poly(moon[4],x-4,y-7,u+3,v+1,u+17,v+9,x-8,y+6);
+    line(moon[7],2,u+3,v+2,u+19,v+10,x-9,y+4)
+   }
+   gem(moon,x-25,y-3,5)
+  }else if(s.evo===1){
+   for(let j=0;j<6;j++){
+    const u=x-51+4*j,v=y-9-j*10+w;
+    leaf(g,j%2?jade:fern,x-6,y,u,v,12);
+    g.ball(honey,u+5,v+6,4)
+   }
+   line(bronze[5],4,x-39,y-13,x-25,y-17,x-14,y-30);
+   star(g,x-23,y-19,honey,8)
+  }else{
+   const u=x-33,v=y-4;
+   slab(g,moon,u,v,6,-42,9);
+   poly(ink,u-18,v-13,u+2,v-25,u+18,v-12,u+12,v+12,u,v+24,u-15,v+10);
+   poly(steel[4],u-16,v-12,u+2,v-22,u+16,v-11,u+10,v+11,u,v+21,u-13,v+9);
+   poly(blue[2],u-12,v-10,u+1,v-18,u+12,v-10,u+8,v+8,u,v+16,u-9,v+7);
+   poly(moon[6],u+3,v-14,u-8,v+1,u,v+1,u-3,v+13,u+9,v-4,u+1,v-4);
+   line(ivory,2,u-14,v-11,u+1,v-20,u+12,v-12)
+  }
+ }
+ function thylacineGear(g,s,x,y,w){
+  const {poly,line,ball}=g;
+  if(s.evo===0){
+   // Split scarves follow the leap, separate from the striped tail.
+   for(let j=0;j<2;j++){
+    const u=x-55+j*7,v=y-35+j*25+w;
+    poly(shade[1],x,y-8,u+16,v+8,u,v-4,u+5,v+14,u+18,v+22,x-6,y+5);
+    line(shade[4],5,x-10,y-4,u+17,v+15,u+4,v+6);
+    line(shade[6],2,x-8,y-9,u+17,v+10,u+4,v+1)
+   }
+   g.gem(moon,x-21,y-6,6)
+  }else if(s.evo===1){
+   // The second striped profile is a spectral echo cast into the mantle.
+   const u=x-28,v=y-28+w;
+   poly(jade[1],x-4,y+6,u-14,v+16,u-19,v-18,u-6,v-11,u+4,v-15,u+22,v-1,u+10,v+10);
+   poly(jade[4],x-7,y,u-12,v+13,u-16,v-14,u-6,v-8,u+3,v-12,u+17,v,u+5,v+7);
+   line(jade[7],2,u-16,v-15,u-8,v-10,u+2,v-13,u+17,v);
+   ball(ivory,u+1,v-4,3,2);
+   for(let j=0;j<4;j++)line(jade[6],3,u-13+j*3,v+j*6,u-23+j*3,v+j*6+3)
+  }else{
+   for(let j=0;j<7;j++){
+    const a=(1+j*.158)*Math.PI,dx=Math.cos(a),dy=Math.sin(a),r=j%2?36:55;
+    const at=(n,d)=>[x+dx*n-dy*d,y+dy*n+dx*d];
+    poly(bronze[2],...at(13,-10),...at(r,0),...at(13,10));
+    poly(flame[5],...at(17,-7),...at(r-3,0),...at(17,6));
+    line(ivory,2,...at(20,-3),...at(r-5,0))
+   }
+  }
+ }
+ const mantles=[null,null,null,platypusGear,koalaGear,quillGear,devilGear,quokkaGear,cassowaryGear,thylacineGear];
  function animal(g,s,id){
   const {ball,line,box,poly,tube,gem,eye}=g;
   const {phase,action,front,back,atk,step,lean,metal,accent,silk,blink}=s;
@@ -322,6 +551,7 @@ const guardianArt=(()=>{
    tube(bark,13,-5,base+4,-30,base+7);ball(fur,-32,base+4+ear*2,18,10,2);
    for(let j=0;j<3;j++)line(bark[5],1,-47+j*3,base+3+ear*2,-33+j*3,base+ear*2)
   }
+  if(id>=3&&s.evo>=0)mantles[id](g,s,lean,base,Math.round(2*sway));
   if(quill)spikes(g,-11,base-7,s.evo===1?moon:honey,s.atk*4);
   const leg=bird?bronze:cass?steel:fur;
   for(const d of [-1,1]){

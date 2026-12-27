@@ -57,7 +57,9 @@ const battleArt=(()=>{
    mask.fillRect(0,0,width,height);mask.globalCompositeOperation='source-over';
    if(hit){
     body.globalCompositeOperation='source-atop';
-    body.fillStyle=hit===1?'#ffffffa6':fightInk.rim+'80';
+    // Keep facial contrast. Recoil and the red frame flash still signal
+    // damage, while the outer keyline remains independently opaque.
+    body.fillStyle=hit===1?'#ffffff3d':fightInk.rim+'38';
     body.fillRect(0,0,width,height);body.globalCompositeOperation='source-over'
    }
    mask.drawImage(body.canvas,0,0,width,height,0,0,width,height);previous=key
@@ -87,13 +89,15 @@ const battleArt=(()=>{
    circle(x,y-16,27,c.white,1.8);ctx.restore()
   }
  }
- function indicators(r){
+ function indicators(r,cam,warnings){
   const c=fightInk,p=r.p;
   // Do not paint over the face, including transparent gaps in the model.
   ctx.save();ctx.beginPath();ctx.rect(-180,-180,W+360,H+360);
   const x=Math.round(p.x)+3*p.face,y=p.y-sizes[r.hero]*.72;
   ctx.moveTo(x+10,y);ctx.arc(x,y,10,0,TAU);ctx.clip('evenodd');
-  for(const z of r.zones)if(!z.hit||z.ongoing>0){
+  if(warnings)ctx.drawImage(warnings.edge,warnings.left,warnings.top);
+  else for(const z of r.zones)if(!z.hit||z.ongoing>0){
+   if(cam&&!inView(z,cam,z.rad+10))continue;
    if(z.rad>0&&z.rad<=128){
     const plate=zonePlate(z.rad,z.hit);
     const rim=z.t<.55&&plate.urgent?plate.urgent:plate.rim;

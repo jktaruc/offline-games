@@ -275,8 +275,8 @@ function livingFlood(a,cam,t,q){
  }
  ctx.restore()
 }
-function livingFire(z,t){
- ellipse(z.x,z.y,z.rad,z.rad,fightInk.wine+'8c');circle(z.x,z.y,z.rad,fightInk.danger,1.5);
+function livingFire(z,t,soft){
+ ellipse(z.x,z.y,z.rad,z.rad,fightInk.wine+(soft?'38':'8c'));circle(z.x,z.y,z.rad,fightInk.danger,1.5);
  const count=profile.settings.quality?7:3;
  for(let i=0;i<count;i++){
   const x=Math.round(z.x+Math.cos(i*2.4)*z.rad*.63),y=Math.round(z.y+Math.sin(i*2.4)*z.rad*.6);

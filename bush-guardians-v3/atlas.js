@@ -24,7 +24,7 @@ const BushArt=(()=>{
  const bark=ramp('210e26 391731 572337 773932 9a523b c37948 e89f62 f6cb86');
  const honey=ramp('32152d 582136 893a26 b3562d cb7439 e89646 f9bf63 fff2bb');
  const moon=ramp('161329 252747 323a73 2c6184 498baa 63cde4 a3f6fc fffdff');
- function cell(key,w,h,foot,paint){
+ function cell(key,w,h,foot,paint,edgeColour='#231326'){
   let a=cells.get(key);
   if(a){cells.delete(key);cells.set(key,a);return a}
   if(cells.size>=limit){
@@ -91,7 +91,7 @@ const BushArt=(()=>{
    box(ivory,x-1,y-size+1,2,2)
   }
   paint({box,ball,line,poly,tube,gem,eye});
-  const edgeInk=pigment('#231326');
+  const edgeInk=pigment(edgeColour);
   // Fill an exterior keyline from the four-connected body mask in one pass.
   const edge=c.createImageData(w,h),raw=new Uint32Array(edge.data.buffer);
   for(let j=w+1;j<pixels.length-w-1;j++){

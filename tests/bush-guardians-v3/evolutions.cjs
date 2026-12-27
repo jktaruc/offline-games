@@ -1,5 +1,5 @@
-// Compare the released game, the preceding preview, and the first nine new silhouettes.
-// PREVIOUS_DIST must point to a clean preview tree (8f832bf). Captures are game pixels.
+// Compare the released game, the preceding preview, and all 30 new silhouettes.
+// PREVIOUS_DIST must point to a clean preview tree (0a7db2a). Captures are game pixels.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require('playwright'),serve=require('../bush-guardians/serve.cjs');
@@ -18,7 +18,7 @@ async function edition(browser,dir,label){
    await document.fonts.ready;
    if(typeof daylight!=='undefined')await daylight.load(0).decode();
    $('home').hidden=true;$('play').hidden=false;resize();
-   return heroes.slice(0,3).map(h=>[h.name,...h.evos.map(e=>e[0])])
+   return heroes.map(h=>[h.name,...h.evos.map(e=>e[0])])
   });
   const crops=[],shapes=[],scores=[];
   for(let id=0;id<names.length;id++){
@@ -41,7 +41,7 @@ async function edition(browser,dir,label){
     },{id,e});
     const file=await page.screenshot({clip});
     row.push('data:image/png;base64,'+file.toString('base64'));idle.push(mask);
-    if(label==='Preview 8'&&e>=0)await page.screenshot({path:path.join(out,'phone-'+id+'-'+e+'.png')})
+    if(label==='Preview 9'&&e>=0)await page.screenshot({path:path.join(out,'phone-'+id+'-'+e+'.png')})
    }
    crops.push(row);shapes.push(idle);
    scores.push(await page.evaluate(async masks=>{
@@ -67,11 +67,11 @@ async function edition(browser,dir,label){
    },idle))
   }
   console.log(label,'phone silhouette differences',JSON.stringify(scores));
-  if(label==='Preview 8'){
+  if(label==='Preview 9'){
    const result=await page.evaluate(()=>{
     let total=0;
     const issues=[];
-    for(let id=0;id<3;id++)for(let evo=0;evo<3;evo++)for(const skin of [false,true])
+    for(let id=0;id<heroes.length;id++)for(let evo=0;evo<3;evo++)for(const skin of [false,true])
     for(const action of ['idle','run','strike','cast','dodge','hit','stagger','rise','win','fall'])
     for(const facing of ['side','front','back'])for(let f=0;f<8;f++){
      const frame=guardianArt.frame(id,evo,skin,{action,facing,f});
@@ -113,6 +113,7 @@ async function sheet(browser,editions){
  await page.locator('aside').screenshot({path:path.join(out,'silhouettes.png')});
  await page.close();
  if(previous){
+  for(let id=0;id<3;id++)assert.deepEqual(now.shapes[id],base.shapes[id],'Starter silhouette changed');
   for(let id=0;id<now.names.length;id++)assert.equal(now.shapes[id][0],base.shapes[id][0],'Base shape changed')
  }
  for(const [id,scores] of now.scores.entries()){
@@ -123,8 +124,8 @@ async function sheet(browser,editions){
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--disable-gpu']});
  try{
   const versions=[await edition(browser,'bush-guardians','v2.11')];
-  if(previous)versions.push(await edition(browser,previous,'Preview 7'));
-  versions.push(await edition(browser,'bush-guardians-v3','Preview 8'));
+  if(previous)versions.push(await edition(browser,previous,'Preview 8'));
+  versions.push(await edition(browser,'bush-guardians-v3','Preview 9'));
   await sheet(browser,versions)
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
