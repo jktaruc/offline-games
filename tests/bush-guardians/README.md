@@ -1,6 +1,6 @@
 # Bush Guardians — Natural Rivals
 
-Ronin Lab • version 2.9 • single-player browser game
+Ronin Lab • version 2.11 • single-player browser game
 
 ## Start a run
 
@@ -17,6 +17,14 @@ Choose a guardian and a mode. Wombat, Kangaroo and Cockatoo are available from t
 Expedition takes you through Gumlight Grove, Redstone Range, Rainveil Marsh and Moonfall Vale in 20 waves. A win grants the guardian a crown and unlocks Wildfire difficulty with double seeds. Quick Hunt is a five-wave shortcut to the Hollow Gum King.
 
 The Sanctuary offers seven more heroes, six buildings and three projects. Building upgrades take effect on the next run. The Field Journal tracks the enemies you encounter, your records and the eleven pairs of gifts that grant extra powers. Settings include Assist, larger text, left-handed controls, sound and motion options.
+
+## Reading the fight in v2.11
+
+Look for the white outline and light at your guardian’s feet. A pointed shield shows a ward, a moving dashed ring shows invulnerability and a flash shows a hit. Teal and white mark friendly attacks. Pink circles close in before impact. Pink arrows show the direction of a rush. Enemy shots pass in front of the guardian.
+
+Break a sparkling brass-bound chest for seeds or a seed and a healing heart. The lid lifts after a single hit. A cage with a rounded roof holds a companion. Loot labels introduce up to three seeds and three hearts per run in memory. Reloading the page resets this visual guide. No label counters are written to a save.
+
+To compare visuals, point `PREVIOUS_DIST` at a local copy of the v2.9 game directory. Run `node tests/bush-guardians/readability.cjs` with each of the arguments `before`, `after`, `matrix` and `bench` in that order. Use `CHROMIUM_PATH` for a system Chromium binary. Captures and measurements go under `tests/bush-guardians/.results/visual/` unless you set `REVIEW_DIR`. The benchmark uses fourfold CPU throttling and software rendering. It measures drawing the same 36-enemy frame in each build.
 
 ## Natural Rivals in v2.9
 
@@ -62,7 +70,7 @@ node tests/bush-guardians/living.cjs
 node tests/bush-guardians/legacy.cjs
 node tests/bush-guardians/transfer.cjs
 node tests/bush-guardians/assist.cjs
-# Requires Playwright and Chromium. Set PREVIOUS_DIST to the v2.7 game directory for a real upgrade.
+# Requires Playwright and Chromium. Set PREVIOUS_DIST to the v2.9 game directory for a real upgrade.
 node tests/bush-guardians/browser.cjs
 node tests/bush-guardians/update.cjs
 ```
@@ -137,7 +145,7 @@ The mission tests cover eligibility and payment, old saves, daily combinations, 
 
 ## Combat and loot update 2.1
 
-- Gold seeds and healing hearts have bright outlines, separate landing spots and matching pickup totals. A white cross marks healing. Red brackets at the feet mark enemies. In Settings, Loot labels toggles the short SEED and HEAL captions. A maximum of three captions appears at a time. Low graphics reduces particles and keeps the outlines and warning indicators.
+- Gold seeds and healing hearts have bright outlines, separate landing spots and matching pickup totals. A white cross marks healing. In Settings, Loot labels toggles the short SEED and HEAL captions. A maximum of three captions appears at a time. Low graphics reduces particles and keeps the outlines and warning indicators.
 - From the first boss in Expedition and wave three in Wildfire, a row of red circles anticipates your path. The row stays put after it appears. Stop, reverse or dodge through. Elite enemies in later regions telegraph a three-shot fan. Watch for the marked eruption and outward volley as later bosses change phase.
 - Healing between waves falls to 1 HP after the first region. Defeating a boss restores 4 HP before the next region. Spring adds 1 HP per level after even waves. Hearts restore 2 HP on waves 1 to 4 and 1 HP thereafter. Assist retains full recovery and omits the new attack patterns.
 - Bosses take up to two direct hits per projectile spread per pass, including a separate return pass for boomerangs. Wombat and Echidna special protection is limited to 30% of cooldown. Koala and Quokka heal less often or for smaller amounts. Frenzy caps contact damage at 1. Kangaroo, Cockatoo and Platypus have more health and stronger early attacks.

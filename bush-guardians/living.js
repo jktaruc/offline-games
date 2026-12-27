@@ -243,7 +243,7 @@ function livingGround(r,t,cam,q){
   }
   marker(a,r.p,cam,'#8affba')
  }else if(a.kind==='carrier'||a.kind==='invasion'){
-  for(const e of r.mobs)if(e.invader||e.id===a.target)marker(e,r.p,cam,e.invader?'#ff6945':'#ffdc57')
+  for(const e of r.mobs)if(e.invader||e.id===a.target)marker(e,r.p,cam,e.invader?fightInk.danger:fightInk.gold)
  }else if(a.kind==='flood')livingFlood(a,cam,t,q)
 }
 function livingFlood(a,cam,t,q){
@@ -256,7 +256,7 @@ function livingFlood(a,cam,t,q){
   ctx.fillStyle='#309eea48';
   if(end<=top)continue;
   ctx.fillRect(a.x-92*a.dx,top,92*a.dx,end-top);
-  ctx.fillStyle=wait?'#ff8757':'#ff7985';ctx.fillRect(a.x+14*a.dx,top,4,end-top);
+  ctx.fillStyle=wait?fightInk.rim:fightInk.danger;ctx.fillRect(a.x+14*a.dx,top,4,end-top);
   for(let y=top;y<end;y+=8){
    const x=Math.round(a.x+5*Math.sin(y/13+t*6));
    ctx.fillStyle='#16499199';ctx.fillRect(x,Math.floor(y),-43*a.dx,8);
@@ -270,20 +270,20 @@ function livingFlood(a,cam,t,q){
   const x=cam.x+(a.dx>0?42:VW-42);
   if(wait)for(let i=0;i<3;i++){
    const y=bottom+part*(38+i*49);
-   ctx.fillStyle='#ffe3bd';for(let j=-2;j<=2;j++)ctx.fillRect(x-Math.abs(j)*3*a.dx,y+3*j,5,3)
+   ctx.fillStyle=fightInk.hot;for(let j=-2;j<=2;j++)ctx.fillRect(x-Math.abs(j)*3*a.dx,y+3*j,5,3)
   }
  }
  ctx.restore()
 }
 function livingFire(z,t){
- ellipse(z.x,z.y,z.rad,z.rad,'#922c1f8c');circle(z.x,z.y,z.rad,'#ff884f',1.5);
+ ellipse(z.x,z.y,z.rad,z.rad,fightInk.wine+'8c');circle(z.x,z.y,z.rad,fightInk.danger,1.5);
  const count=profile.settings.quality?7:3;
  for(let i=0;i<count;i++){
   const x=Math.round(z.x+Math.cos(i*2.4)*z.rad*.63),y=Math.round(z.y+Math.sin(i*2.4)*z.rad*.6);
   const h=Math.round(14+Math.cos(i+t*9)*6);
-  ctx.fillStyle='#cb332b';ctx.fillRect(x-6,y-h+3,13,h);ctx.fillRect(x-3,y-h-3,6,7);
-  ctx.fillStyle='#ff8b22';ctx.fillRect(x-4,y-h+6,9,h-3);ctx.fillRect(x+1,y-h,4,7);
-  ctx.fillStyle='#ffe983';ctx.fillRect(x-2,y-5,5,7);ctx.fillRect(x-2,y-h-10,2,3)
+  ctx.fillStyle=fightInk.wine;ctx.fillRect(x-6,y-h+3,13,h);ctx.fillRect(x-3,y-h-3,6,7);
+  ctx.fillStyle=fightInk.danger;ctx.fillRect(x-4,y-h+6,9,h-3);ctx.fillRect(x+1,y-h,4,7);
+  ctx.fillStyle=fightInk.rim;ctx.fillRect(x-2,y-5,5,7);ctx.fillRect(x-2,y-h-10,2,3)
  }
 }
 // Phase II spreads four spines. The final phase doubles the crown and adds
@@ -333,14 +333,21 @@ function livingInsignia(e,x,y,t){
    ctx.fillStyle='#caffff';ctx.fillRect(px-2,py-3,7,2);ctx.fillRect(px,py-1,2,4)
   }
  }else if(e.breach>0){
-  for(let j=0;j<3;j++)shine(x+19*Math.cos(j*2.09+t*7),base-3+4*Math.sin(j*2.09+t*7),4,'#ffdc62')
+  for(let j=0;j<3;j++)shine(x+19*Math.cos(j*2.09+t*7),base-3+4*Math.sin(j*2.09+t*7),4,fightInk.ice)
  }
  if(e.role==='carrier'){
-  const bx=x+Math.round(Math.sin(t*4)*6),by=y-12;
-  ctx.fillStyle='#412239';ctx.fillRect(bx-8,by-10,17,19);ctx.fillRect(bx-5,by-14,11,5);
-  ctx.fillStyle='#ca6e26';ctx.fillRect(bx-6,by-8,13,15);
-  ctx.fillStyle='#ffcb43';ctx.fillRect(bx-5,by-11,11,5);ctx.fillRect(bx-6,by-6,13,2);
-  ctx.fillStyle='#fff7b1';ctx.fillRect(bx-2,by-4,5,6);shine(bx+7,by-12,4,'#fffaa4')
+  const bx=x+Math.round(Math.sin(t*4)*4),by=y-12;
+  // A soft leather pouch with a cinched neck, gold coins and a brass catch.
+  ctx.save();ctx.translate(bx,by);
+  const patch=(x,y,w,h,col)=>{ctx.fillStyle=col;ctx.fillRect(x,y,w,h)};
+  patch(-8,-8,17,16,fightInk.shade);patch(-10,-4,21,9,fightInk.shade);
+  patch(-6,-13,13,8,fightInk.shade);patch(-4,-15,6,5,fightInk.brass);
+  patch(-3,-15,4,3,fightInk.lemon);patch(1,-13,5,3,fightInk.gold);
+  patch(-5,-10,12,5,'#a65329');patch(-7,-6,14,12,'#9a4026');patch(-8,-3,17,8,'#a95a2e');
+  patch(-6,-4,10,7,'#d67c33');patch(-6,-4,2,5,'#ffac59');patch(4,-3,2,7,'#693239');
+  patch(-6,-8,13,2,fightInk.gold);patch(-6,-8,7,1,fightInk.lemon);
+  patch(-3,-3,7,7,fightInk.shade);patch(-2,-2,5,5,fightInk.gold);patch(-1,-1,3,3,fightInk.brass);
+  shine(6,-12,3,fightInk.lemon);ctx.restore()
  }else if(e.role==='medic'){
   const yy=base-13;
   ellipse(x,yy,8,8,'#2a1539');ellipse(x,yy,6.5,6.5,'#1a7754');
@@ -355,7 +362,7 @@ function livingInsignia(e,x,y,t){
  if(e.invader){
   for(let j=0;j<4;j++){
    const a=j*TAU/4+t*2;
-   shine(x+21*Math.cos(a),y-14+21*Math.sin(a),3,'#ff8f50')
+   shine(x+21*Math.cos(a),y-14+21*Math.sin(a),3,fightInk.rim)
   }
  }
 }

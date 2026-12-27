@@ -133,12 +133,12 @@ function fusionDraw(r,t,cam){
   if(c.i===0){
    ctx.rotate(t*21);glow(0,0,25,'#60dbff88');
    for(let j=-1;j<=1;j+=2)for(let k=0;k<6;k++){
-    ctx.fillStyle='#154570';ctx.fillRect(k*j*3-3,k*2-8,6,7);ctx.fillStyle=k===5?'#ffcc54':'#9bfeff';ctx.fillRect(k*j*3-2,k*2-7,4,4)
+    ctx.fillStyle='#154570';ctx.fillRect(k*j*3-3,k*2-8,6,7);ctx.fillStyle=k===5?fightInk.white:fightInk.teal;ctx.fillRect(k*j*3-2,k*2-7,4,4)
    }
   }else if(c.i===1){
-   ctx.scale(1,.78);glow(0,0,70,'#91e87f55');
+   ctx.scale(1,.78);glow(0,0,70,fightInk.teal+'55');
    for(let k=0;k<3;k++){
-    ctx.rotate(2.094);ctx.strokeStyle=k===1?'#c1ff79':'#5deec4';ctx.lineWidth=2;
+    ctx.rotate(2.094);ctx.strokeStyle=k===1?fightInk.ice:fightInk.teal;ctx.lineWidth=2;
     ctx.beginPath();
     for(let j=0;j<18;j++){
      const a=t*5+j*.14,b=11+3.36*j;
@@ -146,7 +146,7 @@ function fusionDraw(r,t,cam){
     }ctx.stroke()
    }
   }else if(c.i===2){
-   for(let j=0;j<7;j++)shine(Math.cos(c.a+j-3)*20,Math.sin(c.a+j-3)*20,3,d.color)
+   for(let j=0;j<7;j++)shine(Math.cos(c.a+j-3)*20,Math.sin(c.a+j-3)*20,3,fightInk.ice)
   }else{
    ctx.rotate(c.a);
    for(let j=0;j<c.tick;j++){

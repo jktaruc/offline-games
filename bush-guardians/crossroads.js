@@ -286,12 +286,7 @@ function drawObjectives(r,t,cam){
   ellipse(x,y+3,14,5,'#081825ba');glow(x,b-10,26,'#44e7ff8c');
   circle(x,y,18+Math.sin(t*5)*2,'#8cffff',1.8);
   if(a.kind==='cave'){
-   for(let i=0;i<=24;i++){
-    const w=Math.floor(Math.min(10,1+i*.87,(25-i)*.7));
-    box(x-w-1,b-24+i,2*w+3,2,'#101f47');
-    box(x-w,b-24+i,w+1,1,i<10?'#eaffff':'#55fff7');
-    box(x+1,b-24+i,w,1,i<10?'#24decf':'#306cdb')
-   }
+   treasure.crystal(x,b);
    shine(x+3,b-19,4);shine(x-10,b-25,3,'#a3fff4')
   }else{
    for(const side of [-1,1]){
@@ -306,20 +301,18 @@ function drawObjectives(r,t,cam){
   const {x,y}=a.cage,open=!a.marks.length;
   const c=open?'#aaff99':'#ffce69';
   glow(x,y-12,37,open?'#8eff8c99':'#ffbf5580');
-  box(x-17,y-26,34,28,'#37252b');box(x-19,y-28,38,5,c);box(x-18,y,36,5,c);
-  ellipse(x,y-10,10,8,pals[a.pal][3]);box(x-5,y-12,3,4,'#161526');box(x+2,y-12,3,4,'#161526');
-  if(!open)for(let i=-15;i<=15;i+=6)box(x+i,y-25,2,25,c);
-  else{circle(x,y,23+Math.cos(t*5)*3,c);shine(x,y-37,6,c);marker(a.cage,r.p,cam,c)}
+  treasure.cage(x,y,a.pal,open,t);
+  if(open){circle(x,y,23+Math.cos(t*5)*3,c);shine(x,y-37,6,c);marker(a.cage,r.p,cam,c)}
  }
  if(a.kind==='hunt'){const foe=r.mobs.find(e=>e.id===a.id);if(foe)marker(foe,r.p,cam,'#ff6458')}
 }
 function eliteMark(e,x,y){
  y-=e.size+16;
  if(e.brute){
-  ctx.fillStyle='#43213d';ctx.fillRect(x-11,y-8,22,14);ctx.fillStyle='#ffd35a';ctx.fillRect(x-9,y-1,18,6);
+  ctx.fillStyle='#43213d';ctx.fillRect(x-11,y-8,22,14);ctx.fillStyle='#d2d5ff';ctx.fillRect(x-9,y-1,18,6);
   for(let j=-1;j<=1;j++)ctx.fillRect(x+j*7-2,y-6,4,8);
-  ctx.fillStyle='#fe624b';ctx.fillRect(x-2,y-1,4,4)
- }else if(e.sigil==='flare')shine(x,y,5,'#ff735d');
+  ctx.fillStyle='#846bcc';ctx.fillRect(x-2,y-1,4,4)
+ }else if(e.sigil==='flare')shine(x,y,5,'#c59bf8');
  else if(e.sigil==='guard')shine(x,y,4,'#83d6ff');
  else shine(x,y,4);
  if(e.armour>0){circle(x,y+e.size*.6+12,e.r+4,'#88e8ff',2)}

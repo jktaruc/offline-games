@@ -1,4 +1,4 @@
-// Run with PREVIOUS_DIST=/path/to/previous/game to test an actual v2.8 upgrade.
+// Run with PREVIOUS_DIST=/path/to/previous/game to test an actual v2.9 upgrade.
 // Otherwise simulate an older worker in a temporary copy of the current game.
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),os=require('node:os');
@@ -37,7 +37,7 @@ async function test(){
   assert.equal(await fresh.evaluate(()=>window.sawUpdate),false);
   assert.equal(await fresh.locator('#patch').isHidden(),true);
   const version=await fresh.locator('#offline').textContent();
-  assert.match(version,/v2\.9$/);
+  assert.match(version,/v2\.11$/);
   console.log('First install',version,'with no update prompt');
   await fresh.close();
   dir=previous;
@@ -52,10 +52,17 @@ async function test(){
    profile.levels=[1,2,0,0,0,0];profile.unlocked.push(3);
    chosen=1;selectedMode='story';beginRun();
    for(let i=0;i<550;i++)step(run,1/60,Math.cos(i/64),Math.sin(i/64));
+   // Keep the real mid-run health, gear, kills and live pack across the update.
+   if(typeof naturalRivals!=='undefined'){
+    run.wave=1;startWave(run);
+    for(let i=0;i<360&&!run.mobs.some(e=>e.hunt&&e.arm<=0);i++)step(run,1/60,.1,0)
+   }
    run.p.inv=0;hurt(run,2);
    pause();home();
    return JSON.parse(localStorage.getItem(keyName))
   });
+  const hunters=before.run.mobs.filter(e=>e.hunt);
+  if(before.run.wave===1)assert(hunters.some(e=>e.arm<=0&&e.hp>0));
   assert(before.run.kills>0&&before.run.p.hp<before.run.p.max);
   // Some old clients display the false prompt after first installation.
   // Verify that an actual waiting worker exists before clicking it.
@@ -76,12 +83,12 @@ async function test(){
   const after=await page.evaluate(()=>{
    const saved=profile.run;
    document.querySelector('#panel [data-do="go"]').click();
-   return {hp:run.p.hp,kills:run.kills,seed:run.seed,hero:run.hero,mode:run.mode,
+   return {hunters:run.mobs.filter(e=>e.hunt),hp:run.p.hp,kills:run.kills,seed:run.seed,hero:run.hero,mode:run.mode,
     time:run.total,identical:saved===run,runSeeds:run.seeds,runLevels:run.levels,
     seeds:profile.seeds,levels:profile.levels,unlocked:profile.unlocked}
   });
   const r=before.run;
-  assert.deepEqual(after,{hp:r.p.hp,kills:r.kills,seed:r.seed,hero:r.hero,mode:r.mode,time:r.total,
+  assert.deepEqual(after,{hunters,hp:r.p.hp,kills:r.kills,seed:r.seed,hero:r.hero,mode:r.mode,time:r.total,
    identical:true,runSeeds:r.seeds,runLevels:r.levels,
    seeds:before.seeds,levels:before.levels,unlocked:before.unlocked});
   assert.deepEqual(errors,[]);

@@ -4,50 +4,37 @@ function showTerrain(r,t,q){
  for(let v of r.tiles){
   let {x,y,kind}=v,a=tidalRadius(r,v);
   ctx.save();ctx.translate(x,y);
-  let c=['#dfac68','#ff9d35','#9ac665','#4ae0dc'][kind];
+  let c=['#dfac68',fightInk.danger,'#9ac665','#4ae0dc'][kind];
   if(!kind){
    ellipse(0,0,32,17,'#433328b0');ellipse(0,-4,29,14,'#8d5b35');ellipse(0,-6,24,11,'#c58a4a');ellipse(0,-3,20,10,'#452632');ellipse(0,0,15,7,'#140f23');
    for(let j=-1;j<2;j++)ctx.fillStyle='#ffd886',ctx.fillRect(-6+j*11,-15+j*j*2,7,3);
    if(dist(v,r.p)<32){circle(0,0,32,'#84ffbc');shine(0,-28)}
   }else{
-   ellipse(0,0,a,a,['','#d35b1957','#1c4428aa','#188db97a'][kind]);
+   ellipse(0,0,a,a,['',fightInk.wine+'65','#1c4428aa','#188db97a'][kind]);
    ctx.lineWidth=1;ctx.setLineDash([4,6]);circle(0,0,a,c);ctx.setLineDash([]);
    for(let j=0;j<(q?16:8);j++){
     let x=Math.sin(j*79)*a*.7,y=Math.cos(j*91)*a*.62;ctx.fillStyle=c;
-    if(kind===1){y-=((t*10+j*9)%21);ctx.fillRect(x,y,2,5);ctx.fillStyle='#ffcd8b';ctx.fillRect(x+2,y-1,2,3)}
+    if(kind===1){y-=((t*10+j*9)%21);ctx.fillRect(x,y,2,5);ctx.fillStyle=fightInk.rim;ctx.fillRect(x+2,y-1,2,3)}
     if(kind===2){ctx.fillRect(x,y,12,2);ctx.fillRect(x+8,y-4,4,4);ctx.fillStyle='#82b344';ctx.fillRect(x+5,y+1,3,4)}
     if(kind===3){ctx.fillRect(x+Math.sin(t*2+j)*4,y,j%3+4,2)}
    }
   }
   ctx.restore()
  }
- for(let v of r.objects){
-  if(v.hp<=0)continue;
-  let x=v.x|0,y=v.y|0;
-  ellipse(x,y,17,6,'#0e142685');
-  ctx.save();ctx.translate(x,y);
-  let i=r.region,col=['#995134','#a44030','#437445','#57374c'][i],lit=['#f7be70','#f7995c','#8ece51','#bb7958'][i];
-  const block=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
-  block(-12,-18,24,19,'#301926');block(-14,-13,28,9,'#301926');
-  block(-10,-17,20,15,col);block(-12,-12,24,6,col);block(-8,-20,16,9,lit);
-  block(-8,-12,4,9,'#642736');block(6,-13,3,11,'#562734');block(2,-8,6,2,'#f2a437');
-  if(i===0){ellipse(0,-17,12,5,'#d97e38');ellipse(0,-18,10,4,'#ffd17e');ellipse(0,-18,5,2,'#a2523c')}
-  if(i===3||i===2){block(-13,-20,4,12,'#79b652');block(9,-22,4,11,'#89ce52');block(-8,-23,9,6,'#408553');block(-7,-24,5,3,'#ffdb58')}
-  if(v.hp===1){block(-1,-18,4,8,'#3f2333');block(-4,-12,5,8,'#3c2134')}
-  shine(0,-27+Math.sin(3*t+v.id)*2,3,'#ffe484');ctx.restore()
- }
+ treasure.boxes(r,t,q);
  if(r.swirl){
   let {x,y}=r.swirl;for(let j=0;j<14;j++)ellipse(x+Math.sin(j*1.6+t*10)*j*1.5,y-j*4,6+j,4,j%2?'#f9c677c9':'#dcc69c73');
-  circle(x,y,27,'#ff9157',2)
+  circle(x,y,27,fightInk.danger,2)
  }
  for(let f of r.fields){
-  let {x,y,rad,kind}=f,c=({tide:r.buffs.spark?'#75fffa':'#52b9fb',fire:'#ff8236',vine:'#b8fa61',star:'#fff4a2'})[kind];
+  let {x,y,rad,kind}=f,c=fightInk.teal;
   ellipse(x,y,rad,rad,c+'3d');circle(x,y,rad,c+'aa');
   if(kind==='star'){shine(x,y-155*f.t,9);circle(x,y,rad*(1-f.t),c,2)}
   for(let j=0;j<(q?13:7);j++){
    let a=t*4+j*2.39,b=rad*(j%9+1)/10,X=x+b*Math.cos(a),Y=y+b*Math.sin(a);
    if(kind==='vine'){ctx.fillStyle=c;ctx.fillRect(X,Y-8,3,11);ctx.fillRect(X+3,Y-6,3,3)}
-   else shine(X,Y,kind==='fire'?4:2,c)
+   else if(kind==='fire'){shine(X,Y,3,fightInk.ice);shine(X,Y,1,fightInk.fire)}
+   else shine(X,Y,2,c)
   }
  }
  if(r.buffs.friend){
@@ -105,38 +92,36 @@ function showForm(h,k){return '<canvas aria-hidden="true" class="form" width="11
 
 // All particles derive from the existing effect clock. They don't consume run
 // randomness, add timers, or survive longer than the event that produced them.
+// At most five recent defeats (two on Low). Each leaf follows a short
+// curved path derived entirely from the existing effect clock.
+function fadeLeaves(f,q){
+ const u=f.t/f.max,v=1-u;
+ ctx.save();ctx.globalAlpha=Math.max(0,(u-.26)*1.3);
+ for(let j=0;j<(q?3:2);j++){
+  const dir=j%2?1:-1;
+  const x=Math.round(f.x+dir*(3+v*(12+10*j))+3*Math.sin(v*8+j));
+  const y=Math.round(f.y-6-v*(24+11*j));
+  ctx.fillStyle='#418a88';ctx.fillRect(x-2,y,5,2);
+  ctx.fillStyle='#bcead5';ctx.fillRect(x-1,y-1,3,2);ctx.fillRect(x+2*dir,y-2,2,1)
+ }
+ ctx.restore()
+}
 function combatAccent(f,t,h,settings){
- const u=f.t/f.max,v=1-u,q=settings.quality,x=Math.round(f.x),y=Math.round(f.y);
+ const u=f.t/f.max,v=1-u,q=settings.quality,x=Math.round(f.x),y=Math.round(f.y),ink=fightInk;
  if(f.kind==='hit'){
+  if(u<.46)return;
   const cy=Math.round(y-(f.high||22)*.5);
   if(f.crit){
-   // Stepped, two-tone star with a short white core.
-   const r=Math.round(3+10*u*u);
-   ctx.fillStyle='#fe892a';ctx.fillRect(x-r-2,cy-2,r*2+5,5);ctx.fillRect(x-2,cy-r-1,5,r*2+3);
-   ctx.fillStyle='#ffe97a';ctx.fillRect(x-r,cy-1,r*2+1,3);ctx.fillRect(x-1,cy-r,3,r*2+1);
-   ctx.fillStyle='#fffee8';ctx.fillRect(x-2,cy-2,5,5);shine(x,cy,r-1,'#ffffff')
-  }
-  if(!q&&!f.crit)return;
-  if(q&&u>.45){
-   const streak=Math.round(12*(u-.45)),dir=(x+y)%2?1:-1;
-   ctx.fillStyle=f.crit?'#fff396':'#ecfff8';
-   for(let j=-streak;j<=streak;j+=2)ctx.fillRect(x+dir*j*2,cy-j,4,2)
-  }
-  const count=f.crit?6:3;
-  for(let i=0;i<count;i++){
-   const a=i*TAU/count+x*.2+y*.11,d=5+(1-u*u)*(f.crit?21:11);
-   const dx=Math.cos(a),dy=Math.sin(a);
-   ctx.fillStyle=f.crit?'#ff9b22':h.color;
-   ctx.fillRect(Math.round(x+dx*d)-1,Math.round(cy+dy*d)-1,3,3);
-   ctx.fillStyle='#fffee8';ctx.fillRect(Math.round(x+dx*(d+2)),Math.round(cy+dy*(d+2)),2,2)
-  }
+   const d=Math.round(3+6*u*u);
+   shine(x,cy,d,ink.teal);shine(x,cy,d-2,ink.white)
+  }else if(q)shine(x,cy,2,ink.ice)
  }else if(f.kind==='echo'){
   const dx=f.vx??f.face,dy=f.vy??0;
   ctx.translate(x,y-12);ctx.rotate(Math.atan2(dy,dx));
   const r=Math.round(10+16*u);
   for(let i=-1;i<=1;i+=q?1:2){
    const px=-r-(i===0?7:0),py=i*10;
-   ctx.fillStyle=h.color;ctx.fillRect(px,py-1,r,3);
+   ctx.fillStyle=ink.teal;ctx.fillRect(px,py-1,r,3);
    ctx.fillStyle='#ecfff9';ctx.fillRect(px+4,py,r-1,1);ctx.fillRect(px-4,py,2,1)
   }
  }else if(f.kind==='heal'){
@@ -147,27 +132,10 @@ function combatAccent(f,t,h,settings){
    ctx.fillStyle='#63ffb9';ctx.fillRect(px-3,py-1,7,3);ctx.fillRect(px-1,py-3,3,7);
    ctx.fillStyle='#f1ffdb';ctx.fillRect(px-1,py-2,2,3)
   }
- }else if(f.kind==='burst'&&f.defeated){
-  // A defeated shadow disperses into angular motes that rise and disappear.
-  for(let i=0;i<(q?6:3);i++){
-   const a=i*2.4+x,r=7+(1-u*u)*(13+i*2);
-   const px=Math.round(x+Math.cos(a)*r),py=Math.round(y-9+Math.sin(a)*r*.7-20*v);
-   const k=Math.ceil(u*3);
-   ctx.fillStyle='#492769';ctx.fillRect(px-k-1,py-k-1,k*2+2,k*2+2);
-   ctx.fillStyle=f.color;ctx.fillRect(px-k,py-k,k*2,k*2);ctx.fillStyle='#fff6fb';ctx.fillRect(px-k,py-k,k,1)
-  }
- }else if(f.kind==='arc'&&q){
-  const a=f.a+(.5-u)*.65,span=f.full?Math.PI:1.79;
-  const tip=a+(2*v-1)*span,r=f.rad*(1-.35*u);
-  for(let j=0;j<(q===2?9:6);j++){
-   const b=tip-j*.17,d=r+4+(j%3)*4;
-   if(!f.full&&b<a-span)break;
-   shine(x+d*Math.cos(b),y-9+d*Math.sin(b),j===0?5:2,j%2?f.color:'#fffde8')
-  }
  }else if(f.kind==='cast'){
   castGlyphs(f,h,v,q)
  }else if(f.kind==='phase'){
-  const c=['#ffbf75','#ff683d','#69ecff','#de88ff'][f.region]||f.color;
+  const c=ink.rim;
   // Break apart on both sides of the boss, leaving the ground warning clear.
   for(let i=0;i<(q?12:6);i++){
    const px=Math.round(x+(i%2?1:-1)*(20+(1-u*u)*(18+i*3)));
@@ -182,7 +150,7 @@ function combatAccent(f,t,h,settings){
 // Small guardian-specific signatures, each confined to a few animated marks.
 function castGlyphs(f,h,v,q){
  const id=Number.isInteger(f.hero)?f.hero:h.index,n=q===2?10:q?8:5;
- const c=f.color||h.color,light='#fffbe3',u=1-v;
+ const c=fightInk.teal,light=fightInk.white,u=1-v;
  for(let i=0;i<n;i++){
   const a=i*TAU/n+.3+(id===1||id===4||id===8?v*1.6:0);
   const dx=Math.cos(a),dy=Math.sin(a),r=17+(1-u*u)*(31+i%3*7);
@@ -240,12 +208,12 @@ function projectileTrail(s,time,settings){
   // A short dark-edged arrowhead always points along the incoming vector.
   for(let i=-2;i<=2;i++){
    const k=10-Math.abs(i)*2,x=Math.round(s.x+dx*k-dy*i*2),y=Math.round(s.y+dy*k+dx*i*2);
-   ctx.fillStyle='#55132c';ctx.fillRect(x-2,y-2,5,5);
-   ctx.fillStyle='#ff698d';ctx.fillRect(x-1,y-1,3,3)
+   ctx.fillStyle=fightInk.wine;ctx.fillRect(x-2,y-2,5,5);
+   ctx.fillStyle=fightInk.rim;ctx.fillRect(x-1,y-1,3,3)
   }
   if(!q)return
  }
- const c=s.bad?'#ff4384':s.kind==='boom'?'#ffad38':s.color;
+ const c=s.bad?fightInk.danger:fightInk.teal;
  const alpha=ctx.globalAlpha;
  for(let i=0;i<(q===2?4:3);i++){
   const r=7+i*4,k=4-i;
