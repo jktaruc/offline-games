@@ -1,10 +1,10 @@
 # Bush Guardians 3.0 · The Living Bush
 
-Ronin Lab · Unpublished preview · Target Safari 15, iPadOS 15.8.x, Canvas 2D
+Ronin Lab · GitHub Pages preview · Target Safari 15, iPadOS 15.8.x, Canvas 2D
 
 ## Reference and isolation
 
-The visual baseline is Natural Rivals at `d5e76f84c1c9032ae32d424673658be2c34d38f4`. The preview lives in `bush-guardians-v3/` on `feature/bush-guardians-living-bush`. Keep the original game and its save key unchanged. Changes to the release branch should add only the preview, corresponding tests, documentation and the preview's mobile input registration.
+The original visual baseline was Natural Rivals at `d5e76f84c1c9032ae32d424673658be2c34d38f4`. The preview lives in `bush-guardians-v3/` on `feature/bush-guardians-living-bush`. Keep the original game and its save key unchanged. Changes to the release branch should add only the preview, corresponding tests, documentation and the preview's mobile input registration.
 
 ## Phase 0 · source audit
 
@@ -13,7 +13,7 @@ The visual baseline is Natural Rivals at `d5e76f84c1c9032ae32d424673658be2c34d38
 - `arenas.js` paints seeded procedural grounds once per region and route. The world measures 820 × 630 with 148 px bleed. Its ambient detail and `flora.js`'s pixel plants do not affect simulation. Strong borders are often outside the camera. Ground, static terrain and trees lack a shared actor depth pass.
 - `draw.js` places the hero after every mob. The original glow path creates radial gradients per call. Broad translucent melee fans can cover rivals. `fx.js` draws hazards, terrain, casts and hit details. Only a subset of warnings receives a final pass. Landscape boss HUD placement can cover the first boss approach.
 - `game.css`, `rise.css`, `season.css` and `controls.js` share responsive HUD and movable controls. Retain Ronin touch protection and menu scrolling. Low uses a smaller viewport buffer and a roughly 30 Hz frame limiter. Medium (default) and High share full-rate simulation. Preserve numeric settings.
-- `run.js`, `wild.js`, `living.js`, `recruit.js` and `rivals.js` own simulation, timing, hit radii, AI and progression. Keep simulation unchanged except for the separately requested v2.10 Natural Rivals tuning. Never call the simulation RNG for art. Render from state, never advance gameplay in an animation callback.
+- `run.js`, `wild.js`, `living.js`, `recruit.js` and `rivals.js` own simulation, timing, hit radii, AI and progression. Keep the released v2.11 simulation unchanged. Never call the simulation RNG for art. Render from state, never advance gameplay in an animation callback.
 
 ## Capture protocol
 
@@ -42,66 +42,73 @@ The first pass resolved Wombat's hand and blade pivot, gave the dingo four artic
 
 ## Integrated preview review
 
-The executable preview is at revision `4b454a6` on `feature/bush-guardians-living-bush`. The production directory has no diff from `d5e76f8`. The later instruction to apply v3.0 includes the requested v2.10 changes in this isolated build. There has been no push, deployment or change to the earlier itch.io kit.
+The reviewed game tree is from `458c617`. The comparison is against the released v2.11 at `4499735`. The production folder is identical to that revision. The preview combines the Living Bush art with the released combat cues, regional treasure chests, loot, cages and gesture protection.
 
 | Phase | Evidence and remaining work |
 | --- | --- |
-| 0 · Baseline | Captured 63 reference views and recorded timing, heap and folder size. |
+| 0 · Baseline | Captured 63 reference views and recorded timing, heap and folder size. Added four crowded phone comparisons against v2.11. |
 | 1 · Benchmark | Reviewed grove, Wombat, dingo, sword, Quake, the king in its actual region and phone HUD before extending the models. |
 | 2 · Guardians | Ten models and 30 evolution variants are in the runtime and PNG export. Distinctive silhouettes include the roo tail, cassowary casque and echidna spines. |
 | 3 · Animation | Four principal directions through three views plus mirroring, species cadence and secondary movement. Shared gait and action controllers. Full bespoke eight-direction animation remains outside this build. |
 | 4 · Environments | Four paintings, procedural fallback, seeded route details, fading scenery and Y sorting. Reviewed representative runs and checked all 20 region and route combinations in the renderer. |
 | 5 · Enemies | All 23 enemy IDs, including all ten rivals and four bosses, have renderers. The recruitment duel still uses the opposing guardian. Elites reuse the species rig and their existing marks. |
 | 6 · Light | Bounded light pools, directional and contact shadows, reflected marsh foliage, haze and selected ambient wildlife. |
-| 7 · Effects | Cast signatures, sword wake, Quake, brief recoil, shadow dispersal and foreground warnings. No simulation pause added. |
+| 7 · Effects | Cast signatures, sword wake, Quake, brief recoil, brief leaves and foreground warnings. No simulation pause added. |
 | 8 · Sanctuary and UI | Lanterns, bird activity, nearby signs, new guardian models, compact HUD and shared menu treatments. Destination logic and controls preserved. |
 | 9 · Art pipeline | Bounded caches, transparent PNG export and manifest, lossless landscape plates and worker coverage. See [the style guide](LIVING_BUSH_STYLE.md). |
 | 10 · Validation | Automated passes below. Physical mobile, sustained GPU performance and human visual acceptance remain open. |
-| 11 · Publication | Held for explicit approval. The requested path is `/offline-games/bush-guardians-v3/`. No live preview or remote workflow run has been verified. |
+| 11 · Publication | [Separate preview](https://jktaruc.github.io/offline-games/bush-guardians-v3/) on the repository Pages site. Confirm the [deployment and Mobile touch runs](https://github.com/jktaruc/offline-games/actions) for the published commit. |
 
 ### Simulation and balance
 
-`rivals.js` in the preview uses the v2.10 tuning unchanged. All ten rivals have 8 base HP, 54 base speed and four extra seconds between groups. The existing pack, alpha and Assist multipliers remain. One crowned spawn uses the region's allowance. Quick Hunt gets one and Endless starts a new allowance every five waves. A v2.9 save with prior sightings conservatively spends the current region's allowance. Living enemies keep their existing stats. No changes to the other combat modules, geometry or hitboxes were required.
-
-The separate 750-run v2.9 and v2.10 comparison still applies to the tuning decision. The decent controller's completed Expedition average changed from 113.96 to 63.35 rivals, 19.42 to 3.85 alphas and a 2.15 to 2.98 second median lifetime. The share of defeated rivals that rushed rose from 29.5% to 49.6%, slightly short of half. Wombat's Expedition and Wildfire changes were −20 and +20 percentage points. Kangaroo and Cockatoo both fell 16 points on Legendary. The release hold remains in effect. No proposed five-second gap was applied. The complete 750-run comparison was not repeated for the art renderer.
+The rival rules match v2.11 byte for byte. The experimental v2.10 tuning is excluded. The parity test compares run state and transfers in both directions for 40 paired encounters, covering ten guardians and all four regions. It passed 57,600 combined simulation steps with movement, specials and dodges. This is a deterministic regression check, not a fresh win-rate study.
 
 ### Automated evidence
 
-- Chromium 156 on Linux, with GPU disabled for the visual comparison. 63 matched before/after views, including all guardians and evolutions, regions, bosses, routes, Sanctuary, 320 × 568, 390 × 844, 844 × 390 and both tablet orientations. A screenshot represents the actual game at a controlled state. Changing rival parameters can change the enemies present at the same time.
+- Chromium 156 on Linux, with GPU disabled for the visual comparison. 67 matched before/after views, including all guardians and evolutions, regions, bosses, routes, Sanctuary, 320 × 568, 390 × 844, 844 × 390 and both tablet orientations. A screenshot represents the actual game at a controlled state. The four crowded captures use seed 90001. The test matches the simulation state before accepting the new pictures. Sixteen additional pairs cover chest damage and drops.
 - 2,952 sampled atlas checks passed. Earlier passes caught the low wing on the falling Cockatoo and several enemy flight poses. The repaired PNG export contains 63 sheets with 10,344 frames. All exported frames passed the empty-cell and border-pixel checks. The contact sheet and in-game views were visually reviewed. Those checks cannot establish artistic quality for every frame.
 - All 16 inherited simulation, progression and offline test scripts passed in the preview fixture, including the extended rival checks. Transfer covered 77 guardian and mode saves. The renderer was sampled across the seven regular modes and all seven recruitment trials. Identical input produced identical serialised state on Low, High and Ultra in the tested windows. The checks include warning pixels, canopy clearance and procedural fallback.
 - The Chromium suite passed six standalone viewports including 1366 × 768 and a 390 × 844 iframe. A separate cross-site test served the host and game from localhost and 127.0.0.1. With storage and service workers blocked, the game warned about temporary progress, launched through the menus, accepted Space and arrows, kept the outer page still and hid the update button.
-- The repository's shared touch test initially threw in its cross-site fixture when it tried to remove a storage key. It passed in an isolated Chromium profile allowing third-party storage. The separate game test above kept storage blocked. The coverage and synchronisation checks passed. No global browser settings were changed.
+- The shared cross-site fixture requires storage. The mobile test uses a disposable Chromium profile allowing third-party storage. The separate game test above kept storage blocked. The coverage and synchronisation checks passed. No global browser settings were changed.
 - WebKitGTK 2.52.6 on Linux ran Low at 768 × 1024 and 1024 × 768. Checked scrolling and editable-field focus, synthetic joystick with ability and dodge, release and rotation, save, reload, a full Quick Hunt wave, gift choice and offline wave-two reopening after shutting down the server. WebKitGTK used synthetic pointer input and a programmatic text value. A physical keyboard, software keyboard and actual touch hardware remain unverified. Audio output was unavailable on this host.
 
 ### Performance samples
 
-The visual harness sampled 300 warmed animation frames per preset on a controlled grove state at 844 × 390. Times are browser CPU submission samples for drawing and the HUD. The default render buffer increased from 708 × 327 to 885 × 409. The Low buffer remained 632 × 292.
+Linux Chromium 156, software rendering, local server. The 844 × 390 test captures 300 frames per preset after warm-up. Times below measure draw and HUD submission. The last row is a separate 390 × 844 test using the same 36-enemy state and 4× CPU throttling.
 
-| Setting | v2.9 median / p95 draw | v3.0 median / p95 draw | v3.0 median / p95 frame interval |
-| --- | --- | --- | --- |
-| Low | 0.9 / 3.3 ms | 1.0 / 2.3 ms | 16.7 / 16.7 ms |
-| Default | 1.2 / 4.3 ms | 1.2 / 2.6 ms | 16.7 / 16.8 ms |
-| Highest | 1.0 / 2.4 ms | 1.3 / 4.0 ms | 16.7 / 16.8 ms |
+| Measure | v2.11 | v3.0 preview |
+| --- | ---: | ---: |
+| Folder bytes | 4,278,603 | 13,984,936 |
+| One local navigation | 427 ms | 515 ms |
+| Low draw median / p95 | 1.5 / 4.3 ms | 1.1 / 2.6 ms |
+| Default draw median / p95 | 1.9 / 5.5 ms | 1.3 / 3.0 ms |
+| Top setting draw median / p95 | 1.7 / 5.2 ms | 1.1 / 2.4 ms |
+| Default last JS heap sample | 6.20 MB | 5.79 MB |
+| Crowded draw median across 12 batches | 7.17 ms | 6.58 ms |
 
-The harness drives its own frame loop, so it bypasses the game's Low setting limiter. A measured 16.7 ms interval does not prove sustainable mobile throughput. The default final JS heap sample went from 6.12 to 5.68 MB. The game directory grew from 4,267,431 to 13,972,599 bytes, mostly four terrain paintings. Initial localhost navigation measured 418 ms in the reference and 260 ms in the final run. Another preview pass took 610 ms under contention. Network download and complete offline installation can take longer, especially on slower connections.
+Crowded batches ranged from 4.14 to 14.40 ms on v2.11 and 4.00 to 10.20 ms on the preview. Host contention and cache state affect these samples. The four paintings increase the first download. Local navigation does not measure mobile network load. The default sampled frame interval was 16.7 ms in both editions. Neither the 60 FPS target nor the 30 FPS fallback has been verified on physical hardware.
 
-The longer check ran 40 simulated minutes in 240 seeded ten-second encounters with 4,800 renders at two per simulated second. Sprite cache count stayed at 156. After explicit garbage collection, JS heap grew from 8.13 MB to about 9.49 MB and ranged from 9.43 to 9.50 MB over the last five samples. This test excludes decoded graphics, GPU buffers and audio. A continuous real-time device soak is still required.
+Over 40 simulated minutes in 240 seeded encounters with 4,800 renders, the sprite cache stayed at 156 cells. After requested garbage collection the JS heap grew from 8.29 MB to 9.65 MB. The last five samples ranged from 9.57 to 9.66 MB. The test excludes decoded graphics, GPU buffers and audio. A continuous real-time device soak is still required.
 
 ### Save, offline and publishing status
 
-The production key is `ronin.bg.wild.1`. The preview uses `ronin.bg.living-preview.1` and a separate undo key. Use Settings → Transfer save to copy a save manually. Both editions ran under one origin. A v2.9 export with a live pack imported into the preview without changing the run. The original key stayed byte-identical and production reopened offline afterwards.
+Production uses `ronin.bg.wild.1`. The preview uses `ronin.bg.living-preview.1` and a separate undo key. Use Settings → Transfer save to copy progress manually. With both editions on one origin a v2.11 export containing a live rival pack imported unchanged. The production key stayed byte-identical and the original game reopened offline.
 
-The scoped worker uses the prefix `ronin-bush-guardians-v3-` and version `3.0.0-preview5-input4`. All 64 runtime files passed the offline cache check and range playback test. The earlier preview at `94028a7` upgraded with one explicit update click and resumed a mid-wave pack offline with unchanged HP, kills, seeds and upgrades. A first install showed no update prompt. The extracted preview ZIP also launched and started a run offline under a different path.
-
-The existing Mobile touch workflow stages a Git archive of the checked revision. Its publication job requires the current main revision and the configured GitHub Actions Pages source. The feature branch was kept local. Before any publication, review the balance hold, verify that changes to production and other game directories remain empty, run the shared mobile checks, then confirm both URLs and worker scopes on the live origin after approval.
+The scope-specific worker prefix is `ronin-bush-guardians-v3-` with revision `3.0.0-preview6-input4`. All 65 runtime files passed the offline cache check. Audio byte ranges passed. The previous preview updated on explicit request, then resumed a mid-wave pack offline with unchanged HP, kills, seeds and upgrades. First install showed no update prompt. The extracted ZIP launched under a different path, reopened offline and produced a seed and heart from a chest hit by Quake.
 
 ### Reproduction
 
 Run from the repo root with Node, Playwright and Chromium. For the two server checks, serve the repository on loopback port 8770 in a second terminal. The optional `PREVIOUS_DIST` input to the update test should point to an earlier preview with the same save key. Use a separate output directory for screenshots and exported art.
 
 ```sh
+node tests/bush-guardians-v3/parity.cjs
 node tests/bush-guardians-v3/suite.cjs
+export PREVIOUS_DIST=bush-guardians CURRENT_DIST=bush-guardians-v3 REVIEW_DIR=../living-review/fights
+for check in before after matrix bench
+do
+  node tests/bush-guardians/readability.cjs "$check"
+done
+unset PREVIOUS_DIST CURRENT_DIST REVIEW_DIR
 node tests/bush-guardians-v3/suite.cjs browser.cjs
 node tests/bush-guardians-v3/update.cjs
 node tests/bush-guardians-v3/gates.cjs
@@ -124,4 +131,4 @@ Targets iPad mini 4; physical-device testing pending.
 
 ### Next review
 
-Prioritise the individual guardian balance shifts before publishing. Check whether compressed terrain variants are needed for slow connections and low-memory devices. Give the rarer enemy silhouettes and alternate costumes a human animation review at phone size before expanding directional poses.
+Check overlapping rush lanes and spikes in Rainveil Marsh on a small phone. Check whether compressed terrain variants are needed for slow connections and low-memory devices. Give the rarer enemy silhouettes and alternate costumes a human animation review at phone size before expanding directional poses.

@@ -22,9 +22,12 @@ The game uses a lazy Canvas 2D atlas. It needs no build step. The source of each
 | `guardians.js` | Stable guardian indices, material and crest rules, poses, planted feet and action timers |
 | `fauna.js` | Game enemy keys, attack and movement poses, individual boss parts and damage stages |
 | `scenery.js` | Local seeded planting, trees, sandstone, reeds, fungi, glints and occlusion bounds |
-| `arenas.js` and `daylight.js` | Region plates, edge extension, route art, fallback generator, contact shadows and 48 cached light textures |
-| `draw.js`, `combat.js` and `fx.js` | Camera and depth order, cast art, 8/24/48 disappearing enemy slots, warning priority and final blows |
+| `arenas.js` and `daylight.js` | Region plates, edge extension, route art, fallback generator, a terrain crop, 36 shadow stamps and 48 light textures |
+| `draw.js`, `combat.js` and `fx.js` | Camera and depth order, cast art, up to two defeat effects on Low or five on High and Ultra, warning priority and final blows |
+| `treasure.js` | Regional chest panels, locks, damage stages, rescue cages and pickup art |
 | `village.js` and `living.css` | Inhabitants, shop lighting, foliage, nearby destination labels and shared panel materials |
+
+Retain the v2.11 combat palette in `fightInk`. Keep gold on rewards and crowns, red-pink on threats and pale teal or white on friendly effects. Draw the player's one-pixel light rim and foot pool over attack arcs and warning fills. Give hostile shots the final pass. The 96 walking composites, 128 incoming shot stamps and 24 warning sets have separate limits. Only static art is cached. Hit checks and countdowns stay live.
 
 ### Frame definitions
 
