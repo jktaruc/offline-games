@@ -84,7 +84,11 @@ function finisher(r,v){
  if(r.finish&&['scorpion','shade','serpent','stag'].includes(r.finish.kind)){
   if(v<.64){
    ctx.save();ctx.globalAlpha=1-v*.98;
-   drawColossus(ctx,p.kind,x+Math.sin(v*71)*3,p.y,p.size*(1-v*.92),r.total+v,false,1,true,3);
+   fauna.draw(ctx,{kind:p.kind,id:0,size:p.size*(1-v*.73),boss:true,stage:3},r.total+v,x+Math.sin(v*71)*3,p.y,1);
+   for(let k=-2;k<=2;k++){
+    const a=x+k*p.size*.24;
+    ctx.fillStyle=biomes[r.region].color;ctx.fillRect(a,p.y-13-p.size*v,3,p.size*v)
+   }
    ctx.restore()
   }
   glow(x,y,86+30*v,'#ffdd749f');circle(x,y,v*165,'#ffe574',3);

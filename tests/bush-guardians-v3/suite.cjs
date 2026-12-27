@@ -9,6 +9,13 @@ try{
  fs.copyFileSync(path.join(__dirname,'rivals.cjs'),path.join(test,'rivals.cjs'));
  const offline=path.join(test,'offline.cjs');
  fs.writeFileSync(offline,fs.readFileSync(offline,'utf8').replaceAll('ronin-bush-guardians-','ronin-bush-guardians-v3-'));
+ // The canvas stub in living.cjs loads only the production renderer's
+ // dependencies. Include the preview light sampler and its image constructor.
+ const living=path.join(test,'living.cjs');
+ fs.writeFileSync(living,fs.readFileSync(living,'utf8')
+  .replace("['draw','fx']","['draw','fx','daylight']")
+  .replace("new Function('document',drawSrc","new Function('document','Image',drawSrc")
+  .replace("+code)(document);","+code)(document,class {});"));
  const names=process.argv.slice(2);
  for(const file of names.length?names:fs.readdirSync(test).filter(n=>n.endsWith('.cjs')&&!['browser.cjs','update.cjs','source.cjs','serve.cjs','difficulty.cjs'].includes(n))){
   console.log(file);

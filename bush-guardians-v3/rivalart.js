@@ -136,10 +136,10 @@ const hunterFrame=(()=>{
  }
 })();
 
-function hunterWarning(e,x,y){
+function hunterWarning(e,x,y,arrows=false){
  const w=e.hunt.reach,h=e.r+6;
  ctx.save();ctx.translate(x,y);ctx.rotate(e.aim);
- ctx.fillStyle='#c2174954';ctx.fillRect(0,-h,w,h*2);
+ if(!arrows){ctx.fillStyle='#c2174954';ctx.fillRect(0,-h,w,h*2);ctx.restore();return}
  ctx.fillStyle=e.warn<.25?'#fff1aa':'#ff817f';
  ctx.fillRect(0,-h,w,2);ctx.fillRect(0,h,w,2);
  for(let n=w-3;n>14;n-=26)for(let j=0;j<4;j++){
@@ -187,7 +187,8 @@ function hunterPortrait(i){
 }
 function paintHunters(root){
  for(const slot of root.querySelectorAll('[data-hunter]')){
-  slot.getContext('2d').drawImage(hunterFrame(Number(slot.dataset.hunter),0),0,0)
+  const i=Number(slot.dataset.hunter),c=slot.getContext('2d');
+  fauna.draw(c,{kind:naturalRivals[i].key,id:i,size:33},0,26,37,1)
  }
 }
 function rivalBrief(i){

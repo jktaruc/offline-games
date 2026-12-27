@@ -66,6 +66,7 @@ function projectile(s,time){
 function drawMob(e,p,t){
  let x=e.x|0,y=e.y|0;
  if(e.dive>0){for(let i=0;i<3;i++)circle(x,y,10+i*5+e.dive*6,'#67eaff');return}
+ if(e.boss&&e.arm>0){battleArt.entrance(e,x,y,t);return}
  if(e.arm>0){
   circle(x,y,8+e.arm*23,'#f1a1fa',1.5);glow(x,y,24,'#f36adf99');shine(x,y,4,'#ffc6ff');return
  }
@@ -120,7 +121,7 @@ function renderEffect(f,t,hero,settings){
   ctx.font='bold 13px Nunito, sans-serif';ctx.textAlign='center';ctx.fillStyle=color;ctx.strokeStyle='#211427';ctx.lineWidth=3;
   ctx.strokeText(f.label,x,y-54-21*(1-u));ctx.fillText(f.label,x,y-54-21*(1-u))
  }else if(f.kind==='burst'){
-  for(let i=0;i<16;i++){
+  for(let i=0;i<[4,9,14][settings.quality];i++){
    let a=i*2.399,d=(1-u)*(17+(i*23)%32);ctx.fillStyle=i%4?color:'#fff6ae';ctx.fillRect(x+Math.cos(a)*d|0,y-10+Math.sin(a)*d|0,i%3+1,i%3+1)
   }
  }else if(f.kind==='ring'){
@@ -140,7 +141,7 @@ function renderEffect(f,t,hero,settings){
  }else if(f.kind==='hit'||f.kind==='heal'){
   let green=f.kind==='heal';
   if(settings.numbers||f.crit||green&&!f.picked){
-   let yy=y-(f.high||25)-21*(1-u)-6;ctx.font='bold '+(green||f.crit?14:10)+'px Nunito, sans-serif';ctx.textAlign='center';ctx.fillStyle=green?'#7affbf':f.crit?'#ffe463':'#fff';
+   let yy=y-(f.high||25)-(f.crit?29:21)*(1-u)-6;ctx.font='bold '+(green||f.crit?15:11)+'px Nunito, sans-serif';ctx.textAlign='center';ctx.fillStyle=green?'#7affbf':f.crit?'#ffe463':'#fff';
    ctx.strokeStyle='#110f28';ctx.lineWidth=2.5;let text=(green?'+':'')+f.num;ctx.strokeText(text,x,yy);ctx.fillText(text,x,yy)
   }
   if(!green){shine(x,y-f.high*.62,f.crit?7:3);if(f.crit)for(let j=0;j<6;j++)shine(x+Math.cos(j)*22*(1-u),y-12+Math.sin(j)*22*(1-u),2,'#ffb339')}
@@ -209,6 +210,8 @@ function draw(r,settings){
   for(let j=-10;j<=10;j+=5)ctx.fillRect(x+j,y-16,1,16);shine(x,y-28,6);marker(r.pod,p,cam,'#ffe041')
  }
  legacyDraw(r,t,cam);fusionDraw(r,t,cam);
+ for(const e of r.mobs)if(e.hunt&&e.warn>0)hunterWarning(e,e.x,e.y);
+ battleArt.departures(r,t,settings.quality);
  const layers=r.mobs.concat(p,arena.trees||[]).sort((a,b)=>a.y-b.y);
  for(const e of layers){
   if(e===p){actor(r,h,t);continue}
@@ -218,18 +221,14 @@ function draw(r,settings){
    else drawMob(e,p,t)
   }
  }
- dropSigns(r,t,settings,cam);
- for(let s of r.bullets)if(!s.bad){projectileTrail(s,t,settings);projectile(s,t)}
- for(let f of r.effects)renderEffect(f,t,h,settings);
- // Keep the final warning readable even beneath large attacks.
- for(let z of r.zones)if(!z.hit&&(z.cross||z.nova)&&z.t<.55){
-  circle(z.x,z.y,z.rad,'#4b1526b0',3);
-  circle(z.x,z.y,z.rad,'#ff9181',1.5)
- }
- for(let s of r.bullets)if(s.bad){projectileTrail(s,t,settings);projectile(s,t)}
- for(const e of r.mobs)if(e.hunt&&e.warn>0)hunterWarning(e,e.x,e.y);
- if(finishProgress)finisher(r,finishProgress);
  biomeLife(ctx,r.region,cam,VW,VH,t,settings.quality,true);
+ battleArt.focus(r,t,settings.quality);
+ for(const s of r.bullets)if(!s.bad){projectileTrail(s,t,settings);projectile(s,t)}
+ for(const f of r.effects)renderEffect(f,t,h,settings);
+ dropSigns(r,t,settings,cam);
+ battleArt.indicators(r,t);
+ for(const s of r.bullets)if(s.bad){projectileTrail(s,t,settings);projectile(s,t)}
+ if(finishProgress)finisher(r,finishProgress);
  ctx.restore();
  if(p.flash>0){ctx.strokeStyle='#ff50769d';ctx.lineWidth=10;ctx.strokeRect(0,0,VW,VH)}
 }
