@@ -19,10 +19,139 @@ const guardianArt=(()=>{
   tube(bronze,4,...at(9,-8),...at(7),...at(9,8));gem(ruby,...at(7),2);
   ball(fur,x,y,5,4);line(muzzle[6],1,x-3,y-2,x+2,y-2)
  }
+ // A slab is split along its ridge. Keep the lit edge on the left even
+ // when the stone leans away from the sun.
+ function slab(g,p,x,y,dx,dy,w){
+  const u=x+dx,v=y+dy,m=x+dx*.76;
+  g.poly(ink,x-w,y,m-w*.78,v+8,u,v,m+w*.8,v+6,x+w,y);
+  g.poly(p[3],x-w+1,y,m-w*.6,v+8,u,v+2,m+w*.6,v+7,x+w-1,y);
+  g.poly(p[5],x-w+2,y,m-w*.56,v+8,u,v+2,x+1,y-1);
+  g.line(p[7],1,m-w*.53,v+8,u,v+2,x+1,y-3)
+ }
+ function plume(g,x,y,h,w,sway){
+  const {poly,line}=g,t=y-h;
+  poly(flame[0],x-w,y,x-w*1.3,t+h*.33,x-w*.55,t+h*.48,x+sway,t,
+   x+w*.33,t+h*.38,x+w*.92,t+h*.26,x+w,y-2,x,y+3);
+  poly(flame[3],x-w+2,y-2,x-w,t+h*.41,x-w*.44,t+h*.6,x+sway,t+4,
+   x+w*.3,t+h*.55,x+w*.72,t+h*.4,x+w-1,y-1);
+  poly(flame[5],x-w*.65,y,x+sway*.35,t+h*.35,x+w*.5,y);
+  line(flame[7],2,x,y-1,x+sway*.35,t+h*.59)
+ }
+ function wombatMantle(g,s,y){
+  const {ball,line}=g,x=s.lean,wind=Math.round(Math.sin(s.phase)*3);
+  if(s.evo===1){
+   // The vent sits behind the scarf. Its flames curl back as the paw rises.
+   for(let i=0;i<3;i++)plume(g,x-37+i*9,y+12,29+i*7+Math.round(3*Math.sin(s.phase+i)),9,-5+wind);
+   for(let i=0;i<3;i++){
+    const a=x-36+i*9;
+    slab(g,steel,a,y+26,-8,-19-i*3,9);
+    line(flame[4],2,a-5,y+10,a-2,y+16,a-3,y+21)
+   }
+  }else if(s.evo===2){
+   // Three weathered monoliths rise from a single mossy shoulder guard.
+   slab(g,steel,x-14,y+19,-15,-54,12);
+   slab(g,steel,x-24,y+21,-21,-42,11);
+   slab(g,steel,x-27,y+27,-27,-24,10);
+   for(const [dx,dy] of [[-30,-24],[-44,-11],[-51,9]]){
+    ball(fern,x+dx,y+dy,8,5,2);
+    line(fern[3],3,x+dx-2,y+dy+1,x+dx+1,y+dy+8,x+dx+3,y+dy+5);
+    line(fern[6],2,x+dx-4,y+dy,x+dx-1,y+dy-3,x+dx+4,y+dy-2)
+   }
+   line(moon[6],2,x-37,y-7,x-35,y+2,x-38,y+4,x-33,y+12)
+  }
+ }
+ function bastion(g,s,y){
+  const {poly,line,box,gem}=g,x=s.lean-28,p=s.metal;
+  // A braced tower shield, with a solid boss and three squared merlons.
+  poly(ink,x-16,y,x+15,y,x+15,y+27,x+7,y+35,x,y+39,x-14,y+30);
+  poly(p[5],x-14,y+1,x+13,y+1,x+13,y+26,x+6,y+33,x,y+36,x-12,y+29);
+  poly(p[1],x-11,y+3,x+10,y+3,x+10,y+25,x,y+33,x-10,y+27);
+  poly(p[3],x-10,y+3,x,y+3,x,y+31,x-9,y+26);
+  for(let i=-1;i<2;i++){
+   const a=x+11*i;
+   box(ink,a-4,y-10,8,12);box(p[4],a-3,y-9,6,11);box(p[6],a-3,y-9,6,3)
+  }
+  line(bronze[6],2,x-14,y+3,x+13,y+3);
+  line(bronze[4],3,x,y+6,x,y+30);
+  line(p[7],2,x-13,y+6,x-11,y+26,x,y+35);
+  gem(moon,x,y+17,7);
+  for(const d of [-1,1])box(bronze[6],x+9*d-1,y+8,3,3)
+ }
+ function rooMantle(g,s,y,ear){
+  const {poly,line,ball,gem}=g,x=s.lean,p=s.metal;
+  if(s.evo===0){
+   // Forked, silver-backed lightning blades attached to the cross belt.
+   for(const [dx,dy] of [[-5,-19],[-19,1]]){
+    const u=x+dx,v=y+dy+ear;
+    poly(ink,u+6,v+5,u-18,v,u-14,v-7,u-37,v-10,u-32,v-17,u-38,v-36,u-13,v-18,u-18,v-14,u+2,v-11);
+    poly(p[4],u+4,v+3,u-15,v-2,u-11,v-8,u-34,v-11,u-30,v-17,u-34,v-31,u-16,v-18,u-21,v-13,u,v-10);
+    line(p[7],3,u-30,v-26,u-23,v-16,u-26,v-12,u-7,v-8,u-9,v-4,u+1,v);
+    line(bronze[5],2,u-10,v-10,u-15,v-1);
+    line(blue[7],1,u-9,v-9,u-5,v-5,u+2,v+1)
+   }
+  }else if(s.evo===1){
+   // Long silk pennants stitched to the collar. Each has a forked tip.
+   for(let i=0;i<2;i++){
+    const u=x-52+i*3,v=y-25+i*20+ear*2;
+    poly(p[1],x,y+5,x-23,v+12,u+9,v+4,u,v-8,u-2,v+6,u+3,v+5,u+3,v+12,u+15,v+16,x-15,y+8);
+    line(p[4],5,u+1,v+1,u+10,v+8,u+25,v+14,x-13,y+1);
+    line(p[7],2,u,v-4,u+7,v+6,u+23,v+12,x-10,y);
+    line(p[5],1,u+5,v+10,u+13,v+14,u+21,v+15)
+   }
+  }else if(s.evo===2){
+   // Sun wheel strapped behind the shoulder, with eight cast rays.
+   const u=x-26,v=y-15;
+   for(let j=0;j<8;j++){
+    const a=j*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a);
+    const at=(l,d)=>[u+dx*l-dy*d,v+dy*l+dx*d];
+    poly(bronze[2],...at(16,-6),...at(29,0),...at(16,6));
+    poly(flame[5],...at(18,-4),...at(27,0),...at(18,0))
+   }
+   ball(ink,u,v,21);ball(bronze,u,v,19);ball(flame[1],u,v,16);ball(flame[4],u,v,14);
+   ball(flame[6],u,v,11);ball(ivory,u-2,v-2,7);
+   line(flame[7],2,u-16,v-8,u-10,v-15,u,v-18);gem(bronze,x-16,y+4,4)
+  }
+ }
+ function flight(g,s,x,y,d){
+  const {poly,line,ball}=g,p=s.metal;
+  const lift=Math.round(6*Math.sin(s.phase)+s.atk*8);
+  if(s.evo===0){
+   // Storm pinions fan sideways, ending in two bolt-shaped tips.
+   for(let j=1;j>=0;j--){
+    const at=(u,v)=>[x+d*u,y+v-lift*u/48+12*j];
+    poly(ink,...at(0,-7),...at(27,-18),...at(48,-15),...at(34,-6),...at(44,-4),...at(24,6),...at(5,9));
+    poly(p[3],...at(1,-6),...at(27,-16),...at(45,-14),...at(31,-5),...at(40,-4),...at(23,4),...at(4,7));
+    line(p[6],3,...at(5,-3),...at(25,-12),...at(41,-13),...at(26,-4),...at(33,-3),...at(19,4));
+    line(ivory,1,...at(4,-5),...at(26,-14),...at(38,-14))
+   }
+  }else if(s.evo===1){
+   // A swept V of long, faceted ice primaries, with gaps between tips.
+   for(let j=0;j<4;j++){
+    const u=20+j*8,v=47-j*11+lift,base=y+j*2+5;
+    slab(g,moon,x+d*(6+j*3),base,d*(u-6-j*3),-v,9);
+    line(blue[7],2,x+d*(6+j*3),base-2,x+d*(u-2),base-v+4)
+   }
+  }else{
+   // Phoenix feathers curve upwards around an open centre. Two split
+   // tail plumes follow the wing beat instead of covering the talons.
+   const u=x+d*34,v=y-16-lift;
+   poly(flame[0],x,y-6,x+d*22,y-8,u,v-14,u+d*8,v-20,u+d*4,v+5,x+d*24,y+15,x,y+9);
+   for(let j=0;j<3;j++){
+    const a=x+d*(16+j*9),b=y+14-j*6;
+    plume(g,a,b,22+j*5+lift,9,d*(6+j*2));
+    line(flame[6],2,x+d*5,y+5,a,b-3,a+d*3,b-14)
+   }
+   line(bronze[2],7,x,y+2,x+d*15,y+10,x+d*26,y+18-lift*.22);
+   line(flame[5],4,x,y+1,x+d*15,y+9,x+d*25,y+17-lift*.22)
+  }
+  ball(p,x+d*6,y+2,10,8);
+  line(bronze[6],2,x-d*2,y,x+d*5,y+5,x+d*13,y+1)
+ }
  function wombat(g,s){
   const {ball,line,box,tube,poly,eye,gem}=g;
   const {f,b,step,lean,back,front,atk,down,blink,silk,metal,accent,skin,evo}=s;
   const y=-46+b,head=lean+(front||back?0:3),cl=step/2;
+  wombatMantle(g,s,y);
   // Heavy boots and the two joined, wind-pulled folds of the scarf.
   for(let d of [-1,1]){
    const x=d*10+d*step*.6,heel=-5-Math.max(0,d*step*.45);
@@ -42,6 +171,7 @@ const guardianArt=(()=>{
   ball(ink,-14+lean,y+18,11,11);ball(metal,-14+lean,y+17,10,10);
   line(metal[6],2,-23+lean,y+16,-18+lean,y+12,-10+lean,y+13,-6+lean,y+18);
   ball(fur,-16+lean,y+26,6,5,1);gem(accent,-15+lean,y+18,3);
+  if(evo===0)bastion(g,s,y+2);
   ball(silk,lean,y+12,19,7);line(silk[5],2,-14,y+13,3,y+17,14,y+13);gem(bronze,lean+5,y+17,3);
   for(let d of [-1,1]){
    const x=head+15*d;
@@ -74,9 +204,53 @@ const guardianArt=(()=>{
  const crests=[[steel,flame,honey],[moon,jade,flame],[blue,moon,flame],
   [fern,moon,shade],[fern,shade,jade],[honey,moon,steel],[ruby,flame,shade],
   [jade,honey,fern],[moon,bronze,blue],[shade,jade,flame]];
+ function starterCrest(g,id,s,x,y){
+  const {box,ball,poly,line,gem}=g,p=s.metal;
+  if(id===0){
+   if(s.evo===0){
+    ball(p,x,y+1,15,9);
+    box(p[1],x-16,y+1,33,5);box(p[6],x-15,y+1,30,2);
+    line(bronze[5],4,x,y-7,x,y+4);
+    for(const d of [-1,1])box(bronze[6],x+d*10-1,y+3,2,2)
+   }else if(s.evo===1){
+    plume(g,x-4,y+2,24+2*Math.sin(s.phase),10,-6);
+    line(steel[2],6,x-13,y+1,x,y+5,x+13,y+1);
+    line(flame[5],2,x-11,y,x,y+3,x+11,y)
+   }else{
+    for(const d of [-1,1])slab(g,honey,x+d*12,y+6,d*17,-19,7);
+    line(fern[4],5,x-12,y+2,x,y+5,x+12,y+2)
+   }
+  }else if(id===1){
+   if(s.evo===0){
+    line(steel[1],6,x-14,y-3,x,y+4,x+14,y-3);
+    line(p[6],2,x-14,y-5,x,y+2,x+14,y-5)
+   }else if(s.evo===1){
+    for(let j=0;j<3;j++){
+     poly(p[3],x-6,y+4,x-32+j*4,y-18+j*8,x-18,y+3);
+     line(p[6],2,x-7,y+3,x-29+j*4,y-16+j*8)
+    }
+    line(p[4],4,x-14,y+2,x+13,y+2)
+   }else{
+    for(let d=-1;d<2;d++)slab(g,bronze,x+d*8,y+6,d*6,d?-11:-18,5);
+    line(flame[5],3,x-12,y+3,x+12,y+3)
+   }
+  }else{
+   if(s.evo===0){
+    line(p[1],7,x-17,y-6,x-5,y+4,x+11,y+3);
+    line(p[6],3,x-18,y-8,x-5,y+2,x+10,y+1)
+   }else if(s.evo===1){
+    for(let d=-1;d<2;d++)slab(g,moon,x+d*5,y+4,5*d,d?-14:-24,4)
+   }else{
+    plume(g,x-4,y+4,26,11,-7+Math.sin(s.phase)*3);
+    line(bronze[5],4,x-13,y+3,x+11,y+3)
+   }
+  }
+  gem(s.accent,x,y+3,3)
+ }
  function regalia(g,id,s,x,y){
   const {line,poly,gem}=g,p=s.metal,a=s.accent;
   if(s.evo<0)return;
+  if(id<3)return starterCrest(g,id,s,x,y);
   if(s.evo===0){
    // Riveted circlet with swept-back, hammered leaf guards.
    for(let d of [-1,1]){
@@ -111,12 +285,13 @@ const guardianArt=(()=>{
   }
  }
  function wing(g,x,y,side,p,s){
+  if(s.evo>=0)return flight(g,s,x,y,side);
   const lift=9*Math.sin(s.phase)+(s.atk*20)+s.down*20,d=side;
   for(let i=0;i<6;i++){
-   const dx=x+d*(33-i*3),dy=y-lift+6*i-4,shade=s.evo===2?flame:p;
+   const dx=x+d*(33-i*3),dy=y-lift+6*i-4;
    g.poly(ink,x,y-6,dx,dy-1,dx-5*d,dy+5,x,y+14);
-   g.poly(shade[6-i%3],x,y-5,dx-d,dy,dx-6*d,dy+4,x,y+11);
-   g.line(shade[7],1,x,y+i,dx-3*d,dy)
+   g.poly(p[6-i%3],x,y-5,dx-d,dy,dx-6*d,dy+4,x,y+11);
+   g.line(p[7],1,x,y+i,dx-3*d,dy)
   }
   g.ball(s.silk,x+d*4,y,9,7);g.line(bronze[6],2,x-5*d,y,x+3*d,y+4,x+11*d,y+2)
  }
@@ -163,6 +338,7 @@ const guardianArt=(()=>{
    line(silk[4],4,-9,base-5,-22,base+2+wind,-30,base+4+wind);
    line(silk[6],1,-8,base-8,-26,base+wind)
   }
+  if(roo&&s.evo>=0)rooMantle(g,s,base,ear);
   if(bird)wing(g,lean+9,base,1,fur,s);
   ball(fur,lean,base+2,plat?20:16,15,2);
   ball(back?silk:metal,lean,base+3,15,12);
