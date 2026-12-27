@@ -256,11 +256,13 @@ const guardianArt=(()=>{
   regalia(g,id,s,x,y-14)
  }
 
+ const turns=new WeakMap();
+ const cadence=[11,13,15,10,9,10,16,14,13,14];
  function state(id,t,walking,p){
   const dead=p.dead||0,cast=p.cast||0;
-  const action=dead?'fall':p.won?'win':p.ascend?'rise':p.dash>0?'dodge':p.flash>.08?'hit':cast>0?'cast':p.swing>0?'strike':walking?'run':'idle';
-  const speed=action==='idle'?3:[11,13,15,10,9,10,16,14,13,14][id];
-  const part={fall:dead,win:p.won,rise:1-p.ascend/1.1,dodge:1-p.dash/.19,hit:1-p.flash/.22,cast:1-cast/.45,strike:1-p.swing/.23};
+  const action=dead?'fall':p.won?'win':p.ascend?'rise':p.dash>0?'dodge':p.flash>.08?'hit':p.flash>0?'stagger':cast>0?'cast':p.swing>0?'strike':walking?'run':'idle';
+  const speed=action==='idle'?3:cadence[id];
+  const part={fall:dead,win:p.won,rise:1-p.ascend/1.1,dodge:1-p.dash/.19,hit:(.22-p.flash)/.14,stagger:1-p.flash/.08,cast:1-cast/.45,strike:1-p.swing/.23};
   let f=part[action]===undefined?Math.floor(t*speed)%8:clamp(Math.floor(part[action]*8),0,7);
   if(p.coarse)f&=6;
   const vertical=Math.abs(p.dy)>.76&&!['strike','cast'].includes(action);
@@ -272,7 +274,7 @@ const guardianArt=(()=>{
   const atk=action==='strike'?Math.sin(Math.PI*(f+1)/9):action==='cast'?[.15,.45,.9,1,1,.84,.6,.3][f]:action==='win'?f/8:action==='rise'?Math.sin(Math.PI*f/7):0;
   const down=action==='fall'?f/7:0;
   const b=Math.round((action==='run'?-2*Math.abs(Math.sin(phase)):Math.sin(phase))+(action==='hit'?3:action==='dodge'?7:action==='cast'?f<2?4:-3:0)+down*12-(action==='rise'?atk*8:0));
-  const lean=action==='hit'?-Math.max(1,6-f):action==='dodge'?6:action==='fall'?-6*down:Math.round(atk*(id===6?8:3));
+  const lean=action==='hit'?-Math.max(2,6-f):action==='stagger'?Math.round(-2+2*f/7):action==='dodge'?6:action==='fall'?-6*down:Math.round(atk*(id===6?8:3));
   const angle=action==='strike'?[.15,.54,1.11,1.56,1.82,1.38,.87,.56][f]:action==='cast'?[-.08,-.08,1.71,1.85,1.63,1.17,.84,.62][f]:action==='win'?.1:.48+step*.019;
   const metal=skin?bronze:evo>=0?crests[id][evo]:[bronze,bark,blue,bark,fern,bronze,steel,honey,steel,steel][id];
   return {f,b,step,lean,atk,down,angle,action,phase,front:facing==='front',back:facing==='back',blink:action==='idle'&&f===7||down>.4,
@@ -286,10 +288,16 @@ const guardianArt=(()=>{
  function draw(c,id,e,x,y,size,t,walk,dir,p={}){
   if(!painters[id])return false;
   const a=state(id,t,walk,p),skin=!!p.skin;
+  if(p.anchor){
+   const prior=turns.get(p.anchor);
+   if(!prior||prior.dir!==dir||t<prior.time)turns.set(p.anchor,{time:t,dir,changed:!!prior});
+   const now=turns.get(p.anchor);
+   if(now.changed&&t-now.time<.068&&a.action==='run'&&a.facing==='side')a.facing='front'
+  }
   const img=frame(id,e>=0&&e<3?e:-1,skin,a);
   c.save();
   if(p.dead)c.globalAlpha*=Math.min(1,(1-p.dead)*3);
   blit(c,img,x,y,size/[65,71,75,51,62,56,61,61,76,62][id],dir);c.restore();return true
  }
- return {draw,state,frame}
+ return {draw,state,frame,cadence}
 })();

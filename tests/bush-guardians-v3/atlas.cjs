@@ -31,7 +31,7 @@ fs.mkdirSync(out,{recursive:true});
      const img=guardianArt.frame(i,k>=5?k%4-1:-1,false,{f:2,action,facing:k===9?'back':'side'});
      BushArt.blit(c,img,k*116+58,i*89+84,.88,1)
     }
-    for(const action of ['idle','run','strike','cast','dodge','hit','rise','win','fall']){
+    for(const action of ['idle','run','strike','cast','dodge','hit','stagger','rise','win','fall']){
      for(const facing of ['side','front','back']){
       for(let f=0;f<8;f++){
        const evo=f%4-1,img=guardianArt.frame(i,evo,false,{f,action,facing});

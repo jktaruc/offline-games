@@ -157,7 +157,7 @@ function actor(r,h,t){
  if(p.inv>0||p.wards)circle(x,y-14,24,p.inv>0?'#fff3a7':'#98edff97',p.inv>.5?2:1);
  if(p.flash>0&&Math.sin(t*60)>0)ctx.globalAlpha=.42;
  const cast=r.effects.find(f=>f.kind==='cast'),rise=r.effects.find(f=>f.kind==='ascend');
- formSprite(ctx,h.index,r.evo,x,y,s,t,p.walk,dir,{dy:p.dy,coarse:!profile.settings.quality,cast:cast?.t,ascend:rise?.t,flash:p.flash,won:r.phase==='won'?finishProgress:0,skin:r.skin,swing:p.swing,dash:p.dash,rage:p.rage,dead:r.phase==='lost'?finishProgress:0,low:p.hp<4});
+ formSprite(ctx,h.index,r.evo,x,y,s,t,p.walk,dir,{anchor:p,dy:p.dy,coarse:!profile.settings.quality,cast:cast?.t,ascend:rise?.t,flash:p.flash,won:r.phase==='won'?finishProgress:0,skin:r.skin,swing:p.swing,dash:p.dash,rage:p.rage,dead:r.phase==='lost'?finishProgress:0,low:p.hp<4});
  ctx.globalAlpha=1;
  if(r.evo>=0){
   let c=['#ffaa41','#87f8bf','#bcacff'][r.evo];for(let i=0;i<3;i++)shine(x+Math.sin(t*3+i*2)*15,y-6-(t*13+i*9)%25,2,c);
@@ -190,7 +190,14 @@ function draw(r,settings){
  let marginX=clamp(157*VW/innerWidth-48,28,142),marginY=clamp(185*VH/innerHeight-44,40,140);
  let cam={x:Math.round(clamp(p.x-VW/2,-marginX,Math.max(-marginX,W-VW+marginX))),y:Math.round(clamp(p.y-VH*.51,-marginY,Math.max(-marginY,H-VH+marginY)))};
  const boss=r.activeBoss&&r.mobs.find(e=>e.boss);
- if(boss&&boss.y<p.y)cam.y=Math.round(clamp(cam.y-Math.min((p.y-boss.y)*.67,VH*.24),-marginY,H-VH+marginY));
+ if(boss&&boss.y<p.y){
+  // Give the crown a little headroom below the two HUD rows. Limit the
+  // shift so that a distant boss cannot push the hero into the thumb zone.
+  const safeTop=(innerHeight<=500?85:innerWidth<600?168:145)*VH/innerHeight;
+  const crown=boss.y-boss.size*1.08-safeTop;
+  const aim=cam.y-(p.y-boss.y)*.67;
+  cam.y=Math.round(clamp(Math.max(cam.y-VH*.24,Math.min(aim,crown)),-marginY,H-VH+marginY))
+ }
  if(VW>W+2*marginX)cam.x=(W-VW)>>1;
  if(VH>H+2*marginY)cam.y=(H-VH)>>1;
  if(settings.shake&&r.shake>0){cam.x+=Math.round(Math.sin(t*86)*2);cam.y+=Math.round(Math.cos(t*70)*2)}
