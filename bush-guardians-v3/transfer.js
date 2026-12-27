@@ -60,8 +60,6 @@ function parseProgress(text){
   for(const key of ['mobs','bullets','zones','drops','effects','fields','quakes','tiles','objects','pals','choices','clears','compTime'])requireValid(Array.isArray(r[key]));
   requireValid(r.mobs.every(m=>m&&enemies[m.kind])&&r.choices.every(k=>gifts[k])&&Object.keys(r.buffs).every(k=>gifts[k]));
   if(r.wildRivals)requireValid(validTracks(r.wildRivals)&&Number.isFinite(r.wildRivals.next)&&count(r.wildRivals.call));
-  const block=r.wildRivals?.alphaBlock;
-  if(block!==undefined)requireValid(block===-1||count(block)&&block<=alphaBlock(r));
   for(const m of r.mobs)if(m.hunt||hunterKinds.has(m.kind)){
    requireValid(r.wildRivals&&normal(m.hunt)&&hunterKinds.get(m.kind)===r.hero&&[1,-1].includes(m.hunt.side)&&count(m.hunt.group));
    requireValid([m.hunt.homeX,m.hunt.homeY,m.hunt.rest,m.cast,m.dash,m.warn,m.aim].every(Number.isFinite));
@@ -88,7 +86,7 @@ function transferMenu(close){
  let backup='';
  try{backup=localStorage.getItem(previousKey)}catch(e){}
  const data=exportProgress(profile);
- const html=stack('<div class="transferinfo">'+summary(profile)+'</div><p>Save a copy on this device. In the other version, open Settings → Transfer save and choose the same file.</p>'+
+ const html=stack('<div class="transferinfo">'+summary(profile)+'</div><p>This preview has a separate save. Save a copy on this device. In the other version, open Settings → Transfer save and choose the same file.</p>'+
   primary('Export save','export')+'<label for="readSave">Import a Bush Guardians save</label><input class="portable" type="file" id="readSave" data-ronin-native accept=".json,application/json">'+
   '<details><summary>Use copy and paste instead</summary><textarea class="portable" id="transferCode" aria-label="Save text" data-ronin-native spellcheck="false" placeholder="Paste a save here"></textarea>'+flex(button('Copy save','copy','minor mini transferbtn')+button('Read text','read','minor mini transferbtn'))+'</details>'+
   '<div role="status" class="transferinfo" id="transferInfo"></div>'+(backup?button('Review previous save','undo'):'')+button('Done','done'));
@@ -97,7 +95,7 @@ function transferMenu(close){
  function review(text){
   if(page!=='transfer')return;
   let incoming;
-  try{incoming=parseProgress(text)}catch(e){info('This file could not be read. Choose a save exported by Bush Guardians v2.4, v2.5, v2.6, v2.7, v2.8, v2.9, v2.10 or v3.0. Your progress is unchanged.');return}
+  try{incoming=parseProgress(text)}catch(e){info('This file could not be read. Choose a save exported by Bush Guardians v2.4, v2.5, v2.6, v2.7, v2.8, v2.9, v2.11 or v3.0. Your progress is unchanged.');return}
   const body=stack('<p>Current game</p><div class="transferinfo">'+summary(profile)+'</div><p>Incoming game</p><div class="transferinfo">'+summary(incoming)+'</div><p>Importing will replace this browser’s progress. You can restore the previous save here.</p>'+primary('Import this save','confirm')+button('Cancel','cancel'));
   popup('confirmImport','Review save',body,{cancel:again,confirm:()=>{
    try{commitProgress(incoming)}catch(e){notify('Unable to store the save. Clear some device space and try again.');return}

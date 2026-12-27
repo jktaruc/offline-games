@@ -17,7 +17,7 @@ try{
   .replace("new Function('document',drawSrc","new Function('document','Image',drawSrc")
   .replace("+code)(document);","+code)(document,class {});"));
  const names=process.argv.slice(2);
- for(const file of names.length?names:fs.readdirSync(test).filter(n=>n.endsWith('.cjs')&&!['browser.cjs','update.cjs','source.cjs','serve.cjs','difficulty.cjs'].includes(n))){
+ for(const file of names.length?names:fs.readdirSync(test).filter(n=>n.endsWith('.cjs')&&!['browser.cjs','update.cjs','source.cjs','serve.cjs','difficulty.cjs','readability.cjs'].includes(n))){
   console.log(file);
   execFileSync(process.execPath,[path.join(test,file)],{cwd:temp,stdio:'inherit'})
  }

@@ -135,60 +135,19 @@ for(const end of ['kill','time','wave']){
 }
 console.log('Species tactics, recruitment and weekly exclusions, alphas, journal totals, Assist and all three seed returns passed.');
 
-// v2.10 keeps each old delay (including Assist scaling) and adds four seconds.
+// Keep released v2.11 rival health and spawn intervals, including Assist.
 for(let hero=0;hero<10;hero++){
- assert.deepEqual(enemies[names[hero]].slice(2),[8,54,35,13]);
+ assert.deepEqual(enemies[names[hero]].slice(2),[4,54,35,13]);
  for(const assist of [false,true]){
   const {r,e,mate}=encounter(hero,1,assist);
-  const hp=8*1.058*(mate?.79:1);
+  const hp=4*1.058*(mate?.79:1);
   assert.equal(e.max,hp);assert.equal(e.hp,hp);
   if(mate)assert.equal(mate.max,hp);
-  const due=3+(mate?2.4:1.25)*(assist?1.7:1)+4;
+  const due=3+(mate?2.4:1.25)*(assist?1.7:1);
   assert.equal(r.wildRivals.next,due);
   r.mobs=[];
   r.clock=due-.001;const seed=r.seed;assert.equal(spawnRivals(r,2),0);
   assert.equal(r.seed,seed);assert.equal(drawAt(r,.7),mate?2:1)
  }
 }
-function alphaWave(p,wave){
- const r=p.run;r.wave=wave;startWave(r);r.clock=3;
- if(!r.wildRivals.faced){spawnRivals(r,2);r.mobs=[]}
- assert.equal(drawAt(r,.90),2);
- return r.mobs[0]
-}
-for(const mode of ['story','quick','wild','legend','endless']){
- const p=fresh();assign(p);
- const r=p.run=newRun(1,mode,p,155);
- for(const wave of mode==='quick'?[2]:mode==='endless'?[2,5,10,15,20,25]:[2,5,10,15]){
-  const alpha=alphaWave(p,wave);
-  assert(alpha.elite);assert.equal(r.wildRivals.alphaBlock,Math.floor(wave/5));
-  assert(Math.abs(alpha.max/r.mobs[1].max-1.9*.81)<1e-10);
-  assert.equal(r.mobs.filter(e=>e.elite).length,1);
-  if(wave%2===0)defeat(r,alpha); // Escapes also consume the slot.
-  r.mobs=[];
-  const saved=exportProgress(p);
-  for(const copy of [p,parseProgress(saved),JSON.parse(JSON.stringify(p))]){
-   copy.run.mobs=[];
-   assert.equal(drawAt(copy.run,.90),2);
-   assert(copy.run.mobs.every(m=>!m.elite&&!m.hunt.thief));
-   assert(!alphaWave(copy,wave+1).elite)
-  }
- }
-}
-{
- const {p,r}=encounter(0,2);r.mobs=[];
- drawAt(r,.9);const old=r.mobs[0];old.max*=.5;old.hp=old.max-1;
- delete r.wildRivals.alphaBlock;
- const copy=parseProgress(exportProgress(p)).run;
- assert.deepEqual(copy.mobs[0],old);
- copy.mobs=[];drawAt(copy,.9);assert(!copy.mobs[0].elite);
- copy.wave=5;startWave(copy);drawAt(copy,.9);assert(copy.mobs[0].elite);
- for(const invalid of [-2,2.5,9,null,'1']){
-  r.wildRivals.alphaBlock=invalid;assert.throws(()=>parseProgress(exportProgress(p)))
- }
- delete r.wildRivals;r.mobs=[];
- const legacy=parseProgress(exportProgress(p)).run;
- assert.equal(spawnRivals(legacy,2),0);
- legacy.wave=3;startWave(legacy);legacy.clock=3;assert.equal(spawnRivals(legacy,2),1)
-}
-console.log('v2.10 health, all ten gaps, Assist, alpha limits, Endless rollover, exports, reloads and old runs passed.');
+console.log('v2.11 rival health and timing match for all guardians with Assist on and off.');
