@@ -4,6 +4,16 @@
 const BushArt=(()=>{
  const cells=new Map(),models={},limit=156;
  const ink='#1c1223',ivory='#fff4cd',spark='#fffddd',round=Math.round;
+ // Local 32-bit colour lookup avoids thousands of Canvas state switches and
+ // a GPU readback when baking new art. The palettes contain opaque sRGB only.
+ const colours=new Map(),probe=new Uint32Array(1),rgba=new Uint8Array(probe.buffer);
+ function pigment(col){
+  if(!colours.has(col)){
+   const v=parseInt(col.slice(1),16);
+   rgba[0]=v>>16;rgba[1]=v>>8;rgba[2]=v;rgba[3]=255;colours.set(col,probe[0])
+  }
+  return colours.get(col)
+ }
  const ramp=s=>s.split(' ').map(k=>'#'+k);
  const bronze=ramp('35182a 572933 8d4936 b96838 da9140 f2b752 ffe397 fff8d6');
  const steel=ramp('13152c 22233a 333653 565b76 7d89a4 abc4d5 e0f3f4 fffcd4');
@@ -22,8 +32,14 @@ const BushArt=(()=>{
   }else a=document.createElement('canvas');
   a.width=w;a.height=h;a.foot=foot;
   const c=a.getContext('2d'),ox=w>>1;
+  const pixels=new Uint32Array(w*h);
   function box(col,x,y,dx=1,dy=1){
-   c.fillStyle=col;c.fillRect(ox+round(x),foot+round(y),round(dx),round(dy))
+   const left=ox+round(x),top=foot+round(y),right=Math.min(w,left+round(dx)),bottom=Math.min(h,top+round(dy));
+   if(right<=0||left>=w)return;
+   const tone=pigment(col);
+   for(let row=Math.max(0,top);row<bottom;row++){
+    for(let k=row*w+Math.max(0,left),end=row*w+right;k<end;k++)pixels[k]=tone
+   }
   }
   function ball(col,x,y,rx,ry=rx,grain=0){
    x=round(x);y=round(y);rx=Math.max(1,round(rx));ry=Math.max(1,round(ry));
@@ -75,12 +91,12 @@ const BushArt=(()=>{
    box(ivory,x-1,y-size+1,2,2)
   }
   paint({box,ball,line,poly,tube,gem,eye});
-  const data=c.getImageData(0,0,w,h),pixels=new Uint32Array(data.data.buffer);
+  const edgeInk=pigment('#231326');
   // Fill an exterior keyline from the four-connected body mask in one pass.
   const edge=c.createImageData(w,h),raw=new Uint32Array(edge.data.buffer);
   for(let j=w+1;j<pixels.length-w-1;j++){
    if(pixels[j])raw[j]=pixels[j];
-   else if(pixels[j-1]||pixels[j+1]||pixels[j-w]||pixels[j+w])raw[j]=0xff261323
+   else if(pixels[j-1]||pixels[j+1]||pixels[j-w]||pixels[j+w])raw[j]=edgeInk
   }
   c.putImageData(edge,0,0);cells.set(key,a);return a
  }
