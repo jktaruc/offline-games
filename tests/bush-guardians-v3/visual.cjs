@@ -16,10 +16,11 @@ fs.mkdirSync(out,{recursive:true});
  const stats=await page.evaluate(()=>({ua:navigator.userAgent,load:performance.getEntriesByType('navigation')[0].loadEventEnd,quality:profile.settings.quality}));
  const size=async(width,height)=>{await page.setViewportSize({width,height});await page.waitForFunction(w=>innerWidth===w,width)};
  const scene=async(name,hero=0,wave=1,time=5.85,evo=-1,ability=false,route='',mode='story')=>{
-  let info=await page.evaluate(({hero,wave,time,evo,ability,route,mode})=>{
+  let info=await page.evaluate(async({hero,wave,time,evo,ability,route,mode})=>{
    const r=run=profile.run=newRun(hero,mode,profile,399);r.wave=wave;r.evo=evo;
    if(route)r.travel.pending=route;
    compute(r);startWave(r);
+   if(typeof daylight!=='undefined')await daylight.load(r.region).decode();
    for(let j=0;j<Math.round(time*60);j++)step(r,1/60,.1,0);
    if(ability){special(r);for(let j=0;j<8;j++)step(r,1/60,0,0)}
    enterRun();updateHUD();draw(r,profile.settings);

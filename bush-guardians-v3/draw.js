@@ -185,7 +185,7 @@ function draw(r,settings){
  let t=r.total,p=r.p,h=heroes[r.hero];
  const route=r.travel?.active?.kind;
  if(biome!==r.region||!arena||arena.route!==route){arena=null;biome=r.region;arena=daylight.ground(biome,route)}
- if(!arena.painted&&!route&&daylight.load(biome)?.naturalWidth)arena=daylight.ground(biome,route);
+ if(!arena.painted&&daylight.load(biome)?.naturalWidth)arena=daylight.ground(biome,route);
  let marginX=clamp(157*VW/innerWidth-48,28,142),marginY=clamp(185*VH/innerHeight-44,40,140);
  let cam={x:Math.round(clamp(p.x-VW/2,-marginX,Math.max(-marginX,W-VW+marginX))),y:Math.round(clamp(p.y-VH*.51,-marginY,Math.max(-marginY,H-VH+marginY)))};
  const boss=r.activeBoss&&r.mobs.find(e=>e.boss);
@@ -195,6 +195,7 @@ function draw(r,settings){
  if(settings.shake&&r.shake>0){cam.x+=Math.round(Math.sin(t*86)*2);cam.y+=Math.round(Math.cos(t*70)*2)}
  ctx.save();ctx.translate(-cam.x,-cam.y);daylight.base(arena);if(settings.quality)arena.decor(ctx,t,cam,VW,VH);
  biomeLife(ctx,r.region,cam,VW,VH,t,settings.quality,false);showTerrain(r,t,settings.quality);
+ scenery.atmosphere(r,t,settings.quality,cam,arena.trees);
  if(r.bush)livingGround(r,t,cam,settings.quality);
  if(r.trial)trialDraw(r,t,cam);
  drawTrail(ctx,r,settings.trail,settings.quality);

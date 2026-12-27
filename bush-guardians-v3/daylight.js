@@ -1,6 +1,6 @@
 'use strict';
 const daylight=(()=>{
- const names=['grove.png'],images=[],lights=new Map();
+ const names=['grove.webp','range.webp','marsh.webp','vale.webp'],images=[],lights=new Map();
  function load(index){
   if(!names[index])return;
   if(!images[index]){
@@ -11,18 +11,18 @@ const daylight=(()=>{
  load(0);
  function ground(index,route){
   const img=load(index);
-  if(!img?.naturalWidth||route)return makeArena(index,W,H,route);
-  const canvas=document.createElement('canvas');
-  canvas.width=W+296;canvas.height=H+296;
-  const pen=canvas.getContext('2d');
-  pen.imageSmoothingEnabled=false;
-  pen.fillStyle='#0a1d26';pen.fillRect(0,0,canvas.width,canvas.height);
-  pen.translate(148,148);
-  pen.drawImage(img,-148,-148,W+296,H+296);
-  pen.fillStyle='#040915b8';pen.fillRect(-148,-148,W+296,H+296);
-  pen.drawImage(img,-49,-46,W+98,H+92);
-  scenery.bed(pen,index);
-  return {pad:148,canvas,route,painted:true,decor(){},trees:scenery.trees(index)}
+  if(!img?.naturalWidth)return makeArena(index,W,H,route);
+  // Keep the illustrated frame in reach of the camera. Continue the outer
+  // pixels by reflection on both axes to cover full tablet overscan.
+  const floor=makeArena(index,W,H,route,pen=>{
+   const w=W+98,h=H+92;
+   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    pen.save();pen.translate(-49+(i>0?2*w:0),-46+(j>0?2*h:0));
+    pen.scale(i?-1:1,j?-1:1);pen.drawImage(img,0,0,w,h);pen.restore()
+   }
+   scenery.bed(pen,index)
+  });
+  floor.painted=true;floor.trees=scenery.trees(index);return floor
  }
  function base(arena){
   if(arena.painted)ctx.drawImage(arena.canvas,-148,-148,W+296,H+296);
