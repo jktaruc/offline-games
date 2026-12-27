@@ -37,7 +37,7 @@ async function test(){
   assert.equal(await fresh.evaluate(()=>window.sawUpdate),false);
   assert.equal(await fresh.locator('#patch').isHidden(),true);
   const version=await fresh.locator('#offline').textContent();
-  assert.match(version,/v3\.0 Preview$/);
+  assert.match(version,/v3\.0 Preview 7$/);
   console.log('First install',version,'with no update prompt');
   await fresh.close();
   dir=previous;

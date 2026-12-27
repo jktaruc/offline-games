@@ -288,7 +288,10 @@ function draw(r,settings){
  let t=r.total,p=r.p,h=heroes[r.hero];
  const route=r.travel?.active?.kind;
  if(biome!==r.region||!arena||arena.route!==route){arena=null;biome=r.region;arena=daylight.ground(biome,route)}
- if(!arena.painted&&daylight.load(biome)?.naturalWidth)arena=daylight.ground(biome,route);
+ if(!arena.painted&&daylight.ready(daylight.load(biome)))arena=daylight.ground(biome,route);
+ // Endless wraps to the grove. Quick Hunt jumps directly to the Vale boss.
+ if(r.activeBoss&&!miniRun(r)&&(biome<3||r.mode==='endless'))daylight.prepare((biome+1)%4);
+ else if(r.mode==='quick'&&r.wave===3)daylight.prepare(3);
  let marginX=clamp(157*VW/innerWidth-48,28,142),marginY=clamp(185*VH/innerHeight-44,40,140);
  let cam={x:Math.round(clamp(p.x-VW/2,-marginX,Math.max(-marginX,W-VW+marginX))),y:Math.round(clamp(p.y-VH*.51,-marginY,Math.max(-marginY,H-VH+marginY)))};
  const boss=r.activeBoss&&r.mobs.find(e=>e.boss);

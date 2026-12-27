@@ -1,17 +1,30 @@
 'use strict';
 const daylight=(()=>{
  const names=['grove.webp','range.webp','marsh.webp','vale.webp'],images=[],lights=new Map();
+ const retryAt=[],warming=new WeakSet();
  function load(index){
   if(!names[index])return;
-  if(!images[index]){
-   const img=new Image();img.src=names[index];images[index]=img
+  if(!images[index]||retryAt[index]&&performance.now()>=retryAt[index]){
+   const img=images[index]=new Image();
+   retryAt[index]=0;
+   img.onerror=()=>{retryAt[index]=performance.now()+5000};
+   img.src=names[index]
   }
   return images[index]
  }
- load(0);
+ // Header dimensions can arrive long before the last pixels. Never bake
+ // an incomplete WebP into the opaque terrain cache.
+ function ready(img){return img?.complete&&img.naturalWidth>0}
+ function prepare(index){
+  const img=load(index);
+  if(!img||warming.has(img))return;
+  warming.add(img);
+  // Older browsers can finish through the ordinary image load path.
+  if(img.decode)img.decode().catch(()=>{})
+ }
  function ground(index,route){
   const img=load(index);
-  if(!img?.naturalWidth)return makeArena(index,W,H,route);
+  if(!ready(img))return makeArena(index,W,H,route);
   // Keep the illustrated frame in reach of the camera. Continue the outer
   // pixels by reflection on both axes to cover full tablet overscan.
   const floor=makeArena(index,W,H,route,pen=>{
@@ -89,5 +102,5 @@ const daylight=(()=>{
   }
   out.drawImage(stamp.img,Math.round(x)-stamp.a,Math.round(y)-stamp.b)
  }
- return {load,base,ground,shadow,pool}
+ return {load,prepare,ready,base,ground,shadow,pool}
 })();
