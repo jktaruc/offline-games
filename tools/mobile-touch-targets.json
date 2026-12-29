@@ -49,6 +49,7 @@
   "stillwater/index.html": {"surfaces":"#canvas","tap":""},
   "sunny-isle/index.html": {"surfaces":"#cv, #joy, #jump, #ride, #map, #buildbar button","tap":"#hud button","freePage":true},
   "through-wild-eyes/index.html": {"surfaces":"#world, #stick, #controls button, #map","tap":"#toolbar button","freePage":true},
+  "through-wild-eyes-beta/index.html": {"surfaces":"#world, #stick, #controls button, #map","tap":"#toolbar button","freePage":true},
   "through-wild-eyes-v3/index.html": {"surfaces":"#c, #mini, #stickBase, #acts button","tap":"#topR button, #photoBar button","freePage":true},
   "through-wild-eyes-powerhouse/index.html": {"surfaces":"#c, #mini, #stickBase, #acts button","tap":"#topR button, #photoBar button, #journeyBar button, #riverDemo, #mapFlight, #mapControl button","freePage":true},
   "tideborn/index.html": {"surfaces":"#world canvas, #world, #hud[data-place=sea], #hud[data-place=sea] button","tap":"#hud button, #layer button"},

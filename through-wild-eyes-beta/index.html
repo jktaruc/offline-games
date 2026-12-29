@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+<!-- ronin-touch:start -->
+<script type="application/json" id="ronin-touch-config">{"surfaces":"#world, #stick, #controls button, #map","tap":"#toolbar button","freePage":true}</script>
+<script>
+/* Ronin Lab mobile input. No input emulation on normal gestures.
+   Opt into surfaces/controls, never the whole document or a scrollable menu. */
+(() => {
+  'use strict';
+  if (window.RoninMobileInput) return;
+  const native = '[data-ronin-native],input,textarea,select,option,[contenteditable]:not([contenteditable="false"]),[role="textbox"]';
+  const clientResets=new Set();
+  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  const settingsDefaults=Object.freeze({sensitivity:1,camera:1,hand:'left',size:'normal',stick:'dynamic',haptics:false,shake:true});
+  function preferences(game){
+    const key='ronin-mobile-input/v1/'+game;
+    let session={};
+    function get(){
+      let v=session;try{const raw=JSON.parse(localStorage.getItem(key)||'null');if(raw&&typeof raw==='object')v={...raw,...session};}catch{/* storage blocked */}
+      return {...settingsDefaults,
+        sensitivity:Number.isFinite(v.sensitivity)?clamp(v.sensitivity,.65,1.45):1,
+        camera:Number.isFinite(v.camera)?clamp(v.camera,.65,1.45):1,
+        hand:v.hand==='right'?'right':'left',
+        size:['small','normal','large'].includes(v.size)?v.size:'normal',
+        stick:v.stick==='fixed'?'fixed':'dynamic',haptics:v.haptics===true,shake:v.shake!==false};
+    }
+    return {get,set(patch){session={...get(),...patch};const next=get();session=next;try{localStorage.setItem(key,JSON.stringify(next));}catch{/* storage blocked */}return next;}};
+  }
+  function buffer({ttl=125,limit=6,clock=()=>performance.now()}={}){
+    const pending=new Map();
+    ttl=clamp(ttl,30,200);limit=clamp(limit,1,12);
+    const prune=()=>{const now=clock();for(const [k,expires] of pending)if(expires<=now)pending.delete(k);};
+    return {offer(action){prune();pending.delete(action);if(pending.size>=limit)pending.delete(pending.keys().next().value);pending.set(action,clock()+ttl);},
+      peek(action){prune();return pending.has(action);},take(action){prune();return pending.delete(action);},clear(){pending.clear();}};
+  }
+  function joystick(dx,dy,radius,sensitivity=1,dead=.12){
+    const m=Math.hypot(dx,dy);if(!m||radius<=0)return {x:0,y:0};
+    const strength=Math.max(0,(Math.min(1,m/radius)-dead)/(1-dead));
+    const mag=Math.pow(strength,1/clamp(sensitivity,.65,1.45));
+    return {x:dx/m*mag,y:dy/m*mag};
+  }
+  function onReset(fn){clientResets.add(fn);return ()=>clientResets.delete(fn);}
+  function bindPointers(target,{down,move,up,cancel,capture=true}={}){
+    const active=new Map();
+    const finish=(e,reason)=>{const old=active.get(e.pointerId);if(!old)return;active.delete(e.pointerId);(reason?cancel:up)?.(e,reason);};
+    const listeners={
+      pointerdown:e=>{if(e.pointerType==='mouse'&&e.button!==0||active.has(e.pointerId))return;
+        if(down?.(e)===false)return;
+        active.set(e.pointerId,e);
+        if(capture)try{target.setPointerCapture(e.pointerId);}catch{/* unsupported or synthetic */}},
+      pointermove:e=>{if(active.has(e.pointerId))move?.(e);},
+      pointerup:e=>finish(e),pointercancel:e=>finish(e,'cancel'),lostpointercapture:e=>finish(e,'capture-lost'),
+    };
+    for(const [k,v] of Object.entries(listeners))target.addEventListener(k,v);
+    const reset=why=>{for(const e of [...active.values()]){finish(e,why);if(target.hasPointerCapture?.(e.pointerId))try{target.releasePointerCapture(e.pointerId);}catch{}}};
+    const off=onReset(reset);
+    return {get size(){return active.size;},reset,destroy(){off();reset('destroy');for(const [k,v] of Object.entries(listeners))target.removeEventListener(k,v);}};
+  }
+  function engineAdapter(type, options={}){
+    if(!['vanilla','three','phaser','godot'].includes(type))throw new TypeError('Unknown Ronin input adapter');
+    const off=typeof options.release==='function'?onReset(options.release):()=>{};
+    const pointer=options.target&&options.pointer?bindPointers(options.target, options.pointer):null;
+    const dispose=()=>{off();pointer?.destroy();optsEvents?.off?.('shutdown',dispose);};
+    const optsEvents=type==='phaser'&&options.scene?.events;
+    optsEvents?.once?.('shutdown',dispose);
+    return {type,pointer,dispose};
+  }
+  function haptic(prefs,ms=16){
+    if(!prefs?.haptics||document.hidden||typeof navigator.vibrate!=='function')return false;
+    try{return navigator.vibrate(clamp(ms,6,35));}catch{return false;}
+  }
+  async function fullscreen(el=document.documentElement){
+    try{
+      if(document.fullscreenElement){await document.exitFullscreen();return true;}
+      if(el.requestFullscreen){await el.requestFullscreen();return true;}
+    }catch{/* policy or platform denied fullscreen */}
+    return false;
+  }
+  function settingsPanel(host,prefs,fields,onChange,{offerFullscreen=false,title='Mobile input'}={}){
+    if(!host)return null;
+    const pane=document.createElement('details');
+    pane.className='ronin-input-settings';
+    pane.setAttribute('data-ronin-native','');
+    const label=document.createElement('summary');label.textContent=title;pane.append(label);
+    for(const field of fields){
+      const [key,name,values]=field,label=document.createElement('label');
+      label.textContent=name;
+      const control=document.createElement(Array.isArray(values)?'select':'input');
+      control.name=key;
+      if(Array.isArray(values)){
+        for(const [value,text] of values){const opt=document.createElement('option');opt.value=value;opt.textContent=text;control.append(opt);}
+        control.value=prefs.get()[key];
+      }else{
+        control.type=values==='bool'?'checkbox':'range';
+        if(control.type==='checkbox')control.checked=prefs.get()[key];
+        else{control.min='.65';control.max='1.45';control.step='.05';control.value=prefs.get()[key];}
+      }
+      control.addEventListener('change',()=>{
+        const value=control.type==='checkbox'?control.checked:control.type==='range'?+control.value:control.value;
+        onChange?.(prefs.set({[key]:value}));
+      });
+      label.append(control);pane.append(label);
+    }
+    if(offerFullscreen&&document.fullscreenEnabled){
+      const btn=document.createElement('button'),status=document.createElement('small');
+      btn.type='button';btn.textContent='Toggle fullscreen';status.setAttribute('aria-live','polite');
+      btn.addEventListener('click',async()=>{status.textContent=await fullscreen()?'':'Fullscreen is unavailable here.';});
+      pane.append(btn,status);
+    }
+    host.append(pane);return pane;
+  }
+  const gestures = ['gesturestart','gesturechange','gestureend'];
+  function install({surfaces='[data-ronin-play]',tap='[data-ronin-tap]',hold='',freePage=false,onReset}={}) {
+    const style=document.createElement('style'),rules=[];
+    rules.push('html[data-ronin-gesture]{overscroll-behavior:none!important}',
+      'button[data-ronin-down]:not(:disabled):not([aria-disabled="true"]){filter:brightness(.88)}',
+      '.ronin-input-settings{text-align:start;margin:.45rem 0;font:inherit}.ronin-input-settings>summary{cursor:pointer;padding:.45rem 0}.ronin-input-settings>label{display:flex;justify-content:space-between;align-items:center;gap:.65rem;padding:.2rem 0}.ronin-input-settings :is(input,select){max-inline-size:52%}');
+    style.dataset.roninTouch='1';
+    if(freePage)rules.push('html,body{touch-action:auto!important;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}');
+    if(surfaces)rules.push(`:is(${surfaces}){touch-action:none!important;overscroll-behavior:contain;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent}`,
+      `:is(${surfaces}) img,:is(${surfaces}) svg{-webkit-user-drag:none}`);
+    if(tap)rules.push(`:is(${tap}):not(:is(${native})){touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}`);
+    rules.push(`:is(${native}){-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}`);
+    style.textContent=rules.join('\n');
+    document.head.append(style);
+
+    const pointers=new Map(),touches=new Map(),listeners=[];
+    let handlingReset=false,lastTouch=null;
+    const activity=()=>document.documentElement.toggleAttribute('data-ronin-gesture',
+      Array.from(pointers.values()).some(p=>p.k===2&&p.init.pointerType==='touch')||
+      Array.from(touches.values()).some(p=>p.k===2));
+    function pressTarget(target){const b=from(target,'button,[role="button"]');return b&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'?b:null;}
+    const cssNone=window.CSS?.supports?.('touch-action','none')===true;
+    const supportsPointer=typeof PointerEvent==='function';
+    const from=(n,s)=>!!s&&n instanceof Element?n.closest(s):null;
+    function kind(target){
+      if(from(target,native))return 0;
+      return from(target,surfaces)?2:from(target,tap)?1:0;
+    }
+    function listen(target,type,fn,opts=true){
+      target.addEventListener(type,fn,opts);
+      listeners.push(()=>target.removeEventListener(type,fn,opts));
+    }
+    function prevent(e){if(e.cancelable)e.preventDefault();}
+    // Only known hold-only legacy inputs may translate a cancel to a release.
+    // A normal tap, button, editor, attack, joystick or camera never gets a fake click.
+    function legacyRelease(rec){
+      if(!hold||!from(rec.target,hold))return;
+      rec.target.dispatchEvent(new PointerEvent('pointerup',{
+        ...rec.init,bubbles:true,composed:true,buttons:0,button:0
+      }));
+    }
+    function pointerFinish(e,cancel=false){
+      const rec=pointers.get(e.pointerId);
+      if(!rec)return;
+      pointers.delete(e.pointerId);
+      if(rec.pressed&&!Array.from(pointers.values()).some(p=>p.pressed===rec.pressed))rec.pressed.removeAttribute('data-ronin-down');
+      activity();
+      if(cancel)legacyRelease(rec);
+    }
+    if(supportsPointer){
+      listen(document,'pointerdown',e=>{
+        const k=kind(e.target);
+        if(!k)return;
+        const init={pointerId:e.pointerId,pointerType:e.pointerType,isPrimary:e.isPrimary,clientX:e.clientX,clientY:e.clientY,screenX:e.screenX,screenY:e.screenY};
+        const pressed=pressTarget(e.target);
+        pressed?.setAttribute('data-ronin-down','');
+        pointers.set(e.pointerId,{target:e.target,init,k,pressed});
+        activity();
+        if(e.pointerType==='touch')lastTouch={target:e.target,time:performance.now()};
+      });
+      listen(document,'pointerup',e=>pointerFinish(e));
+      listen(document,'pointercancel',e=>pointerFinish(e,true));
+      // Pointer capture may be deliberately released by a sliding pedal. Do not
+      // end the contact here; game-specific binders handle actual capture loss.
+      // The terminal event can arrive off the surface or on another control.
+    }
+    // Track actual touch identifiers independently. Supports engines like Phaser
+    // which listen to touchcancel instead of pointercancel.
+    listen(document,'touchstart',e=>{
+      for(const t of e.changedTouches){
+        const k=kind(t.target);if(!k)continue;
+        touches.set(t.identifier,{t,k});lastTouch={target:t.target,time:performance.now()};
+      }
+      activity();
+    },{capture:true,passive:true});
+    for(const type of ['touchend','touchcancel'])
+      listen(document,type,e=>{for(const t of e.changedTouches)touches.delete(t.identifier);activity();},{capture:true,passive:true});
+    const onlyGameTouches=e=>e.touches?.length>0&&Array.from(e.touches).every(t=>touches.get(t.identifier)?.k===2);
+    if(!cssNone)listen(document,'touchmove',e=>{
+      if(onlyGameTouches(e))prevent(e);
+    },{capture:true,passive:false});
+    // Safari can send native GestureEvents in addition to the ordinary input
+    // stream. Cancel its viewport zoom but never cancel touch/pointer delivery.
+    for(const type of gestures)listen(document,type,e=>{
+      const k=kind(e.target);
+      if(k===2||(!k&&touches.size>=2&&Array.from(touches.values()).every(q=>q.k===2)))prevent(e);
+    },{capture:true,passive:false});
+    listen(document,'contextmenu',e=>{
+      const k=kind(e.target);
+      if(!k)return;
+      const recent=lastTouch&&performance.now()-lastTouch.time<1600&&
+        (lastTouch.target===e.target||lastTouch.target.contains?.(e.target)||e.target.contains?.(lastTouch.target));
+      if(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||(!e.pointerType&&recent))prevent(e);
+    });
+    for(const type of ['dragstart','selectstart'])listen(document,type,e=>{if(kind(e.target))prevent(e);});
+
+    function release(reason='explicit'){
+      if(handlingReset)return;
+      handlingReset=true;
+      try{
+        for(const [id,rec] of [...pointers]){
+          const target=rec.target.isConnected?rec.target:document;
+          target.dispatchEvent(new PointerEvent('pointercancel',{...rec.init,bubbles:true,composed:true,buttons:0,button:-1}));
+          // A disconnected target may not have bubbled through this adapter.
+          pointers.delete(id);rec.pressed?.removeAttribute('data-ronin-down');
+          if(rec.target.hasPointerCapture?.(id)){
+            try{rec.target.releasePointerCapture(id);}catch{/* already released by browser */}
+          }
+        }
+        if(typeof TouchEvent==='function'){
+          const byTarget=new Map();
+          for(const {t} of touches.values()){
+            const target=t.target.isConnected?t.target:document;
+            if(!byTarget.has(target))byTarget.set(target,[]);
+            byTarget.get(target).push(t);
+          }
+          for(const [target,changedTouches] of byTarget){
+            try{target.dispatchEvent(new TouchEvent('touchcancel',{bubbles:true,composed:true,changedTouches,touches:[],targetTouches:[]}));}
+            catch{/* some versions cannot construct TouchEvent; use the reset hook */}
+          }
+        }
+        touches.clear();lastTouch=null;activity();
+        for(const reset of clientResets)try{reset(reason);}catch(error){console.error('Ronin input reset failed',error);}
+        if(typeof onReset==='function')onReset(reason);
+        document.dispatchEvent(new CustomEvent('ronin:input-reset',{detail:{reason}}));
+      }finally{handlingReset=false;}
+    }
+    listen(window,'blur',()=>release('blur'));
+    listen(window,'pagehide',()=>release('pagehide'));
+    listen(document,'visibilitychange',()=>{if(document.hidden)release('hidden');});
+    listen(window,'orientationchange',()=>release('orientation'));
+    return {release,get activePointers(){return pointers.size;},destroy(){release('destroy');for(const remove of listeners)remove();style.remove();}};
+  }
+  const config=document.getElementById('ronin-touch-config');
+  const active=config?install(JSON.parse(config.textContent)):null;
+  window.RoninMobileInput=Object.freeze({install,active,preferences,buffer,joystick,onReset,bindPointers,engineAdapter,haptic,fullscreen,settingsPanel});
+  window.RoninTouch=window.RoninMobileInput;
+})();
+</script>
+<!-- ronin-touch:end -->
+
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#101d32" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Through Wild Eyes</title>
+    <!-- Resolve the shared v2 material loader against its existing asset root. -->
+    <base href="../parramatta-park-v2/" />
+    <link rel="icon" href="data:," />
+    <!-- Keep this recovery view independent of the network and the game scripts. -->
+    <style>
+      body[data-boot] { margin: 0; background: #122039; color: #fff9e4; }
+      body[data-boot] > :not(#boot) { display: none !important; }
+      #boot { position: fixed; inset: 0; display: grid; place-items: center; overflow: auto;
+        padding: 24px; text-align: center; font: 16px/1.5 system-ui, sans-serif; }
+      #boot section { max-width: 22rem; }
+      #boot a { color: #fff9e4; display: block; padding: 12px; }
+      #boot button { min-height: 48px; width: 100%; background: #ffcf48; color: #182f44;
+        font: bold 16px system-ui, sans-serif; border: 0; border-radius: 24px; }
+    </style>
+    <link
+      rel="preload"
+      href="../wild-parramatta-park/barlow.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
+  </head>
+  <body data-boot>
+    <div id="boot">
+      <section>
+        <strong>Through Wild Eyes</strong>
+        <p role="status">Opening the game…</p>
+        <noscript>Enable JavaScript to play. <a href="./">Open the park map</a></noscript>
+        <div hidden>
+          <button type="button" onclick="location.reload()">Retry</button>
+          <a href="./">Open the park map</a>
+        </div>
+      </section>
+    </div>
+    <canvas id="world" aria-label="Wildlife exploration. Drag to look around."></canvas>
+    <section id="menu">
+      <div class="art"></div>
+
+      <h1><small>Through</small>Wild Eyes</h1>
+      <div class="start">
+        <div id="modes" role="group" aria-label="Game mode">
+          <button id="life" aria-pressed="false"><i data-i="feather"></i>Life Story</button>
+          <button id="survival" aria-pressed="false"><i data-i="heart"></i>Survival</button>
+          <button id="adventure" aria-pressed="false"><i data-i="pin"></i>Adventures</button>
+          <button id="living" aria-pressed="true"><i data-i="branch"></i>Living World</button>
+          <button id="roam" aria-pressed="false"><i data-i="wing"></i>Free Roam</button>
+        </div>
+        <p id="modeNote" aria-live="polite"></p>
+        <div class="choose">
+          <button id="cockatoo" class="choice" aria-label="Fly as a sulphur-crested cockatoo">
+            <i data-i="sun"></i><span><small>Sulphur-crested</small>Cockatoo</span
+            ><i data-i="go"></i>
+          </button>
+          <button id="fox" class="choice" aria-label="Fly as a grey-headed flying-fox">
+            <i data-i="moon"></i><span><small>Grey-headed</small>Flying Fox</span
+            ><i data-i="go"></i>
+          </button>
+          <button id="duck" class="choice" aria-label="Swim and fly as a Pacific black duck">
+            <i data-i="duck"></i><span><small>Pacific black</small>Duck</span
+            ><i data-i="go"></i>
+          </button>
+        </div>
+      </div>
+      <button id="book" class="glass" aria-label="Field journal and saves">
+        <i data-i="book"></i><span>Journal</span>
+      </button>
+      <div id="top">
+        <button id="guide" class="glass round" aria-label="How to fly">
+          <i data-i="game"></i>
+        </button>
+        <button class="round glass sound" aria-label="Sound"></button>
+        <button id="settings" class="round glass" aria-label="Settings">
+          <i data-i="tune"></i>
+        </button>
+      </div>
+      <button id="info" aria-label="About and credits">Ronin Lab <i data-i="info"></i></button>
+      <button id="updateNotice" class="glass" hidden>Update ready</button>
+      <div id="loading" role="status" hidden>
+        <strong>Preparing the park</strong><progress max="1" value="0"></progress><span></span>
+      </div>
+      <noscript>Please enable JavaScript to fly.</noscript>
+    </section>
+    <section id="hud" hidden>
+      <div id="readout" class="glass">
+        <div id="state"><i data-i="feather"></i><strong></strong></div>
+        <small
+          ><i data-i="height"></i><span id="alt"></span> m &nbsp;·&nbsp;
+          <span id="vel"></span> km/h</small
+        >
+      </div>
+      <div id="needs" class="glass" role="group" aria-label="Choose what to find" hidden>
+        <button id="food" aria-label="Find food"><i data-i="food"></i><span></span></button>
+        <button id="water" aria-label="Find water"><i data-i="water"></i><span></span></button>
+        <button id="energy" aria-label="Find a resting branch">
+          <i data-i="energy"></i><span></span>
+        </button>
+      </div>
+      <button id="cue" class="glass" hidden>
+        <i id="direction"></i>
+        <span><small id="time"></small><strong id="actionText"></strong></span>
+      </button>
+      <div id="toolbar">
+        <button class="glass" id="camera" aria-label="Switch camera">
+          <i data-i="camera"></i><span>3rd</span>
+        </button>
+        <button class="glass round" id="pause" aria-label="Pause"><i data-i="pause"></i></button>
+      </div>
+      <button id="chapter" class="glass" aria-labelledby="objective progress" hidden>
+        <i data-i="pin"></i><span id="progress"></span
+        ><strong id="objective" aria-live="polite"></strong>
+      </button>
+      <div id="lesson" hidden>
+        <span id="instruction" role="status"></span>
+        <button id="skipLesson" aria-label="Skip introduction">Skip</button>
+      </div>
+      <div id="hint" role="status"></div>
+      <button id="target" aria-label="Fly to marked perch" hidden>
+        <i data-i="branch"></i><span></span>
+      </button>
+      <div id="stick" role="group" aria-label="Steer by dragging">
+        <div class="base">
+          <b></b><b></b><b></b><b></b>
+          <div id="nub"></div>
+        </div>
+      </div>
+      <div id="controls">
+        <button id="perch" class="glass action" aria-label="Perch on nearby branch">
+          <i data-i="branch"></i><span>Perch</span>
+        </button>
+        <button id="land" class="glass action" aria-label="Land on the ground">
+          <i data-i="down"></i><span>Land</span>
+        </button>
+        <button id="sleep" class="glass action" hidden>
+          <i data-i="moon"></i><span>Rest</span>
+        </button>
+        <button id="flap" class="gold action"><i data-i="wing"></i><span>Take off</span></button>
+      </div>
+      <small id="credit"
+        >©
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a> ·
+        GA LiDAR · Mapzen</small
+      >
+    </section>
+    <dialog id="sheet">
+      <button id="close" class="round" aria-label="Close"><i data-i="close"></i></button>
+      <article id="challenge">
+        <div class="routeHeading"><i data-i="heart"></i><span id="challengeAnimal"></span></div>
+        <h2>Survival</h2>
+        <p>
+          Feed, drink and rest at a shelter to complete each day. Watch for heat and headwinds. Each
+          difficulty keeps its own save.
+        </p>
+        <div id="intensities" role="group" aria-label="Survival difficulty"></div>
+        <p id="forecast"></p>
+      </article>
+      <article id="rescued">
+        <div class="routeHeading"><i data-i="branch"></i>Back in shelter</div>
+        <h2>Time to recover</h2>
+        <p id="rescueText"></p>
+        <p>
+          Your needs have been restored at your starting branch. Your journal and best streak are
+          safe.
+        </p>
+      </article>
+      <article id="fieldbook">
+        <div class="routeHeading"><i data-i="book"></i>Across all modes</div>
+        <h2>Field journal</h2>
+        <div id="bookTabs">
+          <button id="birdTab"><i data-i="feather"></i>Cockatoo</button>
+          <button id="foxTab"><i data-i="bat"></i>Flying fox</button>
+          <button id="duckTab"><i data-i="duck"></i>Duck</button>
+        </div>
+        <div id="career"></div>
+        <h3>Species mastery</h3>
+        <div id="skills"></div>
+        <small id="efficiency"></small>
+        <h3 id="habitatTitle"></h3>
+        <div id="areas" class="tags"></div>
+        <h3>Achievements</h3>
+        <div id="awards" class="tags"></div>
+        <section id="transfer">
+          <h3>Local save</h3>
+          <div id="fileActions">
+            <button id="exportSave">Export save</button><button id="importSave">Import save</button>
+          </div>
+          <input type="file" accept=".json,application/json" id="saveFile" hidden />
+          <small id="fileStatus" role="status"></small>
+          <button id="replaceSave" hidden>Replace local save and reload</button>
+        </section>
+      </article>
+      <article id="briefing">
+        <div class="routeHeading"><i id="routeIcon"></i><span id="routeStatus"></span></div>
+        <h2 id="routeTitle"></h2>
+        <p id="story"></p>
+        <ol id="steps"></ol>
+        <p id="nextTip"></p>
+      </article>
+      <article id="finish">
+        <div class="routeHeading">
+          <i data-i="feather"></i><span id="finishCaption">Adventure complete</span>
+        </div>
+        <h2 id="endingTitle"></h2>
+        <p id="ending"></p>
+        <div id="results"></div>
+        <button id="again" class="secondary">
+          <i data-i="branch"></i><span id="nextRun">Fly another route</span>
+        </button>
+      </article>
+      <article id="tips">
+        <h2>How to fly</h2>
+
+        <p>
+          <i data-i="wing"></i
+          ><span
+            ><strong>Hold to climb.</strong> A cockatoo springs up. A flying fox drops first to open
+            its wings. Release to glide.</span
+          >
+        </p>
+        <p>
+          <i data-i="game"></i
+          ><span
+            ><strong>Steer with the stick.</strong> Pull up to climb, down to dive. Drag the scenery
+            to look around. Tap the camera to change views.</span
+          >
+        </p>
+        <p>
+          <i data-i="branch"></i
+          ><span
+            ><strong>Tap a gold branch</strong> or use Perch or Hang. The cockatoo can also land on
+            dry ground. Return guides the flying fox to the nearest roost. Flap to cancel.</span
+          >
+        </p>
+        <p>
+          <i data-i="food"></i
+          ><span
+            ><strong>Living World</strong> adds a clock and needs. Tap the food, water or energy
+            icon to choose a destination. Follow the arrow and tap the gold prompt to approach or
+            feed. In Living World and Survival, tap the selected food icon again to follow
+            foragers. Their trees give extra food and refill twice as fast. Free Roam has no needs.</span
+          >
+        </p>
+        <p>
+          <i data-i="duck"></i><span><strong>Duck</strong> in all five modes. Push the stick up to paddle, or tap Plants to paddle towards food. Tap Dabble at a patch. Use Take off on open water and Land to splash down. Tap the water icon to drink. Stay on water while ducklings follow. In a story or adventure tap the gold prompt for the next action.</span>
+        </p>
+        <small
+          >In Life Story, Survival and Adventures, tap your objective to track it again. Tap the
+          arrow to face it before take-off or steer towards it in flight. Press G on a keyboard to
+          track your objective.<br /><br />WASD or arrows to steer · Space to flap · L to land or
+          return · P for a branch · C for camera · E to interact · R to rest · 1–3 to track · Esc to
+          pause</small
+        >
+      </article>
+      <article id="controlsPage">
+        <h2>Flight settings</h2>
+        <section class="offlinePanel">
+          <small id="offlineStatus" role="status">Checking offline files…</small>
+          <button id="applyBuild" class="secondary" hidden>Save and update</button>
+          <button id="repairBuild" class="secondary" hidden>Retry download</button>
+        </section>
+        <label
+          >Graphics<select id="quality">
+            <option value="0">Low</option>
+            <option value="1">Medium</option>
+            <option value="2">High</option>
+            <option value="3">Ultra</option>
+          </select></label
+        >
+        <small id="qualityNote">Choose Low for a lighter start.</small>
+        <label>Steering<input type="range" id="sensitivity" min=".5" max="1.6" step=".1" /></label>
+        <label>Simple display<input type="checkbox" id="simple" /></label>
+        <label>Left-handed actions<input type="checkbox" id="left" /></label>
+        <label>Reduced camera motion<input type="checkbox" id="reduced" /></label>
+        <button class="secondary" id="replayLessons">Replay introductions in Living World</button>
+        <button class="secondary sound"></button>
+      </article>
+      <article id="atlas">
+        <h2>Flight area</h2>
+        <canvas
+          id="map"
+          width="880"
+          height="728"
+          aria-label="North-facing map of branches, river and flight area"
+        ></canvas>
+        <p id="legend" hidden>
+          <span id="waterKey" hidden>Green circles mark feeding patches. The white ring marks the nearest one.</span>
+          <span id="treeKey">Green circles mark food. Orange marks a rich crop. Blue diamonds mark water. A white ring marks your target.</span>
+          <span id="routeKey" hidden>The gold line points to your next objective.</span>
+        </p>
+        <small
+          >North is up · White arrow is you · Gold dots are branches<br />© OpenStreetMap
+          contributors</small
+        >
+      </article>
+      <article id="about">
+        <h2>Through Wild Eyes</h2>
+        <p>
+          A wildlife adventure by Ronin Lab. The flight area is inspired by a real landscape. The
+          roost, food locations and compressed day cycle are game interpretations. Cover art is
+          AI-generated.
+        </p>
+        <p>
+          Map data ©
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+            >OpenStreetMap contributors</a
+          >
+          (ODbL). Adapted LiDAR DEM © Commonwealth of Australia (Geoscience Australia) 2015, 2025,
+          <a href="https://doi.org/10.26186/89644" target="_blank" rel="noopener">5 m grid</a>,
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener"
+            >CC BY 4.0</a
+          >. Mapzen Terrain Tiles, Geoscience Australia 2017 and USGS.
+        </p>
+        <p>
+          Three.js · Poly Haven materials · Barlow Condensed by The Barlow Project Authors.
+          <a
+            href="https://github.com/jktaruc/offline-games/blob/main/docs/ASSET_MANIFEST.md"
+            target="_blank"
+            rel="noopener"
+            >Full credits</a
+          >
+        </p>
+      </article>
+      <article id="paused">
+        <h2 id="pauseTitle">Free Roam</h2>
+        <div id="animal" class="species"></div>
+        <section class="pauseGrid">
+          <div>
+            <div id="roamOptions">
+              <p id="spotLabel">Start from another tree</p>
+              <div id="spots">
+                <button>House</button><button>River</button><button>Gates</button>
+              </div>
+              <label
+                >Light<select id="light">
+                  <option value="day">Day</option>
+                  <option value="dusk">Dusk</option>
+                  <option value="night">Night</option>
+                </select></label
+              >
+            </div>
+            <section id="livingOptions" hidden>
+              <div id="schedule"></div>
+              <div id="condition"></div>
+              <p id="journal"></p>
+              <p id="runStats" hidden></p>
+              <small id="checkpoint"></small>
+            </section>
+            <button class="secondary" id="itinerary" hidden>
+              <i data-i="pin"></i><span id="guideName">Adventure guide</span>
+            </button>
+            <button class="secondary" id="home"><i data-i="wing"></i>Animal &amp; mode</button>
+          </div>
+          <div>
+            <button class="secondary" id="viewBook"><i data-i="book"></i>Field journal</button>
+            <button class="secondary" id="showMap"><i data-i="pin"></i><span>Branch map</span></button>
+            <button class="secondary" id="help"><i data-i="game"></i>How to fly</button>
+            <button class="secondary" id="options"><i data-i="tune"></i>Settings</button>
+            <button class="secondary sound"></button>
+          </div>
+        </section>
+      </article>
+      <article id="error" aria-live="polite">
+        <h2></h2>
+        <p></p>
+        <small id="recoveryStatus"></small>
+        <button class="secondary" id="recoveryExport" hidden>Export current progress</button>
+        <details>
+          <summary>Technical details</summary>
+          <small id="diagnostic"></small>
+        </details>
+        <a href="./">Open the park map</a>
+        <button class="secondary" id="low">Restart on Low</button>
+      </article>
+      <button id="ok" class="gold">Got it</button>
+    </dialog>
+    <script>
+      // A failed entry script cannot report its own failure. Load the shell in order
+      // without waiting for the font or the artwork.
+      (() => {
+        const boot = document.getElementById("boot");
+        let stopped = false;
+        const timer = setTimeout(() => stop("Opening the game took too long."), 12000);
+        function stop(message) {
+          if (stopped) return;
+          stopped = true;
+          clearTimeout(timer);
+          boot.querySelector("p").textContent = message + " Check your connection and retry.";
+          boot.querySelector("div").hidden = false;
+        }
+        function load(file, ready) {
+          return new Promise((resolve, reject) => {
+            const css = file.endsWith(".css");
+            const tag = document.createElement(css ? "link" : "script");
+            const url = new URL(file, location.href);
+            if (css) {
+              tag.rel = "stylesheet";
+              tag.href = url;
+            } else {
+              tag.async = false;
+              tag.src = url;
+            }
+            tag.onerror = () => reject(file);
+            tag.onload = () => ready() ? resolve() : reject(file);
+            document.head.append(tag);
+          });
+        }
+        Promise.all([
+          load("flight.css", () => true),
+          load("startup.js", () => typeof flightStartup !== "undefined"),
+          load("progression.js", () => typeof FieldJournal === "function"),
+        ])
+          .then(() => !stopped && load("game.js", () => typeof flightReady !== "undefined"))
+          .then(() => {
+            if (stopped) return;
+            clearTimeout(timer);
+            boot.remove();
+            delete document.body.dataset.boot;
+            resumeRequestedFlight();
+          }, (file) => stop("Could not open " + file + "."));
+      })();
+    </script>
+  </body>
+</html>
