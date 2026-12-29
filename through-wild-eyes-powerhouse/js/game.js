@@ -11,7 +11,7 @@ import { Animal } from '../../through-wild-eyes-v3/js/movement.js?v=bd88f6d8a1';
 import { BranchIndex } from '../../through-wild-eyes-v3/js/sites.js?v=bd88f6d8a1';
 import { CameraRig, VIEWS } from '../../through-wild-eyes-v3/js/camera.js?v=bd88f6d8a1';
 import { Input } from '../../through-wild-eyes-v3/js/input.js?v=bd88f6d8a1';
-import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=river1';
+import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=river2';
 import { Voices } from '../../through-wild-eyes-v3/js/sound.js?v=bd88f6d8a1';
 import { Camp, Flock, CAMP } from '../../through-wild-eyes-v3/js/ambient.js?v=bd88f6d8a1';
 import { FlightLab } from '../../through-wild-eyes-v3/js/lab.js?v=bd88f6d8a1';
@@ -37,7 +37,7 @@ import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from '../../through
 import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from '../../through-wild-eyes-v3/js/modes.js?v=bd88f6d8a1';
 
 const $ = id => document.getElementById(id), UI = window.TWE;
-import { addCorridor, RIVER_JOURNEY } from './corridor.js?v=river1';
+import { addCorridor, RIVER_JOURNEY } from './corridor.js?v=river2';
 const START = { cockatoo: { x: 300, z: 244, h: 12, yaw: 1.3 }, flyingfox: { x: CAMP.x, z: CAMP.z, h: 12, yaw: 2.4 }, duck: { x: 300, z: 112, yaw: 1.6 }, ibis: { x: 336, z: 214, yaw: 2.2 }, possum: { x: 110, z: 165, yaw: 0 }, waterdragon: { x: 70, z: 92, yaw: 0 }, kookaburra: { x: 225, z: 340, h: 7, yaw: 0 } };
 const DUCK_N = { low: 2, medium: 3, high: 4, ultra: 5 }, IBIS_N = { low: 3, medium: 5, high: 6, ultra: 8 };
 const NOTE0 = { cockatoo: 'sc_species', flyingfox: 'ff_species', duck: 'dk_species', ibis: 'ib_species', possum: 'pm_species', waterdragon: 'dr_species', kookaburra: 'kb_species' };

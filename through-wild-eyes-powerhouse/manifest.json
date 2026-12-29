@@ -1,5 +1,5 @@
 {
- "build": "river1",
+ "build": "river2",
  "files": [
   "js/game.js",
   "js/save.js",

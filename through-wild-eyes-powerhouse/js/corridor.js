@@ -1,5 +1,5 @@
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import DATA, { routePoints } from './corridor-data.js?v=river1';
+import DATA, { routePoints } from './corridor-data.js?v=river2';
 import { mergeStatic } from '../../through-wild-eyes-v3/js/perf.js?v=bd88f6d8a1';
 
 const { Vector3: V } = T;
@@ -16,7 +16,7 @@ const partIds = [1415865381,1415865382,1415865383];
 export const RIVER_JOURNEY = {
   title: 'River to the City', id: 'jr_river_city', species: 'flyingfox', auto: true,
   blurb: 'Follow the river from the colony to the city. Steer to take over, or turn autopilot off.',
-  h: g => g.clock.sunset - .14, scale: 0,
+  h: g => g.clock.sunset - .32, scale: 0,
   setup(g) { g.placeAtStart(g.animal); const a = g.animal, [x,z] = routePoints[0]; a.yaw = Math.atan2(a.pos.x-x,a.pos.z-z); },
   route(g) { return routePoints.map(([x,z,h,caption])=>({kind:'air',p:new V(x,g.env.waterLevel+h,z),r:25,caption})); }
 };
@@ -106,7 +106,7 @@ export function addCorridor(W) {
     colour.setHex(d<20?0x607256:d<55?0x7b8270:0x8e8b80).multiplyScalar(1.0+Math.sin(x*.14+z*.17)*.035);colours.push(colour.r,colour.g,colour.b);
   }
   terrain.setAttribute('color',new T.Float32BufferAttribute(colours,3));terrain.computeVertexNormals();
-  const mesh=new T.Mesh(terrain,mat(0xffffff,{vertexColors:true,map:W.tex('grass_d.jpg')}));
+  const mesh=new T.Mesh(terrain,mat(0xffffff,{vertexColors:true,map:W.tex('grass_d.jpg'),emissive:0x2d382d,emissiveIntensity:.42}));
   const uv=terrain.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,at.getX(i)*.09,at.getZ(i)*.09);root.add(mesh);
   const baked=new T.Group();root.add(baked);
   const oldBuildings=new Set(W.data.F.buildings.map(b=>b.id));
@@ -144,6 +144,38 @@ export function addCorridor(W) {
       cover(W.airColliders,q,y,id===902937989?0:1.1);
     }
   }
+  // A warm, human-scale forecourt surrounds the mapped large architecture.
+  // These plaza materials and planting are illustrative, not additional OSM features.
+  const promenade=[[977,156],[1003,168],[1025,180],[1049,194],[1070,207],[1100,230]];
+  strip(root,promenade,4,(x,z)=>H(x,z)+.15,walk);
+  const plazas=[
+    [[977,181],[1021,195],[1010,228],[969,215]],
+    [[1025,211],[1077,227],[1097,263],[1040,244]],
+  ];
+  for(const p of plazas) {
+    const g=new T.ShapeGeometry(new T.Shape(p.map(([x,z])=>new T.Vector2(x,-z))));
+    g.rotateX(-Math.PI/2);
+    const a=g.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,H(a.getX(i),a.getZ(i))+.08);
+    g.computeVertexNormals();root.add(new T.Mesh(g,walk));
+  }
+  const lamps=mat(0xf2c58f,{emissive:0xbf7535,emissiveIntensity:.8});
+  for(let i=0;i<promenade.length;i++){
+    const [x,z]=promenade[i]; const y=H(x,z);
+    box(baked,panel,x,y+1.45,z,.13,2.9,.13);
+    box(baked,lamps,x,y+2.94,z,.38,.18,.38);
+    if(i%2===0){box(baked,bridgeStone,x+2,y+.35,z+.25,2.4,.7,.6,.29);box(baked,trim,x+2,y+.76,z+.25,2.5,.2,.76,.29);}
+  }
+  // Reuse the park's low-LOD gum model for a few planted groups, at two draws
+  // each regardless of tree count, without loading new textures or meshes.
+  const trees=[[955,136,1.08],[963,148,.9],[983,161,.76],[1005,178,.69],[1024,191,.85],[1045,203,.91],[1074,220,.8],[1085,226,1.0],[1100,246,.7],[1110,252,.8],[937,77,.85],[970,78,.75],[1016,101,.9],[1044,119,.82],[1067,129,.69]];
+  const gums=W.gltfs.gum_med_lo?.scene;
+  if(gums) gums.traverse(o=>{
+    if(!o.isMesh)return;
+    const m=o.name==='leaves'?mat(0x68765c,{side:T.DoubleSide}):mat(0x857565);
+    const inst=new T.InstancedMesh(o.geometry,m,trees.length), tr=new T.Object3D();
+    trees.forEach(([x,z,s],i)=>{tr.position.set(x,H(x,z),z);tr.rotation.y=(i*1.73)%6.28;tr.scale.setScalar(s);tr.updateMatrix();inst.setMatrixAt(i,tr.matrix);});
+    inst.computeBoundingSphere();root.add(inst);
+  });
   mergeStatic(baked);
   // The map manifests carry the detailed river polygons already. No asset
   // request to OSM or the museum is needed at runtime.
