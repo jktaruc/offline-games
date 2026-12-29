@@ -1535,3 +1535,13 @@ dialog {
   #lesson { top: var(--t); max-width: 43vw }
 }
 #replayLessons { font-size: 14px; line-height: 1.25 }
+
+.offlinePanel { text-align: left; margin: 0 0 12px; }
+.offlinePanel small { font-size: 13px; color: #24594f; }
+.offlinePanel .secondary { margin-top: 8px; background:#185949; color:#fff; justify-content:center; padding-inline:14px; border-radius:22px; }
+#updateNotice { position:absolute; top:calc(var(--t) + 53px); right:var(--r);
+  padding:0 16px; font-size:14px; background:#16384a; color:#ffdb79; z-index:2; }
+#options.pending::after { content:"Update"; font-size:12px; color:#185949; }
+@media (max-height:500px) {
+  #updateNotice {top:auto; bottom:var(--b); right:var(--r); padding:0 8px;}
+}

@@ -120,6 +120,8 @@ function readBackup(text) {
     !record(p) ||
     !fieldSpecies.includes(p.animal) ||
     !integer(p.quality, 3) ||
+    (p.lessons !== undefined && !integer(p.lessons,7)) ||
+    (p.simple !== undefined && typeof p.simple !== "boolean") ||
     !numeric(p.sensitivity) ||
     p.sensitivity < 0.5 ||
     p.sensitivity > 1.6 ||
@@ -158,6 +160,7 @@ function readBackup(text) {
           (!Array.isArray(s.pond) ||
             s.pond.length !== 3 ||
             !s.pond.every(Number.isFinite) ||
+            s.pond[0] < 121 || s.pond[0] > 517 || s.pond[1] < 31 || s.pond[1] > 351 ||
             Math.abs(s.pond[2]) > Math.PI)
         )
           invalid();
@@ -191,7 +194,8 @@ function readBackup(text) {
     const a = obj.progression[id];
     // Older v2 exports predate the optional duck record.
     if (id === "duck") {
-      if (a === undefined && p.animal !== "duck" && !obj.world?.slots?.duck) continue;
+      if (a === undefined && p.animal !== "duck" && !obj.world?.slots?.duck && obj.adventures.duck == null) continue;
+      if (a?.family !== undefined && typeof a.family !== "boolean") invalid();
       if (!numeric(a?.swim) || !Array.isArray(a.sites) || !a.sites.every((x) => integer(x, 4)))
         invalid();
     }

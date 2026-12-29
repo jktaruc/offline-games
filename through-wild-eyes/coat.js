@@ -2,7 +2,7 @@
 // Ship a 1024 square WebP for mipmapping on WebGL 1. A failed texture must
 // never interrupt a flight. The vertex colours double as a fallback palette.
 const wildlifeSkin = typeof Image === "undefined" ? null : new Image();
-if (wildlifeSkin) wildlifeSkin.src = "../through-wild-eyes/wildlife.webp";
+if (wildlifeSkin) wildlifeSkin.src = new URL("wildlife.webp", location.href).href;
 
 function animalMaterial(scene) {
   if (scene.userData.coat) return scene.userData.coat;

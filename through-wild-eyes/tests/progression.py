@@ -233,7 +233,14 @@ with sync_playwright() as api:
             )
             assert p.is_hidden("#replaceSave")
     p.wait_for_selector("#replaceSave")
-    js("localStorage.removeItem('through-wild-eyes.v2')")
+    # Do not overwrite a change by a second tab after the file was read.
+    js("localStorage.setItem(prefKey,'newer')")
+    tap("replaceSave")
+    assert js("localStorage.getItem(prefKey)==='newer' && $('replaceSave').hidden")
+    js("localStorage.removeItem(prefKey)")
+    p.reload()
+    tap("book")
+    p.set_input_files("#saveFile",dict(name="saved.json",mimeType="application/json",buffer=content))
     with p.expect_navigation():
         tap("replaceSave")
     assert js(

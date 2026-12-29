@@ -187,7 +187,8 @@ function breeze() {
     },
   };
 }
-const prefKey = "through-wild-eyes.v2";
+const previewBuild = location.pathname.split("/").includes("through-wild-eyes-beta");
+const prefKey = previewBuild ? "through-wild-eyes-beta.v2" : "through-wild-eyes.v2";
 let trip,
   records = {};
 let savedProgress,
@@ -224,7 +225,10 @@ try {
   const data =
     current?.version === 2
       ? current.prefs
-      : JSON.parse(localStorage.getItem("through-wild-eyes.v1"));
+      : previewBuild ? null : JSON.parse(localStorage.getItem("through-wild-eyes.v1"));
+  // Older partial v2 settings are valid. Complete exports must pass the
+  // same checks as manual imports before we can write over a checkpoint.
+  if (current?.version === 2 && current.game !== undefined) readBackup(lastSave);
   if (current?.version === 2) {
     savedWorld = current.world;
     if (current.progression?.version === 1) savedProgress = current.progression;
@@ -741,8 +745,119 @@ async function start(id) {
     busy = false;
   }
 }
-if ("serviceWorker" in navigator)
-  navigator.serviceWorker.register(new URL("sw.js", location.href)).catch(() => {});
+// Download after the menu is ready. Only the player can replace a running build.
+async function offlineGame() {
+  const status = $("offlineStatus"), apply = $("applyBuild"), retry = $("repairBuild");
+  let registration, applying = false, timer, reloaded = false;
+  function show(text, repair = false) {
+    status.textContent = text;
+    retry.hidden = !repair;
+  }
+  function ready() {
+    clearTimeout(timer);
+    apply.hidden = $("updateNotice").hidden = false;
+    $("options").classList.add("pending");
+    show("A new build is downloaded. Save and reopen at your checkpoint.");
+  }
+  function failedDownload() {
+    show("Download incomplete. Keep this tab open and reconnect to retry.",true);
+  }
+  function check() {
+    if (registration?.waiting) return ready();
+    const worker = registration?.active;
+    if (worker?.state === "activated") worker.postMessage({type:"status"});
+  }
+  function watch(worker) {
+    if (!worker) return;
+    show("Downloading files for offline play…");
+    clearTimeout(timer);
+    timer = setTimeout(failedDownload,65000);
+    function changed() {
+      if (worker.state === "redundant") failedDownload();
+      if (worker.state === "installed" && registration.active) ready();
+      if (worker.state === "activated") check();
+    }
+    worker.addEventListener("statechange",changed);
+    changed();
+  }
+  async function register() {
+    show("Checking offline files…");
+    try {
+      registration = await navigator.serviceWorker.register(new URL("sw.js",location.href),{updateViaCache:"none"});
+      registration.onupdatefound = () => watch(registration.installing);
+      if (registration.installing) watch(registration.installing);
+      else if (registration.active?.state === "activating") watch(registration.active);
+      else check();
+    } catch { failedDownload(); }
+  }
+  $("updateNotice").onclick = () => panel("controlsPage");
+  try {
+    const sw = navigator.serviceWorker;
+    if (!sw) return show("Offline play is unavailable in this browser.");
+    sw.addEventListener("message",e => {
+      const data = e.data;
+      if (data?.type === "other-tabs" && applying) {
+        applying = false;
+        apply.disabled = false;
+        clearTimeout(timer);
+        show("Close the other beta tabs and try again.");
+      }
+      if (data?.type === "recheck") check();
+      if (data?.type === "status" && !registration?.waiting && !registration?.installing) {
+        clearTimeout(timer);
+        if (data.required) failedDownload();
+        else if (data.textures) show("Game ready offline. Some landscape textures are missing.",true);
+        else show("Ready offline · Game and landscape downloaded");
+      }
+    });
+    // WebKit can signal controllerchange while activate is waiting for the
+    // remaining texture responses. Keep the original document alive until
+    // the exact worker we selected is active and controls this tab.
+    let installing;
+    function finishUpdate() {
+      if (applying && !reloaded && installing?.state === "activated" && sw.controller === installing) {
+        clearTimeout(timer);
+        reloaded = true;
+        restart(false);
+      }
+    }
+    sw.addEventListener("controllerchange", finishUpdate);
+    apply.onclick = () => {
+      if (!registration?.waiting || applying || busy) return;
+      save();
+      if (!storageOK) return show("Update paused. Export your save or resolve the storage warning first.");
+      apply.disabled = applying = true;
+      show("Checkpoint saved. Applying the update…");
+      installing = registration.waiting;
+      installing.addEventListener("statechange", finishUpdate);
+      installing.postMessage({type:"apply"});
+      timer = setTimeout(() => {
+        finishUpdate();
+        if (!reloaded) {
+          apply.disabled = applying = false;
+          show("Update paused. Reopen the game to retry.");
+        }
+      },20000);
+    };
+    retry.onclick = () => {
+      if (!registration?.active || registration.active.state !== "activated") return register();
+      show("Retrying the offline download…");
+      clearTimeout(timer);
+      timer = setTimeout(failedDownload,65000);
+      registration.active.postMessage({type:"repair"});
+      registration.update().catch(failedDownload);
+    };
+    window.addEventListener("online",() => registration?.update().catch(()=>{}));
+    document.addEventListener("visibilitychange",() => {
+      if (!document.hidden && registration) {
+        check();
+        registration.update().catch(()=>{});
+      }
+    });
+    await register();
+  } catch { show("Offline storage blocked. Play in a separate tab to enable downloads."); }
+}
+offlineGame();
 
 let selectedAnimal, pendingImport;
 function pickDifficulty(id) {
@@ -859,7 +974,7 @@ $("book").onclick = $("viewBook").onclick = () => {
   $("transfer").hidden = active;
   $("fileStatus").textContent = protectedSave
     ? "This save is newer or unreadable. Transfers disabled."
-    : "Export all animals and modes to one file.";
+    : previewBuild ? "Beta save only. Import an exported game to copy progress here." : "Export all animals and modes to one file.";
   $("importSave").disabled = $("exportSave").disabled = protectedSave;
   showBook(prefs.animal);
 };
@@ -900,6 +1015,12 @@ $("saveFile").onchange = async () => {
 $("replaceSave").onclick = () => {
   if (!pendingImport || active || protectedSave) return;
   try {
+    if (localStorage.getItem(prefKey) !== lastSave) {
+      $("fileStatus").textContent = "Another tab saved progress. Reload before importing.";
+      pendingImport = null;
+      $("replaceSave").hidden = true;
+      return;
+    }
     localStorage.setItem(prefKey, JSON.stringify(pendingImport));
     location.reload();
   } catch {

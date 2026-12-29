@@ -184,6 +184,10 @@ test("Import rejects oversized, incomplete and future saves and damaged worlds",
     (d) => (d.progression.fox.life.index = 99),
     (d) => (d.progression.fox.survival.normal.world.slots.fox.branch = -1),
     (d) => (d.prefs.difficulty = "constructor"),
+    (d) => (d.prefs.lessons = 32),
+    (d) => (d.progression.duck.family = "yes"),
+    (d) => (d.progression.fox.life.variant = 8),
+    (d) => (d.adventures.duck = {round:0,index:5}),
   ]) {
     const clone = copy(data);
     mutate(clone);

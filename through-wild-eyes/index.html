@@ -335,6 +335,7 @@
         </button>
       </div>
       <button id="info" aria-label="About and credits">Ronin Lab <i data-i="info"></i></button>
+      <button id="updateNotice" class="glass" hidden>Update ready</button>
       <div id="loading" role="status" hidden>
         <strong>Preparing the park</strong><progress max="1" value="0"></progress><span></span>
       </div>
@@ -512,6 +513,11 @@
       </article>
       <article id="controlsPage">
         <h2>Flight settings</h2>
+        <section class="offlinePanel">
+          <small id="offlineStatus" role="status">Checking offline files…</small>
+          <button id="applyBuild" class="secondary" hidden>Save and update</button>
+          <button id="repairBuild" class="secondary" hidden>Retry download</button>
+        </section>
         <label
           >Graphics<select id="quality">
             <option value="0">Low</option>
