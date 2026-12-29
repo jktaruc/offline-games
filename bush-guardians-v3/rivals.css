@@ -1,0 +1,22 @@
+[data-hunter]{image-rendering:pixelated;flex:none}
+.huntPair{display:flex;gap:10px;justify-content:center;align-items:center;text-align:left}
+.brief .huntPair{border:1px solid #64476b;background:#281d3d;border-radius:7px;padding:0 10px;font-size:.9em;color:#edd7f5}
+.brief .huntPair canvas{width:38px;height:auto}
+.brief .huntPair b{color:#ffbe9c;margin-left:3px}
+.huntGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;text-align:left}
+.huntCard{display:flex;flex-direction:column;gap:9px;padding:14px;border-radius:10px;background:linear-gradient(135deg,#342449,#182641 67%);border:1px solid #664f7d;box-shadow:0 3px #080f21}
+.huntCard .huntPair{justify-content:flex-start;gap:14px}
+.huntCard canvas{width:28%;height:auto;max-width:104px;background:radial-gradient(ellipse at 50% 80%,#98639d,#472663 48%,#151532 96%);border-radius:8px;border:1px solid #8b6292}
+#panel .huntCard h3{color:#ffdf96;line-height:1.12;margin:3px 0}
+#panel .huntCard p{margin:0;line-height:1.3}
+.huntCard small{display:block;color:#eccef8;font-weight:750;font-size:.88em}
+.huntCard b{color:#79ecd2}
+.huntCard .huntRecord{margin-top:auto;border-top:1px solid #493d63;padding-top:9px;font-size:.88em;font-weight:800;color:#ffce9f}
+.huntCard .huntRecord small{font-size:.96em;color:#bbcbe7}
+@media(max-width:680px){.huntGrid{grid-template-columns:1fr}}
+@media(max-height:440px){.brief .huntPair canvas{width:30px}}
+@media(max-width:660px){
+ #panel[aria-label="Field journal"] .tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
+ #panel[aria-label="Field journal"] .tabs button{grid-column:span 2}
+ #panel[aria-label="Field journal"] .tabs button:nth-last-child(-n+2){grid-column:span 3}
+}

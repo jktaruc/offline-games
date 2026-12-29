@@ -1,0 +1,7 @@
+# Claw Kingdom • Ronin Lab
+Build a cozy, fair, offline skill game. Grab it. Collect it. Master it.
+Stay on the first classic machine through player review. No economy expansion, other machines, room, or business simulation until stable and fun. Read docs/DEVELOPMENT_STATUS.md and the parent AGENTS.md.
+Use strict TS, Vite, Three, local GLB and Rapier compat. Keep simulation independent of rendering, small modules and named units. No speculative infrastructure or unnecessary rewrites. Use original, recognisable sewn silhouettes and document asset rights. No branded toys.
+Use fixed steps, real contacts and physical chute delivery. No random grip, hidden payout controls, paid mechanics or external analytics. Prioritise portrait, scoped Ronin input, pointer cancellation, pinch, accessible menus and safe areas. Keep versioned IndexedDB records migratable. Never clear player data during scoped worker updates.
+Run npm ci, npm test, npm run build, npm run browser and python ../tools/sync-mobile-touch.py --only claw-kingdom --check. Deploy only tested outputs to /offline-games/claw-kingdom/ on main, preserving all neighbours. Edit play.html, never generated index.html.
+Limit experiments per docs/CREDIT_BUDGET.md. Review screenshots and measured performance, 100+ attempts without unrecovered failures and clear centring advantage. Require human evidence of enjoyment and device testing for release. Report pending scores, never guess.

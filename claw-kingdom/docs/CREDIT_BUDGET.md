@@ -1,0 +1,2 @@
+# Vertical slice budget
+Allocation in planning units only. Physics 30, cabinet and plush 25, controls and feedback 15, prize record 10, testing and performance 15, contingency 5. No purchases or paid resets. Credit meter unavailable. Track attempts, build sizes and iterations in TEST_REPORT. Limit each experiment to a baseline, targeted change and two refinements, then reassess. Stop before career or management.

@@ -2,7 +2,257 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="monsterborn-build" content="phase13-04">
+<!-- ronin-touch:start -->
+<script type="application/json" id="ronin-touch-config">{"surfaces":"#cv, #grip, #pads button, #lpads button, #dock button, #bm","tap":"#kit button","freePage":true}</script>
+<script>
+/* Ronin Lab mobile input. No input emulation on normal gestures.
+   Opt into surfaces/controls, never the whole document or a scrollable menu. */
+(() => {
+  'use strict';
+  if (window.RoninMobileInput) return;
+  const native = '[data-ronin-native],input,textarea,select,option,[contenteditable]:not([contenteditable="false"]),[role="textbox"]';
+  const clientResets=new Set();
+  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  const settingsDefaults=Object.freeze({sensitivity:1,camera:1,hand:'left',size:'normal',stick:'dynamic',haptics:false,shake:true});
+  function preferences(game){
+    const key='ronin-mobile-input/v1/'+game;
+    let session={};
+    function get(){
+      let v=session;try{const raw=JSON.parse(localStorage.getItem(key)||'null');if(raw&&typeof raw==='object')v={...raw,...session};}catch{/* storage blocked */}
+      return {...settingsDefaults,
+        sensitivity:Number.isFinite(v.sensitivity)?clamp(v.sensitivity,.65,1.45):1,
+        camera:Number.isFinite(v.camera)?clamp(v.camera,.65,1.45):1,
+        hand:v.hand==='right'?'right':'left',
+        size:['small','normal','large'].includes(v.size)?v.size:'normal',
+        stick:v.stick==='fixed'?'fixed':'dynamic',haptics:v.haptics===true,shake:v.shake!==false};
+    }
+    return {get,set(patch){session={...get(),...patch};const next=get();session=next;try{localStorage.setItem(key,JSON.stringify(next));}catch{/* storage blocked */}return next;}};
+  }
+  function buffer({ttl=125,limit=6,clock=()=>performance.now()}={}){
+    const pending=new Map();
+    ttl=clamp(ttl,30,200);limit=clamp(limit,1,12);
+    const prune=()=>{const now=clock();for(const [k,expires] of pending)if(expires<=now)pending.delete(k);};
+    return {offer(action){prune();pending.delete(action);if(pending.size>=limit)pending.delete(pending.keys().next().value);pending.set(action,clock()+ttl);},
+      peek(action){prune();return pending.has(action);},take(action){prune();return pending.delete(action);},clear(){pending.clear();}};
+  }
+  function joystick(dx,dy,radius,sensitivity=1,dead=.12){
+    const m=Math.hypot(dx,dy);if(!m||radius<=0)return {x:0,y:0};
+    const strength=Math.max(0,(Math.min(1,m/radius)-dead)/(1-dead));
+    const mag=Math.pow(strength,1/clamp(sensitivity,.65,1.45));
+    return {x:dx/m*mag,y:dy/m*mag};
+  }
+  function onReset(fn){clientResets.add(fn);return ()=>clientResets.delete(fn);}
+  function bindPointers(target,{down,move,up,cancel,capture=true}={}){
+    const active=new Map();
+    const finish=(e,reason)=>{const old=active.get(e.pointerId);if(!old)return;active.delete(e.pointerId);(reason?cancel:up)?.(e,reason);};
+    const listeners={
+      pointerdown:e=>{if(e.pointerType==='mouse'&&e.button!==0||active.has(e.pointerId))return;
+        if(down?.(e)===false)return;
+        active.set(e.pointerId,e);
+        if(capture)try{target.setPointerCapture(e.pointerId);}catch{/* unsupported or synthetic */}},
+      pointermove:e=>{if(active.has(e.pointerId))move?.(e);},
+      pointerup:e=>finish(e),pointercancel:e=>finish(e,'cancel'),lostpointercapture:e=>finish(e,'capture-lost'),
+    };
+    for(const [k,v] of Object.entries(listeners))target.addEventListener(k,v);
+    const reset=why=>{for(const e of [...active.values()]){finish(e,why);if(target.hasPointerCapture?.(e.pointerId))try{target.releasePointerCapture(e.pointerId);}catch{}}};
+    const off=onReset(reset);
+    return {get size(){return active.size;},reset,destroy(){off();reset('destroy');for(const [k,v] of Object.entries(listeners))target.removeEventListener(k,v);}};
+  }
+  function engineAdapter(type, options={}){
+    if(!['vanilla','three','phaser','godot'].includes(type))throw new TypeError('Unknown Ronin input adapter');
+    const off=typeof options.release==='function'?onReset(options.release):()=>{};
+    const pointer=options.target&&options.pointer?bindPointers(options.target, options.pointer):null;
+    const dispose=()=>{off();pointer?.destroy();optsEvents?.off?.('shutdown',dispose);};
+    const optsEvents=type==='phaser'&&options.scene?.events;
+    optsEvents?.once?.('shutdown',dispose);
+    return {type,pointer,dispose};
+  }
+  function haptic(prefs,ms=16){
+    if(!prefs?.haptics||document.hidden||typeof navigator.vibrate!=='function')return false;
+    try{return navigator.vibrate(clamp(ms,6,35));}catch{return false;}
+  }
+  async function fullscreen(el=document.documentElement){
+    try{
+      if(document.fullscreenElement){await document.exitFullscreen();return true;}
+      if(el.requestFullscreen){await el.requestFullscreen();return true;}
+    }catch{/* policy or platform denied fullscreen */}
+    return false;
+  }
+  function settingsPanel(host,prefs,fields,onChange,{offerFullscreen=false,title='Mobile input'}={}){
+    if(!host)return null;
+    const pane=document.createElement('details');
+    pane.className='ronin-input-settings';
+    pane.setAttribute('data-ronin-native','');
+    const label=document.createElement('summary');label.textContent=title;pane.append(label);
+    for(const field of fields){
+      const [key,name,values]=field,label=document.createElement('label');
+      label.textContent=name;
+      const control=document.createElement(Array.isArray(values)?'select':'input');
+      control.name=key;
+      if(Array.isArray(values)){
+        for(const [value,text] of values){const opt=document.createElement('option');opt.value=value;opt.textContent=text;control.append(opt);}
+        control.value=prefs.get()[key];
+      }else{
+        control.type=values==='bool'?'checkbox':'range';
+        if(control.type==='checkbox')control.checked=prefs.get()[key];
+        else{control.min='.65';control.max='1.45';control.step='.05';control.value=prefs.get()[key];}
+      }
+      control.addEventListener('change',()=>{
+        const value=control.type==='checkbox'?control.checked:control.type==='range'?+control.value:control.value;
+        onChange?.(prefs.set({[key]:value}));
+      });
+      label.append(control);pane.append(label);
+    }
+    if(offerFullscreen&&document.fullscreenEnabled){
+      const btn=document.createElement('button'),status=document.createElement('small');
+      btn.type='button';btn.textContent='Toggle fullscreen';status.setAttribute('aria-live','polite');
+      btn.addEventListener('click',async()=>{status.textContent=await fullscreen()?'':'Fullscreen is unavailable here.';});
+      pane.append(btn,status);
+    }
+    host.append(pane);return pane;
+  }
+  const gestures = ['gesturestart','gesturechange','gestureend'];
+  function install({surfaces='[data-ronin-play]',tap='[data-ronin-tap]',hold='',freePage=false,onReset}={}) {
+    const style=document.createElement('style'),rules=[];
+    rules.push('html[data-ronin-gesture]{overscroll-behavior:none!important}',
+      'button[data-ronin-down]:not(:disabled):not([aria-disabled="true"]){filter:brightness(.88)}',
+      '.ronin-input-settings{text-align:start;margin:.45rem 0;font:inherit}.ronin-input-settings>summary{cursor:pointer;padding:.45rem 0}.ronin-input-settings>label{display:flex;justify-content:space-between;align-items:center;gap:.65rem;padding:.2rem 0}.ronin-input-settings :is(input,select){max-inline-size:52%}');
+    style.dataset.roninTouch='1';
+    if(freePage)rules.push('html,body{touch-action:auto!important;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}');
+    if(surfaces)rules.push(`:is(${surfaces}){touch-action:none!important;overscroll-behavior:contain;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent}`,
+      `:is(${surfaces}) img,:is(${surfaces}) svg{-webkit-user-drag:none}`);
+    if(tap)rules.push(`:is(${tap}):not(:is(${native})){touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}`);
+    rules.push(`:is(${native}){-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}`);
+    style.textContent=rules.join('\n');
+    document.head.append(style);
+
+    const pointers=new Map(),touches=new Map(),listeners=[];
+    let handlingReset=false,lastTouch=null;
+    const activity=()=>document.documentElement.toggleAttribute('data-ronin-gesture',
+      Array.from(pointers.values()).some(p=>p.k===2&&p.init.pointerType==='touch')||
+      Array.from(touches.values()).some(p=>p.k===2));
+    function pressTarget(target){const b=from(target,'button,[role="button"]');return b&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'?b:null;}
+    const cssNone=window.CSS?.supports?.('touch-action','none')===true;
+    const supportsPointer=typeof PointerEvent==='function';
+    const from=(n,s)=>!!s&&n instanceof Element?n.closest(s):null;
+    function kind(target){
+      if(from(target,native))return 0;
+      return from(target,surfaces)?2:from(target,tap)?1:0;
+    }
+    function listen(target,type,fn,opts=true){
+      target.addEventListener(type,fn,opts);
+      listeners.push(()=>target.removeEventListener(type,fn,opts));
+    }
+    function prevent(e){if(e.cancelable)e.preventDefault();}
+    // Only known hold-only legacy inputs may translate a cancel to a release.
+    // A normal tap, button, editor, attack, joystick or camera never gets a fake click.
+    function legacyRelease(rec){
+      if(!hold||!from(rec.target,hold))return;
+      rec.target.dispatchEvent(new PointerEvent('pointerup',{
+        ...rec.init,bubbles:true,composed:true,buttons:0,button:0
+      }));
+    }
+    function pointerFinish(e,cancel=false){
+      const rec=pointers.get(e.pointerId);
+      if(!rec)return;
+      pointers.delete(e.pointerId);
+      if(rec.pressed&&!Array.from(pointers.values()).some(p=>p.pressed===rec.pressed))rec.pressed.removeAttribute('data-ronin-down');
+      activity();
+      if(cancel)legacyRelease(rec);
+    }
+    if(supportsPointer){
+      listen(document,'pointerdown',e=>{
+        const k=kind(e.target);
+        if(!k)return;
+        const init={pointerId:e.pointerId,pointerType:e.pointerType,isPrimary:e.isPrimary,clientX:e.clientX,clientY:e.clientY,screenX:e.screenX,screenY:e.screenY};
+        const pressed=pressTarget(e.target);
+        pressed?.setAttribute('data-ronin-down','');
+        pointers.set(e.pointerId,{target:e.target,init,k,pressed});
+        activity();
+        if(e.pointerType==='touch')lastTouch={target:e.target,time:performance.now()};
+      });
+      listen(document,'pointerup',e=>pointerFinish(e));
+      listen(document,'pointercancel',e=>pointerFinish(e,true));
+      // Pointer capture may be deliberately released by a sliding pedal. Do not
+      // end the contact here; game-specific binders handle actual capture loss.
+      // The terminal event can arrive off the surface or on another control.
+    }
+    // Track actual touch identifiers independently. Supports engines like Phaser
+    // which listen to touchcancel instead of pointercancel.
+    listen(document,'touchstart',e=>{
+      for(const t of e.changedTouches){
+        const k=kind(t.target);if(!k)continue;
+        touches.set(t.identifier,{t,k});lastTouch={target:t.target,time:performance.now()};
+      }
+      activity();
+    },{capture:true,passive:true});
+    for(const type of ['touchend','touchcancel'])
+      listen(document,type,e=>{for(const t of e.changedTouches)touches.delete(t.identifier);activity();},{capture:true,passive:true});
+    const onlyGameTouches=e=>e.touches?.length>0&&Array.from(e.touches).every(t=>touches.get(t.identifier)?.k===2);
+    if(!cssNone)listen(document,'touchmove',e=>{
+      if(onlyGameTouches(e))prevent(e);
+    },{capture:true,passive:false});
+    // Safari can send native GestureEvents in addition to the ordinary input
+    // stream. Cancel its viewport zoom but never cancel touch/pointer delivery.
+    for(const type of gestures)listen(document,type,e=>{
+      const k=kind(e.target);
+      if(k===2||(!k&&touches.size>=2&&Array.from(touches.values()).every(q=>q.k===2)))prevent(e);
+    },{capture:true,passive:false});
+    listen(document,'contextmenu',e=>{
+      const k=kind(e.target);
+      if(!k)return;
+      const recent=lastTouch&&performance.now()-lastTouch.time<1600&&
+        (lastTouch.target===e.target||lastTouch.target.contains?.(e.target)||e.target.contains?.(lastTouch.target));
+      if(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||(!e.pointerType&&recent))prevent(e);
+    });
+    for(const type of ['dragstart','selectstart'])listen(document,type,e=>{if(kind(e.target))prevent(e);});
+
+    function release(reason='explicit'){
+      if(handlingReset)return;
+      handlingReset=true;
+      try{
+        for(const [id,rec] of [...pointers]){
+          const target=rec.target.isConnected?rec.target:document;
+          target.dispatchEvent(new PointerEvent('pointercancel',{...rec.init,bubbles:true,composed:true,buttons:0,button:-1}));
+          // A disconnected target may not have bubbled through this adapter.
+          pointers.delete(id);rec.pressed?.removeAttribute('data-ronin-down');
+          if(rec.target.hasPointerCapture?.(id)){
+            try{rec.target.releasePointerCapture(id);}catch{/* already released by browser */}
+          }
+        }
+        if(typeof TouchEvent==='function'){
+          const byTarget=new Map();
+          for(const {t} of touches.values()){
+            const target=t.target.isConnected?t.target:document;
+            if(!byTarget.has(target))byTarget.set(target,[]);
+            byTarget.get(target).push(t);
+          }
+          for(const [target,changedTouches] of byTarget){
+            try{target.dispatchEvent(new TouchEvent('touchcancel',{bubbles:true,composed:true,changedTouches,touches:[],targetTouches:[]}));}
+            catch{/* some versions cannot construct TouchEvent; use the reset hook */}
+          }
+        }
+        touches.clear();lastTouch=null;activity();
+        for(const reset of clientResets)try{reset(reason);}catch(error){console.error('Ronin input reset failed',error);}
+        if(typeof onReset==='function')onReset(reason);
+        document.dispatchEvent(new CustomEvent('ronin:input-reset',{detail:{reason}}));
+      }finally{handlingReset=false;}
+    }
+    listen(window,'blur',()=>release('blur'));
+    listen(window,'pagehide',()=>release('pagehide'));
+    listen(document,'visibilitychange',()=>{if(document.hidden)release('hidden');});
+    listen(window,'orientationchange',()=>release('orientation'));
+    return {release,get activePointers(){return pointers.size;},destroy(){release('destroy');for(const remove of listeners)remove();style.remove();}};
+  }
+  const config=document.getElementById('ronin-touch-config');
+  const active=config?install(JSON.parse(config.textContent)):null;
+  window.RoninMobileInput=Object.freeze({install,active,preferences,buffer,joystick,onReset,bindPointers,engineAdapter,haptic,fullscreen,settingsPanel});
+  window.RoninTouch=window.RoninMobileInput;
+})();
+</script>
+<!-- ronin-touch:end -->
+
+<meta name="monsterborn-build" content="phase13-04-dock1-input2">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Monsterborn: Fang to Crown</title>
 <meta name="description" content="Wake as a goblin in Greenmire. Name your companions, defend your village and choose your evolution in this offline pixel RPG.">
@@ -515,6 +765,31 @@ body:has(#updateGame:not([hidden])) #toast{visibility:hidden}
 .miniPad #dock .pads button{min-width:86px;min-height:52px;justify-content:center}
 .miniPad #dock .pads small{display:none}
 @media(max-width:560px){.miniPad #dock .pads button{min-width:0}}
+/* Right-thumb overlay confines hit targets to the buttons, not the playfield. */
+@media(any-pointer:coarse) and (orientation:landscape) and (max-height:540px){.stage{width:100vw}}
+@media(any-pointer:coarse){
+ .stage{grid-template-rows:minmax(0,1fr)}
+ .stage #dock{position:absolute;right:var(--right);bottom:max(9px,env(safe-area-inset-bottom));
+  padding:0;background:none;border:0;pointer-events:none;z-index:2}
+ .stage #dock .pads:not([hidden]){display:grid;width:auto;
+  grid-template-columns:46px 48px 58px;grid-template-rows:46px 58px;gap:5px;align-items:center}
+ .stage #dock .pads button{width:100%;min-width:0;height:100%;min-height:44px;pointer-events:auto;
+  border-radius:50%;justify-content:center;text-align:center;padding:3px;font-size:11px;
+  line-height:1.1;overflow-wrap:anywhere;box-shadow:0 2px 6px #000a}
+ .stage #dock .pads button small{display:none}
+ .stage #dock [data-a="atk"]{grid-area:2/3;font-size:12px;background:#592623ed}
+ .stage #dock [data-a="skill"]{grid-area:1/3;width:46px;justify-self:end;background:#163245ec}
+ /* Override the woodland's wider desktop interaction button inside the touch grid. */
+ .stage #dock .pads button[data-a="use"]{grid-area:2/2;width:48px;min-width:0;max-width:100%;height:48px;background:#162a26ed}
+ .stage #dock .pads button[data-a="use"].active{background:#3a5738ed}
+ .stage #dock [data-a="dodge"]{grid-area:1/2;width:46px}
+ .stage #dock [data-a="eat"]{grid-area:2/1;height:46px;background:#192b25ed}
+ .stage:has(#dlg:not([hidden])) #dock .pads button{pointer-events:none}
+ .stage #toast{bottom:calc(120px + env(safe-area-inset-bottom))}
+ body:has(#hud:not([hidden])):has(#ov[hidden]) :is(#updateGame,#offlineState){
+  bottom:calc(120px + env(safe-area-inset-bottom))
+ }
+}
 </style>
 <div class="wrap">
 <div class="stage" id="stage">
@@ -888,7 +1163,29 @@ function contextTarget(){
  if(available(SSNPC)&&dist(P,SSNPC)<80)return SSNPC
  return mobs.find(m=>canFeed(m)&&dist(P,m)<76)||null
 }
-function actionLabel(o){
+function gatherKind(node){
+ if(!node||node.id)return 0
+ const tx=node.x>>5,ty=node.y>>5
+ if(tx<=1||ty<=1||tx>=MW-2||ty>=MH-2)return 0
+ const t=get(tx,ty)
+ return t===1||t===7?t:0
+}
+function gatherChoice(other){
+ if(chamberView||nearestHostile(P.x,P.y,meleeReach()+26))return null
+ const picked=P.tgt?.resource||selectedNode
+ if(gatherKind(picked))return picked
+ if(other||P.tgt?.resource||P.tgt?.m||P.tgt?.mapTrip)return null
+ let best=null,distance=pr()+34
+ const tx=P.x>>5,ty=P.y>>5
+ for(let y=ty-2;y<=ty+2;y++)for(let x=tx-2;x<=tx+2;x++){
+   if(get(x,y)!==1&&get(x,y)!==7)continue
+   const node=tp([x,y]),d=dist(P,node)
+   if(d<=distance&&gatherKind(node)&&(!woodland||inGrove(node))){best=node;distance=d}
+ }
+ return best
+}
+function actionLabel(o,node){
+ if(node)return gatherKind(node)===1?'Chop':'Mine'
  if(!o)return 'Use'
  if(o===fallenRogue)return 'Search'
  if(o===TOTEM)return 'Build'
@@ -1077,7 +1374,7 @@ function sparkle(x,y,c){
 }
 // Cache the source alpha once. Transparent corners of a sprite are not cover.
 const spritePixels=new Map(), cover=new Map()
-let visibleThreats=[]
+let visibleThreats=[],playerCovered=false
 function engaged(m){
  return hostile(m)&&(pickEnemy||m===focus||m===P.tgt?.m||m.pursuing||m.angry||m.wind||m.rush||m.tele>0||fols.some(f=>f.foe===m))
 }
@@ -1111,9 +1408,16 @@ function canopy(o,sheet,frame,size,flip,base=o.y){
     }
     return false
   }
-  if(hides(P)||fols.some(hides)||visibleThreats.some(hides)||(shownTarget&&shownTarget!==TOTEM&&hides(shownTarget)))cover.set(key,now)
+  const hidden=hides(P)
+  // An overlap can cross the gaps between alpha-mask samples, especially
+  // when several canopies are stacked. Keep the player above that foliage.
+  const foliage=sheet==='props'&&frame!==2||sheet==='details'&&frame<=7
+  const leafOverlap=foliage&&P.y<=o.y&&P.y+9>=base-size&&Math.abs(P.x-o.x)<size/2+pr()
+  if(hidden||leafOverlap)playerCovered=true
+  if(hidden||leafOverlap||fols.some(hides)||visibleThreats.some(hides)||(shownTarget&&shownTarget!==TOTEM&&hides(shownTarget)))cover.set(key,now)
+  if(hidden||leafOverlap)return .32
   const elapsed=now-cover.get(key)
-  if(elapsed<.25)return .24+elapsed*3.04
+  if(elapsed<.25)return .32+elapsed*2.72
   cover.delete(key)
   return 1
 }
@@ -1230,8 +1534,8 @@ function updateGroveHud(){
     b.setAttribute('aria-pressed',order===b.dataset.order)
   }
   party.classList.toggle('ordered',order!=='follow'||pickEnemy)
-  const target=shownTarget=contextTarget()
-  $('action').parentElement.classList.toggle('active',!!target)
+  const target=shownTarget=contextTarget(),resource=gatherChoice(target)
+  $('action').parentElement.classList.toggle('active',!!target||!!resource)
   $('grip').parentElement.classList.toggle('pressed',P.acd>.19)
   $('magic').parentElement.classList.toggle('pressed',now-lastCast<.25)
   const wearing=rank()>0
@@ -1255,7 +1559,7 @@ function updateGroveHud(){
   $('portrait').classList.toggle('armed',!!wearing)
   $('grip').textContent=P.form==='goblin'?equipment().weapon:'Attack'
   $('magic').textContent=P.form==='goblin'?'Throw':FORMS[P.form].sk.split(' ').pop()
-  $('action').textContent=actionLabel(target)
+  $('action').textContent=actionLabel(target,resource)
   $('evade').hidden=G.q<2
   $('evade').disabled=dodgeWait>0
   $('roll').textContent=dodgeWait>0?(Math.ceil(dodgeWait*10)/10).toFixed(1)+'s':'Dodge'
@@ -2707,9 +3011,17 @@ function recruitTarget(){
 function doUse(){
  if(S==='talk'){advance();return}
  const target=contextTarget()||shownTarget
+ const node=gatherChoice(target)
+ if(node){
+   if(P.tgt?.resource===node)P.tgt.harvest=true
+   else if(dist(P,node)<=pr()+34)P.tgt={...node,t:0,path:[],resource:node,harvest:true}
+   else return
+   selectedNode=null;act.atk=0;act.queue=false;hudT=0
+   return
+ }
  if(target){approach(target);return}
  if(P.tgt?.resource)return
- toast('Tap a person or landmark to approach.')
+ toast('Tap a tree trunk, rock, person or landmark.')
 }
 const human=k=>MOB[k].human||MOB[k].sp==='human'
 const nameable=m=>!human(m.k)&&!m.raid&&!MOB[m.k].boss&&!m.boss&&!m.chief&&hostile(m)
@@ -4329,7 +4641,7 @@ function toggleMap(){
    toggleMap()
  }
 }
-const touchGuide='Tap a trail or drag to walk. Tap a foe to fight. Dodge out of red attacks.<br>Tap a trunk or rock to approach. Tap again to gather.'
+const touchGuide='Tap a trail or drag to walk. Tap a foe to fight. Dodge out of red attacks.<br>Tap a tree trunk or rock to approach, then tap Chop or Mine.'
 const controlsHint=keyboard=>matchMedia('(pointer:coarse)').matches?touchGuide:keyboard
 function openPause(){S='pause';joy=null;act={};show(`<div class="panel"><h2>Paused</h2><p class="sub">${standingLine()}<br>${nextStanding()}</p><p class="sub">${esc(G.name)} the ${FORMS[P.form].n} · Level ${P.lv} · ${G.kills} ${G.kills===1?'kill':'kills'}</p><p>${G.preview==='field'?'Field test · ':G.preview?'Woodland preview · ':''}${rank()?equipment().weapon+' +'+equipment().attack+' ATK · '+equipment().armour+' +'+equipment().defence+' DEF':'No gear'}<br>Attack ${atkOf()} · Defence ${defence()} · Dodge ${equipment().dodge}s${G.flags.sunsteel?' · Sunsteel pierces 3 armour':''}<br>Wood ${G.res.wood} · Stone ${G.res.stone} · Iron ${G.res.iron} · Meat ${G.res.meat}</p>
  ${soundOptions()}<div class="row"><button class="big" id="res">Resume</button><button class="big alt" id="evb" ${evolutionOpen()?"":"hidden"}>Evolution</button><button class="big alt" id="sv">Save</button><button class="big alt" id="tt">Title screen</button></div><p class="keys">${controlsHint('Move WASD/arrows · Attack J or Space · Skill K · Dodge L · Use E · Eat Q · Map M')}</p></div>`);
@@ -4490,7 +4802,8 @@ function update(dt){
        else{
          selectedNode=t.resource;P.tgt=null;hudT=0
          P.face=Math.atan2(selectedNode.y-P.y,selectedNode.x-P.x)
-         toast(selectedNode.id==='ore'?'Search to collect iron':'Tap again to gather or hold Attack')
+         toast(selectedNode.id==='ore'?'Search to collect iron':
+            gatherKind(selectedNode)===1?'Tap Chop or the trunk again for wood.':'Tap Mine or the rock again for stone.')
        }
      }
      else{
@@ -4885,6 +5198,7 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
 
  const markers=[]
  fieldLabels=[]
+ playerCovered=false
  for(const o of ents){
   if(o.site){paintSite(o.site);continue}
   if(o.item){groveItem(o);continue}
@@ -4951,8 +5265,19 @@ function draw(){const w=VW,h=VH;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#
     if(fighting)label(G.name,P.x,P.y+27,'#ffe695',true)
   }
   if(P.webT>0){cx.strokeStyle='rgba(240,240,240,.6)';cx.lineWidth=1;cx.beginPath();cx.arc(P.x,P.y,pr()+4,0,TAU);cx.stroke()}}}
+ if(playerCovered&&!ceremony&&S!=='falling'&&S!=='dead')playerSprite()
  for(const m of mobs)if(m.wind&&!m.dead)warning(m)
  if(woodland)groveLight();else if(!chamberView)atmosphere(camX,camY,vw,vh,fighting);
+ const gather=P.tgt?.resource||selectedNode
+ const kind=gatherKind(gather)
+ if(kind&&dist(P,gather)<T*9&&!fighting){
+   const need=kind===1?3:4,hits=thp[tid(gather.x>>5,gather.y>>5)]||0
+   cx.save()
+   cx.strokeStyle='#ffe695';cx.lineWidth=2
+   cx.beginPath();cx.ellipse(gather.x,gather.y+7,14,6,0,0,TAU);cx.stroke()
+   cx.restore()
+   label((kind===1?'Tree':'Rock')+' · '+hits+'/'+need,gather.x,gather.y-14,'#ffe695',true)
+ }
  for(const {m,f,bar} of markers)fieldMark(f||m,bar,!!f,fighting)
  const captions=fieldLabels
  fieldLabels=null
@@ -5240,7 +5565,7 @@ function questBrief(){
  if(woodland||G.q===1)return detail.length<32?detail:
    detail.includes('rogue')?'Find the fallen rogue.':'Follow the trail to camp.'
  return [null,null,!wolvesDone()?'Wolves '+G.qc+'/5 or trade 2 meat':'Return to Elder Gobb.',
-  G.res.wood<8?'Gather wood '+G.res.wood+'/8':'Build a hut at the totem.',
+  G.res.wood<8?'Tap a trunk, then Chop · '+G.res.wood+'/8 wood':'Build a hut at the totem.',
   'Name a beast or a goblin.','Visit the northern banner.','Defeat adventurers '+G.qc+'/4',
   'Palisade '+(G.bld.palisade?'✓':'✗')+'  ·  Forge '+(G.bld.forge?'✓':'✗'),'Defend the village.',
   G.flags.duel?'Win the duel.':'Find Ssarak at the lake.','Visit the Mire Clan.',
@@ -5287,7 +5612,7 @@ function titleScreen(){S='title';if(updateReady)queueMicrotask(applyUpdate);ov.c
  <p class="keys">Level 8 at camp · separate field test save</p>
  <div class="row">${hasField?'<button class="big alt" id="fieldResume">Resume field test</button>':''}
  <button class="big alt" id="fieldStart">${hasField?'Reset field test':'Start field test'}</button></div>`: ''}
- <p class="keys">${controlsHint('WASD or arrows to move · J attack · K skill · L dodge<br>E use · Q eat · M map · Esc menu<br>Click a trunk or rock twice to gather.')}<br><small id=build>Build ${build}</small></p></div>`)
+ <p class="keys">${controlsHint('WASD or arrows to move · J attack · K skill · L dodge<br>E use · Q eat · M map · Esc menu<br>Click a trunk or rock to approach, then press E to Chop or Mine.')}<br><small id=build>Build ${build}</small></p></div>`)
  if(dev){
  $('fieldStart').onclick=fieldTest
  if(hasField)$('fieldResume').onclick=()=>{

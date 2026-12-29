@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en" data-build="ubelt-preview-17-input2" data-edition="free">
+<head>
+  <meta name="robots" content="noindex" />
+  <meta charset="utf-8" />
+<!-- ronin-touch:start -->
+<script type="application/json" id="ronin-touch-config">{"surfaces":"#c, #virtual-wheel, #pads button, #park, #horn, #change button, #map","tap":"#hud button","freePage":true}</script>
+<script>
+/* Ronin Lab mobile input. No input emulation on normal gestures.
+   Opt into surfaces/controls, never the whole document or a scrollable menu. */
+(() => {
+  'use strict';
+  if (window.RoninMobileInput) return;
+  const native = '[data-ronin-native],input,textarea,select,option,[contenteditable]:not([contenteditable="false"]),[role="textbox"]';
+  const clientResets=new Set();
+  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  const settingsDefaults=Object.freeze({sensitivity:1,camera:1,hand:'left',size:'normal',stick:'dynamic',haptics:false,shake:true});
+  function preferences(game){
+    const key='ronin-mobile-input/v1/'+game;
+    let session={};
+    function get(){
+      let v=session;try{const raw=JSON.parse(localStorage.getItem(key)||'null');if(raw&&typeof raw==='object')v={...raw,...session};}catch{/* storage blocked */}
+      return {...settingsDefaults,
+        sensitivity:Number.isFinite(v.sensitivity)?clamp(v.sensitivity,.65,1.45):1,
+        camera:Number.isFinite(v.camera)?clamp(v.camera,.65,1.45):1,
+        hand:v.hand==='right'?'right':'left',
+        size:['small','normal','large'].includes(v.size)?v.size:'normal',
+        stick:v.stick==='fixed'?'fixed':'dynamic',haptics:v.haptics===true,shake:v.shake!==false};
+    }
+    return {get,set(patch){session={...get(),...patch};const next=get();session=next;try{localStorage.setItem(key,JSON.stringify(next));}catch{/* storage blocked */}return next;}};
+  }
+  function buffer({ttl=125,limit=6,clock=()=>performance.now()}={}){
+    const pending=new Map();
+    ttl=clamp(ttl,30,200);limit=clamp(limit,1,12);
+    const prune=()=>{const now=clock();for(const [k,expires] of pending)if(expires<=now)pending.delete(k);};
+    return {offer(action){prune();pending.delete(action);if(pending.size>=limit)pending.delete(pending.keys().next().value);pending.set(action,clock()+ttl);},
+      peek(action){prune();return pending.has(action);},take(action){prune();return pending.delete(action);},clear(){pending.clear();}};
+  }
+  function joystick(dx,dy,radius,sensitivity=1,dead=.12){
+    const m=Math.hypot(dx,dy);if(!m||radius<=0)return {x:0,y:0};
+    const strength=Math.max(0,(Math.min(1,m/radius)-dead)/(1-dead));
+    const mag=Math.pow(strength,1/clamp(sensitivity,.65,1.45));
+    return {x:dx/m*mag,y:dy/m*mag};
+  }
+  function onReset(fn){clientResets.add(fn);return ()=>clientResets.delete(fn);}
+  function bindPointers(target,{down,move,up,cancel,capture=true}={}){
+    const active=new Map();
+    const finish=(e,reason)=>{const old=active.get(e.pointerId);if(!old)return;active.delete(e.pointerId);(reason?cancel:up)?.(e,reason);};
+    const listeners={
+      pointerdown:e=>{if(e.pointerType==='mouse'&&e.button!==0||active.has(e.pointerId))return;
+        if(down?.(e)===false)return;
+        active.set(e.pointerId,e);
+        if(capture)try{target.setPointerCapture(e.pointerId);}catch{/* unsupported or synthetic */}},
+      pointermove:e=>{if(active.has(e.pointerId))move?.(e);},
+      pointerup:e=>finish(e),pointercancel:e=>finish(e,'cancel'),lostpointercapture:e=>finish(e,'capture-lost'),
+    };
+    for(const [k,v] of Object.entries(listeners))target.addEventListener(k,v);
+    const reset=why=>{for(const e of [...active.values()]){finish(e,why);if(target.hasPointerCapture?.(e.pointerId))try{target.releasePointerCapture(e.pointerId);}catch{}}};
+    const off=onReset(reset);
+    return {get size(){return active.size;},reset,destroy(){off();reset('destroy');for(const [k,v] of Object.entries(listeners))target.removeEventListener(k,v);}};
+  }
+  function engineAdapter(type, options={}){
+    if(!['vanilla','three','phaser','godot'].includes(type))throw new TypeError('Unknown Ronin input adapter');
+    const off=typeof options.release==='function'?onReset(options.release):()=>{};
+    const pointer=options.target&&options.pointer?bindPointers(options.target, options.pointer):null;
+    const dispose=()=>{off();pointer?.destroy();optsEvents?.off?.('shutdown',dispose);};
+    const optsEvents=type==='phaser'&&options.scene?.events;
+    optsEvents?.once?.('shutdown',dispose);
+    return {type,pointer,dispose};
+  }
+  function haptic(prefs,ms=16){
+    if(!prefs?.haptics||document.hidden||typeof navigator.vibrate!=='function')return false;
+    try{return navigator.vibrate(clamp(ms,6,35));}catch{return false;}
+  }
+  async function fullscreen(el=document.documentElement){
+    try{
+      if(document.fullscreenElement){await document.exitFullscreen();return true;}
+      if(el.requestFullscreen){await el.requestFullscreen();return true;}
+    }catch{/* policy or platform denied fullscreen */}
+    return false;
+  }
+  function settingsPanel(host,prefs,fields,onChange,{offerFullscreen=false,title='Mobile input'}={}){
+    if(!host)return null;
+    const pane=document.createElement('details');
+    pane.className='ronin-input-settings';
+    pane.setAttribute('data-ronin-native','');
+    const label=document.createElement('summary');label.textContent=title;pane.append(label);
+    for(const field of fields){
+      const [key,name,values]=field,label=document.createElement('label');
+      label.textContent=name;
+      const control=document.createElement(Array.isArray(values)?'select':'input');
+      control.name=key;
+      if(Array.isArray(values)){
+        for(const [value,text] of values){const opt=document.createElement('option');opt.value=value;opt.textContent=text;control.append(opt);}
+        control.value=prefs.get()[key];
+      }else{
+        control.type=values==='bool'?'checkbox':'range';
+        if(control.type==='checkbox')control.checked=prefs.get()[key];
+        else{control.min='.65';control.max='1.45';control.step='.05';control.value=prefs.get()[key];}
+      }
+      control.addEventListener('change',()=>{
+        const value=control.type==='checkbox'?control.checked:control.type==='range'?+control.value:control.value;
+        onChange?.(prefs.set({[key]:value}));
+      });
+      label.append(control);pane.append(label);
+    }
+    if(offerFullscreen&&document.fullscreenEnabled){
+      const btn=document.createElement('button'),status=document.createElement('small');
+      btn.type='button';btn.textContent='Toggle fullscreen';status.setAttribute('aria-live','polite');
+      btn.addEventListener('click',async()=>{status.textContent=await fullscreen()?'':'Fullscreen is unavailable here.';});
+      pane.append(btn,status);
+    }
+    host.append(pane);return pane;
+  }
+  const gestures = ['gesturestart','gesturechange','gestureend'];
+  function install({surfaces='[data-ronin-play]',tap='[data-ronin-tap]',hold='',freePage=false,onReset}={}) {
+    const style=document.createElement('style'),rules=[];
+    rules.push('html[data-ronin-gesture]{overscroll-behavior:none!important}',
+      'button[data-ronin-down]:not(:disabled):not([aria-disabled="true"]){filter:brightness(.88)}',
+      '.ronin-input-settings{text-align:start;margin:.45rem 0;font:inherit}.ronin-input-settings>summary{cursor:pointer;padding:.45rem 0}.ronin-input-settings>label{display:flex;justify-content:space-between;align-items:center;gap:.65rem;padding:.2rem 0}.ronin-input-settings :is(input,select){max-inline-size:52%}');
+    style.dataset.roninTouch='1';
+    if(freePage)rules.push('html,body{touch-action:auto!important;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}');
+    if(surfaces)rules.push(`:is(${surfaces}){touch-action:none!important;overscroll-behavior:contain;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent}`,
+      `:is(${surfaces}) img,:is(${surfaces}) svg{-webkit-user-drag:none}`);
+    if(tap)rules.push(`:is(${tap}):not(:is(${native})){touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}`);
+    rules.push(`:is(${native}){-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}`);
+    style.textContent=rules.join('\n');
+    document.head.append(style);
+
+    const pointers=new Map(),touches=new Map(),listeners=[];
+    let handlingReset=false,lastTouch=null;
+    const activity=()=>document.documentElement.toggleAttribute('data-ronin-gesture',
+      Array.from(pointers.values()).some(p=>p.k===2&&p.init.pointerType==='touch')||
+      Array.from(touches.values()).some(p=>p.k===2));
+    function pressTarget(target){const b=from(target,'button,[role="button"]');return b&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'?b:null;}
+    const cssNone=window.CSS?.supports?.('touch-action','none')===true;
+    const supportsPointer=typeof PointerEvent==='function';
+    const from=(n,s)=>!!s&&n instanceof Element?n.closest(s):null;
+    function kind(target){
+      if(from(target,native))return 0;
+      return from(target,surfaces)?2:from(target,tap)?1:0;
+    }
+    function listen(target,type,fn,opts=true){
+      target.addEventListener(type,fn,opts);
+      listeners.push(()=>target.removeEventListener(type,fn,opts));
+    }
+    function prevent(e){if(e.cancelable)e.preventDefault();}
+    // Only known hold-only legacy inputs may translate a cancel to a release.
+    // A normal tap, button, editor, attack, joystick or camera never gets a fake click.
+    function legacyRelease(rec){
+      if(!hold||!from(rec.target,hold))return;
+      rec.target.dispatchEvent(new PointerEvent('pointerup',{
+        ...rec.init,bubbles:true,composed:true,buttons:0,button:0
+      }));
+    }
+    function pointerFinish(e,cancel=false){
+      const rec=pointers.get(e.pointerId);
+      if(!rec)return;
+      pointers.delete(e.pointerId);
+      if(rec.pressed&&!Array.from(pointers.values()).some(p=>p.pressed===rec.pressed))rec.pressed.removeAttribute('data-ronin-down');
+      activity();
+      if(cancel)legacyRelease(rec);
+    }
+    if(supportsPointer){
+      listen(document,'pointerdown',e=>{
+        const k=kind(e.target);
+        if(!k)return;
+        const init={pointerId:e.pointerId,pointerType:e.pointerType,isPrimary:e.isPrimary,clientX:e.clientX,clientY:e.clientY,screenX:e.screenX,screenY:e.screenY};
+        const pressed=pressTarget(e.target);
+        pressed?.setAttribute('data-ronin-down','');
+        pointers.set(e.pointerId,{target:e.target,init,k,pressed});
+        activity();
+        if(e.pointerType==='touch')lastTouch={target:e.target,time:performance.now()};
+      });
+      listen(document,'pointerup',e=>pointerFinish(e));
+      listen(document,'pointercancel',e=>pointerFinish(e,true));
+      // Pointer capture may be deliberately released by a sliding pedal. Do not
+      // end the contact here; game-specific binders handle actual capture loss.
+      // The terminal event can arrive off the surface or on another control.
+    }
+    // Track actual touch identifiers independently. Supports engines like Phaser
+    // which listen to touchcancel instead of pointercancel.
+    listen(document,'touchstart',e=>{
+      for(const t of e.changedTouches){
+        const k=kind(t.target);if(!k)continue;
+        touches.set(t.identifier,{t,k});lastTouch={target:t.target,time:performance.now()};
+      }
+      activity();
+    },{capture:true,passive:true});
+    for(const type of ['touchend','touchcancel'])
+      listen(document,type,e=>{for(const t of e.changedTouches)touches.delete(t.identifier);activity();},{capture:true,passive:true});
+    const onlyGameTouches=e=>e.touches?.length>0&&Array.from(e.touches).every(t=>touches.get(t.identifier)?.k===2);
+    if(!cssNone)listen(document,'touchmove',e=>{
+      if(onlyGameTouches(e))prevent(e);
+    },{capture:true,passive:false});
+    // Safari can send native GestureEvents in addition to the ordinary input
+    // stream. Cancel its viewport zoom but never cancel touch/pointer delivery.
+    for(const type of gestures)listen(document,type,e=>{
+      const k=kind(e.target);
+      if(k===2||(!k&&touches.size>=2&&Array.from(touches.values()).every(q=>q.k===2)))prevent(e);
+    },{capture:true,passive:false});
+    listen(document,'contextmenu',e=>{
+      const k=kind(e.target);
+      if(!k)return;
+      const recent=lastTouch&&performance.now()-lastTouch.time<1600&&
+        (lastTouch.target===e.target||lastTouch.target.contains?.(e.target)||e.target.contains?.(lastTouch.target));
+      if(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||(!e.pointerType&&recent))prevent(e);
+    });
+    for(const type of ['dragstart','selectstart'])listen(document,type,e=>{if(kind(e.target))prevent(e);});
+
+    function release(reason='explicit'){
+      if(handlingReset)return;
+      handlingReset=true;
+      try{
+        for(const [id,rec] of [...pointers]){
+          const target=rec.target.isConnected?rec.target:document;
+          target.dispatchEvent(new PointerEvent('pointercancel',{...rec.init,bubbles:true,composed:true,buttons:0,button:-1}));
+          // A disconnected target may not have bubbled through this adapter.
+          pointers.delete(id);rec.pressed?.removeAttribute('data-ronin-down');
+          if(rec.target.hasPointerCapture?.(id)){
+            try{rec.target.releasePointerCapture(id);}catch{/* already released by browser */}
+          }
+        }
+        if(typeof TouchEvent==='function'){
+          const byTarget=new Map();
+          for(const {t} of touches.values()){
+            const target=t.target.isConnected?t.target:document;
+            if(!byTarget.has(target))byTarget.set(target,[]);
+            byTarget.get(target).push(t);
+          }
+          for(const [target,changedTouches] of byTarget){
+            try{target.dispatchEvent(new TouchEvent('touchcancel',{bubbles:true,composed:true,changedTouches,touches:[],targetTouches:[]}));}
+            catch{/* some versions cannot construct TouchEvent; use the reset hook */}
+          }
+        }
+        touches.clear();lastTouch=null;activity();
+        for(const reset of clientResets)try{reset(reason);}catch(error){console.error('Ronin input reset failed',error);}
+        if(typeof onReset==='function')onReset(reason);
+        document.dispatchEvent(new CustomEvent('ronin:input-reset',{detail:{reason}}));
+      }finally{handlingReset=false;}
+    }
+    listen(window,'blur',()=>release('blur'));
+    listen(window,'pagehide',()=>release('pagehide'));
+    listen(document,'visibilitychange',()=>{if(document.hidden)release('hidden');});
+    listen(window,'orientationchange',()=>release('orientation'));
+    return {release,get activePointers(){return pointers.size;},destroy(){release('destroy');for(const remove of listeners)remove();style.remove();}};
+  }
+  const config=document.getElementById('ronin-touch-config');
+  const active=config?install(JSON.parse(config.textContent)):null;
+  window.RoninMobileInput=Object.freeze({install,active,preferences,buffer,joystick,onReset,bindPointers,engineAdapter,haptic,fullscreen,settingsPanel});
+  window.RoninTouch=window.RoninMobileInput;
+})();
+</script>
+<!-- ronin-touch:end -->
+
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Jeepney City 2.0 · University Belt</title>
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="icon" href="./icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+</head>
+<body>
+  <div class="screen" id="boot" role="status" aria-live="polite">
+    <div class="panel">
+      <strong>JEEPNEY CITY</strong>
+      <h2 id="boot-title">Getting ready…</h2>
+      <p id="boot-help">Loading the garage and checking graphics.</p>
+      <div id="boot-actions" hidden>
+        <button id="boot-retry" class="primary">Retry</button>
+        <button id="boot-lite" class="small">Try low graphics</button>
+      </div>
+    </div>
+  </div>
+  <aside id="storage-alert" role="alert" hidden>
+    <span></span>
+    <button id="rescue-save">Download recovery data</button>
+    <button id="recover-save">Restore previous save</button>
+    <button id="dismiss-save" aria-label="Close">✕</button>
+  </aside>
+  <canvas id="c"></canvas>
+  <button id="mute" aria-label="Sound on or off">🔊</button>
+
+  <div id="garage" data-testid="garage" class="screen">
+    <div class="panel wide">
+      <h1>Jeepney <span>City 2.0</span></h1><p class="ub-route">UNIVERSITY BELT · FREE PREVIEW 17</p>
+      <p class="tag">UST to Morayta on real Manila streets. Drive your route. Pick up passengers at the loading zones, give the right change, pay the boundary, keep the rest.</p>
+      <div class="g-top"><b id="g-day">Day 1</b><span><span id="g-sav-l">Savings</span> <b id="g-money">₱0</b></span><button id="g-lang" class="small" aria-label="Language">🌐 Filipino</button></div>
+      <div id="first-run" hidden><b></b><span></span></div>
+      <p id="g-boundary" class="muted"></p>
+      <div id="g-career"></div>
+      <p id="g-event" class="g-event"></p>
+      <h3 id="h-signs">Signwriting</h3>
+      <section class="workshop">
+        <canvas id="g-preview" width="1100" height="376" role="img"></canvas>
+        <div class="try-on">
+          <button type="button" id="try-paint" aria-pressed="false"></button>
+          <button type="button" id="try-leds" aria-pressed="false"></button>
+          <button type="button" id="try-long" aria-pressed="false"></button>
+        </div>
+        <small id="g-trial" aria-live="polite"></small>
+      <div class="g-signs">
+        <label><span id="l-sign-side">Sides</span> <input id="g-sign-side" maxlength="22" placeholder="BAYAN · PALENGKE"></label>
+        <label><span id="l-sign-back">Back</span> <input id="g-sign-back" maxlength="28" placeholder="GOD KNOWS HUDAS NOT PAY"></label>
+        <button id="g-sign-save" class="small">Paint it</button>
+      </div>
+      </section>
+      <div id="g-designs-wrap" hidden><h3 id="h-design">Jeep design</h3><div id="g-designs" class="g-routes"></div></div>
+      <p class="appeal">Jeep style: <b id="g-appeal"></b></p>
+      <h3><span id="h-diesel-t">Diesel</span> <span id="g-fuel" class="muted"></span> <button id="g-fill" class="small">Fill up</button></h3>
+      <h3 id="h-shift">Shift</h3>
+      <div id="g-modes" class="g-routes"></div>
+      <h3 id="h-route">Route</h3>
+      <div id="g-routes" class="g-routes"></div>
+      <div id="g-goals"></div>
+      <h3 id="h-garahe">Garage</h3>
+      <div id="g-upgrades" class="g-ups"></div>
+      <p id="g-fleet-rule" class="muted"></p>
+      <h3 id="h-ach">Achievements</h3>
+      <div id="g-ach" class="g-ach"></div>
+      <p id="g-thanks" class="g-thanks" hidden>⭐ Thank you for buying the full version! You keep this game going.</p>
+      <p id="g-full" class="g-full">🔒 <b>Full version</b> ($5 download on itch): the <b>Probinsya</b> expansion (a 2.7 km highway route through rice fields to the beach and a barangay terminal, fares ×1.8), Terminal Express route, night shift, sandbox mode, 6 jeep designs, a fleet of up to 5 jeepneys, photo mode, 3 save slots and save backups.</p>
+      <p id="g-backup" class="g-backup" hidden><span id="g-backup-t">💾 Saves by itself in this browser.</span> <button id="g-slots" class="small">Save slots</button></p>
+      <details id="ub-transfer"><summary>Copy a save or see map credits</summary>
+     <p>Your other editions stay separate. Copy from the Living City preview on this browser or import a Jeepney City backup. Neither action writes to the original.</p>
+     <button id="ub-copy" class="small" type="button">Copy Living City save</button>
+     <label class="small filebtn">Import a copy<input type="file" id="ub-import" accept=".json,application/json" hidden></label>
+     <button id="ub-backup" class="small" type="button">Back up this preview</button><p id="ub-save-status" role="status"></p>
+     <p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="./ubelt-map.json" download>Map data (ODbL)</a> · <a href="./THIRD_PARTY.txt">Asset credits</a>. Stops, building details and the return loop are adapted for play, not a transit guide.</p></details>
+      <details id="city-quality"><summary>Graphics and street density</summary>
+        <fieldset class="drive-settings"><legend>Performance</legend>
+          <label for="city-graphics">Graphics preset</label><select id="city-graphics"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+          <label for="city-pedestrians">Sidewalk crowds</label><select id="city-pedestrians"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option></select>
+          <label for="city-traffic">Traffic density</label><select id="city-traffic"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option></select>
+        </fieldset>
+      </details>
+      <button id="start" disabled data-testid="start-shift" class="primary">Start driving!</button>
+      <button id="g-reset" class="small reset">🔄 New game</button>
+      <p class="help">Optional: park in a teal Pahinga bay and open Pause to buy a snack or drink when a vendor is open.</p>
+      <p id="keys-help" class="help keys-only"><kbd>W</kbd>/<kbd>↑</kbd> gas · <kbd>S</kbd>/<kbd>↓</kbd> brake &amp; reverse · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>H</kbd> horn · <kbd>K</kbd> conductor<br>Change: click the coins, or <kbd>1</kbd>–<kbd>5</kbd> then <kbd>Enter</kbd></p>
+    </div>
+  </div>
+  <div id="photobar" hidden><span id="ph-hint">📷 Drag to look around</span><button id="ph-out" aria-label="Zoom out">−</button><button id="ph-in" aria-label="Zoom in">+</button><button id="ph-save" class="go">💾 Save photo</button><button id="ph-close">✕ Close</button></div>
+  <div id="summary" class="screen" hidden>
+    <div class="panel">
+      <h2 id="sum-title">Day done!</h2>
+      <div class="sum-body"></div>
+      <button id="sum-next" data-testid="sum-next" class="primary">To the garage</button>
+    </div>
+  </div>
+
+  <div id="hud" hidden>
+    <div class="speedo" id="speedo"><b id="speed">0</b><span>km/h</span><div id="lightind" hidden><s></s><s></s><s></s></div></div>
+    <div id="directions"><div id="nextturn">↑ Straight</div><div id="stopcue" hidden><span id="stop-action"></span><small id="stop-place" hidden></small></div></div>
+    <div class="purse"><b id="money">₱0</b><span>🧍 <b id="seats">0/10</b></span></div>
+    <button id="kond" aria-label="Conductor">👤 Conductor</button>
+    <div id="clock">5:00 AM</div>
+    <div id="fuel" title="Diesel"><span>⛽</span><i></i></div>
+    <button id="radio" aria-label="Radio">📻</button>
+    <button id="cam" aria-label="Driver's seat camera">🎥</button>
+    <button id="pause" data-testid="pause" aria-label="Pause">⏸</button>
+    <button id="photo" aria-label="Photo mode" hidden>📷</button>
+    <button id="map-toggle" aria-pressed="false" aria-label="Show full route" title="Show full route">
+      <canvas id="map" width="170" height="170" aria-hidden="true"></canvas><span id="map-mode">FULL ROUTE</span>
+    </button>
+    <ul id="goals" hidden></ul>
+    <div id="tut" hidden><span id="tut-text"></span> <button id="tut-skip" data-testid="tut-skip">Skip</button></div>
+  </div>
+
+  <div id="toasts"></div>
+  <div id="pausemenu" class="screen" hidden>
+    <div class="panel">
+      <h2 id="p-title">⏸ Paused</h2>
+      <p id="p-info" class="muted"></p>
+      <button id="p-resume" data-testid="p-resume" class="primary">▶ Resume</button>
+      <section id="p-street-break" hidden>
+        <p><b>Pahinga</b> · <span id="p-break-label"></span></p>
+        <button id="p-break-buy" type="button" class="small"></button>
+        <p id="p-break-result" class="muted" role="status"></p>
+      </section>
+      <button id="p-motion" class="small" aria-pressed="false"></button>
+      <fieldset class="drive-settings"><legend>Driving controls</legend>
+        <label for="p-steer-mode">Mobile steering</label><select id="p-steer-mode"><option value="buttons">Buttons / drag</option><option value="wheel">Virtual wheel</option></select>
+        <label for="p-sensitivity">Sensitivity</label><input id="p-sensitivity" type="range" min="65" max="145" value="100">
+        <label for="p-camera-distance">Chase distance</label><select id="p-camera-distance"><option value="near">Near</option><option value="normal">Normal</option><option value="far">Far</option></select>
+        <small>C: camera · Space: parking brake</small>
+      </fieldset>
+      <details id="p-audio"><summary>Street sound mix</summary>
+        <fieldset class="drive-settings"><legend>Volume</legend>
+          <label for="mix-vehicles">Vehicles</label><input data-ronin-native id="mix-vehicles" type="range" min="0" max="100" step="5">
+          <label for="mix-voices">Voices</label><input data-ronin-native id="mix-voices" type="range" min="0" max="100" step="5">
+          <label for="mix-ambience">Ambience</label><input data-ronin-native id="mix-ambience" type="range" min="0" max="100" step="5">
+          <label for="mix-music">Music</label><input data-ronin-native id="mix-music" type="range" min="0" max="100" step="5">
+        </fieldset>
+      </details>
+      <button id="p-home" data-testid="p-home" class="small">🏠 Go home: end the shift now (keep the fares, pay the boundary)</button>
+      <button id="p-slots" class="small full-only" hidden>💾 Save slots</button>
+    </div>
+  </div>
+  <div id="slots" class="screen" hidden>
+    <div class="panel">
+      <h2 id="slots-title">💾 Save slots</h2>
+      <p id="slots-help" class="muted">Your game also saves by itself. Save to a slot to keep a copy; load any slot at any time. Loading in the middle of a shift starts that day over.</p>
+      <div id="slot-list"></div>
+      <p class="muted small-row"><button id="g-export" class="small">Back up to a file</button> <label class="small filebtn"><span id="g-import-t">Load a backup file</span><input id="g-import" type="file" accept=".json,application/json" hidden></label></p>
+      <button id="slots-close" class="primary">Close</button>
+    </div>
+  </div>
+  <div id="kpanel" hidden>
+    <h3 id="k-title">👤 Conductor</h3>
+    <p id="k-text">Rides on the back step and gives every passenger the right change for you.</p>
+    <p id="k-terms" class="muted">Hire: <b id="k-cost">₱300</b> · Wage: <b id="k-wage">₱20 per minute</b> of driving. No money for the wage? They quit.</p>
+    <div class="ch-actions"><button id="k-close">Close</button><button id="k-hire" class="go">Hire</button></div>
+  </div>
+  <div id="change" hidden>
+    <div class="ch-top"><b id="ch-name">Ate</b>: <span id="ch-say">“Here's my fare!”</span> <span class="muted"><span id="ch-fare-l">Fare</span> <b id="ch-fare">₱13</b> · <span id="ch-paid-l">paid</span> <b id="ch-paid">₱20</b></span></div>
+    <div class="ch-mid"><span id="ch-sukli-l">Change:</span> <b id="ch-given">₱0</b></div>
+    <div id="ch-need" class="ch-need" hidden></div>
+    <div class="ch-coins"><button data-c="1">₱1</button><button data-c="5">₱5</button><button data-c="10">₱10</button><button data-c="20">₱20</button><button data-c="50">₱50</button></div>
+    <div class="ch-actions"><button id="ch-reset">Reset</button><button id="ch-give" data-testid="ch-give" class="go">Give ✓</button></div>
+    <div class="ch-timer"><i id="ch-timer"></i></div>
+  </div>
+
+  <div id="pads">
+    <div class="steer">
+      <button data-key="left" aria-label="Steer left">◀</button>
+      <button data-key="right" aria-label="Steer right">▶</button>
+    </div>
+    <div id="virtual-wheel" role="group" aria-label="Virtual wheel: drag left or right" hidden><i></i></div>
+    <button id="park" aria-pressed="false" aria-label="Parking brake">PARK</button>
+    <div class="pedals">
+      <button id="horn" aria-label="Horn">📯</button>
+      <button id="pad-brake" data-key="brake" class="brake" aria-label="Brake">BRAKE</button>
+      <button data-key="gas" class="gas" aria-label="Gas">GAS</button>
+    </div>
+  </div>
+
+  <script>
+// Register before the game scripts. This UI works even if the renderer never exists.
+window.CityBoot = (() => {
+  const $ = id => document.getElementById(id);
+  let problem = '', ready = false;
+  const messages = {
+    gpu: ['WebGL is unavailable', 'Enable hardware acceleration in your browser or try a WebGL-capable device. Your save has not been reset.',
+      'Hindi gumagana ang WebGL', 'I-on ang hardware acceleration o gumamit ng device na may WebGL. Hindi nabura ang save mo.'],
+    lost: ['Graphics interrupted', 'Driving is paused. Wait for graphics to recover, then resume. Retrying now restarts an unfinished day from the morning.',
+      'Naputol ang graphics', 'Naka-pause ang pasada. Hintaying bumalik ang graphics. Kapag nag-reload, uulit ang hindi natapos na araw.'],
+    files: ['The game could not load', 'Check the connection or extract the complete ZIP. Retry to load all the game files together.',
+      'Hindi ma-load ang laro', 'Suriin ang koneksyon o i-extract ang buong ZIP. Subukang muli.'],
+    slow: ['Still getting ready', 'Keep waiting or retry with low graphics.', 'Inihahanda pa ang laro', 'Maghintay o subukang muli sa mababang graphics.']
+  };
+  function fail(reason) {
+    if (problem === 'files' || (problem && reason === 'slow')) return;
+    const i = window.LANG === 'fil' ? 2 : 0;
+    problem = reason; ready = false;
+    $('start').disabled = true;
+    $('boot-title').textContent = messages[reason][i];
+    $('boot-help').textContent = messages[reason][i + 1];
+    $('boot-retry').textContent = i ? 'Subukang muli' : 'Retry';
+    $('boot-lite').textContent = i ? 'Mababang graphics' : 'Try low graphics';
+    $('boot-actions').hidden = false;
+    $('boot').hidden = false;
+  }
+  $('boot-retry').onclick = () => location.reload();
+  $('boot-lite').onclick = () => {
+    const url = new URL(location.href);
+    if (url.searchParams.has('lite')) location.reload();
+    else { url.searchParams.set('lite', '1'); location.replace(url); }
+  };
+  addEventListener('error', event => {
+    if (event.target instanceof HTMLScriptElement || (!ready && !problem && event.error)) fail('files');
+  }, true);
+  const timer = setTimeout(() => { if (!ready) fail('slow'); }, 30000);
+  return {
+    fail,
+    get ready() { return ready; },
+    restored() { if (problem === 'lost') problem = ''; },
+    rendered() {
+      if (ready || (problem && problem !== 'slow')) return;
+      clearTimeout(timer);
+      ready = true; problem = '';
+      $('boot').hidden = true;
+      $('start').disabled = false;
+      dispatchEvent(new Event('cityready'));
+    }
+  };
+})();
+// Keep gameplay randomness separate from camera, render cadence and audio effects.
+window.cityRandom = () => Math.random();
+</script>
+  <script src="./edition.js"></script>
+  <script src="./storage.js"></script>
+  <script src="./lang.js"></script>
+  <script src="./lib/three.min.js"></script>
+  <script src="./lib/GLTFLoader.js"></script>
+  <script src="./assets/jeepney.glb.js"></script>
+  <script src="./assets/props.glb.js"></script>
+  <script src="./assets/tex.js"></script>
+  <script src="./world.js"></script>
+  <script src="./ubelt-map.js"></script>
+  <script src="./geo-core.js"></script>
+  <script src="./ubelt-turns.js"></script>
+  <script src="./ubelt-people.js"></script>
+  <script src="./ubelt-life.js"></script>
+  <script src="./ubelt-audio.js"></script>
+  <script src="./ubelt-quality.js"></script>
+  <script src="./ubelt-scene.js"></script>
+  <script src="./ubelt-world.js"></script>
+  <script src="./ubelt-fallback.js"></script>
+  <script src="./passengers.js"></script>
+  <script src="./traffic.js"></script>
+  <script src="./npc.js"></script>
+  <script src="./ubelt-npc.js"></script>
+  <script src="./career.js"></script>
+  <script src="./days.js"></script>
+  <script src="./details.js"></script>
+  <script src="./updates.js"></script>
+  <script src="./game.js"></script>
+</body>
+</html>

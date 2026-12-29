@@ -1,0 +1,71 @@
+#panel[aria-label="Legacy"]{background:linear-gradient(157deg,#25435b,#10253f 40%,#0c1932)}
+#panel[aria-label="Legacy"] h2{margin-bottom:18px}
+.lgSheet{line-height:1.32}
+.lgSheet .tabs{margin-bottom:13px;gap:2px}
+.lgSheet .tabs button{padding:8px 6px;min-height:41px}
+.lgRoster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px auto 16px;max-width:340px}
+.lgFace{border:2px solid #61708a;border-radius:8px;box-shadow:0 2px 1px #060e22}
+.lgFace.shut .face{filter:brightness(.5) saturate(.45)}
+.lgFace .relic{position:absolute;bottom:-3px;right:-3px;filter:drop-shadow(0 1px #070d22)}
+.lgFace[aria-pressed=true]{outline:2px solid #ffca64;border-color:#ffea99;outline-offset:1px}
+.lgFace:focus-visible{outline:2px solid white;outline-offset:1px}
+.lgStory,.lgItem,.lgWeek,.lgPrestige{padding:14px;border:2px solid #455f7b;border-radius:11px;background:#101f34;text-align:left}
+.lgStory,.lgPrestige{text-align:center;background:radial-gradient(ellipse at 50% 0,#235260,#102337 74%);border-color:#54818a}
+.lgPrestige{margin-top:12px;background:radial-gradient(ellipse at 50% 0,#553b67,#191f3b 76%);border-color:#79608a}
+.lgRibbon,.lgItem em,.lgWeek em,.lgSplit{display:flex;align-items:center;gap:7px}
+.lgRibbon{justify-content:center;font-size:.95em;font-weight:800;color:var(--mint);margin-bottom:5px}
+.lgPrestige .lgRibbon{color:#e1c5fa}
+.lgSheet h3{color:var(--gold)}
+#panel .lgStory p,#panel .lgHistory p{margin:8px 0 0;color:#fff2d6;line-height:1.46}
+.lgGoal{margin-top:12px;text-align:left;background:#08192c;border-radius:8px;padding:12px}
+.lgGoal b{color:#b6f3ff}
+.lgSplit{justify-content:space-between;font-size:.94em;color:var(--dim);margin:6px 0}
+.lgSplit b{color:var(--pale)}
+.lgSplit>span{white-space:nowrap}
+.lgSplit .val{color:var(--gold)}
+.lgSplit+.lgSplit{margin:-2px 0 13px}
+.lgSplit:last-child{margin-bottom:0}
+.lgMeter{flex:1;border-radius:4px;background:#060f25;height:9px;overflow:hidden;box-shadow:0 0 0 1px #435b6c}
+.lgMeter i{display:block;height:100%;background:linear-gradient(#b9ffe6,#4dbf92)}
+.lgHistory{text-align:left;padding:10px 5px 0}
+.lgHistory summary{padding:8px 0;color:var(--mint);cursor:pointer}
+#panel .lgSheet .lgNote{font-size:.93em;margin:10px 0 12px;color:#bed7ed}
+.lgRows{display:grid;gap:10px}
+.lgItem{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:8px 12px;padding:12px}
+.lgItem.lit{border-color:#5aa789;background:linear-gradient(130deg,#193f45,#0c2432)}
+.lgItem>.relic{width:40px;height:40px}
+.lgItem canvas{width:62px;image-rendering:pixelated;margin-left:-9px;background:radial-gradient(ellipse,#5eacbc72,transparent 68%)}
+#panel .lgItem h3{font-size:1.07em}
+#panel .lgItem p{margin-top:3px;font-size:.94em}
+.lgItem .minor,.lgItem em{grid-column:2;justify-self:start}
+.lgSheet .minor{min-height:44px;padding:7px 14px}
+.lgItem em,.lgWeek em{font-style:normal;color:var(--mint);font-size:.9em}
+.lgAction{margin:10px auto 8px;border-color:#68dcbd;color:#c8ffed;background:linear-gradient(#2b685f,#113e42)}
+.lgCrowns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:8px 0 12px}
+.lgCrowns>div{display:grid;justify-items:center;gap:3px;border-radius:6px;background:#10172f;color:var(--metal);padding:9px 0;font-size:.88em}
+.lgCrowns>div.lit{box-shadow:inset 0 0 0 1px var(--metal)}
+.lgCrowns .relic{width:2em;height:2em}
+.lgCrowns span{color:var(--dim)}
+#village #vgTerrace{min-width:44px}
+@media(max-width:375px){
+ .lgItem{padding:9px;gap:6px 10px}
+ .lgStory,.lgWeek,.lgPrestige{padding:10px}
+ .lgSheet .tabs button{padding:7px 4px}
+ .lgRoster{gap:6px}
+ .lgSheet .minor{padding:7px 10px}
+ .lgCrowns>div{font-size:.8em}
+}
+@media(max-width:480px){body.big .lgSheet .tabs,.lgSheet .tabs{display:grid;grid-template-columns:1fr 1fr;gap:3px}}
+@media(min-width:355px) and (max-width:480px){body:not(.big) .lgSheet .tabs{display:flex;gap:2px}}
+@media(max-height:500px) and (orientation:landscape){
+ #panel[aria-label="Legacy"]{width:min(100%,760px)}
+ .lgRoster{grid-template-columns:repeat(10,minmax(0,1fr));max-width:608px}
+ .lgRows{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .lgSheet .tabs{margin-bottom:8px}
+}
+.lgFace{aspect-ratio:1;min-width:0}
+.lgFace .face{width:100%;height:100%;min-width:0;min-height:0}
+#panel .lgSheet details>summary{min-height:40px}
+.lgItem>div{min-width:0}
+.lgItem h3{overflow-wrap:anywhere}
+@media(max-width:340px){#village .vgActions{gap:7px}#village .vgActions button{font-size:.87rem;padding-inline:6px}}

@@ -2,6 +2,9 @@
 // read() gives one snapshot per physics step; edges (jump, drop) are kept until a step consumes them.
 window.INPUT = (() => {
   const keys = {}, edge = {};
+  const mobile=window.RoninMobileInput, mobilePrefs=mobile?.preferences('skyfold');
+  const tapBuffer=mobile?.buffer({ttl:145,limit:3});
+  let mobileSettings=mobilePrefs?.get(), clearTouch=()=>{};
   let mdx = 0, mdy = 0, wheel = 0, last = 'kb', padPrev = [], mHeld = false;
   const held = {};   // test hook: I.hold('attack', true)
   const I = { keys, fakePad: null, locked: false, onPause: null, onAny: null, last: () => last, onDevice: null };
@@ -13,7 +16,12 @@ window.INPUT = (() => {
   const KEYMAP = { Space: 'jump', KeyC: 'drop', ControlLeft: 'drop', ControlRight: 'drop', Escape: 'pause', KeyJ: 'attack', KeyF: 'talk', KeyK: 'drop', Tab: 'lock', KeyQ: 'lock', Digit1: 's1', Digit2: 's2', Digit3: 's3', Digit4: 's4', KeyE: 'swap', KeyR: 'auto', Digit5: 'pot1', Digit6: 'pot2', KeyX: 'sit', KeyI: 'bag', KeyB: 'bag' };
 
   addEventListener('keydown', e => {
-    if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
+    if(e.target.closest?.('input,select,textarea,[contenteditable],button,summary,[data-ronin-native]'))return;
+    if(e.code==='Tab'||e.code==='Space'){
+      const menu=[...document.querySelectorAll('#title,#pause,#bag,#shop,#saves')].some(el=>!el.hidden&&el.getClientRects().length>0);
+      if(menu)return;
+      e.preventDefault();
+    }
     if (!e.repeat) { keys[e.code] = true; const k = KEYMAP[e.code]; if (k) edge[k] = true; }
     setLast('kb'); I.onAny && I.onAny(e.code);
   });
@@ -71,60 +79,85 @@ window.INPUT = (() => {
       jumpHeld = jumpHeld || now[0]; sprint = sprint || now[3]; atkHeld = atkHeld || now[4];
       padPrev = now;
     }
-    return { ax, ay, sprint, jumpHeld, atkHeld, jump: !!edge.jump, drop: !!edge.drop, lookX, lookY, attack: !!edge.attack, talk: !!edge.talk, lock: !!edge.lock, auto: !!edge.auto, pot: edge.pot1 ? 1 : edge.pot2 ? 2 : 0, sit: !!edge.sit, swap: !!edge.swap, skill: edge.s1 ? 1 : edge.s2 ? 2 : edge.s3 ? 3 : edge.s4 ? 4 : 0 };
+    return { ax, ay, sprint, jumpHeld, atkHeld, jump: !!edge.jump||!!tapBuffer?.peek('jump'), drop: !!edge.drop, lookX, lookY, attack: !!edge.attack||!!tapBuffer?.peek('attack'), talk: !!edge.talk, lock: !!edge.lock, auto: !!edge.auto, pot: edge.pot1 ? 1 : edge.pot2 ? 2 : 0, sit: !!edge.sit, swap: !!edge.swap, skill: edge.s1 ? 1 : edge.s2 ? 2 : edge.s3 ? 3 : edge.s4 ? 4 : 0 };
   };
-  I.consume = () => { edge.jump = edge.drop = edge.attack = edge.talk = edge.lock = edge.auto = edge.pot1 = edge.pot2 = edge.sit = edge.s1 = edge.s2 = edge.s3 = edge.s4 = edge.swap = false; };
+  I.consume = () => { tapBuffer?.take('jump');tapBuffer?.take('attack');edge.jump = edge.drop = edge.attack = edge.talk = edge.lock = edge.auto = edge.pot1 = edge.pot2 = edge.sit = edge.s1 = edge.s2 = edge.s3 = edge.s4 = edge.swap = false; };
   I.takeBag = () => { const p = !!edge.bag; edge.bag = false; return p; };
   I.takePause = () => { const p = !!edge.pause; edge.pause = false; return p; };
   I.mouse = () => { const r = [mdx, mdy, wheel]; mdx = mdy = wheel = 0; return r; };
   I.press = k => { edge[k] = true; };   // test hook
   I.hold = (k, v) => { held[k] = v; };   // test hook: held buttons
-  I.clear = () => { T.stick = T.lookPtr = null; T.ax = T.ay = 0; T.jumpHeld = false; for (const k in keys) keys[k] = false; for (const k in edge) edge[k] = false; for (const k in held) held[k] = false; mHeld = T.atkHeld = false; I.fakePad = null; };
+  I.clear = () => { clearTouch();tapBuffer?.clear();mdx=mdy=wheel=0;T.stick = T.lookPtr = null; T.ax = T.ay = 0; T.jumpHeld = false; for (const k in keys) keys[k] = false; for (const k in edge) edge[k] = false; for (const k in held) held[k] = false; mHeld = T.atkHeld = false; I.fakePad = null; };
 
+  mobile?.engineAdapter('three',{release:()=>I.clear()});
   // ---- touch: pointer events on the #touch layer (multi-touch: each finger has its own role) ----
   I.bindTouch = (layer, btns) => {
     const R = 56;   // stick radius in px
+    if(I.isTouch&&mobile){
+      const apply=next=>{mobileSettings=next;document.body.dataset.roninSkySize=next.size;I.clear();};
+      apply(mobileSettings);
+      mobile.settingsPanel(document.querySelector('#pause .opts'),mobilePrefs,[
+        ['stick','Movement stick',[['dynamic','Dynamic'],['fixed','Fixed']]],
+        ['sensitivity','Movement sensitivity','range'],
+        ['camera','Touch look sensitivity','range'],
+        ['size','Touch button size',[['small','Small'],['normal','Default'],['large','Large']]],
+        ['haptics','Attack and jump vibration','bool']
+      ],apply);
+    }
     const pts = new Map();   // pointerId -> role
     const upd = (t, e) => {
       let dx = e.clientX - t.ox, dy = e.clientY - t.oy; const m = Math.hypot(dx, dy);
-      if (m > R) { t.ox += dx / m * (m - R); t.oy += dy / m * (m - R); dx = dx / m * R; dy = dy / m * R; }   // base follows the thumb
-      const [x, y] = dz(dx / R, dy / R, 0.12); T.ax = x; T.ay = -y; I.onStick && I.onStick(t.ox, t.oy, dx, dy, true);
+      if (m > R) { if(mobileSettings?.stick!=='fixed'){t.ox += dx / m * (m - R); t.oy += dy / m * (m - R);} dx = dx / m * R; dy = dy / m * R; }   // base follows the thumb
+      const q=mobile?.joystick(dx,dy,R,mobileSettings?.sensitivity);
+      const [x,y]=q?[q.x,q.y]:dz(dx/R,dy/R,.12);T.ax=x;T.ay=-y; I.onStick && I.onStick(t.ox, t.oy, dx, dy, true);
     };
     layer.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse') return;
       e.preventDefault(); setLast('touch');
       const left = e.clientX < innerWidth * 0.45;
-      if (left && !T.stick) { const t = { id: e.pointerId, ox: e.clientX, oy: e.clientY }; T.stick = t; pts.set(e.pointerId, 'stick'); upd(t, e); }
+      if (left && !T.stick) { const fixed=mobileSettings?.stick==='fixed';
+        const base=document.querySelector('#tstick')?.getBoundingClientRect();
+        const t={id:e.pointerId,ox:fixed?(base?.width?base.x+base.width/2:85):e.clientX,oy:fixed?(base?.height?base.y+base.height/2:innerHeight-85):e.clientY}; T.stick = t; pts.set(e.pointerId, 'stick'); upd(t, e); }
       else if (!left && T.lookPtr === null) { T.lookPtr = e.pointerId; T.lx = e.clientX; T.ly = e.clientY; pts.set(e.pointerId, 'look'); }
       try { layer.setPointerCapture(e.pointerId); } catch (x) { /* synthetic */ }
     });
     layer.addEventListener('pointermove', e => {
       const r = pts.get(e.pointerId); if (!r) return; e.preventDefault();
-      if (r === 'stick') upd(T.stick, e);
-      else { mdx += (e.clientX - T.lx) * 1.5; mdy += (e.clientY - T.ly) * 1.5; T.lx = e.clientX; T.ly = e.clientY; }
+      if (r === 'stick') {if(T.stick)upd(T.stick,e);}
+      else { mdx += (e.clientX - T.lx) * 1.5 * (mobileSettings?.camera||1); mdy += (e.clientY - T.ly) * 1.5 * (mobileSettings?.camera||1); T.lx = e.clientX; T.ly = e.clientY; }
     });
     const end = e => {
       const r = pts.get(e.pointerId); if (!r) return; pts.delete(e.pointerId);
       if (r === 'stick') { T.stick = null; T.ax = T.ay = 0; I.onStick && I.onStick(0, 0, 0, 0, false); } else T.lookPtr = null;
     };
-    layer.addEventListener('pointerup', end); layer.addEventListener('pointercancel', end);
+    layer.addEventListener('pointerup', end); layer.addEventListener('pointercancel', end);layer.addEventListener('lostpointercapture',end);
+    const pressedSets=[];
+    clearTouch=()=>{
+      pts.clear();
+      for(const [button,ids] of pressedSets){ids.clear();button.classList.remove('down');}
+      I.onStick?.(0,0,0,0,false);
+    };
     // buttons: data-act = jump | grab (dodge, or let go on a wall) | sprint | pause | attack | lock | s1-s3
     for (const b of btns) {
-      const act = b.dataset.act;
+      const act = b.dataset.act,ids=new Set();pressedSets.push([b,ids]);
       b.addEventListener('pointerdown', e => {
-        e.preventDefault(); e.stopPropagation(); setLast('touch'); b.classList.add('down');
-        if (act === 'jump' || act === 'glide') { edge.jump = true; T.jumpHeld = true; }
+        if(e.pointerType==='mouse'&&e.button!==0)return;
+        e.preventDefault(); e.stopPropagation(); setLast('touch');
+        if(ids.has(e.pointerId))return;ids.add(e.pointerId);
+        const first=ids.size===1;b.classList.add('down');
+        try { b.setPointerCapture(e.pointerId); } catch (x) { /* synthetic */ }
+        if(!first)return;
+        if (act === 'jump' || act === 'glide') { if(tapBuffer)tapBuffer.offer('jump');else edge.jump=true; T.jumpHeld=true;mobile?.haptic(mobileSettings,12); }
         else if (act === 'grab') edge.drop = true;
         else if (act === 'sprint') { T.sprintOn = !T.sprintOn; b.classList.toggle('on', T.sprintOn); }
         else if (act === 'pause') edge.pause = true;
-        else if (act === 'attack') { edge.attack = true; T.atkHeld = true; }
+        else if (act === 'attack') { if(tapBuffer)tapBuffer.offer('attack');else edge.attack=true; T.atkHeld=true;mobile?.haptic(mobileSettings,12); }
         else edge[act] = true;
-        try { b.setPointerCapture(e.pointerId); } catch (x) { /* synthetic */ }
       });
-      const up = () => { b.classList.remove('down'); if (act === 'jump' || act === 'glide') T.jumpHeld = false; if (act === 'attack') T.atkHeld = false; };
-      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+      const up = e => { if(!ids.delete(e.pointerId)||ids.size)return; b.classList.remove('down'); if (act === 'jump' || act === 'glide') T.jumpHeld = false; if (act === 'attack') T.atkHeld = false; };
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);b.addEventListener('lostpointercapture',up);
     }
-    for (const ev of ['contextmenu', 'gesturestart', 'gesturechange', 'dblclick']) addEventListener(ev, e => { if (I.isTouch || last === 'touch') e.preventDefault(); });
+    // The shared guardian handles browser gestures only on the live surface.
   };
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') setLast('touch'); }, true);
   I.resetSprint = () => { T.sprintOn = false; };

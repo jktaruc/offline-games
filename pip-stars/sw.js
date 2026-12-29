@@ -1,4 +1,4 @@
-const version='pip-stars-v1'
+const version='pip-stars-v1-input2'
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(['./','index.html','../bloomwater/icon.png'])).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
 self.addEventListener('fetch',e=>{

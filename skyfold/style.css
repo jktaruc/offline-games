@@ -391,3 +391,7 @@ body.touch #qtrack { top: calc(96px + var(--st)); max-width: 210px; }
 @media (orientation: landscape) and (max-width: 680px) {
   body.touch #qtrack { top: calc(144px + var(--st)); right: calc(222px + var(--sr)); }
 }
+
+body[data-ronin-sky-size="small"] #touch .tb{scale:.88}
+body[data-ronin-sky-size="large"] #touch .tb{scale:1.07}
+#pause .ronin-input-settings{grid-column:1/-1}

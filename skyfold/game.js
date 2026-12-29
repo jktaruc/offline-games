@@ -478,7 +478,7 @@
   IN.onDevice = () => syncTouch();
   IN.onStick = (ox, oy, dx, dy, on) => {
     tst.classList.toggle('on', on);
-    if (on) { tst.style.left = (ox - 64) + 'px'; tst.style.bottom = (innerHeight - oy - 64) + 'px'; tst.style.setProperty('--kx', dx + 'px'); tst.style.setProperty('--ky', dy + 'px'); }
+    if (on) { tst.style.left = (ox - tst.offsetWidth / 2) + 'px'; tst.style.bottom = (innerHeight - oy - tst.offsetHeight / 2) + 'px'; tst.style.setProperty('--kx', dx + 'px'); tst.style.setProperty('--ky', dy + 'px'); }
     else { tst.style.left = tst.style.bottom = ''; tst.style.setProperty('--kx', '0px'); tst.style.setProperty('--ky', '0px'); }
   };
   const fsEl = document.documentElement, fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);

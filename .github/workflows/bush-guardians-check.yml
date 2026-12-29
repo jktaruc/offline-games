@@ -1,0 +1,65 @@
+name: Bush Guardians tablet and gameplay checks
+on:
+  pull_request:
+    branches: [main]
+    paths: &game_paths
+      - 'bush-guardians/**'
+      - 'bush-guardians-v3/**'
+      - 'tests/bush-guardians/**'
+      - 'tests/bush-guardians-v3/**'
+      - 'tests/bush-guardians-tablet.cjs'
+      - '.github/workflows/bush-guardians-check.yml'
+  push:
+    branches: [main]
+    paths: *game_paths
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gameplay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # The transfer tests load v2.4 onwards and the exact v2.11 rollback tag.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check syntax, production saves and simulation parity
+        run: |
+          git rev-parse --verify 'refs/tags/bush-guardians-2.11-final^{commit}'
+          for file in bush-guardians/*.js bush-guardians-v3/*.js; do node --check "$file"; done
+          node tests/bush-guardians-v3/suite.cjs
+          node tests/bush-guardians-v3/parity.cjs
+          node tests/bush-guardians-v3/rivals.cjs
+          node tests/bush-guardians/difficulty.cjs story decent 25 fresh 90001
+      - name: Install Chromium and WebKit
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ronin-tablet" --no-audit --no-fund --no-package-lock playwright@1.61.1
+          "$RUNNER_TEMP/ronin-tablet/node_modules/.bin/playwright" install --with-deps chromium webkit
+          echo "NODE_PATH=$RUNNER_TEMP/ronin-tablet/node_modules" >> "$GITHUB_ENV"
+      - name: Rehearse updates, offline saves and rollback
+        run: |
+          node tests/bush-guardians/update.cjs
+          node tests/bush-guardians-v3/update.cjs
+          node tests/bush-guardians/handover.cjs
+          xvfb-run -a node tests/bush-guardians/handover.cjs installed
+      - name: Exercise the main build and check preview isolation
+        run: |
+          python3 -m http.server 8770 --bind 127.0.0.1 > "$RUNNER_TEMP/bg-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node tests/bush-guardians/browser.cjs
+          node tests/bush-guardians-v3/blocked.cjs
+          node tests/bush-guardians-v3/gates.cjs
+          node tests/bush-guardians-v3/floors.cjs
+          node tests/bush-guardians-v3/evolutions.cjs "$RUNNER_TEMP/evolutions"
+          node tests/bush-guardians-v3/preview.cjs "$RUNNER_TEMP/layout"
+          node tests/bush-guardians-v3/atlas.cjs "$RUNNER_TEMP/atlas" all
+          mkdir -p "$RUNNER_TEMP/combat"
+          REVIEW_DIR="$RUNNER_TEMP/combat" node tests/bush-guardians/readability.cjs matrix
+      - name: Play a wave in WebKit and test tablet controls
+        run: node tests/bush-guardians-tablet.cjs

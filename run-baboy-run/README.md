@@ -1,0 +1,2 @@
+# Run, Baboy, Run! — Ronin Lab
+Original single-player fiesta chase prototype. Static, no external network dependencies. Three.js WebGL renderer; Canvas 2D fallback shares the same pursuit simulation. Custom arcade motion, collision and grab states rather than a rigid-body physics engine. Desktop arrow/WASD keys and Space; drag on the game surface and tap Dash on mobile. Best time and dodges are stored locally. Service worker caches the shell after successful load where supported.

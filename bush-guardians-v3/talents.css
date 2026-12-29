@@ -1,0 +1,57 @@
+#panel[aria-label="Talents"]{width:min(100%,552px);background:radial-gradient(ellipse at 50% 0,#24486b,#132740 48%,#0a1831)}
+#panel[aria-label="Talents"] h2{margin-bottom:14px}
+.talentSheet{display:flex;flex-direction:column;gap:15px;line-height:1.28}
+.talentLead,.talentRare,.talentLead span,.talentTop{display:flex;align-items:center;gap:8px}
+.talentLead,.talentRare{text-align:left;border-radius:10px;min-width:0}
+.talentLead{justify-content:center;background:linear-gradient(90deg,transparent,#101e38,transparent)}
+.talentLead span{display:inline-flex;gap:3px;font-size:.92em;color:#c6d6ee;white-space:nowrap}
+.talentLead span+span{margin-left:9px}
+.talentLead h3{color:var(--gold);margin-bottom:4px}
+.talentActor{display:block;width:26%;max-width:106px;flex:none;image-rendering:pixelated;background:radial-gradient(ellipse,#48737680,transparent 70%)}
+.talentPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:9px}
+.talentSheet section>h3{color:var(--pale);display:flex;align-items:center;gap:9px;justify-content:center}
+.talentSheet section>h3:before,.talentSheet section>h3:after{content:"";flex:1;background:#62748c;height:2px}
+#panel .talentSheet section>p{margin-top:4px;font-size:.94em;color:#b4d3f2}
+.talentCard{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;padding:10px 12px 12px;border:2px solid #4f6686;background:linear-gradient(120deg,#233752,#0e1e36);border-radius:10px;box-shadow:0 3px #071125;color:#e2eaff;text-align:left;overflow-wrap:anywhere}
+.talentCard[aria-pressed=true]{background:linear-gradient(140deg,#235552,#0e2832);border-color:#7ae2be}
+.talentCard[aria-pressed=true] b{color:#adffcf}
+.talentCard:disabled{opacity:1;background:#102037;border-color:#384d69}
+.talentCard:disabled b{color:#dedfe1}
+.talentCard:disabled .relic:first-child{filter:saturate(.44)}
+.talentCard b,.talentRare b{font-size:1.06em;color:var(--gold)}
+.talentCard span,.talentRare span,#panel .talentNote{font-size:.94em;color:#c5dcf3}
+.talentCard em{margin-top:auto;padding-top:4px;color:#9ce8cf;font-size:.9em;font-style:normal}
+.talentTop{justify-content:space-between;width:100%}
+.talentTop .relic{width:1.85em;height:1.85em}
+.talentTop .relic+.relic{width:1.16em;height:1.16em}
+.talentTop i{height:1.42em;width:1.42em;background:#95ffcf;color:#093929;text-align:center;border-radius:50%;font-style:normal;font-weight:900}
+.talentSkills{position:relative}
+.talentSkills:before{content:"";position:absolute;top:-14px;left:25%;background:#82e2bb;width:3px;height:14px}
+.talentSkills.fork2:before{left:75%}
+.talentRare{background:linear-gradient(105deg,#332251,#1e193d);border:2px solid #9166c5;padding:9px 12px 9px 2px}
+.talentRare .talentActor{background:radial-gradient(ellipse,#844cbda3,transparent 70%)}
+.talentRare>div{display:flex;flex:1;flex-direction:column;gap:3px}
+.talentRare em{font-size:.9em;color:#deb2ff;font-style:normal}
+.talentRare .mini{min-height:43px;color:#ffe0ff;border-color:#c291ff}
+.talentRare .mini[aria-pressed=true]{border-color:var(--mint);color:#a9ffd7}
+.talentSheet .finish{min-width:105px;background:linear-gradient(#39666a,#154447);border-color:#6fd8b7;color:#caffdf}
+.talentSheet .minor{min-height:44px}
+@media(max-width:430px){
+ .talentSheet{gap:13px}.talentPair{gap:8px}
+ .talentLead{gap:4px}.talentLead span+span{margin-left:4px}
+ .talentCard{padding:8px 9px 10px}
+ .talentRare{gap:6px;padding-right:8px}.talentRare .mini{padding:6px}
+ .talentRare>button{max-width:33%}
+}
+@media(max-width:355px){
+ .talentCard b,.talentRare b{font-size:1em}
+ .talentRare{flex-wrap:wrap}.talentRare>button{max-width:none;width:95%;margin:4px auto}
+}
+@media(max-height:460px) and (orientation:landscape){
+ #panel[aria-label="Talents"]{width:min(100%,800px)}
+ .talentSheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+ .talentSheet .talentLead,.talentSheet .talentRare{grid-column:1/-1}
+ .talentCard{padding:8px}.talentCard b{font-size:1em}
+ .talentActor{max-width:78px}.talentSkills:before{display:none}
+ .talentSheet section:only-of-type{grid-column:1/-1}
+}

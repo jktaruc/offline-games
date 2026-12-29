@@ -1,0 +1,5 @@
+# Preserve upstream GLSL template contents in the generated Three bundle.
+assets/play-*.js linguist-generated=true whitespace=-blank-at-eol
+assets/*.css linguist-generated=true
+index.html linguist-generated=true
+sw.js linguist-generated=true

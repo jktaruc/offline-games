@@ -1,0 +1,42 @@
+#village {
+ --vg-space:clamp(12px,2.5vw,32px);
+ position:absolute;inset:0;overflow:hidden;background:#245441;color:#fff6d4;
+ display:block;isolation:isolate
+}
+#vgWorld{position:absolute;inset:0;display:block;width:100%;height:100%;image-rendering:pixelated;cursor:crosshair;touch-action:none}
+#village:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse at center,transparent 53%,#07252b1a 77%,#0920377a 100%),linear-gradient(#061c3363, transparent 18%,transparent 82%,#06162061)}
+.vgTop,#vgDock,#vgTalk{position:absolute;z-index:1;left:calc(var(--l) + var(--vg-space));right:calc(var(--r) + var(--vg-space))}
+.vgTop{top:calc(var(--t) + var(--vg-space));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;pointer-events:none;gap:8px}
+#village button{min-height:44px;padding:8px 14px;background:linear-gradient(#254252,#132236 83%);border:2px solid #e0af59;box-shadow:0 0 0 2px #12152a,0 4px 0 1px #15132b,inset 0 2px #ffebbc26;pointer-events:auto;white-space:nowrap;font-size:1rem}
+#vgBack{justify-self:start;gap:.25rem}
+#vgBack svg{width:1.1em;height:1.1em}
+.vgTop h2{margin:0;color:#fff7c4;font-size:clamp(1.18rem,4.6vw,1.8rem);text-shadow:0 2px #071838,1px 0 #071838,-1px 0 #071838,0 -1px #071838,0 3px 5px #031629;font-weight:950}
+#vgFunds{justify-self:end;color:#ffdf88;font-size:1rem;min-height:40px;gap:5px}
+#vgDock,#vgTalk{bottom:calc(var(--b) + var(--vg-space) + 4px);max-width:620px;margin:auto}
+#vgDock{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;pointer-events:none}
+#vgTip{padding:6px 11px;background:#08192add;color:#fff5c8;border-radius:7px;text-align:center;font-size:.94rem;line-height:1.25}
+.vgActions,#vgTalk>div{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
+#vgTalk{background:linear-gradient(#1d354d,#0a182d);padding:17px 19px 21px;box-shadow:0 0 0 3px #100f26,0 6px 0 #16132e;border:2px solid #f3ce81;border-radius:13px;max-height:60%;overflow:auto;overscroll-behavior:contain;text-align:center;font-size:1rem}
+#vgTalk,#vgTalk *{touch-action:pan-y}
+#vgTalk strong{font-size:1.16em;color:#ffe49a}
+#vgTalk p{font-size:1em;line-height:1.4;color:#e1edf4;margin:6px auto 16px}
+#village #vgTalk button:first-child:not(:only-child){background:linear-gradient(#299676,#175050);border-color:#a3f3c8}
+body.big #vgTalk,body.big #vgTip{font-size:1.16rem}
+@media(max-width:440px),(max-height:480px){
+ #village button{font-size:.94rem;padding:7px 10px;gap:.4em}
+ #vgFunds{font-size:.92rem;padding:5px 8px}
+ #vgTip{font-size:.87rem}
+ #vgTalk{padding:11px 12px 16px}
+}
+@media(max-width:370px){#vgBack span{position:absolute;opacity:0}#village #vgBack{min-width:44px}.vgActions{gap:9px}#village button{padding:7px 8px}}
+@media(max-height:480px){
+ #village{--vg-space:10px}
+ #vgDock{flex-direction:row;justify-content:space-between;max-width:none;align-items:flex-end}
+ #vgTip{max-width:42%}
+ #vgTalk{max-height:75%}
+ .vgActions{flex-wrap:nowrap}
+}
+@media(max-width:590px) and (max-height:480px){
+ #vgDock{justify-content:center}
+ #vgTip{display:none}
+}

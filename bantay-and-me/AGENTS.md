@@ -1,0 +1,1 @@
+Inherit ../AGENTS.md. Build from source, never patch bundled JS or the generated input block. Limit touch sync to this game. Keep runtime dependencies local, controls independent by pointer, and the camera readable in portrait. Measure gait against actual ground travel. Capture gameplay in both orientations and review the images before expanding. Do not publish a failed gate.
