@@ -98,7 +98,7 @@ for game in {p.split('/')[0] for p in picked}:
     elif game=='tideborn':
         text=one(r'(^\}\)\(")([^"]+)(")',text,lambda m:m[1]+suffix(m[2])+m[3])
         text=one(r'("index\.html"\s*:\s*")[0-9a-f]{64}(")',text,lambda m:m[1]+digest(f'{game}/index.html')+m[2])
-    elif game in ('through-wild-eyes-v3','parramatta-park-v3'):
+    elif game in ('through-wild-eyes-v3','through-wild-eyes-powerhouse','parramatta-park-v3'):
         # Keep BUILD unchanged: original JS modules import each other with this ID.
         # Give the page-update cache a new revision without breaking offline imports.
         text=re.sub(r"(\|\|\s*')dev-touch1(')",r"\1dev\2",text,count=1)

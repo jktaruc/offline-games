@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- ronin-touch:start -->
+<script type="application/json" id="ronin-touch-config">{"surfaces":"#c, #mini, #stickBase, #acts button","tap":"#topR button, #photoBar button, #journeyBar button, #riverDemo, #mapFlight, #mapControl button","freePage":true}</script>
+<script>
+/* Ronin Lab mobile input. No input emulation on normal gestures.
+   Opt into surfaces/controls, never the whole document or a scrollable menu. */
+(() => {
+  'use strict';
+  if (window.RoninMobileInput) return;
+  const native = '[data-ronin-native],input,textarea,select,option,[contenteditable]:not([contenteditable="false"]),[role="textbox"]';
+  const clientResets=new Set();
+  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  const settingsDefaults=Object.freeze({sensitivity:1,camera:1,hand:'left',size:'normal',stick:'dynamic',haptics:false,shake:true});
+  function preferences(game){
+    const key='ronin-mobile-input/v1/'+game;
+    let session={};
+    function get(){
+      let v=session;try{const raw=JSON.parse(localStorage.getItem(key)||'null');if(raw&&typeof raw==='object')v={...raw,...session};}catch{/* storage blocked */}
+      return {...settingsDefaults,
+        sensitivity:Number.isFinite(v.sensitivity)?clamp(v.sensitivity,.65,1.45):1,
+        camera:Number.isFinite(v.camera)?clamp(v.camera,.65,1.45):1,
+        hand:v.hand==='right'?'right':'left',
+        size:['small','normal','large'].includes(v.size)?v.size:'normal',
+        stick:v.stick==='fixed'?'fixed':'dynamic',haptics:v.haptics===true,shake:v.shake!==false};
+    }
+    return {get,set(patch){session={...get(),...patch};const next=get();session=next;try{localStorage.setItem(key,JSON.stringify(next));}catch{/* storage blocked */}return next;}};
+  }
+  function buffer({ttl=125,limit=6,clock=()=>performance.now()}={}){
+    const pending=new Map();
+    ttl=clamp(ttl,30,200);limit=clamp(limit,1,12);
+    const prune=()=>{const now=clock();for(const [k,expires] of pending)if(expires<=now)pending.delete(k);};
+    return {offer(action){prune();pending.delete(action);if(pending.size>=limit)pending.delete(pending.keys().next().value);pending.set(action,clock()+ttl);},
+      peek(action){prune();return pending.has(action);},take(action){prune();return pending.delete(action);},clear(){pending.clear();}};
+  }
+  function joystick(dx,dy,radius,sensitivity=1,dead=.12){
+    const m=Math.hypot(dx,dy);if(!m||radius<=0)return {x:0,y:0};
+    const strength=Math.max(0,(Math.min(1,m/radius)-dead)/(1-dead));
+    const mag=Math.pow(strength,1/clamp(sensitivity,.65,1.45));
+    return {x:dx/m*mag,y:dy/m*mag};
+  }
+  function onReset(fn){clientResets.add(fn);return ()=>clientResets.delete(fn);}
+  function bindPointers(target,{down,move,up,cancel,capture=true}={}){
+    const active=new Map();
+    const finish=(e,reason)=>{const old=active.get(e.pointerId);if(!old)return;active.delete(e.pointerId);(reason?cancel:up)?.(e,reason);};
+    const listeners={
+      pointerdown:e=>{if(e.pointerType==='mouse'&&e.button!==0||active.has(e.pointerId))return;
+        if(down?.(e)===false)return;
+        active.set(e.pointerId,e);
+        if(capture)try{target.setPointerCapture(e.pointerId);}catch{/* unsupported or synthetic */}},
+      pointermove:e=>{if(active.has(e.pointerId))move?.(e);},
+      pointerup:e=>finish(e),pointercancel:e=>finish(e,'cancel'),lostpointercapture:e=>finish(e,'capture-lost'),
+    };
+    for(const [k,v] of Object.entries(listeners))target.addEventListener(k,v);
+    const reset=why=>{for(const e of [...active.values()]){finish(e,why);if(target.hasPointerCapture?.(e.pointerId))try{target.releasePointerCapture(e.pointerId);}catch{}}};
+    const off=onReset(reset);
+    return {get size(){return active.size;},reset,destroy(){off();reset('destroy');for(const [k,v] of Object.entries(listeners))target.removeEventListener(k,v);}};
+  }
+  function engineAdapter(type, options={}){
+    if(!['vanilla','three','phaser','godot'].includes(type))throw new TypeError('Unknown Ronin input adapter');
+    const off=typeof options.release==='function'?onReset(options.release):()=>{};
+    const pointer=options.target&&options.pointer?bindPointers(options.target, options.pointer):null;
+    const dispose=()=>{off();pointer?.destroy();optsEvents?.off?.('shutdown',dispose);};
+    const optsEvents=type==='phaser'&&options.scene?.events;
+    optsEvents?.once?.('shutdown',dispose);
+    return {type,pointer,dispose};
+  }
+  function haptic(prefs,ms=16){
+    if(!prefs?.haptics||document.hidden||typeof navigator.vibrate!=='function')return false;
+    try{return navigator.vibrate(clamp(ms,6,35));}catch{return false;}
+  }
+  async function fullscreen(el=document.documentElement){
+    try{
+      if(document.fullscreenElement){await document.exitFullscreen();return true;}
+      if(el.requestFullscreen){await el.requestFullscreen();return true;}
+    }catch{/* policy or platform denied fullscreen */}
+    return false;
+  }
+  function settingsPanel(host,prefs,fields,onChange,{offerFullscreen=false,title='Mobile input'}={}){
+    if(!host)return null;
+    const pane=document.createElement('details');
+    pane.className='ronin-input-settings';
+    pane.setAttribute('data-ronin-native','');
+    const label=document.createElement('summary');label.textContent=title;pane.append(label);
+    for(const field of fields){
+      const [key,name,values]=field,label=document.createElement('label');
+      label.textContent=name;
+      const control=document.createElement(Array.isArray(values)?'select':'input');
+      control.name=key;
+      if(Array.isArray(values)){
+        for(const [value,text] of values){const opt=document.createElement('option');opt.value=value;opt.textContent=text;control.append(opt);}
+        control.value=prefs.get()[key];
+      }else{
+        control.type=values==='bool'?'checkbox':'range';
+        if(control.type==='checkbox')control.checked=prefs.get()[key];
+        else{control.min='.65';control.max='1.45';control.step='.05';control.value=prefs.get()[key];}
+      }
+      control.addEventListener('change',()=>{
+        const value=control.type==='checkbox'?control.checked:control.type==='range'?+control.value:control.value;
+        onChange?.(prefs.set({[key]:value}));
+      });
+      label.append(control);pane.append(label);
+    }
+    if(offerFullscreen&&document.fullscreenEnabled){
+      const btn=document.createElement('button'),status=document.createElement('small');
+      btn.type='button';btn.textContent='Toggle fullscreen';status.setAttribute('aria-live','polite');
+      btn.addEventListener('click',async()=>{status.textContent=await fullscreen()?'':'Fullscreen is unavailable here.';});
+      pane.append(btn,status);
+    }
+    host.append(pane);return pane;
+  }
+  const gestures = ['gesturestart','gesturechange','gestureend'];
+  function install({surfaces='[data-ronin-play]',tap='[data-ronin-tap]',hold='',freePage=false,onReset}={}) {
+    const style=document.createElement('style'),rules=[];
+    rules.push('html[data-ronin-gesture]{overscroll-behavior:none!important}',
+      'button[data-ronin-down]:not(:disabled):not([aria-disabled="true"]){filter:brightness(.88)}',
+      '.ronin-input-settings{text-align:start;margin:.45rem 0;font:inherit}.ronin-input-settings>summary{cursor:pointer;padding:.45rem 0}.ronin-input-settings>label{display:flex;justify-content:space-between;align-items:center;gap:.65rem;padding:.2rem 0}.ronin-input-settings :is(input,select){max-inline-size:52%}');
+    style.dataset.roninTouch='1';
+    if(freePage)rules.push('html,body{touch-action:auto!important;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}');
+    if(surfaces)rules.push(`:is(${surfaces}){touch-action:none!important;overscroll-behavior:contain;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent}`,
+      `:is(${surfaces}) img,:is(${surfaces}) svg{-webkit-user-drag:none}`);
+    if(tap)rules.push(`:is(${tap}):not(:is(${native})){touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}`);
+    rules.push(`:is(${native}){-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}`);
+    style.textContent=rules.join('\n');
+    document.head.append(style);
+
+    const pointers=new Map(),touches=new Map(),listeners=[];
+    let handlingReset=false,lastTouch=null;
+    const activity=()=>document.documentElement.toggleAttribute('data-ronin-gesture',
+      Array.from(pointers.values()).some(p=>p.k===2&&p.init.pointerType==='touch')||
+      Array.from(touches.values()).some(p=>p.k===2));
+    function pressTarget(target){const b=from(target,'button,[role="button"]');return b&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'?b:null;}
+    const cssNone=window.CSS?.supports?.('touch-action','none')===true;
+    const supportsPointer=typeof PointerEvent==='function';
+    const from=(n,s)=>!!s&&n instanceof Element?n.closest(s):null;
+    function kind(target){
+      if(from(target,native))return 0;
+      return from(target,surfaces)?2:from(target,tap)?1:0;
+    }
+    function listen(target,type,fn,opts=true){
+      target.addEventListener(type,fn,opts);
+      listeners.push(()=>target.removeEventListener(type,fn,opts));
+    }
+    function prevent(e){if(e.cancelable)e.preventDefault();}
+    // Only known hold-only legacy inputs may translate a cancel to a release.
+    // A normal tap, button, editor, attack, joystick or camera never gets a fake click.
+    function legacyRelease(rec){
+      if(!hold||!from(rec.target,hold))return;
+      rec.target.dispatchEvent(new PointerEvent('pointerup',{
+        ...rec.init,bubbles:true,composed:true,buttons:0,button:0
+      }));
+    }
+    function pointerFinish(e,cancel=false){
+      const rec=pointers.get(e.pointerId);
+      if(!rec)return;
+      pointers.delete(e.pointerId);
+      if(rec.pressed&&!Array.from(pointers.values()).some(p=>p.pressed===rec.pressed))rec.pressed.removeAttribute('data-ronin-down');
+      activity();
+      if(cancel)legacyRelease(rec);
+    }
+    if(supportsPointer){
+      listen(document,'pointerdown',e=>{
+        const k=kind(e.target);
+        if(!k)return;
+        const init={pointerId:e.pointerId,pointerType:e.pointerType,isPrimary:e.isPrimary,clientX:e.clientX,clientY:e.clientY,screenX:e.screenX,screenY:e.screenY};
+        const pressed=pressTarget(e.target);
+        pressed?.setAttribute('data-ronin-down','');
+        pointers.set(e.pointerId,{target:e.target,init,k,pressed});
+        activity();
+        if(e.pointerType==='touch')lastTouch={target:e.target,time:performance.now()};
+      });
+      listen(document,'pointerup',e=>pointerFinish(e));
+      listen(document,'pointercancel',e=>pointerFinish(e,true));
+      // Pointer capture may be deliberately released by a sliding pedal. Do not
+      // end the contact here; game-specific binders handle actual capture loss.
+      // The terminal event can arrive off the surface or on another control.
+    }
+    // Track actual touch identifiers independently. Supports engines like Phaser
+    // which listen to touchcancel instead of pointercancel.
+    listen(document,'touchstart',e=>{
+      for(const t of e.changedTouches){
+        const k=kind(t.target);if(!k)continue;
+        touches.set(t.identifier,{t,k});lastTouch={target:t.target,time:performance.now()};
+      }
+      activity();
+    },{capture:true,passive:true});
+    for(const type of ['touchend','touchcancel'])
+      listen(document,type,e=>{for(const t of e.changedTouches)touches.delete(t.identifier);activity();},{capture:true,passive:true});
+    const onlyGameTouches=e=>e.touches?.length>0&&Array.from(e.touches).every(t=>touches.get(t.identifier)?.k===2);
+    if(!cssNone)listen(document,'touchmove',e=>{
+      if(onlyGameTouches(e))prevent(e);
+    },{capture:true,passive:false});
+    // Safari can send native GestureEvents in addition to the ordinary input
+    // stream. Cancel its viewport zoom but never cancel touch/pointer delivery.
+    for(const type of gestures)listen(document,type,e=>{
+      const k=kind(e.target);
+      if(k===2||(!k&&touches.size>=2&&Array.from(touches.values()).every(q=>q.k===2)))prevent(e);
+    },{capture:true,passive:false});
+    listen(document,'contextmenu',e=>{
+      const k=kind(e.target);
+      if(!k)return;
+      const recent=lastTouch&&performance.now()-lastTouch.time<1600&&
+        (lastTouch.target===e.target||lastTouch.target.contains?.(e.target)||e.target.contains?.(lastTouch.target));
+      if(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||(!e.pointerType&&recent))prevent(e);
+    });
+    for(const type of ['dragstart','selectstart'])listen(document,type,e=>{if(kind(e.target))prevent(e);});
+
+    function release(reason='explicit'){
+      if(handlingReset)return;
+      handlingReset=true;
+      try{
+        for(const [id,rec] of [...pointers]){
+          const target=rec.target.isConnected?rec.target:document;
+          target.dispatchEvent(new PointerEvent('pointercancel',{...rec.init,bubbles:true,composed:true,buttons:0,button:-1}));
+          // A disconnected target may not have bubbled through this adapter.
+          pointers.delete(id);rec.pressed?.removeAttribute('data-ronin-down');
+          if(rec.target.hasPointerCapture?.(id)){
+            try{rec.target.releasePointerCapture(id);}catch{/* already released by browser */}
+          }
+        }
+        if(typeof TouchEvent==='function'){
+          const byTarget=new Map();
+          for(const {t} of touches.values()){
+            const target=t.target.isConnected?t.target:document;
+            if(!byTarget.has(target))byTarget.set(target,[]);
+            byTarget.get(target).push(t);
+          }
+          for(const [target,changedTouches] of byTarget){
+            try{target.dispatchEvent(new TouchEvent('touchcancel',{bubbles:true,composed:true,changedTouches,touches:[],targetTouches:[]}));}
+            catch{/* some versions cannot construct TouchEvent; use the reset hook */}
+          }
+        }
+        touches.clear();lastTouch=null;activity();
+        for(const reset of clientResets)try{reset(reason);}catch(error){console.error('Ronin input reset failed',error);}
+        if(typeof onReset==='function')onReset(reason);
+        document.dispatchEvent(new CustomEvent('ronin:input-reset',{detail:{reason}}));
+      }finally{handlingReset=false;}
+    }
+    listen(window,'blur',()=>release('blur'));
+    listen(window,'pagehide',()=>release('pagehide'));
+    listen(document,'visibilitychange',()=>{if(document.hidden)release('hidden');});
+    listen(window,'orientationchange',()=>release('orientation'));
+    return {release,get activePointers(){return pointers.size;},destroy(){release('destroy');for(const remove of listeners)remove();style.remove();}};
+  }
+  const config=document.getElementById('ronin-touch-config');
+  const active=config?install(JSON.parse(config.textContent)):null;
+  window.RoninMobileInput=Object.freeze({install,active,preferences,buffer,joystick,onReset,bindPointers,engineAdapter,haptic,fullscreen,settingsPanel});
+  window.RoninTouch=window.RoninMobileInput;
+})();
+</script>
+<!-- ronin-touch:end -->
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16251b">
+<link rel="icon" href="data:,">
+<title>Through Wild Eyes · River to the City</title>
+<meta name="description" content="See a familiar park through wild eyes: fly it as a sulphur-crested cockatoo or a grey-headed flying-fox. A Ronin Lab wildlife game.">
+<style>
+:root{--acc:#ffc928;--ink:#f4f1e8;--panel:rgba(17,28,21,.78);--line:rgba(255,255,255,.14);--sand:#f1dfb0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#16251b;color:var(--ink);font:calc(14px*var(--ts,1))/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+canvas#c{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.btn{padding:10px 16px;border-radius:12px;background:rgba(255,255,255,.12);font-weight:700;min-height:44px}
+.btn.pri{background:var(--acc);color:#1d2a12}
+/* loader */
+#loader{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#2b4a33,#101a13 70%);padding:20px}
+#loader .card{max-width:460px;width:100%;text-align:center}
+#loader h1{font-size:34px;letter-spacing:.5px;margin:0 0 2px;color:var(--sand)}
+#loader .sub{opacity:.8;margin:0 0 18px}
+#ldBar{height:8px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin:16px 0 6px}#ldBar div{height:100%;width:0;background:var(--acc);transition:width .2s}
+#ldDetail{font-size:calc(12px*var(--ts,1));opacity:.7;min-height:1.2em}#ldHint{font-size:calc(14px*var(--ts,1));max-width:34em;margin:4px auto 2px}#ldHint:empty{display:none}
+.picks{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:16px}@media (max-width:560px){.picks{grid-template-columns:1fr}.pick{min-height:0}}
+.pick{padding:14px 10px;border-radius:14px;background:rgba(255,201,40,.13);border:2px solid var(--acc);text-align:left;min-height:84px}
+.pick b{display:block;font-size:calc(15px*var(--ts,1));color:var(--sand)}.pick span{font-size:calc(12px*var(--ts,1));opacity:.85}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+/* HUD */
+#status{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:5;padding:8px 12px;min-width:200px;max-width:calc(100vw - 170px)}
+#spName{font-weight:800;color:var(--sand)}#spState{font-size:calc(12px*var(--ts,1));color:var(--acc);font-weight:700}
+#spInfo,#clock{font-size:calc(12px*var(--ts,1));opacity:.85}
+#energy{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:calc(12px*var(--ts,1))}#energy div{flex:1;height:7px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden}#energyBar{height:100%;width:100%;background:var(--acc)}#energyBar.low{background:#e2603c}
+#topR{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#mapWrap{padding:4px}#mini{display:block;width:118px;height:118px;border-radius:10px}
+.tb{display:flex;gap:6px}.sb{width:44px;height:44px;border-radius:12px;font-size:calc(12px*var(--ts,1));font-weight:800}
+#fps{position:fixed;left:10px;bottom:4px;font-size:10px;opacity:.45;z-index:4;pointer-events:none}
+#tip{position:fixed;left:50%;top:max(132px,calc(env(safe-area-inset-top) + 122px));transform:translateX(-50%);width:min(440px,calc(100vw - 24px));z-index:12;padding:12px 14px;display:none;text-align:left}#tip.on{display:block}#tip b{font-size:calc(16px*var(--ts,1))}#tip p{margin:6px 0 10px;font-size:calc(14px*var(--ts,1));line-height:1.45}#tip .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}#tip .btn{min-height:44px}
+#toast{position:fixed;left:50%;top:max(84px,calc(env(safe-area-inset-top) + 74px));transform:translate(-50%,-10px);opacity:0;z-index:9;padding:8px 16px;border-radius:99px;background:var(--acc);color:#1d2a12;font-weight:700;transition:.25s;pointer-events:none;max-width:86vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#prompt{position:fixed;left:50%;bottom:max(150px,calc(env(safe-area-inset-bottom) + 140px));transform:translateX(-50%);z-index:6;padding:8px 14px;border-radius:12px;background:rgba(10,16,12,.72);font-size:calc(14px*var(--ts,1));max-width:min(520px,80vw);text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+#prompt.on{opacity:1}
+/* actions (right-handed by default; .lefty mirrors) */
+#acts{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:6;width:220px;height:210px;pointer-events:none}
+#acts>button{position:absolute;pointer-events:auto;border-radius:50%;display:grid;place-items:center;font-weight:800;text-align:center;line-height:1.05;padding:6px;box-shadow:0 4px 16px rgba(0,0,0,.35);user-select:none;-webkit-user-select:none;touch-action:none}
+#acts>button[hidden]{display:none}
+#bPrimary{right:0;bottom:0;width:100px;height:100px;background:var(--acc);color:#1d2a12;font-size:14px}
+#bPrimary.held{transform:scale(.94);filter:brightness(.92)}
+#bLand{right:110px;bottom:4px;width:76px;height:76px;background:#f4f1e8;color:#16251b;font-size:12px}
+#bAlt{right:28px;bottom:112px;width:66px;height:66px;background:rgba(20,32,24,.85);border:2px solid var(--acc);color:var(--ink);font-size:11px}
+#bCall{right:112px;bottom:96px;width:54px;height:54px;background:rgba(20,32,24,.85);border:1px solid var(--line);font-size:11px}
+.dim{opacity:.45}
+#acts>#bUp,#acts>#bDown{display:none}
+body.updown #acts>#bUp,body.updown #acts>#bDown{display:grid;right:-2px;width:48px;height:48px;background:rgba(20,32,24,.85);border:1px solid var(--line);font-size:18px}
+body.updown #bUp{bottom:186px}body.updown #bDown{bottom:186px;right:52px}
+body.lefty #acts{right:auto;left:max(14px,env(safe-area-inset-left))}
+body.lefty #acts>button{right:auto!important}
+body.lefty #bPrimary{left:0}body.lefty #bLand{left:110px}body.lefty #bAlt{left:28px}body.lefty #bCall{left:112px}body.lefty.updown #bUp{left:-2px}body.lefty.updown #bDown{left:52px}
+#stickBase{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.15);z-index:5;display:none;pointer-events:none}
+#stickBase.on{display:block}#stickNub{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.55)}
+#marker{position:fixed;left:0;top:0;width:48px;height:48px;border-radius:50%;border:3px solid var(--acc);background:rgba(255,201,40,.12);z-index:4;color:var(--acc);font-size:11px;font-weight:800;display:grid;place-items:end center;padding-bottom:0}
+#marker span{transform:translateY(18px);text-shadow:0 1px 3px #000}#marker[hidden]{display:none}
+#labBar{position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));z-index:6;padding:6px 12px;font-size:calc(12px*var(--ts,1));max-width:min(560px,calc(100vw - 340px))}
+/* sheets */
+.sheet{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:rgba(0,0,0,.45);padding:14px}
+.sheet.on{display:grid}.sheet .box{width:min(560px,100%);max-height:calc(100vh - 28px);overflow:auto;padding:16px 18px}
+.sheet h2{margin:0 0 8px;color:var(--sand);font-size:calc(19px*var(--ts,1))}.sheet h3{margin:16px 0 6px;font-size:calc(14px*var(--ts,1));color:var(--acc);text-transform:uppercase;letter-spacing:.6px}
+.animal{display:block;width:100%;text-align:left;padding:10px 12px;margin:6px 0;border-radius:12px;background:rgba(255,201,40,.13);border:2px solid var(--acc)}
+.animal b{display:block;color:var(--sand)}.animal i{display:block;font-size:calc(12px*var(--ts,1));opacity:.8}.animal span{display:block;font-size:calc(12px*var(--ts,1));margin-top:3px}
+.animal.soon{opacity:.55;border:2px dashed rgba(255,255,255,.3);background:rgba(255,255,255,.04);cursor:default}
+.set{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center}
+.set label{font-size:calc(13px*var(--ts,1));min-height:44px;display:flex;align-items:center}.set input[type=checkbox]{width:26px;height:26px;margin:9px}.set select,.set input[type=range]{min-height:44px;min-width:140px}.set input[type=checkbox]{width:22px;height:22px}
+select{background:#21342a;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+#stats{margin:4px 0;padding-left:18px;font-size:calc(12px*var(--ts,1))}
+.small{font-size:calc(12px*var(--ts,1));opacity:.8}
+#place{font-size:calc(12px*var(--ts,1));color:var(--sand);min-height:0}
+#needs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:5px}#needs[hidden]{display:none}
+.nd{font-size:9px;text-transform:uppercase;letter-spacing:.3px;opacity:.85}.nd i{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:2px}.nd i b{display:block;height:100%;background:var(--acc)}.nd.low i b{background:#e2603c}.nd.low{color:#ffb39e;opacity:1}
+#obj{position:fixed;left:max(10px,env(safe-area-inset-left));z-index:5;padding:8px 12px;max-width:min(330px,calc(100vw - 150px));top:calc(max(10px,env(safe-area-inset-top)) + var(--statusH,110px))}
+#objHead{font-size:calc(12px*var(--ts,1));color:var(--acc);font-weight:800;text-transform:uppercase;letter-spacing:.5px}#objText{font-size:calc(13px*var(--ts,1))}
+#objNav{display:flex;gap:8px;align-items:center;font-size:calc(12px*var(--ts,1));margin-top:3px}#objArrow{display:inline-block;color:var(--acc);font-size:calc(16px*var(--ts,1));transition:transform .15s}
+#bSense{right:176px;bottom:150px;width:54px;height:54px;background:rgba(20,32,24,.85);border:2px solid #9fd3ff;font-size:11px}
+body.lefty #bSense{left:176px}
+#marks .smark{position:fixed;left:0;top:0;z-index:4;pointer-events:none;font-size:10px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;display:flex;flex-direction:column;align-items:center;gap:2px}
+#marks .smark:before{content:"";width:18px;height:18px;border-radius:50%;border:2px solid #9fd3ff;box-shadow:0 0 8px #9fd3ff}
+#marks .smark.threat:before{border-color:#ff7a5c;box-shadow:0 0 8px #ff7a5c}#marks .smark.food:before{border-color:#ffc928;box-shadow:0 0 8px #ffc928}#marks .smark.flock:before{border-color:#fff;box-shadow:0 0 8px #fff}
+#fade{position:fixed;inset:0;z-index:15;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s;display:grid;place-items:center;color:#fff;font-size:18px;text-align:center;padding:20px}#fade.on{opacity:.92;pointer-events:auto}
+body.photo #obj,body.photo #marks{display:none!important}
+@media (max-width:560px){#toast{top:44%}#obj{max-width:calc(100vw - 186px)}#objText{font-size:calc(12px*var(--ts,1))}}
+.lc{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.lc span{font-size:calc(12px*var(--ts,1));padding:4px 8px;border-radius:99px;background:rgba(255,255,255,.08)}.lc span.done{background:rgba(126,224,138,.25)}.lc span.cur{border:1px solid var(--acc)}
+.sk{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:calc(12px*var(--ts,1));margin:5px 0}.sk i{grid-column:1/3;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}.sk i b{display:block;height:100%;background:#9fd3ff}.sk small{grid-column:1/3;opacity:.8;font-size:calc(12px*var(--ts,1))}
+.ms{display:grid;grid-template-columns:1fr auto;font-size:calc(12px*var(--ts,1));margin:3px 0}.tier{font-weight:800}.tier.Gold{color:#ffc928}.tier.Silver{color:#d9e1e8}.tier.Bronze{color:#d49a6a}
+.note{background:rgba(255,255,255,.06);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:calc(12px*var(--ts,1))}.note b{color:var(--sand)}.note em{display:block;opacity:.75;font-size:calc(12px*var(--ts,1));margin-top:3px}
+#obj.opt{cursor:pointer;border-style:dashed}
+/* photo mode */
+#photoBar{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:none;gap:10px;padding:8px}
+body.photo #photoBar{display:flex}
+#routeMap{width:min(100%,640px);height:auto;display:block;margin:auto;border:1px solid #d8ba80;border-radius:14px}#mapControl button{min-width:44px;min-height:44px}#riverDemo{margin:12px auto}#riverDemo[hidden]{display:none}
+#journeyBar{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:12;display:none;gap:8px;padding:6px}
+body.journey #journeyBar{display:flex}
+#caption{position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;max-width:min(640px,86vw);text-align:center;color:#fff;font-size:calc(15px*var(--ts,1));line-height:1.4;text-shadow:0 1px 4px #000,0 0 12px rgba(0,0,0,.6);opacity:0;transition:opacity 1s;pointer-events:none}
+#caption.on{opacity:1}
+body.journey #status,body.journey #mapWrap,body.journey #obj,body.journey #prompt,body.journey #marks,body.journey #fps,body.journey #marker,body.journey #bSense,body.journey #bCall{display:none!important}
+body.journey.auto #acts{display:none!important}
+body.river-journey #tip{display:none!important}
+body.river-journey #caption{max-width:min(500px,85vw);font-size:calc(14px * var(--ts,1));color:#ffeed1;box-shadow:0 2px 14px #15121566;border-radius:12px;background:#141b20a0;padding:8px 12px}
+body.river-journey:not(.auto) #acts #bSense{display:block!important}
+body.river-journey #bCam{min-width:48px;min-height:44px}
+@media(max-width:540px){body.river-journey #journeyBar{left:max(8px,env(safe-area-inset-left));transform:none;gap:4px;padding:4px}body.river-journey #journeyBar .btn{font-size:12px;padding:6px}}
+body.journey:not(.auto) #caption{bottom:auto;top:62px;background:rgba(8,12,10,.5);padding:6px 12px;border-radius:10px}
+.ms .tier.none{opacity:.5}.chal{border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 10px;margin:8px 0}.chal b{font-size:calc(15px*var(--ts,1))}.chal .small{margin:4px 0}.chal .row{justify-content:flex-start;margin-top:6px}
+#discBox summary{cursor:pointer;padding:12px 0;min-height:44px;box-sizing:border-box;line-height:20px}.disc{margin:6px 0}.disc.no{opacity:.55}.disc em{display:block;font-size:calc(12px*var(--ts,1));opacity:.75;font-style:normal}
+body.photo #status,body.photo #topR,body.photo #acts,body.photo #prompt,body.photo #marker,body.photo #labBar,body.photo #fps{display:none!important}
+body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #prompt,body.noui #fps,body.noui #obj,body.noui #marks{visibility:hidden}
+#glLost,#fallback{position:fixed;inset:0;z-index:40;display:none;background:#16251b;padding:20px;overflow:auto}
+#glLost.on{display:grid;place-items:center}#fallback.on{display:block}
+#fallback svg{width:100%;max-width:620px;height:auto;background:#d8d3c4;border-radius:12px}
+@media (max-width:560px){#mini{width:92px;height:92px}#status{min-width:0;max-width:calc(100vw - 130px)}#labBar{top:auto;bottom:240px;max-width:90vw}}
+@media (max-height:480px){#acts{transform:scale(.82);transform-origin:bottom right}body.lefty #acts{transform-origin:bottom left}#prompt{bottom:12px;max-width:44vw}#mini{width:84px;height:84px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D view of the park"></canvas>
+
+<div id="loader" role="dialog" aria-label="Loading">
+  <div class="card">
+    <h1>Through Wild Eyes</h1>
+    <p class="sub">A Ronin Lab preview · somewhere you might know</p>
+    <div id="ldStatus" aria-live="polite">Starting…</div>
+    <div id="ldBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+    <div id="ldHint" role="status"></div>
+    <div id="ldDetail"></div>
+    <div class="picks" id="ldPicks" hidden>
+      <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flight, high perches and roofs</span></button>
+      <button class="pick" id="ldBat"><b>Grey-headed flying-fox</b><span>Dusk at the riverside camp</span></button>
+      <button class="pick" id="ldDuck"><b>Pacific black duck</b><span>Morning on the river</span></button>
+      <button class="pick" id="ldIbis"><b>Australian white ibis</b><span>Lawns, shallows and picnics</span></button>
+      <button class="pick" id="ldPossum"><b>Common brushtail possum</b><span>A night in the branches</span></button>
+      <button class="pick" id="ldDragon"><b>Eastern water dragon</b><span>Sun, river and stillness</span></button>
+      <button class="pick" id="ldKooka"><b>Laughing kookaburra</b><span>Perch, pounce and family</span></button>
+    </div>
+    <button class="btn pri" id="riverDemo" hidden>Fly the dusk river route</button>
+<div class="row">
+      <button class="btn" id="ldRetry" hidden>Retry</button>
+      <button class="btn" id="ldLow" hidden>Start in Low quality</button>
+      <button class="btn" id="ldMap">2D map</button>
+    </div>
+  </div>
+</div>
+
+<div id="status" class="panel" aria-live="polite">
+  <div id="spName">—</div><div id="spState"></div><div id="spInfo"></div><div id="clock"></div>
+  <div id="place"></div>
+  <div id="needs" hidden></div>
+</div>
+<div id="obj" class="panel" hidden><div id="objHead"></div><div id="objText"></div><div id="objNav"><span id="objArrow">▲</span><span id="objDist"></span></div></div>
+<div id="topR">
+  <div class="panel" id="mapWrap"><canvas id="mini" aria-label="Minimap"></canvas></div>
+  <div class="tb"><button class="sb panel" id="bCam" aria-label="Change camera">Cam</button><button class="sb panel" id="bPhoto" aria-label="Photo mode">Photo</button><button class="sb panel" id="bMenu" aria-label="Menu">Menu</button></div>
+</div>
+<div id="labBar" class="panel" hidden><span id="labTxt"></span></div>
+<div id="toast" role="status"></div>
+<div id="prompt" aria-live="polite"></div>
+<button id="marker" hidden aria-label="Land on the marked branch"><span></span></button>
+<div id="marks"></div>
+<div id="fade"><div id="fadeTxt"></div></div>
+<div id="stickBase"><div id="stickNub"></div></div>
+<div id="acts">
+  <button id="bPrimary" aria-label="Primary action"><span>Take off</span></button>
+  <button id="bLand" aria-label="Land"><span>Perch</span></button>
+  <button id="bAlt" aria-label="Secondary action"><span>Hop</span></button>
+  <button id="bCall" aria-label="Call"><span>Call</span></button>
+  <button id="bSense" aria-label="Use senses"><span>Look</span></button>
+  <button id="bUp" aria-label="Climb">▲</button>
+  <button id="bDown" aria-label="Descend">▼</button>
+</div>
+<div id="fps"></div>
+<div id="tip" class="panel" role="dialog" aria-labelledby="tipHead" aria-describedby="tipText"><b id="tipHead"></b><p id="tipText"></p><div class="row"><button class="btn" id="tipOff">No more tips</button><button class="btn pri" id="tipOk">Got it</button></div></div>
+<div id="journeyBar" class="panel"><button class="btn" id="jAuto">Autopilot: on</button><button class="btn" id="jExit">End journey</button></div>
+<div id="caption" aria-live="polite"></div>
+<div id="photoBar" class="panel"><button class="btn pri" id="pCapture">Capture</button><button class="btn" id="pExit">Exit photo mode</button></div>
+
+<div class="sheet" id="menu"><div class="box panel">
+  <h2>Through Wild Eyes</h2>
+  <h3>Animals</h3><div id="animals"></div>
+  <h3>Mode</h3>
+  <div class="row" style="justify-content:flex-start"><button class="btn pri" id="mFree">Free Roam</button><button class="btn" id="mLife">Life Story</button><button class="btn" id="mStory">Story</button><button class="btn" id="mSurv">Survival</button><button class="btn" id="mLab">Flight Lab</button><button class="btn" id="mCareer">Wildlife Career</button><button class="btn" id="mDaily">Daily Challenge</button><button class="btn" id="mDisc">Discovery</button><button class="btn" id="mSandbox">Sandbox</button><button class="btn" id="riverRestart">River to the City</button><button class="btn" id="mJourney">Scenic Journey</button></div>
+  <p class="small" id="modeNote">Life Story: five chapters from young animal to parent. Story: a single 5–10 minute outing. Survival: needs, time flowing, and how long you can last. Wildlife Career: mastery challenges with bronze, silver and gold. Daily Challenge: a new scenario every day, the same for everyone, records kept on this device. Discovery: explore and fill a journal of habitats, behaviours, plants and landmarks. Sandbox: set up the world your way. Scenic Journey: a guided, relaxed route with almost no interface.</p>
+  <h3>World</h3>
+  <div class="set">
+    <label for="qTime">Time of day</label><select id="qTime"><option value="auto">Species default</option><option value="morning">Morning</option><option value="midday">Midday</option><option value="golden">Golden hour</option><option value="dusk">Dusk</option><option value="night">Night</option></select>
+    <label for="qWeather">Weather</label><select id="qWeather"><option value="changing">Changing (storms roll in)</option><option value="calm">Calm</option><option value="breezy">Breezy</option><option value="windy">Windy (gusts drift you)</option></select>
+    <label for="qPreset">Graphics</label><select id="qPreset"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select>
+  </div>
+  <h3>Play</h3>
+  <div class="set">
+    <label for="qAssist">Assisted flight (auto-level, clearance help, no stalls)</label><input type="checkbox" id="qAssist">
+    <label for="qMeters">Needs in Free Roam (relaxed: food, water, energy, health, safety)</label><input type="checkbox" id="qMeters">
+    <label for="qTimeFlow">Time flows in Free Roam (1 hour a minute)</label><input type="checkbox" id="qTimeFlow">
+    <label for="qIntensity">Survival intensity</label><select id="qIntensity"><option value="relaxed">Relaxed</option><option value="normal">Normal</option><option value="challenging">Challenging</option><option value="realistic">Realistic (slow clock)</option></select>
+  </div>
+  <h3>Controls &amp; accessibility</h3>
+  <div class="set">
+    <label for="qSens">Look sensitivity</label><input type="range" id="qSens" min="0.3" max="2.5" step="0.1">
+    <label for="qLefty">Left-handed layout</label><input type="checkbox" id="qLefty">
+    <label for="qUpDown">Show climb / descend buttons</label><input type="checkbox" id="qUpDown">
+    <label for="qReduced">Reduced motion (no camera roll or drift)</label><input type="checkbox" id="qReduced">
+    <label for="qSubs">Subtitles for animal calls</label><input type="checkbox" id="qSubs">
+    <label for="qText">Text size</label><select id="qText"><option value="normal">Normal</option><option value="large">Large</option><option value="larger">Larger</option></select>
+    <label for="qTips">Tips for each animal and mode</label><button class="btn" id="qTips" type="button">Show tips again</button>
+  </div>
+  <p class="small">Keyboard: WASD or arrows to steer (W climbs, S dives), Space to take off or flap, E to perch or hang (or feed and drink when you can), Q to land on the ground or hop or climb, F to use your senses, R to call, C to change camera, V for animal-eye view, P for photo mode, T for time, M or Esc for this menu. Gamepad: left stick, right stick to look, A flap, B land, X secondary, Y camera.</p>
+  <h3>Sound</h3>
+  <div class="set">
+    <label for="a_master">Master</label><input type="range" id="a_master" min="0" max="1" step="0.05">
+    <label for="a_ambience">Ambience</label><input type="range" id="a_ambience" min="0" max="1" step="0.05">
+    <label for="a_effects">Effects</label><input type="range" id="a_effects" min="0" max="1" step="0.05">
+    <label for="a_calls">Animal calls</label><input type="range" id="a_calls" min="0" max="1" step="0.05">
+  </div>
+  <h3>Discovery journal</h3><div id="discBox"></div>
+  <h3>Life Story</h3><div id="lifeBox"></div>
+  <h3>Skills</h3><div id="skillsBox"></div>
+  <h3>Mastery</h3><div id="masteryBox"></div>
+  <h3>Field notes</h3><div id="notesBox"></div>
+  <h3>Progress</h3><ul id="stats"></ul>
+  <div class="row" style="justify-content:flex-start"><button class="btn" id="sExport">Export save</button><label class="btn" style="display:grid;place-items:center">Import save<input type="file" id="sImport" accept="application/json" hidden></label><button class="btn" id="sReset">Reset</button></div>
+  <p class="small">Credits: map data © OpenStreetMap contributors (ODbL). Elevation © State of New South Wales (Spatial Services) and Geoscience Australia, CC BY 4.0. Textures: Poly Haven (CC0). Animals, sounds and behaviour are simplified for play: the design documents say what is real and what is adapted.</p>
+  <div class="row"><button class="btn pri" id="menuX">Back to the park</button></div>
+</div></div>
+<div class="sheet" id="modeSheet"><div class="box panel"><div id="modeBody"></div><div class="row"><button class="btn" id="modeBack">Back</button></div></div></div>
+<div class="sheet" id="summary"><div class="box panel"><div id="sumBody"></div><div class="row"><button class="btn pri" id="sumAgain">Play again</button><button class="btn" id="sumFree">Free Roam</button></div></div></div>
+<div class="sheet" id="labEnd"><div class="box panel"><div id="labEndBody"></div><div class="row"><button class="btn pri" id="labAgain">Fly again</button><button class="btn" id="labFree">Free Roam</button></div></div></div>
+<div id="glLost"><div style="text-align:center"><h2>The graphics context was lost</h2><p>Your device paused 3D graphics. Your animal's position was saved.</p><button class="btn pri" onclick="location.reload()">Reload</button></div></div>
+<div id="fallback"></div>
+
+<script>
+// bootstrap: never leave the player on an endless loading screen
+(function(){
+  var BUILD='river2'; var $=function(i){return document.getElementById(i)};
+  var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
+  var q=new URLSearchParams(location.search);
+  api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
+  api.progress=function(f,path){api.frac=Math.max(api.frac,f);var p=Math.round(api.frac*100);$('ldBar').firstChild.style.width=p+'%';$('ldBar').setAttribute('aria-valuenow',p);if(path)$('ldDetail').textContent=p+'% · '+path.split('/').pop();api.lastProgress=Date.now()};
+  api.fail=function(msg){api.failed=true;$('ldStatus').textContent='Could not start the 3D park';$('ldHint').textContent=navigator.onLine===false?'You seem to be offline, and this part has not been saved for offline play yet. Connect and press Retry, or open the 2D map.':'Something did not download. Check your connection and press Retry. If it keeps failing, try Low quality or the 2D map.';$('ldDetail').textContent=msg?'Details: '+msg:'';$('ldRetry').hidden=false;$('ldLow').hidden=false};
+  api.ready=function(go){api.tReady=performance.now();$('riverDemo').hidden=false;$('ldStatus').textContent='Follow the river at dusk, or choose an animal';$('ldDetail').textContent='';$('ldPicks').hidden=false;
+    var enter=function(id){$('loader').style.display='none';go(id)};
+    $('ldCockatoo').onclick=function(){enter('cockatoo')};$('ldBat').onclick=function(){enter('flyingfox')};$('ldDuck').onclick=function(){enter('duck')};$('ldIbis').onclick=function(){enter('ibis')};$('ldPossum').onclick=function(){enter('possum')};$('ldDragon').onclick=function(){enter('waterdragon')};$('ldKooka').onclick=function(){enter('kookaburra')};
+    try{var s=JSON.parse(localStorage.getItem('twe-river-save')||'{}');($(s.current==='flyingfox'?'ldBat':s.current==='duck'?'ldDuck':s.current==='ibis'?'ldIbis':s.current==='possum'?'ldPossum':s.current==='waterdragon'?'ldDragon':s.current==='kookaburra'?'ldKooka':'ldCockatoo')).focus()}catch(e){$('ldCockatoo').focus()}
+    if(q.has('autostart'))enter(q.get('species')||null)};
+  $('ldRetry').onclick=function(){location.reload()};
+  $('ldLow').onclick=function(){try{var s=JSON.parse(localStorage.getItem('twe-river-save')||'{}');s.settings=s.settings||{};s.settings.preset='low';if(!s.schema)s.schema=2;localStorage.setItem('twe-river-save',JSON.stringify(s))}catch(e){}location.reload()};
+  $('ldMap').onclick=function(){api.showFallback('user')};
+  setInterval(function(){if(api.started||api.failed)return;if(Date.now()-api.lastProgress>20000){$('ldStatus').textContent='Still loading… your connection may be slow';$('ldRetry').hidden=false;$('ldLow').hidden=false}},2000);
+  window.addEventListener('error',function(e){if(!api.started)api.fail((e.message||'Script error')+'')});
+  window.addEventListener('unhandledrejection',function(e){if(!api.started)api.fail(String(e.reason&&e.reason.message||e.reason))});
+  // accessible fallback without WebGL: the park as a map, and the two animals
+  api.showFallback=function(reason){
+    var el=$('fallback');el.classList.add('on');
+    var why=reason==='no-webgl'?'Your browser could not start 3D graphics (WebGL 2 is required), so here is the park as a map.':reason==='user'?'':'The 3D park could not start, so here is the park as a map.';
+    el.innerHTML='<h2>The park — map</h2>'+(why?'<p>'+why+'</p>':'')+'<div class="row"><button id="mapFlight" class="btn pri">Play the 2D river route</button></div><section id="mapFlightHost"></section><div id="fmap"><p>Loading map…</p></div>'+
+      '<h2>The animals</h2><p><b>Sulphur-crested cockatoo</b> (Cacatua galerita). A large white cockatoo with a yellow crest. It flies, perches high in trees and on roofs, and forages on the ground in noisy groups.</p>'+
+      '<p><b>Grey-headed flying-fox</b> (Pteropus poliocephalus). Australia\'s largest bat. A breeding camp sits on the river banks in the park\'s north-east corner (the dark ring on the map). At dusk the bats fly out to feed on blossom and fruit, then return to hang in the trees.</p>'+
+      '<p><b>Pacific black duck</b> (Anas superciliosa). A dabbling duck of rivers and ponds. It paddles, tips up to feed on water plants and springs straight up off the water.</p>'+
+      '<p><b>Australian white ibis</b> (Threskiornis molucca). A big white wading bird with a bare black head and neck and a long curved bill. It probes lawns and shallows for food, and in cities it also raids bins.</p>'+
+      '<p><b>Common brushtail possum</b> (Trichosurus vulpecula). A nocturnal marsupial common in Sydney suburbs. It climbs and runs the branches at night and sleeps in a tree hollow by day.</p>'+
+      '<p><b>Eastern water dragon</b> (Intellagama lesueurii). A large riverbank lizard that basks in the sun, swims with its tail and dives when disturbed. Visitors to the park see them by the river.</p>'+
+      '<p><b>Laughing kookaburra</b> (Dacelo novaeguineae). The largest kingfisher. It waits on a low branch, drops on to insects, worms and lizards on the ground, and lives in a family group that laughs together to hold its territory.</p>'+
+      '<div class="row"><button class="btn" onclick="document.getElementById(\'fallback\').classList.remove(\'on\')">Close</button></div><p class="small">© OpenStreetMap contributors (ODbL).</p>';
+    $('mapFlight').onclick=function(){this.hidden=true;import('./js/map-flight.js?v='+BUILD).then(function(m){m.addMapFlight($('mapFlightHost'));}).catch(function(){$('mapFlightHost').textContent='Could not load the map flight. Please try again online.'; $('mapFlight').hidden=false;});};
+    fetch('../parramatta-park-v3/data/park_v1.json?v=a67140162f').then(function(r){return r.json()}).then(function(D){
+      var pts=function(a){return a.map(function(p){return p[0].toFixed(0)+','+p[1].toFixed(0)}).join(' ')};
+      var s='<svg viewBox="-700 -1000 1650 2150" role="img" aria-label="Map of the park with the flying-fox camp marked">';
+      D.park.forEach(function(a){s+='<polygon points="'+pts(a)+'" fill="#b9cf98"/>'});D.water.forEach(function(a){s+='<polygon points="'+pts(a)+'" fill="#6f9aa6"/>'});
+      s+='<polyline points="'+pts(D.river)+'" fill="none" stroke="#6f9aa6" stroke-width="22"/>';
+      D.buildings.forEach(function(b){s+='<polygon points="'+pts(b[0])+'" fill="#8f8f97"/>'});
+      s+='<circle cx="372" cy="-472" r="60" fill="none" stroke="#2a1d18" stroke-width="10"/><text x="372" y="-560" font-size="44" text-anchor="middle" fill="#2a1d18">Flying-fox camp</text>';
+      $('fmap').innerHTML=s+'</svg>';
+    }).catch(function(){$('fmap').innerHTML='<p>Map data could not be loaded.</p>'});
+  };
+  var gl=null;try{gl=document.createElement('canvas').getContext('webgl2')}catch(e){}
+  if(!gl||q.has('fallback')){api.status('3D is not available here');api.showFallback('no-webgl');if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v='+BUILD).catch(function(){});return}
+  api.status('Loading engine…');
+  import('./js/game.js?v='+BUILD).then(function(m){api.status('Loading the park…');return m.boot({build:BUILD,preset:q.get('q')||undefined})})
+    .catch(function(e){console.error(e);api.fail(e&&e.message?e.message:String(e))});
+})();
+</script>
+</body>
+</html>
