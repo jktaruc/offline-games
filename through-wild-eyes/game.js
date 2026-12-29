@@ -172,6 +172,8 @@ const olderPad =
 const prefs = {
   quality: olderPad ? 0 : matchMedia("(pointer:coarse)").matches || innerWidth < 800 ? 1 : 2,
   sensitivity: 1,
+  simple: false,
+  lessons: 0,
   reduced: matchMedia("(prefers-reduced-motion)").matches,
   left: false,
   sound: true,
@@ -240,6 +242,14 @@ function save() {
     storageOK = false;
   }
 }
+const introductions = {cockatoo: 1, fox: 2, duck: 4};
+const modeHelp = {
+  life: "Grow up, raise a family and play as your young.",
+  survival: "Find food and shelter through changing days.",
+  adventure: "Follow a short route with seven goals.",
+  living: "Learn to fly, find food and meet wildlife.",
+  roam: "Explore freely with no needs or goals.",
+};
 const modes = ["life", "survival", "adventure", "living", "roam"];
 function chooseMode(mode) {
   prefs.extraMode = mode === "life" || mode === "survival" ? mode : "";
@@ -247,7 +257,12 @@ function chooseMode(mode) {
   prefs.adventure = mode === "adventure";
   for (const id of modes) $(id).setAttribute("aria-pressed", String(mode === id));
   $("duck").hidden = mode !== "roam" && mode !== "living";
-  document.querySelector(".choose").classList.toggle("river", !$("duck").hidden);
+  $("duckLocked").hidden = !$("duck").hidden;
+  document.querySelector(".choose").classList.add("river");
+  $("modeNote").textContent = modeHelp[mode];
+  const recommend = mode === "living" && !(prefs.lessons & introductions.cockatoo);
+  $("cockatoo").classList.toggle("recommended", recommend);
+  $("duck").querySelector("small").textContent = "Paddle & dabble";
   for (const id of ["cockatoo", "fox"]) {
     const bird = id === "cockatoo";
     const life = book[id].life;
@@ -265,8 +280,8 @@ function chooseMode(mode) {
               ? "Morning chorus"
               : "Before dawn"
             : bird
-              ? "Sulphur-crested"
-              : "Grey-headed";
+              ? recommend ? "Start here" : "Glide & perch"
+              : "Drop & hang";
   }
 }
 chooseMode(prefs.extraMode || (prefs.adventure ? "adventure" : prefs.living ? "living" : "roam"));
@@ -420,13 +435,21 @@ $("showMap").onclick = () => {
 $("light").onchange = () => park.setLight($("light").value);
 $("low").onclick = () => restart(true);
 $("hud").classList.toggle("left", prefs.left);
-for (const key of ["quality", "sensitivity", "left", "reduced"]) {
+$("hud").classList.toggle("simple", prefs.simple);
+$("replayLessons").onclick = () => {
+  prefs.lessons = 0;
+  save();
+  $("replayLessons").textContent = "Ready for your next Living World start";
+  if (!active) chooseMode("living");
+};
+for (const key of ["quality", "sensitivity", "left", "reduced", "simple"]) {
   const control = $(key),
     check = control.type === "checkbox";
   control[check ? "checked" : "value"] = prefs[key];
   control.oninput = () => {
     prefs[key] = check ? control.checked : Number(control.value);
     $("hud").classList.toggle("left", prefs.left);
+    $("hud").classList.toggle("simple", prefs.simple);
     const restart = game && prefs.quality !== loadedQuality;
     $("ok").textContent = restart ? "Restart with new graphics" : "Done";
     $("qualityNote").textContent = restart
@@ -443,7 +466,7 @@ $("home").onclick = () => {
   active = false;
   $("hud").hidden = true;
   $("menu").hidden = false;
-  if (prefs.extraMode) chooseMode(prefs.extraMode);
+  chooseMode(prefs.extraMode || (prefs.adventure ? "adventure" : prefs.living ? "living" : "roam"));
   $(prefs.animal).focus();
 };
 [...$("spots").children].forEach(
@@ -828,7 +851,7 @@ $("saveFile").onchange = async () => {
     if (file !== $("saveFile").files[0] || page !== "fieldbook" || active) return;
     pendingImport = candidate;
     $("fileStatus").textContent =
-      "This will replace all local progress and settings for both animals. Export first to keep a copy.";
+      "This will replace all local progress and settings for all three animals. Export first to keep a copy.";
     $("replaceSave").hidden = false;
   } catch {
     $("fileStatus").textContent = "Could not read this backup. Your current save is unchanged.";

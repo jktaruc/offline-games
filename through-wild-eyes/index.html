@@ -306,6 +306,7 @@
           <button id="living" aria-pressed="true"><i data-i="branch"></i>Living World</button>
           <button id="roam" aria-pressed="false"><i data-i="wing"></i>Free Roam</button>
         </div>
+        <p id="modeNote" aria-live="polite"></p>
         <div class="choose">
           <button id="cockatoo" class="choice" aria-label="Fly as a sulphur-crested cockatoo">
             <i data-i="sun"></i><span><small>Sulphur-crested</small>Cockatoo</span
@@ -318,6 +319,9 @@
           <button id="duck" class="choice" aria-label="Swim and fly as a Pacific black duck">
             <i data-i="duck"></i><span><small>Pacific black</small>Duck</span
             ><i data-i="go"></i>
+          </button>
+          <button class="choice" disabled hidden id="duckLocked">
+            <i data-i="duck"></i><span><small>Living World or Free Roam</small>Duck</span>
           </button>
         </div>
       </div>
@@ -368,6 +372,10 @@
         <i data-i="pin"></i><span id="progress"></span
         ><strong id="objective" aria-live="polite"></strong>
       </button>
+      <div id="lesson" hidden>
+        <span id="instruction" role="status"></span>
+        <button id="skipLesson" aria-label="Skip introduction">Skip</button>
+      </div>
       <div id="hint" role="status"></div>
       <button id="target" aria-label="Fly to marked perch" hidden>
         <i data-i="branch"></i><span></span>
@@ -517,8 +525,10 @@
         >
         <small id="qualityNote">Choose Low for a lighter start.</small>
         <label>Steering<input type="range" id="sensitivity" min=".5" max="1.6" step=".1" /></label>
+        <label>Simple display<input type="checkbox" id="simple" /></label>
         <label>Left-handed actions<input type="checkbox" id="left" /></label>
         <label>Reduced camera motion<input type="checkbox" id="reduced" /></label>
+        <button class="secondary" id="replayLessons">Replay introductions in Living World</button>
         <button class="secondary sound"></button>
       </article>
       <article id="atlas">

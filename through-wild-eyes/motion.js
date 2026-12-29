@@ -59,6 +59,7 @@ function flight(park, audio, settings, guide) {
       land.setAttribute("aria-label", "Land on water");
     }
     reset(guide.select(species, settings.living, hint, journey));
+    startLesson(!journey && settings.living);
   }
   const position = new V(),
     desired = new V(),
@@ -371,6 +372,11 @@ function flight(park, audio, settings, guide) {
       -1,
       1,
     );
+    if (lesson) {
+      if (!onFoot() && !approach && Math.abs(x) > 0.18) lesson.turned = true;
+      if (river && (position.distanceToSquared(lesson.start) > 0.16 || Math.abs(y) > 0.18))
+        lesson.paddled = true;
+    }
     if (river && onFoot()) {
       const next = guide.swim(dt, position, heading, x, y);
       heading = next.h;
@@ -661,6 +667,7 @@ function flight(park, audio, settings, guide) {
     renderer.render(scene, camera);
     audio.tick(Math.abs(velocity), flapping || state === "Water run");
     updateHud(rest, river ? y - Math.max(ground, riverLevel) : clearance);
+    if (lesson) coach(rest);
   }
   function updateHud(rest, h) {
     const status = $("state").querySelector("strong");
@@ -701,6 +708,59 @@ function flight(park, audio, settings, guide) {
         marker.querySelector("span").textContent = Math.round(d) + " m";
       }
     }
+  }
+  // Each lesson observes play. It never takes control of steering or commits a
+  // landing. Players can discover actions out of order or skip the whole lesson.
+  let lesson;
+  function startLesson(enabled) {
+    lesson = null;
+    $("lesson").hidden = true;
+    if (!enabled || settings.lessons & introductions[species.id]) return;
+    lesson = { launched: false, meals: book[species.id].meals, start: position.clone() };
+    $("lesson").hidden = false;
+    $("hint").textContent = "";
+  }
+  function endLesson(message) {
+    settings.lessons |= introductions[species.id];
+    lesson = null;
+    $("lesson").hidden = true;
+    hint(message, 4);
+    save();
+  }
+  $("skipLesson").onclick = () => endLesson("Explore at your own pace");
+  function coach(rest) {
+    const fox = species.id === "fox";
+    const label = $("instruction");
+    const looked = usedLook || first || Math.abs(tilt) > 0.12;
+    let line;
+    if (river) {
+      if (book.duck.meals > lesson.meals) {
+        endLesson("First meal · Guide the ducklings to another patch");
+        return;
+      }
+      if (!rest) line = "Land on the river to find food";
+      else if (state === "Dabbling") line = "Tail up, bill down…";
+      else if (!lesson.paddled && !looked) line = "Drag the river to look around";
+      else if (!lesson.paddled) line = "Push the stick forward to paddle";
+      else line = $("cue").classList.contains("ready") ? "Tap Dabble to feed" : "Tap Plants to paddle to food";
+    } else if (rest) {
+      if (lesson.launched && lesson.turned && lesson.glided && state === species.rest) {
+        endLesson(fox ? "Safe at the roost · Your first return" : "First flight complete · A perfect grip");
+        return;
+      }
+      line = !looked && !lesson.launched ? "Drag the scenery to look around"
+        : fox ? "Tap Drop to unfold your wings" : "Tap Take off to leave the branch";
+    } else if (approach) {
+      line = fox ? "Feet up for the grip" : "Wings wide for landing";
+    } else {
+      lesson.launched = true;
+      if (state === "Gliding") lesson.glided = true;
+      line = !lesson.turned ? "Move the stick sideways to turn"
+        : !lesson.glided ? "Release Flap to glide"
+        : !focus ? (fox ? "Tap Return to find a roost" : "Follow the food arrow towards a tree")
+        : (fox ? "Tap Hang to grip a branch" : "Tap Perch to land on a branch");
+    }
+    if (label.textContent !== line) label.textContent = line;
   }
   function clearStick() {
     stickId = null;

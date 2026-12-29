@@ -1474,3 +1474,65 @@ dialog {
 #error:not([hidden]) + #ok {
   margin-top: 12px;
 }
+
+/* Keep a consistent footprint as the selected mode changes. */
+#menu #modes { margin-bottom: 0 }
+#modeNote {
+  margin: 7px auto 11px;
+  color: #fff7e1;
+  font-size: clamp(12px, 1.4vw, 15px);
+  text-shadow: 0 1px 5px #000, 0 1px 9px #07162b;
+}
+.choice.recommended {
+  border-color: #ffdc83;
+  background: linear-gradient(115deg, #ffe3a5, #f8bf5b);
+  color: #1a2b40;
+  --accent: #65440c;
+}
+.choice.recommended span { color: inherit }
+.choice.recommended i:first-child { background: #70420818 }
+#duckLocked { color: #c5d1d7; border-style: dashed; cursor: default; --accent: #c5d1d7 }
+#duckLocked small { letter-spacing: .04em }
+#lesson {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--t) + 65px);
+  transform: translateX(-50%);
+  padding-left: 16px;
+  display: flex;
+  align-items: center;
+  border-radius: 23px;
+  color: #ffedc2;
+  background: #102236ed;
+  font-size: 13px;
+  width: max-content;
+  max-width: min(46vw, 400px);
+  text-align: center;
+  pointer-events: auto;
+}
+#lesson:not([hidden]) + #hint, #hud.simple #readout small { display: none }
+#skipLesson {
+  color: #fff;
+  padding: 0 13px;
+  margin-left: 10px;
+  border-left: 1px solid #ffeabe42;
+  font-size: 12px;
+}
+#hud.simple #needs button:not(.low) span { display: none }
+#hud.simple #needs button { min-height: 44px }
+@media (max-width: 670px) {
+  #lesson { top: calc(var(--t) + 117px); max-width: 90vw }
+  #modeNote { font-size: clamp(11px, 3.1vw, 13px); margin: 6px auto 9px }
+}
+@media (max-height: 540px) {
+  #lesson { top: calc(var(--t) + 54px); max-width: 42vw; font-size: 12px }
+  #modeNote { margin: 3px auto 6px }
+}
+@media (max-aspect-ratio: 4/5) and (max-height: 725px) {
+  .art { top: 33%; height: 43%; background-size: cover }
+  .choose.river .choice { font-size: 19px; padding: 6px 14px }
+}
+@media (max-width: 670px) and (orientation: landscape) {
+  #lesson { top: var(--t); max-width: 43vw }
+}
+#replayLessons { font-size: 14px; line-height: 1.25 }
