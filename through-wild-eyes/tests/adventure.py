@@ -10,6 +10,8 @@ from driver import instrument
 engine = sys.argv[1] if len(sys.argv) > 1 else "chromium"
 capture = "--capture" in sys.argv
 alternate = "--alternate" in sys.argv
+cycle = 2 if "--third" in sys.argv else int(alternate)
+glide_chapter = 4 if cycle == 2 else 3
 with sync_playwright() as api:
     b = getattr(api, engine).launch(
         executable_path=os.getenv(engine.upper()),
@@ -75,14 +77,14 @@ with sync_playwright() as api:
                 break
             if "Tap to steer" in p.inner_text("#time"):
                 tap("cue")
-            if js("sim.position.y<12") and chapter != 3:
+            if js("sim.position.y<12") and chapter != glide_chapter:
                 tap("flap")
             s = (
                 js("Array.from({length:16},()=>sim.step(.05)).pop()")
                 if capture
                 else step(0.8)
             )
-            if i == 3 and chapter == 3 and animal == "cockatoo":
+            if i == 3 and chapter == glide_chapter and animal == "cockatoo":
                 shot("formation")
         else:
             raise AssertionError((chapter, cue(), s, errors))
@@ -96,9 +98,9 @@ with sync_playwright() as api:
         else:
             raise AssertionError("Approach still running")
 
-    if alternate:
+    if cycle:
         js(
-            """localStorage.setItem("through-wild-eyes.v2",JSON.stringify({version:2,prefs:{quality:0}, adventures:{version:1,cockatoo:{round:1},fox:{round:1}}}))"""
+            """n=>localStorage.setItem(prefKey,JSON.stringify({version:2,prefs:{quality:0}, adventures:{version:1,cockatoo:{round:n},fox:{round:n}}}))""",cycle
         )
         p.reload()
     tap("adventure")
@@ -118,7 +120,7 @@ with sync_playwright() as api:
         shot(animal + "-map")
         tap("ok", "ok")
         for chapter in range(7):
-            if animal == "cockatoo" and chapter == 4:
+            if animal == "cockatoo" and chapter == glide_chapter + 1:
                 continue
             assert js("trip.index") == chapter, (chapter, js("trip.index"), errors)
             event = js("trip.goal.event")
@@ -145,8 +147,8 @@ with sync_playwright() as api:
                 p.reload()
                 start(animal)
                 assert js("sim.contact") == before
-            if chapter == 3 and animal == "cockatoo":
-                assert js("trip.index") == 5
+            if chapter == glide_chapter and animal == "cockatoo":
+                assert js("trip.index") == glide_chapter + 2
         p.wait_for_selector("#finish")
         print(animal, p.inner_text("#results"))
         assert js("trip.index===trip.steps.length && trip.world.animal.meals>=2")
@@ -155,7 +157,7 @@ with sync_playwright() as api:
         shot(animal + "-complete")
         tap("again")
         p.wait_for_selector("#briefing")
-        assert js("trip.round") == 1 + int(alternate) and js(
+        assert js("trip.round") == 1 + cycle and js(
             "trip.index===0 && trip.world.animal.meals===0"
         )
         tap("ok", "pause", "home")

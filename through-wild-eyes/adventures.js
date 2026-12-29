@@ -116,9 +116,33 @@ class Adventure {
     this.id = id;
     const valid = (v) => (Number.isFinite(v) && v >= 0 && v < 1e9 ? v : 0);
     this.round = Math.floor(valid(data?.round));
+    // A v2 checkpoint without a variation was authored on the two-route cycle.
+    // Keep that exact route until the player starts another generation.
+    this.variant = data?.index != null
+      ? ([0,1,2].includes(data.variant) ? data.variant : this.round % 2)
+      : this.round % 3;
     this.steps = this.route
-      .steps(this.round % 2 === 1)
+      .steps(this.variant === 1)
       .map(([event, site, title, tip]) => ({ event, site, title, tip }));
+    if (this.variant === 2) {
+      const life = routes === lifeRoutes;
+      const bird = id === "cockatoo";
+      const stops = life ? (bird ? [14,14,3,null,5,19,5,16,16,5] : [7,7,1,null,23,12,23,4,4,23])
+        : (bird ? [8,16,3,10,10,null,15] : [4,22,9,9,null,7,1]);
+      this.steps.forEach((s, i) => { s.site = stops[i]; });
+      if (!life) {
+        // Lead the flock to water before the long glide. For the bat, drink
+        // between the first two flowers, retaining the pollen transfer.
+        const [drink] = this.steps.splice(bird ? 5 : 4, 1);
+        this.steps.splice(bird ? 3 : 1,0,drink);
+        this.route = {...this.route, intro:bird ?
+          "The flock is thirsty. Gather at the berry tree and lead the birds to water before gliding to the high lawn." :
+          "Visit a flowering gum, skim the river and follow the far bank to spread pollen before you rest."};
+        this.steps[bird ? 1 : 2].tip = bird ? "Follow the uphill arrow and crack the pods." :
+          "Find a second flowering gum and transfer pollen.";
+        if (bird) this.steps[5].tip = "Set down on the high lawn lookout.";
+      }
+    }
     const resume =
       data?.world?.slots?.[id] &&
       Number.isInteger(data.index) &&
@@ -163,6 +187,7 @@ class Adventure {
     return {
       round: this.round,
       index: this.index,
+      variant: this.variant,
       seconds: this.seconds,
       distance: this.distance,
       gliding: this.gliding,

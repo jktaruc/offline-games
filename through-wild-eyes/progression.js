@@ -182,6 +182,7 @@ function readBackup(text) {
       if (Object.keys(r).length !== 1) invalid();
       return;
     }
+    if (r.variant !== undefined && !integer(r.variant, 2)) invalid();
     if (!integer(r.index, max) || ![r.seconds, r.distance, r.gliding].every(numeric)) invalid();
     checkWorld(r.world, id);
   }

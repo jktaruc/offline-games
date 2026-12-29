@@ -34,6 +34,9 @@ class Survival {
   get weather() {
     const hour = this.world.hour;
     if (!this.world.active) return "Resting hours";
+    if (this.days % 3 === 1)
+      return this.id === "cockatoo" && hour < 10 ? "Dry heat" :
+        this.id === "fox" && hour >= 18 ? "Headwinds" : this.id === "fox" ? "Calm" : "Clear";
     if (this.id === "cockatoo") return hour >= 10 && hour < 15 ? "Dry heat" : "Clear";
     return hour >= 20 || hour < 2 ? "Headwinds" : "Calm";
   }
@@ -61,7 +64,7 @@ class Survival {
       event,
       title,
       tip;
-    if (thirsty && (!hungry || a.water < a.food)) {
+    if (thirsty && (!hungry || a.water < a.food || (this.days % 3 === 1 && a.food >= 24 && !this.drank))) {
       event = "drink";
       title = this.id === "fox" ? "Skim the river" : "Drink at the bank";
       tip = "Tap the gold prompt near the blue diamond to drink.";
@@ -70,11 +73,15 @@ class Survival {
       const diet = forageSites.filter((f) => this.world.species.diet.includes(f.kind));
       const open = diet.filter((f) => this.world.available(f));
       const distance = (f) => start.distanceToSquared(this.park.perches[f.id].pos);
-      const f = (open.length ? open : diet).sort((a, b) => distance(a) - distance(b))[0];
+      // On the third day a crop is in season. Ordinary alternatives still
+      // count, so players can trade a shorter trip for a more useful meal.
+      const crop = this.id === "fox" ? "nectar" : "berries";
+      const seasonal = this.days % 3 === 2 ? open.filter(s => s.kind === crop) : [];
+      const f = (seasonal.length ? seasonal : open.length ? open : diet).sort((a, b) => distance(a) - distance(b))[0];
       site = f.id;
       event = "meal";
       title = "Find " + foodTypes[f.kind].name.toLowerCase();
-      tip = "Follow the arrow to a feeding tree. Eat when you land.";
+      tip = seasonal.length ? "A fresh crop also restores water. Other meals still count." : "Follow the arrow to a feeding tree. Eat when you land.";
     } else {
       site = this.shelter;
       event = "home";

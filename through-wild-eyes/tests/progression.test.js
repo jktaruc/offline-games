@@ -190,3 +190,33 @@ test("Import rejects oversized, incomplete and future saves and damaged worlds",
     assert.throws(() => readBackup(JSON.stringify(clone)));
   }
 });
+
+test("Legacy third-generation checkpoints keep their old nest. New stories visit different trees", () => {
+  for (const id of ["cockatoo","fox"]) {
+    const start = data => new LifeStory(wildlife[id],LivingWorld,data);
+    const old = start();
+    old.advance("land",old.goal.site);
+    const legacy = {...old.snapshot(),round:2};
+    delete legacy.variant;
+    assert.deepEqual(start(legacy).steps, old.steps);
+    const third = start({round:2});
+    assert.notEqual(third.familySite, old.familySite);
+    assert.deepEqual(start(copy(third.snapshot())).steps,third.steps);
+    for(const {event,site} of third.steps) {
+      if(event==="meal") {
+        third.world.visit(site);
+        assert.ok(third.world.feed(site));
+      }
+      if(event==="glide") assert.ok(third.tick(8,false,false,false,8));
+      else assert.ok(third.advance(event,site));
+    }
+    assert.equal(third.snapshot().round,3);
+    const season=run(id);
+    season.days=1;
+    season.assign();
+    assert.equal(season.goal.event,"drink");
+    season.days=2;
+    season.assign();
+    assert.equal(forageSites.find(f=>f.id===season.goal.site).kind,id==="fox"?"nectar":"berries");
+  }
+});
