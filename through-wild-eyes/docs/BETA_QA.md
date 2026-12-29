@@ -1,0 +1,88 @@
+# Through Wild Eyes · Beta QA
+
+## How to interpret this review
+
+The software checks below exercise a preview of the existing game. A passing objective test shows that the objective can be completed with the tested inputs. It cannot establish whether the route is fun, the controls feel good on a phone, or the frame rate holds up on iOS. No human playtest results or physical-device measurements are included.
+
+## Reproduce the checks
+
+Run a local HTTP server on port 3000 from the repository root. Use a clean browser profile. From the development game's directory run the following with Node, Python Playwright, Pillow and FFmpeg. Set CHROMIUM and WEBKIT only to override Playwright's browser paths.
+
+```sh
+node --test --test-isolation=none tests/*.test.js
+python3 tests/release.py --check
+node tests/visitor-cost.cjs
+python3 tests/cpu.py
+python3 tests/mechanics.py
+python3 tests/embedded.py
+python3 tests/models.py
+python3 tests/visual.py
+for engine in chromium webkit
+do
+  for test in matrix play tablet introductions startup river ecosystem living progression waterways offline_recovery update profile_browser
+  do
+    python3 "tests/$test.py" "$engine" || exit 1
+  done
+  python3 tests/adventure.py "$engine"
+  python3 tests/adventure.py "$engine" --alternate
+  python3 tests/adventure.py "$engine" --third
+done
+python3 tests/river.py chromium --tablet
+python3 tests/profile_browser.py chromium --soak
+python3 tests/cold.py --pip
+python3 tests/cold.py
+python3 tests/cold.py --duck
+python3 tests/views.py /tmp/wild-review --video
+python3 tests/compare_views.py /tmp/wild-review
+```
+
+The update test needs the reviewed commit in local git history. Run tests/preview.py with the full isolated beta URL. To test a staged site set TWE_URL for matrix, play, tablet and profile_browser. TWE_SHOTS for the matrix writes screenshots to a chosen directory. Some failure and migration tests use a fixed disposable origin and intentionally intercept requests. Keep that work separate from live user storage.
+
+## Human playtest card
+
+Record device, OS, browser, build, handedness, quality and previous experience. Give a new player the device without coaching. Ask for one concrete frustration and one moment worth repeating. Record time and observed behaviour before asking for a score.
+
+- [ ] First impression. Which animal and mode do they pick, and why?
+- [ ] Learning. Can they look around, depart and complete a meaningful action within two minutes?
+- [ ] Flight. Can they bank, glide and settle accurately? Can they see the fox against the river on a dim display?
+- [ ] Swimming. Can they paddle to food, dabble, take off and splash down? Which part feels awkward?
+- [ ] Objectives. Can they recover the next step after exploring in another direction?
+- [ ] Family. Do they notice a lagging duckling and wait? Do they understand how to feed both?
+- [ ] Replay. After a finish, which new route or generation would they choose without prompting?
+- [ ] Comfort. Try portrait, landscape, both hand layouts, two-thumb steering, camera reduction and a long menu. Check the home indicator and text size.
+- [ ] Performance. Note input lag, long pauses, battery, heat, reloads and time to first responsive input.
+- [ ] Enjoyment. Ask which moment felt most like being an animal. Record willingness to play again and why.
+
+## Device release checks
+
+Targets iPad mini 4; physical-device testing pending. Use Safari on iPadOS 15.8.7 with Low. Repeat on iPhone 13-class hardware at Medium. On each device use a clean launch at 10 Mbps down, 2 Mbps up and 80 ms latency, then play for ten minutes, alternate all three animals repeatedly and reopen in airplane mode after **Ready offline**. Include long simultaneous steering and wing presses, rotating during a hold, locking and unlocking, backgrounding, an interrupted update, a save export and an import in a disposable profile. Keep the original backup. Log dropped inputs, frame times, JS and graphics memory where tools permit, heat and any pressure reloads. Check the five-second start goal and sustained 30 FPS target on the phone. Verify a responsive whole game loop on the older tablet. Repeat the sight and sound checks outdoors. A real installation or hardware result must be added separately.
+
+## Evidence from the candidate
+
+[Phone menu](beta-scenes/phone-menu.jpg) · [Desktop menu](beta-scenes/desktop-menu.jpg) · [Landscape Survival](beta-scenes/phone-landscape.jpg) · [River objective](beta-scenes/phone-river-route.jpg) · [Eight camera states](beta-scenes/views.json)
+
+| Animal | WebKit phone layout | WebKit desktop layout | Interaction evidence |
+| --- | --- | --- | --- |
+| Cockatoo | [Perch](beta-scenes/phone-cockatoo.jpg) | [Perch](beta-scenes/desktop-cockatoo.jpg) | Grip and takeoff, glide over the house, return to a branch |
+| Flying Fox | [Hang](beta-scenes/phone-fox.jpg) | [Hang](beta-scenes/desktop-fox.jpg) | Hang by feet, drop, extend wings, glide above water |
+| Duck | [Swim](beta-scenes/phone-duck.jpg) | [Swim](beta-scenes/desktop-duck.jpg) | Dabble, lead a pair, launch and splash down |
+
+The [37-second reel](beta-scenes/through-wild-eyes.mp4) includes 408 frames captured from Chromium at fixed time steps and a 36-frame title card. It does not measure real-time FPS. The initial WebKit screenshots could pair the previous canvas frame with the next HUD, including an empty frame just after rotation. The matrix now records after four submitted frames. The recaptured phone and desktop views showed the right animals, a complete landscape and legible controls. This does not exclude brief transitions on other machines.
+
+At all eight approved viewpoints the camera coordinates, graphics quality and movement state matched the original benchmark exactly. In order of perch, house, hang, glide, swim, feed, family and Low, the candidate used 33, 32, 28, 26, 28, 28, 31 and 26 draws. Low had 81,735 triangles. The two fox wing/background luminance ratios remained 1.87 and 1.73 against the original 1.75 and 1.13. They are measurements of small patches in one pose. The far wing is still dark against the bank. Foliage remains visibly card-based close up and the title illustration still shows two animals. Duck has a named third selection and its own description. No persistent wrong animal, separated wing or major contact fault was visible in the sampled captures. Check motion on a physical screen before sign-off.
+
+### What the tests cover
+
+* The unmodified game runs with real Playwright taps, click and key input. The matrix opens every phone combination and exercises Free Roam on desktop. It checks controls, HUD bounds, species, needs, goals, launch, camera changes and JS/console errors. The tablet, play, startup and offline tests separately check landscape and portrait, steering, release, grip, maps, Low restart, missing files, blocked graphics and checkpoint recovery. Chromium exercises a real loss extension where exposed. Some error paths are injected deliberately.
+* The fixed-time harness intercepts the movement script only in the test context. It uses the game controllers with scheduled steps and user inputs. It can complete introductions, routes, family stories and Survival days without waiting for weather or flight time in real time. GPU submission is normally disabled there. The separate render tests and captures cover selected poses.
+* In the story tests the flying animals raised families over routes of 958 m and 1,160 m. Duck completed the ten-goal river story, started a descendant, completed four different Adventures and finished two normal Survival days. Deterministic tests also cover all difficulty settings, hunger, disturbances, shelter, wind, siblings, route reuse, an interrupted family crossing and reloads.
+* The worker and backup tests cover a historical production build, corrupted release, incomplete downloads, waiting worker, a single controlled reload, conflicting tabs, export/import, an unknown future format and a separate offline launch with the origin shut down. A cross-origin Chromium frame can play when storage is denied. Persistence in a restricted embed is not guaranteed.
+
+No physical iOS or Android session, native app, actual itch.io embed, battery measurement or human rating is represented here.
+
+## Final local checks
+
+* All 46 Node cases passed, including the original 37. No failures, cancellations or skips.
+* Across phases 5–10, the final attempts of 41 Python browser configurations passed. These comprise the 13 two-engine tests in the command block, six adventure variations, three cold starts, the tablet river check and the five single-engine tests before the loop. Instrumented and rendered tests are both included. The ten-minute profile, eight-view comparison and release smoke test were run separately.
+* Both unmodified matrices opened 15/15 phone combinations and 3/3 additional desktop Free Roam runs. WebKit 26.5 and Chromium 156 passed tablet portrait/landscape, controls, real-time flight, camera, fallback, pause, resume and checkpoint tests. Busy-host Chromium hit a six-minute external batch limit after eleven entries on the first matrix attempt. Running with the per-action deadlines intact and without the batch cutoff finished in 390 seconds. These are automation durations.
+* Early update trials exposed a fixture mismatch and a WebKit activation race. The corrected historical fixture and activation sequence passed both engines. The exact staged release matched the local HTML and worker bytes, reported the complete offline snapshot, launched both fliers, saved a Duck meal and resumed it offline with no console or page errors.

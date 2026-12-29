@@ -139,3 +139,15 @@ The graphics budgets and V2 geometry are unchanged. Development build with snaps
 * A 600.7 s Chromium session in Duck Living World sampled 1,584 active frame intervals while other browser jobs ran. It included feeding, calling young, camera changes, taps and two rotations. There were no page errors, lost contexts or crashes. Per-minute samples ranged from 18 to 37 draws and 67,663 to 119,549 triangles. New objects came into view during the run. Resources reached 48 geometries, 13 textures and 17 programs at minute seven and remained there through minute ten. All frame intervals exceeded 50 ms. Per-minute mean rates were 1.37–3.70 Hz and p95 intervals 367–917 ms. This session checks stability under load. It does not meet the performance target on the test host.
 * The Low tablet sample was 419 × 559 pixels in both engines. Forced WebGL 1 Chromium sampled 36 calls and 123,570 triangles. WebKit sampled 31 and 121,238 using WebGL 2. Both played through grip, rotation and an objective.
 * The first cold samples ran concurrently with other browsers. Cockatoo, Flying Fox and Duck first HUD times were 6.309, 5.689 and 4.883 s. Do not use these as an isolated before/after comparison. [Hardware protocol](BETA_QA.md#device-release-checks).
+
+### Isolated cold start
+
+Fresh Chromium context per animal. DevTools network profile 10 Mbps down, 2 Mbps up, 80 ms latency. No service worker or HTTP cache. Medium, 390 × 844 CSS pixels, DPR 3, 458 × 992 render buffer. tests/cold.py starts the timer at navigation, taps the animal and records the first HUD state. Each animal subsequently accepted launch input and reached a glide.
+
+|Animal|Visual checkpoint HUD|Candidate HUD|Draws|Triangles|Short callback sample|
+|---|---:|---:|---:|---:|---:|
+|Cockatoo|3.556 s|3.493 s|34|124,580|5.61 Hz|
+|Flying Fox|3.150 s|3.048 s|30|106,579|5.61 Hz|
+|Duck|2.860 s|2.985 s|26|89,151|5.56 Hz|
+
+All three resource timing samples had 2,528,367 body bytes at observation. This is a partial transfer snapshot. The complete worker manifest contains 3,118,188 bytes across 47 files. The input probe and first visible frame can follow the DOM change. One sample per case is insufficient to infer a trend or guarantee five-second interactivity. No browser results were taken as hardware measurements.

@@ -29,7 +29,7 @@ with sync_playwright() as api:
         HTMLCanvasElement.prototype.getContext=function(k,...args){
           return k==='webgl2'?null:context.call(this,k,...args);
         };""")
-    p.goto("http://localhost:3000/through-wild-eyes/")
+    p.goto(os.environ.get("TWE_URL","http://localhost:3000/through-wild-eyes/"))
 
     def tap(id):
         p.locator("#" + id).tap()
