@@ -702,10 +702,12 @@ function flight(park, audio, settings, guide) {
       flap.querySelector("span").textContent = rest ? species.launch : "Flap";
       $("hud").dataset.state = state;
     }
-    $("alt").textContent = Math.max(0, h).toFixed(1);
-    $("vel").textContent = Math.round(velocity * 3.6);
+    const altitudeText = Math.max(0,h).toFixed(1), speedText = String(Math.round(velocity * 3.6));
+    if ($("alt").textContent !== altitudeText) $("alt").textContent = altitudeText;
+    if ($("vel").textContent !== speedText) $("vel").textContent = speedText;
     const movable = !rest && !approach;
-    flap.hidden = !!river && !guide.canLaunch();
+    const blockLaunch = !!river && !guide.canLaunch();
+    if (flap.hidden !== blockLaunch) flap.hidden = blockLaunch;
     land.hidden = !movable;
     perch.hidden = river || !movable;
     if (state === "Water run") flap.querySelector("span").textContent = "Hold";

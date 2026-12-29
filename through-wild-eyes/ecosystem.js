@@ -140,7 +140,11 @@ function pathUsers(park) {
     batch.setMatrixAt(count, transform.matrix);
     batch.setColorAt(count++, color.setHex(tint).convertSRGBToLinear());
   }
+  // Each limb is copied straight into the instance buffer. Reuse points
+  // across people and frames instead of allocating per joint.
+  const points = [], end = new T.Vector3();
   function draw({ x, z, yaw, step, speed, bridge }) {
+    let cursor = 0;
     const running = speed > 2,
       y = bridge ? Math.max(park.H(x,z),park.obstacle(x,z) - 1.26) : park.H(x, z),
       c = Math.cos(yaw),
@@ -152,7 +156,10 @@ function pathUsers(park) {
       top = running ? 0xc85239 : 0x236574,
       pants = 0x2e3747;
     const lean = running ? 0.14 : 0.04;
-    const point = (a, h, f = 0) => new T.Vector3(x + c * a + s * f, y + h, z + c * f - s * a);
+    const point = (a, h, f = 0) => {
+      if (cursor === points.length) points.push(new T.Vector3());
+      return points[cursor++].set(x + c * a + s * f, y + h, z + c * f - s * a);
+    };
     limb(point(0, hip - 0.105), point(0, hip + 0.06), 0.166, pants, 0.152);
     limb(point(0, hip - 0.056), point(0, hip + 0.47, lean), 0.195, top, 0.153);
     limb(point(0, hip + 0.3, lean), point(0, hip + 0.476, lean), 0.226, top, 0.14);
@@ -170,7 +177,7 @@ function pathUsers(park) {
     limb(point(0, hip + 0.67, lean), point(0, hip + 0.8, lean), 0.126, 0xe9d6ad, 0.136);
     for (const side of [-1, 1]) {
       const eye = point(side * 0.041, hip + 0.636, lean + 0.132);
-      limb(eye, eye.clone().addScaledVector(up, 0.016), 0.011, hair);
+      limb(eye, end.copy(eye).addScaledVector(up, 0.016), 0.011, hair);
       const stride = side * Math.cos(phase),
         lift = Math.max(0, side * Math.sin(phase));
       const toe = (running ? 0.45 : 0.36) * stride;
@@ -188,14 +195,14 @@ function pathUsers(park) {
       const elbow = point(side * 0.218, hip + 0.139, lean - 0.1 - stride * 0.15);
       const shoulder = point(side * 0.175, hip + 0.42, lean);
       limb(shoulder, elbow, 0.055, skin);
-      limb(shoulder, shoulder.clone().lerp(elbow, 0.68), 0.083, top);
+      limb(shoulder, end.copy(shoulder).lerp(elbow, 0.68), 0.083, top);
       const wrist = point(
         side * 0.22,
         hip + (running ? 0.16 : -0.12),
         lean + (running ? 0.21 : 0.035) - stride * 0.29,
       );
       limb(elbow, wrist, 0.046, skin);
-      limb(wrist, wrist.clone().addScaledVector(up, -0.075), 0.039, skin);
+      limb(wrist, end.copy(wrist).addScaledVector(up, -0.075), 0.039, skin);
     }
   }
   return (people, eye, range) => {
@@ -326,11 +333,13 @@ function createEcosystem(park) {
   const people = pathUsers(park),
     animals = localFliers(park);
   const range = [42, 62, 82, 98][park.quality];
-  let state, last, river, nearby = false;
+  let state, last, river, nearby = false, visitorAge = 1;
+  const lastEye = new THREE.Vector3(Infinity,0,0);
   function hide() {
     people([]);
     animals.hide();
     state = last = null;
+    visitorAge = 1;
   }
   function update(world) {
     if (last != null && Math.abs(world.minutes - last) > 1) animals.hide();
@@ -340,9 +349,14 @@ function createEcosystem(park) {
   }
   function draw(eye, dt, elapsed) {
     const minutes = last + 2 * elapsed;
-    const visitors = activity.visitors(minutes, river);
-    nearby = visitors.some(v => Math.hypot(v.x - eye.x, v.z - eye.z) < (v.bridge ? 21 : 13));
-    people(visitors, eye, range);
+    visitorAge += dt;
+    if (visitorAge >= (nearby ? 1 / 30 : 1 / 15) || lastEye.distanceToSquared(eye) > 4) {
+      visitorAge = 0;
+      lastEye.copy(eye);
+      const visitors = activity.visitors(minutes, river);
+      nearby = visitors.some(v => Math.hypot(v.x - eye.x, v.z - eye.z) < (v.bridge ? 21 : 13));
+      people(visitors, eye, range);
+    }
     animals.fly(state, eye, minutes, dt, range);
   }
   function rich(site) {
