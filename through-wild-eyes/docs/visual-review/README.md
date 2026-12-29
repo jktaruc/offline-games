@@ -1,5 +1,7 @@
 # Through Wild Eyes · Environment review
 
+[Open the eight-page review for phones and tablets (PDF)](Through-Wild-Eyes-Visual-Review.pdf)
+
 The most visible change is the river at dusk. Reflections now follow the approximate canopy footprint, the riverbed affects colour near the bank, and the flying fox reads as a silhouette against the sky reflected in the water. On land the changes are smaller. Inspect the tree tips beside the perch, the base of Old Government House, and the near grass.
 
 The **left** column shows the original scenery. The **right** column shows the beta. Select an image for the original resolution. These are local in-game captures from the same simulated routes. The scene, camera location and quality settings were checked against the [original data](before/views.json) and the [current data](after/views.json).
