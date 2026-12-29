@@ -12,7 +12,9 @@ from driver import instrument
 
 engine = sys.argv[1] if len(sys.argv)>1 else "chromium"
 tablet = "--tablet" in sys.argv
-out = Path(__file__).resolve().parents[1] / "docs" / "benchmark"
+out = Path(__file__).resolve().parents[1] / "docs" / "visual-review" / "reference"
+if "--original" in sys.argv and "--update" not in sys.argv:
+    out = out.parents[1] / "benchmark"
 with sync_playwright() as api:
     b = getattr(api, engine).launch(executable_path=os.getenv(engine.upper()),
         args=["--enable-unsafe-swiftshader"] if engine=="chromium" else [])

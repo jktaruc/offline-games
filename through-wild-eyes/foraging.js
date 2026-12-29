@@ -204,7 +204,7 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
   let elapsed = 0,
     feedTime = 0,
     saveTimer = 0,
-    lastLight,
+    lastLightHour,
     notify,
     range = Infinity;
   let lastIcon,
@@ -219,9 +219,9 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
     for (const id of choices) $(id).setAttribute("aria-pressed", String(id === key));
   }
   function refresh() {
-    if (lastLight !== world.light) {
-      park.setLight(world.light);
-      lastLight = world.light;
+    if (lastLightHour !== world.hour) {
+      park.setLight(world.light, world.hour);
+      lastLightHour = world.hour;
     }
     meshDirty = true;
     if (community) {
@@ -278,7 +278,7 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
     if (community) ecosystem = park.ecosystem ??= createEcosystem(park);
     notify = hint;
     elapsed = feedTime = saveTimer = 0;
-    target = contact = lastLight = null;
+    target = contact = lastLightHour = null;
     cue.hidden = $("needs").hidden = !live;
     sleep.hidden = true;
     if (!live) {

@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 out = root / "docs" / "benchmark"
+reference = root / "docs" / "visual-review" / "reference"
 write = "--update" in sys.argv
 wingbeat = "--wingbeat" in sys.argv
 pip = "--pip" in sys.argv
@@ -126,7 +127,9 @@ with sync_playwright() as a:
             states.add(state)
             jpg = base64.b64decode(raw)
             if i in ticks:
-                file = out / (animal + "-" + ticks[i] + ".jpg")
+                file = reference / (animal + "-" + ticks[i] + ".jpg")
+                if not write and ("--original" in sys.argv or not file.exists()):
+                    file = out / file.name
                 print(file.name, state, flush=True)
                 if write:
                     file.write_bytes(jpg)

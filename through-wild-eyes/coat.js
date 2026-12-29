@@ -93,6 +93,16 @@ function animalMaterial(scene) {
       }else{
         result+=sun*1.65*pow(gloss,130.)+ambient*(.095*edge+.047*pow(sky,7.));
       }
+      // Broad reflected sky and transmitted sunset on guard hair and webbing.
+      // Preserve the eye and dark claws. There is no outline pass.
+      if(kind>.5 && kind<2.5){
+        float skyLight=smoothstep(.02,.91,sky);
+        float membrane=step(1.5,kind);
+        // A backlit wing reads as a silhouette against the reflected sky.
+        result*=1.-.26*dusk*membrane;
+        result+=mix(vec3(.054,.075,.135)*night,vec3(.084,.041,.019),dusk)
+          *(.24+.76*skyLight)*(.05+.95*edge)*(1.-.84*membrane);
+      }
       gl_FragColor=vec4(result,1.);
       #include <encodings_fragment>
     }`,
@@ -115,8 +125,7 @@ function wildlifeMesh(scene) {
     return g;
   }
   function grid(bone, rows, cols, tint, kind, at) {
-    if (!parts.has(bone))
-      parts.set(bone, { xyz: [], uv: [], tint: [], info: [], index: [] });
+    if (!parts.has(bone)) parts.set(bone, { xyz: [], uv: [], tint: [], info: [], index: [] });
     const a = parts.get(bone),
       start = a.xyz.length / 3,
       rgb = new T.Color(tint).convertSRGBToLinear();

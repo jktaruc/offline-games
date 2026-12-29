@@ -88,7 +88,10 @@ function riverSurface(park) {
       float arm=abs(p.x)-.092-max(0.,p.y)*.38+.01*sin(31.*p.y-9.*t);
       float trail=(1.-smoothstep(.0,.044,abs(arm)))*smoothstep(-.21,.12,p.y)*(1.-smoothstep(.1,2.56,p.y));
       float contact=1.-smoothstep(.5,1.,length(p*vec2(6.3,3.5)));
-      float fade=.19*ring+.38*trail*speed;
+      float wash=sin(45.*d-7.*t+sin(23.*p.x)*.45);
+      float splashRing=smoothstep(.46,.98,wash)*smoothstep(.16,.34,d)
+        *(1.-smoothstep(.26,.73,d))*splash*(.66+.32*sin(16.*p.x+15.*p.y+t));
+      float fade=.13*ring+.31*trail*speed+.125*splashRing;
       vec3 waveColor=mix(vec3(.63,.78,.74),vec3(.95),splash);
       gl_FragColor=vec4(mix(waveColor,vec3(.04,.07,.04),contact),max(fade,.43*contact));
     }`,
@@ -245,7 +248,7 @@ function createRiverGuide(park, world, book, save, margin) {
     open = next;
     if (!live) return;
     ecosystem.update(world);
-    park.setLight(world.light);
+    park.setLight(world.light, world.hour);
     for (const id of ["food", "water", "energy"]) {
       const value = Math.round(world.animal[id]);
       $(id).querySelector("span").textContent = value;
@@ -377,7 +380,10 @@ function createRiverGuide(park, world, book, save, margin) {
     }
     followBrood(p, dt);
     if (live && runHeading === null) world.animal.pond = [p.x, p.z, angle(h)];
-    return { h, state: runHeading !== null ? "Water run" : dabble ? "Dabbling" : "Swimming" };
+    return {
+      h,
+      state: runHeading !== null ? "Water run" : dabble ? "Dabbling" : "Swimming",
+    };
   }
   function landed(site, drink, spawn, p, h) {
     if (live) world.animal.pond = [p.x, p.z, Math.atan2(Math.sin(h), Math.cos(h))];

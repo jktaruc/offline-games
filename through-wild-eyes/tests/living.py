@@ -151,6 +151,10 @@ with sync_playwright() as api:
     tap("sleep")
     step()
     assert js("simulation.time==='06:00' && simulation.active")
+    # Dawn and midday share the day schedule but use different lighting.
+    assert js("park.nature.water.material.uniforms.twilight.value===0.12")
+    step(61)
+    assert js("simulation.hour===8 && park.nature.water.material.uniforms.twilight.value===0")
     assert js("localStorage.getItem('through-wild-eyes.v1')") == previous
     assert js("JSON.parse(localStorage.getItem('through-wild-eyes.v2')).version===2")
     assert not errors, errors

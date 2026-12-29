@@ -114,7 +114,23 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
       m.receiveShadow = true;
       scene.add(m);
     }
+  const firstWall = scene.children.length;
   heritage({ scene, H, detail, solids: [], quality });
+  // Shade existing wall bases, sash recesses and cornices in model space.
+  // No second copy of the landmark or new material passes on mobile.
+  for (const mesh of scene.children.slice(firstWall)) {
+    const attributes = mesh.geometry?.attributes;
+    if (!attributes?.color) continue;
+    const { position, normal, color } = attributes;
+    for (let i = 0; i < position.count; i++) {
+      const top = Math.max(0, normal.getY(i)),
+        y = position.getY(i);
+      const daylight = 0.78 + 0.22 * T.MathUtils.smoothstep(y, 0.05, 1.55);
+      const roofShade = Math.abs(normal.getY(i)) < 0.12 && y > 8 ? 0.75 : 1;
+      const gain = daylight * roofShade * (0.89 + 0.13 * top);
+      color.setXYZ(i, color.getX(i) * gain, color.getY(i) * gain, color.getZ(i) * gain);
+    }
+  }
   const trees = [];
   function tree(x, z, kind, scale, authored) {
     const y = H(x, z);
@@ -139,6 +155,31 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
       tree(x, z, data.getUint8(i + 4) >> 6, data.getUint8(i + 5) / 154, false);
   }
   nature.plant(trees);
+  riverLight(nature, H, trees);
+
+  const land = nature.landMat;
+  const originalGround = land.onBeforeCompile;
+  land.onBeforeCompile = function (shader, renderer) {
+    originalGround.call(this, shader, renderer);
+    shader.vertexShader =
+      "varying float terrainHeight;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nterrainHeight=position.y;",
+      );
+    shader.fragmentShader =
+      "varying float terrainHeight;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+        #include <color_fragment>
+        float shore = 1.-smoothstep(-.32,.21,terrainHeight+.17*(grit-.55));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.104,.08,.048)*(.6+grit),shore*.78);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.9,1.03,1.08),weights.b*blend);
+      `,
+      );
+  };
+  // Shade the crown by shoot height and tree position.
   // A flying camera may pass straight through leaf clusters. Cut back
   // only the sprays near the lens, preserving the explorer’s wind shader.
   const canopy = new Set();
@@ -150,17 +191,18 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
     mat.onBeforeCompile = function (shader, renderer) {
       wind.call(this, shader, renderer);
       shader.vertexShader =
-        "varying vec3 flightPos;\n" +
+        "varying vec3 flightPos; varying float crownLight;\n" +
         shader.vertexShader.replace(
           "#include <project_vertex>",
-          "#include <project_vertex>\nflightPos=mvPosition.xyz;",
+          "#include <project_vertex>\nflightPos=mvPosition.xyz; crownLight=.77+.34*smoothstep(1.,14.,position.y)+.09*sin(instanceMatrix[3].x*.65);",
         );
       shader.fragmentShader =
-        "varying vec3 flightPos;\n" +
+        "varying vec3 flightPos; varying float crownLight;\n" +
         shader.fragmentShader.replace(
           "#include <alphatest_fragment>",
           `
-        float dist=length(flightPos);
+        diffuseColor.rgb*=mix(vec3(.84,.98,1.06),vec3(1.13,1.07,.94),smoothstep(.8,1.2,crownLight))*crownLight;
+        float dist=max(.001,length(flightPos));
         float along=max(0.,-flightPos.z/dist);
         float guard=2.4 + pow(along,6.)*3.6;
         diffuseColor.a*=smoothstep(guard,guard+4.,dist);
@@ -179,7 +221,7 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
   deck.position.set((x + u) / 2, (low + high) / 2, (z + v) / 2);
   deck.rotation.set(Math.atan2(low - high, L), Math.atan2(u - x, v - z), 0, "YXZ");
   scene.add(deck);
-  const boards = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), 60);
+  const boards = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), 120);
   deck.add(boards);
   let count = 0;
   function board(X, Y, Z, w, h, d, c) {
@@ -192,6 +234,10 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
       board(sign * 0.98, 0.6, i, 0.12, 1.2, 0.12, 0x45504b);
     for (const y of [0.53, 1.17]) board(sign * 0.98, y, 0, 0.14, 0.1, L, 0xe7dfcd);
   }
+  // Dark stringers and cross beams under the existing deck are most visible
+  // at water level. Dimensions are visual estimates within the bridge envelope.
+  for (const sign of [-1, 1]) board(sign * 0.74, -0.455, 0, 0.15, 0.22, L, 0x544d43);
+  for (let i = -L / 2; i <= L / 2; i += 2.5) board(0, -0.51, i, 1.8, 0.12, 0.16, 0x675950);
   boards.count = count;
   // Conservative clearance envelopes give the bird time to climb before the roofline.
   const house = H(220, 236),
@@ -215,6 +261,7 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
     if (i > -7 && i < 14.5 && j > -6.5 && j < 5) return gate + (i > -3 && i < 6 ? 13.8 : 7);
     return -Infinity;
   }
+  const updateRushes = bankPlants(scene, camera, H, obstacle, quality);
   const branchMat = new T.MeshLambertMaterial({
     map: pixels("bark_bluegum", "#887662", quality),
     color: 0xddc8ac,
@@ -347,6 +394,16 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
     twig(elbow, tip, 0.109, 0.052);
     twig(tip, end.clone().addScaledVector(out, 0.3), 0.054, 0.045);
     tips(end, out, side, id);
+    if (quality && id < 15) {
+      // Sprays on secondary forks, clear of the grip radius.
+      const fork = elbow
+        .clone()
+        .addScaledVector(side, 1.1)
+        .add(new V(0, 1.6, 0.2));
+      const direction = side.clone().negate();
+      const shoot = fork.clone().addScaledVector(direction, -0.29);
+      tips(shoot, direction, out, id + 32);
+    }
     twig(
       elbow,
       elbow
@@ -356,7 +413,12 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
       0.077,
       0.018,
     );
-    return { id, out, pos: end.add(new V(0, 0.049, 0)), yaw: Math.atan2(tx - X, Z - tz) };
+    return {
+      id,
+      out,
+      pos: end.add(new V(0, 0.049, 0)),
+      yaw: Math.atan2(tx - X, Z - tz),
+    };
   });
   batch(sticks, "uv", texcoords, 2, branchMat);
   batch(
@@ -393,22 +455,33 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
     }),
   );
   scene.add(nightSky);
-  function setLight(name) {
+  function setLight(name, hour = 12) {
     light = name;
     const day = name === "day",
       dusk = name === "dusk";
     scene.userData.skyPhase = day ? 0 : dusk ? 1 : 2;
     if (scene.userData.coat) scene.userData.coat.uniforms.skyPhase.value = scene.userData.skyPhase;
+    nature.water.material.uniforms.twilight.value = dusk ? 1 : 0;
     nightSky.visible = !day;
     nightSky.material.uniforms.dusk.value = dusk ? 1 : 0;
     sun.color.set(day ? "#fff0ce" : dusk ? "#ffb589" : "#a2c1ff");
     sun.intensity = day ? 1.03 : dusk ? 0.69 : 0.29;
     ambient.color.set(day ? "#deeefe" : dusk ? "#a1b2f3" : "#7493dd");
     ambient.groundColor.set(day ? "#a59d87" : dusk ? "#967a83" : "#536193");
-    ambient.intensity = day ? 0.64 : dusk ? 0.59 : 0.44;
+    ambient.intensity = day ? 0.64 : dusk ? 0.64 : 0.49;
+    scene.fog.near = day ? 77 : dusk ? 47 : 39;
+    scene.fog.far = day ? 340 : dusk ? 296 : 245;
     scene.fog.color.set(day ? 0xc0dce1 : dusk ? 0xe79e88 : 0x4a6487);
+    if (day && (hour < 8 || hour >= 17)) {
+      sun.color.set("#ffdcac");
+      ambient.groundColor.set("#b4a084");
+      scene.fog.color.set(0xd7dbe0);
+      scene.fog.near = 65;
+      nature.water.material.uniforms.twilight.value = 0.12;
+    }
   }
   function updateLight(clock) {
+    updateRushes(camera.position);
     nightSky.position.copy(camera.position);
     nature.update(camera, false, light !== "day", clock);
   }
@@ -458,5 +531,176 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
     perches,
     obstacle,
     small,
+  };
+}
+
+// Read the same DEM as the duck's wet test. The short-range mask stores
+// submerged depth and approximate canopy coverage, not surveyed water colour.
+function riverLight(nature, H, trees) {
+  const n = 128,
+    data = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; ++j)
+    for (let i = 0; i < n; ++i) {
+      const k = 4 * (j * n + i);
+      data[k] = Math.round(
+        255 * THREE.MathUtils.clamp((-0.4 - H(97 + 2 * i, 1 + 2 * j)) / 1.6, 0, 1),
+      );
+      data[k + 3] = 255;
+    }
+  for (const tree of trees) {
+    const x = (tree.x - 97) / 2,
+      z = (tree.z - 1) / 2,
+      r = 4.8 * tree.scale;
+    for (let j = Math.max(0, Math.floor(z - r)); j < Math.min(n, z + r); ++j)
+      for (let i = Math.max(0, Math.floor(x - r)); i < Math.min(n, x + r); ++i) {
+        const k = 4 * (j * n + i) + 1;
+        const amount = 1 - ((i - x) ** 2 + (j - z) ** 2) / (r * r);
+        data[k] = Math.max(data[k], Math.min(255, 400 * amount));
+      }
+  }
+  const bank = new THREE.DataTexture(data, n, n);
+  bank.magFilter = bank.minFilter = THREE.LinearFilter;
+  bank.needsUpdate = true;
+  const material = nature.water.material;
+  material.uniforms.bank = { value: bank };
+  material.uniforms.twilight = { value: 0 };
+  // Low and Medium sample only two textures. High and Ultra reuse the shared
+  // reflection target where available. Don't mirror the animal in the near plane.
+  material.fragmentShader = `
+    uniform mat4 mirrorVP;
+    uniform sampler2D reflected, ripples, bank;
+    uniform float time, dark, twilight, blendMirror;
+    varying vec3 w;
+    void main() {
+      vec3 v = normalize(cameraPosition - w);
+      vec2 uv = w.xz * vec2(.106,.294);
+      vec2 wave = texture2D(ripples,uv+time*.018).rg - texture2D(ripples,uv*1.63-time*.026).gr;
+      vec2 drift = texture2D(ripples,w.xz*.043+time*vec2(.005,.002)).gr-.45;
+      vec2 swell = sin(w.zx*vec2(3.8,2.5) + w.xz*vec2(1.7,3.2) + time*vec2(1.9,1.2) + drift*18.);
+      swell *= 1.-smoothstep(12.,38.,distance(cameraPosition,w));
+      vec3 normal = normalize(vec3(wave.x*.32+swell.x*.009,1.,wave.y*.35+swell.y*.01));
+      vec3 ray = reflect(-v,normal);
+      vec2 q = (w.xz-vec2(96.,0.))/256.;
+      float depth = texture2D(bank,q+wave*.004).r;
+      float fade = smoothstep(0.,.45,depth);
+      float cover = texture2D(bank,q + ray.xz*(.033/max(.28,ray.y)) + .029*wave + drift*.021).g;
+      float angle = 1.-clamp(dot(v,normal),0.,1.);
+      float fresnel = angle*angle*angle;
+      float night = dark*(1.-twilight);
+      vec3 high = mix(vec3(.55,.72,.83),vec3(.41,.46,.69),twilight);
+      vec3 horizon = mix(vec3(.79,.83,.78),vec3(.97,.58,.42),twilight);
+      vec3 sky = mix(horizon, high, smoothstep(.04,.53,ray.y));
+      sky = mix(sky,vec3(.21,.31,.47),night);
+      vec3 leaf = mix(vec3(.175,.28,.20),vec3(.105,.14,.205),dark);
+      vec3 env = mix(leaf,sky,smoothstep(.005,.18+.25*cover,ray.y)*(1.-.81*cover));
+      if (blendMirror > 0.) {
+        vec4 proj = mirrorVP * vec4(w,1.);
+        vec2 tc = proj.xy/proj.w*.5+.5+wave*vec2(.026,.094);
+        env = mix(env,pow(texture2D(reflected,clamp(tc,.001,.999)).rgb,vec3(.56)),.84);
+      }
+      vec3 water = mix(vec3(.28,.316,.194),vec3(.107,.217,.202),fade);
+      water = mix(water,vec3(.055,.09,.15),dark*.83);
+      // The open sky occupies most of the reflected hemisphere at dusk.
+      env = mix(env,vec3(.64,.52,.47),twilight*.39);
+      float density = .17 + .48*fresnel + .26*twilight;
+      vec3 colour = mix(water,env,density*(.61+.39*fade));
+      colour *= .78 + .22*smoothstep(0.,.16,depth);
+      colour += drift.r*.08 * fade;
+      float glint = max(0.,dot(ray,normalize(vec3(-.86,.29,-.68))));
+      colour += vec3(.45,.36,.23)*pow(glint,96.)*(.23+.77*twilight);
+      gl_FragColor = vec4(colour,1.);
+    }`;
+}
+
+// Scattered clumps of rushes root on the contour on either side of the river.
+// No changes to the water level, terrain, walkways or flight collision shapes.
+function bankPlants(scene, camera, H, obstacle, quality) {
+  let seed = 7854;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const positions = [],
+    colours = [],
+    sites = [];
+  const count = [7, 10, 14, 16][quality];
+  for (let i = 0; i < count; ++i) {
+    const a = i * 2.4;
+    const x = Math.sin(a),
+      z = Math.cos(a),
+      size = 0.32 + random() * 0.66;
+    const lean = 0.16 + random() * 0.47,
+      width = 0.012 + 0.028 * random();
+    function vertex(f, side) {
+      const r = 0.17 + lean * f * f;
+      const b = side * width * (1 - f * 0.68);
+      positions.push(x * r + z * b, size * (f - 0.12), z * r - x * b);
+      const light = 0.37 + f * 0.72,
+        straw = i % 5 === 0 ? 0.21 : 0;
+      colours.push(light * (0.14 + straw), light * (0.2 + straw * 0.68), light * 0.043);
+    }
+    vertex(0, -1);
+    vertex(0, 1);
+    vertex(0.58, 1);
+    vertex(0, -1);
+    vertex(0.58, 1);
+    vertex(0.58, -1);
+    vertex(0.58, -1);
+    vertex(0.58, 1);
+    vertex(1, 0);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colours, 3));
+  geometry.computeVertexNormals();
+  const object = new THREE.Object3D();
+  for (let z = 38; z < 164; z += 1.3)
+    for (let x = 129; x < 316; x += 1.3) {
+      const h = H(x, z);
+      if (h < -0.46 || h > 0.26 || obstacle(x, z) > h || Math.cos(0.33 * x + 0.22 * z) < -0.53)
+        continue;
+      const size = 0.45 + 0.52 * random();
+      for (let j = 0; j < (quality > 1 ? 3 : 2); ++j) {
+        const X = x + random() * 0.9 - 0.45,
+          Z = z + random() * 0.9 - 0.45,
+          y = H(X, Z);
+        if (y < -0.54 || y > 0.33) continue;
+        object.position.set(X, y, Z);
+        object.scale.setScalar(size * (0.72 + random() * 0.58));
+        object.rotation.y = random() * 6.28;
+        object.updateMatrix();
+        sites.push({ x: X, z: Z, matrix: object.matrix.clone() });
+      }
+    }
+  const mesh = new THREE.InstancedMesh(
+    geometry,
+    new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+    }),
+    sites.length,
+  );
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(mesh);
+  const previous = new THREE.Vector3(Infinity, 0, 0);
+  const limit = [34, 54, 78, 100][quality] ** 2;
+  const view = new THREE.Vector3(),
+    last = new THREE.Vector3();
+  return (position) => {
+    camera.getWorldDirection(view);
+    if (position.distanceToSquared(previous) < 4 && view.dot(last) > 0.994) return;
+    last.copy(view);
+    previous.copy(position);
+    let i = 0;
+    for (const p of sites) {
+      const dx = p.x - position.x,
+        dz = p.z - position.z;
+      const d = dx * dx + dz * dz;
+      if (d >= limit || dx * view.x + dz * view.z < -5) continue;
+      // Keep dense shore cover up close. Avoid submitting far clumps behind the camera.
+      if (quality <= 1 && d > 28 * 28 && Math.floor(p.x * 17 + p.z * 9) & 1) continue;
+      mesh.setMatrixAt(i++, p.matrix);
+    }
+    mesh.visible = i > 0;
+    mesh.count = i;
+    if (i) mesh.instanceMatrix.needsUpdate = true;
   };
 }
