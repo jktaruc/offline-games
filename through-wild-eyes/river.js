@@ -161,7 +161,7 @@ function createRiverGuide(park, world, book, save, margin) {
     pos: new THREE.Vector3(x, riverLevel, z),
   }));
   const { sin, cos, atan2, abs } = Math;
-  const water = { run: 0, dip: 0, speed: 0, splash: 0 };
+  const water = { run: 0, dip: 0, speed: 0, splash: 0, turn: 0 };
   let live,
     notify,
     minutes,
@@ -288,7 +288,7 @@ function createRiverGuide(park, world, book, save, margin) {
     near = true;
     nearest = null;
     swimming = true;
-    drift = dabble = elapsed = water.dip = water.speed = water.splash = water.run = 0;
+    drift = dabble = elapsed = water.dip = water.speed = water.splash = water.run = water.turn = 0;
     runHeading = meal = auto = null;
     const p = live && world.animal.pond;
     if (p && channel.wet(p[0], p[1]))
@@ -310,6 +310,7 @@ function createRiverGuide(park, world, book, save, margin) {
   }
   function swim(dt, p, h, x, y) {
     water.splash = Math.max(0, water.splash - dt * 1.4);
+    const startYaw = h;
     const angle = (a) => atan2(sin(a), cos(a));
     const approach = (a) => THREE.MathUtils.clamp(angle(a - h), -2.6 * dt, 2.6 * dt);
     if (runHeading !== null) {
@@ -358,6 +359,8 @@ function createRiverGuide(park, world, book, save, margin) {
       const thrust = y > 0 ? 2.34 * y : 0.74 * y;
       water.speed = THREE.MathUtils.damp(water.speed, thrust, y ? 2.25 : 1.37, dt);
     }
+    const rudder = THREE.MathUtils.clamp((h - startYaw) / (dt * 2.6), -1, 1);
+    water.turn = THREE.MathUtils.damp(water.turn, rudder, 7, dt);
     drift = THREE.MathUtils.damp(drift, runHeading === null ? abs(water.speed) * 0.047 : 0, 3, dt);
     const dx = dt * (sin(h) * water.speed + drift),
       dz = dt * (-cos(h) * water.speed + 0.36 * drift);

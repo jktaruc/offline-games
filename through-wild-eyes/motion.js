@@ -92,6 +92,7 @@ function flight(park, audio, settings, guide) {
     tilt = 0,
     chaseYaw = 0,
     chaseDist = 0,
+    freeSight = 1,
     usedLook = false,
     turnBack = false;
   let flapId = null,
@@ -140,6 +141,7 @@ function flight(park, audio, settings, guide) {
     focus = null;
     familyOffset.set(0, 0, 0);
     chaseDist = lens.close;
+    freeSight = 1;
     if (river) {
       hint("Push forward to paddle · Tap Dabble", 4);
       bot.pose(1, clock, true, false, 0, 0, 0, first, false, river);
@@ -311,7 +313,6 @@ function flight(park, audio, settings, guide) {
       : drink && species.movement.includes("skim")
         ? "Skimming"
         : "Landing";
-    roll = 0;
     boost = 0;
     clearFlap();
     hint("Flap to cancel", 1.3);
@@ -319,6 +320,8 @@ function flight(park, audio, settings, guide) {
   function follow(dt) {
     const a = approach;
     a.t = Math.min(1, a.t + dt / a.duration);
+    // Let the bank unwind into the flare instead of snapping level on tap.
+    roll = smooth(roll, 0, 6.8, dt);
     const t = a.t < 0.7 ? a.t / 0.85 : 1 - (1 - a.t) ** 2 / 0.51;
     const next = a.path.getPoint(t);
     const u = t * (a.profile.length - 1),
@@ -337,7 +340,7 @@ function flight(park, audio, settings, guide) {
       if (a.site && species.grip < 0) grippedAt = clock;
       position.copy(a.path.v2);
       approach = null;
-      velocity = rise = pitch = 0;
+      velocity = rise = pitch = roll = 0;
       if (a.site) heading = a.site.yaw;
       gripOffset = branchAngle(a.site);
       perchHeading = heading;
@@ -582,12 +585,17 @@ function flight(park, audio, settings, guide) {
         ? 1.92
         : lens.close * (shared ? 1.34 : 1)
       : Math.max(lens.chase, (lens.chase * 0.86) / Math.min(1, camera.aspect * 1.16));
-    chaseDist = smooth(chaseDist, dist, 3.6, dt);
+    // Ease into the landing view. Keep the full distance for the inverted grip
+    // so the hanging branch stays above the lens as the body rotates.
+    const landingZoom = rest || species.grip < 0 ? 0 : flare * 0.42;
+    chaseDist = smooth(chaseDist, T.MathUtils.lerp(dist, lens.close, landingZoom), 3.6, dt);
     const airHeight = species.grip < 0 ? 0.115 : 0.228;
     const sway = settings.reduced ? 0 : 1;
     aim.set(x, y + T.MathUtils.lerp(airHeight, lens.centre, restBlend), z);
     if (first) {
-      const beat = flapping && sway ? sin(clock * 19) * 0.012 : 0;
+      const beat = !sway ? 0 : river && rest
+        ? 0.005 * sin(clock * 3.25) - 0.066 * river.dip
+        : flapping ? sin(clock * 19) * 0.007 : 0;
       camera.position.set(x, y + T.MathUtils.lerp(airHeight, lens.eye, restBlend) + beat, z);
       camera.rotation.set(
         tilt + (rest ? -0.14 : pitch * (sway ? 0.78 : 0.38) - 0.14),
@@ -629,13 +637,16 @@ function flight(park, audio, settings, guide) {
         H(desired.x, desired.z) + 0.22,
         river ? riverLevel + 0.12 : -Infinity,
       );
-      // Pull the chase camera in when a trunk or building interrupts the view.
+      // Obstructions pull the lens in immediately. Ease out when a trunk clears
+      // the sight line. A mid-path ground test also catches the crest of a bank.
+      let sight = 1;
       for (let j = 1; j <= 8; j++) {
         const t = j / 8,
           px = x + (desired.x - x) * t,
           pz = z + (desired.z - z) * t,
           py = aim.y + (desired.y - aim.y) * t;
         if (
+          py < H(px, pz) + 0.06 ||
           (!(river && rest) && py < obstacle(px, pz)) ||
           trees.some(
             (q) =>
@@ -645,11 +656,12 @@ function flight(park, audio, settings, guide) {
               hypot(px - q.x, pz - q.z) < 0.53 * q.scale,
           )
         ) {
-          desired.lerp(aim, 1 - Math.max(0.32, t - 0.14));
+          sight = Math.max(0.32, t - 0.14);
           break;
         }
       }
-      camera.position.copy(desired);
+      freeSight = Math.min(sight, smooth(freeSight, sight, settings.reduced ? 4 : 7.5, dt));
+      camera.position.copy(aim).lerp(desired, freeSight);
       aim.y += rest ? 0.02 : 0.055;
       camera.lookAt(aim);
       camera.rotateZ(roll * 0.19 * sway);

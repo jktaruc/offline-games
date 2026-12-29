@@ -351,13 +351,16 @@ function blackDuck(scene) {
     paddle = 0;
   function pose(dt, t, rest, powered, flare, bank, pitch, first, grounded, water) {
     root.visible = !first;
-    const { run = 0, dip = 0, speed = 0 } = water || {};
+    const { run = 0, dip = 0, speed = 0, turn = 0, splash = 0 } = water || {};
     const smooth = T.MathUtils.smoothstep;
     const goal = run > 0 ? smooth(run, 0, 0.28) : rest ? 0 : 1;
     spread += T.MathUtils.clamp(goal - spread, -dt * 3.9, dt * 3);
     drive = T.MathUtils.damp(drive, powered || run > 0 || flare > 0.05 ? 1 : 0, 12, dt);
     beat += dt * 23;
     paddle += dt * (3 + Math.abs(speed) * 5);
+    // The inside foot brakes while the outside foot paddles. Ease the breast
+    // back to the waterline after first contact without changing the collider.
+    const rudder = turn * (1 - spread) * (1 - dip);
     const stroke = sin(beat) * drive,
       lift = rest ? 0 : 1;
     body.position.y =
@@ -365,17 +368,17 @@ function blackDuck(scene) {
       0.006 * sin(t * 3.25) +
       0.085 * spread * (run > 0 ? 0.6 + 0.4 * run : 1) +
       0.012 * run * sin(beat * 2) -
-      0.062 * dip;
+      0.062 * dip - 0.021 * splash * sin((1 - splash) * 8);
     body.rotation.set(
       pitch + 0.18 * run - 0.026 * stroke - 1.22 * dip,
       0,
-      bank + 0.022 * (1 - spread) * sin(t * 3.7),
+      bank - 0.085 * rudder + 0.022 * (1 - spread) * sin(t * 3.7),
       "YXZ",
     );
     neck.rotation.x = -0.14 - 0.94 * spread - 0.19 * dip + 0.06 * cos(paddle) * (rest ? 1 : 0);
     head.rotation.set(
       -neck.rotation.x - 0.08 - 0.53 * dip,
-      0.21 * sin(t * 1.79) * (1 - spread),
+      0.21 * sin(t * 1.79) * (1 - spread) - 0.16 * rudder,
       -bank * 0.54,
     );
     eyes.scale.y = 0.04 + 0.96 * smooth(Math.abs((t % 4.35) - 2.8), 0, 0.105);
@@ -394,7 +397,7 @@ function blackDuck(scene) {
       hand.rotation.y = -0.21 * drive * (1 - cos(beat)) - 0.9 * (1 - spread);
       feet[i].rotation.x =
         -(1.23 * lift * (1 - flare)) +
-        side * (0.24 + 0.34 * Math.min(1, speed)) * sin(paddle) * (1 - lift);
+        side * (0.24 + 0.34 * Math.min(1, Math.abs(speed))) * (1 - 0.42 * rudder * side) * sin(paddle) * (1 - lift);
     }
   }
   // Short bill, round cheeks and downy back, all in one draw per youngster.

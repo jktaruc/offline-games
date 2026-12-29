@@ -489,16 +489,19 @@ function cockatoo(scene, young = false) {
     phase += dt * (18 + 2 * thrust) * (young ? 1.09 : 1);
     const a = tuck * tuck * (3 - 2 * tuck),
       air = 1 - a,
+      // Compress the body between the planted and fully extended poses.
+      // Keep the grip, blink, crest and left/right phase curves intact.
+      spring = 4 * a * air * thrust,
       heave = thrust * sin(phase),
       cycle = t % 7,
       frame = cycle * 30,
       [reach, lift, nod] = pipIdle(frame),
       breath = sin((6 * PI * cycle) / 7) * 0.00175 * a;
     body.rotation.set(0.712 * a + pitch + 0.28 * flare + 0.037 * heave, 0, bank, "ZXY");
-    body.position.set(0, 0.16 + breath - 0.009 * heave, 0.011 * a);
+    body.position.set(0, 0.16 + breath - 0.009 * heave - 0.016 * spring, 0.011 * a);
     head.position.set(
       0,
-      0.199 + 0.099 * a + 0.11 * pitch + breath - 0.004 * heave + a * lift * 0.001,
+      0.199 + 0.099 * a + 0.11 * pitch + breath - 0.004 * heave - 0.018 * spring + a * lift * 0.001,
       -0.144 + 0.07 * a + a * reach * 0.001,
     );
     head.rotation.set(
@@ -514,7 +517,7 @@ function cockatoo(scene, young = false) {
     const attention =
       T.MathUtils.smoothstep(frame, 60, 92) * (1 - T.MathUtils.smoothstep(frame, 97, 139));
     fold(a * attention);
-    tail.rotation.x = 0.16 * flare + (grounded ? -0.46 : -0.138) * a + 0.039 * heave;
+    tail.rotation.x = 0.16 * flare - 0.09 * spring + (grounded ? -0.46 : -0.138) * a + 0.039 * heave;
     tail.scale.x = 0.73 + 0.29 * air + 0.6 * flare;
     const pull = air * (1 - flare);
     feet.position.set(0, pull * 0.102, pull * 0.074);

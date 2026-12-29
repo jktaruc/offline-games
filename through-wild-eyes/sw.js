@@ -1,5 +1,5 @@
 // Control only this game's pages. Never write into the explorer's cache.
-const name = "through-wild-eyes-14-input2";
+const name = "through-wild-eyes-15-input2";
 const park = "../parramatta-park-v2/";
 const core = [
   "./",

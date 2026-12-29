@@ -322,7 +322,10 @@ function flyingFox(scene, young = false) {
       air = 1 - f;
     power = T.MathUtils.damp(power, flap ? 1 : 0, 8.4, dt);
     phase += (young ? 1.1 : 1) * (5.1 + 12.8 * power) * dt;
-    const beat = power * sin(phase);
+    // Keep the first stroke small while the feet release. Both membranes
+    // open together before the first powered downstroke.
+    const stroke = power * T.MathUtils.smoothstep(air, 0.08, 0.92);
+    const beat = stroke * sin(phase);
     spine.position.y = air * (0.115 - 0.011 * beat);
     // Unroll from the ankles. Counter the approach yaw as the feet let go.
     spine.rotation.set(
@@ -345,8 +348,8 @@ function flyingFox(scene, young = false) {
       const shoulder = 0.136 + 0.756 * beat + (i ? 1 : -1) * bank * 0.079;
       bend(
         shoulder,
-        shoulder - 0.19 + 0.64 * power * sin(phase - 0.91),
-        0.21 * power * (1 - cos(phase)),
+        shoulder - 0.19 + 0.64 * stroke * sin(phase - 0.91),
+        0.21 * stroke * (1 - cos(phase)),
         tuck,
       );
     }
