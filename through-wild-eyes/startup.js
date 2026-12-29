@@ -135,6 +135,7 @@ const flightStartup = (() => {
     "flying-fox.js": () => flyingFox,
     "duck.js": () => blackDuck,
     "river.js": () => createRiverGuide,
+    "waterways.js": () => RiverJourney,
     "species.js": () => wildlife.duck.controller,
   };
 

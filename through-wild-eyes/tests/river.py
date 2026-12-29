@@ -67,7 +67,7 @@ with sync_playwright() as api:
     assert "Pip" not in p.locator("#cockatoo").get_attribute("aria-label")
     for mode in ["adventure","life","survival"]:
         tap(mode)
-        assert p.is_hidden("#duck")
+        assert p.is_visible("#duck") and p.is_enabled("#duck")
     tap("living","duck")
     p.wait_for_selector('#hud[data-state="Swimming"]')
     p.wait_for_load_state("networkidle")

@@ -155,7 +155,51 @@ function riverSurface(park) {
 
 // Shared flight and cameras call this guide for water-specific interactions.
 // The river clock pauses with the game. Free Roam uses its own replenishment.
-function createRiverGuide(park, world, book, save, margin) {
+function createRiverGuide(park, sandbox, book, save, margin) {
+  let world, journey, survival, recovering, lastHour, atSite, player, bearing;
+  function focusGoal() {
+    if (journey?.goal) notify(journey.goal.tip, 5);
+  }
+  function canLaunch() {
+    return (
+      !journey ||
+      (!journey.family &&
+        journey.stage !== "Duckling" &&
+        !["paddle", "guide"].includes(journey.goal?.event))
+    );
+  }
+  function showChapter() {
+    const goal = journey?.goal;
+    $("chapter").hidden = !goal;
+    if (!goal) return;
+    $("objective").textContent = goal.title;
+    $("progress").textContent = survival
+      ? "Day " + (journey.days + 1) + " · " + Math.ceil(journey.health) + "♥"
+      : journey.index + 1 + "/" + journey.steps.length;
+    $("chapter").setAttribute("aria-pressed", "true");
+  }
+  function progress(event, site) {
+    if (!journey?.goal) return false;
+    const wasFamily = journey.family,
+      day = journey.days;
+    if (!journey.advance(event, site)) return false;
+    auto = null;
+    if (journey.family && !wasFamily) familyMeal(site, player, bearing);
+    if (event === "share" || (survival && wasFamily && journey.days !== day)) {
+      book.duck.family = true;
+      audio.chirp("duck", 0.02);
+    }
+    if (survival && day !== journey.days) {
+      leaveBrood();
+      minutes = world.minutes;
+      notify("Safe return · Day " + (journey.days + 1) + " begins", 4);
+    } else if (!journey.goal) queueMicrotask(completed);
+    else if (event === "guide") notify("Both caught up · " + journey.goal.title, 4);
+    else if (!journey.family || wasFamily) notify(journey.goal.title, 4);
+    showChapter();
+    save();
+    return true;
+  }
   const surface = riverSurface(park),
     channel = swimmingChannel(park, margin);
   const sites = riverBeds.map(([x, z, yaw], id) => ({
@@ -210,7 +254,12 @@ function createRiverGuide(park, world, book, save, margin) {
         chick.rotation.y = -h;
       }
       audio.chirp("duck", 0.024);
-      notify("Two ducklings! Paddle to Plants and dabble again", 5);
+      notify(
+        journey
+          ? "Two ducklings answered · Stay on water together"
+          : "Two ducklings! Paddle to Plants and dabble again",
+        5,
+      );
     } else if (site !== origin) {
       book.duck.family = true;
       origin = site;
@@ -249,7 +298,11 @@ function createRiverGuide(park, world, book, save, margin) {
     open = next;
     if (!live) return;
     ecosystem.update(world);
-    park.setLight(world.light, world.hour);
+    if (lastHour !== world.hour) {
+      lastHour = world.hour;
+      park.setLight(world.light, world.hour);
+    }
+    if (survival) showChapter();
     for (const id of ["food", "water", "energy"]) {
       const value = Math.round(world.animal[id]);
       $(id).querySelector("span").textContent = value;
@@ -269,7 +322,13 @@ function createRiverGuide(park, world, book, save, margin) {
       $(id).setAttribute("aria-pressed", String(id === "food"));
     }
   }
-  function select(profile, enabled, hint) {
+  function select(profile, enabled, hint, route) {
+    journey = route;
+    survival = journey?.kind === "survival";
+    world = journey?.world || sandbox;
+    recovering = false;
+    atSite = lastHour = null;
+    showChapter();
     leaveBrood();
     open = null;
     live = enabled;
@@ -295,11 +354,21 @@ function createRiverGuide(park, world, book, save, margin) {
     drift = dabble = elapsed = water.dip = water.speed = water.splash = water.run = water.turn = 0;
     runHeading = meal = auto = null;
     const p = live && world.animal.pond;
-    if (p && channel.wet(p[0], p[1]))
-      return { pos: new THREE.Vector3(p[0], riverLevel, p[1]), yaw: p[2] };
-    return bed;
+    const spawn =
+      p && channel.wet(p[0], p[1])
+        ? { pos: new THREE.Vector3(p[0], riverLevel, p[1]), yaw: p[2] }
+        : bed;
+    if (journey?.family) {
+      familyMeal(bed.id, spawn.pos, spawn.yaw);
+      followBrood(spawn.pos, 0);
+    }
+    return spawn;
   }
   function launch(p, h) {
+    if (!canLaunch()) {
+      notify(journey.family ? "Stay with both ducklings" : "Paddle to the next patch");
+      return false;
+    }
     const a = channel.runway(p, h);
     if (a === null) {
       notify("Paddle into open water to take off");
@@ -342,7 +411,8 @@ function createRiverGuide(park, world, book, save, margin) {
           a.water = 100;
           a.meals++;
         }
-        if (live) familyMeal(meal.id, p, h);
+        if (journey) progress(journey.goal?.event === "share" ? "share" : "meal", meal.id);
+        else if (live) familyMeal(meal.id, p, h);
         else notify("Dabbled · Aquatic plants eaten");
         meal = null;
         refresh();
@@ -357,7 +427,7 @@ function createRiverGuide(park, world, book, save, margin) {
         if (p.distanceTo(auto.pos) < 1.25) {
           auto = null;
           y = 0;
-          notify("Feeding patch · Tap Dabble");
+          if (!journey) notify("Feeding patch · Tap Dabble");
         }
       } else h += x * dt * (1.98 - 0.33 * abs(water.speed));
       const thrust = y > 0 ? 2.34 * y : 0.74 * y;
@@ -393,50 +463,137 @@ function createRiverGuide(park, world, book, save, margin) {
     water.splash = 1;
     drift = 0;
     book.duck.flights++;
-    notify("Splashed down · Push forward to paddle");
+    const goal = journey?.goal;
+    if (goal?.event === "fly" && p.distanceTo(sites[goal.site].pos) < 3) {
+      world.visit(goal.site);
+      progress("fly", goal.site);
+    } else notify("Splashed down · Push forward to paddle");
     save();
   }
   function step(dt, rest, powered, approach, speed) {
     time += dt;
     elapsed += dt;
     if (!rest && !powered && !approach) book.duck.glide += dt * speed;
+    if (journey?.goal) {
+      journey.seconds += dt;
+      journey.distance += abs(speed) * dt;
+    }
     if (elapsed < 0.5) return;
     elapsed -= 0.5;
-    if (live) world.step(rest && abs(speed) < 0.4, powered, rest ? 0.52 : 1);
+    if (survival) {
+      const before = journey.weather;
+      if (
+        !recovering &&
+        journey.minute(
+          rest && abs(speed) < 0.4,
+          powered,
+          atSite,
+          ecosystem.nearby,
+          book.efficiency("duck"),
+        )
+      ) {
+        recovering = true;
+        queueMicrotask(() => {
+          if (recovering) recoverRun();
+        });
+        return;
+      }
+      if (journey.weather !== before)
+        notify(
+          journey.weather +
+            " · " +
+            (journey.weather === "Heat"
+              ? "Drink to cool down"
+              : journey.weather === "Calm"
+                ? "Good paddling conditions"
+                : "Float in cover to recover"),
+          4,
+        );
+    } else if (live)
+      world.step(
+        rest && abs(speed) < 0.4,
+        powered,
+        rest ? 0.52 : 1,
+        journey ? book.efficiency("duck") : 1,
+      );
     minutes = live ? world.minutes : minutes + 1;
     if (live || sites.some((s) => deadlines[s.id] === minutes)) refresh();
     if (minutes % 20 === 0) save();
   }
   let near = false;
   function update(p, heading, rest, approach, dt, yaw) {
+    player = p;
+    bearing = yaw;
     if (live) ecosystem.draw(p, dt, elapsed);
+    atSite = rest ? sites.find((s) => p.distanceToSquared(s.pos) < 5.5225)?.id : null;
+    if (journey?.goal && atSite === journey.goal.site && !approach && runHeading === null) {
+      const event = journey.goal.event;
+      if (
+        event === "paddle" ||
+        (event === "guide" &&
+          origin !== null &&
+          brood.every((chick) => chick.position.distanceToSquared(p) < 2.25))
+      ) {
+        world.visit(atSite);
+        progress(event, atSite);
+      }
+    }
     surface.draw(p, yaw, time, water);
     const cue = $("cue");
     cue.hidden = !!approach || runHeading !== null;
     $("sleep").hidden = !live || !rest || dabble > 0 || runHeading !== null;
     if (cue.hidden) return;
-    nearest = open.reduce(
-      (a, b) => (!a || p.distanceToSquared(a.pos) > p.distanceToSquared(b.pos) ? b : a),
-      null,
-    );
+    const goal = journey?.goal;
+    nearest = goal
+      ? sites[goal.site]
+      : open.reduce(
+          (a, b) => (!a || p.distanceToSquared(a.pos) > p.distanceToSquared(b.pos) ? b : a),
+          null,
+        );
     const d = nearest ? p.distanceTo(nearest.pos) : Infinity;
     near = rest && d <= 2.35;
     cue.classList.toggle("ready", near);
     cue.disabled = !nearest || dabble > 0;
+    const waiting =
+      goal && ["meal", "share"].includes(goal.event) && deadlines[goal.site] > minutes;
     const label = dabble
       ? "Dabbling…"
-      : near
-        ? "Dabble"
-        : nearest
-          ? (auto ? "Paddling" : "Plants") + " · " + Math.round(d) + " m"
-          : "Plants renewing";
+      : goal?.event === "fly" && rest
+        ? "Take off"
+        : near && waiting
+          ? "Rest for plants"
+          : near && goal
+            ? { nest: "Call young", rest: "Settle", drink: "Drink", guide: "Wait for both" }[
+                goal.event
+              ] || "Dabble"
+            : near
+              ? "Dabble"
+              : nearest
+                ? (auto ? "Paddling" : goal ? riverNames[goal.site] : "Plants") +
+                  " · " +
+                  Math.round(d) +
+                  " m"
+                : "Plants renewing";
     const detail =
       (live ? world.time + " · " : "") +
-      (near ? "Water plants" : rest ? (auto ? "Tap to stop" : "Tap to paddle") : "Tap to land");
+      (goal?.event === "fly" && rest
+        ? "Flight lesson"
+        : near && goal
+          ? riverNames[goal.site]
+          : near
+            ? "Water plants"
+            : rest
+              ? auto
+                ? "Tap to stop"
+                : "Tap to paddle"
+              : "Tap to land");
     if ($("actionText").textContent !== label) $("actionText").textContent = label;
     if ($("time").textContent !== detail) $("time").textContent = detail;
     const dir = $("direction"),
-      icon = near ? "food" : "arrow";
+      icon = near
+        ? { rest: "moon", drink: "water", nest: "duck", fly: "wing", guide: "duck" }[goal?.event] ||
+          "food"
+        : "arrow";
     if (dir.dataset.river !== icon) {
       dir.innerHTML = svg(icon);
       dir.dataset.river = icon;
@@ -449,6 +606,20 @@ function createRiverGuide(park, world, book, save, margin) {
   function interact(rest, approach) {
     if (!nearest || dabble || approach || runHeading !== null) return;
     if (!rest) return { water: true, pos: nearest.pos };
+    const event = journey?.goal?.event;
+    if (event === "fly") return { launch: true };
+    if (near && event) {
+      if (event === "drink") return track("water");
+      if (event === "rest" || (deadlines[nearest.id] > minutes && event !== "nest"))
+        return restHere();
+      if (event === "nest") {
+        world.visit(nearest.id);
+        progress(event, nearest.id);
+        followBrood(player, 0);
+        return;
+      }
+      if (event === "guide" || event === "paddle") return;
+    }
     if (near) {
       meal = nearest;
       auto = null;
@@ -459,6 +630,18 @@ function createRiverGuide(park, world, book, save, margin) {
     if (!swimming || runHeading !== null || dabble) return;
     water.speed = 0;
     auto = null;
+    if (journey?.goal?.event === "rest" && atSite === journey.goal.site) {
+      if (survival && ecosystem.nearby) {
+        notify("Footsteps · Wait until the bank is quiet");
+        return;
+      }
+      world.visit(atSite);
+      if (!survival) world.sleep();
+      progress("rest", atSite);
+      minutes = world.minutes;
+      refresh();
+      return;
+    }
     if (live) {
       world.sleep();
       minutes = world.minutes;
@@ -475,6 +658,8 @@ function createRiverGuide(park, world, book, save, margin) {
     else {
       world.drink();
       book.duck.drinks++;
+      if (journey?.goal?.event === "drink" && atSite === journey.goal.site)
+        progress("drink", atSite);
       refresh();
       save();
       notify("Drank from the river");
@@ -498,9 +683,33 @@ function createRiverGuide(park, world, book, save, margin) {
       book.duck.flights +
       " splashdowns";
     $("checkpoint").textContent = ok ? "Saved at your last water position" : "Session only";
-    $("runStats").hidden = true;
+    $("runStats").hidden = !journey;
+    if (journey)
+      $("runStats").textContent = survival
+        ? difficulties[journey.difficulty][0] +
+          " · " +
+          journey.weather +
+          " · Best " +
+          journey.best +
+          " · Health " +
+          Math.ceil(journey.health) +
+          " · Security " +
+          Math.round(journey.security)
+        : journey.route.title + " · " + journey.stage + " · " + journey.goal?.title;
   }
-  function markMap(c) {
+  function markMap(c, p) {
+    if (journey?.goal) {
+      const target = sites[journey.goal.site].pos;
+      c.beginPath();
+      c.moveTo(p.x, p.z);
+      c.lineTo(target.x, target.z);
+      c.strokeStyle = "#ffda60";
+      c.lineWidth = 2;
+      c.stroke();
+      c.beginPath();
+      c.arc(target.x, target.z, 9, 0, 2 * Math.PI);
+      c.stroke();
+    }
     for (const site of open) {
       c.beginPath();
       c.arc(site.pos.x, site.pos.z, 5, 0, 2 * Math.PI);
@@ -512,7 +721,9 @@ function createRiverGuide(park, world, book, save, margin) {
     }
   }
   return {
-    get gust() { return live && ecosystem.gust; },
+    get gust() {
+      return live && ecosystem.gust;
+    },
     water,
     select,
     start,
@@ -539,7 +750,11 @@ function createRiverGuide(park, world, book, save, margin) {
     steering() {
       return null;
     },
-    focusGoal() {},
+    focusGoal,
+    canLaunch,
+    get young() {
+      return journey?.stage === "Duckling";
+    },
     get tired() {
       return live && world.animal.energy < 10;
     },

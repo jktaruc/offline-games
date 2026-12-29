@@ -56,15 +56,23 @@ function dailyActivity(roads, perches, sites, profiles) {
     );
     if (road) loops.push(visitorLoop(road[0], speed, offset));
   }
+  const bridge = roads.find(([p]) => p[0][0] === 234.3 && p[0][1] === 71)?.[0];
+  const crossing = bridge && visitorLoop([...bridge,...bridge.slice(0,-1).reverse()],1.65,0);
   const zones = [
     [0, 3, 16, 19, 10, 21, 14],
     [2, 8, 5],
     [1, 22, 13, 11, 12, 20],
     [4, 18, 17, 6, 7, 9],
   ].map((ids) => ids.map((id) => sites.find((s) => s.id === id)));
-  function visitors(minutes) {
+  function visitors(minutes, river) {
     const local = minutes % 1440;
-    return local >= 360 && local < 1140 ? loops.map((loop) => loop(minutes - 420)) : [];
+    if (local < 360 || local >= 1140) return [];
+    const people = loops.map((loop) => loop(minutes - 420));
+    if (river && crossing && local % 180 < 78) {
+      const walker = crossing(local % 180);
+      people.push({...walker, bridge:true});
+    }
+    return people;
   }
   function sample(world) {
     const people = visitors(world.minutes);
@@ -105,7 +113,7 @@ function dailyActivity(roads, perches, sites, profiles) {
 function pathUsers(park) {
   const T = THREE,
     shape = new T.SphereGeometry(1, 8, 6),
-    batch = new T.InstancedMesh(shape, new T.MeshLambertMaterial(), 64);
+    batch = new T.InstancedMesh(shape, new T.MeshLambertMaterial(), 80);
   // Round the ends of longer sections but keep sleeves and trousers full
   // through the joints. Reuse this one small buffer for both walkers.
   const pos = shape.attributes.position;
@@ -132,9 +140,9 @@ function pathUsers(park) {
     batch.setMatrixAt(count, transform.matrix);
     batch.setColorAt(count++, color.setHex(tint).convertSRGBToLinear());
   }
-  function draw({ x, z, yaw, step, speed }) {
+  function draw({ x, z, yaw, step, speed, bridge }) {
     const running = speed > 2,
-      y = park.H(x, z),
+      y = bridge ? Math.max(park.H(x,z),park.obstacle(x,z) - 1.26) : park.H(x, z),
       c = Math.cos(yaw),
       s = Math.sin(yaw);
     const phase = (step * Math.PI) / (running ? 1.07 : 0.72);
@@ -318,7 +326,7 @@ function createEcosystem(park) {
   const people = pathUsers(park),
     animals = localFliers(park);
   const range = [42, 62, 82, 98][park.quality];
-  let state, last, nearby = false;
+  let state, last, river, nearby = false;
   function hide() {
     people([]);
     animals.hide();
@@ -326,13 +334,14 @@ function createEcosystem(park) {
   }
   function update(world) {
     if (last != null && Math.abs(world.minutes - last) > 1) animals.hide();
+    river = world.species.id === "duck";
     state = activity.sample(world);
     last = world.minutes;
   }
   function draw(eye, dt, elapsed) {
     const minutes = last + 2 * elapsed;
-    const visitors = activity.visitors(minutes);
-    nearby = visitors.some(v => Math.hypot(v.x - eye.x, v.z - eye.z) < 13);
+    const visitors = activity.visitors(minutes, river);
+    nearby = visitors.some(v => Math.hypot(v.x - eye.x, v.z - eye.z) < (v.bridge ? 21 : 13));
     people(visitors, eye, range);
     animals.fly(state, eye, minutes, dt, range);
   }

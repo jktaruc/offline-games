@@ -230,7 +230,7 @@ try {
     if (current.progression?.version === 1) savedProgress = current.progression;
     else if (current.progression) protectedSave = true;
     if (current.adventures?.version === 1)
-      records = { cockatoo: current.adventures.cockatoo, fox: current.adventures.fox };
+      records = { cockatoo: current.adventures.cockatoo, fox: current.adventures.fox, duck: current.adventures.duck };
     else if (current.adventures) protectedSave = true;
   }
   if (data && (current?.version === 2 || data.version === 1)) {
@@ -280,7 +280,7 @@ const introductions = {cockatoo: 1, fox: 2, duck: 4};
 const modeHelp = {
   life: "Grow up, raise a family and play as your young.",
   survival: "Find food and shelter through changing days.",
-  adventure: "Follow a short route with seven goals.",
+  adventure: "Follow a short route through the trees or along the river.",
   living: "Learn to fly, find food and meet wildlife.",
   roam: "Explore freely with no needs or goals.",
 };
@@ -290,13 +290,15 @@ function chooseMode(mode) {
   prefs.living = mode !== "roam";
   prefs.adventure = mode === "adventure";
   for (const id of modes) $(id).setAttribute("aria-pressed", String(mode === id));
-  $("duck").hidden = mode !== "roam" && mode !== "living";
-  $("duckLocked").hidden = !$("duck").hidden;
   document.querySelector(".choose").classList.add("river");
   $("modeNote").textContent = modeHelp[mode];
   const recommend = mode === "living" && !(prefs.lessons & introductions.cockatoo);
   $("cockatoo").classList.toggle("recommended", recommend);
-  $("duck").querySelector("small").textContent = "Paddle & dabble";
+  const duckLife = book.duck.life;
+  $("duck").querySelector("small").textContent =
+    mode === "life" ? duckLife?.index ? "Continue · " + (duckLife.index+1) + "/10" : "Generation " + ((duckLife?.round || 0)+1)
+    : mode === "survival" ? "River refuge" : mode === "adventure" ?
+      ["River Explorer","Finding Breakfast","Family Crossing","Safe Waters"][(records.duck?.round || 0) % 4] : "Paddle & dabble";
   for (const id of ["cockatoo", "fox"]) {
     const bird = id === "cockatoo";
     const life = book[id].life;
@@ -343,7 +345,7 @@ const sheet = $("sheet");
 let page;
 function briefing() {
   const fresh = trip.seconds < 1 && !trip.index;
-  $("routeIcon").innerHTML = svg(trip.id === "cockatoo" ? "sun" : "moon");
+  $("routeIcon").innerHTML = svg(trip.id === "duck" ? "duck" : trip.id === "cockatoo" ? "sun" : "moon");
   $("routeStatus").textContent = fresh
     ? "Adventure · " + trip.steps.length + " goals"
     : "Goal " + (trip.index + 1) + " of " + trip.steps.length;
@@ -362,7 +364,7 @@ function briefing() {
   );
   $("nextTip").textContent = trip.goal.tip + " Tap the objective to refocus.";
   panel("briefing");
-  $("ok").textContent = fresh ? "Begin flight" : "Continue flight";
+  $("ok").textContent = trip.id === "duck" ? (fresh ? "Start paddling" : "Continue") : fresh ? "Begin flight" : "Continue flight";
 }
 function completed() {
   if (!trip || trip.goal || !active) return;
@@ -371,19 +373,19 @@ function completed() {
   $("finishCaption").textContent = life
     ? "Generation " + (trip.round + 1) + " complete"
     : "Adventure complete";
-  $("nextRun").textContent = life ? "Play as your descendant" : "Fly another route";
+  $("nextRun").textContent = life ? "Play as your descendant" : "Try another route";
   $("endingTitle").textContent = trip.route.title;
   $("ending").textContent = trip.route.closing;
   const time = Math.floor(trip.seconds / 60) + "m " + Math.floor(trip.seconds % 60) + "s";
   const animal = trip.world.animal;
   $("results").textContent =
     Math.round(trip.distance) +
-    " m flown · " +
+    (trip.id === "duck" ? " m travelled · " : " m flown · ") +
     time +
     " · " +
     (life
       ? "Family raised"
-      : trip.id === "fox"
+      : trip.id === "duck" ? animal.meals + " meals" : trip.id === "fox"
         ? animal.pollinated + " pollinations"
         : "Flock reunited");
   panel("finish");
@@ -663,7 +665,11 @@ async function start(id) {
     const species = wildlife[id];
     prefs.animal = id;
     trip =
-      prefs.extraMode === "life"
+      species.aquatic && prefs.extraMode === "survival"
+        ? new RiverSurvival(species, LivingWorld, book.duck.survival[prefs.difficulty], prefs.difficulty)
+        : species.aquatic && (prefs.extraMode === "life" || prefs.adventure)
+          ? new RiverJourney(species, LivingWorld, prefs.adventure ? records.duck : book.duck.life, !prefs.adventure)
+          : prefs.extraMode === "life"
         ? new LifeStory(species, LivingWorld, book[id].life)
         : prefs.extraMode === "survival"
           ? new Survival(
@@ -742,9 +748,9 @@ let selectedAnimal, pendingImport;
 function pickDifficulty(id) {
   selectedAnimal = id;
   $("challengeAnimal").textContent =
-    id === "fox" ? "Grey-headed flying fox" : "Sulphur-crested cockatoo";
+    id === "duck" ? "Pacific black duck" : id === "fox" ? "Grey-headed flying fox" : "Sulphur-crested cockatoo";
   $("forecast").textContent =
-    id === "fox"
+    id === "duck" ? "Dabble, drink and float in quiet water. Lead the young on family days." : id === "fox"
       ? "Glide in headwinds to save energy. Return to a roost before daylight."
       : "Dry heat increases thirst. Drink at the bank and rest under cover.";
   panel("challenge");
@@ -788,7 +794,7 @@ function recoverRun() {
     reason + " cut this trip short. Safe returns this run · " + run.days + " · Best " + run.best;
   game.stop();
   run.recover();
-  game.select(wildlife[run.id], run);
+  game.select(wildlife[run.id], run, run.id === "duck" ? riverGuide : null);
   panel("rescued");
 }
 
@@ -835,7 +841,7 @@ function showBook(id) {
   }
   $("areas").replaceChildren(...habitatAreas.map(([name]) => tag([name, areas.includes(name)])));
   if (id === "duck") {
-    $("career").textContent = "River explorer · " + Math.floor(a.swim) + " m paddled";
+    $("career").textContent += " · " + Math.floor(a.swim) + " m paddled";
     $("efficiency").textContent = "Paddle to plant patches, dabble and return to open water.";
     $("habitatTitle").textContent = "Feeding patches · " + a.sites.length + "/5";
     $("areas").replaceChildren(

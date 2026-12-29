@@ -1491,8 +1491,7 @@ dialog {
 }
 .choice.recommended span { color: inherit }
 .choice.recommended i:first-child { background: #70420818 }
-#duckLocked { color: #c5d1d7; border-style: dashed; cursor: default; --accent: #c5d1d7 }
-#duckLocked small { letter-spacing: .04em }
+
 #lesson {
   position: absolute;
   left: 50%;

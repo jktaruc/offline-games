@@ -13,6 +13,7 @@ const habitatAreas = [
   ["Eastern grove", [5, 6, 8, 17]],
   ["Gate gardens", [2, 7, 9, 15]],
 ];
+// Tree routes share LifeStory. Duck uses RiverJourney.
 const storySpecies = ["cockatoo", "fox"];
 const fieldSpecies = [...storySpecies, "duck"];
 const countOf = (n) => (Number.isFinite(n) && n >= 0 && n <= 1e9 ? n : 0);
@@ -81,6 +82,10 @@ class FieldJournal {
         ["First splashdown", a.flights >= 1],
         ["First dabble", a.meals >= 1],
         ["Family fed", a.family],
+        ["First crossing", a.adventures >= 1],
+        ["Four river trails", a.adventures >= 4],
+        ["Safe waters", Object.values(a.survival).some(s => s?.best >= 1)],
+        ["In your wake", a.life?.round >= 1],
         ["River explorer", a.sites.length === 5],
         ["Species mastery", this.skills(id).every(([, n, goal]) => n >= goal)],
       ];
@@ -199,7 +204,8 @@ function readBackup(text) {
       !numeric(a.glide)
     )
       invalid();
-    route(obj.adventures[id], id, 6);
+    route(obj.adventures[id], id, id === "duck" ?
+      [3,3,4,4][(obj.adventures.duck?.round || 0) % 4] : 6);
     route(a.life, id, 9);
     for (const key of Object.keys(difficulties)) {
       const s = a.survival[key];
@@ -209,7 +215,7 @@ function readBackup(text) {
         !integer(s.days) ||
         !integer(s.best) ||
         s.best < s.days ||
-        !integer(s.camp, 23) ||
+        !integer(s.camp, id === "duck" ? 4 : 23) ||
         ![s.seconds, s.distance, s.health, s.security].every(numeric) ||
         s.health > 100 ||
         s.security > 100 ||

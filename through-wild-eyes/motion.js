@@ -27,13 +27,14 @@ function flight(park, audio, settings, guide) {
     controls,
     lens,
     restBlend = 1;
-  let river;
+  let river, chick;
   const branchGuide = guide;
   function select(profile, journey, riverGuide) {
     guide = riverGuide || branchGuide;
     river = guide.water;
 
     if (bot) bot.root.visible = false;
+    if (chick) chick.visible = false;
     species = profile;
     controls = species.controller();
     lens = species.camera;
@@ -566,6 +567,17 @@ function flight(park, audio, settings, guide) {
       state === "Landed",
       river,
     );
+    if (river && guide.young) {
+      if (!chick) {
+        chick = bot.duckling();
+        scene.add(chick);
+      }
+      bot.root.visible = false;
+      chick.visible = !first;
+      chick.position.copy(position);
+      chick.position.y += 0.004 * sin(clock * 5);
+      chick.rotation.set(-0.93 * river.dip, -heading, -0.07 * river.turn, "YXZ");
+    } else if (chick) chick.visible = false;
     if (guide.feeding) species.feedPose(bot, guide.feeding);
     shadow.visible = !river && ground > -0.23 && clearance < 5;
     if (shadow.visible) {
@@ -583,7 +595,7 @@ function flight(park, audio, settings, guide) {
     const dist = rest
       ? guide.escorting
         ? 1.92
-        : lens.close * (shared ? 1.34 : 1)
+        : river && guide.young ? 0.58 : lens.close * (shared ? 1.34 : 1)
       : Math.max(lens.chase, (lens.chase * 0.86) / Math.min(1, camera.aspect * 1.16));
     // Ease into the landing view. Keep the full distance for the inverted grip
     // so the hanging branch stays above the lens as the body rotates.
@@ -591,12 +603,12 @@ function flight(park, audio, settings, guide) {
     chaseDist = smooth(chaseDist, T.MathUtils.lerp(dist, lens.close, landingZoom), 3.6, dt);
     const airHeight = species.grip < 0 ? 0.115 : 0.228;
     const sway = settings.reduced ? 0 : 1;
-    aim.set(x, y + T.MathUtils.lerp(airHeight, lens.centre, restBlend), z);
+    aim.set(x, y + T.MathUtils.lerp(airHeight, river && guide.young ? 0.045 : lens.centre, restBlend), z);
     if (first) {
       const beat = !sway ? 0 : river && rest
         ? 0.005 * sin(clock * 3.25) - 0.066 * river.dip
         : flapping ? sin(clock * 19) * 0.007 : 0;
-      camera.position.set(x, y + T.MathUtils.lerp(airHeight, lens.eye, restBlend) + beat, z);
+      camera.position.set(x, y + T.MathUtils.lerp(airHeight, river && guide.young ? 0.094 : lens.eye, restBlend) + beat, z);
       camera.rotation.set(
         tilt + (rest ? -0.14 : pitch * (sway ? 0.78 : 0.38) - 0.14),
         -a,
@@ -693,6 +705,7 @@ function flight(park, audio, settings, guide) {
     $("alt").textContent = Math.max(0, h).toFixed(1);
     $("vel").textContent = Math.round(velocity * 3.6);
     const movable = !rest && !approach;
+    flap.hidden = !!river && !guide.canLaunch();
     land.hidden = !movable;
     perch.hidden = river || !movable;
     if (state === "Water run") flap.querySelector("span").textContent = "Hold";
