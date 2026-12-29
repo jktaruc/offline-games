@@ -1,5 +1,7 @@
 # Through Wild Eyes roadmap
 
+The active [beta scope](BETA_RELEASE.md) keeps Cockatoo, Flying Fox and Duck, all playable in five modes. New species, modes and maps in this original roadmap are deferred pending owner review.
+
 Each row is bounded. Record inputs, screenshots, regression checks and device limitations before extending scope. Reassess after at most three unsuccessful asset iterations.
 
 |Phase|Deliverable|Exit evidence|

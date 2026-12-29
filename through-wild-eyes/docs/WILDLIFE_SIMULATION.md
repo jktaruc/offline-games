@@ -89,3 +89,9 @@ The v2 save accepts an optional duck journal and Living World slot. The slot hol
 ### Duckling escort
 
 In Living World, dabble once to start a swim with two ducklings. Tap Plants or steer to a different patch and dabble again to earn **Family fed**. The pair follow the adult’s recent swimming path. Taking off, switching animals or reloading ends the escort. The achievement survives in the duck journal. This short activity uses fictional feeding sites and is separate from Life Story. [Phone capture](benchmark/ducklings.jpg)
+
+### Beta river journeys
+
+The three structured modes combine the five feeding sites, water controller, shared clock and species journal with [river journey rules](../waterways.js). Ducklings in the story cannot fly until the time skip. A family crossing requires both followers to reach the patch before sharing food. They follow a sampled path and regroup at the last safe water checkpoint after a reload. A descendant begins on the other side of the bend. Short Adventures rotate between exploration, feeding, escort and shelter.
+
+Duck Survival uses the same difficulty multipliers and safe rescue panel as the fliers. It checks visitors, weather and whether young have been fed before settling. Each difficulty has its own record. Free Roam omits this pressure. The pair size, timed hazards, generations and progression are design choices. See [the species sources](SPECIES_DESIGN.md) for the observed feeding behaviour.

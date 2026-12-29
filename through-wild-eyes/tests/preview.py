@@ -21,7 +21,14 @@ with sync_playwright() as api:
     p.on("requestfailed",lambda r: print(r.failure,r.url))
     response = p.goto(url, wait_until="domcontentloaded")
     assert response.ok and response.body()==(game/"index.html").read_bytes()
-    assert p.request.get(url.split("?")[0]+"sw.js").body()==(game/"sw.js").read_bytes()
+    # Use the page's actual connection for the worker too. Playwright's separate
+    # APIRequestContext can resolve a different address or bypass a browser proxy.
+    worker = p.evaluate("""async () => {
+        const r = await fetch(new URL('sw.js',location.href), {cache:'no-store'});
+        if (!r.ok) throw Error('Worker HTTP ' + r.status);
+        return await r.text();
+    }""")
+    assert worker.encode()==(game/"sw.js").read_bytes()
     p.wait_for_function("document.getElementById('offlineStatus').textContent.startsWith('Ready offline')")
     print("Verified entry page, worker and complete offline manifest")
     assert p.evaluate("prefKey==='through-wild-eyes-beta.v2' && !!navigator.serviceWorker.controller")

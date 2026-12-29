@@ -19,3 +19,9 @@
 |Captures|Local Playwright output in benchmark/. The model comparison pairs revision fd4b3e7 and the revised animals at matching camera positions.|Project screenshots. The map attribution and data sources above apply. Not wildlife observations.|
 
 Missing for later phases are validated close-up locomotion clips, species-specific calls with explicit redistribution terms, surveyed habitat resources and coverage of the real camp. Retain local synthesis and avoid requiring online services.
+
+## Beta additions
+
+* The sound design in [game.js](../game.js) synthesises water, wind, leaves, footfalls, wildlife, family and wing sounds with local Web Audio oscillators, filtered noise and gain envelopes. The tones indicate interactions and surroundings. They are not species identification recordings. No field recordings, external samples or music are included.
+* River patches, visitor timing, duckling routes, shelter, gusts, blossom opening times and survival thresholds are authored gameplay abstractions. The underlying mapped positions and park attribution remain those of V2. The existing Cockatoo and Flying Fox models are retained.
+* The [gameplay reel](beta-scenes/through-wild-eyes.mp4) contains three silent sequences from tests/views.py at 12 fixed simulation steps per second. [The edit](../tests/trailer.py) uses the project's Barlow Condensed and system Liberation Serif (SIL Open Font License) for captions. No additional font binaries ship with the game. The edit includes fades, lower titles and a closing card. The in-game interface is hidden. All gameplay and interface screenshots in beta-scenes are captures of the running game. Preserve the map attribution when distributing captures. Review project asset rights and the historic [Pip attribution](PIP.md) before packaging for another platform.

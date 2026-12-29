@@ -1,5 +1,7 @@
 # Through Wild Eyes · Ronin Lab
 
+The [beta](BETA_NOTES.md) supports Cockatoo, Flying Fox and Duck in all five modes. The earlier design decisions below document how the game evolved.
+
 ## Phase 0 decision
 
 The first release asks a single question. From the same branch above the river, can players tell which animal they control by its departure, turn and arrival? Give both a complete, untimed Free Roam session. Keep the existing games as independent controls for comparison. This preview uses the V2 George Street–Old Government House–Noller Footbridge corridor. The edge turn protects the unfinished surroundings.
@@ -93,4 +95,6 @@ In Living World, tap the water icon to drink. Rest on the river to recover energ
 
 [Opening view](benchmark/duck-swim-hud.jpg) · [Dabbling](benchmark/duck-dabble.jpg) · [Water run](benchmark/duck-run.jpg) · [Glide](benchmark/duck-glide.jpg) · [14.4 s game recording](benchmark/duck.mp4)
 
-This pass covers aquatic movement and feeding. Duck walking on the bank, a full breeding cycle, direct flock interactions and structured campaigns remain future work. The original two species retain all five modes. The title art still depicts those two species.
+### Beta river journeys
+
+Life Story takes a young duck from its first meal to the journey home with two young. Keeping them close limits flight until the family settles. In Adventures the same river offers four shorter routes. Survival combines a feeding choice, weather and a return to cover. See [the river rules](WILDLIFE_SIMULATION.md#beta-river-journeys). Duck bank walking and a full biological breeding cycle are outside this release. The title art depicts the two fliers.
