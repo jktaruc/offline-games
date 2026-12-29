@@ -117,6 +117,7 @@ These follow DEVELOPMENT_ROADMAP.md:
 | Call | R | Screech or Call | — |
 | Look and zoom | mouse drag, wheel | drag right side, pinch | right stick |
 | Camera, animal-eye view, photo, time, menu | C, V, P, T, M or Esc | Cam, Photo, Menu | Y, Select, Start |
+| Animal vision (flying-fox so far): the view filtered towards what the animal sees | G | Vision | — |
 
 Only actions that apply to the current animal and state are shown.
 

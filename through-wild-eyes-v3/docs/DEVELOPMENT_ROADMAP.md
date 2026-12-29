@@ -517,6 +517,23 @@ optimisations; far-away animals animating; landing cross-fades, camera easing an
 journey frame; a stalled download and a missing game file; the four newly timed career challenges; and daily targets matching
 on Low, Medium and High.
 
+## Phase 10, part 1: animal vision for the flying-fox (done)
+
+Research on how each of the seven animals perceives the world is in ANIMAL_SENSES.md, with sources. The first view built
+is the grey-headed flying-fox's (`js/vision.js`, the Vision button or G; remembered between visits):
+
+- **At night:** rods only, so one channel, weighted towards blue-green light, with a slight blue-grey tint and a little brighter.
+- **By day:** two cone types, so a protanope-style colour model with colour muted to half.
+- **Always:** softer detail; the scent glow of trees in flower drawn in colour on top (larger and stronger than usual).
+- **How:** the finished frame is copied and redrawn through one shader pass, so the shared park renderer is unchanged and
+  it works on every preset (on High the ambient-occlusion pass leaves no depth, so the glow is drawn without occlusion there).
+- **Cost (emulated, software renderer):** 5–10% more render time (phone Low +1.9 ms, iPad Medium +22.6 ms of 222 ms). A first
+  version with four exact-gamma taps cost 19–24%. Only drawn while switched on.
+- **First use** explains it as a game visualisation. Other animals have no Vision button yet.
+
+Next views, in the order of the research: cockatoo (ultraviolet false colour), kookaburra (movement), ibis (remote touch),
+duck (near-360° panorama), possum (scent trails, whiskers), water dragon.
+
 ## Next
 
 - **Phase 10 (public beta):** description, screenshots, trailer, control guide, known limitations, credits, licences and save notes.

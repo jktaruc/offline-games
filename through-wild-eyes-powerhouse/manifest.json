@@ -1,5 +1,5 @@
 {
- "build": "river2",
+ "build": "river3",
  "files": [
   "js/game.js",
   "js/save.js",
@@ -102,7 +102,7 @@
    "../parramatta-park-v3/data/trees.json"
   ]
  },
- "engineBuild": "bd88f6d8a1",
+ "engineBuild": "fa32d10383",
  "engineFiles": [
   "js/ambient.js",
   "js/camera.js",
@@ -144,6 +144,7 @@
   "js/story.js",
   "js/tips.js",
   "js/utility.js",
+  "js/vision.js",
   "js/waterfx.js"
  ]
 }

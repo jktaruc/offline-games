@@ -24,6 +24,7 @@ All are in `docs/`:
 - ASSET_MANIFEST
 - MOBILE_PERFORMANCE_BUDGET
 - DEVELOPMENT_ROADMAP
+- ANIMAL_SENSES (research behind the animal vision views)
 
 ## Layout
 

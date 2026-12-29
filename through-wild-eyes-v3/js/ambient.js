@@ -6,9 +6,9 @@
 //          (utility.js: needs, personality, threats, weather); stories steer the whole flock with modes (forage, follow,
 //          roost). They update less often when far from the camera and are hidden beyond 250 m.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=bd88f6d8a1';
-import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=bd88f6d8a1';
-import { shadowNear } from './perf.js?v=bd88f6d8a1';
+import { Animal } from './movement.js?v=fa32d10383';
+import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=fa32d10383';
+import { shadowNear } from './perf.js?v=fa32d10383';
 
 export const CAMP = { x: 372, z: -472, r: 80 };       // riverside camp, north-east corner of the park (approximate centre)
 

@@ -107,6 +107,21 @@ Still heavy, for the next round: High (2–3 million triangles; desktop only); t
 85k-triangle mesh that the game does not own; and the AI animal models themselves, still 7–16 draw calls each. An iPad mini 4
 (A8, 2 GB) should start on Low, which is now about 300k triangles and 45–180 draw calls.
 
+## Phase 10: animal vision cost (emulated)
+
+Render time of one frame in the flying-fox night flight scene, median of 12 frames each followed by a 1-pixel read to wait
+for the GPU (headless Chromium, software rendering). Off is the mean of a run before and after.
+
+| Viewport | Preset | Drawing buffer | Off (ms) | Vision on (ms) | Extra |
+|---|---|---|---|---|---|
+| Phone 390×844 @3x | Low | 331×717 | 35.3 | 37.2 | +1.9 ms (5%) |
+| Phone 390×844 @3x | Medium | 585×1266 | 96.0 | 103.7 | +7.7 ms (8%) |
+| iPad 768×1024 @2x | Low | 652×870 | 76.6 | 82.4 | +5.9 ms (8%) |
+| iPad 768×1024 @2x | Medium | 1152×1536 | 221.9 | 244.5 | +22.6 ms (10%) |
+
+The pass costs one framebuffer copy and one full-screen shader with two texture reads. On a real GPU it should cost a
+smaller share, but that has not been measured; dynamic resolution lowers the pixel ratio if the frame rate drops.
+
 ## Loading
 
 Through Wild Eyes downloads its own code (about 120 KB) plus the shared v3 world. The world is about 12.6 MB for all

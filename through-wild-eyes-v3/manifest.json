@@ -1,5 +1,5 @@
 {
- "build": "bd88f6d8a1",
+ "build": "fa32d10383",
  "files": [
   "js/ambient.js",
   "js/camera.js",
@@ -41,6 +41,7 @@
   "js/story.js",
   "js/tips.js",
   "js/utility.js",
+  "js/vision.js",
   "js/waterfx.js"
  ],
  "shared": {

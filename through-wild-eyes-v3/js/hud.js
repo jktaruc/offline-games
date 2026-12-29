@@ -1,15 +1,16 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=bd88f6d8a1';
-import { CAMP } from './ambient.js?v=bd88f6d8a1';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=bd88f6d8a1';
-import { SENSE } from './senses.js?v=bd88f6d8a1';
-import { FOOD, eats } from './resources.js?v=bd88f6d8a1';
-import { LIFE } from './life.js?v=bd88f6d8a1';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=bd88f6d8a1';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=bd88f6d8a1';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=bd88f6d8a1';
-import { PLACE_NAMES } from './places.js?v=bd88f6d8a1';
+import { SPECIES } from './species.js?v=fa32d10383';
+import { CAMP } from './ambient.js?v=fa32d10383';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=fa32d10383';
+import { SENSE } from './senses.js?v=fa32d10383';
+import { VISION } from './vision.js?v=fa32d10383';
+import { FOOD, eats } from './resources.js?v=fa32d10383';
+import { LIFE } from './life.js?v=fa32d10383';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=fa32d10383';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=fa32d10383';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=fa32d10383';
+import { PLACE_NAMES } from './places.js?v=fa32d10383';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -47,6 +48,8 @@ export class HUD {
     else bl.hidden = true;
     const ba = $('bAlt'); ba.hidden = !alt; if (alt) ba.querySelector('span').textContent = alt.label;
     $('bCall').querySelector('span').textContent = sp.calls === 'screech' ? 'Screech' : 'Call';
+    const bv = $('bVision'), vOn = !!VISION[sp.id] && !!g.save.settings.vision, vKey = (VISION[sp.id] ? 1 : 0) + (vOn ? 2 : 0);
+    if (bv && bv._k !== vKey) { bv._k = vKey; bv.hidden = !VISION[sp.id]; bv.classList.toggle('on', vOn); bv.setAttribute('aria-pressed', String(vOn)); }
     $('bSense').querySelector('span').textContent = SENSE[sp.id].label; $('bSense').classList.toggle('dim', g.t < (g.senseReady || 0));
     // status
     $('spName').textContent = sp.name; $('spState').textContent = sp.hunter ? (a.state === 'pounce' ? 'Pouncing' : g.bashT > 0 ? 'Bashing its catch' : a.state === 'perch' && a.watch ? 'Watching' : a.site?.nest && a.state === 'perch' ? 'At a hollow' : STATE_LABEL[a.state] || a.state) + (g.catchText ? ' · ' + g.catchText : '') : a.species.lizard ? (a.state === 'swim' ? (a.submerged ? `Under water · breath ${Math.round(100 * (a.breath ?? 90) / a.species.swim.dive.breath)}%` : 'Swimming') : a.basking ? 'Basking' : (g.stillT > 2 ? 'Keeping still' : STATE_LABEL[a.state] || a.state)) + ' · ' + (g.warmth < 30 ? 'cold' : g.warmth > 88 ? 'too hot' : g.warmth < 55 ? 'cool' : 'warm') : a.denned ? 'In a hollow' : a.hop && a.species.canopy ? 'Leaping' : a.species.canopy && a.state === 'perch' ? (a.steady > 0 ? 'Steadying' : a.site?.hollow ? 'At a hollow' : 'On a branch') : a.wading && a.state === 'ground' ? 'Wading' : a.feedT > 0 && this.g.feeding?.kind === 'bin' ? 'Raiding a bin' : STATE_LABEL[a.state] || a.state;
