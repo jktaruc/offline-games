@@ -1,11 +1,12 @@
 // Control only this game's pages. Never write into the explorer's cache.
-const name = "through-wild-eyes-12-input2";
+const name = "through-wild-eyes-13-input2";
 const park = "../parramatta-park-v2/";
 const core = [
   "./",
   "eyes.webp",
   "flight.css",
   "../wild-parramatta-park/barlow.ttf",
+  "startup.js",
   "game.js",
   "habitat.js",
   "coat.js",
@@ -65,7 +66,8 @@ self.addEventListener("activate", (e) =>
   e.waitUntil(
     (async () => {
       for (const k of await caches.keys())
-        if (k.startsWith("through-wild-eyes-") && k !== name) await caches.delete(k);
+        if (/^through-wild-eyes-[0-9]+(?:-(?:input[0-9]+|touch1))?$/.test(k) && k !== name)
+          await caches.delete(k);
       await self.clients.claim();
       const cache = await caches.open(name);
       const ctrl = new AbortController(),

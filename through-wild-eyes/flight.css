@@ -32,9 +32,6 @@ body {
     sans-serif;
   overflow: hidden;
   overscroll-behavior: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 body,
 canvas,
@@ -43,7 +40,6 @@ canvas,
 .art {
   position: fixed;
   inset: 0;
-  touch-action: none;
   width: 100%;
   height: 100%;
 }
@@ -62,7 +58,7 @@ button {
   min-height: 44px;
   line-height: 1.1;
   font-weight: 750;
-  touch-action: none;
+  touch-action: manipulation;
   transition: transform 0.12s;
 }
 button:hover {
@@ -333,10 +329,10 @@ dialog {
   border-radius: 27px;
   box-shadow: 0 22px 94px #052e39a6;
   overscroll-behavior: contain;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 dialog button {
-  touch-action: pan-y;
+  touch-action: manipulation;
 }
 dialog::backdrop {
   background: #092c34a3;
@@ -1444,4 +1440,37 @@ dialog {
   #menu #info {bottom: auto; top: var(--t); right: auto; left: calc(var(--l) + 53px); font-size: 0; min-width:44px; width:44px; padding:0}
   #menu #info i {width:18px;height:18px}
   #menu #info {border-radius:50%;background:#10233ac9}
+}
+
+/* A recovery action should remain reachable even with a short landscape screen. */
+#error p {
+  margin-bottom: 10px;
+}
+#error details {
+  font-size: 14px;
+  margin: 6px 0;
+}
+#error summary,
+#error a,
+#low {
+  cursor: pointer;
+  padding: 12px 0;
+  min-height: 44px;
+}
+#error a,
+#recoveryStatus:not(:empty),
+#diagnostic {
+  display: block;
+}
+#diagnostic {
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#low {
+  justify-content: center;
+  border: 1px solid #182f4466;
+}
+#error:not([hidden]) + #ok {
+  margin-top: 12px;
 }

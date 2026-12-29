@@ -20,12 +20,16 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
   scene.fog = new T.Fog(0xc0dce1, 77, 340);
   const ambient = new T.HemisphereLight("#deeefe", "#a59d87", 0.64);
   scene.add(ambient, sun);
+  const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+  const bufferLimit = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
   function fit() {
     const aspect = innerWidth / innerHeight;
     renderer.setPixelRatio(
       Math.min(
         devicePixelRatio || 1,
         [0.8, 1.18, 1.6, 2][quality],
+        Math.min(viewport[0], bufferLimit) / innerWidth,
+        Math.min(viewport[1], bufferLimit) / innerHeight,
         Math.sqrt([235000, 455000, 1900000, 3600000][quality] / (innerWidth * innerHeight)),
       ),
     );
@@ -36,8 +40,6 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
   }
   fit();
   window.addEventListener("resize", fit);
-  if (base.byteLength !== 385 * 513 || relief.byteLength !== 129 * 97 * 2 || context.byteLength % 6)
-    throw Error("Incomplete park data");
   const grid = Float32Array.from(new Uint8Array(base), (b) => (b - 12) / 5);
   const patch = new DataView(relief);
   for (let j = 0; j < 97; j++)

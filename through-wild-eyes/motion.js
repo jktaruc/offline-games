@@ -717,6 +717,7 @@ function flight(park, audio, settings, guide) {
     keys.clear();
     viewId = null;
   }
+  document.addEventListener("ronin:input-reset", release);
   function pointer(el, start, move, end) {
     el.onpointerdown = (e) => {
       if (!running || e.button !== 0) return;
@@ -834,14 +835,23 @@ function flight(park, audio, settings, guide) {
     if (e.code === "Space") launch();
   });
   window.addEventListener("keyup", (e) => keys.delete(e.code));
+  const gl = renderer.getContext();
   function tick(now) {
-    if (!running) return;
+    // A frame can arrive between GPU loss and the queued webglcontextlost
+    // event. Don't advance the simulation or compile shaders on a lost GL.
+    if (!running || gl.isContextLost()) return;
     const dt = clamp((now - then) * 0.001, 0.001, 0.1);
     then = now;
     // Equal steps avoid dividing by a floating-point remainder during approach.
     const steps = Math.ceil(dt * 60);
     for (let i = 0; i < steps && running; i++) physics(dt / steps);
-    draw(dt);
+    try {
+      draw(dt);
+    } catch (error) {
+      // r128 may request shader logs after the GPU drops mid-draw.
+      if (gl.isContextLost()) return;
+      throw error;
+    }
     if (running) raf = requestAnimationFrame(tick);
   }
   function run() {

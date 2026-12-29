@@ -163,7 +163,8 @@ let savedProgress,
   branchGuide,
   riverGuide,
   storageOK = true,
-  protectedSave = false;
+  protectedSave = false,
+  lastSave;
 // iPadOS may report a desktop Macintosh user agent in Safari.
 const olderPad =
   /iPad.*OS 15[_.]|Macintosh.*Version\/15\./.test(navigator.userAgent) &&
@@ -181,8 +182,9 @@ const prefs = {
   difficulty: "normal",
 };
 try {
-  const current = JSON.parse(localStorage.getItem(prefKey));
-  if (current && current.version !== 2) protectedSave = true;
+  lastSave = localStorage.getItem(prefKey);
+  const current = JSON.parse(lastSave);
+  if (lastSave !== null && current?.version !== 2) protectedSave = true;
   const data =
     current?.version === 2
       ? current.prefs
@@ -199,7 +201,10 @@ try {
     for (const key of Object.keys(prefs))
       if (typeof data[key] === typeof prefs[key]) prefs[key] = data[key];
   }
-} catch {}
+} catch {
+  // Keep an unreadable journal intact, including during graphics recovery.
+  if (lastSave != null) protectedSave = true;
+}
 if (![0, 1, 2, 3].includes(prefs.quality)) prefs.quality = 1;
 if (!fieldSpecies.includes(prefs.animal)) prefs.animal = "cockatoo";
 prefs.sensitivity = Math.max(0.5, Math.min(1.6, prefs.sensitivity));
@@ -220,13 +225,16 @@ function snapshot() {
   };
 }
 function save() {
-  const state = snapshot();
+  // Initial placement can call save before the renderer has drawn a usable frame.
+  if (busy) return;
   try {
-    if (protectedSave) {
+    if (protectedSave || localStorage.getItem(prefKey) !== lastSave) {
       storageOK = false;
       return;
     }
-    localStorage.setItem(prefKey, JSON.stringify(state));
+    const data = JSON.stringify(snapshot());
+    localStorage.setItem(prefKey, data);
+    lastSave = data;
     storageOK = true;
   } catch {
     storageOK = false;
@@ -276,7 +284,12 @@ let game,
   loadedQuality,
   active = false,
   failed = false,
-  busy = false;
+  busy = false,
+  attemptedAnimal,
+  download,
+  graphics,
+  interrupted,
+  restored = false;
 const sheet = $("sheet");
 let page;
 function briefing() {
@@ -367,7 +380,8 @@ function back() {
     return;
   }
   if (page === "error") {
-    location.reload();
+    if (restored) resumeGraphics();
+    else restart(false);
     return;
   }
   if (page === "controlsPage" && game && prefs.quality !== loadedQuality) {
@@ -404,11 +418,7 @@ $("showMap").onclick = () => {
   panel("atlas");
 };
 $("light").onchange = () => park.setLight($("light").value);
-$("low").onclick = () => {
-  prefs.quality = 0;
-  save();
-  location.reload();
-};
+$("low").onclick = () => restart(true);
 $("hud").classList.toggle("left", prefs.left);
 for (const key of ["quality", "sensitivity", "left", "reduced"]) {
   const control = $(key),
@@ -421,7 +431,7 @@ for (const key of ["quality", "sensitivity", "left", "reduced"]) {
     $("ok").textContent = restart ? "Restart with new graphics" : "Done";
     $("qualityNote").textContent = restart
       ? "Changing graphics restarts the game."
-      : "Choose Low for a lighter start.";
+      : (graphics?.note ?? "Choose Low for a lighter start.");
     save();
   };
 }
@@ -429,6 +439,7 @@ $("home").onclick = () => {
   sheet.close();
   game.stop();
   trip = null;
+  attemptedAnimal = null;
   active = false;
   $("hud").hidden = true;
   $("menu").hidden = false;
@@ -442,19 +453,103 @@ $("home").onclick = () => {
       back();
     }),
 );
-function fail(message) {
+// Only an explicit retry may restart the selected animal. Consume this request
+// before loading anything so repeated failures cannot trigger a reload loop.
+const restartKey = "twe.restart." + location.pathname;
+function restart(low) {
+  try {
+    sessionStorage.setItem(restartKey, JSON.stringify({ animal: attemptedAnimal, low }));
+  } catch {
+    // With storage disabled the normal menu is still available after reload.
+  }
+  location.reload();
+}
+function resumeRequestedFlight() {
+  let request;
+  try {
+    const raw = sessionStorage.getItem(restartKey);
+    sessionStorage.removeItem(restartKey);
+    request = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  if (request?.low === true) {
+    prefs.quality = 0;
+    $("quality").value = "0";
+  }
+  if (fieldSpecies.includes(request?.animal) && !$(request.animal).hidden) start(request.animal);
+}
+
+function fail(issue) {
   if (failed) return;
   failed = true;
-  if (game) game.stop();
-  active = false;
+  download?.abort();
+  game?.stop();
   audio.play(false);
-  $("error").querySelector("p").textContent = message;
+  const playing = active && !busy;
+  if (playing) save();
+  interrupted =
+    playing && issue.code === "context-lost"
+      ? { panel: sheet.open ? page : null, label: $("ok").textContent }
+      : null;
+  active = false;
+  const card = $("error");
+  card.dataset.reason = issue.code;
+  card.querySelector("h2").textContent = issue.title;
+  card.querySelector("p").textContent =
+    issue.code === "context-lost" && !playing
+      ? "Graphics stopped while opening the park. Retry or restart on Low to use less memory."
+      : issue.message;
+  card.querySelector("details").open = false;
+  $("diagnostic").textContent = [
+    issue.code,
+    ["Low", "Medium", "High", "Ultra"][loadedQuality ?? prefs.quality],
+    graphics?.detail,
+    issue.detail,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  $("recoveryStatus").textContent = !playing
+    ? ""
+    : storageOK
+      ? "Progress saved. A restart returns you to a safe starting point."
+      : "Could not save this session. Restarting may lose recent progress.";
+  $("recoveryExport").hidden = !playing || storageOK || protectedSave;
   panel("error");
+  $("ok").focus({ preventScroll: true });
 }
 $("world").addEventListener("webglcontextlost", (e) => {
   e.preventDefault();
-  fail("The graphics connection was lost. Retry to restore the park.");
+  fail(flightStartup.lost());
 });
+$("world").addEventListener("webglcontextrestored", () => {
+  // Three.js resets its GL resources on this event. Leave the simulation
+  // stopped until the renderer has reset and the player chooses to resume.
+  if (!interrupted || !failed) return;
+  restored = true;
+  $("error").querySelector("h2").textContent = "Graphics restored";
+  $("error").querySelector("p").textContent = "Resume where you left off, or restart on Low.";
+  $("ok").textContent = "Resume";
+});
+function resumeGraphics() {
+  const previous = interrupted;
+  interrupted = null;
+  restored = failed = false;
+  sheet.close();
+  active = true;
+  try {
+    park.renderer.shadowMap.needsUpdate = true;
+    game.run();
+    flightStartup.checkFrame(park.renderer);
+    if (previous.panel) {
+      panel(previous.panel);
+      $("ok").textContent = previous.label;
+    } else if (document.hidden) panel("paused");
+    else audio.play(true);
+  } catch (err) {
+    fail(err instanceof flightStartup.Issue ? err : flightStartup.rendererFailure(err));
+  }
+}
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && active && !sheet.open) panel("paused");
 });
@@ -465,114 +560,40 @@ window.addEventListener("keydown", (e) => {
   if (!active || sheet.open || e.repeat) return;
   if (e.code === "Escape") panel("paused");
 });
-function script(src) {
-  return new Promise((resolve, reject) => {
-    const tag = document.createElement("script");
-    tag.src = src;
-    tag.onload = resolve;
-    tag.onerror = () => reject(Error(src));
-    document.head.append(tag);
-  });
-}
 async function prepare() {
   const canvas = $("world");
   const small = matchMedia("(pointer:coarse)").matches || innerWidth < 800;
-  loadedQuality = prefs.quality;
-  const gl2 = canvas.getContext("webgl2", {
-    antialias: !small && loadedQuality >= 2,
-    alpha: false,
-  });
-  const gl = gl2 || canvas.getContext("webgl", { antialias: false, alpha: false });
-  if (
-    !gl ||
-    (!gl2 &&
-      (!gl.getExtension("ANGLE_instanced_arrays") ||
-        !gl.getExtension("OES_element_index_uint") ||
-        gl.getParameter(gl.MAX_VERTEX_ATTRIBS) < 10))
-  ) {
-    fail("3D graphics are unavailable. Try opening in Safari or Chrome, or explore the park map.");
-    return;
-  }
-  if (!gl2) {
-    loadedQuality = 0;
-    prefs.quality = 0;
-    $("quality").value = "0";
-    $("quality").disabled = true;
-    $("qualityNote").textContent = "Using Low for WebGL 1 compatibility.";
-  }
-  const payload = [
-    "park.json",
-    "outlines.json",
-    "terrain.bin",
-    "relief.bin",
-    "profiles.json",
-    "groves.json",
-    "context.bin",
-    "three.min.js",
-    "heritage.js",
-    "vegetation.js",
-    "landscape.js",
-    "../through-wild-eyes/habitat.js",
-    "../through-wild-eyes/coat.js",
-    "../through-wild-eyes/cockatoo.js",
-    "../through-wild-eyes/motion.js",
-    "../through-wild-eyes/simulation.js",
-    "../through-wild-eyes/foraging.js",
-    "../through-wild-eyes/ecosystem.js",
-    "../through-wild-eyes/adventures.js",
-    "../through-wild-eyes/flock.js",
-    "../through-wild-eyes/family.js",
-    "../through-wild-eyes/survival.js",
-    "../through-wild-eyes/flying-fox.js",
-    "../through-wild-eyes/duck.js",
-    "../through-wild-eyes/river.js",
-  ];
-  const controller = new AbortController();
-  const timeout = setTimeout(() => {
-    controller.abort();
-    fail("The park took too long to download. Check your connection and retry.");
-  }, 18000);
-  let count = 0;
-  const progress = $("loading").querySelector("progress"),
-    label = $("loading").querySelector("span");
-  progress.max = payload.length + 1;
-  label.textContent = "Connecting…";
+  graphics = flightStartup.graphics(canvas, prefs.quality, small);
+  loadedQuality = prefs.quality = graphics.quality;
+  const control = $("quality");
+  control.value = String(loadedQuality);
+  control.disabled = graphics.ceiling === 0;
+  for (const option of control.options) option.disabled = Number(option.value) > graphics.ceiling;
+  $("qualityNote").textContent = graphics.note;
+
+  const label = $("loading").querySelector("span");
+  download = new AbortController();
+  let assets;
   try {
-    const assets = await Promise.all(
-      payload.map(async (path) => {
-        let result;
-        if (path.endsWith(".js")) await script(path);
-        else {
-          const res = await fetch(path, { signal: controller.signal });
-          if (!res.ok) throw Error(path);
-          result = path.endsWith(".bin") ? await res.arrayBuffer() : await res.json();
-        }
-        progress.value = ++count;
-        label.textContent = count + " of " + progress.max + " files";
-        return result;
-      }),
-    );
-    if (failed) return;
-    label.textContent = "Building the canopy…";
-    await new Promise((r) => setTimeout(r, 40));
-    if (!failed) {
-      await script("../through-wild-eyes/species.js");
-      if (failed) return;
-      progress.value = progress.max;
-      park = habitat(canvas, assets, loadedQuality, gl);
-      simulation = new LivingWorld(savedWorld);
-      guide = branchGuide = createGuide(park, simulation, save, audio, completed, book, recoverRun);
-      game = flight(park, audio, prefs, guide);
-    }
+    assets = await flightStartup.download($("loading").querySelector("progress"), label, download);
   } finally {
-    clearTimeout(timeout);
+    download = null;
   }
+  if (failed) return;
+  label.textContent = "Building the canopy…";
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  if (failed) return;
+  park = habitat(canvas, assets, loadedQuality, graphics.gl);
+  simulation = new LivingWorld(savedWorld);
+  guide = branchGuide = createGuide(park, simulation, save, audio, completed, book, recoverRun);
+  game = flight(park, audio, prefs, guide);
 }
 for (const id of fieldSpecies)
   $(id).onclick = () => (prefs.extraMode === "survival" ? pickDifficulty(id) : start(id));
 async function start(id) {
   if (busy || failed) return;
   busy = true;
+  attemptedAnimal = id;
   audio.unlock();
   $("loading").hidden = false;
   $("info").hidden = $("book").hidden = $("top").hidden = true;
@@ -582,7 +603,6 @@ async function start(id) {
     if (failed) return;
     $("menu").hidden = true;
     $("hud").hidden = false;
-    active = true;
     const species = wildlife[id];
     prefs.animal = id;
     trip =
@@ -638,16 +658,19 @@ async function start(id) {
     const labels = aquatic ? ["Bend", "Pool", "Inlet"] : ["House", "River", "Gates"];
     [...$("spots").children].forEach((b, i) => (b.textContent = labels[i]));
     game.select(species, trip, aquatic ? guide : null);
-    save();
     game.run();
+    flightStartup.checkFrame(park.renderer);
+    if (failed) return;
+    busy = false;
+    active = true;
+    save();
     audio.play(true);
     if (survival) {
       $("hint").textContent = trip.weather + " · " + trip.goal.tip;
     } else if (trip) briefing();
     else if (document.hidden) panel("paused");
   } catch (err) {
-    console.warn(err);
-    fail("The park could not start. Check your connection and retry.");
+    fail(err instanceof flightStartup.Issue ? err : flightStartup.rendererFailure(err));
   } finally {
     $("loading").hidden = true;
     $("info").hidden = $("book").hidden = $("top").hidden = false;
@@ -772,7 +795,7 @@ $("book").onclick = $("viewBook").onclick = () => {
   $("replaceSave").hidden = true;
   $("transfer").hidden = active;
   $("fileStatus").textContent = protectedSave
-    ? "A newer save is present. Transfers disabled."
+    ? "This save is newer or unreadable. Transfers disabled."
     : "Export all animals and modes to one file.";
   $("importSave").disabled = $("exportSave").disabled = protectedSave;
   showBook(prefs.animal);
@@ -780,7 +803,7 @@ $("book").onclick = $("viewBook").onclick = () => {
 $("birdTab").onclick = () => showBook("cockatoo");
 $("foxTab").onclick = () => showBook("fox");
 $("duckTab").onclick = () => showBook("duck");
-$("exportSave").onclick = () => {
+$("recoveryExport").onclick = $("exportSave").onclick = () => {
   const blob = new Blob([JSON.stringify(snapshot())], { type: "application/json" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
@@ -820,3 +843,6 @@ $("replaceSave").onclick = () => {
     $("fileStatus").textContent = "Storage is unavailable. The backup was not imported.";
   }
 };
+
+// The bootstrap checks this only after the entire menu has initialised.
+const flightReady = true;
