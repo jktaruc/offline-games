@@ -226,7 +226,11 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
     meshDirty = true;
     if (community) {
       const wasRich = rich(target);
+      const calm = !ecosystem.gust;
       ecosystem.update(world);
+      if (calm && ecosystem.gust && !route) notify("Wind rising · Follow the flock to sheltered food", 4);
+      if (world.minutes % 1440 === 1080 && !route && species.id === "fox")
+        notify("Blossom opens · Carry pollen between trees", 4);
       if (follow && !feedTime && wasRich && ecosystem.movedFrom(target)) {
         notify("Footsteps nearby · The flock moved", 3);
       }
@@ -701,6 +705,7 @@ function createGuide(park, sandbox, save, audio, completed, book, rescue) {
     if (target) mark(target, null, 12);
   }
   return {
+    get gust() { return community && ecosystem.gust; },
     select,
     landed,
     step,

@@ -29,6 +29,14 @@ function visitorLoop(points, speed, offset) {
   };
 }
 
+// Short, repeatable gusts. The start shifts each day. Resting flocks prefer
+// the lee of the same grove, leaving ordinary crops available elsewhere.
+function windWindow(minutes) {
+  const day = Math.floor(minutes / 1440);
+  const local = ((minutes + day * 37) % 180 + 180) % 180;
+  return local >= 115 && local < 128;
+}
+
 function dailyActivity(roads, perches, sites, profiles) {
   // The two pedestrian circuits are identified by their closing nodes, not
   // road indices. A future map without either circuit can still run the game.
@@ -62,6 +70,7 @@ function dailyActivity(roads, perches, sites, profiles) {
     const people = visitors(world.minutes);
     const day = world.light === "day";
     const heat = day && world.hour >= 10 && world.hour < 15;
+    const gust = windWindow(world.minutes);
     const wind = !day && (world.hour >= 20 || world.hour < 2);
     // The save clock supplies the seed. Each 90 minute window shifts the
     // starting tree. Local disturbances and depletion can override it.
@@ -78,7 +87,7 @@ function dailyActivity(roads, perches, sites, profiles) {
         const busy = people.some((v) => Math.hypot(v.x - p.x, v.z - p.z) < (v.speed > 2 ? 13 : 9));
         if (busy && !j) disturbed = site;
         const prefer = (heat && site.kind !== "berries") || (wind && site.kind !== "fruit");
-        const score = j + (busy ? 20 : 0) + (prefer ? 10 : 0);
+        const score = j + (gust && j !== zone.length - 1 ? 12 : 0) + (busy ? 20 : 0) + (prefer ? 10 : 0);
         if (score < best) {
           best = score;
           target = site;
@@ -86,7 +95,7 @@ function dailyActivity(roads, perches, sites, profiles) {
       }
       return { target, disturbed };
     });
-    return { groups, day, seed, heat, wind };
+    return { groups, day, seed, heat, wind, gust };
   }
   return { visitors, sample };
 }
@@ -261,10 +270,12 @@ function localFliers(park) {
     const animate = reset || distance < 24 || poseAge >= 1 / 15;
     for (const [i, animal] of agents.entries()) {
       const phase = time * (day ? 1.22 : 0.96) - i * 0.55;
-      const radius = day ? 4.6 + i : 6;
+      // Stagger visits to the food instead of maintaining a constant orbit.
+      const visit = gap < 2 ? T.MathUtils.smoothstep(Math.sin(time * 0.6 - i * 1.9), -0.3, 0.86) : 0;
+      const radius = (day ? 4.6 + i : 6) * (1 - visit * (state.gust ? 0.72 : 0.57));
       goal.set(
         centre.x + Math.sin(phase) * radius,
-        centre.y + 1.65 + i * 0.5 + 0.4 * Math.sin(phase * 2),
+        centre.y + 1.65 - visit * 1.06 + i * 0.5 + 0.4 * Math.sin(phase * 2),
         centre.z - Math.cos(phase) * radius,
       );
       goal.y = Math.max(
@@ -307,7 +318,7 @@ function createEcosystem(park) {
   const people = pathUsers(park),
     animals = localFliers(park);
   const range = [42, 62, 82, 98][park.quality];
-  let state, last;
+  let state, last, nearby = false;
   function hide() {
     people([]);
     animals.hide();
@@ -320,7 +331,9 @@ function createEcosystem(park) {
   }
   function draw(eye, dt, elapsed) {
     const minutes = last + 2 * elapsed;
-    people(activity.visitors(minutes), eye, range);
+    const visitors = activity.visitors(minutes);
+    nearby = visitors.some(v => Math.hypot(v.x - eye.x, v.z - eye.z) < 13);
+    people(visitors, eye, range);
     animals.fly(state, eye, minutes, dt, range);
   }
   function rich(site) {
@@ -329,7 +342,7 @@ function createEcosystem(park) {
   function movedFrom(site) {
     return !!site && state.groups.some((g) => g.disturbed === site && g.target !== site);
   }
-  return { update, draw, hide, rich, movedFrom };
+  return { update, draw, hide, rich, movedFrom, get nearby() { return !!state && nearby; }, get night() { return state && !state.day; }, get gust() { return !!state?.gust; } };
 }
 
-if (typeof module !== "undefined") module.exports = { dailyActivity, visitorLoop };
+if (typeof module !== "undefined") module.exports = { dailyActivity, visitorLoop, windWindow };

@@ -119,3 +119,20 @@ test("Low reuses a single companion, sleeps distant actors and hides both groups
   activity.hide();
   assert.deepEqual(active(), []);
 });
+
+test("gusts shift shelter and food opportunities on a repeatable daily clock", () => {
+  const { windWindow } = require("../ecosystem.js");
+  const w = start("cockatoo");
+  w.minutes = 474;
+  const calm = first(w);
+  w.minutes++;
+  assert.ok(windWindow(w.minutes));
+  assert.notEqual(first(w), calm);
+  assert.ok(w.available(calm));
+  assert.equal(windWindow(w.minutes + 1440), false);
+  assert.equal(windWindow(488), false);
+  w.minutes = 1079;
+  assert.equal(w.available(forageSites.find(s => s.id === 1), profiles.fox), false);
+  w.minutes++;
+  assert.ok(w.available(forageSites.find(s => s.id === 1), profiles.fox));
+});

@@ -677,7 +677,9 @@ function flight(park, audio, settings, guide) {
       heading,
     );
     renderer.render(scene, camera);
-    audio.tick(Math.abs(velocity), flapping || state === "Water run");
+    audio.tick(Math.abs(velocity), flapping || state === "Water run",
+      (river && rest) || (position.z < 140 && position.y < 6 && H(position.x,position.z) < -0.4),
+      guide.gust, park.ecosystem?.nearby, park.ecosystem?.night ?? ($("light").value !== "day"));
     updateHud(rest, river ? y - Math.max(ground, riverLevel) : clearance);
     if (lesson) coach(rest);
   }

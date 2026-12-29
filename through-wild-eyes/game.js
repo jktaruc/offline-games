@@ -39,7 +39,8 @@ function breeze() {
   let ctx,
     volume,
     wind,
-    wing,
+    wing, stream, leaves, foot, foam,
+    nextVoice = 0,
     enabled = prefs.sound,
     last = 0;
   function unlock() {
@@ -67,6 +68,13 @@ function breeze() {
       }
       wind = layer(610);
       wing = layer(320);
+      stream = layer(1400);
+      leaves = layer(2900);
+      foot = layer(190);
+      foam = ctx.createBuffer(1, Math.floor(0.45 * ctx.sampleRate), ctx.sampleRate);
+      const samples = foam.getChannelData(0);
+      for (let i = 0; i < samples.length; i++)
+        samples[i] = raw[i] * 0.11 * Math.exp((-i * 8) / samples.length);
       source.start();
     } catch {
       ctx = null;
@@ -93,8 +101,30 @@ function breeze() {
       unlock();
       update();
     };
+  // Brief non-musical contact cues. They are not recordings or field IDs.
+  function chirp(id, level) {
+    if (!ctx || !enabled) return;
+    const now = ctx.currentTime;
+    const duck = id === "duck", fox = id === "fox";
+    const hz = duck ? 305 : fox ? 1820 : 920;
+    for (let i = 0; i < 2; i++) {
+      const start = now + (duck ? 0.23 : 0.16) * i;
+      const node = ctx.createOscillator(), gain = ctx.createGain();
+      node.type = duck ? "sawtooth" : "triangle";
+      node.frequency.setValueAtTime(hz * (1 - i * 0.09), start);
+      node.frequency.exponentialRampToValueAtTime(hz * (fox ? 1.65 : 1.19), start + 0.045);
+      node.frequency.exponentialRampToValueAtTime(hz * 0.72, start + 0.14);
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(level, start + 0.022);
+      gain.gain.linearRampToValueAtTime(0, start + 0.15);
+      node.connect(gain).connect(volume);
+      node.start(start);
+      node.stop(start + 0.16);
+    }
+  }
   update();
   return {
+    chirp,
     unlock,
     play(on) {
       if (!ctx) return;
@@ -128,22 +158,26 @@ function breeze() {
     },
     splash() {
       if (!ctx || !enabled) return;
-      const buffer = ctx.createBuffer(1, Math.floor(0.45 * ctx.sampleRate), ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < data.length; i++)
-        data[i] = (Math.random() - 0.5) * 0.22 * Math.exp((-i * 8) / data.length);
       const source = ctx.createBufferSource(),
         filter = ctx.createBiquadFilter();
-      source.buffer = buffer;
+      source.buffer = foam;
       filter.type = "lowpass";
       filter.frequency.setValueAtTime(3400, ctx.currentTime);
       filter.frequency.exponentialRampToValueAtTime(480, ctx.currentTime + 0.34);
       source.connect(filter).connect(volume);
       source.start();
     },
-    tick(speed, flap) {
+    tick(speed, flap, river, gust, nearby, night) {
       if (!ctx || !enabled) return;
       const t = ctx.currentTime;
+      if (!nextVoice) nextVoice = t + 9;
+      if (t >= nextVoice) {
+        chirp(night ? "fox" : river ? "duck" : "cockatoo", 0.006);
+        nextVoice = t + (night ? 23 : 16);
+      }
+      stream.setTargetAtTime(river ? 0.025 + 0.01 * Math.sin(4 * t) : 0, t, 0.32);
+      leaves.setTargetAtTime(gust ? 0.031 : 0.004, t, 0.7);
+      foot.setTargetAtTime(nearby ? 0.065 * Math.pow(Math.max(0, Math.cos(11 * t)), 6) : 0, t, 0.032);
       wind.setTargetAtTime(0.035 + 0.006 * speed + 0.014 * Math.sin(t * 1.5), t, 0.18);
       if (flap && t - last > 0.32) {
         wing.setTargetAtTime(0.42, t, 0.024);

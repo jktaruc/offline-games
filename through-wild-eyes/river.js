@@ -209,6 +209,7 @@ function createRiverGuide(park, world, book, save, margin) {
         chick.visible = true;
         chick.rotation.y = -h;
       }
+      audio.chirp("duck", 0.024);
       notify("Two ducklings! Paddle to Plants and dabble again", 5);
     } else if (site !== origin) {
       book.duck.family = true;
@@ -511,6 +512,7 @@ function createRiverGuide(park, world, book, save, margin) {
     }
   }
   return {
+    get gust() { return live && ecosystem.gust; },
     water,
     select,
     start,
