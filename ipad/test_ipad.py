@@ -39,6 +39,7 @@ def check(browser, width, height, platform):
     context.set_offline(False)
     games = {
         'through-wild-eyes': ('#cockatoo', '#hud[data-state="Perched"]'),
+        'through-wild-eyes-beta': ('#duck', '#hud[data-state="Swimming"]'),
         'cube-quest': ('text=Continue Adventure', 'text=Meet your cube'),
         'sunny-isle': ('#play', '#jump'),
         'detective-pip': ('#go-myst', '#pop-ok'),
@@ -56,6 +57,9 @@ def check(browser, width, height, platform):
     assert page.locator('.game,.hero').count() == len(games)
     for slug, (start, target) in games.items():
         print(width, slug, flush=True)
+        if slug == 'through-wild-eyes-beta':
+            original = page.evaluate("localStorage.getItem('through-wild-eyes.v2')")
+            assert original
         page.tap(f'a[href="../{slug}/"]')
         page.wait_for_url(f'**/{slug}/')
         # Animated title buttons may never be stationary. Tap their visible center.
@@ -69,6 +73,13 @@ def check(browser, width, height, platform):
             assert page.input_value('#quality') == '0'
             page.tap('#flap')
             page.wait_for_selector('#hud[data-state="Gliding"]')
+        if slug == 'through-wild-eyes-beta':
+            assert page.input_value('#quality') == '0'
+            if page.is_visible('#skipLesson'):
+                page.tap('#skipLesson')
+            page.tap('#cue')
+            page.wait_for_function('book.duck.meals === 1')
+            page.wait_for_function("document.querySelector('#offlineStatus').textContent.startsWith('Ready offline')")
         if slug == 'monsterborn':
             for _ in range(5):
                 page.tap('#dlg')
@@ -135,6 +146,11 @@ def check(browser, width, height, platform):
             if slug == 'through-wild-eyes':
                 page.tap('#fox')
                 page.wait_for_selector('#hud[data-state="Hanging"]')
+            if slug == 'through-wild-eyes-beta':
+                page.tap('#duck')
+                page.wait_for_selector(target)
+                assert page.evaluate('book.duck.meals === 1')
+                assert page.evaluate("localStorage.getItem('through-wild-eyes.v2')") == original
             if slug in ('cube-quest', 'sunny-isle', 'detective-pip', 'jeepney',
                         'pandesal', 'bubble-reef', 'sari-sari', 'skyfold'):
                 assert page.evaluate("window.mini4Graphics && !!CanvasRenderingContext2D.prototype.roundRect")
