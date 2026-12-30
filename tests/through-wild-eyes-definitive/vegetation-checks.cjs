@@ -232,6 +232,12 @@ const url =
           sources.some((s) => s.includes(tag)),
           'missing shader hook ' + tag,
         );
+      const cutout = sources.find((s) => s.includes('vec4 sampleTree=texture2D'));
+      const discard = cutout?.indexOf('discard', cutout.indexOf('vec4 sampleTree'));
+      ensure(
+        discard >= 0 && discard < cutout.indexOf('vec3 c=sampleTree.rgb'),
+        'Low cutout must precede decoding',
+      );
       const trees = W.trees;
       const { frames } = await import('./js/ronin-vegetation/ridge.js?v=' + TWE.build);
       const packed = trees.imp.material.map;
@@ -442,6 +448,10 @@ const url =
       const T = await import('../parramatta-park-v3/js/vendor/three-bundle.min.js');
       const { prepareCanopy } = await import('./js/ronin-vegetation/foliage.js?v=' + TWE.build);
       const late = new EventTarget();
+      ensure(
+        packed.colorSpace === T.NoColorSpace && packed.minFilter === T.LinearMipmapLinearFilter,
+        'Low needs encoded trilinear mips',
+      );
       const pending = prepareCanopy(T, trees, PRESETS.low, wind, {}, {}, late);
       ensure(trees.imp.material.map === trees.atlas, 'lost fallback while waiting for art');
       pending.dispose();

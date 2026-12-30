@@ -220,7 +220,9 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
     if (ridge.naturalWidth !== 960 || ridge.naturalHeight !== 576 || bounds.length !== spans.length * 3)
       return;
     const map = new T.Texture(ridge);
-    map.colorSpace = T.SRGBColorSpace;
+    // On Low, filter the packed colour as-is and decode only the pixels
+    // that pass the cutout. Keep trilinear sampling through mip transitions.
+    map.colorSpace = profile.simple ? T.NoColorSpace : T.SRGBColorSpace;
     map.minFilter = T.LinearMipmapLinearFilter;
     map.needsUpdate = true;
     imp.map = map;
@@ -286,17 +288,30 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       vec3 wp = ctr + rt * crownX * scl.x`,
       );
     shader.vertexShader = shader.vertexShader.replace('position.y * scl.y', 'crownY * scl.y');
+    // The temporary render target is already linear. The cubic approximates
+    // the sRGB transfer for the baked atlas only. Keep the renderer's output
+    // transfer, fog and exposure so dusk and offscreen passes still match.
+    const sample = profile.simple
+      ? `vec4 sampleTree=texture2D(map,vMapUv);
+        diffuseColor.a*=sampleTree.a;
+        #include <alphatest_fragment>
+        vec3 c=sampleTree.rgb;
+        if(rvMulti>0.)c=c*(c*(c*.305306+.682171)+.012523);
+        diffuseColor.rgb*=c;`
+      : '#include <map_fragment>';
+    if (profile.simple)
+      shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', '');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 rvLight;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 rvLight; uniform float rvMulti;')
       .replace(
         '#include <map_fragment>',
-        `#include <map_fragment>
+        `${sample}
         diffuseColor.rgb*=rvLight.rgb;
         // Air between crowns lifts the darkest values a little with distance.
         diffuseColor.rgb+=diffuse*vec3(.054,.083,.108)*rvLight.a;`,
       );
   };
-  imp.customProgramCacheKey = () => 'ronin-distant-multi';
+  imp.customProgramCacheKey = () => (profile.simple ? 'ronin-distant-low' : 'ronin-distant-multi');
   imp.needsUpdate = true;
   restore.push(() => {
     imp.onBeforeCompile = previous;

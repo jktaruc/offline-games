@@ -49,6 +49,8 @@ The returned cleanup function restores both geometry references and disposes the
 
 The optional 960 × 576 WebP has fifteen 192 px square cells. The development tool renders three rotations of each species with a fixed light, oversampling each direction at twice the output resolution. It shades the interior and writes [left, right, base scale, tip scale] in `ridge.js` for each view. The equator stays full width. The bake measures both trapezoids against the visible alpha and adds two texels of horizontal safety margin. Geometry and UVs scale about the same off-centre trunk axis, including mirrored trees. The browser test checks the decoded image against those bounds. Keep the frame metadata, new atlas and shader together.
 
+On Low only, the packed atlas uses encoded RGB and the same trilinear filtering. The material applies the alpha test before a cubic approximation to the sRGB decode. The equation uses rounded coefficients from [Ian Taylor’s sRGB approximations](https://chilliant.blogspot.com/2012/08/srgb-approximations-for-hlsl.html). The temporary renderer atlas is already linear and skips that conversion. Keep the Low shader key separate. Preserve the host’s fog, exposure and output transfer. Filtering encoded colours can darken fine edges slightly. Check the opposite bank for flicker and dark fringes on a physical tablet. Medium through Ultra retain hardware sRGB sampling.
+
 Run the following command in the checkout with a local, staged Medium preview. When replacing the source meshes or the leaf artwork, regenerate both files together, then rebuild the fixture before testing it. Keep a working copy of the existing atlas for the bake. A second argument after the script name can name a scratch output directory.
 
 ```sh
