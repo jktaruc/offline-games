@@ -1,6 +1,6 @@
-import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=db03ddcba6";
-import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=db03ddcba6";
-import { wildlifeMesh } from "./coat.js?v=db03ddcba6";
+import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=d7c3a7a404";
+import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=d7c3a7a404";
+import { wildlifeMesh } from "./coat.js?v=d7c3a7a404";
 // The skull is lofted along its long axis. The extra rings around the nose,
 // brow and jaws keep the profile and reveal a narrow snout in front view.
 function foxFace(kit, head, young, companion) {
@@ -270,6 +270,11 @@ function foxWing(kit, spine, s, companion) {
   g.attributes.normal.setUsage(T.DynamicDrawUsage);
   const count = coords.length;
   const data = new Float32Array(coords.flat());
+  const sail = new Float32Array(count);
+  for (let j=0; j<count; j++) {
+    const u=data[10*j+8], t=data[10*j+9];
+    sail[j]=sin(PI*t)*Math.abs(sin(4*PI*u));
+  }
   const previous = new Float32Array(13).fill(NaN);
   const foldAnchor = sample(0, 1);
   const walkAnchor = sample(0.74, 0);
@@ -285,7 +290,7 @@ function foxWing(kit, spine, s, companion) {
     pts.push(world(limb.hip), world(limb.knee), world(limb.knee), world(limb.ankle));
   }
   function flex(state) {
-    const [beat, bank, stroke, phase, fold, walk, slope, radius, offset, lift, groom, flare, dive] =
+    const [beat, bank, stroke, phase, fold, walk, slope, radius, offset, lift, groom, brake, dive] =
       state;
     // A quiet roost or glide needs no membrane upload or normal rebuild.
     let changed = false;
@@ -299,6 +304,7 @@ function foxWing(kit, spine, s, companion) {
       previous[i] = state[i];
     }
     if (!changed) return;
+    const wrap = max(0, -brake), flare = max(0, brake);
     const recovery = stroke * max(0, cos(phase));
     const shoulder = 0.12 + 0.78 * beat + s * bank * 0.093 + 0.26 * flare;
     const hand = shoulder - 0.16 + 0.49 * stroke * sin(phase - 0.96) - 0.45 * recovery;
@@ -307,6 +313,11 @@ function foxWing(kit, spine, s, companion) {
       wx = cos(hand),
       wy = sin(hand);
     const sweep = 0.24 * recovery + 0.26 * dive - 0.11 * flare;
+    // Rotation about the wrist preserves projected length on recovery.
+    // Load acts between the ribs. The leading edge and digits stay attached.
+    const cs = cos(sweep), ss = sin(sweep);
+    const pressure = .009 * stroke * sin(phase - 1.19) - .004 * flare;
+    const arc = fold * (1-fold) * 4;
     const ankle = limb.update(
       attr,
       fold,
@@ -324,16 +335,16 @@ function foxWing(kit, spine, s, companion) {
     const plant = (0.065 + walkAnchor[4]) / walkAnchor[7];
     for (let j = 0, i = 0; j < count; j++, i += 10) {
       const h = data[i] - 0.021,
-        camber = data[i + 1],
+        camber = data[i + 1] + pressure * sail[j],
         foot = data[i + 6],
         wrist = data[i + 7];
       // Distribute the change of tangent over 6 cm on either side of the wrist.
       const k = min(1, max(0, (h - 0.184) / 0.12));
       const outer = h > 0.304 ? h - 0.244 : 0.06 * k * k;
       const inner = h - outer;
-      const x = 0.021 + inner * cx + outer * wx - camber * (cy + (wy - cy) * k);
-      const y = 0.011 + inner * cy + outer * wy + camber * (cx + (wx - cx) * k);
-      const z = data[i + 2] + sweep * outer;
+      const x = 0.021 + inner * cx + outer * cs * wx - camber * (cy + (wy - cy) * k);
+      const y = 0.011 + inner * cy + outer * cs * wy + camber * (cx + (wx - cx) * k);
+      const z = data[i + 2] + ss * outer;
       const u = data[i + 8],
         t = data[i + 9];
       const open = walk * (1 - t) * (1 - u ** 4);
@@ -341,14 +352,17 @@ function foxWing(kit, spine, s, companion) {
       // stay on the shoulder and ankle, including on an inclined support.
       const peel = groomSide * wrist;
       const cradle = cup * wrist;
-      const fx = data[i + 3] + open * 0.066 + peel * (0.084 + 0.018 * t) + cradle * 0.027;
-      const fy = data[i + 4] - wrist * (plant * walk - max(0, -s * lift) * 0.023) - 0.021 * peel - 0.039 * cradle;
-      const fz = data[i + 5] - 0.042 * peel - 0.056 * cradle - wrist * s * offset;
+      // The wrists clear the rib cage before the finger tips turn inward.
+      // Overlap the free edges unevenly when the bat tucks in its head.
+      const wrapEdge = wrap * wrist * (s > 0 ? 1 : .79);
+      const fx = data[i + 3] - wrapEdge * (.004 + .046 * u * u) + open * 0.066 + peel * (0.084 + 0.018 * t) + cradle * 0.027;
+      const fy = data[i + 4] - .069*wrapEdge - wrist * (plant * walk - max(0, -s * lift) * 0.023) - 0.021 * peel - 0.039 * cradle;
+      const fz = data[i + 5] - .075*wrapEdge - 0.042 * peel - 0.056 * cradle - wrist * s * offset;
       attr.setXYZ(
         j,
-        s * (x + (fx - x) * fold) + foot * ax,
-        y + (fy - y) * fold + foot * ay,
-        z + (fz - z) * fold + foot * az,
+        s * (x + (fx - x) * fold + arc * wrist * .056) + foot * ax,
+        y + (fy - y) * fold + arc * wrist * .038 + foot * ay,
+        z + (fz - z) * fold + arc * u * u * .115 + foot * az,
       );
     }
     attr.needsUpdate = true;

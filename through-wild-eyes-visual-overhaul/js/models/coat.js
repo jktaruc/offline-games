@@ -14,6 +14,7 @@ function animalMaterial(scene) {
     atlas: { value: flat },
     ready: { value: 0 },
     furDrift: { value: 0 },
+    rainFilm: { value: 0 },
     colonyTime: { value: 0 },
     sunDirection: { value: new T.Vector3(63, 78, -40) },
     directLight: { value: 1 },
@@ -40,12 +41,15 @@ function animalMaterial(scene) {
     uniforms,
     vertexColors: true,
     vertexShader: `
+    #include <morphtarget_pars_vertex>
     attribute vec3 surface;
     uniform float furDrift, colonyTime;
     varying vec3 n,v,paint,info,crown;
     varying vec2 coord;
     void main(){
-      vec4 local=vec4(position,1.);
+      vec3 transformed=position;
+      #include <morphtarget_vertex>
+      vec4 local=vec4(transformed,1.);
       // Only the fox guard hairs carry tag 1.25. The gradient in
       // vertex tint keeps their roots buried in the mantle.
       if(surface.z==1.25){
@@ -84,7 +88,7 @@ function animalMaterial(scene) {
     fragmentShader: `
     varying vec3 n,v,paint,info,crown;
     varying vec2 coord;
-    uniform float skyPhase,ready,directLight;
+    uniform float skyPhase,ready,directLight,rainFilm;
     uniform vec3 sunDirection;
     uniform sampler2D atlas;
     void main(){
@@ -159,6 +163,11 @@ function animalMaterial(scene) {
         result*=1.-.26*dusk*membrane;
         result+=mix(vec3(.054,.075,.135)*night,vec3(.084,.041,.019),dusk)
           *(.24+.76*skyLight)*(.05+.95*edge)*(1.-.84*membrane);
+      }
+      if(kind<2.5 && rainFilm>.002){
+        float film=rainFilm*(.63+.37*sky);
+        result*=1.-.23*film;
+        result+=film*(.20*sun*pow(gloss,44.)+.10*ambient*edge);
       }
       gl_FragColor=vec4(result,1.);
       #include <colorspace_fragment>

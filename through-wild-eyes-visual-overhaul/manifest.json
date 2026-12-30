@@ -1,5 +1,5 @@
 {
- "build": "db03ddcba6",
+ "build": "d7c3a7a404",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -52,6 +52,8 @@
   "js/ronin-vegetation/understorey.js",
   "js/ronin-wildlife/anatomy.js",
   "js/ronin-wildlife/contact.js",
+  "js/ronin-wildlife/exposure.js",
+  "js/ronin-wildlife/forage.js",
   "js/ronin-wildlife/fox-limb.js",
   "js/ronin-wildlife/fox-motion.js",
   "js/ronin-wildlife/roost.js",

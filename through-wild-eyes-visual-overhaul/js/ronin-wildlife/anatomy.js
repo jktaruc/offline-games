@@ -155,7 +155,49 @@ export function coverts(closed, opening, ruffle) {
   closed.visible = amount > .002;
   closed.scale.set(.47 + .53 * amount + .035 * ruffle, .61 + .39 * amount, .44 + .56 * amount);
 }
-export function foldHand(arm, hand, opening, side) {
+// Two relative poses on the already batched flight feathers. The base of
+// each vane stays seated at the wrist. Long outer tips flex the most.
+// Only player wings use the extra position samples. No per-frame uploads.
+function flightVanes(hand) {
+  const vanes=[];
+  hand.traverse(o=>{
+    if(!o.isMesh || o.isSkinnedMesh)return;
+    const g=o.geometry;
+    if(g.morphAttributes.position)return;
+    const p=g.attributes.position;
+    let length=.001;
+    for(let i=0;i<p.count;i++) length=max(length,Math.hypot(p.getX(i),p.getZ(i)));
+    const flex=new T.BufferAttribute(new Float32Array(p.count*3),3);
+    const fan=new T.BufferAttribute(new Float32Array(p.count*3),3);
+    flex.name='Tip load'; fan.name='Primary overlap';
+    for(let i=0;i<p.count;i++) {
+      const x=p.getX(i), z=p.getZ(i);
+      const w=min(1,max(0,(x-.008)/length));
+      const theta=-.34*w*w*z/length;
+      const c=cos(theta)-1,s=sin(theta);
+      // Cup the pressure side and flex the tips. Rotate the outermost
+      // feathers toward the centre of the fan on the return stroke.
+      flex.setXYZ(i,-.009*x*w,.119*x*w*(1-.24*z/length),.021*w*z);
+      fan.setXYZ(i,c*x-s*z,.026*w*z,c*z+s*x);
+    }
+    g.morphTargetsRelative=true;
+    g.morphAttributes.position=[flex,fan];
+    o.updateMorphTargets();
+    vanes.push(o);
+  });
+  return vanes;
+}
+
+export function foldHand(arm, hand, opening, side, load, gust=0) {
+  if (load !== undefined) {
+    const vanes = hand._flightVanes ||= flightVanes(hand);
+    const travel=4*opening*(1-opening);
+    for (const vane of vanes) {
+      const poses=vane.morphTargetInfluences;
+      poses[0]=max(-1,min(1,opening*(load+gust*.14)+.53*travel));
+      poses[1]=min(1,.82*travel+.33*max(0,-load)*opening);
+    }
+  }
   const width = ease(opening / .41);
   arm.visible = opening > .002;
   arm.scale.y = .21 + .79 * width;

@@ -1,6 +1,6 @@
-import { observer } from './ronin-wildlife/stance.js?v=db03ddcba6';
-import { footSupport } from './ronin-wildlife/contact.js?v=db03ddcba6';
-import { contactFrame } from './ronin-wildlife/contact.js?v=db03ddcba6';
+import { observer } from './ronin-wildlife/stance.js?v=d7c3a7a404';
+import { footSupport } from './ronin-wildlife/contact.js?v=d7c3a7a404';
+import { barkSupport } from './ronin-wildlife/contact.js?v=d7c3a7a404';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -673,36 +673,36 @@ export class Animal {
       const sidle=Math.max(-.45,Math.min(.45,(along-(this.lastAlong??along))/Math.max(.001,dt)));
       this.lastAlong=along;
       m.root.rotation.set(0, this.yaw, 0);
-      return m.pose({ dt, time: this.t, contact: footSupport(this), mode: this.state, rest, sidle, hop:this.hop ? Math.sin(Math.PI*this.hop.t) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? gaze * 0.6 : 0 });
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact: footSupport(this), mode: this.state, rest, sidle, hop:this.hop ? Math.sin(Math.PI*this.hop.t) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? gaze * 0.6 : 0 });
     }
     if (sp === 'kookaburra') {
       const mode = this.state === 'perch' ? 'perch' : this.state === 'ground' ? 'ground' : this.state === 'pounce' ? 'dive' : 'fly';
       m.root.rotation.set(0, this.yaw, 0);
-      return m.pose({ dt, time: this.t, contact: footSupport(this), mode, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: mode === 'fly' || mode === 'dive' ? this.pitch : 0, first: firstPerson,
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact: footSupport(this), mode, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: mode === 'fly' || mode === 'dive' ? this.pitch : 0, first: firstPerson,
         walk: mode === 'ground' ? this.walk : 0, call: this.call, watch: this.watch || 0, bash: !!this.bashing, feed: this.feedAnim || 0, look: mode === 'perch' || mode === 'ground' ? gaze * 0.6 : 0 });
     }
     if (sp === 'waterdragon') {
       const mode = this.state === 'perch' ? 'perch' : this.state === 'climb' ? 'climb' : this.state === 'swim' ? 'swim' : 'ground';
       m.root.rotation.set(0, this.yaw, 0);
-      return m.pose({ dt, time: this.t, contact: footSupport(this), mode, walk: mode === 'swim' ? this.speed : mode === 'ground' ? this.walk : 0, climbV: mode === 'climb' ? this.climbV * Math.sign(this.lastClimbY || 1) : 0, submerged: !!this.submerged,
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact: footSupport(this), mode, walk: mode === 'swim' ? this.speed : mode === 'ground' ? this.walk : 0, climbV: mode === 'climb' ? this.climbV * Math.sign(this.lastClimbY || 1) : 0, submerged: !!this.submerged,
         bask: this.basking ? 1 : 0, call: this.call, feed: this.feedAnim || 0, look: gaze * 0.6, first: firstPerson });
     }
     if (sp === 'possum') {
       const mode = this.denned ? 'den' : this.hop && !this.hop.walk ? 'leap' : this.state === 'perch' ? 'branch' : this.state === 'climb' ? 'climb' : 'ground';
       m.root.rotation.set(mode === 'branch' ? this.slope || 0 : 0, this.yaw, 0, 'YXZ');
       const climbV = mode === 'climb' ? this.climbV * Math.sign(this.lastClimbY || 1) : 0;
-      return m.pose({ dt, time: this.t, contact: footSupport(this), mode, walk: mode === 'climb' ? 0 : this.walk, climbV, feed: this.feedAnim || 0, call: this.call, look: gaze * 0.6, first: firstPerson });
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact: footSupport(this), mode, walk: mode === 'climb' ? 0 : this.walk, climbV, feed: this.feedAnim || 0, call: this.call, look: gaze * 0.6, first: firstPerson });
     }
     if (sp === 'ibis') {
       const mode = this.state === 'perch' ? 'perch' : this.state === 'ground' ? 'ground' : 'fly';
       m.root.rotation.set(0, this.yaw, 0);
-      return m.pose({ dt, time: this.t, contact: footSupport(this), mode, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: mode === 'fly' ? this.pitch : 0, first: firstPerson,
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact: footSupport(this), mode, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: mode === 'fly' ? this.pitch : 0, first: firstPerson,
         walk: mode === 'ground' ? this.walk : 0, feed: this.feedAnim || 0, call: this.call, look: mode !== 'fly' ? gaze * 0.6 : 0 });
     }
     if (sp === 'duck') {
       const mode = this.state === 'swim' ? 'swim' : this.state === 'ground' ? 'ground' : 'fly';
       m.root.rotation.set(0, this.yaw, 0);
-      return m.pose({ dt, time: this.t, contact: footSupport(this), mode, flapping: this.flapping || (this.state === 'approach' && this.vy > 0.5), flare: this.flare, roll: this.roll, pitch: mode === 'fly' ? this.pitch : 0, first: firstPerson,
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact: footSupport(this), mode, flapping: this.flapping || (this.state === 'approach' && this.vy > 0.5), flare: this.flare, roll: this.roll, pitch: mode === 'fly' ? this.pitch : 0, first: firstPerson,
         walk: mode === 'ground' ? this.walk : 0, paddle: mode === 'swim' ? this.paddle : 0, feed: this.feedAnim || 0, call: this.call, look: mode !== 'fly' ? gaze * 0.6 : 0 });
     }
     // flying-fox: in flight the model origin is the body centre; hanging, its origin is the feet
@@ -712,12 +712,12 @@ export class Animal {
     return m.pose({
       dt, time: this.t, mode, speed: this.speed, flare: this.flare,
       wind: this.ai ? 0 : Math.hypot(this.env.wind?.x || 0, this.env.wind?.z || 0),
-      contact: mode === 'hang' ? contactFrame(this.site, this.yaw) : null,
+      contact: mode === 'hang' ? barkSupport(this) : null,
       flapping: this.flapping, spread: this.state === 'fly' || this.state === 'approach' ? 1 : 0,
       flip: this.flip, roll: this.roll, pitch: this.pitch, first: firstPerson,
       crawl: this.state === 'ground' ? this.walk : 0,
       climb: this.climbV * (this.ai ? 1 : Math.sign(this.lastClimbY || 1)),
-      look: this.state === 'hang' ? gaze * 0.5 : 0, chew: this.feedAnim || 0,
+      look: this.state === 'hang' ? gaze * 0.5 : 0, chew: this.feedAnim || 0, dayRoost: this.dayRoost,
     });
   }
 }

@@ -1,7 +1,7 @@
 // Small, pooled ground animals and nestlings. Static features at each joint
 // share vertex colours and a draw. Units before the existing prey scale are m.
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { contour, claw, patch } from './anatomy.js?v=db03ddcba6';
+import { contour, claw, patch } from './anatomy.js?v=d7c3a7a404';
 
 function batch() {
   const xyz = [],

@@ -1,6 +1,6 @@
-import { stance } from '../ronin-wildlife/stance.js?v=db03ddcba6';
-import { attention, contour, bindChain, claw } from '../ronin-wildlife/anatomy.js?v=db03ddcba6';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=db03ddcba6';
+import { stance } from '../ronin-wildlife/stance.js?v=d7c3a7a404';
+import { attention, contour, bindChain, claw } from '../ronin-wildlife/anatomy.js?v=d7c3a7a404';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=d7c3a7a404';
 // Eastern water dragon (Intellagama lesueurii lesueurii): original procedural model for Through Wild Eyes, in the same
 // style as the other animals (vertex-coloured shapes, one merged mesh per moving part).
 //
@@ -64,10 +64,19 @@ export function makeDragon(detail = 1) {
     [-.012,.003,.022,.021],[.006,0,.025,.024],[.024,-.006,.024,.021],
     [.036,-.01,.012,.01]],D,18),(_,x,y,z)=>mix(back(x,y,z),pale,(-y-.006)*46));
   for (let i = 0; i < 4; i++) spine(neck, 0, 0.02, 0.01 - i * 0.012, 0.016 - i * 0.002);
-  const skull=[[-.072,-.006,.004,.004],[-.064,-.003,.014,.009],[-.043,.001,.019,.015],
-    [-.029,.002,.022,.019],[-.012,.002,.026,.021],[.005,.001,.022,.017],[.016,0,.014,.015]];
-  part(head,contour(skull,D,28),(_,x,y,z)=>mix(mix(grey,pale,(-y-.004)*60),stripe,
-    z > -.034 && Math.abs(x) > .014 ? 1.32 - Math.abs(y - .0005 + z*.20)*145 : 0));
+  // Flatten the ventral half of the snout at the lip. Carry the
+  // cheek and throat behind the hinge rather than opening the skull.
+  const skull=[[-.072,-.006,.0002,.0003],[-.070,-.005,.008,.005],[-.063,-.003,.014,.009],
+    [-.043,.001,.019,.015],[-.029,.002,.022,.019],[-.012,.002,.026,.021],[.005,.001,.022,.017],[.016,0,.014,.015]];
+  const upper=contour(skull,D,28), lip=upper.attributes.position;
+  for(let i=0;i<lip.count;i++){
+    const z=lip.getZ(i), y=lip.getY(i);
+    if(y<-.008)lip.setY(i,y+(-.008-y)*Math.min(1,Math.max(0,(-z-.016)/.02)));
+  }
+  upper.computeVertexNormals();
+  part(head,upper,(_,x,y,z,ny)=> z<-.037 && ny<-.83 ? C(0x572d24) :
+    mix(mix(grey,pale,(-y-.004)*60),stripe,
+      z > -.034 && Math.abs(x) > .014 ? 1.32 - Math.abs(y - .0005 + z*.20)*145 : 0));
   const eyes=group(head,0,.007,-.032);
   for(const side of [-1,1]){
     oval(eyes,C(0xbe8738),side*.020,0,0,.004,.005,.005,eyeMat,.83);
@@ -81,11 +90,21 @@ export function makeDragon(detail = 1) {
       tube(head,pale,[[side*.019,-.001,-.04],[side*.022,-.002,-.029],[side*.025,-.004,-.016]],.0013);
     }
     tube(head,olive,[[.019*side,.009,-.042],[.021*side,.013,-.033],[.022*side,.011,-.024]],.0022);
-    tube(head,dark,[[side*.006,-.009,-.07],[side*.014,-.009,-.051],[side*.021,-.009,-.021]],.0008);
+    tube(head,dark,[[side*.006,-.008,-.070],[side*.014,-.008,-.061],[side*.018,-.008,-.044],[side*.020,-.008,-.027]],.00055);
     if(D>.65) for(let i=0;i<3;i++)
       tube(neck,olive,[[.019*side,.012,.01-i*.005],[.024*side,-.002,.006-i*.005],[.018*side,-.013,.009-i*.005]],.0012);
   }
-  const jaw = group(head, 0, -0.008, -0.01); oval(jaw, (x, y) => mix(pale, red, 0.15), 0, -0.003, -0.03, 0.017, 0.007, 0.036);
+  // The broad ramus stays buried in the cheek at maximum gape.
+  // A narrowing chin and a darker oral surface meet the fixed upper lip.
+  const jaw = group(head, 0, -.008, -.018);
+  jaw.name='Mandible';
+  const lower=contour([[-.053,-.001,.0001,.0001],[-.05,-.0018,.009,.002],
+    [-.041,-.0025,.014,.0034],[-.025,-.003,.0185,.005],[-.009,-.0035,.021,.007],
+    [.003,-.003,.022,.009],[.016,-.003,.016,.006],[.019,0,.009,.004]],D,22);
+  part(jaw,lower,(_,x,y,z,ny)=> {
+    if(z<-.006 && ny>.52)return mix(C(0x6d362c),red,Math.max(0,1-Math.abs(x)*85)*.62);
+    return mix(mix(olive,pale,(-y-.0004)*146),grey,(z+.025)*38);
+  });
   // ---- legs: sprawling, with long clawed toes
   const legs = [];
   for (const [x, z, front] of [[-0.03, -0.06, 1], [0.03, -0.06, 1], [-0.03, 0.055, 0], [0.03, 0.055, 0]]) {
@@ -187,7 +206,7 @@ export function makeDragon(detail = 1) {
     body.position.y -= .005*f.resting;
     body.scale.x = 1+.035*f.stretch;
     body.scale.y=1+.025*f.breath;
-    jaw.rotation.x = s.feed ? Math.max(0, sin(s.time * 12)) * 0.3 : 0;
+    jaw.rotation.x = -(s.feed || 0) * (.036 + .144 * Math.max(0, sin(s.time * 12)));
     if (D>.65) plant(s);
     head.visible = !s.first;
   }

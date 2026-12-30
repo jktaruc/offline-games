@@ -1,4 +1,4 @@
-import { attention, contour, guardHairs } from '../ronin-wildlife/anatomy.js?v=db03ddcba6';
+import { attention, contour, guardHairs } from '../ronin-wildlife/anatomy.js?v=d7c3a7a404';
 // Pacific black duck (Anas superciliosa): original procedural model for Through Wild Eyes, built in the same style
 // as the cockatoo (vertex-coloured surfaces merged into one mesh per moving part, lit by the park's sun and sky).
 //
@@ -272,17 +272,35 @@ export function makeDuckling(detail = .6, sibling = null) {
       Math.abs(x)>.023 && Math.cos(133*z-.7)>.13?buff:brown;
     add(contour(back,detail,22),(_,x,y,z)=>down(x,y,z));
     guardHairs((_,g,tone)=>add(g,tone),null,back,92,.0018,down);
+    const firstWeb=positions.length/3;
     for(const side of [-1,1]){
       const web=contour([[-.024,.004,.003,.001],[-.018,.005,.009,.002],[-.003,.005,.005,.002],
         [.004,.008,.003,.005],[.008,.014,.002,.002]],.6,10);
       add(web.translate(side*.014,0,0),()=>bill);
     }
+    const endWeb=positions.length/3;
     // A downy throat overlaps the breast throughout the tracking arc.
     const throat=contour([[-.019,0,.001,.001],[-.013,0,.015,.016],
       [.002,.002,.018,.019],[.017,.004,.014,.014],[.023,.004,.001,.001]],1.25,14);
     throat.rotateX(-Math.PI/2).translate(0,.045,-.029);
     add(throat,(_,x,y,z)=>z<-.028?cream:brown);
-    finish();
+    const torso=finish(), geometry=torso.geometry;
+    const pos=geometry.attributes.position;
+    const targets=['Stride','Left web','Right web','Paddle'].map(name=>{
+      const delta=new T.BufferAttribute(new Float32Array(pos.count*3),3);
+      delta.name=name;
+      return delta;
+    });
+    for(let i=firstWeb;i<endWeb;i++){
+      const side=Math.sign(pos.getX(i));
+      const w=1-THREE.MathUtils.smoothstep(pos.getY(i),.006,.016);
+      targets[0].setZ(i,side*.014*w);
+      targets[side<0?1:2].setY(i,.011*w);
+      targets[3].setXYZ(i,.001*side*w,-.018*w,(.008-pos.getZ(i))*.7*w);
+    }
+    geometry.morphTargetsRelative=true;
+    geometry.morphAttributes.position=targets;
+    torso.updateMorphTargets();
     const skull=[[-.025,-.004,.0001,.0001],[-.022,-.004,.012,.01],[-.017,.001,.019,.016],[.001,.003,.023,.021],
       [.016,-.001,.021,.02],[.024,-.007,.01,.012],[.025,-.008,.001,.001]];
     const mask=(x,y,z)=>y>.013+.002*Math.sin(250*z) ? dark :
@@ -299,13 +317,21 @@ export function makeDuckling(detail = .6, sibling = null) {
     head.position.set(0,.062,-.033);
   }
   const { sin, abs, min } = Math;
-  let turn = 0;
+  let turn = 0, phase = null;
   function pose(s) {
     const t=s.time+(s.phase||0), wet=s.mode==='swim';
     const effort=min(1,(s.walk||0)*4);
-    const wake=wet ? .003*sin(t*3.1) : .006*abs(sin(t*18))*effort;
+    if(phase===null)phase=s.phase||0;
+    phase=(phase+(s.dt||0)*(wet ? 4.3+Math.min(10,(s.walk||0)*9) : 2*Math.PI*Math.min(8,(s.walk||0)/.064)))%(Math.PI*2);
+    const feet=body.children[0].morphTargetInfluences;
+    const step=sin(phase)*(wet ? .32+.68*effort : effort);
+    feet[0]=Math.cos(phase)*(wet?.4+.6*effort:effort);
+    feet[1]=Math.max(0,-step);
+    feet[2]=Math.max(0,step);
+    feet[3]=+wet;
+    const wake=wet ? .003*sin(t*3.1) : .002*abs(step);
     body.position.y=(wet?-.012:0)+wake;
-    body.rotation.set(wet?.05*sin(t*2.3):0,0,wet?.04*sin(t*1.9):.12*sin(t*18)*effort);
+    body.rotation.set(wet?.05*sin(t*2.3):0,0,wet?.04*sin(t*1.9):.12*step);
     const target=T.MathUtils.clamp(s.look||0,-.85,.85);
     turn+=(target-turn)*(1-Math.exp(-7*(s.dt||1/30)));
     head.rotation.set(-.08-body.rotation.x+.035*sin(t*3),turn+.09*sin(t*2.2),-.67*body.rotation.z);
