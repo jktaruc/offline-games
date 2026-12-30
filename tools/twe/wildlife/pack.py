@@ -13,13 +13,18 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from serve import LAB, stage
+from serve import BASE, LAB, ROOT, stage
 
 
-def make(destination):
+def make(destination, baseline=BASE):
+    # Only archive a locally available commit. Display the resolved identity
+    # so a branch name cannot silently change the meaning of a saved plate.
+    commit = subprocess.check_output(
+        ['git', 'rev-parse', '--verify', '--end-of-options', baseline + '^{commit}'],
+        cwd=ROOT, text=True).strip()
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
-        stage(root)
+        stage(root, commit)
         atlas = (root / 'lab/wildlife.webp').read_bytes()
         modules = {}
         for version in ('baseline', 'wildlife'):
@@ -53,6 +58,8 @@ def make(destination):
         assert 'fetch(dir' not in script and '</script' not in script.lower()
         license_text = html.escape((root / 'parramatta-park-v3/js/vendor/THREE_LICENSE').read_text())
         template = (LAB / 'index.template').read_text()
+        template = template.replace('<h1>Wildlife Lab</h1>',
+                                    f'<h1>Wildlife Lab</h1><small>Baseline · {commit[:7]}</small>')
         template = template.replace('<a href="../through-wild-eyes-wildlife/">Play private build ↗</a>',
                                     '<details><summary>Three.js licence</summary>' + license_text + '</details>')
         data = base64.b64encode(atlas).decode('ascii')
@@ -65,4 +72,7 @@ def make(destination):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
-    make(parser.parse_args().output)
+    parser.add_argument('--baseline', default=BASE,
+                        help='Local source revision for the left model in the paired view')
+    args = parser.parse_args()
+    make(args.output, args.baseline)

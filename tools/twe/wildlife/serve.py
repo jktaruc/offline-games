@@ -13,7 +13,7 @@ BASE = '73e82d7ebb4948286390a6e981e2fce1c27dcf2c'
 GAME = 'through-wild-eyes-definitive'
 
 
-def stage(root):
+def stage(root, baseline=BASE):
     # Use the real offline build script on namespaced copies. Keep the lab
     # outside the worker scope and out of the manifest.
     (root / 'parramatta-park-v3').symlink_to(ROOT / 'parramatta-park-v3')
@@ -23,7 +23,7 @@ def stage(root):
     for label in ['baseline', 'wildlife']:
         game = root / GAME
         if label == 'baseline':
-            with subprocess.Popen(['git', 'archive', BASE, GAME], cwd=ROOT, stdout=subprocess.PIPE) as git:
+            with subprocess.Popen(['git', 'archive', baseline, GAME], cwd=ROOT, stdout=subprocess.PIPE) as git:
                 subprocess.run(['tar', '-x', '-C', root], stdin=git.stdout, check=True)
             if git.returncode:
                 raise RuntimeError('Fetch the Definitive baseline before running this lab')

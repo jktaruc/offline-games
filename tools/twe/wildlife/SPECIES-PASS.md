@@ -1,9 +1,11 @@
 # Through Wild Eyes • Wildlife inspection build
 
+The [field review](FIELD-REVIEW.md) records the subsequent private revisions and new WebKit coverage. The instructions below document the published build. Use source `2f4e8b2` to reproduce that earlier snapshot.
+
 The source worktree starts at integration commit `9e4eb075749bb05e9e4b0c3ba50df30a5ef62bcf`.
 The lab's original camera subject comes from `73e82d7ebb4948286390a6e981e2fce1c27dcf2c`.
 The dedicated preview worktree starts at `842e64b40afc1ba9a4d4efff0511a2b4abcdb4e5`.
-The proposed Pages snapshot is `adb1e7397148681fa1af1fc3bd7bb3fb28ce8c92`, build `2b2dc7beaf`. Only the visual overhaul preview directory changes in this snapshot.
+The published Pages snapshot is `adb1e7397148681fa1af1fc3bd7bb3fb28ce8c92`, build `2b2dc7beaf`. Only the visual overhaul preview directory changes in this snapshot.
 
 ## Where to look
 
@@ -86,6 +88,6 @@ git -C ../twe-reproduction diff --cached --exit-code adb1e7397148681fa1af1fc3bd7
 
 ### Acceptance status
 
-See [measurements and test coverage](VALIDATION.md) for results and limits. No species has completed its full sequence of field photograph and motion comparisons. The reference links in [the benchmark notes](README.md) are research leads. No external field recording was bundled or used as evidence. Check the anatomy, capture date, viewpoint, licence and source for each comparison before signing off. No live-animal comparison can be inferred from matching old screenshots.
+See [measurements and test coverage](VALIDATION.md) for the earlier tests. The [subsequent field review](FIELD-REVIEW.md) compares all seven playable species with photographs and motion footage, credits the source media and separates private model changes from the published preview. Hardware and final art acceptance remain open.
 
 Targets iPad mini 4; physical-device testing pending. Check iPadOS 15.8.x Safari, Android Chrome, a recent tablet and a capable desktop on the same route. Include a sustained 15-minute thermal run, GPU utilization, VRAM and process memory, 30/60 FPS targets, touch and interruption, installed offline reopening, low-memory recovery and two-tab service worker activation. Keep production unchanged until visual and performance acceptance.

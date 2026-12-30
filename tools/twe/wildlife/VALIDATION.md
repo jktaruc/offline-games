@@ -1,5 +1,7 @@
 # Wildlife review • Results and remaining checks
 
+For newer evidence, see the [field review and WebKit results](FIELD-REVIEW.md). The network restrictions and pending reference comparisons below refer to the earlier run.
+
 The original game was pinned at `73e82d7`. The follow-up starts from integration `9e4eb07`. The runtime source is `7f58a26` (Definitive test build `99b99ee52a`). The scoped preview candidate is `adb1e73`, build `2b2dc7beaf`. The review and tests are separate from the game payload. See [the species assessment](SPECIES-PASS.md) for individual changes, asset provenance and integration.
 
 ## What the renders show
