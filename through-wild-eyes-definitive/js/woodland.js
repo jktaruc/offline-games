@@ -38,7 +38,7 @@ export function woodland(W) {
     trees: trees.list,
   });
   const field = { map, height, water: W.waterLevel, mask: W.splat };
-  const releaseLight = groundLight(
+  const contact = groundLight(
     THREE,
     map,
     [
@@ -51,7 +51,7 @@ export function woodland(W) {
   const canopy = prepareCanopy(THREE, trees, profile, wind);
   const layers = { ...grassLayers(THREE, profile, wind), ...herbs(THREE, profile, wind) };
   const detail = roots(THREE, scene, trees.list, field, profile, canopy.bark);
-  const system = scatter(THREE, { scene, field, profile, layers, detail });
+  const system = scatter(THREE, { scene, field, profile, layers, detail, contact });
   return {
     ...system,
     field,
@@ -65,7 +65,7 @@ export function woodland(W) {
       visible.dispose();
       system.dispose();
       canopy.dispose();
-      releaseLight();
+      contact.dispose();
     },
   };
 }

@@ -4,33 +4,40 @@ import { addMotion } from './grass.js';
 
 function frond(ctx) {
   const r = random(290);
-  ctx.strokeStyle = '#a9ab5a';
-  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#bcba71';
+  ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.moveTo(256, 512);
-  ctx.lineTo(256, 12);
+  ctx.lineTo(256, 20);
   ctx.stroke();
-  for (let j = 0; j < 23; j++) {
-    const t = j / 23;
-    const y = 461 - 410 * t;
-    const w = 195 * Math.pow(Math.sin(0.67 + t * 2.42), 0.8);
+  for (let j = 0; j < 18; j++) {
+    const t = j / 18,
+      y = 452 - 417 * t;
+    const reach = 216 * Math.sin(0.84 + t * 2.3) ** 0.82;
     for (const side of [-1, 1]) {
-      const shade = 31 + 10 * t + 9 * r();
-      const col = 'hsl(' + (77 + 12 * r()) + ',36%,' + shade + '%)';
-      const len = w * (0.87 + 0.28 * r());
-      leaflet(ctx, 256, y + side * 3, side * len, -(26 + len * 0.36), 9 + 5 * r(), side * 11, col);
-      for (let n = 1; n < 10; n++) {
-        const q = n / 10;
-        const x = 256 + side * len * q;
-        const v = y + side * 3 - (26 + len * 0.36) * q + 30 * q * (1 - q);
-        leaflet(ctx, x, v, side * len * 0.11, -10, 3, 2, col);
+      const dx = side * reach * (0.83 + 0.2 * r()),
+        dy = -22 - Math.abs(dx) * 0.29;
+      const sy = y + side * 4;
+      const hue = 94 + 12 * r() - 9 * t;
+      const lum = 29 + 12 * t + 8 * r();
+      const col = (offset) => 'hsl(' + hue + ',32%,' + (lum + offset) + '%)';
+      leaflet(ctx, 256, sy, dx, dy, 6, -6, col(7));
+      const n = Math.ceil(Math.abs(dx) * 0.077);
+      for (let i = 0; i < n; i++) {
+        const q = (i + 0.4) / n,
+          x = 256 + dx * q,
+          v = sy + dy * q - 16 * q * (1 - q);
+        const l = (1 - q * q) * 19 + 4;
+        leaflet(ctx, x, v, side * l * 0.46, -l, 6, -2, col(r() * 8));
+        leaflet(ctx, x, v, side * l * 0.87, l * 0.56, 7, 1, col(-r() * 9));
       }
     }
   }
+  leaflet(ctx, 256, 48, 3, -46, 10, -2, '#a7bb62');
 }
 function fans(T, shrub, low) {
   const r = random(shrub ? 82 : 821),
-    n = low ? 6 : shrub ? 8 : 11;
+    n = low ? 6 : shrub ? 8 : 12;
   const pts = [],
     uv = [],
     idx = [],
@@ -40,19 +47,20 @@ function fans(T, shrub, low) {
       c = Math.cos(a),
       s = Math.sin(a),
       tall = j / n,
-      h = 0.62 + 0.42 * r(),
-      reach = shrub ? 0.5 : 0.99 - 0.72 * tall;
+      h = 0.65 + 0.35 * r(),
+      reach = shrub ? 0.5 : 1.09 - 0.71 * tall,
+      twist = r() * 0.96 - 0.48;
     for (let i = 0; i <= 4; i++) {
       const t = i / 4,
         d = reach * t ** 1.26,
-        y = shrub ? t * h * 1.22 : h * (1.58 * t - (1.17 - 0.75 * tall) * t * t);
-      const w = (shrub ? 0.32 : 0.21) * h;
+        y = shrub ? t * h * 1.22 : h * (1.66 * t - (1.42 - 0.86 * tall) * t * t);
+      const w = (shrub ? 0.32 : 0.19) * h;
       const k = pts.length / 3;
       for (const sign of [-1, 1]) {
-        pts.push(c * d - s * w * sign, y + sign * t * 0.043, s * d + c * w * sign);
+        pts.push(c * d - s * w * sign, y + sign * t * twist * w, s * d + c * w * sign);
         uv.push((sign + 1) * 0.5, t);
-        const v = (0.56 + 0.57 * t) * (0.8 + 0.31 * tall);
-        colors.push(v, v, v * 0.94);
+        const v = (0.33 + 1.01 * t) * (0.79 + 0.68 * tall);
+        colors.push(v * (0.78 + 0.3 * t), v, v * (0.96 - 0.25 * t));
       }
       if (i) idx.push(k - 2, k - 1, k, k, k - 1, k + 1);
     }
@@ -154,7 +162,7 @@ export function herbs(T, profile, wind) {
     }
     const mat = new T.MeshLambertMaterial({
       map,
-      alphaTest: 0.33,
+      alphaTest: 0.27,
       vertexColors: true,
       side: T.DoubleSide,
     });
@@ -189,9 +197,21 @@ export function herbs(T, profile, wind) {
       4,
     ],
   ]);
-  const stone = new T.DodecahedronGeometry(0.53);
-  stone.scale(1, 0.52, 0.78);
-  const rough = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1, flatShading: true });
+  const stone = new T.IcosahedronGeometry(0.53, 1);
+  const points = stone.attributes.position,
+    colors = [];
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i),
+      y = points.getY(i),
+      z = points.getZ(i);
+    const grit = Math.sin(x * 41 + y * 71 + z * 37);
+    points.setXYZ(i, x * (1 + 0.21 * grit), y * 0.58 + grit * 0.046, z * 0.78);
+    const value = (0.56 + y * 0.85) * (0.78 + grit * 0.25);
+    colors.push(value, value * (1 + 0.16 * grit), value * 0.86);
+  }
+  stone.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  stone.computeVertexNormals();
+  const rough = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true });
   layers.stick = [twig, rough, Math.ceil(n * 0.23)];
   layers.stone = [stone, rough, Math.ceil(n * 0.18)];
   return layers;
@@ -202,11 +222,19 @@ export function herbs(T, profile, wind) {
 export function roots(T, scene, trees, field, profile, bark) {
   const mat = new T.MeshStandardMaterial({
     map: bark,
-    color: 0x988257,
+    color: 0xd8cdbe,
     roughness: 1,
     side: T.DoubleSide,
     vertexColors: true,
   });
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `
+    vec4 barkPatch=texture2D(map,vMapUv);
+    diffuseColor.rgb*=mix(barkPatch.rgb,vec3(.14,.20,.051)*(.6+2.*barkPatch.g),smoothstep(.44,.66,barkPatch.a));`,
+    );
+  };
   const mesh = new T.Mesh(new T.BufferGeometry(), mat);
   mesh.name = 'Exposed roots';
   mesh.receiveShadow = true;
@@ -228,17 +256,33 @@ export function roots(T, scene, trees, field, profile, bark) {
         for (let k = 0; k < n; k++) {
           const path = [],
             a = k * 2.4 + r() * 0.57,
-            len = w * (2.5 + 1.6 * r());
+            len = w * (2.65 + 1.55 * r());
           for (let i = 0; i <= 5; i++) {
             const t = i / 5,
               ang = a + r() * 0.24;
             const u = tree.x + Math.sin(ang) * len * t,
               v = tree.z + Math.cos(ang) * len * t;
+            if (
+              i > 1 &&
+              !field.map.zones[Math.floor(v - field.map.z0) * field.map.width + Math.floor(u - field.map.x0)]
+            )
+              break;
             const y = field.height(u, v);
             if (!Number.isFinite(y) || y < field.water) break;
-            path.push([u, y + w * (0.96 * (1 - t) ** 6 - 0.045), v, w * (0.54 * (1 - t) ** 2 + 0.04)]);
+            path.push([
+              u,
+              y + w * (1.1 * (1 - t) ** 5 - 0.035 + (0.11 - 0.07 * r()) * Math.sin(t * 3.14)),
+              v,
+              w * (0.59 * (1 - t) ** 1.62 + 0.034),
+            ]);
           }
-          if (path.length >= 2) sections.push([path, 6]);
+          // If a path or water cuts a root short, taper it underground.
+          if (path.length >= 3) {
+            const tip = path[path.length - 1];
+            tip[1] = field.height(tip[0], tip[2]) - 0.05 * w;
+            tip[3] = 0.024 * w;
+            sections.push([path, profile.simple ? 5 : 9]);
+          }
         }
       }
       mesh.geometry.dispose();

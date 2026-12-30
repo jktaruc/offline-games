@@ -1,7 +1,17 @@
 // All coordinates are in metres. No world, character or camera globals.
 export const PRESETS = {
-  low: { simple: true, radius: 10, near: 4, density: 2.3, herbs: 0.12, debris: 0.66, wind: 0.34, card: 256 },
-  medium: { radius: 15, near: 7, density: 7.8, herbs: 0.41, debris: 3.2, wind: 0.7, card: 512 },
+  low: {
+    mobile: true,
+    simple: true,
+    radius: 10,
+    near: 4,
+    density: 2.3,
+    herbs: 0.12,
+    debris: 0.66,
+    wind: 0.34,
+    card: 256,
+  },
+  medium: { mobile: true, radius: 15, near: 7, density: 7.8, herbs: 0.41, debris: 3.2, wind: 0.7, card: 512 },
   high: { radius: 20, near: 9, density: 10, herbs: 0.54, debris: 4.1, wind: 1, card: 512 },
   ultra: { radius: 25, near: 12, density: 13, herbs: 0.64, debris: 4.8, wind: 1, card: 512 },
 };
@@ -167,16 +177,23 @@ export function tile(field, p, i, j) {
     const layer = bank ? 'sedge' : clump ? 'tussock' : 'blade';
     items.push({ x, y, z, rot, layer, h, w: h * (0.85 + 0.35 * u), lod, shade, dry });
   });
-  scatter(p.herbs, 9104, (s, u, v, rot, lod) => {
-    if (!s.bank && (s.shade < 0.19 || u > s.shade * 1.28 || s.cover < 0.16)) return;
-    const h = (s.bank ? 0.56 : 0.46) * (0.6 + v * 0.87);
-    items.push({ ...s, layer: !p.simple && v > 0.81 ? 'shrub' : 'fern', rot, lod, h, w: h });
+  scatter(p.herbs * (p.simple ? 1 : 1.85), 9104, (s, u, v, rot, lod) => {
+    if (!s.bank && (s.shade < 0.16 || u > s.shade * (s.cover > 0.35 ? 1.74 : 0.72))) return;
+    const h = (s.bank ? 0.59 : 0.51) * (0.58 + v * 0.91);
+    items.push({
+      ...s,
+      layer: !p.simple && v > 0.88 ? 'shrub' : 'fern',
+      rot,
+      lod,
+      h,
+      w: h * (1.05 + 0.28 * u),
+    });
   });
   scatter(p.debris, 5810, (s, u, v, rot, lod) => {
     if (s.shade < 0.1 || u > s.shade * 1.3) return;
     const layer = p.simple ? 'litter' : v < 0.12 ? 'stick' : v < 0.2 ? 'stone' : 'litter';
-    const h = (0.5 + v * 0.68) * (layer === 'stone' ? 0.22 : layer === 'stick' ? 0.72 : 0.29);
-    items.push({ ...s, layer, h, w: h, rot, lod, dry: v < 0.56 });
+    const h = (0.5 + v * 0.68) * (layer === 'stone' ? 0.37 : layer === 'stick' ? 0.72 : 0.29);
+    items.push({ ...s, layer, h, w: h, rot, lod, dry: layer === 'litter' && v < 0.56 });
   });
   return items;
 }

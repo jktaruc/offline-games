@@ -21,7 +21,7 @@ export function addMotion(mat, wind, profile, scale) {
         `#include <begin_vertex>
         vec3 base=instanceMatrix[3].xyz;
         // Thin the nearest foliage at low eye heights.
-        transformed*=smoothstep(.19,.87,distance(cameraPosition,base));
+        transformed*=smoothstep(.22,${scale < 0.2 ? '1.42' : '.87'},distance(cameraPosition,base));
         float t=uv.y;
         float wave=rvWind(base.xz);
         float leaf=sin(rvTime*3.7+dot(base.xz,vec2(2.3,1.4))+position.x*3.8+position.z*4.);
@@ -56,15 +56,15 @@ function blades(T, kind, n, segments) {
       s = Math.sin(a),
       c = Math.cos(a);
     const len = 0.66 + 0.56 * r(),
-      arc = kind === 'sedge' ? 0.12 + r() * 0.32 : 0.24 + 0.64 * r();
-    const width = (kind === 'sedge' ? 0.046 : 0.049) * (0.65 + 0.73 * r()) * (segments === 2 ? 1.35 : 1);
-    const spread = r() * (kind === 'blade' ? 0.41 : 0.12);
+      arc = kind === 'sedge' ? 0.12 + r() * 0.32 : 0.2 + 0.89 * r();
+    const width = (kind === 'sedge' ? 0.029 : 0.027) * (0.65 + 0.73 * r()) * (segments === 2 ? 1.35 : 1);
+    const spread = r() * (kind === 'blade' ? 0.66 : 0.23);
     const hue = 0.68 + 0.41 * r();
     for (let i = 0; i <= segments; i++) {
       const t = i / segments,
         w = width * (1 - t ** 1.5);
       const x = spread + arc * t * t,
-        y = len * t - (0.14 + 0.27 * arc) * t * t * t;
+        y = len * t - (0.1 + 0.39 * arc) * t * t * t;
       const tone = 0.28 + 0.9 * t;
       const j = pts.length / 3;
       for (const side of [-1, 1]) {
@@ -95,24 +95,24 @@ export function grassLayers(T, profile, wind) {
   const count = Math.ceil(profile.radius ** 2 * profile.density * 2.6);
   const low = profile.simple;
   return {
-    blade: [blades(T, 'blade', 1, 3), m, count],
+    blade: [blades(T, 'blade', low ? 1 : 3, 2), m, count],
     tussock: [blades(T, 'tussock', low ? 5 : 10, 3), m, Math.ceil(profile.near ** 2 * profile.density * 3)],
     sedge: [blades(T, 'sedge', low ? 4 : 9, 3), m, Math.ceil(count * 0.27)],
     distant: [blades(T, 'tussock', 3, 2), m, count],
   };
 }
 const colours = {
-  tussock: 0x859343,
+  tussock: 0x87994e,
   sedge: 0x809853,
-  blade: 0x9b9c59,
-  dry: 0xc29e5c,
+  blade: 0x99a862,
+  dry: 0xd8bc83,
   fern: 0xffffff,
   shrub: 0xe8efcf,
   stick: 0x64442f,
-  stone: 0x948877,
+  stone: 0x70624d,
   litter: 0xc8945f,
 };
-export function scatter(T, { scene, field, profile, layers, detail }) {
+export function scatter(T, { scene, field, profile, layers, detail, contact }) {
   const group = new T.Group(),
     batches = {},
     tiles = new Map(),
@@ -172,7 +172,13 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
     m.setMatrixAt(i, matrix);
     colour
       .setHex(colours[a.dry ? 'dry' : a.layer])
-      .multiplyScalar((0.81 + 0.34 * a.lod) * (1 - 0.28 * a.shade));
+      .multiplyScalar((0.84 + 0.48 * a.lod) * (1 - 0.33 * a.shade));
+    if (layer === 'fern') {
+      const lit = 0.53 + 1.05 * a.cover;
+      colour.r *= lit * (0.95 + 0.36 * a.lod);
+      colour.g *= lit;
+      colour.b *= lit * (1.12 - 0.55 * a.lod);
+    }
     m.setColorAt(i, colour);
   }
   const last = new T.Vector3(1e6, 0, 0),
@@ -181,6 +187,7 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
   function update(camera, visible = true, scale = 1, force = false) {
     const pos = camera.position;
     group.visible = visible;
+    contact?.setVisible(visible);
     if (!group.visible) {
       stats.visible = false;
       return;
@@ -250,6 +257,7 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
     }
     stats.tiles = tiles.size;
     detail?.update(camera);
+    contact?.rebuild(pos, batches);
     stats.rebuildMs = +(performance.now() - start).toFixed(2);
   }
   return {

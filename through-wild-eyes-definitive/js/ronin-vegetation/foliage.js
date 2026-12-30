@@ -1,4 +1,5 @@
 import { random, SPECIES } from './field.js';
+import { lattice, surfaceMap } from './surface.js';
 import { gust } from './grass.js';
 
 // Authored botanical silhouettes. Canvas art and mip levels are created once.
@@ -83,33 +84,26 @@ export function spray(ctx, shape, r) {
 }
 // Mottled bark grain with vertical scars. The same detail map is sampled
 // in local cylindrical coordinates on the existing bark and new buttresses.
-function grain(ctx) {
-  const r = random(894);
-  ctx.fillStyle = '#a4937d';
-  ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 3300; i++) {
-    const x = r() * 512,
-      y = r() * 512,
-      len = 8 + 180 * r(),
-      w = 0.6 + r() ** 5 * 24;
-    const colour = r() < 0.46 ? 'rgba(249,232,201,.26)' : 'rgba(55,38,28,.26)';
-    for (const dy of [-512, 0]) {
-      ctx.fillStyle = colour;
-      ctx.beginPath();
-      ctx.moveTo(x, y + dy);
-      ctx.bezierCurveTo(x + 4, y + dy + len * 0.24, x + w + 6, y + dy + len * 0.75, x + 5, y + dy + len);
-      ctx.bezierCurveTo(x + 4 - w, y + dy + len * 0.64, x - 4, y + dy + len * 0.18, x, y + dy);
-      ctx.fill();
-    }
-  }
-  for (let i = 0; i < 13500; i++) {
-    ctx.fillStyle = r() < 0.5 ? 'rgba(250,235,180,.22)' : 'rgba(35,26,17,.28)';
-    ctx.fillRect(r() * 512, r() * 512, r() * 2, 1 + r() * 5);
-  }
+function grain(T, profile) {
+  const n = lattice(981),
+    r = random(6852);
+  return surfaceMap(T, profile.card, null, (u, v, data, k) => {
+    // Displace narrow fibres around broader plates of shedding bark.
+    const warp = u + 0.068 * n(u, v, 6, 4) + 0.014 * n(u, v, 19, 12) + 0.005 * n(u, v, 89, 58);
+    const plate = n(warp, v, 15, 5);
+    const fibre = n(warp, v, 96, 22);
+    const vein = n(warp, v, 230, 63);
+    const crack = Math.max(0, 1 - Math.abs(plate - 0.48) * 16);
+    const value = 63 + 87 * plate + 81 * fibre + 69 * (vein - 0.5) - crack * 71 + 53 * (r() - 0.5);
+    data[k] = value;
+    data[k + 1] = value * 0.915;
+    data[k + 2] = value * (0.68 + 0.2 * plate);
+    data[k + 3] = 255 * (0.55 * n(u, v, 6, 7) + 0.24 * n(u, v, 23) + 0.13 * n(u, v, 79) + 0.08 * r());
+  });
 }
 
 export function prepareCanopy(T, trees, profile, wind) {
-  const bark = texture(T, profile.card, grain);
+  const bark = grain(T, profile);
   bark.wrapS = bark.wrapT = T.RepeatWrapping;
   const owned = [bark],
     restore = [];
@@ -153,7 +147,7 @@ export function prepareCanopy(T, trees, profile, wind) {
       leaf.dispose();
     });
     const map = texture(T, profile.card, (c) => spray(c, SPECIES[type].leaf, random(940 + type)));
-    if (profile.wind < 1) map.anisotropy = 1;
+    if (profile.mobile) map.anisotropy = 1;
     owned.push(map);
     for (const mat of [leaf, trunk]) {
       const foliage = mat === leaf,
@@ -220,14 +214,17 @@ export function prepareCanopy(T, trees, profile, wind) {
             .replace(
               '#include <map_fragment>',
               `#include <map_fragment>
-            vec2 bUV=vec2(atan(vWood.x,vWood.z)*.63662,vWood.y*.48);
-            vec3 grain=texture2D(rvBark,bUV).rgb;
-            vec3 scars=${profile.simple ? 'grain' : 'texture2D(rvBark,bUV*vec2(1.8,3.)+vec2(.27,.11)).rgb'};
-            float base=1.-smoothstep(.05,2.4,vWood.y);
-            diffuseColor.rgb*=mix(vec3(1.),vec3(.48,.46,.39)+grain*vec3(1.84,1.95,2.12),.64+.36*base);
-            diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.395,.31),base);
-            float moss=base*smoothstep(.32,.58,grain.g+scars.r*.52);
-            diffuseColor.rgb=mix(diffuseColor.rgb*(.72+scars.r*.84),vec3(.086,.11,.038),moss*.72);
+            vec2 bUV=vec2(atan(vWood.x,vWood.z)*.63662,vWood.y*.57);
+            vec4 detail=texture2D(rvBark,bUV);
+            vec3 grain=detail.rgb;
+            float base=1.-smoothstep(.1,2.5,vWood.y);
+            float fade=1.-smoothstep(1.5,6.,vWood.y);
+            vec3 wood=grain*(.59+.55*diffuseColor.rgb);
+            diffuseColor.rgb=mix(diffuseColor.rgb,wood,fade);
+            float moss=smoothstep(.52,.67,detail.a+base*.22-.18*vWood.y)*base;
+            vec3 velvet=vec3(.14,.179,.059)*(.42+grain.g*2.35);
+            diffuseColor.rgb=mix(diffuseColor.rgb,velvet,moss);
+            diffuseColor.rgb*=.48+.52*smoothstep(.12,.53,vWood.y);
             `,
             )
             .replace(
