@@ -1,4 +1,4 @@
-import { nestling } from './ronin-wildlife/small-animals.js?v=c0055f4023';
+import { nestling } from './ronin-wildlife/small-animals.js?v=db03ddcba6';
 // Companions and life events used by Life Story chapters. AI animals here use the same Animal controller and
 // movement components as the player; only the decision-making differs.
 //   Leader   a parent cockatoo that waits for you, then moves on through a list of stops (branch or ground)
@@ -9,7 +9,7 @@ import { nestling } from './ronin-wildlife/small-animals.js?v=c0055f4023';
 //   RingRun  a short agility course of rings between trees
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { makePerson, animatePerson } from '../../parramatta-park-v3/js/player.js';
-import { Animal, TREE_H, CROWN_R } from './movement.js?v=c0055f4023';
+import { Animal, TREE_H, CROWN_R } from './movement.js?v=db03ddcba6';
 
 const V = THREE.Vector3;
 const I0 = () => ({ x: 0, y: 0, flap: false, ascend: false, descend: false, lookX: 0, lookY: 0, zoom: 1 });
@@ -99,7 +99,20 @@ export function chickHeads(scene, hollow) {
     g.add(h);
   }
   g.position.copy(hollow.entrance); g.rotation.y = hollow.yaw + Math.PI; scene.add(g);
-  return { group: g, t: 0, update(dt, begging) { this.t += dt; g.children.forEach((c, i) => { c.rotation.x=.11*Math.sin(this.t*3+i*2.1); c.position.y = (i % 2 ? -0.01 : 0) + (begging ? Math.abs(Math.sin(this.t * 9 + i)) * 0.02 : 0); }); }, dispose() { scene.remove(g); } };
+  return {
+    group: g, t: 0,
+    update(dt, begging) {
+      this.t += dt;
+      g.children.forEach((c, i) => {
+        const phase = this.t*(8.3+i*.65) + i*2.4;
+        const reach = begging ? Math.max(0,Math.sin(phase)) : 0;
+        c.rotation.x = .11*Math.sin(this.t*3+i*2.1)+.23*reach;
+        c.position.y = (i % 2 ? -.01 : 0) + reach*.021;
+        c.children[0].rotation.x = -.51*reach;
+      });
+    },
+    dispose() { scene.remove(g); }
+  };
 }
 
 export class Hanger {

@@ -1,6 +1,6 @@
-import { stride } from '../ronin-wildlife/contact.js?v=c0055f4023';
-import { attention, contour, claw, bindChain } from '../ronin-wildlife/anatomy.js?v=c0055f4023';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=c0055f4023';
+import { stride } from '../ronin-wildlife/contact.js?v=db03ddcba6';
+import { coverts, foldHand, attention, contour, claw, bindChain } from '../ronin-wildlife/anatomy.js?v=db03ddcba6';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=db03ddcba6';
 // Australian white ibis (Threskiornis molucca): original procedural model for Through Wild Eyes, in the same style as
 // the cockatoo and duck (vertex-coloured ellipsoids and feather ribbons, one merged mesh per moving part).
 //
@@ -71,12 +71,19 @@ export function makeIbis(detail = 1) {
     const column=contour([[-.018,0,.035,.035],[.02,0,.032,.033],[.072,0,.026,.027],
       [.121,0,.022,.023],[.166,0,.02,.021],[.204,0,.022,.023]],2.3,12);
     column.rotateX(-pi/2);
-    bindChain(column,[neck1,neck2,head],skinMat,1,.1,crease);
+    bindChain(column,[neck1,neck2,head],skinMat,1,.1,(x,y,z)=>
+      mix(crease(x,y),cream,(.042-y+.006*sin(x*580+z*140))*75));
   } else {
     oval(neck1, crease, 0,.05,0,.03,.078,.032,0,skinMat);
     oval(neck2, crease, 0,.05,0,.024,.075,.026,0,skinMat);
   }
   oval(neck1, (x, y) => mix(white, cream, 0.2), 0, 0.0, 0.004, 0.044, 0.03, 0.045);              // white feathered base of the neck
+  // Uneven collar of short white vanes over the bare neck.
+  if (D>.65) for(let i=0;i<25;i++){
+    const a=i*2.39996, x=cos(a), z=sin(a);
+    plume(neck1,[.032*x,-.012,.032*z],[.028*x,.04+.009*sin(4*i),.029*z],
+      [z,0,-x],.009,[.014*x,0,.014*z],white,cream,.3);
+  }
   // ---- head: small, bare and black; dark eye; long down-curved black bill
   part(head,contour([[-.045,.018,.01,.012],[-.026,.022,.024,.025],[-.006,.021,.028,.028],
     [.016,.015,.024,.023],[.026,.012,.012,.012]],D),()=>skin,skinMat);
@@ -107,6 +114,11 @@ export function makeIbis(detail = 1) {
     // folded wing along the flank, black tips just showing at the back
     oval(folded, (x, y, z) => mix(white, cream, 0.15), s * 0.08, 0.02, 0.03, 0.028, 0.06, 0.15, -0.05);
     for (let j = 0; j < 6; j++) { const f = j / 5; plume(folded, [s * 0.088, -0.02 + f * 0.06, 0.02], [s * (0.07 - 0.015 * f), 0.0 + 0.04 * f, 0.22 - 0.02 * f], [0, 1, 0.15], 0.016, [s * 0.01, 0, 0], black, white, 0.78); }
+    if (D>.65) for(let i=0;i<8;i++){
+      const y=-.018+.011*i;
+      plume(folded,[s*.091,y,-.044],[s*.092,y+.006,.092+.013*sin(i*4)],
+        [0,1,.09],.012,[s*.022,.002,0],white,cream,.62);
+    }
     // legs: feathered thigh, long bare dark legs, long toes
     const leg = group(legs, s * 0.035, 0, 0.01); legGroups.push(leg);
     const knee = group(leg, 0, 0.15, 0);
@@ -150,7 +162,7 @@ export function makeIbis(detail = 1) {
     }
     neck1.rotation.x = start + weight * (neck1.rotation.x - start);
   }
-  let fold = 1, power = 0, beat = 0, walkPh = 0, probe = 0;
+  let display = 0, fold = 1, power = 0, beat = 0, walkPh = 0, probe = 0;
   /* s: { dt, time, mode: 'ground' | 'perch' | 'fly', flapping, flare, roll, pitch, first, walk (m/s), feed (0..1 probing),
           call (0..1: wings raised in display), look } */
   function pose(s) {
@@ -177,7 +189,6 @@ export function makeIbis(detail = 1) {
     }
     neck1.position.set(0, 0.05, mode === 'fly' ? -0.15 : -0.13);
     tail.rotation.x = -0.12 - 0.2 * flare + 0.03 * stroke;
-    folded.visible = fold > 0.5 && call < 0.5;
     // legs: standing and walking (long strides), bent on a branch, trailing straight back in flight, forward to land
     legs.visible = true;
     if (mode === 'fly') {
@@ -209,16 +220,19 @@ export function makeIbis(detail = 1) {
       }
       if(mode==='perch') legs.rotation.y=s.contact?.heading||0;
     }else head.rotation.y=0;
-    const spread = Math.max(1 - Math.pow(fold, 1.6), 0.8 * call);
+    display += (call - display) * (1-Math.exp(-9*dt));
+    const spread = Math.max(1 - Math.pow(fold, 1.6), 0.8 * display, .61*f.stretch);
+    coverts(folded,spread,f.groom*sin(18*time));
+    neck2.rotation.x += .47 * f.resting - .34 * f.stretch;
+    head.rotation.y += 1.27 * f.resting;
     for (const { s: sd, arm, wrist } of wings) {
-      arm.visible = fold < 0.86 || call > 0.05;
-      arm.scale.x = sd * Math.max(0.06, spread);
       arm.rotation.order = 'YZX';
       // mirrored left wing: negate z and y rotations so both wings beat together (see the cockatoo model)
-      arm.rotation.z = sd * (0.06 + stroke * 0.85 + 0.12 * flare + 0.9 * call * (mode === 'fly' ? 0 : 1));
-      arm.rotation.y = sd * (-fold * 1.15 * (1 - call) - 0.06 * power);
+      arm.rotation.z = sd * (0.06 + stroke * 0.85 + 0.12 * flare + (.9 * display + .65*f.stretch) * (mode === 'fly' ? 0 : 1));
+      arm.rotation.y = sd * (-(1-spread) * 1.15 - 0.06 * power);
       wrist.rotation.z = -0.06 + 0.5 * power * sin(beat - 0.9) + 0.1 * flare;
       wrist.rotation.y = -0.05 - 0.15 * power * (1 - cos(beat));
+      foldHand(arm,wrist,spread,sd);
     }
     return stroke;
   }

@@ -1,7 +1,7 @@
-import { attention } from '../ronin-wildlife/anatomy.js?v=c0055f4023';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=c0055f4023';
+import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=db03ddcba6';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=db03ddcba6';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=c0055f4023';
+import { wildlifeMesh } from './coat.js?v=db03ddcba6';
 // Original Pacific black duck. Paint the feather edges, eye stripe and crown
 // on the curved surfaces. Share one atlas between the swimmers and playable rig.
 function duckCoat(kit) {
@@ -386,7 +386,7 @@ export function blackDuck(scene, swimmers = false) {
     drive = 0,
     beat = 0,
     paddle = 0;
-  const step=stepCycle(.178,.022), scan=attention();
+  const step=stepCycle(.178,.022), scan=attention(['groom','stretch','resting','drink']);
   function pose(dt, t, rest, powered, flare, bank, pitch, first, grounded, water) {
     root.visible = !first;
     const { run = 0, dip = 0, speed = 0, turn = 0, splash = 0 } = water || {};
@@ -420,24 +420,32 @@ export function blackDuck(scene, swimmers = false) {
       -bank * 0.54,
     );
     eyes.scale.y = 0.04 + 0.96 * smooth(Math.abs((t % 4.35) - 2.8), 0, 0.105);
-    folded.visible = spread < 0.86;
-    folded.scale.x = 1 - 0.31 * spread;
+    const f=scan({dt,time:t,mode:rest?(grounded?'ground':'swim'):'fly',feed:dip,
+      walk:Math.abs(speed)>.12 ? speed : 0, look:water?.look, groom:water?.groom,
+      stretch:water?.stretch, resting:water?.resting, drink:water?.drink});
+    const opening=Math.max(spread,.63*f.stretch);
+    coverts(folded, opening, f.groom*sin(15*t));
+    body.rotation.x += .23 * f.stretch;
+    neck.rotation.x -= .7 * f.drink;
+    head.rotation.x -= .55 * f.drink;
+    body.rotation.x -= .31 * f.drink;
+    head.rotation.y += 2.31 * f.resting;
+    head.rotation.x -= .64 * f.resting;
+    neck.rotation.x += .48 * f.resting;
     for (const [i, { arm, hand, side }] of wings.entries()) {
-      arm.visible = spread > 0.01;
-      arm.scale.x = side * (0.31 + 0.69 * spread);
       arm.rotation.set(
         0.13 * drive * cos(beat),
-        side * (0.16 * spread - 1.35 * (1 - spread)),
-        side * (0.13 + 0.67 * stroke + 0.36 * flare),
+        side * (0.16 * opening - 1.35 * (1 - opening)),
+        side * (0.13 + .54*f.stretch + 0.67 * stroke + 0.36 * flare),
         "YXZ",
       );
       hand.rotation.z = -0.11 + 0.53 * drive * sin(beat - 0.84);
-      hand.rotation.y = -0.21 * drive * (1 - cos(beat)) - 0.9 * (1 - spread);
+      hand.rotation.y = -0.21 * drive * (1 - cos(beat)) - 0.22 * (1 - opening);
+      foldHand(arm,hand,opening,side);
       feet[i].rotation.x =
         -(1.23 * lift * (1 - flare)) +
         side * (0.24 + 0.34 * Math.min(1, Math.abs(speed))) * (1 - 0.42 * rudder * side) * sin(paddle) * (1 - lift);
     }
-    const f=scan({dt,time:t,mode:rest?'swim':'fly',feed:dip,walk:speed,groom:water?.groom});
     // Turn back to the scapulars and work the bill into the feather rows.
     head.rotation.y += f.yaw + 1.86*f.groom;
     head.rotation.x -= (.62 + .075*sin(13*t))*f.groom;

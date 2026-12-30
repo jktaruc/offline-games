@@ -71,7 +71,14 @@ function animalMaterial(scene) {
       // A second UV projection on the skull avoids stretching the profile
       // across the brow. Stay clear of the painted pupil and ear.
       crown=vec3((962.+position.z*2010.+position.x*460.)/1254.,1.-(272.+position.x*844.+position.z*320.)/1254.,
-        surface.z==1.125 ? smoothstep(.006,.023,position.y) : 0.);
+        surface.z==1.125 ? smoothstep(.003,.021,position.y+max(0.,-position.z-.023)*.88) : 0.);
+      // Project the dorsal muzzle along the hair direction. The profile
+      // projection alone reflects the two cheeks across the nasal ridge.
+      if(surface.z==1.125 && position.z<-.013){
+        vec2 bridge=vec2(970.+position.z*3200., 980.+position.x*2190.+position.z*590.)/1254.;
+        crown.xy=mix(crown.xy,bridge,smoothstep(.013,.042,-position.z));
+        crown.z*=1.-smoothstep(.053,.067,-position.z);
+      }
       gl_Position=projectionMatrix*point;
     }`,
     fragmentShader: `
@@ -109,7 +116,7 @@ function animalMaterial(scene) {
         st.y=mix((1008.+.22*d.y)/1254.,st.y,smoothstep(520.,1050.,dot(d,d)));
       }
       vec3 photo=texture2D(atlas,st).rgb;
-      if(crown.z>0.) photo=mix(photo,texture2D(atlas,crown.xy).rgb,crown.z*.74);
+      if(crown.z>0.) photo=mix(photo,texture2D(atlas,crown.xy).rgb,crown.z*.91);
       float useMap=ready*info.x;
       vec3 base=mix(paint,photo*photo, useMap)*info.y;
       float kind=info.z;
@@ -124,6 +131,12 @@ function animalMaterial(scene) {
       }
       float gloss=max(dot(normalize(L+V),N),0.);
       vec3 result=base*tint;
+      // Sulphur wash on the ventral flight vanes, brightest against sun.
+      if(kind==.25){
+        float below=smoothstep(.02,.87,-dot(N,mat3(viewMatrix)*vec3(0.,1.,0.)));
+        result*=mix(vec3(1.),vec3(1.,.964,.694),below);
+        result+=below*sun*max(-dot(L,V),0.)*vec3(.125,.099,.033);
+      }
       if(kind<1.5){
         result+=base*edge*(.14+sky*.16)*tint;
         if(kind>.5) result+=sun*edge*vec3(.11,.076,.05)*max(.05,-dot(L,V));

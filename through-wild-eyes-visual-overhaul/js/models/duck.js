@@ -1,4 +1,4 @@
-import { attention } from '../ronin-wildlife/anatomy.js?v=c0055f4023';
+import { attention, contour, guardHairs } from '../ronin-wildlife/anatomy.js?v=db03ddcba6';
 // Pacific black duck (Anas superciliosa): original procedural model for Through Wild Eyes, built in the same style
 // as the cockatoo (vertex-coloured surfaces merged into one mesh per moving part, lit by the park's sun and sky).
 //
@@ -228,32 +228,88 @@ function featherTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 
-// A downy duckling (about 10 cm): dark brown above with pale patches, cream below, the same dark crown and eye stripe
-// as its parents, a stubby bill. Kept simple and small: a few ellipsoids in one mesh.
-export function makeDuckling(detail = 0.6) {
-  const T = THREE, seg = Math.max(10, Math.round(20 * detail)), ring = Math.max(8, Math.round(14 * detail));
-  const brownD = new T.Color(0x4b3a2a), creamD = new T.Color(0xe6d6a6), buffD = new T.Color(0xc9ad74), darkD = new T.Color(0x241a12), billD = new T.Color(0x3a3a36);
-  const p = [], n = [], c = [], ix = [];
-  const blob = (x, y, z, rx, ry, rz, fn) => { const g = new T.SphereGeometry(1, seg, ring); g.scale(rx, ry, rz); g.translate(x, y, z); const P = g.attributes.position, N = g.attributes.normal, k = p.length / 3;
-    for (let i = 0; i < P.count; i++) { const col = fn(P.getX(i), P.getY(i), P.getZ(i)).clone().multiplyScalar(0.85 + 0.15 * N.getY(i)); p.push(P.getX(i), P.getY(i), P.getZ(i)); n.push(N.getX(i), N.getY(i), N.getZ(i)); c.push(col.r, col.g, col.b); }
-    for (const i of g.index.array) ix.push(k + i); g.dispose(); };
-  blob(0, 0.03, 0.01, 0.034, 0.03, 0.05, (x, y, z) => y > 0.035 ? (Math.abs(x) > 0.02 && Math.abs(z - 0.01) < 0.015 ? buffD : brownD) : creamD);   // body: pale patch on each side
-  blob(0, 0.066, -0.035, 0.024, 0.023, 0.025, (x, y, z) => y > 0.075 ? darkD : Math.abs(y - (0.068 + 0.2 * (z + 0.035))) < 0.003 && Math.abs(x) > 0.012 ? darkD : creamD);
-  for(const side of [-1,1]){
-    blob(side*.026,.034,.016,.009,.016,.033,(x,y,z)=>z<.009?brownD:buffD);
-    blob(side*.016,.005,-.005,.009,.003,.016,()=>billD);
-    blob(side*.020,.073,-.05,.0015,.0015,.0015,()=>creamD);
+// One shared body and head per brood. The head tracks the leading duck
+// without turning the collider or pulling the swimmer off its trail.
+export function makeDuckling(detail = .6, sibling = null) {
+  const T = THREE, root = new T.Group(), body = new T.Group();
+  root.add(body);
+  let head;
+  if (sibling) {
+    body.add(sibling.body.children[0].clone());
+    head = sibling.head.clone();
+    body.add(head);
+  } else {
+    const brown = new T.Color(0x4a3928), cream = new T.Color(0xe7d7ac);
+    const buff = new T.Color(0xc6aa6f), dark = new T.Color(0x241a12), bill = new T.Color(0x403f39);
+    const material = new T.MeshStandardMaterial({vertexColors:true,roughness:.94});
+    const positions=[], colors=[], indices=[];
+    function add(g, fn) {
+      const p=g.attributes.position, offset=positions.length/3;
+      for (let i=0;i<p.count;i++) {
+        const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+        const c=fn(i,x,y,z);
+        positions.push(x,y,z);
+        colors.push(c.r,c.g,c.b);
+      }
+      for(const i of g.index.array) indices.push(i+offset);
+      g.dispose();
+    }
+    function finish() {
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+      g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      g.setIndex(indices);
+      g.computeVertexNormals();
+      const mesh=new T.Mesh(g,material);
+      mesh.castShadow=true;
+      body.add(mesh);
+      positions.length=colors.length=indices.length=0;
+      return mesh;
+    }
+    const back=[[-.051,.041,.0001,.0001],[-.046,.042,.013,.014],[-.038,.039,.022,.021],[-.014,.031,.032,.028],
+      [.016,.031,.034,.029],[.046,.033,.024,.019],[.068,.042,.0001,.0001]];
+    const down=(x,y,z)=>y<.028+.006*Math.sin(110*z)?cream:
+      Math.abs(x)>.023 && Math.cos(133*z-.7)>.13?buff:brown;
+    add(contour(back,detail,22),(_,x,y,z)=>down(x,y,z));
+    guardHairs((_,g,tone)=>add(g,tone),null,back,92,.0018,down);
+    for(const side of [-1,1]){
+      const web=contour([[-.024,.004,.003,.001],[-.018,.005,.009,.002],[-.003,.005,.005,.002],
+        [.004,.008,.003,.005],[.008,.014,.002,.002]],.6,10);
+      add(web.translate(side*.014,0,0),()=>bill);
+    }
+    // A downy throat overlaps the breast throughout the tracking arc.
+    const throat=contour([[-.019,0,.001,.001],[-.013,0,.015,.016],
+      [.002,.002,.018,.019],[.017,.004,.014,.014],[.023,.004,.001,.001]],1.25,14);
+    throat.rotateX(-Math.PI/2).translate(0,.045,-.029);
+    add(throat,(_,x,y,z)=>z<-.028?cream:brown);
+    finish();
+    const skull=[[-.025,-.004,.0001,.0001],[-.022,-.004,.012,.01],[-.017,.001,.019,.016],[.001,.003,.023,.021],
+      [.016,-.001,.021,.02],[.024,-.007,.01,.012],[.025,-.008,.001,.001]];
+    const mask=(x,y,z)=>y>.013+.002*Math.sin(250*z) ? dark :
+      Math.abs(y-.006+.12*z)<.0036 && Math.abs(x)>.012 ? brown : cream;
+    add(contour(skull,1.28,17),(_,x,y,z)=>mask(x,y,z));
+    guardHairs((_,g,tone)=>add(g,tone),null,skull,52,.0014,mask);
+    add(contour([[-.042,-.005,.0001,.0001],[-.037,-.005,.009,.003],[-.027,-.004,.008,.004],
+      [-.019,-.004,.01,.005],[-.013,-.003,.0001,.0001]],1,11),(_,x,y)=>y<-.006 ? dark : bill);
+    for(const s of [-1,1]){
+      add(new T.SphereGeometry(.0038,9,6).translate(.019*s,.007,-.012),()=>dark);
+      add(new T.SphereGeometry(.00084,6,4).translate(.022*s,.008,-.014),()=>cream);
+    }
+    head=finish();
+    head.position.set(0,.062,-.033);
   }
-  blob(0, 0.062, -0.062, 0.009, 0.0045, 0.012, () => billD);
-  blob(0, 0.042, 0.06, 0.012, 0.008, 0.012, () => brownD);                                                     // tail stub
-  for (const s of [-1, 1]) blob(0.018 * s, 0.072, -0.048, 0.0035, 0.0035, 0.0035, () => darkD);                // eyes
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.setIndex(ix);
-  const mesh = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })); mesh.castShadow = true;
-  const root = new T.Group(), body = new T.Group(); body.add(mesh); root.add(body);
-  function pose(s) {                     // s: { time, mode: 'swim' | 'ground', walk, phase }
-    const t = s.time + (s.phase || 0);
-    if (s.mode === 'swim') { body.position.y = -0.012 + Math.sin(t * 3.1) * 0.003; body.rotation.set(Math.sin(t * 2.3) * 0.05, 0, Math.sin(t * 1.9) * 0.04); }
-    else { const w = s.walk || 0; body.position.y = Math.abs(Math.sin(t * 18)) * 0.008 * Math.min(1, w * 4); body.rotation.set(0, 0, Math.sin(t * 18) * 0.15 * Math.min(1, w * 4)); }
+  const { sin, abs, min } = Math;
+  let turn = 0;
+  function pose(s) {
+    const t=s.time+(s.phase||0), wet=s.mode==='swim';
+    const effort=min(1,(s.walk||0)*4);
+    const wake=wet ? .003*sin(t*3.1) : .006*abs(sin(t*18))*effort;
+    body.position.y=(wet?-.012:0)+wake;
+    body.rotation.set(wet?.05*sin(t*2.3):0,0,wet?.04*sin(t*1.9):.12*sin(t*18)*effort);
+    const target=T.MathUtils.clamp(s.look||0,-.85,.85);
+    turn+=(target-turn)*(1-Math.exp(-7*(s.dt||1/30)));
+    head.rotation.set(-.08-body.rotation.x+.035*sin(t*3),turn+.09*sin(t*2.2),-.67*body.rotation.z);
+    head.position.y=.062-wake*.45;
   }
-  return { root, pose };
+  return { root, body, head, pose };
 }

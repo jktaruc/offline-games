@@ -1,4 +1,4 @@
-import { stride } from './contact.js?v=c0055f4023';
+import { stride } from './contact.js?v=db03ddcba6';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
@@ -66,9 +66,10 @@ export function foxMotion(root, spine, head, young, expression, bend) {
       nextLook = t + 1.3 + rand() * 3.7;
     }
     if (t > nextBlink + 0.12) nextBlink = t + 1.7 + rand() * 4.9;
-    if (!hang || s.chew || Math.abs(s.look || 0) > 0.15) nextGroom = t + 5;
+    const quiet = hang && !s.chew && Math.abs(s.look || 0) < 0.15;
+    if (!quiet) nextGroom = t + 5 + offset;
     if (t > nextGroom + 2.2) nextGroom = t + 8 + rand() * 17;
-    const clean = hang && !s.chew && (s.groom || (t >= nextGroom && t < nextGroom + 2.2));
+    const clean = quiet && (s.groom || (t >= nextGroom && t < nextGroom + 2.2));
     cleanTime = clean ? cleanTime + dt : groom < 0.01 ? 0 : cleanTime;
     groom = damp(groom, clean ? 1 : 0, 6, dt);
     // Turn first, open one forearm and wrap again before the head settles.
@@ -76,10 +77,13 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     const reach = smooth(max(0, min(1, (cleanTime - 0.24) / 0.88)));
     const tuck = smooth(max(0, min(1, (cleanTime - 1.35) / 0.78)));
     attention = damp(attention, hang ? look : 0, 4, dt);
-    meal = damp(meal, s.chew || 0, 11, dt);
+    meal = damp(meal, min(1, s.chew || 0), 8, dt);
     const nibble = 0.5 + 0.5 * sin(t * 19);
     const breath = sin(offset + t * 2.63 + 0.24 * sin(t * 1.33));
     const scan = attention + 0.58 * (s.look || 0);
+    const present = meal * suspended;
+    const nose = suspended * (1 - groom) * (1 - meal);
+    const sniff = sin(1.7 * t + offset) * cos(0.61 * t + offset);
     slope = damp(slope, grip ? max(-0.74, min(0.74, grip.slope)) : 0, 16, dt);
     heading = damp(heading, grip ? grip.heading : 0, 14, dt);
     radius = damp(radius, grip ? min(0.045, max(0.012, grip.radius)) : 0.02, 14, dt);
@@ -95,16 +99,20 @@ export function foxMotion(root, spine, head, young, expression, bend) {
       bank * air + 0.028 * walking * strength * sin(2 * PI * step),
       'YXZ',
     );
-    head.position.set(0.005 * scan, -0.002 + 0.002 * breath, -0.276 - 0.017 * suspended);
+    head.position.set(
+      0.006 * scan - 0.008 * groom,
+      -0.002 + 0.002 * breath - 0.011 * suspended - 0.006 * present,
+      -0.276 - 0.024 * suspended - 0.004 * nose * sniff + 0.008 * present,
+    );
     head.rotation.set(
       -0.022 -
-        (1.12 + 0.065 * cos(1.8 * t)) * suspended +
+        1.34 * suspended - 0.26 * nose * sniff +
         0.16 * floor -
-        0.31 * meal -
+        0.32 * meal -
         0.09 * meal * nibble -
-        (0.58 + 0.09 * sin(13 * t)) * groom,
-      scan * (1 - groom) + 0.79 * groom + 0.16 * bank * air,
-      0.084 * cos(t * 2.4) * suspended - 0.24 * groom - 0.38 * bank * air,
+        (0.42 + 0.09 * sin(13 * t)) * groom,
+      scan * (1 - groom) * (1 - present) + 0.82 * groom - 0.22 * present + 0.16 * bank * air,
+      (0.084 * cos(t * 2.4) - 0.53 * scan) * suspended - 0.24 * groom - 0.38 * bank * air,
       'YXZ',
     );
 
@@ -119,7 +127,8 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     state[7] = radius;
     state[8] = strength * walking * stride(step) * 0.128;
     state[9] = strength * walking * sin(step * 2 * PI);
-    state[10] = groom * (0.28 + 0.72 * reach * (1 - tuck));
+    // A signed wrist channel retains the existing eighteen-value tour format.
+    state[10] = groom * (0.28 + 0.72 * reach * (1 - tuck)) - present * (0.91 + 0.09 * nibble);
     state[11] = air * (s.flare || 0);
     state[12] = air * max(0, -pitch);
     state[13] = min(1, Math.abs(t - nextBlink) * 13);

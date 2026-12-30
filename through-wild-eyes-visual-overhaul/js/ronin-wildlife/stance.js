@@ -1,7 +1,7 @@
 // Plant a paw or a splayed reptile foot in the animal's local frame.
 // Skin and joints move. This solver never changes position or collision.
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { stride } from './contact.js?v=c0055f4023';
+import { stride } from './contact.js?v=db03ddcba6';
 
 const { abs, sin, cos, PI, max, min } = Math;
 const V = T.Vector3;
@@ -10,8 +10,8 @@ export function stance(body, legs, reptile) {
     pole = new V(),
     joint = new V(),
     local = new V();
-  const inv = new T.Quaternion();
-  const chain = legs.map(({ hip, knee, front, side }) => {
+  const inv = new T.Quaternion(), parent = new T.Quaternion();
+  const chain = legs.map(({ hip, knee, front, side, paw }) => {
     const pad = reptile
       ? new V(side * 0.01, -0.03, front ? -0.011 : 0.002)
       : new V(0, -0.052, front ? -0.026 : -0.009);
@@ -25,6 +25,7 @@ export function stance(body, legs, reptile) {
       knee,
       front,
       side,
+      paw,
       pad: pad.normalize(),
       upper: upper.normalize(),
       a,
@@ -36,27 +37,56 @@ export function stance(body, legs, reptile) {
   let phase = 0,
     amplitude = 0;
   return (s) => {
-    const v = s.walk || 0;
-    const length = reptile ? 0.109 : 0.205;
-    const walking = s.mode === 'ground' && v < (reptile ? 2.2 : 1.6) && !s.feed && !s.call;
+    const climbing = s.mode === 'climb';
+    const branch = !reptile && s.mode === 'branch';
+    // The brushtail turns head down. A dragon backs down the trunk.
+    const v = climbing ? (reptile ? s.climbV || 0 : abs(s.climbV || 0)) : s.walk || 0;
+    const fast = s.mode === 'ground' && v >= (reptile ? 2.2 : 1.6);
+    const length = fast ? (reptile ? .37 : .52) : climbing ? (reptile ? 0.064 : 0.127) : reptile ? 0.109 : 0.205;
+    const walking = (climbing || branch || s.mode === 'ground') &&
+      !s.feed && !s.call;
     if (!walking) {
+      for (const { paw } of chain) paw?.quaternion.identity();
       amplitude = 0;
       return;
     }
     phase = (phase + (v * s.dt) / length) % 1;
     amplitude += (+(abs(v) > 0.02) - amplitude) * (1 - Math.exp(-s.dt * 18));
     inv.copy(body.quaternion).invert();
-    for (const { hip, knee, front, side, pad, upper, a, b, sole, preference } of chain) {
-      const cycle = phase + ((side === 1) === !!front ? 0.5 : 0);
-      const lift = max(0, -sin(cycle * 2 * PI)) ** 2 * amplitude;
-      const z = sole.z + stride(cycle) * length * amplitude;
-      const ground = s.contact?.height?.(sole.x, z) || 0;
-      axis
-        .set(sole.x, ground + lift * (reptile ? 0.009 : 0.021), z)
-        .sub(body.position)
-        .applyQuaternion(inv)
-        .divide(body.scale)
-        .sub(hip.position);
+    const r = max(0.014, min(0.22, s.contact?.radius || 0.05));
+    for (const { hip, knee, front, side, pad, upper, a, b, sole, preference, paw } of chain) {
+      if (fast && reptile && front) {
+        // Forelimbs tuck on a two-legged sprint.
+        paw?.quaternion.identity();
+        continue;
+      }
+      // Short ground duty at speed. A bound lands in two close pairs,
+      // while the dragon alternates hind feet. Re-map only the swing time.
+      const offset = fast && !reptile ? (front ? .5 : 0) + (side > 0 ? .056 : 0) :
+        (side === 1) === !!front ? .5 : 0;
+      const cycle = phase + offset;
+      const u = cycle - Math.floor(cycle);
+      const duty = fast ? .165 : .5;
+      const swing = max(0, (u - duty) / (1 - duty));
+      const lift = sin(swing * PI) ** 2 * amplitude;
+      const advance = fast ? u - duty / 2 - swing * swing * (3 - 2 * swing) : stride(cycle);
+      const centre = fast && reptile ? .043 : fast || climbing ? hip.position.z : sole.z;
+      const z = centre + advance * length * amplitude;
+      const rise = lift * (reptile ? 0.009 : 0.021);
+      const x = branch ? side * min(abs(sole.x), r * 0.57) :
+        reptile ? sole.x * (fast ? .63 : climbing ? .79 : .94) : sole.x;
+      if (climbing) {
+        // The controller follows bark with a 50 mm stand-off. Work in
+        // trunk coordinates so neither the step nor the lift follows torso bob.
+        const up = body.rotation.y > PI * 0.5 ? -1 : 1;
+        const bark = s.contact?.trunk;
+        const curve = bark ? bark - Math.sqrt(max(0, bark * bark - x * x)) : 0;
+        axis.set(x * up, body.position.y - up * z, -0.05 + rise - curve);
+      } else {
+        const ground = branch ? Math.sqrt(r * r - x * x) - r : s.contact?.height?.(x, z) || 0;
+        axis.set(x, ground + rise, z);
+      }
+      axis.sub(body.position).applyQuaternion(inv).divide(body.scale).sub(hip.position);
       const d = min(a + b - 0.00001, max(abs(a - b) + 0.00001, axis.length()));
       axis.normalize();
       const along = (a * a - b * b + d * d) / (2 * d);
@@ -68,8 +98,17 @@ export function stance(body, legs, reptile) {
       local.copy(joint).normalize();
       hip.quaternion.setFromUnitVectors(upper, local);
       local.copy(axis).multiplyScalar(d).sub(joint).normalize();
-      knee.quaternion.setFromUnitVectors(pad, local).premultiply(inv.copy(hip.quaternion).invert());
-      inv.copy(body.quaternion).invert();
+      knee.quaternion.setFromUnitVectors(pad, local).premultiply(parent.copy(hip.quaternion).invert());
+      if (paw) {
+        // Counter-rotate the wrist around the pad. Tilt out on a round
+        // branch so that the inner digit and the outer claws straddle it.
+        parent.copy(hip.quaternion).multiply(knee.quaternion);
+        if (!climbing) parent.premultiply(body.quaternion);
+        paw.quaternion.copy(parent).invert();
+        if (branch) paw.rotateZ(-Math.asin(x / r));
+        if (climbing && s.contact?.trunk) paw.rotateZ(-Math.asin(max(-1,min(1,x/s.contact.trunk))));
+        if (rise) paw.rotateX(-lift * 0.31);
+      }
     }
   };
 }

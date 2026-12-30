@@ -92,7 +92,7 @@ export function guardHairs(part, parent, points, count, length, tint) {
 
 // Independent idle clocks stay out of the game simulation's RNG stream.
 let sequence = 0;
-export function attention() {
+export function attention(habits = ['groom', 'stretch', 'resting']) {
   let seed = (++sequence * 15485863) % 2147483647;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let next = 0.7 + 2 * rand(),
@@ -101,11 +101,16 @@ export function attention() {
     turn = 0,
     ear = -1,
     side = 1,
-    tidy = 6 + rand() * 11;
-  const frame = {};
+    start = 6 + rand() * 11,
+    action = '',
+    duration = 0;
+  const phase = rand() * PI * 2;
+  const frame = { groom: 0, stretch: 0, resting: 0, drink: 0 };
   return (s) => {
-    const t = s.time,
-      active = s.walk || s.call || s.feed || s.watch || s.mode === 'fly' || s.mode === 'climb';
+    const t = s.time, dt = min(.2, s.dt);
+    const alert = Math.abs(s.look || 0) > .09;
+    const active = alert || s.walk || s.hop || s.sidle || s.call || s.feed || s.watch || s.bash ||
+      s.flapping || s.first || ['fly','dive','climb','leap','den','approach'].includes(s.mode);
     if (t > next) {
       target = (rand() - 0.5) * 0.65;
       next = t + 0.9 + rand() * 3.8;
@@ -113,16 +118,53 @@ export function attention() {
       side = rand() < 0.5 ? -1 : 1;
     }
     if (t > blink + 0.11) blink = t + 1.45 + rand() * 4.85;
-    if (active) tidy = t + 4;
-    if (t > tidy + 1.7) tidy = t + 6 + rand() * 18;
-    turn += ((active ? 0 : target) - turn) * (1 - Math.exp(-5 * s.dt));
+    // A disturbance cancels the whole bout. Never resume halfway through a
+    // preen when a call, a dive or a feeding interaction finishes.
+    if (active || (action && t >= start + duration)) {
+      if (action || start < t + 2) start = t + 4 + rand() * 12;
+      action = '';
+    } else if (!action && t >= start) {
+      action = habits[Math.floor(rand() * habits.length)];
+      if (action === 'drink' && s.mode !== 'swim') action = 'resting';
+      start = t;
+      duration = (action === 'resting' ? 4.3 : 1.65) + rand() * .86;
+    }
+    const forced = s.groom ? 'groom' : s.stretch ? 'stretch' : s.resting ? 'resting' : s.drink ? 'drink' : '';
+    const cue = active ? '' : forced || action;
+    const amount = forced ? 1 : action ? sin((t - start) * PI / duration) ** 2 : 0;
+    const gain = 1 - Math.exp(-(active ? 18 : 9) * dt);
+    for (const key of habits) {
+      frame[key] += ((key === cue ? amount : 0) - frame[key]) * gain;
+      if (frame[key] < .0001) frame[key] = 0;
+    }
+    turn += ((active || cue ? 0 : target) - turn) * (1 - Math.exp(-5 * dt));
     frame.yaw = turn;
-    frame.breath = 0.5 + 0.5 * sin(t * 2.44 + 0.2 * sin(t * 1.62) + side * 0.08);
-    frame.open = max(0.045, min(1, Math.abs(t - blink) / 0.097));
+    frame.breath = 0.5 + 0.5 * sin(t * 2.44 + 0.2 * sin(t * 1.62) + phase);
+    frame.open = max(0.045, min(1, Math.abs(t - blink) / 0.097, 1 - 1.24 * frame.resting));
     frame.ear = side * max(0, 1 - 6 * Math.abs(t - ear - 0.185));
-    frame.groom = s.groom || (!active && t > tidy ? sin(((t - tidy) * PI) / 1.7) ** 2 : 0);
     return frame;
   };
+}
+
+// Close the hand before the elbow. The authored resting coverts emerge
+// from inside the torso while the flight feathers sweep down the flank.
+// Each endpoint culls the hidden mesh. No alpha sorting or extra passes.
+const ease = x => (x = min(1, max(0, x)), x*x*(3-2*x));
+export function coverts(closed, opening, ruffle) {
+  const amount = ease((.69 - opening) / .55);
+  closed.visible = amount > .002;
+  closed.scale.set(.47 + .53 * amount + .035 * ruffle, .61 + .39 * amount, .44 + .56 * amount);
+}
+export function foldHand(arm, hand, opening, side) {
+  const width = ease(opening / .41);
+  arm.visible = opening > .002;
+  arm.scale.y = .21 + .79 * width;
+  arm.scale.z = .18 + .82 * width;
+  arm.scale.x = side * (opening + .16 * opening * (1 - opening));
+  const curl = ease((.91 - opening) / .79);
+  hand.rotation.y -= .68 * curl;
+  hand.rotation.z -= .18 * curl;
+  hand.scale.z = 1 - .61 * curl;
 }
 
 // Bind an indexed loft in the first joint's local coordinates. The overlapping

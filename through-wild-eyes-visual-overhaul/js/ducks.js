@@ -7,9 +7,9 @@
 //   Ducklings  a brood that follows its parent in a line on the water and waddles after it on a bank. Ducklings
 //              cannot fly: if the parent flies off they wait, peeping, where they are.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=c0055f4023';
-import { makeDuckling } from './models/duck.js?v=c0055f4023';
-import { shadowNear } from './perf.js?v=c0055f4023';
+import { Animal } from './movement.js?v=db03ddcba6';
+import { makeDuckling } from './models/duck.js?v=db03ddcba6';
+import { shadowNear } from './perf.js?v=db03ddcba6';
 
 const V = THREE.Vector3, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -106,10 +106,19 @@ export class DuckFlock {
 export class Ducklings {
   constructor(env, scene, n, fx) {
     this.env = env; this.fx = fx; this.list = []; this.trail = []; this.scene = scene; this.t = 0; this.peep = 0;
-    for (let i = 0; i < n; i++) { const m = makeDuckling(); scene.add(m.root); this.list.push({ m, pos: new V(), yaw: 0, walk: 0, phase: i * 1.3, mode: 'swim' }); }
+    for (let i = 0; i < n; i++) { const m = makeDuckling(.6, this.list[0]?.m); scene.add(m.root); this.list.push({ m, pos: new V(), yaw: 0, walk: 0, phase: i * 1.3, mode: 'swim' }); }
   }
   place(x, z, yaw = 0) { const env = this.env; this.trail = []; this.list.forEach((d, i) => { const p = { x: x + Math.sin(yaw) * (0.5 + i * 0.35), z: z + Math.cos(yaw) * (0.5 + i * 0.35) }; d.pos.set(p.x, env.swimmable(p.x, p.z) ? env.waterLevel : env.floor(p.x, p.z), p.z); d.yaw = yaw; d.mode = env.swimmable(p.x, p.z) ? 'swim' : 'ground'; }); }
-  dispose() { for (const d of this.list) this.scene.remove(d.m.root); this.list = []; }
+  dispose() {
+    for (const d of this.list) this.scene.remove(d.m.root);
+    const first = this.list[0]?.m;
+    if (first) {
+      first.body.children[0].geometry.dispose();
+      first.head.geometry.dispose();
+      first.head.material.dispose();
+    }
+    this.list = [];
+  }
   // within r metres of the parent (all of them)
   allNear(p, r) { return this.list.every(d => Math.hypot(d.pos.x - p.x, d.pos.z - p.z) < r); }
   update(dt, parent, voices) {
@@ -125,7 +134,11 @@ export class Ducklings {
         if (wet || env.floor(nx, nz) < env.waterLevel + 0.9) { d.pos.x = nx; d.pos.z = nz; d.mode = wet ? 'swim' : 'ground'; }
         d.yaw += wrap(Math.atan2(-dx, -dz) - d.yaw) * Math.min(1, dt * 6); }
       d.pos.y = d.mode === 'swim' ? env.waterLevel : env.floor(d.pos.x, d.pos.z); d.walk = sp;
-      d.m.root.position.copy(d.pos); d.m.root.rotation.y = d.yaw; d.m.pose({ time: this.t, mode: d.mode, walk: d.walk, phase: d.phase });
+      d.m.root.position.copy(d.pos);
+      d.m.root.rotation.y = d.yaw;
+      const bearing = Math.atan2(d.pos.x - parent.pos.x, d.pos.z - parent.pos.z);
+      const look = leading && (parent.call || sp < .32) ? wrap(bearing - d.yaw) : 0;
+      d.m.pose({ dt, time: this.t, mode: d.mode, walk: d.walk, phase: d.phase, look });
       if (d.mode === 'swim' && sp > 0.2 && Math.random() < dt * 1.5) this.fx?.ring(d.pos.x, d.pos.z, 0.22, 1.0, 0.05);
     });
     // peeping: more often when the parent is far away

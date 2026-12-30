@@ -41,6 +41,10 @@ export function stride(phase) {
 // Use the support already chosen by physics and reject ledges and walls.
 export function footSupport(animal) {
   if (animal.ai) return null;
+  if (animal.state === 'climb' && animal.climb && animal.env.branches?.trunkR) {
+    const { ti, h } = animal.climb;
+    return { trunk: animal.env.branches.trunkR(animal.env.trees[ti], h) };
+  }
   if (animal.state === 'perch') return contactFrame(animal.site, animal.yaw);
   if (animal.state !== 'ground' || !animal.env.floor || animal.wading) return null;
   const { pos, yaw, env } = animal,

@@ -1,7 +1,7 @@
-import { attention } from '../ronin-wildlife/anatomy.js?v=c0055f4023';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=c0055f4023';
+import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=db03ddcba6';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=db03ddcba6';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=c0055f4023';
+import { wildlifeMesh } from './coat.js?v=db03ddcba6';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -116,7 +116,7 @@ function parrotFan(kit, arm, hand, low = false) {
     const a = Math.atan2(Z - z, X - x),
       sz = cos(a),
       sx = -sin(a);
-    grid(b, low ? 5 : 8, low ? 2 : 4, 0xf3f3ed, 0, (t, u) => {
+    grid(b, low ? 5 : 8, low ? 2 : 4, 0xf3f3ed, kind === 2 ? 0 : 0.25, (t, u) => {
       const e = u * 2 - 1,
         bow = sin(PI * t);
       const d = width * (e + 0.14) * Math.pow(bow + 0.001, 0.36) * (0.76 + 0.44 * t);
@@ -390,7 +390,7 @@ export function cockatoo(scene, young = false, companion = false) {
     }
   }
   for (let i = -5; i <= 5; i++) {
-    grid(tail, 10, 4, 0xf6f1d7, 0, (t, u) => {
+    grid(tail, 10, 4, 0xf6f1d7, 0.25, (t, u) => {
       const e = (u - 0.5) * 2,
         k = Math.abs(i) / 5;
       return [
@@ -541,7 +541,15 @@ export function cockatoo(scene, young = false, companion = false) {
     head.rotation.x += 0.24 * display;
     // Take the breast and neck forward together while toes retain purchase.
     forage = T.MathUtils.damp(forage, rest && state.feed ? 1 : 0, 7, dt);
-    const lean = a * forage * (grounded ? 1 : .52);
+    const lean = a * forage * (grounded ? 1 : .55);
+    // Lower the whole leading edge of the chest for ground foraging.
+    // The neck travels with it and the pelvis remains above the feet.
+    const peck = grounded ? lean * (.95 + .05 * sin(t*10)) : 0;
+    body.position.y -= .033 * peck;
+    body.rotation.x -= .64 * peck;
+    head.position.y -= .157 * peck;
+    head.position.z -= .056 * peck;
+    head.rotation.x -= .29 * peck;
     body.rotation.x -= .35 * lean;
     head.position.y -= .051 * lean;
     head.position.z -= .047 * lean;
@@ -567,7 +575,7 @@ export function cockatoo(scene, young = false, companion = false) {
       toes.position.y=grounded?.007:.009*(1-toes.scale.y);
     });
     feet.rotation.y=rest&&!grounded ? (contact?.heading||0) : 0;
-    const f=scan({...state,dt,time:t});
+    const f=scan(state.dt === dt && state.time === t ? state : {...state,dt,time:t});
     body.position.x=.006*sway;
     body.rotation.z+=.047*sway;
     body.rotation.x-=.18*(state.hop||0);
@@ -578,14 +586,19 @@ export function cockatoo(scene, young = false, companion = false) {
     head.position.y-=.024*f.groom;
     jaw.rotation.x=-.1*calling-.08*(f.groom+(state.feed||0))*(.6+.4*sin(17*t));
     eyes.scale.y=Math.min(eyes.scale.y,f.open);
-    closed.visible = a > 0.47;
+    const stretch = .55 * f.stretch;
+    const opening = Math.max(air, stretch);
+    coverts(closed, opening, f.groom * sin(21*t) + f.stretch);
+    head.rotation.x -= .31 * f.resting;
+    head.rotation.y += 1.57 * f.resting;
+    head.position.y -= .037 * f.resting;
+    tail.scale.x += .41 * f.stretch;
+    tail.rotation.x -= .2 * f.stretch;
     for (const { arm, hand, s } of wings) {
-      arm.visible = a < 0.82;
-      arm.scale.x = s * (1 - 0.92 * a);
       arm.rotation.set(
         0.025 * heave,
-        -s * (a * 1.05 + 0.082 * thrust),
-        s * (0.108 + 0.805 * heave + 0.12 * flare + 0.02 * sin(t * 3)) + 0.077 * bank,
+        -s * ((1 - opening) * 1.19 + 0.082 * thrust),
+        s * (0.108 + stretch + 0.805 * heave + 0.12 * flare + 0.02 * sin(t * 3)) + 0.077 * bank,
         "YZX",
       );
       hand.rotation.set(
@@ -593,6 +606,7 @@ export function cockatoo(scene, young = false, companion = false) {
         -0.035 - 0.174 * thrust * (1 - cos(phase)),
         -0.14 + 0.53 * thrust * sin(phase - 0.81) + 0.17 * flare,
       );
+      foldHand(arm,hand,opening,s);
     }
     return heave;
   }

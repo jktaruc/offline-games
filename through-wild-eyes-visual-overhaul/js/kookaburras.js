@@ -1,4 +1,4 @@
-import { nestling, smallPrey } from './ronin-wildlife/small-animals.js?v=c0055f4023';
+import { nestling, smallPrey } from './ronin-wildlife/small-animals.js?v=db03ddcba6';
 // Laughing kookaburras (Phase 7): the prey a kookaburra hunts, the family it lives with, and the neighbours.
 //
 //   PreyField  small animals in open ground near trees (worms, beetles, grasshoppers, skinks). Each one comes out of
@@ -14,9 +14,9 @@ import { nestling, smallPrey } from './ronin-wildlife/small-animals.js?v=c0055f4
 // Gameplay numbers (how long prey shows, how far it darts, territory size) are tuning, documented in
 // docs/WILDLIFE_SIMULATION.md. The behaviours themselves follow the sources in docs/SPECIES_DESIGN.md.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=c0055f4023';
-import { makeHollows } from './sites.js?v=c0055f4023';
-import { shadowNear } from './perf.js?v=c0055f4023';
+import { Animal } from './movement.js?v=db03ddcba6';
+import { makeHollows } from './sites.js?v=db03ddcba6';
+import { shadowNear } from './perf.js?v=db03ddcba6';
 
 const V = THREE.Vector3, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const PREY = {
@@ -172,7 +172,8 @@ function makeChicks(scene, nest) {
     const h=nestling(false);
     const base = nest.entrance.clone().addScaledVector(side, (i - 1) * 0.05).addScaledVector(out, -0.02); h.position.copy(base); h.lookAt(base.clone().add(out)); h.rotateY(Math.PI); h.userData.base = base; h.userData.ph = i * 1.7; g.add(h); heads.push(h); }
   scene.add(g);
-  return { group: g, update(dt, t, beg) { for (const h of heads) { const k = beg ? Math.max(0, Math.sin(t * 9 + h.userData.ph)) : 0.3 + 0.2 * Math.sin(t * 1.3 + h.userData.ph); h.position.copy(h.userData.base).addScaledVector(out, 0.02 * k); h.position.y += 0.035 * k; } }, dispose() { scene.remove(g); } };
+  return { group: g, update(dt, t, beg) { for (const h of heads) { const k = beg ? Math.max(0, Math.sin(t * 9 + h.userData.ph)) : 0.3 + 0.2 * Math.sin(t * 1.3 + h.userData.ph); h.position.copy(h.userData.base).addScaledVector(out, 0.02 * k); h.position.y += 0.035 * k;
+      h.children[0].rotation.x = beg ? -.44*k : 0; } }, dispose() { scene.remove(g); } };
 }
 
 /* ------------------------------------------------------------------ the family and the neighbours */
