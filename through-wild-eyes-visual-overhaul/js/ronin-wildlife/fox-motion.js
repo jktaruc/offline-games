@@ -1,4 +1,4 @@
-import { stride } from './contact.js?v=2b2dc7beaf';
+import { stride } from './contact.js?v=c0055f4023';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
@@ -21,6 +21,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     heading = 0,
     radius = 0.02,
     groom = 0,
+    cleanTime = 0,
     attention = 0,
     meal = 0;
   let nextLook = 1.35 + offset,
@@ -67,8 +68,13 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     if (t > nextBlink + 0.12) nextBlink = t + 1.7 + rand() * 4.9;
     if (!hang || s.chew || Math.abs(s.look || 0) > 0.15) nextGroom = t + 5;
     if (t > nextGroom + 2.2) nextGroom = t + 8 + rand() * 17;
-    const clean = hang && t >= nextGroom && t < nextGroom + 2.2;
-    groom = damp(groom, clean || s.groom ? 1 : 0, 6, dt);
+    const clean = hang && !s.chew && (s.groom || (t >= nextGroom && t < nextGroom + 2.2));
+    cleanTime = clean ? cleanTime + dt : groom < 0.01 ? 0 : cleanTime;
+    groom = damp(groom, clean ? 1 : 0, 6, dt);
+    // Turn first, open one forearm and wrap again before the head settles.
+    // Use the existing replay channel so a tour can freeze the exact membrane.
+    const reach = smooth(max(0, min(1, (cleanTime - 0.24) / 0.88)));
+    const tuck = smooth(max(0, min(1, (cleanTime - 1.35) / 0.78)));
     attention = damp(attention, hang ? look : 0, 4, dt);
     meal = damp(meal, s.chew || 0, 11, dt);
     const nibble = 0.5 + 0.5 * sin(t * 19);
@@ -113,7 +119,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     state[7] = radius;
     state[8] = strength * walking * stride(step) * 0.128;
     state[9] = strength * walking * sin(step * 2 * PI);
-    state[10] = groom;
+    state[10] = groom * (0.28 + 0.72 * reach * (1 - tuck));
     state[11] = air * (s.flare || 0);
     state[12] = air * max(0, -pitch);
     state[13] = min(1, Math.abs(t - nextBlink) * 13);

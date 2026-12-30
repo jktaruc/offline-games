@@ -1,7 +1,7 @@
-import { attention } from '../ronin-wildlife/anatomy.js?v=2b2dc7beaf';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=2b2dc7beaf';
+import { attention } from '../ronin-wildlife/anatomy.js?v=c0055f4023';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=c0055f4023';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=2b2dc7beaf';
+import { wildlifeMesh } from './coat.js?v=c0055f4023';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -495,7 +495,7 @@ export function cockatoo(scene, young = false, companion = false) {
   finish();
   const step=stepCycle(.174,.024), scan=attention();
   const jaw=head.getObjectByName('Lower mandible');
-  let crest = 0, tuck = 1,
+  let crest = 0, display = 0, forage = 0, tuck = 1,
     thrust = 0,
     phase = 0;
   function pose(dt, t, rest, flap, flare, bank, pitch, first, grounded = false, calling = 0, state = {}) {
@@ -532,9 +532,20 @@ export function cockatoo(scene, young = false, companion = false) {
     // release. Blend back to the swept position throughout takeoff.
     const attention =
       T.MathUtils.smoothstep(frame, 60, 92) * (1 - T.MathUtils.smoothstep(frame, 97, 139));
-    crest = a * Math.max(attention, calling);
+    // The leading vane comes up first. Let the fan settle after a short call.
+    const target = T.MathUtils.clamp(calling, 0, 1);
+    display = T.MathUtils.damp(display, target, target > display ? 10 : 4, dt);
+    if (Math.abs(display - target) < .001) display = target;
+    crest = a * Math.max(attention, display);
     fold(crest);
-    head.rotation.x += 0.24 * calling;
+    head.rotation.x += 0.24 * display;
+    // Take the breast and neck forward together while toes retain purchase.
+    forage = T.MathUtils.damp(forage, rest && state.feed ? 1 : 0, 7, dt);
+    const lean = a * forage * (grounded ? 1 : .52);
+    body.rotation.x -= .35 * lean;
+    head.position.y -= .051 * lean;
+    head.position.z -= .047 * lean;
+    head.rotation.x -= .30 * lean;
     tail.rotation.x = 0.16 * flare - 0.09 * spring + (grounded ? -0.46 : -0.138) * a + 0.039 * heave;
     tail.scale.x = 0.73 + 0.29 * air + 0.6 * flare;
     const pull = air * (1 - flare);

@@ -1,4 +1,4 @@
-import { attention } from '../ronin-wildlife/anatomy.js?v=2b2dc7beaf';
+import { attention } from '../ronin-wildlife/anatomy.js?v=c0055f4023';
 // Pacific black duck (Anas superciliosa): original procedural model for Through Wild Eyes, built in the same style
 // as the cockatoo (vertex-coloured surfaces merged into one mesh per moving part, lit by the park's sun and sky).
 //

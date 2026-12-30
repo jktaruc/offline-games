@@ -1,7 +1,7 @@
 // Hero rigs and the lower-detail companion share one local painted atlas.
-import { flyingFox } from './models/painted-flying-fox.js?v=2b2dc7beaf';
-import { cockatoo } from './models/painted-cockatoo.js?v=2b2dc7beaf';
-import { blackDuck } from './models/painted-duck.js?v=2b2dc7beaf';
+import { flyingFox } from './models/painted-flying-fox.js?v=c0055f4023';
+import { cockatoo } from './models/painted-cockatoo.js?v=c0055f4023';
+import { blackDuck } from './models/painted-duck.js?v=c0055f4023';
 
 export function portrait(scene, species) {
   const make = { flyingfox: flyingFox, cockatoo, duck: blackDuck }[species.id];
