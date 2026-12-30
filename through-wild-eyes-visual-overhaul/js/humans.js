@@ -1,3 +1,4 @@
+import { walkerDog } from './ronin-wildlife/small-animals.js?v=2b2dc7beaf';
 // Phase 5 human activity for Through Wild Eyes: picnics, dog walkers, joggers and a tree crew. People come from the
 // shared v3 person model (unchanged); everything else is built here. Ecology decides when each activity happens; this
 // module makes it visible and moves it. Nothing here harms an animal: dogs chase and birds fly off, people sit and talk.
@@ -13,26 +14,18 @@ function sit(m, k) {
   const r = m.userData.rig;
   for (const [s, key] of [[1, 'L'], [-1, 'R']]) { r[key].hip.rotation.set(-1.45, 0, s * 0.35); r[key].knee.rotation.x = 1.6 + k * 0.2; r[key].sh.rotation.x = -0.35; r[key].elbow.rotation.x = -0.9; }
 }
-function dog(colour) {
-  const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.42, 4, 8), M(colour)); body.rotation.x = Math.PI / 2; body.position.y = 0.42; g.add(body);
-  const head = new THREE.Group(); head.position.set(0, 0.56, -0.34); g.add(head);
-  head.add(new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), M(colour)));
-  const snout = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.08, 3, 6), M(colour)); snout.rotation.x = Math.PI / 2; snout.position.set(0, -0.03, -0.11); head.add(snout);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 4), M(0x161616)); nose.position.set(0, -0.02, -0.17); head.add(nose);
-  for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 4), M(colour)); ear.position.set(s * 0.06, 0.1, 0.01); ear.rotation.z = -s * 0.3; head.add(ear); }
-  const legs = [];
-  for (const [x, z] of [[-0.08, -0.2], [0.08, -0.2], [-0.08, 0.22], [0.08, 0.22]]) { const p = new THREE.Group(); p.position.set(x, 0.38, z); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.36, 5), M(colour)); l.position.y = -0.18; p.add(l); g.add(p); legs.push(p); }
-  const tail = new THREE.Group(); tail.position.set(0, 0.5, 0.33); const tl = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.025, 0.26, 5), M(colour)); tl.position.y = 0.12; tail.add(tl); tail.rotation.x = -0.6; g.add(tail);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData = { legs, tail, head };
-  return g;
-}
+function dog(colour) { return walkerDog(colour); }
 function animateDog(d, phase, speed) {
   const { legs, tail, head } = d.userData, a = Math.min(1, speed / 2) * 0.7;
-  legs.forEach((l, i) => { l.rotation.x = Math.sin(phase + (i === 0 || i === 3 ? 0 : Math.PI)) * a; });
+  legs.forEach((leg,i)=>{
+    const cycle=phase+(i===0||i===3?0:Math.PI);
+    const flex=Math.max(0,Math.cos(cycle))*a*(i<2?-1:1);
+    leg.rotation.x=.78*a*Math.sin(cycle)-.45*flex;
+    leg.children[0].rotation.x=flex;
+    leg.position.y=.378+.038*Math.abs(flex)-.044*leg.rotation.x**2;
+  });
   tail.rotation.z = Math.sin(phase * 1.7) * 0.5; head.rotation.x = speed > 2 ? -0.15 : Math.sin(phase * 0.3) * 0.1;
-  d.children[0].position.y = 0.42 + Math.abs(Math.sin(phase)) * 0.03 * a;
+  d.children[0].position.y = Math.abs(Math.sin(phase)) * 0.03 * a;
 }
 function blanketTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');

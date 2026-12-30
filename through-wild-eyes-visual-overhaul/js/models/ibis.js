@@ -1,3 +1,6 @@
+import { stride } from '../ronin-wildlife/contact.js?v=2b2dc7beaf';
+import { attention, contour, claw, bindChain } from '../ronin-wildlife/anatomy.js?v=2b2dc7beaf';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=2b2dc7beaf';
 // Australian white ibis (Threskiornis molucca): original procedural model for Through Wild Eyes, in the same style as
 // the cockatoo and duck (vertex-coloured ellipsoids and feather ribbons, one merged mesh per moving part).
 //
@@ -15,6 +18,8 @@ import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.j
 export function makeIbis(detail = 1) {
   const T = THREE, V = T.Vector3, D = detail, pi = Math.PI, sin = Math.sin, cos = Math.cos;
   const material = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.78, metalness: 0 });
+  if (D > .65) surfaceDetail(material, 'feather', .082);
+  const scan = attention();
   const skinMat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.45, metalness: 0.05 });   // bare skin has a slight sheen
   const C = c => new T.Color(c), mix = (a, b, t) => a.clone().lerp(b, Math.max(0, Math.min(1, t)));
   const white = C(0xf4f2ec), cream = C(0xe6e0d2), grime = C(0xcdc4b2), black = C(0x141414), skin = C(0x1d1c1b), red = C(0xb8323a), legC = C(0x2a2a2a);
@@ -57,17 +62,31 @@ export function makeIbis(detail = 1) {
   const neck1 = group(body, 0, 0.05, -0.13), neck2 = group(neck1, 0, 0.1, 0), head = group(neck2, 0, 0.1, 0);
   const folded = group(body), legs = group(root), wings = [], legGroups = [];
   // ---- body: white, a little stained underneath (city birds often are)
-  oval(body, (x, y) => mix(white, grime, Math.max(0, -y * 7)), 0, 0, 0.01, 0.088, 0.095, 0.18, 0.08);
-  oval(body, (x, y) => mix(white, cream, Math.max(0, -y * 6)), 0, 0.012, -0.1, 0.085, 0.09, 0.09);
+  const breast = [[-.192,.036,.007,.009],[-.16,.023,.054,.057],[-.114,.008,.08,.084],
+    [-.05,0,.091,.095],[.03,-.002,.083,.088],[.124,.004,.059,.058],[.192,.01,.017,.018]];
+  part(body, contour(breast,D,30),(_,x,y,z)=>mix(white,grime,Math.max(0,-y*5+z*.33)));
   // ---- neck: bare black skin, faint creases
   const crease = (x, y) => mix(skin, C(0x2c2a28), 0.5 + 0.5 * sin(y * 260));
-  oval(neck1, crease, 0, 0.05, 0, 0.03, 0.078, 0.032, 0, skinMat);
-  oval(neck2, crease, 0, 0.05, 0, 0.024, 0.075, 0.026, 0, skinMat);
-  for (const [grp, y, r] of [[neck1, 0.1, 0.0265], [neck2, 0.0, 0.027], [neck2, 0.1, 0.0225], [head, 0.0, 0.0225]]) oval(grp, crease, 0, y, 0, r, r * 1.5, r * 1.06, 0, skinMat);   // smooth the joints
+  if (D>.65){
+    const column=contour([[-.018,0,.035,.035],[.02,0,.032,.033],[.072,0,.026,.027],
+      [.121,0,.022,.023],[.166,0,.02,.021],[.204,0,.022,.023]],2.3,12);
+    column.rotateX(-pi/2);
+    bindChain(column,[neck1,neck2,head],skinMat,1,.1,crease);
+  } else {
+    oval(neck1, crease, 0,.05,0,.03,.078,.032,0,skinMat);
+    oval(neck2, crease, 0,.05,0,.024,.075,.026,0,skinMat);
+  }
   oval(neck1, (x, y) => mix(white, cream, 0.2), 0, 0.0, 0.004, 0.044, 0.03, 0.045);              // white feathered base of the neck
   // ---- head: small, bare and black; dark eye; long down-curved black bill
-  oval(head, skin, 0, 0.02, -0.006, 0.028, 0.03, 0.036, 0, skinMat);
-  for (const s of [-1, 1]) { oval(head, C(0x3a2416), 0.024 * s, 0.026, -0.016, 0.005, 0.006, 0.006); oval(head, C(0xffffff), 0.026 * s, 0.028, -0.019, 0.0012, 0.0014, 0.0014); }
+  part(head,contour([[-.045,.018,.01,.012],[-.026,.022,.024,.025],[-.006,.021,.028,.028],
+    [.016,.015,.024,.023],[.026,.012,.012,.012]],D),()=>skin,skinMat);
+  const lids=group(head,0,.026,-.016);
+  for (const s of [-1,1]){
+    oval(lids,C(0x733f2b),.026*s,0,0,.0048,.006,.006,0,skinMat);
+    oval(lids,C(0x0e0a08),.029*s,0,0,.0024,.004,.004,0,skinMat);
+    oval(lids,C(0xe8dbbf),.031*s,.0018,-.001,.0008,.0008,.0008,0,skinMat);
+    tube(head,C(0x322c29),[[s*.008,.013,-.037],[s*.008,.001,-.1],[s*.004,-.027,-.158]],.0008,skinMat);
+  }
   surface(head, Math.max(8, Math.round(16 * D)), Math.max(6, Math.round(10 * D)), (t, u) => {
     // the bill curves down along its length and tapers to a fine tip
     const a = u * 2 * pi, r = 0.011 * (1 - 0.85 * t) + 0.0012, z = -0.03 - 0.15 * Math.sin(t * pi * 0.45) / Math.sin(pi * 0.45), y = 0.016 - 0.07 * t * t;
@@ -96,6 +115,11 @@ export function makeIbis(detail = 1) {
     oval(knee, white, 0, 0.14, 0.0, 0.025, 0.035, 0.03);
     for (const a of [-0.45, 0, 0.45]) tube(leg, legC, [[0, 0.006, 0], [sin(a) * 0.03, 0.003, -cos(a) * 0.03], [sin(a) * 0.055, 0.001, -cos(a) * 0.055]], 0.0035);
     tube(leg, legC, [[0, 0.006, 0], [0, 0.003, 0.025]], 0.003);
+    const reach=.055;
+    for(const a of [-.45,0,.45]){
+      const x=sin(a)*reach,z=-cos(a)*reach;
+      part(leg,claw([[x,.002,z+.003],[x,.002,z-.002],[x,-.002,z-.005]],.0019),()=>legC);
+    }
     leg.userData = { knee };
   }
   for (const [, b] of batches) {
@@ -117,7 +141,7 @@ export function makeIbis(detail = 1) {
     beat += dt * (17 + 4 * power);                                      // slow, deep wingbeats; flat wings when gliding
     const stroke = sin(beat) * power;
     probe += ((mode !== 'fly' ? (s.feed || 0) : 0) - probe) * (1 - Math.exp(-dt * 6));
-    walkPh += dt * (s.walk || 0) * 9;
+    walkPh += dt * (s.walk || 0) * (2*pi/.38);
     const step = mode === 'ground' && (s.walk || 0) > 0.02 ? 1 : 0, bob = sin(walkPh * 2) * step;
     if (mode === 'fly') {
       body.position.set(0, 0, 0); body.rotation.set(pitch + 0.35 * flare, 0, roll);
@@ -137,11 +161,29 @@ export function makeIbis(detail = 1) {
     legs.visible = true;
     if (mode === 'fly') {
       legs.position.set(0, -0.04 - 0.28 * flare, 0.43 - 0.43 * flare); legs.rotation.set(-1.5 * (1 - flare), 0, 0);   // thighs at the body, feet trailing behind the tail
-      legGroups.forEach(g => { g.rotation.x = 0; g.position.y = 0; g.userData.knee.rotation.x = 0; });
+      legGroups.forEach(g => { g.rotation.x = 0; g.position.y = 0; g.position.z=.01; g.userData.knee.rotation.x = 0; });
     } else {
-      legs.position.set(0, 0, 0); legs.rotation.set(0, 0, 0);
-      legGroups.forEach((g, i) => { const ph = walkPh + i * pi; g.rotation.x = step * sin(ph) * 0.35; g.position.y = step * Math.max(0, sin(ph)) * 0.03; g.userData.knee.rotation.x = mode === 'perch' ? 0.6 : step * Math.max(0, -sin(ph)) * 0.4; });
+      legs.position.set(0, 0, 0); legs.rotation.set(0, 0, mode==='perch' ? s.contact?.slope||0 : 0);
+      legGroups.forEach((leg,i)=>{
+        const phase=walkPh/(2*pi)+i*.5;
+        const lift=.046*step*Math.max(0,-sin(phase*2*pi))**2;
+        const advance=.38*step*stride(phase);
+        const pitch=-Math.asin(advance/.30);
+        leg.position.z=.01+advance;
+        leg.position.y=lift+(s.contact?.height?.(leg.position.x,leg.position.z)||0);
+        leg.rotation.x=pitch;
+        leg.userData.knee.rotation.x=mode==='perch'?.6:lift*6;
+      });
     }
+    const f=scan(s);
+    lids.scale.y=f.open;
+    body.scale.y=1+.012*f.breath;
+    if(mode!=='fly'){
+      head.rotation.y+=.6*f.yaw+1.28*f.groom;
+      neck2.rotation.x+=.48*f.groom;
+      head.rotation.x-=.49*f.groom;
+      if(mode==='perch') legs.rotation.y=s.contact?.heading||0;
+    }else head.rotation.y=0;
     const spread = Math.max(1 - Math.pow(fold, 1.6), 0.8 * call);
     for (const { s: sd, arm, wrist } of wings) {
       arm.visible = fold < 0.86 || call > 0.05;

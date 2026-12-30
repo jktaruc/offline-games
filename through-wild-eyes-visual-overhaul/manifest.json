@@ -1,5 +1,5 @@
 {
- "build": "25ae4ae9d3",
+ "build": "2b2dc7beaf",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -50,9 +50,14 @@
   "js/ronin-vegetation/grass.js",
   "js/ronin-vegetation/ground.js",
   "js/ronin-vegetation/understorey.js",
+  "js/ronin-wildlife/anatomy.js",
   "js/ronin-wildlife/contact.js",
   "js/ronin-wildlife/fox-limb.js",
   "js/ronin-wildlife/fox-motion.js",
+  "js/ronin-wildlife/roost.js",
+  "js/ronin-wildlife/small-animals.js",
+  "js/ronin-wildlife/stance.js",
+  "js/ronin-wildlife/surfaces.js",
   "js/save.js",
   "js/senses.js",
   "js/sites.js",

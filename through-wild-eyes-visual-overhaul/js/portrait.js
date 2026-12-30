@@ -1,8 +1,7 @@
-// The painted rigs are reserved for the focal animal. Neighbours retain V3's
-// lighter skeletons, distance culling and original behaviour controllers.
-import { flyingFox } from './models/painted-flying-fox.js?v=25ae4ae9d3';
-import { cockatoo } from './models/painted-cockatoo.js?v=25ae4ae9d3';
-import { blackDuck } from './models/painted-duck.js?v=25ae4ae9d3';
+// Hero rigs and the lower-detail companion share one local painted atlas.
+import { flyingFox } from './models/painted-flying-fox.js?v=2b2dc7beaf';
+import { cockatoo } from './models/painted-cockatoo.js?v=2b2dc7beaf';
+import { blackDuck } from './models/painted-duck.js?v=2b2dc7beaf';
 
 export function portrait(scene, species) {
   const make = { flyingfox: flyingFox, cockatoo, duck: blackDuck }[species.id];
@@ -20,17 +19,25 @@ export function portrait(scene, species) {
     let stroke;
     if (species.id === 'duck') {
       stroke = draw(s.dt, s.time, s.mode !== 'fly', s.flapping, s.flare, s.roll, s.pitch, s.first, ground, {
-        speed: s.walk || s.paddle,
+        speed: ground ? s.walk : s.paddle, contact: s.contact, groom:s.groom,
         dip: ground ? 0 : s.feed,
         turn: s.roll,
       });
     } else {
-      stroke = draw(s.dt, s.time, s.rest, s.flapping, s.flare, s.roll, s.pitch, s.first, !!s.walk, s.call);
-      if (s.walk) m.root.position.y += Math.abs(Math.sin(s.time * 9)) * 0.016;
+      stroke = draw(s.dt, s.time, s.rest, s.flapping, s.flare, s.roll, s.pitch, s.first, ground, s.call, s);
+
     }
     m.head.rotation.y += (s.look || 0) * 0.65;
     m.head.rotation.x -= (s.feed || s.chew || 0) * (0.32 + 0.12 * Math.sin(s.time * 14));
     return stroke || 0;
   };
   return m;
+}
+
+// The group factory attaches the root during assembly. Hand it back detached
+// so the existing NPC and family controllers retain ownership of transforms.
+export function companionFox(scene, young=false) {
+  const rig = flyingFox(scene, young, true);
+  scene.remove(rig.root);
+  return rig;
 }

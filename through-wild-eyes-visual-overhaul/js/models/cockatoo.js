@@ -1,3 +1,4 @@
+import { attention } from '../ronin-wildlife/anatomy.js?v=2b2dc7beaf';
 // Sulphur-crested cockatoo model. Ported, with permission of the same repository owner, from Codex's prototype
 // (wild-parramatta-park/cockatoo.js, three r128). Changes for Through Wild Eyes:
 //   * ES module on three r187; MeshStandardMaterial with vertex colours so the bird is lit by the park's sun, sky and
@@ -337,6 +338,7 @@ export function makeCockatoo(detail = 1) {
   let tris = 0; root.traverse(o => { if (o.isMesh) tris += o.geometry.index.count / 3; });
   /* s: { dt, time, rest (perched/standing), flapping, flare (landing), roll, pitch, first (hide in 1st person),
           walk (m/s on the ground), call (0..1 crest raise), feed (0..1 head down), look (head yaw) } */
+  const scan=attention();
   function pose(s) {
     const dt = s.dt, time = s.time, rest = s.rest, flare = s.flare || 0, roll = s.roll || 0, pitch = s.pitch || 0;
     root.visible = !s.first;
@@ -377,6 +379,11 @@ export function makeCockatoo(detail = 1) {
       wrist.rotation.z = -0.1 + 0.58 * power * sin(beat - 0.94) + 0.11 * flare;
       wrist.rotation.y = -0.08 - 0.19 * power * (1 - cos(beat));
     }
+    const f=scan(s);
+    head.rotation.y+=f.yaw*.83+f.groom*1.17;
+    head.rotation.z+=f.yaw*.29;
+    head.rotation.x-=f.groom*(.62+.07*sin(time*11));
+    body.scale.y=1+.014*f.breath;
     return stroke;
   }
   return { root, pose, tris, eye: 0.24, wings };

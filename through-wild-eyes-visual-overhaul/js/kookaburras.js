@@ -1,3 +1,4 @@
+import { nestling, smallPrey } from './ronin-wildlife/small-animals.js?v=2b2dc7beaf';
 // Laughing kookaburras (Phase 7): the prey a kookaburra hunts, the family it lives with, and the neighbours.
 //
 //   PreyField  small animals in open ground near trees (worms, beetles, grasshoppers, skinks). Each one comes out of
@@ -13,9 +14,9 @@
 // Gameplay numbers (how long prey shows, how far it darts, territory size) are tuning, documented in
 // docs/WILDLIFE_SIMULATION.md. The behaviours themselves follow the sources in docs/SPECIES_DESIGN.md.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=25ae4ae9d3';
-import { makeHollows } from './sites.js?v=25ae4ae9d3';
-import { shadowNear } from './perf.js?v=25ae4ae9d3';
+import { Animal } from './movement.js?v=2b2dc7beaf';
+import { makeHollows } from './sites.js?v=2b2dc7beaf';
+import { shadowNear } from './perf.js?v=2b2dc7beaf';
 
 const V = THREE.Vector3, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const PREY = {
@@ -29,18 +30,7 @@ const hash = (i, j, s) => { let h = (i * 73856093) ^ (j * 19349663) ^ (s * 83492
 const rng = seed => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 
 /* ------------------------------------------------------------------ prey meshes (tiny, merged per kind) */
-export function preyMesh(kind) {
-  const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 });
-  if (kind === 'worm') { const c = new THREE.CatmullRomCurve3([new V(-0.05, 0.006, 0), new V(-0.015, 0.008, 0.015), new V(0.02, 0.006, -0.01), new V(0.05, 0.005, 0.008)]); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 8, 0.0055, 5), M(0xc48272))); }
-  if (kind === 'beetle') { const b = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), M(0x231a14)); b.scale.set(0.012, 0.008, 0.018); b.position.y = 0.008; g.add(b); const h = new THREE.Mesh(new THREE.SphereGeometry(0.006, 6, 4), M(0x161009)); h.position.set(0, 0.006, -0.018); g.add(h); }
-  if (kind === 'grasshopper') { const b = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), M(0x7a8a3a)); b.scale.set(0.007, 0.008, 0.026); b.position.y = 0.01; g.add(b);
-    for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0012, 0.03, 4), M(0x6a7a30)); l.position.set(s * 0.008, 0.012, 0.008); l.rotation.set(0.9, 0, s * 0.4); g.add(l); } }
-  if (kind === 'skink') { const b = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), M(0x6b5a44)); b.scale.set(0.011, 0.007, 0.032); b.position.y = 0.007; g.add(b);
-    const t = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.07, 6), M(0x5f5040)); t.rotation.x = Math.PI / 2; t.position.set(0, 0.006, 0.062); g.add(t);
-    const h = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), M(0x5a4a38)); h.scale.set(0.008, 0.006, 0.011); h.position.set(0, 0.008, -0.036); g.add(h);
-    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.016, 4), M(0x4a3c2c)); l.rotation.z = Math.PI / 2; l.position.set(x * 0.013, 0.004, z * 0.017); g.add(l); } }
-  g.scale.setScalar(1.6); g.traverse(o => { if (o.isMesh) o.castShadow = false; }); return g;
-}
+export function preyMesh(kind) { return smallPrey(kind); }
 
 /* ------------------------------------------------------------------ the prey */
 export class PreyField {
@@ -131,7 +121,7 @@ export class PreyField {
         }
       }
       const show = !p.hidden && Math.hypot(p.x - centre.x, p.z - centre.z) < 40; this.mesh(p, show);
-      if (p.mesh) { p.mesh.position.set(p.x, p.y + 0.01, p.z); p.mesh.rotation.y = -p.dir + Math.PI / 2; if (p.kind === 'worm') p.mesh.rotation.y += Math.sin(this.t * 3 + p.hx) * 0.4; }
+      if (p.mesh) { p.mesh.userData.move(this.t+p.hx); p.mesh.position.set(p.x, p.y, p.z); p.mesh.rotation.y = -p.dir + Math.PI / 2; if (p.kind === 'worm') p.mesh.rotation.y += Math.sin(this.t * 3 + p.hx) * 0.4; }
     }
     // gold rings on marked prey; a brighter, pulsing ring on the one a pounce would go for
     let i = 0; for (const p of this.near) { if (!p.marked || p.hidden || p.caught || p === o.target || i >= this.rings.length) continue; const m = this.rings[i++]; m.visible = true; m.position.set(p.x, p.y + 0.04, p.z); }
@@ -176,11 +166,10 @@ function makeNests(env, scene, home, R, seed, exclude) {
 }
 // three fluffy chick heads in the nest entrance; they bob up and gape when food is near
 function makeChicks(scene, nest) {
-  const g = new THREE.Group(), heads = [], M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 });
+  const g = new THREE.Group(), heads = [];
   const out = new V(Math.sin(nest.yaw), 0, Math.cos(nest.yaw)), side = new V(out.z, 0, -out.x);
-  for (let i = 0; i < 3; i++) { const h = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), M(0xe9e1d0)); h.add(b);
-    for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), M(0x3a2a1f)); st.scale.set(0.006, 0.005, 0.016); st.position.set(s * 0.024, 0.004, 0.004); h.add(st); }
-    const bill = new THREE.Mesh(new THREE.ConeGeometry(0.01, 0.04, 6), M(0x2a2420)); bill.rotation.x = -Math.PI / 2; bill.position.set(0, -0.004, -0.04); h.add(bill);
+  for(let i=0; i<3; i++){
+    const h=nestling(false);
     const base = nest.entrance.clone().addScaledVector(side, (i - 1) * 0.05).addScaledVector(out, -0.02); h.position.copy(base); h.lookAt(base.clone().add(out)); h.rotateY(Math.PI); h.userData.base = base; h.userData.ph = i * 1.7; g.add(h); heads.push(h); }
   scene.add(g);
   return { group: g, update(dt, t, beg) { for (const h of heads) { const k = beg ? Math.max(0, Math.sin(t * 9 + h.userData.ph)) : 0.3 + 0.2 * Math.sin(t * 1.3 + h.userData.ph); h.position.copy(h.userData.base).addScaledVector(out, 0.02 * k); h.position.y += 0.035 * k; } }, dispose() { scene.remove(g); } };

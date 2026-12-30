@@ -1,3 +1,6 @@
+import { stance } from '../ronin-wildlife/stance.js?v=2b2dc7beaf';
+import { attention, contour, bindChain, claw } from '../ronin-wildlife/anatomy.js?v=2b2dc7beaf';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=2b2dc7beaf';
 // Eastern water dragon (Intellagama lesueurii lesueurii): original procedural model for Through Wild Eyes, in the same
 // style as the other animals (vertex-coloured shapes, one merged mesh per moving part).
 //
@@ -13,6 +16,8 @@ import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.j
 export function makeDragon(detail = 1) {
   const T = THREE, V = T.Vector3, D = detail, pi = Math.PI, sin = Math.sin, cos = Math.cos;
   const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });
+  if (D > .65) surfaceDetail(material, 'scale', .047);
+  const scan = attention();
   const eyeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.1 });
   const C = c => new T.Color(c), mix = (a, b, t) => a.clone().lerp(b, Math.max(0, Math.min(1, t)));
   const grey = C(0x7d7a68), olive = C(0x6b6b52), dark = C(0x2b2a24), pale = C(0xc8c2a6), red = C(0xb0503a), stripe = C(0x1f1e1a), eyeC = C(0x2a1a0e);
@@ -42,15 +47,28 @@ export function makeDragon(detail = 1) {
   const root = new T.Group(), body = group(root, 0, 0.038, 0), neck = group(body, 0, 0.012, -0.08), head = group(neck, 0, 0.008, -0.035);
   // ---- body: flattened, banded, pale underneath; red-flushed chest (an adult male)
   const back = (x, y, z) => { const band = Math.abs(sin(z * 48)) < 0.28 ? 0.55 : 1; return mix(mix(grey, olive, 0.5 + x * 6), pale, (-y - 0.01) * 40).clone().multiplyScalar(y > 0.01 ? band * 0.5 + 0.5 : 1); };
-  oval(body, back, 0, 0, 0, 0.034, 0.028, 0.085);
-  oval(body, (x, y, z) => mix(back(x, y, z), red, (-y - 0.004) * 30 * Math.max(0, (-z - 0.03) * 25)), 0, -0.002, -0.06, 0.03, 0.026, 0.04);
+  part(body,contour([[-.099,.003,.017,.014],[-.067,0,.03,.026],[-.033,0,.033,.028],
+    [.014,-.001,.036,.028],[.056,-.001,.031,.025],[.09,0,.014,.019]],D),(_,x,y,z)=>
+    mix(back(x,y,z),red,(-y-.004)*30*Math.max(0,(-z-.03)*25)));
   for (let i = 0; i < 9; i++) spine(body, 0, 0.026 - Math.abs(i - 4) * 0.0005, -0.07 + i * 0.017, 0.008 + (i < 3 ? 0.005 : 0));
   // ---- neck and head: deep, angular head; dark stripe behind the eye
   oval(neck, back, 0, 0, 0, 0.024, 0.022, 0.03);
   for (let i = 0; i < 4; i++) spine(neck, 0, 0.02, 0.01 - i * 0.012, 0.016 - i * 0.002);
-  oval(head, (x, y, z) => mix(mix(grey, pale, (-y - 0.004) * 40), stripe, Math.abs(y - 0.005) < 0.0025 && z > -0.03 && z < 0.005 && Math.abs(x) > 0.017 ? 0.85 : 0), 0, 0, -0.02, 0.022, 0.021, 0.04);
-  oval(head, (x, y) => mix(grey, pale, -y * 50), 0, -0.004, -0.055, 0.015, 0.012, 0.018);
-  for (const s of [-1, 1]) oval(head, eyeC, s * 0.019, 0.007, -0.032, 0.0045, 0.0045, 0.0045, eyeMat);
+  const skull=[[-.072,-.006,.004,.004],[-.064,-.003,.014,.009],[-.043,.001,.019,.015],
+    [-.029,.002,.022,.019],[-.012,.002,.026,.021],[.005,.001,.022,.017],[.016,0,.014,.015]];
+  part(head,contour(skull,D,28),(_,x,y,z)=>mix(mix(grey,pale,(-y-.004)*60),stripe,
+    Math.abs(y-.005+z*.041)<.004 && z>-.033 && Math.abs(x)>.016 ? .96:0));
+  const eyes=group(head,0,.007,-.032);
+  for(const side of [-1,1]){
+    oval(eyes,C(0xbe8738),side*.020,0,0,.004,.005,.005,eyeMat,.83);
+    oval(eyes,eyeC,side*.023,0,0,.002,.0035,.0035,eyeMat,.7);
+    oval(eyes,C(0xffedcb),side*.0246,.0014,-.001,.0006,.0007,.0007,eyeMat,.45);
+    oval(head,dark,side*.012,0,-.061,.0016,.001,.002,eyeMat,.48);
+    tube(head,olive,[[.019*side,.009,-.042],[.021*side,.013,-.033],[.022*side,.011,-.024]],.0022);
+    tube(head,dark,[[side*.006,-.009,-.07],[side*.014,-.009,-.051],[side*.021,-.009,-.021]],.0008);
+    if(D>.65) for(let i=0;i<3;i++)
+      tube(neck,olive,[[.019*side,.012,.01-i*.005],[.024*side,-.002,.006-i*.005],[.018*side,-.013,.009-i*.005]],.0012);
+  }
   const jaw = group(head, 0, -0.008, -0.01); oval(jaw, (x, y) => mix(pale, red, 0.15), 0, -0.003, -0.03, 0.017, 0.007, 0.036);
   // ---- legs: sprawling, with long clawed toes
   const legs = [];
@@ -58,7 +76,13 @@ export function makeDragon(detail = 1) {
     const s = Math.sign(x), hip = group(body, x, -0.005, z), knee = group(hip, s * (front ? 0.03 : 0.04), -0.01, 0);
     tube(hip, grey, [[0, 0, 0], [s * 0.016, -0.004, 0], [s * (front ? 0.03 : 0.04), -0.01, 0]], front ? 0.007 : 0.009);
     tube(knee, grey, [[0, 0, 0], [s * 0.006, -0.015, front ? -0.004 : 0.006], [s * 0.01, -0.027, front ? -0.006 : 0.008]], 0.0065);
-    for (const a of [-0.6, -0.25, 0.1, 0.45, 0.8]) tube(knee, dark, [[s * 0.01, -0.028, 0], [s * 0.01 + sin(a) * 0.016 * s, -0.031, -cos(a) * (front ? 0.02 : 0.03)]], 0.0018);
+    const toeLengths=front?[.013,.018,.022,.021,.016]:[.015,.021,.03,.038,.019];
+    const base=front?-.006:.008;
+    for(let digit=0;digit<5;digit++){
+      const a=-.67+digit*.38, x=s*(.01+sin(a)*toeLengths[digit]), z=base-cos(a)*toeLengths[digit];
+      tube(knee,grey,[[s*.01,-.026,base],[x,-.029,z]],.0017);
+      if(D>.65) part(knee,claw([[x,-.029,z],[x,-.029,z-.003],[x,-.031,z-.005]],.0013),()=>dark);
+    }
     legs.push({ hip, knee, front, side: s });
   }
   // ---- tail: long and flattened side to side, banded, with the crest running down it; a chain of joints so it can
@@ -66,9 +90,14 @@ export function makeDragon(detail = 1) {
   const tail = []; let p = group(body, 0, 0.002, 0.08); const N = 9;
   for (let i = 0; i < N; i++) {
     const j = i ? group(p, 0, 0, 0.042) : p, t = i / (N - 1), r = 0.022 * (1 - t * 0.85);
-    oval(j, (x, y, z) => mix(mix(grey, dark, Math.sin((z + i * 0.042) * 75) > 0.55 ? 0.75 : 0.1), pale, (-y - r * 0.5) * 60), 0, 0, 0.021, r * 0.7, r, 0.034, undefined, 0.7);   // fine dark bands
+    if (D<=.65) oval(j, (x, y, z) => mix(mix(grey, dark, Math.sin((z + i * 0.042) * 75) > 0.55 ? 0.75 : 0.1), pale, (-y - r * 0.5) * 60), 0, 0, 0.021, r * 0.7, r, 0.034, undefined, 0.7);   // fine dark bands
     if (i < 6) spine(j, 0, r * 0.9, 0.02, 0.008 - i * 0.001);
     tail.push(j); p = j;
+  }
+  if(D>.65) {
+    const tailSkin=contour([[-.019,0,.019,.022],[.04,0,.015,.021],[.11,0,.011,.018],
+      [.19,0,.008,.013],[.28,0,.004,.008],[.35,0,.002,.004],[.38,0,.0004,.0005]],4,10);
+    bindChain(tailSkin,tail,material,2,.042,(x,y,z)=>mix(grey,dark,sin(z*75)>.5?.84:.09));
   }
   for (const [, b] of batches) {
     const g = new T.BufferGeometry();
@@ -80,10 +109,11 @@ export function makeDragon(detail = 1) {
   let ph = 0, up = 0, vert = 0, bob = 0, swimK = 0, flat = 0;
   /* s: { dt, time, mode: 'ground' | 'perch' | 'climb' | 'swim', walk (m/s), climbV, submerged, bask (0..1), call (head bob
           and arm wave), feed, look, first } */
+  const plant=stance(body,legs,true);
   function pose(s) {
     const dt = Math.min(0.1, s.dt), mode = s.mode, v = s.walk || 0, k = 1 - Math.exp(-8 * dt);
     const run = mode === 'ground' && v > 2.2;                             // fast: up on the hind legs
-    ph += dt * (mode === 'swim' ? 5 + v * 4 : mode === 'climb' ? Math.abs(s.climbV || 0) * 14 : v * (run ? 5 : 11));
+    ph += dt * (mode === 'swim' ? 5 + v * 4 : mode === 'climb' ? Math.abs(s.climbV || 0) * 14 : v * (run ? 8.5 : 25));
     up += ((run ? 1 : 0) - up) * k; vert += ((mode === 'climb' ? 1 : 0) - vert) * k; swimK += ((mode === 'swim' ? 1 : 0) - swimK) * k; flat += ((s.bask ? 1 : 0) - flat) * k;
     bob = s.call > 0 ? Math.abs(sin(s.time * 9)) * Math.min(1, s.call) : bob * (1 - k);
     // body: pitched up when sprinting on two legs; vertical on a trunk; pressed flat and low while basking
@@ -106,7 +136,12 @@ export function makeDragon(detail = 1) {
       tail[i].rotation.x = i === 0 ? -up * 0.5 + vert * -0.3 + 0.04 : (mode === 'perch' ? 0.12 : 0.015) * (1 + t);
     }
     neck.rotation.x = -bob * 0.35 - up * 0.4 + vert * -0.3 + (s.feed ? sin(s.time * 12) * 0.15 + 0.25 : 0); neck.rotation.y = (s.look || 0) * 0.6;
+    const f=scan(s);
+    eyes.scale.y=f.open;
+    neck.rotation.y+=.63*f.yaw;
+    body.scale.y=1+.025*f.breath;
     jaw.rotation.x = s.feed ? Math.max(0, sin(s.time * 12)) * 0.3 : 0;
+    if (D>.65) plant(s);
     head.visible = !s.first;
   }
   pose({ dt: 0.016, time: 0, mode: 'ground', walk: 0 });

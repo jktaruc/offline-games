@@ -1,3 +1,4 @@
+import { nestling } from './ronin-wildlife/small-animals.js?v=2b2dc7beaf';
 // Companions and life events used by Life Story chapters. AI animals here use the same Animal controller and
 // movement components as the player; only the decision-making differs.
 //   Leader   a parent cockatoo that waits for you, then moves on through a list of stops (branch or ground)
@@ -8,7 +9,7 @@
 //   RingRun  a short agility course of rings between trees
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { makePerson, animatePerson } from '../../parramatta-park-v3/js/player.js';
-import { Animal, TREE_H, CROWN_R } from './movement.js?v=25ae4ae9d3';
+import { Animal, TREE_H, CROWN_R } from './movement.js?v=2b2dc7beaf';
 
 const V = THREE.Vector3;
 const I0 = () => ({ x: 0, y: 0, flap: false, ascend: false, descend: false, lookX: 0, lookY: 0, zoom: 1 });
@@ -90,10 +91,15 @@ export class Fledge {
 
 // chicks peeking from a hollow (simple heads: white with a dark bill)
 export function chickHeads(scene, hollow) {
-  const g = new THREE.Group(), w = new THREE.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.9 }), b = new THREE.MeshStandardMaterial({ color: 0x2c3343, roughness: 0.6 });
-  for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), w); h.position.set(s * 0.035, 0, 0.02); g.add(h); const bill = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.03, 6), b); bill.rotation.x = Math.PI / 2; bill.position.set(s * 0.035, -0.008, 0.055); g.add(bill); }
+  const g = new THREE.Group();
+  for (const side of [-1,1]) {
+    const h=nestling(true);
+    h.rotation.y=Math.PI;
+    h.position.set(side*.033,0,.02);
+    g.add(h);
+  }
   g.position.copy(hollow.entrance); g.rotation.y = hollow.yaw + Math.PI; scene.add(g);
-  return { group: g, t: 0, update(dt, begging) { this.t += dt; g.children.forEach((c, i) => { c.position.y = (i % 2 ? -0.01 : 0) + (begging ? Math.abs(Math.sin(this.t * 9 + i)) * 0.02 : 0); }); }, dispose() { scene.remove(g); } };
+  return { group: g, t: 0, update(dt, begging) { this.t += dt; g.children.forEach((c, i) => { c.rotation.x=.11*Math.sin(this.t*3+i*2.1); c.position.y = (i % 2 ? -0.01 : 0) + (begging ? Math.abs(Math.sin(this.t * 9 + i)) * 0.02 : 0); }); }, dispose() { scene.remove(g); } };
 }
 
 export class Hanger {

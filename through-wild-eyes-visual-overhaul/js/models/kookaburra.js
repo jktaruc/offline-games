@@ -1,3 +1,5 @@
+import { attention, contour, claw } from '../ronin-wildlife/anatomy.js?v=2b2dc7beaf';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=2b2dc7beaf';
 // Laughing kookaburra (Dacelo novaeguineae): original procedural model for Through Wild Eyes, in the same style as
 // the other birds (vertex-coloured ellipsoids and feather ribbons, one merged mesh per moving part).
 //
@@ -16,6 +18,8 @@ import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.j
 export function makeKookaburra(detail = 1) {
   const T = THREE, V = T.Vector3, D = detail, pi = Math.PI, sin = Math.sin, cos = Math.cos;
   const material = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.8, metalness: 0 });
+  if (D > .65) surfaceDetail(material, 'feather', .059);
+  const scan = attention();
   const billMat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.4, metalness: 0.05 });
   const C = c => new T.Color(c), mix = (a, b, t) => a.clone().lerp(b, Math.max(0, Math.min(1, t)));
   const cream = C(0xf1ece0), buff = C(0xe2d7c2), bar = C(0x8a6c52), brown = C(0x5c4130), dark = C(0x3a2a1f), cap = C(0x6a5038), stripe = C(0x33241a);
@@ -61,19 +65,27 @@ export function makeKookaburra(detail = 1) {
   const folded = group(body), legs = group(root), wings = [], legGroups = [];
   // ---- body: brown back, off-white belly faintly barred; a pale blue rump patch
   const belly = (x, y, z) => { const b = 0.5 + 0.5 * sin(z * 190 + y * 40); return y > 0.02 ? mix(brown, dark, 0.2 + 0.2 * sin(x * 80)) : mix(cream, bar, 0.12 * b * Math.min(1, -y * 18 + 0.4)); };
-  oval(body, belly, 0, 0, 0.01, 0.064, 0.07, 0.11, 0.05);
-  oval(body, (x, y, z) => mix(cream, buff, 0.25 + 0.2 * sin(z * 120)), 0, -0.006, -0.06, 0.06, 0.064, 0.06);   // full chest
+  const breast=[[-.12,.011,.011,.019],[-.099,.008,.045,.048],[-.062,.001,.062,.064],
+    [-.009,-.006,.063,.066],[.044,0,.057,.062],[.089,.012,.042,.044],[.126,.015,.015,.017]];
+  part(body,contour(breast,D,28),(_,x,y,z)=>y>.02?belly(x,y,z):mix(cream,bar,.05+.08*sin(163*z+23*y)));
   oval(body, (x, y, z) => mix(mix(blue, brown, 0.35), blueD, 0.3 + 0.3 * sin(x * 120)), 0, 0.048, 0.088, 0.022, 0.011, 0.022);   // rump (mostly hidden by the wings)
   // ---- head: big and pale, a dark brown crown, a dark stripe through the eye; a short thick neck
   oval(neck, (x, y) => mix(cream, buff, 0.3), 0, 0.0, 0.004, 0.044, 0.042, 0.045);
   const headTone = (x, y, z) => { const crown = y > 0.022 + 0.01 * Math.abs(x) * 20 ? 1 : 0; const st = Math.abs(y - 0.006 + (z + 0.01) * 0.25) < 0.011 && Math.abs(x) > 0.02 && z > -0.045 ? 1 : 0;
     return st ? stripe : crown ? mix(cap, dark, 0.25 + 0.25 * sin(z * 300)) : mix(cream, buff, 0.25 + 0.2 * sin(z * 260 + y * 90)); };
-  oval(head, headTone, 0, 0.004, 0.0, 0.046, 0.046, 0.054);
+  const skull=[[-.055,0,.017,.016],[-.04,.003,.037,.035],[-.016,.005,.046,.043],
+    [.01,.004,.047,.045],[.036,.001,.04,.036],[.056,-.005,.021,.023]];
+  part(head,contour(skull,D,30),(_,x,y,z)=>headTone(x,y,z));
+  const lids=group(head,0,.011,-.013);
   for (const s of [-1, 1]) {
     oval(head, stripe, 0.04 * s, 0.009, 0.01, 0.0085, 0.0068, 0.036);                               // a narrow dark stripe runs back through the eye
-    oval(head, C(0x2a1a10), 0.041 * s, 0.011, -0.013, 0.0075, 0.0078, 0.0075); oval(head, white, 0.046 * s, 0.013, -0.016, 0.0016, 0.0016, 0.0016);
+    oval(lids,C(0x532f1b),s*.044,0,0,.006,.0083,.0085,0,billMat);
+    oval(lids,C(0x140f0b),s*.048,0,0,.003,.0062,.0062,0,billMat);
+    oval(lids,white,s*.050,.002,-.003,.0012,.0013,.0013,0,billMat);
+    if(D>.65) for(let i=0;i<7;i++)
+      feather(head,[s*.009,.042,-.019+i*.004],[s*(.016+.003*i),.039-i*.0013,.046-i*.003],
+        [1,-.45*s,0],.005,[0,.012,0],t=>mix(cap,dark,t*.42));
   }
-  oval(head, (x, y, z) => mix(cap, dark, 0.3 + 0.2 * sin(z * 400)), 0, 0.03, 0.006, 0.034, 0.02, 0.046);   // crown
   // ---- the bill: long, deep and straight, a slight hook at the tip; dark upper half, pale lower half (the jaw opens)
   const bill = (par, top, len, w0, d0, col, hook) => surface(par, Math.max(8, Math.round(14 * D)), Math.max(6, Math.round(10 * D)), (t, u) => {
     const a = (top ? 0 : pi) + u * pi, w = w0 * (1 - 0.82 * t) + 0.0015, dpt = d0 * (1 - 0.75 * t) + 0.0015, z = -t * len, y = top ? -hook * t * t * t : 0;
@@ -98,6 +110,11 @@ export function makeKookaburra(detail = 1) {
     for (let j = 0; j < 12; j++) { const f = j / 11, p = f < 0.6 ? arm : wrist, dx = f * 0.22 - (p === arm ? 0 : 0.14); feather(p, [dx, 0.01, -0.03], [dx + 0.025 + 0.02 * f, 0.01, 0.08 - 0.04 * f], [1, 0, -0.15], 0.016, [0, 0.008, 0], t => mix(brown, blue, f > 0.25 && f < 0.7 && t < 0.6 ? 0.5 : 0.08)); }   // mottled blue on the shoulder
     // folded wing along the flank: brown with blue-spotted shoulders, dark primary tips over the tail base
     oval(folded, (x, y, z) => z < 0.0 && (sin(x * 300 + z * 280) > 0.55) ? blue : mix(brown, dark, 0.15 + 0.2 * sin(z * 90)), s * 0.058, 0.024, 0.024, 0.02, 0.043, 0.1, -0.08);
+    if(D>.65) for(let row=0;row<3;row++)for(let j=0;j<6;j++){
+      const y=.002+j*.009, z=.023*row-.046;
+      feather(folded,[s*.065,y,z],[s*(.076-.002*row),y+.006,z+.058],[0,1,-.1],
+        .007,[s*.006,.002,0],t=>mix(brown,row===0 && j%3!==1 ? blue:bar,t*t));
+    }
     for (let j = 0; j < 5; j++) { const f = j / 4; feather(folded, [s * 0.064, -0.012 + f * 0.045, 0.03], [s * (0.05 - 0.012 * f), 0.004 + 0.03 * f, 0.155 - 0.015 * f], [0, 1, 0.15], 0.012, [s * 0.008, 0, 0], t => t > 0.7 ? C(0x241911) : mix(dark, brown, 0.4)); }
     // legs: short and grey-olive; three toes forward, one back
     const leg = group(legs, s * 0.024, 0, 0.0); legGroups.push(leg);
@@ -106,6 +123,11 @@ export function makeKookaburra(detail = 1) {
     oval(knee, (x, y) => mix(cream, buff, 0.4), 0, 0.02, 0.004, 0.016, 0.022, 0.02);
     for (const a of [-0.4, 0, 0.4]) tube(leg, legC, [[0, 0.004, 0], [sin(a) * 0.014, 0.002, -cos(a) * 0.014], [sin(a) * 0.026, 0.0, -cos(a) * 0.026]], 0.0026);
     tube(leg, legC, [[0, 0.004, 0], [0, 0.002, 0.016]], 0.0024);
+    const reach=.026;
+    for(const a of [-.45,0,.45]){
+      const x=sin(a)*reach,z=-cos(a)*reach;
+      part(leg,claw([[x,.002,z+.003],[x,.002,z-.002],[x,-.002,z-.005]],.0019),()=>legC);
+    }
     leg.userData = { knee };
   }
   for (const [, b] of batches) {
@@ -161,9 +183,16 @@ export function makeKookaburra(detail = 1) {
       legs.position.set(0, -0.05 + 0.03 * (1 - reach), 0.02 - 0.06 * reach); legs.rotation.set((-1.3 * (1 - reach) + 0.6 * reach), 0, 0);
       legGroups.forEach(g => { g.rotation.x = 0; g.position.y = 0; g.userData.knee.rotation.x = 0; });
     } else {
-      legs.position.set(0, 0, 0); legs.rotation.set(0, 0, 0);
-      legGroups.forEach(g => { g.rotation.x = -0.4 * hop; g.position.y = hop * 0.03; g.userData.knee.rotation.x = mode === 'perch' ? 0.5 : 0.2 * hop; });
+      legs.position.set(0, 0, 0); legs.rotation.set(0, 0, mode==='perch' ? s.contact?.slope||0 : 0);
+      legGroups.forEach(g => { g.rotation.x = -0.4 * hop; g.position.y=hop*.03+(s.contact?.height?.(g.position.x,0)||0); g.userData.knee.rotation.x = mode === 'perch' ? 0.5 : 0.2 * hop; });
     }
+    const f=scan(s);
+    lids.scale.y=f.open;
+    body.scale.y=1+.017*f.breath;
+    head.rotation.z+=f.yaw*.42;
+    head.rotation.y+=f.groom*1.37;
+    head.rotation.x-=.48*f.groom;
+    if(mode==='perch') legs.rotation.y=s.contact?.heading||0;
     const spread = 1 - Math.pow(fold, 1.6);
     for (const { s: sd, arm, wrist } of wings) {
       arm.visible = fold < 0.9;

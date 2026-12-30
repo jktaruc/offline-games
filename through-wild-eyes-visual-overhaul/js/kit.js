@@ -1,12 +1,12 @@
 // Chapter toolkit: sets up places, companions and events for Life Story chapters, and cleans them up afterwards.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=25ae4ae9d3';
-import { CAMP } from './ambient.js?v=25ae4ae9d3';
-import { makeHollows } from './sites.js?v=25ae4ae9d3';
-import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=25ae4ae9d3';
-import { makeFlyingFox } from './models/flyingfox.js?v=25ae4ae9d3';
-import { Ducklings, waterNear } from './ducks.js?v=25ae4ae9d3';
-import { huntPerchesNear } from './kookaburras.js?v=25ae4ae9d3';
+import { SPECIES } from './species.js?v=2b2dc7beaf';
+import { CAMP } from './ambient.js?v=2b2dc7beaf';
+import { makeHollows } from './sites.js?v=2b2dc7beaf';
+import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=2b2dc7beaf';
+import { makeFlyingFox } from './models/flyingfox.js?v=2b2dc7beaf';
+import { Ducklings, waterNear } from './ducks.js?v=2b2dc7beaf';
+import { huntPerchesNear } from './kookaburras.js?v=2b2dc7beaf';
 
 const V = THREE.Vector3;
 export const FLOCK_HOME = { x: 290, z: 236 };
@@ -175,7 +175,7 @@ export class Kit {
   heat() { const g = this.g; g.timeCard?.('Midday'); g.clock.h = 13.2; g.applyLighting(); g.hud.toast('The afternoon is hot. Bats high in the sun get thirsty fast.', 3200); }
   pupStart() {
     const g = this.g; g.placeAtStart(g.animal);
-    this.pup = this.track(attachPup(g.scene, g.animal, makeFlyingFox));
+    this.pup = this.track(attachPup(g.scene, g.animal, g.env.companionFox ? () => g.env.companionFox(true) : makeFlyingFox));
     this.crecheSpot = g.camp.sites.filter(o => o.height > 5 && Math.hypot(o.bottom.x - CAMP.x, o.bottom.z - CAMP.z) < 25)[1] || g.camp.sites[2];
     this.marker(this.crecheSpot.bottom.clone().add(new V(0, 0.15, 0)));
   }
