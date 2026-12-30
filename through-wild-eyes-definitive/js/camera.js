@@ -9,6 +9,12 @@ import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 
 const V = THREE.Vector3, damp = (k, dt) => 1 - Math.exp(-k * dt), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+// Comfort framing in degrees and metres. These are display approximations,
+// independent of the documented visual sensitivity modes and physics.
+const firstPerson = {
+  cockatoo: [11,.073], flyingfox:[8,.1], duck:[13,.12], ibis:[14,.125],
+  possum:[5,.14], waterdragon:[9,.1], kookaburra:[7,.087],
+};
 export const VIEWS = ['third', 'first', 'cinematic', 'aerial'];
 
 export class CameraRig {
@@ -24,7 +30,7 @@ export class CameraRig {
     const resting = st === 'perch' || st === 'hang' || st === 'ground' || st === 'climb' || st === 'swim', duck = a.species.id === 'duck';
     // Phase 9: after landing or taking off, ease the framing for 0.7 s instead of jumping to the new distance, height and heading
     if (this.wasRest !== undefined && resting !== this.wasRest && this.pos) this.easeT = 0.7; this.wasRest = resting; this.easeT = Math.max(0, (this.easeT || 0) - dt); const easing = this.easeT > 0;
-    const fovT = this.mode === 'first' ? sp.fov + 8 : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' && !this.reduced ? Math.min(10, a.speed * 0.5) : 0);
+    const fovT = this.mode === 'first' ? sp.fov + firstPerson[a.species.id][0] : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' && !this.reduced ? Math.min(10, a.speed * 0.5) : 0);
     cam.fov += (fovT - cam.fov) * damp(3, dt); cam.updateProjectionMatrix();
     // eye/focus point: the hanging bat's head is below its feet
     const focus = this.look.copy(a.pos);
@@ -35,7 +41,8 @@ export class CameraRig {
     if (this.chase === undefined || this.pos === null) this.chase = a.yaw;
     this.chase += wrap(a.yaw - this.chase) * damp((st === 'fly' || st === 'approach' ? 3.2 : st === 'pounce' ? 6 : 9) * (easing ? 0.35 : 1), dt);
     const yaw = (this.mode === 'third' || this.mode === 'photo' ? this.chase : a.yaw) + this.yawOff;
-    if (this.mode !== 'first' || a.species.id !== 'flyingfox') this.foxEye = null;
+    if (this.mode !== 'first' || this.lastEye !== a) this.eyeOffset = null;
+    this.lastEye=a;
     if (this.mode === 'first') {
       want = new V(a.pos.x, a.pos.y + (st === 'hang' ? -0.3 : a.species.id === 'cockatoo' ? (resting ? 0.34 : 0.24) : duck ? (st === 'swim' ? 0.17 : st === 'ground' ? 0.29 : 0.05) : a.species.id === 'ibis' ? (resting ? 0.62 : 0.08) : a.species.id === 'possum' ? (st === 'climb' ? 0.3 : 0.17) : a.species.id === 'waterdragon' ? (st === 'swim' ? 0.17 : 0.16) : a.species.id === 'kookaburra' ? (resting ? 0.21 : 0.04) : 0.06), a.pos.z);   // the dragon's eye is low: kept above the near clip plane
       if (a.species.id === 'flyingfox') {
@@ -44,11 +51,15 @@ export class CameraRig {
         const hanging = st === 'hang' ? 1 : st === 'approach' ? a.flip : 0;
         const height = st === 'climb' ? .244 : st === 'ground' ? .082 : .025 - .351 * hanging;
         const reach = st === 'climb' ? 0 : st === 'ground' ? .102 : .096 * (1 - hanging);
-        const offset = new V(-Math.sin(a.yaw) * reach, height, -Math.cos(a.yaw) * reach);
-        if (!this.foxEye) this.foxEye = offset;
-        else this.foxEye.lerp(offset, damp(this.reduced ? 6 : 11, dt));
-        want.copy(a.pos).add(this.foxEye);
+        want.set(-Math.sin(a.yaw)*reach,height,-Math.cos(a.yaw)*reach);
+      } else {
+        const reach=st==='climb'?0:firstPerson[a.species.id][1];
+        want.set(-Math.sin(a.yaw)*reach,want.y-a.pos.y,-Math.cos(a.yaw)*reach);
+        if(!this.reduced && st==='ground') want.y+=Math.min(.003,a.walk*.002)*Math.sin(a.t*8);
       }
+      if (!this.eyeOffset) this.eyeOffset=want.clone();
+      else this.eyeOffset.lerp(want,damp(this.reduced?6:11,dt));
+      want.copy(a.pos).add(this.eyeOffset);
       cam.position.copy(want);
       cam.rotation.set(-this.pitch * 0.8 + (st === 'fly' ? a.pitch * 0.7 : 0) + 0.1, yaw, this.reduced ? 0 : a.roll * 0.4, 'YXZ');
       wind.fade.value.set(want.x, want.y, want.z, 2.2); this.pos = null; return;

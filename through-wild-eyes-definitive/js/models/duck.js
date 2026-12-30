@@ -1,3 +1,4 @@
+import { attention } from '../ronin-wildlife/anatomy.js?v=99b99ee52a';
 // Pacific black duck (Anas superciliosa): original procedural model for Through Wild Eyes, built in the same style
 // as the cockatoo (vertex-coloured surfaces merged into one mesh per moving part, lit by the park's sun and sky).
 //
@@ -150,6 +151,7 @@ export function makeDuck(detail = 1) {
   let fold = 1, power = 0, beat = 0, walkPh = 0, padPh = 0, tip = 0;
   /* s: { dt, time, mode: 'swim' | 'ground' | 'fly', flapping, flare (landing), roll, pitch, first, walk (m/s on land),
           paddle (m/s on water), feed (0..1: dabbling on water, grazing on land), call (0..1), look (head yaw) } */
+  const scan=attention();
   function pose(s) {
     const dt = s.dt, time = s.time, mode = s.mode, flare = s.flare || 0, roll = s.roll || 0, pitch = s.pitch || 0, feed = s.feed || 0;
     root.visible = !s.first;
@@ -196,6 +198,11 @@ export function makeDuck(detail = 1) {
       wrist.rotation.z = -0.08 + 0.5 * power * sin(beat - 0.9) + 0.1 * flare;
       wrist.rotation.y = -0.06 - 0.16 * power * (1 - cos(beat));
     }
+    const f=scan(s);
+    head.rotation.y+=f.yaw*.83+f.groom*1.17;
+    head.rotation.z+=f.yaw*.29;
+    head.rotation.x-=f.groom*(.62+.07*sin(time*11));
+    body.scale.y=1+.014*f.breath;
     return stroke;
   }
   return { root, pose, tris, eye: 0.13, wings };
@@ -224,7 +231,7 @@ function featherTexture() {
 // A downy duckling (about 10 cm): dark brown above with pale patches, cream below, the same dark crown and eye stripe
 // as its parents, a stubby bill. Kept simple and small: a few ellipsoids in one mesh.
 export function makeDuckling(detail = 0.6) {
-  const T = THREE, seg = Math.max(8, Math.round(18 * detail)), ring = Math.max(6, Math.round(12 * detail));
+  const T = THREE, seg = Math.max(10, Math.round(20 * detail)), ring = Math.max(8, Math.round(14 * detail));
   const brownD = new T.Color(0x4b3a2a), creamD = new T.Color(0xe6d6a6), buffD = new T.Color(0xc9ad74), darkD = new T.Color(0x241a12), billD = new T.Color(0x3a3a36);
   const p = [], n = [], c = [], ix = [];
   const blob = (x, y, z, rx, ry, rz, fn) => { const g = new T.SphereGeometry(1, seg, ring); g.scale(rx, ry, rz); g.translate(x, y, z); const P = g.attributes.position, N = g.attributes.normal, k = p.length / 3;
@@ -232,6 +239,11 @@ export function makeDuckling(detail = 0.6) {
     for (const i of g.index.array) ix.push(k + i); g.dispose(); };
   blob(0, 0.03, 0.01, 0.034, 0.03, 0.05, (x, y, z) => y > 0.035 ? (Math.abs(x) > 0.02 && Math.abs(z - 0.01) < 0.015 ? buffD : brownD) : creamD);   // body: pale patch on each side
   blob(0, 0.066, -0.035, 0.024, 0.023, 0.025, (x, y, z) => y > 0.075 ? darkD : Math.abs(y - (0.068 + 0.2 * (z + 0.035))) < 0.003 && Math.abs(x) > 0.012 ? darkD : creamD);
+  for(const side of [-1,1]){
+    blob(side*.026,.034,.016,.009,.016,.033,(x,y,z)=>z<.009?brownD:buffD);
+    blob(side*.016,.005,-.005,.009,.003,.016,()=>billD);
+    blob(side*.020,.073,-.05,.0015,.0015,.0015,()=>creamD);
+  }
   blob(0, 0.062, -0.062, 0.009, 0.0045, 0.012, () => billD);
   blob(0, 0.042, 0.06, 0.012, 0.008, 0.012, () => brownD);                                                     // tail stub
   for (const s of [-1, 1]) blob(0.018 * s, 0.072, -0.048, 0.0035, 0.0035, 0.0035, () => darkD);                // eyes

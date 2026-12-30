@@ -1,11 +1,15 @@
-import { stride } from './contact.js?v=d5a7978029';
+import { stride } from './contact.js?v=99b99ee52a';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
 
 // Blend contact regimes separately from the power envelope. The mesh
 // deformer consumes this same short vector during Guided Tour replay.
+let instance = 0;
 export function foxMotion(root, spine, head, young, expression, bend) {
+  let seed = 8663 * ++instance;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const offset = rand() * 2.3;
   let folded = 1,
     power = 0,
     phase = 0,
@@ -19,9 +23,9 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     groom = 0,
     attention = 0,
     meal = 0;
-  let nextLook = 1.35,
-    nextBlink = 2.1,
-    nextGroom = 6,
+  let nextLook = 1.35 + offset,
+    nextBlink = 2.1 + offset,
+    nextGroom = 6 + offset,
     look = 0,
     twitch = 0;
   const state = new Float32Array(18);
@@ -56,19 +60,19 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     const bank = s.roll || 0,
       pitch = s.pitch || 0;
     if (t > nextLook) {
-      look = (Math.random() - 0.5) * 0.88;
+      look = (rand() - 0.5) * 0.88;
       twitch = t;
-      nextLook = t + 1.3 + Math.random() * 3.7;
+      nextLook = t + 1.3 + rand() * 3.7;
     }
-    if (t > nextBlink + 0.12) nextBlink = t + 1.7 + Math.random() * 4.9;
+    if (t > nextBlink + 0.12) nextBlink = t + 1.7 + rand() * 4.9;
     if (!hang || s.chew || Math.abs(s.look || 0) > 0.15) nextGroom = t + 5;
-    if (t > nextGroom + 2.2) nextGroom = t + 8 + Math.random() * 17;
+    if (t > nextGroom + 2.2) nextGroom = t + 8 + rand() * 17;
     const clean = hang && t >= nextGroom && t < nextGroom + 2.2;
     groom = damp(groom, clean || s.groom ? 1 : 0, 6, dt);
     attention = damp(attention, hang ? look : 0, 4, dt);
     meal = damp(meal, s.chew || 0, 11, dt);
     const nibble = 0.5 + 0.5 * sin(t * 19);
-    const breath = sin(t * 2.63 + 0.24 * sin(t * 1.33));
+    const breath = sin(offset + t * 2.63 + 0.24 * sin(t * 1.33));
     const scan = attention + 0.58 * (s.look || 0);
     slope = damp(slope, grip ? max(-0.74, min(0.74, grip.slope)) : 0, 16, dt);
     heading = damp(heading, grip ? grip.heading : 0, 14, dt);

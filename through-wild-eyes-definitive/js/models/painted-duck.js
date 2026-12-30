@@ -1,5 +1,7 @@
+import { attention } from '../ronin-wildlife/anatomy.js?v=99b99ee52a';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=99b99ee52a';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=d5a7978029';
+import { wildlifeMesh } from './coat.js?v=99b99ee52a';
 // Original Pacific black duck. Paint the feather edges, eye stripe and crown
 // on the curved surfaces. Share one atlas between the swimmers and playable rig.
 function duckCoat(kit) {
@@ -255,6 +257,18 @@ export function blackDuck(scene, swimmers = false) {
         r * t * sin(u * 2 * PI),
         r * t * cos(u * 2 * PI),
       ]);
+    if (!swimmers) {
+      // Nasal opening on each side of the maxilla.
+      grid(head,5,8,0x201b15,3,(t,u)=>[
+        side*(.021+.0018*sin(PI*t)*cos(2*PI*u)), -.012+.0024*sin(PI*t)*sin(2*PI*u), -.081+.012*t
+      ]);
+      for(let j=0;j<9;j++) grid(folded,8,4,0x483222,0,(t,u)=>{
+        const a=(j+.5)/9, b=sin(PI*t)**.58;
+        const e=(u-.5)*b;
+        return [side*(.094-.023*a*a-.024*t*t+.003*sin(PI*u)),
+          .015+.071*a+.018*e-.013*t,.012+.142*t-.073*a,170+690*t,58+54*j+42*e,.82+.27*b];
+      });
+    }
     // Scapulars wrap around the sides and end in narrow swept tips.
     grid(folded, 30, 18, 0x493a2a, 0, (t, u) => {
       const q = sin(t * PI) ** 0.61;
@@ -372,6 +386,7 @@ export function blackDuck(scene, swimmers = false) {
     drive = 0,
     beat = 0,
     paddle = 0;
+  const step=stepCycle(.178,.022), scan=attention();
   function pose(dt, t, rest, powered, flare, bank, pitch, first, grounded, water) {
     root.visible = !first;
     const { run = 0, dip = 0, speed = 0, turn = 0, splash = 0 } = water || {};
@@ -422,6 +437,17 @@ export function blackDuck(scene, swimmers = false) {
         -(1.23 * lift * (1 - flare)) +
         side * (0.24 + 0.34 * Math.min(1, Math.abs(speed))) * (1 - 0.42 * rudder * side) * sin(paddle) * (1 - lift);
     }
+    const f=scan({dt,time:t,mode:rest?'swim':'fly',feed:dip,walk:speed,groom:water?.groom});
+    head.rotation.y+=f.yaw+1.41*f.groom;
+    head.rotation.x-=.58*f.groom;
+    eyes.scale.y=Math.min(eyes.scale.y,f.open);
+    const sway=step(grounded ? speed*dt : 0,dt,feet,(foot,z,h)=>{
+      const floor=water?.contact?.height?.(foot.position.x,z+.054)||0;
+      foot.position.z=.063+z;
+      foot.position.y=grounded ? .079-body.position.y+h+floor : -.036;
+      if (grounded) foot.rotation.x=1.9*h;
+    });
+    if(grounded) body.rotation.z+=.071*sway;
     return stroke;
   }
   // Short bill, round cheeks and downy back, all in one draw per youngster.

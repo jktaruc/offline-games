@@ -19,7 +19,7 @@ main{position:relative;min-width:0;height:100vh;background:radial-gradient(#e0e1
 canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 output,summary{font:13px/1.6 monospace}
 output{position:absolute;bottom:15px;left:2%;background:#142022df;border-radius:6px;padding:8px 14px;pointer-events:none;white-space:pre-line}
-img{position:absolute;right:2%;top:3%;max-width:41%;max-height:78%}
+img,video{position:absolute;right:2%;top:3%;max-width:41%;max-height:78%}
 a{color:#bddeab}
 @media(max-width:730px){body{display:flex;flex-direction:column-reverse}main{height:52vh;position:sticky;top:0}aside{height:auto;padding:16px}}
 </style>
@@ -40,9 +40,12 @@ a{color:#bddeab}
 <label id="gauge"><input id="branch" type="checkbox"> Branch contact gauge</label>
 <label id="radiusLabel">Branch radius (12–45 mm)<input id="radius" type="range" min="12" max="45" value="20"></label>
 <label id="slopeLabel">Slope (−30° to 30°)<input id="slope" type="range" min="-30" max="30" value="0"></label>
-<label>Local photo or capture<input id="photo" type="file" accept="image/*"></label>
+<label>Local photograph or video<input id="photo" type="file" accept="image/*,video/*"></label>
+<button id="clearRef" hidden>Clear reference</button>
+<button id="frame">Step 1/24 s</button> <button id="saveView">Save PNG</button>
+<p><a id="source" target="_blank" rel="noopener noreferrer">Browse species references ↗</a></p>
 <a href="../through-wild-eyes-wildlife/">Play private build ↗</a>
 </aside>
-<main><canvas></canvas><img hidden alt="Local reference"><output>Preparing rigs…</output></main>
+<main><canvas></canvas><img hidden alt="Local reference"><video hidden muted playsinline controls></video><output>Preparing rigs…</output></main>
 <script type="module" src="lab.js"></script>
 </html>

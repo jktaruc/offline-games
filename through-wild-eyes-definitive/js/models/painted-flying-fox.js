@@ -1,6 +1,6 @@
-import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=6364cf90ec";
-import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=6364cf90ec";
-import { wildlifeMesh } from "./coat.js?v=6364cf90ec";
+import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=99b99ee52a";
+import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=99b99ee52a";
+import { wildlifeMesh } from "./coat.js?v=99b99ee52a";
 // The skull is lofted along its long axis. The extra rings around the nose,
 // brow and jaws keep the profile and reveal a narrow snout in front view.
 function foxFace(kit, head, young, companion) {
@@ -391,7 +391,7 @@ export function flyingFox(scene, young = false, companion = false) {
   head.name = "Skull";
   spine.scale.z = 0.84;
   head.scale.z /= 0.84;
-  const express = faceControls(head, lids, spine, kit.material);
+  const express = faceControls(head, lids, spine, kit.material, companion);
   const motion = foxMotion(root, spine, head, young, express, (state) => {
     for (const wing of wings) wing.flex(state);
   });
@@ -408,7 +408,7 @@ export function flyingFox(scene, young = false, companion = false) {
 
 // Sparse weights keep both pinnae and the jaw in the existing head draw.
 // The mandible influence fades out at the cheek and at the lip seam.
-function faceControls(head, lids, spine, material) {
+function faceControls(head, lids, spine, material, companion) {
   const mesh = head.children.find((o) => o.isMesh);
   const { position: p, surface } = mesh.geometry.attributes;
   const mantle = spine.children.find((o) => o.isMesh && o.name !== "patagium");
@@ -427,7 +427,7 @@ function faceControls(head, lids, spine, material) {
   }
   let previous = 0;
   return (blink, ear, jaw, breath, wind) => {
-    material.uniforms.furDrift.value = wind;
+    if (!companion) material.uniforms.furDrift.value = wind;
     lids(blink);
     mantle.scale.set(1 + 0.013 * breath, 1 + 0.021 * breath, 1);
     if (!previous && !ear && !jaw) return;

@@ -1,5 +1,7 @@
+import { attention } from '../ronin-wildlife/anatomy.js?v=99b99ee52a';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=99b99ee52a';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=d5a7978029';
+import { wildlifeMesh } from './coat.js?v=99b99ee52a';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -38,8 +40,8 @@ function parrotFace(kit, head, young, low = false) {
   }
   grid(head, low ? 10 : 32, low ? 12 : 40, 0xf7f5ed, 0, (t, u) => skull(t, 2 * PI * u));
   const beak = young ? 0.87 : 1;
-  function bill(shape, tint, shade) {
-    grid(head, low ? 7 : 20, low ? 8 : 22, tint, 3, (t, f) => {
+  function bill(shape, tint, shade, joint=head) {
+    grid(joint, low ? 7 : 20, low ? 8 : 22, tint, 3, (t, f) => {
       const [v, a, b, w] = section(shape, t);
       const z = sin(2 * PI * f),
         u = (a + b) * 0.5 + (b - a) * 0.5 * z;
@@ -68,6 +70,8 @@ function parrotFace(kit, head, young, low = false) {
     0x454044,
     0.74,
   );
+  const mandible = kit.group(head);
+  mandible.name = "Lower mandible";
   bill(
     [
       [294, 154, 186, 72],
@@ -77,7 +81,7 @@ function parrotFace(kit, head, young, low = false) {
       [428, 154, 160, 5],
     ],
     0x463c38,
-    0.68,
+    0.68, mandible,
   );
   if (low && !head.isObject3D) return;
   // Tiny loose feathers along the neck break the otherwise continuous profile.
@@ -400,11 +404,14 @@ export function cockatoo(scene, young = false, companion = false) {
     });
   }
   // Preserve Pip's grasp on the branch and flatten the toes on the ground.
-  const toes = group(feet);
-  toes.name = "Pip toes";
+  const limbs = [];
   for (const s of [-1, 1]) {
     const x = 0.036 * s;
-    grid(feet, 8, 10, 0xe2e0d6, 0, (t, u) => {
+    const leg = group(feet), toes = group(leg);
+    leg.name = s < 0 ? 'Left tarsus' : 'Right tarsus';
+    toes.name = 'Zygodactyl grip';
+    limbs.push({leg,toes,x});
+    grid(leg, 8, 10, 0xe2e0d6, 0, (t, u) => {
       const r = 0.008 + 0.021 * Math.pow(t, 0.68),
         b = 2 * PI * u;
       return [
@@ -417,7 +424,7 @@ export function cockatoo(scene, young = false, companion = false) {
       ];
     });
     line(
-      feet,
+      leg,
       [
         [x, 0.075, 0.008, 0.011],
         [x, 0.055, 0.014, 0.009],
@@ -429,7 +436,7 @@ export function cockatoo(scene, young = false, companion = false) {
     );
     for (let i = 0; !companion && i < 6; i++)
       line(
-        feet,
+        leg,
         [
           [x - 0.006, 0.015 + i * 0.004, -0.005 + i * 0.001, 0.0004],
           [x, 0.015 + i * 0.004, -0.007 + i * 0.001, 0.0012],
@@ -486,10 +493,12 @@ export function cockatoo(scene, young = false, companion = false) {
     return { arm, hand, s };
   });
   finish();
+  const step=stepCycle(.174,.024), scan=attention();
+  const jaw=head.getObjectByName('Lower mandible');
   let crest = 0, tuck = 1,
     thrust = 0,
     phase = 0;
-  function pose(dt, t, rest, flap, flare, bank, pitch, first, grounded = false, calling = 0) {
+  function pose(dt, t, rest, flap, flare, bank, pitch, first, grounded = false, calling = 0, state = {}) {
     root.visible = !first;
     tuck = T.MathUtils.clamp(tuck + dt * (rest ? 3.8 : -4.6), 0, 1);
     thrust = T.MathUtils.damp(thrust, flap ? 1 : 0, 10, dt);
@@ -500,7 +509,7 @@ export function cockatoo(scene, young = false, companion = false) {
       // Keep the grip, blink, crest and left/right phase curves intact.
       spring = 4 * a * air * thrust,
       heave = thrust * sin(phase),
-      cycle = t % 7,
+      cycle = (t + .24*sin(t*.71)) % 7,
       frame = cycle * 30,
       [reach, lift, nod] = pipIdle(frame),
       breath = sin((6 * PI * cycle) / 7) * 0.00175 * a;
@@ -531,8 +540,33 @@ export function cockatoo(scene, young = false, companion = false) {
     const pull = air * (1 - flare);
     feet.position.set(0, pull * 0.102, pull * 0.074);
     feet.rotation.x = -pull * 0.94;
-    toes.scale.y = grounded ? 0.15 : 1;
-    toes.position.y = grounded ? 0.007 : 0;
+    const contact=state.contact;
+    const sway=step(grounded ? (state.walk||0)*dt : Math.abs(state.sidle||0)*dt,dt,limbs,({leg,toes,x},z,lift)=>{
+      const perch=rest&&!grounded;
+      const slope=perch ? (contact?.slope || 0) : 0;
+      const sidestep=perch ? -z*Math.sign(state.sidle||0) : 0;
+      if(perch) z=0;
+      const surface=grounded ? contact?.height?.(x,z) || 0 : (x+sidestep)*Math.tan(slope);
+      leg.position.set(sidestep,Math.max(-.024,Math.min(.024,surface))+lift+.018*(state.hop||0), z);
+      // Pivot each shank back to its feathered thigh while the foot travels.
+      leg.rotation.x=-Math.atan2(z,.091);
+      toes.rotation.x=-leg.rotation.x;
+      const wrap=Math.max(.48,Math.min(1.08,(contact?.radius||.036)/.036));
+      toes.scale.set(1,grounded?.15:wrap,grounded?1:Math.sqrt(wrap));
+      toes.position.y=grounded?.007:.009*(1-toes.scale.y);
+    });
+    feet.rotation.y=rest&&!grounded ? (contact?.heading||0) : 0;
+    const f=scan({...state,dt,time:t});
+    body.position.x=.006*sway;
+    body.rotation.z+=.047*sway;
+    body.rotation.x-=.18*(state.hop||0);
+    tail.rotation.x+=.25*(state.hop||0);
+    head.rotation.z+=f.yaw*.49;
+    head.rotation.y+=.52*f.yaw+1.19*f.groom;
+    head.rotation.x-=f.groom*(.81+.085*sin(t*13));
+    head.position.y-=.024*f.groom;
+    jaw.rotation.x=-.1*calling-.08*(f.groom+(state.feed||0))*(.6+.4*sin(17*t));
+    eyes.scale.y=Math.min(eyes.scale.y,f.open);
     closed.visible = a > 0.47;
     for (const { arm, hand, s } of wings) {
       arm.visible = a < 0.82;

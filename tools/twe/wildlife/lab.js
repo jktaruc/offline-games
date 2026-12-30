@@ -17,12 +17,12 @@ const surfaces = [
 ];
 const clips = {
   flyingfox: 'Hang Feed Groom Fly Glide Bank Dive Brake Crawl Climb',
-  cockatoo: 'Perch Call Walk Feed Fly Glide Bank Brake',
-  duck: 'Swim Dabble Walk Fly Bank Brake',
-  ibis: 'Ground Feed Walk Perch Fly Glide Bank Brake',
-  possum: 'Ground Walk Run Climb Branch Leap Feed Den',
+  cockatoo: 'Perch Sidle Hop Call Walk Feed Groom Fly Glide Bank Brake',
+  duck: 'Swim Dabble Groom Walk Fly Bank Brake',
+  ibis: 'Ground Feed Groom Walk Perch Fly Glide Bank Brake',
+  possum: 'Ground Groom Walk Run Climb Branch Leap Feed Den',
   waterdragon: 'Ground Walk Run Swim Climb Bask Call Feed',
-  kookaburra: 'Perch Watch Call Bash Walk Fly Dive Bank Brake',
+  kookaburra: 'Perch Watch Groom Call Bash Walk Fly Dive Bank Brake',
   duckling: 'Swim Walk',
   chicks: 'Idle Beg',
   nest: 'Idle Beg',
@@ -37,26 +37,21 @@ const builds = await Promise.all(
     const load = (file) => import(dir + 'js/' + file + '.js?v=' + build);
     const [
       { SPECIES },
-      { portrait },
+      { portrait, companionFox },
       { preyMesh, PREY, makeChicks },
       { makeDuckling },
       { chickHeads },
       { dog, animateDog },
       { Camp },
     ] = await Promise.all(
-      [
-        'species',
-        'portrait',
-        'lab-kookaburras',
-        'models/duck',
-        'companions',
-        'lab-humans',
-        'ambient',
-      ].map(load),
+      ['species', 'portrait', 'lab-kookaburras', 'models/duck', 'companions', 'lab-humans', 'ambient'].map(
+        load,
+      ),
     );
     return {
       label,
       SPECIES,
+      companionFox,
       portrait,
       preyMesh,
       PREY,
@@ -98,7 +93,9 @@ function make(build, id) {
   let model;
   if (sp)
     model = $('lod').selectedIndex
-      ? sp.make(['duck', 'ibis', 'kookaburra', 'possum'].includes(id) ? 0.45 : 0.5)
+      ? id === 'flyingfox' && build.companionFox
+        ? build.companionFox(scene)
+        : sp.make(['duck', 'ibis', 'kookaburra', 'possum'].includes(id) ? 0.45 : 0.5)
       : build.portrait(scene, sp);
   else if (id === 'duckling') model = build.makeDuckling();
   else if (id === 'colony' || id === 'flyout') {
@@ -118,7 +115,7 @@ function make(build, id) {
       scene,
       1,
     );
-    const root = id === 'colony' ? (camp.detail?.near || camp.roost) : camp.flyM;
+    const root = id === 'colony' ? camp.detail?.near || camp.roost : camp.flyM;
     if (camp.detail) scene.remove(camp.detail.near);
     scene.remove(camp.roost, camp.flyM);
     root.count = 1;
@@ -140,7 +137,10 @@ function make(build, id) {
   } else if (id === 'chicks') {
     const c = build.chickHeads(scene, { entrance: new T.Vector3(), yaw: 0 });
     model = { root: c.group, pose: (s) => c.update(s.dt, s.call) };
-  } else model = { root: build.preyMesh(id), pose: () => {} };
+  } else {
+    const root = build.preyMesh(id);
+    model = { root, pose: (s) => root.userData.move?.(s.time) };
+  }
   scene.add(model.root);
   const gauge = new T.Mesh(
     new T.CylinderGeometry(1, 1, 0.28, 24),
@@ -150,7 +150,7 @@ function make(build, id) {
   const links = [];
   let bytes = 0;
   model.root.traverse((o) => {
-    if (o.isGroup && o !== model.root) links.push([o.parent, o]);
+    if (o !== model.root && (o.isGroup || o.children.length)) links.push([o.parent, o]);
     if (o.isMesh) {
       for (const a of Object.values(o.geometry.attributes)) bytes += a.array.byteLength;
       bytes += o.geometry.index?.array.byteLength || 0;
@@ -164,11 +164,14 @@ function make(build, id) {
   scene.add(lines);
   function render() {
     gauge.visible =
-      $('branch').checked && id === 'flyingfox' && ['Hang', 'Feed', 'Groom'].includes($('action').value);
+      $('branch').checked &&
+      (id === 'flyingfox'
+        ? ['Hang', 'Feed', 'Groom'].includes($('action').value)
+        : ['cockatoo', 'ibis', 'kookaburra'].includes(id) && $('action').value === 'Perch');
     const radius = +$('radius').value / 1000;
     gauge.scale.set(radius, 1, radius);
     gauge.rotation.z = (+$('slope').value * Math.PI) / 180 - Math.PI / 2;
-    gauge.position.y = radius;
+    gauge.position.y = id === 'flyingfox' ? radius : -radius;
     const dusk = $('light').selectedIndex;
     key.color.set([0xfff1dc, 0xff9955, 0x92b2eb][dusk]);
     fill.intensity = [1.55, 1.15, 0.62][dusk];
@@ -195,6 +198,7 @@ function make(build, id) {
       resources.add(coat.uniforms.atlas.value);
     }
     scene.traverse((o) => {
+      if (o.skeleton) resources.add(o.skeleton);
       if (o.isInstancedMesh) resources.add(o);
       if (o.geometry) resources.add(o.geometry);
       for (const m of [o.material].flat())
@@ -231,7 +235,7 @@ function advance(dt) {
         ? 'swim'
         : action === 'Bask'
           ? 'ground'
-          : ['Feed', 'Groom', 'Call', 'Watch', 'Bash'].includes(action)
+          : ['Feed', 'Groom', 'Call', 'Watch', 'Bash', 'Sidle', 'Hop'].includes(action)
             ? clips[id].split(' ')[0].toLowerCase()
             : action.toLowerCase();
   time += dt;
@@ -261,8 +265,8 @@ function advance(dt) {
     flip: 0,
     walk: moving ? speed || 0.3 : 0,
     crawl: moving ? speed : 0,
-    climb: 0.32,
-    climbV: 0.32,
+    climb: mode === 'climb' ? 0.32 : 0,
+    climbV: mode === 'climb' ? 0.32 : 0,
     call: +['Beg', 'Call'].includes(action),
     chew: +(action === 'Feed'),
     groom: +(action === 'Groom'),
@@ -270,6 +274,8 @@ function advance(dt) {
     look: 0,
     paddle: 0.45,
     phase: time * 6,
+    hop: action === 'Hop' ? Math.max(0, Math.sin(time * 5)) : 0,
+    sidle: action === 'Sidle' ? 0.22 : 0,
     watch: +(action === 'Watch'),
     bash: action === 'Bash',
     bask: +(action === 'Bask'),
@@ -286,6 +292,11 @@ function fit(face = false) {
     const subject = face && model.head ? model.head : model.root;
     subject.traverseVisible((o) => {
       if (!o.isMesh) return;
+      if (o.isSkinnedMesh) {
+        o.computeBoundingBox();
+        bounds.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld));
+        return;
+      }
       o.geometry.computeBoundingBox();
       bounds.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
     });
@@ -336,9 +347,10 @@ function reset() {
   rigs.forEach((r) => r.release());
   const id = $('species').value;
   $('lod').disabled = !SPECIES[id];
-  for (const label of ['gauge', 'radiusLabel', 'slopeLabel']) $(label).hidden = id !== 'flyingfox';
-  rigs = ($('version').selectedIndex === 2 ? builds : [builds[1 - $('version').selectedIndex]]).map(
-    (b) => make(b, id),
+  for (const label of ['gauge', 'radiusLabel', 'slopeLabel'])
+    $(label).hidden = !['flyingfox', 'cockatoo', 'ibis', 'kookaburra'].includes(id);
+  rigs = ($('version').selectedIndex === 2 ? builds : [builds[1 - $('version').selectedIndex]]).map((b) =>
+    make(b, id),
   );
   $('face').disabled = !rigs.every((r) => r.model.head);
   time = 0;
@@ -348,6 +360,11 @@ function reset() {
 }
 function select(id, action) {
   $('species').value = id;
+  const ref = SPECIES[id]?.sci;
+  $('source').hidden = !ref;
+  if (ref)
+    $('source').href =
+      'https://commons.wikimedia.org/wiki/Category:' + encodeURIComponent(ref.replace(/ /g, '_'));
   $('action').replaceChildren(...(clips[id] || 'Idle').split(' ').map((a) => new Option(a, a)));
   if (action) $('action').value = action;
   reset();
@@ -406,11 +423,48 @@ canvas.onlostpointercapture =
 window.onblur = window.onorientationchange = () => {
   drag = null;
 };
-$('photo').onchange = (e) => {
-  const img = document.querySelector('img');
-  if (img.src) URL.revokeObjectURL(img.src);
-  img.hidden = !e.target.files.length;
-  if (!img.hidden) img.src = URL.createObjectURL(e.target.files[0]);
+// A user-selected file remains local to this browser. Release the blob
+// and decoder on replacement. The camera export contains only the render.
+const video = document.querySelector('video');
+const photo = document.querySelector('img');
+function clearReference() {
+  video.pause();
+  for (const el of [video, photo]) {
+    if (el.src) URL.revokeObjectURL(el.src);
+    el.removeAttribute('src');
+    el.hidden = true;
+  }
+  video.load();
+  $('clearRef').hidden = true;
+}
+$('clearRef').onclick = () => {
+  clearReference();
+  $('photo').value = '';
+};
+$('photo').onchange = () => {
+  clearReference();
+  const file = $('photo').files[0];
+  if (!file) return;
+  const el = file.type.startsWith('video/') ? video : photo;
+  el.src = URL.createObjectURL(file);
+  el.hidden = false;
+  $('clearRef').hidden = false;
+};
+$('frame').onclick = () => {
+  $('speed').value = '0';
+  if (!video.hidden && video.readyState > 0) {
+    video.pause();
+    video.currentTime += 1 / 24;
+  }
+  advance(1 / 24);
+  draw();
+};
+$('saveView').onclick = () => {
+  draw();
+  const a = document.createElement('a');
+  a.download = $('species').value + '-' + $('action').value + '.png';
+  a.href = canvas.toDataURL();
+  a.click();
 };
 select('flyingfox');
 let last = performance.now();

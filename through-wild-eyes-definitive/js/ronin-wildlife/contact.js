@@ -36,3 +36,35 @@ export function stride(phase) {
   const u = phase - Math.floor(phase);
   return u < 0.5 ? u - 0.25 : 0.25 - (u - 0.5) + Math.sin(4 * Math.PI * u) / (2 * Math.PI);
 }
+
+// Height delta at a proposed sole, measured in the player's local frame.
+// Use the support already chosen by physics and reject ledges and walls.
+export function footSupport(animal) {
+  if (animal.ai) return null;
+  if (animal.state === 'perch') return contactFrame(animal.site, animal.yaw);
+  if (animal.state !== 'ground' || !animal.env.floor || animal.wading) return null;
+  const { pos, yaw, env } = animal,
+    c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  return {
+    height(x, z) {
+      const rise = env.floor(pos.x + x * c + z * s, pos.z - x * s + z * c) - pos.y;
+      return Number.isFinite(rise) && Math.abs(rise) < 0.032 ? rise : 0;
+    },
+  };
+}
+
+export function stepCycle(length, height) {
+  let phase = 0,
+    strength = 0;
+  return (distance, dt, feet, apply) => {
+    phase = (phase + distance / length) % 1;
+    strength += (+(Math.abs(distance) > 0.0001) - strength) * (1 - Math.exp(-dt * 21));
+    for (let i = 0; i < feet.length; i++) {
+      const u = phase + i * 0.5;
+      const lift = height * strength * Math.max(0, -Math.sin(2 * Math.PI * u)) ** 2;
+      apply(feet[i], stride(u) * length * strength, lift, i);
+    }
+    return strength * Math.sin(2 * Math.PI * phase);
+  };
+}

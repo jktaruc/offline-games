@@ -1,5 +1,5 @@
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from '../models/painted-flying-fox.js?v=6364cf90ec';
+import { flyingFox } from '../models/painted-flying-fox.js?v=99b99ee52a';
 
 // Bind the compact portrait once in the hanging pose. Local positions are
 // relative to the grip. Keep the original atlas, eyelids and membrane shading.
@@ -10,7 +10,7 @@ function bindSleeper(scene) {
   rig.root.updateMatrixWorld(true);
   const attrs = { position: [], normal: [], color: [], surface: [], uv: [] };
   const indices = [];
-  rig.root.traverse(o => {
+  rig.root.traverse((o) => {
     if (!o.isMesh) return;
     const g = o.geometry;
     g.applyMatrix4(o.matrixWorld);
@@ -38,7 +38,8 @@ export function roostDetail(scene, far, count, budget) {
   scene.add(near);
   const last = new T.Vector3(Infinity, Infinity, Infinity);
   let previous = -1;
-  const distances = new Float32Array(count), eligible = [];
+  const distances = new Float32Array(count),
+    eligible = [];
   const marked = new Uint8Array(count);
   function update(focus, active, time) {
     scene.userData.coat.uniforms.colonyTime.value = time;
@@ -49,8 +50,8 @@ export function roostDetail(scene, far, count, budget) {
     eligible.length = 0;
     for (let i = 0; i < active; i++) {
       const j = i * 16;
-      const d = (rest[j + 12] - focus.x) ** 2 + (rest[j + 13] - focus.y) ** 2 +
-                (rest[j + 14] - focus.z) ** 2;
+      const d =
+        (rest[j + 12] - focus.x) ** 2 + (rest[j + 13] - focus.y) ** 2 + (rest[j + 14] - focus.z) ** 2;
       distances[i] = d;
       if (d < (marked[i] ? 196 : 144)) eligible.push(i);
     }
