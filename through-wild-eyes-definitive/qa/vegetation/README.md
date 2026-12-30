@@ -1,5 +1,7 @@
 # Parramatta Park vegetation study
 
+**[Review the forest light upgrade across all four presets and two walking trials](forest/README.md).**
+
 **[Compare canopy lighting, the forest floor and a moving camera across nineteen matched views](canopy/README.md).**
 
 **[Compare grass and distant foliage across sixteen matched views](edges/README.md).**

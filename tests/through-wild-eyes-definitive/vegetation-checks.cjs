@@ -215,6 +215,9 @@ const url =
       );
       for (const tag of [
         'float crownX=',
+        'float crownY=',
+        'rvSpan[int(aCell)]',
+        'rvRange-distanceXZ',
         'float moisture=',
         'if(uv.x<0.)',
         'rvGlade(vec3',
@@ -227,6 +230,15 @@ const url =
         );
       const trees = W.trees;
       ensure(trees.imp.renderOrder === 1, 'distant render order');
+      ensure(trees.imp.geometry.attributes.position.count === 6, 'missing canopy bend');
+      ensure(!v.group.getObjectByName('Canopy openings'), 'Low allocated atmospheric effects');
+      for (const name of ['blade', 'tussock', 'sedge', 'distant']) {
+        const m = v.batches[name],
+          limits = m.geometry.attributes.rvRange;
+        ensure(limits.count === m.instanceMatrix.count, 'missing grass range');
+        for (let i = 0; i < m.count; i++)
+          ensure(limits.getX(i) > 0 && limits.getX(i) <= v.profile.radius, 'incorrect fade range');
+      }
       const active = trees.meshes.flat().filter((m) => m.cap);
       ensure(
         active.every((m) => m.bark.material.isMeshLambertMaterial && m.bark.renderOrder < 0),
@@ -306,6 +318,7 @@ const url =
       v.dispose();
       ensure(
         trees.imp.renderOrder === 0 &&
+          trees.imp.geometry.attributes.position.count === 4 &&
           active.every((m) => m.bark.material.isMeshStandardMaterial && m.bark.renderOrder === 0),
         'bark restoration',
       );

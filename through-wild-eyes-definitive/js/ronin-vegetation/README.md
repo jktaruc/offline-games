@@ -1,6 +1,6 @@
 # Ronin vegetation
 
-The renderer lives under the game's `js/` directory so the existing offline builder discovers its modules automatically. It accepts Three.js and scene data from a host. All game imports stay in [woodland.js](../woodland.js). No wildlife-model module, animal state, input, network requests or save access are required. See the [canopy light and walking study](../../qa/vegetation/canopy/README.md), the [grass and distant foliage report](../../qa/vegetation/edges/README.md), the [understorey study](../../qa/vegetation/refinement/README.md) and the [first study](../../qa/vegetation/README.md).
+The renderer lives under the game's `js/` directory so the existing offline builder discovers its modules automatically. It accepts Three.js and scene data from a host. All game imports stay in [woodland.js](../woodland.js). No wildlife-model module, animal state, input, network requests or save access are required. See the [forest light study](../../qa/vegetation/forest/README.md), the [canopy light and walking study](../../qa/vegetation/canopy/README.md), the [grass and distant foliage report](../../qa/vegetation/edges/README.md), the [understorey study](../../qa/vegetation/refinement/README.md) and the [first study](../../qa/vegetation/README.md).
 
 ## Private build
 
@@ -33,6 +33,12 @@ Candidate counts are upper sampling rates before habitat rejection. Actual densi
 - The distant tree atlas stays in one draw. World position selects a stable reflection, width, lean and cool-to-warm light gradient, independent of batch ordering. This is approximate shading. At long range the trees are still camera-facing cards, with one base silhouette per species.
 - On Medium, a private texture view uses conventional mip filtering on the grass normal. Its source image remains shared. The path and bank colours retain their own filtering and use explicit derivatives so the shader can skip unused surfaces. The original material and textures remain available after disposal.
 
+### Crown geometry and grass retirement
+
+- `crowns.js` works on the reduced, indexed paperbark and fig meshes. `thinSprays` keeps the largest crossed pair in a spatial cell. It checks the card topology and centres before replacing the index. The full near model stays intact. Low uses 57 cm cells, Medium uses 48 cm and High and Ultra use 42 cm. The replacement geometry shares the original vertex attributes. Disposal restores the original geometry.
+- `atlasBounds` measures the full crown and trunk against each baked atlas slot. The shader trims empty vertical margins with a 3% guard and anchors height variation at the ground. A second row of triangles permits the upper canopy to flare independently. Distant trees still use a single batch. The texture has one base image per species, with shading and shape derived from position. These are approximations at oblique and aerial angles.
+- Grass now carries a single float per instance, `rvRange`, derived from the seeded retirement distance. The vertex shader lowers and darkens each clump smoothly as the camera advances. It collapses the last blades 62 cm before the distance limit, covering the 60 cm cache update threshold. The contact mask follows the same height curve at each rebuild. If the host increases that threshold, update both fades and the frustum margin together.
+
 ## Canopy light and the forest floor
 
 `skylight.js` takes a Three.js namespace and the ground detail texture. Its alpha channel holds a mipmapped tile of canopy gaps. The ground owns the texture. Pass the returned light to the tree, root and herb builders. Call `light.update(direction, daylight, time, strength)` once before rendering with a world-space unit vector pointing toward the sun, a daylight factor from zero to one, elapsed seconds and the current wind strength. The adapter reads the park's existing sun and sky. It attenuates the pattern as the light dims and disables it for the blue moonlight. This does not change the sun, fog or exposure for wildlife.
@@ -43,6 +49,21 @@ The terrain, lower trunks, roots, ferns and shrubs project the same openings alo
 - On Medium, `stableShadows` replaces the rotating five-sample PCF filter with three fixed, hardware-filtered samples on the terrain, grass, herbs and roots only. The substitution is local to the material. If the Three.js r187 shader block changes, it falls back to the host filter. Check the shader test when upgrading Three.js.
 - The root mesh uses the existing tree list, indexed once in spatial buckets. Recreate the system if the host moves trees. When crossing a 5 m tile boundary, only nine neighbouring buckets are searched around the new tile centre. Every root section still samples the local slope.
 - Fern leaflets alternate along a curved spine. Medium and higher fold the fronds along a raised midrib. Bark and moss use the same tile at two scales. The extra detail needs no additional texture assets or scene lights.
+
+### Additional layers by preset
+
+| Preset | Forest floor | Light in the air |
+| --- | --- | --- |
+| Low | Short grass, ferns, litter and roots | Disabled |
+| Medium | Adds fallen limbs, shrubs, strap leaves, sticks and stones | Disabled |
+| High | Full floor with physically based bark | Up to 18 shafts and 126 pollen points |
+| Ultra | Full floor with wider coverage | Up to 32 shafts and 224 pollen points |
+
+`deadwood.js` samples a curved centre line and both edges of a fallen limb against the terrain and exclusion masks. A broken fork and peeling strips join the same root mesh, with contact shade stamped into the existing red channel. Small debris is decorative. It does not affect perching or movement. The shrub texture also carries strap leaves for damp and open sites. Its one-byte `rvRush` attribute selects the half of the texture to use. The new plant forms are procedural interpretations of eucalyptus and native ground cover. No external plant textures or reference photographs ship with this change.
+
+`air.js` takes the same light object as the forest floor. `canopyAir` returns null for both mobile profiles. For higher settings, call `begin`, `add(tree, squaredDistance)` and `end` during the existing root tile rebuild. Attach its group to the ground layer and call `update` before rendering. It returns the number of active shaft anchors. The system sorts nearby trees, puts openings to the sides of the trunk along the sun direction and fades the effect over distance and at dusk. An instanced mesh and a points batch use depth testing without depth writes. The shaft draw range is zero during the normal override pass. The result approximates scattered light without tracing individual branches or allocating a full-screen target. Check the override pass if the renderer changes. Call `dispose` to release both geometries and both materials.
+
+The vegetation statistics include `limbs` for the most recent local tile set and `gaps` for the current active shaft count. The aerial camera disables the whole ground layer. No changes to the host adapter or engine are required for this pass.
 
 ## Interfaces
 
@@ -58,7 +79,7 @@ The terrain, lower trunks, roots, ferns and shrubs project the same openings alo
 
 ## Integration notes
 
-1. This refinement changes only the vegetation module, its existing adapter, tests and QA evidence. Use the agreed integration branch to combine the two features. When resolving edits to `woodland.js`, keep the shared ground light passed to the builders and update it from the atmosphere before drawing. Run `canopy.update()` after the host tree update, even during aerial flight. It checks the atlas attribute version before adjusting upload ranges and bounds. The earlier branch integration points are in `js/game.js`. Keep the woodland import, disabling the legacy grass pass for this edition before park loading, creation after the riverfront and the vegetation update after the camera matrices. Resolve conflicts in these four places by hand. The rig, models and simulation remain independent. Keep the earlier first-person vision work separate until integration.
+1. This pass changes only the vegetation module, tests and QA evidence. Use the agreed integration branch to combine the two features. When resolving edits to `woodland.js`, keep the shared ground light passed to the builders and update it from the atmosphere before drawing. Run `canopy.update()` after the host tree update, even during aerial flight. It checks the atlas attribute version before adjusting upload ranges and bounds. The earlier branch integration points are in `js/game.js`. Keep the woodland import, disabling the legacy grass pass for this edition before park loading, creation after the riverfront and the vegetation update after the camera matrices. Resolve conflicts in these four places by hand. The rig, models and simulation remain independent. Keep the earlier first-person vision work separate until integration.
 2. Preserve the original game path, journal and cache identifiers for the combined edition. Never copy the temporary preview's namespace substitutions into production. There are no edits to shared park code, original games, service worker source, mobile touch runtime, asset loaders or deployment workflows. The existing configuration is shared within a document. Hosts loading two parks in one document should give each its own graphics configuration.
 3. Regenerate imports and the worker manifest once in the combined checkout with `python3 tools/sync-mobile-touch.py` then `python3 tools/twe/definitive.py`. This avoids conflicting generated versions in the two feature branches. The branch source by itself is not a stamped offline release. If the Three.js or terrain shader version changes, review shader insertion points, the ground sampler budget and crown fade hooks. The browser checks inspect the compiled shader sources and the bounds and upload ranges of the tree batches.
 4. Run the complete suite and repeat the matched camera and device measurements before any production decision. The current Pages workflow publishes from main. This work does not add another public host or deploy the feature branch.
