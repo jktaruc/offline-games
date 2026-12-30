@@ -1,0 +1,23 @@
+{
+  "quality": "low",
+  "before": "0132ac9288",
+  "after": "e0e32466ba",
+  "views": {
+    "horizon": {
+      "before": [
+        194.2
+      ],
+      "after": [
+        331.6
+      ]
+    },
+    "grove": {
+      "before": [
+        274.6
+      ],
+      "after": [
+        464.9
+      ]
+    }
+  }
+}

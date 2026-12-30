@@ -311,15 +311,16 @@ export function groundLight(T, map, materials, profile, scans = {}) {
       } else shader.uniforms.det = { value: det };
       const coord = fine ? 'vWP.xz' : 'vW',
         tex = fine ? 'tGrass2' : 'det';
-      if (!fine)
-        shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying float rvElevation;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\n rvElevation=position.y;');
+      // The projection is affine, so interpolate it exactly. Both terrain
+      // meshes use world-space positions, including the coarse overlap.
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\n' + skylight + '\nvarying vec2 rvPoint;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n rvPoint=rvGlade(position);');
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
           `#include <common>
-        ${fine ? '' : 'varying float rvElevation;'}
+        varying vec2 rvPoint;
         uniform sampler2D rvShade; uniform vec4 rvArea; ${skylight} uniform sampler2D rvContact; uniform vec3 rvPatch;`,
         )
         .replace('diffuseColor.rgb *= mix(vec3(1.0), texture2D(det, vW*0.25).rgb*2.1, 0.55);', '')
@@ -331,7 +332,7 @@ export function groundLight(T, map, materials, profile, scans = {}) {
           float meadow=${fine ? '1.-max(SPL.r,max(SPL.g,SPL.b))' : '0.46'};
           vec2 uvGround=mat2(.55,.21,-.21,.55)*localGround;
           vec4 floorTile=texture2D(${tex},uvGround,-.51);
-          float sun=texture2D(${tex},rvGlade(vec3(localGround.x,${fine ? 'vWP.y' : 'rvElevation'},localGround.y)),-.7).a;
+          float sun=texture2D(${tex},rvPoint,-.7).a;
           float gaps=rvOpening(sun);
           float humus=smoothstep(.36,.67,sun+.33*(floorTile.a-.5));
           float mottling=mix(smoothstep(.27,.7,floorTile.a),humus,smoothstep(3.,11.,distance(cameraPosition.xz,localGround)));
@@ -339,11 +340,11 @@ export function groundLight(T, map, materials, profile, scans = {}) {
           vec3 turf=diffuseColor.rgb*mix(vec3(.36,.53,.61),vec3(1.07,1.14,1.08),mottling);
           diffuseColor.rgb=mix(diffuseColor.rgb,turf,meadow);
           diffuseColor.rgb=mix(diffuseColor.rgb,floorTile.rgb*vec3(1.16,1.08,1.02),duff);
-          vec3 shade=mix(vec3(.84,.88,.96),vec3(.39,.55,.72),rvSky.w);
-          vec3 sky=mix(shade,vec3(4.44,3.93,2.69)*rvWarmth,gaps);
+          vec3 shade=mix(vec3(.84,.88,.96),vec3(.27,.46,.75),rvSky.w);
+          vec3 sky=mix(shade,vec3(5.38,4.99,3.54)*rvWarmth,gaps);
           diffuseColor.rgb*=mix(vec3(1.),sky,smoothstep(.0,.59,cover));
           // Scattered daylight reaches the soil through shaded gaps too.
-          diffuseColor.rgb+=floorTile.rgb*(duff*.31*rvSky.w);
+          diffuseColor.rgb+=floorTile.rgb*vec3(.11,.19,.31)*(duff*rvSky.w);
           diffuseColor.rgb*=1.-texture2D(rvContact,(localGround-rvPatch.xy)*rvPatch.z).r;
           diffuseColor.rgb*=1.-.18*smoothstep(.77,1.,cover);
         `,

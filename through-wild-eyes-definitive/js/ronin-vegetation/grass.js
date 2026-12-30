@@ -1,4 +1,4 @@
-import { stableShadows, skipSolidCards } from './skylight.js';
+import { skylight, stableShadows, skipSolidCards } from './skylight.js';
 import { SIZE, tile, random, clamp } from './field.js';
 
 // Shared travelling gust. World position gives coherent gusts, local offsets
@@ -154,7 +154,7 @@ function blades(T, kind, n, segments) {
   return geo;
 }
 
-export function grassLayers(T, profile, wind) {
+export function grassLayers(T, profile, wind, light) {
   const m = new T.MeshLambertMaterial({
     side: T.DoubleSide,
     vertexColors: true,
@@ -166,6 +166,23 @@ export function grassLayers(T, profile, wind) {
   m.onBeforeCompile = (shader) => {
     compile(shader);
     stableShadows(T, shader, profile);
+    if (light) {
+      // Read the existing canopy alpha once per vertex at a clump-sized
+      // mip level. The two profiles of each tuft share the same rooted UV.
+      shader.uniforms.rvOpenings = light.tile;
+      shader.uniforms.rvSky = light.sky;
+      shader.uniforms.rvWarmth = light.warmth;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\n' + skylight + '\nuniform sampler2D rvOpenings;')
+        .replace(
+          '#include <project_vertex>',
+          `
+          float tuftSun=rvOpening(textureLod(rvOpenings,rvGlade(base),${profile.simple ? '2.' : '3.'}).a);
+          vColor.rgb*=mix(vec3(1.),vec3(.59,.73,.91),rvSky.w)+
+            vec3(1.81,1.55,.83)*rvWarmth*(tuftSun*(.39+.61*uv.y));
+          #include <project_vertex>`,
+        );
+    }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float rvRange;')
       .replace(

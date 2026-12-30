@@ -1,5 +1,7 @@
 # Parramatta Park vegetation study
 
+[Phase 14 woodland light](sunbreak/README.md) compares canopy depth, filtered sunlight on ferns and grass, and the riverbank at three times of day.
+
 [Phase 13 canopy comparison](sprays/README.md) covers the new leaf sprays, asymmetrical distant tree shapes and matched performance trials.
 
 [Phase 12 habitat comparison](habitat/README.md) follows the lower branches, riverbank, fern beds and ground detail from morning to late afternoon.

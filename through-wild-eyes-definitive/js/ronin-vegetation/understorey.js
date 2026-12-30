@@ -301,13 +301,23 @@ export function roots(T, scene, trees, field, profile, bark, light) {
       `
     vec4 barkPatch=texture2D(map,vMapUv);
     vec4 speck=texture2D(map,vMapUv*vec2(7.0,4.85));
-    float moss=smoothstep(.42,.59,barkPatch.a+.72*(speck.a-.5));
+    // Pale lichen follows the grain, with broken patches of moss where
+    // fissures hold water. Reuse the small-scale bark texture for both.
+    float moss=smoothstep(.47,.63,barkPatch.a+.84*(speck.a-.5));
+    float lichen=smoothstep(.56,.77,speck.a+.67*(barkPatch.a-.5));
     float fleck=.37+3.41*speck.g;
-    vec3 mossColor=vec3(.092,.164,.052)*fleck;
+    vec3 mossColor=mix(vec3(.122,.19,.062),vec3(.39,.44,.33),lichen)*fleck;
     diffuseColor.rgb*=vMapUv.x<0. ? vec3(.61) : mix(barkPatch.rgb*(.53+1.4*speck.r),mossColor,moss);`,
     );
     stableShadows(T, shader, profile);
     lightPatch(shader, light, 'roots');
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `// Upward faces receive diffuse skylight even out of the direct beam.
+       float openSky=max(0.,dot(normal,viewMatrix[1].xyz));
+       outgoingLight+=diffuseColor.rgb*vec3(.28,.39,.55)*(openSky*rvSky.w);
+       #include <opaque_fragment>`,
+    );
   };
   const air = canopyAir(T, profile, light);
   const mesh = new T.Mesh(new T.BufferGeometry(), mat);

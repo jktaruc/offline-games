@@ -9,16 +9,30 @@ vec2 rvGlade(vec3 p) {
   return mat2(.154,.046,-.046,.154)*q+vec2(.057,-.031)+rvSky.z*vec2(.002,.003);
 }
 float rvOpening(float coverage) {
-  return smoothstep(.50,.656,coverage)*rvSky.w;
+  // A broad penumbra surrounds smaller pools of direct sun.
+  float edge=smoothstep(.369,.728,coverage);
+  return edge*edge*rvSky.w;
+}`;
+
+// Extinction at the tree's foot keeps the two tree representations in
+// agreement through camera orbits. The colour is linear, before host fog.
+export const woodlandAir = `
+uniform vec4 rvAir;
+uniform vec3 rvSun;
+float rvDepth(vec2 delta) {
+  float metres=max(0.,length(delta)-6.);
+  return rvAir.w*metres/(metres+78.);
 }`;
 
 export function canopyLight(T, tile) {
   const sky = { value: new T.Vector4(0, 0, 0, 1) };
   const warmth = { value: new T.Vector3(1, 1, 1) };
+  const air = { value: new T.Vector4(0, 0, 0, 0) };
   const sun = { value: new T.Vector3() },
     clock = { value: 0 };
   return {
     sky,
+    air,
     warmth,
     sun,
     time: clock,
@@ -27,14 +41,13 @@ export function canopyLight(T, tile) {
       sun.value.copy(direction);
       const amber = 1 - T.MathUtils.smoothstep(direction.y, 0.04, 0.51);
       warmth.value.set(1 + 0.39 * amber, 1 - 0.01 * amber, 1 - 0.38 * amber);
+      const day = Math.max(0, Math.min(1, daylight));
+      // Cool skylight separates successive crowns. Warm the scattering
+      // at low sun, but leave the host's moonlight and weather in charge.
+      air.value.set(0.159 + amber * 0.15, 0.232 + amber * 0.027, 0.261 - amber * 0.087, 0.55 * day);
       clock.value = time;
       const d = 1 / Math.max(0.62, direction.y);
-      sky.value.set(
-        direction.x * d,
-        direction.z * d,
-        Math.sin(time * 0.73) * Math.min(1, strength),
-        Math.max(0, Math.min(1, daylight)),
-      );
+      sky.value.set(direction.x * d, direction.z * d, Math.sin(time * 0.73) * Math.min(1, strength), day);
     },
   };
 }
@@ -67,10 +80,10 @@ export function lightPatch(shader, light, kind) {
       '#include <opaque_fragment>',
       `
       float shaft=rvOpening(texture2D(rvOpenings,rvPoint).a);
-      float canopy=${kind === 'wood' ? '1.-smoothstep(1.2,6.,vWood.y)' : '1.'};
-      vec3 ambient=mix(vec3(1.),vec3(.68,.83,.95),rvSky.w);
-      outgoingLight*=mix(vec3(1.),mix(ambient,vec3(2.77,2.36,1.57)*rvWarmth,shaft),canopy);
-      ${foliage ? `outgoingLight+=diffuseColor.rgb*vec3(.64,.56,.31)*shaft+diffuseColor.rgb*vec3(.14,.18,.13)*rvSky.w;` : ''}
+      float canopy=${kind === 'wood' ? '1.-smoothstep(2.4,9.,vWood.y)' : '1.'};
+      vec3 ambient=mix(vec3(1.),vec3(.39,.56,.73),rvSky.w);
+      outgoingLight*=mix(vec3(1.),mix(ambient,vec3(3.21,2.97,2.12)*rvWarmth,shaft),canopy);
+      ${foliage ? `outgoingLight+=diffuseColor.rgb*vec3(.78,.78,.36)*shaft+diffuseColor.rgb*vec3(.058,.103,.132)*rvSky.w;` : ''}
       #include <opaque_fragment>`,
     );
 }

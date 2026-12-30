@@ -1,7 +1,7 @@
 import { gumLaterals } from './laterals.js';
 import { atlasBounds, thinSprays, sprayUV } from './crowns.js';
 import { frames } from './ridge.js';
-import { lightPatch, skipSolidCards, stableShadows } from './skylight.js';
+import { woodlandAir, lightPatch, skipSolidCards, stableShadows } from './skylight.js';
 import { random, SPECIES } from './field.js';
 import { lattice, surfaceMap } from './surface.js';
 import { gust } from './grass.js';
@@ -298,9 +298,9 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
     if (ridge.naturalWidth !== 960 || ridge.naturalHeight !== 576 || bounds.length !== spans.length * 3)
       return;
     const map = new T.Texture(ridge);
-    // On Low, filter the packed colour as-is and decode only the pixels
+    // On mobile, filter the packed colour as-is and decode only the pixels
     // that pass the cutout. Keep trilinear sampling through mip transitions.
-    map.colorSpace = profile.simple ? T.NoColorSpace : T.SRGBColorSpace;
+    map.colorSpace = profile.mobile ? T.NoColorSpace : T.SRGBColorSpace;
     map.minFilter = T.LinearMipmapLinearFilter;
     map.needsUpdate = true;
     imp.map = map;
@@ -317,6 +317,8 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
   });
   imp.onBeforeCompile = (shader) => {
     previous(shader);
+    shader.uniforms.rvAir = light.air;
+    shader.uniforms.rvSun = light.sun;
     shader.uniforms.rvSpan = { value: spans };
     shader.uniforms.rvMulti = multi;
     shader.uniforms.rvFrame = { value: bounds };
@@ -330,7 +332,8 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
           bounds.length +
           ']; uniform vec3 rvTrim[' +
           trim.length +
-          '];',
+          '];' +
+          woodlandAir,
       )
       .replace(
         'vec3 wp = ctr + rt * position.x * scl.x',
@@ -367,17 +370,17 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       float width=.87+.35*seed.y+(ridge-.32)*.45*top;
       float crownX=across*width+(seed.x-.5)*.25*above;
       float crownY=level+above*((ridge-.43)*.29+position.x*(seed.y-.5)*.32*top);
-      float lightSide=dot(rt,vec3(.81,0.,.59))*position.x;
+      float lightSide=dot(rt,rvSun)*position.x;
       float light=.34+.84*height+.19*seed.x+.69*lightSide;
-      rvLight.rgb=mix(vec3(.54,.88,1.13),vec3(.96,.99,.72),seed.y)*light;
-      rvLight.a=smoothstep(17.,276.,length(toCam));
+      rvLight.a=rvDepth(toCam.xz);
+      rvLight.rgb=mix(vec3(.48,.84,1.19),vec3(.92,.99,.82),seed.y)*(light*(1.-rvLight.a));
       vec3 wp = ctr + rt * crownX * scl.x`,
       );
     shader.vertexShader = shader.vertexShader.replace('position.y * scl.y', 'crownY * scl.y');
     // The temporary render target is already linear. The cubic approximates
     // the sRGB transfer for the baked atlas only. Keep the renderer's output
     // transfer, fog and exposure so dusk and offscreen passes still match.
-    const sample = profile.simple
+    const sample = profile.mobile
       ? `vec4 sampleTree=texture2D(map,vMapUv);
         diffuseColor.a*=sampleTree.a;
         #include <alphatest_fragment>
@@ -385,19 +388,22 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
         if(rvMulti>0.)c=c*(c*(c*.305306+.682171)+.012523);
         diffuseColor.rgb*=c;`
       : '#include <map_fragment>';
-    if (profile.simple)
+    if (profile.mobile)
       shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', '');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 rvLight; uniform float rvMulti;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec4 rvLight; uniform float rvMulti; uniform vec4 rvAir;',
+      )
       .replace(
         '#include <map_fragment>',
         `${sample}
         diffuseColor.rgb*=rvLight.rgb;
         // Air between crowns lifts the darkest values a little with distance.
-        diffuseColor.rgb+=diffuse*vec3(.054,.083,.108)*rvLight.a;`,
+        diffuseColor.rgb+=diffuse*rvAir.rgb*rvLight.a;`,
       );
   };
-  imp.customProgramCacheKey = () => (profile.simple ? 'ronin-distant-low' : 'ronin-distant-multi');
+  imp.customProgramCacheKey = () => (profile.mobile ? 'ronin-distant-low' : 'ronin-distant-multi');
   imp.needsUpdate = true;
   restore.push(() => {
     imp.onBeforeCompile = previous;
@@ -496,6 +502,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
     if (paired) levels.forEach(({ leaves }, i) => leaves.geometry.setAttribute('uv', coords[i]));
     const map = canopyTexture(T, profile, SPECIES[type].leaf, 940 + type, scans.grass, paired);
     map.anisotropy = 1;
+    if (profile.mobile) map.colorSpace = T.NoColorSpace;
     owned.push(map);
     for (const mat of [leaf, trunk]) {
       const foliage = mat === leaf,
@@ -519,6 +526,8 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       mat.onBeforeCompile = (shader) => {
         compile(shader);
         stableShadows(T, shader, profile);
+        shader.uniforms.rvAir = light.air;
+        shader.uniforms.rvSun = light.sun;
         shader.uniforms.rvTime = wind.time;
         shader.uniforms.rvStrength = wind.strength;
         // Low already has the loader's anchored wind.
@@ -526,10 +535,14 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
           ? '0.'
           : `rvWind(ip.xz+position.xz*.27)*heightRatio*heightRatio*${(0.16 * profile.wind).toFixed(3)}`;
         shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\n' + gust)
+          .replace(
+            '#include <common>',
+            '#include <common>\n' + gust + woodlandAir + '\nvarying float rvVeil;',
+          )
           .replace(
             'float hgt =',
-            `float heightRatio=clamp((position.y-1.6)*.061,0.,1.);
+            `rvVeil=rvDepth(cameraPosition.xz-ip.xz);
+          float heightRatio=clamp((position.y-1.6)*.061,0.,1.);
           // Displace crown wood and its sprays together above the climbing
           // zone. Vary the lean per tree without moving the base.
           float fork=smoothstep(2.8,12.,position.y);
@@ -540,9 +553,34 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
           float hgt =`,
           );
         if (foliage) {
-          shader.vertexShader = shader.vertexShader.replace(
-            'float hgt =',
-            `
+          // As on the ridge, do not decode the transparent spaces between
+          // leaves on mobile. Preserve the alpha test and the camera fade.
+          if (profile.mobile) {
+            shader.fragmentShader = shader.fragmentShader
+              .replace(
+                '#include <map_fragment>',
+                `vec4 spray=texture2D(map,vMapUv);
+                diffuseColor.a*=spray.a;`,
+              )
+              .replace(
+                '#include <alphatest_fragment>',
+                `#include <alphatest_fragment>
+                vec3 ink=spray.rgb;
+                diffuseColor.rgb*=ink*(ink*(ink*.305306+.682171)+.012523);`,
+              );
+          }
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying float rvRim;')
+            .replace(
+              '#include <project_vertex>',
+              `#include <project_vertex>
+            // Resolve the backlit edge per spray vertex, before interpolation.
+            float forward=max(0.,dot(normalize(mvPosition.xyz),mat3(viewMatrix)*rvSun));
+            rvRim=forward*forward;`,
+            )
+            .replace(
+              'float hgt =',
+              `
             float variation=sin(ip.x*.74+ip.z*.5);
             float edge=sin(dot(position,vec3(.86,.68,-.58)));
             // The underside of a spray sits in cool shade, while its exposed
@@ -552,18 +590,19 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
             transformed.xz*=1.+.052*variation*heightRatio;
             transformed.y+=heightRatio*(.23*edge-.18*variation*position.x*.28);
             float hgt =`,
-          );
-          shader.fragmentShader = shader.fragmentShader.replace(
-            '#include <opaque_fragment>',
-            `
+            );
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying float rvRim;')
+            .replace(
+              '#include <opaque_fragment>',
+              `
             // Cool deep foliage and let highlights warm the exposed tips.
-            outgoingLight*=mix(vec3(.58,.80,1.01),vec3(1.24,1.12,.79),smoothstep(.39,1.22,vCrown));
+            outgoingLight*=mix(vec3(.43,.68,.98),vec3(1.24,1.19,.89),smoothstep(.48,1.25,vCrown));
             #if NUM_DIR_LIGHTS > 0
-              float back=pow(max(0.,dot(normalize(vViewPosition),-directionalLights[0].direction)),2.);
-              outgoingLight+=diffuseColor.rgb*vec3(1.,.98,.56)*directionalLights[0].color*(.047+.41*back)*vCrown;
+              outgoingLight+=diffuseColor.rgb*vec3(1.,1.,.67)*directionalLights[0].color*(.022+.58*rvRim)*vCrown;
             #endif
             #include <opaque_fragment>`,
-          );
+            );
         } else {
           shader.uniforms.rvBark = { value: bark };
           shader.vertexShader = shader.vertexShader
@@ -575,9 +614,14 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
               '#include <map_fragment>',
               `#include <map_fragment>
             vec2 bUV=vec2(atan(vWood.x,vWood.z)*.63662,vWood.y*.57);
-            vec4 detail=texture2D(rvBark,bUV);
-            vec4 micro=texture2D(rvBark,bUV*vec2(7.,4.)+vec2(.17,.23));
-            vec3 grain=detail.rgb*(.53+micro.r*1.68);
+            // Gradients must be available to the entire quad. The upper
+            // branches on mobile have no relief or roughness contribution.
+            vec2 bx=dFdx(bUV),by=dFdy(bUV),scale=vec2(7.,4.);
+            vec3 grain;
+            ${profile.mobile ? 'if(vWood.y<6.) {' : ''}
+            vec4 detail=textureGrad(rvBark,bUV,bx,by);
+            vec4 micro=textureGrad(rvBark,bUV*scale+vec2(.17,.23),bx*scale,by*scale);
+            grain=detail.rgb*(.53+micro.r*1.68);
             float base=1.-smoothstep(.1,2.5,vWood.y);
             float fade=1.-smoothstep(1.5,6.,vWood.y);
             vec3 wood=grain*(.63+.47*diffuseColor.rgb);
@@ -586,6 +630,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
             vec3 velvet=vec3(.084,.116,.046)*(.27+micro.g*4.68);
             diffuseColor.rgb=mix(diffuseColor.rgb,velvet,moss*(1.-.76*smoothstep(5.,17.,length(vViewPosition))));
             diffuseColor.rgb*=.38+.62*smoothstep(.12,.98,vWood.y);
+            ${profile.mobile ? '}' : ''}
             `,
             )
             .replace(
@@ -594,6 +639,12 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
             );
           lightPatch(shader, light, 'wood');
         }
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying float rvVeil; uniform vec4 rvAir;')
+          .replace(
+            '#include <opaque_fragment>',
+            'outgoingLight=mix(outgoingLight,rvAir.rgb,rvVeil);\n#include <opaque_fragment>',
+          );
       };
       mat.customProgramCacheKey = () => 'ronin-tree-' + foliage + '-' + profile.wind;
       mat.needsUpdate = true;

@@ -1,0 +1,15 @@
+{
+  "quality": "ultra",
+  "before": "0132ac9288",
+  "after": "e0e32466ba",
+  "views": {
+    "sun": {
+      "before": [
+        6190.7
+      ],
+      "after": [
+        6182.4
+      ]
+    }
+  }
+}

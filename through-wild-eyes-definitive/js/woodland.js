@@ -56,7 +56,10 @@ export function woodland(W) {
     scans,
   );
   const canopy = prepareCanopy(THREE, trees, profile, wind, contact.light, scans, ridge);
-  const layers = { ...grassLayers(THREE, profile, wind), ...herbs(THREE, profile, wind, contact.light, scans) };
+  const layers = {
+    ...grassLayers(THREE, profile, wind, contact.light),
+    ...herbs(THREE, profile, wind, contact.light, scans),
+  };
   const detail = roots(THREE, scene, trees.list, field, profile, canopy.bark, contact.light);
   const system = scatter(THREE, { scene, field, profile, layers, detail, contact });
   return {

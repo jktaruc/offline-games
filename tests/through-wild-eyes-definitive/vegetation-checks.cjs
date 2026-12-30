@@ -226,6 +226,11 @@ const url =
         'float moisture=',
         'if(uv.x<0.)',
         'rvGlade(vec3',
+        'rvPoint=rvGlade(position)',
+        'rvDepth(toCam.xz)',
+        'rvDepth(cameraPosition.xz-ip.xz)',
+        'rvRim=forward*forward',
+        'textureLod(rvOpenings,rvGlade(base)',
         'rvOpening(texture2D(rvOpenings',
         'float moss=',
       ])
@@ -233,6 +238,9 @@ const url =
           sources.some((s) => s.includes(tag)),
           'missing shader hook ' + tag,
         );
+      const spray = sources.find((s) => s.includes('vec4 spray=texture2D'));
+      const clip = spray?.indexOf('discard', spray.indexOf('vec4 spray'));
+      ensure(clip >= 0 && clip < spray.indexOf('vec3 ink=spray.rgb'), 'spray cutout must precede decoding');
       const cutout = sources.find((s) => s.includes('vec4 sampleTree=texture2D'));
       const discard = cutout?.indexOf('discard', cutout.indexOf('vec4 sampleTree'));
       ensure(
@@ -381,15 +389,25 @@ const url =
       const vmat = v.batches.fern.material;
       const program = r.properties.get(vmat).uniforms;
       ensure(program?.rvSky && program.rvOpenings.value.generateMipmaps, 'fern light texture');
+      const tuft = r.properties.get(v.batches.blade.material).uniforms;
+      const distant = r.properties.get(trees.imp.material).uniforms;
+      ensure(
+        tuft.rvOpenings.value === program.rvOpenings.value && tuft.rvSky === program.rvSky,
+        'divergent grass light',
+      );
+      ensure(distant.rvAir && distant.rvSun, 'missing atmospheric uniforms');
       W.atmo.night = 1;
       v.update(cam, true, 1);
-      ensure(program.rvSky.value.w === 0, 'sun patches after dark');
+      ensure(program.rvSky.value.w === 0 && distant.rvAir.value.w === 0, 'daylight after dark');
       W.atmo.night = 0;
       v.update(cam, true, 1);
       ensure(program.rvSky.value.w === 1, 'missing sun patches');
+      const clearAir = distant.rvAir.value.w;
+      ensure(clearAir > 0, 'missing woodland light');
       sun.intensity = 1.3;
       v.update(cam, true, 1);
       ensure(Math.abs(program.rvSky.value.w - 0.5) < 0.01, 'storm lighting');
+      ensure(Math.abs(distant.rvAir.value.w - clearAir / 2) < 0.01, 'storm haze');
       W.atmo.night = savedNight;
       sun.intensity = savedIntensity;
       sun.color.copy(savedColor);
