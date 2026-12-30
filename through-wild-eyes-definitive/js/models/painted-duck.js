@@ -1,5 +1,5 @@
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=56b2c18f16';
+import { wildlifeMesh } from './coat.js?v=474419819c';
 // Original Pacific black duck. Paint the feather edges, eye stripe and crown
 // on the curved surfaces. Share one atlas between the swimmers and playable rig.
 function duckCoat(kit) {

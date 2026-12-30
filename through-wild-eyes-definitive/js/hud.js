@@ -1,17 +1,17 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=56b2c18f16';
-import { CAMP } from './ambient.js?v=56b2c18f16';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=56b2c18f16';
-import { SENSE } from './senses.js?v=56b2c18f16';
-import { VISION } from './vision.js?v=56b2c18f16';
-import { AUTOPILOT_MODES } from './autopilot.js?v=56b2c18f16';
-import { FOOD, eats } from './resources.js?v=56b2c18f16';
-import { LIFE } from './life.js?v=56b2c18f16';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=56b2c18f16';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=56b2c18f16';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=56b2c18f16';
-import { PLACE_NAMES } from './places.js?v=56b2c18f16';
+import { SPECIES } from './species.js?v=474419819c';
+import { CAMP } from './ambient.js?v=474419819c';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=474419819c';
+import { SENSE } from './senses.js?v=474419819c';
+import { VISION } from './vision.js?v=474419819c';
+import { AUTOPILOT_MODES } from './autopilot.js?v=474419819c';
+import { FOOD, eats } from './resources.js?v=474419819c';
+import { LIFE } from './life.js?v=474419819c';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=474419819c';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=474419819c';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=474419819c';
+import { PLACE_NAMES } from './places.js?v=474419819c';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

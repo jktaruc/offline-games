@@ -43,7 +43,14 @@ export function exportSave(s) {
   const blob = new Blob([JSON.stringify(s, null, 1)], { type: 'application/json' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `twe-definitive-save-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-export function importSave(file) {
-  return file.text().then(t => { const s = migrate(JSON.parse(t)); if (!s.species || !s.settings) throw new Error('Not a Through Wild Eyes save'); writeSave(s); return s; });
+export async function importSave(file) {
+  const data = JSON.parse(await file.text());
+  if (!data || !data.species || Array.isArray(data.species) || typeof data.species !== 'object'
+      || !data.settings || !Number.isInteger(data.schema) || data.schema < 0 || data.schema > SCHEMA) {
+    throw Error('Choose a V3 or Definitive Edition save');
+  }
+  const s = migrate(data);
+  if (!writeSave(s)) throw Error('Storage is full or disabled');
+  return s;
 }
 export function resetSave() { try { localStorage.removeItem(SAVE_KEY); } catch { } }

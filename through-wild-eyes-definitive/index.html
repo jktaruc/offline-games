@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- ronin-touch:start -->
-<script type="application/json" id="ronin-touch-config">{"surfaces":"#c, #mini, #stickBase, #acts button","tap":"#topR button, #photoBar button, #journeyBar button, #mapControl button","freePage":true}</script>
+<script type="application/json" id="ronin-touch-config">{"surfaces":"#c, #mini, #stickBase, #acts button, #mapControl button:nth-child(-n+4)","tap":"#topR button, #photoBar button, #journeyBar button, #mapFlight, #mapControl button:nth-child(n+5)","freePage":true}</script>
 <script>
 /* Ronin Lab mobile input. No input emulation on normal gestures.
    Opt into surfaces/controls, never the whole document or a scrollable menu. */
@@ -365,6 +365,10 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 #fallback svg{width:100%;max-width:620px;height:auto;background:#d8d3c4;border-radius:12px}
 @media (max-width:560px){#mini{width:92px;height:92px}#status{min-width:0;max-width:calc(100vw - 130px)}#labBar{top:auto;bottom:240px;max-width:90vw}}
 @media (max-height:480px){#acts{transform:scale(.82);transform-origin:bottom right}body.lefty #acts{transform-origin:bottom left}#prompt{bottom:12px;max-width:44vw}#mini{width:84px;height:84px}}
+#routeMap{width:min(100%,640px);display:block;margin:auto;border-radius:14px}
+#mapControl button{min-width:48px}
+#fallback{overscroll-behavior:contain}
+#loader .row button,#loader .pick,.sheet button{touch-action:manipulation}
 /* Dusk field guide */
 #loader #ldRiver{grid-column:1/-1;background:linear-gradient(115deg,#ffdca0,#efa56c);color:#1e2732;padding:15px 18px}
 #loader #ldRiver b{font: bold 25px Georgia,serif;color:inherit;margin:5px 0}
@@ -372,7 +376,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 #ldRiver:focus-visible{outline:3px solid white}
 
 :root{--acc:#ffd389;--panel:rgba(9,27,36,.82);--sand:#fff1cf}
-#loader{background:linear-gradient(90deg,rgba(7,20,29,.98),rgba(9,25,36,.86) 38%,rgba(10,21,36,.08) 80%),url(eyes.webp) center/cover;display:block;overflow:auto;padding:max(env(safe-area-inset-top),28px) max(5vw,env(safe-area-inset-left)) max(28px,env(safe-area-inset-bottom))}
+#loader{background:linear-gradient(90deg,rgba(7,20,29,.98),rgba(9,25,36,.86) 38%,rgba(10,21,36,.08) 80%),url(eyes.webp) center/cover;display:block;place-items:start;overflow:auto;padding:max(env(safe-area-inset-top),28px) max(5vw,env(safe-area-inset-left)) max(28px,env(safe-area-inset-bottom))}
 #loader .card{margin:auto 0;max-width:490px;text-align:left}
 #loader h1{font:normal clamp(36px,5vw,62px)/1.1 Georgia,serif;letter-spacing:-1.6px;margin:10px 0 5px}
 .edition{font-weight:750;letter-spacing:.22em;font-size:11px;text-transform:uppercase;color:var(--acc)}
@@ -423,7 +427,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
     <div class="row">
       <button class="btn" id="ldRetry" hidden>Retry</button>
       <button class="btn" id="ldLow" hidden>Start in Low quality</button>
-      <button class="btn" id="ldMap">2D map</button>
+      <button class="btn" id="ldMap">2D map</button><span id="offline" class="small" role="status"></span>
     </div>
   </div>
 </div>
@@ -519,7 +523,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='56b2c18f16'; var $=function(i){return document.getElementById(i)};
+  var BUILD='474419819c'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
@@ -541,7 +545,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
   api.showFallback=function(reason){
     var el=$('fallback');el.classList.add('on');
     var why=reason==='no-webgl'?'Your browser could not start 3D graphics (WebGL 2 is required), so here is the park as a map.':reason==='user'?'':'The 3D park could not start, so here is the park as a map.';
-    el.innerHTML='<h2>The park — map</h2>'+(why?'<p>'+why+'</p>':'')+'<div id="fmap"><p>Loading map…</p></div>'+
+    el.innerHTML='<h2>2D fallback · Parramatta Park</h2>'+(why?'<p>'+why+'</p>':'')+'<div class="row"><button id="mapFlight" class="btn pri">Play the 2D river route</button></div><section id="mapFlightHost"></section><div id="fmap"><p>Loading map…</p></div>'+
       '<h2>The animals</h2><p><b>Sulphur-crested cockatoo</b> (Cacatua galerita). A large white cockatoo with a yellow crest. It flies, perches high in trees and on roofs, and forages on the ground in noisy groups.</p>'+
       '<p><b>Grey-headed flying-fox</b> (Pteropus poliocephalus). Australia\'s largest bat. A breeding camp sits on the river banks in the park\'s north-east corner (the dark ring on the map). At dusk the bats fly out to feed on blossom and fruit, then return to hang in the trees.</p>'+
       '<p><b>Pacific black duck</b> (Anas superciliosa). A dabbling duck of rivers and ponds. It paddles, tips up to feed on water plants and springs straight up off the water.</p>'+
@@ -550,6 +554,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
       '<p><b>Eastern water dragon</b> (Intellagama lesueurii). A large riverbank lizard that basks in the sun, swims with its tail and dives when disturbed. Visitors to the park see them by the river.</p>'+
       '<p><b>Laughing kookaburra</b> (Dacelo novaeguineae). The largest kingfisher. It waits on a low branch, drops on to insects, worms and lizards on the ground, and lives in a family group that laughs together to hold its territory.</p>'+
       '<div class="row"><button class="btn" onclick="document.getElementById(\'fallback\').classList.remove(\'on\')">Close</button></div><p class="small">© OpenStreetMap contributors (ODbL).</p>';
+    $('mapFlight').onclick=function(){this.hidden=true;import('./js/map-flight.js?v='+BUILD).then(function(m){m.addMapFlight($('mapFlightHost'));}).catch(function(){$('mapFlightHost').textContent='Could not load the map flight. Please try again online.'; $('mapFlight').hidden=false;});};
     fetch('../parramatta-park-v3/data/park_v1.json').then(function(r){return r.json()}).then(function(D){
       var pts=function(a){return a.map(function(p){return p[0].toFixed(0)+','+p[1].toFixed(0)}).join(' ')};
       var s='<svg viewBox="-700 -1000 1650 2150" role="img" aria-label="Map of the park with the flying-fox camp marked">';
@@ -560,8 +565,17 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
       $('fmap').innerHTML=s+'</svg>';
     }).catch(function(){$('fmap').innerHTML='<p>Map data could not be loaded.</p>'});
   };
+  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js?v='+BUILD).then(function(reg){
+    function status(){
+      var current=reg.active&&new URL(reg.active.scriptURL).searchParams.get('v')===BUILD;
+      $('offline').textContent=current?'Saved for offline play':reg.waiting?'Close game tabs to update':'Saving offline…';
+    }
+    status();if(reg.installing)reg.installing.addEventListener('statechange',status);
+    navigator.serviceWorker.ready.then(status)
+  }).catch(function(){$('offline').textContent='Offline setup unavailable'});
   var gl=null;try{gl=document.createElement('canvas').getContext('webgl2')}catch(e){}
   if(!gl||q.has('fallback')){api.status('3D is not available here');api.showFallback('no-webgl');return}
+  gl.getExtension('WEBGL_lose_context')?.loseContext(); gl=null;
   api.status('Loading engine…');
   import('./js/game.js?v='+BUILD).then(function(m){api.status('Loading the park…');return m.boot({build:BUILD,preset:q.get('q')||undefined})})
     .catch(function(e){console.error(e);api.fail(e&&e.message?e.message:String(e))});

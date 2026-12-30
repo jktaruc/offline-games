@@ -5,8 +5,8 @@
 // two games keep separate copies. Ground heights past the park's terrain, bridge decks, facade details and the planting
 // are simplified, not a survey.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import DATA from './riverfront-data.js?v=56b2c18f16';
-import { mergeStatic } from './perf.js?v=56b2c18f16';
+import DATA from './riverfront-data.js?v=474419819c';
+import { mergeStatic } from './perf.js?v=474419819c';
 
 const { Vector3: V } = T;
 const mat = (color, opts = {}) => new T.MeshStandardMaterial({color, roughness: .83, ...opts});
@@ -178,7 +178,7 @@ export function addRiverfront(W) {
   const gums=W.gltfs.gum_med_lo?.scene;
   if(gums) gums.traverse(o=>{
     if(!o.isMesh)return;
-    const m=o.name==='leaves'?mat(0x68765c,{side:T.DoubleSide}):mat(0x857565);
+    const m=W.trees.meshes[1][1][o.name.startsWith('leaves')?'leaves':'bark'].material;
     const inst=new T.InstancedMesh(o.geometry,m,trees.length), tr=new T.Object3D();
     trees.forEach(([x,z,s],i)=>{tr.position.set(x,H(x,z),z);tr.rotation.y=(i*1.73)%6.28;tr.scale.setScalar(s);tr.updateMatrix();inst.setMatrixAt(i,tr.matrix);});
     inst.computeBoundingSphere();root.add(inst);

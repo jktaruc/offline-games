@@ -1,24 +1,55 @@
-// Offline cache for Through Wild Eyes. It covers this game's files and the shared Parramatta Park v3 world it loads
-// from ../parramatta-park-v3/. The cache name follows the build id, which hashes this game's files together with v3's
-// build id, so a change to either gives a fresh cache.
+// Keep the previous complete version active until every new resource is local
+// and all tabs using the old set of modules have closed.
 const BUILD = new URL(location.href).searchParams.get('v') || 'dev';
 const CACHE = 'twe-definitive-' + BUILD + '-input2';
-self.addEventListener('install', e => {
-  self.skipWaiting();
-  e.waitUntil(fetch('manifest.json?v=' + BUILD, { cache: 'reload' }).then(r => r.json()).then(m => caches.open(CACHE).then(async c => {
-    // this game's modules import each other with ?v=<build> (tools/twe/finalize.py), so they are cached under those URLs
-    const urls = ['./', 'index.html', '../parramatta-park-v3/data/manifest.json?v=' + BUILD, ...m.files.map(p => p.endsWith('.js') ? p + '?v=' + BUILD : p), ...m.shared.code, ...m.shared.assets.map(p => p + '?v=' + m.shared.build)];
-    for (let i = 0; i < urls.length; i += 8) await Promise.all(urls.slice(i, i + 8).map(u => fetch(new Request(u, { cache: 'reload' })).then(r => { if (r.ok) return c.put(u, r); }).catch(() => {})));
-  })).catch(() => {}));
-});
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('twe-definitive-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
-self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  // the page itself: network first, so a new build is picked up at once; the cached copy is for offline play
-  if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put('index.html', copy)); } return r; })
-      .catch(() => caches.open(CACHE).then(c => c.match('index.html').then(hit => hit || c.match('./')))));
-    return;
+const root = new URL('./', location.href);
+async function install() {
+  const response = await fetch('manifest.json?v=' + BUILD, { cache: 'reload' });
+  const m = await response.json();
+  if (m.build !== BUILD) throw Error('The game is updating. Reload to retry.');
+  const files = [
+    'index.html',
+    '../parramatta-park-v3/data/manifest.json?v=' + BUILD,
+    '../parramatta-park-v3/data/park_v1.json',
+    ...m.files.map((p) => (p.endsWith('.js') ? p + '?v=' + BUILD : p)),
+    ...m.shared.code,
+    ...m.shared.assets.map((p) => p + '?v=' + m.shared.build),
+  ];
+  const cache = await caches.open(CACHE);
+  for (let i = 0; i < files.length; i += 5) {
+    await cache.addAll(files.slice(i, i + 5).map((p) => new Request(p, { cache: 'reload' })));
   }
-  e.respondWith(caches.open(CACHE).then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => c.match('index.html')))));
+  const page = await cache.match('index.html');
+  if (!(await page.text()).includes("var BUILD='" + BUILD + "'")) throw Error('Mixed update');
+}
+self.addEventListener('install', (e) => e.waitUntil(install()));
+self.addEventListener('activate', (e) =>
+  e.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys.filter((k) => k.startsWith('twe-definitive-') && k !== CACHE).map((k) => caches.delete(k)),
+      );
+      await self.clients.claim();
+    })(),
+  ),
+);
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== root.origin) return;
+  const page =
+    e.request.mode === 'navigate' && [root.pathname, root.pathname + 'index.html'].includes(url.pathname);
+  e.respondWith(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      if (page) {
+        try {
+          const r = await fetch(e.request);
+          if (r.ok) return r;
+        } catch {}
+        return cache.match('index.html');
+      }
+      return (await cache.match(e.request)) || fetch(e.request);
+    })(),
+  );
 });
