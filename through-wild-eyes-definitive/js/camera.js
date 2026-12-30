@@ -1,0 +1,72 @@
+// Camera rig. Height, distance and field of view come from each species' `camera` block, so a cockatoo on a branch,
+// a bat hanging in the camp and either one in flight are framed differently.
+//   third     chase camera that swings behind the animal, drags to look, pinches/wheels to zoom
+//   first     at the animal's eye (kept upright for comfort, even when a bat hangs upside down)
+//   cinematic slow, smoothed drift around the animal
+//   aerial    high overview that follows the animal
+//   photo     simulation paused, free orbit, HUD hidden
+import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+import { wind } from '../../parramatta-park-v3/js/vegetation.js';
+
+const V = THREE.Vector3, damp = (k, dt) => 1 - Math.exp(-k * dt), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+export const VIEWS = ['third', 'first', 'cinematic', 'aerial'];
+
+export class CameraRig {
+  constructor(camera, env) { this.cam = camera; this.env = env; this.mode = 'third'; this.yawOff = 0; this.pitch = 0.18; this.zoom = 1; this.pos = null; this.look = new V(); this.orbit = 0; this.reduced = false; }
+  set(mode) { const had = !!this.pos; this.mode = mode; this.yawOff = 0; if (had && (mode === 'third' || mode === 'photo')) this.blend = 0; else this.pos = null; }
+  update(dt, a, I) {
+    const sp = a.species.camera, cam = this.cam, env = this.env, st = a.state;
+    // look input (drag / right stick) offsets the view; it eases back behind the animal while flying
+    this.yawOff = wrap(this.yawOff - I.lookX * 0.0065); this.pitch = Math.max(-0.6, Math.min(1.25, this.pitch + I.lookY * 0.005));
+    this.zoom = Math.max(0.45, Math.min(4, this.zoom * I.zoom));
+    if ((st === 'fly' || st === 'approach') && !I.looking && this.mode !== 'photo') { this.yawOff *= 1 - damp(1.2, dt); this.pitch += (0.16 - this.pitch) * damp(0.8, dt); }
+    if (a.watch && st === 'perch' && !I.looking && this.mode === 'third') this.pitch += (0.8 - this.pitch) * damp(0.9, dt);   // a watching kookaburra: the view tips down towards the ground it is watching
+    const resting = st === 'perch' || st === 'hang' || st === 'ground' || st === 'climb' || st === 'swim', duck = a.species.id === 'duck';
+    // Phase 9: after landing or taking off, ease the framing for 0.7 s instead of jumping to the new distance, height and heading
+    if (this.wasRest !== undefined && resting !== this.wasRest && this.pos) this.easeT = 0.7; this.wasRest = resting; this.easeT = Math.max(0, (this.easeT || 0) - dt); const easing = this.easeT > 0;
+    const fovT = this.mode === 'first' ? sp.fov + 8 : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' ? Math.min(10, a.speed * 0.5) : 0);
+    cam.fov += (fovT - cam.fov) * damp(3, dt); cam.updateProjectionMatrix();
+    // eye/focus point: the hanging bat's head is below its feet
+    const focus = this.look.copy(a.pos);
+    this.wk = (this.wk || 0) + (((a.watch && st === 'perch' && this.mode === 'third') ? 1 : 0) - (this.wk || 0)) * damp(2, dt);   // watching kookaburra: frame the ground ahead too
+    if (st === 'hang' || (st === 'approach' && a.flip > 0.5)) focus.y -= 0.22; else if (a.species.id === 'cockatoo') focus.y += resting ? 0.3 : 0.2; else if (duck) focus.y += st === 'swim' ? 0.16 : st === 'ground' ? 0.26 : 0.05; else if (a.species.id === 'ibis') focus.y += st === 'ground' || st === 'perch' ? 0.5 : 0.08; else if (a.species.id === 'possum') focus.y += st === 'climb' ? 0.25 : 0.16; else if (a.species.id === 'waterdragon') focus.y += st === 'climb' ? 0.15 : st === 'swim' ? 0.04 : 0.07; else if (a.species.id === 'kookaburra') focus.y += resting ? 0.2 : 0.04;
+    let want;
+    // chase heading: smooth only the camera's yaw (no positional lag, so fast flight stays framed)
+    if (this.chase === undefined || this.pos === null) this.chase = a.yaw;
+    this.chase += wrap(a.yaw - this.chase) * damp((st === 'fly' || st === 'approach' ? 3.2 : st === 'pounce' ? 6 : 9) * (easing ? 0.35 : 1), dt);
+    const yaw = (this.mode === 'third' || this.mode === 'photo' ? this.chase : a.yaw) + this.yawOff;
+    if (this.mode === 'first') {
+      want = new V(a.pos.x, a.pos.y + (st === 'hang' ? -0.3 : a.species.id === 'cockatoo' ? (resting ? 0.34 : 0.24) : duck ? (st === 'swim' ? 0.17 : st === 'ground' ? 0.29 : 0.05) : a.species.id === 'ibis' ? (resting ? 0.62 : 0.08) : a.species.id === 'possum' ? (st === 'climb' ? 0.3 : 0.17) : a.species.id === 'waterdragon' ? (st === 'swim' ? 0.17 : 0.16) : a.species.id === 'kookaburra' ? (resting ? 0.21 : 0.04) : 0.06), a.pos.z);   // the dragon's eye is low: kept above the near clip plane
+      cam.position.copy(want);
+      cam.rotation.set(-this.pitch * 0.8 + (st === 'fly' ? a.pitch * 0.7 : 0) + 0.1, yaw, this.reduced ? 0 : a.roll * 0.4, 'YXZ');
+      wind.fade.value.set(want.x, want.y, want.z, 2.2); this.pos = null; return;
+    }
+    if (this.mode === 'aerial') {
+      const h = 45 * this.zoom; want = new V(a.pos.x + Math.sin(yaw) * h * 0.35, a.pos.y + h, a.pos.z + Math.cos(yaw) * h * 0.35);
+    } else if (this.mode === 'cinematic') {
+      // reduced motion: a steady three-quarter view with no orbiting drift or bobbing (Phase 9)
+      const mv = this.reduced ? 0 : 1; this.orbit += dt * 0.12 * mv;
+      const d = sp.cine * this.zoom, ang = yaw + Math.PI * 0.75 + Math.sin(this.orbit) * 0.9 * mv;
+      want = new V(a.pos.x + Math.sin(ang) * d, focus.y + d * (0.25 + 0.12 * Math.sin(this.orbit * 0.7) * mv), a.pos.z + Math.cos(ang) * d);
+    } else {
+      if (this.wk > 0.01) { focus.x -= Math.sin(a.yaw) * 0.8 * this.wk; focus.z -= Math.cos(a.yaw) * 0.8 * this.wk; focus.y -= 0.3 * this.wk; }   // looking down from above and behind: the bird low in the view, the ground ahead above it
+      const dT = (resting ? sp.near : sp.dist) * this.zoom * (this.mode === 'photo' ? 1.2 : 1) * (1 + 0.6 * this.wk), p = this.pitch + (st === 'fly' ? -a.pitch * 0.35 : 0), hT = resting ? 0 : sp.height * 0.4;
+      const k = damp(easing ? 3 : 30, dt); this.dSm = this.dSm === undefined || !this.pos ? dT : this.dSm + (dT - this.dSm) * k; this.hSm = this.hSm === undefined || !this.pos ? hT : this.hSm + (hT - this.hSm) * k; const d = this.dSm;
+      want = new V(focus.x + Math.sin(yaw) * Math.cos(p) * d, focus.y + Math.sin(p) * d + this.hSm, focus.z + Math.cos(yaw) * Math.cos(p) * d);
+    }
+    // keep the camera above ground and roofs; pull in when a roof is between camera and animal
+    for (let i = 1; i <= 6; i++) { const t = i / 6, x = focus.x + (want.x - focus.x) * t, z = focus.z + (want.z - focus.z) * t, y = focus.y + (want.y - focus.y) * t;
+      const solid = Math.max(env.roofAt(x, z), env.H(x, z) + 0.15); if (y < solid) { want.lerpVectors(focus, want, Math.max(0.25, t - 0.15)); break; } }
+    want.y = Math.max(want.y, env.floor(want.x, want.z) + 0.25, env.overWater(want.x, want.z) ? env.waterLevel + 0.3 : -1e9);
+    if (!this.pos) { this.pos = want.clone(); this.blend = this.mode === 'third' ? 1 : 0; }
+    else if (this.mode === 'third' || this.mode === 'photo') { this.blend = Math.min(1, (this.blend ?? 1) + dt * 2.5); this.pos.lerp(want, this.blend >= 1 ? 1 : damp(8, dt)); }
+    else this.pos.lerp(want, damp(this.mode === 'cinematic' ? 1.5 : 5, dt));
+    // Phase 9: never render from an invalid camera (a NaN anywhere draws an empty frame); fall back to the last good view
+    if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z) || !Number.isFinite(focus.x + focus.y + focus.z)) { this.fixes = (this.fixes || 0) + 1; this.pos = null; if (this.good) { cam.position.copy(this.good); return; } }
+    cam.position.copy(this.pos); cam.lookAt(focus); (this.good ||= new V()).copy(this.pos);
+    if (st === 'fly' && this.mode === 'third' && !this.reduced) cam.rotateZ(-a.roll * 0.18);
+    // fade foliage between the camera and a perched/hanging animal so it stays visible
+    const dCam = cam.position.distanceTo(focus);
+    wind.fade.value.set((cam.position.x + focus.x) / 2, (cam.position.y + focus.y) / 2, (cam.position.z + focus.z) / 2, this.mode === 'aerial' ? 0 : Math.max(1.2, dCam * 0.65));
+  }
+}

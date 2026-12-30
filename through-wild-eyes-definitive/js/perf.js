@@ -1,0 +1,34 @@
+// Runtime optimisations of the shared park scene (Phase 9). The shared v3 files are not changed: this only rebuilds
+// what they put in the scene, inside this game.
+import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+const { BufferGeometryUtils } = THREE;
+
+// Merge the direct mesh children of a static group into one mesh per material (the bridges: about 600 small boxes,
+// up to 96 draw calls for about 1,150 triangles). Walking and collision use the bridge deck data, not these meshes.
+export function mergeStatic(group) {
+  if (!group) return 0;
+  const by = new Map(), keep = [];
+  for (const c of group.children) {
+    if (!c.isMesh || c.isInstancedMesh || c.children.length || Array.isArray(c.material)) { keep.push(c); continue; }
+    c.updateMatrix(); const geo = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(); geo.applyMatrix4(c.matrix);
+    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+    const e = by.get(c.material) || { geos: [], cast: false, recv: false }; e.geos.push(geo); e.cast ||= c.castShadow; e.recv ||= c.receiveShadow; by.set(c.material, e);
+  }
+  let n = 0;
+  for (const [mat, e] of by) {
+    if (e.geos.length < 2) continue;
+    const merged = BufferGeometryUtils.mergeGeometries(e.geos, false); if (!merged) continue;
+    const m = new THREE.Mesh(merged, mat); m.castShadow = e.cast; m.receiveShadow = e.recv; m.name = (group.name || 'merged') + '-merged'; n++;
+    for (const c of [...group.children]) if (c.isMesh && c.material === mat && !keep.includes(c)) { group.remove(c); c.geometry.dispose(); }
+    group.add(m);
+  }
+  for (const g of by.values()) for (const geo of g.geos) if (!geo.attributes.position) geo.dispose();
+  return n;
+}
+
+// AI animals cast shadows only near the camera: beyond 35 m a bird's shadow is a few pixels, but every shadow-casting
+// mesh is drawn a second time into the shadow map (an AI animal is 11–16 meshes).
+export function shadowNear(a, dist, r = 35) {
+  const on = dist < r; if (a._shadowOn === on) return; a._shadowOn = on;
+  a.model.root.traverse(o => { if (o.isMesh) o.castShadow = on; });
+}
