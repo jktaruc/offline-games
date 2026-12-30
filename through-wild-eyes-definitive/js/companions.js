@@ -8,7 +8,7 @@
 //   RingRun  a short agility course of rings between trees
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { makePerson, animatePerson } from '../../parramatta-park-v3/js/player.js';
-import { Animal, TREE_H, CROWN_R } from './movement.js?v=957fa32b0a';
+import { Animal, TREE_H, CROWN_R } from './movement.js?v=3971fbf207';
 
 const V = THREE.Vector3;
 const I0 = () => ({ x: 0, y: 0, flap: false, ascend: false, descend: false, lookX: 0, lookY: 0, zoom: 1 });
@@ -55,9 +55,15 @@ export class Follower {
     }
     if (a.state === 'fly') {
       this.flown += a.speed * dt;
-      let tp = player.pos.clone(); if (player.state === 'fly') { tp.x += Math.sin(player.yaw) * 4 + 3; tp.z += Math.cos(player.yaw) * 4; }
+      let tp = player.pos.clone(); if (player.state === 'fly') { const side = this.side || 1;
+        tp.x += Math.sin(player.yaw) * 4 + 3 * side * Math.cos(player.yaw);
+        tp.z += Math.cos(player.yaw) * 4 - 3 * side * Math.sin(player.yaw); }
       const dd = steer(a, tp, I, this.t);
-      if (pr && dd < 25) { const s = env.branches.nearest(player.pos, player.yaw, 8, k, 0.01, player.site?.id); if (s) a.act('perchAt', { site: s }); }
+      if (pr && dd < 25) { let s = env.branches.nearest(player.pos, player.yaw, 8, k, 0.01, player.site?.id);
+        if (this.side && player.site?.dir && !player.site.hollow) {
+          const offset = this.side * 0.48, site = player.site;
+          s = {...site, top:site.top.clone().addScaledVector(site.dir,offset), bottom:site.bottom.clone().addScaledVector(site.dir,offset)};
+        } if (s) a.act('perchAt', { site: s }); }
       else if (player.state === 'ground' && dd < 20 && k === 'top') a.act('landAt', { pos: new V(player.pos.x + 1.2, env.floor(player.pos.x + 1.2, player.pos.z + 0.6), player.pos.z + 0.6) });
     }
     a.update(dt, I, { assist: true }); a.animate(dt, false);
@@ -151,4 +157,48 @@ export class RingRun {
   }
   get complete() { return this.rings.every(r => r.done); }
   dispose() { this.scene.remove(this.g); }
+}
+
+// Free Roam call. Keep the two neighbours alive across repeated calls, and
+// reserve different grip points on the player's actual branch at touchdown.
+export class Pair {
+  constructor(g) { this.g = g; this.pool = new Map(); }
+  clear() {
+    this.members?.forEach(m => m.dispose());
+    this.members = null;
+  }
+  call(player) {
+    const g = this.g, id = player.species.id;
+    if (this.members) { this.clear(); g.hud.toast('The pair drifts away'); return; }
+    if (!this.pool.has(id)) this.pool.set(id, [-1,1].map(side => {
+      const m = new Follower(g.env,g.scene,player.species,player.pos,0.94);
+      m.side = side;
+      return m;
+    }));
+    this.members = this.pool.get(id);
+    for (const m of this.members) {
+      const a = m.a;
+      g.scene.add(a.model.root);
+      a.state='fly'; a.approach=null; a.site=null; a.yaw=player.yaw;
+      a.pos.copy(player.pos); a.pos.x+=m.side*6; a.pos.y+=3; a.pos.z+=5;
+      a.speed=a.F.cruise; a.vy=0; a.boost=0; a.events.length=0;
+      a.animate(0.01,false);
+    }
+    this.flown=false;
+    g.hud.toast('Two answer your call. Fly together or settle here.');
+  }
+  update(dt, player) {
+    if (!this.members) return;
+    for (const m of this.members) {
+      m.update(dt,player);
+      m.a.events.length=0;
+    }
+    if (player.state==='fly' && this.members.every(m=>m.a.state==='fly')) this.flown=true;
+    if (this.flown && player.site && this.members.every(m=>m.a.site?.tree===player.site.tree && m.a.state===player.state)) {
+      this.flown=false;
+      const g=this.g, stats=g.rec().stats;
+      stats.sharedRoosts=(stats.sharedRoosts||0)+1;
+      g.addXP('social'); g.hud.toast('Together again on the same branch');
+    }
+  }
 }

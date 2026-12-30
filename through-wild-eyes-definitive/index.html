@@ -470,6 +470,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
   <h3>Play</h3>
   <div class="set">
     <label for="qAssist">Assisted flight (auto-level, clearance help, no stalls)</label><input type="checkbox" id="qAssist">
+    <label for="qGoals">Optional goals in Free Roam</label><input type="checkbox" id="qGoals">
     <label for="qMeters">Needs in Free Roam (relaxed: food, water, energy, health, safety)</label><input type="checkbox" id="qMeters">
     <label for="qTimeFlow">Time flows in Free Roam (1 hour a minute)</label><input type="checkbox" id="qTimeFlow">
     <label for="qIntensity">Survival intensity</label><select id="qIntensity"><option value="relaxed">Relaxed</option><option value="normal">Normal</option><option value="challenging">Challenging</option><option value="realistic">Realistic (slow clock)</option></select>
@@ -512,7 +513,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='957fa32b0a'; var $=function(i){return document.getElementById(i)};
+  var BUILD='3971fbf207'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};

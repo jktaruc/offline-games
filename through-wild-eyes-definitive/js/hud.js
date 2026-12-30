@@ -1,17 +1,17 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=957fa32b0a';
-import { CAMP } from './ambient.js?v=957fa32b0a';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=957fa32b0a';
-import { SENSE } from './senses.js?v=957fa32b0a';
-import { VISION } from './vision.js?v=957fa32b0a';
-import { AUTOPILOT_MODES } from './autopilot.js?v=957fa32b0a';
-import { FOOD, eats } from './resources.js?v=957fa32b0a';
-import { LIFE } from './life.js?v=957fa32b0a';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=957fa32b0a';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=957fa32b0a';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=957fa32b0a';
-import { PLACE_NAMES } from './places.js?v=957fa32b0a';
+import { SPECIES } from './species.js?v=3971fbf207';
+import { CAMP } from './ambient.js?v=3971fbf207';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=3971fbf207';
+import { SENSE } from './senses.js?v=3971fbf207';
+import { VISION } from './vision.js?v=3971fbf207';
+import { AUTOPILOT_MODES } from './autopilot.js?v=3971fbf207';
+import { FOOD, eats } from './resources.js?v=3971fbf207';
+import { LIFE } from './life.js?v=3971fbf207';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=3971fbf207';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=3971fbf207';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=3971fbf207';
+import { PLACE_NAMES } from './places.js?v=3971fbf207';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -48,7 +48,7 @@ export class HUD {
     else if (a.feedT) { bl.hidden = false; bl.classList.add('dim'); bl.querySelector('span').textContent = food?.kind === 'water' ? 'Drinking…' : 'Feeding…'; }
     else bl.hidden = true;
     const ba = $('bAlt'); ba.hidden = !alt; if (alt) ba.querySelector('span').textContent = alt.label;
-    $('bCall').querySelector('span').textContent = sp.calls === 'screech' ? 'Screech' : 'Call';
+    $('bCall').querySelector('span').textContent = g.pair.members ? 'Part' : g.mode === 'free' ? 'Call' : sp.calls === 'screech' ? 'Screech' : 'Call';
     const bv = $('bVision'), vOn = !!VISION[sp.id] && !!g.save.settings.vision, vKey = (VISION[sp.id] ? 1 : 0) + (vOn ? 2 : 0);
     const ba2 = $('bAuto'), aOk = AUTOPILOT_MODES.includes(g.mode) && !g.journey, aOn = !!g.autopilot?.on, aKey = (aOk ? 1 : 0) + (aOn ? 2 : 0);
     if (ba2 && ba2._k !== aKey) { ba2._k = aKey; ba2.hidden = !aOk; ba2.classList.toggle('on', aOn); ba2.setAttribute('aria-pressed', String(aOn)); }
@@ -197,7 +197,7 @@ export class HUD {
     sel('qText', S.textSize || 'normal', v => { S.textSize = v; g.applyTextSize(); g.persist(); });
     sel('qIntensity', S.intensity, v => { S.intensity = v; g.persist(); if (g.mode === 'survival') this.toast('Applies to your next Survival run'); });
     const chk = (id, key, fn) => { const el = $(id); el.checked = !!S[key]; el.onchange = () => { S[key] = el.checked; fn?.(el.checked); g.persist(); }; };
-    chk('qAssist', 'assist'); chk('qMeters', 'freeNeeds', () => { if (g.mode === 'free') g.applyModeRules(); }); chk('qTimeFlow', 'timeFlow', () => { if (g.mode === 'free') g.applyModeRules(); });
+    chk('qGoals','suggestions'); chk('qAssist', 'assist'); chk('qMeters', 'freeNeeds', () => { if (g.mode === 'free') g.applyModeRules(); }); chk('qTimeFlow', 'timeFlow', () => { if (g.mode === 'free') g.applyModeRules(); });
     chk('qLefty', 'lefty', v => document.body.classList.toggle('lefty', v)); chk('qUpDown', 'updown', v => document.body.classList.toggle('updown', v));
     chk('qReduced', 'reduced', v => { g.rig.reduced = v; }); chk('qSubs', 'subtitles');
     $('tipOk').onclick = () => this.tipClose(); $('tipOff').onclick = () => { g.save.settings.tips = false; this.tipClose(); g.persist?.(); };
@@ -217,7 +217,7 @@ export class HUD {
     $('mDisc').onclick = () => { g.setMode('discovery'); this.closeMenu(); }; $('modeBack').onclick = () => $('modeSheet').classList.remove('on');
     $('sExport').onclick = () => g.exportSave(); $('sImport').onchange = e => g.importSave(e.target.files[0]); $('sReset').onclick = () => { if (confirm('Erase Through Wild Eyes progress on this device?')) g.resetSave(); };
   }
-  openMenu() { $('menu').classList.add('on'); this.g.paused = true; this.renderStats(); const id = this.g.animal.species.id; $('mStory').textContent = id === 'flyingfox' ? 'Story: First Night' : id === 'duck' ? 'Story: River Morning' : id === 'ibis' ? 'Story: City Ibis' : id === 'possum' ? 'Story: Night Out' : id === 'waterdragon' ? 'Story: Sun on the River' : id === 'kookaburra' ? 'Story: Home Ground' : 'Story: First Day'; $('mLife').disabled = !LIFE[id]; }
+  openMenu() { $('mLife').hidden = !LIFE[this.g.animal.species.id]; $('menu').classList.add('on'); this.g.paused = true; this.renderStats(); const id = this.g.animal.species.id; $('mStory').textContent = id === 'flyingfox' ? 'Story: First Night' : id === 'duck' ? 'Story: River Morning' : id === 'ibis' ? 'Story: City Ibis' : id === 'possum' ? 'Story: Night Out' : id === 'waterdragon' ? 'Story: Sun on the River' : id === 'kookaburra' ? 'Story: Home Ground' : 'Story: First Day'; $('mLife').disabled = !LIFE[id]; }
   closeMenu() { $('menu').classList.remove('on'); this.g.paused = false; }
   renderProgress() {
     const g = this.g, sp = g.animal.species.id, r = g.rec(), L = LIFE[sp], life = r.life;

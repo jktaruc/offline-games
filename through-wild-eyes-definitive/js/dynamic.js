@@ -3,7 +3,7 @@
 // that come from the ecosystem: shelter from a storm, shade on a hot afternoon, picnic scraps, warning the flock about
 // a dog, and new flowering after a storm. A storm warning replaces whatever objective is showing. They never block
 // play. Tap the objective card (or press X) to skip one.
-import { CAMP } from './ambient.js?v=957fa32b0a';
+import { CAMP } from './ambient.js?v=3971fbf207';
 
 export class Dynamic {
   constructor(g) { this.g = g; this.cur = null; this.next = 40; this.done = 0; this.pending = null; }
@@ -62,7 +62,7 @@ export class Dynamic {
     return out;
   }
   update(dt) {
-    const g = this.g; this.dt = dt; if (!(g.mode === 'free' || g.mode === 'survival') || g.bench) { if (this.cur) { this.cur.cleanup?.(); this.cur = null; } this.pending = null; return; }
+    const g = this.g; this.dt = dt; if (!(g.mode === 'free' && g.save.settings.suggestions || g.mode === 'survival') || g.bench) { if (this.cur) { this.cur.cleanup?.(); this.cur = null; } this.pending = null; return; }
     // urgent: a storm building, or new flowering after a storm (flying-fox)
     const E = g.eco, stormy = E && E.mode === 'full' && (E.weather.phase === 'building' || E.weather.phase === 'storm');
     if (stormy && this.cur?.id !== 'storm' && !this.stormShown) { const c = this.candidates().find(x => x.id === 'storm'); if (c) { this.cur?.cleanup?.(); this.cur = { ...c, age: 0 }; this.last = 'storm'; this.t0 = g.t; this.shelT = 0; this.stormShown = true; } }
