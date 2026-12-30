@@ -1,3 +1,4 @@
+import { atlasBounds, thinSprays } from './crowns.js';
 import { lightPatch } from './skylight.js';
 import { random, SPECIES } from './field.js';
 import { lattice, surfaceMap } from './surface.js';
@@ -122,27 +123,49 @@ export function prepareCanopy(T, trees, profile, wind, light) {
     });
   };
   if (profile.mobile) drawOrder(trees.imp, 1);
+  // Keep the full near model. The lower detail meshes reuse its material.
+  for (const [, lo] of trees.meshes) {
+    if (!lo?.cap) continue;
+    const mesh = lo.leaves,
+      original = mesh.geometry;
+    const reduced = thinSprays(T, original, profile.simple ? 0.57 : profile.mobile ? 0.48 : 0.42);
+    if (!reduced) continue;
+    mesh.geometry = reduced;
+    restore.push(() => {
+      mesh.geometry = original;
+      reduced.dispose();
+    });
+  }
+  const spans = atlasBounds(T, trees);
   const imp = trees.imp.material,
     previous = imp.onBeforeCompile,
     impKey = imp.customProgramCacheKey;
   imp.onBeforeCompile = (shader) => {
     previous(shader);
+    shader.uniforms.rvSpan = { value: spans };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 rvLight;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec4 rvLight; uniform vec3 rvSpan[' + spans.length + '];',
+      )
       .replace(
         'vec3 wp = ctr + rt * position.x * scl.x',
         `
       vec2 seed=fract(dot(ctr.xz,vec2(.754877,.56984))*vec2(1.,.41231));
+      vec3 span=rvSpan[int(aCell)];
+      float level=mix(span.x,span.y,uv.y);
+      vMapUv.y=level;
       float flip=step(.5,seed.x);
       vMapUv.x+=(1.-2.*uv.x)*flip*${(1 / SPECIES.length).toFixed(6)};
       // The foot stays at the surveyed position. Only the top corners lean.
-      float crownX=position.x*(.91+.23*seed.y)+(seed.x-.5)*.115*uv.y;
+      float crownX=position.x*(.91+.23*seed.y)+(seed.x-.5)*.115*level;
       float lightSide=dot(rt,vec3(.81,0.,.59))*position.x;
-      float light=.48+.37*uv.y+.21*seed.x+.28*lightSide;
+      float light=.48+.37*level+.21*seed.x+.28*lightSide;
       rvLight.rgb=mix(vec3(.53,.82,.89),vec3(.83,1.02,.72),seed.y)*light;
       rvLight.a=smoothstep(85.,350.,length(toCam));
       vec3 wp = ctr + rt * crownX * scl.x`,
       );
+    shader.vertexShader = shader.vertexShader.replace('position.y * scl.y', 'level * scl.y');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec4 rvLight;')
       .replace(

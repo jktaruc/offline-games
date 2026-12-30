@@ -1,6 +1,7 @@
 // Exercise the terrain index compactor without requiring a WebGL context.
 import assert from 'node:assert/strict';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+import { thinSprays, atlasBounds } from '../../through-wild-eyes-definitive/js/ronin-vegetation/crowns.js';
 import { terrainVisibility } from '../../through-wild-eyes-definitive/js/ronin-vegetation/visibility.js';
 import {
   canopyLight,
@@ -13,6 +14,45 @@ import {
   moistureGrid,
   moisture,
 } from '../../through-wild-eyes-definitive/js/ronin-vegetation/field.js';
+
+// Dense crown LOD drops only redundant pairs of crossed cards. Host
+// triangles, positions and normals must stay available for disposal.
+{
+  const src = new T.BufferGeometry(),
+    positions = [],
+    indices = [];
+  for (let i = 0; i < 1000; i++) {
+    const x = i % 2 ? 3 : 0,
+      radius = i === 900 ? 0.9 : 0.45;
+    for (let a = 0; a < 2; a++) {
+      const k = positions.length / 3;
+      for (const [u, v] of [
+        [-1, -1],
+        [-1, 1],
+        [1, 1],
+        [1, -1],
+      ])
+        positions.push(x + (a ? 0 : u * radius), v * radius, a ? u * radius : 0);
+      indices.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    }
+  }
+  src.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  src.setIndex(indices);
+  const lod = thinSprays(T, src, 0.5);
+  assert.equal(lod.index.count, 24);
+  assert.equal(lod.index.array[0], 900 * 8);
+  assert.equal(lod.attributes.position, src.attributes.position);
+  assert.equal(src.index.count, 12000);
+  src.index.array[3] = 1;
+  assert.equal(thinSprays(T, src, 0.5), null);
+  const mesh = { geometry: src };
+  const [crop] = atlasBounds(T, {
+    impSize: [{ h: 10, bottom: -5 }],
+    meshes: [[{ cap: 1, bark: mesh, leaves: mesh }]],
+  });
+  assert.ok(crop.x < 0.41 && crop.x > 0.37 && crop.y > 0.59 && crop.y < 0.63 && crop.z === 0.5);
+  console.log('Crown pair retention, fallback and guarded atlas bounds passed');
+}
 
 // The canopy projection follows the sun and is independent of camera
 // position. A calm wind must leave a stationary opening, even at noon.
