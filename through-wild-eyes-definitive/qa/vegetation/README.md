@@ -1,6 +1,8 @@
 # Parramatta Park vegetation study
 
-**[Compare the latest grass and distant foliage across sixteen matched views](edges/README.md).**
+**[Compare canopy lighting, the forest floor and a moving camera across nineteen matched views](canopy/README.md).**
+
+**[Compare grass and distant foliage across sixteen matched views](edges/README.md).**
 
 **[View the follow-up study with twelve matched comparisons and the updated measurements](refinement/README.md).** This page records the first study.
 

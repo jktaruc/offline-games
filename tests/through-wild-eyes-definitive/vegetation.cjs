@@ -168,13 +168,19 @@ const url =
     fs.mkdirSync(dir, { recursive: true });
     const views = (process.env.VIEWS || 'ground third first canopy aerial').split(' ');
     const base = dir + '/' + name + '-' + quality;
-    const { p, out } = await setup(url);
+    const current = await setup(url);
+    const { p, out } = current;
+    const ref = process.env.BASELINE_URL
+      ? await setup(new URL(new URL(url).pathname + new URL(url).search, process.env.BASELINE_URL).href)
+      : null;
+    if (process.env.WALK === '1') {
+      await require('./vegetation-walk.cjs')(current, base, ref);
+      assert.deepEqual(errors, []);
+      return;
+    }
     // Optional A/B timing. Warm both pages at the same site, then alternate
     // which build draws first. Never overlap the two GPU readbacks.
-    if (process.env.BASELINE_URL) {
-      const ref = await setup(
-        new URL(new URL(url).pathname + new URL(url).search, process.env.BASELINE_URL).href,
-      );
+    if (ref) {
       const trial = { quality, before: ref.out.build, after: out.build, views: {} };
       const pages = [ref.p, p];
       for (const view of views) {
