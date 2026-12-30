@@ -209,15 +209,50 @@ const url =
       // Look at the exact shader strings handed to WebGL. A host shader
       // edit can otherwise bypass a replacement without a compile error.
       const gl = r.getContext();
+      r.render(W.scene, cam);
       const sources = r.info.programs.flatMap((p) =>
         gl.getAttachedShaders(p.program).map((s) => gl.getShaderSource(s)),
       );
-      for (const tag of ['float crownX=', 'float moisture=', 'if(uv.x<0.)'])
+      for (const tag of [
+        'float crownX=',
+        'float moisture=',
+        'if(uv.x<0.)',
+        'rvGlade(vec3',
+        'rvOpening(texture2D(rvOpenings',
+        'float moss=',
+      ])
         ensure(
           sources.some((s) => s.includes(tag)),
           'missing shader hook ' + tag,
         );
       const trees = W.trees;
+      ensure(trees.imp.renderOrder === 1, 'distant render order');
+      const active = trees.meshes.flat().filter((m) => m.cap);
+      ensure(
+        active.every((m) => m.bark.material.isMeshLambertMaterial && m.bark.renderOrder < 0),
+        'mobile bark',
+      );
+      const savedNight = W.atmo.night;
+      const sun = W.atmo.sun,
+        savedColor = sun.color.clone(),
+        savedIntensity = sun.intensity;
+      sun.color.setRGB(1, 0.95, 0.85);
+      sun.intensity = 2.6;
+      const vmat = v.batches.fern.material;
+      const program = r.properties.get(vmat).uniforms;
+      ensure(program?.rvSky && program.rvOpenings.value.generateMipmaps, 'fern light texture');
+      W.atmo.night = 1;
+      v.update(cam, true, 1);
+      ensure(program.rvSky.value.w === 0, 'sun patches after dark');
+      W.atmo.night = 0;
+      v.update(cam, true, 1);
+      ensure(program.rvSky.value.w === 1, 'missing sun patches');
+      sun.intensity = 1.3;
+      v.update(cam, true, 1);
+      ensure(Math.abs(program.rvSky.value.w - 0.5) < 0.01, 'storm lighting');
+      W.atmo.night = savedNight;
+      sun.intensity = savedIntensity;
+      sun.color.copy(savedColor);
       trees.update(cam, 0, true);
       v.update(cam, true, 1);
       ensure(trees.imp.count > 0, 'no distant trees');
@@ -269,6 +304,11 @@ const url =
       const after = { ...r.info.memory };
       ensure(after.textures === before.textures && after.geometries === before.geometries, 'resource growth');
       v.dispose();
+      ensure(
+        trees.imp.renderOrder === 0 &&
+          active.every((m) => m.bark.material.isMeshStandardMaterial && m.bark.renderOrder === 0),
+        'bark restoration',
+      );
       ensure(
         treeParts.every((m) => !m.frustumCulled && m.instanceMatrix.updateRanges.length === 0),
         'tree batch state not restored',

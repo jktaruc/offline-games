@@ -1,3 +1,4 @@
+import { skylight, canopyLight, stableShadows } from './skylight.js';
 import { random, moisture, moistureGrid } from './field.js';
 import { leaflet } from './foliage.js';
 import { lattice, surfaceMap } from './surface.js';
@@ -8,23 +9,34 @@ function litter(c) {
   const r = random(3707);
   c.fillStyle = '#594536';
   c.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 3300; i++) {
+  for (let i = 0; i < 2780; i++) {
     const x = r() * 512,
       y = r() * 512,
       angle = r() * 6.283;
-    const leaf = i >= 1800,
-      l = leaf ? 9 + 32 * r() : 2 + 26 * r();
-    const hue = leaf ? 14 + 31 * r() : 27 + r() * 15;
-    const color = 'hsl(' + hue + ',' + (16 + 26 * r()) + '%,' + (23 + r() * 43) + '%)';
-    const width = leaf ? l * (0.07 + 0.095 * r()) : 0.5 + r() * 2,
+    const leaf = i >= 1560,
+      l = leaf ? 13 + 39 * r() : 2 + 26 * r();
+    const hue = leaf ? 12 + 33 * r() : 27 + r() * 15;
+    const color = 'hsl(' + hue + ',' + (17 + 23 * r()) + '%,' + (25 + r() * 42) + '%)';
+    const width = leaf ? l * (0.074 + 0.105 * r()) : 0.5 + r() * 2,
       bend = l * (r() - 0.5) * 0.46;
     const dx = l * Math.cos(angle),
       dy = l * Math.sin(angle);
     for (const u of x < 58 ? [x, x + 512] : x > 454 ? [x, x - 512] : [x])
       for (const v of y < 58 ? [y, y + 512] : y > 454 ? [y, y - 512] : [y]) {
         if (leaf) {
-          leaflet(c, u + 1, v + 1.6, dx, dy, width * 1.22, bend, '#46372b');
+          leaflet(c, u + 1.2, v + 2.5, dx, dy, width * 1.34, bend, '#221813');
           leaflet(c, u, v, dx, dy, width, bend, color);
+          // Fold a darker half along the rib. Keep both sides of the seam identical.
+          c.save();
+          c.translate(u, v);
+          c.rotate(angle);
+          c.beginPath();
+          c.moveTo(0, 0);
+          c.bezierCurveTo(l * 0.28, bend, l * 0.52, bend, l, 0);
+          c.bezierCurveTo(l * 0.61, bend + width * 0.55, l * 0.29, bend + width, 0, 0);
+          c.fillStyle = 'rgba(39,20,9,.39)';
+          c.fill();
+          c.restore();
         } else {
           c.strokeStyle = color;
           c.lineWidth = width;
@@ -44,7 +56,9 @@ function forestFloor(T, profile) {
     const grit = 0.67 + 0.46 * r() + 0.23 * n(u, v, 66);
     for (let i = 0; i < 3; i++) data[k + i] *= grit;
     // An independent pattern spanning several metres for filtered skylight.
-    data[k + 3] = 255 * (0.41 * n(u, v, 6) + 0.26 * n(u, v, 17) + 0.2 * n(u, v, 41) + 0.13 * n(u, v, 87));
+    data[k + 3] =
+      255 *
+      (0.36 * n(u, v, 6, 9) + 0.24 * n(u, v, 14, 27) + 0.28 * n(u, v, 53, 79) + 0.12 * n(u, v, 101, 140));
   });
   map.anisotropy = profile.mobile ? 1 : 2;
   return map;
@@ -161,7 +175,7 @@ function contactShade(T, profile) {
   };
 }
 
-export function groundLight(T, map, materials, profile, wind) {
+export function groundLight(T, map, materials, profile) {
   // Red channel only. Use the CPU shade buffer directly, no extra RGBA atlas.
   const shade = new T.DataTexture(map.shade, map.width, map.height, T.RedFormat);
   shade.magFilter = shade.minFilter = T.LinearFilter;
@@ -171,7 +185,8 @@ export function groundLight(T, map, materials, profile, wind) {
   const wetness = new T.DataTexture(moistureGrid(), moisture.size, moisture.size, T.RedFormat);
   wetness.magFilter = wetness.minFilter = T.LinearFilter;
   wetness.needsUpdate = true;
-  const contact = contactShade(T, profile);
+  const contact = contactShade(T, profile),
+    light = canopyLight(T, det);
   const restore = [];
   for (const [surface, fine] of materials) {
     // Matte ground on mobile still receives directional shadows and normal
@@ -220,6 +235,7 @@ export function groundLight(T, map, materials, profile, wind) {
     });
     material.onBeforeCompile = (shader) => {
       compile(shader);
+      stableShadows(T, shader, profile);
       // On Medium retain the meadow normal but skip four extra layers of
       // normal samples. The colour edge for paths and water remains exact.
       if (fine && profile.mobile && material.normalMap) {
@@ -230,7 +246,7 @@ export function groundLight(T, map, materials, profile, wind) {
       }
       shader.uniforms.rvShade = { value: shade };
       shader.uniforms.rvArea = { value: new T.Vector4(map.x0, map.z0, 1 / map.width, 1 / map.height) };
-      shader.uniforms.rvTime = wind.time;
+      shader.uniforms.rvSky = light.sky;
       shader.uniforms.rvContact = { value: contact.map };
       shader.uniforms.rvPatch = { value: contact.box };
       // Preserve the sampler budget of the full PBR terrain. Its second
@@ -245,11 +261,16 @@ export function groundLight(T, map, materials, profile, wind) {
       } else shader.uniforms.det = { value: det };
       const coord = fine ? 'vWP.xz' : 'vW',
         tex = fine ? 'tGrass2' : 'det';
+      if (!fine)
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying float rvElevation;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n rvElevation=position.y;');
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
           `#include <common>
-        uniform sampler2D rvShade; uniform vec4 rvArea; uniform float rvTime; uniform sampler2D rvContact; uniform vec3 rvPatch;`,
+        ${fine ? '' : 'varying float rvElevation;'}
+        uniform sampler2D rvShade; uniform vec4 rvArea; ${skylight} uniform sampler2D rvContact; uniform vec3 rvPatch;`,
         )
         .replace('diffuseColor.rgb *= mix(vec3(1.0), texture2D(det, vW*0.25).rgb*2.1, 0.55);', '')
         .replace(
@@ -260,17 +281,18 @@ export function groundLight(T, map, materials, profile, wind) {
           float meadow=${fine ? '1.-max(SPL.r,max(SPL.g,SPL.b))' : '0.46'};
           vec2 uvGround=mat2(.45,.18,-.18,.45)*localGround;
           vec4 floorTile=texture2D(${tex},uvGround);
-          float sun=texture2D(${tex},localGround*.116+vec2(.0008*sin(rvTime*.71),0.)).a;
-          float gaps=smoothstep(.52,.64,sun);
+          float sun=texture2D(${tex},rvGlade(vec3(localGround.x,${fine ? 'vWP.y' : 'rvElevation'},localGround.y))).a;
+          float gaps=rvOpening(sun);
           float mottling=mix(smoothstep(.31,.67,floorTile.a),.5,smoothstep(6.,18.,distance(cameraPosition.xz,localGround)));
-          float duff=max(${fine ? 'SPL.a' : '0.'},smoothstep(.22,.82,cover+.32*(sun-.5)))*.85*meadow;
+          float duff=max(${fine ? 'SPL.a' : '0.'},smoothstep(.16,.69,cover+.57*(floorTile.a-.5)))*.96*meadow;
           vec3 turf=diffuseColor.rgb*mix(vec3(.55,.75,.89),vec3(.91,1.1,1.05),mottling);
           diffuseColor.rgb=mix(diffuseColor.rgb,turf,meadow);
-          diffuseColor.rgb=mix(diffuseColor.rgb,floorTile.rgb*vec3(1.14,1.10,1.03),duff);
-          vec3 sky=mix(vec3(.36,.46,.56),vec3(2.4,2.26,1.52),gaps);
+          diffuseColor.rgb=mix(diffuseColor.rgb,floorTile.rgb*vec3(1.26,1.18,1.11),duff);
+          vec3 shade=mix(vec3(.84,.88,.96),vec3(.41,.57,.73),rvSky.w);
+          vec3 sky=mix(shade,vec3(3.18,2.86,2.04),gaps);
           diffuseColor.rgb*=mix(vec3(1.),sky,smoothstep(.0,.59,cover));
           diffuseColor.rgb*=1.-texture2D(rvContact,(localGround-rvPatch.xy)*rvPatch.z).r;
-          diffuseColor.rgb*=1.-.39*smoothstep(.77,1.,cover);
+          diffuseColor.rgb*=1.-.18*smoothstep(.77,1.,cover);
         `,
         );
     };
@@ -278,6 +300,7 @@ export function groundLight(T, map, materials, profile, wind) {
     material.needsUpdate = true;
   }
   return {
+    light,
     rebuild: contact.rebuild,
     setVisible: contact.setVisible,
     dispose() {

@@ -1,3 +1,4 @@
+import { lightPatch } from './skylight.js';
 import { random, SPECIES } from './field.js';
 import { lattice, surfaceMap } from './surface.js';
 import { gust } from './grass.js';
@@ -93,8 +94,10 @@ function grain(T, profile) {
     const plate = n(warp, v, 15, 5);
     const fibre = n(warp, v, 96, 22);
     const vein = n(warp, v, 230, 63);
-    const crack = Math.max(0, 1 - Math.abs(plate - 0.48) * 16);
-    const value = 63 + 87 * plate + 81 * fibre + 69 * (vein - 0.5) - crack * 71 + 53 * (r() - 0.5);
+    const edge = plate - 0.48 + 0.11 * (fibre - 0.5);
+    const crack = Math.max(0, 1 - Math.abs(edge) * 19);
+    const lip = Math.max(0, 1 - Math.abs(edge - 0.073) * 17);
+    const value = 63 + 87 * plate + 81 * fibre + 69 * (vein - 0.5) - crack * 83 + lip * 42 + 67 * (r() - 0.5);
     data[k] = value;
     data[k + 1] = value * 0.915;
     data[k + 2] = value * (0.68 + 0.2 * plate);
@@ -102,20 +105,30 @@ function grain(T, profile) {
   });
 }
 
-export function prepareCanopy(T, trees, profile, wind) {
+export function prepareCanopy(T, trees, profile, wind, light) {
   const bark = grain(T, profile);
   bark.wrapS = bark.wrapT = T.RepeatWrapping;
   const owned = [bark],
     restore = [];
   // The host already bakes one atlas and draws every distant tree in one
   // batch. Seed variation from the base, never the changing instance ID.
+  // On tile and software renderers, fill depth with near opaque wood
+  // before the alpha-tested foliage. Let distant quads hit that depth last.
+  const drawOrder = (mesh, order) => {
+    const original = mesh.renderOrder;
+    mesh.renderOrder = order;
+    restore.push(() => {
+      mesh.renderOrder = original;
+    });
+  };
+  if (profile.mobile) drawOrder(trees.imp, 1);
   const imp = trees.imp.material,
     previous = imp.onBeforeCompile,
     impKey = imp.customProgramCacheKey;
   imp.onBeforeCompile = (shader) => {
     previous(shader);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 rvLight;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 rvLight;')
       .replace(
         'vec3 wp = ctr + rt * position.x * scl.x',
         `
@@ -126,15 +139,18 @@ export function prepareCanopy(T, trees, profile, wind) {
       float crownX=position.x*(.91+.23*seed.y)+(seed.x-.5)*.115*uv.y;
       float lightSide=dot(rt,vec3(.81,0.,.59))*position.x;
       float light=.48+.37*uv.y+.21*seed.x+.28*lightSide;
-      rvLight=mix(vec3(.57,.92,.90),vec3(.85,1.06,.68),seed.y)*light;
+      rvLight.rgb=mix(vec3(.53,.82,.89),vec3(.83,1.02,.72),seed.y)*light;
+      rvLight.a=smoothstep(85.,350.,length(toCam));
       vec3 wp = ctr + rt * crownX * scl.x`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 rvLight;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 rvLight;')
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-        diffuseColor.rgb*=rvLight;`,
+        diffuseColor.rgb*=rvLight.rgb;
+        // Air between crowns lifts the darkest values a little with distance.
+        diffuseColor.rgb+=diffuse*vec3(.016,.030,.038)*rvLight.a;`,
       );
   };
   imp.customProgramCacheKey = () => 'ronin-distant-shaded';
@@ -152,6 +168,7 @@ export function prepareCanopy(T, trees, profile, wind) {
   for (const levels of trees.meshes)
     for (const { bark, leaves, cap } of levels) {
       if (!cap) continue;
+      if (profile.mobile) drawOrder(bark, -0.5);
       for (const mesh of [bark, leaves]) {
         const prior = mesh.frustumCulled,
           bounds = mesh.boundingSphere;
@@ -190,8 +207,27 @@ export function prepareCanopy(T, trees, profile, wind) {
   // Each mesh pair shares one material across near and middle distance.
   trees.meshes.forEach(([hi], type) => {
     if (!hi.cap) return;
-    const trunk = hi.bark.material,
+    const sourceBark = hi.bark.material,
       original = hi.leaves.material;
+    // Matte bark on mobile retains its geometric normals, relief texture
+    // and host wind. High and Ultra still use the original PBR material.
+    const trunk = profile.mobile
+      ? new T.MeshLambertMaterial({
+          map: sourceBark.map,
+          color: sourceBark.color,
+          normalMap: sourceBark.normalMap,
+          normalScale: sourceBark.normalScale,
+          side: sourceBark.side,
+        })
+      : sourceBark;
+    if (trunk !== sourceBark) {
+      trunk.onBeforeCompile = sourceBark.onBeforeCompile;
+      for (const level of trees.meshes[type]) level.bark.material = trunk;
+      restore.push(() => {
+        for (const level of trees.meshes[type]) level.bark.material = sourceBark;
+        trunk.dispose();
+      });
+    }
     const leaf = new T.MeshLambertMaterial({
       map: original.map,
       color: original.color,
@@ -275,13 +311,14 @@ export function prepareCanopy(T, trees, profile, wind) {
               `#include <map_fragment>
             vec2 bUV=vec2(atan(vWood.x,vWood.z)*.63662,vWood.y*.57);
             vec4 detail=texture2D(rvBark,bUV);
-            vec3 grain=detail.rgb;
+            vec4 micro=texture2D(rvBark,bUV*vec2(4.,3.)+vec2(.17,.23));
+            vec3 grain=detail.rgb*(.72+micro.r*.84);
             float base=1.-smoothstep(.1,2.5,vWood.y);
             float fade=1.-smoothstep(1.5,6.,vWood.y);
-            vec3 wood=grain*(.59+.55*diffuseColor.rgb);
+            vec3 wood=grain*(.63+.47*diffuseColor.rgb);
             diffuseColor.rgb=mix(diffuseColor.rgb,wood,fade);
-            float moss=smoothstep(.52,.67,detail.a+base*.22-.18*vWood.y)*base;
-            vec3 velvet=vec3(.14,.179,.059)*(.42+grain.g*2.35);
+            float moss=smoothstep(.485,.68,detail.a+.55*(micro.a-.5)+base*.096-.079*vWood.y)*base;
+            vec3 velvet=vec3(.116,.138,.055)*(.36+micro.g*2.36);
             diffuseColor.rgb=mix(diffuseColor.rgb,velvet,moss);
             diffuseColor.rgb*=.48+.52*smoothstep(.12,.53,vWood.y);
             `,
@@ -290,6 +327,7 @@ export function prepareCanopy(T, trees, profile, wind) {
               '#include <roughnessmap_fragment>',
               '#include <roughnessmap_fragment>\n roughnessFactor=clamp(.97-.25*grain.r,.73,1.);',
             );
+          lightPatch(shader, light, 'wood');
         }
       };
       mat.customProgramCacheKey = () => 'ronin-tree-' + foliage + '-' + profile.wind;

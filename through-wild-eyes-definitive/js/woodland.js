@@ -46,17 +46,20 @@ export function woodland(W) {
       [park, false],
     ],
     profile,
-    wind,
   );
-  const canopy = prepareCanopy(THREE, trees, profile, wind);
-  const layers = { ...grassLayers(THREE, profile, wind), ...herbs(THREE, profile, wind) };
-  const detail = roots(THREE, scene, trees.list, field, profile, canopy.bark);
+  const canopy = prepareCanopy(THREE, trees, profile, wind, contact.light);
+  const layers = { ...grassLayers(THREE, profile, wind), ...herbs(THREE, profile, wind, contact.light) };
+  const detail = roots(THREE, scene, trees.list, field, profile, canopy.bark, contact.light);
   const system = scatter(THREE, { scene, field, profile, layers, detail, contact });
   return {
     ...system,
     field,
     profile,
     update(camera, enabled, scale, force) {
+      // The host also uses this light for the moon and dims it in storms.
+      const sun = W.atmo.sun;
+      const daylight = sun.color.r >= sun.color.b ? (1 - W.atmo.night) * (sun.intensity / 2.6) : 0;
+      contact.light.update(W.atmo.dir, daylight, wind.time.value, wind.strength.value);
       canopy.update();
       system.stats.terrain = visible.update(camera);
       system.stats.unclipped = visible.full;

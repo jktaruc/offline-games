@@ -2,6 +2,10 @@
 import assert from 'node:assert/strict';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { terrainVisibility } from '../../through-wild-eyes-definitive/js/ronin-vegetation/visibility.js';
+import {
+  canopyLight,
+  stableShadows,
+} from '../../through-wild-eyes-definitive/js/ronin-vegetation/skylight.js';
 import { lattice } from '../../through-wild-eyes-definitive/js/ronin-vegetation/surface.js';
 
 import {
@@ -9,6 +13,29 @@ import {
   moistureGrid,
   moisture,
 } from '../../through-wild-eyes-definitive/js/ronin-vegetation/field.js';
+
+// The canopy projection follows the sun and is independent of camera
+// position. A calm wind must leave a stationary opening, even at noon.
+const light = canopyLight(T, {});
+const direction = new T.Vector3(0.6, 0.8, 0);
+light.update(direction, 1, 5, 0);
+const calm = light.sky.value.clone();
+light.update(direction, 1, 15, 0);
+assert.deepEqual(light.sky.value, calm);
+assert.ok(Math.abs(calm.x - 0.75) < 1e-6 && calm.w === 1);
+light.update(new T.Vector3(1, 0, 0), 0, 15, 2);
+assert.ok(light.sky.value.toArray().every(Number.isFinite) && light.sky.value.w === 0);
+const marker = '#include <shadowmap_pars_fragment>';
+const originalShader = T.ShaderChunk.shadowmap_pars_fragment;
+for (const mobile of [false, true]) {
+  const shader = { fragmentShader: marker };
+  stableShadows(T, shader, { mobile });
+  assert.equal(shader.fragmentShader.includes('vec2(.632'), mobile);
+  assert.equal(T.ShaderChunk.shadowmap_pars_fragment, originalShader);
+}
+const fallback = { fragmentShader: marker };
+stableShadows({ ShaderChunk: { shadowmap_pars_fragment: 'different engine' } }, fallback, { mobile: true });
+assert.equal(fallback.fragmentShader, marker);
 
 // Reproduce the terrain shader's texel-center sampling and interpolation
 // independently of the vegetation generator. Exercise both sides of zero.

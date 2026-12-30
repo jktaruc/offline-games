@@ -1,3 +1,4 @@
+import { stableShadows } from './skylight.js';
 import { SIZE, tile, random, clamp } from './field.js';
 
 // Shared travelling gust. World position gives coherent gusts, local offsets
@@ -164,6 +165,7 @@ export function grassLayers(T, profile, wind) {
   const compile = m.onBeforeCompile;
   m.onBeforeCompile = (shader) => {
     compile(shader);
+    stableShadows(T, shader, profile);
     shader.vertexShader = shader.vertexShader.replace(
       '#include <project_vertex>',
       `
