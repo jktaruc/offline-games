@@ -68,7 +68,7 @@ function swimmingChannel(park, margin) {
   return { wet, runway, landing };
 }
 
-function riverSurface(park) {
+function riverWake() {
   const T = THREE;
   const wake = new T.Mesh(
     new T.PlaneGeometry(2.8, 3.8),
@@ -76,7 +76,15 @@ function riverSurface(park) {
       transparent: true,
       depthWrite: false,
       uniforms: { t: { value: 0 }, speed: { value: 0 }, splash: { value: 0 } },
-      vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      vertexShader: `varying vec2 v;
+      void main(){
+        v=uv;
+        vec4 point=vec4(position,1.);
+        #ifdef USE_INSTANCING
+          point=instanceMatrix*point;
+        #endif
+        gl_Position=projectionMatrix*modelViewMatrix*point;
+      }`,
       fragmentShader: `varying vec2 v;
     uniform float speed,t,splash;
     void main(){
@@ -99,6 +107,12 @@ function riverSurface(park) {
   );
   wake.rotation.order = "YXZ";
   wake.rotation.x = -Math.PI / 2;
+  return wake;
+}
+
+function riverSurface(park) {
+  const T = THREE;
+  const wake = riverWake();
   const leaves = new T.InstancedMesh(
     new T.CircleGeometry(1, 12, 0.14, 6.0),
     new T.MeshLambertMaterial({ side: T.DoubleSide }),
@@ -151,6 +165,104 @@ function riverSurface(park) {
       wake.visible = leaves.visible = false;
     },
   };
+}
+
+// Authored swimming loops in V2 metres. Keep the two central loops on
+// opposite sides of the footbridge. tests/duck.test.js checks the banks.
+function duckRoutes() {
+  return [
+    [[164, 58], [176, 68], [180, 76], [169, 72], [156, 60], [153, 52]],
+    [[201, 99], [190, 91], [192, 86], [207, 92], [214, 101], [211, 104]],
+    [[240, 110], [232, 104], [245, 105], [261, 115], [265, 124], [251, 119]],
+    [[292, 134], [281, 129], [288, 125], [306, 129], [319, 139], [311, 144]],
+    [[362, 136], [343, 134], [337, 129], [352, 125], [373, 131], [380, 141], [367, 145]],
+  ].map(points => new THREE.CatmullRomCurve3(
+    points.map(([x, z]) => new THREE.Vector3(x, riverLevel, z)), true,
+  ));
+}
+
+// The trail is measured in metres along a curve. Young birds follow bends
+// instead of cutting straight across the inside of a turn.
+function swimmingFamilies(park) {
+  const T = THREE, paths = duckRoutes();
+  const point = new T.Vector3(), ahead = new T.Vector3(), pose = new T.Object3D();
+  const range = [55, 68, 82, 98][park.quality];
+  // Metres back and to the side of the leader, then relative size.
+  const formation = [
+    [0, 0, 1],
+    [0.74, -0.23, 1.1],
+    [1.19, 0.23, 1.04],
+    [1.64, -0.23, 1.15],
+    [1.9, 1.18, 0.94],
+  ];
+  const batches = [];
+  let adults, chicks, wakes, last = -Infinity;
+  function batch(name, geometry, material, capacity) {
+    const mesh = new T.InstancedMesh(geometry, material, paths.length * capacity);
+    mesh.name = name;
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    batches.push(mesh);
+    park.scene.add(mesh);
+    return mesh;
+  }
+  function prepare() {
+    const model = blackDuck(park.scene, true), wake = riverWake();
+    adults = batch("River ducks", model.adult, model.material, 2);
+    chicks = batch("River ducklings", model.young, model.material, 3);
+    wakes = batch("Swimming wakes", wake.geometry, wake.material, 5);
+    wakes.material.uniforms.speed.value = 0.6;
+  }
+  function hide() {
+    for (const mesh of batches) mesh.visible = false;
+    last = -Infinity;
+  }
+  function place(mesh) {
+    pose.updateMatrix();
+    mesh.setMatrixAt(mesh.count++, pose.matrix);
+  }
+  function draw(eye, time) {
+    if (time - last < 1 / 30) return;
+    last = time;
+    for (const mesh of batches) mesh.count = 0;
+    for (let i = 0; i < paths.length; i++) {
+      const path = paths[i], length = path.getLength();
+      // Start one lap ahead so the whole trail wraps even at time zero.
+      const distance = length + time * (0.72 + i * 0.045) + 0.48 * Math.sin(time * 0.73 + i);
+      path.getPointAt((distance % length) / length, point);
+      if (eye.distanceToSquared(point) > range * range) continue;
+      if (!adults) prepare();
+      for (let j = 0; j < formation.length; j++) {
+        const adult = j === 0 || j === 4;
+        const beat = time * (adult ? 4.2 : 6.6) + i * 2 + j * 1.7;
+        const [behind, offset, size] = formation[j];
+        const side = offset + 0.09 * Math.sin(time * 1.3 + j * 2);
+        const d = distance - behind;
+        path.getPointAt((d % length) / length, point);
+        path.getPointAt(((d + 0.12) % length) / length, ahead);
+        const yaw = Math.atan2(point.x - ahead.x, point.z - ahead.z);
+        const x = point.x + side * Math.cos(yaw), z = point.z - side * Math.sin(yaw);
+        pose.position.set(x, riverLevel + (adult ? 0.017 : 0.006) + 0.005 * Math.sin(beat), z);
+        pose.rotation.set(0.03 * Math.sin(beat), yaw, 0.04 * Math.cos(beat), "YXZ");
+        pose.scale.setScalar(size);
+        place(adult ? adults : chicks);
+        // A 5 mm separation disappeared against the large water plane on Low.
+        const scale = adult ? 1 : 0.5;
+        pose.position.set(x + 0.85 * scale * Math.sin(yaw), riverLevel + 0.016,
+          z + 0.85 * scale * Math.cos(yaw));
+        pose.rotation.set(-Math.PI / 2, yaw, 0, "YXZ");
+        pose.scale.setScalar(scale);
+        place(wakes);
+      }
+    }
+    for (const mesh of batches) {
+      mesh.visible = mesh.count > 0;
+      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
+    }
+    if (wakes) wakes.material.uniforms.t.value = time;
+  }
+  return { draw, hide };
 }
 
 // Shared flight and cameras call this guide for water-specific interactions.
