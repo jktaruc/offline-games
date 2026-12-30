@@ -47,9 +47,9 @@ assert(['localhost', '127.0.0.1'].includes(url.hostname));
       const c = canvas.getContext('2d', { willReadFrequently: true });
       renderer.setSize(2 * cell, 2 * cell);
       const scene = new T.Scene();
-      const key = new T.DirectionalLight(0xfff2db, 2.36);
+      const key = new T.DirectionalLight(0xfff1d4, 2.74);
       key.position.set(0.83, 0.85, 0.63);
-      scene.add(key, new T.HemisphereLight(0xd0e6ff, 0x998c70, 1.41));
+      scene.add(key, new T.HemisphereLight(0xc5dffe, 0x797466, 1.32));
       const coverage = [],
         frames = [];
       for (const [i, [hi]] of trees.meshes.entries()) {
@@ -59,9 +59,15 @@ assert(['localhost', '127.0.0.1'].includes(url.hostname));
         a.position.z = 100;
         const group = new T.Group();
         for (const m of [hi.bark, hi.leaves]) {
+          // The mobile shader decodes packed sRGB after the cutout. This
+          // independent Lambert bake has no such hook. Restore hardware
+          // decoding on a private texture without changing the running game.
+          const map = m.material.map.clone();
+          map.colorSpace = T.SRGBColorSpace;
+          map.needsUpdate = true;
           const mat = new T.MeshLambertMaterial({
             color: m.material.color,
-            map: m.material.map,
+            map,
             side: m.material.side,
             alphaTest: m.material.alphaTest,
           });
@@ -69,16 +75,38 @@ assert(['localhost', '127.0.0.1'].includes(url.hostname));
             // Paint contact shade into the middle of the crown at bake time.
             mat.onBeforeCompile = (shader) => {
               shader.vertexShader = shader.vertexShader
-                .replace('#include <common>', '#include <common>\nvarying float exposure;')
+                .replace(
+                  '#include <common>',
+                  '#include <common>\nvarying float exposure; varying vec3 spraySite;',
+                )
                 .replace(
                   '#include <begin_vertex>',
-                  '#include <begin_vertex>\nexposure=clamp(.24+length(position.xz)*.062+position.y*.038+.26*sin(dot(position,vec3(.86,.68,-.58)))+.29*sin(dot(position,vec3(-.64,.54,.42))),.32,1.54);',
+                  `#include <begin_vertex>
+                   spraySite=(modelMatrix*vec4(position,1.)).xyz;
+                   exposure=clamp(.14+length(position.xz)*.073+position.y*.041+
+                    .39*sin(dot(position,vec3(.86,.68,-.58)))+
+                    .35*sin(dot(position,vec3(-.64,.54,.42))),.24,1.61);`,
                 );
               shader.fragmentShader = shader.fragmentShader
-                .replace('#include <common>', '#include <common>\nvarying float exposure;')
+                .replace(
+                  '#include <common>',
+                  '#include <common>\nvarying float exposure; varying vec3 spraySite;',
+                )
+                .replace(
+                  '#include <alphatest_fragment>',
+                  `#include <alphatest_fragment>
+                  // Open small sky windows between branches across multiple
+                  // overlapping leaf planes. Do the expensive work only here.
+                  vec2 plane=spraySite.xy;
+                  float breakUp=sin(dot(plane,vec2(2.6,1.96)))+
+                    .69*sin(dot(plane,vec2(-4.64,3.61)))+
+                    .45*sin(dot(plane,vec2(7.17,11.1)));
+                  if(breakUp>1.56) discard;
+                  float gain=clamp(exposure-.24*breakUp,.24,1.7);`,
+                )
                 .replace(
                   '#include <opaque_fragment>',
-                  'outgoingLight=outgoingLight*exposure*mix(vec3(.45,.68,.82),vec3(1.27,1.1,.78),smoothstep(.4,1.5,exposure))+diffuseColor.rgb*.082;\n#include <opaque_fragment>',
+                  'outgoingLight=outgoingLight*gain*mix(vec3(.48,.74,1.08),vec3(1.19,1.1,.91),smoothstep(.4,1.52,gain))+diffuseColor.rgb*vec3(.041,.073,.061);\n#include <opaque_fragment>',
                 );
             };
           }
@@ -144,6 +172,10 @@ assert(['localhost', '127.0.0.1'].includes(url.hostname));
           coverage.push(+(fill / (cell * cell)).toFixed(3));
         }
         scene.remove(group);
+        for (const m of group.children) {
+          m.material.map.dispose();
+          m.material.dispose();
+        }
       }
       renderer.dispose();
       return { src: canvas.toDataURL('image/webp', 0.93), coverage, frames };

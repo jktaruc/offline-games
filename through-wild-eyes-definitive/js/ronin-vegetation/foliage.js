@@ -319,6 +319,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
     previous(shader);
     shader.uniforms.rvAir = light.air;
     shader.uniforms.rvSun = light.sun;
+    shader.uniforms.rvTreeLo = { value: trees.preset.treeLo };
     shader.uniforms.rvSpan = { value: spans };
     shader.uniforms.rvMulti = multi;
     shader.uniforms.rvFrame = { value: bounds };
@@ -332,7 +333,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
           bounds.length +
           ']; uniform vec3 rvTrim[' +
           trim.length +
-          '];' +
+          ']; uniform float rvTreeLo;' +
           woodlandAir,
       )
       .replace(
@@ -363,16 +364,19 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
         float stem=-frame.x/(frame.y-frame.x);
         vMapUv=vec2((aCell+mix(stem,u,keep))*.2,(2.-row+height)/3.);
       }
-      // The foot stays at the surveyed position. Only the top corners lean.
+      // At the switch keep the height and span of the actual model.
+      // Gradually introduce the more varied skyline beyond the transition.
+      float range=length(toCam.xz);
+      float spread=smoothstep(0.,82.,range-rvTreeLo);
       float ridge=fract(seed.y*17.+seed.x*11.);
       float top=height*height;
       float above=level-span.z;
-      float width=.87+.35*seed.y+(ridge-.32)*.45*top;
-      float crownX=across*width+(seed.x-.5)*.25*above;
-      float crownY=level+above*((ridge-.43)*.29+position.x*(seed.y-.5)*.32*top);
+      float width=1.+spread*((seed.y-.5)*.27+(ridge-.5)*.36*top);
+      float crownX=across*width+(seed.x-.5)*.23*above*spread;
+      float crownY=level+above*spread*((ridge-.5)*.24+position.x*(seed.y-.5)*.30*top);
       float lightSide=dot(rt,rvSun)*position.x;
-      float light=.34+.84*height+.19*seed.x+.69*lightSide;
-      rvLight.a=rvDepth(toCam.xz);
+      float light=.42+.76*height+.18*seed.x+.68*lightSide;
+      rvLight.a=rvDepth(range);
       rvLight.rgb=mix(vec3(.48,.84,1.19),vec3(.92,.99,.82),seed.y)*(light*(1.-rvLight.a));
       vec3 wp = ctr + rt * crownX * scl.x`,
       );
@@ -541,7 +545,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
           )
           .replace(
             'float hgt =',
-            `rvVeil=rvDepth(cameraPosition.xz-ip.xz);
+            `rvVeil=rvDepth(length(cameraPosition.xz-ip.xz));
           float heightRatio=clamp((position.y-1.6)*.061,0.,1.);
           // Displace crown wood and its sprays together above the climbing
           // zone. Vary the lean per tree without moving the base.

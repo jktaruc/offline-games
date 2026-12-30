@@ -19,8 +19,8 @@ float rvOpening(float coverage) {
 export const woodlandAir = `
 uniform vec4 rvAir;
 uniform vec3 rvSun;
-float rvDepth(vec2 delta) {
-  float metres=max(0.,length(delta)-6.);
+float rvDepth(float range) {
+  float metres=max(0.,range-6.);
   return rvAir.w*metres/(metres+78.);
 }`;
 

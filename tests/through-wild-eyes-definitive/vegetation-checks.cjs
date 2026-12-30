@@ -249,8 +249,9 @@ const url =
         'if(uv.x<0.)',
         'rvGlade(vec3',
         'rvPoint=rvGlade(position)',
-        'rvDepth(toCam.xz)',
-        'rvDepth(cameraPosition.xz-ip.xz)',
+        'range-rvTreeLo',
+        'rvDepth(range)',
+        'rvDepth(length(cameraPosition.xz-ip.xz))',
         'rvRim=forward*forward',
         'textureLod(rvOpenings,rvGlade(base)',
         'rvOpening(texture2D(rvOpenings',
@@ -420,6 +421,7 @@ const url =
         'divergent grass light',
       );
       ensure(distant.rvAir && distant.rvSun, 'missing atmospheric uniforms');
+      ensure(distant.rvTreeLo.value === W.P.treeLo, 'atlas transition at wrong range');
       W.atmo.night = 1;
       v.update(cam, true, 1);
       ensure(program.rvSky.value.w === 0 && distant.rvAir.value.w === 0, 'daylight after dark');
