@@ -1,4 +1,4 @@
-import { stride } from './contact.js?v=5bfb7df37e';
+import { stride } from './contact.js?v=25ae4ae9d3';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);

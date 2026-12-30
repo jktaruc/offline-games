@@ -1,4 +1,4 @@
-import { contactFrame } from './ronin-wildlife/contact.js?v=5bfb7df37e';
+import { contactFrame } from './ronin-wildlife/contact.js?v=25ae4ae9d3';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in

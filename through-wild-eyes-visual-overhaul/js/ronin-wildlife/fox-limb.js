@@ -1,4 +1,4 @@
-import { solveKnee } from './contact.js?v=5bfb7df37e';
+import { solveKnee } from './contact.js?v=25ae4ae9d3';
 const { sin, cos, PI, min, max } = Math;
 
 // Bat hind limbs rotate outwards. Bind the furred shank to the same ankle

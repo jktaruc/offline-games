@@ -14,7 +14,7 @@ function animalMaterial(scene) {
     atlas: { value: flat },
     ready: { value: 0 },
     furDrift: { value: 0 },
-    sunDirection: { value: new T.Vector3(63, 78, -40).normalize() },
+    sunDirection: { value: new T.Vector3(63, 78, -40) },
     directLight: { value: 1 },
     skyPhase: { value: scene.userData.skyPhase || 0 },
   };
@@ -77,7 +77,7 @@ function animalMaterial(scene) {
     void main(){
       vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
       vec3 V=normalize(v);
-      vec3 L=mat3(viewMatrix)*sunDirection;
+      vec3 L=normalize(mat3(viewMatrix)*sunDirection);
       vec3 U=mat3(viewMatrix)*vec3(0.,1.,0.);
       float sky=.5+.5*dot(N,U), light=dot(N,L);
       float grazing=1.-abs(dot(N,V));
