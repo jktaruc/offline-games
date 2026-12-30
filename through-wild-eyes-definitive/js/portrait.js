@@ -1,8 +1,8 @@
 // The painted rigs are reserved for the focal animal. Neighbours retain V3's
 // lighter skeletons, distance culling and original behaviour controllers.
-import { flyingFox } from './models/painted-flying-fox.js?v=3109810031';
-import { cockatoo } from './models/painted-cockatoo.js?v=3109810031';
-import { blackDuck } from './models/painted-duck.js?v=3109810031';
+import { flyingFox } from './models/painted-flying-fox.js?v=0e8e4e532d';
+import { cockatoo } from './models/painted-cockatoo.js?v=0e8e4e532d';
+import { blackDuck } from './models/painted-duck.js?v=0e8e4e532d';
 
 export function portrait(scene, species) {
   const make = { flyingfox: flyingFox, cockatoo, duck: blackDuck }[species.id];
