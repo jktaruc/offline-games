@@ -12,7 +12,7 @@
 //   regroup   too far from the flock
 //   explore   curiosity: another tree in the home range (may find a new feeding spot)
 //   rest      tired, or nothing better to do
-import { seeded } from './ecology.js?v=e7ee2fa9f0';
+import { seeded } from './ecology.js?v=d7199a4b1d';
 
 const clamp01 = v => Math.max(0, Math.min(1, v)), ss = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const ACTIONS = ['flee', 'shelter', 'shade', 'drink', 'forage', 'scavenge', 'lookout', 'regroup', 'explore', 'rest'];

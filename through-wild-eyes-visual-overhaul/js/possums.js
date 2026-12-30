@@ -1,3 +1,4 @@
+import { attachDens } from './ronin-wildlife/den.js?v=d7199a4b1d';
 // AI common brushtail possums (Phase 7) and the possums' den hollows.
 //
 // A few neighbours live round the possum's start, each with a den hollow and a small home range: its den tree and the
@@ -10,9 +11,9 @@
 // (measured from the tree models: `leapPairs`). The player's den is put on such a tree, so the story's canopy crossing
 // starts next to home.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=e7ee2fa9f0';
-import { makeHollows } from './sites.js?v=e7ee2fa9f0';
-import { shadowNear } from './perf.js?v=e7ee2fa9f0';
+import { Animal } from './movement.js?v=d7199a4b1d';
+import { makeHollows } from './sites.js?v=d7199a4b1d';
+import { shadowNear } from './perf.js?v=d7199a4b1d';
 
 const V = THREE.Vector3;
 const sitesOf = (env, ti, minR = 0.02) => { const n = env.branches.local[env.trees[ti].t].length, o = []; for (let i = 0; i < n; i++) { const s = env.branches.site(ti, i); if (s && s.r >= minR) o.push(s); } return o; };
@@ -32,6 +33,7 @@ export class PossumNeighbours {
     this.pairs = leapPairs(env, home, 120).sort((p, q) => Math.min(dh(p.a), dh(p.b)) - Math.min(dh(q.a), dh(q.b)));
     const p0 = this.pairs[0], first = p0 ? [dh(p0.a) <= dh(p0.b) ? p0.a : p0.b] : [];
     this.dens = makeHollows(env.branches, scene, home, 150, seed, count + 7, { types: [0, 1, 4], minS: 0.85, gap: 18, first, h: [4, 7.5] });
+    attachDens(this.dens, env.branches);
     this.dens.group.name = 'possum-dens'; env.dens = this.dens.list; for (const d of env.dens) d.den = true;
     this.playerDen = env.dens[0] || null; this.crossing = p0 || null;
     this.list = [];

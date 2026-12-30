@@ -1,8 +1,8 @@
-import { digits } from '../ronin-wildlife/grip.js?v=e7ee2fa9f0';
-import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=e7ee2fa9f0';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=e7ee2fa9f0';
+import { digits } from '../ronin-wildlife/grip.js?v=d7199a4b1d';
+import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=d7199a4b1d';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=d7199a4b1d';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=e7ee2fa9f0';
+import { wildlifeMesh } from './coat.js?v=d7199a4b1d';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.

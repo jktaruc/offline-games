@@ -1,6 +1,6 @@
-import { observer } from './ronin-wildlife/stance.js?v=e7ee2fa9f0';
-import { footSupport } from './ronin-wildlife/contact.js?v=e7ee2fa9f0';
-import { barkSupport } from './ronin-wildlife/contact.js?v=e7ee2fa9f0';
+import { observer } from './ronin-wildlife/stance.js?v=d7199a4b1d';
+import { footSupport } from './ronin-wildlife/contact.js?v=d7199a4b1d';
+import { barkSupport } from './ronin-wildlife/contact.js?v=d7199a4b1d';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
