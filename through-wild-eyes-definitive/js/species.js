@@ -1,13 +1,13 @@
 // Data-driven species definitions. Movement components read these numbers; they do not hard-code any animal.
 // Values marked (ref) come from published sources (see docs/SPECIES_DESIGN.md). Other values are gameplay tuning
 // chosen to make the motion read correctly, and are labelled as such in the docs.
-import { makeCockatoo } from './models/cockatoo.js?v=e07a5a32c5';
-import { makeFlyingFox } from './models/flyingfox.js?v=e07a5a32c5';
-import { makeDuck } from './models/duck.js?v=e07a5a32c5';
-import { makeIbis } from './models/ibis.js?v=e07a5a32c5';
-import { makePossum } from './models/possum.js?v=e07a5a32c5';
-import { makeDragon } from './models/dragon.js?v=e07a5a32c5';
-import { makeKookaburra } from './models/kookaburra.js?v=e07a5a32c5';
+import { makeCockatoo } from './models/cockatoo.js?v=d8c7930a5f';
+import { makeFlyingFox } from './models/flyingfox.js?v=d8c7930a5f';
+import { makeDuck } from './models/duck.js?v=d8c7930a5f';
+import { makeIbis } from './models/ibis.js?v=d8c7930a5f';
+import { makePossum } from './models/possum.js?v=d8c7930a5f';
+import { makeDragon } from './models/dragon.js?v=d8c7930a5f';
+import { makeKookaburra } from './models/kookaburra.js?v=d8c7930a5f';
 
 export const SPECIES = {
   cockatoo: {
@@ -138,4 +138,8 @@ export const SPECIES = {
     progression: ['Hatchling', 'Juvenile', 'Subadult', 'Adult', 'Territory holder'],
   },
 };
-export const PLAYABLE = Object.values(SPECIES).filter(s => s.status === 'playable').map(s => s.id);
+// Preview staging can limit player choices independently of the NPC catalogue.
+const roster = null;
+export const PLAYABLE = Object.values(SPECIES)
+  .filter(s => s.status === 'playable' && (!roster || roster.includes(s.id)))
+  .map(s => s.id);

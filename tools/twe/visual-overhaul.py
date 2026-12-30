@@ -15,7 +15,11 @@ SOURCE = 'through-wild-eyes-definitive'
 PREVIEW = 'through-wild-eyes-visual-overhaul'
 
 
-def stage(site):
+# Keep all seven rigs and behaviours in the park. Only the selection list changes.
+FEATURED = ['cockatoo', 'flyingfox']
+
+
+def stage(site, all_species=False):
     if site == ROOT or (site / PREVIEW).exists():
         raise ValueError('Use a separate checkout without an existing preview')
     if subprocess.check_output(['git', 'status', '--porcelain'], cwd=site):
@@ -42,6 +46,12 @@ def stage(site):
                        .replace(SOURCE, PREVIEW).replace('Definitive Edition', 'Visual Overhaul Preview'))
             assert updated != text, name
             path.write_text(updated)
+        if not all_species:
+            path = game / 'js/species.js'
+            text = path.read_text()
+            marker = 'const roster = null;'
+            assert text.count(marker) == 1 and all(f"id: '{s}'" in text for s in FEATURED)
+            path.write_text(text.replace(marker, 'const roster = ' + json.dumps(FEATURED) + ';'))
         (tmp / 'parramatta-park-v3').symlink_to(site / 'parramatta-park-v3', target_is_directory=True)
         builder = tmp / 'tools/twe/definitive.py'
         builder.parent.mkdir(parents=True)
@@ -60,4 +70,6 @@ def stage(site):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('site', type=Path, help='Separate Pages worktree')
-    stage(parser.parse_args().site.resolve())
+    parser.add_argument('--all-species', action='store_true', help='Local QA only. Enable all playable rigs.')
+    args = parser.parse_args()
+    stage(args.site.resolve(), args.all_species)

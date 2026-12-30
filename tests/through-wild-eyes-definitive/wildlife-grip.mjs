@@ -494,7 +494,7 @@ console.log('Camp spacing, takeoff and immediate water entry passed');
 // including the smaller and larger openings used for kookaburra nests.
 const [lowTrees, highTrees] = await Promise.all([trees(true), trees(false)]);
 highTrees.W.trees.meshes = highTrees.bark.map((geometry, t) => [
-  { bark: { geometry } },
+  { bark: { geometry, instanceMatrix: { array: new Float32Array(16), version: 0 }, count: 0 } },
   {
     bark: {
       geometry: lowTrees.bark[t],
@@ -557,11 +557,16 @@ for (let t of [0, 1, 4])
     assert.equal(before, JSON.stringify(group.list));
     n++;
     const near = rim.geometry;
+    const detailed = highTrees.W.trees.meshes[t][0].bark;
+    const chicks = new T.Group();
     for (let [index, b] of [highTrees, lowTrees].entries()) {
       const layer = highTrees.W.trees.meshes[t][1].bark;
+      detailed.count = 1 - index;
+      detailed.instanceMatrix.version++;
       layer.count = index;
       layer.instanceMatrix.version++;
-      group.updateBark?.();
+      group.updateBark(group.list[0], chicks);
+      assert(group.group.children.every((o) => o.visible) && chicks.visible);
       if (intersects(rim, b.bark[t])) counts[index]++;
       else miss.push([t, k, size, index]);
     }
@@ -571,7 +576,17 @@ for (let t of [0, 1, 4])
     const layer = highTrees.W.trees.meshes[t][1].bark;
     layer.count = 0;
     layer.instanceMatrix.version++;
-    group.updateBark();
+    group.updateBark(group.list[0], chicks);
+    assert(group.group.children.every((o) => !o.visible) && !chicks.visible);
+    // A new chick group can be created after the last tree upload.
+    const hatch = new T.Group();
+    group.updateBark(group.list[0], hatch);
+    assert(!hatch.visible);
+    detailed.count = 1;
+    detailed.instanceMatrix.version++;
+    group.updateBark(group.list[0], hatch);
+    assert(group.group.children.every((o) => o.visible) && hatch.visible);
+    assert.equal(before, JSON.stringify(group.list));
     assert.equal(rim.geometry, near);
     group.dispose();
     assert.equal(frees, 2);
@@ -580,6 +595,30 @@ for (let t of [0, 1, 4])
 assert.deepEqual(miss, []);
 assert.deepEqual(counts, [n, n]);
 console.log('Hollows on both tree detail levels', counts);
+// A termite nest uses its original burrow geometry, even when tree batches
+// are repopulated with a different instance of the same tree type.
+{
+  const h = makeHollows(highTrees, new T.Scene(), { x: 0, z: 0 }, 60, 317, 1, { first: [0] });
+  const site = h.list[0],
+    chicks = new T.Group();
+  site.kind = 'termite';
+  const parts = h.group.children,
+    original = parts.map((o) => o.geometry);
+  attachDens(h, highTrees);
+  const [high, low] = highTrees.W.trees.meshes[site.type].map((m) => m.bark);
+  high.count = 0;
+  high.instanceMatrix.version++;
+  low.count = 1;
+  for (const x of [25, 0, -10, 0]) {
+    low.instanceMatrix.array[12] = x;
+    low.instanceMatrix.version++;
+    h.updateBark(site, chicks);
+    assert.equal(chicks.visible, x === 0);
+    assert(parts.every((o, i) => o.visible === chicks.visible && o.geometry === original[i]));
+  }
+  h.dispose();
+  console.log('Termite nest, replacement tree and stationary hatch visibility passed');
+}
 
 // On tree 765 the watch camera used to look through a second limb after
 // landing. Verify all three rays against Three's independent mesh raycaster.

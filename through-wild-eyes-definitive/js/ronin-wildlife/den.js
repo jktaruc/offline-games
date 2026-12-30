@@ -128,20 +128,33 @@ function collar(anchor, faceNormal) {
   }
   return geo;
 }
+function containsTrunk(mesh, tree) {
+  const a = mesh.instanceMatrix.array;
+  for (let k = 0; k < mesh.count * 16; k += 16) {
+    if (Math.abs(a[k + 12] - tree.x) < 0.001 && Math.abs(a[k + 14] - tree.z) < 0.001)
+      return true;
+  }
+  return false;
+}
+
 export function attachDens(dens, branches) {
   const built = [],
     swaps = [],
     maps = new Map();
   for (const [i, site] of dens.list.entries()) {
     const tree = branches.trees[site.tree];
+    const levels = branches.W?.trees?.meshes?.[site.type];
+    const high = levels?.[0]?.bark, low = levels?.[1]?.bark;
+    const opening = dens.group.children[2 * i], rim = dens.group.children[2 * i + 1];
+    const row = { tree, high, low, opening, rim, site, highVersion: -1, lowVersion: -1 };
+    if (low?.instanceMatrix) swaps.push(row);
+    // The termite mound and its burrow use their own shapes and materials.
+    if (site.kind === 'termite') continue;
     const bark = branches.bark?.[site.type];
     const anchor = denAnchor(bark, tree, site.entrance, site.yaw);
     if (!anchor) continue;
-    const rim = dens.group.children[2 * i + 1];
     // The two meshes can diverge by more than a metre at a fork.
     // Fit the back of each collar independently, sharing its entrance.
-    const levels = branches.W?.trees?.meshes?.[site.type];
-    const low = levels?.[1]?.bark;
     const far = low?.geometry !== bark && denAnchor(low?.geometry, tree, site.entrance, site.yaw);
     const map = levels?.[0]?.bark?.material?.map || null;
     const size = rim.scale.z;
@@ -163,25 +176,26 @@ export function attachDens(dens, branches) {
     if (far && low.instanceMatrix) {
       const coarse = collar(far.point.divideScalar(size), far.normal);
       built.push(coarse);
-      swaps.push({ tree, low, rim, coarse, fine: rim.geometry, version: -1 });
+      row.coarse = coarse;
+      row.fine = rim.geometry;
     }
   }
-  // Observe actual instance membership, including capacity fallbacks.
-  // A stationary tree batch costs just a version check.
+  // A billboard has no trunk surface to support a hollow. Observe the
+  // actual batches, including capacity fallbacks, without changing sites.
   if (swaps.length)
-    dens.updateBark = () => {
+    dens.updateBark = (nest, chicks) => {
       for (const row of swaps) {
-        const { tree, low, rim } = row;
-        const { version, array } = low.instanceMatrix;
-        if (version === row.version) continue;
-        row.version = version;
-        rim.geometry = row.fine;
-        for (let k = 0; k < low.count * 16; k += 16) {
-          if (Math.abs(array[k + 12] - tree.x) < 0.001 && Math.abs(array[k + 14] - tree.z) < 0.001) {
-            rim.geometry = row.coarse;
-            break;
-          }
+        const { tree, high, low, rim, opening } = row;
+        const highVersion = high?.instanceMatrix?.version, lowVersion = low.instanceMatrix.version;
+        if (highVersion !== row.highVersion || lowVersion !== row.lowVersion) {
+          row.highVersion = highVersion;
+          row.lowVersion = lowVersion;
+          const coarse = containsTrunk(low, tree);
+          opening.visible = rim.visible = coarse || !high?.instanceMatrix || containsTrunk(high, tree);
+          if (row.coarse) rim.geometry = coarse ? row.coarse : row.fine;
         }
+        // Chicks can hatch while the camera and tree batches stay still.
+        if (chicks && nest?.tree === row.site.tree) chicks.visible = opening.visible;
       }
     };
   const dispose = dens.dispose.bind(dens);

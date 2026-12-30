@@ -1,5 +1,7 @@
 # Through Wild Eyes · Combined visual preview
 
+See [the current playable roster and verification steps](wildlife/PLAYTEST.md). Default preview staging offers the cockatoo and flying fox. The five other animals remain as NPCs. For local tests that select all seven, use `--all-species` on a separate, private staging build. The historical commands below assume a checkout that predates the preview path. Use the original baseline `73e82d7` for staging and transfer only the generated preview directory to a checkout of the current site.
+
 The [wildlife follow-up](wildlife/SPECIES-PASS.md) covers the seven-species development builds after the original combined preview below.
 
 ## Source and boundaries

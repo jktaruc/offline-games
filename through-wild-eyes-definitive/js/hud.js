@@ -1,17 +1,17 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=e07a5a32c5';
-import { CAMP } from './ambient.js?v=e07a5a32c5';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=e07a5a32c5';
-import { SENSE } from './senses.js?v=e07a5a32c5';
-import { VISION } from './vision.js?v=e07a5a32c5';
-import { AUTOPILOT_MODES } from './autopilot.js?v=e07a5a32c5';
-import { FOOD, eats } from './resources.js?v=e07a5a32c5';
-import { LIFE } from './life.js?v=e07a5a32c5';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=e07a5a32c5';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=e07a5a32c5';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=e07a5a32c5';
-import { PLACE_NAMES } from './places.js?v=e07a5a32c5';
+import { SPECIES, PLAYABLE } from './species.js?v=d8c7930a5f';
+import { CAMP } from './ambient.js?v=d8c7930a5f';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=d8c7930a5f';
+import { SENSE } from './senses.js?v=d8c7930a5f';
+import { VISION } from './vision.js?v=d8c7930a5f';
+import { AUTOPILOT_MODES } from './autopilot.js?v=d8c7930a5f';
+import { FOOD, eats } from './resources.js?v=d8c7930a5f';
+import { LIFE } from './life.js?v=d8c7930a5f';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=d8c7930a5f';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=d8c7930a5f';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=d8c7930a5f';
+import { PLACE_NAMES } from './places.js?v=d8c7930a5f';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -142,12 +142,15 @@ export class HUD {
       body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go('career', { def: careerDef(b.dataset.go) }));
     }
     if (kind === 'daily') {
-      const key = dateKey(), d = dailyDef(key, Object.keys(SPECIES).filter(k => SPECIES[k].status === 'playable')), D = S.daily || {}, r = D[key];
-      const past = Object.entries(D).sort((u, v) => v[0] < u[0] ? -1 : 1).slice(0, 7).map(([k, x]) => `<li>${k}: ${SPECIES[x.species]?.name || x.species}, ${x.title} · best ${scoreText(x, x.best)}${x.medal ? ` · ${x.medal}` : ''}</li>`).join('');
+      const key = dateKey(), d = dailyDef(key, PLAYABLE), D = S.daily || {}, today = D[key];
+      const r = today?.species === d.species ? today : today?.alternates?.[d.species];
+      const past = Object.entries(D).sort((u, v) => v[0] < u[0] ? -1 : 1).slice(0, 7)
+        .flatMap(([k, entry]) => [entry, ...Object.values(entry.alternates || {})].map(x => [k, x]))
+        .map(([k, x]) => `<li>${k}: ${SPECIES[x.species]?.name || x.species}, ${x.title} · best ${scoreText(x, x.best)}${x.medal ? ` · ${x.medal}` : ''}</li>`).join('');
       body.innerHTML = `<h2>Daily Challenge · ${key}</h2><p><b>${SPECIES[d.species].name}: ${d.title}</b></p><p class="small">${d.blurb}</p><p class="small">${d.kind === 'count' ? criteria(d).join(' · ') : 'Bronze, silver and gold times are set from the length of today’s course; they are shown when you start.'}</p>` +
         `<p class="small">Today: ${r ? `${r.runs} tr${r.runs > 1 ? 'ies' : 'y'}, best ${scoreText(r, r.best)}${r.medal ? ` (${r.medal})` : ''}` : 'not tried yet'}. Medal streak: ${g.dailyStreak()} day${g.dailyStreak() === 1 ? '' : 's'}.</p><p class="small">Everyone playing today gets the same animal and task, with targets placed from the same seed. Records stay on this device; nothing is sent anywhere.</p>` +
         `<div class="row" style="justify-content:flex-start"><button class="btn pri" id="dailyGo">Start</button></div>${past ? `<h3>Recent days</h3><ul class="small">${past}</ul>` : ''}`;
-      $('dailyGo').onclick = () => go('daily', { def: dailyDef(key, Object.keys(SPECIES).filter(k => SPECIES[k].status === 'playable')) });
+      $('dailyGo').onclick = () => go('daily', { def: dailyDef(key, PLAYABLE) });
     }
     if (kind === 'journey') {
       const J = JOURNEYS[sp.id], n = g.rec().records.journeys?.[J?.id] || 0;
@@ -156,7 +159,7 @@ export class HUD {
     }
     if (kind === 'sandbox') {
       const c = { ...g.sandboxDefaults(), ...(S.sandbox || {}), species: sp.id }, opt = (v, list) => list.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
-      const playable = Object.values(SPECIES).filter(x => x.status === 'playable').map(x => [x.id, x.name]), places = [['home', 'The animal’s usual place'], ...g.landmarks.map(l => [l.id, PLACE_NAMES[l.id] || l.id])];
+      const playable = PLAYABLE.map(id => [id, SPECIES[id].name]), places = [['home', 'The animal’s usual place'], ...g.landmarks.map(l => [l.id, PLACE_NAMES[l.id] || l.id])];
       body.innerHTML = `<h2>Sandbox</h2><p class="small">Set up the world, then play freely. You can switch animals at any time from the menu without restarting.</p><div class="set">
         <label for="sbSp">Animal</label><select id="sbSp">${opt(c.species, playable)}</select>
         <label for="sbStart">Start at</label><select id="sbStart">${opt(c.start, places)}</select>
@@ -198,8 +201,10 @@ export class HUD {
   }
   buildMenu() {
     const g = this.g, S = g.save.settings;
-    $('animals').innerHTML = Object.values(SPECIES).map(s => `<button class="animal${s.status === 'playable' ? '' : ' soon'}" data-id="${s.id}" ${s.status === 'playable' ? '' : 'disabled'}>
-      <b>${s.name}</b><i>${s.sci}${s.darug ? ` · ${s.darug} (Darug)` : ''}</i><span>${s.status === 'playable' ? s.blurb : `Planned (phase ${s.phase}): ${s.blurb}`}</span></button>`).join('');
+    $('animals').innerHTML = PLAYABLE.map(id => {
+      const s = SPECIES[id];
+      return `<button class="animal" data-id="${s.id}"><b>${s.name}</b><i>${s.sci}${s.darug ? ` · ${s.darug} (Darug)` : ''}</i><span>${s.blurb}</span></button>`;
+    }).join('');
     $('animals').onclick = e => { const b = e.target.closest('.animal'); if (!b || b.disabled) return; g.setSpecies(b.dataset.id); this.closeMenu(); };
     const sel = (id, val, fn) => { const el = $(id); el.value = String(val); el.onchange = () => fn(el.value); };
     sel('qTime', S.time || 'auto', v => { S.time = v; if (g.mode === 'free') g.applyTime(); g.persist(); });

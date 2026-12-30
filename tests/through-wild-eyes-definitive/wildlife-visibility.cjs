@@ -68,6 +68,9 @@ const origin = process.env.RONIN_URL || 'http://127.0.0.1:8780';
 
       for (const id of ['flyingfox', 'cockatoo', 'duck', 'ibis', 'possum', 'waterdragon', 'kookaburra']) {
         g.setSpecies(id, { quiet: true });
+        // In the featured preview, inspect the five NPC habitats by moving
+        // the camera to the flock. Never grant player control to an NPC.
+        const habitat = g.animal.species.id === id ? null : flocks.find(([key]) => key === id)[1][0];
         g.placeAtStart(g.animal);
         g.rig.set('third');
         g.rig.pos = null;
@@ -75,6 +78,7 @@ const origin = process.env.RONIN_URL || 'http://127.0.0.1:8780';
         const v = (view[id] = { culled: 0, flashes: 0, peak: 0 });
 
         for (let i = 0; i < 48; i++) {
+          if (habitat) g.camera.position.copy(habitat.pos);
           const expected = birds.map(
             ({ a, limit }) => !a.parked && a.pos.distanceTo(g.camera.position) < limit,
           );

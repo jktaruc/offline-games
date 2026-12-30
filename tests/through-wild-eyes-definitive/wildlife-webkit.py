@@ -43,13 +43,18 @@ def check_visible(page, shots, label):
     page.evaluate('() => g.renderer.setAnimationLoop(null)')
 
 
-def exercise(page, url, shots):
+def exercise(page, url, shots, featured):
     page.goto(url + '?q=low&autostart=1&species=flyingfox', wait_until='domcontentloaded')
     page.wait_for_function('() => window.__twe?.started')
-    rows = page.evaluate("""() => {
+    ids = ['flyingfox', 'cockatoo']
+    if not featured:
+        ids.extend(['duck', 'ibis', 'possum', 'waterdragon', 'kookaburra'])
+    choices = page.locator('#animals .animal').evaluate_all('buttons => buttons.map(b => b.dataset.id)')
+    assert sorted(choices) == sorted(ids), choices
+    rows = page.evaluate("""ids => {
       window.g = __twe;
       g.renderer.setAnimationLoop(null);
-      return ['flyingfox','cockatoo','duck','ibis','possum','waterdragon','kookaburra'].map(id => {
+      return ids.map(id => {
         g.setSpecies(id, {quiet:true});
         g.placeAtStart(g.animal);
         g.rig.set('third');
@@ -58,14 +63,15 @@ def exercise(page, url, shots):
         g.rig.update(.04, g.animal, g.input.read());
         g.frame();
         g.hud.update(.125);
-        return [id, g.animal.state, g.renderer.info.render.calls, g.renderer.getContext().getError()];
+        return [g.animal.species.id, g.animal.state, g.renderer.info.render.calls, g.renderer.getContext().getError()];
       });
-    }""")
+    }""", ids)
+    assert [row[0] for row in rows] == ids, rows
     print('Landscape', rows)
     assert all(calls > 0 and error == 0 for _, _, calls, error in rows)
     check_visible(page, shots, 'landscape')
-    result = page.evaluate("""() => {
-      g.setSpecies('duck');
+    result = page.evaluate("""featured => {
+      g.setSpecies(featured ? 'flyingfox' : 'duck');
       g.placeAtStart(g.animal);
       g.input.keys.KeyW = true;
       g.step(60);
@@ -76,8 +82,11 @@ def exercise(page, url, shots):
       g.onAction('primary-up');
       g.frame();
       return [state, speed, g.animal.state];
-    }""")
-    assert result[0] == 'swim' and result[1] > 0 and result[2] == 'fly', result
+    }""", featured)
+    if featured:
+        assert result[0] == 'hang' and result[2] == 'fly', result
+    else:
+        assert result[0] == 'swim' and result[1] > 0 and result[2] == 'fly', result
     held = page.evaluate("""() => {
       function down(el, pointerId, clientX, clientY) {
         el.dispatchEvent(new PointerEvent('pointerdown', {
@@ -111,10 +120,10 @@ def exercise(page, url, shots):
       g.persist();
     }""")
     page.wait_for_function('() => !!navigator.serviceWorker?.controller')
-    print('Swim and launch, pointer release, portrait rendering and menu scroll passed')
+    print('Launch, pointer release, portrait rendering and menu scroll passed')
 
 
-def check(site):
+def check(site, featured=False):
     build = json.loads((site / PREVIEW / 'manifest.json').read_text())['build']
     shots = Path(tempfile.mkdtemp(prefix='twe-webkit-'))
     print('Screenshots', shots)
@@ -130,7 +139,7 @@ def check(site):
             thread.start()
             try:
                 print('WebKit', browser.version, build)
-                exercise(page, url, shots)
+                exercise(page, url, shots, featured)
             finally:
                 server.shutdown()
                 thread.join()
@@ -140,9 +149,9 @@ def check(site):
         page.wait_for_function('() => window.__twe?.started')
         restored = page.evaluate("""() => [
           __twe.save.settings.subtitles, __twe.input.prefs.get().sensitivity,
-          navigator.serviceWorker.controller?.scriptURL, __twe.renderer.getContext().getError()
+          navigator.serviceWorker.controller?.scriptURL, __twe.renderer.getContext().getError(), __twe.animal.species.id
         ]""")
-        assert restored == [False, 1.25, url + 'sw.js?v=' + build, 0], restored
+        assert restored == [False, 1.25, url + 'sw.js?v=' + build, 0, 'flyingfox' if featured else 'duck'], restored
         assert not errors, errors
         print('Server stopped, fresh navigation restored settings and WebGL')
         browser.close()
@@ -151,4 +160,6 @@ def check(site):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('site', type=Path, help='Root of the isolated staged preview checkout')
-    check(parser.parse_args().site.resolve())
+    parser.add_argument('--featured', action='store_true', help='Two playable species on Pages')
+    args = parser.parse_args()
+    check(args.site.resolve(), args.featured)
