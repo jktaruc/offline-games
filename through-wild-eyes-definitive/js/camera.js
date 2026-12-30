@@ -35,8 +35,20 @@ export class CameraRig {
     if (this.chase === undefined || this.pos === null) this.chase = a.yaw;
     this.chase += wrap(a.yaw - this.chase) * damp((st === 'fly' || st === 'approach' ? 3.2 : st === 'pounce' ? 6 : 9) * (easing ? 0.35 : 1), dt);
     const yaw = (this.mode === 'third' || this.mode === 'photo' ? this.chase : a.yaw) + this.yawOff;
+    if (this.mode !== 'first' || a.species.id !== 'flyingfox') this.foxEye = null;
     if (this.mode === 'first') {
       want = new V(a.pos.x, a.pos.y + (st === 'hang' ? -0.3 : a.species.id === 'cockatoo' ? (resting ? 0.34 : 0.24) : duck ? (st === 'swim' ? 0.17 : st === 'ground' ? 0.29 : 0.05) : a.species.id === 'ibis' ? (resting ? 0.62 : 0.08) : a.species.id === 'possum' ? (st === 'climb' ? 0.3 : 0.17) : a.species.id === 'waterdragon' ? (st === 'swim' ? 0.17 : 0.16) : a.species.id === 'kookaburra' ? (resting ? 0.21 : 0.04) : 0.06), a.pos.z);   // the dragon's eye is low: kept above the near clip plane
+      if (a.species.id === 'flyingfox') {
+        // Stabilise the anatomical offset only. Keep movement immediate and
+        // the horizon upright through a drop, inversion or trunk transition.
+        const hanging = st === 'hang' ? 1 : st === 'approach' ? a.flip : 0;
+        const height = st === 'climb' ? .244 : st === 'ground' ? .082 : .025 - .351 * hanging;
+        const reach = st === 'climb' ? 0 : st === 'ground' ? .102 : .096 * (1 - hanging);
+        const offset = new V(-Math.sin(a.yaw) * reach, height, -Math.cos(a.yaw) * reach);
+        if (!this.foxEye) this.foxEye = offset;
+        else this.foxEye.lerp(offset, damp(this.reduced ? 6 : 11, dt));
+        want.copy(a.pos).add(this.foxEye);
+      }
       cam.position.copy(want);
       cam.rotation.set(-this.pitch * 0.8 + (st === 'fly' ? a.pitch * 0.7 : 0) + 0.1, yaw, this.reduced ? 0 : a.roll * 0.4, 'YXZ');
       wind.fade.value.set(want.x, want.y, want.z, 2.2); this.pos = null; return;

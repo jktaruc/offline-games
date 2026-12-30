@@ -1,0 +1,124 @@
+import { stride } from './contact.js';
+const { sin, cos, PI, min, max } = Math;
+const smooth = (x) => x * x * (3 - 2 * x);
+const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
+
+// Blend contact regimes separately from the power envelope. The mesh
+// deformer consumes this same short vector during Guided Tour replay.
+export function foxMotion(root, spine, head, young, expression, bend) {
+  let folded = 1,
+    power = 0,
+    phase = 0,
+    climbing = 0,
+    walking = 0,
+    step = 0,
+    strength = 0;
+  let slope = 0,
+    heading = 0,
+    radius = 0.02,
+    groom = 0,
+    attention = 0,
+    meal = 0;
+  let nextLook = 1.35,
+    nextBlink = 2.1,
+    nextGroom = 6,
+    look = 0,
+    twitch = 0;
+  const state = new Float32Array(18);
+  function apply(frame) {
+    bend(frame);
+    expression(frame[13], frame[14], frame[15], frame[16], frame[17]);
+  }
+  function pose(s) {
+    const { time: t, mode, first } = s,
+      dt = min(0.15, s.dt),
+      hang = mode === 'hang';
+    const grip = s.contact,
+      fly = mode === 'fly';
+    root.visible = !first;
+    const goal = fly ? s.flip || 0 : 1;
+    folded += max(-dt * 2.85, min(dt * 3.9, goal - folded));
+    const f = smooth(folded),
+      air = 1 - f;
+    walking = damp(walking, +(mode === 'ground' || mode === 'climb'), 14, dt);
+    climbing = damp(climbing, +(mode === 'climb'), 14, dt);
+    const floor = (walking - climbing) * f,
+      suspended = (1 - walking) * f;
+    power = damp(power, +(fly && s.flapping), 8.4, dt);
+    const speed = mode === 'climb' ? s.climb : s.crawl;
+    strength = damp(strength, min(1, Math.abs(speed || 0) * 9), 16, dt);
+    step += ((speed || 0) * dt) / 0.128;
+    // Drag rises as the wrist flexes on recovery. Cruise is about 2.8 Hz.
+    const hz = min(3.45, 2.8 + ((s.speed || 6.7) - 6.7) * 0.047);
+    phase += (young ? 1.1 : 1) * (5 + (2 * PI * hz - 5) * power) * dt;
+    const stroke = power * smooth(air),
+      beat = stroke * sin(phase);
+    const bank = s.roll || 0,
+      pitch = s.pitch || 0;
+    if (t > nextLook) {
+      look = (Math.random() - 0.5) * 0.88;
+      twitch = t;
+      nextLook = t + 1.3 + Math.random() * 3.7;
+    }
+    if (t > nextBlink + 0.12) nextBlink = t + 1.7 + Math.random() * 4.9;
+    if (!hang || s.chew || Math.abs(s.look || 0) > 0.15) nextGroom = t + 5;
+    if (t > nextGroom + 2.2) nextGroom = t + 8 + Math.random() * 17;
+    const clean = hang && t >= nextGroom && t < nextGroom + 2.2;
+    groom = damp(groom, clean || s.groom ? 1 : 0, 6, dt);
+    attention = damp(attention, hang ? look : 0, 4, dt);
+    meal = damp(meal, s.chew || 0, 11, dt);
+    const nibble = 0.5 + 0.5 * sin(t * 19);
+    const breath = sin(t * 2.63 + 0.24 * sin(t * 1.33));
+    const scan = attention + 0.58 * (s.look || 0);
+    slope = damp(slope, grip ? max(-0.74, min(0.74, grip.slope)) : 0, 16, dt);
+    heading = damp(heading, grip ? grip.heading : 0, 14, dt);
+    radius = damp(radius, grip ? min(0.045, max(0.012, grip.radius)) : 0.02, 14, dt);
+    // Keep the feet fixed. Head and rib cage move at the other end of the chain.
+    spine.position.set(
+      0,
+      -0.075 * suspended + 0.078 * floor - 0.009 * beat,
+      0.146 * (air + floor) + 0.023 * climbing,
+    );
+    spine.rotation.set(
+      pitch * air - suspended * PI * 0.5 + climbing * PI * 0.5,
+      suspended * heading,
+      bank * air + 0.028 * walking * strength * sin(2 * PI * step),
+      'YXZ',
+    );
+    head.position.set(0.005 * scan, -0.002 + 0.002 * breath, -0.276 - 0.017 * suspended);
+    head.rotation.set(
+      -0.022 -
+        (1.12 + 0.065 * cos(1.8 * t)) * suspended +
+        0.16 * floor -
+        0.31 * meal -
+        0.09 * meal * nibble -
+        (0.58 + 0.09 * sin(13 * t)) * groom,
+      scan * (1 - groom) + 0.79 * groom + 0.16 * bank * air,
+      0.084 * cos(t * 2.4) * suspended - 0.24 * groom - 0.38 * bank * air,
+      'YXZ',
+    );
+
+    if (first) return beat;
+    state[0] = beat;
+    state[1] = bank;
+    state[2] = stroke;
+    state[3] = phase;
+    state[4] = smooth(max(0, min(1, (f - 0.13) / 0.87)));
+    state[5] = walking;
+    state[6] = slope * suspended;
+    state[7] = radius;
+    state[8] = strength * walking * stride(step) * 0.128;
+    state[9] = strength * walking * sin(step * 2 * PI);
+    state[10] = groom;
+    state[11] = air * (s.flare || 0);
+    state[12] = air * max(0, -pitch);
+    state[13] = min(1, Math.abs(t - nextBlink) * 13);
+    state[14] = max(0, 1 - 4 * Math.abs(t - twitch - 0.15));
+    state[15] = (0.65 + 0.35 * nibble) * meal + 0.44 * groom * nibble;
+    state[16] = breath;
+    state[17] = min(1, (s.wind || 0) * 0.18 + air * 0.68) * (0.58 + 0.42 * sin(t * 9 + beat));
+    apply(state);
+    return beat;
+  }
+  return { pose, captureBend: () => state.slice(), showBend: apply };
+}

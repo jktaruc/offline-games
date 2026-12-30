@@ -1,3 +1,4 @@
+import { contactFrame } from './ronin-wildlife/contact.js';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -699,6 +700,15 @@ export class Animal {
     const mode = this.state === 'hang' ? 'hang' : this.state === 'ground' ? 'ground' : this.state === 'climb' ? 'climb' : 'fly';
     m.root.rotation.set(0, this.yaw, 0);
     if (mode === 'fly' && this.state !== 'approach') m.root.position.y += 0.0;
-    return m.pose({ dt, time: this.t, mode, flapping: this.flapping, spread: this.state === 'fly' || this.state === 'approach' ? 1 : 0, flip: this.flip, roll: this.roll, pitch: this.pitch, first: firstPerson, crawl: this.state === 'ground' ? this.walk : 0, climb: this.climbV, look: this.state === 'hang' ? (this.lookYaw || 0) * 0.5 : 0, chew: this.feedAnim || 0 });
+    return m.pose({
+      dt, time: this.t, mode, speed: this.speed, flare: this.flare,
+      wind: this.ai ? 0 : Math.hypot(this.env.wind?.x || 0, this.env.wind?.z || 0),
+      contact: mode === 'hang' && !this.ai ? contactFrame(this.site, this.yaw) : null,
+      flapping: this.flapping, spread: this.state === 'fly' || this.state === 'approach' ? 1 : 0,
+      flip: this.flip, roll: this.roll, pitch: this.pitch, first: firstPerson,
+      crawl: this.state === 'ground' ? this.walk : 0,
+      climb: this.climbV * (this.ai ? 1 : Math.sign(this.lastClimbY || 1)),
+      look: this.state === 'hang' ? (this.lookYaw || 0) * 0.5 : 0, chew: this.feedAnim || 0,
+    });
   }
 }

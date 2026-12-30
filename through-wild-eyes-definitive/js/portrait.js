@@ -10,26 +10,15 @@ export function portrait(scene, species) {
   m.root.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true;
-    o.frustumCulled = false; // moving extremities can leave the bind-pose bounds
+    o.frustumCulled = o.name === 'patagium'; // moving extremities can leave the bind-pose bounds
     if (o.material.isMeshStandardMaterial) o.material.envMapIntensity = 1.18;
   });
-  if (!make) return m;
+  if (!make || species.id === 'flyingfox') return m;
   const draw = m.pose;
   m.pose = (s) => {
     const ground = s.mode === 'ground';
     let stroke;
-    if (species.id === 'flyingfox') {
-      stroke = draw(s.dt, s.time, s.mode !== 'fly', s.flapping, s.flip, s.roll, s.pitch, s.first);
-      if (ground || s.mode === 'climb') {
-        m.spine.rotation.set(
-          ground ? 0.1 : 1.44,
-          0,
-          Math.sin(s.time * 7) * Math.min(0.09, Math.abs(s.crawl || s.climb || 0)),
-        );
-        m.spine.position.set(0, ground ? 0.065 : 0, ground ? 0.16 : 0);
-        m.head.rotation.x = -0.18;
-      }
-    } else if (species.id === 'duck') {
+    if (species.id === 'duck') {
       stroke = draw(s.dt, s.time, s.mode !== 'fly', s.flapping, s.flare, s.roll, s.pitch, s.first, ground, {
         speed: s.walk || s.paddle,
         dip: ground ? 0 : s.feed,

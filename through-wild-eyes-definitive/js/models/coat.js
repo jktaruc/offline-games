@@ -13,6 +13,7 @@ function animalMaterial(scene) {
   const uniforms = {
     atlas: { value: flat },
     ready: { value: 0 },
+    furDrift: { value: 0 },
     skyPhase: { value: scene.userData.skyPhase || 0 },
   };
   function install() {
@@ -37,10 +38,17 @@ function animalMaterial(scene) {
     vertexColors: true,
     vertexShader: `
     attribute vec3 surface;
+    uniform float furDrift;
     varying vec3 n,v,paint,info;
     varying vec2 coord;
     void main(){
       vec4 local=vec4(position,1.);
+      // Only the fox guard hairs carry tag 1.25. The gradient in
+      // vertex tint keeps their roots buried in the mantle.
+      if(surface.z==1.25){
+        float tip=smoothstep(.64,1.,surface.y);
+        local.xz+=tip*furDrift*vec2(.0014,.003);
+      }
       vec3 direction=normal;
       #ifdef USE_INSTANCING
         local=instanceMatrix*local;
@@ -82,10 +90,24 @@ function animalMaterial(scene) {
         vec2 eye=coord*1254.-vec2(260.,1032.);
         if(dot(eye,eye)<625.) st.y=(1064.+.28*eye.y+.004*eye.x*eye.x)/1254.;
       }
+      // Hide the atlas pupil underneath the fox's blinking cornea.
+      if(info.z==1.){
+        vec2 d=coord*1254.-vec2(875.,1047.);
+        if(dot(d,d)<760.) st.y=(1008.+.22*d.y)/1254.;
+      }
       vec3 photo=texture2D(atlas,st).rgb;
       float useMap=ready*info.x;
       vec3 base=mix(paint,photo*photo, useMap)*info.y;
       float kind=info.z;
+      // Height from the painted fur and vein luminance. Screen derivatives
+      // give the tangent directions without storing a second atlas.
+      float height=dot(photo,vec3(.299,.587,.114));
+      vec3 dx=dFdx(v),dy=dFdy(v);
+      vec3 gradient=normalize(dx)*dFdx(height)+normalize(dy)*dFdy(height);
+      if(kind>.5 && kind<2.5){
+        N=normalize(N+.76*gradient);
+        tint*=1.+clamp(dot(gradient,L),-.14,.14);
+      }
       float gloss=max(dot(normalize(L+V),N),0.);
       vec3 result=base*tint;
       if(kind<1.5){
@@ -93,8 +115,9 @@ function animalMaterial(scene) {
         if(kind>.5) result+=sun*edge*vec3(.11,.076,.05)*max(.05,-dot(L,V));
       }else if(kind<2.5){
         float back=max(-dot(L,V),0.);
-        result=base*(.56*ambient+sun*(.22+back*1.35+max(light,0.)*.43))+
-               sun*(.09*pow(gloss,20.)+.02*edge);
+        base=mix(base,vec3(dot(base,vec3(.3,.5,.2))),.34)*(1.-.28*back);
+        result=base*(.6*ambient+sun*(.22+back*1.56+max(light,0.)*.43))+
+               sun*(.033*pow(gloss,18.)+.015*edge);
       }else if(kind<3.5){
         result+=sun*(.17*pow(gloss,32.)+.06*edge);
       }else{
@@ -226,13 +249,7 @@ export function wildlifeMesh(scene) {
       pair.name = "Pip eyes";
       return pair;
     }
-    return (t, delta) => {
-      const beat = (t + delta) % 4.36;
-      pair.scale.y = Math.max(
-        0.035,
-        Math.min(1, Math.abs(beat - 1.78) * 16, Math.abs(beat - 3.86) * 19),
-      );
-    };
+    return (open) => { pair.scale.y = Math.max(.035, open); };
   }
   return { T, V, group, grid, build, finish, line, section, eyes, material };
 }
