@@ -1,5 +1,7 @@
 # Parramatta Park vegetation study
 
+[Phase 11 woodland comparison](woodland/README.md) covers the photographed surface details, three rotations per tree type, moving routes and integration checks.
+
 **[Review the forest light upgrade across all four presets and two walking trials](forest/README.md).**
 
 **[Compare canopy lighting, the forest floor and a moving camera across nineteen matched views](canopy/README.md).**

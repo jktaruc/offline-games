@@ -214,6 +214,7 @@ const url =
         gl.getAttachedShaders(p.program).map((s) => gl.getShaderSource(s)),
       );
       for (const tag of [
+        'rvFrame[int(aCell*3.+row)]',
         'float crownX=',
         'float crownY=',
         'rvSpan[int(aCell)]',
@@ -229,6 +230,41 @@ const url =
           'missing shader hook ' + tag,
         );
       const trees = W.trees;
+      const { frames } = await import('./js/ronin-vegetation/ridge.js?v=' + TWE.build);
+      const packed = trees.imp.material.map;
+      ensure(
+        packed.image.naturalWidth === 960 && packed.image.naturalHeight === 576 && packed.generateMipmaps,
+        'distant views failed to load',
+      );
+      const cellImage = document.createElement('canvas');
+      cellImage.width = cellImage.height = 192;
+      const ctx = cellImage.getContext('2d', { willReadFrequently: true });
+      for (let species = 0; species < 5; species++) {
+        const fills = new Set();
+        for (let row = 0; row < 3; row++) {
+          ctx.clearRect(0, 0, 192, 192);
+          ctx.drawImage(packed.image, species * 192, row * 192, 192, 192, 0, 0, 192, 192);
+          const data = ctx.getImageData(0, 0, 192, 192).data;
+          const [left, right] = frames[species * 3 + row];
+          const foot = species === 2 ? 0.94 : species === 3 ? 0.61 : 0.18;
+          let n = 0;
+          for (let j = 3; j < data.length; j += 4)
+            if (data[j] > 100) {
+              const x = (j >> 2) % 192,
+                y = Math.floor((j >> 2) / 192);
+              ensure(Math.min(x, y, 191 - x, 191 - y) >= 4, 'atlas touches adjoining cell');
+              const localX = left + ((x + 0.5) / 192) * (right - left);
+              const keep = 1 - (1 - foot) * Math.max(0, (y + 0.5) / 96 - 1);
+              ensure(localX > left * keep && localX < right * keep, 'lower corner clipped a trunk or branch');
+              n++;
+            }
+          ensure(n > 192 * 192 * 0.03 && n < 192 * 192 * 0.8, 'invalid silhouette');
+          fills.add(n);
+        }
+        ensure(fills.size === 3, 'duplicate distant tree view');
+      }
+      let released = 0;
+      packed.addEventListener('dispose', () => released++);
       ensure(trees.imp.renderOrder === 1, 'distant render order');
       ensure(trees.imp.geometry.attributes.position.count === 6, 'missing canopy bend');
       ensure(!v.group.getObjectByName('Canopy openings'), 'Low allocated atmospheric effects');
@@ -317,6 +353,10 @@ const url =
       ensure(after.textures === before.textures && after.geometries === before.geometries, 'resource growth');
       v.dispose();
       ensure(
+        released === 1 && trees.imp.material.map === trees.atlas && trees.imp.material.alphaTest === 0.45,
+        'host atlas not restored',
+      );
+      ensure(
         trees.imp.renderOrder === 0 &&
           trees.imp.geometry.attributes.position.count === 4 &&
           active.every((m) => m.bark.material.isMeshStandardMaterial && m.bark.renderOrder === 0),
@@ -359,6 +399,17 @@ const url =
         !v.group.parent && disposed.geometries < after.geometries && disposed.textures < after.textures,
         'disposal',
       );
+      // Start a second canopy with the atlas request still pending. A
+      // delayed decode after teardown must not leak into the next scene.
+      const T = await import('../parramatta-park-v3/js/vendor/three-bundle.min.js');
+      const { prepareCanopy } = await import('./js/ronin-vegetation/foliage.js?v=' + TWE.build);
+      const late = new EventTarget();
+      const pending = prepareCanopy(T, trees, PRESETS.low, wind, {}, {}, late);
+      ensure(trees.imp.material.map === trees.atlas, 'lost fallback while waiting for art');
+      pending.dispose();
+      Object.assign(late, { naturalWidth: 960, naturalHeight: 576 });
+      late.dispatchEvent(new Event('load'));
+      ensure(trees.imp.material.map === trees.atlas, 'late decode leaked into a disposed canopy');
       g.save.settings.subtitles = false;
       g.persist();
       ensure(
@@ -396,6 +447,7 @@ const url =
       await p.evaluate(
         () =>
           __twe.W.vegetation &&
+          __twe.W.trees.imp.material.map.image.naturalWidth === 960 &&
           !__twe.save.settings.subtitles &&
           localStorage.getItem('twe-definitive-save') === 'production-marker',
       ),

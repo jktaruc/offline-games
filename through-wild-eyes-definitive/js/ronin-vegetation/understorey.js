@@ -15,27 +15,27 @@ function frond(ctx) {
   ctx.moveTo(256, 512);
   ctx.quadraticCurveTo(233, 260, 269, 12);
   ctx.stroke();
-  for (let j = 0; j < 15; j++) {
-    const t = j / 15,
-      y = 448 - 411 * t;
+  for (let j = 0; j < 18; j++) {
+    const t = j / 18,
+      y = 448 - 418 * t;
     const u = (512 - y) / 500,
       mid = 256 - 46 * u + 59 * u * u;
     for (const side of [-1, 1]) {
       const dx = side * (0.82 + 0.18 * r()) * 211 * Math.pow(Math.sin(0.71 + 2.45 * t), 0.79);
       const dy = -14 - Math.abs(dx) * (0.25 + 0.21 * t);
       const sy = y + side * 6;
-      const hue = 97 - 20 * t + 9 * r(),
-        lum = 29 + 17 * t + 8 * r();
-      const col = (offset) => 'hsl(' + hue + ',26%,' + (lum + offset) + '%)';
+      const hue = 121 - 37 * t + 10 * r(),
+        lum = 31 + 17 * t + 10 * r();
+      const col = (offset) => 'hsl(' + hue + ',29%,' + (lum + offset) + '%)';
       leaflet(ctx, mid, sy, dx, dy, 4, 6, col(5));
-      const count = Math.ceil(Math.abs(dx) * 0.058);
+      const count = Math.ceil(Math.abs(dx) * 0.077);
       for (let i = 0; i < count; i++) {
         const q = (i + 0.58) / count;
         const x = mid + dx * q,
           v = sy + dy * q + 17 * q * (1 - q);
         const l = (5 + 14 * (1 - q * q)) * (0.8 + 0.3 * r());
-        leaflet(ctx, x, v, side * l * (0.45 + 0.61 * q), -l, 4.9, -1, col(r() * 7));
-        leaflet(ctx, x, v, side * l * 1.01, l * 0.52, 5.4, 1, col(-r() * 9));
+        leaflet(ctx, x, v, side * l * (0.45 + 0.61 * q), -l, 4.9, -1, col(r() * 11));
+        leaflet(ctx, x, v, side * l * 1.01, l * 0.52, 5.4, 1, col(-r() * 13));
       }
     }
   }
@@ -63,7 +63,7 @@ function fans(T, shrub, low) {
       const t = i / steps,
         d = reach * t ** 1.18;
       const y = shrub ? t * h * 1.22 : h * (1.78 * t - arch * t * t);
-      const w = (shrub ? 0.32 : 0.19) * h;
+      const w = (shrub ? 0.32 : 0.238) * h;
       const angle = a + lean * t * t,
         co = Math.cos(angle),
         si = Math.sin(angle);
@@ -74,7 +74,7 @@ function fans(T, shrub, low) {
         const fold = folded && sign === 0 ? 0.28 * w * Math.sin(t * 3.14) : 0;
         pts.push(co * d - si * w * sign, y + sign * t * twist * w + fold, si * d + co * w * sign);
         uv.push(edge / (stride - 1), t);
-        const v = (0.39 + 0.98 * t) * (0.82 + 0.62 * tall) * (1 + sign * twist * 0.45);
+        const v = (0.38 + 1.11 * t) * (0.82 + 0.62 * tall) * (1 + sign * twist * 0.45);
         colors.push(v * (0.94 + 0.16 * t), v, v * (0.91 - 0.1 * t));
         if (i && edge) idx.push(k - stride - 1, k - stride, k - 1, k - 1, k - stride, k);
       }
@@ -194,12 +194,12 @@ function groundCover(ctx) {
   }
 }
 
-export function herbs(T, profile, wind, light) {
+export function herbs(T, profile, wind, light, scans = {}) {
   const cap = Math.ceil(profile.radius ** 2 * profile.herbs * 1.5),
     layers = {};
   for (const key of profile.simple ? ['fern'] : ['fern', 'shrub']) {
     const shrub = key === 'shrub';
-    const map = texture(T, profile.card, shrub ? groundCover : frond);
+    const map = texture(T, profile.card, shrub ? groundCover : frond, scans.grass);
     if (profile.mobile) map.anisotropy = 1;
     if (shrub) {
       map.repeat.y = -1;
@@ -292,8 +292,8 @@ export function roots(T, scene, trees, field, profile, bark, light) {
       `
     vec4 barkPatch=texture2D(map,vMapUv);
     vec4 speck=texture2D(map,vMapUv*vec2(3.0,1.85));
-    float moss=smoothstep(.44,.71,barkPatch.a+.43*(speck.a-.5));
-    vec3 mossColor=vec3(.115,.172,.043)*(.44+speck.g*2.78);
+    float moss=smoothstep(.41,.60,barkPatch.a+.57*(speck.a-.5));
+    vec3 mossColor=vec3(.134,.177,.067)*(.58+speck.g*3.38);
     diffuseColor.rgb*=mix(barkPatch.rgb*(.65+speck.r),mossColor,moss);`,
     );
     stableShadows(T, shader, profile);

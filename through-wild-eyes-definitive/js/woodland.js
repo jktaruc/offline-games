@@ -8,6 +8,10 @@ import { herbs, roots } from './ronin-vegetation/understorey.js';
 import { prepareCanopy } from './ronin-vegetation/foliage.js';
 import { grassLayers, scatter } from './ronin-vegetation/grass.js';
 
+// Decode during park setup. The host atlas remains usable if WebP is missing.
+const ridge = new Image();
+ridge.src = new URL('./ronin-vegetation/ridge.webp', import.meta.url).href;
+
 export function woodland(W) {
   const {
       scene,
@@ -38,6 +42,9 @@ export function woodland(W) {
     trees: trees.list,
   });
   const field = { map, height, water: W.waterLevel, mask: W.splat };
+  // The host has already decoded both CC0 scans for its terrain. Reuse
+  // the pixels at setup without retaining any additional GPU samplers.
+  const scans = { leaves: W.tex('litter_d.jpg').image, grass: W.tex('grass2_d.jpg').image };
   const contact = groundLight(
     THREE,
     map,
@@ -46,9 +53,10 @@ export function woodland(W) {
       [park, false],
     ],
     profile,
+    scans,
   );
-  const canopy = prepareCanopy(THREE, trees, profile, wind, contact.light);
-  const layers = { ...grassLayers(THREE, profile, wind), ...herbs(THREE, profile, wind, contact.light) };
+  const canopy = prepareCanopy(THREE, trees, profile, wind, contact.light, scans, ridge);
+  const layers = { ...grassLayers(THREE, profile, wind), ...herbs(THREE, profile, wind, contact.light, scans) };
   const detail = roots(THREE, scene, trees.list, field, profile, canopy.bark, contact.light);
   const system = scatter(THREE, { scene, field, profile, layers, detail, contact });
   return {

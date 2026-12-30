@@ -180,6 +180,76 @@ const url =
       assert.deepEqual(errors, []);
       return;
     }
+    // A low flight above the river flat. Use the same held game, resident
+    // animals and light as the stills. The view crosses the tree LOD rings.
+    if (process.env.FLIGHT === '1') {
+      assert(ref, 'FLIGHT requires BASELINE_URL');
+      const trial = { quality, before: ref.out.build, after: out.build, frames: [] };
+      for (const tab of [ref.p, p]) {
+        await tab.evaluate(async () => {
+          const { wind } = await import('../parramatta-park-v3/js/vegetation.js');
+          window.flightFade = wind.fade.value;
+        });
+      }
+      for (let frame = -1; frame < 12; frame++) {
+        const draw = async (page, label) => {
+          const { image, ...sample } = await page.evaluate(
+            (i) => {
+              const g = window.game,
+                w = g.W,
+                cam = g.camera,
+                r = g.renderer;
+              const gl = r.getContext(),
+                pixel = new Uint8Array(4);
+              g.animal.model.root.visible = false;
+              const x = 276 - i * 2.3,
+                z = 271 - i * 5.6;
+              cam.position.set(x, 38 + i * 0.45, z);
+              // Match camera.js when moving an animal-eye lens manually.
+              window.flightFade.set(cam.position.x, cam.position.y, cam.position.z, 2.2);
+              cam.lookAt(x + 6, 16, z - 98);
+              cam.fov = 61;
+              cam.updateProjectionMatrix();
+              cam.updateMatrixWorld();
+              g.t = 6 + i * 0.21;
+              r.info.reset();
+              const t = performance.now();
+              w.trees.update(cam, 0, true);
+              g.frame();
+              gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+              const ms = +(performance.now() - t).toFixed(1);
+              return {
+                camera: cam.position.toArray(),
+                heading: cam.quaternion.toArray(),
+                ms,
+                calls: r.info.render.calls,
+                triangles: r.info.render.triangles,
+                trees: { ...w.trees.stats },
+                ...r.info.memory,
+                image: [0, 6, 11].includes(i) ? r.domElement.toDataURL('image/jpeg', 0.94) : null,
+              };
+            },
+            Math.max(0, frame),
+          );
+          if (image && frame >= 0)
+            fs.writeFileSync(
+              base + '-flight-' + label + '-' + frame + '.jpg',
+              Buffer.from(image.split(',')[1], 'base64'),
+            );
+          return sample;
+        };
+        const pair = {};
+        for (const side of frame % 2 ? ['before', 'after'] : ['after', 'before'])
+          pair[side] = await draw(side === 'before' ? ref.p : p, side);
+        for (const key of ['camera', 'heading', 'trees'])
+          assert.deepEqual(pair.before[key], pair.after[key], key);
+        assert(pair.after.trees.imp > 0 && pair.after.triangles > 0);
+        if (frame >= 0) trial.frames.push(pair);
+      }
+      fs.writeFileSync(base + '-flight.json', JSON.stringify(trial, null, 2));
+      assert.deepEqual(errors, []);
+      return;
+    }
     // Optional A/B timing. Warm both pages at the same site, then alternate
     // which build draws first. Never overlap the two GPU readbacks.
     if (ref) {

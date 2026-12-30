@@ -1,16 +1,24 @@
 import { atlasBounds, thinSprays } from './crowns.js';
-import { lightPatch } from './skylight.js';
+import { frames } from './ridge.js';
+import { lightPatch, skipSolidCards, stableShadows } from './skylight.js';
 import { random, SPECIES } from './field.js';
 import { lattice, surfaceMap } from './surface.js';
 import { gust } from './grass.js';
 
 // Authored botanical silhouettes. Canvas art and mip levels are created once.
-export function texture(T, size, paint) {
+export function texture(T, size, paint, grain) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.scale(size / 512, size / 512);
   paint(ctx);
+  // Print the scan only inside the cutout. Source-atop keeps coverage,
+  // including antialiased edges, identical through the mip chain.
+  if (grain) {
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.globalAlpha = 0.21;
+    ctx.drawImage(grain, 0, 0, 512, 512);
+  }
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
   map.generateMipmaps = true;
@@ -49,25 +57,36 @@ export function spray(ctx, shape, r) {
   if (shape === 'sickle') {
     // Local eucalypts carry hanging fans of blades. Keep the end points
     // inside the card so that upper and side edges never form a cut line.
-    for (let i = 0; i < 7; i++) {
-      const side = (i - 3) / 3,
-        x = 256 + side * 170 + 23 * (r() - 0.5);
-      const y = 215 + r() * 144 - 42 * side * side;
+    for (let i = 0; i < 9; i++) {
+      const side = (i - 4) / 4,
+        x = 251 + side * 174 + 39 * (r() - 0.5);
+      const y = 184 + r() * 182 - 52 * side * side;
       const joint = 256 + (x - 256) * 0.65;
       stem(ctx, 256, 12, joint, y * 0.32, 4.6, '#6a5335');
       for (let j = 0; j < 2; j++) {
         const tip = x + (j - 0.5) * 40;
         const bottom = y + (j - 0.5) * 64;
         stem(ctx, joint, y * 0.32, tip, bottom, 2.9, '#88744f');
-        const hue = 77 + 39 * r();
+        const hue = 81 + 53 * r();
         for (let k = 0; k < 16; k++) {
           const t = 0.12 + (0.88 * (k + r())) / 16;
           const a = joint + (tip - joint) * t,
             b = y * 0.32 + (bottom - y * 0.32) * t;
-          const dx = (k % 2 ? 1 : -1) * (15 + r() * 53) + side * 16;
-          const dy = 37 + 66 * r();
-          const col = 'hsl(' + hue + ',' + (15 + 17 * r()) + '%,' + (23 + 20 * r() + 12 * t) + '%)';
-          leaflet(ctx, a, b, Math.max(9 - a, Math.min(503 - a, dx)), dy, 9 + 9 * r(), -dx * 0.29, col);
+          const dx = (k % 2 ? 1 : -1) * (16 + r() * 56) + side * 18;
+          const dy = 23 + 55 * r();
+          const sun = r(),
+            dry = r() < 0.044;
+          const col =
+            'hsl(' +
+            (dry ? 38 : hue - sun * 13) +
+            ',' +
+            (20 + 18 * r()) +
+            '%,' +
+            (19 + 31 * sun + 9 * t) +
+            '%)';
+          const width = 5.7 + 7.1 * r();
+          const end = Math.max(9 - a, Math.min(503 - a, dx));
+          leaflet(ctx, a, b, end, dy, width, -dx * 0.32, col);
         }
       }
     }
@@ -103,28 +122,37 @@ export function spray(ctx, shape, r) {
 }
 // Mottled bark grain with vertical scars. The same detail map is sampled
 // in local cylindrical coordinates on the existing bark and new buttresses.
-function grain(T, profile) {
+function grain(T, profile, scan) {
   const n = lattice(981),
     r = random(6852);
-  return surfaceMap(T, profile.card, null, (u, v, data, k) => {
-    // Displace narrow fibres around broader plates of shedding bark.
-    const warp = u + 0.068 * n(u, v, 6, 4) + 0.014 * n(u, v, 19, 12) + 0.005 * n(u, v, 89, 58);
-    const plate = n(warp, v, 15, 5);
-    const fibre = n(warp, v, 96, 22);
-    const vein = n(warp, v, 230, 63);
-    const edge = plate - 0.48 + 0.11 * (fibre - 0.5);
-    const crack = Math.max(0, 1 - Math.abs(edge) * 19);
-    const lip = Math.max(0, 1 - Math.abs(edge - 0.073) * 17);
-    const value = 63 + 87 * plate + 81 * fibre + 69 * (vein - 0.5) - crack * 83 + lip * 42 + 67 * (r() - 0.5);
-    data[k] = value;
-    data[k + 1] = value * 0.915;
-    data[k + 2] = value * (0.68 + 0.2 * plate);
-    data[k + 3] = 255 * (0.55 * n(u, v, 6, 7) + 0.24 * n(u, v, 23) + 0.13 * n(u, v, 79) + 0.08 * r());
-  });
+  return surfaceMap(
+    T,
+    profile.card,
+    scan && ((ctx) => ctx.drawImage(scan, 0, 0, 512, 512)),
+    (u, v, data, k) => {
+      // Displace narrow fibres around broader plates of shedding bark.
+      const warp = u + 0.068 * n(u, v, 6, 4) + 0.014 * n(u, v, 19, 12) + 0.005 * n(u, v, 89, 58);
+      const plate = n(warp, v, 15, 5);
+      const fibre = n(warp, v, 96, 22);
+      const vein = n(warp, v, 230, 63);
+      const edge = plate - 0.48 + 0.11 * (fibre - 0.5);
+      const crack = Math.max(0, 1 - Math.abs(edge) * 19);
+      const lip = Math.max(0, 1 - Math.abs(edge - 0.073) * 17);
+      const value =
+        63 + 87 * plate + 81 * fibre + 69 * (vein - 0.5) - crack * 83 + lip * 42 + 67 * (r() - 0.5);
+      // Preserve patches of smooth bark beside fibrous ridges.
+      const ridges = scan ? (data[k] + data[k + 1]) * 0.5 - 80 : 0;
+      const flecks = ridges * (0.53 + 0.39 * plate);
+      data[k] = value + flecks;
+      data[k + 1] = value * 0.915 + flecks;
+      data[k + 2] = value * (0.68 + 0.2 * plate) + flecks;
+      data[k + 3] = 255 * (0.55 * n(u, v, 6, 7) + 0.24 * n(u, v, 23) + 0.13 * n(u, v, 79) + 0.08 * r());
+    },
+  );
 }
 
-export function prepareCanopy(T, trees, profile, wind, light) {
-  const bark = grain(T, profile);
+export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge) {
+  const bark = grain(T, profile, trees.meshes[2]?.[0]?.bark.material.map?.image);
   bark.wrapS = bark.wrapT = T.RepeatWrapping;
   const owned = [bark],
     restore = [];
@@ -139,20 +167,28 @@ export function prepareCanopy(T, trees, profile, wind, light) {
       mesh.renderOrder = original;
     });
   };
-  if (profile.mobile) drawOrder(trees.imp, 1);
-  // Keep the full near model. The lower detail meshes reuse its material.
-  for (const [, lo] of trees.meshes) {
-    if (!lo?.cap) continue;
-    const mesh = lo.leaves,
-      original = mesh.geometry;
-    const reduced = thinSprays(T, original, profile.simple ? 0.57 : profile.mobile ? 0.48 : 0.42);
-    if (!reduced) continue;
-    mesh.geometry = reduced;
-    restore.push(() => {
-      mesh.geometry = original;
-      reduced.dispose();
-    });
-  }
+  drawOrder(trees.imp, 1);
+  if (!profile.mobile) restore.push(skipSolidCards(trees.imp, profile));
+  // Open the congested interiors of figs and paperbarks. The high detail
+  // pass keeps smaller clusters. Leave bark, perch and collision meshes alone.
+  for (const levels of trees.meshes)
+    for (const [index, level] of levels.entries()) {
+      if (!level.cap) continue;
+      const mesh = level.leaves,
+        original = mesh.geometry;
+      const near = profile.mobile ? 0.31 : 0.30;
+      const reduced = thinSprays(
+        T,
+        original,
+        index === 0 ? near : profile.simple ? 0.71 : profile.mobile ? 0.61 : 0.55,
+      );
+      if (!reduced) continue;
+      mesh.geometry = reduced;
+      restore.push(() => {
+        mesh.geometry = original;
+        reduced.dispose();
+      });
+    }
   // One extra horizontal edge lets the crown flare above the stem without
   // changing its base. Keep the host atlas and its live species attribute.
   const plane = trees.imp.geometry,
@@ -169,13 +205,42 @@ export function prepareCanopy(T, trees, profile, wind, light) {
   const imp = trees.imp.material,
     previous = imp.onBeforeCompile,
     impKey = imp.customProgramCacheKey;
+  const oldAtlas = imp.map,
+    oldThreshold = imp.alphaTest;
+  const multi = { value: 0 };
+  const bounds = frames.map(([left, right]) => new T.Vector2(left, right));
+  function useRidge() {
+    if (ridge.naturalWidth !== 960 || ridge.naturalHeight !== 576 || bounds.length !== spans.length * 3)
+      return;
+    const map = new T.Texture(ridge);
+    map.colorSpace = T.SRGBColorSpace;
+    map.minFilter = T.LinearMipmapLinearFilter;
+    map.needsUpdate = true;
+    imp.map = map;
+    imp.alphaTest = 0.411;
+    multi.value = 1;
+    owned.push(map);
+  }
+  if (ridge?.complete) useRidge();
+  else ridge?.addEventListener('load', useRidge, { once: true });
+  restore.push(() => {
+    ridge?.removeEventListener('load', useRidge);
+    imp.map = oldAtlas;
+    imp.alphaTest = oldThreshold;
+  });
   imp.onBeforeCompile = (shader) => {
     previous(shader);
     shader.uniforms.rvSpan = { value: spans };
+    shader.uniforms.rvMulti = multi;
+    shader.uniforms.rvFrame = { value: bounds };
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec4 rvLight; uniform vec3 rvSpan[' + spans.length + '];',
+        '#include <common>\nvarying vec4 rvLight; uniform vec3 rvSpan[' +
+          spans.length +
+          ']; uniform float rvMulti; uniform vec2 rvFrame[' +
+          bounds.length +
+          '];',
       )
       .replace(
         'vec3 wp = ctr + rt * position.x * scl.x',
@@ -186,17 +251,33 @@ export function prepareCanopy(T, trees, profile, wind, light) {
       vMapUv.y=level;
       float flip=step(.5,seed.x);
       vMapUv.x+=(1.-2.*uv.x)*flip*${(1 / SPECIES.length).toFixed(6)};
+      // Select by site, never by batch order or camera angle. Shift the
+      // quad by the same offset as the asymmetric bake, even when mirrored.
+      float across=position.x;
+      if(rvMulti>0.) {
+        float row=floor(3.*fract(seed.x*9.13+seed.y*2.17));
+        vec2 frame=rvFrame[int(aCell*3.+row)];
+        float u=mix(uv.x,1.-uv.x,flip);
+        // Cut off the two empty lower corners around each trunk. The
+        // base of every tree is at local x=0 even on asymmetric cells.
+        // Move the UV by exactly the same fraction as its vertex.
+        float foot=aCell==2. ? .94 : (aCell==3. ? .61 : .18);
+        float keep=mix(foot,1.,step(.5,uv.y));
+        across=mix(frame.x,frame.y,u)*(1.-2.*flip)*keep;
+        float stem=-frame.x/(frame.y-frame.x);
+        vMapUv=vec2((aCell+mix(stem,u,keep))*.2,(2.-row+uv.y)/3.);
+      }
       // The foot stays at the surveyed position. Only the top corners lean.
       float ridge=fract(seed.y*17.+seed.x*11.);
       float top=uv.y*uv.y;
       float above=level-span.z;
       float width=.87+.35*seed.y+(ridge-.32)*.45*top;
-      float crownX=position.x*width+(seed.x-.5)*.25*above;
+      float crownX=across*width+(seed.x-.5)*.25*above;
       float crownY=level+above*((ridge-.43)*.29+position.x*(seed.y-.5)*.32*top);
       float lightSide=dot(rt,vec3(.81,0.,.59))*position.x;
-      float light=.38+.64*uv.y+.19*seed.x+.36*lightSide;
-      rvLight.rgb=mix(vec3(.59,.91,.92),vec3(.98,1.02,.69),seed.y)*light;
-      rvLight.a=smoothstep(45.,320.,length(toCam));
+      float light=.39+.77*uv.y+.24*seed.x+.51*lightSide;
+      rvLight.rgb=mix(vec3(.54,.88,1.13),vec3(.96,.99,.72),seed.y)*light;
+      rvLight.a=smoothstep(17.,276.,length(toCam));
       vec3 wp = ctr + rt * crownX * scl.x`,
       );
     shader.vertexShader = shader.vertexShader.replace('position.y * scl.y', 'crownY * scl.y');
@@ -207,10 +288,10 @@ export function prepareCanopy(T, trees, profile, wind, light) {
         `#include <map_fragment>
         diffuseColor.rgb*=rvLight.rgb;
         // Air between crowns lifts the darkest values a little with distance.
-        diffuseColor.rgb+=diffuse*vec3(.051,.082,.104)*rvLight.a;`,
+        diffuseColor.rgb+=diffuse*vec3(.054,.083,.108)*rvLight.a;`,
       );
   };
-  imp.customProgramCacheKey = () => 'ronin-distant-shaded';
+  imp.customProgramCacheKey = () => 'ronin-distant-multi';
   imp.needsUpdate = true;
   restore.push(() => {
     imp.onBeforeCompile = previous;
@@ -225,7 +306,8 @@ export function prepareCanopy(T, trees, profile, wind, light) {
   for (const levels of trees.meshes)
     for (const { bark, leaves, cap } of levels) {
       if (!cap) continue;
-      if (profile.mobile) drawOrder(bark, -0.5);
+      drawOrder(bark, -0.5);
+      if (!profile.mobile) restore.push(skipSolidCards(leaves, profile));
       for (const mesh of [bark, leaves]) {
         const prior = mesh.frustumCulled,
           bounds = mesh.boundingSphere;
@@ -298,8 +380,13 @@ export function prepareCanopy(T, trees, profile, wind, light) {
       for (const level of trees.meshes[type]) level.leaves.material = original;
       leaf.dispose();
     });
-    const map = texture(T, profile.card, (c) => spray(c, SPECIES[type].leaf, random(940 + type)));
-    if (profile.mobile) map.anisotropy = 1;
+    const map = texture(
+      T,
+      Math.min(profile.card, 384),
+      (c) => spray(c, SPECIES[type].leaf, random(940 + type)),
+      scans.grass,
+    );
+    map.anisotropy = 1;
     owned.push(map);
     for (const mat of [leaf, trunk]) {
       const foliage = mat === leaf,
@@ -322,6 +409,7 @@ export function prepareCanopy(T, trees, profile, wind, light) {
       }
       mat.onBeforeCompile = (shader) => {
         compile(shader);
+        stableShadows(T, shader, profile);
         shader.uniforms.rvTime = wind.time;
         shader.uniforms.rvStrength = wind.strength;
         // Low already has the loader's anchored wind.
@@ -333,6 +421,11 @@ export function prepareCanopy(T, trees, profile, wind, light) {
           .replace(
             'float hgt =',
             `float heightRatio=clamp((position.y-1.6)*.061,0.,1.);
+          // Displace crown wood and its sprays together above the climbing
+          // zone. Vary the lean per tree without moving the base.
+          float fork=smoothstep(2.8,12.,position.y);
+          vec2 tilt=fract(ip.xz*vec2(.273,.474)+ip.zx*.317)-.5;
+          transformed.xz+=fork*(tilt*1.36+position.xz*tilt*.22);
           float extra=${travel};
           transformed.xz+=vec2(extra,.43*extra);
           float hgt =`,
@@ -342,17 +435,20 @@ export function prepareCanopy(T, trees, profile, wind, light) {
             'float hgt =',
             `
             float variation=sin(ip.x*.74+ip.z*.5);
-            vCrown *= .87+.16*variation+.22*sin(dot(position,vec3(1.1,.61,-.57)));
+            float edge=sin(dot(position,vec3(.86,.68,-.58)));
+            vCrown *= .92+.12*variation+.33*edge;
             transformed.xz*=1.+.052*variation*heightRatio;
-            transformed.y+=.105*heightRatio*sin(dot(position.xz,vec2(.9,.77))+variation);
+            transformed.y+=heightRatio*(.23*edge-.18*variation*position.x*.28);
             float hgt =`,
           );
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <opaque_fragment>',
             `
+            // Cool deep foliage and let highlights warm the exposed tips.
+            outgoingLight*=mix(vec3(.72,.92,1.06),vec3(1.07,1.03,.85),smoothstep(.39,1.22,vCrown));
             #if NUM_DIR_LIGHTS > 0
               float back=pow(max(0.,dot(normalize(vViewPosition),-directionalLights[0].direction)),2.);
-              outgoingLight+=diffuseColor.rgb*vec3(1.,.98,.56)*directionalLights[0].color*(.024+.15*back)*vCrown;
+              outgoingLight+=diffuseColor.rgb*vec3(1.,.98,.56)*directionalLights[0].color*(.039+.20*back)*vCrown;
             #endif
             #include <opaque_fragment>`,
           );
@@ -374,8 +470,8 @@ export function prepareCanopy(T, trees, profile, wind, light) {
             float fade=1.-smoothstep(1.5,6.,vWood.y);
             vec3 wood=grain*(.63+.47*diffuseColor.rgb);
             diffuseColor.rgb=mix(diffuseColor.rgb,wood,fade);
-            float moss=smoothstep(.485,.68,detail.a+.55*(micro.a-.5)+base*.096-.079*vWood.y)*base;
-            vec3 velvet=vec3(.116,.138,.055)*(.36+micro.g*2.36);
+            float moss=smoothstep(.49,.685,detail.a+.61*(micro.a-.5)+base*.078-.105*vWood.y)*base;
+            vec3 velvet=vec3(.114,.142,.067)*(.40+micro.g*3.04);
             diffuseColor.rgb=mix(diffuseColor.rgb,velvet,moss);
             diffuseColor.rgb*=.48+.52*smoothstep(.12,.53,vWood.y);
             `,

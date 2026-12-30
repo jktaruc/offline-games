@@ -1,4 +1,4 @@
-import { stableShadows } from './skylight.js';
+import { stableShadows, skipSolidCards } from './skylight.js';
 import { SIZE, tile, random, clamp } from './field.js';
 
 // Shared travelling gust. World position gives coherent gusts, local offsets
@@ -124,13 +124,13 @@ function blades(T, kind, n, segments) {
       arc = kind === 'sedge' ? 0.12 + r() * 0.32 : 0.2 + 0.89 * r();
     const width = (kind === 'sedge' ? 0.029 : 0.027) * (0.65 + 0.73 * r()) * (segments === 2 ? 1.35 : 1);
     const spread = r() * (kind === 'blade' ? 0.66 : 0.23);
-    const hue = 0.68 + 0.41 * r();
+    const hue = 0.58 + 0.63 * r();
     for (let i = 0; i <= segments; i++) {
       const t = i / segments,
         w = width * (1 - t ** 1.5);
       const x = spread + arc * t * t,
         y = len * t - (0.1 + 0.39 * arc) * t * t * t;
-      const tone = 0.28 + 0.9 * t;
+      const tone = 0.17 + 1.12 * t;
       const j = pts.length / 3;
       for (const side of [-1, 1]) {
         pts.push(x * c - side * w * s, y, x * s + side * w * c);
@@ -203,9 +203,9 @@ export function grassLayers(T, profile, wind) {
   };
 }
 const colours = {
-  tussock: 0x889752,
-  sedge: 0x809853,
-  blade: 0x8f9d59,
+  tussock: 0x799368,
+  sedge: 0x719562,
+  blade: 0x889a64,
   dry: 0xa59661,
   fern: 0xffffff,
   shrub: 0xe8efcf,
@@ -242,6 +242,7 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
         new T.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(T.DynamicDrawUsage),
       );
     }
+    if (mat.alphaTest) skipSolidCards(m, profile);
     m.name = 'ground-' + key;
     m.count = 0;
     m.receiveShadow = profile.wind >= 0.6;

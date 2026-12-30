@@ -8,6 +8,7 @@ import { terrainVisibility } from '../../through-wild-eyes-definitive/js/ronin-v
 import {
   canopyLight,
   stableShadows,
+  skipSolidCards,
 } from '../../through-wild-eyes-definitive/js/ronin-vegetation/skylight.js';
 import { lattice } from '../../through-wild-eyes-definitive/js/ronin-vegetation/surface.js';
 
@@ -132,10 +133,10 @@ for (const preset of Object.values(PRESETS)) {
 console.log('Shaft and pollen budgets, daylight fade, override pass exclusion and disposal passed');
 const marker = '#include <shadowmap_pars_fragment>';
 const originalShader = T.ShaderChunk.shadowmap_pars_fragment;
-for (const mobile of [false, true]) {
+for (const profile of Object.values(PRESETS)) {
   const shader = { fragmentShader: marker };
-  stableShadows(T, shader, { mobile });
-  assert.equal(shader.fragmentShader.includes('vec2(.632'), mobile);
+  stableShadows(T, shader, profile);
+  assert.equal(shader.fragmentShader.includes('vec2(.632'), !profile.simple);
   assert.equal(T.ShaderChunk.shadowmap_pars_fragment, originalShader);
 }
 const fallback = { fragmentShader: marker };
@@ -239,3 +240,33 @@ console.log(
   required,
   'visible quad checks, restoration and texture wrap passed',
 );
+
+// A normal-only render must neither fill in cutouts nor suppress the next
+// shadow, colour, or custom override pass. Keep existing callbacks intact.
+{
+  const calls = [];
+  const mesh = {
+    count: 23,
+    onBeforeRender() {
+      calls.push('before');
+    },
+    onAfterRender() {
+      calls.push('after');
+    },
+  };
+  const original = { ...mesh };
+  assert.equal(skipSolidCards(mesh, PRESETS.low), undefined);
+  assert.deepEqual(mesh, original);
+  const restore = skipSolidCards(mesh, PRESETS.high);
+  for (const material of [{ isMeshNormalMaterial: true }, null, { isMeshDepthMaterial: true }]) {
+    const scene = { overrideMaterial: material };
+    mesh.onBeforeRender(null, scene);
+    assert.equal(mesh.count, material?.isMeshNormalMaterial ? 0 : 23);
+    mesh.onAfterRender(null, scene);
+    assert.equal(mesh.count, 23);
+  }
+  assert.equal(calls.join(','), 'before,after,before,after,before,after');
+  restore();
+  assert.deepEqual(mesh, original);
+}
+console.log('Normal pass cutout exclusion and shadow pass restoration passed');

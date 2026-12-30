@@ -5,10 +5,10 @@ export const skylight = `
 uniform vec4 rvSky;
 vec2 rvGlade(vec3 p) {
   vec2 q=p.xz+(8.-p.y)*rvSky.xy;
-  return mat2(.154,.046,-.046,.154)*q+rvSky.z*vec2(.002,.003);
+  return mat2(.154,.046,-.046,.154)*q+vec2(.057,-.031)+rvSky.z*vec2(.002,.003);
 }
 float rvOpening(float coverage) {
-  return smoothstep(.492,.697,coverage)*rvSky.w;
+  return smoothstep(.517,.665,coverage)*rvSky.w;
 }`;
 
 export function canopyLight(T, tile) {
@@ -62,9 +62,9 @@ export function lightPatch(shader, light, kind) {
       `
       float shaft=rvOpening(texture2D(rvOpenings,rvPoint).a);
       float canopy=${kind === 'wood' ? '1.-smoothstep(1.2,6.,vWood.y)' : '1.'};
-      vec3 ambient=mix(vec3(1.),vec3(.68,.79,.87),rvSky.w);
-      outgoingLight*=mix(vec3(1.),mix(ambient,vec3(1.98,1.79,1.39),shaft),canopy);
-      ${foliage ? `outgoingLight+=diffuseColor.rgb*vec3(.48,.415,.28)*shaft;` : ''}
+      vec3 ambient=mix(vec3(1.),vec3(.78,.88,.96),rvSky.w);
+      outgoingLight*=mix(vec3(1.),mix(ambient,vec3(2.36,2.07,1.43),shaft),canopy);
+      ${foliage ? `outgoingLight+=diffuseColor.rgb*vec3(.64,.56,.31)*shaft+diffuseColor.rgb*vec3(.14,.18,.13)*rvSky.w;` : ''}
       #include <opaque_fragment>`,
     );
 }
@@ -74,7 +74,7 @@ export function lightPatch(shader, light, kind) {
 // on tiny leaves. Only patch the local material, and keep the original
 // chunk on other Three revisions if the expected PCF block is absent.
 export function stableShadows(T, shader, profile) {
-  if (!profile.mobile || profile.simple) return;
+  if (profile.simple) return;
   const src = T.ShaderChunk.shadowmap_pars_fragment;
   const block =
     /float phi = interleavedGradientNoise\( gl_FragCoord.xy \) \* PI2;\s*shadow = \([^;]*vogelDiskSample\( 4, 5, phi \)[^;]+\) \* 0\.2;/;
@@ -89,4 +89,32 @@ export function stableShadows(T, shader, profile) {
   );
   if (local !== src)
     shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', local);
+}
+
+// The host's normal override has no alpha test or instanced wind. Solid
+// rectangles in this pass darken clear sky and create spurious edges on
+// the soil. Leave solid wood and terrain in the pass. All foliage still
+// participates in the regular colour, directional shadow and depth passes.
+export function skipSolidCards(mesh, profile) {
+  if (profile.mobile) return;
+  const before = mesh.onBeforeRender,
+    after = mesh.onAfterRender;
+  let count;
+  mesh.onBeforeRender = function (...args) {
+    before.apply(this, args);
+    if (!args[1].overrideMaterial?.isMeshNormalMaterial) return;
+    count = this.count;
+    this.count = 0;
+  };
+  mesh.onAfterRender = function (...args) {
+    if (count !== undefined) {
+      this.count = count;
+      count = undefined;
+    }
+    after.apply(this, args);
+  };
+  return () => {
+    mesh.onBeforeRender = before;
+    mesh.onAfterRender = after;
+  };
 }
