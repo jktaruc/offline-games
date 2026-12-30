@@ -1,6 +1,6 @@
-import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=efdc41ad6f";
-import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=efdc41ad6f";
-import { wildlifeMesh } from "./coat.js?v=efdc41ad6f";
+import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=90fa890cc6";
+import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=90fa890cc6";
+import { wildlifeMesh } from "./coat.js?v=90fa890cc6";
 // The skull is lofted along its long axis. The extra rings around the nose,
 // brow and jaws keep the profile and reveal a narrow snout in front view.
 function foxFace(kit, head, young, companion) {
@@ -42,10 +42,10 @@ function foxFace(kit, head, young, companion) {
   );
   const lids = eyes(
     head,
-    [0.034, H(207), U(875)],
-    [0.0038, 0.0068, 0.0066],
+    [0.0319, H(207), U(875)],
+    [0.0041, 0.0068, 0.0066],
     [875, 207, 27, 29],
-    0.0026,
+    0.0032,
     true,
   );
   const pinnae = [
@@ -83,19 +83,30 @@ function foxFace(kit, head, young, companion) {
       ];
     });
     // Black nasal pad, nostril rims and the crease between the jaws.
-    grid(head, 8, 12, 0x231b1a, 3.1, (t, u) => {
+    grid(head, 8, 12, 0x33282a, 3.1, (t, u) => {
       const a = 2 * PI * u,
         w = sin(t * PI);
       return [
         side * (0.006 + 0.0058 * cos(a) * w),
         H(320 + 25 * sin(a) * w),
         U(643 + 41 * t),
-        650 + 30 * t,
-        320 + 23 * sin(a) * w,
-        0.36,
+        null,
+        null,
+        0.9,
       ];
     });
     if (companion) continue;
+    // A tapered orbital fold joins the convex cornea to the cheek.
+    // The near edge of the eye is further inboard than the temporal corner.
+    grid(head, 4, 22, 0x342322, 3, (t, u) => {
+      const a = 2 * PI * u;
+      const w = 0.95 + 0.42 * t;
+      return [
+        side * (0.0321 + 0.0032 * w * cos(a) + 0.00036 * sin(PI * t) - 0.0039 * t * t),
+        H(207) + 0.00685 * w * sin(a), U(875) + 0.00665 * w * cos(a),
+        null, null, 0.67 + 0.38 * sin(PI * t),
+      ];
+    });
     // Recessed nares, with the lateral flare following the nose pad.
     grid(head, 5, 10, 0x110d10, 3, (t, u) => {
       const a = 2 * PI * u;
@@ -140,6 +151,20 @@ function foxFace(kit, head, young, companion) {
       p[0] += cos(a) * (0.00015 + 0.0033 * t);
       p[1] += sin(a) * (0.00015 + 0.0036 * t);
       p[5] = 0.92 + 0.34 * t;
+      return p;
+    });
+  }
+  // Short frost-tipped hairs run outwards over the bridge and temples.
+  for (let i = 0; i < 97; i++) {
+    const a = PI * 0.5 + 0.93 * sin(i * 2.4);
+    const k = 0.314 + (i % 19) * 0.018;
+    grid(head, 2, 1, 0x928580, 1.125, (t, u) => {
+      const b = a + (u - 0.5) * 0.086 * (1 - 0.98 * t) - 0.12 * t * cos(a);
+      const p = skin(k + 0.061 * t, b);
+      const lift = (0.0019 + 0.0006 * sin(7 * i)) * t - 0.00015;
+      p[0] += lift * cos(b);
+      p[1] += lift * sin(b);
+      p[5] *= 0.83 + (0.57 + 0.2 * sin(i)) * t;
       return p;
     });
   }
@@ -266,6 +291,9 @@ function foxWing(kit, spine, s, companion) {
     let changed = false;
     for (let i = 0; i < previous.length; i++) {
       if (i === 3 && !stroke) continue;
+      // Positive reach only unwraps the left wing. Preserve the last
+      // negative value until the right wing has settled after eating.
+      if (i === 10 && s === 1 && groom >= 0 && previous[i] >= 0) continue;
       if (Math.abs(previous[i] - state[i]) < 0.00001) continue;
       changed = true;
       previous[i] = state[i];
@@ -288,7 +316,8 @@ function foxWing(kit, spine, s, companion) {
       s * offset,
       max(0, s * lift) * 0.022,
     );
-    const groomSide = s === -1 ? groom * (1 - walk) : 0;
+    const groomSide = s === -1 ? max(0, groom) * (1 - walk) : 0;
+    const cup = max(0, -groom) * (1 - walk) * (s === -1 ? 1 : 0.79);
     const ax = ankle.x - s * (0.041 + (foldAnchor[3] - 0.041) * fold);
     const ay = ankle.y - (0.011 + 0.02 * cy + 0.006 * cx) * (1 - fold) - foldAnchor[4] * fold;
     const az = ankle.z - 0.048;
@@ -311,9 +340,10 @@ function foxWing(kit, spine, s, companion) {
       // Unwrap the pleats with the wrist. The leading and trailing roots
       // stay on the shoulder and ankle, including on an inclined support.
       const peel = groomSide * wrist;
-      const fx = data[i + 3] + open * 0.066 + peel * (0.084 + 0.018 * t);
-      const fy = data[i + 4] - wrist * (plant * walk - max(0, -s * lift) * 0.023) - 0.021 * peel;
-      const fz = data[i + 5] - 0.042 * peel - wrist * s * offset;
+      const cradle = cup * wrist;
+      const fx = data[i + 3] + open * 0.066 + peel * (0.084 + 0.018 * t) + cradle * 0.027;
+      const fy = data[i + 4] - wrist * (plant * walk - max(0, -s * lift) * 0.023) - 0.021 * peel - 0.039 * cradle;
+      const fz = data[i + 5] - 0.042 * peel - 0.056 * cradle - wrist * s * offset;
       attr.setXYZ(
         j,
         s * (x + (fx - x) * fold) + foot * ax,

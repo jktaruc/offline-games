@@ -1,7 +1,7 @@
 // Small, pooled ground animals and nestlings. Static features at each joint
 // share vertex colours and a draw. Units before the existing prey scale are m.
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { contour, claw } from './anatomy.js?v=efdc41ad6f';
+import { contour, claw, patch } from './anatomy.js?v=90fa890cc6';
 
 function batch() {
   const xyz = [],
@@ -45,18 +45,20 @@ export function nestling(parrot) {
   b.add(
     contour(
       [
-        [-0.035, -0.006, 0.009, 0.011],
+        [-0.035, -0.006, 0.0001, 0.0001],
+        [-0.031,-0.003,.017,.014],
         [-0.021, 0.001, 0.026, 0.024],
         [0.004, 0.002, 0.032, 0.032],
         [0.024, -0.003, 0.024, 0.025],
-        [0.037, -0.012, 0.008, 0.01],
+        [0.037, -0.012, 0.0001, 0.0001],
       ],
-      0.7,
-      16,
+      1.14,
+      20,
     ),
     (x, y, z) => (parrot ? c : y > 0.021 ? 0x755534 : Math.abs(y - 0.003 + z * 0.3) < 0.006 ? 0x402b1b : c),
   );
   for (const s of [-1, 1]) {
+    b.oval(s * .022, .005, -.014, .0065, .007, .008, parrot ? 0xa6a39a : 0x583b27);
     b.oval(s * 0.026, 0.005, -0.014, 0.005, 0.005, 0.005, 0x211709);
     b.oval(s * 0.03, 0.007, -0.016, 0.0012, 0.0012, 0.0012, 0xffeed5);
     if (parrot)
@@ -88,16 +90,36 @@ export function nestling(parrot) {
     b.add(
       contour(
         [
-          [-0.07, -0.007, 0.001, 0.002],
+          [-0.07, -0.007, 0.0001, 0.0001],
           [-0.045, -0.003, 0.009, 0.007],
           [-0.023, -0.004, 0.012, 0.009],
+          [-.015,.001,.001,.001],
         ],
         1,
         10,
       ),
       (_, y) => (y < -0.005 ? 0xc69968 : 0x30221b),
     );
-  return b.mesh();
+  // Lift a few tips above the down. The lower bill opens inside the
+  // hooked maxilla on parrots and extends further in a kingfisher chick.
+  for(let i=0;i<48;i++){
+    const a = i*2.39996;
+    b.add(patch(2,1,(t,u)=>{
+      const p = a + (u-.5)*.16*(1-.99*t);
+      const r = .028+(.004+.0013*Math.cos(13*i))*t;
+      return [r*Math.cos(p), .002+r*Math.sin(p), -.003+(.01+.003*Math.sin(i))*t];
+    }), parrot ? (i%2 ? c : 0xfffbee) : Math.sin(a)>.6 ? 0x6f543b : c);
+  }
+  const head = b.mesh();
+  const lower = batch();
+  lower.add(contour([ [parrot?-.021:-.041,-.004,.001,.001],
+    [parrot?-.016:-.024,-.003,.008,.003],[-.006,-.002,.011,.005],
+    [.005,0,.009,.005]],1,10),(_,y)=>y<-.003 ? (parrot?0x4f4947:0xba925d) : 0x914e36);
+  const jaw=lower.mesh();
+  jaw.position.set(0,-.008,-.026);
+  jaw.name='Lower bill';
+  head.add(jaw);
+  return head;
 }
 
 export function smallPrey(kind) {

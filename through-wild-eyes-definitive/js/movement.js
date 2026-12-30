@@ -1,6 +1,6 @@
-import { observer } from './ronin-wildlife/stance.js?v=efdc41ad6f';
-import { footSupport } from './ronin-wildlife/contact.js?v=efdc41ad6f';
-import { contactFrame } from './ronin-wildlife/contact.js?v=efdc41ad6f';
+import { observer } from './ronin-wildlife/stance.js?v=90fa890cc6';
+import { footSupport } from './ronin-wildlife/contact.js?v=90fa890cc6';
+import { contactFrame } from './ronin-wildlife/contact.js?v=90fa890cc6';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -689,7 +689,7 @@ export class Animal {
     }
     if (sp === 'possum') {
       const mode = this.denned ? 'den' : this.hop && !this.hop.walk ? 'leap' : this.state === 'perch' ? 'branch' : this.state === 'climb' ? 'climb' : 'ground';
-      m.root.rotation.set(mode === 'branch' ? -(this.slope || 0) * 0.8 : 0, this.yaw, 0, 'YXZ');
+      m.root.rotation.set(mode === 'branch' ? this.slope || 0 : 0, this.yaw, 0, 'YXZ');
       const climbV = mode === 'climb' ? this.climbV * Math.sign(this.lastClimbY || 1) : 0;
       return m.pose({ dt, time: this.t, contact: footSupport(this), mode, walk: mode === 'climb' ? 0 : this.walk, climbV, feed: this.feedAnim || 0, call: this.call, look: gaze * 0.6, first: firstPerson });
     }

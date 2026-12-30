@@ -1,5 +1,5 @@
-import { attention, contour, claw } from '../ronin-wildlife/anatomy.js?v=efdc41ad6f';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=efdc41ad6f';
+import { coverts, foldHand, attention, contour, claw } from '../ronin-wildlife/anatomy.js?v=90fa890cc6';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=90fa890cc6';
 // Laughing kookaburra (Dacelo novaeguineae): original procedural model for Through Wild Eyes, in the same style as
 // the other birds (vertex-coloured ellipsoids and feather ribbons, one merged mesh per moving part).
 //
@@ -23,7 +23,7 @@ export function makeKookaburra(detail = 1) {
   const billMat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.4, metalness: 0.05 });
   const C = c => new T.Color(c), mix = (a, b, t) => a.clone().lerp(b, Math.max(0, Math.min(1, t)));
   const cream = C(0xf1ece0), buff = C(0xe2d7c2), bar = C(0x8a6c52), brown = C(0x5c4130), dark = C(0x3a2a1f), cap = C(0x6a5038), stripe = C(0x33241a);
-  const blue = C(0x86aed0), blueD = C(0x5f86ad), rufous = C(0xa65a2c), tailBar = C(0x2a1d16), billTop = C(0x1d1a18), billLow = C(0xd9ccb1), legC = C(0x878774), white = C(0xf4f1ea);
+  const blue = C(0x7298af), blueD = C(0x4a6876), rufous = C(0xa65a2c), tailBar = C(0x2a1d16), billTop = C(0x1d1a18), billLow = C(0xd9ccb1), legC = C(0x878774), white = C(0xf4f1ea);
   const group = (parent, x = 0, y = 0, z = 0) => { const g = new T.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   const batches = new Map();
   function part(parent, geo, tone, mat = material) {
@@ -70,7 +70,16 @@ export function makeKookaburra(detail = 1) {
   part(body,contour(breast,D,28),(_,x,y,z)=>y>.02?belly(x,y,z):mix(cream,bar,.05+.08*sin(163*z+23*y)));
   oval(body, (x, y, z) => mix(mix(blue, brown, 0.35), blueD, 0.3 + 0.3 * sin(x * 120)), 0, 0.048, 0.088, 0.022, 0.011, 0.022);   // rump (mostly hidden by the wings)
   // ---- head: big and pale, a dark brown crown, a dark stripe through the eye; a short thick neck
-  oval(neck, (x, y) => mix(cream, buff, 0.3), 0, 0.0, 0.004, 0.044, 0.042, 0.045);
+  const throat=contour([[-.051,0,.015,.018],[-.029,0,.044,.044],
+    [-.002,.001,.048,.048],[.025,.003,.044,.043],[.045,0,.023,.023]],D,18);
+  throat.rotateX(-pi/2);
+  part(neck,throat,(_,x,y,z)=>mix(cream,buff,.24+z*6));
+  // Narrow nape streaks break up the crown behind the dark eye stripe.
+  if(D>.65) for(let i=-8;i<=8;i++){
+    const x=.0042*i, z=Math.sqrt(.0022-x*x);
+    feather(neck,[x,.028,z-.007],[x*1.22,-.026,z+.005],[1,0,-i*.095],
+      .0039,[0,.003,.007],t=>mix(buff,i%3?cream:bar,.81*t));
+  }
   const headTone = (x, y, z) => { const crown = y > 0.022 + 0.01 * Math.abs(x) * 20 ? 1 : 0; const st = Math.abs(y - .008 + z * .20 + .002*sin(z * 285 + x*72)) < .011 + .002*sin(160*z) && Math.abs(x) > 0.02 && z > -0.045 ? 1 : 0;
     return st ? stripe : crown ? mix(cap, dark, 0.25 + 0.25 * sin(z * 300)) : mix(cream, buff, 0.25 + 0.2 * sin(z * 260 + y * 90)); };
   const skull=[[-.055,0,.017,.016],[-.04,.003,.037,.035],[-.016,.005,.046,.043],
@@ -108,11 +117,11 @@ export function makeKookaburra(detail = 1) {
       t => t < 0.32 ? white : mix(dark, C(0x241911), 0.4 * t)); }                                       // white base, dark tips
     for (let j = 0; j < 12; j++) { const f = j / 11, p = f < 0.6 ? arm : wrist, dx = f * 0.22 - (p === arm ? 0 : 0.14); feather(p, [dx, 0.01, -0.03], [dx + 0.025 + 0.02 * f, 0.01, 0.08 - 0.04 * f], [1, 0, -0.15], 0.016, [0, 0.008, 0], t => mix(brown, blue, f > 0.25 && f < 0.7 && t < 0.6 ? 0.5 : 0.08)); }   // mottled blue on the shoulder
     // folded wing along the flank: brown with blue-spotted shoulders, dark primary tips over the tail base
-    oval(folded, (x, y, z) => z < 0.0 && (sin(x * 300 + z * 280) > 0.55) ? blue : mix(brown, dark, 0.15 + 0.2 * sin(z * 90)), s * 0.058, 0.024, 0.024, 0.02, 0.043, 0.1, -0.08);
+    oval(folded, (x, y, z) => z < 0.0 && (sin(y * 297 + z * 117) * cos(x * 310 - z * 221) > 0.67) ? blue : mix(brown, dark, 0.15 + 0.2 * sin(z * 90)), s * 0.058, 0.024, 0.024, 0.02, 0.043, 0.1, -0.08);
     if(D>.65) for(let row=0;row<3;row++)for(let j=0;j<6;j++){
-      const y=.002+j*.009, z=.023*row-.046;
+      const y=.002+j*.009, z=.024*row-.047+.005*sin(j*4+row);
       feather(folded,[s*.065,y,z],[s*(.076-.002*row),y+.006,z+.058],[0,1,-.1],
-        .007,[s*.006,.002,0],t=>mix(brown,row===0 && j%3!==1 ? blue:bar,t*t));
+        .007,[s*.006,.002,0],t=>mix(brown,(row+j)%3!==1 && row<2 ? blue:bar,t**3));
     }
     for (let j = 0; j < 5; j++) { const f = j / 4; feather(folded, [s * 0.064, -0.012 + f * 0.045, 0.03], [s * (0.05 - 0.012 * f), 0.004 + 0.03 * f, 0.155 - 0.015 * f], [0, 1, 0.15], 0.012, [s * 0.008, 0, 0], t => t > 0.7 ? C(0x241911) : mix(dark, brown, 0.4)); }
     // legs: short and grey-olive; three toes forward, one back
@@ -176,7 +185,6 @@ export function makeKookaburra(detail = 1) {
     jaw.rotation.x = 0.42 * chop + 0.22 * gulp;
     tail.rotation.x = mode === 'fly' ? -0.1 - 0.35 * flare + 0.04 * stroke : mode === 'dive' ? -0.05 : 0.28 - 0.95 * laugh * (0.85 + 0.15 * sin(time * 9)) - 0.5 * Math.max(0, flick) + 0.24 * watch;
     tailFeathers.scale.x = mode === 'fly' ? 1 + 0.6 * flare + 0.2 * (1 - power) : 1;
-    folded.visible = fold > 0.5;
     // legs: hopping on the ground, gripping a branch, tucked in flight, thrown forward to strike or land
     legs.visible = true;
     if (mode === 'fly' || mode === 'dive') {
@@ -194,16 +202,20 @@ export function makeKookaburra(detail = 1) {
     head.rotation.y+=f.groom*1.37;
     head.rotation.x-=.48*f.groom;
     if(mode==='perch') legs.rotation.y=s.contact?.heading||0;
-    const spread = 1 - Math.pow(fold, 1.6);
+    const spread = Math.max(1 - Math.pow(fold, 1.6), .49 * f.stretch);
+    coverts(folded,spread,f.groom*sin(16*time));
+    tailFeathers.scale.x += .35 * f.stretch;
+    head.rotation.x -= .38 * f.resting;
+    neck.rotation.x += .24*f.stretch;
+    head.rotation.y += .83 * f.resting;
     for (const { s: sd, arm, wrist } of wings) {
-      arm.visible = fold < 0.9;
-      arm.scale.x = sd * Math.max(0.06, spread);
       arm.rotation.order = 'YZX';
       // mirrored left wing: negate z and y rotations so both wings beat together (see the cockatoo model)
-      arm.rotation.z = sd * (0.08 + stroke * 0.75 + 0.15 * flare * (1 - dive) - 0.25 * dive);
-      arm.rotation.y = sd * (-fold * 1.2 - 0.06 * power - 0.35 * dive);   // swept back in a dive
+      arm.rotation.z = sd * (0.08 + .58*f.stretch + stroke * 0.75 + 0.15 * flare * (1 - dive) - 0.25 * dive);
+      arm.rotation.y = sd * (-(1-spread) * 1.2 - 0.06 * power - 0.35 * dive);   // swept back in a dive
       wrist.rotation.z = -0.05 + 0.45 * power * sin(beat - 0.9) + 0.1 * flare - 0.2 * dive;
       wrist.rotation.y = -0.05 - 0.14 * power * (1 - cos(beat)) - 0.4 * dive;
+      foldHand(arm,wrist,spread,sd);
     }
     return stroke;
   }

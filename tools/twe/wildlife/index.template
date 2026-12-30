@@ -37,7 +37,7 @@ a{color:#bddeab}
 <label>Lighting<select id="light"><option>Neutral</option><option>Dusk</option><option>Night</option></select></label>
 <label>Surface<select id="surface"><option>Material</option><option>Normals</option><option>Wireframe</option></select></label>
 <label><input id="bones" type="checkbox"> Show joint hierarchy</label>
-<label id="gauge"><input id="branch" type="checkbox"> Branch contact gauge</label>
+<label id="gauge"><input id="branch" type="checkbox"> Branch or trunk gauge</label>
 <label id="radiusLabel">Branch radius (12–45 mm)<input id="radius" type="range" min="12" max="45" value="20"></label>
 <label id="slopeLabel">Slope (−30° to 30°)<input id="slope" type="range" min="-30" max="30" value="0"></label>
 <label>Local photograph or video<input id="photo" type="file" accept="image/*,video/*"></label>

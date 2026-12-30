@@ -20,7 +20,8 @@ function detail(kind) {
         const u = x + 1.7 * sin((y * 2 * PI) / n) + 0.8 * sin(((x + y) * 4 * PI) / n);
         const strand = strands[floor(u + n) % n] * 0.7 + strands[floor(u / 3 + n) % n] * 0.3;
         h = clamp(0.2 + 0.65 * strand + 0.21 * noise + 0.08 * cos(y * 0.49 + u));
-        pigment = 0.61 + 0.62 * h;
+        // Encode the highlight headroom in the same eight bits.
+        pigment = (0.61 + 0.62 * h) / 1.23;
         rough = 0.91 + 0.08 * strand;
       } else {
         const feather = kind === 'feather';
@@ -89,7 +90,7 @@ export function surfaceDetail(material, kind, period) {
         vec3 p=hideP/hidePeriod;
         vec3 layer=texture2D(hideMap,p.yz).rgb*w.x + texture2D(hideMap,p.xz).rgb*w.y
           + texture2D(hideMap,vec2(p.x,-p.y)).rgb*w.z;
-        diffuseColor.rgb*=layer.r*1.085;
+        diffuseColor.rgb*=layer.r*${kind === 'fur' ? '1.33455' : '1.085'};
       `,
         )
         .replace(

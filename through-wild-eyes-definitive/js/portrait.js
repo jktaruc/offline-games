@@ -1,7 +1,7 @@
 // Hero rigs and the lower-detail companion share one local painted atlas.
-import { flyingFox } from './models/painted-flying-fox.js?v=efdc41ad6f';
-import { cockatoo } from './models/painted-cockatoo.js?v=efdc41ad6f';
-import { blackDuck } from './models/painted-duck.js?v=efdc41ad6f';
+import { flyingFox } from './models/painted-flying-fox.js?v=90fa890cc6';
+import { cockatoo } from './models/painted-cockatoo.js?v=90fa890cc6';
+import { blackDuck } from './models/painted-duck.js?v=90fa890cc6';
 
 export function portrait(scene, species) {
   const make = { flyingfox: flyingFox, cockatoo, duck: blackDuck }[species.id];
@@ -19,7 +19,8 @@ export function portrait(scene, species) {
     let stroke;
     if (species.id === 'duck') {
       stroke = draw(s.dt, s.time, s.mode !== 'fly', s.flapping, s.flare, s.roll, s.pitch, s.first, ground, {
-        speed: ground ? s.walk : s.paddle, contact: s.contact, groom:s.groom,
+        speed: ground ? s.walk : s.paddle, contact: s.contact, groom:s.groom, look:s.look,
+        resting:s.resting, stretch:s.stretch, drink:s.drink,
         dip: ground ? 0 : s.feed,
         turn: s.roll,
       });

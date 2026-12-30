@@ -17,12 +17,12 @@ const surfaces = [
 ];
 const clips = {
   flyingfox: 'Hang Feed Groom Fly Glide Bank Dive Brake Crawl Climb',
-  cockatoo: 'Perch Sidle Hop Call Walk Feed Groom Fly Glide Bank Brake',
-  duck: 'Swim Dabble Groom Walk Fly Bank Brake',
-  ibis: 'Ground Feed Groom Walk Perch Fly Glide Bank Brake',
-  possum: 'Ground Groom Walk Run Climb Branch Leap Feed Den',
-  waterdragon: 'Ground Walk Run Swim Climb Bask Call Feed',
-  kookaburra: 'Perch Watch Groom Call Bash Walk Fly Dive Bank Brake',
+  cockatoo: 'Perch Sidle Hop Call Walk Feed Forage Groom Stretch Rest Fly Glide Bank Brake',
+  duck: 'Swim Dabble Drink Groom Stretch Rest Walk Fly Glide Bank Brake',
+  ibis: 'Ground Feed Groom Stretch Rest Walk Perch Fly Glide Bank Brake',
+  possum: 'Ground Groom Stretch Rest Walk Run Climb Descend Branch Leap Feed Den',
+  waterdragon: 'Ground Walk Run Swim Climb Descend Bask Stretch Rest Call Feed',
+  kookaburra: 'Perch Watch Groom Stretch Rest Call Feed Bash Walk Fly Glide Dive Bank Brake',
   duckling: 'Swim Walk',
   chicks: 'Idle Beg',
   nest: 'Idle Beg',
@@ -168,10 +168,14 @@ function make(build, id) {
       (id === 'flyingfox'
         ? ['Hang', 'Feed', 'Groom'].includes($('action').value)
         : ['cockatoo', 'ibis', 'kookaburra'].includes(id) && $('action').value === 'Perch');
-    const radius = +$('radius').value / 1000;
-    gauge.scale.set(radius, 1, radius);
-    gauge.rotation.z = (+$('slope').value * Math.PI) / 180 - Math.PI / 2;
-    gauge.position.y = id === 'flyingfox' ? radius : -radius;
+    const along = id === 'possum' && $('action').value === 'Branch';
+    const trunk = ['possum','waterdragon'].includes(id) && ['Climb','Descend'].includes($('action').value);
+    if ((trunk || along) && $('branch').checked) gauge.visible = true;
+    const radius = trunk ? .22 : +$('radius').value / 1000;
+    gauge.scale.set(radius, along || trunk ? 2.7 : 1, radius);
+    const slope = (+$('slope').value * Math.PI) / 180;
+    gauge.rotation.set(along ? slope - Math.PI/2 : 0, 0, trunk || along ? 0 : slope - Math.PI/2);
+    gauge.position.set(0, trunk ? 0 : id === 'flyingfox' ? radius : -radius, trunk ? -.05-radius : 0);
     const dusk = $('light').selectedIndex;
     key.color.set([0xfff1dc, 0xff9955, 0x92b2eb][dusk]);
     fill.intensity = [1.55, 1.15, 0.62][dusk];
@@ -225,7 +229,7 @@ function advance(dt) {
     action = $('action').value;
   const flying = ['Fly', 'Glide', 'Bank', 'Brake', 'Dive'].includes(action);
   const moving = ['Walk', 'Run', 'Crawl'].includes(action);
-  const mode = flying
+  const mode = action === 'Descend' ? 'climb' : action === 'Forage' ? 'ground' : flying
     ? action === 'Dive' && id === 'kookaburra'
       ? 'dive'
       : 'fly'
@@ -235,7 +239,7 @@ function advance(dt) {
         ? 'swim'
         : action === 'Bask'
           ? 'ground'
-          : ['Feed', 'Groom', 'Call', 'Watch', 'Bash', 'Sidle', 'Hop'].includes(action)
+          : ['Feed', 'Groom', 'Stretch', 'Rest', 'Drink', 'Call', 'Watch', 'Bash', 'Sidle', 'Hop'].includes(action)
             ? clips[id].split(' ')[0].toLowerCase()
             : action.toLowerCase();
   time += dt;
@@ -266,13 +270,16 @@ function advance(dt) {
     walk: moving ? speed || 0.3 : 0,
     crawl: moving ? speed : 0,
     climb: mode === 'climb' ? 0.32 : 0,
-    climbV: mode === 'climb' ? 0.32 : 0,
+    climbV: action === 'Descend' ? -0.32 : mode === 'climb' ? 0.32 : 0,
     call: +['Beg', 'Call'].includes(action),
     chew: +(action === 'Feed'),
     groom: +(action === 'Groom'),
-    feed: +['Feed', 'Dabble'].includes(action),
+    resting: +(action === 'Rest'),
+    stretch: +(action === 'Stretch'),
+    drink: +(action === 'Drink'),
+    feed: +['Feed', 'Forage', 'Dabble'].includes(action),
     look: 0,
-    paddle: 0.45,
+    paddle: action === 'Swim' ? 0.45 : 0,
     phase: time * 6,
     hop: action === 'Hop' ? Math.max(0, Math.sin(time * 5)) : 0,
     sidle: action === 'Sidle' ? 0.22 : 0,
@@ -282,6 +289,8 @@ function advance(dt) {
   };
   for (const { model } of rigs) {
     model.root.position.set(0, 0, 0);
+    if (id === 'possum') model.root.rotation.x = mode === 'branch' ? s.contact?.slope || 0 : 0;
+    if (mode === 'climb' && s.contact) s.contact.trunk = .22;
     model.pose(s);
   }
 }
@@ -348,7 +357,8 @@ function reset() {
   const id = $('species').value;
   $('lod').disabled = !SPECIES[id];
   for (const label of ['gauge', 'radiusLabel', 'slopeLabel'])
-    $(label).hidden = !['flyingfox', 'cockatoo', 'ibis', 'kookaburra'].includes(id);
+    $(label).hidden = !['flyingfox','cockatoo','ibis','kookaburra','possum'].includes(id)
+      && !(id === 'waterdragon' && label === 'gauge');
   rigs = ($('version').selectedIndex === 2 ? builds : [builds[1 - $('version').selectedIndex]]).map((b) =>
     make(b, id),
   );

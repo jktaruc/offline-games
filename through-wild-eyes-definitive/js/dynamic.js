@@ -3,7 +3,7 @@
 // that come from the ecosystem: shelter from a storm, shade on a hot afternoon, picnic scraps, warning the flock about
 // a dog, and new flowering after a storm. A storm warning replaces whatever objective is showing. They never block
 // play. Tap the objective card (or press X) to skip one.
-import { CAMP } from './ambient.js?v=efdc41ad6f';
+import { CAMP } from './ambient.js?v=90fa890cc6';
 
 export class Dynamic {
   constructor(g) { this.g = g; this.cur = null; this.next = 40; this.done = 0; this.pending = null; }

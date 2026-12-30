@@ -1,0 +1,159 @@
+// Serve the previous and candidate Pages trees on separate loopback ports.
+// Measurements include a synchronising readPixels. Use one browser at a time.
+const { chromium } = require('playwright');
+const fs = require('node:fs'),
+  assert = require('node:assert/strict');
+const [, , published, candidate, folder] = process.argv;
+assert(published && candidate && folder, 'Pass previous origin, candidate origin and output folder');
+fs.mkdirSync(folder, { recursive: true });
+const ids = ['flyingfox', 'cockatoo', 'duck', 'ibis', 'possum', 'waterdragon', 'kookaburra'];
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROME_BINARY || '/usr/bin/chromium',
+    args: ['--enable-precise-memory-info', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+  });
+  const session = await browser.newBrowserCDPSession();
+  const processStats = async () =>
+    (await session.send('SystemInfo.getProcessInfo')).processInfo.find((p) => p.type === 'GPU');
+  const cameras = {};
+  try {
+    for (const [label, origin] of [
+      ['before', published],
+      ['after', candidate],
+    ]) {
+      const ctx = await browser.newContext({
+        viewport: { width: 1024, height: 768 },
+        hasTouch: true,
+        isMobile: true,
+        serviceWorkers: 'block',
+      });
+      const page = await ctx.newPage(),
+        errors = [];
+      page.setDefaultTimeout(150000);
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.addInitScript(() => {
+        let seed = 8123;
+        Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      });
+      await page.goto(
+        origin + '/through-wild-eyes-visual-overhaul/?q=low&autostart=1&species=flyingfox',
+        { waitUntil: 'domcontentloaded' },
+      );
+      await page.waitForFunction(() => window.__twe?.started);
+      const run = await page.evaluate(() => {
+        window.g = __twe;
+        g.renderer.setAnimationLoop(null);
+        g.W.P.dyn = false;
+        const gl = g.renderer.getContext(),
+          dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        const pixel = new Uint8Array(4);
+        window.read = () => gl.readPixels(20, 20, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        return {
+          build: TWE.build,
+          bootMs: performance.now(),
+          renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'unavailable',
+          size: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+          runs: [],
+        };
+      });
+      console.log(label, run.build, run.bootMs);
+      const cdp = await ctx.newCDPSession(page);
+      for (const id of ids) {
+        const { camera, image } = await page.evaluate(
+          ({ id, match }) => {
+            g.setSpecies(id, { quiet: true });
+            g.placeAtStart(g.animal);
+            g.rig.set('third');
+            g.rig.pos = null;
+            g.step(5);
+            g.rig.update(0.04, g.animal, g.input.read());
+            g.hud.update(0.12);
+            const cam = g.camera;
+            if (match) {
+              cam.position.fromArray(match.position);
+              cam.quaternion.fromArray(match.rotation);
+              cam.fov = match.fov;
+              cam.updateProjectionMatrix();
+            }
+            g.frame();
+            window.read();
+            return {
+              camera: {
+                position: cam.position.toArray(),
+                rotation: cam.quaternion.toArray(),
+                fov: cam.fov,
+              },
+              image: g.renderer.domElement.toDataURL('image/png').split(',')[1],
+            };
+          },
+          { id, match: cameras[id] },
+        );
+        if (label === 'before') cameras[id] = camera;
+        else assert.deepEqual(camera, cameras[id]);
+        fs.writeFileSync(folder + '/' + label + '-' + id + '.png', Buffer.from(image, 'base64'));
+        await cdp.send('HeapProfiler.collectGarbage');
+        const start = await processStats(),
+          wall = performance.now();
+        const sample = await page.evaluate(async () => {
+          const r = g.renderer,
+            gl = r.getContext(),
+            times = [];
+          const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+          const query = timer && gl.createQuery();
+          let heap = 0,
+            glMs = null;
+          for (let i = 0; i < 15; i++) {
+            await new Promise(requestAnimationFrame);
+            if (i === 3 && query) gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
+            const t = performance.now();
+            g.step(1);
+            g.frame();
+            window.read();
+            if (i >= 3) times.push(performance.now() - t);
+            heap = Math.max(heap, performance.memory.usedJSHeapSize);
+          }
+          if (query) {
+            gl.endQuery(timer.TIME_ELAPSED_EXT);
+            for (let j = 0; j < 25 && !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE); j++)
+              await new Promise((resolve) => setTimeout(resolve, 5));
+            if (
+              gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE) &&
+              !gl.getParameter(timer.GPU_DISJOINT_EXT)
+            )
+              glMs = gl.getQueryParameter(query, gl.QUERY_RESULT) / (times.length * 1e6);
+            gl.deleteQuery(query);
+          }
+          times.sort((a, b) => a - b);
+          const { calls, triangles } = r.info.render;
+          return {
+            calls,
+            triangles,
+            medianMs: +((times[5] + times[6]) / 2).toFixed(2),
+            maxMs: +times[11].toFixed(2),
+            heapMiB: +(heap / 1048576).toFixed(1),
+            ...r.info.memory,
+            glMs,
+            error: gl.getError(),
+            times,
+          };
+        });
+        const end = await processStats();
+        const cores =
+          start && end && start.id === end.id
+            ? ((end.cpuTime - start.cpuTime) * 1000) / (performance.now() - wall)
+            : null;
+        assert(sample.calls > 0 && !sample.error);
+        run.runs.push({ id, camera, cores, ...sample });
+        fs.writeFileSync(folder + '/' + label + '.json', JSON.stringify(run, null, 2));
+        console.log(id, sample.calls, sample.triangles, sample.medianMs, sample.heapMiB);
+      }
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
