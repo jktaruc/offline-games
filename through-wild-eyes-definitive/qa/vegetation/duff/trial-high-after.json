@@ -1,0 +1,121 @@
+{
+  "hour": 8.5,
+  "quality": "high",
+  "build": "2136ab295b",
+  "bootMs": 11559,
+  "views": {
+    "log": {
+      "camera": [
+        109.56,
+        13.1888,
+        168.84
+      ],
+      "fov": 52,
+      "heading": [
+        0.02399630174485479,
+        0.974877324095529,
+        0.17850317347744749,
+        -0.1310534147795893
+      ],
+      "treeLevels": {
+        "hi": 13,
+        "lo": 50,
+        "imp": 249
+      },
+      "times": [
+        1908.5
+      ],
+      "ms": 1908.5,
+      "fps": 0.52,
+      "calls": 273,
+      "triangles": 1350385,
+      "geometries": 136,
+      "textures": 61,
+      "heapMiB": 96,
+      "plants": {
+        "terrain": 87186,
+        "unclipped": 388984,
+        "gaps": 8,
+        "visible": true,
+        "blade": 624,
+        "tussock": 306,
+        "sedge": 0,
+        "distant": 742,
+        "fern": 52,
+        "shrub": 29,
+        "litter": 144,
+        "stick": 21,
+        "stone": 14,
+        "tiles": 25,
+        "limbs": 2,
+        "rebuildMs": 24.7
+      }
+    },
+    "horizon": {
+      "camera": [
+        268,
+        25.427500000000002,
+        266
+      ],
+      "fov": 23,
+      "heading": [
+        0,
+        0.030854734615498508,
+        0,
+        0.9995238793304576
+      ],
+      "treeLevels": {
+        "hi": 5,
+        "lo": 24,
+        "imp": 819
+      },
+      "times": [
+        2693.6
+      ],
+      "ms": 2693.6,
+      "fps": 0.37,
+      "calls": 287,
+      "triangles": 893225,
+      "geometries": 197,
+      "textures": 62,
+      "heapMiB": 96.5,
+      "plants": {
+        "terrain": 61664,
+        "unclipped": 388984,
+        "gaps": 6,
+        "visible": true,
+        "blade": 6,
+        "tussock": 0,
+        "sedge": 0,
+        "distant": 12,
+        "fern": 0,
+        "shrub": 0,
+        "litter": 0,
+        "stick": 0,
+        "stone": 0,
+        "tiles": 6,
+        "limbs": 2,
+        "rebuildMs": 9.9
+      }
+    }
+  },
+  "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "masks": [
+    [
+      0,
+      0,
+      0,
+      0.42745098039215684
+    ],
+    [
+      0,
+      0,
+      0,
+      0.6274509803921569
+    ]
+  ],
+  "terrain": [
+    13.364,
+    4.45
+  ]
+}
