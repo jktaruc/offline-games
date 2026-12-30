@@ -1,6 +1,6 @@
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import DATA, { routePoints } from './corridor-data.js?v=river3';
-import { mergeStatic } from '../../through-wild-eyes-v3/js/perf.js?v=fa32d10383';
+import DATA, { routePoints } from './corridor-data.js?v=river4';
+import { mergeStatic } from '../../through-wild-eyes-v3/js/perf.js?v=002c766d83';
 
 const { Vector3: V } = T;
 const mat = (color, opts = {}) => new T.MeshStandardMaterial({color, roughness: .83, ...opts});

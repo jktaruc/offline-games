@@ -286,7 +286,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #topR{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
 #mapWrap{padding:4px}#mini{display:block;width:118px;height:118px;border-radius:10px}
 .tb{display:flex;gap:6px}.sb{width:44px;height:44px;border-radius:12px;font-size:calc(12px*var(--ts,1));font-weight:800}
-#bVision{width:auto;min-width:44px;padding:0 6px}#bVision.on{background:#9fd3ff;color:#10202a}
+@media (max-height:480px){#tb2{position:absolute;top:0;right:calc(100% + 6px);flex-direction:column;align-items:flex-end}}
+#bVision,#bAuto{width:auto;min-width:44px;padding:0 6px}#bVision.on{background:#9fd3ff;color:#10202a}#bAuto.on{background:var(--acc);color:#1d2a12}
 #fps{position:fixed;left:10px;bottom:4px;font-size:10px;opacity:.45;z-index:4;pointer-events:none}
 #tip{position:fixed;left:50%;top:max(132px,calc(env(safe-area-inset-top) + 122px));transform:translateX(-50%);width:min(440px,calc(100vw - 24px));z-index:12;padding:12px 14px;display:none;text-align:left}#tip.on{display:block}#tip b{font-size:calc(16px*var(--ts,1))}#tip p{margin:6px 0 10px;font-size:calc(14px*var(--ts,1));line-height:1.45}#tip .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}#tip .btn{min-height:44px}
 #toast{position:fixed;left:50%;top:max(84px,calc(env(safe-area-inset-top) + 74px));transform:translate(-50%,-10px);opacity:0;z-index:9;padding:8px 16px;border-radius:99px;background:var(--acc);color:#1d2a12;font-weight:700;transition:.25s;pointer-events:none;max-width:86vw;text-align:center}
@@ -402,7 +403,8 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 <div id="obj" class="panel" hidden><div id="objHead"></div><div id="objText"></div><div id="objNav"><span id="objArrow">▲</span><span id="objDist"></span></div></div>
 <div id="topR">
   <div class="panel" id="mapWrap"><canvas id="mini" aria-label="Minimap"></canvas></div>
-  <div class="tb"><button class="sb panel" id="bVision" aria-label="Animal vision" aria-pressed="false" hidden>Vision</button><button class="sb panel" id="bCam" aria-label="Change camera">Cam</button><button class="sb panel" id="bPhoto" aria-label="Photo mode">Photo</button><button class="sb panel" id="bMenu" aria-label="Menu">Menu</button></div>
+  <div class="tb"><button class="sb panel" id="bCam" aria-label="Change camera">Cam</button><button class="sb panel" id="bPhoto" aria-label="Photo mode">Photo</button><button class="sb panel" id="bMenu" aria-label="Menu">Menu</button></div>
+  <div class="tb" id="tb2"><button class="sb panel" id="bAuto" aria-label="Autopilot" aria-pressed="false" hidden>Auto</button><button class="sb panel" id="bVision" aria-label="Animal vision" aria-pressed="false" hidden>Vision</button></div>
 </div>
 <div id="labBar" class="panel" hidden><span id="labTxt"></span></div>
 <div id="toast" role="status"></div>
@@ -455,7 +457,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
     <label for="qText">Text size</label><select id="qText"><option value="normal">Normal</option><option value="large">Large</option><option value="larger">Larger</option></select>
     <label for="qTips">Tips for each animal and mode</label><button class="btn" id="qTips" type="button">Show tips again</button>
   </div>
-  <p class="small">Keyboard: WASD or arrows to steer (W climbs, S dives), Space to take off or flap, E to perch or hang (or feed and drink when you can), Q to land on the ground or hop or climb, F to use your senses, G to switch animal vision on or off (flying-fox), R to call, C to change camera, V for animal-eye view, P for photo mode, T for time, M or Esc for this menu. Gamepad: left stick, right stick to look, A flap, B land, X secondary, Y camera.</p>
+  <p class="small">Keyboard: WASD or arrows to steer (W climbs, S dives), Space to take off or flap, E to perch or hang (or feed and drink when you can), Q to land on the ground or hop or climb, F to use your senses, G to switch animal vision on or off (flying-fox), O to switch the autopilot on or off (Free Roam, Sandbox and Discovery), R to call, C to change camera, V for animal-eye view, P for photo mode, T for time, M or Esc for this menu. Gamepad: left stick, right stick to look, A flap, B land, X secondary, Y camera.</p>
   <h3>Sound</h3>
   <div class="set">
     <label for="a_master">Master</label><input type="range" id="a_master" min="0" max="1" step="0.05">
@@ -482,7 +484,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='fa32d10383'; var $=function(i){return document.getElementById(i)};
+  var BUILD='002c766d83'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};

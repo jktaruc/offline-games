@@ -26,6 +26,18 @@ All are in `docs/`:
 - DEVELOPMENT_ROADMAP
 - ANIMAL_SENSES (research behind the animal vision views)
 
+## Riverfront
+
+The map continues east past the park, down the river to the city and the white-lattice museum (`js/riverfront.js`,
+`js/riverfront-data.js`, Phase 10). The geometry is OpenStreetMap data: river outlines and selected ways from
+[the local OSM map export](https://www.openstreetmap.org/export#map=17/-33.8123/151.0048), retrieved 30 December 2026
+Australia/Sydney; © OpenStreetMap contributors, ODbL. It carries source way IDs (including museum footprint 907626857, building
+parts 1415865381–1415865383, and the river crossings). Projection matches the park: longitude origin 150.995, latitude origin
+−33.81; east scale 111320 × cos(33.81°), south scale 110950. Ground heights past the park's terrain (x > 895 m), bridge decks,
+facade details, the non-museum skyline and the planting are simplified, not a survey. The data and builder were adapted from
+the River to the City preview (`../through-wild-eyes-powerhouse/`); each game keeps its own copy. In the game the places are
+described ("The white lattice on the river", "The city by the river"), not named.
+
 ## Layout
 
 | Path | Contents |

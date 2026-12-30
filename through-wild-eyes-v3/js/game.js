@@ -1,41 +1,43 @@
 // Through Wild Eyes (v3 build). The world is the shared park build in ../parramatta-park-v3/js/park.js; everything
 // here is wildlife gameplay. In-game text never names the park.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { mergeStatic } from './perf.js?v=fa32d10383';
+import { mergeStatic } from './perf.js?v=002c766d83';
 import { loadPark, ParkLife, autoPreset, GRAPHICS } from '../../parramatta-park-v3/js/park.js';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 import { Ambience } from '../../parramatta-park-v3/js/audio.js';
 import { PRESETS } from '../../parramatta-park-v3/js/sun.js';
-import { SPECIES, PLAYABLE } from './species.js?v=fa32d10383';
-import { Animal } from './movement.js?v=fa32d10383';
-import { BranchIndex } from './sites.js?v=fa32d10383';
-import { CameraRig, VIEWS } from './camera.js?v=fa32d10383';
-import { Input } from './input.js?v=fa32d10383';
-import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=fa32d10383';
-import { Voices } from './sound.js?v=fa32d10383';
-import { Camp, Flock, CAMP } from './ambient.js?v=fa32d10383';
-import { FlightLab } from './lab.js?v=fa32d10383';
-import { HUD } from './hud.js?v=fa32d10383';
-import { Clock } from './clock.js?v=fa32d10383';
-import { Needs, INTENSITY } from './needs.js?v=fa32d10383';
-import { Resources, FOOD } from './resources.js?v=fa32d10383';
-import { sense, SENSE } from './senses.js?v=fa32d10383';
-import { Vision, VISION } from './vision.js?v=fa32d10383';
-import { Story, STORIES } from './story.js?v=fa32d10383';
-import { placeName, PLACE_NAMES } from './places.js?v=fa32d10383';
-import { LIFE } from './life.js?v=fa32d10383';
-import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=fa32d10383';
-import { Dynamic } from './dynamic.js?v=fa32d10383';
-import { Follower } from './companions.js?v=fa32d10383';
-import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=fa32d10383';
-import { Ecology } from './ecology.js?v=fa32d10383';
-import { WaterFX, LeafFX } from './waterfx.js?v=fa32d10383';
-import { DuckFlock, waterNear } from './ducks.js?v=fa32d10383';
-import { IbisFlock } from './ibises.js?v=fa32d10383';
-import { PossumNeighbours } from './possums.js?v=fa32d10383';
-import { DragonNeighbours, inSun } from './dragons.js?v=fa32d10383';
-import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from './kookaburras.js?v=fa32d10383';
-import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from './modes.js?v=fa32d10383';
+import { SPECIES, PLAYABLE } from './species.js?v=002c766d83';
+import { Animal } from './movement.js?v=002c766d83';
+import { BranchIndex } from './sites.js?v=002c766d83';
+import { CameraRig, VIEWS } from './camera.js?v=002c766d83';
+import { Input } from './input.js?v=002c766d83';
+import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=002c766d83';
+import { Voices } from './sound.js?v=002c766d83';
+import { Camp, Flock, CAMP } from './ambient.js?v=002c766d83';
+import { FlightLab } from './lab.js?v=002c766d83';
+import { HUD } from './hud.js?v=002c766d83';
+import { Clock } from './clock.js?v=002c766d83';
+import { Needs, INTENSITY } from './needs.js?v=002c766d83';
+import { Resources, FOOD } from './resources.js?v=002c766d83';
+import { sense, SENSE } from './senses.js?v=002c766d83';
+import { Vision, VISION } from './vision.js?v=002c766d83';
+import { addRiverfront } from './riverfront.js?v=002c766d83';
+import { Autopilot, AUTOPILOT_MODES } from './autopilot.js?v=002c766d83';
+import { Story, STORIES } from './story.js?v=002c766d83';
+import { placeName, PLACE_NAMES } from './places.js?v=002c766d83';
+import { LIFE } from './life.js?v=002c766d83';
+import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=002c766d83';
+import { Dynamic } from './dynamic.js?v=002c766d83';
+import { Follower } from './companions.js?v=002c766d83';
+import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=002c766d83';
+import { Ecology } from './ecology.js?v=002c766d83';
+import { WaterFX, LeafFX } from './waterfx.js?v=002c766d83';
+import { DuckFlock, waterNear } from './ducks.js?v=002c766d83';
+import { IbisFlock } from './ibises.js?v=002c766d83';
+import { PossumNeighbours } from './possums.js?v=002c766d83';
+import { DragonNeighbours, inSun } from './dragons.js?v=002c766d83';
+import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from './kookaburras.js?v=002c766d83';
+import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from './modes.js?v=002c766d83';
 
 const $ = id => document.getElementById(id), UI = window.TWE;
 const START = { cockatoo: { x: 300, z: 244, h: 12, yaw: 1.3 }, flyingfox: { x: CAMP.x, z: CAMP.z, h: 12, yaw: 2.4 }, duck: { x: 300, z: 112, yaw: 1.6 }, ibis: { x: 336, z: 214, yaw: 2.2 }, possum: { x: 110, z: 165, yaw: 0 }, waterdragon: { x: 70, z: 92, yaw: 0 }, kookaburra: { x: 225, z: 340, h: 7, yaw: 0 } };
@@ -49,6 +51,7 @@ const FLOCK_HOME = { x: 290, z: 236 };
 const WEATHER = { changing: { s: 0.9, w: 1.4 }, calm: { s: 0.6, w: 0.4 }, breezy: { s: 1.3, w: 2.2 }, windy: { s: 2.3, w: 4.5 } };
 const FLOCK_N = { low: 2, medium: 3, high: 5, ultra: 6 };
 const daySeed = () => Math.floor(Date.now() / 86400000);
+const AP_KEEP = ['camera', 'first', 'vision', 'photo', 'escape', 'menu', 'time', 'hideui', 'primary-up'];   // these leave the autopilot on
 
 export async function boot(opts = {}) {
   const g = new Game(opts); window.__twe = g;
@@ -66,6 +69,7 @@ class Game {
   async init() {
     const W = this.W = await loadPark({ base: '../parramatta-park-v3/', build: this.opts.build, preset: this.presetName, canvas: $('c'), ui: UI,
       onContextLost: () => { this.lost = true; $('glLost').classList.add('on'); this.persist(); } });
+    this.riverfront = addRiverfront(W);                          // Phase 10: the map continues down the river to the city (before the world reads W.H)
     this.scene = W.scene; this.camera = W.camera; this.renderer = W.renderer; this.pr = W.pr;
     UI.status('Placing wildlife…');
     const branches = this.branches = new BranchIndex(W);
@@ -79,6 +83,7 @@ class Game {
     this.flock = new Flock(this.env, this.scene, SPECIES.cockatoo, FLOCK_N[this.presetName] ?? 3, { ...FLOCK_HOME }, daySeed());
     // ducks (Phase 6): water effects, the AI ducks on the river (they replace the shared park's placeholder ducks)
     this.fx = new WaterFX(this.scene, W.waterLevel); this.leafFx = new LeafFX(this.scene);
+    this.autopilot = new Autopilot(this);                        // Phase 10: Free Roam autopilot (the animal goes about its life)
     this.vision = new Vision(this);                              // Phase 10: animal vision (a filter over the finished frame)
     this.duckHome = waterNear(this.env, START.duck.x, START.duck.z, 160) || { x: START.duck.x, z: START.duck.z };
     this.ducks = new DuckFlock(this.env, this.scene, SPECIES.duck, DUCK_N[this.presetName] ?? 3, this.duckHome, this.fx);
@@ -361,6 +366,8 @@ class Game {
   /* ------------------------------------------------ input actions */
   onAction(a, d) {
     if (!this.started) return;
+    if (a === 'autopilot') return this.setAutopilot(!this.autopilot.on);
+    if (this.autopilot.on && !this._apAct && !AP_KEEP.includes(a)) this.setAutopilot(false);      // pressing an action takes the controls back
     const an = this.animal;
     if (a === 'menu' || (a === 'escape' && !this.photo)) { $('menu').classList.contains('on') ? this.hud.closeMenu() : this.hud.openMenu(); return; }
     if (a === 'escape' && this.photo) return this.setPhoto(false);
@@ -684,7 +691,7 @@ class Game {
     const I = this.input.read(), a = this.animal;
     this.updateWind();
     if (this.bench) this.benchStep(dt, I);
-    if (!this.paused && !this.photo) this.journeyDrive(I);
+    if (!this.paused && !this.photo) { this.journeyDrive(I); this.autoDrive(I, dt); }
     if (!this.paused && !this.photo && !this.blackout) this.simulate(dt, I);
     this.rig.update(dt, a, I); this.input.consume();
     wind.time.value = this.t; this.W.water.userData.uniforms.time.value = this.t;
@@ -1057,9 +1064,18 @@ class Game {
     $('labAgain').onclick = () => { $('labEnd').classList.remove('on'); this.lab.start(this.animal); };
     $('labFree').onclick = () => { $('labEnd').classList.remove('on'); this.setMode('free'); };
   }
+  // Free Roam autopilot (Phase 10): steering or flapping yourself takes the controls back
+  autoDrive(I, dt) { const A = this.autopilot; if (!A?.on || this.blackout) return; if (Math.abs(I.x) > 0.3 || Math.abs(I.y) > 0.3 || I.flap) return this.setAutopilot(false); A.drive(I, dt); }
+  setAutopilot(on) {
+    const A = this.autopilot, T = this.save.tutorials;
+    if (on && !A.start()) { this.hud.toast('The autopilot works in Free Roam, Sandbox and Discovery', 2200); return; }
+    if (!on && !A.on) return; if (!on) A.stop(); document.body.classList.toggle('freeauto', A.on);
+    if (on && !T.autopilot) { T.autopilot = true; this.hud.toast('Autopilot: your animal goes about its life on its own. Steer or press any action to take over.', 5200); }
+    else this.hud.toast(on ? 'Autopilot on' : 'You have the controls', 1400);
+  }
   // Scenic Journey: steering or flapping yourself takes the controls back from the autopilot
   journeyDrive(I) { const J = this.journey; if (!J) return; if (J.auto && (Math.abs(I.x) > 0.3 || Math.abs(I.y) > 0.3 || I.flap)) this.setAuto(false); J.pilot(I); }
-  step(n = 30, dt = 1 / 30) { for (let i = 0; i < n; i++) { this.t += dt; const I = this.input.read(); this.journeyDrive(I); this.simulate(dt, I); this.rig.update(dt, this.animal, I); this.input.consume(); } }
+  step(n = 30, dt = 1 / 30) { for (let i = 0; i < n; i++) { this.t += dt; const I = this.input.read(); this.journeyDrive(I); this.autoDrive(I, dt); this.simulate(dt, I); this.rig.update(dt, this.animal, I); this.input.consume(); } }
 
   /* ------------------------------------------------ benchmark: autopilot both animals round the Flight Lab course */
   startBench() {

@@ -118,6 +118,7 @@ These follow DEVELOPMENT_ROADMAP.md:
 | Look and zoom | mouse drag, wheel | drag right side, pinch | right stick |
 | Camera, animal-eye view, photo, time, menu | C, V, P, T, M or Esc | Cam, Photo, Menu | Y, Select, Start |
 | Animal vision (flying-fox so far): the view filtered towards what the animal sees | G | Vision | — |
+| Autopilot (Free Roam, Sandbox, Discovery): the animal goes about its life; steer or press an action to take over | O | Auto | — |
 
 Only actions that apply to the current animal and state are shown.
 

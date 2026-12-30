@@ -8,6 +8,7 @@ export const PLACE_NAMES = {
 export const CAMP_NAME = 'The colony’s camp';
 export function placeName(landmarks, x, z, camp) {
   if (camp && Math.hypot(x - camp.x, z - camp.z) < camp.r) return CAMP_NAME;
+  if (x > 900) return Math.hypot(x - 1045, z - 195) < 110 ? 'The white lattice on the river' : 'The city by the river';   // Phase 10: the riverfront
   let best = null, bd = 1e9;
   for (const l of landmarks) { const d = Math.hypot(l.x - x, l.z - z); if (d < l.r * 1.6 && d < bd) { bd = d; best = l; } }
   return best ? PLACE_NAMES[best.id] || 'The park' : null;

@@ -77,6 +77,7 @@ KOOKA_JS = (HERE / 'kookaburra_script.js').read_text()
 MODES_JS = (HERE / 'modes_script.js').read_text()
 PH9_JS = (HERE / 'phase9_script.js').read_text()
 VISION_JS = (HERE / 'vision_script.js').read_text()
+AUTO_JS = (HERE / 'autopilot_script.js').read_text()
 # daily course targets and medal times for a handful of dates (the same at every graphics preset since Phase 9)
 DAILY_FP_JS = """(() => { const g = window.__twe, P = ['cockatoo','flyingfox','duck','ibis','possum','waterdragon','kookaburra'], r = []; let n = 0;
   for (let i = 0; i < 90 && n < 6; i++) { const k = g.M.dateKey(new Date(2027, 0, 1 + i)), d = g.M.dailyDef(k, P); if (d.kind !== 'course') continue; n++; document.getElementById('summary')?.classList.remove('on'); g.setMode('daily', { def: d }); g.step(2);
@@ -430,6 +431,15 @@ async def main():
                 record('animals without a vision view: no Vision button and an unfiltered frame, even with the setting on', pv.get('other') == {'hidden': True, 'filtered': False}, pv.get('other'))
                 await pg.evaluate("(()=>{const g=window.__twe,S=g.save.settings;g.setSpecies('flyingfox',{quiet:true});S.time='dusk';g.setMode('free');g.applyModeRules();S.vision=true;g.step(30);g.W.render(0);})()"); await pg.screenshot(path=str(OUT / 'vision_flyingfox.png'))
                 await pg.evaluate("(()=>{const g=window.__twe,S=g.save.settings;S.vision=false;S.time=null;g.setSpecies('cockatoo',{quiet:true});g.setMode('free');document.getElementById('summary').classList.remove('on');})()")
+                # ---- Phase 10: Free Roam autopilot and the riverfront
+                ap = await pg.evaluate(AUTO_JS)
+                if ap.get('err'): record('Phase 10 autopilot and riverfront checks ran without errors', False, ap['err'])
+                AC, AF, AP, AI, AT, RF = (ap.get(k, {}) for k in ('cockatoo', 'flyingfox', 'possumDay', 'ibisNight', 'takeover', 'riverfront'))
+                record(f"autopilot, cockatoo: on its own for 60 s it fed {AC.get('feeds')} times and flew {AC.get('path')} m ({', '.join(AC.get('acts', [])[:5])})", AC.get('started') and AC.get('stillOn') and (AC.get('feeds') or 0) >= 1 and (AC.get('path') or 0) > 60 and len(AC.get('acts', [])) >= 3, AC)
+                record(f"autopilot, flying-fox at dusk: skims the river for a drink, then heads for food ({', '.join(AF.get('acts', [])[:4])})", AF.get('stillOn') and AF.get('skimmed') and (AF.get('path') or 0) > 60, AF)
+                record('autopilot, possum at midday: asleep in a hollow; ibis at night: roosting in the colony tree', AP.get('denned') and AI.get('tree') == AI.get('roostTree'), [AP.get('acts'), AI.get('acts'), AI.get('tree'), AI.get('roostTree')])
+                record('autopilot: the Auto button and O switch it on, the status card says what the animal is doing, the camera and Vision keep it on, steering or an action takes over, and it switches off (and hides) outside Free Roam, Sandbox and Discovery', all(AT.get(k) for k in ('button', 'on', 'status', 'keptOnCameraAndVision', 'steerTakesOver', 'keyO', 'actionTakesOver', 'offInCareer')), AT)
+                record(f"riverfront: the map continues east to the city ({RF.get('meshes')} meshes), the ground meets the park's terrain without a step ({RF.get('seam')} m), the museum's roof stands {RF.get('museumRoof')} m up, and the places are named without naming them", (RF.get('meshes') or 0) >= 15 and float(RF.get('seam') or 9) < 0.5 and (RF.get('groundEast') or 0) > 0 and (RF.get('museumRoof') or 0) > 20 and RF.get('placeMuseum') == 'The white lattice on the river' and RF.get('placeCity') == 'The city by the river', RF)
                 daily_fp['medium'] = await pg.evaluate(DAILY_FP_JS)
                 bundle = await pg.evaluate("fetch('../parramatta-park-v3/js/vendor/three-bundle.min.js').then(r=>r.text()).then(t=>t.includes('static{'))")
                 record('Safari 15 compatibility: the 3D engine has no class static blocks (needed Safari 16.4)', not bundle, bundle)

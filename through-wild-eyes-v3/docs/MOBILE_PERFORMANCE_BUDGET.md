@@ -122,6 +122,19 @@ for the GPU (headless Chromium, software rendering). Off is the mean of a run be
 The pass costs one framebuffer copy and one full-screen shader with two texture reads. On a real GPU it should cost a
 smaller share, but that has not been measured; dynamic resolution lowers the pixel ratio if the frame rate drops.
 
+## Phase 10: riverfront cost (emulated)
+
+Same timing method. Looking east from the lawns, the riverfront adds nothing (it is beyond the view): Low 136 draw calls either
+way, Medium 152. At the riverfront itself (a flying-fox 40 m up beside the museum):
+
+| Preset | Without (calls / triangles / ms) | With (calls / triangles / ms) |
+|---|---|---|
+| Low | 67 / 160k / 29.6 | 87 / 214k / 72.8 |
+| Medium | 101 / 305k / 47.6 | 121 / 359k / 100.7 |
+
+The time roughly doubles because the buildings fill the screen where the view without them is mostly sky; the software
+renderer pays for every pixel. A real GPU should pay less for large flat walls, but that has not been measured.
+
 ## Loading
 
 Through Wild Eyes downloads its own code (about 120 KB) plus the shared v3 world. The world is about 12.6 MB for all

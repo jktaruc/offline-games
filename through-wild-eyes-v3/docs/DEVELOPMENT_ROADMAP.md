@@ -534,6 +534,33 @@ is the grey-headed flying-fox's (`js/vision.js`, the Vision button or G; remembe
 Next views, in the order of the research: cockatoo (ultraviolet false colour), kookaburra (movement), ibis (remote touch),
 duck (near-360° panorama), possum (scent trails, whiskers), water dragon.
 
+## Phase 10, part 2: Free Roam autopilot (done)
+
+The Auto button (or O) hands the animal over in Free Roam, Sandbox and Discovery (`js/autopilot.js`). It chooses what to do
+next from the time of day and the needs (or a steady round of feeding, drinking and resting when needs are off), and drives
+the same controls a player uses, so it flies, walks, swims and climbs with the real movement. Steering, flapping or pressing an
+action takes the controls back; the camera, Vision, photo and menu keep it on. The status card says what it is doing.
+
+- **Cockatoo:** gum nuts in the trees, seeds on the lawns, a drink at the river, rests in a gum; roosts at night.
+- **Flying-fox:** out from dusk: blossom and figs, a low skim over the nearest river for a drink; back to the camp before dawn.
+- **Duck:** dabbles for water plants, grazes, floats and preens; rests on the water at night.
+- **Ibis:** probes lawns and shallows (croaks to claim contested food), drinks while wading; roosts in the colony tree at night.
+- **Kookaburra:** hunting perches, watches, pounces and steers the pounce, bashes and swallows on a perch, laughs; roosts at night.
+- **Possum:** at night leaves the hollow, climbs to leaves and blossom; at dawn climbs into a free hollow to sleep.
+- **Water dragon:** basks when cold, cools off in the river when hot, snaps up insects and yabbies; rests at night.
+- **Danger:** a dog close by (or a person right beside a grounded animal) sends a flyer away.
+
+Two minutes unattended per animal (emulated): cockatoo 13 feeds, ibis 10, duck 8, kookaburra 8, water dragon 7, possum 4,
+flying-fox 3 (plus a skim); every animal stayed on autopilot. Generators run one step per frame; the planner costs no draw calls.
+
+## Phase 10, part 3: the riverfront (done)
+
+The map continues east past the park, down the river to the city and the white-lattice museum, from OpenStreetMap data (see the
+README, "Riverfront"): ground from x 895 m to 1,235 m, 40 buildings (the tallest 177 m), 36 paths, 5 bridges and crossings, a
+lit forecourt and planting. Roofs are flight colliders and can be landed on; the minimap reaches the museum; places are described,
+not named. Path and bridge ribbons are batched into one mesh per material (21 meshes in all). Cost (emulated): nothing from inside
+the park (it is beyond the view); at the riverfront +20 draw calls and +54k triangles on Low.
+
 ## Next
 
 - **Phase 10 (public beta):** description, screenshots, trailer, control guide, known limitations, credits, licences and save notes.

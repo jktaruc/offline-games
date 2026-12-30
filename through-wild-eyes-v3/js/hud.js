@@ -1,16 +1,17 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=fa32d10383';
-import { CAMP } from './ambient.js?v=fa32d10383';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=fa32d10383';
-import { SENSE } from './senses.js?v=fa32d10383';
-import { VISION } from './vision.js?v=fa32d10383';
-import { FOOD, eats } from './resources.js?v=fa32d10383';
-import { LIFE } from './life.js?v=fa32d10383';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=fa32d10383';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=fa32d10383';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=fa32d10383';
-import { PLACE_NAMES } from './places.js?v=fa32d10383';
+import { SPECIES } from './species.js?v=002c766d83';
+import { CAMP } from './ambient.js?v=002c766d83';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=002c766d83';
+import { SENSE } from './senses.js?v=002c766d83';
+import { VISION } from './vision.js?v=002c766d83';
+import { AUTOPILOT_MODES } from './autopilot.js?v=002c766d83';
+import { FOOD, eats } from './resources.js?v=002c766d83';
+import { LIFE } from './life.js?v=002c766d83';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=002c766d83';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=002c766d83';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=002c766d83';
+import { PLACE_NAMES } from './places.js?v=002c766d83';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -49,6 +50,8 @@ export class HUD {
     const ba = $('bAlt'); ba.hidden = !alt; if (alt) ba.querySelector('span').textContent = alt.label;
     $('bCall').querySelector('span').textContent = sp.calls === 'screech' ? 'Screech' : 'Call';
     const bv = $('bVision'), vOn = !!VISION[sp.id] && !!g.save.settings.vision, vKey = (VISION[sp.id] ? 1 : 0) + (vOn ? 2 : 0);
+    const ba2 = $('bAuto'), aOk = AUTOPILOT_MODES.includes(g.mode) && !g.journey, aOn = !!g.autopilot?.on, aKey = (aOk ? 1 : 0) + (aOn ? 2 : 0);
+    if (ba2 && ba2._k !== aKey) { ba2._k = aKey; ba2.hidden = !aOk; ba2.classList.toggle('on', aOn); ba2.setAttribute('aria-pressed', String(aOn)); }
     if (bv && bv._k !== vKey) { bv._k = vKey; bv.hidden = !VISION[sp.id]; bv.classList.toggle('on', vOn); bv.setAttribute('aria-pressed', String(vOn)); }
     $('bSense').querySelector('span').textContent = SENSE[sp.id].label; $('bSense').classList.toggle('dim', g.t < (g.senseReady || 0));
     // status
@@ -71,7 +74,8 @@ export class HUD {
     // objective card + guidance arrow
     const st = g.story, ob = $('obj');
     ob.classList.toggle('opt', !st && !!g.dyn?.cur);
-    if (st && !st.done) { ob.hidden = false; $('objHead').textContent = g.mode === 'life' ? `${LIFE[sp.id].stages[st.def.stage]} · ${st.def.title} · ${st.i + 1}/${st.total}` : `${st.def.title} · ${st.i + 1}/${st.total}`; $('objText').textContent = st.step.text;
+    if (g.autopilot?.on) { ob.hidden = false; ob.classList.remove('opt'); $('objHead').textContent = 'Autopilot · steer to take over'; const tx = g.autopilot.text || 'Deciding what to do'; if ($('objText').textContent !== tx) $('objText').textContent = tx; $('objNav').hidden = true; }
+    else if (st && !st.done) { ob.hidden = false; $('objHead').textContent = g.mode === 'life' ? `${LIFE[sp.id].stages[st.def.stage]} · ${st.def.title} · ${st.i + 1}/${st.total}` : `${st.def.title} · ${st.i + 1}/${st.total}`; $('objText').textContent = st.step.text;
       const tg = g.objTarget; $('objNav').hidden = !tg;
       if (tg) { const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; } }
     else if (g.run) { ob.hidden = false; ob.classList.remove('opt'); $('objHead').textContent = `${g.run.def.daily ? 'Daily Challenge' : 'Wildlife Career'} · ${g.run.def.title}`; $('objText').textContent = g.run.text(); this.nav(g.objTarget); }
@@ -161,13 +165,15 @@ export class HUD {
   drawMap() {
     const g = this.g, c = $('mini'), dpr = Math.min(2, devicePixelRatio || 1), W = c.clientWidth * dpr, H = c.clientHeight * dpr; if (!W) return;
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; this.bg = null; }
-    const view = { x0: -440, z0: -820, x1: 700, z1: 960 }, s = Math.min(W / (view.x1 - view.x0), H / (view.z1 - view.z0)), ox = (W - (view.x1 - view.x0) * s) / 2, oz = (H - (view.z1 - view.z0) * s) / 2;
+    const RF = g.riverfront?.userData?.data, view = { x0: -440, z0: -820, x1: RF ? 1250 : 700, z1: 960 }, s = Math.min(W / (view.x1 - view.x0), H / (view.z1 - view.z0)), ox = (W - (view.x1 - view.x0) * s) / 2, oz = (H - (view.z1 - view.z0) * s) / 2;
     const P = (x, z) => [ox + (x - view.x0) * s, oz + (z - view.z0) * s]; const x = c.getContext('2d');
     if (!this.bg) { const b = document.createElement('canvas'); b.width = W; b.height = H; const q = b.getContext('2d'), D = g.W.data.V1;
       q.fillStyle = '#d8d3c4'; q.fillRect(0, 0, W, H); const poly = (pts, f) => { q.beginPath(); pts.forEach((p, i) => { const [u, v] = P(p[0], p[1]); i ? q.lineTo(u, v) : q.moveTo(u, v); }); q.fillStyle = f; q.fill(); };
       D.park.forEach(p => poly(p, '#a9c48a')); D.water.forEach(p => poly(p, '#6f9aa6'));
       q.strokeStyle = '#6f9aa6'; q.lineWidth = 4 * dpr; q.beginPath(); D.river.forEach((p, i) => { const [u, v] = P(p[0], p[1]); i ? q.lineTo(u, v) : q.moveTo(u, v); }); q.stroke();
-      D.buildings.forEach(b => poly(b[0], '#8f8f97')); this.bg = b; }
+      D.buildings.forEach(b => poly(b[0], '#8f8f97'));
+      if (RF) { RF.water.forEach(p => poly(p, '#6f9aa6')); RF.buildings.forEach(b => poly(b[2], b[0] === 1415865381 || b[0] === 1415865382 || b[0] === 1415865383 ? '#e9e4d8' : '#8f8f97')); }   // Phase 10: the riverfront
+      this.bg = b; }
     x.drawImage(this.bg, 0, 0);
     const [cx, cz] = P(CAMP.x, CAMP.z); x.beginPath(); x.arc(cx, cz, 5 * dpr, 0, 6.283); x.strokeStyle = '#2a1d18'; x.lineWidth = 2 * dpr; x.stroke();
     // food the animal has found

@@ -1,7 +1,8 @@
 {
- "build": "fa32d10383",
+ "build": "002c766d83",
  "files": [
   "js/ambient.js",
+  "js/autopilot.js",
   "js/camera.js",
   "js/clock.js",
   "js/companions.js",
@@ -33,6 +34,8 @@
   "js/possums.js",
   "js/progress.js",
   "js/resources.js",
+  "js/riverfront-data.js",
+  "js/riverfront.js",
   "js/save.js",
   "js/senses.js",
   "js/sites.js",
