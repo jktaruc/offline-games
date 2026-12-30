@@ -425,12 +425,14 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       drawOrder(bark, -0.5);
       if (!profile.mobile) restore.push(skipSolidCards(leaves, profile));
       for (const mesh of [bark, leaves]) {
-        const prior = mesh.frustumCulled,
+        const enabled = mesh.visible,
+          prior = mesh.frustumCulled,
           bounds = mesh.boundingSphere;
-        batches.push(mesh);
+        batches.push({ mesh, enabled });
         mesh.frustumCulled = true;
         mesh.boundingSphere = new T.Sphere();
         restore.push(() => {
+          if (profile.simple) mesh.visible = enabled;
           mesh.frustumCulled = prior;
           mesh.boundingSphere = bounds;
           mesh.instanceMatrix.clearUpdateRanges();
@@ -468,7 +470,11 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
     last = trees.impCell.version;
     updateRange(trees.impCell, trees.imp.count);
     updateRange(trees.imp.instanceMatrix, trees.imp.count);
-    for (const mesh of batches) {
+    for (const { mesh, enabled } of batches) {
+      // An empty InstancedMesh can still enter Three's render list, bind
+      // its program and upload unused geometry. Recheck at every LOD
+      // refresh, including forced camera cuts, and restore on teardown.
+      if (profile.simple) mesh.visible = enabled && mesh.count > 0;
       updateRange(mesh.instanceMatrix, mesh.count);
       mesh.computeBoundingSphere();
       // Account for gusts, branch flex and silhouette variation.

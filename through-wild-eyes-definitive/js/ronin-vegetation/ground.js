@@ -14,10 +14,13 @@ function forestFloor(T, profile, scan) {
       // Cool compacted hollows and dry ridges. Same bytes and mip chain.
       const pocket = n(u, v, 6, 4) * 0.62 + n(u, v, 23) * 0.38;
       const grit = 0.74 + 0.39 * r() + 0.38 * n(u, v, 91);
-      const stain = Math.max(0, (0.62 - pocket) * 1.8);
-      data[k] = (data[k] * 1.2 - 13) * (1 - 0.26 * stain) * grit;
-      data[k + 1] = (data[k + 1] * 1.32 - 9) * (1 - 0.19 * stain) * grit;
-      data[k + 2] = (data[k + 2] * 1.27 - 4) * (1 - 0.26 * stain) * grit;
+      // A ragged tide line of moss breaks up the warm litter in hollows.
+      // Derive it from the toroidal noise so opposite edges still join.
+      const stain = Math.max(0, (0.64 - pocket) * 1.8);
+      const moss = Math.min(1, Math.max(0, (0.415 - pocket + 0.2 * (grit - 1.1)) * 7));
+      data[k] = (data[k] * 1.03 - 11) * (1 - 0.29 * stain - 0.13 * moss) * grit;
+      data[k + 1] = (data[k + 1] * 1.16 - 8) * (1 - 0.22 * stain + 0.066 * moss) * grit;
+      data[k + 2] = (data[k + 2] * 1.15 - 5) * (1 - 0.27 * stain - 0.24 * moss) * grit;
       // An independent pattern spanning several metres for filtered skylight.
       data[k + 3] =
         255 *
@@ -88,15 +91,33 @@ function turf(T, profile, scan) {
   return map;
 }
 
-// All derivatives are evaluated before any divergent terrain branch.
-// Path and riverbank materials are sampled only where the mask needs them.
-function meadowBlend() {
+// Low uses linear RGBA8 with hardware filtering. Decode once while the
+// generated tiles are still on the CPU. Leave the skylight in alpha alone.
+// Round to nearest, so the maximum linear error is half a byte.
+export function linearTile(T, tile) {
+  const bytes = tile.image.data,
+    lut = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++) {
+    const s = i / 255;
+    lut[i] = 255 * (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4);
+  }
+  for (let i = 0; i < bytes.length; i += 4) {
+    bytes[i] = lut[bytes[i]];
+    bytes[i + 1] = lut[bytes[i + 1]];
+    bytes[i + 2] = lut[bytes[i + 2]];
+  }
+  tile.colorSpace = T.NoColorSpace;
+}
+
+// Only the broad patches of open ground are interpolated on Low. Keep
+// individual clump moisture, path edges and contact shadows at pixel scale.
+function meadowBlend(simple) {
   return `
   vec2 dryUV=vWP.xz*${moisture.frequency}+vec2(${moisture.offset.toFixed(1)},0.);
   vec2 f=fract(dryUV);
   dryUV=floor(dryUV)+f*f*(3.-2.*f);
   float moisture=texture2D(noiseT,(dryUV+${(moisture.margin + 0.5).toFixed(1)})/${moisture.size.toFixed(1)}).r;
-  float lightPatch=texture2D(noiseT,(vWP.xz*.071+vec2(11.,86.))/256.).r;
+  float lightPatch=${simple ? 'rvSunPatch' : 'texture2D(noiseT,(vWP.xz*.071+vec2(11.,86.))/256.).r'};
   MAC=mix(lightPatch,moisture,.55);
   vec3 col=texture2D(map,mat2(.29,.14,-.14,.29)*vWP.xz,-.73).rgb;
   col*=mix(vec3(1.31,1.01,.83),vec3(.68,.95,.86),smoothstep(.21,.54,moisture));
@@ -179,6 +200,10 @@ export function groundLight(T, map, materials, profile, scans = {}) {
   shade.needsUpdate = true;
   const det = forestFloor(T, profile, scans.leaves),
     meadow = turf(T, profile, scans.grass);
+  if (profile.simple) {
+    linearTile(T, det);
+    linearTile(T, meadow);
+  }
   const wetness = new T.DataTexture(moistureGrid(), moisture.size, moisture.size, T.RedFormat);
   wetness.magFilter = wetness.minFilter = T.LinearFilter;
   wetness.needsUpdate = true;
@@ -257,7 +282,7 @@ export function groundLight(T, map, materials, profile, scans = {}) {
               if (name === 'nLitter')
                 return `
                 if(duff>0.){
-                  mat2 tile=mat2(.78,.298,-.298,.78);
+                  mat2 tile=mat2(.56,.214,-.214,.56);
                   vec3 n=textureGrad(nLitter,uvGround,tile*ndx,tile*ndy).xyz*2.-1.;
                   n.xy=mat2(.934,-.357,.357,.934)*n.xy;
                   mapN=mix(mapN,n,duff*.77);
@@ -275,11 +300,26 @@ export function groundLight(T, map, materials, profile, scans = {}) {
       // Preserve the sampler budget of the full PBR terrain. Its second
       // albedo slot can carry near-field detail as well as meadow colour.
       if (fine) {
+        if (profile.simple) {
+          shader.vertexShader = shader.vertexShader
+            .replace(
+              '#include <common>',
+              '#include <common>\nuniform sampler2D noiseT; varying float rvSunPatch;',
+            )
+            .replace(
+              '#include <begin_vertex>',
+              '#include <begin_vertex>\n rvSunPatch=textureLod(noiseT,(position.xz*.071+vec2(11.,86.))/256.,0.).r;',
+            );
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <common>',
+            '#include <common>\nvarying float rvSunPatch;',
+          );
+        }
         shader.uniforms.tGrass2 = { value: det };
         shader.uniforms.noiseT = { value: wetness };
         shader.fragmentShader = shader.fragmentShader.replace(
           /MAC = texture2D\(noiseT,[\s\S]*?(?=diffuseColor.rgb \*= col;)/,
-          meadowBlend(),
+          meadowBlend(profile.simple),
         );
       } else shader.uniforms.det = { value: det };
       const coord = fine ? 'vWP.xz' : 'vW',
@@ -303,7 +343,7 @@ export function groundLight(T, map, materials, profile, scans = {}) {
           vec2 localGround=${coord};
           float cover=texture2D(rvShade,(localGround-rvArea.xy)*rvArea.zw).r;
           float meadow=${fine ? '1.-max(SPL.r,max(SPL.g,SPL.b))' : '0.46'};
-          vec2 uvGround=mat2(.78,.298,-.298,.78)*localGround;
+          vec2 uvGround=mat2(.56,.214,-.214,.56)*localGround;
           vec4 floorTile=texture2D(${tex},uvGround,-.51);
           float sun=texture2D(${tex},rvPoint,-.7).a;
           float gaps=rvOpening(sun);
@@ -313,17 +353,18 @@ export function groundLight(T, map, materials, profile, scans = {}) {
           vec3 turf=diffuseColor.rgb*mix(vec3(.58,.62,.73),vec3(1.04,1.08,.94),mottling);
           diffuseColor.rgb=mix(diffuseColor.rgb,turf,meadow);
           diffuseColor.rgb=mix(diffuseColor.rgb,floorTile.rgb*vec3(1.21,1.13,1.12),duff);
-          vec3 shade=mix(vec3(.84,.88,.96),vec3(.27,.46,.75),rvSky.w);
-          vec3 sky=mix(shade,vec3(5.38,4.99,3.54)*rvWarmth,gaps);
+          vec3 shade=mix(vec3(.84,.88,.96),vec3(.27,.41,.59),rvSky.w);
+          vec3 sky=mix(shade,vec3(5.6,5.04,3.86)*rvWarmth,gaps);
           diffuseColor.rgb*=mix(vec3(1.),sky,smoothstep(.0,.59,cover));
           // Scattered daylight reaches the soil through shaded gaps too.
-          diffuseColor.rgb+=floorTile.rgb*vec3(.21,.25,.28)*(duff*rvSky.w);
+          diffuseColor.rgb+=floorTile.rgb*vec3(.16,.19,.24)*(duff*rvSky.w);
           diffuseColor.rgb*=1.-texture2D(rvContact,(localGround-rvPatch.xy)*rvPatch.z).r;
           diffuseColor.rgb*=1.-.18*smoothstep(.77,1.,cover);
         `,
         );
     };
-    material.customProgramCacheKey = () => 'ronin-ground-' + fine + '-' + profile.mobile;
+    material.customProgramCacheKey = () =>
+      'ronin-ground-' + fine + '-' + profile.mobile + '-' + !!profile.simple;
     material.needsUpdate = true;
   }
   return {

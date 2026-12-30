@@ -269,6 +269,28 @@ const colours = {
   litter: 0xf1ded0,
   faded: 0xd1c6b4,
 };
+// Three allocates a full matrix and colour buffer for the requested
+// capacity. Keep a small resident prefix and grow only at a new high
+// water mark. The geometry-owned scalar attributes retain their limits.
+export function reserveInstances(T, mesh, limit) {
+  if (mesh.count < mesh.instanceMatrix.count) return true;
+  if (mesh.count >= limit) return false;
+  const count = Math.min(limit, Math.max(1, mesh.count * 2));
+  const resize = (old) => {
+    const data = new Float32Array(count * old.itemSize);
+    data.set(old.array);
+    return new T.InstancedBufferAttribute(data, old.itemSize).setUsage(T.DynamicDrawUsage);
+  };
+  const matrix = resize(mesh.instanceMatrix);
+  const colour = resize(mesh.instanceColor);
+  // Release the old WebGL bindings while the original attributes are
+  // attached. The next render uploads the replacement pair together.
+  mesh.dispose();
+  mesh.instanceMatrix = matrix;
+  mesh.instanceColor = colour;
+  return true;
+}
+
 export function scatter(T, { scene, field, profile, layers, detail, contact }) {
   const group = new T.Group(),
     batches = {},
@@ -291,7 +313,8 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
   const normal = new T.Vector3(),
     tilt = new T.Quaternion();
   for (const [key, [geo, mat, n]] of Object.entries(layers)) {
-    const m = new T.InstancedMesh(geo, mat, n);
+    const initial = profile.mobile ? n : Math.min(n, Math.max(64, Math.ceil(n / 8)));
+    const m = new T.InstancedMesh(geo, mat, initial);
     if (['blade', 'distant', 'tussock', 'sedge'].includes(key)) {
       geo.setAttribute(
         'rvRange',
@@ -316,7 +339,7 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     const tuft = a.layer === 'tussock' || a.layer === 'sedge';
     const layer = tuft && d > detailEnd ? 'distant' : a.layer;
     const m = batches[layer];
-    if (!m || m.count >= m.instanceMatrix.count) return;
+    if (!m || !reserveInstances(T, m, layers[layer][2])) return;
     const debris = layer === 'litter' || layer === 'stick' || layer === 'stone';
     const i = m.count++;
     q.setFromAxisAngle(up, a.rot);

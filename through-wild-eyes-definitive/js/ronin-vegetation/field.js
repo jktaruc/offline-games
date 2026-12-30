@@ -99,13 +99,22 @@ export function habitat({ x0, z0, width, height, land, block, paths, water, tree
   }
   const data = c.getImageData(0, 0, width, height).data;
   const shade = new Uint8Array(width * height),
-    zones = new Uint8Array(width * height);
+    // Only the shade field goes to the GPU. Three land classes fit in
+    // two bits, so four neighbouring sites share one CPU byte.
+    zoneBits = new Uint8Array(Math.ceil(shade.length / 4));
   for (let k = 0; k < shade.length; k++) {
     shade[k] = data[4 * k + 1];
-    zones[k] = data[4 * k] < 215 ? 0 : data[4 * k + 2] > 50 ? 2 : 1;
+    const zone = data[4 * k] < 215 ? 0 : data[4 * k + 2] > 50 ? 2 : 1;
+    zoneBits[k >> 2] |= zone << (2 * (k & 3));
   }
   canvas.width = canvas.height = 1;
-  return { x0, z0, width, height, shade, zones };
+  return { x0, z0, width, height, shade, zoneBits };
+}
+
+// Hosts can also supply the original byte-per-site map.
+export function zoneAt(map, k) {
+  if (!map.zoneBits) return map.zones[k];
+  return (map.zoneBits[k >> 2] >> (2 * (k & 3))) & 3;
 }
 
 // Sample the triangles actually rendered by a regular height grid. Bilinear
@@ -133,13 +142,13 @@ export function gridSampler(geometry) {
   };
 }
 
-export function sampleSite(field, x, z) {
+export function sampleSite(field, x, z, out = {}) {
   const { map, height, water, mask } = field;
   const i = Math.floor(x - map.x0),
     j = Math.floor(z - map.z0);
   if (i < 0 || j < 0 || i >= map.width || j >= map.height) return null;
   const k = j * map.width + i,
-    zone = map.zones[k];
+    zone = zoneAt(map, k);
   if (!zone) return null;
   const y = height(x, z);
   if (!(y > water + 0.055)) return null;
@@ -148,7 +157,13 @@ export function sampleSite(field, x, z) {
   const bank = zone === 2 || !!(s && s[2] > 0.22);
   const shade = map.shade[k] / 255;
   const cover = 0.62 * noise(x * 0.42, z * 0.42) + 0.38 * noise(x * 0.13 + 1, z * 0.13);
-  return { x, y, z, bank, shade, cover };
+  out.x = x;
+  out.y = y;
+  out.z = z;
+  out.bank = bank;
+  out.shade = shade;
+  out.cover = cover;
+  return out;
 }
 
 // Use the same lattice for turf colour and dry clumps. One R8 tile spans
@@ -170,10 +185,12 @@ export const SIZE = 5;
 export function tile(field, p, i, j) {
   const origin = hash(i, j);
   const items = [];
+  // Candidate fields are scratch. Only accepted plants enter the tile.
+  const candidate = {};
   function scatter(rate, salt, place) {
     const r = random(origin ^ salt);
     for (let k = 0; k < Math.ceil(rate * SIZE * SIZE); k++) {
-      const site = sampleSite(field, (i + r()) * SIZE, (j + r()) * SIZE);
+      const site = sampleSite(field, (i + r()) * SIZE, (j + r()) * SIZE, candidate);
       // The candidate always consumes the same number of random values.
       const u = r(),
         v = r(),
@@ -196,7 +213,12 @@ export function tile(field, p, i, j) {
     if (!s.bank && (s.shade < 0.16 || u > s.shade * (s.cover > 0.35 ? 1.74 : 0.72))) return;
     const h = (s.bank ? 0.59 : 0.51) * (0.58 + v * 0.91);
     items.push({
-      ...s,
+      x: s.x,
+      y: s.y,
+      z: s.z,
+      shade: s.shade,
+      bank: s.bank,
+      cover: s.cover,
       layer: !p.simple && v > 0.88 ? 'shrub' : 'fern',
       rot,
       lod,
@@ -208,7 +230,20 @@ export function tile(field, p, i, j) {
     if (s.shade < 0.1 || u > s.shade * 1.3) return;
     const layer = p.simple ? 'litter' : v < 0.12 ? 'stick' : v < 0.2 ? 'stone' : 'litter';
     const h = (0.5 + v * 0.68) * (layer === 'stone' ? 0.37 : layer === 'stick' ? 0.72 : 0.29);
-    items.push({ ...s, layer, h, w: h, rot, lod, dry: layer === 'litter' && v < 0.56 });
+    items.push({
+      x: s.x,
+      y: s.y,
+      z: s.z,
+      shade: s.shade,
+      bank: s.bank,
+      cover: s.cover,
+      layer,
+      h,
+      w: h,
+      rot,
+      lod,
+      dry: layer === 'litter' && v < 0.56,
+    });
   });
   return items;
 }

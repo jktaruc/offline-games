@@ -6,8 +6,8 @@ function blade(ctx, x, y, length, angle, seed, detail) {
   const r = random(seed);
   const bend = (r() - 0.5) * 0.56;
   const width = 0.059 + r() * 0.089;
-  const hue = 13 + r() * 28,
-    light = (detail ? 51 : 32) + r() * 23;
+  const hue = 10 + r() * 26,
+    light = (detail ? 51 : 37) + r() * 23;
   const rib = (t) => t * (1 - t) * (bend * 3 + 0.29 * (t - 0.4));
   const side = (t) => Math.sin(t * Math.PI) * (1.25 - 0.48 * t) * width;
   const colour = (offset) => `hsl(${hue},${17 + r() * 21}%,${light + offset}%)`;
@@ -76,13 +76,13 @@ export function leafBed(ctx, scan) {
   ctx.fillStyle = '#574638';
   ctx.fillRect(0, 0, 512, 512);
   if (scan) ctx.drawImage(scan, 0, 0, 512, 512);
-  for (let i = 0; i < (scan ? 410 : 980); i++) {
+  for (let i = 0; i < (scan ? 635 : 1050); i++) {
     const x = r() * 512,
       y = r() * 512,
       angle = r() * Math.PI * 2;
     const twig = i % 6 === 0;
-    const len = twig ? 18 + r() * 42 : 12 + r() * 33;
-    const margin = len * 0.64;
+    const len = twig ? 18 + r() * 42 : 14 + r() * 40;
+    const margin = len * 0.72;
     for (const u of x < margin ? [x, x + 512] : x > 512 - margin ? [x, x - 512] : [x])
       for (const v of y < margin ? [y, y + 512] : y > 512 - margin ? [y, y - 512] : [y]) {
         if (!twig) blade(ctx, u, v, len, angle, i + 139, false);

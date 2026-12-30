@@ -299,6 +299,7 @@ const url =
         'rvSpan[int(aCell)]',
         'rvRange-distanceXZ',
         'float moisture=',
+        'rvSunPatch=textureLod(noiseT',
         'if(uv.x<0.)',
         `smoothstep(${bladeFade.start},${bladeFade.end},distanceXZ/`,
         'float bladeInk=texture2D(map,',
@@ -522,6 +523,10 @@ const url =
       const checkRefresh = (change, msg) => {
         cam.updateMatrixWorld();
         v.update(cam, true, 1);
+        ensure(
+          treeParts.every((m) => m.visible === m.count > 0),
+          'empty or hidden tree batch',
+        );
         version += change;
         ensure(trees.impCell.version === version, msg);
       };
@@ -588,7 +593,7 @@ const url =
         'bark restoration',
       );
       ensure(
-        treeParts.every((m) => !m.frustumCulled && m.instanceMatrix.updateRanges.length === 0),
+        treeParts.every((m) => m.visible && !m.frustumCulled && m.instanceMatrix.updateRanges.length === 0),
         'tree batch state not restored',
       );
       ensure(
@@ -660,7 +665,41 @@ const url =
       );
       bed.material.dispose();
       sourceNormal.dispose();
-      const { grassLayers } = await import('./js/ronin-vegetation/grass.js?v=' + TWE.build);
+      const { grassLayers, reserveInstances } = await import('./js/ronin-vegetation/grass.js?v=' + TWE.build);
+      // Force a grow after the first upload. Both transforms and colours
+      // must survive WebGL rebinding on the next frame.
+      const testScene = new T.Scene();
+      const lens = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 5);
+      lens.position.z = 2;
+      const target = new T.WebGLRenderTarget(8, 4);
+      const priorTarget = r.getRenderTarget();
+      const pair = new T.InstancedMesh(new T.PlaneGeometry(0.8, 1), new T.MeshBasicMaterial(), 1);
+      pair.frustumCulled = false;
+      testScene.add(pair);
+      pair.setMatrixAt(0, new T.Matrix4().makeTranslation(-0.5, 0, 0));
+      pair.setColorAt(0, new T.Color(1, 0, 0));
+      r.setRenderTarget(target);
+      r.render(testScene, lens);
+      ensure(reserveInstances(T, pair, 2), 'instance buffer failed to grow');
+      pair.count = 2;
+      pair.setMatrixAt(1, new T.Matrix4().makeTranslation(0.5, 0, 0));
+      pair.setColorAt(1, new T.Color(0, 1, 0));
+      r.render(testScene, lens);
+      const swatch = new Uint8Array(8 * 4);
+      r.readRenderTargetPixels(target, 0, 2, 8, 1, swatch);
+      r.setRenderTarget(priorTarget);
+      pair.geometry.dispose();
+      pair.material.dispose();
+      pair.dispose();
+      target.dispose();
+      ensure(
+        swatch[8] > 200 && swatch[9] < 15 && swatch[24] < 15 && swatch[25] > 200,
+        'lost data after instance resize',
+      );
+      ensure(
+        r.info.memory.geometries === disposed.geometries && r.info.memory.textures === disposed.textures,
+        'resize resources leaked',
+      );
       const highGrass = grassLayers(T, PRESETS.high, wind);
       const grassMaterial = highGrass.tussock[1];
       checkCutout(highGrass.distant[0], grassMaterial.map);

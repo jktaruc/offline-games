@@ -2,7 +2,7 @@ import { drifts } from './litter.js';
 import { canopyAir } from './air.js';
 import { fallenLimb, addLimb, addShelf } from './deadwood.js';
 import { lightPatch, stableShadows } from './skylight.js';
-import { random, SPECIES, sampleSite } from './field.js';
+import { random, SPECIES, sampleSite, zoneAt } from './field.js';
 import { texture, leaflet, spray } from './foliage.js';
 import { addMotion } from './grass.js';
 
@@ -25,18 +25,18 @@ function frond(ctx) {
       const dx = side * (0.82 + 0.18 * r()) * 211 * Math.pow(Math.sin(0.71 + 2.45 * t), 0.79);
       const dy = -14 - Math.abs(dx) * (0.25 + 0.21 * t);
       const sy = y + side * 6;
-      const hue = 121 - 37 * t + 10 * r(),
-        lum = 31 + 17 * t + 10 * r();
+      const hue = 116 - 32 * t + 10 * r(),
+        lum = 26 + 20 * t + 11 * r();
       const col = (offset) => 'hsl(' + hue + ',29%,' + (lum + offset) + '%)';
-      leaflet(ctx, mid, sy, dx, dy, 4, 6, col(5));
+      leaflet(ctx, mid, sy, dx, dy, 4, 6, col(13));
       const count = Math.ceil(Math.abs(dx) * 0.077);
       for (let i = 0; i < count; i++) {
         const q = (i + 0.58) / count;
         const x = mid + dx * q,
           v = sy + dy * q + 17 * q * (1 - q);
         const l = (5 + 14 * (1 - q * q)) * (0.8 + 0.3 * r());
-        leaflet(ctx, x, v, side * l * (0.45 + 0.61 * q), -l, 4.9, -1, col(r() * 11));
-        leaflet(ctx, x, v, side * l * 1.01, l * 0.52, 5.4, 1, col(-r() * 13));
+        leaflet(ctx, x, v, side * l * (0.45 + 0.61 * q), -l, 4.6, -1, col(3 + r() * 14));
+        leaflet(ctx, x, v, side * l * 1.01, l * 0.52, 5.1, 1, col(-r() * 16));
       }
     }
   }
@@ -75,7 +75,7 @@ function fans(T, shrub, low) {
         const fold = folded && sign === 0 ? 0.46 * w * Math.sin(t * 3.14) : 0;
         pts.push(co * d - si * w * sign, y + sign * t * twist * w + fold, si * d + co * w * sign);
         uv.push(edge / (stride - 1), t);
-        const v = (0.34 + 1.29 * t) * (0.82 + 0.62 * tall) * (1 + sign * twist * 0.45);
+        const v = (0.26 + 1.38 * t) * (0.82 + 0.62 * tall) * (1 + sign * twist * 0.45);
         colors.push(v * (0.94 + 0.16 * t), v, v * (0.91 - 0.1 * t));
         if (i && edge) idx.push(k - stride - 1, k - stride, k - 1, k - 1, k - stride, k);
       }
@@ -95,6 +95,11 @@ function fans(T, shrub, low) {
 
 // Joined tapering open-ended tubes for forked sticks and flared roots.
 function tubes(T, sections) {
+  const axis = new T.Vector3(),
+    side = new T.Vector3(),
+    top = new T.Vector3(),
+    up = new T.Vector3(0, 1, 0),
+    p = new T.Vector3();
   const pts = [],
     uv = [],
     idx = [],
@@ -108,12 +113,12 @@ function tubes(T, sections) {
     path.forEach(([x, y, z, r], i) => {
       const a = path[Math.max(0, i - 1)],
         b = path[Math.min(path.length - 1, i + 1)];
-      const axis = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
-      const side = new T.Vector3().crossVectors(axis, new T.Vector3(0, 1, 0)).normalize();
-      const top = new T.Vector3().crossVectors(side, axis);
+      axis.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+      side.crossVectors(axis, up).normalize();
+      top.crossVectors(side, axis);
       for (let j = 0; j <= sides; j++) {
-        const p = new T.Vector3(x, y, z),
-          ang = (j * 6.283185) / sides;
+        p.set(x, y, z);
+        const ang = (j * 6.283185) / sides;
         p.addScaledVector(side, Math.cos(ang) * r).addScaledVector(top, Math.sin(ang) * r);
         const k = pts.length / 3;
         pts.push(p.x, p.y, p.z);
@@ -382,7 +387,10 @@ export function roots(T, scene, trees, field, profile, bark, light) {
               v = tree.z + Math.cos(ang) * len * t;
             if (
               i > 1 &&
-              !field.map.zones[Math.floor(v - field.map.z0) * field.map.width + Math.floor(u - field.map.x0)]
+              !zoneAt(
+                field.map,
+                Math.floor(v - field.map.z0) * field.map.width + Math.floor(u - field.map.x0),
+              )
             )
               break;
             const y = field.height(u, v);

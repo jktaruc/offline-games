@@ -16,7 +16,9 @@ function gridBlocks(T, geometry) {
   // a narrow animal-eye lens without doubling the number of rows.
   const blockWidth = 8,
     blockHeight = 16;
-  const firsts = new Uint32Array(data.length / 6);
+  // Keep the exact original order for teardown, including holes. Long
+  // contiguous runs need two offsets instead of one integer per quad.
+  const runs = [];
   for (let j = 0; j < data.length; j += 6) {
     const a = data[j],
       b = a + 1,
@@ -29,7 +31,8 @@ function gridBlocks(T, geometry) {
       data[j + 5] !== d + 1
     )
       return null;
-    firsts[j / 6] = a;
+    if (runs.length && runs[runs.length - 1] === a) runs[runs.length - 1]++;
+    else runs.push(a, a + 1);
     const key = Math.floor(a / (stride * blockHeight)) * stride + Math.floor((a % stride) / blockWidth);
     let block = blocks.get(key);
     if (!block) {
@@ -90,7 +93,7 @@ function gridBlocks(T, geometry) {
     },
     dispose() {
       count = 0;
-      for (let j = 0; j < firsts.length; j++) emit(firsts[j]);
+      for (let i = 0; i < runs.length; i += 2) for (let a = runs[i]; a < runs[i + 1]; a++) emit(a);
       index.setUsage(usage);
       upload();
       geometry.setDrawRange(range.start, range.count);

@@ -11,6 +11,8 @@ import {
   addLimb,
   addShelf,
 } from '../../through-wild-eyes-definitive/js/ronin-vegetation/deadwood.js';
+import { reserveInstances } from '../../through-wild-eyes-definitive/js/ronin-vegetation/grass.js';
+import { linearTile } from '../../through-wild-eyes-definitive/js/ronin-vegetation/ground.js';
 import { roots } from '../../through-wild-eyes-definitive/js/ronin-vegetation/understorey.js';
 import { gumLaterals } from '../../through-wild-eyes-definitive/js/ronin-vegetation/laterals.js';
 import { canopyAir } from '../../through-wild-eyes-definitive/js/ronin-vegetation/air.js';
@@ -25,10 +27,61 @@ import { lattice } from '../../through-wild-eyes-definitive/js/ronin-vegetation/
 
 import {
   PRESETS,
+  zoneAt,
   noise as meadowNoise,
   moistureGrid,
   moisture,
 } from '../../through-wild-eyes-definitive/js/ronin-vegetation/field.js';
+
+{
+  // Cross a packed byte and a row boundary at different offsets.
+  const zones = Uint8Array.of(0, 1, 2, 1, 2, 0, 1, 2, 0, 0);
+  const packed = { zoneBits: Uint8Array.of(0b01100100, 0b10010010, 0) };
+  for (let i = 0; i < zones.length; i++) {
+    assert.equal(zoneAt(packed, i), zones[i]);
+    assert.equal(zoneAt({ zones }, i), zones[i]);
+  }
+  const bytes = new Uint8Array(256 * 4);
+  for (let i = 0; i < 256; i++) bytes.set([i, i, i, 255 - i], i * 4);
+  const tile = new T.DataTexture(bytes, 16, 16);
+  tile.colorSpace = T.SRGBColorSpace;
+  linearTile(T, tile);
+  for (let i = 0; i < 256; i++) {
+    const decoded = new T.Color().setRGB(i / 255, i / 255, i / 255, T.SRGBColorSpace).r;
+    for (let c = 0; c < 3; c++) assert.ok(Math.abs(bytes[i * 4 + c] / 255 - decoded) < 0.501 / 255);
+    assert.equal(bytes[i * 4 + 3], 255 - i);
+  }
+  assert.equal(tile.colorSpace, T.NoColorSpace);
+  tile.dispose();
+}
+
+{
+  const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), 1);
+  mesh.count = 0;
+  let released = 0;
+  mesh.addEventListener('dispose', () => released++);
+  const matrix = new T.Matrix4(),
+    ink = new T.Color();
+  for (let i = 0; i < 5; i++) {
+    assert.ok(reserveInstances(T, mesh, 5));
+    mesh.setMatrixAt(i, matrix.makeTranslation(i, 1, 2));
+    mesh.setColorAt(i, ink.setRGB(1, i / 4, 0));
+    mesh.count++;
+  }
+  assert.equal(released, 3);
+  assert.equal(reserveInstances(T, mesh, 5), false);
+  assert.equal(mesh.instanceMatrix.count, 5);
+  assert.equal(mesh.instanceColor.count, 5);
+  for (let i = 0; i < 5; i++) {
+    mesh.getMatrixAt(i, matrix);
+    mesh.getColorAt(i, ink);
+    assert.equal(matrix.elements[12], i);
+    assert.equal(ink.g, i / 4);
+  }
+  mesh.dispose();
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+}
 
 {
   const map = {
