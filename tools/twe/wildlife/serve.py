@@ -33,6 +33,10 @@ def stage(root):
             file = game / path
             file.write_text(file.read_text().replace('twe-definitive-', 'twe-' + label + '-'))
         subprocess.run([sys.executable, builder], check=True)
+        # Expose private NPC factories only on the temporary development server.
+        for src, names in [('humans', 'dog, animateDog'), ('kookaburras', 'makeChicks')]:
+            code = (game / f'js/{src}.js').read_text()
+            (game / f'js/lab-{src}.js').write_text(code + '\nexport { ' + names + ' };\n')
         game.rename(root / ('through-wild-eyes-' + label))
     lab = root / 'lab'
     lab.mkdir()

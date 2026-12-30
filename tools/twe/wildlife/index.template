@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wildlife Lab · Ronin</title>
+<link rel="icon" href="data:,"><title>Wildlife Lab · Ronin</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#142022;color:#eaf0e8;font:15px system-ui,sans-serif;display:grid;grid-template-columns:280px 1fr}
@@ -12,7 +12,7 @@ h1{font:32px Georgia;margin:5px 0 18px}
 select,button,input{font:inherit;color:inherit;max-width:100%;accent-color:#b4eac0}
 select,button{background:#243437;border:1px solid #465956;border-radius:6px;padding:7px}
 select,input[type=range]{width:100%}
-label{display:block;margin:10px 0;color:#c1d3cb;font-size:13px}
+[hidden]{display:none!important}label{display:block;margin:10px 0;color:#c1d3cb;font-size:13px}
 button{cursor:pointer;font-size:13px;touch-action:manipulation}
 button:hover{background:#375956}
 main{position:relative;min-width:0;height:100vh;background:radial-gradient(#e0e1d9,#9caeac);overflow:hidden}
@@ -27,14 +27,19 @@ a{color:#bddeab}
 <small>RONIN / DEVELOPMENT</small><h1>Wildlife Lab</h1>
 <select id="species" aria-label="Animal"></select>
 <label>Animation<select id="action"></select></label>
+<label><input id="blend" type="checkbox"> Play transitions</label>
 <label>Playback<select id="speed"><option value="0">Paused</option><option value=".1">0.1×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
 <div><button>Front</button> <button>Side</button> <button>Rear</button> <button>Top</button> <button>Fit</button></div>
+<button id="face">Frame head</button>
 <label>Zoom<input id="zoom" type="range" min=".4" max="6" step=".01" value="1"></label>
 <label>Comparison<select id="version"><option>Wildlife</option><option>Baseline</option><option>Baseline + Wildlife</option></select></label>
 <label>Detail<select id="lod"><option>Player</option><option>NPC</option></select></label>
 <label>Lighting<select id="light"><option>Neutral</option><option>Dusk</option><option>Night</option></select></label>
 <label>Surface<select id="surface"><option>Material</option><option>Normals</option><option>Wireframe</option></select></label>
 <label><input id="bones" type="checkbox"> Show joint hierarchy</label>
+<label id="gauge"><input id="branch" type="checkbox"> Branch contact gauge</label>
+<label id="radiusLabel">Branch radius (12–45 mm)<input id="radius" type="range" min="12" max="45" value="20"></label>
+<label id="slopeLabel">Slope (−30° to 30°)<input id="slope" type="range" min="-30" max="30" value="0"></label>
 <label>Local photo or capture<input id="photo" type="file" accept="image/*"></label>
 <a href="../through-wild-eyes-wildlife/">Play private build ↗</a>
 </aside>
