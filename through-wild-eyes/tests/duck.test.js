@@ -115,3 +115,57 @@ test("Existing v2 backups survive and duck meals, water positions and records st
     assert.throws(() => readBackup(JSON.stringify(save)));
   }
 });
+test("Family swimming loops leave room for turns, banks and the footbridge", () => {
+  const paths = ctx.duckRoutes();
+  assert.equal(paths.length, 5);
+  for (const path of paths) {
+    for (let i = 0; i < 360; i++) {
+      const p = path.getPointAt(i / 360);
+      const t = path.getTangentAt(i / 360);
+      for (const offset of [-1.5, 0, 1.4, 2.5]) {
+        const x = p.x - t.z * offset, z = p.z + t.x * offset;
+        assert.ok(channel.wet(x, z));
+        assert.ok(Math.abs(x - 222.9 + 0.418 * (z - 98.25)) > 5);
+      }
+    }
+  }
+});
+test("Roaming families swim in three reusable batches and disappear away from the river", () => {
+  for (const name of ["coat", "duck"])
+    vm.runInContext(fs.readFileSync(path.resolve(__dirname, "..", name + ".js"), "utf8"), ctx);
+  const scene = new THREE.Scene();
+  scene.userData.duckMaterial = new THREE.MeshBasicMaterial(); // no canvas in Node
+  const families = ctx.swimmingFamilies({ scene, quality: 0 });
+  const house = new THREE.Vector3(250, 18, 234), river = new THREE.Vector3(216, 8, 125);
+  families.draw(house, 0);
+  assert.equal(scene.children.length, 0);
+  families.hide();
+  families.draw(river, 0);
+  const [adults, chicks, wakes] = scene.children;
+  const mat = new THREE.Matrix4();
+  const first = adults.instanceMatrix.array.slice(12, 15);
+  for (let i = 1; i <= 320; i++) {
+    families.draw(river, i / 2);
+    const groups = adults.count / 2;
+    assert.ok(groups > 0 && groups < 5);
+    assert.equal(chicks.count, 3 * groups);
+    assert.equal(wakes.count, 5 * groups);
+    for (const mesh of scene.children) {
+      assert.ok(mesh.isInstancedMesh && mesh.visible);
+      for (let n = 0; n < mesh.count; n++) {
+        mesh.getMatrixAt(n, mat);
+        assert.ok(channel.wet(mat.elements[12], mat.elements[14]));
+        assert.ok(Math.abs(mat.elements[13] + 0.4) < 0.03);
+      }
+    }
+  }
+  assert.notDeepEqual(adults.instanceMatrix.array.slice(12, 15), first);
+  families.draw(house, 161);
+  assert.ok(scene.children.every(m => !m.visible));
+  families.hide();
+  families.draw(river, 0);
+  assert.equal(scene.children.length, 3);
+  assert.deepEqual(adults.instanceMatrix.array.slice(12, 15), first);
+  families.hide();
+  assert.ok(scene.children.every(m => !m.visible));
+});

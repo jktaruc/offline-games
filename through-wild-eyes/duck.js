@@ -1,5 +1,5 @@
 // Original Pacific black duck. Paint the feather edges, eye stripe and crown
-// on the curved surfaces. Only create this small atlas on first selection.
+// on the curved surfaces. Share one atlas between the swimmers and playable rig.
 function duckCoat(kit) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 512;
@@ -88,15 +88,32 @@ function duckCoat(kit) {
   return mat;
 }
 
-function blackDuck(scene) {
+function blackDuck(scene, swimmers = false) {
   const kit = wildlifeMesh(scene);
-  const { T, grid, group, line, section } = kit,
+  const { T, group, section } = kit,
     { sin, cos, PI, sqrt } = Math;
-  const root = group(scene),
+  const root = swimmers ? new T.Group() : group(scene),
     body = group(root),
     neck = group(body, 0, 0.035, -0.115);
   root.name = "Pacific black duck";
   const head = group(neck, 0, 0.117, -0.037);
+  // Bake the folded swimming pose into one lower-detail surface per age.
+  // Keep the same contours, face stripes and paint as the playable rig.
+  const line = swimmers ? () => {} : kit.line;
+  const grid = swimmers ? swimGrid : kit.grid;
+  function swimGrid(bone, rows, cols, color, kind, sample) {
+    const offset = new T.Vector3();
+    const part = bone.isObject3D ? body : bone;
+    for (let joint = bone; joint !== part; joint = joint.parent) offset.add(joint.position);
+    kit.grid(part, Math.max(2, Math.round(rows / 3)), Math.max(3, Math.round(cols / 3)), color, kind,
+      (t, u) => {
+        const point = sample(t, u);
+        point[0] += offset.x;
+        point[1] += offset.y;
+        point[2] += offset.z;
+        return point;
+      });
+  }
   // Stations describe fore-aft position, centre height and two radii.
   function loft(bone, stations, color, uv, rows = 24, cols = 32, kind = 0) {
     grid(bone, rows, cols, color, kind, (t, u) => {
@@ -251,6 +268,7 @@ function blackDuck(scene) {
       0.011 + 0.026 * t + 0.012 * u,
       0.061 + 0.109 * t,
     ]);
+    if (swimmers) continue;
     // A separate hand joint flexes behind each mirrored forewing.
     const arm = group(body, side * 0.055, 0.038, -0.067),
       hand = group(arm, 0.205, 0, -0.006);
@@ -340,8 +358,9 @@ function blackDuck(scene) {
       0.72 + 0.3 * u,
     ]);
   }
+  const material = scene.userData.duckMaterial ??= duckCoat(kit);
+  if (swimmers) return { adult: kit.build(body).geometry, young: duckling().geometry, material };
   kit.finish();
-  const material = duckCoat(kit);
   root.traverse((m) => {
     if (m.isMesh) m.material = material;
   });

@@ -39,8 +39,14 @@ function animalMaterial(scene) {
     varying vec3 n,v,paint,info;
     varying vec2 coord;
     void main(){
-      n=normalMatrix*normal;
-      vec4 point=modelViewMatrix*vec4(position,1.);
+      vec4 local=vec4(position,1.);
+      vec3 direction=normal;
+      #ifdef USE_INSTANCING
+        local=instanceMatrix*local;
+        direction=mat3(instanceMatrix)*direction;
+      #endif
+      n=normalMatrix*direction;
+      vec4 point=modelViewMatrix*local;
       v=-point.xyz;
       paint=color;
       info=surface;

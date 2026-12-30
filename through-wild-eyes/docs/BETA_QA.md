@@ -106,3 +106,20 @@ Snapshot `70dbbd428b957f07` reuses the existing visitors, tree branches, flier m
 All 47 Node cases passed. In Chromium and WebKit the deterministic ecosystem checks observed moving visitors and tree changes, switched lighting, fed Duck, launched while two ducklings were following, then returned to an unchanged Living World snapshot. The unmodified Low runtime in tests/roam.py launched all three animals in a 768 × 1024 tablet layout, rotated to landscape, switched to night and reopened offline after the test server was stopped. The initial WebKit network emulation blocked a reload, so the local check now shuts down the actual origin. The visitor colour buffer is sized up front for the case where the first frame has no visible walkers. WebKit river rendering and fixed-view flight regressions passed after this correction and separation of the Free Roam clock.
 
 For a staged build set TWE_GAME to the absolute path to the game directory and run `python3 tests/roam.py webkit` and `python3 tests/roam.py chromium`. For an already hosted release, pass its URL as TWE_URL with Chromium. These are browser checks. Physical-device testing is still pending.
+
+### Watching duck families in Free Roam
+
+Snapshot `ce58bf7b049af8ef` adds 5,760 bytes across the same 47 cached assets. The three batches for adults, young and wakes are created on first approach. The Low setting draws groups within 55 metres of the player. Switching to Duck hides the ambient groups and keeps the player's own dabble interaction.
+
+The 49 Node cases include sampling the five loops and their lateral margins against the park's elevation mesh and bridge line. The animation test covers the initial frame, 160 seconds of sampled movement, culling, a clock reset and batch reuse. It catches a negative time-zero route offset that interrupted the first flight during development.
+
+Run `python3 tests/river_families.py chromium` or `python3 tests/river_families.py webkit` with the repo served on port 3000. Set `TWE_SHOTS` to an existing directory for images. The test uses the game renderer with fixed simulation steps and compares identical frames with and without swimmers. On Low, both browser engines recorded the following counts with two nearby families in a 1024 × 768 landscape viewport.
+
+| Chase camera | Calls before → after | Triangles before → after |
+| --- | --- | --- |
+| [Cockatoo, day](beta-scenes/river-cockatoo-chase.jpg) | 29 → 32 | 94,717 → 101,557 |
+| [Flying Fox, dusk](beta-scenes/river-fox-chase.jpg) | 25 → 28 | 95,378 → 102,218 |
+
+The [close view](beta-scenes/river-cockatoo-close.jpg) uses a test camera. Water depth precision obscured wakes during review. Increasing their separation from the water plane improved visibility. Wakes can still be faint at dusk. The counts measure rendering work. Physical iPad frame rate and thermal behaviour remain unverified.
+
+The unmodified tablet flow in `tests/roam.py` also checks both glides, switching to Duck, the unchanged simulation snapshot and the family's return after reopening offline.
