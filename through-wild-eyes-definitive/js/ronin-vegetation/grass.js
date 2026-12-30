@@ -208,7 +208,7 @@ const colours = {
   blade: 0x889a64,
   dry: 0xa59661,
   fern: 0xffffff,
-  shrub: 0xe8efcf,
+  shrub: 0xb8cbaf,
   stick: 0x64442f,
   stone: 0x70624d,
   litter: 0xc8945f,
@@ -374,6 +374,17 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
         if (!frustum.intersectsSphere(bounds)) continue;
         put(item, d, end);
       }
+    detail?.update(camera);
+    // Reuse the shrub batch and its existing capacity. Nearby plants
+    // always get first choice. Farther drifts shrink at the outer edge.
+    for (const site of detail?.thickets || []) {
+      const d = Math.hypot(pos.x - site.x, pos.z - site.z);
+      const end = (radius + 18) * (0.81 + 0.19 * site.lod);
+      if (d >= end) continue;
+      bounds.center.set(site.x, site.y + 0.5, site.z);
+      bounds.radius = 2.3 + 0.19 * d;
+      if (frustum.intersectsSphere(bounds)) put(site, d, end);
+    }
     for (const [key, m] of Object.entries(batches)) {
       m.visible = m.count > 0;
       stats[key] = m.count;
@@ -391,7 +402,6 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
       }
     }
     stats.tiles = tiles.size;
-    detail?.update(camera);
     if (air) stats.gaps = air.update();
     stats.limbs = detail?.limbs?.length || 0;
     contact?.rebuild(pos, batches, detail?.limbs);

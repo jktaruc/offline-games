@@ -72,13 +72,13 @@ assert(['localhost', '127.0.0.1'].includes(url.hostname));
                 .replace('#include <common>', '#include <common>\nvarying float exposure;')
                 .replace(
                   '#include <begin_vertex>',
-                  '#include <begin_vertex>\nexposure=clamp(.33+length(position.xz)*.082+position.y*.043,.41,1.23);',
+                  '#include <begin_vertex>\nexposure=clamp(.24+length(position.xz)*.062+position.y*.038+.26*sin(dot(position,vec3(.86,.68,-.58)))+.29*sin(dot(position,vec3(-.64,.54,.42))),.32,1.54);',
                 );
               shader.fragmentShader = shader.fragmentShader
                 .replace('#include <common>', '#include <common>\nvarying float exposure;')
                 .replace(
                   '#include <opaque_fragment>',
-                  'outgoingLight=outgoingLight*exposure+diffuseColor.rgb*.14;\n#include <opaque_fragment>',
+                  'outgoingLight=outgoingLight*exposure*mix(vec3(.45,.68,.82),vec3(1.27,1.1,.78),smoothstep(.4,1.5,exposure))+diffuseColor.rgb*.082;\n#include <opaque_fragment>',
                 );
             };
           }
@@ -95,18 +95,27 @@ assert(['localhost', '127.0.0.1'].includes(url.hostname));
           a.left = bounds.min.x - pad;
           a.right = bounds.max.x + pad;
           a.updateProjectionMatrix();
-          frames.push([a.left / w, a.right / w].map((v) => +v.toFixed(5)));
+          // For each half of a cell, fit a trapezoid from its full-width
+          // equator towards the trunk axis. Reserve two texels of padding.
+          const frame = [a.left / w, a.right / w, 0.09, 0.09];
+          const centre = -a.left / (a.right - a.left);
           renderer.render(scene, a);
           c.drawImage(renderer.domElement, cell * i, cell * row, cell, cell);
           const data = c.getImageData(cell * i, cell * row, cell, cell).data;
           let fill = 0;
           for (let j = 3; j < data.length; j += 4)
-            if (data[j] > 100) {
+            if (data[j] > 48) {
               const x = (j >> 2) % cell,
                 y = Math.floor((j >> 2) / cell);
               if (Math.min(x, y, cell - 1 - x, cell - 1 - y) < 4) throw Error('Atlas bleed');
+              const v = ((y + 0.5) * 2) / cell - 1,
+                u = (x + 0.5) / cell;
+              const half = v > 0 ? 2 : 3;
+              const extent = (Math.abs(u - centre) + 2 / cell) / (u < centre ? centre : 1 - centre);
+              frame[half] = Math.max(frame[half], Math.min(1, 1 + (extent - 1) / Math.abs(v)));
               fill++;
             }
+          frames.push(frame.map((v) => Math.ceil(v * 1e5) / 1e5));
           coverage.push(+(fill / (cell * cell)).toFixed(3));
         }
         scene.remove(group);
@@ -123,7 +132,7 @@ assert(['localhost', '127.0.0.1'].includes(url.hostname));
     fs.writeFileSync(root + '/ridge.webp', data);
     fs.writeFileSync(
       root + '/ridge.js',
-      '// Generated with vegetation-bake.cjs. Horizontal bounds in host cell widths, grouped by species.\nexport const frames = [\n' +
+      '// Generated with vegetation-bake.cjs. Left, right (host widths), base and tip scale, grouped by species.\nexport const frames = [\n' +
         frames.map((v) => '  [' + v.join(', ') + '],').join('\n') +
         '\n];\n',
     );

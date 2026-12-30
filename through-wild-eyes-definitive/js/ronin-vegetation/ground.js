@@ -296,6 +296,7 @@ export function groundLight(T, map, materials, profile, scans = {}) {
       shader.uniforms.rvShade = { value: shade };
       shader.uniforms.rvArea = { value: new T.Vector4(map.x0, map.z0, 1 / map.width, 1 / map.height) };
       shader.uniforms.rvSky = light.sky;
+      shader.uniforms.rvWarmth = light.warmth;
       shader.uniforms.rvContact = { value: contact.map };
       shader.uniforms.rvPatch = { value: contact.box };
       // Preserve the sampler budget of the full PBR terrain. Its second
@@ -329,19 +330,20 @@ export function groundLight(T, map, materials, profile, scans = {}) {
           float cover=texture2D(rvShade,(localGround-rvArea.xy)*rvArea.zw).r;
           float meadow=${fine ? '1.-max(SPL.r,max(SPL.g,SPL.b))' : '0.46'};
           vec2 uvGround=mat2(.55,.21,-.21,.55)*localGround;
-          vec4 floorTile=texture2D(${tex},uvGround);
-          float sun=texture2D(${tex},rvGlade(vec3(localGround.x,${fine ? 'vWP.y' : 'rvElevation'},localGround.y))).a;
+          vec4 floorTile=texture2D(${tex},uvGround,-.51);
+          float sun=texture2D(${tex},rvGlade(vec3(localGround.x,${fine ? 'vWP.y' : 'rvElevation'},localGround.y)),-.7).a;
           float gaps=rvOpening(sun);
-          float mottling=mix(smoothstep(.31,.67,floorTile.a),.5,smoothstep(6.,18.,distance(cameraPosition.xz,localGround)));
+          float humus=smoothstep(.36,.67,sun+.33*(floorTile.a-.5));
+          float mottling=mix(smoothstep(.27,.7,floorTile.a),humus,smoothstep(3.,11.,distance(cameraPosition.xz,localGround)));
           float duff=max(${fine ? 'SPL.a' : '0.'},smoothstep(.11,.61,cover+.66*(floorTile.a-.5)))*.96*meadow;
-          vec3 turf=diffuseColor.rgb*mix(vec3(.51,.68,.87),vec3(.98,1.14,1.09),mottling);
+          vec3 turf=diffuseColor.rgb*mix(vec3(.36,.53,.61),vec3(1.07,1.14,1.08),mottling);
           diffuseColor.rgb=mix(diffuseColor.rgb,turf,meadow);
           diffuseColor.rgb=mix(diffuseColor.rgb,floorTile.rgb*vec3(1.16,1.08,1.02),duff);
-          vec3 shade=mix(vec3(.84,.88,.96),vec3(.56,.71,.81),rvSky.w);
-          vec3 sky=mix(shade,vec3(3.73,3.29,2.05),gaps);
+          vec3 shade=mix(vec3(.84,.88,.96),vec3(.39,.55,.72),rvSky.w);
+          vec3 sky=mix(shade,vec3(4.44,3.93,2.69)*rvWarmth,gaps);
           diffuseColor.rgb*=mix(vec3(1.),sky,smoothstep(.0,.59,cover));
           // Scattered daylight reaches the soil through shaded gaps too.
-          diffuseColor.rgb+=floorTile.rgb*(duff*.22*rvSky.w);
+          diffuseColor.rgb+=floorTile.rgb*(duff*.31*rvSky.w);
           diffuseColor.rgb*=1.-texture2D(rvContact,(localGround-rvPatch.xy)*rvPatch.z).r;
           diffuseColor.rgb*=1.-.18*smoothstep(.77,1.,cover);
         `,

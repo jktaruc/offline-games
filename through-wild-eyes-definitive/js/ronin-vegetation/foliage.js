@@ -1,3 +1,4 @@
+import { gumLaterals } from './laterals.js';
 import { atlasBounds, thinSprays } from './crowns.js';
 import { frames } from './ridge.js';
 import { lightPatch, skipSolidCards, stableShadows } from './skylight.js';
@@ -176,11 +177,11 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       if (!level.cap) continue;
       const mesh = level.leaves,
         original = mesh.geometry;
-      const near = profile.mobile ? 0.31 : 0.30;
+      const near = profile.mobile ? 0.4 : 0.35;
       const reduced = thinSprays(
         T,
         original,
-        index === 0 ? near : profile.simple ? 0.71 : profile.mobile ? 0.61 : 0.55,
+        index === 0 ? near : profile.simple ? 0.86 : profile.mobile ? 0.75 : 0.65,
       );
       if (!reduced) continue;
       mesh.geometry = reduced;
@@ -189,6 +190,12 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
         reduced.dispose();
       });
     }
+  trees.meshes.forEach((levels, species) =>
+    levels.forEach((level, lod) => {
+      const undo = gumLaterals(T, level, species, lod);
+      if (undo) restore.unshift(undo);
+    }),
+  );
   // One extra horizontal edge lets the crown flare above the stem without
   // changing its base. Keep the host atlas and its live species attribute.
   const plane = trees.imp.geometry,
@@ -208,7 +215,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
   const oldAtlas = imp.map,
     oldThreshold = imp.alphaTest;
   const multi = { value: 0 };
-  const bounds = frames.map(([left, right]) => new T.Vector2(left, right));
+  const bounds = frames.map((frame) => new T.Vector4(...frame));
   function useRidge() {
     if (ridge.naturalWidth !== 960 || ridge.naturalHeight !== 576 || bounds.length !== spans.length * 3)
       return;
@@ -238,7 +245,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
         '#include <common>',
         '#include <common>\nvarying vec4 rvLight; uniform vec3 rvSpan[' +
           spans.length +
-          ']; uniform float rvMulti; uniform vec2 rvFrame[' +
+          ']; uniform float rvMulti; uniform vec4 rvFrame[' +
           bounds.length +
           '];',
       )
@@ -256,13 +263,11 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       float across=position.x;
       if(rvMulti>0.) {
         float row=floor(3.*fract(seed.x*9.13+seed.y*2.17));
-        vec2 frame=rvFrame[int(aCell*3.+row)];
+        vec4 frame=rvFrame[int(aCell*3.+row)];
         float u=mix(uv.x,1.-uv.x,flip);
-        // Cut off the two empty lower corners around each trunk. The
-        // base of every tree is at local x=0 even on asymmetric cells.
-        // Move the UV by exactly the same fraction as its vertex.
-        float foot=aCell==2. ? .94 : (aCell==3. ? .61 : .18);
-        float keep=mix(foot,1.,step(.5,uv.y));
+        // Taper both ends to the measured outline. UV and position
+        // share the same scale about the foot of the trunk.
+        float keep=uv.y<.5 ? frame.z : (uv.y>.5 ? frame.w : 1.);
         across=mix(frame.x,frame.y,u)*(1.-2.*flip)*keep;
         float stem=-frame.x/(frame.y-frame.x);
         vMapUv=vec2((aCell+mix(stem,u,keep))*.2,(2.-row+uv.y)/3.);
@@ -275,7 +280,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       float crownX=across*width+(seed.x-.5)*.25*above;
       float crownY=level+above*((ridge-.43)*.29+position.x*(seed.y-.5)*.32*top);
       float lightSide=dot(rt,vec3(.81,0.,.59))*position.x;
-      float light=.39+.77*uv.y+.24*seed.x+.51*lightSide;
+      float light=.34+.84*uv.y+.19*seed.x+.69*lightSide;
       rvLight.rgb=mix(vec3(.54,.88,1.13),vec3(.96,.99,.72),seed.y)*light;
       rvLight.a=smoothstep(17.,276.,length(toCam));
       vec3 wp = ctr + rt * crownX * scl.x`,
@@ -405,7 +410,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       });
       if (foliage) {
         mat.map = map;
-        mat.alphaTest = 0.32;
+        mat.alphaTest = 0.385;
       }
       mat.onBeforeCompile = (shader) => {
         compile(shader);
@@ -436,7 +441,10 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
             `
             float variation=sin(ip.x*.74+ip.z*.5);
             float edge=sin(dot(position,vec3(.86,.68,-.58)));
-            vCrown *= .92+.12*variation+.33*edge;
+            // The underside of a spray sits in cool shade, while its exposed
+            // tips and outer lobes catch the warm edge of the light.
+            float lobe=dot(position,vec3(-.64,.54,.42));
+            vCrown *= clamp(.76+.11*variation+.35*edge+.32*sin(lobe)+.28*uv.y,.42,1.55);
             transformed.xz*=1.+.052*variation*heightRatio;
             transformed.y+=heightRatio*(.23*edge-.18*variation*position.x*.28);
             float hgt =`,
@@ -445,10 +453,10 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
             '#include <opaque_fragment>',
             `
             // Cool deep foliage and let highlights warm the exposed tips.
-            outgoingLight*=mix(vec3(.72,.92,1.06),vec3(1.07,1.03,.85),smoothstep(.39,1.22,vCrown));
+            outgoingLight*=mix(vec3(.52,.79,.95),vec3(1.24,1.13,.83),smoothstep(.39,1.22,vCrown));
             #if NUM_DIR_LIGHTS > 0
               float back=pow(max(0.,dot(normalize(vViewPosition),-directionalLights[0].direction)),2.);
-              outgoingLight+=diffuseColor.rgb*vec3(1.,.98,.56)*directionalLights[0].color*(.039+.20*back)*vCrown;
+              outgoingLight+=diffuseColor.rgb*vec3(1.,.98,.56)*directionalLights[0].color*(.027+.34*back)*vCrown;
             #endif
             #include <opaque_fragment>`,
           );
@@ -464,16 +472,16 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
               `#include <map_fragment>
             vec2 bUV=vec2(atan(vWood.x,vWood.z)*.63662,vWood.y*.57);
             vec4 detail=texture2D(rvBark,bUV);
-            vec4 micro=texture2D(rvBark,bUV*vec2(4.,3.)+vec2(.17,.23));
-            vec3 grain=detail.rgb*(.72+micro.r*.84);
+            vec4 micro=texture2D(rvBark,bUV*vec2(7.,4.)+vec2(.17,.23));
+            vec3 grain=detail.rgb*(.53+micro.r*1.68);
             float base=1.-smoothstep(.1,2.5,vWood.y);
             float fade=1.-smoothstep(1.5,6.,vWood.y);
             vec3 wood=grain*(.63+.47*diffuseColor.rgb);
             diffuseColor.rgb=mix(diffuseColor.rgb,wood,fade);
-            float moss=smoothstep(.49,.685,detail.a+.61*(micro.a-.5)+base*.078-.105*vWood.y)*base;
-            vec3 velvet=vec3(.114,.142,.067)*(.40+micro.g*3.04);
-            diffuseColor.rgb=mix(diffuseColor.rgb,velvet,moss);
-            diffuseColor.rgb*=.48+.52*smoothstep(.12,.53,vWood.y);
+            float moss=smoothstep(.45,.59,detail.a+.69*(micro.a-.5)+base*.092-.113*vWood.y)*base;
+            vec3 velvet=vec3(.084,.116,.046)*(.27+micro.g*4.68);
+            diffuseColor.rgb=mix(diffuseColor.rgb,velvet,moss*(1.-.76*smoothstep(5.,17.,length(vViewPosition))));
+            diffuseColor.rgb*=.38+.62*smoothstep(.12,.98,vWood.y);
             `,
             )
             .replace(

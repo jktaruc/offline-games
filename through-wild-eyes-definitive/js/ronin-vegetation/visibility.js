@@ -12,6 +12,10 @@ function gridBlocks(T, geometry) {
     point = new T.Vector3();
   // Don't guess a topology if the host switches away from its regular grid.
   if (stride < 2 || index.count % 6) return null;
+  // Smaller blocks along the grid rows trim the long strips outside
+  // a narrow animal-eye lens without doubling the number of rows.
+  const blockWidth = 8,
+    blockHeight = 16;
   const firsts = new Uint32Array(data.length / 6);
   for (let j = 0; j < data.length; j += 6) {
     const a = data[j],
@@ -26,7 +30,7 @@ function gridBlocks(T, geometry) {
     )
       return null;
     firsts[j / 6] = a;
-    const key = Math.floor(a / (stride * 16)) * stride + Math.floor((a % stride) / 16);
+    const key = Math.floor(a / (stride * blockHeight)) * stride + Math.floor((a % stride) / blockWidth);
     let block = blocks.get(key);
     if (!block) {
       block = { bounds: new T.Box3(), spans: [], end: -1, visible: false };

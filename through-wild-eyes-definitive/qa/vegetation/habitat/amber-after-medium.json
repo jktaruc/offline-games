@@ -1,0 +1,215 @@
+{
+  "hour": 17,
+  "quality": "medium",
+  "build": "9ac2db48c6",
+  "bootMs": 11163,
+  "views": {
+    "shade": {
+      "camera": [
+        287,
+        6.93,
+        85
+      ],
+      "fov": 51,
+      "heading": [
+        0.005441081071146096,
+        0.5805080617441258,
+        -0.0038792512648903785,
+        0.8142270790734482
+      ],
+      "treeLevels": {
+        "hi": 8,
+        "lo": 17,
+        "imp": 755
+      },
+      "times": [
+        980.1
+      ],
+      "ms": 980,
+      "fps": 1.02,
+      "calls": 122,
+      "triangles": 438924,
+      "geometries": 134,
+      "textures": 40,
+      "heapMiB": 97.44,
+      "plants": {
+        "terrain": 40322,
+        "unclipped": 220534,
+        "gaps": 0,
+        "visible": true,
+        "blade": 313,
+        "tussock": 201,
+        "sedge": 0,
+        "distant": 292,
+        "fern": 18,
+        "shrub": 36,
+        "litter": 94,
+        "stick": 16,
+        "stone": 3,
+        "tiles": 16,
+        "limbs": 3,
+        "rebuildMs": 24.7
+      }
+    },
+    "grove": {
+      "camera": [
+        449.8,
+        5.808,
+        180.8
+      ],
+      "fov": 56,
+      "heading": [
+        0.003024180879833566,
+        0.6513556545044376,
+        -0.002596093444341865,
+        0.7587621010395355
+      ],
+      "treeLevels": {
+        "hi": 10,
+        "lo": 28,
+        "imp": 1044
+      },
+      "times": [
+        1078.2
+      ],
+      "ms": 1078,
+      "fps": 0.93,
+      "calls": 289,
+      "triangles": 614102,
+      "geometries": 280,
+      "textures": 48,
+      "heapMiB": 108.39,
+      "plants": {
+        "terrain": 91114,
+        "unclipped": 220534,
+        "gaps": 0,
+        "visible": true,
+        "blade": 192,
+        "tussock": 191,
+        "sedge": 0,
+        "distant": 370,
+        "fern": 60,
+        "shrub": 38,
+        "litter": 202,
+        "stick": 32,
+        "stone": 31,
+        "tiles": 20,
+        "limbs": 5,
+        "rebuildMs": 14.7
+      }
+    },
+    "sun": {
+      "camera": [
+        102,
+        15.25,
+        173
+      ],
+      "fov": 65,
+      "heading": [
+        0.12437782292650797,
+        -0.48764016535119903,
+        0.0704215266981062,
+        0.861265368442169
+      ],
+      "treeLevels": {
+        "hi": 5,
+        "lo": 33,
+        "imp": 658
+      },
+      "times": [
+        863.8
+      ],
+      "ms": 864,
+      "fps": 1.16,
+      "calls": 241,
+      "triangles": 563642,
+      "geometries": 327,
+      "textures": 53,
+      "heapMiB": 87.32,
+      "plants": {
+        "terrain": 104284,
+        "unclipped": 220534,
+        "gaps": 0,
+        "visible": true,
+        "blade": 260,
+        "tussock": 113,
+        "sedge": 0,
+        "distant": 409,
+        "fern": 40,
+        "shrub": 14,
+        "litter": 132,
+        "stick": 20,
+        "stone": 16,
+        "tiles": 19,
+        "limbs": 2,
+        "rebuildMs": 4.3
+      }
+    },
+    "ground": {
+      "camera": [
+        110.35,
+        13.375562500000003,
+        170.5
+      ],
+      "fov": 56,
+      "heading": [
+        0.010010159601606658,
+        0.18511555659303783,
+        -0.0018857272974659217,
+        0.9826639666969375
+      ],
+      "treeLevels": {
+        "hi": 5,
+        "lo": 25,
+        "imp": 1206
+      },
+      "times": [
+        1051.5
+      ],
+      "ms": 1052,
+      "fps": 0.95,
+      "calls": 175,
+      "triangles": 407962,
+      "geometries": 328,
+      "textures": 53,
+      "heapMiB": 91.41,
+      "plants": {
+        "terrain": 34786,
+        "unclipped": 220534,
+        "gaps": 0,
+        "visible": true,
+        "blade": 203,
+        "tussock": 156,
+        "sedge": 0,
+        "distant": 426,
+        "fern": 37,
+        "shrub": 23,
+        "litter": 129,
+        "stick": 19,
+        "stone": 15,
+        "tiles": 25,
+        "limbs": 2,
+        "rebuildMs": 5
+      }
+    }
+  },
+  "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "masks": [
+    [
+      0,
+      0,
+      0,
+      0.42745098039215684
+    ],
+    [
+      0,
+      0,
+      0,
+      0.6274509803921569
+    ]
+  ],
+  "terrain": [
+    13.364,
+    4.45
+  ]
+}

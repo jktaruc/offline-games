@@ -216,6 +216,9 @@ const url =
       for (const tag of [
         'rvFrame[int(aCell*3.+row)]',
         'float crownX=',
+        'float lobe=',
+        'uniform vec3 rvWarmth;',
+        'frame.z : (uv.y>.5 ? frame.w',
         'float crownY=',
         'rvSpan[int(aCell)]',
         'rvRange-distanceXZ',
@@ -245,8 +248,8 @@ const url =
           ctx.clearRect(0, 0, 192, 192);
           ctx.drawImage(packed.image, species * 192, row * 192, 192, 192, 0, 0, 192, 192);
           const data = ctx.getImageData(0, 0, 192, 192).data;
-          const [left, right] = frames[species * 3 + row];
-          const foot = species === 2 ? 0.94 : species === 3 ? 0.61 : 0.18;
+          const [left, right, foot, tip] = frames[species * 3 + row];
+          ensure(foot > 0 && foot <= 1 && tip > 0 && tip <= 1, 'invalid trapezoid');
           let n = 0;
           for (let j = 3; j < data.length; j += 4)
             if (data[j] > 100) {
@@ -254,8 +257,9 @@ const url =
                 y = Math.floor((j >> 2) / 192);
               ensure(Math.min(x, y, 191 - x, 191 - y) >= 4, 'atlas touches adjoining cell');
               const localX = left + ((x + 0.5) / 192) * (right - left);
-              const keep = 1 - (1 - foot) * Math.max(0, (y + 0.5) / 96 - 1);
-              ensure(localX > left * keep && localX < right * keep, 'lower corner clipped a trunk or branch');
+              const t = (y + 0.5) / 96 - 1;
+              const keep = 1 - (1 - (t > 0 ? foot : tip)) * Math.abs(t);
+              ensure(localX > left * keep && localX < right * keep, 'taper clipped a trunk or branch');
               n++;
             }
           ensure(n > 192 * 192 * 0.03 && n < 192 * 192 * 0.8, 'invalid silhouette');
@@ -263,6 +267,36 @@ const url =
         }
         ensure(fills.size === 3, 'duplicate distant tree view');
       }
+      const gumParts = [];
+      for (const [id, name] of [
+        [0, 'gum_tall'],
+        [1, 'gum_med'],
+        [4, 'gum_spread'],
+      ]) {
+        for (const [lod, level] of trees.meshes[id].entries()) {
+          const model = W.gltfs[name + (lod ? '_lo' : '')];
+          model.scene.traverse((node) => {
+            if (!node.isMesh) return;
+            const mesh = level[node.name],
+              g = mesh.geometry,
+              host = node.geometry;
+            ensure(
+              g !== host && g.index.count > host.index.count,
+              'missing gum growth ' + name + ' LOD ' + lod,
+            );
+            ensure(
+              host.index.array.every((v, k) => g.index.array[k] === v),
+              'changed source indices',
+            );
+            ensure(
+              host.attributes.position.array.every((v, k) => g.attributes.position.array[k] === v),
+              'shifted attachment',
+            );
+            gumParts.push([mesh, host]);
+          });
+        }
+      }
+      ensure(gumParts.length === 12, 'missing gum batches');
       let released = 0;
       packed.addEventListener('dispose', () => released++);
       ensure(trees.imp.renderOrder === 1, 'distant render order');
@@ -352,6 +386,10 @@ const url =
       const after = { ...r.info.memory };
       ensure(after.textures === before.textures && after.geometries === before.geometries, 'resource growth');
       v.dispose();
+      ensure(
+        gumParts.every(([mesh, host]) => mesh.geometry === host),
+        'original gum geometry not restored',
+      );
       ensure(
         released === 1 && trees.imp.material.map === trees.atlas && trees.imp.material.alphaTest === 0.45,
         'host atlas not restored',

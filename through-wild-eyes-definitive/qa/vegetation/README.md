@@ -1,5 +1,7 @@
 # Parramatta Park vegetation study
 
+[Phase 12 habitat comparison](habitat/README.md) follows the lower branches, riverbank, fern beds and ground detail from morning to late afternoon.
+
 [Phase 11 woodland comparison](woodland/README.md) covers the photographed surface details, three rotations per tree type, moving routes and integration checks.
 
 **[Review the forest light upgrade across all four presets and two walking trials](forest/README.md).**

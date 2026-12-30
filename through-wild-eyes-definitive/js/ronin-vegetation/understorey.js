@@ -1,7 +1,7 @@
 import { canopyAir } from './air.js';
 import { fallenLimb, addLimb } from './deadwood.js';
 import { lightPatch, stableShadows } from './skylight.js';
-import { random, SPECIES } from './field.js';
+import { random, SPECIES, sampleSite } from './field.js';
 import { texture, leaflet, spray } from './foliage.js';
 import { addMotion } from './grass.js';
 
@@ -52,18 +52,18 @@ function fans(T, shrub, low) {
     const a = j * 2.399 + r() * 0.36,
       tall = j / n,
       h = 0.65 + 0.35 * r(),
-      reach = shrub ? 0.5 : (1.22 - 0.65 * tall) * (0.84 + 0.33 * r()),
+      reach = shrub ? 0.5 : (1.37 - 0.77 * tall) * (0.84 + 0.33 * r()),
       twist = r() * 0.96 - 0.48;
     const folded = !shrub && !low,
-      steps = folded ? 3 : 4,
+      steps = shrub ? 2 : folded ? 3 : 4,
       stride = folded ? 3 : 2;
     const lean = shrub ? 0 : (r() - 0.5) * 0.49,
-      arch = shrub ? 0 : (1.42 - 0.82 * tall) * (0.89 + 0.24 * r());
+      arch = shrub ? 0 : (1.54 - 0.98 * tall) * (0.89 + 0.24 * r());
     for (let i = 0; i <= steps; i++) {
       const t = i / steps,
         d = reach * t ** 1.18;
       const y = shrub ? t * h * 1.22 : h * (1.78 * t - arch * t * t);
-      const w = (shrub ? 0.32 : 0.238) * h;
+      const w = (shrub ? 0.32 : 0.213) * h;
       const angle = a + lean * t * t,
         co = Math.cos(angle),
         si = Math.sin(angle);
@@ -71,10 +71,10 @@ function fans(T, shrub, low) {
         const sign = (2 * edge) / (stride - 1) - 1;
         const k = pts.length / 3;
         // A raised central spine catches side light while the edges twist.
-        const fold = folded && sign === 0 ? 0.28 * w * Math.sin(t * 3.14) : 0;
+        const fold = folded && sign === 0 ? 0.46 * w * Math.sin(t * 3.14) : 0;
         pts.push(co * d - si * w * sign, y + sign * t * twist * w + fold, si * d + co * w * sign);
         uv.push(edge / (stride - 1), t);
-        const v = (0.38 + 1.11 * t) * (0.82 + 0.62 * tall) * (1 + sign * twist * 0.45);
+        const v = (0.34 + 1.29 * t) * (0.82 + 0.62 * tall) * (1 + sign * twist * 0.45);
         colors.push(v * (0.94 + 0.16 * t), v, v * (0.91 - 0.1 * t));
         if (i && edge) idx.push(k - stride - 1, k - stride, k - 1, k - 1, k - stride, k);
       }
@@ -136,7 +136,10 @@ function tubes(T, sections) {
       const a = path[Math.max(0, i - 1)],
         b = path[Math.min(path.length - 1, i + 1)];
       const axis = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
-      const side = new T.Vector3().crossVectors(axis, new T.Vector3(0, 1, 0)).normalize();
+      const fungus = kind === 'bracket';
+      const side = new T.Vector3()
+        .crossVectors(axis, fungus ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0))
+        .normalize();
       const top = new T.Vector3().crossVectors(side, axis);
       for (let j = 0; j <= sides; j++) {
         const p = new T.Vector3(x, y, z),
@@ -149,7 +152,13 @@ function tubes(T, sections) {
           kind === 'peel'
             ? 1.35
             : (kind === 'wood' ? 0.36 : 0.34) + (kind === 'wood' ? 0.71 : 0.51) * Math.max(0, Math.sin(ang));
-        colors.push(v, 0.96 * v, 0.88 * v);
+        if (fungus) {
+          // Ochre cap, cream lip and a shaded underside. A negative u
+          // marks the fruiting body, which doesn't carry a bark texture.
+          uv[uv.length - 2] = -1;
+          const shade = [0.36, 1.24, 0.86, 0.56][i] * (1 + 0.08 * Math.cos(ang * 3));
+          colors.push(shade, shade * (i === 1 ? 0.8 : 0.47), shade * (i === 1 ? 0.5 : 0.18));
+        } else colors.push(v, 0.96 * v, 0.88 * v);
         if (i && j) {
           const u = k - sides - 1;
           idx.push(u - 1, k - 1, k, u - 1, k, u);
@@ -291,10 +300,11 @@ export function roots(T, scene, trees, field, profile, bark, light) {
       '#include <map_fragment>',
       `
     vec4 barkPatch=texture2D(map,vMapUv);
-    vec4 speck=texture2D(map,vMapUv*vec2(3.0,1.85));
-    float moss=smoothstep(.41,.60,barkPatch.a+.57*(speck.a-.5));
-    vec3 mossColor=vec3(.134,.177,.067)*(.58+speck.g*3.38);
-    diffuseColor.rgb*=mix(barkPatch.rgb*(.65+speck.r),mossColor,moss);`,
+    vec4 speck=texture2D(map,vMapUv*vec2(7.0,4.85));
+    float moss=smoothstep(.42,.59,barkPatch.a+.72*(speck.a-.5));
+    float fleck=.37+3.41*speck.g;
+    vec3 mossColor=vec3(.092,.164,.052)*fleck;
+    diffuseColor.rgb*=vMapUv.x<0. ? vec3(.61) : mix(barkPatch.rgb*(.53+1.4*speck.r),mossColor,moss);`,
     );
     stableShadows(T, shader, profile);
     lightPatch(shader, light, 'roots');
@@ -308,15 +318,16 @@ export function roots(T, scene, trees, field, profile, bark, light) {
   // candidate. Centre the search on the tile so approaching it from the
   // other direction yields the same roots at the boundary.
   const reach = profile.radius + 4,
+    fringe = profile.simple ? reach : profile.radius + 31,
     buckets = new Map();
   for (const tree of trees) {
-    const key = Math.floor(tree.x / reach) + ',' + Math.floor(tree.z / reach);
+    const key = Math.floor(tree.x / fringe) + ',' + Math.floor(tree.z / fringe);
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(tree);
   }
   function* nearby(x, z) {
-    const col = Math.floor(x / reach),
-      row = Math.floor(z / reach);
+    const col = Math.floor(x / fringe),
+      row = Math.floor(z / fringe);
     for (let i = col - 1; i <= col + 1; i++)
       for (let j = row - 1; j <= row + 1; j++) {
         const list = buckets.get(i + ',' + j);
@@ -327,6 +338,7 @@ export function roots(T, scene, trees, field, profile, bark, light) {
   return {
     mesh,
     limbs: [],
+    thickets: [],
     air,
     update(camera) {
       const col = Math.floor(camera.position.x / 5),
@@ -337,10 +349,28 @@ export function roots(T, scene, trees, field, profile, bark, light) {
       if (key === last) return;
       last = key;
       const sections = [];
-      this.limbs.length = 0;
+      this.limbs.length = this.thickets.length = 0;
       air?.begin();
       for (const tree of nearby(x, z)) {
         const d2 = (tree.x - x) ** 2 + (tree.z - z) ** 2;
+        if (!profile.simple && d2 < fringe ** 2) {
+          // Small drifts of taller ground cover persist beyond the grass
+          // tiles. The same host tree generates the same drift on return.
+          const seed = random(Math.floor(tree.x * 411 + tree.z * 107) ^ 1349);
+          const bearing = 6.283 * seed(),
+            distance = tree.s * SPECIES[tree.t].crown * (0.42 + 0.36 * seed());
+          for (let i = 0; i < 6; i++) {
+            const a = bearing + 0.37 * i;
+            const u = tree.x + Math.cos(a) * distance,
+              v = tree.z + Math.sin(a) * distance;
+            const site = sampleSite(field, u, v);
+            const lod = seed(),
+              scale = seed();
+            if (!site || site.shade < 0.19 || (!site.bank && site.cover < 0.37)) continue;
+            const h = (site.bank ? 0.86 : 0.65) * (0.68 + 0.63 * scale);
+            this.thickets.push({ ...site, rot: a, layer: 'shrub', lod, h, w: h * (1.34 + lod) });
+          }
+        }
         if (d2 > reach ** 2) continue;
         air?.add(tree, d2);
         const limb = !profile.simple && fallenLimb(field, tree);

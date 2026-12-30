@@ -67,6 +67,23 @@ export function addLimb(path, sections) {
     5,
     'peel',
   ]);
+  // Small tiered fruiting bodies along the flank, never on bare soil.
+  // The stems enter the wood. The lip is the widest part of each cap.
+  if (w > 0.072) {
+    const seed = random(Math.floor(91 * x + t * 137));
+    for (let j = 0; j < 4; j++) {
+      const [px, py, pz, r] = path[1 + Math.floor((0.16 + 0.14 * j) * (path.length - 2))];
+      const radius = r * (0.28 + 0.22 * seed()),
+        side = j === 3 ? -1 : 1;
+      const at = (height, width) => [
+        px + dz * r * 0.88 * side,
+        py + r * 0.39 + height * radius,
+        pz - dx * r * 0.88 * side,
+        width * radius,
+      ];
+      sections.push([[at(-0.34, 0.23), at(0, 1), at(0.19, 0.89), at(0.41, 0.005)], 7, 'bracket']);
+    }
+  }
   for (const side of [1, -1]) {
     const strip = path.slice(side > 0 ? 1 : mid, side > 0 ? mid + 2 : -1);
     sections.push([

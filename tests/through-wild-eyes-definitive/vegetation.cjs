@@ -22,6 +22,7 @@ const url =
   });
   try {
     const errors = [];
+    const reseed = process.env.RESEED_RESIDENTS === '1';
     async function setup(url) {
       const p = await b.newPage({ viewport: { width: 960, height: 600 }, serviceWorkers: 'block' });
       p.on('pageerror', (e) => errors.push(e.message));
@@ -32,7 +33,7 @@ const url =
         }
       });
       p.setDefaultTimeout(120000);
-      await p.addInitScript(() => {
+      await p.addInitScript((reseed) => {
         // The original driver could advance the simulation a different number of
         // times before Playwright stopped the loop on each page. Hold the first
         // frame until the camera, sun and resident animals are initialised.
@@ -41,41 +42,64 @@ const url =
           set(g) {
             Object.defineProperty(window, '__twe', { value: g, writable: true, configurable: true });
             g.frame = () => {};
+            // Three object IDs consume Math.random. In an optional second
+            // trial give park life its own stream after woodland setup,
+            // regardless of the number of vegetation buffers allocated.
+            if (reseed)
+              Object.defineProperty(g, 'scene', {
+                configurable: true,
+                set(scene) {
+                  Object.defineProperty(g, 'scene', {
+                    value: scene,
+                    enumerable: true,
+                    configurable: true,
+                    writable: true,
+                  });
+                  if (!g.W?.vegetation) throw Error('Unexpected host scene setup order');
+                  s = 41087;
+                  window.residentsReset = true;
+                },
+              });
           },
         });
         let s = 8935;
         Math.random = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
-      });
+      }, reseed);
       await p.goto(url);
       await p.waitForFunction(() => window.__twe?.started);
-      const out = await p.evaluate(() => {
-        const game = (window.game = __twe),
-          w = game.W,
-          a = game.animal;
-        game.renderer.setAnimationLoop(null);
-        delete game.frame;
-        game.advance(1 / 60);
-        game.clock.base = new Date('2026-04-10T00:00:00Z');
-        game.clock.set(8.5, 0);
-        game.applyLighting();
-        game.t = 6;
-        game.advance = () => {};
-        w.P.dyn = false;
-        game.renderer.setPixelRatio((w.pr = game.pr = game.presetName === 'low' ? 0.64 : 1));
-        w.resize();
-        a.placeOnGround(111.4, 172.8, 0.34);
-        const r = game.renderer;
-        r.info.autoReset = false;
-        return {
-          quality: game.presetName,
-          build: TWE.build,
-          bootMs: Math.round(performance.now()),
-          views: {},
-          gl: r.getContext().getParameter(r.getContext().VERSION),
-          masks: [w.splat(111.4, 172.8), w.splat(109.4, 168)],
-          terrain: [a.pos.y, w.waterLevel],
-        };
-      });
+      if (reseed) assert(await p.evaluate(() => window.residentsReset));
+      const out = await p.evaluate(
+        (hour) => {
+          const game = (window.game = __twe),
+            w = game.W,
+            a = game.animal;
+          game.renderer.setAnimationLoop(null);
+          delete game.frame;
+          game.advance(1 / 60);
+          game.clock.base = new Date('2026-04-10T00:00:00Z');
+          game.clock.set(hour, 0);
+          game.applyLighting();
+          game.t = 6;
+          game.advance = () => {};
+          w.P.dyn = false;
+          game.renderer.setPixelRatio((w.pr = game.pr = game.presetName === 'low' ? 0.64 : 1));
+          w.resize();
+          a.placeOnGround(111.4, 172.8, 0.34);
+          const r = game.renderer;
+          r.info.autoReset = false;
+          return {
+            hour,
+            quality: game.presetName,
+            build: TWE.build,
+            bootMs: Math.round(performance.now()),
+            views: {},
+            gl: r.getContext().getParameter(r.getContext().VERSION),
+            masks: [w.splat(111.4, 172.8), w.splat(109.4, 168)],
+            terrain: [a.pos.y, w.waterLevel],
+          };
+        },
+        Number(process.env.SOLAR_HOUR || 8.5),
+      );
       console.log(out);
       assert.equal(out.quality, quality);
       return { p, out };
@@ -102,6 +126,8 @@ const url =
             river: [443.8, 166.1, 459.1, 156.7, 0.78],
             path: [418.36, 219.17, 420.87, 237.56, 1.27],
             bank: [275, 84, 267.6, 70.5, 0.85],
+            log: [109.56, 168.84, 109.79, 169.68, 0.46, 0.13, 52],
+            bracket: [110.4, 170.41, 110.15, 169.53, 0.42, 0.15, 48],
             roots: [108.04, 169.82, 109.6, 168.26, 0.34],
           };
           const site = sites[view];
@@ -184,14 +210,16 @@ const url =
     // animals and light as the stills. The view crosses the tree LOD rings.
     if (process.env.FLIGHT === '1') {
       assert(ref, 'FLIGHT requires BASELINE_URL');
-      const trial = { quality, before: ref.out.build, after: out.build, frames: [] };
+      const laps = Number(process.env.FLIGHT_LAPS || 1);
+      assert(Number.isInteger(laps) && laps >= 1 && laps <= 5);
+      const trial = { quality, before: ref.out.build, after: out.build, reseed, laps, frames: [] };
       for (const tab of [ref.p, p]) {
         await tab.evaluate(async () => {
           const { wind } = await import('../parramatta-park-v3/js/vegetation.js');
           window.flightFade = wind.fade.value;
         });
       }
-      for (let frame = -1; frame < 12; frame++) {
+      for (let frame = -1; frame < 12 * laps; frame++) {
         const draw = async (page, label) => {
           const { image, ...sample } = await page.evaluate(
             (i) => {
@@ -229,7 +257,7 @@ const url =
                 image: [0, 6, 11].includes(i) ? r.domElement.toDataURL('image/jpeg', 0.94) : null,
               };
             },
-            Math.max(0, frame),
+            Math.max(0, frame % 12),
           );
           if (image && frame >= 0)
             fs.writeFileSync(
@@ -239,7 +267,7 @@ const url =
           return sample;
         };
         const pair = {};
-        for (const side of frame % 2 ? ['before', 'after'] : ['after', 'before'])
+        for (const side of (frame + Math.floor(frame / 12)) % 2 ? ['before', 'after'] : ['after', 'before'])
           pair[side] = await draw(side === 'before' ? ref.p : p, side);
         for (const key of ['camera', 'heading', 'trees'])
           assert.deepEqual(pair.before[key], pair.after[key], key);

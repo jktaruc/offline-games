@@ -69,7 +69,7 @@ export function canopyAir(T, profile, light) {
       float split=1.-smoothstep(.0,.19,abs(coord.x-.32));
       float fine=1.-smoothstep(.0,.062,abs(coord.x+.36));
       float ends=smoothstep(.0,.38,coord.y)*(1.-smoothstep(.62,1.,coord.y));
-      gl_FragColor=vec4(vec3(1.,.839,.55),smoothstep(1.,4.,1./gl_FragCoord.w)*power*ends*(core*core*.112+split*.067+fine*.042));
+      gl_FragColor=vec4(vec3(1.,.839,.55),smoothstep(1.,4.,1./gl_FragCoord.w)*power*ends*(core*core*.162+split*.078+fine*.056));
     }`,
     }),
   );
@@ -81,6 +81,9 @@ export function canopyAir(T, profile, light) {
   const offsets = new T.BufferAttribute(new Float32Array(dustCount * 3), 3);
   dustGeo.setAttribute('gap', particles);
   dustGeo.setAttribute('position', offsets);
+  // Reserve one point per gap for an occasional falling gum leaf.
+  // It tumbles around its midrib and fades before it reaches the ground.
+  // Keep the original pollen budget and the same single additive draw.
   const dust = new T.Points(
     dustGeo,
     new T.ShaderMaterial({
@@ -88,18 +91,36 @@ export function canopyAir(T, profile, light) {
       vertexShader:
         common +
         `
+    varying vec3 tumble;
     void main(){
       vec3 pivot=centre();
       float phase=position.z+rvTime*.37;
       vec3 drift=vec3(.34*sin(phase),.27*cos(phase*1.7),.25*cos(phase));
       vec3 p=pivot+rvSun*position.y+vec3(position.x,-.75,0.)+drift;
+      bool leaf=position.z<0.;
+      tumble=vec3(0.);
+      if(leaf){
+        float age=fract(-position.z+rvTime*.071);
+        float roll=phase*4.7;
+        p=pivot+vec3(sin(phase*2.5)*.48+age*1.25+rvSky.z*.34,2.4-6.*age+.11*cos(roll),cos(phase*3.)*.53);
+        tumble=vec3(cos(roll),sin(roll),.11+.19*abs(cos(phase*6.)));
+        power=rvSky.w*smoothstep(.0,.11,age)*(1.-smoothstep(.78,1.,age))*(1.-smoothstep(10.,18.,distance(cameraPosition,p)));
+      }
       vec4 eye=viewMatrix*vec4(p,1.);
       power*=smoothstep(1.,3.,-eye.z)*(.61+.39*sin(phase*2.3));
-      gl_PointSize=clamp(22./max(1.,-eye.z),1.,4.);
+      gl_PointSize=clamp((leaf?86.:22.)/max(1.,-eye.z),1.,leaf?19.:4.);
       gl_Position=projectionMatrix*eye;
     }`,
       fragmentShader: `varying float power;
+    varying vec3 tumble;
     void main(){
+      if(tumble.z>0.){
+        vec2 uv=mat2(tumble.x,tumble.y,-tumble.y,tumble.x)*(gl_PointCoord-.5)*2.;
+        float width=tumble.z*(1.-uv.x*uv.x);
+        float coverage=1.-smoothstep(width-.035,width+.045,abs(uv.y-.33*uv.x*uv.x));
+        gl_FragColor=vec4(.63,.42,.13,coverage*power);
+        return;
+      }
       float glow=1.-smoothstep(.05,.5,distance(gl_PointCoord,vec2(.5)));
       gl_FragColor=vec4(1.,.91,.71,glow*power*.9);
     }`,
@@ -118,7 +139,7 @@ export function canopyAir(T, profile, light) {
     gaps.setXYZW(count, x, y, z, side);
     for (let k = count * 7; k < (count + 1) * 7; k++) {
       particles.setXYZW(k, x, y, z, side);
-      offsets.setXYZ(k, (r() - 0.5) * 1.8, r() * 7 - 4.5, r() * 6.28);
+      offsets.setXYZ(k, (r() - 0.5) * 1.8, r() * 7 - 4.5, (k % 7 === 0 ? -1 : 1) * (0.01 + r() * 6.27));
     }
     count++;
   }

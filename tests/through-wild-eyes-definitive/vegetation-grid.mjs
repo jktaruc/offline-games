@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { thinSprays, atlasBounds } from '../../through-wild-eyes-definitive/js/ronin-vegetation/crowns.js';
 import { fallenLimb, addLimb } from '../../through-wild-eyes-definitive/js/ronin-vegetation/deadwood.js';
+import { roots } from '../../through-wild-eyes-definitive/js/ronin-vegetation/understorey.js';
+import { gumLaterals } from '../../through-wild-eyes-definitive/js/ronin-vegetation/laterals.js';
 import { canopyAir } from '../../through-wild-eyes-definitive/js/ronin-vegetation/air.js';
 import { terrainVisibility } from '../../through-wild-eyes-definitive/js/ronin-vegetation/visibility.js';
 import {
@@ -36,6 +38,13 @@ import {
   const pieces = [];
   addLimb(path, pieces);
   assert.ok(pieces.length >= 4 && pieces.every(([row]) => row.every((pt) => pt.every(Number.isFinite))));
+  const caps = pieces.filter(([, , kind]) => kind === 'bracket');
+  assert.equal(caps.length, 4);
+  for (const [rows] of caps) {
+    const [x, y, z] = rows[0];
+    assert(path.some(([a, b, c, r]) => Math.hypot(x - a, y - b, z - c) < r));
+    assert(rows[1][3] > rows[2][3] && rows[2][3] > rows[3][3]);
+  }
   for (const [x, y, z, w] of path) assert.ok(y - w < field.height(x, z) && y > field.height(x, z));
   const [x, , z] = path[1];
   assert.equal(fallenLimb({ ...field, water: 12 }, tree), null);
@@ -47,6 +56,90 @@ import {
   map.zones.fill(0);
   assert.equal(fallenLimb(field, tree), null);
   console.log('Fallen limbs follow sloping ground and respect water, paths and exclusion zones');
+}
+
+// Exercise the longer-lived shrubs outside the normal grass footprint.
+// A blocked site must remain empty even beside a valid tree.
+{
+  const map = {
+    x0: -64,
+    z0: -64,
+    width: 128,
+    height: 128,
+    zones: new Uint8Array(128 * 128).fill(2),
+    shade: new Uint8Array(128 * 128).fill(200),
+  };
+  const field = {
+    map,
+    height: (x, z) => x * 0.05 - z * 0.01,
+    water: -4,
+    mask: (x) => (x < 0 ? [1, 0, 0] : [0, 0, 0]),
+  };
+  const trees = [-21, 21].map((x) => ({ x, y: 0, z: 0, s: 1, t: 4 }));
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera();
+  for (const profile of Object.values(PRESETS)) {
+    const detail = roots(T, scene, trees, field, profile, null, canopyLight(T, null));
+    camera.position.set(0, 1, 0);
+    detail.update(camera);
+    const drift = detail.thickets.map((site) => ({ ...site }));
+    assert.equal(drift.length, profile.simple ? 0 : 6);
+    for (const s of drift) {
+      assert(s.x > 0 && s.y === field.height(s.x, s.z));
+      assert(s.h > 0 && s.w > s.h && s.bank);
+    }
+    camera.position.x = 130;
+    detail.update(camera);
+    assert.equal(detail.thickets.length, 0);
+    camera.position.x = 0;
+    detail.update(camera);
+    assert.deepEqual(detail.thickets, drift);
+    detail.dispose();
+    assert.equal(scene.children.length, 0);
+  }
+  console.log('Shrub site exclusion, height sampling, repeatability and release passed on all presets');
+}
+
+// Render-only wood must leave every source perch and triangle intact.
+// The two collars are separate rings on this simplified cylindrical gum.
+{
+  const trunk = new T.CylinderGeometry(0.21, 0.35, 5, 8, 10, true);
+  trunk.translate(0, 2.5, 0);
+  for (let i = 0; i < trunk.attributes.uv.count; i++)
+    trunk.attributes.uv.setY(i, trunk.attributes.position.getY(i));
+  const spray = new T.PlaneGeometry(1, 1);
+  const level = { cap: 1, bark: { geometry: trunk }, leaves: { geometry: spray } };
+  assert.equal(gumLaterals(T, level, 2, 0), undefined);
+  const counts = [];
+  for (const lod of [0, 1]) {
+    const undo = gumLaterals(T, level, 1, lod);
+    assert.equal(typeof undo, 'function');
+    let count = 0,
+      disposed = 0;
+    for (const [old, mesh] of [
+      [trunk, level.bark],
+      [spray, level.leaves],
+    ]) {
+      const geo = mesh.geometry;
+      assert.notEqual(geo, old);
+      assert.deepEqual(geo.index.array.slice(0, old.index.count), old.index.array);
+      for (const [name, attr] of Object.entries(geo.attributes)) {
+        const source = old.attributes[name].array;
+        assert.deepEqual(attr.array.slice(0, source.length), source);
+        assert(attr.array.every(Number.isFinite));
+      }
+      assert(geo.index.array.every((i) => i < geo.attributes.position.count));
+      count += geo.index.count - old.index.count;
+      geo.addEventListener('dispose', () => disposed++);
+    }
+    counts.push(count / 3);
+    undo();
+    assert.equal(disposed, 2);
+    assert.equal(level.bark.geometry, trunk);
+    assert.equal(level.leaves.geometry, spray);
+  }
+  assert(counts[0] > counts[1] && counts[0] < 340 && counts[1] < 165);
+  console.log('Gum render batches restore source geometry. Additional triangles per tree', counts);
 }
 
 // Dense crown LOD drops only redundant pairs of crossed cards. Host
@@ -93,11 +186,13 @@ import {
 const light = canopyLight(T, {});
 const direction = new T.Vector3(0.6, 0.8, 0);
 light.update(direction, 1, 5, 0);
+assert.deepEqual(light.warmth.value.toArray(), [1, 1, 1]);
 const calm = light.sky.value.clone();
 light.update(direction, 1, 15, 0);
 assert.deepEqual(light.sky.value, calm);
 assert.ok(Math.abs(calm.x - 0.75) < 1e-6 && calm.w === 1);
 light.update(new T.Vector3(1, 0, 0), 0, 15, 2);
+assert(light.warmth.value.x > 1 && light.warmth.value.z < 1);
 assert.ok(light.sky.value.toArray().every(Number.isFinite) && light.sky.value.w === 0);
 for (const preset of Object.values(PRESETS)) {
   const air = canopyAir(T, preset, light);
@@ -115,6 +210,8 @@ for (const preset of Object.values(PRESETS)) {
   const [shafts, dust] = air.group.children;
   assert.equal(shafts.geometry.instanceCount, n);
   assert.equal(dust.geometry.drawRange.count, 7 * n);
+  const motes = dust.geometry.attributes.position;
+  for (let i = 0; i < 7 * n; i++) assert.equal(motes.getZ(i) < 0, i % 7 === 0);
   assert.equal(shafts.geometry.attributes.gap.getX(0), 1);
   assert.ok(shafts.material.depthTest && !shafts.material.depthWrite);
   shafts.onBeforeRender(null, { overrideMaterial: {} });

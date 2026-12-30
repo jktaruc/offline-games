@@ -3,25 +3,30 @@
 // camera or slips when the host moves its directional light's target.
 export const skylight = `
 uniform vec4 rvSky;
+uniform vec3 rvWarmth;
 vec2 rvGlade(vec3 p) {
   vec2 q=p.xz+(8.-p.y)*rvSky.xy;
   return mat2(.154,.046,-.046,.154)*q+vec2(.057,-.031)+rvSky.z*vec2(.002,.003);
 }
 float rvOpening(float coverage) {
-  return smoothstep(.517,.665,coverage)*rvSky.w;
+  return smoothstep(.50,.656,coverage)*rvSky.w;
 }`;
 
 export function canopyLight(T, tile) {
   const sky = { value: new T.Vector4(0, 0, 0, 1) };
+  const warmth = { value: new T.Vector3(1, 1, 1) };
   const sun = { value: new T.Vector3() },
     clock = { value: 0 };
   return {
     sky,
+    warmth,
     sun,
     time: clock,
     tile: { value: tile },
     update(direction, daylight, time, strength) {
       sun.value.copy(direction);
+      const amber = 1 - T.MathUtils.smoothstep(direction.y, 0.04, 0.51);
+      warmth.value.set(1 + 0.39 * amber, 1 - 0.01 * amber, 1 - 0.38 * amber);
       clock.value = time;
       const d = 1 / Math.max(0.62, direction.y);
       sky.value.set(
@@ -39,6 +44,7 @@ export function canopyLight(T, tile) {
 export function lightPatch(shader, light, kind) {
   shader.uniforms.rvOpenings = light.tile;
   shader.uniforms.rvSky = light.sky;
+  shader.uniforms.rvWarmth = light.warmth;
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\n' + skylight + '\nvarying vec2 rvPoint;')
     .replace(
@@ -62,8 +68,8 @@ export function lightPatch(shader, light, kind) {
       `
       float shaft=rvOpening(texture2D(rvOpenings,rvPoint).a);
       float canopy=${kind === 'wood' ? '1.-smoothstep(1.2,6.,vWood.y)' : '1.'};
-      vec3 ambient=mix(vec3(1.),vec3(.78,.88,.96),rvSky.w);
-      outgoingLight*=mix(vec3(1.),mix(ambient,vec3(2.36,2.07,1.43),shaft),canopy);
+      vec3 ambient=mix(vec3(1.),vec3(.68,.83,.95),rvSky.w);
+      outgoingLight*=mix(vec3(1.),mix(ambient,vec3(2.77,2.36,1.57)*rvWarmth,shaft),canopy);
       ${foliage ? `outgoingLight+=diffuseColor.rgb*vec3(.64,.56,.31)*shaft+diffuseColor.rgb*vec3(.14,.18,.13)*rvSky.w;` : ''}
       #include <opaque_fragment>`,
     );
