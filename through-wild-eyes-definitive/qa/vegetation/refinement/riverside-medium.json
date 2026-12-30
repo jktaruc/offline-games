@@ -1,0 +1,118 @@
+{
+  "quality": "medium",
+  "build": "75d06a7b04",
+  "bootMs": 14203,
+  "views": {
+    "grove": {
+      "camera": [
+        449.8,
+        5.808,
+        180.8
+      ],
+      "heading": [
+        0.003024180879833566,
+        0.6513556545044376,
+        -0.002596093444341865,
+        0.7587621010395355
+      ],
+      "treeLevels": {
+        "hi": 10,
+        "lo": 28,
+        "imp": 1044
+      },
+      "times": [
+        1912.7,
+        1901.3,
+        1844.9
+      ],
+      "ms": 1886,
+      "fps": 0.53,
+      "calls": 273,
+      "triangles": 745372,
+      "geometries": 315,
+      "textures": 50,
+      "heapMiB": 89.15,
+      "plants": {
+        "terrain": 94506,
+        "unclipped": 220534,
+        "visible": true,
+        "blade": 372,
+        "tussock": 425,
+        "sedge": 0,
+        "distant": 572,
+        "fern": 84,
+        "shrub": 12,
+        "litter": 254,
+        "stick": 45,
+        "stone": 41,
+        "tiles": 20,
+        "rebuildMs": 13.7
+      }
+    },
+    "river": {
+      "camera": [
+        443.8,
+        5.4195,
+        166.1
+      ],
+      "heading": [
+        0.004860169313335735,
+        -0.4881133876660843,
+        0.0027181665317149543,
+        0.8727624597254917
+      ],
+      "treeLevels": {
+        "hi": 8,
+        "lo": 13,
+        "imp": 57
+      },
+      "times": [
+        1335.6,
+        1225.7,
+        1311.8
+      ],
+      "ms": 1291,
+      "fps": 0.77,
+      "calls": 98,
+      "triangles": 561609,
+      "geometries": 316,
+      "textures": 50,
+      "heapMiB": 92.97,
+      "plants": {
+        "terrain": 37260,
+        "unclipped": 220534,
+        "visible": true,
+        "blade": 6,
+        "tussock": 15,
+        "sedge": 214,
+        "distant": 315,
+        "fern": 47,
+        "shrub": 7,
+        "litter": 92,
+        "stick": 16,
+        "stone": 5,
+        "tiles": 31,
+        "rebuildMs": 4.4
+      }
+    }
+  },
+  "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "masks": [
+    [
+      0,
+      0,
+      0,
+      0.42745098039215684
+    ],
+    [
+      0,
+      0,
+      0,
+      0.6274509803921569
+    ]
+  ],
+  "terrain": [
+    13.364,
+    4.45
+  ]
+}
