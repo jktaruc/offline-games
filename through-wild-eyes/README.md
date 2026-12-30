@@ -15,7 +15,7 @@ Start with **Living World → Cockatoo**. Look around, push off your branch and 
 All three animals can play each mode. The locations of feeding patches, roosts and wildlife encounters are game interpretations of a mapped landscape.
 
 * **Living World** introduces the controls as you play. Each animal keeps its own needs and discoveries. Time stops while you're away.
-* **Free Roam** lets you explore without hunger, deadlines or required goals. Take off as [Cockatoo](docs/beta-scenes/pair-cockatoo.jpg) or [Flying Fox](docs/beta-scenes/pair-fox.jpg) and two of your kind will fly alongside you. As Duck, tap **Dabble** near plants for two ducklings of your own. Watch other families pass on the river and walkers cross the bridge. Switch to dusk in Pause to see flying foxes foraging in the trees.
+* **Free Roam** lets you explore without hunger, deadlines or required goals. Tap **Call** (E) to invite two [cockatoos](docs/beta-scenes/together-cockatoo.jpg) or [flying foxes](docs/beta-scenes/together-fox.jpg) onto your branch. They fly with you and return when you **Perch** or **Hang**. As Duck, tap **Dabble** near plants for two ducklings of your own. Watch other families pass on the river and walkers cross the bridge. Switch to dusk in Pause to see flying foxes foraging in the trees.
 * **Life Story** takes you through growing up and raising young. Finish a story to continue as a descendant.
 * **Survival** keeps a separate streak for every animal and difficulty. Find food, drink and reach shelter. Watch for heat, wind and visitors. Relaxed disables health loss.
 * **Adventures** offers shorter routes. Finish one to change your next journey. Duck has River Explorer, Finding Breakfast, Family Crossing and Safe Waters.

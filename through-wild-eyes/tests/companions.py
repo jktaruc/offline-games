@@ -95,7 +95,7 @@ with sync_playwright() as api:
         view("first")
         tap("camera","perch")
         assert step(16)==rest
-        assert not js("companions().length")
+        assert js("companions().length===2")
         assert js("JSON.stringify(simulation.snapshot())")==saved
         tap("pause","home")
     tap("living","cockatoo")

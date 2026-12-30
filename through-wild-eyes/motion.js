@@ -29,6 +29,31 @@ function flight(park, audio, settings, guide) {
     restBlend = 1;
   let river, chick, roamTime, riverFamilies;
   const roamFlocks = new Map();
+  const callButton = $("callFlock");
+  let branch, together = false, settled = false, frameTurn = 0;
+  let called = -Infinity, replies = 0;
+  const social = () => !settings.living && !river;
+  function callFlock() {
+    if (!social() || approach || clock - called < 2.4) return;
+    called = clock;
+    replies = 2;
+    if (state === species.rest && branch) together = true;
+    audio.chirp(species.id, 0.064, 0.88);
+    hint(species.id === "fox" ? "Calling your colony…" : "Calling your flock…", 1);
+    callButton.setAttribute("aria-disabled", "true");
+  }
+  function answer() {
+    const elapsed = clock - called;
+    if (replies && elapsed >= (replies === 2 ? 0.55 : 1.04)) {
+      audio.chirp(species.id, 0.036, replies === 2 ? 1.04 : 0.78);
+      replies--;
+      if (!replies) hint(species.id === "fox" ? "Two flying foxes answer" : "Two cockatoos answer", 1.6);
+    }
+    if (elapsed >= 2.4) {
+      callButton.removeAttribute("aria-disabled");
+      called = -Infinity;
+    }
+  }
   const branchGuide = guide;
   function select(profile, journey, riverGuide) {
     guide = riverGuide || branchGuide;
@@ -134,6 +159,13 @@ function flight(park, audio, settings, guide) {
   function reset(site) {
     for (const flock of roamFlocks.values()) flock.hide();
     const p = river ? guide.start(site) : perches[site];
+    branch = social() ? p : null;
+    together = settled = false;
+    frameTurn = replies = 0;
+    called = -Infinity;
+    callButton.removeAttribute("aria-disabled");
+    callButton.hidden = !social();
+    callButton.setAttribute("aria-label", species.id === "fox" ? "Call your colony" : "Call your flock");
     grippedAt = droppedAt = -Infinity;
     position.copy(p.pos);
     position.y += species.grip;
@@ -170,9 +202,12 @@ function flight(park, audio, settings, guide) {
       return;
     }
     if (onFoot()) {
+      together = settled = false;
+      branch = null;
       droppedAt = species.grip < 0 ? clock : -Infinity;
       ({ velocity, rise, boost } = controls.launch());
-      if (usedLook) heading += yawDrag - (first ? 0 : orbit);
+      if (usedLook) heading += yawDrag - (first ? 0 : orbit - frameTurn);
+      frameTurn = 0;
       chaseYaw = heading;
       yawDrag = tilt = 0;
       hint("Hold to climb · Release to glide", 3);
@@ -351,6 +386,9 @@ function flight(park, audio, settings, guide) {
       approach = null;
       velocity = rise = pitch = roll = 0;
       if (a.site) heading = a.site.yaw;
+      branch = social() ? a.site : null;
+      together = !!branch;
+      settled = false;
       gripOffset = branchAngle(a.site);
       perchHeading = heading;
       yawDrag = tilt = 0;
@@ -370,6 +408,7 @@ function flight(park, audio, settings, guide) {
     guide.step(dt, onFoot(), powering(), !!approach, velocity);
     if (!settings.living) roamTime += dt;
     clock += dt;
+    if (called !== -Infinity) answer();
     if (clock > hintUntil && $("hint").textContent) $("hint").textContent = "";
     let x = clamp(
       steer * settings.sensitivity +
@@ -574,8 +613,10 @@ function flight(park, audio, settings, guide) {
       pitch,
       first,
       state === "Landed",
-      river,
+      river || (social() ? Math.max(0, 1 - Math.abs(clock - called - 0.25) / 0.36) : 0),
     );
+    if (social() && species.id === "fox")
+      bot.head.rotation.x += 0.26 * Math.max(0, 1 - Math.abs(clock - called - 0.25) / 0.36);
     if (river && guide.young) {
       if (!chick) {
         chick = bot.duckling();
@@ -595,14 +636,23 @@ function flight(park, audio, settings, guide) {
       shadow.material.opacity = 0.52 / (1 + clearance);
     }
     chaseYaw += delta(heading - chaseYaw) * (1 - exp(-dt * (first ? 40 : 7)));
-    const a = (first ? heading : chaseYaw - orbit) + yawDrag;
+    // Frame the whole branch from its nearest broad side, leaving manual
+    // look and the launch bearing independent of the social camera.
+    const groupView = together && !first && clock - grippedAt > 0.5;
+    if (groupView) {
+      const angle = atan2(branch.out.z, branch.out.x) - (perchHeading - gripOffset);
+      frameTurn = smooth(frameTurn, angle - Math.PI * Math.round(angle / Math.PI), 4.5, dt);
+    }
+    const a = (first ? heading : chaseYaw - orbit + frameTurn) + yawDrag;
     // Frame both animals on a shared branch, then ease back to the player on departure.
     const shared = rest && !first && guide.familyBranch;
     const blend = 1 - exp(-dt * 7);
     familyOffset.multiplyScalar(1 - blend);
     if (shared) familyOffset.addScaledVector(shared.out, -0.205 * blend);
     const dist = rest
-      ? guide.escorting
+      ? groupView
+        ? Math.max(1.22, 0.61 * camera.projectionMatrix.elements[0])
+        : guide.escorting
         ? 1.92
         : river && guide.young ? 0.58 : lens.close * (shared ? 1.34 : 1)
       : Math.max(lens.chase, (lens.chase * 0.86) / Math.min(1, camera.aspect * 1.16));
@@ -702,11 +752,21 @@ function flight(park, audio, settings, guide) {
       riverFamilies ??= swimmingFamilies(park);
       riverFamilies.draw(position, roamTime, !!river);
       if (!river) {
-        if (rest) roamFlocks.get(species.id)?.hide();
+        if (rest && !together) roamFlocks.get(species.id)?.hide();
         else {
           if (!roamFlocks.has(species.id)) roamFlocks.set(species.id, makeRoamFlock(park, species.id));
-          const landing = approach && state !== "Skimming" ? approach.t : 0;
-          roamFlocks.get(species.id).fly(dt, position, heading, roll, pitch, flapping, first, landing);
+          const flock = roamFlocks.get(species.id);
+          if (together) {
+            const facing = atan2(-branch.out.z, branch.out.x);
+            const yaw = facing + Math.PI * Math.round((lens.yaw + gripOffset - perchHeading - facing) / Math.PI);
+            if (flock.perch(dt, branch, species, yaw, clock - called) && !settled) {
+              settled = true;
+              hint(species.id === "fox" ? "Roosting together" : "Perched together", 2);
+            }
+          } else {
+            const landing = approach && state !== "Skimming" ? approach.t : 0;
+            flock.fly(dt, position, heading, roll, pitch, flapping, first, landing, clock - called);
+          }
         }
       }
     }
@@ -728,6 +788,7 @@ function flight(park, audio, settings, guide) {
     if ($("alt").textContent !== altitudeText) $("alt").textContent = altitudeText;
     if ($("vel").textContent !== speedText) $("vel").textContent = speedText;
     const movable = !rest && !approach;
+    callButton.hidden = !social() || !!approach;
     const blockLaunch = !!river && !guide.canLaunch();
     if (flap.hidden !== blockLaunch) flap.hidden = blockLaunch;
     land.hidden = !movable;
@@ -912,6 +973,7 @@ function flight(park, audio, settings, guide) {
     };
   }
   function interact() {
+    if (social()) return callFlock();
     const dest = guide.interact(onFoot(), approach);
     if (!dest) return;
     if (dest.launch) launch();
@@ -924,6 +986,7 @@ function flight(park, audio, settings, guide) {
   }
   for (const key of ["food", "water", "energy"]) action($(key), () => guide.track(key));
   action($("cue"), interact);
+  action(callButton, callFlock);
   action($("chapter"), guide.focusGoal);
   action($("sleep"), () => guide.restHere());
   action($("camera"), view);

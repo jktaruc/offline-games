@@ -77,9 +77,9 @@ function parrotFace(kit, head, young, low = false) {
     0x463c38,
     0.68,
   );
-  if (low) return;
+  if (low && !head.isObject3D) return;
   // Tiny loose feathers along the neck break the otherwise continuous profile.
-  for (let k = 0; k < 46; k++) {
+  for (let k = 0; !low && k < 46; k++) {
     const a = k * 2.39996,
       start = 0.47 + (0.32 * ((k * 19) % 47)) / 47;
     grid(head, 4, 2, 0xf5f4e9, 0, (t, u) => {
@@ -295,10 +295,15 @@ function pipCrest(kit, head, young) {
   return fold;
 }
 
-function cockatoo(scene, young = false) {
+function cockatoo(scene, young = false, companion = false) {
   const kit = wildlifeMesh(scene);
-  const { group, grid, line, section, finish, T } = kit,
+  const { group, line, section, finish, T } = kit,
     { sin, cos, PI } = Math;
+  // Close-up flock mates need a folding wing, toes, crest and eyes.
+  // Reduce only the resolution of their body and folded feather surfaces.
+  const grid = companion
+    ? (part, rows, cols, ...args) => kit.grid(part, Math.min(12, rows), Math.min(12, cols), ...args)
+    : kit.grid;
   const root = group(scene),
     body = group(root),
     head = group(root),
@@ -309,7 +314,7 @@ function cockatoo(scene, young = false) {
   root.name = young ? "Pip juvenile" : "Pip";
   body.name = "Pip chest";
   feet.name = "Pip grip";
-  const eyes = parrotFace(kit, head, young);
+  const eyes = parrotFace(kit, head, young, companion);
   const fold = pipCrest(kit, head, young);
   const frame = [
     [-0.15, 0.032, 0.006, 0.005],
@@ -420,7 +425,7 @@ function cockatoo(scene, young = false) {
       0x736961,
       9,
     );
-    for (let i = 0; i < 6; i++)
+    for (let i = 0; !companion && i < 6; i++)
       line(
         feet,
         [
@@ -444,8 +449,8 @@ function cockatoo(scene, young = false) {
             0.0064 - 0.002 * t + 0.00105 * (k % 2),
           ]);
         }
-        line(toes, toe, 0x796f69, 7);
-        for (let i = 2; i < 12; i += 2) {
+        line(toes, toe, 0x796f69, companion ? 4 : 7);
+        for (let i = 2; !companion && i < 12; i += 2) {
           const [X, Y, Z, r] = toe[i];
           line(
             toes,
@@ -475,14 +480,14 @@ function cockatoo(scene, young = false) {
   const wings = [1, -1].map((s) => {
     const arm = group(body, s * 0.045, 0.019, -0.056),
       hand = group(arm, 0.183, 0.006, -0.016);
-    parrotFan(kit, arm, hand);
+    parrotFan(kit, arm, hand, companion);
     return { arm, hand, s };
   });
   finish();
   let tuck = 1,
     thrust = 0,
     phase = 0;
-  function pose(dt, t, rest, flap, flare, bank, pitch, first, grounded = false) {
+  function pose(dt, t, rest, flap, flare, bank, pitch, first, grounded = false, calling = 0) {
     root.visible = !first;
     tuck = T.MathUtils.clamp(tuck + dt * (rest ? 3.8 : -4.6), 0, 1);
     thrust = T.MathUtils.damp(thrust, flap ? 1 : 0, 10, dt);
@@ -516,7 +521,8 @@ function cockatoo(scene, young = false) {
     // release. Blend back to the swept position throughout takeoff.
     const attention =
       T.MathUtils.smoothstep(frame, 60, 92) * (1 - T.MathUtils.smoothstep(frame, 97, 139));
-    fold(a * attention);
+    fold(a * Math.max(attention, calling));
+    head.rotation.x += 0.24 * calling;
     tail.rotation.x = 0.16 * flare - 0.09 * spring + (grounded ? -0.46 : -0.138) * a + 0.039 * heave;
     tail.scale.x = 0.73 + 0.29 * air + 0.6 * flare;
     const pull = air * (1 - flare);

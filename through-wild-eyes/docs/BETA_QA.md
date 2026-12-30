@@ -132,6 +132,12 @@ With three groups in range, the Low landscape view changed from 40 to 43 draw ca
 
 The 50 Node cases include straight passes at Bend and Inlet. The browser tests check the player's own pair separately from the passing adults and ducklings, including takeoff, offline reopening and returning to Living World. Tablet and phone layouts use browser emulation. Testing on a physical iPad mini 4 is pending.
 
+### Shared branches and calls
+
+Snapshot `740a99f2b5350ebc` keeps 47 cached assets and adds 6,662 bytes. In Low at 1024 × 768 after rotating from portrait, Chromium drew 51 calls and 131,711 triangles for the settled [cockatoos](beta-scenes/together-cockatoo.jpg) and 42 calls and 129,314 triangles for the [flying foxes](beta-scenes/together-fox.jpg). These are whole-scene counts. The linked screenshots show portrait framing. Frame rate and thermal behaviour on an iPad mini 4 still need physical testing.
+
+Serve on port 3000. Run `python3 tests/perching.py chromium` and repeat with `webkit`. A controlled clock checks repeated taps, keyboard calls, two responses, launch, airborne recall, branch return and mode changes. The 54 Node cases include measuring each companion's grip against the branch through repeat visits. Run `python3 tests/roam.py webkit` for real-time taps, a rotation and a second call with the local server disconnected.
+
 ### Flying together in Free Roam
 
 Snapshot `e610cfcce028a57a` adds 5,172 bytes to the same 47 cached assets. Two companions join on takeoff. Cockatoos reuse the existing flock geometry. Flying foxes use the existing membrane animation with a coarser mesh. Both pairs share the player coat material and are reused on subsequent flights.

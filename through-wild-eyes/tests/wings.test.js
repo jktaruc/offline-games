@@ -174,6 +174,39 @@ test("Pip follows the seven-second idle, blinking without shifting the grip", ()
 });
 
 for (const id of ["cockatoo", "fox"]) {
+  test(id + " companions settle in sequence and grip the same branch on repeat visits", () => {
+    const scene = new THREE.Scene();
+    const pair = scope.makeRoamFlock({scene}, id);
+    const site = {pos: new THREE.Vector3(7,5,3), out: new THREE.Vector3(.6,0,.8)};
+    const visible = () => scene.children.filter(r => r.visible);
+    let actors;
+    for (let visit = 0; visit < 2; visit++) {
+      for (let i = 0; i < 200; i++) {
+        const done = pair.perch(1/60, site, profiles[id], Math.atan2(-.8,.6), i/60);
+        if (i === 16) assert.equal(visible().length, 1);
+        if (i < 120) continue;
+        assert.ok(done);
+        assert.equal(visible().length, 2);
+        scene.updateMatrixWorld(true);
+        for (const [j, root] of visible().entries()) {
+          const target = site.pos.clone().addScaledVector(site.out, j ? .35 : -.35);
+          const feet = id === "fox"
+            ? root.children[0].localToWorld(new THREE.Vector3(0,0,.092))
+            : root.getObjectByName("Pip toes").getWorldPosition(new THREE.Vector3());
+          assert.ok(feet.distanceTo(target) < .001);
+          const height = new THREE.Box3().setFromObject(root);
+          if (id === "fox") assert.ok(height.min.y < target.y - .3);
+          else assert.ok(height.max.y > target.y + .3);
+        }
+      }
+      actors ??= [...scene.children];
+      assert.equal(scene.children.length, actors.length);
+      assert.ok(actors.every((a,i) => a === scene.children[i]));
+      pair.hide();
+      assert.equal(visible().length, 0);
+    }
+  });
+
   test(id + " Free Roam pair beats both wings together, separates and rejoins", () => {
     const scene = new THREE.Scene();
     const park = {

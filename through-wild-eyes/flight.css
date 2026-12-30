@@ -266,6 +266,18 @@ progress {
   bottom: calc(var(--b) + 22px + var(--g));
   right: calc(var(--r) + 12px);
 }
+#callFlock {
+  bottom: calc(var(--b) + 22px + var(--g));
+  right: calc(var(--r) + var(--g) + 13px);
+  color: #ffe099;
+}
+#callFlock[aria-disabled="true"] {
+  color: #172a3d;
+  background: #ffe09e;
+}
+#callFlock svg {
+  height: 100%;
+}
 #target {
   position: absolute;
   left: 0;
@@ -425,7 +437,7 @@ dialog a {
   .action {
     bottom: calc(var(--b) + 3px);
   }
-  #perch {
+  #perch, #callFlock {
     bottom: calc(var(--b) + 13px + var(--g));
   }
 }
@@ -643,6 +655,7 @@ dialog {
   left: calc(var(--l) + 12px);
 }
 #hud.left #land,
+#hud.left #callFlock,
 #hud.left #sleep {
   left: calc(var(--l) + var(--g) + 13px);
 }

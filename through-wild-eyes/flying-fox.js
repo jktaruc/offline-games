@@ -233,7 +233,7 @@ function foxWing(kit, spine, s, companion) {
   };
 }
 // Airborne companions share the player's silhouette, coat and membrane motion.
-// Fewer surface samples and no individual hairs or toes at formation distance.
+// Fewer surface samples and no individual hairs. Retain toes for shared roosts.
 function flyingFox(scene, young = false, companion = false) {
   const kit = wildlifeMesh(scene),
     { group, grid, section, line, T } = kit,
@@ -296,7 +296,7 @@ function flyingFox(scene, young = false, companion = false) {
       8,
       1,
     );
-    for (let k = -2; !companion && k <= 2; k++) {
+    for (let k = -2; k <= 2; k += companion ? 2 : 1) {
       const d = k * 0.0056;
       line(
         spine,
