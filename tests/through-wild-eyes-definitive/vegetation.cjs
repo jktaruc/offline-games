@@ -5,6 +5,14 @@ const { chromium } = require('playwright'),
 const dir = process.env.SHOTS || '../veg',
   quality = process.env.QUALITY || 'medium',
   name = process.argv[2] || 'after';
+// The wildlife camera moved the ibis eye forward. For a matched rendering
+// comparison, optionally replay the earlier eye position and retain the native one.
+const reference = process.env.MATCH_FIRST ? JSON.parse(fs.readFileSync(process.env.MATCH_FIRST, 'utf8')) : null;
+if (reference) {
+  assert.equal(reference.quality, quality);
+  assert.equal(reference.views.first.camera.length, 3);
+  assert(reference.views.first.camera.every(Number.isFinite));
+}
 const url =
   (process.env.RONIN_URL || 'http://localhost:8770') +
   '/' +
@@ -84,7 +92,7 @@ const url =
       const start = await gpu(),
         wall = performance.now();
       const { image, ...result } = await p.evaluate(
-        async ({ view, count }) => {
+        async ({ view, count, eye }) => {
           const g = window.game,
             w = g.W,
             r = g.renderer,
@@ -132,6 +140,8 @@ const url =
             if (view === 'ground') cam.lookAt(109.1, y + 0.45, 167.3);
             else cam.lookAt(108.9, y + 8, 166);
           }
+          const nativeEye = eye ? cam.position.toArray() : null;
+          if (eye) cam.position.fromArray(eye);
           cam.updateProjectionMatrix();
           cam.updateMatrixWorld();
           w.trees.update(cam, 0, true);
@@ -168,6 +178,7 @@ const url =
           const ms = times.reduce((x, y) => x + y) / times.length;
           return {
             camera: cam.position.toArray(),
+            ...(nativeEye ? { nativeEye } : {}),
             quaternion: cam.quaternion.toArray(),
             fov: cam.fov,
             gpuMs,
@@ -183,7 +194,11 @@ const url =
             image,
           };
         },
-        { view, count: +(process.env.SAMPLES || 3) },
+        {
+          view,
+          count: +(process.env.SAMPLES || 3),
+          eye: view === 'first' && reference ? reference.views.first.camera : null,
+        },
       );
       const end = await gpu();
       if (start && end && start.id === end.id) {

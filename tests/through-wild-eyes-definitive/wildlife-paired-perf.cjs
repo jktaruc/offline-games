@@ -44,6 +44,13 @@ const ids = ['flyingfox', 'cockatoo', 'duck', 'ibis', 'possum', 'waterdragon', '
         window.g = __twe;
         g.renderer.setAnimationLoop(null);
         g.W.P.dyn = false;
+        // step() owns simulation time. The real-time advance in frame() would
+        // otherwise move the camera again after it was pinned, especially on water.
+        g.advance = () => {};
+        g.clock.base = new Date('2026-04-10T00:00:00Z');
+        g.clock.set(8.5, 0);
+        g.applyLighting();
+        g.t = 6;
         const gl = g.renderer.getContext(),
           dbg = gl.getExtension('WEBGL_debug_renderer_info');
         const pixel = new Uint8Array(4);
@@ -69,12 +76,18 @@ const ids = ['flyingfox', 'cockatoo', 'duck', 'ibis', 'possum', 'waterdragon', '
             g.rig.update(0.04, g.animal, g.input.read());
             g.hud.update(0.12);
             const cam = g.camera;
-            if (match) {
-              cam.position.fromArray(match.position);
-              cam.quaternion.fromArray(match.rotation);
-              cam.fov = match.fov;
+            const target = match || {
+              position: cam.position.toArray(),
+              rotation: cam.quaternion.toArray(),
+              fov: cam.fov,
+            };
+            window.pinView = () => {
+              cam.position.fromArray(target.position);
+              cam.quaternion.fromArray(target.rotation);
+              cam.fov = target.fov;
               cam.updateProjectionMatrix();
-            }
+            };
+            window.pinView();
             g.frame();
             window.read();
             return {
@@ -107,6 +120,7 @@ const ids = ['flyingfox', 'cockatoo', 'duck', 'ibis', 'possum', 'waterdragon', '
             if (i === 3 && query) gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
             const t = performance.now();
             g.step(1);
+            window.pinView();
             g.frame();
             window.read();
             if (i >= 3) times.push(performance.now() - t);

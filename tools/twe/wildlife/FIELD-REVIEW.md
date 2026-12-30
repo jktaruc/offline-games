@@ -9,7 +9,7 @@ All seven playable species have now been compared with real photographs and movi
 | Private model source | `3272c8df6ef91bf3a416a7dc304d41f653b177d3` on `feature/wildlife-field-review` |
 | Private builds | Definitive `efdc41ad6f` · staged preview `c0055f4023` |
 
-The private changes have not been deployed. The public preview and production game remain separate.
+This report records the original field comparison. Its private build was subsequently published to the combined preview in `728203c`. The [anatomy and animation review](ANATOMY-POLISH.md) uses that release as its baseline.
 
 ## Evidence and limits
 

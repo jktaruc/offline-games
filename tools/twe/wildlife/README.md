@@ -1,6 +1,8 @@
 # Through Wild Eyes wildlife review
 
-See [the field review](FIELD-REVIEW.md) for the revised models, sources and open checks. [The seven-species pass](SPECIES-PASS.md) documents the published preview and lab. The following review records the original flying-fox benchmark.
+Start with the [anatomy and animation review](ANATOMY-POLISH.md) for the latest combined preview, measurements and open checks. The [field review](FIELD-REVIEW.md) records the photographs and timed footage. The [seven-species pass](SPECIES-PASS.md) documents the earlier preview and lab.
+
+## Original flying-fox benchmark
 
 The target is Definitive Edition at `73e82d7ebb4948286390a6e981e2fce1c27dcf2c`. It has the seven V3 controllers, the painted V2 family of player models, mapped sites, tour replay, the river mode and the existing 2D fallback. This first pass was a **flying-fox benchmark for review**. No species has passed the photographic, motion and device gates. The other six player models and the NPC implementations remain at baseline.
 
