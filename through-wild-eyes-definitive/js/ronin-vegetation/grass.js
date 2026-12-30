@@ -78,7 +78,7 @@ const colours={tussock:0x859343,sedge:0x809853,blade:0x9b9c59,dry:0xc29e5c,
   fern:0xffffff,shrub:0xe8efcf,stick:0x64442f,stone:0x948877,litter:0xc8945f};
 export function scatter(T,{scene,field,profile,layers,detail,limit}){
   const group=new T.Group(),batches={},tiles=new Map(),stats={};
-  group.name='Ronin vegetation';scene.add(group);
+  group.name='Ronin vegetation';scene.add(group);if(detail)group.add(detail.mesh);
   const frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere();
   const matrix=new T.Matrix4(),up=new T.Vector3(0,1,0),q=new T.Quaternion(),p=new T.Vector3(),s=new T.Vector3(),colour=new T.Color();
   const normal=new T.Vector3(),tilt=new T.Quaternion();
