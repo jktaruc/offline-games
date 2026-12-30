@@ -1,6 +1,6 @@
 // The skull is lofted along its long axis. The extra rings around the nose,
 // brow and jaws keep the profile and reveal a narrow snout in front view.
-function foxFace(kit, head, young) {
+function foxFace(kit, head, young, companion) {
   const { grid, section, line, eyes } = kit,
     { sin, cos, PI } = Math;
   const scale = 0.000224,
@@ -28,7 +28,7 @@ function foxFace(kit, head, young) {
     // Angle the nape UVs into the fur, leaving the pinna on its own shell.
     return [cos(a) * w * scale, H(y), U(x), x - Math.max(0, x - 991) * 0.87, y, 1.13];
   }
-  grid(head, 35, 32, 0x7e7168, 1, (t, u) => skin(t, 2 * PI * u));
+  grid(head, companion ? 13 : 35, companion ? 12 : 32, 0x7e7168, 1, (t, u) => skin(t, 2 * PI * u));
   const blink = eyes(
     head,
     [0.0332, H(207), U(875)],
@@ -48,7 +48,7 @@ function foxFace(kit, head, young) {
   ];
   for (const side of [1, -1]) {
     // Concave inner shell, rolled helix and convex back.
-    grid(head, 14, 18, 0x392622, 3, (t, u) => {
+    grid(head, companion ? 6 : 14, companion ? 8 : 18, 0x392622, 3, (t, u) => {
       const [v, f, b, r] = section(pinnae, t),
         a = 2 * PI * u,
         w = sin(a),
@@ -74,6 +74,7 @@ function foxFace(kit, head, young) {
         0.74,
       ];
     });
+    if (companion) continue;
     const mouth = [];
     for (let j = 0; j <= 10; j++) {
       const [x, y, z] = skin(0.21 + (0.205 * j) / 10, -0.72 - 0.22 * sin(j * 0.31));
@@ -96,6 +97,7 @@ function foxFace(kit, head, young) {
       );
     }
   }
+  if (companion) return blink;
   // Tapered locks lift guard hairs above the cheek and jawline.
   for (let i = 0; i < 130; i++) {
     const a = 2.4 * i,
@@ -114,12 +116,12 @@ function foxFace(kit, head, young) {
 // Each spanwise sample joins the articulated leading edge to a scalloped
 // trailing edge. Long fingers diverge from the wrist. The thumb is free.
 // Store all rest and flight coordinates once, then blend at the joints.
-function foxWing(kit, spine, s) {
+function foxWing(kit, spine, s, companion) {
   const { grid, build, T } = kit,
     { sin, cos, PI } = Math;
   const holder = {},
-    rows = 48,
-    cols = 12;
+    rows = companion ? 20 : 48,
+    cols = companion ? 6 : 12;
   const segments = [
     // inner leading x,z  outer x,z  scallop
     [0.019, -0.212, 0.025, 0.048, 0.064],
@@ -179,7 +181,7 @@ function foxWing(kit, spine, s) {
   // Tapered elongated phalanges, forearm and hooked thumb, bound to the
   // same curved surface as the membrane, in a single draw per wing.
   function bone(rows, points, radius) {
-    grid(holder, rows, 6, 0x402726, 3, (t, v) => {
+    grid(holder, companion ? rows / 2 : rows, companion ? 4 : 6, 0x402726, 3, (t, v) => {
       const [u, w, dx = 0, dy = 0, dz = 0] = points(t),
         a = sample(u, w);
       const r = radius * (1 - 0.81 * t),
@@ -230,7 +232,9 @@ function foxWing(kit, spine, s) {
     g.computeVertexNormals();
   };
 }
-function flyingFox(scene, young = false) {
+// Airborne companions share the player's silhouette, coat and membrane motion.
+// Fewer surface samples and no individual hairs or toes at formation distance.
+function flyingFox(scene, young = false, companion = false) {
   const kit = wildlifeMesh(scene),
     { group, grid, section, line, T } = kit,
     { sin, cos, PI } = Math;
@@ -238,7 +242,7 @@ function flyingFox(scene, young = false) {
     spine = group(root),
     head = group(spine, 0, 0.001, -0.292);
   head.scale.set(young ? 1.23 : 1.105, young ? 1.22 : 1.13, young ? 0.95 : 1.05);
-  const blink = foxFace(kit, head, young);
+  const blink = foxFace(kit, head, young, companion);
   // A deep russet mantle tapers into a much darker abdomen.
   const hull = [
     [-0.31, 0.001, 0.009, 0.01, 292],
@@ -263,8 +267,8 @@ function flyingFox(scene, young = false) {
       0.98 - 0.32 * t,
     ];
   }
-  grid(spine, 25, 28, 0x703b20, 1, (t, u) => fur(t, 2 * PI * u));
-  for (let i = 0; i < 287; i++) {
+  grid(spine, companion ? 12 : 25, companion ? 14 : 28, 0x703b20, 1, (t, u) => fur(t, 2 * PI * u));
+  for (let i = 0; !companion && i < 287; i++) {
     const a = i * 2.399963,
       k = 0.047 + (((43 * i) % 289) / 289) * 0.52;
     grid(spine, 3, 2, 0xaa5621, 1, (t, u) => {
@@ -292,7 +296,7 @@ function flyingFox(scene, young = false) {
       8,
       1,
     );
-    for (let k = -2; k <= 2; k++) {
+    for (let k = -2; !companion && k <= 2; k++) {
       const d = k * 0.0056;
       line(
         spine,
@@ -307,7 +311,7 @@ function flyingFox(scene, young = false) {
         5,
       );
     }
-    flex.push(foxWing(kit, spine, side));
+    flex.push(foxWing(kit, spine, side, companion));
   }
   kit.finish();
   let grip = 1,

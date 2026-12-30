@@ -28,6 +28,7 @@ function flight(park, audio, settings, guide) {
     lens,
     restBlend = 1;
   let river, chick, roamTime, riverFamilies;
+  const roamFlocks = new Map();
   const branchGuide = guide;
   function select(profile, journey, riverGuide) {
     guide = riverGuide || branchGuide;
@@ -131,6 +132,7 @@ function flight(park, audio, settings, guide) {
     return offset - PI * Math.round(offset / PI);
   }
   function reset(site) {
+    for (const flock of roamFlocks.values()) flock.hide();
     const p = river ? guide.start(site) : perches[site];
     grippedAt = droppedAt = -Infinity;
     position.copy(p.pos);
@@ -699,6 +701,14 @@ function flight(park, audio, settings, guide) {
       park.ecosystem.roam(position, dt, roamTime, $("light").value);
       riverFamilies ??= swimmingFamilies(park);
       riverFamilies.draw(position, roamTime, !!river);
+      if (!river) {
+        if (rest) roamFlocks.get(species.id)?.hide();
+        else {
+          if (!roamFlocks.has(species.id)) roamFlocks.set(species.id, makeRoamFlock(park, species.id));
+          const landing = approach && state !== "Skimming" ? approach.t : 0;
+          roamFlocks.get(species.id).fly(dt, position, heading, roll, pitch, flapping, first, landing);
+        }
+      }
     }
     renderer.render(scene, camera);
     audio.tick(Math.abs(velocity), flapping || state === "Water run",
