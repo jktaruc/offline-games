@@ -17,6 +17,70 @@ const firstPerson = {
 };
 export const VIEWS = ['third', 'first', 'cinematic', 'aerial'];
 
+// The trunk profile is too coarse to catch a bough across the chase
+// camera. Trace the actual supporting tree in its local coordinates.
+// Keep the requested zoom and release the correction gradually.
+class PerchView {
+  constructor() {
+    this.ray = new THREE.Ray();
+    this.a = new V();
+    this.b = new V();
+    this.c = new V();
+    this.hit = new V();
+    this.target = new V();
+    this.last = new V(Infinity, Infinity, Infinity);
+    this.aim = new V();
+    this.pull = 0;
+  }
+  update(dt, env, site, eye, focus, aim) {
+    const geometry = env.branches.bark?.[site.type],
+      tree = env.trees[site.tree];
+    if (!tree || !geometry?.index) return;
+    if (
+      this.site !== site ||
+      this.last.distanceToSquared(eye) > 0.000025 ||
+      this.target.distanceToSquared(aim) > 0.000025
+    ) {
+      if (this.site !== site) this.pull = 0;
+      this.site = site;
+      this.last.copy(eye);
+      this.target.copy(aim);
+      const { ray, a, b, c, hit } = this;
+      const cos = Math.cos(tree.r),
+        sin = Math.sin(tree.r);
+      const local = (v, out) => {
+        const x = v.x - tree.x,
+          z = v.z - tree.z;
+        out.set(cos * x - sin * z, v.y - tree.y, sin * x + cos * z).divideScalar(tree.s);
+      };
+      local(aim, ray.origin);
+      local(eye, ray.direction);
+      ray.direction.sub(ray.origin);
+      const length = ray.direction.length();
+      ray.direction.normalize();
+      const ix = geometry.index.array,
+        p = geometry.attributes.position;
+      let nearest = Infinity;
+      for (let k = 0; k < ix.length; k += 3) {
+        a.fromBufferAttribute(p, ix[k]);
+        b.fromBufferAttribute(p, ix[k + 1]);
+        c.fromBufferAttribute(p, ix[k + 2]);
+        if (!ray.intersectTriangle(a, b, c, false, hit)) continue;
+        const dist = hit.distanceTo(ray.origin);
+        if (dist * tree.s > 0.14 && dist <= length + 0.04 / tree.s) nearest = Math.min(nearest, dist);
+      }
+      this.limit = Number.isFinite(nearest)
+        ? Math.max(0, 1 - Math.max(0.46 / tree.s, nearest - 0.14 / tree.s) / length)
+        : 0;
+    }
+    this.pull = Math.max(this.limit, this.pull * Math.exp(-5 * dt));
+    if (this.pull > 0.0001) {
+      eye.lerp(aim, this.pull);
+      focus.lerp(aim, this.pull);
+    }
+  }
+}
+
 export class CameraRig {
   constructor(camera, env) { this.cam = camera; this.env = env; this.mode = 'third'; this.yawOff = 0; this.pitch = 0.18; this.zoom = 1; this.pos = null; this.look = new V(); this.orbit = 0; this.reduced = false; }
   set(mode) { const had = !!this.pos; this.mode = mode; this.yawOff = 0; if (had && (mode === 'third' || mode === 'photo')) this.blend = 0; else this.pos = null; }
@@ -36,6 +100,9 @@ export class CameraRig {
     const focus = this.look.copy(a.pos);
     this.wk = (this.wk || 0) + (((a.watch && st === 'perch' && this.mode === 'third') ? 1 : 0) - (this.wk || 0)) * damp(2, dt);   // watching kookaburra: frame the ground ahead too
     if (st === 'hang' || (st === 'approach' && a.flip > 0.5)) focus.y -= 0.22; else if (a.species.id === 'cockatoo') focus.y += resting ? 0.3 : 0.2; else if (duck) focus.y += st === 'swim' ? 0.16 : st === 'ground' ? 0.26 : 0.05; else if (a.species.id === 'ibis') focus.y += st === 'ground' || st === 'perch' ? 0.5 : 0.08; else if (a.species.id === 'possum') focus.y += st === 'climb' ? 0.25 : 0.16; else if (a.species.id === 'waterdragon') focus.y += st === 'climb' ? 0.15 : st === 'swim' ? 0.04 : 0.07; else if (a.species.id === 'kookaburra') focus.y += resting ? 0.2 : 0.04;
+    const checkPerch = this.mode === 'third' && (st === 'hang' || st === 'perch') && a.site && !a.hop && !a.site.hollow;
+    if (checkPerch) (this.perchView ||= new PerchView()).aim.copy(focus);
+    else if (this.perchView) this.perchView.site = null;
     let want;
     // chase heading: smooth only the camera's yaw (no positional lag, so fast flight stays framed)
     if (this.chase === undefined || this.pos === null) this.chase = a.yaw;
@@ -111,6 +178,7 @@ export class CameraRig {
         break;
       }
     }
+    if (checkPerch) this.perchView.update(dt, env, a.site, this.pos, focus, this.perchView.aim);
     // Phase 9: never render from an invalid camera (a NaN anywhere draws an empty frame); fall back to the last good view
     if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z) || !Number.isFinite(focus.x + focus.y + focus.z)) { this.fixes = (this.fixes || 0) + 1; this.pos = null; if (this.good) { cam.position.copy(this.good); return; } }
     cam.position.copy(this.pos); cam.lookAt(focus); (this.good ||= new V()).copy(this.pos);

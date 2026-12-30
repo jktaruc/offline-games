@@ -100,18 +100,23 @@ function make(build, id) {
       : build.portrait(scene, sp);
   else if (id === 'duckling') model = build.makeDuckling();
   else if (id === 'colony' || id === 'flyout') {
+    // Keep the same site and instance identifiers as BranchIndex.
+    // This isolated fixture has no bark mesh and uses the simple grip.
+    const trees = [{ t: 0, s: 1 }];
     const camp = new build.Camp(
       {
         branches: {
           treesNear: () => [0],
-          local: [[0]],
+          trees,
+          local: [[{}]],
           site: () => ({
+            type: 0, tree: 0, id: 0,
             bottom: new T.Vector3(),
             dir: new T.Vector3(1, 0, 0),
             height: 5,
           }),
         },
-        trees: [{ t: 0 }],
+        trees,
       },
       scene,
       1,

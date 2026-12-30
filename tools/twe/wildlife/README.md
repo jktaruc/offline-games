@@ -1,6 +1,6 @@
 # Through Wild Eyes wildlife review
 
-Start with the [branch grip study](GRIP.md) for the latest combined preview, measurements and open checks. See also the [motion review](REALISM.md) and [anatomy and animation review](ANATOMY-POLISH.md). The [field review](FIELD-REVIEW.md) records the photographs and timed footage. The [seven-species pass](SPECIES-PASS.md) documents the earlier preview and lab.
+Start with [foot placement and roost spacing](FOOTING.md) for the latest combined preview, measurements and open checks. The [branch grip study](GRIP.md) covers the previous revision. See also the [motion review](REALISM.md) and [anatomy and animation review](ANATOMY-POLISH.md). The [field review](FIELD-REVIEW.md) records the photographs and timed footage. The [seven-species pass](SPECIES-PASS.md) documents the earlier preview and lab.
 
 ## Original flying-fox benchmark
 

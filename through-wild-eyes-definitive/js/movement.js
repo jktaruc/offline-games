@@ -1,6 +1,6 @@
-import { observer } from './ronin-wildlife/stance.js?v=29caaa8582';
-import { footSupport } from './ronin-wildlife/contact.js?v=29caaa8582';
-import { barkSupport } from './ronin-wildlife/contact.js?v=29caaa8582';
+import { observer } from './ronin-wildlife/stance.js?v=2afb86a43a';
+import { footSupport } from './ronin-wildlife/contact.js?v=2afb86a43a';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=2afb86a43a';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -449,7 +449,8 @@ export class Animal {
     if (state === 'ground') { this.site = null; this.faceYaw = this.yaw; this.pos.y = this.env.floor(this.pos.x, this.pos.z); this.emit('touchdown'); }
     if (state === 'fly') this.site = null;
     if (state === 'swim') {                                                 // splash down: keep some speed as a skid across the water
-      const f = fwd(this.yaw), k = Math.min(from === 'approach' ? Math.max(this.speed, 1.4) : this.speed, this.swimM.c.rush * 1.6); this.site = null;   // a short, accurate skid this.pos.y = this.env.waterLevel; this.faceYaw = this.yaw;
+      const f = fwd(this.yaw), k = Math.min(from === 'approach' ? Math.max(this.speed, 1.4) : this.speed, this.swimM.c.rush * 1.6); this.site = null;   // a short, accurate skid
+      this.pos.y = this.env.waterLevel; this.faceYaw = this.yaw;
       (this.wv ||= new V()).set(f.x * k, 0, f.z * k); this.emit('splash'); this.emit('touchdown');
     }
   }
@@ -669,27 +670,26 @@ export class Animal {
     m.root.position.copy(this.pos);
     const contact=this.state==='hang' ? barkSupport(this) : footSupport(this);
     // Keep the motor, camera target and site ownership at the original point.
-    if(!this.ai && (contact?.seat || contact?.lift || this.gripShift)){
+    if(!this.ai && (contact?.seat || contact?.bias || contact?.lift || this.gripShift)){
       const delta=this.gripShift ||= new V(), w=damp(32,dt);
       const seat=contact?.seat||0, axis=this.site?.dir;
-      delta.x+=((axis?.x||0)*seat-delta.x)*w;
+      const cross=contact?.bias ? contact.bias/Math.hypot(axis.x,axis.z) : 0;
+      delta.x+=((axis?.x||0)*seat-(axis?.z||0)*cross-delta.x)*w;
       delta.y+=((axis?.y||0)*seat+(contact?.lift||0)-delta.y)*w;
-      delta.z+=((axis?.z||0)*seat-delta.z)*w;
+      delta.z+=((axis?.z||0)*seat+(axis?.x||0)*cross-delta.z)*w;
       m.root.position.add(delta);
-      if(!seat && !contact?.lift && delta.lengthSq()<1e-10)this.gripShift=null;
+      if(!seat && !cross && !contact?.lift && delta.lengthSq()<1e-10)this.gripShift=null;
     }
+    const step=branchStep(this,dt);
     if (sp === 'cockatoo') {
       const rest = this.state === 'perch' || this.state === 'ground';
-      const along=this.state==='perch' ? this.along || 0 : 0;
-      const sidle=Math.max(-.45,Math.min(.45,(along-(this.lastAlong??along))/Math.max(.001,dt)));
-      this.lastAlong=along;
       m.root.rotation.set(0, this.yaw, 0);
-      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, rest, sidle, hop:this.hop ? Math.sin(Math.PI*this.hop.t) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? gaze * 0.6 : 0 });
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, rest, step, hop:this.hop ? Math.sin(Math.PI*this.hop.t) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? gaze * 0.6 : 0 });
     }
     if (sp === 'kookaburra') {
       const mode = this.state === 'perch' ? 'perch' : this.state === 'ground' ? 'ground' : this.state === 'pounce' ? 'dive' : 'fly';
       m.root.rotation.set(0, this.yaw, 0);
-      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: mode === 'fly' || mode === 'dive' ? this.pitch : 0, first: firstPerson,
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, step, mode, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: mode === 'fly' || mode === 'dive' ? this.pitch : 0, first: firstPerson,
         walk: mode === 'ground' ? this.walk : 0, call: this.call, watch: this.watch || 0, bash: !!this.bashing, feed: this.feedAnim || 0, look: mode === 'perch' || mode === 'ground' ? gaze * 0.6 : 0 });
     }
     if (sp === 'waterdragon') {
@@ -707,7 +707,7 @@ export class Animal {
     if (sp === 'ibis') {
       const mode = this.state === 'perch' ? 'perch' : this.state === 'ground' ? 'ground' : 'fly';
       m.root.rotation.set(0, this.yaw, 0);
-      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: mode === 'fly' ? this.pitch : 0, first: firstPerson,
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, step, mode, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: mode === 'fly' ? this.pitch : 0, first: firstPerson,
         walk: mode === 'ground' ? this.walk : 0, feed: this.feedAnim || 0, call: this.call, look: mode !== 'fly' ? gaze * 0.6 : 0 });
     }
     if (sp === 'duck') {
@@ -723,7 +723,7 @@ export class Animal {
     return m.pose({
       dt, time: this.t, mode, speed: this.speed, flare: this.flare,
       wind: this.ai ? 0 : Math.hypot(this.env.wind?.x || 0, this.env.wind?.z || 0),
-      contact: mode === 'hang' ? contact : null,
+      contact: mode === 'hang' ? contact : null, step,
       flapping: this.flapping, spread: this.state === 'fly' || this.state === 'approach' ? 1 : 0,
       flip: this.flip, roll: this.roll, pitch: this.pitch, first: firstPerson,
       crawl: this.state === 'ground' ? this.walk : 0,

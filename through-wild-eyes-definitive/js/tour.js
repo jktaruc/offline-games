@@ -128,7 +128,7 @@ class Track {
       data[i++] = o.morphTargetInfluences[1];
     }
     for (const grip of this.digits) { data.set(grip.state,i); i+=6; }
-    return { t, data, fov: this.nodes[0].fov, bend: this.model.captureBend?.(), text, label };
+    return { t, data, fov: this.nodes[0].fov, bend: this.model.captureBend?.(), claws: this.model.captureClaws?.(), text, label };
   }
   apply(f) {
     let i = 0;
@@ -150,7 +150,7 @@ class Track {
       o.morphTargetInfluences[1] = f.data[i++] || 0;
     }
     for (const grip of this.digits) { grip.apply(f.data.subarray(i,i+6)); i+=6; }
-    this.model.showBend?.(f.bend);
+    this.model.showBend?.(f.bend, f.claws);
   }
   record(t, text, label) {
     const fs = this.frames;

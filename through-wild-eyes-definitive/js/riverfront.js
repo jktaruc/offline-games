@@ -5,8 +5,8 @@
 // two games keep separate copies. Ground heights past the park's terrain, bridge decks, facade details and the planting
 // are simplified, not a survey.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import DATA from './riverfront-data.js?v=29caaa8582';
-import { mergeStatic } from './perf.js?v=29caaa8582';
+import DATA from './riverfront-data.js?v=2afb86a43a';
+import { mergeStatic } from './perf.js?v=2afb86a43a';
 
 const { Vector3: V } = T;
 const mat = (color, opts = {}) => new T.MeshStandardMaterial({color, roughness: .83, ...opts});

@@ -2,7 +2,9 @@
 // Bake quantised attributes exactly as the shared park loader does.
 import assert from 'node:assert/strict';
 import { branchSampler } from '../../through-wild-eyes-definitive/js/ronin-wildlife/bark.js';
-import { barkSupport } from '../../through-wild-eyes-definitive/js/ronin-wildlife/contact.js';
+import { barkSupport, branchStep } from '../../through-wild-eyes-definitive/js/ronin-wildlife/contact.js';
+import { campLayout } from '../../through-wild-eyes-definitive/js/ronin-wildlife/roost.js';
+import { CameraRig } from '../../through-wild-eyes-definitive/js/camera.js';
 import { Animal } from '../../through-wild-eyes-definitive/js/movement.js';
 import { SPECIES } from '../../through-wild-eyes-definitive/js/species.js';
 import { portrait } from '../../through-wild-eyes-definitive/js/portrait.js';
@@ -10,7 +12,7 @@ import { makeIbis } from '../../through-wild-eyes-definitive/js/models/ibis.js';
 import { makeKookaburra } from '../../through-wild-eyes-definitive/js/models/kookaburra.js';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { attachDens, denAnchor } from '../../through-wild-eyes-definitive/js/ronin-wildlife/den.js';
-import { BranchIndex } from '../../through-wild-eyes-definitive/js/sites.js';
+import { BranchIndex, makeHollows } from '../../through-wild-eyes-definitive/js/sites.js';
 import { TREE_TYPES } from '../../parramatta-park-v3/js/park.js';
 import fs from 'node:fs';
 const loader = new T.GLTFLoader().setMeshoptDecoder(T.MeshoptDecoder);
@@ -69,9 +71,24 @@ const cases = [
   ['flyingfox', null, 0.024],
 ];
 const counters = cases.map(() => ({ direct: 0, located: 0, within: 0, trials: 0 }));
-let sites = 0;
+let sites = 0,
+  toes = 0,
+  padsChecked = 0;
+const fox = portrait(scene, SPECIES.flyingfox);
+const possumRig = portrait(scene, SPECIES.possum);
+const wings = fox.spine.children.filter((o) => o.name === 'patagium');
+const paws = [];
+possumRig.root.traverse((o) => {
+  if (o.name.endsWith(' pad')) paws.push(o);
+});
+assert.equal(wings.length, 2);
+assert.equal(paws.length, 4);
+const v = new T.Vector3(),
+  up = new T.Vector3(0, 1, 0);
 for (const lo of [true, false]) {
   const branches = await trees(lo);
+  const bat = new Animal(SPECIES.flyingfox, { branches }, { model: fox });
+  const climber = new Animal(SPECIES.possum, { branches }, { model: possumRig });
   const birds = cases.slice(0, 3).map(([id]) => {
     const m = portrait(scene, SPECIES[id]),
       feet = [];
@@ -85,6 +102,77 @@ for (const lo of [true, false]) {
       const site = branches.site(type, i);
       sites++;
       const side = Math.sign(Math.cos(site.yaw) * site.dir.x - Math.sin(site.yaw) * site.dir.z) || 1;
+      if (site.r >= 0.015 && site.r <= 0.11) {
+        // Read all 780 transformed vertices, independently of the stance
+        // offsets. Ring 3 is the pad. Check every other ring for clipping.
+        const sample = branchSampler(branches.bark[type], point, true, 1, 0, side);
+        bat.placeOnSite(site);
+        for (let tick = 0; tick < 10; tick++) {
+          bat.t += 0.125;
+          bat.animatePose(0.125, false);
+        }
+        fox.root.updateMatrixWorld(true);
+        const tangent = (side * point.dir.y) / Math.hypot(point.dir.x, point.dir.z);
+        for (const wing of wings) {
+          const pos = wing.geometry.attributes.position;
+          for (let d = 0; d < 5; d++) {
+            let closest = -Infinity;
+            for (let k = 0; k < 78; k++) {
+              v.fromBufferAttribute(pos, pos.count - (5 - d) * 78 + k)
+                .applyMatrix4(wing.matrixWorld)
+                .sub(site.bottom)
+                .applyAxisAngle(up, -site.yaw);
+              const h = sample(v.x, v.z);
+              if (h === null) continue;
+              const gap = v.y - v.x * tangent - h;
+              assert(gap < 0.003, 'Claw through bark ' + [lo, type, i, d, k, gap]);
+              if (k >= 18 && k < 24) closest = Math.max(closest, gap);
+            }
+            assert(Math.abs(closest) < 0.003, 'Missed pad ' + [lo, type, i, d, closest]);
+            toes++;
+          }
+        }
+        if (!lo && type === 1 && i === 3) {
+          const bend = fox.captureBend(),
+            claws = fox.captureClaws();
+          const p = wings[0].geometry.attributes.position,
+            shape = p.array.slice();
+          assert(claws && claws.every(Number.isFinite));
+          const version = p.version;
+          bat.animatePose(0.1, false);
+          assert.equal(p.version, version);
+          assert.equal(fox.captureClaws(), claws);
+          bat.enter('fly');
+          bat.animatePose(0.12, false);
+          assert.notDeepEqual(p.array, shape);
+          fox.showBend(bend, claws);
+          assert.deepEqual(p.array, shape);
+        }
+      }
+      if (site.r >= 0.03 && site.r <= 0.11)
+        for (const sign of [-1, 1]) {
+          const sample = branchSampler(branches.bark[type], point, false, 1, 0, sign);
+          climber.placeOnSite(site);
+          climber.bdir = sign;
+          climber.yaw = Math.atan2(-sign * site.dir.x, -sign * site.dir.z);
+          climber.slope = Math.asin(sign * site.dir.y);
+          for (let tick = 0; tick < 10; tick++) {
+            climber.t += 0.1;
+            climber.animatePose(0.1, false);
+          }
+          possumRig.root.updateMatrixWorld(true);
+          assert(climber.pos.equals(site.top));
+          assert(possumRig.root.position.distanceTo(site.top) < 0.13);
+          for (const paw of paws) {
+            paw.getWorldPosition(v).sub(site.top).applyAxisAngle(up, -climber.yaw);
+            const h = sample(-v.z, v.x);
+            assert(
+              h !== null && Math.abs(v.y + v.z * Math.tan(climber.slope) - h) < 0.003,
+              'Paw off bark ' + [lo, type, i, sign],
+            );
+            padsChecked++;
+          }
+        }
       for (const [row, [id, , width]] of cases.entries()) {
         const bottom = id === 'flyingfox';
         const animal = {
@@ -113,10 +201,10 @@ for (const lo of [true, false]) {
           fitted = [],
           errors = [];
         for (const sign of [-1, 1]) {
-          const x = width * sign;
+          const x = (frame.width ?? width) * sign;
           direct.push(read(x, 0));
           const pad = frame.pad(x);
-          const height = seated(x, pad?.depth || frame.depth || 0);
+          const height = seated(x, pad?.depth ?? frame.depth ?? 0);
           fitted.push(height);
           if (pad) {
             assert(Number.isFinite(pad.front + pad.rear + pad.roll + pad.pitch + pad.height));
@@ -156,15 +244,49 @@ for (const lo of [true, false]) {
     }
   }
 }
+assert(toes > 1800 && padsChecked >= 700);
+console.log({ toes, padsChecked });
+for (const [id] of cases)
+  for (const direction of [-1, 1]) {
+    const a = {
+      site: { dir: new T.Vector3(direction * 0.8, 0.6, 0) },
+      yaw: 0,
+      along: 0,
+      species: { id },
+      state: id === 'flyingfox' ? 'hang' : 'perch',
+    };
+    const dt = 1 / 60;
+    assert.equal(branchStep(a, dt), null);
+    let previous,
+      locked = 0,
+      lifts = [false, false];
+    for (let i = 0; i < 120; i++) {
+      a.along += i < 60 ? 0.003 : -0.003;
+      const pose = branchStep(a, dt);
+      for (const [j, key] of ['left', 'right'].entries()) {
+        const foot = pose[key];
+        if (foot.lift > 0.005) lifts[j] = true;
+        if (i > 6 && foot.lift === 0 && previous[key].lift === 0) {
+          const slip = foot.x - previous[key].x + direction * (i < 60 ? 0.003 : -0.003) * 0.8;
+          assert(Math.abs(slip) < 1e-7);
+          locked++;
+        }
+      }
+      previous = pose;
+    }
+    assert(locked > 80 && lifts.every(Boolean));
+    for (let i = 0; i < 10; i++) branchStep(a, dt);
+    assert.equal(branchStep(a, dt), null);
+    a.hop = {};
+    assert.equal(branchStep(a, dt), null);
+  }
 console.log('Checked sites in 10 tree meshes', sites);
 for (const [i, c] of counters.entries()) {
   console.log(cases[i][0], c);
   // A site passes only if both feet are supported at the same time.
-  // The fox has one shared support plane and a smaller adjustment range.
-  const hanging = cases[i][0] === 'flyingfox';
   assert(c.trials > 150 && c.located > c.direct);
-  assert(c.located >= c.trials * (hanging ? 0.98 : 0.99));
-  assert(c.within >= c.trials * (hanging ? 0.94 : 0.98));
+  assert.equal(c.located, c.trials);
+  assert.equal(c.within, c.trials);
 }
 
 for (const [id, make] of cases.slice(0, 3)) {
@@ -328,4 +450,181 @@ for (const low of [true, false]) {
   dens.dispose();
   assert(freed && dens.closed);
   console.log(low ? 'Low' : 'High', 'den contact, unchanged site, mesh count and disposal passed');
+}
+
+// Leaving a perch must not accumulate sideways displacement, even during
+// the joint crossfade. Enter water at the surface on the first frame.
+for (const [id] of cases) {
+  const a = new Animal(SPECIES[id], { branches }, { model: portrait(scene, SPECIES[id]) });
+  a.placeOnSite(perch);
+  for (let i = 0; i < 45; i++) {
+    if (i < 20) a.along += 0.002;
+    if (i === 20) a.enter('fly');
+    a.animate(1 / 60, false);
+    a.model.root.updateMatrixWorld(true);
+    a.model.root.traverse((o) => {
+      assert(o.matrixWorld.elements.every(Number.isFinite), id + ' takeoff');
+      if (i > 39 && o.userData.restX !== undefined) assert.equal(o.position.x, o.userData.restX);
+    });
+  }
+}
+const swimmer = new Animal(SPECIES.duck, { waterLevel: 1.45 }, { model: { root: new T.Group() } });
+swimmer.state = 'fly';
+swimmer.yaw = 1.3;
+swimmer.pos.y = 1.58;
+swimmer.enter('swim');
+assert.equal(swimmer.pos.y, 1.45);
+assert.equal(swimmer.faceYaw, 1.3);
+const roster = branches.local.flatMap((list, t) => list.map((_, i) => branches.site(t, i)));
+const seat = campLayout(branches, roster);
+let shifted = 0;
+for (const site of roster) {
+  const position = new T.Vector3();
+  const used = seat(position, site, 0.02);
+  assert(position.distanceTo(used.bottom) > 0.19, 'Blocked roost centre');
+  if (!position.equals(used.bottom.clone().addScaledVector(used.dir, 0.24))) shifted++;
+}
+assert(shifted > roster.length * 0.5);
+console.log('Camp spacing, takeoff and immediate water entry passed');
+
+// Mirror a real park batch changing from detailed to simplified bark.
+// Trace edges of the displayed collar independently against both trees,
+// including the smaller and larger openings used for kookaburra nests.
+const [lowTrees, highTrees] = await Promise.all([trees(true), trees(false)]);
+highTrees.W.trees.meshes = highTrees.bark.map((geometry, t) => [
+  { bark: { geometry } },
+  {
+    bark: {
+      geometry: lowTrees.bark[t],
+      instanceMatrix: { array: new Float32Array(16), version: 0 },
+      count: 0,
+    },
+  },
+]);
+function intersects(rim, bark) {
+  const pos = bark.attributes.position,
+    ix = bark.index.array;
+  const wood = new T.Triangle(),
+    ray = new T.Ray(),
+    hit = new T.Vector3();
+  const geo = rim.geometry;
+  rim.updateMatrixWorld();
+  let vertices = Array.from({ length: geo.attributes.position.count }, (_, i) =>
+    new T.Vector3().fromBufferAttribute(geo.attributes.position, i).applyMatrix4(rim.matrixWorld),
+  );
+  const box = new T.Box3().setFromPoints(vertices);
+  const strip = geo.index.array;
+  for (let i = 0; i < ix.length; i += 3) {
+    wood.setFromAttributeAndIndices(pos, ix[i], ix[i + 1], ix[i + 2]);
+    if (!box.intersectsTriangle(wood)) continue;
+    for (let j = 0; j < strip.length; j++) {
+      const from = vertices[strip[j]],
+        to = vertices[strip[j % 3 === 2 ? j - 2 : j + 1]];
+      ray.origin.copy(from);
+      ray.direction.subVectors(to, from).normalize();
+      if (
+        ray.intersectTriangle(wood.a, wood.b, wood.c, false, hit) &&
+        from.distanceToSquared(hit) <= from.distanceToSquared(to) + 1e-9
+      )
+        return true;
+    }
+  }
+  return false;
+}
+let counts = [0, 0],
+  n = 0,
+  miss = [];
+for (let t of [0, 1, 4])
+  for (let k = 0; k < 40; k++) {
+    let group = makeHollows(highTrees, new T.Scene(), { x: 0, z: 0 }, 60, 1234 + k * 1292312, 1, {
+      first: [t],
+      types: [t],
+      gap: 0,
+      h: [4, 10],
+    });
+    const size = t === 1 ? 1 : [0.55, 1, 1.5, 1.1][k % 4];
+    for (const item of group.group.children) item.scale.multiplyScalar(size);
+    const before = JSON.stringify(group.list);
+    group.group.updateMatrixWorld(true);
+    const original = group.group.children[0].matrixWorld.clone();
+    attachDens(group, highTrees);
+    const rim = group.group.children[1];
+    assert.equal(size, rim.scale.z);
+    group.group.updateMatrixWorld(true);
+    assert(group.group.children[0].matrixWorld.equals(original));
+    assert.equal(before, JSON.stringify(group.list));
+    n++;
+    const near = rim.geometry;
+    for (let [index, b] of [highTrees, lowTrees].entries()) {
+      const layer = highTrees.W.trees.meshes[t][1].bark;
+      layer.count = index;
+      layer.instanceMatrix.version++;
+      group.updateBark?.();
+      if (intersects(rim, b.bark[t])) counts[index]++;
+      else miss.push([t, k, size, index]);
+    }
+    assert.notEqual(near, rim.geometry);
+    let frees = 0;
+    for (const geo of [near, rim.geometry]) geo.addEventListener('dispose', () => frees++);
+    const layer = highTrees.W.trees.meshes[t][1].bark;
+    layer.count = 0;
+    layer.instanceMatrix.version++;
+    group.updateBark();
+    assert.equal(rim.geometry, near);
+    group.dispose();
+    assert.equal(frees, 2);
+  }
+
+assert.deepEqual(miss, []);
+assert.deepEqual(counts, [n, n]);
+console.log('Hollows on both tree detail levels', counts);
+
+// On tree 765 the watch camera used to look through a second limb after
+// landing. Verify all three rays against Three's independent mesh raycaster.
+{
+  const tr = { x: 382.5, z: -480.6, t: 4, s: 0.87, r: 4.73, y: 5.8136 };
+  lowTrees.trees[4] = tr;
+  const site = lowTrees.site(4, 13);
+  const animal = {
+    site,
+    pos: site.top.clone(),
+    state: 'perch',
+    yaw: site.yaw,
+    watch: 1,
+    species: SPECIES.kookaburra,
+  };
+  const env = {
+    branches: lowTrees,
+    trees: lowTrees.trees,
+    roofAt: () => -Infinity,
+    H: () => 0,
+    floor: () => 0,
+    overWater: () => false,
+  };
+  const cam = new T.PerspectiveCamera(),
+    rig = new CameraRig(cam, env);
+  rig.pitch = 0.16;
+  const input = { lookX: 0, lookY: 0, zoom: 1, looking: false };
+  const bark = new T.Mesh(lowTrees.bark[4], new T.MeshBasicMaterial({ side: T.DoubleSide }));
+  bark.position.set(tr.x, tr.y, tr.z);
+  bark.rotation.y = tr.r;
+  bark.scale.setScalar(tr.s);
+  bark.updateMatrixWorld(true);
+  for (let k = 0; k < 160; k++) rig.update(1 / 30, animal, input);
+  assert.equal(rig.zoom, 1);
+  assert(cam.position.distanceTo(animal.pos) > 0.6);
+  for (const h of [0.12, 0.2, 0.28]) {
+    const pt = site.top.clone();
+    pt.y += h;
+    const ray = (eye) =>
+      new T.Raycaster(pt, eye.clone().sub(pt).normalize(), 0.03, pt.distanceTo(eye)).intersectObject(bark);
+    assert(ray(new T.Vector3(379.0465, 17.8732, -477.05134)).length);
+    assert.equal(ray(cam.position).length, 0);
+  }
+  assert(animal.pos.equals(site.top));
+  rig.set('photo');
+  for (let k = 0; k < 45; k++) rig.update(1 / 30, animal, input);
+  assert.equal(rig.perchView.site, null);
+  bark.material.dispose();
+  console.log('Tree 765 landing, watch camera and photo release passed');
 }
