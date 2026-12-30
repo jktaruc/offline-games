@@ -1,6 +1,8 @@
 # Through Wild Eyes wildlife review
 
-The target is Definitive Edition at `73e82d7ebb4948286390a6e981e2fce1c27dcf2c`. It has the seven V3 controllers, the painted V2 family of player models, mapped sites, tour replay, the river mode and the existing 2D fallback. This branch is a **flying-fox benchmark for review**. No species has passed the photographic, motion and device gates. The other six player models and the NPC implementations remain at baseline.
+See [the seven-species follow-up](SPECIES-PASS.md) for the current source, field reference status, portable lab and release limits. The following review records the original flying-fox benchmark.
+
+The target is Definitive Edition at `73e82d7ebb4948286390a6e981e2fce1c27dcf2c`. It has the seven V3 controllers, the painted V2 family of player models, mapped sites, tour replay, the river mode and the existing 2D fallback. This first pass was a **flying-fox benchmark for review**. No species has passed the photographic, motion and device gates. The other six player models and the NPC implementations remain at baseline.
 
 ## Running the private builds
 

@@ -61,6 +61,11 @@ const out = process.env.SHOTS;
                 lab.advance(1 / 30);
                 m.root.updateMatrixWorld();
                 m.root.traverse((o) => {
+                  if (o.isSkinnedMesh) {
+                    o.skeleton.update();
+                    if (!o.skeleton.boneMatrices.every(Number.isFinite))
+                      throw Error(id + ' ' + a + ' weights');
+                  }
                   if (!o.matrixWorld.elements.every(Number.isFinite))
                     throw Error(id + ' ' + a + ' transform');
                   if (o.geometry && !o.geometry.attributes.position.array.every(Number.isFinite))
@@ -82,9 +87,35 @@ const out = process.env.SHOTS;
           ['rear', Math.PI, 0],
           ['top', 0, 1.57],
         ]) {
-          if (detail && angle !== 'oblique') continue;
           await page.evaluate(([a, b]) => lab.view(a, b), [yaw, tilt]);
           await shot(id + (detail ? 'NPC' : '') + '-' + angle);
+        }
+        if (!detail && (await page.evaluate(() => !!lab.rigs[0].model.head))) {
+          await page.evaluate(() => {
+            lab.fit(true);
+            lab.view(1.02, 0.18, 0.82);
+          });
+          await shot(id + '-portrait');
+          await page.evaluate(() => {
+            document.querySelector('#light').selectedIndex = 1;
+          });
+          await shot(id + '-dusk');
+          await page.evaluate(() => {
+            document.querySelector('#light').selectedIndex = 0;
+          });
+        }
+        if (!detail && ['cockatoo', 'ibis', 'kookaburra'].includes(id)) {
+          await page.evaluate((id) => {
+            document.querySelector('#branch').checked = true;
+            document.querySelector('#slope').value = '12';
+            lab.select(id, 'Perch');
+            lab.view(0.96, 0.02, 0.94);
+          }, id);
+          await shot(id + '-grip');
+          await page.evaluate(() => {
+            document.querySelector('#branch').checked = false;
+            document.querySelector('#slope').value = '0';
+          });
         }
         if (await page.locator('#lod').isDisabled()) break;
       }

@@ -1,5 +1,7 @@
 # Through Wild Eyes · Combined visual preview
 
+The [wildlife follow-up](wildlife/SPECIES-PASS.md) covers the seven-species development builds after the original combined preview below.
+
 ## Source and boundaries
 
 The common baseline is `73e82d7ebb4948286390a6e981e2fce1c27dcf2c`. The integration worktree starts at wildlife `bdf2d5e18cd22f5da3c13c6e35618c7ff647bf98` and merges vegetation `5bbaff1633e8d5dcf1077322c1613fba93b0ba0c` in `53dc466`. The only source conflict was in the imports of `through-wild-eyes-definitive/js/game.js`. Both sets of imports survived. The existing builder stamps every local import and regenerates the manifest. A later integration should resolve the source imports and run that builder again. Keep the shared park's imports unversioned.

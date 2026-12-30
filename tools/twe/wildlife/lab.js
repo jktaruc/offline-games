@@ -187,8 +187,8 @@ function make(build, id) {
     }
     scene.overrideMaterial = surfaces[$('surface').selectedIndex];
     renderer.render(scene, camera);
-    const { triangles, calls } = renderer.info.render;
-    return { label: build.label, triangles, calls, bytes };
+    const { triangles, calls, lines: segments } = renderer.info.render;
+    return { label: build.label, triangles, calls, bytes, segments };
   }
   function release() {
     const resources = new Set();
@@ -333,8 +333,8 @@ function draw() {
       (s) =>
         s.label +
         ' · ' +
-        s.triangles.toLocaleString() +
-        ' tris · ' +
+        (s.triangles ? s.triangles.toLocaleString() + ' tris' : s.segments.toLocaleString() + ' lines') +
+        ' · ' +
         s.calls +
         ' draws · ' +
         Math.round(s.bytes / 1024) +
