@@ -1,5 +1,5 @@
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import DATA, { routePoints } from './corridor-data.js?v=river4';
+import DATA, { routePoints } from './corridor-data.js?v=river5ultra';
 import { mergeStatic } from '../../through-wild-eyes-v3/js/perf.js?v=002c766d83';
 
 const { Vector3: V } = T;

@@ -1,5 +1,5 @@
 {
- "build": "river4",
+ "build": "river5ultra",
  "files": [
   "js/game.js",
   "js/save.js",

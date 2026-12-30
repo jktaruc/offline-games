@@ -377,7 +377,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 <div id="loader" role="dialog" aria-label="Loading">
   <div class="card">
     <h1>Through Wild Eyes</h1>
-    <p class="sub">A Ronin Lab preview · somewhere you might know</p>
+    <p class="sub">Powerhouse Parramatta · River to the City</p>
     <div id="ldStatus" aria-live="polite">Starting…</div>
     <div id="ldBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
     <div id="ldHint" role="status"></div>
@@ -488,13 +488,13 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='river4'; var $=function(i){return document.getElementById(i)};
+  var BUILD='river5ultra'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
   api.progress=function(f,path){api.frac=Math.max(api.frac,f);var p=Math.round(api.frac*100);$('ldBar').firstChild.style.width=p+'%';$('ldBar').setAttribute('aria-valuenow',p);if(path)$('ldDetail').textContent=p+'% · '+path.split('/').pop();api.lastProgress=Date.now()};
   api.fail=function(msg){api.failed=true;$('ldStatus').textContent='Could not start the 3D park';$('ldHint').textContent=navigator.onLine===false?'You seem to be offline, and this part has not been saved for offline play yet. Connect and press Retry, or open the 2D map.':'Something did not download. Check your connection and press Retry. If it keeps failing, try Low quality or the 2D map.';$('ldDetail').textContent=msg?'Details: '+msg:'';$('ldRetry').hidden=false;$('ldLow').hidden=false};
-  api.ready=function(go){api.tReady=performance.now();$('riverDemo').hidden=false;$('ldStatus').textContent='Follow the river at dusk, or choose an animal';$('ldDetail').textContent='';$('ldPicks').hidden=false;
+  api.ready=function(go){api.tReady=performance.now();$('ldHint').textContent='Graphics · '+window.__twe.presetName.toUpperCase();$('riverDemo').hidden=false;$('ldStatus').textContent='Follow the river at dusk, or choose an animal';$('ldDetail').textContent='';$('ldPicks').hidden=false;
     var enter=function(id){$('loader').style.display='none';go(id)};
     $('ldCockatoo').onclick=function(){enter('cockatoo')};$('ldBat').onclick=function(){enter('flyingfox')};$('ldDuck').onclick=function(){enter('duck')};$('ldIbis').onclick=function(){enter('ibis')};$('ldPossum').onclick=function(){enter('possum')};$('ldDragon').onclick=function(){enter('waterdragon')};$('ldKooka').onclick=function(){enter('kookaburra')};
     try{var s=JSON.parse(localStorage.getItem('twe-river-save')||'{}');($(s.current==='flyingfox'?'ldBat':s.current==='duck'?'ldDuck':s.current==='ibis'?'ldIbis':s.current==='possum'?'ldPossum':s.current==='waterdragon'?'ldDragon':s.current==='kookaburra'?'ldKooka':'ldCockatoo')).focus()}catch(e){$('ldCockatoo').focus()}

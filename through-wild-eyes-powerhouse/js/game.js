@@ -2,7 +2,7 @@
 // here is wildlife gameplay. In-game text never names the park.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { mergeStatic } from '../../through-wild-eyes-v3/js/perf.js?v=002c766d83';
-import { loadPark, ParkLife, autoPreset, GRAPHICS } from '../../parramatta-park-v3/js/park.js';
+import { loadPark, ParkLife, GRAPHICS } from '../../parramatta-park-v3/js/park.js';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 import { Ambience } from '../../parramatta-park-v3/js/audio.js';
 import { PRESETS } from '../../parramatta-park-v3/js/sun.js';
@@ -11,7 +11,7 @@ import { Animal } from '../../through-wild-eyes-v3/js/movement.js?v=002c766d83';
 import { BranchIndex } from '../../through-wild-eyes-v3/js/sites.js?v=002c766d83';
 import { CameraRig, VIEWS } from '../../through-wild-eyes-v3/js/camera.js?v=002c766d83';
 import { Input } from '../../through-wild-eyes-v3/js/input.js?v=002c766d83';
-import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=river4';
+import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=river5ultra';
 import { Voices } from '../../through-wild-eyes-v3/js/sound.js?v=002c766d83';
 import { Camp, Flock, CAMP } from '../../through-wild-eyes-v3/js/ambient.js?v=002c766d83';
 import { FlightLab } from '../../through-wild-eyes-v3/js/lab.js?v=002c766d83';
@@ -37,7 +37,7 @@ import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from '../../through
 import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from '../../through-wild-eyes-v3/js/modes.js?v=002c766d83';
 
 const $ = id => document.getElementById(id), UI = window.TWE;
-import { addCorridor, RIVER_JOURNEY } from './corridor.js?v=river4';
+import { addCorridor, RIVER_JOURNEY } from './corridor.js?v=river5ultra';
 const START = { cockatoo: { x: 300, z: 244, h: 12, yaw: 1.3 }, flyingfox: { x: CAMP.x, z: CAMP.z, h: 12, yaw: 2.4 }, duck: { x: 300, z: 112, yaw: 1.6 }, ibis: { x: 336, z: 214, yaw: 2.2 }, possum: { x: 110, z: 165, yaw: 0 }, waterdragon: { x: 70, z: 92, yaw: 0 }, kookaburra: { x: 225, z: 340, h: 7, yaw: 0 } };
 const DUCK_N = { low: 2, medium: 3, high: 4, ultra: 5 }, IBIS_N = { low: 3, medium: 5, high: 6, ultra: 8 };
 const NOTE0 = { cockatoo: 'sc_species', flyingfox: 'ff_species', duck: 'dk_species', ibis: 'ib_species', possum: 'pm_species', waterdragon: 'dr_species', kookaburra: 'kb_species' };
@@ -59,7 +59,9 @@ export async function boot(opts = {}) {
 class Game {
   constructor(opts) {
     this.opts = opts; this.save = loadSave(); const S = this.save.settings;
-    this.presetName = GRAPHICS[opts.preset] ? opts.preset : GRAPHICS[S.preset] ? S.preset : autoPreset();
+    // This standalone showcase defaults to the engine's highest preset.
+    // Preserve a visitor's explicit Graphics selection and the Low retry.
+    this.presetName = GRAPHICS[opts.preset] ? opts.preset : GRAPHICS[S.preset] ? S.preset : 'ultra';
     this.t = 0; this.paused = false; this.photo = false; this.mode = 'free'; this.animals = {}; this.target = null; this.frames = 0; this.fpsAcc = 0; this.fps = 0;
     this.clock = new Clock(); this.needs = new Needs(); this.story = null; this.replay = 0; this.lastBlossomTree = null; this.senseReady = 0; this.stageMods = {}; this.lastDrinkT = -1;
   }

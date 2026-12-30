@@ -39,7 +39,11 @@ const isWebKit=process.env.BROWSER==='webkit';
   // mode can stop service-worker navigations before the worker sees the request.
   if (process.env.RONIN_STOP_TEST_SERVER) execFileSync('kill',[process.env.RONIN_STOP_TEST_SERVER]);
   else await ctx.setOffline(true);
-  await p.reload();await p.locator('#mapFlight').tap();assert.ok(await p.locator('#mfGuide').isVisible());
+  await p.reload();await p.locator('#mapFlight').tap();
+  // The map comes from a dynamic import even when the worker serves it.
+  await p.locator('#mfGuide').waitFor({state:'visible',timeout:10000});
+  await p.locator('#mfGuide').tap();
+  await p.waitForFunction(()=>document.getElementById('mfStatus')?.textContent.includes('Checkpoint 2'),{},{timeout:20000});
   if(has3D){
    await p.goto(url+'?autostart=1&mode=river&q=low');await p.waitForFunction(()=>window.__twe?.journey,{},{timeout:60000});
    assert.equal(await p.evaluate(()=>window.__twe.animal.species.id),'flyingfox');
