@@ -132,3 +132,85 @@ function makeFlock(park) {
     active = true;
   };
 }
+
+// A pair joins from outside the chase view. Their motion uses the flight
+// heading, never camera drag, and has no effect on controls or saved progress.
+function makeRoamFlock(park, id) {
+  const { sin, cos, exp, atan2 } = Math;
+  const { clamp, smoothstep, damp } = THREE.MathUtils;
+  const fox = id === "fox";
+  const birds = [];
+  for (let i = 0; i < 2; i++) {
+    const rig = fox ? flyingFox(park.scene, false, true) : null;
+    const root = fox ? rig.root : i ? birds[0].root.clone() : flockBird(park);
+    if (!fox) park.scene.add(root);
+    root.name = fox ? "Flying fox companion" : "Cockatoo companion";
+    root.scale.setScalar(i ? 0.91 : 0.97);
+    root.visible = false;
+    birds.push({ root, rig, power: 0, lead: 0, span: 0, course: 0, bank: 0 });
+  }
+  let age = 0;
+  function hide() {
+    if (!age) return;
+    age = 0;
+    for (const { root } of birds) root.visible = false;
+  }
+  function fly(dt, pos, heading, roll, pitch, powered, first, landing) {
+    const joining = age === 0;
+    age += dt;
+    // Give the pair more lead in a narrow portrait lens and in first person.
+    const width = 1 / park.camera.projectionMatrix.elements[0];
+    const spread = 1.25 + 0.5 * smoothstep(width, 0.38, 1.05);
+    const lead = Math.max(first ? 2.65 : 1.35, (spread + 0.64) / width - (first ? 0 : 1.32));
+    const peel = smoothstep(landing, 0.15, 0.8);
+    for (const [i, bird] of birds.entries()) {
+      const side = i ? 1 : -1, root = bird.root;
+      const phase = age * (fox ? 1.24 : 1.63) + i * 2.9;
+      const enter = 1 - smoothstep(age, 0.12 + i * 0.12, (fox ? 1.46 : 1.15) + i * 0.21);
+      const ahead = lead + 0.28 * sin(phase) + i * 0.28;
+      const span = spread + 0.13 * cos(phase * 0.73);
+      const turn = atan2(sin(heading - bird.course), cos(heading - bird.course));
+      bird.course = joining ? heading : bird.course + turn * (1 - exp(-dt * (i ? 6 : 8)));
+      bird.bank = joining ? roll : damp(bird.bank, roll, 6, dt);
+      bird.lead = joining ? ahead : damp(bird.lead, ahead, 4, dt);
+      bird.span = joining ? span : damp(bird.span, span, 4, dt);
+      const wing = side * (bird.span + (enter + peel) * (2.2 + width * 2.5));
+      const dx = sin(bird.course), dz = -cos(bird.course);
+      const p = root.position;
+      p.x = pos.x + dx * bird.lead - dz * wing;
+      p.z = pos.z + dz * bird.lead + dx * wing;
+      const height = pos.y + 0.18 + 0.23 * sin(phase * 0.9) + bird.lead * (pitch * 0.7 - 0.13)
+        + 0.32 * bird.bank * side + 1.2 * peel;
+      // Slide around trunks, then anticipate the bridge deck and rooflines.
+      for (const tree of park.trees) {
+        const x = p.x - tree.x, z = p.z - tree.z;
+        if (Math.abs(x) > 2 || Math.abs(z) > 2 || height > tree.y + 10 * tree.scale) continue;
+        const radius = (tree.kind === 2 ? 0.79 : 0.55) * tree.scale + 0.44;
+        const d = Math.hypot(x, z);
+        if (d < radius) {
+          p.x = tree.x + radius * (d ? x / d : -dz * side);
+          p.z = tree.z + radius * (d ? z / d : dx * side);
+        }
+      }
+      const floor = Math.max(park.H(p.x, p.z), park.obstacle(p.x, p.z), -0.4) + 0.63;
+      const target = Math.max(height, floor, park.obstacle(p.x + dx * 3, p.z + dz * 3) + 0.5);
+      p.y = joining ? target : Math.max(floor, damp(p.y, target, 8, dt));
+      const sweep = side * (peel - enter);
+      const yaw = heading + clamp(-bird.bank * bird.lead * 0.13 + sweep * 0.48, -0.75, 0.75);
+      const bank = clamp(bird.bank - sweep * 0.42, -0.8, 0.8);
+      const climb = clamp(pitch + (target - p.y) * 0.12, -0.45, 0.46);
+      const flap = powered || enter > 0 || peel > 0 || target > p.y + 0.38 || sin(phase * 1.41) > 0.83;
+      root.visible = true;
+      if (fox) {
+        root.rotation.set(0, -yaw, 0);
+        // Open both membranes before entering view, then offset individual rhythms.
+        bird.rig.pose(joining ? 1 + i * 0.14 : dt * (i ? 0.97 : 1.03), age + i, false, flap, 0, bank, climb, false);
+      } else {
+        root.rotation.set(climb, -yaw, bank, "YXZ");
+        bird.power = joining ? 1 : damp(bird.power, flap ? 1 : 0, 8, dt);
+        beatFlockBird(root, age * (17.4 + i * 0.72) + i * 2, bird.power);
+      }
+    }
+  }
+  return { fly, hide };
+}

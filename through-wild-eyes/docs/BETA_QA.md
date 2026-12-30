@@ -131,3 +131,16 @@ Snapshot `ec8270f90c39ceb6` extends the same five Free Roam routes to Duck. It a
 With three groups in range, the Low landscape view changed from 40 to 43 draw calls and from 130,646 to 140,906 triangles. The close pass uses one direction per group and eases back to the authored track as the player leaves. It is a steering aid. A player can still turn into a bird.
 
 The 50 Node cases include straight passes at Bend and Inlet. The browser tests check the player's own pair separately from the passing adults and ducklings, including takeoff, offline reopening and returning to Living World. Tablet and phone layouts use browser emulation. Testing on a physical iPad mini 4 is pending.
+
+### Flying together in Free Roam
+
+Snapshot `e610cfcce028a57a` adds 5,172 bytes to the same 47 cached assets. Two companions join on takeoff. Cockatoos reuse the existing flock geometry. Flying foxes use the existing membrane animation with a coarser mesh. Both pairs share the player coat material and are reused on subsequent flights.
+
+Low, 1024 × 768 tablet layout, controlled glide after rotating from portrait. Each comparison renders the same frame with the companions hidden, then shown. Chromium and WebKit gave the same counts.
+
+| Player | Calls before → after | Triangles before → after |
+| --- | --- | --- |
+| [Cockatoo](beta-scenes/pair-cockatoo.jpg) | 28 → 38 | 104,474 → 109,138 |
+| [Flying Fox](beta-scenes/pair-fox.jpg) | 28 → 38 | 102,543 → 108,703 |
+
+Run `python3 tests/companions.py webkit` or `python3 tests/companions.py chromium` with the repository on port 3000. Chromium also passed with `--webgl1`. The test checks both sides of the actual camera during powered flight, gliding, banking, [first person](beta-scenes/pair-fox-first.jpg), rotation, return to a branch and mode changes. It uses input events and a controlled clock. The 52 Node cases include mirrored wing strokes, departure, reuse and roof clearance. Steering uses local clearance checks. Branches and foliage can briefly obscure the pair. Physical iPad frame rate and thermal behaviour remain unverified.

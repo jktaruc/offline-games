@@ -172,3 +172,49 @@ test("Pip follows the seven-second idle, blinking without shifting the grip", ()
   pose(1, 0, true, false, 0, 0, 0, false);
   assert.equal(toes.scale.y, 1);
 });
+
+for (const id of ["cockatoo", "fox"]) {
+  test(id + " Free Roam pair beats both wings together, separates and rejoins", () => {
+    const scene = new THREE.Scene();
+    const park = {
+      scene, camera: new THREE.PerspectiveCamera(56, 4 / 3, .024, 390),
+      trees: [], H: () => 0, obstacle: () => -Infinity,
+    };
+    const pair = scope.makeRoamFlock(park, id);
+    const roots = [...scene.children];
+    assert.equal(roots.length, 2);
+    assert.ok(roots.every(root => !root.visible));
+    const pos = new THREE.Vector3(0, 10, 0);
+    const flight = (landing = 0) => {
+      pos.z -= 0.15;
+      pair.fly(1 / 60, pos, 0, 0, 0, true, false, landing);
+      scene.updateMatrixWorld(true);
+    };
+    for (let i = 0; i < 120; i++) flight();
+    assert.ok(roots[0].position.x < -1 && roots[1].position.x > 1);
+    for (const root of roots) {
+      assert.ok(root.visible && root.position.z < pos.z);
+      let tips;
+      if (id === "fox") {
+        const webs = root.children[0].children.filter(m => m.name === "patagium");
+        const attr = webs[0].geometry.attributes.position;
+        let tip = 0;
+        for (let i = 1; i < attr.count; i++)
+          if (Math.abs(attr.getX(i)) > Math.abs(attr.getX(tip))) tip = i;
+        tips = () => webs.map(web => new THREE.Vector3().fromBufferAttribute(web.geometry.attributes.position, tip));
+      } else {
+        const tip = outer(root.children[0].children[0]);
+        tips = () => root.children.map(arm => root.worldToLocal(arm.children[0].localToWorld(tip.clone())));
+      }
+      symmetry(root.name, () => flight(), tips);
+    }
+    for (let i = 1; i <= 60; i++) flight(i / 60);
+    assert.ok(roots.every(root => Math.abs(root.position.x) > 4));
+    pair.hide();
+    assert.ok(roots.every(root => !root.visible));
+    park.obstacle = () => 12;
+    flight();
+    assert.ok(roots.every(root => root.visible && root.position.y > 12.5));
+    assert.equal(scene.children.length, 2);
+  });
+}
