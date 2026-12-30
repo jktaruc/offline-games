@@ -19,6 +19,7 @@ import {
   canopyLight,
   stableShadows,
   skipSolidCards,
+  reuseSceneShadows,
 } from '../../through-wild-eyes-definitive/js/ronin-vegetation/skylight.js';
 import { lattice } from '../../through-wild-eyes-definitive/js/ronin-vegetation/surface.js';
 
@@ -427,3 +428,31 @@ console.log(
   assert.deepEqual(mesh, original);
 }
 console.log('Normal pass cutout exclusion and shadow pass restoration passed');
+
+{
+  const renderer = { shadowMap: { enabled: true, autoUpdate: true, needsUpdate: false } };
+  const pass = {
+    normalMaterial: {},
+    render(r, fail) {
+      assert.equal(this, pass);
+      assert.equal(r, renderer);
+      if (fail) throw new Error('interrupted pass');
+      return r.shadowMap.autoUpdate;
+    },
+  };
+  const original = pass.render;
+  const restore = reuseSceneShadows(pass);
+  assert.equal(pass.render(renderer), false);
+  assert.equal(renderer.shadowMap.autoUpdate, true);
+  assert.throws(() => pass.render(renderer, true), /interrupted pass/);
+  assert.equal(renderer.shadowMap.autoUpdate, true);
+  renderer.shadowMap.needsUpdate = true;
+  assert.equal(pass.render(renderer), true);
+  renderer.shadowMap.autoUpdate = false;
+  assert.equal(pass.render(renderer), false);
+  assert.equal(renderer.shadowMap.autoUpdate, false);
+  restore();
+  assert.equal(pass.render, original);
+  reuseSceneShadows(undefined)();
+  console.log('GTAO shadow reuse, explicit requests, exception recovery and disposal passed');
+}

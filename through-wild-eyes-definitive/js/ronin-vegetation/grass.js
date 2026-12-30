@@ -137,11 +137,15 @@ function blades(T, kind, n, segments) {
     const k = pts.length / 3;
     for (const t of [0, 1]) {
       for (const side of [-1, 1]) {
-        const d = side * half;
+        // Both profiles spread near the base and narrow above the shoulders.
+        // Trim the two transparent corners without stretching the artwork.
+        // Position and U use the same factor so the mapping stays affine.
+        const edge = side * (1 - 0.54 * t);
+        const d = edge * half;
         pts.push(j ? d : 0.16 * t, t * (j ? 0.82 : 0.98), j ? -0.14 * t : d);
         const tone = t ? 1.44 : 0.19;
         colors.push(tone * (0.7 + 0.38 * t), tone, tone * 0.79);
-        uv.push(0.5 * j + (side > 0 ? 0.499 : 0.001), t);
+        uv.push(0.5 * j + 0.25 + 0.249 * edge, t);
       }
     }
     idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);

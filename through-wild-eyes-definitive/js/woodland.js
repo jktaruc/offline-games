@@ -4,6 +4,7 @@ import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 import { PRESETS, habitat, gridSampler } from './ronin-vegetation/field.js';
 import { terrainVisibility } from './ronin-vegetation/visibility.js';
 import { groundLight } from './ronin-vegetation/ground.js';
+import { reuseSceneShadows } from './ronin-vegetation/skylight.js';
 import { herbs, roots } from './ronin-vegetation/understorey.js';
 import { prepareCanopy } from './ronin-vegetation/foliage.js';
 import { grassLayers, scatter } from './ronin-vegetation/grass.js';
@@ -62,6 +63,7 @@ export function woodland(W) {
   };
   const detail = roots(THREE, scene, trees.list, field, profile, canopy.bark, contact.light);
   const system = scatter(THREE, { scene, field, profile, layers, detail, contact });
+  const restoreAO = reuseSceneShadows(W.aoPass);
   return {
     ...system,
     field,
@@ -77,6 +79,7 @@ export function woodland(W) {
       system.update(camera, enabled, scale, force);
     },
     dispose() {
+      restoreAO();
       visible.dispose();
       system.dispose();
       canopy.dispose();

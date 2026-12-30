@@ -218,19 +218,34 @@ const url =
       ensure(width === 256 && height === 128 && data.byteLength === width * height, 'Low R8 budget');
       for (const name of ['tussock', 'sedge', 'distant'])
         ensure(v.batches[name].material.map === mask, 'duplicated grass mask');
-      for (const x of [0, width / 2 - 1, width / 2, width - 1])
-        for (let y = 0; y < height; y++) ensure(data[y * width + x] === 0, 'grass atlas bleed');
-      for (const offset of [0, width / 2]) {
-        let midtones = 0,
-          tips = 0;
-        for (let y = 0; y < height; y++)
-          for (let x = offset; x < offset + width / 2; x++) {
-            const ink = data[y * width + x];
-            if (ink > 90 && ink < 190) midtones++;
-            if (y < height / 3 && ink > 80) tips++;
-          }
-        ensure(midtones > 150 && tips > 20, 'missing variation or clipped tips');
+      // Interpolate the real cutout edges at every row. A new fan or
+      // browser rasteriser must not put an opaque tip outside the mesh.
+      function checkCutout(geometry, texture) {
+        const { width, height, data } = texture.image;
+        const uv = geometry.attributes.uv;
+        for (const x of [0, width / 2 - 1, width / 2, width - 1])
+          for (let y = 0; y < height; y++) ensure(data[y * width + x] === 0, 'grass atlas bleed');
+        for (const offset of [0, width / 2]) {
+          const corner = offset === 0 ? 0 : 4;
+          const at = (i, t) => uv.getX(corner + i) * (1 - t) + uv.getX(corner + i + 2) * t;
+          ensure(at(1, 1) - at(0, 1) < 0.28, 'untrimmed transparent corners');
+          let midtones = 0,
+            tips = 0;
+          for (let y = 0; y < height; y++)
+            for (let x = offset; x < offset + width / 2; x++) {
+              const ink = data[y * width + x];
+              if (ink / 255 >= 0.228) {
+                const u = (x + 0.5) / width,
+                  t = 1 - (y + 0.5) / height;
+                ensure(u >= at(0, t) && u <= at(1, t), 'clipped grass tip at ' + [x, y]);
+              }
+              if (ink > 90 && ink < 190) midtones++;
+              if (y < height / 3 && ink > 80) tips++;
+            }
+          ensure(midtones > 150 && tips > 20, 'missing variation or clipped tips');
+        }
       }
+      checkCutout(core, mask);
       const drift = v.batches.litter.material.map;
       ensure(
         drift.generateMipmaps && drift.image.width === 256 && drift.image.height === 256,
@@ -609,8 +624,6 @@ const url =
         !v.group.parent && disposed.geometries < after.geometries && disposed.textures < after.textures,
         'disposal',
       );
-      // Start a second canopy with the atlas request still pending. A
-      // delayed decode after teardown must not leak into the next scene.
       const T = await import('../parramatta-park-v3/js/vendor/three-bundle.min.js');
       // Isolate one tuft so neighbouring stamps cannot hide a contact pop.
       const { groundLight } = await import('./js/ronin-vegetation/ground.js?v=' + TWE.build);
@@ -632,6 +645,30 @@ const url =
       ensure(shadow[0] > shadow[1] && shadow[1] > 0 && shadow[2] === 0, 'grass contact outlived blades');
       ground.dispose();
       pad.material.dispose();
+      const sourceNormal = new T.Texture();
+      sourceNormal.anisotropy = 8;
+      const bed = { material: new T.MeshStandardMaterial({ normalMap: sourceNormal }) };
+      const closeup = groundLight(T, field.map, [[bed, true]], PRESETS.high);
+      const privateNormal = bed.material.normalMap;
+      ensure(privateNormal !== sourceNormal && privateNormal.anisotropy === 2, 'meadow normal budget');
+      let freed = 0;
+      privateNormal.addEventListener('dispose', () => freed++);
+      closeup.dispose();
+      ensure(
+        bed.material.normalMap === sourceNormal && sourceNormal.anisotropy === 8 && freed === 1,
+        'shared normal lost',
+      );
+      bed.material.dispose();
+      sourceNormal.dispose();
+      const { grassLayers } = await import('./js/ronin-vegetation/grass.js?v=' + TWE.build);
+      const highGrass = grassLayers(T, PRESETS.high, wind);
+      const grassMaterial = highGrass.tussock[1];
+      checkCutout(highGrass.distant[0], grassMaterial.map);
+      for (const [geometry] of Object.values(highGrass)) geometry.dispose();
+      grassMaterial.map.dispose();
+      grassMaterial.dispose();
+      // Start a second canopy with the atlas request still pending. A
+      // delayed decode after teardown must not leak into the next scene.
       const { prepareCanopy } = await import('./js/ronin-vegetation/foliage.js?v=' + TWE.build);
       const late = new EventTarget();
       ensure(

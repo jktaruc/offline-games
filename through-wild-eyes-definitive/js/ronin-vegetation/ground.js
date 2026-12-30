@@ -211,11 +211,16 @@ export function groundLight(T, map, materials, profile, scans = {}) {
       // At grazing angles a full 8x filter on the meadow normal costs
       // several reads even under a path. Keep its mip chain and the
       // sharper path colour, without mutating the shared asset.
-      if (profile.mobile && material.normalMap?.anisotropy > 1) {
-        const normal = material.normalMap.clone();
-        normal.anisotropy = 1;
+      const limit = profile.mobile ? 1 : 2;
+      if (material.normalMap?.anisotropy > limit) {
+        const source = material.normalMap,
+          normal = source.clone();
+        normal.anisotropy = limit;
         material.normalMap = normal;
-        restore.push(() => normal.dispose());
+        restore.push(() => {
+          material.normalMap = source;
+          normal.dispose();
+        });
       }
       const old = material.map;
       material.map = meadow;

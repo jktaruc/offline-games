@@ -137,3 +137,27 @@ export function skipSolidCards(mesh, profile) {
     mesh.onAfterRender = after;
   };
 }
+
+// The park draws its lit scene immediately before GTAO. The normal buffer
+// needs depth and surface direction only. A second automatic shadow render
+// would resubmit all casters, including the same instanced crowns.
+export function reuseSceneShadows(aoPass) {
+  if (!aoPass?.normalMaterial || typeof aoPass.render !== 'function') return () => {};
+  const original = aoPass.render;
+  const local = function (renderer, ...args) {
+    const shadows = renderer.shadowMap;
+    if (!shadows?.enabled || !shadows.autoUpdate || shadows.needsUpdate)
+      return original.call(this, renderer, ...args);
+    const auto = shadows.autoUpdate;
+    try {
+      shadows.autoUpdate = false;
+      return original.call(this, renderer, ...args);
+    } finally {
+      shadows.autoUpdate = auto;
+    }
+  };
+  aoPass.render = local;
+  return () => {
+    if (aoPass.render === local) aoPass.render = original;
+  };
+}
