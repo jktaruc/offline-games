@@ -254,12 +254,18 @@ function createRiverGuide(park, sandbox, book, save, margin) {
         chick.rotation.y = -h;
       }
       audio.chirp("duck", 0.024);
+      if (!live) {
+        notify("Two ducklings are swimming with you", 4);
+        return;
+      }
       notify(
         journey
           ? "Two ducklings answered · Stay on water together"
           : "Two ducklings! Paddle to Plants and dabble again",
         5,
       );
+    } else if (!live) {
+      notify("Dabbled · Aquatic plants eaten");
     } else if (site !== origin) {
       book.duck.family = true;
       origin = site;
@@ -347,6 +353,7 @@ function createRiverGuide(park, sandbox, book, save, margin) {
     return live ? world.animal.branch : 0;
   }
   function start(i) {
+    if (!live) leaveBrood();
     const bed = sites[i] || sites[0];
     near = true;
     nearest = null;
@@ -412,8 +419,7 @@ function createRiverGuide(park, sandbox, book, save, margin) {
           a.meals++;
         }
         if (journey) progress(journey.goal?.event === "share" ? "share" : "meal", meal.id);
-        else if (live) familyMeal(meal.id, p, h);
-        else notify("Dabbled · Aquatic plants eaten");
+        else familyMeal(meal.id, p, h);
         meal = null;
         refresh();
         save();
