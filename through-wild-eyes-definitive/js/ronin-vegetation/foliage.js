@@ -46,36 +46,36 @@ export function leaflet(ctx, x, y, dx, dy, w, bend, col) {
 export function spray(ctx, shape, r) {
   const fig = shape === 'oval',
     fine = shape === 'narrow',
-    count = fig ? 8 : fine ? 15 : 11;
+    count = fig ? 11 : fine ? 16 : 14;
   // Twigs radiate from a common attachment, with pendulous terminal leaves.
   for (let k = 0; k < count; k++) {
     const u = (k * 0.618034 + 0.17) % 1,
       ex = 54 + u * 404,
-      ey = 130 + 225 * r() + 50 * (1 - Math.abs(2 * u - 1));
+      ey = 122 + 258 * r() + 38 * (1 - Math.abs(2 * u - 1));
     const bx = 256 + (ex - 256) * 0.42,
       by = ey * 0.25;
-    stem(ctx, 256, 10, bx, by, 5, '#66543d');
-    stem(ctx, bx, by, ex, ey, 3, '#817452');
-    const n = fig ? 9 : fine ? 24 : 14;
+    stem(ctx, 256, 10, bx, by, 3, '#534932');
+    stem(ctx, bx, by, ex, ey, 2, '#776943');
+    const n = fig ? 12 : fine ? 22 : 17;
     for (let j = 0; j < n; j++) {
       const t = (j + r()) / n,
         x = bx + (ex - bx) * t,
         y = by + (ey - by) * t;
       const side = j % 2 ? 1 : -1,
         angle = side * (0.22 + r() * 0.99) + (ex - 256) * 0.002;
-      const len = (fig ? 95 : fine ? 61 : 113) * (0.56 + 0.73 * r());
+      const len = (fig ? 73 : fine ? 57 : 85) * (0.56 + 0.73 * r());
       const dx = Math.sin(angle) * len,
         dy = Math.cos(angle) * len;
-      const l = (fig ? 23 : 31) + r() * 16 + 6 * t;
-      const h = (fig ? 101 : fine ? 83 : 78) + r() * 29;
-      const col = 'hsl(' + h + ',' + (fig ? 34 : fine ? 31 : 16 + r() * 14) + '%,' + l + '%)';
+      const l = (fig ? 22 : 27) + r() * 18 + 9 * t;
+      const h = (fig ? 94 : 83) + r() * 29;
+      const col = 'hsl(' + h + ',' + (fig ? 26 : fine ? 29 : 18 + r() * 12) + '%,' + l + '%)';
       leaflet(
         ctx,
         x,
         y,
         dx,
         dy,
-        len * (fig ? 0.33 : fine ? 0.092 : 0.122),
+        len * (fig ? 0.3 : fine ? 0.105 : 0.128),
         side * len * (fig ? 0.04 : 0.17),
         col,
       );
@@ -107,25 +107,84 @@ export function prepareCanopy(T, trees, profile, wind) {
   bark.wrapS = bark.wrapT = T.RepeatWrapping;
   const owned = [bark],
     restore = [];
-  // The far atlas was baked by the base loader. Keep it and tint it toward
-  // the new palette, avoiding a second render target or extra draw.
+  // The host already bakes one atlas and draws every distant tree in one
+  // batch. Seed variation from the base, never the changing instance ID.
   const imp = trees.imp.material,
     previous = imp.onBeforeCompile,
     impKey = imp.customProgramCacheKey;
   imp.onBeforeCompile = (shader) => {
     previous(shader);
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `#include <map_fragment>
-      diffuseColor.rgb*=vec3(.77,1.,.73);`,
-    );
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 rvLight;')
+      .replace(
+        'vec3 wp = ctr + rt * position.x * scl.x',
+        `
+      vec2 seed=fract(dot(ctr.xz,vec2(.754877,.56984))*vec2(1.,.41231));
+      float flip=step(.5,seed.x);
+      vMapUv.x+=(1.-2.*uv.x)*flip*${(1 / SPECIES.length).toFixed(6)};
+      // The foot stays at the surveyed position. Only the top corners lean.
+      float crownX=position.x*(.91+.23*seed.y)+(seed.x-.5)*.115*uv.y;
+      float lightSide=dot(rt,vec3(.81,0.,.59))*position.x;
+      float light=.48+.37*uv.y+.21*seed.x+.28*lightSide;
+      rvLight=mix(vec3(.57,.92,.90),vec3(.85,1.06,.68),seed.y)*light;
+      vec3 wp = ctr + rt * crownX * scl.x`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 rvLight;')
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        diffuseColor.rgb*=rvLight;`,
+      );
   };
-  imp.customProgramCacheKey = () => 'ronin-distant';
+  imp.customProgramCacheKey = () => 'ronin-distant-shaded';
   imp.needsUpdate = true;
   restore.push(() => {
     imp.onBeforeCompile = previous;
     imp.customProgramCacheKey = impKey;
     imp.needsUpdate = true;
+  });
+
+  // The host updates these buffers at the tree LOD cadence. Only upload
+  // the populated prefix. Cull each batch separately in the shadow and
+  // camera passes, retaining off-screen shadow casters.
+  const batches = [];
+  for (const levels of trees.meshes)
+    for (const { bark, leaves, cap } of levels) {
+      if (!cap) continue;
+      for (const mesh of [bark, leaves]) {
+        const prior = mesh.frustumCulled,
+          bounds = mesh.boundingSphere;
+        batches.push(mesh);
+        mesh.frustumCulled = true;
+        mesh.boundingSphere = new T.Sphere();
+        restore.push(() => {
+          mesh.frustumCulled = prior;
+          mesh.boundingSphere = bounds;
+          mesh.instanceMatrix.clearUpdateRanges();
+        });
+      }
+    }
+  const updateRange = (attr, count) => {
+    attr.clearUpdateRanges();
+    if (count > 0) attr.addUpdateRange(0, count * attr.itemSize);
+  };
+  let last = -1;
+  function update() {
+    if (last === trees.impCell.version) return;
+    last = trees.impCell.version;
+    updateRange(trees.impCell, trees.imp.count);
+    updateRange(trees.imp.instanceMatrix, trees.imp.count);
+    for (const mesh of batches) {
+      updateRange(mesh.instanceMatrix, mesh.count);
+      mesh.computeBoundingSphere();
+      // Account for gusts, branch flex and silhouette variation.
+      if (mesh.count) mesh.boundingSphere.radius += 4;
+    }
+  }
+  restore.push(() => {
+    trees.impCell.clearUpdateRanges();
+    trees.imp.instanceMatrix.clearUpdateRanges();
   });
 
   // Each mesh pair shares one material across near and middle distance.
@@ -166,7 +225,7 @@ export function prepareCanopy(T, trees, profile, wind) {
       });
       if (foliage) {
         mat.map = map;
-        mat.alphaTest = 0.285;
+        mat.alphaTest = 0.32;
       }
       mat.onBeforeCompile = (shader) => {
         compile(shader);
@@ -190,7 +249,7 @@ export function prepareCanopy(T, trees, profile, wind) {
             'float hgt =',
             `
             float variation=sin(ip.x*.74+ip.z*.5);
-            vCrown *= .97+.16*variation;
+            vCrown *= .87+.12*variation+.18*sin(dot(position,vec3(1.1,.61,-.57)));
             transformed.xz*=1.+.052*variation*heightRatio;
             transformed.y+=.105*heightRatio*sin(dot(position.xz,vec2(.9,.77))+variation);
             float hgt =`,
@@ -200,7 +259,7 @@ export function prepareCanopy(T, trees, profile, wind) {
             `
             #if NUM_DIR_LIGHTS > 0
               float back=pow(max(0.,dot(normalize(vViewPosition),-directionalLights[0].direction)),2.);
-              outgoingLight+=diffuseColor.rgb*vec3(.96,1.,.60)*directionalLights[0].color*(.028+.102*back)*vCrown;
+              outgoingLight+=diffuseColor.rgb*vec3(1.,.98,.56)*directionalLights[0].color*(.024+.15*back)*vCrown;
             #endif
             #include <opaque_fragment>`,
           );
@@ -239,6 +298,7 @@ export function prepareCanopy(T, trees, profile, wind) {
   });
   return {
     bark,
+    update,
     dispose() {
       for (const fn of restore) fn();
       for (const tex of owned) tex.dispose();

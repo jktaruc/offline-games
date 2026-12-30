@@ -151,6 +151,18 @@ export function sampleSite(field, x, z) {
   return { x, y, z, bank, shade, cover };
 }
 
+// Use the same lattice for turf colour and dry clumps. One R8 tile spans
+// the detailed park slice. Hardware interpolation uses the same corner
+// values and cubic weight as noise(), with 8-bit quantisation.
+export const moisture = { frequency: 0.23, offset: 17, size: 256, margin: 40 };
+export function moistureGrid() {
+  const { size, margin } = moisture;
+  const pixels = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) pixels[y * size + x] = hash(x - margin, y - margin) >>> 24;
+  return pixels;
+}
+
 // Independent streams keep the origins stable across detail levels.
 export const SIZE = 5;
 export function tile(field, p, i, j) {
@@ -171,11 +183,12 @@ export function tile(field, p, i, j) {
   scatter(p.density, 3841, (s, u, v, rot, lod) => {
     const { x, y, z, shade, bank, cover } = s;
     if (u > clamp((cover - 0.08) * 2.2) * (1 - 0.42 * shade)) return;
-    const dry = noise(x * 0.23 + 17, z * 0.23) < 0.37 && !bank;
+    const moistureValue = noise(x * moisture.frequency + moisture.offset, z * moisture.frequency);
+    const dry = !bank && moistureValue < 0.31 + 0.14 * (u - 0.5);
     const clump = bank || cover > 0.48 || v < 0.35;
     const h = (bank ? 0.32 : clump ? 0.235 : 0.14) * (0.64 + 0.88 * v) * (0.84 + 0.48 * cover);
     const layer = bank ? 'sedge' : clump ? 'tussock' : 'blade';
-    items.push({ x, y, z, rot, layer, h, w: h * (0.85 + 0.35 * u), lod, shade, dry });
+    items.push({ x, y, z, rot, layer, h, w: h * (1.02 + 0.53 * u), lod, shade, dry });
   });
   scatter(p.herbs * (p.simple ? 1 : 1.85), 9104, (s, u, v, rot, lod) => {
     if (!s.bank && (s.shade < 0.16 || u > s.shade * (s.cover > 0.35 ? 1.74 : 0.72))) return;

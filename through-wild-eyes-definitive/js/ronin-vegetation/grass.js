@@ -44,6 +44,54 @@ export function addMotion(mat, wind, profile, scale) {
   mat.customProgramCacheKey = () => 'ronin-blades-' + profile.wind + '-' + scale;
 }
 
+// Shared, mipmapped blades for the body of a clump. The two profiles have
+// different bend directions and seed heads. Their bases meet at the soil.
+function clumps(T, profile) {
+  const c = document.createElement('canvas'),
+    ctx = c.getContext('2d');
+  const r = random(3203);
+  c.width = profile.simple ? 256 : 512;
+  c.height = c.width / 2;
+  ctx.scale(c.width / 512, c.width / 512);
+  for (let half = 0; half < 2; half++) {
+    const centre = 128 + 256 * half;
+    for (let j = 0; j < 27; j++) {
+      const side = r() * 2 - 1,
+        x = centre + side * (27 + r() * 42);
+      const h = (0.28 + r() * 0.68) * (1 - 0.34 * side * side);
+      const bend = side * (28 + 24 * r()) + 18 * half - 9;
+      const tip = x + bend,
+        y = 256 - 252 * h;
+      const w = 0.73 + 1.28 * r();
+      ctx.beginPath();
+      ctx.moveTo(x - w, 256);
+      ctx.quadraticCurveTo(x - w + side * 11, y - 21, tip, y);
+      ctx.quadraticCurveTo(x + w + side * 11, y - 19, x + w, 256);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      if (j % 12 === 0) {
+        ctx.strokeStyle = '#efe2b5';
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.moveTo(tip, y);
+        ctx.lineTo(tip + side * 8, y - 10);
+        ctx.stroke();
+      }
+    }
+  }
+  // Store coverage only. Transparent texels must not darken distant blades
+  // when the mip chain is averaged against an empty background.
+  const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
+  const alpha = new Uint8Array(c.width * c.height);
+  for (let j = 0; j < alpha.length; j++) alpha[j] = pixels[4 * j + 3];
+  const map = new T.DataTexture(alpha, c.width, c.height, T.RedFormat);
+  map.generateMipmaps = true;
+  map.minFilter = T.LinearMipMapLinearFilter;
+  map.magFilter = T.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
 function blades(T, kind, n, segments) {
   const geo = new T.BufferGeometry(),
     pts = [],
@@ -51,6 +99,22 @@ function blades(T, kind, n, segments) {
     uv = [],
     idx = [];
   const r = random(29391 + n);
+  // Identical crossed profiles survive the near-to-far change. Nearby
+  // clumps have additional curved blades. Never rotate or reseed the core.
+  for (let j = 0; j < 2; j++) {
+    const half = kind === 'blade' ? 1.05 : 0.85;
+    const k = pts.length / 3;
+    for (const t of [0, 1]) {
+      for (const side of [-1, 1]) {
+        const d = side * half;
+        pts.push(j ? d : 0.16 * t, t * (j ? 0.82 : 0.98), j ? -0.14 * t : d);
+        const tone = t ? 1.13 : 0.12;
+        colors.push(tone * (0.69 + 0.36 * t), tone, tone * 0.88);
+        uv.push(0.5 * j + (side > 0 ? 0.499 : 0.001), t);
+      }
+    }
+    idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+  }
   for (let b = 0; b < n; b++) {
     const a = 2.39996 * b + r() * 0.8,
       s = Math.sin(a),
@@ -70,7 +134,7 @@ function blades(T, kind, n, segments) {
       for (const side of [-1, 1]) {
         pts.push(x * c - side * w * s, y, x * s + side * w * c);
         colors.push(tone * hue * (0.73 + t * 0.38), tone * hue, tone * hue * (0.68 + 0.16 * t));
-        uv.push((side + 1) / 2, t);
+        uv.push(-1, t);
       }
       if (i) {
         idx.push(j - 2, j - 1, j);
@@ -90,22 +154,48 @@ function blades(T, kind, n, segments) {
 }
 
 export function grassLayers(T, profile, wind) {
-  const m = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true });
+  const m = new T.MeshLambertMaterial({
+    side: T.DoubleSide,
+    vertexColors: true,
+    map: clumps(T, profile),
+    alphaTest: 0.36,
+  });
   addMotion(m, wind, profile, 0.27);
+  const compile = m.onBeforeCompile;
+  m.onBeforeCompile = (shader) => {
+    compile(shader);
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `
+      if(uv.x<0.) transformed*=1.-smoothstep(.54,.79,distance(cameraPosition.xz,base.xz)/${profile.near.toFixed(1)});
+      #include <project_vertex>`,
+    );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `
+      if(vMapUv.x>=0.) diffuseColor.a=texture2D(map,vec2(vMapUv.x,1.-vMapUv.y),-.7).r;`,
+      )
+      .replace(
+        '#include <normal_fragment_begin>',
+        `#include <normal_fragment_begin>
+      normal=normalize(mix(mat3(viewMatrix)*vec3(0.,1.,0.),normal,.38));`,
+      );
+  };
   const count = Math.ceil(profile.radius ** 2 * profile.density * 2.6);
   const low = profile.simple;
   return {
-    blade: [blades(T, 'blade', low ? 1 : 3, 2), m, count],
-    tussock: [blades(T, 'tussock', low ? 5 : 10, 3), m, Math.ceil(profile.near ** 2 * profile.density * 3)],
-    sedge: [blades(T, 'sedge', low ? 4 : 9, 3), m, Math.ceil(count * 0.27)],
-    distant: [blades(T, 'tussock', 3, 2), m, count],
+    blade: [blades(T, 'blade', 0, 2), m, count],
+    tussock: [blades(T, 'tussock', low ? 3 : 6, 3), m, Math.ceil(profile.near ** 2 * profile.density * 3)],
+    sedge: [blades(T, 'sedge', low ? 3 : 6, 3), m, Math.ceil(count * 0.27)],
+    distant: [blades(T, 'tussock', 0, 2), m, count],
   };
 }
 const colours = {
-  tussock: 0x87994e,
+  tussock: 0x889752,
   sedge: 0x809853,
-  blade: 0x99a862,
-  dry: 0xd8bc83,
+  blade: 0x8f9d59,
+  dry: 0xa59661,
   fern: 0xffffff,
   shrub: 0xe8efcf,
   stick: 0x64442f,
@@ -172,7 +262,13 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     m.setMatrixAt(i, matrix);
     colour
       .setHex(colours[a.dry ? 'dry' : a.layer])
-      .multiplyScalar((0.84 + 0.48 * a.lod) * (1 - 0.33 * a.shade));
+      .multiplyScalar((0.81 + 0.34 * a.lod) * (1 - 0.33 * a.shade));
+    if (tuft || layer === 'blade') {
+      // Reduce contrast as the clumps give way to the matching turf.
+      colour.multiplyScalar(
+        (0.76 + 0.33 * a.lod) * (1 - 0.32 * clamp((d - profile.near * 0.65) / profile.near)),
+      );
+    }
     if (layer === 'fern') {
       const lit = 0.53 + 1.05 * a.cover;
       colour.r *= lit * (0.95 + 0.36 * a.lod);
@@ -183,6 +279,7 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
   }
   const last = new T.Vector3(1e6, 0, 0),
     dir = new T.Quaternion();
+  const lastProjection = new T.Matrix4();
   let previous = -1;
   function update(camera, visible = true, scale = 1, force = false) {
     const pos = camera.position;
@@ -197,6 +294,7 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     if (
       !force &&
       Math.abs(previous - scale) < 0.04 &&
+      lastProjection.equals(camera.projectionMatrix) &&
       last.distanceToSquared(pos) < 0.36 &&
       Math.abs(dir.dot(camera.quaternion)) > 0.996
     )
@@ -205,6 +303,7 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     last.copy(pos);
     dir.copy(camera.quaternion);
     previous = scale;
+    lastProjection.copy(camera.projectionMatrix);
     const radius = profile.radius * scale,
       ri = Math.ceil(radius / SIZE),
       cx = Math.floor(pos.x / SIZE),
@@ -243,6 +342,11 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
         const end = radius * (0.61 + 0.39 * item.lod);
         if (d2 >= end * end) continue;
         const d = Math.sqrt(d2);
+        // Include plant reach plus camera motion between cache rebuilds
+        // (0.6 m translation and at most ~10.3 degrees of rotation).
+        bounds.center.set(item.x, item.y + item.h * 0.4, item.z);
+        bounds.radius = 0.68 + 0.19 * d + 1.35 * Math.max(item.w, item.h);
+        if (!frustum.intersectsSphere(bounds)) continue;
         put(item, d, clamp((end - d) / Math.min(3, end * 0.27)));
       }
     for (const [key, m] of Object.entries(batches)) {

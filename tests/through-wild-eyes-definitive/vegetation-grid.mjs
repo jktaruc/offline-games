@@ -4,6 +4,37 @@ import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { terrainVisibility } from '../../through-wild-eyes-definitive/js/ronin-vegetation/visibility.js';
 import { lattice } from '../../through-wild-eyes-definitive/js/ronin-vegetation/surface.js';
 
+import {
+  noise as meadowNoise,
+  moistureGrid,
+  moisture,
+} from '../../through-wild-eyes-definitive/js/ronin-vegetation/field.js';
+
+// Reproduce the terrain shader's texel-center sampling and interpolation
+// independently of the vegetation generator. Exercise both sides of zero.
+const pixels = moistureGrid(),
+  { margin, size, frequency, offset } = moisture;
+const smooth = (t) => t * t * (3 - 2 * t);
+let worst = 0;
+for (let x = 50.13; x <= 668; x += 1.21)
+  for (let z = -50; z <= 448; z += 2.04) {
+    const u = x * frequency + offset,
+      v = z * frequency;
+    const col = Math.floor(u) + margin,
+      row = Math.floor(v) + margin;
+    assert.ok(col >= 0 && row >= 0 && col < size - 1 && row < size - 1);
+    const k = col + size * row,
+      s = smooth(u - Math.floor(u)),
+      t = smooth(v - Math.floor(v));
+    const texel =
+      ((1 - t) * ((1 - s) * pixels[k] + s * pixels[k + 1]) +
+        t * ((1 - s) * pixels[k + size] + s * pixels[k + size + 1])) /
+      255;
+    worst = Math.max(worst, Math.abs(texel - meadowNoise(u, v)));
+  }
+assert.ok(worst <= 1 / 255, 'turf and blade moisture diverged');
+console.log('Meadow and blade masks agree to one byte', worst);
+
 const noise = lattice(385);
 for (let i = -40; i <= 40; i++) {
   const u = i / 93,

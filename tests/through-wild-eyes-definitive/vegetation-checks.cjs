@@ -61,9 +61,9 @@ const url =
         peak = 0,
         contacts = 0;
       const near = [111, 173];
-      function move(x, z) {
+      function move(x, z, dx = -1, dz = -3) {
         cam.position.set(x, field.height(x, z) + 0.73, z);
-        cam.lookAt(x - 1, cam.position.y - 0.25, z - 3);
+        cam.lookAt(x + dx, cam.position.y - 0.25, z + dz);
         cam.updateMatrixWorld();
         v.update(cam, true, 1, true);
         peak = Math.max(peak, v.stats.tiles);
@@ -94,15 +94,25 @@ const url =
       let camp = 0;
       for (let j = 0; j < 5; j++)
         for (const [x, z] of route) {
-          move(x, z);
-          if (x === 372) camp += v.stats.blade + v.stats.tussock + v.stats.distant;
+          // Plants behind the camera are now removed even in visible tiles.
+          // Sample all quadrants rather than relying on off-screen plants.
+          for (const [dx, dz] of [
+            [-1, -3],
+            [3, -1],
+            [1, 3],
+            [-3, 1],
+          ]) {
+            move(x, z, dx, dz);
+            if (x === 372) camp += v.stats.blade + v.stats.tussock + v.stats.distant;
+          }
           visited.add(x);
         }
       ensure(
         peak <= (2 * Math.ceil(profile.radius / 5) + 1) ** 2 && maxError < 0.016,
         'tile retention/placement',
       );
-      ensure(camp > 0 && contacts > 3000, 'missing park coverage');
+      ensure(camp > 0, 'missing camp vegetation');
+      ensure(contacts > 3000, 'only ' + contacts + ' sites tested');
       move(...near);
       for (const [dx, dy, dz] of [
         [0, 0, -1],
@@ -128,13 +138,113 @@ const url =
         }
       }
       move(...near);
+      // Two crossed profiles remain fixed when the expensive blades retire.
+      const core = v.batches.distant.geometry,
+        fullClump = v.batches.tussock.geometry;
+      for (const name of ['position', 'color', 'uv']) {
+        const a = core.attributes[name].array,
+          b = fullClump.attributes[name].array;
+        ensure(
+          a.every((n, i) => b[i] === n),
+          'changed grass silhouette at LOD boundary',
+        );
+      }
+      // Walk backwards through a dry patch. A detailed clump must become
+      // a distant clump at the same position and orientation, without a
+      // gap or a second copy. Check transitions between consecutive frames.
+      const visitedClumps = new Set();
+      let prior = new Map(),
+        transitions = 0;
+      for (let step = 0; step <= 40; step++) {
+        const x = 274 + step * 0.2,
+          z = 87;
+        cam.position.set(x, field.height(x, z) + 0.58, z);
+        cam.lookAt(x - 5, cam.position.y - 0.34, z - 2);
+        cam.updateMatrixWorld();
+        v.update(cam, true, 1, true);
+        const visible = new Map();
+        for (const name of ['tussock', 'sedge', 'distant']) {
+          const m = v.batches[name],
+            data = m.instanceMatrix.array;
+          for (let i = 0; i < m.count; i++) {
+            const k = 16 * i,
+              id = data[k + 12] + ',' + data[k + 14];
+            ensure(!visible.has(id), 'duplicate clump at ' + id);
+            ensure(!visitedClumps.has(id) || prior.has(id), 'clump reappeared after a gap at ' + id);
+            visitedClumps.add(id);
+            const angle = Math.atan2(data[k + 2], data[k]),
+              prev = prior.get(id);
+            if (prev && name !== prev.name) {
+              ensure(
+                Math.cos(angle - prev.angle) > 0.99999 && prev.y === data[k + 13],
+                'clump rotated or shifted',
+              );
+              transitions++;
+            }
+            visible.set(id, { name, angle, y: data[k + 13] });
+          }
+        }
+        prior = visible;
+      }
+      ensure(transitions > 0, 'no grass changed detail on the test walk');
+      move(...near);
+      const mask = v.batches.blade.material.map;
+      ensure(
+        mask.generateMipmaps && mask.image.data.some((n) => n > 127) && mask.image.data.some((n) => n === 0),
+        'grass coverage missing',
+      );
+      const count = () => Object.values(v.batches).reduce((n, m) => n + m.count, 0);
+      const narrow = count(),
+        aspect = cam.aspect;
+      cam.aspect = 2;
+      cam.updateProjectionMatrix();
+      v.update(cam, true, 1);
+      const wide = count();
+      ensure(wide > narrow, 'camera rotation did not expand visible batches');
+      v.update(cam, true, 1, true);
+      ensure(count() === wide, 'rotation required a forced update');
+      cam.aspect = aspect;
+      cam.updateProjectionMatrix();
+      move(...near);
+      // Look at the exact shader strings handed to WebGL. A host shader
+      // edit can otherwise bypass a replacement without a compile error.
+      const gl = r.getContext();
+      const sources = r.info.programs.flatMap((p) =>
+        gl.getAttachedShaders(p.program).map((s) => gl.getShaderSource(s)),
+      );
+      for (const tag of ['float crownX=', 'float moisture=', 'if(uv.x<0.)'])
+        ensure(
+          sources.some((s) => s.includes(tag)),
+          'missing shader hook ' + tag,
+        );
+      const trees = W.trees;
+      trees.update(cam, 0, true);
+      v.update(cam, true, 1);
+      ensure(trees.imp.count > 0, 'no distant trees');
+      for (const attr of [trees.impCell, trees.imp.instanceMatrix]) {
+        ensure(
+          attr.updateRanges.length === 1 && attr.updateRanges[0].count === trees.imp.count * attr.itemSize,
+          'tree upload size',
+        );
+      }
+      const treeParts = trees.meshes
+        .flat()
+        .filter((m) => m.cap)
+        .flatMap((m) => [m.bark, m.leaves]);
+      ensure(
+        treeParts.some((m) => m.count),
+        'tree mesh coverage',
+      );
+      ensure(
+        treeParts.every((m) => m.frustumCulled && (!m.count || m.boundingSphere.radius >= 4)),
+        'tree bounds',
+      );
       const full = v.stats.tiles;
       v.update(cam, true, 0.6, true);
       ensure(v.stats.tiles <= full, 'adaptive detail');
       v.update(cam, false);
       ensure(!v.group.visible, 'ground layer visible from altitude');
-      const gl = r.getContext(),
-        pixels = new Uint8Array(4);
+      const pixels = new Uint8Array(4);
       // Render the vegetation alone so animated animals, clouds and water
       // cannot make a stationary plant pass the wind check.
       for (const obj of W.scene.children) if (obj !== v.group && !obj.isLight) obj.visible = false;
@@ -159,6 +269,14 @@ const url =
       const after = { ...r.info.memory };
       ensure(after.textures === before.textures && after.geometries === before.geometries, 'resource growth');
       v.dispose();
+      ensure(
+        treeParts.every((m) => !m.frustumCulled && m.instanceMatrix.updateRanges.length === 0),
+        'tree batch state not restored',
+      );
+      ensure(
+        !trees.impCell.updateRanges.length && !trees.imp.instanceMatrix.updateRanges.length,
+        'tree atlas state not restored',
+      );
       let vertices = 0;
       for (const { geo, seen, matrix } of snapshots) {
         const p = geo.attributes.position,
@@ -202,6 +320,9 @@ const url =
       );
       return {
         vertices,
+        narrow,
+        wide,
+        transitions,
         contacts,
         counts,
         camp,

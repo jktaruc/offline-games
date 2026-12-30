@@ -57,6 +57,7 @@ export function woodland(W) {
     field,
     profile,
     update(camera, enabled, scale, force) {
+      canopy.update();
       system.stats.terrain = visible.update(camera);
       system.stats.unclipped = visible.full;
       system.update(camera, enabled, scale, force);

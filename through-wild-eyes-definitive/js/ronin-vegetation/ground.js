@@ -1,4 +1,4 @@
-import { random } from './field.js';
+import { random, moisture, moistureGrid } from './field.js';
 import { leaflet } from './foliage.js';
 import { lattice, surfaceMap } from './surface.js';
 
@@ -48,6 +48,70 @@ function forestFloor(T, profile) {
   });
   map.anisotropy = profile.mobile ? 1 : 2;
   return map;
+}
+
+// Flat blades and short straw beneath the upright clumps. Fine markings
+// resolve into the same colours in the mip chain beyond the instance radius.
+function turf(T, profile) {
+  const r = random(7953),
+    n = lattice(921);
+  const map = surfaceMap(
+    T,
+    profile.card,
+    (c) => {
+      c.fillStyle = '#61613b';
+      c.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 4900; i++) {
+        const x = r() * 512,
+          y = r() * 512,
+          angle = r() * 6.28;
+        for (let j = 0; j < 5; j++) {
+          const a = angle + 1.7 * (r() - 0.5),
+            l = 3 + r() * 19;
+          const u = Math.cos(a) * l,
+            v = Math.sin(a) * l;
+          const w = 0.48 + r() * 1.49;
+          c.fillStyle = 'hsl(' + (48 + 42 * r()) + ',32%,' + (16 + 42 * r()) + '%)';
+          for (const tx of x < 24 ? [x, x + 512] : x > 488 ? [x, x - 512] : [x])
+            for (const ty of y < 24 ? [y, y + 512] : y > 488 ? [y, y - 512] : [y]) {
+              c.beginPath();
+              c.moveTo(tx, ty);
+              c.quadraticCurveTo(tx + u * 0.6 + w, ty + v * 0.3 - w, tx + u, ty + v);
+              c.quadraticCurveTo(tx + u * 0.45 - w, ty + v * 0.4 + w, tx, ty);
+              c.fill();
+            }
+        }
+      }
+    },
+    (u, v, p, k) => {
+      const value = 0.56 + 0.26 * n(u, v, 8) + 0.42 * n(u, v, 28) + 0.21 * r();
+      p[k] *= value;
+      p[k + 1] *= value;
+      p[k + 2] *= value;
+    },
+  );
+  map.anisotropy = profile.mobile ? 1 : 4;
+  return map;
+}
+
+// All derivatives are evaluated before any divergent terrain branch.
+// Path and riverbank materials are sampled only where the mask needs them.
+function meadowBlend() {
+  return `
+  vec2 dryUV=vWP.xz*${moisture.frequency}+vec2(${moisture.offset.toFixed(1)},0.);
+  vec2 f=fract(dryUV);
+  dryUV=floor(dryUV)+f*f*(3.-2.*f);
+  float moisture=texture2D(noiseT,(dryUV+${(moisture.margin + 0.5).toFixed(1)})/${moisture.size.toFixed(1)}).r;
+  float lightPatch=texture2D(noiseT,(vWP.xz*.071+vec2(11.,86.))/256.).r;
+  MAC=mix(lightPatch,moisture,.55);
+  vec3 col=texture2D(map,mat2(.29,.14,-.14,.29)*vWP.xz).rgb;
+  col*=mix(vec3(1.09,.84,.74),vec3(.72,.86,.83),smoothstep(.16,.62,moisture));
+  col*=mix(.57,1.05,lightPatch);
+  vec2 dx=dFdx(vWP.xz),dy=dFdy(vWP.xz);
+  if(SPL.b>0.)col=mix(col,textureGrad(tMud,vWP.xz*.3,dx*.3,dy*.3).rgb,SPL.b);
+  if(SPL.r>0.)col=mix(col,textureGrad(tGravel,vWP.xz*.42,dx*.42,dy*.42).rgb*vec3(1.04,1.,.94),SPL.r);
+  if(SPL.g>0.)col=mix(col,textureGrad(tAsphalt,vWP.xz*.22,dx*.22,dy*.22).rgb*.92,SPL.g);
+  `;
 }
 
 // A ground-aligned patch follows the active plant batches. Snap the origin
@@ -102,7 +166,11 @@ export function groundLight(T, map, materials, profile, wind) {
   const shade = new T.DataTexture(map.shade, map.width, map.height, T.RedFormat);
   shade.magFilter = shade.minFilter = T.LinearFilter;
   shade.needsUpdate = true;
-  const det = forestFloor(T, profile);
+  const det = forestFloor(T, profile),
+    meadow = turf(T, profile);
+  const wetness = new T.DataTexture(moistureGrid(), moisture.size, moisture.size, T.RedFormat);
+  wetness.magFilter = wetness.minFilter = T.LinearFilter;
+  wetness.needsUpdate = true;
   const contact = contactShade(T, profile);
   const restore = [];
   for (const [surface, fine] of materials) {
@@ -125,6 +193,22 @@ export function groundLight(T, map, materials, profile, wind) {
       restore.push(() => {
         surface.material = original;
         material.dispose();
+      });
+    }
+    if (fine) {
+      // At grazing angles a full 8x filter on the meadow normal costs
+      // several reads even under a path. Keep its mip chain and the
+      // sharper path colour, without mutating the shared asset.
+      if (profile.mobile && material.normalMap?.anisotropy > 1) {
+        const normal = material.normalMap.clone();
+        normal.anisotropy = 1;
+        material.normalMap = normal;
+        restore.push(() => normal.dispose());
+      }
+      const old = material.map;
+      material.map = meadow;
+      restore.push(() => {
+        material.map = old;
       });
     }
     const compile = material.onBeforeCompile,
@@ -151,8 +235,14 @@ export function groundLight(T, map, materials, profile, wind) {
       shader.uniforms.rvPatch = { value: contact.box };
       // Preserve the sampler budget of the full PBR terrain. Its second
       // albedo slot can carry near-field detail as well as meadow colour.
-      if (fine) shader.uniforms.tGrass2 = { value: det };
-      else shader.uniforms.det = { value: det };
+      if (fine) {
+        shader.uniforms.tGrass2 = { value: det };
+        shader.uniforms.noiseT = { value: wetness };
+        shader.fragmentShader = shader.fragmentShader.replace(
+          /MAC = texture2D\(noiseT,[\s\S]*?(?=diffuseColor.rgb \*= col;)/,
+          meadowBlend(),
+        );
+      } else shader.uniforms.det = { value: det };
       const coord = fine ? 'vWP.xz' : 'vW',
         tex = fine ? 'tGrass2' : 'det';
       shader.fragmentShader = shader.fragmentShader
@@ -161,8 +251,6 @@ export function groundLight(T, map, materials, profile, wind) {
           `#include <common>
         uniform sampler2D rvShade; uniform vec4 rvArea; uniform float rvTime; uniform sampler2D rvContact; uniform vec3 rvPatch;`,
         )
-        .replace('col = mix(col, texture2D(tLitter, vWP.xz * 0.35).rgb, SPL.a * 0.85);', '')
-        .replace('texture2D(tGrass2, vWP.xz * 0.19 + 0.31).rgb', 'g1*vec3(.69,1.2,1.09)')
         .replace('diffuseColor.rgb *= mix(vec3(1.0), texture2D(det, vW*0.25).rgb*2.1, 0.55);', '')
         .replace(
           '#include <color_fragment>',
@@ -197,6 +285,8 @@ export function groundLight(T, map, materials, profile, wind) {
       contact.map.dispose();
       shade.dispose();
       det.dispose();
+      wetness.dispose();
+      meadow.dispose();
     },
   };
 }
