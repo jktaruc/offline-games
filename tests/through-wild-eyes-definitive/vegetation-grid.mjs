@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { thinSprays, atlasBounds } from '../../through-wild-eyes-definitive/js/ronin-vegetation/crowns.js';
 import { fallenLimb, addLimb } from '../../through-wild-eyes-definitive/js/ronin-vegetation/deadwood.js';
+import { canopyAir } from '../../through-wild-eyes-definitive/js/ronin-vegetation/air.js';
 import { terrainVisibility } from '../../through-wild-eyes-definitive/js/ronin-vegetation/visibility.js';
 import {
   canopyLight,
@@ -11,6 +12,7 @@ import {
 import { lattice } from '../../through-wild-eyes-definitive/js/ronin-vegetation/surface.js';
 
 import {
+  PRESETS,
   noise as meadowNoise,
   moistureGrid,
   moisture,
@@ -96,6 +98,38 @@ assert.deepEqual(light.sky.value, calm);
 assert.ok(Math.abs(calm.x - 0.75) < 1e-6 && calm.w === 1);
 light.update(new T.Vector3(1, 0, 0), 0, 15, 2);
 assert.ok(light.sky.value.toArray().every(Number.isFinite) && light.sky.value.w === 0);
+for (const preset of Object.values(PRESETS)) {
+  const air = canopyAir(T, preset, light);
+  if (preset.mobile) {
+    assert.equal(air, null);
+    continue;
+  }
+  const n = preset.radius > 20 ? 32 : 18;
+  air.begin();
+  for (let j = 0; j < 120; j++) air.add({ x: 1 + j, z: 10, y: 0, t: 4, s: 1 }, j * j);
+  air.end();
+  assert.equal(air.update(), 0);
+  light.update(direction, 0.82, 7, 0.35);
+  assert.equal(air.update(), n);
+  const [shafts, dust] = air.group.children;
+  assert.equal(shafts.geometry.instanceCount, n);
+  assert.equal(dust.geometry.drawRange.count, 7 * n);
+  assert.equal(shafts.geometry.attributes.gap.getX(0), 1);
+  assert.ok(shafts.material.depthTest && !shafts.material.depthWrite);
+  shafts.onBeforeRender(null, { overrideMaterial: {} });
+  assert.equal(shafts.geometry.drawRange.count, 0);
+  shafts.onBeforeRender(null, { overrideMaterial: null });
+  assert.equal(shafts.geometry.drawRange.count, 6);
+  light.update(direction, 0, 9, 0.4);
+  assert.equal(air.update(), 0);
+  let disposed = 0;
+  for (const mesh of air.group.children)
+    for (const resource of [mesh.geometry, mesh.material])
+      resource.addEventListener('dispose', () => disposed++);
+  air.dispose();
+  assert.equal(disposed, 4);
+}
+console.log('Shaft and pollen budgets, daylight fade, override pass exclusion and disposal passed');
 const marker = '#include <shadowmap_pars_fragment>';
 const originalShader = T.ShaderChunk.shadowmap_pars_fragment;
 for (const mobile of [false, true]) {

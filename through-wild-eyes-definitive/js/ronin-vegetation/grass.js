@@ -221,6 +221,8 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
   group.name = 'Ronin vegetation';
   scene.add(group);
   if (detail) group.add(detail.mesh);
+  const air = detail?.air;
+  if (air) group.add(air.group);
   const frustum = new T.Frustum(),
     projection = new T.Matrix4(),
     bounds = new T.Sphere();
@@ -305,6 +307,7 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
   function update(camera, visible = true, scale = 1, force = false) {
     const pos = camera.position;
     group.visible = visible;
+    stats.gaps = visible && air ? air.update() : 0;
     contact?.setVisible(visible);
     if (!group.visible) {
       stats.visible = false;
@@ -388,6 +391,7 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     }
     stats.tiles = tiles.size;
     detail?.update(camera);
+    if (air) stats.gaps = air.update();
     stats.limbs = detail?.limbs?.length || 0;
     contact?.rebuild(pos, batches, detail?.limbs);
     stats.rebuildMs = +(performance.now() - start).toFixed(2);

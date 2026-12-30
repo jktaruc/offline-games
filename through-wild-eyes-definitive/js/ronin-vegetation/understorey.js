@@ -1,3 +1,4 @@
+import { canopyAir } from './air.js';
 import { fallenLimb, addLimb } from './deadwood.js';
 import { lightPatch, stableShadows } from './skylight.js';
 import { random, SPECIES } from './field.js';
@@ -298,6 +299,7 @@ export function roots(T, scene, trees, field, profile, bark, light) {
     stableShadows(T, shader, profile);
     lightPatch(shader, light, 'roots');
   };
+  const air = canopyAir(T, profile, light);
   const mesh = new T.Mesh(new T.BufferGeometry(), mat);
   mesh.name = 'Exposed roots';
   mesh.receiveShadow = true;
@@ -325,6 +327,7 @@ export function roots(T, scene, trees, field, profile, bark, light) {
   return {
     mesh,
     limbs: [],
+    air,
     update(camera) {
       const col = Math.floor(camera.position.x / 5),
         row = Math.floor(camera.position.z / 5);
@@ -335,8 +338,11 @@ export function roots(T, scene, trees, field, profile, bark, light) {
       last = key;
       const sections = [];
       this.limbs.length = 0;
+      air?.begin();
       for (const tree of nearby(x, z)) {
-        if ((tree.x - x) ** 2 + (tree.z - z) ** 2 > reach ** 2) continue;
+        const d2 = (tree.x - x) ** 2 + (tree.z - z) ** 2;
+        if (d2 > reach ** 2) continue;
+        air?.add(tree, d2);
         const limb = !profile.simple && fallenLimb(field, tree);
         if (limb) {
           this.limbs.push(limb);
@@ -377,11 +383,13 @@ export function roots(T, scene, trees, field, profile, bark, light) {
           }
         }
       }
+      air?.end();
       mesh.geometry.dispose();
       mesh.geometry = tubes(T, sections);
       mesh.visible = !!sections.length;
     },
     dispose() {
+      air?.dispose();
       buckets.clear();
       mesh.removeFromParent();
       mesh.geometry.dispose();

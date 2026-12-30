@@ -13,10 +13,16 @@ float rvOpening(float coverage) {
 
 export function canopyLight(T, tile) {
   const sky = { value: new T.Vector4(0, 0, 0, 1) };
+  const sun = { value: new T.Vector3() },
+    clock = { value: 0 };
   return {
     sky,
+    sun,
+    time: clock,
     tile: { value: tile },
     update(direction, daylight, time, strength) {
+      sun.value.copy(direction);
+      clock.value = time;
       const d = 1 / Math.max(0.62, direction.y);
       sky.value.set(
         direction.x * d,
