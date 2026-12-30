@@ -1,6 +1,6 @@
 # Through Wild Eyes wildlife review
 
-Start with the [anatomy and animation review](ANATOMY-POLISH.md) for the latest combined preview, measurements and open checks. The [field review](FIELD-REVIEW.md) records the photographs and timed footage. The [seven-species pass](SPECIES-PASS.md) documents the earlier preview and lab.
+Start with the [branch grip study](GRIP.md) for the latest combined preview, measurements and open checks. See also the [motion review](REALISM.md) and [anatomy and animation review](ANATOMY-POLISH.md). The [field review](FIELD-REVIEW.md) records the photographs and timed footage. The [seven-species pass](SPECIES-PASS.md) documents the earlier preview and lab.
 
 ## Original flying-fox benchmark
 
@@ -14,7 +14,7 @@ From the repository root, with Python 3, Git and tar installed, run
 python3 tools/twe/wildlife/serve.py
 ```
 
-- [Wildlife Lab](http://127.0.0.1:8771/lab/) loads game modules and the atlas without building a park. Select a rig, then drag to orbit. Use Frame head for close inspection of supported player rigs. Fit resets the centre. The lab can display a local reference image, which stays in the browser. Use the branch cylinder to inspect foot contacts. The slope is adjustable through ±30 degrees. The cylinder is a measurement aid, excluded by default.
+- [Wildlife Lab](http://127.0.0.1:8771/lab/) loads game modules and the atlas without building a park. Select a rig, then drag to orbit. Use Frame head for close inspection of supported player rigs. Frame grip selects a supported pose and centres the feet. Fit resets the centre. The lab can display a local reference image, which stays in the browser. Use the branch cylinder to inspect foot contacts. The slope is adjustable through ±30 degrees. The cylinder is a measurement aid, excluded by default.
 - [Wildlife preview](http://127.0.0.1:8771/through-wild-eyes-wildlife/?q=low&autostart=1&species=flyingfox) and [pinned baseline](http://127.0.0.1:8771/through-wild-eyes-baseline/?q=low&autostart=1&species=flyingfox) each have their own path, service worker scope, cache prefix and schema 5 save key. The prefixes are `twe-wildlife-` and `twe-baseline-`. The server binds loopback. Supply a different port as the first argument if needed. Restart after changing game code. Use a fresh browser context for repeatable measurements.
 - The development server runs the existing version stamper on temporary copies. It exposes the existing private dog and chick factories in two extra lab-only modules. They stay out of the game manifest. The shared park assets on this branch match the baseline. If the park subsequently changes, the lab still compares the old and new rigs against the **current** shared renderer.
 - Baseline + Wildlife renders two rigs with the same clock and camera. The joint view connects procedural pivots and, on the revised fox, the control points that drive the fingers and hind legs. It does not invent bones for static meshes. Select Normals or Wireframe to inspect geometry. The normal material omits the shader's relief. Counts include visible diagnostic objects, so disable them and select Material before profiling. Mesh bytes count index and attribute buffers only.

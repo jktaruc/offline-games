@@ -176,7 +176,10 @@ function make(build, id) {
     gauge.scale.set(radius, along || trunk ? 2.7 : 1, radius);
     const slope = (+$('slope').value * Math.PI) / 180;
     gauge.rotation.set(along ? slope - Math.PI/2 : 0, 0, trunk || along ? 0 : slope - Math.PI/2);
-    gauge.position.set(0, trunk ? 0 : id === 'flyingfox' ? radius : -radius, trunk ? -.05-radius : 0);
+    // The vertical intercept of an inclined cylinder is r/cos(slope).
+    // The possum already rotates with its branch and the fox grips below.
+    const intercept=along ? radius : radius/Math.cos(slope);
+    gauge.position.set(0, trunk ? 0 : id === 'flyingfox' ? radius : -intercept, trunk ? -.05-radius : 0);
     model.exposure?.apply(+$('wet').value);
     const dusk = $('light').selectedIndex;
     key.color.set([0xfff1dc, 0xff9955, 0x92b2eb][dusk]);
@@ -365,6 +368,7 @@ function reset() {
   rigs = ($('version').selectedIndex === 2 ? builds : [builds[1 - $('version').selectedIndex]]).map((b) =>
     make(b, id),
   );
+  $('feet').disabled = $('gauge').hidden;
   $('face').disabled = !rigs.every((r) => r.model.head);
   time = 0;
   for (let i = 0; i < 30; i++) advance(1 / 30);
@@ -416,6 +420,18 @@ document.querySelectorAll('div button').forEach((button, i) => {
         );
 });
 $('face').onclick = () => fit(true);
+function gripView() {
+  const id=$('species').value;
+  if ($('feet').disabled) return;
+  const action={possum:'Branch',waterdragon:'Climb',flyingfox:'Hang'}[id]||'Perch';
+  $('branch').checked=true;
+  $('action').value=action;
+  for(let i=0;i<30;i++)advance(1/30);
+  focus.set(0,id==='flyingfox'?-.015:id==='waterdragon'?.05:.015,0);
+  distance={cockatoo:.33,ibis:.36,kookaburra:.23,flyingfox:.24,possum:.56,waterdragon:.52}[id];
+  return view(id==='waterdragon'?1.5:.63,.27,1);
+}
+$('feet').onclick=gripView;
 let drag;
 canvas.onpointerdown = (e) => {
   if (drag) return;
@@ -498,6 +514,7 @@ window.lab = {
   draw,
   advance,
   fit,
+  gripView,
   view,
   reset,
   renderer,

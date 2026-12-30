@@ -1,4 +1,4 @@
-import { stride } from './contact.js?v=90ab5725d0';
+import { stride } from './contact.js?v=dc5b747a59';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
@@ -99,10 +99,11 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     heading = damp(heading, grip ? grip.heading : 0, 14, dt);
     radius = damp(radius, grip ? min(0.045, max(0.012, grip.radius)) : 0.02, 14, dt);
     // Keep the feet fixed. Head and rib cage move at the other end of the chain.
+    const lateral=(grip?.depth||0)*suspended;
     spine.position.set(
-      0,
+      lateral*sin(heading),
       (-0.075 + (grip?.centre || 0)) * suspended + 0.078 * floor - 0.009 * beat,
-      0.146 * (air + floor) + 0.023 * climbing,
+      0.146 * (air + floor) + 0.023 * climbing + lateral*cos(heading),
     );
     spine.rotation.set(
       pitch * air - suspended * PI * 0.5 + climbing * PI * 0.5,

@@ -34,7 +34,7 @@ function extract(geo, maxSites = 48) {
       const sc = h * 2 + dy; if (sc < bd) { bd = sc; best = j; } }
     if (best < 0) continue;
     const r = (y - P.getY(best)) / 2; if (r < 0.01 || r > 0.32) continue;
-    cand.push({ top: new V(x, y, z), bottom: new V(P.getX(best), P.getY(best), P.getZ(best)), dir: d, r, rr });
+    cand.push({ topIndex: i, bottomIndex: best, top: new V(x, y, z), bottom: new V(P.getX(best), P.getY(best), P.getZ(best)), dir: d, r, rr });
   }
   // spread the sites out (greedy farthest-point sampling), preferring branches further from the trunk
   cand.sort((a, b) => b.rr - a.rr);

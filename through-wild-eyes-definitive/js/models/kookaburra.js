@@ -1,5 +1,6 @@
-import { coverts, foldHand, attention, contour, claw } from '../ronin-wildlife/anatomy.js?v=90ab5725d0';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=90ab5725d0';
+import { digits, perchLeg } from '../ronin-wildlife/grip.js?v=dc5b747a59';
+import { coverts, foldHand, attention, contour, claw } from '../ronin-wildlife/anatomy.js?v=dc5b747a59';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=dc5b747a59';
 // Laughing kookaburra (Dacelo novaeguineae): original procedural model for Through Wild Eyes, in the same style as
 // the other birds (vertex-coloured ellipsoids and feather ribbons, one merged mesh per moving part).
 //
@@ -129,6 +130,14 @@ export function makeKookaburra(detail = 1) {
     const knee = group(leg, 0, 0.032, 0);
     tube(leg, legC, [[0, 0.034, 0.0], [0, 0.016, -0.002], [0, 0.003, 0]], 0.0045);
     oval(knee, (x, y) => mix(cream, buff, 0.4), 0, 0.02, 0.004, 0.016, 0.022, 0.02);
+    // Join the spread digits at the plantar pad. The leg no longer ends
+    // in an open tube when it flexes above a wrapped foot.
+    if (D>.65) {
+      const pad=new T.SphereGeometry(1,10,6);
+      pad.scale(.005,.0035,.005).translate(0,.003,0);
+      part(leg,pad,()=>legC);
+    }
+    const firstToe = batches.get(leg.uuid + material.uuid).p.length / 3;
     for (const a of [-0.4, 0, 0.4]) tube(leg, legC, [[0, 0.004, 0], [sin(a) * 0.014, 0.002, -cos(a) * 0.014], [sin(a) * 0.026, 0.0, -cos(a) * 0.026]], 0.0026);
     tube(leg, legC, [[0, 0.004, 0], [0, 0.002, 0.016]], 0.0024);
     const reach=.026;
@@ -136,7 +145,7 @@ export function makeKookaburra(detail = 1) {
       const x=sin(a)*reach,z=-cos(a)*reach;
       part(leg,claw([[x,.002,z+.003],[x,.002,z-.002],[x,-.002,z-.005]],.0019),()=>legC);
     }
-    leg.userData = { knee };
+    leg.userData = { knee, firstToe };
   }
   for (const [, b] of batches) {
     const g = new T.BufferGeometry();
@@ -144,6 +153,10 @@ export function makeKookaburra(detail = 1) {
     g.setIndex(b.ix); const m = new T.Mesh(g, b.mat); m.castShadow = true; b.parent.add(m);
   }
   batches.clear();
+  if (D > .65) for (const leg of legGroups) {
+    const mesh=leg.children.find(o=>o.isMesh);
+    leg.userData.bend=digits(mesh,leg.userData.firstToe,'kookaburra');
+  }
   let tris = 0; root.traverse(o => { if (o.isMesh) tris += o.geometry.index.count / 3; });
   let fold = 1, power = 0, beat = 0, walkPh = 0, laugh = 0, watch = 0, dive = 0, bashK = 0, bashPh = 0, flick = 0;
   /* s: { dt, time, mode: 'perch' | 'ground' | 'fly' | 'dive', flapping, flare (landing; in a dive: the strike), roll, pitch, first,
@@ -191,11 +204,16 @@ export function makeKookaburra(detail = 1) {
     if (mode === 'fly' || mode === 'dive') {
       const reach = mode === 'dive' ? flare : flare;
       legs.position.set(0, -0.05 + 0.03 * (1 - reach), 0.02 - 0.06 * reach); legs.rotation.set((-1.3 * (1 - reach) + 0.6 * reach), 0, 0);
-      legGroups.forEach(g => { g.rotation.x = 0; g.position.y = 0; g.userData.knee.rotation.x = 0; });
+      legGroups.forEach(g => { g.rotation.x = 0; g.position.z=0; g.position.y = 0; g.userData.knee.rotation.x = 0; });
+    } else if (mode==='perch' && s.contact && D>.65) {
+      legs.position.set(0,0,0);
+      legs.rotation.set(0,s.contact.heading||0,0);
+      for (const leg of legGroups) perchLeg(leg,'kookaburra',s.contact,dt);
     } else {
       legs.position.set(0, 0, 0); legs.rotation.set(0, 0, mode==='perch' ? s.contact?.slope||0 : 0);
-      legGroups.forEach(g => { g.rotation.x = -0.4 * hop; g.position.y=(s.contact?.bark?.(g.position.x)||0)+hop*.03+(s.contact?.height?.(g.position.x,0)||0); g.userData.knee.rotation.x = mode === 'perch' ? 0.5 : 0.2 * hop; });
+      legGroups.forEach(g => { g.position.z=0; g.rotation.x = -0.4 * hop; g.position.y=(s.contact?.bark?.(g.position.x)||0)+hop*.03+(s.contact?.height?.(g.position.x,0)||0); g.userData.knee.rotation.x = mode === 'perch' ? 0.5 : 0.2 * hop; });
     }
+    if (mode!=='perch'||!s.contact) for(const leg of legGroups)leg.userData.bend?.(null,null,0,dt);
     const f=scan(s);
     lids.scale.y=f.open;
     body.scale.y=1+.017*f.breath;
