@@ -46,9 +46,35 @@ export function leaflet(ctx, x, y, dx, dy, w, bend, col) {
   ctx.restore();
 }
 export function spray(ctx, shape, r) {
+  if (shape === 'sickle') {
+    // Local eucalypts carry hanging fans of blades. Keep the end points
+    // inside the card so that upper and side edges never form a cut line.
+    for (let i = 0; i < 7; i++) {
+      const side = (i - 3) / 3,
+        x = 256 + side * 170 + 23 * (r() - 0.5);
+      const y = 215 + r() * 144 - 42 * side * side;
+      const joint = 256 + (x - 256) * 0.65;
+      stem(ctx, 256, 12, joint, y * 0.32, 4.6, '#6a5335');
+      for (let j = 0; j < 2; j++) {
+        const tip = x + (j - 0.5) * 40;
+        const bottom = y + (j - 0.5) * 64;
+        stem(ctx, joint, y * 0.32, tip, bottom, 2.9, '#88744f');
+        const hue = 77 + 39 * r();
+        for (let k = 0; k < 16; k++) {
+          const t = 0.12 + (0.88 * (k + r())) / 16;
+          const a = joint + (tip - joint) * t,
+            b = y * 0.32 + (bottom - y * 0.32) * t;
+          const dx = (k % 2 ? 1 : -1) * (15 + r() * 53) + side * 16;
+          const dy = 37 + 66 * r();
+          const col = 'hsl(' + hue + ',' + (15 + 17 * r()) + '%,' + (23 + 20 * r() + 12 * t) + '%)';
+          leaflet(ctx, a, b, Math.max(9 - a, Math.min(503 - a, dx)), dy, 9 + 9 * r(), -dx * 0.29, col);
+        }
+      }
+    }
+    return;
+  }
   const fig = shape === 'oval',
-    fine = shape === 'narrow',
-    count = fig ? 11 : fine ? 16 : 14;
+    count = fig ? 11 : 16;
   // Twigs radiate from a common attachment, with pendulous terminal leaves.
   for (let k = 0; k < count; k++) {
     const u = (k * 0.618034 + 0.17) % 1,
@@ -58,29 +84,20 @@ export function spray(ctx, shape, r) {
       by = ey * 0.25;
     stem(ctx, 256, 10, bx, by, 3, '#534932');
     stem(ctx, bx, by, ex, ey, 2, '#776943');
-    const n = fig ? 12 : fine ? 22 : 17;
+    const n = fig ? 12 : 22;
     for (let j = 0; j < n; j++) {
       const t = (j + r()) / n,
         x = bx + (ex - bx) * t,
         y = by + (ey - by) * t;
       const side = j % 2 ? 1 : -1,
         angle = side * (0.22 + r() * 0.99) + (ex - 256) * 0.002;
-      const len = (fig ? 73 : fine ? 57 : 85) * (0.56 + 0.73 * r());
+      const len = (fig ? 73 : 57) * (0.56 + 0.73 * r());
       const dx = Math.sin(angle) * len,
         dy = Math.cos(angle) * len;
       const l = (fig ? 22 : 27) + r() * 18 + 9 * t;
       const h = (fig ? 94 : 83) + r() * 29;
-      const col = 'hsl(' + h + ',' + (fig ? 26 : fine ? 29 : 18 + r() * 12) + '%,' + l + '%)';
-      leaflet(
-        ctx,
-        x,
-        y,
-        dx,
-        dy,
-        len * (fig ? 0.3 : fine ? 0.105 : 0.128),
-        side * len * (fig ? 0.04 : 0.17),
-        col,
-      );
+      const col = 'hsl(' + h + ',' + (fig ? 26 : 29) + '%,' + l + '%)';
+      leaflet(ctx, x, y, dx, dy, len * (fig ? 0.3 : 0.105), side * len * (fig ? 0.04 : 0.17), col);
     }
   }
 }
@@ -136,6 +153,18 @@ export function prepareCanopy(T, trees, profile, wind, light) {
       reduced.dispose();
     });
   }
+  // One extra horizontal edge lets the crown flare above the stem without
+  // changing its base. Keep the host atlas and its live species attribute.
+  const plane = trees.imp.geometry,
+    silhouette = new T.PlaneGeometry(1, 1, 1, 2);
+  silhouette.translate(0, 0.5, 0);
+  silhouette.setAttribute('aCell', trees.impCell);
+  trees.imp.geometry = silhouette;
+  restore.push(() => {
+    trees.imp.geometry = plane;
+    silhouette.deleteAttribute('aCell');
+    silhouette.dispose();
+  });
   const spans = atlasBounds(T, trees);
   const imp = trees.imp.material,
     previous = imp.onBeforeCompile,
@@ -158,14 +187,19 @@ export function prepareCanopy(T, trees, profile, wind, light) {
       float flip=step(.5,seed.x);
       vMapUv.x+=(1.-2.*uv.x)*flip*${(1 / SPECIES.length).toFixed(6)};
       // The foot stays at the surveyed position. Only the top corners lean.
-      float crownX=position.x*(.91+.23*seed.y)+(seed.x-.5)*.115*level;
+      float ridge=fract(seed.y*17.+seed.x*11.);
+      float top=uv.y*uv.y;
+      float above=level-span.z;
+      float width=.87+.35*seed.y+(ridge-.32)*.45*top;
+      float crownX=position.x*width+(seed.x-.5)*.25*above;
+      float crownY=level+above*((ridge-.43)*.29+position.x*(seed.y-.5)*.32*top);
       float lightSide=dot(rt,vec3(.81,0.,.59))*position.x;
-      float light=.48+.37*level+.21*seed.x+.28*lightSide;
-      rvLight.rgb=mix(vec3(.53,.82,.89),vec3(.83,1.02,.72),seed.y)*light;
-      rvLight.a=smoothstep(85.,350.,length(toCam));
+      float light=.38+.64*uv.y+.19*seed.x+.36*lightSide;
+      rvLight.rgb=mix(vec3(.59,.91,.92),vec3(.98,1.02,.69),seed.y)*light;
+      rvLight.a=smoothstep(45.,320.,length(toCam));
       vec3 wp = ctr + rt * crownX * scl.x`,
       );
-    shader.vertexShader = shader.vertexShader.replace('position.y * scl.y', 'level * scl.y');
+    shader.vertexShader = shader.vertexShader.replace('position.y * scl.y', 'crownY * scl.y');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec4 rvLight;')
       .replace(
@@ -173,7 +207,7 @@ export function prepareCanopy(T, trees, profile, wind, light) {
         `#include <map_fragment>
         diffuseColor.rgb*=rvLight.rgb;
         // Air between crowns lifts the darkest values a little with distance.
-        diffuseColor.rgb+=diffuse*vec3(.016,.030,.038)*rvLight.a;`,
+        diffuseColor.rgb+=diffuse*vec3(.051,.082,.104)*rvLight.a;`,
       );
   };
   imp.customProgramCacheKey = () => 'ronin-distant-shaded';
@@ -308,7 +342,7 @@ export function prepareCanopy(T, trees, profile, wind, light) {
             'float hgt =',
             `
             float variation=sin(ip.x*.74+ip.z*.5);
-            vCrown *= .87+.12*variation+.18*sin(dot(position,vec3(1.1,.61,-.57)));
+            vCrown *= .87+.16*variation+.22*sin(dot(position,vec3(1.1,.61,-.57)));
             transformed.xz*=1.+.052*variation*heightRatio;
             transformed.y+=.105*heightRatio*sin(dot(position.xz,vec2(.9,.77))+variation);
             float hgt =`,

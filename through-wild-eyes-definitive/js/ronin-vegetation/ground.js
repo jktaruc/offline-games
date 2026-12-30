@@ -80,7 +80,7 @@ function turf(T, profile) {
           y = r() * 512,
           angle = r() * 6.28;
         for (let j = 0; j < 5; j++) {
-          const a = angle + 1.7 * (r() - 0.5),
+          const a = angle + 2.55 * (r() - 0.5),
             l = 3 + r() * 19;
           const u = Math.cos(a) * l,
             v = Math.sin(a) * l;
@@ -98,7 +98,7 @@ function turf(T, profile) {
       }
     },
     (u, v, p, k) => {
-      const value = 0.56 + 0.26 * n(u, v, 8) + 0.42 * n(u, v, 28) + 0.21 * r();
+      const value = 0.46 + 0.35 * n(u, v, 8) + 0.59 * n(u, v, 28) + 0.24 * r();
       p[k] *= value;
       p[k + 1] *= value;
       p[k + 2] *= value;
@@ -151,7 +151,16 @@ function contactShade(T, profile) {
         const k = i * 16,
           x = (data[k + 12] - box.x) / step - 0.5,
           y = (data[k + 14] - box.y) / step - 0.5;
-        const radius = (Math.hypot(data[k], data[k + 2]) * (herb ? 1.03 : 0.76)) / step;
+        const range = mesh.geometry.attributes.rvRange;
+        const end = range?.getX(i);
+        const fade = end
+          ? T.MathUtils.smoothstep(
+              end - Math.hypot(data[k + 12] - pos.x, data[k + 14] - pos.z),
+              0.62,
+              0.62 + Math.min(4.8, end * 0.37),
+            )
+          : 1;
+        const radius = (fade * Math.hypot(data[k], data[k + 2]) * (herb ? 1.03 : 0.76)) / step;
         if (radius < 0.7) continue;
         const power = herb ? 196 : key === 'stone' ? 224 : 108;
         // Leave a black border so clamp-to-edge is neutral off the patch.

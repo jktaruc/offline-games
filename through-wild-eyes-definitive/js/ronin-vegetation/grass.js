@@ -56,18 +56,18 @@ function clumps(T, profile) {
   ctx.scale(c.width / 512, c.width / 512);
   for (let half = 0; half < 2; half++) {
     const centre = 128 + 256 * half;
-    for (let j = 0; j < 27; j++) {
+    for (let j = 0; j < 41; j++) {
       const side = r() * 2 - 1,
-        x = centre + side * (27 + r() * 42);
-      const h = (0.28 + r() * 0.68) * (1 - 0.34 * side * side);
-      const bend = side * (28 + 24 * r()) + 18 * half - 9;
-      const tip = x + bend,
+        x = centre + side * (32 + r() * 46);
+      const h = (0.17 + r() * 0.79) * (1 - 0.5 * side * side);
+      const bend = side * (19 + 25 * r()) + 22 * half - 11;
+      const tip = Math.min(centre + 123, Math.max(centre - 123, x + bend)),
         y = 256 - 252 * h;
-      const w = 0.73 + 1.28 * r();
+      const w = 0.65 + 1.12 * r();
       ctx.beginPath();
       ctx.moveTo(x - w, 256);
-      ctx.quadraticCurveTo(x - w + side * 11, y - 21, tip, y);
-      ctx.quadraticCurveTo(x + w + side * 11, y - 19, x + w, 256);
+      ctx.quadraticCurveTo(x - w + side * 7, y - 13, tip, y);
+      ctx.quadraticCurveTo(x + w + side * 7, y - 9, x + w, 256);
       ctx.fillStyle = '#fff';
       ctx.fill();
       if (j % 12 === 0) {
@@ -109,7 +109,7 @@ function blades(T, kind, n, segments) {
       for (const side of [-1, 1]) {
         const d = side * half;
         pts.push(j ? d : 0.16 * t, t * (j ? 0.82 : 0.98), j ? -0.14 * t : d);
-        const tone = t ? 1.13 : 0.12;
+        const tone = t ? 1.04 : 0.15;
         colors.push(tone * (0.69 + 0.36 * t), tone, tone * 0.88);
         uv.push(0.5 * j + (side > 0 ? 0.499 : 0.001), t);
       }
@@ -166,17 +166,26 @@ export function grassLayers(T, profile, wind) {
   m.onBeforeCompile = (shader) => {
     compile(shader);
     stableShadows(T, shader, profile);
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <project_vertex>',
-      `
-      if(uv.x<0.) transformed*=1.-smoothstep(.54,.79,distance(cameraPosition.xz,base.xz)/${profile.near.toFixed(1)});
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float rvRange;')
+      .replace(
+        '#include <project_vertex>',
+        `
+      float distanceXZ=distance(cameraPosition.xz,base.xz);
+      if(uv.x<0.) transformed*=1.-smoothstep(.54,.79,distanceXZ/${profile.near.toFixed(1)});
+      // Fade every draw, including between the host's 60 cm scatter updates.
+      // The last 62 cm are fully collapsed before an instance can retire.
+      float body=smoothstep(.62,.62+min(4.8,rvRange*.37),rvRange-distanceXZ);
+      transformed.y*=body;
+      transformed.xz*=body*(2.-body);
+      vColor.rgb*=mix(vec3(.47,.55,.51),vec3(1.),body);
       #include <project_vertex>`,
-    );
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <map_fragment>',
         `
-      if(vMapUv.x>=0.) diffuseColor.a=texture2D(map,vec2(vMapUv.x,1.-vMapUv.y),-.7).r;`,
+      if(vMapUv.x>=0.) diffuseColor.a=texture2D(map,vec2(vMapUv.x,1.-vMapUv.y),-.34).r;`,
       )
       .replace(
         '#include <normal_fragment_begin>',
@@ -225,6 +234,12 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     tilt = new T.Quaternion();
   for (const [key, [geo, mat, n]] of Object.entries(layers)) {
     const m = new T.InstancedMesh(geo, mat, n);
+    if (['blade', 'distant', 'tussock', 'sedge'].includes(key)) {
+      geo.setAttribute(
+        'rvRange',
+        new T.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(T.DynamicDrawUsage),
+      );
+    }
     m.name = 'ground-' + key;
     m.count = 0;
     m.receiveShadow = profile.wind >= 0.6;
@@ -234,7 +249,7 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     group.add(m);
     batches[key] = m;
   }
-  function put(a, d, weight) {
+  function put(a, d, end) {
     const tuft = a.layer === 'tussock' || a.layer === 'sedge';
     const layer = tuft && d > profile.near * (0.8 + 0.4 * a.lod) ? 'distant' : a.layer;
     const m = batches[layer];
@@ -258,6 +273,9 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
       q.premultiply(a.tilt);
     }
     const foot = debris ? (layer === 'litter' ? 0.009 : 0.004) : -0.014;
+    const range = m.geometry.attributes.rvRange;
+    if (range) range.setX(i, end);
+    const weight = range ? 1 : clamp((end - d) / Math.min(3, end * 0.27));
     const w = a.w * weight;
     p.set(a.x, a.y + foot, a.z);
     matrix.compose(p, q, s.set(w, a.h * weight, w));
@@ -349,13 +367,14 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
         bounds.center.set(item.x, item.y + item.h * 0.4, item.z);
         bounds.radius = 0.68 + 0.19 * d + 1.35 * Math.max(item.w, item.h);
         if (!frustum.intersectsSphere(bounds)) continue;
-        put(item, d, clamp((end - d) / Math.min(3, end * 0.27)));
+        put(item, d, end);
       }
     for (const [key, m] of Object.entries(batches)) {
       m.visible = m.count > 0;
       stats[key] = m.count;
       if (!m.count) continue;
-      for (const attr of [m.instanceMatrix, m.instanceColor]) {
+      for (const attr of [m.instanceMatrix, m.instanceColor, m.geometry.attributes.rvRange]) {
+        if (!attr) continue;
         attr.clearUpdateRanges();
         attr.addUpdateRange(0, m.count * attr.itemSize);
         attr.needsUpdate = true;
