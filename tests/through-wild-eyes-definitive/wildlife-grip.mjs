@@ -9,6 +9,7 @@ import { portrait } from '../../through-wild-eyes-definitive/js/portrait.js';
 import { makeIbis } from '../../through-wild-eyes-definitive/js/models/ibis.js';
 import { makeKookaburra } from '../../through-wild-eyes-definitive/js/models/kookaburra.js';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+import { attachDens, denAnchor } from '../../through-wild-eyes-definitive/js/ronin-wildlife/den.js';
 import { BranchIndex } from '../../through-wild-eyes-definitive/js/sites.js';
 import { TREE_TYPES } from '../../parramatta-park-v3/js/park.js';
 import fs from 'node:fs';
@@ -32,8 +33,7 @@ async function trees(lo = true) {
       for (const key of ['position', 'normal']) {
         const at = o.geometry.attributes[key],
           out = new Float32Array(at.count * 3);
-        for (let i = 0; i < at.count; i++)
-          for (let j = 0; j < 3; j++) out[i * 3 + j] = at.getComponent(i, j);
+        for (let i = 0; i < at.count; i++) for (let j = 0; j < 3; j++) out[i * 3 + j] = at.getComponent(i, j);
         geo.setAttribute(key, new T.BufferAttribute(out, 3));
       }
       geo.setIndex(Array.from(o.geometry.index.array));
@@ -254,3 +254,78 @@ for (const sign of [1, -1]) {
 assert(count > 0);
 assert.equal(barkSupport({ ...possum, site: { ...perch, hollow: true } }).paw, undefined);
 console.log('Scaled tree, reversed travel, bounded paw correction and hollow fallback passed');
+
+// The measured radius placed the starting den in the space between two
+// limbs of tree 803. Verify real triangle contact in both park mesh sets.
+for (const low of [true, false]) {
+  const branches = await trees(low);
+  const tree = { x: 94.5, z: 126.2, t: 1, s: 0.94, r: 0.3, y: 9.688 };
+  branches.trees[1] = tree;
+  const entrance = new T.Vector3(93.71107532667544, 16.775320400436065, 125.47885077354049);
+  const yaw = -2.311342385558413,
+    bark = branches.bark[1];
+  const at = denAnchor(bark, tree, entrance, yaw);
+  assert(at && at.point.length() > 0.3 && at.point.length() < 1);
+  const disk = new T.Mesh(),
+    rim = new T.Mesh(new T.RingGeometry(0.1, 0.13, 16));
+  const group = new T.Group();
+  group.add(disk, rim);
+  rim.rotation.y = yaw;
+  const dens = {
+    group,
+    list: [{ type: 1, tree: 1, yaw, entrance }],
+    dispose() {
+      this.closed = true;
+    },
+  };
+  const before = JSON.stringify(dens.list);
+  attachDens(dens, branches);
+  assert.equal(JSON.stringify(dens.list), before);
+  assert.equal(group.children.length, 2);
+  assert(rim.position.equals(entrance));
+  const geometry = rim.geometry;
+  for (const attr of Object.values(geometry.attributes)) assert(attr.array.every(Number.isFinite));
+  const wood = bark
+    .clone()
+    .scale(tree.s, tree.s, tree.s)
+    .rotateY(tree.r)
+    .translate(tree.x - entrance.x, tree.y - entrance.y, tree.z - entrance.z)
+    .rotateY(-yaw);
+  const indices = wood.index.array,
+    collar = geometry.index.array,
+    p = geometry.attributes.position;
+  const a = new T.Vector3(),
+    b = new T.Vector3(),
+    hit = new T.Vector3(),
+    ray = new T.Ray();
+  let touches = false;
+  for (let i = 0; i < indices.length && !touches; i += 3) {
+    const face = new T.Triangle().setFromAttributeAndIndices(
+      wood.attributes.position,
+      indices[i],
+      indices[i + 1],
+      indices[i + 2],
+    );
+    for (let k = 0; k < collar.length; k++) {
+      a.fromBufferAttribute(p, collar[k]);
+      b.fromBufferAttribute(p, collar[k % 3 === 2 ? k - 2 : k + 1]);
+      ray.origin.copy(a);
+      ray.direction.subVectors(b, a).normalize();
+      if (
+        ray.intersectTriangle(face.a, face.b, face.c, false, hit) &&
+        a.distanceToSquared(hit) <= a.distanceToSquared(b) + 1e-9
+      ) {
+        touches = true;
+        break;
+      }
+    }
+  }
+  assert(touches, 'Den wall must intersect real bark');
+  let freed = false;
+  geometry.addEventListener('dispose', () => {
+    freed = true;
+  });
+  dens.dispose();
+  assert(freed && dens.closed);
+  console.log(low ? 'Low' : 'High', 'den contact, unchanged site, mesh count and disposal passed');
+}

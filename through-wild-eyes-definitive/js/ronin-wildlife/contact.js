@@ -1,4 +1,4 @@
-import { branchSampler, fitPad, seatOffset, roostSeat } from './bark.js?v=dc5b747a59';
+import { branchSampler, fitPad, seatOffset, roostSeat } from './bark.js?v=29caaa8582';
 // Rig coordinates, metres. Read only a snapshot of the contact. No tree,
 // physics or scene references are retained by the animation controller.
 export function contactFrame(site, yaw) {

@@ -1,8 +1,8 @@
 # Through Wild Eyes · Branch grip study
 
-[Combined preview](https://jktaruc.github.io/offline-games/through-wild-eyes-visual-overhaul/?v=8457769a9f76a880f84c29f714144d9484bb34c3) · [Previous motion review](REALISM.md) · [Field references and time codes](FIELD-REVIEW.md)
+[Combined preview](https://jktaruc.github.io/offline-games/through-wild-eyes-visual-overhaul/?v=4693b2f14b0d9d2fcc45c189a81b0238683727b9) · [Previous motion review](REALISM.md) · [Field references and time codes](FIELD-REVIEW.md)
 
-The source branch is `feature/wildlife-grip`, based on `a321c4687ff21f8e44d0001cce6185862ab63e19`. The comparison uses preview build `d7c3a7a404` at `b93d3e070840594323364a81f4f118e4306920ea`. The new combined preview is `e7ee2fa9f0`. Its parent on Pages is `0883c1bad4603fc853e4c432c859a9bc7821fb30`. The production game is separate.
+The source branch is `feature/wildlife-grip`, based on `a321c4687ff21f8e44d0001cce6185862ab63e19`. The comparison uses preview build `d7c3a7a404` at `b93d3e070840594323364a81f4f118e4306920ea`. The initial grip build is `e7ee2fa9f0`. Its parent on Pages is `0883c1bad4603fc853e4c432c859a9bc7821fb30`. The follow-up den fix is build `d7199a4b1d` at `4693b2f14b0d9d2fcc45c189a81b0238683727b9`. The production game is separate.
 
 ## What to look for
 
@@ -39,6 +39,20 @@ The Lab cylinder separates toe curvature from site selection. The park compariso
 5. Run `node tests/through-wild-eyes-definitive/wildlife-grip.mjs`. The test covers crossing but disconnected limbs, scaled trees, reversed travel, misses, slopes, radii, release, replay and planted uploads. For inspection run `python3 -B tools/twe/wildlife/serve.py 8915`, then open the [local Lab](http://127.0.0.1:8915/lab/). Use **Frame grip**, change the slope and radius, then rotate. The server compares with the original audit baseline. For this exact comparison use `python3 -B tools/twe/wildlife/pack.py output.html --baseline a321c46`. The Lab stays outside the shipped game.
 
 No third-party art, footage, textures or audio were added. See the [existing assets](../../../through-wild-eyes/docs/ASSET_MANIFEST.md), [park assets](../../../parramatta-park-v3/docs/ASSET_MANIFEST.md) and [Three.js licence](../../../parramatta-park-v3/js/vendor/THREE_LICENSE).
+
+## Possum den follow-up
+
+The original preview and the first grip release both showed a detached opening on tree 803. At the seeded starting site, the nearest bark was 35 cm from the entrance on the low tree and 61 cm on the high tree. A ray behind the opening missed both meshes. The hollow used a radius estimate around the original tree axis, which can fall between the limbs of a fork.
+
+`possums.js` now passes the den list to `ronin-wildlife/den.js`. The routine selects a bark triangle behind the lip, builds the rim and wall as one mesh, and borrows the existing eucalypt texture. The den stays in its original coordinate system. Tree meshes, the collision map, branch IDs, den ownership, camera and saved position are unchanged. The previous hollow stays in use if there is no suitable surface. This change covers possum dens only. Bird nest openings have their own sizing and interactions.
+
+The three matched views kept the same entrance coordinates, lip coordinates and draw counts of 260, 219 and 143. A test checks the actual intersection between a wall edge and bark on both tree mesh sets, the unchanged site, mesh count and resource disposal. The wall has 320 triangles in the existing rim draw. The player can still see a simplified connection from the rear and the head silhouette at the opening depends on lighting. Other tree instances and distant switches between detail levels have not all been inspected.
+
+A separate possum start from the first grip build to the den fix measured 260 → 260 calls, 332858 → 333722 triangles, 659.9 → 737.55 ms median, 671.93 → 751.7 ms on the software GL timer, 69.6 → 69.7 MiB peak sampled heap and 13245 → 4884 ms to the test hook. The seven-scene comparison below measures the earlier grip change. The new check isolates the affected starting view.
+
+To check the slower first timing, a second test alternated the old rim and new wall on the same stationary scene. Across 12 samples each after three paired warm-ups, the old median was 688.25 ms and the new median 679.1 ms. This did not reproduce the slowdown. Both used 260 calls. Neither result predicts physical-device performance.
+
+The den revision passed the anatomy, contact, save, gameplay, tour, film, input, WebKit, preview and offline checks. A concurrent run timed out on Jeepney City. The complete site-wide mobile test then passed alone under its original limits.
 
 ## Measurements
 
