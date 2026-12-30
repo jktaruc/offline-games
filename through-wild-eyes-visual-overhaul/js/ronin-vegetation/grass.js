@@ -1,4 +1,4 @@
-import { SIZE, tile, random, clamp } from './field.js?v=5c21e8684f';
+import { SIZE, tile, random, clamp } from './field.js?v=5bfb7df37e';
 
 // Shared travelling gust. World position gives coherent gusts, local offsets
 // keep adjacent blade tips and branchlets from moving in lockstep.
@@ -248,9 +248,13 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
         // A five-metre tile can straddle the viewer. Reject its off-screen
         // instances before touching the GPU buffers. Include the movement
         // and turn thresholds above, plus a swept bound for the plant.
-        bounds.center.set(item.x, item.y + item.h * .5, item.z);
-        bounds.radius = .62 + .18 * d + 2 * item.h;
-        if (!frustum.intersectsSphere(bounds)) continue;
+        // Keep whole visible tiles on Low. The sparse batches cost little
+        // and retaining the fringe avoids thinning during fast touch turns.
+        if (!profile.simple) {
+          bounds.center.set(item.x, item.y + item.h * .5, item.z);
+          bounds.radius = .62 + .18 * d + 2 * item.h;
+          if (!frustum.intersectsSphere(bounds)) continue;
+        }
         put(item, d, clamp((end - d) / Math.min(3, end * 0.27)));
       }
     for (const [key, m] of Object.entries(batches)) {
