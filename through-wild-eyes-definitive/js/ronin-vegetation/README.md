@@ -1,6 +1,6 @@
 # Ronin vegetation
 
-The renderer lives under the game's `js/` directory so the existing offline builder discovers its modules automatically. It accepts Three.js and scene data from a host. All game imports stay in [woodland.js](../woodland.js). No wildlife-model module, animal state, input, network requests or save access are required. See the [Phase 15 forest floor and distant trees](../../qa/vegetation/duff/README.md), the [Phase 14 daylight study](../../qa/vegetation/sunbreak/README.md), the [Phase 13 canopy comparison](../../qa/vegetation/sprays/README.md), the [Phase 12 habitat study](../../qa/vegetation/habitat/README.md), the [Phase 11 woodland comparison](../../qa/vegetation/woodland/README.md), the [forest light study](../../qa/vegetation/forest/README.md), the [canopy light and walking study](../../qa/vegetation/canopy/README.md), the [grass and distant foliage report](../../qa/vegetation/edges/README.md), the [understorey study](../../qa/vegetation/refinement/README.md) and the [first study](../../qa/vegetation/README.md).
+The renderer lives under the game's `js/` directory so the existing offline builder discovers its modules automatically. It accepts Three.js and scene data from a host. All game imports stay in [woodland.js](../woodland.js). No wildlife-model module, animal state, input, network requests or save access are required. See the [Phase 16 grass comparison](../../qa/vegetation/grassland/README.md), the [Phase 15 forest floor and distant trees](../../qa/vegetation/duff/README.md), the [Phase 14 daylight study](../../qa/vegetation/sunbreak/README.md), the [Phase 13 canopy comparison](../../qa/vegetation/sprays/README.md), the [Phase 12 habitat study](../../qa/vegetation/habitat/README.md), the [Phase 11 woodland comparison](../../qa/vegetation/woodland/README.md), the [forest light study](../../qa/vegetation/forest/README.md), the [canopy light and walking study](../../qa/vegetation/canopy/README.md), the [grass and distant foliage report](../../qa/vegetation/edges/README.md), the [understorey study](../../qa/vegetation/refinement/README.md) and the [first study](../../qa/vegetation/README.md).
 
 ## Private build
 
@@ -16,7 +16,7 @@ Open `http://localhost:8773/through-wild-eyes-vegetation/?q=medium&autostart=1&s
 
 ## Presets
 
-| Preset | Tuft LOD centre | Maximum grass radius | Candidates per m² | Card edge | Tree detail and shadows |
+| Preset | Tuft reference distance | Maximum grass radius | Candidates per m² | Card edge | Tree detail and shadows |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Low | 4 m | 10 m | 2.3 | 256 px | Reduced tree mesh to 39 m, impostors to 610 m, contact shade, no shadow map |
 | Medium | 7 m | 15 m | 7.8 | 512 px | Full trees to 28 m, reduced to 95 m, 1,024 px shadows |
@@ -28,7 +28,7 @@ Candidate counts are upper sampling rates before habitat rejection. Actual densi
 ## Distance transitions
 
 - Keep the large-scale colour patches under the plants. The detailed ground uses an R8 lookup of the same seeded field that decides whether a grass site is dry. The table covers the detailed park slice in metres. Check the grid test before changing its origin or scale. The outer park keeps its mapped surface.
-- Each clump uses two crossed cutouts with identical base vertices, UVs and colours at both levels. The single-channel coverage texture is 256 × 128 on Low or 512 × 256 otherwise, about 43 or 171 KiB including mipmaps. The three extra curved blades on Low and six elsewhere shrink between 54% and 79% of the tuft distance, including their wind offset. Their geometry retires between 80% and 120% according to site rank. The remaining four triangles darken and shrink into the turf near the draw limit.
+- Each clump uses two crossed cutouts with identical base vertices, UVs and colours at both levels. The single-channel coverage texture is 256 × 128 on Low or 512 × 256 otherwise, about 43 or 171 KiB including mipmaps. The three extra curved blades on Low and six elsewhere shrink between 54% and 79% of the tuft distance, including their wind offset. The batch switches to the cheaper four-triangle core 61 cm beyond the end of that fade, allowing 60 cm of movement between updates. The remaining four triangles darken and shrink into the turf near the draw limit.
 - Cull by 5 m tile and then by plant, with a margin for plant size, camera motion and rotation. A projection change invalidates the visible set immediately. Keep the camera matrices current during a resize.
 - The distant tree atlas stays in one draw. World position selects a stable reflection, width, lean and cool-to-warm light gradient, independent of batch ordering. This is approximate shading. At long range the trees are still camera-facing cards, with three fixed rotations per species. Each site chooses a rotation once from its position. The image faces the camera as the player moves. No view switching or extra blending pass is needed.
 - On Medium, a private texture view uses conventional mip filtering on the grass normal. Its source image remains shared. The path and bank colours retain their own filtering and use explicit derivatives so the shader can skip unused surfaces. The original material and textures remain available after disposal.
@@ -39,11 +39,18 @@ After updating the camera's world matrix and the host tree batches, call `canopy
 
 Run `RONIN_URL=http://localhost:8773 node tests/through-wild-eyes-definitive/vegetation-play.cjs` against a local preview. The test reproduces a same-mode move between two tree updates, then walks an ibis, cycles the four cameras and takes off through real browser key input. The companion `vegetation-checks.cjs` verifies that rapid turns and rotations rebuild immediately, while small movements and already refreshed views do no duplicate work.
 
+### Ground cover and slope alignment
+
+- The two halves of the grass mask contain six fans of swept leaves and one seed stem. The same byte holds both coverage and a brightness variation. Keep a black gutter either side of the midpoint to prevent colour leaking across the profiles. Use the same mask for the nearby and distant batches.
+- `scatter` samples the rendered surface at four points around the base of a clump the first time it is submitted. It caches the rotation with the site until tile eviction. Width determines the sample spacing. A missing neighbour or flat patch leaves the up axis vertical. A tilted clump keeps its centre under the surface and the same yaw when it loses the extra blades.
+- `bladeFade` in `field.js` sets the fade interval as fractions of the reference distance. The curved blades disappear at 3.16, 5.53, 7.11 and 9.48 m on Low through Ultra. Their batches switch at 3.77, 6.14, 7.72 and 10.09 m. This is independent of the seeded range of each clump. Keep the CPU range, the shader and the contact map together when tuning distances.
+- `turf` paints curved, flattened grass and its shade across the edges of the existing tile once during initialisation. It reuses the local leafy grass scan and the existing terrain sampler. It can also paint a denser pattern without the scan. No textures, per-frame draws or external dependencies were added.
+
 ### Crown geometry and grass retirement
 
 - `crowns.js` works on the indexed paperbark and fig meshes at both distances. `thinSprays` keeps the largest crossed pair in a spatial cell. It checks the card topology and centres before replacing the index. The smaller clusters on near trees use 40 cm cells on Medium and 35 cm on High and Ultra. The reduced trees use 86 cm cells on Low, 75 cm on Medium and 65 cm on High and Ultra. The replacement geometry shares the original vertex attributes. Disposal restores the original geometry.
 - `atlasBounds` measures the full crown and trunk against each baked atlas slot. The shader trims empty vertical margins with a 3% guard and anchors height variation at the ground. A second row of triangles permits the upper canopy to flare independently. Distant trees still use a single batch. The original one-view texture stays available as a fallback. These are approximations at oblique and aerial angles.
-- Grass now carries a single float per instance, `rvRange`, derived from the seeded retirement distance. The vertex shader lowers and darkens each clump smoothly as the camera advances. It collapses the last blades 62 cm before the distance limit, covering the 60 cm cache update threshold. The contact mask follows the same height curve at each rebuild. If the host increases that threshold, update both fades and the frustum margin together.
+- Grass now carries a single float per instance, `rvRange`, derived from the seeded retirement distance. The vertex shader lowers and darkens each clump smoothly as the camera advances. It collapses the last blades 62 cm before the distance limit, covering the 60 cm cache update threshold. The contact stamp follows that outer fade and the earlier curved blade fade at each rebuild. The stamp is gone before the detailed geometry retires. If the host increases that threshold, update both fades and the frustum margin together.
 
 ### Asymmetric growth and the contact mesh
 

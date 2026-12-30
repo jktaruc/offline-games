@@ -1,5 +1,5 @@
 import { skylight, canopyLight, stableShadows } from './skylight.js';
-import { random, moisture, moistureGrid } from './field.js';
+import { random, moisture, moistureGrid, bladeFade } from './field.js';
 import { leafBed } from './litter.js';
 import { lattice, surfaceMap } from './surface.js';
 
@@ -40,33 +40,48 @@ function turf(T, profile, scan) {
       c.fillStyle = '#61613b';
       c.fillRect(0, 0, 512, 512);
       if (scan) c.drawImage(scan, 0, 0, 512, 512);
-      for (let i = 0; i < (scan ? 1320 : 4900); i++) {
+      // Short curved straw and blades pressed into the soil. Adjacent tufts
+      // follow the same lay, with darker bases and broken sunlit ridges.
+      // Paint the shadow and highlight together, including across the seam.
+      for (let i = 0; i < (scan ? 540 : 1260); i++) {
         const x = r() * 512,
-          y = r() * 512,
-          angle = r() * 6.28;
-        for (let j = 0; j < 5; j++) {
-          const a = angle + 2.55 * (r() - 0.5),
-            l = 3 + r() * 19;
+          y = r() * 512;
+        const angle = 5 * n(x / 512, y / 512, 7) + 2.5 * r();
+        const hue = 47 + r() * 34;
+        const light = 19 + 18 * r();
+        for (let j = 0; j < 7; j++) {
+          const a = angle + (r() - 0.5) * 4,
+            l = 9 + r() * 21;
           const u = Math.cos(a) * l,
             v = Math.sin(a) * l;
-          const w = 0.48 + r() * 1.49;
-          c.fillStyle = 'hsl(' + (48 + 42 * r()) + ',32%,' + (16 + 42 * r()) + '%)';
-          for (const tx of x < 24 ? [x, x + 512] : x > 488 ? [x, x - 512] : [x])
-            for (const ty of y < 24 ? [y, y + 512] : y > 488 ? [y, y - 512] : [y]) {
+          const bend = r() * 0.56 - 0.28;
+          const mx = u * 0.58 - v * bend,
+            my = v * 0.58 + u * bend;
+          const w = 0.052 + r() * 0.058;
+          const col = 'hsl(' + hue + ',28%,' + (light + r() * 22) + '%)';
+          for (const tx of x < 34 ? [x, x + 512] : x > 478 ? [x, x - 512] : [x])
+            for (const ty of y < 34 ? [y, y + 512] : y > 478 ? [y, y - 512] : [y]) {
               c.beginPath();
-              c.moveTo(tx, ty);
-              c.quadraticCurveTo(tx + u * 0.6 + w, ty + v * 0.3 - w, tx + u, ty + v);
-              c.quadraticCurveTo(tx + u * 0.45 - w, ty + v * 0.4 + w, tx, ty);
+              c.moveTo(tx, ty + 2);
+              c.quadraticCurveTo(tx + mx, ty + my + 2, tx + u, ty + v + 2);
+              c.lineWidth = w * l * 1.65;
+              c.strokeStyle = 'rgba(21,19,10,0.58)';
+              c.stroke();
+              c.beginPath();
+              c.moveTo(tx + v * w, ty - u * w);
+              c.quadraticCurveTo(tx + mx + v * w, ty + my - u * w, tx + u, ty + v);
+              c.quadraticCurveTo(tx + mx - v * w, ty + my + u * w, tx - v * w, ty + u * w);
+              c.fillStyle = col;
               c.fill();
             }
         }
       }
     },
     (u, v, p, k) => {
-      const value = 0.46 + 0.35 * n(u, v, 8) + 0.59 * n(u, v, 28) + 0.24 * r();
-      p[k] *= value * (scan ? 0.62 : 1);
-      p[k + 1] *= value * (scan ? 0.837 : 1);
-      p[k + 2] *= value * (scan ? 0.83 : 1);
+      const value = 0.5 + 0.18 * n(u, v, 9) + 0.59 * n(u, v, 26) + 0.21 * r();
+      p[k] *= value * (scan ? 0.84 : 1);
+      p[k + 1] *= value * (scan ? 0.89 : 1);
+      p[k + 2] *= value * (scan ? 0.84 : 1);
     },
   );
   map.anisotropy = profile.mobile ? 1 : 4;
@@ -83,8 +98,8 @@ function meadowBlend() {
   float moisture=texture2D(noiseT,(dryUV+${(moisture.margin + 0.5).toFixed(1)})/${moisture.size.toFixed(1)}).r;
   float lightPatch=texture2D(noiseT,(vWP.xz*.071+vec2(11.,86.))/256.).r;
   MAC=mix(lightPatch,moisture,.55);
-  vec3 col=texture2D(map,mat2(.29,.14,-.14,.29)*vWP.xz).rgb;
-  col*=mix(vec3(1.09,.84,.74),vec3(.72,.86,.83),smoothstep(.16,.62,moisture));
+  vec3 col=texture2D(map,mat2(.29,.14,-.14,.29)*vWP.xz,-.73).rgb;
+  col*=mix(vec3(1.31,1.01,.83),vec3(.68,.95,.86),smoothstep(.21,.54,moisture));
   col*=mix(.57,1.05,lightPatch);
   vec2 dx=dFdx(vWP.xz),dy=dFdy(vWP.xz);
   if(SPL.b>0.)col=mix(col,textureGrad(tMud,vWP.xz*.3,dx*.3,dy*.3).rgb,SPL.b);
@@ -118,13 +133,15 @@ function contactShade(T, profile) {
           y = (data[k + 14] - box.y) / step - 0.5;
         const range = mesh.geometry.attributes.rvRange;
         const end = range?.getX(i);
-        const fade = end
-          ? T.MathUtils.smoothstep(
-              end - Math.hypot(data[k + 12] - pos.x, data[k + 14] - pos.z),
-              0.62,
-              0.62 + Math.min(4.8, end * 0.37),
-            )
-          : 1;
+        let fade = 1;
+        if (end) {
+          // Distant cards have no contact stamp. Ease it out with the blades,
+          // before the same clump switches to the cheaper batch.
+          const d = Math.hypot(data[k + 12] - pos.x, data[k + 14] - pos.z);
+          fade =
+            T.MathUtils.smoothstep(end - d, 0.62, 0.62 + Math.min(4.8, end * 0.37)) *
+            (1 - T.MathUtils.smoothstep(d / profile.near, bladeFade.start, bladeFade.end));
+        }
         const radius = (fade * Math.hypot(data[k], data[k + 2]) * (herb ? 1.03 : 0.76)) / step;
         if (radius < 0.7) continue;
         const power = herb ? 196 : key === 'stone' ? 224 : 108;
@@ -288,7 +305,7 @@ export function groundLight(T, map, materials, profile, scans = {}) {
           float humus=smoothstep(.36,.67,sun+.33*(floorTile.a-.5));
           float mottling=mix(smoothstep(.27,.7,floorTile.a),humus,smoothstep(3.,11.,distance(cameraPosition.xz,localGround)));
           float duff=max(${fine ? 'SPL.a' : '0.'},smoothstep(.11,.61,cover+.66*(floorTile.a-.5)))*.96*meadow;
-          vec3 turf=diffuseColor.rgb*mix(vec3(.36,.53,.61),vec3(1.07,1.14,1.08),mottling);
+          vec3 turf=diffuseColor.rgb*mix(vec3(.58,.62,.73),vec3(1.04,1.08,.94),mottling);
           diffuseColor.rgb=mix(diffuseColor.rgb,turf,meadow);
           diffuseColor.rgb=mix(diffuseColor.rgb,floorTile.rgb*vec3(1.21,1.13,1.12),duff);
           vec3 shade=mix(vec3(.84,.88,.96),vec3(.27,.46,.75),rvSky.w);

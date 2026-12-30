@@ -163,8 +163,10 @@ export function moistureGrid() {
   return pixels;
 }
 
-// Independent streams keep the origins stable across detail levels.
+// The blade mesh, contact map and CPU batches share a single fade window.
+export const bladeFade = { start: 0.54, end: 0.79 };
 export const SIZE = 5;
+// Independent streams keep the origins stable across detail levels.
 export function tile(field, p, i, j) {
   const origin = hash(i, j);
   const items = [];

@@ -1,5 +1,5 @@
 import { skylight, stableShadows, skipSolidCards } from './skylight.js';
-import { SIZE, tile, random, clamp } from './field.js';
+import { SIZE, tile, random, clamp, bladeFade } from './field.js';
 
 // Shared travelling gust. World position gives coherent gusts, local offsets
 // keep adjacent blade tips and branchlets from moving in lockstep.
@@ -45,8 +45,56 @@ export function addMotion(mat, wind, profile, scale) {
   mat.customProgramCacheKey = () => 'ronin-blades-' + profile.wind + '-' + scale;
 }
 
-// Shared, mipmapped blades for the body of a clump. The two profiles have
-// different bend directions and seed heads. Their bases meet at the soil.
+// Coverage and value share the same byte. Long arching leaves sit above
+// shorter fans. A few stems finish in a narrow, alternating seed head.
+function grassFan(ctx, x, size, lean, r) {
+  const draw = (root, shoulder, end, width, grey) => {
+    const [a, b] = root,
+      [c, d] = shoulder,
+      [e, f] = end;
+    ctx.fillStyle = 'rgb(' + grey + ',' + grey + ',' + grey + ')';
+    ctx.beginPath();
+    ctx.moveTo(a - width, b);
+    ctx.quadraticCurveTo(c - width, d - width, e, f);
+    ctx.quadraticCurveTo(c + width, d + width, a + width, b);
+    ctx.fill();
+  };
+  for (let j = 0; j < 22; j++) {
+    const side = r() * 2 - 1;
+    const base = x + side * 7.5 * size;
+    const high = size * (105 + r() * 116);
+    const sweep = side * (37 + 48 * r()) + lean;
+    const y = 256 - high * (1 - 0.68 * side * side);
+    const width = (0.78 + 0.88 * r()) * size;
+    draw(
+      [base, 256],
+      [base + (0.04 + 0.37 * r()) * sweep, 256 - high * (0.97 + 0.21 * r())],
+      [x + sweep * size, y],
+      width,
+      142 + Math.floor(113 * r()),
+    );
+  }
+  if (size < 0.99) return;
+  const tx = x + lean * 1.8;
+  const y = 256 - size * 215;
+  // Draw the culm right through the seed head so it stays attached.
+  ctx.strokeStyle = '#e6e6e6';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x, 256);
+  ctx.quadraticCurveTo(x - lean, y + 63, tx, y);
+  ctx.lineTo(tx + lean * 0.53, y - 24);
+  ctx.stroke();
+  for (let j = 0; j < 6; j++) {
+    const a = tx + (lean * 0.53 * (5 - j)) / 6,
+      b = y - 20 + j * 4,
+      side = j % 2 ? -1 : 1;
+    draw([a, b], [a + side * 1.9, b - 4], [a + side * 4 + lean * 0.18, b - 8], 1.2, 244);
+  }
+}
+
+// The texture is an R8 mask. Black is empty. Leave a gutter between
+// profiles to avoid wide blades wrapping onto the neighbouring card.
 function clumps(T, profile) {
   const c = document.createElement('canvas'),
     ctx = c.getContext('2d');
@@ -54,37 +102,19 @@ function clumps(T, profile) {
   c.width = profile.simple ? 256 : 512;
   c.height = c.width / 2;
   ctx.scale(c.width / 512, c.width / 512);
-  for (let half = 0; half < 2; half++) {
-    const centre = 128 + 256 * half;
-    for (let j = 0; j < 41; j++) {
-      const side = r() * 2 - 1,
-        x = centre + side * (32 + r() * 46);
-      const h = (0.17 + r() * 0.79) * (1 - 0.5 * side * side);
-      const bend = side * (19 + 25 * r()) + 22 * half - 11;
-      const tip = Math.min(centre + 123, Math.max(centre - 123, x + bend)),
-        y = 256 - 252 * h;
-      const w = 0.65 + 1.12 * r();
-      ctx.beginPath();
-      ctx.moveTo(x - w, 256);
-      ctx.quadraticCurveTo(x - w + side * 7, y - 13, tip, y);
-      ctx.quadraticCurveTo(x + w + side * 7, y - 9, x + w, 256);
-      ctx.fillStyle = '#fff';
-      ctx.fill();
-      if (j % 12 === 0) {
-        ctx.strokeStyle = '#efe2b5';
-        ctx.lineWidth = 1.7;
-        ctx.beginPath();
-        ctx.moveTo(tip, y);
-        ctx.lineTo(tip + side * 8, y - 10);
-        ctx.stroke();
-      }
-    }
-  }
-  // Store coverage only. Transparent texels must not darken distant blades
-  // when the mip chain is averaged against an empty background.
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 512, 256);
+  grassFan(ctx, 67, 0.62, -10, r);
+  grassFan(ctx, 153, 1, -17, r);
+  grassFan(ctx, 190, 0.61, 6, r);
+  grassFan(ctx, 403, 0.91, 14, r);
+  grassFan(ctx, 328, 0.81, -3, r);
+  grassFan(ctx, 432, 0.67, 12, r);
+  ctx.fillStyle = '#000';
+  for (const edge of [0, 256, 512]) ctx.fillRect(edge - 4, 0, 8, 256);
   const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
   const alpha = new Uint8Array(c.width * c.height);
-  for (let j = 0; j < alpha.length; j++) alpha[j] = pixels[4 * j + 3];
+  for (let j = 0; j < alpha.length; j++) alpha[j] = pixels[4 * j];
   const map = new T.DataTexture(alpha, c.width, c.height, T.RedFormat);
   map.generateMipmaps = true;
   map.minFilter = T.LinearMipMapLinearFilter;
@@ -103,14 +133,14 @@ function blades(T, kind, n, segments) {
   // Identical crossed profiles survive the near-to-far change. Nearby
   // clumps have additional curved blades. Never rotate or reseed the core.
   for (let j = 0; j < 2; j++) {
-    const half = kind === 'blade' ? 1.05 : 0.85;
+    const half = kind === 'blade' ? 1.05 : 0.96;
     const k = pts.length / 3;
     for (const t of [0, 1]) {
       for (const side of [-1, 1]) {
         const d = side * half;
         pts.push(j ? d : 0.16 * t, t * (j ? 0.82 : 0.98), j ? -0.14 * t : d);
-        const tone = t ? 1.04 : 0.15;
-        colors.push(tone * (0.69 + 0.36 * t), tone, tone * 0.88);
+        const tone = t ? 1.44 : 0.19;
+        colors.push(tone * (0.7 + 0.38 * t), tone, tone * 0.79);
         uv.push(0.5 * j + (side > 0 ? 0.499 : 0.001), t);
       }
     }
@@ -121,16 +151,16 @@ function blades(T, kind, n, segments) {
       s = Math.sin(a),
       c = Math.cos(a);
     const len = 0.66 + 0.56 * r(),
-      arc = kind === 'sedge' ? 0.12 + r() * 0.32 : 0.2 + 0.89 * r();
-    const width = (kind === 'sedge' ? 0.029 : 0.027) * (0.65 + 0.73 * r()) * (segments === 2 ? 1.35 : 1);
+      arc = kind === 'sedge' ? 0.12 + r() * 0.32 : 0.32 + 0.77 * r();
+    const width = (kind === 'sedge' ? 0.018 : 0.016) * (0.65 + 0.73 * r()) * (segments === 2 ? 1.35 : 1);
     const spread = r() * (kind === 'blade' ? 0.66 : 0.23);
     const hue = 0.58 + 0.63 * r();
     for (let i = 0; i <= segments; i++) {
       const t = i / segments,
         w = width * (1 - t ** 1.5);
       const x = spread + arc * t * t,
-        y = len * t - (0.1 + 0.39 * arc) * t * t * t;
-      const tone = 0.17 + 1.12 * t;
+        y = len * t - (0.09 + 0.46 * arc) * t * t * t;
+      const tone = 0.21 + 1.12 * t;
       const j = pts.length / 3;
       for (const side of [-1, 1]) {
         pts.push(x * c - side * w * s, y, x * s + side * w * c);
@@ -159,7 +189,7 @@ export function grassLayers(T, profile, wind, light) {
     side: T.DoubleSide,
     vertexColors: true,
     map: clumps(T, profile),
-    alphaTest: 0.36,
+    alphaTest: 0.228,
   });
   addMotion(m, wind, profile, 0.27);
   const compile = m.onBeforeCompile;
@@ -178,8 +208,8 @@ export function grassLayers(T, profile, wind, light) {
           '#include <project_vertex>',
           `
           float tuftSun=rvOpening(textureLod(rvOpenings,rvGlade(base),${profile.simple ? '2.' : '3.'}).a);
-          vColor.rgb*=mix(vec3(1.),vec3(.59,.73,.91),rvSky.w)+
-            vec3(1.81,1.55,.83)*rvWarmth*(tuftSun*(.39+.61*uv.y));
+          vColor.rgb*=mix(vec3(1.),vec3(.81,.86,.94),rvSky.w)+
+            vec3(1.61,1.45,.81)*rvWarmth*(tuftSun*(.39+.61*uv.y));
           #include <project_vertex>`,
         );
     }
@@ -189,7 +219,7 @@ export function grassLayers(T, profile, wind, light) {
         '#include <project_vertex>',
         `
       float distanceXZ=distance(cameraPosition.xz,base.xz);
-      if(uv.x<0.) transformed*=1.-smoothstep(.54,.79,distanceXZ/${profile.near.toFixed(1)});
+      if(uv.x<0.) transformed*=1.-smoothstep(${bladeFade.start},${bladeFade.end},distanceXZ/${profile.near.toFixed(1)});
       // Fade every draw, including between the host's 60 cm scatter updates.
       // The last 62 cm are fully collapsed before an instance can retire.
       float body=smoothstep(.62,.62+min(4.8,rvRange*.37),rvRange-distanceXZ);
@@ -202,7 +232,11 @@ export function grassLayers(T, profile, wind, light) {
       .replace(
         '#include <map_fragment>',
         `
-      if(vMapUv.x>=0.) diffuseColor.a=texture2D(map,vec2(vMapUv.x,1.-vMapUv.y),-.34).r;`,
+      if(vMapUv.x>=0.){
+        float bladeInk=texture2D(map,vec2(vMapUv.x,1.-vMapUv.y),-.65).r;
+        diffuseColor.a=bladeInk;
+        diffuseColor.rgb*=.41+.87*bladeInk;
+      }`,
       )
       .replace(
         '#include <normal_fragment_begin>',
@@ -220,10 +254,10 @@ export function grassLayers(T, profile, wind, light) {
   };
 }
 const colours = {
-  tussock: 0x799368,
-  sedge: 0x719562,
+  tussock: 0x7f9567,
+  sedge: 0x759058,
   blade: 0x889a64,
-  dry: 0xa59661,
+  dry: 0xa3935e,
   fern: 0xffffff,
   shrub: 0xb8cbaf,
   stick: 0x64442f,
@@ -270,28 +304,35 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     group.add(m);
     batches[key] = m;
   }
+  // A batch can be reused for up to one camera step. Keep detailed
+  // geometry for that margin even after the last curved blade disappears.
+  const step = 0.6;
+  const detailEnd = profile.near * bladeFade.end + step + 0.01;
   function put(a, d, end) {
     const tuft = a.layer === 'tussock' || a.layer === 'sedge';
-    const layer = tuft && d > profile.near * (0.8 + 0.4 * a.lod) ? 'distant' : a.layer;
+    const layer = tuft && d > detailEnd ? 'distant' : a.layer;
     const m = batches[layer];
     if (!m || m.count >= m.instanceMatrix.count) return;
     const debris = layer === 'litter' || layer === 'stick' || layer === 'stone';
     const i = m.count++;
     q.setFromAxisAngle(up, a.rot);
-    if (debris) {
+    if (debris || tuft || layer === 'blade') {
       // A site's slope is invariant while its tile is resident.
-      if (!a.tilt) {
-        const e = 0.09;
-        normal
-          .set(
-            field.height(a.x - e, a.z) - field.height(a.x + e, a.z),
-            2 * e,
-            field.height(a.x, a.z - e) - field.height(a.x, a.z + e),
-          )
-          .normalize();
-        a.tilt = tilt.setFromUnitVectors(up, normal).clone();
+      if (a.tilt === undefined) {
+        const e = debris ? 0.09 : a.w * 0.48;
+        normal.set(
+          field.height(a.x - e, a.z) - field.height(a.x + e, a.z),
+          2 * e,
+          field.height(a.x, a.z - e) - field.height(a.x, a.z + e),
+        );
+        // The neighbouring sample can be outside a finite terrain grid.
+        // Flat patches and those boundary points need no extra quaternion.
+        a.tilt =
+          Number.isFinite(normal.x + normal.z) && Math.abs(normal.x) + Math.abs(normal.z) > 0.001
+            ? tilt.setFromUnitVectors(up, normal.normalize()).clone()
+            : null;
       }
-      q.premultiply(a.tilt);
+      if (a.tilt) q.premultiply(a.tilt);
     }
     const foot = debris ? (layer === 'litter' ? 0.009 : 0.004) : -0.014;
     const range = m.geometry.attributes.rvRange;
@@ -337,7 +378,7 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
       !force &&
       Math.abs(previous - scale) < 0.04 &&
       lastProjection.equals(camera.projectionMatrix) &&
-      last.distanceToSquared(pos) < 0.36 &&
+      last.distanceToSquared(pos) < step * step &&
       Math.abs(dir.dot(camera.quaternion)) > 0.996
     )
       return;

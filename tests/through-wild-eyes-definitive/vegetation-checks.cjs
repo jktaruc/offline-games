@@ -31,7 +31,7 @@ const url =
         v = W.vegetation,
         cam = g.camera;
       r.setAnimationLoop(null);
-      const { sampleSite, tile, PRESETS, gridSampler } = await import(
+      const { sampleSite, tile, PRESETS, gridSampler, bladeFade } = await import(
         './js/ronin-vegetation/field.js?v=' + TWE.build
       );
       const ensure = (ok, msg) => {
@@ -59,6 +59,7 @@ const url =
         visited = new Set();
       let maxError = 0,
         peak = 0,
+        slopes = 0,
         contacts = 0;
       const near = [111, 173];
       function move(x, z, dx = -1, dz = -3) {
@@ -76,6 +77,21 @@ const url =
             const point = sampleSite(field, a[k], a[k + 2]);
             ensure(!!point, 'ineligible site ' + name + ' ' + [a[k], a[k + 2]]);
             maxError = Math.max(maxError, Math.abs(a[k + 1] - point.y));
+            if (m.geometry.attributes.rvRange) {
+              // Read the unit up axis of the instance independently of yaw.
+              const x = a[k],
+                z = a[k + 2];
+              const e = 0.48 * Math.hypot(a[k - 12], a[k - 11], a[k - 10]);
+              const dx = field.height(x - e, z) - field.height(x + e, z);
+              const dz = field.height(x, z - e) - field.height(x, z + e);
+              const h = Math.hypot(a[k - 8], a[k - 7], a[k - 6]);
+              ensure(h > 0 && Number.isFinite(h), 'invalid instance slope');
+              if (Number.isFinite(dx + dz) && Math.abs(dx) + Math.abs(dz) > 0.01) {
+                const dot = a[k - 8] * dx + a[k - 7] * 2 * e + a[k - 6] * dz;
+                ensure(dot / (h * Math.hypot(dx, 2 * e, dz)) > 0.999, 'unseated grass on a slope');
+                slopes++;
+              }
+            }
             contacts++;
           }
         }
@@ -111,6 +127,7 @@ const url =
         peak <= (2 * Math.ceil(profile.radius / 5) + 1) ** 2 && maxError < 0.016,
         'tile retention/placement',
       );
+      ensure(slopes > 100, 'no sloping meadow in sample');
       ensure(camp > 0, 'missing camp vegetation');
       ensure(contacts > 3000, 'only ' + contacts + ' sites tested');
       move(...near);
@@ -169,6 +186,10 @@ const url =
           for (let i = 0; i < m.count; i++) {
             const k = 16 * i,
               id = data[k + 12] + ',' + data[k + 14];
+            const d = Math.hypot(data[k + 12] - x, data[k + 14] - z);
+            const margin = d - profile.near * bladeFade.end;
+            if (name === 'distant') ensure(margin >= 0.6, 'retired before the next scatter step');
+            else ensure(margin <= 0.62, 'submitting collapsed detail outside the movement margin');
             ensure(!visible.has(id), 'duplicate clump at ' + id);
             ensure(!visitedClumps.has(id) || prior.has(id), 'clump reappeared after a gap at ' + id);
             visitedClumps.add(id);
@@ -193,6 +214,23 @@ const url =
         mask.generateMipmaps && mask.image.data.some((n) => n > 127) && mask.image.data.some((n) => n === 0),
         'grass coverage missing',
       );
+      const { width, height, data } = mask.image;
+      ensure(width === 256 && height === 128 && data.byteLength === width * height, 'Low R8 budget');
+      for (const name of ['tussock', 'sedge', 'distant'])
+        ensure(v.batches[name].material.map === mask, 'duplicated grass mask');
+      for (const x of [0, width / 2 - 1, width / 2, width - 1])
+        for (let y = 0; y < height; y++) ensure(data[y * width + x] === 0, 'grass atlas bleed');
+      for (const offset of [0, width / 2]) {
+        let midtones = 0,
+          tips = 0;
+        for (let y = 0; y < height; y++)
+          for (let x = offset; x < offset + width / 2; x++) {
+            const ink = data[y * width + x];
+            if (ink > 90 && ink < 190) midtones++;
+            if (y < height / 3 && ink > 80) tips++;
+          }
+        ensure(midtones > 150 && tips > 20, 'missing variation or clipped tips');
+      }
       const drift = v.batches.litter.material.map;
       ensure(
         drift.generateMipmaps && drift.image.width === 256 && drift.image.height === 256,
@@ -247,6 +285,9 @@ const url =
         'rvRange-distanceXZ',
         'float moisture=',
         'if(uv.x<0.)',
+        `smoothstep(${bladeFade.start},${bladeFade.end},distanceXZ/`,
+        'float bladeInk=texture2D(map,',
+        'diffuseColor.a=bladeInk;',
         'rvGlade(vec3',
         'rvPoint=rvGlade(position)',
         'range-rvTreeLo',
@@ -571,6 +612,26 @@ const url =
       // Start a second canopy with the atlas request still pending. A
       // delayed decode after teardown must not leak into the next scene.
       const T = await import('../parramatta-park-v3/js/vendor/three-bundle.min.js');
+      // Isolate one tuft so neighbouring stamps cannot hide a contact pop.
+      const { groundLight } = await import('./js/ronin-vegetation/ground.js?v=' + TWE.build);
+      const pad = { material: new T.MeshLambertMaterial() };
+      const ground = groundLight(T, field.map, [[pad, true]], profile);
+      const testShader = { uniforms: {}, vertexShader: '', fragmentShader: '' };
+      pad.material.onBeforeCompile(testShader);
+      const contactPixels = testShader.uniforms.rvContact.value.image.data;
+      const tuftBatch = {
+        count: 1,
+        instanceMatrix: { array: new T.Matrix4().makeScale(0.6, 0.4, 0.6).elements },
+        geometry: { attributes: { rvRange: { getX: () => profile.radius } } },
+      };
+      const shadeAt = (d) => {
+        ground.rebuild({ x: d * profile.near, z: 0 }, { tussock: tuftBatch });
+        return contactPixels.reduce((sum, n) => sum + n, 0);
+      };
+      const shadow = [bladeFade.start, (bladeFade.start + bladeFade.end) / 2, bladeFade.end].map(shadeAt);
+      ensure(shadow[0] > shadow[1] && shadow[1] > 0 && shadow[2] === 0, 'grass contact outlived blades');
+      ground.dispose();
+      pad.material.dispose();
       const { prepareCanopy } = await import('./js/ronin-vegetation/foliage.js?v=' + TWE.build);
       const late = new EventTarget();
       ensure(
@@ -601,6 +662,8 @@ const url =
         narrow,
         wide,
         transitions,
+        slopes,
+        shadow,
         contacts,
         counts,
         camp,
