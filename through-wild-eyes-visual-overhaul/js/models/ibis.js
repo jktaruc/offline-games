@@ -1,7 +1,7 @@
-import { digits, perchLeg } from '../ronin-wildlife/grip.js?v=d7199a4b1d';
-import { stride } from '../ronin-wildlife/contact.js?v=d7199a4b1d';
-import { coverts, foldHand, attention, contour, claw, bindChain } from '../ronin-wildlife/anatomy.js?v=d7199a4b1d';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=d7199a4b1d';
+import { digits, perchLeg } from '../ronin-wildlife/grip.js?v=5d890f3392';
+import { stride } from '../ronin-wildlife/contact.js?v=5d890f3392';
+import { coverts, foldHand, attention, contour, claw, bindChain } from '../ronin-wildlife/anatomy.js?v=5d890f3392';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=5d890f3392';
 // Australian white ibis (Threskiornis molucca): original procedural model for Through Wild Eyes, in the same style as
 // the cockatoo and duck (vertex-coloured ellipsoids and feather ribbons, one merged mesh per moving part).
 //
@@ -141,7 +141,7 @@ export function makeIbis(detail = 1) {
       const x=sin(a)*reach,z=-cos(a)*reach;
       part(leg,claw([[x,.002,z+.003],[x,.002,z-.002],[x,-.002,z-.005]],.0019),()=>legC);
     }
-    leg.userData = { knee, firstToe };
+    leg.userData = { knee, firstToe, restX:leg.position.x };
   }
   for (const [, b] of batches) {
     const g = new T.BufferGeometry();
@@ -210,7 +210,7 @@ export function makeIbis(detail = 1) {
     } else if (mode==='perch' && s.contact && D>.65) {
       legs.position.set(0,0,0);
       legs.rotation.set(0,s.contact.heading||0,0);
-      for (const leg of legGroups) perchLeg(leg,'ibis',s.contact,dt);
+      for (const leg of legGroups) perchLeg(leg,'ibis',s.contact,dt,s.step);
     } else {
       legs.position.set(0, 0, 0); legs.rotation.set(0, 0, mode==='perch' ? s.contact?.slope||0 : 0);
       legGroups.forEach((leg,i)=>{
@@ -224,7 +224,7 @@ export function makeIbis(detail = 1) {
         leg.userData.knee.rotation.x=mode==='perch'?.6:lift*6;
       });
     }
-    if (mode!=='perch'||!s.contact) for(const leg of legGroups)leg.userData.bend?.(null,null,0,dt);
+    if (mode!=='perch'||!s.contact) for(const leg of legGroups){leg.position.x=leg.userData.restX;leg.userData.bend?.(null,null,0,dt);}
     const f=scan(s);
     lids.scale.y=f.open;
     body.scale.y=1+.012*f.breath;

@@ -1,5 +1,52 @@
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from '../models/painted-flying-fox.js?v=d7199a4b1d';
+import { flyingFox } from '../models/painted-flying-fox.js?v=5d890f3392';
+
+import { branchSampler } from './bark.js?v=5d890f3392';
+
+// Pick a real patch of bark for each sleeping instance at camp creation.
+// Leave the centre clear for the playable animal. Try the other side of
+// the limb or a neighbouring perch before occupying a shared branch tip.
+// No random draws here. The fly-out stream keeps its original sequence.
+export function campLayout(branches, sites) {
+  const used = new Map(),
+    indices = new Map(sites.map((site, i) => [site, i]));
+  return (point, preferred, offset) => {
+    const start = indices.get(preferred);
+    const separation = 0.19;
+    const first = Math.sign(offset) || 1;
+    for (let i = 0; i < Math.min(sites.length, 12); i++) {
+      const site = sites[(start + i) % sites.length],
+        { dir, type } = site;
+      const prior = used.get(site.id) || [];
+      const local = branches.local[type][site.id % 64];
+      const scale = branches.trees[site.tree].s;
+      const flat = Math.hypot(dir.x, dir.z);
+      const sample = branchSampler(branches.bark?.[type], local, true, scale, 0, 1);
+      if (!sample) break;
+      for (const distance of [Math.max(0.24, Math.abs(offset)), 0.26, 0.47, -0.26, -0.47]) {
+        const along = first * distance;
+        if (prior.some((v) => Math.abs(v - along) < separation)) continue;
+        const x = along * flat;
+        for (const depth of [0, -0.02, 0.02, -0.04, 0.04]) {
+          const height = sample(x, depth);
+          if (height === null || Math.abs(height) > 0.09) continue;
+          const a = sample(x - 0.02, depth),
+            b = sample(x + 0.02, depth);
+          if (a === null || b === null || Math.abs(a - b) > 0.035) continue;
+          prior.push(along);
+          used.set(site.id, prior);
+          point.copy(site.bottom).addScaledVector(dir, along);
+          point.x -= (depth * dir.z) / flat;
+          point.z += (depth * dir.x) / flat;
+          point.y += height;
+          return site;
+        }
+      }
+    }
+    point.copy(preferred.bottom).addScaledVector(preferred.dir, first * Math.max(0.24, Math.abs(offset)));
+    return preferred;
+  };
+}
 
 // Bind the compact portrait once in the hanging pose. Local positions are
 // relative to the grip. Keep the original atlas, eyelids and membrane shading.
@@ -50,8 +97,7 @@ export function roostDetail(scene, far, count, budget) {
     eligible.length = 0;
     for (let i = 0; i < active; i++) {
       const j = i * 16;
-      const d =
-        (rest[j + 12] - focus.x) ** 2 + (rest[j + 13] - focus.y) ** 2 + (rest[j + 14] - focus.z) ** 2;
+      const d = (rest[j + 12] - focus.x) ** 2 + (rest[j + 13] - focus.y) ** 2 + (rest[j + 14] - focus.z) ** 2;
       distances[i] = d;
       if (d < (marked[i] ? 196 : 144)) eligible.push(i);
     }

@@ -1,8 +1,8 @@
-import { digits } from '../ronin-wildlife/grip.js?v=d7199a4b1d';
-import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=d7199a4b1d';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=d7199a4b1d';
+import { digits } from '../ronin-wildlife/grip.js?v=5d890f3392';
+import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=5d890f3392';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=5d890f3392';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=d7199a4b1d';
+import { wildlifeMesh } from './coat.js?v=5d890f3392';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -565,10 +565,12 @@ export function cockatoo(scene, young = false, companion = false) {
     feet.position.set(0, pull * 0.102, pull * 0.074);
     feet.rotation.x = -pull * 0.94;
     const contact=state.contact;
-    const sway=step(grounded ? (state.walk||0)*dt : Math.abs(state.sidle||0)*dt,dt,limbs,({leg,toes,x,bend,skin},z,lift)=>{
+    const sway=step(grounded ? (state.walk||0)*dt : (state.sidle||0)*dt,dt,limbs,({leg,toes,x,bend,skin},z,lift)=>{
       const perch=rest&&!grounded;
       const slope=perch ? (contact?.slope || 0) : 0;
-      const sidestep=perch ? -z*Math.sign(state.sidle||0) : 0;
+      const shift=x<0?state.step?.left:state.step?.right;
+      const sidestep=perch ? shift?.x ?? -z : 0;
+      if(perch && shift)lift=shift.lift;
       if(perch) z=0;
       const fit=perch ? contact?.pad?.(x+sidestep) : null;
       if(fit) z=fit.depth;

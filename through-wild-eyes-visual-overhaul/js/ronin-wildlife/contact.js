@@ -1,4 +1,12 @@
-import { branchSampler, fitPad, seatOffset, roostSeat } from './bark.js?v=d7199a4b1d';
+import {
+  branchSampler,
+  fitPad,
+  seatOffset,
+  shortStance,
+  roostSeat,
+  possumSeat,
+  pawTarget,
+} from './bark.js?v=5d890f3392';
 // Rig coordinates, metres. Read only a snapshot of the contact. No tree,
 // physics or scene references are retained by the animation controller.
 export function contactFrame(site, yaw) {
@@ -74,6 +82,50 @@ export function stepCycle(length, height) {
   };
 }
 
+// Offset in the local branch frame, including when facing the other way.
+// Integrate signed travel. Reversing direction then retraces the same step
+// instead of instantly swapping feet. Forget the phase when support changes.
+const travels = new WeakMap();
+const steps = {
+  cockatoo: [0.126, 0.019],
+  ibis: [0.114, 0.023],
+  kookaburra: [0.073, 0.011],
+  flyingfox: [0.064, 0.011],
+};
+export function branchStep(animal, dt) {
+  const site = animal.site,
+    spec = steps[animal.species.id];
+  if (
+    !spec ||
+    animal.ai ||
+    animal.hop ||
+    !site?.dir ||
+    (animal.state !== 'perch' && animal.state !== 'hang')
+  ) {
+    travels.delete(animal);
+    return null;
+  }
+  const along = animal.along || 0,
+    { x, z } = site.dir;
+  const side = Math.sign(Math.cos(animal.yaw) * x - Math.sin(animal.yaw) * z) || 1;
+  const last = travels.get(animal);
+  if (!last || site !== last.site || last.side !== side || Math.abs(along - last.along) > 0.08) {
+    travels.set(animal, { site, along, side, phase: 0.25, weight: 0 });
+    return null;
+  }
+  const [length, height] = spec;
+  const distance = (along - last.along) * Math.hypot(x, z) * side;
+  last.along = along;
+  last.phase = (last.phase + distance / length) % 1;
+  last.weight = distance ? Math.min(1, last.weight + 18 * dt) : Math.max(0, last.weight - 8 * dt);
+  if (!last.weight) return null;
+  const at = (phase) => ({
+    x: -stride(phase) * length * last.weight,
+    lift: height * last.weight * Math.max(0, -Math.sin(2 * Math.PI * phase)) ** 2,
+  });
+  return { left: at(last.phase), right: at(last.phase + 0.5) };
+}
+
 // Intersect the vertical plane through the branch with its actual bark triangles.
 // Build once per used archetype/site, in unscaled model metres. Cache only
 // small height residuals, never the world, mesh or a list of triangle objects.
@@ -144,7 +196,7 @@ export function barkSupport(animal) {
   const hanging = animal.state === 'hang';
 
   const side = Math.sign(Math.cos(animal.yaw) * site.dir.x - Math.sin(animal.yaw) * site.dir.z) || 1;
-  const along = animal.along || 0;
+  const along = Math.abs(animal.along || 0) < 1e-6 ? 0 : animal.along;
   const isPossum = animal.species.id === 'possum';
   const last = planted.get(animal);
   if (
@@ -155,25 +207,30 @@ export function barkSupport(animal) {
     last.along === along &&
     last.yaw === animal.yaw &&
     last.hanging === hanging &&
-    !isPossum
+    (!isPossum || (last.slope === animal.slope && last.sign === animal.bdir))
   )
     return last.frame;
   const width = animal.species.id === 'cockatoo' ? 0.036 : animal.species.id === 'ibis' ? 0.035 : 0.024;
-  let seat = 0;
-  if (!isPossum && Number.isInteger(local.topIndex)) {
+  let seat = 0,
+    landing,
+    placement;
+  if (Number.isInteger(local.topIndex)) {
     if (
       last?.site === site &&
       last.geometry === geometry &&
       last.scale === scale &&
       last.hanging === hanging
-    )
+    ) {
       seat = last.seat;
-    else {
+      landing = last.landing;
+      placement = last.placement;
+    } else {
       const origin = branchSampler(geometry, local, hanging, scale, 0, 1);
       if (origin) {
         const flat = Math.hypot(site.dir.x, site.dir.z);
-        seat =
-          (hanging ? roostSeat(origin, site.dir.y / flat, true).seat : seatOffset(origin, width)) / flat;
+        if (hanging) landing = roostSeat(origin, site.dir.y / flat, true);
+        if (isPossum) placement = possumSeat(origin, flat, site.r);
+        seat = placement?.seat ?? (landing ? landing.seat : seatOffset(origin, width)) / flat;
       }
     }
   }
@@ -188,13 +245,42 @@ export function barkSupport(animal) {
   );
   if (isPossum) {
     if (sample) {
-      const cos = Math.cos(animal.slope || 0),
-        sin = Math.sin(animal.slope || 0);
+      const slope = animal.slope || 0,
+        cos = Math.cos(slope);
+      frame.bias = placement?.bias || 0;
+      frame.lift = placement?.lift || 0;
+      const cross = frame.bias * (animal.bdir || 1);
+      // Four slots only. The IK solver reuses its target vector so copy
+      // the result before the next leg transforms it to hip coordinates.
+      const feet = [];
+      frame.grasp = (out, x, z, ground) => {
+        const slot = (x > 0 ? 1 : 0) + (z > 0 ? 2 : 0);
+        const prior = feet[slot];
+        if (prior && prior.x === x && prior.z === z && prior.ground === ground) {
+          out.copy(prior.point);
+          return;
+        }
+        pawTarget(sample, slope, cross, frame.lift, out, x, z, ground);
+        if (!along) feet[slot] = { x, z, ground, point: out.clone() };
+      };
+      planted.set(animal, {
+        site,
+        geometry,
+        scale,
+        along,
+        yaw: animal.yaw,
+        hanging,
+        frame,
+        seat,
+        placement,
+        slope: animal.slope,
+        sign: animal.bdir,
+      });
       // A possum travels along -Z rather than straddling the branch axis.
       frame.paw = (x, z, fallback) => {
-        const offset = sample(-z * cos, x);
+        const offset = sample(-z * cos, x + cross);
         if (offset === null) return fallback;
-        const normal = offset * cos;
+        const normal = (offset - frame.lift) * cos;
         return fallback + Math.max(-0.016, Math.min(0.016, normal - fallback));
       };
     }
@@ -202,27 +288,49 @@ export function barkSupport(animal) {
   }
   if (sample) {
     const pads = new Map();
-    let read = sample;
+    const slope = Math.tan(frame.slope);
+    const originLanding = landing;
+    const shift = animal.species.id === 'kookaburra' ? shortStance(sample, slope, width) : 0;
     if (hanging) {
-      frame.depth = roostSeat(sample, Math.tan(frame.slope), false).depth;
-      if (frame.depth) read = (x, z) => sample(x, z + frame.depth);
+      if (landing && !along) {
+        if (side < 0) landing = { left: -landing.right, right: -landing.left, width: landing.width };
+      } else landing = roostSeat(sample, slope, false);
+      frame.width = landing.width;
+      frame.depth = (landing.left + landing.right) * 0.5;
+      frame.trace = sample;
+      frame.tangent = slope;
     }
     frame.pad = (x) => {
       if (!pads.has(x)) {
         if (pads.size >= 4) pads.clear();
-        pads.set(x, fitPad(read, x, site.r, hanging));
+        const z = landing ? (x < 0 ? landing.left : landing.right) : shift;
+        const fit = fitPad(z ? (u, v) => sample(u, v + z) : sample, x, site.r, hanging);
+        if (fit) fit.depth += z;
+        pads.set(x, fit);
       }
       return pads.get(x);
     };
-    planted.set(animal, { site, geometry, scale, along, yaw: animal.yaw, hanging, frame, seat });
+    planted.set(animal, {
+      site,
+      geometry,
+      scale,
+      along,
+      yaw: animal.yaw,
+      hanging,
+      frame,
+      seat,
+      landing: originLanding,
+    });
     frame.bark = (x) => Math.max(-0.012, Math.min(0.012, sample(x, 0) || 0));
     if (hanging) {
-      const a = frame.pad(-0.024),
-        b = frame.pad(0.024);
-      const left = a?.height || 0,
-        right = b?.height || 0;
-      frame.centre = (left + right) * 0.5;
-      frame.slope = Math.atan(Math.tan(frame.slope) + (right - left) / 0.048);
+      const a = frame.pad(-frame.width),
+        b = frame.pad(frame.width);
+      // Move the whole suspended body with the mean bark height. The
+      // differential controls the hind limbs, independent of that shift.
+      const left = a ? sample(-frame.width, a.depth) : 0,
+        right = b ? sample(frame.width, b.depth) : 0;
+      frame.centre = Math.max(-0.032, Math.min(0.032, (left + right) * 0.5));
+      frame.slope = Math.atan(Math.tan(frame.slope) + (right - left) / (2 * frame.width));
       if (a && b) frame.radius = (a.front + b.front + a.rear + b.rear) * 0.25;
     } else {
       // Let the pelvis share the average rise. Only the difference

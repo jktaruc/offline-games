@@ -1,4 +1,4 @@
-import { nestling, smallPrey } from './ronin-wildlife/small-animals.js?v=d7199a4b1d';
+import { nestling, smallPrey } from './ronin-wildlife/small-animals.js?v=5d890f3392';
 // Laughing kookaburras (Phase 7): the prey a kookaburra hunts, the family it lives with, and the neighbours.
 //
 //   PreyField  small animals in open ground near trees (worms, beetles, grasshoppers, skinks). Each one comes out of
@@ -14,9 +14,10 @@ import { nestling, smallPrey } from './ronin-wildlife/small-animals.js?v=d7199a4
 // Gameplay numbers (how long prey shows, how far it darts, territory size) are tuning, documented in
 // docs/WILDLIFE_SIMULATION.md. The behaviours themselves follow the sources in docs/SPECIES_DESIGN.md.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=d7199a4b1d';
-import { makeHollows } from './sites.js?v=d7199a4b1d';
-import { shadowNear } from './perf.js?v=d7199a4b1d';
+import { Animal } from './movement.js?v=5d890f3392';
+import { attachDens } from './ronin-wildlife/den.js?v=5d890f3392';
+import { makeHollows } from './sites.js?v=5d890f3392';
+import { shadowNear } from './perf.js?v=5d890f3392';
 
 const V = THREE.Vector3, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const PREY = {
@@ -149,6 +150,7 @@ function makeNests(env, scene, home, R, seed, exclude) {
   const H = makeHollows(B, scene, home, R, seed, 3, { types: [0, 4], minS: 0.9, gap: 14, first: gums.slice(0, 6), h: [5, 10] }); H.group.name = 'kookaburra-nests';
   const kinds = [{ quality: 'good', size: 1.5, note: 'Deep and roomy, with a dry floor: a good nest hollow.' }, { quality: 'small', size: 0.55, note: 'Far too small: a hole for a rosella, not a kookaburra.' }, { quality: 'taken', size: 1.1, note: 'Taken: a pair of rainbow lorikeets is already nesting in here.' }];
   const order = [1, 0, 2]; H.list.forEach((h, i) => { const k = kinds[order[i % 3]]; Object.assign(h, { nest: true, quality: k.quality, note: k.note, kind: 'hollow' }); const m = H.group.children[2 * i], ri = H.group.children[2 * i + 1]; for (const o of [m, ri]) if (o) o.scale.multiplyScalar(k.size); });
+  attachDens(H,B);
   // the termite nest: a lumpy brown mound on the trunk of another gum, with a burrow entrance in it
   const used = new Set(H.list.map(h => h.tree)), tm = B.treesNear(home.x, home.z, R).filter(ti => { const t = env.trees[ti]; return (t.t === 0 || t.t === 1 || t.t === 4) && !used.has(ti) && ti !== exclude && t.s >= 0.8; })
     .sort((u, v) => Math.abs(Math.hypot(env.trees[u].x - home.x, env.trees[u].z - home.z) - R * 0.45) - Math.abs(Math.hypot(env.trees[v].x - home.x, env.trees[v].z - home.z) - R * 0.45))[0];

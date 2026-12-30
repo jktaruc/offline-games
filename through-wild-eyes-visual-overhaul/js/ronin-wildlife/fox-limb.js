@@ -1,5 +1,103 @@
-import { solveKnee } from './contact.js?v=d7199a4b1d';
+import { solveKnee } from './contact.js?v=5d890f3392';
 const { sin, cos, PI, min, max } = Math;
+
+// Match the existing five strips of 13 cross sections per foot. Store the
+// offsets, never the sampler, in the replay. Poses can share this immutable
+// block until the next change of support.
+const count = 5 * 21 + 3;
+const roosts = new WeakMap();
+export function clawProfile(frame, step) {
+  if (!frame?.trace) return null;
+  if (!step && roosts.has(frame)) return roosts.get(frame);
+  const result = new Float32Array(count * 2);
+  const slope = max(-0.74, min(0.74, frame.slope));
+  const radius = min(0.045, max(0.012, frame.radius));
+  const delta = Math.tan(slope) - frame.tangent;
+  for (let side = -1; side <= 1; side += 2) {
+    const base = side < 0 ? 0 : count;
+    const change = side < 0 ? step?.left : step?.right;
+    const foot = frame.width * side + (change?.x || 0);
+    result[base + 2] = change?.lift || 0;
+    result[base + 1] = foot - 0.024 * side;
+    const pad = frame.pad(foot);
+    if (!pad) {
+      // One foot can reach a gap while stepping. Keep that leg moving
+      // and curve its free toes instead of zeroing both feet.
+      for (let d = -2; d <= 2; d++)
+        for (let i = 0; i < 10; i++) {
+          const theta = (i * min(3.5, (0.059 - 0.003 * d * d) / radius)) / 9;
+          const ring = base + 4 + (d + 2) * 21 + i * 2;
+          result[ring] = radius - (radius + 0.0017) * cos(theta);
+          result[ring + 1] = (radius + 0.0017) * sin(theta);
+        }
+      continue;
+    }
+    result[base] = pad.depth - frame.depth;
+    for (let d = -2; d <= 2; d++) {
+      const x = foot + min(0.0053, Math.abs(foot) * 0.245) * d;
+      const angle = min(3.5, (0.059 - 0.003 * d * d) / radius);
+      const start = base + 4 + (d + 2) * 21;
+      // On a knife edge a digit may have to meet the branch a few
+      // millimetres sooner or later than its neighbours.
+      let shift = 0,
+        score = Infinity;
+      for (const dz of [0, 0.003, -0.003, 0.006, -0.006, 0.009, -0.009, 0.012, -0.012]) {
+        const height = frame.trace(x, pad.depth + dz);
+        if (height === null) continue;
+        const error = Math.abs(height - frame.centre - x * delta);
+        const cost = max(0, error - 0.009) + 0.28 * Math.abs(dz);
+        if (cost < score) {
+          score = cost;
+          shift = dz;
+        }
+        if (!score) break;
+      }
+      result[start - 1] = shift;
+      const segment = ((radius + 0.0017) * angle) / 9;
+      let previous = 0,
+        reach = 0;
+      for (let i = 0; i < 10; i++) {
+        const theta = (i * angle) / 9;
+        const r = 0.0033 - (0.0016 * (i + 3)) / 12;
+        let hook = i === 0 ? 0 : reach + segment * cos(theta - angle / 18);
+        let rise = i === 0 ? -0.0028 : previous + (segment * sin(theta - angle / 18)) / cos(slope);
+        // Roll the inside surface of the tube along the underside.
+        // If the branch is flatter than the arc, extend the digit rather
+        // than curling back through the wood.
+        for (let pass = 0; pass < 2; pass++) {
+          let limit = Infinity;
+          const z = pad.depth + shift - hook;
+          for (let j = 0; j < 5; j++) {
+            const u = (j * 2 * PI) / 5;
+            const lateral = x + r * cos(u),
+              radial = r * sin(u);
+            const h = frame.trace(lateral, z - radial * sin(theta));
+            if (h === null) continue;
+            limit = min(limit, h - frame.centre - lateral * delta + (radial * cos(theta)) / cos(slope));
+          }
+          if (!Number.isFinite(limit)) break;
+          const permitted = limit - 0.00016;
+          if (i === 0) {
+            rise = max(-0.017, min(0.014, permitted));
+            break;
+          }
+          if (rise <= permitted) break;
+          rise = max(previous - segment * 0.93, permitted);
+          if (pass === 0) {
+            const height = (rise - previous) * cos(slope);
+            hook = reach + Math.sqrt(max(0, segment * segment - height * height));
+          }
+        }
+        result[start + 2 * i] = rise;
+        result[start + 2 * i + 1] = hook;
+        previous = rise;
+        reach = hook;
+      }
+    }
+  }
+  if (!step) roosts.set(frame, result);
+  return result;
+}
 
 // Bat hind limbs rotate outwards. Bind the furred shank to the same ankle
 // as the plagiopatagium. Store local sections once in the wing's vertex buffer.
@@ -23,13 +121,18 @@ export function hindLimb(kit, holder, start, side) {
       return [0, 0, 0, null, null, t < 0.7 ? 0.96 : 1.44];
     });
   }
-  function update(attr, fold, walk, slope, radius, offset, lift) {
+  function update(attr, fold, walk, slope, radius, offset, lift, profile) {
+    const base = side < 0 ? 0 : count;
     const grip = fold * (1 - walk);
-    const angle = side * slope;
     ankle.set(
-      side * (0.041 - 0.017 * grip + 0.02 * walk),
-      -0.012 + 0.012 * grip - 0.053 * walk + lift,
-      0.048 + 0.016 * grip + (0.024 * Math.tan(angle)) / 0.84 - 0.038 * walk + offset,
+      side * (0.041 - 0.017 * grip + 0.02 * walk) + grip * (profile?.[base + 1] || 0),
+      -0.012 + 0.012 * grip - 0.053 * walk + lift - grip * (profile?.[base] || 0),
+      0.048 +
+        0.016 * grip +
+        ((0.024 * side + grip * (profile?.[base + 1] || 0)) * Math.tan(slope)) / 0.84 -
+        0.038 * walk +
+        offset -
+        (grip * (profile?.[base + 2] || 0)) / 0.84,
     );
     solveKnee(hip, knee, ankle, side, 0.077);
     for (let i = 0; i < weights.length; i++) {
@@ -51,18 +154,29 @@ export function hindLimb(kit, holder, start, side) {
         // longitudinal axis is scaled by .84 on the parent thorax.
         const reach = 0.059 - 0.003 * digit * digit;
         const theta = max(0, (t - 0.25) / 0.75) * min(3.5, reach / radius);
-        const fan = 0.0053 * digit * min(1, t * 4);
-        const hook = (radius + 0.0017) * sin(theta);
+        const fan =
+          (profile ? min(0.0053, (0.024 + side * profile[base + 1]) * 0.245) : 0.0053) *
+          digit *
+          min(1, t * 4);
+        const toe = base + 4 + (digit + 2) * 21;
+        const ring = toe + 2 * max(0, Math.round(t * 12) - 3);
+        const hook = profile ? profile[ring + 1] : (radius + 0.0017) * sin(theta);
         // Rotate the entire claw arc about the axis of an inclined branch.
-        const approach = min(1,t*4);
-        const arc = radius - (radius+.0017+y)*cos(theta);
-        const rise = .02124*approach + (radius+(arc-radius)/cos(slope))*approach;
+        const approach = min(1, t * 4);
+        const arc = radius - (radius + 0.0017 + y) * cos(theta);
+        // A traced underside already includes the inclined intercept.
+        // Only a cylindrical gauge still needs its radius offset.
+        const bend = profile
+          ? profile[ring] - (y * cos(theta)) / cos(slope)
+          : radius + (arc - radius) / cos(slope);
+        const rise = (0.02124 + bend) * approach;
         attr.setXYZ(
           start + i,
           ankle.x + x + fan,
           ankle.y +
             y * (1 - grip) +
-            grip * (hook + y * cos(theta)) -
+            grip *
+              (hook + y * (profile ? sin(theta) : cos(theta)) - (profile ? profile[toe - 1] * approach : 0)) -
             walk * (0.009 * sin(PI * t) + 0.003 * t),
           ankle.z +
             (1 - grip) * t * (0.029 - 0.066 * walk) +

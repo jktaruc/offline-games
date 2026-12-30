@@ -1,12 +1,13 @@
 // Chapter toolkit: sets up places, companions and events for Life Story chapters, and cleans them up afterwards.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=d7199a4b1d';
-import { CAMP } from './ambient.js?v=d7199a4b1d';
-import { makeHollows } from './sites.js?v=d7199a4b1d';
-import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=d7199a4b1d';
-import { makeFlyingFox } from './models/flyingfox.js?v=d7199a4b1d';
-import { Ducklings, waterNear } from './ducks.js?v=d7199a4b1d';
-import { huntPerchesNear } from './kookaburras.js?v=d7199a4b1d';
+import { SPECIES } from './species.js?v=5d890f3392';
+import { CAMP } from './ambient.js?v=5d890f3392';
+import { attachDens } from './ronin-wildlife/den.js?v=5d890f3392';
+import { makeHollows } from './sites.js?v=5d890f3392';
+import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=5d890f3392';
+import { makeFlyingFox } from './models/flyingfox.js?v=5d890f3392';
+import { Ducklings, waterNear } from './ducks.js?v=5d890f3392';
+import { huntPerchesNear } from './kookaburras.js?v=5d890f3392';
 
 const V = THREE.Vector3;
 export const FLOCK_HOME = { x: 290, z: 236 };
@@ -59,7 +60,8 @@ export class Kit {
   newPatch() { const g = this.g; this.patch2 = g.res.nearest(g.animal.pos, 'cockatoo', n => n.kind === 'lawn' && Math.hypot(n.x - this.patch.x, n.z - this.patch.z) > 100); if (this.patch2) this.patch2.found = true; }
   nesting() {
     const g = this.g; g.flock.reset({ ...FLOCK_HOME }); g.placeAtStart(g.animal, { x: 300, z: 244, h: 12 });
-    this.hollows = makeHollows(this.env.branches, g.scene, FLOCK_HOME, 320, 4242 + g.replay, 10); this.track(this.hollows);
+    this.hollows = makeHollows(this.env.branches, g.scene, FLOCK_HOME, 320, 4242 + g.replay, 10);
+    attachDens(this.hollows,this.env.branches); this.track(this.hollows);
   }
   nearestHollow() { const a = this.g.animal; let best = null, bd = 1e9; for (const h of this.hollows?.list || []) { if (!h.found) continue; const d = h.top.distanceTo(a.pos); if (d < bd) { bd = d; best = h; } } return best ? best.entrance : null; }
   revealHollows(range) { const a = this.g.animal, out = []; for (const h of this.hollows?.list || []) { if (h.top.distanceTo(a.pos) < range) { h.found = true; out.push({ x: h.entrance.x, y: h.entrance.y + 0.3, z: h.entrance.z, kind: 'hollow', label: 'Hollow' }); } } return out; }

@@ -3,7 +3,7 @@
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 const V = T.Vector3;
-export function denAnchor(geometry, tree, entrance, yaw) {
+export function denAnchor(geometry, tree, entrance, yaw, allowFront = false) {
   if (!geometry?.index || !tree) return null;
   const p = geometry.attributes.position,
     indices = geometry.index.array;
@@ -32,17 +32,20 @@ export function denAnchor(geometry, tree, entrance, yaw) {
     tri.c.applyMatrix4(relative);
     tri.closestPointToPoint(target, hit);
     const cost = hit.length() + Math.max(0, hit.z + 0.1) * 3 + Math.max(0, hit.y) * 0.25;
-    if (cost < score && hit.z < 0.01) {
+    if (cost < score && (allowFront || hit.z < 0.01)) {
       score = cost;
-      best = { point: hit.clone(), face: i };
+      const point = tri.getMidpoint(new V());
+      point.lerp(hit, Math.max(0, 1 - 0.024 / Math.max(1e-6, point.distanceTo(hit))));
+      best = { point, face: i, normal: tri.getNormal(new V()) };
     }
   }
+  if (!best && !allowFront) return denAnchor(geometry, tree, entrance, yaw, true);
   return best;
 }
 
 // Loft a weathered rim into a widening broken bough. The final section
 // crosses the selected bark triangle. Keep the original dark cavity disk.
-function collar(anchor) {
+function collar(anchor, faceNormal) {
   const n = 20,
     xyz = [],
     colors = [],
@@ -54,7 +57,9 @@ function collar(anchor) {
   const depth = end.length(),
     axis = end.clone().normalize();
   if (depth < 0.001) axis.set(0, 0, -1);
-  const back = anchor.clone().addScaledVector(axis, 0.06);
+  // Close against the selected face itself. A narrow trunk end can fit
+  // entirely inside the last ring, especially on a simplified mesh.
+  const back = anchor.clone().addScaledVector(axis, 0.045);
   const side = new V(1, 0, 0).applyQuaternion(new T.Quaternion().setFromUnitVectors(new V(0, 0, -1), axis));
   const up = new V().crossVectors(side, axis);
   const layers = [
@@ -66,7 +71,8 @@ function collar(anchor) {
     [0.38, 0.124, 0.157, 0, 1],
     [0.78, 0.143, 0.178, 0, 0.96],
     [1, 0.161, 0.185, 0, 0.85],
-    [1.05, 0.001, 0.001, 0, 0.44],
+    [1, 0.026, 0.026, 0, 0.64],
+    [1, 0, 0, 0, 0.44],
   ];
   for (let j = 0; j < layers.length; j++) {
     const [t, w, h, z, l] = layers[j];
@@ -83,13 +89,23 @@ function collar(anchor) {
         .addScaledVector(u, Math.cos(a) * scale * w)
         .addScaledVector(v, Math.sin(a) * scale * h);
       if (j && j < 4) vertex.z += 0.012 * ridges;
+      if (j === layers.length - 1) vertex.copy(anchor).addScaledVector(faceNormal, -0.018);
+      // The last small ring and its centre straddle the bark normal.
+      // This joins the wood even when the rest of the collar encloses a tip.
+      if (j === layers.length - 2)
+        vertex
+          .copy(anchor)
+          .addScaledVector(faceNormal, 0.018)
+          .addScaledVector(side, (Math.cos(a) - 1) * w)
+          .addScaledVector(up, Math.sin(a) * h);
       xyz.push(vertex.x, vertex.y, vertex.z);
       const tone = l * (0.9 + 0.085 * ridges);
       colors.push(tone, tone * (j < 3 ? 0.68 : 0.95), tone * (j < 3 ? 0.47 : 0.88));
       uv.push(i / n, 0.038 * j + t * depth * 0.58);
       if (j && i) {
         const k = j * (n + 1) + i;
-        idx.push(k - n - 2, k - 1, k, k - n - 2, k, k - n - 1);
+        if (j < layers.length - 1) idx.push(k - n - 2, k - 1, k);
+        idx.push(k - n - 2, k, k - n - 1);
       }
     }
   }
@@ -114,13 +130,21 @@ function collar(anchor) {
 }
 export function attachDens(dens, branches) {
   const built = [],
+    swaps = [],
     maps = new Map();
   for (const [i, site] of dens.list.entries()) {
     const tree = branches.trees[site.tree];
-    const anchor = denAnchor(branches.bark?.[site.type], tree, site.entrance, site.yaw);
+    const bark = branches.bark?.[site.type];
+    const anchor = denAnchor(bark, tree, site.entrance, site.yaw);
     if (!anchor) continue;
     const rim = dens.group.children[2 * i + 1];
-    const map = branches.W?.trees?.meshes?.[site.type]?.[0]?.bark?.material?.map || null;
+    // The two meshes can diverge by more than a metre at a fork.
+    // Fit the back of each collar independently, sharing its entrance.
+    const levels = branches.W?.trees?.meshes?.[site.type];
+    const low = levels?.[1]?.bark;
+    const far = low?.geometry !== bark && denAnchor(low?.geometry, tree, site.entrance, site.yaw);
+    const map = levels?.[0]?.bark?.material?.map || null;
+    const size = rim.scale.z;
     if (!maps.has(map))
       maps.set(
         map,
@@ -133,10 +157,33 @@ export function attachDens(dens, branches) {
       );
     rim.material = maps.get(map);
     rim.position.copy(site.entrance);
-    rim.scale.setScalar(1);
-    rim.geometry = collar(anchor.point);
+    rim.scale.setScalar(size);
+    rim.geometry = collar(anchor.point.divideScalar(size), anchor.normal);
     built.push(rim.geometry);
+    if (far && low.instanceMatrix) {
+      const coarse = collar(far.point.divideScalar(size), far.normal);
+      built.push(coarse);
+      swaps.push({ tree, low, rim, coarse, fine: rim.geometry, version: -1 });
+    }
   }
+  // Observe actual instance membership, including capacity fallbacks.
+  // A stationary tree batch costs just a version check.
+  if (swaps.length)
+    dens.updateBark = () => {
+      for (const row of swaps) {
+        const { tree, low, rim } = row;
+        const { version, array } = low.instanceMatrix;
+        if (version === row.version) continue;
+        row.version = version;
+        rim.geometry = row.fine;
+        for (let k = 0; k < low.count * 16; k += 16) {
+          if (Math.abs(array[k + 12] - tree.x) < 0.001 && Math.abs(array[k + 14] - tree.z) < 0.001) {
+            rim.geometry = row.coarse;
+            break;
+          }
+        }
+      }
+    };
   const dispose = dens.dispose.bind(dens);
   dens.dispose = () => {
     built.forEach((geo) => geo.dispose());

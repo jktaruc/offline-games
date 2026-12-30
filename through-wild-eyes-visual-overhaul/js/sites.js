@@ -118,5 +118,5 @@ export function makeHollows(bi, scene, centre, R, seed, max = 12, opts = {}) {
       yaw: Math.atan2(out_.x, out_.z), height: h, found: false });
   }
   scene.add(grp);
-  return { list: out, group: grp, dispose() { scene.remove(grp); } };
+  return { list: out, group: grp, dispose() { scene.remove(grp); geo.dispose(); rg.dispose(); mat.dispose(); rim.dispose(); } };
 }

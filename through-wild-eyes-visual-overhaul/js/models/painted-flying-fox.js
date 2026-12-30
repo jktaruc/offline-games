@@ -1,6 +1,6 @@
-import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=d7199a4b1d";
-import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=d7199a4b1d";
-import { wildlifeMesh } from "./coat.js?v=d7199a4b1d";
+import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=5d890f3392";
+import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=5d890f3392";
+import { wildlifeMesh } from "./coat.js?v=5d890f3392";
 // The skull is lofted along its long axis. The extra rings around the nose,
 // brow and jaws keep the profile and reveal a narrow snout in front view.
 function foxFace(kit, head, young, companion) {
@@ -289,11 +289,13 @@ function foxWing(kit, spine, s, companion) {
     }
     pts.push(world(limb.hip), world(limb.knee), world(limb.knee), world(limb.ankle));
   }
-  function flex(state) {
+  let lastClaws = null;
+  function flex(state, claws) {
     const [beat, bank, stroke, phase, fold, walk, slope, radius, offset, lift, groom, brake, dive] =
       state;
     // A quiet roost or glide needs no membrane upload or normal rebuild.
-    let changed = false;
+    let changed = lastClaws !== claws;
+    lastClaws = claws;
     for (let i = 0; i < previous.length; i++) {
       if (i === 3 && !stroke) continue;
       // Positive reach only unwraps the left wing. Preserve the last
@@ -326,6 +328,7 @@ function foxWing(kit, spine, s, companion) {
       radius,
       s * offset,
       max(0, s * lift) * 0.022,
+      claws,
     );
     const groomSide = s === -1 ? max(0, groom) * (1 - walk) : 0;
     const cup = max(0, -groom) * (1 - walk) * (s === -1 ? 1 : 0.79);
@@ -439,8 +442,8 @@ export function flyingFox(scene, young = false, companion = false) {
   spine.scale.z = 0.84;
   head.scale.z /= 0.84;
   const express = faceControls(head, lids, spine, kit.material, companion);
-  const motion = foxMotion(root, spine, head, young, express, (state) => {
-    for (const wing of wings) wing.flex(state);
+  const motion = foxMotion(root, spine, head, young, express, (state, claws) => {
+    for (const wing of wings) wing.flex(state, claws);
   });
   return {
     root,

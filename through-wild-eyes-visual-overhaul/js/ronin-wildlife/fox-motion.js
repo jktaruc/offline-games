@@ -1,4 +1,5 @@
-import { stride } from './contact.js?v=d7199a4b1d';
+import { clawProfile } from './fox-limb.js?v=5d890f3392';
+import { stride } from './contact.js?v=5d890f3392';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
@@ -30,8 +31,10 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     look = 0,
     twitch = 0;
   const state = new Float32Array(18);
-  function apply(frame) {
-    bend(frame);
+  let claws=null;
+  function apply(frame,profile=null) {
+    claws=profile;
+    bend(frame,profile);
     expression(frame[13], frame[14], frame[15], frame[16], frame[17]);
   }
   function pose(s) {
@@ -98,6 +101,14 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     slope = damp(slope, grip ? max(-0.74, min(0.74, grip.slope)) : 0, 16, dt);
     heading = damp(heading, grip ? grip.heading : 0, 14, dt);
     radius = damp(radius, grip ? min(0.045, max(0.012, grip.radius)) : 0.02, 14, dt);
+    // Snap the last fraction of a millimetre before the silent-vertex
+    // threshold so a replay rebuilds the exact resting membrane.
+    if(grip && hang){
+      const angle=max(-.74,min(.74,grip.slope));
+      const r=min(.045,max(.012,grip.radius));
+      if(Math.abs(slope-angle)<.0001)slope=angle;
+      if(Math.abs(radius-r)<.0001)radius=r;
+    }
     // Keep the feet fixed. Head and rib cage move at the other end of the chain.
     const lateral=(grip?.depth||0)*suspended;
     spine.position.set(
@@ -149,8 +160,8 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     state[15] = (0.65 + 0.35 * nibble) * meal + 0.44 * groom * nibble;
     state[16] = breath;
     state[17] = min(1, (s.wind || 0) * 0.18 + air * 0.68) * (0.58 + 0.42 * sin(t * 9 + beat));
-    apply(state);
+    apply(state,clawProfile(grip,s.step));
     return beat;
   }
-  return { pose, captureBend: () => state.slice(), showBend: apply };
+  return { pose, captureClaws: () => claws, captureBend: () => state.slice(), showBend: apply };
 }

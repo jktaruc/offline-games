@@ -89,26 +89,26 @@ export function digits(mesh, start, kind, centre = 0) {
 
 // Fit the ankle and feathered thigh independently. A whole-leg roll on a
 // steep branch would move the top of an ibis leg outside the body.
-export function perchLeg(leg, kind, contact, dt) {
+export function perchLeg(leg, kind, contact, dt, step) {
   const { knee, bend } = leg.userData;
   const ibis = kind === 'ibis',
-    x = leg.position.x;
+    base = leg.userData.restX ?? leg.position.x,
+    shift = base < 0 ? step?.left : step?.right,
+    lift = shift?.lift || 0,
+    x = base + (shift?.x || 0);
   const surface = contact.pad?.(x);
   const rise =
     x * Math.tan(contact.slope || 0) + (surface?.height ?? contact.bark?.(x) ?? 0) - (contact.lift || 0);
-  const y = clamp(rise, ibis ? -0.034 : -0.016, ibis ? 0.038 : 0.018);
+  const y = clamp(rise, ibis ? -0.034 : -0.016, ibis ? 0.038 : 0.018) + lift;
   const shin = ibis ? 0.15 : 0.032,
     thigh = ibis ? 0.14 : 0.021;
   const z = surface?.depth || 0,
     up = (ibis ? 0.257 : 0.05) - y;
   const height = clamp(hypot(up, z), abs(thigh - shin) + 0.0001, shin + thigh - 0.0001);
   const pitch =
-    atan2(-z, up) +
-    acos(clamp((height * height + shin * shin - thigh * thigh) / (2 * height * shin), -1, 1));
+    atan2(-z, up) + acos(clamp((height * height + shin * shin - thigh * thigh) / (2 * height * shin), -1, 1));
   leg.position.set(x, y, z);
   leg.rotation.x = pitch;
-  knee.rotation.x = -acos(
-    clamp((height * height - shin * shin - thigh * thigh) / (2 * shin * thigh), -1, 1),
-  );
-  bend(contact, surface, pitch, dt);
+  knee.rotation.x = -acos(clamp((height * height - shin * shin - thigh * thigh) / (2 * shin * thigh), -1, 1));
+  bend(contact, surface, pitch, dt, 1 - min(1, lift / (ibis ? 0.023 : 0.011)));
 }
