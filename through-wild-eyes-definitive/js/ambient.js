@@ -6,9 +6,11 @@
 //          (utility.js: needs, personality, threats, weather); stories steer the whole flock with modes (forage, follow,
 //          roost). They update less often when far from the camera and are hidden beyond 250 m.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=d5a7978029';
-import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=d5a7978029';
-import { shadowNear } from './perf.js?v=d5a7978029';
+import { Animal } from './movement.js?v=6364cf90ec';
+import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=6364cf90ec';
+import { shadowNear } from './perf.js?v=6364cf90ec';
+
+import { roostDetail } from './ronin-wildlife/roost.js?v=6364cf90ec';
 
 export const CAMP = { x: 372, z: -472, r: 80 };       // riverside camp, north-east corner of the park (approximate centre)
 
@@ -36,15 +38,26 @@ export class Camp {
     // spread the colony over the camp, denser towards its centre (2–4 bats share a busy branch, as in a real camp)
     const w = sites.map(o => Math.exp(-Math.hypot(o.bottom.x - CAMP.x, o.bottom.z - CAMP.z) / 35) * (o.height > 4 ? 1 : 0.2)), W = w.reduce((x, y) => x + y, 0);
     const pickSite = () => { let r = rnd() * W; for (let i = 0; i < sites.length; i++) { r -= w[i]; if (r <= 0) return sites[i]; } return sites[sites.length - 1]; };
-    for (let i = 0; i < N; i++) { const s = pickSite(), a = (rnd() - 0.5) * 1.2; p.copy(s.bottom).addScaledVector(s.dir, a); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28); sc.setScalar(0.85 + rnd() * 0.3); m.compose(p, q, sc); this.roost.setMatrixAt(i, m); }
+    for (let i = 0; i < N; i++) { const s = pickSite(), a = (rnd() - 0.5) * 1.2; p.copy(s.bottom).addScaledVector(s.dir, a); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-s.dir.z, s.dir.x) + (rnd()<.5 ? 0 : Math.PI)); sc.setScalar(0.85 + rnd() * 0.3); m.compose(p, q, sc); this.roost.setMatrixAt(i, m); }
     this.N = N; scene.add(this.roost);
+    this.detail = roostDetail(scene, this.roost, N, maxBats <= 160 ? 4 : 10);
     // fly-out stream
-    const P = [0, 0, 0.22, -0.05, 0, -0.05, 0.05, 0, -0.05, 0.04, 0, 0.06, 0.5, 0, -0.04, 0.04, 0, -0.12, 0.04, 0, -0.12, 0.5, 0, -0.04, 0.32, 0, -0.2,
-      -0.04, 0, 0.06, -0.04, 0, -0.12, -0.5, 0, -0.04, -0.04, 0, -0.12, -0.32, 0, -0.2, -0.5, 0, -0.04];
+    // Hand-wing outline with a distinct thumb, scalloped interdigital
+    // margins and free legs. Positive Z faces along the stream.
+    const P = [];
+    for (const side of [-1, 1]) {
+      const edge = [[0,.167],[.034,.104],[.158,.076],[.252,.14],[.264,.113],
+        [.525,.014],[.442,-.009],[.399,-.066],[.322,-.049],[.233,-.114],
+        [.129,-.084],[.044,-.159],[0,-.134],[0,.167]];
+      for (let i = 1; i < edge.length; i++) {
+        const [x,z] = edge[i-1], [u,v] = edge[i];
+        P.push(side*.034,.017,.022, side*x,0,z, side*u,0,v);
+      }
+    }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.computeVertexNormals();
     const fm = new THREE.MeshBasicMaterial({ color: 0x15110f, side: THREE.DoubleSide }); this.uT = { value: 0 };
     fm.onBeforeCompile = sh => { sh.uniforms.uT = this.uT; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n float ph = instanceMatrix[3][0] * 0.37 + instanceMatrix[3][2] * 0.21; transformed.y += sin(uT * 17.0 + ph) * abs(position.x) * 0.7;'); };
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n float ph = instanceMatrix[3][0] * 0.37 + instanceMatrix[3][2] * 0.21; float span = abs(position.x); float beat = uT*17.0+ph; float tip = smoothstep(.18,.5,span); transformed.y += sin(beat-tip*.54)*span*.68; transformed.z -= tip*.055*max(0.,cos(beat));'); };
     fm.customProgramCacheKey = () => 'twe-flock';
     this.flyM = new THREE.InstancedMesh(fg, fm, 120); this.flyM.frustumCulled = false; this.flyM.count = 0; scene.add(this.flyM);
     this.fly = Array.from({ length: 120 }, () => ({ on: false, p: new THREE.Vector3(), d: new THREE.Vector3(), yaw: 0, sp: 7, alt: 40 }));
@@ -96,7 +109,7 @@ export class Camp {
       b.p.x += -Math.sin(b.yaw) * b.sp * dt; b.p.z += -Math.cos(b.yaw) * b.sp * dt; b.p.y += (ground + alt - b.p.y) * Math.min(1, dt * (b.dip ? 1.2 : 0.5));
       e.set(0, b.yaw + Math.PI, Math.sin(this.t + b.alt) * 0.25, 'YXZ'); q.setFromEuler(e); m.compose(b.p, q, sc); this.flyM.setMatrixAt(n++, m); }
     this.flyM.count = n; this.flyM.instanceMatrix.needsUpdate = true;
-    this.roost.count = Math.max(1, this.N - Math.round(this.active * 2.5));
+    this.detail.update(focus, Math.max(0, this.N - Math.round(this.active * 2.5)), this.t);
     // camp chatter when the listener is close
     const dc = Math.hypot(focus.x - CAMP.x, focus.z - CAMP.z);
     if (voices && dc < 200 && (this.chat = (this.chat ?? 0) - dt) < 0) { this.chat = 0.3 + Math.random() * (night > 0.5 ? 2.5 : 1.0); voices.chatter(Math.random() * 1.6 - 0.8, (1 - dc / 200) * (night > 0.5 ? 0.6 : 1)); }

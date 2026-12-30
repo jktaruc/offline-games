@@ -1,6 +1,6 @@
-import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=d5a7978029";
-import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=d5a7978029";
-import { wildlifeMesh } from "./coat.js?v=d5a7978029";
+import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=6364cf90ec";
+import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=6364cf90ec";
+import { wildlifeMesh } from "./coat.js?v=6364cf90ec";
 // The skull is lofted along its long axis. The extra rings around the nose,
 // brow and jaws keep the profile and reveal a narrow snout in front view.
 function foxFace(kit, head, young, companion) {
@@ -363,12 +363,25 @@ export function flyingFox(scene, young = false, companion = false) {
     const a = i * 2.399963,
       k = 0.103 + (((43 * i) % 289) / 289) * 0.52;
     grid(spine, 3, 2, 0xaa5621, 1.25, (t, u) => {
-      const b = a + (u - 0.5) * (0.17 - 0.16 * t) - 0.091 * t * cos(i);
-      const p = fur(k + (0.072 + 0.036 * sin(i * 7)) * t, b);
-      const h = 0.0001 + t * (0.0044 + 0.0027 * sin(i * 3.6));
+      const b = a + (u - 0.5) * (0.15 - 0.149 * t) - 0.091 * t * cos(i);
+      const p = fur(k + (0.058 + 0.025 * sin(i * 7)) * t, b);
+      const h = 0.0001 + t * (0.0036 + 0.0019 * sin(i * 3.6));
       p[0] += h * cos(b);
       p[1] += h * sin(b);
       p[5] *= 0.87 + 0.54 * t;
+      return p;
+    });
+  }
+  if (!companion) for (let i = 0; i < 113; i++) {
+    const a = i * 2.39996;
+    grid(spine, 2, 1, 0x785244, 1.25, (t,u) => {
+      const b = a + (u - .5) * .078 * (1 - t);
+      const p = fur(.12 + .039 * sin(4.3 * i) + .065*t, b);
+      p[0] += cos(a) * (.0002 + .003*t);
+      p[1] += sin(a) * (.0002 + .003*t);
+      p[3] = 1030 + 54*sin(a) + 20*t;
+      p[4] = 338 + 46*t + 14*sin(i);
+      p[5] = .69 + .28*t;
       return p;
     });
   }

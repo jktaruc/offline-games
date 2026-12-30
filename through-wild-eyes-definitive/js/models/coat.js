@@ -14,6 +14,7 @@ function animalMaterial(scene) {
     atlas: { value: flat },
     ready: { value: 0 },
     furDrift: { value: 0 },
+    colonyTime: { value: 0 },
     sunDirection: { value: new T.Vector3(63, 78, -40) },
     directLight: { value: 1 },
     skyPhase: { value: scene.userData.skyPhase || 0 },
@@ -40,7 +41,7 @@ function animalMaterial(scene) {
     vertexColors: true,
     vertexShader: `
     attribute vec3 surface;
-    uniform float furDrift;
+    uniform float furDrift, colonyTime;
     varying vec3 n,v,paint,info,crown;
     varying vec2 coord;
     void main(){
@@ -53,6 +54,11 @@ function animalMaterial(scene) {
       }
       vec3 direction=normal;
       #ifdef USE_INSTANCING
+        // A resting cluster breathes and sways independently below fixed toes.
+        float phase=dot(instanceMatrix[3].xz,vec2(.81,2.3));
+        float lower=smoothstep(.05,.31,-local.y);
+        local.xz*=1.+.012*lower*sin(phase+2.4*colonyTime);
+        local.x+=.006*lower*sin(phase+colonyTime*1.12);
         local=instanceMatrix*local;
         direction=mat3(instanceMatrix)*direction;
       #endif
@@ -64,7 +70,7 @@ function animalMaterial(scene) {
       coord=uv;
       // A second UV projection on the skull avoids stretching the profile
       // across the brow. Stay clear of the painted pupil and ear.
-      crown=vec3((951.+position.z*1270.)/1254.,1.-(275.+position.x*960.)/1254.,
+      crown=vec3((962.+position.z*2010.+position.x*460.)/1254.,1.-(272.+position.x*844.+position.z*320.)/1254.,
         surface.z==1.125 ? smoothstep(.006,.023,position.y) : 0.);
       gl_Position=projectionMatrix*point;
     }`,
@@ -103,7 +109,7 @@ function animalMaterial(scene) {
         st.y=mix((1008.+.22*d.y)/1254.,st.y,smoothstep(520.,1050.,dot(d,d)));
       }
       vec3 photo=texture2D(atlas,st).rgb;
-      if(crown.z>0.) photo=mix(photo,texture2D(atlas,crown.xy).rgb,crown.z*.91);
+      if(crown.z>0.) photo=mix(photo,texture2D(atlas,crown.xy).rgb,crown.z*.74);
       float useMap=ready*info.x;
       vec3 base=mix(paint,photo*photo, useMap)*info.y;
       float kind=info.z;

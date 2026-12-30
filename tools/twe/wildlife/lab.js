@@ -118,7 +118,8 @@ function make(build, id) {
       scene,
       1,
     );
-    const root = id === 'colony' ? camp.roost : camp.flyM;
+    const root = id === 'colony' ? (camp.detail?.near || camp.roost) : camp.flyM;
+    if (camp.detail) scene.remove(camp.detail.near);
     scene.remove(camp.roost, camp.flyM);
     root.count = 1;
     root.setMatrixAt(0, new T.Matrix4());
@@ -127,6 +128,7 @@ function make(build, id) {
       root,
       pose: (s) => {
         camp.uT.value = s.time;
+        if (camp.detail) scene.userData.coat.uniforms.colonyTime.value = s.time;
       },
     };
   } else if (id === 'dog') {
