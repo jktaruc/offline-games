@@ -7,7 +7,7 @@ const dir = process.env.SHOTS || '../veg',
   name = process.argv[2] || 'after';
 const url =
   (process.env.RONIN_URL || 'http://localhost:8770') +
-  '/through-wild-eyes-definitive/?q=' +
+  '/through-wild-eyes-vegetation/?q=' +
   quality +
   '&species=ibis&autostart=1';
 (async () => {
@@ -76,6 +76,14 @@ const url =
             a = g.animal,
             gl = r.getContext(),
             pix = new Uint8Array(4);
+          const sites = {
+            path: [418.36, 219.17, 420.87, 237.56, 1.27],
+            bank: [275, 84, 267.6, 70.5, 0.85],
+            roots: [108.04, 169.82, 109.6, 168.26, 0.34],
+          };
+          const site = sites[view];
+          if (site) a.placeOnGround(site[0], site[1], 0);
+          else a.placeOnGround(111.4, 172.8, 0.34);
           const mode = ['first', 'aerial'].includes(view) ? view : 'third';
           g.rig.pos = null;
           g.rig.set(mode);
@@ -91,6 +99,13 @@ const url =
             cam.position.set(x, y + (view === 'ground' ? 0.38 : 1.15), z);
             if (view === 'ground') cam.lookAt(109.1, y + 0.45, 167.3);
             else cam.lookAt(108.9, y + 8, 166);
+          }
+          if (site) {
+            const [x, z, tx, tz, eye] = site,
+              y = Math.max(w.waterLevel, w.H(x, z));
+            a.model.root.visible = false;
+            cam.position.set(x, y + eye, z);
+            cam.lookAt(tx, y + (view === 'roots' ? 0.06 : eye + 0.2), tz);
           }
           cam.updateProjectionMatrix();
           cam.updateMatrixWorld();
@@ -110,6 +125,8 @@ const url =
           const ms = times.reduce((x, y) => x + y) / times.length;
           return {
             camera: cam.position.toArray(),
+            heading: cam.quaternion.toArray(),
+            treeLevels: { ...w.trees.stats },
             times,
             ms: Math.round(ms),
             fps: +(1000 / ms).toFixed(2),

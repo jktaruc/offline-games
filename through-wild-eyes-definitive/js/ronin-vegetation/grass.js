@@ -90,7 +90,7 @@ function blades(T, kind, n, segments) {
 }
 
 export function grassLayers(T, profile, wind) {
-  const m = new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true, roughness: 1 });
+  const m = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true });
   addMotion(m, wind, profile, 0.27);
   const count = Math.ceil(profile.radius ** 2 * profile.density * 2.6);
   const low = profile.simple;
@@ -151,15 +151,19 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
     const i = m.count++;
     q.setFromAxisAngle(up, a.rot);
     if (debris) {
-      const e = 0.09;
-      normal
-        .set(
-          field.height(a.x - e, a.z) - field.height(a.x + e, a.z),
-          2 * e,
-          field.height(a.x, a.z - e) - field.height(a.x, a.z + e),
-        )
-        .normalize();
-      q.premultiply(tilt.setFromUnitVectors(up, normal));
+      // A site's slope is invariant while its tile is resident.
+      if (!a.tilt) {
+        const e = 0.09;
+        normal
+          .set(
+            field.height(a.x - e, a.z) - field.height(a.x + e, a.z),
+            2 * e,
+            field.height(a.x, a.z - e) - field.height(a.x, a.z + e),
+          )
+          .normalize();
+        a.tilt = tilt.setFromUnitVectors(up, normal).clone();
+      }
+      q.premultiply(a.tilt);
     }
     const foot = debris ? (layer === 'litter' ? 0.009 : 0.004) : -0.014;
     const w = a.w * weight;
@@ -228,9 +232,10 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
     chunks.sort((a, b) => a.d - b.d);
     for (const chunk of chunks)
       for (const item of chunk.items) {
-        const d = Math.hypot(item.x - pos.x, item.z - pos.z);
+        const d2 = (item.x - pos.x) ** 2 + (item.z - pos.z) ** 2;
         const end = radius * (0.61 + 0.39 * item.lod);
-        if (d >= end) continue;
+        if (d2 >= end * end) continue;
+        const d = Math.sqrt(d2);
         put(item, d, clamp((end - d) / Math.min(3, end * 0.27)));
       }
     for (const [key, m] of Object.entries(batches)) {

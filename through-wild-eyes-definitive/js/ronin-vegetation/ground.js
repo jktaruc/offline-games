@@ -38,7 +38,29 @@ export function groundLight(T, map, materials, profile, wind) {
   const det = texture(T, profile.card, thatch);
   det.wrapS = det.wrapT = T.RepeatWrapping;
   const restore = [];
-  for (const [material, fine] of materials) {
+  for (const [surface, fine] of materials) {
+    // Matte ground on mobile still receives directional shadows and normal
+    // detail, but doesn't sample a glossy environment map at every pixel.
+    const original = surface.material;
+    const material =
+      profile.wind < 1
+        ? new T.MeshLambertMaterial({
+            map: original.map,
+            normalMap: original.normalMap,
+            normalScale: original.normalScale,
+            polygonOffset: original.polygonOffset,
+            polygonOffsetFactor: original.polygonOffsetFactor,
+            polygonOffsetUnits: original.polygonOffsetUnits,
+          })
+        : original;
+    if (material !== original) {
+      surface.material = material;
+      material.onBeforeCompile = original.onBeforeCompile;
+      restore.push(() => {
+        surface.material = original;
+        material.dispose();
+      });
+    }
     const compile = material.onBeforeCompile,
       previousKey = material.customProgramCacheKey;
     restore.push(() => {

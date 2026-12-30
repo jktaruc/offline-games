@@ -51,6 +51,10 @@ const url =
           b = tile(field, preset, 22, 34);
         ensure(a.length > 5 && JSON.stringify(a) === JSON.stringify(b), 'unstable seeds');
       }
+      // Rebuild a reference index from the restored terrain at teardown.
+      // At each camera angle retain only the set of submitted quad origins.
+      const grids = ['terrain-slice', 'terrain-park'].map((name) => W.scene.getObjectByName(name).geometry);
+      const snapshots = [];
       const counts = {},
         visited = new Set();
       let maxError = 0,
@@ -100,6 +104,30 @@ const url =
       );
       ensure(camp > 0 && contacts > 3000, 'missing park coverage');
       move(...near);
+      for (const [dx, dy, dz] of [
+        [0, 0, -1],
+        [0, 0, 1],
+        [-1, -0.1, -1],
+        [1, -0.1, 1],
+        [0, -1, 0],
+        [0, 1, 0],
+      ]) {
+        cam.lookAt(cam.position.x + dx, cam.position.y + dy, cam.position.z + dz);
+        cam.updateMatrixWorld();
+        v.update(cam, true, 1, true);
+        ensure(v.stats.terrain >= 0 && v.stats.terrain < v.stats.unclipped, 'terrain not reduced');
+        for (const geo of grids) {
+          const seen = new Set();
+          for (let k = 0; k < geo.drawRange.count; k += 6) seen.add(geo.index.array[k]);
+          ensure(seen.size * 6 === geo.drawRange.count, 'duplicate terrain');
+          snapshots.push({
+            geo,
+            seen,
+            matrix: cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse),
+          });
+        }
+      }
+      move(...near);
       const full = v.stats.tiles;
       v.update(cam, true, 0.6, true);
       ensure(v.stats.tiles <= full, 'adaptive detail');
@@ -131,6 +159,30 @@ const url =
       const after = { ...r.info.memory };
       ensure(after.textures === before.textures && after.geometries === before.geometries, 'resource growth');
       v.dispose();
+      let vertices = 0;
+      for (const { geo, seen, matrix } of snapshots) {
+        const p = geo.attributes.position,
+          point = cam.position.clone(),
+          inside = new Uint8Array(p.count);
+        ensure(geo.drawRange.count >= geo.index.count, 'draw range not restored');
+        for (let j = 0; j < p.count; j++) {
+          point.fromBufferAttribute(p, j).applyMatrix4(matrix);
+          inside[j] = Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) <= 1;
+          vertices += inside[j];
+        }
+        const index = geo.index.array;
+        for (let j = 0; j < index.length; j += 6) {
+          const a = index[j],
+            b = index[j + 1];
+          ensure(
+            (!j || a > index[j - 6]) && index[j + 2] === a + 1 && index[j + 5] === b + 1,
+            'corrupt restored indices',
+          );
+          if (inside[a] || inside[a + 1] || inside[b] || inside[b + 1])
+            ensure(seen.has(a), 'visible terrain culled');
+        }
+      }
+      ensure(vertices > 0, 'no visible vertices');
       const disposed = { ...r.info.memory };
       ensure(
         !v.group.parent && disposed.geometries < after.geometries && disposed.textures < after.textures,
@@ -149,6 +201,7 @@ const url =
         'cache prefix',
       );
       return {
+        vertices,
         contacts,
         counts,
         camp,

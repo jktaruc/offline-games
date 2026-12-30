@@ -136,10 +136,24 @@ export function prepareCanopy(T, trees, profile, wind) {
 
   // Each mesh pair shares one material across near and middle distance.
   trees.meshes.forEach(([hi], type) => {
-    const leaf = hi.leaves.material,
-      trunk = hi.bark.material;
     if (!hi.cap) return;
+    const trunk = hi.bark.material,
+      original = hi.leaves.material;
+    const leaf = new T.MeshLambertMaterial({
+      map: original.map,
+      color: original.color,
+      alphaTest: original.alphaTest,
+      side: original.side,
+      alphaToCoverage: original.alphaToCoverage,
+    });
+    leaf.onBeforeCompile = original.onBeforeCompile;
+    for (const level of trees.meshes[type]) level.leaves.material = leaf;
+    restore.push(() => {
+      for (const level of trees.meshes[type]) level.leaves.material = original;
+      leaf.dispose();
+    });
     const map = texture(T, profile.card, (c) => spray(c, SPECIES[type].leaf, random(940 + type)));
+    if (profile.wind < 1) map.anisotropy = 1;
     owned.push(map);
     for (const mat of [leaf, trunk]) {
       const foliage = mat === leaf,
@@ -159,7 +173,6 @@ export function prepareCanopy(T, trees, profile, wind) {
       if (foliage) {
         mat.map = map;
         mat.alphaTest = 0.285;
-        mat.roughness = 0.91;
       }
       mat.onBeforeCompile = (shader) => {
         compile(shader);
@@ -199,10 +212,6 @@ export function prepareCanopy(T, trees, profile, wind) {
           );
         } else {
           shader.uniforms.rvBark = { value: bark };
-          // Low already has the loader's anchored wind.
-          const travel = profile.simple
-            ? '0.'
-            : `rvWind(ip.xz+position.xz*.27)*heightRatio*heightRatio*${(0.16 * profile.wind).toFixed(3)}`;
           shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nvarying vec3 vWood;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\n vWood=position;');

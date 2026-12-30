@@ -152,12 +152,11 @@ export function herbs(T, profile, wind) {
       map.repeat.y = -1;
       map.offset.y = 1;
     }
-    const mat = new T.MeshStandardMaterial({
+    const mat = new T.MeshLambertMaterial({
       map,
       alphaTest: 0.33,
       vertexColors: true,
       side: T.DoubleSide,
-      roughness: 1,
     });
     addMotion(mat, wind, profile, 0.14);
     layers[key] = [fans(T, shrub, profile.simple), mat, cap];
