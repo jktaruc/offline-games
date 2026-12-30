@@ -138,7 +138,7 @@ function contactShade(T, profile) {
   map.minFilter = map.magFilter = T.LinearFilter;
   map.needsUpdate = true;
   const box = new T.Vector3(0, 0, 1 / (size * step));
-  function rebuild(pos, batches) {
+  function rebuild(pos, batches, limbs) {
     box.x = (Math.round(pos.x / step) - size / 2) * step;
     box.y = (Math.round(pos.z / step) - size / 2) * step;
     bytes.fill(0);
@@ -163,16 +163,22 @@ function contactShade(T, profile) {
         const radius = (fade * Math.hypot(data[k], data[k + 2]) * (herb ? 1.03 : 0.76)) / step;
         if (radius < 0.7) continue;
         const power = herb ? 196 : key === 'stone' ? 224 : 108;
-        // Leave a black border so clamp-to-edge is neutral off the patch.
-        for (let j = Math.max(1, Math.ceil(y - radius)); j <= y + radius && j < size - 1; j++) {
-          for (let q = Math.max(1, Math.ceil(x - radius)); q <= x + radius && q < size - 1; q++) {
-            const w = 1 - ((x - q) ** 2 + (y - j) ** 2) / (radius * radius);
-            if (w > 0) bytes[j * size + q] = Math.max(bytes[j * size + q], power * w * w);
-          }
-        }
+        stamp(x, y, radius, power);
       }
     }
+    for (const path of limbs || [])
+      for (const [x, , z, r] of path)
+        stamp((x - box.x) / step - 0.5, (z - box.y) / step - 0.5, (0.13 + 2.3 * r) / step, 202);
     map.needsUpdate = true;
+  }
+  function stamp(x, y, radius, power) {
+    // Leave a black border so clamp-to-edge is neutral off the patch.
+    for (let j = Math.max(1, Math.ceil(y - radius)); j <= y + radius && j < size - 1; j++) {
+      for (let q = Math.max(1, Math.ceil(x - radius)); q <= x + radius && q < size - 1; q++) {
+        const w = 1 - ((x - q) ** 2 + (y - j) ** 2) / (radius * radius);
+        if (w > 0) bytes[j * size + q] = Math.max(bytes[j * size + q], power * w * w);
+      }
+    }
   }
   return {
     map,

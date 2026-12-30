@@ -275,6 +275,7 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     const foot = debris ? (layer === 'litter' ? 0.009 : 0.004) : -0.014;
     const range = m.geometry.attributes.rvRange;
     if (range) range.setX(i, end);
+    if (layer === 'shrub') m.geometry.attributes.rvRush.setX(i, a.bank || a.shade < 0.34 ? 1 : 0);
     const weight = range ? 1 : clamp((end - d) / Math.min(3, end * 0.27));
     const w = a.w * weight;
     p.set(a.x, a.y + foot, a.z);
@@ -373,7 +374,12 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
       m.visible = m.count > 0;
       stats[key] = m.count;
       if (!m.count) continue;
-      for (const attr of [m.instanceMatrix, m.instanceColor, m.geometry.attributes.rvRange]) {
+      for (const attr of [
+        m.instanceMatrix,
+        m.instanceColor,
+        m.geometry.attributes.rvRange,
+        m.geometry.attributes.rvRush,
+      ]) {
         if (!attr) continue;
         attr.clearUpdateRanges();
         attr.addUpdateRange(0, m.count * attr.itemSize);
@@ -382,7 +388,8 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     }
     stats.tiles = tiles.size;
     detail?.update(camera);
-    contact?.rebuild(pos, batches);
+    stats.limbs = detail?.limbs?.length || 0;
+    contact?.rebuild(pos, batches, detail?.limbs);
     stats.rebuildMs = +(performance.now() - start).toFixed(2);
   }
   return {

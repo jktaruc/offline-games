@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { thinSprays, atlasBounds } from '../../through-wild-eyes-definitive/js/ronin-vegetation/crowns.js';
+import { fallenLimb, addLimb } from '../../through-wild-eyes-definitive/js/ronin-vegetation/deadwood.js';
 import { terrainVisibility } from '../../through-wild-eyes-definitive/js/ronin-vegetation/visibility.js';
 import {
   canopyLight,
@@ -14,6 +15,36 @@ import {
   moistureGrid,
   moisture,
 } from '../../through-wild-eyes-definitive/js/ronin-vegetation/field.js';
+
+{
+  const map = {
+    x0: 100,
+    z0: 160,
+    width: 20,
+    height: 20,
+    zones: new Uint8Array(400).fill(1),
+    shade: new Uint8Array(400).fill(181),
+  };
+  const field = { map, height: (x, z) => x * 0.04 + z * 0.02, water: 0 };
+  const tree = { x: 109.4, z: 168, t: 4, s: 1 };
+  const path = fallenLimb(field, tree);
+  assert.ok(path.length > 6);
+  assert.deepEqual(path, fallenLimb(field, tree));
+  const pieces = [];
+  addLimb(path, pieces);
+  assert.ok(pieces.length >= 4 && pieces.every(([row]) => row.every((pt) => pt.every(Number.isFinite))));
+  for (const [x, y, z, w] of path) assert.ok(y - w < field.height(x, z) && y > field.height(x, z));
+  const [x, , z] = path[1];
+  assert.equal(fallenLimb({ ...field, water: 12 }, tree), null);
+  assert.equal(fallenLimb({ ...field, height: (x) => x * 9 }, tree), null);
+  assert.equal(
+    fallenLimb({ ...field, mask: (u, v) => [0, Math.hypot(u - x, v - z) < 0.05 ? 1 : 0, 0] }, tree),
+    null,
+  );
+  map.zones.fill(0);
+  assert.equal(fallenLimb(field, tree), null);
+  console.log('Fallen limbs follow sloping ground and respect water, paths and exclusion zones');
+}
 
 // Dense crown LOD drops only redundant pairs of crossed cards. Host
 // triangles, positions and normals must stay available for disposal.

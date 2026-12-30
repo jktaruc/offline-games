@@ -1,3 +1,4 @@
+import { fallenLimb, addLimb } from './deadwood.js';
 import { lightPatch, stableShadows } from './skylight.js';
 import { random, SPECIES } from './field.js';
 import { texture, leaflet, spray } from './foliage.js';
@@ -129,7 +130,7 @@ function tubes(T, sections) {
     uv = [],
     idx = [],
     colors = [];
-  for (const [path, sides] of sections) {
+  for (const [path, sides, kind] of sections) {
     path.forEach(([x, y, z, r], i) => {
       const a = path[Math.max(0, i - 1)],
         b = path[Math.min(path.length - 1, i + 1)];
@@ -142,8 +143,11 @@ function tubes(T, sections) {
         p.addScaledVector(side, Math.cos(ang) * r).addScaledVector(top, Math.sin(ang) * r);
         const k = pts.length / 3;
         pts.push(p.x, p.y, p.z);
-        uv.push(j / sides, i * 0.42);
-        const v = 0.34 + 0.51 * Math.max(0, Math.sin(ang));
+        uv.push(j / sides, i * (kind === 'wood' ? 0.25 : 0.42));
+        const v =
+          kind === 'peel'
+            ? 1.35
+            : (kind === 'wood' ? 0.36 : 0.34) + (kind === 'wood' ? 0.71 : 0.51) * Math.max(0, Math.sin(ang));
         colors.push(v, 0.96 * v, 0.88 * v);
         if (i && j) {
           const u = k - sides - 1;
@@ -163,12 +167,38 @@ function tubes(T, sections) {
   geo.computeVertexNormals();
   return geo;
 }
+// A leafy stem and a fan of strap leaves share the shrub texture. The
+// second half is used by the rush-like growth on damp sites.
+function groundCover(ctx) {
+  ctx.save();
+  ctx.scale(0.5, 1);
+  ctx.beginPath();
+  ctx.rect(0, 0, 512, 512);
+  ctx.clip();
+  spray(ctx, 'narrow', random(351));
+  ctx.restore();
+  const r = random(4521);
+  for (let i = 0; i < 31; i++) {
+    const side = r() * 2 - 1;
+    const x = 384 + side * 42,
+      y = 232 + r() * 260 - side * side * 106;
+    const end = 384 + side * (70 + 44 * r());
+    ctx.fillStyle = 'hsl(' + (55 + 37 * r()) + ', 26%, ' + (28 + 29 * r()) + '%)';
+    ctx.beginPath();
+    ctx.moveTo(x - 3, 0);
+    ctx.quadraticCurveTo(x - 9, y * 0.92, end, y);
+    ctx.quadraticCurveTo(x + 10, y * 0.85, x + 3, 0);
+    ctx.fill();
+    if (i % 7 === 0) leaflet(ctx, end, y, side * 7, 17, 2, 2, '#c8a966');
+  }
+}
+
 export function herbs(T, profile, wind, light) {
   const cap = Math.ceil(profile.radius ** 2 * profile.herbs * 1.5),
     layers = {};
   for (const key of profile.simple ? ['fern'] : ['fern', 'shrub']) {
     const shrub = key === 'shrub';
-    const map = texture(T, profile.card, shrub ? (ctx) => spray(ctx, 'narrow', random(351)) : frond);
+    const map = texture(T, profile.card, shrub ? groundCover : frond);
     if (profile.mobile) map.anisotropy = 1;
     if (shrub) {
       map.repeat.y = -1;
@@ -186,9 +216,19 @@ export function herbs(T, profile, wind, light) {
       compile(shader);
       stableShadows(T, shader, profile);
       lightPatch(shader, light, 'fern');
+      if (shrub)
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute float rvRush;')
+          .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv.x=(vMapUv.x+rvRush)*.5;');
     };
-    mat.customProgramCacheKey = () => 'ronin-frond-' + profile.wind;
-    layers[key] = [fans(T, shrub, profile.simple), mat, cap];
+    mat.customProgramCacheKey = () => 'ronin-' + key + '-' + profile.wind;
+    const geometry = fans(T, shrub, profile.simple);
+    if (shrub)
+      geometry.setAttribute(
+        'rvRush',
+        new T.InstancedBufferAttribute(new Uint8Array(cap), 1).setUsage(T.DynamicDrawUsage),
+      );
+    layers[key] = [geometry, mat, cap];
   }
   const n = Math.ceil(profile.radius ** 2 * profile.debris * 1.45);
   const leaf = new T.PlaneGeometry(1, 1);
@@ -250,10 +290,10 @@ export function roots(T, scene, trees, field, profile, bark, light) {
       '#include <map_fragment>',
       `
     vec4 barkPatch=texture2D(map,vMapUv);
-    vec4 speck=texture2D(map,vMapUv*vec2(2.0,3.));
-    float moss=smoothstep(.39,.64,barkPatch.a+.26*(speck.a-.5));
+    vec4 speck=texture2D(map,vMapUv*vec2(3.0,1.85));
+    float moss=smoothstep(.44,.71,barkPatch.a+.43*(speck.a-.5));
     vec3 mossColor=vec3(.115,.172,.043)*(.44+speck.g*2.78);
-    diffuseColor.rgb*=mix(barkPatch.rgb,mossColor,moss);`,
+    diffuseColor.rgb*=mix(barkPatch.rgb*(.65+speck.r),mossColor,moss);`,
     );
     stableShadows(T, shader, profile);
     lightPatch(shader, light, 'roots');
@@ -284,6 +324,7 @@ export function roots(T, scene, trees, field, profile, bark, light) {
   let last = '';
   return {
     mesh,
+    limbs: [],
     update(camera) {
       const col = Math.floor(camera.position.x / 5),
         row = Math.floor(camera.position.z / 5);
@@ -293,8 +334,14 @@ export function roots(T, scene, trees, field, profile, bark, light) {
       if (key === last) return;
       last = key;
       const sections = [];
+      this.limbs.length = 0;
       for (const tree of nearby(x, z)) {
         if ((tree.x - x) ** 2 + (tree.z - z) ** 2 > reach ** 2) continue;
+        const limb = !profile.simple && fallenLimb(field, tree);
+        if (limb) {
+          this.limbs.push(limb);
+          addLimb(limb, sections);
+        }
         const r = random(Math.floor(tree.x * 411 + tree.z * 107)),
           w = SPECIES[tree.t].radius * tree.s;
         const n = profile.simple ? 3 : tree.t === 2 ? 9 : 6;
