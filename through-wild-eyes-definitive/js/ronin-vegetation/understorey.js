@@ -1,6 +1,6 @@
-import { random, SPECIES } from './field.js';
-import { texture, leaflet, spray } from './foliage.js';
-import { addMotion } from './grass.js';
+import { random, SPECIES } from './field.js?v=cbc1dc0bcc';
+import { texture, leaflet, spray } from './foliage.js?v=cbc1dc0bcc';
+import { addMotion } from './grass.js?v=cbc1dc0bcc';
 
 function frond(ctx) {
   const r = random(290);
@@ -212,6 +212,13 @@ export function roots(T, scene, trees, field, profile, bark) {
   mesh.name = 'Exposed roots';
   mesh.receiveShadow = true;
   scene.add(mesh);
+  // A moving camera only visits a small neighbourhood of the park.
+  const cells = new Map(), side = profile.radius + 4;
+  for (const tree of trees) {
+    const key = Math.floor(tree.x / side) + ',' + Math.floor(tree.z / side);
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(tree);
+  }
   let last = '';
   return {
     mesh,
@@ -221,32 +228,36 @@ export function roots(T, scene, trees, field, profile, bark) {
       if (key === last) return;
       last = key;
       const sections = [];
-      for (const tree of trees) {
-        if ((tree.x - x) ** 2 + (tree.z - z) ** 2 > (profile.radius + 4) ** 2) continue;
-        const r = random(Math.floor(tree.x * 411 + tree.z * 107)),
-          w = SPECIES[tree.t].radius * tree.s;
-        const n = profile.simple ? 3 : tree.t === 2 ? 9 : 6;
-        for (let k = 0; k < n; k++) {
-          const path = [],
-            a = k * 2.4 + r() * 0.57,
-            len = w * (2.5 + 1.6 * r());
-          for (let i = 0; i <= 5; i++) {
-            const t = i / 5,
-              ang = a + r() * 0.24;
-            const u = tree.x + Math.sin(ang) * len * t,
-              v = tree.z + Math.cos(ang) * len * t;
-            const y = field.height(u, v);
-            if (!Number.isFinite(y) || y < field.water) break;
-            path.push([u, y + w * (0.96 * (1 - t) ** 6 - 0.045), v, w * (0.54 * (1 - t) ** 2 + 0.04)]);
+      const cx = Math.floor(x / side), cz = Math.floor(z / side);
+      for (let i = cx - 1; i <= cx + 1; i++)
+        for (let j = cz - 1; j <= cz + 1; j++)
+          for (const tree of cells.get(i + ',' + j) || []) {
+            if ((tree.x - x) ** 2 + (tree.z - z) ** 2 > (profile.radius + 4) ** 2) continue;
+            const r = random(Math.floor(tree.x * 411 + tree.z * 107)),
+              w = SPECIES[tree.t].radius * tree.s;
+            const n = profile.simple ? 3 : tree.t === 2 ? 9 : 6;
+            for (let k = 0; k < n; k++) {
+              const path = [],
+                a = k * 2.4 + r() * 0.57,
+                len = w * (2.5 + 1.6 * r());
+              for (let i = 0; i <= 5; i++) {
+                const t = i / 5,
+                  ang = a + r() * 0.24;
+                const u = tree.x + Math.sin(ang) * len * t,
+                  v = tree.z + Math.cos(ang) * len * t;
+                const y = field.height(u, v);
+                if (!Number.isFinite(y) || y < field.water) break;
+                path.push([u, y + w * (0.96 * (1 - t) ** 6 - 0.045), v, w * (0.54 * (1 - t) ** 2 + 0.04)]);
+              }
+              if (path.length >= 2) sections.push([path, 6]);
+            }
           }
-          if (path.length >= 2) sections.push([path, 6]);
-        }
-      }
       mesh.geometry.dispose();
       mesh.geometry = tubes(T, sections);
       mesh.visible = !!sections.length;
     },
     dispose() {
+      cells.clear();
       mesh.removeFromParent();
       mesh.geometry.dispose();
       mat.dispose();

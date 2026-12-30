@@ -1,11 +1,13 @@
-import { SIZE, tile, random, clamp } from './field.js';
+import { SIZE, tile, random, clamp } from './field.js?v=cbc1dc0bcc';
 
 // Shared travelling gust. World position gives coherent gusts, local offsets
 // keep adjacent blade tips and branchlets from moving in lockstep.
 export const gust = `
 uniform float rvTime, rvStrength;
+uniform vec2 rvDirection;
+uniform vec4 rvContact;
 float rvWind(vec2 p){
-  float phase=dot(p,vec2(.29,.18));
+  float phase=dot(p,rvDirection)*.34;
   float front=sin(phase*.33-rvTime*.74)+.26*sin(dot(p,vec2(.51,-.24))-.42*rvTime);
   return rvStrength*(.28*sin(phase-1.43*rvTime)+.13*sin(phase*1.63-2.1*rvTime)+.72*smoothstep(.86,1.24,front));
 }`;
@@ -13,6 +15,8 @@ float rvWind(vec2 p){
 export function addMotion(mat, wind, profile, scale) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.rvTime = wind.time;
+    shader.uniforms.rvDirection = wind.direction;
+    shader.uniforms.rvContact = wind.contact;
     shader.uniforms.rvStrength = wind.strength;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + gust)
@@ -25,10 +29,17 @@ export function addMotion(mat, wind, profile, scale) {
         float t=uv.y;
         float wave=rvWind(base.xz);
         float leaf=sin(rvTime*3.7+dot(base.xz,vec2(2.3,1.4))+position.x*3.8+position.z*4.);
-        vec2 displacement=vec2(wave+.105*rvStrength*leaf,wave*.55);
+        vec2 displacement=wave*rvDirection+.105*rvStrength*leaf*vec2(.38,.92);
+        vec3 away=base-rvContact.xyz;
+        float r2=rvContact.w*rvContact.w;
+        float touch=1.-smoothstep(.015,r2+.016,dot(away,away));
+        // Push the tips aside, leaving the roots and collision surface fixed.
+        vec2 bend=away.xz*inversesqrt(.0025+dot(away.xz,away.xz))*touch;
+        transformed.y*=1.-.36*t*t*touch;
+        displacement=displacement*${(scale * profile.wind).toFixed(3)}+.86*bend;
         // Rotate the wind into local coordinates without affecting the base.
         transformed.xz+=vec2(dot(normalize(instanceMatrix[0].xz),displacement),
-                             dot(normalize(instanceMatrix[2].xz),displacement))*t*t*${(scale * profile.wind).toFixed(3)};
+                             dot(normalize(instanceMatrix[2].xz),displacement))*t*t;
       `,
       );
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -173,7 +184,7 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
   }
   const last = new T.Vector3(1e6, 0, 0),
     dir = new T.Quaternion();
-  let previous = -1;
+  let previous = -1, lastFov, lastAspect;
   function update(camera, visible = true, scale = 1, force = false) {
     const pos = camera.position;
     group.visible = visible;
@@ -185,6 +196,7 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
     scale = Math.max(0.6, Math.min(1, scale));
     if (
       !force &&
+      lastAspect === camera.aspect && Math.abs(lastFov - camera.fov) < 2 &&
       Math.abs(previous - scale) < 0.04 &&
       last.distanceToSquared(pos) < 0.36 &&
       Math.abs(dir.dot(camera.quaternion)) > 0.996
@@ -194,6 +206,8 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
     last.copy(pos);
     dir.copy(camera.quaternion);
     previous = scale;
+    lastFov = camera.fov;
+    lastAspect = camera.aspect;
     const radius = profile.radius * scale,
       ri = Math.ceil(radius / SIZE),
       cx = Math.floor(pos.x / SIZE),
@@ -231,6 +245,12 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
         const d = Math.hypot(item.x - pos.x, item.z - pos.z);
         const end = radius * (0.61 + 0.39 * item.lod);
         if (d >= end) continue;
+        // A five-metre tile can straddle the viewer. Reject its off-screen
+        // instances before touching the GPU buffers. Include the movement
+        // and turn thresholds above, plus a swept bound for the plant.
+        bounds.center.set(item.x, item.y + item.h * .5, item.z);
+        bounds.radius = .62 + .18 * d + 2 * item.h;
+        if (!frustum.intersectsSphere(bounds)) continue;
         put(item, d, clamp((end - d) / Math.min(3, end * 0.27)));
       }
     for (const [key, m] of Object.entries(batches)) {

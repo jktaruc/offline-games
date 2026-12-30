@@ -1,5 +1,5 @@
-import { random, SPECIES } from './field.js';
-import { gust } from './grass.js';
+import { random, SPECIES } from './field.js?v=cbc1dc0bcc';
+import { gust } from './grass.js?v=cbc1dc0bcc';
 
 // Authored botanical silhouettes. Canvas art and mip levels are created once.
 export function texture(T, size, paint) {
@@ -135,12 +135,19 @@ export function prepareCanopy(T, trees, profile, wind) {
   });
 
   // Each mesh pair shares one material across near and middle distance.
+  const cards = new Map();
   trees.meshes.forEach(([hi], type) => {
     const leaf = hi.leaves.material,
       trunk = hi.bark.material;
     if (!hi.cap) return;
-    const map = texture(T, profile.card, (c) => spray(c, SPECIES[type].leaf, random(940 + type)));
-    owned.push(map);
+    // Gums share a card. Instance rotation and crown variation stay independent.
+    const shape = SPECIES[type].leaf;
+    if (!cards.has(shape)) {
+      const card = texture(T, profile.card, (c) => spray(c, shape, random(940 + type)));
+      cards.set(shape, card);
+      owned.push(card);
+    }
+    const map = cards.get(shape);
     for (const mat of [leaf, trunk]) {
       const foliage = mat === leaf,
         compile = mat.onBeforeCompile,
@@ -165,29 +172,35 @@ export function prepareCanopy(T, trees, profile, wind) {
         compile(shader);
         shader.uniforms.rvTime = wind.time;
         shader.uniforms.rvStrength = wind.strength;
-        // Low already has the loader's anchored wind.
+        shader.uniforms.rvDirection = wind.direction;
+        shader.uniforms.rvContact = wind.contact;
+        // Replace the park's local-axis trunk sway, keeping its leaf flutter,
+        // crown lighting and camera fade. Transform one wind field into each
+        // tree's local axes. The nearest wood stays on the indexed grip sites.
         const travel = profile.simple
-          ? '0.'
-          : `rvWind(ip.xz+position.xz*.27)*heightRatio*heightRatio*${(0.16 * profile.wind).toFixed(3)}`;
+          ? 'rvStrength*.64*sin(rvTime*.9-dot(ip.xz,rvDirection)*.13)'
+          : 'rvWind(ip.xz+position.xz*.27)';
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', '#include <common>\n' + gust)
           .replace(
             'float hgt =',
             `float heightRatio=clamp((position.y-1.6)*.061,0.,1.);
-          float extra=${travel};
-          transformed.xz+=vec2(extra,.43*extra);
-          float hgt =`,
-          );
-        if (foliage) {
-          shader.vertexShader = shader.vertexShader.replace(
-            'float hgt =',
-            `
+            vec3 delta=(instanceMatrix*vec4(position,1.)).xyz-rvContact.xyz;
+            float d2=dot(delta,delta);
+            float swayWeight=smoothstep(.49,6.25,d2);
+            vec2 drift=rvDirection*(${travel})*heightRatio*heightRatio*swayWeight*${foliage ? '.47' : '.24'};
+            ${foliage ? `
             float variation=sin(ip.x*.74+ip.z*.5);
             vCrown *= .97+.16*variation;
             transformed.xz*=1.+.052*variation*heightRatio;
             transformed.y+=.105*heightRatio*sin(dot(position.xz,vec2(.9,.77))+variation);
-            float hgt =`,
+            float brush=1.-smoothstep(0.,1.4+rvContact.w,d2);
+            drift+=delta.xz*brush*.34;` : ''}
+            transformed.xz+=vec2(dot(instanceMatrix[0].xz,drift),
+                                 dot(instanceMatrix[2].xz,drift))/dot(instanceMatrix[0].xz,instanceMatrix[0].xz);
+            float hgt = 0. *`,
           );
+        if (foliage) {
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <opaque_fragment>',
             `
@@ -199,10 +212,6 @@ export function prepareCanopy(T, trees, profile, wind) {
           );
         } else {
           shader.uniforms.rvBark = { value: bark };
-          // Low already has the loader's anchored wind.
-          const travel = profile.simple
-            ? '0.'
-            : `rvWind(ip.xz+position.xz*.27)*heightRatio*heightRatio*${(0.16 * profile.wind).toFixed(3)}`;
           shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nvarying vec3 vWood;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\n vWood=position;');

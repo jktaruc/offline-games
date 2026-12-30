@@ -10,9 +10,9 @@
 // (measured from the tree models: `leapPairs`). The player's den is put on such a tree, so the story's canopy crossing
 // starts next to home.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=0e8e4e532d';
-import { makeHollows } from './sites.js?v=0e8e4e532d';
-import { shadowNear } from './perf.js?v=0e8e4e532d';
+import { Animal } from './movement.js?v=cbc1dc0bcc';
+import { makeHollows } from './sites.js?v=cbc1dc0bcc';
+import { shadowNear } from './perf.js?v=cbc1dc0bcc';
 
 const V = THREE.Vector3;
 const sitesOf = (env, ti, minR = 0.02) => { const n = env.branches.local[env.trees[ti].t].length, o = []; for (let i = 0; i < n; i++) { const s = env.branches.site(ti, i); if (s && s.r >= minR) o.push(s); } return o; };

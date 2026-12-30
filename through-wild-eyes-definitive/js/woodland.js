@@ -1,11 +1,11 @@
 // Parramatta adapter. The generator has no references to gameplay or the park loader.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wind } from '../../parramatta-park-v3/js/vegetation.js';
-import { PRESETS, habitat, gridSampler } from './ronin-vegetation/field.js';
-import { groundLight } from './ronin-vegetation/ground.js';
-import { herbs, roots } from './ronin-vegetation/understorey.js';
-import { prepareCanopy } from './ronin-vegetation/foliage.js';
-import { grassLayers, scatter } from './ronin-vegetation/grass.js';
+import { habitatContact } from './habitat-contact.js?v=cbc1dc0bcc';
+import { PRESETS, habitat, gridSampler } from './ronin-vegetation/field.js?v=cbc1dc0bcc';
+import { groundLight } from './ronin-vegetation/ground.js?v=cbc1dc0bcc';
+import { herbs, roots } from './ronin-vegetation/understorey.js?v=cbc1dc0bcc';
+import { prepareCanopy } from './ronin-vegetation/foliage.js?v=cbc1dc0bcc';
+import { grassLayers, scatter } from './ronin-vegetation/grass.js?v=cbc1dc0bcc';
 
 export function woodland(W) {
   const {
@@ -33,6 +33,7 @@ export function woodland(W) {
     water: [...V1.water, ...F.river],
     trees: trees.list,
   });
+  const { flow: wind, follow } = habitatContact(W);
   const field = { map, height, water: W.waterLevel, mask: W.splat };
   const releaseLight = groundLight(
     THREE,
@@ -50,6 +51,8 @@ export function woodland(W) {
   const system = scatter(THREE, { scene, field, profile, layers, detail });
   return {
     ...system,
+    follow,
+    flow: wind,
     field,
     profile,
     dispose() {

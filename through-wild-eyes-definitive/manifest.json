@@ -1,5 +1,5 @@
 {
- "build": "0e8e4e532d",
+ "build": "cbc1dc0bcc",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -12,6 +12,7 @@
   "js/dynamic.js",
   "js/ecology.js",
   "js/game.js",
+  "js/habitat-contact.js",
   "js/hud.js",
   "js/humans.js",
   "js/ibises.js",
@@ -44,6 +45,11 @@
   "js/resources.js",
   "js/riverfront-data.js",
   "js/riverfront.js",
+  "js/ronin-vegetation/field.js",
+  "js/ronin-vegetation/foliage.js",
+  "js/ronin-vegetation/grass.js",
+  "js/ronin-vegetation/ground.js",
+  "js/ronin-vegetation/understorey.js",
   "js/ronin-wildlife/contact.js",
   "js/ronin-wildlife/fox-limb.js",
   "js/ronin-wildlife/fox-motion.js",
@@ -58,6 +64,7 @@
   "js/utility.js",
   "js/vision.js",
   "js/waterfx.js",
+  "js/woodland.js",
   "eyes.webp",
   "wildlife.webp"
  ],

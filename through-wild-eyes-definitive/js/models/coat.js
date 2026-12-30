@@ -14,6 +14,8 @@ function animalMaterial(scene) {
     atlas: { value: flat },
     ready: { value: 0 },
     furDrift: { value: 0 },
+    sunDirection: { value: new T.Vector3(63, 78, -40).normalize() },
+    directLight: { value: 1 },
     skyPhase: { value: scene.userData.skyPhase || 0 },
   };
   function install() {
@@ -69,12 +71,13 @@ function animalMaterial(scene) {
     fragmentShader: `
     varying vec3 n,v,paint,info,crown;
     varying vec2 coord;
-    uniform float skyPhase,ready;
+    uniform float skyPhase,ready,directLight;
+    uniform vec3 sunDirection;
     uniform sampler2D atlas;
     void main(){
       vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
       vec3 V=normalize(v);
-      vec3 L=normalize(mat3(viewMatrix)*vec3(63.,78.,-40.));
+      vec3 L=mat3(viewMatrix)*sunDirection;
       vec3 U=mat3(viewMatrix)*vec3(0.,1.,0.);
       float sky=.5+.5*dot(N,U), light=dot(N,L);
       float grazing=1.-abs(dot(N,V));
@@ -85,7 +88,7 @@ function animalMaterial(scene) {
       ambient*=mix(vec3(1.),vec3(.77,.76,.98),dusk);
       ambient*=mix(vec3(1.),vec3(.30,.41,.65),night);
       vec3 sun=mix(vec3(.58,.53,.42),vec3(.74,.37,.19),dusk);
-      sun*=mix(vec3(1.),vec3(.33,.45,.74),night);
+      sun*=directLight*mix(vec3(1.),vec3(.33,.45,.74),night);
       vec3 tint=ambient+sun*smoothstep(-.20,1.,light);
       // Keep the atlas pupil only on the moving eye dome. Use blue-grey
       // orbital skin underneath so a closed lid hides the pupil completely.

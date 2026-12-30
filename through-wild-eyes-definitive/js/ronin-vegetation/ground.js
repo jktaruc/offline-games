@@ -1,5 +1,5 @@
-import { random } from './field.js';
-import { texture, leaflet } from './foliage.js';
+import { random } from './field.js?v=cbc1dc0bcc';
+import { texture, leaflet } from './foliage.js?v=cbc1dc0bcc';
 
 // Seamless, fine-scale dry stems and leaf fragments. Modulate the existing
 // soils with this detail instead of replacing the park's terrain blend.
@@ -51,6 +51,8 @@ export function groundLight(T, map, materials, profile, wind) {
       shader.uniforms.rvShade = { value: shade };
       shader.uniforms.rvArea = { value: new T.Vector4(map.x0, map.z0, 1 / map.width, 1 / map.height) };
       shader.uniforms.rvTime = wind.time;
+      shader.uniforms.rvShadow = wind.shadow;
+      shader.uniforms.rvAxis = wind.axis;
       // Preserve the sampler budget of the full PBR terrain. Its second
       // albedo slot can carry near-field detail as well as meadow colour.
       if (fine) shader.uniforms.tGrass2 = { value: det };
@@ -61,6 +63,7 @@ export function groundLight(T, map, materials, profile, wind) {
         .replace(
           '#include <common>',
           `#include <common>
+        uniform vec4 rvShadow; uniform vec2 rvAxis;
         uniform sampler2D rvShade; uniform vec4 rvArea; uniform float rvTime;`,
         )
         .replace(
@@ -73,6 +76,11 @@ export function groundLight(T, map, materials, profile, wind) {
           '#include <color_fragment>',
           `#include <color_fragment>
           vec2 localGround=${coord};
+          // Soft contact on both terrain grids, including Low without PCF.
+          vec2 dAnimal=(localGround-rvShadow.xy)*rvShadow.z;
+          float across=dot(dAnimal,vec2(rvAxis.y,-rvAxis.x));
+          float falloff=clamp(1.-dot(dAnimal,dAnimal)-1.6*across*across,0.,1.);
+          diffuseColor.rgb*=1.-rvShadow.w*falloff*falloff;
           float cover=texture2D(rvShade,(localGround-rvArea.xy)*rvArea.zw).r;
           float meadow=${fine ? '1.-max(SPL.r,max(SPL.g,SPL.b))' : '0.46'};
           vec3 stems=texture2D(${tex},localGround*.32).rgb;
