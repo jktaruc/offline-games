@@ -2,6 +2,7 @@
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import {wind} from '../../parramatta-park-v3/js/vegetation.js';
 import {PRESETS,habitat,gridSampler} from './ronin-vegetation/field.js';
+import {groundLight} from './ronin-vegetation/ground.js';
 import {herbs,roots} from './ronin-vegetation/understorey.js';
 import {prepareCanopy} from './ronin-vegetation/foliage.js';
 import {grassLayers,scatter} from './ronin-vegetation/grass.js';
@@ -20,9 +21,10 @@ export function woodland(W) {
     paths:[...V1.roads,...V1.tracks.map(p=>[p,2]),...F.paths.map(p=>[p.pts,p.w||2])],
     water:[...V1.water,...F.river],trees:trees.list});
   const field={map,height,water:W.waterLevel,mask:W.splat};
+  const releaseLight=groundLight(THREE,map,[[scene.getObjectByName("terrain-slice").material,true],[scene.getObjectByName("terrain-park").material,false]],profile,wind);
   const canopy=prepareCanopy(THREE,trees,profile,wind);
   const layers={...grassLayers(THREE,profile,wind),...herbs(THREE,profile,wind)};
   const detail=roots(THREE,scene,trees.list,field,profile,canopy.bark);
   const system=scatter(THREE,{scene,field,profile,layers,detail,limit:pos=>Math.hypot(pos.x-110,pos.z-170)<45});
-  return {...system,dispose(){system.dispose();canopy.dispose()}};
+  return {...system,dispose(){system.dispose();canopy.dispose();releaseLight()}};
 }

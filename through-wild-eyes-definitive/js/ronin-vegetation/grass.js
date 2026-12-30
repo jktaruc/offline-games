@@ -17,6 +17,8 @@ export function addMotion(mat,wind,profile,scale){
     shader.vertexShader=shader.vertexShader.replace('#include <common>', '#include <common>\n'+gust)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         vec3 base=instanceMatrix[3].xyz;
+        // Thin the nearest foliage at low eye heights.
+        transformed*=smoothstep(.19,.87,distance(cameraPosition,base));
         float t=uv.y;
         float wave=rvWind(base.xz);
         float leaf=sin(rvTime*3.7+dot(base.xz,vec2(2.3,1.4))+position.x*3.8+position.z*4.);
@@ -92,7 +94,7 @@ export function scatter(T,{scene,field,profile,layers,detail,limit}){
   }
   function put(a,d,weight){
     const tuft=a.layer==='tussock'||a.layer==='sedge';
-    const layer=tuft&&d>profile.near?'distant':a.layer;
+    const layer=tuft&&d>profile.near*(.8+.4*a.lod)?'distant':a.layer;
     const m=batches[layer];if(!m||m.count>=m.instanceMatrix.count)return;
     const debris=layer==='litter'||layer==='stick'||layer==='stone';
     const i=m.count++;
@@ -115,7 +117,8 @@ export function scatter(T,{scene,field,profile,layers,detail,limit}){
   function update(camera,visible=true,scale=1,force=false){
     const pos=camera.position;
     group.visible=visible&&(!limit||limit(pos));
-    if(!group.visible)return;
+    if(!group.visible){stats.visible=false;return}
+    stats.visible=true;
     scale=Math.max(.6,Math.min(1,scale));
     if(!force&&Math.abs(previous-scale)<.04&&last.distanceToSquared(pos)<.36&&Math.abs(dir.dot(camera.quaternion))>.996)return;
     last.copy(pos);dir.copy(camera.quaternion);previous=scale;

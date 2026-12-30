@@ -4,7 +4,7 @@ import {gust} from './grass.js';
 // Authored botanical silhouettes. Canvas art and mip levels are created once.
 export function texture(T,size,paint){
   const c=document.createElement('canvas'); c.width=c.height=size;
-  const ctx=c.getContext('2d');ctx.scale(size/512,size/512);
+  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.scale(size/512,size/512);
   paint(ctx);
   const map=new T.CanvasTexture(c);
   map.colorSpace=T.SRGBColorSpace;
@@ -43,7 +43,7 @@ export function spray(ctx,shape,r){
       const dx=Math.sin(angle)*len,dy=Math.cos(angle)*len;
       const l=(fig?23:31)+r()*16+6*t;
       const h=(fig?101:fine?83:78)+r()*29;
-      const col='hsl('+h+','+(fig?34:fine?31:20+r()*15)+'%,'+l+'%)';
+      const col='hsl('+h+','+(fig?34:fine?31:16+r()*14)+'%,'+l+'%)';
       leaflet(ctx,x,y,dx,dy,len*(fig?.33:fine?.092:.122),side*len*(fig?.04:.17),col);
     }
   }
@@ -116,9 +116,12 @@ export function prepareCanopy(T,trees,profile,wind){
             .replace('#include <map_fragment>',`#include <map_fragment>
             vec2 bUV=vec2(atan(vWood.x,vWood.z)*.63662,vWood.y*.48);
             vec3 grain=texture2D(rvBark,bUV).rgb;
+            vec3 scars=texture2D(rvBark,bUV*vec2(1.8,3.)+vec2(.27,.11)).rgb;
             float base=1.-smoothstep(.05,2.4,vWood.y);
             diffuseColor.rgb*=mix(vec3(1.),vec3(.48,.46,.39)+grain*vec3(1.84,1.95,2.12),.64+.36*base);
             diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.395,.31),base);
+            float moss=base*smoothstep(.32,.58,grain.g+scars.r*.52);
+            diffuseColor.rgb=mix(diffuseColor.rgb*(.72+scars.r*.84),vec3(.086,.11,.038),moss*.72);
             `)
             .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=clamp(.97-.25*grain.r,.73,1.);');
         }

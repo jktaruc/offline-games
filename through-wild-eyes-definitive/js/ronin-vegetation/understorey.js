@@ -11,15 +11,15 @@ function frond(ctx){
     const y=461-410*t;
     const w=195*Math.pow(Math.sin(.67+t*2.42),.8);
     for(const side of [-1,1]){
-      const shade=32+11*t+9*r();
-      const col='hsl('+(77+12*r())+',44%,'+shade+'%)';
+      const shade=31+10*t+9*r();
+      const col='hsl('+(77+12*r())+',36%,'+shade+'%)';
       const len=w*(.87+.28*r());
-      leaflet(ctx,256,y+side*3,side*len,-(26+len*.36),16+6*r(),side*16,col);
+      leaflet(ctx,256,y+side*3,side*len,-(26+len*.36),9+5*r(),side*11,col);
       for(let n=1;n<10;n++){
         const q=n/10;
         const x=256+side*len*q;
         const v=y+side*3-(26+len*.36)*q+30*q*(1-q);
-        leaflet(ctx,x,v,side*len*.14,-11,4,2,col);
+        leaflet(ctx,x,v,side*len*.11,-10,3,2,col);
       }
     }
   }
@@ -77,7 +77,7 @@ function tubes(T,sections){
         p.addScaledVector(side,Math.cos(ang)*r).addScaledVector(top,Math.sin(ang)*r);
         const k=pts.length/3;
         pts.push(p.x,p.y,p.z);uv.push(j/sides,i*.42);
-        const v=.45+.53*Math.max(0,Math.sin(ang));
+        const v=.34+.51*Math.max(0,Math.sin(ang));
         colors.push(v,.96*v,.88*v);
         if(i&&j){const u=k-sides-1;idx.push(u-1,k-1,k,u-1,k,u)}
       }
@@ -115,7 +115,7 @@ export function herbs(T,profile,wind){
 // A single local batch follows the viewer. Endpoint heights are sampled
 // separately so a sloping bank does not leave roots suspended in the air.
 export function roots(T,scene,trees,field,profile,bark){
-  const mat=new T.MeshStandardMaterial({map:bark,roughness:1,side:T.DoubleSide,vertexColors:true});
+  const mat=new T.MeshStandardMaterial({map:bark,color:0x988257,roughness:1,side:T.DoubleSide,vertexColors:true});
   const mesh=new T.Mesh(new T.BufferGeometry(),mat);mesh.name='Exposed roots';mesh.receiveShadow=true;
   scene.add(mesh);
   let last='';
