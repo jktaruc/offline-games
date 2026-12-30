@@ -1,5 +1,7 @@
 # Parramatta Park vegetation study
 
+**[Compare the latest grass and distant foliage across sixteen matched views](edges/README.md).**
+
 **[View the follow-up study with twelve matched comparisons and the updated measurements](refinement/README.md).** This page records the first study.
 
 Branch `feature/ronin-vegetation` starts at `73e82d7ebb4948286390a6e981e2fce1c27dcf2c`. The private test build is `a6576fb8ee`. The source tree intentionally leaves production build stamps alone. [Generation and integration instructions](../../js/ronin-vegetation/README.md) cover the disposable build, its independent cache and the final rebuild after integration.

@@ -1,6 +1,6 @@
 # Ronin vegetation
 
-The renderer lives under the game's `js/` directory so the existing offline builder discovers its modules automatically. It accepts Three.js and scene data from a host. All game imports stay in [woodland.js](../woodland.js). No wildlife-model module, animal state, input, network requests or save access are required. See the [new comparison and test report](../../qa/vegetation/refinement/README.md) and the [first study](../../qa/vegetation/README.md).
+The renderer lives under the game's `js/` directory so the existing offline builder discovers its modules automatically. It accepts Three.js and scene data from a host. All game imports stay in [woodland.js](../woodland.js). No wildlife-model module, animal state, input, network requests or save access are required. See the [grass and distant foliage report](../../qa/vegetation/edges/README.md), the [understorey study](../../qa/vegetation/refinement/README.md) and the [first study](../../qa/vegetation/README.md).
 
 ## Private build
 
@@ -16,7 +16,7 @@ Open `http://localhost:8773/through-wild-eyes-vegetation/?q=medium&autostart=1&s
 
 ## Presets
 
-| Preset | Full tufts to approximately | Maximum grass radius | Candidates per m² | Card edge | Tree detail and shadows |
+| Preset | Tuft LOD centre | Maximum grass radius | Candidates per m² | Card edge | Tree detail and shadows |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Low | 4 m | 10 m | 2.3 | 256 px | Reduced tree mesh to 39 m, impostors to 610 m, contact shade, no shadow map |
 | Medium | 7 m | 15 m | 7.8 | 512 px | Full trees to 28 m, reduced to 95 m, 1,024 px shadows |
@@ -24,6 +24,14 @@ Open `http://localhost:8773/through-wild-eyes-vegetation/?q=medium&autostart=1&s
 | Ultra | 12 m | 25 m | 13 | 512 px | Full trees to 110 m, reduced to 280 m, 4,096 px shadows and the extended ambient occlusion preset |
 
 Candidate counts are upper sampling rates before habitat rejection. Actual density varies. Low uses simpler wind, smaller grass clumps and ferns, and omits separate stick, stone and shrub batches. Medium adds those batches and travelling wind. High and Ultra use the full gust amplitude. The host's dynamic pixel ratio also scales the ground radius on Low and Medium down to 60%. The close ground layer switches off in aerial view and above 25 m. Trees and terrain remain visible. The existing WebGL 2 renderer and labelled 2D fallback are unchanged.
+
+## Distance transitions
+
+- Keep the large-scale colour patches under the plants. The detailed ground uses an R8 lookup of the same seeded field that decides whether a grass site is dry. The table covers the detailed park slice in metres. Check the grid test before changing its origin or scale. The outer park keeps its mapped surface.
+- Each clump uses two crossed cutouts with identical base vertices, UVs and colours at both levels. The single-channel coverage texture is 256 × 128 on Low or 512 × 256 otherwise, about 43 or 171 KiB including mipmaps. The three extra curved blades on Low and six elsewhere shrink between 54% and 79% of the tuft distance, including their wind offset. Their geometry retires between 80% and 120% according to site rank. The remaining four triangles darken and shrink into the turf near the draw limit.
+- Cull by 5 m tile and then by plant, with a margin for plant size, camera motion and rotation. A projection change invalidates the visible set immediately. Keep the camera matrices current during a resize.
+- The distant tree atlas stays in one draw. World position selects a stable reflection, width, lean and cool-to-warm light gradient, independent of batch ordering. This is approximate shading. At long range the trees are still camera-facing cards, with one base silhouette per species.
+- On Medium, a private texture view uses conventional mip filtering on the grass normal. Its source image remains shared. The path and bank colours retain their own filtering and use explicit derivatives so the shader can skip unused surfaces. The original material and textures remain available after disposal.
 
 ## Interfaces
 
@@ -39,9 +47,9 @@ Candidate counts are upper sampling rates before habitat rejection. Actual densi
 
 ## Integration notes
 
-1. This refinement changes only the vegetation module, its existing adapter, tests and QA evidence. Use the agreed integration branch to combine the two features. The only changes to pre-existing runtime code are in `js/game.js`. Keep the woodland import, disabling the legacy grass pass for this edition before park loading, creation after the riverfront and the vegetation update after the camera matrices. Resolve conflicts in these four places by hand. The rig, models and simulation remain independent. Keep the earlier first-person vision work separate until integration.
+1. This refinement changes only the vegetation module, its existing adapter, tests and QA evidence. Use the agreed integration branch to combine the two features. This pass adds one call to `woodland.js`. Run `canopy.update()` after the host tree update, even during aerial flight. It checks the atlas attribute version before adjusting upload ranges and bounds. The earlier branch integration points are in `js/game.js`. Keep the woodland import, disabling the legacy grass pass for this edition before park loading, creation after the riverfront and the vegetation update after the camera matrices. Resolve conflicts in these four places by hand. The rig, models and simulation remain independent. Keep the earlier first-person vision work separate until integration.
 2. Preserve the original game path, journal and cache identifiers for the combined edition. Never copy the temporary preview's namespace substitutions into production. There are no edits to shared park code, original games, service worker source, mobile touch runtime, asset loaders or deployment workflows. The existing configuration is shared within a document. Hosts loading two parks in one document should give each its own graphics configuration.
-3. Regenerate imports and the worker manifest once in the combined checkout with `python3 tools/sync-mobile-touch.py` then `python3 tools/twe/definitive.py`. This avoids conflicting generated versions in the two feature branches. The branch source by itself is not a stamped offline release. If the Three.js or terrain shader version changes, review shader insertion points, the ground sampler budget and crown fade hooks.
+3. Regenerate imports and the worker manifest once in the combined checkout with `python3 tools/sync-mobile-touch.py` then `python3 tools/twe/definitive.py`. This avoids conflicting generated versions in the two feature branches. The branch source by itself is not a stamped offline release. If the Three.js or terrain shader version changes, review shader insertion points, the ground sampler budget and crown fade hooks. The browser checks inspect the compiled shader sources and the bounds and upload ranges of the tree batches.
 4. Run the complete suite and repeat the matched camera and device measurements before any production decision. The current Pages workflow publishes from main. This work does not add another public host or deploy the feature branch.
 
 ## Source and licence notes
