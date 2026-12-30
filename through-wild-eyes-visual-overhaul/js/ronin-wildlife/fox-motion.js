@@ -1,5 +1,5 @@
-import { clawProfile } from './fox-limb.js?v=c66fa52a50';
-import { stride } from './contact.js?v=c66fa52a50';
+import { clawProfile } from './fox-limb.js?v=cef81f33b3';
+import { stride } from './contact.js?v=cef81f33b3';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);

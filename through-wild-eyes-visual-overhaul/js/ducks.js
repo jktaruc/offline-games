@@ -7,9 +7,9 @@
 //   Ducklings  a brood that follows its parent in a line on the water and waddles after it on a bank. Ducklings
 //              cannot fly: if the parent flies off they wait, peeping, where they are.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=c66fa52a50';
-import { makeDuckling } from './models/duck.js?v=c66fa52a50';
-import { flockTick } from './perf.js?v=c66fa52a50';
+import { Animal } from './movement.js?v=cef81f33b3';
+import { makeDuckling } from './models/duck.js?v=cef81f33b3';
+import { flockTick } from './perf.js?v=cef81f33b3';
 
 const V = THREE.Vector3, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 

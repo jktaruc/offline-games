@@ -1,49 +1,49 @@
-import { Dusk } from './dusk.js?v=c66fa52a50';
-import { portrait, companionFox } from './portrait.js?v=c66fa52a50';
-import { canopy } from './light.js?v=c66fa52a50';
-import { woodland } from './woodland.js?v=c66fa52a50';
+import { Dusk } from './dusk.js?v=cef81f33b3';
+import { portrait, companionFox } from './portrait.js?v=cef81f33b3';
+import { canopy } from './light.js?v=cef81f33b3';
+import { woodland } from './woodland.js?v=cef81f33b3';
 // Through Wild Eyes (v3 build). The world is the shared park build in ../parramatta-park-v3/js/park.js; everything
 // here is wildlife gameplay. In-game text never names the park.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { mergeStatic } from './perf.js?v=c66fa52a50';
+import { mergeStatic } from './perf.js?v=cef81f33b3';
 import { loadPark, ParkLife, GRAPHICS } from '../../parramatta-park-v3/js/park.js';
-import { prevailing } from './habitat-contact.js?v=c66fa52a50';
+import { prevailing } from './habitat-contact.js?v=cef81f33b3';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 import { Ambience } from '../../parramatta-park-v3/js/audio.js';
 import { PRESETS } from '../../parramatta-park-v3/js/sun.js';
-import { SPECIES, PLAYABLE } from './species.js?v=c66fa52a50';
-import { Animal } from './movement.js?v=c66fa52a50';
-import { BranchIndex } from './sites.js?v=c66fa52a50';
-import { CameraRig, VIEWS } from './camera.js?v=c66fa52a50';
-import { Input } from './input.js?v=c66fa52a50';
-import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=c66fa52a50';
-import { Voices } from './sound.js?v=c66fa52a50';
-import { Camp, Flock, CAMP } from './ambient.js?v=c66fa52a50';
-import { FlightLab } from './lab.js?v=c66fa52a50';
-import { HUD } from './hud.js?v=c66fa52a50';
-import { Clock } from './clock.js?v=c66fa52a50';
-import { Needs, INTENSITY } from './needs.js?v=c66fa52a50';
-import { Resources, FOOD } from './resources.js?v=c66fa52a50';
-import { sense, SENSE } from './senses.js?v=c66fa52a50';
-import { Vision, VISION } from './vision.js?v=c66fa52a50';
-import { addRiverfront } from './riverfront.js?v=c66fa52a50';
-import { DayTour } from './tour.js?v=c66fa52a50';
-import { Autopilot, AUTOPILOT_MODES } from './autopilot.js?v=c66fa52a50';
-import { Story, STORIES } from './story.js?v=c66fa52a50';
-import { placeName, PLACE_NAMES } from './places.js?v=c66fa52a50';
-import { LIFE } from './life.js?v=c66fa52a50';
-import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=c66fa52a50';
-import { Dynamic } from './dynamic.js?v=c66fa52a50';
-import { Follower, Pair } from './companions.js?v=c66fa52a50';
-import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=c66fa52a50';
-import { Ecology } from './ecology.js?v=c66fa52a50';
-import { WaterFX, LeafFX } from './waterfx.js?v=c66fa52a50';
-import { DuckFlock, waterNear } from './ducks.js?v=c66fa52a50';
-import { IbisFlock } from './ibises.js?v=c66fa52a50';
-import { PossumNeighbours } from './possums.js?v=c66fa52a50';
-import { DragonNeighbours, inSun } from './dragons.js?v=c66fa52a50';
-import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from './kookaburras.js?v=c66fa52a50';
-import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from './modes.js?v=c66fa52a50';
+import { SPECIES, PLAYABLE } from './species.js?v=cef81f33b3';
+import { Animal } from './movement.js?v=cef81f33b3';
+import { BranchIndex } from './sites.js?v=cef81f33b3';
+import { CameraRig, VIEWS } from './camera.js?v=cef81f33b3';
+import { Input } from './input.js?v=cef81f33b3';
+import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=cef81f33b3';
+import { Voices } from './sound.js?v=cef81f33b3';
+import { Camp, Flock, CAMP } from './ambient.js?v=cef81f33b3';
+import { FlightLab } from './lab.js?v=cef81f33b3';
+import { HUD } from './hud.js?v=cef81f33b3';
+import { Clock } from './clock.js?v=cef81f33b3';
+import { Needs, INTENSITY } from './needs.js?v=cef81f33b3';
+import { Resources, FOOD } from './resources.js?v=cef81f33b3';
+import { sense, SENSE } from './senses.js?v=cef81f33b3';
+import { Vision, VISION } from './vision.js?v=cef81f33b3';
+import { addRiverfront } from './riverfront.js?v=cef81f33b3';
+import { DayTour } from './tour.js?v=cef81f33b3';
+import { Autopilot, AUTOPILOT_MODES } from './autopilot.js?v=cef81f33b3';
+import { Story, STORIES } from './story.js?v=cef81f33b3';
+import { placeName, PLACE_NAMES } from './places.js?v=cef81f33b3';
+import { LIFE } from './life.js?v=cef81f33b3';
+import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=cef81f33b3';
+import { Dynamic } from './dynamic.js?v=cef81f33b3';
+import { Follower, Pair } from './companions.js?v=cef81f33b3';
+import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=cef81f33b3';
+import { Ecology } from './ecology.js?v=cef81f33b3';
+import { WaterFX, LeafFX } from './waterfx.js?v=cef81f33b3';
+import { DuckFlock, waterNear } from './ducks.js?v=cef81f33b3';
+import { IbisFlock } from './ibises.js?v=cef81f33b3';
+import { PossumNeighbours } from './possums.js?v=cef81f33b3';
+import { DragonNeighbours, inSun } from './dragons.js?v=cef81f33b3';
+import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from './kookaburras.js?v=cef81f33b3';
+import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from './modes.js?v=cef81f33b3';
 
 const $ = id => document.getElementById(id), UI = window.TWE;
 const START = { cockatoo: { x: 300, z: 244, h: 12, yaw: 1.3 }, flyingfox: { x: CAMP.x, z: CAMP.z, h: 12, yaw: 2.4 }, duck: { x: 300, z: 112, yaw: 1.6 }, ibis: { x: 336, z: 214, yaw: 2.2 }, possum: { x: 110, z: 165, yaw: 0 }, waterdragon: { x: 70, z: 92, yaw: 0 }, kookaburra: { x: 225, z: 340, h: 7, yaw: 0 } };
@@ -136,7 +136,7 @@ class Game {
     this.discovery = new Discovery(this); this.M = { careerDef, dailyDef, dateKey, JOURNEYS, CAREER };   // (M: for tests and the menu)                       // Phase 8: the Discovery journal (its pins show in Discovery mode)
     $('obj').addEventListener('click', () => { if (this.dyn.cur) this.dyn.skip(); });
     addEventListener('resize', () => { W.resize(); this.hud.bg = null; });
-    this.setSpecies(PLAYABLE.includes(this.save.current) ? this.save.current : 'cockatoo', { quiet: true });
+    this.setSpecies(PLAYABLE.includes(this.save.current) ? this.save.current : PLAYABLE[0], { quiet: true });
     this.applyWeather();
     W.resize();
     W.trees.update(this.camera, 0, true); this.rig.update(0.016, this.animal, this.input.I); this.animal.animate(0.016, false);
@@ -145,7 +145,7 @@ class Game {
     $('pCapture').onclick = () => this.capture(); $('pExit').onclick = () => this.setPhoto(false);
     $('sumFree').onclick = () => { $('summary').classList.remove('on'); this.setMode('free'); };
     $('jAuto').onclick = () => this.setAuto(!this.journey?.auto); $('jExit').onclick = () => this.setMode('free');
-    UI.ready(pick => this.start(pick));
+    UI.ready(pick => this.start(pick), PLAYABLE);
   }
   start(pick) {
     if (pick && PLAYABLE.includes(pick) && pick !== this.animal.species.id) this.setSpecies(pick, { quiet: true });
@@ -160,7 +160,7 @@ class Game {
 
   /* ------------------------------------------------ species, modes, time, weather */
   makeAnimal(id) {
-    const a = new Animal(SPECIES[id], this.env, { model: portrait(this.scene, SPECIES[id]) }); this.scene.add(a.model.root);
+    const a = new Animal(SPECIES[id], this.env, { model: portrait(this.scene, SPECIES[id]) });
     const rec = speciesRecord(this.save, id), k = a.contact;
     let placed = false;
     if (rec.pos && rec.state) {
@@ -187,20 +187,38 @@ class Game {
   }
   setSpecies(id, o = {}) {
     if (!PLAYABLE.includes(id)) return;
+    if (this.photo) this.setPhoto(false);
     this.pair.clear();
     if (this.tour || this.mode === 'life' || this.mode === 'river' || this.mode === 'lab' && SPECIES[id].flight.none) this.setMode('free');
-    if (this.animal) { this.storeAnimal(); this.animal.model.root.visible = false; } this.dropCatch?.();
-    this.animal = this.animals[id] ||= this.makeAnimal(id); this.animal.model.root.visible = true;
+    const previous = this.animal;
+    if (previous) this.storeAnimal();
+    this.dropCatch?.();
+    this.animal = this.animals[id] ||= this.makeAnimal(id);
+    // Keep the cached rig and its state, without asking Three to update
+    // every joint of every previously selected animal on every frame.
+    if (previous && previous !== this.animal) {
+      previous.model.root.visible = false;
+      this.scene.remove(previous.model.root);
+    }
+    const root = this.animal.model.root;
+    if (root.parent !== this.scene) this.scene.add(root);
+    root.visible = true;
     this.lastTreeView = null;
     this.save.current = id; document.body.dataset.species = id;
     this.rig.set(this.rig.mode === 'photo' ? 'third' : this.rig.mode); this.camera.fov = this.animal.species.camera.fov;
     if (this.mode === 'story' || this.mode === 'survival') this.setMode(this.mode); else if (this.mode === 'lab') this.lab.start(this.animal); else if (['career', 'daily', 'journey'].includes(this.mode) && !this._switching) this.setMode('free');
     this.applyModeRules(); this.applyMods(); this.persist(); this.unlock(NOTE0[id], true);
+    // The next flock update reads the camera before the first camera tick.
+    if (previous && previous !== this.animal)
+      this.rig.update(0, this.animal, { lookX: 0, lookY: 0, zoom: 1 });
     if (!o.quiet) this.hud.toast(`You are a ${this.animal.species.name.toLowerCase()}`);
   }
   presetHours(name) { const p = PRESETS[name] || PRESETS.midday; return p.hours ? p.hours(this.clock.base) : 12; }
   setMode(m, opt = {}) {
     if (m === 'river') opt.def = {species:'flyingfox'};
+    // Reject stale mode requests before changing the active run or its controls.
+    const requested = m === 'sandbox' ? opt.cfg?.species : opt.def?.species;
+    if (requested && !PLAYABLE.includes(requested)) return;
     this.tour?.dispose(); this.tour = null;
     if (this.autopilot?.on) this.setAutopilot(false);
     this.dusk = null;
@@ -260,7 +278,15 @@ class Game {
   }
   runEnd() {
     const run = this.run, d = run.def, R = run.result; this.run = null; this.objTarget = null;
-    const daily = !!d.daily, store = daily ? (this.save.daily ||= {}) : (this.save.career ||= {}), key = daily ? d.daily : d.id, prev = store[key] || { runs: 0, best: null, medal: '' };
+    const daily = !!d.daily;
+    let store = daily ? (this.save.daily ||= {}) : (this.save.career ||= {}), key = daily ? d.daily : d.id;
+    // A roster change can generate a different challenge for the same day.
+    // Preserve the earlier score without comparing unrelated tasks or units.
+    if (daily && store[key]?.species && store[key].species !== d.species) {
+      store = store[key].alternates ||= {};
+      key = d.species;
+    }
+    const prev = store[key] || { runs: 0, best: null, medal: '' };
     const better = R.score !== null && (prev.best === null || prev.best === undefined || (d.better === 'low' ? R.score < prev.best : R.score > prev.best));
     store[key] = { ...prev, runs: (prev.runs || 0) + 1, best: better ? R.score : prev.best, medal: better ? R.medal : prev.medal || '', species: d.species, task: d.task || null, title: d.title, tiers: d.tiers.slice(), better: d.better, unit: d.unit || '', kind: d.kind };
     const crit = criteria(d).join(' · '), streak = daily ? this.dailyStreak() : 0;
@@ -269,7 +295,7 @@ class Game {
     $('sumAgain').onclick = () => { $('summary').classList.remove('on'); this.setMode(daily ? 'daily' : 'career', { def: daily ? dailyDef(d.daily, PLAYABLE) : careerDef(d.id) }); };
     this.voices.grip();
   }
-  dailyStreak() { const D = this.save.daily || {}; let n = 0; const day = new Date(); for (;;) { const r = D[dateKey(day)]; if (!r || !r.medal) break; n++; day.setDate(day.getDate() - 1); } return n; }
+  dailyStreak() { const D = this.save.daily || {}; let n = 0; const day = new Date(); for (;;) { const r = D[dateKey(day)]; if (!r || !(r.medal || Object.values(r.alternates || {}).some(x => x.medal))) break; n++; day.setDate(day.getDate() - 1); } return n; }
   journeyEnd() {
     const J = this.journey, d = J.def; this.journey = null; document.body.classList.remove('journey', 'auto'); this.rig.set('third'); J.dispose();
     const r = this.rec(), rec = (r.records.journeys ||= {}); rec[d.id] = (rec[d.id] || 0) + 1;
@@ -417,6 +443,7 @@ class Game {
     if (a === 'menu' || (a === 'escape' && !this.photo)) { $('menu').classList.contains('on') ? this.hud.closeMenu() : this.hud.openMenu(); return; }
     if (a === 'escape' && this.photo) return this.setPhoto(false);
     if (a === 'photo') return this.setPhoto(!this.photo);
+    if (this.photo && (a === 'camera' || a === 'first')) return;
     if (a === 'hideui') { document.body.classList.toggle('noui'); return; }
     if (a === 'camera') { const i = VIEWS.indexOf(this.rig.mode); this.rig.set(VIEWS[(i + 1) % VIEWS.length]); this.hud.toast({ third: 'Third-person camera', first: 'Animal-eye camera', cinematic: 'Cinematic camera', aerial: 'Aerial camera' }[this.rig.mode], 1400); return; }
     if (a === 'vision') return this.toggleVision();
@@ -678,10 +705,29 @@ class Game {
     } else { this.voices.chatter(0, 1); if (this.save.settings.subtitles) this.hud.toast('[Flying-fox chatter]', 1200);
       if (Math.hypot(a.pos.x - CAMP.x, a.pos.z - CAMP.z) < CAMP.r * 1.2) { this.addXP('social'); this.unlock('ff_calls'); } }
   }
-  setPhoto(v) { this.photo = v; document.body.classList.toggle('photo', v); this.rig.set(v ? 'photo' : 'third'); if (v) this.hud.toast('Photo mode: drag to orbit, pinch or wheel to zoom', 2200); }
+  setPhoto(v) {
+    this.photo = v;
+    document.body.classList.toggle('photo', v);
+    // A mask may affect the root, individual joints, or the bat's wing
+    // membrane. Rebuild this exact pose before freezing its animation.
+    if (v && this.animal.eyeView) this.animal.animate(0, false);
+    this.rig.set(v ? 'photo' : 'third');
+    if (v) {
+      this.rig.update(0, this.animal, { lookX: 0, lookY: 0, zoom: 1 });
+      this.hud.toast('Photo mode: drag to orbit, pinch or wheel to zoom', 2200);
+    }
+  }
   capture() {
-    this.W.render(0); const g = this; this.renderer.domElement.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b);
-      a.download = `twe-visual-overhaul-${g.animal.species.id}-${Date.now()}.png`; a.click(); g.save.photos++; g.persist(); g.hud.toast('Photo saved to your downloads'); }, 'image/png');
+    const name = `twe-visual-overhaul-${this.animal.species.id}-${Date.now()}.png`;
+    this.W.render(0);
+    this.renderer.domElement.toBlob(b => {
+      if (!b) return;
+      const a = document.createElement('a'), url = URL.createObjectURL(b);
+      a.href = url; a.download = name;
+      try { a.click(); }
+      finally { setTimeout(() => URL.revokeObjectURL(url), 30000); }
+      this.save.photos++; this.persist(); this.hud.toast('Photo saved to your downloads');
+    }, 'image/png');
   }
 
   /* ------------------------------------------------ prompts (first-time tutorial, then context) */
@@ -747,7 +793,7 @@ class Game {
 
   /* ------------------------------------------------ loop */
   advance(dt) {
-    const tour=this.tour, a=this.animal;
+    const tour=this.tour;
     if (tour?.replay) {
       if (!this.paused) tour.play(dt);
       this.input.consume();
@@ -755,27 +801,33 @@ class Game {
     }
     const watching = tour && this.autopilot.on;
     if (tour && (tour.hold || tour.ended || this.paused)) { this.input.consume(); return; }
+    if (this.photo) {
+      this.rig.update(dt, this.animal, this.input.read());
+      this.input.consume();
+      return;
+    }
     // At 2x take two ordinary physics steps, including the animal's own
     // steering and collision tests, then render once.
-    const rate=watching && !this.photo ? tour.rate : 1;
+    const rate=watching ? tour.rate : 1;
     const step=dt*Math.min(rate,1);
     for (let i=0;i<Math.ceil(rate);i++) {
       this.t += step;
       const I=this.input.read();
       this.updateWind();
       if (this.bench) this.benchStep(step, I);
-      if (!this.paused && !this.photo) { this.journeyDrive(I); this.autoDrive(I, step); }
-      if (!this.paused && !this.photo && !this.blackout) this.simulate(step, I);
-      this.dusk?.glance(step,I); this.rig.update(step, a, I); this.input.consume();
-      if (tour && !this.photo) tour.record();
+      if (!this.paused) { this.journeyDrive(I); this.autoDrive(I, step); }
+      if (!this.paused && !this.blackout) this.simulate(step, I);
+      this.dusk?.glance(step,I); this.rig.update(step, this.animal, I); this.input.consume();
+      if (tour) tour.record();
       if (tour?.ended) break;
     }
   }
   frame() {
     if (this.lost) return;
     this.timer.update(); this.rawDt = this.timer.getDelta();
-    const dt = Math.min(0.05, this.rawDt), a = this.animal;
+    const dt = Math.min(0.05, this.rawDt);
     this.advance(dt);
+    const a = this.animal;
     this.tour?.fadeControls(this.rawDt);
     wind.time.value = this.t; this.W.water.userData.uniforms.time.value = this.t;
     const focus = this.tour?.replay ? a.model.root.position : a.pos;
@@ -792,8 +844,8 @@ class Game {
     this.W.trees.update(this.camera, dt, cut || this.lastTreeView !== a ||
       this.treeMode !== this.rig.mode || this.lastSupport !== support);
     this.possums.dens.updateBark?.();
-    this.kookas.nests.updateBark?.();
-    this.kit?.hollows?.updateBark?.();
+    this.kookas.nests.updateBark?.(this.kookas.nest, this.kookas.chicks?.group);
+    this.kit?.hollows?.updateBark?.(this.kit.hollow, this.kit.chicks?.group);
     this.treeEye.copy(eye);
     this.treeRotation.copy(rotation);
     this.lastTreeView = a;

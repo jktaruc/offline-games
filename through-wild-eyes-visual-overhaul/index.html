@@ -583,13 +583,13 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='c66fa52a50'; var $=function(i){return document.getElementById(i)};
+  var BUILD='cef81f33b3'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
   api.progress=function(f,path){api.frac=Math.max(api.frac,f);var p=Math.round(api.frac*100);$('ldBar').firstChild.style.width=p+'%';$('ldBar').setAttribute('aria-valuenow',p);if(path)$('ldDetail').textContent=p+'% · '+path.split('/').pop();api.lastProgress=Date.now()};
   api.fail=function(msg){api.failed=true;$('ldStatus').textContent='Could not start the 3D park';$('ldHint').textContent=navigator.onLine===false?'You seem to be offline, and this part has not been saved for offline play yet. Connect and press Retry, or open the 2D map.':'Something did not download. Check your connection and press Retry. If it keeps failing, try Low quality or the 2D map.';$('ldDetail').textContent=msg?'Details: '+msg:'';$('ldRetry').hidden=false;$('ldLow').hidden=false};
-  api.ready=function(go){api.tReady=performance.now();$('ldBar').hidden=true;$('ldStatus').textContent='';$('ldHint').textContent='';$('ldDetail').textContent='';$('ldPicks').hidden=false;
+  api.ready=function(go,playable){api.tReady=performance.now();$('ldBar').hidden=true;$('ldStatus').textContent='';$('ldHint').textContent='';$('ldDetail').textContent='';$('ldPicks').hidden=false;
     var enter=function(id){$('loader').style.display='none';go(id)};
     function watch(on){
       api.tour=on;
@@ -601,8 +601,15 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
     $('ldTour').onclick=function(){watch(true)};
     $('ldFree').onclick=function(){watch(false)};
     $('ldRiver').onclick=function(){api.dusk=true;enter('flyingfox')};
-    $('ldCockatoo').onclick=function(){enter('cockatoo')};$('ldBat').onclick=function(){enter('flyingfox')};$('ldDuck').onclick=function(){enter('duck')};$('ldIbis').onclick=function(){enter('ibis')};$('ldPossum').onclick=function(){enter('possum')};$('ldDragon').onclick=function(){enter('waterdragon')};$('ldKooka').onclick=function(){enter('kookaburra')};
-    try{var s=JSON.parse(localStorage.getItem('twe-visual-overhaul-save')||'{}');($(s.current==='flyingfox'?'ldBat':s.current==='duck'?'ldDuck':s.current==='ibis'?'ldIbis':s.current==='possum'?'ldPossum':s.current==='waterdragon'?'ldDragon':s.current==='kookaburra'?'ldKooka':'ldCockatoo')).focus()}catch(e){$('ldCockatoo').focus()}
+    var picks={cockatoo:'ldCockatoo',flyingfox:'ldBat',duck:'ldDuck',ibis:'ldIbis',possum:'ldPossum',waterdragon:'ldDragon',kookaburra:'ldKooka'};
+    Object.keys(picks).forEach(function(id){
+      var button=$(picks[id]);
+      if(!playable.includes(id)){button.remove();return}
+      button.onclick=function(){enter(id)};
+    });
+    var current;
+    try{current=JSON.parse(localStorage.getItem('twe-visual-overhaul-save')||'{}').current}catch(e){}
+    $(picks[playable.includes(current)?current:playable[0]]).focus();
     if(q.has('autostart'))enter(q.get('species')||null)};
   $('ldRetry').onclick=function(){location.reload()};
   $('ldLow').onclick=function(){try{var s=JSON.parse(localStorage.getItem('twe-visual-overhaul-save')||'{}');s.settings=s.settings||{};s.settings.preset='low';if(!s.schema)s.schema=2;localStorage.setItem('twe-visual-overhaul-save',JSON.stringify(s))}catch(e){}location.reload()};

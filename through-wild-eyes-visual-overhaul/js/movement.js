@@ -1,6 +1,6 @@
-import { observer } from './ronin-wildlife/stance.js?v=c66fa52a50';
-import { footSupport } from './ronin-wildlife/contact.js?v=c66fa52a50';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=c66fa52a50';
+import { observer } from './ronin-wildlife/stance.js?v=cef81f33b3';
+import { footSupport } from './ronin-wildlife/contact.js?v=cef81f33b3';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=cef81f33b3';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -657,6 +657,7 @@ export class Animal {
       this._xs = this._xc = null;
       return;
     }
+    this.eyeView = firstPerson;
     const r = this.animatePose(dt, firstPerson);
     if (this.species.id !== 'flyingfox') this.crossfade(dt);
     return r;

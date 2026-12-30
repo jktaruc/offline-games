@@ -86,6 +86,14 @@ export class CameraRig {
   set(mode) { const had = !!this.pos; this.mode = mode; this.yawOff = 0; if (had && (mode === 'third' || mode === 'photo')) this.blend = 0; else this.pos = null; }
   update(dt, a, I) {
     const sp = a.species.camera, cam = this.cam, env = this.env, st = a.state;
+    // Blending is for one subject. Carrying the previous chase position into
+    // a different habitat also makes the stem query span the whole park.
+    if (this.lastEye !== a) {
+      this.pos = this.lastSubject = null;
+      this.wasRest = undefined;
+      this.easeT = this.wk = 0;
+      if (this.perchView) this.perchView.site = null;
+    }
     // look input (drag / right stick) offsets the view; it eases back behind the animal while flying
     this.yawOff = wrap(this.yawOff - I.lookX * 0.0065); this.pitch = Math.max(-0.6, Math.min(1.25, this.pitch + I.lookY * 0.005));
     this.zoom = Math.max(0.45, Math.min(4, this.zoom * I.zoom));
