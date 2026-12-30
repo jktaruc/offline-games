@@ -1,0 +1,24 @@
+// Parramatta adapter. The generator has no references to gameplay or the park loader.
+import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+import {wind} from '../../parramatta-park-v3/js/vegetation.js';
+import {PRESETS,habitat,gridSampler} from './ronin-vegetation/field.js';
+import {grassLayers,scatter} from './ronin-vegetation/grass.js';
+
+export function woodland(W) {
+  const {scene,data:{F,V1},trees}=W,profile=PRESETS[W.presetName];
+  const fine=gridSampler(scene.getObjectByName('terrain-slice').geometry);
+  const coarse=gridSampler(scene.getObjectByName('terrain-park').geometry);
+  const height=(x,z)=>{
+    const h=fine(x,z);
+    if (x>51&&x<667&&z> -49&&z<447)return h;
+    return Math.max(h,coarse(x,z));
+  };
+  const map=habitat({x0:-640,z0:-960,width:1536,height:2048,
+    land:V1.park,block:[...V1.surfaces,...V1.buildings.map(b=>b[0]),...F.buildings.map(b=>b.pts)],
+    paths:[...V1.roads,...V1.tracks.map(p=>[p,2]),...F.paths.map(p=>[p.pts,p.w||2])],
+    water:[...V1.water,...F.river],trees:trees.list});
+  const field={map,height,water:W.waterLevel,mask:W.splat};
+  const layers=grassLayers(THREE,profile,wind);
+  const system=scatter(THREE,{scene,field,profile,layers,limit:pos=>Math.hypot(pos.x-110,pos.z-170)<45});
+  return system;
+}
