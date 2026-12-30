@@ -6,7 +6,11 @@ import {
   atlasBounds,
   sprayUV,
 } from '../../through-wild-eyes-definitive/js/ronin-vegetation/crowns.js';
-import { fallenLimb, addLimb } from '../../through-wild-eyes-definitive/js/ronin-vegetation/deadwood.js';
+import {
+  fallenLimb,
+  addLimb,
+  addShelf,
+} from '../../through-wild-eyes-definitive/js/ronin-vegetation/deadwood.js';
 import { roots } from '../../through-wild-eyes-definitive/js/ronin-vegetation/understorey.js';
 import { gumLaterals } from '../../through-wild-eyes-definitive/js/ronin-vegetation/laterals.js';
 import { canopyAir } from '../../through-wild-eyes-definitive/js/ronin-vegetation/air.js';
@@ -44,7 +48,27 @@ import {
   assert.ok(pieces.length >= 4 && pieces.every(([row]) => row.every((pt) => pt.every(Number.isFinite))));
   const caps = pieces.filter(([, , kind]) => kind === 'bracket');
   assert.equal(caps.length, 4);
-  for (const [rows] of caps) {
+  for (const cap of caps) {
+    const [rows] = cap;
+    const pts = [],
+      uv = [],
+      colors = [],
+      indices = [];
+    addShelf(cap, pts, uv, colors, indices);
+    assert.equal(indices.length, 40 * 3);
+    assert.equal(pts.length, colors.length);
+    assert.equal(uv.length * 3, pts.length * 2);
+    assert(uv.every((u, j) => j % 2 || u < 0));
+    for (let j = 0; j < indices.length; j += 3) {
+      const tri = indices.slice(j, j + 3).map((k) => new T.Vector3().fromArray(pts, k * 3));
+      assert(new T.Triangle(...tri).getArea() > 1e-10, 'invalid or degenerate shelf');
+    }
+    for (const row of [rows[0], rows.at(-1)]) {
+      assert(
+        path.some(([a, b, c, r]) => Math.hypot(row[0] - a, row[1] - b, row[2] - c) < r * 0.95),
+        'detached bracket',
+      );
+    }
     const [x, y, z] = rows[0];
     assert(path.some(([a, b, c, r]) => Math.hypot(x - a, y - b, z - c) < r));
     assert(rows[1][3] > rows[2][3] && rows[2][3] > rows[3][3]);

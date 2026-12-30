@@ -1,5 +1,6 @@
+import { drifts } from './litter.js';
 import { canopyAir } from './air.js';
-import { fallenLimb, addLimb } from './deadwood.js';
+import { fallenLimb, addLimb, addShelf } from './deadwood.js';
 import { lightPatch, stableShadows } from './skylight.js';
 import { random, SPECIES, sampleSite } from './field.js';
 import { texture, leaflet, spray } from './foliage.js';
@@ -92,54 +93,23 @@ function fans(T, shrub, low) {
   return geo;
 }
 
-// Draw litter and angular bark chips together in a single small mipmapped patch.
-function litter(ctx) {
-  const r = random(7712);
-  for (let j = 0; j < 11; j++) {
-    const x = 116 + r() * 280,
-      y = 112 + r() * 248,
-      a = r() * 6.28,
-      d = 63 + r() * 115;
-    const dx = d * Math.sin(a),
-      dy = d * Math.cos(a);
-    leaflet(ctx, x, y + 6, dx, dy, 21, 17, '#604731');
-    leaflet(
-      ctx,
-      x,
-      y,
-      dx,
-      dy,
-      17 + r() * 11,
-      18,
-      'hsl(' + (26 + r() * 25) + ',28%,' + (47 + 40 * r()) + '%)',
-    );
-  }
-  for (let j = 0; j < 4; j++) {
-    ctx.save();
-    ctx.translate(120 + r() * 300, 99 + r() * 280);
-    ctx.rotate(5 * r());
-    ctx.fillStyle = '#a07952';
-    ctx.fillRect(0, 0, 85, 19);
-    ctx.fillStyle = '#d5b88a';
-    ctx.fillRect(2, 3, 77, 4);
-    ctx.restore();
-  }
-}
 // Joined tapering open-ended tubes for forked sticks and flared roots.
 function tubes(T, sections) {
   const pts = [],
     uv = [],
     idx = [],
     colors = [];
-  for (const [path, sides, kind] of sections) {
+  for (const section of sections) {
+    const [path, sides, kind] = section;
+    if (kind === 'bracket') {
+      addShelf(section, pts, uv, colors, idx);
+      continue;
+    }
     path.forEach(([x, y, z, r], i) => {
       const a = path[Math.max(0, i - 1)],
         b = path[Math.min(path.length - 1, i + 1)];
       const axis = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
-      const fungus = kind === 'bracket';
-      const side = new T.Vector3()
-        .crossVectors(axis, fungus ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0))
-        .normalize();
+      const side = new T.Vector3().crossVectors(axis, new T.Vector3(0, 1, 0)).normalize();
       const top = new T.Vector3().crossVectors(side, axis);
       for (let j = 0; j <= sides; j++) {
         const p = new T.Vector3(x, y, z),
@@ -152,13 +122,7 @@ function tubes(T, sections) {
           kind === 'peel'
             ? 1.35
             : (kind === 'wood' ? 0.36 : 0.34) + (kind === 'wood' ? 0.71 : 0.51) * Math.max(0, Math.sin(ang));
-        if (fungus) {
-          // Ochre cap, cream lip and a shaded underside. A negative u
-          // marks the fruiting body, which doesn't carry a bark texture.
-          uv[uv.length - 2] = -1;
-          const shade = [0.36, 1.24, 0.86, 0.56][i] * (1 + 0.08 * Math.cos(ang * 3));
-          colors.push(shade, shade * (i === 1 ? 0.8 : 0.47), shade * (i === 1 ? 0.5 : 0.18));
-        } else colors.push(v, 0.96 * v, 0.88 * v);
+        colors.push(v, 0.96 * v, 0.88 * v);
         if (i && j) {
           const u = k - sides - 1;
           idx.push(u - 1, k - 1, k, u - 1, k, u);
@@ -243,7 +207,20 @@ export function herbs(T, profile, wind, light, scans = {}) {
   const n = Math.ceil(profile.radius ** 2 * profile.debris * 1.45);
   const leaf = new T.PlaneGeometry(1, 1);
   leaf.rotateX(-Math.PI / 2);
-  layers.litter = [leaf, new T.MeshLambertMaterial({ map: texture(T, 256, litter), alphaTest: 0.38 }), n];
+  const patches = texture(T, 256, drifts, scans.leaves);
+  if (profile.mobile) patches.anisotropy = 1;
+  const litter = new T.MeshLambertMaterial({ map: patches, alphaTest: 0.38 });
+  litter.onBeforeCompile = (shader) => {
+    // The world site survives batch sorting, camera changes and tile eviction.
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <uv_vertex>',
+      `#include <uv_vertex>
+      vec2 cell=step(vec2(.5),fract(instanceMatrix[3].xz*vec2(.731,.417)));
+      vMapUv=(vMapUv+cell)*.5;`,
+    );
+  };
+  litter.customProgramCacheKey = () => 'ronin-litter';
+  layers.litter = [leaf, litter, n];
   if (profile.simple) return layers;
   const twig = tubes(T, [
     [
@@ -307,7 +284,10 @@ export function roots(T, scene, trees, field, profile, bark, light) {
     float lichen=smoothstep(.56,.77,speck.a+.67*(barkPatch.a-.5));
     float fleck=.37+3.41*speck.g;
     vec3 mossColor=mix(vec3(.122,.19,.062),vec3(.39,.44,.33),lichen)*fleck;
-    diffuseColor.rgb*=vMapUv.x<0. ? vec3(.61) : mix(barkPatch.rgb*(.53+1.4*speck.r),mossColor,moss);`,
+    // Fine stippling and growth bands follow the curved cap.
+    float band=abs(fract(13.*vMapUv.y+.32*barkPatch.a)-.5);
+    float shell=.29+1.14*band+.69*speck.g;
+    diffuseColor.rgb*=vMapUv.x<0. ? vec3(shell) : mix(barkPatch.rgb*(.53+1.4*speck.r),mossColor,moss);`,
     );
     stableShadows(T, shader, profile);
     lightPatch(shader, light, 'roots');

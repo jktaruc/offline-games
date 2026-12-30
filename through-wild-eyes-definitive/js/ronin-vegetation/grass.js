@@ -228,7 +228,8 @@ const colours = {
   shrub: 0xb8cbaf,
   stick: 0x64442f,
   stone: 0x70624d,
-  litter: 0xc8945f,
+  litter: 0xf1ded0,
+  faded: 0xd1c6b4,
 };
 export function scatter(T, { scene, field, profile, layers, detail, contact }) {
   const group = new T.Group(),
@@ -301,9 +302,8 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     p.set(a.x, a.y + foot, a.z);
     matrix.compose(p, q, s.set(w, a.h * weight, w));
     m.setMatrixAt(i, matrix);
-    colour
-      .setHex(colours[a.dry ? 'dry' : a.layer])
-      .multiplyScalar((0.81 + 0.34 * a.lod) * (1 - 0.33 * a.shade));
+    const tone = a.dry ? (layer === 'litter' ? 'faded' : 'dry') : a.layer;
+    colour.setHex(colours[tone]).multiplyScalar((0.81 + 0.34 * a.lod) * (1 - 0.33 * a.shade));
     if (tuft || layer === 'blade') {
       // Reduce contrast as the clumps give way to the matching turf.
       colour.multiplyScalar(

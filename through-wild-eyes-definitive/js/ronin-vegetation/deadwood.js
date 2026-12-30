@@ -73,15 +73,22 @@ export function addLimb(path, sections) {
     const seed = random(Math.floor(91 * x + t * 137));
     for (let j = 0; j < 4; j++) {
       const [px, py, pz, r] = path[1 + Math.floor((0.16 + 0.14 * j) * (path.length - 2))];
-      const radius = r * (0.28 + 0.22 * seed()),
+      // Embed the back of each fan in the flank of the log. The outer
+      // edge is widest. Stagger the shelves vertically along the wood.
+      const radius = r * (0.36 + 0.22 * seed()),
         side = j === 3 ? -1 : 1;
       const at = (height, width) => [
-        px + dz * r * 0.88 * side,
-        py + r * 0.39 + height * radius,
-        pz - dx * r * 0.88 * side,
+        px + dz * r * 0.675 * side,
+        py + r * (0.27 + 0.11 * (j % 3)) + height * radius,
+        pz - dx * r * 0.675 * side,
         width * radius,
       ];
-      sections.push([[at(-0.34, 0.23), at(0, 1), at(0.19, 0.89), at(0.41, 0.005)], 7, 'bracket']);
+      sections.push([
+        [at(-0.19, 0), at(0, 1), at(0.135, 0.917), at(0.265, 0)],
+        10,
+        'bracket',
+        [dz * side, -dx * side, seed() * 6.28],
+      ]);
     }
   }
   for (const side of [1, -1]) {
@@ -99,5 +106,42 @@ export function addLimb(path, sections) {
       4,
       'peel',
     ]);
+  }
+}
+
+// Two open arcs and two fans use 40 triangles instead of 42 for a tube.
+// Negative u distinguishes the cap from bark within the shared root draw.
+export function addShelf([rows, segments, , [outX, outZ, phase]], pts, uv, colors, indices) {
+  const base = pts.length / 3;
+  const tones = [
+    [0.41, 0.27, 0.16],
+    [1.45, 1.23, 0.86],
+    [1.03, 0.58, 0.27],
+    [0.29, 0.115, 0.052],
+  ];
+  for (let i = 0; i < rows.length; i++) {
+    const [x, y, z, r] = rows[i];
+    const centre = i === 0 || i === rows.length - 1;
+    for (let j = 0; j <= (centre ? 0 : segments); j++) {
+      const a = (j / segments - 0.5) * 3.16;
+      const wave = Math.cos(5 * a + phase);
+      const across = Math.sin(a) * r * (1.24 + 0.06 * wave);
+      const reach = Math.cos(a) * r * (1.41 + 0.15 * wave);
+      pts.push(
+        x + outX * reach - outZ * across,
+        y + r * (0.083 * wave + 0.16 * Math.sin(a + phase)),
+        z + outZ * reach + outX * across,
+      );
+      uv.push(-0.92 + (centre ? 0.37 : (0.74 * j) / segments), i * 0.235);
+      const tint = centre ? 1 : 1 + 0.16 * wave;
+      colors.push(tones[i][0] * tint, tones[i][1] * tint, tones[i][2] * tint);
+    }
+  }
+  const stride = segments + 1,
+    end = base + 2 * stride + 1;
+  for (let j = 0; j < segments; j++) {
+    const a = base + 1 + j,
+      b = a + stride;
+    indices.push(base, a, a + 1, a, b, a + 1, a + 1, b, b + 1, b, end, b + 1);
   }
 }

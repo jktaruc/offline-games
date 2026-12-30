@@ -1,56 +1,7 @@
 import { skylight, canopyLight, stableShadows } from './skylight.js';
 import { random, moisture, moistureGrid } from './field.js';
-import { leaflet } from './foliage.js';
+import { leafBed } from './litter.js';
 import { lattice, surfaceMap } from './surface.js';
-
-// Two metres of dry eucalypt leaves, shed bark and twigs. Paint across tile
-// boundaries so a curved tip continues on the opposite edge.
-function litter(c, scan) {
-  const r = random(3707);
-  c.fillStyle = '#594536';
-  c.fillRect(0, 0, 512, 512);
-  // A pressed leaf bed beneath a thinner scattering of fresh gum leaves.
-  // Keep the scan periodic and allow the original canvas-only fallback.
-  if (scan) c.drawImage(scan, 0, 0, 512, 512);
-  for (let i = scan ? 1360 : 0; i < (scan ? 1890 : 2780); i++) {
-    const x = r() * 512,
-      y = r() * 512,
-      angle = r() * 6.283;
-    const leaf = i >= 1560,
-      l = leaf ? 13 + 39 * r() : 2 + 26 * r();
-    const hue = leaf ? 12 + 33 * r() : 27 + r() * 15;
-    const color = 'hsl(' + hue + ',' + (17 + 23 * r()) + '%,' + (25 + r() * 42) + '%)';
-    const width = leaf ? l * (0.054 + 0.085 * r()) : 0.5 + r() * 2,
-      bend = l * (r() - 0.5) * 0.46;
-    const dx = l * Math.cos(angle),
-      dy = l * Math.sin(angle);
-    for (const u of x < 58 ? [x, x + 512] : x > 454 ? [x, x - 512] : [x])
-      for (const v of y < 58 ? [y, y + 512] : y > 454 ? [y, y - 512] : [y]) {
-        if (leaf) {
-          leaflet(c, u + 1.2, v + 2.5, dx, dy, width * 1.34, bend, '#221813');
-          leaflet(c, u, v, dx, dy, width, bend, color);
-          // Fold a darker half along the rib. Keep both sides of the seam identical.
-          c.save();
-          c.translate(u, v);
-          c.rotate(angle);
-          c.beginPath();
-          c.moveTo(0, 0);
-          c.bezierCurveTo(l * 0.28, bend, l * 0.52, bend, l, 0);
-          c.bezierCurveTo(l * 0.61, bend + width * 0.55, l * 0.29, bend + width, 0, 0);
-          c.fillStyle = 'rgba(39,20,9,.39)';
-          c.fill();
-          c.restore();
-        } else {
-          c.strokeStyle = color;
-          c.lineWidth = width;
-          c.beginPath();
-          c.moveTo(u, v);
-          c.lineTo(u + dx, v + dy);
-          c.stroke();
-        }
-      }
-  }
-}
 
 function forestFloor(T, profile, scan) {
   const n = lattice(823),
@@ -58,7 +9,7 @@ function forestFloor(T, profile, scan) {
   const map = surfaceMap(
     T,
     profile.card,
-    (ctx) => litter(ctx, scan),
+    (ctx) => leafBed(ctx, scan),
     (u, v, data, k) => {
       // Cool compacted hollows and dry ridges. Same bytes and mip chain.
       const pocket = n(u, v, 6, 4) * 0.62 + n(u, v, 23) * 0.38;
@@ -284,7 +235,7 @@ export function groundLight(T, map, materials, profile, scans = {}) {
               if (name === 'nLitter')
                 return `
                 if(duff>0.){
-                  mat2 tile=mat2(.55,.21,-.21,.55);
+                  mat2 tile=mat2(.78,.298,-.298,.78);
                   vec3 n=textureGrad(nLitter,uvGround,tile*ndx,tile*ndy).xyz*2.-1.;
                   n.xy=mat2(.934,-.357,.357,.934)*n.xy;
                   mapN=mix(mapN,n,duff*.77);
@@ -330,7 +281,7 @@ export function groundLight(T, map, materials, profile, scans = {}) {
           vec2 localGround=${coord};
           float cover=texture2D(rvShade,(localGround-rvArea.xy)*rvArea.zw).r;
           float meadow=${fine ? '1.-max(SPL.r,max(SPL.g,SPL.b))' : '0.46'};
-          vec2 uvGround=mat2(.55,.21,-.21,.55)*localGround;
+          vec2 uvGround=mat2(.78,.298,-.298,.78)*localGround;
           vec4 floorTile=texture2D(${tex},uvGround,-.51);
           float sun=texture2D(${tex},rvPoint,-.7).a;
           float gaps=rvOpening(sun);
@@ -339,12 +290,12 @@ export function groundLight(T, map, materials, profile, scans = {}) {
           float duff=max(${fine ? 'SPL.a' : '0.'},smoothstep(.11,.61,cover+.66*(floorTile.a-.5)))*.96*meadow;
           vec3 turf=diffuseColor.rgb*mix(vec3(.36,.53,.61),vec3(1.07,1.14,1.08),mottling);
           diffuseColor.rgb=mix(diffuseColor.rgb,turf,meadow);
-          diffuseColor.rgb=mix(diffuseColor.rgb,floorTile.rgb*vec3(1.16,1.08,1.02),duff);
+          diffuseColor.rgb=mix(diffuseColor.rgb,floorTile.rgb*vec3(1.21,1.13,1.12),duff);
           vec3 shade=mix(vec3(.84,.88,.96),vec3(.27,.46,.75),rvSky.w);
           vec3 sky=mix(shade,vec3(5.38,4.99,3.54)*rvWarmth,gaps);
           diffuseColor.rgb*=mix(vec3(1.),sky,smoothstep(.0,.59,cover));
           // Scattered daylight reaches the soil through shaded gaps too.
-          diffuseColor.rgb+=floorTile.rgb*vec3(.11,.19,.31)*(duff*rvSky.w);
+          diffuseColor.rgb+=floorTile.rgb*vec3(.21,.25,.28)*(duff*rvSky.w);
           diffuseColor.rgb*=1.-texture2D(rvContact,(localGround-rvPatch.xy)*rvPatch.z).r;
           diffuseColor.rgb*=1.-.18*smoothstep(.77,1.,cover);
         `,

@@ -193,6 +193,28 @@ const url =
         mask.generateMipmaps && mask.image.data.some((n) => n > 127) && mask.image.data.some((n) => n === 0),
         'grass coverage missing',
       );
+      const drift = v.batches.litter.material.map;
+      ensure(
+        drift.generateMipmaps && drift.image.width === 256 && drift.image.height === 256,
+        'litter budget',
+      );
+      const patches = new Set();
+      const paper = drift.image.getContext('2d');
+      for (let row = 0; row < 2; row++)
+        for (let col = 0; col < 2; col++) {
+          const data = paper.getImageData(col * 128, row * 128, 128, 128).data;
+          let area = 0;
+          for (let i = 3; i < data.length; i += 4) {
+            if (data[i] < 96) continue;
+            const x = (i >> 2) % 128,
+              y = Math.floor((i >> 2) / 128);
+            ensure(Math.min(x, y, 127 - x, 127 - y) >= 2, 'leaf touches atlas boundary');
+            area++;
+          }
+          ensure(area > 540 && area < 10000, 'litter opacity');
+          patches.add(area);
+        }
+      ensure(patches.size === 4, 'identical litter cells');
       const count = () => Object.values(v.batches).reduce((n, m) => n + m.count, 0);
       const narrow = count(),
         aspect = cam.aspect;
@@ -233,6 +255,8 @@ const url =
         'textureLod(rvOpenings,rvGlade(base)',
         'rvOpening(texture2D(rvOpenings',
         'float moss=',
+        'vMapUv=(vMapUv+cell)*.5',
+        'float shell=',
       ])
         ensure(
           sources.some((s) => s.includes(tag)),
