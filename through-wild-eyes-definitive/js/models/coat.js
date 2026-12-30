@@ -39,7 +39,7 @@ function animalMaterial(scene) {
     vertexShader: `
     attribute vec3 surface;
     uniform float furDrift;
-    varying vec3 n,v,paint,info;
+    varying vec3 n,v,paint,info,crown;
     varying vec2 coord;
     void main(){
       vec4 local=vec4(position,1.);
@@ -60,10 +60,14 @@ function animalMaterial(scene) {
       paint=color;
       info=surface;
       coord=uv;
+      // A second UV projection on the skull avoids stretching the profile
+      // across the brow. Stay clear of the painted pupil and ear.
+      crown=vec3((951.+position.z*1270.)/1254.,1.-(275.+position.x*960.)/1254.,
+        surface.z==1.125 ? smoothstep(.006,.023,position.y) : 0.);
       gl_Position=projectionMatrix*point;
     }`,
     fragmentShader: `
-    varying vec3 n,v,paint,info;
+    varying vec3 n,v,paint,info,crown;
     varying vec2 coord;
     uniform float skyPhase,ready;
     uniform sampler2D atlas;
@@ -91,11 +95,12 @@ function animalMaterial(scene) {
         if(dot(eye,eye)<625.) st.y=(1064.+.28*eye.y+.004*eye.x*eye.x)/1254.;
       }
       // Hide the atlas pupil underneath the fox's blinking cornea.
-      if(info.z==1.){
+      if(info.z==1.125){
         vec2 d=coord*1254.-vec2(875.,1047.);
-        if(dot(d,d)<760.) st.y=(1008.+.22*d.y)/1254.;
+        st.y=mix((1008.+.22*d.y)/1254.,st.y,smoothstep(520.,1050.,dot(d,d)));
       }
       vec3 photo=texture2D(atlas,st).rgb;
+      if(crown.z>0.) photo=mix(photo,texture2D(atlas,crown.xy).rgb,crown.z*.91);
       float useMap=ready*info.x;
       vec3 base=mix(paint,photo*photo, useMap)*info.y;
       float kind=info.z;

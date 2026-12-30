@@ -28,23 +28,24 @@ function foxFace(kit, head, young, companion) {
   function skin(t, a) {
     const [x, top, bottom, w] = section(face, t),
       y = (top + bottom) / 2 + ((top - bottom) / 2) * sin(a);
-    // Angle the nape UVs into the fur, leaving the pinna on its own shell.
     return [
       cos(a) * w * scale,
       H(y),
       U(x),
       x - Math.max(0, x - 991) * 0.87,
-      y,
-      0.89 + 0.15 * sin(a),
+      y + Math.max(0, 184 - y) * Math.max(0, sin(a)) ** 3 * 0.4,
+      0.83 + 0.11 * sin(a),
     ];
   }
-  grid(head, companion ? 13 : 35, companion ? 12 : 32, 0x7e7168, 1, (t, u) => skin(t, 2 * PI * u));
+  grid(head, companion ? 13 : 35, companion ? 12 : 32, 0x7e7168, 1.125, (t, u) =>
+    skin(t, 2 * PI * u),
+  );
   const lids = eyes(
     head,
-    [0.0332, H(207), U(875)],
-    [0.0034, 0.0066, 0.0062],
+    [0.034, H(207), U(875)],
+    [0.0038, 0.0068, 0.0066],
     [875, 207, 27, 29],
-    0.0022,
+    0.0026,
     true,
   );
   const pinnae = [
@@ -63,19 +64,22 @@ function foxFace(kit, head, young, companion) {
         a = 2 * PI * u,
         w = sin(a),
         z = f + (b - f) * (0.5 + 0.5 * w);
-      const rim = Math.exp(-Math.pow((Math.abs(w) - 0.81) * 6, 2)) * 0.0028;
-      const x =
-        r +
-        (cos(a) > 0 ? rim - 0.0031 * (1 - w * w) : -0.0084 * (1 - w * w)) -
-        0.005 * w -
-        0.006 * t;
+      // Tilt the opening towards the muzzle. A rolled edge surrounds
+      // the recessed concha. Both faces meet at each margin and apex.
+      const width = (b - f) * scale;
+      const lobe = sin(PI * t) ** 0.56;
+      const inner = cos(a) > 0;
+      const rim = Math.exp(-Math.pow((Math.abs(w) - 0.81) * 6, 2));
+      const cup = (inner ? 0.003 * rim - 0.004 * (1 - w * w) : -0.009 * (1 - w * w)) * lobe;
+      const across = 0.72 * width * w;
+      const centre = 0.014 - 0.019 * t;
       return [
-        side * (x - 0.004 * t),
-        H(v) - 0.001,
-        U(z) - 0.009 - 0.006 * cos(a) * (1 - w * w),
+        side * (r + 0.004 * lobe + across * 0.72 + cup * 0.7),
+        H(v) * 1.08 + 0.001,
+        centre + across * 0.7 - cup * 0.72,
         z,
         v,
-        cos(a) > 0 ? 1.1 : 0.54,
+        inner ? 0.93 + 0.46 * rim : 0.55,
       ];
     });
     // Black nasal pad, nostril rims and the crease between the jaws.
@@ -88,7 +92,7 @@ function foxFace(kit, head, young, companion) {
         U(643 + 41 * t),
         650 + 30 * t,
         320 + 23 * sin(a) * w,
-        0.56,
+        0.36,
       ];
     });
     if (companion) continue;
@@ -130,7 +134,7 @@ function foxFace(kit, head, young, companion) {
   // Tapered locks lift guard hairs above the cheek and jawline.
   for (let i = 0; i < 130; i++) {
     const a = 2.4 * i,
-      k = 0.552 + (0.25 * ((i * 37) % 131)) / 131;
+      k = 0.58 + (0.24 * ((i * 37) % 131)) / 131;
     grid(head, 3, 2, 0x817365, 1, (t, u) => {
       const p = skin(k + 0.078 * t, a + 0.117 * (u - 0.5) * (1.001 - t));
       p[0] += cos(a) * (0.00015 + 0.0033 * t);
@@ -357,27 +361,14 @@ export function flyingFox(scene, young = false, companion = false) {
   grid(spine, companion ? 12 : 25, companion ? 14 : 28, 0x703b20, 1, (t, u) => fur(t, 2 * PI * u));
   for (let i = 0; !companion && i < 287; i++) {
     const a = i * 2.399963,
-      k = 0.047 + (((43 * i) % 289) / 289) * 0.52;
+      k = 0.103 + (((43 * i) % 289) / 289) * 0.52;
     grid(spine, 3, 2, 0xaa5621, 1.25, (t, u) => {
-      const b = a + (u - 0.5) * (0.36 - 0.34 * t) - 0.091 * t * cos(i);
+      const b = a + (u - 0.5) * (0.17 - 0.16 * t) - 0.091 * t * cos(i);
       const p = fur(k + (0.072 + 0.036 * sin(i * 7)) * t, b);
-      const h = 0.0001 + t * (0.007 + 0.003 * sin(i * 3.6));
+      const h = 0.0001 + t * (0.0044 + 0.0027 * sin(i * 3.6));
       p[0] += h * cos(b);
       p[1] += h * sin(b);
       p[5] *= 0.87 + 0.54 * t;
-      return p;
-    });
-  }
-  // Short grizzled nape locks overlap the longer russet collar.
-  for (let i = 0; !companion && i < 91; i++) {
-    const a = i * 2.399963;
-    grid(spine, 2, 2, 0x89776a, 1.25, (t, u) => {
-      const b = a + 0.37 * (u - 0.5) * (1 - t);
-      const p = fur(0.065 + 0.083 * t + 0.034 * sin(i * 7.1), b);
-      p[0] += (0.001 + 0.005 * t) * cos(b);
-      p[1] += (0.001 + 0.005 * t) * sin(b);
-      p[3] = 940 + 45 * cos(b);
-      p[4] = 238 + 72 * t + 22 * sin(b * 3);
       return p;
     });
   }
@@ -416,7 +407,7 @@ function faceControls(head, lids, spine, material) {
       kind = surface.getZ(i);
     if (kind === 3.25) {
       weights.push([i, x, y, z, Math.max(0, (y - 0.003) / 0.046), 0]);
-    } else if ((kind === 1 || kind > 3.35) && z < -0.027 && y < -0.018) {
+    } else if ((kind === 1.125 || kind > 3.35) && z < -0.027 && y < -0.018) {
       const jaw = Math.min(1, (-z - 0.027) / 0.026) * Math.min(1, (-y - 0.018) / 0.014);
       weights.push([i, x, y, z, 0, jaw]);
     }
