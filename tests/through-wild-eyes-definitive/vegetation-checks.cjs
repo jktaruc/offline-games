@@ -1,0 +1,184 @@
+// Use the isolated fixture created by vegetation-preview.py, never a production journal.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const url =
+  (process.env.RONIN_URL || 'http://localhost:8773') +
+  '/through-wild-eyes-vegetation/?q=low&species=ibis&autostart=1';
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROME_BINARY || '/usr/bin/chromium',
+    args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+  });
+  try {
+    const p = await browser.newPage({
+      viewport: { width: 768, height: 1024 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text().slice(0, 500));
+    });
+    p.setDefaultTimeout(120000);
+    await p.addInitScript(() => localStorage.setItem('twe-definitive-save', 'production-marker'));
+    await p.goto(url);
+    await p.waitForFunction(() => window.__twe?.started && navigator.serviceWorker.controller);
+    const test = await p.evaluate(async () => {
+      const g = __twe,
+        W = g.W,
+        r = g.renderer,
+        v = W.vegetation,
+        cam = g.camera;
+      r.setAnimationLoop(null);
+      const { sampleSite, tile, PRESETS, gridSampler } = await import(
+        './js/ronin-vegetation/field.js?v=' + TWE.build
+      );
+      const ensure = (ok, msg) => {
+        if (!ok) throw Error(msg);
+      };
+      const fake = {
+        attributes: {
+          position: { count: 4, getX: (i) => i % 2, getZ: (i) => i >> 1, getY: (i) => [0, 2, 4, 0][i] },
+        },
+      };
+      const grid = gridSampler(fake);
+      ensure(grid(0.25, 0.25) === 1.5 && grid(0.75, 0.75) === 1.5, 'incorrect diagonal');
+      const { field, profile } = v;
+      ensure(Object.keys(PRESETS).length === 4, 'presets');
+      for (const preset of Object.values(PRESETS)) {
+        const a = tile(field, preset, 22, 34),
+          b = tile(field, preset, 22, 34);
+        ensure(a.length > 5 && JSON.stringify(a) === JSON.stringify(b), 'unstable seeds');
+      }
+      const counts = {},
+        visited = new Set();
+      let maxError = 0,
+        peak = 0,
+        contacts = 0;
+      const near = [111, 173];
+      function move(x, z) {
+        cam.position.set(x, field.height(x, z) + 0.73, z);
+        cam.lookAt(x - 1, cam.position.y - 0.25, z - 3);
+        cam.updateMatrixWorld();
+        v.update(cam, true, 1, true);
+        peak = Math.max(peak, v.stats.tiles);
+        for (const [name, m] of Object.entries(v.batches)) {
+          ensure(m.count <= m.instanceMatrix.count, 'overflow');
+          counts[name] = (counts[name] || 0) + m.count;
+          for (let i = 0; i < m.count; i++) {
+            const a = m.instanceMatrix.array,
+              k = i * 16 + 12;
+            const point = sampleSite(field, a[k], a[k + 2]);
+            ensure(!!point, 'ineligible site ' + name + ' ' + [a[k], a[k + 2]]);
+            maxError = Math.max(maxError, Math.abs(a[k + 1] - point.y));
+            contacts++;
+          }
+        }
+      }
+      // Fly between the detailed terrain, the flying-fox camp and the western park.
+      const route = [
+        near,
+        [128, 181],
+        [250, 284],
+        [316, 130],
+        [372, -472],
+        [357, -457],
+        [121, -231],
+        [-133, 140],
+      ];
+      let camp = 0;
+      for (let j = 0; j < 5; j++)
+        for (const [x, z] of route) {
+          move(x, z);
+          if (x === 372) camp += v.stats.blade + v.stats.tussock + v.stats.distant;
+          visited.add(x);
+        }
+      ensure(
+        peak <= (2 * Math.ceil(profile.radius / 5) + 1) ** 2 && maxError < 0.016,
+        'tile retention/placement',
+      );
+      ensure(camp > 0 && contacts > 3000, 'missing park coverage');
+      move(...near);
+      const full = v.stats.tiles;
+      v.update(cam, true, 0.6, true);
+      ensure(v.stats.tiles <= full, 'adaptive detail');
+      v.update(cam, false);
+      ensure(!v.group.visible, 'ground layer visible from altitude');
+      const gl = r.getContext(),
+        pixels = new Uint8Array(4);
+      // Render the vegetation alone so animated animals, clouds and water
+      // cannot make a stationary plant pass the wind check.
+      for (const obj of W.scene.children) if (obj !== v.group && !obj.isLight) obj.visible = false;
+      const { wind } = await import('../parramatta-park-v3/js/vegetation.js');
+      const sample = (t) => {
+        wind.time.value = t;
+        wind.strength.value = 1.1;
+        move(...near);
+        r.render(W.scene, cam);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        return r.domElement.toDataURL();
+      };
+      const a = sample(3),
+        b = sample(4);
+      ensure(a !== b && a === sample(3), 'wind movement or repeatability');
+      const before = { ...r.info.memory };
+      for (let i = 0; i < 5; i++) {
+        move(137, 178);
+        r.render(W.scene, cam);
+        sample(i + 1);
+      }
+      const after = { ...r.info.memory };
+      ensure(after.textures === before.textures && after.geometries === before.geometries, 'resource growth');
+      v.dispose();
+      const disposed = { ...r.info.memory };
+      ensure(
+        !v.group.parent && disposed.geometries < after.geometries && disposed.textures < after.textures,
+        'disposal',
+      );
+      g.save.settings.subtitles = false;
+      g.persist();
+      ensure(
+        localStorage.getItem('twe-definitive-save') === 'production-marker' &&
+          !!localStorage.getItem('twe-vegetation-lab-save'),
+        'journal isolation',
+      );
+      const cachesUsed = await caches.keys();
+      ensure(
+        cachesUsed.every((n) => n.startsWith('twe-vegetation-lab-')) && cachesUsed.length === 1,
+        'cache prefix',
+      );
+      return {
+        contacts,
+        counts,
+        camp,
+        peak,
+        locations: visited.size,
+        maxError,
+        before,
+        after,
+        disposed,
+        cachesUsed,
+      };
+    });
+    console.log(test);
+    await p.context().setOffline(true);
+    await p.goto(url + '&offline=1');
+    await p.waitForFunction(() => window.__twe?.started);
+    assert(
+      await p.evaluate(
+        () =>
+          __twe.W.vegetation &&
+          !__twe.save.settings.subtitles &&
+          localStorage.getItem('twe-definitive-save') === 'production-marker',
+      ),
+    );
+    assert.deepEqual(errors, []);
+    console.log('Offline vegetation, independent scope, cache and journal passed');
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

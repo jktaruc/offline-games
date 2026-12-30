@@ -1,6 +1,7 @@
 import { Dusk } from './dusk.js?v=0e8e4e532d';
 import { portrait } from './portrait.js?v=0e8e4e532d';
 import { canopy } from './light.js?v=0e8e4e532d';
+import { woodland } from './woodland.js';
 // Through Wild Eyes (v3 build). The world is the shared park build in ../parramatta-park-v3/js/park.js; everything
 // here is wildlife gameplay. In-game text never names the park.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
@@ -76,6 +77,7 @@ class Game {
   }
   async init() {
     Object.assign(GRAPHICS.low,{pr:0.64, treeLo:39, treeFar:610});
+    GRAPHICS[this.presetName].grass = 0; // This edition supplies its own ground cover.
     const W = this.W = await loadPark({ base: '../parramatta-park-v3/', build: this.opts.build, preset: this.presetName, canvas: $('c'), ui: UI,
       onContextLost: () => { this.lost = true; $('glLost').classList.add('on'); this.persist(); } });
     if (this.presetName==='low') {
@@ -84,6 +86,7 @@ class Game {
       W.renderer.setPixelRatio(W.pr);
     }
     canopy(W); this.riverfront = addRiverfront(W);                          // Phase 10: the map continues down the river to the city (before the world reads W.H)
+    W.vegetation = woodland(W);
     this.scene = W.scene; this.camera = W.camera; this.renderer = W.renderer; this.pr = W.pr;
     UI.status('Placing wildlife…');
     const branches = this.branches = new BranchIndex(W);
@@ -768,7 +771,7 @@ class Game {
     wind.time.value = this.t; this.W.water.userData.uniforms.time.value = this.t;
     const focus = this.tour?.replay ? a.model.root.position : a.pos; this.W.atmo.follow(focus, dt, this.t); this.camera.updateMatrixWorld(); this.W.trees.update(this.camera, dt, this.lastTreeView !== a || this.treeMode !== this.rig.mode); this.lastTreeView = a; this.treeMode = this.rig.mode;
     const low = a.pos.y - this.env.H(a.pos.x, a.pos.z) < 25 && this.rig.mode !== 'aerial';
-    if (this.W.grass) { if (low) this.W.grass.update(focus); this.W.grass.mesh.visible = this.W.grass.leaves.visible = low; }
+    this.W.vegetation.update(this.camera, low, this.W.P.dyn ? this.pr / this.W.maxPR : 1);
     this.hud.update(dt);
     this.riverfront.visible = this.presetName !== "low" || a.pos.x > 100 || this.rig.mode === "aerial";
     this.frames++; this.fpsAcc += Math.min(this.rawDt,0.5);
