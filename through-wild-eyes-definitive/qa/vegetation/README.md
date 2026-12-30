@@ -1,5 +1,7 @@
 # Parramatta Park vegetation study
 
+[Phase 16 grass and meadow comparison](grassland/README.md) covers sloping ground, grass silhouettes, the transition to flat turf and paired walking and flight trials.
+
 [Phase 15 forest floor and distant trees](duff/README.md) compares the leaf bed, fallen wood, river views and movement through the trees.
 
 [Phase 14 woodland light](sunbreak/README.md) compares canopy depth, filtered sunlight on ferns and grass, and the riverbank at three times of day.
