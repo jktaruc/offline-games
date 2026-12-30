@@ -1,6 +1,6 @@
-import { stance } from '../ronin-wildlife/stance.js?v=99b99ee52a';
-import { attention, contour, claw, guardHairs, bindChain } from '../ronin-wildlife/anatomy.js?v=99b99ee52a';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=99b99ee52a';
+import { stance } from '../ronin-wildlife/stance.js?v=efdc41ad6f';
+import { attention, contour, claw, guardHairs, bindChain } from '../ronin-wildlife/anatomy.js?v=efdc41ad6f';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=efdc41ad6f';
 // Common brushtail possum (Trichosurus vulpecula): original procedural model for Through Wild Eyes, built in the same
 // style as the birds (vertex-coloured ellipsoids and tubes, one merged mesh per moving part).
 //
@@ -46,14 +46,20 @@ export function makePossum(detail = 1) {
   // ---- body: silver-grey back, cream belly; the haunches are heavier than the shoulders
   const fur = (x, y) => mix(mix(silver, grey, 0.4 + y * 4), cream, (-y - 0.028) * 22);
   const trunk = [
-    [-.177,.019,.028,.032],[-.13,.009,.062,.059],[-.084,.004,.07,.068],
-    [.005,.006,.076,.07],[.073,.007,.086,.077],[.13,.009,.066,.062],[.167,.016,.021,.025]
+    [-.177,.019,.028,.032],[-.13,.012,.062,.061],[-.084,.011,.07,.071],
+    [.005,.019,.077,.083],[.073,.025,.086,.094],[.13,.018,.07,.079],[.167,.016,.021,.025]
   ];
   const mask = [
     [-.102,-.005,.007,.006],[-.09,-.007,.019,.014],[-.066,-.006,.027,.024],
     [-.043,.004,.036,.035],[-.019,.006,.047,.043],[.009,.002,.049,.047],[.055,0,.03,.029]
   ];
-  const faceTone=(x,y,z)=>mix(mix(grey,dark,(-z-.04)*14+.42*Math.exp(-((y-.013)**2)/.00013)),cream,(-y-.009)*38);
+  // Dark tear markings converge on either side of a lighter nasal bridge.
+  const faceTone = (x,y,z) => {
+    const cheek = (y - .012 - .34 * (z + .033)) / .016;
+    const mask = Math.exp(-cheek*cheek - ((z+.046)/.044)**2) * Math.min(1, Math.abs(x)*54);
+    const bridge = Math.max(0, 1 - Math.abs(x)*63) * Math.max(0, -z*10);
+    return mix(mix(grey,cream,bridge+(-y-.006)*30),black,mask);
+  };
   part(body, contour(trunk,D),(_,x,y)=>fur(x,y));
   part(head, contour(mask,D,26),(_,x,y,z)=>faceTone(x,y,z));
   if(D>.65){
@@ -101,10 +107,10 @@ export function makePossum(detail = 1) {
     if(D<=.65) oval(j, (x, y) => mix(mix(grey, black, t * 1.5 - 0.25), i >= N - 2 ? pink : black, (i >= N - 2 ? (-y - 0.006) * 60 : 0)), 0, 0, 0.022, r, r * 0.95, 0.05, 0, undefined, 0.7);
     tailJ.push(j); parent = j;
   }
-  const brush = [[-.03,0,.014,.014],[.01,0,.031,.03],[.084,0,.041,.04],
-    [.17,0,.036,.035],[.246,0,.028,.027],[.306,0,.019,.018],[.337,0,.002,.002]];
+  const brush = [[-.03,0,.014,.014],[.01,0,.032,.031],[.084,0,.044,.043],
+    [.17,0,.041,.04],[.246,0,.034,.033],[.306,0,.023,.022],[.337,0,.002,.002]];
   if (D>.65) {
-    const tailColour=(x,y,z)=>mix(mix(grey,black,z*6-.23),paw,Math.max(0,z-.266)*35*Math.max(0,-y)*75);
+    const tailColour=(x,y,z)=>mix(mix(grey,black,z*8-.14),paw,Math.max(0,z-.266)*35*Math.max(0,-y)*75);
     const g=contour(brush,2,14);
     // Layered tufts follow the same bone weights as the skin.
     const pieces=[g];

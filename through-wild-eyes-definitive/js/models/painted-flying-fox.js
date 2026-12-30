@@ -1,6 +1,6 @@
-import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=99b99ee52a";
-import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=99b99ee52a";
-import { wildlifeMesh } from "./coat.js?v=99b99ee52a";
+import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=efdc41ad6f";
+import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=efdc41ad6f";
+import { wildlifeMesh } from "./coat.js?v=efdc41ad6f";
 // The skull is lofted along its long axis. The extra rings around the nose,
 // brow and jaws keep the profile and reveal a narrow snout in front view.
 function foxFace(kit, head, young, companion) {
@@ -288,7 +288,7 @@ function foxWing(kit, spine, s, companion) {
       s * offset,
       max(0, s * lift) * 0.022,
     );
-    const groomSide = s === -1 ? groom : 0;
+    const groomSide = s === -1 ? groom * (1 - walk) : 0;
     const ax = ankle.x - s * (0.041 + (foldAnchor[3] - 0.041) * fold);
     const ay = ankle.y - (0.011 + 0.02 * cy + 0.006 * cx) * (1 - fold) - foldAnchor[4] * fold;
     const az = ankle.z - 0.048;
@@ -308,9 +308,12 @@ function foxWing(kit, spine, s, companion) {
       const u = data[i + 8],
         t = data[i + 9];
       const open = walk * (1 - t) * (1 - u ** 4);
-      const fx = data[i + 3] + open * 0.066 + groomSide * wrist * 0.023;
-      const fy = data[i + 4] - wrist * (plant * walk - max(0, -s * lift) * 0.023);
-      const fz = data[i + 5] - wrist * (0.035 * groomSide + s * offset);
+      // Unwrap the pleats with the wrist. The leading and trailing roots
+      // stay on the shoulder and ankle, including on an inclined support.
+      const peel = groomSide * wrist;
+      const fx = data[i + 3] + open * 0.066 + peel * (0.084 + 0.018 * t);
+      const fy = data[i + 4] - wrist * (plant * walk - max(0, -s * lift) * 0.023) - 0.021 * peel;
+      const fz = data[i + 5] - 0.042 * peel - wrist * s * offset;
       attr.setXYZ(
         j,
         s * (x + (fx - x) * fold) + foot * ax,

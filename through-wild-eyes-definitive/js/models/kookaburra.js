@@ -1,5 +1,5 @@
-import { attention, contour, claw } from '../ronin-wildlife/anatomy.js?v=99b99ee52a';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=99b99ee52a';
+import { attention, contour, claw } from '../ronin-wildlife/anatomy.js?v=efdc41ad6f';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=efdc41ad6f';
 // Laughing kookaburra (Dacelo novaeguineae): original procedural model for Through Wild Eyes, in the same style as
 // the other birds (vertex-coloured ellipsoids and feather ribbons, one merged mesh per moving part).
 //
@@ -46,10 +46,10 @@ export function makeKookaburra(detail = 1) {
     part(parent, g, i => cs[i], mat);
   }
   // a feather: a tapered ribbon from `from` to `to`, `span` gives its flat direction; colour(t, edge) along it
-  function feather(parent, from, to, span, w, curve, colour) {
+  function feather(parent, from, to, span, w, curve, colour, rows = 7) {
     const a = new V(...from), b = new V(...to), d = new V(...span).normalize(), bend = new V(...curve);
     const dir = b.clone().sub(a).normalize(), norm = new V().crossVectors(dir, d).normalize(); if (norm.y < 0) norm.negate();
-    surface(parent, Math.max(3, Math.round(7 * D)), D < 0.7 ? 2 : 3, (t, u) => {
+    surface(parent, Math.max(3, Math.round(rows * D)), D < 0.7 ? 2 : 3, (t, u) => {
       const edge = u * 2 - 1, width = Math.pow(0.001 + sin(pi * Math.min(1, t * 0.9 + 0.1)), 0.45) * w * (0.8 + 0.3 * t);
       const v = a.clone().lerp(b, t).addScaledVector(bend, sin(pi * t)).addScaledVector(d, edge * width).addScaledVector(norm, (1 - Math.abs(edge)) * width * 0.2);
       return [v, colour(t, edge)];
@@ -71,14 +71,13 @@ export function makeKookaburra(detail = 1) {
   oval(body, (x, y, z) => mix(mix(blue, brown, 0.35), blueD, 0.3 + 0.3 * sin(x * 120)), 0, 0.048, 0.088, 0.022, 0.011, 0.022);   // rump (mostly hidden by the wings)
   // ---- head: big and pale, a dark brown crown, a dark stripe through the eye; a short thick neck
   oval(neck, (x, y) => mix(cream, buff, 0.3), 0, 0.0, 0.004, 0.044, 0.042, 0.045);
-  const headTone = (x, y, z) => { const crown = y > 0.022 + 0.01 * Math.abs(x) * 20 ? 1 : 0; const st = Math.abs(y - 0.006 + (z + 0.01) * 0.25) < 0.011 && Math.abs(x) > 0.02 && z > -0.045 ? 1 : 0;
+  const headTone = (x, y, z) => { const crown = y > 0.022 + 0.01 * Math.abs(x) * 20 ? 1 : 0; const st = Math.abs(y - .008 + z * .20 + .002*sin(z * 285 + x*72)) < .011 + .002*sin(160*z) && Math.abs(x) > 0.02 && z > -0.045 ? 1 : 0;
     return st ? stripe : crown ? mix(cap, dark, 0.25 + 0.25 * sin(z * 300)) : mix(cream, buff, 0.25 + 0.2 * sin(z * 260 + y * 90)); };
   const skull=[[-.055,0,.017,.016],[-.04,.003,.037,.035],[-.016,.005,.046,.043],
     [.01,.004,.047,.045],[.036,.001,.04,.036],[.056,-.005,.021,.023]];
   part(head,contour(skull,D,30),(_,x,y,z)=>headTone(x,y,z));
   const lids=group(head,0,.011,-.013);
   for (const s of [-1, 1]) {
-    oval(head, stripe, 0.04 * s, 0.009, 0.01, 0.0085, 0.0068, 0.036);                               // a narrow dark stripe runs back through the eye
     oval(lids,C(0x532f1b),s*.044,0,0,.006,.0083,.0085,0,billMat);
     oval(lids,C(0x140f0b),s*.048,0,0,.003,.0062,.0062,0,billMat);
     oval(lids,white,s*.050,.002,-.003,.0012,.0013,.0013,0,billMat);
@@ -96,7 +95,7 @@ export function makeKookaburra(detail = 1) {
   // ---- tail: long, barred rufous and black, pale tips; fans out in flight
   const tailCol = (t, e) => t > 0.9 ? white : mix(rufous, tailBar, sin(t * pi * 9) > 0.45 ? 0.85 : 0.05);
   const tailFeathers = group(tail);
-  for (let i = -4; i <= 4; i++) { const k = Math.abs(i) / 4; feather(tailFeathers, [i * 0.006, 0, 0], [i * 0.011, -0.006 - k * 0.006, 0.16 - k * 0.02], [1, 0, 0], 0.013, [0, 0.004, 0], tailCol); }
+  for (let i = -4; i <= 4; i++) { const k = Math.abs(i) / 4; feather(tailFeathers, [i * 0.006, 0, 0], [i * 0.011, -0.006 - k * 0.006, 0.16 - k * 0.02], [1, 0, 0], 0.013, [0, 0.004, 0], tailCol, D > .65 ? 23 : 7); }
   // ---- wings: brown, blue spots on the coverts, dark flight feathers with a white patch at the base of the primaries
   const coverts = (x, y, z) => mix(brown, (sin(x * 260) + sin(z * 300)) > 1.0 ? blue : brown, 0.85);
   for (const s of [-1, 1]) {
@@ -150,7 +149,9 @@ export function makeKookaburra(detail = 1) {
     beat += dt * (25 + 6 * power);                                      // quick, shallow wingbeats between short glides
     const stroke = sin(beat) * power;
     laugh += (((s.call || 0) > 0.05 && mode !== 'fly' && mode !== 'dive' ? 1 : 0) - laugh) * (1 - Math.exp(-dt * 6));
-    watch += ((mode === 'perch' ? (s.watch || 0) : 0) - watch) * (1 - Math.exp(-dt * 4));
+    // A quick acquisition followed by a steady downward gaze.
+    const aim = mode === 'perch' ? (s.watch || 0) : 0;
+    watch += (aim - watch) * (1 - Math.exp(-dt * (aim > watch ? 8 : 4)));
     dive += ((mode === 'dive' ? 1 : 0) - dive) * (1 - Math.exp(-dt * 10));
     bashK += ((s.bash ? 1 : 0) - bashK) * (1 - Math.exp(-dt * 10)); if (s.bash) bashPh += dt * 7;
     walkPh += dt * (s.walk || 0) * 10;
@@ -173,7 +174,7 @@ export function makeKookaburra(detail = 1) {
       head.rotation.set(-0.55 * watch + 0.75 * laugh + 0.08 * hop - bashK * (0.25 + 0.55 * Math.max(0, sin(bashPh))) + 0.2 * gulp, look * (1 - bashK) + bashK * 0.9 * cos(bashPh * 0.5), 0, 'YXZ');
     }
     jaw.rotation.x = 0.42 * chop + 0.22 * gulp;
-    tail.rotation.x = mode === 'fly' ? -0.1 - 0.35 * flare + 0.04 * stroke : mode === 'dive' ? -0.05 : 0.28 - 0.95 * laugh * (0.85 + 0.15 * sin(time * 9)) - 0.5 * Math.max(0, flick) + 0.15 * watch;
+    tail.rotation.x = mode === 'fly' ? -0.1 - 0.35 * flare + 0.04 * stroke : mode === 'dive' ? -0.05 : 0.28 - 0.95 * laugh * (0.85 + 0.15 * sin(time * 9)) - 0.5 * Math.max(0, flick) + 0.24 * watch;
     tailFeathers.scale.x = mode === 'fly' ? 1 + 0.6 * flare + 0.2 * (1 - power) : 1;
     folded.visible = fold > 0.5;
     // legs: hopping on the ground, gripping a branch, tucked in flight, thrown forward to strike or land
@@ -189,7 +190,7 @@ export function makeKookaburra(detail = 1) {
     const f=scan(s);
     lids.scale.y=f.open;
     body.scale.y=1+.017*f.breath;
-    head.rotation.z+=f.yaw*.42;
+    head.rotation.z += f.yaw*.42*(1-watch) - .13*watch;
     head.rotation.y+=f.groom*1.37;
     head.rotation.x-=.48*f.groom;
     if(mode==='perch') legs.rotation.y=s.contact?.heading||0;

@@ -1,8 +1,8 @@
 // A player-led flight. Use the Story counters from real feeds and pollination,
 // the branch index for grip, and the existing OSM corridor for navigation.
-import { routePoints } from './riverfront-data.js?v=99b99ee52a';
-import { CAMP } from './ambient.js?v=99b99ee52a';
-import { Story } from './story.js?v=99b99ee52a';
+import { routePoints } from './riverfront-data.js?v=efdc41ad6f';
+import { CAMP } from './ambient.js?v=efdc41ad6f';
+import { Story } from './story.js?v=efdc41ad6f';
 
 const range = (p, q) => Math.hypot(q.x - p.x, q.z - p.z);
 const clamp = (x) => Math.min(1, Math.max(-1, x));

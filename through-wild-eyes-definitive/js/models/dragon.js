@@ -1,6 +1,6 @@
-import { stance } from '../ronin-wildlife/stance.js?v=99b99ee52a';
-import { attention, contour, bindChain, claw } from '../ronin-wildlife/anatomy.js?v=99b99ee52a';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=99b99ee52a';
+import { stance } from '../ronin-wildlife/stance.js?v=efdc41ad6f';
+import { attention, contour, bindChain, claw } from '../ronin-wildlife/anatomy.js?v=efdc41ad6f';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=efdc41ad6f';
 // Eastern water dragon (Intellagama lesueurii lesueurii): original procedural model for Through Wild Eyes, in the same
 // style as the other animals (vertex-coloured shapes, one merged mesh per moving part).
 //
@@ -46,18 +46,26 @@ export function makeDragon(detail = 1) {
   }
   const root = new T.Group(), body = group(root, 0, 0.038, 0), neck = group(body, 0, 0.012, -0.08), head = group(neck, 0, 0.008, -0.035);
   // ---- body: flattened, banded, pale underneath; red-flushed chest (an adult male)
-  const back = (x, y, z) => { const band = Math.abs(sin(z * 48)) < 0.28 ? 0.55 : 1; return mix(mix(grey, olive, 0.5 + x * 6), pale, (-y - 0.01) * 40).clone().multiplyScalar(y > 0.01 ? band * 0.5 + 0.5 : 1); };
+  // Broken transverse bars fade down the flanks. Vary the edge along
+  // each side while retaining the existing scale normals and tail rings.
+  const back = (x,y,z) => {
+    const wave = sin(127*z + 0.57*sin(119*x + 57*y) + 0.33*sin(171*y - 83*z));
+    const dorsal = Math.max(0, Math.min(1, (y+.014)*44));
+    const base = mix(grey, olive, .5+x*6);
+    const bars = mix(base, dark, dorsal * (.44 + .56*wave));
+    return mix(bars, pale, (-y-.006)*44 + dorsal * Math.max(0, -wave-.68));
+  };
   part(body,contour([[-.099,.003,.017,.014],[-.067,0,.03,.026],[-.033,0,.033,.028],
     [.014,-.001,.036,.028],[.056,-.001,.031,.025],[.09,0,.014,.019]],D),(_,x,y,z)=>
     mix(back(x,y,z),red,(-y-.004)*30*Math.max(0,(-z-.03)*25)));
   for (let i = 0; i < 9; i++) spine(body, 0, 0.026 - Math.abs(i - 4) * 0.0005, -0.07 + i * 0.017, 0.008 + (i < 3 ? 0.005 : 0));
   // ---- neck and head: deep, angular head; dark stripe behind the eye
-  oval(neck, back, 0, 0, 0, 0.024, 0.022, 0.03);
+  oval(neck, back, 0, .002, -.006, .024, .023, .034);
   for (let i = 0; i < 4; i++) spine(neck, 0, 0.02, 0.01 - i * 0.012, 0.016 - i * 0.002);
   const skull=[[-.072,-.006,.004,.004],[-.064,-.003,.014,.009],[-.043,.001,.019,.015],
     [-.029,.002,.022,.019],[-.012,.002,.026,.021],[.005,.001,.022,.017],[.016,0,.014,.015]];
   part(head,contour(skull,D,28),(_,x,y,z)=>mix(mix(grey,pale,(-y-.004)*60),stripe,
-    Math.abs(y-.005+z*.041)<.004 && z>-.033 && Math.abs(x)>.016 ? .96:0));
+    z > -.034 && Math.abs(x) > .014 ? 1.32 - Math.abs(y - .0005 + z*.20)*145 : 0));
   const eyes=group(head,0,.007,-.032);
   for(const side of [-1,1]){
     oval(eyes,C(0xbe8738),side*.020,0,0,.004,.005,.005,eyeMat,.83);
@@ -139,6 +147,9 @@ export function makeDragon(detail = 1) {
     const f=scan(s);
     eyes.scale.y=f.open;
     neck.rotation.y+=.63*f.yaw;
+    // The snout stays above the shoulder even in a low bask.
+    neck.rotation.x += flat * .46;
+    head.rotation.x = -.19 * flat;
     body.scale.y=1+.025*f.breath;
     jaw.rotation.x = s.feed ? Math.max(0, sin(s.time * 12)) * 0.3 : 0;
     if (D>.65) plant(s);

@@ -1,7 +1,7 @@
-import { attention } from '../ronin-wildlife/anatomy.js?v=99b99ee52a';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=99b99ee52a';
+import { attention } from '../ronin-wildlife/anatomy.js?v=efdc41ad6f';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=efdc41ad6f';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=99b99ee52a';
+import { wildlifeMesh } from './coat.js?v=efdc41ad6f';
 // Original Pacific black duck. Paint the feather edges, eye stripe and crown
 // on the curved surfaces. Share one atlas between the swimmers and playable rig.
 function duckCoat(kit) {
@@ -30,10 +30,10 @@ function duckCoat(kit) {
       f.addColorStop(0.9, rand() < 0.4 ? "#58483b" : "#493b31");
       f.addColorStop(1, "#79634b");
       c.fillStyle = f;
-      c.globalAlpha = 0.88 - y * 0.00042;
+      c.globalAlpha = 0.94 - y * 0.00032;
       c.fill();
-      c.strokeStyle = rand() < 0.5 ? "#ba925f" : "#d5b588";
-      c.lineWidth = 2 + rand() * 4;
+      c.strokeStyle = rand() < 0.5 ? "#d3b68d" : "#ead9b3";
+      c.lineWidth = 3.5 + rand() * 4;
       c.stroke();
       c.strokeStyle = "#d8bb873b";
       c.lineWidth = 1.4;
@@ -438,8 +438,9 @@ export function blackDuck(scene, swimmers = false) {
         side * (0.24 + 0.34 * Math.min(1, Math.abs(speed))) * (1 - 0.42 * rudder * side) * sin(paddle) * (1 - lift);
     }
     const f=scan({dt,time:t,mode:rest?'swim':'fly',feed:dip,walk:speed,groom:water?.groom});
-    head.rotation.y+=f.yaw+1.41*f.groom;
-    head.rotation.x-=.58*f.groom;
+    // Turn back to the scapulars and work the bill into the feather rows.
+    head.rotation.y += f.yaw + 1.86*f.groom;
+    head.rotation.x -= (.62 + .075*sin(13*t))*f.groom;
     eyes.scale.y=Math.min(eyes.scale.y,f.open);
     const sway=step(grounded ? speed*dt : 0,dt,feet,(foot,z,h)=>{
       const floor=water?.contact?.height?.(foot.position.x,z+.054)||0;

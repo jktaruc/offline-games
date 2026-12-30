@@ -1,6 +1,6 @@
-import { stride } from '../ronin-wildlife/contact.js?v=99b99ee52a';
-import { attention, contour, claw, bindChain } from '../ronin-wildlife/anatomy.js?v=99b99ee52a';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=99b99ee52a';
+import { stride } from '../ronin-wildlife/contact.js?v=efdc41ad6f';
+import { attention, contour, claw, bindChain } from '../ronin-wildlife/anatomy.js?v=efdc41ad6f';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=efdc41ad6f';
 // Australian white ibis (Threskiornis molucca): original procedural model for Through Wild Eyes, in the same style as
 // the cockatoo and duck (vertex-coloured ellipsoids and feather ribbons, one merged mesh per moving part).
 //
@@ -129,6 +129,27 @@ export function makeIbis(detail = 1) {
   }
   batches.clear();
   let tris = 0; root.traverse(o => { if (o.isMesh) tris += o.geometry.index.count / 3; });
+  // Solve the last part of a probe in the model frame. Rotate the base
+  // of the neck about X without stretching the skin or translating the feet.
+  const tip = new V(), armToTip = new V(), tangent = new V();
+  function reachSurface(s, weight) {
+    armToTip.set(0, -.054, -.18).applyQuaternion(head.quaternion).add(head.position)
+      .applyQuaternion(neck2.quaternion).add(neck2.position).applyQuaternion(neck1.quaternion);
+    const start = neck1.rotation.x;
+    for (let i = 0; i < 2; i++) {
+      tip.copy(armToTip).add(neck1.position).multiply(body.scale).applyQuaternion(body.quaternion).add(body.position);
+      const ground = s.contact?.height?.(tip.x, tip.z) || 0;
+      const target = ground + .003 + .004 * (1 + sin(8 * s.time));
+      tangent.set(0, -armToTip.z, armToTip.y).multiply(body.scale).applyQuaternion(body.quaternion);
+      if (tangent.y < .1) break;
+      const angle = Math.max(-.48, Math.min(.48, (target - tip.y) / tangent.y));
+      const y = armToTip.y, z = armToTip.z;
+      armToTip.y = y*cos(angle) - z*sin(angle);
+      armToTip.z = y*sin(angle) + z*cos(angle);
+      neck1.rotation.x += angle;
+    }
+    neck1.rotation.x = start + weight * (neck1.rotation.x - start);
+  }
   let fold = 1, power = 0, beat = 0, walkPh = 0, probe = 0;
   /* s: { dt, time, mode: 'ground' | 'perch' | 'fly', flapping, flare, roll, pitch, first, walk (m/s), feed (0..1 probing),
           call (0..1: wings raised in display), look } */
@@ -182,6 +203,10 @@ export function makeIbis(detail = 1) {
       head.rotation.y+=.6*f.yaw+1.28*f.groom;
       neck2.rotation.x+=.48*f.groom;
       head.rotation.x-=.49*f.groom;
+      if (mode === 'ground' && probe > .68) {
+        const u = Math.min(1, (probe - .68) / .31);
+        reachSurface(s, u * u * (3 - 2 * u));
+      }
       if(mode==='perch') legs.rotation.y=s.contact?.heading||0;
     }else head.rotation.y=0;
     const spread = Math.max(1 - Math.pow(fold, 1.6), 0.8 * call);
