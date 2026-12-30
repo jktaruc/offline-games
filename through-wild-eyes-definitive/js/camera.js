@@ -24,7 +24,7 @@ export class CameraRig {
     const resting = st === 'perch' || st === 'hang' || st === 'ground' || st === 'climb' || st === 'swim', duck = a.species.id === 'duck';
     // Phase 9: after landing or taking off, ease the framing for 0.7 s instead of jumping to the new distance, height and heading
     if (this.wasRest !== undefined && resting !== this.wasRest && this.pos) this.easeT = 0.7; this.wasRest = resting; this.easeT = Math.max(0, (this.easeT || 0) - dt); const easing = this.easeT > 0;
-    const fovT = this.mode === 'first' ? sp.fov + 8 : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' ? Math.min(10, a.speed * 0.5) : 0);
+    const fovT = this.mode === 'first' ? sp.fov + 8 : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' && !this.reduced ? Math.min(10, a.speed * 0.5) : 0);
     cam.fov += (fovT - cam.fov) * damp(3, dt); cam.updateProjectionMatrix();
     // eye/focus point: the hanging bat's head is below its feet
     const focus = this.look.copy(a.pos);
@@ -50,7 +50,7 @@ export class CameraRig {
       want = new V(a.pos.x + Math.sin(ang) * d, focus.y + d * (0.25 + 0.12 * Math.sin(this.orbit * 0.7) * mv), a.pos.z + Math.cos(ang) * d);
     } else {
       if (this.wk > 0.01) { focus.x -= Math.sin(a.yaw) * 0.8 * this.wk; focus.z -= Math.cos(a.yaw) * 0.8 * this.wk; focus.y -= 0.3 * this.wk; }   // looking down from above and behind: the bird low in the view, the ground ahead above it
-      const dT = (resting ? sp.near : sp.dist) * this.zoom * (this.mode === 'photo' ? 1.2 : 1) * (1 + 0.6 * this.wk), p = this.pitch + (st === 'fly' ? -a.pitch * 0.35 : 0), hT = resting ? 0 : sp.height * 0.4;
+      const dT = (resting ? sp.near : st === 'approach' ? sp.dist + (sp.near - sp.dist) * a.flare : sp.dist) * this.zoom * (this.mode === 'photo' ? 1.2 : 1) * (1 + 0.6 * this.wk), p = this.pitch + (st === 'fly' ? -a.pitch * 0.35 : 0), hT = resting ? 0 : sp.height * 0.4;
       const k = damp(easing ? 3 : 30, dt); this.dSm = this.dSm === undefined || !this.pos ? dT : this.dSm + (dT - this.dSm) * k; this.hSm = this.hSm === undefined || !this.pos ? hT : this.hSm + (hT - this.hSm) * k; const d = this.dSm;
       want = new V(focus.x + Math.sin(yaw) * Math.cos(p) * d, focus.y + Math.sin(p) * d + this.hSm, focus.z + Math.cos(yaw) * Math.cos(p) * d);
     }

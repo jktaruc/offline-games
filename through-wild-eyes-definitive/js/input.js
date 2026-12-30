@@ -6,43 +6,86 @@ export class Input {
   constructor(canvas, onAction) {
     this.I = { x: 0, y: 0, flap: false, ascend: false, descend: false, sprint: false, lookX: 0, lookY: 0, zoom: 1, looking: false };
     this.keys = {}; this.on = onAction; this.sens = 1; this.invertY = false; this.stick = { id: null, x: 0, y: 0 }; this.look = { id: null }; this.held = { primary: false, up: false, down: false };
+    this.prefs = RoninMobileInput.preferences('through-wild-eyes-definitive');
+    this.steering = this.prefs.get().sensitivity;
     this.pads = false; this.padPrev = [];
     addEventListener('keydown', e => {
-      if (e.target.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey) return;
+      if (e.target.closest?.('input,select,textarea,[contenteditable]') || (e.code !== 'Escape' && (document.querySelector('.sheet.on') || (e.code === 'Space' && e.target.closest?.('button:focus-visible')))) || e.ctrlKey || e.metaKey) return;
       const k = e.code; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
       if (e.repeat) return; this.keys[k] = true;
       const map = { Space: 'primary-down', KeyE: 'land', KeyQ: 'alt', KeyR: 'call', KeyF: 'sense', KeyG: 'vision', KeyO: 'autopilot', KeyC: 'camera', KeyV: 'first', KeyP: 'photo', KeyM: 'menu', Escape: 'escape', KeyT: 'time', KeyH: 'hideui', KeyL: 'ground' };
       if (map[k]) this.on(map[k]);
     });
     addEventListener('keyup', e => { this.keys[e.code] = false; if (e.code === 'Space') this.on('primary-up'); });
-    addEventListener('blur', () => { this.keys = {}; this.held.primary = false; this.on('primary-up'); });
-    // pointer: left half (or right half for left-handed) = stick, other side = look
-    canvas.addEventListener('pointerdown', e => {
-      const lefty = document.body.classList.contains('lefty'), stickSide = e.pointerType === 'touch' && (lefty ? e.clientX > innerWidth * 0.55 : e.clientX < innerWidth * 0.45);
-      if (stickSide && this.stick.id === null) { this.stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }; this.showStick(e.clientX, e.clientY, 0, 0); }
-      else if (this.look.id === null) { this.look = { id: e.pointerId, px: e.clientX, py: e.clientY, t: performance.now(), moved: 0 }; this.I.looking = true; }
-      try { canvas.setPointerCapture(e.pointerId); } catch { }
-    });
-    canvas.addEventListener('pointermove', e => {
-      if (e.pointerId === this.stick.id) { const R = 52, dx = e.clientX - this.stick.ox, dy = e.clientY - this.stick.oy, d = Math.hypot(dx, dy), k = d > R ? R / d : 1;
-        this.stick.x = dx * k / R; this.stick.y = -dy * k / R; this.showStick(this.stick.ox, this.stick.oy, dx * k, dy * k); }
-      else if (e.pointerId === this.look.id) { const dx = e.clientX - this.look.px, dy = e.clientY - this.look.py; this.look.px = e.clientX; this.look.py = e.clientY; this.look.moved += Math.abs(dx) + Math.abs(dy);
-        this.I.lookX += dx * this.sens; this.I.lookY += dy * this.sens * (this.invertY ? -1 : 1); }
-    });
-    const end = e => {
-      if (e.pointerId === this.stick.id) { this.stick = { id: null, x: 0, y: 0 }; $('stickBase').classList.remove('on'); }
-      if (e.pointerId === this.look.id) { if (this.look.moved < 8 && performance.now() - this.look.t < 300) this.on('tap', { x: e.clientX, y: e.clientY }); this.look = { id: null }; this.I.looking = false; }
+    // Keep stick ownership separate from the contacts used to orbit and zoom.
+    const orbit = new Map(), base = $('stickBase');
+    let span = 0;
+    const release = (e, cancelled) => {
+      if (e.pointerId === this.stick.id) {
+        this.stick = {id:null,x:0,y:0}; base.classList.remove('on');
+        base.style.left = base.style.top = $('stickNub').style.transform = '';
+      }
+      const p = orbit.get(e.pointerId);
+      if (!p) return;
+      orbit.delete(e.pointerId); span = 0;
+      this.I.looking = !!orbit.size;
+      if (!cancelled && p.moved < 8 && performance.now()-p.t < 300) this.on('tap',{x:e.clientX,y:e.clientY});
     };
-    canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
-    canvas.addEventListener('wheel', e => { this.I.zoom *= Math.exp(e.deltaY * 0.001); e.preventDefault(); }, { passive: false });
-    // two-finger pinch zoom
-    const touches = new Map(); let pinch = 0;
-    canvas.addEventListener('touchmove', e => { if (e.touches.length === 2) { const [a, b] = e.touches, d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) this.I.zoom *= pinch / d; pinch = d; } else pinch = 0; }, { passive: true });
-    canvas.addEventListener('touchend', () => { pinch = 0; }, { passive: true });
-    // hold buttons (FLAP, up, down)
-    const hold = (id, key, down, up) => { const el = $(id); if (!el) return;
-      el.addEventListener('pointerdown', e => { e.preventDefault(); this.held[key] = true; down?.(); try { el.setPointerCapture(e.pointerId); } catch { } el.classList.add('held'); });
-      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { if (!this.held[key]) return; this.held[key] = false; up?.(); el.classList.remove('held'); }); };
+    const drag = e => {
+      if (e.pointerId === this.stick.id) {
+        const s = this.stick, d = RoninMobileInput.joystick(e.clientX-s.ox,e.clientY-s.oy,50,this.steering,0.06);
+        s.x = d.x; s.y = -d.y;
+        this.showStick(s.ox,s.oy,d.x*44,d.y*44);
+        return;
+      }
+      const p = orbit.get(e.pointerId);
+      if (!p) return;
+      const dx=e.clientX-p.x, dy=e.clientY-p.y;
+      p.x=e.clientX; p.y=e.clientY; p.moved += Math.abs(dx)+Math.abs(dy);
+      if (orbit.size === 2) {
+        const [a,b] = orbit.values(), d = Math.max(4,Math.hypot(a.x-b.x,a.y-b.y));
+        if (span) this.I.zoom *= span/d;
+        span=d;
+      } else {
+        this.I.lookX += dx*this.sens; this.I.lookY += dy*this.sens*(this.invertY?-1:1);
+      }
+    };
+    RoninMobileInput.bindPointers(canvas, {
+      down:e=>{
+        const r=base.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
+        const near = r.width && Math.hypot(e.clientX-cx,e.clientY-cy)<r.width*0.62;
+        const lefty=document.body.classList.contains('lefty');
+        const side=lefty ? e.clientX>innerWidth*.55 : e.clientX<innerWidth*.45;
+        if (!document.body.classList.contains('photo') && this.stick.id===null &&
+            (near || (!orbit.size && side && e.pointerType==='touch' && e.clientY>innerHeight*.45))) {
+          this.stick = {id:e.pointerId,ox:near?cx:e.clientX,oy:near?cy:e.clientY,x:0,y:0};
+          drag(e);
+        } else {
+          if (orbit.size>=2) return false;
+          orbit.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now(),moved:0});
+          this.I.looking=true;
+          if (orbit.size===2) {
+            const [a,b]=orbit.values(); a.moved=b.moved=Infinity;
+            span=Math.hypot(a.x-b.x,a.y-b.y);
+          }
+        }
+      }, move:drag, up:e=>release(e,false), cancel:e=>release(e,true)
+    });
+    canvas.addEventListener('wheel',e=>{this.I.zoom*=Math.exp(e.deltaY*.001);e.preventDefault()}, {passive:false});
+    const hold=(id,key,down,up)=>{
+      const el=$(id), ids=new Set();
+      const end=(e,reason)=>{
+        ids.delete(e.pointerId);
+        if (ids.size) return;
+        this.held[key]=false; el.classList.remove('held');
+        if (!reason) up?.();
+      };
+      RoninMobileInput.bindPointers(el,{down:e=>{
+        e.preventDefault();ids.add(e.pointerId);this.held[key]=true;el.classList.add('held');
+        if (ids.size===1) down?.();
+      },up:end,cancel:end});
+    };
+    RoninMobileInput.onReset(()=>{this.keys={};this.consume();this.I.looking=false;});
     hold('bPrimary', 'primary', () => this.on('primary-down'), () => this.on('primary-up'));
     hold('bUp', 'up'); hold('bDown', 'down');
     for (const [id, a] of [['bLand', 'land'], ['bAlt', 'alt'], ['bCall', 'call'], ['bSense', 'sense'], ['bCam', 'camera'], ['bVision', 'vision'], ['bAuto', 'autopilot'], ['bMenu', 'menu'], ['bPhoto', 'photo']]) { const el = $(id); if (el) el.addEventListener('click', e => { e.preventDefault(); this.on(a); }); }

@@ -255,7 +255,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16251b">
 <link rel="icon" href="data:,">
-<title>Through Wild Eyes</title>
+<title>Through Wild Eyes · Definitive Edition</title>
 <meta name="description" content="See a familiar park through wild eyes: fly it as a sulphur-crested cockatoo or a grey-headed flying-fox. A Ronin Lab wildlife game.">
 <style>
 :root{--acc:#ffc928;--ink:#f4f1e8;--panel:rgba(17,28,21,.78);--line:rgba(255,255,255,.14);--sand:#f1dfb0}
@@ -365,6 +365,32 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 #fallback svg{width:100%;max-width:620px;height:auto;background:#d8d3c4;border-radius:12px}
 @media (max-width:560px){#mini{width:92px;height:92px}#status{min-width:0;max-width:calc(100vw - 130px)}#labBar{top:auto;bottom:240px;max-width:90vw}}
 @media (max-height:480px){#acts{transform:scale(.82);transform-origin:bottom right}body.lefty #acts{transform-origin:bottom left}#prompt{bottom:12px;max-width:44vw}#mini{width:84px;height:84px}}
+/* Dusk field guide */
+:root{--acc:#ffd389;--panel:rgba(9,27,36,.82);--sand:#fff1cf}
+#loader{background:linear-gradient(90deg,rgba(7,20,29,.98),rgba(9,25,36,.86) 38%,rgba(10,21,36,.08) 80%),url(eyes.webp) center/cover;display:block;overflow:auto;padding:max(env(safe-area-inset-top),28px) max(5vw,env(safe-area-inset-left)) max(28px,env(safe-area-inset-bottom))}
+#loader .card{margin:auto 0;max-width:490px;text-align:left}
+#loader h1{font:normal clamp(36px,5vw,62px)/1.1 Georgia,serif;letter-spacing:-1.6px;margin:10px 0 5px}
+.edition{font-weight:750;letter-spacing:.22em;font-size:11px;text-transform:uppercase;color:var(--acc)}
+.freeTitle{grid-column:1/-1;margin:10px 0 2px}
+#ldPicks{gap:8px}
+#loader .pick{background:rgba(12,31,42,.83);border:1px solid #ffffff40;padding:11px 14px;min-height:64px;border-radius:12px}
+#loader .pick:hover,#loader .pick:focus-visible{background:#29444b;border-color:var(--acc)}
+#loader .pick b{font-size:14px}
+#loader .row{justify-content:flex-start}
+#ldBar div{background:linear-gradient(90deg,#db8162,#ffe1a2)}
+#stickBase{display:block;left:max(90px,calc(env(safe-area-inset-left) + 72px));top:calc(100% - max(96px,calc(env(safe-area-inset-bottom) + 72px)));border:2px solid #ffffffbf;background:radial-gradient(#ffffff1a,#0b1b2b66);box-shadow:0 4px 14px #0003}
+body.lefty #stickBase:not(.on){left:calc(100% - max(90px,calc(env(safe-area-inset-right) + 72px)))}
+#stickNub{top:34px;left:34px;background:#fff8e9;box-shadow:0 3px 10px #0005}
+#stickBase.on #stickNub{background:var(--acc)}
+body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:none}
+#acts>button{border:1px solid #ffffff60;font-size:12px}
+#acts #bPrimary{width:94px;height:94px;font-size:15px}
+#acts #bSense{border:2px solid #abe4ed}
+#acts #bLand{background:#fff5dd}
+#prompt{bottom:max(26px,env(safe-area-inset-bottom));max-width:min(400px,calc(100vw - 450px));border-radius:18px}
+@media(max-width:700px){#prompt{bottom:225px;max-width:80vw;width:max-content}#loader{background:linear-gradient(#07132155,#071321f5 60%),url(eyes.webp) center top/cover}}
+@media(max-height:500px){#prompt{bottom:10px;max-width:38vw;font-size:12px}#stickBase:not(.on){transform:scale(.82)}#toast{top:10px;max-width:35vw}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -372,13 +398,14 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 
 <div id="loader" role="dialog" aria-label="Loading">
   <div class="card">
-    <h1>Through Wild Eyes</h1>
-    <p class="sub">A Ronin Lab preview · somewhere you might know</p>
+    <div class="edition">Definitive Edition</div><h1>Through Wild Eyes</h1>
+    <p class="sub">Parramatta Park · New South Wales</p>
     <div id="ldStatus" aria-live="polite">Starting…</div>
     <div id="ldBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
     <div id="ldHint" role="status"></div>
     <div id="ldDetail"></div>
     <div class="picks" id="ldPicks" hidden>
+      <div class="edition freeTitle">Free Roam</div>
       <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flight, high perches and roofs</span></button>
       <button class="pick" id="ldBat"><b>Grey-headed flying-fox</b><span>Dusk at the riverside camp</span></button>
       <button class="pick" id="ldDuck"><b>Pacific black duck</b><span>Morning on the river</span></button>
@@ -412,7 +439,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 <button id="marker" hidden aria-label="Land on the marked branch"><span></span></button>
 <div id="marks"></div>
 <div id="fade"><div id="fadeTxt"></div></div>
-<div id="stickBase"><div id="stickNub"></div></div>
+<div id="stickBase"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M45 12L50 6L55 12 M45 88L50 94L55 88 M12 45L6 50L12 55 M88 45L94 50L88 55" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/></svg><div id="stickNub"></div></div>
 <div id="acts">
   <button id="bPrimary" aria-label="Primary action"><span>Take off</span></button>
   <button id="bLand" aria-label="Land"><span>Perch</span></button>
@@ -449,6 +476,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
   </div>
   <h3>Controls &amp; accessibility</h3>
   <div class="set">
+    <label for="qSteer">Steering sensitivity</label><input type="range" id="qSteer" min=".65" max="1.45" step=".05">
     <label for="qSens">Look sensitivity</label><input type="range" id="qSens" min="0.3" max="2.5" step="0.1">
     <label for="qLefty">Left-handed layout</label><input type="checkbox" id="qLefty">
     <label for="qUpDown">Show climb / descend buttons</label><input type="checkbox" id="qUpDown">
@@ -484,7 +512,7 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='b9612af4f4'; var $=function(i){return document.getElementById(i)};
+  var BUILD='957fa32b0a'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};

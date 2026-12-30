@@ -34,14 +34,14 @@ export class FlightMotor {
     const spring = a.boost > 0 && a.swimM;                                  // a duck's springing take-off goes up first, then forward
     if (spring) vT = Math.min(vT, F.min * 0.7);
     const k = F.accel / F.inertia;
-    a.speed += (vT - a.speed) * damp(k * 0.6, dt);
+    a.speed += (vT - a.speed) * damp(k * (a.speed > vT && !a.flapping ? 0.38 : 0.63), dt);
     if (!a.flapping && a.vy > 0) a.speed -= a.vy * dt * 0.9;               // a glide climb costs airspeed
     const stalled = !o.assist && a.speed < F.min;
     if (stalled) vyT -= 3.2;
     a.speed = clamp(a.speed, F.min * (o.assist ? 1 : 0.6) * (spring ? 0.4 : 1), F.max);
     a.vy += (vyT - a.vy) * damp(2.4 / F.inertia, dt);
     // banking turns; assisted flight levels the wings when the stick is centred
-    const rT = -x * F.bank;
+    const rT = -x * F.bank * (I.analog ? 0.72 + 0.28 * Math.abs(x) : 1);
     a.roll += (rT - a.roll) * damp((o.assist && Math.abs(x) < 0.05 ? 6 : 4.5) / F.inertia, dt);
     a.yaw += (a.roll / F.bank) * F.turn * Math.sqrt(clamp(a.speed / F.cruise, 0.35, 1.4)) * dt;
     a.pitch += (clamp(Math.atan2(a.vy, Math.max(1, a.speed)) * 0.85, -0.8, 0.6) + (stalled ? -0.3 : 0) - a.pitch) * damp(6, dt);

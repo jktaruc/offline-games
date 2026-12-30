@@ -1,17 +1,17 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=b9612af4f4';
-import { CAMP } from './ambient.js?v=b9612af4f4';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=b9612af4f4';
-import { SENSE } from './senses.js?v=b9612af4f4';
-import { VISION } from './vision.js?v=b9612af4f4';
-import { AUTOPILOT_MODES } from './autopilot.js?v=b9612af4f4';
-import { FOOD, eats } from './resources.js?v=b9612af4f4';
-import { LIFE } from './life.js?v=b9612af4f4';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=b9612af4f4';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=b9612af4f4';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=b9612af4f4';
-import { PLACE_NAMES } from './places.js?v=b9612af4f4';
+import { SPECIES } from './species.js?v=957fa32b0a';
+import { CAMP } from './ambient.js?v=957fa32b0a';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=957fa32b0a';
+import { SENSE } from './senses.js?v=957fa32b0a';
+import { VISION } from './vision.js?v=957fa32b0a';
+import { AUTOPILOT_MODES } from './autopilot.js?v=957fa32b0a';
+import { FOOD, eats } from './resources.js?v=957fa32b0a';
+import { LIFE } from './life.js?v=957fa32b0a';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=957fa32b0a';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=957fa32b0a';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=957fa32b0a';
+import { PLACE_NAMES } from './places.js?v=957fa32b0a';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -203,6 +203,8 @@ export class HUD {
     $('tipOk').onclick = () => this.tipClose(); $('tipOff').onclick = () => { g.save.settings.tips = false; this.tipClose(); g.persist?.(); };
     $('qTips').onclick = () => { g.save.tutorials = {}; g.save.settings.tips = true; g.persist?.(); this.toast('Tips and first-time prompts will show again', 2600); };
     const rng = (id, get, set) => { const el = $(id); el.value = get(); el.oninput = () => { set(+el.value); g.persist(); }; };
+    $('qSteer').value = g.input.steering;
+    $('qSteer').oninput = e => { g.input.steering = g.input.prefs.set({sensitivity:+e.target.value}).sensitivity; };
     rng('qSens', () => S.sens, v => { S.sens = v; g.input.sens = v; });
     for (const k of ['master', 'ambience', 'effects', 'calls']) rng('a_' + k, () => S.audio[k], v => { S.audio[k] = v; g.applyAudio(); });
     $('menuX').onclick = () => this.closeMenu();
