@@ -149,13 +149,66 @@ function makeRoamFlock(park, id) {
     root.visible = false;
     birds.push({ root, rig, power: 0, lead: 0, span: 0, course: 0, bank: 0 });
   }
-  let age = 0;
+  let age = 0, visit = 0;
   function hide() {
-    if (!age) return;
-    age = 0;
-    for (const { root } of birds) root.visible = false;
+    age = visit = 0;
+    for (const bird of birds) {
+      bird.root.visible = false;
+      if (bird.guest) bird.guest.root.visible = false;
+    }
   }
-  function fly(dt, pos, heading, roll, pitch, powered, first, landing) {
+  // Circle in from either side after the player lands. The branch top
+  // runs along site.out. Keep both feet fixed there while the head moves.
+  function perch(dt, site, profile, facing, sinceCall) {
+    const arriving = !visit;
+    visit += dt;
+    age = 0;
+    const { out, pos } = site;
+    for (const [i, bird] of birds.entries()) {
+      if (!bird.guest) {
+        bird.guest = bird.rig || cockatoo(park.scene, false, true);
+        bird.guest.root.name = bird.root.name;
+        bird.guest.root.scale.copy(bird.root.scale);
+      }
+      bird.root.visible = false;
+      const { root, head, pose } = bird.guest;
+      const side = i ? 1 : -1;
+      const t = clamp((visit - 0.12 - i * 0.36) / 1.25, 0, 1);
+      const away = (1 - t) ** 2;
+      const fold = smoothstep(t, 0.64, 1);
+      const arc = sin(Math.PI * t) * (1 - t);
+      root.position.copy(pos).addScaledVector(out, side * (0.35 + 3.8 * away));
+      root.position.x += out.z * arc * 1.25;
+      root.position.z -= out.x * arc * 1.25;
+      root.position.y += profile.grip * root.scale.y + (fox ? -1 : 1) * (0.98 * away + 0.58 * arc);
+      const inward = atan2(side * out.x, side * out.z);
+      const angle = atan2(sin(facing - inward), cos(facing - inward));
+      root.rotation.set(0, inward + angle * smoothstep(t, 0.42, 0.98), 0);
+      const reply = Math.max(0, 1 - Math.abs(sinceCall - (0.71 + i * 0.49)) / 0.39);
+      pose(arriving ? 1 : dt, visit + i * 1.63, t >= 0.8, t < 0.71, fold,
+        side * 0.32 * arc, (fox ? 0.14 : -0.12) * arc, false, false, reply);
+      head.rotation.y += side * fold * (0.13 + 0.29 * reply);
+      if (fox) head.rotation.x += 0.24 * reply;
+      root.visible = t > 0;
+    }
+    return visit >= 1.82;
+  }
+  function fly(dt, pos, heading, roll, pitch, powered, first, landing, sinceCall = Infinity) {
+    if (visit) {
+      // Unfold at the grip before rejoining the airborne formation.
+      age += dt;
+      if (age < 0.42) {
+        for (const [i, { guest }] of birds.entries()) {
+          const t = Math.min(1, age / 0.42);
+          guest.pose(dt, visit + age + i, false, true, 0, 0, 0, false);
+          guest.root.position.y += (fox ? -1 : 1) * t * dt * 4;
+          guest.root.position.x += dt * (sin(heading) + (i ? 1 : -1) * cos(heading)) * 4;
+          guest.root.position.z += dt * (-cos(heading) + (i ? 1 : -1) * sin(heading)) * 4;
+        }
+        return;
+      }
+      hide();
+    }
     const joining = age === 0;
     age += dt;
     // Give the pair more lead in a narrow portrait lens and in first person.
@@ -167,8 +220,9 @@ function makeRoamFlock(park, id) {
       const side = i ? 1 : -1, root = bird.root;
       const phase = age * (fox ? 1.24 : 1.63) + i * 2.9;
       const enter = 1 - smoothstep(age, 0.12 + i * 0.12, (fox ? 1.46 : 1.15) + i * 0.21);
-      const ahead = lead + 0.28 * sin(phase) + i * 0.28;
-      const span = spread + 0.13 * cos(phase * 0.73);
+      const reply = Math.max(0, 1 - Math.abs(sinceCall - (0.71 + i * 0.49)) / 0.65);
+      const ahead = lead + 0.28 * sin(phase) + i * 0.28 + reply * 0.24;
+      const span = spread + 0.13 * cos(phase * 0.73) - 0.22 * reply;
       const turn = atan2(sin(heading - bird.course), cos(heading - bird.course));
       bird.course = joining ? heading : bird.course + turn * (1 - exp(-dt * (i ? 6 : 8)));
       bird.bank = joining ? roll : damp(bird.bank, roll, 6, dt);
@@ -199,7 +253,7 @@ function makeRoamFlock(park, id) {
       const yaw = heading + clamp(-bird.bank * bird.lead * 0.13 + sweep * 0.48, -0.75, 0.75);
       const bank = clamp(bird.bank - sweep * 0.42, -0.8, 0.8);
       const climb = clamp(pitch + (target - p.y) * 0.12, -0.45, 0.46);
-      const flap = powered || enter > 0 || peel > 0 || target > p.y + 0.38 || sin(phase * 1.41) > 0.83;
+      const flap = powered || reply > 0.55 || enter > 0 || peel > 0 || target > p.y + 0.38 || sin(phase * 1.41) > 0.83;
       root.visible = true;
       if (fox) {
         root.rotation.set(0, -yaw, 0);
@@ -212,5 +266,5 @@ function makeRoamFlock(park, id) {
       }
     }
   }
-  return { fly, hide };
+  return { fly, perch, hide };
 }

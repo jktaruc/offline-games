@@ -102,11 +102,11 @@ function breeze() {
       update();
     };
   // Brief non-musical contact cues. They are not recordings or field IDs.
-  function chirp(id, level) {
+  function chirp(id, level, pitch = 1) {
     if (!ctx || !enabled) return;
     const now = ctx.currentTime;
     const duck = id === "duck", fox = id === "fox";
-    const hz = duck ? 305 : fox ? 1820 : 920;
+    const hz = (duck ? 305 : fox ? 1820 : 920) * pitch;
     for (let i = 0; i < 2; i++) {
       const start = now + (duck ? 0.23 : 0.16) * i;
       const node = ctx.createOscillator(), gain = ctx.createGain();

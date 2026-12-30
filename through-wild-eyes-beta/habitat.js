@@ -288,8 +288,8 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
     }
     g.dispose();
   }
-  function tips(p, out, side, id) {
-    const a = p.clone().addScaledVector(out, 0.29);
+  function tips(p, out, side, id, reach = 0.29) {
+    const a = p.clone().addScaledVector(out, reach);
     const b = a.clone().addScaledVector(out, 0.44).addScaledVector(side, 0.23);
     b.y += 0.14;
     const c = b.clone().addScaledVector(out, 0.45).addScaledVector(side, -0.27);
@@ -392,8 +392,9 @@ function habitat(canvas, [D, detail, base, relief, profiles, groves, context], q
     const tip = end.clone().addScaledVector(out, -0.47);
     twig(basePoint, elbow, 0.159, 0.107);
     twig(elbow, tip, 0.109, 0.052);
-    twig(tip, end.clone().addScaledVector(out, 0.3), 0.054, 0.045);
-    tips(end, out, side, id);
+    // Leave level wood on both sides of the mapped perch for two grips.
+    twig(tip, end.clone().addScaledVector(out, 0.47), 0.054, 0.045);
+    tips(end, out, side, id, 0.46);
     if (quality && id < 15) {
       // Sprays on secondary forks, clear of the grip radius.
       const fork = elbow
