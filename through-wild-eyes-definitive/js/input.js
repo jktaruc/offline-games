@@ -118,6 +118,7 @@ export class Input {
         const side = lefty ? e.clientX > innerWidth * 0.55 : e.clientX < innerWidth * 0.45;
         if (
           !document.body.classList.contains('photo') &&
+          !document.body.classList.contains('watching') &&
           this.stick.id === null &&
           (near || (!orbit.size && side && e.pointerType === 'touch' && e.clientY > innerHeight * 0.45))
         ) {

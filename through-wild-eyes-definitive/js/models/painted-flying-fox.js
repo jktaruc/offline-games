@@ -1,5 +1,5 @@
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=474419819c';
+import { wildlifeMesh } from './coat.js?v=fa7c9a0e0e';
 // The skull is lofted along its long axis. The extra rings around the nose,
 // brow and jaws keep the profile and reveal a narrow snout in front view.
 function foxFace(kit, head, young, companion) {
@@ -351,6 +351,13 @@ export function flyingFox(scene, young = false, companion = false) {
     blink(t, young ? 1.3 : 0.4);
     if (first || (stowed && f === 1)) return;
     const tuck = T.MathUtils.smoothstep(f, 0.2, 0.99);
+    bends[0]=beat; bends[1]=bank; bends[2]=stroke; bends[3]=phase; bends[4]=tuck;
+    showBend(bends);
+    stowed = f === 1;
+    return beat;
+  }
+  const bends = new Float32Array(5);
+  function showBend([beat,bank,stroke,phase,tuck]) {
     for (const [i, bend] of flex.entries()) {
       const shoulder = 0.136 + 0.756 * beat + (i ? 1 : -1) * bank * 0.079;
       bend(
@@ -360,8 +367,6 @@ export function flyingFox(scene, young = false, companion = false) {
         tuck,
       );
     }
-    stowed = f === 1;
-    return beat;
   }
-  return { root, head, spine, pose };
+  return { root, head, spine, pose, captureBend: () => bends.slice(), showBend };
 }

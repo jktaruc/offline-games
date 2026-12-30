@@ -46,7 +46,14 @@ export class CameraRig {
     } else if (this.mode === 'cinematic') {
       // reduced motion: a steady three-quarter view with no orbiting drift or bobbing (Phase 9)
       const mv = this.reduced ? 0 : 1; this.orbit += dt * 0.12 * mv;
-      const d = sp.cine * this.zoom, ang = yaw + Math.PI * 0.75 + Math.sin(this.orbit) * 0.9 * mv;
+      // A tour follows the subject's translation exactly. Ease the offset
+      // separately so the camera doesn't lag several wing spans behind.
+      if (this.touring) {
+        if (this.pos && this.lastSubject) this.pos.add(a.pos).sub(this.lastSubject);
+        (this.lastSubject ||= new V()).copy(a.pos);
+      }
+      const distance = this.touring ? (resting ? sp.near * 1.2 : sp.dist * 1.4) : sp.cine;
+      const d = distance * this.zoom, ang = yaw + Math.PI * 0.75 + Math.sin(this.orbit) * 0.9 * mv;
       want = new V(a.pos.x + Math.sin(ang) * d, focus.y + d * (0.25 + 0.12 * Math.sin(this.orbit * 0.7) * mv), a.pos.z + Math.cos(ang) * d);
     } else {
       if (this.wk > 0.01) { focus.x -= Math.sin(a.yaw) * 0.8 * this.wk; focus.z -= Math.cos(a.yaw) * 0.8 * this.wk; focus.y -= 0.3 * this.wk; }   // looking down from above and behind: the bird low in the view, the ground ahead above it

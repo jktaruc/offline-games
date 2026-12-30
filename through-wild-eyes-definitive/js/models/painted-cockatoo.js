@@ -1,5 +1,5 @@
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=474419819c';
+import { wildlifeMesh } from './coat.js?v=fa7c9a0e0e';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -486,7 +486,7 @@ export function cockatoo(scene, young = false, companion = false) {
     return { arm, hand, s };
   });
   finish();
-  let tuck = 1,
+  let crest = 0, tuck = 1,
     thrust = 0,
     phase = 0;
   function pose(dt, t, rest, flap, flare, bank, pitch, first, grounded = false, calling = 0) {
@@ -523,7 +523,8 @@ export function cockatoo(scene, young = false, companion = false) {
     // release. Blend back to the swept position throughout takeoff.
     const attention =
       T.MathUtils.smoothstep(frame, 60, 92) * (1 - T.MathUtils.smoothstep(frame, 97, 139));
-    fold(a * Math.max(attention, calling));
+    crest = a * Math.max(attention, calling);
+    fold(crest);
     head.rotation.x += 0.24 * calling;
     tail.rotation.x = 0.16 * flare - 0.09 * spring + (grounded ? -0.46 : -0.138) * a + 0.039 * heave;
     tail.scale.x = 0.73 + 0.29 * air + 0.6 * flare;
@@ -550,5 +551,5 @@ export function cockatoo(scene, young = false, companion = false) {
     }
     return heave;
   }
-  return { root, head, pose };
+  return { root, head, pose, captureBend: () => crest, showBend: fold };
 }

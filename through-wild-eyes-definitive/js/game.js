@@ -1,46 +1,47 @@
-import { Dusk } from './dusk.js?v=474419819c';
-import { portrait } from './portrait.js?v=474419819c';
-import { canopy } from './light.js?v=474419819c';
+import { Dusk } from './dusk.js?v=fa7c9a0e0e';
+import { portrait } from './portrait.js?v=fa7c9a0e0e';
+import { canopy } from './light.js?v=fa7c9a0e0e';
 // Through Wild Eyes (v3 build). The world is the shared park build in ../parramatta-park-v3/js/park.js; everything
 // here is wildlife gameplay. In-game text never names the park.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { mergeStatic } from './perf.js?v=474419819c';
+import { mergeStatic } from './perf.js?v=fa7c9a0e0e';
 import { loadPark, ParkLife, GRAPHICS } from '../../parramatta-park-v3/js/park.js';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 import { Ambience } from '../../parramatta-park-v3/js/audio.js';
 import { PRESETS } from '../../parramatta-park-v3/js/sun.js';
-import { SPECIES, PLAYABLE } from './species.js?v=474419819c';
-import { Animal } from './movement.js?v=474419819c';
-import { BranchIndex } from './sites.js?v=474419819c';
-import { CameraRig, VIEWS } from './camera.js?v=474419819c';
-import { Input } from './input.js?v=474419819c';
-import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=474419819c';
-import { Voices } from './sound.js?v=474419819c';
-import { Camp, Flock, CAMP } from './ambient.js?v=474419819c';
-import { FlightLab } from './lab.js?v=474419819c';
-import { HUD } from './hud.js?v=474419819c';
-import { Clock } from './clock.js?v=474419819c';
-import { Needs, INTENSITY } from './needs.js?v=474419819c';
-import { Resources, FOOD } from './resources.js?v=474419819c';
-import { sense, SENSE } from './senses.js?v=474419819c';
-import { Vision, VISION } from './vision.js?v=474419819c';
-import { addRiverfront } from './riverfront.js?v=474419819c';
-import { Autopilot, AUTOPILOT_MODES } from './autopilot.js?v=474419819c';
-import { Story, STORIES } from './story.js?v=474419819c';
-import { placeName, PLACE_NAMES } from './places.js?v=474419819c';
-import { LIFE } from './life.js?v=474419819c';
-import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=474419819c';
-import { Dynamic } from './dynamic.js?v=474419819c';
-import { Follower, Pair } from './companions.js?v=474419819c';
-import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=474419819c';
-import { Ecology } from './ecology.js?v=474419819c';
-import { WaterFX, LeafFX } from './waterfx.js?v=474419819c';
-import { DuckFlock, waterNear } from './ducks.js?v=474419819c';
-import { IbisFlock } from './ibises.js?v=474419819c';
-import { PossumNeighbours } from './possums.js?v=474419819c';
-import { DragonNeighbours, inSun } from './dragons.js?v=474419819c';
-import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from './kookaburras.js?v=474419819c';
-import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from './modes.js?v=474419819c';
+import { SPECIES, PLAYABLE } from './species.js?v=fa7c9a0e0e';
+import { Animal } from './movement.js?v=fa7c9a0e0e';
+import { BranchIndex } from './sites.js?v=fa7c9a0e0e';
+import { CameraRig, VIEWS } from './camera.js?v=fa7c9a0e0e';
+import { Input } from './input.js?v=fa7c9a0e0e';
+import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=fa7c9a0e0e';
+import { Voices } from './sound.js?v=fa7c9a0e0e';
+import { Camp, Flock, CAMP } from './ambient.js?v=fa7c9a0e0e';
+import { FlightLab } from './lab.js?v=fa7c9a0e0e';
+import { HUD } from './hud.js?v=fa7c9a0e0e';
+import { Clock } from './clock.js?v=fa7c9a0e0e';
+import { Needs, INTENSITY } from './needs.js?v=fa7c9a0e0e';
+import { Resources, FOOD } from './resources.js?v=fa7c9a0e0e';
+import { sense, SENSE } from './senses.js?v=fa7c9a0e0e';
+import { Vision, VISION } from './vision.js?v=fa7c9a0e0e';
+import { addRiverfront } from './riverfront.js?v=fa7c9a0e0e';
+import { DayTour } from './tour.js?v=fa7c9a0e0e';
+import { Autopilot, AUTOPILOT_MODES } from './autopilot.js?v=fa7c9a0e0e';
+import { Story, STORIES } from './story.js?v=fa7c9a0e0e';
+import { placeName, PLACE_NAMES } from './places.js?v=fa7c9a0e0e';
+import { LIFE } from './life.js?v=fa7c9a0e0e';
+import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=fa7c9a0e0e';
+import { Dynamic } from './dynamic.js?v=fa7c9a0e0e';
+import { Follower, Pair } from './companions.js?v=fa7c9a0e0e';
+import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=fa7c9a0e0e';
+import { Ecology } from './ecology.js?v=fa7c9a0e0e';
+import { WaterFX, LeafFX } from './waterfx.js?v=fa7c9a0e0e';
+import { DuckFlock, waterNear } from './ducks.js?v=fa7c9a0e0e';
+import { IbisFlock } from './ibises.js?v=fa7c9a0e0e';
+import { PossumNeighbours } from './possums.js?v=fa7c9a0e0e';
+import { DragonNeighbours, inSun } from './dragons.js?v=fa7c9a0e0e';
+import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from './kookaburras.js?v=fa7c9a0e0e';
+import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from './modes.js?v=fa7c9a0e0e';
 
 const $ = id => document.getElementById(id), UI = window.TWE;
 const START = { cockatoo: { x: 300, z: 244, h: 12, yaw: 1.3 }, flyingfox: { x: CAMP.x, z: CAMP.z, h: 12, yaw: 2.4 }, duck: { x: 300, z: 112, yaw: 1.6 }, ibis: { x: 336, z: 214, yaw: 2.2 }, possum: { x: 110, z: 165, yaw: 0 }, waterdragon: { x: 70, z: 92, yaw: 0 }, kookaburra: { x: 225, z: 340, h: 7, yaw: 0 } };
@@ -148,7 +149,7 @@ class Game {
     this.timer = new THREE.Timer(); this.timer.connect?.(document); this.renderer.setAnimationLoop(() => this.frame());
     const q = new URLSearchParams(location.search);
     if (q.get('species') && PLAYABLE.includes(q.get('species'))) this.setSpecies(q.get('species'));
-    const m = q.get('mode'); if (UI.dusk || m === 'river') this.setMode('river'); else if (['lab', 'story', 'survival', 'life'].includes(m)) this.setMode(m);
+    const m = q.get('mode'); if (UI.dusk || m === 'river') this.setMode('river'); else if (UI.tour || m === 'tour') this.setMode('tour'); else if (['lab', 'story', 'survival', 'life'].includes(m)) this.setMode(m);
     if (q.has('bench')) this.startBench();
     if (this.mode === 'free') this.hud.toast(`${this.animal.species.name} · Free Roam`);
   }
@@ -183,7 +184,7 @@ class Game {
   setSpecies(id, o = {}) {
     if (!PLAYABLE.includes(id)) return;
     this.pair.clear();
-    if (this.mode === 'life' || this.mode === 'river' || this.mode === 'lab' && SPECIES[id].flight.none) this.setMode('free');
+    if (this.tour || this.mode === 'life' || this.mode === 'river' || this.mode === 'lab' && SPECIES[id].flight.none) this.setMode('free');
     if (this.animal) { this.storeAnimal(); this.animal.model.root.visible = false; } this.dropCatch?.();
     this.animal = this.animals[id] ||= this.makeAnimal(id); this.animal.model.root.visible = true;
     this.save.current = id; document.body.dataset.species = id;
@@ -195,6 +196,7 @@ class Game {
   presetHours(name) { const p = PRESETS[name] || PRESETS.midday; return p.hours ? p.hours(this.clock.base) : 12; }
   setMode(m, opt = {}) {
     if (m === 'river') opt.def = {species:'flyingfox'};
+    this.tour?.dispose(); this.tour = null;
     if (this.autopilot?.on) this.setAutopilot(false);
     this.dusk = null;
     this.hud.tipClose();
@@ -207,6 +209,7 @@ class Game {
     this.run?.dispose(); this.run = null; this.journey?.dispose(); this.journey = null; document.body.classList.remove('journey', 'auto'); this.discovery?.show(false);
     this.mode = m; this._skimT = 0; this.story = null; this.storyDef = null; this.lab.stop(); $('summary').classList.remove('on');
     this.kit.reset(); this.stageMods = {}; this.dyn.cur = null; this.dropCatch();
+    if (m === 'tour') { this.tour = new DayTour(this); this.setAutopilot(true); }
     if (m === 'river') this.dusk = new Dusk(this);
     if (m === 'lab' && a.species.flight.none) { this.hud.toast(`The Flight Lab is for flyers. A climbing course for the ${a.species.name.toLowerCase()} comes in a later update.`, 4000); m = this.mode = 'free'; }
     if (m === 'lab') { this.lab.start(a); this.hud.toast('Flight Lab: fly through the six rings, then land on the beacon tree'); }
@@ -392,6 +395,11 @@ class Game {
   /* ------------------------------------------------ input actions */
   onAction(a, d) {
     if (!this.started) return;
+    if (this.tour && !this._apAct) {
+      if (this.tour.ended) return;
+      if (this.tour.replay && !['escape','menu'].includes(a)) return;
+      if (this.autopilot.on && (a === 'tap' || (this.tour.hold && !['escape','menu','autopilot'].includes(a)))) return;
+    }
     if (a === 'autopilot' && this.dusk) return this.dusk.toggle();
     if (a === 'autopilot') return this.setAutopilot(!this.autopilot.on);
     if (this.autopilot.on && !this._apAct && !AP_KEEP.includes(a)) this.setAutopilot(false);      // pressing an action takes the controls back
@@ -721,26 +729,48 @@ class Game {
   }
 
   /* ------------------------------------------------ loop */
+  advance(dt) {
+    const tour=this.tour, a=this.animal;
+    if (tour?.replay) {
+      if (!this.paused) tour.play(dt);
+      this.input.consume();
+      return;
+    }
+    const watching = tour && this.autopilot.on;
+    if (tour && (tour.hold || tour.ended || this.paused)) { this.input.consume(); return; }
+    // At 2x take two ordinary physics steps, including the animal's own
+    // steering and collision tests, then render once.
+    const rate=watching && !this.photo ? tour.rate : 1;
+    const step=dt*Math.min(rate,1);
+    for (let i=0;i<Math.ceil(rate);i++) {
+      this.t += step;
+      const I=this.input.read();
+      this.updateWind();
+      if (this.bench) this.benchStep(step, I);
+      if (!this.paused && !this.photo) { this.journeyDrive(I); this.autoDrive(I, step); }
+      if (!this.paused && !this.photo && !this.blackout) this.simulate(step, I);
+      this.dusk?.glance(step,I); this.rig.update(step, a, I); this.input.consume();
+      if (tour && !this.photo) tour.record();
+      if (tour?.ended) break;
+    }
+  }
   frame() {
     if (this.lost) return;
-    this.timer.update(); this.rawDt = this.timer.getDelta(); const dt = Math.min(0.05, this.rawDt); this.t += dt;
-    const I = this.input.read(), a = this.animal;
-    this.updateWind();
-    if (this.bench) this.benchStep(dt, I);
-    if (!this.paused && !this.photo) { this.journeyDrive(I); this.autoDrive(I, dt); }
-    if (!this.paused && !this.photo && !this.blackout) this.simulate(dt, I);
-    this.dusk?.glance(dt,I); this.rig.update(dt, a, I); this.input.consume();
+    this.timer.update(); this.rawDt = this.timer.getDelta();
+    const dt = Math.min(0.05, this.rawDt), a = this.animal;
+    this.advance(dt);
     wind.time.value = this.t; this.W.water.userData.uniforms.time.value = this.t;
-    const focus = a.pos; this.W.atmo.follow(focus, dt, this.t); this.camera.updateMatrixWorld(); this.W.trees.update(this.camera, dt, this.lastTreeView !== a || this.treeMode !== this.rig.mode); this.lastTreeView = a; this.treeMode = this.rig.mode;
+    const focus = this.tour?.replay ? a.model.root.position : a.pos; this.W.atmo.follow(focus, dt, this.t); this.camera.updateMatrixWorld(); this.W.trees.update(this.camera, dt, this.lastTreeView !== a || this.treeMode !== this.rig.mode); this.lastTreeView = a; this.treeMode = this.rig.mode;
     const low = a.pos.y - this.env.H(a.pos.x, a.pos.z) < 25 && this.rig.mode !== 'aerial';
     if (this.W.grass) { if (low) this.W.grass.update(focus); this.W.grass.mesh.visible = this.W.grass.leaves.visible = low; }
     this.hud.update(dt);
     this.riverfront.visible = this.presetName !== "low" || a.pos.x > 100 || this.rig.mode === "aerial";
-    this.W.render(dt);
     this.frames++; this.fpsAcc += Math.min(this.rawDt,0.5);
     if (this.fpsAcc > 1.5) { this.fps = this.frames / this.fpsAcc; this.frames = 0; this.fpsAcc = 0; $('fps').textContent = `${Math.round(this.fps)} fps · ${this.presetName}`;
       const P = this.W.P; if (P.dyn) { const target = this.fps < 27 ? this.pr * 0.85 : this.fps > 50 ? this.pr * 1.1 : this.pr, np = Math.min(this.W.maxPR, Math.max(0.5, target)); if (Math.abs(np - this.pr) > 0.04) { this.pr = this.W.pr = np; this.renderer.setPixelRatio(np); this.W.resize(); } }
       if ((this.saveAcc = (this.saveAcc || 0) + 1) % 6 === 0) this.persist(); }
+    // Resizing the drawing buffer clears it. Paint after any resolution change.
+    this.W.render(dt);
   }
   // wind: the setting's base, plus storm gusts (they drift a flying animal and bend the trees)
   updateWind() {
@@ -936,6 +966,7 @@ class Game {
       if (r === 'done') this.storyEnd(true);
       else if (this.story?.def.night && c.h > c.sunrise && c.h < 12) this.storyEnd(false);
     } else if (this.run) { const r = this.run.update(dt, a, prev, st0); this.objTarget = this.run?.target() || null; if (r === 'cp') this.voices.grip(); if (r === 'done') this.runEnd(); }
+    else if (this.tour) this.tour.tick(dt);
     else if (this.journey) { const r = this.journey.update(dt); this.objTarget = this.journey?.target() || null; if (r === 'done') this.journeyEnd(); }
     else if (this.mode === 'discovery') { const d = this.discovery.nearest(); this.objTarget = d ? d.at : null; }
     else { this.dyn.update(dt); this.objTarget = this.dyn.target(); }
@@ -1110,11 +1141,12 @@ class Game {
     $('labFree').onclick = () => { $('labEnd').classList.remove('on'); this.setMode('free'); };
   }
   // Free Roam autopilot (Phase 10): steering or flapping yourself takes the controls back
-  autoDrive(I, dt) { const A = this.autopilot; if (!A?.on || this.blackout) return; if (Math.abs(I.x) > 0.3 || Math.abs(I.y) > 0.3 || I.flap) return this.setAutopilot(false); A.drive(I, dt); }
+  autoDrive(I, dt) { const A = this.autopilot; if (!A?.on || this.blackout) return; if (Math.abs(I.x) > 0.3 || Math.abs(I.y) > 0.3 || I.flap) return this.setAutopilot(false); if (this.tour?.opening > 0) { this.tour.opening -= dt; return; } A.drive(I, dt); }
   setAutopilot(on) {
     const A = this.autopilot, T = this.save.tutorials;
     if (on && !A.start()) { this.hud.toast('The autopilot works in Free Roam, Sandbox and Discovery', 2200); return; }
     if (!on && !A.on) return; if (!on) A.stop(); document.body.classList.toggle('freeauto', A.on);
+    if (this.tour) return this.tour.pilot(A.on);
     if (on && !T.autopilot) { T.autopilot = true; this.hud.toast('Autopilot: your animal goes about its life on its own. Steer or press any action to take over.', 5200); }
     else this.hud.toast(on ? 'Autopilot on' : 'You have the controls', 1400);
   }
