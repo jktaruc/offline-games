@@ -458,6 +458,35 @@ const url =
         treeParts.every((m) => m.frustumCulled && (!m.count || m.boundingSphere.radius >= 4)),
         'tree bounds',
       );
+      // A host refresh and a small pan keep the normal 300 ms cadence.
+      // A cut between two such updates must repopulate the tree batches now.
+      const eye = cam.position.clone();
+      const facing = cam.quaternion.clone();
+      let version = trees.impCell.version;
+      const checkRefresh = (change, msg) => {
+        cam.updateMatrixWorld();
+        v.update(cam, true, 1);
+        version += change;
+        ensure(trees.impCell.version === version, msg);
+      };
+      cam.position.x += 0.25;
+      cam.rotateY(0.01);
+      checkRefresh(0, 'small movement rebuilt trees');
+      cam.rotateY(1.5);
+      checkRefresh(1, 'rapid turn left stale trees');
+      checkRefresh(0, 'stationary camera rebuilt trees');
+      cam.position.z += 20;
+      checkRefresh(1, 'jump left stale trees');
+      cam.aspect *= 0.6;
+      cam.updateProjectionMatrix();
+      checkRefresh(1, 'orientation left stale trees');
+      cam.aspect = aspect;
+      cam.updateProjectionMatrix();
+      cam.position.copy(eye);
+      cam.quaternion.copy(facing);
+      cam.updateMatrixWorld();
+      trees.update(cam, 0, true);
+      checkRefresh(1, 'host refresh duplicated');
       const full = v.stats.tiles;
       v.update(cam, true, 0.6, true);
       ensure(v.stats.tiles <= full, 'adaptive detail');

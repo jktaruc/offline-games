@@ -71,7 +71,7 @@ export function woodland(W) {
       const sun = W.atmo.sun;
       const daylight = sun.color.r >= sun.color.b ? (1 - W.atmo.night) * (sun.intensity / 2.6) : 0;
       contact.light.update(W.atmo.dir, daylight, wind.time.value, wind.strength.value);
-      canopy.update();
+      canopy.update(camera);
       system.stats.terrain = visible.update(camera);
       system.stats.unclipped = visible.full;
       system.update(camera, enabled, scale, force);

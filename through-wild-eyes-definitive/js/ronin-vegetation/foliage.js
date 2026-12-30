@@ -441,9 +441,30 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
     attr.clearUpdateRanges();
     if (count > 0) attr.addUpdateRange(0, count * attr.itemSize);
   };
+  // Usually the park refreshes tree instances every 300 ms. A cut within
+  // the same view mode can cross the whole park between two such updates.
+  // Snapshot the last *submitted* view, not the previous animation frame.
+  const eye = new T.Vector3();
+  const facing = new T.Quaternion();
+  const turn = Math.cos((24 * Math.PI) / 360); // half-angle for quaternion dot
   let last = -1;
-  function update() {
-    if (last === trees.impCell.version) return;
+  let aspect;
+  function update(camera) {
+    if (last === trees.impCell.version) {
+      if (
+        !camera ||
+        (aspect === camera.aspect &&
+          eye.distanceToSquared(camera.position) < 144 &&
+          Math.abs(facing.dot(camera.quaternion)) > turn)
+      )
+        return;
+      trees.update(camera, 0, true);
+    }
+    if (camera) {
+      eye.copy(camera.position);
+      facing.copy(camera.quaternion);
+      aspect = camera.aspect;
+    }
     last = trees.impCell.version;
     updateRange(trees.impCell, trees.imp.count);
     updateRange(trees.imp.instanceMatrix, trees.imp.count);
