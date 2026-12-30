@@ -697,10 +697,8 @@ function flight(park, audio, settings, guide) {
     );
     if (!settings.living) {
       park.ecosystem.roam(position, dt, roamTime, $("light").value);
-      if (!river) {
-        riverFamilies ??= swimmingFamilies(park);
-        riverFamilies.draw(position, roamTime);
-      }
+      riverFamilies ??= swimmingFamilies(park);
+      riverFamilies.draw(position, roamTime, !!river);
     }
     renderer.render(scene, camera);
     audio.tick(Math.abs(velocity), flapping || state === "Water run",
