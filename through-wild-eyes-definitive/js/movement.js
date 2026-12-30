@@ -1,6 +1,6 @@
-import { observer } from './ronin-wildlife/stance.js?v=2afb86a43a';
-import { footSupport } from './ronin-wildlife/contact.js?v=2afb86a43a';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=2afb86a43a';
+import { observer } from './ronin-wildlife/stance.js?v=e07a5a32c5';
+import { footSupport } from './ronin-wildlife/contact.js?v=e07a5a32c5';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=e07a5a32c5';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -649,13 +649,24 @@ export class Animal {
   // and leaping, so landings and take-offs no longer snap the body from one attitude to the other in a single frame. The
   // flying-fox is left out: its wing membrane is rebuilt from the wing bones inside its pose.
   animate(dt, firstPerson) {
-    const r = this.animatePose(dt, firstPerson); if (this.species.id !== 'flyingfox' && (!this.ai || this.model.root.visible)) this.crossfade(dt); return r;
+    // Camera visibility belongs to the flock controller. A bird's first-person
+    // mask otherwise re-enables it on every distant animation tick.
+    if (this.ai && !this.model.root.visible) {
+      this.model.root.position.copy(this.pos);
+      // Never blend across a state transition that happened out of view.
+      this._xs = this._xc = null;
+      return;
+    }
+    const r = this.animatePose(dt, firstPerson);
+    if (this.species.id !== 'flyingfox') this.crossfade(dt);
+    return r;
   }
   crossfade(dt) {
     const st = this.state, cat = this.hop && !this.hop.walk ? 'leap' : st === 'fly' || st === 'approach' || st === 'pounce' ? 'air' : st === 'swim' ? 'swim' : st === 'climb' ? 'climb' : this.denned ? 'den' : 'rest';
     const N = this._xn ||= (() => { const L = []; this.model.root.traverse(o => { if (o !== this.model.root) L.push(o); }); return L; })();
     if (!this._xq) { this._xq = N.map(o => o.quaternion.clone()); this._xp = N.map(o => o.position.clone()); this._xc = cat; return; }
-    if (cat !== this._xc && N.length) { this._xc = cat; this._xs = { t: 0, q: this._xq.map(q => q.clone()), p: this._xp.map(p => p.clone()) }; }
+    if (this._xc && cat !== this._xc && N.length) { this._xs = { t: 0, q: this._xq.map(q => q.clone()), p: this._xp.map(p => p.clone()) }; }
+    this._xc = cat;
     const X = this._xs;
     if (X) { X.t += dt; const u = Math.min(1, X.t / 0.25), w = u * u * (3 - 2 * u);
       for (let i = 0; i < N.length; i++) { N[i].quaternion.slerpQuaternions(X.q[i], N[i].quaternion.clone(), w); N[i].position.lerpVectors(X.p[i], N[i].position.clone(), w); }

@@ -8,9 +8,9 @@
 //   Competition: food is contested. Each ibis has a dominance score; at a bin or a patch already taken, the stronger
 //   bird raises its wings, croaks and the other gives way. A player ibis that displays (Call) holds its ground.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { seeded } from './ecology.js?v=2afb86a43a';
-import { Animal } from './movement.js?v=2afb86a43a';
-import { shadowNear } from './perf.js?v=2afb86a43a';
+import { seeded } from './ecology.js?v=e07a5a32c5';
+import { Animal } from './movement.js?v=e07a5a32c5';
+import { flockTick } from './perf.js?v=e07a5a32c5';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -62,8 +62,9 @@ export class IbisFlock {
     this.frame++; const env = this.env, eco = this.eco, I = this.I, P = eco?.humans?.picnic, night = !!opts.night;
     this.birds.forEach((a, i) => {
       if (a.parked) { a.model.root.visible = false; return; }   // Sandbox: a quiet park
-      const dc = a.pos.distanceTo(cam.position), far = dc > 100; a.model.root.visible = dc < 230; shadowNear(a, dc);
-      const step = far ? 3 : 1; if ((this.frame + i) % step) return; const sdt = dt * step, B = a.brain;
+      const dc = a.pos.distanceTo(cam.position), step = dc > 100 ? 3 : 1;
+      if (!flockTick(a, dc, 230, step, this.frame + i, dt)) return;
+      const sdt = dt * step, B = a.brain;
       I.x = I.y = 0; I.flap = false; I.sprint = false; B.rest -= sdt; B.display = Math.max(0, B.display - sdt); if (B.display > 0) a.call = 1;
       if (a.state === 'ground') {
         // threats: a dog sends them running (and up into a tree if it chases); people only make them step aside

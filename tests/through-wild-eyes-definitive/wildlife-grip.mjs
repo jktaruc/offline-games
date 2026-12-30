@@ -1,6 +1,8 @@
 // Exercise both sets of actual tree assets without launching the world.
 // Bake quantised attributes exactly as the shared park loader does.
 import assert from 'node:assert/strict';
+import { Camp, CAMP } from '../../through-wild-eyes-definitive/js/ambient.js';
+import { HeightField, makeHeight } from '../../parramatta-park-v3/js/world.js';
 import { branchSampler } from '../../through-wild-eyes-definitive/js/ronin-wildlife/bark.js';
 import { barkSupport, branchStep } from '../../through-wild-eyes-definitive/js/ronin-wildlife/contact.js';
 import { campLayout } from '../../through-wild-eyes-definitive/js/ronin-wildlife/roost.js';
@@ -627,4 +629,127 @@ console.log('Hollows on both tree detail levels', counts);
   assert.equal(rig.perchView.site, null);
   bark.material.dispose();
   console.log('Tree 765 landing, watch camera and photo release passed');
+}
+// Rebuild the actual camp in terrain coordinates, including transforms that
+// cross tree or branch boundaries. Use an independent triangle query on the
+// final float32 instance positions, rather than repeating the seat search.
+const readData = (file) => fs.readFileSync(new URL('../../parramatta-park-v3/data/' + file, import.meta.url));
+const { terrain } = JSON.parse(readData('features.json'));
+function heightField(kind) {
+  const file = readData('terrain_' + kind + '.bin');
+  return new HeightField(terrain[kind], file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+}
+const groundHeight = makeHeight(heightField('slice'), heightField('park'));
+const parkTrees = JSON.parse(readData('trees.json')).trees.map(([x, z, t, s, r]) => ({
+  x,
+  z,
+  t,
+  s,
+  r,
+  y: groundHeight(x, z) - 0.15,
+}));
+for (const [meshSet, count] of [
+  [lowTrees, 160],
+  [highTrees, 700],
+  [lowTrees, 700],
+]) {
+  const index = new BranchIndex({ ...meshSet.W, trees: { list: parkTrees } });
+  const camp = new Camp({ branches: index, trees: parkTrees }, new T.Scene(), count);
+  assert.equal(camp.N, count);
+  const group = new T.Group();
+  const wood = new T.MeshBasicMaterial({ side: T.DoubleSide });
+  for (const i of index.treesNear(CAMP.x, CAMP.z, CAMP.r)) {
+    const tree = parkTrees[i],
+      mesh = new T.Mesh(index.bark[tree.t], wood);
+    mesh.position.set(tree.x, tree.y, tree.z);
+    mesh.scale.setScalar(tree.s);
+    mesh.rotation.y = tree.r;
+    group.add(mesh);
+  }
+  group.updateMatrixWorld(true);
+  // Roundoff at a triangle edge can put a stored grip a few microns
+  // outside a vertical ray. Use Euclidean distance to the nearest face.
+  const grips = [],
+    triangle = new T.Triangle(),
+    nearest = new T.Vector3();
+  const hasBark = (world) =>
+    group.children.some((mesh) => {
+      const geometry = mesh.geometry,
+        vertices = geometry.attributes.position,
+        ix = geometry.index.array;
+      const local = mesh.worldToLocal(world.clone());
+      const tolerance = 0.0001 / mesh.scale.x;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      if (geometry.boundingBox.distanceToPoint(local) > tolerance) return false;
+      for (let j = 0; j < ix.length; j += 3) {
+        triangle.setFromAttributeAndIndices(vertices, ix[j], ix[j + 1], ix[j + 2]);
+        if (triangle.closestPointToPoint(local, nearest).distanceTo(local) <= tolerance) return true;
+      }
+      return false;
+    });
+  for (let i = 0; i < count; i++) {
+    const mat = new T.Matrix4();
+    camp.roost.getMatrixAt(i, mat);
+    const point = new T.Vector3().setFromMatrixPosition(mat);
+    assert(hasBark(point), 'Missing support at roost instance ' + i);
+    const clear = (p) =>
+      Math.abs(p.y - point.y) >= 0.3799 || Math.hypot(p.x - point.x, p.z - point.z) >= 0.1999;
+    assert(grips.every(clear), 'Overlapping colony instances');
+    assert(
+      camp.sites.every((s) => clear(s.bottom)),
+      'Obstructed player hang point',
+    );
+    grips.push(point);
+  }
+  let seed = 7;
+  for (let i = 0; i < 4 * count + 1; i++) seed = (seed * 16807) % 2147483647;
+  assert.equal(camp.rnd(), seed / 2147483647, 'Flight random stream changed');
+  camp.detail.update(grips[0], count, 1);
+  assert.equal(camp.roost.count + camp.detail.near.count, count);
+  assert(camp.detail.near.count > 0);
+  wood.dispose();
+  console.log(
+    count,
+    'resting bats on',
+    camp.sites.length,
+    'perches checked for bark, spacing and LOD handoff',
+  );
+}
+
+// A short branch can support only one bat on either side of its reserved
+// centre. Exhaust the available space and verify the other four slots are
+// never drawn, even after the camera moves out of portrait range and back.
+{
+  const bark = new T.BufferGeometry();
+  bark.setAttribute(
+    'position',
+    new T.Float32BufferAttribute(
+      [0, 0, 0, -0.34, 0, -0.06, 0.34, 0, -0.06, 0.34, 0, 0.06, -0.34, 0, 0.06],
+      3,
+    ),
+  );
+  bark.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1]);
+  const dir = new T.Vector3(1, 0, 0),
+    bottom = new T.Vector3(CAMP.x, 8, CAMP.z);
+  const trees = [{ t: 0, s: 1 }];
+  const branches = {
+    local: [[{ dir, bottom: new T.Vector3(), bottomIndex: 0 }]],
+    trees,
+    bark: [bark],
+    treesNear: () => [0],
+    site: () => ({ id: 0, type: 0, tree: 0, dir, bottom, height: 8 }),
+  };
+  const camp = new Camp({ branches, trees }, new T.Scene(), 6);
+  assert.equal(camp.N, 2);
+  assert.equal(camp.roost.count, 2);
+  for (const focus of [bottom, new T.Vector3(), bottom]) {
+    camp.detail.update(focus, camp.N, 1);
+    assert.equal(camp.roost.count + camp.detail.near.count, 2);
+    assert.equal(camp.detail.near.count, focus === bottom ? 2 : 0);
+  }
+  let seed = 7;
+  for (let i = 0; i < 4 * 6 + 1; i++) seed = (seed * 16807) % 2147483647;
+  assert.equal(camp.rnd(), seed / 2147483647);
+  bark.dispose();
+  console.log('Sparse branch drops unplaced slots and preserves the flight seed');
 }
