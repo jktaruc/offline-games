@@ -366,6 +366,11 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 @media (max-width:560px){#mini{width:92px;height:92px}#status{min-width:0;max-width:calc(100vw - 130px)}#labBar{top:auto;bottom:240px;max-width:90vw}}
 @media (max-height:480px){#acts{transform:scale(.82);transform-origin:bottom right}body.lefty #acts{transform-origin:bottom left}#prompt{bottom:12px;max-width:44vw}#mini{width:84px;height:84px}}
 /* Dusk field guide */
+#loader #ldRiver{grid-column:1/-1;background:linear-gradient(115deg,#ffdca0,#efa56c);color:#1e2732;padding:15px 18px}
+#loader #ldRiver b{font: bold 25px Georgia,serif;color:inherit;margin:5px 0}
+#ldRiver small{font-size:10px;letter-spacing:.15em;font-weight:800}
+#ldRiver:focus-visible{outline:3px solid white}
+
 :root{--acc:#ffd389;--panel:rgba(9,27,36,.82);--sand:#fff1cf}
 #loader{background:linear-gradient(90deg,rgba(7,20,29,.98),rgba(9,25,36,.86) 38%,rgba(10,21,36,.08) 80%),url(eyes.webp) center/cover;display:block;overflow:auto;padding:max(env(safe-area-inset-top),28px) max(5vw,env(safe-area-inset-left)) max(28px,env(safe-area-inset-bottom))}
 #loader .card{margin:auto 0;max-width:490px;text-align:left}
@@ -405,6 +410,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
     <div id="ldHint" role="status"></div>
     <div id="ldDetail"></div>
     <div class="picks" id="ldPicks" hidden>
+      <button class="pick" id="ldRiver"><small>FLYING-FOX ADVENTURE　 ·　 3–5 MIN</small><b>River of blossom　→</b><span>Carry pollen downriver to the city and fly home at dusk.</span></button>
       <div class="edition freeTitle">Free Roam</div>
       <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flight, high perches and roofs</span></button>
       <button class="pick" id="ldBat"><b>Grey-headed flying-fox</b><span>Dusk at the riverside camp</span></button>
@@ -459,7 +465,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
   <h2>Through Wild Eyes</h2>
   <h3>Animals</h3><div id="animals"></div>
   <h3>Mode</h3>
-  <div class="row" style="justify-content:flex-start"><button class="btn pri" id="mFree">Free Roam</button><button class="btn" id="mLife">Life Story</button><button class="btn" id="mStory">Story</button><button class="btn" id="mSurv">Survival</button><button class="btn" id="mLab">Flight Lab</button><button class="btn" id="mCareer">Wildlife Career</button><button class="btn" id="mDaily">Daily Challenge</button><button class="btn" id="mDisc">Discovery</button><button class="btn" id="mSandbox">Sandbox</button><button class="btn" id="mJourney">Scenic Journey</button></div>
+  <div class="row" style="justify-content:flex-start"><button class="btn pri" id="mRiver">River of blossom</button><button class="btn" id="mFree">Free Roam</button><button class="btn" id="mLife">Life Story</button><button class="btn" id="mStory">Story</button><button class="btn" id="mSurv">Survival</button><button class="btn" id="mLab">Flight Lab</button><button class="btn" id="mCareer">Wildlife Career</button><button class="btn" id="mDaily">Daily Challenge</button><button class="btn" id="mDisc">Discovery</button><button class="btn" id="mSandbox">Sandbox</button><button class="btn" id="mJourney">Scenic Journey</button></div>
   <p class="small" id="modeNote">Life Story: five chapters from young animal to parent. Story: a single 5–10 minute outing. Survival: needs, time flowing, and how long you can last. Wildlife Career: mastery challenges with bronze, silver and gold. Daily Challenge: a new scenario every day, the same for everyone, records kept on this device. Discovery: explore and fill a journal of habitats, behaviours, plants and landmarks. Sandbox: set up the world your way. Scenic Journey: a guided, relaxed route with almost no interface.</p>
   <h3>World</h3>
   <div class="set">
@@ -513,14 +519,15 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='3971fbf207'; var $=function(i){return document.getElementById(i)};
+  var BUILD='56b2c18f16'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
   api.progress=function(f,path){api.frac=Math.max(api.frac,f);var p=Math.round(api.frac*100);$('ldBar').firstChild.style.width=p+'%';$('ldBar').setAttribute('aria-valuenow',p);if(path)$('ldDetail').textContent=p+'% · '+path.split('/').pop();api.lastProgress=Date.now()};
   api.fail=function(msg){api.failed=true;$('ldStatus').textContent='Could not start the 3D park';$('ldHint').textContent=navigator.onLine===false?'You seem to be offline, and this part has not been saved for offline play yet. Connect and press Retry, or open the 2D map.':'Something did not download. Check your connection and press Retry. If it keeps failing, try Low quality or the 2D map.';$('ldDetail').textContent=msg?'Details: '+msg:'';$('ldRetry').hidden=false;$('ldLow').hidden=false};
-  api.ready=function(go){api.tReady=performance.now();$('ldStatus').textContent='Choose your animal';$('ldDetail').textContent='';$('ldPicks').hidden=false;
+  api.ready=function(go){api.tReady=performance.now();$('ldBar').hidden=true;$('ldStatus').textContent='';$('ldHint').textContent='';$('ldDetail').textContent='';$('ldPicks').hidden=false;
     var enter=function(id){$('loader').style.display='none';go(id)};
+    $('ldRiver').onclick=function(){api.dusk=true;enter('flyingfox')};
     $('ldCockatoo').onclick=function(){enter('cockatoo')};$('ldBat').onclick=function(){enter('flyingfox')};$('ldDuck').onclick=function(){enter('duck')};$('ldIbis').onclick=function(){enter('ibis')};$('ldPossum').onclick=function(){enter('possum')};$('ldDragon').onclick=function(){enter('waterdragon')};$('ldKooka').onclick=function(){enter('kookaburra')};
     try{var s=JSON.parse(localStorage.getItem('twe-definitive-save')||'{}');($(s.current==='flyingfox'?'ldBat':s.current==='duck'?'ldDuck':s.current==='ibis'?'ldIbis':s.current==='possum'?'ldPossum':s.current==='waterdragon'?'ldDragon':s.current==='kookaburra'?'ldKooka':'ldCockatoo')).focus()}catch(e){$('ldCockatoo').focus()}
     if(q.has('autostart'))enter(q.get('species')||null)};

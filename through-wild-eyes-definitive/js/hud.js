@@ -1,17 +1,17 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=3971fbf207';
-import { CAMP } from './ambient.js?v=3971fbf207';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=3971fbf207';
-import { SENSE } from './senses.js?v=3971fbf207';
-import { VISION } from './vision.js?v=3971fbf207';
-import { AUTOPILOT_MODES } from './autopilot.js?v=3971fbf207';
-import { FOOD, eats } from './resources.js?v=3971fbf207';
-import { LIFE } from './life.js?v=3971fbf207';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=3971fbf207';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=3971fbf207';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=3971fbf207';
-import { PLACE_NAMES } from './places.js?v=3971fbf207';
+import { SPECIES } from './species.js?v=56b2c18f16';
+import { CAMP } from './ambient.js?v=56b2c18f16';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=56b2c18f16';
+import { SENSE } from './senses.js?v=56b2c18f16';
+import { VISION } from './vision.js?v=56b2c18f16';
+import { AUTOPILOT_MODES } from './autopilot.js?v=56b2c18f16';
+import { FOOD, eats } from './resources.js?v=56b2c18f16';
+import { LIFE } from './life.js?v=56b2c18f16';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=56b2c18f16';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=56b2c18f16';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=56b2c18f16';
+import { PLACE_NAMES } from './places.js?v=56b2c18f16';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -47,11 +47,15 @@ export class HUD {
     else if (food && !a.feedT) { bl.hidden = false; bl.classList.remove('dim'); bl.querySelector('span').textContent = FOOD[food.kind].verb; }
     else if (a.feedT) { bl.hidden = false; bl.classList.add('dim'); bl.querySelector('span').textContent = food?.kind === 'water' ? 'Drinking…' : 'Feeding…'; }
     else bl.hidden = true;
+    if (g.dusk && a.state==='fly') {
+      bl.hidden=!g.target;
+      if (g.target) bl.querySelector('span').textContent = 'Hang';
+    }
     const ba = $('bAlt'); ba.hidden = !alt; if (alt) ba.querySelector('span').textContent = alt.label;
     $('bCall').querySelector('span').textContent = g.pair.members ? 'Part' : g.mode === 'free' ? 'Call' : sp.calls === 'screech' ? 'Screech' : 'Call';
     const bv = $('bVision'), vOn = !!VISION[sp.id] && !!g.save.settings.vision, vKey = (VISION[sp.id] ? 1 : 0) + (vOn ? 2 : 0);
-    const ba2 = $('bAuto'), aOk = AUTOPILOT_MODES.includes(g.mode) && !g.journey, aOn = !!g.autopilot?.on, aKey = (aOk ? 1 : 0) + (aOn ? 2 : 0);
-    if (ba2 && ba2._k !== aKey) { ba2._k = aKey; ba2.hidden = !aOk; ba2.classList.toggle('on', aOn); ba2.setAttribute('aria-pressed', String(aOn)); }
+    const ba2 = $('bAuto'), aOk = !!g.dusk || AUTOPILOT_MODES.includes(g.mode) && !g.journey, aOn = g.dusk ? g.dusk.assist : !!g.autopilot?.on, aKey = (g.dusk ? 4 : 0) + (aOk ? 1 : 0) + (aOn ? 2 : 0);
+    if (ba2 && ba2._k !== aKey) { ba2._k = aKey; ba2.textContent = g.dusk ? 'Guide' : 'Auto'; ba2.setAttribute('aria-label',g.dusk?'Guide flight':'Autopilot'); ba2.hidden = !aOk; ba2.classList.toggle('on', aOn); ba2.setAttribute('aria-pressed', String(aOn)); }
     if (bv && bv._k !== vKey) { bv._k = vKey; bv.hidden = !VISION[sp.id]; bv.classList.toggle('on', vOn); bv.setAttribute('aria-pressed', String(vOn)); }
     $('bSense').querySelector('span').textContent = SENSE[sp.id].label; $('bSense').classList.toggle('dim', g.t < (g.senseReady || 0));
     // status
@@ -88,7 +92,14 @@ export class HUD {
     const J = g.journey, cap = $('caption'); if (J && J.captionT > 0) { if (cap.textContent !== J.caption) cap.textContent = J.caption; cap.classList.add('on'); } else cap.classList.remove('on');
     // landing marker over the highlighted branch
     const m = $('marker');
-    if (g.target && a.state === 'fly') {
+    if (g.dusk && g.objTarget && !g.dusk.landing() && a.state === 'fly') {
+      const t=g.objTarget, p=this.v.set(t.x,t.y,t.z).project(g.camera);
+      const x=(p.x+1)*innerWidth/2, y=(1-p.y)*innerHeight/2;
+      m.hidden=p.z>1 || x<30 || x>innerWidth-30 || y<70 || y>innerHeight-70;
+      m.style.transform='translate('+(x-24)+'px,'+(y-24)+'px)';
+      m.querySelector('span').textContent=g.dusk.site?'Blossom':g.dusk.step==='city'?'Powerhouse':'River';
+      if(g.dusk.step==='home'&&g.dusk.site)m.querySelector('span').textContent='Camp';
+    } else if (g.target && a.state === 'fly') {
       const p = this.v.copy(g.target[a.contact === 'top' ? 'top' : 'bottom']).project(g.camera), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
       const ok = p.z < 1 && x > 20 && x < innerWidth - 20 && y > 70 && y < innerHeight - 60;
       m.hidden = !ok; if (ok) { m.style.transform = `translate(${x - 24}px,${y - 24}px)`; m.querySelector('span').textContent = Math.round(g.target._d) + ' m'; }
@@ -100,14 +111,14 @@ export class HUD {
     if (g.lab.active) { const r = g.lab.result; $('labBar').hidden = false;
       $('labTxt').textContent = r ? `Done: ${r.time}s (${r.hits}/${r.of} rings)${r.medal ? ' · ' + r.medal : ''}` : `Flight Lab · ${g.lab.t.toFixed(1)} s · rings ${g.lab.rings.filter(x => x.done).length}/${g.lab.rings.length} → then ${a.contact === 'top' ? 'perch on the beacon tree' : a.contact === 'water' ? 'land on the water at the beacon' : 'hang on the beacon tree'}`; }
     else $('labBar').hidden = true;
-    this.say(g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
+    this.say(g.dusk?.hint() || g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
     if ((this.mapAcc += 0.1) > 0.25) { this.mapAcc = 0; this.drawMap(); }
   }
   // first-time tip cards: a Phase 8 mode first, then the animal; each shows once (see tips.js)
   tipCheck() {
     const g = this.g, S = g.save, T = S.tutorials, card = $('tip');
     if (card.classList.contains('on')) { if (g.t > this.tipUntil) this.tipClose(); return; }
-    if (g.mode === 'free' || !g.started || g.bench || g.mode === 'lab' || g.photo || g.paused || window.__TWE_NO_TIPS || S.settings.tips === false || $('summary').classList.contains('on') || $('modeSheet').classList.contains('on')) return;
+    if (g.dusk || g.mode === 'free' || !g.started || g.bench || g.mode === 'lab' || g.photo || g.paused || window.__TWE_NO_TIPS || S.settings.tips === false || $('summary').classList.contains('on') || $('modeSheet').classList.contains('on')) return;
     const m = g.mode, mk = MODE_TIPS[m] ? 'tip:mode:' + m : null, sk = 'tip:' + g.animal.species.id;
     const key = mk && !T[mk] ? mk : !T[sk] ? sk : null; if (!key) return;
     const tip = key === mk ? (m === 'journey' && g.journey && !g.journey.auto && !g.journey.def.auto ? MODE_TIPS.journeyManual : MODE_TIPS[m]) : SPECIES_TIPS[g.animal.species.id]; if (!tip) { T[key] = true; return; }
@@ -117,7 +128,7 @@ export class HUD {
   tipClose() { $('tip').classList.remove('on'); }
   // a caption for an important sound the player didn't make (with subtitles on): thunder, a dog, an alarm, a laugh
   cue(key, text, gap = 12) {
-    const g = this.g; if (g.mode === 'free' || !g.started || g.bench || !g.save.settings.subtitles) return; const C = this.cues ||= {};
+    const g = this.g; if (g.dusk || g.mode === 'free' || !g.started || g.bench || !g.save.settings.subtitles) return; const C = this.cues ||= {};
     if (C[key] !== undefined && g.t - C[key] < gap) return; C[key] = g.t; this.toast(text, 1600);
   }
   nav(tg) { const g = this.g, a = g.animal; $('objNav').hidden = !tg; if (!tg) return; const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; }
@@ -210,6 +221,7 @@ export class HUD {
     $('menuX').onclick = () => this.closeMenu();
     $('mFree').onclick = () => { g.setMode('free'); this.closeMenu(); };
     $('mStory').onclick = () => { g.setMode('story'); this.closeMenu(); };
+    $('mRiver').onclick = () => {g.setMode('river');this.closeMenu();};
     $('mLife').onclick = () => { g.setMode('life'); this.closeMenu(); };
     $('mSurv').onclick = () => { g.setMode('survival'); this.closeMenu(); };
     $('mLab').onclick = () => { g.setMode('lab'); this.closeMenu(); };

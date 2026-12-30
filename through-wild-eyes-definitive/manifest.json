@@ -1,5 +1,5 @@
 {
- "build": "3971fbf207",
+ "build": "56b2c18f16",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -8,6 +8,7 @@
   "js/companions.js",
   "js/dragons.js",
   "js/ducks.js",
+  "js/dusk.js",
   "js/dynamic.js",
   "js/ecology.js",
   "js/game.js",
