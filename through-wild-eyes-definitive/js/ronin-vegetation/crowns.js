@@ -63,3 +63,31 @@ export function atlasBounds(T, trees) {
     );
   });
 }
+
+// Each local spray is a separate indexed quad. Choose its motif once,
+// independent of camera order, and mirror some sprays at their midrib.
+// Leave unknown layouts alone so the caller can use a single motif.
+export function sprayUV(T, geometry, seed) {
+  const uv = geometry.attributes.uv,
+    ix = geometry.index?.array;
+  if (!uv || !ix || uv.count % 4 || ix.length % 6) return null;
+  for (let j = 0; j < ix.length; j++) {
+    if (ix[j] >> 2 !== ix[j - (j % 6)] >> 2) return null;
+  }
+  const data = new Uint16Array(uv.count * 2);
+  for (let i = 0; i < uv.count; i += 4) {
+    // Crossed sprays sample different cells. Both cells have transparent
+    // gutters so that the last two meaningful mip levels stay separate.
+    const pair = i >> 3;
+    const cell = ((i >> 2) ^ (Math.imul(pair + seed, 0x9e3779b1) >>> 31)) & 1;
+    const mirror = Math.imul(i + seed, 0x85ebca6b) >>> 31;
+    for (let j = i; j < i + 4; j++) {
+      const u = uv.getX(j),
+        v = uv.getY(j);
+      if ((u !== 0 && u !== 1) || (v !== 0 && v !== 1)) return null;
+      data[j * 2] = Math.round((cell + (mirror ? 1 - u : u)) * 32767.5);
+      data[j * 2 + 1] = v * 65535;
+    }
+  }
+  return new T.BufferAttribute(data, 2, true);
+}

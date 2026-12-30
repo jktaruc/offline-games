@@ -218,7 +218,8 @@ const url =
         'float crownX=',
         'float lobe=',
         'uniform vec3 rvWarmth;',
-        'frame.z : (uv.y>.5 ? frame.w',
+        'rvTrim[int(aCell*3.+row)]',
+        'ends.x : (uv.y>.5 ? ends.y',
         'float crownY=',
         'rvSpan[int(aCell)]',
         'rvRange-distanceXZ',
@@ -254,7 +255,11 @@ const url =
           ctx.clearRect(0, 0, 192, 192);
           ctx.drawImage(packed.image, species * 192, row * 192, 192, 192, 0, 0, 192, 192);
           const data = ctx.getImageData(0, 0, 192, 192).data;
-          const [left, right, foot, tip] = frames[species * 3 + row];
+          const [left, right, foot, tip, rightFoot, rightTip, shoulder] = frames[species * 3 + row];
+          ensure(
+            shoulder > 0 && shoulder < 1 && rightFoot > 0 && rightFoot <= 1 && rightTip > 0 && rightTip <= 1,
+            'invalid asymmetric bounds',
+          );
           ensure(foot > 0 && foot <= 1 && tip > 0 && tip <= 1, 'invalid trapezoid');
           let n = 0;
           for (let j = 3; j < data.length; j += 4)
@@ -263,15 +268,62 @@ const url =
                 y = Math.floor((j >> 2) / 192);
               ensure(Math.min(x, y, 191 - x, 191 - y) >= 4, 'atlas touches adjoining cell');
               const localX = left + ((x + 0.5) / 192) * (right - left);
-              const t = (y + 0.5) / 96 - 1;
-              const keep = 1 - (1 - (t > 0 ? foot : tip)) * Math.abs(t);
-              ensure(localX > left * keep && localX < right * keep, 'taper clipped a trunk or branch');
+              const h = 1 - (y + 0.5) / 192,
+                upper = h > shoulder;
+              const t = upper ? (h - shoulder) / (1 - shoulder) : 1 - h / shoulder;
+              const minX = left * (1 - t + t * (upper ? tip : foot));
+              const maxX = right * (1 - t + t * (upper ? rightTip : rightFoot));
+              ensure(localX > minX && localX < maxX, 'taper clipped a trunk or branch');
               n++;
             }
           ensure(n > 192 * 192 * 0.03 && n < 192 * 192 * 0.8, 'invalid silhouette');
           fills.add(n);
         }
         ensure(fills.size === 3, 'duplicate distant tree view');
+      }
+      const sprayFills = [];
+      for (const [species, levels] of trees.meshes.entries()) {
+        const map = levels[0].leaves.material.map;
+        const { width, height } = map.image;
+        ensure(
+          width === 2 * height && width * height <= 256 * 256 && map.generateMipmaps,
+          'leaf texture budget ' + species,
+        );
+        const pixels = map.image.getContext('2d').getImageData(0, 0, width, height).data;
+        const counts = [0, 0];
+        for (let j = 3; j < pixels.length; j += 4) {
+          if (pixels[j] < 100) continue;
+          const x = (j >> 2) % width;
+          counts[+(x >= height)]++;
+          ensure(x % height > 0 && x % height < height - 1, 'leaf at atlas seam');
+        }
+        const fill = counts.map((n) => n / (height * height));
+        ensure(
+          fill.every((n) => n > 0.08 && n < 0.68) && counts[0] !== counts[1],
+          'empty or duplicated spray',
+        );
+        sprayFills.push(fill.map((n) => n.toFixed(3)));
+        for (const { leaves } of levels) {
+          const g = leaves.geometry,
+            uv = g.attributes.uv;
+          ensure(leaves.material.map === map && uv.normalized, 'LOD atlas mismatch');
+          const slots = [0, 0],
+            ix = g.index.array;
+          for (let j = 0; j < ix.length; j += 6) {
+            let min = 1,
+              max = 0;
+            for (let k = j; k < j + 6; k++) {
+              min = Math.min(min, uv.getX(ix[k]));
+              max = Math.max(max, uv.getX(ix[k]));
+            }
+            ensure(Math.abs(max - min - 0.5) < 0.0001, 'mixed cells on one spray');
+            slots[+(min > 0.25)]++;
+          }
+          ensure(
+            slots.every((n) => n > 0),
+            'only one leaf cell used',
+          );
+        }
       }
       const gumParts = [];
       for (const [id, name] of [
@@ -471,6 +523,7 @@ const url =
         'cache prefix',
       );
       return {
+        sprayFills,
         vertices,
         narrow,
         wide,

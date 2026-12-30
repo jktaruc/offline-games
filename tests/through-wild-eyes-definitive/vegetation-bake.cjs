@@ -95,9 +95,10 @@ assert(['localhost', '127.0.0.1'].includes(url.hostname));
           a.left = bounds.min.x - pad;
           a.right = bounds.max.x + pad;
           a.updateProjectionMatrix();
-          // For each half of a cell, fit a trapezoid from its full-width
-          // equator towards the trunk axis. Reserve two texels of padding.
-          const frame = [a.left / w, a.right / w, 0.09, 0.09];
+          // Measure left and right independently about the trunk. For
+          // asymmetric crowns, a fixed mid-height wastes most of the lower
+          // quad. Fit a shoulder offline, leaving the same six vertices.
+          const widths = [new Float64Array(cell), new Float64Array(cell)];
           const centre = -a.left / (a.right - a.left);
           renderer.render(scene, a);
           c.drawImage(renderer.domElement, cell * i, cell * row, cell, cell);
@@ -108,13 +109,37 @@ assert(['localhost', '127.0.0.1'].includes(url.hostname));
               const x = (j >> 2) % cell,
                 y = Math.floor((j >> 2) / cell);
               if (Math.min(x, y, cell - 1 - x, cell - 1 - y) < 4) throw Error('Atlas bleed');
-              const v = ((y + 0.5) * 2) / cell - 1,
-                u = (x + 0.5) / cell;
-              const half = v > 0 ? 2 : 3;
-              const extent = (Math.abs(u - centre) + 2 / cell) / (u < centre ? centre : 1 - centre);
-              frame[half] = Math.max(frame[half], Math.min(1, 1 + (extent - 1) / Math.abs(v)));
+              const u = (x + 0.5) / cell;
+              const side = u < centre ? 0 : 1;
+              const extent = (Math.abs(u - centre) + 2 / cell) / (side === 0 ? centre : 1 - centre);
+              widths[side][y] = Math.max(widths[side][y], extent);
               fill++;
             }
+          // Search the possible full-width rows. Interpolation from
+          // the chosen row to each end must contain every occupied pixel.
+          let best = Infinity,
+            frame;
+          for (let j = 6; j <= 26; j++) {
+            const h = j / 32;
+            const trim = [0.075, 0.075, 0.075, 0.075];
+            for (const [side, rows] of widths.entries()) {
+              for (let y = 0; y < cell; y++) {
+                if (!rows[y]) continue;
+                const level = 1 - (y + 0.5) / cell,
+                  upper = level > h;
+                const t = upper ? (level - h) / (1 - h) : (h - level) / h;
+                const k = side * 2 + Number(upper);
+                trim[k] = Math.max(trim[k], 1 + (rows[y] - 1) / t);
+              }
+            }
+            const endCost = (k) => h * trim[k] + (1 - h) * trim[k + 1];
+            const cost = centre * endCost(0) + (1 - centre) * endCost(2);
+            if (cost < best) {
+              best = cost;
+              frame = [a.left / w, a.right / w, ...trim, h];
+            }
+          }
+          if (!frame || frame.slice(2).some((x) => x > 1)) throw Error('Insufficient atlas margin');
           frames.push(frame.map((v) => Math.ceil(v * 1e5) / 1e5));
           coverage.push(+(fill / (cell * cell)).toFixed(3));
         }
@@ -132,7 +157,7 @@ assert(['localhost', '127.0.0.1'].includes(url.hostname));
     fs.writeFileSync(root + '/ridge.webp', data);
     fs.writeFileSync(
       root + '/ridge.js',
-      '// Generated with vegetation-bake.cjs. Left, right (host widths), base and tip scale, grouped by species.\nexport const frames = [\n' +
+      '// Generated with vegetation-bake.cjs. Left and right bounds, left foot/tip, right foot/tip, shoulder height.\nexport const frames = [\n' +
         frames.map((v) => '  [' + v.join(', ') + '],').join('\n') +
         '\n];\n',
     );

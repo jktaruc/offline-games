@@ -106,7 +106,7 @@ const url =
     }
     const capture = (p, view, count) =>
       p.evaluate(
-        ({ view, count }) => {
+        ({ view, count, stills }) => {
           const g = window.game,
             w = g.W,
             r = g.renderer,
@@ -115,6 +115,10 @@ const url =
             gl = r.getContext(),
             pix = new Uint8Array(4);
           const sites = {
+            // At branch height, through the outer sprays and down into the crown.
+            sprig: [104.2, 171.6, 110.2, 165.2, 6.4, 6.1, 50],
+            fork: [109.2, 170.2, 106, 166, 4.95, 6.4, 55],
+            highbank: [275, 243, 180, 176, 34, 8, 45],
             sun: [102, 173, 112, 167, 1.26, 4.7, 65],
             floor: [112.6, 169.4, 109, 167.9, 0.32, 0.25, 59],
             ridge: [309, 269, 172, 177, 4, 6, 32],
@@ -188,19 +192,30 @@ const url =
             ...r.info.memory,
             heapMiB: +(performance.memory.usedJSHeapSize / 1048576).toFixed(2),
             plants: w.vegetation?.stats,
-            image: count && r.domElement.toDataURL('image/jpeg', 0.94),
+            image: (count || stills) && r.domElement.toDataURL('image/jpeg', 0.94),
           };
         },
-        { view, count },
+        { view, count, stills: process.env.PAIRED_STILLS === '1' },
       );
     fs.mkdirSync(dir, { recursive: true });
     const views = (process.env.VIEWS || 'ground third first canopy aerial').split(' ');
     const base = dir + '/' + name + '-' + quality;
+    const referenceURL = process.env.BASELINE_URL
+      ? new URL(new URL(url).pathname + new URL(url).search, process.env.BASELINE_URL).href
+      : null;
+    // The first tab pays for Chromium's initial WebGL setup. Use a fresh
+    // process in the opposite order for a separate startup comparison.
+    if (process.env.REVERSE_BOOT === '1') {
+      assert(referenceURL, 'REVERSE_BOOT requires BASELINE_URL');
+      const before = await setup(referenceURL);
+      const after = await setup(url);
+      fs.writeFileSync(base + '.json', JSON.stringify({ first: before.out, second: after.out }, null, 2));
+      assert.deepEqual(errors, []);
+      return;
+    }
     const current = await setup(url);
     const { p, out } = current;
-    const ref = process.env.BASELINE_URL
-      ? await setup(new URL(new URL(url).pathname + new URL(url).search, process.env.BASELINE_URL).href)
-      : null;
+    const ref = referenceURL ? await setup(referenceURL) : null;
     if (process.env.WALK === '1') {
       await require('./vegetation-walk.cjs')(current, base, ref);
       assert.deepEqual(errors, []);
@@ -297,6 +312,22 @@ const url =
             });
             samples[side ? 'after' : 'before'].push(ms);
           }
+        if (process.env.PAIRED_STILLS === '1') {
+          // Use the same held frame for each image and its timed renders.
+          // JPEG encoding and file I/O are outside the timed sections.
+          for (const [label, page, shot] of [
+            ['before', ref, a],
+            ['after', current, b],
+          ]) {
+            const { image, ...stats } = shot;
+            const times = samples[label];
+            const mean = times.reduce((sum, t) => sum + t, 0) / times.length;
+            page.out.views[view] = { ...stats, times, ms: +mean.toFixed(1), fps: +(1000 / mean).toFixed(2) };
+            const prefix = base + '-' + label;
+            fs.writeFileSync(prefix + '-' + view + '.jpg', Buffer.from(image.split(',')[1], 'base64'));
+            fs.writeFileSync(prefix + '.json', JSON.stringify(page.out, null, 2));
+          }
+        }
         trial.views[view] = samples;
         console.log(view, samples);
         fs.writeFileSync(base + '.json', JSON.stringify(trial, null, 2));

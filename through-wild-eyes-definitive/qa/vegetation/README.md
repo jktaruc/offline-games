@@ -1,5 +1,7 @@
 # Parramatta Park vegetation study
 
+[Phase 13 canopy comparison](sprays/README.md) covers the new leaf sprays, asymmetrical distant tree shapes and matched performance trials.
+
 [Phase 12 habitat comparison](habitat/README.md) follows the lower branches, riverbank, fern beds and ground detail from morning to late afternoon.
 
 [Phase 11 woodland comparison](woodland/README.md) covers the photographed surface details, three rotations per tree type, moving routes and integration checks.

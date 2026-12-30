@@ -1,0 +1,23 @@
+{
+  "quality": "high",
+  "before": "8fcc45c57f",
+  "after": "0132ac9288",
+  "views": {
+    "sprig": {
+      "before": [
+        2493.9
+      ],
+      "after": [
+        2666
+      ]
+    },
+    "aerial": {
+      "before": [
+        1934.2
+      ],
+      "after": [
+        1941.9
+      ]
+    }
+  }
+}

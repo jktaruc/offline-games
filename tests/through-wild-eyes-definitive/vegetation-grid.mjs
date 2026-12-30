@@ -1,7 +1,11 @@
 // Exercise the terrain index compactor without requiring a WebGL context.
 import assert from 'node:assert/strict';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { thinSprays, atlasBounds } from '../../through-wild-eyes-definitive/js/ronin-vegetation/crowns.js';
+import {
+  thinSprays,
+  atlasBounds,
+  sprayUV,
+} from '../../through-wild-eyes-definitive/js/ronin-vegetation/crowns.js';
 import { fallenLimb, addLimb } from '../../through-wild-eyes-definitive/js/ronin-vegetation/deadwood.js';
 import { roots } from '../../through-wild-eyes-definitive/js/ronin-vegetation/understorey.js';
 import { gumLaterals } from '../../through-wild-eyes-definitive/js/ronin-vegetation/laterals.js';
@@ -140,6 +144,28 @@ import {
   }
   assert(counts[0] > counts[1] && counts[0] < 340 && counts[1] < 165);
   console.log('Gum render batches restore source geometry. Additional triangles per tree', counts);
+}
+
+// Cell choice survives thinning. Changing index order cannot move a UV
+// to the other half of the atlas. An unsupported layout gets no remap.
+{
+  const g = new T.BufferGeometry();
+  const uv = new T.Float32BufferAttribute([0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0], 2);
+  g.setAttribute('uv', uv);
+  const source = uv.array.slice();
+  g.setIndex([0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7]);
+  const full = sprayUV(T, g, 5);
+  assert.ok(full.normalized && full.array.BYTES_PER_ELEMENT === 2);
+  assert.ok(Math.abs(full.getX(0) + full.getX(2) - (full.getX(4) + full.getX(6))) > 0.99);
+  g.setIndex([4, 5, 6, 6, 5, 7]);
+  assert.deepEqual(sprayUV(T, g, 5).array, full.array);
+  assert.deepEqual(uv.array, source);
+  g.setIndex([0, 1, 2, 2, 1, 7]);
+  assert.equal(sprayUV(T, g, 5), null);
+  g.setIndex([0, 1, 2, 2, 1, 3]);
+  uv.setX(0, 0.25);
+  assert.equal(sprayUV(T, g, 5), null);
+  console.log('Crossed spray UV, thinning and unknown mesh fallback passed');
 }
 
 // Dense crown LOD drops only redundant pairs of crossed cards. Host

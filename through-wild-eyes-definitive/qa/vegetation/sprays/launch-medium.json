@@ -1,0 +1,54 @@
+{
+  "first": {
+    "hour": 8.5,
+    "quality": "medium",
+    "build": "8fcc45c57f",
+    "bootMs": 12074,
+    "views": {},
+    "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "masks": [
+      [
+        0,
+        0,
+        0,
+        0.42745098039215684
+      ],
+      [
+        0,
+        0,
+        0,
+        0.6274509803921569
+      ]
+    ],
+    "terrain": [
+      13.364,
+      4.45
+    ]
+  },
+  "second": {
+    "hour": 8.5,
+    "quality": "medium",
+    "build": "0132ac9288",
+    "bootMs": 6440,
+    "views": {},
+    "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "masks": [
+      [
+        0,
+        0,
+        0,
+        0.42745098039215684
+      ],
+      [
+        0,
+        0,
+        0,
+        0.6274509803921569
+      ]
+    ],
+    "terrain": [
+      13.364,
+      4.45
+    ]
+  }
+}

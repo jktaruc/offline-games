@@ -1,5 +1,5 @@
 import { gumLaterals } from './laterals.js';
-import { atlasBounds, thinSprays } from './crowns.js';
+import { atlasBounds, thinSprays, sprayUV } from './crowns.js';
 import { frames } from './ridge.js';
 import { lightPatch, skipSolidCards, stableShadows } from './skylight.js';
 import { random, SPECIES } from './field.js';
@@ -7,9 +7,10 @@ import { lattice, surfaceMap } from './surface.js';
 import { gust } from './grass.js';
 
 // Authored botanical silhouettes. Canvas art and mip levels are created once.
-export function texture(T, size, paint, grain) {
+export function texture(T, size, paint, grain, columns = 1) {
   const c = document.createElement('canvas');
-  c.width = c.height = size;
+  c.width = size * columns;
+  c.height = size;
   const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.scale(size / 512, size / 512);
   paint(ctx);
@@ -18,7 +19,7 @@ export function texture(T, size, paint, grain) {
   if (grain) {
     ctx.globalCompositeOperation = 'source-atop';
     ctx.globalAlpha = 0.21;
-    ctx.drawImage(grain, 0, 0, 512, 512);
+    ctx.drawImage(grain, 0, 0, 512 * columns, 512);
   }
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
@@ -54,45 +55,117 @@ export function leaflet(ctx, x, y, dx, dy, w, bend, col) {
   ctx.stroke();
   ctx.restore();
 }
-export function spray(ctx, shape, r) {
-  if (shape === 'sickle') {
-    // Local eucalypts carry hanging fans of blades. Keep the end points
-    // inside the card so that upper and side edges never form a cut line.
-    for (let i = 0; i < 9; i++) {
-      const side = (i - 4) / 4,
-        x = 251 + side * 174 + 39 * (r() - 0.5);
-      const y = 184 + r() * 182 - 52 * side * side;
-      const joint = 256 + (x - 256) * 0.65;
-      stem(ctx, 256, 12, joint, y * 0.32, 4.6, '#6a5335');
-      for (let j = 0; j < 2; j++) {
-        const tip = x + (j - 0.5) * 40;
-        const bottom = y + (j - 0.5) * 64;
-        stem(ctx, joint, y * 0.32, tip, bottom, 2.9, '#88744f');
-        const hue = 81 + 53 * r();
-        for (let k = 0; k < 16; k++) {
-          const t = 0.12 + (0.88 * (k + r())) / 16;
-          const a = joint + (tip - joint) * t,
-            b = y * 0.32 + (bottom - y * 0.32) * t;
-          const dx = (k % 2 ? 1 : -1) * (16 + r() * 56) + side * 18;
-          const dy = 23 + 55 * r();
-          const sun = r(),
-            dry = r() < 0.044;
-          const col =
-            'hsl(' +
-            (dry ? 38 : hue - sun * 13) +
-            ',' +
-            (20 + 18 * r()) +
-            '%,' +
-            (19 + 31 * sun + 9 * t) +
-            '%)';
-          const width = 5.7 + 7.1 * r();
-          const end = Math.max(9 - a, Math.min(503 - a, dx));
-          leaflet(ctx, a, b, end, dy, width, -dx * 0.32, col);
-        }
+// Leaf colour and the fold along the midrib are baked into the artwork.
+// No per-leaf geometry or extra normal sampler is needed.
+function blade(ctx, x, y, dx, dy, width, curve, hue, light, broad) {
+  const l = Math.hypot(dx, dy);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(dy, dx));
+  const fold = curve * 0.62;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(
+      l * 0.2,
+      curve + side * width,
+      l * (broad ? 0.78 : 0.52),
+      curve + side * width * (broad ? 0.99 : 0.75),
+      l,
+      0,
+    );
+    ctx.quadraticCurveTo(l * 0.48, fold * 2, 0, 0);
+    ctx.fillStyle =
+      'hsl(' + (hue - side * 4) + ',' + (side === 1 ? 31 : 24) + '%,' + (light + side * 5) + '%)';
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(222,215,150,.42)';
+  ctx.lineWidth = broad ? 1.65 : 1.1;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(l * 0.48, fold * 2, l, 0);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Branch twice before the leaves start. Each spray has a heavy side, a
+// shorter leader and open windows between its drooping terminal shoots.
+function canopySpray(ctx, shape, seed, variant) {
+  const r = random(seed),
+    fig = shape === 'oval',
+    gum = shape === 'sickle';
+  const leaders = variant ? [-0.9, -0.26, 0.16, 0.73] : [-0.83, -0.39, 0.05, 0.54, 0.94];
+  const jointX = variant ? 232 : 279,
+    jointY = variant ? 67 : 51;
+  stem(ctx, 256, 9, jointX, jointY, 7, '#645343');
+  for (const u of leaders) {
+    const x = 247 + u * 141 + 26 * (r() - 0.5);
+    const y = 93 + 56 * r() + 34 * (1 - Math.abs(u));
+    const weight = variant ? -u : u;
+    const height = (variant ? 314 : 271) + 77 * r() - 68 * u * u + 34 * weight;
+    const hue = (gum ? 102 : fig ? 92 : 94) + r() * 25;
+    const exposure = r() * 11 + 6 * weight;
+    const elbow = jointX + (x - jointX) * 0.54;
+    stem(ctx, jointX, jointY, elbow, y * 0.56, 4.6, '#6d5c48');
+    stem(ctx, elbow, y * 0.56, x, y, 3.4, '#776446');
+    for (let shoot = -1; shoot <= 1; shoot++) {
+      const tipX = Math.max(58, Math.min(454, x + u * 28 + shoot * (37 + 23 * r())));
+      const tipY = Math.min(398, height + shoot * 42 + (r() - 0.5) * 76);
+      const offset = shoot * 11;
+      const ex = x + (tipX - x) * 0.74 + offset,
+        ey = y + (tipY - y) * 0.43;
+      stem(ctx, x, y, ex, ey, 2.6, '#7b6947');
+      stem(ctx, ex, ey, tipX, tipY, 1.8, '#8a7749');
+      const n = (fig ? 8 : gum ? 12 : 17) + (variant ? 2 : 0);
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.82 * r()) / n;
+        const s = t < 0.43 ? t / 0.43 : (t - 0.43) / 0.57;
+        const px = t < 0.43 ? x + (ex - x) * s : ex + (tipX - ex) * s;
+        const py = t < 0.43 ? y + (ey - y) * s : ey + (tipY - ey) * s;
+        const sign = k % 2 ? 1 : -1;
+        const len = (fig ? 79 : gum ? 88 : 61) * (0.58 + 0.64 * r());
+        const angle = (0.17 + r() * 1.04) * sign + u * 0.32 + shoot * 0.09;
+        const dx = Math.max(12 - px, Math.min(500 - px, Math.sin(angle) * len));
+        const dy = Math.min(495 - py, Math.cos(angle) * len);
+        const width = (fig ? 0.34 : gum ? 0.117 : 0.098) * len * (0.76 + 0.49 * r());
+        const warm = r() < 0.037;
+        const light = 19 + exposure + 10 * t + 20 * r();
+        blade(
+          ctx,
+          px,
+          py,
+          dx,
+          dy,
+          width,
+          sign * len * (fig ? 0.04 : gum ? 0.055 + 0.18 * r() : 0.13),
+          warm ? 44 : hue - 15 * t,
+          light,
+          fig,
+        );
       }
     }
-    return;
   }
+}
+
+function canopyTexture(T, profile, shape, seed, grain, paired) {
+  const size = paired ? (profile.simple ? 176 : 256) : Math.min(profile.card, 384);
+  return texture(
+    T,
+    size,
+    (ctx) => {
+      for (let i = 0; i < (paired ? 2 : 1); i++) {
+        ctx.save();
+        ctx.translate(i * 512, 0);
+        canopySpray(ctx, shape, seed + i * 213, i);
+        ctx.restore();
+      }
+    },
+    grain,
+    paired ? 2 : 1,
+  );
+}
+
+export function spray(ctx, shape, r) {
   const fig = shape === 'oval',
     count = fig ? 11 : 16;
   // Twigs radiate from a common attachment, with pendulous terminal leaves.
@@ -170,6 +243,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
   };
   drawOrder(trees.imp, 1);
   if (!profile.mobile) restore.push(skipSolidCards(trees.imp, profile));
+  const sourceLeaves = trees.meshes.map((levels) => levels.map((m) => m.leaves.geometry));
   // Open the congested interiors of figs and paperbarks. The high detail
   // pass keeps smaller clusters. Leave bark, perch and collision meshes alone.
   for (const levels of trees.meshes)
@@ -215,7 +289,11 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
   const oldAtlas = imp.map,
     oldThreshold = imp.alphaTest;
   const multi = { value: 0 };
-  const bounds = frames.map((frame) => new T.Vector4(...frame));
+  const bounds = frames.map(([l, r, foot, tip]) => new T.Vector4(l, r, foot, tip));
+  const trim = frames.map(
+    ([, , foot, tip, rightFoot = foot, rightTip = tip, shoulder = 0.5]) =>
+      new T.Vector3(rightFoot, rightTip, shoulder),
+  );
   function useRidge() {
     if (ridge.naturalWidth !== 960 || ridge.naturalHeight !== 576 || bounds.length !== spans.length * 3)
       return;
@@ -242,6 +320,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
     shader.uniforms.rvSpan = { value: spans };
     shader.uniforms.rvMulti = multi;
     shader.uniforms.rvFrame = { value: bounds };
+    shader.uniforms.rvTrim = { value: trim };
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -249,6 +328,8 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
           spans.length +
           ']; uniform float rvMulti; uniform vec4 rvFrame[' +
           bounds.length +
+          ']; uniform vec3 rvTrim[' +
+          trim.length +
           '];',
       )
       .replace(
@@ -256,7 +337,8 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
         `
       vec2 seed=fract(dot(ctr.xz,vec2(.754877,.56984))*vec2(1.,.41231));
       vec3 span=rvSpan[int(aCell)];
-      float level=mix(span.x,span.y,uv.y);
+      float height=uv.y;
+      float level=mix(span.x,span.y,height);
       vMapUv.y=level;
       float flip=step(.5,seed.x);
       vMapUv.x+=(1.-2.*uv.x)*flip*${(1 / SPECIES.length).toFixed(6)};
@@ -266,23 +348,27 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       if(rvMulti>0.) {
         float row=floor(3.*fract(seed.x*9.13+seed.y*2.17));
         vec4 frame=rvFrame[int(aCell*3.+row)];
+        vec3 trim=rvTrim[int(aCell*3.+row)];
+        if(uv.y==.5)height=trim.z;
+        level=mix(span.x,span.y,height);
         float u=mix(uv.x,1.-uv.x,flip);
         // Taper both ends to the measured outline. UV and position
         // share the same scale about the foot of the trunk.
-        float keep=uv.y<.5 ? frame.z : (uv.y>.5 ? frame.w : 1.);
+        vec2 ends=u<.5 ? frame.zw : trim.xy;
+        float keep=uv.y<.5 ? ends.x : (uv.y>.5 ? ends.y : 1.);
         across=mix(frame.x,frame.y,u)*(1.-2.*flip)*keep;
         float stem=-frame.x/(frame.y-frame.x);
-        vMapUv=vec2((aCell+mix(stem,u,keep))*.2,(2.-row+uv.y)/3.);
+        vMapUv=vec2((aCell+mix(stem,u,keep))*.2,(2.-row+height)/3.);
       }
       // The foot stays at the surveyed position. Only the top corners lean.
       float ridge=fract(seed.y*17.+seed.x*11.);
-      float top=uv.y*uv.y;
+      float top=height*height;
       float above=level-span.z;
       float width=.87+.35*seed.y+(ridge-.32)*.45*top;
       float crownX=across*width+(seed.x-.5)*.25*above;
       float crownY=level+above*((ridge-.43)*.29+position.x*(seed.y-.5)*.32*top);
       float lightSide=dot(rt,vec3(.81,0.,.59))*position.x;
-      float light=.34+.84*uv.y+.19*seed.x+.69*lightSide;
+      float light=.34+.84*height+.19*seed.x+.69*lightSide;
       rvLight.rgb=mix(vec3(.54,.88,1.13),vec3(.96,.99,.72),seed.y)*light;
       rvLight.a=smoothstep(17.,276.,length(toCam));
       vec3 wp = ctr + rt * crownX * scl.x`,
@@ -400,12 +486,15 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       for (const level of trees.meshes[type]) level.leaves.material = original;
       leaf.dispose();
     });
-    const map = texture(
-      T,
-      Math.min(profile.card, 384),
-      (c) => spray(c, SPECIES[type].leaf, random(940 + type)),
-      scans.grass,
+    // Only write to geometry owned by thinning or gumLaterals. Never
+    // change the shared park asset, even if only one LOD is recognised.
+    const levels = trees.meshes[type];
+    const coords = levels.map(
+      ({ leaves }, i) => leaves.geometry !== sourceLeaves[type][i] && sprayUV(T, leaves.geometry, type + 7),
     );
+    const paired = coords.every(Boolean);
+    if (paired) levels.forEach(({ leaves }, i) => leaves.geometry.setAttribute('uv', coords[i]));
+    const map = canopyTexture(T, profile, SPECIES[type].leaf, 940 + type, scans.grass, paired);
     map.anisotropy = 1;
     owned.push(map);
     for (const mat of [leaf, trunk]) {
@@ -425,7 +514,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       });
       if (foliage) {
         mat.map = map;
-        mat.alphaTest = 0.385;
+        mat.alphaTest = 0.344;
       }
       mat.onBeforeCompile = (shader) => {
         compile(shader);
@@ -468,10 +557,10 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
             '#include <opaque_fragment>',
             `
             // Cool deep foliage and let highlights warm the exposed tips.
-            outgoingLight*=mix(vec3(.52,.79,.95),vec3(1.24,1.13,.83),smoothstep(.39,1.22,vCrown));
+            outgoingLight*=mix(vec3(.58,.80,1.01),vec3(1.24,1.12,.79),smoothstep(.39,1.22,vCrown));
             #if NUM_DIR_LIGHTS > 0
               float back=pow(max(0.,dot(normalize(vViewPosition),-directionalLights[0].direction)),2.);
-              outgoingLight+=diffuseColor.rgb*vec3(1.,.98,.56)*directionalLights[0].color*(.027+.34*back)*vCrown;
+              outgoingLight+=diffuseColor.rgb*vec3(1.,.98,.56)*directionalLights[0].color*(.047+.41*back)*vCrown;
             #endif
             #include <opaque_fragment>`,
           );
