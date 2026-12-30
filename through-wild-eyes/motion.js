@@ -27,7 +27,7 @@ function flight(park, audio, settings, guide) {
     controls,
     lens,
     restBlend = 1;
-  let river, chick;
+  let river, chick, roamTime;
   const branchGuide = guide;
   function select(profile, journey, riverGuide) {
     guide = riverGuide || branchGuide;
@@ -59,7 +59,12 @@ function flight(park, audio, settings, guide) {
       land.querySelector("i").innerHTML = svg("water");
       land.setAttribute("aria-label", "Land on water");
     }
+    park.ecosystem?.hide();
     reset(guide.select(species, settings.living, hint, journey));
+    if (!settings.living) {
+      park.ecosystem ??= createEcosystem(park);
+      roamTime = 0;
+    }
     startLesson(!journey && settings.living);
   }
   const position = new V(),
@@ -360,6 +365,7 @@ function flight(park, audio, settings, guide) {
   }
   function physics(dt) {
     guide.step(dt, onFoot(), powering(), !!approach, velocity);
+    if (!settings.living) roamTime += dt;
     clock += dt;
     if (clock > hintUntil && $("hint").textContent) $("hint").textContent = "";
     let x = clamp(
@@ -688,6 +694,7 @@ function flight(park, audio, settings, guide) {
       dt,
       heading,
     );
+    if (!settings.living) park.ecosystem.roam(position, dt, roamTime, $("light").value);
     renderer.render(scene, camera);
     audio.tick(Math.abs(velocity), flapping || state === "Water run",
       (river && rest) || (position.z < 140 && position.y < 6 && H(position.x,position.z) < -0.4),

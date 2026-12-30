@@ -1,6 +1,12 @@
 # Living World
 
-Phase 2 adds an optional simulation for the cockatoo and grey-headed flying fox. Select Free Roam to fly without needs or a running clock. Both animals stay available from the first launch. In the game, players recognise the setting from scenery. Place names only appear in technical documentation and external source material.
+All three animals can explore in Free Roam without survival needs. In the game, players recognise the setting from scenery. Place names only appear in technical documentation and external source material.
+
+## Free Roam encounters
+
+The lighting choice controls who is active. Cockatoos move between trees by day, flying foxes at dusk and night. Visitors walk or jog on paths and cross the footbridge until night. Six short routes connect existing perches. Only the nearest group in range is rendered. Low shows a single nearby flier. These routes and schedules are game interpretations.
+
+A separate elapsed timer drives these animations, so the saved Living World clock, needs and food supplies stay paused. Dabble as Duck to attract two ducklings. They follow the swimming trail until takeoff or a change of starting point. No feeding task, time limit, escort requirement or flight restriction applies.
 
 ## What changes a flight
 

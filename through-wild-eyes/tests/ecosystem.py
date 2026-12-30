@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 from driver import instrument
 
 engine = sys.argv[1] if len(sys.argv) > 1 else "chromium"
-out = Path(__file__).resolve().parents[1] / "docs" / "benchmark"
+out = Path(os.getenv("TWE_SHOTS", Path(__file__).resolve().parents[1] / "docs" / "benchmark"))
 with sync_playwright() as api:
     browser = getattr(api, engine).launch(
         executable_path=os.getenv(engine.upper()),
@@ -23,7 +23,7 @@ with sync_playwright() as api:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text[:160]) if m.type == "error" else None)
     instrument(page)
-    page.goto("http://localhost:3000/through-wild-eyes/")
+    page.goto(os.getenv("TWE_URL","http://localhost:3000/through-wild-eyes/"))
     js = page.evaluate
 
     def tap(*ids):
@@ -106,8 +106,53 @@ with sync_playwright() as api:
     step(.6)
     assert js("actors().every(a=>a.name!=='Path visitors')")
     tap("pause", "home", "roam")
+    saved = js("JSON.stringify(simulation.snapshot())")
     start("cockatoo")
-    assert js("actors().length===0")
+    assert js("actors().length===3 && flock().length===2 && nearTree(0)")
+    assert page.is_hidden("#needs") and page.is_hidden("#cue") and page.is_hidden("#chapter")
+    js("""window.walker = () => actors().find(a=>a.name==='Path visitors');
+          window.before = walker().instanceMatrix.array.slice()""")
+    step(3)
+    assert js("walker().instanceMatrix.array.some((v,i)=>v!==before[i])")
+    capture("roam-hillside")
+    step(7.5)
+    capture("roam-path", [245, 16.7, 229, 250.2, 16.3, 234.3])
+    step(19.5)
+    assert js("flock().length===2 && nearTree(3) && !guide.tired && !guide.gust")
+    capture("roam-flock","flier")
+    tap("pause")
+    page.select_option("#light", "night")
+    tap("ok")
+    step(.1)
+    assert js("actors().length===1 && actors()[0].name==='Foraging flying fox'")
+    tap("pause", "home")
+    start("fox")
+    assert js("walker() && actors().some(a=>a.name==='Foraging flying fox')")
+    step(2)
+    capture("roam-riverbank")
+    tap("pause","home")
+    start("duck")
+    assert js("walker() && flock().length===2")
+    tap("cue")
+    step(2)
+    assert js("guide.escorting && guide.canLaunch() && !guide.tired && !guide.gust")
+    assert page.is_hidden("#needs") and page.is_hidden("#chapter") and page.is_hidden("#sleep")
+    page.keyboard.down("w")
+    step(1.4)
+    page.keyboard.up("w")
+    assert js("""park.scene.children.filter(a=>a.name==='Duckling' && a.visible &&
+                 a.position.distanceTo(sim.position)<1.3).length===2""")
+    capture("roam-ducklings")
+    tap("flap")
+    step(3)
+    assert js("!guide.escorting && sim.step(0)[0]==='Gliding'")
+    assert js("JSON.stringify(simulation.snapshot())")==saved
+    tap("pause","home","living")
+    start("fox")
+    assert js("simulation.minutes") == js("raw=>JSON.parse(raw).minutes",saved)
+    assert js("actors().every(a=>a.name!=='Path visitors')")
+    assert page.is_visible("#needs")
+    print("Free Roam visitors, lighting, optional ducklings and saved-world isolation PASS")
     assert not errors, errors
     print(engine, "PASS")
     browser.close()

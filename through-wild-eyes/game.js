@@ -286,7 +286,7 @@ const modeHelp = {
   survival: "Find food and shelter through changing days.",
   adventure: "Follow a short route through the trees or along the river.",
   living: "Learn to fly, find food and meet wildlife.",
-  roam: "Explore freely with no needs or goals.",
+  roam: "Meet wildlife and walkers. No needs or goals.",
 };
 const modes = ["life", "survival", "adventure", "living", "roam"];
 function chooseMode(mode) {

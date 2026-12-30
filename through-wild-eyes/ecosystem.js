@@ -64,12 +64,14 @@ function dailyActivity(roads, perches, sites, profiles) {
     [1, 22, 13, 11, 12, 20],
     [4, 18, 17, 6, 7, 9],
   ].map((ids) => ids.map((id) => sites.find((s) => s.id === id)));
-  function visitors(minutes, river) {
+  function visitors(minutes, river, freeLight) {
     const local = minutes % 1440;
-    if (local < 360 || local >= 1140) return [];
+    if (freeLight ? freeLight === "night" : local < 360 || local >= 1140) return [];
     const people = loops.map((loop) => loop(minutes - 420));
-    if (river && crossing && local % 180 < 78) {
-      const walker = crossing(local % 180);
+    if (river && crossing && (freeLight || local % 180 < 78)) {
+      // In Free Roam walk continuously from the 06:00 opening, so the
+      // first crossing is already near both river starts at 07:00.
+      const walker = crossing(freeLight ? minutes - 360 : local % 180);
       people.push({...walker, bridge:true});
     }
     return people;
@@ -108,7 +110,7 @@ function dailyActivity(roads, perches, sites, profiles) {
   return { visitors, sample };
 }
 
-// One instanced draw for the two walkers, including sun caps and swinging
+// One instanced draw for nearby visitors, including sun caps and swinging
 // arms. Travel distance drives each stride, so slowing the clock keeps contact.
 function pathUsers(park) {
   const T = THREE,
@@ -123,6 +125,9 @@ function pathUsers(park) {
   }
   shape.computeVertexNormals();
   batch.name = "Path visitors";
+  // Three r128 sizes its first colour allocation from the current draw
+  // count, which can be zero after a night start or a hidden group.
+  batch.instanceColor = new T.InstancedBufferAttribute(new Float32Array(batch.instanceMatrix.count * 3), 3);
   batch.frustumCulled = false;
   batch.visible = false;
   park.scene.add(batch);
@@ -333,6 +338,10 @@ function createEcosystem(park) {
   const people = pathUsers(park),
     animals = localFliers(park);
   const range = [42, 62, 82, 98][park.quality];
+  // Free Roam uses short flights between mapped branches. These are ambient
+  // routes, independent of the player's stored time and food supplies.
+  const routes = [[0, 3, 16], [2, 7, 15], [1, 14, 22], [13, 11], [5, 6, 8], [21, 10, 20]];
+  const roaming = { day: true, gust: false, groups: routes.map(() => ({ target: { id: 0 } })) };
   let state, last, river, nearby = false, visitorAge = 1;
   const lastEye = new THREE.Vector3(Infinity,0,0);
   function hide() {
@@ -347,17 +356,33 @@ function createEcosystem(park) {
     state = activity.sample(world);
     last = world.minutes;
   }
-  function draw(eye, dt, elapsed) {
-    const minutes = last + 2 * elapsed;
+  function draw(eye, dt, elapsed, freeLight) {
+    const minutes = (freeLight ? 420 : last) + 2 * elapsed;
     visitorAge += dt;
     if (visitorAge >= (nearby ? 1 / 30 : 1 / 15) || lastEye.distanceToSquared(eye) > 4) {
       visitorAge = 0;
       lastEye.copy(eye);
-      const visitors = activity.visitors(minutes, river);
+      const visitors = activity.visitors(minutes, river, freeLight);
       nearby = visitors.some(v => Math.hypot(v.x - eye.x, v.z - eye.z) < (v.bridge ? 21 : 13));
       people(visitors, eye, range);
     }
     animals.fly(state, eye, minutes, dt, range);
+  }
+  function roam(eye, dt, elapsed, light) {
+    if (state !== roaming || roaming.light !== light) {
+      animals.hide();
+      state = roaming;
+      roaming.light = light;
+      roaming.day = light === "day";
+      visitorAge = 1;
+    }
+    // Only the nearest group is drawn. Stagger their departures.
+    for (let i = 0; i < routes.length; i++) {
+      const route = routes[i];
+      roaming.groups[i].target.id = route[Math.floor((elapsed + i * 3) / 24) % route.length];
+    }
+    river = true;
+    draw(eye, dt, elapsed, light);
   }
   function rich(site) {
     return !!site && state?.groups.some((g) => g.target === site);
@@ -365,7 +390,7 @@ function createEcosystem(park) {
   function movedFrom(site) {
     return !!site && state.groups.some((g) => g.disturbed === site && g.target !== site);
   }
-  return { update, draw, hide, rich, movedFrom, get nearby() { return !!state && nearby; }, get night() { return state && !state.day; }, get gust() { return !!state?.gust; } };
+  return { update, draw, roam, hide, rich, movedFrom, get nearby() { return !!state && nearby; }, get night() { return state && !state.day; }, get gust() { return !!state?.gust; } };
 }
 
 if (typeof module !== "undefined") module.exports = { dailyActivity, visitorLoop, windWindow };

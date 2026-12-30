@@ -100,11 +100,14 @@ test("Low reuses a single companion, sleeps distant actors and hides both groups
     activity.update(world);
     activity.draw(park.perches[id].pos, 1 / 30, 0);
   }
+  // A first frame without people must leave room for the later daytime draw.
+  activity.hide();
   visit(0);
   assert.deepEqual(active(), ["Path visitors", "Foraging cockatoo"]);
   const bird = park.scene.getObjectByName("Foraging cockatoo");
   const visitors = park.scene.getObjectByName("Path visitors");
   assert.ok(visitors.count > 0 && visitors.count <= visitors.instanceMatrix.count);
+  assert.equal(visitors.instanceColor.count, visitors.instanceMatrix.count);
   activity.draw(new THREE.Vector3(600, 5, 230), 1 / 30, 0);
   assert.deepEqual(active(), []);
   for (let i = 0; i < 4; i++) {
@@ -118,6 +121,11 @@ test("Low reuses a single companion, sleeps distant actors and hides both groups
   }
   activity.hide();
   assert.deepEqual(active(), []);
+  activity.roam(park.perches[0].pos, 1 / 30, 0, "night");
+  assert.deepEqual(active(), ["Foraging flying fox"]);
+  activity.roam(park.perches[0].pos, 1 / 30, 7200, "day");
+  assert.ok(active().includes("Foraging cockatoo"));
+  assert.equal(park.scene.children.length, 3);
 });
 
 test("gusts shift shelter and food opportunities on a repeatable daily clock", () => {
@@ -135,4 +143,15 @@ test("gusts shift shelter and food opportunities on a repeatable daily clock", (
   assert.equal(w.available(forageSites.find(s => s.id === 1), profiles.fox), false);
   w.minutes++;
   assert.ok(w.available(forageSites.find(s => s.id === 1), profiles.fox));
+});
+
+test("Free Roam keeps people near the river starts on Low and respects the chosen lighting", () => {
+  for (const light of ["day", "dusk"]) {
+    const walkers = activity.visitors(420, true, light);
+    const bridge = walkers.find(v => v.bridge);
+    assert.ok(Math.hypot(bridge.x - 216, bridge.z - 125) < 42);
+    assert.ok(Math.hypot(bridge.x - 192, bridge.z - 96) < 42);
+    assert.equal(activity.visitors(1350, true, light).length, 3);
+  }
+  assert.deepEqual(activity.visitors(420, true, "night"), []);
 });
