@@ -1,6 +1,6 @@
-import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=5d890f3392";
-import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=5d890f3392";
-import { wildlifeMesh } from "./coat.js?v=5d890f3392";
+import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=c66fa52a50";
+import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=c66fa52a50";
+import { wildlifeMesh } from "./coat.js?v=c66fa52a50";
 // The skull is lofted along its long axis. The extra rings around the nose,
 // brow and jaws keep the profile and reveal a narrow snout in front view.
 function foxFace(kit, head, young, companion) {

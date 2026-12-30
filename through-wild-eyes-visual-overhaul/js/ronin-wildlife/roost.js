@@ -1,50 +1,80 @@
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from '../models/painted-flying-fox.js?v=5d890f3392';
+import { flyingFox } from '../models/painted-flying-fox.js?v=c66fa52a50';
 
-import { branchSampler } from './bark.js?v=5d890f3392';
+import { branchSampler } from './bark.js?v=c66fa52a50';
 
-// Pick a real patch of bark for each sleeping instance at camp creation.
-// Leave the centre clear for the playable animal. Try the other side of
-// the limb or a neighbouring perch before occupying a shared branch tip.
-// No random draws here. The fly-out stream keeps its original sequence.
+// Use an index per camp, never shared between quality levels. Two nearby
+// perch indices can describe the same wood, even on different branches.
 export function campLayout(branches, sites) {
-  const used = new Map(),
-    indices = new Map(sites.map((site, i) => [site, i]));
-  return (point, preferred, offset) => {
-    const start = indices.get(preferred);
-    const separation = 0.19;
-    const first = Math.sign(offset) || 1;
-    for (let i = 0; i < Math.min(sites.length, 12); i++) {
-      const site = sites[(start + i) % sites.length],
-        { dir, type } = site;
-      const prior = used.get(site.id) || [];
-      const local = branches.local[type][site.id % 64];
-      const scale = branches.trees[site.tree].s;
-      const flat = Math.hypot(dir.x, dir.z);
-      const sample = branchSampler(branches.bark?.[type], local, true, scale, 0, 1);
-      if (!sample) break;
-      for (const distance of [Math.max(0.24, Math.abs(offset)), 0.26, 0.47, -0.26, -0.47]) {
-        const along = first * distance;
-        if (prior.some((v) => Math.abs(v - along) < separation)) continue;
-        const x = along * flat;
-        for (const depth of [0, -0.02, 0.02, -0.04, 0.04]) {
-          const height = sample(x, depth);
-          if (height === null || Math.abs(height) > 0.09) continue;
-          const a = sample(x - 0.02, depth),
-            b = sample(x + 0.02, depth);
-          if (a === null || b === null || Math.abs(a - b) > 0.035) continue;
-          prior.push(along);
-          used.set(site.id, prior);
-          point.copy(site.bottom).addScaledVector(dir, along);
-          point.x -= (depth * dir.z) / flat;
-          point.z += (depth * dir.x) / flat;
-          point.y += height;
-          return site;
+  const indices = new Map(sites.map((site, i) => [site, i]));
+  const columns = new Map(), samples = new Map();
+  const offsets = [0.25, -0.25, 0.48, -0.48, 0.71, -0.71];
+  const depths = [0, -0.02, 0.02, -0.04, 0.04];
+  const key = (x, z) => x * 65536 + z;
+  // A sleeping bat hangs vertically below its grip. Reserve the original
+  // contact points too, so a player can still land in the colony.
+  function reserve(p) {
+    const k = key(Math.floor(p.x), Math.floor(p.z));
+    if (!columns.has(k)) columns.set(k, []);
+    columns.get(k).push(p);
+  }
+  function clear(p) {
+    for (let i = Math.floor(p.x - 0.2); i <= Math.floor(p.x + 0.2); i++) {
+      for (let j = Math.floor(p.z - 0.2); j <= Math.floor(p.z + 0.2); j++) {
+        const occupants = columns.get(key(i, j));
+        if (!occupants) continue;
+        for (const q of occupants) {
+          if (Math.abs(q.y - p.y) < 0.38 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 0.04)
+            return false;
         }
       }
     }
-    point.copy(preferred.bottom).addScaledVector(preferred.dir, first * Math.max(0.24, Math.abs(offset)));
-    return preferred;
+    return true;
+  }
+  for (const site of sites) reserve(site.bottom);
+  function tryAt(point, site, along, sample) {
+    const dir = site.dir, flat = Math.hypot(dir.x, dir.z), x = along * flat;
+    for (const depth of depths) {
+      const height = sample(x, depth);
+      if (height === null || Math.abs(height) > 0.09) continue;
+      point.copy(site.bottom).addScaledVector(dir, along);
+      point.x -= depth * dir.z / flat;
+      point.z += depth * dir.x / flat;
+      point.y += height;
+      if (!clear(point)) continue;
+      const a = sample(x - 0.02, depth), b = sample(x + 0.02, depth);
+      if (a === null || b === null || Math.abs(a - b) > 0.035) continue;
+      reserve(point.clone());
+      return true;
+    }
+    return false;
+  }
+  return (point, preferred, offset) => {
+    const first = Math.sign(offset) || 1;
+    if (!branches.bark?.[preferred.type]) {
+      // The single-instance Lab stand has no bark mesh.
+      point.copy(preferred.bottom).addScaledVector(preferred.dir, first * Math.max(0.24, Math.abs(offset)));
+      return preferred;
+    }
+    const start = indices.get(preferred);
+    for (let i = 0; i < sites.length; i++) {
+      const site = sites[(start + i) % sites.length];
+      let entry = samples.get(site);
+      if (!entry) {
+        const local = branches.local[site.type][site.id % 64];
+        const sample = branchSampler(branches.bark[site.type], local, true, branches.trees[site.tree].s, 0, 1);
+        entry = { sample, next: 0 };
+        samples.set(site, entry);
+      }
+      if (!entry.sample) continue;
+      if (!i && tryAt(point, site, first * Math.max(0.24, Math.abs(offset)), entry.sample)) return site;
+      // Once rejected, a fixed location cannot become free while building
+      // the same camp. Resume at the next location on subsequent visits.
+      while (entry.next < offsets.length) {
+        if (tryAt(point, site, offsets[entry.next++], entry.sample)) return site;
+      }
+    }
+    return null;
   };
 }
 

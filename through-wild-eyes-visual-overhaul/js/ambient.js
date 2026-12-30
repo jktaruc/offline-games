@@ -6,11 +6,11 @@
 //          (utility.js: needs, personality, threats, weather); stories steer the whole flock with modes (forage, follow,
 //          roost). They update less often when far from the camera and are hidden beyond 250 m.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=5d890f3392';
-import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=5d890f3392';
-import { shadowNear } from './perf.js?v=5d890f3392';
+import { Animal } from './movement.js?v=c66fa52a50';
+import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=c66fa52a50';
+import { flockTick } from './perf.js?v=c66fa52a50';
 
-import { campLayout, roostDetail } from './ronin-wildlife/roost.js?v=5d890f3392';
+import { campLayout, roostDetail } from './ronin-wildlife/roost.js?v=c66fa52a50';
 
 export const CAMP = { x: 372, z: -472, r: 80 };       // riverside camp, north-east corner of the park (approximate centre)
 
@@ -39,15 +39,20 @@ export class Camp {
     const w = sites.map(o => Math.exp(-Math.hypot(o.bottom.x - CAMP.x, o.bottom.z - CAMP.z) / 35) * (o.height > 4 ? 1 : 0.2)), W = w.reduce((x, y) => x + y, 0);
     const pickSite = () => { let r = rnd() * W; for (let i = 0; i < sites.length; i++) { r -= w[i]; if (r <= 0) return sites[i]; } return sites[sites.length - 1]; };
     const locate=campLayout(env.branches,sites), up=new THREE.Vector3(0,1,0);
+    let placed = 0;
     for (let i = 0; i < N; i++) {
-      const s=locate(p,pickSite(),(rnd()-.5)*1.2);
-      q.setFromAxisAngle(up,Math.atan2(-s.dir.z,s.dir.x)+(rnd()<.5?0:Math.PI));
-      sc.setScalar(.85+rnd()*.3);
+      const s = locate(p, pickSite(), (rnd() - .5) * 1.2);
+      // Keep the fly-out sequence stable even on a sparse tree without
+      // enough space for every sleeper. Never draw an unplaced instance.
+      const turn = rnd() < .5 ? 0 : Math.PI, size = .85 + rnd() * .3;
+      if (!s) continue;
+      q.setFromAxisAngle(up, Math.atan2(-s.dir.z, s.dir.x) + turn);
+      sc.setScalar(size);
       m.compose(p,q,sc);
-      this.roost.setMatrixAt(i,m);
+      this.roost.setMatrixAt(placed++, m);
     }
-    this.N = N; scene.add(this.roost);
-    this.detail = roostDetail(scene, this.roost, N, maxBats <= 160 ? 4 : 10);
+    this.N = this.roost.count = placed; scene.add(this.roost);
+    this.detail = roostDetail(scene, this.roost, placed, maxBats <= 160 ? 4 : 10);
     // fly-out stream
     // Hand-wing outline with a distinct thumb, scalloped interdigital
     // margins and free legs. Positive Z faces along the stream.
@@ -248,8 +253,9 @@ export class Flock {
     const storm = eco ? eco.weather.storm : 0;
     this.birds.forEach((a, i) => {
       if (a.parked) { a.model.root.visible = false; return; }   // Sandbox: a quiet park
-      const dc = a.pos.distanceTo(cam.position), far = dc > 120; a.model.root.visible = dc < 250; shadowNear(a, dc);
-      const step = far ? 4 : 1; if ((this.frame + i) % step) return; const sdt = dt * step;
+      const dc = a.pos.distanceTo(cam.position), step = dc > 120 ? 4 : 1;
+      if (!flockTick(a, dc, 250, step, this.frame + i, dt)) return;
+      const sdt = dt * step;
       const B = a.brain, U = B.u, I = this.I; I.x = I.y = 0; I.flap = false;
       a.feedAnim = a.state === 'ground' && B.foraging ? 1 : 0;
       tickNeeds(U, sdt, a.state, a.state === 'ground' && B.foraging ? (B.drinking ? 'drinking' : 'feeding') : null, eco ? eco.heat : 0);

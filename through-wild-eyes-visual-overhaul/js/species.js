@@ -1,13 +1,13 @@
 // Data-driven species definitions. Movement components read these numbers; they do not hard-code any animal.
 // Values marked (ref) come from published sources (see docs/SPECIES_DESIGN.md). Other values are gameplay tuning
 // chosen to make the motion read correctly, and are labelled as such in the docs.
-import { makeCockatoo } from './models/cockatoo.js?v=5d890f3392';
-import { makeFlyingFox } from './models/flyingfox.js?v=5d890f3392';
-import { makeDuck } from './models/duck.js?v=5d890f3392';
-import { makeIbis } from './models/ibis.js?v=5d890f3392';
-import { makePossum } from './models/possum.js?v=5d890f3392';
-import { makeDragon } from './models/dragon.js?v=5d890f3392';
-import { makeKookaburra } from './models/kookaburra.js?v=5d890f3392';
+import { makeCockatoo } from './models/cockatoo.js?v=c66fa52a50';
+import { makeFlyingFox } from './models/flyingfox.js?v=c66fa52a50';
+import { makeDuck } from './models/duck.js?v=c66fa52a50';
+import { makeIbis } from './models/ibis.js?v=c66fa52a50';
+import { makePossum } from './models/possum.js?v=c66fa52a50';
+import { makeDragon } from './models/dragon.js?v=c66fa52a50';
+import { makeKookaburra } from './models/kookaburra.js?v=c66fa52a50';
 
 export const SPECIES = {
   cockatoo: {

@@ -32,3 +32,15 @@ export function shadowNear(a, dist, r = 35) {
   const on = dist < r; if (a._shadowOn === on) return; a._shadowOn = on;
   a.model.root.traverse(o => { if (o.isMesh) o.castShadow = on; });
 }
+
+// Flock simulation has a staggered clock. Culling and the camera do not.
+// On a skipped tick update a returning bird's pose without advancing its AI.
+export function flockTick(animal, distance, limit, cadence, phase, dt) {
+  const root = animal.model.root;
+  const wasHidden = !root.visible;
+  root.visible = distance < limit;
+  shadowNear(animal, distance);
+  if (phase % cadence === 0) return true;
+  if (root.visible && (wasHidden || !root.position.equals(animal.pos))) animal.animate(dt, false);
+  return false;
+}

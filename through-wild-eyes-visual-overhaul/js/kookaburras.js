@@ -1,4 +1,4 @@
-import { nestling, smallPrey } from './ronin-wildlife/small-animals.js?v=5d890f3392';
+import { nestling, smallPrey } from './ronin-wildlife/small-animals.js?v=c66fa52a50';
 // Laughing kookaburras (Phase 7): the prey a kookaburra hunts, the family it lives with, and the neighbours.
 //
 //   PreyField  small animals in open ground near trees (worms, beetles, grasshoppers, skinks). Each one comes out of
@@ -14,10 +14,10 @@ import { nestling, smallPrey } from './ronin-wildlife/small-animals.js?v=5d890f3
 // Gameplay numbers (how long prey shows, how far it darts, territory size) are tuning, documented in
 // docs/WILDLIFE_SIMULATION.md. The behaviours themselves follow the sources in docs/SPECIES_DESIGN.md.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=5d890f3392';
-import { attachDens } from './ronin-wildlife/den.js?v=5d890f3392';
-import { makeHollows } from './sites.js?v=5d890f3392';
-import { shadowNear } from './perf.js?v=5d890f3392';
+import { Animal } from './movement.js?v=c66fa52a50';
+import { attachDens } from './ronin-wildlife/den.js?v=c66fa52a50';
+import { makeHollows } from './sites.js?v=c66fa52a50';
+import { flockTick } from './perf.js?v=c66fa52a50';
 
 const V = THREE.Vector3, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const PREY = {
@@ -240,8 +240,9 @@ export class KookaFamily {
     if (o.dusk && this.duskDay !== o.dayIndex) { this.duskDay = o.dayIndex; if (this.chorus(null, 1)) this.emit('duskChorus'); }
     [...this.list, this.rival].forEach((a, i) => {
       if (a.parked) { a.model.root.visible = false; return; }   // Sandbox: a quiet park
-      const dc = a.pos.distanceTo(cam.position), far = dc > 110; a.model.root.visible = dc < 240; shadowNear(a, dc);
-      const step = far ? 3 : 1; if ((this.frame + i) % step) return; const sdt = dt * step, B = a.brain;
+      const dc = a.pos.distanceTo(cam.position), step = dc > 110 ? 3 : 1;
+      if (!flockTick(a, dc, 240, step, this.frame + i, dt)) return;
+      const sdt = dt * step, B = a.brain;
       I.x = I.y = 0; I.flap = false; B.rest -= sdt;
       if (B.laughAt !== null && this.t >= B.laughAt) { B.laughAt = null; a.call = 2.6; this.emit('laugh', { a, rival: B.role === 'rival' }); }
       const rival = B.role === 'rival';
