@@ -123,3 +123,11 @@ Run `python3 tests/river_families.py chromium` or `python3 tests/river_families.
 The [close view](beta-scenes/river-cockatoo-close.jpg) uses a test camera. Water depth precision obscured wakes during review. Increasing their separation from the water plane improved visibility. Wakes can still be faint at dusk. The counts measure rendering work. Physical iPad frame rate and thermal behaviour remain unverified.
 
 The unmodified tablet flow in `tests/roam.py` also checks both glides, switching to Duck, the unchanged simulation snapshot and the family's return after reopening offline.
+
+### Meeting other families as Duck
+
+Snapshot `ec8270f90c39ceb6` extends the same five Free Roam routes to Duck. It adds 1,576 bytes and no new runtime assets. [Landscape in Chromium](beta-scenes/river-duck-chase.jpg) and [portrait in WebKit](beta-scenes/river-duck-portrait.jpg) show the ordinary chase camera after Dabble and a short paddle toward the footbridge. Your two followers stay behind you while another family swims ahead.
+
+With three groups in range, the Low landscape view changed from 40 to 43 draw calls and from 130,646 to 140,906 triangles. The close pass uses one direction per group and eases back to the authored track as the player leaves. It is a steering aid. A player can still turn into a bird.
+
+The 50 Node cases include straight passes at Bend and Inlet. The browser tests check the player's own pair separately from the passing adults and ducklings, including takeoff, offline reopening and returning to Living World. Tablet and phone layouts use browser emulation. Testing on a physical iPad mini 4 is pending.

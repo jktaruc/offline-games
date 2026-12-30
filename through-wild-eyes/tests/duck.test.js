@@ -9,7 +9,7 @@ const { LivingWorld } = require("../simulation.js");
 const { duck } = require("../species.js");
 const { FieldJournal, readBackup } = require("../progression.js");
 const ctx = vm.createContext({ THREE });
-for (const name of ["motion", "river"])
+for (const name of ["motion", "river", "coat", "duck"])
   vm.runInContext(fs.readFileSync(path.resolve(__dirname, "..", name + ".js"), "utf8"), ctx);
 const { riverBeds, swimmingChannel, flightMargin } = vm.runInContext(
   "({riverBeds,swimmingChannel,flightMargin})",
@@ -130,11 +130,13 @@ test("Family swimming loops leave room for turns, banks and the footbridge", () 
     }
   }
 });
-test("Roaming families swim in three reusable batches and disappear away from the river", () => {
-  for (const name of ["coat", "duck"])
-    vm.runInContext(fs.readFileSync(path.resolve(__dirname, "..", name + ".js"), "utf8"), ctx);
+function riverScene() {
   const scene = new THREE.Scene();
   scene.userData.duckMaterial = new THREE.MeshBasicMaterial(); // no canvas in Node
+  return scene;
+}
+test("Roaming families swim in three reusable batches and disappear away from the river", () => {
+  const scene = riverScene();
   const families = ctx.swimmingFamilies({ scene, quality: 0 });
   const house = new THREE.Vector3(250, 18, 234), river = new THREE.Vector3(216, 8, 125);
   families.draw(house, 0);
@@ -168,4 +170,31 @@ test("Roaming families swim in three reusable batches and disappear away from th
   assert.deepEqual(adults.instanceMatrix.array.slice(12, 15), first);
   families.hide();
   assert.ok(scene.children.every(m => !m.visible));
+});
+test("Passing families leave the player and its short brood trail room at Bend and Inlet", () => {
+  const scene = riverScene();
+  const families = ctx.swimmingFamilies({ scene, quality: 0 });
+  const matrix = new THREE.Matrix4(), bird = new THREE.Vector3();
+  for (const [x, z, yaw] of [riverBeds[0], riverBeds[2]]) {
+    families.hide();
+    const player = new THREE.Vector3(x, -0.4, z);
+    const forward = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
+    const trail = new THREE.Vector3();
+    let nearest = Infinity;
+    for (let i = 0; i <= 120; ++i) {
+      const time = i / 20;
+      player.set(x, -0.4, z).addScaledVector(forward, 2 * time);
+      trail.copy(player).addScaledVector(forward, -0.8);
+      families.draw(player, time, true);
+      for (const mesh of scene.children.slice(0, 2)) {
+        for (let k = 0; k < mesh.count; k++) {
+          mesh.getMatrixAt(k, matrix);
+          bird.setFromMatrixPosition(matrix);
+          assert.ok(channel.wet(bird.x, bird.z));
+          nearest = Math.min(nearest, bird.distanceTo(player), bird.distanceTo(trail));
+        }
+      }
+    }
+    assert.ok(nearest > 0.85 && nearest < 4, `closest bird was ${nearest} m away`);
+  }
 });

@@ -1,4 +1,4 @@
-"""Controlled Low river flight. Compare identical views with and without swimmers."""
+"""Controlled Low river encounters. Compare identical views with and without swimmers."""
 import base64
 import os
 from pathlib import Path
@@ -30,19 +30,30 @@ with sync_playwright() as api:
     tap("settings")
     page.select_option("#quality", "0")
     tap("ok", "roam")
-    for animal in ("cockatoo", "fox"):
+    for animal in ("duck", "cockatoo", "fox"):
         tap(animal)
         page.wait_for_selector("#hud[data-species=" + animal + "]")
         page.wait_for_function("park.scene.userData.coat.uniforms.ready.value===1")
-        tap("pause", "spots button:nth-child(2)", "flap")
+        if animal == "duck":
+            tap("cue")
+            page.evaluate("for(let i=0; i<40; i++) sim.step(.05)")
+            page.keyboard.down("w")
+        else:
+            tap("pause", "spots button:nth-child(2)", "flap")
         state = page.evaluate("""()=>{
-            const seconds = prefs.animal === "cockatoo" ? 1.7 : 2.7;
+            const seconds = {duck:1.4, cockatoo:1.7, fox:2.7}[prefs.animal];
             for (let i=0; i<Math.round(seconds*20); i++) sim.step(.05);
             return sim.step(0);
         }""")
         print(animal, state[:4])
-        assert state[0] == "Gliding"
-        for view in ("chase", "overhead", "close"):
+        views = ("chase", "overhead", "close")
+        if animal == "duck":
+            assert state[0] == "Swimming" and page.evaluate("guide.escorting")
+            page.keyboard.up("w")
+            views = ("chase",)
+        else:
+            assert state[0] == "Gliding"
+        for view in views:
             before, after, groups, image = page.evaluate("""view=>{
                 const meshes = ["River ducks","River ducklings","Swimming wakes"]
                     .map(name=>park.scene.getObjectByName(name));
@@ -50,6 +61,18 @@ with sync_playwright() as api:
                 const [adults, chicks, wakes] = meshes;
                 const groups = adults.count/2;
                 if (chicks.count!==3*groups || wakes.count!==5*groups) throw Error("Incomplete family");
+                if(prefs.animal==="duck"){
+                    const at=new THREE.Vector3(), matrix=new THREE.Matrix4();
+                    function inView(mesh){
+                        for(let i=0;i<mesh.count;i++){
+                            mesh.getMatrixAt(i,matrix);
+                            at.setFromMatrixPosition(matrix).project(sim.camera);
+                            if(Math.max(Math.abs(at.x), Math.abs(at.y), Math.abs(at.z))<1) return true;
+                        }
+                        return false;
+                    }
+                    if(!inView(adults) || !inView(chicks)) throw Error("No family in Duck's chase view");
+                }
                 // Frame the upstream family using its first adult's local axes.
                 if(view!=="chase"){
                     const matrix=new THREE.Matrix4(), at=new THREE.Vector3();

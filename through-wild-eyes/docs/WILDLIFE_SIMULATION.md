@@ -6,9 +6,9 @@ All three animals can explore in Free Roam without survival needs. In the game, 
 
 The lighting choice controls who is active. Cockatoos move between trees by day, flying foxes at dusk and night. Visitors walk or jog on paths and cross the footbridge until night. Six short routes connect existing perches. Only the nearest group in range is rendered. Low shows a single nearby flier. These routes and schedules are game interpretations.
 
-As Cockatoo or Flying Fox, choose **Pause → River** and glide out over the water. Two adults and three ducklings swim together on each of five loops along the channel, including both sides of the footbridge. The ducklings follow the bends behind the lead bird. These groups are ambient scenery at all lighting settings. The routes and family sizes are authored for the game and do not represent a wildlife survey. They use no food or save slots.
+As Cockatoo or Flying Fox, choose **Pause → River** and glide out over the water. As Duck, paddle forward from the starting bend toward the footbridge. Two adults and three ducklings swim together on each of five loops along the channel. The ducklings follow the bends behind the lead bird. When you swim close, a passing group veers together and then returns to its route. The routes and family sizes are authored for the game and do not represent a wildlife survey. The families are active at every lighting setting and use no food or save slots.
 
-A separate elapsed timer drives these animations, so the saved Living World clock, needs and food supplies stay paused. Dabble as Duck to attract two ducklings. They follow the swimming trail until takeoff or a change of starting point. No feeding task, time limit, escort requirement or flight restriction applies.
+A separate elapsed timer drives these animations, so the saved Living World clock, needs and food supplies stay paused. Dabble as Duck to attract two ducklings of your own. They follow your swimming trail until takeoff or a change of starting point. Other families keep swimming independently. No feeding task, time limit, escort requirement or flight restriction applies.
 
 ## What changes a flight
 

@@ -149,6 +149,8 @@ with sync_playwright() as api:
     assert js("JSON.stringify(simulation.snapshot())")==saved
     tap("pause","home","living")
     start("fox")
+    assert js("""["River ducks","River ducklings","Swimming wakes"].every(
+        name=>!park.scene.getObjectByName(name).visible)""")
     assert js("simulation.minutes") == js("raw=>JSON.parse(raw).minutes",saved)
     assert js("actors().every(a=>a.name!=='Path visitors')")
     assert page.is_visible("#needs")

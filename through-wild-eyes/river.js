@@ -186,6 +186,7 @@ function duckRoutes() {
 function swimmingFamilies(park) {
   const T = THREE, paths = duckRoutes();
   const point = new T.Vector3(), ahead = new T.Vector3(), pose = new T.Object3D();
+  const passing = paths.map(() => ({ shift: new T.Vector3(), amount: 0 }));
   const range = [55, 68, 82, 98][park.quality];
   // Metres back and to the side of the leader, then relative size.
   const formation = [
@@ -216,14 +217,36 @@ function swimmingFamilies(park) {
   }
   function hide() {
     for (const mesh of batches) mesh.visible = false;
+    for (const pass of passing) {
+      pass.shift.set(0, 0, 0);
+      pass.amount = 0;
+    }
     last = -Infinity;
   }
   function place(mesh) {
     pose.updateMatrix();
     mesh.setMatrixAt(mesh.count++, pose.matrix);
   }
-  function draw(eye, time) {
-    if (time - last < 1 / 30) return;
+  // Choose a passing side once per encounter. Move the whole family together
+  // so its young stay in formation and the player's own trail stays clear.
+  function giveRoom(eye, path, distance, length, shift) {
+    path.getPointAt(((distance - 1.9) % length) / length, ahead);
+    const dx = eye.x - (point.x + ahead.x) / 2, dz = eye.z - (point.z + ahead.z) / 2;
+    const separation = Math.hypot(dx, eye.y - riverLevel, dz);
+    if (separation >= 6) {
+      shift.set(0, 0, 0);
+      return 0;
+    }
+    if (!shift.lengthSq()) {
+      shift.set(ahead.z - point.z, 0, point.x - ahead.x).normalize();
+      // The second adult swims to the right of the leader.
+      shift.multiplyScalar(dx * shift.x + dz * shift.z > 0.45 ? -2.65 : 1.75);
+    }
+    return 1 - T.MathUtils.smoothstep(separation, 2.3, 6);
+  }
+  function draw(eye, time, duck = false) {
+    const dt = time - last;
+    if (dt < 1 / 30) return;
     last = time;
     for (const mesh of batches) mesh.count = 0;
     for (let i = 0; i < paths.length; i++) {
@@ -231,8 +254,17 @@ function swimmingFamilies(park) {
       // Start one lap ahead so the whole trail wraps even at time zero.
       const distance = length + time * (0.72 + i * 0.045) + 0.48 * Math.sin(time * 0.73 + i);
       path.getPointAt((distance % length) / length, point);
-      if (eye.distanceToSquared(point) > range * range) continue;
+      const gap = eye.distanceToSquared(point);
+      const pass = passing[i], shift = pass.shift;
+      if (gap > 8 * 8) {
+        shift.set(0, 0, 0);
+        pass.amount = 0;
+      }
+      if (gap > range * range) continue;
       if (!adults) prepare();
+      const amount = duck && gap <= 8 * 8 ? giveRoom(eye, path, distance, length, shift) : 0;
+      const rate = (amount - pass.amount) / dt;
+      pass.amount = amount;
       for (let j = 0; j < formation.length; j++) {
         const adult = j === 0 || j === 4;
         const beat = time * (adult ? 4.2 : 6.6) + i * 2 + j * 1.7;
@@ -241,8 +273,12 @@ function swimmingFamilies(park) {
         const d = distance - behind;
         path.getPointAt((d % length) / length, point);
         path.getPointAt(((d + 0.12) % length) / length, ahead);
-        const yaw = Math.atan2(point.x - ahead.x, point.z - ahead.z);
-        const x = point.x + side * Math.cos(yaw), z = point.z - side * Math.sin(yaw);
+        const course = Math.atan2(point.x - ahead.x, point.z - ahead.z);
+        const rightX = Math.cos(course), rightZ = -Math.sin(course);
+        const x = point.x + side * rightX + amount * shift.x;
+        const z = point.z + side * rightZ + amount * shift.z;
+        // Turn the bill and wake into the change of course.
+        const yaw = course - Math.atan(rate * (shift.x * rightX + shift.z * rightZ));
         pose.position.set(x, riverLevel + (adult ? 0.017 : 0.006) + 0.005 * Math.sin(beat), z);
         pose.rotation.set(0.03 * Math.sin(beat), yaw, 0.04 * Math.cos(beat), "YXZ");
         pose.scale.setScalar(size);
