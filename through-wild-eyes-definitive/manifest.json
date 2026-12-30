@@ -1,5 +1,5 @@
 {
- "build": "09de9a78b0",
+ "build": "3109810031",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -44,6 +44,9 @@
   "js/resources.js",
   "js/riverfront-data.js",
   "js/riverfront.js",
+  "js/ronin-wildlife/contact.js",
+  "js/ronin-wildlife/fox-limb.js",
+  "js/ronin-wildlife/fox-motion.js",
   "js/save.js",
   "js/senses.js",
   "js/sites.js",
