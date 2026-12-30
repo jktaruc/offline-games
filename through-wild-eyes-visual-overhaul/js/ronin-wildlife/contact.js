@@ -1,3 +1,4 @@
+import { branchSampler, fitPad, seatOffset, roostSeat } from './bark.js?v=e7ee2fa9f0';
 // Rig coordinates, metres. Read only a snapshot of the contact. No tree,
 // physics or scene references are retained by the animation controller.
 export function contactFrame(site, yaw) {
@@ -77,64 +78,181 @@ export function stepCycle(length, height) {
 // Build once per used archetype/site, in unscaled model metres. Cache only
 // small height residuals, never the world, mesh or a list of triangle objects.
 const profiles = new WeakMap();
-const spacing = .0125, centre = 64;
+const spacing = 0.0125,
+  centre = 64;
 export function barkProfile(geometry, site, bottom) {
   const key = bottom ? site.bottom : site.top;
   if (profiles.has(key)) return profiles.get(key);
-  const pos = geometry.attributes.position, index=geometry.index.array;
-  const edges = new Float32Array(2*centre+1);
-  const {x,y,z}=site.dir, flat=Math.hypot(x,z), dx=x/flat, dz=z/flat;
-  const u=new Float32Array(pos.count), v=new Float32Array(pos.count);
-  for (let i=0;i<pos.count;i++) {
-    const X=pos.getX(i)-key.x,Z=pos.getZ(i)-key.z;
-    u[i]=dx*X+dz*Z;
-    v[i]=dz*X-dx*Z;
+  const pos = geometry.attributes.position,
+    index = geometry.index.array;
+  const edges = new Float32Array(2 * centre + 1);
+  const { x, y, z } = site.dir,
+    flat = Math.hypot(x, z),
+    dx = x / flat,
+    dz = z / flat;
+  const u = new Float32Array(pos.count),
+    v = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const X = pos.getX(i) - key.x,
+      Z = pos.getZ(i) - key.z;
+    u[i] = dx * X + dz * Z;
+    v[i] = dz * X - dx * Z;
   }
   edges.fill(Infinity);
-  for (let i=0;i<index.length;i+=3) {
-    const a=index[i],b=index[i+1],c=index[i+2];
-    if (Math.min(v[a],v[b],v[c])>0 || Math.max(v[a],v[b],v[c])<0) continue;
-    const lo=Math.max(-centre,Math.ceil(Math.min(u[a],u[b],u[c])/spacing));
-    const hi=Math.min(centre,Math.floor(Math.max(u[a],u[b],u[c])/spacing));
-    if(lo>hi)continue;
-    const A=u[b]-u[a],B=u[c]-u[a],C=v[b]-v[a],D=v[c]-v[a],det=A*D-B*C;
-    if(Math.abs(det)<1e-10)continue;
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i],
+      b = index[i + 1],
+      c = index[i + 2];
+    if (Math.min(v[a], v[b], v[c]) > 0 || Math.max(v[a], v[b], v[c]) < 0) continue;
+    const lo = Math.max(-centre, Math.ceil(Math.min(u[a], u[b], u[c]) / spacing));
+    const hi = Math.min(centre, Math.floor(Math.max(u[a], u[b], u[c]) / spacing));
+    if (lo > hi) continue;
+    const A = u[b] - u[a],
+      B = u[c] - u[a],
+      C = v[b] - v[a],
+      D = v[c] - v[a],
+      det = A * D - B * C;
+    if (Math.abs(det) < 1e-10) continue;
     // u,v form a right handed basis with Y up. Avoid the opposite wall.
-    if((bottom?1:-1)*det>0)continue;
-    for(let j=lo;j<=hi;j++) {
-      const t=j*spacing, h=((t-u[a])*D+v[a]*B)/det, k=(-v[a]*A-(t-u[a])*C)/det;
-      if(h<-.0001||k<-.0001||h+k>1.0001)continue;
-      const dy=pos.getY(a)*(1-h-k)+pos.getY(b)*h+pos.getY(c)*k-key.y-t*y/flat;
-      if(Math.abs(dy)<Math.abs(edges[j+centre]))edges[j+centre]=dy;
+    if ((bottom ? 1 : -1) * det > 0) continue;
+    for (let j = lo; j <= hi; j++) {
+      const t = j * spacing,
+        h = ((t - u[a]) * D + v[a] * B) / det,
+        k = (-v[a] * A - (t - u[a]) * C) / det;
+      if (h < -0.0001 || k < -0.0001 || h + k > 1.0001) continue;
+      const dy = pos.getY(a) * (1 - h - k) + pos.getY(b) * h + pos.getY(c) * k - key.y - (t * y) / flat;
+      if (Math.abs(dy) < Math.abs(edges[j + centre])) edges[j + centre] = dy;
     }
   }
-  for(let i=0;i<edges.length;i++)if(!Number.isFinite(edges[i]))edges[i]=0;
-  profiles.set(key,edges);
+  for (let i = 0; i < edges.length; i++) if (!Number.isFinite(edges[i])) edges[i] = 0;
+  profiles.set(key, edges);
   return edges;
 }
 
+// Keep only the last planted support per player. Neither a stationary
+// pose nor breathing should need a new triangle query.
+const planted = new WeakMap();
 export function barkSupport(animal) {
-  const site=animal.site, frame=contactFrame(site,animal.yaw);
-  if(!frame||animal.ai||site.hollow||animal.hop||animal.species.id==='possum')return frame;
-  const branches=animal.env?.branches, geometry=branches?.bark?.[site.type];
-  const local=branches?.local?.[site.type]?.[site.id%64],scale=branches?.trees?.[site.tree]?.s;
-  if(!geometry || !local || !scale)return frame;
-  const hanging=animal.state==='hang';
-  const offsets=barkProfile(geometry,local,hanging);
-  const side=Math.sign(Math.cos(animal.yaw)*site.dir.x-Math.sin(animal.yaw)*site.dir.z)||1;
-  const centreOffset=(animal.along||0)*Math.hypot(site.dir.x,site.dir.z);
-  const correction=(distance)=>{
-    const at=centre+(centreOffset+side*distance)/(scale*spacing);
-    if(at<0||at>=offsets.length-1)return 0;
-    const i=Math.floor(at), d=(offsets[i]+(at-i)*(offsets[i+1]-offsets[i]))*scale;
+  const site = animal.site,
+    frame = contactFrame(site, animal.yaw);
+  if (!frame || animal.ai || site.hollow || animal.hop) return frame;
+  const branches = animal.env?.branches,
+    geometry = branches?.bark?.[site.type];
+  const local = branches?.local?.[site.type]?.[site.id % 64],
+    scale = branches?.trees?.[site.tree]?.s;
+  if (!geometry || !local || !scale) return frame;
+  const hanging = animal.state === 'hang';
+
+  const side = Math.sign(Math.cos(animal.yaw) * site.dir.x - Math.sin(animal.yaw) * site.dir.z) || 1;
+  const along = animal.along || 0;
+  const isPossum = animal.species.id === 'possum';
+  const last = planted.get(animal);
+  if (
+    last &&
+    last.site === site &&
+    last.geometry === geometry &&
+    last.scale === scale &&
+    last.along === along &&
+    last.yaw === animal.yaw &&
+    last.hanging === hanging &&
+    !isPossum
+  )
+    return last.frame;
+  const width = animal.species.id === 'cockatoo' ? 0.036 : animal.species.id === 'ibis' ? 0.035 : 0.024;
+  let seat = 0;
+  if (!isPossum && Number.isInteger(local.topIndex)) {
+    if (
+      last?.site === site &&
+      last.geometry === geometry &&
+      last.scale === scale &&
+      last.hanging === hanging
+    )
+      seat = last.seat;
+    else {
+      const origin = branchSampler(geometry, local, hanging, scale, 0, 1);
+      if (origin) {
+        const flat = Math.hypot(site.dir.x, site.dir.z);
+        seat =
+          (hanging ? roostSeat(origin, site.dir.y / flat, true).seat : seatOffset(origin, width)) / flat;
+      }
+    }
+  }
+  frame.seat = seat;
+  const sample = branchSampler(
+    geometry,
+    local,
+    hanging,
+    scale,
+    along + seat,
+    isPossum ? animal.bdir || 1 : side,
+  );
+  if (isPossum) {
+    if (sample) {
+      const cos = Math.cos(animal.slope || 0),
+        sin = Math.sin(animal.slope || 0);
+      // A possum travels along -Z rather than straddling the branch axis.
+      frame.paw = (x, z, fallback) => {
+        const offset = sample(-z * cos, x);
+        if (offset === null) return fallback;
+        const normal = offset * cos;
+        return fallback + Math.max(-0.016, Math.min(0.016, normal - fallback));
+      };
+    }
+    return frame;
+  }
+  if (sample) {
+    const pads = new Map();
+    let read = sample;
+    if (hanging) {
+      frame.depth = roostSeat(sample, Math.tan(frame.slope), false).depth;
+      if (frame.depth) read = (x, z) => sample(x, z + frame.depth);
+    }
+    frame.pad = (x) => {
+      if (!pads.has(x)) {
+        if (pads.size >= 4) pads.clear();
+        pads.set(x, fitPad(read, x, site.r, hanging));
+      }
+      return pads.get(x);
+    };
+    planted.set(animal, { site, geometry, scale, along, yaw: animal.yaw, hanging, frame, seat });
+    frame.bark = (x) => Math.max(-0.012, Math.min(0.012, sample(x, 0) || 0));
+    if (hanging) {
+      const a = frame.pad(-0.024),
+        b = frame.pad(0.024);
+      const left = a?.height || 0,
+        right = b?.height || 0;
+      frame.centre = (left + right) * 0.5;
+      frame.slope = Math.atan(Math.tan(frame.slope) + (right - left) / 0.048);
+      if (a && b) frame.radius = (a.front + b.front + a.rear + b.rear) * 0.25;
+    } else {
+      // Let the pelvis share the average rise. Only the difference
+      // between the two feet has to be supplied by the legs.
+      const a = frame.pad(-width),
+        b = frame.pad(width);
+      if (a && b) frame.lift = Math.max(-0.015, Math.min(0.015, (a.height + b.height) * 0.5));
+    }
+    return frame;
+  }
+  // Older BranchIndex data lacks vertex identifiers.
+  const offsets = barkProfile(geometry, local, hanging);
+  const centreOffset = (animal.along || 0) * Math.hypot(site.dir.x, site.dir.z);
+  const correction = (distance) => {
+    const at = centre + (centreOffset + side * distance) / (scale * spacing);
+    if (at < 0 || at >= offsets.length - 1) return 0;
+    const i = Math.floor(at),
+      d = (offsets[i] + (at - i) * (offsets[i + 1] - offsets[i])) * scale;
     // Reject discontinuities into other forks. The motor remains authoritative.
-    const limit=hanging?.018:.024;
-    return Math.max(-limit*.5,Math.min(limit*.5,d))*Math.max(0,Math.min(1,2-1.3*Math.abs(d)/limit));
+    const limit = hanging ? 0.018 : 0.024;
+    return (
+      Math.max(-limit * 0.5, Math.min(limit * 0.5, d)) *
+      Math.max(0, Math.min(1, 2 - (1.3 * Math.abs(d)) / limit))
+    );
   };
-  if(hanging) {
-    const left=correction(-.024), right=correction(.024);
-    frame.centre=(left+right)*.5;
-    frame.slope=Math.atan(Math.tan(frame.slope)+(right-left)/.048);
-  } else frame.bark=correction;
+  if (hanging) {
+    const left = correction(-0.024),
+      right = correction(0.024);
+    frame.centre = (left + right) * 0.5;
+    frame.slope = Math.atan(Math.tan(frame.slope) + (right - left) / 0.048);
+  } else frame.bark = correction;
   return frame;
 }

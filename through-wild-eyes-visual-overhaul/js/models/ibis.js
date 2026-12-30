@@ -1,6 +1,7 @@
-import { stride } from '../ronin-wildlife/contact.js?v=d7c3a7a404';
-import { coverts, foldHand, attention, contour, claw, bindChain } from '../ronin-wildlife/anatomy.js?v=d7c3a7a404';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=d7c3a7a404';
+import { digits, perchLeg } from '../ronin-wildlife/grip.js?v=e7ee2fa9f0';
+import { stride } from '../ronin-wildlife/contact.js?v=e7ee2fa9f0';
+import { coverts, foldHand, attention, contour, claw, bindChain } from '../ronin-wildlife/anatomy.js?v=e7ee2fa9f0';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=e7ee2fa9f0';
 // Australian white ibis (Threskiornis molucca): original procedural model for Through Wild Eyes, in the same style as
 // the cockatoo and duck (vertex-coloured ellipsoids and feather ribbons, one merged mesh per moving part).
 //
@@ -125,6 +126,14 @@ export function makeIbis(detail = 1) {
     tube(leg, legC, [[0, 0.155, 0.0], [0, 0.08, 0.004], [0, 0.006, 0]], 0.0065);
     tube(knee, legC, [[0, 0.0, 0.0], [0, 0.06, -0.01], [0, 0.12, -0.005]], 0.0075);
     oval(knee, white, 0, 0.14, 0.0, 0.025, 0.035, 0.03);
+    // Join the spread digits at the plantar pad. The leg no longer ends
+    // in an open tube when it flexes above a wrapped foot.
+    if (D>.65) {
+      const pad=new T.SphereGeometry(1,10,6);
+      pad.scale(.007,.005,.007).translate(0,.005,0);
+      part(leg,pad,()=>legC);
+    }
+    const firstToe = batches.get(leg.uuid + material.uuid).p.length / 3;
     for (const a of [-0.45, 0, 0.45]) tube(leg, legC, [[0, 0.006, 0], [sin(a) * 0.03, 0.003, -cos(a) * 0.03], [sin(a) * 0.055, 0.001, -cos(a) * 0.055]], 0.0035);
     tube(leg, legC, [[0, 0.006, 0], [0, 0.003, 0.025]], 0.003);
     const reach=.055;
@@ -132,7 +141,7 @@ export function makeIbis(detail = 1) {
       const x=sin(a)*reach,z=-cos(a)*reach;
       part(leg,claw([[x,.002,z+.003],[x,.002,z-.002],[x,-.002,z-.005]],.0019),()=>legC);
     }
-    leg.userData = { knee };
+    leg.userData = { knee, firstToe };
   }
   for (const [, b] of batches) {
     const g = new T.BufferGeometry();
@@ -140,6 +149,10 @@ export function makeIbis(detail = 1) {
     g.setIndex(b.ix); const m = new T.Mesh(g, b.mat); m.castShadow = true; b.parent.add(m);
   }
   batches.clear();
+  if (D > .65) for (const leg of legGroups) {
+    const mesh=leg.children.find(o=>o.isMesh);
+    leg.userData.bend=digits(mesh,leg.userData.firstToe,'ibis');
+  }
   let tris = 0; root.traverse(o => { if (o.isMesh) tris += o.geometry.index.count / 3; });
   // Solve the last part of a probe in the model frame. Rotate the base
   // of the neck about X without stretching the skin or translating the feet.
@@ -194,6 +207,10 @@ export function makeIbis(detail = 1) {
     if (mode === 'fly') {
       legs.position.set(0, -0.04 - 0.28 * flare, 0.43 - 0.43 * flare); legs.rotation.set(-1.5 * (1 - flare), 0, 0);   // thighs at the body, feet trailing behind the tail
       legGroups.forEach(g => { g.rotation.x = 0; g.position.y = 0; g.position.z=.01; g.userData.knee.rotation.x = 0; });
+    } else if (mode==='perch' && s.contact && D>.65) {
+      legs.position.set(0,0,0);
+      legs.rotation.set(0,s.contact.heading||0,0);
+      for (const leg of legGroups) perchLeg(leg,'ibis',s.contact,dt);
     } else {
       legs.position.set(0, 0, 0); legs.rotation.set(0, 0, mode==='perch' ? s.contact?.slope||0 : 0);
       legGroups.forEach((leg,i)=>{
@@ -207,6 +224,7 @@ export function makeIbis(detail = 1) {
         leg.userData.knee.rotation.x=mode==='perch'?.6:lift*6;
       });
     }
+    if (mode!=='perch'||!s.contact) for(const leg of legGroups)leg.userData.bend?.(null,null,0,dt);
     const f=scan(s);
     lids.scale.y=f.open;
     body.scale.y=1+.012*f.breath;

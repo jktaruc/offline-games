@@ -106,11 +106,12 @@ class Track {
     this.model = g.animal.model;
     this.nodes = [g.camera];
     this.model.root.traverse((o) => this.nodes.push(o));
+    this.digits = this.nodes.filter(o=>o.perchDigits).map(o=>o.perchDigits);
     this.fans = this.nodes.filter(o => o.morphTargetDictionary?.['Tip load'] !== undefined);
     this.frames = [];
   }
   capture(t, text, label, ArrayType = Float32Array) {
-    const data = new ArrayType(this.nodes.length * 11 + 5 + 2*this.fans.length);
+    const data = new ArrayType(this.nodes.length * 11 + 5 + 2*this.fans.length + 6*this.digits.length);
     let i = 0;
     for (const o of this.nodes) {
       o.position.toArray(data, i);
@@ -126,6 +127,7 @@ class Track {
       data[i++] = o.morphTargetInfluences[0];
       data[i++] = o.morphTargetInfluences[1];
     }
+    for (const grip of this.digits) { data.set(grip.state,i); i+=6; }
     return { t, data, fov: this.nodes[0].fov, bend: this.model.captureBend?.(), text, label };
   }
   apply(f) {
@@ -147,6 +149,7 @@ class Track {
       o.morphTargetInfluences[0] = f.data[i++] || 0;
       o.morphTargetInfluences[1] = f.data[i++] || 0;
     }
+    for (const grip of this.digits) { grip.apply(f.data.subarray(i,i+6)); i+=6; }
     this.model.showBend?.(f.bend);
   }
   record(t, text, label) {

@@ -1,7 +1,8 @@
-import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=d7c3a7a404';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=d7c3a7a404';
+import { digits } from '../ronin-wildlife/grip.js?v=e7ee2fa9f0';
+import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=e7ee2fa9f0';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=e7ee2fa9f0';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=d7c3a7a404';
+import { wildlifeMesh } from './coat.js?v=e7ee2fa9f0';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -493,6 +494,10 @@ export function cockatoo(scene, young = false, companion = false) {
     return { arm, hand, s };
   });
   finish();
+  if (!companion) for (const limb of limbs) {
+    limb.skin=limb.toes.children[0];
+    limb.bend=digits(limb.skin,0,'cockatoo',limb.x);
+  }
   const step=stepCycle(.174,.024), scan=attention();
   const jaw=head.getObjectByName('Lower mandible');
   let crest = 0, display = 0, forage = 0, tuck = 1,
@@ -560,12 +565,14 @@ export function cockatoo(scene, young = false, companion = false) {
     feet.position.set(0, pull * 0.102, pull * 0.074);
     feet.rotation.x = -pull * 0.94;
     const contact=state.contact;
-    const sway=step(grounded ? (state.walk||0)*dt : Math.abs(state.sidle||0)*dt,dt,limbs,({leg,toes,x},z,lift)=>{
+    const sway=step(grounded ? (state.walk||0)*dt : Math.abs(state.sidle||0)*dt,dt,limbs,({leg,toes,x,bend,skin},z,lift)=>{
       const perch=rest&&!grounded;
       const slope=perch ? (contact?.slope || 0) : 0;
       const sidestep=perch ? -z*Math.sign(state.sidle||0) : 0;
       if(perch) z=0;
-      const surface=grounded ? contact?.height?.(x,z) || 0 : (x+sidestep)*Math.tan(slope)+(contact?.bark?.(x+sidestep)||0);
+      const fit=perch ? contact?.pad?.(x+sidestep) : null;
+      if(fit) z=fit.depth;
+      const surface=grounded ? contact?.height?.(x,z) || 0 : (x+sidestep)*Math.tan(slope)+(fit?.height??contact?.bark?.(x+sidestep)??0)-(contact?.lift||0);
       leg.position.set(sidestep,Math.max(-.024,Math.min(.024,surface))+lift+.018*(state.hop||0), z);
       // Pivot each shank back to its feathered thigh while the foot travels.
       leg.rotation.x=-Math.atan2(z,.091);
@@ -573,6 +580,16 @@ export function cockatoo(scene, young = false, companion = false) {
       const wrap=Math.max(.48,Math.min(1.08,(contact?.radius||.036)/.036));
       toes.scale.set(1,grounded?.15:wrap,grounded?1:Math.sqrt(wrap));
       toes.position.y=grounded?.007:.009*(1-toes.scale.y);
+      if(bend) {
+        const support=perch && !state.hop ? contact : null;
+        bend(support,fit,0,dt,1-Math.min(1,lift/.02));
+        if(support) {
+          // Keep the original ankle pivot. The new arc already contains
+          // the radial foreshortening previously applied to the entire foot.
+          toes.position.y=0;
+          skin.scale.set(1,1/toes.scale.y,1/toes.scale.z);
+        } else skin.scale.set(1,1,1);
+      }
     });
     feet.rotation.y=rest&&!grounded ? (contact?.heading||0) : 0;
     const f=scan(state.dt === dt && state.time === t ? state : {...state,dt,time:t});

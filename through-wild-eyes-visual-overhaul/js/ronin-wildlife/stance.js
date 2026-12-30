@@ -1,7 +1,7 @@
 // Plant a paw or a splayed reptile foot in the animal's local frame.
 // Skin and joints move. This solver never changes position or collision.
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { stride } from './contact.js?v=d7c3a7a404';
+import { stride } from './contact.js?v=e7ee2fa9f0';
 
 const { abs, sin, cos, PI, max, min } = Math;
 const V = T.Vector3;
@@ -84,7 +84,7 @@ export function stance(body, legs, reptile) {
         axis.set(x * up, body.position.y - up * z, -0.05 + rise - curve);
       } else {
         const ground = branch ? Math.sqrt(r * r - x * x) - r : s.contact?.height?.(x, z) || 0;
-        axis.set(x, ground + rise, z);
+        axis.set(x, (branch && s.contact?.paw ? s.contact.paw(x,z,ground) : ground) + rise, z);
       }
       axis.sub(body.position).applyQuaternion(inv).divide(body.scale).sub(hip.position);
       const d = min(a + b - 0.00001, max(abs(a - b) + 0.00001, axis.length()));
