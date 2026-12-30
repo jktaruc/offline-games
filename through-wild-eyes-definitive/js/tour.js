@@ -174,7 +174,15 @@ export class DayTour {
     this.note = '';
     this.label = '';
     this.tick(0);
+    document.body.classList.remove('noui');
     document.body.classList.add('touring');
+    this.reveal = () => this.showControls();
+    document.addEventListener('focusin', this.reveal);
+    $('tNotes').onclick = () => {
+      g.save.settings.tourNotes = g.save.settings.tourNotes === false;
+      this.controls();
+      g.persist();
+    };
     $('tPause').onclick = () => {
       this.hold = !this.hold;
       this.controls();
@@ -195,7 +203,23 @@ export class DayTour {
     // Stay at the starting perch for the opening observation.
     this.opening = 5;
   }
+  showControls() {
+    this.idle = 0;
+    document.body.classList.remove('film');
+  }
+  toggleControls() {
+    if (!document.body.classList.contains('film') && !this.hold) document.body.classList.add('film');
+    else this.showControls();
+  }
+  fadeControls(dt) {
+    if (!this.g.autopilot.on || this.g.paused || this.g.photo || this.hold || this.replay) return;
+    if (this.idle >= 5) return;
+    this.idle += Math.min(dt, 0.25);
+    if (this.idle >= 5) document.body.classList.add('film');
+  }
   pilot(on) {
+    // A thumb still on a hold button must not immediately reclaim control.
+    if (on) RoninMobileInput.active.release('tour');
     document.body.classList.toggle('watching', on);
     this.g.clock.scale = on ? this.flow : 0;
     if (!on) {
@@ -206,9 +230,14 @@ export class DayTour {
     this.controls();
   }
   controls() {
+    this.showControls();
+    const notes = this.g.save.settings.tourNotes !== false;
+    $('tCaption').hidden = !notes;
+    $('tNotes').textContent = notes ? 'Notes on' : 'Notes off';
+    $('tNotes').setAttribute('aria-pressed', String(notes));
     const replay = !!this.replay;
     $('tPause').textContent = this.hold ? 'Play' : 'Pause';
-    $('tReplay').textContent = replay ? 'Back to tour' : '↶ 10 s';
+    $('tReplay').textContent = replay ? 'Return' : '↶ 10 s';
     $('tReplay').disabled = !replay && !this.ready;
     $('tPilot').textContent = this.g.autopilot.on ? 'Take control' : 'Resume tour';
     $('tPilot').disabled = replay;
@@ -323,6 +352,7 @@ export class DayTour {
     this.g.rig.zoom = this.previousZoom;
     this.g.rig.set(this.view);
     for (const b of document.querySelectorAll('#tourBar button,#tourPanel button')) b.onclick = null;
-    document.body.classList.remove('touring', 'watching', 'replaying');
+    document.removeEventListener('focusin', this.reveal);
+    document.body.classList.remove('touring', 'watching', 'replaying', 'film');
   }
 }

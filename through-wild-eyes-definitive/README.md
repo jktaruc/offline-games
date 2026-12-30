@@ -26,6 +26,7 @@ node tests/definitive-compare.cjs public beta v3 definitive
 node tests/through-wild-eyes-definitive/saves.mjs
 node tests/through-wild-eyes-definitive/run.cjs
 node tests/through-wild-eyes-definitive/tour.cjs
+node tests/through-wild-eyes-definitive/film.cjs
 node tests/through-wild-eyes-definitive/offline.cjs
 python3 tools/check-mobile-touch-coverage.py
 python3 tools/sync-mobile-touch.py --check
@@ -46,7 +47,7 @@ After edits run python3 tools/sync-mobile-touch.py then python3 tools/twe/defini
 
 Choose **River of blossom** for a dusk trip to Powerhouse Parramatta. Hold Let go, then Flap to climb. Release to glide. Sniff reveals blossom and Vision changes the way the sky and foliage appear. Follow the gold bearing. When Hang appears, catch the branch, then feed. Visit a second gum to transfer pollen. Follow the bends, climb to see the white truss, then return to the camp. There is no countdown. Guide steers in flight until you move the stick. Takeoff, sniffing, gripping and feeding stay in your hands. The story uses a faster cruise and climb to fit a round trip into one short session.
 
-Choose **Guided Tour · Autopilot** on the opening screen and then an animal. Watch a compressed day or night unfold over about 2½ minutes. The same option in Menu starts a tour with the current animal. The captions follow the light and the animal's behaviour. Use Pause, ½×, 1× or 2×. After ten seconds, **↶ 10 s** replays the animal and its camera while the rest of the world waits. **Back to tour** skips the rest of the replay. **Take control** suspends the tour clock and clears the replay history. Use **Resume tour** to continue or **End tour** to explore freely.
+[Watch a flying-fox at dusk](./?mode=tour&species=flyingfox&autostart=1) or choose **Guided Tour · Autopilot** on the opening screen and then an animal. Watch a compressed day or night unfold over about 2½ minutes. The same option in Menu starts a tour with the current animal. The controls fade as you watch. Tap the view to bring them back or hide them. Select **Notes on** to turn the wildlife subtitles off. Your preference stays on this device. Use Pause, ½×, 1× or 2×. After ten seconds, **↶ 10 s** replays the animal and its camera while the rest of the world waits. **Return** skips the rest of the replay. **Take control** suspends the tour clock and clears the replay history. Use **Resume tour** to continue or **End tour** to explore freely.
 
 Choose Free Roam and any animal on the opening screen to explore freely. Call as a cockatoo or flying-fox to fly and roost with two companions. Part sends them away. Optional goals and relaxed needs are separate switches in Menu. Menu also holds the species stories, Life Story for cockatoos and flying-foxes, Survival, Wildlife Career, Daily Challenge, Discovery, Sandbox, Scenic Journey and Flight Lab for flyers. Try pouncing from a kookaburra perch, probing the wet ground as an ibis, crossing branches as a possum, basking on the dragon's bank or dabbling as a duck.
 

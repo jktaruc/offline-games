@@ -8,8 +8,8 @@
 // an arm now and then), move between basking spots, and when a person or dog comes close they run into the water,
 // dive, and come back out a while later.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=fa7c9a0e0e';
-import { shadowNear } from './perf.js?v=fa7c9a0e0e';
+import { Animal } from './movement.js?v=09de9a78b0';
+import { shadowNear } from './perf.js?v=09de9a78b0';
 
 const HT = [27, 15, 15, 11, 21], RT = [6, 5, 8, 3.5, 8.5];           // tree model height and crown radius (m), as resources.js
 export function inSun(env, clock, x, z, y, eco, ownTree = -1) {          // ownTree: the tree it is perched in (its own crown doesn't count)

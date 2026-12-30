@@ -169,6 +169,14 @@ export class Input {
         cancel: end,
       });
     };
+    // A resized WebView can swap portrait and landscape without firing
+    // orientationchange. Release contacts tied to the previous layout.
+    let landscape = innerWidth > innerHeight;
+    addEventListener('resize', () => {
+      if (landscape === (innerWidth > innerHeight)) return;
+      landscape = innerWidth > innerHeight;
+      RoninMobileInput.active.release('orientation');
+    });
     RoninMobileInput.onReset(() => {
       this.keys = {};
       this.consume();

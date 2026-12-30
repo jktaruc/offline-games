@@ -340,7 +340,7 @@ body.lefty #bSense{left:176px}
 #marks .smark.threat:before{border-color:#ff7a5c;box-shadow:0 0 8px #ff7a5c}#marks .smark.food:before{border-color:#ffc928;box-shadow:0 0 8px #ffc928}#marks .smark.flock:before{border-color:#fff;box-shadow:0 0 8px #fff}
 #fade{position:fixed;inset:0;z-index:15;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s;display:grid;place-items:center;color:#fff;font-size:18px;text-align:center;padding:20px}#fade.on{opacity:.92;pointer-events:auto}
 body.photo #obj,body.photo #marks{display:none!important}
-@media (max-width:560px){#toast{top:44%}#obj{max-width:calc(100vw - 186px)}#objText{font-size:calc(12px*var(--ts,1))}}
+@media (max-width:560px){#toast{top:max(12px,env(safe-area-inset-top));width:max-content;max-width:94vw;border-radius:14px;font-size:13px}#obj{max-width:calc(100vw - 186px)}#objText{font-size:calc(12px*var(--ts,1))}}
 .lc{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.lc span{font-size:calc(12px*var(--ts,1));padding:4px 8px;border-radius:99px;background:rgba(255,255,255,.08)}.lc span.done{background:rgba(126,224,138,.25)}.lc span.cur{border:1px solid var(--acc)}
 .sk{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:calc(12px*var(--ts,1));margin:5px 0}.sk i{grid-column:1/3;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}.sk i b{display:block;height:100%;background:#9fd3ff}.sk small{grid-column:1/3;opacity:.8;font-size:calc(12px*var(--ts,1))}
 .ms{display:grid;grid-template-columns:1fr auto;font-size:calc(12px*var(--ts,1));margin:3px 0}.tier{font-weight:800}.tier.Gold{color:#ffc928}.tier.Silver{color:#d9e1e8}.tier.Bronze{color:#d49a6a}
@@ -388,17 +388,35 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 .touring:not(.photo) #tourBar{display:flex;gap:5px;padding:5px;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top))}
 .touring #tourBar button{font-size:13px;padding:5px 12px}
 .touring #mapWrap,.touring #bAuto,.touring #obj,.touring #status,.touring #fps,.watching #prompt,.watching #acts,.watching #stickBase,.watching #marker,.watching #marks,.watching #toast,.replaying #bPhoto,.replaying #bCam,.replaying #bVision{display:none!important}
-.watching:not(.photo):not(.noui) #tourPanel{display:block;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));width:min(540px,94vw);background:#071e2cef;text-align:center;padding:14px 16px 12px;overflow:hidden}
-#tTitle{color:var(--acc);font-weight:700;font-size:calc(12px * var(--ts,1));letter-spacing:.05em}
-#tNote{margin:5px auto 10px;line-height:1.45;font-size:calc(16px * var(--ts,1))}
+/* Film subtitles stay at the lower safe edge independently of the controls. */
+.watching:not(.photo):not(.noui) #tourPanel{display:flex;flex-direction:column;align-items:center;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));pointer-events:none}
+#tCaption{margin:12px auto 0;max-width:700px;text-align:center;text-wrap:balance;color:white;font-size:calc(17px * var(--ts,1));line-height:1.65;text-shadow:0 1px 3px #000;padding:0 10px}
+#tNote{background:rgba(4,14,19,.84);padding:3px 8px;border-radius:5px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+#tDeck{max-width:100%;position:relative;padding:8px;overflow:hidden;pointer-events:auto;text-align:center}
+#tTitle{color:var(--acc);font-weight:700;font-size:calc(12px * var(--ts,1));margin:0 2px 6px}
 #tTransport,#tSpeed{display:flex;align-items:center;justify-content:center;gap:6px}
-#tTransport button{min-width:44px;padding:6px 10px}
+#tTransport button{min-width:44px;padding:6px 10px;white-space:nowrap}
 #tTransport button:disabled,#tPilot:disabled{opacity:.5}
 #tSpeed{gap:2px;border-radius:12px;background:#ffffff14}
 #tSpeed button:not([aria-pressed=true]){background:transparent}
+#tNotes[aria-pressed=true]{background:#d3eee7;color:#11272a}
 #tLine{position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--acc);transform-origin:left}
-@media(max-height:500px){.watching:not(.photo) #tourPanel{bottom:max(4px,env(safe-area-inset-bottom));padding:6px 12px}#tNote{font-size:13px;margin:2px}#tTitle{font-size:11px}}
-@media(max-width:410px){.touring #tourBar button{padding:4px 6px;font-size:12px}#tTransport{gap:3px}#tTransport button{padding:3px 6px;font-size:12px}.touring #topR{top:calc(72px + env(safe-area-inset-top))}}
+.watching #tourBar,.watching #topR,.watching #tDeck{transition:opacity .3s}
+.watching.film #tourBar,.watching.film #topR,.watching.film #tDeck{opacity:0;pointer-events:none}
+@media(max-height:500px){
+  .watching:not(.photo):not(.noui) #tourPanel{bottom:max(6px,env(safe-area-inset-bottom))}
+  #tCaption{font-size:calc(14px * var(--ts,1));line-height:1.55;margin-top:6px}
+  #tTitle{font-size:11px;margin-bottom:3px}
+  #tDeck{padding:5px}
+  .touring #tb2{position:static}
+}
+@media(max-width:480px){
+  .touring #tourBar button{padding:4px 6px;font-size:12px}
+  #tTransport{gap:3px}#tTransport button{padding:3px 5px;font-size:12px}
+  #tCaption{font-size:calc(15px * var(--ts,1))}
+  #tDeck{padding:6px 4px}
+}
+@media(max-width:360px){.touring #topR{top:calc(72px + env(safe-area-inset-top))}}
 #ldPicks{gap:8px}
 #loader .pick{background:rgba(12,31,42,.83);border:1px solid #ffffff40;padding:11px 14px;min-height:64px;border-radius:12px}
 #loader .pick:hover,#loader .pick:focus-visible{background:#29444b;border-color:var(--acc)}
@@ -435,9 +453,9 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
       <button class="pick" id="ldRiver"><small>FLYING-FOX ADVENTURE　 ·　 3–5 MIN</small><b>River of blossom　→</b><span>Carry pollen downriver to the city and fly home at dusk.</span></button>
       <div class="freeTitle row" role="group" aria-label="Choose how to explore">
         <button class="btn" id="ldFree" aria-pressed="true">Free Roam</button>
-        <button class="btn" id="ldTour" aria-pressed="false">Guided Tour · Autopilot</button>
+        <button class="btn" id="ldTour" aria-pressed="false"><span aria-hidden="true">▶ </span>Guided Tour · Autopilot</button>
       </div>
-      <div id="ldTourHelp" hidden>Choose an animal to watch its day or night in the park. About 2½ minutes.</div>
+      <div id="ldTourHelp" hidden>Choose an animal to watch its day or night in the park. Tap the view for controls.</div>
       <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flight, high perches and roofs</span></button>
       <button class="pick" id="ldBat"><b>Grey-headed flying-fox</b><span>Dusk at the riverside camp</span></button>
       <button class="pick" id="ldDuck"><b>Pacific black duck</b><span>Morning on the river</span></button>
@@ -486,18 +504,22 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <div id="tourBar" class="panel">
   <button class="btn" id="tPilot">Take control</button><button class="btn" id="tExit">End tour</button>
 </div>
-<div id="tourPanel" class="panel">
-  <div id="tTitle"></div><div id="tNote" aria-live="polite"></div>
-  <div id="tTransport">
-    <button class="btn" id="tPause">Pause</button>
-    <div id="tSpeed" role="group" aria-label="Playback speed">
-      <button class="btn" value="0.5" aria-label="Half speed">½×</button>
-      <button class="btn" value="1" aria-label="Normal speed">1×</button>
-      <button class="btn" value="2" aria-label="Double speed">2×</button>
+<div id="tourPanel">
+  <div id="tDeck" class="panel">
+    <div id="tTitle"></div>
+    <div id="tTransport">
+      <button class="btn" id="tPause">Pause</button>
+      <div id="tSpeed" role="group" aria-label="Playback speed">
+        <button class="btn" value="0.5" aria-label="Half speed">½×</button>
+        <button class="btn" value="1" aria-label="Normal speed">1×</button>
+        <button class="btn" value="2" aria-label="Double speed">2×</button>
+      </div>
+      <button class="btn" id="tReplay" title="Replay the last 10 seconds" disabled>↶ 10 s</button>
+      <button class="btn" id="tNotes" aria-label="Wildlife notes" aria-controls="tCaption" aria-pressed="true">Notes on</button>
     </div>
-    <button class="btn" id="tReplay" title="Replay the last 10 seconds" disabled>↶ 10 s</button>
+    <div id="tLine"></div>
   </div>
-  <div id="tLine"></div>
+  <div id="tCaption" aria-live="polite"><span id="tNote"></span></div>
 </div>
 <div id="journeyBar" class="panel"><button class="btn" id="jAuto">Autopilot: on</button><button class="btn" id="jExit">End journey</button></div>
 <div id="caption" aria-live="polite"></div>
@@ -561,7 +583,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='fa7c9a0e0e'; var $=function(i){return document.getElementById(i)};
+  var BUILD='09de9a78b0'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
@@ -575,6 +597,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
       $('ldTour').setAttribute('aria-pressed',String(on));
       $('ldFree').setAttribute('aria-pressed',String(!on));
     }
+    watch(q.get('mode')==='tour');
     $('ldTour').onclick=function(){watch(true)};
     $('ldFree').onclick=function(){watch(false)};
     $('ldRiver').onclick=function(){api.dusk=true;enter('flyingfox')};
