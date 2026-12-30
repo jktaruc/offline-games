@@ -1,0 +1,209 @@
+# Automated test record
+
+vegetation-checks 0
+live 0
+film 0
+vegetation-play 0
+offline 0
+comparison 0
+run 0
+tour 0
+tablet 0
+mobile 0
+iframe 0
+
+All eleven exit codes were zero. The static checks and comparison viewer also passed.
+
+Vegetation
+{
+  sprayFills: [
+    [ '0.258', '0.278' ],
+    [ '0.257', '0.276' ],
+    [ '0.355', '0.415' ],
+    [ '0.197', '0.208' ],
+    [ '0.276', '0.263' ]
+  ],
+  vertices: 18412,
+  narrow: 99,
+  wide: 148,
+  transitions: 59,
+  slopes: 11207,
+  shadow: [ 356, 68, 0 ],
+  contacts: 12368,
+  counts: {
+    blade: 2730,
+    tussock: 2854,
+    sedge: 160,
+    distant: 5583,
+    fern: 218,
+    litter: 823
+  },
+  camp: 1015,
+  peak: 23,
+  locations: 8,
+  maxError: 0.014005751993177995,
+  before: { geometries: 181, textures: 40 },
+  after: { geometries: 181, textures: 40 },
+  disposed: { geometries: 166, textures: 25 },
+  cachesUsed: [ 'twe-vegetation-lab-ffcea18de8-input2' ]
+}
+Offline vegetation, independent scope, cache and journal passed
+
+WebKitGTK
+b'TEST ready ffcea18de8,1024,768,{"terrain":4608,"unclipped":66142,"gaps":0,"visible":true,"blade":1,"tussock":0,"sedge":0,"distant":14,"fern":0,"litter":0,"tiles":13,"limbs":0,"rebuildMs":4}'
+b'TEST contact 0.5946420556033194,true,fly'
+b'TEST day [[768,1024,false,null,480,true],true,4,"sheet on"]'
+b'TEST offline low,false,true,true,960,ffcea18de8'
+
+Live route
+meadow third 0.2711000000089407 [ 277, 6.17, 87 ] 106 0.544
+eye first 2.287600000008941 [ 275.8256307516815, 6.164128153758408, 86.54342922935922 ] 84 0.5
+portrait third 2.633700000017881 [ 275.6844454709353, 6.163422227354677, 86.48853927670956 ] 62 0.5
+flight third 3.1112000000327806 [ 274.6420548510694, 6.864770028921983, 85.96247105250882 ] 80 0.5
+
+Game
+iframe ok
+[ 'fly', 0.5946420556033194, 0.6342848593102075, true, 1 ]
+zoom 0.5238095238095237
+released and visible
+[
+  [ 'hang', 'hang' ],
+  [ 'fly', 'fly' ],
+  [ 'perch', 'perch' ],
+  [ 'fly', 'fly' ],
+  'free'
+]
+pass
+[
+  [
+    'leave',  'scent',
+    'nectar', 'carry',
+    'bend',   'city',
+    'home'
+  ],
+  { done: true, best: 4.3, runs: 1, wins: 1 },
+  1,
+  'hang'
+]
+modes, swim, takeoff, stem {
+  free: 7,
+  survival: 7,
+  story: 7,
+  discovery: 7,
+  sandbox: 7,
+  life: 2,
+  lab: 5,
+  journey: 7,
+  career: 14,
+  daily: 1
+}
+game checks passed
+
+Guided tour
+[ 12.130700000003019, 201, 'fly', 'tour', true ]
+playback ok
+{
+  id: 'flyingfox',
+  states: [ 'hang', 'fly', 'approach' ],
+  notes: 8,
+  chapter: 4,
+  ended: true,
+  furthest: 385,
+  frames: 0
+}
+{
+  id: 'cockatoo',
+  states: [ 'perch', 'fly', 'approach', 'ground' ],
+  notes: 8,
+  chapter: 4,
+  ended: true,
+  furthest: 124,
+  frames: 0
+}
+{
+  id: 'duck',
+  states: [ 'swim' ],
+  notes: 7,
+  chapter: 4,
+  ended: true,
+  furthest: 51,
+  frames: 0
+}
+{
+  id: 'ibis',
+  states: [ 'ground', 'fly', 'approach' ],
+  notes: 8,
+  chapter: 4,
+  ended: true,
+  furthest: 135,
+  frames: 0
+}
+{
+  id: 'possum',
+  states: [ 'perch', 'climb', 'ground' ],
+  notes: 7,
+  chapter: 4,
+  ended: true,
+  furthest: 43,
+  frames: 0
+}
+{
+  id: 'waterdragon',
+  states: [ 'ground', 'swim' ],
+  notes: 8,
+  chapter: 4,
+  ended: true,
+  furthest: 107,
+  frames: 0
+}
+{
+  id: 'kookaburra',
+  states: [ 'perch', 'pounce', 'ground', 'approach', 'fly' ],
+  notes: 8,
+  chapter: 4,
+  ended: true,
+  furthest: 239,
+  frames: 0
+}
+all tours passed
+
+Playback and captions
+1024 768 [ 681, 754, 317, 707, 669, 681 ]
+768 1024 [ 937, 1010, 189, 579, 925, 937 ]
+390 844 [ 732, 830, 46, 344, 721, 732 ]
+844 390 [ 327, 385, 227, 617, 322, 327 ]
+320 568 [ 424, 554, 13, 307, 413, 424 ]
+568 320 [ 257, 315, 89, 479, 252, 257 ]
+Film link, tap, notes, safe layout and offline preference passed
+
+Offline
+ready [
+  'ffcea18de8',
+  [ 'twe-vegetation-lab-ffcea18de8-input2' ],
+  'Saved for offline play'
+]
+offline 3D [ 'hang', 'low' ]
+offline 2D
+
+Mobile inputs
+Rapid tap, multitouch, app pinch, rotation reset, callout/drag and editable menu: { width: 390, height: 800 } top-level
+Rapid tap, multitouch, app pinch, rotation reset, callout/drag and editable menu: { width: 852, height: 393 } top-level
+Rapid tap, multitouch, app pinch, rotation reset, callout/drag and editable menu: { width: 390, height: 800 } cross-origin iframe
+
+Package, mobile coverage and static checks
+170 12366550
+Matched 15 module files and adapter to package, including offline atlas, import and manifest stamps.
+Fallen limbs follow sloping ground and respect water, paths and exclusion zones
+Shrub site exclusion, height sampling, repeatability and release passed on all presets
+Gum render batches restore source geometry. Additional triangles per tree [ 308, 156 ]
+Crossed spray UV, thinning and unknown mesh fallback passed
+Crown pair retention, fallback and guarded atlas bounds passed
+Shaft and pollen budgets, daylight fade, override pass exclusion and disposal passed
+Meadow and blade masks agree to one byte 0.0037902060191210563
+120 alternating camera aspects, 219809 visible quad checks, restoration and texture wrap passed
+Normal pass cutout exclusion and shadow pass restoration passed
+GTAO shadow reuse, explicit requests, exception recovery and disposal passed
+V3 import, isolation and invalid import passed
+57 playable entry points; 0 files to sync
+Classified 69 HTML pages: 57 protected outputs, 2 build inputs, 10 non-game pages.
+iOS parse passed

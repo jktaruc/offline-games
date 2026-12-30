@@ -1,0 +1,19 @@
+{
+  "quality": "ultra",
+  "before": "5e30d136f3",
+  "after": "ffcea18de8",
+  "views": {
+    "verge": {
+      "before": [
+        2865.6,
+        3034.1,
+        3302.9
+      ],
+      "after": [
+        3088.6,
+        2929.6,
+        2992.3
+      ]
+    }
+  }
+}
