@@ -12,11 +12,11 @@
 //                 landmarks), found by visiting places, watching animals and doing things. Every entry cites its source.
 //                 Landmarks are described, never named, so players who know the place recognise it themselves.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { RingRun } from './companions.js?v=f096da8a3c';
-import { waterNear } from './ducks.js?v=f096da8a3c';
-import { CAMP } from './ambient.js?v=f096da8a3c';
-import { NOTES } from './progress.js?v=f096da8a3c';
-import { PLACE_NAMES } from './places.js?v=f096da8a3c';
+import { RingRun } from './companions.js?v=b9612af4f4';
+import { waterNear } from './ducks.js?v=b9612af4f4';
+import { CAMP } from './ambient.js?v=b9612af4f4';
+import { NOTES } from './progress.js?v=b9612af4f4';
+import { PLACE_NAMES } from './places.js?v=b9612af4f4';
 
 const V = THREE.Vector3, GOLD = 0xffc928, GREEN = 0x7ee08a;
 export const MEDALS = ['Bronze', 'Silver', 'Gold'];

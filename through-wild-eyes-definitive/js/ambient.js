@@ -6,9 +6,9 @@
 //          (utility.js: needs, personality, threats, weather); stories steer the whole flock with modes (forage, follow,
 //          roost). They update less often when far from the camera and are hidden beyond 250 m.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=f096da8a3c';
-import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=f096da8a3c';
-import { shadowNear } from './perf.js?v=f096da8a3c';
+import { Animal } from './movement.js?v=b9612af4f4';
+import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=b9612af4f4';
+import { shadowNear } from './perf.js?v=b9612af4f4';
 
 export const CAMP = { x: 372, z: -472, r: 80 };       // riverside camp, north-east corner of the park (approximate centre)
 
@@ -18,8 +18,18 @@ export class Camp {
     // hang the colony from branch undersides of the camp trees
     const sites = []; for (const ti of env.branches.treesNear(CAMP.x, CAMP.z, CAMP.r)) { const n = env.branches.local[env.trees[ti].t].length; for (let i = 0; i < n; i++) { const s = env.branches.site(ti, i); if (s && s.height > 3) sites.push(s); } }
     this.sites = sites;
-    const geo = new THREE.CapsuleGeometry(0.06, 0.15, 3, 8); geo.translate(0, -0.14, 0);       // origin at the feet, body hangs below
-    const mat = new THREE.MeshStandardMaterial({ color: 0x2f2723, roughness: 0.95 });
+    // Tapered, wrapped wings and a grey head beneath a rust collar. Colour
+    // rings keep the entire camp in one instanced draw.
+    const profile = [[0,-.32,0x302222],[.034,-.29,0x8f8076],[.04,-.26,0x938077],
+      [.047,-.23,0xba6333],[.062,-.21,0x44302a],[.053,-.085,0x31272a],[.018,0,0x443534]];
+    const geo = new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),8);
+    const colours = [];
+    for (let i=0; i<geo.attributes.position.count; i++) {
+      const c = new THREE.Color(profile[i % profile.length][2]);
+      colours.push(c.r,c.g,c.b);
+    }
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
+    const mat = new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.94});
     const N = Math.min(maxBats, sites.length * 6); this.roost = new THREE.InstancedMesh(geo, mat, Math.max(1, N)); this.roost.castShadow = false;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1);
     this.taken = new Set();

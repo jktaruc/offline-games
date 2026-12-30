@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 G, V3 = ROOT / 'through-wild-eyes-definitive', ROOT / 'parramatta-park-v3'
 v3m = json.loads((V3 / 'data' / 'manifest.json').read_text())
-own = sorted(str(p.relative_to(G)) for p in (G / 'js').rglob('*.js'))
+own = sorted(str(p.relative_to(G)) for p in (G / 'js').rglob('*.js')) + ['eyes.webp','wildlife.webp']
 shared_code = sorted('../parramatta-park-v3/' + str(p.relative_to(V3)) for p in (V3 / 'js').rglob('*.js')
                      if p.name in {'park.js', 'world.js', 'landmarks.js', 'vegetation.js', 'player.js', 'audio.js', 'sun.js', 'three-bundle.min.js'})
 shared_assets = sorted('../parramatta-park-v3/' + p for p in v3m['files'] if p.startswith(('data/', 'assets/')) and not p.startswith('data/raw'))
@@ -26,13 +26,13 @@ def stamp(text, v):
         if 'parramatta-park-v3' in m.group(3): return m.group(0)
         return m.group(1) + m.group(2) + m.group(3) + ('?v=' + v if v else '') + m.group(2)
     return OWN_IMPORT.sub(one, text)
-src = {p: stamp((G / p).read_text(), '') for p in own}       # hash the files without their stamps
+src = {p: stamp((G / p).read_text(), '') for p in own if p.endswith('.js')}
 h = hashlib.sha1(v3m['build'].encode())
-for p in own: h.update(src[p].encode())
+for p in own: h.update(src[p].encode() if p in src else (G / p).read_bytes())
 for p in shared_code: h.update((G / p).resolve().read_bytes())
 h.update(html.encode()); h.update((G / 'sw.js').read_bytes())
 build = h.hexdigest()[:10]
 (G / 'manifest.json').write_text(json.dumps({'build': build, 'files': own, 'shared': {'build': v3m['build'], 'code': shared_code, 'assets': shared_assets}}, indent=1))
 idx.write_text(html.replace("var BUILD='dev'", f"var BUILD='{build}'"))
-for p in own: (G / p).write_text(stamp(src[p], build))
+for p in src: (G / p).write_text(stamp(src[p], build))
 print('build', build, 'own', len(own), 'shared code', len(shared_code), 'shared assets', len(shared_assets))

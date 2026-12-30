@@ -61,12 +61,32 @@ export class CameraRig {
     if (!this.pos) { this.pos = want.clone(); this.blend = this.mode === 'third' ? 1 : 0; }
     else if (this.mode === 'third' || this.mode === 'photo') { this.blend = Math.min(1, (this.blend ?? 1) + dt * 2.5); this.pos.lerp(want, this.blend >= 1 ? 1 : damp(8, dt)); }
     else this.pos.lerp(want, damp(this.mode === 'cinematic' ? 1.5 : 5, dt));
+    // Check the actual interpolated sightline against the measured stem
+    // profiles. Slide round a close trunk instead of collapsing onto the animal.
+    if (this.mode !== 'aerial') {
+      const dx = this.pos.x - focus.x, dz = this.pos.z - focus.z, len2 = dx*dx + dz*dz;
+      if (len2 > 0.001) for (const i of env.branches.treesNear(focus.x, focus.z, Math.sqrt(len2) + 3)) {
+        const o = env.trees[i], t = Math.min(1, ((o.x-focus.x)*dx + (o.z-focus.z)*dz)/len2);
+        if (t <= 0) continue;
+        const h = focus.y + (this.pos.y-focus.y)*t - o.y;
+        if (h < 0 || h > 15*o.s) continue;
+        const r = Math.min(1.1*o.s,env.branches.trunkR(o,h)) + 0.13;
+        const gap = Math.hypot(o.x-focus.x-t*dx,o.z-focus.z-t*dz);
+        if (gap >= r) continue;
+        const d = Math.hypot(o.x-focus.x,o.z-focus.z);
+        if (d < r + 0.5) {
+          this.pos.x = focus.x + (focus.x-o.x) / (d || 1) * Math.sqrt(len2);
+          this.pos.z = focus.z + (focus.z-o.z) / (d || 1) * Math.sqrt(len2);
+        } else this.pos.lerp(focus, 1-Math.max(0,(d-r)/Math.sqrt(len2)));
+        break;
+      }
+    }
     // Phase 9: never render from an invalid camera (a NaN anywhere draws an empty frame); fall back to the last good view
     if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z) || !Number.isFinite(focus.x + focus.y + focus.z)) { this.fixes = (this.fixes || 0) + 1; this.pos = null; if (this.good) { cam.position.copy(this.good); return; } }
     cam.position.copy(this.pos); cam.lookAt(focus); (this.good ||= new V()).copy(this.pos);
     if (st === 'fly' && this.mode === 'third' && !this.reduced) cam.rotateZ(-a.roll * 0.18);
     // fade foliage between the camera and a perched/hanging animal so it stays visible
     const dCam = cam.position.distanceTo(focus);
-    wind.fade.value.set((cam.position.x + focus.x) / 2, (cam.position.y + focus.y) / 2, (cam.position.z + focus.z) / 2, this.mode === 'aerial' ? 0 : Math.max(1.2, dCam * 0.65));
+    wind.fade.value.set((cam.position.x + focus.x) / 2, (cam.position.y + focus.y) / 2, (cam.position.z + focus.z) / 2, this.mode === 'aerial' ? 0 : Math.max(2.4, dCam * 0.88));
   }
 }

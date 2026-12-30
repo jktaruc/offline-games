@@ -1,13 +1,13 @@
 // Data-driven species definitions. Movement components read these numbers; they do not hard-code any animal.
 // Values marked (ref) come from published sources (see docs/SPECIES_DESIGN.md). Other values are gameplay tuning
 // chosen to make the motion read correctly, and are labelled as such in the docs.
-import { makeCockatoo } from './models/cockatoo.js?v=f096da8a3c';
-import { makeFlyingFox } from './models/flyingfox.js?v=f096da8a3c';
-import { makeDuck } from './models/duck.js?v=f096da8a3c';
-import { makeIbis } from './models/ibis.js?v=f096da8a3c';
-import { makePossum } from './models/possum.js?v=f096da8a3c';
-import { makeDragon } from './models/dragon.js?v=f096da8a3c';
-import { makeKookaburra } from './models/kookaburra.js?v=f096da8a3c';
+import { makeCockatoo } from './models/cockatoo.js?v=b9612af4f4';
+import { makeFlyingFox } from './models/flyingfox.js?v=b9612af4f4';
+import { makeDuck } from './models/duck.js?v=b9612af4f4';
+import { makeIbis } from './models/ibis.js?v=b9612af4f4';
+import { makePossum } from './models/possum.js?v=b9612af4f4';
+import { makeDragon } from './models/dragon.js?v=b9612af4f4';
+import { makeKookaburra } from './models/kookaburra.js?v=b9612af4f4';
 
 export const SPECIES = {
   cockatoo: {
@@ -35,7 +35,7 @@ export const SPECIES = {
     size: { length: 0.26, span: 1.0, mass: 0.7, eye: 0.05 },        // wingspan up to ≈ 1 m, 0.6–1 kg (ref)
     schedule: 'nocturnal', startTime: 'dusk', social: 'colony', calls: 'chatter', nightVision: true,
     movement: ['flight', 'glide', 'hang', 'clamber', 'crawl', 'climb'],
-    camera: { fov: 60, dist: 2.3, height: 0.5, near: 1.5, first: 0.05, cine: 6 },
+    camera: { fov: 60, dist: 2.3, height: 0.5, near: 0.94, first: 0.05, cine: 6 },
     flight: {                                                        // cruise ≈ 21–24 km/h in wind-tunnel tests (ref); long glides, wide turns
       cruise: 6.7, glide: 6.2, max: 16, min: 3.0, accel: 1.8, climb: 2.1, sink: 0.8, dive: 5.0, zoom: 0.8,
       turn: 1.15, bank: 0.8, flapHz: 2.8, takeoff: { from: ['hang', 'climb'], drop: 1.4, v: 2.5, vy: -1.6, boost: 0.8 },

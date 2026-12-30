@@ -114,6 +114,8 @@ export function makePossum(detail = 1) {
     // head: looks about; chews when feeding
     head.rotation.set(-up * 0.7 + (s.feed && !moving ? sin(s.time * 11) * 0.05 + 0.2 : 0) + (vert < -0.5 ? 0.4 : 0), (s.look || 0) * 0.7, 0);
     // in a den only the head shows at the entrance
+    head.position.z = denK ? 0.035 : -0.16;
+    if (denK) head.rotation.y += pi;
     for (const m of [...ownMeshes(body), ...legs.flatMap(L => [...ownMeshes(L.hip), ...ownMeshes(L.knee)])]) m.visible = !denK;
     for (const m of tailJ.flatMap(ownMeshes)) m.visible = !denK && !s.first;           // the tail would fill an animal-eye view
     head.visible = !s.first;

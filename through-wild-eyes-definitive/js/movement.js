@@ -415,7 +415,7 @@ export class PounceMotor {
 export class Animal {
   constructor(species, env, opts = {}) {
     this.species = species; this.env = env; this.ai = !!opts.ai;
-    this.model = species.make(opts.detail ?? 1);
+    this.model = opts.model || species.make(opts.detail ?? 1);
     this.pos = new V(); this.yaw = 0; this.pitch = 0; this.roll = 0; this.speed = 0; this.vy = 0; this.t = 0; this.dist = 0;
     this.state = 'ground'; this.site = null; this.along = 0; this.faceYaw = 0; this.boost = 0; this.flapping = false; this.flare = 0; this.flip = 0;
     this.energy = 100; this.walk = 0; this.climbV = 0; this.hold = 0; this.events = []; this.call = 0; this.inLeaves = 0;

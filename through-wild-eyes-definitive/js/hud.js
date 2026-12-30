@@ -1,17 +1,17 @@
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=f096da8a3c';
-import { CAMP } from './ambient.js?v=f096da8a3c';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=f096da8a3c';
-import { SENSE } from './senses.js?v=f096da8a3c';
-import { VISION } from './vision.js?v=f096da8a3c';
-import { AUTOPILOT_MODES } from './autopilot.js?v=f096da8a3c';
-import { FOOD, eats } from './resources.js?v=f096da8a3c';
-import { LIFE } from './life.js?v=f096da8a3c';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=f096da8a3c';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=f096da8a3c';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=f096da8a3c';
-import { PLACE_NAMES } from './places.js?v=f096da8a3c';
+import { SPECIES } from './species.js?v=b9612af4f4';
+import { CAMP } from './ambient.js?v=b9612af4f4';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=b9612af4f4';
+import { SENSE } from './senses.js?v=b9612af4f4';
+import { VISION } from './vision.js?v=b9612af4f4';
+import { AUTOPILOT_MODES } from './autopilot.js?v=b9612af4f4';
+import { FOOD, eats } from './resources.js?v=b9612af4f4';
+import { LIFE } from './life.js?v=b9612af4f4';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=b9612af4f4';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=b9612af4f4';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=b9612af4f4';
+import { PLACE_NAMES } from './places.js?v=b9612af4f4';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -107,7 +107,7 @@ export class HUD {
   tipCheck() {
     const g = this.g, S = g.save, T = S.tutorials, card = $('tip');
     if (card.classList.contains('on')) { if (g.t > this.tipUntil) this.tipClose(); return; }
-    if (!g.started || g.bench || g.mode === 'lab' || g.photo || g.paused || window.__TWE_NO_TIPS || S.settings.tips === false || $('summary').classList.contains('on') || $('modeSheet').classList.contains('on')) return;
+    if (g.mode === 'free' || !g.started || g.bench || g.mode === 'lab' || g.photo || g.paused || window.__TWE_NO_TIPS || S.settings.tips === false || $('summary').classList.contains('on') || $('modeSheet').classList.contains('on')) return;
     const m = g.mode, mk = MODE_TIPS[m] ? 'tip:mode:' + m : null, sk = 'tip:' + g.animal.species.id;
     const key = mk && !T[mk] ? mk : !T[sk] ? sk : null; if (!key) return;
     const tip = key === mk ? (m === 'journey' && g.journey && !g.journey.auto && !g.journey.def.auto ? MODE_TIPS.journeyManual : MODE_TIPS[m]) : SPECIES_TIPS[g.animal.species.id]; if (!tip) { T[key] = true; return; }
@@ -117,7 +117,7 @@ export class HUD {
   tipClose() { $('tip').classList.remove('on'); }
   // a caption for an important sound the player didn't make (with subtitles on): thunder, a dog, an alarm, a laugh
   cue(key, text, gap = 12) {
-    const g = this.g; if (!g.started || g.bench || !g.save.settings.subtitles) return; const C = this.cues ||= {};
+    const g = this.g; if (g.mode === 'free' || !g.started || g.bench || !g.save.settings.subtitles) return; const C = this.cues ||= {};
     if (C[key] !== undefined && g.t - C[key] < gap) return; C[key] = g.t; this.toast(text, 1600);
   }
   nav(tg) { const g = this.g, a = g.animal; $('objNav').hidden = !tg; if (!tg) return; const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; }
