@@ -1,5 +1,5 @@
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from '../models/painted-flying-fox.js?v=90fa890cc6';
+import { flyingFox } from '../models/painted-flying-fox.js?v=90ab5725d0';
 
 // Bind the compact portrait once in the hanging pose. Local positions are
 // relative to the grip. Keep the original atlas, eyelids and membrane shading.

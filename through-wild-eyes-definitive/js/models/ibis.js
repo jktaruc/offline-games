@@ -1,6 +1,6 @@
-import { stride } from '../ronin-wildlife/contact.js?v=90fa890cc6';
-import { coverts, foldHand, attention, contour, claw, bindChain } from '../ronin-wildlife/anatomy.js?v=90fa890cc6';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=90fa890cc6';
+import { stride } from '../ronin-wildlife/contact.js?v=90ab5725d0';
+import { coverts, foldHand, attention, contour, claw, bindChain } from '../ronin-wildlife/anatomy.js?v=90ab5725d0';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=90ab5725d0';
 // Australian white ibis (Threskiornis molucca): original procedural model for Through Wild Eyes, in the same style as
 // the cockatoo and duck (vertex-coloured ellipsoids and feather ribbons, one merged mesh per moving part).
 //
@@ -202,7 +202,7 @@ export function makeIbis(detail = 1) {
         const advance=.38*step*stride(phase);
         const pitch=-Math.asin(advance/.30);
         leg.position.z=.01+advance;
-        leg.position.y=lift+(s.contact?.height?.(leg.position.x,leg.position.z)||0);
+        leg.position.y=lift+(s.contact?.bark?.(leg.position.x)||0)+(s.contact?.height?.(leg.position.x,leg.position.z)||0);
         leg.rotation.x=pitch;
         leg.userData.knee.rotation.x=mode==='perch'?.6:lift*6;
       });
@@ -232,7 +232,7 @@ export function makeIbis(detail = 1) {
       arm.rotation.y = sd * (-(1-spread) * 1.15 - 0.06 * power);
       wrist.rotation.z = -0.06 + 0.5 * power * sin(beat - 0.9) + 0.1 * flare;
       wrist.rotation.y = -0.05 - 0.15 * power * (1 - cos(beat));
-      foldHand(arm,wrist,spread,sd);
+      foldHand(arm,wrist,spread,sd,D>.65 ? .16+.81*power*sin(beat-1.42)+.33*flare : undefined, (s.wind||0)*.18*cos(5*time+sd));
     }
     return stroke;
   }

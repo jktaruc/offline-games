@@ -15,8 +15,9 @@ const surfaces = [
   new T.MeshNormalMaterial({ side: T.DoubleSide }),
   new T.MeshBasicMaterial({ wireframe: true, color: 0x223c42 }),
 ];
+const menu = {flyingfox:'fig', cockatoo:'gumnut', duck:'weed', possum:'leaves', ibis:'grubs', waterdragon:'insects', kookaburra:'grubs'};
 const clips = {
-  flyingfox: 'Hang Feed Groom Fly Glide Bank Dive Brake Crawl Climb',
+  flyingfox: 'Hang Feed Groom Rest Fly Glide Bank Dive Brake Crawl Climb',
   cockatoo: 'Perch Sidle Hop Call Walk Feed Forage Groom Stretch Rest Fly Glide Bank Brake',
   duck: 'Swim Dabble Drink Groom Stretch Rest Walk Fly Glide Bank Brake',
   ibis: 'Ground Feed Groom Stretch Rest Walk Perch Fly Glide Bank Brake',
@@ -166,7 +167,7 @@ function make(build, id) {
     gauge.visible =
       $('branch').checked &&
       (id === 'flyingfox'
-        ? ['Hang', 'Feed', 'Groom'].includes($('action').value)
+        ? ['Hang', 'Feed', 'Groom', 'Rest'].includes($('action').value)
         : ['cockatoo', 'ibis', 'kookaburra'].includes(id) && $('action').value === 'Perch');
     const along = id === 'possum' && $('action').value === 'Branch';
     const trunk = ['possum','waterdragon'].includes(id) && ['Climb','Descend'].includes($('action').value);
@@ -176,6 +177,7 @@ function make(build, id) {
     const slope = (+$('slope').value * Math.PI) / 180;
     gauge.rotation.set(along ? slope - Math.PI/2 : 0, 0, trunk || along ? 0 : slope - Math.PI/2);
     gauge.position.set(0, trunk ? 0 : id === 'flyingfox' ? radius : -radius, trunk ? -.05-radius : 0);
+    model.exposure?.apply(+$('wet').value);
     const dusk = $('light').selectedIndex;
     key.color.set([0xfff1dc, 0xff9955, 0x92b2eb][dusk]);
     fill.intensity = [1.55, 1.15, 0.62][dusk];
@@ -272,6 +274,7 @@ function advance(dt) {
     climb: mode === 'climb' ? 0.32 : 0,
     climbV: action === 'Descend' ? -0.32 : mode === 'climb' ? 0.32 : 0,
     call: +['Beg', 'Call'].includes(action),
+    foodKind: action === 'Forage' ? 'lawn' : menu[id],
     chew: +(action === 'Feed'),
     groom: +(action === 'Groom'),
     resting: +(action === 'Rest'),
@@ -380,6 +383,7 @@ function select(id, action) {
   reset();
 }
 $('species').onchange = () => select($('species').value);
+$('wet').onchange = draw;
 $('version').onchange = $('lod').onchange = reset;
 $('action').onchange = () => {
   if ($('blend').checked && +$('speed').value) {

@@ -1,7 +1,7 @@
 // Plant a paw or a splayed reptile foot in the animal's local frame.
 // Skin and joints move. This solver never changes position or collision.
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { stride } from './contact.js?v=90fa890cc6';
+import { stride } from './contact.js?v=90ab5725d0';
 
 const { abs, sin, cos, PI, max, min } = Math;
 const V = T.Vector3;
@@ -116,10 +116,10 @@ export function stance(body, legs, reptile) {
 // Short and long glances are keyed independently of render frame rate.
 // Lean into a nearby disturbance without overriding deliberate player input.
 export function observer(animal) {
-  if (animal.ai || !animal.env.threats || !animal.env.threats.length) return 0;
+  if (animal.ai) return 0;
   let range = 196,
     look = 0;
-  for (const item of animal.env.threats) {
+  for (const item of animal.env.threats || []) {
     const dx = item.x - animal.pos.x,
       dz = item.z - animal.pos.z;
     const d = dx * dx + dz * dz;
@@ -128,6 +128,21 @@ export function observer(animal) {
       look = Math.atan2(sin(angle), cos(angle));
       range = d;
     }
+  }
+  // Nearby threats take precedence. A reply redirects the head only,
+  // with the existing damped return to idle when the caller falls quiet.
+  if (range === 196 && animal.peers) {
+    let best = 0;
+    for (const peer of animal.peers) {
+      if (!(peer.call > .03) || peer.denned || peer === animal) continue;
+      const distance = animal.pos.distanceTo(peer.pos);
+      const weight = Math.min(1, peer.call * 2) * (1 - distance / 26);
+      if (weight <= best || distance < .1) continue;
+      best = weight;
+      const angle = Math.atan2(animal.pos.x - peer.pos.x, animal.pos.z - peer.pos.z) - animal.yaw;
+      look = Math.atan2(sin(angle), cos(angle));
+    }
+    return max(-.6,min(.6,look))*best;
   }
   return max(-0.7, min(0.7, look)) * (1 - range / 196);
 }

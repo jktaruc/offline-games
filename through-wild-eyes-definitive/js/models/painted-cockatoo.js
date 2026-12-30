@@ -1,7 +1,7 @@
-import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=90fa890cc6';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=90fa890cc6';
+import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=90ab5725d0';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=90ab5725d0';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=90fa890cc6';
+import { wildlifeMesh } from './coat.js?v=90ab5725d0';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -565,7 +565,7 @@ export function cockatoo(scene, young = false, companion = false) {
       const slope=perch ? (contact?.slope || 0) : 0;
       const sidestep=perch ? -z*Math.sign(state.sidle||0) : 0;
       if(perch) z=0;
-      const surface=grounded ? contact?.height?.(x,z) || 0 : (x+sidestep)*Math.tan(slope);
+      const surface=grounded ? contact?.height?.(x,z) || 0 : (x+sidestep)*Math.tan(slope)+(contact?.bark?.(x+sidestep)||0);
       leg.position.set(sidestep,Math.max(-.024,Math.min(.024,surface))+lift+.018*(state.hop||0), z);
       // Pivot each shank back to its feathered thigh while the foot travels.
       leg.rotation.x=-Math.atan2(z,.091);
@@ -606,7 +606,7 @@ export function cockatoo(scene, young = false, companion = false) {
         -0.035 - 0.174 * thrust * (1 - cos(phase)),
         -0.14 + 0.53 * thrust * sin(phase - 0.81) + 0.17 * flare,
       );
-      foldHand(arm,hand,opening,s);
+      foldHand(arm,hand,opening,s,companion ? undefined : .13 + .79*thrust*sin(phase-1.21) + .36*flare, (state.wind||0)*.18*cos(5*t+s));
     }
     return heave;
   }

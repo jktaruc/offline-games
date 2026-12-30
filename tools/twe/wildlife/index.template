@@ -34,6 +34,7 @@ a{color:#bddeab}
 <label>Zoom<input id="zoom" type="range" min=".4" max="6" step=".01" value="1"></label>
 <label>Comparison<select id="version"><option>Wildlife</option><option>Baseline</option><option>Baseline + Wildlife</option></select></label>
 <label>Detail<select id="lod"><option>Player</option><option>NPC</option></select></label>
+<label>Surface<select id="wet"><option value="0">Dry</option><option value="1">Wet</option></select></label>
 <label>Lighting<select id="light"><option>Neutral</option><option>Dusk</option><option>Night</option></select></label>
 <label>Surface<select id="surface"><option>Material</option><option>Normals</option><option>Wireframe</option></select></label>
 <label><input id="bones" type="checkbox"> Show joint hierarchy</label>

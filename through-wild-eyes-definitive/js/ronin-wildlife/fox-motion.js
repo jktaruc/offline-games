@@ -1,4 +1,4 @@
-import { stride } from './contact.js?v=90fa890cc6';
+import { stride } from './contact.js?v=90ab5725d0';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
@@ -23,7 +23,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     groom = 0,
     cleanTime = 0,
     attention = 0,
-    meal = 0;
+    meal = 0, wrapped = 0, nap = 0, nextNap = 8 + 7 * rand();
   let nextLook = 1.35 + offset,
     nextBlink = 2.1 + offset,
     nextGroom = 6 + offset,
@@ -69,7 +69,18 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     const quiet = hang && !s.chew && Math.abs(s.look || 0) < 0.15;
     if (!quiet) nextGroom = t + 5 + offset;
     if (t > nextGroom + 2.2) nextGroom = t + 8 + rand() * 17;
-    const clean = quiet && (s.groom || (t >= nextGroom && t < nextGroom + 2.2));
+    // Brief daytime rest bouts, interrupted by handling food, a call or a threat.
+    if (!quiet || s.groom || !s.dayRoost) {
+      nap = 0;
+      nextNap = t + 7 + offset * 5;
+    } else if (t >= nextNap) {
+      nap = t + 4 + 5 * rand();
+      nextNap = nap + 13 + 16 * rand();
+    }
+    const asleep = quiet && !s.groom && (s.resting || t < nap);
+    wrapped = damp(wrapped, asleep ? 1 : 0, asleep ? 2.9 : 9, dt);
+    if (wrapped < .00001) wrapped = 0;
+    const clean = quiet && !asleep && (s.groom || (t >= nextGroom && t < nextGroom + 2.2));
     cleanTime = clean ? cleanTime + dt : groom < 0.01 ? 0 : cleanTime;
     groom = damp(groom, clean ? 1 : 0, 6, dt);
     // Turn first, open one forearm and wrap again before the head settles.
@@ -82,7 +93,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     const breath = sin(offset + t * 2.63 + 0.24 * sin(t * 1.33));
     const scan = attention + 0.58 * (s.look || 0);
     const present = meal * suspended;
-    const nose = suspended * (1 - groom) * (1 - meal);
+    const nose = (1 - wrapped) * suspended * (1 - groom) * (1 - meal);
     const sniff = sin(1.7 * t + offset) * cos(0.61 * t + offset);
     slope = damp(slope, grip ? max(-0.74, min(0.74, grip.slope)) : 0, 16, dt);
     heading = damp(heading, grip ? grip.heading : 0, 14, dt);
@@ -90,7 +101,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     // Keep the feet fixed. Head and rib cage move at the other end of the chain.
     spine.position.set(
       0,
-      -0.075 * suspended + 0.078 * floor - 0.009 * beat,
+      (-0.075 + (grip?.centre || 0)) * suspended + 0.078 * floor - 0.009 * beat,
       0.146 * (air + floor) + 0.023 * climbing,
     );
     spine.rotation.set(
@@ -100,18 +111,18 @@ export function foxMotion(root, spine, head, young, expression, bend) {
       'YXZ',
     );
     head.position.set(
-      0.006 * scan - 0.008 * groom,
+      .011 * wrapped + 0.006 * scan - 0.008 * groom,
       -0.002 + 0.002 * breath - 0.011 * suspended - 0.006 * present,
-      -0.276 - 0.024 * suspended - 0.004 * nose * sniff + 0.008 * present,
+      -0.276 + .031 * wrapped - 0.024 * suspended - 0.004 * nose * sniff + 0.008 * present,
     );
     head.rotation.set(
       -0.022 -
-        1.34 * suspended - 0.26 * nose * sniff +
+        1.34 * suspended - .83 * wrapped - 0.26 * nose * sniff +
         0.16 * floor -
         0.32 * meal -
         0.09 * meal * nibble -
         (0.42 + 0.09 * sin(13 * t)) * groom,
-      scan * (1 - groom) * (1 - present) + 0.82 * groom - 0.22 * present + 0.16 * bank * air,
+      .47 * wrapped + scan * (1 - wrapped) * (1 - groom) * (1 - present) + 0.82 * groom - 0.22 * present + 0.16 * bank * air,
       (0.084 * cos(t * 2.4) - 0.53 * scan) * suspended - 0.24 * groom - 0.38 * bank * air,
       'YXZ',
     );
@@ -129,9 +140,10 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     state[9] = strength * walking * sin(step * 2 * PI);
     // A signed wrist channel retains the existing eighteen-value tour format.
     state[10] = groom * (0.28 + 0.72 * reach * (1 - tuck)) - present * (0.91 + 0.09 * nibble);
-    state[11] = air * (s.flare || 0);
+    // A roost cannot flare. The negative range carries the wing wrap in replays.
+    state[11] = air * (s.flare || 0) - suspended * wrapped;
     state[12] = air * max(0, -pitch);
-    state[13] = min(1, Math.abs(t - nextBlink) * 13);
+    state[13] = min(1-.96*wrapped, Math.abs(t - nextBlink) * 13);
     state[14] = max(0, 1 - 4 * Math.abs(t - twitch - 0.15));
     state[15] = (0.65 + 0.35 * nibble) * meal + 0.44 * groom * nibble;
     state[16] = breath;

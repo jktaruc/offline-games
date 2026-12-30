@@ -1,7 +1,9 @@
+import { exposure } from './ronin-wildlife/exposure.js?v=90ab5725d0';
+import { equipForaging } from './ronin-wildlife/forage.js?v=90ab5725d0';
 // Hero rigs and the lower-detail companion share one local painted atlas.
-import { flyingFox } from './models/painted-flying-fox.js?v=90fa890cc6';
-import { cockatoo } from './models/painted-cockatoo.js?v=90fa890cc6';
-import { blackDuck } from './models/painted-duck.js?v=90fa890cc6';
+import { flyingFox } from './models/painted-flying-fox.js?v=90ab5725d0';
+import { cockatoo } from './models/painted-cockatoo.js?v=90ab5725d0';
+import { blackDuck } from './models/painted-duck.js?v=90ab5725d0';
 
 export function portrait(scene, species) {
   const make = { flyingfox: flyingFox, cockatoo, duck: blackDuck }[species.id];
@@ -12,14 +14,15 @@ export function portrait(scene, species) {
     o.frustumCulled = o.name === 'patagium'; // moving extremities can leave the bind-pose bounds
     if (o.material.isMeshStandardMaterial) o.material.envMapIntensity = 1.18;
   });
-  if (!make || species.id === 'flyingfox') return m;
+  m.exposure = exposure(m, species.id);
+  if (!make || species.id === 'flyingfox') return equipForaging(m, species.id);
   const draw = m.pose;
   m.pose = (s) => {
     const ground = s.mode === 'ground';
     let stroke;
     if (species.id === 'duck') {
       stroke = draw(s.dt, s.time, s.mode !== 'fly', s.flapping, s.flare, s.roll, s.pitch, s.first, ground, {
-        speed: ground ? s.walk : s.paddle, contact: s.contact, groom:s.groom, look:s.look,
+        wind:s.wind, speed: ground ? s.walk : s.paddle, contact: s.contact, groom:s.groom, look:s.look,
         resting:s.resting, stretch:s.stretch, drink:s.drink,
         dip: ground ? 0 : s.feed,
         turn: s.roll,
@@ -32,7 +35,7 @@ export function portrait(scene, species) {
     m.head.rotation.x -= (s.feed || s.chew || 0) * (0.32 + 0.12 * Math.sin(s.time * 14));
     return stroke || 0;
   };
-  return m;
+  return equipForaging(m, species.id);
 }
 
 // The group factory attaches the root during assembly. Hand it back detached

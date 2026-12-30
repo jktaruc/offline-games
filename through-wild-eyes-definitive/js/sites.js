@@ -45,10 +45,10 @@ function extract(geo, maxSites = 48) {
 
 export class BranchIndex {
   constructor(W) {
-    this.W = W; this.local = [];
+    this.W = W; this.local = []; this.bark = [];
     const useLo = !W.P.treeHi;                                       // the Low preset only ever draws the simplified models
     TREE_TYPES.forEach((name, t) => { let bark = null; const g = W.gltfs[useLo ? name + '_lo' : name] || W.gltfs[name];
-      g.scene.traverse(o => { if (o.isMesh && o.name === 'bark' && !bark) bark = o; }); this.local[t] = bark ? extract(bark.geometry) : []; });
+      g.scene.traverse(o => { if (o.isMesh && o.name === 'bark' && !bark) bark = o; }); this.bark[t] = bark?.geometry; this.local[t] = bark ? extract(bark.geometry) : []; });
     // trunk radius profile per model (0.5 m bins), measured from the bark mesh: used for climbing and stem collisions
     this.trunk = TREE_TYPES.map(name => { let bark = null; const g = W.gltfs[useLo ? name + '_lo' : name] || W.gltfs[name]; g.scene.traverse(o => { if (o.isMesh && o.name === 'bark' && !bark) bark = o; });
       const P = bark.geometry.attributes.position, bins = []; for (let i = 0; i < P.count; i++) { const y = P.getY(i), r = Math.hypot(P.getX(i), P.getZ(i)); if (r > 1.6 || y < 0) continue; const k = Math.floor(y / 0.5); (bins[k] ||= []).push(r); }

@@ -106,10 +106,11 @@ class Track {
     this.model = g.animal.model;
     this.nodes = [g.camera];
     this.model.root.traverse((o) => this.nodes.push(o));
+    this.fans = this.nodes.filter(o => o.morphTargetDictionary?.['Tip load'] !== undefined);
     this.frames = [];
   }
   capture(t, text, label, ArrayType = Float32Array) {
-    const data = new ArrayType(this.nodes.length * 11 + 4);
+    const data = new ArrayType(this.nodes.length * 11 + 5 + 2*this.fans.length);
     let i = 0;
     for (const o of this.nodes) {
       o.position.toArray(data, i);
@@ -119,6 +120,12 @@ class Track {
       i += 11;
     }
     wind.fade.value.toArray(data, i);
+    i+=4;
+    data[i++] = this.model.exposure?.read() || 0;
+    for (const o of this.fans) {
+      data[i++] = o.morphTargetInfluences[0];
+      data[i++] = o.morphTargetInfluences[1];
+    }
     return { t, data, fov: this.nodes[0].fov, bend: this.model.captureBend?.(), text, label };
   }
   apply(f) {
@@ -133,6 +140,13 @@ class Track {
     this.nodes[0].fov = f.fov;
     this.nodes[0].updateProjectionMatrix();
     wind.fade.value.fromArray(f.data, i);
+    i+=4;
+    this.model.exposure?.apply(f.data[i] || 0);
+    i++;
+    for (const o of this.fans) {
+      o.morphTargetInfluences[0] = f.data[i++] || 0;
+      o.morphTargetInfluences[1] = f.data[i++] || 0;
+    }
     this.model.showBend?.(f.bend);
   }
   record(t, text, label) {

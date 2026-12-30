@@ -1,5 +1,5 @@
-import { coverts, foldHand, attention, contour, claw } from '../ronin-wildlife/anatomy.js?v=90fa890cc6';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=90fa890cc6';
+import { coverts, foldHand, attention, contour, claw } from '../ronin-wildlife/anatomy.js?v=90ab5725d0';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=90ab5725d0';
 // Laughing kookaburra (Dacelo novaeguineae): original procedural model for Through Wild Eyes, in the same style as
 // the other birds (vertex-coloured ellipsoids and feather ribbons, one merged mesh per moving part).
 //
@@ -182,7 +182,8 @@ export function makeKookaburra(detail = 1) {
       // watching: head down towards the ground; laughing: head thrown back; bashing: swing to the side and whack down
       head.rotation.set(-0.55 * watch + 0.75 * laugh + 0.08 * hop - bashK * (0.25 + 0.55 * Math.max(0, sin(bashPh))) + 0.2 * gulp, look * (1 - bashK) + bashK * 0.9 * cos(bashPh * 0.5), 0, 'YXZ');
     }
-    jaw.rotation.x = 0.42 * chop + 0.22 * gulp;
+    // The bill points along -Z. Positive pitch would cross the upper mandible.
+    jaw.rotation.x = -0.42 * chop - 0.17 * gulp;
     tail.rotation.x = mode === 'fly' ? -0.1 - 0.35 * flare + 0.04 * stroke : mode === 'dive' ? -0.05 : 0.28 - 0.95 * laugh * (0.85 + 0.15 * sin(time * 9)) - 0.5 * Math.max(0, flick) + 0.24 * watch;
     tailFeathers.scale.x = mode === 'fly' ? 1 + 0.6 * flare + 0.2 * (1 - power) : 1;
     // legs: hopping on the ground, gripping a branch, tucked in flight, thrown forward to strike or land
@@ -193,7 +194,7 @@ export function makeKookaburra(detail = 1) {
       legGroups.forEach(g => { g.rotation.x = 0; g.position.y = 0; g.userData.knee.rotation.x = 0; });
     } else {
       legs.position.set(0, 0, 0); legs.rotation.set(0, 0, mode==='perch' ? s.contact?.slope||0 : 0);
-      legGroups.forEach(g => { g.rotation.x = -0.4 * hop; g.position.y=hop*.03+(s.contact?.height?.(g.position.x,0)||0); g.userData.knee.rotation.x = mode === 'perch' ? 0.5 : 0.2 * hop; });
+      legGroups.forEach(g => { g.rotation.x = -0.4 * hop; g.position.y=(s.contact?.bark?.(g.position.x)||0)+hop*.03+(s.contact?.height?.(g.position.x,0)||0); g.userData.knee.rotation.x = mode === 'perch' ? 0.5 : 0.2 * hop; });
     }
     const f=scan(s);
     lids.scale.y=f.open;
@@ -215,7 +216,7 @@ export function makeKookaburra(detail = 1) {
       arm.rotation.y = sd * (-(1-spread) * 1.2 - 0.06 * power - 0.35 * dive);   // swept back in a dive
       wrist.rotation.z = -0.05 + 0.45 * power * sin(beat - 0.9) + 0.1 * flare - 0.2 * dive;
       wrist.rotation.y = -0.05 - 0.14 * power * (1 - cos(beat)) - 0.4 * dive;
-      foldHand(arm,wrist,spread,sd);
+      foldHand(arm,wrist,spread,sd,D>.65 ? .14+.64*power*sin(beat-1.24)-.33*dive : undefined, (s.wind||0)*.18*cos(5*time+sd));
     }
     return stroke;
   }

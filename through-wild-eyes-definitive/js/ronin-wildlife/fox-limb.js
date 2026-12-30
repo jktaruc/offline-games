@@ -1,4 +1,4 @@
-import { solveKnee } from './contact.js?v=90fa890cc6';
+import { solveKnee } from './contact.js?v=90ab5725d0';
 const { sin, cos, PI, min, max } = Math;
 
 // Bat hind limbs rotate outwards. Bind the furred shank to the same ankle
@@ -53,7 +53,10 @@ export function hindLimb(kit, holder, start, side) {
         const theta = max(0, (t - 0.25) / 0.75) * min(3.5, reach / radius);
         const fan = 0.0053 * digit * min(1, t * 4);
         const hook = (radius + 0.0017) * sin(theta);
-        const rise = 0.021 * min(1, t * 4) + (radius + 0.0017) * (1 - cos(theta));
+        // Rotate the entire claw arc about the axis of an inclined branch.
+        const approach = min(1,t*4);
+        const arc = radius - (radius+.0017+y)*cos(theta);
+        const rise = .02124*approach + (radius+(arc-radius)/cos(slope))*approach;
         attr.setXYZ(
           start + i,
           ankle.x + x + fan,
@@ -63,7 +66,7 @@ export function hindLimb(kit, holder, start, side) {
             walk * (0.009 * sin(PI * t) + 0.003 * t),
           ankle.z +
             (1 - grip) * t * (0.029 - 0.066 * walk) +
-            (grip * (rise + fan * Math.tan(slope) + y * sin(theta))) / 0.84,
+            (grip * (rise + (fan + x) * Math.tan(slope))) / 0.84,
         );
       }
     }
