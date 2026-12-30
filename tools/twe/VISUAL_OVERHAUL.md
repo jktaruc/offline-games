@@ -65,7 +65,7 @@ RONIN_URL=http://127.0.0.1:8770 node tests/mobile-input-gameplay.cjs
 RONIN_URL=http://127.0.0.1:8776 node ../visual-pages/tests/mobile-touch.cjs
 ```
 
-For a real two-version worker update, pass the old and new preview directories to `node tests/through-wild-eyes-definitive/preview-update.cjs OLD NEW` at the root. Both builds must use the same unchanged park. The test switches its own loopback server from OLD to NEW with two game tabs open and checks deferred activation, removal of the superseded cache, retention of an unrelated cache and offline restoration of a fourth-generation animal. The two tested preview commits are `7e784bb` and `eb760f6`.
+For a real two-version worker update, pass the old and new preview directories to `node tests/through-wild-eyes-definitive/preview-update.cjs OLD NEW` at the root. Both builds must use the same unchanged park. The test switches its own loopback server from OLD to NEW with two game tabs open and checks deferred activation, removal of the superseded cache, retention of an unrelated cache and offline restoration of a fourth-generation animal. The two tested preview commits are `7e784bb` and `842e64b`.
 
 ## Measurements and acceptance
 
