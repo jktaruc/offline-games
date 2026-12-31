@@ -7,7 +7,9 @@
 // With time standing still (Free Roam), human activity follows the frozen hour, and storms roll through on a real-time
 // cycle when the weather setting is "Changing".
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Humans } from './humans.js?v=ffbb1ae271';
+import { damaged } from './wild-ecosystem.js?v=8896b5347e';
+import { manual, memory, nodeKey } from './wild-memory.js?v=8896b5347e';
+import { Humans } from './humans.js?v=8896b5347e';
 
 export const seeded = s => { s = (Math.abs(Math.floor(s)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -51,10 +53,27 @@ export class Ecology {
   // flowering moves between trees: some finish, some dormant gums come into flower (also after a storm)
   shiftFlowering(seed, n, why) {
     const r = seeded(seed), res = this.g.res, open = res.nodes.filter(x => x.kind === 'blossom' && !x.dormant && x.uses > 0), dorm = res.nodes.filter(x => x.kind === 'blossom' && x.dormant);
+    const live=this.g.animal?.species.id==='flyingfox' && manual(this.g);
     const done = [], born = [];
-    for (let k = 0; k < n && open.length; k++) { const x = open.splice(Math.floor(r() * open.length), 1)[0]; res.strip(x, why === 'storm' ? 30 : 48); done.push(x); }
+    const park=this.g.park?.habitat;
+    if(live) {
+      // Storms can strip a known gum. Keep at least one patch available and
+      // leave a protected tree out of the normal overnight flowering swap.
+      const known=memory(this.g)?.food;
+      const hit=why==='storm' && n>0 && open.length>1 && known?.length &&
+        open.find(x=>known.some(e=>e.key===nodeKey(x)));
+      if(hit) {open.splice(open.indexOf(hit),1);res.strip(hit);done.push(hit);}
+      n=Math.min(n,done.length+Math.max(0,open.length-1));
+      for(let i=dorm.length-1;i>=0;i--) if(damaged(this.g,dorm[i])) dorm.splice(i,1);
+    }
+    if(park && !live && this.g.mode==='free' && manual(this.g)) {
+      n=Math.min(n,Math.max(0,open.length-1));
+      for(let i=dorm.length-1;i>=0;i--)if(park.damaged(dorm[i]))dorm.splice(i,1);
+    }
+    for (let k = done.length; k < n && open.length; k++) { const x = open.splice(Math.floor(r() * open.length), 1)[0]; res.strip(x, why === 'storm' ? 30 : 48); done.push(x); }
     for (let k = 0; k < n && dorm.length; k++) { const x = dorm.splice(Math.floor(r() * dorm.length), 1)[0]; res.bloom(x); born.push(x); }
     if (done.length || born.length) this.log.push({ t: this.t, flowering: why, finished: done.map(x => x.id), started: born.map(x => x.id) });
+    park?.shift(done,born,why);
     return { done, born };
   }
   /* ---- which planned activities are on now */
@@ -77,27 +96,37 @@ export class Ecology {
       if (c.scale && P.storm) { const h = c.h, s0 = P.storm.start, s1 = s0 + P.storm.len; storm = ss(s0 - 0.35, s0, h) * (1 - ss(s1, s1 + 0.35, h)); }
       else if (!c.scale) storm = this.freeCycle(dt);
     }
+    // The local squall alters the active weather and flight model. Keep
+    // its transitions separate so pausing never grants a rain harvest.
+    const natural=storm, was=this.naturalStorm??this.weather.storm;
+    this.naturalStorm=natural;
+    if (mode==='full' && g.pair?.company?.rescue)
+      storm=Math.max(natural,g.pair.company.rescue.strength());
     const prev = this.weather.storm; this.weather.storm = storm; this.weather.rain = ss(0.35, 0.8, storm); this.weather.gust = storm;
     this.weather.phase = storm < 0.02 ? 'clear' : storm < prev - 1e-4 ? 'clearing' : storm < 0.6 ? 'building' : 'storm';
-    if (prev >= 0.6 && storm < 0.6 && !this._stripped) { this._stripped = true; const r = this.shiftFlowering(P.bloom + Math.floor(this.t), 3, 'storm'); g.onWorld?.('stormEnd', r); }
-    if (storm < 0.02) this._stripped = false;
-    if (prev < 0.02 && storm >= 0.02) g.onWorld?.('stormBuilding');
-    if (prev < 0.6 && storm >= 0.6) g.onWorld?.('storm');
+    if (was >= 0.6 && natural < 0.6 && !this._stripped) { this._stripped = true; const r = this.shiftFlowering(P.bloom + (g.animal.species.id==='flyingfox' && manual(g)?7919:Math.floor(this.t)), 3, 'storm'); g.onWorld?.('stormEnd', r); }
+    if (natural < 0.02) this._stripped = false;
+    if (was < 0.02 && natural >= 0.02) g.onWorld?.('stormBuilding');
+    if (was < 0.6 && natural >= 0.6) g.onWorld?.('storm');
     // ---- heat: the day's maximum shaped by the hour; a storm cools it
     this.heat = c.heat * P.heatMax * (1 - storm);
     // ---- human activity
     const H = this.humans, A = this.active;
     const pic = this.isOn('picnic', P.picnic) && storm < 0.5;
-    if (pic && !H.picnic) { const pp = this.forced.picnicAt ? { size: 4, seed: 1, start: 0, end: 24, ...P.picnic, ...this.forced.picnicAt } : P.picnic; if (pp) { H.startPicnic(pp); g.onWorld?.('picnic', H.picnic); } }
+    if (pic && !H.picnic) { const pp = this.forced.picnicAt ? { size: 4, seed: 1, start: 0, end: 24, ...P.picnic, ...this.forced.picnicAt } : P.picnic; if (pp) { H.startPicnic(pp); g.park?.habitat?.resumeHuman('picnic',H.picnic); g.onWorld?.('picnic', H.picnic); } }
     if (!pic && H.picnic) H.endPicnic();
     A.picnic = !!H.picnic && H.picnic.state !== 'leaving';
     const dogsOn = P.dogs.filter(d => this.isOn('dogs', d) && storm < 0.6);
-    for (const d of dogsOn) if (!H.dogs.some(x => x.plan === d)) { const n0 = H.dogs.length; H.startDog({ ...d, offLead: this.forced.offLead ?? (mode === 'full' && d.offLead) }); if (H.dogs.length > n0) { const D = H.dogs[n0]; D.plan = d; g.onWorld?.('dog', D); } }
-    for (const D of H.dogs) if (!dogsOn.includes(D.plan)) D.leaving = true;
+    for (const d of dogsOn) if (!H.dogs.some(x => x.plan === d)) { const n0 = H.dogs.length; H.startDog({ ...d, offLead: this.forced.offLead ?? (mode === 'full' && d.offLead) }); if (H.dogs.length > n0) { const D = H.dogs[n0]; D.plan = d; g.park?.habitat?.resumeHuman('dog',D); g.onWorld?.('dog', D); } }
+    for (const D of H.dogs) {
+      if (!dogsOn.includes(D.plan)) D.leaving = true;
+      else if(g.park?.habitat && g.mode==='free')D.leaving=false;
+    }
     A.dogs = H.dogs.length;
     const jog = (this.isOn('joggers', { start: P.joggers.morning[0], end: P.joggers.morning[1] }) || this.isOn('joggers', { start: P.joggers.evening[0], end: P.joggers.evening[1] })) && storm < 0.4;
     H.setJoggers(jog ? 2 : 0);
     const crewOn = (mode === 'full' || this.forced.crew !== undefined) && this.isOn('crew', P.crew);
+    if (g.park?.habitat && g.mode==='free' && H.crew && crewOn && H.crew.tree!==P.crew?.tree) H.endCrew();
     if (crewOn && !H.crew && P.crew) { H.startCrew(P.crew); if (H.crew) g.onWorld?.('crew', H.crew); }
     if (!crewOn && H.crew) H.endCrew();
     A.crew = !!H.crew;
@@ -192,6 +221,30 @@ export class Ecology {
     const m = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xb9c6d3, transparent: true, opacity: 0, depthWrite: false })); m.frustumCulled = false; m.visible = false; m.renderOrder = 2;
     this.g.scene.add(m); this.drops = Array.from({ length: n }, () => new THREE.Vector3((Math.random() - 0.5) * 44, Math.random() * 26, (Math.random() - 0.5) * 44)); return m;
   }
+  // Low graphics omits the park cloud layer. Use one small vertex-coloured
+  // dome behind the terrain for the squall, with no additional textures.
+  stormSky(g,s,at) {
+    if(!s){if(this.overcast)this.overcast.visible=false;return;}
+    if(!this.overcast) {
+      const geo=new THREE.SphereGeometry(1,36,15);
+      const pos=geo.attributes.position, tint=new Float32Array(pos.count*3);
+      for(let i=0;i<pos.count;i++) {
+        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+        const cloud=Math.cos(x*15+Math.sin(z*10))*Math.sin(y*18+z*5);
+        const l=.39-.26*ss(.01,.58,y)+.056*cloud+.037*Math.sin(z*40+x*17);
+        tint.set([.65*l,.8*l,l],3*i);
+      }
+      geo.setAttribute('color',new THREE.BufferAttribute(tint,3));
+      const mat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,
+        transparent:true,depthWrite:false,fog:false,toneMapped:false});
+      this.overcast=new THREE.Mesh(geo,mat);
+      this.overcast.name='Rain front';this.overcast.renderOrder=-4;g.scene.add(this.overcast);
+    }
+    const sky=this.overcast;
+    sky.visible=true;sky.position.copy(g.camera.position);sky.scale.setScalar(g.camera.far*.84);
+    sky.rotation.y=this.t*.004;sky.material.opacity=.94*ss(.1,.78,s);
+    sky.material.color.setScalar(1-.94*(at.night||0));
+  }
   // light the storm: the sky's own values are captured after each relight, then dimmed every frame (cheap: no new sky)
   captureLight() { const at = this.g.W.atmo; this.light = { sun: at.sun.intensity, hemi: at.hemi.intensity, exp: at.renderer.toneMappingExposure, env: this.g.scene.environmentIntensity, fog: this.g.scene.fog.density, fogc: this.g.scene.fog.color.clone(), cover: at.clouds ? at.clouds.material.uniforms.cover.value : 0 }; }
   updateWeatherFx(dt) {
@@ -201,6 +254,7 @@ export class Ecology {
       g.scene.environmentIntensity = L.env * (1 - 0.35 * s); g.scene.fog.density = L.fog * (1 + 2.4 * s); g.scene.fog.color.copy(L.fogc).lerp(this._grey ||= new THREE.Color(0x7f8a94), 0.6 * s).multiplyScalar(1 - 0.25 * s);
       if (at.clouds) at.clouds.material.uniforms.cover.value = 0.46 - 0.34 * s;
     }
+    this.stormSky(g,g.pair?.company?.rescue?s:0,at);
     const R = this.rain, rain = this.weather.rain; R.visible = rain > 0.02; R.material.opacity = 0.5 * rain;
     if (R.visible) {
       const c = g.camera.position, w = g.env.wind, a = R.geometry.attributes.position, drop = 11;
@@ -212,5 +266,10 @@ export class Ecology {
     g.voices.rain?.(rain); if (g.amb.windGain) g.amb.windGain.gain.setTargetAtTime(0.05 + 0.14 * s, g.amb.ctx.currentTime, 0.5);
     if (s > 0.55 && (this.thunder -= dt) < 0) { this.thunder = 9 + Math.random() * 14; g.voices.thunder?.(0.5 + 0.5 * s); g.hud?.cue('thunder', '[Thunder rumbles]', 20); }   // distant rumble, no flashes
   }
-  dispose() { this.humans.clear(); }
+  dispose() {
+    this.humans.clear();
+    if(this.overcast) {
+      this.overcast.removeFromParent();this.overcast.geometry.dispose();this.overcast.material.dispose();
+    }
+  }
 }

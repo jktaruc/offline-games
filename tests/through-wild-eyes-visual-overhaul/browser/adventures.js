@@ -1,0 +1,62 @@
+() => {
+  const g=window.__twe, $=id=>document.getElementById(id);
+  const click=id=>$(id).click();
+  const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
+  const start=(sp,id)=>{
+    g.setMode('free');
+    g.setSpecies(sp);
+    g.save.settings.tips=false;
+    g.hud.openMenu();
+    click(id);
+    tick(3);
+  };
+  window.tourCheck=sp=>{
+    const phases=[];
+    try {
+      start(sp,'mTour');
+      const tour=g.tour;
+      assert(tour&&g.autopilot.on,'tour pilot');
+      click('tPilot');tick(2);assert(!g.autopilot.on,'manual');
+      click('tPilot');tick(2);assert(g.autopilot.on,'resume');
+      // Skip the long waits between notes, retaining each chapter transition.
+      for(let i=0;i<5;i++){
+        tour.time=i*30;tick(3);
+        assert(tour.chapter===i&&tour.note,'missing note '+i);
+        phases.push(tour.chapter);
+      }
+      tour.time=149.99;tick(1);
+      assert(tour.ended&&$('summary').classList.contains('on'),'tour result');
+      click('sumAgain');tick(3);assert(g.tour!==tour&&g.autopilot.on,'repeat');
+      click('tExit');tick(2);assert(g.mode==='free'&&!g.autopilot.on,'exit');
+      return {sp,phases,retry:true,exit:true,passed:true};
+    }catch(e){return {sp,phases,passed:false,error:e.stack.slice(0,180)}}
+  };
+  window.riverCheck=()=>{
+    const states=[];
+    try {
+      start('flyingfox','mRiver');
+      const a=g.animal,d=g.dusk;
+      const check=id=>{states.push(d.step);assert(d.step===id,'expected '+id)};
+      check('leave');g.onAction('primary-down');tick(30);check('scent');
+      click('bSense');tick(4);
+      for(const step of ['nectar','carry']){
+        check(step);a.placeOnSite(d.site);tick(4);click('bLand');tick(96);
+      }
+      const through=p=>{
+        a.state='fly';a.site=null;a.pos.set(p.x,Math.max(p.y,g.env.waterLevel+30),p.z);
+        a.speed=10;a.vy=0;tick(3);
+      };
+      check('bend');
+      for(let i=0;i<14&&d.step==='bend';i++)through(d.point());
+      check('city');through(d.city);check('home');
+      for(let i=0;i<8&&d.back.length;i++)through(d.point());
+      a.placeOnSite(d.home);tick(5);
+      assert(!g.story&&g.rec().story.dusk?.done,'river result');
+      const summary=$('sumBody').querySelector('h2').innerText;
+      click('sumAgain');tick(2);assert(g.dusk&&g.dusk!==d,'retry');
+      g.hud.openMenu();click('mFree');tick(3);
+      assert(g.mode==='free'&&!g.dusk&&g.rec().story.dusk.done,'exit');
+      return {states,summary,passed:true};
+    }catch(e){return {states,passed:false,error:e.stack.slice(0,180)}}
+  };
+}

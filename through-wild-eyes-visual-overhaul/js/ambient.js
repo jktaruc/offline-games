@@ -6,11 +6,11 @@
 //          (utility.js: needs, personality, threats, weather); stories steer the whole flock with modes (forage, follow,
 //          roost). They update less often when far from the camera and are hidden beyond 250 m.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=ffbb1ae271';
-import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=ffbb1ae271';
-import { flockTick } from './perf.js?v=ffbb1ae271';
+import { Animal } from './movement.js?v=8896b5347e';
+import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=8896b5347e';
+import { flockTick } from './perf.js?v=8896b5347e';
 
-import { campLayout, roostDetail } from './ronin-wildlife/roost.js?v=ffbb1ae271';
+import { campLayout, roostDetail } from './ronin-wildlife/roost.js?v=8896b5347e';
 
 export const CAMP = { x: 372, z: -472, r: 80 };       // riverside camp, north-east corner of the park (approximate centre)
 
@@ -96,11 +96,29 @@ export class Camp {
       const ox = CAMP.x + (rnd() - 0.5) * 80, oz = CAMP.z + (rnd() - 0.5) * 80;
       b.p.set(ox, H(ox, oz) + 18, oz); this.bearingTarget(b, opts.food); b.sp = 6.2 + rnd() * 2; b.alt = 25 + rnd() * 50; b.circle = false;
       b.dip = null; b.yaw = Math.atan2(-(b.d.x - b.p.x), -(b.d.z - b.p.z)); } }
+    // A small group flies from the exposed side of camp to a real shaded tree.
+    // These use the same fly-out pool as the river dips, with no extra models.
+    const shade=night<.5 && storm<.5 ? opts.refuge : null;
+    if(shade && this.coolTree!==shade) {
+      this.coolTree=shade;
+      let moved=0;
+      for(const b of this.fly) {
+        if(b.on) continue;
+        const theta=moved*2.4, x=CAMP.x+Math.cos(theta)*18,z=CAMP.z+Math.sin(theta)*18;
+        b.on=b.dipper=true;b.circle=b.food=false;b.dip=null;
+        b.p.set(x,H(x,z)+15+moved*.6,z);b.d.copy(shade);
+        b.yaw=Math.atan2(x-shade.x,z-shade.z);
+        b.sp=5+moved*.25;b.alt=12+(moved%4);
+        this.active++;this.circling=(this.circling||0)+1;
+        if(++moved>=8) break;
+      }
+    }
+    if(!opts.refuge) this.coolTree=null;
     // heat: daytime drinking trips to the river and straight back
     this.dipCool = (this.dipCool || 0) - dt;
     if (night < 0.5 && opts.dip && (opts.hot || 0) > 0.7 && this.dipCool < 0) { this.dipCool = 14 + rnd() * 14; const b = this.fly.find(f => !f.on); if (b) { b.on = true; this.active++; this.circling = (this.circling || 0) + 1; b.dipper = true;
       const ox = CAMP.x + (rnd() - 0.5) * 60, oz = CAMP.z + (rnd() - 0.5) * 60; b.p.set(ox, H(ox, oz) + 16, oz); b.circle = false; b.food = false; b.sp = 6 + rnd(); b.alt = 20;
-      b.dip = { x: opts.dip.x + (rnd() - 0.5) * 16, z: opts.dip.z + (rnd() - 0.5) * 16, y: opts.dip.y }; b.d.set(CAMP.x + (rnd() - 0.5) * 30, 0, CAMP.z + (rnd() - 0.5) * 30); b.yaw = Math.atan2(-(b.dip.x - b.p.x), -(b.dip.z - b.p.z)); } }
+      b.dip = { x: opts.dip.x + (rnd() - 0.5) * 16, z: opts.dip.z + (rnd() - 0.5) * 16, y: opts.dip.y }; b.d.set((shade?.x??CAMP.x) + (rnd() - 0.5) * 30, 0, (shade?.z??CAMP.z) + (rnd() - 0.5) * 30); b.yaw = Math.atan2(-(b.dip.x - b.p.x), -(b.dip.z - b.p.z)); } }
     // daytime disturbance (a dog, a crew's saw, a crowd under the trees): part of the camp lifts, circles and resettles
     this.liftCool = (this.liftCool || 0) - dt;
     if (night < 0.5 && opts.threat && this.liftCool < 0) { this.liftCool = 90; const n = 10 + Math.floor(rnd() * 16); let k = 0;
@@ -169,7 +187,7 @@ export class Flock {
     if (!this.res) return; for (const n of this.res.nodes) { if (!['lawn', 'gumnut', 'scraps'].includes(n.kind) || n.uses <= 0 || this.known.has(n.id)) continue;
       if (Math.hypot(n.x - a.pos.x, n.z - a.pos.z) < range) { this.known.add(n.id); this.emit('discover', { node: n.id, kind: n.kind, x: n.x, z: n.z, bird: this.birds.indexOf(a) }); } }
   }
-  knownFood(kinds) { return this.res ? this.res.nodes.filter(n => kinds.includes(n.kind) && n.uses > 0 && this.known.has(n.id) && Math.hypot(n.x - this.home.x, n.z - this.home.z) < 300) : []; }
+  knownFood(kinds) { return this.res ? this.res.nodes.filter(n => kinds.includes(n.kind) && n.uses > 0 && !this.avoidPatch?.(n) && this.known.has(n.id) && Math.hypot(n.x - this.home.x, n.z - this.home.z) < 300) : []; }
   pick(a, player) {
     const env = this.env, B = a.brain; B.ground = null;
     if (this.mode === 'forage' && this.patch) { B.ground = this.groundAt(this.patch); return null; }

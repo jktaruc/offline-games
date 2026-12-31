@@ -1,4 +1,4 @@
-import { solveKnee } from './contact.js?v=ffbb1ae271';
+import { solveKnee } from './contact.js?v=8896b5347e';
 const { sin, cos, PI, min, max } = Math;
 
 // Match the existing five strips of 13 cross sections per foot. Store the
@@ -107,11 +107,12 @@ export function hindLimb(kit, holder, start, side) {
     knee = new V(),
     ankle = new V();
   const weights = [];
-  grid(holder, 14, 10, 0x453732, 1, (t, u) => {
+  const axis=new V(), across=new V(), normal=new V();
+  grid(holder, 14, 10, 0x433b37, 1.375, (t, u) => {
     const angle = 2 * PI * u,
-      r = 0.015 - 0.009 * t + 0.002 * sin(PI * t * 2);
+      r = .015 - .009*t + .002*sin(PI*t*2) - .0025*t**12;
     weights.push([t, r * cos(angle), r * sin(angle)]);
-    return [0, 0, 0, 940 + u * 92, 531 + 76 * t, 0.61 + t * 0.27];
+    return [0, 0, 0, 935 + u * 97, 531 + 76 * t, .74 + .16*t];
   });
   // Unwebbed, independently spaced toes with slender recurved claws.
   for (let i = -2; i <= 2; i++) {
@@ -150,13 +151,21 @@ export function hindLimb(kit, holder, start, side) {
         const p = t < 0.5 ? hip : knee,
           q = t < 0.5 ? knee : ankle,
           w = t < 0.5 ? t * 2 : t * 2 - 1;
+        // Keep the rings perpendicular to the shank even at full flexion.
+        // Blend the tangent through the knee. The anchor itself stays fixed.
+        if(i%11===0) {
+          const blend=min(1,max(0,(t-.39)/.22));
+          axis.subVectors(knee,hip).lerp(normal.subVectors(ankle,knee),blend).normalize();
+          across.set(axis.z,0,-axis.x).normalize();
+          normal.crossVectors(axis,across);
+        }
         // Round off the knee crease over the two adjacent loops.
         const soft = max(0, 1 - 5 * Math.abs(t - 0.5)) * 0.067;
         attr.setXYZ(
           start + i,
-          x + p.x + (q.x - p.x) * w + soft * (hip.x + ankle.x - 2 * knee.x),
-          y + p.y + (q.y - p.y) * w + soft * (hip.y + ankle.y - 2 * knee.y),
-          p.z + (q.z - p.z) * w + soft * (hip.z + ankle.z - 2 * knee.z),
+          x*across.x + y*normal.x + p.x + (q.x - p.x) * w + soft * (hip.x + ankle.x - 2 * knee.x),
+          x*across.y + y*normal.y + p.y + (q.y - p.y) * w + soft * (hip.y + ankle.y - 2 * knee.y),
+          x*across.z + y*normal.z + p.z + (q.z - p.z) * w + soft * (hip.z + ankle.z - 2 * knee.z),
         );
       } else {
         // Approach the bottom tangent first, then wrap the bark. The
@@ -181,11 +190,13 @@ export function hindLimb(kit, holder, start, side) {
         const rise = (0.02124 + bend) * approach;
         const dy = y * (1 - grip) +
             grip *
-              (hook + y * (profile ? sin(theta) : cos(theta)) - (profile ? profile[toe - 1] * approach : 0)) -
+              (hook + y * sin(theta) - (profile ? profile[toe - 1] * approach : 0)) -
             walk * (0.009 * sin(PI * t) + 0.003 * t);
         const dz = (1 - grip) * t * (0.029 - 0.066 * walk) * .84 +
           grip * (rise + (fan + x) * Math.tan(slope));
-        const curl = loose * t;
+        // Relax the trailing claws into a hook in flight. Both the crawl
+        // and the bark solver retain their original contact coordinates.
+        const curl = loose * t + .72*(1-fold)*(1-walk)*t*t*t;
         attr.setXYZ(
           start + i, ankle.x + x + fan*(1-.46*loose),
           ankle.y + c*dy + sn*dz - .013*curl,

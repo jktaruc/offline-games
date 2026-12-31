@@ -77,7 +77,9 @@ export function digits(mesh, start, kind, centre = 0) {
     }
     if (contact) {
       const r = contact.radius || 0.035;
-      const lower = parrot ? 0.021 : long ? 0.016 : 0.009;
+      // Narrow cockatoo perches can be appreciably thinner than a seed.
+      // Keep opposite claw tips on their own side of the lower tangent.
+      const lower = parrot ? 0.012 : long ? 0.016 : 0.009;
       next[0] = round(clamp(padFit?.front || r, lower, 0.32));
       next[1] = round(clamp(padFit?.rear || r, lower, 0.32));
       next[2] = round(clamp(Math.tan(contact.slope || 0) + (padFit?.roll || 0), -0.82, 0.82));

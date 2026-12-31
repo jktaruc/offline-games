@@ -2,7 +2,7 @@
 // Resource ownership, prey attachment, rewards and interruption stay in the game.
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
-import { smallPrey } from './small-animals.js?v=ffbb1ae271';
+import { smallPrey } from './small-animals.js?v=8896b5347e';
 
 const sockets = {
   cockatoo: [0, -0.045, -0.061, ['gumnut', 'lawn']],
@@ -12,7 +12,7 @@ const sockets = {
   waterdragon: [0, -0.009, -0.069, ['insects']],
   // Laboratory only. In the park Kookaburra uses the actual captured prey.
   kookaburra: [0, -0.016, -0.115, ['grubs']],
-  flyingfox: [0, -0.029, -0.064, ['fig']],
+  flyingfox: [0, -0.029, -0.064, ['fig','blossom']],
 };
 const { sin, cos, PI, max, min } = Math;
 
@@ -55,6 +55,22 @@ function morsel(kind) {
       0x738036,
       0.78 + 0.2 * cos(3 * a),
     ]);
+  } else if (kind === 'blossom') {
+    // A cupped calyx and a brush of stamens in one indexed mesh.
+    patch(6,12,(t,u,a)=>{
+      const r=.003+.006*Math.sin(t*1.8);
+      return [r*cos(a),r*sin(a)-.003,-.012*t,t<.35?0x737c42:0xb76446];
+    });
+    for (let i=0;i<29;i++) {
+      const phi=2.399963*i;
+      const spread=Math.sqrt((i+.5)/29);
+      patch(5,4,(t,u,a)=>{
+        const r=spread*(.007+.012*t*t);
+        const width=t>.98?.0014:.00058;
+        return [r*cos(phi)+width*cos(a), r*sin(phi)+width*sin(a)-.003,
+          -.009-(.019-.006*spread+.002*sin(i))*t,t>.98?0xfeb734:0xfff0ba];
+      });
+    }
   } else if (kind === 'grubs') {
     // A clitellum, fine annuli and two limp, unequally long ends.
     patch(40, 7, (t, u, a) => {
@@ -174,10 +190,12 @@ export function equipForaging(model, id) {
       y - 0.002 * chew - 0.003 * (1 - ease),
       z + 0.002 * bite,
     );
+    let grip=1;
     if (nut) {
       object.rotation.z = .23*sin(inside*8);
       object.rotation.y += .73*T.MathUtils.smoothstep(inside,.8,1.13);
-      model.feedFoot?.(object);
+      grip=model.feedFoot?.(object) ?? 1;
+      object.visible=grip>0;
     }
     if (kinds[index] === 'fig' && id === 'flyingfox') {
       // Rotate the fruit between bites. At the end of the feeding bout
@@ -193,7 +211,7 @@ export function equipForaging(model, id) {
         model.head.worldToLocal(object.position);
       }
     }
-    object.scale.setScalar((object.isGroup ? 0.55 : 1) * ease * (1 - 0.34 * bite) * amount);
+    object.scale.setScalar((object.isGroup ? 0.55 : 1) * ease * (1 - 0.34 * bite) * amount * grip);
     return beat;
   };
   return model;

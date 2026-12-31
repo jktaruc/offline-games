@@ -2,8 +2,8 @@
 // Each chapter is a set of guided steps on the Story framework. `mods` adjust the animal for its life stage
 // (a young bird or bat is smaller, a little slower, turns less sharply and tires faster); `setup` places the animal
 // and any companions; `night` chapters end gently if dawn comes before the bat is home.
-import { STORIES } from './story.js?v=ffbb1ae271';
-import { CAMP } from './ambient.js?v=ffbb1ae271';
+import { STORIES } from './story.js?v=8896b5347e';
+import { CAMP } from './ambient.js?v=8896b5347e';
 
 const JUV = { size: 0.8, cruise: 0.85, turn: 0.9, flapCost: 1.3, range: 0.8 };
 const near = (g, p, r) => p && Math.hypot(g.animal.pos.x - p.x, g.animal.pos.z - p.z) < r;
@@ -46,7 +46,7 @@ export const LIFE = {
         setup: g => g.kit.nesting(),
         steps: [
           { id: 'mate', text: 'Find a mate: screech near the flock', check: f => f.paired, target: g => g.flock.centre() },
-          { id: 'hollow', text: 'Find a hollow in a big old gum (Look around) and perch at its entrance', check: f => f.atHollow, target: g => g.kit.nearestHollow() },
+          { id: 'hollow', text: 'Use Look to compare lawns near hollows. Perch at one entrance to choose your nest.', check: f => f.atHollow, target: g => g.kit.nearestHollow() },
           { id: 'feed', text: 'Feed your chicks: forage, then bring the food back to the hollow (3 times)', check: f => (f.count.hollowFeed || 0) >= 3, target: (g, f) => f.carrying ? g.kit.hollow?.entrance : g.res.nearest(g.animal.pos, 'cockatoo', n => n.kind !== 'water') },
           { id: 'fledge', text: 'Your chick is ready. Watch its first flight from the hollow', start: g => g.kit.fledge(), check: (f, g) => g.kit.fledgling2?.landed, target: g => g.kit.fledgling2?.pos },
         ] },
@@ -91,7 +91,7 @@ export const LIFE = {
           { id: 'creche', text: 'Leave your pup in the crèche: hang at the marked branch in the camp', check: f => f.pupLeft, target: g => g.kit.crecheSpot?.bottom },
           { id: 'forage', text: 'Now feed at 2 more flowering gums', check: f => f.blossomTrees.size >= 4, target: (g, f) => g.res.nearest(g.animal.pos, 'flyingfox', n => n.kind === 'blossom' && n.found && !f.blossomTrees.has(n.tree)) },
           { id: 'reunite', text: 'Back to your pup before sunrise', check: (f, g) => g.animal.state === 'hang' && g.kit.pupHanger && g.kit.pupHanger.pos.distanceTo(g.animal.pos) < 3.5, target: g => g.kit.pupHanger?.pos },
-          { id: 'pupflight', text: 'Weeks later: your pup can fly. Lead it round the camp, then hang together', start: g => g.kit.pupFlight(), check: (f, g) => g.kit.pupF && g.kit.pupF.flown > 120 && g.animal.state === 'hang' && g.kit.pupF.a.state === 'hang' && inCamp(g), target: () => ({ x: CAMP.x, z: CAMP.z }) },
+          { id: 'pupflight', text: 'Fly 120 m together, then hang beside your pup in camp', start: g => g.kit.pupFlight(), check: (f, g) => g.kit.pupF && g.kit.pupF.lesson >= 120 && g.animal.state === 'hang' && g.kit.pupF.a.state === 'hang' && inCamp(g) && g.kit.pupF.pos.distanceTo(g.animal.pos)<12, target: () => ({ x: CAMP.x, z: CAMP.z }) },
         ] },
     ],
   },

@@ -120,7 +120,7 @@ export function attention(habits = ['groom', 'stretch', 'resting']) {
     if (t > blink + 0.11) blink = t + 1.45 + rand() * 4.85;
     // A disturbance cancels the whole bout. Never resume halfway through a
     // preen when a call, a dive or a feeding interaction finishes.
-    if (active || (action && t >= start + duration)) {
+    if (active || s.social || (action && t >= start + duration)) {
       if (action || start < t + 2) start = t + 4 + rand() * 12;
       action = '';
     } else if (!action && t >= start) {
@@ -134,10 +134,13 @@ export function attention(habits = ['groom', 'stretch', 'resting']) {
     const amount = forced ? 1 : action ? sin((t - start) * PI / duration) ** 2 : 0;
     const gain = 1 - Math.exp(-(active ? 18 : 9) * dt);
     for (const key of habits) {
-      frame[key] += ((key === cue ? amount : 0) - frame[key]) * gain;
+      // A paired preen or doze drives an eased weight, independent of
+      // when this individual's next random idle was due.
+      const weight=s.social && !s.call ? s.social[key] || 0 : key===cue ? amount : 0;
+      frame[key] += (weight - frame[key]) * gain;
       if (frame[key] < .0001) frame[key] = 0;
     }
-    turn += ((active || cue ? 0 : target) - turn) * (1 - Math.exp(-5 * dt));
+    turn += ((active || cue || s.social ? 0 : target) - turn) * (1 - Math.exp(-5 * dt));
     frame.yaw = turn;
     frame.breath = 0.5 + 0.5 * sin(t * 2.44 + 0.2 * sin(t * 1.62) + phase);
     frame.open = max(0.045, min(1, Math.abs(t - blink) / 0.097, 1 - 1.24 * frame.resting));
