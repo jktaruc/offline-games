@@ -23,20 +23,25 @@ function frond(ctx) {
       mid = 256 - 46 * u + 59 * u * u;
     for (const side of [-1, 1]) {
       const dx = side * (0.82 + 0.18 * r()) * 211 * Math.pow(Math.sin(0.71 + 2.45 * t), 0.79);
-      const dy = -14 - Math.abs(dx) * (0.25 + 0.21 * t);
+      const dy = -17 - Math.abs(dx) * (0.23 + 0.32 * t);
       const sy = y + side * 6;
-      const hue = 117 - 35 * t + 11 * r(),
-        lum = 24 + 17 * t + 10 * r();
+      // Cool, older pinnae at the base, fresh tips along the rachis.
+      const hue = 121 - 43 * t + 9 * r(),
+        lum = 21 + 17 * t + 11 * r() + 4 * side;
       const col = (offset) => 'hsl(' + hue + ',29%,' + (lum + offset) + '%)';
-      leaflet(ctx, mid, sy, dx, dy, 4, 6, col(13));
+      leaflet(ctx, mid, sy, dx, dy, 4.6, 6, col(11));
       const count = Math.ceil(Math.abs(dx) * 0.077);
       for (let i = 0; i < count; i++) {
         const q = (i + 0.58) / count;
         const x = mid + dx * q,
           v = sy + dy * q + 17 * q * (1 - q);
         const l = (5 + 14 * (1 - q * q)) * (0.8 + 0.3 * r());
-        leaflet(ctx, x, v, side * l * (0.45 + 0.61 * q), -l, 4.6, -1, col(3 + r() * 14));
-        leaflet(ctx, x, v, side * l * 1.01, l * 0.52, 5.1, 1, col(-r() * 16));
+        // Fold a light-catching edge over a darker underside. Offset
+        // the lower blade so adjacent leaflets do not form a ladder.
+        const tx = side * l * (0.48 + 0.74 * q);
+        leaflet(ctx, x, v, tx, -l, 5.3, -2, col(1 + r() * 10));
+        leaflet(ctx, x, v, tx, -l, 1.35, -0.5, col(24));
+        leaflet(ctx, x - side * 2, v + 1, side * l * 1.09, l * 0.49, 5.5, 1.5, col(-r() * 13));
       }
     }
   }
@@ -63,7 +68,7 @@ function fans(T, shrub, low) {
     for (let i = 0; i <= steps; i++) {
       const t = i / steps,
         d = reach * t ** 1.18;
-      const y = shrub ? t * h * 1.22 : h * (1.84 * t - arch * t * t);
+      const y = shrub ? t * h * 1.22 : h * (1.91 * t - arch * t * t - (0.15 - 0.12 * tall) * t * t * t);
       const w = (shrub ? 0.32 : 0.24 - 0.044 * tall) * h;
       const angle = a + lean * t * t,
         co = Math.cos(angle),
@@ -72,10 +77,11 @@ function fans(T, shrub, low) {
         const sign = (2 * edge) / (stride - 1) - 1;
         const k = pts.length / 3;
         // A raised central spine catches side light while the edges twist.
-        const fold = folded && sign === 0 ? 0.55 * w * Math.sin(t * Math.PI) : 0;
+        const fold = folded && sign === 0 ? 0.41 * w * Math.sin(t * Math.PI) : 0;
         pts.push(co * d - si * w * sign, y + sign * t * twist * w + fold, si * d + co * w * sign);
         uv.push(edge / (stride - 1), t);
-        const v = (0.23 + 1.37 * t) * (0.82 + 0.62 * tall) * (1 + sign * twist * 0.45);
+        const shoulder = shrub ? 1 : 0.79 + 0.36 * Math.sin(Math.PI * t);
+        const v = (0.23 + 1.37 * t) * (0.82 + 0.62 * tall) * (1 + sign * twist * 0.65) * shoulder;
         colors.push(v * (0.94 + 0.16 * t), v, v * (0.91 - 0.1 * t));
         if (i && edge) idx.push(k - stride - 1, k - stride, k - 1, k - 1, k - stride, k);
       }
@@ -209,7 +215,7 @@ export function herbs(T, profile, wind, light, scans = {}) {
     layers = {};
   for (const key of profile.simple ? ['fern'] : ['fern', 'shrub']) {
     const shrub = key === 'shrub';
-    const map = texture(T, profile.card, shrub ? groundCover : frond, scans.grass);
+    const map = texture(T, profile.card, shrub ? groundCover : frond, scans.grass, 1, !profile.mobile);
     if (profile.mobile) map.anisotropy = 1;
     if (shrub) {
       map.repeat.y = -1;
@@ -244,7 +250,7 @@ export function herbs(T, profile, wind, light, scans = {}) {
   const n = Math.ceil(profile.radius ** 2 * profile.debris * 1.45);
   const leaf = new T.PlaneGeometry(1, 1);
   leaf.rotateX(-Math.PI / 2);
-  const patches = texture(T, 256, drifts, scans.leaves);
+  const patches = texture(T, 256, drifts, scans.leaves, 1, !profile.mobile);
   if (profile.mobile) patches.anisotropy = 1;
   const litter = new T.MeshLambertMaterial({ map: patches, alphaTest: 0.38 });
   litter.onBeforeCompile = (shader) => {
@@ -324,9 +330,9 @@ export function roots(T, scene, trees, field, profile, bark, light) {
     float shoulder=1.-4.*abs(fract(vMapUv.x+.25)-.5);
     float nap=barkPatch.a+.87*(speck.a-.5)+.091*shoulder+.16*(speck.g-.22);
     float moss=smoothstep(.395,.683,nap);
-    float lichen=smoothstep(.67,.865,speck.a+.43*(barkPatch.a-.5));
-    float fleck=.28+4.12*speck.g;
-    vec3 mossColor=mix(vec3(.099,.165,.059),vec3(.384,.419,.291),lichen)*fleck;
+    float lichen=smoothstep(.631,.82,speck.a+.65*(barkPatch.a-.5));
+    float fleck=.25+4.84*speck.g;
+    vec3 mossColor=mix(vec3(.112,.174,.069),vec3(.364,.412,.318),lichen)*fleck;
     // Fine stippling and growth bands follow the curved cap.
     float band=abs(fract(13.*vMapUv.y+.32*barkPatch.a)-.5);
     float shell=.29+1.14*band+.69*speck.g;

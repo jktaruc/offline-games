@@ -1,7 +1,8 @@
 import { skylight, canopyLight, stableShadows } from './skylight.js';
 import { random, moisture, moistureGrid, bladeFade } from './field.js';
 import { leafBed } from './litter.js';
-import { lattice, surfaceMap } from './surface.js';
+export { linearTile } from './surface.js';
+import { lattice, surfaceMap, linearTile } from './surface.js';
 
 function forestFloor(T, profile, scan) {
   const n = lattice(823),
@@ -26,8 +27,8 @@ function forestFloor(T, profile, scan) {
       // penumbra. The deformation itself tiles across the map edges.
       const x = u + 0.073 * (n(u, v, 5, 7) - 0.5),
         y = v + 0.05 * (n(u, v, 9, 6) - 0.5);
-      const window = 0.52 * n(x, y, 4, 6) + 0.24 * n(x, y, 13, 21);
-      const edges = 0.17 * n(x, y, 45, 57) + 0.07 * n(u, v, 111, 133);
+      const window = 0.51 * n(x, y, 4, 6) + 0.24 * n(x, y, 13, 21);
+      const edges = 0.18 * n(x, y, 45, 57) + 0.07 * n(u, v, 111, 133);
       data[k + 3] = 255 * (window + edges);
     },
   );
@@ -93,24 +94,6 @@ function turf(T, profile, scan) {
   );
   map.anisotropy = profile.mobile ? 1 : 2;
   return map;
-}
-
-// Ground uses linear RGBA8 with hardware filtering. Decode once while the
-// generated tiles are still on the CPU. Leave the skylight in alpha alone.
-// Round to nearest, so the maximum linear error is half a byte.
-export function linearTile(T, tile) {
-  const bytes = tile.image.data,
-    lut = new Uint8ClampedArray(256);
-  for (let i = 0; i < 256; i++) {
-    const s = i / 255;
-    lut[i] = 255 * (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4);
-  }
-  for (let i = 0; i < bytes.length; i += 4) {
-    bytes[i] = lut[bytes[i]];
-    bytes[i + 1] = lut[bytes[i + 1]];
-    bytes[i + 2] = lut[bytes[i + 2]];
-  }
-  tile.colorSpace = T.NoColorSpace;
 }
 
 // Only the broad patches of open ground are interpolated. Keep
@@ -353,8 +336,8 @@ export function groundLight(T, map, materials, profile, scans = {}) {
           vec3 turf=diffuseColor.rgb*mix(vec3(.58,.62,.73),vec3(1.04,1.08,.94),mottling);
           diffuseColor.rgb=mix(diffuseColor.rgb,turf,meadow);
           diffuseColor.rgb=mix(diffuseColor.rgb,floorTile.rgb*vec3(1.11,1.045,1.06),duff);
-          vec3 shade=mix(vec3(.84,.88,.96),vec3(.251,.358,.485),rvSky.w);
-          vec3 sky=mix(shade,vec3(5.93,5.55,4.05)*rvWarmth,gaps);
+          vec3 shade=mix(vec3(.84,.88,.96),vec3(.238,.332,.463),rvSky.w);
+          vec3 sky=mix(shade,vec3(5.76,5.22,3.65)*rvWarmth,gaps);
           diffuseColor.rgb*=mix(vec3(1.),sky,smoothstep(.0,.59,cover));
           // Scattered daylight reaches the soil through shaded gaps too.
           diffuseColor.rgb+=floorTile.rgb*vec3(.143,.164,.18)*(duff*rvSky.w);

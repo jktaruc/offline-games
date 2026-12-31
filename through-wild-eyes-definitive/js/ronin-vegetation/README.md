@@ -25,6 +25,32 @@ Open `http://localhost:8773/through-wild-eyes-vegetation/?q=medium&autostart=1&s
 
 Candidate counts are upper sampling rates before habitat rejection. Actual density varies. Low uses simpler wind, smaller grass clumps and ferns, and omits separate stick, stone and shrub batches. Medium adds those batches and travelling wind. High and Ultra use the full gust amplitude. The host's dynamic pixel ratio also scales the ground radius on Low and Medium down to 60%. The close ground layer switches off in aerial view and above 25 m. Trees and terrain remain visible. The existing WebGL 2 renderer and labelled 2D fallback are unchanged.
 
+## Phase 20 light, cutouts and shadow submission
+
+The art pass changes the painted shapes, grass pigments, fern curvature, leaf litter, lichen and light response in the existing maps and materials. Small clumps mirror both fans together using a stable site coordinate. All presets retain their tree sites, grass distances, shadow resolution, wind and postprocessing budgets. No additional runtime files, downloads or texture units are required. All new artwork is procedural and uses the same credited scan sources.
+
+### High and Ultra
+
+- `texture(T, size, paint, grain, columns, linear)` in `foliage.js` defaults to the existing sRGB canvas path. For High and Ultra, it reuses the temporary canvas readback buffer as linear RGBA8 with the same orientation, mip filter and anisotropy. `surface.js` converts RGB through a 256-entry lookup and keeps alpha unchanged. The same conversion applies to bark. Existing imports from `ground.js` still work. Quantisation rounds linear channels to the nearest byte, which can lose some precision in very deep shade.
+- `tintGutters(image)` gives fully transparent pixels a muted version of the opaque leaf colour. Each square in the paired spray atlas gets its own colour. This limits dark fringes under minification without changing the cutout threshold. Low and Medium keep their existing storage and filtering path.
+- The host may pass its existing directional light to `canopy.update(camera, sun)`. This is the sole adapter change. The sun predicts the light volume during a complete LOD upload. A missing light disables the prediction. Wind still runs in the colour shader. The standard Three.js shadow material draws the original positions.
+- `casterPrefix(T, mesh)` in `visibility.js` expects an opaque or alpha-tested, matrix-only park batch with ordinary rotation and scale. Do not use it for persistent instance IDs, per-instance attributes, shears, sorted transparency or displaced depth shaders. The park rewrites every populated matrix on a version change. Call `refresh(predictedFrustum)` only after such a rewrite and before the host uploads the populated range. Each batch reuses its own swap list. No second GPU buffer is allocated.
+- A shadow draw checks the trailing instance bounds against the actual orthographic camera, including a 25 cm margin. It stops on the first possible caster. A wrong prediction therefore retains extra work. The normal hook restores the full count after every shadow draw. Other passes and unfamiliar depth cameras retain the full list. On disposal, restore the previous hooks and undo swaps only if the host has not already written a newer stand.
+
+### Reproducing the checks
+
+Run the following at the repository root with Playwright, Chromium and the isolated vegetation fixture on the indicated local port. Choose a writable output directory for `SHOTS`.
+
+```sh
+node tests/through-wild-eyes-definitive/vegetation-casters.mjs
+for q in high ultra; do
+  RONIN_URL=http://localhost:8773 QUALITY=$q RESEED_RESIDENTS=1 SHADOW_PIXELS=1 \
+    node tests/through-wild-eyes-definitive/vegetation.cjs final
+done
+```
+
+The first check sweeps a moving light, including off-camera casters and stale predictions. It checks cleanup, atlas boundaries and coverage. The browser test compares every RGBA byte from the same frozen view with the shadow restriction active and bypassed. It also checks GL status and restores the instance counts. This isolates the optimisation from intentional art changes between releases.
+
 ## Phase 19 tree visibility and light
 
 Low uses the same tree sites, distance bands and wind as the park. With shadows off, a second visibility check can omit the high crown above a low camera while keeping its trunk. It runs only on populated near and middle distance batches. It leaves impostors, shadow casters and the gameplay tree list alone.

@@ -240,3 +240,101 @@ export function lowStand(T, mesh, leaves) {
     },
   };
 }
+
+// The park writes a complete stand every LOD update. Group likely casters
+// first in the same instance buffer, then recheck the tail at draw time
+// against the actual shadow camera. A stale prediction only costs work.
+// The colour pass and GTAO always receive the full set.
+export function casterPrefix(T, mesh) {
+  const geo = mesh.geometry;
+  if (
+    !mesh.castShadow ||
+    mesh.instanceColor ||
+    mesh.customDepthMaterial ||
+    Object.values(geo.attributes).some((a) => a.isInstancedBufferAttribute)
+  )
+    return null;
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  const local = geo.boundingSphere;
+  if (!local || !Number.isFinite(local.radius)) return null;
+  const before = mesh.onBeforeShadow,
+    after = mesh.onAfterShadow;
+  const frustum = new T.Frustum(),
+    clip = new T.Matrix4(),
+    instance = new T.Matrix4();
+  const ball = new T.Sphere(),
+    buffer = mesh.instanceMatrix;
+  let pairs = new Uint32Array(0),
+    swaps = 0,
+    saved = -1;
+  function exchange(i, j) {
+    const data = buffer.array;
+    for (let k = 0; k < 16; k++) {
+      const a = i * 16 + k,
+        b = j * 16 + k,
+        x = data[a];
+      data[a] = data[b];
+      data[b] = x;
+    }
+  }
+  function inside(i) {
+    mesh.getMatrixAt(i, instance);
+    instance.premultiply(mesh.matrixWorld);
+    ball.copy(local).applyMatrix4(instance);
+    // Three's standard depth shader uses the unbent source positions.
+    // Include a small guard for the projected edges of a shadow texel.
+    ball.radius += 0.25;
+    return frustum.intersectsSphere(ball);
+  }
+  mesh.onBeforeShadow = function (renderer, object, view, camera, geometry, material, group) {
+    before.call(this, renderer, object, view, camera, geometry, material, group);
+    if (
+      !camera?.isOrthographicCamera ||
+      !material?.isMeshDepthMaterial ||
+      this.customDepthMaterial ||
+      this.geometry !== geo
+    )
+      return;
+    frustum.setFromProjectionMatrix(
+      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    saved = this.count;
+    while (this.count && !inside(this.count - 1)) this.count--;
+  };
+  mesh.onAfterShadow = function (...args) {
+    if (saved !== -1) this.count = saved;
+    saved = -1;
+    after.apply(this, args);
+  };
+  return {
+    refresh(prediction) {
+      swaps = 0;
+      if (!prediction || mesh.count < 2) return;
+      frustum.copy(prediction);
+      if (pairs.length < mesh.count) pairs = new Uint32Array(Math.max(8, mesh.count, pairs.length * 2));
+      let first = 0,
+        last = mesh.count - 1;
+      while (first < last) {
+        if (inside(first)) {
+          first++;
+          continue;
+        }
+        if (!inside(last)) {
+          last--;
+          continue;
+        }
+        pairs[swaps++] = first;
+        pairs[swaps++] = last;
+        exchange(first++, last--);
+      }
+    },
+    dispose(restoreOrder) {
+      mesh.onBeforeShadow = before;
+      mesh.onAfterShadow = after;
+      if (restoreOrder && swaps) {
+        for (let i = swaps - 2; i >= 0; i -= 2) exchange(pairs[i], pairs[i + 1]);
+        buffer.needsUpdate = true;
+      }
+    },
+  };
+}

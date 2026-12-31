@@ -1,14 +1,14 @@
-import { lowStand } from './visibility.js';
+import { lowStand, casterPrefix } from './visibility.js';
 import { gumLaterals } from './laterals.js';
 import { atlasBounds, thinSprays, sprayUV } from './crowns.js';
 import { frames } from './ridge.js';
 import { woodlandAir, lightPatch, skipSolidCards, stableShadows } from './skylight.js';
 import { random, SPECIES } from './field.js';
-import { lattice, surfaceMap } from './surface.js';
+import { lattice, surfaceMap, linearTile, tintGutters } from './surface.js';
 import { gust } from './grass.js';
 
 // Authored botanical silhouettes. Canvas art and mip levels are created once.
-export function texture(T, size, paint, grain, columns = 1) {
+export function texture(T, size, paint, grain, columns = 1, linear = false) {
   const c = document.createElement('canvas');
   c.width = size * columns;
   c.height = size;
@@ -22,8 +22,21 @@ export function texture(T, size, paint, grain, columns = 1) {
     ctx.globalAlpha = 0.21;
     ctx.drawImage(grain, 0, 0, 512 * columns, 512);
   }
-  const map = new T.CanvasTexture(c);
-  map.colorSpace = T.SRGBColorSpace;
+  let map;
+  if (linear) {
+    // Reuse the canvas readback's RGBA storage. A canvas round trip via
+    // putImageData would premultiply small alpha values a second time.
+    const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
+    map = new T.DataTexture(new Uint8Array(pixels.buffer), c.width, c.height);
+    linearTile(T, map);
+    tintGutters(map.image);
+    map.flipY = true;
+    map.magFilter = T.LinearFilter;
+    map.needsUpdate = true;
+  } else {
+    map = new T.CanvasTexture(c);
+    map.colorSpace = T.SRGBColorSpace;
+  }
   map.generateMipmaps = true;
   map.minFilter = T.LinearMipmapLinearFilter;
   map.anisotropy = 2;
@@ -166,6 +179,7 @@ function canopyTexture(T, profile, shape, seed, grain, paired) {
     },
     grain,
     paired ? 2 : 1,
+    !profile.mobile,
   );
 }
 
@@ -217,7 +231,7 @@ function grain(T, profile, scan) {
       const crack = Math.max(0, 1 - Math.abs(edge) * 19);
       const lip = Math.max(0, 1 - Math.abs(edge - 0.073) * 17);
       const value =
-        63 + 87 * plate + 81 * fibre + 69 * (vein - 0.5) - crack * 83 + lip * 42 + 67 * (r() - 0.5);
+        58 + 91 * plate + 91 * fibre + 82 * (vein - 0.5) - crack * 89 + lip * 49 + 77 * (r() - 0.5);
       // Preserve patches of smooth bark beside fibrous ridges.
       const ridges = scan ? (data[k] + data[k + 1]) * 0.5 - 80 : 0;
       const flecks = ridges * (0.53 + 0.39 * plate);
@@ -231,6 +245,7 @@ function grain(T, profile, scan) {
 
 export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge) {
   const bark = grain(T, profile, trees.meshes[2]?.[0]?.bark.material.map?.image);
+  if (!profile.mobile) linearTile(T, bark);
   bark.wrapS = bark.wrapT = T.RepeatWrapping;
   const owned = [bark],
     restore = [];
@@ -380,7 +395,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       float crownY=level+above*spread*((ridge-.5)*.28+position.x*(seed.y-.5)*.49*top);
       float lightSide=dot(rt,rvSun)*position.x;
       // Give clustered crowns a cool lower skirt and a warm shoulder.
-      float light=.32+.84*height+.21*seed.x+1.02*lightSide;
+      float light=.34+.81*height+.25*seed.x+.94*lightSide;
       rvLight.a=rvDepth(range);
       rvLight.rgb=mix(vec3(.51,.76,1.04),vec3(1.02,1.06,.74),seed.y)*(light*(1.-rvLight.a));
       vec3 wp = ctr + rt * crownX * scl.x`,
@@ -450,11 +465,13 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
           prior = mesh.frustumCulled,
           bounds = mesh.boundingSphere;
         const stand = narrow && lowStand(T, mesh, mesh === leaves);
-        batches.push({ mesh, enabled, stand });
+        const casters = !profile.mobile && casterPrefix(T, mesh);
+        batches.push({ mesh, enabled, stand, casters });
         mesh.frustumCulled = true;
         mesh.boundingSphere = new T.Sphere();
         restore.push(() => {
           if (stand && last === trees.impCell.version) stand.restore();
+          if (casters) casters.dispose(last === trees.impCell.version);
           if (profile.simple) mesh.visible = enabled;
           mesh.frustumCulled = prior;
           mesh.boundingSphere = bounds;
@@ -474,7 +491,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
   const turn = Math.cos((24 * Math.PI) / 360); // half-angle for quaternion dot
   let last = -1;
   let aspect;
-  function update(camera) {
+  function update(camera, sun) {
     if (last === trees.impCell.version) {
       if (
         !camera ||
@@ -493,7 +510,16 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
     last = trees.impCell.version;
     updateRange(trees.impCell, trees.imp.count);
     updateRange(trees.imp.instanceMatrix, trees.imp.count);
-    for (const { mesh, enabled } of batches) {
+    // Predict the new footprint before uploading the stand, even on
+    // the first frame after a camera cut. No host matrix is changed.
+    const shadow = sun?.shadow?.camera;
+    const predict = !profile.mobile && sun?.castShadow && shadow?.isOrthographicCamera;
+    if (predict) {
+      lens.lookAt(sun.position, sun.target.position, shadow.up).setPosition(sun.position).invert();
+      frustum.setFromProjectionMatrix(lens.premultiply(shadow.projectionMatrix));
+    }
+    for (const { mesh, enabled, casters } of batches) {
+      if (casters) casters.refresh(predict ? frustum : null);
       // An empty InstancedMesh can still enter Three's render list, bind
       // its program and upload unused geometry. Recheck at every LOD
       // refresh, including forced camera cuts, and restore on teardown.

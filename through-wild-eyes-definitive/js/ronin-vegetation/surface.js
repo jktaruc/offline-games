@@ -45,3 +45,59 @@ export function surfaceMap(T, size, paint, sample) {
   map.needsUpdate = true;
   return map;
 }
+
+// Ground and cutouts use linear RGBA8 with hardware filtering. Decode once while the
+// generated tiles are still on the CPU. Leave the skylight in alpha alone.
+// Round to nearest, so the maximum linear error is half a byte.
+export function linearTile(T, tile) {
+  const bytes = tile.image.data,
+    lut = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++) {
+    const s = i / 255;
+    lut[i] = 255 * (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4);
+  }
+  for (let i = 0; i < bytes.length; i += 4) {
+    bytes[i] = lut[bytes[i]];
+    bytes[i + 1] = lut[bytes[i + 1]];
+    bytes[i + 2] = lut[bytes[i + 2]];
+  }
+  tile.colorSpace = T.NoColorSpace;
+}
+
+// A transparent canvas texel reads back as black. Leave coverage alone
+// but carry some of the spray's own diffuse colour into the gutters so
+// distant mip levels don't surround partially covered leaves with soot.
+export function tintGutters(image) {
+  const { data, width, height } = image;
+  const half = width === 2 * height ? height : width;
+  for (let start = 0; start < width; start += half) {
+    let red = 0,
+      green = 0,
+      blue = 0,
+      n = 0;
+    for (let y = 0; y < height; y++) {
+      const first = (width * y + start) * 4;
+      for (let i = first; i < first + half * 4; i += 4) {
+        if (data[i + 3] < 192) continue;
+        red += data[i];
+        green += data[i + 1];
+        blue += data[i + 2];
+        n++;
+      }
+    }
+    if (!n) continue;
+    const scale = 0.62 / n;
+    red = Math.round(red * scale);
+    green = Math.round(green * scale);
+    blue = Math.round(blue * scale);
+    for (let y = 0; y < height; y++) {
+      const first = (width * y + start) * 4;
+      for (let i = first; i < first + half * 4; i += 4) {
+        if (data[i + 3] !== 0) continue;
+        data[i] = red;
+        data[i + 1] = green;
+        data[i + 2] = blue;
+      }
+    }
+  }
+}

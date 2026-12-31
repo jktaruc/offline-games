@@ -62,17 +62,25 @@ function grassFan(ctx, x, size, lean, r) {
   for (let j = 0; j < 22; j++) {
     const side = r() * 2 - 1;
     const base = x + side * 7.5 * size;
-    const high = size * (105 + r() * 116);
-    const sweep = side * (37 + 48 * r()) + lean;
+    const high = size * (83 + r() * 138);
+    const sweep = side * (44 + 52 * r()) + lean;
     const y = 256 - high * (1 - 0.68 * side * side);
-    const width = (0.78 + 0.88 * r()) * size;
-    draw(
-      [base, 256],
-      [base + (0.07 + 0.52 * r()) * sweep, 256 - high * (0.93 + 0.24 * r())],
-      [x + sweep * size, y],
-      width,
-      142 + Math.floor(113 * r()),
-    );
+    const width = (0.61 + 1.1 * r()) * size;
+    // Older blades curve away from the clump. A fine seam on one
+    // side catches the light without adding a second texture sample.
+    const shoulder = base + (0.06 + 0.49 * r()) * sweep;
+    const lift = 256 - high * (0.89 + 0.34 * r());
+    const point = x + sweep * size;
+    const value = 113 + Math.floor(132 * r());
+    draw([base, 256], [shoulder, lift], [point, y], width, value);
+    if (j % 3 !== 1)
+      draw(
+        [base - 0.42 * width, 256],
+        [shoulder - 0.6 * width, lift],
+        [point, y],
+        width * 0.34,
+        Math.min(255, value + 65),
+      );
   }
   if (size < 0.99) return;
   const tx = x + lean * 1.8;
@@ -158,7 +166,7 @@ function blades(T, kind, n, segments) {
       s = Math.sin(a),
       c = Math.cos(a);
     const len = 0.66 + 0.56 * r(),
-      arc = kind === 'sedge' ? 0.12 + r() * 0.32 : 0.32 + 0.77 * r();
+      arc = kind === 'sedge' ? 0.12 + r() * 0.32 : 0.37 + 0.8 * r();
     const width = (kind === 'sedge' ? 0.018 : 0.016) * (0.65 + 0.73 * r()) * (segments === 2 ? 1.35 : 1);
     const spread = r() * (kind === 'blade' ? 0.66 : 0.23);
     const hue = 0.58 + 0.63 * r();
@@ -225,6 +233,8 @@ export function grassLayers(T, profile, wind, light) {
       .replace(
         '#include <project_vertex>',
         `
+      // Mirror the two fans together, keyed to the site across LODs.
+      if(uv.x>=0. && fract(.38*base.x+.17*base.z)>.5)vMapUv.x=1.-vMapUv.x;
       float distanceXZ=distance(cameraPosition.xz,base.xz);
       if(uv.x<0.) transformed*=1.-smoothstep(${bladeFade.start},${bladeFade.end},distanceXZ/${profile.near.toFixed(1)});
       // Fade every draw, including between the host's 60 cm scatter updates.
@@ -380,9 +390,13 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     const tone = a.dry ? (layer === 'litter' ? 'faded' : 'dry') : a.layer;
     colour.setHex(colours[tone]).multiplyScalar((0.78 + 0.39 * a.lod) * (1 - 0.33 * a.shade));
     if (tuft || layer === 'blade') {
+      // Warmer stalks among cool, shaded clumps. Keep the tint
+      // constant as an individual tuft changes representation.
+      colour.r *= 0.81 + 0.31 * a.lod;
+      colour.b *= 0.98 + 0.25 * a.shade;
       // Reduce contrast as the clumps give way to the matching turf.
       colour.multiplyScalar(
-        (0.76 + 0.33 * a.lod) * (1 - 0.32 * clamp((d - profile.near * 0.65) / profile.near)),
+        (0.76 + 0.34 * a.lod) * (1 - 0.32 * clamp((d - profile.near * 0.65) / profile.near)),
       );
     }
     if (layer === 'fern') {

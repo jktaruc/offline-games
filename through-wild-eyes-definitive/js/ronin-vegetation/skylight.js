@@ -10,7 +10,7 @@ vec2 rvGlade(vec3 p) {
 }
 float rvOpening(float coverage) {
   // A broad penumbra surrounds smaller pools of direct sun.
-  float edge=smoothstep(.407,.707,coverage);
+  float edge=smoothstep(.432,.702,coverage);
   return edge*(.26+.74*edge)*rvSky.w;
 }`;
 
@@ -81,8 +81,8 @@ export function lightPatch(shader, light, kind) {
       `
       float shaft=rvOpening(texture2D(rvOpenings,rvPoint).a);
       float canopy=${kind === 'wood' ? '1.-smoothstep(2.4,9.,vWood.y)' : '1.'};
-      vec3 ambient=mix(vec3(1.),vec3(.34,.48,.65),rvSky.w);
-      outgoingLight*=mix(vec3(1.),mix(ambient,vec3(3.68,3.42,2.37)*rvWarmth,shaft),canopy);
+      vec3 ambient=mix(vec3(1.),vec3(.32,.46,.64),rvSky.w);
+      outgoingLight*=mix(vec3(1.),mix(ambient,vec3(3.86,3.6,2.37)*rvWarmth,shaft),canopy);
       ${foliage ? `outgoingLight+=diffuseColor.rgb*vec3(.96,.97,.39)*shaft+diffuseColor.rgb*vec3(.058,.103,.132)*rvSky.w;` : ''}
       #include <opaque_fragment>`,
     );

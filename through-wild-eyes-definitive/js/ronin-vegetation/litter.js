@@ -5,9 +5,9 @@ import { random } from './field.js';
 function blade(ctx, x, y, length, angle, seed, detail) {
   const r = random(seed);
   const bend = (r() - 0.5) * 0.69;
-  const width = 0.05 + r() * 0.081;
-  const hue = 12 + r() * 25,
-    light = (detail ? 44 : 35) + r() * 25;
+  const width = 0.049 + r() * 0.114;
+  const hue = 9 + r() * 28,
+    light = (detail ? 44 : 32) + r() * 29;
   const rib = (t) => t * (1 - t) * (bend * 3 + 0.29 * (t - 0.4));
   const side = (t) => Math.sin(t * Math.PI) * (1.25 - 0.48 * t) * width;
   const colour = (offset) => `hsl(${hue},${17 + r() * 21}%,${light + offset}%)`;
@@ -57,7 +57,7 @@ function blade(ctx, x, y, length, angle, seed, detail) {
       }
     }
   }
-  ctx.lineWidth = detail ? 0.014 : 0.021;
+  ctx.lineWidth = detail ? 0.011 : 0.013;
   ctx.strokeStyle = 'rgba(251,222,174,.66)';
   ctx.stroke();
   if (detail) {
@@ -80,7 +80,7 @@ export function leafBed(ctx, scan) {
   if (scan) {
     // Keep the soil scan visible without letting its cold highlights
     // overpower the folded ochre leaves in the top layer.
-    ctx.globalAlpha = 0.69;
+    ctx.globalAlpha = 0.54;
     ctx.drawImage(scan, 0, 0, 512, 512);
     ctx.globalAlpha = 1;
   }
@@ -89,7 +89,7 @@ export function leafBed(ctx, scan) {
       y = r() * 512,
       angle = r() * Math.PI * 2;
     const twig = i % 8 === 0;
-    const len = twig ? 18 + r() * 42 : 11 + r() * 39;
+    const len = twig ? 19 + r() * 46 : 14 + r() * 43;
     const margin = len * 0.72;
     for (const u of x < margin ? [x, x + 512] : x > 512 - margin ? [x, x - 512] : [x])
       for (const v of y < margin ? [y, y + 512] : y > 512 - margin ? [y, y - 512] : [y]) {
