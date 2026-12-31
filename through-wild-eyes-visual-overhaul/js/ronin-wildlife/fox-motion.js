@@ -1,5 +1,5 @@
-import { clawProfile } from './fox-limb.js?v=cef81f33b3';
-import { stride } from './contact.js?v=cef81f33b3';
+import { clawProfile } from './fox-limb.js?v=1077db931b';
+import { stride } from './contact.js?v=1077db931b';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
@@ -29,7 +29,10 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     nextBlink = 2.1 + offset,
     nextGroom = 6 + offset,
     look = 0,
-    twitch = 0;
+    twitch = -2,
+    voice = 0,
+    release = 0,
+    wasHanging = false;
   const state = new Float32Array(18);
   let claws=null;
   function apply(frame,profile=null) {
@@ -45,7 +48,17 @@ export function foxMotion(root, spine, head, young, expression, bend) {
       fly = mode === 'fly';
     root.visible = !first;
     const goal = fly ? s.flip || 0 : 1;
-    folded += max(-dt * 2.85, min(dt * 3.9, goal - folded));
+    // Drop clear of the roost before extending. Begin the first power
+    // stroke from a high wrist regardless of how long we hung there.
+    if (fly && wasHanging && folded > .95) {
+      release = .055;
+      phase = -1.98;
+    }
+    wasHanging = hang;
+    if (!fly || goal) release = 0;
+    const unfolding = max(0, dt - release);
+    release = max(0, release - dt);
+    folded += max(-unfolding * 3.25, min(dt * 3.9, goal - folded));
     const f = smooth(folded),
       air = 1 - f;
     walking = damp(walking, +(mode === 'ground' || mode === 'climb'), 14, dt);
@@ -58,7 +71,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     step += ((speed || 0) * dt) / 0.128;
     // Drag rises as the wrist flexes on recovery. Cruise is about 2.8 Hz.
     const hz = min(3.45, 2.8 + ((s.speed || 6.7) - 6.7) * 0.047);
-    phase += (young ? 1.1 : 1) * (5 + (2 * PI * hz - 5) * power) * dt;
+    phase += (young ? 1.1 : 1) * (5 + (2 * PI * hz - 5) * power) * unfolding;
     const stroke = power * smooth(air),
       beat = stroke * sin(phase);
     const bank = s.roll || 0,
@@ -69,7 +82,9 @@ export function foxMotion(root, spine, head, young, expression, bend) {
       nextLook = t + 1.3 + rand() * 3.7;
     }
     if (t > nextBlink + 0.12) nextBlink = t + 1.7 + rand() * 4.9;
-    const quiet = hang && !s.chew && Math.abs(s.look || 0) < 0.15;
+    const quiet = hang && !s.chew && !s.call && Math.abs(s.look || 0) < .15;
+    voice = damp(voice, s.chew ? 0 : min(1,s.call || 0), s.call ? 17 : 10, dt);
+    if (voice < .0001) voice = 0;
     if (!quiet) nextGroom = t + 5 + offset;
     if (t > nextGroom + 2.2) nextGroom = t + 8 + rand() * 17;
     // Brief daytime rest bouts, interrupted by handling food, a call or a threat.
@@ -97,7 +112,10 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     const scan = attention + 0.58 * (s.look || 0);
     const present = meal * suspended;
     const nose = (1 - wrapped) * suspended * (1 - groom) * (1 - meal);
-    const sniff = sin(1.7 * t + offset) * cos(0.61 * t + offset);
+    // Short paired sniffs following a change of gaze, then a still nose.
+    const since = max(0, t - twitch);
+    const sniff = sin(PI*min(1,since/1.08))**2 * (.62 + .38*cos(13*since));
+    const vocal = voice * (.73 + .27*sin(21*t));
     slope = damp(slope, grip ? max(-0.74, min(0.74, grip.slope)) : 0, 16, dt);
     heading = damp(heading, grip ? grip.heading : 0, 14, dt);
     radius = damp(radius, grip ? min(0.045, max(0.012, grip.radius)) : 0.02, 14, dt);
@@ -129,13 +147,13 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     );
     head.rotation.set(
       -0.022 -
-        1.34 * suspended - .83 * wrapped - 0.26 * nose * sniff +
+        1.18 * suspended - .99 * wrapped - nose * (.29 * sniff + .22 * vocal) +
         0.16 * floor -
         0.32 * meal -
         0.09 * meal * nibble -
         (0.42 + 0.09 * sin(13 * t)) * groom,
       .47 * wrapped + scan * (1 - wrapped) * (1 - groom) * (1 - present) + 0.82 * groom - 0.22 * present + 0.16 * bank * air,
-      (0.084 * cos(t * 2.4) - 0.53 * scan) * suspended - 0.24 * groom - 0.38 * bank * air,
+      (.036 * breath - .53 * scan) * suspended * (1-wrapped) - .24 * groom - .58 * bank * air,
       'YXZ',
     );
 
@@ -156,8 +174,9 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     state[11] = air * (s.flare || 0) - suspended * wrapped;
     state[12] = air * max(0, -pitch);
     state[13] = min(1-.96*wrapped, Math.abs(t - nextBlink) * 13);
-    state[14] = max(0, 1 - 4 * Math.abs(t - twitch - 0.15));
-    state[15] = (0.65 + 0.35 * nibble) * meal + 0.44 * groom * nibble;
+    // Signed pinna channel chooses the leading ear without adding tour data.
+    state[14] = (scan < 0 ? -1 : 1) * (1-wrapped) * max(0,1-5*Math.abs(since-.19));
+    state[15] = min(1, (0.65 + 0.35*nibble)*meal + .44*groom*nibble + vocal);
     state[16] = breath;
     state[17] = min(1, (s.wind || 0) * 0.18 + air * 0.68) * (0.58 + 0.42 * sin(t * 9 + beat));
     apply(state,clawProfile(grip,s.step));

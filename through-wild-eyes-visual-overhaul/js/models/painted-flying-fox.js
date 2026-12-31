@@ -1,6 +1,6 @@
-import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=cef81f33b3";
-import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=cef81f33b3";
-import { wildlifeMesh } from "./coat.js?v=cef81f33b3";
+import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=1077db931b";
+import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=1077db931b";
+import { wildlifeMesh } from "./coat.js?v=1077db931b";
 // The skull is lofted along its long axis. The extra rings around the nose,
 // brow and jaws keep the profile and reveal a narrow snout in front view.
 function foxFace(kit, head, young, companion) {
@@ -307,14 +307,18 @@ function foxWing(kit, spine, s, companion) {
     }
     if (!changed) return;
     const wrap = max(0, -brake), flare = max(0, brake);
-    const recovery = stroke * max(0, cos(phase));
+    // The metacarpals trail the forearm on the upstroke. Change
+    // incidence progressively towards the tips, unloading on recovery.
+    const recovery = stroke * max(0,cos(phase-.24));
+    const twist = .012*stroke*cos(phase-.48) + .024*recovery - .012*flare;
+    const load = .007 + .012*stroke*max(0,-cos(phase)) + .006*flare;
     const shoulder = 0.12 + 0.78 * beat + s * bank * 0.093 + 0.26 * flare;
-    const hand = shoulder - 0.16 + 0.49 * stroke * sin(phase - 0.96) - 0.45 * recovery;
+    const hand = shoulder - 0.16 + .54 * stroke * sin(phase - 1.04) - .52 * recovery;
     const cx = cos(shoulder),
       cy = sin(shoulder),
       wx = cos(hand),
       wy = sin(hand);
-    const sweep = 0.24 * recovery + 0.26 * dive - 0.11 * flare;
+    const sweep = .43 * recovery + .26 * dive - .11 * flare;
     // Rotation about the wrist preserves projected length on recovery.
     // Load acts between the ribs. The leading edge and digits stay attached.
     const cs = cos(sweep), ss = sin(sweep);
@@ -337,19 +341,21 @@ function foxWing(kit, spine, s, companion) {
     const az = ankle.z - 0.048;
     const plant = (0.065 + walkAnchor[4]) / walkAnchor[7];
     for (let j = 0, i = 0; j < count; j++, i += 10) {
+      const u = data[i + 8], t = data[i + 9];
       const h = data[i] - 0.021,
-        camber = data[i + 1] + pressure * sail[j],
         foot = data[i + 6],
         wrist = data[i + 7];
       // Distribute the change of tangent over 6 cm on either side of the wrist.
       const k = min(1, max(0, (h - 0.184) / 0.12));
+      // Same coordinates on the rods and web. The taper goes to zero
+      // where both edges meet at the last fingertip.
+      const chord = u*(1-u)*4;
+      const camber = data[i+1] + pressure*sail[j] + chord*t*(4*(1-t)*load + k*twist);
       const outer = h > 0.304 ? h - 0.244 : 0.06 * k * k;
       const inner = h - outer;
       const x = 0.021 + inner * cx + outer * cs * wx - camber * (cy + (wy - cy) * k);
       const y = 0.011 + inner * cy + outer * cs * wy + camber * (cx + (wx - cx) * k);
       const z = data[i + 2] + ss * outer;
-      const u = data[i + 8],
-        t = data[i + 9];
       const open = walk * (1 - t) * (1 - u ** 4);
       // Unwrap the pleats with the wrist. The leading and trailing roots
       // stay on the shoulder and ankle, including on an inclined support.
@@ -481,12 +487,12 @@ function faceControls(head, lids, spine, material, companion) {
     lids(blink);
     mantle.scale.set(1 + 0.013 * breath, 1 + 0.021 * breath, 1);
     if (!previous && !ear && !jaw) return;
-    previous = ear + jaw;
+    previous = ear || jaw;
     for (const [i, x, y, z, e, j] of weights) {
-      const flick = e * ear * (x > 0 ? 1 : -0.36);
+      const flick = e * Math.abs(ear) * (x*ear > 0 ? 1 : .28);
       p.setXYZ(
         i,
-        x + 0.005 * flick,
+        x + (x > 0 ? .005 : -.005) * flick,
         y - 0.003 * flick - 0.0055 * j * jaw,
         z + 0.01 * flick + 0.001 * j * jaw,
       );

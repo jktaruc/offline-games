@@ -1,7 +1,7 @@
 // Story chapters (the first 5–10 minutes for each species) and the Survival mode rules.
 // Steps run in order, but the flags they check are recorded from the start, so doing things early still counts.
 // Each step can name a target for the guidance arrow.
-import { CAMP } from './ambient.js?v=cef81f33b3';
+import { CAMP } from './ambient.js?v=1077db931b';
 
 export const STORIES = {
   cockatoo: {

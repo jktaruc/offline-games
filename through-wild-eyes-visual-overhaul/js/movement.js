@@ -1,6 +1,6 @@
-import { observer } from './ronin-wildlife/stance.js?v=cef81f33b3';
-import { footSupport } from './ronin-wildlife/contact.js?v=cef81f33b3';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=cef81f33b3';
+import { observer } from './ronin-wildlife/stance.js?v=1077db931b';
+import { footSupport } from './ronin-wildlife/contact.js?v=1077db931b';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=1077db931b';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -696,7 +696,7 @@ export class Animal {
     if (sp === 'cockatoo') {
       const rest = this.state === 'perch' || this.state === 'ground';
       m.root.rotation.set(0, this.yaw, 0);
-      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, rest, step, hop:this.hop ? Math.sin(Math.PI*this.hop.t) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? gaze * 0.6 : 0 });
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, speed: this.speed, rest, step, hop:this.hop ? Math.sin(Math.PI*this.hop.t) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? gaze * 0.6 : 0 });
     }
     if (sp === 'kookaburra') {
       const mode = this.state === 'perch' ? 'perch' : this.state === 'ground' ? 'ground' : this.state === 'pounce' ? 'dive' : 'fly';
@@ -740,7 +740,7 @@ export class Animal {
       flip: this.flip, roll: this.roll, pitch: this.pitch, first: firstPerson,
       crawl: this.state === 'ground' ? this.walk : 0,
       climb: this.climbV * (this.ai ? 1 : Math.sign(this.lastClimbY || 1)),
-      look: this.state === 'hang' ? gaze * 0.5 : 0, chew: this.feedAnim || 0, dayRoost: this.dayRoost,
+      look: this.state === 'hang' ? gaze * 0.5 : 0, chew: this.feedAnim || 0, call: this.call, dayRoost: this.dayRoost,
     });
   }
 }

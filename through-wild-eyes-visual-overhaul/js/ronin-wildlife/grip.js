@@ -49,10 +49,13 @@ export function digits(mesh, start, kind, centre = 0) {
         z = xyz[j + 2];
       const length = map[j],
         radius = length < 0 ? front : rear;
-      const a = clamp(length / (radius + pad), -2.88, 2.88);
+      // Zero radii encode a flat parrot foot in the existing replay.
+      // Unroll the toe arc while keeping its cross section and knuckles.
+      const ground = parrot && radius === 0;
+      const a = ground ? 0 : clamp(length / (radius + pad), -2.88, 2.88);
       const skin = radius + pad + map[j + 1];
-      const dy = skin * cos(a) - radius,
-        dz = skin * sin(a);
+      const dy = ground ? max(.0001, skin) : skin * cos(a) - radius,
+        dz = ground ? length*.69 : skin * sin(a);
       const h = (dy * cp - dz * sp) * hypot(1, slope) + x * slope,
         d = dz * cp + dy * sp;
       const k = start * 3 + j;
@@ -66,6 +69,12 @@ export function digits(mesh, start, kind, centre = 0) {
     position.needsUpdate = normal.needsUpdate = true;
   }
   function pose(contact, padFit, ankle, dt, hold = 1) {
+    if (parrot && contact?.ground) {
+      next.fill(0);
+      next[5] = 1;
+      apply(next);
+      return;
+    }
     if (contact) {
       const r = contact.radius || 0.035;
       const lower = parrot ? 0.021 : long ? 0.016 : 0.009;
