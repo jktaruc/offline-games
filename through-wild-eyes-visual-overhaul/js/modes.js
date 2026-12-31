@@ -1,3 +1,4 @@
+import {steward,pathfinder,updateMission} from './wild-career.js?v=8896b5347e';
 // Phase 8 modes, built on the systems the species already use (movement, food, stories, objectives, field notes).
 //   ChallengeRun  a run with clear bronze, silver and gold criteria, shown before the start: a course (checkpoints,
 //                 timed), a count (how many in the time) or a hold (how long a good state is kept). Used by:
@@ -12,11 +13,11 @@
 //                 landmarks), found by visiting places, watching animals and doing things. Every entry cites its source.
 //                 Landmarks are described, never named, so players who know the place recognise it themselves.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { RingRun } from './companions.js?v=ffbb1ae271';
-import { waterNear } from './ducks.js?v=ffbb1ae271';
-import { CAMP } from './ambient.js?v=ffbb1ae271';
-import { NOTES } from './progress.js?v=ffbb1ae271';
-import { PLACE_NAMES } from './places.js?v=ffbb1ae271';
+import { RingRun } from './companions.js?v=8896b5347e';
+import { waterNear } from './ducks.js?v=8896b5347e';
+import { CAMP } from './ambient.js?v=8896b5347e';
+import { NOTES } from './progress.js?v=8896b5347e';
+import { PLACE_NAMES } from './places.js?v=8896b5347e';
 
 const V = THREE.Vector3, GOLD = 0xffc928, GREEN = 0x7ee08a;
 export const MEDALS = ['Bronze', 'Silver', 'Gold'];
@@ -110,6 +111,7 @@ export class ChallengeRun {
   }
   update(dt, a, prev, st0) {
     if (this.result) return null; const d = this.def, g = this.g; this.t += dt; d.tick?.(g, this, dt); let ev = null;
+    if (d.kind==='mission') return updateMission(this,dt,st0);
     if (d.kind === 'course') {
       for (const c of d.any ? this.cps.filter(x => !x.done) : [this.cur()].filter(Boolean)) if (this.reached(c, a, prev, st0)) { c.done = true; if (c.ring) c.ring.material.color.set(GREEN); ev = 'cp'; }
       if (ev) this.refresh();
@@ -124,14 +126,16 @@ export class ChallengeRun {
     return ev;
   }
   finish(score, failed = null) { this.result = { score, medal: failed ? '' : medalOf(this.def, score), failed, time: +this.t.toFixed(1) }; this.dispose(); return 'done'; }
-  dispose() { this.g.scene.remove(this.group); for (const o of this.extra) o.dispose?.(); this.extra = []; this.def.cleanup?.(this.g, this); }
+  dispose() { this.mission?.dispose?.(); this.g.scene.remove(this.group); for (const o of this.extra) o.dispose?.(); this.extra = []; this.def.cleanup?.(this.g, this); }
   target() {
+    if (this.mission) return this.mission.target();
     if (this.def.target) return this.def.target(this.g, this); const a = this.g.animal, L = this.cps.filter(c => !c.done && (c.p || c.dyn));
     const c = this.def.any ? L.sort((u, v) => Math.hypot(u.p.x - a.pos.x, u.p.z - a.pos.z) - Math.hypot(v.p.x - a.pos.x, v.p.z - a.pos.z))[0] : this.cur();
     const p = c?.dyn ? c.dyn(this.g) : c?.p; return p ? { x: p.x, y: p.y, z: p.z } : null;
   }
   text() {
     const d = this.def, left = Math.max(0, Math.ceil((d.limit || 0) - this.t));
+    if (this.mission) return this.mission.text()+' · '+Math.min(left,Math.ceil((this.mission.night??99)*60))+' s left';
     if (d.kind === 'course') { const pen = d.penalty ? d.penalty(this.g, this) : 0; return `${this.cps.filter(c => c.done).length} of ${this.cps.length}${this.cur()?.label ? ` · next: ${this.cur().label}` : ''} · ${Math.floor(this.t)} s${pen ? ` + ${pen} s` : ''}${d.limit ? ` (limit ${d.limit} s)` : ''}`; }
     if (d.kind === 'count') return `${this.value} ${d.unit} · ${left} s left`;
     return `${Math.floor(this.held)} s ${d.unit} · ${left} s left`;
@@ -149,13 +153,15 @@ export const CAREER = {
       course: (g, run) => { const a = g.animal, R = new RingRun(g.env, g.scene, a.pos, a.yaw, 8); run.extra.push({ dispose: () => g.scene.remove(R.g) }); return [...R.rings.map(r => ({ type: 'ring', c: r.c, n: r.n, r: 2.8, ring: r.m, p: r.c, label: 'ring' })), { type: 'perchAny', label: 'land on a branch' }]; } },
     { id: 'sc_perch', title: 'Perch precision', blurb: 'Land on five marked branches, each in a different tree.', kind: 'course', better: 'low', tiers: [80, 55, 36], h: 9,
       setup: g => { g.flock.reset({ x: 290, z: 236 }); placeAt(g, 300, 244, 12); }, course: g => perchChain(g.env, g.animal.pos, 5, [14, 38], 'top', 11).map(s => ({ type: 'perch', site: s, label: 'the marked branch' })) },
+    steward,
   ],
   flyingfox: [
     { id: 'ff_forage', title: 'Night foraging', blurb: 'Feed at flowering gums, carrying pollen from tree to tree. Each tree pollinated counts.', kind: 'count', better: 'high', tiers: [2, 4, 6], unit: 'trees pollinated', limit: 240, h: g => g.clock.sunset + 0.3, scale: 60,
-      setup: g => { g.placeAtStart(g.animal); g.lastBlossomTree = null; }, base: stat('pollinated'), count: stat('pollinated'), target: nearestFood(['blossom']) },
+      setup: g => { g.placeAtStart(g.animal); g.lastBlossomTree = null; }, base: stat('pollinated'), count: stat('pollinated'), target: g => g.res.nearest(g.animal.pos,'flyingfox',n => n.kind==='blossom' && n.tree!==g.lastBlossomTree && !n.dormant && !g.eco.closed.has(n.tree)) },
     { id: 'ff_return', title: 'Dawn return', blurb: 'Far from the camp, with dawn close: skim the river for a drink, then hang in the camp.', kind: 'course', better: 'low', tiers: [340, 230, 160], h: g => g.clock.sunrise - 1.4,
       setup: g => { const s = g.env.branches.nearest(new V(110, g.env.H(110, 165) + 10, 165), 0, 60, 'bottom', 0.012); if (s) g.animal.placeOnSite(s); },
       course: g => { const d0 = g.rec().stats.drinks || 0, rp = g.riverPoint(); return [{ type: 'flag', label: 'a drink from the river', test: g => (g.rec().stats.drinks || 0) > d0, p: rp ? new V(rp.x, g.env.waterLevel, rp.z) : null }, { type: 'zone', label: 'hang in the camp', r: CAMP.r, states: ['hang'], p: new V(CAMP.x, g.env.H(CAMP.x, CAMP.z), CAMP.z) }]; } },
+    pathfinder,
   ],
   duck: [
     { id: 'dk_river', title: 'River exploration', blurb: 'Follow the river past five markers. Swim, or fly and land, but pass each marker on the water.', kind: 'course', better: 'low', tiers: [110, 75, 52], h: 7.5,

@@ -1,7 +1,9 @@
-import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=ffbb1ae271';
-import { observer } from './ronin-wildlife/stance.js?v=ffbb1ae271';
-import { footSupport } from './ronin-wildlife/contact.js?v=ffbb1ae271';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=ffbb1ae271';
+import {mealPose} from './ronin-wildlife/family-motion.js?v=8896b5347e';
+import {socialFrame} from './ronin-wildlife/social-motion.js?v=8896b5347e';
+import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=8896b5347e';
+import { observer } from './ronin-wildlife/stance.js?v=8896b5347e';
+import { footSupport } from './ronin-wildlife/contact.js?v=8896b5347e';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=8896b5347e';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -58,9 +60,19 @@ export class FlightMotor {
     }
     // move (wind drifts the animal a little)
     const f = fwd(a.yaw, a._f || (a._f = new V())), prev = a._prev || (a._prev = new V()); prev.copy(a.pos);
-    a.pos.x += (f.x * a.speed + env.wind.x * 0.6) * dt; a.pos.z += (f.z * a.speed + env.wind.z * 0.6) * dt; a.pos.y += a.vy * dt;
+    // Wingbeats and glide speed are relative to the air. Apply the local
+    // flow to world displacement only, so a rising column cannot consume
+    // airspeed as if the player were pulling up. A dive cuts through it.
+    const air = this.wing && !a.ai && a.wildAir;
+    const spread = air && !a.boost && !a.dropTime ? Math.max(0, 1 + Math.min(0, y) * 1.5) : 0;
+    a.pos.x += (f.x * a.speed + (air ? air.windX : env.wind.x * 0.6)) * dt;
+    a.pos.z += (f.z * a.speed + (air ? air.windZ : env.wind.z * 0.6)) * dt;
+    a.pos.y += (a.vy + (air ? air.lift * spread : 0)) * dt;
     a.dist += a.speed * dt;
-    if (o.meters) a.energy = Math.max(0, a.energy - dt * (a.flapping ? F.cost.flap : F.cost.glide));
+    if (o.meters) {
+      const saving = air ? air.glideSaving * spread : 0;
+      a.energy = Math.max(0, a.energy - dt * (a.flapping ? F.cost.flap : F.cost.glide * (1 - saving)));
+    }
     // ---- surroundings
     const floor = env.floor(a.pos.x, a.pos.z), water = env.overWater(a.pos.x, a.pos.z);
     // assisted clearance: look ahead along the path and lift over rising ground and roofs (after Codex's cockatoo)
@@ -332,7 +344,12 @@ export class GroundMotor {
       a.walk = 0; return null;
     }
     const wasWading = a.wading; a.wading = false;
-    const p = { x: nx, z: nz }; env.col.resolve(p, a.species.id === 'cockatoo' ? 0.15 : 0.18);
+    const p = { x: nx, z: nz };
+    // Building footprints repel walkers at street level. Both flyers can
+    // rest on a roof or move over its edge without hitting the walls below.
+    const onRoof = (a.species.id === 'cockatoo' || a.species.id === 'flyingfox') &&
+      Math.abs(env.roofAt(a.pos.x, a.pos.z) - a.pos.y) < 0.1;
+    if (!onRoof) env.col.resolve(p, a.species.id === 'cockatoo' ? 0.15 : 0.18);
     const here = a.pos.y, fl = env.floor(p.x, p.z);
     if (fl < here - 0.8 && !wasWading) {                                    // walked off a roof edge or a bank: drop and open the wings
       a.pos.x = p.x; a.pos.z = p.z; a.speed = Math.max(2.5, Math.abs(v)); a.vy = -1; a.boost = a.species.id === 'cockatoo' ? 0.4 : 0; return 'fly';
@@ -728,7 +745,9 @@ export class Animal {
   animatePose(dt, firstPerson) {
     const m = this.model, sp = this.species.id;
     const wing = this.flight.wing?.active ? this.flight.wing : null;
-    const gazeTarget = this.lookYaw || (firstPerson || this.feedAnim ? 0 : observer(this));
+    const gift=this.gift && mealPose(this,dt);
+    const social = this.socialCue && !firstPerson && !gift ? socialFrame(this) : null;
+    const gazeTarget = gift ? gift.look : social ? social.look : this.lookYaw || (firstPerson || this.feedAnim ? 0 : observer(this));
     this.gaze = (this.gaze||0)+(gazeTarget-(this.gaze||0))*(1-Math.exp(-7*dt));
     const gaze=this.gaze;
     m.root.position.copy(this.pos);
@@ -750,7 +769,9 @@ export class Animal {
       m.root.rotation.set(0, this.yaw, 0);
       const brace=billHold(this.hop,m.root,this.yaw);
       const push=this.hop?.anchor ? THREE.MathUtils.clamp((this.hop.t-.24)/.76,0,1) : this.hop?.t;
-      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, wing, speed: this.speed, rest, step, brace, hopPhase:push, wet:m.exposure?.read(), hop:this.hop ? Math.sin(Math.PI*push)*(this.hop.anchor ? .54 : 1) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? gaze * 0.6 : 0 });
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, wing, speed: this.speed, rest, step, brace, hopPhase:push, wet:m.exposure?.read(), hop:this.hop ? Math.sin(Math.PI*push)*(this.hop.anchor ? .54 : 1) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call:this.call,
+        watch:this.crestAlarm || social?.crest,foodKind:gift?.kind,feed:gift ? gift.bite : this.feedAnim||0,
+        social,nod:gift?.nod ?? social?.nod,look:rest ? gaze*.6 : 0 });
     }
     if (sp === 'kookaburra') {
       const mode = this.state === 'perch' ? 'perch' : this.state === 'ground' ? 'ground' : this.state === 'pounce' ? 'dive' : 'fly';
@@ -798,7 +819,8 @@ export class Animal {
       flip: this.flip, roll: this.roll, pitch: this.pitch, first: firstPerson,
       crawl: this.state === 'ground' ? this.walk : 0,
       climb: this.climbV * (this.ai ? 1 : Math.sign(this.lastClimbY || 1)),
-      look: this.state === 'hang' ? gaze * 0.5 : 0, chew: this.feedAnim || 0, call: this.call, dayRoost: this.dayRoost,
+      look: this.state === 'hang' ? gaze * 0.5 : 0, listen:social?.listen ?? this.listenSide,foodKind:gift?.kind,
+      chew:gift ? gift.bite : this.feedAnim||0, social,nod:gift?.nod ?? social?.nod,call:this.call, dayRoost:this.dayRoost,
     });
   }
 }

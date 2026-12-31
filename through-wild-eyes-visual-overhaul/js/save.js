@@ -29,7 +29,7 @@ export function migrate(s) {
   if (v > SCHEMA) return s;                                                   // from a newer build: keep as is
   // fill in any settings a save is missing (a hand-edited or partly written save must not stop the game starting)
   const d = blank().settings; s.settings = { ...d, ...(s.settings || {}) }; s.settings.audio = { ...d.audio, ...(s.settings.audio || {}) };
-  s.species ||= {};
+  s.species ||= {}; s.tutorials ||= {}; s.codex ||= [];
   return s;
 }
 export function loadSave() { try { return migrate(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')); } catch { return blank(); } }
@@ -37,7 +37,12 @@ export function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringi
 export function speciesRecord(s, id) {          // always returns a complete record, whatever an older or imported save held
   const r = (s.species[id] ||= {}); r.stage ||= 'Adult'; r.skills ||= {}; r.discoveries ||= []; r.records ||= {}; r.flights ||= 0; r.distance ||= 0;
   r.stats ||= {}; for (const k of ['feeds', 'drinks', 'pollinated', 'closeCalls', 'perches', 'dawnHome', 'campLifts']) r.stats[k] ||= 0; r.stats.roofs ||= []; r.story ||= {}; r.food ||= [];
-  r.life ||= { gen: 1, chapter: 0, done: [] }; r.life.done ||= []; r.kmXP ||= 0; s.codex ||= []; return r;
+  if (!r.life || typeof r.life!=='object' || Array.isArray(r.life)) r.life={};
+  if (!Number.isSafeInteger(r.life.gen) || r.life.gen<1) r.life.gen=1;
+  if (!Number.isSafeInteger(r.life.chapter) || r.life.chapter<0) r.life.chapter=0;
+  if (!Array.isArray(r.life.done)) r.life.done=[];
+  if (r.life.lines!=null && (!Number.isSafeInteger(r.life.lines)||r.life.lines<0)) r.life.lines=0;
+  r.kmXP ||= 0; s.codex ||= []; return r;
 }
 export function exportSave(s) {
   const blob = new Blob([JSON.stringify(s, null, 1)], { type: 'application/json' }), a = document.createElement('a');

@@ -104,6 +104,7 @@ export class CameraRig {
     // a different habitat also makes the stem query span the whole park.
     if (this.lastEye !== a) {
       this.pos = this.lastSubject = null;
+      this.sharing=0; this.sharePoint=null;
       this.wasRest = undefined;
       this.easeT = this.wk = 0;
       if (this.perchView) this.perchView.site = null;
@@ -141,11 +142,38 @@ export class CameraRig {
     const focus = this.look.copy(a.pos);
     this.wk = (this.wk || 0) + (((a.watch && st === 'perch' && this.mode === 'third') ? 1 : 0) - (this.wk || 0)) * damp(2, dt);   // watching kookaburra: frame the ground ahead too
     if (st === 'hang' || (st === 'approach' && a.flip > 0.5)) focus.y -= 0.22; else if (a.species.id === 'cockatoo') focus.y += resting ? 0.3 : 0.2; else if (duck) focus.y += st === 'swim' ? 0.16 : st === 'ground' ? 0.26 : 0.05; else if (a.species.id === 'ibis') focus.y += st === 'ground' || st === 'perch' ? 0.5 : 0.08; else if (a.species.id === 'possum') focus.y += st === 'climb' ? 0.25 : 0.16; else if (a.species.id === 'waterdragon') focus.y += st === 'climb' ? 0.15 : st === 'swim' ? 0.04 : 0.07; else if (a.species.id === 'kookaburra') focus.y += resting ? 0.2 : 0.04;
+    // A grounded fox's origin is at its feet. A ray from ground level
+    // collides with the near ground and pulls the lens inside the torso.
+    if (st === 'ground' && a.species.id === 'flyingfox') focus.y += .215;
     if (close) {
       const target = this.headPoint ||= new V();
       a.model.head.getWorldPosition(target);
       focus.lerp(target, close * (2 - close));
     }
+    // This is transient framing. Never change the player's chosen zoom,
+    // heading, lens, reduced-motion preference or collision checks.
+    let shareDistance=0;
+    const sharingSeat=((st==='ground' || st==='perch') && a.species.id==='cockatoo') ||
+      (st==='hang' && a.species.id==='flyingfox');
+    if (this.mode==='third' && sharingSeat &&
+        !this.reduced && !I.looking && !I.lookX && !I.lookY && this.zoom===1) {
+      const target=a.familyView;
+      if (target) {
+        (this.sharePoint ||= new V()).copy(target);
+        this.familySpan=target.familySpan||0;
+      }
+      this.sharing=THREE.MathUtils.damp(this.sharing||0,target ? 1 : 0,target ? 6 : 3,dt);
+      if (this.sharePoint && this.sharing>.001) {
+        const point=this.sharePoint;
+        const x=point.x-a.pos.x, z=point.z-a.pos.z;
+        const gap=Math.max(this.familySpan||0,Math.hypot(x,point.y-a.pos.y,z));
+        const blend=this.sharing*(1-THREE.MathUtils.smoothstep(gap,2.6,3.4));
+        focus.x+=.5*x*blend; focus.z+=.5*z*blend;
+        focus.y+=.5*(point.y-a.pos.y)*blend;
+        const tan=Math.tan(cam.fov*Math.PI/360)*Math.min(1,cam.aspect);
+        shareDistance=blend*Math.max(0,Math.min(5.6,(.55*gap+.22)/Math.max(tan,.15)+gap*.28)-sp.near);
+      }
+    } else this.sharing=0;
     const checkPerch = this.mode === 'third' && (st === 'hang' || st === 'perch') && a.site && !a.hop && !a.site.hollow;
     if (checkPerch) (this.perchView ||= new PerchView()).aim.copy(focus);
     else if (this.perchView) this.perchView.site = null;
@@ -153,7 +181,17 @@ export class CameraRig {
     // chase heading: smooth only the camera's yaw (no positional lag, so fast flight stays framed)
     if (this.chase === undefined || this.pos === null) this.chase = a.yaw;
     this.chase += wrap(a.yaw - this.chase) * damp((st === 'fly' || st === 'approach' ? 3.2 : st === 'pounce' ? 6 : 9) * (easing ? 0.35 : 1), dt);
-    const yaw = (this.mode === 'third' || this.mode === 'photo' ? this.chase : a.yaw) + this.yawOff;
+    let yaw = (this.mode === 'third' || this.mode === 'photo' ? this.chase : a.yaw) + this.yawOff;
+    // A visitor can arrive along the sightline, behind the player or
+    // between the camera and a bough. Frame the pair a little side-on while
+    // sharing the branch. Leave the selected heading and zoom untouched.
+    if (checkPerch && this.sharing && a.visitFrame && a.familyView) {
+      const dx=a.familyView.x-a.pos.x,dz=a.familyView.z-a.pos.z;
+      const gap=Math.atan2(dx,dz)-yaw;
+      const axis=.5*Math.atan2(Math.sin(2*gap),Math.cos(2*gap));
+      this.visitAngle=(axis<0?-1:1)*Math.max(0,.78-Math.abs(axis));
+    } else if (!checkPerch || !this.sharing || a.familyView) this.visitAngle=0;
+    if(this.visitAngle)yaw-=this.visitAngle*this.sharing;
     if (this.mode !== 'first' || this.lastEye !== a) this.eyeOffset = null;
     this.lastEye=a;
     if (this.mode === 'first') {
@@ -194,7 +232,7 @@ export class CameraRig {
     } else {
       if (this.wk > 0.01) { focus.x -= Math.sin(a.yaw) * 0.8 * this.wk; focus.z -= Math.cos(a.yaw) * 0.8 * this.wk; focus.y -= 0.3 * this.wk; }   // looking down from above and behind: the bird low in the view, the ground ahead above it
       const framing = portrait ? Math.max(.45, this.photoZoom) : this.zoom;
-      const dT = (resting ? sp.near : st === 'approach' ? sp.dist + (sp.near - sp.dist) * a.flare : sp.dist) * framing * (this.mode === 'photo' ? 1.2 : 1) * (1 + 0.6 * this.wk), p = this.pitch + (st === 'fly' ? -a.pitch * 0.35 : 0), hT = resting ? 0 : sp.height * 0.4;
+      const dT = shareDistance + (resting ? sp.near : st === 'approach' ? sp.dist + (sp.near - sp.dist) * a.flare : sp.dist) * framing * (this.mode === 'photo' ? 1.2 : 1) * (1 + 0.6 * this.wk), p = this.pitch + (st === 'fly' ? -a.pitch * 0.35 : 0), hT = resting ? 0 : sp.height * 0.4;
       const k = damp(easing ? 3 : 30, dt); this.dSm = this.dSm === undefined || !this.pos ? dT : this.dSm + (dT - this.dSm) * k; this.hSm = this.hSm === undefined || !this.pos ? hT : this.hSm + (hT - this.hSm) * k; const d = this.dSm;
       want = new V(focus.x + Math.sin(yaw) * Math.cos(p) * d, focus.y + Math.sin(p) * d + this.hSm, focus.z + Math.cos(yaw) * Math.cos(p) * d);
     }

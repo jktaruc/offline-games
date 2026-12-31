@@ -1,7 +1,7 @@
 // Small, pooled ground animals and nestlings. Static features at each joint
 // share vertex colours and a draw. Units before the existing prey scale are m.
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { contour, claw, patch } from './anatomy.js?v=ffbb1ae271';
+import { contour, claw, patch, section } from './anatomy.js?v=8896b5347e';
 
 function batch() {
   const xyz = [],
@@ -42,51 +42,52 @@ function batch() {
 export function nestling(parrot) {
   const b = batch(),
     c = parrot ? 0xf4eddb : 0xe1d2b6;
-  b.add(
-    contour(
-      [
-        [-0.035, -0.006, 0.0001, 0.0001],
-        [-0.031,-0.003,.017,.014],
-        [-0.021, 0.001, 0.026, 0.024],
-        [0.004, 0.002, 0.032, 0.032],
-        [0.024, -0.003, 0.024, 0.025],
-        [0.037, -0.012, 0.0001, 0.0001],
-      ],
-      1.14,
-      20,
-    ),
-    (x, y, z) => (parrot ? c : y > 0.021 ? 0x755534 : Math.abs(y - 0.003 + z * 0.3) < 0.006 ? 0x402b1b : c),
-  );
-  for (const s of [-1, 1]) {
-    b.oval(s * .022, .005, -.014, .0065, .007, .008, parrot ? 0xa6a39a : 0x583b27);
-    b.oval(s * 0.026, 0.005, -0.014, 0.005, 0.005, 0.005, 0x211709);
-    b.oval(s * 0.03, 0.007, -0.016, 0.0012, 0.0012, 0.0012, 0xffeed5);
-    if (parrot)
-      b.line(
-        [
-          [0, 0.025, 0],
-          [s * 0.004, 0.033, 0.013],
-          [s * 0.008, 0.035, 0.028],
-        ],
-        0.004,
-        0xf3cd51,
-      );
-  }
-  if (parrot)
-    b.add(
-      contour(
-        [
-          [-0.052, -0.022, 0.001, 0.001],
-          [-0.049, -0.011, 0.007, 0.01],
-          [-0.041, -0.004, 0.012, 0.012],
-          [-0.023, -0.003, 0.012, 0.011],
-        ],
-        1,
-        11,
-      ),
-      0x383336,
-    );
-  else
+  const skull=[
+    [-.035,-.006,.0001,.0001],[-.031,-.003,.017,.014],
+    [-.021,.001,.026,.024],[.004,.002,.032,.032],
+    [.024,-.003,.024,.025],[.037,-.012,.0001,.0001]
+  ];
+  b.add(contour(skull,1.14,20),(x,y,z)=>parrot ?
+    (y<-.01 ? 0xe0d6bd : y>.018 ? 0xfffbee : c) :
+    y>.021 ? 0x755534 : Math.abs(y-.003+z*.3)<.006 ? 0x402b1b : c);
+  if (parrot) {
+    // The down continues into the neck behind the rim of the hollow.
+    b.oval(0,-.026,.018,.028,.038,.026,0xe1d6be);
+    for(const s of [-1,1]){
+      b.oval(s*.020,.005,-.020,.008,.0085,.0078,0xaba99e);
+      b.oval(s*.022,.005,-.022,.0062,.0065,.0063,0x57412e);
+      b.oval(s*.0235,.005,-.0235,.0052,.0055,.0052,0x1e1b1c);
+      b.oval(s*.025,.0075,-.0274,.00125,.0012,.0012,0xfffeed);
+      b.oval(s*.024,.0032,-.028,.00054,.0005,.0006,0xc4cdc9);
+      b.oval(s*.009,.0038,-.038,.002,.0016,.0026,0x17161c);
+    }
+    // Five overlapping, sulphur-yellow pins and fine cream contour feathers.
+    for(let i=-2;i<=2;i++){
+      const x=.0045*i, lift=.046-.003*Math.abs(i);
+      b.line([[x*.6,.026,-.004],[x*.93,.036,.003],
+        [x,lift,.016],[x*1.17,lift+.003,.03]],.0036,i%2 ? 0xf0bf38 : 0xfcdc57);
+    }
+    for(let i=0;i<235;i++){
+      const a=i*2.399963,base=.22+.53*((i*.37211)%1);
+      b.add(patch(3,2,(t,u)=>{
+        const [z,y,w,h]=section(skull,base+t*.105);
+        const theta=a+(u-.5)*.16*(1-.98*t)+.027*t;
+        const unit=.0009*(.45+Math.sin(3.7*i)*.32);
+        const raise=-.0005+t*(unit+.0014)+.00045*Math.sin(Math.PI*u);
+        return [(w+raise)*Math.cos(theta),y+(h+raise)*Math.sin(theta),z+.002*t];
+      }),i%4===0?0xe9dfc9:i%3===0?0xfffbee:0xf6efdb);
+    }
+    b.add(contour([
+      [-.051,-.020,.0009,.0009],[-.050,-.012,.0055,.0065],
+      [-.045,-.004,.010,.009],[-.036,-.002,.0125,.011],
+      [-.024,-.003,.012,.010]
+    ],1.35,16),(x,y,z)=>z<-.049 ? 0x56504b : y>.004 ? 0x676063 : 0x39363b);
+  } else {
+    for(const s of [-1,1]){
+      b.oval(s*.022,.005,-.014,.0065,.007,.008,0x583b27);
+      b.oval(s*.026,.005,-.014,.005,.005,.005,0x211709);
+      b.oval(s*.030,.007,-.016,.0012,.0012,.0012,0xffeed5);
+    }
     b.add(
       contour(
         [
@@ -100,6 +101,7 @@ export function nestling(parrot) {
       ),
       (_, y) => (y < -0.005 ? 0xc69968 : 0x30221b),
     );
+  }
   // Lift a few tips above the down. The lower bill opens inside the
   // hooked maxilla on parrots and extends further in a kingfisher chick.
   for(let i=0;i<48;i++){

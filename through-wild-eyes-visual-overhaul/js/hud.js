@@ -1,17 +1,23 @@
+import {parkCard,parkStatus} from './wild-park-ui.js?v=8896b5347e';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=8896b5347e';
+import { drawLead } from './wild-lead.js?v=8896b5347e';
+import { markerLabel } from './wild-landing.js?v=8896b5347e';
+import { chapterLabel } from './wild-family.js?v=8896b5347e';
+import { renderGuide, renderLife } from './wild-menu.js?v=8896b5347e';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=ffbb1ae271';
-import { CAMP } from './ambient.js?v=ffbb1ae271';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=ffbb1ae271';
-import { SENSE } from './senses.js?v=ffbb1ae271';
-import { VISION } from './vision.js?v=ffbb1ae271';
-import { AUTOPILOT_MODES } from './autopilot.js?v=ffbb1ae271';
-import { FOOD, eats } from './resources.js?v=ffbb1ae271';
-import { LIFE } from './life.js?v=ffbb1ae271';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=ffbb1ae271';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=ffbb1ae271';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=ffbb1ae271';
-import { PLACE_NAMES } from './places.js?v=ffbb1ae271';
+import { SPECIES, PLAYABLE } from './species.js?v=8896b5347e';
+import { CAMP } from './ambient.js?v=8896b5347e';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=8896b5347e';
+import { SENSE } from './senses.js?v=8896b5347e';
+import { VISION } from './vision.js?v=8896b5347e';
+import { AUTOPILOT_MODES } from './autopilot.js?v=8896b5347e';
+import { FOOD, eats } from './resources.js?v=8896b5347e';
+import { LIFE } from './life.js?v=8896b5347e';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=8896b5347e';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=8896b5347e';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=8896b5347e';
+import { PLACE_NAMES } from './places.js?v=8896b5347e';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -20,30 +26,67 @@ const WARN = { health: 'You’re worn out. Rest somewhere safe, and eat and drin
 
 export class HUD {
   constructor(g) {
+    installFlightLayout();
     this.g = g; this.v = new THREE.Vector3(); this.acc = 0; this.mapAcc = 0; this.prompt = ''; this.marks = []; this.markUntil = 0;
     $('marker').addEventListener('click', e => { e.preventDefault(); const a = this.g.animal; if (a.pounceTarget && a.state === 'perch') this.g.pounceAt(); else if (this.g.target) a.act('perchAt', { site: this.g.target }); });
     $('needs').innerHTML = NEED_KEYS.map(k => `<div class="nd" id="nd_${k}">${NEED_LABEL[k]}<i><b></b></i></div>`).join('');
     for (let i = 0; i < 14; i++) { const d = document.createElement('div'); d.className = 'smark'; d.hidden = true; $('marks').appendChild(d); this.marks.push(d); }
     this.buildMenu();
   }
-  toast(t, ms = 2600) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => el.classList.remove('on'), ms); }
+  toast(t, ms = 2600, untilTakeoff = false) {
+    const el = $('toast');
+    this.untilTakeoff=untilTakeoff;
+    el.textContent=t;
+    el.classList.add('on');
+    placeFlightNotice();
+    clearTimeout(this._tt);
+    this._tt=setTimeout(()=>el.classList.remove('on'),ms);
+  }
   say(t) { if (t === this.prompt) return; this.prompt = t; $('prompt').textContent = t; $('prompt').classList.toggle('on', !!t); }
   showMarks(pts, secs = 7) { this.markPts = pts; this.markUntil = this.g.t + secs; }
-  update(dt) {
-    const g = this.g, a = g.animal, sp = a.species;
+  updateMarks(refresh) {
+    const g = this.g, a = g.animal;
     // sense markers follow the scene every frame while they last
     const on = this.markPts && g.t < this.markUntil;
     this.marks.forEach((m, i) => { const p = on && this.markPts[i]; if (!p) { m.hidden = true; return; }
       this.v.set(p.x, p.y, p.z).project(g.camera); const x = (this.v.x + 1) / 2 * innerWidth, y = (1 - this.v.y) / 2 * innerHeight;
       if (this.v.z > 1 || x < 0 || x > innerWidth || y < 0 || y > innerHeight) { m.hidden = true; return; }
-      m.hidden = false; m.className = 'smark ' + p.kind; m.style.transform = `translate(${x - 11}px,${y - 11}px)`; m.textContent = `${p.label} ${Math.round(Math.hypot(p.x - a.pos.x, p.z - a.pos.z))} m`; });
-    this.acc += dt; if (this.acc < 0.1) return; this.acc = 0; this.tipCheck();
+      m.hidden=false;
+      m.className='smark '+p.kind;
+      if(p.resident){
+        // The controls refresh at 10 Hz. Keep the same clearance on the
+        // intervening camera frames, without measuring layout every frame.
+        if(refresh)this.markPrompt=this.prompt?$('prompt').getBoundingClientRect():null;
+        const hint=this.markPrompt,ring=this.markLanding;
+        let cy=y+(p.below?20:-38);
+        if(hint && x>hint.left-40 && x<hint.right+40 && cy+30>hint.top && cy-14<hint.bottom){
+          if(cy>hint.top+12){m.hidden=true;return;}
+          cy=hint.top-31;
+        }
+        m.hidden=x<36 || x>innerWidth-36 || cy<12 || cy>innerHeight-32 ||
+          !!(ring && Math.abs(x-ring.x)<65 && Math.abs(cy-ring.y)<58);
+        m.style.transform=`translate(calc(${x}px - 50%),${cy-11}px)`;
+      } else m.style.transform=`translate(${x-11}px,${y-11}px)`;
+      m.textContent=`${p.label} ${Math.round(Math.hypot(p.x-a.pos.x,p.z-a.pos.z))} m`;
+    });
+  }
+  update(dt) {
+    const g = this.g, a = g.animal, sp = a.species;
+    // The guide is visible over the canopy as soon as the player launches.
+    // Dismiss just the takeoff hint. A replacement warning owns its own timer.
+    if (this.untilTakeoff && a.state==='fly') {
+      this.untilTakeoff=false;
+      clearTimeout(this._tt);
+      $('toast').classList.remove('on');
+    }
+    drawLead(g,this.v);
+    this.acc += dt; if (this.acc < 0.1) return this.updateMarks(false); this.acc = 0; this.tipCheck();
     // context buttons
     const acts = a.actions(), prim = acts.find(x => x.primary), land = acts.find(x => x.id === 'land' || x.id === 'hangnear' || x.id === 'den'), alt = acts.find(x => ['ground', 'clamber', 'climb', 'ashore', 'trunk', 'jumpdown'].includes(x.id) && !x.primary);
     const bp = $('bPrimary'); bp.querySelector('span').textContent = prim ? (a.state === 'ground' && a.hold > 0 ? `Flapping… ${Math.round(100 * a.hold / sp.flight.groundTakeoff.hold)}%` : prim.label) : ''; bp.hidden = !prim; bp.classList.toggle('dim', !!prim?.disabled);
     const bl = $('bLand'), food = g.food, kl = sp.hunter ? g.kookaLand() : null;   // at rest, the landing button becomes feed / drink (kookaburra: bash, swallow, look inside)
     if (kl) { bl.hidden = false; bl.classList.toggle('dim', kl === 'Bashing…'); bl.querySelector('span').textContent = kl; }
-    else if (land) { bl.hidden = false; bl.querySelector('span').textContent = land.label + (g.target && a.state === 'fly' ? ` · ${Math.round(g.target._d)} m` : ''); bl.classList.toggle('dim', a.state === 'fly' && !g.target); }
+    else if (land) { bl.hidden = false; bl.querySelector('span').textContent = land.label + (g.target && a.state === 'fly' ? ' · '+(markerLabel(g,g.target) || Math.round(g.target._d)+' m') : ''); bl.classList.toggle('dim', a.state === 'fly' && !g.target); }
     else if (food && !a.feedT) { bl.hidden = false; bl.classList.remove('dim'); bl.querySelector('span').textContent = FOOD[food.kind].verb; }
     else if (a.feedT) { bl.hidden = false; bl.classList.add('dim'); bl.querySelector('span').textContent = food?.kind === 'water' ? 'Drinking…' : 'Feeding…'; }
     else bl.hidden = true;
@@ -52,19 +95,30 @@ export class HUD {
       if (g.target) bl.querySelector('span').textContent = 'Hang';
     }
     const ba = $('bAlt'); ba.hidden = !alt; if (alt) ba.querySelector('span').textContent = alt.label;
-    $('bCall').querySelector('span').textContent = g.pair.members ? 'Part' : g.mode === 'free' ? 'Call' : sp.calls === 'screech' ? 'Screech' : 'Call';
+    const company=g.pair.company, meal=company?.trip;
+    const growing=g.growth?.label();
+    const call=g.sky?.danger?(g.sky.danger.warned?'Warned':'Warn'):g.park?.greeting?'Call':g.encounters?.label() || growing || (g.neighbours?.canAnswer()?'Call':company?.rescue?company.rescue.label():company?.scout?.away?'Recall':meal?.canOffer()?(meal.companionReady()?'Share':'Wait'):
+      g.mode==='free' && g.pair.members?'Part':
+      g.mode==='free'?'Call':sp.calls==='screech'?'Screech':'Call');
+    const callButton=$('bCall');
+    if (callButton._verb!==call) {
+      callButton._verb=call;
+      callButton.querySelector('span').textContent=call;
+      callButton.setAttribute('aria-label',call);
+    }
     const bv = $('bVision'), vOn = !!VISION[sp.id] && !!g.save.settings.vision, vKey = (VISION[sp.id] ? 1 : 0) + (vOn ? 2 : 0);
     const ba2 = $('bAuto'), aOk = !!g.dusk || AUTOPILOT_MODES.includes(g.mode) && !g.journey, aOn = g.dusk ? g.dusk.assist : !!g.autopilot?.on, aKey = (g.dusk ? 4 : 0) + (aOk ? 1 : 0) + (aOn ? 2 : 0);
     if (ba2 && ba2._k !== aKey) { ba2._k = aKey; ba2.textContent = g.dusk ? 'Guide' : 'Auto'; ba2.setAttribute('aria-label',g.dusk?'Guide flight':'Autopilot'); ba2.hidden = !aOk; ba2.classList.toggle('on', aOn); ba2.setAttribute('aria-pressed', String(aOn)); }
     if (bv && bv._k !== vKey) { bv._k = vKey; bv.hidden = !VISION[sp.id]; bv.classList.toggle('on', vOn); bv.setAttribute('aria-pressed', String(vOn)); }
     $('bSense').querySelector('span').textContent = SENSE[sp.id].label; $('bSense').classList.toggle('dim', g.t < (g.senseReady || 0));
     // status
-    $('spName').textContent = sp.name; $('spState').textContent = sp.hunter ? (a.state === 'pounce' ? 'Pouncing' : g.bashT > 0 ? 'Bashing its catch' : a.state === 'perch' && a.watch ? 'Watching' : a.site?.nest && a.state === 'perch' ? 'At a hollow' : STATE_LABEL[a.state] || a.state) + (g.catchText ? ' · ' + g.catchText : '') : a.species.lizard ? (a.state === 'swim' ? (a.submerged ? `Under water · breath ${Math.round(100 * (a.breath ?? 90) / a.species.swim.dive.breath)}%` : 'Swimming') : a.basking ? 'Basking' : (g.stillT > 2 ? 'Keeping still' : STATE_LABEL[a.state] || a.state)) + ' · ' + (g.warmth < 30 ? 'cold' : g.warmth > 88 ? 'too hot' : g.warmth < 55 ? 'cool' : 'warm') : a.denned ? 'In a hollow' : a.hop && a.species.canopy ? 'Leaping' : a.species.canopy && a.state === 'perch' ? (a.steady > 0 ? 'Steadying' : a.site?.hollow ? 'At a hollow' : 'On a branch') : a.wading && a.state === 'ground' ? 'Wading' : a.feedT > 0 && this.g.feeding?.kind === 'bin' ? 'Raiding a bin' : STATE_LABEL[a.state] || a.state;
+    $('spName').textContent = g.growth?.piloting ? g.growth.name+(sp.id==='cockatoo'?' · Fledgling':' · Young flying fox') : sp.name; $('spState').textContent = sp.hunter ? (a.state === 'pounce' ? 'Pouncing' : g.bashT > 0 ? 'Bashing its catch' : a.state === 'perch' && a.watch ? 'Watching' : a.site?.nest && a.state === 'perch' ? 'At a hollow' : STATE_LABEL[a.state] || a.state) + (g.catchText ? ' · ' + g.catchText : '') : a.species.lizard ? (a.state === 'swim' ? (a.submerged ? `Under water · breath ${Math.round(100 * (a.breath ?? 90) / a.species.swim.dive.breath)}%` : 'Swimming') : a.basking ? 'Basking' : (g.stillT > 2 ? 'Keeping still' : STATE_LABEL[a.state] || a.state)) + ' · ' + (g.warmth < 30 ? 'cold' : g.warmth > 88 ? 'too hot' : g.warmth < 55 ? 'cool' : 'warm') : a.denned ? 'In a hollow' : a.hop && a.species.canopy ? 'Leaping' : a.species.canopy && a.state === 'perch' ? (a.steady > 0 ? 'Steadying' : a.site?.hollow ? 'At a hollow' : 'On a branch') : a.wading && a.state === 'ground' ? 'Wading' : a.feedT > 0 && this.g.feeding?.kind === 'bin' ? 'Raiding a bin' : STATE_LABEL[a.state] || a.state;
     const h = Math.max(0, a.pos.y - Math.max(g.env.floor(a.pos.x, a.pos.z), g.env.overWater(a.pos.x, a.pos.z) ? g.env.waterLevel : -1e9));
     const heading = ((-a.yaw * 180 / Math.PI) % 360 + 360) % 360;
     $('spInfo').textContent = `${DIRS[Math.round(heading / 45) % 8]} · ${h.toFixed(h < 10 ? 1 : 0)} m up · ${Math.round((a.state === 'fly' || a.state === 'approach' ? a.speed : a.walk || 0) * 3.6)} km/h`;
     $('clock').textContent = (g.mode === 'survival' ? `Day ${g.clock.day} · ` : '') + g.clock.text + (g.weatherText ? ` · ${g.weatherText}` : '');
     $('place').textContent = g.placeText || '';
+    delete $('spInfo').dataset.instinct;parkStatus(g);
     const N = g.needs; $('needs').hidden = !N.on;
     const dr = !!a.species.lizard; $('needs').hidden = !N.on && !dr; let wb = $('nd_warmth');
     if (dr && !wb) { $('needs').insertAdjacentHTML('afterbegin', '<div class="nd" id="nd_warmth">Warmth<i><b></b></i></div>'); wb = $('nd_warmth'); }
@@ -78,20 +132,23 @@ export class HUD {
     // objective card + guidance arrow
     const st = g.story, ob = $('obj');
     ob.classList.toggle('opt', !st && !!g.dyn?.cur);
-    if (g.autopilot?.on) { ob.hidden = false; ob.classList.remove('opt'); $('objHead').textContent = 'Autopilot · steer to take over'; const tx = g.autopilot.text || 'Deciding what to do'; if ($('objText').textContent !== tx) $('objText').textContent = tx; $('objNav').hidden = true; }
-    else if (st && !st.done) { ob.hidden = false; $('objHead').textContent = g.mode === 'life' ? `${LIFE[sp.id].stages[st.def.stage]} · ${st.def.title} · ${st.i + 1}/${st.total}` : `${st.def.title} · ${st.i + 1}/${st.total}`; $('objText').textContent = st.step.text;
+    if ($('tip').classList.contains('on') && !g.dusk) ob.hidden=true;
+    else if (g.autopilot?.on) { ob.hidden = false; ob.classList.remove('opt'); $('objHead').textContent = 'Autopilot · steer to take over'; const tx = g.autopilot.text || 'Deciding what to do'; if ($('objText').textContent !== tx) $('objText').textContent = tx; $('objNav').hidden = true; }
+    else if (st && !st.done) { ob.hidden = false; $('objHead').textContent = g.mode === 'life' ? `${LIFE[sp.id].stages[st.def.stage]} · ${st.def.title} · ${st.i + 1}/${st.total}` : `${st.def.title} · ${st.i + 1}/${st.total}`; $('objText').textContent = chapterLabel(g,st);
       const tg = g.objTarget; $('objNav').hidden = !tg;
       if (tg) { const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; } }
     else if (g.run) { ob.hidden = false; ob.classList.remove('opt'); $('objHead').textContent = `${g.run.def.daily ? 'Daily Challenge' : 'Wildlife Career'} · ${g.run.def.title}`; $('objText').textContent = g.run.text(); this.nav(g.objTarget); }
     else if (g.mode === 'discovery') { ob.hidden = false; const c = g.discovery.counts(), n = Object.values(c).reduce((x, v) => x + v[0], 0), N = Object.values(c).reduce((x, v) => x + v[1], 0), d = g.discovery.nearest();
       $('objHead').textContent = `Discovery · ${n} of ${N} found`; $('objText').textContent = d ? `Next place: ${d.hint.replace(/^Visit /, '').replace(/^Explore /, '')}` : 'All the places are found. Watch the animals for the behaviours still to find (see the journal in the menu).'; this.nav(g.objTarget); }
-    else if (g.dyn?.cur) { ob.hidden = false; $('objHead').textContent = (g.mode === 'survival' ? `Survival · ${g.survivedText()} · ` : '') + 'Optional (tap to skip)'; $('objText').textContent = g.dyn.cur.text;
+    else if (g.dyn?.cur) { ob.hidden = false; $('objHead').textContent = (g.mode === 'survival' ? `Survival · ${g.survivedText()} · ` : '') + (g.dyn.cur.encounter?'Encounter · Tap to leave':g.dyn.cur.growth?(g.growth.piloting?'Solo flight · Tap to pause':g.growth.active?'Growing Up · Tap to pause':'Growing Up · Tap to hide'):g.dyn.cur.rescue?'Storm · Tap to pause':g.dyn.cur.scout?'Scout · Tap to recall':g.dyn.cur.family?'Family flight · Tap to pause':g.dyn.cur.guide?'What matters now · '+g.dyn.cur.ordinal+' · Tap to pause':'Optional · Tap to skip'); $('objText').textContent = g.dyn.cur.text;
       const tg = g.objTarget; $('objNav').hidden = !tg; if (tg) { const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; } }
     else if (g.mode === 'survival') { ob.hidden = false; $('objHead').textContent = `Survival · ${g.save.settings.intensity}`; $('objText').textContent = `Survived ${g.survivedText()}`; $('objNav').hidden = true; }
     else ob.hidden = true;
+    if(!$('tip').classList.contains('on'))parkCard(g,ob);
     const J = g.journey, cap = $('caption'); if (J && J.captionT > 0) { if (cap.textContent !== J.caption) cap.textContent = J.caption; cap.classList.add('on'); } else cap.classList.remove('on');
     // landing marker over the highlighted branch
     const m = $('marker');
+    this.markLanding=null;
     if (g.dusk && g.objTarget && !g.dusk.landing() && a.state === 'fly') {
       const t=g.objTarget, p=this.v.set(t.x,t.y,t.z).project(g.camera);
       const x=(p.x+1)*innerWidth/2, y=(1-p.y)*innerHeight/2;
@@ -102,7 +159,9 @@ export class HUD {
     } else if (g.target && a.state === 'fly') {
       const p = this.v.copy(g.target[a.contact === 'top' ? 'top' : 'bottom']).project(g.camera), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
       const ok = p.z < 1 && x > 20 && x < innerWidth - 20 && y > 70 && y < innerHeight - 60;
-      m.hidden = !ok; if (ok) { m.style.transform = `translate(${x - 24}px,${y - 24}px)`; m.querySelector('span').textContent = Math.round(g.target._d) + ' m'; }
+      // The tappable landing ring takes precedence over the resident label.
+      if(ok)this.markLanding={x,y};
+      m.hidden = !ok; if (ok) { m.style.transform = `translate(${x - 24}px,${y - 24}px)`; m.querySelector('span').textContent = markerLabel(g,g.target) || Math.round(g.target._d) + ' m'; }
     } else if (a.pounceTarget && a.state === 'perch') {                // kookaburra: the prey a pounce would go for
       const P = a.pounceTarget, p = this.v.set(P.x, P.y + 0.1, P.z).project(g.camera), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
       const ok = p.z < 1 && x > 20 && x < innerWidth - 20 && y > 70 && y < innerHeight - 60;
@@ -112,6 +171,8 @@ export class HUD {
       $('labTxt').textContent = r ? `Done: ${r.time}s (${r.hits}/${r.of} rings)${r.medal ? ' · ' + r.medal : ''}` : `Flight Lab · ${g.lab.t.toFixed(1)} s · rings ${g.lab.rings.filter(x => x.done).length}/${g.lab.rings.length} → then ${a.contact === 'top' ? 'perch on the beacon tree' : a.contact === 'water' ? 'land on the water at the beacon' : 'hang on the beacon tree'}`; }
     else $('labBar').hidden = true;
     this.say(g.dusk?.hint() || g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
+    placeFlightNotice();
+    this.updateMarks(true);
     if ((this.mapAcc += 0.1) > 0.25) { this.mapAcc = 0; this.drawMap(); }
   }
   // first-time tip cards: a Phase 8 mode first, then the animal; each shows once (see tips.js)
@@ -213,7 +274,7 @@ export class HUD {
     sel('qText', S.textSize || 'normal', v => { S.textSize = v; g.applyTextSize(); g.persist(); });
     sel('qIntensity', S.intensity, v => { S.intensity = v; g.persist(); if (g.mode === 'survival') this.toast('Applies to your next Survival run'); });
     const chk = (id, key, fn) => { const el = $(id); el.checked = !!S[key]; el.onchange = () => { S[key] = el.checked; fn?.(el.checked); g.persist(); }; };
-    chk('qGoals','suggestions'); chk('qAssist', 'assist'); chk('qMeters', 'freeNeeds', () => { if (g.mode === 'free') g.applyModeRules(); }); chk('qTimeFlow', 'timeFlow', () => { if (g.mode === 'free') g.applyModeRules(); });
+    chk('qGoals','suggestions', on=>{ if (g.mode==='free') { g.dyn.reset(); if (!on && g.rec().wild) g.rec().wild.guided=false; } renderGuide(this); }); chk('qAssist', 'assist'); chk('qMeters', 'freeNeeds', () => { if (g.mode === 'free') g.applyModeRules(); }); chk('qTimeFlow', 'timeFlow', () => { if (g.mode === 'free') g.applyModeRules(); });
     chk('qLefty', 'lefty', v => document.body.classList.toggle('lefty', v)); chk('qUpDown', 'updown', v => document.body.classList.toggle('updown', v));
     chk('qReduced', 'reduced', v => { g.rig.reduced = v; }); chk('qSubs', 'subtitles');
     $('tipOk').onclick = () => this.tipClose(); $('tipOff').onclick = () => { g.save.settings.tips = false; this.tipClose(); g.persist?.(); };
@@ -235,13 +296,13 @@ export class HUD {
     $('mDisc').onclick = () => { g.setMode('discovery'); this.closeMenu(); }; $('modeBack').onclick = () => $('modeSheet').classList.remove('on');
     $('sExport').onclick = () => g.exportSave(); $('sImport').onchange = e => g.importSave(e.target.files[0]); $('sReset').onclick = () => { if (confirm('Erase Through Wild Eyes progress on this device?')) g.resetSave(); };
   }
-  openMenu() { $('mLife').hidden = !LIFE[this.g.animal.species.id]; $('menu').classList.add('on'); this.g.paused = true; this.renderStats(); const id = this.g.animal.species.id; $('mStory').textContent = id === 'flyingfox' ? 'Story: First Night' : id === 'duck' ? 'Story: River Morning' : id === 'ibis' ? 'Story: City Ibis' : id === 'possum' ? 'Story: Night Out' : id === 'waterdragon' ? 'Story: Sun on the River' : id === 'kookaburra' ? 'Story: Home Ground' : 'Story: First Day'; $('mLife').disabled = !LIFE[id]; }
+  openMenu() { window.RoninMobileInput?.active?.release('menu'); $('mLife').hidden = !LIFE[this.g.animal.species.id]; $('menu').classList.add('on'); this.g.paused = true; this.g.persist(); const id = this.g.animal.species.id; $('mStory').textContent = id === 'flyingfox' ? 'Story: First Night' : id === 'duck' ? 'Story: River Morning' : id === 'ibis' ? 'Story: City Ibis' : id === 'possum' ? 'Story: Night Out' : id === 'waterdragon' ? 'Story: Sun on the River' : id === 'kookaburra' ? 'Story: Home Ground' : 'Story: First Day'; $('mLife').disabled = !LIFE[id]; this.renderStats(); }
   closeMenu() { $('menu').classList.remove('on'); this.g.paused = false; }
   renderProgress() {
+    renderGuide(this);
     const g = this.g, sp = g.animal.species.id, r = g.rec(), L = LIFE[sp], life = r.life;
     if (!L) { $('lifeBox').innerHTML = `<div class="small">Life Story for the ${g.animal.species.name.toLowerCase()} (from ${SPECIES[sp].progression[0].toLowerCase()} to ${SPECIES[sp].progression[4].toLowerCase()}) comes in a later update.</div>`; }
-    else $('lifeBox').innerHTML = `<div class="small">Generation ${life.gen} · now: <b>${L.stages[L.chapters[Math.min(life.chapter, 4)].stage]}</b></div><div class="lc">${L.chapters.map((c, i) => `<span class="${life.done.includes(c.id) ? 'done' : ''} ${i === life.chapter ? 'cur' : ''}">${i + 1}. ${c.title}${life.done.includes(c.id) ? ' ✓' : ''}</span>`).join('')}</div><button class="btn pri" id="lifeGo">${life.done.length ? 'Continue life' : 'Begin life'}: ${L.chapters[Math.min(life.chapter, 4)].title}</button>`;
-    if ($('lifeGo')) $('lifeGo').onclick = () => { g.setMode('life'); this.closeMenu(); };
+    else renderLife(this,L,CAREER[sp]);
     $('skillsBox').innerHTML = Object.entries(SKILLS).filter(([, S]) => !S.only || S.only.includes(sp)).map(([k, S]) => { const xp = r.skills[k] || 0, l = skillLevel(k, xp), lo = S.steps[l], hi = S.steps[Math.min(5, l + 1)], p = l >= 5 ? 1 : (xp - lo) / (hi - lo);
       return `<div class="sk"><span>${S.label}</span><span>Level ${l}/5</span><i><b style="width:${Math.round(p * 100)}%"></b></i><small>${l ? S.effect(l) : 'practise to improve'} · ${Math.floor(xp)} ${S.unit}</small></div>`; }).join('');
     $('masteryBox').innerHTML = MASTERY[sp].map(m => { const v = m.value(r), t = tierOf(m, v); return `<div class="ms"><span>${m.label}: ${m.fmt ? m.fmt(v) : v}${t === 'Gold' ? '' : ` / ${m.fmt ? m.fmt(m.tiers[t === 'Silver' ? 2 : t === 'Bronze' ? 1 : 0]) : m.tiers[t === 'Silver' ? 2 : t === 'Bronze' ? 1 : 0]}`}</span><span class="tier ${t}">${t || '–'}</span></div>`; }).join('');

@@ -245,7 +245,15 @@ function animalMaterial(scene) {
         vec2 socket=(P.yz-vec2(.004,-.0195))/vec2(.014,.016);
         base*=.38+.62*smoothstep(.42,1.69,dot(socket,socket));
         float ruff=smoothstep(.002,.041,P.z-P.y*.68);
-        base*=mix(vec3(1.),vec3(1.24,.76,.52),ruff);
+        base*=mix(vec3(1.),vec3(1.14,.87,.73),ruff);
+        // The side photograph has no coverage below the chin or across
+        // the nasal bridge. Turn the hair around the muzzle in local space.
+        float muzzle=1.-smoothstep(-.053,-.027,P.z);
+        float under=(1.-smoothstep(-.03,-.013,P.y))*(1.-smoothstep(.006,.019,abs(P.x)));
+        vec3 shortCoat=mix(vec3(.137,.137,.14),vec3(.026,.021,.022),muzzle);
+        base=mix(base,shortCoat*info.y,max(.79*muzzle,.93*under));
+        float grey=smoothstep(.001,.025,P.z);
+        base=mix(base,vec3(.205,.201,.196)*info.y,.57*grey);
       }
       if(abs(kind-1.)<.025 || abs(kind-1.25)<.025){
         // The front of the mantle turns towards the jaw. Dark underfur
@@ -256,6 +264,21 @@ function animalMaterial(scene) {
         base=mix(base,fur*fur*info.y,.63*throat*ready);
         base=mix(base,vec3(dot(base,vec3(.3,.6,.1))),.64*throat);
         base*=1.-.23*throat;
+        // A second projection follows the sweep of the collar where the
+        // mirrored UVs pinch together. Use coat colours when the atlas fails.
+        float centre=1.-smoothstep(.002,.042,abs(P.x));
+        vec2 brush=vec2(1088.+P.x*1690.+P.y*260.,400.+(P.z+.234)*1480.+P.y*437.);
+        vec3 ruff=texture2D(atlas,vec2(brush.x,1254.-brush.y)/1254.).rgb;
+        float band=smoothstep(-.302,-.264,P.z)*(1.-smoothstep(-.221,-.169,P.z+.013*sin(P.x*71.)));
+        vec3 chest=mix(vec3(.04,.031,.028),vec3(.36,.11,.038),band);
+        vec3 mantle=mix(chest,ruff*ruff,.53*ready*band);
+        base=mix(base,mantle*info.y,.28+.55*centre);
+      }
+      if(abs(kind-1.375)<.02){
+        // Ankle fur is combed along the shank's UVs, even when inverted.
+        vec2 leg=vec2(coord.x,1.-coord.y)*1254.-vec2(935.,531.);
+        base=mix(paint,photo*photo,.28*ready)*info.y;
+        if(mm<1.8) base*=1.+.59*fibres(vec2(leg.x*.82,leg.y*.11))*(1.-smoothstep(.4,1.8,mm));
       }
       if(kind>.95 && kind<1.32 && info.x>.5 && fine>.0){
         float skull=1.-step(.04,abs(kind-1.125));
@@ -263,10 +286,13 @@ function animalMaterial(scene) {
         float direction=atan(P.y,abs(P.x)+.0001);
         vec2 strand=vec2(direction*mix(98.,71.,skull)+P.z*82.,P.z*147.+r*61.);
         strand.x+=2.1*sin(7.*direction+P.z*71.)+1.6*sin(strand.y*.87+direction*9.);
+        float snout=skull*(1.-smoothstep(-.056,-.027,P.z));
+        vec2 velvet=vec2(P.x*1520.+P.y*745.+P.z*270.,P.z*480.-P.y*290.);
+        strand=mix(strand,velvet,snout);
         float tuft=fibres(strand*vec2(.38,.74));
         float hair=fibres(vec2(strand.x*2.13+2.7*tuft,strand.y*1.17));
         base*=1.+fine*(.47*tuft+.79*hair);
-        base+=fine*max(.0,hair-.19)*mix(vec3(.14,.061,.018),vec3(.29,.296,.31),skull);
+        base+=fine*(1.-.86*snout)*max(.0,hair-.19)*mix(vec3(.14,.061,.018),vec3(.29,.296,.31),skull);
       }
       if(abs(kind-3.125)<.025 && fine>0.){
         base*=1.+fine*.48*fibres(P.xy*4800.);
@@ -306,10 +332,13 @@ function animalMaterial(scene) {
         float web=smoothstep(.17,.39,info.y);
         base=mix(base,vec3(dot(base,vec3(.3,.5,.2))),.86-.32*back*web);
         base*=vec3(.91,.95,1.01)*(1.-.28*back);
-        result=base*(.6*ambient+sun*(.22+back*1.56+max(light,0.)*.43))+
+        result=base*(.72*ambient+sun*(.22+back*1.56+max(light,0.)*.43))+
                sun*(.033*pow(gloss,18.)+.015*edge);
         float through=web*back*(.08+.92*abs(light));
-        result+=sun*through*vec3(.24,.085,.041)*smoothstep(.14,.54,height);
+        result+=sun*through*vec3(.26,.098,.046)*smoothstep(.14,.54,height);
+        // Indirect sky light catches the folds even when the sun is behind
+        // cloud. Keep dense finger margins dark and avoid a night glow.
+        result+=ambient*web*(.012+.026*edge)*vec3(1.,.84,.82);
         // In the open-wing atlas the long axis runs from root to wrist.
         // Subdividing tributaries and flexion creases follow the UVs into
         // the folded pleats and fade with pixel size on thin silhouettes.

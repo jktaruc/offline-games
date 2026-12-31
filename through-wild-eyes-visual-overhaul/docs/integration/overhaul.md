@@ -1,0 +1,51 @@
+# Through Wild Eyes · Combined Visual Overhaul
+
+This edition brings the two flyers into one game in `through-wild-eyes-visual-overhaul/`. It uses the existing shared park files, visual models, family animations, habitat, controls and save key. Start in **Free Roam** with **Auto** off. In **Menu → Field guide**, select an entry in **Find an activity** and tap **Show**. The guide scrolls to that section and opens it. Choosing a section never starts an activity or changes the player's position.
+
+## What can I do here?
+
+| Guide entry | Try it |
+| --- | --- |
+| Guided route | Tap Look as a cockatoo or Sniff as a flying fox, reach a food source and learn a route. |
+| Wild skies & danger | Follow the rising leaves to save energy, practise dodging a raptor or take off as a cat approaches. Practice moves you to a safe starting point and you stay where you finish. |
+| One park & instincts | Visit the other animal, follow its call and greet it on a nearby branch. Try Immersive view. |
+| Family flight & scouts | Fly to a feeding stop, share a portion and return home to teach the route. Send your scout to check another stop or follow a companion back. |
+| Lost in the Storm | Call your missing companion, reach it and guide it to shelter. Resume the search later if needed. |
+| Growing Up | Teach a youngster where to feed, watch a solo flight or fly as the youngster. Look for them after they leave home. |
+| Living Wildlife | Watch another family go about its day. |
+| Nearby encounters | Answer a lost neighbour, greet a visitor, guard a resting animal or share access to food. |
+| Living habitat | Check the season, food supply and changes left by previous visits. When safe, rest until tomorrow to let the park recover. |
+| Family tree | Explore relatives and inherited traits. Life Story advances generations. A practice family leaves that story intact. |
+| World memory | Revisit known feeding areas, check recent warnings and see which animals you have helped. |
+
+Leave a neighbour encounter to see the other activities again. Some activities use the same action button. Finish or pause the current trip, part company or recall a scout before beginning another. The main menu still offers Life Story, Flight Lab, Wildlife Career and the other existing modes.
+
+## From a warning to a safer route
+
+Free Roam keeps roaming predators optional. Survival includes them automatically. After either a close call or an escape in ordinary play, the animal remembers the location where the approach started. A warning applies within 32 metres for 24 game hours. A safe meal at an affected stop can clear it sooner. If the clock is stopped in Free Roam, turn on the time setting to let warnings age.
+
+A cat affects ground feeding on lawns. A raptor can intercept flights to the ground or treetops. Scouts, family trips, growing youngsters and neighbours reuse the route checks that already read World memory. The field guide shows the animal's own warnings. Encounter practice, cancellations and interruptions leave no new warning. A scout gets credit only for what it observed.
+
+## Build and repeat the checks
+
+Run from the repository root in Bash with Python 3 and Node 24. Use a fresh temporary output directory. The builder stamps local module imports and prepares the service worker manifest. Keep the sibling park folder in the generated preview.
+
+```bash
+d=through-wild-eyes-visual-overhaul
+out=$(mktemp -d)
+python3 tools/twe/build_visual_living.py --out "$out/preview"
+node --test --test-concurrency=3 tests/"$d"/*.test.mjs "$d"/tests/{animal-rigs,cockatoo-expressions,fox-expressions,family-motion}.mjs
+```
+
+The browser pilots require Python Playwright with Chromium, WebKit and Pillow. Use a new output directory for each run.
+
+```bash
+for pilot in skies park encounters
+do
+  python3 "tests/$d/browser/$pilot.py" "$out/preview" "$out/$pilot" --reuse-reflection --offline
+done
+python3 "tests/$d/browser/skies.py" "$out/preview" "$out/tablet" --reuse-reflection --webkit --tablet --painted
+python3 "tests/$d/browser/skies.py" "$out/preview" "$out/survival" --reuse-reflection --survival
+```
+
+The build test follows imports from the game entry point and verifies the offline inventory. The pilots use touch actions, scripted steering and controlled simulation steps. The Survival pilot sets each starting position on a clear lawn, waits for the automatic encounter and checks the warning in both the guide and saved record. Screen captures use software rendering at low detail with reused water reflections. Check sustained frame rate, sound and real touch behaviour separately. Targets iPad mini 4. Physical-device testing pending.

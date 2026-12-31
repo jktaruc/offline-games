@@ -1,0 +1,147 @@
+// Node 22+. Use this edition's current import stamp so the modules share one Three instance.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFile} from 'node:fs/promises';
+import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+const read=path=>readFile(new URL('../'+path,import.meta.url));
+const {build}=JSON.parse(await read('manifest.json'));
+const load=path=>import('../js/'+path+'.js?v='+build);
+const {readSkin}=await load('ronin-wildlife/skin');
+const {portrait,companionFox}=await load('portrait');
+const {chickHeads,attachPup}=await load('companions');
+const {cockatoo}=await load('models/painted-cockatoo');
+const skins={};
+const ids=['cockatoo','flyingfox'];
+for(const id of ids){
+  const bytes=await read('wildlife/'+id+'.glb');
+  skins[id]=await readSkin(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length));
+}
+const scene=new T.Scene(), grip={radius:.036,heading:0,slope:0};
+function state(mode,time,extra) {
+  const flying=mode==='fly';
+  return {mode,time,dt:1/60,rest:!flying,first:false,wind:1,flapping:false,
+    speed:flying ? 7 : 0,flare:0,roll:0,pitch:0,walk:0,call:0,feed:0,chew:0,
+    look:0,climb:0,crawl:0,spread:+flying,flip:0,eta:Infinity,
+    contact:mode==='perch'||mode==='hang'?grip:null,...extra};
+}
+function frames(m,mode,extra={},n=45) {
+  for(let i=0;i<n;i++){
+    m.time=(m.time||0)+1/60;
+    const s=state(mode,m.time,extra);
+    assert.ok(Number.isFinite(m.pose(s)));
+  }
+  m.root.updateMatrixWorld(true);
+}
+function inspect(m){
+  m.root.traverse(o=>{
+    assert.ok(o.matrixWorld.elements.every(Number.isFinite),o.name+' transform');
+    if(!o.isMesh)return;
+    const g=o.geometry;
+    for(const a of [g.attributes.position,g.attributes.normal,...(g.morphAttributes.position||[])]){
+      assert.ok(a.array.every(Number.isFinite),o.name+' finite buffer');
+    }
+    assert.ok((o.morphTargetInfluences||[]).every(Number.isFinite));
+    assert.ok(g.index.array.every(i=>i<g.attributes.position.count));
+  });
+}
+function supports(m){
+  const points=[];
+  const v=new T.Vector3(), fox=!!m.spine;
+  m.root.traverse(o=>{
+    if(!o.isMesh || !(fox ? o.name==='patagium' : o.perchDigits))return;
+    const p=o.geometry.attributes.position;
+    // The last 5 x 13 x 6 vertices of each patagium are the five claws.
+    let nearest=Infinity;
+    for(let j=fox?p.count-390:0;j<p.count;j++){
+      v.fromBufferAttribute(p,j).applyMatrix4(o.matrixWorld);
+      nearest=Math.min(nearest,Math.hypot(v.y+(fox?-1:1)*grip.radius,v.z)-grip.radius);
+    }
+    points.push(nearest);
+  });
+  return points;
+}
+for(const id of ids) {
+  const fox=id==='flyingfox', rest=fox?'hang':'perch';
+  const make=(skin=true)=>portrait(scene,{id},skin?skins:null);
+  test(id+' • independent bones, fallback, grip on 36 mm radius, detail recovery',()=>{
+    const a=make(), b=make(), c=make(false);
+    assert.notEqual(a.skin.skeleton.bones[0],b.skin.skeleton.bones[0]);
+    assert.notEqual(a.skin.geometry,b.skin.geometry);
+    assert.equal(c.skin,undefined);
+    const full=a.skin.geometry.index.count;
+    for(const m of [a,c])frames(m,rest);
+    const points=supports(a);
+    assert.equal(points.length,2);
+    assert.deepEqual(points,supports(c));
+    for(const h of points)assert.ok(Math.abs(h)<.003,'gap/penetration '+h);
+    a.detail(18,false);a.detail(18,false);
+    assert.ok(a.skin.geometry.drawRange.count<full);
+    assert.deepEqual(points,supports(a));
+    a.detail(18,true);
+    assert.equal(a.skin.geometry.drawRange.count,full);
+    assert.equal(b.skin.geometry.drawRange.count,Infinity);
+    a.exposure.apply(.8);assert.equal(b.exposure.read(),0);
+    inspect(a);inspect(c);
+    console.log(id,'nearest contact (mm)',points.map(x=>(x*1000).toFixed(3)));
+  });
+  test(id+' • launch, bank, glide, flare, catch, feed, call, rest, locomotion',()=>{
+    const m=make();
+    frames(m,rest);
+    const inputs=[
+      ['fly',{flapping:true,pitch:.28}],['fly',{flapping:true,roll:-.61}],
+      ['fly',{speed:14}],['fly',{flare:1,eta:.04}],[rest,{}],
+      [rest,{foodKind:fox?'fig':'gumnut',feed:fox?0:1,chew:fox?1:0}],
+      [rest,{call:1}],[rest,{groom:1}],[rest,{resting:1}],[rest,{stretch:1}],
+      ['ground',{walk:.72,crawl:.35}],fox?['climb',{climb:.37}]:[rest,{hop:.8,hopPhase:.36}],
+    ];
+    for(const [mode,opts] of inputs){
+      frames(m,mode,opts);
+      inspect(m);
+      if(opts.foodKind) assert.ok(m.head.getObjectByName('Food · '+opts.foodKind).visible);
+      if(opts.call && !fox)assert.ok(m.captureBend()>.9);
+      if(opts.resting && fox)assert.ok(m.captureBend()[11]<-.8);
+    }
+    frames(m,rest,{first:true},1);assert.equal(m.root.visible,false);
+    frames(m,rest);assert.equal(m.root.visible,true);
+  });
+  test(id+' • tour restores deformed vertices after leaving the recorded pose',()=>{
+    const m=make();
+    frames(m,fox?'fly':rest,{flapping:fox,call:fox?0:1,wind:4});
+    const bend=m.captureBend(), claws=m.captureClaws();
+    const mesh=fox?m.root.getObjectByName('patagium'):m.head.getObjectByName('Pip crest').children[0];
+    const p=mesh.geometry.attributes.position;
+    const ref=p.array.slice();
+    frames(m,fox?rest:'fly');
+    assert.ok(p.array.some((x,i)=>Math.abs(x-ref[i])>.003));
+    m.showBend(bend,claws);
+    assert.ok(p.array.every((x,i)=>Math.abs(x-ref[i])<.00001));
+  });
+}
+test('Cockatoo grips a narrow twig and releases onto level ground',()=>{
+  const m=portrait(scene,{id:'cockatoo'},skins);
+  const toes=[];
+  m.root.traverse(o=>{if(o.perchDigits)toes.push(o.perchDigits)});
+  frames(m,'perch',{contact:{...grip,radius:.012}});
+  assert.equal(toes.length,2);
+  for(const {state} of toes)assert.ok(Math.abs(state[0]-.012)<1e-6 && state[5]===1);
+  frames(m,'ground');
+  for(const {state} of toes)assert.equal(state[0],0);
+  inspect(m);
+});
+test('Juvenile pose, chicks begging and attached pup during takeoff and roost',()=>{
+  const young=cockatoo(scene,true,true);
+  young.pose(1/60,1,true,false,0,0,0,false,false,1,{});
+  inspect(young);
+  const chicks=chickHeads(scene,{entrance:new T.Vector3(),yaw:.4});
+  chicks.update(.14,true);
+  assert.equal(chicks.group.children.length,2);
+  assert.ok(chicks.group.children[0].position.y>0);
+  chicks.dispose(); assert.equal(chicks.group.parent,null);
+  const mother={model:portrait(scene,{id:'flyingfox'},skins),state:'hang'};
+  const pup=attachPup(scene,mother,()=>companionFox(scene,true));
+  for(const mode of ['hang','fly','hang']){
+    mother.state=mode;frames(mother.model,mode);pup.update(.016,.7);
+    assert.equal(pup.m.root.parent,mother.model.root);inspect(pup.m);
+  }
+  pup.dispose();assert.equal(pup.m.root.parent,null);
+});
