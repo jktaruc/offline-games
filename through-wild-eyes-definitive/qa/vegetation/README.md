@@ -1,5 +1,7 @@
 # Parramatta Park vegetation study
 
+[Phase 20 light through the canopy](filtered/README.md) compares High and Ultra frame times against both earlier builds, checks shadow coverage pixel by pixel and follows a ten-minute ground walk.
+
 [Phase 19 tree visibility and filtered light](woodlight/README.md) compares the new forest floor and crowns, Low walking and flight, pixel parity, retained memory and the sources of geometry growth during live play.
 
 [Phase 18 woodland and movement study](gully/README.md) compares the fern bed, fallen wood, grass and distant trees, with repeated frame timings, root allocations, Ultra memory and a ten-minute playtest.
