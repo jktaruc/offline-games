@@ -1,9 +1,9 @@
-import { Wingbeat } from '../ronin-wildlife/flight.js?v=b736d0b324';
-import { digits } from '../ronin-wildlife/grip.js?v=b736d0b324';
-import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=b736d0b324';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=b736d0b324';
+import { Wingbeat } from '../ronin-wildlife/flight.js?v=6fc43b77b1';
+import { digits } from '../ronin-wildlife/grip.js?v=6fc43b77b1';
+import { coverts, foldHand, foldParrot, attention } from '../ronin-wildlife/anatomy.js?v=6fc43b77b1';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=6fc43b77b1';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=b736d0b324';
+import { wildlifeMesh } from './coat.js?v=6fc43b77b1';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -43,7 +43,7 @@ function parrotFace(kit, head, young, low = false) {
   grid(head, low ? 10 : 32, low ? 12 : 40, 0xf7f5ed, .0625, (t, u) => skull(t, 2 * PI * u));
   const beak = young ? 0.87 : 1;
   function bill(shape, tint, shade, joint=head) {
-    grid(joint, low ? 7 : 19, low ? 8 : 22, tint, 3.0625, (t, f) => {
+    grid(joint, low ? 7 : 18, low ? 8 : 21, tint, 3.0625, (t, f) => {
       const [v, a, b, w] = section(shape, t);
       const z = sin(2 * PI * f),
         u = (a + b) * 0.5 + (b - a) * 0.5 * z;
@@ -124,6 +124,14 @@ function parrotFace(kit, head, young, low = false) {
     0x463c38,
     0.68, mandible,
   );
+  if (!low) {
+    // Fleshy pad inside the lower beak. Batch it with the mobile mandible.
+    grid(mandible, 6, 10, 0x855d62, 3.1875, (t,u) => {
+      const a=PI*2*u, r=sin(PI*t);
+      return [.011*r*cos(a), -.023-.014*t+.006*r*sin(a),
+        -.034-.023*t,null,null,.48+.25*sin(a)];
+    });
+  }
   if (low && !head.isObject3D) return;
   // Tiny loose feathers along the neck break the otherwise continuous profile.
   for (let k = 0; !low && k < 46; k++) {
@@ -150,6 +158,23 @@ function parrotFace(kit, head, young, low = false) {
 
 // Flight feathers are cambered vanes. The shaft sits off centre in each
 // primary. Secondary feathers make a continuous fan between wrist and back.
+// First ten grids on the adult hand are the primaries, inner to outer.
+// Rotate the individual rachises into a shallow shingled stack about their
+// own roots. Use the actual tip distances, including the short inner vanes.
+const primaryRows=10, primaryCols=4;
+function stackPrimaries(p,fan) {
+  const stride=(primaryRows+1)*(primaryCols+1);
+  for(let k=0;k<10;k++) {
+    const start=k*stride, end=start+stride-1;
+    const x0=-.023, z0=.034-.008*k;
+    const theta=-Math.atan2(p.getZ(end)-z0,p.getX(end)-x0)+(.047-.009*k);
+    const c=Math.cos(theta), s=Math.sin(theta);
+    for(let i=start;i<=end;i++) {
+      const x=p.getX(i)-x0, z=p.getZ(i)-z0;
+      fan.setXYZ(i,(c-1)*x-s*z, (.012-.001*k-p.getY(i))*.8, s*x+(c-1)*z);
+    }
+  }
+}
 function parrotFan(kit, arm, hand, low = false) {
   const { grid } = kit,
     { sin, cos, PI } = Math;
@@ -161,12 +186,12 @@ function parrotFan(kit, arm, hand, low = false) {
     // narrows towards the outer primaries, leaving slots only at the tips.
     // Spend samples at the slotted tips. An overlapping covert needs
     // only its two edges and rachis, even at player detail.
-    const rows = kind >= 2 ? (low ? 4 : 5) : low ? 6 : 10;
+    const rows = kind >= 2 ? (low ? 4 : 5) : low ? 6 : primaryRows;
     const surface = kind === 2 ? 0 : kind === 3 ? .3125 : .375;
-    grid(b, rows, low || kind >= 2 ? 2 : 4, 0xf3f3ed, surface, (f, u) => {
+    grid(b, rows, low || kind >= 2 ? 2 : primaryCols, 0xf3f3ed, surface, (f, u) => {
       const t = 1 - (1 - f) ** 1.4;
       const e = 1 - 2 * u, bow = sin(PI * t);
-      const notch = kind === 1 && i > 3 ? .25 * kit.T.MathUtils.smoothstep(t,.64,.9) : 0;
+      const notch = kind === 1 && i > 3 ? (.19+.018*i+.08*e) * kit.T.MathUtils.smoothstep(t,.61,.86) : 0;
       const taper = Math.sqrt(Math.max(0, 1 - Math.pow(t, kind === 1 ? 8 : 5)));
       const d = width * (e + (kind === 1 ? .2 : .065)) * (.61 + .49 * sin(2.16*t) - notch) * taper;
       const curve = d + (kind === 1 ? .008 : .004) * bow;
@@ -342,14 +367,15 @@ function pipCrest(kit, head, young) {
   // All possible tip positions lie in this small sphere.
   g.boundingSphere = new T.Sphere(new T.Vector3(), 0.125);
   const stride = 3 * (rows + 1) * (cols + 1);
-  let last = -1;
-  function fold(open) {
-    if (open === last) return;
+  let last = -1, drift=0;
+  function fold(open, flex=0) {
+    if (open === last && drift===flex) return;
+    drift=flex;
     last = open;
     for (let i = 0; i < vanes; i++) {
       const k = i / (vanes - 1);
       const lift = T.MathUtils.smoothstep(open, 0.18 * k, 1);
-      const angle = .15 + .07*k - (1.64 - .44*k)*lift;
+      const angle = .15 + .07*k - (1.64 - .44*k)*lift + flex*k*k;
       const c = cos(angle),
         s = sin(angle);
       for (let j = i * stride; j < (i + 1) * stride; j += 3) {
@@ -601,13 +627,42 @@ export function cockatoo(scene, young = false, companion = false) {
   const step=stepCycle(.174,.024), scan=attention();
   const flatFoot = { ground: true };
   const neck = new T.Vector3(), hip = new T.Vector3();
-  let brake=0, walking=0, gait=0;
+  let brake=0, walking=0, gait=0, flex=0;
+  let touchdown=1, flying=false, handle=0, shake=1, soaked=false;
+  const seedGrip={radius:.021}, reachFoot={radius:.14};
+  const palm=new T.Vector3(), bite=new T.Vector3(), inverse=new T.Quaternion();
+  // The claws and the food stay attached to the same point even if the
+  // branch runs at an angle to the bill. Express both in the root frame.
+  function feedFoot(food) {
+    if(!handle) return;
+    const {leg,toes,x}=limbs[0];
+    palm.set(x,-.021*(1-.48*handle),0).applyQuaternion(toes.quaternion).add(toes.position)
+      .applyQuaternion(leg.quaternion).add(leg.position)
+      .applyQuaternion(feet.quaternion).add(feet.position);
+    bite.set(0,-.045,-.061).applyQuaternion(head.quaternion);
+    // Let the nut meet the bill at the top of the reach. Following the
+    // foot all the way to the perch would drive the skull into the breast.
+    const meeting=T.MathUtils.smoothstep(handle,.74,1);
+    head.position.lerp(bite.subVectors(palm,bite),meeting);
+    bite.copy(palm).sub(head.position);
+    food.position.lerp(bite.applyQuaternion(inverse.copy(head.quaternion).invert()),handle);
+  }
   const jaw=head.getObjectByName('Lower mandible');
   const local = new Wingbeat('cockatoo', young);
   let crest = 0, display = 0, orient = 0, forage = 0, tuck = 1, legFold = 0;
   function pose(dt, t, rest, flap, flare, bank, pitch, first, grounded = false, calling = 0, state = {}) {
     root.visible = !first;
-    tuck = T.MathUtils.clamp(tuck + dt * (rest ? 3.8 : -4.6), 0, 1);
+    if (rest && flying) touchdown = 0;
+    flying = !rest;
+    touchdown += dt;
+    // Two short impulses, first the feet take the weight, then the head
+    // settles. The final brake strokes outlast the first contact.
+    const compression = rest ? 30*touchdown*Math.exp(-11*touchdown) : 0;
+    const loading = state.hop || 0;
+    const grasp = !grounded && rest && !loading ? state.handle || 0 : 0;
+    handle = T.MathUtils.damp(handle,grasp,grasp>handle ? 13 : 18,dt);
+    if (handle<.001) handle=0;
+    tuck = T.MathUtils.clamp(tuck + (rest ? T.MathUtils.clamp(touchdown-.064,0,dt)*2.96 : -4.6*dt), 0, 1);
     brake = T.MathUtils.damp(brake, rest ? 0 : flare, rest ? 14 : 9, dt);
     flare = brake;
     const pace = grounded ? (state.walk || 0) : 0;
@@ -655,8 +710,13 @@ export function cockatoo(scene, young = false, companion = false) {
     const target = T.MathUtils.clamp(calling, 0, 1);
     display = T.MathUtils.damp(display, target, target > display ? 10 : 4, dt);
     if (Math.abs(display - target) < .001) display = target;
+    const lastCrest = crest;
     crest = a * Math.max(alert, display);
-    fold(crest);
+    const wind = Math.min(1,(state.wind||0)*.14);
+    const lag = T.MathUtils.clamp((crest-lastCrest)/Math.max(.001,dt),-4,4);
+    flex = T.MathUtils.damp(flex, .048*lag+.069*wind*crest*sin(15*t+sin(8*t)),18,dt);
+    if(Math.abs(flex)<.0001) flex=0;
+    fold(crest,flex);
     head.rotation.x += 0.24 * display;
     // Take the breast and neck forward together while toes retain purchase.
     forage = T.MathUtils.damp(forage, rest && state.feed ? 1 : 0, 7, dt);
@@ -694,6 +754,11 @@ export function cockatoo(scene, young = false, companion = false) {
     feet.position.set(0,0,0).lerp(hip,pull);
     feet.rotation.set(-pull*1.04+pitch*pull,0,bank*pull,'ZXY');
     const contact=state.contact;
+    const heading=rest&&!grounded ? contact?.heading||0 : 0;
+    const phase=state.hopPhase||0;
+    const stride=loading*cos(PI*phase);
+    const sidle=state.step ? ((state.step.left?.lift||0)+(state.step.right?.lift||0))*55 : Math.abs(state.sidle||0);
+    const peering=rest && !grounded ? Math.min(1,Math.abs(contact?.slope||0)*2)*sidle : 0;
     const sway=step(grounded ? (state.walk||0)*dt : (state.sidle||0)*dt,dt,limbs,({leg,toes,x,bend,skin},z,lift)=>{
       const perch=rest&&!grounded;
       const slope=perch ? (contact?.slope || 0) : 0;
@@ -708,21 +773,41 @@ export function cockatoo(scene, young = false, companion = false) {
       // Pivot each shank back to its feathered thigh while the foot travels.
       leg.rotation.x=-Math.atan2(z,.091);
       toes.rotation.x=-leg.rotation.x;
+      if(loading) {
+        leg.position.y+=.013*loading;
+        leg.position.z+=Math.sign(x)*.032*stride-.026*loading;
+        leg.rotation.x=-Math.atan2(leg.position.z,.091-leg.position.y);
+        toes.rotation.x=-leg.rotation.x+.38*stride;
+      }
+      // Raise a single foot, rolling its opposing toes up around the seed.
+      // Counter-rotate the hip so the reach is forward in the bird's frame.
+      const hold=x<0 ? handle : 0;
+      leg.rotation.order='YXZ';
+      leg.rotation.y=-heading*hold;
+      if(hold) {
+        const h=heading*hold;
+        leg.position.x+=hold*(.013*cos(heading)+.118*sin(heading)) + x*(1-cos(h));
+        leg.position.z+=hold*(.013*sin(heading)-.118*cos(heading)) - x*sin(h);
+        leg.position.y+=hold*(.165+.003*sin(17*t))+.053*hold*(1-hold);
+        leg.rotation.x+=hold*1.93;
+        toes.rotation.x+=hold*(.57+.09*sin(t*9));
+      }
       const wrap=Math.max(.48,Math.min(1.08,(contact?.radius||.036)/.036));
       toes.scale.set(1,grounded ? (bend ? 1 : .32) : wrap*(1-.39*pull),grounded ? 1 : Math.sqrt(wrap)*(1-.55*pull));
       toes.position.y=grounded ? .012 : .009*(1-toes.scale.y)*(1-pull);
       if(bend) {
-        const support = grounded ? flatFoot : perch && !state.hop ? contact : null;
-        bend(support,fit,0,dt,grounded ? 1 : 1-Math.min(1,lift/.02));
+        const support = grounded ? flatFoot : hold>.3 ? seedGrip :
+          perch && !loading ? contact : !rest && extend>.22 ? reachFoot : null;
+        bend(support,hold>.3 ? null : fit,0,dt,grounded ? 1 : rest ? 1-Math.min(1,lift/.02) : extend);
         if(support) {
           // Keep the original ankle pivot. The new arc already contains
           // the radial foreshortening previously applied to the entire foot.
           toes.position.y=0;
-          skin.scale.set(1,1/toes.scale.y,1/toes.scale.z);
+          skin.scale.set(1,(1-.48*hold)/toes.scale.y,(1-.5*hold)/toes.scale.z);
         } else skin.scale.set(1,1,1);
       }
     });
-    feet.rotation.y=rest&&!grounded ? (contact?.heading||0) : 0;
+    feet.rotation.y=heading;
     // Parrots transfer weight over the planted foot. The head pauses
     // during support, then advances as the other foot swings through.
     const travel = walking * (1-lean) * a;
@@ -737,25 +822,45 @@ export function cockatoo(scene, young = false, companion = false) {
     head.position.y -= travel*(.036+.003*cos(4*PI*gait));
     head.rotation.x -= travel*.09;
     tail.rotation.y -= .065*sway;
-    body.position.x=.006*sway;
-    body.rotation.z+=.047*sway;
+    body.position.x=.008*sway+.018*handle;
+    body.rotation.z+=.052*sway-.082*handle;
+    head.rotation.z+=.13*handle-.12*peering;
+    body.position.y-=.024*compression+.023*handle;
+    body.rotation.x-=.113*handle;
+    head.position.y-=.017*compression+.015*peering;
+    body.rotation.x-=.155*compression+.084*peering;
+    head.rotation.x-=.23*peering+.12*compression+.18*stride;
+    head.position.z-=.016*loading;
+    head.rotation.y+=.17*handle;
     body.rotation.x-=.18*(state.hop||0);
     tail.rotation.x+=.25*(state.hop||0);
     head.rotation.z += f.yaw*.49 - .26*watch*orient;
     head.rotation.y+=.52*f.yaw+1.19*f.groom;
     head.rotation.x-=f.groom*(.81+.085*sin(t*13));
     head.position.y-=.024*f.groom;
-    jaw.rotation.x=-.1*calling-.08*(f.groom+(state.feed||0))*(.6+.4*sin(17*t));
+    jaw.rotation.x=-.29*calling-(.09+.105*handle)*(f.groom+(state.feed||0))*(.52+.48*sin(17*t));
+    if(!soaked && state.wet>.57 && rest && forage<.01 && loading<.01) {
+      soaked=true;
+      shake=0;
+    }
+    if(state.wet<.25) soaked=false;
+    shake=Math.min(1,shake+dt*1.65);
+    const ripple=shake<1 ? sin(PI*shake)**2*a*(1-forage) : 0;
+    body.rotation.z+=ripple*.13*sin(29*t);
+    head.rotation.z+=ripple*.31*sin(29*t-.84);
+    tail.rotation.y+=ripple*.22*sin(29*t-1.65);
     eyes.scale.y=Math.min(eyes.scale.y,f.open);
     const stretch = .55 * f.stretch;
-    const opening = Math.max(air, stretch);
-    coverts(closed, opening, f.groom * sin(21*t) + f.stretch);
+    const opening = Math.max(air, stretch, loading*.65, ripple*.14);
+    coverts(closed, opening, f.groom * sin(21*t) + f.stretch + ripple);
     head.rotation.x -= .31 * f.resting;
     head.rotation.y += 1.57 * f.resting;
     head.position.y -= .037 * f.resting;
-    if (!companion) rectrices.morphTargetInfluences[1] = Math.min(1,fan+.41*f.stretch);
+    if (!companion) rectrices.morphTargetInfluences[1] = Math.min(1,fan+.41*f.stretch+.37*loading+.26*compression);
     tail.rotation.x -= .2 * f.stretch;
     for (const { arm, hand, s } of wings) {
+      const spread = opening + s*.114*opening*(1-opening);
+      const up = .44*loading*sin(2*PI*phase+.4);
       // The inside hand folds sooner and sweeps farther through the turn.
       // Tuck both wrists and narrow the tail as the dive gathers speed.
       const outside = s * air * (.55*bank + .45*wing.steer);
@@ -764,8 +869,8 @@ export function cockatoo(scene, young = false, companion = false) {
       const foldWrist = recover * (1 - .29*outside);
       arm.rotation.set(
         -.065*heave - .084*recover + .16*flare,
-        -s * ((1 - opening) * 1.19 + .125*foldWrist + .045*thrust - .106*flare + .17*sweep - .065*outside),
-        s * (0.108 + stretch + (.858 + .06*outside) * air * lift + 0.12 * flare + 0.02 * sin(t * 3)) + 0.077 * bank,
+        -s * ((1 - spread) * 1.19 + .125*foldWrist + .045*thrust - .106*flare + .17*sweep - .065*outside),
+        s * (0.108 + stretch + up + (.858 + .06*outside) * air * lift + 0.12 * flare + 0.02 * sin(t * 3)) + 0.077 * bank,
         "YZX",
       );
       hand.rotation.set(
@@ -773,9 +878,13 @@ export function cockatoo(scene, young = false, companion = false) {
         -.04 - .51*foldWrist + .09*heave - .38*sweep + .11*outside,
         -.095 + .42*thrust*sin(stroke-.92-.14*outside) - .38*foldWrist + .17*flare,
       );
-      foldHand(arm,hand,opening,s,companion ? undefined : .13 + .79*thrust*sin(stroke-1.21-.13*outside) + .36*flare + .11*outside, (state.wind||0)*.18*cos(5*t+s));
+      if(companion) foldHand(arm,hand,spread,s);
+      else foldParrot(arm,hand,spread,s,
+        .13 + .79*thrust*sin(stroke-1.21-.13*outside) + .36*flare + .11*outside + up,
+        wind*cos(5*t+s),stackPrimaries);
     }
     return heave;
   }
-  return { root, head, pose, captureBend: () => crest, showBend: fold };
+  return { root, head, pose, feedFoot, selfBlended: !companion,
+    captureBend: () => crest, captureClaws: () => flex, showBend: fold };
 }

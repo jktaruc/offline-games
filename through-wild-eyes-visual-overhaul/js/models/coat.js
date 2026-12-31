@@ -200,13 +200,17 @@ function animalMaterial(scene) {
           float line=1.-smoothstep(.016,.067,abs(e));
           float barb=fibres(vec2(145.*t-11.*abs(e),1.85*e));
           float nearVane=1.-smoothstep(.5,3.,mm);
-          coverage*=1.+nearVane*(.135*line+.117*barb);
+          // Short irregular splits at the edge of each outer web.
+          float split=smoothstep(.58,.94,abs(e))*smoothstep(.18,.91,t)
+            *smoothstep(.89,.99,sin(t*158.-abs(e)*8.+barb));
+          coverage*=1.+nearVane*(.163*line+.128*barb-.24*split);
         }
         base*=coverage;
       }
       if(abs(kind-.4375)<.025 && fine>0.){
         float down=fibres(vec2((P.y*2.2+P.z)*845.,P.z*142.));
-        base*=1.+fine*.13*down;
+        float breakUp=fibres(vec2((P.z-.62*P.y)*489.,P.y*96.));
+        base*=1.+fine*(.14*down+.075*breakUp);
       }
       // Grizzled grey face, retaining the dark eye mask and nasal leather.
       if(abs(kind-1.125)<.03){
@@ -219,7 +223,9 @@ function animalMaterial(scene) {
         float rear=max(.74*brow,smoothstep(-.003,.014,P.z));
         base=mix(base,vec3(dot(fluff*fluff,vec3(.3,.57,.13)))*vec3(1.04,1.015,1.)*info.y,ready*rear);
         float frost=smoothstep(-.042,-.01,P.z);
-        base=base*(.65+.58*frost)+vec3(.023,.024,.026)*frost;
+        base=base*(.69+.61*frost)+vec3(.031,.032,.034)*frost;
+        float malar=smoothstep(-.042,-.018,P.z)*(1.-smoothstep(-.019,.002,P.y));
+        base+=vec3(.029,.027,.026)*malar;
         // A dark band of short hair frames the exposed orbital rim.
         vec2 socket=(P.yz-vec2(.004,-.0195))/vec2(.014,.016);
         base*=.38+.62*smoothstep(.42,1.69,dot(socket,socket));
@@ -267,7 +273,7 @@ function animalMaterial(scene) {
       // wings. Use the anatomical underside even in a steep bank.
       if(kind>.28 && kind<.4 && !gl_FrontFacing){
         float tip=kind>.34 ? smoothstep(487.,563.,coord.x*1254.) : .48;
-        float wash=1.-.93*tip;
+        float wash=(1.-.90*tip)*(.94+.06*smoothstep(.01,.09,abs(P.z)));
         result*=mix(vec3(1.),vec3(1.13,1.08,.43),wash);
         result+=vec3(.135,.128,.034)*(.65*ambient+sun*(.38+.62*max(-dot(L,V),0.)))*wash;
       }
@@ -288,7 +294,21 @@ function animalMaterial(scene) {
         result=base*(.6*ambient+sun*(.22+back*1.56+max(light,0.)*.43))+
                sun*(.033*pow(gloss,18.)+.015*edge);
         float through=web*back*(.08+.92*abs(light));
-        result+=sun*through*vec3(.19,.075,.034)*smoothstep(.14,.54,height);
+        result+=sun*through*vec3(.24,.085,.041)*smoothstep(.14,.54,height);
+        // In the open-wing atlas the long axis runs from root to wrist.
+        // Subdividing tributaries and flexion creases follow the UVs into
+        // the folded pleats and fade with pixel size on thin silhouettes.
+        if(web>0. && mm<2.7){
+          vec2 stWeb=vec2(coord.x,1.-coord.y)*1254.-vec2(651.,657.);
+          float across=stWeb.x+.24*stWeb.y;
+          float vein=across*.025+.21*sin(stWeb.y*.032+across*.02);
+          float stem=abs(fract(vein)-.5);
+          float fineLine=abs(fract(vein*3.+.52*sin(stWeb.y*.045))-.5);
+          float vessels=(1.-smoothstep(.008,.038,stem))+
+              .52*(1.-smoothstep(.005,.062,fineLine))*(1.-smoothstep(.12,.43,stem));
+          float crease=sin(across*.61+.52*sin(stWeb.y*.095));
+          result*=1.+web*(1.-smoothstep(.55,2.7,mm))*(.051*crease-.26*vessels);
+        }
 
       }else if(abs(kind-3.375)<.018){
         // Tarsal scales use distance along the undeformed digit. Their
@@ -325,7 +345,9 @@ function animalMaterial(scene) {
         pigment+=ready*iris*min(vec3(.021),photo*photo*.17);
         result=pigment*tint+reflection+ambient*.045*edge+
           sun*1.7*pow(gloss,168.)+(.76*ambient+.68*sun)*glint;
-        result*=1.-.37*smoothstep(.87,1.,r);
+        // A broad upper-lid shadow seats the cornea in the socket.
+        result*=1.-.27*smoothstep(.26,.9,p.y);
+        result*=1.-.5*smoothstep(.79,1.,r);
       }else{
         result+=sun*1.65*pow(gloss,130.)+ambient*(.095*edge+.047*pow(sky,7.));
       }
@@ -339,6 +361,10 @@ function animalMaterial(scene) {
         result+=mix(vec3(.054,.075,.135)*night,vec3(.084,.041,.019),dusk)
           *(.24+.76*skyLight)*(.05+.95*edge)*(1.-.84*membrane);
       }
+      if(abs(kind-3.125)<.02){
+        // The pad retains a narrow moist highlight between nostrils.
+        result+=sun*(.23*pow(gloss,69.)+.032*edge);
+      }
       if(abs(kind-.1875)<.02){
         result+=vec3(.131,.107,.004)*(.54+.46*max(0.,-light))*(1.-.76*night);
       }
@@ -348,7 +374,9 @@ function animalMaterial(scene) {
       }
       if(kind<2.5 && rainFilm>.002){
         float film=rainFilm*(.63+.37*sky);
-        result*=1.-.23*film;
+        // Wet fibres darken in clumps. Keep pale feathers less absorbent.
+        float clump=1.+.24*sin(coord.x*731.+3.*sin(coord.y*222.));
+        result*=1.-(kind<.5?.12:.24)*film*clump;
         result+=film*(.20*sun*pow(gloss,44.)+.10*ambient*edge);
       }
       // Roll off the highlights on white plumage. Preserve the shaft

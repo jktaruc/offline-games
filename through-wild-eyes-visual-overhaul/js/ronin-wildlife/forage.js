@@ -2,7 +2,7 @@
 // Resource ownership, prey attachment, rewards and interruption stay in the game.
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
-import { smallPrey } from './small-animals.js?v=b736d0b324';
+import { smallPrey } from './small-animals.js?v=6fc43b77b1';
 
 const sockets = {
   cockatoo: [0, -0.045, -0.061, ['gumnut', 'lawn']],
@@ -151,7 +151,10 @@ export function equipForaging(model, id) {
     const submerged = id === 'ibis' || (id === 'duck' && s.mode === 'swim');
     const delay = submerged ? 1.05 : 0;
     const liftOut = min(1, max(0, (inside - delay) * 2));
-    const beat = draw(submerged && liftOut > 0 ? { ...s, feed: s.feed * (1 - liftOut) } : s);
+    const nut = kinds[index] === 'gumnut' && s.mode === 'perch' && !s.hop;
+    const state = nut ? {...s, handle:T.MathUtils.smoothstep(inside,.11,.52)*min(1,s.chew||s.feed)} :
+      submerged && liftOut>0 ? {...s,feed:s.feed*(1-liftOut)} : s;
+    const beat = draw(state);
     if (inside < delay) return beat;
     const chew = 0.5 + 0.5 * sin(s.time * 19);
     const lift = min(1, (inside - delay) * 5);
@@ -171,6 +174,25 @@ export function equipForaging(model, id) {
       y - 0.002 * chew - 0.003 * (1 - ease),
       z + 0.002 * bite,
     );
+    if (nut) {
+      object.rotation.z = .23*sin(inside*8);
+      object.rotation.y += .73*T.MathUtils.smoothstep(inside,.8,1.13);
+      model.feedFoot?.(object);
+    }
+    if (kinds[index] === 'fig' && id === 'flyingfox') {
+      // Rotate the fruit between bites. At the end of the feeding bout
+      // release the spent pulp along gravity even with the skull inverted.
+      const turn = 1 - Math.cos(Math.min(1,inside/1.6)*PI);
+      object.rotation.y = -.14 + turn*.26;
+      object.rotation.z *= .52;
+      if (amount<1) {
+        const drop = (1-amount)/3;
+        model.head.updateWorldMatrix(true,false);
+        object.position.applyMatrix4(model.head.matrixWorld);
+        object.position.y -= 4.9*drop*drop;
+        model.head.worldToLocal(object.position);
+      }
+    }
     object.scale.setScalar((object.isGroup ? 0.55 : 1) * ease * (1 - 0.34 * bite) * amount);
     return beat;
   };

@@ -1,7 +1,7 @@
-import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=b736d0b324';
-import { observer } from './ronin-wildlife/stance.js?v=b736d0b324';
-import { footSupport } from './ronin-wildlife/contact.js?v=b736d0b324';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=b736d0b324';
+import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=6fc43b77b1';
+import { observer } from './ronin-wildlife/stance.js?v=6fc43b77b1';
+import { footSupport } from './ronin-wildlife/contact.js?v=6fc43b77b1';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=6fc43b77b1';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -661,7 +661,8 @@ export class Animal {
   // drive the model from the controller state
   // Phase 9: a quarter-second cross-fade of every joint when the animal changes between resting, flying, swimming, climbing
   // and leaping, so landings and take-offs no longer snap the body from one attitude to the other in a single frame. The
-  // flying-fox is left out: its wing membrane is rebuilt from the wing bones inside its pose.
+  // flying-fox and the painted parrot blend inside the rig. Blending their
+  // nodes again would separate the animated toes and wrist from the skin.
   animate(dt, firstPerson) {
     // Camera visibility belongs to the flock controller. A bird's first-person
     // mask otherwise re-enables it on every distant animation tick.
@@ -673,7 +674,7 @@ export class Animal {
     }
     this.eyeView = firstPerson;
     const r = this.animatePose(dt, firstPerson);
-    if (this.species.id !== 'flyingfox') this.crossfade(dt);
+    if (this.species.id !== 'flyingfox' && !this.model.selfBlended) this.crossfade(dt);
     return r;
   }
   crossfade(dt) {
@@ -711,7 +712,7 @@ export class Animal {
     if (sp === 'cockatoo') {
       const rest = this.state === 'perch' || this.state === 'ground';
       m.root.rotation.set(0, this.yaw, 0);
-      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, wing, speed: this.speed, rest, step, hop:this.hop ? Math.sin(Math.PI*this.hop.t) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? gaze * 0.6 : 0 });
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, wing, speed: this.speed, rest, step, hopPhase:this.hop?.t, wet:m.exposure?.read(), hop:this.hop ? Math.sin(Math.PI*this.hop.t) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? gaze * 0.6 : 0 });
     }
     if (sp === 'kookaburra') {
       const mode = this.state === 'perch' ? 'perch' : this.state === 'ground' ? 'ground' : this.state === 'pounce' ? 'dive' : 'fly';
@@ -746,12 +747,16 @@ export class Animal {
     // flying-fox: in flight the model origin is the body centre; hanging, its origin is the feet
     const mode = this.state === 'hang' ? 'hang' : this.state === 'ground' ? 'ground' : this.state === 'climb' ? 'climb' : 'fly';
     m.root.rotation.set(0, this.yaw, 0);
-    if (mode === 'fly' && this.state !== 'approach') m.root.position.y += 0.0;
+    // The branch solver owns the path. Use the actual seconds remaining
+    // for the catch so a long approach does not invert the bat metres away.
+    const eta = this.approach?.target?.kind === 'bottom'
+      ? (1 - this.approach.t) * this.approach.duration : Infinity;
     return m.pose({
       dt, time: this.t, mode, wing, speed: this.speed, flare: this.flare,
       wind: this.ai ? 0 : Math.hypot(this.env.wind?.x || 0, this.env.wind?.z || 0),
       contact: mode === 'hang' ? contact : null, step,
       flapping: this.flapping, spread: this.state === 'fly' || this.state === 'approach' ? 1 : 0,
+      eta, heat: this.heat, passing: this.campFlyers, position: this.pos, yaw: this.yaw,
       flip: this.flip, roll: this.roll, pitch: this.pitch, first: firstPerson,
       crawl: this.state === 'ground' ? this.walk : 0,
       climb: this.climbV * (this.ai ? 1 : Math.sign(this.lastClimbY || 1)),
