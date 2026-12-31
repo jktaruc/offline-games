@@ -1,0 +1,285 @@
+Preset or route,View,Order,Pair,Phase 18 ms,Phase 19 ms,Change ms
+Low,verge,initial,1,204,336,132
+Low,verge,initial,2,190,213,23
+Low,verge,initial,3,226,209,-17
+Low,verge,initial,4,190,207,17
+Low,verge,initial,5,241,315,74
+Low,verge,initial,6,201,153,-48
+Low,verge,initial,7,203,250,47
+Low,verge,initial,8,205,174,-31
+Low,verge,initial,9,207,184,-23
+Low,verge,initial,10,190,172,-18
+Low,verge,reverse,1,179,146,-33
+Low,verge,reverse,2,184,164,-20
+Low,verge,reverse,3,151,214,63
+Low,verge,reverse,4,170,181,11
+Low,verge,reverse,5,251,140,-111
+Low,verge,reverse,6,199,189,-10
+Low,verge,reverse,7,143,192,49
+Low,verge,reverse,8,207,186,-21
+Low,verge,reverse,9,195,200,5
+Low,verge,reverse,10,201,268,67
+Low,bank,initial,1,190,232,42
+Low,bank,initial,2,232,143,-89
+Low,bank,initial,3,140,182,42
+Low,bank,initial,4,168,171,3
+Low,bank,initial,5,197,163,-34
+Low,bank,initial,6,142,186,44
+Low,bank,initial,7,157,182,25
+Low,bank,initial,8,184,190,6
+Low,bank,initial,9,139,166,27
+Low,bank,initial,10,146,162,16
+Low,bank,reverse,1,172,178,6
+Low,bank,reverse,2,128,152,24
+Low,bank,reverse,3,128,172,44
+Low,bank,reverse,4,183,208,25
+Low,bank,reverse,5,153,153,0
+Low,bank,reverse,6,159,120,-39
+Low,bank,reverse,7,176,180,4
+Low,bank,reverse,8,194,165,-29
+Low,bank,reverse,9,168,155,-13
+Low,bank,reverse,10,155,187,32
+Low,meadow,initial,1,205,213,8
+Low,meadow,initial,2,211,230,19
+Low,meadow,initial,3,185,160,-25
+Low,meadow,initial,4,182,201,19
+Low,meadow,initial,5,203,189,-14
+Low,meadow,initial,6,210,168,-42
+Low,meadow,initial,7,209,193,-16
+Low,meadow,initial,8,172,185,13
+Low,meadow,initial,9,154,180,26
+Low,meadow,initial,10,194,181,-13
+Low,meadow,reverse,1,187,206,19
+Low,meadow,reverse,2,200,212,12
+Low,meadow,reverse,3,186,209,23
+Low,meadow,reverse,4,191,221,30
+Low,meadow,reverse,5,205,252,47
+Low,meadow,reverse,6,200,207,7
+Low,meadow,reverse,7,224,238,14
+Low,meadow,reverse,8,226,198,-28
+Low,meadow,reverse,9,220,192,-28
+Low,meadow,reverse,10,337,213,-124
+Low,first,initial,1,190,156,-34
+Low,first,initial,2,161,179,18
+Low,first,initial,3,143,161,18
+Low,first,initial,4,172,163,-9
+Low,first,initial,5,219,160,-59
+Low,first,initial,6,238,181,-57
+Low,first,initial,7,171,191,20
+Low,first,initial,8,124,158,34
+Low,first,initial,9,182,180,-2
+Low,first,initial,10,166,150,-16
+Low,first,reverse,1,143,151,8
+Low,first,reverse,2,173,182,9
+Low,first,reverse,3,180,174,-6
+Low,first,reverse,4,163,181,18
+Low,first,reverse,5,143,163,20
+Low,first,reverse,6,203,162,-41
+Low,first,reverse,7,173,137,-36
+Low,first,reverse,8,197,159,-38
+Low,first,reverse,9,185,137,-48
+Low,first,reverse,10,138,270,132
+Low,third,initial,1,236,196,-40
+Low,third,initial,2,158,197,39
+Low,third,initial,3,185,150,-35
+Low,third,initial,4,168,176,8
+Low,third,initial,5,202,203,1
+Low,third,initial,6,134,197,63
+Low,third,initial,7,282,198,-84
+Low,third,initial,8,190,203,13
+Low,third,initial,9,188,184,-4
+Low,third,initial,10,200,200,0
+Low,third,reverse,1,197,172,-25
+Low,third,reverse,2,200,194,-6
+Low,third,reverse,3,178,188,10
+Low,third,reverse,4,197,190,-7
+Low,third,reverse,5,196,154,-42
+Low,third,reverse,6,208,226,18
+Low,third,reverse,7,194,204,10
+Low,third,reverse,8,154,194,40
+Low,third,reverse,9,225,176,-49
+Low,third,reverse,10,191,168,-23
+Low,floor,initial,1,208,176,-32
+Low,floor,initial,2,151,168,17
+Low,floor,initial,3,180,191,11
+Low,floor,initial,4,154,174,20
+Low,floor,initial,5,192,184,-8
+Low,floor,initial,6,243,206,-37
+Low,floor,initial,7,197,175,-22
+Low,floor,initial,8,177,177,0
+Low,floor,initial,9,174,207,33
+Low,floor,initial,10,155,189,34
+Low,floor,reverse,1,289,191,-98
+Low,floor,reverse,2,158,167,9
+Low,floor,reverse,3,200,193,-7
+Low,floor,reverse,4,266,142,-124
+Low,floor,reverse,5,291,183,-108
+Low,floor,reverse,6,159,132,-27
+Low,floor,reverse,7,198,171,-27
+Low,floor,reverse,8,225,168,-57
+Low,floor,reverse,9,178,191,13
+Low,floor,reverse,10,145,212,67
+Medium,floor,initial,1,899,991,92
+Medium,floor,initial,2,988,918,-70
+Medium,floor,initial,3,905,908,3
+Medium,floor,initial,4,845,993,148
+Medium,floor,reverse,1,966,1020,54
+Medium,floor,reverse,2,954,968,14
+Medium,floor,reverse,3,992,1045,53
+Medium,floor,reverse,4,955,977,22
+Medium,shade,initial,1,717,660,-57
+Medium,shade,initial,2,771,725,-46
+Medium,shade,initial,3,555,733,178
+Medium,shade,initial,4,691,721,30
+Medium,shade,reverse,1,738,825,87
+Medium,shade,reverse,2,728,1067,339
+Medium,shade,reverse,3,806,789,-17
+Medium,shade,reverse,4,766,794,28
+Medium,log,initial,1,483,601,118
+Medium,log,initial,2,509,538,29
+Medium,log,initial,3,469,494,25
+Medium,log,initial,4,588,512,-76
+Medium,log,reverse,1,617,569,-48
+Medium,log,reverse,2,541,570,29
+Medium,log,reverse,3,564,537,-27
+Medium,log,reverse,4,551,560,9
+Medium,verge,initial,1,735,650,-85
+Medium,verge,initial,2,824,699,-125
+Medium,verge,initial,3,667,658,-9
+Medium,verge,initial,4,775,695,-80
+Medium,verge,reverse,1,743,764,21
+Medium,verge,reverse,2,757,743,-14
+Medium,verge,reverse,3,669,807,138
+Medium,verge,reverse,4,760,768,8
+Medium,meadow,initial,1,477,486,9
+Medium,meadow,initial,2,564,473,-91
+Medium,meadow,initial,3,533,513,-20
+Medium,meadow,initial,4,512,524,12
+Medium,meadow,reverse,1,581,580,-1
+Medium,meadow,reverse,2,608,701,93
+Medium,meadow,reverse,3,599,624,25
+Medium,meadow,reverse,4,607,604,-3
+Medium,first,initial,1,578,574,-4
+Medium,first,initial,2,699,638,-61
+Medium,first,initial,3,702,612,-90
+Medium,first,initial,4,508,548,40
+Medium,first,reverse,1,701,673,-28
+Medium,first,reverse,2,689,646,-43
+Medium,first,reverse,3,682,728,46
+Medium,first,reverse,4,723,715,-8
+Medium,third,initial,1,585,570,-15
+Medium,third,initial,2,658,663,5
+Medium,third,initial,3,628,667,39
+Medium,third,initial,4,680,604,-76
+Medium,third,reverse,1,797,724,-73
+Medium,third,reverse,2,897,693,-204
+Medium,third,reverse,3,732,790,58
+Medium,third,reverse,4,733,763,30
+High,verge,initial,1,1733,1921,188
+High,verge,initial,2,1575,1763,188
+High,verge,initial,3,1515,1576,61
+High,verge,initial,4,1570,1590,20
+High,verge,reverse,1,1986,1775,-211
+High,verge,reverse,2,2343,2229,-114
+High,verge,reverse,3,2331,2679,348
+High,verge,reverse,4,1712,1883,171
+High,floor,initial,1,2291,2157,-134
+High,floor,initial,2,2048,2001,-47
+High,floor,initial,3,1975,2074,99
+High,floor,initial,4,1830,2287,457
+High,floor,reverse,1,2433,2417,-16
+High,floor,reverse,2,2286,2276,-10
+High,floor,reverse,3,2277,2371,94
+High,floor,reverse,4,2288,2684,396
+Ultra,verge,initial,1,2517,2974,457
+Ultra,verge,initial,2,2371,2714,343
+Ultra,verge,initial,3,2537,2759,222
+Ultra,verge,initial,4,2472,2577,105
+Ultra,verge,reverse,1,2559,2748,189
+Ultra,verge,reverse,2,2637,2632,-5
+Ultra,verge,reverse,3,2432,2888,456
+Ultra,verge,reverse,4,2730,2708,-22
+Low walk,in sequence,trial,1,165,221,56
+Low walk,in sequence,trial,2,185,149,-36
+Low walk,in sequence,trial,3,167,166,-1
+Low walk,in sequence,trial,4,138,176,38
+Low walk,in sequence,trial,5,160,179,19
+Low walk,in sequence,trial,6,180,186,6
+Low walk,in sequence,trial,7,182,175,-7
+Low walk,in sequence,trial,8,304,157,-147
+Low walk,in sequence,trial,9,162,138,-24
+Low walk,in sequence,trial,10,142,140,-2
+Low walk,in sequence,trial,11,179,183,4
+Low walk,in sequence,trial,12,170,275,105
+Low walk,in sequence,trial,13,133,145,12
+Low walk,in sequence,trial,14,250,167,-83
+Low walk,in sequence,trial,15,172,188,16
+Low walk,in sequence,trial,16,193,195,2
+Low walk,in sequence,trial,17,182,141,-41
+Low walk,in sequence,trial,18,179,189,10
+Low walk,in sequence,mirror,1,191,179,-12
+Low walk,in sequence,mirror,2,149,191,42
+Low walk,in sequence,mirror,3,261,171,-90
+Low walk,in sequence,mirror,4,148,175,27
+Low walk,in sequence,mirror,5,188,184,-4
+Low walk,in sequence,mirror,6,182,181,-1
+Low walk,in sequence,mirror,7,178,181,3
+Low walk,in sequence,mirror,8,177,227,50
+Low walk,in sequence,mirror,9,161,174,13
+Low walk,in sequence,mirror,10,196,182,-14
+Low walk,in sequence,mirror,11,140,171,31
+Low walk,in sequence,mirror,12,162,159,-3
+Low walk,in sequence,mirror,13,180,155,-25
+Low walk,in sequence,mirror,14,164,171,7
+Low walk,in sequence,mirror,15,137,163,26
+Low walk,in sequence,mirror,16,165,170,5
+Low walk,in sequence,mirror,17,184,199,15
+Low walk,in sequence,mirror,18,200,161,-39
+Low flight,in sequence,trial,1,234,263,29
+Low flight,in sequence,trial,2,294,191,-103
+Low flight,in sequence,trial,3,165,150,-15
+Low flight,in sequence,trial,4,184,189,5
+Low flight,in sequence,trial,5,311,180,-131
+Low flight,in sequence,trial,6,257,217,-40
+Low flight,in sequence,trial,7,225,218,-7
+Low flight,in sequence,trial,8,238,233,-5
+Low flight,in sequence,trial,9,232,234,2
+Low flight,in sequence,trial,10,277,269,-8
+Low flight,in sequence,trial,11,227,218,-9
+Low flight,in sequence,trial,12,242,258,16
+Low flight,in sequence,trial,13,220,224,4
+Low flight,in sequence,trial,14,192,170,-22
+Low flight,in sequence,trial,15,199,174,-25
+Low flight,in sequence,trial,16,201,197,-4
+Low flight,in sequence,trial,17,187,179,-8
+Low flight,in sequence,trial,18,190,202,12
+Low flight,in sequence,trial,19,224,205,-19
+Low flight,in sequence,trial,20,224,218,-6
+Low flight,in sequence,trial,21,268,210,-58
+Low flight,in sequence,trial,22,204,222,18
+Low flight,in sequence,trial,23,176,176,0
+Low flight,in sequence,trial,24,187,236,49
+Low flight,in sequence,mirror,1,265,241,-24
+Low flight,in sequence,mirror,2,178,303,125
+Low flight,in sequence,mirror,3,161,171,10
+Low flight,in sequence,mirror,4,191,188,-3
+Low flight,in sequence,mirror,5,200,295,95
+Low flight,in sequence,mirror,6,199,243,44
+Low flight,in sequence,mirror,7,180,228,48
+Low flight,in sequence,mirror,8,254,195,-59
+Low flight,in sequence,mirror,9,210,178,-32
+Low flight,in sequence,mirror,10,197,207,10
+Low flight,in sequence,mirror,11,196,194,-2
+Low flight,in sequence,mirror,12,213,200,-13
+Low flight,in sequence,mirror,13,211,184,-27
+Low flight,in sequence,mirror,14,170,177,7
+Low flight,in sequence,mirror,15,158,144,-14
+Low flight,in sequence,mirror,16,183,157,-26
+Low flight,in sequence,mirror,17,171,189,18
+Low flight,in sequence,mirror,18,211,253,42
+Low flight,in sequence,mirror,19,196,216,20
+Low flight,in sequence,mirror,20,207,203,-4
+Low flight,in sequence,mirror,21,285,209,-76
+Low flight,in sequence,mirror,22,195,199,4
+Low flight,in sequence,mirror,23,221,242,21
+Low flight,in sequence,mirror,24,270,234,-36

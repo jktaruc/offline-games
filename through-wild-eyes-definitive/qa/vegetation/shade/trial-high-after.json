@@ -1,0 +1,125 @@
+{
+  "hour": 8.5,
+  "quality": "high",
+  "build": "ffcea18de8",
+  "bootMs": 10182,
+  "views": {
+    "verge": {
+      "camera": [
+        277,
+        6.6899999999999995,
+        87
+      ],
+      "fov": 54,
+      "heading": [
+        -0.003288523632859812,
+        0.5504867378775239,
+        0.002168439848936028,
+        0.8348346152992818
+      ],
+      "treeLevels": {
+        "hi": 13,
+        "lo": 53,
+        "imp": 768
+      },
+      "times": [
+        2020.1,
+        1910.1,
+        1930.8
+      ],
+      "ms": 1953.7,
+      "fps": 0.51,
+      "calls": 276,
+      "triangles": 1239933,
+      "geometries": 154,
+      "textures": 53,
+      "heapMiB": 116.33,
+      "plants": {
+        "terrain": 88550,
+        "unclipped": 388984,
+        "gaps": 14,
+        "visible": true,
+        "blade": 430,
+        "tussock": 269,
+        "sedge": 0,
+        "distant": 1225,
+        "fern": 52,
+        "shrub": 34,
+        "litter": 180,
+        "stick": 28,
+        "stone": 19,
+        "tiles": 27,
+        "limbs": 5,
+        "rebuildMs": 20.3
+      }
+    },
+    "floor": {
+      "camera": [
+        112.6,
+        12.946000000000002,
+        169.4
+      ],
+      "fov": 59,
+      "heading": [
+        -0.00746621612109122,
+        0.5546778636387972,
+        0.004977477414060811,
+        0.832016795458196
+      ],
+      "treeLevels": {
+        "hi": 13,
+        "lo": 81,
+        "imp": 401
+      },
+      "times": [
+        2369.1,
+        2295.5,
+        2269.4
+      ],
+      "ms": 2311.3,
+      "fps": 0.43,
+      "calls": 265,
+      "triangles": 1288741,
+      "geometries": 156,
+      "textures": 54,
+      "heapMiB": 90.33,
+      "plants": {
+        "terrain": 61792,
+        "unclipped": 388984,
+        "gaps": 8,
+        "visible": true,
+        "blade": 533,
+        "tussock": 245,
+        "sedge": 0,
+        "distant": 977,
+        "fern": 73,
+        "shrub": 41,
+        "litter": 249,
+        "stick": 43,
+        "stone": 31,
+        "tiles": 28,
+        "limbs": 2,
+        "rebuildMs": 18.2
+      }
+    }
+  },
+  "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "masks": [
+    [
+      0,
+      0,
+      0,
+      0.42745098039215684
+    ],
+    [
+      0,
+      0,
+      0,
+      0.6274509803921569
+    ]
+  ],
+  "terrain": [
+    13.364,
+    4.45
+  ]
+}

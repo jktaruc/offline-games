@@ -1,0 +1,68 @@
+{
+  "high": {
+    "build": "fd9caa3570",
+    "quality": "high",
+    "results": [
+      {
+        "view": "verge",
+        "filtered": 1213045,
+        "full": 1237349,
+        "omitted": 26,
+        "pixels": 576000,
+        "changed": 0,
+        "gl": 0
+      },
+      {
+        "view": "floor",
+        "filtered": 1178471,
+        "full": 1286829,
+        "omitted": 109,
+        "pixels": 576000,
+        "changed": 0,
+        "gl": 0
+      },
+      {
+        "view": "highbank",
+        "filtered": 1007663,
+        "full": 1105199,
+        "omitted": 88,
+        "pixels": 576000,
+        "changed": 0,
+        "gl": 0
+      }
+    ]
+  },
+  "ultra": {
+    "build": "fd9caa3570",
+    "quality": "ultra",
+    "results": [
+      {
+        "view": "verge",
+        "filtered": 2147773,
+        "full": 2179271,
+        "omitted": 32,
+        "pixels": 576000,
+        "changed": 0,
+        "gl": 0
+      },
+      {
+        "view": "floor",
+        "filtered": 2006103,
+        "full": 2229271,
+        "omitted": 226,
+        "pixels": 576000,
+        "changed": 0,
+        "gl": 0
+      },
+      {
+        "view": "highbank",
+        "filtered": 1738695,
+        "full": 1956521,
+        "omitted": 206,
+        "pixels": 576000,
+        "changed": 0,
+        "gl": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "hour": 8.5,
+  "quality": "high",
+  "build": "0132ac9288",
+  "bootMs": 7145,
+  "views": {
+    "sprig": {
+      "camera": [
+        104.2,
+        20.0018,
+        171.6
+      ],
+      "fov": 50,
+      "heading": [
+        -0.015893455589437396,
+        -0.3676845065624329,
+        -0.006285026960764151,
+        0.9297935255418105
+      ],
+      "treeLevels": {
+        "hi": 12,
+        "lo": 41,
+        "imp": 673
+      },
+      "times": [
+        2951.8
+      ],
+      "ms": 2951.8,
+      "fps": 0.34,
+      "calls": 221,
+      "triangles": 1389151,
+      "geometries": 109,
+      "textures": 52,
+      "heapMiB": 112.96,
+      "plants": {
+        "terrain": 112386,
+        "unclipped": 388984,
+        "gaps": 11,
+        "visible": true,
+        "blade": 331,
+        "tussock": 13,
+        "sedge": 0,
+        "distant": 620,
+        "fern": 23,
+        "shrub": 28,
+        "litter": 52,
+        "stick": 13,
+        "stone": 6,
+        "tiles": 23,
+        "limbs": 3,
+        "rebuildMs": 54.4
+      }
+    },
+    "aerial": {
+      "camera": [
+        116.65242170121783,
+        58.364000000000004,
+        187.64838598207146
+      ],
+      "fov": 56,
+      "heading": [
+        -0.5688920175777605,
+        0.1381532672789814,
+        0.09765419589535936,
+        0.8048224680639067
+      ],
+      "treeLevels": {
+        "hi": 24,
+        "lo": 4,
+        "imp": 0
+      },
+      "times": [
+        1888.8
+      ],
+      "ms": 1888.8,
+      "fps": 0.53,
+      "calls": 166,
+      "triangles": 1207569,
+      "geometries": 121,
+      "textures": 52,
+      "heapMiB": 92.38,
+      "plants": {
+        "terrain": 5920,
+        "unclipped": 388984,
+        "gaps": 0,
+        "visible": false,
+        "blade": 331,
+        "tussock": 13,
+        "sedge": 0,
+        "distant": 620,
+        "fern": 23,
+        "shrub": 28,
+        "litter": 52,
+        "stick": 13,
+        "stone": 6,
+        "tiles": 23,
+        "limbs": 3,
+        "rebuildMs": 54.4
+      }
+    }
+  },
+  "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "masks": [
+    [
+      0,
+      0,
+      0,
+      0.42745098039215684
+    ],
+    [
+      0,
+      0,
+      0,
+      0.6274509803921569
+    ]
+  ],
+  "terrain": [
+    13.364,
+    4.45
+  ]
+}

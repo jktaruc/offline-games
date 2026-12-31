@@ -1,0 +1,923 @@
+{
+  "build": "ffcea18de8",
+  "quality": "low",
+  "residentDay": 20553,
+  "cold": {
+    "label": "cold",
+    "live": {
+      "heap": 36565960,
+      "external": 47453190
+    },
+    "retained": {
+      "heap": 19717796,
+      "external": 47452634
+    },
+    "geometries": 95,
+    "textures": 28,
+    "tiles": 13,
+    "layers": {
+      "blade": [
+        38,
+        598,
+        47840
+      ],
+      "tussock": [
+        25,
+        111,
+        8880
+      ],
+      "sedge": [
+        0,
+        162,
+        12960
+      ],
+      "distant": [
+        42,
+        598,
+        47840
+      ],
+      "fern": [
+        0,
+        18,
+        1368
+      ],
+      "litter": [
+        3,
+        96,
+        7296
+      ]
+    },
+    "error": 0
+  },
+  "samples": [
+    {
+      "label": "verge",
+      "live": {
+        "heap": 21951564,
+        "external": 47470015
+      },
+      "retained": {
+        "heap": 19865272,
+        "external": 47452863
+      },
+      "geometries": 96,
+      "textures": 29,
+      "tiles": 13,
+      "layers": {
+        "blade": [
+          39,
+          598,
+          47840
+        ],
+        "tussock": [
+          23,
+          111,
+          8880
+        ],
+        "sedge": [
+          0,
+          162,
+          12960
+        ],
+        "distant": [
+          44,
+          598,
+          47840
+        ],
+        "fern": [
+          1,
+          18,
+          1368
+        ],
+        "litter": [
+          3,
+          96,
+          7296
+        ]
+      },
+      "error": 0
+    },
+    {
+      "label": "lap 1",
+      "live": {
+        "heap": 21809892,
+        "external": 47469823
+      },
+      "retained": {
+        "heap": 20021076,
+        "external": 47452863
+      },
+      "geometries": 96,
+      "textures": 29,
+      "tiles": 13,
+      "layers": {
+        "blade": [
+          39,
+          598,
+          47840
+        ],
+        "tussock": [
+          23,
+          111,
+          8880
+        ],
+        "sedge": [
+          0,
+          162,
+          12960
+        ],
+        "distant": [
+          44,
+          598,
+          47840
+        ],
+        "fern": [
+          1,
+          18,
+          1368
+        ],
+        "litter": [
+          3,
+          96,
+          7296
+        ]
+      },
+      "error": 0
+    },
+    {
+      "label": "lap 2",
+      "live": {
+        "heap": 21962888,
+        "external": 47469826
+      },
+      "retained": {
+        "heap": 20091160,
+        "external": 47452866
+      },
+      "geometries": 96,
+      "textures": 29,
+      "tiles": 13,
+      "layers": {
+        "blade": [
+          39,
+          598,
+          47840
+        ],
+        "tussock": [
+          23,
+          111,
+          8880
+        ],
+        "sedge": [
+          0,
+          162,
+          12960
+        ],
+        "distant": [
+          44,
+          598,
+          47840
+        ],
+        "fern": [
+          1,
+          18,
+          1368
+        ],
+        "litter": [
+          3,
+          96,
+          7296
+        ]
+      },
+      "error": 0
+    },
+    {
+      "label": "lap 3",
+      "live": {
+        "heap": 21701164,
+        "external": 47469826
+      },
+      "retained": {
+        "heap": 20129628,
+        "external": 47452866
+      },
+      "geometries": 96,
+      "textures": 29,
+      "tiles": 13,
+      "layers": {
+        "blade": [
+          39,
+          598,
+          47840
+        ],
+        "tussock": [
+          23,
+          111,
+          8880
+        ],
+        "sedge": [
+          0,
+          162,
+          12960
+        ],
+        "distant": [
+          44,
+          598,
+          47840
+        ],
+        "fern": [
+          1,
+          18,
+          1368
+        ],
+        "litter": [
+          3,
+          96,
+          7296
+        ]
+      },
+      "error": 0
+    },
+    {
+      "label": "lap 4",
+      "live": {
+        "heap": 22002712,
+        "external": 47469879
+      },
+      "retained": {
+        "heap": 20197148,
+        "external": 47452919
+      },
+      "geometries": 96,
+      "textures": 29,
+      "tiles": 13,
+      "layers": {
+        "blade": [
+          39,
+          598,
+          47840
+        ],
+        "tussock": [
+          23,
+          111,
+          8880
+        ],
+        "sedge": [
+          0,
+          162,
+          12960
+        ],
+        "distant": [
+          44,
+          598,
+          47840
+        ],
+        "fern": [
+          1,
+          18,
+          1368
+        ],
+        "litter": [
+          3,
+          96,
+          7296
+        ]
+      },
+      "error": 0
+    }
+  ],
+  "laps": [
+    [
+      {
+        "tiles": 13,
+        "rebuildMs": 0,
+        "counts": [
+          39,
+          23,
+          0,
+          44,
+          1,
+          3
+        ]
+      },
+      {
+        "tiles": 14,
+        "rebuildMs": 0,
+        "counts": [
+          35,
+          35,
+          0,
+          50,
+          0,
+          0
+        ]
+      },
+      {
+        "tiles": 20,
+        "rebuildMs": 2,
+        "counts": [
+          34,
+          34,
+          0,
+          47,
+          3,
+          31
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 2,
+        "counts": [
+          36,
+          23,
+          0,
+          73,
+          1,
+          13
+        ]
+      },
+      {
+        "tiles": 10,
+        "rebuildMs": 1,
+        "counts": [
+          33,
+          7,
+          0,
+          59,
+          7,
+          34
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 2,
+        "counts": [
+          31,
+          14,
+          0,
+          34,
+          2,
+          29
+        ]
+      },
+      {
+        "tiles": 13,
+        "rebuildMs": 1,
+        "counts": [
+          56,
+          16,
+          0,
+          36,
+          2,
+          18
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 0,
+        "counts": [
+          18,
+          48,
+          0,
+          100,
+          1,
+          1
+        ]
+      },
+      {
+        "tiles": 13,
+        "rebuildMs": 1,
+        "counts": [
+          24,
+          6,
+          0,
+          41,
+          0,
+          0
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 1,
+        "counts": [
+          8,
+          12,
+          0,
+          26,
+          0,
+          3
+        ]
+      },
+      {
+        "tiles": 15,
+        "rebuildMs": 1,
+        "counts": [
+          44,
+          26,
+          0,
+          37,
+          1,
+          3
+        ]
+      },
+      {
+        "tiles": 11,
+        "rebuildMs": 0,
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "tiles": 13,
+        "rebuildMs": 1,
+        "counts": [
+          39,
+          23,
+          0,
+          44,
+          1,
+          3
+        ]
+      }
+    ],
+    [
+      {
+        "tiles": 13,
+        "rebuildMs": 0,
+        "counts": [
+          39,
+          23,
+          0,
+          44,
+          1,
+          3
+        ]
+      },
+      {
+        "tiles": 14,
+        "rebuildMs": 1,
+        "counts": [
+          35,
+          35,
+          0,
+          50,
+          0,
+          0
+        ]
+      },
+      {
+        "tiles": 20,
+        "rebuildMs": 1,
+        "counts": [
+          34,
+          34,
+          0,
+          47,
+          3,
+          31
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 2,
+        "counts": [
+          36,
+          23,
+          0,
+          73,
+          1,
+          13
+        ]
+      },
+      {
+        "tiles": 10,
+        "rebuildMs": 1,
+        "counts": [
+          33,
+          7,
+          0,
+          59,
+          7,
+          34
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 2,
+        "counts": [
+          31,
+          14,
+          0,
+          34,
+          2,
+          29
+        ]
+      },
+      {
+        "tiles": 13,
+        "rebuildMs": 0,
+        "counts": [
+          56,
+          16,
+          0,
+          36,
+          2,
+          18
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 1,
+        "counts": [
+          18,
+          48,
+          0,
+          100,
+          1,
+          1
+        ]
+      },
+      {
+        "tiles": 13,
+        "rebuildMs": 1,
+        "counts": [
+          24,
+          6,
+          0,
+          41,
+          0,
+          0
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 1,
+        "counts": [
+          8,
+          12,
+          0,
+          26,
+          0,
+          3
+        ]
+      },
+      {
+        "tiles": 15,
+        "rebuildMs": 1,
+        "counts": [
+          44,
+          26,
+          0,
+          37,
+          1,
+          3
+        ]
+      },
+      {
+        "tiles": 11,
+        "rebuildMs": 0,
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "tiles": 13,
+        "rebuildMs": 1,
+        "counts": [
+          39,
+          23,
+          0,
+          44,
+          1,
+          3
+        ]
+      }
+    ],
+    [
+      {
+        "tiles": 13,
+        "rebuildMs": 1,
+        "counts": [
+          39,
+          23,
+          0,
+          44,
+          1,
+          3
+        ]
+      },
+      {
+        "tiles": 14,
+        "rebuildMs": 0,
+        "counts": [
+          35,
+          35,
+          0,
+          50,
+          0,
+          0
+        ]
+      },
+      {
+        "tiles": 20,
+        "rebuildMs": 1,
+        "counts": [
+          34,
+          34,
+          0,
+          47,
+          3,
+          31
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 2,
+        "counts": [
+          36,
+          23,
+          0,
+          73,
+          1,
+          13
+        ]
+      },
+      {
+        "tiles": 10,
+        "rebuildMs": 0,
+        "counts": [
+          33,
+          7,
+          0,
+          59,
+          7,
+          34
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 3,
+        "counts": [
+          31,
+          14,
+          0,
+          34,
+          2,
+          29
+        ]
+      },
+      {
+        "tiles": 13,
+        "rebuildMs": 0,
+        "counts": [
+          56,
+          16,
+          0,
+          36,
+          2,
+          18
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 0,
+        "counts": [
+          18,
+          48,
+          0,
+          100,
+          1,
+          1
+        ]
+      },
+      {
+        "tiles": 13,
+        "rebuildMs": 1,
+        "counts": [
+          24,
+          6,
+          0,
+          41,
+          0,
+          0
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 0,
+        "counts": [
+          8,
+          12,
+          0,
+          26,
+          0,
+          3
+        ]
+      },
+      {
+        "tiles": 15,
+        "rebuildMs": 0,
+        "counts": [
+          44,
+          26,
+          0,
+          37,
+          1,
+          3
+        ]
+      },
+      {
+        "tiles": 11,
+        "rebuildMs": 0,
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "tiles": 13,
+        "rebuildMs": 2,
+        "counts": [
+          39,
+          23,
+          0,
+          44,
+          1,
+          3
+        ]
+      }
+    ],
+    [
+      {
+        "tiles": 13,
+        "rebuildMs": 0,
+        "counts": [
+          39,
+          23,
+          0,
+          44,
+          1,
+          3
+        ]
+      },
+      {
+        "tiles": 14,
+        "rebuildMs": 0,
+        "counts": [
+          35,
+          35,
+          0,
+          50,
+          0,
+          0
+        ]
+      },
+      {
+        "tiles": 20,
+        "rebuildMs": 0,
+        "counts": [
+          34,
+          34,
+          0,
+          47,
+          3,
+          31
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 1,
+        "counts": [
+          36,
+          23,
+          0,
+          73,
+          1,
+          13
+        ]
+      },
+      {
+        "tiles": 10,
+        "rebuildMs": 1,
+        "counts": [
+          33,
+          7,
+          0,
+          59,
+          7,
+          34
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 1,
+        "counts": [
+          31,
+          14,
+          0,
+          34,
+          2,
+          29
+        ]
+      },
+      {
+        "tiles": 13,
+        "rebuildMs": 1,
+        "counts": [
+          56,
+          16,
+          0,
+          36,
+          2,
+          18
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 1,
+        "counts": [
+          18,
+          48,
+          0,
+          100,
+          1,
+          1
+        ]
+      },
+      {
+        "tiles": 13,
+        "rebuildMs": 1,
+        "counts": [
+          24,
+          6,
+          0,
+          41,
+          0,
+          0
+        ]
+      },
+      {
+        "tiles": 12,
+        "rebuildMs": 1,
+        "counts": [
+          8,
+          12,
+          0,
+          26,
+          0,
+          3
+        ]
+      },
+      {
+        "tiles": 15,
+        "rebuildMs": 0,
+        "counts": [
+          44,
+          26,
+          0,
+          37,
+          1,
+          3
+        ]
+      },
+      {
+        "tiles": 11,
+        "rebuildMs": 0,
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "tiles": 13,
+        "rebuildMs": 1,
+        "counts": [
+          39,
+          23,
+          0,
+          44,
+          1,
+          3
+        ]
+      }
+    ]
+  ]
+}

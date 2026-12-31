@@ -1,0 +1,307 @@
+{
+  "quality": "low",
+  "build": "2bb6bbf794",
+  "stats": {
+    "meanMs": 224.7,
+    "medianMs": 220.75,
+    "maxMs": 276.5,
+    "switches": 17,
+    "returns": 0,
+    "shifts": 0,
+    "probe": {
+      "pixels": 129554,
+      "meanDelta": 1.227,
+      "over24Percent": 0.574
+    }
+  },
+  "frames": [
+    {
+      "camera": [
+        114.4,
+        14.337999999999997,
+        174.6
+      ],
+      "ms": 276.5,
+      "calls": 83,
+      "triangles": 243338,
+      "plants": 77,
+      "switches": 0,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        114.05000000000001,
+        14.341779999999998,
+        174.488
+      ],
+      "ms": 209.6,
+      "calls": 83,
+      "triangles": 243338,
+      "plants": 77,
+      "switches": 0,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        113.7,
+        14.34556,
+        174.376
+      ],
+      "ms": 226.9,
+      "calls": 83,
+      "triangles": 243401,
+      "plants": 75,
+      "switches": 2,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        113.35000000000001,
+        14.349339999999994,
+        174.26399999999998
+      ],
+      "ms": 209.8,
+      "calls": 83,
+      "triangles": 243399,
+      "plants": 75,
+      "switches": 0,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        113,
+        14.353119999999997,
+        174.152
+      ],
+      "ms": 213.4,
+      "calls": 83,
+      "triangles": 243397,
+      "plants": 75,
+      "switches": 0,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        112.65,
+        14.355989999999998,
+        174.04
+      ],
+      "ms": 265,
+      "calls": 83,
+      "triangles": 243395,
+      "plants": 75,
+      "switches": 0,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        112.30000000000001,
+        14.359055999999999,
+        173.928
+      ],
+      "ms": 240.5,
+      "calls": 83,
+      "triangles": 243364,
+      "plants": 73,
+      "switches": 4,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        111.95,
+        14.362318,
+        173.816
+      ],
+      "ms": 219.8,
+      "calls": 83,
+      "triangles": 243364,
+      "plants": 73,
+      "switches": 0,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        111.60000000000001,
+        14.365776,
+        173.704
+      ],
+      "ms": 211.9,
+      "calls": 83,
+      "triangles": 243322,
+      "plants": 69,
+      "switches": 3,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        111.25,
+        14.369429999999998,
+        173.59199999999998
+      ],
+      "ms": 221.1,
+      "calls": 83,
+      "triangles": 243318,
+      "plants": 69,
+      "switches": 0,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        110.9,
+        14.3729,
+        173.48
+      ],
+      "ms": 225.7,
+      "calls": 83,
+      "triangles": 243277,
+      "plants": 71,
+      "switches": 2,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        110.55000000000001,
+        14.37549,
+        173.368
+      ],
+      "ms": 220.4,
+      "calls": 83,
+      "triangles": 243275,
+      "plants": 71,
+      "switches": 0,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        110.2,
+        14.37808,
+        173.256
+      ],
+      "ms": 231.9,
+      "calls": 83,
+      "triangles": 243202,
+      "plants": 64,
+      "switches": 1,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        109.85000000000001,
+        14.38067,
+        173.144
+      ],
+      "ms": 201.3,
+      "calls": 83,
+      "triangles": 243202,
+      "plants": 64,
+      "switches": 0,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        109.5,
+        14.383259999999998,
+        173.03199999999998
+      ],
+      "ms": 225.7,
+      "calls": 83,
+      "triangles": 245404,
+      "plants": 56,
+      "switches": 2,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        109.15,
+        14.385049999999998,
+        172.92
+      ],
+      "ms": 208.7,
+      "calls": 83,
+      "triangles": 243986,
+      "plants": 56,
+      "switches": 0,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        108.80000000000001,
+        14.386615999999995,
+        172.808
+      ],
+      "ms": 200.5,
+      "calls": 83,
+      "triangles": 244039,
+      "plants": 58,
+      "switches": 3,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    },
+    {
+      "camera": [
+        108.45,
+        14.388407999999997,
+        172.696
+      ],
+      "ms": 236.2,
+      "calls": 83,
+      "triangles": 241157,
+      "plants": 58,
+      "switches": 0,
+      "returns": 0,
+      "shifts": 0,
+      "geometries": 98,
+      "textures": 30
+    }
+  ]
+}

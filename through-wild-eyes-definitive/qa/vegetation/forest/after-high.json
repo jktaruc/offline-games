@@ -1,0 +1,120 @@
+{
+  "quality": "high",
+  "build": "331d2a2496",
+  "bootMs": 6662,
+  "views": {
+    "sun": {
+      "camera": [
+        102,
+        15.25,
+        173
+      ],
+      "fov": 65,
+      "heading": [
+        0.12437782292650797,
+        -0.48764016535119903,
+        0.0704215266981062,
+        0.861265368442169
+      ],
+      "treeLevels": {
+        "hi": 17,
+        "lo": 58,
+        "imp": 621
+      },
+      "times": [
+        3374.8
+      ],
+      "ms": 3375,
+      "fps": 0.3,
+      "calls": 449,
+      "triangles": 2197903,
+      "geometries": 206,
+      "textures": 59,
+      "heapMiB": 109.79,
+      "plants": {
+        "terrain": 147122,
+        "unclipped": 388984,
+        "gaps": 11,
+        "visible": true,
+        "blade": 639,
+        "tussock": 313,
+        "sedge": 0,
+        "distant": 860,
+        "fern": 60,
+        "shrub": 4,
+        "litter": 217,
+        "stick": 34,
+        "stone": 29,
+        "tiles": 30,
+        "limbs": 3,
+        "rebuildMs": 70.4
+      }
+    },
+    "ground": {
+      "camera": [
+        110.35,
+        13.375562500000003,
+        170.5
+      ],
+      "fov": 56,
+      "heading": [
+        0.010010159601606658,
+        0.18511555659303783,
+        -0.0018857272974659217,
+        0.9826639666969375
+      ],
+      "treeLevels": {
+        "hi": 15,
+        "lo": 67,
+        "imp": 1154
+      },
+      "times": [
+        3473.2
+      ],
+      "ms": 3473,
+      "fps": 0.29,
+      "calls": 303,
+      "triangles": 1809485,
+      "geometries": 281,
+      "textures": 62,
+      "heapMiB": 117.78,
+      "plants": {
+        "terrain": 93926,
+        "unclipped": 388984,
+        "gaps": 8,
+        "visible": true,
+        "blade": 407,
+        "tussock": 374,
+        "sedge": 0,
+        "distant": 1117,
+        "fern": 51,
+        "shrub": 6,
+        "litter": 182,
+        "stick": 30,
+        "stone": 24,
+        "tiles": 37,
+        "limbs": 2,
+        "rebuildMs": 10
+      }
+    }
+  },
+  "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "masks": [
+    [
+      0,
+      0,
+      0,
+      0.42745098039215684
+    ],
+    [
+      0,
+      0,
+      0,
+      0.6274509803921569
+    ]
+  ],
+  "terrain": [
+    13.364,
+    4.45
+  ]
+}

@@ -1,0 +1,353 @@
+The initial concurrent run hit the 8000 ms touch readiness limit on crimson-dragon and greed-and-graves-17c. The unmodified suite then ran on its own. The mobile log below records the full repeat.
+
+## vegetation-checks
+
+{
+  sprayFills: [
+    [ '0.288', '0.294' ],
+    [ '0.268', '0.290' ],
+    [ '0.388', '0.447' ],
+    [ '0.215', '0.204' ],
+    [ '0.287', '0.268' ]
+  ],
+  vertices: 18412,
+  narrow: 99,
+  wide: 148,
+  transitions: 59,
+  slopes: 11207,
+  shadow: [ 356, 68, 0 ],
+  contacts: 12368,
+  counts: {
+    blade: 2730,
+    tussock: 2854,
+    sedge: 160,
+    distant: 5583,
+    fern: 218,
+    litter: 823
+  },
+  camp: 1015,
+  peak: 23,
+  locations: 8,
+  maxError: 0.014005751993177995,
+  before: { geometries: 161, textures: 40 },
+  after: { geometries: 161, textures: 40 },
+  disposed: { geometries: 147, textures: 25 },
+  cachesUsed: [ 'twe-vegetation-lab-708d4cba3d-input2' ]
+}
+Offline vegetation, independent scope, cache and journal passed
+
+## live
+
+meadow third 0.27829999999701976 [ 277, 6.17, 87 ] 106 0.544
+eye first 2.2933999999910597 [ 275.8256307516815, 6.164128153758408, 86.54342922935922 ] 84 0.5
+portrait third 2.5986999999880784 [ 275.6885557633122, 6.163442778816561, 86.49013727440983 ] 62 0.5
+flight third 3.0768999999910576 [ 274.8242188371681, 6.78775744126751, 86.0526970225935 ] 80 0.5
+
+## film
+
+1024 768 [ 681, 754, 317, 707, 669, 681 ]
+768 1024 [ 937, 1010, 189, 579, 925, 937 ]
+390 844 [ 732, 830, 46, 344, 721, 732 ]
+844 390 [ 327, 385, 227, 617, 322, 327 ]
+320 568 [ 424, 554, 13, 307, 413, 424 ]
+568 320 [ 257, 315, 89, 479, 252, 257 ]
+Film link, tap, notes, safe layout and offline preference passed
+
+## vegetation-play
+
+start third ground [ 111.4, 13.364, 172.8 ] true
+walk first ground [ 111.10819879437692, 13.227693121249482, 171.97508966766244 ] true
+turn cinematic ground [ 111.21618508419866, 13.154547496233535, 171.62989711646023 ] true
+overhead aerial ground [ 111.21618508419866, 13.154547496233535, 171.62989711646023 ] false
+return third ground [ 111.21618508419866, 13.154547496233535, 171.62989711646023 ] true
+takeoff first fly [ 117.41309538643596, 16.01472005792009, 166.72478317513531 ] true
+glide third fly [ 120.69479549451138, 16.701342152196897, 164.11295617510962 ] true
+
+## offline
+
+ready [
+  '708d4cba3d',
+  [ 'twe-vegetation-lab-708d4cba3d-input2' ],
+  'Saved for offline play'
+]
+offline 3D [ 'hang', 'low' ]
+offline 2D
+
+## run
+
+iframe ok
+[ 'fly', 0.5946420556033194, 0.6342848593102075, true, 1 ]
+zoom 0.5238095238095237
+released and visible
+[
+  [ 'hang', 'hang' ],
+  [ 'fly', 'fly' ],
+  [ 'perch', 'perch' ],
+  [ 'fly', 'fly' ],
+  'free'
+]
+pass
+[
+  [
+    'leave',  'scent',
+    'nectar', 'carry',
+    'bend',   'city',
+    'home'
+  ],
+  { done: true, best: 4.3, runs: 1, wins: 1 },
+  1,
+  'hang'
+]
+modes, swim, takeoff, stem {
+  free: 7,
+  survival: 7,
+  story: 7,
+  discovery: 7,
+  sandbox: 7,
+  life: 2,
+  lab: 5,
+  journey: 7,
+  career: 14,
+  daily: 1
+}
+game checks passed
+
+## Comparison launches
+
+Public, beta, V3 and the private edition alias opened in Chromium. Timings omitted due to concurrent sessions.
+
+## tour
+
+[ 12.200000000000038, 201, 'fly', 'tour', true ]
+playback ok
+{
+  id: 'flyingfox',
+  states: [ 'hang', 'fly', 'approach' ],
+  notes: 8,
+  chapter: 4,
+  ended: true,
+  furthest: 251,
+  frames: 0
+}
+{
+  id: 'cockatoo',
+  states: [ 'perch', 'fly', 'approach', 'ground' ],
+  notes: 9,
+  chapter: 4,
+  ended: true,
+  furthest: 171,
+  frames: 0
+}
+{
+  id: 'duck',
+  states: [ 'swim', 'fly', 'approach' ],
+  notes: 9,
+  chapter: 4,
+  ended: true,
+  furthest: 208,
+  frames: 0
+}
+{
+  id: 'ibis',
+  states: [ 'ground', 'fly', 'approach' ],
+  notes: 7,
+  chapter: 4,
+  ended: true,
+  furthest: 189,
+  frames: 0
+}
+{
+  id: 'possum',
+  states: [ 'perch', 'climb', 'ground' ],
+  notes: 7,
+  chapter: 4,
+  ended: true,
+  furthest: 42,
+  frames: 0
+}
+{
+  id: 'waterdragon',
+  states: [ 'ground' ],
+  notes: 6,
+  chapter: 4,
+  ended: true,
+  furthest: 1,
+  frames: 0
+}
+{
+  id: 'kookaburra',
+  states: [ 'perch', 'pounce', 'ground', 'approach', 'fly' ],
+  notes: 8,
+  chapter: 4,
+  ended: true,
+  furthest: 263,
+  frames: 0
+}
+all tours passed
+
+## tablet
+
+b'TEST ready 708d4cba3d,1024,768,{"terrain":4480,"unclipped":66142,"gaps":0,"visible":true,"blade":0,"tussock":0,"sedge":0,"distant":2,"fern":0,"litter":0,"tiles":12,"limbs":0,"rebuildMs":3}'
+b'TEST contact 0.5946420556033194,true,fly'
+b'TEST day [[768,1024,false,null,480,true],true,4,"sheet on"]'
+b'TEST offline low,false,true,true,960,708d4cba3d'
+
+## mobile
+
+Rapid tap, multitouch, app pinch, rotation reset, callout/drag and editable menu: { width: 390, height: 800 } top-level
+Rapid tap, multitouch, app pinch, rotation reset, callout/drag and editable menu: { width: 852, height: 393 } top-level
+Rapid tap, multitouch, app pinch, rotation reset, callout/drag and editable menu: { width: 390, height: 800 } cross-origin iframe
+Loaded in portrait and landscape bush-guardians-v3/index.html
+Loaded in portrait and landscape bush-guardians/index.html
+Loaded in portrait and landscape path-of-the-ronin/index.html
+Loaded in portrait and landscape bantay-and-me/index.html
+Loaded in portrait and landscape bantay-and-me-scent/index.html
+Loaded in portrait and landscape claw-kingdom/index.html
+Loaded in portrait and landscape birthday-star/index.html
+Loaded in portrait and landscape bible-stories/index.html
+Loaded in portrait and landscape bloomwater/index.html
+Loaded in portrait and landscape bloomwater/compare.html
+Loaded in portrait and landscape bubble-reef/index.html
+Loaded in portrait and landscape crayon-corner/index.html
+Loaded in portrait and landscape crimson-dragon/index.html
+Loaded in portrait and landscape cube-quest/index.html
+Loaded in portrait and landscape detective-pip/index.html
+Loaded in portrait and landscape detective-pip/simple/index.html
+Loaded in portrait and landscape embervault/index.html
+Loaded in portrait and landscape eurasian-wolf/index.html
+Loaded in portrait and landscape greed-and-graves-0.9.1/index.html
+Loaded in portrait and landscape greed-and-graves-intelligence/index.html
+Loaded in portrait and landscape greed-and-graves-17c/index.html
+Loaded in portrait and landscape greed-and-graves-18/index.html
+Loaded in portrait and landscape greed-and-graves-19/index.html
+Loaded in portrait and landscape guildbound/index.html
+Loaded in portrait and landscape guildbound/party/index.html
+Loaded in portrait and landscape jeepney/index.html
+Loaded in portrait and landscape jeepney-city/index.html
+Loaded in portrait and landscape jeepney-city-living-city/index.html
+Loaded in portrait and landscape jeepney-city-ubelt/index.html
+Loaded in portrait and landscape lantern-lagoon/index.html
+Loaded in portrait and landscape little-doctor/index.html
+Loaded in portrait and landscape monsterborn/index.html
+Loaded in portrait and landscape pandesal/index.html
+Loaded in portrait and landscape parramatta-park/index.html
+Loaded in portrait and landscape parramatta-park-v2/index.html
+Loaded in portrait and landscape parramatta-park-v3/index.html
+Loaded in portrait and landscape pip-stars/index.html
+Loaded in portrait and landscape run-baboy-run/index.html
+Loaded in portrait and landscape run-baboy-run-v02-preview/index.html
+Loaded in portrait and landscape roots-of-the-barrio/index.html
+Loaded in portrait and landscape ronin-crossroads/index.html
+Loaded in portrait and landscape ronin-converter/index.html
+Loaded in portrait and landscape ronin-converter/link.html
+Loaded in portrait and landscape ronin-converter/skill.html
+Loaded in portrait and landscape sari-sari/index.html
+Loaded in portrait and landscape skyfold/index.html
+Loaded in portrait and landscape skyfold-art/index.html
+Loaded in portrait and landscape stillwater/index.html
+Loaded in portrait and landscape sunny-isle/index.html
+Loaded in portrait and landscape through-wild-eyes/index.html
+Loaded in portrait and landscape through-wild-eyes-beta/index.html
+Loaded in portrait and landscape through-wild-eyes-v3/index.html
+Loaded in portrait and landscape through-wild-eyes-definitive/index.html
+Loaded in portrait and landscape through-wild-eyes-powerhouse/index.html
+Loaded in portrait and landscape tideborn/index.html
+Loaded in portrait and landscape unicorn-mysteries-preview/index.html
+Loaded in portrait and landscape wild-parramatta-park/index.html
+Warm offline reload jeepney-city-ubelt
+Warm offline reload cube-quest
+Warm offline reload tideborn
+Warm offline reload sari-sari
+Warm offline reload greed-and-graves-19
+Warm offline reload monsterborn
+Warm offline reload guildbound/party
+Warm offline reload parramatta-park-v3
+Warm offline reload through-wild-eyes-v3
+
+## iframe
+
+Rapid tap, multitouch, app pinch, rotation reset, callout/drag and editable menu: { width: 390, height: 800 } top-level
+Rapid tap, multitouch, app pinch, rotation reset, callout/drag and editable menu: { width: 852, height: 393 } top-level
+Rapid tap, multitouch, app pinch, rotation reset, callout/drag and editable menu: { width: 390, height: 800 } cross-origin iframe
+
+## Static and module tests
+
+Tree filter passed 288 views and 33042 visible vertex checks
+Root reuse, disposal, deterministic re-entry and 16/32-bit indices passed
+Fallen limbs follow sloping ground and respect water, paths and exclusion zones
+Shrub site exclusion, height sampling, repeatability and release passed on all presets
+Gum render batches restore source geometry. Additional triangles per tree [ 308, 156 ]
+Crossed spray UV, thinning and unknown mesh fallback passed
+Crown pair retention, fallback and guarded atlas bounds passed
+Shaft and pollen budgets, daylight fade, override pass exclusion and disposal passed
+Meadow and blade masks agree to one byte 0.0037902060191210563
+120 alternating camera aspects, 219809 visible quad checks, restoration and texture wrap passed
+Normal pass cutout exclusion and shadow pass restoration passed
+GTAO shadow reuse, explicit requests, exception recovery and disposal passed
+V3 import, isolation and invalid import passed
+57 playable entry points; 0 files to sync
+Classified 69 HTML pages: 57 protected outputs, 2 build inputs, 10 non-game pages.
+iOS parse passed
+[
+  {
+    "name": "same stand",
+    "frames": 32,
+    "rebuilt": 0,
+    "bytes": 0,
+    "signatures": [
+      "770870cfb797b32954c8fec76dc1d0105a41ed0dae68da78975b01e81b733219",
+      "770870cfb797b32954c8fec76dc1d0105a41ed0dae68da78975b01e81b733219"
+    ]
+  },
+  {
+    "name": "changing stands",
+    "frames": 32,
+    "rebuilt": 32,
+    "bytes": 28743456,
+    "signatures": [
+      "115af7ef9f0a053e565a31c2ecc7b6f762d8a0a4e889a6fa8a1c7e0d3256bee1",
+      "770870cfb797b32954c8fec76dc1d0105a41ed0dae68da78975b01e81b733219",
+      "b0af8568071ba3dd172b3d9a5057d68866395bc555f9a52591617bf718b8fd8a",
+      "770870cfb797b32954c8fec76dc1d0105a41ed0dae68da78975b01e81b733219"
+    ]
+  }
+]
+
+
+## Accelerated resource test
+
+┌─────────┬─────┬─────┬────┬─────────┬─────────┬────────────┬──────────┬────────┬──────┬────────┬───────┬───────┬──────────┬────┐
+│ (index) │ lap │ x   │ z  │ mode    │ seconds │ geometries │ textures │ ground │ park │ atBoot │ later │ other │ disposed │ gl │
+├─────────┼─────┼─────┼────┼─────────┼─────────┼────────────┼──────────┼────────┼──────┼────────┼───────┼───────┼──────────┼────┤
+│ 0       │ 1   │ 275 │ 84 │ 'first' │ 16      │ 175        │ 30       │ 6      │ 19   │ 97     │ 41    │ 12    │ 4        │ 0  │
+│ 1       │ 2   │ 275 │ 84 │ 'first' │ 32      │ 175        │ 30       │ 6      │ 19   │ 97     │ 41    │ 12    │ 9        │ 0  │
+│ 2       │ 3   │ 275 │ 84 │ 'first' │ 48      │ 175        │ 30       │ 6      │ 19   │ 97     │ 41    │ 12    │ 14       │ 0  │
+│ 3       │ 4   │ 275 │ 84 │ 'first' │ 64      │ 175        │ 30       │ 6      │ 19   │ 97     │ 41    │ 12    │ 19       │ 0  │
+│ 4       │ 5   │ 275 │ 84 │ 'first' │ 80      │ 175        │ 30       │ 6      │ 19   │ 97     │ 41    │ 12    │ 24       │ 0  │
+│ 5       │ 6   │ 275 │ 84 │ 'first' │ 96      │ 175        │ 30       │ 6      │ 19   │ 97     │ 41    │ 12    │ 29       │ 0  │
+└─────────┴─────┴─────┴────┴─────────┴─────────┴────────────┴──────────┴────────┴──────┴────────┴───────┴───────┴──────────┴────┘
+
+
+## Live playtest
+
+1 32 0 1752.8 21869644 217
+2 58 0 959.5 23861892 219
+3 68 0 869.4 24946192 274
+4 37 0 1847.1 22957500 274
+5 32 0 1812.2 23377240 274
+6 27 0 1994.1 23426220 274
+7 21 0 2547.9 23432916 274
+8 19 0 3047.4 23952688 274
+9 20 0 3089.6 24646608 274
+10 25 0 2389.8 24281720 274
+11 43 0 1151.2 24260256 274
+12 39 0 1677 25041068 274
+13 52 0 1114.3 25847564 274
+14 49 0 1263 25154284 274
+15 37 0 1575.9 25441048 274
+16 59 0 1094.6 23627008 274
+17 93 0 687.7 23389252 274
+18 163 0 323.6 24285744 368
+19 170 0 337.7 26773644 368
+20 159 0 373.6 27102996 379
+Ten-minute vegetation playtest passed 1203 609773

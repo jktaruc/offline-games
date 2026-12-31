@@ -1,0 +1,251 @@
+{
+  "quality": "low",
+  "build": "331d2a2496",
+  "bootMs": 11101,
+  "views": {
+    "ground": {
+      "camera": [
+        110.35,
+        13.375562500000003,
+        170.5
+      ],
+      "fov": 56,
+      "heading": [
+        0.010010159601606658,
+        0.18511555659303783,
+        -0.0018857272974659217,
+        0.9826639666969375
+      ],
+      "treeLevels": {
+        "hi": 0,
+        "lo": 9,
+        "imp": 820
+      },
+      "times": [
+        243.6,
+        224.3
+      ],
+      "ms": 234,
+      "fps": 4.27,
+      "calls": 83,
+      "triangles": 237580,
+      "geometries": 98,
+      "textures": 30,
+      "heapMiB": 68.97,
+      "plants": {
+        "terrain": 15188,
+        "unclipped": 66142,
+        "gaps": 0,
+        "visible": true,
+        "blade": 26,
+        "tussock": 14,
+        "sedge": 0,
+        "distant": 45,
+        "fern": 3,
+        "litter": 31,
+        "tiles": 10,
+        "limbs": 0,
+        "rebuildMs": 9.5
+      }
+    },
+    "grove": {
+      "camera": [
+        449.8,
+        5.808,
+        180.8
+      ],
+      "fov": 56,
+      "heading": [
+        0.003024180879833566,
+        0.6513556545044376,
+        -0.002596093444341865,
+        0.7587621010395355
+      ],
+      "treeLevels": {
+        "hi": 0,
+        "lo": 13,
+        "imp": 712
+      },
+      "times": [
+        319.9,
+        330.9
+      ],
+      "ms": 325,
+      "fps": 3.07,
+      "calls": 212,
+      "triangles": 312787,
+      "geometries": 215,
+      "textures": 37,
+      "heapMiB": 73.25,
+      "plants": {
+        "terrain": 31520,
+        "unclipped": 66142,
+        "gaps": 0,
+        "visible": true,
+        "blade": 32,
+        "tussock": 21,
+        "sedge": 0,
+        "distant": 69,
+        "fern": 7,
+        "litter": 28,
+        "tiles": 12,
+        "limbs": 0,
+        "rebuildMs": 9.6
+      }
+    },
+    "first": {
+      "camera": [
+        111.4,
+        13.984,
+        172.8
+      ],
+      "fov": 68,
+      "heading": [
+        -0.013797736000384354,
+        0.16916576946759024,
+        0.002368475514968553,
+        0.985488181179986
+      ],
+      "treeLevels": {
+        "hi": 0,
+        "lo": 10,
+        "imp": 907
+      },
+      "times": [
+        199.1,
+        213.5
+      ],
+      "ms": 206,
+      "fps": 4.85,
+      "calls": 83,
+      "triangles": 241869,
+      "geometries": 215,
+      "textures": 37,
+      "heapMiB": 75,
+      "plants": {
+        "terrain": 17140,
+        "unclipped": 66142,
+        "gaps": 0,
+        "visible": true,
+        "blade": 40,
+        "tussock": 25,
+        "sedge": 0,
+        "distant": 45,
+        "fern": 4,
+        "litter": 27,
+        "tiles": 12,
+        "limbs": 0,
+        "rebuildMs": 1.8
+      }
+    },
+    "third": {
+      "camera": [
+        112.02553235642853,
+        14.166704592567068,
+        174.5683549419446
+      ],
+      "fov": 56,
+      "heading": [
+        -0.07876270502825572,
+        0.1686412542262651,
+        0.01352015565067454,
+        0.9824325773613198
+      ],
+      "treeLevels": {
+        "hi": 0,
+        "lo": 10,
+        "imp": 809
+      },
+      "times": [
+        245.1,
+        273.4
+      ],
+      "ms": 259,
+      "fps": 3.86,
+      "calls": 95,
+      "triangles": 257301,
+      "geometries": 227,
+      "textures": 37,
+      "heapMiB": 76.31,
+      "plants": {
+        "terrain": 15700,
+        "unclipped": 66142,
+        "gaps": 0,
+        "visible": true,
+        "blade": 43,
+        "tussock": 19,
+        "sedge": 0,
+        "distant": 48,
+        "fern": 4,
+        "litter": 20,
+        "tiles": 13,
+        "limbs": 0,
+        "rebuildMs": 0.7
+      }
+    },
+    "horizon": {
+      "camera": [
+        268,
+        25.427500000000002,
+        266
+      ],
+      "fov": 23,
+      "heading": [
+        0,
+        0.030854734615498508,
+        0,
+        0.9995238793304576
+      ],
+      "treeLevels": {
+        "hi": 0,
+        "lo": 1,
+        "imp": 299
+      },
+      "times": [
+        229.5,
+        224.7
+      ],
+      "ms": 227,
+      "fps": 4.4,
+      "calls": 37,
+      "triangles": 214818,
+      "geometries": 226,
+      "textures": 37,
+      "heapMiB": 77.01,
+      "plants": {
+        "terrain": 14644,
+        "unclipped": 66142,
+        "gaps": 0,
+        "visible": true,
+        "blade": 0,
+        "tussock": 0,
+        "sedge": 0,
+        "distant": 0,
+        "fern": 0,
+        "litter": 0,
+        "tiles": 0,
+        "limbs": 0,
+        "rebuildMs": 0.3
+      }
+    }
+  },
+  "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "masks": [
+    [
+      0,
+      0,
+      0,
+      0.42745098039215684
+    ],
+    [
+      0,
+      0,
+      0,
+      0.6274509803921569
+    ]
+  ],
+  "terrain": [
+    13.364,
+    4.45
+  ]
+}

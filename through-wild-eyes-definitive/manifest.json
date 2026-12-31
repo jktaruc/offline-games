@@ -1,5 +1,5 @@
 {
- "build": "09de9a78b0",
+ "build": "9bcd90c681",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -44,6 +44,20 @@
   "js/resources.js",
   "js/riverfront-data.js",
   "js/riverfront.js",
+  "js/ronin-vegetation/air.js",
+  "js/ronin-vegetation/crowns.js",
+  "js/ronin-vegetation/deadwood.js",
+  "js/ronin-vegetation/field.js",
+  "js/ronin-vegetation/foliage.js",
+  "js/ronin-vegetation/grass.js",
+  "js/ronin-vegetation/ground.js",
+  "js/ronin-vegetation/laterals.js",
+  "js/ronin-vegetation/litter.js",
+  "js/ronin-vegetation/ridge.js",
+  "js/ronin-vegetation/skylight.js",
+  "js/ronin-vegetation/surface.js",
+  "js/ronin-vegetation/understorey.js",
+  "js/ronin-vegetation/visibility.js",
   "js/save.js",
   "js/senses.js",
   "js/sites.js",
@@ -55,8 +69,10 @@
   "js/utility.js",
   "js/vision.js",
   "js/waterfx.js",
+  "js/woodland.js",
   "eyes.webp",
-  "wildlife.webp"
+  "wildlife.webp",
+  "js/ronin-vegetation/ridge.webp"
  ],
  "shared": {
   "build": "a67140162f",

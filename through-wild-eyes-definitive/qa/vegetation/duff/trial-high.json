@@ -1,0 +1,23 @@
+{
+  "quality": "high",
+  "before": "e0e32466ba",
+  "after": "2136ab295b",
+  "views": {
+    "log": {
+      "before": [
+        2241.1
+      ],
+      "after": [
+        1908.5
+      ]
+    },
+    "horizon": {
+      "before": [
+        2085.3
+      ],
+      "after": [
+        2693.6
+      ]
+    }
+  }
+}

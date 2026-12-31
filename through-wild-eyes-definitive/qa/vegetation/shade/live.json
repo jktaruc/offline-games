@@ -1,0 +1,122 @@
+[
+  {
+    "name": "meadow",
+    "build": "ffcea18de8",
+    "clock": 0.2711000000089407,
+    "pos": [
+      277,
+      6.17,
+      87
+    ],
+    "mode": "third",
+    "gl": 0,
+    "visible": true,
+    "state": "ground",
+    "recoveries": 0,
+    "aspect": 1.3333333333333333,
+    "viewport": [
+      1024,
+      768
+    ],
+    "pixels": [
+      557,
+      417
+    ],
+    "geometry": 209,
+    "textures": 38,
+    "grass": 106,
+    "animal": true,
+    "preset": "low",
+    "ratio": 0.544
+  },
+  {
+    "name": "eye",
+    "build": "ffcea18de8",
+    "clock": 2.287600000008941,
+    "pos": [
+      275.8256307516815,
+      6.164128153758408,
+      86.54342922935922
+    ],
+    "mode": "first",
+    "gl": 0,
+    "visible": true,
+    "state": "ground",
+    "recoveries": 0,
+    "aspect": 1.3333333333333333,
+    "viewport": [
+      1024,
+      768
+    ],
+    "pixels": [
+      512,
+      384
+    ],
+    "geometry": 209,
+    "textures": 38,
+    "grass": 84,
+    "animal": false,
+    "preset": "low",
+    "ratio": 0.5
+  },
+  {
+    "name": "portrait",
+    "build": "ffcea18de8",
+    "clock": 2.633700000017881,
+    "pos": [
+      275.6844454709353,
+      6.163422227354677,
+      86.48853927670956
+    ],
+    "mode": "third",
+    "gl": 0,
+    "visible": true,
+    "state": "ground",
+    "recoveries": 0,
+    "aspect": 0.75,
+    "viewport": [
+      768,
+      1024
+    ],
+    "pixels": [
+      384,
+      512
+    ],
+    "geometry": 209,
+    "textures": 38,
+    "grass": 62,
+    "animal": true,
+    "preset": "low",
+    "ratio": 0.5
+  },
+  {
+    "name": "flight",
+    "build": "ffcea18de8",
+    "clock": 3.1112000000327806,
+    "pos": [
+      274.6420548510694,
+      6.864770028921983,
+      85.96247105250882
+    ],
+    "mode": "third",
+    "gl": 0,
+    "visible": true,
+    "state": "fly",
+    "recoveries": 0,
+    "aspect": 1.3333333333333333,
+    "viewport": [
+      1024,
+      768
+    ],
+    "pixels": [
+      512,
+      384
+    ],
+    "geometry": 213,
+    "textures": 38,
+    "grass": 80,
+    "animal": true,
+    "preset": "low",
+    "ratio": 0.5
+  }
+]

@@ -1,0 +1,122 @@
+{
+  "high": [
+    {
+      "quality": "high",
+      "before": "9c238ef991",
+      "after": "fd9caa3570",
+      "residentDay": 20553,
+      "views": {
+        "verge": {
+          "before": [
+            1367,
+            1504,
+            1496,
+            1550
+          ],
+          "after": [
+            1662,
+            1529,
+            1445,
+            1702
+          ]
+        },
+        "floor": {
+          "before": [
+            1831,
+            1743,
+            1847,
+            1760
+          ],
+          "after": [
+            1645,
+            1613,
+            1567,
+            1522
+          ]
+        }
+      }
+    },
+    {
+      "quality": "high",
+      "before": "fd9caa3570",
+      "after": "9c238ef991",
+      "residentDay": 20553,
+      "views": {
+        "floor": {
+          "before": [
+            1525,
+            1460,
+            1370,
+            1385
+          ],
+          "after": [
+            1694,
+            1585,
+            1555,
+            1505
+          ]
+        },
+        "verge": {
+          "before": [
+            1207,
+            1211,
+            1182,
+            1268
+          ],
+          "after": [
+            1240,
+            1243,
+            1233,
+            1274
+          ]
+        }
+      }
+    }
+  ],
+  "ultra": [
+    {
+      "quality": "ultra",
+      "before": "9c238ef991",
+      "after": "fd9caa3570",
+      "residentDay": 20553,
+      "views": {
+        "verge": {
+          "before": [
+            2054,
+            2197,
+            2135,
+            2186
+          ],
+          "after": [
+            1891,
+            1861,
+            1995,
+            1779
+          ]
+        }
+      }
+    },
+    {
+      "quality": "ultra",
+      "before": "fd9caa3570",
+      "after": "9c238ef991",
+      "residentDay": 20553,
+      "views": {
+        "verge": {
+          "before": [
+            1983,
+            2297,
+            2365,
+            1910
+          ],
+          "after": [
+            2167,
+            2141,
+            2551,
+            2302
+          ]
+        }
+      }
+    }
+  ]
+}

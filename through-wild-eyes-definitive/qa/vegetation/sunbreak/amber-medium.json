@@ -1,0 +1,31 @@
+{
+  "quality": "medium",
+  "before": "0132ac9288",
+  "after": "e0e32466ba",
+  "views": {
+    "grove": {
+      "before": [
+        1483.6
+      ],
+      "after": [
+        1517.9
+      ]
+    },
+    "shade": {
+      "before": [
+        1347.9
+      ],
+      "after": [
+        1281.2
+      ]
+    },
+    "highbank": {
+      "before": [
+        867
+      ],
+      "after": [
+        925.7
+      ]
+    }
+  }
+}

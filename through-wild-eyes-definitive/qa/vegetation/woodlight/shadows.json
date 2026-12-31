@@ -1,0 +1,201 @@
+{
+  "quality": "ultra",
+  "before": "9c238ef991",
+  "after": "708d4cba3d",
+  "views": {
+    "verge": [
+      {
+        "i": 0,
+        "enabled": true,
+        "after": {
+          "ms": 2494,
+          "calls": 363,
+          "triangles": 2179271,
+          "error": 0
+        },
+        "before": {
+          "ms": 2552,
+          "calls": 363,
+          "triangles": 2179271,
+          "error": 0
+        }
+      },
+      {
+        "i": 0,
+        "enabled": false,
+        "before": {
+          "ms": 2022,
+          "calls": 326,
+          "triangles": 1624657,
+          "error": 0
+        },
+        "after": {
+          "ms": 2079,
+          "calls": 326,
+          "triangles": 1624657,
+          "error": 0
+        }
+      },
+      {
+        "i": 1,
+        "enabled": false,
+        "after": {
+          "ms": 1996,
+          "calls": 326,
+          "triangles": 1624657,
+          "error": 0
+        },
+        "before": {
+          "ms": 2093,
+          "calls": 326,
+          "triangles": 1624657,
+          "error": 0
+        }
+      },
+      {
+        "i": 1,
+        "enabled": true,
+        "before": {
+          "ms": 2683,
+          "calls": 363,
+          "triangles": 2179271,
+          "error": 0
+        },
+        "after": {
+          "ms": 2685,
+          "calls": 363,
+          "triangles": 2179271,
+          "error": 0
+        }
+      },
+      {
+        "i": 2,
+        "enabled": true,
+        "after": {
+          "ms": 2620,
+          "calls": 363,
+          "triangles": 2179271,
+          "error": 0
+        },
+        "before": {
+          "ms": 2691,
+          "calls": 363,
+          "triangles": 2179271,
+          "error": 0
+        }
+      },
+      {
+        "i": 2,
+        "enabled": false,
+        "before": {
+          "ms": 1897,
+          "calls": 326,
+          "triangles": 1624657,
+          "error": 0
+        },
+        "after": {
+          "ms": 1968,
+          "calls": 326,
+          "triangles": 1624657,
+          "error": 0
+        }
+      },
+      {
+        "i": 3,
+        "enabled": false,
+        "after": {
+          "ms": 1987,
+          "calls": 326,
+          "triangles": 1624657,
+          "error": 0
+        },
+        "before": {
+          "ms": 2251,
+          "calls": 326,
+          "triangles": 1624657,
+          "error": 0
+        }
+      },
+      {
+        "i": 3,
+        "enabled": true,
+        "before": {
+          "ms": 2615,
+          "calls": 363,
+          "triangles": 2179271,
+          "error": 0
+        },
+        "after": {
+          "ms": 2706,
+          "calls": 363,
+          "triangles": 2179271,
+          "error": 0
+        }
+      },
+      {
+        "i": 4,
+        "enabled": true,
+        "after": {
+          "ms": 2564,
+          "calls": 363,
+          "triangles": 2179271,
+          "error": 0
+        },
+        "before": {
+          "ms": 2468,
+          "calls": 363,
+          "triangles": 2179271,
+          "error": 0
+        }
+      },
+      {
+        "i": 4,
+        "enabled": false,
+        "before": {
+          "ms": 1920,
+          "calls": 326,
+          "triangles": 1624657,
+          "error": 0
+        },
+        "after": {
+          "ms": 2202,
+          "calls": 326,
+          "triangles": 1624657,
+          "error": 0
+        }
+      },
+      {
+        "i": 5,
+        "enabled": false,
+        "after": {
+          "ms": 2052,
+          "calls": 326,
+          "triangles": 1624657,
+          "error": 0
+        },
+        "before": {
+          "ms": 2068,
+          "calls": 326,
+          "triangles": 1624657,
+          "error": 0
+        }
+      },
+      {
+        "i": 5,
+        "enabled": true,
+        "before": {
+          "ms": 2489,
+          "calls": 363,
+          "triangles": 2179271,
+          "error": 0
+        },
+        "after": {
+          "ms": 2447,
+          "calls": 363,
+          "triangles": 2179271,
+          "error": 0
+        }
+      }
+    ]
+  }
+}

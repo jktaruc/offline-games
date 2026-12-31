@@ -1,0 +1,1070 @@
+{
+  "sites": [
+    [
+      277,
+      87,
+      1.2
+    ],
+    [
+      111.4,
+      172.8,
+      0.34
+    ],
+    [
+      287,
+      85,
+      1.18
+    ],
+    [
+      275,
+      84,
+      0.57
+    ]
+  ],
+  "legMs": 30000,
+  "legs": 20,
+  "frames": 1203,
+  "samples": [
+    {
+      "x": 277,
+      "z": 87,
+      "frames": 32,
+      "empty": 0,
+      "bad": 0,
+      "distance": 0.7983977378655481,
+      "modes": {
+        "third": 20,
+        "first": 12
+      },
+      "maxTiles": 14,
+      "minGrass": 83,
+      "median": 867,
+      "p95": 1752.8,
+      "max": 3737.8,
+      "spikes": 2,
+      "simulation": 1.8983999999910603,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 217,
+      "textures": 40,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 105,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 15,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44
+        },
+        "freed": {
+          "ground": 2
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 21869644,
+        "external": 47707446
+      }
+    },
+    {
+      "x": 111.4,
+      "z": 172.8,
+      "frames": 58,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.4373926717761225,
+      "modes": {
+        "third": 41,
+        "first": 17
+      },
+      "maxTiles": 13,
+      "minGrass": 58,
+      "median": 459.2,
+      "p95": 959.5,
+      "max": 1903.7,
+      "spikes": 4,
+      "simulation": 4.845599999994032,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 219,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 15,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44
+        },
+        "freed": {
+          "ground": 3
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 23861892,
+        "external": 47720305
+      }
+    },
+    {
+      "x": 287,
+      "z": 85,
+      "frames": 68,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.6642232471530387,
+      "modes": {
+        "third": 46,
+        "first": 22
+      },
+      "maxTiles": 14,
+      "minGrass": 64,
+      "median": 403.6,
+      "p95": 869.4,
+      "max": 1437.4,
+      "spikes": 5,
+      "simulation": 8.228799999982101,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 6
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 24946192,
+        "external": 47782477
+      }
+    },
+    {
+      "x": 275,
+      "z": 84,
+      "frames": 37,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.0821201302364944,
+      "modes": {
+        "third": 24,
+        "first": 13
+      },
+      "maxTiles": 16,
+      "minGrass": 66,
+      "median": 740,
+      "p95": 1847.1,
+      "max": 2628.5,
+      "spikes": 2,
+      "simulation": 10.128799999982128,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 10
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 22957500,
+        "external": 47793265
+      }
+    },
+    {
+      "x": 277,
+      "z": 87,
+      "frames": 32,
+      "empty": 0,
+      "bad": 0,
+      "distance": 0.7656445038870213,
+      "modes": {
+        "third": 21,
+        "first": 11
+      },
+      "maxTiles": 16,
+      "minGrass": 84,
+      "median": 941.2,
+      "p95": 1812.2,
+      "max": 2062.5,
+      "spikes": 1,
+      "simulation": 11.778799999982152,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 11
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 23377240,
+        "external": 47810225
+      }
+    },
+    {
+      "x": 111.4,
+      "z": 172.8,
+      "frames": 27,
+      "empty": 0,
+      "bad": 0,
+      "distance": 0.6802957754012852,
+      "modes": {
+        "third": 17,
+        "first": 10
+      },
+      "maxTiles": 13,
+      "minGrass": 63,
+      "median": 853.3,
+      "p95": 1994.1,
+      "max": 2675.8,
+      "spikes": 2,
+      "simulation": 13.178799999982171,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 12
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 23426220,
+        "external": 47821529
+      }
+    },
+    {
+      "x": 287,
+      "z": 85,
+      "frames": 21,
+      "empty": 0,
+      "bad": 0,
+      "distance": 0.6222884306803225,
+      "modes": {
+        "third": 14,
+        "first": 7
+      },
+      "maxTiles": 12,
+      "minGrass": 64,
+      "median": 1104.1,
+      "p95": 2547.9,
+      "max": 2652.4,
+      "spikes": 4,
+      "simulation": 14.278799999982187,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 15
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 23432916,
+        "external": 47883701
+      }
+    },
+    {
+      "x": 275,
+      "z": 84,
+      "frames": 19,
+      "empty": 0,
+      "bad": 0,
+      "distance": 0.48726517344870895,
+      "modes": {
+        "third": 13,
+        "first": 6
+      },
+      "maxTiles": 15,
+      "minGrass": 59,
+      "median": 1398.1,
+      "p95": 3047.4,
+      "max": 3047.4,
+      "spikes": 2,
+      "simulation": 15.278799999982201,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 18
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 23952688,
+        "external": 47957177
+      }
+    },
+    {
+      "x": 277,
+      "z": 87,
+      "frames": 20,
+      "empty": 0,
+      "bad": 0,
+      "distance": 0.5568402074634181,
+      "modes": {
+        "third": 14,
+        "first": 6
+      },
+      "maxTiles": 16,
+      "minGrass": 84,
+      "median": 1569.6,
+      "p95": 3089.6,
+      "max": 3089.6,
+      "spikes": 0,
+      "simulation": 16.328799999982216,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 19
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 24646608,
+        "external": 47974133
+      }
+    },
+    {
+      "x": 111.4,
+      "z": 172.8,
+      "frames": 25,
+      "empty": 0,
+      "bad": 0,
+      "distance": 0.6186291187150343,
+      "modes": {
+        "third": 18,
+        "first": 7
+      },
+      "maxTiles": 13,
+      "minGrass": 62,
+      "median": 1096.8,
+      "p95": 2389.8,
+      "max": 3278.3,
+      "spikes": 3,
+      "simulation": 17.60019999998819,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 20
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 24281720,
+        "external": 47985437
+      }
+    },
+    {
+      "x": 287,
+      "z": 85,
+      "frames": 43,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.2174533612085627,
+      "modes": {
+        "third": 26,
+        "first": 17
+      },
+      "maxTiles": 13,
+      "minGrass": 64,
+      "median": 577.9,
+      "p95": 1151.2,
+      "max": 1595.1,
+      "spikes": 2,
+      "simulation": 19.800199999988223,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 23
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 24260256,
+        "external": 48047617
+      }
+    },
+    {
+      "x": 275,
+      "z": 84,
+      "frames": 39,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.0147503664025228,
+      "modes": {
+        "third": 27,
+        "first": 12
+      },
+      "maxTiles": 16,
+      "minGrass": 66,
+      "median": 678.2,
+      "p95": 1677,
+      "max": 1744.5,
+      "spikes": 4,
+      "simulation": 21.80019999998825,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 27
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 25041068,
+        "external": 48149353
+      }
+    },
+    {
+      "x": 277,
+      "z": 87,
+      "frames": 52,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.2835678454181036,
+      "modes": {
+        "third": 34,
+        "first": 18
+      },
+      "maxTiles": 16,
+      "minGrass": 81,
+      "median": 502.9,
+      "p95": 1114.3,
+      "max": 1664.2,
+      "spikes": 3,
+      "simulation": 24.429899999991267,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 28
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 25847564,
+        "external": 48166309
+      }
+    },
+    {
+      "x": 111.4,
+      "z": 172.8,
+      "frames": 49,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.1970051243998772,
+      "modes": {
+        "third": 37,
+        "first": 12
+      },
+      "maxTiles": 13,
+      "minGrass": 63,
+      "median": 538.7,
+      "p95": 1263,
+      "max": 1903.1,
+      "spikes": 4,
+      "simulation": 26.921200000003225,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 29
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 25154284,
+        "external": 48177613
+      }
+    },
+    {
+      "x": 287,
+      "z": 85,
+      "frames": 37,
+      "empty": 0,
+      "bad": 0,
+      "distance": 0.812641074900305,
+      "modes": {
+        "third": 28,
+        "first": 9
+      },
+      "maxTiles": 13,
+      "minGrass": 64,
+      "median": 660.7,
+      "p95": 1575.9,
+      "max": 2233.4,
+      "spikes": 7,
+      "simulation": 28.82120000000325,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 32
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 25441048,
+        "external": 48239785
+      }
+    },
+    {
+      "x": 275,
+      "z": 84,
+      "frames": 59,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.3836746181234434,
+      "modes": {
+        "third": 44,
+        "first": 15
+      },
+      "maxTiles": 16,
+      "minGrass": 63,
+      "median": 418.1,
+      "p95": 1094.6,
+      "max": 1425.9,
+      "spikes": 7,
+      "simulation": 31.798099999994353,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 36
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 23627008,
+        "external": 47719121
+      }
+    },
+    {
+      "x": 277,
+      "z": 87,
+      "frames": 93,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.8394853350585099,
+      "modes": {
+        "third": 71,
+        "first": 22
+      },
+      "maxTiles": 16,
+      "minGrass": 84,
+      "median": 266.4,
+      "p95": 687.7,
+      "max": 881.6,
+      "spikes": 11,
+      "simulation": 36.43869999998816,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 107,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 30,
+          "boot possums.js:39 / game.js:112": 4,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40
+        },
+        "freed": {
+          "ground": 37
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 23389252,
+        "external": 47736089
+      }
+    },
+    {
+      "x": 111.4,
+      "z": 172.8,
+      "frames": 163,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.851378491941322,
+      "modes": {
+        "third": 114,
+        "first": 49
+      },
+      "maxTiles": 17,
+      "minGrass": 65,
+      "median": 162.7,
+      "p95": 323.6,
+      "max": 563.6,
+      "spikes": 8,
+      "simulation": 44.486799999966856,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 368,
+      "textures": 42,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 130,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 45,
+          "boot possums.js:39 / game.js:112": 8,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40,
+          "boot kookaburras.js:206 / game.js:118": 11,
+          "boot kookaburras.js:203 / game.js:118": 22,
+          "added humans.js:161 / ecology.js:99": 15,
+          "boot sites.js:120 / kookaburras.js:159": 4
+        },
+        "freed": {
+          "ground": 39
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 24285744,
+        "external": 47702661
+      }
+    },
+    {
+      "x": 287,
+      "z": 85,
+      "frames": 170,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.9090592622346954,
+      "modes": {
+        "third": 112,
+        "first": 58
+      },
+      "maxTiles": 17,
+      "minGrass": 64,
+      "median": 156.8,
+      "p95": 337.7,
+      "max": 971.2,
+      "spikes": 11,
+      "simulation": 52.71479999996641,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 368,
+      "textures": 42,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 130,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 45,
+          "boot possums.js:39 / game.js:112": 8,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40,
+          "boot kookaburras.js:206 / game.js:118": 11,
+          "boot kookaburras.js:203 / game.js:118": 22,
+          "added humans.js:161 / ecology.js:99": 15,
+          "boot sites.js:120 / kookaburras.js:159": 4
+        },
+        "freed": {
+          "ground": 43
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 26773644,
+        "external": 47787453
+      }
+    },
+    {
+      "x": 275,
+      "z": 84,
+      "frames": 159,
+      "empty": 0,
+      "bad": 0,
+      "distance": 3.056016327038369,
+      "modes": {
+        "third": 114,
+        "first": 45
+      },
+      "maxTiles": 21,
+      "minGrass": 55,
+      "median": 168.2,
+      "p95": 373.6,
+      "max": 606,
+      "spikes": 10,
+      "simulation": 60.545599999977895,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 379,
+      "textures": 43,
+      "ownership": {
+        "active": {
+          "unassigned": 5,
+          "park": 137,
+          "ground": 6,
+          "boot ambient.js:49 / game.js:99": 1,
+          "boot waterfx.js:53 / game.js:102": 1,
+          "boot resources.js:42 / game.js:122": 10,
+          "boot game.js:162 / game.js:192": 12,
+          "boot waterfx.js:15 / game.js:102": 1,
+          "boot waterfx.js:11 / game.js:102": 1,
+          "boot sites.js:120 / possums.js:34": 2,
+          "boot park.js:191 / game.js:97": 45,
+          "boot possums.js:39 / game.js:112": 8,
+          "boot dragons.js:38 / game.js:115": 44,
+          "added humans.js:170 / ecology.js:101": 40,
+          "boot kookaburras.js:206 / game.js:118": 11,
+          "boot kookaburras.js:203 / game.js:118": 26,
+          "added humans.js:161 / ecology.js:99": 15,
+          "boot sites.js:120 / kookaburras.js:159": 4
+        },
+        "freed": {
+          "ground": 48
+        },
+        "other": 10,
+        "groundLimit": 7
+      },
+      "live": {
+        "heap": 27102996,
+        "external": 47917453
+      }
+    }
+  ],
+  "errors": [],
+  "build": "708d4cba3d",
+  "start": {
+    "heap": 20697056,
+    "external": 47530952
+  },
+  "elapsedMs": 609773,
+  "end": {
+    "heap": 23374828,
+    "external": 47708313
+  }
+}
