@@ -54,6 +54,7 @@
   "through-wild-eyes-definitive/index.html": {"surfaces":"#c, #mini, #stickBase, #acts button, #mapControl button:nth-child(-n+4)","tap":"#topR button, #photoBar button, #journeyBar button, #tourBar button, #tourPanel button, #mapFlight, #mapControl button:nth-child(n+5)","freePage":true},
   "through-wild-eyes-visual-overhaul/index.html": {"surfaces":"#c, #mini, #stickBase, #acts button, #mapControl button:nth-child(-n+4)","tap":"#topR button, #photoBar button, #journeyBar button, #tourBar button, #tourPanel button, #mapFlight, #mapControl button:nth-child(n+5)","freePage":true},
   "through-wild-eyes-anime/index.html": {"surfaces":"#c, #stick, #up","tap":"header button, #fly, #restore","freePage":true},
+  "through-wild-eyes-25d/index.html": {"surfaces":"#world, #flap","tap":"button:not(#flap)","freePage":true},
   "through-wild-eyes-powerhouse/index.html": {"surfaces":"#c, #mini, #stickBase, #acts button","tap":"#topR button, #photoBar button, #journeyBar button, #riverDemo, #mapFlight, #mapControl button","freePage":true},
   "tideborn/index.html": {"surfaces":"#world canvas, #world, #hud[data-place=sea], #hud[data-place=sea] button","tap":"#hud button, #layer button"},
   "unicorn-mysteries-preview/index.html": {"surfaces":"#game > canvas, .controls, .stick, .controls button, .studio, .party, .garden","tap":".cover button, dialog button, .playroom button, .pet-garden button","freePage":true},
