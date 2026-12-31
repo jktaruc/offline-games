@@ -1,5 +1,6 @@
-import { clawProfile } from './fox-limb.js?v=1077db931b';
-import { stride } from './contact.js?v=1077db931b';
+import { Wingbeat } from './flight.js?v=64452bd48a';
+import { clawProfile } from './fox-limb.js?v=64452bd48a';
+import { stride } from './contact.js?v=64452bd48a';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
@@ -11,9 +12,8 @@ export function foxMotion(root, spine, head, young, expression, bend) {
   let seed = 8663 * ++instance;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const offset = rand() * 2.3;
+  const local = new Wingbeat('flyingfox', young);
   let folded = 1,
-    power = 0,
-    phase = 0,
     climbing = 0,
     walking = 0,
     step = 0,
@@ -52,7 +52,6 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     // stroke from a high wrist regardless of how long we hung there.
     if (fly && wasHanging && folded > .95) {
       release = .055;
-      phase = -1.98;
     }
     wasHanging = hang;
     if (!fly || goal) release = 0;
@@ -65,17 +64,16 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     climbing = damp(climbing, +(mode === 'climb'), 14, dt);
     const floor = (walking - climbing) * f,
       suspended = (1 - walking) * f;
-    power = damp(power, +(fly && s.flapping), 8.4, dt);
     const speed = mode === 'climb' ? s.climb : s.crawl;
     strength = damp(strength, min(1, Math.abs(speed || 0) * 9), 16, dt);
     step += ((speed || 0) * dt) / 0.128;
-    // Drag rises as the wrist flexes on recovery. Cruise is about 2.8 Hz.
-    const hz = min(3.45, 2.8 + ((s.speed || 6.7) - 6.7) * 0.047);
-    phase += (young ? 1.1 : 1) * (5 + (2 * PI * hz - 5) * power) * unfolding;
-    const stroke = power * smooth(air),
-      beat = stroke * sin(phase);
-    const bank = s.roll || 0,
-      pitch = s.pitch || 0;
+    const bank = s.roll || 0, pitch = s.pitch || 0;
+    const wing = s.wing || (fly
+      ? local.advance(dt, s.flapping, s.speed, bank, pitch, s.flare || 0)
+      : local.reset());
+    const phase = wing.phase;
+    const stroke = wing.power * smooth(air) * (1 - .29*wing.rush - .35*(s.flare || 0));
+    const beat = stroke * sin(phase);
     if (t > nextLook) {
       look = (rand() - 0.5) * 0.88;
       twitch = t;
@@ -159,7 +157,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
 
     if (first) return beat;
     state[0] = beat;
-    state[1] = bank;
+    state[1] = air * (bank + .46*wing.steer);
     state[2] = stroke;
     state[3] = phase;
     state[4] = smooth(max(0, min(1, (f - 0.13) / 0.87)));
@@ -172,7 +170,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     state[10] = groom * (0.28 + 0.72 * reach * (1 - tuck)) - present * (0.91 + 0.09 * nibble);
     // A roost cannot flare. The negative range carries the wing wrap in replays.
     state[11] = air * (s.flare || 0) - suspended * wrapped;
-    state[12] = air * max(0, -pitch);
+    state[12] = air * min(1, max(0, -pitch) + .56*wing.rush);
     state[13] = min(1-.96*wrapped, Math.abs(t - nextBlink) * 13);
     // Signed pinna channel chooses the leading ear without adding tour data.
     state[14] = (scan < 0 ? -1 : 1) * (1-wrapped) * max(0,1-5*Math.abs(since-.19));

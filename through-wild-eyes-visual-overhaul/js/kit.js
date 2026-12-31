@@ -1,13 +1,13 @@
 // Chapter toolkit: sets up places, companions and events for Life Story chapters, and cleans them up afterwards.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES } from './species.js?v=1077db931b';
-import { CAMP } from './ambient.js?v=1077db931b';
-import { attachDens } from './ronin-wildlife/den.js?v=1077db931b';
-import { makeHollows } from './sites.js?v=1077db931b';
-import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=1077db931b';
-import { makeFlyingFox } from './models/flyingfox.js?v=1077db931b';
-import { Ducklings, waterNear } from './ducks.js?v=1077db931b';
-import { huntPerchesNear } from './kookaburras.js?v=1077db931b';
+import { SPECIES } from './species.js?v=64452bd48a';
+import { CAMP } from './ambient.js?v=64452bd48a';
+import { attachDens } from './ronin-wildlife/den.js?v=64452bd48a';
+import { makeHollows } from './sites.js?v=64452bd48a';
+import { Leader, Follower, Fledge, Hanger, Walker, RingRun, chickHeads, attachPup } from './companions.js?v=64452bd48a';
+import { makeFlyingFox } from './models/flyingfox.js?v=64452bd48a';
+import { Ducklings, waterNear } from './ducks.js?v=64452bd48a';
+import { huntPerchesNear } from './kookaburras.js?v=64452bd48a';
 
 const V = THREE.Vector3;
 export const FLOCK_HOME = { x: 290, z: 236 };
