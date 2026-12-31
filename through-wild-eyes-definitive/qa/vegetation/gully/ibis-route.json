@@ -1,0 +1,184 @@
+[
+  {
+    "name": "start",
+    "camera": "third",
+    "cameraPos": [
+      112.02338842723509,
+      14.204156189509067,
+      174.56229413990062
+    ],
+    "pos": [
+      111.4,
+      13.364,
+      172.8
+    ],
+    "state": "ground",
+    "trees": {
+      "hi": 0,
+      "lo": 10,
+      "imp": 875
+    },
+    "refreshed": true,
+    "visible": true,
+    "ground": true,
+    "terrain": 14420,
+    "recoveries": 0,
+    "error": 0
+  },
+  {
+    "name": "walk",
+    "camera": "first",
+    "cameraPos": [
+      111.10819879437692,
+      13.847693121249481,
+      171.97508966766244
+    ],
+    "pos": [
+      111.10819879437692,
+      13.227693121249482,
+      171.97508966766244
+    ],
+    "state": "ground",
+    "trees": {
+      "hi": 0,
+      "lo": 10,
+      "imp": 922
+    },
+    "refreshed": true,
+    "visible": false,
+    "ground": true,
+    "terrain": 15700,
+    "recoveries": 0,
+    "error": 0
+  },
+  {
+    "name": "turn",
+    "camera": "cinematic",
+    "cameraPos": [
+      115.31436872270461,
+      15.21358005697122,
+      168.2138876017983
+    ],
+    "pos": [
+      111.21618508419866,
+      13.154547496233535,
+      171.62989711646023
+    ],
+    "state": "ground",
+    "trees": {
+      "hi": 0,
+      "lo": 8,
+      "imp": 159
+    },
+    "refreshed": true,
+    "visible": true,
+    "ground": true,
+    "terrain": 9468,
+    "recoveries": 0,
+    "error": 0
+  },
+  {
+    "name": "overhead",
+    "camera": "aerial",
+    "cameraPos": [
+      99.17800432604695,
+      58.15454749623353,
+      181.78591523549025
+    ],
+    "pos": [
+      111.21618508419866,
+      13.154547496233535,
+      171.62989711646023
+    ],
+    "state": "ground",
+    "trees": {
+      "hi": 0,
+      "lo": 13,
+      "imp": 20
+    },
+    "refreshed": true,
+    "visible": true,
+    "ground": false,
+    "terrain": 2144,
+    "recoveries": 0,
+    "error": 0
+  },
+  {
+    "name": "return",
+    "camera": "third",
+    "cameraPos": [
+      109.78742269677348,
+      13.994703685742602,
+      172.83527332620463
+    ],
+    "pos": [
+      111.21618508419866,
+      13.154547496233535,
+      171.62989711646023
+    ],
+    "state": "ground",
+    "trees": {
+      "hi": 0,
+      "lo": 9,
+      "imp": 528
+    },
+    "refreshed": true,
+    "visible": true,
+    "ground": true,
+    "terrain": 26342,
+    "recoveries": 0,
+    "error": 0
+  },
+  {
+    "name": "takeoff",
+    "camera": "first",
+    "cameraPos": [
+      117.41309538643596,
+      16.09472005792009,
+      166.72478317513531
+    ],
+    "pos": [
+      117.41309538643596,
+      16.01472005792009,
+      166.72478317513531
+    ],
+    "state": "fly",
+    "trees": {
+      "hi": 0,
+      "lo": 7,
+      "imp": 581
+    },
+    "refreshed": true,
+    "visible": false,
+    "ground": true,
+    "terrain": 27846,
+    "recoveries": 0,
+    "error": 0
+  },
+  {
+    "name": "glide",
+    "camera": "third",
+    "cameraPos": [
+      118.87354680393702,
+      17.3080974903002,
+      165.64945368020048
+    ],
+    "pos": [
+      120.69479549451138,
+      16.701342152196897,
+      164.11295617510962
+    ],
+    "state": "fly",
+    "trees": {
+      "hi": 0,
+      "lo": 9,
+      "imp": 561
+    },
+    "refreshed": true,
+    "visible": true,
+    "ground": true,
+    "terrain": 27446,
+    "recoveries": 0,
+    "error": 0
+  }
+]

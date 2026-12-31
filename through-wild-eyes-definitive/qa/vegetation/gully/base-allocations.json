@@ -1,0 +1,24 @@
+[
+  {
+    "name": "same stand",
+    "frames": 32,
+    "rebuilt": 32,
+    "bytes": 31011840,
+    "signatures": [
+      "770870cfb797b32954c8fec76dc1d0105a41ed0dae68da78975b01e81b733219",
+      "770870cfb797b32954c8fec76dc1d0105a41ed0dae68da78975b01e81b733219"
+    ]
+  },
+  {
+    "name": "changing stands",
+    "frames": 32,
+    "rebuilt": 32,
+    "bytes": 28743456,
+    "signatures": [
+      "115af7ef9f0a053e565a31c2ecc7b6f762d8a0a4e889a6fa8a1c7e0d3256bee1",
+      "770870cfb797b32954c8fec76dc1d0105a41ed0dae68da78975b01e81b733219",
+      "b0af8568071ba3dd172b3d9a5057d68866395bc555f9a52591617bf718b8fd8a",
+      "770870cfb797b32954c8fec76dc1d0105a41ed0dae68da78975b01e81b733219"
+    ]
+  }
+]

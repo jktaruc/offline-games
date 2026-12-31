@@ -1,0 +1,600 @@
+{
+  "sites": [
+    [
+      277,
+      87,
+      1.2
+    ],
+    [
+      111.4,
+      172.8,
+      0.34
+    ],
+    [
+      287,
+      85,
+      1.18
+    ],
+    [
+      275,
+      84,
+      0.57
+    ]
+  ],
+  "legMs": 30000,
+  "legs": 20,
+  "frames": 1501,
+  "samples": [
+    {
+      "x": 277,
+      "z": 87,
+      "frames": 46,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.1243458911398396,
+      "modes": {
+        "third": 33,
+        "first": 13
+      },
+      "maxTiles": 14,
+      "minGrass": 85,
+      "median": 591.4,
+      "p95": 1278.9,
+      "max": 1798.4,
+      "spikes": 3,
+      "simulation": 2.4867000000029797,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 215,
+      "textures": 39,
+      "live": {
+        "heap": 23308428,
+        "external": 47698694
+      }
+    },
+    {
+      "x": 111.4,
+      "z": 172.8,
+      "frames": 52,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.1820854620640076,
+      "modes": {
+        "third": 41,
+        "first": 11
+      },
+      "maxTiles": 13,
+      "minGrass": 60,
+      "median": 490.5,
+      "p95": 1220.7,
+      "max": 1793.9,
+      "spikes": 4,
+      "simulation": 5.13670000000297,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 219,
+      "textures": 41,
+      "live": {
+        "heap": 22210400,
+        "external": 47710017
+      }
+    },
+    {
+      "x": 287,
+      "z": 85,
+      "frames": 60,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.4653352308127408,
+      "modes": {
+        "third": 39,
+        "first": 21
+      },
+      "maxTiles": 13,
+      "minGrass": 64,
+      "median": 470.5,
+      "p95": 968.5,
+      "max": 1433.4,
+      "spikes": 3,
+      "simulation": 8.186700000002963,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 232,
+      "textures": 41,
+      "live": {
+        "heap": 22650808,
+        "external": 47772189
+      }
+    },
+    {
+      "x": 275,
+      "z": 84,
+      "frames": 43,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.1788435527620182,
+      "modes": {
+        "third": 24,
+        "first": 19
+      },
+      "maxTiles": 16,
+      "minGrass": 67,
+      "median": 479,
+      "p95": 1521.4,
+      "max": 1742.4,
+      "spikes": 9,
+      "simulation": 10.350100000008954,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 232,
+      "textures": 41,
+      "live": {
+        "heap": 22086328,
+        "external": 47738269
+      }
+    },
+    {
+      "x": 277,
+      "z": 87,
+      "frames": 32,
+      "empty": 0,
+      "bad": 0,
+      "distance": 0.7954311702333936,
+      "modes": {
+        "third": 25,
+        "first": 7
+      },
+      "maxTiles": 16,
+      "minGrass": 90,
+      "median": 876.2,
+      "p95": 1861.4,
+      "max": 1941.3,
+      "spikes": 2,
+      "simulation": 12.000100000008977,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 232,
+      "textures": 41,
+      "live": {
+        "heap": 23231956,
+        "external": 47755229
+      }
+    },
+    {
+      "x": 111.4,
+      "z": 172.8,
+      "frames": 25,
+      "empty": 0,
+      "bad": 0,
+      "distance": 0.6264156619543637,
+      "modes": {
+        "third": 18,
+        "first": 7
+      },
+      "maxTiles": 13,
+      "minGrass": 66,
+      "median": 785.3,
+      "p95": 2616.9,
+      "max": 3360.9,
+      "spikes": 6,
+      "simulation": 13.300100000008996,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 232,
+      "textures": 41,
+      "live": {
+        "heap": 23074844,
+        "external": 47766537
+      }
+    },
+    {
+      "x": 287,
+      "z": 85,
+      "frames": 23,
+      "empty": 0,
+      "bad": 0,
+      "distance": 0.5220384879987124,
+      "modes": {
+        "third": 17,
+        "first": 6
+      },
+      "maxTiles": 12,
+      "minGrass": 64,
+      "median": 1260.1,
+      "p95": 2027.2,
+      "max": 2357.1,
+      "spikes": 0,
+      "simulation": 14.500100000009013,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 232,
+      "textures": 41,
+      "live": {
+        "heap": 23467608,
+        "external": 47828709
+      }
+    },
+    {
+      "x": 275,
+      "z": 84,
+      "frames": 49,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.149582639460129,
+      "modes": {
+        "third": 30,
+        "first": 19
+      },
+      "maxTiles": 16,
+      "minGrass": 65,
+      "median": 476.9,
+      "p95": 1608,
+      "max": 1815.7,
+      "spikes": 8,
+      "simulation": 16.953200000017986,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 232,
+      "textures": 41,
+      "live": {
+        "heap": 24362384,
+        "external": 47930445
+      }
+    },
+    {
+      "x": 277,
+      "z": 87,
+      "frames": 70,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.5993113024221357,
+      "modes": {
+        "third": 49,
+        "first": 21
+      },
+      "maxTiles": 16,
+      "minGrass": 83,
+      "median": 354.5,
+      "p95": 861.6,
+      "max": 1109.9,
+      "spikes": 9,
+      "simulation": 20.489500000015056,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "live": {
+        "heap": 24682456,
+        "external": 47947401
+      }
+    },
+    {
+      "x": 111.4,
+      "z": 172.8,
+      "frames": 68,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.6903119266476405,
+      "modes": {
+        "third": 43,
+        "first": 25
+      },
+      "maxTiles": 13,
+      "minGrass": 58,
+      "median": 367.6,
+      "p95": 1082.6,
+      "max": 1247.5,
+      "spikes": 8,
+      "simulation": 23.923800000012125,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "live": {
+        "heap": 23964116,
+        "external": 47958705
+      }
+    },
+    {
+      "x": 287,
+      "z": 85,
+      "frames": 56,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.3853166700681347,
+      "modes": {
+        "third": 38,
+        "first": 18
+      },
+      "maxTiles": 13,
+      "minGrass": 64,
+      "median": 474,
+      "p95": 944.2,
+      "max": 1455.3,
+      "spikes": 2,
+      "simulation": 26.773800000012166,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "live": {
+        "heap": 23124544,
+        "external": 47743261
+      }
+    },
+    {
+      "x": 275,
+      "z": 84,
+      "frames": 50,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.2882250940363178,
+      "modes": {
+        "third": 36,
+        "first": 14
+      },
+      "maxTiles": 16,
+      "minGrass": 65,
+      "median": 525.9,
+      "p95": 1176.9,
+      "max": 1829.8,
+      "spikes": 5,
+      "simulation": 29.29510000000922,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "live": {
+        "heap": 22871104,
+        "external": 47845001
+      }
+    },
+    {
+      "x": 277,
+      "z": 87,
+      "frames": 75,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.8574337605890956,
+      "modes": {
+        "third": 50,
+        "first": 25
+      },
+      "maxTiles": 16,
+      "minGrass": 77,
+      "median": 366,
+      "p95": 911.3,
+      "max": 1330.2,
+      "spikes": 5,
+      "simulation": 33.019900000021124,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "live": {
+        "heap": 23181104,
+        "external": 47861957
+      }
+    },
+    {
+      "x": 111.4,
+      "z": 172.8,
+      "frames": 80,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.922440831743186,
+      "modes": {
+        "third": 59,
+        "first": 21
+      },
+      "maxTiles": 13,
+      "minGrass": 63,
+      "median": 298.2,
+      "p95": 970.3,
+      "max": 1171.3,
+      "spikes": 11,
+      "simulation": 37.069900000020894,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "live": {
+        "heap": 24074744,
+        "external": 47873261
+      }
+    },
+    {
+      "x": 287,
+      "z": 85,
+      "frames": 75,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.6880479263583046,
+      "modes": {
+        "third": 52,
+        "first": 23
+      },
+      "maxTiles": 14,
+      "minGrass": 64,
+      "median": 368.2,
+      "p95": 691.4,
+      "max": 1269.5,
+      "spikes": 2,
+      "simulation": 40.82300000001472,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 274,
+      "textures": 41,
+      "live": {
+        "heap": 22939652,
+        "external": 47703685
+      }
+    },
+    {
+      "x": 275,
+      "z": 84,
+      "frames": 83,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.8133895798949502,
+      "modes": {
+        "third": 58,
+        "first": 25
+      },
+      "maxTiles": 18,
+      "minGrass": 59,
+      "median": 297.9,
+      "p95": 703.4,
+      "max": 973.8,
+      "spikes": 10,
+      "simulation": 44.99600000001449,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 291,
+      "textures": 41,
+      "live": {
+        "heap": 23274864,
+        "external": 47805633
+      }
+    },
+    {
+      "x": 277,
+      "z": 87,
+      "frames": 156,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.7993674085593445,
+      "modes": {
+        "third": 105,
+        "first": 51
+      },
+      "maxTiles": 18,
+      "minGrass": 79,
+      "median": 167.4,
+      "p95": 359.1,
+      "max": 1002.7,
+      "spikes": 11,
+      "simulation": 52.768799999996176,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 291,
+      "textures": 41,
+      "live": {
+        "heap": 24755400,
+        "external": 47822593
+      }
+    },
+    {
+      "x": 111.4,
+      "z": 172.8,
+      "frames": 179,
+      "empty": 0,
+      "bad": 0,
+      "distance": 2.0643177359831553,
+      "modes": {
+        "third": 117,
+        "first": 62
+      },
+      "maxTiles": 17,
+      "minGrass": 64,
+      "median": 147.5,
+      "p95": 371,
+      "max": 478.7,
+      "spikes": 15,
+      "simulation": 61.48539999995996,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 351,
+      "textures": 41,
+      "live": {
+        "heap": 25401420,
+        "external": 47726505
+      }
+    },
+    {
+      "x": 287,
+      "z": 85,
+      "frames": 150,
+      "empty": 0,
+      "bad": 0,
+      "distance": 2.0281908471706647,
+      "modes": {
+        "third": 106,
+        "first": 44
+      },
+      "maxTiles": 16,
+      "minGrass": 64,
+      "median": 179.6,
+      "p95": 343.2,
+      "max": 894,
+      "spikes": 7,
+      "simulation": 68.91419999997149,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 351,
+      "textures": 41,
+      "live": {
+        "heap": 24559012,
+        "external": 47811289
+      }
+    },
+    {
+      "x": 275,
+      "z": 84,
+      "frames": 129,
+      "empty": 0,
+      "bad": 0,
+      "distance": 1.944933557216635,
+      "modes": {
+        "third": 91,
+        "first": 38
+      },
+      "maxTiles": 20,
+      "minGrass": 55,
+      "median": 198.5,
+      "p95": 463.3,
+      "max": 799.9,
+      "spikes": 13,
+      "simulation": 75.29549999998305,
+      "ratio": 0.5,
+      "fixes": 0,
+      "gl": 0,
+      "geometries": 410,
+      "textures": 43,
+      "live": {
+        "heap": 27053324,
+        "external": 47738453
+      }
+    }
+  ],
+  "errors": [],
+  "build": "9c238ef991",
+  "start": {
+    "heap": 20342128,
+    "external": 47522139
+  },
+  "elapsedMs": 609528,
+  "end": {
+    "heap": 23286300,
+    "external": 47698717
+  }
+}

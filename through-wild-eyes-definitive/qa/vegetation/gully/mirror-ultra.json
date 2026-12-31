@@ -1,0 +1,20 @@
+{
+  "quality": "ultra",
+  "before": "9c238ef991",
+  "after": "ffcea18de8",
+  "residentDay": 20553,
+  "views": {
+    "verge": {
+      "before": [
+        2924,
+        2848,
+        2922
+      ],
+      "after": [
+        3141,
+        2992,
+        2958
+      ]
+    }
+  }
+}

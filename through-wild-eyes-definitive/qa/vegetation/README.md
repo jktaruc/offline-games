@@ -1,5 +1,7 @@
 # Parramatta Park vegetation study
 
+[Phase 18 woodland and movement study](gully/README.md) compares the fern bed, fallen wood, grass and distant trees, with repeated frame timings, root allocations, Ultra memory and a ten-minute playtest.
+
 [Phase 17 understorey and memory study](shade/README.md) covers Low frame times in both launch orders, repeated Ultra memory measurements, matched screenshots and live gameplay.
 
 [Phase 16 grass and meadow comparison](grassland/README.md) covers sloping ground, grass silhouettes, the transition to flat turf and paired walking and flight trials.
