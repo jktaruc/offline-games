@@ -1,8 +1,8 @@
 // A predator makes a single pass. It commits to the original line of flight,
 // so a bank, a drop under cover or a takeoff can genuinely beat it.
-import {inRange} from './wild-goals.js?v=8896b5347e';
-import {distance} from './wild-memory.js?v=8896b5347e';
-import {createHunter} from './wild-hunters.js?v=8896b5347e';
+import {inRange} from './wild-goals.js?v=3aaffb7f0e';
+import {distance} from './wild-memory.js?v=3aaffb7f0e';
+import {createHunter} from './wild-hunters.js?v=3aaffb7f0e';
 
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const height=(e,p)=>p.y-(e.overWater(p.x,p.z)?e.waterLevel:e.floor(p.x,p.z));

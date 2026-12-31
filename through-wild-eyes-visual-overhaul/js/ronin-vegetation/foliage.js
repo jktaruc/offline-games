@@ -1,5 +1,5 @@
-import { random, SPECIES } from './field.js?v=8896b5347e';
-import { gust } from './grass.js?v=8896b5347e';
+import { random, SPECIES } from './field.js?v=3aaffb7f0e';
+import { gust } from './grass.js?v=3aaffb7f0e';
 
 // Authored botanical silhouettes. Canvas art and mip levels are created once.
 export function texture(T, size, paint) {
@@ -109,6 +109,9 @@ function grain(ctx) {
 }
 
 export function prepareCanopy(T, trees, profile, wind) {
+  // Height from the contact point to the body, and radius of the
+  // unobstructed view. CameraRig enables this only for the two flyers.
+  wind.barkView = { value: new T.Vector2() };
   const bark = texture(T, profile.card, grain);
   bark.wrapS = bark.wrapT = T.RepeatWrapping;
   const owned = [bark],
@@ -215,15 +218,44 @@ export function prepareCanopy(T, trees, profile, wind) {
           // short occlusion falloff on bark alone seats the grip on Low
           // as well as on presets with a directional shadow map.
           shader.uniforms.rvBark = { value: bark };
+          shader.uniforms.rvBarkView = wind.barkView;
           shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nvarying vec3 vWood, vGrip;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\n vWood=position; vGrip=(instanceMatrix*vec4(position,1.)).xyz-rvContact.xyz;');
           shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', '#include <common>\nuniform sampler2D rvBark; varying vec3 vWood, vGrip;')
+            .replace('#include <common>', '#include <common>\nuniform sampler2D rvBark; uniform vec2 rvBarkView; uniform vec4 rvContact; varying vec3 vWood, vGrip;')
             .replace(
               '#include <map_fragment>',
               `#include <map_fragment>
-            float grip=max(0.,1.-dot(vGrip,vGrip)*62.);
+            // Only wood in the foreground, between this animal and the
+            // lens. Protect the grip and dither the rim in screen space
+            // so that a paused view is stable, including in tour replays.
+            float woodDist2=dot(vGrip,vGrip);
+            if(rvBarkView.y>0. && woodDist2>.0169){
+              vec3 body=vec3(0.,rvBarkView.x,0.);
+              vec3 axis=cameraPosition-rvContact.xyz-body;
+              vec3 offset=vGrip-body;
+              float d2=max(.0001,dot(axis,axis));
+              float t=dot(offset,axis)/d2;
+              if(t>0. && t<1.){
+                // Taper to the lens. A cylinder would cut the whole
+                // screen out of a branch close to the camera.
+                float radius=rvBarkView.y*(1.-t);
+                vec3 delta=mat3(viewMatrix)*(offset-axis*t);
+                if(rvBarkView.x<-.1) delta.x*=1.65;
+                float edge=1.-smoothstep(radius*.7,radius*1.25,length(delta));
+                // Keep the perch below the toes (or above the claws)
+                // intact even if the camera looks down the bough.
+                if(abs(rvBarkView.x)>.14 && rvBarkView.y<.3){
+                  float above=rvBarkView.x+delta.y/(1.-t);
+                  edge*=smoothstep(-.01,.06,sign(rvBarkView.x)*above);
+                }
+                float fade=edge*smoothstep(.0169,.0529,woodDist2)*smoothstep(.065,.21,t*sqrt(d2));
+                float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+                if(noise<fade) discard;
+              }
+            }
+            float grip=max(0.,1.-woodDist2*62.);
             diffuseColor.rgb*=1.-.41*grip*grip;
             vec2 bUV=vec2(atan(vWood.x,vWood.z)*.63662,vWood.y*.48);
             vec3 grain=texture2D(rvBark,bUV).rgb;

@@ -1,5 +1,5 @@
 {
- "build": "8896b5347e",
+ "build": "3aaffb7f0e",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -76,6 +76,7 @@
   "js/species.js",
   "js/story.js",
   "js/tips.js",
+  "js/tour-flock.js",
   "js/tour.js",
   "js/utility.js",
   "js/vision.js",

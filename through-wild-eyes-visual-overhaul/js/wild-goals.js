@@ -1,6 +1,6 @@
 // Living Wild tasks only use events emitted by the current player, never lifetime totals.
-import { CAMP } from './ambient.js?v=8896b5347e';
-import { bestStops, caution, distance, memory, nodeKey, point, pointKey, supported, wildRecord } from './wild-memory.js?v=8896b5347e';
+import { CAMP } from './ambient.js?v=3aaffb7f0e';
+import { bestStops, caution, distance, memory, nodeKey, point, pointKey, supported, wildRecord } from './wild-memory.js?v=3aaffb7f0e';
 export { distance, nodeKey, pointKey, supported, wildRecord };
 export const homeKey = (g, tree) => pointKey(g.env.trees[tree]);
 export const closed = (g, tree) => g.eco?.closed?.has(tree) || g.env.branches.closed?.has(tree);

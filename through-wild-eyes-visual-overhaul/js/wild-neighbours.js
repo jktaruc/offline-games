@@ -1,15 +1,15 @@
 // Local residents have their own home, feeding schedule and relationship with
 // the player. They forage at the edge of a patch. The marked portions belong
 // to the existing scout / family / player economy, never to background AI.
-import { clearSocialPose, socialPose } from './ronin-wildlife/social-motion.js?v=8896b5347e';
-import { Follower } from './companions.js?v=8896b5347e';
-import { manual } from './wild-family.js?v=8896b5347e';
-import { closed, distance, inRange, nodeKey, pointKey, supported, usableFood, wildRecord } from './wild-goals.js?v=8896b5347e';
-import { caution, memory as worldMemory } from './wild-memory.js?v=8896b5347e';
-import { avoidLawn, damaged } from './wild-ecosystem.js?v=8896b5347e';
-import { disturbance } from './wild-scout.js?v=8896b5347e';
-import { foodStop, SoloFlight } from './wild-solo-flight.js?v=8896b5347e';
-import { clearGesture, offerGesture } from './ronin-wildlife/family-motion.js?v=8896b5347e';
+import { clearSocialPose, socialPose } from './ronin-wildlife/social-motion.js?v=3aaffb7f0e';
+import { Follower } from './companions.js?v=3aaffb7f0e';
+import { manual } from './wild-family.js?v=3aaffb7f0e';
+import { closed, distance, inRange, nodeKey, pointKey, supported, usableFood, wildRecord } from './wild-goals.js?v=3aaffb7f0e';
+import { caution, memory as worldMemory } from './wild-memory.js?v=3aaffb7f0e';
+import { avoidLawn, damaged } from './wild-ecosystem.js?v=3aaffb7f0e';
+import { disturbance } from './wild-scout.js?v=3aaffb7f0e';
+import { foodStop, SoloFlight } from './wild-solo-flight.js?v=3aaffb7f0e';
+import { clearGesture, offerGesture } from './ronin-wildlife/family-motion.js?v=3aaffb7f0e';
 
 const names={cockatoo:['Banksia','Sprig'],flyingfox:['Acacia','Dew']};
 const alertWords={lost:'is calling for help',dog:'spotted a dog',crew:'heard tree work',

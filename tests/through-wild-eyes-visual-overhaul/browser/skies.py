@@ -221,7 +221,11 @@ def run(ctx,url,server,args):
             assert len(expected)==2
             cache=p.evaluate("""async()=>{const key=(await caches.keys()).find(k=>k.includes(TWE.build));const keys=await (await caches.open(key)).keys();return {key,count:keys.length}}""")
             p.close();server.shutdown();server.server_close()
-            ctx.set_offline(True)
+            # WebKit's network emulation can block navigation before the
+            # service worker sees it. The origin is already shut down and
+            # open_page also verifies a successful service worker response.
+            if not args.webkit:
+                ctx.set_offline(True)
             base.log('stopped server',cache)
             p=base.open_page(ctx,url,True)
             r=state(p,6)

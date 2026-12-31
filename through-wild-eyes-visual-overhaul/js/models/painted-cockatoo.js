@@ -1,9 +1,9 @@
-import { Wingbeat } from '../ronin-wildlife/flight.js?v=8896b5347e';
-import { digits } from '../ronin-wildlife/grip.js?v=8896b5347e';
-import { coverts, foldHand, foldParrot, attention } from '../ronin-wildlife/anatomy.js?v=8896b5347e';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=8896b5347e';
+import { Wingbeat } from '../ronin-wildlife/flight.js?v=3aaffb7f0e';
+import { digits } from '../ronin-wildlife/grip.js?v=3aaffb7f0e';
+import { coverts, foldHand, foldParrot, attention } from '../ronin-wildlife/anatomy.js?v=3aaffb7f0e';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=3aaffb7f0e';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=8896b5347e';
+import { wildlifeMesh } from './coat.js?v=3aaffb7f0e';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -643,6 +643,13 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
     return { arm, hand, s };
   });
   finish();
+  // Narrow the chest and tuck the folded coverts against its sides.
+  // Use the mesh axes, not the shoulder group. The carpal joints, open
+  // wingspan, tail fan and planted feet keep their measured positions.
+  const breast = body.children.find(o => o.isMesh);
+  const mantle = closed.children.find(o => o.isMesh);
+  breast.scale.set(young ? .93 : .85, young ? .91 : .82, 1);
+  mantle.scale.set(young ? .94 : .865, young ? .94 : .87, 1);
   if (!companion) for (const limb of limbs) {
     limb.skin=limb.toes.children[0];
     limb.bend=digits(limb.skin,0,'cockatoo',limb.x);
@@ -767,6 +774,9 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
     const turn = rest && !state.feed ? (state.look || 0) : 0;
     orient = T.MathUtils.damp(orient, T.MathUtils.clamp(turn,-1,1), 8, dt);
     const watch = (1-walking)*(1-forage)*(1-f.groom)*(1-f.resting);
+    // Straighten a settled adult's neck above the shoulders. Yield fully
+    // to bracing, handling a nut, reaching for food or springing off.
+    if (!young) head.position.y += .011*a*watch*(1-handle)*(1-loading)*(1-(state.brace?.weight || 0));
     // Threats raise the crest without opening the bill. The quick rise
     // and slower return are purely visual. A nut or a braced bill takes
     // priority over stretching up to look for the source of the alarm.

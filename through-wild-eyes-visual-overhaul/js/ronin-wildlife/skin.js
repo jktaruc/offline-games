@@ -55,6 +55,9 @@ export function fitSkin(model, asset) {
   mesh.bind(rig,asset.mesh.bindMatrix);
   mesh.geometry=asset.mesh.geometry.clone();
   mesh.material=old.material;
+  // Match the painted fallback's proportions without moving the wing
+  // joints or modifying the shared glTF template.
+  skin.scale.copy(old.scale);
   old.removeFromParent();
   old.geometry.dispose();
   body.add(skin);
