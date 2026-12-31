@@ -1,7 +1,7 @@
 // A compressed active day (or night) in the park. The existing animal AI
 // chooses routes and actions. A note about a behaviour can only interrupt
 // the time-of-day notes after the animal has actually done it.
-import {TourFlock} from './tour-flock.js?v=f48e638c51';
+import {TourFlock} from './tour-flock.js?v=3aaffb7f0e';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 
 const $ = (id) => document.getElementById(id);
@@ -296,6 +296,7 @@ export class DayTour {
     $('tNotes').setAttribute('aria-pressed', String(notes));
     const replay = !!this.replay;
     $('tPause').textContent = this.hold ? 'Play' : 'Pause';
+    for (const id of ['bCam','bPhoto']) $(id).disabled = this.hold || replay;
     $('tReplay').textContent = replay ? 'Return' : '↶ 10 s';
     $('tReplay').disabled = !replay && !this.ready;
     $('tPilot').textContent = this.g.autopilot.on ? 'Take control' : 'Resume tour';
@@ -471,6 +472,7 @@ export class DayTour {
   }
   dispose() {
     this.live();
+    for (const id of ['bCam','bPhoto']) $(id).disabled = false;
     this.flock?.detach();
     this.company.remove();
     $('tCaption').removeAttribute('data-flock');

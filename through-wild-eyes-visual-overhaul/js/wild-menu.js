@@ -1,18 +1,18 @@
-import {skyGuide} from './wild-sky-guide.js?v=f48e638c51';
-import {parkGuide} from './wild-park-ui.js?v=f48e638c51';
-import {showLineage} from './wild-lineage.js?v=f48e638c51';
-import {journal} from './wild-encounters.js?v=f48e638c51';
-import {habit,nature} from './wild-character.js?v=f48e638c51';
-import {routeReason} from './wild-foraging.js?v=f48e638c51';
-import { startRescue } from './wild-storm.js?v=f48e638c51';
-import { requestSocial, temperament } from './wild-temper.js?v=f48e638c51';
-import { ecosystem, lawnState, restDay, restReason, season } from './wild-ecosystem.js?v=f48e638c51';
-import { leadChoice } from './wild-scout.js?v=f48e638c51';
-import { CAUTION_HOURS, distance, memory, nodeKey, point, warningNames } from './wild-memory.js?v=f48e638c51';
-import { newBloom, followCompanion, followOption, rememberedStops, flightOptions, startFlight, pauseFlight } from './wild-outing.js?v=f48e638c51';
-import { family, identities, partners, chapterLabel } from './wild-family.js?v=f48e638c51';
+import {skyGuide} from './wild-sky-guide.js?v=3aaffb7f0e';
+import {parkGuide} from './wild-park-ui.js?v=3aaffb7f0e';
+import {showLineage} from './wild-lineage.js?v=3aaffb7f0e';
+import {journal} from './wild-encounters.js?v=3aaffb7f0e';
+import {habit,nature} from './wild-character.js?v=3aaffb7f0e';
+import {routeReason} from './wild-foraging.js?v=3aaffb7f0e';
+import { startRescue } from './wild-storm.js?v=3aaffb7f0e';
+import { requestSocial, temperament } from './wild-temper.js?v=3aaffb7f0e';
+import { ecosystem, lawnState, restDay, restReason, season } from './wild-ecosystem.js?v=3aaffb7f0e';
+import { leadChoice } from './wild-scout.js?v=3aaffb7f0e';
+import { CAUTION_HOURS, distance, memory, nodeKey, point, warningNames } from './wild-memory.js?v=3aaffb7f0e';
+import { newBloom, followCompanion, followOption, rememberedStops, flightOptions, startFlight, pauseFlight } from './wild-outing.js?v=3aaffb7f0e';
+import { family, identities, partners, chapterLabel } from './wild-family.js?v=3aaffb7f0e';
 // Kept inside the scrollable menu. No new play-surface or gesture handling.
-import { habitatNote, guidePlan, guideState, guideText, wildRecord } from './wild-goals.js?v=f48e638c51';
+import { habitatNote, guidePlan, guideState, guideText, wildRecord } from './wild-goals.js?v=3aaffb7f0e';
 const $=id=>document.getElementById(id);
 
 // Each activity keeps its own controls and prerequisites. Build the index
@@ -128,8 +128,8 @@ export function renderGuide(hud) {
   if(index)activityIndex(index,wild);
 }
 
-import { chapterIndex, checkpointFor } from './wild-checkpoint.js?v=f48e638c51';
-import { STORIES } from './story.js?v=f48e638c51';
+import { chapterIndex, checkpointFor } from './wild-checkpoint.js?v=3aaffb7f0e';
+import { STORIES } from './story.js?v=3aaffb7f0e';
 export function renderLife(hud,book,career) {
   const g=hud.g, sp=g.animal.species.id, life=g.rec().life, gen=life.gen;
   const index=chapterIndex(life,book), chapter=book.chapters[index], cp=checkpointFor(g,'life',chapter);

@@ -18,6 +18,11 @@
       assert(tour&&g.autopilot.on,'tour pilot');
       assert(tour.duration===360 && tour.facts.day.length===12,'six minute tour');
       assert(tour.flock.members.every(m=>m.a.model.root.parent===g.scene),'missing companions');
+      const time=tour.time, vision=g.vision.active();
+      click('tPause');click('bVision');g.advance(1/30);
+      assert(tour.hold && tour.time===time && g.vision.active()!==vision && $('bCam').disabled,'paused vision');
+      click('bVision');click('tPause');g.advance(1/30);
+      assert(tour.time>time && g.vision.active()===vision && !$('bCam').disabled,'resume with original vision');
       click('tPilot');tick(2);assert(!g.autopilot.on,'manual');
       assert(tour.flock.members.every(m=>!m.a.model.root.parent),'tour companions retained');
       click('tPilot');tick(2);assert(g.autopilot.on,'resume');

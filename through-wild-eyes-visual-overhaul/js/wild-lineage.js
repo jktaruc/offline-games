@@ -1,8 +1,8 @@
 // The family has a stable identity across changes of role, food layout and weather.
 // The saved profile seed is immutable in play. Older saves without it use 0.
-import {hashStr} from './modes.js?v=f48e638c51';
-import {family,identities,memoryText} from './wild-family.js?v=f48e638c51';
-import {supported} from './wild-memory.js?v=f48e638c51';
+import {hashStr} from './modes.js?v=3aaffb7f0e';
+import {family,identities,memoryText} from './wild-family.js?v=3aaffb7f0e';
+import {supported} from './wild-memory.js?v=3aaffb7f0e';
 
 const cache=new WeakMap();
 const traits=['curiosity','confidence','endurance','sociability'];
