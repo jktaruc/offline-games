@@ -10,7 +10,7 @@ vec2 rvGlade(vec3 p) {
 }
 float rvOpening(float coverage) {
   // A broad penumbra surrounds smaller pools of direct sun.
-  float edge=smoothstep(.369,.728,coverage);
+  float edge=smoothstep(.355,.752,coverage);
   return edge*edge*rvSky.w;
 }`;
 
@@ -21,7 +21,7 @@ uniform vec4 rvAir;
 uniform vec3 rvSun;
 float rvDepth(float range) {
   float metres=max(0.,range-6.);
-  return rvAir.w*metres/(metres+78.);
+  return rvAir.w*metres/(metres+89.);
 }`;
 
 export function canopyLight(T, tile) {
@@ -44,7 +44,7 @@ export function canopyLight(T, tile) {
       const day = Math.max(0, Math.min(1, daylight));
       // Cool skylight separates successive crowns. Warm the scattering
       // at low sun, but leave the host's moonlight and weather in charge.
-      air.value.set(0.159 + amber * 0.15, 0.232 + amber * 0.027, 0.261 - amber * 0.087, 0.55 * day);
+      air.value.set(0.136 + amber * 0.15, 0.211 + amber * 0.027, 0.229 - amber * 0.087, 0.55 * day);
       clock.value = time;
       const d = 1 / Math.max(0.62, direction.y);
       sky.value.set(direction.x * d, direction.z * d, Math.sin(time * 0.73) * Math.min(1, strength), day);

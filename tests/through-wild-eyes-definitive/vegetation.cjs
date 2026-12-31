@@ -65,6 +65,9 @@ const url =
         let s = 8935;
         Math.random = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
       }, reseed);
+      // Wildlife uses the UTC date during boot, before the scene clock is set.
+      // Pin that seed across runs without freezing frame timers or performance.now().
+      if (reseed) await p.clock.setFixedTime(new Date('2026-04-10T00:00:00Z'));
       await p.goto(url);
       await p.waitForFunction(() => window.__twe?.started);
       if (reseed) assert(await p.evaluate(() => window.residentsReset));
@@ -89,6 +92,7 @@ const url =
           r.info.autoReset = false;
           return {
             hour,
+            residentDay: Math.floor(Date.now() / 86400000),
             quality: game.presetName,
             build: TWE.build,
             bootMs: Math.round(performance.now()),
@@ -102,7 +106,20 @@ const url =
       );
       console.log(out);
       assert.equal(out.quality, quality);
+      if (reseed) assert.equal(out.residentDay, Date.UTC(2026, 3, 10) / 86400000);
       return { p, out };
+    }
+    // Playwright's fixed date can hide Chromium's performance.memory.
+    // Collect a live JS reading outside the timed draws in that case.
+    async function fillMemory(page, result) {
+      if (Number.isFinite(result.heapMiB)) return;
+      const cdp = await page.context().newCDPSession(page);
+      try {
+        const { usedSize } = await cdp.send('Runtime.getHeapUsage');
+        result.heapMiB = +(usedSize / 1048576).toFixed(2);
+      } finally {
+        await cdp.detach();
+      }
     }
     const capture = (p, view, count) =>
       p.evaluate(
@@ -190,7 +207,7 @@ const url =
             calls: r.info.render.calls,
             triangles: r.info.render.triangles,
             ...r.info.memory,
-            heapMiB: +(performance.memory.usedJSHeapSize / 1048576).toFixed(2),
+            heapMiB: +(performance.memory?.usedJSHeapSize / 1048576).toFixed(2),
             plants: w.vegetation?.stats,
             image: (count || stills) && r.domElement.toDataURL('image/jpeg', 0.94),
           };
@@ -232,7 +249,15 @@ const url =
       assert(ref, 'FLIGHT requires BASELINE_URL');
       const laps = Number(process.env.FLIGHT_LAPS || 1);
       assert(Number.isInteger(laps) && laps >= 1 && laps <= 5);
-      const trial = { quality, before: ref.out.build, after: out.build, reseed, laps, frames: [] };
+      const trial = {
+        quality,
+        before: ref.out.build,
+        after: out.build,
+        residentDay: out.residentDay,
+        reseed,
+        laps,
+        frames: [],
+      };
       for (const tab of [ref.p, p]) {
         await tab.evaluate(async () => {
           const { wind } = await import('../parramatta-park-v3/js/vegetation.js');
@@ -301,7 +326,13 @@ const url =
     // Optional A/B timing. Warm both pages at the same site, then alternate
     // which build draws first. Never overlap the two GPU readbacks.
     if (ref) {
-      const trial = { quality, before: ref.out.build, after: out.build, views: {} };
+      const trial = {
+        quality,
+        before: ref.out.build,
+        after: out.build,
+        residentDay: out.residentDay,
+        views: {},
+      };
       const pages = [ref.p, p];
       for (const view of views) {
         const a = await capture(ref.p, view, 0);
@@ -325,6 +356,7 @@ const url =
             ['after', current, b],
           ]) {
             const { image, ...stats } = shot;
+            await fillMemory(page.p, stats);
             const times = samples[label];
             const mean = times.reduce((sum, t) => sum + t, 0) / times.length;
             page.out.views[view] = { ...stats, times, ms: +mean.toFixed(1), fps: +(1000 / mean).toFixed(2) };
@@ -342,6 +374,7 @@ const url =
     }
     for (const view of views) {
       const { image, ...result } = await capture(p, view, +(process.env.SAMPLES || 3));
+      await fillMemory(p, result);
       fs.writeFileSync(base + '-' + view + '.jpg', Buffer.from(image.split(',')[1], 'base64'));
       out.views[view] = result;
       fs.writeFileSync(base + '.json', JSON.stringify(out, null, 2));

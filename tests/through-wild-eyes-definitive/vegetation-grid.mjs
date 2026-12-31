@@ -135,6 +135,55 @@ import {
     fallenLimb({ ...field, mask: (u, v) => [0, Math.hypot(u - x, v - z) < 0.05 ? 1 : 0, 0] }, tree),
     null,
   );
+  // Crossing a cell on the same stand must preserve uploaded geometry,
+  // including a fallen limb and all four fungal shelves.
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera();
+  const detail = roots(T, scene, [tree], field, PRESETS.ultra, null, canopyLight(T, null));
+  camera.position.set(109, 2, 168);
+  detail.update(camera);
+  const geo = detail.mesh.geometry;
+  assert.equal(detail.limbs.length, 1);
+  assert(geo.index.array instanceof Uint16Array);
+  const used = new Set(geo.index.array);
+  assert.equal(used.size, geo.attributes.position.count);
+  assert(Math.max(...used) < geo.attributes.position.count);
+  assert.equal(geo.attributes.uv.count, used.size);
+  for (const attr of Object.values(geo.attributes)) assert(attr.array.every(Number.isFinite));
+  assert.equal(geo.attributes.uv.array.filter((x, i) => i % 2 === 0 && x < 0).length, 4 * 24);
+  let releases = 0;
+  geo.addEventListener('dispose', () => releases++);
+  camera.position.x = 110.1;
+  detail.update(camera);
+  assert.equal(detail.mesh.geometry, geo);
+  assert.equal(releases, 0);
+  assert.equal(detail.limbs.length, 1);
+  camera.position.x = 199;
+  detail.update(camera);
+  assert.equal(releases, 1);
+  assert.equal(detail.mesh.visible, false);
+  assert.equal(detail.limbs.length, 0);
+  camera.position.x = 109;
+  detail.update(camera);
+  assert.deepEqual(detail.mesh.geometry.index.array, geo.index.array);
+  assert.deepEqual(detail.mesh.geometry.attributes.position.array, geo.attributes.position.array);
+  detail.dispose();
+  const dense = roots(
+    T,
+    scene,
+    Array.from({ length: 140 }, () => ({ ...tree })),
+    field,
+    PRESETS.ultra,
+    null,
+    canopyLight(T, null),
+  );
+  dense.update(camera);
+  const big = dense.mesh.geometry;
+  assert(big.attributes.position.count > 65535 && big.index.array instanceof Uint32Array);
+  assert(big.index.array.includes(big.attributes.position.count - 1));
+  assert(big.index.array.every((i) => i < big.attributes.position.count));
+  dense.dispose();
+  console.log('Root reuse, disposal, deterministic re-entry and 16/32-bit indices passed');
   map.zones.fill(0);
   assert.equal(fallenLimb(field, tree), null);
   console.log('Fallen limbs follow sloping ground and respect water, paths and exclusion zones');
@@ -412,6 +461,25 @@ for (let i = 0; i < indices.length; i += 6) {
 }
 const original = g.index.array.slice(),
   usage = g.index.usage;
+// Exercise the coarser park block height and ensure the exact matrix
+// shortcut expires on a lens change, even if the camera position stays put.
+{
+  const coarse = g.clone().scale(4, 1, 4),
+    backup = coarse.index.array.slice();
+  const lens = new T.PerspectiveCamera(35, 1, 0.01, 120);
+  lens.position.set(148, 8, 192);
+  lens.lookAt(148, 0, 16);
+  lens.updateMatrixWorld();
+  const park = terrainVisibility(T, [coarse]);
+  const slim = park.update(lens);
+  assert(slim > 0 && slim < park.full);
+  lens.fov = 105;
+  lens.updateProjectionMatrix();
+  assert(park.update(lens) > slim);
+  park.dispose();
+  assert.deepEqual(coarse.index.array, backup);
+  coarse.dispose();
+}
 const terrain = terrainVisibility(T, [g]),
   cam = new T.PerspectiveCamera(55, 1.6, 0.05, 63),
   frustum = new T.Frustum();

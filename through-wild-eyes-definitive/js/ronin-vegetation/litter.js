@@ -4,8 +4,8 @@ import { random } from './field.js';
 // halves, small tears and hooked tips survive the close-up cutout.
 function blade(ctx, x, y, length, angle, seed, detail) {
   const r = random(seed);
-  const bend = (r() - 0.5) * 0.56;
-  const width = 0.059 + r() * 0.089;
+  const bend = (r() - 0.5) * 0.69;
+  const width = 0.063 + r() * 0.09;
   const hue = 10 + r() * 26,
     light = (detail ? 51 : 37) + r() * 23;
   const rib = (t) => t * (1 - t) * (bend * 3 + 0.29 * (t - 0.4));
@@ -27,18 +27,20 @@ function blade(ctx, x, y, length, angle, seed, detail) {
   }
   outline.closePath();
   ctx.save();
-  ctx.translate(0.014, 0.025);
+  ctx.translate(0.012, 0.036);
   // Offset the silhouette itself for a small occlusion edge.
-  ctx.fillStyle = detail ? '#50392e' : 'rgba(26,18,17,.64)';
+  ctx.fillStyle = detail ? '#50392e' : 'rgba(24,17,15,.79)';
   ctx.fill(outline);
   ctx.restore();
-  const fold = ctx.createLinearGradient(0.44, -width, 0.54, width);
+  // Deeper curled margins on the dry leaves. A narrow sunlit lip
+  // separates the top leaf from the cast shadow of the one beneath.
+  const fold = ctx.createLinearGradient(0.46, -width, 0.54, width);
   for (const [t, v] of [
-    [0, -16],
-    [0.35, 13],
+    [0, -21],
+    [0.26, 16],
     [0.51, 4],
-    [0.6, -15],
-    [1, 6],
+    [0.63, -20],
+    [1, 14],
   ])
     fold.addColorStop(t, colour(v));
   ctx.fillStyle = fold;
@@ -48,14 +50,14 @@ function blade(ctx, x, y, length, angle, seed, detail) {
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     ctx.lineTo(t, rib(t));
-    if (detail && i % 2 === 1) {
+    if (i % (detail ? 2 : 3) === 1) {
       for (const s of [-1, 1]) {
         ctx.lineTo(t + 0.09, rib(t) + s * width);
         ctx.moveTo(t, rib(t));
       }
     }
   }
-  ctx.lineWidth = detail ? 0.009 : 0.018;
+  ctx.lineWidth = detail ? 0.012 : 0.023;
   ctx.strokeStyle = 'rgba(251,222,174,.66)';
   ctx.stroke();
   if (detail) {
@@ -75,7 +77,13 @@ export function leafBed(ctx, scan) {
   const r = random(3707);
   ctx.fillStyle = '#574638';
   ctx.fillRect(0, 0, 512, 512);
-  if (scan) ctx.drawImage(scan, 0, 0, 512, 512);
+  if (scan) {
+    // Keep the soil scan visible without letting its cold highlights
+    // overpower the folded ochre leaves in the top layer.
+    ctx.globalAlpha = 0.79;
+    ctx.drawImage(scan, 0, 0, 512, 512);
+    ctx.globalAlpha = 1;
+  }
   for (let i = 0; i < (scan ? 635 : 1050); i++) {
     const x = r() * 512,
       y = r() * 512,
@@ -115,7 +123,7 @@ export function drifts(ctx) {
         d = Math.sqrt(r()) * 73;
       const x = 128 + Math.cos(a) * d,
         y = 128 + Math.sin(a) * d;
-      const length = Math.min(28 + r() * 73, (117 - d) * 1.72);
+      const length = Math.min(37 + r() * 78, (117 - d) * 1.72);
       blade(ctx, x, y, length, a + 4.5 * r(), 124 + i + 29 * j, true);
     }
     ctx.restore();

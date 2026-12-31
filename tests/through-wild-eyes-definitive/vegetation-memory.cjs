@@ -37,12 +37,18 @@ module.exports = async function memory({ p, out }, base, capture) {
     });
     assert.equal(draw.error, 0);
     samples.push({ label, live, retained, ...draw });
-    console.log(label, live, retained, draw.tiles);
+    console.log(label, live, retained, draw.tiles, draw.textures, draw.geometries);
   }
-  await capture(p, 'verge', 0);
-  await measure('verge');
+  // Low can first upload a texture and a mesh when returning from the
+  // outer park. Record that cold start, then warm the entire route before
+  // checking all five snapshots. Keep the original Ultra trial unchanged.
+  const warmup = out.quality !== 'ultra';
   const laps = [];
-  for (let lap = 0; lap < 4; lap++) {
+  await capture(p, 'verge', 0);
+  await measure(warmup ? 'cold' : 'verge');
+  let cold;
+  if (warmup) cold = samples.pop();
+  for (let lap = warmup ? -1 : 0; lap < 4; lap++) {
     // Walk the cache through sharp turns and distant cuts without rendering
     // intermediate frames. Only the end pose is drawn and read back.
     const route = await p.evaluate(() => {
@@ -76,14 +82,14 @@ module.exports = async function memory({ p, out }, base, capture) {
       }
       return rows;
     });
-    if (lap)
+    if (lap > 0)
       assert.deepEqual(
         route.map((r) => r.counts),
         laps[0].map((r) => r.counts),
       );
-    laps.push(route);
+    if (lap >= 0) laps.push(route);
     await capture(p, 'verge', 0);
-    await measure('lap ' + (lap + 1));
+    await measure(lap < 0 ? 'verge' : 'lap ' + (lap + 1));
   }
   assert.equal(new Set(samples.map((r) => r.textures)).size, 1);
   assert.equal(new Set(samples.map((r) => r.geometries)).size, 1);
@@ -92,6 +98,17 @@ module.exports = async function memory({ p, out }, base, capture) {
   assert.deepEqual(samples.at(-1).layers, samples[1].layers);
   fs.writeFileSync(
     base + '-memory.json',
-    JSON.stringify({ build: out.build, quality: out.quality, samples, laps }, null, 2),
+    JSON.stringify(
+      {
+        build: out.build,
+        quality: out.quality,
+        residentDay: out.residentDay,
+        cold,
+        samples,
+        laps,
+      },
+      null,
+      2,
+    ),
   );
 };

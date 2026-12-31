@@ -17,14 +17,14 @@ function forestFloor(T, profile, scan) {
       // A ragged tide line of moss breaks up the warm litter in hollows.
       // Derive it from the toroidal noise so opposite edges still join.
       const stain = Math.max(0, (0.64 - pocket) * 1.8);
-      const moss = Math.min(1, Math.max(0, (0.415 - pocket + 0.2 * (grit - 1.1)) * 7));
-      data[k] = (data[k] * 1.03 - 11) * (1 - 0.29 * stain - 0.13 * moss) * grit;
+      const moss = Math.min(1, Math.max(0, (0.392 - pocket + 0.2 * (grit - 1.1)) * 7));
+      data[k] = (data[k] * 1.06 - 9) * (1 - 0.29 * stain - 0.13 * moss) * grit;
       data[k + 1] = (data[k + 1] * 1.16 - 8) * (1 - 0.22 * stain + 0.066 * moss) * grit;
-      data[k + 2] = (data[k + 2] * 1.15 - 5) * (1 - 0.27 * stain - 0.24 * moss) * grit;
+      data[k + 2] = (data[k + 2] * 1.13 - 5) * (1 - 0.27 * stain - 0.24 * moss) * grit;
       // An independent pattern spanning several metres for filtered skylight.
       data[k + 3] =
         255 *
-        (0.42 * n(u, v, 4, 6) + 0.26 * n(u, v, 11, 19) + 0.19 * n(u, v, 39, 67) + 0.13 * n(u, v, 102, 139));
+        (0.39 * n(u, v, 4, 6) + 0.27 * n(u, v, 13, 21) + 0.24 * n(u, v, 43, 59) + 0.1 * n(u, v, 112, 127));
     },
   );
   map.anisotropy = profile.mobile ? 1 : 2;
@@ -87,11 +87,11 @@ function turf(T, profile, scan) {
       p[k + 2] *= value * (scan ? 0.84 : 1);
     },
   );
-  map.anisotropy = profile.mobile ? 1 : 4;
+  map.anisotropy = profile.mobile ? 1 : 2;
   return map;
 }
 
-// Low uses linear RGBA8 with hardware filtering. Decode once while the
+// Ground uses linear RGBA8 with hardware filtering. Decode once while the
 // generated tiles are still on the CPU. Leave the skylight in alpha alone.
 // Round to nearest, so the maximum linear error is half a byte.
 export function linearTile(T, tile) {
@@ -109,15 +109,15 @@ export function linearTile(T, tile) {
   tile.colorSpace = T.NoColorSpace;
 }
 
-// Only the broad patches of open ground are interpolated on Low. Keep
+// Only the broad patches of open ground are interpolated. Keep
 // individual clump moisture, path edges and contact shadows at pixel scale.
-function meadowBlend(simple) {
+function meadowBlend() {
   return `
   vec2 dryUV=vWP.xz*${moisture.frequency}+vec2(${moisture.offset.toFixed(1)},0.);
   vec2 f=fract(dryUV);
   dryUV=floor(dryUV)+f*f*(3.-2.*f);
   float moisture=texture2D(noiseT,(dryUV+${(moisture.margin + 0.5).toFixed(1)})/${moisture.size.toFixed(1)}).r;
-  float lightPatch=${simple ? 'rvSunPatch' : 'texture2D(noiseT,(vWP.xz*.071+vec2(11.,86.))/256.).r'};
+  float lightPatch=rvSunPatch;
   MAC=mix(lightPatch,moisture,.55);
   vec3 col=texture2D(map,mat2(.29,.14,-.14,.29)*vWP.xz,-.73).rgb;
   col*=mix(vec3(1.31,1.01,.83),vec3(.68,.95,.86),smoothstep(.21,.54,moisture));
@@ -200,10 +200,8 @@ export function groundLight(T, map, materials, profile, scans = {}) {
   shade.needsUpdate = true;
   const det = forestFloor(T, profile, scans.leaves),
     meadow = turf(T, profile, scans.grass);
-  if (profile.simple) {
-    linearTile(T, det);
-    linearTile(T, meadow);
-  }
+  linearTile(T, det);
+  linearTile(T, meadow);
   const wetness = new T.DataTexture(moistureGrid(), moisture.size, moisture.size, T.RedFormat);
   wetness.magFilter = wetness.minFilter = T.LinearFilter;
   wetness.needsUpdate = true;
@@ -300,26 +298,24 @@ export function groundLight(T, map, materials, profile, scans = {}) {
       // Preserve the sampler budget of the full PBR terrain. Its second
       // albedo slot can carry near-field detail as well as meadow colour.
       if (fine) {
-        if (profile.simple) {
-          shader.vertexShader = shader.vertexShader
-            .replace(
-              '#include <common>',
-              '#include <common>\nuniform sampler2D noiseT; varying float rvSunPatch;',
-            )
-            .replace(
-              '#include <begin_vertex>',
-              '#include <begin_vertex>\n rvSunPatch=textureLod(noiseT,(position.xz*.071+vec2(11.,86.))/256.,0.).r;',
-            );
-          shader.fragmentShader = shader.fragmentShader.replace(
+        shader.vertexShader = shader.vertexShader
+          .replace(
             '#include <common>',
-            '#include <common>\nvarying float rvSunPatch;',
+            '#include <common>\nuniform sampler2D noiseT; varying float rvSunPatch;',
+          )
+          .replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\n rvSunPatch=textureLod(noiseT,(position.xz*.071+vec2(11.,86.))/256.,0.).r;',
           );
-        }
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <common>',
+          '#include <common>\nvarying float rvSunPatch;',
+        );
         shader.uniforms.tGrass2 = { value: det };
         shader.uniforms.noiseT = { value: wetness };
         shader.fragmentShader = shader.fragmentShader.replace(
           /MAC = texture2D\(noiseT,[\s\S]*?(?=diffuseColor.rgb \*= col;)/,
-          meadowBlend(profile.simple),
+          meadowBlend(),
         );
       } else shader.uniforms.det = { value: det };
       const coord = fine ? 'vWP.xz' : 'vW',
@@ -353,11 +349,11 @@ export function groundLight(T, map, materials, profile, scans = {}) {
           vec3 turf=diffuseColor.rgb*mix(vec3(.58,.62,.73),vec3(1.04,1.08,.94),mottling);
           diffuseColor.rgb=mix(diffuseColor.rgb,turf,meadow);
           diffuseColor.rgb=mix(diffuseColor.rgb,floorTile.rgb*vec3(1.21,1.13,1.12),duff);
-          vec3 shade=mix(vec3(.84,.88,.96),vec3(.27,.41,.59),rvSky.w);
-          vec3 sky=mix(shade,vec3(5.6,5.04,3.86)*rvWarmth,gaps);
+          vec3 shade=mix(vec3(.84,.88,.96),vec3(.27,.392,.525),rvSky.w);
+          vec3 sky=mix(shade,vec3(5.48,5.12,3.85)*rvWarmth,gaps);
           diffuseColor.rgb*=mix(vec3(1.),sky,smoothstep(.0,.59,cover));
           // Scattered daylight reaches the soil through shaded gaps too.
-          diffuseColor.rgb+=floorTile.rgb*vec3(.16,.19,.24)*(duff*rvSky.w);
+          diffuseColor.rgb+=floorTile.rgb*vec3(.155,.175,.2)*(duff*rvSky.w);
           diffuseColor.rgb*=1.-texture2D(rvContact,(localGround-rvPatch.xy)*rvPatch.z).r;
           diffuseColor.rgb*=1.-.18*smoothstep(.77,1.,cover);
         `,

@@ -68,7 +68,7 @@ function grassFan(ctx, x, size, lean, r) {
     const width = (0.78 + 0.88 * r()) * size;
     draw(
       [base, 256],
-      [base + (0.04 + 0.37 * r()) * sweep, 256 - high * (0.97 + 0.21 * r())],
+      [base + (0.07 + 0.52 * r()) * sweep, 256 - high * (0.93 + 0.24 * r())],
       [x + sweep * size, y],
       width,
       142 + Math.floor(113 * r()),
@@ -107,7 +107,8 @@ function clumps(T, profile) {
   grassFan(ctx, 67, 0.62, -10, r);
   grassFan(ctx, 153, 1, -17, r);
   grassFan(ctx, 190, 0.61, 6, r);
-  grassFan(ctx, 403, 0.91, 14, r);
+  // Keep the second silhouette legible when rasterised at half resolution.
+  grassFan(ctx, 403, 0.94, 14, r);
   grassFan(ctx, 328, 0.81, -3, r);
   grassFan(ctx, 432, 0.67, 12, r);
   ctx.fillStyle = '#000';
@@ -143,7 +144,9 @@ function blades(T, kind, n, segments) {
         const edge = side * (1 - 0.54 * t);
         const d = edge * half;
         pts.push(j ? d : 0.16 * t, t * (j ? 0.82 : 0.98), j ? -0.14 * t : d);
-        const tone = t ? 1.44 : 0.19;
+        // Diverging light and dark shoulders interrupt the straight crease
+        // where the two cards meet, including in the distant batch.
+        const tone = t ? 1.32 + side * (j ? 0.22 : -0.17) : 0.137;
         colors.push(tone * (0.7 + 0.38 * t), tone, tone * 0.79);
         uv.push(0.5 * j + 0.25 + 0.249 * edge, t);
       }
@@ -164,7 +167,7 @@ function blades(T, kind, n, segments) {
         w = width * (1 - t ** 1.5);
       const x = spread + arc * t * t,
         y = len * t - (0.09 + 0.46 * arc) * t * t * t;
-      const tone = 0.21 + 1.12 * t;
+      const tone = 0.16 + 1.19 * t;
       const j = pts.length / 3;
       for (const side of [-1, 1]) {
         pts.push(x * c - side * w * s, y, x * s + side * w * c);
@@ -368,10 +371,14 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     const weight = range ? 1 : clamp((end - d) / Math.min(3, end * 0.27));
     const w = a.w * weight;
     p.set(a.x, a.y + foot, a.z);
-    matrix.compose(p, q, s.set(w, a.h * weight, w));
+    // Keep the long axis and the rooted tilt stable across LOD. Break
+    // the repeating cross by varying the second axis at each site.
+    const aspect =
+      tuft || layer === 'blade' ? 0.72 + 0.34 * a.lod : layer === 'fern' ? 0.85 + 0.37 * a.cover : 1;
+    matrix.compose(p, q, s.set(w, a.h * weight, w * aspect));
     m.setMatrixAt(i, matrix);
     const tone = a.dry ? (layer === 'litter' ? 'faded' : 'dry') : a.layer;
-    colour.setHex(colours[tone]).multiplyScalar((0.81 + 0.34 * a.lod) * (1 - 0.33 * a.shade));
+    colour.setHex(colours[tone]).multiplyScalar((0.78 + 0.39 * a.lod) * (1 - 0.33 * a.shade));
     if (tuft || layer === 'blade') {
       // Reduce contrast as the clumps give way to the matching turf.
       colour.multiplyScalar(
@@ -379,8 +386,8 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
       );
     }
     if (layer === 'fern') {
-      const lit = 0.53 + 1.05 * a.cover;
-      colour.r *= lit * (0.95 + 0.36 * a.lod);
+      const lit = 0.49 + 1.07 * a.cover;
+      colour.r *= lit * (0.86 + 0.42 * a.lod);
       colour.g *= lit;
       colour.b *= lit * (1.12 - 0.55 * a.lod);
     }
@@ -389,6 +396,9 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
   const last = new T.Vector3(1e6, 0, 0),
     dir = new T.Quaternion();
   const lastProjection = new T.Matrix4();
+  const batchList = Object.values(batches),
+    batchEntries = Object.entries(batches),
+    chunks = [];
   let previous = -1;
   function update(camera, visible = true, scale = 1, force = false) {
     const pos = camera.position;
@@ -422,13 +432,15 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     frustum.setFromProjectionMatrix(projection);
     for (const [key, chunk] of tiles)
       if (Math.abs(chunk.i - cx) > ri || Math.abs(chunk.j - cz) > ri) tiles.delete(key);
-    for (const m of Object.values(batches)) m.count = 0;
-    const chunks = [];
+    for (const m of batchList) m.count = 0;
+    chunks.length = 0;
     for (let i = cx - ri; i <= cx + ri; i++)
       for (let j = cz - ri; j <= cz + ri; j++) {
         const x = (i + 0.5) * SIZE,
           z = (j + 0.5) * SIZE,
-          key = i + ',' + j;
+          // Numeric key on the park grid. Use a string outside the
+          // signed 16-bit domain to avoid aliasing other hosts.
+          key = i >= -32768 && i < 32768 && j >= -32768 && j < 32768 ? i * 65536 + j : i + ',' + j;
         const d = Math.hypot(x - pos.x, z - pos.z);
         if (d > radius + SIZE * 0.72) continue;
         const y = field.height(x, z);
@@ -470,7 +482,7 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
       bounds.radius = 2.3 + 0.19 * d;
       if (frustum.intersectsSphere(bounds)) put(site, d, end);
     }
-    for (const [key, m] of Object.entries(batches)) {
+    for (const [key, m] of batchEntries) {
       m.visible = m.count > 0;
       stats[key] = m.count;
       if (!m.count) continue;
@@ -499,6 +511,7 @@ export function scatter(T, { scene, field, profile, layers, detail, contact }) {
     batches,
     dispose() {
       group.removeFromParent();
+      chunks.length = 0;
       tiles.clear();
       const materials = new Set();
       for (const m of Object.values(batches)) {

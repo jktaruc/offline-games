@@ -50,21 +50,21 @@ function fans(T, shrub, low) {
     idx = [],
     colors = [];
   for (let j = 0; j < n; j++) {
-    const a = j * 2.399 + r() * 0.36,
-      tall = j / n,
+    const a = j * 2.399 + r() * (shrub ? 0.36 : 0.91),
+      tall = shrub ? j / n : (j + 0.21 * Math.sin(j * 17)) / n,
       h = 0.65 + 0.35 * r(),
-      reach = shrub ? 0.5 : (1.37 - 0.77 * tall) * (0.84 + 0.33 * r()),
+      reach = shrub ? 0.5 : (1.53 - 0.94 * tall) * (0.81 + 0.38 * r()),
       twist = r() * 0.96 - 0.48;
     const folded = !shrub && !low,
       steps = shrub ? 2 : folded ? 3 : 4,
       stride = folded ? 3 : 2;
-    const lean = shrub ? 0 : (r() - 0.5) * 0.49,
-      arch = shrub ? 0 : (1.54 - 0.98 * tall) * (0.89 + 0.24 * r());
+    const lean = shrub ? 0 : (r() - 0.5) * 0.76,
+      arch = shrub ? 0 : (1.57 - 0.99 * tall) * (0.87 + 0.23 * r());
     for (let i = 0; i <= steps; i++) {
       const t = i / steps,
         d = reach * t ** 1.18;
-      const y = shrub ? t * h * 1.22 : h * (1.78 * t - arch * t * t);
-      const w = (shrub ? 0.32 : 0.213) * h;
+      const y = shrub ? t * h * 1.22 : h * (1.84 * t - arch * t * t);
+      const w = (shrub ? 0.32 : 0.24 - 0.044 * tall) * h;
       const angle = a + lean * t * t,
         co = Math.cos(angle),
         si = Math.sin(angle);
@@ -72,10 +72,10 @@ function fans(T, shrub, low) {
         const sign = (2 * edge) / (stride - 1) - 1;
         const k = pts.length / 3;
         // A raised central spine catches side light while the edges twist.
-        const fold = folded && sign === 0 ? 0.46 * w * Math.sin(t * 3.14) : 0;
+        const fold = folded && sign === 0 ? 0.55 * w * Math.sin(t * Math.PI) : 0;
         pts.push(co * d - si * w * sign, y + sign * t * twist * w + fold, si * d + co * w * sign);
         uv.push(edge / (stride - 1), t);
-        const v = (0.26 + 1.38 * t) * (0.82 + 0.62 * tall) * (1 + sign * twist * 0.45);
+        const v = (0.23 + 1.37 * t) * (0.82 + 0.62 * tall) * (1 + sign * twist * 0.45);
         colors.push(v * (0.94 + 0.16 * t), v, v * (0.91 - 0.1 * t));
         if (i && edge) idx.push(k - stride - 1, k - stride, k - 1, k - 1, k - stride, k);
       }
@@ -100,14 +100,36 @@ function tubes(T, sections) {
     top = new T.Vector3(),
     up = new T.Vector3(0, 1, 0),
     p = new T.Vector3();
-  const pts = [],
-    uv = [],
-    idx = [],
-    colors = [];
+  // Size the final vertex and index buffers before tessellation. A large
+  // Ultra stand formerly grew four JS arrays and then copied them to GPU
+  // attributes. The bracket is two open rims with one vertex at each pole.
+  let vertices = 0,
+    indices = 0;
+  for (const [path, sides, kind] of sections) {
+    const cap = kind === 'bracket';
+    vertices += cap ? 2 * (sides + 1) + 2 : path.length * (sides + 1);
+    indices += cap ? 12 * sides : (path.length - 1) * 6 * sides;
+  }
+  const pts = new Float32Array(vertices * 3),
+    colors = new Float32Array(vertices * 3),
+    uv = new Float32Array(vertices * 2),
+    idx = vertices >= 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+  let cursor = 0,
+    write = 0;
   for (const section of sections) {
     const [path, sides, kind] = section;
     if (kind === 'bracket') {
-      addShelf(section, pts, uv, colors, idx);
+      // The shelf generator also serves standalone hosts with appendable arrays.
+      const positions = [],
+        coords = [],
+        tones = [],
+        triangles = [];
+      addShelf(section, positions, coords, tones, triangles);
+      pts.set(positions, cursor * 3);
+      uv.set(coords, cursor * 2);
+      colors.set(tones, cursor * 3);
+      for (const j of triangles) idx[write++] = cursor + j;
+      cursor += positions.length / 3;
       continue;
     }
     path.forEach(([x, y, z, r], i) => {
@@ -120,17 +142,27 @@ function tubes(T, sections) {
         p.set(x, y, z);
         const ang = (j * 6.283185) / sides;
         p.addScaledVector(side, Math.cos(ang) * r).addScaledVector(top, Math.sin(ang) * r);
-        const k = pts.length / 3;
-        pts.push(p.x, p.y, p.z);
-        uv.push(j / sides, i * (kind === 'wood' ? 0.25 : 0.42));
+        const k = cursor++;
+        pts[k * 3] = p.x;
+        pts[k * 3 + 1] = p.y;
+        pts[k * 3 + 2] = p.z;
+        uv[k * 2] = j / sides;
+        uv[k * 2 + 1] = i * (kind === 'wood' ? 0.25 : 0.42);
         const v =
           kind === 'peel'
             ? 1.35
             : (kind === 'wood' ? 0.36 : 0.34) + (kind === 'wood' ? 0.71 : 0.51) * Math.max(0, Math.sin(ang));
-        colors.push(v, 0.96 * v, 0.88 * v);
+        colors[k * 3] = v;
+        colors[k * 3 + 1] = 0.96 * v;
+        colors[k * 3 + 2] = 0.88 * v;
         if (i && j) {
           const u = k - sides - 1;
-          idx.push(u - 1, k - 1, k, u - 1, k, u);
+          idx[write++] = u - 1;
+          idx[write++] = k - 1;
+          idx[write++] = k;
+          idx[write++] = u - 1;
+          idx[write++] = k;
+          idx[write++] = u;
         }
       }
     });
@@ -141,8 +173,8 @@ function tubes(T, sections) {
     ['color', colors, 3],
     ['uv', uv, 2],
   ])
-    geo.setAttribute(name, new T.Float32BufferAttribute(data, k));
-  geo.setIndex(idx);
+    geo.setAttribute(name, new T.BufferAttribute(data, k));
+  geo.setIndex(new T.BufferAttribute(idx, 1));
   geo.computeVertexNormals();
   return geo;
 }
@@ -285,10 +317,13 @@ export function roots(T, scene, trees, field, profile, bark, light) {
     vec4 speck=texture2D(map,vMapUv*vec2(7.0,4.85));
     // Pale lichen follows the grain, with broken patches of moss where
     // fissures hold water. Reuse the small-scale bark texture for both.
-    float moss=smoothstep(.47,.63,barkPatch.a+.84*(speck.a-.5));
-    float lichen=smoothstep(.56,.77,speck.a+.67*(barkPatch.a-.5));
-    float fleck=.37+3.41*speck.g;
-    vec3 mossColor=mix(vec3(.122,.19,.062),vec3(.39,.44,.33),lichen)*fleck;
+    // Moss gathers on damp upper ledges. Separate the short velvet
+    // fringe from the core with the existing fine bark sample.
+    float nap=barkPatch.a+.74*(speck.a-.5)+.06*(1.-abs(4.*(vMapUv.x-.25)));
+    float moss=smoothstep(.44,.617,nap);
+    float lichen=smoothstep(.64,.81,speck.a+.49*(barkPatch.a-.5));
+    float fleck=.28+4.12*speck.g;
+    vec3 mossColor=mix(vec3(.134,.204,.074),vec3(.43,.46,.33),lichen)*fleck;
     // Fine stippling and growth bands follow the curved cap.
     float band=abs(fract(13.*vMapUv.y+.32*barkPatch.a)-.5);
     float shell=.29+1.14*band+.69*speck.g;
@@ -329,7 +364,11 @@ export function roots(T, scene, trees, field, profile, bark, light) {
         if (list) yield* list;
       }
   }
-  let last = '';
+  // Ground and tree positions are immutable for the life of this adapter.
+  // Only retain references to the current root set. Re-evaluate light and
+  // outer shrubs independently, even if the near trunks have not changed.
+  let last = '',
+    trunks = null;
   return {
     mesh,
     limbs: [],
@@ -343,8 +382,8 @@ export function roots(T, scene, trees, field, profile, bark, light) {
         z = 5 * row + 2.5;
       if (key === last) return;
       last = key;
-      const sections = [];
-      this.limbs.length = this.thickets.length = 0;
+      const near = [];
+      this.thickets.length = 0;
       air?.begin();
       for (const tree of nearby(x, z)) {
         const d2 = (tree.x - x) ** 2 + (tree.z - z) ** 2;
@@ -368,6 +407,14 @@ export function roots(T, scene, trees, field, profile, bark, light) {
         }
         if (d2 > reach ** 2) continue;
         air?.add(tree, d2);
+        near.push(tree);
+      }
+      air?.end();
+      if (trunks && trunks.length === near.length && trunks.every((tree, i) => tree === near[i])) return;
+      trunks = near;
+      this.limbs.length = 0;
+      const sections = [];
+      for (const tree of near) {
         const limb = !profile.simple && fallenLimb(field, tree);
         if (limb) {
           this.limbs.push(limb);
@@ -411,13 +458,13 @@ export function roots(T, scene, trees, field, profile, bark, light) {
           }
         }
       }
-      air?.end();
       mesh.geometry.dispose();
       mesh.geometry = tubes(T, sections);
       mesh.visible = !!sections.length;
     },
     dispose() {
       air?.dispose();
+      trunks = null;
       buckets.clear();
       mesh.removeFromParent();
       mesh.geometry.dispose();
