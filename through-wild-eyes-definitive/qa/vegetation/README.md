@@ -1,5 +1,7 @@
 # Parramatta Park vegetation study
 
+[Phase 19 tree visibility and filtered light](woodlight/README.md) compares the new forest floor and crowns, Low walking and flight, pixel parity, retained memory and the sources of geometry growth during live play.
+
 [Phase 18 woodland and movement study](gully/README.md) compares the fern bed, fallen wood, grass and distant trees, with repeated frame timings, root allocations, Ultra memory and a ten-minute playtest.
 
 [Phase 17 understorey and memory study](shade/README.md) covers Low frame times in both launch orders, repeated Ultra memory measurements, matched screenshots and live gameplay.

@@ -1,0 +1,122 @@
+{
+  "build": "708d4cba3d",
+  "results": [
+    {
+      "view": "verge",
+      "strength": 0.6,
+      "pixels": 235776,
+      "filtered": 242413,
+      "full": 244229,
+      "changed": 0,
+      "error": 0
+    },
+    {
+      "view": "bank",
+      "strength": 3,
+      "pixels": 235776,
+      "filtered": 231612,
+      "full": 236276,
+      "changed": 0,
+      "error": 0
+    },
+    {
+      "view": "first",
+      "strength": 0.6,
+      "pixels": 235776,
+      "filtered": 239463,
+      "full": 244287,
+      "changed": 0,
+      "error": 0
+    },
+    {
+      "view": "third",
+      "strength": 0.6,
+      "pixels": 235776,
+      "filtered": 251152,
+      "full": 259286,
+      "changed": 0,
+      "error": 0
+    },
+    {
+      "view": "floor",
+      "strength": 3,
+      "pixels": 235776,
+      "filtered": 223280,
+      "full": 225426,
+      "changed": 0,
+      "error": 0
+    },
+    {
+      "view": "log",
+      "strength": 0.6,
+      "pixels": 235776,
+      "filtered": 220650,
+      "full": 227296,
+      "changed": 0,
+      "error": 0
+    },
+    {
+      "view": "shade",
+      "strength": 0.6,
+      "pixels": 235776,
+      "filtered": 244028,
+      "full": 247660,
+      "changed": 0,
+      "error": 0
+    },
+    {
+      "view": "meadow",
+      "strength": 0.6,
+      "pixels": 235776,
+      "filtered": 229597,
+      "full": 231171,
+      "changed": 0,
+      "error": 0
+    },
+    {
+      "view": "canopy",
+      "strength": 3,
+      "pixels": 235776,
+      "filtered": 199643,
+      "full": 206123,
+      "changed": 0,
+      "error": 0
+    },
+    {
+      "view": "sprig",
+      "strength": 3,
+      "pixels": 235776,
+      "filtered": 258101,
+      "full": 261659,
+      "changed": 0,
+      "error": 0
+    },
+    {
+      "view": "horizon",
+      "strength": 0.6,
+      "pixels": 235776,
+      "filtered": 218050,
+      "full": 218050,
+      "changed": 0,
+      "error": 0
+    },
+    {
+      "view": "highbank",
+      "strength": 0.6,
+      "pixels": 235776,
+      "filtered": 238126,
+      "full": 239392,
+      "changed": 0,
+      "error": 0
+    },
+    {
+      "view": "ridge",
+      "strength": 4,
+      "pixels": 235776,
+      "filtered": 235334,
+      "full": 235334,
+      "changed": 0,
+      "error": 0
+    }
+  ]
+}
