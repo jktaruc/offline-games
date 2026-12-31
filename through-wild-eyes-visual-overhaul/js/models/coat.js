@@ -44,7 +44,7 @@ function animalMaterial(scene) {
     #include <morphtarget_pars_vertex>
     attribute vec3 surface;
     uniform float furDrift, colonyTime;
-    varying vec3 n,v,paint,info,crown;
+    varying vec3 n,v,paint,info,crown,localPoint;
     varying vec2 coord;
     void main(){
       vec3 transformed=position;
@@ -70,6 +70,10 @@ function animalMaterial(scene) {
       vec4 point=modelViewMatrix*local;
       v=-point.xyz;
       paint=color;
+      localPoint=position;
+      // The eyelid scales only the exposed dome. Keep the radial iris
+      // pattern round behind it as the aperture closes.
+      if(surface.z>4.05) localPoint.y*=min(1.,length(modelViewMatrix[1].xyz)/max(.001,length(modelViewMatrix[0].xyz)));
       info=surface;
       coord=uv;
       // A second UV projection on the skull avoids stretching the profile
@@ -86,11 +90,24 @@ function animalMaterial(scene) {
       gl_Position=projectionMatrix*point;
     }`,
     fragmentShader: `
-    varying vec3 n,v,paint,info,crown;
+    varying vec3 n,v,paint,info,crown,localPoint;
     varying vec2 coord;
     uniform float skyPhase,ready,directLight,rainFilm;
     uniform vec3 sunDirection;
     uniform sampler2D atlas;
+    // A small, stable colour variation along a hair or a feather barb.
+    // Attenuate the fine layer once it would be smaller than a pixel.
+    float grain(vec2 p){
+      vec3 a=fract(p.xyx*vec3(.1031,.11369,.13787));
+      a+=dot(a,a.yzx+19.19);
+      return fract((a.x+a.y)*a.z);
+    }
+    float fibres(vec2 p){
+      vec2 q=floor(p), f=fract(p);
+      f=f*f*(3.-2.*f);
+      return mix(mix(grain(q),grain(q+vec2(1.,0.)),f.x),
+                 mix(grain(q+vec2(0.,1.)),grain(q+1.),f.x),f.y)-.5;
+    }
     void main(){
       vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
       vec3 V=normalize(v);
@@ -124,11 +141,115 @@ function animalMaterial(scene) {
       float useMap=ready*info.x;
       vec3 base=mix(paint,photo*photo, useMap)*info.y;
       float kind=info.z;
+      vec3 P=localPoint;
+      float mm=length(fwidth(P))*1000.;
+      float fine=1.-smoothstep(.22,1.15,mm);
+      // White contour feathers wrap around the head and breast. Project
+      // the front onto a clean patch so both sides meet without a hard
+      // mirror line, repeated bill or stretched crest at the nape.
+      if(abs(kind-.0625)<.018 || abs(kind-.125)<.018){
+        bool face=kind<.1;
+        float mid=1.-smoothstep(.011,.046,abs(P.x));
+        float back=smoothstep(.001,.037,P.z);
+        vec2 headPatch=vec2(418.+P.x*1340.+P.z*440.,370.-P.y*1860.+P.z*300.);
+        vec2 bib=vec2(374.+P.x*1670.,423.+P.z*826.+P.y*432.);
+        vec2 tile=face ? headPatch : bib;
+        vec3 feather=texture2D(atlas,vec2(tile.x,1254.-tile.y)/1254.).rgb;
+        float mask=face ? max(mid*.93,back*.75) : .66+.18*mid;
+        base=mix(base,feather*feather*info.y,mask*ready);
+        if(face){
+          // The short cream malar feathers shade the sides of the beak.
+          float cheek=smoothstep(.01,.045,abs(P.x))*(1.-smoothstep(-.014,.0,P.y));
+          base*=mix(vec3(1.),vec3(1.03,1.,.9),cheek*.6);
+          float cere=1.-smoothstep(.022,.051,length(vec3(P.x, P.y*1.7, P.z+.063)));
+          base*=1.-.38*cere;
+        }
+        if(fine>.0){
+          float tufts=fibres(vec2((P.z-.61*P.y)*208.,(P.x+.63*P.y+.28*P.z)*2470.));
+          base*=1.+.147*tufts*fine;
+        }
+      }
+      if(abs(kind-3.0625)<.015){
+        // Longitudinal growth lines in the horn follow the hooked tip.
+        base=mix(base,vec3(.041,.039,.043)*info.y,.91*(1.-smoothstep(.003,.024,abs(P.x))));
+        if(fine>0.){
+          float ridge=abs(P.x)*1780.+P.y*P.x*7800.;
+          float grooves=fibres(vec2(ridge*1.6,P.y*160.));
+          float seams=fibres(vec2(ridge*.32,P.y*42.));
+          base*=1.+fine*(.38*grooves+.37*seams);
+        }
+      }
+      if(abs(kind-.1875)<.02){
+        vec2 feather=vec2(coord.x,1.-coord.y)*1254.;
+        float t=(feather.x-402.)/141.;
+        float e=(feather.y-75.-47.*t-15.*sin(3.14159*t))/5.;
+        float shaft=1.-smoothstep(.015,.115,abs(e));
+        base=mix(base,vec3(1.,.847,.026)*info.y,.61);
+        base*=.81+.21*shaft+.18*t+.061*fibres(vec2(t*92.-abs(e)*3.,e*4.));
+      }
+      if(abs(kind-.375)<.02){
+        // Recover the vane coordinates from the existing atlas mapping.
+        // Both half-webs run diagonally outwards from a bright, fine shaft.
+        vec2 d=vec2(coord.x,1.-coord.y)*1254.-vec2(387.,987.);
+        float e=dot(d,vec2(195.,-184.))/5317.;
+        float coverage=.93-.073*abs(e);
+        // A vane spans only a few pixels in flight. Stop sampling its
+        // individual barbs once the screen-space fade reaches zero.
+        if(mm<3.){
+          float t=dot(d,vec2(13.,15.))/5317.;
+          float line=1.-smoothstep(.016,.067,abs(e));
+          float barb=fibres(vec2(145.*t-11.*abs(e),1.85*e));
+          float nearVane=1.-smoothstep(.5,3.,mm);
+          coverage*=1.+nearVane*(.135*line+.117*barb);
+        }
+        base*=coverage;
+      }
+      if(abs(kind-.4375)<.025 && fine>0.){
+        float down=fibres(vec2((P.y*2.2+P.z)*845.,P.z*142.));
+        base*=1.+fine*.13*down;
+      }
       // Grizzled grey face, retaining the dark eye mask and nasal leather.
       if(abs(kind-1.125)<.03){
         float silver=dot(base,vec3(.299,.587,.114));
         base=mix(base,vec3(1.03,1.045,1.07)*silver,.68);
-        base*=1.+.32*smoothstep(.075,.32,silver);
+        // Keep the full patch behind the ear, free from atlas edge streaks.
+        vec2 nape=vec2(957.+P.z*1740.+P.x*680.,287.-P.y*1650.+P.z*680.);
+        vec3 fluff=texture2D(atlas,vec2(nape.x,1254.-nape.y)/1254.).rgb;
+        float brow=smoothstep(.004,.018,P.y)*smoothstep(-.05,-.02,P.z);
+        float rear=max(.74*brow,smoothstep(-.003,.014,P.z));
+        base=mix(base,vec3(dot(fluff*fluff,vec3(.3,.57,.13)))*vec3(1.04,1.015,1.)*info.y,ready*rear);
+        float frost=smoothstep(-.042,-.01,P.z);
+        base=base*(.65+.58*frost)+vec3(.023,.024,.026)*frost;
+        // A dark band of short hair frames the exposed orbital rim.
+        vec2 socket=(P.yz-vec2(.004,-.0195))/vec2(.014,.016);
+        base*=.38+.62*smoothstep(.42,1.69,dot(socket,socket));
+        float ruff=smoothstep(.002,.041,P.z-P.y*.68);
+        base*=mix(vec3(1.),vec3(1.24,.76,.52),ruff);
+      }
+      if(abs(kind-1.)<.025 || abs(kind-1.25)<.025){
+        // The front of the mantle turns towards the jaw. Dark underfur
+        // shows between the brighter, longer hairs on the shoulder.
+        float throat=1.-smoothstep(-.297,-.248,P.z);
+        vec2 collar=vec2(1081.+P.x*1860.+P.y*560.,388.+(P.z+.26)*1600.+P.y*420.);
+        vec3 fur=texture2D(atlas,vec2(collar.x,1254.-collar.y)/1254.).rgb;
+        base=mix(base,fur*fur*info.y,.63*throat*ready);
+        base=mix(base,vec3(dot(base,vec3(.3,.6,.1))),.64*throat);
+        base*=1.-.23*throat;
+      }
+      if(kind>.95 && kind<1.32 && info.x>.5 && fine>.0){
+        float skull=1.-step(.04,abs(kind-1.125));
+        float r=length(P.xy);
+        float direction=atan(P.y,abs(P.x)+.0001);
+        vec2 strand=vec2(direction*mix(98.,71.,skull)+P.z*82.,P.z*147.+r*61.);
+        strand.x+=2.1*sin(7.*direction+P.z*71.)+1.6*sin(strand.y*.87+direction*9.);
+        float tuft=fibres(strand*vec2(.38,.74));
+        float hair=fibres(vec2(strand.x*2.13+2.7*tuft,strand.y*1.17));
+        base*=1.+fine*(.47*tuft+.79*hair);
+        base+=fine*max(.0,hair-.19)*mix(vec3(.14,.061,.018),vec3(.29,.296,.31),skull);
+      }
+      if(abs(kind-3.125)<.025 && fine>0.){
+        base*=1.+fine*.48*fibres(P.xy*4800.);
+
       }
       // Height from the painted fur and vein luminance. Screen derivatives
       // give the tangent directions without storing a second atlas.
@@ -166,8 +287,45 @@ function animalMaterial(scene) {
         base*=vec3(.91,.95,1.01)*(1.-.28*back);
         result=base*(.6*ambient+sun*(.22+back*1.56+max(light,0.)*.43))+
                sun*(.033*pow(gloss,18.)+.015*edge);
+        float through=web*back*(.08+.92*abs(light));
+        result+=sun*through*vec3(.19,.075,.034)*smoothstep(.14,.54,height);
+
+      }else if(abs(kind-3.375)<.018){
+        // Tarsal scales use distance along the undeformed digit. Their
+        // repeated bands remain attached through flexion and grip replay.
+        float scales=.76;
+        if(mm<3.2){
+          float scute=fract((info.y-.75)*30.);
+          float band=smoothstep(.0,.15,scute)*(1.-smoothstep(.62,1.,scute));
+          float fleck=fibres(P.xz*912.+P.y*821.);
+          scales+=(1.-smoothstep(.9,3.2,mm))*(.61*band+.72*fleck);
+        }
+        result*=scales;
+        result+=sun*(.046*pow(gloss,17.)+.017*edge);
       }else if(kind<3.5){
         result+=sun*(.17*pow(gloss,32.)+.06*edge);
+      }else if(kind>4.05){
+        // Dark limbal ring, warm iris and moving reflection on the cornea.
+        // The eye dome has its own local coordinates and no baked glint.
+        bool bat=kind>4.2;
+        vec2 p=P.zy/(bat?vec2(.00695,.0072):vec2(.0061,.0058));
+        float r=length(p);
+        float angle=atan(p.y,p.x+.0001);
+        float fibre=fine>0. ? fibres(vec2(angle*39.,r*3.)) : 0.;
+        float pupil=smoothstep(.575+.16*night,.66+.16*night,r);
+        float iris=pupil*(1.-smoothstep(.76,.98,r));
+        vec3 irisTint=bat?vec3(.088,.032,.009):vec3(.046,.025,.016);
+        vec3 pigment=vec3(.0035,.0028,.003)+irisTint*iris*(1.+fine*fibre*.97);
+        vec3 mirror=reflect(-V,N);
+        float horizon=dot(mirror,U);
+        vec3 reflection=ambient*(.004+.036*smoothstep(.04,.62,horizon));
+        float glint=pow(max(0.,dot(mirror,normalize(U+.76*V+.3*L))),150.);
+        // Preserve the irregular iris markings of the painted eye beneath
+        // the reflection. Suppress the bright highlight baked into the atlas.
+        pigment+=ready*iris*min(vec3(.021),photo*photo*.17);
+        result=pigment*tint+reflection+ambient*.045*edge+
+          sun*1.7*pow(gloss,168.)+(.76*ambient+.68*sun)*glint;
+        result*=1.-.37*smoothstep(.87,1.,r);
       }else{
         result+=sun*1.65*pow(gloss,130.)+ambient*(.095*edge+.047*pow(sky,7.));
       }
@@ -181,10 +339,23 @@ function animalMaterial(scene) {
         result+=mix(vec3(.054,.075,.135)*night,vec3(.084,.041,.019),dusk)
           *(.24+.76*skyLight)*(.05+.95*edge)*(1.-.84*membrane);
       }
+      if(abs(kind-.1875)<.02){
+        result+=vec3(.131,.107,.004)*(.54+.46*max(0.,-light))*(1.-.76*night);
+      }
+      if(abs(kind-3.25)<.02){
+        result*=.81;
+        result+=sun*vec3(.119,.035,.014)*max(0.,-dot(L,V))*(.32+.68*edge);
+      }
       if(kind<2.5 && rainFilm>.002){
         float film=rainFilm*(.63+.37*sky);
         result*=1.-.23*film;
         result+=film*(.20*sun*pow(gloss,44.)+.10*ambient*edge);
+      }
+      // Roll off the highlights on white plumage. Preserve the shaft
+      // texture in afternoon sun and the existing palette at night.
+      if(kind>.04 && kind<.47 && abs(kind-.25)>.02){
+        vec3 over=max(result-.57,vec3(0.));
+        result=result-over+over/(1.+over*1.65);
       }
       gl_FragColor=vec4(result,1.);
       #include <colorspace_fragment>
@@ -284,7 +455,7 @@ export function wildlifeMesh(scene) {
   function eyes(head, centre, radii, uv, tilt, fox) {
     const pair = group(head, 0, centre[1], centre[2]);
     for (const side of [-1, 1]) {
-      grid(pair, 6, 18, 0x211714, 4, (t, u) => {
+      grid(pair, 7, 22, 0x211714, fox ? 4.25 : 4.125, (t, u) => {
         const a = 2 * PI * u,
           y = sin(a) * t,
           z = cos(a) * t;
