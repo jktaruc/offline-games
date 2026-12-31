@@ -1,4 +1,4 @@
-import { nestling, smallPrey } from './ronin-wildlife/small-animals.js?v=70acc540dd';
+import { nestling, smallPrey } from './ronin-wildlife/small-animals.js?v=21c1c1e23d';
 // Laughing kookaburras (Phase 7): the prey a kookaburra hunts, the family it lives with, and the neighbours.
 //
 //   PreyField  small animals in open ground near trees (worms, beetles, grasshoppers, skinks). Each one comes out of
@@ -14,10 +14,10 @@ import { nestling, smallPrey } from './ronin-wildlife/small-animals.js?v=70acc54
 // Gameplay numbers (how long prey shows, how far it darts, territory size) are tuning, documented in
 // docs/WILDLIFE_SIMULATION.md. The behaviours themselves follow the sources in docs/SPECIES_DESIGN.md.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=70acc540dd';
-import { attachDens } from './ronin-wildlife/den.js?v=70acc540dd';
-import { makeHollows } from './sites.js?v=70acc540dd';
-import { flockTick } from './perf.js?v=70acc540dd';
+import { Animal } from './movement.js?v=21c1c1e23d';
+import { attachDens } from './ronin-wildlife/den.js?v=21c1c1e23d';
+import { makeHollows } from './sites.js?v=21c1c1e23d';
+import { flockTick } from './perf.js?v=21c1c1e23d';
 
 const V = THREE.Vector3, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const PREY = {

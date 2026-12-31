@@ -1,6 +1,6 @@
-import { Wingbeat } from './flight.js?v=70acc540dd';
-import { clawProfile } from './fox-limb.js?v=70acc540dd';
-import { stride } from './contact.js?v=70acc540dd';
+import { Wingbeat } from './flight.js?v=21c1c1e23d';
+import { clawProfile } from './fox-limb.js?v=21c1c1e23d';
+import { stride } from './contact.js?v=21c1c1e23d';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);

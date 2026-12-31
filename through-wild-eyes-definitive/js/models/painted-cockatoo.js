@@ -1,9 +1,9 @@
-import { Wingbeat } from '../ronin-wildlife/flight.js?v=70acc540dd';
-import { digits } from '../ronin-wildlife/grip.js?v=70acc540dd';
-import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=70acc540dd';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=70acc540dd';
+import { Wingbeat } from '../ronin-wildlife/flight.js?v=21c1c1e23d';
+import { digits } from '../ronin-wildlife/grip.js?v=21c1c1e23d';
+import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=21c1c1e23d';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=21c1c1e23d';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=70acc540dd';
+import { wildlifeMesh } from './coat.js?v=21c1c1e23d';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -40,10 +40,10 @@ function parrotFace(kit, head, young, low = false) {
     const U = u - (u - 181) * cap * 0.81;
     return [cos(s) * w * unit, Y(v), Z(u), U, v + cap * 26, 1.07 - 0.2 * Math.pow(t, 5)];
   }
-  grid(head, low ? 10 : 32, low ? 12 : 40, 0xf7f5ed, 0, (t, u) => skull(t, 2 * PI * u));
+  grid(head, low ? 10 : 32, low ? 12 : 40, 0xf7f5ed, .0625, (t, u) => skull(t, 2 * PI * u));
   const beak = young ? 0.87 : 1;
   function bill(shape, tint, shade, joint=head) {
-    grid(joint, low ? 7 : 20, low ? 8 : 22, tint, 3, (t, f) => {
+    grid(joint, low ? 7 : 19, low ? 8 : 22, tint, 3.0625, (t, f) => {
       const [v, a, b, w] = section(shape, t);
       const z = sin(2 * PI * f),
         u = (a + b) * 0.5 + (b - a) * 0.5 * z;
@@ -72,6 +72,45 @@ function parrotFace(kit, head, young, low = false) {
     0x454044,
     0.74,
   );
+  if (!low) for (const side of [-1,1]) {
+    // A shallow slit in the cere, with its outer edge raised into the
+    // short feathers. Keep the pair tucked at the root of the upper bill.
+    grid(head, 4, 12, 0x504a49, 3.1875, (t,u) => {
+      const x=t*cos(2*PI*u), y=t*sin(2*PI*u);
+      const rim=Math.exp(-((t-.78)**2)*60);
+      return [
+        side*(.0128+.00335*x)*beak,
+        Y(238)+(.0018*y-.0011*x)*beak,
+        Z(179+(-96+9*x-2.4*rim+4*y)*beak),
+        null,null,.074+rim*.97+.08*t,
+      ];
+    });
+    // Nest the dark lash line under a ridged blue-grey orbital rim.
+    grid(head, 4, 24, 0x8e9fb4, 3.1875, (t,u) => {
+      const a=2*PI*u, z=cos(a), y=sin(a);
+      const r=.935+.59*t;
+      return [
+        side*(.05274+.00067*z*r+.00085*sin(PI*t)-.00132*t*t),
+        Y(223)+.0058*y*r, Z(260)+.0061*z*r,
+        null,null,(.15+.73*sin(PI*t))*(.95+.067*sin(16*a+t)),
+      ];
+    });
+    // Short swept auriculars continue into the longer cheek coverts.
+    for (let i=0; i<34; i++) {
+      const row=Math.floor(i/7), j=i%7;
+      const a=-.47+.217*j+.105*(row%2);
+      const start=.406+.056*row+.012*sin(51*i);
+      grid(head, 3, 2, 0xf5f3ee, .0625, (t,u) => {
+        const b=a+.22*t+(u-.5)*.32*Math.sqrt(1-t**3);
+        const q=skull(start+.097*t,b);
+        const lift=-.00075+.0031*t+.00064*sin(PI*t)*sin(PI*u);
+        q[0]=side*(q[0]+lift*cos(b));
+        q[2]+=lift*sin(b);
+        q[5]*=.82+.24*t+.052*sin(PI*u);
+        return q;
+      });
+    }
+  }
   const mandible = kit.group(head);
   mandible.name = "Lower mandible";
   bill(
@@ -89,12 +128,12 @@ function parrotFace(kit, head, young, low = false) {
   // Tiny loose feathers along the neck break the otherwise continuous profile.
   for (let k = 0; !low && k < 46; k++) {
     const a = k * 2.39996,
-      start = 0.47 + (0.32 * ((k * 19) % 47)) / 47;
-    grid(head, 4, 2, 0xf5f4e9, 0, (t, u) => {
-      const phi = a + (u - 0.5) * 0.26 * Math.pow(1 - t + 0.002, 0.45);
-      const p = skull(start + 0.105 * t, phi);
-      p[0] += cos(phi) * (0.0004 + t * 0.0026);
-      p[2] += sin(phi) * (0.0004 + t * 0.0026);
+      start = 0.512 + (0.307 * ((k * 19) % 47)) / 47;
+    grid(head, 4, 2, 0xf5f4e9, .0625, (t, u) => {
+      const phi = a + (u - 0.5) * 0.231 * Math.pow(1 - t + 0.002, 0.58);
+      const p = skull(start + (0.086+.018*cos(7*k)) * t, phi);
+      p[0] += cos(phi) * (-0.00063 + t * 0.0037);
+      p[2] += sin(phi) * (-0.00063 + t * 0.0037);
       p[5] *= 0.93 + 0.16 * t;
       return p;
     });
@@ -276,18 +315,18 @@ function pipCrest(kit, head, young) {
   for (let i = 0; i < vanes; i++) {
     const spread = i / (vanes - 1),
       side = i % 2 ? -1 : 1;
-    grid(crest, rows, cols, 0xf7d350, 0, (t, u) => {
+    grid(crest, rows, cols, 0xf7d350, .1875, (t, u) => {
       const e = 2 * u - 1,
         bow = sin(t * PI);
-      const width = 0.012 * sqrt(bow + 0.0004) * (1 - 0.14 * t);
-      const taper = 1 - .37*spread + .018*sin(4*i);
+      const width = 0.0119 * sqrt(bow + 0.0004) * (1 - 0.32 * t);
+      const taper = 1 - .34*spread + .048*sin(4*i);
       // Broad curved plumes. The upper third sweeps forward as they rise.
-      const curl = .016*bow + .009*sin(2*PI*t) + .015*t**3;
+      const curl = .016*bow + .009*sin(2*PI*t) + .021*t**3;
       return [
-        side * (0.002 + 0.019 * spread) * (1 + 0.26 * t) + e * width,
+        side * (0.001 + 0.018 * spread) * (1 + 0.26 * t) + e * width,
         (curl - .009*spread*t) * taper +
           width * (0.21 * (1 - e * e) + 0.48 * e * side),
-        (.102*t + .004*bow) * taper - 0.003 * e * bow,
+        (.112*t + .004*bow) * taper - 0.003 * e * bow,
         402 + 141 * t,
         75 + 47 * t + e * 5 + 15 * bow,
         .78 + .16*t + .025*side - .06*e*e,
@@ -349,7 +388,7 @@ export function cockatoo(scene, young = false, companion = false) {
   const fold = pipCrest(kit, head, young);
   const frame = [
     [-0.15, 0.032, 0.006, 0.005],
-    [-0.119, 0.026, 0.064, 0.064],
+    [-0.119, 0.022, 0.058, 0.056],
     [-0.066, 0.005, 0.081, 0.084],
     [-0.009, -0.005, 0.086, 0.093],
     [0.052, -0.006, 0.076, 0.078],
@@ -357,7 +396,7 @@ export function cockatoo(scene, young = false, companion = false) {
     [0.173, 0.007, 0.021, 0.021],
     [0.18, 0.002, 0.003, 0.003],
   ];
-  grid(body, 25, 30, 0xfdfbf5, 0, (t, u) => {
+  grid(body, 24, 28, 0xfdfbf5, .125, (t, u) => {
     const [z, y, w, r] = section(frame, t),
       a = 2 * PI * u;
     return [
@@ -369,6 +408,20 @@ export function cockatoo(scene, young = false, companion = false) {
       1.06 - 0.23 * t + 0.1 * sin(a),
     ];
   });
+  // Stagger small rows of breast feathers across the forward face
+  // of the chest. The arc follows the body through a peck or a bank.
+  for (let i=0; !companion && i<43; i++) {
+    const row=Math.floor(i/11);
+    const a=-PI+.17+(i%11)*.268+(row%2)*.129;
+    const start=.13+row*.049+.016*sin(i*5);
+    grid(body, 3, 2, 0xf6f3e8, .125, (t,u) => {
+      const [z,y,w,r]=section(frame,start+t*(.082+.017*sin(3*i)));
+      const b=a+.339*(u-.5)*Math.sqrt(1-t*t);
+      const h=-.0006+t*.0029+.0012*sin(PI*t)*sin(PI*u);
+      return [(w+h)*cos(b), y+(r+h)*sin(b), z,
+        389+146*cos(b), 383+94*row/4+52*t, .85+.12*t+.052*sin(PI*u)];
+    });
+  }
   // The folded wing has its own compound curvature. Each row follows a
   // band of coverts on the atlas, from the belly to the scapular edge.
   const folds = [
@@ -383,7 +436,7 @@ export function cockatoo(scene, young = false, companion = false) {
     [0.246, -0.008, -0.006, 0.026, 0.026, 594, 1228, 593, 1224],
   ];
   for (const s of [-1, 1]) {
-    grid(closed, 31, 22, 0xf7f4ed, 0, (t, u) => {
+    function foldedSurface(t, u) {
       const [z, b, h, left, right, lx, ly, rx, ry] = section(folds, t),
         phi = 2 * PI * u,
         v = 0.5 + 0.5 * sin(phi);
@@ -397,9 +450,29 @@ export function cockatoo(scene, young = false, companion = false) {
         z,
         lx + (rx - lx) * v,
         ly + (ry - ly) * v,
-        1.06 + 0.17 * v - 0.1 * t,
+        1.01 + 0.13 * v - 0.1 * t,
       ];
-    });
+    }
+    grid(closed, 31, 22, 0xf7f4ed, .4375, foldedSurface);
+    // Stagger the rows on the actual folded wing. Taper the exposed
+    // tips behind their neighbours and bury each leading edge.
+    if (!companion) for (let row=0; row<4; row++) {
+      const n=7-row;
+      for (let j=0; j<n; j++) {
+        const start=.077+.091*row+.024*Math.sin(j*2.7+row);
+        const angle=-.136+.267*(j+.48*(row%2))/n;
+        grid(closed, 5, 3, 0xf5f2e8, .4375, (t,u) => {
+          const e=2*u-1;
+          const a=angle+.033*t+.024*e*Math.sqrt(1-t**4);
+          const q=foldedSurface(start+(.147+.022*row)*t,a);
+          const h=-.0012 + t*(.0046-.00056*row)+.0011*(1-e*e)*sin(PI*t);
+          q[0]+=s*h*cos(2*PI*a);
+          q[1]+=h*sin(2*PI*a);
+          q[5]*=.8+.22*t+.04*(1-e*e);
+          return q;
+        });
+      }
+    }
     for (let i = 0; i < 5; i++) {
       grid(closed, 9, 3, 0xf1eee4, 0, (t, u) => {
         const q = (2 * u - 1) * Math.pow(0.001 + sin(t * PI), 0.42);
@@ -441,11 +514,11 @@ export function cockatoo(scene, young = false, companion = false) {
     toes.name = 'Zygodactyl grip';
     limbs.push({leg,toes,x});
     grid(leg, 8, 10, 0xe2e0d6, 0, (t, u) => {
-      const r = 0.008 + 0.021 * Math.pow(t, 0.68),
+      const r = 0.008 + 0.022 * Math.pow(t, 0.76),
         b = 2 * PI * u;
       return [
         x + cos(b) * r,
-        0.04 + 0.064 * t,
+        0.038 + 0.066 * t + .003 * (1-t) * cos(4*b),
         0.014 - 0.018 * t + sin(b) * r,
         418 + sin(b) * 60,
         555 - 155 * t,
@@ -455,24 +528,15 @@ export function cockatoo(scene, young = false, companion = false) {
     line(
       leg,
       [
-        [x, 0.075, 0.008, 0.011],
-        [x, 0.055, 0.014, 0.009],
-        [x, 0.015, 0, 0.007],
+        [x, 0.068, 0.008, 0.011],
+        [x, 0.046, 0.011, 0.0084],
+        [x, 0.029, 0.0055, 0.0065],
+        [x, 0.015, 0, 0.0079],
         [x, 0.008, 0, 0.004],
       ],
-      0x736961,
-      9,
+      0x696164,
+      9, 3.375,
     );
-    for (let i = 0; !companion && i < 6; i++)
-      line(
-        leg,
-        [
-          [x - 0.006, 0.015 + i * 0.004, -0.005 + i * 0.001, 0.0004],
-          [x, 0.015 + i * 0.004, -0.007 + i * 0.001, 0.0012],
-          [x + 0.006, 0.015 + i * 0.004, -0.005 + i * 0.001, 0.0005],
-        ],
-        0x98938e,
-      );
     for (const h of [-1, 1])
       for (const f of [-1, 1]) {
         const d = h * 0.0098,
@@ -484,23 +548,12 @@ export function cockatoo(scene, young = false, companion = false) {
             x + d * (0.18 + 0.82 * t),
             0.009 - 0.024 * t * t,
             z * t,
-            0.0064 - 0.002 * t + 0.00105 * (k % 2),
+            0.00615 - 0.002 * t + 0.00091 * (k % 2),
           ]);
         }
-        line(toes, toe, 0x796f69, companion ? 4 : 7);
-        for (let i = 2; !companion && i < 12; i += 2) {
-          const [X, Y, Z, r] = toe[i];
-          line(
-            toes,
-            [
-              [X - r, Y + 0.001, Z, 0.00035],
-              [X, Y + r + 0.0003, Z, 0.0007],
-              [X + r, Y + 0.001, Z, 0.00035],
-            ],
-            0xe3cec0,
-            4,
-          );
-        }
+        // The scutes follow the bent toe instead of floating above its
+        // knuckles as separate bright hoops.
+        line(toes, toe, 0x696263, companion ? 4 : 8, 3.375);
         line(
           toes,
           [
@@ -510,8 +563,8 @@ export function cockatoo(scene, young = false, companion = false) {
             [x + d * 0.91, -0.037, z * 1.12, 0.0016],
             [x + d * 0.83, -0.042, z * 1.05, 0.0002],
           ],
-          0x241d18,
-          7,
+          0x2e2927,
+          7, 3.4375,
         );
       }
   }

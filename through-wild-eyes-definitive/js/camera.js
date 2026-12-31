@@ -83,7 +83,21 @@ class PerchView {
 
 export class CameraRig {
   constructor(camera, env) { this.cam = camera; this.env = env; this.mode = 'third'; this.yawOff = 0; this.pitch = 0.18; this.zoom = 1; this.pos = null; this.look = new V(); this.orbit = 0; this.reduced = false; }
-  set(mode) { const had = !!this.pos; this.mode = mode; this.yawOff = 0; if (had && (mode === 'third' || mode === 'photo')) this.blend = 0; else this.pos = null; }
+  set(mode) {
+    const had = !!this.pos;
+    if (mode === 'photo') {
+      this.photoFov = this.cam.fov;
+      this.photoZoom = this.zoom;
+    } else if (this.mode === 'photo' && this.closeUp) {
+      this.cam.fov = this.photoFov;
+      this.cam.updateProjectionMatrix();
+    }
+    this.closeUp = 0;
+    this.mode = mode;
+    this.yawOff = 0;
+    if (had && (mode === 'third' || mode === 'photo')) this.blend = 0;
+    else this.pos = null;
+  }
   update(dt, a, I) {
     const sp = a.species.camera, cam = this.cam, env = this.env, st = a.state;
     // Blending is for one subject. Carrying the previous chase position into
@@ -96,18 +110,42 @@ export class CameraRig {
     }
     // look input (drag / right stick) offsets the view; it eases back behind the animal while flying
     this.yawOff = wrap(this.yawOff - I.lookX * 0.0065); this.pitch = Math.max(-0.6, Math.min(1.25, this.pitch + I.lookY * 0.005));
-    this.zoom = Math.max(0.45, Math.min(4, this.zoom * I.zoom));
+    // Continue the normal pinch/wheel gesture with an optical zoom. Keep
+    // the orbit outside the wings and the extra zoom local to Photo mode.
+    const portrait = this.mode === 'photo' && a.model?.head &&
+      (a.species.id === 'cockatoo' || a.species.id === 'flyingfox');
+    if (portrait) {
+      this.photoZoom = Math.max(.09, Math.min(4, (this.photoZoom ?? this.zoom) * I.zoom));
+      const amount = Math.max(0, (.45 - this.photoZoom) / .36);
+      this.closeUp += (amount - this.closeUp) * (this.reduced ? 1 : damp(13, dt));
+      if (this.closeUp < .0001) this.closeUp = 0;
+    } else this.zoom = Math.max(0.45, Math.min(4, this.zoom * I.zoom));
     if ((st === 'fly' || st === 'approach') && !I.looking && this.mode !== 'photo') { this.yawOff *= 1 - damp(1.2, dt); this.pitch += (0.16 - this.pitch) * damp(0.8, dt); }
     if (a.watch && st === 'perch' && !I.looking && this.mode === 'third') this.pitch += (0.8 - this.pitch) * damp(0.9, dt);   // a watching kookaburra: the view tips down towards the ground it is watching
     const resting = st === 'perch' || st === 'hang' || st === 'ground' || st === 'climb' || st === 'swim', duck = a.species.id === 'duck';
     // Phase 9: after landing or taking off, ease the framing for 0.7 s instead of jumping to the new distance, height and heading
     if (this.wasRest !== undefined && resting !== this.wasRest && this.pos) this.easeT = 0.7; this.wasRest = resting; this.easeT = Math.max(0, (this.easeT || 0) - dt); const easing = this.easeT > 0;
-    const fovT = this.mode === 'first' ? sp.fov + firstPerson[a.species.id][0] : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' && !this.reduced ? Math.min(10, a.speed * 0.5) : 0);
-    cam.fov += (fovT - cam.fov) * damp(3, dt); cam.updateProjectionMatrix();
+    let fovT = this.mode === 'first' ? sp.fov + firstPerson[a.species.id][0] : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' && !this.reduced ? Math.min(10, a.speed * 0.5) : 0);
+    const close = portrait ? this.closeUp : 0;
+    if (close) {
+      // Frame the actual rig in metres, allowing for narrow portrait screens.
+      const span = a.species.id === 'cockatoo' ? .256 : .182;
+      const distance = (resting ? sp.near : sp.dist) * .45 * 1.2;
+      const field = 2 * Math.atan(span / (2 * distance * Math.min(1,cam.aspect)));
+      const minimum = Math.min(fovT, field * 180 / Math.PI);
+      fovT *= Math.pow(minimum / fovT, close);
+    }
+    cam.fov += (fovT - cam.fov) * (close ? 1 : damp(3, dt));
+    cam.updateProjectionMatrix();
     // eye/focus point: the hanging bat's head is below its feet
     const focus = this.look.copy(a.pos);
     this.wk = (this.wk || 0) + (((a.watch && st === 'perch' && this.mode === 'third') ? 1 : 0) - (this.wk || 0)) * damp(2, dt);   // watching kookaburra: frame the ground ahead too
     if (st === 'hang' || (st === 'approach' && a.flip > 0.5)) focus.y -= 0.22; else if (a.species.id === 'cockatoo') focus.y += resting ? 0.3 : 0.2; else if (duck) focus.y += st === 'swim' ? 0.16 : st === 'ground' ? 0.26 : 0.05; else if (a.species.id === 'ibis') focus.y += st === 'ground' || st === 'perch' ? 0.5 : 0.08; else if (a.species.id === 'possum') focus.y += st === 'climb' ? 0.25 : 0.16; else if (a.species.id === 'waterdragon') focus.y += st === 'climb' ? 0.15 : st === 'swim' ? 0.04 : 0.07; else if (a.species.id === 'kookaburra') focus.y += resting ? 0.2 : 0.04;
+    if (close) {
+      const target = this.headPoint ||= new V();
+      a.model.head.getWorldPosition(target);
+      focus.lerp(target, close * (2 - close));
+    }
     const checkPerch = this.mode === 'third' && (st === 'hang' || st === 'perch') && a.site && !a.hop && !a.site.hollow;
     if (checkPerch) (this.perchView ||= new PerchView()).aim.copy(focus);
     else if (this.perchView) this.perchView.site = null;
@@ -155,7 +193,8 @@ export class CameraRig {
       want = new V(a.pos.x + Math.sin(ang) * d, focus.y + d * (0.25 + 0.12 * Math.sin(this.orbit * 0.7) * mv), a.pos.z + Math.cos(ang) * d);
     } else {
       if (this.wk > 0.01) { focus.x -= Math.sin(a.yaw) * 0.8 * this.wk; focus.z -= Math.cos(a.yaw) * 0.8 * this.wk; focus.y -= 0.3 * this.wk; }   // looking down from above and behind: the bird low in the view, the ground ahead above it
-      const dT = (resting ? sp.near : st === 'approach' ? sp.dist + (sp.near - sp.dist) * a.flare : sp.dist) * this.zoom * (this.mode === 'photo' ? 1.2 : 1) * (1 + 0.6 * this.wk), p = this.pitch + (st === 'fly' ? -a.pitch * 0.35 : 0), hT = resting ? 0 : sp.height * 0.4;
+      const framing = portrait ? Math.max(.45, this.photoZoom) : this.zoom;
+      const dT = (resting ? sp.near : st === 'approach' ? sp.dist + (sp.near - sp.dist) * a.flare : sp.dist) * framing * (this.mode === 'photo' ? 1.2 : 1) * (1 + 0.6 * this.wk), p = this.pitch + (st === 'fly' ? -a.pitch * 0.35 : 0), hT = resting ? 0 : sp.height * 0.4;
       const k = damp(easing ? 3 : 30, dt); this.dSm = this.dSm === undefined || !this.pos ? dT : this.dSm + (dT - this.dSm) * k; this.hSm = this.hSm === undefined || !this.pos ? hT : this.hSm + (hT - this.hSm) * k; const d = this.dSm;
       want = new V(focus.x + Math.sin(yaw) * Math.cos(p) * d, focus.y + Math.sin(p) * d + this.hSm, focus.z + Math.cos(yaw) * Math.cos(p) * d);
     }
