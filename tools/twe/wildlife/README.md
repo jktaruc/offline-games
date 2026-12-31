@@ -1,6 +1,6 @@
 # Through Wild Eyes wildlife review
 
-Start with [the flying fox and cockatoo review](DUO.md) for the latest combined preview, measurements and open checks. See [the seven-animal camera and photo playtest](PLAYTEST.md) for the roster and earlier camera changes. The [previous visibility pass](VISIBILITY.md) covers distant birds and flying fox roosts. Earlier passes cover [foot placement and roost spacing](FOOTING.md) and the [branch grip study](GRIP.md). See also the [motion review](REALISM.md) and [anatomy and animation review](ANATOMY-POLISH.md). The [field review](FIELD-REVIEW.md) records the photographs and timed footage. The [seven-species pass](SPECIES-PASS.md) documents the earlier preview and lab.
+Start with [the flight review](FLIGHT.md) for the current controls, comparisons and open checks. The [flying fox and cockatoo review](DUO.md) covers the earlier rig and footing changes. See [the seven-animal camera and photo playtest](PLAYTEST.md) for the roster and earlier camera changes. The [previous visibility pass](VISIBILITY.md) covers distant birds and flying fox roosts. Earlier passes cover [foot placement and roost spacing](FOOTING.md) and the [branch grip study](GRIP.md). See also the [motion review](REALISM.md) and [anatomy and animation review](ANATOMY-POLISH.md). The [field review](FIELD-REVIEW.md) records the photographs and timed footage. The [seven-species pass](SPECIES-PASS.md) documents the earlier preview and lab.
 
 ## Original flying-fox benchmark
 

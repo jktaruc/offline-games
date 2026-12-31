@@ -9,8 +9,8 @@ const out = process.env.SHOTS;
 const url = process.env.LAB_URL || 'http://127.0.0.1:8771/lab/';
 const fps = 16;
 const transitions = {
-  flyingfox: ['Hang', 'Fly', 'Bank', 'Glide', 'Hang'],
-  cockatoo: ['Perch', 'Call', 'Sidle', 'Fly', 'Brake', 'Walk', 'Groom'],
+  flyingfox: ['Hang', 'Fly', 'Ascent', 'Bank', 'Dive', 'Glide', 'Brake', 'Hang'],
+  cockatoo: ['Perch', 'Call', 'Sidle', 'Fly', 'Ascent', 'Bank', 'Dive', 'Glide', 'Brake', 'Walk', 'Groom'],
   duck: ['Swim', 'Dabble', 'Walk', 'Fly', 'Brake', 'Swim'],
   ibis: ['Ground', 'Walk', 'Feed', 'Fly', 'Perch'],
   waterdragon: ['Ground', 'Run', 'Swim', 'Climb', 'Bask'],

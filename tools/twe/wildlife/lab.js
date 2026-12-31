@@ -17,8 +17,8 @@ const surfaces = [
 ];
 const menu = {flyingfox:'fig', cockatoo:'gumnut', duck:'weed', possum:'leaves', ibis:'grubs', waterdragon:'insects', kookaburra:'grubs'};
 const clips = {
-  flyingfox: 'Hang Feed Groom Rest Fly Glide Bank Dive Brake Crawl Climb',
-  cockatoo: 'Perch Sidle Hop Call Walk Feed Forage Groom Stretch Rest Fly Glide Bank Brake',
+  flyingfox: 'Hang Feed Groom Rest Fly Ascent Glide Bank Dive Brake Crawl Climb',
+  cockatoo: 'Perch Sidle Hop Call Walk Feed Forage Groom Stretch Rest Fly Ascent Glide Bank Dive Brake',
   duck: 'Swim Dabble Drink Groom Stretch Rest Walk Fly Glide Bank Brake',
   ibis: 'Ground Feed Groom Stretch Rest Walk Perch Fly Glide Bank Brake',
   possum: 'Ground Groom Stretch Rest Walk Run Climb Descend Branch Leap Feed Den',
@@ -237,7 +237,7 @@ const focus = new T.Vector3();
 function advance(dt) {
   const id = $('species').value,
     action = $('action').value;
-  const flying = ['Fly', 'Glide', 'Bank', 'Brake', 'Dive'].includes(action);
+  const flying = ['Fly', 'Ascent', 'Glide', 'Bank', 'Brake', 'Dive'].includes(action);
   const moving = ['Walk', 'Run', 'Crawl'].includes(action);
   const mode = action === 'Descend' ? 'climb' : action === 'Forage' ? 'ground' : flying
     ? action === 'Dive' && id === 'kookaburra'
@@ -261,7 +261,12 @@ function advance(dt) {
       : action === 'Run'
         ? SPECIES[id]?.ground.run
         : SPECIES[id]?.ground?.walk;
+  // Compare both rigs at the same representative airspeed. Keep the
+  // rendered pose independent of any park physics or moving camera.
+  const flight = flying && (id === 'cockatoo' || id === 'flyingfox') ? SPECIES[id].flight : null;
   const s = {
+    speed: !flight ? undefined : action === 'Dive' ? .8*flight.max
+      : action === 'Glide' ? flight.glide : action === 'Brake' ? flight.min : flight.cruise,
     dt,
     time,
     mode,
@@ -271,10 +276,10 @@ function advance(dt) {
       : null,
     first: false,
     rest: !flying,
-    flapping: action === 'Fly' || action === 'Bank',
+    flapping: action === 'Fly' || action === 'Ascent' || action === 'Bank',
     flare: action === 'Brake' ? 1 : 0,
     roll: action === 'Bank' ? 0.59 : 0,
-    pitch: action === 'Dive' ? -0.53 : 0,
+    pitch: action === 'Dive' ? -0.53 : action === 'Ascent' ? .32 : 0,
     spread: +flying,
     flip: 0,
     walk: moving ? speed || 0.3 : 0,
@@ -324,7 +329,7 @@ function fit(face = false) {
   bounds.getCenter(focus);
   const size = bounds.getSize(new T.Vector3());
   distance = 2.16 * Math.max(size.x, size.y, size.z);
-  if (!face && ['Fly', 'Bank', 'Glide', 'Dive', 'Brake'].includes($('action').value)) {
+  if (!face && ['Fly', 'Ascent', 'Bank', 'Glide', 'Dive', 'Brake'].includes($('action').value)) {
     distance = Math.max(distance, (SPECIES[$('species').value]?.size.span || 1) * 2.2);
     focus.y = 0;
   }

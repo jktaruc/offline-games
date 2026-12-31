@@ -1,8 +1,9 @@
-import { digits } from '../ronin-wildlife/grip.js?v=43b9870572';
-import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=43b9870572';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=43b9870572';
+import { Wingbeat } from '../ronin-wildlife/flight.js?v=70acc540dd';
+import { digits } from '../ronin-wildlife/grip.js?v=70acc540dd';
+import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=70acc540dd';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=70acc540dd';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=43b9870572';
+import { wildlifeMesh } from './coat.js?v=70acc540dd';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -549,23 +550,21 @@ export function cockatoo(scene, young = false, companion = false) {
   const neck = new T.Vector3(), hip = new T.Vector3();
   let brake=0, walking=0, gait=0;
   const jaw=head.getObjectByName('Lower mandible');
-  let crest = 0, display = 0, orient = 0, forage = 0, tuck = 1,
-    thrust = 0,
-    phase = 0;
+  const local = new Wingbeat('cockatoo', young);
+  let crest = 0, display = 0, orient = 0, forage = 0, tuck = 1, legFold = 0;
   function pose(dt, t, rest, flap, flare, bank, pitch, first, grounded = false, calling = 0, state = {}) {
     root.visible = !first;
     tuck = T.MathUtils.clamp(tuck + dt * (rest ? 3.8 : -4.6), 0, 1);
-    thrust = T.MathUtils.damp(thrust, flap ? 1 : 0, 10, dt);
     brake = T.MathUtils.damp(brake, rest ? 0 : flare, rest ? 14 : 9, dt);
     flare = brake;
     const pace = grounded ? (state.walk || 0) : 0;
     walking = T.MathUtils.damp(walking, Math.min(1,Math.abs(pace)*5), 15, dt);
     gait = (gait + dt * pace / .174) % 1;
-    // Load the downstroke. Flex and sweep the hand on recovery. The first
-    // extension starts with the wrist raised, independent of time on a perch.
-    if (rest && tuck === 1) phase = -2.45;
-    else phase += dt * (19.5 + 2.5 * flare - T.MathUtils.clamp(((state.speed||13.5)-13.5)*.28,-2,2)) * (young ? 1.09 : 1);
-    const stroke = phase + .18 * cos(phase);
+    const wing = state.wing || (rest
+      ? local.reset()
+      : local.advance(dt, flap, state.speed, bank, pitch, flare));
+    const stroke = wing.phase;
+    const thrust = wing.power * (1 - .34*wing.rush - .42*flare);
     const recover = Math.max(0,cos(stroke)) * thrust;
     const a = tuck * tuck * (3 - 2 * tuck),
       air = 1 - a,
@@ -627,13 +626,17 @@ export function cockatoo(scene, young = false, companion = false) {
     neck.set(0,.039,-.144).applyQuaternion(body.quaternion).add(body.position);
     head.position.lerp(neck,air);
     tail.rotation.z = -.22*bank*air;
-    tail.rotation.y = .12*bank*air;
-    const fan = Math.min(1, air*(.22 + .16*thrust + .17*Math.abs(bank) + .68*flare));
+    tail.rotation.y = (.12*bank + .11*wing.steer)*air;
+    const fan = Math.min(1, air*(.22 + .16*thrust + .17*Math.abs(bank) + .68*flare - .14*wing.rush));
     if (companion) tail.scale.x = 1 + fan;
     else {
       rectrices.morphTargetInfluences[0] = air*(.45*heave - .32*recover - .48*flare);
     }
-    const pull = air * (1 - flare);
+    // Reach before touchdown. Never retract the feet again when the
+    // controller clears its approach flag on the first perched frame.
+    const extend = T.MathUtils.smoothstep(Math.max(flare, state.flare || 0), .08, .88);
+    legFold = rest ? Math.min(air, legFold) : air * (1-extend);
+    const pull = legFold;
     hip.set(0,-.061,.09).applyQuaternion(body.quaternion).add(body.position);
     feet.position.set(0,0,0).lerp(hip,pull);
     feet.rotation.set(-pull*1.04+pitch*pull,0,bank*pull,'ZXY');
@@ -700,18 +703,24 @@ export function cockatoo(scene, young = false, companion = false) {
     if (!companion) rectrices.morphTargetInfluences[1] = Math.min(1,fan+.41*f.stretch);
     tail.rotation.x -= .2 * f.stretch;
     for (const { arm, hand, s } of wings) {
+      // The inside hand folds sooner and sweeps farther through the turn.
+      // Tuck both wrists and narrow the tail as the dive gathers speed.
+      const outside = s * air * (.55*bank + .45*wing.steer);
+      const sweep = wing.rush * air;
+      const lift = thrust * sin(stroke - .105*outside);
+      const foldWrist = recover * (1 - .29*outside);
       arm.rotation.set(
         -.065*heave - .084*recover + .16*flare,
-        -s * ((1 - opening) * 1.19 + .125*recover + .045*thrust - .106*flare),
-        s * (0.108 + stretch + 0.858 * heave + 0.12 * flare + 0.02 * sin(t * 3)) + 0.077 * bank,
+        -s * ((1 - opening) * 1.19 + .125*foldWrist + .045*thrust - .106*flare + .17*sweep - .065*outside),
+        s * (0.108 + stretch + (.858 + .06*outside) * air * lift + 0.12 * flare + 0.02 * sin(t * 3)) + 0.077 * bank,
         "YZX",
       );
       hand.rotation.set(
-        -.21*recover + .1*thrust*sin(stroke) + .14*flare,
-        -.04 - .44*recover + .09*heave,
-        -.095 + .42*thrust*sin(stroke-.92) - .38*recover + .17*flare,
+        -.22*foldWrist + .11*lift + .14*flare + .074*outside,
+        -.04 - .51*foldWrist + .09*heave - .38*sweep + .11*outside,
+        -.095 + .42*thrust*sin(stroke-.92-.14*outside) - .38*foldWrist + .17*flare,
       );
-      foldHand(arm,hand,opening,s,companion ? undefined : .13 + .79*thrust*sin(stroke-1.21) + .36*flare, (state.wind||0)*.18*cos(5*t+s));
+      foldHand(arm,hand,opening,s,companion ? undefined : .13 + .79*thrust*sin(stroke-1.21-.13*outside) + .36*flare + .11*outside, (state.wind||0)*.18*cos(5*t+s));
     }
     return heave;
   }

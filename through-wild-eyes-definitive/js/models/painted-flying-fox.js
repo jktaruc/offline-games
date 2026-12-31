@@ -1,6 +1,6 @@
-import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=43b9870572";
-import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=43b9870572";
-import { wildlifeMesh } from "./coat.js?v=43b9870572";
+import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=70acc540dd";
+import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=70acc540dd";
+import { wildlifeMesh } from "./coat.js?v=70acc540dd";
 // The skull is lofted along its long axis. The extra rings around the nose,
 // brow and jaws keep the profile and reveal a narrow snout in front view.
 function foxFace(kit, head, young, companion) {
@@ -309,16 +309,19 @@ function foxWing(kit, spine, s, companion) {
     const wrap = max(0, -brake), flare = max(0, brake);
     // The metacarpals trail the forearm on the upstroke. Change
     // incidence progressively towards the tips, unloading on recovery.
-    const recovery = stroke * max(0,cos(phase-.24));
+    const outside = s*bank;
+    const recovery = stroke * max(0,cos(phase-.24 + .15*outside));
     const twist = .012*stroke*cos(phase-.48) + .024*recovery - .012*flare;
-    const load = .007 + .012*stroke*max(0,-cos(phase)) + .006*flare;
-    const shoulder = 0.12 + 0.78 * beat + s * bank * 0.093 + 0.26 * flare;
+    // Expose more web on the outside of a turn and flatten both
+    // hands as airspeed builds. The thumb and wrist still share one arc.
+    const load = .007 + .014*stroke*max(0,-cos(phase)) + .007*flare + .004*outside - .006*dive;
+    const shoulder = .12 + (.78 + .044*outside)*beat + .094*outside + .26*flare;
     const hand = shoulder - 0.16 + .54 * stroke * sin(phase - 1.04) - .52 * recovery;
     const cx = cos(shoulder),
       cy = sin(shoulder),
       wx = cos(hand),
       wy = sin(hand);
-    const sweep = .43 * recovery + .26 * dive - .11 * flare;
+    const sweep = .49*recovery + .54*dive - .11*flare - .09*outside;
     // Rotation about the wrist preserves projected length on recovery.
     // Load acts between the ribs. The leading edge and digits stay attached.
     const cs = cos(sweep), ss = sin(sweep);

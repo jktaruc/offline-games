@@ -7,7 +7,8 @@ const [, , published, candidate, folder] = process.argv;
 assert(published && candidate && folder, 'Pass previous origin, candidate origin and output folder');
 fs.mkdirSync(folder, { recursive: true });
 // The combined preview currently exposes only these two player rigs.
-const ids = process.argv.includes('--featured')
+const airborne = process.argv.includes('--flight');
+const ids = airborne || process.argv.includes('--featured')
   ? ['flyingfox', 'cockatoo']
   : ['flyingfox', 'cockatoo', 'duck', 'ibis', 'possum', 'waterdragon', 'kookaburra'];
 (async () => {
@@ -70,13 +71,34 @@ const ids = process.argv.includes('--featured')
       const cdp = await ctx.newCDPSession(page);
       for (const id of ids) {
         const { camera, image } = await page.evaluate(
-          ({ id, match }) => {
+          ({ id, match, airborne }) => {
             g.setSpecies(id, { quiet: true });
             if (g.animal.species.id !== id) throw Error('Unavailable player rig: ' + id);
             g.placeAtStart(g.animal);
             g.rig.set('third');
             g.rig.pos = null;
-            g.step(5);
+            if (airborne) {
+              const a = g.animal;
+              if (!a.act('takeoff')) throw Error('Cannot launch ' + id);
+              a.pos.y += 28;
+              const anchor = a.pos.clone();
+              a.boost = a.vy = a.pitch = 0;
+              a.speed = a.F.cruise;
+              // Hold translation fixed for comparable camera and vegetation
+              // coverage. Run the actual flight step and wing poses each frame.
+              window.advanceSample = () => {
+                g.input.held.primary = true;
+                g.step(1);
+                if (a.state !== 'fly' || !a.flapping || !a.model.root.visible)
+                  throw Error('Lost powered flight ' + id);
+                a.model.root.position.copy(anchor);
+                a.pos.copy(anchor);
+              };
+              for (let j = 0; j < 20; j++) window.advanceSample();
+            } else {
+              window.advanceSample = () => g.step(1);
+              g.step(5);
+            }
             g.rig.update(0.04, g.animal, g.input.read());
             g.hud.update(0.12);
             const cam = g.camera;
@@ -103,7 +125,7 @@ const ids = process.argv.includes('--featured')
               image: g.renderer.domElement.toDataURL('image/png').split(',')[1],
             };
           },
-          { id, match: cameras[id] },
+          { id, match: cameras[id], airborne },
         );
         if (label === 'before') cameras[id] = camera;
         else assert.deepEqual(camera, cameras[id]);
@@ -123,7 +145,7 @@ const ids = process.argv.includes('--featured')
             await new Promise(requestAnimationFrame);
             if (i === 3 && query) gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
             const t = performance.now();
-            g.step(1);
+            window.advanceSample();
             window.pinView();
             g.frame();
             window.read();
@@ -141,6 +163,7 @@ const ids = process.argv.includes('--featured')
               glMs = gl.getQueryParameter(query, gl.QUERY_RESULT) / (times.length * 1e6);
             gl.deleteQuery(query);
           }
+          if (g.animal.flapping) g.input.held.primary = false;
           times.sort((a, b) => a - b);
           const { calls, triangles } = r.info.render;
           return {
@@ -161,7 +184,7 @@ const ids = process.argv.includes('--featured')
             ? ((end.cpuTime - start.cpuTime) * 1000) / (performance.now() - wall)
             : null;
         assert(sample.calls > 0 && !sample.error);
-        run.runs.push({ id, camera, cores, ...sample });
+        run.runs.push({ id, airborne, camera, cores, ...sample });
         fs.writeFileSync(folder + '/' + label + '.json', JSON.stringify(run, null, 2));
         console.log(id, sample.calls, sample.triangles, sample.medianMs, sample.heapMiB);
       }

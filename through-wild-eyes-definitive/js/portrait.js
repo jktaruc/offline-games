@@ -1,9 +1,9 @@
-import { exposure } from './ronin-wildlife/exposure.js?v=43b9870572';
-import { equipForaging } from './ronin-wildlife/forage.js?v=43b9870572';
+import { exposure } from './ronin-wildlife/exposure.js?v=70acc540dd';
+import { equipForaging } from './ronin-wildlife/forage.js?v=70acc540dd';
 // Hero rigs and the lower-detail companion share one local painted atlas.
-import { flyingFox } from './models/painted-flying-fox.js?v=43b9870572';
-import { cockatoo } from './models/painted-cockatoo.js?v=43b9870572';
-import { blackDuck } from './models/painted-duck.js?v=43b9870572';
+import { flyingFox } from './models/painted-flying-fox.js?v=70acc540dd';
+import { cockatoo } from './models/painted-cockatoo.js?v=70acc540dd';
+import { blackDuck } from './models/painted-duck.js?v=70acc540dd';
 
 export function portrait(scene, species) {
   const make = { flyingfox: flyingFox, cockatoo, duck: blackDuck }[species.id];

@@ -1,6 +1,7 @@
-import { observer } from './ronin-wildlife/stance.js?v=43b9870572';
-import { footSupport } from './ronin-wildlife/contact.js?v=43b9870572';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=43b9870572';
+import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=70acc540dd';
+import { observer } from './ronin-wildlife/stance.js?v=70acc540dd';
+import { footSupport } from './ronin-wildlife/contact.js?v=70acc540dd';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=70acc540dd';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -23,31 +24,38 @@ export { TREE_H, CROWN_R };
 
 /* ------------------------------------------------------------------ flight */
 export class FlightMotor {
-  constructor(cfg) { this.c = cfg; }
+  constructor(cfg, id) {
+    this.c = cfg;
+    this.wing = id === 'cockatoo' || id === 'flyingfox' ? new Wingbeat(id) : null;
+  }
   update(a, dt, I, env, o) {
     const F = a.F || this.c, x = clamp(I.x, -1, 1), y = clamp(I.y + (I.ascend ? 1 : 0) - (I.descend ? 1 : 0), -1, 1);
     a.boost = Math.max(0, a.boost - dt);
     const tired = o.meters && a.energy <= 0;
     a.flapping = (I.flap || a.boost > 0) && !(tired && a.boost <= 0 && Math.sin(a.t * 9) < 0.4);
     const thrust = tired ? 0.45 : 1;
-    // target speed and vertical speed: flapping climbs; gliding sinks slowly and can trade speed for height
-    let vT, vyT;
-    if (a.flapping) { vT = F.cruise * (0.85 + 0.15 * thrust) - Math.min(0, y) * F.dive * 0.6; vyT = y >= 0 ? F.climb * thrust * (0.22 + 0.78 * y) : y * F.dive; }
-    else { vT = F.glide - Math.min(0, y) * F.dive * 0.9; vyT = y >= 0 ? -F.sink + y * F.zoom * Math.max(0, a.speed - F.min) : -F.sink + y * F.dive; }
-    const spring = a.boost > 0 && a.swimM;                                  // a duck's springing take-off goes up first, then forward
-    if (spring) vT = Math.min(vT, F.min * 0.7);
-    const k = F.accel / F.inertia;
-    a.speed += (vT - a.speed) * damp(k * (a.speed > vT && !a.flapping ? 0.38 : 0.63), dt);
-    if (!a.flapping && a.vy > 0) a.speed -= a.vy * dt * 0.9;               // a glide climb costs airspeed
-    const stalled = !o.assist && a.speed < F.min;
-    if (stalled) vyT -= 3.2;
-    a.speed = clamp(a.speed, F.min * (o.assist ? 1 : 0.6) * (spring ? 0.4 : 1), F.max);
-    a.vy += (vyT - a.vy) * damp(2.4 / F.inertia, dt);
-    // banking turns; assisted flight levels the wings when the stick is centred
-    const rT = -x * F.bank * (I.analog ? 0.72 + 0.28 * Math.abs(x) : 1);
-    a.roll += (rT - a.roll) * damp((o.assist && Math.abs(x) < 0.05 ? 6 : 4.5) / F.inertia, dt);
-    a.yaw += (a.roll / F.bank) * F.turn * Math.sqrt(clamp(a.speed / F.cruise, 0.35, 1.4)) * dt;
-    a.pitch += (clamp(Math.atan2(a.vy, Math.max(1, a.speed)) * 0.85, -0.8, 0.6) + (stalled ? -0.3 : 0) - a.pitch) * damp(6, dt);
+    if (this.wing) {
+      flightStep(a, this.wing, F, dt, x, y, I.analog, o.assist, thrust);
+    } else {
+      // target speed and vertical speed: flapping climbs; gliding sinks slowly and can trade speed for height
+      let vT, vyT;
+      if (a.flapping) { vT = F.cruise * (0.85 + 0.15 * thrust) - Math.min(0, y) * F.dive * 0.6; vyT = y >= 0 ? F.climb * thrust * (0.22 + 0.78 * y) : y * F.dive; }
+      else { vT = F.glide - Math.min(0, y) * F.dive * 0.9; vyT = y >= 0 ? -F.sink + y * F.zoom * Math.max(0, a.speed - F.min) : -F.sink + y * F.dive; }
+      const spring = a.boost > 0 && a.swimM;                                  // a duck's springing take-off goes up first, then forward
+      if (spring) vT = Math.min(vT, F.min * 0.7);
+      const k = F.accel / F.inertia;
+      a.speed += (vT - a.speed) * damp(k * (a.speed > vT && !a.flapping ? 0.38 : 0.63), dt);
+      if (!a.flapping && a.vy > 0) a.speed -= a.vy * dt * 0.9;               // a glide climb costs airspeed
+      const stalled = !o.assist && a.speed < F.min;
+      if (stalled) vyT -= 3.2;
+      a.speed = clamp(a.speed, F.min * (o.assist ? 1 : 0.6) * (spring ? 0.4 : 1), F.max);
+      a.vy += (vyT - a.vy) * damp(2.4 / F.inertia, dt);
+      // banking turns; assisted flight levels the wings when the stick is centred
+      const rT = -x * F.bank * (I.analog ? 0.72 + 0.28 * Math.abs(x) : 1);
+      a.roll += (rT - a.roll) * damp((o.assist && Math.abs(x) < 0.05 ? 6 : 4.5) / F.inertia, dt);
+      a.yaw += (a.roll / F.bank) * F.turn * Math.sqrt(clamp(a.speed / F.cruise, 0.35, 1.4)) * dt;
+      a.pitch += (clamp(Math.atan2(a.vy, Math.max(1, a.speed)) * 0.85, -0.8, 0.6) + (stalled ? -0.3 : 0) - a.pitch) * damp(6, dt);
+    }
     // move (wind drifts the animal a little)
     const f = fwd(a.yaw, a._f || (a._f = new V())), prev = a._prev || (a._prev = new V()); prev.copy(a.pos);
     a.pos.x += (f.x * a.speed + env.wind.x * 0.6) * dt; a.pos.z += (f.z * a.speed + env.wind.z * 0.6) * dt; a.pos.y += a.vy * dt;
@@ -423,7 +431,7 @@ export class Animal {
     this.pos = new V(); this.yaw = 0; this.pitch = 0; this.roll = 0; this.speed = 0; this.vy = 0; this.t = 0; this.dist = 0;
     this.state = 'ground'; this.site = null; this.along = 0; this.faceYaw = 0; this.boost = 0; this.flapping = false; this.flare = 0; this.flip = 0;
     this.energy = 100; this.walk = 0; this.climbV = 0; this.hold = 0; this.events = []; this.call = 0; this.inLeaves = 0;
-    this.flight = new FlightMotor(species.flight); this.approachM = new ApproachMotor();
+    this.flight = new FlightMotor(species.flight, this.ai ? null : species.id); this.approachM = new ApproachMotor();
     const bc = species.perch || species.hang; this.branch = species.canopy ? new CanopyMotor({ ...bc, ...species.canopy }) : bc ? new BranchMotor(bc) : null;
     this.ground = new GroundMotor(species.ground); this.climbM = species.climb ? new ClimbMotor(species.climb) : null;
     this.swimM = species.swim ? new SwimMotor(species.swim) : null; this.paddle = 0; this.rushing = false;
@@ -643,6 +651,12 @@ export class Animal {
     else if (this.state === 'pounce') next = this.pounceM.update(this, dt, I, this.env, o);
     if (next === 'ground') { if (this.state === 'fly') { const g = this.groundSite(); if (g && g.distanceTo(this.pos) < 8) { this.act('ground'); next = null; } else { this.enter('ground'); next = null; } } else { this.enter('ground'); next = null; } }
     if (next) this.enter(next);
+    // Keep the same stroke through the scripted approach. Contact ends
+    // the cycle, so a new takeoff always begins with the same wind-up.
+    const wing = this.flight.wing;
+    if (wing && this.state === 'approach') {
+      wing.advance(dt, this.flapping, this.speed, this.roll, this.pitch, this.flare, this.F);
+    } else if (wing?.active && this.state !== 'fly') wing.reset();
   }
   // drive the model from the controller state
   // Phase 9: a quarter-second cross-fade of every joint when the animal changes between resting, flying, swimming, climbing
@@ -676,6 +690,7 @@ export class Animal {
   }
   animatePose(dt, firstPerson) {
     const m = this.model, sp = this.species.id;
+    const wing = this.flight.wing?.active ? this.flight.wing : null;
     const gazeTarget = this.lookYaw || (firstPerson || this.feedAnim ? 0 : observer(this));
     this.gaze = (this.gaze||0)+(gazeTarget-(this.gaze||0))*(1-Math.exp(-7*dt));
     const gaze=this.gaze;
@@ -696,7 +711,7 @@ export class Animal {
     if (sp === 'cockatoo') {
       const rest = this.state === 'perch' || this.state === 'ground';
       m.root.rotation.set(0, this.yaw, 0);
-      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, speed: this.speed, rest, step, hop:this.hop ? Math.sin(Math.PI*this.hop.t) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? gaze * 0.6 : 0 });
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, wing, speed: this.speed, rest, step, hop:this.hop ? Math.sin(Math.PI*this.hop.t) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? gaze * 0.6 : 0 });
     }
     if (sp === 'kookaburra') {
       const mode = this.state === 'perch' ? 'perch' : this.state === 'ground' ? 'ground' : this.state === 'pounce' ? 'dive' : 'fly';
@@ -733,7 +748,7 @@ export class Animal {
     m.root.rotation.set(0, this.yaw, 0);
     if (mode === 'fly' && this.state !== 'approach') m.root.position.y += 0.0;
     return m.pose({
-      dt, time: this.t, mode, speed: this.speed, flare: this.flare,
+      dt, time: this.t, mode, wing, speed: this.speed, flare: this.flare,
       wind: this.ai ? 0 : Math.hypot(this.env.wind?.x || 0, this.env.wind?.z || 0),
       contact: mode === 'hang' ? contact : null, step,
       flapping: this.flapping, spread: this.state === 'fly' || this.state === 'approach' ? 1 : 0,
