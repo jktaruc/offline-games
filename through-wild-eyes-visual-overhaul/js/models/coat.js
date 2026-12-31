@@ -15,6 +15,7 @@ function animalMaterial(scene) {
     ready: { value: 0 },
     furDrift: { value: 0 },
     rainFilm: { value: 0 },
+    moonRim: { value: 0 },
     pin: { value: 0 },
     colonyTime: { value: 0 },
     sunDirection: { value: new T.Vector3(63, 78, -40) },
@@ -107,7 +108,7 @@ function animalMaterial(scene) {
     fragmentShader: `
     varying vec3 n,v,paint,info,crown,localPoint;
     varying vec2 coord;
-    uniform float skyPhase,ready,directLight,rainFilm,pin;
+    uniform float skyPhase,ready,directLight,rainFilm,pin,moonRim;
     uniform vec3 sunDirection;
     uniform sampler2D atlas;
     // A small, stable colour variation along a hair or a feather barb.
@@ -153,7 +154,7 @@ function animalMaterial(scene) {
       }
       vec3 photo=texture2D(atlas,st).rgb;
       if(crown.z>0.) photo=mix(photo,texture2D(atlas,crown.xy).rgb,crown.z*.91);
-      float useMap=ready*info.x;
+      float useMap=ready*min(1.,info.x);
       vec3 base=mix(paint,photo*photo, useMap)*info.y;
       float kind=info.z;
       vec3 P=localPoint;
@@ -413,6 +414,25 @@ function animalMaterial(scene) {
         result*=1.-.26*dusk*membrane;
         result+=mix(vec3(.054,.075,.135)*night,vec3(.084,.041,.019),dusk)
           *(.24+.76*skyLight)*(.05+.95*edge)*(1.-.84*membrane);
+        // Keep reflected moonlight on the flying player. Normal incidence
+        // alone loses the outline of a stretched, nearly planar membrane.
+        float moon=moonRim*smoothstep(.28,1.55,skyPhase);
+        if(moon>0.){
+          float rim=.012+edge*edge*(.38+.62*skyLight);
+          if(membrane>.5){
+            float chord=info.x-1.;
+            float lead=1.-smoothstep(.0,.22,chord);
+            float hem=smoothstep(.82,1.,chord);
+            float panel=smoothstep(.18,.37,info.y);
+            rim=.016+.056*skyLight*panel+.053*edge+.54*lead+.26*hem;
+          }
+          result+=vec3(.20,.345,.515)*moon*rim;
+        }
+      }
+      // A muted reflection on the forearm and long digits joins the web
+      // highlight as the wrist rolls over. The toes and muzzle stay dark.
+      if(abs(kind-3.)<.01 && moonRim>0. && abs(P.x)>.055){
+        result+=vec3(.16,.25,.38)*moonRim*smoothstep(.28,1.55,skyPhase)*(.16+.58*sky*sky);
       }
       if(abs(kind-3.125)<.02){
         // The pad retains a narrow moist highlight between nostrils.
@@ -469,7 +489,9 @@ export function wildlifeMesh(scene) {
         const [x, y, z, u, v, shade = 1] = at(i / rows, j / cols, i, j);
         a.xyz.push(x, y, z);
         a.uv.push((u || 0) / 1254, 1 - (v || 0) / 1254);
-        a.info.push(u == null ? 0 : 1, shade, kind);
+        // The web is fully mapped. Pack its leading-to-trailing coordinate
+        // above the atlas flag so the highlight follows the deforming skin.
+        a.info.push(u == null ? 0 : kind === 2 ? 1 + j / cols : 1, shade, kind);
         a.tint.push(rgb.r, rgb.g, rgb.b);
         const k = start + i * (cols + 1) + j;
         if (i && j) a.index.push(k - cols - 2, k - 1, k, k - cols - 2, k, k - cols - 1);

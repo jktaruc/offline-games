@@ -115,6 +115,32 @@ body.updown:not(.lefty) #acts>#bDown{right:52px}
  #obj{max-width:calc(100vw - 148px)}
  .nd{letter-spacing:-.2px}
 }
+/* A small instrument cluster in flight. Keep Menu at the outer corner,
+   the five buttons at least 44px wide, and the full needs/warning display. */
+body.flightHud #topR{
+ display:grid;grid-template-columns:repeat(3,48px);gap:4px;
+ align-items:center;opacity:.76;transition:opacity .16s
+}
+body.flightHud #topR>.tb{display:contents}
+body.flightHud #topR .sb{width:100%;padding-inline:1px;font-size:clamp(11px,calc(11px*var(--ts,1)),13px)}
+body.flightHud #mapWrap{grid-column:1;grid-row:2;padding:1px;justify-self:center}
+body.flightHud #mini{width:44px;height:44px}
+body.flightHud #topR:focus-within,body.flightHud #topR:active{opacity:1}
+@media(hover:hover){body.flightHud #topR:hover{opacity:1}}
+body.flightHud #status{min-width:0;padding:5px 8px;background:#0c2029ce}
+body.flightHud:not(.wildImmersive) #status :is(#spName,#place,#clock){display:none}
+body.flightHud #spInfo{opacity:1}
+@media(orientation:portrait),(min-height:501px){
+ body.flightHud #status,body.flightHud #obj{max-width:min(330px,calc(100vw - 180px))}
+}
+@media(max-width:409px),(max-width:660px) and (max-height:500px){
+ body.flightHud #needs{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:360px){
+ body.flightHud #topR{grid-template-columns:repeat(3,44px)}
+ body.flightHud #mapWrap{padding:0;border:0}
+ body.flightHud #status,body.flightHud #obj{max-width:calc(100vw - 168px)}
+}
 `;
   document.head.appendChild(style);
   window.addEventListener('resize',placeFlightNotice);

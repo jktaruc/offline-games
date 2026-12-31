@@ -1,5 +1,5 @@
-import { random } from './field.js?v=3aaffb7f0e';
-import { texture, leaflet } from './foliage.js?v=3aaffb7f0e';
+import { random } from './field.js?v=12976e29d6';
+import { texture, leaflet } from './foliage.js?v=12976e29d6';
 
 // Seamless, fine-scale dry stems and leaf fragments. Modulate the existing
 // soils with this detail instead of replacing the park's terrain blend.
@@ -7,6 +7,20 @@ function thatch(c) {
   const r = random(3707);
   c.fillStyle = '#888774';
   c.fillRect(0, 0, 512, 512);
+  // Pool dry and fresh growth in soft, seamless patches. These survive
+  // minification so scale and parallax remain readable above the grass.
+  for (let i = 0; i < 110; i++) {
+    const x = r() * 512, y = r() * 512, radius = 18 + 43 * r();
+    const tint = r() < .47 ? '#b9aa75' : '#546e46';
+    for (const u of [x - 512, x, x + 512]) for (const v of [y - 512, y, y + 512]) {
+      if (u < -radius || u > 512 + radius || v < -radius || v > 512 + radius) continue;
+      const spot = c.createRadialGradient(u, v, 0, u, v, radius);
+      spot.addColorStop(0, tint + 'a8');
+      spot.addColorStop(1, tint + '00');
+      c.fillStyle = spot;
+      c.fillRect(u - radius, v - radius, radius * 2, radius * 2);
+    }
+  }
   for (let i = 0; i < 11500; i++) {
     const x = r() * 512,
       y = r() * 512,
@@ -31,9 +45,11 @@ function thatch(c) {
 }
 
 export function groundLight(T, map, materials, profile, wind) {
-  // Red channel only. Use the CPU shade buffer directly, no extra RGBA atlas.
-  const shade = new T.DataTexture(map.shade, map.width, map.height, T.RedFormat);
-  shade.magFilter = shade.minFilter = T.LinearFilter;
+  // Reuse the habitat buffer and one sampler for both shade and paths.
+  const shade = new T.DataTexture(map.ground, map.width, map.height, T.RGFormat);
+  shade.magFilter = T.LinearFilter;
+  shade.minFilter = T.LinearMipmapLinearFilter;
+  shade.generateMipmaps = true;
   shade.needsUpdate = true;
   const det = texture(T, profile.card, thatch);
   det.wrapS = det.wrapT = T.RepeatWrapping;
@@ -81,14 +97,22 @@ export function groundLight(T, map, materials, profile, wind) {
           float across=dot(dAnimal,vec2(rvAxis.y,-rvAxis.x));
           float falloff=clamp(1.-dot(dAnimal,dAnimal)-1.6*across*across,0.,1.);
           diffuseColor.rgb*=1.-rvShadow.w*falloff*falloff;
-          float cover=texture2D(rvShade,(localGround-rvArea.xy)*rvArea.zw).r;
-          float meadow=${fine ? '1.-max(SPL.r,max(SPL.g,SPL.b))' : '0.46'};
+          vec2 habitat=texture2D(rvShade,(localGround-rvArea.xy)*rvArea.zw).rg;
+          float cover=habitat.r;
+          float path=habitat.g*${fine ? '(1.-max(SPL.g,SPL.b))' : '1.'};
+          float meadow=${fine ? '1.-max(SPL.r,max(SPL.g,SPL.b))' : '.65'}*(1.-path);
           vec3 stems=texture2D(${tex},localGround*.32).rgb;
-          float pool=${profile.simple ? 'stems.g' : 'texture2D(' + tex + ',localGround.yx*.019+vec2(.00023*rvTime,0.)).g'};
-          float sunGap=smoothstep(.18,.31,pool);
-          float wear=${profile.simple ? '.62' : 'smoothstep(.1,.32,texture2D(' + tex + ',localGround*.005).r)'};
+          float patchTone=${fine ? 'MAC' : 'texture2D(det,localGround.yx*.024).r*2.'};
+          float pool=${profile.simple ? 'stems.g+.24*(patchTone-.46)' : 'texture2D(' + tex + ',localGround.yx*.019+vec2(.00023*rvTime,0.)).g'};
+          float sunGap=smoothstep(.15,.33,pool);
+          float wear=smoothstep(.29,.64,patchTone);
           diffuseColor.rgb*=mix(vec3(1.),vec3(.48)+stems*2.34,meadow);
-          diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.,.91,.8),vec3(.79,1.22,.81),wear),meadow*(1.-.55*cover));
+          diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.08,.93,.8),vec3(.78,1.14,.91),wear),meadow*(1.-.55*cover));
+          // Muted sandstone and warm scuffed verges on both terrain grids.
+          float centre=smoothstep(.17,.83,path);
+          vec3 gravel=vec3(.44,.346,.225)*(.73+.77*stems.g+.18*patchTone);
+          diffuseColor.rgb=mix(diffuseColor.rgb,gravel,path*(.29+.26*centre));
+          diffuseColor.rgb*=1.-.24*path*(1.-centre);
           diffuseColor.rgb*=mix(vec3(1.),vec3(1.04,.78,.67),cover*meadow);
           diffuseColor.rgb*=1.-cover*(.63-.43*sunGap);
           diffuseColor.rgb*=1.-.33*smoothstep(.78,1.,cover);

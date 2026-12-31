@@ -1,9 +1,9 @@
-import { Wingbeat } from '../ronin-wildlife/flight.js?v=3aaffb7f0e';
-import { digits } from '../ronin-wildlife/grip.js?v=3aaffb7f0e';
-import { coverts, foldHand, foldParrot, attention } from '../ronin-wildlife/anatomy.js?v=3aaffb7f0e';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=3aaffb7f0e';
+import { Wingbeat } from '../ronin-wildlife/flight.js?v=12976e29d6';
+import { digits } from '../ronin-wildlife/grip.js?v=12976e29d6';
+import { coverts, foldHand, foldParrot, attention } from '../ronin-wildlife/anatomy.js?v=12976e29d6';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=12976e29d6';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=3aaffb7f0e';
+import { wildlifeMesh } from './coat.js?v=12976e29d6';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -205,26 +205,27 @@ function parrotFan(kit, arm, hand, low, fine) {
     grid(b, low ? 6 : primaryRows, low ? 2 : primaryCols, 0xf3f3ed, .375, (f, u) => {
       const t = 1 - (1 - f) ** 1.4;
       const e = 1 - 2 * u, bow = sin(PI * t);
-      const notch = kind === 1 && i > 3 ? (.19+.018*i+.08*e) * kit.T.MathUtils.smoothstep(t,.61,.86) : 0;
-      const taper = Math.sqrt(Math.max(0, 1 - Math.pow(t, kind === 1 ? 8 : 5)));
-      const d = width * (e + (kind === 1 ? .2 : .065)) * (.61 + .49 * sin(2.16*t) - notch) * taper;
-      const curve = d + (kind === 1 ? .008 : .004) * bow;
+      // Keep the broad webs overlapped until the very end of the hand.
+      // A deep notch produces needle-like tips when foreshortened from aft.
+      const notch = kind === 1 && i > 3 ? (.046+.011*i+.045*e) * kit.T.MathUtils.smoothstep(t,.75,.93) : 0;
+      const taper = Math.sqrt(Math.max(0, 1 - Math.pow(t, kind === 1 ? 12 : 8)));
+      const d = width * (e + (kind === 1 ? .14 : .055)) * (.63 + .46 * sin(2.02*t) - notch) * taper;
+      const curve = d + (kind === 1 ? .012 : .006) * bow;
       const U = 387 + 184 * t + 15 * e;
       const W = 987 + 195 * t - 13 * e;
       // Raised rachis, tucked leading web and shadow under the overlap.
       return [
         x + (X - x) * t + sx * curve,
-        y + (Y - y) * t + bow * (.011 - .003 * e * e) + d * .085 + (u === .5 ? .00075 * taper : 0),
+        y + (Y - y) * t + bow * (.017 - .0018 * e * e) + d * .062 + (u === .5 ? .00045 * taper : 0),
         z + (Z - z) * t + sz * curve,
         U, W,
-        (.85 + .22 * t + .022 * (i % 3)) * 1.12 *
-          (1 - .14 * e * e + (u === .5 ? .05 : 0)),
+        (.94 + .24 * t + .016 * sin(3.7*i)) * (1 - .065 * e * e),
       ];
     });
   }
   const tips = [
-    [.123, .164], [.157, .155], [.19, .14], [.222, .119], [.252, .091],
-    [.277, .057], [.292, .019], [.284, -.021], [.263, -.059], [.222, -.092],
+    [.119, .193], [.157, .184], [.196, .168], [.23, .146], [.258, .116],
+    [.282, .079], [.297, .036], [.291, -.009], [.268, -.054], [.228, -.091],
   ];
   for (let i = 0; i < tips.length; i++) {
     const [x, z] = tips[i];
@@ -234,9 +235,9 @@ function parrotFan(kit, arm, hand, low, fine) {
       0.014,
       0.034 - 0.008 * i,
       x,
-      -0.032 + 0.0025 * i,
+      -0.045 + 0.004 * i,
       z,
-      0.033 - 0.00128 * i,
+      0.036 - 0.00057 * i,
       1,
       i,
     );
@@ -249,9 +250,9 @@ function parrotFan(kit, arm, hand, low, fine) {
       0.012,
       -0.015 - 0.028 * u,
       -0.006 + u * 0.304,
-      -0.016 - 0.002 * u,
-      0.154 + 0.025 * sin(u * PI),
-      0.029,
+      -0.022 - 0.014 * u + 0.0018 * sin(i * 4),
+      0.177 + 0.024 * sin(u * PI) + 0.003 * sin(i * 2.8),
+      0.032,
       0,
       i,
     );
@@ -262,9 +263,9 @@ function parrotFan(kit, arm, hand, low, fine) {
     // the wrist. The old uncapped cylinders left a gap during recovery.
     const edge = out ? [
       [-.043,.008,.001,-.018,.001],
-      [-.012,.011,.024,-.019,.074],
-      [.038,.014,.026,-.026,.091],
-      [.096,.014,.021,-.042,.077],
+      [-.012,.011,.024,-.011,.082],
+      [.038,.014,.027,-.017,.099],
+      [.096,.014,.022,-.032,.087],
       [.159,.008,.015,-.053,.047],
       [.211,.003,.002,-.060,.004],
     ] : [
@@ -285,49 +286,38 @@ function parrotFan(kit, arm, hand, low, fine) {
         1.1 - .09*c*c,
       ];
     });
-    // Build each covert on the same tapered leading edge as the wing.
-    // Keep the quills under the skin. The outer row rides over the next
-    // row, then the long greater coverts meet the flight feathers.
-    function shingle(row, count, ventral) {
+    // One softly scalloped layer of greater coverts on each face. Follow
+    // the shoulder's curvature into the long vanes, with staggered tips
+    // so the shadow doesn't form a straight band across the wing.
+    function cover(ventral) {
+      const count = low ? 6 : out ? 9 : 10;
       for (let i=0; i<count; i++) {
-        const phase=3.87*i+row*1.74;
-        const station=(i+.42+.23*(row%2))/count;
-        const start=out ? .128+.62*station : .113+.653*station;
-        const width=(out ? .56 : .62)/count;
-        const sweep=(out ? .146 : .06+.049*station)+.012*sin(phase);
-        const reach=row===0 ? 1 : row===1 ? .47 : .16;
-        grid(b,fine ? 7 : 4,fine ? 4 : 2,0xf6f5f0,ventral && row===0 ? .3125 : .21875,(f,u)=>{
-          const t=1-(1-f)**1.65;
+        const phase=3.87*i+(out ? 1.74 : 0);
+        const station=(i+.5+.075*sin(phase))/count;
+        const start=out ? .128+.61*station : .113+.66*station;
+        const width=(out ? .62 : .65)/count;
+        const sweep=(out ? .13 : .033+.089*station)+.012*sin(phase);
+        grid(b,fine ? 8 : 4, fine ? 6 : low ? 2 : 3, 0xf6f5f0, ventral ? .3125 : .21875,(f,u)=>{
+          const t=1-(1-f)**1.45;
           const e=2*u-1;
-          const outer=t*t;
-          const dx=width*e*Math.sqrt(1-t**6);
+          const dx=width*e*Math.sqrt(1-t**4);
           const at=start+sweep*t+dx;
           const [x,y,h,z,w]=kit.section(edge,at);
-          const a=-1.37+(1.71-.29*row)*t+(.74-.28*row);
+          const a=-.57+1.68*t;
           const c=sin(a), top=ventral?-1:1;
-          const end=.029*reach*(out ? 1-.86*station : 1);
-          const raised=.0016*(1-e*e)*sin(PI*t)+.00045*cos(phase);
-          const lift=-.0025+.0058*t+.002*row*t+raised;
-          const height=h*cos(a)*(1-.35*c);
-          const depth=outer*t*end;
-          const mantle=y+top*(height+lift)-.011*c*c;
-          const tip=ventral ? -.012 : .007;
+          const depth=t*t*t*(.042+.007*sin(phase))*(out ? 1-.86*station : 1);
+          const lift=-.002+.004*t+.0012*(1-e*e)*sin(PI*t);
+          const mantle=y+top*(h*cos(a)*(1-.35*c)+lift)-.011*c*c;
           return [
-            x+.007*outer, mantle+(tip-mantle)*reach*outer*t*.73,
-            z+w*c+depth+.0024*outer*sin(phase),
-            82+213*station+54*t+17*e, 748+73*station+118*t-35*row-10*e,
-            (.72+.31*t+.061*(1-e*e)+.027*cos(phase))*(ventral?1.04:1),
+            x, mantle-depth*(ventral ? .15 : .39), z+w*c+depth,
+            55+220*at+43*t, 736+60*c+117*at+37*t,
+            1.046+.048*t-.044*e*e+.014*cos(phase),
           ];
         });
       }
     }
-    shingle(0,low?7:11,true);
-    shingle(0,low?7:11,false);
-    if (fine) {
-      shingle(1,13,false);
-      shingle(2,16,false);
-      shingle(1,12,true);
-    } else if (!low) shingle(1,10,false);
+    cover(true);
+    cover(false);
   }
 }
 // Sparse observations from the user's 30 fps clip. The offsets are in
@@ -995,17 +985,20 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
       const sweep = wing.rush * air;
       const lift = thrust * sin(stroke - .105*outside);
       const foldWrist = Math.max(0,cos(stroke-.21))*thrust*(1-.29*outside);
+      // In a glide the elbow stays high and the outer fan relaxes below
+      // it. Ease out of this shallow arch as the next stroke takes over.
+      const glide = air*(1-thrust)*(1-.65*sweep);
       const camber = air*(.032*sin(stroke-.52)*thrust+.064*flare-.019*sweep);
       arm.rotation.set(
-        -.065*heave - .084*recover + .16*flare,
+        .042*glide - .065*heave - .084*recover + .16*flare,
         -s * ((1 - spread) * 1.19 + .125*foldWrist + .045*thrust - .106*flare + .17*sweep - .065*outside),
-        s * (0.108 + stretch + up + (.858 + .06*outside) * air * lift + 0.12 * flare + 0.02 * sin(t * 3)) + 0.077 * bank,
+        s * (0.108 + .108*glide + stretch + up + (.858 + .06*outside) * air * lift + 0.12 * flare + 0.02 * sin(t * 3)) + 0.077 * bank,
         "YZX",
       );
       hand.rotation.set(
         -.22*foldWrist + .11*lift + .14*flare + .074*outside + camber,
         -.04 - .51*foldWrist + .09*heave - .38*sweep + .11*outside,
-        -.095 + .42*thrust*sin(stroke-.92-.14*outside) - .38*foldWrist + .17*flare,
+        -.095 - .205*glide + .44*thrust*sin(stroke-1.06-.14*outside) - .38*foldWrist + .17*flare,
       );
       if(companion) foldHand(arm,hand,spread,s);
       else foldParrot(arm,hand,spread,s,

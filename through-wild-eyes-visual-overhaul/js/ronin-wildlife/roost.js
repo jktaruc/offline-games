@@ -1,7 +1,7 @@
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from '../models/painted-flying-fox.js?v=3aaffb7f0e';
+import { flyingFox } from '../models/painted-flying-fox.js?v=12976e29d6';
 
-import { branchSampler } from './bark.js?v=3aaffb7f0e';
+import { branchSampler } from './bark.js?v=12976e29d6';
 
 // Use an index per camp, never shared between quality levels. Two nearby
 // perch indices can describe the same wood, even on different branches.
@@ -134,14 +134,45 @@ export function roostDetail(scene, far, count, budget) {
     eligible.sort((a, b) => distances[a] - distances[b]);
     marked.fill(0);
     for (let k = 0; k < Math.min(eligible.length, budget); k++) marked[eligible[k]] = 1;
+    if (!frustum) pack();
+  }
+
+  // The near batch can straddle the camera. A single bounding sphere
+  // would still send every detailed sleeper behind the lens to the GPU.
+  // Keep the full membership and grip order for simulation and LOD.
+  let frustum, clip, bounds;
+  const shown = new Uint8Array(count);
+  let lastCount = -1;
+  function cull(camera) {
+    if (!far.visible || previous < 0) return;
+    if (!frustum) {
+      frustum = new T.Frustum();
+      clip = new T.Matrix4();
+      // Centred at the toes, with room for 1.15x scale and swaying.
+      bounds = new T.Sphere(new T.Vector3(), .8);
+    }
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    pack();
+  }
+  function pack() {
+    let changed = lastCount !== previous;
+    for (let i = 0; i < previous; i++) {
+      if (frustum) bounds.center.fromArray(rest, i * 16 + 12);
+      const batch = frustum && !frustum.intersectsSphere(bounds) ? 0 : marked[i] + 1;
+      if (batch !== shown[i]) { shown[i] = batch; changed = true; }
+    }
+    if (!changed) return;
+    lastCount = previous;
     far.count = near.count = 0;
-    for (let i = 0; i < active; i++) {
+    for (let i = 0; i < previous; i++) {
+      if (!shown[i]) continue;
       const mesh = marked[i] ? near : far;
-      mesh.instanceMatrix.array.set(rest.subarray(i * 16, i * 16 + 16), mesh.count++ * 16);
+      const dest = mesh.count++ * 16;
+      for (let k = 0; k < 16; k++) mesh.instanceMatrix.array[dest + k] = rest[i * 16 + k];
     }
     far.instanceMatrix.needsUpdate = near.instanceMatrix.needsUpdate = true;
   }
   far.computeBoundingSphere(); // conservative union of every possible subset
   far.boundingSphere.radius += 0.1;
-  return { near, update };
+  return { near, update, cull };
 }

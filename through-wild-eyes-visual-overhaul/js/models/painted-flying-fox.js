@@ -1,6 +1,6 @@
-import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=3aaffb7f0e";
-import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=3aaffb7f0e";
-import { wildlifeMesh } from "./coat.js?v=3aaffb7f0e";
+import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=12976e29d6";
+import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=12976e29d6";
+import { wildlifeMesh } from "./coat.js?v=12976e29d6";
 // The skull is lofted along its long axis. The extra rings around the nose,
 // brow and jaws keep the profile and reveal a narrow snout in front view.
 function foxFace(kit, head, young, companion, fine) {
@@ -372,6 +372,13 @@ function foxWing(kit, spine, s, companion, fine) {
   for (let j=0; j<count; j++) {
     const u=data[10*j+8], t=data[10*j+9];
     const rib=Math.abs(sin(4*PI*u));
+    // Bow the leading edge into the light and deepen the trailing web
+    // between the long fingers. Bake this into the open shape of both
+    // the membrane and the bones, leaving the folded pleats and UVs intact.
+    // Zero at the shoulder, ankle and last fingertip.
+    const span=sin(PI*u);
+    data[10*j+1]+=span*(.022*(1-t)+.012*sin(PI*t)-(.048-.014*rib)*t*t);
+    data[10*j+2]+=span*.045*t;
     panel[j]=(s>0 ? 4 : 0)+min(3,Math.floor(4*u));
     sail[j]=sin(PI*t)*rib;
     pressureWeight[j]=sail[j]*(1.16-.48*t);
@@ -440,9 +447,12 @@ function foxWing(kit, spine, s, companion, fine) {
     const twist = .012*stroke*cos(phase-.48) + .024*recovery - .012*flare;
     // Expose more web on the outside of a turn and flatten both
     // hands as airspeed builds. The thumb and wrist still share one arc.
-    const load = .007 + .014*stroke*max(0,-cos(phase)) + .007*flare + .004*outside - .006*dive;
-    const shoulder = .12 + (.78 + .044*outside)*beat + .094*outside + .26*flare;
-    const hand = shoulder - 0.16 + .54 * stroke * sin(phase - 1.04) - .52 * recovery;
+    const load = .011 + .018*stroke*max(0,-cos(phase)) + .007*flare + .004*outside - .009*dive;
+    // Lift the wrist, then let the outboard fingers follow the shoulder.
+    // Relax into a shallow arc once the power stroke has faded.
+    const glide = (1-stroke)*(1-.7*dive);
+    const shoulder = .12 + .086*glide + (.78 + .044*outside)*beat + .094*outside + .26*flare;
+    const hand = shoulder - .16 - .154*glide + .59 * stroke * sin(phase - 1.17) - .49 * recovery;
     const cx = cos(shoulder),
       cy = sin(shoulder),
       wx = cos(hand),
@@ -608,9 +618,12 @@ export function flyingFox(scene, young = false, companion = false, fine = !compa
   head.scale.z /= 0.84;
   const express = faceControls(head, lids, spine, kit.material, companion);
   const motion = foxMotion(root, spine, head, young, express, (state, claws) => {
+    // The fold channel drives takeoff, landing and recorded tour poses.
+    // Companions use the shared coat without a player exposure.
+    if (model.exposure) model.exposure.moonRim.value = 1 - state[4];
     for (const wing of wings) wing.flex(state, claws);
   });
-  return {
+  const model = {
     root,
     head,
     spine,
@@ -619,6 +632,7 @@ export function flyingFox(scene, young = false, companion = false, fine = !compa
       for (const w of wings) w.joints(pts);
     },
   };
+  return model;
 }
 
 // Sparse weights keep the pinnae, cheeks and jaw in the original head draw.

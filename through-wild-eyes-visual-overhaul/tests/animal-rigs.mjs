@@ -117,6 +117,45 @@ for(const id of ids) {
     assert.ok(p.array.every((x,i)=>Math.abs(x-ref[i])<.00001));
   });
 }
+test('Moonlight follows the player’s wing fold, including tour replay, without lighting the colony',()=>{
+  const colony=companionFox(scene);
+  const wing=m=>m.root.getObjectByName('patagium').material.uniforms.moonRim;
+  for(const skin of [null,skins]){
+    const fox=portrait(scene,{id:'flyingfox'},skin);
+    frames(fox,'hang');
+    assert.equal(wing(fox).value,0);
+    frames(fox,'fly');
+    assert.equal(wing(fox).value,1);
+    assert.equal(wing(colony).value,0);
+    const flight=fox.captureBend(), claws=fox.captureClaws();
+    frames(fox,'hang');
+    assert.equal(wing(fox).value,0);
+    fox.showBend(flight,claws);
+    assert.equal(wing(fox).value,1);
+    assert.equal(wing(colony).value,0);
+  }
+});
+test('Panning across the roost brings back both near and far sleepers in their original positions',async()=>{
+  const {roostDetail}=await load('ronin-wildlife/roost');
+  const world=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.05,80);
+  const far=new T.InstancedMesh(new T.BoxGeometry(.2,.3,.2),new T.MeshBasicMaterial(),4);
+  const sites=[-5,5,-25,25], mat=new T.Matrix4();
+  sites.forEach((z,i)=>far.setMatrixAt(i,mat.makeTranslation(0,0,z)));
+  const camp=roostDetail(world,far,4,2);
+  camp.update(new T.Vector3(),4,0);
+  for(const side of [-1,1,-1]){
+    camera.lookAt(0,0,side);
+    camera.updateMatrixWorld();
+    camp.cull(camera);
+    assert.equal(camp.near.count,1);
+    assert.equal(far.count,1);
+    assert.equal(camp.near.instanceMatrix.array[14],side*5);
+    assert.equal(far.instanceMatrix.array[14],side*25);
+  }
+  camp.update(new T.Vector3(),0,1);
+  camp.cull(camera);
+  assert.equal(camp.near.count+far.count,0);
+});
 test('Cockatoo grips a narrow twig and releases onto level ground',()=>{
   const m=portrait(scene,{id:'cockatoo'},skins);
   const toes=[];

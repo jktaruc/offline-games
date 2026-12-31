@@ -36,8 +36,8 @@ export function noise(x, z) {
   );
 }
 
-// Rasterise habitat once. Red is open ground, green is canopy shade,
-// blue marks the riparian fringe. Keep only RGB-derived bytes on the CPU.
+// Rasterise habitat once. Red is open ground, green is canopy shade.
+// Blue on open ground marks the river fringe, on closed ground a footpath.
 export function habitat({ x0, z0, width, height, land, block, paths, water, trees }) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -71,7 +71,10 @@ export function habitat({ x0, z0, width, height, land, block, paths, water, tree
     draw(ring, '#000');
     draw(ring, '#000', 1.25);
   }
-  for (const [points, w] of paths) draw(points, '#000', w + 1.2);
+  for (const [points, w] of paths) draw(points, w <= 3 ? '#004' : '#000', w + 1.2);
+  // Keep the grass exclusion buffer as a worn verge, with a lighter
+  // centre following the actual mapped width. Leave broad roads alone.
+  for (const [points, w] of paths) if (w <= 3) draw(points, '#00f', w);
   c.globalCompositeOperation = 'lighter';
   // Small cached radial brush, also reused for the terrain contact map.
   const brush = document.createElement('canvas');
@@ -88,14 +91,16 @@ export function habitat({ x0, z0, width, height, land, block, paths, water, tree
     c.drawImage(brush, tree.x - size, tree.z - size, 2 * size, 2 * size);
   }
   const data = c.getImageData(0, 0, width, height).data;
-  const shade = new Uint8Array(width * height),
+  const ground = new Uint8Array(width * height * 2),
     zones = new Uint8Array(width * height);
-  for (let k = 0; k < shade.length; k++) {
-    shade[k] = data[4 * k + 1];
-    zones[k] = data[4 * k] < 215 ? 0 : data[4 * k + 2] > 50 ? 2 : 1;
+  for (let k = 0; k < zones.length; k++) {
+    const open = data[4 * k], blue = data[4 * k + 2];
+    ground[2 * k] = data[4 * k + 1];
+    ground[2 * k + 1] = open < 215 ? Math.min(255 - open, blue) : 0;
+    zones[k] = open < 215 ? 0 : blue > 50 ? 2 : 1;
   }
   canvas.width = canvas.height = 1;
-  return { x0, z0, width, height, shade, zones };
+  return { x0, z0, width, height, ground, zones };
 }
 
 // Sample the triangles actually rendered by a regular height grid. Bilinear
@@ -136,7 +141,7 @@ export function sampleSite(field, x, z) {
   const s = mask?.(x, z);
   if (s && Math.max(s[0], s[1]) > 0.24) return null;
   const bank = zone === 2 || !!(s && s[2] > 0.22);
-  const shade = map.shade[k] / 255;
+  const shade = map.ground[2 * k] / 255;
   const cover = 0.62 * noise(x * 0.42, z * 0.42) + 0.38 * noise(x * 0.13 + 1, z * 0.13);
   return { x, y, z, bank, shade, cover };
 }

@@ -4,13 +4,14 @@ export function exposure(model, species) {
   const films = new Set(),
     skins = [];
   const instance = new Map();
+  const moonRim = { value: 0 };
   model.root.traverse((o) => {
     if (!o.isMesh) return;
     const m = o.material;
     if (m.uniforms?.rainFilm) {
       if (!instance.has(m)) {
         const coat = m.clone();
-        coat.uniforms = { ...m.uniforms, pin: { value: 0 }, rainFilm: { value: 0 } };
+        coat.uniforms = { ...m.uniforms, pin: { value: 0 }, rainFilm: { value: 0 }, moonRim };
         instance.set(m, coat);
         films.add(coat.uniforms.rainFilm);
       }
@@ -30,6 +31,7 @@ export function exposure(model, species) {
     }
   }
   return {
+    moonRim,
     apply,
     read: () => water,
     step(dt, rain, immersion, wind) {

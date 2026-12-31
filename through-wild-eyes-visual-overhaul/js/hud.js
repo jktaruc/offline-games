@@ -1,23 +1,23 @@
-import {parkCard,parkStatus} from './wild-park-ui.js?v=3aaffb7f0e';
-import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=3aaffb7f0e';
-import { drawLead } from './wild-lead.js?v=3aaffb7f0e';
-import { markerLabel } from './wild-landing.js?v=3aaffb7f0e';
-import { chapterLabel } from './wild-family.js?v=3aaffb7f0e';
-import { renderGuide, renderLife } from './wild-menu.js?v=3aaffb7f0e';
+import {parkCard,parkStatus} from './wild-park-ui.js?v=12976e29d6';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=12976e29d6';
+import { drawLead } from './wild-lead.js?v=12976e29d6';
+import { markerLabel } from './wild-landing.js?v=12976e29d6';
+import { chapterLabel } from './wild-family.js?v=12976e29d6';
+import { renderGuide, renderLife } from './wild-menu.js?v=12976e29d6';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=3aaffb7f0e';
-import { CAMP } from './ambient.js?v=3aaffb7f0e';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=3aaffb7f0e';
-import { SENSE } from './senses.js?v=3aaffb7f0e';
-import { VISION } from './vision.js?v=3aaffb7f0e';
-import { AUTOPILOT_MODES } from './autopilot.js?v=3aaffb7f0e';
-import { FOOD, eats } from './resources.js?v=3aaffb7f0e';
-import { LIFE } from './life.js?v=3aaffb7f0e';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=3aaffb7f0e';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=3aaffb7f0e';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=3aaffb7f0e';
-import { PLACE_NAMES } from './places.js?v=3aaffb7f0e';
+import { SPECIES, PLAYABLE } from './species.js?v=12976e29d6';
+import { CAMP } from './ambient.js?v=12976e29d6';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=12976e29d6';
+import { SENSE } from './senses.js?v=12976e29d6';
+import { VISION } from './vision.js?v=12976e29d6';
+import { AUTOPILOT_MODES } from './autopilot.js?v=12976e29d6';
+import { FOOD, eats } from './resources.js?v=12976e29d6';
+import { LIFE } from './life.js?v=12976e29d6';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=12976e29d6';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=12976e29d6';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=12976e29d6';
+import { PLACE_NAMES } from './places.js?v=12976e29d6';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -81,6 +81,12 @@ export class HUD {
     }
     drawLead(g,this.v);
     this.acc += dt; if (this.acc < 0.1) return this.updateMarks(false); this.acc = 0; this.tipCheck();
+    const compact = !g.tour && !g.journey && (a.state === 'fly' || a.state === 'approach');
+    if (this.compact !== compact) {
+      this.compact = compact;
+      document.body.classList.toggle('flightHud', compact);
+      this.mapAcc = 0.25; // redraw the resized map on this update
+    }
     // context buttons
     const acts = a.actions(), prim = acts.find(x => x.primary), land = acts.find(x => x.id === 'land' || x.id === 'hangnear' || x.id === 'den'), alt = acts.find(x => ['ground', 'clamber', 'climb', 'ashore', 'trunk', 'jumpdown'].includes(x.id) && !x.primary);
     const bp = $('bPrimary'); bp.querySelector('span').textContent = prim ? (a.state === 'ground' && a.hold > 0 ? `Flapping… ${Math.round(100 * a.hold / sp.flight.groundTakeoff.hold)}%` : prim.label) : ''; bp.hidden = !prim; bp.classList.toggle('dim', !!prim?.disabled);

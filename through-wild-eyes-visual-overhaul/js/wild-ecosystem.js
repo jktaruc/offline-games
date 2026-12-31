@@ -1,9 +1,9 @@
 // Only a handful of affected places persist. The live layout owns all meshes,
 // actors and branch indices. Never transfer an ecological change to a neighbour.
-import { CAMP } from './ambient.js?v=3aaffb7f0e';
-import { FOOD } from './resources.js?v=3aaffb7f0e';
-import { advanceMemory, caution, foodKey, foods, manual, mealMemory, memory, point, restoreForage, supported } from './wild-memory.js?v=3aaffb7f0e';
-import { advanceHabitat, closed, distance, homeKey, inRange, nodeKey, usableFood, wildRecord } from './wild-goals.js?v=3aaffb7f0e';
+import { CAMP } from './ambient.js?v=12976e29d6';
+import { FOOD } from './resources.js?v=12976e29d6';
+import { advanceMemory, caution, foodKey, foods, manual, mealMemory, memory, point, restoreForage, supported } from './wild-memory.js?v=12976e29d6';
+import { advanceHabitat, closed, distance, homeKey, inRange, nodeKey, usableFood, wildRecord } from './wild-goals.js?v=12976e29d6';
 
 const bird=g=>g.animal.species.id==='cockatoo';
 const hours=g=>memory(g)?.hours||0;

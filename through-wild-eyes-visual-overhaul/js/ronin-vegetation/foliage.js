@@ -1,5 +1,5 @@
-import { random, SPECIES } from './field.js?v=3aaffb7f0e';
-import { gust } from './grass.js?v=3aaffb7f0e';
+import { random, SPECIES } from './field.js?v=12976e29d6';
+import { gust } from './grass.js?v=12976e29d6';
 
 // Authored botanical silhouettes. Canvas art and mip levels are created once.
 export function texture(T, size, paint) {
@@ -23,7 +23,7 @@ function stem(ctx, x, y, u, v, w, col) {
   ctx.lineTo(u, v);
   ctx.stroke();
 }
-export function leaflet(ctx, x, y, dx, dy, w, bend, col) {
+export function leaflet(ctx, x, y, dx, dy, w, bend, col, folded = false) {
   const l = Math.hypot(dx, dy);
   ctx.save();
   ctx.translate(x, y);
@@ -34,7 +34,23 @@ export function leaflet(ctx, x, y, dx, dy, w, bend, col) {
   ctx.bezierCurveTo(l * 0.28, bend - w, l * 0.52, bend - w * 0.68, l, 0);
   ctx.bezierCurveTo(l * 0.61, bend + w * 0.55, l * 0.29, bend + w, 0, 0);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(233,222,142,.35)';
+  if (folded) {
+    // A curved central fold catches skylight on one side. Bake it into
+    // the card so even the simplest trees need no normal-map sample.
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(l * .28, bend - w, l * .52, bend - w * .68, l, 0);
+    ctx.quadraticCurveTo(l * .44, bend * 1.4, 0, 0);
+    ctx.fillStyle = 'rgba(235,238,174,.16)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(l * .44, bend * 1.4, l, 0);
+    ctx.bezierCurveTo(l * .61, bend + w * .55, l * .29, bend + w, 0, 0);
+    ctx.fillStyle = 'rgba(25,47,35,.24)';
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(233,222,142,.28)';
   ctx.lineWidth = Math.max(1, w * 0.075);
   ctx.beginPath();
   ctx.moveTo(0, 0);
@@ -62,9 +78,12 @@ export function spray(ctx, shape, r) {
         y = by + (ey - by) * t;
       const side = j % 2 ? 1 : -1,
         angle = side * (0.22 + r() * 0.99) + (ex - 256) * 0.002;
-      const len = (fig ? 95 : fine ? 61 : 113) * (0.56 + 0.73 * r());
-      const dx = Math.sin(angle) * len,
-        dy = Math.cos(angle) * len;
+      // Keep tips inside the card, avoiding straight cropped leaf edges.
+      const sx = Math.sin(angle), sy = Math.cos(angle);
+      const len = Math.min((fig ? 95 : fine ? 61 : 113) * (0.56 + 0.73 * r()),
+        (sx > 0 ? 503 - x : x - 9) / Math.max(.01, Math.abs(sx)),
+        (503 - y) / Math.max(.01, sy));
+      const dx = sx * len, dy = sy * len;
       const l = (fig ? 23 : 31) + r() * 16 + 6 * t;
       const h = (fig ? 101 : fine ? 83 : 78) + r() * 29;
       const col = 'hsl(' + h + ',' + (fig ? 34 : fine ? 31 : 16 + r() * 14) + '%,' + l + '%)';
@@ -77,6 +96,7 @@ export function spray(ctx, shape, r) {
         len * (fig ? 0.33 : fine ? 0.092 : 0.122),
         side * len * (fig ? 0.04 : 0.17),
         col,
+        true,
       );
     }
   }
@@ -116,17 +136,18 @@ export function prepareCanopy(T, trees, profile, wind) {
   bark.wrapS = bark.wrapT = T.RepeatWrapping;
   const owned = [bark],
     restore = [];
-  // The far atlas was baked by the base loader. Keep it and tint it toward
-  // the new palette, avoiding a second render target or extra draw.
+  // Recover some edge colour lost to transparent texels in the mip chain.
   const imp = trees.imp.material,
     previous = imp.onBeforeCompile,
-    impKey = imp.customProgramCacheKey;
+    impKey = imp.customProgramCacheKey,
+    previousTest = imp.alphaTest;
+  imp.alphaTest = .32;
   imp.onBeforeCompile = (shader) => {
     previous(shader);
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
-      diffuseColor.rgb*=vec3(.77,1.,.73);`,
+      diffuseColor.rgb*=vec3(.77,1.,.73)/max(.53,diffuseColor.a);`,
     );
   };
   imp.customProgramCacheKey = () => 'ronin-distant';
@@ -134,6 +155,7 @@ export function prepareCanopy(T, trees, profile, wind) {
   restore.push(() => {
     imp.onBeforeCompile = previous;
     imp.customProgramCacheKey = impKey;
+    imp.alphaTest = previousTest;
     imp.needsUpdate = true;
   });
 
@@ -194,7 +216,7 @@ export function prepareCanopy(T, trees, profile, wind) {
             vec2 drift=rvDirection*(${travel})*heightRatio*heightRatio*swayWeight*${foliage ? '.47' : '.24'};
             ${foliage ? `
             float variation=sin(ip.x*.74+ip.z*.5);
-            vCrown *= .97+.16*variation;
+            vCrown *= 1.08-.22*uv.y+.13*variation;
             transformed.xz*=1.+.052*variation*heightRatio;
             transformed.y+=.105*heightRatio*sin(dot(position.xz,vec2(.9,.77))+variation);
             float brush=1.-smoothstep(0.,1.4+rvContact.w,d2);
@@ -204,15 +226,19 @@ export function prepareCanopy(T, trees, profile, wind) {
             float hgt = 0. *`,
           );
         if (foliage) {
-          shader.fragmentShader = shader.fragmentShader.replace(
-            '#include <opaque_fragment>',
-            `
-            #if NUM_DIR_LIGHTS > 0
-              float back=pow(max(0.,dot(normalize(vViewPosition),-directionalLights[0].direction)),2.);
-              outgoingLight+=diffuseColor.rgb*vec3(.96,1.,.60)*directionalLights[0].color*(.028+.102*back)*vCrown;
-            #endif
-            #include <opaque_fragment>`,
-          );
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <map_fragment>', `#include <map_fragment>
+              diffuseColor.rgb*=1./max(.68,diffuseColor.a);
+              if (!gl_FrontFacing) diffuseColor.rgb*=vec3(.94,1.03,.91);`)
+            .replace(
+              '#include <opaque_fragment>',
+              `
+              #if NUM_DIR_LIGHTS > 0
+                float back=pow(max(0.,dot(normalize(vViewPosition),-directionalLights[0].direction)),2.);
+                outgoingLight+=diffuseColor.rgb*vec3(.96,1.,.60)*directionalLights[0].color*(.028+.102*back)*vCrown;
+              #endif
+              #include <opaque_fragment>`,
+            );
         } else {
           // Existing contact position, metres from the focal animal. A
           // short occlusion falloff on bark alone seats the grip on Low

@@ -3,6 +3,41 @@
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 const { BufferGeometryUtils } = THREE;
 
+// The High compositor samples a single colour per pixel, even on an
+// antialiased canvas. Resolve rooflines and leaf edges during output, before
+// tone mapping. No extra frame buffer, draw or resolution change on Low.
+export function softenFlightEdges(world) {
+  const pass = world.composer?.passes.find(p => p.isOutputPass);
+  if (!pass) return;
+  // OutputPass is a raw GLSL 1.0 shader. Use the compositor's real pixel
+  // dimensions, including after device rotation or a pixel ratio change.
+  const output = pass.material;
+  const texel = new THREE.Vector2();
+  pass.setSize = (width, height) => texel.set(1 / width, 1 / height);
+  pass.setSize(world.composer.readBuffer.width, world.composer.readBuffer.height);
+  output.uniforms.flightPixel = { value: texel };
+  output.fragmentShader = output.fragmentShader.replace('varying vec2 vUv;', 'varying vec2 vUv; uniform vec2 flightPixel;').replace(
+    'gl_FragColor = texture2D( tDiffuse, vUv );',
+    `
+      vec4 source = texture2D(tDiffuse, vUv);
+      gl_FragColor = source;
+      vec2 px = flightPixel;
+      vec3 luma = vec3(.25, .62, .13);
+      float light = dot(source.rgb, luma);
+      // Leave texture and low-contrast gradients sharp. In a high-contrast
+      // neighbourhood prefer the axis along the edge to avoid spilling sky
+      // across the interior of a dark branch.
+      vec3 x = .5 * (texture2D(tDiffuse,vUv+vec2(px.x,0.)).rgb
+                    +texture2D(tDiffuse,vUv-vec2(px.x,0.)).rgb);
+      vec3 y = .5 * (texture2D(tDiffuse,vUv+vec2(0.,px.y)).rgb
+                    +texture2D(tDiffuse,vUv-vec2(0.,px.y)).rgb);
+      float dx = abs(dot(x,luma) - light);
+      float dy = abs(dot(y,luma) - light);
+      float edge = smoothstep(.14, .68, (dx+dy) / (.09+light));
+      vec3 along = mix(x,y,(.02+dx)/(.04+dx+dy));
+      gl_FragColor.rgb = mix(source.rgb,along,.39*edge);`);
+}
+
 // Merge the direct mesh children of a static group into one mesh per material (the bridges: about 600 small boxes,
 // up to 96 draw calls for about 1,150 triangles). Walking and collision use the bridge deck data, not these meshes.
 export function mergeStatic(group) {

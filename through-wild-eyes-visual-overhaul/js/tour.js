@@ -1,7 +1,7 @@
 // A compressed active day (or night) in the park. The existing animal AI
 // chooses routes and actions. A note about a behaviour can only interrupt
 // the time-of-day notes after the animal has actually done it.
-import {TourFlock} from './tour-flock.js?v=3aaffb7f0e';
+import {TourFlock} from './tour-flock.js?v=12976e29d6';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 
 const $ = (id) => document.getElementById(id);

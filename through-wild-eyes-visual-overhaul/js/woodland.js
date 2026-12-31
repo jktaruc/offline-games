@@ -1,11 +1,11 @@
 // Parramatta adapter. The generator has no references to gameplay or the park loader.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { habitatContact } from './habitat-contact.js?v=3aaffb7f0e';
-import { PRESETS, habitat, gridSampler } from './ronin-vegetation/field.js?v=3aaffb7f0e';
-import { groundLight } from './ronin-vegetation/ground.js?v=3aaffb7f0e';
-import { herbs, roots } from './ronin-vegetation/understorey.js?v=3aaffb7f0e';
-import { prepareCanopy } from './ronin-vegetation/foliage.js?v=3aaffb7f0e';
-import { grassLayers, scatter } from './ronin-vegetation/grass.js?v=3aaffb7f0e';
+import { habitatContact } from './habitat-contact.js?v=12976e29d6';
+import { PRESETS, habitat, gridSampler } from './ronin-vegetation/field.js?v=12976e29d6';
+import { groundLight } from './ronin-vegetation/ground.js?v=12976e29d6';
+import { herbs, roots } from './ronin-vegetation/understorey.js?v=12976e29d6';
+import { prepareCanopy } from './ronin-vegetation/foliage.js?v=12976e29d6';
+import { grassLayers, scatter } from './ronin-vegetation/grass.js?v=12976e29d6';
 
 export function woodland(W) {
   const {
@@ -45,6 +45,21 @@ export function woodland(W) {
     profile,
     wind,
   );
+  // The loader's multisampled atlas has a single mip level. Resolve it
+  // once to a filtered texture, then release the large bake target. This
+  // also applies on Low where distant trees start much nearer the lens.
+  const source = trees.atlas;
+  if (source.isRenderTargetTexture) {
+    const atlas = new THREE.FramebufferTexture(source.image.width, source.image.height);
+    atlas.flipY = false;
+    atlas.colorSpace = source.colorSpace;
+    atlas.generateMipmaps = true;
+    atlas.minFilter = THREE.LinearMipmapLinearFilter;
+    atlas.magFilter = THREE.LinearFilter;
+    W.renderer.copyTextureToTexture(source, atlas);
+    trees.atlas = trees.imp.material.map = atlas;
+    source.renderTarget?.dispose();
+  }
   const canopy = prepareCanopy(THREE, trees, profile, wind);
   const layers = { ...grassLayers(THREE, profile, wind), ...herbs(THREE, profile, wind) };
   const detail = roots(THREE, scene, trees.list, field, profile, canopy.bark);
