@@ -64,6 +64,7 @@ for f,c in picked.items():
 
 worker_versions={
  'roots-of-the-barrio':'CACHE',
+ 'parramatta-park-25d':'CACHE',
  'ronin-crossroads':'CACHE',
  'run-baboy-run':'CACHE',
  'run-baboy-run-v02-preview':'CACHE',

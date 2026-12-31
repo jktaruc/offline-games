@@ -35,6 +35,7 @@
   "parramatta-park/index.html": {"surfaces":"#c, #mini, #joyB","tap":"#btns button, #fly button","freePage":true},
   "parramatta-park-v2/index.html": {"surfaces":"#c, #mini, #joyB","tap":"#btns button, #fly button","freePage":true},
   "parramatta-park-v3/index.html": {"surfaces":"#c, #mini, #joyB, #wildFlap","tap":"#hud button, #photoBar button","freePage":true},
+  "parramatta-park-25d/index.html": {"surfaces":"#world, #flap, #back","tap":"button:not(#flap):not(#back)","freePage":true},
   "pip-stars/index.html": {"surfaces":"canvas, #pad, #run","tap":"#reset, #sun, #pause"},
   "run-baboy-run/index.html": {"surfaces":"#scene","tap":"#pause, #dash, #wiggle, #overlay button","freePage":true},
   "run-baboy-run-v02-preview/index.html": {"surfaces":"#scene, #dash","tap":"#pause, #overlay button","freePage":true},
