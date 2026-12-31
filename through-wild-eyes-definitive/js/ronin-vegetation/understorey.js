@@ -25,8 +25,8 @@ function frond(ctx) {
       const dx = side * (0.82 + 0.18 * r()) * 211 * Math.pow(Math.sin(0.71 + 2.45 * t), 0.79);
       const dy = -14 - Math.abs(dx) * (0.25 + 0.21 * t);
       const sy = y + side * 6;
-      const hue = 116 - 32 * t + 10 * r(),
-        lum = 26 + 20 * t + 11 * r();
+      const hue = 117 - 35 * t + 11 * r(),
+        lum = 24 + 17 * t + 10 * r();
       const col = (offset) => 'hsl(' + hue + ',29%,' + (lum + offset) + '%)';
       leaflet(ctx, mid, sy, dx, dy, 4, 6, col(13));
       const count = Math.ceil(Math.abs(dx) * 0.077);
@@ -314,16 +314,19 @@ export function roots(T, scene, trees, field, profile, bark, light) {
       '#include <map_fragment>',
       `
     vec4 barkPatch=texture2D(map,vMapUv);
-    vec4 speck=texture2D(map,vMapUv*vec2(7.0,4.85));
+    vec4 speck=texture2D(map,vMapUv*vec2(11.,7.95));
     // Pale lichen follows the grain, with broken patches of moss where
     // fissures hold water. Reuse the small-scale bark texture for both.
     // Moss gathers on damp upper ledges. Separate the short velvet
     // fringe from the core with the existing fine bark sample.
-    float nap=barkPatch.a+.74*(speck.a-.5)+.06*(1.-abs(4.*(vMapUv.x-.25)));
-    float moss=smoothstep(.44,.617,nap);
-    float lichen=smoothstep(.64,.81,speck.a+.49*(barkPatch.a-.5));
+    // The first and last vertices of the tube share a periodic
+    // height, avoiding a hard join along the upper surface.
+    float shoulder=1.-4.*abs(fract(vMapUv.x+.25)-.5);
+    float nap=barkPatch.a+.87*(speck.a-.5)+.091*shoulder+.16*(speck.g-.22);
+    float moss=smoothstep(.395,.683,nap);
+    float lichen=smoothstep(.67,.865,speck.a+.43*(barkPatch.a-.5));
     float fleck=.28+4.12*speck.g;
-    vec3 mossColor=mix(vec3(.134,.204,.074),vec3(.43,.46,.33),lichen)*fleck;
+    vec3 mossColor=mix(vec3(.099,.165,.059),vec3(.384,.419,.291),lichen)*fleck;
     // Fine stippling and growth bands follow the curved cap.
     float band=abs(fract(13.*vMapUv.y+.32*barkPatch.a)-.5);
     float shell=.29+1.14*band+.69*speck.g;

@@ -5,9 +5,9 @@ import { random } from './field.js';
 function blade(ctx, x, y, length, angle, seed, detail) {
   const r = random(seed);
   const bend = (r() - 0.5) * 0.69;
-  const width = 0.063 + r() * 0.09;
-  const hue = 10 + r() * 26,
-    light = (detail ? 51 : 37) + r() * 23;
+  const width = 0.05 + r() * 0.081;
+  const hue = 12 + r() * 25,
+    light = (detail ? 44 : 35) + r() * 25;
   const rib = (t) => t * (1 - t) * (bend * 3 + 0.29 * (t - 0.4));
   const side = (t) => Math.sin(t * Math.PI) * (1.25 - 0.48 * t) * width;
   const colour = (offset) => `hsl(${hue},${17 + r() * 21}%,${light + offset}%)`;
@@ -57,7 +57,7 @@ function blade(ctx, x, y, length, angle, seed, detail) {
       }
     }
   }
-  ctx.lineWidth = detail ? 0.012 : 0.023;
+  ctx.lineWidth = detail ? 0.014 : 0.021;
   ctx.strokeStyle = 'rgba(251,222,174,.66)';
   ctx.stroke();
   if (detail) {
@@ -80,16 +80,16 @@ export function leafBed(ctx, scan) {
   if (scan) {
     // Keep the soil scan visible without letting its cold highlights
     // overpower the folded ochre leaves in the top layer.
-    ctx.globalAlpha = 0.79;
+    ctx.globalAlpha = 0.69;
     ctx.drawImage(scan, 0, 0, 512, 512);
     ctx.globalAlpha = 1;
   }
-  for (let i = 0; i < (scan ? 635 : 1050); i++) {
+  for (let i = 0; i < (scan ? 812 : 1150); i++) {
     const x = r() * 512,
       y = r() * 512,
       angle = r() * Math.PI * 2;
-    const twig = i % 6 === 0;
-    const len = twig ? 18 + r() * 42 : 14 + r() * 40;
+    const twig = i % 8 === 0;
+    const len = twig ? 18 + r() * 42 : 11 + r() * 39;
     const margin = len * 0.72;
     for (const u of x < margin ? [x, x + 512] : x > 512 - margin ? [x, x - 512] : [x])
       for (const v of y < margin ? [y, y + 512] : y > 512 - margin ? [y, y - 512] : [y]) {
@@ -118,12 +118,12 @@ export function drifts(ctx) {
     const r = random(7712 + 39 * j);
     ctx.save();
     ctx.translate((j % 2) * 256, Math.floor(j / 2) * 256);
-    for (let i = 0; i < 11 + j * 2; i++) {
+    for (let i = 0; i < 19 + j * 2; i++) {
       const a = r() * Math.PI * 2,
         d = Math.sqrt(r()) * 73;
       const x = 128 + Math.cos(a) * d,
         y = 128 + Math.sin(a) * d;
-      const length = Math.min(37 + r() * 78, (117 - d) * 1.72);
+      const length = Math.min(23 + r() * 67, (117 - d) * 1.72);
       blade(ctx, x, y, length, a + 4.5 * r(), 124 + i + 29 * j, true);
     }
     ctx.restore();

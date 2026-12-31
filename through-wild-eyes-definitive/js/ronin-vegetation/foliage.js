@@ -1,3 +1,4 @@
+import { lowStand } from './visibility.js';
 import { gumLaterals } from './laterals.js';
 import { atlasBounds, thinSprays, sprayUV } from './crowns.js';
 import { frames } from './ridge.js';
@@ -116,20 +117,23 @@ function canopySpray(ctx, shape, seed, variant) {
         ey = y + (tipY - y) * 0.43;
       stem(ctx, x, y, ex, ey, 2.6, '#7b6947');
       stem(ctx, ex, ey, tipX, tipY, 1.8, '#8a7749');
-      const n = (fig ? 8 : gum ? 12 : 17) + (variant ? 2 : 0);
+      // Alternate sparse, long shoots with denser short ones. Each
+      // tip in a spray gets its own light exposure and leaf direction.
+      const n = (fig ? 10 : gum ? 16 : 20) + (variant ? 2 : 0) + shoot;
+      const twist = (r() - 0.5) * 0.72;
       for (let k = 0; k < n; k++) {
         const t = (k + 0.82 * r()) / n;
         const s = t < 0.43 ? t / 0.43 : (t - 0.43) / 0.57;
         const px = t < 0.43 ? x + (ex - x) * s : ex + (tipX - ex) * s;
         const py = t < 0.43 ? y + (ey - y) * s : ey + (tipY - ey) * s;
         const sign = k % 2 ? 1 : -1;
-        const len = (fig ? 79 : gum ? 88 : 61) * (0.58 + 0.64 * r());
-        const angle = (0.17 + r() * 1.04) * sign + u * 0.32 + shoot * 0.09;
+        const len = (fig ? 72 : gum ? 77 : 55) * (0.56 + 0.78 * r());
+        const angle = (0.15 + r() * 1.06) * sign + u * 0.27 + shoot * 0.15 + twist * t;
         const dx = Math.max(12 - px, Math.min(500 - px, Math.sin(angle) * len));
         const dy = Math.min(495 - py, Math.cos(angle) * len);
         const width = (fig ? 0.34 : gum ? 0.117 : 0.098) * len * (0.76 + 0.49 * r());
         const warm = r() < 0.037;
-        const light = 19 + exposure + 10 * t + 20 * r();
+        const light = 17 + exposure + 15 * t + 19 * r() + 9 * twist;
         blade(
           ctx,
           px,
@@ -375,9 +379,10 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       float crownX=across*width+(seed.x-.5)*.29*above*spread;
       float crownY=level+above*spread*((ridge-.5)*.28+position.x*(seed.y-.5)*.49*top);
       float lightSide=dot(rt,rvSun)*position.x;
-      float light=.37+.81*height+.19*seed.x+.81*lightSide;
+      // Give clustered crowns a cool lower skirt and a warm shoulder.
+      float light=.32+.84*height+.21*seed.x+1.02*lightSide;
       rvLight.a=rvDepth(range);
-      rvLight.rgb=mix(vec3(.52,.83,1.07),vec3(.95,1.,.78),seed.y)*(light*(1.-rvLight.a));
+      rvLight.rgb=mix(vec3(.51,.76,1.04),vec3(1.02,1.06,.74),seed.y)*(light*(1.-rvLight.a));
       vec3 wp = ctr + rt * crownX * scl.x`,
       );
     shader.vertexShader = shader.vertexShader.replace('position.y * scl.y', 'crownY * scl.y');
@@ -402,7 +407,8 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       .replace(
         '#include <map_fragment>',
         `${sample}
-        diffuseColor.rgb*=rvLight.rgb;
+        // Let the baked light and shade survive beyond the LOD switch.
+        diffuseColor.rgb*=rvLight.rgb*(.86+.86*min(.43,diffuseColor.g));
         // Air between crowns lifts the darkest values a little with distance.
         diffuseColor.rgb+=diffuse*rvAir.rgb*rvLight.a;`,
       );
@@ -419,6 +425,21 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
   // the populated prefix. Cull each batch separately in the shadow and
   // camera passes, retaining off-screen shadow casters.
   const batches = [];
+  const narrow = profile.simple && !trees.preset.shadows;
+  const lens = new T.Matrix4(),
+    frustum = new T.Frustum();
+  function submit(camera, refresh) {
+    if (!narrow) return;
+    const filter = camera && Math.abs(wind.strength.value) <= 3;
+    if (filter)
+      frustum.setFromProjectionMatrix(
+        lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      );
+    for (const { mesh, enabled, stand } of batches) {
+      stand?.update(filter ? frustum : null, refresh);
+      mesh.visible = enabled && mesh.count > 0;
+    }
+  }
   for (const levels of trees.meshes)
     for (const { bark, leaves, cap } of levels) {
       if (!cap) continue;
@@ -428,10 +449,12 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
         const enabled = mesh.visible,
           prior = mesh.frustumCulled,
           bounds = mesh.boundingSphere;
-        batches.push({ mesh, enabled });
+        const stand = narrow && lowStand(T, mesh, mesh === leaves);
+        batches.push({ mesh, enabled, stand });
         mesh.frustumCulled = true;
         mesh.boundingSphere = new T.Sphere();
         restore.push(() => {
+          if (stand && last === trees.impCell.version) stand.restore();
           if (profile.simple) mesh.visible = enabled;
           mesh.frustumCulled = prior;
           mesh.boundingSphere = bounds;
@@ -459,7 +482,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
           eye.distanceToSquared(camera.position) < 144 &&
           Math.abs(facing.dot(camera.quaternion)) > turn)
       )
-        return;
+        return submit(camera, false);
       trees.update(camera, 0, true);
     }
     if (camera) {
@@ -480,6 +503,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
       // Account for gusts, branch flex and silhouette variation.
       if (mesh.count) mesh.boundingSphere.radius += 4;
     }
+    submit(camera, true);
   }
   restore.push(() => {
     trees.impCell.clearUpdateRanges();
@@ -617,9 +641,12 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
             // The underside of a spray sits in cool shade, while its exposed
             // tips and outer lobes catch the warm edge of the light.
             float lobe=dot(position,vec3(-.64,.54,.42));
-            vCrown *= clamp(.76+.11*variation+.35*edge+.32*sin(lobe)+.28*uv.y,.42,1.55);
+            vCrown *= clamp(.68+.14*variation+.39*edge+.37*sin(lobe)+.34*uv.y,.37,1.61);
             transformed.xz*=1.+.052*variation*heightRatio;
-            transformed.y+=heightRatio*(.23*edge-.18*variation*position.x*.28);
+            // Fold the outer corner down. Both halves keep their shared
+            // positions and the twig base stays fixed at the top of the UV.
+            float tip=1.-uv.y;
+            transformed.y+=heightRatio*(.23*edge-.18*variation*position.x*.28-tip*(.24+.18*edge));
             float hgt =`,
             );
           shader.fragmentShader = shader.fragmentShader
@@ -657,7 +684,7 @@ export function prepareCanopy(T, trees, profile, wind, light, scans = {}, ridge)
             float fade=1.-smoothstep(1.5,6.,vWood.y);
             vec3 wood=grain*(.63+.47*diffuseColor.rgb);
             diffuseColor.rgb=mix(diffuseColor.rgb,wood,fade);
-            float moss=smoothstep(.45,.59,detail.a+.69*(micro.a-.5)+base*.092-.113*vWood.y)*base;
+            float moss=smoothstep(.407,.648,detail.a+.84*(micro.a-.5)+base*.092-.113*vWood.y)*base;
             vec3 velvet=vec3(.084,.116,.046)*(.27+micro.g*4.68);
             diffuseColor.rgb=mix(diffuseColor.rgb,velvet,moss*(1.-.76*smoothstep(5.,17.,length(vViewPosition))));
             diffuseColor.rgb*=.38+.62*smoothstep(.12,.98,vWood.y);

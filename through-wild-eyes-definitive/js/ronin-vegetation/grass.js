@@ -240,7 +240,7 @@ export function grassLayers(T, profile, wind, light) {
         '#include <map_fragment>',
         `
       if(vMapUv.x>=0.){
-        float bladeInk=texture2D(map,vec2(vMapUv.x,1.-vMapUv.y),-.65).r;
+        float bladeInk=texture2D(map,vec2(vMapUv.x,1.-vMapUv.y),${profile.simple ? '-.16' : '-.51'}).r;
         diffuseColor.a=bladeInk;
         diffuseColor.rgb*=.41+.87*bladeInk;
       }`,

@@ -233,6 +233,11 @@ const url =
     const current = await setup(url);
     const { p, out } = current;
     const ref = referenceURL ? await setup(referenceURL) : null;
+    if (process.env.STAND_PIXELS === '1') {
+      await require('./vegetation-pixels.cjs')(current, base, capture);
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (process.env.VEGETATION_MEMORY === '1') {
       await require('./vegetation-memory.cjs')(current, base, capture);
       assert.deepEqual(errors, []);

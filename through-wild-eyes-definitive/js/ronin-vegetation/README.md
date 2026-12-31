@@ -25,6 +25,26 @@ Open `http://localhost:8773/through-wild-eyes-vegetation/?q=medium&autostart=1&s
 
 Candidate counts are upper sampling rates before habitat rejection. Actual density varies. Low uses simpler wind, smaller grass clumps and ferns, and omits separate stick, stone and shrub batches. Medium adds those batches and travelling wind. High and Ultra use the full gust amplitude. The host's dynamic pixel ratio also scales the ground radius on Low and Medium down to 60%. The close ground layer switches off in aerial view and above 25 m. Trees and terrain remain visible. The existing WebGL 2 renderer and labelled 2D fallback are unchanged.
 
+## Phase 19 tree visibility and light
+
+Low uses the same tree sites, distance bands and wind as the park. With shadows off, a second visibility check can omit the high crown above a low camera while keeping its trunk. It runs only on populated near and middle distance batches. It leaves impostors, shadow casters and the gameplay tree list alone.
+
+- `lowStand(T, mesh, leaves)` in `visibility.js` groups complete indexed triangles into three-metre height bands by the first vertex. Each bounding box contains all three corners and an allowance for lean, crown deformation and the shared wind shader. When changing the shader, update this allowance and rerun the pixel test. A wind strength above three bypasses the extra filter.
+- The adapter expects the park's world-space instancing under an identity parent. The host replaces the full populated prefix and increments `trees.impCell.version` at each LOD refresh. Cache those matrices before filtering, even if the count stayed the same. Scratch space doubles when needed and stays proportional to the busiest populated prefix. Never read the compacted array as the original set. Submit in source order, mark changed ranges for upload and restore the latest unfiltered prefix on teardown.
+- The first nonempty submission per mesh allows initial GPU upload. Later camera turns and aspect changes can reselect any saved matrix before the next park update. The mesh bounding sphere still covers the unfiltered group.
+- The updated forest floor, leaf sprays and dappled light reuse the existing textures, light masks and material passes. Low samples less sharply biased mip levels on dry grass and terrain. The fallen wood mask wraps around the tube, with finer flecks on top. No new texture downloads or settings are needed.
+
+### Verification
+
+Run `node tests/through-wild-eyes-definitive/vegetation-stand.mjs` from the worktree root for camera sweeps, empty batches, changes in direction, replacement and restoration. On an isolated local fixture run the following to compare raw RGBA output with the complete pre-filter park batch, in separate draws of the same held scene.
+
+```sh
+RONIN_URL=http://localhost:8773 QUALITY=low STAND_PIXELS=1 RESEED_RESIDENTS=1 \
+  node tests/through-wild-eyes-definitive/vegetation.cjs check
+```
+
+The ten-minute test also installs `vegetation-trace.cjs` before the game starts. It labels first submissions by group or scene registration stack and tracks disposal using weak keys. The ground group includes dynamic roots and plant batches. Host tree batches are part of the park group. An owner records one registration site, even when several objects share the geometry. `other` is the difference between renderer accounting and observed draw calls. Neither these counters nor Chromium heap readings measure resident GPU bytes. The recorder does not ship in the game.
+
 ## Phase 18 forest floor and camera movement
 
 - The stand of nearby trunks now determines when to rebuild the root mesh. Every new five-metre cell still updates distant shrubs, canopy light and the set of nearby trees. Only unchanged, ordered sets of static tree objects reuse a mesh. Recreate the adapter after editing trees, terrain heights or exclusion masks. This matches the existing static tree index. The cache holds one stand and no old geometries.

@@ -151,3 +151,92 @@ export function terrainVisibility(T, surfaces) {
     },
   };
 }
+
+// The park chooses an LOD for the whole tree. A low, downward-looking
+// camera can still miss the entire crown or see only a strip of trunk.
+// Bound whole triangles by height, including triangles spanning two bands.
+// Low has no shadow pass. Never filter casters against the viewing camera.
+export function lowStand(T, mesh, leaves) {
+  const pos = mesh.geometry.attributes.position,
+    ix = mesh.geometry.index;
+  if (mesh.castShadow || !pos || !ix?.count || ix.count % 3) return null;
+  const bands = new Map(),
+    p = new T.Vector3();
+  for (let j = 0; j < ix.count; j += 3) {
+    const key = Math.floor(pos.getY(ix.getX(j)) / 3);
+    let box = bands.get(key);
+    if (!box) bands.set(key, (box = new T.Box3()));
+    for (let k = j; k < j + 3; k++) box.expandByPoint(p.fromBufferAttribute(pos, ix.getX(k)));
+  }
+  const bounds = [...bands.values()];
+  for (const b of bounds) {
+    const width = Math.max(Math.abs(b.min.x), Math.abs(b.max.x), Math.abs(b.min.z), Math.abs(b.max.z));
+    // In model space, include the shader's lean, droop and flutter.
+    // Above the design wind range bypass the filter entirely.
+    const lift = leaves ? 0.86 + 0.061 * width : 0.05;
+    const height = Math.max(0, b.max.y + lift);
+    const sway = height * height * (leaves ? 0.0016 : 0.0009) * 0.85 * 3;
+    const reach = 0.75 + 0.11 * width + sway + (leaves ? 0.19 + 0.064 * width : 0);
+    b.expandByVector(new T.Vector3(reach, lift, reach));
+  }
+  const m = new T.Matrix4(),
+    box = new T.Box3(),
+    attr = mesh.instanceMatrix;
+  let original = new Float32Array(0),
+    count = 0,
+    selection = new Int32Array(0),
+    primed = false;
+  return {
+    update(frustum, refresh) {
+      if (refresh) {
+        count = mesh.count;
+        if (selection.length < count) {
+          const capacity = Math.max(count, selection.length * 2, 4);
+          original = new Float32Array(capacity * 16);
+          selection = new Int32Array(capacity);
+        }
+        original.set(attr.array.subarray(0, count * 16));
+      }
+      // Allow the host to upload each species once on first encounter.
+      // Delaying this until an edge barely enters view can hitch mid-pan.
+      if (count && !primed) {
+        frustum = null;
+        primed = true;
+      }
+      let kept = 0,
+        dirty = refresh;
+      for (let i = 0; i < count; i++) {
+        m.fromArray(original, i * 16);
+        let visible = !frustum;
+        if (!visible)
+          for (const b of bounds) {
+            if (frustum.intersectsBox(box.copy(b).applyMatrix4(m))) {
+              visible = true;
+              break;
+            }
+          }
+        if (!visible) continue;
+        if (refresh ? i !== kept : kept >= mesh.count || selection[kept] !== i) {
+          for (let k = 0; k < 16; k++) attr.array[kept * 16 + k] = original[i * 16 + k];
+          dirty = true;
+        }
+        selection[kept++] = i;
+      }
+      if (dirty && kept) {
+        // The host already marked a new LOD buffer for upload.
+        if (!refresh) attr.needsUpdate = true;
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(0, kept * 16);
+      }
+      mesh.count = kept;
+    },
+    restore() {
+      if (count) {
+        attr.array.set(original.subarray(0, count * 16));
+        attr.clearUpdateRanges();
+        mesh.count = count;
+        attr.needsUpdate = true;
+      }
+    },
+  };
+}

@@ -41,6 +41,7 @@ const legs = 20;
       if (m.type() === 'error') errors.push(m.text().slice(0, 320));
     });
     p.setDefaultTimeout(150000);
+    await p.addInitScript(require('./vegetation-trace.cjs'));
     await p.goto(url.href);
     await p.waitForFunction(() => window.__twe?.started && __twe.t > 0);
     const cdp = await p.context().newCDPSession(p);
@@ -135,6 +136,7 @@ const legs = 20;
           fixes: g.rig.fixes || 0,
           gl: g.renderer.getContext().getError(),
           ...g.renderer.info.memory,
+          ownership: window.geometryCounts(),
         };
       });
       sample.live = await memory();
@@ -152,6 +154,8 @@ const legs = 20;
     assert.equal(report.samples.length, legs);
     assert.deepEqual(errors, []);
     for (const s of report.samples) {
+      const { active, groundLimit } = s.ownership;
+      assert(active.ground > 0 && active.ground <= groundLimit, 'ground geometry retention');
       assert(s.frames > 2 && s.modes.first && s.modes.third && s.distance > 0.1, JSON.stringify(s));
       assert(s.gl === 0 && s.bad === 0 && s.empty === 0 && s.maxTiles <= 25, JSON.stringify(s));
     }
