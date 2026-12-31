@@ -1,6 +1,6 @@
-import { digits, perchLeg } from '../ronin-wildlife/grip.js?v=d8c7930a5f';
-import { coverts, foldHand, attention, contour, claw } from '../ronin-wildlife/anatomy.js?v=d8c7930a5f';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=d8c7930a5f';
+import { digits, perchLeg } from '../ronin-wildlife/grip.js?v=43b9870572';
+import { coverts, foldHand, attention, contour, claw } from '../ronin-wildlife/anatomy.js?v=43b9870572';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=43b9870572';
 // Laughing kookaburra (Dacelo novaeguineae): original procedural model for Through Wild Eyes, in the same style as
 // the other birds (vertex-coloured ellipsoids and feather ribbons, one merged mesh per moving part).
 //

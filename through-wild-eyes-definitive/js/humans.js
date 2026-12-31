@@ -1,4 +1,4 @@
-import { walkerDog } from './ronin-wildlife/small-animals.js?v=d8c7930a5f';
+import { walkerDog } from './ronin-wildlife/small-animals.js?v=43b9870572';
 // Phase 5 human activity for Through Wild Eyes: picnics, dog walkers, joggers and a tree crew. People come from the
 // shared v3 person model (unchanged); everything else is built here. Ecology decides when each activity happens; this
 // module makes it visible and moves it. Nothing here harms an animal: dogs chase and birds fly off, people sit and talk.

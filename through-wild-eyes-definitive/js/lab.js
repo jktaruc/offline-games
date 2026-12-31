@@ -3,7 +3,7 @@
 // underneath), or for the duck a landing on the water at the beacon. It exists to tune and compare the flight models. The best time per species is saved, with
 // bronze/silver/gold medals.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { waterNear } from './ducks.js?v=d8c7930a5f';
+import { waterNear } from './ducks.js?v=43b9870572';
 
 const RINGS = [[318, 232, 9], [276, 206, 12], [238, 168, 10], [246, 124, 8], [292, 104, 11], [338, 140, 14]];
 const START = [352, 262], GOAL = [372, 186];

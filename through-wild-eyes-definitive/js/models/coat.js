@@ -115,7 +115,7 @@ function animalMaterial(scene) {
         if(dot(eye,eye)<625.) st.y=(1064.+.28*eye.y+.004*eye.x*eye.x)/1254.;
       }
       // Hide the atlas pupil underneath the fox's blinking cornea.
-      if(info.z==1.125){
+      if(abs(info.z-1.125)<.03){
         vec2 d=coord*1254.-vec2(875.,1047.);
         st.y=mix((1008.+.22*d.y)/1254.,st.y,smoothstep(520.,1050.,dot(d,d)));
       }
@@ -124,6 +124,12 @@ function animalMaterial(scene) {
       float useMap=ready*info.x;
       vec3 base=mix(paint,photo*photo, useMap)*info.y;
       float kind=info.z;
+      // Grizzled grey face, retaining the dark eye mask and nasal leather.
+      if(abs(kind-1.125)<.03){
+        float silver=dot(base,vec3(.299,.587,.114));
+        base=mix(base,vec3(1.03,1.045,1.07)*silver,.68);
+        base*=1.+.32*smoothstep(.075,.32,silver);
+      }
       // Height from the painted fur and vein luminance. Screen derivatives
       // give the tangent directions without storing a second atlas.
       float height=dot(photo,vec3(.299,.587,.114));
@@ -136,6 +142,14 @@ function animalMaterial(scene) {
       float gloss=max(dot(normalize(L+V),N),0.);
       vec3 result=base*tint;
       // Sulphur wash on the ventral flight vanes, brightest against sun.
+      // Cockatoo vanes have consistent dorsal winding on both mirrored
+      // wings. Use the anatomical underside even in a steep bank.
+      if(kind>.28 && kind<.4 && !gl_FrontFacing){
+        float tip=kind>.34 ? smoothstep(487.,563.,coord.x*1254.) : .48;
+        float wash=1.-.93*tip;
+        result*=mix(vec3(1.),vec3(1.13,1.08,.43),wash);
+        result+=vec3(.135,.128,.034)*(.65*ambient+sun*(.38+.62*max(-dot(L,V),0.)))*wash;
+      }
       if(kind==.25){
         float below=smoothstep(.02,.87,-dot(N,mat3(viewMatrix)*vec3(0.,1.,0.)));
         result*=mix(vec3(1.),vec3(1.,.964,.694),below);
@@ -146,7 +160,10 @@ function animalMaterial(scene) {
         if(kind>.5) result+=sun*edge*vec3(.11,.076,.05)*max(.05,-dot(L,V));
       }else if(kind<2.5){
         float back=max(-dot(L,V),0.);
-        base=mix(base,vec3(dot(base,vec3(.3,.5,.2))),.34)*(1.-.28*back);
+        // Dark skin over the digits, warmer transmitted light between them.
+        float web=smoothstep(.17,.39,info.y);
+        base=mix(base,vec3(dot(base,vec3(.3,.5,.2))),.86-.32*back*web);
+        base*=vec3(.91,.95,1.01)*(1.-.28*back);
         result=base*(.6*ambient+sun*(.22+back*1.56+max(light,0.)*.43))+
                sun*(.033*pow(gloss,18.)+.015*edge);
       }else if(kind<3.5){

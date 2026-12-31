@@ -6,7 +6,10 @@ const fs = require('node:fs'),
 const [, , published, candidate, folder] = process.argv;
 assert(published && candidate && folder, 'Pass previous origin, candidate origin and output folder');
 fs.mkdirSync(folder, { recursive: true });
-const ids = ['flyingfox', 'cockatoo', 'duck', 'ibis', 'possum', 'waterdragon', 'kookaburra'];
+// The combined preview currently exposes only these two player rigs.
+const ids = process.argv.includes('--featured')
+  ? ['flyingfox', 'cockatoo']
+  : ['flyingfox', 'cockatoo', 'duck', 'ibis', 'possum', 'waterdragon', 'kookaburra'];
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_BINARY || '/usr/bin/chromium',
@@ -69,6 +72,7 @@ const ids = ['flyingfox', 'cockatoo', 'duck', 'ibis', 'possum', 'waterdragon', '
         const { camera, image } = await page.evaluate(
           ({ id, match }) => {
             g.setSpecies(id, { quiet: true });
+            if (g.animal.species.id !== id) throw Error('Unavailable player rig: ' + id);
             g.placeAtStart(g.animal);
             g.rig.set('third');
             g.rig.pos = null;
