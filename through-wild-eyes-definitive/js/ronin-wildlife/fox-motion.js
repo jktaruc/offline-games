@@ -1,6 +1,6 @@
-import { Wingbeat } from './flight.js?v=21c1c1e23d';
-import { clawProfile } from './fox-limb.js?v=21c1c1e23d';
-import { stride } from './contact.js?v=21c1c1e23d';
+import { Wingbeat } from './flight.js?v=fe4af7c59b';
+import { clawProfile } from './fox-limb.js?v=fe4af7c59b';
+import { stride } from './contact.js?v=fe4af7c59b';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
@@ -33,12 +33,17 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     voice = 0,
     release = 0,
     wasHanging = false;
+  // Touchdown is a short pendulum swing about the loaded claws. The
+  // response is sampled in seconds so it also works in a slowed replay.
+  let incoming = 0, catchAge = 3, flying = false, nextPass = 0, watch = 0;
+  let nextShift = 10 + 9*rand(), shiftStart = -10, side = rand() < .5 ? 1 : -1;
+  let warm = 0, free = 0, settled = 0, lastGrip;
   const state = new Float32Array(18);
   let claws=null;
   function apply(frame,profile=null) {
     claws=profile;
     bend(frame,profile);
-    expression(frame[13], frame[14], frame[15], frame[16], frame[17]);
+    expression(frame[13], frame[14], frame[15], frame[16], frame[17], frame[11]);
   }
   function pose(s) {
     const { time: t, mode, first } = s,
@@ -47,7 +52,16 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     const grip = s.contact,
       fly = mode === 'fly';
     root.visible = !first;
-    const goal = fly ? s.flip || 0 : 1;
+    const catching = fly && Number.isFinite(s.eta);
+    const approach = catching ? min(1, max(0, 1 - s.eta / .44)) : s.flip || 0;
+    const goal = fly ? approach : 1;
+    if (hang && flying) catchAge = 0;
+    else catchAge += dt;
+    if (fly && (!catching || s.eta > .27)) incoming = max(.32, min(1, (s.speed || 0) / 7));
+    flying = fly;
+    if (!hang) catchAge = 3;
+    const swing = catchAge < 1.6 ? -(.16 + .22*incoming) *
+      sin(8.6*catchAge) * Math.exp(-3.6*catchAge) * (1-smooth(min(1,catchAge/1.6))) : 0;
     // Drop clear of the roost before extending. Begin the first power
     // stroke from a high wrist regardless of how long we hung there.
     if (fly && wasHanging && folded > .95) {
@@ -62,6 +76,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
       air = 1 - f;
     walking = damp(walking, +(mode === 'ground' || mode === 'climb'), 14, dt);
     climbing = damp(climbing, +(mode === 'climb'), 14, dt);
+    if (walking < 1e-5) walking = 0;
     const floor = (walking - climbing) * f,
       suspended = (1 - walking) * f;
     const speed = mode === 'climb' ? s.climb : s.crawl;
@@ -80,13 +95,34 @@ export function foxMotion(root, spine, head, young, expression, bend) {
       nextLook = t + 1.3 + rand() * 3.7;
     }
     if (t > nextBlink + 0.12) nextBlink = t + 1.7 + rand() * 4.9;
-    const quiet = hang && !s.chew && !s.call && Math.abs(s.look || 0) < .15;
+    // Briefly track an actual passing colony member. Rescan only after
+    // a refractory interval and never override the player's gaze.
+    if (hang && s.passing && s.position && t >= nextPass && !s.look && !s.chew) {
+      nextPass = t + .36;
+      let distance = 49;
+      for (const b of s.passing) {
+        if (!b.on) continue;
+        const d = s.position.distanceToSquared(b.p);
+        if (d > distance || d < .04) continue;
+        distance = d;
+        const a = Math.atan2(s.position.x-b.p.x, s.position.z-b.p.z) - s.yaw;
+        look = max(-.76,min(.76,Math.atan2(sin(a),cos(a))));
+        twitch = t;
+        watch = nextLook = t + .64 + rand()*.52;
+        nextPass = t + 2 + rand()*3;
+      }
+    }
+    const quiet = hang && t >= watch && !s.chew && !s.call && !s.step &&
+      Math.abs(s.look || 0) < .15 && catchAge > 1;
+    const fan = quiet && s.dayRoost && s.heat > .61 && !s.groom;
+    warm = damp(warm, fan ? min(1,(s.heat-.61)*4.5) : 0, 7, dt);
+    if (warm < .001) warm = 0;
     voice = damp(voice, s.chew ? 0 : min(1,s.call || 0), s.call ? 17 : 10, dt);
     if (voice < .0001) voice = 0;
     if (!quiet) nextGroom = t + 5 + offset;
     if (t > nextGroom + 2.2) nextGroom = t + 8 + rand() * 17;
     // Brief daytime rest bouts, interrupted by handling food, a call or a threat.
-    if (!quiet || s.groom || !s.dayRoost) {
+    if (!quiet || s.groom || fan || !s.dayRoost) {
       nap = 0;
       nextNap = t + 7 + offset * 5;
     } else if (t >= nextNap) {
@@ -96,7 +132,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     const asleep = quiet && !s.groom && (s.resting || t < nap);
     wrapped = damp(wrapped, asleep ? 1 : 0, asleep ? 2.9 : 9, dt);
     if (wrapped < .00001) wrapped = 0;
-    const clean = quiet && !asleep && (s.groom || (t >= nextGroom && t < nextGroom + 2.2));
+    const clean = quiet && !fan && !asleep && (s.groom || (t >= nextGroom && t < nextGroom + 2.2));
     cleanTime = clean ? cleanTime + dt : groom < 0.01 ? 0 : cleanTime;
     groom = damp(groom, clean ? 1 : 0, 6, dt);
     // Turn first, open one forearm and wrap again before the head settles.
@@ -106,6 +142,20 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     attention = damp(attention, hang ? look : 0, 4, dt);
     meal = damp(meal, min(1, s.chew || 0), 8, dt);
     const nibble = 0.5 + 0.5 * sin(t * 19);
+    // Alternate the supporting foot during a pause. Both feet are
+    // available again before a sidestep, alarm, dive or meal.
+    const stationary = !s.step && hang && (!grip?.trace || lastGrip === grip);
+    settled = stationary ? settled+dt : 0;
+    lastGrip = grip;
+    const canShift = (s.oneFoot || settled>4) && quiet && !clean && !asleep && !fan && wrapped < .01 && groom < .01;
+    if (canShift && (s.oneFoot || t >= nextShift) && t > shiftStart+3.4) {
+      shiftStart = t; side = -side;
+      nextShift = t + 14 + 18*rand();
+    }
+    if (!canShift) shiftStart = -10;
+    const one = min(1, max(0, min((t-shiftStart)*2.5, (shiftStart+3.2-t)*2.2)));
+    free = damp(free, side * smooth(one), 17, dt);
+    if (Math.abs(free)<.0001 || !stationary) free = 0;
     const breath = sin(offset + t * 2.63 + 0.24 * sin(t * 1.33));
     const scan = attention + 0.58 * (s.look || 0);
     const present = meal * suspended;
@@ -127,19 +177,23 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     }
     // Keep the feet fixed. Head and rib cage move at the other end of the chain.
     const lateral=(grip?.depth||0)*suspended;
+    // The spine is shortened to .84 along its axis. The pivot is 75 mm
+    // behind its origin. The ankle solver counter-rotates the contact patch.
+    const rock = f === 1 && !walking ? swing : 0;
+    const dz = lateral - .075*sin(rock);
     spine.position.set(
-      lateral*sin(heading),
-      (-0.075 + (grip?.centre || 0)) * suspended + 0.078 * floor - 0.009 * beat,
-      0.146 * (air + floor) + 0.023 * climbing + lateral*cos(heading),
+      dz*sin(heading),
+      (-0.075 + (grip?.centre || 0)) * suspended + 0.078 * floor - 0.009 * beat + .075*(1-cos(rock)),
+      0.146 * (air + floor) + 0.023 * climbing + dz*cos(heading),
     );
     spine.rotation.set(
-      pitch * air - suspended * PI * 0.5 + climbing * PI * 0.5,
+      pitch * air + rock - suspended * PI * 0.5 + climbing * PI * 0.5,
       suspended * heading,
       bank * air + 0.028 * walking * strength * sin(2 * PI * step),
       'YXZ',
     );
     head.position.set(
-      .011 * wrapped + 0.006 * scan - 0.008 * groom,
+      .011 * wrapped + 0.006 * scan * (1-present) - 0.008 * groom - .011*free,
       -0.002 + 0.002 * breath - 0.011 * suspended - 0.006 * present,
       -0.276 + .031 * wrapped - 0.024 * suspended - 0.004 * nose * sniff + 0.008 * present,
     );
@@ -147,10 +201,10 @@ export function foxMotion(root, spine, head, young, expression, bend) {
       -0.022 -
         1.18 * suspended - .99 * wrapped - nose * (.29 * sniff + .22 * vocal) +
         0.16 * floor -
-        0.32 * meal -
+        0.32 * meal - .61*rock -
         0.09 * meal * nibble -
         (0.42 + 0.09 * sin(13 * t)) * groom,
-      .47 * wrapped + scan * (1 - wrapped) * (1 - groom) * (1 - present) + 0.82 * groom - 0.22 * present + 0.16 * bank * air,
+      .47 * wrapped + scan * (1 - wrapped) * (1 - groom) * (1 - present) + 0.82 * groom - 0.22 * present + 0.16 * bank * air + .12*free,
       (.036 * breath - .53 * scan) * suspended * (1-wrapped) - .24 * groom - .58 * bank * air,
       'YXZ',
     );
@@ -162,12 +216,20 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     state[3] = phase;
     state[4] = smooth(max(0, min(1, (f - 0.13) / 0.87)));
     state[5] = walking;
-    state[6] = slope * suspended;
+    // Reuse the unloaded slope channel for differential pressure in
+    // open flight. It returns to zero before a leg can take weight.
+    const gust = min(1,(s.wind || 0)*.17) * (.62*sin(t*4.7+offset)+.38*sin(t*9.3));
+    state[6] = !state[4] ? gust : slope * suspended;
     state[7] = radius;
-    state[8] = strength * walking * stride(step) * 0.128;
-    state[9] = strength * walking * sin(step * 2 * PI);
+    // Crawl and roost are mutually exclusive. Keep the 18-scalar replay.
+    const hanging = !state[5] && state[4] === 1;
+    state[8] = hanging ? rock : strength * walking * stride(step) * .128;
+    state[9] = hanging ? free : strength * walking * sin(step * 2 * PI);
     // A signed wrist channel retains the existing eighteen-value tour format.
-    state[10] = groom * (0.28 + 0.72 * reach * (1 - tuck)) - present * (0.91 + 0.09 * nibble);
+    const cool = warm * (.52+.41*sin(t*10.1+offset)+.07*sin(t*20.2));
+    const settle = max(0, 1-catchAge/.46);
+    const opening = max(cool, .65*smooth(settle), .65*smooth(approach));
+    state[10] = opening > .001 && !s.chew && !walking ? 1+opening : groom * (0.28 + 0.72 * reach * (1 - tuck)) - present * (0.91 + 0.09 * nibble);
     // A roost cannot flare. The negative range carries the wing wrap in replays.
     state[11] = air * (s.flare || 0) - suspended * wrapped;
     state[12] = air * min(1, max(0, -pitch) + .56*wing.rush);

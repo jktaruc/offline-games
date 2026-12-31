@@ -158,7 +158,7 @@ export function coverts(closed, opening, ruffle) {
 // Two relative poses on the already batched flight feathers. The base of
 // each vane stays seated at the wrist. Long outer tips flex the most.
 // Only player wings use the extra position samples. No per-frame uploads.
-function flightVanes(hand) {
+function flightVanes(hand, stack) {
   const vanes=[];
   hand.traverse(o=>{
     if(!o.isMesh || o.isSkinnedMesh)return;
@@ -180,12 +180,39 @@ function flightVanes(hand) {
       flex.setXYZ(i,-.009*x*w,.119*x*w*(1-.24*z/length),.021*w*z);
       fan.setXYZ(i,c*x-s*z,.026*w*z,c*z+s*x);
     }
+    stack?.(p,fan);
     g.morphTargetsRelative=true;
     g.morphAttributes.position=[flex,fan];
     o.updateMorphTargets();
     vanes.push(o);
   });
   return vanes;
+}
+
+// A parrot flexes the elbow while sweeping the primaries along the back.
+// Foreshorten just the inner wing. The wrist follows its end and the hand
+// retains its length. Both relative feather poses are stored by the tour.
+export function foldParrot(arm, hand, opening, side, load, gust, stack) {
+  const vanes = hand._flightVanes ||= flightVanes(hand,stack);
+  const spread = ease((opening-.12)/.84);
+  const reach = ease(opening/.93);
+  const arc = reach*(1-reach)*4;
+  arm.visible = opening > .002;
+  arm.scale.set(side,1,1);
+  // Inner coverts pivot away from the breast as the elbow clears the flank.
+  const span = .105+.895*reach;
+  for(const part of arm.children) if(part!==hand)
+    part.scale.set(span,.35+.65*reach,.17+.83*reach);
+  hand.position.set(.183*span,.006-.012*(1-reach),-.016*reach+.023*arc);
+  hand.rotation.x*=reach;
+  hand.rotation.y=hand.rotation.y*spread-.41*(1-spread)-.29*arc;
+  hand.rotation.z=hand.rotation.z*reach+.18*arc;
+  hand.scale.z=.32+.68*spread;
+  for(const vane of vanes) {
+    const poses=vane.morphTargetInfluences;
+    poses[0]=max(-1,min(1,opening*(load+.12*gust)+.32*arc));
+    poses[1]=1-spread*(1-.22*max(0,-load));
+  }
 }
 
 export function foldHand(arm, hand, opening, side, load, gust=0) {

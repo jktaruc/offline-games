@@ -1,4 +1,4 @@
-import { solveKnee } from './contact.js?v=21c1c1e23d';
+import { solveKnee } from './contact.js?v=fe4af7c59b';
 const { sin, cos, PI, min, max } = Math;
 
 // Match the existing five strips of 13 cross sections per foot. Store the
@@ -121,9 +121,13 @@ export function hindLimb(kit, holder, start, side) {
       return [0, 0, 0, null, null, t < 0.7 ? 0.96 : 1.44];
     });
   }
-  function update(attr, fold, walk, slope, radius, offset, lift, profile) {
+  function update(attr, fold, walk, slope, radius, offset, lift, profile, swing, released) {
     const base = side < 0 ? 0 : count;
     const grip = fold * (1 - walk);
+    const loose = released * grip;
+    const c = cos(swing), sn = sin(swing);
+    // World contact is invariant under the body's rotation. Transform
+    // the contact patch back into the shortened spine frame before IK.
     ankle.set(
       side * (0.041 - 0.017 * grip + 0.02 * walk) + grip * (profile?.[base + 1] || 0),
       -0.012 + 0.012 * grip - 0.053 * walk + lift - grip * (profile?.[base] || 0),
@@ -134,6 +138,11 @@ export function hindLimb(kit, holder, start, side) {
         offset -
         (grip * (profile?.[base + 2] || 0)) / 0.84,
     );
+    const ay = ankle.y - .032*loose;
+    const az = ankle.z - .049*loose;
+    ankle.x += side * .024 * loose;
+    ankle.y = c*ay + sn*(.84*az-.075);
+    ankle.z = (.075 - sn*ay + c*(.84*az-.075)) / .84;
     solveKnee(hip, knee, ankle, side, 0.077);
     for (let i = 0; i < weights.length; i++) {
       const [t, x, y, digit] = weights[i];
@@ -170,17 +179,17 @@ export function hindLimb(kit, holder, start, side) {
           ? profile[ring] - (y * cos(theta)) / cos(slope)
           : radius + (arc - radius) / cos(slope);
         const rise = (0.02124 + bend) * approach;
-        attr.setXYZ(
-          start + i,
-          ankle.x + x + fan,
-          ankle.y +
-            y * (1 - grip) +
+        const dy = y * (1 - grip) +
             grip *
               (hook + y * (profile ? sin(theta) : cos(theta)) - (profile ? profile[toe - 1] * approach : 0)) -
-            walk * (0.009 * sin(PI * t) + 0.003 * t),
-          ankle.z +
-            (1 - grip) * t * (0.029 - 0.066 * walk) +
-            (grip * (rise + (fan + x) * Math.tan(slope))) / 0.84,
+            walk * (0.009 * sin(PI * t) + 0.003 * t);
+        const dz = (1 - grip) * t * (0.029 - 0.066 * walk) * .84 +
+          grip * (rise + (fan + x) * Math.tan(slope));
+        const curl = loose * t;
+        attr.setXYZ(
+          start + i, ankle.x + x + fan*(1-.46*loose),
+          ankle.y + c*dy + sn*dz - .013*curl,
+          ankle.z + (c*dz - sn*dy)/.84 - .012*curl,
         );
       }
     }

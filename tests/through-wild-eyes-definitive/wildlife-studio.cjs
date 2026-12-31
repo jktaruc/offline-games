@@ -50,7 +50,19 @@ const [, , html, video] = process.argv;
       assert(await p.locator('img').isHidden());
       await p.click('#frame');
       await p.waitForFunction(() => document.querySelector('video').currentTime > 0);
-      console.log('Local reference video advances on frame step');
+      await p.waitForFunction(() => !document.querySelector('video').seeking);
+      for (const rate of [25,30,50,60,120]) {
+        await p.selectOption('#fps', String(rate));
+        const times = await p.evaluate(() => {
+          const video = document.querySelector('video');
+          const start = video.currentTime;
+          document.querySelector('#frame').click();
+          return [start,video.currentTime];
+        });
+        assert(Math.abs(times[1]-times[0]-1/rate)<.001);
+        await p.waitForFunction(() => !document.querySelector('video').seeking);
+      }
+      console.log('Local reference video advances at 24, 25, 30, 50, 60 and 120 fps');
     }
     await p.click('#clearRef');
     assert(

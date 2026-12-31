@@ -17,8 +17,8 @@ const surfaces = [
 ];
 const menu = {flyingfox:'fig', cockatoo:'gumnut', duck:'weed', possum:'leaves', ibis:'grubs', waterdragon:'insects', kookaburra:'grubs'};
 const clips = {
-  flyingfox: 'Hang Feed Groom Rest Fly Ascent Glide Bank Dive Brake Crawl Climb',
-  cockatoo: 'Perch Sidle Hop Call Walk Feed Forage Groom Stretch Rest Fly Ascent Glide Bank Dive Brake',
+  flyingfox: 'Hang Catch Fan Balance Feed Groom Rest Fly Ascent Glide Bank Dive Brake Crawl Climb',
+  cockatoo: 'Perch Landing Clamber Shake Sidle Hop Call Walk Feed Forage Groom Stretch Rest Fly Ascent Glide Bank Dive Brake',
   duck: 'Swim Dabble Drink Groom Stretch Rest Walk Fly Glide Bank Brake',
   ibis: 'Ground Feed Groom Stretch Rest Walk Perch Fly Glide Bank Brake',
   possum: 'Ground Groom Stretch Rest Walk Run Climb Descend Branch Leap Feed Den',
@@ -172,8 +172,11 @@ function make(build, id) {
     gauge.visible =
       $('branch').checked &&
       (id === 'flyingfox'
-        ? ['Hang', 'Feed', 'Groom', 'Rest'].includes($('action').value)
-        : ['cockatoo', 'ibis', 'kookaburra'].includes(id) && $('action').value === 'Perch');
+        ? ['Hang', 'Feed', 'Groom', 'Rest', 'Fan', 'Balance'].includes($('action').value)
+          || ($('action').value==='Catch' && onBranch(time))
+        : id === 'cockatoo' ? ['Perch','Feed','Groom','Rest','Sidle','Shake','Call','Stretch'].includes($('action').value)
+          || ($('action').value==='Landing' && onBranch(time))
+        : ['ibis', 'kookaburra'].includes(id) && $('action').value === 'Perch');
     const along = id === 'possum' && $('action').value === 'Branch';
     const trunk = ['possum','waterdragon'].includes(id) && ['Climb','Descend'].includes($('action').value);
     if ((trunk || along) && $('branch').checked) gauge.visible = true;
@@ -234,10 +237,16 @@ let rigs = [],
   distance = 1,
   stats = [];
 const focus = new T.Vector3();
+// Hold the camera still during arrival and departure, with a common
+// contact clock for both versions. The first second is the lab pre-roll.
+const onBranch = t => t%4>=1.7 && t%4<3.36;
 function advance(dt) {
   const id = $('species').value,
     action = $('action').value;
-  const flying = ['Fly', 'Ascent', 'Glide', 'Bank', 'Brake', 'Dive'].includes(action);
+  time += dt;
+  const cycle=time%4, transition=action==='Catch'||action==='Landing';
+  const flying = ['Fly', 'Ascent', 'Glide', 'Bank', 'Brake', 'Dive'].includes(action) ||
+    (transition && !onBranch(time));
   const moving = ['Walk', 'Run', 'Crawl'].includes(action);
   const mode = action === 'Descend' ? 'climb' : action === 'Forage' ? 'ground' : flying
     ? action === 'Dive' && id === 'kookaburra'
@@ -249,10 +258,9 @@ function advance(dt) {
         ? 'swim'
         : action === 'Bask'
           ? 'ground'
-          : ['Feed', 'Groom', 'Stretch', 'Rest', 'Drink', 'Call', 'Watch', 'Bash', 'Sidle', 'Hop'].includes(action)
+          : ['Feed', 'Groom', 'Stretch', 'Rest', 'Drink', 'Call', 'Watch', 'Bash', 'Sidle', 'Hop', 'Catch', 'Landing', 'Balance', 'Fan', 'Clamber', 'Shake'].includes(action)
             ? clips[id].split(' ')[0].toLowerCase()
             : action.toLowerCase();
-  time += dt;
   const speed =
     id === 'dog'
       ? action === 'Run'
@@ -298,13 +306,31 @@ function advance(dt) {
     paddle: action === 'Swim' ? 0.45 : 0,
     phase: time * 6,
     hop: action === 'Hop' ? Math.max(0, Math.sin(time * 5)) : 0,
+    hopPhase: action === 'Hop' ? (time*5/Math.PI)%2 : 0,
+    wet: action==='Shake' ? +(time%3>1.25) : +$('wet').value,
+    oneFoot: action==='Balance',
+    dayRoost: action==='Fan' || action==='Balance',
+    heat: +(action==='Fan'),
     sidle: action === 'Sidle' ? 0.22 : 0,
     watch: +(action === 'Watch'),
     bash: action === 'Bash',
     bask: +(action === 'Bask'),
   };
+  if(transition && flight) {
+    const arrival=cycle<1.7;
+    s.eta=arrival ? 1.7-cycle : undefined;
+    s.flip=arrival ? T.MathUtils.smoothstep(cycle,1.26,1.7) : 0;
+    s.contact=null;
+    s.flare=arrival ? T.MathUtils.smoothstep(cycle,1.12,1.66) : 0;
+    s.flapping=!arrival || cycle<1.32;
+    s.speed=flight.cruise*(1-.68*s.flare);
+  }
+  if(action==='Clamber') {
+    s.hopPhase=T.MathUtils.clamp((time%2.1-1.18)/.55,0,1);
+    s.hop=Math.sin(s.hopPhase*Math.PI);
+  }
   for (const { model } of rigs) {
-    model.root.position.set(0, 0, 0);
+    model.root.position.set(0, action==='Clamber' ? s.hop*.08 : 0, 0);
     if (id === 'possum') model.root.rotation.x = mode === 'branch' ? s.contact?.slope || 0 : 0;
     if (mode === 'climb' && s.contact) s.contact.trunk = .22;
     model.pose(s);
@@ -329,7 +355,7 @@ function fit(face = false) {
   bounds.getCenter(focus);
   const size = bounds.getSize(new T.Vector3());
   distance = 2.16 * Math.max(size.x, size.y, size.z);
-  if (!face && ['Fly', 'Ascent', 'Bank', 'Glide', 'Dive', 'Brake'].includes($('action').value)) {
+  if (!face && ['Fly', 'Ascent', 'Bank', 'Glide', 'Dive', 'Brake', 'Catch', 'Landing', 'Clamber'].includes($('action').value)) {
     distance = Math.max(distance, (SPECIES[$('species').value]?.size.span || 1) * 2.2);
     focus.y = 0;
   }
@@ -490,13 +516,14 @@ $('photo').onchange = () => {
   el.hidden = false;
   $('clearRef').hidden = false;
 };
+$('fps').onchange=()=>{ $('frame').textContent='Step 1/'+$('fps').value+' s'; };
 $('frame').onclick = () => {
   $('speed').value = '0';
   if (!video.hidden && video.readyState > 0) {
     video.pause();
-    video.currentTime += 1 / 24;
+    video.currentTime += 1 / +$('fps').value;
   }
-  advance(1 / 24);
+  advance(1 / +$('fps').value);
   draw();
 };
 $('saveView').onclick = () => {
