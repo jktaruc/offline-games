@@ -111,13 +111,18 @@ export function flightStep(a, wing, F, dt, x, y, analog, assisted, thrust) {
   const drop = max(0, -a.vy - F.sink) * dive;
   const rise = max(0, a.vy) * (1 - drive);
   a.speed = Math.sqrt(max(0, a.speed * a.speed + 2 * 9.81 * dt * (0.78 * drop - rise)));
+  const falling=min(a.dropTime||0,dt);
+  if(falling>0) {
+    a.dropTime-=falling;
+    a.vy-=9.81*falling;
+  }
   const pulse = wing.profile.pulse * wing.impulse * thrust;
   a.speed += dt * pulse * 0.34;
   const stalled = !assisted && a.speed < F.min;
   if (stalled) vertical -= 3.2;
   a.speed = clamp(a.speed, F.min * (assisted ? 1 : 0.6), F.max);
   const pullOut = climb * min(1, excess / (0.28 * F.cruise));
-  a.vy += (vertical - a.vy) * (1 - exp((-(2.4 + 2.5 * pullOut) * dt) / F.inertia)) + dt * pulse;
+  a.vy += (vertical - a.vy) * (1 - exp((-(2.4 + 2.5 * pullOut) * (dt-falling)) / F.inertia)) + (dt-falling) * pulse;
 
   // A fast dive carries through a wider arc. Ease the rate at low
   // airspeed instead of allowing an almost stationary pivot.

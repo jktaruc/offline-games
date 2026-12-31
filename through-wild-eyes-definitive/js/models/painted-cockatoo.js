@@ -1,9 +1,9 @@
-import { Wingbeat } from '../ronin-wildlife/flight.js?v=fe4af7c59b';
-import { digits } from '../ronin-wildlife/grip.js?v=fe4af7c59b';
-import { coverts, foldHand, foldParrot, attention } from '../ronin-wildlife/anatomy.js?v=fe4af7c59b';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=fe4af7c59b';
+import { Wingbeat } from '../ronin-wildlife/flight.js?v=a8bf15d213';
+import { digits } from '../ronin-wildlife/grip.js?v=a8bf15d213';
+import { coverts, foldHand, foldParrot, attention } from '../ronin-wildlife/anatomy.js?v=a8bf15d213';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=a8bf15d213';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=fe4af7c59b';
+import { wildlifeMesh } from './coat.js?v=a8bf15d213';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -162,7 +162,7 @@ function parrotFace(kit, head, young, low = false) {
 // Rotate the individual rachises into a shallow shingled stack about their
 // own roots. Use the actual tip distances, including the short inner vanes.
 const primaryRows=10, primaryCols=4;
-function stackPrimaries(p,fan) {
+function stackPrimaries(p,fan,twist,recoil) {
   const stride=(primaryRows+1)*(primaryCols+1);
   for(let k=0;k<10;k++) {
     const start=k*stride, end=start+stride-1;
@@ -171,6 +171,14 @@ function stackPrimaries(p,fan) {
     const c=Math.cos(theta), s=Math.sin(theta);
     for(let i=start;i<=end;i++) {
       const x=p.getX(i)-x0, z=p.getZ(i)-z0;
+      const mid=i-(i-start)%(primaryCols+1)+primaryCols/2;
+      const along=Math.floor((i-start)/(primaryCols+1))/primaryRows;
+      const offset=(mid===i ? 0 : Math.sign(i-mid)*Math.hypot(p.getX(i)-p.getX(mid),p.getZ(i)-p.getZ(mid)));
+      const delay=.23*k+.52*along;
+      const bend=(.003+.00086*k)*along*along;
+      const roll=(.26+.034*k)*offset*along;
+      twist.setXYZ(i,0,roll*Math.cos(delay)-bend*Math.sin(delay),-.13*bend*Math.sin(delay));
+      recoil.setXYZ(i,0,-roll*Math.sin(delay)-bend*Math.cos(delay),-.13*bend*Math.cos(delay));
       fan.setXYZ(i,(c-1)*x-s*z, (.012-.001*k-p.getY(i))*.8, s*x+(c-1)*z);
     }
   }
@@ -411,7 +419,14 @@ export function cockatoo(scene, young = false, companion = false) {
   body.name = "Pip chest";
   feet.name = "Pip grip";
   const eyes = parrotFace(kit, head, young, companion);
-  const fold = pipCrest(kit, head, young);
+  const fanCrest = pipCrest(kit, head, young);
+  function fold(raise, lag) {
+    fanCrest(raise,lag);
+    // A quick constriction accompanies heightened attention. This
+    // material belongs to the hero only, never to the surrounding flock.
+    const pupil=eyes.children[0]?.material.uniforms?.pin;
+    if(!companion && pupil) pupil.value=raise*(.72+.28*Math.min(1,Math.abs(lag)*6));
+  }
   const frame = [
     [-0.15, 0.032, 0.006, 0.005],
     [-0.119, 0.022, 0.058, 0.056],
@@ -608,7 +623,7 @@ export function cockatoo(scene, young = false, companion = false) {
   const rectrices = tail.children[0];
   if (!companion) {
     const geom = rectrices.geometry, p = geom.attributes.position;
-    // Record both coefficients in the same two-channel replay path as the primaries.
+    // Tail flex and fan share the keyed replay path with the primaries.
     const load = new T.BufferAttribute(new Float32Array(p.count*3),3);
     const fan = new T.BufferAttribute(new Float32Array(p.count*3),3);
     load.name = 'Tip load';
@@ -697,8 +712,6 @@ export function cockatoo(scene, young = false, companion = false) {
       0.33 * bank + a * nod * 0.38,
       "YXZ",
     );
-    const shut = Math.min(Math.abs(frame - 46), Math.abs(frame - 125), Math.abs(frame - 160));
-    eyes.scale.y = 0.024 + 0.976 * T.MathUtils.smoothstep(shut, 0, 3.4);
     const f = scan(state.dt === dt && state.time === t ? state : {...state,dt,time:t});
     // A lookout gives a partial lift when it orients to a sound. Strong
     // displays follow calls. Keep the crown swept back while feeding.
@@ -818,7 +831,12 @@ export function cockatoo(scene, young = false, companion = false) {
     head.position.z -= .013*stance;
     body.position.y -= travel*(.009+.004*cos(4*PI*gait));
     body.rotation.x -= travel*.225;
-    head.position.z += travel*(-.022 + .009*sin(4*PI*gait));
+    // A slow near-linear hold and a brief catch-up as the other
+    // foot swings past. Signed gait preserves the hold in reverse.
+    const holdPhase=4*PI*gait;
+    head.position.z += travel*(-.024 + .0155*sin(holdPhase) - .00265*sin(2*holdPhase));
+    head.position.x+=.002*travel*sway;
+    body.rotation.y-=.039*travel*sway;
     head.position.y -= travel*(.036+.003*cos(4*PI*gait));
     head.rotation.x -= travel*.09;
     tail.rotation.y -= .065*sway;
@@ -835,10 +853,30 @@ export function cockatoo(scene, young = false, companion = false) {
     body.rotation.x-=.18*(state.hop||0);
     tail.rotation.x+=.25*(state.hop||0);
     head.rotation.z += f.yaw*.49 - .26*watch*orient;
-    head.rotation.y+=.52*f.yaw+1.19*f.groom;
-    head.rotation.x-=f.groom*(.81+.085*sin(t*13));
-    head.position.y-=.024*f.groom;
+    // Turn over the left shoulder, then draw a covert through the bill.
+    // Keep the neck in the collar during the turn.
+    const draw=f.groom*f.groom;
+    head.rotation.y+=.52*f.yaw+1.97*f.groom;
+    head.position.x-=.055*f.groom;
+    head.position.z+=draw*(.046+.007*sin(t*6));
+    head.rotation.z+=.275*f.groom;
+    head.rotation.x-=f.groom*(.29+.061*sin(t*13));
+    head.position.y-=.026*draw;
     jaw.rotation.x=-.29*calling-(.09+.105*handle)*(f.groom+(state.feed||0))*(.52+.48*sin(17*t));
+    if (state.brace && rest && !grounded && !state.feed && !handle) {
+      const {weight,target}=state.brace;
+      head.rotation.y*=1-weight;
+      head.rotation.z*=1-weight;
+      head.rotation.x+=(-.18-head.rotation.x)*weight;
+      bite.set(0,-.0561,-.0582).applyQuaternion(head.quaternion);
+      bite.subVectors(target,bite);
+      // Only short, reachable transfers have a bill anchor. Ease out
+      // before the chest passes the branch to avoid stretching the neck.
+      const reach=1-T.MathUtils.smoothstep(head.position.distanceTo(bite),.078,.112);
+      head.position.lerp(bite,weight*reach);
+      body.rotation.x-=.17*weight;
+      jaw.rotation.x-=.24*weight*(1-weight)*4;
+    }
     if(!soaked && state.wet>.57 && rest && forage<.01 && loading<.01) {
       soaked=true;
       shake=0;
@@ -849,7 +887,7 @@ export function cockatoo(scene, young = false, companion = false) {
     body.rotation.z+=ripple*.13*sin(29*t);
     head.rotation.z+=ripple*.31*sin(29*t-.84);
     tail.rotation.y+=ripple*.22*sin(29*t-1.65);
-    eyes.scale.y=Math.min(eyes.scale.y,f.open);
+    eyes.scale.y=f.open;
     const stretch = .55 * f.stretch;
     const opening = Math.max(air, stretch, loading*.65, ripple*.14);
     coverts(closed, opening, f.groom * sin(21*t) + f.stretch + ripple);
@@ -881,7 +919,7 @@ export function cockatoo(scene, young = false, companion = false) {
       if(companion) foldHand(arm,hand,spread,s);
       else foldParrot(arm,hand,spread,s,
         .13 + .79*thrust*sin(stroke-1.21-.13*outside) + .36*flare + .11*outside + up,
-        wind*cos(5*t+s),stackPrimaries);
+        wind*cos(5*t+s),stackPrimaries,stroke-.32*outside,thrust);
     }
     return heave;
   }

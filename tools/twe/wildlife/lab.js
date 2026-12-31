@@ -17,8 +17,8 @@ const surfaces = [
 ];
 const menu = {flyingfox:'fig', cockatoo:'gumnut', duck:'weed', possum:'leaves', ibis:'grubs', waterdragon:'insects', kookaburra:'grubs'};
 const clips = {
-  flyingfox: 'Hang Catch Fan Balance Feed Groom Rest Fly Ascent Glide Bank Dive Brake Crawl Climb',
-  cockatoo: 'Perch Landing Clamber Shake Sidle Hop Call Walk Feed Forage Groom Stretch Rest Fly Ascent Glide Bank Dive Brake',
+  flyingfox: 'Hang Catch Fan Balance Feed Groom Scratch Lick Yawn Stretch Rest Fly Ascent Glide Bank Dive Brake Crawl Climb',
+  cockatoo: 'Perch Landing Clamber Climb Shake Sidle Hop Call Walk Feed Forage Groom Stretch Rest Fly Ascent Glide Bank Dive Brake',
   duck: 'Swim Dabble Drink Groom Stretch Rest Walk Fly Glide Bank Brake',
   ibis: 'Ground Feed Groom Stretch Rest Walk Perch Fly Glide Bank Brake',
   possum: 'Ground Groom Stretch Rest Walk Run Climb Descend Branch Leap Feed Den',
@@ -38,7 +38,7 @@ const builds = await Promise.all(
     const load = (file) => import(dir + 'js/' + file + '.js?v=' + build);
     const [
       { SPECIES },
-      { portrait, companionFox },
+      { portrait, companionFox, prepareSkins },
       { preyMesh, PREY, makeChicks },
       { makeDuckling },
       { chickHeads },
@@ -51,6 +51,7 @@ const builds = await Promise.all(
     );
     return {
       label,
+      skins: await prepareSkins?.('../through-wild-eyes-' + label + '/', window.studioSkins?.[label]),
       SPECIES,
       companionFox,
       portrait,
@@ -97,7 +98,7 @@ function make(build, id) {
       ? id === 'flyingfox' && build.companionFox
         ? build.companionFox(scene)
         : sp.make(['duck', 'ibis', 'kookaburra', 'possum'].includes(id) ? 0.45 : 0.5)
-      : build.portrait(scene, sp);
+      : build.portrait(scene, sp, build.skins);
   else if (id === 'duckling') model = build.makeDuckling();
   else if (id === 'colony' || id === 'flyout') {
     // Keep the same site and instance identifiers as BranchIndex.
@@ -152,13 +153,16 @@ function make(build, id) {
     new T.CylinderGeometry(1, 1, 0.28, 24),
     new T.MeshStandardMaterial({ color: 0x6e5940, roughness: 0.85 }),
   );
-  scene.add(gauge);
+  const rung=gauge.clone();
+  scene.add(gauge,rung);
   const links = [];
   let bytes = 0;
   model.root.traverse((o) => {
-    if (o !== model.root && (o.isGroup || o.children.length)) links.push([o.parent, o]);
+    if (o !== model.root && (o.isGroup || o.isBone || o.children.length)) links.push([o.parent, o]);
     if (o.isMesh) {
       for (const a of Object.values(o.geometry.attributes)) bytes += a.array.byteLength;
+      for (const a of o.geometry.morphAttributes.position||[]) bytes += a.array.byteLength;
+      if(o.skeleton) bytes+=o.skeleton.bones.length*64;
       bytes += o.geometry.index?.array.byteLength || 0;
     }
   });
@@ -172,9 +176,9 @@ function make(build, id) {
     gauge.visible =
       $('branch').checked &&
       (id === 'flyingfox'
-        ? ['Hang', 'Feed', 'Groom', 'Rest', 'Fan', 'Balance'].includes($('action').value)
+        ? ['Hang', 'Feed', 'Groom', 'Rest', 'Fan', 'Balance','Lick','Yawn','Scratch','Stretch'].includes($('action').value)
           || ($('action').value==='Catch' && onBranch(time))
-        : id === 'cockatoo' ? ['Perch','Feed','Groom','Rest','Sidle','Shake','Call','Stretch'].includes($('action').value)
+        : id === 'cockatoo' ? ['Perch','Climb','Feed','Groom','Rest','Sidle','Shake','Call','Stretch'].includes($('action').value)
           || ($('action').value==='Landing' && onBranch(time))
         : ['ibis', 'kookaburra'].includes(id) && $('action').value === 'Perch');
     const along = id === 'possum' && $('action').value === 'Branch';
@@ -188,6 +192,12 @@ function make(build, id) {
     // The possum already rotates with its branch and the fox grips below.
     const intercept=along ? radius : radius/Math.cos(slope);
     gauge.position.set(0, trunk ? 0 : id === 'flyingfox' ? radius : -intercept, trunk ? -.05-radius : 0);
+    rung.visible=gauge.visible && id==='cockatoo' && $('action').value==='Climb';
+    if(rung.visible) {
+      rung.rotation.copy(gauge.rotation);
+      rung.scale.copy(gauge.scale);
+      rung.position.set(0,.232-intercept,-.157);
+    }
     model.exposure?.apply(+$('wet').value);
     const dusk = $('light').selectedIndex;
     key.color.set([0xfff1dc, 0xff9955, 0x92b2eb][dusk]);
@@ -258,7 +268,7 @@ function advance(dt) {
         ? 'swim'
         : action === 'Bask'
           ? 'ground'
-          : ['Feed', 'Groom', 'Stretch', 'Rest', 'Drink', 'Call', 'Watch', 'Bash', 'Sidle', 'Hop', 'Catch', 'Landing', 'Balance', 'Fan', 'Clamber', 'Shake'].includes(action)
+          : ['Feed', 'Groom', 'Stretch', 'Rest', 'Drink', 'Call', 'Watch', 'Bash', 'Sidle', 'Hop', 'Catch', 'Landing', 'Balance', 'Lick', 'Yawn', 'Scratch', 'Fan', 'Clamber', 'Shake'].includes(action)
             ? clips[id].split(' ')[0].toLowerCase()
             : action.toLowerCase();
   const speed =
@@ -309,6 +319,9 @@ function advance(dt) {
     hopPhase: action === 'Hop' ? (time*5/Math.PI)%2 : 0,
     wet: action==='Shake' ? +(time%3>1.25) : +$('wet').value,
     oneFoot: action==='Balance',
+    scratch: action==='Scratch',
+    yawn: action==='Yawn',
+    lick: action==='Lick',
     dayRoost: action==='Fan' || action==='Balance',
     heat: +(action==='Fan'),
     sidle: action === 'Sidle' ? 0.22 : 0,
@@ -325,14 +338,37 @@ function advance(dt) {
     s.flapping=!arrival || cycle<1.32;
     s.speed=flight.cruise*(1-.68*s.flare);
   }
+  const climbing=id==='cockatoo' && action==='Climb';
+  let rise=0, forward=0;
+  if (climbing) {
+    const cycle=time%4.25;
+    const t=T.MathUtils.clamp((cycle-1.03)/.55,0,1);
+    s.mode='perch';
+    s.hopPhase=T.MathUtils.clamp((t-.24)/.76,0,1);
+    const k=T.MathUtils.smoothstep(t,.24,1);
+    rise=k*(.232+.032*Math.sin(Math.PI*t));
+    forward=-.157*k;
+    s.hop=.54*Math.sin(Math.PI*s.hopPhase);
+    if (t<.43) s.brace={weight:T.MathUtils.smoothstep(t,0,.16)*(1-T.MathUtils.smoothstep(t,.28,.43)),
+      target:new T.Vector3(0,.232-rise,-.157-forward)};
+    // Return by hopping down after the upper hold. Keep both supports
+    // stationary and the camera continuous across the loop boundary.
+    if(cycle>3.18){
+      s.hopPhase=T.MathUtils.clamp((cycle-3.18)/.55,0,1);
+      s.hop=Math.sin(Math.PI*s.hopPhase);
+      const remaining=1-T.MathUtils.smoothstep(s.hopPhase,0,1);
+      rise=.232*remaining+.052*s.hop;
+      forward=-.157*remaining;
+    }
+  }
   if(action==='Clamber') {
     s.hopPhase=T.MathUtils.clamp((time%2.1-1.18)/.55,0,1);
     s.hop=Math.sin(s.hopPhase*Math.PI);
   }
   for (const { model } of rigs) {
-    model.root.position.set(0, action==='Clamber' ? s.hop*.08 : 0, 0);
+    model.root.position.set(0, action==='Clamber' ? s.hop*.08 : rise, forward);
     if (id === 'possum') model.root.rotation.x = mode === 'branch' ? s.contact?.slope || 0 : 0;
-    if (mode === 'climb' && s.contact) s.contact.trunk = .22;
+    if (mode === 'climb' && !climbing && s.contact) s.contact.trunk = .22;
     model.pose(s);
   }
 }
@@ -517,6 +553,17 @@ $('photo').onchange = () => {
   $('clearRef').hidden = false;
 };
 $('fps').onchange=()=>{ $('frame').textContent='Step 1/'+$('fps').value+' s'; };
+// Rebuild the pose rather than running springs backwards. Preserve the
+// inspection camera, lighting, reference and selected frame rate.
+$('rewindPose').onclick = () => {
+  $('speed').value='0';
+  const origin=focus.clone(), saved=[yaw,tilt,distance,$('zoom').value];
+  if(!video.hidden && video.readyState>0) { video.pause(); video.currentTime=0; }
+  reset();
+  focus.copy(origin);
+  [yaw,tilt,distance,$('zoom').value]=saved;
+  draw();
+};
 $('frame').onclick = () => {
   $('speed').value = '0';
   if (!video.hidden && video.readyState > 0) {

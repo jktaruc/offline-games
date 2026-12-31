@@ -8,6 +8,7 @@ assert(published && candidate && folder, 'Pass previous origin, candidate origin
 fs.mkdirSync(folder, { recursive: true });
 // The combined preview currently exposes only these two player rigs.
 const airborne = process.argv.includes('--flight');
+const quality = process.argv.includes('--high') ? 'high' : 'low';
 const ids = airborne || process.argv.includes('--featured')
   ? ['flyingfox', 'cockatoo']
   : ['flyingfox', 'cockatoo', 'duck', 'ibis', 'possum', 'waterdragon', 'kookaburra'];
@@ -40,7 +41,7 @@ const ids = airborne || process.argv.includes('--featured')
         Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       });
       await page.goto(
-        origin + '/through-wild-eyes-visual-overhaul/?q=low&autostart=1&species=flyingfox',
+        origin + '/through-wild-eyes-visual-overhaul/?q=' + quality + '&autostart=1&species=flyingfox',
         { waitUntil: 'domcontentloaded' },
       );
       await page.waitForFunction(() => window.__twe?.started);
@@ -137,6 +138,10 @@ const ids = airborne || process.argv.includes('--featured')
           const r = g.renderer,
             gl = r.getContext(),
             times = [];
+          // Include the world, shadows and post-processing. With automatic
+          // resets the final full-screen pass alone reports a single draw.
+          const autoReset = r.info.autoReset;
+          r.info.autoReset = false;
           const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
           const query = timer && gl.createQuery();
           let heap = 0,
@@ -147,6 +152,7 @@ const ids = airborne || process.argv.includes('--featured')
             const t = performance.now();
             window.advanceSample();
             window.pinView();
+            r.info.reset();
             g.frame();
             window.read();
             if (i >= 3) times.push(performance.now() - t);
@@ -166,6 +172,7 @@ const ids = airborne || process.argv.includes('--featured')
           if (g.animal.flapping) g.input.held.primary = false;
           times.sort((a, b) => a - b);
           const { calls, triangles } = r.info.render;
+          r.info.autoReset = autoReset;
           return {
             calls,
             triangles,

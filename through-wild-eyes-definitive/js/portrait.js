@@ -1,13 +1,16 @@
-import { exposure } from './ronin-wildlife/exposure.js?v=fe4af7c59b';
-import { equipForaging } from './ronin-wildlife/forage.js?v=fe4af7c59b';
+import { fitSkin } from './ronin-wildlife/skin.js?v=a8bf15d213';
+export { prepareSkins } from './ronin-wildlife/skin.js?v=a8bf15d213';
+import { exposure } from './ronin-wildlife/exposure.js?v=a8bf15d213';
+import { equipForaging } from './ronin-wildlife/forage.js?v=a8bf15d213';
 // Hero rigs and the lower-detail companion share one local painted atlas.
-import { flyingFox } from './models/painted-flying-fox.js?v=fe4af7c59b';
-import { cockatoo } from './models/painted-cockatoo.js?v=fe4af7c59b';
-import { blackDuck } from './models/painted-duck.js?v=fe4af7c59b';
+import { flyingFox } from './models/painted-flying-fox.js?v=a8bf15d213';
+import { cockatoo } from './models/painted-cockatoo.js?v=a8bf15d213';
+import { blackDuck } from './models/painted-duck.js?v=a8bf15d213';
 
-export function portrait(scene, species) {
+export function portrait(scene, species, skins) {
   const make = { flyingfox: flyingFox, cockatoo, duck: blackDuck }[species.id];
   const m = make ? make(scene) : species.make(1);
+  if (skins?.[species.id]) fitSkin(m, skins[species.id]);
   m.root.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true;
@@ -28,10 +31,10 @@ export function portrait(scene, species) {
         turn: s.roll,
       });
     } else {
-      stroke = draw(s.dt, s.time, s.rest, s.flapping, s.flare, s.roll, s.pitch, s.first, ground, s.call, s);
+      stroke = draw(s.dt, s.time, s.rest, s.flapping, s.flare??0, s.roll??0, s.pitch??0, s.first, ground, s.call, s);
 
     }
-    m.head.rotation.y += (s.look || 0) * 0.65;
+    m.head.rotation.y += (s.look || 0) * 0.65 * (1-(s.brace?.weight||0));
     m.head.rotation.x -= (s.feed || s.chew || 0) * (0.32 + 0.12 * Math.sin(s.time * 14));
     return stroke || 0;
   };

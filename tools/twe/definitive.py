@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 G, V3 = ROOT / 'through-wild-eyes-definitive', ROOT / 'parramatta-park-v3'
 v3m = json.loads((V3 / 'data' / 'manifest.json').read_text())
 own = sorted(str(p.relative_to(G)) for p in (G / 'js').rglob('*.js')) + ['eyes.webp','wildlife.webp']
+own += sorted(str(p.relative_to(G)) for p in (G / 'wildlife').glob('*.glb'))
 shared_code = sorted('../parramatta-park-v3/' + str(p.relative_to(V3)) for p in (V3 / 'js').rglob('*.js')
                      if p.name in {'park.js', 'world.js', 'landmarks.js', 'vegetation.js', 'player.js', 'audio.js', 'sun.js', 'three-bundle.min.js'})
 shared_assets = sorted('../parramatta-park-v3/' + p for p in v3m['files'] if p.startswith(('data/', 'assets/')) and not p.startswith('data/raw'))

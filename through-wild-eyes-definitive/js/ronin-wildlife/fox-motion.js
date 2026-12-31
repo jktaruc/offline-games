@@ -1,6 +1,7 @@
-import { Wingbeat } from './flight.js?v=fe4af7c59b';
-import { clawProfile } from './fox-limb.js?v=fe4af7c59b';
-import { stride } from './contact.js?v=fe4af7c59b';
+import { membrane } from './membrane.js?v=a8bf15d213';
+import { Wingbeat } from './flight.js?v=a8bf15d213';
+import { clawProfile } from './fox-limb.js?v=a8bf15d213';
+import { stride } from './contact.js?v=a8bf15d213';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
@@ -39,11 +40,17 @@ export function foxMotion(root, spine, head, young, expression, bend) {
   let nextShift = 10 + 9*rand(), shiftStart = -10, side = rand() < .5 ? 1 : -1;
   let warm = 0, free = 0, settled = 0, lastGrip;
   const state = new Float32Array(18);
+  const panels=membrane();
+  // Optional, in-memory secondary channels. Keep the 18 main values
+  // and the immutable bark profile usable independently.
+  const web=state.web=new Float32Array(12);
+  let habit='', started=-10, nextHabit=4.8+rand()*3.7, greeting=-5;
+  let stretch=0, scratch=0, lick=0, yawn=0;
   let claws=null;
   function apply(frame,profile=null) {
     claws=profile;
     bend(frame,profile);
-    expression(frame[13], frame[14], frame[15], frame[16], frame[17], frame[11]);
+    expression(frame[13], frame[14], frame[15], frame[16], frame[17], frame[11], frame.web?.[10] || 0);
   }
   function pose(s) {
     const { time: t, mode, first } = s,
@@ -53,7 +60,9 @@ export function foxMotion(root, spine, head, young, expression, bend) {
       fly = mode === 'fly';
     root.visible = !first;
     const catching = fly && Number.isFinite(s.eta);
-    const approach = catching ? min(1, max(0, 1 - s.eta / .44)) : s.flip || 0;
+    // Start turning the feet upwards before the final tuck. Hold the
+    // shoulders wide for braking, then allow a short two-claw catch.
+    const approach = catching ? smooth(min(1,max(0,1-s.eta/.47))) : s.flip || 0;
     const goal = fly ? approach : 1;
     if (hang && flying) catchAge = 0;
     else catchAge += dt;
@@ -65,13 +74,13 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     // Drop clear of the roost before extending. Begin the first power
     // stroke from a high wrist regardless of how long we hung there.
     if (fly && wasHanging && folded > .95) {
-      release = .055;
+      release = .094;
     }
     wasHanging = hang;
     if (!fly || goal) release = 0;
     const unfolding = max(0, dt - release);
     release = max(0, release - dt);
-    folded += max(-unfolding * 3.25, min(dt * 3.9, goal - folded));
+    folded += max(-unfolding * 3.48, min(dt * 4.1, goal - folded));
     const f = smooth(folded),
       air = 1 - f;
     walking = damp(walking, +(mode === 'ground' || mode === 'climb'), 14, dt);
@@ -108,6 +117,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
         const a = Math.atan2(s.position.x-b.p.x, s.position.z-b.p.z) - s.yaw;
         look = max(-.76,min(.76,Math.atan2(sin(a),cos(a))));
         twitch = t;
+        greeting=t;
         watch = nextLook = t + .64 + rand()*.52;
         nextPass = t + 2 + rand()*3;
       }
@@ -129,10 +139,25 @@ export function foxMotion(root, spine, head, young, expression, bend) {
       nap = t + 4 + 5 * rand();
       nextNap = nap + 13 + 16 * rand();
     }
-    const asleep = quiet && !s.groom && (s.resting || t < nap);
+    const request=s.scratch?'scratch':s.stretch?'stretch':s.yawn?'yawn':s.lick?'lick':'';
+    const available=quiet && !fan && !s.resting && !s.groom;
+    if(!available || (!request && t<nap)) habit='';
+    else if(request && request!==habit || !request && t>=nextHabit && t<nextGroom-.5) {
+      habit=request || ['scratch','stretch','yawn','lick'][Math.floor(rand()*4)];
+      started=t;
+      nextHabit=t+7+rand()*10;
+    }
+    const age=(t-started)%3.25;
+    if(!request && t-started>=2.35)habit='';
+    const envelope=habit ? smooth(min(1,age/.46))*smooth(min(1,max(0,(2.27-age)/.69))) : 0;
+    stretch=damp(stretch,habit==='stretch'?envelope:0,10,dt);
+    scratch=damp(scratch,habit==='scratch'?envelope:0,11,dt);
+    lick=damp(lick,habit==='lick'?envelope:0,13,dt);
+    yawn=damp(yawn,habit==='yawn'?envelope:0,7,dt);
+    const asleep = quiet && !s.groom && !habit && (s.resting || t < nap);
     wrapped = damp(wrapped, asleep ? 1 : 0, asleep ? 2.9 : 9, dt);
     if (wrapped < .00001) wrapped = 0;
-    const clean = quiet && !fan && !asleep && (s.groom || (t >= nextGroom && t < nextGroom + 2.2));
+    const clean = !habit && quiet && !fan && !asleep && (s.groom || (t >= nextGroom && t < nextGroom + 2.2));
     cleanTime = clean ? cleanTime + dt : groom < 0.01 ? 0 : cleanTime;
     groom = damp(groom, clean ? 1 : 0, 6, dt);
     // Turn first, open one forearm and wrap again before the head settles.
@@ -147,7 +172,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     const stationary = !s.step && hang && (!grip?.trace || lastGrip === grip);
     settled = stationary ? settled+dt : 0;
     lastGrip = grip;
-    const canShift = (s.oneFoot || settled>4) && quiet && !clean && !asleep && !fan && wrapped < .01 && groom < .01;
+    const canShift = !habit && (s.oneFoot || settled>4) && quiet && !clean && !asleep && !fan && wrapped < .01 && groom < .01;
     if (canShift && (s.oneFoot || t >= nextShift) && t > shiftStart+3.4) {
       shiftStart = t; side = -side;
       nextShift = t + 14 + 18*rand();
@@ -164,14 +189,14 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     const since = max(0, t - twitch);
     const sniff = sin(PI*min(1,since/1.08))**2 * (.62 + .38*cos(13*since));
     const vocal = voice * (.73 + .27*sin(21*t));
-    slope = damp(slope, grip ? max(-0.74, min(0.74, grip.slope)) : 0, 16, dt);
-    heading = damp(heading, grip ? grip.heading : 0, 14, dt);
-    radius = damp(radius, grip ? min(0.045, max(0.012, grip.radius)) : 0.02, 14, dt);
+    slope = damp(slope, grip ? max(-0.74, min(0.74, grip.slope||0)) : 0, 16, dt);
+    heading = damp(heading, grip?.heading||0, 14, dt);
+    radius = damp(radius, grip ? min(0.045, max(0.012, grip.radius||.02)) : 0.02, 14, dt);
     // Snap the last fraction of a millimetre before the silent-vertex
     // threshold so a replay rebuilds the exact resting membrane.
     if(grip && hang){
-      const angle=max(-.74,min(.74,grip.slope));
-      const r=min(.045,max(.012,grip.radius));
+      const angle=max(-.74,min(.74,grip.slope||0));
+      const r=min(.045,max(.012,grip.radius||.02));
       if(Math.abs(slope-angle)<.0001)slope=angle;
       if(Math.abs(radius-r)<.0001)radius=r;
     }
@@ -209,6 +234,13 @@ export function foxMotion(root, spine, head, young, expression, bend) {
       'YXZ',
     );
 
+    // A brief double nod follows a tracked fly-out. For scratching, bring
+    // the muzzle towards the wrist before lifting the hooked thumb.
+    const answer=quiet || !hang ? 0 : sin(PI*min(1,(t-greeting)/.69))**2;
+    head.rotation.x+=.42*yawn-.23*stretch+.15*answer*sin(16*(t-greeting))-.29*scratch;
+    head.rotation.y+=.49*scratch-.26*stretch;
+    head.rotation.z+=.31*scratch;
+    head.position.z+=.012*scratch;
     if (first) return beat;
     state[0] = beat;
     state[1] = air * (bank + .46*wing.steer);
@@ -239,8 +271,15 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     state[15] = min(1, (0.65 + 0.35*nibble)*meal + .44*groom*nibble + vocal);
     state[16] = breath;
     state[17] = min(1, (s.wind || 0) * 0.18 + air * 0.68) * (0.58 + 0.42 * sin(t * 9 + beat));
+    panels(web,dt,t,s.speed||0,s.wind||0,state);
+    web[8]=stretch>.0001?stretch:0;
+    web[9]=scratch>.0001?scratch*(.90+.1*sin(21*t)):0;
+    web[10]=max(lick*(.49+.49*sin(12*t)),groom*.68*max(0,sin(18*t)),meal*.44*nibble);
+    web[11]=air*min(1,(s.wind||0)*.18)*sin(38*t+offset);
+    state[15]=max(state[15],yawn,.64*web[10]);
+    state[13]*=1-.76*yawn;
     apply(state,clawProfile(grip,s.step));
     return beat;
   }
-  return { pose, captureClaws: () => claws, captureBend: () => state.slice(), showBend: apply };
+  return { pose, captureClaws: () => claws, captureBend: () => Object.assign(state.slice(),{web:web.slice()}), showBend: apply };
 }

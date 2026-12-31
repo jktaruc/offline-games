@@ -25,7 +25,23 @@ const [, , html, video] = process.argv;
     await p.selectOption('#speed', '0');
     await p.selectOption('#species', 'cockatoo');
     await p.selectOption('#version', { index: 2 });
+    assert.equal(await p.evaluate(()=>lab.rigs.at(-1).model.skin?.skeleton.bones.length),8);
     await p.check('#branch');
+    await p.evaluate(()=>{
+      lab.select('cockatoo','Climb');
+      const m=lab.rigs.at(-1).model;
+      const p=m.root.position.clone();
+      let gap=1,step=0;
+      for(let i=0;i<200;i++){
+        lab.advance(1/48);
+        step=Math.max(step,m.root.position.distanceTo(p));
+        p.copy(m.root.position);
+        const tip=m.head.localToWorld(p.clone().set(0,-.0561,-.0582));
+        gap=Math.min(gap,tip.distanceTo(p.clone().set(0,.232,-.157)));
+      }
+      if(gap>.0001 || step>.03) throw Error('Branch discontinuity '+gap+' '+step);
+      lab.select('cockatoo','Perch');
+    });
     await p.check('#bones');
     await p.selectOption('#lod', { index: 1 });
     for (let i = 2; i >= 0; i--) {
@@ -62,6 +78,9 @@ const [, , html, video] = process.argv;
         assert(Math.abs(times[1]-times[0]-1/rate)<.001);
         await p.waitForFunction(() => !document.querySelector('video').seeking);
       }
+      await p.click('#rewindPose');
+      await p.waitForFunction(()=>document.querySelector('video').currentTime===0);
+      assert.equal(await p.inputValue('#speed'),'0');
       console.log('Local reference video advances at 24, 25, 30, 50, 60 and 120 fps');
     }
     await p.click('#clearRef');

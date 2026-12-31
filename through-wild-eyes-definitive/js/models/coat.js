@@ -15,6 +15,7 @@ function animalMaterial(scene) {
     ready: { value: 0 },
     furDrift: { value: 0 },
     rainFilm: { value: 0 },
+    pin: { value: 0 },
     colonyTime: { value: 0 },
     sunDirection: { value: new T.Vector3(63, 78, -40) },
     directLight: { value: 1 },
@@ -42,21 +43,29 @@ function animalMaterial(scene) {
     vertexColors: true,
     vertexShader: `
     #include <morphtarget_pars_vertex>
+    #include <skinning_pars_vertex>
     attribute vec3 surface;
-    uniform float furDrift, colonyTime;
+    uniform float furDrift, colonyTime, rainFilm;
     varying vec3 n,v,paint,info,crown,localPoint;
     varying vec2 coord;
     void main(){
       vec3 transformed=position;
       #include <morphtarget_vertex>
+      vec3 objectNormal=normal;
+      #include <skinbase_vertex>
+      #include <skinnormal_vertex>
+      #include <skinning_vertex>
       vec4 local=vec4(transformed,1.);
       // Only the fox guard hairs carry tag 1.25. The gradient in
       // vertex tint keeps their roots buried in the mantle.
       if(surface.z==1.25){
         float tip=smoothstep(.64,1.,surface.y);
         local.xz+=tip*furDrift*vec2(.0014,.003);
+        // The roots remain seated as wet tips lie in the coat direction.
+        local.xy-=tip*rainFilm*position.xy*.039;
+        local.z+=tip*rainFilm*.0024;
       }
-      vec3 direction=normal;
+      vec3 direction=objectNormal;
       #ifdef USE_INSTANCING
         // A resting cluster breathes and sways independently below fixed toes.
         float phase=dot(instanceMatrix[3].xz,vec2(.81,2.3));
@@ -71,9 +80,15 @@ function animalMaterial(scene) {
       v=-point.xyz;
       paint=color;
       localPoint=position;
-      // The eyelid scales only the exposed dome. Keep the radial iris
-      // pattern round behind it as the aperture closes.
-      if(surface.z>4.05) localPoint.y*=min(1.,length(modelViewMatrix[1].xyz)/max(.001,length(modelViewMatrix[0].xyz)));
+      // Preserve the round cornea while the eyelid moves over it. The
+      // existing scale track drives aperture and survives tour playback.
+      if(surface.z>4.05){
+        float gap=length(modelViewMatrix[1].xyz)/max(.001,length(modelViewMatrix[0].xyz));
+        localPoint.x=clamp(gap,0.,1.);
+        local.y/=max(.015,gap);
+        point=modelViewMatrix*local;
+        v=-point.xyz;
+      }
       info=surface;
       coord=uv;
       // A second UV projection on the skull avoids stretching the profile
@@ -92,7 +107,7 @@ function animalMaterial(scene) {
     fragmentShader: `
     varying vec3 n,v,paint,info,crown,localPoint;
     varying vec2 coord;
-    uniform float skyPhase,ready,directLight,rainFilm;
+    uniform float skyPhase,ready,directLight,rainFilm,pin;
     uniform vec3 sunDirection;
     uniform sampler2D atlas;
     // A small, stable colour variation along a hair or a feather barb.
@@ -332,7 +347,8 @@ function animalMaterial(scene) {
         float r=length(p);
         float angle=atan(p.y,p.x+.0001);
         float fibre=fine>0. ? fibres(vec2(angle*39.,r*3.)) : 0.;
-        float pupil=smoothstep(.575+.16*night,.66+.16*night,r);
+        float size=.575+.16*night-(bat?0.:.23*pin);
+        float pupil=smoothstep(size,size+.085,r);
         float iris=pupil*(1.-smoothstep(.76,.98,r));
         vec3 irisTint=bat?vec3(.088,.032,.009):vec3(.046,.025,.016);
         vec3 pigment=vec3(.0035,.0028,.003)+irisTint*iris*(1.+fine*fibre*.97);
@@ -348,6 +364,14 @@ function animalMaterial(scene) {
         // A broad upper-lid shadow seats the cornea in the socket.
         result*=1.-.27*smoothstep(.26,.9,p.y);
         result*=1.-.5*smoothstep(.79,1.,r);
+        if(P.x<.995){
+          float edgeY=sqrt(max(0.,1.-p.x*p.x));
+          float seam=(bat?-.14:.14)*(1.-P.x)*edgeY;
+          float opening=abs(p.y-seam)-(1.12*P.x-.078)*edgeY;
+          vec3 lid=bat?vec3(.046,.026,.019):vec3(.32,.365,.414);
+          lid*=tint*(.77+.18*edgeY)*(.52+.48*smoothstep(.012,.115,abs(opening)));
+          result=mix(result,lid,smoothstep(-.045,.035,opening));
+        }
       }else{
         result+=sun*1.65*pow(gloss,130.)+ambient*(.095*edge+.047*pow(sky,7.));
       }

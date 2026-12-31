@@ -1,5 +1,5 @@
-import { random, SPECIES } from './field.js?v=fe4af7c59b';
-import { gust } from './grass.js?v=fe4af7c59b';
+import { random, SPECIES } from './field.js?v=a8bf15d213';
+import { gust } from './grass.js?v=a8bf15d213';
 
 // Authored botanical silhouettes. Canvas art and mip levels are created once.
 export function texture(T, size, paint) {
@@ -211,15 +211,20 @@ export function prepareCanopy(T, trees, profile, wind) {
             #include <opaque_fragment>`,
           );
         } else {
+          // Existing contact position, metres from the focal animal. A
+          // short occlusion falloff on bark alone seats the grip on Low
+          // as well as on presets with a directional shadow map.
           shader.uniforms.rvBark = { value: bark };
           shader.vertexShader = shader.vertexShader
-            .replace('#include <common>', '#include <common>\nvarying vec3 vWood;')
-            .replace('#include <begin_vertex>', '#include <begin_vertex>\n vWood=position;');
+            .replace('#include <common>', '#include <common>\nvarying vec3 vWood, vGrip;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\n vWood=position; vGrip=(instanceMatrix*vec4(position,1.)).xyz-rvContact.xyz;');
           shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', '#include <common>\nuniform sampler2D rvBark; varying vec3 vWood;')
+            .replace('#include <common>', '#include <common>\nuniform sampler2D rvBark; varying vec3 vWood, vGrip;')
             .replace(
               '#include <map_fragment>',
               `#include <map_fragment>
+            float grip=max(0.,1.-dot(vGrip,vGrip)*62.);
+            diffuseColor.rgb*=1.-.41*grip*grip;
             vec2 bUV=vec2(atan(vWood.x,vWood.z)*.63662,vWood.y*.48);
             vec3 grain=texture2D(rvBark,bUV).rgb;
             vec3 scars=${profile.simple ? 'grain' : 'texture2D(rvBark,bUV*vec2(1.8,3.)+vec2(.27,.11)).rgb'};

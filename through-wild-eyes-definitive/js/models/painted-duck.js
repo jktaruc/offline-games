@@ -1,7 +1,7 @@
-import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=fe4af7c59b';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=fe4af7c59b';
+import { coverts, foldHand, attention } from '../ronin-wildlife/anatomy.js?v=a8bf15d213';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=a8bf15d213';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=fe4af7c59b';
+import { wildlifeMesh } from './coat.js?v=a8bf15d213';
 // Original Pacific black duck. Paint the feather edges, eye stripe and crown
 // on the curved surfaces. Share one atlas between the swimmers and playable rig.
 function duckCoat(kit) {

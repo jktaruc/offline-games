@@ -27,6 +27,7 @@ def make(destination, baseline=BASE):
         stage(root, commit)
         atlas = (root / 'lab/wildlife.webp').read_bytes()
         modules = {}
+        skins = {}
         for version in ('baseline', 'wildlife'):
             folder = root / ('through-wild-eyes-' + version)
             assert (folder / 'wildlife.webp').read_bytes() == atlas
@@ -36,6 +37,8 @@ def make(destination, baseline=BASE):
                 for name in ('species', 'portrait', 'lab-kookaburras', 'models/duck',
                              'companions', 'lab-humans', 'ambient')
             }
+            skins[version] = {p.stem: base64.b64encode(p.read_bytes()).decode('ascii')
+                              for p in (folder / 'wildlife').glob('*.glb')}
             coat = folder / 'js/models/coat.js'
             old = 'new URL("wildlife.webp", location.href).href'
             if old not in coat.read_text():
@@ -65,7 +68,7 @@ def make(destination, baseline=BASE):
         data = base64.b64encode(atlas).decode('ascii')
         template = template.replace('<script type="module" src="lab.js"></script>',
                                     '<script type="module">window.studioAtlas="data:image/webp;base64,'
-                                    + data + '";\n' + script + '</script>')
+                                    + data + '";window.studioSkins=' + json.dumps(skins) + ';\n' + script + '</script>')
         destination.write_text(template)
 
 
