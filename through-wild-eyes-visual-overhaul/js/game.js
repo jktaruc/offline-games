@@ -1,49 +1,49 @@
-import { Dusk } from './dusk.js?v=6fc43b77b1';
-import { portrait, companionFox } from './portrait.js?v=6fc43b77b1';
-import { canopy } from './light.js?v=6fc43b77b1';
-import { woodland } from './woodland.js?v=6fc43b77b1';
+import { Dusk } from './dusk.js?v=ffbb1ae271';
+import { portrait, companionFox, prepareSkins } from './portrait.js?v=ffbb1ae271';
+import { canopy } from './light.js?v=ffbb1ae271';
+import { woodland } from './woodland.js?v=ffbb1ae271';
 // Through Wild Eyes (v3 build). The world is the shared park build in ../parramatta-park-v3/js/park.js; everything
 // here is wildlife gameplay. In-game text never names the park.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { mergeStatic } from './perf.js?v=6fc43b77b1';
+import { mergeStatic } from './perf.js?v=ffbb1ae271';
 import { loadPark, ParkLife, GRAPHICS } from '../../parramatta-park-v3/js/park.js';
-import { prevailing } from './habitat-contact.js?v=6fc43b77b1';
+import { prevailing } from './habitat-contact.js?v=ffbb1ae271';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 import { Ambience } from '../../parramatta-park-v3/js/audio.js';
 import { PRESETS } from '../../parramatta-park-v3/js/sun.js';
-import { SPECIES, PLAYABLE } from './species.js?v=6fc43b77b1';
-import { Animal } from './movement.js?v=6fc43b77b1';
-import { BranchIndex } from './sites.js?v=6fc43b77b1';
-import { CameraRig, VIEWS } from './camera.js?v=6fc43b77b1';
-import { Input } from './input.js?v=6fc43b77b1';
-import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=6fc43b77b1';
-import { Voices } from './sound.js?v=6fc43b77b1';
-import { Camp, Flock, CAMP } from './ambient.js?v=6fc43b77b1';
-import { FlightLab } from './lab.js?v=6fc43b77b1';
-import { HUD } from './hud.js?v=6fc43b77b1';
-import { Clock } from './clock.js?v=6fc43b77b1';
-import { Needs, INTENSITY } from './needs.js?v=6fc43b77b1';
-import { Resources, FOOD } from './resources.js?v=6fc43b77b1';
-import { sense, SENSE } from './senses.js?v=6fc43b77b1';
-import { Vision, VISION } from './vision.js?v=6fc43b77b1';
-import { addRiverfront } from './riverfront.js?v=6fc43b77b1';
-import { DayTour } from './tour.js?v=6fc43b77b1';
-import { Autopilot, AUTOPILOT_MODES } from './autopilot.js?v=6fc43b77b1';
-import { Story, STORIES } from './story.js?v=6fc43b77b1';
-import { placeName, PLACE_NAMES } from './places.js?v=6fc43b77b1';
-import { LIFE } from './life.js?v=6fc43b77b1';
-import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=6fc43b77b1';
-import { Dynamic } from './dynamic.js?v=6fc43b77b1';
-import { Follower, Pair } from './companions.js?v=6fc43b77b1';
-import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=6fc43b77b1';
-import { Ecology } from './ecology.js?v=6fc43b77b1';
-import { WaterFX, LeafFX } from './waterfx.js?v=6fc43b77b1';
-import { DuckFlock, waterNear } from './ducks.js?v=6fc43b77b1';
-import { IbisFlock } from './ibises.js?v=6fc43b77b1';
-import { PossumNeighbours } from './possums.js?v=6fc43b77b1';
-import { DragonNeighbours, inSun } from './dragons.js?v=6fc43b77b1';
-import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from './kookaburras.js?v=6fc43b77b1';
-import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from './modes.js?v=6fc43b77b1';
+import { SPECIES, PLAYABLE } from './species.js?v=ffbb1ae271';
+import { Animal } from './movement.js?v=ffbb1ae271';
+import { BranchIndex } from './sites.js?v=ffbb1ae271';
+import { CameraRig, VIEWS } from './camera.js?v=ffbb1ae271';
+import { Input } from './input.js?v=ffbb1ae271';
+import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=ffbb1ae271';
+import { Voices } from './sound.js?v=ffbb1ae271';
+import { Camp, Flock, CAMP } from './ambient.js?v=ffbb1ae271';
+import { FlightLab } from './lab.js?v=ffbb1ae271';
+import { HUD } from './hud.js?v=ffbb1ae271';
+import { Clock } from './clock.js?v=ffbb1ae271';
+import { Needs, INTENSITY } from './needs.js?v=ffbb1ae271';
+import { Resources, FOOD } from './resources.js?v=ffbb1ae271';
+import { sense, SENSE } from './senses.js?v=ffbb1ae271';
+import { Vision, VISION } from './vision.js?v=ffbb1ae271';
+import { addRiverfront } from './riverfront.js?v=ffbb1ae271';
+import { DayTour } from './tour.js?v=ffbb1ae271';
+import { Autopilot, AUTOPILOT_MODES } from './autopilot.js?v=ffbb1ae271';
+import { Story, STORIES } from './story.js?v=ffbb1ae271';
+import { placeName, PLACE_NAMES } from './places.js?v=ffbb1ae271';
+import { LIFE } from './life.js?v=ffbb1ae271';
+import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=ffbb1ae271';
+import { Dynamic } from './dynamic.js?v=ffbb1ae271';
+import { Follower, Pair } from './companions.js?v=ffbb1ae271';
+import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=ffbb1ae271';
+import { Ecology } from './ecology.js?v=ffbb1ae271';
+import { WaterFX, LeafFX } from './waterfx.js?v=ffbb1ae271';
+import { DuckFlock, waterNear } from './ducks.js?v=ffbb1ae271';
+import { IbisFlock } from './ibises.js?v=ffbb1ae271';
+import { PossumNeighbours } from './possums.js?v=ffbb1ae271';
+import { DragonNeighbours, inSun } from './dragons.js?v=ffbb1ae271';
+import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from './kookaburras.js?v=ffbb1ae271';
+import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from './modes.js?v=ffbb1ae271';
 
 const $ = id => document.getElementById(id), UI = window.TWE;
 const START = { cockatoo: { x: 300, z: 244, h: 12, yaw: 1.3 }, flyingfox: { x: CAMP.x, z: CAMP.z, h: 12, yaw: 2.4 }, duck: { x: 300, z: 112, yaw: 1.6 }, ibis: { x: 336, z: 214, yaw: 2.2 }, possum: { x: 110, z: 165, yaw: 0 }, waterdragon: { x: 70, z: 92, yaw: 0 }, kookaburra: { x: 225, z: 340, h: 7, yaw: 0 } };
@@ -79,6 +79,7 @@ class Game {
   async init() {
     Object.assign(GRAPHICS.low,{pr:0.64, treeLo:39, treeFar:610});
     GRAPHICS[this.presetName].grass = 0; // This edition supplies its own ground cover.
+    const skins = this.presetName === 'low' ? null : prepareSkins('./');
     const W = this.W = await loadPark({ base: '../parramatta-park-v3/', build: this.opts.build, preset: this.presetName, canvas: $('c'), ui: UI,
       onContextLost: () => { this.lost = true; $('glLost').classList.add('on'); this.persist(); } });
     if (this.presetName==='low') {
@@ -136,6 +137,7 @@ class Game {
     this.discovery = new Discovery(this); this.M = { careerDef, dailyDef, dateKey, JOURNEYS, CAREER };   // (M: for tests and the menu)                       // Phase 8: the Discovery journal (its pins show in Discovery mode)
     $('obj').addEventListener('click', () => { if (this.dyn.cur) this.dyn.skip(); });
     addEventListener('resize', () => { W.resize(); this.hud.bg = null; });
+    this.skins = await skins;
     this.setSpecies(PLAYABLE.includes(this.save.current) ? this.save.current : PLAYABLE[0], { quiet: true });
     this.applyWeather();
     W.resize();
@@ -160,7 +162,7 @@ class Game {
 
   /* ------------------------------------------------ species, modes, time, weather */
   makeAnimal(id) {
-    const a = new Animal(SPECIES[id], this.env, { model: portrait(this.scene, SPECIES[id]) });
+    const a = new Animal(SPECIES[id], this.env, { model: portrait(this.scene, SPECIES[id], this.skins) });
     const rec = speciesRecord(this.save, id), k = a.contact;
     let placed = false;
     if (rec.pos && rec.state) {
@@ -861,6 +863,7 @@ class Game {
     this.riverfront.visible = this.presetName !== "low" || a.pos.x > 100 || this.rig.mode === "aerial";
     this.frames++; this.fpsAcc += Math.min(this.rawDt,0.5);
     if (this.fpsAcc > 1.5) { this.fps = this.frames / this.fpsAcc; this.frames = 0; this.fpsAcc = 0; $('fps').textContent = `${Math.round(this.fps)} fps · ${this.presetName}`;
+      this.animal.model.detail?.(this.fps, this.photo || !this.W.P.dyn);
       const P = this.W.P; if (P.dyn) { const target = this.fps < 27 ? this.pr * 0.85 : this.fps > 50 ? this.pr * 1.1 : this.pr, np = Math.min(this.W.maxPR, Math.max(0.5, target)); if (Math.abs(np - this.pr) > 0.04) { this.pr = this.W.pr = np; this.renderer.setPixelRatio(np); this.W.resize(); } }
       if ((this.saveAcc = (this.saveAcc || 0) + 1) % 6 === 0) this.persist(); }
     // Resizing the drawing buffer clears it. Paint after any resolution change.

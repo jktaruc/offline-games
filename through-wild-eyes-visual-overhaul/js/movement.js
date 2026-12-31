@@ -1,7 +1,7 @@
-import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=6fc43b77b1';
-import { observer } from './ronin-wildlife/stance.js?v=6fc43b77b1';
-import { footSupport } from './ronin-wildlife/contact.js?v=6fc43b77b1';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=6fc43b77b1';
+import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=ffbb1ae271';
+import { observer } from './ronin-wildlife/stance.js?v=ffbb1ae271';
+import { footSupport } from './ronin-wildlife/contact.js?v=ffbb1ae271';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=ffbb1ae271';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -146,6 +146,30 @@ export class ApproachMotor {
   }
 }
 
+// A cockatoo can use its bill as a third contact on short ascending
+// transfers. Project the beak onto the same bounded seat as the feet.
+// Reject the back of the bird, heavy trunks and unreachable cross-branches.
+function billPoint(a,site) {
+  if (a.species?.id!=='cockatoo' || !site.dir || site.r>.069) return null;
+  const {sin,cos}=Math, c=cos(a.yaw), s=sin(a.yaw);
+  const goal=new V(-.157*s,.232,-.157*c).add(a.pos);
+  const seat=clamp(goal.sub(site.top).dot(site.dir),-.49,.49);
+  const p=site.top.clone().addScaledVector(site.dir,seat);
+  const x=p.x-a.pos.x, z=p.z-a.pos.z;
+  return Math.hypot(c*x-s*z,p.y-a.pos.y-.232,s*x+c*z+.157)<.046 ? {point:p,seat} : null;
+}
+
+function billHold(h,root,yaw) {
+  if (!h?.anchor || h.t>=.43) return null;
+  const p=h.target.copy(h.to).sub(root.position);
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  p.set(c*p.x-s*p.z,p.y,s*p.x+c*p.z);
+  p.divideScalar(root.scale.x);
+  const smooth=THREE.MathUtils.smoothstep;
+  h.anchor.weight=smooth(h.t,0,.16)*(1-smooth(h.t,.28,.43));
+  return h.anchor;
+}
+
 /* ------------------------------------------------------------------ branch contact: perch on top, or hang beneath */
 export class BranchMotor {
   constructor(cfg) { this.c = cfg; }
@@ -160,9 +184,10 @@ export class BranchMotor {
     a.yaw += wrap(a.faceYaw - a.yaw) * damp(5, dt);
     a.pitch = 0; a.roll = 0; a.speed = 0; a.vy = 0; a.flapping = false;
     if (a.hop) {                                                            // clambering between branches
-      const h = a.hop; h.t = Math.min(1, h.t + dt / h.dur); const k = h.t * h.t * (3 - 2 * h.t);
-      a.pos.lerpVectors(h.from, h.to, k); a.pos.y += Math.sin(Math.PI * h.t) * (this.c.contact === 'top' ? 0.35 : -0.15);
-      if (h.t >= 1) { a.site = h.site; a.along = 0; a.faceYaw = h.site.yaw; a.hop = null; a.emit('grip'); }
+      const h = a.hop; h.t = Math.min(1, h.t + dt / h.dur);
+      const k = THREE.MathUtils.smoothstep(h.t,h.anchor ? .24 : 0,1);
+      a.pos.lerpVectors(h.from, h.to, k); a.pos.y += Math.sin(Math.PI * h.t) * (h.anchor ? .032*k : this.c.contact === 'top' ? 0.35 : -0.15);
+      if (h.t >= 1) { a.site = h.site; a.along = h.seat||0; a.faceYaw = h.site.yaw; a.hop = null; a.emit('grip'); }
     }
     return null;
   }
@@ -170,12 +195,15 @@ export class BranchMotor {
   // how many branches are within reach of this site (cached per site, so the HUD can hide the button)
   reach(a, env) {
     const s = a.site; if (!s) return 0;
-    if (this._rs === s.id) return this._rn;
+    const parrot=a.species?.id==='cockatoo';
+    if (this._rs === s.id && (!parrot || this._along===a.along && this._yaw===a.yaw)) return this._rn;
+    this._along=a.along;
+    this._yaw=a.yaw;
     const kind = this.c.contact, here = kind === 'top' ? s.top : s.bottom; let n = 0;
     for (const ti of env.branches.treesNear(here.x, here.z, this.c.hop + 10)) {
       const m = env.branches.local[env.trees[ti].t].length;
       for (let i = 0; i < m; i++) { const o = env.branches.site(ti, i); if (!o || o.id === s.id || o.r < this.c.minR) continue;
-        const d = (kind === 'top' ? o.top : o.bottom).distanceTo(here); if (d <= this.c.hop && d >= 0.35) n++; }
+        const d = (kind === 'top' ? o.top : o.bottom).distanceTo(here); if (d <= this.c.hop && (d >= 0.35 || billPoint(a,o))) n++; }
     }
     this._rs = s.id; this._rn = n; return n;
   }
@@ -185,11 +213,16 @@ export class BranchMotor {
     for (const ti of env.branches.treesNear(here.x, here.z, this.c.hop + 10)) {
       const n = env.branches.local[env.trees[ti].t].length;
       for (let i = 0; i < n; i++) { const o = env.branches.site(ti, i); if (!o || o.id === s.id || o.r < this.c.minR) continue;
-        const p = kind === 'top' ? o.top : o.bottom, d = p.distanceTo(here); if (d > this.c.hop || d < 0.35) continue;
+        const p = kind === 'top' ? o.top : o.bottom, d = p.distanceTo(here); if (d > this.c.hop || d < 0.35 && !billPoint(a,o)) continue;
         const dir = new V().subVectors(p, here).setY(0).normalize(), sc = d - dir.dot(f) * 1.5; if (sc < bs) { bs = sc; best = o; } }
     }
     if (!best) return false;
     a.hop = { from: a.pos.clone(), to: (kind === 'top' ? best.top : best.bottom).clone(), t: 0, dur: kind === 'top' ? 0.55 : 1.1, site: best };
+    const grip=billPoint(a,best);
+    if (grip) {
+      const target=new V();
+      Object.assign(a.hop,{to:grip.point,seat:grip.seat,target,anchor:{target,weight:0}});
+    }
     return true;
   }
 }
@@ -556,6 +589,9 @@ export class Animal {
         const T = sp.flight.takeoff, from = this.state;
         if (from === 'climb' && this.climb.h < 2.2) return false;
         if (from === 'climb') this.yaw = wrap(this.yaw + Math.PI);              // push off away from the trunk
+        // Allow a released flying fox to fall clear before the wings
+        // carry weight. The normal obstacle and water checks stay active.
+        this.dropTime = from==='hang' && !this.ai && sp.id==='flyingfox' ? .112 : 0;
         this.state = 'fly'; this.speed = T.v; this.vy = T.vy; this.boost = T.boost; this.pitch = -0.5; this.site = null; this.emit('drop'); return true;
       }
       if (this.state === 'ground' && sp.flight.groundTakeoff) { this.hold += opts.dt || 0; return false; }
@@ -712,7 +748,9 @@ export class Animal {
     if (sp === 'cockatoo') {
       const rest = this.state === 'perch' || this.state === 'ground';
       m.root.rotation.set(0, this.yaw, 0);
-      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, wing, speed: this.speed, rest, step, hopPhase:this.hop?.t, wet:m.exposure?.read(), hop:this.hop ? Math.sin(Math.PI*this.hop.t) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? gaze * 0.6 : 0 });
+      const brace=billHold(this.hop,m.root,this.yaw);
+      const push=this.hop?.anchor ? THREE.MathUtils.clamp((this.hop.t-.24)/.76,0,1) : this.hop?.t;
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, wing, speed: this.speed, rest, step, brace, hopPhase:push, wet:m.exposure?.read(), hop:this.hop ? Math.sin(Math.PI*push)*(this.hop.anchor ? .54 : 1) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call: this.call, feed: this.feedAnim || 0, look: rest ? gaze * 0.6 : 0 });
     }
     if (sp === 'kookaburra') {
       const mode = this.state === 'perch' ? 'perch' : this.state === 'ground' ? 'ground' : this.state === 'pounce' ? 'dive' : 'fly';

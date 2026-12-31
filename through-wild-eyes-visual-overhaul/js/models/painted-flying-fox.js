@@ -1,6 +1,6 @@
-import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=6fc43b77b1";
-import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=6fc43b77b1";
-import { wildlifeMesh } from "./coat.js?v=6fc43b77b1";
+import { foxMotion } from "../ronin-wildlife/fox-motion.js?v=ffbb1ae271";
+import { hindLimb } from "../ronin-wildlife/fox-limb.js?v=ffbb1ae271";
+import { wildlifeMesh } from "./coat.js?v=ffbb1ae271";
 // The skull is lofted along its long axis. The extra rings around the nose,
 // brow and jaws keep the profile and reveal a narrow snout in front view.
 function foxFace(kit, head, young, companion) {
@@ -186,9 +186,16 @@ function foxFace(kit, head, young, companion) {
     }
   }
   if (companion) return lids;
+  // The tongue retracts behind the labial fold. Its tip curls towards the
+  // nasal pad during licking and a much shorter distance while feeding.
+  grid(head,7,8,0x99565c,3.46,(t,u)=>{
+    const w=sin(t*PI)**.45;
+    return [.0049*cos(PI*2*u)*w,-.026-.0024*t+.0017*w*sin(2*PI*u),
+      -.040-.014*t,null,null,.77+.19*t];
+  });
   // Follow the skull contour across the temple. At the nape the
   // undercoat turns in, but the longer outer guard hairs continue back.
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 386; i++) {
     const a = i * 2.399963;
     const k = .544 + .233 * ((i * 97) % 421) / 421;
     const length = .0054 + .0039 * Math.sin(3.7 * i);
@@ -247,11 +254,11 @@ function foxWing(kit, spine, s, companion) {
     { max, min } = Math;
   const segments = [
     // inner leading x,z  outer x,z  scallop
-    [0.019, -0.212, 0.041, 0.048, 0.048],
+    [0.019, -0.217, 0.041, 0.048, 0.048],
     [0.213, -0.256, 0.214, -0.008, 0.039],
     [0.249, -0.276, 0.383, -0.054, 0.031],
-    [0.264, -0.284, 0.51, -0.113, 0.019],
-    [0.564, -0.178, 0.564, -0.178, 0],
+    [0.264, -0.284, 0.5, -0.112, 0.011],
+    [0.564, -0.148, 0.564, -0.148, 0],
   ];
   const coords = [];
   function sample(u, t) {
@@ -263,7 +270,7 @@ function foxWing(kit, spine, s, companion) {
       edge = sin(t * PI),
       lead = a[0] + v * (b[0] - a[0]),
       back = a[2] + v * (b[2] - a[2]),
-      start = a[1] + v * (b[1] - a[1]) + (k === 0 ? 0.04 : k === 1 ? 0.013 : -0.004) * arch,
+      start = a[1] + v * (b[1] - a[1]) + (k === 0 ? 0.04 : k === 1 ? 0.013 : k===3 ? -.024 : -.004) * arch,
       end = a[3] + v * (b[3] - a[3]) - a[4] * arch;
     const x = lead + (back - lead) * t,
       z = start + (end - start) * t;
@@ -307,7 +314,9 @@ function foxWing(kit, spine, s, companion) {
       const [u, w, dx = 0, dy = 0, dz = 0] = points(t),
         a = sample(u, w);
       const joint = w > 0 ? max(0, 1-14*Math.abs(w-.32), 1-14*Math.abs(w-.68)) : 0;
-      const r = radius * (1 - .81 * t) * (1 + .32*joint),
+      // The muscular upper arm narrows through the elbow and wrist.
+      const deltoid=w===0 && !dx ? .43*Math.exp(-(((t-.106)/.123)**2))+.14*sin(5*PI*t)*(1-t) : 0;
+      const r = radius * (1 - .81 * t) * (1 + .32*joint+deltoid),
         b = 2 * PI * v;
       a[0] += dx + (w > 0 ? r * cos(b) : 0);
       a[1] += dy + r * sin(b);
@@ -337,10 +346,17 @@ function foxWing(kit, spine, s, companion) {
   const count = coords.length;
   const data = new Float32Array(coords.flat());
   const sail = new Float32Array(count);
+  const panel=new Uint8Array(count), pressureWeight=new Float32Array(count);
+  const flutterWeight=new Float32Array(count);
+  const motion=new Float32Array(7);
   const knuckle = new Float32Array(count), palm = new Float32Array(count);
   for (let j=0; j<count; j++) {
     const u=data[10*j+8], t=data[10*j+9];
-    sail[j]=sin(PI*t)*Math.abs(sin(4*PI*u));
+    const rib=Math.abs(sin(4*PI*u));
+    panel[j]=(s>0 ? 4 : 0)+min(3,Math.floor(4*u));
+    sail[j]=sin(PI*t)*rib;
+    pressureWeight[j]=sail[j]*(1.16-.48*t);
+    flutterWeight[j]=.0046*t*t*t*rib*sin(13*u+5*t);
     // Flex the phalanges about two joints. Bones share the surface
     // coordinates so a taut rib cannot slide across a billowing web.
     knuckle[j] = sin(PI*u) * (max(0,t-.32) + .76*max(0,t-.68));
@@ -380,6 +396,13 @@ function foxWing(kit, spine, s, companion) {
       changed = true;
       previous[i] = state[i];
     }
+    // Fast path for settled glides and quiet roosts. Compare only this
+    // hand's pressure values and the actions that affect its surface.
+    for(let i=0;i<7;i++){
+      const k=i<4 ? i+(s>0 ? 4 : 0) : i===6 ? 11 : i+4;
+      const value=state.web?.[k]||0;
+      if(motion[i]!==value){motion[i]=value;changed=true;}
+    }
     if (!changed) return;
     const wrap = max(0, -brake), flare = max(0, brake);
     // The metacarpals trail the forearm on the upstroke. Change
@@ -400,9 +423,12 @@ function foxWing(kit, spine, s, companion) {
     // Rotation about the wrist preserves projected length on recovery.
     // Load acts between the ribs. The leading edge and digits stay attached.
     const cs = cos(sweep), ss = sin(sweep);
-    const pressure = .012 * stroke * sin(phase - 1.19) - .004 * flare + .006*gust;
+    const pressure = .005 * stroke * sin(phase - 1.19) - .004 * flare + .006*gust;
     const flexion = .017*stroke*sin(phase-1.72) - .022*recovery - .008*flare + .005*gust;
-    const arc = fold * (1-fold) * 4;
+    const stretch=s<0 ? motion[4]*(1-walk) : 0;
+    const scratch=s<0 ? motion[5]*(1-walk) : 0;
+    const close=fold*(1-.78*stretch);
+    const arc = close * (1-close) * 4;
     const ankle = limb.update(
       attr,
       fold,
@@ -417,8 +443,8 @@ function foxWing(kit, spine, s, companion) {
     );
     const groomSide = ((s === -1 ? max(0,groom) : 0) + fan * (s === 1 ? .9 : 1)) * (1-walk);
     const cup = max(0, -groom) * (1 - walk);
-    const ax = ankle.x - s * (0.041 + (foldAnchor[3] - 0.041) * fold);
-    const ay = ankle.y - (0.011 + 0.02 * cy + 0.006 * cx) * (1 - fold) - foldAnchor[4] * fold;
+    const ax = ankle.x - s * (0.041 + (foldAnchor[3] - 0.041) * close);
+    const ay = ankle.y - (0.011 + 0.02 * cy + 0.006 * cx) * (1 - close) - foldAnchor[4] * close;
     const az = ankle.z - 0.048;
     const plant = (0.065 + walkAnchor[4]) / walkAnchor[7];
     for (let j = 0, i = 0; j < count; j++, i += 10) {
@@ -431,7 +457,8 @@ function foxWing(kit, spine, s, companion) {
       // Same coordinates on the rods and web. The taper goes to zero
       // where both edges meet at the last fingertip.
       const chord = u*(1-u)*4;
-      const camber = data[i+1] + pressure*sail[j] + flexion*knuckle[j] + chord*t*(4*(1-t)*load + k*twist);
+      const camber = data[i+1] + (state.web?.[panel[j]]||0)*pressureWeight[j]
+        + motion[6]*flutterWeight[j] + pressure*sail[j] + flexion*knuckle[j] + chord*t*(4*(1-t)*load + k*twist);
       const outer = h > 0.304 ? h - 0.244 : 0.06 * k * k;
       const inner = h - outer;
       const x = 0.021 + inner * cx + outer * cs * wx - camber * (cy + (wy - cy) * k);
@@ -454,14 +481,14 @@ function foxWing(kit, spine, s, companion) {
       const wrapEdge = wrap * wrist * (s > 0 ? 1 : .79);
       const thumbTip = j < thumb ? 0 : Math.floor((j-thumb)/(companion?5:7))/(companion?5:10);
       const fx = data[i + 3] - wrapEdge * (.004 + .046 * u * u) + open * 0.066
-        + peel * (0.084 + 0.018 * t) + cradle * .018 - hold * (.031 + .006*s + .026*thumbTip);
-      const fy = data[i + 4] - .069*wrapEdge - wrist * (plant * walk - max(0, -s * lift) * 0.023) - 0.021 * peel - .038 * cradle - (.024+.021*thumbTip)*hold;
-      const fz = data[i + 5] - .075*wrapEdge - 0.042 * peel - .044 * cradle + (.012 - .036*thumbTip)*hold - wrist * s * offset;
+        + peel * (0.084 + 0.018 * t) + cradle * .018 - scratch*palm[j]*(.028+.003*thumbTip) - hold * (.031 + .006*s + .026*thumbTip);
+      const fy = data[i + 4] - .069*wrapEdge - wrist * (plant * walk - max(0, -s * lift) * 0.023) - 0.021 * peel - .038 * cradle + scratch*palm[j]*(.017+.003*thumbTip) - (.024+.021*thumbTip)*hold;
+      const fz = data[i + 5] - .075*wrapEdge - 0.042 * peel - .044 * cradle - scratch*palm[j]*(.058+.003*thumbTip) + (.012 - .036*thumbTip)*hold - wrist * s * offset;
       attr.setXYZ(
         j,
-        s * (x + (fx - x) * fold + arc * wrist * .056) + foot * ax,
-        y + (fy - y) * fold + arc * wrist * .038 + foot * ay,
-        z + (fz - z) * fold + arc * u * u * .115 + foot * az,
+        s * (x + (fx - x) * close + arc * wrist * .056) + foot * ax,
+        y + (fy - y) * close + arc * wrist * .038 + foot * ay,
+        z + (fz - z) * close + arc * u * u * .115 + foot * az,
       );
     }
     attr.needsUpdate = true;
@@ -570,7 +597,9 @@ function faceControls(head, lids, spine, material, companion) {
       y = p.getY(i),
       z = p.getZ(i),
       kind = surface.getZ(i);
-    if (kind === 3.25) {
+    if (Math.abs(kind-3.46)<.001) {
+      weights.push([i,x,y,z,0,0,Math.min(1,(-z-.04)/.014)]);
+    } else if (kind === 3.25) {
       weights.push([i, x, y, z, Math.max(0, (y - 0.003) / 0.046), 0]);
     } else if ((kind === 1.125 || kind > 3.35) && z < -0.027 && y < -0.018) {
       const jaw = Math.min(1, (-z - 0.027) / 0.026) * Math.min(1, (-y - 0.018) / 0.014);
@@ -578,19 +607,23 @@ function faceControls(head, lids, spine, material, companion) {
     }
   }
   let previous = 0;
-  return (blink, ear, jaw, breath, wind, stateWrap) => {
+  return (blink, ear, jaw, breath, wind, stateWrap, lick) => {
     if (!companion) material.uniforms.furDrift.value = wind;
     lids(blink);
     const compression = Math.max(0, -stateWrap);
     mantle.scale.set(1 + .013*breath - .045*compression, 1 + .021*breath - .033*compression, 1);
-    if (!previous && !ear && !jaw) return;
-    previous = ear || jaw;
-    for (const [i, x, y, z, e, j] of weights) {
+    if (!previous && !ear && !jaw && !lick) return;
+    previous = ear || jaw || lick;
+    for (const [i, x, y, z, e, j, tongue] of weights) {
+      if(tongue!==undefined){
+        p.setXYZ(i,x+.002*lick*tongue,y-.009*jaw*tongue+.008*lick*tongue*tongue,z-.025*tongue*lick);
+        continue;
+      }
       const flick = e * Math.abs(ear) * (x*ear > 0 ? 1 : .28);
       p.setXYZ(
         i,
         x + (x > 0 ? .005 : -.005) * flick,
-        y - 0.003 * flick - 0.0055 * j * jaw,
+        y - 0.003 * flick - 0.009 * j * jaw,
         z + 0.01 * flick + 0.001 * j * jaw,
       );
     }

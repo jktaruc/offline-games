@@ -108,10 +108,11 @@ class Track {
     this.model.root.traverse((o) => this.nodes.push(o));
     this.digits = this.nodes.filter(o=>o.perchDigits).map(o=>o.perchDigits);
     this.fans = this.nodes.filter(o => o.morphTargetDictionary?.['Tip load'] !== undefined);
+    this.channels=this.fans.reduce((n,o)=>n+o.morphTargetInfluences.length,0);
     this.frames = [];
   }
   capture(t, text, label, ArrayType = Float32Array) {
-    const data = new ArrayType(this.nodes.length * 11 + 5 + 2*this.fans.length + 6*this.digits.length);
+    const data = new ArrayType(this.nodes.length * 11 + 5 + this.channels + 6*this.digits.length);
     let i = 0;
     for (const o of this.nodes) {
       o.position.toArray(data, i);
@@ -124,8 +125,8 @@ class Track {
     i+=4;
     data[i++] = this.model.exposure?.read() || 0;
     for (const o of this.fans) {
-      data[i++] = o.morphTargetInfluences[0];
-      data[i++] = o.morphTargetInfluences[1];
+      data.set(o.morphTargetInfluences,i);
+      i+=o.morphTargetInfluences.length;
     }
     for (const grip of this.digits) { data.set(grip.state,i); i+=6; }
     return { t, data, fov: this.nodes[0].fov, bend: this.model.captureBend?.(), claws: this.model.captureClaws?.(), text, label };
@@ -146,8 +147,8 @@ class Track {
     this.model.exposure?.apply(f.data[i] || 0);
     i++;
     for (const o of this.fans) {
-      o.morphTargetInfluences[0] = f.data[i++] || 0;
-      o.morphTargetInfluences[1] = f.data[i++] || 0;
+      const weights=o.morphTargetInfluences;
+      for(let j=0;j<weights.length;j++) weights[j]=f.data[i++];
     }
     for (const grip of this.digits) { grip.apply(f.data.subarray(i,i+6)); i+=6; }
     this.model.showBend?.(f.bend, f.claws);

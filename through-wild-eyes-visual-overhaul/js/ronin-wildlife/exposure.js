@@ -10,7 +10,7 @@ export function exposure(model, species) {
     if (m.uniforms?.rainFilm) {
       if (!instance.has(m)) {
         const coat = m.clone();
-        coat.uniforms = { ...m.uniforms, rainFilm: { value: 0 } };
+        coat.uniforms = { ...m.uniforms, pin: { value: 0 }, rainFilm: { value: 0 } };
         instance.set(m, coat);
         films.add(coat.uniforms.rainFilm);
       }

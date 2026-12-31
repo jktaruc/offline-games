@@ -109,7 +109,7 @@ export function attention(habits = ['groom', 'stretch', 'resting']) {
   return (s) => {
     const t = s.time, dt = min(.2, s.dt);
     const alert = Math.abs(s.look || 0) > .09;
-    const active = alert || s.walk || s.hop || s.sidle || s.call || s.feed || s.watch || s.bash ||
+    const active = alert || s.brace || s.walk || s.hop || s.sidle || s.call || s.feed || s.watch || s.bash ||
       s.flapping || s.first || ['fly','dive','climb','leap','den','approach'].includes(s.mode);
     if (t > next) {
       target = (rand() - 0.5) * 0.65;
@@ -169,6 +169,7 @@ function flightVanes(hand, stack) {
     for(let i=0;i<p.count;i++) length=max(length,Math.hypot(p.getX(i),p.getZ(i)));
     const flex=new T.BufferAttribute(new Float32Array(p.count*3),3);
     const fan=new T.BufferAttribute(new Float32Array(p.count*3),3);
+    const channels=[flex,fan];
     flex.name='Tip load'; fan.name='Primary overlap';
     for(let i=0;i<p.count;i++) {
       const x=p.getX(i), z=p.getZ(i);
@@ -180,9 +181,19 @@ function flightVanes(hand, stack) {
       flex.setXYZ(i,-.009*x*w,.119*x*w*(1-.24*z/length),.021*w*z);
       fan.setXYZ(i,c*x-s*z,.026*w*z,c*z+s*x);
     }
-    stack?.(p,fan);
+    if (stack) {
+      // Two quadrature poses give each primary a different phase and
+      // torsional response without one uniform or draw per feather.
+      const twist=fan.clone(), recoil=fan.clone();
+      twist.array.fill(0);
+      recoil.array.fill(0);
+      twist.name='Rachis twist';
+      recoil.name='Vane recoil';
+      stack(p,fan,twist,recoil);
+      channels.push(twist,recoil);
+    }
     g.morphTargetsRelative=true;
-    g.morphAttributes.position=[flex,fan];
+    g.morphAttributes.position=channels;
     o.updateMorphTargets();
     vanes.push(o);
   });
@@ -191,8 +202,8 @@ function flightVanes(hand, stack) {
 
 // A parrot flexes the elbow while sweeping the primaries along the back.
 // Foreshorten just the inner wing. The wrist follows its end and the hand
-// retains its length. Both relative feather poses are stored by the tour.
-export function foldParrot(arm, hand, opening, side, load, gust, stack) {
+// retains its length. All relative feather poses are stored by the tour.
+export function foldParrot(arm, hand, opening, side, load, gust, stack, phase, power) {
   const vanes = hand._flightVanes ||= flightVanes(hand,stack);
   const spread = ease((opening-.12)/.84);
   const reach = ease(opening/.93);
@@ -203,7 +214,8 @@ export function foldParrot(arm, hand, opening, side, load, gust, stack) {
   const span = .105+.895*reach;
   for(const part of arm.children) if(part!==hand)
     part.scale.set(span,.35+.65*reach,.17+.83*reach);
-  hand.position.set(.183*span,.006-.012*(1-reach),-.016*reach+.023*arc);
+  // Settle the folded tips under the lesser coverts before culling.
+  hand.position.set(.183*span-.012*(1-reach),.006-.024*(1-reach),-.016*reach+.023*arc);
   hand.rotation.x*=reach;
   hand.rotation.y=hand.rotation.y*spread-.41*(1-spread)-.29*arc;
   hand.rotation.z=hand.rotation.z*reach+.18*arc;
@@ -212,6 +224,8 @@ export function foldParrot(arm, hand, opening, side, load, gust, stack) {
     const poses=vane.morphTargetInfluences;
     poses[0]=max(-1,min(1,opening*(load+.12*gust)+.32*arc));
     poses[1]=1-spread*(1-.22*max(0,-load));
+    poses[2]=spread*(power*sin(phase)+.26*gust);
+    poses[3]=spread*(power*cos(phase)+.24*load);
   }
 }
 

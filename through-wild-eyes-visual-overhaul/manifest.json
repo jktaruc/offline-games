@@ -1,5 +1,5 @@
 {
- "build": "6fc43b77b1",
+ "build": "ffbb1ae271",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -60,7 +60,9 @@
   "js/ronin-wildlife/fox-limb.js",
   "js/ronin-wildlife/fox-motion.js",
   "js/ronin-wildlife/grip.js",
+  "js/ronin-wildlife/membrane.js",
   "js/ronin-wildlife/roost.js",
+  "js/ronin-wildlife/skin.js",
   "js/ronin-wildlife/small-animals.js",
   "js/ronin-wildlife/stance.js",
   "js/ronin-wildlife/surfaces.js",
@@ -77,7 +79,9 @@
   "js/waterfx.js",
   "js/woodland.js",
   "eyes.webp",
-  "wildlife.webp"
+  "wildlife.webp",
+  "wildlife/cockatoo.glb",
+  "wildlife/flyingfox.glb"
  ],
  "shared": {
   "build": "a67140162f",
