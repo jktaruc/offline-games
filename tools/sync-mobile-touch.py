@@ -77,7 +77,7 @@ worker_versions={
  'greed-and-graves-intelligence':'cacheName', 'greed-and-graves-19':'cacheName','guildbound':'CACHE','jeepney-city':'CACHE','jeepney':'CACHE',
  'little-doctor':'CACHE','pandesal':'CACHE','pip-stars':'version','ronin-converter':'cacheName',
  'sari-sari':'CACHE','skyfold-art':'CACHE','skyfold':'CACHE','sunny-isle':'CACHE',
- 'through-wild-eyes':'name','through-wild-eyes-beta':'name','wild-parramatta-park':'name',
+ 'through-wild-eyes-anime':'CACHE','through-wild-eyes':'name','through-wild-eyes-beta':'name','wild-parramatta-park':'name',
 }
 for game in {p.split('/')[0] for p in picked}:
     worker=f'{game}/sw.js' if game!='stillwater' else 'stillwater/index.service.worker.js'
