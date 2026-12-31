@@ -2,7 +2,17 @@
 
 This edition brings the two flyers into one game in `through-wild-eyes-visual-overhaul/`. It uses the existing shared park files, visual models, family animations, habitat, controls and save key. Start in **Free Roam** with **Auto** off. In **Menu → Field guide**, select an entry in **Find an activity** and tap **Show**. The guide scrolls to that section and opens it. Choosing a section never starts an activity or changes the player's position.
 
+## Watch a flock
+
+Select **Guided Tour**, then choose the cockatoo or flying fox. Each tour has twelve half-minute chapters at normal speed. Look for three animals on the opening branch. Watch for an answering bow or stretch before the group takes off. With **Notes on**, the caption counts nearby companions in the shot, including your animal. A landing, turn or change of camera can move a companion out of view.
+
+Tap the picture for speed, pause and ten-second replay. **Take control** ends the group shot and hands you the controls. You can resume the pilot or end the tour. The final screen offers a repeat or Free Roam with autopilot. The two tour companions leave without changing your family history or eating your food.
+
+**Vision** uses a separate preference for each flyer. The cockatoo filter sharpens details and adds warm glints to nearby edible grass seed and gum nuts. **Look** still identifies food. The flying fox keeps its existing low-light view and **Sniff**. Both views are artistic interpretations.
+
 ## What can I do here?
+
+Open **Menu → Guide** for the activities below. The guided route is a hands-on food search. It progresses separately from the six-minute tour.
 
 | Guide entry | Try it |
 | --- | --- |
@@ -34,12 +44,14 @@ Run from the repository root in Bash with Python 3 and Node 24. Use a fresh temp
 d=through-wild-eyes-visual-overhaul
 out=$(mktemp -d)
 python3 tools/twe/build_visual_living.py --out "$out/preview"
-node --test --test-concurrency=3 tests/"$d"/*.test.mjs "$d"/tests/{animal-rigs,cockatoo-expressions,fox-expressions,family-motion}.mjs
+node --import "./tests/$d/game-modules.mjs" --test --test-concurrency=3 tests/"$d"/*.test.mjs "$d"/tests/{animal-rigs,cockatoo-expressions,fox-expressions,family-motion}.mjs
 ```
 
-The browser pilots require Python Playwright with Chromium, WebKit and Pillow. Use a new output directory for each run.
+The Node preload gives each game module one identity across the tests and the release imports that carry a cache version. The browser pilots require Python Playwright with Chromium, WebKit and Pillow. Use a new output directory for each run.
 
 ```bash
+python3 "tests/$d/browser/run.py" "$out/preview" "$out/adventures" --suite adventures --reuse-reflection
+python3 "tests/$d/browser/run.py" "$out/preview" "$out/mobile" --suite mobile --reuse-reflection
 for pilot in skies park encounters
 do
   python3 "tests/$d/browser/$pilot.py" "$out/preview" "$out/$pilot" --reuse-reflection --offline

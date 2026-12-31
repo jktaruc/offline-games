@@ -253,31 +253,109 @@
 <!-- ronin-touch:end -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#16251b">
+<meta name="theme-color" content="#081b23">
 <link rel="icon" href="data:,">
 <title>Through Wild Eyes · Visual Overhaul Preview</title>
 <meta name="description" content="See a familiar park through wild eyes: fly it as a sulphur-crested cockatoo or a grey-headed flying-fox. A Ronin Lab wildlife game.">
 <style>
-:root{--acc:#ffc928;--ink:#f4f1e8;--panel:rgba(17,28,21,.78);--line:rgba(255,255,255,.14);--sand:#f1dfb0}
+:root{--acc:#ffd389;--ink:#f4f5ef;--panel:rgba(9,27,36,.86);--line:#bcdbd737;--sand:#fff1cf;--mint:#a5ecd0;
+  --gold:linear-gradient(#ffe8aa,#ffc268)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#16251b;color:var(--ink);font:calc(14px*var(--ts,1))/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 canvas#c{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.btn{padding:10px 16px;border-radius:12px;background:rgba(255,255,255,.12);font-weight:700;min-height:44px}
-.btn.pri{background:var(--acc);color:#1d2a12}
-/* loader */
-#loader{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#2b4a33,#101a13 70%);padding:20px}
-#loader .card{max-width:460px;width:100%;text-align:center}
-#loader h1{font-size:34px;letter-spacing:.5px;margin:0 0 2px;color:var(--sand)}
-#loader .sub{opacity:.8;margin:0 0 18px}
-#ldBar{height:8px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin:16px 0 6px}#ldBar div{height:100%;width:0;background:var(--acc);transition:width .2s}
-#ldDetail{font-size:calc(12px*var(--ts,1));opacity:.7;min-height:1.2em}#ldHint{font-size:calc(14px*var(--ts,1));max-width:34em;margin:4px auto 2px}#ldHint:empty{display:none}
-.picks{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:16px}@media (max-width:560px){.picks{grid-template-columns:1fr}.pick{min-height:0}}
-.pick{padding:14px 10px;border-radius:14px;background:rgba(255,201,40,.13);border:2px solid var(--acc);text-align:left;min-height:84px}
-.pick b{display:block;font-size:calc(15px*var(--ts,1));color:var(--sand)}.pick span{font-size:calc(12px*var(--ts,1));opacity:.85}
+.icon{width:19px;height:19px;display:inline-block;vertical-align:-4px;margin-right:6px;pointer-events:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+.btn{padding:10px 15px;border-radius:11px;background:linear-gradient(#294853,#1c3540);
+  font-weight:700;min-height:44px;border:1px solid #abcfd04d;box-shadow:inset 0 1px #ffffff0f,0 2px 4px #00131c2e}
+.btn.pri{background:var(--gold);border-color:#ffe7ad;color:#1d2a1c}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+button:disabled{opacity:.56;cursor:default}
+@media(hover:hover){button:hover:not(:disabled),summary:hover{filter:brightness(1.12)}}
+button:not(:disabled):active{filter:brightness(.88)}
 .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+/* At launch the day and night illustration frames the two playable animals. */
+#loader{
+  --edge:max(5vw,env(safe-area-inset-left));
+  position:fixed;inset:0;z-index:30;display:flex;overflow:auto;
+  padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) var(--edge);
+  background:linear-gradient(90deg,#081b23 15%,#081b23ed 25%,#0a1e2896 39%,transparent 58%),
+    #081b23 url(eyes.webp) min(15vw, 100vw - 127vh) center / max(85vw,150vh) auto no-repeat;
+}
+#loader .card{margin:auto 0;max-width:426px;width:100%;text-align:left}
+#loader h1{font:normal clamp(34px,4.6vw,52px)/1.04 Georgia,serif;letter-spacing:-1.6px;margin:10px 0 6px;color:#fff6de}
+#loader h1 em{color:var(--acc)}
+.edition{display:flex;align-items:center;gap:10px;font-weight:750;letter-spacing:.19em;font-size:10px;text-transform:uppercase;color:var(--mint)}
+.edition:before,.edition:after{content:"";width:28px;height:1px;background:currentColor;opacity:.65}
+#loader .sub{color:#c5d6d8;margin:0 0 18px;font-size:calc(13px*var(--ts,1))}
+#ldBar{height:6px;border-radius:6px;background:#ffffff26;overflow:hidden;margin:12px 0 6px}
+#ldBar div{height:100%;width:0;background:linear-gradient(90deg,#db8162,#ffe1a2);transition:width .2s}
+#ldDetail{font-size:calc(12px*var(--ts,1));opacity:.8}
+#ldHint{max-width:34em;margin:4px auto 2px}
+#ldHint:empty,#ldDetail:empty{display:none}
+#ldPicks{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+#loader .freeTitle{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);gap:4px;margin:0 0 4px;
+  background:#07171ee5;border:1px solid #a9d1d147;border-radius:16px;padding:4px}
+.freeTitle button{font-size:calc(14px*var(--ts,1));padding:6px;background:transparent;border:0}
+.freeTitle button[aria-pressed=true],#tSpeed button[aria-pressed=true]{color:#11272a;background:var(--gold)}
+#ldTourHelp{color:var(--sand);font-size:calc(13px*var(--ts,1));margin:-2px 2px 3px}
+#loader .pick,.animal{position:relative;width:100%;background:linear-gradient(100deg,#204342f5,#132e37f7);
+  color:var(--ink);border:1px solid #92c8bb60;border-radius:16px;padding:13px 28px 13px 82px;min-height:80px;
+  box-shadow:inset 0 1px #ffffff12,0 4px 12px #0002;text-align:left}
+#loader .pick b,.animal b{display:block;color:var(--sand);font-size:calc(16px*var(--ts,1));line-height:1.24}
+#loader .pick span,.animal i,.animal span{display:block;color:#cee2e2;font-size:calc(12px*var(--ts,1));margin-top:3px}
+#ldCockatoo:before,#ldBat:before,.animal:before{
+  position:absolute;top:50%;left:12px;content:"";transform:translateY(-50%);width:54px;height:54px;
+  background:#b6a487 url(wildlife.webp) left top / 200% 200%;border-radius:50%;border:1px solid var(--acc);box-shadow:0 0 0 3px #d9b07320;
+}
+#ldBat:before,.animal[data-id=flyingfox]:before{background-position:right top;border-color:#b7d7ff;box-shadow:0 0 0 3px #a4c1ff24}
+#loader #ldBat,.animal[data-id=flyingfox]{background:linear-gradient(110deg,#2e394c,#172d41);border-color:#a3c2f852}
+#loader .pick:after{content:"";position:absolute;right:16px;top:calc(50% - 4px);width:7px;height:7px;
+  transform:rotate(45deg);border:solid var(--acc);border-width:2px 2px 0 0}
+#loader #ldRiver{margin-top:6px;padding:14px 38px 14px 16px;background:linear-gradient(115deg,#362e34,#4d3638);
+  border-color:#ffba805e}
+#ldRiver small{font-size:10px;letter-spacing:.12em;font-weight:800;color:#ffb98c;text-transform:uppercase}
+#loader #ldRiver b{font:normal 23px/1.2 Georgia,serif;color:var(--sand);margin-top:3px}
+#ldRiver .icon{margin:0 5px 0 0;vertical-align:-3px;width:15px;height:15px}
+#loader #ldRiver span{color:#f7dfce}
+#loader .pick:focus-visible,.animal:focus-visible{outline:3px solid var(--mint)}
+#loader .card>.row{align-items:center;justify-content:flex-start;color:#c7dedb}
+#ldMap{border-color:#ccf2ec40;background:#081b239e}
+#offline{font-size:12px;opacity:1}
+@media(orientation:portrait){
+  #loader{--hero:min(74vw,42vh);display:block;padding:max(calc(var(--hero) * .74),env(safe-area-inset-top)) max(14px,5vw) max(12px,env(safe-area-inset-bottom));
+    background:linear-gradient(transparent calc(var(--hero) * .49),#081b23 var(--hero)),#081b23 url(eyes.webp) center top / max(100vw,calc(var(--hero) * 1.5)) auto no-repeat}
+  #loader .card{margin:0 auto;text-align:center}
+  #loader h1{font-size:clamp(34px,10.6vw,51px);margin-top:6px}
+  #loader h1,.edition{text-shadow:0 2px 8px #061922}
+  #loader .card>.row,.edition{justify-content:center}
+}
+@media(max-height:750px) and (orientation:portrait){
+  #loader{--hero:min(70vw,33vh)}
+  #loader .pick,#loader #ldRiver{padding-block:9px;min-height:70px}
+  #loader .sub{margin-bottom:10px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  #loader{padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+  #loader .card{max-width:100%;text-shadow:0 1px 6px #091820}
+  #loader .sub{margin-bottom:8px;color:#fff}#loader h1{margin:4px 0}
+  #ldPicks{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #ldPicks .freeTitle,#ldTourHelp,#ldRiver{grid-column:1/-1}
+  #ldPicks .freeTitle{max-width:375px}
+  #loader .pick{padding:8px 20px 8px 64px;min-height:65px}
+  #loader .pick:before{width:40px;height:40px;left:10px}
+  #loader .pick b{font-size:14px}
+  #loader #ldRiver{margin-top:1px;padding:9px 25px 9px 14px}
+  #loader #ldRiver b{font-size:18px;display:inline;margin-left:12px}
+  #ldTourHelp{background:#081b23da;padding:4px 8px;border-radius:6px}
+}
+@media(max-width:360px){
+  #loader .pick,.animal{padding-left:64px;padding-right:20px}
+  #loader .pick b,.animal b{font-size:calc(14px*var(--ts,1))}
+  #loader .pick:before,.animal:before{width:42px;height:42px;left:9px}
+  #loader .pick:after{right:12px}
+}
 /* HUD */
 #status{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:5;padding:8px 12px;min-width:200px;max-width:calc(100vw - 170px)}
 #spName{font-weight:800;color:var(--sand)}#spState{font-size:calc(12px*var(--ts,1));color:var(--acc);font-weight:700}
@@ -319,9 +397,6 @@ body.lefty #bPrimary{left:0}body.lefty #bLand{left:110px}body.lefty #bAlt{left:2
 .sheet{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:rgba(0,0,0,.45);padding:14px}
 .sheet.on{display:grid}.sheet .box{width:min(560px,100%);max-height:calc(100vh - 28px);overflow:auto;padding:16px 18px}
 .sheet h2{margin:0 0 8px;color:var(--sand);font-size:calc(19px*var(--ts,1))}.sheet h3{margin:16px 0 6px;font-size:calc(14px*var(--ts,1));color:var(--acc);text-transform:uppercase;letter-spacing:.6px}
-.animal{display:block;width:100%;text-align:left;padding:10px 12px;margin:6px 0;border-radius:12px;background:rgba(255,201,40,.13);border:2px solid var(--acc)}
-.animal b{display:block;color:var(--sand)}.animal i{display:block;font-size:calc(12px*var(--ts,1));opacity:.8}.animal span{display:block;font-size:calc(12px*var(--ts,1));margin-top:3px}
-.animal.soon{opacity:.55;border:2px dashed rgba(255,255,255,.3);background:rgba(255,255,255,.04);cursor:default}
 .set{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center}
 .set label{font-size:calc(13px*var(--ts,1));min-height:44px;display:flex;align-items:center}.set input[type=checkbox]{width:26px;height:26px;margin:9px}.set select,.set input[type=range]{min-height:44px;min-width:140px}.set input[type=checkbox]{width:22px;height:22px}
 select{background:#21342a;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
@@ -369,44 +444,104 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 #mapControl button{min-width:48px}
 #fallback{overscroll-behavior:contain}
 #loader .row button,#loader .pick,.sheet button{touch-action:manipulation}
-/* Dusk field guide */
-#loader #ldRiver{grid-column:1/-1;background:linear-gradient(115deg,#ffdca0,#efa56c);color:#1e2732;padding:15px 18px}
-#loader #ldRiver b{font: bold 25px Georgia,serif;color:inherit;margin:5px 0}
-#ldRiver small{font-size:10px;letter-spacing:.15em;font-weight:800}
-#ldRiver:focus-visible{outline:3px solid white}
-
-:root{--acc:#ffd389;--panel:rgba(9,27,36,.82);--sand:#fff1cf}
-#loader{background:linear-gradient(90deg,rgba(7,20,29,.98),rgba(9,25,36,.86) 38%,rgba(10,21,36,.08) 80%),url(eyes.webp) center/cover;display:block;place-items:start;overflow:auto;padding:max(env(safe-area-inset-top),28px) max(5vw,env(safe-area-inset-left)) max(28px,env(safe-area-inset-bottom))}
-#loader .card{margin:auto 0;max-width:490px;text-align:left}
-#loader h1{font:normal clamp(36px,5vw,62px)/1.1 Georgia,serif;letter-spacing:-1.6px;margin:10px 0 5px}
-.edition{font-weight:750;letter-spacing:.22em;font-size:11px;text-transform:uppercase;color:var(--acc)}
-#loader .freeTitle{grid-column:1/-1;margin:2px 0;display:flex;gap:4px;background:#081d2dcc;border-radius:14px;padding:4px}
-.freeTitle button{flex:auto;font-size:13px;padding:6px}
-.freeTitle button[aria-pressed=true],#tSpeed button[aria-pressed=true]{color:#11272a;background:var(--acc)}
-#ldTourHelp{grid-column:1/-1;color:var(--sand);font-size:13px}
+/* Permanent menu header outside its scrolling content, even in landscape. */
+.sheet{background:#04131bd1;grid-template-columns:minmax(0,1fr);padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.sheet .box{min-width:0;overscroll-behavior:contain;overflow-wrap:anywhere;background:#102933f7;scrollbar-color:#577971 transparent}
+.menuFrame{display:flex;flex-direction:column;max-height:100%;width:min(580px,100%);border:1px solid #8cb4af5c;
+  border-radius:20px;background:#0d232c;overflow:hidden;box-shadow:0 16px 55px #0005}
+#menu{grid-template-rows:minmax(0,1fr)}
+#menu .box{border:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:0;width:100%;padding:2px 15px 18px}
+.menuHeader{padding:11px 12px 0;background:linear-gradient(110deg,#193c40,#132732);box-shadow:0 2px 8px #06171a5e;z-index:1}
+.menuTitle,#menuNav{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.menuTitle h2{margin:0;font:normal clamp(18px,5.5vw,25px)/1.1 Georgia,serif;letter-spacing:-.5px}
+#menuX{padding:6px 13px}
+#menuNav{gap:0;margin:4px -4px 0}
+#menuNav button{flex:auto;min-height:44px;padding:4px;color:#c3dcd9;font-size:calc(13px*var(--ts,1));font-weight:700;
+  background:transparent;border-bottom:3px solid transparent}
+#menuNav button[aria-current]{color:var(--acc);border-bottom-color:currentColor}
+#menuNav button:focus-visible,#menuNav button:active{border-bottom-color:currentColor;outline-offset:-4px}
+#menu .box h3{display:flex;align-items:center;gap:9px;margin:19px 0 10px;color:var(--mint);
+  font-size:calc(12px*var(--ts,1));letter-spacing:.13em;scroll-margin:14px}
+#menu .box h3:after{content:"";height:1px;background:#9ccbc833;flex-grow:1}
+#menu h3:focus{outline:0}
+#menu .animal{display:block;margin:6px 0;padding-right:14px}
+#menu .animal:before{width:48px;height:48px;left:14px}
+#menu .animal i{font-size:calc(11px*var(--ts,1));color:#acc6c8}
+#menu .animal span{line-height:1.35}
+#menu .animal[aria-pressed=true],#modeChoices button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 3px 0 var(--acc)}
+#menu .animal[aria-pressed=true] b:after,#modeChoices [aria-pressed=true]:not(#mTour):after,#mTour[aria-pressed=true] small:after{content:"✓";margin-left:5px;font-size:14px;color:var(--acc)}
+#modeChoices{display:grid;gap:7px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#modeChoices button{padding:7px 4px;line-height:1.2;font-size:calc(13px*var(--ts,1));min-height:48px}
+#modeChoices #mTour,#modeChoices #mFree{background:linear-gradient(120deg,#285052,#1b4144);color:#c4f3dc}
+#modeChoices #mRiver{background:#49383b;color:#ffdcb8}
+#modeChoices #mTour small{display:block;color:#b1d2ce;margin-top:3px;font-weight:600}
+#menu .small{font-size:calc(13px*var(--ts,1));line-height:1.42;opacity:.94}
+#modeNote,#menu .keys,#menu .credits{color:#adc3c9}
+#modeNote{margin:9px 0}
+#menu .keys summary,#modeNote summary,#wildGuide summary{cursor:pointer;color:var(--sand);min-height:44px;padding:12px 0;font-weight:700}
+#menu .keys p{margin:0 0 9px}
+#menu .set{grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:4px 10px}
+.set input,.set select,.set button{justify-self:end;accent-color:var(--mint);max-width:100%}
+.set select,.set input[type=range]{width:min(44vw,228px);min-width:0}
+select{background:#0a202b;border-color:#a4d6cf61;max-width:100%;text-overflow:ellipsis}
+#sReset{color:#ffb9ab;background:#40282b;border-color:#ed988e57}
+#menu #wildGuide{margin:14px 0 0;padding:2px 12px;border-radius:14px;background:linear-gradient(135deg,#25504a,#102b32 360px);
+  border:1px solid #97d9b593;scroll-margin:10px;color:#e6f5e9}
+#menu #wildGuide>summary{padding:14px 0!important;font-size:calc(14px*var(--ts,1));color:#d3efde}
+#menu #wildGuide>summary b{color:#fff2c2;font-size:calc(17px*var(--ts,1))}
+#menu #wildGuide[open]{padding-bottom:15px}
+#menu #wildIndex label{font-weight:700;font-size:calc(14px*var(--ts,1))}
+#menu #wildIndex button{background:var(--gold);color:#251c16}
+#menu #wildBody>strong[id]{font-size:calc(16px*var(--ts,1));color:var(--acc);padding:12px 0 3px}
+#menu #wildBody>details:not(#skyGuide):not(#onePark){border-top:1px solid #c5dfde36;margin-top:9px}
+#menu #wildBody>details:not(#skyGuide):not(#onePark) summary{font-size:calc(15px*var(--ts,1));color:var(--mint)}
+#menu #wildBody>.row .btn:first-child{border-color:#9bdfce78;color:#eafff5;background:#285754}
+#menu #wildBody button:disabled{opacity:.6}
+@media(max-width:520px){
+  #modeChoices{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #menu .box{padding-inline:12px}
+  #menuNav button{font-size:clamp(12px,calc(13px*var(--ts,1)),14px)}
+}
+@media(max-width:360px){
+  #menu .animal:before{width:40px;height:40px;left:10px}
+  #menu .animal{padding-left:61px}
+  #menuX{padding:6px 9px}
+  #menuNav button{font-size:12px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .menuHeader{display:flex;align-items:center;gap:12px;padding:6px 10px}
+  .menuTitle{order:1}.menuTitle h2{display:none}
+  #menuNav{flex:1;margin:0}
+}
+/* Tour controls */
 #tourPanel,#tourBar{display:none;position:fixed;z-index:10}
 .touring:not(.photo) #tourBar{display:flex;gap:5px;padding:5px;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top))}
 .touring #tourBar button{font-size:13px;padding:5px 12px}
 .touring #mapWrap,.touring #bAuto,.touring #obj,.touring #status,.touring #fps,.watching #prompt,.watching #acts,.watching #stickBase,.watching #marker,.watching #marks,.watching #toast,.replaying #bPhoto,.replaying #bCam,.replaying #bVision{display:none!important}
 /* Film subtitles stay at the lower safe edge independently of the controls. */
 .watching:not(.photo):not(.noui) #tourPanel{display:flex;flex-direction:column;align-items:center;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));pointer-events:none}
-#tCaption{margin:12px auto 0;max-width:700px;text-align:center;text-wrap:balance;color:white;font-size:calc(17px * var(--ts,1));line-height:1.65;text-shadow:0 1px 3px #000;padding:0 10px}
-#tNote{background:rgba(4,14,19,.84);padding:3px 8px;border-radius:5px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-#tDeck{max-width:100%;position:relative;padding:8px;overflow:hidden;pointer-events:auto;text-align:center}
-#tTitle{color:var(--acc);font-weight:700;font-size:calc(12px * var(--ts,1));margin:0 2px 6px}
+#tCaption{margin:10px auto 0;max-width:min(650px,100%);text-align:center;text-wrap:balance;color:#f7faf4;
+  font-size:calc(16px * var(--ts,1));line-height:1.38;padding:10px 16px;border-radius:14px;background:#04171fdf;box-shadow:0 2px 10px #0003}
+#tCompany{display:block;color:var(--acc);font-size:calc(14px * var(--ts,1));font-weight:750;letter-spacing:.02em;margin-bottom:3px}
+#tCompany:empty{display:none}
+#tCompany:before,#tCompany:after{content:"";display:inline-block;vertical-align:middle;width:20px;height:1px;background:currentColor;opacity:.68;margin:0 7px}
+#tCaption[data-flock]{background:linear-gradient(130deg,#102e35f5,#0a1b26f2);box-shadow:inset 0 2px #ffd389c4,0 2px 10px #0004}
+#tDeck{max-width:100%;position:relative;padding:8px;overflow:hidden;pointer-events:auto;text-align:center;background:#081a23e8}
+#tTitle{color:var(--acc);font-weight:700;font-size:calc(14px * var(--ts,1));margin:0 2px 6px}
 #tTransport,#tSpeed{display:flex;align-items:center;justify-content:center;gap:6px}
 #tTransport button{min-width:44px;padding:6px 10px;white-space:nowrap}
-#tTransport button:disabled,#tPilot:disabled{opacity:.5}
+#tPilot{background:var(--gold);color:#192b28}
+#tPause{color:var(--mint);border-color:#a5ecd074}
 #tSpeed{gap:2px;border-radius:12px;background:#ffffff14}
-#tSpeed button:not([aria-pressed=true]){background:transparent}
-#tNotes[aria-pressed=true]{background:#d3eee7;color:#11272a}
+#tSpeed button:not([aria-pressed=true]){background:transparent;border-color:transparent}
+#tNotes[aria-pressed=true]{background:#c2ebdd;color:#11272a}
 #tLine{position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--acc);transform-origin:left}
 .watching #tourBar,.watching #topR,.watching #tDeck{transition:opacity .3s}
 .watching.film #tourBar,.watching.film #topR,.watching.film #tDeck{opacity:0;pointer-events:none}
 @media(max-height:500px){
   .watching:not(.photo):not(.noui) #tourPanel{bottom:max(6px,env(safe-area-inset-bottom))}
-  #tCaption{font-size:calc(14px * var(--ts,1));line-height:1.55;margin-top:6px}
-  #tTitle{font-size:11px;margin-bottom:3px}
+  #tCaption{font-size:calc(14px * var(--ts,1));margin-top:6px;padding:6px 10px}
+  #tTitle{font-size:12px;margin-bottom:3px}
   #tDeck{padding:5px}
   .touring #tb2{position:static}
 }
@@ -416,48 +551,83 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
   #tCaption{font-size:calc(15px * var(--ts,1))}
   #tDeck{padding:6px 4px}
 }
-@media(max-width:360px){.touring #topR{top:calc(72px + env(safe-area-inset-top))}}
-#ldPicks{gap:8px}
-#loader .pick{background:rgba(12,31,42,.83);border:1px solid #ffffff40;padding:11px 14px;min-height:64px;border-radius:12px}
-#loader .pick:hover,#loader .pick:focus-visible{background:#29444b;border-color:var(--acc)}
-#loader .pick b{font-size:14px}
-#loader .row{justify-content:flex-start}
-#ldBar div{background:linear-gradient(90deg,#db8162,#ffe1a2)}
+@media(max-width:360px){
+  .touring #topR{top:calc(72px + env(safe-area-inset-top))}
+  #tTransport button{font-size:11px;padding:3px}#tTransport,#tSpeed{gap:1px}
+}
 #stickBase{display:block;left:max(90px,calc(env(safe-area-inset-left) + 72px));top:calc(100% - max(96px,calc(env(safe-area-inset-bottom) + 72px)));border:2px solid #ffffffbf;background:radial-gradient(#ffffff1a,#0b1b2b66);box-shadow:0 4px 14px #0003}
 body.lefty #stickBase:not(.on){left:calc(100% - max(90px,calc(env(safe-area-inset-right) + 72px)))}
 #stickNub{top:34px;left:34px;background:#fff8e9;box-shadow:0 3px 10px #0005}
 #stickBase.on #stickNub{background:var(--acc)}
 body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:none}
-#acts>button{border:1px solid #ffffff60;font-size:12px}
-#acts #bPrimary{width:94px;height:94px;font-size:15px}
-#acts #bSense{border:2px solid #abe4ed}
-#acts #bLand{background:#fff5dd}
+/* The gold wing is always flight. Green controls stay separate from blue senses. */
+#status,#obj{border-color:#bfe2dd55;box-shadow:0 2px 8px #03121842}
+#obj:not(.skyWarn){box-shadow:inset 3px 0 #8cdac3,0 2px 8px #03121842}
+#obj.opt{border-color:#c2ead98a}
+#objHead{color:var(--mint)}
+#topR .sb{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;padding:0 2px;line-height:1.1;
+  font-size:clamp(11px,calc(11px*var(--ts,1)),13px);background:#0d2830ed;border-color:#a3c9c969;box-shadow:inset 0 1px #ffffff12,0 3px 8px #0003}
+#topR .sb .icon{width:18px;height:18px;margin:0}
+#topR #bMenu{background:var(--gold);color:#1c2829;border-color:#ffecb2}
+#topR #bVision{color:#b9eefd;border-color:#a0dced}
+#topR #bVision.on{background:linear-gradient(#cbfaff,#86d9ed);color:#102c35}
+#topR #bAuto.on{background:var(--acc);color:#1d2a12}
+#topR #bAuto{padding-inline:6px}
+#bAuto:before{content:"";width:16px;height:16px;background:currentColor;clip-path:polygon(100% 0,64% 100%,46% 54%,0 36%)}
+#topR #mapWrap{box-shadow:0 2px 10px #0003}
+#acts>button{border:1.5px solid #deebd982;box-shadow:0 3px 9px #0006,inset 0 1px 2px #fff4,inset 0 -3px 5px #09191d38;font-size:12px}
+#acts>button span{max-width:100%;text-wrap:balance}
+#acts .icon{display:block;margin:0 0 3px;width:19px;height:19px;flex:none}
+#acts #bPrimary,#acts #bSense,#acts #bCall{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0}
+#acts #bPrimary{width:94px;height:94px;font-size:15px;border:2px solid #fff5cd;background:var(--gold);
+  box-shadow:0 0 0 3px #3125168a,0 4px 14px #130e0659,inset 0 0 0 3px #ffc166,inset 0 -6px 7px #cd761e42}
+#acts #bPrimary .icon{width:32px;height:24px}
+#acts #bSense{border:2px solid #abe4ed;color:#d6f9ff;background:linear-gradient(#235065f5,#0d2831ed);padding:3px}
+#acts #bCall{border-color:#a0e3c8;color:#ceffe2;background:linear-gradient(#285044f5,#0f302ded);padding:2px;font-size:11px}
+#acts #bCall:not([aria-label=Call]):not([aria-label=Screech]) .icon{display:none}
+#acts #bCall:is([aria-label=Warn],[aria-label=Warned]){background:#86351e;color:#fff7d4;border:2px solid #ffbe7a}
+#acts #bAlt{background:linear-gradient(#28474afa,#0f282be8);border-color:#e5f2de9e}
+#acts #bLand{background:linear-gradient(#fffced,#e3eacd);border-color:#fffde2}
+#acts>button:not(.dim):active,#acts>button.held{box-shadow:0 0 0 3px #fff5c675,inset 0 4px 8px #0003;filter:brightness(1.12)}
+#stickNub{background:radial-gradient(circle at 40% 30%,white,#e6ead8 80%);border:2px solid #fff}
 #prompt{bottom:max(26px,env(safe-area-inset-bottom));max-width:min(400px,calc(100vw - 450px));border-radius:18px}
-@media(max-width:700px){#prompt{bottom:225px;max-width:80vw;width:max-content}#loader{background:linear-gradient(#07132155,#071321f5 60%),url(eyes.webp) center top/cover}}
+@media(max-width:700px){#prompt{bottom:225px;max-width:80vw;width:max-content}}
 @media(max-height:500px){#prompt{bottom:10px;max-width:38vw;font-size:12px}#stickBase:not(.on){transform:scale(.82)}#toast{top:10px;max-width:35vw}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+  <path id="ic-wing" d="M3 20C5 5 13 7 22 3C20 7 17 10 12 11L18 10C16 13 13 14 9 15L13 15C10 18 8 19 5 19M3 21L9 13"/>
+  <path id="ic-play" d="M6 3L21 12L6 21Z"/>
+  <path id="ic-camera" d="M8 6L10 3H14L16 6H20Q22 6 22 8V18Q22 20 20 20H4Q2 20 2 18V8Q2 6 4 6ZM16 13a4 4 0 1 0-8 0a4 4 0 1 0 8 0"/>
+  <path id="ic-frame" d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/>
+  <path id="ic-menu" d="M4 5H20M4 12H20M4 19H20"/>
+  <path id="ic-eye" d="M2 12Q12-2 22 12Q12 26 2 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/>
+  <path id="ic-sense" d="M5 5A10 10 0 0 0 5 19M8 8A6 6 0 0 0 8 16M19 5A10 10 0 0 1 19 19M16 8A6 6 0 0 1 16 16M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0"/>
+  <path id="ic-call" d="M3 9H7L12 4V20L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19"/>
+  <path id="ic-moon" d="M20.5 14A9 9 0 0 1 10 3A9 9 0 1 0 20.5 14ZM18 2V8M15 5H21"/>
+  <path id="ic-map" d="M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21"/>
+</defs></svg>
 <canvas id="c" aria-label="3D view of the park"></canvas>
 
 <div id="loader" role="dialog" aria-label="Loading">
   <div class="card">
-    <div class="edition">Visual Overhaul Preview</div><h1>Through Wild Eyes</h1>
+    <div class="edition">Ronin Lab · Visual Overhaul</div><h1>Through <em>Wild</em> Eyes</h1>
     <p class="sub">Parramatta Park · New South Wales</p>
     <div id="ldStatus" aria-live="polite">Starting…</div>
     <div id="ldBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
     <div id="ldHint" role="status"></div>
     <div id="ldDetail"></div>
     <div class="picks" id="ldPicks" hidden>
-      <button class="pick" id="ldRiver"><small>FLYING-FOX ADVENTURE　 ·　 3–5 MIN</small><b>River of blossom　→</b><span>Carry pollen downriver to the city and fly home at dusk.</span></button>
       <div class="freeTitle row" role="group" aria-label="Choose how to explore">
-        <button class="btn" id="ldFree" aria-pressed="true">Free Roam</button>
-        <button class="btn" id="ldTour" aria-pressed="false"><span aria-hidden="true">▶ </span>Guided Tour · Autopilot</button>
+        <button class="btn" id="ldFree" aria-pressed="true"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-wing"/></svg>Free Roam</button>
+        <button class="btn" id="ldTour" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-play"/></svg>Guided Tour</button>
       </div>
-      <div id="ldTourHelp" hidden>Choose an animal to watch its day or night in the park. Tap the view for controls.</div>
-      <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flight, high perches and roofs</span></button>
+      <div id="ldTourHelp" hidden>Choose a flyer for a six-minute guided flight with its companions. Tap the view for controls.</div>
+      <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flights with the flock</span></button>
       <button class="pick" id="ldBat"><b>Grey-headed flying-fox</b><span>Dusk at the riverside camp</span></button>
+      <button class="pick" id="ldRiver"><small><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-moon"/></svg>Flying-fox adventure · 3–5 min</small><b>River of blossom</b><span>Carry pollen downriver and fly home at dusk.</span></button>
       <button class="pick" id="ldDuck"><b>Pacific black duck</b><span>Morning on the river</span></button>
       <button class="pick" id="ldIbis"><b>Australian white ibis</b><span>Lawns, shallows and picnics</span></button>
       <button class="pick" id="ldPossum"><b>Common brushtail possum</b><span>A night in the branches</span></button>
@@ -467,7 +637,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
     <div class="row">
       <button class="btn" id="ldRetry" hidden>Retry</button>
       <button class="btn" id="ldLow" hidden>Start in Low quality</button>
-      <button class="btn" id="ldMap">2D map</button><span id="offline" class="small" role="status"></span>
+      <button class="btn" id="ldMap"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-map"/></svg>2D map</button><span id="offline" class="small" role="status"></span>
     </div>
   </div>
 </div>
@@ -480,8 +650,8 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <div id="obj" class="panel" hidden><div id="objHead"></div><div id="objText"></div><div id="objNav"><span id="objArrow">▲</span><span id="objDist"></span></div></div>
 <div id="topR">
   <div class="panel" id="mapWrap"><canvas id="mini" aria-label="Minimap"></canvas></div>
-  <div class="tb"><button class="sb panel" id="bCam" aria-label="Change camera">Cam</button><button class="sb panel" id="bPhoto" aria-label="Photo mode">Photo</button><button class="sb panel" id="bMenu" aria-label="Menu">Menu</button></div>
-  <div class="tb" id="tb2"><button class="sb panel" id="bAuto" aria-label="Autopilot" aria-pressed="false" hidden>Auto</button><button class="sb panel" id="bVision" aria-label="Animal vision" aria-pressed="false" hidden>Vision</button></div>
+  <div class="tb"><button class="sb panel" id="bCam" aria-label="Change camera"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-frame"/></svg>Cam</button><button class="sb panel" id="bPhoto" aria-label="Photo mode"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-camera"/></svg>Photo</button><button class="sb panel" id="bMenu" aria-label="Menu"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-menu"/></svg>Menu</button></div>
+  <div class="tb" id="tb2"><button class="sb panel" id="bAuto" aria-label="Autopilot" aria-pressed="false" hidden>Auto</button><button class="sb panel" id="bVision" aria-label="Animal vision" aria-pressed="false" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-eye"/></svg>Vision</button></div>
 </div>
 <div id="labBar" class="panel" hidden><span id="labTxt"></span></div>
 <div id="toast" role="status"></div>
@@ -491,11 +661,11 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <div id="fade"><div id="fadeTxt"></div></div>
 <div id="stickBase"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M45 12L50 6L55 12 M45 88L50 94L55 88 M12 45L6 50L12 55 M88 45L94 50L88 55" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/></svg><div id="stickNub"></div></div>
 <div id="acts">
-  <button id="bPrimary" aria-label="Primary action"><span>Take off</span></button>
+  <button id="bPrimary" aria-label="Primary action"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-wing"/></svg><span>Take off</span></button>
   <button id="bLand" aria-label="Land"><span>Perch</span></button>
   <button id="bAlt" aria-label="Secondary action"><span>Hop</span></button>
-  <button id="bCall" aria-label="Call"><span>Call</span></button>
-  <button id="bSense" aria-label="Use senses"><span>Look</span></button>
+  <button id="bCall" aria-label="Call"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-call"/></svg><span>Call</span></button>
+  <button id="bSense" aria-label="Use senses"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-sense"/></svg><span>Look</span></button>
   <button id="bUp" aria-label="Climb">▲</button>
   <button id="bDown" aria-label="Descend">▼</button>
 </div>
@@ -525,16 +695,46 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <div id="caption" aria-live="polite"></div>
 <div id="photoBar" class="panel"><button class="btn pri" id="pCapture">Capture</button><button class="btn" id="pExit">Exit photo mode</button></div>
 
-<div class="sheet" id="menu"><div class="box panel">
-  <h2>Through Wild Eyes</h2>
-  <h3>Animals</h3><div id="animals"></div>
-  <h3>Mode</h3>
-  <div class="row" style="justify-content:flex-start"><button class="btn pri" id="mRiver">River of blossom</button><button class="btn" id="mTour">Guided Tour · Autopilot</button><button class="btn" id="mFree">Free Roam</button><button class="btn" id="mLife">Life Story</button><button class="btn" id="mStory">Story</button><button class="btn" id="mSurv">Survival</button><button class="btn" id="mLab">Flight Lab</button><button class="btn" id="mCareer">Wildlife Career</button><button class="btn" id="mDaily">Daily Challenge</button><button class="btn" id="mDisc">Discovery</button><button class="btn" id="mSandbox">Sandbox</button><button class="btn" id="mJourney">Scenic Journey</button></div>
-  <p class="small" id="modeNote">Life Story: five chapters from young animal to parent. Story: a single 5–10 minute outing. Survival: needs, time flowing, and how long you can last. Wildlife Career: mastery challenges with bronze, silver and gold. Daily Challenge: a new scenario every day, the same for everyone, records kept on this device. Discovery: explore and fill a journal of habitats, behaviours, plants and landmarks. Sandbox: set up the world your way. Scenic Journey: a guided, relaxed route with almost no interface.</p>
-  <h3>World</h3>
+<div class="sheet" id="menu" role="dialog" aria-labelledby="menuTitle">
+ <div class="menuFrame">
+  <header class="menuHeader">
+    <div class="menuTitle"><h2 id="menuTitle">Through Wild Eyes</h2><button class="btn pri" id="menuX"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-play"/></svg>Resume</button></div>
+    <nav id="menuNav" aria-label="Menu shortcuts">
+      <button data-jump="exploreTitle">Explore</button>
+      <button data-jump="wildGuide">Guide</button>
+      <button data-jump="settingsTitle">Settings</button>
+      <button data-jump="journalTitle">Journal</button>
+    </nav>
+  </header>
+  <div class="box panel">
+  <h3 id="exploreTitle" tabindex="-1">Choose an animal</h3>
+  <div id="animals"></div>
+  <h3>Choose a mode</h3>
+  <div id="modeChoices">
+    <button class="btn" data-mode="free" id="mFree">Free Roam</button>
+    <button class="btn" data-mode="tour" id="mTour">Guided Tour<small>Autopilot · 6 min</small></button>
+    <button class="btn" data-mode="river" id="mRiver">River of blossom</button>
+    <button class="btn" data-mode="survival" id="mSurv">Survival</button>
+    <button class="btn" data-mode="story" id="mStory">Story</button>
+    <button class="btn" data-mode="life" id="mLife">Life Story</button>
+    <button class="btn" data-mode="career" id="mCareer">Wildlife Career</button>
+    <button class="btn" data-mode="daily" id="mDaily">Daily Challenge</button>
+    <button class="btn" data-mode="lab" id="mLab">Flight Lab</button>
+    <button class="btn" data-mode="discovery" id="mDisc">Discovery</button>
+    <button class="btn" data-mode="sandbox" id="mSandbox">Sandbox</button>
+    <button class="btn" data-mode="journey" id="mJourney">Scenic Journey</button>
+  </div>
+  <details class="small" id="modeNote">
+    <summary>About the modes</summary>
+    <p>In Free Roam, explore at your own pace. Guided Tour follows your animal through a day or night. Watch for its flock, or take control at any time. Scenic Journey follows a quiet route with the controls tucked away.</p>
+    <p>Choose River of blossom for a dusk pollination flight. Story is a 5–10 minute outing. Life Story follows five chapters from young animal to parent. In Survival, keep up with your needs as time passes.</p>
+    <p>Practise in Flight Lab, earn medals in Wildlife Career or try a new Daily Challenge each day. Records stay on this device.</p>
+    <p>Discover places, plants and wildlife for your journal in Discovery. Choose your own world settings in Sandbox.</p>
+  </details>
+  <h3 id="settingsTitle" tabindex="-1">World settings</h3>
   <div class="set">
     <label for="qTime">Time of day</label><select id="qTime"><option value="auto">Species default</option><option value="morning">Morning</option><option value="midday">Midday</option><option value="golden">Golden hour</option><option value="dusk">Dusk</option><option value="night">Night</option></select>
-    <label for="qWeather">Weather</label><select id="qWeather"><option value="changing">Changing (storms roll in)</option><option value="calm">Calm</option><option value="breezy">Breezy</option><option value="windy">Windy (gusts drift you)</option></select>
+    <label for="qWeather">Weather</label><select id="qWeather"><option value="changing">Changing</option><option value="calm">Calm</option><option value="breezy">Breezy</option><option value="windy">Windy</option></select>
     <label for="qPreset">Graphics</label><select id="qPreset"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select>
   </div>
   <h3>Play</h3>
@@ -556,7 +756,12 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
     <label for="qText">Text size</label><select id="qText"><option value="normal">Normal</option><option value="large">Large</option><option value="larger">Larger</option></select>
     <label for="qTips">Tips for each animal and mode</label><button class="btn" id="qTips" type="button">Show tips again</button>
   </div>
-  <p class="small">Keyboard: WASD or arrows to steer (W climbs, S dives), Space to take off or flap, E to perch or hang (or feed and drink when you can), Q to land on the ground or hop or climb, F to use your senses, G to switch animal vision on or off (flying-fox), O to switch the autopilot on or off (Free Roam, Sandbox and Discovery), R to call, C to change camera, V for animal-eye view, P for photo mode, T for time, M or Esc for this menu. Gamepad: left stick, right stick to look, A flap, B land, X secondary, Y camera.</p>
+  <details class="small keys"><summary>Keyboard and gamepad</summary>
+    <p>Steer with WASD or the arrow keys. W climbs and S dives. Hold Space to take off or flap. Press E to perch, hang, feed or drink. Press Q to land on the ground, hop or climb.</p>
+    <p>Use F to look or sniff, G to toggle animal vision and R to call. Cockatoo vision brings out fruit, seeds and feather colours.</p>
+    <p>Press O for autopilot in Free Roam, Sandbox or Discovery. C changes camera, V gives an animal-eye view, P opens photo mode and T changes the time. M or Esc opens this menu.</p>
+    <p>On a gamepad, steer with the left stick and look with the right. A flaps, B lands, X uses the secondary action and Y changes camera.</p>
+  </details>
   <h3>Sound</h3>
   <div class="set">
     <label for="a_master">Master</label><input type="range" id="a_master" min="0" max="1" step="0.05">
@@ -564,15 +769,15 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
     <label for="a_effects">Effects</label><input type="range" id="a_effects" min="0" max="1" step="0.05">
     <label for="a_calls">Animal calls</label><input type="range" id="a_calls" min="0" max="1" step="0.05">
   </div>
-  <h3>Discovery journal</h3><div id="discBox"></div>
+  <h3 id="journalTitle" tabindex="-1">Discovery journal</h3><div id="discBox"></div>
   <h3>Life Story</h3><div id="lifeBox"></div>
   <h3>Skills</h3><div id="skillsBox"></div>
   <h3>Mastery</h3><div id="masteryBox"></div>
   <h3>Field notes</h3><div id="notesBox"></div>
   <h3>Progress</h3><ul id="stats"></ul>
   <div class="row" style="justify-content:flex-start"><button class="btn" id="sExport">Export save</button><label class="btn" style="display:grid;place-items:center">Import save<input type="file" id="sImport" accept="application/json" hidden></label><button class="btn" id="sReset">Reset</button></div>
-  <p class="small">Credits: map data © OpenStreetMap contributors (ODbL). Elevation © State of New South Wales (Spatial Services) and Geoscience Australia, CC BY 4.0. Textures: Poly Haven (CC0). Animals, sounds and behaviour are simplified for play: the design documents say what is real and what is adapted.</p>
-  <div class="row"><button class="btn pri" id="menuX">Back to the park</button></div>
+  <p class="small credits">Credits: map data © OpenStreetMap contributors (ODbL). Elevation © State of New South Wales (Spatial Services) and Geoscience Australia, CC BY 4.0. Textures: Poly Haven (CC0). Animals, sounds and behaviour are simplified for play: the design documents say what is real and what is adapted.</p>
+  </div>
 </div></div>
 <div class="sheet" id="modeSheet"><div class="box panel"><div id="modeBody"></div><div class="row"><button class="btn" id="modeBack">Back</button></div></div></div>
 <div class="sheet" id="summary"><div class="box panel"><div id="sumBody"></div><div class="row"><button class="btn pri" id="sumAgain">Play again</button><button class="btn" id="sumFree">Free Roam</button></div></div></div>
@@ -583,7 +788,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='8896b5347e'; var $=function(i){return document.getElementById(i)};
+  var BUILD='f48e638c51'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
@@ -609,7 +814,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
     });
     var current;
     try{current=JSON.parse(localStorage.getItem('twe-visual-overhaul-save')||'{}').current}catch(e){}
-    $(picks[playable.includes(current)?current:playable[0]]).focus();
+    $(picks[playable.includes(current)?current:playable[0]]).focus({preventScroll:true});
     if(q.has('autostart'))enter(q.get('species')||null)};
   $('ldRetry').onclick=function(){location.reload()};
   $('ldLow').onclick=function(){try{var s=JSON.parse(localStorage.getItem('twe-visual-overhaul-save')||'{}');s.settings=s.settings||{};s.settings.preset='low';if(!s.schema)s.schema=2;localStorage.setItem('twe-visual-overhaul-save',JSON.stringify(s))}catch(e){}location.reload()};

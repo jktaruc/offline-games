@@ -1,29 +1,48 @@
 // A compressed active day (or night) in the park. The existing animal AI
 // chooses routes and actions. A note about a behaviour can only interrupt
 // the time-of-day notes after the animal has actually done it.
+import {TourFlock} from './tour-flock.js?v=f48e638c51';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 
 const $ = (id) => document.getElementById(id);
-const duration = 150;
+const chapterSeconds = 30;
 const guide = {
   flyingfox: {
+    titles: ['Dusk at camp','Fly-out','Scent on the wind','Flower to flower','A river crossing','A quiet branch',
+      'Under the stars','Fruit on the menu','Another drink','The way back','Calling home','First light'],
     day: [
-      'Look at those feet. Curved claws hold the branch while the whole colony rests upside down.',
-      'As dusk falls, the camp empties. A flying-fox may travel many kilometres to reach a tree in flower.',
+      'Watch the colony stir. A hanging fox can fold its wings like a cloak and turn its ears towards a neighbour.',
+      'The evening fly-out begins with a drop. Each fox needs room below its feet to open its wings.',
       'Big eyes pick out the tree line in dim light. A sweet scent helps narrow the search to a crown of blossom.',
+      'Blossom dusts a visitor’s muzzle with pollen. Where might that pollen land on the next visit?',
       'Flying-foxes can skim their bellies across the river and lick the water from their fur.',
-      'Before dawn, calls from the camp carry through the trees. The colony spends the daylight hours together.',
+      'A quiet branch offers a chance to groom. Watch how a fox can wrap a wing around its body.',
+      'On a long crossing, short glides between wingbeats help a flying-fox save energy.',
+      'Figs make a juicy meal. A travelling fox can carry tiny seeds away from the parent tree.',
+      'Dark water is easier to reach where the trees open out. Look for a clear stretch between the bends.',
+      'A good feeding tree may be far from camp. A familiar river bend can help a traveller find the way back.',
+      'Before dawn, the chatter of the camp carries through the trees. Listen for neighbours answering.',
+      'First light ends the night’s journey. The colony spends the daylight hours hanging together.',
     ],
     fly: 'Each wing is skin stretched over long fingers. Watch the shape change between a power stroke and a glide.',
     feed: 'A dusting of pollen sticks to the fur around the muzzle. Some of it may brush off on the next flower.',
     hang: 'Hanging leaves the wings free. On a hot day a flying-fox can fan itself as it rests.',
   },
   cockatoo: {
+    titles: ['Flock at dawn','Taking wing','On the lawn','A drink','Gum nuts','In the shade',
+      'Feather care','Keeping watch','Feeding together','Late light','Homeward','Roost at dusk'],
     day: [
-      'The flock wakes high in the gums. A loud contact call keeps neighbours in earshot across the park.',
+      'Watch the yellow crests. One bird bows, then a neighbour answers from the branch.',
+      'White wings stand out against green leaves. Look for a change of direction passing through the flock.',
       'On the lawns, seeds hide among the grass stems. Short steps keep the bill close to the ground.',
+      'A drink means leaving the shelter of the trees. An open bank gives a bird room to take off.',
+      'A woody gum nut takes some work. The bill can prise seeds from the hard capsule.',
       'In the heat of the day, a shady branch offers a place to rest and put untidy feathers back in order.',
+      'A cockatoo can reach its own wing feathers with its bill. The crown is easier for a friend to reach.',
       'Feeding flocks often have a lookout. One alarm call can send dozens of white birds into the air.',
+      'When one bird finds a patch of seed, a second pair of eyes can watch for danger.',
+      'As the light fades, watch for flashes of yellow beneath the wings on each downstroke.',
+      'A loud contact call helps scattered birds find one another among the gums.',
       'At dusk, the flock gathers again. Tall trees provide a communal roost above the reach of dogs.',
     ],
     fly: 'Watch the outer flight feathers separate like fingers. The gaps help the wings lift at low speeds.',
@@ -99,20 +118,22 @@ const guide = {
   },
 };
 
-// Store just the focal rig and camera, never a sequence of framebuffer
+// Store the focal rig, nearby flock and camera, never a sequence of framebuffer
 // images. Replay cannot touch physics, the clock, rewards or save data.
 class Track {
-  constructor(g) {
+  constructor(g, flock) {
     this.model = g.animal.model;
+    this.barkView = g.env.branches?.W?.vegetation?.flow?.barkView?.value;
+    this.others = flock ? flock.members.map(m => m.a.model) : [];
     this.nodes = [g.camera];
-    this.model.root.traverse((o) => this.nodes.push(o));
+    for (const rig of [this.model, ...this.others]) rig.root.traverse(o => this.nodes.push(o));
     this.digits = this.nodes.filter(o=>o.perchDigits).map(o=>o.perchDigits);
     this.fans = this.nodes.filter(o => o.morphTargetDictionary?.['Tip load'] !== undefined);
     this.channels=this.fans.reduce((n,o)=>n+o.morphTargetInfluences.length,0);
     this.frames = [];
   }
-  capture(t, text, label, ArrayType = Float32Array) {
-    const data = new ArrayType(this.nodes.length * 11 + 5 + this.channels + 6*this.digits.length);
+  capture(t, text, label, group, ArrayType = Float32Array) {
+    const data = new ArrayType(this.nodes.length * 11 + 7 + this.channels + 6*this.digits.length);
     let i = 0;
     for (const o of this.nodes) {
       o.position.toArray(data, i);
@@ -123,13 +144,16 @@ class Track {
     }
     wind.fade.value.toArray(data, i);
     i+=4;
+    this.barkView?.toArray(data, i);
+    i+=2;
     data[i++] = this.model.exposure?.read() || 0;
     for (const o of this.fans) {
       data.set(o.morphTargetInfluences,i);
       i+=o.morphTargetInfluences.length;
     }
     for (const grip of this.digits) { data.set(grip.state,i); i+=6; }
-    return { t, data, fov: this.nodes[0].fov, bend: this.model.captureBend?.(), claws: this.model.captureClaws?.(), text, label };
+    return { t, data, fov: this.nodes[0].fov, bend: this.model.captureBend?.(), claws: this.model.captureClaws?.(),
+      others:this.others.map(m=>[m.captureBend?.(),m.captureClaws?.()]), text, label, group };
   }
   apply(f) {
     let i = 0;
@@ -144,6 +168,8 @@ class Track {
     this.nodes[0].updateProjectionMatrix();
     wind.fade.value.fromArray(f.data, i);
     i+=4;
+    this.barkView?.fromArray(f.data, i);
+    i+=2;
     this.model.exposure?.apply(f.data[i] || 0);
     i++;
     for (const o of this.fans) {
@@ -152,11 +178,12 @@ class Track {
     }
     for (const grip of this.digits) { grip.apply(f.data.subarray(i,i+6)); i+=6; }
     this.model.showBend?.(f.bend, f.claws);
+    this.others.forEach((m,i)=>m.showBend?.(...f.others[i]));
   }
-  record(t, text, label) {
+  record(t, text, label, group) {
     const fs = this.frames;
     if (fs.length && t - fs[fs.length - 1].t < 1 / 25) return;
-    fs.push(this.capture(t, text, label));
+    fs.push(this.capture(t, text, label, group));
     while (fs.length > 1 && fs[1].t <= t - 10) fs.shift();
   }
 }
@@ -168,22 +195,32 @@ export class DayTour {
       c = g.clock;
     this.species = id;
     this.facts = guide[id];
+    this.duration = this.facts.day.length * chapterSeconds;
     this.night = id === 'flyingfox' || id === 'possum';
-    const start = this.night ? c.sunset + (id === 'possum' ? 0.42 : -0.12) : c.sunrise + 0.15;
+    // Keep the last glow of sunset behind the colony for the fly-out.
+    const start = this.night ? c.sunset + (id === 'possum' ? 0.42 : -0.68) : c.sunrise + 0.15;
     const finish = this.night ? c.sunrise + 24.35 : c.sunset + 0.8;
-    this.flow = ((finish - start) * 3600) / duration;
+    this.flow = ((finish - start) * 3600) / this.duration;
     c.set(start, this.flow);
     this.view = g.rig.mode;
     this.previousZoom = g.rig.zoom;
+    this.previousPitch = g.rig.pitch;
     g.rig.touring = true;
     g.rig.set('cinematic');
     g.rig.zoom = 1;
+    g.rig.pitch = .18;
     g.needs.set('off');
     g.placeAtStart(g.animal);
+    this.home = g.animal.site;
     g.animal.feedT = 0;
     g.animal.energy = 100;
     if (id === 'waterdragon') g.warmth = 30;
-    this.track = new Track(g);
+    this.flock = this.facts.titles ? new TourFlock(g) : null;
+    this.track = new Track(g, this.flock);
+    this.company = document.createElement('strong');
+    this.company.id = 'tCompany';
+    this.company.hidden = true;
+    $('tCaption').prepend(this.company);
     this.time = 0;
     this.rate = 1;
     this.hold = false;
@@ -219,7 +256,7 @@ export class DayTour {
     A.skip.clear();
     A.roostTry = 0;
     // Stay at the starting perch for the opening observation.
-    this.opening = 5;
+    this.opening = this.flock ? 12 : 5;
   }
   showControls() {
     this.idle = 0;
@@ -237,12 +274,16 @@ export class DayTour {
   }
   pilot(on) {
     // A thumb still on a hold button must not immediately reclaim control.
-    if (on) RoninMobileInput.active.release('tour');
+    if (on) {
+      RoninMobileInput.active.release('tour');
+      this.flock?.attach();
+    } else this.flock?.detach();
     document.body.classList.toggle('watching', on);
     this.g.clock.scale = on ? this.flow : 0;
     if (!on) {
       this.hold = false;
       this.opening = 0;
+      this.returning = false;
       this.track.frames.length = 0;
     }
     this.controls();
@@ -270,14 +311,28 @@ export class DayTour {
   tick(dt) {
     if (dt && !this.g.autopilot.on) return;
     this.time += dt;
-    const a = this.g.animal,
-      part = Math.min(4, Math.floor(this.time / 30));
+    const a = this.g.animal, last=this.facts.day.length-1;
+    const part=Math.min(last,Math.floor(this.time/chapterSeconds));
+    if(dt)this.flock?.update(dt);
     if (part !== this.chapter) {
       this.chapter = part;
       this.note = this.facts.day[part];
       this.since = this.time;
       // Re-evaluate the resting place once the day or night comes to an end.
-      if (part === 4) this.homeSoon = true;
+      if (part === last) this.homeSoon = !this.flock;
+      if(this.flock && !this.returning) this.nextLeg=part;
+    }
+    // A fox that followed the river a long way needs more than the last
+    // minute to return. Allow for the turn, headwind and a final landing.
+    if(this.flock && !this.returning && part>=6) {
+      const stop=this.home?.[a.contact];
+      const reach=a.F.cruise*.85*(this.duration-this.time-12);
+      if(part>=10 || (stop && this.g.autopilot.dist(stop.x,stop.z)>reach)) this.nextLeg=10;
+    }
+    if(this.nextLeg!=null && dt && this.opening<=0 && !a.feedT && !a.hop &&
+       a.state!=='approach' && !this.g.autopilot.danger()) {
+      this.guideFlight(this.nextLeg);
+      this.nextLeg=null;
     }
     const c = this.g.clock;
     if (this.homeSoon && (this.night ? c.h < 12 && c.h > c.sunrise - 0.55 : c.h > c.sunset + 0.4)) {
@@ -300,7 +355,45 @@ export class DayTour {
       this.since = this.time;
       this.note = this.facts[key];
     }
-    if (this.time >= duration && !this.ended) this.finish();
+    if (this.time >= this.duration && !this.ended) this.finish();
+  }
+  // Give the normal pilot a few purposeful destinations. Let it choose
+  // the meal, react to hazards and land through the ordinary controls.
+  guideFlight(part) {
+    const A=this.g.autopilot, a=this.g.animal;
+    if(part===0) {
+      // A clear departure along the starting bough's outward bearing lets
+      // the group open its wings before the first turn towards food.
+      const distance=this.night?105:168;
+      const x=a.pos.x-Math.sin(a.yaw)*distance, z=a.pos.z-Math.cos(a.yaw)*distance;
+      A.sp=this.species;
+      A.it=A.flyTo(x,z,A.floor(x,z)+16,null,24);
+    } else if (part===10) {
+      this.returning=true;
+      A.it=this.returnHome();
+    } else if(part===(this.night?4:3) || part===8 && this.night) {
+      A.it=this.night ? A.skim() : A.forage(['water']);
+    } else if(part===5) {
+      A.it=A.restNear(this.night?'Resting in the canopy':'Resting in a gum',a.contact);
+    } else if(part===2 || part===(this.night?3:4) || part===7 || part===8) {
+      A.it=A.forage(this.night ? [part===7?'fig':'blossom'] : [part===4?'gumnut':'lawn'],500);
+    }
+  }
+  *returnHome() {
+    const A=this.g.autopilot, a=this.g.animal, stop=this.home?.[a.contact];
+    const rest=this.night?'Hanging in camp':'Roosting together';
+    if (!stop) return yield* A.restNear(rest,a.contact);
+    // Nearby foragers make one last pass over the canopy. Aim for the
+    // opening grip, even if an ordinary roost search would stop short.
+    if (A.dist(stop.x,stop.z)<a.F.cruise*16) {
+      const span=a.F.cruise*11;
+      const x=stop.x-Math.sin(this.home.yaw)*span, z=stop.z-Math.cos(this.home.yaw)*span;
+      A.doing('Circling the roost');
+      yield* A.flyTo(x,z,A.floor(x,z)+16,null,16);
+    }
+    A.doing('Flying home');
+    if (yield* A.flyToSite(this.home,a.contact,this.duration-this.time)) yield* A.rest(60,rest);
+    else yield* A.restNear(rest,a.contact);
   }
   finish() {
     this.ended = true;
@@ -308,13 +401,23 @@ export class DayTour {
     g.setAutopilot(false);
     $('sumBody').innerHTML = '<h2></h2><p></p>';
     $('sumBody').firstChild.textContent = g.animal.species.name;
-    $('sumBody').lastChild.textContent = this.facts.day[4];
+    $('sumBody').lastChild.textContent = this.facts.day[this.facts.day.length-1];
+    const keep=document.createElement('button');
+    keep.className='btn';
+    keep.textContent='Free Roam with autopilot';
+    keep.onclick=()=>{g.setMode('free');g.setAutopilot(true);};
+    $('sumBody').appendChild(keep);
     $('sumAgain').textContent = 'Watch again';
     $('sumAgain').onclick = () => g.setMode('tour');
     $('summary').classList.add('on');
     g.persist();
   }
-  caption(text, label) {
+  caption(text, label, group) {
+    if(this.company.textContent!==(group||'')) {
+      this.company.textContent=group||'';
+      this.company.hidden=!group;
+      $('tCaption').toggleAttribute('data-flock',!!group);
+    }
     if ($('tNote').textContent !== text) $('tNote').textContent = text;
     if ($('tTitle').textContent !== label) $('tTitle').textContent = label;
   }
@@ -326,18 +429,21 @@ export class DayTour {
         ? ['Dusk', 'Evening', 'Midnight', 'Late night', 'First light']
         : ['First light', 'Morning', 'Midday', 'Afternoon', 'Dusk']
     )[this.chapter];
-    this.label = g.animal.species.name + ' · ' + phase + ' · ' + g.clock.text;
-    this.track.record(this.time, this.note, this.label);
-    this.caption(this.note, this.label);
+    this.label = this.facts.titles
+      ? this.facts.titles[this.chapter]+' · '+(this.chapter+1)+'/'+this.facts.day.length+' · '+g.clock.text
+      : g.animal.species.name + ' · ' + phase + ' · ' + g.clock.text;
+    this.group = this.flock?.highlight();
+    this.track.record(this.time, this.note, this.label, this.group);
+    this.caption(this.note, this.label, this.group);
     $('tReplay').disabled = !this.ready;
-    $('tLine').style.transform = 'scaleX(' + this.time / duration + ')';
+    $('tLine').style.transform = 'scaleX(' + this.time / this.duration + ')';
   }
   beginReplay() {
     if (!this.ready) return;
     this.replay = {
       at: this.time - 10,
       i: 0,
-      restore: this.track.capture(this.time, this.note, this.label, Float64Array),
+      restore: this.track.capture(this.time, this.note, this.label, this.group, Float64Array),
       hold: this.hold,
     };
     this.hold = false;
@@ -352,7 +458,7 @@ export class DayTour {
     while (r.i + 1 < fs.length && fs[r.i + 1].t <= r.at) r.i++;
     const f = fs[r.i];
     this.track.apply(f);
-    this.caption(f.text, 'Replay · ' + Math.ceil(this.time - r.at) + ' s · ' + f.label);
+    this.caption(f.text, 'Replay · ' + Math.ceil(this.time - r.at) + ' s · ' + f.label, f.group);
   }
   live() {
     const r = this.replay;
@@ -360,14 +466,18 @@ export class DayTour {
     this.track.apply(r.restore);
     this.hold = r.hold;
     this.replay = null;
-    this.caption(this.note, this.label);
+    this.caption(this.note, this.label, this.group);
     this.controls();
   }
   dispose() {
     this.live();
+    this.flock?.detach();
+    this.company.remove();
+    $('tCaption').removeAttribute('data-flock');
     this.g.rig.touring = false;
     this.g.rig.lastSubject = null;
     this.g.rig.zoom = this.previousZoom;
+    this.g.rig.pitch = this.previousPitch;
     this.g.rig.set(this.view);
     for (const b of document.querySelectorAll('#tourBar button,#tourPanel button')) b.onclick = null;
     document.removeEventListener('focusin', this.reveal);

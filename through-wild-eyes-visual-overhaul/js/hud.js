@@ -1,23 +1,23 @@
-import {parkCard,parkStatus} from './wild-park-ui.js?v=8896b5347e';
-import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=8896b5347e';
-import { drawLead } from './wild-lead.js?v=8896b5347e';
-import { markerLabel } from './wild-landing.js?v=8896b5347e';
-import { chapterLabel } from './wild-family.js?v=8896b5347e';
-import { renderGuide, renderLife } from './wild-menu.js?v=8896b5347e';
+import {parkCard,parkStatus} from './wild-park-ui.js?v=f48e638c51';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=f48e638c51';
+import { drawLead } from './wild-lead.js?v=f48e638c51';
+import { markerLabel } from './wild-landing.js?v=f48e638c51';
+import { chapterLabel } from './wild-family.js?v=f48e638c51';
+import { renderGuide, renderLife } from './wild-menu.js?v=f48e638c51';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=8896b5347e';
-import { CAMP } from './ambient.js?v=8896b5347e';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=8896b5347e';
-import { SENSE } from './senses.js?v=8896b5347e';
-import { VISION } from './vision.js?v=8896b5347e';
-import { AUTOPILOT_MODES } from './autopilot.js?v=8896b5347e';
-import { FOOD, eats } from './resources.js?v=8896b5347e';
-import { LIFE } from './life.js?v=8896b5347e';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=8896b5347e';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=8896b5347e';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=8896b5347e';
-import { PLACE_NAMES } from './places.js?v=8896b5347e';
+import { SPECIES, PLAYABLE } from './species.js?v=f48e638c51';
+import { CAMP } from './ambient.js?v=f48e638c51';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=f48e638c51';
+import { SENSE } from './senses.js?v=f48e638c51';
+import { VISION } from './vision.js?v=f48e638c51';
+import { AUTOPILOT_MODES } from './autopilot.js?v=f48e638c51';
+import { FOOD, eats } from './resources.js?v=f48e638c51';
+import { LIFE } from './life.js?v=f48e638c51';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=f48e638c51';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=f48e638c51';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=f48e638c51';
+import { PLACE_NAMES } from './places.js?v=f48e638c51';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -106,10 +106,15 @@ export class HUD {
       callButton.querySelector('span').textContent=call;
       callButton.setAttribute('aria-label',call);
     }
-    const bv = $('bVision'), vOn = !!VISION[sp.id] && !!g.save.settings.vision, vKey = (VISION[sp.id] ? 1 : 0) + (vOn ? 2 : 0);
+    const bv = $('bVision'), vision = VISION[sp.id], vOn = !!vision && !!g.save.settings[vision.key];
     const ba2 = $('bAuto'), aOk = !!g.dusk || AUTOPILOT_MODES.includes(g.mode) && !g.journey, aOn = g.dusk ? g.dusk.assist : !!g.autopilot?.on, aKey = (g.dusk ? 4 : 0) + (aOk ? 1 : 0) + (aOn ? 2 : 0);
     if (ba2 && ba2._k !== aKey) { ba2._k = aKey; ba2.textContent = g.dusk ? 'Guide' : 'Auto'; ba2.setAttribute('aria-label',g.dusk?'Guide flight':'Autopilot'); ba2.hidden = !aOk; ba2.classList.toggle('on', aOn); ba2.setAttribute('aria-pressed', String(aOn)); }
-    if (bv && bv._k !== vKey) { bv._k = vKey; bv.hidden = !VISION[sp.id]; bv.classList.toggle('on', vOn); bv.setAttribute('aria-pressed', String(vOn)); }
+    if (bv && (bv._profile !== vision || bv._enabled !== vOn)) {
+      bv._profile = vision; bv._enabled = vOn; bv.hidden = !vision;
+      bv.classList.toggle('on', vOn);
+      bv.setAttribute('aria-label', vision?.name || 'Animal vision');
+      bv.setAttribute('aria-pressed', String(vOn));
+    }
     $('bSense').querySelector('span').textContent = SENSE[sp.id].label; $('bSense').classList.toggle('dim', g.t < (g.senseReady || 0));
     // status
     $('spName').textContent = g.growth?.piloting ? g.growth.name+(sp.id==='cockatoo'?' · Fledgling':' · Young flying fox') : sp.name; $('spState').textContent = sp.hunter ? (a.state === 'pounce' ? 'Pouncing' : g.bashT > 0 ? 'Bashing its catch' : a.state === 'perch' && a.watch ? 'Watching' : a.site?.nest && a.state === 'perch' ? 'At a hollow' : STATE_LABEL[a.state] || a.state) + (g.catchText ? ' · ' + g.catchText : '') : a.species.lizard ? (a.state === 'swim' ? (a.submerged ? `Under water · breath ${Math.round(100 * (a.breath ?? 90) / a.species.swim.dive.breath)}%` : 'Swimming') : a.basking ? 'Basking' : (g.stillT > 2 ? 'Keeping still' : STATE_LABEL[a.state] || a.state)) + ' · ' + (g.warmth < 30 ? 'cold' : g.warmth > 88 ? 'too hot' : g.warmth < 55 ? 'cool' : 'warm') : a.denned ? 'In a hollow' : a.hop && a.species.canopy ? 'Leaping' : a.species.canopy && a.state === 'perch' ? (a.steady > 0 ? 'Steadying' : a.site?.hollow ? 'At a hollow' : 'On a branch') : a.wading && a.state === 'ground' ? 'Wading' : a.feedT > 0 && this.g.feeding?.kind === 'bin' ? 'Raiding a bin' : STATE_LABEL[a.state] || a.state;
@@ -262,6 +267,30 @@ export class HUD {
   }
   buildMenu() {
     const g = this.g, S = g.save.settings;
+    const box = $('menu').querySelector('.box');
+    const sections = Array.from($('menuNav').querySelectorAll('button[data-jump]'));
+    box.onscroll = () => {
+      const top = box.getBoundingClientRect().top + 32;
+      const end = box.scrollHeight - box.clientHeight - box.scrollTop < 2;
+      let current = sections[0];
+      for (const btn of sections) {
+        const target = $(btn.dataset.jump);
+        if (target && !target.hidden && (end || target.getBoundingClientRect().top <= top)) current = btn;
+      }
+      if (!current.hasAttribute('aria-current')) {
+        for (const btn of sections) btn.removeAttribute('aria-current');
+        current.setAttribute('aria-current', 'location');
+      }
+    };
+    $('menuNav').onclick = e => {
+      const id = e.target.closest('button[data-jump]')?.dataset.jump;
+      const target = id && $(id);
+      if (!target || target.hidden) return;
+      if (id === 'wildGuide') target.open = true;
+      const focus = id === 'wildGuide' ? target.querySelector('summary') : target;
+      focus.focus({preventScroll:true});
+      target.scrollIntoView({block:'start'});
+    };
     $('animals').innerHTML = PLAYABLE.map(id => {
       const s = SPECIES[id];
       return `<button class="animal" data-id="${s.id}"><b>${s.name}</b><i>${s.sci}${s.darug ? ` · ${s.darug} (Darug)` : ''}</i><span>${s.blurb}</span></button>`;
@@ -296,7 +325,23 @@ export class HUD {
     $('mDisc').onclick = () => { g.setMode('discovery'); this.closeMenu(); }; $('modeBack').onclick = () => $('modeSheet').classList.remove('on');
     $('sExport').onclick = () => g.exportSave(); $('sImport').onchange = e => g.importSave(e.target.files[0]); $('sReset').onclick = () => { if (confirm('Erase Through Wild Eyes progress on this device?')) g.resetSave(); };
   }
-  openMenu() { window.RoninMobileInput?.active?.release('menu'); $('mLife').hidden = !LIFE[this.g.animal.species.id]; $('menu').classList.add('on'); this.g.paused = true; this.g.persist(); const id = this.g.animal.species.id; $('mStory').textContent = id === 'flyingfox' ? 'Story: First Night' : id === 'duck' ? 'Story: River Morning' : id === 'ibis' ? 'Story: City Ibis' : id === 'possum' ? 'Story: Night Out' : id === 'waterdragon' ? 'Story: Sun on the River' : id === 'kookaburra' ? 'Story: Home Ground' : 'Story: First Day'; $('mLife').disabled = !LIFE[id]; this.renderStats(); }
+  openMenu() {
+    window.RoninMobileInput?.active?.release('menu');
+    const g = this.g, id = g.animal.species.id;
+    $('menu').classList.add('on');
+    g.paused = true;
+    g.persist();
+    $('mStory').textContent = id === 'flyingfox' ? 'Story: First Night' : id === 'duck' ? 'Story: River Morning' : id === 'ibis' ? 'Story: City Ibis' : id === 'possum' ? 'Story: Night Out' : id === 'waterdragon' ? 'Story: Sun on the River' : id === 'kookaburra' ? 'Story: Home Ground' : 'Story: First Day';
+    $('mLife').hidden = $('mLife').disabled = !LIFE[id];
+    this.renderStats();
+    for (const btn of $('animals').querySelectorAll('[data-id]'))
+      btn.setAttribute('aria-pressed', String(btn.dataset.id === id));
+    for (const btn of $('menu').querySelectorAll('button[data-mode]'))
+      btn.setAttribute('aria-pressed', String(btn.dataset.mode === g.mode));
+    const box = $('menu').querySelector('.box');
+    box.scrollTop = 0;
+    box.onscroll();
+  }
   closeMenu() { $('menu').classList.remove('on'); this.g.paused = false; }
   renderProgress() {
     renderGuide(this);

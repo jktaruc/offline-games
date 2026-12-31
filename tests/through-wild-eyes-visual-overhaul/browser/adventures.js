@@ -16,19 +16,27 @@
       start(sp,'mTour');
       const tour=g.tour;
       assert(tour&&g.autopilot.on,'tour pilot');
+      assert(tour.duration===360 && tour.facts.day.length===12,'six minute tour');
+      assert(tour.flock.members.every(m=>m.a.model.root.parent===g.scene),'missing companions');
       click('tPilot');tick(2);assert(!g.autopilot.on,'manual');
+      assert(tour.flock.members.every(m=>!m.a.model.root.parent),'tour companions retained');
       click('tPilot');tick(2);assert(g.autopilot.on,'resume');
       // Skip the long waits between notes, retaining each chapter transition.
-      for(let i=0;i<5;i++){
+      for(let i=0;i<tour.facts.day.length;i++){
         tour.time=i*30;tick(3);
         assert(tour.chapter===i&&tour.note,'missing note '+i);
         phases.push(tour.chapter);
       }
-      tour.time=149.99;tick(1);
+      tour.time=tour.duration-.01;tick(1);
       assert(tour.ended&&$('summary').classList.contains('on'),'tour result');
       click('sumAgain');tick(3);assert(g.tour!==tour&&g.autopilot.on,'repeat');
       click('tExit');tick(2);assert(g.mode==='free'&&!g.autopilot.on,'exit');
-      return {sp,phases,retry:true,exit:true,passed:true};
+      start(sp,'mTour');
+      g.tour.time=g.tour.duration-.01;tick(1);
+      $('sumBody').querySelector('button').click();tick(3);
+      assert(!g.tour&&g.mode==='free'&&g.autopilot.on&&!$('summary').classList.contains('on'),'continue');
+      g.setAutopilot(false);
+      return {sp,phases,retry:true,exit:true,continue:true,passed:true};
     }catch(e){return {sp,phases,passed:false,error:e.stack.slice(0,180)}}
   };
   window.riverCheck=()=>{
