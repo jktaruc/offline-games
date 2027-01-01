@@ -1,124 +1,33 @@
-"""Play River of Blossom at the browser's normal clock rate, with Guide off.
+"""Play the seven River of Blossom objectives at normal clock speed, with Guide off.
 
-Run from the repository root with Playwright installed, for example
-    python3 tests/through-wild-eyes-visual-overhaul/browser/river-play.py . /tmp/river
+Run from the repository root with Playwright for Python and its browser installed.
+Tested with Playwright 1.62 and WebKit 26.5. The included Node driver exposes
+WebKit's private multi-touch protocol. Chromium uses CDP for equivalent holds.
+No state is read from the page beyond visible controls and cues. The score in
+browser storage is checked only after the result appears.
+Examples (use a new output directory for each run):
 
-Set TWE_BROWSER to webkit or chromium. TWE_WEBKIT and TWE_CHROMIUM can point
-to a local Playwright executable. The output includes every input, the visible
-course and instructions, and milestone screenshots. Allow extra wall time on
-software WebGL. No knowledge of the map, game objects or clock is needed.
+    python3 tests/through-wild-eyes-visual-overhaul/browser/river-play.py . /tmp/keys --direct --call
+    python3 tests/through-wild-eyes-visual-overhaul/browser/river-play.py . /tmp/touch --touch --mute --direct
+
+TWE_BROWSER selects webkit or chromium. TWE_WEBKIT and TWE_CHROMIUM can point
+to a local Playwright executable. Allow extra wall time on software WebGL.
 """
-
 import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
 import os
 from pathlib import Path
-import re
+import subprocess
 from threading import Thread
-import time
 
-from playwright.sync_api import sync_playwright
+import playwright
 
 
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
-
-
-def keys_for(screen):
-    """Follow the cue and let the wings level out on small corrections."""
-    if 'Hold Let go' in screen or 'Hold Take off' in screen:
-        return {'Space'}, None
-    if 'Tap Sniff' in screen:
-        return set(), 'f'
-    if 'Tap Hang' in screen or 'Tap Feed' in screen:
-        return set(), 'e'
-    keys = set()
-    turn = re.search(r'(Left|Right) (\d+)°', screen)
-    if turn and int(turn[2]) >= 15:
-        keys.add('Arrow' + turn[1])
-    if '· Climb ·' in screen:
-        keys.update({'Space', 'ArrowUp'})
-    elif '· Descend ·' in screen:
-        keys.add('ArrowDown')
-    return keys, None
-
-
-def play(browser, url, args):
-    start = time.monotonic()
-    output = args.evidence
-    page = browser.new_page(viewport={'width': args.width, 'height': args.height},
-                            device_scale_factor=1, has_touch=True, is_mobile=True)
-    page.set_default_timeout(180_000)
-    errors = []
-    page.on('pageerror', lambda error: errors.append(str(error)))
-    page.goto(url, wait_until='domcontentloaded')
-    page.get_by_role('button', name=re.compile('River of Blossom')).tap()
-    hud = page.locator('#obj:visible, #prompt.on, #summary.on, #bAuto.on')
-    stages, shots, pressed = [], set(), set()
-    last_cue, last_tap = '', 0
-    with (output / 'flight.log').open('w', encoding='utf-8') as stream:
-        def log(*items):
-            print(f'{time.monotonic()-start:8.2f}', *items, file=stream, flush=True)
-
-        def capture(name):
-            if name not in shots:
-                page.screenshot(path=output / (name + '.png'))
-                shots.add(name)
-
-        log(args.browser, browser.version, args.width, args.height, args.quality)
-        while time.monotonic() - start < args.timeout:
-            time.sleep(.1)
-            if errors:
-                raise RuntimeError(errors)
-            panels = hud.all_inner_texts()
-            screen = ' | '.join(' '.join(p.split()) for p in panels)
-            if screen != last_cue:
-                log(screen)
-                last_cue = screen
-            if 'Guide' in panels:
-                raise RuntimeError('Guide was activated')
-            if 'Back among the colony' in screen:
-                capture('home')
-                if stages != list('1234567') or '2 flowering trees' not in screen:
-                    raise RuntimeError(f'Incomplete flight {stages} {screen}')
-                print(screen)
-                return
-            step = re.search(r'([1-7])/7\b', screen)
-            if not step:
-                continue
-            number = step[1]
-            if not stages or stages[-1] != number:
-                stages.append(number)
-                print(f'{time.monotonic()-start:.1f}s', screen, flush=True)
-                capture(number)
-                if args.first_gum and stages == list('1234'):
-                    log('Smoke check completed at the first feed')
-                    print('First gum only. Return flight was not tested in this session.')
-                    return
-            desired, tap = keys_for(screen)
-            for key in sorted(pressed - desired):
-                page.keyboard.up(key)
-                log('Release', key)
-            for key in sorted(desired - pressed):
-                page.keyboard.down(key)
-                log('Hold', key)
-            pressed = desired
-            if tap and time.monotonic() - last_tap > .6:
-                page.keyboard.press(tap)
-                log('Press', tap)
-                last_tap = time.monotonic()
-            if 'Drinking nectar' in screen:
-                capture('nectar-' + number)
-            if 'Branch in reach' in screen:
-                capture('branch-' + number)
-            if number == '6':
-                distance = re.search(r'· (\d+) m\b', screen)
-                if distance and int(distance[1]) < 112:
-                    capture('powerhouse')
-        capture('timeout')
-        raise TimeoutError('Flight timed out. See flight.log for headings and keys.')
 
 
 def main():
@@ -132,21 +41,26 @@ def main():
     parser.add_argument('--quality', choices=['low', 'high'], default='low')
     parser.add_argument('--timeout', type=float, default=3600)
     parser.add_argument('--first-gum', action='store_true',
-                        help='Smoke check only. Stop after the first feed, before the carry leg.')
+                        help='Smoke only. Stop after the first feed.')
+    parser.add_argument('--direct', action='store_true', help='Open the legacy River deep link.')
+    parser.add_argument('--touch', action='store_true', help='Hold, drag and tap with touch only.')
+    parser.add_argument('--mute', action='store_true', help='Set Master to zero in the pause menu.')
+    parser.add_argument('--call', action='store_true', help='Call after seeing Powerhouse.')
+    parser.add_argument('--skip', action='store_true', help='Skip the ending through its visible button.')
+    parser.add_argument('--replay', action='store_true', help='Replay after the result and verify the opening objective.')
+    parser.add_argument('--video', action='store_true', help='Record the full wall-clock session.')
     args = parser.parse_args()
     args.evidence.mkdir(parents=True, exist_ok=False)
+    driver = Path(playwright.__file__).parent / 'driver'
+    node = os.getenv('PLAYWRIGHT_NODEJS_PATH') or driver / ('node.exe' if os.name == 'nt' else 'node')
     with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=args.root)) as server:
         Thread(target=server.serve_forever, daemon=True).start()
         url = f'http://127.0.0.1:{server.server_port}/through-wild-eyes-visual-overhaul/?q={args.quality}'
+        if args.direct:
+            url += '&mode=river&species=flyingfox&autostart=1'
         try:
-            with sync_playwright() as pw:
-                engine = getattr(pw, args.browser)
-                binary = os.environ.get('TWE_' + args.browser.upper())
-                browser = engine.launch(executable_path=binary, timeout=90_000)
-                try:
-                    play(browser, url, args)
-                finally:
-                    browser.close()
+            subprocess.run([node, Path(__file__).with_name('story-pilot.cjs'), driver / 'package',
+                            url, json.dumps(vars(args), default=str)], check=True)
         finally:
             server.shutdown()
 
