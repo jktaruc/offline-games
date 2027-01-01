@@ -50,8 +50,17 @@ for(const sp of ['cockatoo','flyingfox']){
     assert.equal(g.res.at(actor),n.node);
     assert.equal(g.res.at(child),n.node);
     assert.ok(child.pos.distanceTo(actor.pos)>.69);
+    assert.equal(actor.model.foodKind,n.node.kind);
+    assert.ok(actor.feedT>0);
+    advance(1);
+    assert.ok(!child.feedT && !child.model.foodKind);
+    advance(1.6);
+    assert.ok(n.lesson.imitating && child.feedT>0);
+    assert.equal(child.model.foodKind,n.node.kind);
+    assert.ok(child.model.head.getObjectByName('Food · '+n.node.kind)?.visible);
     advance(100,()=>n.phase==='share');
     assert.equal(n.mem.meals,2);
+    assert.ok(!child.model.foodKind && !actor.model.foodKind);
     assert.equal(child.site.id,home[1].id);
     assert.ok(g.animal.pos.equals(pos));
     assert.deepEqual(stock,g.res.nodes.map(x=>x.uses));
@@ -67,6 +76,19 @@ for(const sp of ['cockatoo','flyingfox']){
     assert.equal(n.mem.meals,2);
     assert.equal(n.home[0].tree,home[0].tree);
     assert.ok(saved.length<250);
+  });
+
+  test(sp+' · interrupting a lesson cancels the bite and the delivery',()=>{
+    const {n,advance}=resident(sp);
+    advance(.6);
+    n.mem.meals=1;
+    advance(120,()=>n.phase==='feed');
+    assert.ok(n.lesson && !n.lesson.imitating);
+    n.goHome();
+    advance(3);
+    assert.ok(!n.lesson && !n.young.feedT);
+    assert.ok(!n.adult.model.foodKind && !n.young.model.foodKind);
+    assert.equal(n.mem.meals,1);
   });
 
   test(sp+' · disturbance aborts foraging, residents actually fly away from a closed tree',()=>{

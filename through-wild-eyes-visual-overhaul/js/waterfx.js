@@ -17,9 +17,11 @@ export class WaterFX {
     this.m = new THREE.Matrix4(); this.c = new THREE.Color(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(); this.v = new THREE.Vector3();
   }
   ring(x, z, r1 = 0.7, life = 1.6, r0 = 0.12) { const R = this.rl.find(o => !o.on) || this.rl.reduce((a, b) => (a.age / a.life > b.age / b.life ? a : b)); Object.assign(R, { on: true, x, z, age: 0, life, r0, r1 }); }
-  splash(x, z, n = 24, power = 1) {
+  splash(x, z, n = 24, power = 1, skimmer = null) {
+    const drift=skimmer ? Math.min(2.5,skimmer.speed*.23) : 0;
+    const dx=drift && -Math.sin(skimmer.yaw)*drift, dz=drift && -Math.cos(skimmer.yaw)*drift;
     for (let i = 0; i < n; i++) { const D = this.dl.find(o => !o.on); if (!D) break; const a = Math.random() * 6.283, h = Math.random();
-      D.on = true; D.age = 0; D.p.set(x + Math.cos(a) * 0.15, this.level + 0.02, z + Math.sin(a) * 0.15); D.v.set(Math.cos(a) * (0.6 + h) * power, (1.2 + Math.random() * 1.8) * power, Math.sin(a) * (0.6 + h) * power); }
+      D.on = true; D.age = 0; D.p.set(x + Math.cos(a) * 0.15, this.level + 0.02, z + Math.sin(a) * 0.15); D.v.set(dx + Math.cos(a) * (0.6 + h) * power, (1.2 + Math.random() * 1.8) * power, dz + Math.sin(a) * (0.6 + h) * power); }
     this.ring(x, z, 1.1 * power, 1.8, 0.2); this.ring(x, z, 0.6 * power, 1.2, 0.1);
   }
   // follow a swimmer: rings every so often while it paddles, a V of rings when it moves fast

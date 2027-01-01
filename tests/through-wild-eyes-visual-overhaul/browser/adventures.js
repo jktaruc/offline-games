@@ -10,14 +10,40 @@
     click(id);
     tick(3);
   };
+  function wildlife(sp) {
+    g.setMode('free');
+    g.setSpecies(sp);
+    g.rig.set('third');
+    g.placeAtStart(g.animal);
+    g.advance(1/30);
+    const lens=g.lens;
+    lens.refresh(g.birdLife.focus,g.foxLife.focus);
+    assert(!$('bWild').hidden && lens.options.length>=2,'nearby wildlife');
+    const pos=g.animal.pos.clone(),eye=g.camera.position.clone();
+    click('bWild');
+    assert(lens.active && document.body.classList.contains('nearWildlife'),'open wildlife');
+    const first=lens.shot;
+    assert(first.subject.visible && $('lensTitle').textContent===first.label,'live label');
+    const shot=lens.begin(.03);
+    assert(shot && !eye.equals(g.camera.position),'close-up camera');
+    shot.end();
+    assert(pos.equals(g.animal.pos) && eye.equals(g.camera.position),'return to original view');
+    click('lensNext');
+    assert(lens.active && lens.shot!==first,'cycle subjects');
+    click('lensBack');
+    assert(!lens.active && !document.body.classList.contains('nearWildlife'),'close wildlife');
+    click('bWild');
+  }
   window.tourCheck=sp=>{
     const phases=[];
     // The simulation-only tick skips camera recording and subtitle updates.
     // Use the actual playback loop for these assertions.
     const frame=()=>g.advance(1/30);
     try {
+      wildlife(sp);
       start(sp,'mTour');
       frame();
+      assert(!g.lens.active && $('bWild').hidden && !g.birdLife.focus && !g.foxLife.focus,'release wildlife for film');
       const tour=g.tour;
       assert(tour&&g.autopilot.on,'tour pilot');
       assert(tour.duration===360 && tour.facts.day.length===12,'six minute tour');

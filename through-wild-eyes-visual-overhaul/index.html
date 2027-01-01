@@ -513,6 +513,26 @@ select{background:#0a202b;border-color:#a4d6cf61;max-width:100%;text-overflow:el
   .menuTitle{order:1}.menuTitle h2{display:none}
   #menuNav{flex:1;margin:0}
 }
+
+/* Free Roam's optional camera uses the spare place below Cam. */
+#topR #bWild{color:#fff0bd;border-color:#ffdd8d9c;background:linear-gradient(155deg,#36554c,#0e2829);font-size:10px;min-width:44px}
+#bWild svg{width:21px;height:18px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linejoin:round}
+#lensBar,#lensIris{display:none}
+#lensIris{display:block;position:fixed;z-index:8;inset:0;background:#051416;opacity:0;pointer-events:none}
+body.nearWildlife :is(#status,#topR,#obj,#prompt,#acts,#stickBase,#marks,#marker,#tip,#toast,#fps,#caption){display:none!important}
+body.nearWildlife #lensBar{display:flex;align-items:center;gap:10px;position:fixed;z-index:9;width:max-content;max-width:calc(100% - 24px);
+  bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:linear-gradient(120deg,#0b2929f5,#071725ed);
+  box-shadow:0 3px 18px #04131d55;border:1px solid #ecd89469;border-radius:19px;padding:7px}
+#lensBar .btn{height:44px;min-width:50px;padding:5px 10px;border-radius:13px;font-size:13px}
+#lensName{text-align:center;min-width:0;color:#fff9e8;font:calc(17px * var(--ts,1))/1.14 Georgia,serif;text-wrap:balance}
+#lensName small{display:block;letter-spacing:1.7px;color:#a4ebd1;font:700 10px/1.6 system-ui}
+#lensName small:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#8ce2b9;margin:0 5px 1px 0}
+#lensBack{color:#ffe3a5;border-color:#ffe3a55c}
+@media(max-width:360px) and (orientation:portrait){
+  #topR #bWild{grid-column:1/-1;flex-direction:row;gap:7px;font-size:12px}
+  #lensName{font-size:15px}
+}
+
 /* Documentary playback */
 #ldVoice{display:flex;justify-content:center;gap:8px;align-items:center;min-height:44px;color:#dcf2ed}
 #ldNarration{width:21px;height:21px;accent-color:var(--mint)}
@@ -681,7 +701,13 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <div id="topR">
   <div class="panel" id="mapWrap"><canvas id="mini" aria-label="Minimap"></canvas></div>
   <div class="tb"><button class="sb panel" id="bCam" aria-label="Change camera"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-frame"/></svg>Cam</button><button class="sb panel" id="bPhoto" aria-label="Photo mode"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-camera"/></svg>Photo</button><button class="sb panel" id="bMenu" aria-label="Menu"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-menu"/></svg>Menu</button></div>
-  <div class="tb" id="tb2"><button class="sb panel" id="bAuto" aria-label="Autopilot" aria-pressed="false" hidden>Auto</button><button class="sb panel" id="bVision" aria-label="Animal vision" aria-pressed="false" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-eye"/></svg>Vision</button></div>
+  <div class="tb" id="tb2"><button class="sb panel" id="bWild" aria-label="Wildlife close-ups" hidden><svg viewBox="0 0 24 20" aria-hidden="true"><circle cx="5.8" cy="13" r="4.7"/><circle cx="18.2" cy="13" r="4.7"/><path d="M1.3 11.7 4.4 4.4Q5 3 7.2 3q3.2 0 3.2 3v7m12.3-1.3-3.1-7.3Q19 3 16.8 3q-3.2 0-3.2 3v7M10 7h4M4 3l1-2h4l1 2m4 0 1-2h4l1 2"/></svg>Wildlife</button><button class="sb panel" id="bAuto" aria-label="Autopilot" aria-pressed="false" hidden>Auto</button><button class="sb panel" id="bVision" aria-label="Animal vision" aria-pressed="false" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-eye"/></svg>Vision</button></div>
+</div>
+<div id="lensIris" aria-hidden="true"></div>
+<div id="lensBar" aria-label="Wildlife close-up" role="group" data-ronin-tap>
+  <button class="btn" id="lensBack" aria-label="Return to my animal">Back</button>
+  <div id="lensName"><small>LIVE</small><span id="lensTitle"></span></div>
+  <button class="btn" id="lensNext" aria-label="Next close-up">Next ›</button>
 </div>
 <div id="labBar" class="panel" hidden><span id="labTxt"></span></div>
 <div id="toast" role="status"></div>
@@ -762,7 +788,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
   </div>
   <details class="small" id="modeNote">
     <summary>About the modes</summary>
-    <p>In Free Roam, explore at your own pace. Guided Tour follows the life of a cockatoo flock by day or a flying-fox colony by night. Scenic Journey follows a quiet route with the controls tucked away.</p>
+    <p>In Free Roam, tap Wildlife while resting for a live close-up. Next changes the subject and Back returns to your animal. Guided Tour follows the life of a cockatoo flock by day or a flying-fox colony by night. Scenic Journey follows a quiet route with the controls tucked away.</p>
     <p>Choose River of blossom for a dusk pollination flight. Story is a 5–10 minute outing. Life Story follows five chapters from young animal to parent. In Survival, keep up with your needs as time passes.</p>
     <p>Practise in Flight Lab, earn medals in Wildlife Career or try a new Daily Challenge each day. Records stay on this device.</p>
     <p>Discover places, plants and wildlife for your journal in Discovery. Choose your own world settings in Sandbox.</p>
@@ -824,7 +850,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='a6af12d3a2'; var $=function(i){return document.getElementById(i)};
+  var BUILD='bfde4ecc2e'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};

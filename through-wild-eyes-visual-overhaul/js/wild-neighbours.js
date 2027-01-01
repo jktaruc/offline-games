@@ -1,15 +1,15 @@
 // Local residents have their own home, feeding schedule and relationship with
 // the player. They forage at the edge of a patch. The marked portions belong
 // to the existing scout / family / player economy, never to background AI.
-import { clearSocialPose, socialPose } from './ronin-wildlife/social-motion.js?v=a6af12d3a2';
-import { Follower } from './companions.js?v=a6af12d3a2';
-import { manual } from './wild-family.js?v=a6af12d3a2';
-import { closed, distance, inRange, nodeKey, pointKey, supported, usableFood, wildRecord } from './wild-goals.js?v=a6af12d3a2';
-import { caution, memory as worldMemory } from './wild-memory.js?v=a6af12d3a2';
-import { avoidLawn, damaged } from './wild-ecosystem.js?v=a6af12d3a2';
-import { disturbance } from './wild-scout.js?v=a6af12d3a2';
-import { foodStop, SoloFlight } from './wild-solo-flight.js?v=a6af12d3a2';
-import { clearGesture, offerGesture } from './ronin-wildlife/family-motion.js?v=a6af12d3a2';
+import { clearSocialPose, socialPose } from './ronin-wildlife/social-motion.js?v=bfde4ecc2e';
+import { Follower } from './companions.js?v=bfde4ecc2e';
+import { manual } from './wild-family.js?v=bfde4ecc2e';
+import { closed, distance, inRange, nodeKey, pointKey, supported, usableFood, wildRecord } from './wild-goals.js?v=bfde4ecc2e';
+import { caution, memory as worldMemory } from './wild-memory.js?v=bfde4ecc2e';
+import { avoidLawn, damaged } from './wild-ecosystem.js?v=bfde4ecc2e';
+import { disturbance } from './wild-scout.js?v=bfde4ecc2e';
+import { foodStop, SoloFlight } from './wild-solo-flight.js?v=bfde4ecc2e';
+import { clearGesture, offerGesture, sideOf } from './ronin-wildlife/family-motion.js?v=bfde4ecc2e';
 
 const names={cockatoo:['Banksia','Sprig'],flyingfox:['Acacia','Dew']};
 const alertWords={lost:'is calling for help',dog:'spotted a dog',crew:'heard tree work',
@@ -83,6 +83,7 @@ export class Neighbours {
   }
   clear() {
     if(this.markers && this.g.hud.markPts===this.markers)this.g.hud.showMarks([],0);
+    this.endLesson();
     this.members?.forEach(m=>{clearSocialPose(m.a);clearGesture(m.a);m.dispose();});
     this.labels=this.markers=this.members=this.adult=this.young=this.home=this.node=this.mem=this.alert=this.phase=null;
     this.flights=this.targets=this.food=this.roost=this.names=null;
@@ -127,7 +128,35 @@ export class Neighbours {
     this.setPhase('rest',this.roost);
     return true;
   }
+  endLesson() {
+    if(!this.lesson)return;
+    for(const a of [this.adult,this.young]) {
+      a.model.foodKind=null;
+      a.feedT=a.feedAnim=a.lookYaw=0;
+    }
+    this.lesson=null;
+  }
+  // The first trip is a delivery. Once a youngster can follow, let it
+  // watch a bite before trying its own. Practised foragers need less time.
+  beginLesson() {
+    const kind=this.node.kind;
+    this.lesson={delay:this.mem.meals>1 ? 1.15 : 2.05,imitating:false,kind};
+    this.adult.model.foodKind=kind;
+    this.adult.startFeed(2.3);
+    if(this.joining)this.young.lookYaw=-sideOf(this.young,this.adult.pos);
+  }
+  teach() {
+    const lesson=this.lesson;
+    if(!lesson || !this.joining || lesson.imitating || this.timer<lesson.delay)return;
+    if(!this.food.every((stop,i)=>arrived(this.members[i].a,stop)))return;
+    this.young.lookYaw=0;
+    this.young.model.foodKind=lesson.kind;
+    this.young.startFeed(2.1);
+    this.adult.lookYaw=-sideOf(this.adult,this.young.pos);
+    lesson.imitating=true;
+  }
   setPhase(phase,targets) {
+    if(this.phase==='feed')this.endLesson();
     for(const [i,m] of this.members.entries()){
       if(m.a.state==='approach' && this.targets?.[i]!==targets[i])m.a.act('abort');
     }
@@ -287,11 +316,16 @@ export class Neighbours {
           this.targets[1]=this.food[1];
       }
       if(!arrived(this.adult,this.food[0]) || (this.joining && !arrived(this.young,this.food[1])))return;
-      this.adult.startFeed(2.3);
-      if(this.joining)this.young.startFeed(2);
       this.setPhase('feed',this.targets);
-    } else if(this.phase==='feed' && this.timer>3) {
-      this.goHome(true);
+      if(g.mode==='free')this.beginLesson();
+      else {
+        this.adult.startFeed(2.3);
+        if(this.joining)this.young.startFeed(2);
+      }
+    } else if(this.phase==='feed') {
+      const finish=this.joining && this.lesson ? this.lesson.delay+2.7 : 3;
+      if(this.timer>finish)this.goHome(true);
+      else this.teach();
     } else if(this.phase==='home') {
       if(!this.members.every((b,i)=>arrived(b.a,this.roost[i])))return;
       this.alert=null;
@@ -348,7 +382,9 @@ export class Neighbours {
     const [parent,child]=this.names,m=this.mem;
     const stage={rejoined:child+' is back with '+parent+'.',handoff:parent+' is collecting the food you left.',visit:child+' is visiting.',encounter:'An encounter is underway.',rest:parent+' is resting with '+child+'.',out:this.joining?
       child+' is learning the route from '+parent+'.':parent+' is searching for food for '+child+'.',
-      feed:parent+' is feeding.',home:parent+' is returning to '+child+'’s tree.',
+      feed:this.lesson && this.joining ? (this.lesson.imitating?
+        child+' tries a bite while '+parent+' watches.':child+' watches how '+parent+' feeds.'):
+        parent+' is feeding.',home:parent+' is returning to '+child+'’s tree.',
       share:this.joining?child+' made it home.':parent+' is feeding '+child+'.'};
     return [stage[this.phase]+' '+child+' · '+bearing(this.g,this.young),
       m.rival?parent+' avoids a patch you emptied. Leave food to rebuild trust.':

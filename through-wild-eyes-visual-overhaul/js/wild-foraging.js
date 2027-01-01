@@ -1,11 +1,11 @@
 // Evaluate on departure or when the current destination changes. Never swap a
 // remembered site for a nearby one just because the layout was regenerated.
-import {distance,nodeKey,caution,memory} from './wild-memory.js?v=a6af12d3a2';
-import {usableFood} from './wild-goals.js?v=a6af12d3a2';
-import {avoidLawn,damaged,ecosystem,season} from './wild-ecosystem.js?v=a6af12d3a2';
-import {foodCost,nature} from './wild-character.js?v=a6af12d3a2';
-import {disturbance} from './wild-scout.js?v=a6af12d3a2';
-import {foodStop} from './wild-solo-flight.js?v=a6af12d3a2';
+import {distance,nodeKey,caution,memory} from './wild-memory.js?v=bfde4ecc2e';
+import {usableFood} from './wild-goals.js?v=bfde4ecc2e';
+import {avoidLawn,damaged,ecosystem,season} from './wild-ecosystem.js?v=bfde4ecc2e';
+import {foodCost,nature} from './wild-character.js?v=bfde4ecc2e';
+import {disturbance} from './wild-scout.js?v=bfde4ecc2e';
+import {foodStop} from './wild-solo-flight.js?v=bfde4ecc2e';
 
 export const diet=g=>g.animal.species.id==='cockatoo'?'lawn':'blossom';
 export function safe(g,n) {

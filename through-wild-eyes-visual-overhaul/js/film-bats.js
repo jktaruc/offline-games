@@ -1,9 +1,10 @@
 // Close views of a feeding branch and a nursery. Every moving part is a
 // function of film time, including the wing and muzzle channels, so replay
 // can visit these shots in either direction without running a second pilot.
-import { flyingFox } from './models/painted-flying-fox.js?v=a6af12d3a2';
+import { clawProfile } from './ronin-wildlife/fox-limb.js?v=bfde4ecc2e';
+import { flyingFox } from './models/painted-flying-fox.js?v=bfde4ecc2e';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './models/coat.js?v=a6af12d3a2';
+import { wildlifeMesh } from './models/coat.js?v=bfde4ecc2e';
 
 const { sin, cos, PI, min, max } = Math;
 const tau = 2 * PI;
@@ -16,19 +17,20 @@ const windowAt = (t,a,b,c,d) => ease(t,a,b)*(1-ease(t,c,d));
 // Feed the painted model's existing replay input. The folded wings, wrist,
 // lower jaw, tongue, eyelids and ears all deform on the real rig. Rotating
 // the body about its grip also counter-rotates the claws around the bough.
-function hangingFox(parent, young, fine) {
+function hangingFox(parent, young, fine, grip) {
   const model = flyingFox(parent, young, false, fine);
   const { root, head, spine } = model;
   const bend = model.captureBend();
   root.name = young ? 'Flying-fox pup' : 'Adult flying-fox';
   spine.rotation.x = -PI/2;
-  spine.position.y = -.075;
+  spine.position.set(0,-.075+(grip?.centre||0),grip?.depth||0);
+  const claws = clawProfile(grip);
   bend[4] = 1;
   function hang(t, tilt, fan, wrap, pitch, turn, tuck, mouth, tongue, ear, rest, cup=0) {
     const breath = sin(t*2.61 + .24*sin(t*1.33));
     root.rotation.z = tilt;
-    bend[6] = -tilt;
-    bend[7] = .019 / root.scale.x;
+    bend[6] = (grip?.slope||0)-tilt;
+    bend[7] = grip ? min(.045, max(.012, grip.radius)) : .019 / root.scale.x;
     bend[10] = cup ? -cup : fan>.0001 ? 1+fan : 0;
     bend[11] = -wrap;
     bend[13] = (1-rest)*min(1, Math.abs((t+.92)%4.33-2)*13);
@@ -36,7 +38,7 @@ function hangingFox(parent, young, fine) {
     bend[15] = mouth;
     bend[16] = breath;
     bend.web[10] = tongue;
-    model.showBend(bend);
+    model.showBend(bend,claws);
     head.position.set(.006*turn, -.013-.020*tuck+.0016*breath, -.300+.041*tuck);
     head.rotation.set(pitch, .06*breath, turn, 'ZXY');
   }
@@ -117,6 +119,42 @@ function flecks(kit, parent, pollen) {
   return part;
 }
 
+// A real colony grip needs only the family, without the film's props.
+// The extra six seconds of the cycle ease back from shelter to grooming.
+function nurse(adult,pup,t,sway,twitch,alert) {
+  const cradle=.25+.22*cos(.64*t)+.52*windowAt(t,18,26,30,36);
+  const wash=(windowAt(t,2,4,8,9.5)+windowAt(t,12,14,18,20)+windowAt(t,22,24,27,29))*(1-alert);
+  const stroke=(.5+.5*sin(9.6*t))*wash;
+  const fold=max(cradle,alert);
+  adult.hang(t,sway,(.65*(1-fold)+.12)*(1-alert),.56*fold+.26*alert,-1.73-.54*wash+.11*stroke,
+    -.36-.22*wash+.09*sin(t*1.7),.24+.71*wash,.5*stroke,.86*stroke,twitch,0);
+  // Follow the pup as it turns. At full extension the tip of the
+  // tongue just brushes the down at the base of its cheek.
+  adult.head.position.y-=.006*stroke;
+  adult.head.position.z+=.006*stroke;
+  pup.root.position.set(-.021,-.09,.033-.006*wash);
+  pup.root.scale.setScalar(.43);
+  pup.root.rotation.x=-.44+.03*sin(t*2.7);
+  pup.hang(t+.66,-.04+.04*sin(1.5*t),.01,.26,-1.29+.14*sin(1.33*t),-.67+.23*cos(2*t),
+    .06,.09+.13*sin(9*t),0,.47*twitch,.65*wash);
+}
+
+export function makeNursery(g,grip) {
+  const root=new T.Group();
+  root.name='Nursery';
+  const source=wildlifeMesh(g.scene).material;
+  const coat=root.userData.coat=source.clone();
+  coat.uniforms={...source.uniforms,moonRim:{value:.16},skyPhase:{value:0},rainFilm:{value:0}};
+  const adult=hangingFox(root,false,g.presetName==='high',grip);
+  const pup=hangingFox(root,true,false);
+  function pose(t,alert) {
+    coat.uniforms.skyPhase.value=min(1.58,source.uniforms.skyPhase.value);
+    const sway=g.rig?.reduced?0:.016*sin(t*1.53);
+    nurse(adult,pup,t,sway,sin(2.6*t)*(.48+.41*cos(t*.61)),alert);
+  }
+  return {root,pose};
+}
+
 export function makeFilmBats(g) {
   // Share the loaded atlas but give these two models independent exposure.
   const source=wildlifeMesh(g.scene).material;
@@ -152,20 +190,7 @@ export function makeFilmBats(g) {
     const twitch=sin(2.6*t)*(.48+.41*cos(t*.61));
     let azimuth, distance, width;
     if(nursing) {
-      const cradle=.25+.22*cos(.64*t)+.52*ease(t,18,26);
-      const wash=windowAt(t,2,4,8,9.5)+windowAt(t,12,14,18,20)+windowAt(t,22,24,27,29);
-      const stroke=(.5+.5*sin(9.6*t))*wash;
-      adult.hang(t,sway,.65*(1-cradle)+.12,.56*cradle,-1.73-.54*wash+.11*stroke,
-        -.36-.22*wash+.09*sin(t*1.7),.24+.71*wash,.5*stroke,.86*stroke,twitch,0);
-      // Follow the pup as it turns. At full extension the tip of the
-      // tongue just brushes the down at the base of its cheek.
-      adult.head.position.y-=.006*stroke;
-      adult.head.position.z+=.006*stroke;
-      pup.root.position.set(-.021,-.09,.033-.006*wash);
-      pup.root.scale.setScalar(.43);
-      pup.root.rotation.x=-.44+.03*sin(t*2.7);
-      pup.hang(t+.66,-.04+.04*sin(1.5*t),.01,.26,-1.29+.14*sin(1.33*t),-.67+.23*cos(2*t),
-        .06,.09+.13*sin(9*t),0,.47*twitch,.65*wash);
+      nurse(adult,pup,t,sway,twitch,0);
       aim.set(-.01,-.207-.019*easeIn,.05);
       azimuth=-.49+.26*easeIn;
       distance=.70-.28*easeIn;

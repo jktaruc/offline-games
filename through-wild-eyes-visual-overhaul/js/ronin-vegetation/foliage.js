@@ -1,5 +1,5 @@
-import { random, SPECIES } from './field.js?v=a6af12d3a2';
-import { gust } from './grass.js?v=a6af12d3a2';
+import { random, SPECIES } from './field.js?v=bfde4ecc2e';
+import { gust } from './grass.js?v=bfde4ecc2e';
 
 // Authored botanical silhouettes. Canvas art and mip levels are created once.
 export function texture(T, size, paint) {
@@ -128,7 +128,7 @@ function grain(ctx) {
   }
 }
 
-export function prepareCanopy(T, trees, profile, wind) {
+export function prepareCanopy(T, trees, profile, wind, branchMotion) {
   // Height from the contact point to the body, and radius of the
   // unobstructed view. CameraRig enables this only for the two flyers.
   wind.barkView = { value: new T.Vector2() };
@@ -199,6 +199,8 @@ export function prepareCanopy(T, trees, profile, wind) {
         shader.uniforms.rvStrength = wind.strength;
         shader.uniforms.rvDirection = wind.direction;
         shader.uniforms.rvContact = wind.contact;
+        shader.uniforms.rvLimb = branchMotion.slots[type].grip;
+        shader.uniforms.rvStem = branchMotion.slots[type].stem;
         // Replace the park's local-axis trunk sway, keeping its leaf flutter,
         // crown lighting and camera fade. Transform one wind field into each
         // tree's local axes. The nearest wood stays on the indexed grip sites.
@@ -206,7 +208,7 @@ export function prepareCanopy(T, trees, profile, wind) {
           ? 'rvStrength*.64*sin(rvTime*.9-dot(ip.xz,rvDirection)*.13)'
           : 'rvWind(ip.xz+position.xz*.27)';
         shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\n' + gust)
+          .replace('#include <common>', '#include <common>\nuniform vec4 rvLimb, rvStem;\n' + gust)
           .replace(
             'float hgt =',
             `float heightRatio=clamp((position.y-1.6)*.061,0.,1.);
@@ -214,6 +216,18 @@ export function prepareCanopy(T, trees, profile, wind) {
             float d2=dot(delta,delta);
             float swayWeight=smoothstep(.49,6.25,d2);
             vec2 drift=rvDirection*(${travel})*heightRatio*heightRatio*swayWeight*${foliage ? '.47' : '.24'};
+            // Identify the instance by its tree base. A unit plateau
+            // under the feet bends away smoothly towards the trunk.
+            if((rvStem.z!=0. || rvStem.w!=0.) && all(equal(ip.xz,rvStem.xy))){
+              vec3 localOffset=position-rvLimb.xyz;
+              float lever=dot(position.xz,rvLimb.xz)*rvLimb.w;
+              float amount=smoothstep(.06,.74,lever)*
+                (1.-smoothstep(.24,5.76,dot(localOffset,localOffset)));
+              transformed.y+=rvStem.z*amount;
+              ${foliage ? `// Flexible leaf tips lag behind the wood.
+              transformed.y-=amount*rvStem.w*(.012+.057*uv.y);
+              transformed.xz+=normal.xz*(amount*rvStem.w*.045*uv.y);` : ''}
+            }
             ${foliage ? `
             float variation=sin(ip.x*.74+ip.z*.5);
             vCrown *= 1.08-.22*uv.y+.13*variation;
@@ -299,7 +313,7 @@ export function prepareCanopy(T, trees, profile, wind) {
             );
         }
       };
-      mat.customProgramCacheKey = () => 'ronin-tree-' + foliage + '-' + profile.wind;
+      mat.customProgramCacheKey = () => 'ronin-tree-flex-' + foliage + '-' + profile.wind;
       mat.needsUpdate = true;
     }
   });

@@ -2,12 +2,12 @@
 // One physical clock drives the flight, the ballistic spray and the wake.
 // Slow it as the fur meets the water. Replaying a frame needs no history.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from './models/painted-flying-fox.js?v=a6af12d3a2';
-import { wildlifeMesh } from './models/coat.js?v=a6af12d3a2';
+import { flyingFox } from './models/painted-flying-fox.js?v=bfde4ecc2e';
+import { wildlifeMesh } from './models/coat.js?v=bfde4ecc2e';
 
 const { abs, sin, cos, min, max, PI } = Math;
 const { lerp, smoothstep } = T.MathUtils;
-const speed = 6.7;
+export const riverSpeed = 6.7;
 const contact = .12; // half duration of the dip, in physical seconds
 
 function flightTime(t) {
@@ -32,9 +32,9 @@ function makeWake() {
       varying vec2 p;
       uniform float flight, height;
       void main() {
-        float z = p.y + ${speed} * flight;
+        float z = p.y + ${riverSpeed} * flight;
         float x = abs(p.x);
-        float age = z / ${speed};
+        float age = z / ${riverSpeed};
         float activeTime = abs(flight-age);
         float strength = 1. - smoothstep(.045, ${contact}, activeTime);
         strength *= smoothstep(-.006,.008,age)*(1.-smoothstep(.16,.56,age));
@@ -81,9 +81,9 @@ function makeSpray() {
       const lateral = side * (.4 + (i*71%101)/83);
       const forward = .18 + (i*23%109)/173;
       const radius = (.0017 + .003 * (i*11%47)/47) * (1 - .6*abs(launch)/contact);
-      bead.position.set(.022*side + lateral*age, y, -speed*(launch + forward*age));
+      bead.position.set(.022*side + lateral*age, y, -riverSpeed*(launch + forward*age));
       bead.scale.set(radius, radius * (1.4 + .7*abs(lift-9.81*age)), radius);
-      bead.rotation.set(-Math.atan2(forward*speed, lift-9.81*age),0,-.36*side);
+      bead.rotation.set(-Math.atan2(forward*riverSpeed, lift-9.81*age),0,-.36*side);
       bead.updateMatrix();
       drops.setMatrixAt(count++,bead.matrix);
     }
@@ -112,8 +112,9 @@ export function makeFilmRiver(g) {
   const spray = makeSpray();
   root.add(wake,spray.drops);
 
-  function pose(kind, time, aspect, eye, aim) {
-    const s = flightTime(time);
+  // Free Roam and the film share a single water contact. The former
+  // supplies elapsed seconds directly, the latter retimes the event.
+  function pass(s, approach) {
     const u = abs(s);
     const climb = min(.8,u);
     const phase = s * 2*PI*2.8 + .33;
@@ -122,9 +123,9 @@ export function makeFilmRiver(g) {
     const power = smoothstep(u,.58,.94) * (s<0 ? .64 : .94);
     const beat = sin(phase)*power;
     const bank = .1 * sin(s*1.65) * smoothstep(u,.4,1.8);
-    const pitch = Math.atan(1.4*climb*Math.sign(s)/speed) + .094;
+    const pitch = Math.atan(1.4*climb*Math.sign(s)/riverSpeed) + .094;
     const height = .047 + .7*climb*(2*u-climb) - .01*beat;
-    bat.root.position.set(0,height,-speed*s);
+    bat.root.position.set(0,height,-riverSpeed*s);
     bat.spine.position.set(0,-.146*sin(pitch),.146*cos(pitch));
     bat.spine.rotation.set(pitch,0,bank,'YXZ');
     bat.head.position.set(0,.001,-.276);
@@ -134,12 +135,19 @@ export function makeFilmRiver(g) {
     state[11]=(.68+.084*sin(6*s))*(1-smoothstep(u,.18,.76));
     state[13]=smoothstep(abs(s+1.6),.005,.064);
     state[16]=sin(s*2.8); state[17]=.56+.32*sin(s*9+beat);
-    bat.showBend(state);
+    if (approach) approach(state,bat);
+    else bat.showBend(state);
     coat.uniforms.rainFilm.value=.69*smoothstep(s,-contact,.04);
     wake.visible = s>-.32 && s<.69;
     wake.material.uniforms.flight.value=s;
     wake.material.uniforms.height.value=height;
     spray.move(s);
+  }
+
+  function pose(kind, time, aspect, eye, aim) {
+    const s=flightTime(time);
+    pass(s);
+    const height=bat.root.position.y;
 
     // Start above the water, settle into a low three-quarter profile and
     // widen after the dip. Keep space for the leading wing on a phone.
@@ -147,8 +155,8 @@ export function makeFilmRiver(g) {
     const angle = lerp(1.05,.45,close);
     const distance = lerp(2.64,1.32,close)*max(1,.58/aspect);
     const down = lerp(.36,.18,close);
-    aim.set(0,height+.055*close,-speed*s+.1*close);
-    eye.set(distance*cos(angle),height+distance*down,-speed*s-distance*sin(angle));
+    aim.set(0,height+.055*close,-riverSpeed*s+.1*close);
+    eye.set(distance*cos(angle),height+distance*down,-riverSpeed*s-distance*sin(angle));
   }
   function dispose() {
     root.removeFromParent();
@@ -158,5 +166,5 @@ export function makeFilmRiver(g) {
     wake.material.dispose();
     coat.dispose();
   }
-  return {root,pose,dispose};
+  return {root,pose,dispose,pass,bat,coat,wake,drops:spray.drops};
 }
