@@ -103,16 +103,24 @@ function district(W, root, baked) {
           vec2 clearPane=smoothstep(border-.48*fw,border+.48*fw,edge);
           float glass=mix(.52+.23*tower+.10*hall,clearPane.x*clearPane.y,fade);
           float blind=fract(52.982*fract(dot(bay,vec2(.06711,.00584))+vBay.w));
-          float lit=smoothstep(.82,.94,blind)*fade;
+          // Adjacent offices tend to share lights and blinds. Keep
+          // high-rise interiors quieter than the gallery across the water.
+          float suite=fract(47.16*fract(dot(floor(bay/vec2(3.,1.)),vec2(.031,.103))+vBay.w));
+          float lit=smoothstep(.72,.96,mix(suite,blind,.32))*fade;
+          float shadeLine=mix(.86,.48,suite);
+          float shadeDown=smoothstep(shadeLine-.08,shadeLine+.08,pane.y)*fade*tower*(1.-hall);
           float high=smoothstep(-.16,.31,ray.y+.025*fade*blind);
           vec3 zenith=mix(vec3(.014,.032,.058),vec3(.077,.20,.26),day);
           vec3 sky=mix(vec3(.009,.018,.027)+.015*day,zenith,high);
           float band=1.-smoothstep(.0,.22,abs(ray.y));
           sky+=band*(hazeTint*.105+vec3(.116,.044,.012)*gold*west*west);
           sky+=vec3(.36,.178,.061)*pow(west,68.)*gold;
-          vec3 reflection=sky*mix(.82,.48+.46*blind+.17*pane.y,fade);
+          vec3 reflection=sky*mix(.84,.61+.2*blind+.15*pane.y,fade);
+          reflection=mix(reflection,reflection*.68+.027*vec3(.74,.82,.85),shadeDown);
+          // Reflected light cools the base of the frame beside the river.
+          reflection+=hall*gold*vec3(.018,.033,.048)*(1.-high);
           float reveal=fade*(1.-smoothstep(.04,.28,pane.y));
-          float interior=.018+.025*hall+lit*.49+.21*hall*reveal;
+          float interior=.015+.034*hall+lit*(.19+.14*hall)+.24*hall*reveal;
           vec3 light=vec3(.82,.39,.14)*interior*(.06+.94*(1.-day));
           // The museum lobby is softly lit beneath the deep white frame.
           light+=hall*vec3(.158,.081,.021)*(1.-smoothstep(.65,1.36,vBay.y))*(1.-.76*day);

@@ -1,3 +1,4 @@
+import { DuskScore } from './river-cue.js?v=4279b63b9d';
 import { NightFamily } from './night-family.js?v=4279b63b9d';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { routePoints } from './riverfront-data.js?v=4279b63b9d';
@@ -61,7 +62,7 @@ function pollen(head) {
 export class NightJourney {
   constructor(g,dusk) {
     this.g=g; this.dusk=dusk; this.kin=new KinSignal();
-    this.ending=null; this.chorus=0;
+    this.ending=null; this.chorus=0; this.score=new DuskScore(g);
     this.family=new NightFamily(g,dusk);
     this.dust=pollen(g.animal.model.head);
     document.body.classList.add('nightFlight');
@@ -105,6 +106,10 @@ export class NightJourney {
       buffer.needsUpdate=true;
       mist.material.opacity=.66*Math.min(1,this.scent);
     }
+    if(beat!==this.beat) {
+      if(beat==='scent' || beat==='city')this.score.play();
+      this.beat=beat;
+    }
     const pulse=kin.tick(dt,beat,a.pos);
     dusk.wide=kin.wide;
     family.update(dt,beat,kin.reply,this.ending);
@@ -128,7 +133,7 @@ export class NightJourney {
   }
   finish() {
     if(this.ending!==null) return;
-    this.ending=0;
+    this.ending=0; this.score.play();
     this.cue.hidden=true;
     this.kin.wait=this.kin.returned?1.36:.42;
     this.kin.reply=0;
@@ -153,13 +158,13 @@ export class NightJourney {
     if(this.ending>=5.9) this.skip();
   }
   skip() {
-    this.over=true;
+    this.over=true; this.score.stop();
     document.getElementById('summary').classList.remove('reunion');
     document.getElementById('nightSkip').hidden=true;
     document.getElementById('sumAgain').focus({preventScroll:true});
   }
   dispose() {
-    this.family.dispose();
+    this.score.stop(); this.family.dispose();
     this.cue.hidden=true;
     this.dust.removeFromParent();
     this.dust.dispose(); this.dust.geometry.dispose(); this.dust.material.dispose();

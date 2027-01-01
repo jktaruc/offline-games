@@ -5,7 +5,7 @@
 //   world — a dog's bark, distant thunder and rain (Phase 5);
 //   duck quacks, duckling peeps and whistling duck wingbeats (Phase 6);
 //   the kookaburra's laugh: low chuckles that rise into a loud, rapid 'ha-ha-ha' and fall away again (Phase 7).
-// Volume groups: ambience (park ambience from v3), effects (wings, grips, steps) and calls. There is no music.
+// Volume groups: ambience (park ambience from v3), effects (wings, grips, steps) and calls. An optional brief score is mixed separately in the river story.
 // Phase 9 mix, from rendering every sound offline at default levels (loudest 50 ms): calls had ranged from -27 dB (possum
 // growl) to -49 dB (flying-fox chatter) and thunder was -50 dB. These factors bring calls to about -30 to -35 dB, lift the
 // world sounds, and leave steps and claws subtle.

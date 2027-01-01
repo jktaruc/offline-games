@@ -351,6 +351,7 @@ export class HUD {
     const chk = (id, key, fn) => { const el = $(id); el.checked = !!S[key]; el.onchange = () => { S[key] = el.checked; fn?.(el.checked); g.persist(); }; };
     chk('qGoals','suggestions', on=>{ if (g.mode==='free') { g.dyn.reset(); if (!on && g.rec().wild) g.rec().wild.guided=false; } renderGuide(this); }); chk('qAssist', 'assist'); chk('qMeters', 'freeNeeds', () => { if (g.mode === 'free') g.applyModeRules(); }); chk('qTimeFlow', 'timeFlow', () => { if (g.mode === 'free') g.applyModeRules(); });
     chk('qLefty', 'lefty', v => document.body.classList.toggle('lefty', v)); chk('qUpDown', 'updown', v => document.body.classList.toggle('updown', v));
+    chk('qDuskMusic','riverMusic',enabled=>{if(!enabled)g.night?.score.stop();});
     chk('qReduced', 'reduced', v => { g.rig.reduced = v; }); chk('qSubs', 'subtitles');
     $('tipOk').onclick = () => this.tipClose(); $('tipOff').onclick = () => { g.save.settings.tips = false; this.tipClose(); g.persist?.(); };
     $('qTips').onclick = () => { g.save.tutorials = {}; g.save.settings.tips = true; g.persist?.(); this.toast('Tips and first-time prompts will show again', 2600); };

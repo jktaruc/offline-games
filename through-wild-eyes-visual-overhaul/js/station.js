@@ -101,7 +101,7 @@ export function mountStation(ui, query) {
   const single = query.get('single') === '1';
   const now = () => Date.now();
   const clock = new IdleClock(query.get('idle') ?? '60',now());
-  const access = { mute:false, lefty:false, reduced:matchMedia('(prefers-reduced-motion:reduce)').matches, textSize:'normal' };
+  const access = { mute:false, riverMusic:false, lefty:false, reduced:matchMedia('(prefers-reduced-motion:reduce)').matches, textSize:'normal' };
   const allowed = id => Object.prototype.hasOwnProperty.call(choices,id) && !(single && choices[id][0]==='cockatoo');
   let pending = '', enter = null, selected = '', resetting = false;
   let panel = '', lastPanel = '', previousFocus = null, hiddenSince = 0, finished = false;
@@ -156,7 +156,7 @@ export function mountStation(ui, query) {
     if (!g?.rig || !g?.save) return;
     const s=g.save.settings;
     s.lefty=access.lefty;s.reduced=access.reduced;s.textSize=access.textSize;
-    s.audio.master=access.mute?0:.8;
+    s.audio.master=access.mute?0:.8; s.riverMusic=access.riverMusic;
     g.rig.reduced=g.env.reducedMotion=access.reduced;
     document.body.classList.toggle('lefty',access.lefty);
     if (g.started) { g.applyAudio();g.applyTextSize();if(access.mute)silence(); }
@@ -241,7 +241,7 @@ export function mountStation(ui, query) {
       title=selected?'Flight paused':'Access & sound';
       const toggle=(key,label)=>`<label><input type="checkbox" data-setting="${key}" ${access[key]?'checked':''}>${label}</label>`;
       body=(selected?'<p>Use the stick or arrows to steer. Hold Flap or Space to climb. Follow the next cue at the top.</p>':'')+
-        toggle('mute','Mute sound')+toggle('reduced','Reduce motion')+toggle('lefty','Swap touch controls')+
+        toggle('mute','Mute sound')+toggle('riverMusic','Dusk music')+toggle('reduced','Reduce motion')+toggle('lefty','Swap touch controls')+
         '<label>Text size<select id="stText" data-setting="textSize"><option value="normal">Normal</option><option value="large">Large</option><option value="larger">Larger</option></select></label>';
       if(selected) actions+=button('stExit','Finish visit')+button('stOperator','Staff');
     }

@@ -196,7 +196,11 @@ function river(W,field,parameters) {
             sky=mix(sky,glass+strut*.077+lamps*gold,.79*(1.-cover));
           }
         }
-        vec3 wash=sky*(.078+.51*sheen)*mix(.92,waver,closeWater);
+        // Leave broken strips of colour in the mid-distance when
+        // flying above the channel. A sheltered bank stays darker.
+        float ribbon=(1.-edge)*(1.-cover)*weather.y;
+        vec3 wash=sky*(.092+.53*sheen+.046*ribbon)*mix(.92,waver,.33+.67*closeWater);
+        wash+=vec3(.037,.017,.008)*ribbon*glimmer*(1.-weather.z);
         wash+=sparkle*(.12*glimmer+1.7*glint)*(1.-.86*weather.z)*(1.-cover);
         float shade=1.-.38*cover-.22*edge-.16*bank.y;
         vec3 cool=mix(vec3(.58,.86,1.1),vec3(1.),weather.x);
@@ -338,7 +342,11 @@ export class ParkLight {
         vec3 pearl=mix(vec3(.68,.31,.098),vec3(1.2,.6,.19),west);
         sky=mix(sky,vec3(.058,.112,.235),warm*(1.-west)*.44);
         sky+=warm*(pearl*(.115*wisps+.24*rim)+vec3(.027,.012,.018));
-        sky+=weather.x*horizon*wisps*vec3(.037,.033,.028);
+        // Alternate cooler cloud shadows and sunlit edges, using
+        // the same cloud field so a gust never moves them apart.
+        sky*=1.-.08*wisps*weather.x;
+        sky+=weather.x*horizon*wisps*vec3(.052,.044,.035);
+        sky+=warm*wisps*(1.-wisps)*vec3(.15,.073,.032);
         vec3 rain=mix(vec3(.026,.042,.062),vec3(.37,.44,.49),weather.x);
         sky=mix(sky,rain,weather.z*(.46+.28*horizon));
         // A low ridge and a nearer, broken treeline beyond the mapped

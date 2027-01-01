@@ -193,7 +193,7 @@ export class Game {
     W.resize();
     W.trees.update(this.camera, 0, true); this.rig.update(0.016, this.animal, this.input.I); this.animal.animate(0.016, false);
     try { this.renderer.compile(this.scene, this.camera); } catch { }
-    addEventListener('visibilitychange', () => { if (document.hidden) this.persist(); }); addEventListener('pagehide', () => this.persist());
+    addEventListener('visibilitychange', () => { if (document.hidden) {this.night?.score.stop(); this.persist();} }); addEventListener('pagehide', () => this.persist());
     $('pCapture').onclick = () => this.capture(); $('pExit').onclick = () => this.setPhoto(false);
     $('sumFree').onclick = () => { $('summary').classList.remove('on'); this.setMode('free'); };
     $('jAuto').onclick = () => this.setAuto(!this.journey?.auto); $('jExit').onclick = () => this.setMode('free');
@@ -977,6 +977,7 @@ export class Game {
 
   /* ------------------------------------------------ loop */
   advance(dt) {
+    if(this.paused || this.photo || globalThis.document?.hidden)this.night?.score.stop();
     if(this.feather && this.feather.ending!==null) {
       this.feather.finalFrame(dt);
       this.input.consume();
