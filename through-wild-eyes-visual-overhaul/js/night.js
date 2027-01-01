@@ -1,7 +1,7 @@
-import { DuskScore } from './river-cue.js?v=4279b63b9d';
-import { NightFamily } from './night-family.js?v=4279b63b9d';
+import { DuskScore } from './river-cue.js?v=39153a235b';
+import { NightFamily } from './night-family.js?v=39153a235b';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { routePoints } from './riverfront-data.js?v=4279b63b9d';
+import { routePoints } from './riverfront-data.js?v=39153a235b';
 
 // Distance to the *line*, not the next waypoint. Route targets disappear
 // well before they are reached, particularly on the inside of a turn.

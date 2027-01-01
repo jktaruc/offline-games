@@ -1,5 +1,5 @@
 import { Vector3 } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { PlantTraces } from './plant-traces.js?v=4279b63b9d';
+import { PlantTraces } from './plant-traces.js?v=39153a235b';
 
 const {sin,cos,min,max}=Math;
 const V=Vector3;

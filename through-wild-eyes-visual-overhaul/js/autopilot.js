@@ -2,8 +2,8 @@
 // day and its needs (food, water, rest, home for the night), then drives the same controls a player uses (steering,
 // flapping, the action buttons), so it moves with the real flight, walking, swimming and climbing. Steering, flapping or
 // pressing an action takes the controls back. Each activity is a generator that runs one step per frame.
-import { eats, FOOD } from './resources.js?v=4279b63b9d';
-import { CAMP } from './ambient.js?v=4279b63b9d';
+import { eats, FOOD } from './resources.js?v=39153a235b';
+import { CAMP } from './ambient.js?v=39153a235b';
 
 export const AUTOPILOT_MODES = ['free', 'sandbox', 'discovery', 'tour'];
 const clamp = (v, a = -1, b = 1) => Math.max(a, Math.min(b, v));

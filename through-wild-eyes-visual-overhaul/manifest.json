@@ -1,5 +1,5 @@
 {
- "build": "4279b63b9d",
+ "build": "39153a235b",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -16,6 +16,7 @@
   "js/dusk.js",
   "js/dynamic.js",
   "js/ecology.js",
+  "js/feather-friend.js",
   "js/film-bats.js",
   "js/film-birds.js",
   "js/film-park.js",
@@ -35,6 +36,7 @@
   "js/lab.js",
   "js/life.js",
   "js/light.js",
+  "js/lost-feather.js",
   "js/map-flight.js",
   "js/models/coat.js",
   "js/models/cockatoo.js",
@@ -63,6 +65,7 @@
   "js/possums.js",
   "js/progress.js",
   "js/resources.js",
+  "js/river-cue.js",
   "js/river-light.js",
   "js/riverfront-data.js",
   "js/riverfront.js",
@@ -97,6 +100,7 @@
   "js/sites.js",
   "js/sound.js",
   "js/species.js",
+  "js/station.js",
   "js/story.js",
   "js/tips.js",
   "js/tour-flock.js",
