@@ -1,6 +1,6 @@
 // A checkpoint describes a scenario. Models, callbacks and flight physics are always reconstructed.
-import { Follower } from './companions.js?v=457aea96a7';
-import { closed, homeKey, inRange, nodeKey, supported, wildRecord } from './wild-goals.js?v=457aea96a7';
+import { Follower } from './companions.js?v=947d814cb0';
+import { closed, homeKey, inRange, nodeKey, supported, wildRecord } from './wild-goals.js?v=947d814cb0';
 const finite=(v,low,high,fallback)=>Number.isFinite(v)&&v>=low&&v<=high?v:fallback;
 const list=v=>Array.isArray(v)?v.slice(0,192):[];
 const fields=['sensed','fed','fedBlossom','pollinated','drank','skimmed','joined','left','closeCalls',

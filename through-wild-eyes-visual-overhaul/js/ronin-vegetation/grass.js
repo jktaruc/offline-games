@@ -1,4 +1,4 @@
-import { SIZE, tile, random, clamp } from './field.js?v=457aea96a7';
+import { SIZE, tile, random, clamp } from './field.js?v=947d814cb0';
 
 // Shared travelling gust. World position gives coherent gusts, local offsets
 // keep adjacent blade tips and branchlets from moving in lockstep.

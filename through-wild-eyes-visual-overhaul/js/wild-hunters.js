@@ -1,8 +1,8 @@
 // An airborne hunter and a ground stalker. Each is a single skinned draw
 // in metres, with an independent terrain shadow. Both face local -Z.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import {contour, patch, section, claw} from './ronin-wildlife/anatomy.js?v=457aea96a7';
-import {surfaceDetail} from './ronin-wildlife/surfaces.js?v=457aea96a7';
+import {contour, patch, section, claw} from './ronin-wildlife/anatomy.js?v=947d814cb0';
+import {surfaceDetail} from './ronin-wildlife/surfaces.js?v=947d814cb0';
 
 const {abs, sin, cos, PI, max, min} = Math;
 const sides=[-1,1];

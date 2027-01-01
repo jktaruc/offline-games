@@ -1,9 +1,9 @@
-import {mealPose} from './ronin-wildlife/family-motion.js?v=457aea96a7';
-import {socialFrame} from './ronin-wildlife/social-motion.js?v=457aea96a7';
-import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=457aea96a7';
-import { observer } from './ronin-wildlife/stance.js?v=457aea96a7';
-import { footSupport } from './ronin-wildlife/contact.js?v=457aea96a7';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=457aea96a7';
+import {mealPose} from './ronin-wildlife/family-motion.js?v=947d814cb0';
+import {socialFrame} from './ronin-wildlife/social-motion.js?v=947d814cb0';
+import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=947d814cb0';
+import { observer } from './ronin-wildlife/stance.js?v=947d814cb0';
+import { footSupport } from './ronin-wildlife/contact.js?v=947d814cb0';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=947d814cb0';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in

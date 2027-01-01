@@ -1,14 +1,23 @@
 // Two small painted rigs travel with the subject. They never enter the
 // player's family, take food, alter an AI flock or grant progression.
-import {Follower} from './companions.js?v=457aea96a7';
-import {SoloFlight,kinStop} from './wild-solo-flight.js?v=457aea96a7';
-import {socialPose,clearSocialPose} from './ronin-wildlife/social-motion.js?v=457aea96a7';
+import {Follower} from './companions.js?v=947d814cb0';
+import {SoloFlight,kinStop} from './wild-solo-flight.js?v=947d814cb0';
+import {socialPose,clearSocialPose} from './ronin-wildlife/social-motion.js?v=947d814cb0';
 import {MathUtils as M} from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 const damp=(rate,dt)=>1-Math.exp(-rate*dt);
 const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
 const pool=new WeakMap();
 const assist={assist:true};
+
+// Short portraits within selected chapters. Ease in from the shared shot
+// and return to it before the next scene. The sign sets the profile side.
+const portraits = {
+  // Crest, bill and feet, feather structure, then settling back on the bough.
+  cockatoo: {1: .62, 4: -.85, 6: .88, 11: -.54},
+  // Wing fingers, eyes and muzzle, fruit feeding, then the hanging posture.
+  flyingfox: {1: -.85, 2: .48, 7: .78, 11: -.45},
+};
 
 function companions(g) {
   const p=g.animal;
@@ -76,6 +85,7 @@ export class TourFlock {
     this.flights=this.members.map(m=>new SoloFlight(g,m));
     this.probe=g.animal.pos.clone();
     this.offset=this.probe.clone().set(0,0,0);
+    this.detail=0;
     this.lead=0;
     this.time=0;
   }
@@ -171,7 +181,15 @@ export class TourFlock {
     const ease=this.ready?damp(3,dt):1;
     const mid=(left+right)*.5;
     this.offset.lerp(this.probe.set(mid*c,(high+low)*.5,-mid*s),ease);
-    focus.add(this.offset);
+    const chapter=g.tour.chapter;
+    const profile=portraits[p.species.id]?.[chapter] || 0;
+    const seconds=g.tour.time-g.tour.since;
+    const followGroup=g.rig.reduced || I.looking || Math.abs(g.rig.yawOff)>.04 ||
+      Math.abs(g.rig.zoom-1)>.02 || p.state==='approach' || (chapter===11 && !resting);
+    const blend=profile && !followGroup
+      ? M.smoothstep(seconds,1,8)*(1-M.smoothstep(seconds,17,25)) : 0;
+    this.detail+=(blend-this.detail)*ease;
+    focus.addScaledVector(this.offset,1-this.detail);
     const half=Math.tan(cam.fov*Math.PI/360);
     const width=(right-left)*.5+(resting?.24:.46);
     const height=(high-low)*.5+.38;
@@ -183,8 +201,11 @@ export class TourFlock {
     this.radius=this.ready?this.radius+(dist-this.radius)*ease:dist;
     this.ready=true;
     const arc=g.rig.reduced?0:Math.sin(this.time*.26)*(resting?.3:.19);
-    const yaw=p.yaw+Math.PI+(resting?.08:.16)+arc+g.rig.yawOff;
-    const radius=this.radius*g.rig.zoom;
+    const yaw=p.yaw+Math.PI+(resting?.08:.16)+arc+g.rig.yawOff+profile*this.detail;
+    // Keep room for the stroke on a narrow screen. The ordinary camera
+    // still checks the final line of sight against wood, roofs and ground.
+    const subject=resting ? (this.bird ? .94 : .8) : Math.max(1.52,p.species.size.span/(1.57*half*cam.aspect));
+    const radius=M.lerp(this.radius,subject,this.detail)*g.rig.zoom;
     const climb=g.rig.reduced?0:Math.sin(this.time*.14);
     const flight=this.bird?.23+.11*climb:.06-.24*climb;
     const elevation=(p.state==='hang'?-.16:resting?.12:flight)+g.rig.pitch-.18;

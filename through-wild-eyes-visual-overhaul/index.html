@@ -513,7 +513,25 @@ select{background:#0a202b;border-color:#a4d6cf61;max-width:100%;text-overflow:el
   .menuTitle{order:1}.menuTitle h2{display:none}
   #menuNav{flex:1;margin:0}
 }
-/* Tour controls */
+/* Documentary playback */
+#ldVoice{display:flex;justify-content:center;gap:8px;align-items:center;min-height:44px;color:#dcf2ed}
+#ldNarration{width:21px;height:21px;accent-color:var(--mint)}
+#tHeading{display:flex;align-items:center;gap:6px;justify-content:center}
+#tHeading #tVoice{min-height:44px;white-space:nowrap;padding:5px 9px;font-size:12px;margin-bottom:5px}
+#tVoice[aria-pressed=true]{color:#0a2531;background:var(--mint)}
+#tChapter{display:none;position:fixed;left:0;right:0;top:0;padding:max(18px,env(safe-area-inset-top)) 12px 38px;
+  font:normal calc(25px * var(--ts,1))/1.2 Georgia,serif;letter-spacing:.012em;
+  text-shadow:0 1px 5px #010c12;color:#fff4d8;background:linear-gradient(#031420bf,transparent)}
+.watching.film #tChapter{display:block}
+.watching :is(#tip,#caption,#labBar,#journeyBar),.tourEnd :is(#topR,#tourBar,#tourPanel,#acts,#stickBase,#prompt,#marks,#marker,#toast){display:none!important}
+.tourEnd #summary{background:linear-gradient(#06161b26,#06161bbf)}
+.tourEnd #summary .box{max-width:420px;padding:22px;text-align:center;background:#081e28ed;border-top:2px solid var(--gold)}
+.tourEnd #sumBody{display:flex;flex-direction:column;gap:9px}
+.tourEnd #sumBody h2{font:normal calc(26px * var(--ts,1))/1.15 Georgia,serif;margin:0}
+.tourEnd #sumBody p{margin:4px 0 10px;line-height:1.5}
+.tourEnd #summary .row{justify-content:center}
+.tourEnd #summary .row button{flex:1}
+
 #tourPanel,#tourBar{display:none;position:fixed;z-index:10}
 .touring:not(.photo) #tourBar{display:flex;gap:5px;padding:5px;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top))}
 .touring #tourBar button{font-size:13px;padding:5px 12px}
@@ -530,14 +548,20 @@ select{background:#0a202b;border-color:#a4d6cf61;max-width:100%;text-overflow:el
 #tTitle{color:var(--acc);font-weight:700;font-size:calc(14px * var(--ts,1));margin:0 2px 6px}
 #tTransport,#tSpeed{display:flex;align-items:center;justify-content:center;gap:6px}
 #tTransport button{min-width:44px;padding:6px 10px;white-space:nowrap}
-#tPilot{background:var(--gold);color:#192b28}
+.touring:not(.watching) #tPilot{background:var(--gold);color:#192b28}
 #tPause{color:var(--mint);border-color:#a5ecd074}
 #tSpeed{gap:2px;border-radius:12px;background:#ffffff14}
 #tSpeed button:not([aria-pressed=true]){background:transparent;border-color:transparent}
 #tNotes[aria-pressed=true]{background:#c2ebdd;color:#11272a}
 #tLine{position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--acc);transform-origin:left}
 .watching #tourBar,.watching #topR,.watching #tDeck{transition:opacity .3s}
-.watching.film #tourBar,.watching.film #topR,.watching.film #tDeck{opacity:0;pointer-events:none}
+.watching.film :is(#tourBar,#topR,#tDeck) *{pointer-events:none!important}
+.watching.film #tourBar,.watching.film #topR,.watching.film #tDeck{opacity:0;pointer-events:none;transition:none}
+@media(max-height:440px){
+ #tChapter{font-size:20px;padding:12px 0 18px}
+ .watching:not(.film) #tDeck{max-height:37vh;overflow:auto}
+}
+@media(max-width:360px){#tHeading #tTitle{font-size:11px}}
 @media(max-height:500px){
   .watching:not(.photo):not(.noui) #tourPanel{bottom:max(6px,env(safe-area-inset-bottom))}
   #tCaption{font-size:calc(14px * var(--ts,1));margin-top:6px;padding:6px 10px}
@@ -624,7 +648,9 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
         <button class="btn" id="ldFree" aria-pressed="true"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-wing"/></svg>Free Roam</button>
         <button class="btn" id="ldTour" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-play"/></svg>Guided Tour</button>
       </div>
-      <div id="ldTourHelp" hidden>Choose a flyer for a six-minute guided flight with its companions. Tap the view for controls.</div>
+      <div id="ldTourHelp" hidden><span>Two wildlife documentaries · 6 min each</span>
+        <label id="ldVoice" hidden><input type="checkbox" id="ldNarration"> Read aloud with this device’s voice</label>
+      </div>
       <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flights with the flock</span></button>
       <button class="pick" id="ldBat"><b>Grey-headed flying-fox</b><span>Dusk at the riverside camp</span></button>
       <button class="pick" id="ldRiver"><small><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-moon"/></svg>Flying-fox adventure · 3–5 min</small><b>River of blossom</b><span>Carry pollen downriver and fly home at dusk.</span></button>
@@ -672,11 +698,13 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <div id="fps"></div>
 <div id="tip" class="panel" role="dialog" aria-labelledby="tipHead" aria-describedby="tipText"><b id="tipHead"></b><p id="tipText"></p><div class="row"><button class="btn" id="tipOff">No more tips</button><button class="btn pri" id="tipOk">Got it</button></div></div>
 <div id="tourBar" class="panel">
-  <button class="btn" id="tPilot">Take control</button><button class="btn" id="tExit">End tour</button>
+  <button class="btn" id="tPilot">Take control</button><button class="btn" id="tExit">Exit film</button>
 </div>
 <div id="tourPanel">
   <div id="tDeck" class="panel">
-    <div id="tTitle"></div>
+    <div id="tHeading"><div id="tTitle"></div>
+      <button class="btn" id="tVoice" aria-label="Read the documentary aloud" aria-pressed="false" hidden>Voice off</button>
+    </div>
     <div id="tTransport">
       <button class="btn" id="tPause">Pause</button>
       <div id="tSpeed" role="group" aria-label="Playback speed">
@@ -685,11 +713,11 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
         <button class="btn" value="2" aria-label="Double speed">2×</button>
       </div>
       <button class="btn" id="tReplay" title="Replay the last 10 seconds" disabled>↶ 10 s</button>
-      <button class="btn" id="tNotes" aria-label="Wildlife notes" aria-controls="tCaption" aria-pressed="true">Notes on</button>
+      <button class="btn" id="tNotes" aria-label="Documentary captions" aria-controls="tCaption" aria-pressed="true">CC on</button>
     </div>
     <div id="tLine"></div>
   </div>
-  <div id="tCaption" aria-live="polite"><span id="tNote"></span></div>
+  <div id="tCaption"><div id="tChapter" hidden></div><span id="tNote" aria-live="polite" aria-atomic="true"></span></div>
 </div>
 <div id="journeyBar" class="panel"><button class="btn" id="jAuto">Autopilot: on</button><button class="btn" id="jExit">End journey</button></div>
 <div id="caption" aria-live="polite"></div>
@@ -712,7 +740,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
   <h3>Choose a mode</h3>
   <div id="modeChoices">
     <button class="btn" data-mode="free" id="mFree">Free Roam</button>
-    <button class="btn" data-mode="tour" id="mTour">Guided Tour<small>Autopilot · 6 min</small></button>
+    <button class="btn" data-mode="tour" id="mTour">Guided Tour<small>Wildlife documentary · 6 min</small></button>
     <button class="btn" data-mode="river" id="mRiver">River of blossom</button>
     <button class="btn" data-mode="survival" id="mSurv">Survival</button>
     <button class="btn" data-mode="story" id="mStory">Story</button>
@@ -726,7 +754,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
   </div>
   <details class="small" id="modeNote">
     <summary>About the modes</summary>
-    <p>In Free Roam, explore at your own pace. Guided Tour follows your animal through a day or night. Watch for its flock, or take control at any time. Scenic Journey follows a quiet route with the controls tucked away.</p>
+    <p>In Free Roam, explore at your own pace. Guided Tour follows the life of a cockatoo flock by day or a flying-fox colony by night. Scenic Journey follows a quiet route with the controls tucked away.</p>
     <p>Choose River of blossom for a dusk pollination flight. Story is a 5–10 minute outing. Life Story follows five chapters from young animal to parent. In Survival, keep up with your needs as time passes.</p>
     <p>Practise in Flight Lab, earn medals in Wildlife Career or try a new Daily Challenge each day. Records stay on this device.</p>
     <p>Discover places, plants and wildlife for your journal in Discovery. Choose your own world settings in Sandbox.</p>
@@ -788,7 +816,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='457aea96a7'; var $=function(i){return document.getElementById(i)};
+  var BUILD='947d814cb0'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
@@ -799,6 +827,9 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
     function watch(on){
       api.tour=on;
       $('ldTourHelp').hidden=!on;
+      $('ldRiver').hidden=on;
+      $('ldCockatoo').querySelector('span').textContent=on?'A day with the flock':'Morning flights with the flock';
+      $('ldBat').querySelector('span').textContent=on?'Night of the pollinators':'Dusk at the riverside camp';
       $('ldTour').setAttribute('aria-pressed',String(on));
       $('ldFree').setAttribute('aria-pressed',String(!on));
     }

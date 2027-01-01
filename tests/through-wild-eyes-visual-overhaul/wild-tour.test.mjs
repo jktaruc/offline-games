@@ -56,6 +56,7 @@ for(const sp of ['cockatoo','flyingfox']){
     assert.ok(g.animal.socialCue.nod>.8);
     assert.ok(group.some(a=>a.socialCue?.style==='play'));
     assert.match(t.group,/ · 3$/);
+    assert.equal(t.note, t.film.day[0][0]);
     const opening=g.animal.pos.clone();
     step(g,.7);
     assert.ok(group.some(a=>a.socialCue?.nod>.8));
@@ -64,14 +65,18 @@ for(const sp of ['cockatoo','flyingfox']){
     assert.equal(g.animal.state,'fly');
     assert.ok(group.every(a=>a.state==='fly' && a.pos.distanceTo(g.animal.pos)<5));
     assert.equal(t.group,'Flying together · 3');
+    assert.equal(t.note,t.film.day[0][2](g));
+    assert.equal(document.getElementById('tNote').textContent, t.note);
     assert.ok(t.ready);
     const roots=group.map(a=>a.model.root.position.clone()),elapsed=t.time;
     t.beginReplay();
     assert.ok(t.replay);
+    assert.notEqual(t.displayed,t.note);
     assert.ok(group.every((a,i)=>a.model.root.position.distanceTo(roots[i])>8));
     t.live();
     assert.ok(group.every((a,i)=>a.model.root.position.equals(roots[i])));
     assert.equal(t.time,elapsed);
+    assert.equal(t.displayed,t.note);
     g.setAutopilot(false);
     assert.ok(group.every(a=>!a.model.root.parent && !a.socialCue));
     assert.equal(g.rig.tourFrame,null);

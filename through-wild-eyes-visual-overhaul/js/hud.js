@@ -1,23 +1,23 @@
-import {parkCard,parkStatus} from './wild-park-ui.js?v=457aea96a7';
-import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=457aea96a7';
-import { drawLead } from './wild-lead.js?v=457aea96a7';
-import { markerLabel } from './wild-landing.js?v=457aea96a7';
-import { chapterLabel } from './wild-family.js?v=457aea96a7';
-import { renderGuide, renderLife } from './wild-menu.js?v=457aea96a7';
+import {parkCard,parkStatus} from './wild-park-ui.js?v=947d814cb0';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=947d814cb0';
+import { drawLead } from './wild-lead.js?v=947d814cb0';
+import { markerLabel } from './wild-landing.js?v=947d814cb0';
+import { chapterLabel } from './wild-family.js?v=947d814cb0';
+import { renderGuide, renderLife } from './wild-menu.js?v=947d814cb0';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=457aea96a7';
-import { CAMP } from './ambient.js?v=457aea96a7';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=457aea96a7';
-import { SENSE } from './senses.js?v=457aea96a7';
-import { VISION } from './vision.js?v=457aea96a7';
-import { AUTOPILOT_MODES } from './autopilot.js?v=457aea96a7';
-import { FOOD, eats } from './resources.js?v=457aea96a7';
-import { LIFE } from './life.js?v=457aea96a7';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=457aea96a7';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=457aea96a7';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=457aea96a7';
-import { PLACE_NAMES } from './places.js?v=457aea96a7';
+import { SPECIES, PLAYABLE } from './species.js?v=947d814cb0';
+import { CAMP } from './ambient.js?v=947d814cb0';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=947d814cb0';
+import { SENSE } from './senses.js?v=947d814cb0';
+import { VISION } from './vision.js?v=947d814cb0';
+import { AUTOPILOT_MODES } from './autopilot.js?v=947d814cb0';
+import { FOOD, eats } from './resources.js?v=947d814cb0';
+import { LIFE } from './life.js?v=947d814cb0';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=947d814cb0';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=947d814cb0';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=947d814cb0';
+import { PLACE_NAMES } from './places.js?v=947d814cb0';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -34,6 +34,7 @@ export class HUD {
     this.buildMenu();
   }
   toast(t, ms = 2600, untilTakeoff = false) {
+    if (this.g.tour && (this.g.autopilot.on || this.g.tour.ended)) return;
     const el = $('toast');
     this.untilTakeoff=untilTakeoff;
     el.textContent=t;
@@ -143,7 +144,7 @@ export class HUD {
     // objective card + guidance arrow
     const st = g.story, ob = $('obj');
     ob.classList.toggle('opt', !st && !!g.dyn?.cur);
-    if ($('tip').classList.contains('on') && !g.dusk) ob.hidden=true;
+    if (g.tour || ($('tip').classList.contains('on') && !g.dusk)) ob.hidden=true;
     else if (g.autopilot?.on) { ob.hidden = false; ob.classList.remove('opt'); $('objHead').textContent = 'Autopilot · steer to take over'; const tx = g.autopilot.text || 'Deciding what to do'; if ($('objText').textContent !== tx) $('objText').textContent = tx; $('objNav').hidden = true; }
     else if (st && !st.done) { ob.hidden = false; $('objHead').textContent = g.mode === 'life' ? `${LIFE[sp.id].stages[st.def.stage]} · ${st.def.title} · ${st.i + 1}/${st.total}` : `${st.def.title} · ${st.i + 1}/${st.total}`; $('objText').textContent = chapterLabel(g,st);
       const tg = g.objTarget; $('objNav').hidden = !tg;
@@ -181,7 +182,7 @@ export class HUD {
     if (g.lab.active) { const r = g.lab.result; $('labBar').hidden = false;
       $('labTxt').textContent = r ? `Done: ${r.time}s (${r.hits}/${r.of} rings)${r.medal ? ' · ' + r.medal : ''}` : `Flight Lab · ${g.lab.t.toFixed(1)} s · rings ${g.lab.rings.filter(x => x.done).length}/${g.lab.rings.length} → then ${a.contact === 'top' ? 'perch on the beacon tree' : a.contact === 'water' ? 'land on the water at the beacon' : 'hang on the beacon tree'}`; }
     else $('labBar').hidden = true;
-    this.say(g.dusk?.hint() || g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
+    this.say(g.tour && (g.autopilot.on || g.tour.ended) ? '' : g.dusk?.hint() || g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
     placeFlightNotice();
     this.updateMarks(true);
     if ((this.mapAcc += 0.1) > 0.25) { this.mapAcc = 0; this.drawMap(); }

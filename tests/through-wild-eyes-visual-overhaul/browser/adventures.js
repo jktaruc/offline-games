@@ -12,12 +12,19 @@
   };
   window.tourCheck=sp=>{
     const phases=[];
+    // The simulation-only tick skips camera recording and subtitle updates.
+    // Use the actual playback loop for these assertions.
+    const frame=()=>g.advance(1/30);
     try {
       start(sp,'mTour');
+      frame();
       const tour=g.tour;
       assert(tour&&g.autopilot.on,'tour pilot');
       assert(tour.duration===360 && tour.facts.day.length===12,'six minute tour');
       assert(tour.flock.members.every(m=>m.a.model.root.parent===g.scene),'missing companions');
+      assert(document.body.classList.contains('film') && $('tChapter').textContent===tour.film.title,'film opening');
+      assert(['obj','prompt','mapWrap','acts','toast','tip'].every(id=>!$(id).getClientRects().length),'gameplay overlays in film');
+      assert($('tNote').textContent===tour.note && tour.note,'opening narration');
       const time=tour.time, vision=g.vision.active();
       click('tPause');click('bVision');g.advance(1/30);
       assert(tour.hold && tour.time===time && g.vision.active()!==vision && $('bCam').disabled,'paused vision');
@@ -38,7 +45,11 @@
       click('tExit');tick(2);assert(g.mode==='free'&&!g.autopilot.on,'exit');
       start(sp,'mTour');
       g.tour.time=g.tour.duration-.01;tick(1);
-      $('sumBody').querySelector('button').click();tick(3);
+      $('sumBody').querySelector('.nextFilm').click();frame();
+      assert(g.tour && g.autopilot.on && g.animal.species.id!==sp && g.tour.species===g.animal.species.id,'next film');
+      assert($('tNote').textContent===g.tour.film.day[0][0] && document.querySelectorAll('#tCompany').length===1,'next narration');
+      g.tour.time=g.tour.duration-.01;tick(1);
+      $('sumBody').querySelector('.followAnimal').click();tick(3);
       assert(!g.tour&&g.mode==='free'&&g.autopilot.on&&!$('summary').classList.contains('on'),'continue');
       g.setAutopilot(false);
       return {sp,phases,retry:true,exit:true,continue:true,passed:true};

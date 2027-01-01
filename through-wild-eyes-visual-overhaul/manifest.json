@@ -1,11 +1,12 @@
 {
- "build": "457aea96a7",
+ "build": "947d814cb0",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
   "js/camera.js",
   "js/clock.js",
   "js/companions.js",
+  "js/documentary.js",
   "js/dragons.js",
   "js/ducks.js",
   "js/dusk.js",
@@ -78,6 +79,7 @@
   "js/story.js",
   "js/tips.js",
   "js/tour-flock.js",
+  "js/tour-voice.js",
   "js/tour.js",
   "js/utility.js",
   "js/vision.js",
