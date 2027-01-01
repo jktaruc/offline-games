@@ -1,9 +1,9 @@
 // A player signal borrows the resident birds' rigs. The branch, the original
 // twig game and the half-opened gumnuts stay where they were until it ends.
 import {MathUtils} from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import {signalVoice} from './wild-signals.js?v=a4b838f27d';
-import {TwigPlay} from './twig-play.js?v=a4b838f27d';
-import {clearSocialPose} from './ronin-wildlife/social-motion.js?v=a4b838f27d';
+import {signalVoice} from './wild-signals.js?v=4279b63b9d';
+import {TwigPlay} from './twig-play.js?v=4279b63b9d';
+import {clearSocialPose} from './ronin-wildlife/social-motion.js?v=4279b63b9d';
 
 const {smoothstep:rise,clamp}=MathUtils;
 const {sin,cos,max}=Math;

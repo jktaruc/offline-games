@@ -1,5 +1,5 @@
 {
- "build": "a4b838f27d",
+ "build": "4279b63b9d",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -52,6 +52,8 @@
   "js/nature-sound.js",
   "js/nectar-rivals.js",
   "js/needs.js",
+  "js/night-family.js",
+  "js/night.js",
   "js/park-light.js",
   "js/perf.js",
   "js/places.js",
