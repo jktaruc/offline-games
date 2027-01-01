@@ -1,4 +1,4 @@
-import {skyLog} from './wild-skies.js?v=7c5250b5ff';
+import {skyLog} from './wild-skies.js?v=abc8bb9e3c';
 
 export function skyGuide(hud,line) {
   const g=hud.g,x=g.sky;

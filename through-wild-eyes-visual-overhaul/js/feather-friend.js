@@ -1,10 +1,10 @@
 // Story-local use of the painted family portrait and the same flight,
 // approach and branch motors as other followers. No family save state.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Follower } from './companions.js?v=7c5250b5ff';
-import { TwigPlay } from './twig-play.js?v=7c5250b5ff';
-import { branchSampler } from './ronin-wildlife/bark.js?v=7c5250b5ff';
-import { contactFrame } from './ronin-wildlife/contact.js?v=7c5250b5ff';
+import { Follower } from './companions.js?v=abc8bb9e3c';
+import { TwigPlay } from './twig-play.js?v=abc8bb9e3c';
+import { branchSampler } from './ronin-wildlife/bark.js?v=abc8bb9e3c';
+import { contactFrame } from './ronin-wildlife/contact.js?v=abc8bb9e3c';
 
 const V=T.Vector3;
 const {sin,cos,abs,hypot,atan2,PI,min,max}=Math;
@@ -91,14 +91,16 @@ function lostPlume() {
 function offer(model,other,centre,offset,hold,tap,tilt,point) {
   const {root,head}=model;
   const side=Math.sign(root.worldToLocal(point.copy(other.position)).x)||1;
-  head.rotation.y+=(-side*1.08-head.rotation.y)*hold;
-  head.rotation.x+=(-.24-.22*tap-head.rotation.x)*hold;
+  head.rotation.y+=(-side*1.26-head.rotation.y)*hold;
+  head.rotation.x+=(-.12-.09*tap-head.rotation.x)*hold;
   head.rotation.z+=tilt*side;
   const reach=root.worldToLocal(point.copy(centre)).addScaledVector(axis,side*offset);
   reach.y+=.024*(1-tap);
-  reach.sub(tip.set(0,-.056,-.058).multiply(head.scale).applyQuaternion(head.quaternion));
+  // Hook at (43,399) in the head atlas. Solve the neck from this point
+  // so the bills can share the same nut without merging their crowns.
+  reach.sub(tip.set(0,-.042,-.068).multiply(head.scale).applyQuaternion(head.quaternion));
   head.position.lerp(reach,hold);
-  return head.localToWorld(point.set(0,-.056,-.058));
+  return head.localToWorld(point.set(0,-.042,-.068));
 }
 const axis=new V(1,0,0),tip=new V();
 
@@ -135,15 +137,13 @@ class Exchange {
     for(let i=0;i<2;i++) {
       const holding=i===from?1-pass:pass;
       const hold=max(attention,.22*holding);
-      offer(this.actors[i].model,this.actors[1-i].model.root,centre,nut?-.035:-.058,
+      offer(this.actors[i].model,this.actors[1-i].model.root,centre,nut?-.016:-.058,
         hold,tap,(i===1 ? check : pulse(age,.92,1.28,1.67))*looking,bills[i]);
     }
     item.visible=true;
     const size=1-ease(age,1.39,1.77);
     item.position.lerpVectors(bills[from],bills[1-from],pass);
     if(nut) {
-      // Keep the fruit between the bill tips through the handoff.
-      item.position.lerp(centre,.64*attention);
       item.rotation.set(-.51,b.yaw+.9*pass,.22*sin(age*7));
       item.scale.setScalar(1.68*size);
     } else {

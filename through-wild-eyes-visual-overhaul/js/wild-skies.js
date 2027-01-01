@@ -1,9 +1,9 @@
 // A session owns flight cues, predator actors and practice. Only settings
 // and bounded observations are saved. Closing the game ends a pursuit.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import {sampleAir,findLift,liftAvailable} from './wild-air.js?v=7c5250b5ff';
-import {Predator,practiceStart,beginPractice} from './wild-danger.js?v=7c5250b5ff';
-import {manual,supported,distance,warn,wildRecord} from './wild-memory.js?v=7c5250b5ff';
+import {sampleAir,findLift,liftAvailable} from './wild-air.js?v=abc8bb9e3c';
+import {Predator,practiceStart,beginPractice} from './wild-danger.js?v=abc8bb9e3c';
+import {manual,supported,distance,warn,wildRecord} from './wild-memory.js?v=abc8bb9e3c';
 
 const urgent=g=>['storm','water','shade','dogwarn'].includes(g.dyn?.cur?.id) ||
   ['building','storm'].includes(g.eco.weather.phase) || g.eco.weather.storm>.24 ||
