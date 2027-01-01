@@ -524,9 +524,19 @@ body.nearWildlife #lensBar{display:flex;align-items:center;gap:10px;position:fix
   bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:linear-gradient(120deg,#0b2929f5,#071725ed);
   box-shadow:0 3px 18px #04131d55;border:1px solid #ecd89469;border-radius:19px;padding:7px}
 #lensBar .btn{height:44px;min-width:50px;padding:5px 10px;border-radius:13px;font-size:13px}
-#lensName{text-align:center;min-width:0;color:#fff9e8;font:calc(17px * var(--ts,1))/1.14 Georgia,serif;text-wrap:balance}
+#lensName{border-radius:10px;padding:2px 3px;min-height:44px;background:transparent;opacity:1;text-align:center;min-width:0;color:#fff9e8;font:calc(17px * var(--ts,1))/1.14 Georgia,serif;text-wrap:balance}
 #lensName small{display:block;letter-spacing:1.7px;color:#a4ebd1;font:700 10px/1.6 system-ui}
 #lensName small:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#8ce2b9;margin:0 5px 1px 0}
+#lensName:enabled small{color:#ffda96;letter-spacing:.8px;font-size:11px}
+#lensName:enabled small:after{content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(-45deg);margin:0 2px 0 7px}
+#lensName[aria-expanded=true] small:after{transform:rotate(135deg);vertical-align:2px}
+#lensNotes{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);width:min(345px,calc(100vw - 24px));max-height:calc(100vh - 135px);overflow:auto;
+  background:linear-gradient(115deg,#103632fa,#0b1f2bfa);color:#fff9e8;border:1px solid #edcf956b;box-shadow:0 7px 20px #01141455;
+  border-radius:18px;padding:15px 17px;font:calc(14px * var(--ts,1))/1.4 system-ui;text-align:left;touch-action:pan-y}
+#lensNotes strong{font:calc(21px * var(--ts,1))/1.12 Georgia,serif;color:#ffda96}
+#lensNotes p{margin:7px 0 0}
+#lensNotes b{color:#a4ebd1}
+#lensNotes p:last-child{border-top:1px solid #d3ecdd33;padding-top:9px;color:#d5e5df}
 #lensBack{color:#ffe3a5;border-color:#ffe3a55c}
 @media(max-width:360px) and (orientation:portrait){
   #topR #bWild{grid-column:1/-1;flex-direction:row;gap:7px;font-size:12px}
@@ -706,7 +716,8 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <div id="lensIris" aria-hidden="true"></div>
 <div id="lensBar" aria-label="Wildlife close-up" role="group" data-ronin-tap>
   <button class="btn" id="lensBack" aria-label="Return to my animal">Back</button>
-  <div id="lensName"><small>LIVE</small><span id="lensTitle"></span></div>
+  <button type="button" id="lensName" aria-describedby="lensTitle" aria-expanded="false" aria-controls="lensNotes" disabled><small id="lensHeader">LIVE</small><span id="lensTitle"></span></button>
+  <div id="lensNotes" data-ronin-native hidden></div>
   <button class="btn" id="lensNext" aria-label="Next close-up">Next ›</button>
 </div>
 <div id="labBar" class="panel" hidden><span id="labTxt"></span></div>
@@ -850,7 +861,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='9b0461b3b0'; var $=function(i){return document.getElementById(i)};
+  var BUILD='cb78b3e29f'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};

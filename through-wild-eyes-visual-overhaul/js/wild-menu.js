@@ -1,18 +1,18 @@
-import {skyGuide} from './wild-sky-guide.js?v=9b0461b3b0';
-import {parkGuide} from './wild-park-ui.js?v=9b0461b3b0';
-import {showLineage} from './wild-lineage.js?v=9b0461b3b0';
-import {journal} from './wild-encounters.js?v=9b0461b3b0';
-import {habit,nature} from './wild-character.js?v=9b0461b3b0';
-import {routeReason} from './wild-foraging.js?v=9b0461b3b0';
-import { startRescue } from './wild-storm.js?v=9b0461b3b0';
-import { requestSocial, temperament } from './wild-temper.js?v=9b0461b3b0';
-import { ecosystem, lawnState, restDay, restReason, season } from './wild-ecosystem.js?v=9b0461b3b0';
-import { leadChoice } from './wild-scout.js?v=9b0461b3b0';
-import { CAUTION_HOURS, distance, memory, nodeKey, point, warningNames } from './wild-memory.js?v=9b0461b3b0';
-import { newBloom, followCompanion, followOption, rememberedStops, flightOptions, startFlight, pauseFlight } from './wild-outing.js?v=9b0461b3b0';
-import { family, identities, partners, chapterLabel } from './wild-family.js?v=9b0461b3b0';
+import {skyGuide} from './wild-sky-guide.js?v=cb78b3e29f';
+import {parkGuide} from './wild-park-ui.js?v=cb78b3e29f';
+import {showLineage} from './wild-lineage.js?v=cb78b3e29f';
+import {journal} from './wild-encounters.js?v=cb78b3e29f';
+import {habit,nature} from './wild-character.js?v=cb78b3e29f';
+import {routeReason} from './wild-foraging.js?v=cb78b3e29f';
+import { startRescue } from './wild-storm.js?v=cb78b3e29f';
+import { companionship, requestSocial, temperament } from './wild-temper.js?v=cb78b3e29f';
+import { ecosystem, lawnState, restDay, restReason, season } from './wild-ecosystem.js?v=cb78b3e29f';
+import { leadChoice } from './wild-scout.js?v=cb78b3e29f';
+import { CAUTION_HOURS, distance, memory, nodeKey, point, warningNames } from './wild-memory.js?v=cb78b3e29f';
+import { newBloom, followCompanion, followOption, rememberedStops, flightOptions, startFlight, pauseFlight } from './wild-outing.js?v=cb78b3e29f';
+import { family, identities, partners, chapterLabel } from './wild-family.js?v=cb78b3e29f';
 // Kept inside the scrollable menu. No new play-surface or gesture handling.
-import { habitatNote, guidePlan, guideState, guideText, wildRecord } from './wild-goals.js?v=9b0461b3b0';
+import { habitatNote, guidePlan, guideState, guideText, wildRecord } from './wild-goals.js?v=cb78b3e29f';
 const $=id=>document.getElementById(id);
 
 // Each activity keeps its own controls and prerequisites. Build the index
@@ -21,7 +21,7 @@ const sections=[
   ['skyGuide','Wild skies & danger'],['onePark','One park & instincts'],
   ['wildEncounters','Nearby encounters'],['wildRoute','Guided route'],
   ['wildHabitat','Living habitat'],['wildGrowing','Growing Up'],
-  ['wildResidents','Living Wildlife'],['wildLineage','Family tree'],
+  ['wildPlaymates','Playmates'],['wildResidents','Living Wildlife'],['wildLineage','Family tree'],
   ['wildMemory','World memory'],['wildFamily','Family flight & scouts'],
   ['wildStorm','Lost in the Storm']
 ];
@@ -121,6 +121,7 @@ export function renderGuide(hud) {
   }
   line('Tap a dashed card to pause or skip. Each animal keeps its own progress.');
   if(playing) showEcosystem(hud,line);
+  if(g.mode==='free' && g.playmates?.current)showPlaymates(hud,line);
   if(playing && g.growth)showGrowth(hud,line);
   showLineage(hud,line,playing);
   showMemory(hud,line,playing);
@@ -128,8 +129,8 @@ export function renderGuide(hud) {
   if(index)activityIndex(index,wild);
 }
 
-import { chapterIndex, checkpointFor } from './wild-checkpoint.js?v=9b0461b3b0';
-import { STORIES } from './story.js?v=9b0461b3b0';
+import { chapterIndex, checkpointFor } from './wild-checkpoint.js?v=cb78b3e29f';
+import { STORIES } from './story.js?v=cb78b3e29f';
 export function renderLife(hud,book,career) {
   const g=hud.g, sp=g.animal.species.id, life=g.rec().life, gen=life.gen;
   const index=chapterIndex(life,book), chapter=book.chapters[index], cp=checkpointFor(g,'life',chapter);
@@ -185,6 +186,8 @@ function showCompany(hud,line,playing) {
     const trait=temperament(g,p);
     line(p.name+' · '+p.label+' · '+trait.name+' · '+(trait.confident?'confident with you':trust));
     line(trait.description+' '+habit(p.name));
+    const note=companionship(g,p);
+    if(note)line(note);
   }
   if (!playing) {line('Call your companions in Free Roam or Survival.');return;}
   if(g.photo||g.bench||g.blackout) {line('Return to play to call your companions.');return;}
@@ -365,6 +368,34 @@ function showMemory(hud,line,playing) {
       };
     }
   }
+}
+
+function showPlaymates(hud,line) {
+  const g=hud.g,pair=g.playmates.current;
+  line(pair.names+' · '+pair.mood,'strong').id='wildPlaymates';
+  for(const [name,note] of pair.characters)line(name+' · '+note);
+  line(pair.note);
+  const lens=g.lens;
+  // The menu pauses the park, so eligibility is checked again after
+  // closing it. This opens the current moment without resetting a scene.
+  if(!pair.focus?.subject?.visible || !lens || g.photo || g.blackout || g.bench ||
+     g.autopilot?.on || g.sky?.danger || g.growth?.piloting || g.animal.hop || g.animal.walk ||
+     !['ground','perch','hang'].includes(g.animal.state) ||
+     !['third','cinematic'].includes(g.rig.mode)) {
+    line(pair.species==='cockatoo' ? 'Settle near the starting tree in third-person or cinematic view.' :
+      'Hang near the riverside camp in third-person or cinematic view.');
+    return;
+  }
+  const row=line('','div');row.className='row';
+  const button=document.createElement('button');
+  button.type='button';button.className='btn';button.id='watchPlaymates';
+  button.textContent='Watch '+pair.names;
+  button.onclick=()=>{
+    hud.closeMenu();
+    lens.refresh(g.birdLife?.focus,g.foxLife?.focus);
+    if(pair.focus && lens.options.includes(pair.focus))lens.open(pair.focus);
+  };
+  row.appendChild(button);
 }
 
 function showGrowth(hud,line) {

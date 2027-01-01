@@ -1,8 +1,8 @@
 // Stable identities come from species and generation. Keep only recent family
 // links and a short list of discrete memories, never a reference to an actor.
-import { homeKey, nodeKey, supported, wildRecord } from './wild-goals.js?v=9b0461b3b0';
+import { homeKey, nodeKey, supported, wildRecord } from './wild-goals.js?v=cb78b3e29f';
 
-import { foodKey, manual } from './wild-memory.js?v=9b0461b3b0';
+import { foodKey, manual } from './wild-memory.js?v=cb78b3e29f';
 export { manual };
 
 const names={

@@ -1,7 +1,7 @@
 // Plant a paw or a splayed reptile foot in the animal's local frame.
 // Skin and joints move. This solver never changes position or collision.
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { stride } from './contact.js?v=9b0461b3b0';
+import { stride } from './contact.js?v=cb78b3e29f';
 
 const { abs, sin, cos, PI, max, min } = Math;
 const V = T.Vector3;

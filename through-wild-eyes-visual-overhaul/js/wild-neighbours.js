@@ -1,15 +1,15 @@
 // Local residents have their own home, feeding schedule and relationship with
 // the player. They forage at the edge of a patch. The marked portions belong
 // to the existing scout / family / player economy, never to background AI.
-import { clearSocialPose, socialPose } from './ronin-wildlife/social-motion.js?v=9b0461b3b0';
-import { Follower } from './companions.js?v=9b0461b3b0';
-import { manual } from './wild-family.js?v=9b0461b3b0';
-import { closed, distance, inRange, nodeKey, pointKey, supported, usableFood, wildRecord } from './wild-goals.js?v=9b0461b3b0';
-import { caution, memory as worldMemory } from './wild-memory.js?v=9b0461b3b0';
-import { avoidLawn, damaged } from './wild-ecosystem.js?v=9b0461b3b0';
-import { disturbance } from './wild-scout.js?v=9b0461b3b0';
-import { foodStop, SoloFlight } from './wild-solo-flight.js?v=9b0461b3b0';
-import { clearGesture, offerGesture, sideOf } from './ronin-wildlife/family-motion.js?v=9b0461b3b0';
+import { clearSocialPose, socialPose } from './ronin-wildlife/social-motion.js?v=cb78b3e29f';
+import { Follower } from './companions.js?v=cb78b3e29f';
+import { manual } from './wild-family.js?v=cb78b3e29f';
+import { closed, distance, inRange, nodeKey, pointKey, supported, usableFood, wildRecord } from './wild-goals.js?v=cb78b3e29f';
+import { caution, memory as worldMemory } from './wild-memory.js?v=cb78b3e29f';
+import { avoidLawn, damaged } from './wild-ecosystem.js?v=cb78b3e29f';
+import { disturbance } from './wild-scout.js?v=cb78b3e29f';
+import { foodStop, SoloFlight } from './wild-solo-flight.js?v=cb78b3e29f';
+import { clearGesture, offerGesture, sideOf } from './ronin-wildlife/family-motion.js?v=cb78b3e29f';
 
 const names={cockatoo:['Banksia','Sprig'],flyingfox:['Acacia','Dew']};
 const alertWords={lost:'is calling for help',dog:'spotted a dog',crew:'heard tree work',
@@ -148,7 +148,8 @@ export class Neighbours {
   // watch a bite before trying its own. Practised foragers need less time.
   beginLesson() {
     const kind=this.node.kind;
-    this.lesson={delay:this.mem.meals>1 ? 1.15 : 2.05,imitating:false,kind};
+    const watch=kind==='lawn' ? 2.15 : 1.83;
+    this.lesson={delay:this.mem.meals>1 ? watch*.57 : watch,imitating:false,kind};
     this.adult.model.foodKind=kind;
     this.adult.startFeed(2.3);
     if(this.joining)this.young.lookYaw=-sideOf(this.young,this.adult.pos);
@@ -234,18 +235,23 @@ export class Neighbours {
        g.sky?.danger || g.encounters?.active || g.eco.weather.storm>.35) {
       this.stopListening();return;
     }
-    // A familiar voice brings a soft reply. A stranger gets an inspection,
-    // with the youngster looking at the parent before following its gaze.
+    // Sprig waits for Banksia to look first. Dew turns immediately and
+    // Acacia checks on the youngster. Trust shortens the hesitation.
+    const bird=this.adult.species.id==='cockatoo';
+    const wait=r.wary ? 1.48 : r.trust ? .24 : .88;
     for(const [i,{a}] of this.members.entries()) {
-      const point=i && t<.64?this.adult.pos:g.animal.pos;
+      const checksPartner=bird ? !!i : !i;
+      const point=checksPartner && t<wait ? this.members[1-i].a.pos : g.animal.pos;
       const dx=point.x-a.pos.x,dz=point.z-a.pos.z;
       const side=(Math.cos(a.yaw)*dx-Math.sin(a.yaw)*dz)/Math.max(.1,Math.hypot(dx,dz));
-      const rise=Math.min(1,Math.max(0,(t-.16*i)*3),Math.max(0,(2.85-t)*2));
-      a.lookYaw=-side*rise*(r.wary?1.1:.86);
+      const delay=checksPartner && !r.trust ? .21 : 0;
+      const rise=Math.min(1,Math.max(0,(t-delay)*3),Math.max(0,(2.85-t)*2));
+      const interest=checksPartner ? .76 : 1.08;
+      a.lookYaw=-side*rise*(r.wary?1.1:interest);
       a.listenSide=side*rise;
       a.crestAlarm=rise*(r.trust ? .14 : r.wary ? .92 : .57);
     }
-    if(r.trust && !r.answered && t>=.83) {
+    if(r.trust && !r.answered && t>=(bird ? .83 : .54)) {
       r.answered=true;this.speak(this.young);
     }
   }

@@ -123,6 +123,11 @@ export class BranchMotion extends Load {
     } else if (shot && shot===lens.flock && shot.lead) {
       one.animal(shot.lead,dt);
       two.reset();
+    } else if (fox?.play?.root.visible && (shot ? shot===fox.play.focus :
+      fox.play.root.position.distanceToSquared(g.animal.pos)<36)) {
+      const pair=fox.play;
+      one.step(pair,pair.root,pair.root.position,pair.site,false,.031,1.15+.15*(pair.effort||0),dt);
+      two.reset();
     } else if (nectar?.root.visible && (shot ? shot===nectar.focus :
       nectar.root.position.distanceToSquared(g.animal.pos)<36)) {
       // A pair on a single short spray shifts its joint weight while

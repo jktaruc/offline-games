@@ -1,5 +1,5 @@
-import { random } from './field.js?v=9b0461b3b0';
-import { texture, leaflet } from './foliage.js?v=9b0461b3b0';
+import { random } from './field.js?v=cb78b3e29f';
+import { texture, leaflet } from './foliage.js?v=cb78b3e29f';
 
 // Seamless, fine-scale dry stems and leaf fragments. Modulate the existing
 // soils with this detail instead of replacing the park's terrain blend.

@@ -6,6 +6,18 @@ At the starting tree, look for two cockatoos bobbing, grooming one another and o
 
 At the riverside camp, watch a mother with her pup. Tap **Next** to follow a drinking flight. Wait for the bat to dip its belly, then watch it return to a branch to lick its wet coat. The bat may wait for dusk or abandon its approach when the river is disturbed.
 
+## Playmates
+
+While resting at the starting tree or camp, open **Field guide**, select **Playmates**, tap **Show** and then **Watch** beside the pair’s names. You can also cycle through **Wildlife**. Tap the names over the scene to read about the animals and their last encounter. The scene keeps playing.
+
+**Kip and Luma** play after opening the gumnuts, about 18 seconds into their first visit. Watch who takes the leafy twig. After a squabble Luma gives Kip some space. On a suitable bough, Kip may swing underneath while Luma watches. With reduced motion, the pair inspect the twig instead.
+
+**Pico and Fern** hang near the riverside camp. At dusk, look for them after the flowering gum. Pico usually stretches first. After a gentle game, shy Fern may invite Pico to play. Watch them groom each other and turn to inspect a fig.
+
+A completed encounter near you or in the Wildlife view can change how that pair behaves on your next visit, even after reloading. Calling twice in quick succession can put nearby playmates on alert for a short time. A quiet spell lets them settle again.
+
+Your travelling companions have their own habits. Check **Family flight** for their reactions. The confidence they gain from quiet company lasts for the current session.
+
 ## How the animals learn
 
 **Cockatoos.** Stay with the pair at the starting tree for about 13 seconds. Watch the bird on the right struggle with a gumnut, turn it in one foot and crack it. Its companion can copy the grip if it sees the twist. A distraction may leave it to work out the trick on its own. Watch the next feeding bout to see what the pair learned.

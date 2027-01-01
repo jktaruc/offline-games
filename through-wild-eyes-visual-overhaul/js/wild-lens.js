@@ -26,9 +26,54 @@ export class WildLens {
     this.active=false;
     this.show(false);
     if(ui) {
+      if(ui.identity)ui.identity.onclick=()=>this.profile(!this.expanded);
       ui.watch.onclick=()=>this.open();
       ui.next.onclick=()=>this.next();
       ui.back.onclick=()=>this.close();
+    }
+  }
+  // The live title doubles as a disclosure for a known pair. The camera
+  // keeps following the scene, including when they leave or seek shelter.
+  profile(open) {
+    const ui=this.ui, pair=this.pair;
+    if(!ui?.identity)return;
+    this.expanded=!!(open && pair);
+    ui.notes.hidden=!this.expanded;
+    ui.identity.setAttribute('aria-expanded',String(this.expanded));
+    if(!this.expanded)return;
+    ui.notes.replaceChildren();
+    const heading=document.createElement('strong');
+    heading.textContent=pair.mood;
+    ui.notes.appendChild(heading);
+    for(const [name,note] of pair.characters) {
+      const row=document.createElement('p'),who=document.createElement('b');
+      who.textContent=name;
+      row.append(who,' · '+note);
+      ui.notes.appendChild(row);
+    }
+    const history=document.createElement('p');
+    history.textContent=pair.note;
+    ui.notes.appendChild(history);
+    ui.notes.scrollTop=0;
+  }
+  caption(s) {
+    const ui=this.ui;
+    if(!ui)return;
+    if(ui.title.textContent!==s.label)ui.title.textContent=s.label;
+    if(!ui.identity)return;
+    const pair=this.g.playmates?.at(s) || null;
+    if(pair!==this.pair) {
+      this.pair=pair;
+      this.profile(false);
+      ui.header.textContent=pair ? pair.names : 'LIVE';
+      ui.identity.disabled=!pair;
+      if(pair)ui.identity.setAttribute('aria-label','About '+pair.names);
+      else ui.identity.removeAttribute('aria-label');
+    }
+    if(pair && (this.lastTurn!==pair.turn || this.lastCaution!==pair.cautious)){
+      this.lastTurn=pair.turn;
+      this.lastCaution=pair.cautious;
+      if(this.expanded)this.profile(true);
     }
   }
   show(available) {
@@ -84,7 +129,8 @@ export class WildLens {
     s.radius=gap*.54+.29;
     s.label=n.reaction ? (n.reaction.answered ? n.names[1]+' answers' : n.reaction.wary ? 'Keeping their distance' : 'Listening to your call') :
       n.lesson && n.joining ? (n.lesson.imitating ? n.names[1]+' tries a bite':'Learning to forage') :
-      n.phase==='share' && !n.joining ? 'Sharing a meal' : n.names.join(' & ');
+      n.phase==='share' && !n.joining ? 'Sharing a meal' :
+      this.g.playmates ? (bird ? 'Resting on a bough' : 'Side by side at camp') : n.names.join(' & ');
     return s;
   }
   gathering() {
@@ -142,6 +188,8 @@ export class WildLens {
       list.push(river.focus);
     const nectar=g.foxLife?.nectar;
     if(nectar?.root.visible)list.push(nectar.focus);
+    const play=g.foxLife?.play;
+    if(g.animal.species.id==='flyingfox' && play?.root.visible)list.push(play.focus);
     if(pair && !list.includes(pair) && (this.shot===pair || pair.point.distanceTo(g.animal.pos)<=48))list.push(pair);
     const group=this.gathering();
     if(group)list.push(group);
@@ -158,7 +206,7 @@ export class WildLens {
     if(!match)return this.close();
     this.shot=match;
     if(this.ui) {
-      if(this.ui.title.textContent!==match.label)this.ui.title.textContent=match.label;
+      this.caption(match);
       if(this.ui.next.hidden!==(this.options.length<2))this.ui.next.hidden=this.options.length<2;
     }
   }
@@ -171,7 +219,7 @@ export class WildLens {
     this.fresh=true;
     if(this.ui) {
       document.body.classList.add('nearWildlife');
-      this.ui.title.textContent=s.label;
+      this.caption(s);
       if(this.ui.next.hidden!==(this.options.length<2))this.ui.next.hidden=this.options.length<2;
       this.ui.back.focus({preventScroll:true});
       if(!this.g.rig.reduced)this.ui.iris.animate?.([{opacity:.9},{opacity:0}],{duration:400,easing:'ease-out'});
@@ -186,6 +234,7 @@ export class WildLens {
     this.active=false;
     this.shot=this.selected=null;
     if(this.ui) {
+      this.profile(false);
       document.body.classList.remove('nearWildlife');
       if(!this.g.rig.reduced)this.ui.iris.animate?.([{opacity:.68},{opacity:0}],{duration:240});
     }
