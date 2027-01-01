@@ -50,6 +50,10 @@ export class HUD {
     // sense markers follow the scene every frame while they last
     const on = this.markPts && g.t < this.markUntil;
     this.marks.forEach((m, i) => { const p = on && this.markPts[i]; if (!p) { m.hidden = true; return; }
+      // The gold ring already marks the exact branch. Avoid pointing to
+      // the same gum twice, once at its trunk and once at the flowers.
+      if (g.dusk && p.kind === 'blossom' && g.dusk.site && g.objTarget &&
+          Math.hypot(p.x - g.objTarget.x, p.z - g.objTarget.z) < 8) { m.hidden = true; return; }
       this.v.set(p.x, p.y, p.z).project(g.camera); const x = (this.v.x + 1) / 2 * innerWidth, y = (1 - this.v.y) / 2 * innerHeight;
       if (this.v.z > 1 || x < 0 || x > innerWidth || y < 0 || y > innerHeight) { m.hidden = true; return; }
       m.hidden=false;
@@ -143,12 +147,25 @@ export class HUD {
     document.documentElement.style.setProperty('--statusH', ($('status').offsetHeight + 8) + 'px');
     // objective card + guidance arrow
     const st = g.story, ob = $('obj');
+    ob.classList.toggle('river', !!g.dusk);
     ob.classList.toggle('opt', !st && !!g.dyn?.cur);
     if (g.tour || ($('tip').classList.contains('on') && !g.dusk)) ob.hidden=true;
     else if (g.autopilot?.on) { ob.hidden = false; ob.classList.remove('opt'); $('objHead').textContent = 'Autopilot · steer to take over'; const tx = g.autopilot.text || 'Deciding what to do'; if ($('objText').textContent !== tx) $('objText').textContent = tx; $('objNav').hidden = true; }
-    else if (st && !st.done) { ob.hidden = false; $('objHead').textContent = g.mode === 'life' ? `${LIFE[sp.id].stages[st.def.stage]} · ${st.def.title} · ${st.i + 1}/${st.total}` : `${st.def.title} · ${st.i + 1}/${st.total}`; $('objText').textContent = chapterLabel(g,st);
-      const tg = g.objTarget; $('objNav').hidden = !tg;
-      if (tg) { const dx = tg.x - a.pos.x, dz = tg.z - a.pos.z, brg = Math.atan2(-dx, -dz) - (g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : a.yaw); $('objArrow').style.transform = `rotate(${-brg}rad)`; $('objDist').textContent = `${Math.round(Math.hypot(dx, dz))} m`; } }
+    else if (st && !st.done) {
+      ob.hidden = false;
+      $('objHead').textContent = g.mode === 'life' ? `${LIFE[sp.id].stages[st.def.stage]} · ${st.def.title} · ${st.i + 1}/${st.total}` : `${st.def.title} · ${st.i + 1}/${st.total}`;
+      $('objText').textContent = g.dusk ? g.dusk.objective() : chapterLabel(g,st);
+      const tg = g.objTarget;
+      if (!g.dusk) this.nav(tg);
+      else {
+        $('objNav').hidden = !tg || a.state !== 'fly';
+        if (!$('objNav').hidden) {
+          const { bearing, label } = g.dusk.course(tg);
+          $('objArrow').style.transform = `rotate(${bearing}rad)`;
+          $('objDist').textContent = g.dusk.landing() ? 'Branch in reach' : label;
+        }
+      }
+    }
     else if (g.run) { ob.hidden = false; ob.classList.remove('opt'); $('objHead').textContent = `${g.run.def.daily ? 'Daily Challenge' : 'Wildlife Career'} · ${g.run.def.title}`; $('objText').textContent = g.run.text(); this.nav(g.objTarget); }
     else if (g.mode === 'discovery') { ob.hidden = false; const c = g.discovery.counts(), n = Object.values(c).reduce((x, v) => x + v[0], 0), N = Object.values(c).reduce((x, v) => x + v[1], 0), d = g.discovery.nearest();
       $('objHead').textContent = `Discovery · ${n} of ${N} found`; $('objText').textContent = d ? `Next place: ${d.hint.replace(/^Visit /, '').replace(/^Explore /, '')}` : 'All the places are found. Watch the animals for the behaviours still to find (see the journal in the menu).'; this.nav(g.objTarget); }
@@ -161,19 +178,21 @@ export class HUD {
     // landing marker over the highlighted branch
     const m = $('marker');
     this.markLanding=null;
-    if (g.dusk && g.objTarget && !g.dusk.landing() && a.state === 'fly') {
+    const waypoint = !!g.dusk && !!g.objTarget && !g.dusk.landing() && a.state === 'fly';
+    if (m.disabled !== waypoint) m.disabled = waypoint;
+    if (waypoint) {
       const t=g.objTarget, p=this.v.set(t.x,t.y,t.z).project(g.camera);
       const x=(p.x+1)*innerWidth/2, y=(1-p.y)*innerHeight/2;
       m.hidden=p.z>1 || x<30 || x>innerWidth-30 || y<70 || y>innerHeight-70;
       m.style.transform='translate('+(x-24)+'px,'+(y-24)+'px)';
-      m.querySelector('span').textContent=g.dusk.site?'Blossom':g.dusk.step==='city'?'Powerhouse':'River';
+      m.querySelector('span').textContent=g.dusk.site?'Blossom':g.dusk.step==='city'?'Flyover':'River';
       if(g.dusk.step==='home'&&g.dusk.site)m.querySelector('span').textContent='Camp';
     } else if (g.target && a.state === 'fly') {
       const p = this.v.copy(g.target[a.contact === 'top' ? 'top' : 'bottom']).project(g.camera), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
       const ok = p.z < 1 && x > 20 && x < innerWidth - 20 && y > 70 && y < innerHeight - 60;
       // The tappable landing ring takes precedence over the resident label.
       if(ok)this.markLanding={x,y};
-      m.hidden = !ok; if (ok) { m.style.transform = `translate(${x - 24}px,${y - 24}px)`; m.querySelector('span').textContent = markerLabel(g,g.target) || Math.round(g.target._d) + ' m'; }
+      m.hidden = !ok; if (ok) { m.style.transform = `translate(${x - 24}px,${y - 24}px)`; m.querySelector('span').textContent = g.dusk ? 'Hang' : markerLabel(g,g.target) || Math.round(g.target._d) + ' m'; }
     } else if (a.pounceTarget && a.state === 'perch') {                // kookaburra: the prey a pounce would go for
       const P = a.pounceTarget, p = this.v.set(P.x, P.y + 0.1, P.z).project(g.camera), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
       const ok = p.z < 1 && x > 20 && x < innerWidth - 20 && y > 70 && y < innerHeight - 60;
@@ -182,7 +201,7 @@ export class HUD {
     if (g.lab.active) { const r = g.lab.result; $('labBar').hidden = false;
       $('labTxt').textContent = r ? `Done: ${r.time}s (${r.hits}/${r.of} rings)${r.medal ? ' · ' + r.medal : ''}` : `Flight Lab · ${g.lab.t.toFixed(1)} s · rings ${g.lab.rings.filter(x => x.done).length}/${g.lab.rings.length} → then ${a.contact === 'top' ? 'perch on the beacon tree' : a.contact === 'water' ? 'land on the water at the beacon' : 'hang on the beacon tree'}`; }
     else $('labBar').hidden = true;
-    this.say(g.tour && (g.autopilot.on || g.tour.ended) ? '' : g.dusk?.hint() || g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
+    this.say(g.tour && (g.autopilot.on || g.tour.ended) ? '' : g.dusk ? g.dusk.hint() : g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
     placeFlightNotice();
     this.updateMarks(true);
     if ((this.mapAcc += 0.1) > 0.25) { this.mapAcc = 0; this.drawMap(); }

@@ -138,7 +138,18 @@ export class CameraRig {
       this.closeUp += (amount - this.closeUp) * (this.reduced ? 1 : damp(13, dt));
       if (this.closeUp < .0001) this.closeUp = 0;
     } else this.zoom = Math.max(0.45, Math.min(4, this.zoom * I.zoom));
-    if ((st === 'fly' || st === 'approach') && !I.looking && this.mode !== 'photo') { this.yawOff *= 1 - damp(1.2, dt); this.pitch += (0.16 - this.pitch) * damp(0.8, dt); }
+    // A one-frame request from the river adventure only. Let the pan
+    // reach its bearing before recentering and lift the sightline to the
+    // gallery roof. Never change the player's steering or chosen zoom.
+    const pan=this.galleryTarget || 0;
+    this.galleryTarget=0;
+    const framingCity=st==='fly' && this.mode==='third' && !this.reduced && !this.touring;
+    this.gallery=framingCity ? THREE.MathUtils.lerp(this.gallery||0,pan,damp(4,dt)) : 0;
+    if(this.gallery<.0001)this.gallery=0;
+    if ((st === 'fly' || st === 'approach') && !I.looking && this.mode !== 'photo') {
+      this.yawOff *= 1 - damp(1.2*(1-.94*pan), dt);
+      this.pitch += (0.16 - this.pitch) * damp(0.8, dt);
+    }
     if (a.watch && st === 'perch' && !I.looking && this.mode === 'third') this.pitch += (0.8 - this.pitch) * damp(0.9, dt);   // a watching kookaburra: the view tips down towards the ground it is watching
     const resting = st === 'perch' || st === 'hang' || st === 'ground' || st === 'climb' || st === 'swim', duck = a.species.id === 'duck';
     // Keep a forward view while walking. Food and the stalking cat
@@ -172,6 +183,7 @@ export class CameraRig {
     // Phase 9: after landing or taking off, ease the framing for 0.7 s instead of jumping to the new distance, height and heading
     if (this.wasRest !== undefined && resting !== this.wasRest && this.pos) this.easeT = 0.7; this.wasRest = resting; this.easeT = Math.max(0, (this.easeT || 0) - dt); const easing = this.easeT > 0;
     let fovT = this.mode === 'first' ? sp.fov + firstPerson[a.species.id][0] : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' && !this.reduced ? Math.min(10, a.speed * 0.5) : 0);
+    if(this.gallery)fovT+=this.gallery*Math.max(0,(cam.aspect<1?85:76)-fovT);
     if (this.nectarView > .001) {
       const framing = Math.max(34, 2 * Math.atan(.22 / cam.aspect) * 180 / Math.PI);
       fovT += (Math.min(framing, fovT) - fovT) * this.nectarView;
@@ -345,6 +357,7 @@ export class CameraRig {
     // Phase 9: never render from an invalid camera (a NaN anywhere draws an empty frame); fall back to the last good view
     if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z) || !Number.isFinite(focus.x + focus.y + focus.z)) { this.fixes = (this.fixes || 0) + 1; this.pos = null; if (this.good) { cam.position.copy(this.good); return; } }
     cam.position.copy(this.pos); cam.lookAt(focus); (this.good ||= new V()).copy(this.pos);
+    if(this.gallery)cam.rotateX(.166*this.gallery);
     if (st === 'fly' && this.mode === 'third' && !this.reduced) cam.rotateZ(-a.roll * (follow ? .08 : .18));
     // fade foliage between the camera and a perched/hanging animal so it stays visible
     const dCam = cam.position.distanceTo(focus);

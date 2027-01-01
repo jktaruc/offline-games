@@ -31,7 +31,7 @@ export class Dusk {
     g.rig.pos = null;
     g.rig.pitch = 0.09;
     g.rig.zoom = 1;
-    const points = routePoints.map(([x, z, h]) => ({ x, z, y: g.env.waterLevel + h }));
+    const points = routePoints.map(([x, z, h, text]) => ({ x, z, y: g.env.waterLevel + h, text }));
     const blooms = g.res.nodes
       .filter((n) => n.kind === 'blossom' && !n.dormant && n.uses > 0)
       .map(
@@ -53,18 +53,18 @@ export class Dusk {
     const steps = [
       {
         id: 'leave',
-        text: 'Fly out with the colony at dusk.',
+        text: 'Steer with the stick or arrow keys. Guide is optional.',
         check: () => a.state === 'fly',
       },
-      { id: 'scent', text: 'Sniff for nectar. Look for the glow in the gums.', check: (f) => f.sensed },
+      { id: 'scent', text: 'Find flowering gums by scent.', check: (f) => f.sensed },
       {
         id: 'nectar',
-        text: 'Hang under a flowering gum and feed on blossom.',
+        text: 'Fly to the blossom. Hang, then feed.',
         check: (f) => f.fedBlossom > 0,
       },
       {
         id: 'carry',
-        text: 'Pollen clings to your fur. Feed in a different gum.',
+        text: 'Carry the pollen to the next gum and feed again.',
         check: (f) => f.pollinated > 0,
         start: () => {
           if (g.lastBlossomTree === this.second.tree) this.second = this.first;
@@ -72,12 +72,12 @@ export class Dusk {
       },
       {
         id: 'bend',
-        text: 'Follow the river around the bend and past the bridges.',
+        text: 'Tree pollinated! Follow the river past the bridges.',
         check: () => this.pass(outbound),
       },
       {
         id: 'city',
-        text: 'Climb above the river for a view of Powerhouse Parramatta.',
+        text: 'Climb to see the white lattice of Powerhouse Parramatta.',
         check: () => {
           if (a.state !== 'fly' || range(a.pos, city) > 69 || a.pos.y < g.env.waterLevel + 14) return false;
           g.hud.toast('Powerhouse Parramatta · The white lattice by the river', 4200);
@@ -86,7 +86,7 @@ export class Dusk {
       },
       {
         id: 'home',
-        text: 'Follow the calls back to the colony. Hang from a branch.',
+        text: 'Turn back upriver. Follow the calls to camp.',
         check: () => {
           if (range(a.pos, CAMP) < CAMP.r && a.state === 'hang') return true;
           this.pass(this.back);
@@ -141,11 +141,14 @@ export class Dusk {
     if (rig.reduced || rig.mode !== 'third' || this.g.t < this.manualUntil || a.state !== 'fly') return;
     const dist = range(a.pos, this.city);
     if (this.step !== 'city' || dist > 170) return;
-    const bearing = Math.atan2(a.pos.x - 1008, a.pos.z - 209) - rig.chase;
+    // Aim between the upstream corner and the gallery centre, leaving
+    // a strip of river visible beside the lattice.
+    const bearing = Math.atan2(a.pos.x - 1003, a.pos.z - 199) - rig.chase;
     const angle = Math.atan2(Math.sin(bearing), Math.cos(bearing));
     // Ease into the reveal as the bend opens. Take the shortest arc,
     // including when the player passes directly across the bearing.
-    const u = Math.min(1, (170 - dist) / 42);
+    const u = Math.min(1, (170 - dist) / 44);
+    rig.galleryTarget = u*u*(3-2*u);
     const delta = Math.atan2(Math.sin(angle - rig.yawOff), Math.cos(angle - rig.yawOff));
     const turn = delta * (1 - Math.exp(-dt * 5)) * u * u * (3 - 2 * u);
     rig.yawOff += Math.max(-dt * 1.05, Math.min(dt * 1.05, turn));
@@ -169,25 +172,70 @@ export class Dusk {
     if (!this.assist || a.state !== 'fly' || !p) return;
     const turn = Math.atan2(a.pos.x - p.x, a.pos.z - p.z) - a.yaw;
     I.x = clamp(-Math.atan2(Math.sin(turn), Math.cos(turn)) * 1.55);
-    const high = p.y + (this.site ? Math.min(12, range(a.pos, p) * 0.2) : 0);
+    const high = this.altitude(p, range(a.pos, p));
     I.y = clamp((high - a.pos.y - a.vy * 0.6) * 0.26);
     I.flap = a.pos.y < high + 0.6;
+  }
+  altitude(p, d) {
+    // Arrive above the canopy, dropping towards the chosen branch.
+    return p.y + (this.site ? Math.min(12, d * .2) : 0);
+  }
+  objective() {
+    const { animal: a, story } = this.g;
+    if (a.state === 'hang' && a.feedT && this.g.feeding?.kind === 'blossom')
+      return this.step === 'carry' ? 'Drinking nectar. Pollen brushes onto the flower.' :
+        'Drinking nectar. Pollen sticks to your fur.';
+    if (a.state === 'hang' && a.site?.tree === this.site?.tree) {
+      if (this.step === 'nectar') return 'Feed on the flowers to collect pollen.';
+      if (this.step === 'carry') return 'Feed again to pollinate this gum.';
+    }
+    if (this.step === 'bend' && this.outbound.length < 11)
+      return this.outbound[0]?.text || story.step.text;
+    if (this.step === 'home') {
+      if (this.site) return 'Hang from a branch at camp.';
+      if (this.back.length <= 2) return 'Listen for the colony among the gums.';
+      if (this.back.length <= 5) return 'Follow the river back to the park.';
+    }
+    return story.step.text;
+  }
+  // The steering arrow belongs to the animal, even when looking sideways.
+  // Give players time to level out after a climb. Different thresholds for
+  // entering and leaving a climb keep the prompt stable between wingbeats.
+  course(p) {
+    const a = this.g.animal;
+    const d = range(a.pos, p);
+    const turn = a.yaw - Math.atan2(a.pos.x - p.x, a.pos.z - p.z);
+    const bearing = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const angle = Math.round(Math.abs(bearing) * 36 / Math.PI) * 5;
+    const steer = angle < 10 ? 'Ahead' : (bearing < 0 ? 'Left ' : 'Right ') + angle + '°';
+    const height = this.altitude(p, d) - a.pos.y - a.vy * .6;
+    const climb = height > (this.lift === 'Climb' ? 0 : 4);
+    const descend = height < (this.lift === 'Descend' ? -3 : -10);
+    this.lift = climb ? 'Climb' : descend ? 'Descend' : 'Glide';
+    const cue = this.assist ? 'Guide' : steer + ' · ' + this.lift;
+    return { bearing, label: cue + ' · ' + Math.round(d) + ' m' };
   }
   hint() {
     const g = this.g,
       a = g.animal;
-    if (a.state === 'approach') return 'Fold your wings and reach for the branch';
-    if (a.feedT) return 'Drinking nectar…';
-    if (a.state === 'ground') return 'Hold Take off to get back in the air';
+    if (a.state === 'approach') return a.approachTarget?.kind === 'ground' ? 'Landing…' : 'Reaching for the branch…';
+    if (a.feedT) return g.feeding?.kind === 'blossom' ? '' : 'Feeding…';
+    if (a.state === 'ground') return 'Hold Take off or Space to fly again';
+    if (a.state === 'climb') return a.climb.h < 2.2 ? 'Push up to climb the trunk' : 'Hold Let go or Space to fly';
     if (a.state === 'hang')
       return g.food?.kind === 'blossom' && this.site && g.lastBlossomTree !== a.site.tree
-        ? 'Tap Feed on blossom'
-        : this.step === 'leave' && !this.assist ? 'Hold Let go to fly · Tap Guide for help' : 'Hold Let go to fly';
-    if (this.step === 'scent') return 'Tap Sniff to catch the scent';
-    if (this.landing())
-      return this.step === 'home' ? 'Tap Hang to settle at home' : 'Tap Hang to reach the flowers';
-    if (this.step === 'city' && a.pos.y < g.env.waterLevel + 14) return 'Hold Flap and push up to climb';
-    return this.assist ? 'Steer to take over' : 'Hold Flap to climb · Guide helps you steer';
+        ? 'Tap Feed on blossom or press E'
+        : 'Hold Let go or Space to fly';
+    if (this.step === 'scent') return 'Tap Sniff or press F';
+    if (this.landing()) return 'Tap Hang or press E';
+    if (this.assist) return 'Steer to take over';
+    const lift = this.lift;
+    // Once through the first approach, let the course strip lead. Bring
+    // back the control reminder if the player flies too low or too high.
+    if (this.step !== 'nectar' && lift !== 'Descend' && a.pos.y > g.env.waterLevel + 14) return '';
+    if (lift === 'Climb') return 'Hold Flap or Space and steer up';
+    if (lift === 'Descend') return 'Release Flap and steer down';
+    return 'Release Flap or Space to glide';
   }
 }
 
