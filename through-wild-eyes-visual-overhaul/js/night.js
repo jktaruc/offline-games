@@ -1,6 +1,6 @@
-import { NightFamily } from './night-family.js?v=4279b63b9d';
+import { NightFamily } from './night-family.js?v=560845cd25';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { routePoints } from './riverfront-data.js?v=4279b63b9d';
+import { routePoints } from './riverfront-data.js?v=560845cd25';
 
 // Distance to the *line*, not the next waypoint. Route targets disappear
 // well before they are reached, particularly on the inside of a turn.

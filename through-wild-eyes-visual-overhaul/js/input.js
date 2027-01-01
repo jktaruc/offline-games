@@ -202,6 +202,12 @@ export class Input {
       ['bPhoto', 'photo'],
     ]) {
       const el = $(id);
+      // WebKit can focus Feed on a tap. Its disappearance at takeoff
+      // would then emit blur and cancel a new, unrelated Flap contact.
+      // Prevent pointer focus on transient actions only. Leave their click,
+      // keyboard focus and the shared blur/cancellation path intact.
+      if (el && (id === 'bLand' || id === 'bAlt'))
+        el.addEventListener('mousedown', e => { if (e.button === 0) e.preventDefault(); });
       if (el)
         el.addEventListener('click', (e) => {
           e.preventDefault();
