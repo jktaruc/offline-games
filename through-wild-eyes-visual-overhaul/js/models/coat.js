@@ -418,7 +418,13 @@ function animalMaterial(scene) {
           *(.24+.76*skyLight)*(.05+.95*edge)*(1.-.84*membrane);
         // Keep reflected moonlight on the flying player. Normal incidence
         // alone loses the outline of a stretched, nearly planar membrane.
-        float moon=moonRim*smoothstep(.28,1.55,skyPhase);
+        // A broad, cool sky bounce close to the lens. Keep warm ruff
+        // pigment, deep folds and a dark muzzle. Ambient colony sprites
+        // and distant silhouettes do not get the close-up exposure.
+        float local=(1.-smoothstep(1.35,4.5,length(v)))*smoothstep(.72,1.65,skyPhase);
+        float facing=max(0.,dot(N,normalize(vec3(-.44,.54,.8))));
+        result+=local*(.21+.79*facing)*(base*vec3(.20,.207,.231)+vec3(.009,.012,.019))*(1.-.65*membrane);
+        float moon=max(moonRim,.47*local)*smoothstep(.28,1.55,skyPhase);
         if(moon>0.){
           float rim=.012+edge*edge*(.38+.62*skyLight);
           if(membrane>.5){

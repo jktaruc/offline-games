@@ -96,3 +96,43 @@ test('A chosen family stays in sight on the feeding route, a flock shot follows 
   assert.equal(lens.shot.label,'Leaving the flock');
   assert.equal(lens.shot.subject,lead.model.root);
 });
+
+test('The side card and portrait tray leave a clear optical centre, including after rotation',async()=>{
+  const {frameRoom}=await import('../js/wild-lens.js');
+  const {g,lens,bird}=fixture();
+  g.rig.reduced=true;
+  lens.open();
+  for(const [w,h,bottom,side,top] of [[844,390,78,324,0],[390,844,126,0,242],[568,320,88,232,0]]){
+    const cam=g.camera;
+    cam.aspect=w/h;
+    cam.updateProjectionMatrix();
+    const old=cam.projectionMatrix.clone();
+    const room=frameRoom(w,h,bottom,side,top);
+    lens.room=()=>room;
+    lens.begin(.04);
+    cam.updateMatrixWorld();
+    const projected=bird.point.clone().project(cam);
+    assert.ok(Math.abs(projected.x-room.x)<1e-6 && Math.abs(projected.y-room.y)<1e-6);
+    for(const dx of [-1,1])for(const dy of [-1,1]){
+      const edge=new Vector3(dx*bird.radius,dy*bird.radius,0).applyQuaternion(cam.quaternion).add(bird.point).project(cam);
+      assert.ok((edge.x+1)*w/2>=side && edge.x<=1);
+      assert.ok((1-edge.y)*h/2>=top && (1-edge.y)*h/2<=h-bottom);
+    }
+    lens.end();
+    assert.ok(old.equals(cam.projectionMatrix));
+  }
+});
+
+test('Hanging pair stays anchored to flexing wood while the view leaves the simulation alone',()=>{
+  const {g,bird,lens}=fixture();
+  bird.subject.position.set(5,2.18,3);
+  g.foxLife={play:{focus:bird}};
+  const original=bird.point.clone();
+  lens.open();
+  lens.begin(.03);
+  assert.equal(lens.support.y,2.18);
+  assert.ok(g.W.vegetation.flow.barkView.value.x<-.14);
+  assert.ok(lens.focus.y<lens.support.y);
+  lens.end();
+  assert.ok(bird.point.equals(original));
+});

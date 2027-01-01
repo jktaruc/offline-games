@@ -568,6 +568,32 @@ body.nearWildlife #lensBar{display:flex;align-items:center;gap:10px;position:fix
   #signalActions{grid-template-columns:repeat(3,minmax(0,1fr))}
   #signalHint{margin:5px 0}
 }
+/* Keep both hands free to use the tray without covering the animals.
+   No transformed ancestor: the two disclosures dock to the viewport. */
+body.nearWildlife #lensBar{transform:none;inset-inline:0;margin-inline:auto;gap:7px;
+  max-width:calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+#lensNotes,#signalPanel{position:fixed;top:max(10px,env(safe-area-inset-top));bottom:auto;
+  max-height:32vh;overscroll-behavior:contain;scroll-padding:10px}
+#lensNotes{padding:12px 15px}
+#lensNotes p{margin-top:5px}
+#lensNotes strong{font-size:calc(19px * var(--ts,1))}
+@media(orientation:landscape) and (min-width:490px){
+  #lensSignal{position:static;transform:none;order:3;padding:6px 12px;flex-shrink:0}
+  #lensNotes,#signalPanel{left:max(10px,env(safe-area-inset-left));transform:none;
+    width:min(335px,36vw);max-height:calc(100vh - 106px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  #signalActions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #signalPanel button{padding:4px;gap:4px}
+  #signalActions button svg{flex-shrink:1}
+}
+@media(max-width:665px) and (orientation:landscape){
+  #lensBar #lensSignal svg,#signalActions button svg{display:none}
+  #lensNotes,#signalPanel{width:39vw;padding:9px}
+  #lensName{font-size:calc(15px * var(--ts,1))}
+  #signalActions{grid-template-columns:1fr}
+}
+@media(max-height:380px) and (orientation:portrait){
+  #lensNotes,#signalPanel{max-height:28vh}
+}
 /* Documentary playback */
 #ldVoice{display:flex;justify-content:center;gap:8px;align-items:center;min-height:44px;color:#dcf2ed}
 #ldNarration{width:21px;height:21px;accent-color:var(--mint)}

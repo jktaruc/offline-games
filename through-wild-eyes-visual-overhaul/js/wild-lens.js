@@ -11,6 +11,14 @@ const {sin,cos,exp,max,min}=Math;
 const seated=a=>!a.hop && !a.walk && ['perch','hang','ground'].includes(a.state);
 const key=s=>s.key ?? s.subject;
 
+// The blocked region may change when the player rotates, increases type
+// size or opens a disclosure. Shift the optical centre, never the animals.
+// Fractions are measured against the full viewport, with y positive up.
+export function frameRoom(w,h,bottom,side,top) {
+  const width=max(.2,1-side/w),height=max(.2,1-(bottom+top)/h);
+  return {x:side/w,y:(bottom-top)/h,scale:min(1,w/h)/min(height,width*w/h)};
+}
+
 export class WildLens {
   constructor(g,ui) {
     this.g=g;
@@ -24,6 +32,9 @@ export class WildLens {
     this.focus=new V();
     this.axis=new V();
     this.eye=new V();
+    this.grip=new V();
+    this.bearing=new V();
+    this.shiftX=this.shiftY=0;
     this.priorEye=new V();
     this.priorTurn=new Quaternion();
     this.fade=new Vector4();
@@ -263,6 +274,7 @@ export class WildLens {
   open(s=this.options[0]) {
     if(!s || !this.canWatch())return;
     this.g.communication?.cancel();
+    this.layout=null;
     this.active=true;
     this.shot=s;
     this.selected=key(s);
@@ -296,6 +308,52 @@ export class WildLens {
     if(this.active && (Math.abs(I.x)>.08 || Math.abs(I.y)>.08 || I.flap || I.ascend ||
         I.descend || I.lookX || I.lookY || I.zoom!==1))this.close();
   }
+  room() {
+    const bar=this.ui?.bar;
+    if(!bar)return {x:0,y:0,scale:1};
+    const panel=this.expanded ? this.ui.notes : this.signals?.expanded ? this.signals.panel : null;
+    const w=innerWidth,h=innerHeight;
+    const label=this.ui.title.textContent;
+    const size=document.documentElement.style.getPropertyValue('--ts');
+    if(this.layout && this.w===w && this.h===h && this.panel===panel &&
+      this.label===label && size===this.size && this.button===this.signals?.open.hidden)return this.layout;
+    this.w=w;this.h=h;this.panel=panel;this.label=label;this.size=size;this.button=this.signals?.open.hidden;
+    const rect=panel?.getBoundingClientRect();
+    const docked=w>=490 && w>h;
+    const bottom=h-bar.getBoundingClientRect().top+6+(!docked && this.button===false ? 52:0);
+    return this.layout=frameRoom(w,h,bottom,docked && rect?rect.right+10:0,!docked && rect?rect.bottom+8:0);
+  }
+  // Keep the joint line visible through a tuck or a turn. A small
+  // three-quarter angle separates the two bills during an exchange.
+  compose(s) {
+    const g=this.g,birds=g.birdLife,fox=g.foxLife;
+    this.support=null;
+    let radius=s.radius;
+    if(s===birds?.focus && birds.actors?.length===2 && birds.actors.every(seated)){
+      const [a,b]=birds.actors;
+      const gap=a.pos.distanceTo(b.pos);
+      if(gap<.65){
+        this.grip.lerpVectors(a.model.root.position,b.model.root.position,.5);
+        this.bearing.subVectors(b.pos,a.pos);
+        const dx=this.bearing.x;
+        this.bearing.set(this.bearing.z,0,-dx).normalize();
+        if(this.bearing.dot(this.eye)<0)this.bearing.negate();
+        this.bearing.y=.16;
+        this.eye.lerp(this.bearing,.42).normalize();
+        this.focus.lerp(this.grip,.22);
+        this.focus.y+=.22*.16;
+        radius=max(radius,.254+.12*gap);
+        if(a.state==='perch' && b.state==='perch')this.support=this.grip;
+      }
+    }else if(s===fox?.play?.focus || s===fox?.nest?.focus || s===fox?.nectar?.focus){
+      this.support=this.grip.copy(s.subject.position);
+      const pup=s===fox.nest?.focus;
+      this.focus.y=this.grip.y-(pup ? .187 : .158);
+      if(s===fox.nectar?.focus)this.focus.y=this.grip.y-.20;
+      radius=max(radius,pup ? .222 : .233);
+    }
+    return radius;
+  }
   begin(dt) {
     if(!this.active)return;
     if(!this.canWatch())return this.close();
@@ -307,17 +365,22 @@ export class WildLens {
     const target=s.direction;
     if(target && target.lengthSq()>.00001)this.eye.copy(target).normalize();
     else this.eye.subVectors(g.animal.pos,s.point).setY(.17).normalize();
+    if(!instant && tight)this.focus.lerp(s.point,1-exp(-15*dt));
+    else this.focus.copy(s.point);
+    const radius=this.compose(s);
+    const room=this.room();
+    const ease=instant || this.expanded || this.signals?.expanded ? 1 : 1-exp(-13*dt);
+    this.shiftX=MathUtils.lerp(this.shiftX,room.x,ease);
+    this.shiftY=MathUtils.lerp(this.shiftY,room.y,ease);
     // Track translation directly in flight. Ease lens distance and bearing
     // independently so a dive or turn never leaves the subject behind.
     const follow=instant ? 1 : 1-exp(-5*dt);
     if(this.fresh || this.axis.dot(this.eye)<-.98)this.axis.copy(this.eye);
     else this.axis.lerp(this.eye,follow).normalize();
-    if(!instant && tight)this.focus.lerp(s.point,1-exp(-15*dt));
-    else this.focus.copy(s.point);
-    const push=reduced?0:.115*(1-MathUtils.smoothstep(this.elapsed,0,3.5));
-    const distance=s.radius*(1.11+push)/(Math.tan(fov*Math.PI/360)*min(1,cam.aspect));
+    const push=reduced?0:.069*(1-MathUtils.smoothstep(this.elapsed,0,2.7));
+    const distance=radius*(1.06+push)*room.scale/(Math.tan(fov*Math.PI/360)*min(1,cam.aspect));
     this.range=instant?distance:MathUtils.lerp(this.range,distance,follow);
-    this.range=max(this.range,distance*.88);
+    this.range=max(this.range,distance*.97);
     this.eye.copy(this.focus).addScaledVector(this.axis,this.range);
     const x=this.eye.x,z=this.eye.z;
     const floor=env.overWater(x,z)?env.waterLevel:env.floor(x,z);
@@ -332,13 +395,17 @@ export class WildLens {
     if(this.bark) {
       this.height=this.bark.x;
       this.width=this.bark.y;
-      this.bark.set(0,min(.73,max(.17,s.radius)));
+      const lift=this.support ? this.focus.y-this.support.y : 0;
+      this.bark.set(lift,min(this.support ? .294 : .73,max(.17,radius)));
     }
-    wind.fade.value.set((x+this.focus.x)*.5,(this.eye.y+this.focus.y)*.5,(z+this.focus.z)*.5,max(2.4,this.range*.86));
+    wind.fade.value.set((x+this.focus.x)*.5,(this.eye.y+this.focus.y)*.5,(z+this.focus.z)*.5,max(1.18,this.range*1.16));
     cam.position.copy(this.eye);
     cam.lookAt(this.focus);
     cam.fov=fov;
     cam.updateProjectionMatrix();
+    cam.projectionMatrix.elements[8]-=this.shiftX;
+    cam.projectionMatrix.elements[9]-=this.shiftY;
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     return this;
   }
   end() {

@@ -1,5 +1,5 @@
-// Reuse the High/Ultra ambient occlusion depth. No second world render,
-// depth allocation, or screen pass while flying or on the mobile presets.
+// Use the park render's depth for wildlife shots on High. The normal
+// flight path needs no lens pass. Photo can also use the AO depth on Ultra.
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 function createLens() {
@@ -67,15 +67,28 @@ function createLens() {
   };
 }
 
+// The compositor alternates its read and write targets. Attach sampleable
+// depth in place of the default depth renderbuffer before the first render.
+export function prepareLensDepth(world) {
+  const c=world.composer;
+  if(!c || world.presetName!=='high')return;
+  for(const target of [c.readBuffer,c.writeBuffer]){
+    target.depthTexture ??= new T.DepthTexture(target.width,target.height);
+  }
+}
+
 // Install before output conversion for this exposure only. Returning to
 // full view, exiting Photo or capturing a different species leaves no pass.
-export function renderPortrait(world,rig,dt) {
+export function renderPortrait(world,rig,dt,shot=null) {
   const composer=world.composer, ao=world.aoPass;
-  const strength=T.MathUtils.smoothstep(rig.closeUp||0,.18,.96);
-  if (!strength || rig.mode!=='photo' || !rig.headPoint ||
-      !composer || !ao?.enabled || !ao.depthTexture?.isDepthTexture) return world.render(dt);
+  const live=shot && world.presetName==='high' && !ao?.enabled;
+  const subject=live ? shot.focus : rig.mode==='photo' && rig.headPoint;
+  const depth=live ? composer?.readBuffer.depthTexture : ao?.enabled && ao.depthTexture;
+  const strength=live ? 1-T.MathUtils.smoothstep(world.camera.position.distanceTo(subject),1.8,4.2)
+    : T.MathUtils.smoothstep(rig.closeUp||0,.18,.96);
+  if (!strength || !subject || !composer || !depth?.isDepthTexture) return world.render(dt);
   const lens=rig.portraitLens ||= createLens();
-  lens.focus(ao.depthTexture,world.camera,rig.headPoint,strength);
+  lens.focus(depth,world.camera,subject,strength);
   composer.insertPass(lens,composer.passes.length-1);
   try {world.render(dt);}
   finally {composer.removePass(lens);}

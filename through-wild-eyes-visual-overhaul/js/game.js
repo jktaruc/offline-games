@@ -11,7 +11,7 @@ import {WildSkies} from './wild-skies.js?v=776d81f730';
 import {OnePark} from './wild-park.js?v=776d81f730';
 import {WildInstincts} from './wild-instincts.js?v=776d81f730';
 import {parkSeed} from './wild-park-habitat.js?v=776d81f730';
-import {renderPortrait} from './ronin-wildlife/portrait-lens.js?v=776d81f730';
+import {prepareLensDepth,renderPortrait} from './ronin-wildlife/portrait-lens.js?v=776d81f730';
 import {dangerAt, disturbance} from './wild-scout.js?v=776d81f730';
 import {Growing} from './wild-growth.js?v=776d81f730';
 import {Encounters} from './wild-encounters.js?v=776d81f730';
@@ -116,6 +116,7 @@ export class Game {
     }
     canopy(W); this.riverfront = addRiverfront(W);                          // Phase 10: the map continues down the river to the city (before the world reads W.H)
     W.vegetation = woodland(W);
+    prepareLensDepth(W);
     if (this.presetName === 'high') softenFlightEdges(W);
     this.scene = W.scene; this.camera = W.camera; this.renderer = W.renderer; this.pr = W.pr;
     UI.status('Placing wildlife…');
@@ -178,7 +179,7 @@ export class Game {
     this.communication = new Communication(this);
     this.birdLife = new BirdLife(this);
     this.foxLife = new FoxLife(this);
-    this.lens = new WildLens(this,{identity:$('lensName'), header:$('lensHeader'), notes:$('lensNotes'),
+    this.lens = new WildLens(this,{bar:$('lensBar'), identity:$('lensName'), header:$('lensHeader'), notes:$('lensNotes'),
       watch:$('bWild'), title:$('lensTitle'),
       next:$('lensNext'), back:$('lensBack'), iris:$('lensIris')});
     this.setSpecies(PLAYABLE.includes(this.save.current) ? this.save.current : PLAYABLE[0], { quiet: true });
@@ -1030,6 +1031,9 @@ export class Game {
     const replay = this.tour?.replay, root = a.model.root;
     cover.follow(focus, replay ? root.rotation.y : a.yaw, a.species.size, root.scale.x,
       replay || shot ? 0 : a.speed, !shot && !replay && a.state === 'swim', height, !shot && !replay && a.state === 'fly');
+    // Use the weight-bearing wood as the origin for bark occlusion.
+    // The lens target is above the perch or below the roost.
+    if (shot?.support) cover.flow.contact.value.y = shot.support.y;
     cover.flow.shadeBirds?.(this.birdLife?.actors);
     cover.flow.pressGrass?.(this,dt,shot);
     this.natureSound?.update(focus,height);
@@ -1049,7 +1053,7 @@ export class Game {
     if (this.presetName === 'high' && this.W.aoPass)
       this.W.aoPass.enabled = !shot && (!!this.photo || (a.state !== 'fly' && a.state !== 'approach'));
     this.prepareHigh?.();
-    if(this.photo) renderPortrait(this.W,this.rig,dt);
+    if(this.photo || shot) renderPortrait(this.W,this.rig,dt,shot);
     else this.W.render(dt);
   }
   // wind: the setting's base, plus storm gusts (they drift a flying animal and bend the trees)
