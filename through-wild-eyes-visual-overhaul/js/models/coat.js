@@ -152,7 +152,9 @@ function animalMaterial(scene) {
         vec2 d=coord*1254.-vec2(875.,1047.);
         st.y=mix((1008.+.22*d.y)/1254.,st.y,smoothstep(520.,1050.,dot(d,d)));
       }
-      vec3 photo=texture2D(atlas,st).rgb;
+      // Unmapped parts (e.g. claws) have no valid texture coordinates.
+      // Sampling them can turn even a zero-weight mix black in WebKit.
+      vec3 photo=info.x > 0. ? texture2D(atlas,st).rgb : paint;
       if(crown.z>0.) photo=mix(photo,texture2D(atlas,crown.xy).rgb,crown.z*.91);
       float useMap=ready*min(1.,info.x);
       vec3 base=mix(paint,photo*photo, useMap)*info.y;

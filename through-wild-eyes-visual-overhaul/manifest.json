@@ -1,5 +1,5 @@
 {
- "build": "947d814cb0",
+ "build": "a6af12d3a2",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -12,6 +12,11 @@
   "js/dusk.js",
   "js/dynamic.js",
   "js/ecology.js",
+  "js/film-bats.js",
+  "js/film-birds.js",
+  "js/film-park.js",
+  "js/film-river.js",
+  "js/film-scenes.js",
   "js/game.js",
   "js/habitat-contact.js",
   "js/high-view.js",

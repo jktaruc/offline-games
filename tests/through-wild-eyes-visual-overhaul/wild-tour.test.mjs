@@ -100,3 +100,71 @@ for(const sp of ['cockatoo','flyingfox']){
     assert.ok(!g.pair.members);
   });
 }
+
+for (const sp of ['cockatoo','flyingfox']) {
+  test(sp+' · close-ups move on film time, rewind and return the exact camera and cast',()=>{
+    const g=start(sp), t=g.tour, shots=t.scenes, cam=g.camera;
+    const capture=()=>[...cam.position.toArray(),...cam.quaternion.toArray(),cam.fov,
+      ...shots.actors.map(m=>m.root.visible),...g.animal.pos.toArray(),g.animal.state,g.clock.h];
+    const sample=()=>{
+      const before=capture();
+      const view=shots.begin();
+      assert.ok(view,'missing insert at '+t.time);
+      assert.equal(view.stage.root.parent,g.scene);
+      assert.ok(view.actors.every(m=>!m.root.visible));
+      if (view.kind==='pup') {
+        // At the original centre of camp, the Low foliage obscured the
+        // entire frame. Keep this close camera in a gap in the canopy.
+        const {x,z}=view.stage.root.position;
+        assert.equal(g.env.branches.treesNear(x,z,12).length,0);
+        assert.ok(view.stage.root.getObjectByName('Flying-fox pup').visible);
+      }
+      if (view.kind==='skim') {
+        const water=view.stage.root.getObjectByName('Belly dip wake');
+        assert.ok(water.visible && Math.abs(water.material.uniforms.flight.value)<1e-6);
+        assert.ok(view.stage.root.getObjectByName('River spray').count>0);
+      }
+      const pose=[];
+      view.stage.root.updateMatrixWorld(true);
+      view.stage.root.traverseVisible(o=>pose.push(...o.matrixWorld.elements));
+      assert.ok(pose.length>16 && pose.every(Number.isFinite));
+      assert.ok(cam.position.toArray().every(Number.isFinite));
+      const result={kind:view.kind,pose,eye:cam.position.toArray()};
+      view.end();
+      assert.deepEqual(capture(),before);
+      return result;
+    };
+    const part=sp==='cockatoo'?6:4;
+    t.seek(part);
+    assert.equal(t.time,part*30);
+    assert.equal(t.chapter,part);
+    assert.equal(t.displayed,t.film.day[part][0]);
+    assert.ok(!t.ready);
+    t.time+=12;
+    t.tick(0);
+    t.record();
+    const first=sample();
+    assert.equal(first.kind,sp==='cockatoo'?'preen':'skim');
+    t.time+=10;
+    t.tick(0);
+    t.record();
+    const second=sample();
+    assert.notDeepEqual(second.pose,first.pose);
+    assert.equal(second.kind,sp==='cockatoo'?'preen':'lick');
+    t.beginReplay();
+    assert.equal(t.displayed,t.film.day[part][1]);
+    assert.deepEqual(sample(),first);
+    t.live();
+    assert.deepEqual(sample(),second);
+    t.seek(9);
+    assert.equal(t.track.frames.length,1);
+    assert.equal(sample().kind,sp==='cockatoo'?'nest':'pup');
+    g.rig.set('third');
+    assert.equal(shots.begin(),undefined);
+    g.setAutopilot(false);
+    assert.equal(shots.begin(),undefined);
+    t.dispose();
+    assert.equal(shots.sets.size,0);
+    assert.equal(document.getElementById('tScenes').onchange,null);
+  });
+}

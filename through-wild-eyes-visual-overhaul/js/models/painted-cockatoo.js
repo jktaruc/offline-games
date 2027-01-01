@@ -1,9 +1,9 @@
-import { Wingbeat } from '../ronin-wildlife/flight.js?v=947d814cb0';
-import { digits } from '../ronin-wildlife/grip.js?v=947d814cb0';
-import { coverts, foldHand, foldParrot, attention } from '../ronin-wildlife/anatomy.js?v=947d814cb0';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=947d814cb0';
+import { Wingbeat } from '../ronin-wildlife/flight.js?v=a6af12d3a2';
+import { digits } from '../ronin-wildlife/grip.js?v=a6af12d3a2';
+import { coverts, foldHand, foldParrot, attention } from '../ronin-wildlife/anatomy.js?v=a6af12d3a2';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=a6af12d3a2';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=947d814cb0';
+import { wildlifeMesh } from './coat.js?v=a6af12d3a2';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -713,15 +713,18 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
   let alarm = 0, voice = 0, downwash = 0, tailLoad = 0;
   function pose(dt, t, rest, flap, flare, bank, pitch, first, grounded = false, calling = 0, state = {}) {
     root.visible = !first;
+    // A documentary close-up can be sought or replayed in any order.
+    // Its facial cues and foot lift are already eased on the film clock.
+    const film = state.film;
     if (rest && flying) touchdown = 0;
     flying = !rest;
-    touchdown += dt;
+    touchdown = film ? 2 : touchdown + dt;
     // Two short impulses, first the feet take the weight, then the head
     // settles. The final brake strokes outlast the first contact.
     const compression = rest ? 30*touchdown*Math.exp(-11*touchdown) : 0;
     const loading = state.hop || 0;
     const grasp = !grounded && rest && !loading ? state.handle || 0 : 0;
-    handle = T.MathUtils.damp(handle,grasp,grasp>handle ? 13 : 18,dt);
+    handle = film ? grasp : T.MathUtils.damp(handle,grasp,grasp>handle ? 13 : 18,dt);
     if (handle<.001) handle=0;
     tuck = T.MathUtils.clamp(tuck + (rest ? T.MathUtils.clamp(touchdown-.064,0,dt)*2.96 : -4.6*dt), 0, 1);
     brake = T.MathUtils.damp(brake, rest ? 0 : flare, rest ? 14 : 9, dt);
@@ -758,12 +761,12 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
       0.33 * bank + a * nod * 0.38,
       "YXZ",
     );
-    const f = scan(state.dt === dt && state.time === t ? state : {...state,dt,time:t});
+    const f = film || scan(state.dt === dt && state.time === t ? state : {...state,dt,time:t});
     // A lookout gives a partial lift when it orients to a sound. Strong
     // displays follow calls. Keep the crown swept back while feeding.
     const turn = rest && !state.feed ? (state.look || 0) : 0;
     orient = T.MathUtils.damp(orient, T.MathUtils.clamp(turn,-1,1), 8, dt);
-    const watch = (1-walking)*(1-forage)*(1-f.groom)*(1-f.resting);
+    const watch = (1-walking)*(1-(film ? film.dip : forage))*(1-f.groom)*(1-f.resting);
     // Straighten a settled adult's neck above the shoulders. Yield fully
     // to bracing, handling a nut, reaching for food or springing off.
     if (!young) head.position.y += .011*a*watch*(1-handle)*(1-loading)*(1-(state.brace?.weight || 0));
@@ -783,7 +786,7 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
     display = T.MathUtils.damp(display, target, target > display ? 10 : 4, dt);
     if (Math.abs(display - target) < .001) display = target;
     const lastCrest = crest;
-    crest = a * Math.max(alert, display);
+    crest = film ? film.crest : a * Math.max(alert, display);
     // The visual call counter runs for 1.25 seconds. The screech in
     // sound.js lasts only .55 seconds. Close the gape before the crest
     // settles, without changing the counter or playing another sound.
@@ -797,7 +800,7 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
     const gust = wind*(.68*sin(t*4.8+.43*sin(t*1.9))+.32*sin(t*8.1));
     downwash = T.MathUtils.damp(downwash,air*(.49*gust+.23*wing.rush-.31*wet),15-6*wet,dt);
     tailLoad = T.MathUtils.damp(tailLoad,downwash,9-3*wet,dt);
-    const lag = T.MathUtils.clamp((crest-lastCrest)/Math.max(.001,dt),-4,4);
+    const lag = film ? 0 : T.MathUtils.clamp((crest-lastCrest)/Math.max(.001,dt),-4,4);
     flex = T.MathUtils.damp(flex,.048*lag+.069*wind*crest*sin(15*t+sin(8*t))*(1-.65*wet),18,dt);
     if(Math.abs(flex)<.0001) flex=0;
     fold(crest,flex);
@@ -807,11 +810,11 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
     head.rotation.x += .15*display+.09*voice;
     head.position.z += .009 * a * display;
     // Take the breast and neck forward together while toes retain purchase.
-    forage = T.MathUtils.damp(forage, rest && state.feed ? 1 : 0, 7, dt);
+    forage = film ? film.dip : T.MathUtils.damp(forage, rest && state.feed ? 1 : 0, 7, dt);
     const lean = a * forage * (grounded ? 1 : .55);
     // Lower the whole leading edge of the chest for ground foraging.
     // The neck travels with it and the pelvis remains above the feet.
-    const peck = grounded ? lean * (.95 + .05 * sin(t*10)) : 0;
+    const peck = grounded ? lean * (film ? 1 : .95 + .05 * sin(t*10)) : 0;
     body.position.y -= .033 * peck;
     body.rotation.x -= .64 * peck;
     head.position.y -= .157 * peck;
@@ -977,8 +980,8 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
     if (!companion) rectrices.morphTargetInfluences[1] = Math.min(1,fan+.41*f.stretch+.37*loading+.26*compression+.26*settling*a);
     tail.rotation.x -= .2 * f.stretch;
     for (const { arm, hand, s } of wings) {
-      const spread = opening + s*.114*opening*(1-opening);
-      const up = .44*loading*sin(2*PI*phase+.4);
+      const spread = film && s < 0 ? Math.max(opening, film.lift) : opening + s*.114*opening*(1-opening);
+      const up = film && s < 0 ? .73*film.lift : .44*loading*sin(2*PI*phase+.4);
       // The inside hand folds sooner and sweeps farther through the turn.
       // Tuck both wrists and narrow the tail as the dive gathers speed.
       const outside = s * air * (.55*bank + .45*wing.steer);

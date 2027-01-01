@@ -33,6 +33,24 @@
       click('tPilot');tick(2);assert(!g.autopilot.on,'manual');
       assert(tour.flock.members.every(m=>!m.a.model.root.parent),'tour companions retained');
       click('tPilot');tick(2);assert(g.autopilot.on,'resume');
+      const chapters=$('tScenes');
+      assert(chapters.options.length===12 && !chapters.hidden,'chapter picker');
+      function jump(part,kind) {
+        chapters.value=String(part);
+        chapters.dispatchEvent(new Event('change'));
+        frame();
+        assert(tour.chapter===part && tour.displayed===tour.film.day[part][0],'seek to '+part);
+        assert(!tour.ready && $('tReplay').disabled,'replay crossed a jump');
+        const before=g.camera.position.clone(), shot=tour.scenes.begin();
+        assert(shot?.kind===kind,'expected shot '+kind);
+        assert(shot.stage.root.parent===g.scene && !g.animal.model.root.visible,'on-screen cast');
+        shot.end();
+        assert(g.camera.position.equals(before) && g.animal.model.root.visible,'restore flight');
+      }
+      if(sp==='cockatoo') { jump(2,'graze'); jump(6,'preen'); jump(9,'nest'); }
+      else { jump(4,'skim'); jump(9,'pup'); jump(10,'reunion'); }
+      chapters.value='0'; chapters.dispatchEvent(new Event('change')); frame();
+      assert(tour.chapter===0 && tour.opening>11 && !tour.scenes.begin(),'restart opening');
       // Skip the long waits between notes, retaining each chapter transition.
       for(let i=0;i<tour.facts.day.length;i++){
         tour.time=i*30;tick(3);

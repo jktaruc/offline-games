@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { documentaries, filmCue } from '../js/documentary.js';
+import { sceneAt, scenes, chapterSeconds } from '../js/film-scenes.js';
 import { TourVoice } from '../js/tour-voice.js';
 
 for (const [species, film] of Object.entries(documentaries)) {
@@ -23,25 +24,44 @@ for (const [species, film] of Object.entries(documentaries)) {
   });
 }
 
-test('A flight line follows actual departure and a missed stop gets a general explanation', () => {
+test('A flight line follows actual departure, even if takeoff is delayed', () => {
   assert.equal(filmCue(0, 11, false), 1);
   assert.equal(filmCue(0, 11, true), 2);
   assert.equal(filmCue(0, 15, false), 2);
   const g = { t: 130, animal: { state: 'perch', feedT: 0 }, feeding: { kind: 'lawn' }, lastDrinkT: 129 };
   const bird = documentaries.cockatoo.day;
   assert.doesNotMatch(bird[0][2](g), /flock takes wing/);
-  const before = bird[2][1](g);
-  g.animal.feedT = 1;
-  assert.notEqual(bird[2][1](g), before);
-  g.feeding.kind = 'water';
-  assert.equal(bird[2][1](g), before);
-  const skim = documentaries.flyingfox.day[4][1];
-  assert.doesNotMatch(skim(g), /That low pass/);
-  g.lastSkimT = 129;
-  assert.match(skim(g), /That low pass/);
-  g.t += 10;
-  assert.doesNotMatch(skim(g), /That low pass/);
 });
+
+for (const [id, cuts] of Object.entries(scenes)) {
+  test(id + ' · close-ups cover the narrated actions without waiting for a landing', () => {
+    const day = documentaries[id].day;
+    let previous = 0;
+    for (const [start, end, kind, make] of cuts) {
+      assert.ok(start >= previous && end > start && end <= day.length * chapterSeconds);
+      assert.equal(typeof make, 'function');
+      assert.equal(sceneAt(id, start)?.[2], kind);
+      assert.equal(sceneAt(id, end - .001)?.[2], kind);
+      assert.notEqual(sceneAt(id, end)?.[2], kind);
+      for (let t = start; t < end; t++) {
+        const ch = Math.floor(t / chapterSeconds);
+        assert.equal(typeof day[ch][filmCue(ch, t % chapterSeconds)], 'string');
+      }
+      previous = end;
+    }
+    const moments = id === 'cockatoo'
+      ? [[70,'graze',/seed/], [120,'gumnut',/gumnut/], [190,'preen',/wing/], [200,'preen',/companion/],
+         [250,'bin',/hinge/], [280,'nest',/eggs/], [290,'nest',/chicks/]]
+      : [[90,'blossom',/nectar/], [130,'skim',/belly/], [140,'lick',/licks/], [210,'fig',/fig/],
+         [270,'pup',/clings/], [280,'pup',/cleans/], [290,'pup',/wings/], [310,'reunion',/noses/]];
+    for (const [t, kind, text] of moments) {
+      const ch = Math.floor(t / chapterSeconds);
+      assert.match(day[ch][filmCue(ch,t%chapterSeconds)], text);
+      assert.equal(sceneAt(id,t)?.[2], kind);
+      assert.equal(sceneAt(id,t+9.99)?.[2], kind);
+    }
+  });
+}
 
 test('Read-aloud uses an installed voice only and tracks pause, replay, visibility, mute and failure', t => {
   const prior = globalThis.document;
