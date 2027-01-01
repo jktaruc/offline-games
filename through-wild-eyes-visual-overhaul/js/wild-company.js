@@ -1,11 +1,11 @@
 // The usual pair still flies through the Animal controller. Choose a formation,
 // a safe place to wait, or a distinct landing point at most twice a second.
-import { temperament,updateSocial } from './wild-temper.js?v=cb78b3e29f';
-import { encounter } from './wild-memory.js?v=cb78b3e29f';
-import { Scout, dangerAt } from './wild-scout.js?v=cb78b3e29f';
+import { temperament,updateSocial } from './wild-temper.js?v=776d81f730';
+import { encounter } from './wild-memory.js?v=776d81f730';
+import { Scout, dangerAt } from './wild-scout.js?v=776d81f730';
 export { dangerAt };
-import { bond, family, manual, partners } from './wild-family.js?v=cb78b3e29f';
-import { closed, distance, inRange } from './wild-goals.js?v=cb78b3e29f';
+import { bond, family, manual, partners } from './wild-family.js?v=776d81f730';
+import { closed, distance, inRange } from './wild-goals.js?v=776d81f730';
 
 const seated=a=>['perch','hang','ground'].includes(a.state);
 
@@ -146,6 +146,11 @@ export class Company {
       g.hud.toast(reason[cause]+'. '+this.profiles[0].name+' is looking for cover.',2600);
     }
     this.warning=cause;
+    // Listening to a signal or waiting for the player to start a chase
+    // isn't idle time. Explicit scouting and ongoing trips still run.
+    if(this.scout.phase==='with' && (g.communication?.forCompany?.(this) ||
+       g.communication?.chase?.company===this ||
+       (g.lens?.active && g.lens.companion && g.lens.shot===g.lens.companion)))this.scout.idle=0;
     this.scout.decide(this.decisionTime,player);
     this.decisionTime=0;
   }

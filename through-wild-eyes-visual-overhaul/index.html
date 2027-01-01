@@ -543,6 +543,31 @@ body.nearWildlife #lensBar{display:flex;align-items:center;gap:10px;position:fix
   #lensName{font-size:15px}
 }
 
+/* Signals belong to the current subject. Keep the flight HUD unchanged. */
+#lensSignal,#signalPanel{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 9px)}
+#lensSignal,#signalPanel button{display:flex;align-items:center;justify-content:center;min-height:44px;gap:8px;
+  font:650 calc(14px * var(--ts,1))/1.18 system-ui;touch-action:manipulation}
+#lensSignal[hidden],#signalPanel[hidden]{display:none}
+#lensSignal{background:linear-gradient(160deg,#ffe8ac,#f7bd61);box-shadow:0 3px 14px #04131d61;
+  color:#17342e;border-radius:23px;padding:6px 17px;border:1px solid #fff1bf}
+#lensBar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#signalPanel{width:min(348px,calc(100vw - 24px));padding:10px 12px 12px;background:linear-gradient(128deg,#113a37fa,#091c2bfc);
+  border:1px solid #e8cb8d94;border-radius:19px;box-shadow:0 6px 22px #04131d61;color:#f9f5df;max-height:calc(100vh - 126px);
+  overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#signalPanel button{color:inherit;background:#e4fff30c;border:1px solid #cefbec42;border-radius:13px;padding:5px 7px}
+#signalPanel button:active,#lensSignal:active{filter:brightness(1.32)}
+#signalPanel button[aria-pressed=true]{background:#a8eddc;color:#0c332f;border-color:#b8f4e4}
+#signalPanel svg{color:#ffda96}
+#signalPanel #signalClose{font-size:23px;min-width:44px;border-radius:50%}
+#signalHead,#signalTargets{display:flex;gap:6px}
+#signalTargets,#signalTargets button{flex:1}
+#signalHint{margin:7px 0 10px;font:calc(13px * var(--ts,1))/1.25 system-ui;color:#d0e9df;text-align:center}
+#signalActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+@media(max-height:500px) and (min-width:490px) {
+  #signalPanel{width:min(510px,calc(100vw - 30px));padding:8px 11px;max-height:calc(100vh - 110px)}
+  #signalActions{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #signalHint{margin:5px 0}
+}
 /* Documentary playback */
 #ldVoice{display:flex;justify-content:center;gap:8px;align-items:center;min-height:44px;color:#dcf2ed}
 #ldNarration{width:21px;height:21px;accent-color:var(--mint)}
@@ -715,8 +740,17 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 </div>
 <div id="lensIris" aria-hidden="true"></div>
 <div id="lensBar" aria-label="Wildlife close-up" role="group" data-ronin-tap>
+  <button id="lensSignal" type="button" hidden aria-controls="signalPanel" aria-expanded="false">Interact</button>
+  <div id="signalPanel" role="group" aria-label="Communicate" data-ronin-native hidden>
+    <div id="signalHead">
+      <div id="signalTargets" role="group" aria-label="Who to call"></div>
+      <button type="button" id="signalClose" aria-label="Close interactions">×</button>
+    </div>
+    <p id="signalHint" aria-live="polite"></p>
+    <div id="signalActions"></div>
+  </div>
   <button class="btn" id="lensBack" aria-label="Return to my animal">Back</button>
-  <button type="button" id="lensName" aria-describedby="lensTitle" aria-expanded="false" aria-controls="lensNotes" disabled><small id="lensHeader">LIVE</small><span id="lensTitle"></span></button>
+  <button type="button" id="lensName" aria-describedby="lensTitle" aria-expanded="false" aria-controls="lensNotes" disabled><small id="lensHeader">LIVE</small><span id="lensTitle" aria-live="polite"></span></button>
   <div id="lensNotes" data-ronin-native hidden></div>
   <button class="btn" id="lensNext" aria-label="Next close-up">Next ›</button>
 </div>
@@ -861,7 +895,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='cb78b3e29f'; var $=function(i){return document.getElementById(i)};
+  var BUILD='776d81f730'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};

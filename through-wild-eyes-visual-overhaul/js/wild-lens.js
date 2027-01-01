@@ -1,6 +1,8 @@
 // A short lens on the actual wildlife in Free Roam. The chase rig keeps
 // updating normally. Only the draw uses this camera, never picking or AI.
 import { Vector3, Vector4, Quaternion, MathUtils } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+import { SignalPanel } from './signal-panel.js?v=776d81f730';
+import { cueText } from './wild-signals.js?v=776d81f730';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 
 const V=Vector3;
@@ -13,6 +15,8 @@ export class WildLens {
   constructor(g,ui) {
     this.g=g;
     this.ui=ui;
+    this.companion=target();
+    this.companion.key=this.companion;
     this.self=target();
     this.family=target();
     this.flock=target();
@@ -26,6 +30,7 @@ export class WildLens {
     this.active=false;
     this.show(false);
     if(ui) {
+      if(g.communication && ui.identity)this.signals=new SignalPanel(this);
       if(ui.identity)ui.identity.onclick=()=>this.profile(!this.expanded);
       ui.watch.onclick=()=>this.open();
       ui.next.onclick=()=>this.next();
@@ -41,6 +46,8 @@ export class WildLens {
     ui.notes.hidden=!this.expanded;
     ui.identity.setAttribute('aria-expanded',String(this.expanded));
     if(!this.expanded)return;
+    this.signals?.hide(false);
+    if(this.signals)this.signals.open.hidden=true;
     ui.notes.replaceChildren();
     const heading=document.createElement('strong');
     heading.textContent=pair.mood;
@@ -52,20 +59,27 @@ export class WildLens {
       ui.notes.appendChild(row);
     }
     const history=document.createElement('p');
-    history.textContent=pair.note;
+    const group=pair===this.g.playmates?.birds?'birds':pair===this.g.playmates?.foxes?'foxes':null;
+    const known=group ? pair.characters.filter((_,i)=>this.g.communication?.recognises(group,i)).map(([name])=>name) : [];
+    history.textContent=pair.note+(known.length===2?' Both recognise your voice.':
+      known.length?' '+known[0]+' recognises your voice.':'');
     ui.notes.appendChild(history);
     ui.notes.scrollTop=0;
   }
   caption(s) {
     const ui=this.ui;
     if(!ui)return;
-    if(ui.title.textContent!==s.label)ui.title.textContent=s.label;
+    this.signals?.refresh(s);
+    const cue=this.g.communication?.cueFor(s);
+    const text=cue?cueText(cue):s.label;
+    if(ui.title.textContent!==text)ui.title.textContent=text;
     if(!ui.identity)return;
     const pair=this.g.playmates?.at(s) || null;
+    const header=pair ? pair.names : s===this.companion ? s.names : 'LIVE';
+    if(ui.header.textContent!==header)ui.header.textContent=header;
     if(pair!==this.pair) {
       this.pair=pair;
       this.profile(false);
-      ui.header.textContent=pair ? pair.names : 'LIVE';
       ui.identity.disabled=!pair;
       if(pair)ui.identity.setAttribute('aria-label','About '+pair.names);
       else ui.identity.removeAttribute('aria-label');
@@ -175,10 +189,46 @@ export class WildLens {
       mate?'Flock companions':'Back on the branch';
     return s;
   }
+  companionView() {
+    const g=this.g, c=g.pair?.company;
+    if(!c || !g.communication)return;
+    const i=g.communication.companionIndex();
+    if(i<0)return;
+    const a=g.animal,b=c.members[i].a,s=this.companion;
+    const bird=a.species.id==='cockatoo',gap=a.pos.distanceTo(b.pos);
+    const cue=g.communication.cueFor(s);
+    const name=c.profiles[i].name;
+    s.names='You & '+name;
+    s.label=bird?'On the branch':'At the roost';
+    if(a.state==='ground')s.label='On the lawn';
+    // When grips are far apart, cut between the caller and the animal
+    // answering. Framing the entire tree would hide their expressions.
+    if(gap>(bird?.91:.73)) {
+      const who=cue && !cue.answering && !g.rig.reduced ? a : b;
+      if(s.subject!==who.model.root && this.shot===s)this.fresh=true;
+      s.subject=who.model.root;
+      s.point.copy(who.pos);
+      s.point.y+=bird?.16:-.18;
+      const yaw=who.yaw+(bird?2.75:.48);
+      s.direction.set(sin(yaw),bird?.18:-.12,cos(yaw));
+      s.radius=bird?.28:.235;
+    } else {
+      s.subject=b.model.root;
+      s.point.lerpVectors(a.pos,b.pos,.5);
+      s.point.y+=bird?.15:-.175;
+      const dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z;
+      const face=(dx*cos(a.yaw)-dz*sin(a.yaw)>0?1:-1)*(bird?1:-1);
+      s.direction.set(dz*face,(bird?.16:-.12)*gap,-dx*face);
+      s.radius=gap*.5+(bird?.26:.22);
+    }
+    return s;
+  }
   subjects(bird,fox) {
     const list=this.options;
     list.length=0;
     const g=this.g;
+    const companion=this.companionView();
+    if(companion)list.push(companion);
     const pair=this.neighbours();
     if(pair && (g.neighbours.watchLeft>0 || (g.neighbours.lesson && pair.point.distanceTo(g.animal.pos)<75)))list.push(pair);
     if(g.animal.species.id==='cockatoo' && bird)list.push(bird);
@@ -212,6 +262,7 @@ export class WildLens {
   }
   open(s=this.options[0]) {
     if(!s || !this.canWatch())return;
+    this.g.communication?.cancel();
     this.active=true;
     this.shot=s;
     this.selected=key(s);
@@ -231,6 +282,8 @@ export class WildLens {
   }
   close() {
     if(!this.active)return;
+    this.g.communication?.cancel();
+    this.signals?.hide(false);
     this.active=false;
     this.shot=this.selected=null;
     if(this.ui) {

@@ -1,18 +1,18 @@
-import {skyGuide} from './wild-sky-guide.js?v=cb78b3e29f';
-import {parkGuide} from './wild-park-ui.js?v=cb78b3e29f';
-import {showLineage} from './wild-lineage.js?v=cb78b3e29f';
-import {journal} from './wild-encounters.js?v=cb78b3e29f';
-import {habit,nature} from './wild-character.js?v=cb78b3e29f';
-import {routeReason} from './wild-foraging.js?v=cb78b3e29f';
-import { startRescue } from './wild-storm.js?v=cb78b3e29f';
-import { companionship, requestSocial, temperament } from './wild-temper.js?v=cb78b3e29f';
-import { ecosystem, lawnState, restDay, restReason, season } from './wild-ecosystem.js?v=cb78b3e29f';
-import { leadChoice } from './wild-scout.js?v=cb78b3e29f';
-import { CAUTION_HOURS, distance, memory, nodeKey, point, warningNames } from './wild-memory.js?v=cb78b3e29f';
-import { newBloom, followCompanion, followOption, rememberedStops, flightOptions, startFlight, pauseFlight } from './wild-outing.js?v=cb78b3e29f';
-import { family, identities, partners, chapterLabel } from './wild-family.js?v=cb78b3e29f';
+import {skyGuide} from './wild-sky-guide.js?v=776d81f730';
+import {parkGuide} from './wild-park-ui.js?v=776d81f730';
+import {showLineage} from './wild-lineage.js?v=776d81f730';
+import {journal} from './wild-encounters.js?v=776d81f730';
+import {habit,nature} from './wild-character.js?v=776d81f730';
+import {routeReason} from './wild-foraging.js?v=776d81f730';
+import { startRescue } from './wild-storm.js?v=776d81f730';
+import { companionship, requestSocial, temperament } from './wild-temper.js?v=776d81f730';
+import { ecosystem, lawnState, restDay, restReason, season } from './wild-ecosystem.js?v=776d81f730';
+import { leadChoice } from './wild-scout.js?v=776d81f730';
+import { CAUTION_HOURS, distance, memory, nodeKey, point, warningNames } from './wild-memory.js?v=776d81f730';
+import { newBloom, followCompanion, followOption, rememberedStops, flightOptions, startFlight, pauseFlight } from './wild-outing.js?v=776d81f730';
+import { family, identities, partners, chapterLabel } from './wild-family.js?v=776d81f730';
 // Kept inside the scrollable menu. No new play-surface or gesture handling.
-import { habitatNote, guidePlan, guideState, guideText, wildRecord } from './wild-goals.js?v=cb78b3e29f';
+import { habitatNote, guidePlan, guideState, guideText, wildRecord } from './wild-goals.js?v=776d81f730';
 const $=id=>document.getElementById(id);
 
 // Each activity keeps its own controls and prerequisites. Build the index
@@ -129,8 +129,8 @@ export function renderGuide(hud) {
   if(index)activityIndex(index,wild);
 }
 
-import { chapterIndex, checkpointFor } from './wild-checkpoint.js?v=cb78b3e29f';
-import { STORIES } from './story.js?v=cb78b3e29f';
+import { chapterIndex, checkpointFor } from './wild-checkpoint.js?v=776d81f730';
+import { STORIES } from './story.js?v=776d81f730';
 export function renderLife(hud,book,career) {
   const g=hud.g, sp=g.animal.species.id, life=g.rec().life, gen=life.gen;
   const index=chapterIndex(life,book), chapter=book.chapters[index], cp=checkpointFor(g,'life',chapter);
@@ -176,6 +176,7 @@ function showCompany(hud,line,playing) {
   const g=hud.g, f=family(g), group=partners(g), company=g.pair?.company;
   const [scout,close]=group;
   line('Family flight','strong').id='wildFamily';
+  if(g.mode==='free')line('Call your companions and let them settle beside you. Open Wildlife and choose Interact to play, groom or invite a chase.');
   if(g.growth?.active || g.growth?.leading){
     line(g.growth.leading?'Stop following your youngster to start a family flight.':'Pause Growing Up to start another family flight.');
     return;
@@ -375,6 +376,7 @@ function showPlaymates(hud,line) {
   line(pair.names+' · '+pair.mood,'strong').id='wildPlaymates';
   for(const [name,note] of pair.characters)line(name+' · '+note);
   line(pair.note);
+  line('Choose Interact while watching. A soft call can put a shy animal at ease. A warning makes the pair wary for a while.');
   const lens=g.lens;
   // The menu pauses the park, so eligibility is checked again after
   // closing it. This opens the current moment without resetting a scene.

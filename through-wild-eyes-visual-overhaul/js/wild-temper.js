@@ -1,11 +1,11 @@
 // A bird or bat keeps its character when its role in the family changes.
 // Flight spacing is an offset in metres. A positive value hangs further back.
-import {family, manual} from './wild-family.js?v=cb78b3e29f';
-import {closed} from './wild-goals.js?v=cb78b3e29f';
-import {dangerAt} from './wild-scout.js?v=cb78b3e29f';
-import {socialPose, clearSocialPose} from './ronin-wildlife/social-motion.js?v=cb78b3e29f';
+import {family, manual} from './wild-family.js?v=776d81f730';
+import {closed} from './wild-goals.js?v=776d81f730';
+import {dangerAt} from './wild-scout.js?v=776d81f730';
+import {socialPose, clearSocialPose, signalPose} from './ronin-wildlife/social-motion.js?v=776d81f730';
 
-import {character} from './wild-character.js?v=cb78b3e29f';
+import {character} from './wild-character.js?v=776d81f730';
 
 export function temperament(g,profile) {
   const type=character(profile.name);
@@ -100,16 +100,84 @@ function nearby(g,c,i,reunion) {
     a.pos.distanceTo(b.pos)<=temperament(g,c.profiles[i]).comfort;
 }
 
+// A call can reach a shy animal at the far end of the family tree, even
+// when it would not approach for an unsolicited greeting.
+function inEarshot(g,c,i) {
+  const a=g.animal,b=c.members[i]?.a;
+  if(!b || b===a || !c.profiles[i] || b.species.id!==a.species.id || b.state!==a.state ||
+      !settled(g,b) || b.model?.root?.visible===false || (i===0 && c.scout?.phase==='return'))return false;
+  return (a.state==='ground' || a.site.tree===b.site.tree) && a.pos.distanceToSquared(b.pos)<=36;
+}
+
+export function canSignalCompanion(g,c,i) {
+  if(!c || c!==g.pair?.company || g.mode!=='free' || g.growth?.piloting || !available(g,c))return false;
+  const a=g.animal;
+  if(a.species.id!=='cockatoo' && !(a.species.id==='flyingfox' && a.state==='hang'))return false;
+  const age=g.t-c.reunionAt;
+  if(c.social?.style==='reunion' || (age>=0 && age<12 && c.social?.lastReunion!==c.reunionAt))return false;
+  return (i===0 || i===1) && inEarshot(g,c,i);
+}
+
+export function companionConfidence(g,c,i) {
+  const p=c?.profiles[i];
+  if(!p || g.mode!=='free')return false;
+  return temperament(g,p).confident || companyMemory(g).friends.get(p.name)?.turns>=2;
+}
+
 export function stopSocial(c) {
   const s=c?.social;
   if (!s) return;
   if (s.style) {
     clearSocialPose(s.player);
     clearSocialPose(s.partner);
+    clearSocialPose(s.listener);
   }
+  s.dialogue=s.listener=null;
   s.style=s.player=s.partner=s.gesture=null;
   s.index=-1;
   s.elapsed=0;
+}
+
+export function cancelCompanionSignal(c,cue) {
+  if(!cue || c?.social?.dialogue!==cue)return;
+  stopSocial(c);
+  c.social.quiet=3;
+}
+
+export function completeCompanionSignal(g,c,cue) {
+  const s=c?.social;
+  if(!cue || s?.dialogue!==cue || !(cue.t>=cue.duration))return false;
+  const accepted=cue.reply==='yes' && canSignalCompanion(g,c,cue.index) &&
+    c.members[cue.index].a===cue.actor && s.player===g.animal && s.memory===companyMemory(g);
+  // A warning draws attention but is not a quiet visit.
+  if(accepted && cue.kind!=='alarm') {
+    const p=c.profiles[cue.index];
+    finishVisit({memory:s.memory,gesture:{name:p.name,cycle:temperament(g,p).cycle.length,request:true}});
+  }
+  cancelCompanionSignal(c,cue);
+  return accepted;
+}
+
+function respond(g,c,s,cue) {
+  const {index,actor}=cue;
+  if(!canSignalCompanion(g,c,index) || actor!==c.members[index].a) {
+    stopSocial(c);
+    return false;
+  }
+  if(s.dialogue!==cue) {
+    stopSocial(c);
+    s.dialogue=cue;
+    s.player=g.animal;
+    s.partner=actor;
+    s.style='signal';
+    s.index=index;
+    s.memory=companyMemory(g);
+  }
+  const other=1-index;
+  const listener=inEarshot(g,c,other)?c.members[other].a:null;
+  if(s.listener!==listener)clearSocialPose(s.listener);
+  s.listener=listener;
+  return signalPose(s.player,actor,listener,cue,!!g.save.settings.reduced);
 }
 
 function social(g,c,dt,request) {
@@ -119,6 +187,9 @@ function social(g,c,dt,request) {
     return false;
   }
   const s=c.social??={style:null,index:-1,elapsed:0,cycle:[0,0],quiet:0};
+  const cue=g.communication?.forCompany?.(c);
+  if(cue && s.style!=='reunion')return !request && respond(g,c,s,cue);
+  if(s.dialogue)cancelCompanionSignal(c,s.dialogue);
   if(!s.style)s.memory=companyMemory(g);
   const age=g.t-c.reunionAt;
   const reunion=age>=0 && age<12 && s.lastReunion!==c.reunionAt;

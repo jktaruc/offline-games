@@ -18,6 +18,16 @@ A completed encounter near you or in the Wildlife view can change how that pair 
 
 Your travelling companions have their own habits. Check **Family flight** for their reactions. The confidence they gain from quiet company lasts for the current session.
 
+## Calls and invitations
+
+Open **Wildlife** in Free Roam while resting. When a pair is close enough to hear you, tap **Interact** and choose an animal by name. The choices depend on who is in view. The caption follows the exchange, even with sound off. To leave, tap **Back** or **Next**. Changing views before the reply finishes cancels the exchange.
+
+* At the cockatoos’ tree, offer a twig or invite a dance. A food call brings out a gumnut. Look at the birds’ crests when you warn them.
+* At the camp, call softly to the mother and listen for the pup answering her. Try **Reassure** to watch them draw closer. Use **Next** to reach Pico and Fern after the feeding bats. Invite wing play or call their attention to the fruit.
+* To join in with your own animal, leave the close-up and use **Call**. Wait for your companions to land nearby and reopen **Wildlife**. When you see your companion’s name beside yours, invite them to groom or play. If they accept a **Chase**, the view returns to you. Take off within 18 seconds and the group will take turns flying ahead for about 13 seconds. You steer as usual. Landing and danger end the chase.
+
+A hesitant animal may just listen. Try **Soft call** first, then invite it again. A warning or a repeated invitation can make an animal pull back. Give them space or use a quiet greeting. Kip, Luma, Pico and Fern remember your voice individually after a friendly exchange, even after reloading. Travelling companions remember quiet visits during the session. The interactions use stylised calls and gestures designed for the game.
+
 ## How the animals learn
 
 **Cockatoos.** Stay with the pair at the starting tree for about 13 seconds. Watch the bird on the right struggle with a gumnut, turn it in one foot and crack it. Its companion can copy the grip if it sees the twist. A distraction may leave it to work out the trick on its own. Watch the next feeding bout to see what the pair learned.

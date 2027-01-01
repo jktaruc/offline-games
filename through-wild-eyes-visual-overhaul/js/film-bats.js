@@ -1,11 +1,12 @@
 // Close views of a feeding branch and a nursery. Every moving part is a
 // function of film time, including the wing and muzzle channels, so replay
 // can visit these shots in either direction without running a second pilot.
-import { PlantTraces } from './plant-traces.js?v=cb78b3e29f';
-import { clawProfile } from './ronin-wildlife/fox-limb.js?v=cb78b3e29f';
-import { flyingFox } from './models/painted-flying-fox.js?v=cb78b3e29f';
+import { nurseryReply } from './fox-dialogue.js?v=776d81f730';
+import { PlantTraces } from './plant-traces.js?v=776d81f730';
+import { clawProfile } from './ronin-wildlife/fox-limb.js?v=776d81f730';
+import { flyingFox } from './models/painted-flying-fox.js?v=776d81f730';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './models/coat.js?v=cb78b3e29f';
+import { wildlifeMesh } from './models/coat.js?v=776d81f730';
 
 const { sin, cos, PI, min, max } = Math;
 const tau = 2 * PI;
@@ -122,22 +123,31 @@ function flecks(kit, parent, pollen) {
 
 // A real colony grip needs only the family, without the film's props.
 // The extra six seconds of the cycle ease back from shelter to grooming.
-function nurse(adult,pup,t,sway,twitch,alert) {
+function nurse(adult,pup,t,sway,twitch,alert,reply) {
   const cradle=.25+.22*cos(.64*t)+.52*windowAt(t,18,26,30,36);
-  const wash=(windowAt(t,2,4,8,9.5)+windowAt(t,12,14,18,20)+windowAt(t,22,24,27,29))*(1-alert);
-  const stroke=(.5+.5*sin(9.6*t))*wash;
-  const fold=max(cradle,alert);
-  adult.hang(t,sway,(.65*(1-fold)+.12)*(1-alert),.56*fold+.26*alert,-1.73-.54*wash+.11*stroke,
-    -.36-.22*wash+.09*sin(t*1.7),.24+.71*wash,.5*stroke,.86*stroke,twitch,0);
+  let wash=(windowAt(t,2,4,8,9.5)+windowAt(t,12,14,18,20)+windowAt(t,22,24,27,29))*(1-alert);
+  let fold=max(cradle,alert), mother=0, peep=0, scan=0;
+  if(reply) {
+    const w=reply.weight;
+    scan=w*reply.alarm;
+    mother=w*reply.mother;
+    peep=w*reply.pup;
+    fold=T.MathUtils.lerp(fold,.16+.84*max(reply.meet,reply.alarm),w);
+    wash=T.MathUtils.lerp(wash,reply.meet,w);
+    twitch=T.MathUtils.lerp(twitch,reply.ear,w);
+  }
+  const stroke=(.5+.5*sin(9.6*t)*(reply?.quiet ? 1-reply.weight : 1))*wash;
+  adult.hang(t,sway,(.65*(1-fold)+.12)*(1-alert),.56*fold+.26*(alert+scan),-1.73-.54*wash+.11*stroke+.14*mother,
+    -.36-.22*wash+.09*sin(t*1.7)+.41*mother-.74*scan,.24+.71*wash,.5*stroke+.8*mother,.86*stroke,twitch,0);
   // Follow the pup as it turns. At full extension the tip of the
   // tongue just brushes the down at the base of its cheek.
   adult.head.position.y-=.006*stroke;
   adult.head.position.z+=.006*stroke;
   pup.root.position.set(-.021,-.09,.033-.006*wash);
   pup.root.scale.setScalar(.43);
-  pup.root.rotation.x=-.44+.03*sin(t*2.7);
-  pup.hang(t+.66,-.04+.04*sin(1.5*t),.01,.26,-1.29+.14*sin(1.33*t),-.67+.23*cos(2*t),
-    .06,.09+.13*sin(9*t),0,.47*twitch,.65*wash);
+  pup.root.rotation.x=-.44+.03*sin(t*2.7)+.12*peep;
+  pup.hang(t+.66,-.04+.04*sin(1.5*t),.01,.26,-1.29+.14*sin(1.33*t),-.67+.23*cos(2*t)+.36*peep,
+    .06,.09+.13*sin(9*t)+.73*peep,0,.47*twitch-.65*peep,.65*wash+.31*scan);
 }
 
 export function makeNursery(g,grip) {
@@ -148,10 +158,10 @@ export function makeNursery(g,grip) {
   coat.uniforms={...source.uniforms,moonRim:{value:.16},skyPhase:{value:0},rainFilm:{value:0}};
   const adult=hangingFox(root,false,g.presetName==='high',grip);
   const pup=hangingFox(root,true,false);
-  function pose(t,alert) {
+  function pose(t,alert,cue) {
     coat.uniforms.skyPhase.value=min(1.58,source.uniforms.skyPhase.value);
     const sway=g.rig?.reduced?0:.016*sin(t*1.53);
-    nurse(adult,pup,t,sway,sin(2.6*t)*(.48+.41*cos(t*.61)),alert);
+    nurse(adult,pup,t,sway,sin(2.6*t)*(.48+.41*cos(t*.61)),alert,cue && nurseryReply(cue,g.rig?.reduced));
   }
   return {root,pose};
 }

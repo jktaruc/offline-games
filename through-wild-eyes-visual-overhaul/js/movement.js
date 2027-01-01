@@ -1,9 +1,9 @@
-import {mealPose} from './ronin-wildlife/family-motion.js?v=cb78b3e29f';
-import {socialFrame} from './ronin-wildlife/social-motion.js?v=cb78b3e29f';
-import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=cb78b3e29f';
-import { observer } from './ronin-wildlife/stance.js?v=cb78b3e29f';
-import { footSupport } from './ronin-wildlife/contact.js?v=cb78b3e29f';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=cb78b3e29f';
+import {mealPose} from './ronin-wildlife/family-motion.js?v=776d81f730';
+import {socialFrame} from './ronin-wildlife/social-motion.js?v=776d81f730';
+import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=776d81f730';
+import { observer } from './ronin-wildlife/stance.js?v=776d81f730';
+import { footSupport } from './ronin-wildlife/contact.js?v=776d81f730';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=776d81f730';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -769,7 +769,7 @@ export class Animal {
       m.root.rotation.set(0, this.yaw, 0);
       const brace=billHold(this.hop,m.root,this.yaw);
       const push=this.hop?.anchor ? THREE.MathUtils.clamp((this.hop.t-.24)/.76,0,1) : this.hop?.t;
-      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, wing, speed: this.speed, rest, step, brace, hopPhase:push, wet:m.exposure?.read(), hop:this.hop ? Math.sin(Math.PI*push)*(this.hop.anchor ? .54 : 1) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call:this.call,
+      return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, wing, speed: this.speed, rest, step, brace, hopPhase:push, wet:m.exposure?.read(), hop:this.hop ? Math.sin(Math.PI*push)*(this.hop.anchor ? .54 : 1) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call:this.call || social?.voice || 0,
         reduced:!!this.env.reducedMotion, watch:this.crestAlarm || social?.crest,foodKind:gift?.kind,feed:gift ? gift.bite : this.feedAnim||0,
         social,nod:gift?.nod ?? social?.nod,look:rest ? gaze*.6 : 0 });
     }
@@ -820,7 +820,7 @@ export class Animal {
       crawl: this.state === 'ground' ? this.walk : 0,
       climb: this.climbV * (this.ai ? 1 : Math.sign(this.lastClimbY || 1)),
       look: this.state === 'hang' ? gaze * 0.5 : 0, listen:social?.listen ?? this.listenSide,foodKind:gift?.kind,
-      chew:gift ? gift.bite : this.feedAnim||0, social,nod:gift?.nod ?? social?.nod,call:this.call, dayRoost:this.dayRoost,
+      chew:gift ? gift.bite : this.feedAnim||0, social,nod:gift?.nod ?? social?.nod,call:this.call || social?.voice || 0, dayRoost:this.dayRoost,
     });
   }
 }

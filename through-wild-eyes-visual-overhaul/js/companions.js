@@ -1,9 +1,9 @@
-import {stopSocial} from './wild-temper.js?v=cb78b3e29f';
-import {clearGesture,sideOf} from './ronin-wildlife/family-motion.js?v=cb78b3e29f';
-import { familyPortrait } from './portrait.js?v=cb78b3e29f';
-import { Company } from './wild-company.js?v=cb78b3e29f';
-import { manual } from './wild-family.js?v=cb78b3e29f';
-import { nestling } from './ronin-wildlife/small-animals.js?v=cb78b3e29f';
+import {stopSocial} from './wild-temper.js?v=776d81f730';
+import {clearGesture,sideOf} from './ronin-wildlife/family-motion.js?v=776d81f730';
+import { familyPortrait } from './portrait.js?v=776d81f730';
+import { Company } from './wild-company.js?v=776d81f730';
+import { manual } from './wild-family.js?v=776d81f730';
+import { nestling } from './ronin-wildlife/small-animals.js?v=776d81f730';
 // Companions and life events used by Life Story chapters. AI animals here use the same Animal controller and
 // movement components as the player; only the decision-making differs.
 //   Leader   a parent cockatoo that waits for you, then moves on through a list of stops (branch or ground)
@@ -14,7 +14,7 @@ import { nestling } from './ronin-wildlife/small-animals.js?v=cb78b3e29f';
 //   RingRun  a short agility course of rings between trees
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { makePerson, animatePerson } from '../../parramatta-park-v3/js/player.js';
-import { Animal, TREE_H, CROWN_R } from './movement.js?v=cb78b3e29f';
+import { Animal, TREE_H, CROWN_R } from './movement.js?v=776d81f730';
 
 const V = THREE.Vector3;
 const I0 = () => ({ x: 0, y: 0, flap: false, ascend: false, descend: false, lookX: 0, lookY: 0, zoom: 1 });
@@ -88,15 +88,40 @@ export class Follower {
       a.update(dt,I,{assist:true});a.F=normal;a.animate(dt,false);
       return;
     }
+    const chasing=this.chase>0 && player.state==='fly' && !intent?.avoidGround && !intent?.leader;
     const pr = player.state === 'perch' || player.state === 'hang', d = a.pos.distanceTo(player.pos);
     if ((a.state === 'perch' || a.state === 'hang' || a.state === 'ground') && this.cool < 0) {
       const regroup=intent && ((pr && (a.site?.tree!==player.site?.tree || d>8)) ||
         (player.state==='ground' && a.state!=='ground' && !intent.avoidGround));
-      if (regroup || (player.state === 'fly' && d > 6) || (pr && d > 12) || (player.state === 'ground' && d > 12)) { a.act('takeoff'); this.cool = 2; }
+      if (regroup || (chasing && this.chase>(this.side>0?.12:.29)) || (player.state === 'fly' && d > 6) || (pr && d > 12) || (player.state === 'ground' && d > 12)) { a.act('takeoff'); this.cool = 2; }
     }
     if (a.state === 'fly') {
       this.flown += a.speed * dt;
       let tp = player.pos.clone(); if (player.state === 'fly') { const side = this.side || 1;
+        if(chasing) {
+          // Always steer to a point ahead. To let the other animal pass,
+          // ease off the wing beats instead of turning back into its path.
+          const sin=Math.sin(player.yaw),cos=Math.cos(player.yaw);
+          const lead=(player.pos.x-a.pos.x)*sin+(player.pos.z-a.pos.z)*cos;
+          const arc=Math.sin(this.chase*1.05)*side;
+          const lane=side*(1.14+.3*(1-arc*arc));
+          const ahead=Math.max(7,lead+7);
+          tp.x+=-sin*ahead+cos*lane;
+          tp.z+=-cos*ahead-sin*lane;
+          tp.y+=.3+.38*arc;
+          steer(a,tp,I,this.t,true);
+          const normal=a.F,pace=this.chasePace??={...normal};
+          const goal=player.speed+Math.min(4.5,Math.max(-3,(3.7+3.55*arc-lead)*1.2));
+          pace.cruise=Math.min(normal.max,Math.max(normal.min,goal));
+          pace.glide=pace.cruise;
+          const lift=player.vy+1.55*(tp.y-a.pos.y);
+          I.y=Math.max(-1,Math.min(1,lift/(lift<0?normal.dive:normal.climb)));
+          I.flap=lift>-.5 || (goal>a.speed+.6 && lift>-1.3);
+          a.F=pace;
+          try {a.update(dt,I,{assist:true});} finally {a.F=normal;}
+          a.animate(dt,false);
+          return;
+        }
         const trail=intent?.trail??4;
         tp.x += Math.sin(player.yaw)*trail + 3*side*Math.cos(player.yaw);
         tp.z += Math.cos(player.yaw)*trail - 3*side*Math.sin(player.yaw);
@@ -285,6 +310,9 @@ export class RingRun {
 export class Pair {
   constructor(g) { this.g = g; this.pool = new Map(); }
   clear() {
+    const signals=this.g.communication;
+    if(signals?.chase)signals.chase=null;
+    if(signals?.forCompany?.(this.company))signals.cancel();
     stopSocial(this.company);
     this.company?.rescue?.pause(false);
     if (this.members) clearGesture(this.g.animal);
@@ -318,6 +346,9 @@ export class Pair {
   }
   update(dt, player) {
     if (!this.members) return;
+    const signals=this.g.communication;
+    signals?.fly(dt);
+    for(const member of this.members)member.chase=signals?.chase?.elapsed||0;
     this.company.update(dt,player);
     if (!manual(this.g)) {this.flown=false;return;}
     if (player.state==='fly' && this.members.every(m=>m.a.state==='fly')) this.flown=true;

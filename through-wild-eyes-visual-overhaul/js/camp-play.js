@@ -1,13 +1,14 @@
 // Two young flying-foxes keep their feet on the same piece of bark. Their
 // separate reaches and reactions move the branch, never the landing index.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { CAMP } from './ambient.js?v=cb78b3e29f';
-import { hangingFox } from './film-bats.js?v=cb78b3e29f';
-import { wildlifeMesh } from './models/coat.js?v=cb78b3e29f';
-import { barkSupport } from './ronin-wildlife/contact.js?v=cb78b3e29f';
+import { foxReply } from './fox-dialogue.js?v=776d81f730';
+import { CAMP } from './ambient.js?v=776d81f730';
+import { hangingFox } from './film-bats.js?v=776d81f730';
+import { wildlifeMesh } from './models/coat.js?v=776d81f730';
+import { barkSupport } from './ronin-wildlife/contact.js?v=776d81f730';
 
 const {PI,sin,cos,min,abs,hypot,exp}=Math;
-const {smoothstep,damp}=T.MathUtils;
+const {smoothstep,damp,lerp}=T.MathUtils;
 const V=T.Vector3;
 const pulse=(t,a,b,c,d)=>smoothstep(t,a,b)*(1-smoothstep(t,c,d));
 const sizes=[.835,.67],span=.186;
@@ -145,6 +146,8 @@ export class CampPlay {
     this.t=this.scan=this.alert=this.effort=this.round=0;
     this.phase=null;
     this.bout=null;
+    this.blocked=true;
+    this.breath=0;
   }
   settle(nest) {
     const seat=perch(this.g,nest);
@@ -176,11 +179,12 @@ export class CampPlay {
     this.bout={familiar,wary,rough,fernFirst:familiar && !wary && !rough && !!(turn%2)};
     this.t=0;
   }
-  pose() {
+  pose(cue) {
     const {t,rigs,alert}=this;
     const {familiar,wary,rough,fernFirst}=this.bout;
     const quiet=this.g.rig?.reduced;
     const move=quiet ? 0:1;
+    const signal=cue && foxReply(cue,quiet);
     const ease=1-alert;
     const first=pulse(t,.8,1.7,2.28,3.04);
     const second=pulse(t,familiar?1.95:2.84,familiar?2.64:3.62,4.05,4.75);
@@ -196,6 +200,7 @@ export class CampPlay {
     const nudge=sniff*ease*(quiet ? .55:1);
     const brush=groom+repay;
     this.effort=(min(1,first+second+offer+.42*answer))*ease;
+    if(signal)this.effort=lerp(this.effort,Math.max(signal.first.fan,signal.second.fan),signal.weight);
     for(let i=0;i<2;i++) {
       const rig=rigs[i],side=i?-1:1,lead=i===+fernFirst;
       const u=t+i*.49;
@@ -209,14 +214,26 @@ export class CampPlay {
       const turn=side*(.4+.21*sin(2.43*u)*(1-brush)+.54*reach+.33*recoil+.96*lick-.25*receive);
       const study=i?-1.04:-.99;
       const mouth=lick*stroke+.39*reach;
-      rig.hang(u,tilt,fan,.66*alert+.38*recoil,-1.38-.041*lick+.11*receive+.04*stroke*lick-.13*nudge,
-        ease*(turn*(1-look)+study*look),.08*lick+.34*alert,mouth,.97*lick*stroke,side*sin(3*u)*move,
-        .78*receive+.4*alert);
+      const pitch=-1.38-.041*lick+.11*receive+.04*stroke*lick-.13*nudge;
+      const gaze=ease*(turn*(1-look)+study*look);
+      const wrap=.66*alert+.38*recoil, tuck=.08*lick+.34*alert;
+      const tongue=.97*lick*stroke, ear=side*sin(3*u)*move, rest=.78*receive+.4*alert;
+      if(signal) {
+        const r=i?signal.second:signal.first, w=signal.weight;
+        rig.hang(u+this.breath,lerp(tilt,r.tilt,w),lerp(fan,r.fan,w),lerp(wrap,r.wrap,w),
+          lerp(pitch,r.pitch,w),lerp(gaze,r.turn,w),lerp(tuck,r.tuck,w),
+          lerp(mouth,r.mouth,w),lerp(tongue,r.tongue,w),lerp(ear,r.ear,w),lerp(rest,r.rest,w));
+      } else rig.hang(u+this.breath,tilt,fan,wrap,pitch,gaze,tuck,mouth,tongue,ear,rest);
     }
     const shake=age=>age>0 ? sin(age*23)*exp(-4*age):0;
     this.twig.rotation.z=move*(.017*sin(t*2)+.044*look*sin(4*t)-.081*nudge+
       .126*(shake(t-13.74)+shake(t-15.14)));
     this.focus.radius=.255+.025*(first+second)-.048*brush;
+    if(signal) {
+      this.twig.rotation.z=lerp(this.twig.rotation.z,move*(.044*signal.look-.081*signal.sniff),signal.weight);
+      if(!quiet)this.focus.radius=lerp(this.focus.radius,.244+.03*this.effort-.037*signal.brush,signal.weight);
+      return;
+    }
     let phase;
     if(alert>.34)phase='shelter';
     else if(t<.9)phase='intro';
@@ -246,6 +263,7 @@ export class CampPlay {
       this.begin();
       this.pose();
       root.visible=true;
+      this.blocked=false;
       g.scene.add(root);
     }
     const d=root.position.distanceToSquared(g.animal.pos);
@@ -255,6 +273,14 @@ export class CampPlay {
       weather?.phase==='storm' || weather?.storm>.32 || g.eco?.threatNear?.(root.position,.65);
     this.coat.uniforms.skyPhase.value=min(1.58,this.source.uniforms.skyPhase.value);
     this.alert=damp(this.alert,+!!unsafe,6,dt);
+    this.blocked=!!unsafe || this.alert>=.25;
+    // Pause the unscripted bout, including any pending relationship change.
+    // A player's reply never advances its clock or claims its outcome.
+    const cue=!this.blocked && g.communication?.cueFor(this.focus);
+    if(cue) {
+      this.breath+=dt;
+      return this.pose(cue);
+    }
     if(unsafe)this.t=0;
     else if(this.alert<.25) {
       // Re-read the relationship after the disturbance has actually passed.

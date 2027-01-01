@@ -57,10 +57,10 @@ function sprig(single) {
 }
 
 export class TwigPlay {
-  constructor(pair) {
+  constructor(pair,template) {
     this.pair=pair;
-    this.stick=sprig(false);
-    this.leaf=sprig(true);
+    this.stick=template?.stick.clone()??sprig(false);
+    this.leaf=template?.leaf.clone()??sprig(true);
     this.point=new T.Vector3();
     this.target=new T.Vector3();
     this.mid=new T.Vector3();
@@ -76,11 +76,12 @@ export class TwigPlay {
     this.stick.visible=this.leaf.visible=this.inverted=this.swing=false;
     this.mode=null;
   }
-  begin() {
+  begin(offered=false) {
+    this.offered=offered;
     const {actors:[a,b],g}=this.pair,duo=g.playmates?.birds;
     const turn=duo?.turn??this.turn;
     this.cautious=!!duo?.cautious;
-    this.mode=this.cautious || duo?.wary || turn%3===1 ? 'explore' : duo?.familiar || turn%3===2 ? 'share':'squabble';
+    this.mode=offered ? 'share' : this.cautious || duo?.wary || turn%3===1 ? 'explore' : duo?.familiar || turn%3===2 ? 'share':'squabble';
     const root=b.model.root;
     root.worldToLocal(this.mid.copy(a.pos)).multiplyScalar(.5);
     this.side=Math.sign(this.mid.x)||1;
@@ -156,13 +157,34 @@ export class TwigPlay {
       this.jaws[i].rotation.x-=.13*hold;
     }
   }
+  // Raise the offered end into Luma's reach. A refused sprig withdraws
+  // without recording a game, and only an accepted one reaches the bills.
+  present(cue,quiet) {
+    const t=cue.t-cue.delay;
+    if(cue.reply==='yes' && t>.36) {
+      this.play((t-.36)*1.5,quiet);
+      return;
+    }
+    const f=ease(cue.t,0,.45)*ease(cue.duration-cue.t,0,.64);
+    const stick=this.stick;
+    stick.position.copy(this.mid);
+    const offer=cue.reply==='yes'?ease(t,0,.36):0;
+    const reach=(1-offer)*(quiet?.48:1);
+    stick.position.x-=this.side*(.028+reach*(.37-.115*f));
+    stick.position.y+=.14-reach*(.11-.083*f);
+    stick.position.z-=.153+reach*.10;
+    stick.rotation.z=this.side*(.16+.35*reach);
+    stick.scale.set(this.side*f,f,f);
+    stick.visible=true;
+    this.leaf.visible=false;
+  }
   play(t,quiet) {
     const {actors:[a,b],g}=this.pair;
     if(this.swing && quiet){
       this.inverted=this.swing=false;
       b.model.root.add(this.stick,this.leaf);
     }
-    if(g.playmates?.birds?.cautious && t<1 && !this.swing){
+    if(!this.offered && g.playmates?.birds?.cautious && t<1 && !this.swing){
       this.cautious=true;
       this.mode='explore';
     }
@@ -187,7 +209,8 @@ export class TwigPlay {
       stick.position.z-=.153+.023*meet;
       stick.rotation.z=x*angle;
       stick.visible=true;
-      stick.scale.set(x*ease(t,0,.17),ease(t,0,.17),ease(t,0,.17));
+      const size=this.offered?1:ease(t,0,.17);
+      stick.scale.set(x*size,size,size);
       leaf.visible=!quiet;
       if(!quiet) {
         leaf.position.copy(this.point.set(loose,0,0).multiply(stick.scale).applyQuaternion(stick.quaternion)).add(stick.position);

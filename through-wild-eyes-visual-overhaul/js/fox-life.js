@@ -1,13 +1,13 @@
 // Local residents use the same hands, feet and facial animation as the
 // documentaries. They occupy real bark and water throughout the encounter.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { CampPlay } from './camp-play.js?v=cb78b3e29f';
-import { NectarRivals } from './nectar-rivals.js?v=cb78b3e29f';
-import { CAMP } from './ambient.js?v=cb78b3e29f';
-import { makeNursery } from './film-bats.js?v=cb78b3e29f';
-import { makeFilmRiver, riverSpeed } from './film-river.js?v=cb78b3e29f';
-import { barkSupport } from './ronin-wildlife/contact.js?v=cb78b3e29f';
-import { clawProfile } from './ronin-wildlife/fox-limb.js?v=cb78b3e29f';
+import { CampPlay } from './camp-play.js?v=776d81f730';
+import { NectarRivals } from './nectar-rivals.js?v=776d81f730';
+import { CAMP } from './ambient.js?v=776d81f730';
+import { makeNursery } from './film-bats.js?v=776d81f730';
+import { makeFilmRiver, riverSpeed } from './film-river.js?v=776d81f730';
+import { barkSupport } from './ronin-wildlife/contact.js?v=776d81f730';
+import { clawProfile } from './ronin-wildlife/fox-limb.js?v=776d81f730';
 
 const { PI, sin, cos, abs, hypot, min, max } = Math;
 const { smoothstep, lerp, damp } = T.MathUtils;
@@ -247,13 +247,15 @@ export class FoxLife {
       if(root.visible) {
         const fresh=!root.parent;
         if(fresh)g.scene.add(root);
-        const startled=storm(g) || g.env.branches.closed?.has(site.tree) ||
+        const startled=storm(g) || g.sky?.danger || g.env.branches.closed?.has(site.tree) ||
           busy(g,root.position) || distance<(g.animal.state==='fly'?2.4:.39);
         this.alert=damp(this.alert,+!!startled,startled?6:1.4,dt);
+        this.nest.blocked=!!startled || this.alert>=.25;
         // Ease back through the grooming poses without a jump at the seam.
         const t=18-18*cos((this.time+10)/18);
         if(fresh || distance<7 || g.lens?.shot===focus || this.nestTime>=1/12) {
-          this.nest.pose(t,this.alert);
+          const cue=!this.nest.blocked && g.communication?.cueFor(focus);
+          this.nest.pose(t,this.alert,cue);
           this.nestTime=0;
         }
         focus.label=this.alert>.5 || t>21 && t<33?'Sheltering a pup':'Mother and pup';

@@ -1,15 +1,16 @@
 // A pair shares a real bough and forages below it. They have their own flight
 // motors, independent of the story flock, the player and the food economy.
 import { Vector3, MathUtils } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { TwigPlay } from './twig-play.js?v=cb78b3e29f';
-import { PodLesson } from './pod-lesson.js?v=cb78b3e29f';
-import { Follower } from './companions.js?v=cb78b3e29f';
-import { SoloFlight, foodStop } from './wild-solo-flight.js?v=cb78b3e29f';
-import { branchSampler } from './ronin-wildlife/bark.js?v=cb78b3e29f';
-import { contactFrame } from './ronin-wildlife/contact.js?v=cb78b3e29f';
-import { socialPose, clearSocialPose } from './ronin-wildlife/social-motion.js?v=cb78b3e29f';
-import { closed, distance, inRange } from './wild-goals.js?v=cb78b3e29f';
-import { disturbance } from './wild-scout.js?v=cb78b3e29f';
+import { BirdDialogue } from './bird-dialogue.js?v=776d81f730';
+import { TwigPlay } from './twig-play.js?v=776d81f730';
+import { PodLesson } from './pod-lesson.js?v=776d81f730';
+import { Follower } from './companions.js?v=776d81f730';
+import { SoloFlight, foodStop } from './wild-solo-flight.js?v=776d81f730';
+import { branchSampler } from './ronin-wildlife/bark.js?v=776d81f730';
+import { contactFrame } from './ronin-wildlife/contact.js?v=776d81f730';
+import { socialPose, clearSocialPose } from './ronin-wildlife/social-motion.js?v=776d81f730';
+import { closed, distance, inRange } from './wild-goals.js?v=776d81f730';
+import { disturbance } from './wild-scout.js?v=776d81f730';
 
 const {abs,sin,cos,hypot,min}=Math;
 const rise=MathUtils.smoothstep;
@@ -83,6 +84,7 @@ export class BirdLife {
     this.clear();
   }
   clear(){
+    this.dialogue?.end();
     this.pods?.clear();
     this.twigs?.clear();
     for(const a of this.actors) {
@@ -106,7 +108,7 @@ export class BirdLife {
         // Supply real branch slope to the light companion rigs as well.
         a.model.pose=state=>{
           if(a.site && a.state==='perch')state.contact=contactFrame(a.site,a.yaw);
-          if(!i && this.phase==='twig' && this.twigs.swing && !g.rig?.reduced)
+          if(!i && !this.dialogue?.active && this.phase==='twig' && this.twigs.swing && !g.rig?.reduced)
             state.step=this.twigs.shuffle(this.elapsed);
           return raw(state);
         };
@@ -131,6 +133,7 @@ export class BirdLife {
     this.set('play');
   }
   set(phase) {
+    this.dialogue?.end();
     if(phase==='meal')this.pods.begin();
     else if(this.phase==='meal')this.pods.clear();
     if(this.phase==='twig')this.twigs.clear();
@@ -160,13 +163,18 @@ export class BirdLife {
     }
     return null;
   }
-  decide() {
+  canRespond() {
+    // Do not pull Kip back through the bough during an inversion.
+    return (this.phase==='play' || this.phase==='preen' || this.phase==='meal' ||
+      (this.phase==='twig' && !this.twigs.swing)) && this.actors.every(a=>a.state==='perch');
+  }
+  decide(occupied=false) {
     const g=this.g,[a,b]=this.actors,t=this.elapsed;
     const danger=this.hazard();
     if(danger && danger!=='storm' && this.phase!=='flee' && this.phase!=='home'){
       if(danger==='empty'){this.set('home');return;}
       const next=seats(g,a.pos,this.home[0].site.tree);
-      if(next || this.phase==='feed' || this.phase==='chase' || this.phase==='twig'){
+      if(next || occupied || this.phase==='feed' || this.phase==='chase' || this.phase==='twig'){
         if(next)this.home=next;
         if(a.pos.distanceTo(g.animal.pos)<36)g.voices.screech?.(-.12,.37);
         this.set('flee');
@@ -177,6 +185,7 @@ export class BirdLife {
       if(this.phase!=='shelter')this.set(a.state==='perch'&&b.state==='perch'?'shelter':'home');
       return;
     }
+    if(occupied)return;
     if(this.phase==='shelter' && t>2)this.set('play');
     if(this.phase==='play' && t>4.6)this.set('preen');
     else if(this.phase==='preen' && t>7.9)this.set('meal');
@@ -248,8 +257,9 @@ export class BirdLife {
       meal:'Cracking a gumnut',chase:'Chasing over the lawn',feed:'Feeding in turns',
       home:'Returning to the bough',flee:'A sudden alarm',shelter:'Sheltering together'})[this.phase];
     facing(V.direction,a.yaw);
-    if(this.phase==='twig')this.twigs.frame(V,t,this.g.rig?.reduced);
-    if(this.phase==='meal')this.pods.frame(V,t,this.g.rig?.reduced);
+    if(this.dialogue?.active)V.label='On the bough';
+    else if(this.phase==='twig')this.twigs.frame(V,t,this.g.rig?.reduced);
+    else if(this.phase==='meal')this.pods.frame(V,t,this.g.rig?.reduced);
     if(!flying && this.phase==='feed'){
       // Start wide on both sentries, move in for a bite and ease back out.
       const close=this.g.rig?.reduced ? 0 : pulse(t,2.5,4.25,8.9,10.65);
@@ -286,8 +296,16 @@ export class BirdLife {
     this.acc+=dt;
     if(this.acc<(range>60?1/12:1/40)-1e-6)return;
     dt=min(.12,this.acc);this.acc=0;
-    this.elapsed+=dt;
-    if((this.scan-=dt)<=0){this.scan=.24;this.decide();}
+    const cue=this.canRespond() && g.communication?.cueFor(this.view);
+    if(!cue)this.elapsed+=dt;
+    if((this.scan-=dt)<=0){this.scan=.24;this.decide(!!cue);}
+    if(cue && this.canRespond()) {
+      this.dialogue??=new BirdDialogue(this);
+      this.dialogue.play(cue,dt);
+      this.frame();
+      return;
+    }
+    this.dialogue?.end();
     const t=this.elapsed,phase=this.phase;
     const travel=phase==='home'||phase==='flee'||phase==='chase';
     if(travel){
