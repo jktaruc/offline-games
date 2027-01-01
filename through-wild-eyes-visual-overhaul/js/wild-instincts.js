@@ -1,11 +1,11 @@
 // Instinct cues are observations of the active simulation. No cue owns a
 // route, changes the player's heading, stores an animal or takes a portion.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import {SENSE} from './senses.js?v=98007de9e2';
-import {manual,supported,distance} from './wild-memory.js?v=98007de9e2';
-import {usableFood} from './wild-goals.js?v=98007de9e2';
-import {disturbance} from './wild-scout.js?v=98007de9e2';
-import {avoidLawn,damaged} from './wild-ecosystem.js?v=98007de9e2';
+import {SENSE} from './senses.js?v=0f132ce39c';
+import {manual,supported,distance} from './wild-memory.js?v=0f132ce39c';
+import {usableFood} from './wild-goals.js?v=0f132ce39c';
+import {disturbance} from './wild-scout.js?v=0f132ce39c';
+import {avoidLawn,damaged} from './wild-ecosystem.js?v=0f132ce39c';
 
 const active=g=>manual(g) && supported(g.animal?.species.id) && !g.pair?.company?.rescue;
 const bird=g=>g.animal.species.id==='cockatoo';

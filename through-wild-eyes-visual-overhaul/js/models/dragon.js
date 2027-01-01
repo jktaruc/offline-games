@@ -1,6 +1,6 @@
-import { stance } from '../ronin-wildlife/stance.js?v=98007de9e2';
-import { attention, contour, bindChain, claw } from '../ronin-wildlife/anatomy.js?v=98007de9e2';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=98007de9e2';
+import { stance } from '../ronin-wildlife/stance.js?v=0f132ce39c';
+import { attention, contour, bindChain, claw } from '../ronin-wildlife/anatomy.js?v=0f132ce39c';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=0f132ce39c';
 // Eastern water dragon (Intellagama lesueurii lesueurii): original procedural model for Through Wild Eyes, in the same
 // style as the other animals (vertex-coloured shapes, one merged mesh per moving part).
 //

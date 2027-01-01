@@ -1,7 +1,7 @@
-import {manual, wildRecord} from './wild-memory.js?v=98007de9e2';
-import {actionsFor, response, signalSound} from './wild-signals.js?v=98007de9e2';
+import {manual, wildRecord} from './wild-memory.js?v=0f132ce39c';
+import {actionsFor, response, signalSound} from './wild-signals.js?v=0f132ce39c';
 import {canSignalCompanion, companionConfidence, completeCompanionSignal,
-  cancelCompanionSignal, temperament} from './wild-temper.js?v=98007de9e2';
+  cancelCompanionSignal, temperament} from './wild-temper.js?v=0f132ce39c';
 
 const cast = {
   birds:[['Kip','Playful'],['Luma','Affectionate']],

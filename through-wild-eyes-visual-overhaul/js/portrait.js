@@ -1,11 +1,11 @@
-import { fitSkin } from './ronin-wildlife/skin.js?v=98007de9e2';
-export { prepareSkins } from './ronin-wildlife/skin.js?v=98007de9e2';
-import { exposure } from './ronin-wildlife/exposure.js?v=98007de9e2';
-import { equipForaging } from './ronin-wildlife/forage.js?v=98007de9e2';
+import { fitSkin } from './ronin-wildlife/skin.js?v=0f132ce39c';
+export { prepareSkins } from './ronin-wildlife/skin.js?v=0f132ce39c';
+import { exposure } from './ronin-wildlife/exposure.js?v=0f132ce39c';
+import { equipForaging } from './ronin-wildlife/forage.js?v=0f132ce39c';
 // Hero rigs and the lower-detail companion share one local painted atlas.
-import { flyingFox } from './models/painted-flying-fox.js?v=98007de9e2';
-import { cockatoo } from './models/painted-cockatoo.js?v=98007de9e2';
-import { blackDuck } from './models/painted-duck.js?v=98007de9e2';
+import { flyingFox } from './models/painted-flying-fox.js?v=0f132ce39c';
+import { cockatoo } from './models/painted-cockatoo.js?v=0f132ce39c';
+import { blackDuck } from './models/painted-duck.js?v=0f132ce39c';
 
 // Only story actors and the player's pair use this path. They share the
 // small painted rig with the flock and never request a second hero skin.

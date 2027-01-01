@@ -1,7 +1,7 @@
-import { digits, perchLeg } from '../ronin-wildlife/grip.js?v=98007de9e2';
-import { stride } from '../ronin-wildlife/contact.js?v=98007de9e2';
-import { coverts, foldHand, attention, contour, claw, bindChain } from '../ronin-wildlife/anatomy.js?v=98007de9e2';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=98007de9e2';
+import { digits, perchLeg } from '../ronin-wildlife/grip.js?v=0f132ce39c';
+import { stride } from '../ronin-wildlife/contact.js?v=0f132ce39c';
+import { coverts, foldHand, attention, contour, claw, bindChain } from '../ronin-wildlife/anatomy.js?v=0f132ce39c';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=0f132ce39c';
 // Australian white ibis (Threskiornis molucca): original procedural model for Through Wild Eyes, in the same style as
 // the cockatoo and duck (vertex-coloured ellipsoids and feather ribbons, one merged mesh per moving part).
 //
