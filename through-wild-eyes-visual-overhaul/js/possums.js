@@ -1,4 +1,4 @@
-import { attachDens } from './ronin-wildlife/den.js?v=4279b63b9d';
+import { attachDens } from './ronin-wildlife/den.js?v=9b48e3f8b8';
 // AI common brushtail possums (Phase 7) and the possums' den hollows.
 //
 // A few neighbours live round the possum's start, each with a den hollow and a small home range: its den tree and the
@@ -11,9 +11,9 @@ import { attachDens } from './ronin-wildlife/den.js?v=4279b63b9d';
 // (measured from the tree models: `leapPairs`). The player's den is put on such a tree, so the story's canopy crossing
 // starts next to home.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=4279b63b9d';
-import { makeHollows } from './sites.js?v=4279b63b9d';
-import { shadowNear } from './perf.js?v=4279b63b9d';
+import { Animal } from './movement.js?v=9b48e3f8b8';
+import { makeHollows } from './sites.js?v=9b48e3f8b8';
+import { shadowNear } from './perf.js?v=9b48e3f8b8';
 
 const V = THREE.Vector3;
 const sitesOf = (env, ti, minR = 0.02) => { const n = env.branches.local[env.trees[ti].t].length, o = []; for (let i = 0; i < n; i++) { const s = env.branches.site(ti, i); if (s && s.r >= minR) o.push(s); } return o; };

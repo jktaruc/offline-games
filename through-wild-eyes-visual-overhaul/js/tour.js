@@ -1,8 +1,8 @@
 // A full day or night told in twelve chapters. The animal's own pilot
 // flies the wide shots. Close-ups use the narrator’s clock, even on replay.
-import { documentaries, filmCue } from './documentary.js?v=4279b63b9d';
-import { FilmScenes, sceneAt, chapterSeconds } from './film-scenes.js?v=4279b63b9d';
-import {TourFlock} from './tour-flock.js?v=4279b63b9d';
+import { documentaries, filmCue } from './documentary.js?v=9b48e3f8b8';
+import { FilmScenes, sceneAt, chapterSeconds } from './film-scenes.js?v=9b48e3f8b8';
+import {TourFlock} from './tour-flock.js?v=9b48e3f8b8';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 
 const $ = (id) => document.getElementById(id);
@@ -291,7 +291,8 @@ export class DayTour {
     const g = this.g;
     if (!this.film || this.ended || this.replay || !g.autopilot.on ||
         !Number.isInteger(part) || part < 0 || part >= this.film.titles.length) return;
-    g.tourVoice?.stop();
+    g.tourVoice?.reset();
+    g.amb?.silence?.();
     this.track.frames.length = 0;
     this.time = part * chapterSeconds;
     this.chapter = this.shownChapter = -1;

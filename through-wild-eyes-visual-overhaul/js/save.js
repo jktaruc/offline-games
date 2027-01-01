@@ -4,7 +4,7 @@ export const SAVE_KEY = 'twe-visual-overhaul-save', SCHEMA = 5;
 const blank = () => ({
   schema: SCHEMA, created: Date.now(), current: 'cockatoo', mode: 'free',
   settings: { preset: null, time: null, weather: 'changing', assist: true, freeNeeds: false, timeFlow: false, intensity: 'normal', sens: 1, lefty: false, updown: false, reduced: false, subtitles: true,
-    audio: { master: 0.8, ambience: 0.7, effects: 0.8, calls: 0.8 } },
+    narrate: true, audio: { master: 0.8, music: 0.65, narration: 0.95, ambience: 0.7, effects: 0.8, calls: 0.8 } },
   species: {},                      // id -> { pos:[x,y,z], yaw, state, site, stage, skills:{}, discoveries:[], records:{}, flights, distance }
   achievements: [], encyclopedia: [], codex: [], photos: 0, tutorials: {},
 });
@@ -29,6 +29,10 @@ export function migrate(s) {
   if (v > SCHEMA) return s;                                                   // from a newer build: keep as is
   // fill in any settings a save is missing (a hand-edited or partly written save must not stop the game starting)
   const d = blank().settings; s.settings = { ...d, ...(s.settings || {}) }; s.settings.audio = { ...d.audio, ...(s.settings.audio || {}) };
+  for (const key of Object.keys(d.audio)) {
+    const value = s.settings.audio[key];
+    s.settings.audio[key] = Number.isFinite(value) ? Math.max(0,Math.min(1,value)) : d.audio[key];
+  }
   s.species ||= {}; s.tutorials ||= {}; s.codex ||= [];
   return s;
 }

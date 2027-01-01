@@ -1,7 +1,7 @@
 // Pairs acknowledge one another from their actual grips. A cue contains only
 // weights, never a reference to the other actor, a stored pose or a target.
-import {sideOf} from './family-motion.js?v=4279b63b9d';
-import {signalVoice} from '../wild-signals.js?v=4279b63b9d';
+import {sideOf} from './family-motion.js?v=9b48e3f8b8';
+import {signalVoice} from '../wild-signals.js?v=9b48e3f8b8';
 import {MathUtils as M} from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 const rise=M.smoothstep;

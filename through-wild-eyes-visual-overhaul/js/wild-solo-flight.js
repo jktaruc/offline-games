@@ -1,7 +1,7 @@
 // Each target is an actual bark grip or dry ground within a feeding patch.
 // Keep these transient. A new quality preset may have different branch geometry.
-import {closed,distance,inRange,usableFood} from './wild-goals.js?v=4279b63b9d';
-import {disturbance} from './wild-scout.js?v=4279b63b9d';
+import {closed,distance,inRange,usableFood} from './wild-goals.js?v=9b48e3f8b8';
+import {disturbance} from './wild-scout.js?v=9b48e3f8b8';
 
 function reserved(a) {
   if (a?.state==='approach') return a.approachTarget;
@@ -139,7 +139,7 @@ export class SoloFlight {
 // When the only remaining full-size grip is on the far side of the tree,
 // find a third, smaller foothold on the same piece of wood. Probe the real
 // bark on either side of the claws. Reserve this transient site for AI only.
-import {branchSampler} from './ronin-wildlife/bark.js?v=4279b63b9d';
+import {branchSampler} from './ronin-wildlife/bark.js?v=9b48e3f8b8';
 export function kinStop(g,parent){
   const a=g.animal,k=a.contact,B=g.env.branches;
   const fallback=homeStop(g,parent,parent);

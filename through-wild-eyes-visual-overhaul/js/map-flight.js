@@ -1,11 +1,33 @@
 // An intentionally quieter, 2D map flight for browsers that cannot render the 3D park.
-import DATA, { routePoints } from './riverfront-data.js?v=4279b63b9d';
+import DATA, { routePoints } from './riverfront-data.js?v=9b48e3f8b8';
+import { ParkAudio } from './park-audio.js?v=9b48e3f8b8';
+import { loadSave, writeSave } from './save.js?v=9b48e3f8b8';
 export function addMapFlight(host) {
   host.innerHTML =
     '<h2>2D flight · Parramatta River</h2><p id="mfTip">Trace the river from the roost to the white riverfront building. Use the arrow buttons, keyboard arrows, or choose Guide me.</p><canvas id="routeMap" width="640" height="540" aria-label="Map of the flying route" data-ronin-play></canvas><div class="row" id="mapControl"><button class="btn" aria-label="Fly west">←</button><button class="btn" aria-label="Fly north">↑</button><button class="btn" aria-label="Fly south">↓</button><button class="btn" aria-label="Fly east">→</button><button class="btn pri" id="mfGuide">Guide me</button><button class="btn" id="mfReset">Restart</button></div><p id="mfStatus" role="status"></p><p class="small">© OpenStreetMap contributors (ODbL).</p>';
   const canvas = host.querySelector('canvas'),
     ctx = canvas.getContext('2d');
   if (!ctx) return;
+  // This path can run independently of Game when WebGL is unavailable.
+  const save = loadSave(), levels = save.settings.audio;
+  const sound = document.createElement('button');
+  sound.className='btn';
+  host.querySelector('#mapControl').append(sound);
+  const audio = new ParkAudio({save, opts:{build:window.TWE.build},started:true},sound);
+  audio.notice=()=>{
+    sound.textContent=audio.unsupported?'Sound unavailable':!levels.master?'Unmute':audio.running?'Mute':'Enable sound';
+    sound.disabled=!!audio.unsupported;
+  };
+  audio.notice();
+  sound.onclick=()=>{
+    if (levels.master && sound.textContent==='Mute') { levels.previous=levels.master; levels.master=0; }
+    else { levels.master=levels.master || levels.previous || .8; audio.unlock(true); }
+    audio.apply();
+    const latest=loadSave();
+    latest.settings.audio=levels;
+    writeSave(latest);
+  };
+  let bed, flown;
   const tip = host.querySelector('#mfStatus'),
     guide = host.querySelector('#mfGuide');
   const held = new Map(),
@@ -32,6 +54,8 @@ export function addMapFlight(host) {
     if (close) ctx.closePath();
   }
   function reset() {
+    audio.silence();
+    flown=false;
     i = 0;
     t = 0;
     auto = false;
@@ -104,11 +128,17 @@ export function addMapFlight(host) {
     ctx.restore();
   }
   function frame(now) {
-    if (!host.isConnected) return;
+    if (!host.isConnected) { audio.silence(); return; }
     if (!host.closest('.on')) {
+      if (audio.live.size) audio.silence();
       last = now;
       requestAnimationFrame(frame);
       return;
+    }
+    if (audio.audible && levels.ambience && !bed) {
+      bed=true;
+      audio.play('river','ambience',.27,{loop:true,ttl:3,fade:.7,finish:()=>{bed=false;}})
+        .then(s=>{if (!s) setTimeout(()=>{bed=false;},3000);});
     }
     const dt = Math.min(0.05, (now - (last || now)) / 1000);
     last = now;
@@ -127,6 +157,7 @@ export function addMapFlight(host) {
     const n = Math.hypot(dx, dz),
       step = dt * (auto ? 68 : 48);
     if (n) {
+      if (!flown && audio.audible) { flown=true; audio.score('leave'); }
       heading = Math.atan2(dz, dx);
       move(
         x + (dx / n) * Math.min(n && auto ? n : Infinity, step),
@@ -142,6 +173,7 @@ export function addMapFlight(host) {
             ? 'River to the City complete. You reached the Powerhouse Parramatta.'
             : 'Checkpoint ' + (i + 1) + ' of ' + routePoints.length + '. ' + routePoints[i - 1][3];
         if (i === routePoints.length) {
+          audio.score('lattice');
           auto = false;
           guide.textContent = 'Guide me';
         }

@@ -1,4 +1,4 @@
-// Stylised calls, built from the park's existing noise source and Calls bus.
+// Mouth beats follow the animation clock. Trigger one recording per gesture.
 // Answer on the simulation clock, so a cancelled conversation stays silent.
 const voices={
   contact:[.25,.7,.21],
@@ -10,19 +10,11 @@ const voices={
   food:[.24,1.14,.34,.24,.48],
 };
 export function signalSound(g,kind,reply=false,index=0) {
-  const v=g.voices;
-  if(!v?.burst || !voices[kind])return;
-  const bird=g.animal.species.id==='cockatoo';
-  const pan=reply ? (index ? .35 : -.35) : 0;
-  const [width,sweep,volume,...offsets]=voices[kind];
-  const base=(bird?2150:3850)*(reply ? index?1.18:.9 : 1)*(kind==='comfort'?.72:1);
-  const level=volume*(reply?.77:1);
-  for(const when of [0,...offsets]) {
-    const dur=width*(bird?1:.61),f=base*(when?1.09:1);
-    const bus='calls';
-    v.burst({bus,when,pan,dur,f,q:bird?6:17,vol:level,sweep});
-    v.burst({bus,when:when+.009,pan,dur:dur*.8,f:f*(bird?1.34:.72),q:bird?2:10,vol:level*.56,sweep});
-  }
+  if (!voices[kind]) return;
+  const pan = reply ? (index ? .35 : -.35) : 0;
+  const volume = Math.min(.95,voices[kind][2]*2.2)*(reply?.77:1);
+  const method = g.animal.species.id==='cockatoo' ? 'screech' : 'chatter';
+  g.voices?.[method]?.(pan,volume,'signal');
 }
 
 const calls={

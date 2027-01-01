@@ -746,6 +746,19 @@ body.nightFlight #fps{display:none}
 #prompt{bottom:max(26px,env(safe-area-inset-bottom));max-width:min(400px,calc(100vw - 450px));border-radius:18px}
 @media(max-width:700px){#prompt{bottom:225px;max-width:80vw;width:max-content}}
 @media(max-height:500px){#prompt{bottom:10px;max-width:38vw;font-size:12px}#stickBase:not(.on){transform:scale(.82)}#toast{top:10px;max-width:35vw}}
+#loader #ldFeather{grid-column:1/-1;padding-left:16px;background:linear-gradient(110deg,#183e42,#21424c);border-color:#78c8bb70}
+#ldFeather small{color:var(--mint);text-transform:uppercase;letter-spacing:.12em;font-size:10px;font-weight:800}
+#loader #ldFeather b{font:normal 22px/1.2 Georgia,serif;color:var(--sand)}
+#enableSound,#spoken{position:fixed;z-index:17;left:50%;transform:translateX(-50%);border-radius:18px;box-shadow:0 3px 12px #00151f55;touch-action:manipulation}
+#enableSound{top:43%;min-height:46px;padding:8px 20px}
+#spoken{display:flex;align-items:center;gap:6px;bottom:calc(86px + env(safe-area-inset-bottom));width:max-content;max-width:min(520px,100vw - 424px);padding:5px 7px 5px 14px;line-height:1.35;background:#061b24ed;color:#fff5da;border:1px solid #c5ded73d;font-size:calc(15px * var(--ts,1))}
+#spoken button{font:inherit;color:var(--mint);min-width:44px;min-height:44px;background:#193c45;border:0;border-radius:12px;touch-action:manipulation}
+#spoken #replayLine{font-size:21px}
+#spokenText:empty{display:none}
+@media(max-width:840px){#spoken{bottom:292px;max-width:92vw;font-size:calc(14px * var(--ts,1))}}
+@media(max-height:550px){#spoken{bottom:64px;max-width:55vw;font-size:13px}}
+.watching #spoken{bottom:auto;top:18%;max-width:90vw;padding:4px}
+.watching.film #spoken,.photo #spoken,.noui #spoken{display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -778,11 +791,12 @@ body.nightFlight #fps{display:none}
         <button class="btn" id="ldTour" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-play"/></svg>Guided Tour</button>
       </div>
       <div id="ldTourHelp" hidden><span>Two wildlife documentaries · 6 min each</span>
-        <label id="ldVoice" hidden><input type="checkbox" id="ldNarration"> Read aloud with this device’s voice</label>
+        <label id="ldVoice" hidden><input type="checkbox" id="ldNarration"> Narrate selected scenes</label>
       </div>
       <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flights with the flock</span></button>
       <button class="pick" id="ldBat"><b>Grey-headed flying-fox</b><span>Dusk at the riverside camp</span></button>
       <button class="pick" id="ldRiver"><small><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-moon"/></svg>Flying fox · River of Blossom</small><b>A Night to Remember</b><span>Follow blossom downriver. Find your mother’s call on the way home. · 5 min</span></button>
+      <button class="pick" id="ldFeather"><small>Cockatoo adventure</small><b>The Lost Feather</b><span>Find Cloud in the storm and lead your friend home.</span></button>
       <button class="pick" id="ldDuck"><b>Pacific black duck</b><span>Morning on the river</span></button>
       <button class="pick" id="ldIbis"><b>Australian white ibis</b><span>Lawns, shallows and picnics</span></button>
       <button class="pick" id="ldPossum"><b>Common brushtail possum</b><span>A night in the branches</span></button>
@@ -841,6 +855,8 @@ body.nightFlight #fps{display:none}
   <button id="bDown" aria-label="Descend">▼</button>
 </div>
 <div id="fps"></div>
+<button id="enableSound" class="btn pri" hidden>Enable sound</button>
+<div id="spoken" hidden><span id="spokenText" aria-live="polite"></span><button id="skipLine" aria-label="Skip narration">Skip</button><button id="replayLine" aria-label="Replay narration">↺</button></div>
 <div id="tip" class="panel" role="dialog" aria-labelledby="tipHead" aria-describedby="tipText"><b id="tipHead"></b><p id="tipText"></p><div class="row"><button class="btn" id="tipOff">No more tips</button><button class="btn pri" id="tipOk">Got it</button></div></div>
 <div id="tourBar" class="panel">
   <button class="btn" id="tPilot">Take control</button><button class="btn" id="tExit">Exit film</button>
@@ -852,7 +868,7 @@ body.nightFlight #fps{display:none}
         <div id="tTitle"></div>
         <select id="tScenes" aria-label="Jump to chapter" data-ronin-native hidden></select><span aria-hidden="true"></span>
       </div>
-      <button class="btn" id="tVoice" aria-label="Read the documentary aloud" aria-pressed="false" hidden>Voice off</button>
+      <button class="btn" id="tVoice" aria-label="Narrate selected scenes" aria-pressed="false" hidden>Voice off</button>
     </div>
     <div id="tTransport">
       <button class="btn" id="tPause">Pause</button>
@@ -880,6 +896,7 @@ body.nightFlight #fps{display:none}
       <button data-jump="exploreTitle">Explore</button>
       <button data-jump="wildGuide">Guide</button>
       <button data-jump="settingsTitle">Settings</button>
+      <button data-jump="soundTitle">Sound</button>
       <button data-jump="journalTitle">Journal</button>
     </nav>
   </header>
@@ -890,6 +907,7 @@ body.nightFlight #fps{display:none}
   <div id="modeChoices">
     <button class="btn" data-mode="free" id="mFree">Free Roam</button>
     <button class="btn" data-mode="tour" id="mTour">Guided Tour<small>Wildlife documentary · 6 min</small></button>
+    <button class="btn" data-mode="feather" id="mFeather">The Lost Feather</button>
     <button class="btn" data-mode="river" id="mRiver">A Night to Remember · River of Blossom</button>
     <button class="btn" data-mode="survival" id="mSurv">Survival</button>
     <button class="btn" data-mode="story" id="mStory">Story</button>
@@ -939,12 +957,16 @@ body.nightFlight #fps{display:none}
     <p>Press O for autopilot in Free Roam, Sandbox or Discovery. C changes camera, V gives an animal-eye view, P opens photo mode and T changes the time. M or Esc opens this menu.</p>
     <p>On a gamepad, steer with the left stick and look with the right. A flaps, B lands, X uses the secondary action and Y changes camera.</p>
   </details>
-  <h3>Sound</h3>
+  <h3 id="soundTitle" tabindex="-1">Sound</h3>
+  <div class="row"><button class="btn" id="muteAudio">Mute all</button><button class="btn" id="narrate">Narration on</button><button class="btn" id="repeatLine">Replay line</button></div>
+  <p>Selected scenes have recorded narration. Captions stay available with sound off. <a href="audio/credits.txt" target="_blank" rel="noopener" style="color:var(--mint)">Audio credits</a></p>
   <div class="set">
     <label for="a_master">Master</label><input type="range" id="a_master" min="0" max="1" step="0.05">
+    <label for="a_music">Music</label><input type="range" id="a_music" min="0" max="1" step="0.05">
+    <label for="a_narration">Narration</label><input type="range" id="a_narration" min="0" max="1" step="0.05">
     <label for="a_ambience">Ambience</label><input type="range" id="a_ambience" min="0" max="1" step="0.05">
     <label for="a_effects">Effects</label><input type="range" id="a_effects" min="0" max="1" step="0.05">
-    <label for="a_calls">Animal calls</label><input type="range" id="a_calls" min="0" max="1" step="0.05">
+    <label for="a_calls">Wildlife</label><input type="range" id="a_calls" min="0" max="1" step="0.05">
   </div>
   <h3 id="journalTitle" tabindex="-1">Discovery journal</h3><div id="discBox"></div>
   <h3>Life Story</h3><div id="lifeBox"></div>
@@ -965,7 +987,7 @@ body.nightFlight #fps{display:none}
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='4279b63b9d'; var $=function(i){return document.getElementById(i)};
+  var BUILD='9b48e3f8b8'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
@@ -976,7 +998,7 @@ body.nightFlight #fps{display:none}
     function watch(on){
       api.tour=on;
       $('ldTourHelp').hidden=!on;
-      $('ldRiver').hidden=on;
+      $('ldRiver').hidden=$('ldFeather').hidden=on;
       $('ldCockatoo').querySelector('span').textContent=on?'A day with the flock':'Morning flights with the flock';
       $('ldBat').querySelector('span').textContent=on?'Night of the pollinators':'Dusk at the riverside camp';
       $('ldTour').setAttribute('aria-pressed',String(on));
@@ -985,6 +1007,7 @@ body.nightFlight #fps{display:none}
     watch(q.get('mode')==='tour');
     $('ldTour').onclick=function(){watch(true)};
     $('ldFree').onclick=function(){watch(false)};
+    $('ldFeather').onclick=function(){api.feather=true;enter('cockatoo')};
     $('ldRiver').onclick=function(){api.dusk=true;enter('flyingfox')};
     var picks={cockatoo:'ldCockatoo',flyingfox:'ldBat',duck:'ldDuck',ibis:'ldIbis',possum:'ldPossum',waterdragon:'ldDragon',kookaburra:'ldKooka'};
     Object.keys(picks).forEach(function(id){
