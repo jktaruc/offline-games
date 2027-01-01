@@ -1,8 +1,8 @@
 // A short lens on the actual wildlife in Free Roam. The chase rig keeps
 // updating normally. Only the draw uses this camera, never picking or AI.
 import { Vector3, Vector4, Quaternion, MathUtils } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SignalPanel } from './signal-panel.js?v=776d81f730';
-import { cueText } from './wild-signals.js?v=776d81f730';
+import { SignalPanel } from './signal-panel.js?v=f40c703fca';
+import { cueText } from './wild-signals.js?v=f40c703fca';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 
 const V=Vector3;

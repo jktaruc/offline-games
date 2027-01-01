@@ -34,8 +34,12 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('root', type=Path, help='Build containing Visual Overhaul and its sibling park')
 parser.add_argument('evidence', type=Path, help='A new directory for results')
 parser.add_argument('--reuse-reflection', action='store_true', help='Use one sky reflection during fixed-step simulation checks on software GPUs.')
-parser.add_argument('--suite', choices=['routes', 'mobile', 'follow', 'touch', 'notices', 'stories', 'modes', 'family', 'career', 'sessions', 'offline', 'reload', 'cold', 'adventures', 'progression', 'all'], default='all')
+parser.add_argument('--suite', choices=['routes', 'mobile', 'follow', 'touch', 'notices', 'stories', 'modes', 'family', 'career', 'sessions', 'offline', 'reload', 'cold', 'adventures', 'showcase', 'social', 'progression', 'all'], default='all')
+parser.add_argument('--showcase-preset', choices=['low', 'high'], default='low',
+                    help='Quality for --suite showcase. Other suites use their usual presets.')
 args = parser.parse_args()
+if args.showcase_preset != 'low' and args.suite != 'showcase':
+    parser.error('--showcase-preset high requires --suite showcase')
 out = args.evidence
 out.mkdir(parents=True, exist_ok=False)
 start = time.monotonic()
@@ -58,7 +62,7 @@ def ready(sp='cockatoo', width=390, height=844, autostart=False):
     p.on('response', lambda r: say('bad status', r.status, r.url[-80:]) if r.status >= 400 else None)
     p.on('crash', lambda: say('CRASH'))
     say('page')
-    p.goto(url + '?q=low' + ('&species=' + sp + '&autostart=1' if autostart else ''), wait_until='domcontentloaded', timeout=90000)
+    p.goto(url + '?q=' + args.showcase_preset + ('&species=' + sp + '&autostart=1' if autostart else ''), wait_until='domcontentloaded', timeout=90000)
     say('loaded')
     p.wait_for_function('TWE.tReady||TWE.failed', timeout=280000, polling=300)
     say('ready', p.evaluate('[TWE.build,TWE.tReady,TWE.failed]'))
@@ -477,6 +481,68 @@ def teach_then_follow(sp, name, row):
     row["passed"] = True
 
 
+def social():
+    """Use real touch input on both docks and check the rendered camera projection."""
+    results = {}
+    for sp in ('cockatoo', 'flyingfox'):
+        do(f"g.setMode('free');g.setSpecies('{sp}',{{quiet:true}});g.clock.set({8 if sp=='cockatoo' else 22});g.applyLighting()")
+        do("""
+          g.eco.weather.phase='clear';
+          window.socialStep=n=>{
+            for(let i=0;i<n;i++)g.advance(.05);
+            g.lens.refresh(g.birdLife.focus,g.foxLife.focus);
+          };
+          socialStep(72);
+          const shot=g.animal.species.id==='cockatoo'?g.birdLife.focus:g.foxLife.play.focus;
+          if(!g.lens.options.includes(shot))throw Error('Missing pair');
+          g.lens.open(shot);
+          g.timer.getDelta=()=>.05;
+        """)
+        p.wait_for_timeout(450)
+        for w,h in ((390,844),(844,390)):
+            size(w,h)
+            key = f'{sp}-{w}'
+            rows = results[key] = {}
+            for button, panel in [('lensName','lensNotes'),('lensSignal','signalPanel')]:
+                tap(button)
+                do("socialStep(1)")
+                rect = do("""
+                  const panel=$('%s'), s=g.lens.begin(.05);
+                  if(!s || panel.hidden)throw Error('Panel did not open');
+                  try {
+                    const r=panel.getBoundingClientRect();
+                    g.camera.updateMatrixWorld();
+                    const c=s.focus.clone().project(g.camera);
+                    const x=innerWidth*(c.x+1)/2,y=innerHeight*(1-c.y)/2;
+                    const margin=innerWidth>innerHeight ? x-r.right : y-r.bottom;
+                    return {x,y,margin,top:r.top,bottom:r.bottom,left:r.left,right:r.right};
+                  } finally { s.end() }
+                """ % panel)
+                rows[panel]=rect
+                assert rect['margin']>25 and 0<rect['x']<w and 0<rect['y']<h, rect
+                assert rect['top']>=-1 and rect['bottom']<=h+1 and rect['left']>=-1 and rect['right']<=w+1, rect
+                if panel=='lensNotes':
+                    tap(button)
+                    do('socialStep(1)')
+            p.locator('#signalActions [data-signal="contact"]').tap(timeout=60000)
+            assert ev("g.communication.cue?.action==='contact'")
+            do("socialStep(25)")
+            assert ev("g.communication.cue?.answering")
+            if w>h:
+                do("redraw()")
+                snap('answer-'+sp)
+            rows['response']=do("""
+              const {group,index}=g.communication.cue;
+              socialStep(76);
+              const {name,reply,action}=g.communication.last;
+              return {name,reply,action,known:g.communication.recognises(group,index)};
+            """)
+            assert rows['response']['known'] and rows['response']['reply']=='yes', rows
+            say('Social', key, rows['response'])
+            output('social.json',results)
+        do("g.lens.close()")
+
+
 def learned_routes():
     # Start with a fresh profile so neither companion knows a route yet.
     p.set_default_timeout(120000)
@@ -549,6 +615,30 @@ with session(args.root) as (b, url):
             rows = sessions()
             if not all(row['passed'] for row in rows):
                 failures.append('sessions')
+        if args.suite == 'social':
+            social()
+        if want('showcase'):
+            rows = {'preset': ev('g.presetName')}
+            assert rows['preset'] == args.showcase_preset, rows
+            for scenario in ('river', 'cockatoo', 'flyingfox', 'flight'):
+                rows[scenario] = p.evaluate((base / 'showcase.js').read_text(), scenario)
+                say(scenario, rows[scenario])
+                output('showcase.json', rows)
+            if args.suite == 'showcase':
+                # Compare the newly hydrated game records, not just the same
+                # in-memory objects or a fresh read of localStorage.
+                proof = '''() => {
+                  const s = __twe.save.species;
+                  return [s.flyingfox.story.dusk, s.cockatoo.state, s.flyingfox.state];
+                }'''
+                before = p.evaluate(proof)
+                assert before[0]['wins'] == rows['river']['wins'] and before[1:] == ['perch', 'hang'], before
+                p.reload(wait_until='domcontentloaded', timeout=90000)
+                p.wait_for_function('window.TWE && (TWE.tReady || TWE.failed)', timeout=280000, polling=300)
+                assert ev('!!TWE.tReady && !TWE.failed')
+                rows['reloaded'] = p.evaluate(proof)
+                assert rows['reloaded'] == before, (before, rows['reloaded'])
+                output('showcase.json', rows)
         if want('adventures'):
             adventures()
         if args.suite == 'reload':

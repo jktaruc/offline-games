@@ -1,8 +1,8 @@
 // A player-led flight. Use the Story counters from real feeds and pollination,
 // the branch index for grip, and the existing OSM corridor for navigation.
-import { routePoints } from './riverfront-data.js?v=776d81f730';
-import { CAMP } from './ambient.js?v=776d81f730';
-import { Story } from './story.js?v=776d81f730';
+import { routePoints } from './riverfront-data.js?v=f40c703fca';
+import { CAMP } from './ambient.js?v=f40c703fca';
+import { Story } from './story.js?v=f40c703fca';
 
 const range = (p, q) => Math.hypot(q.x - p.x, q.z - p.z);
 const clamp = (x) => Math.min(1, Math.max(-1, x));
@@ -15,6 +15,7 @@ export class Dusk {
     g.res.place(71230, g.anchors());
     g.placeAtStart(a);
     this.home = a.site;
+    this.startDistance = a.dist;
     a.energy = 100;
     a.feedT = 0;
     a.roll = a.pitch = a.flip = a.flare = 0;
@@ -50,7 +51,7 @@ export class Dusk {
     const steps = [
       {
         id: 'leave',
-        text: 'Let go and ride the evening air above Parramatta Park.',
+        text: 'Fly out with the colony at dusk.',
         check: () => a.state === 'fly',
       },
       { id: 'scent', text: 'Sniff for nectar. Look for the glow in the gums.', check: (f) => f.sensed },
@@ -96,7 +97,7 @@ export class Dusk {
     ];
     this.outbound = outbound;
     this.city = city;
-    g.storyDef = { id: 'dusk', title: 'River of blossom', scale: 0, steps };
+    g.storyDef = { id: 'dusk', title: 'River of Blossom', scale: 0, steps };
     g.story = new Story(g, g.storyDef);
     g.storyT0 = g.t;
     for (const step of steps) step.target = () => this.point();
@@ -134,13 +135,18 @@ export class Dusk {
     // Look across the south bank as the white truss comes into view. Do
     // not rotate the animal, override manual looking or move the eye camera.
     const { rig, animal: a } = this.g;
-    if (I.looking) this.manualUntil = this.g.t + 3;
+    if (I.looking || I.lookX || I.lookY || (I.zoom && I.zoom !== 1)) this.manualUntil = this.g.t + 3;
     if (rig.reduced || rig.mode !== 'third' || this.g.t < this.manualUntil || a.state !== 'fly') return;
     const dist = range(a.pos, this.city);
     if (this.step !== 'city' || dist > 170) return;
     const bearing = Math.atan2(a.pos.x - 1008, a.pos.z - 209) - rig.chase;
     const angle = Math.atan2(Math.sin(bearing), Math.cos(bearing));
-    rig.yawOff += (angle - rig.yawOff) * (1 - Math.exp(-dt * 5));
+    // Ease into the reveal as the bend opens. Take the shortest arc,
+    // including when the player passes directly across the bearing.
+    const u = Math.min(1, (170 - dist) / 42);
+    const delta = Math.atan2(Math.sin(angle - rig.yawOff), Math.cos(angle - rig.yawOff));
+    const turn = delta * (1 - Math.exp(-dt * 5)) * u * u * (3 - 2 * u);
+    rig.yawOff += Math.max(-dt * 1.05, Math.min(dt * 1.05, turn));
   }
   landing() {
     const s = this.site,
@@ -174,7 +180,7 @@ export class Dusk {
     if (a.state === 'hang')
       return g.food?.kind === 'blossom' && this.site && g.lastBlossomTree !== a.site.tree
         ? 'Tap Feed on blossom'
-        : 'Hold Let go to fly';
+        : this.step === 'leave' && !this.assist ? 'Hold Let go to fly · Tap Guide for help' : 'Hold Let go to fly';
     if (this.step === 'scent') return 'Tap Sniff to catch the scent';
     if (this.landing())
       return this.step === 'home' ? 'Tap Hang to settle at home' : 'Tap Hang to reach the flowers';
