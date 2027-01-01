@@ -676,6 +676,12 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 #objHead{color:var(--mint)}
 #obj.river{width:308px}
 #obj.river #objArrow{transition:none}
+/* Keep the feeding muzzle visible when the portrait camera eases back.
+   Stack Sniff above Call in the same thumb zone on either handed layout. */
+@media (orientation:portrait) and (max-width:530px) and (min-height:600px){
+  #obj.river ~ #acts #bSense{right:100px;bottom:154px}
+  body.lefty #obj.river ~ #acts #bSense{left:100px}
+}
 #marker:disabled{pointer-events:none;opacity:1;border-width:2px;box-shadow:0 0 0 1px #44281388,0 0 15px #ffca6855}
 #marker:disabled span{background:#10201fc9;color:var(--sand);border-radius:10px;padding:2px 7px;transform:translateY(22px)}
 #obj.river #objNav{color:var(--sand);font-weight:700;font-variant-numeric:tabular-nums;gap:6px}
