@@ -313,6 +313,9 @@ button:not(:disabled):active{filter:brightness(.88)}
 #loader #ldBat,.animal[data-id=flyingfox]{background:linear-gradient(110deg,#2e394c,#172d41);border-color:#a3c2f852}
 #loader .pick:after{content:"";position:absolute;right:16px;top:calc(50% - 4px);width:7px;height:7px;
   transform:rotate(45deg);border:solid var(--acc);border-width:2px 2px 0 0}
+#loader #ldFeather{grid-column:1/-1;background:linear-gradient(115deg,#25433a,#243d47);padding-right:36px}
+#ldFeather small{font-size:10px;letter-spacing:.12em;font-weight:800;color:#ade7cf;text-transform:uppercase}
+#loader #ldFeather b{font:normal 22px/1.2 Georgia,serif;margin-top:3px}
 #loader #ldRiver{margin-top:6px;padding:14px 38px 14px 16px;background:linear-gradient(115deg,#362e34,#4d3638);
   border-color:#ffba805e}
 #ldRiver small{font-size:10px;letter-spacing:.12em;font-weight:800;color:#ffb98c;text-transform:uppercase}
@@ -783,6 +786,7 @@ body.nightFlight #fps{display:none}
       <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flights with the flock</span></button>
       <button class="pick" id="ldBat"><b>Grey-headed flying-fox</b><span>Dusk at the riverside camp</span></button>
       <button class="pick" id="ldRiver"><small><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-moon"/></svg>Flying fox · River of Blossom</small><b>A Night to Remember</b><span>Follow blossom downriver. Find your mother’s call on the way home. · 5 min</span></button>
+      <button class="pick" id="ldFeather"><small>Sulphur-crested cockatoo</small><b>The Lost Feather</b><span>Find a familiar call after the storm. Lead your friend home.</span></button>
       <button class="pick" id="ldDuck"><b>Pacific black duck</b><span>Morning on the river</span></button>
       <button class="pick" id="ldIbis"><b>Australian white ibis</b><span>Lawns, shallows and picnics</span></button>
       <button class="pick" id="ldPossum"><b>Common brushtail possum</b><span>A night in the branches</span></button>
@@ -890,6 +894,7 @@ body.nightFlight #fps{display:none}
   <div id="modeChoices">
     <button class="btn" data-mode="free" id="mFree">Free Roam</button>
     <button class="btn" data-mode="tour" id="mTour">Guided Tour<small>Wildlife documentary · 6 min</small></button>
+    <button class="btn" id="mFeather">The Lost Feather</button>
     <button class="btn" data-mode="river" id="mRiver">A Night to Remember · River of Blossom</button>
     <button class="btn" data-mode="survival" id="mSurv">Survival</button>
     <button class="btn" data-mode="story" id="mStory">Story</button>
@@ -968,38 +973,59 @@ body.nightFlight #fps{display:none}
   var BUILD='4279b63b9d'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
+  // Choose the store and suppress ordinary URL actions before loading the engine.
+  api.exhibit=q.get('exhibit')==='1';
+  api.launchQuery=api.exhibit?new URLSearchParams():new URLSearchParams(q);
+  if(api.exhibit)document.body.classList.add('exhibit');
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};
   api.progress=function(f,path){api.frac=Math.max(api.frac,f);var p=Math.round(api.frac*100);$('ldBar').firstChild.style.width=p+'%';$('ldBar').setAttribute('aria-valuenow',p);if(path)$('ldDetail').textContent=p+'% · '+path.split('/').pop();api.lastProgress=Date.now()};
   api.fail=function(msg){api.failed=true;$('ldStatus').textContent='Could not start the 3D park';$('ldHint').textContent=navigator.onLine===false?'You seem to be offline, and this part has not been saved for offline play yet. Connect and press Retry, or open the 2D map.':'Something did not download. Check your connection and press Retry. If it keeps failing, try Low quality or the 2D map.';$('ldDetail').textContent=msg?'Details: '+msg:'';$('ldRetry').hidden=false;$('ldLow').hidden=false};
   api.ready=function(go,playable){api.tReady=performance.now();$('ldBar').hidden=true;$('ldStatus').textContent='';$('ldHint').textContent='';$('ldDetail').textContent='';$('ldPicks').hidden=false;
-    var enter=function(id){$('loader').style.display='none';go(id)};
+    var enter=function(id){if(api.started)return;$('loader').style.display='none';go(id)};
+    if(api.exhibit){$('ldPicks').hidden=true;api.station.ready(enter);return}
+    var launch=api.launchQuery, mode=launch.get('mode'), species=launch.get('species'), story=launch.get('adventure');
+    if((mode&&!['free','story','tour','river','lab','life','survival'].includes(mode)) ||
+       (species&&!playable.includes(species)) ||
+       (story&&(story!=='lostFeather'||mode!=='story'||species!=='cockatoo')) ||
+       (mode==='river'&&species&&species!=='flyingfox')){
+      ['mode','species','adventure','autostart'].forEach(function(key){launch.delete(key)});
+    }
+    function pick(id){
+      launch.delete('species');
+      if(api.tour||api.dusk||api.feather||mode==='river'||story){launch.delete('mode');launch.delete('adventure')}
+      enter(id)
+    }
     function watch(on){
       api.tour=on;
       $('ldTourHelp').hidden=!on;
-      $('ldRiver').hidden=on;
+      $('ldRiver').hidden=on;$('ldFeather').hidden=on;
       $('ldCockatoo').querySelector('span').textContent=on?'A day with the flock':'Morning flights with the flock';
       $('ldBat').querySelector('span').textContent=on?'Night of the pollinators':'Dusk at the riverside camp';
       $('ldTour').setAttribute('aria-pressed',String(on));
       $('ldFree').setAttribute('aria-pressed',String(!on));
     }
-    watch(q.get('mode')==='tour');
+    watch(launch.get('mode')==='tour');
     $('ldTour').onclick=function(){watch(true)};
     $('ldFree').onclick=function(){watch(false)};
-    $('ldRiver').onclick=function(){api.dusk=true;enter('flyingfox')};
+    $('ldRiver').onclick=function(){api.dusk=true;pick('flyingfox')};
+    $('ldFeather').onclick=function(){api.feather=true;pick('cockatoo')};
     var picks={cockatoo:'ldCockatoo',flyingfox:'ldBat',duck:'ldDuck',ibis:'ldIbis',possum:'ldPossum',waterdragon:'ldDragon',kookaburra:'ldKooka'};
     Object.keys(picks).forEach(function(id){
       var button=$(picks[id]);
       if(!playable.includes(id)){button.remove();return}
-      button.onclick=function(){enter(id)};
+      button.onclick=function(){pick(id)};
     });
     var current;
     try{current=JSON.parse(localStorage.getItem('twe-visual-overhaul-save')||'{}').current}catch(e){}
     $(picks[playable.includes(current)?current:playable[0]]).focus({preventScroll:true});
-    if(q.has('autostart'))enter(q.get('species')||null)};
+    if(launch.has('autostart')){
+      api.feather=launch.get('adventure')==='lostFeather';
+      enter(launch.get('species')||(launch.get('mode')==='river'?'flyingfox':null))
+    }};
   $('ldRetry').onclick=function(){location.reload()};
-  $('ldLow').onclick=function(){try{var s=JSON.parse(localStorage.getItem('twe-visual-overhaul-save')||'{}');s.settings=s.settings||{};s.settings.preset='low';if(!s.schema)s.schema=2;localStorage.setItem('twe-visual-overhaul-save',JSON.stringify(s))}catch(e){}location.reload()};
+  $('ldLow').onclick=function(){if(api.exhibit){var low=new URL(location.href);low.searchParams.set('q','low');location.replace(low.href);return}try{var s=JSON.parse(localStorage.getItem('twe-visual-overhaul-save')||'{}');s.settings=s.settings||{};s.settings.preset='low';if(!s.schema)s.schema=2;localStorage.setItem('twe-visual-overhaul-save',JSON.stringify(s))}catch(e){}location.reload()};
   $('ldMap').onclick=function(){api.showFallback('user')};
-  setInterval(function(){if(api.started||api.failed)return;if(Date.now()-api.lastProgress>20000){$('ldStatus').textContent='Still loading… your connection may be slow';$('ldRetry').hidden=false;$('ldLow').hidden=false}},2000);
+  setInterval(function(){if(api.started||api.failed||api.tReady)return;if(Date.now()-api.lastProgress>20000){$('ldStatus').textContent='Still loading… your connection may be slow';$('ldRetry').hidden=false;$('ldLow').hidden=false}},2000);
   window.addEventListener('error',function(e){if(!api.started)api.fail((e.message||'Script error')+'')});
   window.addEventListener('unhandledrejection',function(e){if(!api.started)api.fail(String(e.reason&&e.reason.message||e.reason))});
   // accessible fallback without WebGL: the park as a map, and the two animals
@@ -1038,7 +1064,8 @@ body.nightFlight #fps{display:none}
   if(!gl||q.has('fallback')){api.status('3D is not available here');api.showFallback('no-webgl');return}
   gl.getExtension('WEBGL_lose_context')?.loseContext(); gl=null;
   api.status('Loading engine…');
-  import('./js/game.js?v='+BUILD).then(function(m){api.status('Loading the park…');return m.boot({build:BUILD,preset:q.get('q')||undefined})})
+  var setup=api.exhibit ? import('./js/station.js?v='+BUILD).then(function(m){api.station=m.mountStation(api,q)}) : Promise.resolve();
+  setup.then(function(){return import('./js/game.js?v='+BUILD)}).then(function(m){api.status('Loading the park…');return m.boot({build:BUILD,preset:q.get('q')||undefined})})
     .catch(function(e){console.error(e);api.fail(e&&e.message?e.message:String(e))});
 })();
 </script>

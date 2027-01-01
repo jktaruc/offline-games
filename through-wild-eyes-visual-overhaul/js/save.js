@@ -1,5 +1,9 @@
 // Local save with schema versioning. Key 'twe-visual-overhaul-save'. Explorer saves ('ppark-stamps', 'ppark-v3*') are never touched.
 // Each species keeps its own progress record.
+// Capture the storage boundary once. A stale pagehide from a guest document
+// must never start writing to the personal profile during navigation.
+const guest = globalThis.TWE?.exhibit === true;
+let session = null;
 export const SAVE_KEY = 'twe-visual-overhaul-save', SCHEMA = 5;
 const blank = () => ({
   schema: SCHEMA, created: Date.now(), current: 'cockatoo', mode: 'free',
@@ -32,8 +36,18 @@ export function migrate(s) {
   s.species ||= {}; s.tutorials ||= {}; s.codex ||= [];
   return s;
 }
-export function loadSave() { try { return migrate(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')); } catch { return blank(); } }
-export function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); return true; } catch { return false; } }
+export function loadSave() {
+  if (guest) {
+    if (session !== null) return migrate(JSON.parse(session));
+    const fresh = blank();
+    fresh.current = 'flyingfox';
+    fresh.settings.tips = false;
+    return fresh;
+  }
+  try { return migrate(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')); } catch { return blank(); } }
+export function writeSave(s) {
+  if (guest) { session = JSON.stringify(s); return true; }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); return true; } catch { return false; } }
 export function speciesRecord(s, id) {          // always returns a complete record, whatever an older or imported save held
   const r = (s.species[id] ||= {}); r.stage ||= 'Adult'; r.skills ||= {}; r.discoveries ||= []; r.records ||= {}; r.flights ||= 0; r.distance ||= 0;
   r.stats ||= {}; for (const k of ['feeds', 'drinks', 'pollinated', 'closeCalls', 'perches', 'dawnHome', 'campLifts']) r.stats[k] ||= 0; r.stats.roofs ||= []; r.story ||= {}; r.food ||= [];
@@ -45,10 +59,12 @@ export function speciesRecord(s, id) {          // always returns a complete rec
   r.kmXP ||= 0; s.codex ||= []; return r;
 }
 export function exportSave(s) {
+  if (guest) return;
   const blob = new Blob([JSON.stringify(s, null, 1)], { type: 'application/json' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `twe-visual-overhaul-save-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 export async function importSave(file) {
+  if (guest) throw Error('Imports are unavailable during guest play');
   const data = JSON.parse(await file.text());
   if (!data || !data.species || Array.isArray(data.species) || typeof data.species !== 'object'
       || !data.settings || !Number.isInteger(data.schema) || data.schema < 0 || data.schema > SCHEMA) {
@@ -58,4 +74,4 @@ export async function importSave(file) {
   if (!writeSave(s)) throw Error('Storage is full or disabled');
   return s;
 }
-export function resetSave() { try { localStorage.removeItem(SAVE_KEY); } catch { } }
+export function resetSave() { if (guest) { session = null; return; } try { localStorage.removeItem(SAVE_KEY); } catch { } }

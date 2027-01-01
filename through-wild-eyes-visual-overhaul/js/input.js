@@ -23,11 +23,19 @@ export class Input {
     this.stick = { id: null, x: 0, y: 0 };
     this.look = { id: null };
     this.held = { primary: false, up: false, down: false };
-    this.prefs = RoninMobileInput.preferences('through-wild-eyes-visual-overhaul');
+    let sensitivity = 1;
+    this.prefs = globalThis.TWE?.exhibit ? {
+      get: () => ({ sensitivity }),
+      set(change) {
+        if (Number.isFinite(change.sensitivity)) sensitivity = Math.max(.65, Math.min(1.45, change.sensitivity));
+        return { sensitivity };
+      },
+    } : RoninMobileInput.preferences('through-wild-eyes-visual-overhaul');
     this.steering = this.prefs.get().sensitivity;
     this.pads = false;
     this.padPrev = [];
     addEventListener('keydown', (e) => {
+      if (globalThis.TWE?.exhibit && (!TWE.started || e.target.closest?.('#stationPanel,#stationCover'))) return;
       if (
         e.target.closest?.('input,select,textarea,[contenteditable]') ||
         (e.code !== 'Escape' &&
