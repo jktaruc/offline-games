@@ -1,5 +1,5 @@
-import {distance} from './wild-memory.js?v=12976e29d6';
-import {namesFor} from './wild-park.js?v=12976e29d6';
+import {distance} from './wild-memory.js?v=40fc1e93e6';
+import {namesFor} from './wild-park.js?v=40fc1e93e6';
 
 const $=id=>document.getElementById(id);
 const bearing=(g,p)=>Math.atan2(g.animal.pos.x-p.x,g.animal.pos.z-p.z) -

@@ -1,7 +1,7 @@
-import { membrane } from './membrane.js?v=12976e29d6';
-import { Wingbeat } from './flight.js?v=12976e29d6';
-import { clawProfile } from './fox-limb.js?v=12976e29d6';
-import { stride } from './contact.js?v=12976e29d6';
+import { membrane } from './membrane.js?v=40fc1e93e6';
+import { Wingbeat } from './flight.js?v=40fc1e93e6';
+import { clawProfile } from './fox-limb.js?v=40fc1e93e6';
+import { stride } from './contact.js?v=40fc1e93e6';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);

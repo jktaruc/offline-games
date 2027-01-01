@@ -119,6 +119,20 @@ export function canopy(W) {
         .replace('#include <alphatest_fragment>', `
           diffuseColor.a*=smoothstep(0.,min(1.,.55+.7*diffuseColor.g),leafFade);
           #include <alphatest_fragment>`);
+      // Keep derivatives (including the material's normal roughness)
+      // outside divergent control flow. Only surviving cutout pixels need
+      // direct lighting, PCF and environment lookups. Leave the bundled
+      // test in place if the shader layout changes.
+      const alpha = '#include <alphatest_fragment>';
+      const light = '#include <lights_fragment_begin>';
+      const end = '#include <dithering_fragment>';
+      const source = shader.fragmentShader;
+      if (W.presetName === 'high' && mat.alphaTest > 0 && !mat.alphaToCoverage &&
+          source.includes(alpha) && source.includes(light) && source.includes(end)) {
+        shader.fragmentShader = source.replace(alpha, '')
+          .replace(light, 'if (diffuseColor.a >= alphaTest) {\n' + light)
+          .replace(end, end + '\n} else { discard; }');
+      }
     };
     mat.customProgramCacheKey = () => 'river-canopy';
   }

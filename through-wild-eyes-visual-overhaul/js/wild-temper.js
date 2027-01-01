@@ -1,11 +1,11 @@
 // A bird or bat keeps its character when its role in the family changes.
 // Flight spacing is an offset in metres. A positive value hangs further back.
-import {family, manual} from './wild-family.js?v=12976e29d6';
-import {closed} from './wild-goals.js?v=12976e29d6';
-import {dangerAt} from './wild-scout.js?v=12976e29d6';
-import {socialPose, clearSocialPose} from './ronin-wildlife/social-motion.js?v=12976e29d6';
+import {family, manual} from './wild-family.js?v=40fc1e93e6';
+import {closed} from './wild-goals.js?v=40fc1e93e6';
+import {dangerAt} from './wild-scout.js?v=40fc1e93e6';
+import {socialPose, clearSocialPose} from './ronin-wildlife/social-motion.js?v=40fc1e93e6';
 
-import {character} from './wild-character.js?v=12976e29d6';
+import {character} from './wild-character.js?v=40fc1e93e6';
 
 export function temperament(g,profile) {
   const type=character(profile.name);

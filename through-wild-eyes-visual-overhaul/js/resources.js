@@ -15,6 +15,7 @@
 // Flowering moves (Phase 5): some gums start dormant and come into flower later; a storm or the end of a tree's
 // flowering strips one (ecology.js decides when).
 // Which trees flower, and how much a feed restores, are gameplay choices (documented in WILDLIFE_SIMULATION.md).
+import { foodView } from './high-view.js?v=40fc1e93e6';
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 export const FOOD = {
@@ -140,7 +141,10 @@ export class Resources {
     const make = (geo, mat, nodes, per, placeFn, colorFn) => {
       const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, nodes.length * per)); mesh.frustumCulled = false; mesh.castShadow = false;
       const base = []; nodes.forEach((n, i) => { n.mesh = mesh; n.first = i * per; n.per = per; for (let k = 0; k < per; k++) { placeFn(n, k, v, q, sc); m.compose(v, q, sc); base.push(m.clone()); mesh.setMatrixAt(i * per + k, m); if (colorFn) mesh.setColorAt(i * per + k, colorFn(n, k, col)); } });
-      mesh.userData.base = base; this.group.add(mesh); return mesh;
+      mesh.userData.base = base;
+      if (this.W.presetName === 'high' && per >= 40 && nodes.length)
+        mesh.userData.foodView = foodView(mesh, nodes);
+      this.group.add(mesh); return mesh;
     };
     const bl = this.nodes.filter(n => n.kind === 'blossom'), fg = this.nodes.filter(n => n.kind === 'fig'), lw = this.nodes.filter(n => n.kind === 'lawn'), gn = this.nodes.filter(n => n.kind === 'gumnut'), wd = this.nodes.filter(n => n.kind === 'weed');
     const bn = this.nodes.filter(n => n.kind === 'bin'), st = this.nodes.filter(n => n.kind === 'sticks'), grb = this.nodes.filter(n => n.kind === 'grubs');
@@ -179,7 +183,7 @@ export class Resources {
   }
   refreshGlow() { const c = this.glow.geometry.attributes.color; this.scented.forEach((n, i) => { const f = n.uses > 0 ? (n.kind === 'fig' ? [1, 0.6, 0.45] : [1, 0.95, 0.75]) : [0, 0, 0]; c.setXYZ(i, ...f); }); c.needsUpdate = true; }
   showUses(n) {                                                 // hide eaten food in proportion
-    if (!n.mesh) return; const show = Math.ceil(n.per * n.uses / n.max), zero = new THREE.Matrix4().makeScale(0, 0, 0), B = n.mesh.userData.base;
+    if (!n.mesh || n.mesh.userData.foodView) return; const show = Math.ceil(n.per * n.uses / n.max), zero = new THREE.Matrix4().makeScale(0, 0, 0), B = n.mesh.userData.base;
     for (let k = 0; k < n.per; k++) n.mesh.setMatrixAt(n.first + k, k < show ? B[n.first + k] : zero);
     n.mesh.instanceMatrix.needsUpdate = true;
   }
