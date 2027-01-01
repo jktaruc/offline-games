@@ -63,46 +63,115 @@ function uploadPrefix(attribute, count) {
   if (count) attribute.addUpdateRange(0, count * attribute.itemSize);
 }
 
-// Instancing normally tests the union of hundreds of trees against the
-// light camera. Partition each existing matrix buffer in place, keeping
-// every tree in the colour pass. A shadow draw only uses the front slice.
-// Never use the viewer's frustum to decide which trees can cast a shadow.
+// The shared park fills each buffer from a loose sphere every 300 ms.
+// Partition the original matrices without losing the tail. Even if the eye
+// moves before the next refill, a tree can re-enter immediately. Place the
+// smaller pass first, the shared entries next, and rejected entries last.
 export function treeCasters(mesh, light) {
   const geometry=mesh.geometry;
-  if(!geometry.boundingSphere)geometry.computeBoundingSphere();
-  const source=geometry.boundingSphere;
-  const matrix=new T.Matrix4(), sphere=new T.Sphere();
-  let full=0, casters=0;
+  if(!geometry.boundingBox)geometry.computeBoundingBox();
+  const matrix=new T.Matrix4(), box=new T.Box3();
+  const flags=new Uint8Array(mesh.instanceMatrix.count);
+  const scratch=new Float32Array(mesh.instanceMatrix.array.length);
+  const sizes=new Uint32Array(4), offsets=new Uint32Array(4);
+  let full=0, casters=0, colour=0;
   mesh.onBeforeShadow=(_r,_o,_eye,camera)=>{
     full=mesh.count;
     if(camera===light.camera)mesh.count=casters;
   };
   mesh.onAfterShadow=()=>{mesh.count=full;};
-  return ()=>{
-    const frustum=light.getFrustum(), data=mesh.instanceMatrix.array;
-    casters=0;
-    let moved=false;
+  mesh.onBeforeRender=()=>{full=mesh.count;mesh.count=colour;};
+  mesh.onAfterRender=()=>{mesh.count=full;};
+  return (eye,refresh=true)=>{
+    const sun=light.getFrustum(), data=mesh.instanceMatrix.array;
+    sizes.fill(0);
     for(let i=0;i<mesh.count;i++){
-      const offset=16*i;
-      matrix.fromArray(data,offset).premultiply(mesh.matrixWorld);
-      sphere.copy(source).applyMatrix4(matrix);
-      sphere.radius+=1.5; // allowance for wind and droop at the canopy edge
-      if(!frustum.intersectsSphere(sphere))continue;
-      const dest=16*casters++;
-      if(dest===offset)continue;
-      for(let k=0;k<16;k++){
-        const old=data[dest+k];
-        data[dest+k]=data[offset+k];
-        data[offset+k]=old;
-      }
-      moved=true;
+      matrix.fromArray(data,i*16).premultiply(mesh.matrixWorld);
+      box.copy(geometry.boundingBox).applyMatrix4(matrix).expandByScalar(1.5);
+      // 0 = outside both, 1 = eye only, 2 = sunlight only, 3 = both.
+      flags[i]=(!eye||eye.intersectsBox(box)?1:0) | (refresh&&sun.intersectsBox(box)?2:0);
+      sizes[flags[i]]++;
     }
-    if(moved){
+    const first=sizes[1]<sizes[2]?1:2;
+    offsets[first]=0;
+    offsets[3]=sizes[first];
+    offsets[3-first]=sizes[first]+sizes[3];
+    offsets[0]=mesh.count-sizes[0];
+    colour=first===1?sizes[1]+sizes[3]:offsets[0];
+    casters=first===2?sizes[2]+sizes[3]:offsets[0];
+    let dirty=false;
+    for(let i=0;i<mesh.count;i++){
+      const dest=16*offsets[flags[i]]++;
+      if(dest===16*i)continue;
+      if(!dirty){
+        scratch.set(data.subarray(0,16*mesh.count));
+        dirty=true;
+      }
+      for(let k=0;k<16;k++)data[dest+k]=scratch[16*i+k];
+    }
+    if(dirty){
       uploadPrefix(mesh.instanceMatrix,mesh.count);
       mesh.instanceMatrix.needsUpdate=true;
     }
     return casters;
   };
+}
+
+// Keep a complete 2048px map for a stationary camera. Shadows can be
+// shared across a few consecutive exposures, but never across a cut,
+// projection change, appreciable sun movement or a photographic capture.
+// The matrix and its texture are a pair. Do not refit on a reused frame.
+export function restShadows(sun) {
+  const eye=new T.Vector3(), turn=new T.Quaternion(), projection=new T.Matrix4();
+  const source=new T.Vector3(), target=new T.Vector3();
+  let age=Infinity, last=null, map=null;
+  return (camera,dt,station)=>{
+    age+=dt;
+    const shadow=sun.shadow;
+    if(station && station===last && map && shadow.map===map && age<.099 &&
+        !shadow.needsUpdate && eye.distanceToSquared(camera.position)<.0025 &&
+        Math.abs(turn.dot(camera.quaternion))>.99998 && projection.equals(camera.projectionMatrix) &&
+        source.distanceToSquared(sun.position)<.025 && target.distanceToSquared(sun.target.position)<.025)
+      return false;
+    age=0;last=station;map=shadow.map;
+    eye.copy(camera.position);turn.copy(camera.quaternion);
+    projection.copy(camera.projectionMatrix);
+    source.copy(sun.position);target.copy(sun.target.position);
+    shadow.needsUpdate=true;
+    return true;
+  };
+}
+
+// GTAO reconstructs a normal from nine depths. The Poisson filter was
+// doing that work again at its centre and at each of twelve neighbours.
+// Store the signed normal with the scalar AO in the existing half-float
+// target. Read normals by texel so a branch edge never blends with sky.
+// AO itself stays bilinear. Keep both passes stock if either layout changes.
+export function packAmbientNormals(ao) {
+  const {gtaoMaterial:shade,pdMaterial:filter,gtaoRenderTarget:target}=ao;
+  if(!target || target.texture.format!==T.RGBAFormat ||
+      target.texture.type!==T.HalfFloatType ||
+      filter.uniforms.tDiffuse.value!==target.texture ||
+      shade.defines.NORMAL_VECTOR_TYPE!==0 || filter.defines.NORMAL_VECTOR_TYPE!==0 ||
+      !shade.fragmentShader.includes('gl_FragColor = FRAGMENT_OUTPUT;') ||
+      !shade.fragmentShader.includes('vec3 viewNormal = getViewNormal(vUv);'))return false;
+  const edits=[
+    ['vec3 sampleNormal = getViewNormal(sampleUv);',`
+      if(sampleDepth>=1.)return;
+      ivec2 size=textureSize(tDiffuse,0);
+      ivec2 point=clamp(ivec2(sampleUv*vec2(size)),ivec2(0),size-1);
+      vec3 sampleNormal=texelFetch(tDiffuse,point,0).gba;`],
+    ['vec3 neighborColor = sampleTexel.rgb;', 'vec3 neighborColor = sampleTexel.rrr;'],
+    ['vec3 viewNormal = getViewNormal(vUv);','vec3 viewNormal = textureLod(tDiffuse,vUv,0.).gba;'],
+    ['vec3 center = texel.rgb;', 'vec3 center = texel.rrr;'],
+    ['vec3 denoised = texel.rgb;', 'vec3 denoised = texel.rrr;']
+  ];
+  if(edits.some(([key])=>!filter.fragmentShader.includes(key)))return false;
+  shade.fragmentShader=shade.fragmentShader.replace('gl_FragColor = FRAGMENT_OUTPUT;',
+    'gl_FragColor = vec4(ao,viewNormal);');
+  for(const [key,value] of edits)filter.fragmentShader=filter.fragmentShader.replace(key,value);
+  shade.needsUpdate=filter.needsUpdate=true;
+  return true;
 }
 
 // The bundled GTAO supports reconstructing normals from linearised depth.
@@ -131,27 +200,28 @@ export function highView(world, colony, food) {
   atmo.sky.renderOrder = 1000;
   // Refresh shadows only once per exposure, including Photo captures.
   atmo.sun.shadow.autoUpdate = false;
-  const fitShadow = shadowWindow(atmo.sun);
+  const fitShadow = shadowWindow(atmo.sun), refreshShadow=restShadows(atmo.sun);
   const { trees } = world;
   const batches = trees.meshes.flat().flatMap(({ bark, leaves }) => [bark, leaves]);
   const casters=batches.filter(m=>m.castShadow && m.geometry.attributes.position)
     .map(m=>treeCasters(m,atmo.sun.shadow));
   batches.push(trees.imp);
   const bindDepth=shareDepth(world);
-  return (shotFocus) => {
+  if(bindDepth)packAmbientNormals(world.aoPass);
+  return (shotFocus,dt=0,station=null) => {
     bindDepth?.();
-    atmo.sun.shadow.needsUpdate = true;
-    fitShadow(camera);
-    for(const partition of casters)partition();
+    projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(projection);
+    const refresh=refreshShadow(camera,dt,station);
+    if(refresh)fitShadow(camera,station ? 32 : 0);
+    for(const partition of casters)partition(frustum,refresh);
     // The park reuses fixed-capacity buffers. Only the newly populated
     // prefixes matter, even when turning from a dense canopy to the sky.
     if (trees.acc === 0) {
       for (const mesh of batches) uploadPrefix(mesh.instanceMatrix, mesh.count);
       uploadPrefix(trees.impCell, trees.imp.count);
     }
-    projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     for (const update of terrain) update(projection);
-    frustum.setFromProjectionMatrix(projection);
     for (const mesh of food.children) mesh.userData.foodView?.(frustum);
     colony.cull(camera,shotFocus);
   };
@@ -203,7 +273,7 @@ export function foodView(mesh, nodes) {
 export function shadowWindow(sun) {
   const corner = new T.Vector3(), bounds = new T.Box3();
   const toLight = new T.Matrix4();
-  return camera => {
+  return (camera,margin=0) => {
     const { shadow } = sun, { map } = shadow;
 
     sun.updateMatrixWorld();
@@ -217,7 +287,7 @@ export function shadowWindow(sun) {
       bounds.expandByPoint(corner.applyMatrix4(toLight));
     }
     // Leave a border for normal bias, PCF, bilinear taps and rounding.
-    const pad = 4 + Math.ceil(shadow.radius + Math.abs(shadow.normalBias) *
+    const pad = 4 + margin + Math.ceil(shadow.radius + Math.abs(shadow.normalBias) *
       map.width / (shadow.camera.right - shadow.camera.left));
     const x = Math.max(0, Math.floor(bounds.min.x * map.width) - pad);
     const y = Math.max(0, Math.floor(bounds.min.y * map.height) - pad);

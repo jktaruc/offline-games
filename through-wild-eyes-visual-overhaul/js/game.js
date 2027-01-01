@@ -30,7 +30,7 @@ import { woodland } from './woodland.js?v=98007de9e2';
 // Through Wild Eyes (v3 build). The world is the shared park build in ../parramatta-park-v3/js/park.js; everything
 // here is wildlife gameplay. In-game text never names the park.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { mergeStatic, softenFlightEdges, FrameMeter, frameSummary } from './perf.js?v=98007de9e2';
+import { mergeStatic, batchDistrict, softenFlightEdges, FrameMeter, frameSummary } from './perf.js?v=98007de9e2';
 import { highView } from './high-view.js?v=98007de9e2';
 import { loadPark, ParkLife, GRAPHICS } from '../../parramatta-park-v3/js/park.js';
 import { prevailing } from './habitat-contact.js?v=98007de9e2';
@@ -129,6 +129,7 @@ export class Game {
       // open water a bird can float on: inside the river outline, where the ground model is below the surface
       swimmable: (x, z) => W.overWater(x, z) && W.H(x, z) < W.waterLevel + 0.15 };
     this.life = new ParkLife(W, this.scene);
+    batchDistrict(W.gen.group);
     mergeStatic(W.bridges?.group);                               // Phase 9: the bridges' small boxes drawn as one mesh per material
     this.camp = new Camp(this.env, this.scene, this.presetName === 'low' ? 160 : 700);
     this.flock = new Flock(this.env, this.scene, SPECIES.cockatoo, FLOCK_N[this.presetName] ?? 3, { ...FLOCK_HOME }, daySeed());
@@ -1022,8 +1023,25 @@ export class Game {
     this.treeRotation ||= rotation.clone();
     const cut = this.treeEye.distanceToSquared(eye) > 4 ||
       Math.abs(this.treeRotation.dot(rotation)) < 0.966;
-    this.W.trees.update(this.camera, dt, cut || this.lastTreeView !== a ||
-      this.treeMode !== this.rig.mode || this.lastSupport !== support);
+    const trees=this.W.trees;
+    const refresh=cut || this.lastTreeView!==a || this.treeMode!==this.rig.mode ||
+      this.lastSupport!==support || this.treeAspect!==this.camera.aspect ||
+      Math.abs(this.treeFov-this.camera.fov)>2;
+    // A stationary perch otherwise rebuilds and uploads every tree every
+    // 300 ms. Measure from the last real rebuild, including slow camera
+    // drift. Wind, spring motion and the changing sun remain live.
+    this.groveEye ||= eye.clone();
+    this.groveTurn ||= rotation.clone();
+    const still=this.groveEye.distanceToSquared(eye)<.0001 &&
+      Math.abs(this.groveTurn.dot(rotation))>.999999 && this.camera.fov===this.treeFov;
+    if(!refresh && still)trees.acc=Math.min(.3,trees.acc+dt);
+    else {
+      trees.update(this.camera,dt,refresh);
+      if(trees.acc===0){
+        this.groveEye.copy(eye); this.groveTurn.copy(rotation);
+        this.treeAspect=this.camera.aspect; this.treeFov=this.camera.fov;
+      }
+    }
     this.possums.dens.updateBark?.();
     this.kookas.nests.updateBark?.(this.kookas.nest, this.kookas.chicks?.group);
     this.kit?.hollows?.updateBark?.(this.kit.hollow, this.kit.chicks?.group);
@@ -1059,7 +1077,8 @@ export class Game {
     // flight. Keep the shadow map and restore full depth for Photo and rest.
     if (this.presetName === 'high' && this.W.aoPass)
       this.W.aoPass.enabled = !shot && (!!this.photo || (a.state !== 'fly' && a.state !== 'approach'));
-    this.prepareHigh?.(shot?.focus);
+    const resting=!this.photo && !this.tour && (a.state==='perch' || a.state==='hang');
+    this.prepareHigh?.(shot?.focus,dt,resting ? (this.lens?.shot || a.site) : null);
     if(this.photo || shot) renderPortrait(this.W,this.rig,dt,shot);
     else this.W.render(dt);
   }

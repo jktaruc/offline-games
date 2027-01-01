@@ -106,3 +106,30 @@ export function frameSummary(times) {
   return {frames:frames.length,averageFps:total ? +(frames.length/total).toFixed(2) : 0,
     medianFps:q(.5),fps1Low:q(.01),fps5Low:q(.05),worstFrameMs:Math.round((frames[0]||0)*1000)};
 }
+
+// Batch the distant town in neighbourhoods. Keep roof caps, shadow
+// casters and solid raycast walls distinct, including their collision tag.
+// The park's footprint, flight and height queries use independent data.
+export function batchDistrict(group) {
+  const blocks=new Map();
+  for(const mesh of group.children){
+    if(!mesh.isMesh || mesh.isInstancedMesh || mesh.children.length)continue;
+    const geo=mesh.geometry;
+    if(!geo.boundingSphere)geo.computeBoundingSphere();
+    const {x,z}=geo.boundingSphere.center;
+    const key=[Math.floor(x/270),Math.floor(z/270),mesh.material.id,mesh.castShadow,
+      mesh.receiveShadow,mesh.userData.collide].join('/');
+    if(!blocks.has(key))blocks.set(key,[]);
+    blocks.get(key).push(mesh);
+  }
+  for(const parts of blocks.values()){
+    if(parts.length<2)continue;
+    const section=new THREE.Group();
+    section.add(...parts);
+    mergeStatic(section);
+    for(const mesh of [...section.children]){
+      mesh.userData.collide=parts[0].userData.collide;
+      group.add(mesh);
+    }
+  }
+}

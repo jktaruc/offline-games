@@ -1,11 +1,14 @@
 // Reflect the animated animal, without drawing the park a second time.
 // The eye-to-mirror ray hits the actual water plane. The original shoreline
 // still writes depth, and small travelling waves break up the silhouette.
-import { Group, Mesh, ShaderMaterial, DoubleSide } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+import { Frustum, Sphere, Matrix4, Group, Mesh, ShaderMaterial, DoubleSide } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 export class RiverLight {
   constructor(g) {
     this.g=g;
+    this.clip=new Matrix4();
+    this.frustum=new Frustum();
+    this.bounds=new Sphere();
     this.image=new Group();
     this.image.name='River · rippled reflection';
     this.image.visible=false;
@@ -84,6 +87,15 @@ export class RiverLight {
     root.updateWorldMatrix(true,true);
     const p=root.matrixWorld.elements,h=p[13]-level;
     if(h>=2 || (p[12]-camera.position.x)**2+(p[14]-camera.position.z)**2>32*32)return;
+    // Test the virtual image below the surface, never the actual bat.
+    // Both project to the same pixels as the water intersection. Leave
+    // space for a full wingbeat, the largest adult and wave distortion.
+    if(camera.isPerspectiveCamera){
+      this.bounds.center.set(p[12],level-h,p[14]);
+      this.bounds.radius=1.75;
+      this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      if(!this.frustum.setFromProjectionMatrix(this.clip).intersectsSphere(this.bounds))return;
+    }
     if(this.actor!==root)this.bind(root);
     const u=this.material.uniforms;
     u.time.value=g.W?.water?.userData?.uniforms.time.value ?? g.t;
