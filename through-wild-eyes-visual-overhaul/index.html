@@ -696,6 +696,12 @@ body.nightFlight #fps{display:none}
   body.nightFlight #objNav{line-height:1.1;margin-top:2px}
   body.nightFlight #toast{max-width:min(52vw,335px)}
 }
+body.nightFlight #obj.river #prompt{position:static;transform:none;box-sizing:border-box;max-width:100%;width:100%;padding:4px 0 0;text-align:left;color:#ffda99;font-size:calc(12px * var(--ts,1));background:none}
+body.nightFlight #obj.river #prompt:empty{display:none}
+@media (orientation:portrait) and (max-width:375px) and (max-height:600px){
+ body.nightFlight #status{display:none}
+ body.nightFlight #obj.river{top:max(10px,env(safe-area-inset-top))}
+}
 #kinSignal{font-size:calc(12px * var(--ts,1));color:#ffd498;line-height:1.5}
 #kinSignal i{display:inline-block;font-style:normal;margin-right:.45em}
 #kinSignal b{display:inline-block;width:5px;height:5px;background:currentColor;border-radius:5px;margin:0 3px 2px 0}
@@ -965,7 +971,7 @@ body.nightFlight #fps{display:none}
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='560845cd25'; var $=function(i){return document.getElementById(i)};
+  var BUILD='bba269f31e'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   api.status=function(t){$('ldStatus').textContent=t;api.lastProgress=Date.now()};

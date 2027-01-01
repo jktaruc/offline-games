@@ -1,10 +1,10 @@
 // One adult throughout the flight. The young fox is the player's existing
 // animal. Neither the growth controller nor Free Roam's nursery is involved.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from './models/painted-flying-fox.js?v=560845cd25';
-import { wildlifeMesh } from './models/coat.js?v=560845cd25';
-import { CAMP } from './ambient.js?v=560845cd25';
-import { barkSupport } from './ronin-wildlife/contact.js?v=560845cd25';
+import { flyingFox } from './models/painted-flying-fox.js?v=bba269f31e';
+import { wildlifeMesh } from './models/coat.js?v=bba269f31e';
+import { CAMP } from './ambient.js?v=bba269f31e';
+import { barkSupport } from './ronin-wildlife/contact.js?v=bba269f31e';
 
 const {sin, cos, PI, abs, min, max, atan2, hypot} = Math;
 const {smoothstep, clamp} = T.MathUtils;

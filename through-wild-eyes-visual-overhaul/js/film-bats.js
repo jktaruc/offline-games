@@ -1,12 +1,12 @@
 // Close views of a feeding branch and a nursery. Every moving part is a
 // function of film time, including the wing and muzzle channels, so replay
 // can visit these shots in either direction without running a second pilot.
-import { nurseryReply } from './fox-dialogue.js?v=560845cd25';
-import { PlantTraces } from './plant-traces.js?v=560845cd25';
-import { clawProfile } from './ronin-wildlife/fox-limb.js?v=560845cd25';
-import { flyingFox } from './models/painted-flying-fox.js?v=560845cd25';
+import { nurseryReply } from './fox-dialogue.js?v=bba269f31e';
+import { PlantTraces } from './plant-traces.js?v=bba269f31e';
+import { clawProfile } from './ronin-wildlife/fox-limb.js?v=bba269f31e';
+import { flyingFox } from './models/painted-flying-fox.js?v=bba269f31e';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './models/coat.js?v=560845cd25';
+import { wildlifeMesh } from './models/coat.js?v=bba269f31e';
 
 const { sin, cos, PI, min, max } = Math;
 const tau = 2 * PI;
