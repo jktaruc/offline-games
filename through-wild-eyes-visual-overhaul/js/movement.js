@@ -1,9 +1,9 @@
-import {mealPose} from './ronin-wildlife/family-motion.js?v=bfde4ecc2e';
-import {socialFrame} from './ronin-wildlife/social-motion.js?v=bfde4ecc2e';
-import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=bfde4ecc2e';
-import { observer } from './ronin-wildlife/stance.js?v=bfde4ecc2e';
-import { footSupport } from './ronin-wildlife/contact.js?v=bfde4ecc2e';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=bfde4ecc2e';
+import {mealPose} from './ronin-wildlife/family-motion.js?v=d412e43457';
+import {socialFrame} from './ronin-wildlife/social-motion.js?v=d412e43457';
+import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=d412e43457';
+import { observer } from './ronin-wildlife/stance.js?v=d412e43457';
+import { footSupport } from './ronin-wildlife/contact.js?v=d412e43457';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=d412e43457';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -770,7 +770,7 @@ export class Animal {
       const brace=billHold(this.hop,m.root,this.yaw);
       const push=this.hop?.anchor ? THREE.MathUtils.clamp((this.hop.t-.24)/.76,0,1) : this.hop?.t;
       return m.pose({ dt, time: this.t, wind: this.windSpeed || 0, contact, mode: this.state, wing, speed: this.speed, rest, step, brace, hopPhase:push, wet:m.exposure?.read(), hop:this.hop ? Math.sin(Math.PI*push)*(this.hop.anchor ? .54 : 1) : 0, flapping: this.flapping || (this.state === 'approach' && this.vy > 1), flare: this.flare, roll: this.roll, pitch: rest ? 0 : this.pitch, first: firstPerson, walk: this.state === 'ground' ? this.walk : 0, call:this.call,
-        watch:this.crestAlarm || social?.crest,foodKind:gift?.kind,feed:gift ? gift.bite : this.feedAnim||0,
+        reduced:!!this.env.reducedMotion, watch:this.crestAlarm || social?.crest,foodKind:gift?.kind,feed:gift ? gift.bite : this.feedAnim||0,
         social,nod:gift?.nod ?? social?.nod,look:rest ? gaze*.6 : 0 });
     }
     if (sp === 'kookaburra') {
@@ -815,7 +815,7 @@ export class Animal {
       wind: this.ai ? 0 : Math.hypot(this.env.wind?.x || 0, this.env.wind?.z || 0),
       contact: mode === 'hang' ? contact : null, step,
       flapping: this.flapping, spread: this.state === 'fly' || this.state === 'approach' ? 1 : 0,
-      eta, heat: this.heat, passing: this.campFlyers, position: this.pos, yaw: this.yaw,
+      reduced:!!this.env.reducedMotion, eta, heat: this.heat, passing: this.campFlyers, position: this.pos, yaw: this.yaw,
       flip: this.flip, roll: this.roll, pitch: this.pitch, first: firstPerson,
       crawl: this.state === 'ground' ? this.walk : 0,
       climb: this.climbV * (this.ai ? 1 : Math.sign(this.lastClimbY || 1)),

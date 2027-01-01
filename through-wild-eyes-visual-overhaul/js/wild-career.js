@@ -1,7 +1,7 @@
 // Two fixed-seed, quality-scored scenarios. ChallengeRun owns entry, timing, results and cleanup.
-import { FLOCK_HOME } from './kit.js?v=bfde4ecc2e';
-import { CAMP } from './ambient.js?v=bfde4ecc2e';
-import { closed, distance, inRange, nodeKey, roostTarget, routeFood, usableFood } from './wild-goals.js?v=bfde4ecc2e';
+import { FLOCK_HOME } from './kit.js?v=d412e43457';
+import { CAMP } from './ambient.js?v=d412e43457';
+import { closed, distance, inRange, nodeKey, roostTarget, routeFood, usableFood } from './wild-goals.js?v=d412e43457';
 
 const rules={kind:'mission',better:'high',tiers:[60,80,100],unit:'points',needs:true,limit:720};
 export const steward={

@@ -82,18 +82,21 @@ export function fitSkin(model, asset) {
     const t=bat ? state.time : args[1];
     const bank=(bat ? state.roll : args[5])||0;
     const y=bat ? model.head.position.z+.30 : model.head.position.y-.298;
-    const breath=Math.sin(t*(bat ? 2.63 : 2.74));
+    // The skull, hide and skeleton use the same breath at rest.
+    const settled=!state.reduced && (bat ? state.mode==='hang' : state.mode==='perch');
+    const breath=settled ? model.respiration() : Math.sin(t*(bat ? 2.63 : 2.74));
     const nod=T.MathUtils.clamp(y,-.05,.05);
     const drive=stroke||0;
     if (bat) skin.scale.copy(old.scale);
-    ribs(0,.0013*breath-.0012*drive,0);
+    const expansion=settled ? .00155*breath : 0;
+    ribs(0,.0013*breath+.44*expansion-.0012*drive,0);
     throat(model.head.position.x*.23, bat ? .002*breath : .21*nod,bat ? nod*.21 : nod*.1);
     pelvis(-.004*bank,-.002*drive,0);
     for(let i=0;i<2;i++){
       const side=i*2-1;
       const effort=drive+.26*side*bank;
       shoulders[i](.0015*side*effort,.008*effort,-.0035*effort);
-      chest[i](-.002*side*effort,-.0018*breath+.004*effort,.0018*effort);
+      chest[i](side*(expansion-.002*effort),-.0018*breath-.6*expansion+.004*effort,.0018*effort);
     }
     return stroke;
   };

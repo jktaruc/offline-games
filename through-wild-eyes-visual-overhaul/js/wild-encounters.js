@@ -1,10 +1,10 @@
 // Encounters borrow the two resident animals. Only a player's invitation can
 // change their itinerary. Destinations, timers and actors never enter a save.
-import { manual, nodeKey, supported, wildRecord } from './wild-memory.js?v=bfde4ecc2e';
-import { closed, usableFood } from './wild-goals.js?v=bfde4ecc2e';
-import { avoidLawn, damaged, forage } from './wild-ecosystem.js?v=bfde4ecc2e';
-import { disturbance } from './wild-scout.js?v=bfde4ecc2e';
-import { homeStop } from './wild-solo-flight.js?v=bfde4ecc2e';
+import { manual, nodeKey, supported, wildRecord } from './wild-memory.js?v=d412e43457';
+import { closed, usableFood } from './wild-goals.js?v=d412e43457';
+import { avoidLawn, damaged, forage } from './wild-ecosystem.js?v=d412e43457';
+import { disturbance } from './wild-scout.js?v=d412e43457';
+import { homeStop } from './wild-solo-flight.js?v=d412e43457';
 
 const outcomes=['found','yielded','shared','last','guarded','visit'];
 const ready=(a,stop)=>a.state===stop.state && (stop.site?

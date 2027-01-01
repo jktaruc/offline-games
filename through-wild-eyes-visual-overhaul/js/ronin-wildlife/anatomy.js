@@ -106,7 +106,7 @@ export function attention(habits = ['groom', 'stretch', 'resting']) {
     duration = 0;
   const phase = rand() * PI * 2;
   const frame = { groom: 0, stretch: 0, resting: 0, drink: 0 };
-  return (s) => {
+  return (s,blinkCurve) => {
     const t = s.time, dt = min(.2, s.dt);
     const alert = Math.abs(s.look || 0) > .09;
     const active = alert || s.brace || s.walk || s.hop || s.sidle || s.call || s.feed || s.watch || s.bash ||
@@ -143,7 +143,7 @@ export function attention(habits = ['groom', 'stretch', 'resting']) {
     turn += ((active || cue || s.social ? 0 : target) - turn) * (1 - Math.exp(-5 * dt));
     frame.yaw = turn;
     frame.breath = 0.5 + 0.5 * sin(t * 2.44 + 0.2 * sin(t * 1.62) + phase);
-    frame.open = max(0.045, min(1, Math.abs(t - blink) / 0.097, 1 - 1.24 * frame.resting));
+    frame.open = max(0.045, min(1, blinkCurve ? blinkCurve(t-blink) : Math.abs(t - blink) / .097, 1 - 1.24 * frame.resting));
     frame.ear = side * max(0, 1 - 6 * Math.abs(t - ear - 0.185));
     return frame;
   };

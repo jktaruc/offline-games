@@ -1,7 +1,8 @@
-import { membrane } from './membrane.js?v=bfde4ecc2e';
-import { Wingbeat } from './flight.js?v=bfde4ecc2e';
-import { clawProfile } from './fox-limb.js?v=bfde4ecc2e';
-import { stride } from './contact.js?v=bfde4ecc2e';
+import { respiration, eyelid } from './quiet-motion.js?v=d412e43457';
+import { membrane } from './membrane.js?v=d412e43457';
+import { Wingbeat } from './flight.js?v=d412e43457';
+import { clawProfile } from './fox-limb.js?v=d412e43457';
+import { stride } from './contact.js?v=d412e43457';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
@@ -186,13 +187,21 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     const one = min(1, max(0, min((t-shiftStart)*2.5, (shiftStart+3.2-t)*2.2)));
     free = damp(free, side * smooth(one), 17, dt);
     if (Math.abs(free)<.0001 || !stationary) free = 0;
-    const breath = sin(offset + t * 2.63 + 0.24 * sin(t * 1.33));
+    // Carry one breath through the rib cage, throat, muzzle and guard
+    // hairs. Keep the rhythm independent of neighbouring sleepers.
+    const calm=hang && !s.reduced && !s.social && !s.call && !s.chew && !s.step;
+    const lungs=offset+t*2.63+.24*sin(t*1.33);
+    const breath=calm ? respiration(lungs) : sin(lungs);
     const scan = attention + 0.58 * (s.look || 0);
     const present = meal * suspended;
     const nose = (1 - wrapped) * suspended * (1 - groom) * (1 - meal);
     // Short paired sniffs following a change of gaze, then a still nose.
     const since = max(0, t - twitch);
     const sniff = social ? 0 : sin(PI*min(1,since/1.08))**2 * (.62 + .38*cos(13*since));
+    // A short ear flick once the nose settles after checking a direction.
+    // Food, sleep and real sounds take priority.
+    const flickReady=calm && quiet && !habit && !asleep && !clean && !fan && !s.listen;
+    const flick=flickReady ? sin(PI*min(1,max(0,(since-.84)/.31)))**2 : 0;
     const vocal = voice * (.73 + .27*sin(21*t));
     // Keep the nose steadier than the shoulders on a power stroke. Fade
     // the correction out before touchdown or a wrapped rest.
@@ -277,7 +286,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     // A roost cannot flare. The negative range carries the wing wrap in replays.
     state[11] = air * (s.flare || 0) - suspended * wrapped;
     state[12] = air * min(1, max(0, -pitch) + .56*wing.rush);
-    state[13] = min(1-.96*wrapped, Math.abs(t - nextBlink) * 13);
+    state[13] = min(1-.96*wrapped, calm ? eyelid(t-nextBlink) : Math.abs(t-nextBlink)*13);
     // A sound on local +X draws the +X ear first. A brief check with
     // the other ear follows a change of gaze. Yaw turns the muzzle to −X.
     const source = social ? social.listen : s.listen || (t < watch ? -scan : -(s.look || 0));
@@ -285,7 +294,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     const orient = max(0, 1-Math.abs(since-.13)/.13);
     const check = max(0, 1-Math.abs(since-.42)/.115);
     const cue = hang && !asleep ? min(1, max(-1,
-      .86*source + (social ? 0 : sideOfSound*(.91*orient-.32*check)))) : 0;
+      .86*source + (social ? 0 : sideOfSound*(.91*orient-.32*check+.56*flick)))) : 0;
     listening = damp(listening, cue, Math.abs(cue)>Math.abs(listening) ? 24 : 13, dt);
     if(Math.abs(listening)<.001) listening=0;
     state[14] = listening * (1-wrapped) * (1-groom);
@@ -293,6 +302,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     state[13] *= 1-.17*present*(1-nibble)**2;
     state[16] = breath;
     state[17] = min(1, (s.wind || 0) * 0.18 + air * 0.68) * (0.58 + 0.42 * sin(t * 9 + beat));
+    if(calm)state[17]=min(1,state[17]+.11*(1+breath)+.19*flick);
     panels(web,dt,t,s.speed||0,s.wind||0,state);
     web[8]=stretch>.0001?stretch:0;
     web[9]=scratch>.0001?scratch*(.90+.1*sin(21*t)):0;
@@ -305,5 +315,5 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     apply(state,clawProfile(grip,s.step));
     return beat;
   }
-  return { pose, captureClaws: () => claws, captureBend: () => Object.assign(state.slice(),{web:web.slice()}), showBend: apply };
+  return { pose, respiration: () => state[16], captureClaws: () => claws, captureBend: () => Object.assign(state.slice(),{web:web.slice()}), showBend: apply };
 }

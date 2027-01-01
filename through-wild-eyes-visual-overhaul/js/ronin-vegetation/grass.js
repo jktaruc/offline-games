@@ -1,4 +1,4 @@
-import { SIZE, tile, random, clamp } from './field.js?v=bfde4ecc2e';
+import { SIZE, tile, random, clamp } from './field.js?v=d412e43457';
 
 // Shared travelling gust. World position gives coherent gusts, local offsets
 // keep adjacent blade tips and branchlets from moving in lockstep.
@@ -55,37 +55,48 @@ export function addMotion(mat, wind, profile, scale) {
   mat.customProgramCacheKey = () => 'ronin-blades-' + profile.wind + '-' + scale;
 }
 
-function blades(T, kind, n, segments) {
+function blades(T, kind, n, segments, low = false) {
   const geo = new T.BufferGeometry(),
     pts = [],
     colors = [],
     uv = [],
     idx = [];
+  // Alternate tall, twisting shoots with shorter pairs rooted at the
+  // edges of a clump. Short blades need only two spans, so even with more
+  // shoots the near mesh stays inside the previous vertex budget.
   const r = random(29391 + n);
+  const meadow = kind === 'tussock' && segments === 3;
   for (let b = 0; b < n; b++) {
     const a = 2.39996 * b + r() * 0.8,
       s = Math.sin(a),
       c = Math.cos(a);
-    const len = 0.66 + 0.56 * r(),
-      arc = kind === 'sedge' ? 0.12 + r() * 0.32 : 0.24 + 0.64 * r();
-    const width = (kind === 'sedge' ? 0.046 : 0.049) * (0.65 + 0.73 * r()) * (segments === 2 ? 1.35 : 1);
-    const spread = r() * (kind === 'blade' ? 0.41 : 0.12);
-    const hue = 0.68 + 0.41 * r();
-    for (let i = 0; i <= segments; i++) {
-      const t = i / segments,
-        w = width * (1 - t ** 1.5);
-      const x = spread + arc * t * t,
-        y = len * t - (0.14 + 0.27 * arc) * t * t * t;
-      const tone = 0.28 + 0.9 * t;
+    const short = meadow && b % 4 !== 0;
+    const steps = short ? 2 : segments;
+    const len = short ? .32 + .54*r() : .75 + .52*r();
+    const arc = kind === 'sedge' ? .10 + .36*r() : (short ? .39 : .21) + .56*r();
+    const width = (kind === 'sedge' || low ? .037 : .03) * (.74 + .65*r()) *
+      (segments === 2 ? 1.58 : 1);
+    const spread = r() * (short ? .65 : kind === 'blade' ? .35 : .21);
+    const hue = .64 + .48*r();
+    const lean = (r()-.5)*.44;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const w = width * (1 - t*t*t);
+      const x = spread + arc*t*t;
+      const y = len*t*(1 - (.18 + .28*arc)*t*t);
+      const twist = lean*t;
+      const tone = .21 + 1.26*t;
       const j = pts.length / 3;
       for (const side of [-1, 1]) {
-        pts.push(x * c - side * w * s, y, x * s + side * w * c);
-        colors.push(tone * hue * (0.73 + t * 0.38), tone * hue, tone * hue * (0.68 + 0.16 * t));
-        uv.push((side + 1) / 2, t);
+        const z = twist + side*w;
+        pts.push(x*c - s*z, y + side*w*twist*2, x*s + c*z);
+        const f = tone*hue*(1 + side*.23);
+        colors.push(f*(.72 + t*.38), f, f*(.61 + .23*t));
+        uv.push((side + 1)/2, t);
       }
       if (i) {
         idx.push(j - 2, j - 1, j);
-        if (i !== segments) idx.push(j, j - 1, j + 1);
+        if (i !== steps) idx.push(j, j - 1, j + 1);
       }
     }
   }
@@ -107,21 +118,21 @@ export function grassLayers(T, profile, wind) {
   const low = profile.simple;
   return {
     blade: [blades(T, 'blade', 1, 3), m, count],
-    tussock: [blades(T, 'tussock', low ? 5 : 10, 3), m, Math.ceil(profile.near ** 2 * profile.density * 3)],
+    tussock: [blades(T, 'tussock', low ? 6 : 12, 3, low), m, Math.ceil(profile.near ** 2 * profile.density * 3)],
     sedge: [blades(T, 'sedge', low ? 4 : 9, 3), m, Math.ceil(count * 0.27)],
     distant: [blades(T, 'tussock', 3, 2), m, count],
   };
 }
 const colours = {
-  tussock: 0x859343,
+  tussock: 0x8fa550,
   sedge: 0x809853,
   blade: 0x9b9c59,
-  dry: 0xc29e5c,
+  dry: 0xc2aa6d,
   fern: 0xffffff,
   shrub: 0xe8efcf,
   stick: 0x64442f,
   stone: 0x948877,
-  litter: 0xc8945f,
+  litter: 0xf4dabb,
 };
 export function scatter(T, { scene, field, profile, layers, detail }) {
   const group = new T.Group(),
@@ -175,11 +186,20 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
     const foot = debris ? (layer === 'litter' ? 0.009 : 0.004) : -0.014;
     const w = a.w * weight;
     p.set(a.x, a.y + foot, a.z);
-    matrix.compose(p, q, s.set(w, a.h * weight, w));
+    // Low-growing turf opens a view of the foraging birds. Keep the
+    // tall river rushes at full height. LOD changes retain the same scale.
+    const turf = a.layer === 'tussock';
+    const height = a.h * weight * (turf ? .48 + .41*a.lod : 1);
+    matrix.compose(p, q, s.set(w, height, turf ? w*(.64+.51*a.lod) : w));
     m.setMatrixAt(i, matrix);
     colour
-      .setHex(colours[a.dry ? 'dry' : a.layer])
+      .setHex(colours[a.dry && !debris ? 'dry' : a.layer])
       .multiplyScalar((0.81 + 0.34 * a.lod) * (1 - 0.28 * a.shade));
+    if (turf) {
+      // Exposed, dry tips catch light, shaded clumps retain a cooler green.
+      colour.r *= .85 + .28*a.lod;
+      colour.b *= .86 + .74*a.shade;
+    }
     m.setColorAt(i, colour);
   }
   const last = new T.Vector3(1e6, 0, 0),

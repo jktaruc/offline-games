@@ -1,9 +1,10 @@
-import { Wingbeat } from '../ronin-wildlife/flight.js?v=bfde4ecc2e';
-import { digits } from '../ronin-wildlife/grip.js?v=bfde4ecc2e';
-import { coverts, foldHand, foldParrot, attention } from '../ronin-wildlife/anatomy.js?v=bfde4ecc2e';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=bfde4ecc2e';
+import { respiration, eyelid } from '../ronin-wildlife/quiet-motion.js?v=d412e43457';
+import { Wingbeat } from '../ronin-wildlife/flight.js?v=d412e43457';
+import { digits } from '../ronin-wildlife/grip.js?v=d412e43457';
+import { coverts, foldHand, foldParrot, attention } from '../ronin-wildlife/anatomy.js?v=d412e43457';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=d412e43457';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=bfde4ecc2e';
+import { wildlifeMesh } from './coat.js?v=d412e43457';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
@@ -416,6 +417,7 @@ function pipCrest(kit, head, young) {
   return fold;
 }
 
+let quietClock=0;
 export function cockatoo(scene, young = false, companion = false, fine = !companion) {
   const kit = wildlifeMesh(scene);
   const { group, line, section, finish, T } = kit,
@@ -482,6 +484,21 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
   }
   // The folded wing has its own compound curvature. Each row follows a
   // band of coverts on the atlas, from the belly to the scapular edge.
+  // Only the loose trailing edge of each covert lifts. Two offsets
+  // stored at build time carry the movement down the folded wing.
+  const tips=[[],[]];
+  function foldedGrid(rows,cols,tint,kind,sample,band=-1) {
+    if(companion)return grid(closed,rows,cols,tint,kind,sample);
+    grid(closed,rows,cols,tint,kind,(t,u)=>{
+      const q=sample(t,u);
+      for(let k=0;k<2;k++) {
+        if(k!==band){tips[k].push(0,0,0);continue;}
+        const d=t*t*(.006+.002*sin(PI*u));
+        tips[k].push(Math.sign(q[0])*d,.34*d,-.18*d);
+      }
+      return q;
+    });
+  }
   const folds = [
     [-0.115, 0.022, 0.04, 0.033, 0.035, 23, 680, 74, 653],
     [-0.095, -0.023, 0.078, 0.049, 0.042, 16, 789, 151, 665],
@@ -511,7 +528,7 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
         1.01 + 0.13 * v - 0.1 * t,
       ];
     }
-    grid(closed, 31, 22, 0xf7f4ed, .4375, foldedSurface);
+    foldedGrid(31, 22, 0xf7f4ed, .4375, foldedSurface);
     // Stagger the rows on the actual folded wing. Taper the exposed
     // tips behind their neighbours and bury each leading edge.
     if (!companion) for (let row=0; row<4; row++) {
@@ -519,7 +536,7 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
       for (let j=0; j<n; j++) {
         const start=.077+.091*row+.024*Math.sin(j*2.7+row);
         const angle=-.136+.267*(j+.48*(row%2))/n;
-        grid(closed, 5, 3, 0xf5f2e8, .4375, (t,u) => {
+        foldedGrid(5, 3, 0xf5f2e8, .4375, (t,u) => {
           const e=2*u-1;
           const a=angle+.033*t+.024*e*Math.sqrt(1-t**4);
           const q=foldedSurface(start+(.147+.022*row)*t,a);
@@ -528,11 +545,11 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
           q[1]+=h*sin(2*PI*a);
           q[5]*=.8+.22*t+.04*(1-e*e);
           return q;
-        });
+        },row<2 ? 0 : 1);
       }
     }
     for (let i = 0; i < 5; i++) {
-      grid(closed, 9, 3, 0xf1eee4, 0, (t, u) => {
+      foldedGrid(9, 3, 0xf1eee4, 0, (t, u) => {
         const q = (2 * u - 1) * Math.pow(0.001 + sin(t * PI), 0.42);
         return [
           s * (0.052 - 0.006 * i - 0.023 * t + 0.003 * q),
@@ -640,6 +657,18 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
   const mantle = closed.children.find(o => o.isMesh);
   breast.scale.set(young ? .93 : .85, young ? .91 : .82, 1);
   mantle.scale.set(young ? .94 : .865, young ? .94 : .87, 1);
+  const breastX=breast.scale.x,breastY=breast.scale.y;
+  if(!companion) {
+    const g=mantle.geometry;
+    g.morphTargetsRelative=true;
+    g.morphAttributes.position=tips.map((data,k)=>{
+      const target=new T.Float32BufferAttribute(data,3);
+      target.name=k?'Lower coverts':'Tip load';
+      return target;
+    });
+    mantle.updateMorphTargets();
+    tips.length=0;
+  }
   if (!companion) for (const limb of limbs) {
     limb.skin=limb.toes.children[0];
     limb.bend=digits(limb.skin,0,'cockatoo',limb.x);
@@ -711,6 +740,9 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
   const local = new Wingbeat('cockatoo', young);
   let crest = 0, display = 0, orient = 0, forage = 0, tuck = 1, legFold = 0;
   let alarm = 0, voice = 0, downwash = 0, tailLoad = 0;
+  const offset=(++quietClock*2.399963)%(2*PI);
+  let ribs=0, quietTime=0;
+  const puff=t=>t>0 && t<1 ? sin(PI*t)**2 : 0;
   function pose(dt, t, rest, flap, flare, bank, pitch, first, grounded = false, calling = 0, state = {}) {
     root.visible = !first;
     // A documentary close-up can be sought or replayed in any order.
@@ -746,8 +778,16 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
       heave = air * thrust * sin(stroke),
       cycle = (t + .24*sin(t*.71)) % 7,
       frame = cycle * 30,
-      [reach, lift, nod] = pipIdle(frame),
-      breath = sin((6 * PI * cycle) / 7) * 0.00175 * a;
+      [reach, lift, nod] = pipIdle(frame);
+    const calm=rest && !grounded && !film && !state.reduced;
+    ribs=calm ? respiration(6*PI*cycle/7+offset) : sin(6*PI*cycle/7);
+    const breath=ribs*.00175*a;
+    // The painted fallback uses the chest mesh. On the skinned hero
+    // the pectoral bones take this movement and leave the shoulders fixed.
+    if(breast.parent) {
+      const rise=calm ? ribs : 0;
+      breast.scale.set(breastX*(1+.018*rise),breastY*(1+.024*rise),1);
+    }
     body.rotation.set(0.712*a + pitch + .28*flare + .037*heave, 0, bank, "ZXY");
     body.position.set(0, 0.16 + breath - 0.009 * heave - 0.016 * spring, 0.011 * a);
     head.position.set(
@@ -761,7 +801,7 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
       0.33 * bank + a * nod * 0.38,
       "YXZ",
     );
-    const f = film || scan(state.dt === dt && state.time === t ? state : {...state,dt,time:t});
+    const f = film || scan(state.dt === dt && state.time === t ? state : {...state,dt,time:t},calm ? eyelid : null);
     // A lookout gives a partial lift when it orients to a sound. Strong
     // displays follow calls. Keep the crown swept back while feeding.
     const turn = rest && !state.feed ? (state.look || 0) : 0;
@@ -805,8 +845,20 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
     if(Math.abs(flex)<.0001) flex=0;
     fold(crest,flex);
     const ruffle = Math.max(0,gust)*(1-wet);
+    // A quiet dry bird puffs its cheeks, raises the shoulder feathers
+    // and settles them towards the tail. Interrupt on a change of task.
+    const quiet=calm && !state.social && !state.feed && !state.watch && !state.step &&
+      !state.brace && !loading && !calling && !handle && !f.groom && !f.resting && !f.stretch;
+    quietTime=quiet ? quietTime+dt : 0;
+    const age=(quietTime%(10+offset))-2.25-.32*offset;
+    const cheek=puff(age)*(1-wet), shoulder=puff((age-.21)/1.14)*(1-wet);
+    const trail=puff((age-.51)/1.21)*(1-wet);
+    if(!companion) {
+      mantle.morphTargetInfluences[0]=shoulder;
+      mantle.morphTargetInfluences[1]=trail;
+    }
     if (!companion) face.morphTargetInfluences[0]=a*Math.min(1,
-      (.15+.09*sin(3.1*t)+.21*ruffle+.18*listen+.56*display+.33*f.groom)*(1-.62*wet)+.13*voice);
+      (.15+.09*sin(3.1*t)+.66*cheek+.21*ruffle+.18*listen+.56*display+.33*f.groom)*(1-.62*wet)+.13*voice);
     head.rotation.x += .15*display+.09*voice;
     head.position.z += .009 * a * display;
     // Take the breast and neck forward together while toes retain purchase.
@@ -973,7 +1025,8 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
     const settling=rest ? Math.exp(-9*touchdown) : 0;
     const stretch = .55 * f.stretch;
     const opening = Math.max(air, stretch, loading*.65, ripple*.14);
-    coverts(closed,opening,f.groom*(1-2*nibble)+f.stretch+ripple+a*(.46*ruffle-.31*wet));
+    coverts(closed,opening,f.groom*(1-2*nibble)+f.stretch+ripple+shoulder+a*(.46*ruffle-.31*wet));
+    tail.rotation.x+=.035*trail;
     head.rotation.x -= .31 * f.resting;
     head.rotation.y += 1.57 * f.resting;
     head.position.y -= .037 * f.resting;
@@ -1012,5 +1065,5 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
     return heave;
   }
   return { root, head, pose, feedFoot, selfBlended: !companion,
-    captureBend: () => crest, captureClaws: () => flex, showBend: fold };
+    respiration: () => ribs, captureBend: () => crest, captureClaws: () => flex, showBend: fold };
 }

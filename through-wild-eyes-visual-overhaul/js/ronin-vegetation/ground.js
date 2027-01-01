@@ -1,5 +1,5 @@
-import { random } from './field.js?v=bfde4ecc2e';
-import { texture, leaflet } from './foliage.js?v=bfde4ecc2e';
+import { random } from './field.js?v=d412e43457';
+import { texture, leaflet } from './foliage.js?v=d412e43457';
 
 // Seamless, fine-scale dry stems and leaf fragments. Modulate the existing
 // soils with this detail instead of replacing the park's terrain blend.
@@ -21,7 +21,9 @@ function thatch(c) {
       c.fillRect(u - radius, v - radius, radius * 2, radius * 2);
     }
   }
-  for (let i = 0; i < 11500; i++) {
+  // Fine ground cover with occasional bent stems growing from the
+  // same base. Repeat a whole stroke, including its width, at tile edges.
+  for (let i = 0; i < 8300; i++) {
     const x = r() * 512,
       y = r() * 512,
       a = 6.283 * r(),
@@ -29,18 +31,39 @@ function thatch(c) {
       dx = l * Math.cos(a),
       dy = l * Math.sin(a);
     const colour = 'hsl(' + (39 + 43 * r()) + ',22%,' + (25 + 42 * r()) + '%)';
+    const width = .45 + 1.36*r();
     for (const u of x < 20 ? [x, x + 512] : x > 492 ? [x, x - 512] : [x])
       for (const v of y < 20 ? [y, y + 512] : y > 492 ? [y, y - 512] : [y]) {
-        if (i % 13 === 0) leaflet(c, u, v, dx, dy, 3, 3, colour);
-        else {
+        if (i % 9 === 0) {
+          leaflet(c, u, v, dx, dy, 2.5, 3, colour);
+          leaflet(c, u, v, .67*dx - .42*dy, .67*dy + .42*dx, 2, -1, colour);
+        } else {
           c.strokeStyle = colour;
-          c.lineWidth = 0.5 + 1.6 * r();
+          c.lineWidth = width;
           c.beginPath();
           c.moveTo(u, v);
           c.quadraticCurveTo(u + dx * 0.5 - 3, v + dy * 0.4, u + dx, v + dy);
           c.stroke();
         }
       }
+  }
+  // Pack a carpet of curved gum leaves into the existing grass alpha.
+  // The shader can vary their amount with shade without another sampler.
+  for (let i = 0; i < 65; i++) {
+    const x = r()*512, y = r()*512;
+    const dir = 6.283*r(), len = 11 + 26*r();
+    const dx = Math.cos(dir)*len, dy = Math.sin(dir)*len;
+    const w = len*(.094 + .089*r()), curl = len*(r()-.5)*.72;
+    const opacity = .38 + .39*r();
+    for (const u of [x - 512, x, x + 512]) for (const v of [y - 512, y, y + 512]) {
+      if (u < -48 || u > 560 || v < -48 || v > 560) continue;
+      leaflet(c,u+1,v+1.5,dx,dy,w,curl,'#49311e9c');
+      c.save();
+      c.globalCompositeOperation = 'destination-out';
+      c.globalAlpha = opacity;
+      leaflet(c,u,v,dx,dy,w,curl,'#fff',true);
+      c.restore();
+    }
   }
 }
 
@@ -89,6 +112,20 @@ export function groundLight(T, map, materials, profile, wind) {
   shade.needsUpdate = true;
   const det = texture(T, profile.card, thatch);
   det.wrapS = det.wrapT = T.RepeatWrapping;
+  // Two small analytic shadows for the foraging pair, even on Low.
+  // The active count avoids paying for them in the air and in the films.
+  const pair = { value: [new T.Vector4(), new T.Vector4()] };
+  const count = { value: 0 };
+  wind.shadeBirds = (actors) => {
+    let n = 0;
+    for (let i = 0; i < 2; i++) {
+      const bird = actors?.[i], body = bird?.model?.root;
+      if (!body?.parent || !body.visible || bird.state !== 'ground') continue;
+      const dx = Math.sin(bird.yaw), dz = Math.cos(bird.yaw);
+      pair.value[n++].set(bird.pos.x - .025*dx,bird.pos.z - .025*dz,dx,dz);
+    }
+    count.value = n;
+  };
   let normals;
   const restore = [];
   for (const [material, fine] of materials) {
@@ -122,6 +159,8 @@ export function groundLight(T, map, materials, profile, wind) {
       shader.uniforms.rvArea = { value: new T.Vector4(map.x0, map.z0, 1 / map.width, 1 / map.height) };
       shader.uniforms.rvTime = wind.time;
       shader.uniforms.rvShadow = wind.shadow;
+      shader.uniforms.rvForagers = pair;
+      shader.uniforms.rvFeeding = count;
       shader.uniforms.rvAxis = wind.axis;
       // Preserve the sampler budget of the full PBR terrain. Its second
       // albedo slot can carry near-field detail as well as meadow colour.
@@ -134,6 +173,7 @@ export function groundLight(T, map, materials, profile, wind) {
           '#include <common>',
           `#include <common>
         uniform vec4 rvShadow; uniform vec2 rvAxis;
+        uniform vec4 rvForagers[2]; uniform int rvFeeding;
         uniform sampler2D rvShade; uniform vec4 rvArea; uniform float rvTime;`,
         )
         .replace(
@@ -155,13 +195,17 @@ export function groundLight(T, map, materials, profile, wind) {
           float cover=habitat.r;
           float path=habitat.g*${fine ? '(1.-max(SPL.g,SPL.b))' : '1.'};
           float meadow=${fine ? '1.-max(SPL.r,max(SPL.g,SPL.b))' : '.65'}*(1.-path);
-          vec3 stems=texture2D(${tex},localGround*.32).rgb;
+          vec4 turf=texture2D(${tex},localGround*.32);
+          vec3 stems=turf.rgb;
           float patchTone=${fine ? 'MAC' : 'texture2D(det,localGround.yx*.024).r*2.'};
           float pool=${profile.simple ? 'stems.g+.24*(patchTone-.46)' : 'texture2D(' + tex + ',localGround.yx*.019+vec2(.00023*rvTime,0.)).g'};
-          float sunGap=smoothstep(.15,.33,pool);
+          float sunGap=smoothstep(.16,.32,pool);
           float wear=smoothstep(.29,.64,patchTone);
-          diffuseColor.rgb*=mix(vec3(1.),vec3(.48)+stems*2.34,meadow);
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.38)+stems*2.86,meadow);
           diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.08,.93,.8),vec3(.78,1.14,.91),wear),meadow*(1.-.55*cover));
+          float fallen=(1.-turf.a)*meadow*(.72+.28*cover)*(.5+.5*sunGap);
+          vec3 rust=mix(vec3(.29,.115,.037),vec3(.64,.453,.19),wear);
+          diffuseColor.rgb=mix(diffuseColor.rgb,rust,fallen);
           // Muted sandstone and warm scuffed verges on both terrain grids.
           float centre=smoothstep(.17,.83,path);
           vec3 gravel=vec3(.44,.346,.225)*(.73+.77*stems.g+.18*patchTone);
@@ -170,6 +214,13 @@ export function groundLight(T, map, materials, profile, wind) {
           diffuseColor.rgb*=mix(vec3(1.),vec3(1.04,.78,.67),cover*meadow);
           diffuseColor.rgb*=1.-cover*(.63-.43*sunGap);
           diffuseColor.rgb*=1.-.33*smoothstep(.78,1.,cover);
+          for(int i=0; i<rvFeeding; ++i) {
+            vec4 bird=rvForagers[i];
+            vec2 offset=localGround-bird.xy;
+            float side=dot(offset,vec2(bird.w,-bird.z));
+            float contact=clamp(1.-12.*dot(offset,offset)-23.*side*side,0.,1.);
+            diffuseColor.rgb*=1.-${profile.simple ? '.72' : '.56'}*contact*contact;
+          }
         `,
         );
     };
@@ -178,6 +229,7 @@ export function groundLight(T, map, materials, profile, wind) {
   }
   return () => {
     for (const fn of restore) fn();
+    delete wind.shadeBirds;
     shade.dispose();
     normals?.dispose();
     det.dispose();

@@ -1,5 +1,5 @@
 {
- "build": "bfde4ecc2e",
+ "build": "d412e43457",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -46,7 +46,9 @@
   "js/models/possum.js",
   "js/modes.js",
   "js/movement.js",
+  "js/nature-sound.js",
   "js/needs.js",
+  "js/park-light.js",
   "js/perf.js",
   "js/places.js",
   "js/portrait.js",
@@ -74,6 +76,7 @@
   "js/ronin-wildlife/grip.js",
   "js/ronin-wildlife/membrane.js",
   "js/ronin-wildlife/portrait-lens.js",
+  "js/ronin-wildlife/quiet-motion.js",
   "js/ronin-wildlife/roost.js",
   "js/ronin-wildlife/skin.js",
   "js/ronin-wildlife/small-animals.js",

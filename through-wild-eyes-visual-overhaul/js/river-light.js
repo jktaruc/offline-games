@@ -33,10 +33,16 @@ export class RiverLight {
         varying float height;
         void main(){
           if(height<-.001)discard;
-          float ripple=sin(dot(surface,vec2(58.,164.))+time*8.)+.48*cos(surface.y*219.-time*6.);
-          float light=smoothstep(.28,1.44,ripple);
-          gl_FragColor=vec4(mix(vec3(.003,.009,.024),vec3(.055,.11,.15),light),
-                            weight*(.44-.28*light));
+          // Crossing wavelets bend each crest. Fade fine ripples below
+          // one pixel so the reflection doesn't shimmer on smaller screens.
+          vec2 p=surface;
+          float bend=1.9*sin(dot(p,vec2(22.,14.))+time*2.1)+.73*cos(p.x*61.-time*3.);
+          float crest=sin(dot(p,vec2(31.,106.))+bend+time*5.1);
+          float crossWave=cos(dot(p,vec2(-44.,81.))-bend*.66-time*4.2);
+          float sharp=1.-smoothstep(.011,.037,length(fwidth(p)));
+          float light=mix(.28,smoothstep(-.28,1.59,crest+.74*crossWave),sharp);
+          gl_FragColor=vec4(mix(vec3(.003,.009,.024),vec3(.033,.076,.104),light),
+                            weight*(.4-.23*light));
           #include <colorspace_fragment>
         }`
     });
@@ -67,18 +73,20 @@ export class RiverLight {
     const {g,image}=this,{animal:a,env,camera,foxLife,lens}=g;
     image.visible=false;
     const level=env.waterLevel;
-    if(g.mode!=='free' || g.bench || camera.position.y<=level ||
+    const film=g.tour?.scenes;
+    const dip=film?.kind==='skim' && film.stage?.bat?.root;
+    if((!dip && g.mode!=='free') || g.bench || camera.position.y<=level ||
        (lens?.active && lens.shot!==foxLife?.river?.focus))return;
     const player=!lens?.active && a.state==='fly' && a.species.id==='flyingfox' &&
       a.pos.y<level+2 && env.overWater(a.pos.x,a.pos.z);
-    const root=player?a.model.root:foxLife?.reflection;
+    const root=dip || (player?a.model.root:foxLife?.reflection);
     if(!root?.visible)return;
     root.updateWorldMatrix(true,true);
     const p=root.matrixWorld.elements,h=p[13]-level;
     if(h>=2 || (p[12]-camera.position.x)**2+(p[14]-camera.position.z)**2>32*32)return;
     if(this.actor!==root)this.bind(root);
     const u=this.material.uniforms;
-    u.time.value=g.t;
+    u.time.value=g.W?.water?.userData?.uniforms.time.value ?? g.t;
     u.weight.value=Math.min(1,1.25*(2-h));
     for(let i=0;i<this.parts.length;i++) {
       const copy=image.children[i];

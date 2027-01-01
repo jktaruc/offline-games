@@ -1,6 +1,6 @@
-import { random, SPECIES } from './field.js?v=bfde4ecc2e';
-import { texture, leaflet, spray } from './foliage.js?v=bfde4ecc2e';
-import { addMotion } from './grass.js?v=bfde4ecc2e';
+import { random, SPECIES } from './field.js?v=d412e43457';
+import { texture, leaflet, spray } from './foliage.js?v=d412e43457';
+import { addMotion } from './grass.js?v=d412e43457';
 
 function frond(ctx) {
   const r = random(290);
@@ -10,20 +10,20 @@ function frond(ctx) {
   ctx.moveTo(256, 512);
   ctx.lineTo(256, 12);
   ctx.stroke();
-  for (let j = 0; j < 23; j++) {
-    const t = j / 23;
+  for (let j = 0; j < 18; j++) {
+    const t = j / 18;
     const y = 461 - 410 * t;
     const w = 195 * Math.pow(Math.sin(0.67 + t * 2.42), 0.8);
     for (const side of [-1, 1]) {
       const shade = 31 + 10 * t + 9 * r();
       const col = 'hsl(' + (77 + 12 * r()) + ',36%,' + shade + '%)';
       const len = w * (0.87 + 0.28 * r());
-      leaflet(ctx, 256, y + side * 3, side * len, -(26 + len * 0.36), 9 + 5 * r(), side * 11, col);
+      leaflet(ctx, 256, y + side * 3, side * len, -(26 + len * 0.36), 7 + 4 * r(), side * 11, col, true);
       for (let n = 1; n < 10; n++) {
         const q = n / 10;
         const x = 256 + side * len * q;
         const v = y + side * 3 - (26 + len * 0.36) * q + 30 * q * (1 - q);
-        leaflet(ctx, x, v, side * len * 0.11, -10, 3, 2, col);
+        leaflet(ctx, x, v, side * len * 0.075, -8, 2.1, 2, col);
       }
     }
   }
@@ -72,33 +72,40 @@ function fans(T, shrub, low) {
 // Draw litter and angular bark chips together in a single small mipmapped patch.
 function litter(ctx) {
   const r = random(7712);
-  for (let j = 0; j < 11; j++) {
-    const x = 116 + r() * 280,
-      y = 112 + r() * 248,
-      a = r() * 6.28,
-      d = 63 + r() * 115;
-    const dx = d * Math.sin(a),
-      dy = d * Math.cos(a);
-    leaflet(ctx, x, y + 6, dx, dy, 21, 17, '#604731');
-    leaflet(
-      ctx,
-      x,
-      y,
-      dx,
-      dy,
-      17 + r() * 11,
-      18,
-      'hsl(' + (26 + r() * 25) + ',28%,' + (47 + 40 * r()) + '%)',
-    );
+  const colours = ['#c4954d','#b4a775','#996035','#d6af78','#7b7842','#a85432'];
+  for (let j = 0; j < 9; j++) {
+    const x = 99 + r()*312, y = 92 + r()*319;
+    // Angle from a loose ring into the patch, leaving a transparent
+    // border. Differing petioles and creases keep the silhouettes distinct.
+    const a = Math.atan2(256-y,256-x) + (r()-.5)*2.16;
+    const length = 78 + 110*r();
+    const dx = length*Math.cos(a), dy = length*Math.sin(a);
+    const width = length*(.11 + r()*.10), curl = length*(r()-.5)*.88;
+    leaflet(ctx,x+5,y+8,dx,dy,width+3,curl,'#432d1c');
+    leaflet(ctx,x,y,dx,dy,width,curl,colours[j % colours.length],true);
+    ctx.strokeStyle = '#896342';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(x-.13*dx,y-.13*dy);
+    ctx.lineTo(x,y);
+    ctx.stroke();
   }
-  for (let j = 0; j < 4; j++) {
+  // Narrow strips of peeling bark with irregular ends.
+  for (let j = 0; j < 3; j++) {
     ctx.save();
-    ctx.translate(120 + r() * 300, 99 + r() * 280);
-    ctx.rotate(5 * r());
-    ctx.fillStyle = '#a07952';
-    ctx.fillRect(0, 0, 85, 19);
-    ctx.fillStyle = '#d5b88a';
-    ctx.fillRect(2, 3, 77, 4);
+    ctx.translate(142 + r()*212,128 + r()*250);
+    ctx.rotate(5*r());
+    ctx.fillStyle = '#825336';
+    ctx.beginPath();
+    ctx.moveTo(-60,14);
+    ctx.quadraticCurveTo(-14,-14,90,-9);
+    ctx.lineTo(83,-2);ctx.lineTo(103,4);
+    ctx.quadraticCurveTo(6,1,-60,27);
+    ctx.fill();
+    ctx.strokeStyle = '#d5b88a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();ctx.moveTo(-56,17);
+    ctx.quadraticCurveTo(-8,-8,76,-6);ctx.stroke();
     ctx.restore();
   }
 }
@@ -163,8 +170,13 @@ export function herbs(T, profile, wind) {
     layers[key] = [fans(T, shrub, profile.simple), mat, cap];
   }
   const n = Math.ceil(profile.radius ** 2 * profile.debris * 1.45);
-  const leaf = new T.PlaneGeometry(1, 1);
+  // A shallow roll gives the pile a raised centre and two grounded
+  // edges. These pieces share the existing litter batch on both presets.
+  const leaf = new T.PlaneGeometry(1, 1, 2, 1);
   leaf.rotateX(-Math.PI / 2);
+  leaf.attributes.position.setY(1,.055);
+  leaf.attributes.position.setY(4,.028);
+  leaf.computeVertexNormals();
   layers.litter = [
     leaf,
     new T.MeshStandardMaterial({ map: texture(T, 256, litter), alphaTest: 0.38, roughness: 1 }),

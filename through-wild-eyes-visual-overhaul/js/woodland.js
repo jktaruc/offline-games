@@ -1,12 +1,12 @@
 // Parramatta adapter. The generator has no references to gameplay or the park loader.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { BranchMotion } from './branch-motion.js?v=bfde4ecc2e';
-import { habitatContact } from './habitat-contact.js?v=bfde4ecc2e';
-import { PRESETS, habitat, gridSampler } from './ronin-vegetation/field.js?v=bfde4ecc2e';
-import { groundLight } from './ronin-vegetation/ground.js?v=bfde4ecc2e';
-import { herbs, roots } from './ronin-vegetation/understorey.js?v=bfde4ecc2e';
-import { prepareCanopy } from './ronin-vegetation/foliage.js?v=bfde4ecc2e';
-import { grassLayers, scatter } from './ronin-vegetation/grass.js?v=bfde4ecc2e';
+import { BranchMotion } from './branch-motion.js?v=d412e43457';
+import { habitatContact } from './habitat-contact.js?v=d412e43457';
+import { PRESETS, habitat, gridSampler } from './ronin-vegetation/field.js?v=d412e43457';
+import { groundLight } from './ronin-vegetation/ground.js?v=d412e43457';
+import { herbs, roots } from './ronin-vegetation/understorey.js?v=d412e43457';
+import { prepareCanopy } from './ronin-vegetation/foliage.js?v=d412e43457';
+import { grassLayers, scatter } from './ronin-vegetation/grass.js?v=d412e43457';
 
 export function woodland(W) {
   const {

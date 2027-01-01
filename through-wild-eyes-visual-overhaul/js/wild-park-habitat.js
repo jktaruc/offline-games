@@ -1,10 +1,10 @@
 // One Free Roam food layout per profile. A park can outlive its current player.
 // Store physical supplies and short-lived observations, never meshes, branch
 // indices, story objectives or an animal's private memories.
-import {distance,manual,memory,nodeKey,restoreForage,supported} from './wild-memory.js?v=bfde4ecc2e';
-import {ecosystem,openGum} from './wild-ecosystem.js?v=bfde4ecc2e';
-import {closed} from './wild-goals.js?v=bfde4ecc2e';
-import {FOOD} from './resources.js?v=bfde4ecc2e';
+import {distance,manual,memory,nodeKey,restoreForage,supported} from './wild-memory.js?v=d412e43457';
+import {ecosystem,openGum} from './wild-ecosystem.js?v=d412e43457';
+import {closed} from './wild-goals.js?v=d412e43457';
+import {FOOD} from './resources.js?v=d412e43457';
 
 const kinds=['lawn','gumnut','blossom','fig'];
 const people=['dog','crew','picnic'];

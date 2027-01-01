@@ -1,11 +1,11 @@
 // Local residents use the same hands, feet and facial animation as the
 // documentaries. They occupy real bark and water throughout the encounter.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { CAMP } from './ambient.js?v=bfde4ecc2e';
-import { makeNursery } from './film-bats.js?v=bfde4ecc2e';
-import { makeFilmRiver, riverSpeed } from './film-river.js?v=bfde4ecc2e';
-import { barkSupport } from './ronin-wildlife/contact.js?v=bfde4ecc2e';
-import { clawProfile } from './ronin-wildlife/fox-limb.js?v=bfde4ecc2e';
+import { CAMP } from './ambient.js?v=d412e43457';
+import { makeNursery } from './film-bats.js?v=d412e43457';
+import { makeFilmRiver, riverSpeed } from './film-river.js?v=d412e43457';
+import { barkSupport } from './ronin-wildlife/contact.js?v=d412e43457';
+import { clawProfile } from './ronin-wildlife/fox-limb.js?v=d412e43457';
 
 const { PI, sin, cos, abs, hypot, min, max } = Math;
 const { smoothstep, lerp, damp } = T.MathUtils;

@@ -77,27 +77,6 @@ export function canopy(W) {
   windowDetail(W);
   W.camera.near = 0.045;
   W.camera.updateProjectionMatrix();
-  W.water.material.envMapIntensity = 0.72;
-  W.water.material.roughness = 0.21;
-  W.water.material.color.set(0x36423b);
-  // Reflect the horizon on the rippling surface even at low sun angles.
-  // Reuse the water normal rather than rendering another scene from below.
-  const water = W.water.material,
-    compileWater = water.onBeforeCompile;
-  water.onBeforeCompile = (shader) => {
-    compileWater(shader);
-    shader.uniforms.skyTint = { value: W.scene.fog.color };
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 skyTint;')
-      .replace(
-        '#include <opaque_fragment>',
-        `
-      float sheen = pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0);
-      outgoingLight += (skyTint+vec3(.015,.038,.05)) * (.09+.55*sheen);
-      #include <opaque_fragment>`,
-      );
-  };
-  water.customProgramCacheKey = () => 'river-light';
   for (const levels of W.trees.meshes) {
     const mat = levels[0].leaves.material,
       compile = mat.onBeforeCompile;
