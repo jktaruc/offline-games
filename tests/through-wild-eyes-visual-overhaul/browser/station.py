@@ -26,6 +26,7 @@ class Quiet(SimpleHTTPRequestHandler):
 # This double has no world, objectives, player, win state or gameplay loop.
 SHELL = """
 import {loadSave,writeSave} from './save.js';
+import {Input} from './input.js';
 export function boot(){
   const save=loadSave();
   if(save.current!=='flyingfox' || save.settings.audio.master!==.8)throw Error('inherited guest data');
@@ -35,7 +36,10 @@ export function boot(){
   TWE.ready(species=>{
     g.started=TWE.started=true;
     document.body.dataset.shell=species;
-    document.getElementById('bMenu').onclick=()=>TWE.station.intercept('menu');
+    g.input=new Input(document.getElementById('c'),action=>{
+      document.body.dataset.action=action;
+      TWE.station.intercept(action);
+    });
   }, ['cockatoo','flyingfox']);
 }
 """
@@ -87,6 +91,19 @@ def run(page, peer, base, args):
         assert page.evaluate('TWE.feather') == bird
         assert page.evaluate('TWE.dusk') != bird
         assert page.evaluate('__twe.save.settings.audio.master') == (0 if i == 0 else .8)
+        if args.shell and i == 0:
+            # Tapping Feed must not leave it focused when takeoff hides the button.
+            tap('#bLand')
+            assert page.locator('body').get_attribute('data-action') == 'land'
+            assert page.evaluate("document.activeElement.id") != 'bLand'
+            flap = page.locator('#bPrimary').bounding_box()
+            page.mouse.move(flap['x'] + flap['width']/2, flap['y'] + flap['height']/2)
+            page.mouse.down()
+            page.locator('#bLand').evaluate('(button)=>{button.hidden=true}')
+            page.wait_for_timeout(100)
+            assert page.locator('#bPrimary.held').is_visible()
+            page.mouse.up()
+            assert not page.locator('#bPrimary.held').count()
         if not args.shell:
             page.wait_for_timeout(2000)
             page.screenshot(path=args.out/f'visit-{i}.png')
