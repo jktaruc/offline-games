@@ -6,7 +6,7 @@ import {
   roostSeat,
   possumSeat,
   pawTarget,
-} from './bark.js?v=40fc1e93e6';
+} from './bark.js?v=457aea96a7';
 // Rig coordinates, metres. Read only a snapshot of the contact. No tree,
 // physics or scene references are retained by the animation controller.
 export function contactFrame(site, yaw) {

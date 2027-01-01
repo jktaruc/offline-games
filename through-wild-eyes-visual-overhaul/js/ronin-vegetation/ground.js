@@ -1,5 +1,5 @@
-import { random } from './field.js?v=40fc1e93e6';
-import { texture, leaflet } from './foliage.js?v=40fc1e93e6';
+import { random } from './field.js?v=457aea96a7';
+import { texture, leaflet } from './foliage.js?v=457aea96a7';
 
 // Seamless, fine-scale dry stems and leaf fragments. Modulate the existing
 // soils with this detail instead of replacing the park's terrain blend.
@@ -44,6 +44,42 @@ function thatch(c) {
   }
 }
 
+// The detailed park used 17 fragment samplers with lighting and shadows.
+// WebGL 2 guarantees 16. These four linear normal maps have identical sizes
+// and filters, so independent array layers can share a single sampler.
+const soilNormals = ['nGravel', 'nAsphalt', 'nMud', 'nLitter'];
+
+function normalLayers(T, uniforms) {
+  const maps = soilNormals.map(name => uniforms[name]?.value);
+  const first = maps[0], { width, height } = first?.image ?? {};
+  if (!width || !height || !maps.every(m => m?.image?.width === width && m.image.height === height)) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  try {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    const stride = width * height * 4;
+    const pixels = new Uint8Array(stride * maps.length);
+    // WebGL cannot flip rows during a 3D upload. Match the original 2D maps.
+    maps.forEach(({ image, flipY }, layer) => {
+      ctx.setTransform(1, 0, 0, flipY ? -1 : 1, 0, flipY ? height : 0);
+      ctx.drawImage(image, 0, 0);
+      pixels.set(ctx.getImageData(0, 0, width, height).data, layer * stride);
+    });
+    const layers = new T.DataArrayTexture(pixels, width, height, maps.length);
+    for (const key of ['wrapS', 'wrapT', 'minFilter', 'magFilter', 'anisotropy', 'generateMipmaps'])
+      layers[key] = first[key];
+    layers.needsUpdate = true;
+    return layers;
+  } catch {
+    // Canvas readback can be unavailable in a restricted browser.
+    return null;
+  } finally {
+    canvas.width = canvas.height = 0;
+  }
+}
+
 export function groundLight(T, map, materials, profile, wind) {
   // Reuse the habitat buffer and one sampler for both shade and paths.
   const shade = new T.DataTexture(map.ground, map.width, map.height, T.RGFormat);
@@ -53,6 +89,7 @@ export function groundLight(T, map, materials, profile, wind) {
   shade.needsUpdate = true;
   const det = texture(T, profile.card, thatch);
   det.wrapS = det.wrapT = T.RepeatWrapping;
+  let normals;
   const restore = [];
   for (const [material, fine] of materials) {
     const compile = material.onBeforeCompile,
@@ -64,6 +101,23 @@ export function groundLight(T, map, materials, profile, wind) {
     });
     material.onBeforeCompile = (shader) => {
       compile(shader);
+      if (fine && material.normalMap) {
+        if (normals === undefined) normals = normalLayers(T, shader.uniforms);
+        if (normals) shader.uniforms.rvNormals = { value: normals };
+        // If the browser blocks packing, reuse the grass normal at the
+        // original soil scales. Keep all colour, path and shadow layers.
+        shader.fragmentShader = shader.fragmentShader.replace(
+          'uniform sampler2D ' + soilNormals.join(', ') + ';',
+          normals ? 'uniform highp sampler2DArray rvNormals;' : '',
+        );
+        soilNormals.forEach((name, layer) => {
+          delete shader.uniforms[name];
+          shader.fragmentShader = shader.fragmentShader.replace(
+            new RegExp('texture2D[(]' + name + ', *([^)]+)[)]', 'g'),
+            normals ? `texture(rvNormals, vec3($1, ${layer}.0))` : 'texture2D(normalMap, $1)',
+          );
+        });
+      }
       shader.uniforms.rvShade = { value: shade };
       shader.uniforms.rvArea = { value: new T.Vector4(map.x0, map.z0, 1 / map.width, 1 / map.height) };
       shader.uniforms.rvTime = wind.time;
@@ -125,6 +179,7 @@ export function groundLight(T, map, materials, profile, wind) {
   return () => {
     for (const fn of restore) fn();
     shade.dispose();
+    normals?.dispose();
     det.dispose();
   };
 }
