@@ -1,16 +1,16 @@
 // A pair shares a real bough and forages below it. They have their own flight
 // motors, independent of the story flock, the player and the food economy.
 import { Vector3, MathUtils } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { BirdDialogue } from './bird-dialogue.js?v=0f132ce39c';
-import { TwigPlay } from './twig-play.js?v=0f132ce39c';
-import { PodLesson } from './pod-lesson.js?v=0f132ce39c';
-import { Follower } from './companions.js?v=0f132ce39c';
-import { SoloFlight, foodStop } from './wild-solo-flight.js?v=0f132ce39c';
-import { branchSampler } from './ronin-wildlife/bark.js?v=0f132ce39c';
-import { contactFrame } from './ronin-wildlife/contact.js?v=0f132ce39c';
-import { socialPose, clearSocialPose } from './ronin-wildlife/social-motion.js?v=0f132ce39c';
-import { closed, distance, inRange } from './wild-goals.js?v=0f132ce39c';
-import { disturbance } from './wild-scout.js?v=0f132ce39c';
+import { BirdDialogue } from './bird-dialogue.js?v=a4b838f27d';
+import { TwigPlay } from './twig-play.js?v=a4b838f27d';
+import { PodLesson } from './pod-lesson.js?v=a4b838f27d';
+import { Follower } from './companions.js?v=a4b838f27d';
+import { SoloFlight, foodStop } from './wild-solo-flight.js?v=a4b838f27d';
+import { branchSampler } from './ronin-wildlife/bark.js?v=a4b838f27d';
+import { contactFrame } from './ronin-wildlife/contact.js?v=a4b838f27d';
+import { socialPose, clearSocialPose } from './ronin-wildlife/social-motion.js?v=a4b838f27d';
+import { closed, distance, inRange } from './wild-goals.js?v=a4b838f27d';
+import { disturbance } from './wild-scout.js?v=a4b838f27d';
 
 const {abs,sin,cos,hypot,min}=Math;
 const rise=MathUtils.smoothstep;

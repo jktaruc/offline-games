@@ -1,8 +1,8 @@
 // A full day or night told in twelve chapters. The animal's own pilot
 // flies the wide shots. Close-ups use the narrator’s clock, even on replay.
-import { documentaries, filmCue } from './documentary.js?v=0f132ce39c';
-import { FilmScenes, sceneAt, chapterSeconds } from './film-scenes.js?v=0f132ce39c';
-import {TourFlock} from './tour-flock.js?v=0f132ce39c';
+import { documentaries, filmCue } from './documentary.js?v=a4b838f27d';
+import { FilmScenes, sceneAt, chapterSeconds } from './film-scenes.js?v=a4b838f27d';
+import {TourFlock} from './tour-flock.js?v=a4b838f27d';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 
 const $ = (id) => document.getElementById(id);

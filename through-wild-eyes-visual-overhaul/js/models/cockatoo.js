@@ -1,4 +1,4 @@
-import { attention } from '../ronin-wildlife/anatomy.js?v=0f132ce39c';
+import { attention } from '../ronin-wildlife/anatomy.js?v=a4b838f27d';
 // Sulphur-crested cockatoo model. Ported, with permission of the same repository owner, from Codex's prototype
 // (wild-parramatta-park/cockatoo.js, three r128). Changes for Through Wild Eyes:
 //   * ES module on three r187; MeshStandardMaterial with vertex colours so the bird is lit by the park's sun, sky and

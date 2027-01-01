@@ -1,6 +1,6 @@
 // These are two residents of each habitat, separate from the player's
 // travelling family. Only completed encounters leave an enduring memory.
-import { manual, wildRecord } from './wild-memory.js?v=0f132ce39c';
+import { manual, wildRecord } from './wild-memory.js?v=a4b838f27d';
 
 const birds = [
   ['Kip', 'Quick to grab a twig, even when Luma has the other end.'],

@@ -1,13 +1,13 @@
 // Local residents use the same hands, feet and facial animation as the
 // documentaries. They occupy real bark and water throughout the encounter.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { CampPlay } from './camp-play.js?v=0f132ce39c';
-import { NectarRivals } from './nectar-rivals.js?v=0f132ce39c';
-import { CAMP } from './ambient.js?v=0f132ce39c';
-import { makeNursery, wetFurLap } from './film-bats.js?v=0f132ce39c';
-import { makeFilmRiver, riverSpeed } from './film-river.js?v=0f132ce39c';
-import { barkSupport } from './ronin-wildlife/contact.js?v=0f132ce39c';
-import { clawProfile } from './ronin-wildlife/fox-limb.js?v=0f132ce39c';
+import { CampPlay } from './camp-play.js?v=a4b838f27d';
+import { NectarRivals } from './nectar-rivals.js?v=a4b838f27d';
+import { CAMP } from './ambient.js?v=a4b838f27d';
+import { makeNursery, wetFurLap } from './film-bats.js?v=a4b838f27d';
+import { makeFilmRiver, riverSpeed } from './film-river.js?v=a4b838f27d';
+import { barkSupport } from './ronin-wildlife/contact.js?v=a4b838f27d';
+import { clawProfile } from './ronin-wildlife/fox-limb.js?v=a4b838f27d';
 
 const { PI, sin, cos, abs, hypot, min, max } = Math;
 const { smoothstep, lerp, damp } = T.MathUtils;
