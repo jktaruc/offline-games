@@ -99,6 +99,10 @@ scenario => {
     advance();
     g.hud.update(.2);
     mark('leave');
+    const family = g.night.family, mother = family.mother;
+    require(family.paired && !g.growth.control && !river.assist, 'missing opening pair or assisted start');
+    click('bCall');
+    require(g.night.kin.answered, 'missed opening answer');
     click('bAuto');
     require(river.assist && !g.autopilot.on, 'Guide unavailable');
     launch();
@@ -122,16 +126,26 @@ scenario => {
     waitFor('bend', 180, () => river.step === 'city');
     require(outbound > 0 && !river.outbound.length, 'incomplete outbound leg');
     mark('city');
+    require(family.split && !family.mother.root.visible, 'no separation');
     waitFor('Powerhouse', 60, () => river.step === 'home');
     const height = a.pos.y - g.env.waterLevel;
     require(a.state === 'fly' && height >= 14, 'missed the city flyover');
     mark('home');
+    click('bCall');
+    require(g.night.kin.returned && !g.night.kin.reply, 'answer should be delayed');
+    waitFor('mother reply', 2, () => g.night.kin.reply > 0);
     const inbound = river.back.length;
     waitFor('home', 180, () => !river.back.length);
     hang(river.home);
     require(story.done && !g.story && !g.dusk && $('summary').classList.contains('on'), 'no ending');
     const saved = JSON.parse(localStorage.getItem('twe-visual-overhaul-save')).species.flyingfox.story.dusk;
     require(saved.done && saved.wins === wins + 1, 'missing saved win');
+    for (let i=0;i<45;i++) advance();
+    require(g.night.family.mother===mother && family.paired && g.night.kin.reply>0, 'missing reunion');
+    click('nightSkip');
+    require($('sumBody').innerText.includes('A Night to Remember') && !$('summary').classList.contains('reunion'), 'skip lost the result');
+    g.storyEnd(true);
+    require(g.rec().story.dusk.wins===wins+1, 'duplicate win');
     const result = {stages, landings, outbound, inbound, height: +height.toFixed(1),
       metres: Math.round(a.dist-distance), seconds: elapsed(), pollinated: f.pollinated,
       summary: $('sumBody').innerText, wins: saved.wins};

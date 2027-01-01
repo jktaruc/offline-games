@@ -9,7 +9,7 @@ function park(id,r={}) {
   const bird=id==='cockatoo',shot={point:new Vector3(6,1,4)};
   const bursts=[],g={
     animal:{species:{id},pos:new Vector3()},mode:'free',t:10,
-    eco:{weather:{}},voices:{burst:o=>bursts.push(o)},rec:()=>r,
+    eco:{weather:{}},voices:{[bird?'screech':'chatter']:(pan,vol,role)=>bursts.push({pan,vol,role})},rec:()=>r,
     persists:0,persist(){this.persists++;},
     birdLife:{focus:shot,canRespond:()=>true},
     playmates:{birds:{},foxes:{}},
@@ -28,17 +28,17 @@ for(const id of ['cockatoo','flyingfox']) {
     assert.ok(c.begin('contact',1));
     assert.ok(!c.begin('play',0));
     const {delay}=c.cue;
-    assert.equal(bursts.length,2);
-    assert.ok(bursts.every(b=>b.bus==='calls' && !b.pan));
+    assert.equal(bursts.length,1);
+    assert.ok(bursts.every(b=>b.role==='signal' && !b.pan));
     time(delay-.01);
-    assert.equal(bursts.length,2);
+    assert.equal(bursts.length,1);
     assert.ok(cueText(c.cue).includes('softly'));
     time(.05);
-    assert.equal(bursts.length,4);
+    assert.equal(bursts.length,2);
     assert.ok(cueText(c.cue).includes(c.cue.name));
     time(1);
     finish();
-    assert.equal(bursts.length,bird?4:6);
+    assert.equal(bursts.length,bird?2:3);
     assert.equal(g.persists,1);
     assert.equal(c.cue,null);
   });
@@ -72,7 +72,7 @@ for(const id of ['cockatoo','flyingfox']) {
       assert.ok(c.begin('contact',0));
       interrupt(g);time(1.7);
       assert.equal(c.cue,null);
-      assert.equal(bursts.length,2);
+      assert.equal(bursts.length,1);
       assert.equal(g.persists,0);
       assert.equal(r.wild,undefined);
       assert.equal(c.begin('contact',0),false);
@@ -125,21 +125,21 @@ test('Flying foxes · a shy animal hesitates until greeted, and the nursery offe
   assert.ok(!c.begin('play',0) && !c.begin('chase',0) && !c.begin('groom',0));
   bursts.length=0;
   assert.ok(c.begin('contact',0));
-  time(c.cue.delay+.5);assert.equal(bursts.length,4);
-  time(.2);assert.equal(bursts.length,6);
-  assert.ok(bursts[2].pan<0 && bursts[4].pan>0);
+  time(c.cue.delay+.5);assert.equal(bursts.length,2);
+  time(.2);assert.equal(bursts.length,3);
+  assert.ok(bursts[1].pan<0 && bursts[2].pan>0);
   finish();assert.equal(g.persists,1);
 });
-test('All signal bursts are finite and start within the visible mouth beats',()=>{
+test('Each gesture starts a single recorded call on a visible mouth beat',()=>{
   for(const bird of [true,false]) {
     const {g,bursts}=park(bird?'cockatoo':'flyingfox');
     for(const kind of actionsFor(bird?'birds':'foxes')) {
       bursts.length=0;
       signalSound(g,kind);
-      assert.ok(bursts.length>=2 && bursts.length<=6);
+      assert.equal(bursts.length,1);
       for(const b of bursts) {
-        assert.ok(b.vol>0 && b.vol<1 && b.when+b.dur<.8 && b.bus==='calls');
-        assert.equal(signalVoice(kind,b.when,bird),1);
+        assert.ok(b.vol>0 && b.vol<1 && b.role==='signal');
+        assert.equal(signalVoice(kind,0,bird),1);
       }
       assert.equal(signalVoice(kind,.9,bird),0);
     }

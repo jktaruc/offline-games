@@ -2,8 +2,8 @@
 // bill facing -Z. Every moving detail is a function of chapter time so
 // that even a replay in the middle of a bite can restore the same contact.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { PlantTraces } from './plant-traces.js?v=a4b838f27d';
-import { portrait } from './portrait.js?v=a4b838f27d';
+import { PlantTraces } from './plant-traces.js?v=9b48e3f8b8';
+import { portrait } from './portrait.js?v=9b48e3f8b8';
 
 const { sin, cos, PI } = Math;
 const { smoothstep: ease } = T.MathUtils;

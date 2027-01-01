@@ -6,7 +6,7 @@ import { riverField,horizonLight,ParkLight } from '../js/park-light.js';
 import { RiverLight } from '../js/river-light.js';
 import { makeFilmRiver } from '../js/film-river.js';
 import { FilmScenes } from '../js/film-scenes.js';
-import { NatureSound,habitatMix,soundBuffer } from '../js/nature-sound.js';
+import { NatureSound,habitatMix } from '../js/nature-sound.js';
 
 for(const low of [true,false]) {
   const preset=low?'low':'high';
@@ -56,46 +56,35 @@ test('Twilight passes through a warm horizon and a dark night',()=>{
   assert.equal(night.night,1);
 });
 
-const ctx={createBuffer(_,n){const data=new Float32Array(n);return {getChannelData:()=>data};}};
-test('Generated sounds are short, repeatable and have silent edges',()=>{
-  for(const kind of ['chirp','insect','leaves','brush','crack','lap']) {
-    const samples=soundBuffer(ctx,kind).getChannelData(0);
-    assert.deepEqual(samples,soundBuffer(ctx,kind).getChannelData(0));
-    assert.ok(samples.length<=1.4*22050);
-    assert.ok(Math.abs(samples[0])<1e-5&&Math.abs(samples.at(-1))<.001);
-    assert.ok(samples.every(Number.isFinite));
-    assert.ok(samples.some(v=>Math.abs(v)>.08));
-  }
-});
 function listener() {
-  const target=()=>({gain:{setTargetAtTime(value){this.target=value;}}});
   const map={x0:0,z0:0,width:1,height:1,ground:[255,0]};
   return {
-    started:true,amb:{ctx:{currentTime:1,state:'running'},riverGain:target(),cityGain:target()},
+    started:true,amb:{audible:true,ctx:{currentTime:1,state:'running'}},
+    animal:{species:{id:'flyingfox'}},voices:{},
     env:{waterLevel:5,overWater:x=>x===0},W:{atmo:{night:0},vegetation:{field:{map}}},
     parkLight:{field:{distance:()=>40},weather:{w:.7,z:0}}
   };
 }
-test('Water follows the subject, falls away with height and yields to narration',()=>{
-  const g=listener(),s=new NatureSound(g),point={x:0,y:5,z:0},calls=[];
+test('River recordings respond to position, height, daylight, weather and silence',()=>{
+  const g=listener(),s=new NatureSound(g),point={x:0,y:5,z:0},calls=[],beds={};
   s.play=(kind,bus)=>calls.push([kind,bus]);
+  s.bed=(kind,vol)=>beds[kind]=vol;
   assert.deepEqual(habitatMix(g,point,0),{river:1,shade:1,life:1});
   s.update(point,0);
-  assert.equal(g.amb.riverGain.gain.target,.115);
-  assert.deepEqual(calls[0],['chirp','birds']);
+  assert.ok(beds.river>0);
+  assert.deepEqual(calls[0],['morning','ambience']);
   g.W.atmo.night=1;
-  g.tourVoice={utterance:{}};
-  g.amb.ctx.currentTime+=8;
-  s.update(point,0);
-  assert.equal(g.amb.riverGain.gain.target,.115*.38);
-  assert.ok(calls.some(([k])=>k==='insect'));
-  assert.equal(habitatMix(g,{...point,y:48},43).river,0);
+  g.amb.ctx.currentTime+=36;
+  g.voices.rainLevel=.85;
+  s.update({...point,y:48},43);
+  assert.equal(beds.river,0);
+  assert.ok(beds.rain>0);
+  assert.ok(calls.some(([k])=>k==='night'));
   assert.equal(habitatMix(g,{...point,x:100},0).river,0);
-  g.paused=true;
+  let stops=0;
+  g.amb.audible=false;g.amb.silence=()=>stops++;
   s.update(point,0);
-  assert.equal(g.amb.riverGain.gain.target,0);
-  g.amb.ctx=null;
-  s.update(point,0);
+  assert.equal(stops,1);
 });
 test('A cinematic gumnut cracks once on a normal crossing and stays silent on seeks and hold',()=>{
   const g=listener(),s=g.natureSound=new NatureSound(g);

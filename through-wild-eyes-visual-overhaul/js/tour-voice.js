@@ -1,75 +1,161 @@
-// Read the same cue the viewer sees, using an installed English voice only.
-// The generated route, pauses and ten-second replay all follow simulation time.
+import { lines, cueNumbers } from './spoken-lines.js?v=9b48e3f8b8';
+const $ = id => document.getElementById(id);
+const score = {'fox-leave':'leave','fox-carry':'discovery','fox-city':'lattice','fox-home':'home',
+  'bird-play':'play','bird-storm':'search','bird-home':'together'};
+const now = () => performance.now()/1000;
+
+export function documentaryLine(tour) {
+  if (!tour?.film || tour.replay || tour.ended) return '';
+  const id=(tour.species==='flyingfox'?'fox':'bird')+'-doc-'+tour.chapter;
+  return tour.cue===cueNumbers[id] && tour.displayed===lines[id] ? id : '';
+}
+
 export class TourVoice {
-  constructor(game, host = window) {
-    this.g = game;
-    try {
-      this.synth = host.speechSynthesis;
-      this.Utterance = host.SpeechSynthesisUtterance;
-    } catch { return; }
-    if (!this.synth?.getVoices || !this.Utterance) return;
-    const $ = id => document.getElementById(id);
-    this.pick = $('ldNarration');
-    this.button = $('tVoice');
-    const refresh = () => {
-      let voices = [];
-      try {
-        voices = this.synth.getVoices().filter(v => v.localService && /^en(-|_|$)/i.test(v.lang));
-      } catch { /* Private browsing can restrict access to the voice list. */ }
-      this.voice = voices.find(v => /^en[-_]AU/i.test(v.lang)) || voices.find(v => v.default) || voices[0];
-      $('ldVoice').hidden = this.button.hidden = !this.voice;
-      if (!this.voice) this.stop();
+  constructor(game) {
+    this.g=game;
+    this.settings=game.save.settings;
+    this.reset();
+    $('ldVoice').hidden=$('tVoice').hidden=false;
+    $('ldNarration').onchange=()=>this.enable($('ldNarration').checked);
+    $('tVoice').onclick=$('narrate').onclick=()=>this.enable(!this.settings.narrate);
+    $('skipLine').onclick=()=>this.stop();
+    $('replayLine').onclick=()=>this.replay();
+    $('repeatLine').onclick=()=>{ game.hud.closeMenu(); this.replay(); };
+    $('muteAudio').onclick=()=>{
+      const a=this.settings.audio;
+      if (a.master) { a.previous=a.master; a.master=0; }
+      else { a.master=Math.min(1,Number(a.previous)||.8); game.amb.unlock(true); }
+      $('a_master').value=a.master;
+      game.applyAudio(); game.persist(); this.labels();
     };
-    this.synth.addEventListener?.('voiceschanged', refresh);
-    refresh();
-    this.pick.onchange = () => this.update();
-    this.button.addEventListener('click', () => {
-      this.pick.checked = !this.pick.checked;
-      this.update();
-      this.g.tour?.controls();
-    });
-    document.addEventListener('visibilitychange', () => this.update());
+    this.labels();
+  }
+  labels() {
+    const s=this.settings;
+    $('ldNarration').checked=s.narrate;
+    for (const id of ['narrate','tVoice']) {
+      $(id).textContent=(id==='tVoice'?'Voice':'Narration')+(s.narrate?' on':' off');
+      $(id).setAttribute('aria-pressed',String(s.narrate));
+    }
+    $('muteAudio').textContent=s.audio.master?'Mute all':'Unmute';
+    $('repeatLine').disabled=!this.last;
+  }
+  enable(on) {
+    this.settings.narrate=on;
+    this.labels(); this.g.persist();
+    if (!on) this.interrupt();
+    else if (this.current && !this.g.paused) this.replay();
+  }
+  reset() {
+    this.stop();
+    this.played=new Set();
+    this.current=this.last=this.cue=this.music='';
+
+    this.labels();
+  }
+  interrupt() {
+    this.ticket={};
+    const a=this.g.amb;
+    if (this.utterance) a.stop(this.utterance,0);
+    this.utterance=null;
+    a.duck(false);
+    if (this.current && !this.g.paused && !document.hidden) this.captions(true);
+    else $('spoken').hidden=true;
+  }
+  protect() {
+    // A player call or an answer takes precedence even during file loading.
+    if (this.current && this.said) this.interrupt();
   }
   stop() {
-    if (this.utterance) {
-      this.utterance = null;
-      try { this.synth.cancel(); } catch { /* The voice service may have stopped. */ }
+    if (this.temporary) {
+      $('tCaption').hidden=this.settings.tourNotes===false;
+      this.temporary=false;
     }
-    this.text = '';
+    this.current=''; this.said=false;
+    this.interrupt();
+  }
+  captions(fallback=false) {
+    const s=this.settings, film=this.g.tour;
+    if (film && fallback && s.tourNotes===false && this.settings.narrate) {
+      // Show just this line on a failed decode, respecting the CC setting afterwards.
+      this.temporary=true;
+      $('tCaption').hidden=false;
+    }
+    $('spokenText').textContent=!film && (fallback || s.subtitles) ? lines[this.current] || '' : '';
+    $('spoken').hidden=!this.current || this.g.paused || document.hidden;
+  }
+  replay() {
+    if (!this.last) return;
+    if (this.g.tour && this.last!==documentaryLine(this.g.tour)) return;
+    this.line(this.last);
+    this.update();
+  }
+  line(id) {
+    this.stop();
+    this.current=this.last=id;
+    this.expires=now()+Math.max(4,lines[id].length/13);
+    this.captions(!this.settings.narrate || !this.settings.audio.master || !this.settings.audio.narration);
+    this.labels();
+  }
+  beat(id) {
+    if (this.played.has(id)) return;
+    this.played.add(id);
+    if (score[id]) this.music=score[id];
+    this.line(id);
+  }
+  arrival() {
+    this.beat('fox-home');
+  }
+  adventure() {
+    const g=this.g;
+    if (g.dusk) {
+      const step=g.dusk.step;
+      if (step==='scent' || step==='nectar') this.beat('fox-leave');
+      if (step==='carry') this.beat('fox-carry');
+      if (step==='home') this.beat('fox-city');
+    } else if (g.feather && ['play','storm','reply','home'].includes(g.feather.step)) {
+      this.beat('bird-'+g.feather.step);
+    }
+    if (this.music && g.amb.audible) {
+      const id=this.music;
+      this.music='';
+      g.amb.score(id);
+    }
   }
   update() {
-    if (!this.voice) return;
-    const g = this.g, tour = g.tour, volume = g.save.settings.audio.master;
-    const enabled = this.pick.checked;
-    if (enabled !== this.enabled) {
-      this.enabled = enabled;
-      this.button.setAttribute('aria-pressed', String(enabled));
-      this.button.textContent = enabled ? 'Voice on' : 'Voice off';
+    const g=this.g,a=g.amb,t=g.tour;
+    if (g.paused || g.photo || document.hidden || t && (t.hold || t.ended || !g.autopilot.on || t.replay)) {
+      if (this.current) { this.stop(); this.cue=''; }
+      return;
     }
-    if (!enabled || !volume || !tour || !g.autopilot.on || tour.ended || tour.hold ||
-        g.paused || g.photo || document.hidden) return this.stop();
-    const text = tour.displayed || tour.note;
-    if (!text || this.text === text) return;
-    this.stop();
-    this.text = text;
-    let line;
-    const failed = () => {
-      if (line && this.utterance !== line) return;
-      this.utterance = null;
-      this.pick.checked = false;
-      this.update();
-      // Leave the words available even when the selected voice has failed.
-      if (g.tour === tour && g.save.settings.tourNotes === false) document.getElementById('tNotes').click();
-    };
-    try {
-      line = this.utterance = new this.Utterance(text);
-      line.voice = this.voice;
-      line.lang = this.voice.lang;
-      line.volume = volume;
-      line.rate = tour.rate === 2 ? 1.7 : tour.rate === .5 ? .85 : 1;
-      line.onend = () => { if (this.utterance === line) this.utterance = null; };
-      line.onerror = failed;
-      this.synth.speak(line);
-    } catch { failed(); }
+    if (t) {
+      const id=g.rig.mode==='cinematic' && t.rate<=1 ? documentaryLine(t) : '';
+      if (id!==this.cue) {
+        this.cue=id;
+        if (id) this.line(id);
+        else { this.stop(); this.last=''; this.labels(); }
+      }
+    } else this.adventure();
+    if (!this.current) return;
+    // The family signal runs on simulation time, including during the reunion shot.
+    // Never start a sentence in the gap between a call and its reply.
+    if (!this.said && (g.night?.kin.wait != null || a.ctx?.currentTime < g.voices.priorityUntil)) {
+      this.expires=now()+5;
+      return;
+    }
+    if (now()>this.expires && !this.utterance && (!t || this.said || !this.settings.narrate)) { this.stop(); return; }
+    if (this.said || !this.settings.narrate || !a.audible || !a.levels.narration ||
+        a.ctx.currentTime < g.voices.priorityUntil) return;
+    const ticket=this.ticket,valid=()=>this.ticket===ticket;
+    this.said=true;
+    a.play(this.current,'narration',.87,{important:true,ttl:2,valid,
+      finish:()=>{if(valid())this.stop();}
+    }).then(s=>{
+      if (!valid()) { if (s) a.stop(s,0); return; }
+      if (!s) { this.captions(true); return; }
+      this.utterance=s;
+      this.captions();
+      a.duck(true);
+    });
   }
 }

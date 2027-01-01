@@ -1,7 +1,7 @@
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from '../models/painted-flying-fox.js?v=a4b838f27d';
+import { flyingFox } from '../models/painted-flying-fox.js?v=9b48e3f8b8';
 
-import { branchSampler } from './bark.js?v=a4b838f27d';
+import { branchSampler } from './bark.js?v=9b48e3f8b8';
 
 // Use an index per camp, never shared between quality levels. Two nearby
 // perch indices can describe the same wood, even on different branches.
@@ -118,6 +118,27 @@ export function roostDetail(scene, far, count, budget) {
   const distances = new Float32Array(count),
     eligible = [];
   const marked = new Uint8Array(count);
+  // Temporary story actors occupy real places in the colony. Exclude their
+  // neighbours and the sleepers that have taken wing from both draw lists.
+  // The unmodified rest matrices and ambient simulation remain authoritative.
+  let reserved;
+  function sleeper(i, point) {
+    return point.fromArray(rest, i * 16 + 12);
+  }
+  function reserve(grips, departing) {
+    reserved = null;
+    if (grips || departing) {
+      reserved = new Uint8Array(count);
+      const point = new T.Vector3();
+      for (let i = 0; i < count; i++) {
+        sleeper(i, point);
+        if (departing?.has(i) || grips?.some(p => Math.abs(p.y-point.y) < .5 &&
+            Math.hypot(p.x-point.x, p.z-point.z) < .38)) reserved[i] = 1;
+      }
+    }
+    last.set(Infinity, Infinity, Infinity);
+    if (previous >= 0) pack();
+  }
   function update(focus, active, time) {
     scene.userData.coat.uniforms.colonyTime.value = time;
     near.visible = far.visible;
@@ -129,7 +150,7 @@ export function roostDetail(scene, far, count, budget) {
       const j = i * 16;
       const d = (rest[j + 12] - focus.x) ** 2 + (rest[j + 13] - focus.y) ** 2 + (rest[j + 14] - focus.z) ** 2;
       distances[i] = d;
-      if (d < (marked[i] ? 196 : 144)) eligible.push(i);
+      if (!reserved?.[i] && d < (marked[i] ? 196 : 144)) eligible.push(i);
     }
     eligible.sort((a, b) => distances[a] - distances[b]);
     marked.fill(0);
@@ -171,7 +192,7 @@ export function roostDetail(scene, far, count, budget) {
     eligible.length=0;
     selected.fill(0);
     for(let i=0;i<previous;i++){
-      if (!visible(i)) continue;
+      if (reserved?.[i] || !visible(i)) continue;
       distances[i]=bounds.center.distanceToSquared(shotFocus);
       if(distances[i]<144)eligible.push(i);
     }
@@ -182,7 +203,7 @@ export function roostDetail(scene, far, count, budget) {
   function pack(detail=marked) {
     let changed = lastCount !== previous;
     for (let i = 0; i < previous; i++) {
-      const batch = frustum && !visible(i) ? 0 : detail[i] + 1;
+      const batch = reserved?.[i] || frustum && !visible(i) ? 0 : detail[i] + 1;
       if (batch !== shown[i]) { shown[i] = batch; changed = true; }
     }
     if (!changed) return;
@@ -202,5 +223,5 @@ export function roostDetail(scene, far, count, budget) {
   }
   far.computeBoundingSphere(); // conservative union of every possible subset
   far.boundingSphere.radius += 0.1;
-  return { near, update, cull };
+  return { near, update, cull, sleeper, reserve };
 }

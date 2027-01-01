@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { documentaries, filmCue } from '../js/documentary.js';
 import { sceneAt, scenes, chapterSeconds } from '../js/film-scenes.js';
-import { TourVoice } from '../js/tour-voice.js';
+import { TourVoice, documentaryLine } from '../js/tour-voice.js';
 
 for (const [species, film] of Object.entries(documentaries)) {
   test(species + ' · every chapter has readable, distinct natural history narration', () => {
@@ -63,54 +63,54 @@ for (const [id, cuts] of Object.entries(scenes)) {
   });
 }
 
-test('Read-aloud uses an installed voice only and tracks pause, replay, visibility, mute and failure', t => {
-  const prior = globalThis.document;
-  t.after(() => { if (prior) globalThis.document = prior; else delete globalThis.document; });
-  const pick = { checked: false }, button = { setAttribute() {}, addEventListener(k, fn) { this[k] = fn; } };
-  let visibility, refresh, stopped = 0;
-  const calls = [], settings = { audio: { master: .8 }, tourNotes: false };
-  const elements = { ldVoice: {}, ldNarration: pick, tVoice: button, tNotes: { click() { settings.tourNotes = true; } } };
-  globalThis.document = { getElementById: id => elements[id], addEventListener(k, fn) { visibility = fn; } };
-  const voices = [{ lang: 'en-US', localService: false }, { lang: 'de-DE', localService: true }];
-  const host = {
-    speechSynthesis: {
-      getVoices: () => voices, addEventListener(k, fn) { refresh = fn; },
-      speak(line) { calls.push(line); }, cancel() { stopped++; },
-    },
-    SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
-  };
-  const g = { save: { settings }, tour: { note: 'First light', controls() {} }, autopilot: { on: true } };
-  const voice = new TourVoice(g, host);
-  assert.equal(button.hidden, true);
-  voices.push({ lang: 'en-GB', localService: true }, { lang: 'en-AU', localService: true });
-  refresh();
-  assert.equal(button.hidden, false);
-  voice.update();
-  assert.equal(calls.length, 0);
-  button.click();
-  voice.update();
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].lang, 'en-AU');
-  assert.equal(calls[0].volume, .8);
-  g.tour.hold = true;
-  voice.update();
-  assert.equal(stopped, 1);
-  g.tour.hold = false;
-  g.tour.displayed = 'An earlier frame';
-  voice.update();
-  assert.equal(calls.at(-1).text, 'An earlier frame');
-  document.hidden = true;
-  visibility();
-  assert.equal(stopped, 2);
-  document.hidden = false;
-  visibility();
-  settings.audio.master = 0;
-  voice.update();
-  assert.equal(stopped, 3);
-  settings.audio.master = 1;
-  voice.update();
-  calls.at(-1).onerror();
-  assert.equal(pick.checked, false);
-  assert.equal(settings.tourNotes, true);
-  assert.doesNotThrow(() => new TourVoice(g, { get speechSynthesis() { throw Error(); } }));
+import {lines,cueNumbers} from '../js/spoken-lines.js';
+import {existsSync} from 'node:fs';
+
+test('Each documentary chapter has a matching fixed caption and local recording',()=>{
+  for(const [species,film] of Object.entries(documentaries)) {
+    for(let chapter=0;chapter<film.day.length;chapter++) {
+      const id=(species==='cockatoo'?'bird':'fox')+'-doc-'+chapter;
+      const cue=cueNumbers[id],displayed=film.day[chapter][cue];
+      const tour={species,film,chapter,cue,displayed};
+      assert.equal(displayed,lines[id]);
+      assert.equal(documentaryLine(tour),id);
+      for(const change of [{replay:{}},{ended:true},{displayed:'Other scene'},{cue:cue+1}]) {
+        assert.equal(documentaryLine({...tour,...change}),'');
+      }
+      assert.ok(existsSync(new URL('../audio/'+id+'.mp3',import.meta.url)));
+    }
+  }
+});
+test('Narration cancels stale decodes, ducks the beds, skips, replays and survives missing audio', async t=>{
+  const prior=globalThis.document, elements={};
+  const getElementById=id=>elements[id]||=( {setAttribute(){}} );
+  globalThis.document={getElementById};
+  t.after(()=>globalThis.document=prior);
+  const calls=[],audio={master:.8,narration:1},levels=audio;
+  const g={save:{settings:{audio,narrate:true,subtitles:true}},persist(){},voices:{},amb:{
+    ctx:{currentTime:2},levels,audible:true,duck(on){this.ducked=on;},stop(s){s.stopped=true;},
+    play(id,bus,gain,opts){return new Promise(resolve=>calls.push({id,bus,opts,resolve}));}
+  }};
+  const v=new TourVoice(g);
+  v.line('fox-leave');v.update();v.update();
+  assert.equal(calls.length,1);
+  v.line('fox-carry');v.update();
+  assert.equal(calls[0].opts.valid(),false);
+  assert.equal(calls[1].bus,'narration');
+  const stale={},live={};
+  calls[0].resolve(stale);calls[1].resolve(live);await Promise.resolve();
+  assert.equal(stale.stopped,true);assert.equal(v.utterance,live);
+  assert.ok(g.amb.ducked);
+  elements.skipLine.onclick();
+  assert.equal(live.stopped,true);assert.ok(!g.amb.ducked);
+  elements.replayLine.onclick();
+  calls.at(-1).resolve(null);await Promise.resolve();
+  assert.equal(elements.spokenText.textContent,lines['fox-carry']);
+  assert.ok(!g.amb.ducked);
+  g.amb.audible=false;v.replay();assert.equal(calls.length,3);
+  g.amb.audible=true;
+  g.paused=true;v.update();assert.equal(v.current,'');
+  g.paused=false;g.voices.priorityUntil=10;v.replay();assert.equal(calls.length,3);
+  g.amb.ctx.currentTime=11;v.update();assert.equal(calls.length,4);
+  document.hidden=true;v.update();assert.ok(!calls.at(-1).opts.valid());
 });
