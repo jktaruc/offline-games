@@ -71,7 +71,8 @@ export class WildLens {
       const yaw=a.yaw+(air?1.01:2.25);
       s.direction.set(sin(yaw),air?.23:bird?.15:-.12,cos(yaw));
       s.radius=air?.81:.31;
-      s.label=n.phase==='home'?'Returning to the family':n.phase==='feed'?'Gathering food':
+      s.label=n.phase==='out' && n.familiar ? (bird?'A familiar lawn':'Back to the same gum'):
+        n.phase==='home'?'Returning to the family':n.phase==='feed'?'Gathering food':
         n.joining?'Following a parent':n.names[0]+' on the move';
       return s;
     }
@@ -81,7 +82,8 @@ export class WildLens {
     const side=(dz*sin(a.yaw)-dx*cos(a.yaw))*(bird?-1:1)>0 ? 1:-1;
     s.direction.set(dz*side,(bird?.16:-.12)*gap,-dx*side);
     s.radius=gap*.54+.29;
-    s.label=n.lesson && n.joining ? (n.lesson.imitating ? n.names[1]+' tries a bite':'Learning to forage') :
+    s.label=n.reaction ? (n.reaction.answered ? n.names[1]+' answers' : n.reaction.wary ? 'Keeping their distance' : 'Listening to your call') :
+      n.lesson && n.joining ? (n.lesson.imitating ? n.names[1]+' tries a bite':'Learning to forage') :
       n.phase==='share' && !n.joining ? 'Sharing a meal' : n.names.join(' & ');
     return s;
   }
@@ -138,6 +140,8 @@ export class WildLens {
     const river=g.foxLife?.river;
     if(river?.root.visible && river.focus!==fox && river.root.position.distanceTo(g.animal.pos)<43)
       list.push(river.focus);
+    const nectar=g.foxLife?.nectar;
+    if(nectar?.root.visible)list.push(nectar.focus);
     if(pair && !list.includes(pair) && (this.shot===pair || pair.point.distanceTo(g.animal.pos)<=48))list.push(pair);
     const group=this.gathering();
     if(group)list.push(group);

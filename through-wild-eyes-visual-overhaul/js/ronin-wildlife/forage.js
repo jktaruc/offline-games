@@ -2,7 +2,7 @@
 // Resource ownership, prey attachment, rewards and interruption stay in the game.
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
-import { smallPrey } from './small-animals.js?v=d412e43457';
+import { smallPrey } from './small-animals.js?v=9b0461b3b0';
 
 const sockets = {
   cockatoo: [0, -0.045, -0.061, ['gumnut', 'lawn']],
@@ -196,6 +196,13 @@ export function equipForaging(model, id) {
       object.rotation.y += .73*T.MathUtils.smoothstep(inside,.8,1.13);
       grip=model.feedFoot?.(object) ?? 1;
       object.visible=grip>0;
+    }
+    if (kinds[index] === 'blossom' && id === 'flyingfox' && !s.reduced && inside >= .48) {
+      // The brush springs back at each contact as pollen comes loose.
+      const tap = (inside - .48) % 1.03;
+      const shake = Math.exp(-8*tap) * sin(32*tap);
+      object.rotation.z += .36*shake;
+      object.position.x += .006*shake;
     }
     if (kinds[index] === 'fig' && id === 'flyingfox') {
       // Rotate the fruit between bites. At the end of the feeding bout

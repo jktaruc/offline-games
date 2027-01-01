@@ -1,13 +1,14 @@
 // A pair shares a real bough and forages below it. They have their own flight
 // motors, independent of the story flock, the player and the food economy.
 import { Vector3, MathUtils } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Follower } from './companions.js?v=d412e43457';
-import { SoloFlight, foodStop } from './wild-solo-flight.js?v=d412e43457';
-import { branchSampler } from './ronin-wildlife/bark.js?v=d412e43457';
-import { contactFrame } from './ronin-wildlife/contact.js?v=d412e43457';
-import { socialPose, clearSocialPose } from './ronin-wildlife/social-motion.js?v=d412e43457';
-import { closed, distance, inRange } from './wild-goals.js?v=d412e43457';
-import { disturbance } from './wild-scout.js?v=d412e43457';
+import { PodLesson } from './pod-lesson.js?v=9b0461b3b0';
+import { Follower } from './companions.js?v=9b0461b3b0';
+import { SoloFlight, foodStop } from './wild-solo-flight.js?v=9b0461b3b0';
+import { branchSampler } from './ronin-wildlife/bark.js?v=9b0461b3b0';
+import { contactFrame } from './ronin-wildlife/contact.js?v=9b0461b3b0';
+import { socialPose, clearSocialPose } from './ronin-wildlife/social-motion.js?v=9b0461b3b0';
+import { closed, distance, inRange } from './wild-goals.js?v=9b0461b3b0';
+import { disturbance } from './wild-scout.js?v=9b0461b3b0';
 
 const {abs,sin,cos,hypot,min}=Math;
 const rise=MathUtils.smoothstep;
@@ -81,6 +82,7 @@ export class BirdLife {
     this.clear();
   }
   clear(){
+    this.pods?.clear();
     for(const a of this.actors) {
       clearSocialPose(a);
       a.model.root.removeFromParent();
@@ -107,6 +109,7 @@ export class BirdLife {
         a.model.root.name=i?'Cockatoo companion':'Cockatoo forager';
         return new SoloFlight(g,m);
       });
+      this.pods=new PodLesson(this);
       this.view.subject=this.actors[0].model.root;
       this.jaw=this.actors[1].model.head.getObjectByName('Lower mandible');
       this.mantle=this.actors[0].model.root.getObjectByName('Pip chest');
@@ -123,6 +126,8 @@ export class BirdLife {
     this.set('play');
   }
   set(phase) {
+    if(phase==='meal')this.pods.begin();
+    else if(this.phase==='meal')this.pods.clear();
     this.phase=phase;this.elapsed=0;
     for(const a of this.actors) {
       a.feedAnim=0;a.crestAlarm=0;clearSocialPose(a);
@@ -234,6 +239,7 @@ export class BirdLife {
       meal:'Cracking a gumnut',chase:'Chasing over the lawn',feed:'Feeding in turns',
       home:'Returning to the bough',flee:'A sudden alarm',shelter:'Sheltering together'})[this.phase];
     facing(V.direction,a.yaw);
+    if(this.phase==='meal')this.pods.frame(V,t,this.g.rig?.reduced);
     if(!flying && this.phase==='feed'){
       // Start wide on both sentries, move in for a bite and ease back out.
       const close=this.g.rig?.reduced ? 0 : pulse(t,2.5,4.25,8.9,10.65);
@@ -306,8 +312,7 @@ export class BirdLife {
       else if(phase==='preen'){clearSocialPose(a);clearSocialPose(b);}
       for(const [i,o] of this.actors.entries()){
         if(phase==='meal') {
-          o.model.foodKind='gumnut';
-          o.feedAnim=pulse(t-i*1.8,.06,.53,2.28,2.85);
+          this.pods.prepare(i,t);
         }else if(phase==='feed') {
           o.model.foodKind='lawn';
           o.feedAnim=pulse((t+i*1.95)%3.9,.08,.56,1.25,1.78);
@@ -315,6 +320,7 @@ export class BirdLife {
         this.motors[i].go(dt,null);
         if(phase==='feed')this.pluck(i,(t+i*1.95)%3.9);
       }
+      if(phase==='meal')this.pods.finish(t,dt,reduced);
       if(phase==='preen')this.preen(t);
     }
     this.frame();

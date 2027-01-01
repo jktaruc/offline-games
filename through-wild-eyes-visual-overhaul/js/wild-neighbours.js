@@ -1,15 +1,15 @@
 // Local residents have their own home, feeding schedule and relationship with
 // the player. They forage at the edge of a patch. The marked portions belong
 // to the existing scout / family / player economy, never to background AI.
-import { clearSocialPose, socialPose } from './ronin-wildlife/social-motion.js?v=d412e43457';
-import { Follower } from './companions.js?v=d412e43457';
-import { manual } from './wild-family.js?v=d412e43457';
-import { closed, distance, inRange, nodeKey, pointKey, supported, usableFood, wildRecord } from './wild-goals.js?v=d412e43457';
-import { caution, memory as worldMemory } from './wild-memory.js?v=d412e43457';
-import { avoidLawn, damaged } from './wild-ecosystem.js?v=d412e43457';
-import { disturbance } from './wild-scout.js?v=d412e43457';
-import { foodStop, SoloFlight } from './wild-solo-flight.js?v=d412e43457';
-import { clearGesture, offerGesture, sideOf } from './ronin-wildlife/family-motion.js?v=d412e43457';
+import { clearSocialPose, socialPose } from './ronin-wildlife/social-motion.js?v=9b0461b3b0';
+import { Follower } from './companions.js?v=9b0461b3b0';
+import { manual } from './wild-family.js?v=9b0461b3b0';
+import { closed, distance, inRange, nodeKey, pointKey, supported, usableFood, wildRecord } from './wild-goals.js?v=9b0461b3b0';
+import { caution, memory as worldMemory } from './wild-memory.js?v=9b0461b3b0';
+import { avoidLawn, damaged } from './wild-ecosystem.js?v=9b0461b3b0';
+import { disturbance } from './wild-scout.js?v=9b0461b3b0';
+import { foodStop, SoloFlight } from './wild-solo-flight.js?v=9b0461b3b0';
+import { clearGesture, offerGesture, sideOf } from './ronin-wildlife/family-motion.js?v=9b0461b3b0';
 
 const names={cockatoo:['Banksia','Sprig'],flyingfox:['Acacia','Dew']};
 const alertWords={lost:'is calling for help',dog:'spotted a dog',crew:'heard tree work',
@@ -19,7 +19,11 @@ const coords=/^-?\d{1,6}\/-?\d{1,6}$/;
 function memory(g) {
   const r=wildRecord(g),m=r.neighbours?.v===1?r.neighbours:{};
   const prefix=g.animal.species.id==='cockatoo'?'lawn@':'blossom@';
-  const value={v:1,home:typeof m.home==='string' && coords.test(m.home)?m.home:null,
+  // Keep the last successful feeding location, never a transient tree or
+  // resource index. New sites still have to pass every safety check.
+  const patch=typeof m.patch==='string' && m.patch.startsWith(prefix) &&
+    coords.test(m.patch.slice(prefix.length)) ? m.patch : null;
+  const value={v:1,patch,visits:patch?count(m.visits,3):0,home:typeof m.home==='string' && coords.test(m.home)?m.home:null,
     rival:typeof m.rival==='string' && m.rival.startsWith(prefix) && coords.test(m.rival.slice(prefix.length))?m.rival:null,
     meals:count(m.meals,3),adult:count(m.adult,3),young:count(m.young,3),
     helped:m.helped===true,met:m.met===true};
@@ -84,10 +88,14 @@ export class Neighbours {
   clear() {
     if(this.markers && this.g.hud.markPts===this.markers)this.g.hud.showMarks([],0);
     this.endLesson();
+    if(this.reaction)this.stopListening();
     this.members?.forEach(m=>{clearSocialPose(m.a);clearGesture(m.a);m.dispose();});
     this.labels=this.markers=this.members=this.adult=this.young=this.home=this.node=this.mem=this.alert=this.phase=null;
     this.flights=this.targets=this.food=this.roost=this.names=null;
     this.watchLeft=this.timer=this.acc=this.retry=this.scan=this.ask=this.block=this.greet=0;
+    this.previousRisk=this.deliveryKey=this.reaction=null;
+    this.responseCooldown=this.waryUntil=0;
+    this.familiar=false;
     this.returned=this.delivery=this.joining=this.shared=this.asked=false;
   }
   get friendly(){return !!(this.mem?.adult && this.mem.young && !this.mem.rival);}
@@ -157,6 +165,7 @@ export class Neighbours {
   }
   setPhase(phase,targets) {
     if(this.phase==='feed')this.endLesson();
+    if(this.reaction)this.stopListening();
     for(const [i,m] of this.members.entries()){
       if(m.a.state==='approach' && this.targets?.[i]!==targets[i])m.a.act('abort');
     }
@@ -175,18 +184,23 @@ export class Neighbours {
     const warnings=worldMemory(g);
     // A protective adult checks the patch first and avoids leading a young
     // neighbour into a recent disturbance or a badly grazed patch.
-    const rank=n=>distance(n,from)+(caution(warnings,n)?400:0)+(n.uses<2?80:0)+(nodeKey(n)===mem.rival?800:0)+
+    const known=n=>mem.visits>0 && mem.patch===nodeKey(n);
+    const recentlyUnsafe=n=>this.waryUntil>g.t && this.previousRisk===nodeKey(n);
+    const rank=n=>distance(n,from)
+      -(known(n) && n.uses>=2 ? 24+mem.visits*13:0)
+      +(recentlyUnsafe(n)?510:0)+(caution(warnings,n)?400:0)+(n.uses<2?80:0)+(nodeKey(n)===mem.rival?800:0)+
       (c?.trip?.meal===n || c?.scout?.node===n || g.growth?.meal===n?500:0)+
       (!this.friendly && (distance(g.animal.pos,n)<12 ||
         (kind==='lawn' && g.flock.birds.some(b=>b.state==='ground' && distance(b.pos,n)<10)))?240:0);
     const choices=g.res.nodes.filter(n=>n.kind===kind && n.uses>0 && !n.dormant &&
-      distance(n,from)>18 && distance(n,from)<260 && !disturbance(g,n)).sort((a,b)=>rank(a)-rank(b));
+      distance(n,from)>18 && distance(n,from)<260 && !disturbance(g,n)).sort((a,b)=>rank(a)-rank(b) || nodeKey(a).localeCompare(nodeKey(b)));
     for(const n of choices) {
       if(!usableFood(g,n) || avoidLawn(g,n) || damaged(g,n))continue;
       const adult=foodStop(g,n,g.animal);
       if(!adult)continue;
       const young=foodStop(g,n,adult);
       if(!young || young.pos.distanceTo(adult.pos)<.7 || young.pos.distanceTo(g.animal.pos)<.7)continue;
+      this.familiar=known(n);
       this.node=n;this.food=[adult,young];return true;
     }
     return false;
@@ -196,6 +210,44 @@ export class Neighbours {
     if(fromPlayer(this.g,a)>70)return;
     if(a.species.id==='cockatoo')this.g.voices.screech?.(0,.48);
     else this.g.voices.chatter?.(0,.48);
+  }
+  // An ordinary call can be overheard by the residents. It must never
+  // complete a lesson or take priority over a rescue or the player's flock.
+  listen() {
+    if(!this.available() || !this.adult || this.phase!=='rest' || this.alert ||
+       this.responseCooldown>0 || fromPlayer(this.g,this.adult)>44 ||
+       this.g.encounters?.active || this.g.sky?.danger)return;
+    const wary=!!this.mem.rival;
+    this.reaction={time:0,trust:this.friendly, wary,answered:false};
+    this.responseCooldown=7;
+  }
+  stopListening() {
+    this.reaction=null;
+    for(const {a} of this.members) a.lookYaw=a.listenSide=a.crestAlarm=0;
+  }
+  orient(dt) {
+    this.responseCooldown=Math.max(0,this.responseCooldown-dt);
+    const r=this.reaction;
+    if(!r)return;
+    const g=this.g,t=r.time+=dt;
+    if(this.alert || t>=2.85 || fromPlayer(g,this.adult)>50 ||
+       g.sky?.danger || g.encounters?.active || g.eco.weather.storm>.35) {
+      this.stopListening();return;
+    }
+    // A familiar voice brings a soft reply. A stranger gets an inspection,
+    // with the youngster looking at the parent before following its gaze.
+    for(const [i,{a}] of this.members.entries()) {
+      const point=i && t<.64?this.adult.pos:g.animal.pos;
+      const dx=point.x-a.pos.x,dz=point.z-a.pos.z;
+      const side=(Math.cos(a.yaw)*dx-Math.sin(a.yaw)*dz)/Math.max(.1,Math.hypot(dx,dz));
+      const rise=Math.min(1,Math.max(0,(t-.16*i)*3),Math.max(0,(2.85-t)*2));
+      a.lookYaw=-side*rise*(r.wary?1.1:.86);
+      a.listenSide=side*rise;
+      a.crestAlarm=rise*(r.trust ? .14 : r.wary ? .92 : .57);
+    }
+    if(r.trust && !r.answered && t>=.83) {
+      r.answered=true;this.speak(this.young);
+    }
   }
   // Never take over a family action. Help is opt-in, while watching, so
   // Call keeps its usual meaning when a player flies past on another trip.
@@ -253,6 +305,7 @@ export class Neighbours {
     return true;
   }
   goHome(delivery=false) {
+    this.deliveryKey=delivery && this.phase==='feed' ? nodeKey(this.node) : null;
     this.delivery=delivery;
     this.node=this.food=null;
     this.setPhase('home',this.roost);
@@ -290,6 +343,10 @@ export class Neighbours {
       }
       if(reason || storm || avoidLawn(g,this.node) || damaged(g,this.node) || (this.phase!=='encounter' && this.timer>(g.animal.contact==='top'?52:100)) || !this.node.uses || this.node.dormant ||
          closed(g,this.node.tree) || !g.res.nodes.includes(this.node)){
+        if(reason) {
+          this.previousRisk=nodeKey(this.node);
+          this.waryUntil=g.t+105;
+        }
         this.goHome();
         if(reason)this.signal(reason);
         return;
@@ -300,7 +357,7 @@ export class Neighbours {
     if(this.phase==='visit' && this.timer>5)this.goHome();
     if(this.phase==='handoff' && this.timer>2)this.goHome(true);
     if(this.phase==='rest') {
-      if(storm || this.timer<6)return;
+      if(storm || this.timer<6 || this.reaction)return;
       if(!this.choose()){this.timer=0;return;}
       this.returned=this.shared=false;
       this.joining=m.meals>0;
@@ -309,10 +366,12 @@ export class Neighbours {
       if(!m.helped && !this.alert && !this.asked && this.timer>1.2 && (!this.joining || this.watchLeft>0)) {
         this.asked=true;this.signal('lost');
       }
-      if(this.joining && this.timer>(m.young?1.2:this.alert?6:2.5)) {
+      const practised=this.familiar && m.visits>=2;
+      if(this.joining && this.timer>(m.young?1.2:this.alert?6:practised?1.6:2.5)) {
         // Keep a youngster at home until the parent checks the ground or
         // canopy when the family remembers a recent alarm.
-        if(!caution(worldMemory(g),this.node) || arrived(this.adult,this.food[0]))
+        const wary=this.previousRisk===nodeKey(this.node) && this.waryUntil>g.t;
+        if((!wary && !caution(worldMemory(g),this.node)) || arrived(this.adult,this.food[0]))
           this.targets[1]=this.food[1];
       }
       if(!arrived(this.adult,this.food[0]) || (this.joining && !arrived(this.young,this.food[1])))return;
@@ -334,7 +393,17 @@ export class Neighbours {
       this.delivery=false;
       if(!this.joining)offerGesture(this.adult,this.young,this.adult.contact==='top'?'lawn':'blossom');
       else this.speak(this.young);
-      if(m.meals<3){m.meals++;g.persist();}
+      // Commit only after a complete return. Returning empty-handed,
+      // collecting a gift and an interrupted lesson cannot teach a route.
+      let changed=false;
+      if(this.deliveryKey && (m.patch!==this.deliveryKey || m.visits<3)) {
+        m.visits=m.patch===this.deliveryKey ? m.visits+1 : 1;
+        m.patch=this.deliveryKey;
+        changed=true;
+      }
+      this.deliveryKey=null;
+      if(m.meals<3){m.meals++;changed=true;}
+      if(changed)g.persist();
       if(this.watching())this.g.hud.toast(this.joining?
         this.names[1]+' found the way back with '+this.names[0]+'.':
         this.names[0]+' brought food home. '+this.names[1]+' will join the next flight.',3200);
@@ -366,13 +435,14 @@ export class Neighbours {
     if(near>280)return;
     this.timer+=dt;
     if((this.scan-=dt)<=0){this.scan=.36;this.think();if(!this.members)return;}
+    this.orient(dt);
     if(this.g.encounters?.active?.kind==='wing')
       socialPose(this.adult,this.young,'rest',(this.timer%6)/6,!!this.g.save.settings.reduced);
     if(this.phase==='rejoined')
       socialPose(this.adult,this.young,'reunion',this.timer/4,!!this.g.save.settings.reduced);
     for(const [i,m] of this.members.entries()){
       const goal=this.targets[i],a=m.a;
-      a.crestAlarm=this.alert ? .8 : 0;
+      if(!this.reaction)a.crestAlarm=this.alert ? .8 : 0;
       if(a.feedT<=0)a.feedAnim=0;
       this.flights[i].go(dt,goal);
     }
@@ -390,6 +460,7 @@ export class Neighbours {
       m.rival?parent+' avoids a patch you emptied. Leave food to rebuild trust.':
       this.friendly?'Both recognise you. '+child+' now follows sooner.':
       'Watch and tap Call when '+child+' cries out within 65 m. Leave food when you eat together.',
+      ...(this.phase==='out' && this.familiar?[parent+' remembers this '+(this.node.kind==='blossom'?'flowering gum.':'feeding patch.')]:[]),
       ...(m.met?[child+' has met your young one.']:[])];
   }
   watch() {

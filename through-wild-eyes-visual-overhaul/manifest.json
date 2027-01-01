@@ -1,5 +1,5 @@
 {
- "build": "d412e43457",
+ "build": "9b0461b3b0",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -47,10 +47,13 @@
   "js/modes.js",
   "js/movement.js",
   "js/nature-sound.js",
+  "js/nectar-rivals.js",
   "js/needs.js",
   "js/park-light.js",
   "js/perf.js",
   "js/places.js",
+  "js/plant-traces.js",
+  "js/pod-lesson.js",
   "js/portrait.js",
   "js/possums.js",
   "js/progress.js",
@@ -93,6 +96,7 @@
   "js/tour-flock.js",
   "js/tour-voice.js",
   "js/tour.js",
+  "js/tree-weather.js",
   "js/utility.js",
   "js/vision.js",
   "js/waterfx.js",

@@ -85,7 +85,7 @@ export class NatureSound {
     if(delta<=0||delta>.5)return;
     const at=mark=>t>=mark&&t-delta<mark;
     if(kind==='gumnut' && at(Math.floor(t/4.65)*4.65+2.35) ||
-       kind==='twig' && at(6.93) || kind==='meal' && (at(.53)||at(2.33)))
+       kind==='twig' && at(6.93))
       this.play('crack','effects',.14);
     if(kind==='preen' && (at(3.8)||at(6.3)||at(11.2)||at(14.7)||at(22)||at(25.6)) ||
        kind==='pup' && (at(4.7)||at(7.4)||at(15.3)||at(24.5)) ||

@@ -1,10 +1,11 @@
 // Close views of a feeding branch and a nursery. Every moving part is a
 // function of film time, including the wing and muzzle channels, so replay
 // can visit these shots in either direction without running a second pilot.
-import { clawProfile } from './ronin-wildlife/fox-limb.js?v=d412e43457';
-import { flyingFox } from './models/painted-flying-fox.js?v=d412e43457';
+import { PlantTraces } from './plant-traces.js?v=9b0461b3b0';
+import { clawProfile } from './ronin-wildlife/fox-limb.js?v=9b0461b3b0';
+import { flyingFox } from './models/painted-flying-fox.js?v=9b0461b3b0';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './models/coat.js?v=d412e43457';
+import { wildlifeMesh } from './models/coat.js?v=9b0461b3b0';
 
 const { sin, cos, PI, min, max } = Math;
 const tau = 2 * PI;
@@ -17,7 +18,7 @@ const windowAt = (t,a,b,c,d) => ease(t,a,b)*(1-ease(t,c,d));
 // Feed the painted model's existing replay input. The folded wings, wrist,
 // lower jaw, tongue, eyelids and ears all deform on the real rig. Rotating
 // the body about its grip also counter-rotates the claws around the bough.
-function hangingFox(parent, young, fine, grip) {
+export function hangingFox(parent, young, fine, grip) {
   const model = flyingFox(parent, young, false, fine);
   const { root, head, spine } = model;
   const bend = model.captureBend();
@@ -62,12 +63,12 @@ function bough(kit, parent) {
 
 // All the plant details of one feeding shot share one mesh. The local
 // origin is the centre of the flower cup or the skin of the ripening fig.
-function feedingSpray(kit, parent, fruit) {
+export function feedingSpray(kit, parent, fruit, stemPath) {
   const { grid, line, group } = kit;
   const twig = group(parent);
   const stem = fruit ? 0x899552 : 0xa27847;
   function twigLine(path) { line(twig, path, stem, 7, .6); }
-  twigLine([[-1.1,-1,.61,.029],[-.76,-.35,.085,.021],[-.54,-.149,-.038,.014],[-.26,-.048,-.034,.009],[-.153,-.012,-.02,.006],
+  twigLine(stemPath || [[-1.1,-1,.61,.029],[-.76,-.35,.085,.021],[-.54,-.149,-.038,.014],[-.26,-.048,-.034,.009],[-.153,-.012,-.02,.006],
     [-.09,.018,-.012,.004],[-.041,.024,0,.0026],[-.008,fruit ? .018 : 0,0,.0015]]);
   for(let i=0;i<7;i++) {
     const x=-.091-i*.022, y=.018-i*.008, z=-.011-.003*i;
@@ -167,6 +168,7 @@ export function makeFilmBats(g) {
   const pup=hangingFox(root,true,false), pupHead=pup.head.scale.clone();
   bough(kit,root);
   const gum=feedingSpray(kit,root,false), fig=feedingSpray(kit,root,true);
+  const dust=new PlantTraces(root);
   const pollen=flecks(kit,adult.head,true), drops=flecks(kit,adult.spine,false);
   kit.finish();
 
@@ -178,6 +180,7 @@ export function makeFilmBats(g) {
     pup.root.visible=nursing||meeting||guard;
     pup.head.scale.copy(guard ? adult.head.scale : pupHead);
     pup.root.name=guard ? 'Rival flying-fox' : 'Flying-fox pup';
+    dust.clear();
     gum.visible=meal;
     pollen.visible=meal && t>1.4;
     pollen.scale.setScalar(max(.01,ease(t,1.4,2.6)));
@@ -254,11 +257,29 @@ export function makeFilmBats(g) {
       distance=.61-.21*easeIn;
       width=.245-.043*easeIn;
     }
+    if(meal) {
+      // Give under the tongue and spring back after contact. The hungry
+      // rival never releases pollen just by approaching the branch.
+      const cycle=guard?t:t%6;
+      const contact=guard?windowAt(t,0,1,5.5,6.8):windowAt(cycle,0,1.65,4.45,5.75);
+      const roll=motion*(.5+.5*sin(15*t))*contact;
+      const rebound=max(0,cycle-(guard?5.5:4.45));
+      const bend=roll*.006-motion*.005*sin(14*rebound)*Math.exp(-3.1*rebound);
+      gum.position.x-=.45*bend;
+      gum.position.y-=bend;
+      gum.rotation.z=-.7*bend;
+      if(motion) {
+        const mark=cycle<3.48 ? 1.78:3.48;
+        dust.burst('blossom',gum.position,cycle-mark);
+        dust.finish();
+      }
+    }
     azimuth+=.075*motion*sin(t*.24);
     const radius=max(distance,width/(.75*aspect));
     eye.set(sin(azimuth)*radius,-.075*radius,cos(azimuth)*radius).add(aim);
   }
   return {root,pose,dispose(){
+    dust.dispose();
     root.removeFromParent();
     root.traverse(o=>o.geometry?.dispose());
     coat.dispose();

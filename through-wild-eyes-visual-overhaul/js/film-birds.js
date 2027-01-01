@@ -2,7 +2,8 @@
 // bill facing -Z. Every moving detail is a function of chapter time so
 // that even a replay in the middle of a bite can restore the same contact.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { portrait } from './portrait.js?v=d412e43457';
+import { PlantTraces } from './plant-traces.js?v=9b0461b3b0';
+import { portrait } from './portrait.js?v=9b0461b3b0';
 
 const { sin, cos, PI } = Math;
 const { smoothstep: ease } = T.MathUtils;
@@ -24,6 +25,7 @@ function scenery(name, paint) {
       const v=base+i*(n+1)+j;
       if(i && j) idx.push(v-n-2,v-n-1,v, v-n-2,v,v-1);
     }
+    return xyz.length/3;
   }
   function sprig(x,y,z,size) {
     for(let i=0;i<11;i++) {
@@ -90,7 +92,8 @@ function shoot(snap) {
 }
 
 function lawn(bank) {
-  return scenery(bank?'Riverbank':'Grass and seed heads',(patch)=>{
+  let bladeEnd=0;
+  const mesh=scenery(bank?'Riverbank':'Grass and seed heads',(patch)=>{
     if(bank) patch(17,56,0x88765c,(t,u)=>{
       const a=2*PI*u, r=t*(1+.027*sin(a*7)+.038*sin(a*12));
       return [.72*r*sin(a),.014-.13*ease(t,.89,1),.62+.742*r*cos(a),
@@ -102,7 +105,7 @@ function lawn(bank) {
       const y=bank?.014:0;
       for(let j=0;j<5;j++){
         const a=3.72*j+7*i,h=(.028+.013*cos(2*i+j))*(bank?2:1);
-        patch(3,1,j===2?0xbac564:0x89a043,(t,u)=>{
+        bladeEnd=patch(3,1,j===2?0xbac564:0x89a043,(t,u)=>{
           const w=.004*(2*u-1)*(1-t*t);
           return [x+sin(a)*t*t*h+w*cos(a),y+h*(t-.16),z+cos(a)*t*t*h-w*sin(a),.35+.78*t];
         });
@@ -116,6 +119,28 @@ function lawn(bank) {
       });
     }
   });
+  if(!bank) {
+    // The birds stand on this patch throughout the insert. Pre-bend the
+    // blades under their toes. Only a handful near the bill need updates.
+    const a=mesh.geometry.attributes.position, moving=[];
+    for(let k=0;k<bladeEnd;k++) {
+      const x=a.getX(k),z=a.getZ(k),y=a.getY(k);
+      if(y<=0)continue;
+      const foot=Math.min(Math.hypot(x,z),Math.hypot(x-.098,z-.32));
+      const push=1-ease(foot,.045,.108);
+      a.setXYZ(k,x+.5*y*push,y*(1-.8*push),z);
+      if(Math.abs(x)<.127 && Math.abs(z-reach)<.1)moving.push([k,x,y,z]);
+    }
+    mesh.userData.bend=(side,dip)=>{
+      for(const [k,x,y,z] of moving) {
+        const press=dip*(1-ease(Math.hypot(x-side,z-reach),.014,.076));
+        a.setXYZ(k,x+Math.sign(x-side)*press*y*.55,y*(1-.84*press),z-press*y*.33);
+      }
+      a.needsUpdate=true;
+    };
+    mesh.geometry.computeVertexNormals();
+  }
+  return mesh;
 }
 
 function shade() {
@@ -152,6 +177,7 @@ export function makeFilmBirds(g) {
   const shadow=shade(), second=shadow.clone();
   const snap=new T.Vector3(.025,.204,-.148);
   const {stem,twig}=shoot(snap);
+  const traces=new PlantTraces(root),release=snap.clone().add(new T.Vector3(-.068,.053,-.015));
   const blade=bird.head.getObjectByName('Food · lawn');
   const nut=bird.head.getObjectByName('Food · gumnut');
   const splash=new T.Mesh(new T.RingGeometry(.94,1,36),
@@ -184,6 +210,7 @@ export function makeFilmBirds(g) {
     nut.visible=blade.visible=splash.visible=drop.visible=flake.visible=false;
     const {head,jaw}=bird;
     const move=g.rig?.reduced?0:1;
+    traces.clear();
     // Width of the subject and depth of the shot, allowing for subtitles.
     function frame(x,y,z,yaw,tilt,width,height) {
       aim.set(x,y,z);
@@ -198,6 +225,7 @@ export function makeFilmBirds(g) {
       bird.pose(t,true,{dip,crest:.91*alarm,stretch:watch?pulse(t,24.7,25.38,26.63,28):0});
       // Pick a fresh target on each dip. The seed stays put until contact.
       const side=.026*sin(.84*(beat-phase+1.3));
+      if(!water)grass.userData.bend(side,dip*move);
       head.rotation.x+=.095*dip+(water?.43:.16)*lift;
       head.rotation.y+=dip*(-.18+side*5)+(1-dip)*.32*sin(2*t);
       touch(head,point.set(side,water?-.017:.002,reach),dip);
@@ -253,6 +281,7 @@ export function makeFilmBirds(g) {
       twig.position.y-=4.9*fall*fall;
       twig.position.z-=.17*fall;
       twig.rotation.z=-.33*pull+4.1*fall;
+      if(t>=6.93 && move)traces.burst('twig',release,fall);
       const closer=move*pulse(t,8,12,17,20);
       frame(.026,.18+.045*closer,-.073,.61+.47*closer,.14,.48-.149*closer,.65-.15*closer);
     } else if(kind==='gumnut') {
@@ -269,6 +298,7 @@ export function makeFilmBirds(g) {
       flake.scale.setScalar(1);
       flake.position.copy(nut.position).applyQuaternion(head.quaternion).add(head.position);
       flake.position.x-=.014+.12*(cycle-2.35);
+      if(move)traces.burst('gumnut',flake.position,cycle-2.35);
       flake.position.y-=4.9*(cycle-2.35)**2;
       const close=move*pulse(t,3,10,23,29);
       frame(-.01,.149+.041*close,-.045-.046*close,.71+.29*sin(.28*t)*move,.13,.373-.089*close,.614-.18*close);
@@ -309,8 +339,10 @@ export function makeFilmBirds(g) {
       other.head.rotation.z+=.25*bow;
       frame(.1,.173,-.035,.32*move*sin(.17*t),.09,.563,.722);
     }
+    traces.finish();
   }
   function dispose() {
+    traces.dispose();
     root.removeFromParent();
     const owned=new Set();
     root.traverse(o=>{
@@ -321,5 +353,5 @@ export function makeFilmBirds(g) {
     });
     for(const item of owned)item.dispose();
   }
-  return {root,pose,dispose};
+  return {root,pose,dispose,birds:[bird,other]};
 }

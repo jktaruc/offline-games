@@ -1,4 +1,4 @@
-import { SIZE, tile, random, clamp } from './field.js?v=d412e43457';
+import { SIZE, tile, random, clamp, sampleSite } from './field.js?v=9b0461b3b0';
 
 // Shared travelling gust. World position gives coherent gusts, local offsets
 // keep adjacent blade tips and branchlets from moving in lockstep.
@@ -12,14 +12,16 @@ float rvWind(vec2 p){
   return rvStrength*(.28*sin(phase-1.43*rvTime)+.13*sin(phase*1.63-2.1*rvTime)+.72*smoothstep(.86,1.24,front));
 }`;
 
-export function addMotion(mat, wind, profile, scale) {
+export function addMotion(mat, wind, profile, scale, turf=false) {
+  const presses=turf && wind.presses;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.rvTime = wind.time;
     shader.uniforms.rvDirection = wind.direction;
-    shader.uniforms.rvContact = wind.contact;
+    shader.uniforms.rvContact = presses ? wind.turfContact : wind.contact;
+    if(presses)shader.uniforms.rvPresses=presses;
     shader.uniforms.rvStrength = wind.strength;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + gust)
+      .replace('#include <common>', '#include <common>\n' + gust + (presses ? 'uniform vec4 rvPresses[3];\n' : ''))
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -32,11 +34,30 @@ export function addMotion(mat, wind, profile, scale) {
         vec2 displacement=wave*rvDirection+.105*rvStrength*leaf*vec2(.38,.92);
         vec3 away=base-rvContact.xyz;
         float r2=rvContact.w*rvContact.w;
-        float touch=1.-smoothstep(.015,r2+.016,dot(away,away));
+        float touch=rvContact.w>0. ? 1.-smoothstep(.015,r2+.016,dot(away,away)) : 0.;
         // Push the tips aside, leaving the roots and collision surface fixed.
         vec2 bend=away.xz*inversesqrt(.0025+dot(away.xz,away.xz))*touch;
         transformed.y*=1.-.36*t*t*touch;
         displacement=displacement*${(scale * profile.wind).toFixed(3)}+.86*bend;
+        ${presses ? `
+        // Compare actual blade positions, not the centre of a wide tuft.
+        // Only the strongest footprint bends each shoot, even in a pair.
+        if(rvPresses[0].w+rvPresses[1].w+rvPresses[2].w>0.){
+          vec3 blade=(instanceMatrix*vec4(position,1.)).xyz;
+          float pressure=0.;
+          vec2 push=vec2(0.);
+          for(int i=0;i<3;i++){
+            vec4 mark=rvPresses[i];
+            if(mark.w<=0.)continue;
+            vec3 diff=vec3(blade.x,base.y,blade.z)-mark.xyz;
+            float depth=mark.w*(1.-smoothstep(.003,.069,dot(diff,diff)));
+            if(depth>pressure){pressure=depth;push=diff.xz;}
+          }
+          if(pressure>0.){
+            transformed.y*=1.-.84*pressure*t;
+            displacement=mix(displacement,push*inversesqrt(.001+dot(push,push))*.79,pressure);
+          }
+        }` : ''}
         // Rotate the wind into local coordinates without affecting the base.
         transformed.xz+=vec2(dot(normalize(instanceMatrix[0].xz),displacement),
                              dot(normalize(instanceMatrix[2].xz),displacement))*t*t;
@@ -52,7 +73,7 @@ export function addMotion(mat, wind, profile, scale) {
     `,
     );
   };
-  mat.customProgramCacheKey = () => 'ronin-blades-' + profile.wind + '-' + scale;
+  mat.customProgramCacheKey = () => 'ronin-blades-' + profile.wind + '-' + scale + (presses ? '-turf' : '');
 }
 
 function blades(T, kind, n, segments, low = false) {
@@ -113,7 +134,7 @@ function blades(T, kind, n, segments, low = false) {
 
 export function grassLayers(T, profile, wind) {
   const m = new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true, roughness: 1 });
-  addMotion(m, wind, profile, 0.27);
+  addMotion(m, wind, profile, 0.27, true);
   const count = Math.ceil(profile.radius ** 2 * profile.density * 2.6);
   const low = profile.simple;
   return {
@@ -134,7 +155,29 @@ const colours = {
   stone: 0x948877,
   litter: 0xf4dabb,
 };
-export function scatter(T, { scene, field, profile, layers, detail }) {
+// Short shoots in the foraging patch use the existing tuft batch. Generate
+// them when a feeding destination is chosen, before the birds touch down,
+// and keep the same roots through lift-off and recovery.
+function feedingPatch(field, targets, low) {
+  const shoots=[];
+  for(const target of targets || []) {
+    if(target.state!=='ground')continue;
+    const p=target.pos;
+    const r=random(Math.floor(p.x*2039+p.z*1009));
+    const n=low?16:26;
+    for(let i=0;i<n;i++) {
+      const angle=i*2.39996+r()*.44;
+      const radius=.057+.35*Math.sqrt(i/n);
+      const site=sampleSite(field,p.x+radius*Math.sin(angle),p.z+radius*Math.cos(angle));
+      if(!site || site.bank || Math.abs(site.y-p.y)>.15)continue;
+      const h=.072+.052*r(), w=.062+.055*r();
+      shoots.push({...site,layer:'tussock',h,w,rot:angle,lod:.47+.5*r()});
+    }
+  }
+  return shoots;
+}
+
+export function scatter(T, { scene, field, profile, layers, detail, wind }) {
   const group = new T.Group(),
     batches = {},
     tiles = new Map(),
@@ -204,7 +247,7 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
   }
   const last = new T.Vector3(1e6, 0, 0),
     dir = new T.Quaternion();
-  let previous = -1, lastFov, lastAspect;
+  let previous = -1, lastFov, lastAspect, lawn, shoots=[];
   function update(camera, visible = true, scale = 1, force = false) {
     const pos = camera.position;
     group.visible = visible;
@@ -214,6 +257,11 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
     }
     stats.visible = true;
     scale = Math.max(0.6, Math.min(1, scale));
+    if(lawn!==wind?.lawn) {
+      lawn=wind?.lawn;
+      shoots=feedingPatch(field,lawn,profile.simple);
+      force=true;
+    }
     if (
       !force &&
       lastAspect === camera.aspect && Math.abs(lastFov - camera.fov) < 2 &&
@@ -237,6 +285,11 @@ export function scatter(T, { scene, field, profile, layers, detail }) {
     for (const [key, chunk] of tiles)
       if (Math.abs(chunk.i - cx) > ri || Math.abs(chunk.j - cz) > ri) tiles.delete(key);
     for (const m of Object.values(batches)) m.count = 0;
+    // Reserve a few nearby instances inside the existing grass budget.
+    for(const shoot of shoots) {
+      const d=Math.hypot(shoot.x-pos.x,shoot.z-pos.z);
+      if(d<6)put(shoot,d,clamp((6-d)*.5));
+    }
     const chunks = [];
     for (let i = cx - ri; i <= cx + ri; i++)
       for (let j = cz - ri; j <= cz + ri; j++) {
