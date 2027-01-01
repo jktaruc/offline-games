@@ -63,6 +63,65 @@ function uploadPrefix(attribute, count) {
   if (count) attribute.addUpdateRange(0, count * attribute.itemSize);
 }
 
+// Instancing normally tests the union of hundreds of trees against the
+// light camera. Partition each existing matrix buffer in place, keeping
+// every tree in the colour pass. A shadow draw only uses the front slice.
+// Never use the viewer's frustum to decide which trees can cast a shadow.
+export function treeCasters(mesh, light) {
+  const geometry=mesh.geometry;
+  if(!geometry.boundingSphere)geometry.computeBoundingSphere();
+  const source=geometry.boundingSphere;
+  const matrix=new T.Matrix4(), sphere=new T.Sphere();
+  let full=0, casters=0;
+  mesh.onBeforeShadow=(_r,_o,_eye,camera)=>{
+    full=mesh.count;
+    if(camera===light.camera)mesh.count=casters;
+  };
+  mesh.onAfterShadow=()=>{mesh.count=full;};
+  return ()=>{
+    const frustum=light.getFrustum(), data=mesh.instanceMatrix.array;
+    casters=0;
+    let moved=false;
+    for(let i=0;i<mesh.count;i++){
+      const offset=16*i;
+      matrix.fromArray(data,offset).premultiply(mesh.matrixWorld);
+      sphere.copy(source).applyMatrix4(matrix);
+      sphere.radius+=1.5; // allowance for wind and droop at the canopy edge
+      if(!frustum.intersectsSphere(sphere))continue;
+      const dest=16*casters++;
+      if(dest===offset)continue;
+      for(let k=0;k<16;k++){
+        const old=data[dest+k];
+        data[dest+k]=data[offset+k];
+        data[offset+k]=old;
+      }
+      moved=true;
+    }
+    if(moved){
+      uploadPrefix(mesh.instanceMatrix,mesh.count);
+      mesh.instanceMatrix.needsUpdate=true;
+    }
+    return casters;
+  };
+}
+
+// The bundled GTAO supports reconstructing normals from linearised depth.
+// Use the real colour pass, including cutouts, deformed wings and wind.
+// The default override pass treated every transparent leaf as solid wood.
+export function shareDepth(world) {
+  const ao=world.aoPass, c=world.composer;
+  if(!ao?.setGBuffer || !c?.readBuffer.depthTexture || !c.writeBuffer.depthTexture)return;
+  ao.setGBuffer(c.readBuffer.depthTexture,null);
+  return ()=>{
+    const depth=c.readBuffer.depthTexture;
+    if(depth===ao.depthTexture)return;
+    // Only the texture changes on a swap, never shader defines.
+    ao.depthTexture=depth;
+    for(const material of [ao.gtaoMaterial,ao.pdMaterial,ao.depthRenderMaterial])
+      material.uniforms.tDepth.value=depth;
+  };
+}
+
 export function highView(world, colony, food) {
   const { scene, camera, atmo } = world;
   const terrain = ['terrain-slice', 'terrain-park'].map(name => terrainView(scene.getObjectByName(name)));
@@ -70,17 +129,20 @@ export function highView(world, colony, food) {
   // The opaque sky sits at the far plane. Shade only the gaps left by
   // solid geometry, still before transparent water effects and clouds.
   atmo.sky.renderOrder = 1000;
-  // GTAO renders the scene again for normals at rest and in Photo. The
-  // lighting and geometry are identical within this exposure. Refresh the
-  // full shadow map on the first pass of every frame, including captures.
+  // Refresh shadows only once per exposure, including Photo captures.
   atmo.sun.shadow.autoUpdate = false;
   const fitShadow = shadowWindow(atmo.sun);
   const { trees } = world;
   const batches = trees.meshes.flat().flatMap(({ bark, leaves }) => [bark, leaves]);
+  const casters=batches.filter(m=>m.castShadow && m.geometry.attributes.position)
+    .map(m=>treeCasters(m,atmo.sun.shadow));
   batches.push(trees.imp);
-  return () => {
+  const bindDepth=shareDepth(world);
+  return (shotFocus) => {
+    bindDepth?.();
     atmo.sun.shadow.needsUpdate = true;
     fitShadow(camera);
+    for(const partition of casters)partition();
     // The park reuses fixed-capacity buffers. Only the newly populated
     // prefixes matter, even when turning from a dense canopy to the sky.
     if (trees.acc === 0) {
@@ -91,7 +153,7 @@ export function highView(world, colony, food) {
     for (const update of terrain) update(projection);
     frustum.setFromProjectionMatrix(projection);
     for (const mesh of food.children) mesh.userData.foodView?.(frustum);
-    colony.cull(camera);
+    colony.cull(camera,shotFocus);
   };
 }
 
@@ -143,10 +205,11 @@ export function shadowWindow(sun) {
   const toLight = new T.Matrix4();
   return camera => {
     const { shadow } = sun, { map } = shadow;
-    if (!map) return; // Three allocates the map during the first draw.
+
     sun.updateMatrixWorld();
     sun.target.updateMatrixWorld();
     shadow.updateMatrices(sun);
+    if (!map) return; // The frustum is needed even before allocation.
     toLight.multiplyMatrices(shadow.matrix, camera.matrixWorld).multiply(camera.projectionMatrixInverse);
     bounds.makeEmpty();
     for (let i = 0; i < 8; ++i) {

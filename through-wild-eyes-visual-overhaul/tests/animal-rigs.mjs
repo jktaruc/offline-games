@@ -152,6 +152,20 @@ test('Panning across the roost brings back both near and far sleepers in their o
     assert.equal(camp.near.instanceMatrix.array[14],side*5);
     assert.equal(far.instanceMatrix.array[14],side*25);
   }
+  camera.position.set(0,-.2,-4.5);
+  camera.updateMatrixWorld();
+  camp.cull(camera);
+  assert.equal(camp.near.count,0);
+  assert.equal(far.count,1);
+  camp.cull(camera,new T.Vector3(0,0,-25));
+  assert.equal(camp.near.count,1);
+  assert.equal(camp.near.instanceMatrix.array[14],-25);
+  assert.equal(far.count,0);
+  camera.position.z=0;
+  camera.updateMatrixWorld();
+  camp.cull(camera);
+  assert.equal(camp.near.instanceMatrix.array[14],-5);
+  assert.equal(far.instanceMatrix.array[14],-25);
   camp.update(new T.Vector3(),0,1);
   camp.cull(camera);
   assert.equal(camp.near.count+far.count,0);

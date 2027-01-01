@@ -73,6 +73,7 @@ export class Camp {
     fm.customProgramCacheKey = () => 'twe-flock';
     this.flyM = new THREE.InstancedMesh(fg, fm, 120); this.flyM.frustumCulled = false; this.flyM.count = 0; scene.add(this.flyM);
     this.fly = Array.from({ length: 120 }, () => ({ on: false, p: new THREE.Vector3(), d: new THREE.Vector3(), yaw: 0, sp: 7, alt: 40 }));
+    this.transform={m:new THREE.Matrix4(),q:new THREE.Quaternion(),e:new THREE.Euler(),sc:new THREE.Vector3(1.6,1.6,1.6)};
     this.active = 0; this.t = 0; this.acc = 0;
   }
   // where an outgoing bat heads: most follow the scent of trees in flower (so the stream's direction moves when
@@ -125,7 +126,7 @@ export class Camp {
       for (const b of this.fly) { if (k >= n) break; if (b.on) continue; b.on = true; this.active++; k++; const a = rnd() * 6.28, ox = CAMP.x + Math.cos(a) * 30, oz = CAMP.z + Math.sin(a) * 30;
         b.p.set(ox, H(ox, oz) + 16, oz); b.circle = true; b.life = 30 + rnd() * 25; b.ang = a; b.sp = 5.5 + rnd() * 1.5; b.alt = 22 + rnd() * 18; b.dip = null; b.food = false; b.d.set(CAMP.x, 0, CAMP.z); b.yaw = rnd() * 6.28; }
       this.circling = (this.circling || 0) + k; this.lifts = (this.lifts || 0) + 1; this.onEvent?.({ type: 'campLift', n: k, kind: opts.threat.kind }); }
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(1.6, 1.6, 1.6); let n = 0;
+    const {m,q,e,sc}=this.transform; let n = 0;
     for (const b of this.fly) { if (!b.on) continue;
       if (b.circle) {                                                              // circling over the camp, then back in
         b.life -= dt; b.ang += dt * b.sp / 55; b.d.set(CAMP.x + Math.cos(b.ang) * 55, 0, CAMP.z + Math.sin(b.ang) * 55);
@@ -138,7 +139,12 @@ export class Camp {
       const alt = b.dip ? (d < 60 ? Math.max(0.4, d * 0.05) : b.alt) : b.alt, ground = b.dip && d < 60 ? b.dip.y : H(b.p.x, b.p.z);
       b.p.x += -Math.sin(b.yaw) * b.sp * dt; b.p.z += -Math.cos(b.yaw) * b.sp * dt; b.p.y += (ground + alt - b.p.y) * Math.min(1, dt * (b.dip ? 1.2 : 0.5));
       e.set(0, b.yaw + Math.PI, Math.sin(this.t + b.alt) * 0.25, 'YXZ'); q.setFromEuler(e); m.compose(b.p, q, sc); this.flyM.setMatrixAt(n++, m); }
-    this.flyM.count = n; this.flyM.instanceMatrix.needsUpdate = true;
+    this.flyM.count=n;
+    if(n){
+      this.flyM.instanceMatrix.clearUpdateRanges();
+      this.flyM.instanceMatrix.addUpdateRange(0,n*16);
+      this.flyM.instanceMatrix.needsUpdate=true;
+    }
     this.detail.update(focus, Math.max(0, this.N - Math.round(this.active * 2.5)), this.t);
     // camp chatter when the listener is close
     const dc = Math.hypot(focus.x - CAMP.x, focus.z - CAMP.z);
@@ -271,9 +277,13 @@ export class Flock {
     const storm = eco ? eco.weather.storm : 0;
     this.birds.forEach((a, i) => {
       if (a.parked) { a.model.root.visible = false; return; }   // Sandbox: a quiet park
-      const dc = a.pos.distanceTo(cam.position), step = dc > 120 ? 4 : 1;
+      const dc = a.pos.distanceTo(cam.position);
+      // Keep the whole flock responsive nearby and during guided flight.
+      // Integrate the actual elapsed time across staggered distant ticks.
+      const step = dc>120 ? 4 : dc>75 && this.mode==='wander' && a.state==='perch' ? 2 : 1;
+      a.flockElapsed=(a.flockElapsed||0)+dt;
       if (!flockTick(a, dc, 250, step, this.frame + i, dt)) return;
-      const sdt = dt * step;
+      const sdt=a.flockElapsed; a.flockElapsed=0;
       const B = a.brain, U = B.u, I = this.I; I.x = I.y = 0; I.flap = false;
       a.feedAnim = a.state === 'ground' && B.foraging ? 1 : 0;
       tickNeeds(U, sdt, a.state, a.state === 'ground' && B.foraging ? (B.drinking ? 'drinking' : 'feeding') : null, eco ? eco.heat : 0);

@@ -79,3 +79,30 @@ export function flockTick(animal, distance, limit, cadence, phase, dt) {
   if (root.visible && (wasHidden || !root.position.equals(animal.pos))) animal.animate(dt, false);
   return false;
 }
+
+
+// Wall-clock intervals belong to rendering. Physics has its own bounded
+// step, so one long stall cannot turn into a large collision step.
+export class FrameMeter {
+  frames=0;
+  seconds=0;
+  peak=0;
+  sample(seconds) {
+    if (!(seconds>0 && Number.isFinite(seconds))) return;
+    this.frames++;
+    this.seconds+=seconds;
+    this.peak=Math.max(this.peak,seconds);
+    if(this.seconds<1.5)return;
+    const report={fps:this.frames/this.seconds, peakMs:Math.round(this.peak*1000)};
+    this.frames=this.seconds=this.peak=0;
+    return report;
+  }
+}
+
+export function frameSummary(times) {
+  const frames=times.filter(t=>Number.isFinite(t) && t>0).sort((a,b)=>b-a);
+  const total=frames.reduce((a,b)=>a+b,0);
+  const q=k=>frames.length ? +(1/frames[Math.floor(k*(frames.length-1))]).toFixed(2) : 0;
+  return {frames:frames.length,averageFps:total ? +(frames.length/total).toFixed(2) : 0,
+    medianFps:q(.5),fps1Low:q(.01),fps5Low:q(.05),worstFrameMs:Math.round((frames[0]||0)*1000)};
+}

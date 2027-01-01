@@ -30,7 +30,7 @@ import { woodland } from './woodland.js?v=776d81f730';
 // Through Wild Eyes (v3 build). The world is the shared park build in ../parramatta-park-v3/js/park.js; everything
 // here is wildlife gameplay. In-game text never names the park.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { mergeStatic, softenFlightEdges } from './perf.js?v=776d81f730';
+import { mergeStatic, softenFlightEdges, FrameMeter, frameSummary } from './perf.js?v=776d81f730';
 import { highView } from './high-view.js?v=776d81f730';
 import { loadPark, ParkLife, GRAPHICS } from '../../parramatta-park-v3/js/park.js';
 import { prevailing } from './habitat-contact.js?v=776d81f730';
@@ -100,7 +100,7 @@ export class Game {
     const mobile = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>1;
     const initial = (navigator.deviceMemory || (mobile ? 2 : 4))<=2 || navigator.hardwareConcurrency<=2 ? 'low' : mobile ? 'medium' : 'high';
     this.presetName = GRAPHICS[opts.preset] ? opts.preset : GRAPHICS[S.preset] ? S.preset : initial;
-    this.t = 0; this.paused = false; this.photo = false; this.mode = 'free'; this.animals = {}; this.target = null; this.frames = 0; this.fpsAcc = 0; this.fps = 0;
+    this.t = 0; this.paused = false; this.photo = false; this.mode = 'free'; this.animals = {}; this.target = null; this.meter = new FrameMeter(); this.fps = 0;
     this.clock = new Clock(); this.needs = new Needs(); this.story = null; this.replay = 0; this.lastBlossomTree = null; this.senseReady = 0; this.stageMods = {}; this.lastDrinkT = -1;
   }
   async init() {
@@ -119,6 +119,9 @@ export class Game {
     prepareLensDepth(W);
     if (this.presetName === 'high') softenFlightEdges(W);
     this.scene = W.scene; this.camera = W.camera; this.renderer = W.renderer; this.pr = W.pr;
+    // Count every scene and post pass together. Three's default auto-reset
+    // leaves only the last full-screen triangle in the benchmark.
+    this.renderer.info.autoReset=false;
     UI.status('Placing wildlife…');
     const branches = this.branches = new BranchIndex(W);
     this.env = { companionFox: (young) => companionFox(this.scene,young), H: W.H, roofAt: W.roofAt, floor: (x, z) => Math.max(W.H(x, z), W.roofAt(x, z)), overWater: W.overWater, waterLevel: W.waterLevel,
@@ -1004,11 +1007,12 @@ export class Game {
     }
   }
   renderFrame(dt, a, shot) {
+    this.renderer.info.reset();
     const focus = shot?.focus ?? (this.tour?.replay ? a.model.root.position : a.pos);
     this.W.atmo.follow(focus, dt, this.parkLight?.time ?? this.t);
     this.camera.updateMatrixWorld();
     this.riverLight?.update();
-    if (this.presetName === 'low') this.camp.detail.cull(this.camera);
+    if (!this.prepareHigh) this.camp.detail.cull(this.camera,shot?.focus);
     // A relocation can retain both the species and camera mode. Rebuild the
     // visible batch before drawing the first frame with the new support.
     const eye = this.camera.position, rotation = this.camera.quaternion;
@@ -1041,8 +1045,10 @@ export class Game {
     cover.update(this.camera, low, this.W.P.dyn ? this.pr / this.W.maxPR : 1);
     this.hud.update(dt);
     this.riverfront.visible = this.presetName !== "low" || focus.x > 100 || this.rig.mode === "aerial";
-    this.frames++; this.fpsAcc += Math.min(this.rawDt,0.5);
-    if (this.fpsAcc > 1.5) { this.fps = this.frames / this.fpsAcc; this.frames = 0; this.fpsAcc = 0; $('fps').textContent = `${Math.round(this.fps)} fps · ${this.presetName}`;
+    const sample=this.meter.sample(this.rawDt);
+    if (sample) {
+      this.fps=sample.fps;
+      $('fps').textContent = `${this.fps.toFixed(this.fps<10?2:0)} fps · ${sample.peakMs} ms max · ${this.presetName}`;
       this.animal.model.detail?.(this.fps, this.photo || !this.W.P.dyn);
       const P = this.W.P; if (P.dyn) { const target = this.fps < 27 ? this.pr * 0.85 : this.fps > 50 ? this.pr * 1.1 : this.pr, np = Math.min(this.W.maxPR, Math.max(0.5, target)); if (Math.abs(np - this.pr) > 0.04) { this.pr = this.W.pr = np; this.renderer.setPixelRatio(np); this.W.resize(); } }
       if ((this.saveAcc = (this.saveAcc || 0) + 1) % 6 === 0) this.persist(); }
@@ -1052,7 +1058,7 @@ export class Game {
     // flight. Keep the shadow map and restore full depth for Photo and rest.
     if (this.presetName === 'high' && this.W.aoPass)
       this.W.aoPass.enabled = !shot && (!!this.photo || (a.state !== 'fly' && a.state !== 'approach'));
-    this.prepareHigh?.();
+    this.prepareHigh?.(shot?.focus);
     if(this.photo || shot) renderPortrait(this.W,this.rig,dt,shot);
     else this.W.render(dt);
   }
@@ -1565,8 +1571,7 @@ export class Game {
     I.x = Math.max(-1, Math.min(1, -d * 1.6)); I.y = Math.max(-1, Math.min(1, (tg.y - a.pos.y) * 0.2)); I.flap = a.pos.y < tg.y + 1 || a.speed < a.species.flight.cruise * 0.7;
     if (!r && this.lab.goal() && a.state === 'fly' && Math.hypot(tg.x - a.pos.x, tg.z - a.pos.z) < 30) { const s = this.env.branches.nearest(a.pos, a.yaw, 40, a.contact, 0.02); if (s && s.tree === this.lab.goalTree) a.act('perchAt', { site: s }); }
     if (this.lab.result || B.t > 35) {
-      const f = B.dts.map(x => 1 / x).sort((x, y) => x - y), q = k => f[Math.floor(k * (f.length - 1))] || 0;
-      B.per[a.species.id] = { medianFps: +q(0.5).toFixed(1), fps1Low: +q(0.01).toFixed(1), fps5Low: +q(0.05).toFixed(1), frames: f.length, lab: this.lab.result?.time ?? null };
+      B.per[a.species.id] = { ...frameSummary(B.dts), lab: this.lab.result?.time ?? null };
       B.i++; B.t = 0; B.dts = [];
       if (B.i < B.list.length) { this.setSpecies(B.list[B.i], { quiet: true }); this.lab.start(this.animal); }
       else { this.bench = null; this.setMode('free'); this.benchReport(B.per); }

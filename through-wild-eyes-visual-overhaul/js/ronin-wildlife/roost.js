@@ -143,7 +143,19 @@ export function roostDetail(scene, far, count, budget) {
   let frustum, clip, bounds;
   const shown = new Uint8Array(count);
   let lastCount = -1;
-  function cull(camera) {
+  const selected = new Uint8Array(count), blocked = new Uint8Array(count);
+  const eye = new T.Vector3();
+  // Keep ambient sleepers out of the immediate foreground on departure
+  // from camp. Hysteresis avoids flicker when the chase camera sways.
+  // Only skip their draw. The branch and live actors stay in the shot.
+  function visible(i) {
+    bounds.center.fromArray(rest, i * 16 + 12);
+    bounds.center.y -= .2;
+    const d = bounds.center.distanceToSquared(eye);
+    blocked[i] = d < (blocked[i] ? .76 ** 2 : .65 ** 2);
+    return !blocked[i] && frustum.intersectsSphere(bounds);
+  }
+  function cull(camera,shotFocus) {
     if (!far.visible || previous < 0) return;
     if (!frustum) {
       frustum = new T.Frustum();
@@ -151,14 +163,26 @@ export function roostDetail(scene, far, count, budget) {
       // Centred at the toes, with room for 1.15x scale and swaying.
       bounds = new T.Sphere(new T.Vector3(), .8);
     }
+    eye.setFromMatrixPosition(camera.matrixWorld);
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    pack();
+    if(!shotFocus)return pack();
+    // A distant close-up may be several trees from the player. Spend
+    // the same portrait budget on sleepers in this shot instead.
+    eligible.length=0;
+    selected.fill(0);
+    for(let i=0;i<previous;i++){
+      if (!visible(i)) continue;
+      distances[i]=bounds.center.distanceToSquared(shotFocus);
+      if(distances[i]<144)eligible.push(i);
+    }
+    eligible.sort((a,b)=>distances[a]-distances[b]);
+    for(let i=0;i<Math.min(budget,eligible.length);i++)selected[eligible[i]]=1;
+    pack(selected);
   }
-  function pack() {
+  function pack(detail=marked) {
     let changed = lastCount !== previous;
     for (let i = 0; i < previous; i++) {
-      if (frustum) bounds.center.fromArray(rest, i * 16 + 12);
-      const batch = frustum && !frustum.intersectsSphere(bounds) ? 0 : marked[i] + 1;
+      const batch = frustum && !visible(i) ? 0 : detail[i] + 1;
       if (batch !== shown[i]) { shown[i] = batch; changed = true; }
     }
     if (!changed) return;
@@ -166,11 +190,15 @@ export function roostDetail(scene, far, count, budget) {
     far.count = near.count = 0;
     for (let i = 0; i < previous; i++) {
       if (!shown[i]) continue;
-      const mesh = marked[i] ? near : far;
+      const mesh = detail[i] ? near : far;
       const dest = mesh.count++ * 16;
       for (let k = 0; k < 16; k++) mesh.instanceMatrix.array[dest + k] = rest[i * 16 + k];
     }
-    far.instanceMatrix.needsUpdate = near.instanceMatrix.needsUpdate = true;
+    for (const mesh of [far,near]) {
+      mesh.instanceMatrix.clearUpdateRanges();
+      if(mesh.count)mesh.instanceMatrix.addUpdateRange(0,mesh.count*16);
+      mesh.instanceMatrix.needsUpdate=true;
+    }
   }
   far.computeBoundingSphere(); // conservative union of every possible subset
   far.boundingSphere.radius += 0.1;
