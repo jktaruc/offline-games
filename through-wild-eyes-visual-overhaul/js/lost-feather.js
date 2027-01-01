@@ -38,6 +38,7 @@ export function resolvePerch(g,x,z,exclude,key,pair,paired=friendGrip) {
 }
 export class LostFeather {
   constructor(g,restart) {
+    this.signal=document.getElementById('kinSignal');
     this.g=g; this.name='Pip'; this.ending=null; this.born=g.t;
     this.storm=this.reply=this.age=this.timer=this.debounce=this.waited=0;
     this.pending=null; this.heard=this.greeted=this.confirmed=false;
@@ -218,6 +219,18 @@ export class LostFeather {
     if(step==='feather' && this.looked && this.on(this.refuge) && this.timer>0) {
       a.familyView=actor.featherPoint; a.inspectFeather=true;
     }
+    // The visual rhythm is the same with the speaker muted. Keep
+    // directional information in the objective instead of covering Pip.
+    if(this.signal?.firstElementChild) {
+      this.signal.hidden=this.reply<=0 || step==='play' || g.photo;
+      if(!this.signal.hidden) {
+        const pos=actor.source;
+        const angle=a.yaw-Math.atan2(a.pos.x-pos.x,a.pos.z-pos.z);
+        this.signal.firstElementChild.style.transform='rotate('+angle+'rad)';
+        this.signal.lastChild.textContent=' Pip’s reply';
+        this.signal.dataset.beat=g.rig.reduced?'3':this.reply>1.38?'1':this.reply>1.12?'2':'3';
+      }
+    }
     const prev=this.timer;
     this.timer=Math.max(0,this.timer-dt);
     switch(step) {
@@ -311,6 +324,8 @@ export class LostFeather {
     if(this.g.animal.inspectFeather){this.g.animal.familyView=null;this.g.animal.inspectFeather=false;}
     this.actor.dispose();this.pending=null;
     Object.assign(this.g.eco.weather,this.oldWeather);
+    if(this.signal){this.signal.hidden=true;
+      if(this.signal.lastChild)this.signal.lastChild.textContent=' Mum’s call';}
     this.g.hud.showMarks([],0);
     document.body.classList.remove('nightFlight','featherFlight','nightEnd');
     document.getElementById('summary').classList.remove('reunion');

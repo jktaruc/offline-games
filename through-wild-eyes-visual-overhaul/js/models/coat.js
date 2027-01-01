@@ -424,9 +424,9 @@ function animalMaterial(scene) {
         float local=(1.-smoothstep(1.35,4.5,length(v)))*smoothstep(.72,1.65,skyPhase);
         float facing=max(0.,dot(N,normalize(vec3(-.44,.54,.8))));
         result+=local*(.21+.79*facing)*(base*vec3(.20,.207,.231)+vec3(.009,.012,.019))*(1.-.65*membrane);
-        float moon=max(moonRim,.47*local)*smoothstep(.28,1.55,skyPhase);
+        float moon=max(moonRim,.53*local)*smoothstep(.28,1.55,skyPhase);
         if(moon>0.){
-          float rim=.012+edge*edge*(.38+.62*skyLight);
+          float rim=.024+.017*facing+edge*edge*(.38+.62*skyLight);
           if(membrane>.5){
             float chord=info.x-1.;
             float lead=1.-smoothstep(.0,.22,chord);

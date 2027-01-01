@@ -95,9 +95,12 @@ export class NightJourney {
       for(let i=0;i<buffer.count;i++) {
         const t=(i*.61803+(g.rig.reduced?0:this.scent*.12))%1;
         const u=.19+t*.8;
-        buffer.setXYZ(i,a.pos.x+(p.x-a.pos.x)*u+Math.sin(i*13+t*8)*.69,
+        // Local drift falls to zero at the flowering branch. The gold
+        // marker and course label remain fixed on the true source.
+        const drift=g.rig.reduced?0:Math.min(1.6,1-u)*.4;
+        buffer.setXYZ(i,a.pos.x+(p.x-a.pos.x)*u+Math.sin(i*13+t*8)*.69+g.env.wind.x*drift,
           a.pos.y+(p.y-a.pos.y)*u+.55+Math.sin(t*Math.PI)*3+Math.cos(i*7)*.46,
-          a.pos.z+(p.z-a.pos.z)*u+Math.cos(i*17+t*6)*.48);
+          a.pos.z+(p.z-a.pos.z)*u+Math.cos(i*17+t*6)*.48+g.env.wind.z*drift);
       }
       buffer.needsUpdate=true;
       mist.material.opacity=.66*Math.min(1,this.scent);

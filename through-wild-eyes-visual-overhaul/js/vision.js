@@ -57,8 +57,11 @@ export class SeedHighlights {
           float d = abs(p.x) + 0.72 * abs(p.y);
           float core = 1.0 - smoothstep(0.08, 0.26, d);
           float haze = 1.0 - smoothstep(0.0, 0.5, length(p));
-          gl_FragColor = vec4(1.0, 0.68 + 0.3 * core, 0.14 + 0.52 * core,
-                              alpha * (0.67 * core + 0.33 * haze));
+          // Dark diamond edge against sunlit soil, pale centre in shade.
+          // The point still depth-tests against the trunk and undergrowth.
+          float rim = 1.0 - smoothstep(.235, .34, d);
+          vec3 shell = mix(vec3(.108,.072,.045), vec3(1., .87, .54), core);
+          gl_FragColor = vec4(shell, alpha * (.78 * rim + .22 * haze));
         }`,
     }));
     this.mesh.name = 'Seed heads and gum nuts';
