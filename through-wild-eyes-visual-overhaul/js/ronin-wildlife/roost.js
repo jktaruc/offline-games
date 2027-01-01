@@ -1,7 +1,7 @@
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from '../models/painted-flying-fox.js?v=f40c703fca';
+import { flyingFox } from '../models/painted-flying-fox.js?v=98007de9e2';
 
-import { branchSampler } from './bark.js?v=f40c703fca';
+import { branchSampler } from './bark.js?v=98007de9e2';
 
 // Use an index per camp, never shared between quality levels. Two nearby
 // perch indices can describe the same wood, even on different branches.

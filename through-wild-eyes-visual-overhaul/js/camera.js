@@ -120,6 +120,7 @@ export class CameraRig {
       this.pos = this.lastSubject = null;
       this.seatAngle = this.focusHeight = undefined;
       this.manualView = false;
+      this.nectarView = 0;
       this.sharing=0; this.sharePoint=null;
       this.wasRest = undefined;
       this.easeT = this.wk = 0;
@@ -143,6 +144,12 @@ export class CameraRig {
     // Keep a forward view while walking. Food and the stalking cat
     // approach along the animal's heading, even when standing still.
     const seated = follow && (st === 'perch' || st === 'hang');
+    // Open a profile on the actual hanging grip while drinking. The
+    // field of view changes optically, leaving collision and zoom intact.
+    const nectar = fox && seated && a.feedT > 0 && a.model?.foodKind === 'blossom' &&
+      !this.manualView && !I.looking && !I.lookX && !I.lookY && this.zoom === 1 && !a.familyView;
+    this.nectarView = !follow || !fox || this.reduced ? 0 :
+      THREE.MathUtils.damp(this.nectarView || 0, nectar ? 1 : 0, nectar ? 5 : 8, dt);
     if (follow) {
       // A side view exposes the bill and crest above the branch. A fox
       // is best seen from below the grip, looking up at the roost.
@@ -151,7 +158,7 @@ export class CameraRig {
       else if (I.looking || I.lookX || I.lookY || this.zoom !== 1 || (!this.pos && this.yawOff))
         this.manualView = true;
       const profile = seated && !a.familyView && !this.reduced;
-      const angle = profile ? (bird ? 1.95 : .61) : 0;
+      const angle = profile ? (bird ? 1.95 : .61 + .43 * this.nectarView) : 0;
       const k = this.pos ? damp(seated ? 2.8 : 5,dt) : 1;
       if (!this.manualView || !seated) {
         // Limit the initial swing at lift-off, especially from a
@@ -165,6 +172,10 @@ export class CameraRig {
     // Phase 9: after landing or taking off, ease the framing for 0.7 s instead of jumping to the new distance, height and heading
     if (this.wasRest !== undefined && resting !== this.wasRest && this.pos) this.easeT = 0.7; this.wasRest = resting; this.easeT = Math.max(0, (this.easeT || 0) - dt); const easing = this.easeT > 0;
     let fovT = this.mode === 'first' ? sp.fov + firstPerson[a.species.id][0] : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' && !this.reduced ? Math.min(10, a.speed * 0.5) : 0);
+    if (this.nectarView > .001) {
+      const framing = Math.max(34, 2 * Math.atan(.22 / cam.aspect) * 180 / Math.PI);
+      fovT += (Math.min(framing, fovT) - fovT) * this.nectarView;
+    }
     const close = portrait ? this.closeUp : 0;
     if (close) {
       // Frame the actual rig in metres, allowing for narrow portrait screens.

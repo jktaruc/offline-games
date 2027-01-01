@@ -1,11 +1,11 @@
 // The usual pair still flies through the Animal controller. Choose a formation,
 // a safe place to wait, or a distinct landing point at most twice a second.
-import { temperament,updateSocial } from './wild-temper.js?v=f40c703fca';
-import { encounter } from './wild-memory.js?v=f40c703fca';
-import { Scout, dangerAt } from './wild-scout.js?v=f40c703fca';
+import { temperament,updateSocial } from './wild-temper.js?v=98007de9e2';
+import { encounter } from './wild-memory.js?v=98007de9e2';
+import { Scout, dangerAt } from './wild-scout.js?v=98007de9e2';
 export { dangerAt };
-import { bond, family, manual, partners } from './wild-family.js?v=f40c703fca';
-import { closed, distance, inRange } from './wild-goals.js?v=f40c703fca';
+import { bond, family, manual, partners } from './wild-family.js?v=98007de9e2';
+import { closed, distance, inRange } from './wild-goals.js?v=98007de9e2';
 
 const seated=a=>['perch','hang','ground'].includes(a.state);
 

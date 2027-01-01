@@ -5,8 +5,8 @@
 // two games keep separate copies. Ground heights past the park's terrain, bridge decks, facade details and the planting
 // are simplified, not a survey.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import DATA from './riverfront-data.js?v=f40c703fca';
-import { mergeStatic } from './perf.js?v=f40c703fca';
+import DATA from './riverfront-data.js?v=98007de9e2';
+import { mergeStatic } from './perf.js?v=98007de9e2';
 
 const { Vector3: V } = T;
 const mat = (color, opts = {}) => new T.MeshStandardMaterial({color, roughness: .83, ...opts});
@@ -92,6 +92,42 @@ function museum(group, poly, base, height) {
     for(let i=0;i<=cols;i++) bar(group,steel,pt(i/cols,0),pt(i/cols,height),.78);
   }
 }
+// The two O'Connell Street carriageways overlap at the median. Lay a
+// continuous asphalt surface above them, following the measured slope.
+// All pieces join the existing static batches. Physics keeps its decks.
+export function dressCrossing(bridges, water, baked) {
+  const pair = bridges?.decks?.filter(d=>d.w===12 && d.ax>510 && d.ax<550 && d.bz>82 && d.bz<190);
+  if (pair?.length !== 2) return;
+  const ends = pair.map(({ax,az,bx,bz,yA,yB})=>{
+    const a=new V(ax,yA,az), b=new V(bx,yB,bz);
+    return az < bz ? [a,b] : [b,a];
+  });
+  const edge = (i) => {
+    const p=ends[0][i], q=ends[1][i];
+    return new V((p.x+q.x)/2,Math.max(p.y,q.y)+.20,(p.z+q.z)/2);
+  };
+  const a=edge(0), b=edge(1), axis=b.clone().sub(a);
+  const side=new V(-axis.z,0,axis.x).normalize();
+  const up=new V().crossVectors(side,axis).normalize();
+  const rot=new T.Matrix4().makeBasis(axis.normalize(),up,side);
+  function slab(material,offset,h,w,thickness,t=.5,length=a.distanceTo(b)) {
+    const pos=a.clone().lerp(b,t).addScaledVector(side,offset).addScaledVector(up,h);
+    box(baked,material,pos.x,pos.y,pos.z,length,thickness,w).quaternion.setFromRotationMatrix(rot);
+  }
+  slab(road,0,0,21.4,.12);
+  slab(kerb,0,.29,.58,.55);
+  for(const sign of [-1,1]) {
+    slab(kerb,10.24*sign,.21,.84,.38);
+    slab(trim,9.58*sign,.089,.15,.048);
+    for(let i=0;i<14;i++)slab(trim,4.96*sign,.09,.18,.055,(i+.5)/14,3.5);
+  }
+  for (const t of [.23,.5,.77]) {
+    const pt=a.clone().lerp(b,t);
+    const base=water-1, top=pt.y-.2;
+    box(baked,bridgeStone,pt.x,(top+base)/2,pt.z,2.1,top-base,20,Math.atan2(-axis.z,axis.x));
+  }
+}
+
 export function addRiverfront(W) {
   const root=new T.Group();root.name='riverfront';W.scene.add(root);
   const H0=W.H, water=W.waterLevel;
@@ -116,6 +152,7 @@ export function addRiverfront(W) {
   const mesh=new T.Mesh(terrain,mat(0xffffff,{vertexColors:true,map:W.tex('grass_d.jpg'),emissive:0x2d382d,emissiveIntensity:.42}));
   const uv=terrain.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,at.getX(i)*.09,at.getZ(i)*.09);root.add(mesh);
   const baked=new T.Group();root.add(baked);
+  dressCrossing(W.bridges,water,baked);
   const oldBuildings=new Set(W.data.F.buildings.map(b=>b.id));
   for(const [id,h,p] of DATA.buildings) {
     if(id===907626857 || oldBuildings.has(id))continue;

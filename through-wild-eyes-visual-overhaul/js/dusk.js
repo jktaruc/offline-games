@@ -1,8 +1,10 @@
+import { feedingSpray } from './film-bats.js?v=98007de9e2';
+import { wildlifeMesh } from './models/coat.js?v=98007de9e2';
 // A player-led flight. Use the Story counters from real feeds and pollination,
 // the branch index for grip, and the existing OSM corridor for navigation.
-import { routePoints } from './riverfront-data.js?v=f40c703fca';
-import { CAMP } from './ambient.js?v=f40c703fca';
-import { Story } from './story.js?v=f40c703fca';
+import { routePoints } from './riverfront-data.js?v=98007de9e2';
+import { CAMP } from './ambient.js?v=98007de9e2';
+import { Story } from './story.js?v=98007de9e2';
 
 const range = (p, q) => Math.hypot(q.x - p.x, q.z - p.z);
 const clamp = (x) => Math.min(1, Math.max(-1, x));
@@ -187,4 +189,33 @@ export class Dusk {
     if (this.step === 'city' && a.pos.y < g.env.waterLevel + 14) return 'Hold Flap and push up to climb';
     return this.assist ? 'Steer to take over' : 'Hold Flap to climb · Guide helps you steer';
   }
+}
+
+// The jaw already carries the brush of stamens. Connect it to the grip
+// with a single reusable flowering twig. Its two ends stay registered as
+// the skull moves and the weight-bearing branch flexes under the feet.
+export function nectarBranch(g) {
+  const {animal:a}=g;
+  const active=g.dusk && a.state==='hang' && a.feedT>0 &&
+    a.model.foodKind==='blossom' && g.rig.mode!=='first';
+  const brush=active && a.model.head.getObjectByName('Food · blossom');
+  if (!brush?.visible) {
+    if (g.nectarTwig) g.nectarTwig.visible=false;
+    return;
+  }
+  const {root}=a.model;
+  if (!g.nectarTwig) {
+    const kit=wildlifeMesh(g.scene);
+    g.nectarTwig=feedingSpray(kit,root,false,[
+      [.13,.34,0,.006],[-.032,.32,-.075,.005],[-.096,.24,-.083,.0048],
+      [-.126,.132,-.043,.004],[-.09,.018,-.012,.003],[-.041,.024,0,.0026],[-.008,0,0,.0015]
+    ]);
+    kit.finish();
+  }
+  const twig=g.nectarTwig;
+  if (twig.parent!==root) root.add(twig);
+  const p=root.worldToLocal(brush.getWorldPosition(twig.position));
+  twig.visible=true;
+  twig.rotation.y=Math.atan2(p.z,-p.x);
+  twig.scale.set(Math.hypot(p.x,p.z)/.13,-p.y/.34,1);
 }

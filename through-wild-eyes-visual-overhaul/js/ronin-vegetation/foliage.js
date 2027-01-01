@@ -1,5 +1,5 @@
-import { random, SPECIES } from './field.js?v=f40c703fca';
-import { gust } from './grass.js?v=f40c703fca';
+import { random, SPECIES } from './field.js?v=98007de9e2';
+import { gust } from './grass.js?v=98007de9e2';
 
 // Authored botanical silhouettes. Canvas art and mip levels are created once.
 export function texture(T, size, paint) {
