@@ -35,6 +35,7 @@ export function woodland(W) {
     trees: trees.list,
   });
   const { flow: wind, follow } = habitatContact(W);
+  wind.sun = { value: W.atmo.dir };
   const field = { map, height, water: W.waterLevel, mask: W.splat };
   const releaseLight = groundLight(
     THREE,

@@ -157,7 +157,7 @@ export function groundLight(T, map, materials, profile, wind) {
       }
       shader.uniforms.rvShade = { value: shade };
       shader.uniforms.rvArea = { value: new T.Vector4(map.x0, map.z0, 1 / map.width, 1 / map.height) };
-      shader.uniforms.rvTime = wind.time;
+      shader.uniforms.rvSun = wind.sun;
       shader.uniforms.rvShadow = wind.shadow;
       shader.uniforms.rvForagers = pair;
       shader.uniforms.rvFeeding = count;
@@ -174,8 +174,11 @@ export function groundLight(T, map, materials, profile, wind) {
           `#include <common>
         uniform vec4 rvShadow; uniform vec2 rvAxis;
         uniform vec4 rvForagers[2]; uniform int rvFeeding;
-        uniform sampler2D rvShade; uniform vec4 rvArea; uniform float rvTime;`,
+        uniform sampler2D rvShade; uniform vec4 rvArea; uniform vec3 rvSun;`,
         )
+        // Let the turf colour change gradually over tens of metres.
+        // The park's narrow grass blend produced repeating bright islands.
+        .replace('smoothstep(0.42, 0.68, MAC)', '.76*smoothstep(.28,.79,MAC)')
         .replace(
           'col = mix(col, texture2D(tLitter',
           `
@@ -191,32 +194,42 @@ export function groundLight(T, map, materials, profile, wind) {
           float across=dot(dAnimal,vec2(rvAxis.y,-rvAxis.x));
           float falloff=clamp(1.-dot(dAnimal,dAnimal)-1.6*across*across,0.,1.);
           diffuseColor.rgb*=1.-rvShadow.w*falloff*falloff;
-          vec2 habitat=texture2D(rvShade,(localGround-rvArea.xy)*rvArea.zw).rg;
+          vec2 shadeUV=(localGround-rvArea.xy)*rvArea.zw;
+          vec2 habitat=texture2D(rvShade,shadeUV).rg;
           float cover=habitat.r;
-          float path=habitat.g*${fine ? '(1.-max(SPL.g,SPL.b))' : '1.'};
-          float meadow=${fine ? '1.-max(SPL.r,max(SPL.g,SPL.b))' : '.65'}*(1.-path);
           vec4 turf=texture2D(${tex},localGround*.32);
           vec3 stems=turf.rgb;
           float patchTone=${fine ? 'MAC' : 'texture2D(det,localGround.yx*.024).r*2.'};
-          float pool=${profile.simple ? 'stems.g+.24*(patchTone-.46)' : 'texture2D(' + tex + ',localGround.yx*.019+vec2(.00023*rvTime,0.)).g'};
-          float sunGap=smoothstep(.16,.32,pool);
-          float wear=smoothstep(.29,.64,patchTone);
+          // Erode the verges, preserving the mapped centre and both banks.
+          float verge=habitat.g*(1.-habitat.g);
+          float wear=smoothstep(.31,.69,patchTone);
+          float chips=clamp(2.6*(stems.r-.22)+.62*(wear-.5),-.61,.61);
+          float path=(habitat.g+chips*verge)*${fine ? '(1.-max(SPL.g,SPL.b))' : '1.'};
+          float meadow=(${fine ? '1.-max(SPL.r,max(SPL.g,SPL.b))' : '.65'})*(1.-path);
+          float sunGap=smoothstep(.15,.33,stems.g+.17*(patchTone-.46));
           // Blend from fine straw at foot height into broad, muted
           // sweeps of dry turf and blue-green grass across the lawn.
           float wide=smoothstep(5.,31.,vViewPosition.z);
-          vec3 grain=mix(vec3(.41)+stems*2.6,vec3(.74)+stems*1.18,wide);
+          vec3 grain=mix(vec3(.41)+stems*2.6,vec3(.83)+stems*.79,wide);
           diffuseColor.rgb*=mix(vec3(1.),grain,meadow);
-          diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.061,.986,.84),vec3(.78,1.095,1.043),wear),meadow*(1.-.55*cover));
+          diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.22,1.04,.78),vec3(.69,1.11,1.16),wear),meadow*(1.-.55*cover));
           float fallen=(1.-turf.a)*meadow*(.72+.28*cover)*(.5+.5*sunGap);
           vec3 rust=mix(vec3(.29,.115,.037),vec3(.64,.453,.19),wear);
           diffuseColor.rgb=mix(diffuseColor.rgb,rust,fallen);
           // Muted sandstone and warm scuffed verges on both terrain grids.
-          float centre=smoothstep(.17,.83,path);
-          vec3 gravel=vec3(.44,.346,.225)*(.73+.77*stems.g+.18*patchTone);
-          diffuseColor.rgb=mix(diffuseColor.rgb,gravel,path*(.29+.26*centre));
-          diffuseColor.rgb*=1.-.24*path*(1.-centre);
+          float centre=smoothstep(.23,.79,path);
+          vec3 gravel=mix(vec3(.29,.181,.088),vec3(.52,.391,.238),centre)*(.68+.94*stems.g+.21*patchTone);
+          diffuseColor.rgb=mix(diffuseColor.rgb,gravel,path*(.33+.33*centre));
+          diffuseColor.rgb*=1.-.29*path*(1.-centre);
           diffuseColor.rgb*=mix(vec3(1.),vec3(1.04,.78,.67),cover*meadow);
-          diffuseColor.rgb*=1.-cover*(.63-.43*sunGap);
+          // Soft cast shade from the habitat map extends beyond the real
+          // shadow camera. Reuse the former wide turf sample on High.
+          ${profile.simple ? '' : `
+          vec2 castUV=rvSun.xz*(9./max(.42,rvSun.y))*rvArea.zw;
+          float castShade=texture2D(rvShade,shadeUV+castUV).r;
+          float farLawn=smoothstep(18.,75.,vViewPosition.z);
+          diffuseColor.rgb*=1.-vec3(.49,.41,.26)*castShade*(.26+.74*farLawn)*(1.-.42*sunGap);`}
+          diffuseColor.rgb*=1.-cover*(.59-.35*sunGap);
           diffuseColor.rgb*=1.-.33*smoothstep(.78,1.,cover);
           for(int i=0; i<rvFeeding; ++i) {
             vec4 bird=rvForagers[i];

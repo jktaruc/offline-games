@@ -218,6 +218,8 @@ export function fitGumSprays(T, leaves, bark) {
   const out=leaves.clone(), {position,normal}=out.attributes;
   const corners=new Int32Array(4), a=new T.Vector3(), b=new T.Vector3(), top=new T.Vector3();
   const shift=new T.Vector3(), face=new T.Vector3(), across=new T.Vector3();
+  const origin=new T.Vector3(), axis=new T.Vector3(), target=new T.Vector3();
+  const bend=new T.Quaternion();
   const r=random(8291);
   for (let i=0;i<indices.count;i+=6) {
     // The packed GLBs do not guarantee contiguous or ordered vertices.
@@ -243,16 +245,35 @@ export function fitGumSprays(T, leaves, bark) {
         if (d2<best) {best=d2;shift.subVectors(p,top);}
       }
     }
-    const twist=(r()<.5?-1:1)*(.13+.14*r())*across.length();
-    const taper=.03+.14*r(), sweep=.17*(r()-.5);
+    // One twig can carry several almost vertical planes, all the same
+    // length. Fan some out into the sun and let the others hang below.
+    // Keep their original bearing and give nearby twigs a common lean.
+    a.fromBufferAttribute(position,corners[0]);
+    b.fromBufferAttribute(position,corners[1]);
+    axis.lerpVectors(a,b,.5).sub(top).normalize();
+    const span=across.length();
+    const lean=Math.sin(top.x*1.7+top.z*.8+top.y)*.16;
+    const pitch=T.MathUtils.clamp(.54+.44*axis.y+lean-1.35*r(),-.986,.55);
+    const heading=axis.y<-.999 ? face : axis;
+    const bearing=Math.atan2(heading.z,heading.x)+.83*(r()-.5);
+    const reach=Math.sqrt(1-pitch*pitch);
+    target.set(reach*Math.cos(bearing),pitch,reach*Math.sin(bearing));
+    bend.setFromUnitVectors(axis,target);
+    across.applyQuaternion(bend);
+    face.applyQuaternion(bend).normalize();
+    top.add(shift);
+    origin.copy(top).addScaledVector(target,span*(.61+.48*r()));
+    const twist=(r()<.5?-1:1)*(.14+.15*r())*span;
+    const shoulder=.31+.16*r(), tips=.36+.19*r();
     for (let j=0;j<4;j++) {
       const k=corners[j], side=j%2?1:-1;
-      a.fromBufferAttribute(position,k);
-      if (j>=2) a.add(shift).addScaledVector(across,-side*taper);
-      else a.addScaledVector(shift,.31).addScaledVector(face,side*twist).addScaledVector(across,sweep);
+      if (j>=2) a.copy(top).addScaledVector(across,side*shoulder);
+      else a.copy(origin).addScaledVector(across,side*tips).addScaledVector(face,side*twist);
       position.setXYZ(k,a.x,a.y,a.z);
+      normal.setXYZ(k,face.x,face.y,face.z);
     }
   }
+  out.computeBoundingBox();
   out.computeBoundingSphere();
   return out;
 }
@@ -293,11 +314,26 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
   imp.alphaTest = .32;
   imp.onBeforeCompile = (shader) => {
     previous(shader);
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `#include <map_fragment>
-      diffuseColor.rgb*=vec3(.77,1.,.73)/max(.53,diffuseColor.a);`,
-    );
+    // Distant trees share one view per species. Mirror the profile around
+    // the trunk, but light the sunward edge in world space as the lens turns.
+    shader.uniforms.rvSun = wind.sun;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 rvSun; varying vec3 vGrove;')
+      .replace('vec3 wp = ctr + rt * position.x * scl.x', `
+        float flush=fract(dot(ctr.xz,vec2(.1743,.3817)));
+        float side=flush<.5?-1.:1.;
+        float warmth=fract(7.59*flush);
+        float edge=dot(rt,rvSun)*side*position.x*smoothstep(-.06,.14,rvSun.y);
+        vGrove=mix(vec3(.55,.77,.76),vec3(.88,1.08,.62),warmth)
+                *(.48+.77*uv.y+.54*edge);
+        vec3 wp = ctr + rt * position.x * scl.x * side * (.91+.18*flush)`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGrove;')
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        diffuseColor.rgb*=vGrove/max(.53,diffuseColor.a);`,
+      );
   };
   imp.customProgramCacheKey = () => 'ronin-distant';
   imp.needsUpdate = true;
@@ -368,40 +404,50 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
           uniforms+=`uniform vec4 rvLimb${i}, rvStem${i};`;
           loads+=bough(i,foliage);
         });
-        // Replace the park's local-axis trunk sway, keeping its leaf flutter,
-        // crown lighting and camera fade. Transform one wind field into each
-        // tree's local axes. The nearest wood stays on the indexed grip sites.
+        // From 24 to 42 metres blend from local gusts and leaf flutter
+        // to a whole crown swaying together. The distance is per tree,
+        // so adjacent vertices take the same branch on the GPU.
         const travel = profile.simple
           ? 'rvStrength*.64*sin(rvTime*.9-dot(ip.xz,rvDirection)*.13)'
           : 'rvWind(ip.xz+position.xz*.27)';
         shader.vertexShader = shader.vertexShader
+          .replace(/transformed \+= normal \* sin\(wTime[^;]+;/, '')
           .replace('#include <common>', '#include <common>\n' + uniforms + '\n' + gust)
           .replace(
             'float hgt =',
             `float heightRatio=clamp((position.y-1.6)*.061,0.,1.);
-            vec3 delta=(instanceMatrix*vec4(position,1.)).xyz-rvContact.xyz;
-            float d2=dot(delta,delta);
-            float swayWeight=smoothstep(.49,6.25,d2);
-            ${loads}
-            vec2 drift=rvDirection*(${travel})*heightRatio*heightRatio*swayWeight*${foliage ? '(.24+.23*(1.-uv.y))' : '.24'};
+            vec2 range=ip.xz-cameraPosition.xz;
+            float detail=1.-smoothstep(576.,1764.,dot(range,range));
+            float breeze=rvStrength*.34*sin(dot(ip.xz,rvDirection)*.34-1.43*rvTime);
+            vec2 brush=vec2(0.);
+            float glint=0.;
             ${foliage ? `
             float variation=sin(ip.x*.74+ip.z*.5);
             // Every corner of a spray has the same original normal. Use
             // it to vary the silhouette without extra vertex buffers.
             float spraySeed=fract(dot(normal,vec3(8.23,19.61,7.47))+.41*variation);
             if(spraySeed>.5)vMapUv.x=1.-vMapUv.x;
-            float tipWeight=1.-uv.y;
-            float tips=sin(rvTime*(2.2+spraySeed*1.3)+spraySeed*27.+variation);
-            float glint=tips*tipWeight*rvStrength;
+            float tipWeight=1.-uv.y;` : ''}
+            if(detail>0.){
+              vec3 delta=(instanceMatrix*vec4(position,1.)).xyz-rvContact.xyz;
+              float d2=dot(delta,delta);
+              float swayWeight=smoothstep(.49,6.25,d2);
+              ${loads}
+              breeze=mix(breeze,(${travel})*swayWeight,detail);
+              ${foliage ? `
+              float tips=sin(rvTime*(2.2+spraySeed*1.3)+spraySeed*27.+variation);
+              glint=tips*tipWeight*rvStrength*detail;
+              brush=delta.xz*(1.-smoothstep(0.,1.4+rvContact.w,d2))*.34;
+              transformed.y+=.109*tipWeight*heightRatio*detail*sin(dot(position.xz,vec2(.9,.77))+variation);` : ''}
+            }
+            vec2 drift=brush+rvDirection*breeze*heightRatio*heightRatio*${foliage ? '(.24+.23*(1.-uv.y))' : '.24'};
+            ${foliage ? `
             vCrown *= .87+.19*tipWeight+.42*(spraySeed-.5)+.1*variation+.075*glint;
             float patchPhase=dot(position,vec3(2.41,2.85,-1.69));
             float pocket=smoothstep(-.4,.95,sin(patchPhase+variation+.42*glint));
             vCrown*=.8+.48*pocket;
-            transformed+=normal*(glint*.057+tipWeight*(spraySeed-.5)*.22);
-            transformed.xz*=1.+.034*variation*heightRatio*tipWeight;
-            transformed.y+=.109*tipWeight*heightRatio*sin(dot(position.xz,vec2(.9,.77))+variation);
-            float brush=1.-smoothstep(0.,1.4+rvContact.w,d2);
-            drift+=delta.xz*brush*.34;` : ''}
+            transformed+=normal*(glint*.086+tipWeight*(spraySeed-.5)*.22);
+            transformed.xz*=1.+.034*variation*heightRatio*tipWeight;` : ''}
             transformed.xz+=vec2(dot(instanceMatrix[0].xz,drift),
                                  dot(instanceMatrix[2].xz,drift))/dot(instanceMatrix[0].xz,instanceMatrix[0].xz);
             float hgt = 0. *`,

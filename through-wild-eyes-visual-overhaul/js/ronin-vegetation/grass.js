@@ -93,9 +93,10 @@ function blades(T, kind, n, segments, low = false) {
       c = Math.cos(a);
     const short = meadow && b % 4 !== 0;
     const steps = short ? 2 : segments;
-    // Alternate straight seed-bearing rushes with wider arching blades
-    // in the same clump. Retain both existing LOD and vertex budgets.
-    const head = kind==='sedge' && b%4===0;
+    // Keep one of the existing long grass blades as a fine silver seed
+    // stalk. The heavier copper heads of the rushes grow in groups.
+    const plume = meadow && b===0;
+    const head = plume || (kind==='sedge' && b%4===0);
     const len = head ? 1.19+.43*r() : short ? .32+.54*r() : .75+.52*r();
     const arc = head ? .04+.075*r() : kind === 'sedge' ? .16 + .47*r() : (short ? .39 : .21) + .56*r();
     const width = (kind === 'sedge' || low ? .037 : .03) * (.74 + .65*r()) *
@@ -105,7 +106,7 @@ function blades(T, kind, n, segments, low = false) {
     const lean = (r()-.5)*.44;
     for (let i = 0; i <= steps; i++) {
       const t = head ? [0,.71,.86,1][i] : i / steps;
-      const w = head ? width * [.32,.27,1.1,.01][i] : width * (1-t*t*t);
+      const w = head ? width * [.32,.27,1.1,.01][i] * (plume ? .68 : 1) : width * (1-t*t*t);
       const x = spread + arc*t*t;
       const y = len*t*(1 - (.18 + .28*arc)*t*t);
       const twist = lean*t;
@@ -115,7 +116,8 @@ function blades(T, kind, n, segments, low = false) {
         const z = twist + side*w;
         pts.push(x*c - s*z, y + side*w*twist*2, x*s + c*z);
         const f = tone*hue*(1 + side*.23);
-        if (head && i>=2) colors.push(1.83*f,.64*f,.65*f);
+        if (plume && i>=2) colors.push(1.48*f,1.04*f,1.85*f);
+        else if (head && i>=2) colors.push(1.83*f,.64*f,.65*f);
         else colors.push(f*(.72+t*.38), f, f*(.61+.23*t));
         uv.push((side + 1)/2, t);
       }

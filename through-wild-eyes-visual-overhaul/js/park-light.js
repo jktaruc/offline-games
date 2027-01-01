@@ -56,7 +56,26 @@ export function riverField(rings,trees,coarse) {
   return {data,width,height,transform,distance};
 }
 
+// The tallest riverfront buildings have a clear silhouette from the
+// opposite bank. Project their plan extents on the water, without
+// re-rendering the district or allocating a second view.
+export function skyline(buildings,height,level) {
+  const boxes=[];
+  for(const [id,h,ring] of buildings) {
+    if(h<100)continue;
+    const bounds=new T.Box2();
+    let floor=Infinity;
+    for(const [x,z] of ring){
+      bounds.expandByPoint(new T.Vector2(x,z));
+      floor=min(floor,height(x,z));
+    }
+    boxes.push({id,h:h+floor-level,box:new T.Vector4(bounds.min.x,bounds.min.y,bounds.max.x,bounds.max.y)});
+  }
+  return boxes.sort((a,b)=>b.h-a.h).slice(0,3);
+}
+
 function river(W,field,parameters) {
+  const blocks=skyline(W.scene.getObjectByName('riverfront')?.userData.data?.buildings||[],W.H,W.waterLevel);
   const mat=W.water.material;
   const texture=new T.DataTexture(field.data,field.width,field.height,T.RGFormat);
   texture.name='Riverbank distance and crown height';
@@ -74,8 +93,13 @@ function river(W,field,parameters) {
     Object.assign(shader.uniforms,parameters,{
       flowTime:W.water.userData.uniforms.time,
       riverMap:{value:texture},riverBox:{value:field.transform},
-      skyTint:{value:W.scene.fog.color},sunAxis:{value:W.atmo.dir},
-      riverHeight:{value:W.waterLevel}
+      skyTint:{value:W.scene.fog.color},sunAxis:{value:W.atmo.sky.material.uniforms.sunPosition.value},
+      towerBounds:{value:blocks.map(b=>b.box)},towerHeights:{value:blocks.map(b=>b.h)},
+      riverHeight:{value:W.waterLevel},
+      // Height of the main gallery roof above the water, from the same
+      // footprint and ground function that support the landmark.
+      galleryTop:{value:75+Math.min(W.H(968.7,240.5),W.H(1003.6,251.3),
+        W.H(1022.9,189.4),W.H(988.1,178.6))-W.waterLevel}
     });
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vRiver;')
@@ -84,8 +108,9 @@ function river(W,field,parameters) {
       .replace('#include <common>',`#include <common>
         varying vec2 vRiver;
         uniform sampler2D riverMap;
-        uniform float flowTime,riverHeight;
+        uniform float flowTime,riverHeight,galleryTop;
         uniform vec3 skyTint,sunAxis;
+        ${blocks.length===3 ? 'uniform vec4 towerBounds[3]; uniform float towerHeights[3];':''}
         uniform vec4 riverBox,weather;
         vec2 shoreline(vec2 p){return texture2D(riverMap,(p-riverBox.xy)*riverBox.zw).rg;}
       `)
@@ -128,7 +153,50 @@ function river(W,field,parameters) {
         float glint=pow(max(0.,dot(reflected,sunAxis)),84.);
         float glimmer=smoothstep(.42,.84,waves.y+.26*waves.x)*closeWater;
         vec3 sparkle=mix(vec3(.09,.16,.23),vec3(.3,.31,.25),weather.x);
-        vec3 wash=sky*(.062+.45*sheen)*mix(.92,waver,closeWater);
+        ${blocks.length===3 && W.presetName!=='low' ? `
+        if(vRiver.x>385. && vRiver.x<1140. && reflected.y>.001){
+          vec2 line=across+vec2(.004,-.006)*waves;
+          vec2 inv=sign(line)/max(abs(line),vec2(.0001));
+          float nearest=500.;
+          for(int i=0;i<3;i++){
+            vec2 lo=(towerBounds[i].xy-vRiver)*inv;
+            vec2 hi=(towerBounds[i].zw-vRiver)*inv;
+            vec2 entry=min(lo,hi), exitSide=max(lo,hi);
+            float t=max(entry.x,entry.y);
+            if(t>0. && t<nearest && t<min(exitSide.x,exitSide.y) &&
+               t*reflected.y<towerHeights[i])nearest=t;
+          }
+          if(nearest<500.){
+            vec3 panes=mix(vec3(.007,.018,.035),vec3(.064,.113,.146),weather.x);
+            float gold=smoothstep(.52,.83,waves.x+waves.y*.6);
+            panes+=vec3(.42,.17,.038)*gold*weather.y;
+            float haze=1.-smoothstep(120.,483.,nearest);
+            sky=mix(sky,panes,(1.-cover)*.91*haze);
+          }
+        }`:''}
+        // Ray against the Powerhouse footprint in its own rotated axes.
+        // Break the reflected piers and lit floors up with the two wave
+        // scales already fetched above. No second city render or map.
+        if(vRiver.x>720. && vRiver.x<1200. && reflected.y>.001) {
+          mat2 axes=mat2(.955,-.296,.296,.955);
+          vec2 p=axes*(vRiver-vec2(995.8,214.95));
+          vec2 ray=axes*across;
+          vec2 inv=sign(ray)/max(abs(ray),vec2(.0001));
+          vec2 mid=-p*inv, span=abs(inv)*vec2(18.25,32.45);
+          vec2 nearSide=mid-span;
+          float hit=max(nearSide.x,nearSide.y);
+          float h=hit*reflected.y;
+          if(hit>0. && hit<min(mid.x+span.x,mid.y+span.y) && h<galleryTop) {
+            vec2 face=p+hit*ray;
+            float bay=nearSide.x>nearSide.y ? face.y : face.x;
+            float strut=1.-smoothstep(.02,.13,abs(fract(bay/12.)-.5));
+            float lamps=1.-smoothstep(.05,.24,abs(fract((h-galleryTop)/13.8)-.05));
+            vec3 glass=mix(vec3(.015,.034,.071),vec3(.107,.194,.234),weather.x);
+            vec3 gold=vec3(.91,.36,.091)*(.21+.65*weather.y);
+            sky=mix(sky,glass+strut*.077+lamps*gold,.79*(1.-cover));
+          }
+        }
+        vec3 wash=sky*(.078+.51*sheen)*mix(.92,waver,closeWater);
         wash+=sparkle*(.12*glimmer+1.7*glint)*(1.-.86*weather.z)*(1.-cover);
         float shade=1.-.38*cover-.22*edge-.16*bank.y;
         vec3 cool=mix(vec3(.58,.86,1.1),vec3(1.),weather.x);
@@ -136,7 +204,7 @@ function river(W,field,parameters) {
         #include <opaque_fragment>
       `);
   };
-  mat.customProgramCacheKey=()=>'wild-river-3-'+W.presetName;
+  mat.customProgramCacheKey=()=>'wild-river-4-'+W.presetName;
 }
 
 // The park already has modelled openings and sandstone mouldings. Retain
@@ -220,10 +288,32 @@ export class ParkLight {
     landmarkLight(W);
     const sky=W.atmo.sky.material;
     const u=this.weather=new T.Vector4(1,0,0,.45);
-    this.field=riverField(W.data.F.river,W.trees.list,W.presetName==='low');
+    const bank=W.scene.getObjectByName('riverfront')?.userData;
+    this.field=riverField(bank?.displayRings||W.data.F.river,W.trees.list.concat(bank?.groves||[]),W.presetName==='low');
     river(W,this.field,{weather:{value:u}});
     sky.uniforms.weather={value:u};
-    sky.fragmentShader='uniform vec4 weather;\n'+sky.fragmentShader.replace(
+    // A tile of filtered noise for the high cloud layer. Use a private
+    // seed so building the sky cannot change any wildlife behaviour.
+    const grain=new Uint8Array(64*64);
+    let r=53128;
+    for(let i=0;i<grain.length;i++){
+      r=(Math.imul(1664525,r)+1013904223)>>>0;
+      grain[i]=r>>>24;
+    }
+    const noise=new T.DataTexture(grain,64,64,T.RedFormat);
+    noise.wrapS=noise.wrapT=T.RepeatWrapping;
+    noise.minFilter=T.LinearMipmapLinearFilter;
+    noise.magFilter=T.LinearFilter;
+    noise.generateMipmaps=noise.needsUpdate=true;
+    sky.uniforms.upperCloud={value:noise};
+    sky.uniforms.cloudTime=W.water.userData.uniforms.time;
+    sky.uniforms.horizonTint={value:W.scene.fog.color};
+    sky.addEventListener('dispose',()=>noise.dispose());
+    sky.fragmentShader=`uniform vec4 weather;
+      uniform sampler2D upperCloud;
+      uniform float cloudTime;
+      uniform vec3 horizonTint;
+    `+sky.fragmentShader.replace(
       'gl_FragColor = vec4( texColor, 1.0 );',`
         float horizon=1.-smoothstep(-.04,.36,direction.y);
         float dusk=1.-smoothstep(-.14,.065,vSunDirection.y);
@@ -234,8 +324,32 @@ export class ParkLight {
         vec3 sky=mix(texColor,twilight,dusk);
         sky+=vec3(.15,.061,.025)*horizon*weather.y*(1.-dusk);
         sky+=vec3(.036,.022,.016)*horizon*horizon*weather.x;
+        // A low sheet of cirrus, fragmented towards the edge. A
+        // directional projection lets the player bank under it.
+        float warm=horizon*weather.y;
+        vec2 band=direction.xz*vec2(11.,16.);
+        vec2 q=direction.xz*vec2(.058,.103)/max(.089,direction.y+.06);
+        q+=cloudTime*vec2(.00016,-.00008);
+        float mass=texture2D(upperCloud,q*.36).r;
+        float veil=texture2D(upperCloud,q+mass*.012).r;
+        float lace=texture2D(upperCloud,q*3.69-.18).r;
+        float wisps=smoothstep(.48,.81,.5*mass+.34*veil+.16*lace)*smoothstep(.01,.105,direction.y);
+        float rim=pow(max(0.,1.-abs(direction.y-.072)*4.8),2.);
+        vec3 pearl=mix(vec3(.68,.31,.098),vec3(1.2,.6,.19),west);
+        sky=mix(sky,vec3(.058,.112,.235),warm*(1.-west)*.44);
+        sky+=warm*(pearl*(.115*wisps+.24*rim)+vec3(.027,.012,.018));
+        sky+=weather.x*horizon*wisps*vec3(.037,.033,.028);
         vec3 rain=mix(vec3(.026,.042,.062),vec3(.37,.44,.49),weather.x);
         sky=mix(sky,rain,weather.z*(.46+.28*horizon));
+        // A low ridge and a nearer, broken treeline beyond the mapped
+        // ground. The edge dissolves into haze rather than open sky.
+        float hill=.008*sin(band.x*1.7)+.005*sin(band.y*3.+band.x*2.);
+        float trees=hill+.0019*sin(band.x*31.+band.y*24.)+.0015*sin(band.x*73.);
+        float ridge=1.-smoothstep(hill+.009,hill+.016,direction.y);
+        float edge=1.-smoothstep(trees-.003,trees+.003,direction.y);
+        vec3 air=mix(horizonTint,vec3(.051,.069,.118),.27);
+        sky=mix(sky,air,.52*ridge+.43*edge);
+        sky=mix(sky,horizonTint,1.-smoothstep(-.019,.009,direction.y));
         gl_FragColor=vec4(sky,1.);
       `);
     sky.needsUpdate=true;
@@ -248,6 +362,8 @@ export class ParkLight {
     at.sky.visible=true;
     scene.background=null;
     const haze=new T.Color(0xc1d5da).lerp(new T.Color(0xe7bd9e),low);
+    // Match the far silhouettes to the cooler horizon opposite sunset.
+    haze.lerp(new T.Color(0x977d77),glow*.91);
     haze.lerp(new T.Color(0x233a56),night);
     if(night>0)haze.lerp(new T.Color(0x765971),glow*night*.26);
     scene.fog.color.copy(haze);
