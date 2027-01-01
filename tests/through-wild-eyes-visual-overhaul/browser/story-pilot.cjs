@@ -109,7 +109,7 @@ async function play(page) {
   }
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   if (!opt.direct) {
-    await page.getByRole('button', { name: /River of Blossom|A Night to Remember/ }).tap();
+    await page.getByRole('button', { name: opt.feather ? /The Lost Feather/ : /River of Blossom|A Night to Remember/ }).tap();
     log('Tap launch');
   }
   const input = await controls(page);
@@ -123,6 +123,20 @@ async function play(page) {
     if (screen !== lastCue) log(screen);
     lastCue = screen;
     if (panels.includes('Guide') || panels.includes('Auto')) throw Error('Guidance activated');
+    if (opt.feather && screen.includes('Pip followed you home')) {
+      await capture('home');
+      if(stages!=='1234567' || !screen.includes(opt.far?'Far shelter':'Near shelter'))throw Error('Incorrect ending '+screen);
+      const record=(await page.context().storageState()).origins.flatMap(o=>o.localStorage).find(k=>k.name==='twe-visual-overhaul-save');
+      const bird=JSON.parse(record?.value||'{}').species?.cockatoo;
+      if(bird?.story?.lostFeather?.wins!==1 || bird.wild?.lostFeather) throw Error('Missing win or stale checkpoint');
+      log('Saved one win',seconds(),screen);
+      if(opt.replay){
+        await page.locator('#sumAgain').tap();
+        await page.locator('#obj:visible').filter({hasText:/1\/7/}).waitFor();
+        await capture('replay');
+      }
+      return;
+    }
     if (screen.includes('Back among the colony')) {
       await capture('home');
       if (stages !== '1234567' || !screen.includes('2 flowering trees') || opt.call && !called)
@@ -171,6 +185,7 @@ async function play(page) {
         await capture('muted');
         await page.locator('#menuX').tap();
       }
+      if (number === '1' && opt.feather) await wait(1300);
       if (number === '1' && screen.includes('A Night to Remember')) {
         // Give WebGL time to composite the opening pair on a slow browser.
         // A pause to mute can span the short reply, so don't wait twice.
@@ -183,6 +198,21 @@ async function play(page) {
         console.log('Smoke only. First gum reached.');
         return;
       }
+    }
+    if (opt.feather) {
+      const action=/Share \(E\)/.test(screen)?(opt.keep?'r':'e'):
+        opt.far && number==='3' && /Pip vanished! Perch/.test(screen)?'f':
+        /Tap Perch/.test(screen)?'e':/Tap Look/.test(screen)?'f':
+        /Tap Call|Lead home or/.test(screen)?'r':null;
+      if(action && (action!==lastAction || seconds()-lastTap>5)) {
+        await input.tap(action);
+        lastTap=seconds();
+      }else await input.steer(course(screen));
+      lastAction=action;
+      if(screen.includes('Pip!'))await capture('answer');
+      if(screen.includes('points across'))await capture('clue');
+      if(screen.includes('Wait for Pip'))await capture('waiting');
+      continue;
     }
     if (number === '7' && opt.call && !called) {
       await input.tap('r');

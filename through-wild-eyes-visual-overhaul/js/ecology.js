@@ -100,6 +100,7 @@ export class Ecology {
     // its transitions separate so pausing never grants a rain harvest.
     const natural=storm, was=this.naturalStorm??this.weather.storm;
     this.naturalStorm=natural;
+    if(g.feather) storm=g.feather.storm;
     if (mode==='full' && g.pair?.company?.rescue)
       storm=Math.max(natural,g.pair.company.rescue.strength());
     const prev = this.weather.storm; this.weather.storm = storm; this.weather.rain = ss(0.35, 0.8, storm); this.weather.gust = storm;
@@ -254,7 +255,7 @@ export class Ecology {
       g.scene.environmentIntensity = L.env * (1 - 0.35 * s); g.scene.fog.density = L.fog * (1 + 2.4 * s); g.scene.fog.color.copy(L.fogc).lerp(this._grey ||= new THREE.Color(0x7f8a94), 0.6 * s).multiplyScalar(1 - 0.25 * s);
       if (at.clouds) at.clouds.material.uniforms.cover.value = 0.46 - 0.34 * s;
     }
-    this.stormSky(g,g.pair?.company?.rescue?s:0,at);
+    this.stormSky(g,g.feather || g.pair?.company?.rescue?s:0,at);
     const R = this.rain, rain = this.weather.rain; R.visible = rain > 0.02; R.material.opacity = 0.5 * rain;
     if (R.visible) {
       const c = g.camera.position, w = g.env.wind, a = R.geometry.attributes.position, drop = 11;
@@ -264,7 +265,7 @@ export class Ecology {
       a.needsUpdate = true;
     }
     g.voices.rain?.(rain); if (g.amb.windGain) g.amb.windGain.gain.setTargetAtTime(0.05 + 0.14 * s, g.amb.ctx.currentTime, 0.5);
-    if (s > 0.55 && (this.thunder -= dt) < 0) { this.thunder = 9 + Math.random() * 14; g.voices.thunder?.(0.5 + 0.5 * s); g.hud?.cue('thunder', '[Thunder rumbles]', 20); }   // distant rumble, no flashes
+    if (!g.feather && s > 0.55 && (this.thunder -= dt) < 0) { this.thunder = 9 + Math.random() * 14; g.voices.thunder?.(0.5 + 0.5 * s); g.hud?.cue('thunder', '[Thunder rumbles]', 20); }   // distant rumble, no flashes
   }
   dispose() {
     this.humans.clear();

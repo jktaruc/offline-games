@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+import { fixture } from '../../tests/through-wild-eyes-visual-overhaul/wild-fixture.mjs';
+import { CameraRig } from '../js/camera.js';
+import { portrait } from '../js/portrait.js';
+import { LostFeather, validFeather } from '../js/lost-feather.js';
+import { capture } from '../js/wild-checkpoint.js';
+import { wildRecord } from '../js/wild-goals.js';
+
+function start(quality='low',cp) {
+  const g=fixture('cockatoo',quality);
+  g.mode='story'; g.presetName=quality;
+  g.camera=new T.PerspectiveCamera(58,1.6,.02,700);
+  g.rig=new CameraRig(g.camera,g.env);
+  g.hud.tipClose=g.hud.showMarks=g.voices.leaves=g.voices.pip=g.voices.screech=()=>{};
+  g.eco.sheltered=()=>true;
+  g.animal.model=portrait(g.scene,g.animal.species);
+  wildRecord(g).story={chapter:'firstDay',flags:{held:true}};
+  if(cp)wildRecord(g).lostFeather=cp;
+  globalThis.document={body:{classList:{add(){},remove(){}}},getElementById(){return {classList:{add(){},remove(){}},focus(){}}}};
+  g.feather=new LostFeather(g,false);
+  g.animal.setMods(g.stageMods);
+  return g;
+}
+
+// Steer using only the same bearing and climb cues shown by the HUD.
+// This fixture exercises the motors at 30 Hz, not wall-clock performance.
+for(const [quality,share,far] of [['low',true,false],['high',false,true]])test(quality+' · real motor flight, delayed reply, shared perch, two birds safely home',()=>{
+  const g=start(quality),f=g.feather,a=g.animal,dt=1/30;
+  const order=[], trees=[], actor=f.actor;
+  let r,changed=false,peak=0;
+  for(let i=0;i<30*330 && !r;i++){
+    if(order.at(-1)!==f.step) {order.push(f.step);f.save();capture(g);assert.ok(validFeather(wildRecord(g).lostFeather));}
+    const p=f.point(), label=p?f.course(p).label:'', hint=f.hint();
+    const I={x:/Right /.test(label)?1:/Left /.test(label)?-1:0,
+      y:label.includes('Climb')?1:label.includes('Descend')?-1:0,flap:label.includes('Climb')};
+    if(hint.startsWith('Share'))f.action(share?'land':'call');
+    else if(hint.startsWith('Lead') || hint.startsWith('Tap Call'))f.action('call');
+    else if(hint.startsWith('Tap Look'))f.action('sense');
+    else if(hint.startsWith('Tap Perch')){trees.push(f.landing().tree);f.action('land');}
+    else if(hint.startsWith('Hold Take off')){if(!f.action('primary-down'))a.act('takeoff');I.flap=true;}
+    if(f.step==='shelter' && far && a.state==='fly' && !changed){changed=true;f.action('sense');}
+    g.t+=dt;
+    a.update(dt,I,{assist:true});a.animate(dt,false);a.events.length=0;
+    f.update(dt);peak=Math.max(peak,f.storm);
+    r=g.story.update(dt)==='done';
+  }
+  assert.ok(r,JSON.stringify([order,f.step,f.hint(),a.state,f.timer,actor.actor.state,f.paired,trees]));
+  assert.deepEqual(order,['play','explore','shelter','feather','answer','reunite','leadHome']);
+  assert.equal(f.far,far);assert.equal(f.shared,share);
+  assert.ok(f.looked && f.heard && f.greeted && f.confirmed && f.invited);
+  assert.ok(actor.settled && actor.paired && f.on(f.home));assert.ok(peak>.6);
+  assert.equal(trees.length,3);
+  f.finish();f.dispose();
+  assert.equal(wildRecord(g).lostFeather,undefined);
+  assert.deepEqual(wildRecord(g).story,{chapter:'firstDay',flags:{held:true}});
+});
+test('Checkpoints are story-local and reject stale greetings, tree IDs and another partner',()=>{
+  const g=start(),f=g.feather; f.save();
+  const cp=wildRecord(g).lostFeather;
+  assert.ok(validFeather(cp));
+  for(const x of [{partner:'old'},{v:2},{owner:'flyingfox'},{trees:[1,2]},{step:'leadHome',shared:true}])
+    assert.equal(!!validFeather({...cp,...x}),false);
+  const again=start('high',{...cp,step:'feather',shared:false,far:true});
+  assert.equal(again.feather.step,'feather');assert.ok(again.feather.on(again.feather.alternate));
+  assert.equal(again.feather.reply,0);assert.equal(again.feather.heard,false);
+  const old=again.feather.home;
+  again.eco.closed.add(old.tree);again.feather.update(1/30);
+  assert.notEqual(again.feather.home.tree,old.tree);
+  again.feather.dispose();f.dispose();
+});

@@ -57,6 +57,12 @@ export class Voices {
       g.gain.setValueAtTime(0.0001, t + i * 0.07); g.gain.exponentialRampToValueAtTime(0.035 * vol, t + i * 0.07 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.07 + 0.09);
       let out = g; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; } o.connect(g); out.connect(b); o.start(t + i * 0.07); o.stop(t + i * 0.07 + 0.12); }
   }
+  pip(pan,vol) {
+    for(const when of [.29,.62]) {
+      this.burst({f:1380,q:4,dur:.065,sweep:.55,pan,when,vol:.23*vol,bus:'calls'});
+    }
+    this.burst({f:2640,q:12,dur:.23,sweep:.67,pan,when:.88,vol:.21*vol,bus:'calls'});
+  }
   // Two clipped chirrups followed by a longer, descending rasp.
   // A story cue, deliberately distinct from the random camp chatter.
   kin(pan,vol,young=false) {
