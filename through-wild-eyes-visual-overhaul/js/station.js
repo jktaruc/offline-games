@@ -135,6 +135,20 @@ export function mountStation(ui, query) {
   home.id='stHome';home.innerHTML=badge+'<span><b>Play at home</b><br>'+HOME.slice(8)+'</span>';
   summary.querySelector('.box').appendChild(home);
 
+  // A queued launch may run after the browser's gesture window has closed.
+  // Only a real, unmuted visitor interaction may resume the existing context.
+  function wakeSound(event) {
+    if (!event.isTrusted || !ui.started || access.mute || resetting || document.hidden) return;
+    const ctx=game()?.amb?.ctx;
+    if (ctx && ['suspended','interrupted'].includes(ctx.state)) ctx.resume().catch(()=>{});
+  }
+  for (const key of ['pointerup','keydown','change']) addEventListener(key,wakeSound,true);
+  function silence() {
+    const amb=game()?.amb, gain=amb?.master?.gain;
+    if (!gain || !amb.ctx) return;
+    gain.cancelScheduledValues(amb.ctx.currentTime);
+    gain.setValueAtTime(0,amb.ctx.currentTime);
+  }
   function apply() {
     document.body.classList.toggle('still',access.reduced);
     document.documentElement.style.setProperty('--ts',({normal:1,large:1.15,larger:1.3})[access.textSize]);
@@ -145,7 +159,7 @@ export function mountStation(ui, query) {
     s.audio.master=access.mute?0:.8;
     g.rig.reduced=g.env.reducedMotion=access.reduced;
     document.body.classList.toggle('lefty',access.lefty);
-    if (g.started) { g.applyAudio();g.applyTextSize(); }
+    if (g.started) { g.applyAudio();g.applyTextSize();if(access.mute)silence(); }
   }
   function release() {
     window.RoninMobileInput?.active?.release('station');
@@ -187,6 +201,7 @@ export function mountStation(ui, query) {
     clock.resume(now());
     document.activeElement?.blur();
     enter(choices[id][0]);
+    if(access.mute)silence();
   }
 
   function activity() {
@@ -256,7 +271,7 @@ export function mountStation(ui, query) {
       try {history.replaceState(history.state,'',stationURL(location.href,el.value));}catch{}
     } else if(el.dataset.setting) {
       access[el.dataset.setting]=el.type==='checkbox'?el.checked:el.value;
-      changed=true;apply();
+      changed=true;apply();wakeSound(e);
     }
     activity();
   });
