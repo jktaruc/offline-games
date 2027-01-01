@@ -486,6 +486,9 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
   // band of coverts on the atlas, from the belly to the scapular edge.
   // Only the loose trailing edge of each covert lifts. Two offsets
   // stored at build time carry the movement down the folded wing.
+  // First surface in the batch is the left wing. Keep its sampling density
+  // beside the shape so the bill can follow a real, moving row of coverts.
+  const foldRows=companion ? 12 : 31, foldCols=companion ? 12 : 22;
   const tips=[[],[]];
   function foldedGrid(rows,cols,tint,kind,sample,band=-1) {
     if(companion)return grid(closed,rows,cols,tint,kind,sample);
@@ -528,7 +531,7 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
         1.01 + 0.13 * v - 0.1 * t,
       ];
     }
-    foldedGrid(31, 22, 0xf7f4ed, .4375, foldedSurface);
+    foldedGrid(foldRows, foldCols, 0xf7f4ed, .4375, foldedSurface);
     // Stagger the rows on the actual folded wing. Taper the exposed
     // tips behind their neighbours and bury each leading edge.
     if (!companion) for (let row=0; row<4; row++) {
@@ -725,7 +728,7 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
     palm.set(x,-.021*(1-.48*handle),0).applyQuaternion(toes.quaternion).add(toes.position)
       .applyQuaternion(leg.quaternion).add(leg.position)
       .applyQuaternion(feet.quaternion).add(feet.position);
-    bite.set(0,-.045,-.061).applyQuaternion(head.quaternion);
+    bite.set(0,-.045,-.061).multiply(head.scale).applyQuaternion(head.quaternion);
     // Let the nut meet the bill at the top of the reach. Following the
     // foot all the way to the perch would drive the skull into the breast.
     const meeting=T.MathUtils.smoothstep(handle,.74,1);
@@ -733,8 +736,23 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
     bite.copy(palm).sub(head.position);
     // The nut is carried by the toes for the entire lift. Interpolating
     // from the bill would leave it unsupported between the two sockets.
-    food.position.copy(bite.applyQuaternion(inverse.copy(head.quaternion).invert()));
+    food.position.copy(bite.applyQuaternion(inverse.copy(head.quaternion).invert())).divide(head.scale);
     return T.MathUtils.smoothstep(handle,.12,.34);
+  }
+  const feather=new T.Vector3(), nextFeather=new T.Vector3();
+  function preen(weight,stroke,release) {
+    // Sweep from scapula towards the tips. Work in the animal's own frame,
+    // including the slight breathing motion of the wing and the juvenile bill.
+    const row=(.195+.079*stroke)*foldRows;
+    const i=Math.floor(row)*(foldCols+1);
+    mantle.getVertexPosition(i,feather);
+    mantle.getVertexPosition(i+foldCols+1,nextFeather);
+    feather.lerp(nextFeather,row%1).multiply(mantle.scale).multiply(closed.scale);
+    feather.x-=.003+.006*release;
+    feather.applyQuaternion(body.quaternion).add(body.position);
+    bite.set(0,young ? -.049 : -.0561,young ? -.0553 : -.0582)
+      .multiply(head.scale).applyQuaternion(head.quaternion);
+    head.position.lerp(feather.sub(bite),weight);
   }
   const jaw=head.getObjectByName('Lower mandible');
   const local = new Wingbeat('cockatoo', young);
@@ -776,7 +794,7 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
       // Keep the grip, blink, crest and left/right phase curves intact.
       spring = 4 * a * air * thrust,
       heave = air * thrust * sin(stroke),
-      cycle = (t + .24*sin(t*.71)) % 7,
+      cycle = (t + .24*sin(t*.71) + (companion && !film ? offset : 0)) % 7,
       frame = cycle * 30,
       [reach, lift, nod] = pipIdle(frame);
     const calm=rest && !grounded && !film && !state.reduced;
@@ -932,8 +950,9 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
         leg.position.x+=hold*(.013*cos(heading)+.118*sin(heading)) + x*(1-cos(h));
         leg.position.z+=hold*(.013*sin(heading)-.118*cos(heading)) - x*sin(h);
         leg.position.y+=hold*(.165+.003*sin(17*t))+.053*hold*(1-hold);
-        leg.rotation.x+=hold*1.93;
-        toes.rotation.x+=hold*(.57+.09*sin(t*9));
+        const turn=state.reduced ? 0 : .5+.5*sin(5*t+.6*sin(3*t));
+        leg.rotation.x+=hold*(1.93-.054*turn);
+        toes.rotation.x+=hold*(.57+.145*turn+.045*sin(t*9));
       }
       const wrap=Math.max(.48,Math.min(1.08,(contact?.radius||.036)/.036));
       toes.scale.set(1,grounded ? (bend ? 1 : .32) : wrap*(1-.39*pull),grounded ? 1 : Math.sqrt(wrap)*(1-.55*pull));
@@ -988,13 +1007,23 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
     const draw=f.groom*f.groom;
     head.rotation.y+=.52*f.yaw+1.97*f.groom;
     head.position.x-=.055*f.groom;
-    const nibble=.5+.5*sin(13*t+.86*sin(4.2*t));
+    const brushTime=film ? t : t+.19*offset;
+    const comb=f.groom ? 5.2*brushTime+.62*sin(4.1*brushTime) : 0;
+    const sweepFeather=comb ? .5-.5*cos(comb) : 0;
+    const nibble=f.groom ? .5+.5*sin(13*brushTime+.86*sin(4.2*brushTime)) : 0;
+    const contactWeight=T.MathUtils.smoothstep(f.groom,.52,.96)*a;
+    const release=!contactWeight || state.reduced ? 0 : Math.max(0,-sin(comb))*nibble;
+    head.rotation.y+=.24*draw*sweepFeather;
     head.position.z+=draw*(.046+.007*sin(t*6)+.003*(1-nibble));
     head.rotation.z+=.275*f.groom;
     head.rotation.x-=f.groom*(.29+.061*(2*nibble-1));
     head.position.y-=.026*draw;
+    // Brace the seed before cracking. A closed beak follows the raised foot
+    // until the rim enters the gape, then the free toes rotate the capsule.
+    const cracked=T.MathUtils.smoothstep(handle,.78,.98);
+    const squeeze=state.feed ? .5+.5*sin(19*t+.52*sin(5*t)) : 0;
     jaw.rotation.x = -.29*voice - .096*f.groom*nibble
-      - (.09+.105*handle)*(state.feed||0)*(.52+.48*sin(19*t));
+      - (state.feed||0)*(grasp ? .196*cracked*squeeze : .09*squeeze);
     if (state.brace && rest && !grounded && !state.feed && !handle) {
       const {weight,target}=state.brace;
       head.rotation.y*=1-weight;
@@ -1026,6 +1055,16 @@ export function cockatoo(scene, young = false, companion = false, fine = !compan
     const stretch = .55 * f.stretch;
     const opening = Math.max(air, stretch, loading*.65, ripple*.14);
     coverts(closed,opening,f.groom*(1-2*nibble)+f.stretch+ripple+shoulder+a*(.46*ruffle-.31*wet));
+    if(contactWeight>0 && closed.visible) {
+      // Let the upper and lower feather rows spring back in sequence, leaving
+      // the roots planted. Replay already records both relative channels.
+      if(!companion && !state.reduced) {
+        const flick=contactWeight*(1-wet);
+        mantle.morphTargetInfluences[0]=Math.max(shoulder,flick*(.54-.46*cos(comb)));
+        mantle.morphTargetInfluences[1]=Math.max(trail,flick*(.48-.4*cos(comb-.89)));
+      }
+      preen(contactWeight,sweepFeather,release);
+    }
     tail.rotation.x+=.035*trail;
     head.rotation.x -= .31 * f.resting;
     head.rotation.y += 1.57 * f.resting;

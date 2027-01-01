@@ -10,7 +10,7 @@ const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
 // Blend contact regimes separately from the power envelope. The mesh
 // deformer consumes this same short vector during Guided Tour replay.
 let instance = 0;
-export function foxMotion(root, spine, head, young, expression, bend) {
+export function foxMotion(root, spine, head, young, expression, bend, wristPoint) {
   let seed = 8663 * ++instance;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const offset = rand() * 2.3;
@@ -48,6 +48,8 @@ export function foxMotion(root, spine, head, young, expression, bend) {
   const web=state.web=new Float32Array(12);
   let habit='', started=-10, nextHabit=4.8+rand()*3.7, greeting=-5;
   let stretch=0, scratch=0, lick=0, yawn=0;
+  const wrist=head.position.clone(), tip=head.position.clone();
+  const turn=head.quaternion.clone(), curl=head.rotation.clone();
   let claws=null;
   function apply(frame,profile=null) {
     claws=profile;
@@ -173,6 +175,11 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     attention = damp(attention, hang && !s.social ? look : 0, 4, dt);
     meal = damp(meal, min(1, s.chew || 0), 8, dt);
     const nibble = 0.5 + 0.5 * sin(t * 19);
+    // A long pass along the wrist, a pause and a return lick. This local
+    // clock keeps the partners in a grooming exchange out of unison.
+    const wash=groom*suspended*(1-wrapped)*(1-meal);
+    const comb=wash ? cleanTime*12.4+.48*sin(cleanTime*5.7)+offset : 0;
+    const lap=!wash ? 0 : s.reduced ? .64 : (.5+.5*sin(comb))**1.75;
     // Alternate the supporting foot during a pause. Both feet are
     // available again before a sidestep, alarm, dive or meal.
     const stationary = !s.step && hang && (!grip?.trace || lastGrip === grip);
@@ -209,13 +216,11 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     slope = damp(slope, grip ? max(-0.74, min(0.74, grip.slope||0)) : 0, 16, dt);
     heading = damp(heading, grip?.heading||0, 14, dt);
     radius = damp(radius, grip ? min(0.045, max(0.012, grip.radius||.02)) : 0.02, 14, dt);
-    // Snap the last fraction of a millimetre before the silent-vertex
-    // threshold so a replay rebuilds the exact resting membrane.
-    if(grip && hang){
-      const angle=max(-.74,min(.74,grip.slope||0));
-      const r=min(.045,max(.012,grip.radius||.02));
-      if(Math.abs(slope-angle)<.0001)slope=angle;
-      if(Math.abs(radius-r)<.0001)radius=r;
+    // Once the claws carry the load, sample the actual tangent and bark
+    // radius. Easing them after contact slid the upper foot through the wood.
+    if(grip && hang && suspended===1){
+      slope=max(-.74,min(.74,grip.slope||0));
+      radius=min(.045,max(.012,grip.radius||.02));
     }
     // Keep the feet fixed. Head and rib cage move at the other end of the chain.
     const lateral=(grip?.depth||0)*suspended;
@@ -282,7 +287,9 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     const cool = warm * (.52+.41*sin(t*10.1+offset)+.07*sin(t*20.2));
     const settle = max(0, 1-catchAge/.46);
     const opening = max(cool, .65*smooth(settle), .65*smooth(approach));
-    state[10] = opening > .001 && !s.chew && !walking ? 1+opening : groom * (0.28 + 0.72 * reach * (1 - tuck)) - present * (0.91 + 0.09 * nibble);
+    // Keep the full gesture envelope on the existing replay channel.
+    const cleanReach=wash*(.28+.72*reach*(1-tuck));
+    state[10] = opening > .001 && !s.chew && !walking ? 1+opening : cleanReach - present * (0.91 + 0.09 * nibble);
     // A roost cannot flare. The negative range carries the wing wrap in replays.
     state[11] = air * (s.flare || 0) - suspended * wrapped;
     state[12] = air * min(1, max(0, -pitch) + .56*wing.rush);
@@ -298,7 +305,7 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     listening = damp(listening, cue, Math.abs(cue)>Math.abs(listening) ? 24 : 13, dt);
     if(Math.abs(listening)<.001) listening=0;
     state[14] = listening * (1-wrapped) * (1-groom);
-    state[15] = min(1, (.31 + .56*nibble)*meal + .44*groom*nibble + vocal);
+    state[15] = min(1, (.31 + .56*nibble)*meal + .54*wash*lap + vocal);
     state[13] *= 1-.17*present*(1-nibble)**2;
     state[16] = breath;
     state[17] = min(1, (s.wind || 0) * 0.18 + air * 0.68) * (0.58 + 0.42 * sin(t * 9 + beat));
@@ -308,11 +315,23 @@ export function foxMotion(root, spine, head, young, expression, bend) {
     web[9]=scratch>.0001?scratch*(.90+.1*sin(21*t)):0;
     // The tongue shifts the pulp a quarter cycle ahead of jaw closure.
     // Its excursion and the existing wrist cup recover the bite on replay.
-    web[10]=max(lick*(.49+.49*sin(12*t)),groom*.68*max(0,sin(18*t)),meal*(.18+.18*cos(19*t)));
+    web[10]=max(lick*(.49+.49*sin(12*t)),wash*lap,meal*(.18+.18*cos(19*t)));
     web[11]=air*min(1,(s.wind||0)*.18)*sin(38*t+offset);
     state[15]=max(state[15],yawn,.64*web[10]);
     state[13]*=1-.76*yawn;
     apply(state,clawProfile(grip,s.step));
+    if(wash>.12 && state[10]>0 && state[10]<=1 && wristPoint) {
+      // Work in thorax coordinates. Turn round the inverted shoulder
+      // before bringing the tongue to the wrist, keeping the jaw clear
+      // on the return. Tour frames already capture the final skull pose.
+      const w=smooth(min(1,(wash-.12)/.8));
+      const sweep=s.reduced ? 0 : sin(comb-.91);
+      turn.setFromEuler(curl.set(-2.07-.06*sweep,0,-1.12+.05*sweep,'ZXY'));
+      head.quaternion.slerp(turn,w);
+      wristPoint(wrist,.664+.025*sweep);
+      tip.set(.002,-.02616,-.079).multiply(head.scale).applyQuaternion(turn);
+      head.position.lerp(wrist.sub(tip),w);
+    }
     return beat;
   }
   return { pose, respiration: () => state[16], captureClaws: () => claws, captureBend: () => Object.assign(state.slice(),{web:web.slice()}), showBend: apply };

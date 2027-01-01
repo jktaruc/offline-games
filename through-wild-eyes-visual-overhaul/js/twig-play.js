@@ -194,7 +194,10 @@ export class TwigPlay {
       this.invert(t);
       return;
     }
-    const tug=!quiet && !inspect && !shared ? pulse(t,1.36,1.7,2.95,3.27)*sin(t*10.7) : 0;
+    // One short pull, a pause under tension, then a longer counter-pull.
+    // Both mouths follow the same moving ends throughout the exchange.
+    const tug=quiet || inspect || shared ? 0 :
+      pulse(t,1.36,1.62,1.74,2.03)-pulse(t,1.88,2.24,2.49,2.86)+.56*pulse(t,2.71,2.95,3,3.27);
     const meet=ease(t,.59,1.61);
     const raise=ease(t,0,.71);
     const pass=inspect?0:ease(t,2.82,3.78);
@@ -247,11 +250,15 @@ export class TwigPlay {
         leaf.rotation.set(.58*sin(dt*11),3*dt,x*(this.rotation*x+sin(dt*9)));
       }
     }
-    const follow=pulse(t,fall,5,5.43,6.31);
-    if(follow)for(const bird of [a,b]){
-      const head=bird.model.head;
-      head.rotation.x-=follow*(quiet ? .42 : .93);
-      head.rotation.y+=x*follow*(quiet?0:.3*sin(10*(t-fall)));
+    if(t>fall)for(let i=0;i<2;i++){
+      // The last bird holding the twig looks down first. Its partner
+      // notices the slower loose leaf a moment later.
+      const tracksLeaf=inspect ? i===0 : i===1;
+      const age=t-fall-(tracksLeaf ? .19 : 0);
+      const follow=pulse(age,0,.49,tracksLeaf ? 1.09 : .88,tracksLeaf ? 1.74 : 1.61);
+      const head=(i ? b : a).model.head;
+      head.rotation.x-=follow*(quiet ? .42 : tracksLeaf ? .79 : .96);
+      head.rotation.y+=x*follow*(quiet ? 0 : tracksLeaf ? .27*sin(10*age) : .1*cos(4*age));
       head.position.y-=.041*follow;
       head.position.z-=.028*follow;
     }

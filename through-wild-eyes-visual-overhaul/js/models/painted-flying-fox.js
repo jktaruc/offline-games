@@ -369,6 +369,7 @@ function foxWing(kit, spine, s, companion, fine) {
   const motion=new Float32Array(7);
   const crease=new Float32Array(count);
   const knuckle = new Float32Array(count), palm = new Float32Array(count);
+  const foldLead=new Float32Array(count);
   for (let j=0; j<count; j++) {
     const u=data[10*j+8], t=data[10*j+9];
     const rib=Math.abs(sin(4*PI*u));
@@ -396,6 +397,9 @@ function foxWing(kit, spine, s, companion, fine) {
     // coordinates so a taut rib cannot slide across a billowing web.
     knuckle[j] = sin(PI*u) * (max(0,t-.32) + .76*max(0,t-.68));
     palm[j] = Math.exp(-((u-.74)**2)*28) * (1-t)**2 * min(1,u*3,(1-u)*5);
+    // Lead with the elbow, then sweep the hooked hand around the ribs.
+    // Give the overlapping hand a shorter path. Zero at the ankle seam.
+    foldLead[j]=(.102-.22*u+.023*s)*span*(1-data[10*j+6]);
   }
   const previous = new Float32Array(13).fill(NaN);
   const foldAnchor = sample(0, 1);
@@ -486,7 +490,10 @@ function foxWing(kit, spine, s, companion, fine) {
       roost ? shift : 0,
       roost ? max(0, s*raised) : 0,
     );
-    const groomSide = ((s === -1 ? max(0,groom) : 0) + fan * (s === 1 ? .9 : 1)) * (1-walk);
+    // During grooming the wrist can only open as far as the muzzle
+    // reaches. Leave full fanning and the other forearm independent.
+    const clean=s<0 ? max(0,groom) : 0;
+    const groomSide = (clean*(.56-.23*clean) + fan * (s === 1 ? .9 : 1)) * (1-walk);
     const cup = max(0, -groom) * (1 - walk);
     const ax = ankle.x - s * (0.041 + (foldAnchor[3] - 0.041) * close);
     const ay = ankle.y - (0.011 + 0.02 * cy + 0.006 * cx) * (1 - close) - foldAnchor[4] * close;
@@ -530,17 +537,25 @@ function foxWing(kit, spine, s, companion, fine) {
         + peel * (0.084 + 0.018 * t) + cradle * .018 - scratch*palm[j]*(.028+.003*thumbTip) - hold * (.031 + .006*s + .026*thumbTip);
       const fy = data[i + 4] - .069*wrapEdge - wrist * (plant * walk - max(0, -s * lift) * 0.023) - 0.021 * peel - .038 * cradle + scratch*palm[j]*(.017+.003*thumbTip) - (.024+.021*thumbTip)*hold;
       const fz = data[i + 5] - .075*wrapEdge - 0.042 * peel - .044 * cradle - scratch*palm[j]*(.058+.003*thumbTip) + (.012 - .036*thumbTip)*hold - wrist * s * offset;
+      const curl=close+arc*foldLead[j];
       attr.setXYZ(
         j,
-        s * (x + (fx - x) * close + arc * wrist * .056) + foot * ax,
-        y + (fy - y) * close + arc * wrist * .038 + foot * ay,
-        z + (fz - z) * close + arc * u * u * .115 + foot * az,
+        s * (x + (fx - x) * curl + arc * wrist * .056) + foot * ax,
+        y + (fy - y) * curl + arc * wrist * .038 + foot * ay,
+        z + (fz - z) * curl + arc * u * u * .115 + foot * az,
       );
     }
     attr.needsUpdate = true;
     g.computeVertexNormals();
   }
-  return { flex, joints };
+  const next=new T.Vector3();
+  function wristPoint(out,along) {
+    // The actual leading edge, independent of the chosen mesh resolution.
+    const row=rows*along, i=Math.floor(row)*(cols+1);
+    return out.fromBufferAttribute(attr,i)
+      .lerp(next.fromBufferAttribute(attr,i+cols+1),row%1);
+  }
+  return { flex, joints, wristPoint };
 }
 // Airborne companions share the player's silhouette, coat and membrane motion.
 // Fewer surface samples and no individual hairs. Retain toes for shared roosts.
@@ -622,7 +637,7 @@ export function flyingFox(scene, young = false, companion = false, fine = !compa
     // Companions use the shared coat without a player exposure.
     if (model.exposure) model.exposure.moonRim.value = 1 - state[4];
     for (const wing of wings) wing.flex(state, claws);
-  });
+  },wings[0].wristPoint);
   const model = {
     root,
     head,

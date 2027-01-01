@@ -136,18 +136,25 @@ function nurse(adult,pup,t,sway,twitch,alert,reply) {
     wash=T.MathUtils.lerp(wash,reply.meet,w);
     twitch=T.MathUtils.lerp(twitch,reply.ear,w);
   }
-  const stroke=(.5+.5*sin(9.6*t)*(reply?.quiet ? 1-reply.weight : 1))*wash;
+  // A pup nestles into the lap just after each brush, rather than
+  // oscillating in phase with its mother. Keep the grip on her chest.
+  const rhythm=9.6*t+.47*sin(t*3.6);
+  const motion=reply?.quiet ? 1-reply.weight : 1;
+  const stroke=(.5+.5*sin(rhythm)*motion)*wash;
+  const nuzzle=(.5+.5*sin(rhythm-1.13)*motion)*wash;
   adult.hang(t,sway,(.65*(1-fold)+.12)*(1-alert),.56*fold+.26*(alert+scan),-1.73-.54*wash+.11*stroke+.14*mother,
     -.36-.22*wash+.09*sin(t*1.7)+.41*mother-.74*scan,.24+.71*wash,.5*stroke+.8*mother,.86*stroke,twitch,0);
   // Follow the pup as it turns. At full extension the tip of the
   // tongue just brushes the down at the base of its cheek.
   adult.head.position.y-=.006*stroke;
   adult.head.position.z+=.006*stroke;
-  pup.root.position.set(-.021,-.09,.033-.006*wash);
+  pup.root.position.set(-.021,-.033+.006*wash,-.015)
+    .applyQuaternion(adult.spine.quaternion).add(adult.spine.position).applyQuaternion(adult.root.quaternion);
   pup.root.scale.setScalar(.43);
-  pup.root.rotation.x=-.44+.03*sin(t*2.7)+.12*peep;
-  pup.hang(t+.66,-.04+.04*sin(1.5*t),.01,.26,-1.29+.14*sin(1.33*t),-.67+.23*cos(2*t)+.36*peep,
-    .06,.09+.13*sin(9*t)+.73*peep,0,.47*twitch-.65*peep,.65*wash+.31*scan);
+  pup.root.rotation.x=-.44+.03*sin(t*2.7)+.12*peep+.034*nuzzle;
+  pup.hang(t+.66,sway-.04+.04*sin(1.5*t),.01,.26+.22*fold,-1.29+.14*sin(1.33*t)-.084*nuzzle,
+    -.67+.23*cos(2*t)+.36*peep+.14*nuzzle,.06,.09+.08*sin(9*t)+.73*peep,
+    0,.47*twitch-.65*peep+.22*nuzzle,.56*wash+.29*nuzzle+.19*scan);
 }
 
 export function makeNursery(g,grip) {
@@ -164,6 +171,14 @@ export function makeNursery(g,grip) {
     nurse(adult,pup,t,sway,sin(2.6*t)*(.48+.41*cos(t*.61)),alert,cue && nurseryReply(cue,g.rig?.reduced));
   }
   return {root,pose};
+}
+
+// The wet belly is about 50 mm below the thorax. Curl in as the
+// tongue extends, pause between short bouts, then raise the chin.
+export function wetFurLap(t,reduced) {
+  const cycle=t%1.89;
+  const strokes=windowAt(cycle,.08,.27,1.27,1.59);
+  return reduced ? .55 : strokes*(.5+.5*cos(11*t+.54*sin(3.4*t)));
 }
 
 export function makeFilmBats(g) {
@@ -245,9 +260,10 @@ export function makeFilmBats(g) {
       distance=.73;
       width=.52;
     } else if(drink) {
-      const curl=windowAt(t,0,1.65,7.85,9.76), lap=curl*(.5+.5*cos(11*t));
-      adult.hang(t,sway,.28*curl,0,-1.43-1.11*curl+.18*lap,.28*sin(t*1.72),
+      const curl=windowAt(t,0,1.65,7.85,9.76), lap=curl*wetFurLap(t,!motion);
+      adult.hang(t,sway,.28*curl,0,-1.43-.99*curl-.24*lap,.28*sin(t*1.72),
         .98*curl,.62*lap,lap,twitch,0);
+      // The last drops cling until the final lick.
       drops.scale.setScalar(max(.01,1-ease(t,2,8)));
       aim.set(0,-.235,.051);
       azimuth=.86;

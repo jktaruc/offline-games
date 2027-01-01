@@ -307,8 +307,6 @@ export function makeFilmBirds(g) {
       const draw=.5+.5*sin(5.2*t+.62*sin(4.1*t));
       bird.pose(t,false,{groom,lift:groom*(.31+.075*draw)*ease(t,8.5,10.6)});
       other.pose(t+1.4,false);
-      head.rotation.x-=.09*groom*draw;
-      head.rotation.y+=.25*groom*draw;
       const bow=pulse(t,18.6,20.2,28.2,29.9),assist=pulse(t,19.5,20.9,27.9,29.2);
       head.rotation.x-=.86*bow;
       head.position.x+=.014*bow;

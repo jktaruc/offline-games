@@ -233,7 +233,10 @@ export function attachPup(scene,mother,makeModel) {
   const m=makeModel(), root=m.root, chest=mother.model.spine;
   root.scale.setScalar(.42); mother.model.root.add(root);
   const tuck=new THREE.Euler(), local=new THREE.Quaternion();
-  let suspended=+(mother.state==='hang');
+  let suspended=+(mother.state==='hang'), heard=-10;
+  // A carried newborn holds on through the whole flight. Suppress the
+  // independent adult scratching, one-foot and wing-stretch routines.
+  const cuddle={listen:0,groom:0,stretch:0,resting:0};
   return {m,
     update(dt,t) {
       const sway=.012*Math.sin(3.7*t)+.008*Math.sin(6.1*t);
@@ -250,8 +253,15 @@ export function attachPup(scene,mother,makeModel) {
         root.position.set(0,-.05-.13*suspended,.02+.01*suspended);
         root.rotation.set(Math.PI*suspended,0,sway);
       }
+      if(mother.call>.6 && t-heard>1.45)heard=t;
+      const quiet=mother.env?.reducedMotion, resting=mother.state==='hang';
+      const answer=resting && !quiet ? Math.sin(Math.PI*THREE.MathUtils.clamp((t-heard-.18)/.74,0,1))**2 : 0;
+      cuddle.listen=-.81*answer;
+      // Open the wrap enough to free the ear briefly at peak attention.
+      cuddle.resting=(resting ? mother.dayRoost ? .85 : .32 : .91)*Math.max(0,1-1.8*answer);
       m.pose({dt,time:t,mode:'hang',flapping:false,spread:0,flip:0,roll:0,pitch:0,
-        first:false,dayRoost:mother.dayRoost,look:.13*Math.sin(t*2)});
+        first:false,dayRoost:mother.dayRoost,social:cuddle,reduced:quiet,
+        look:resting ? -.48*answer+(quiet ? 0 : .085*Math.sin(t*2)) : 0});
     },
     dispose(){root.removeFromParent();}
   };
