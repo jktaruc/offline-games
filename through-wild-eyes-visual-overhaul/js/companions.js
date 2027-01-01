@@ -1,9 +1,9 @@
-import {stopSocial} from './wild-temper.js?v=39153a235b';
-import {clearGesture,sideOf} from './ronin-wildlife/family-motion.js?v=39153a235b';
-import { familyPortrait } from './portrait.js?v=39153a235b';
-import { Company } from './wild-company.js?v=39153a235b';
-import { manual } from './wild-family.js?v=39153a235b';
-import { nestling } from './ronin-wildlife/small-animals.js?v=39153a235b';
+import {stopSocial} from './wild-temper.js?v=a417ee993f';
+import {clearGesture,sideOf} from './ronin-wildlife/family-motion.js?v=a417ee993f';
+import { familyPortrait } from './portrait.js?v=a417ee993f';
+import { Company } from './wild-company.js?v=a417ee993f';
+import { manual } from './wild-family.js?v=a417ee993f';
+import { nestling } from './ronin-wildlife/small-animals.js?v=a417ee993f';
 // Companions and life events used by Life Story chapters. AI animals here use the same Animal controller and
 // movement components as the player; only the decision-making differs.
 //   Leader   a parent cockatoo that waits for you, then moves on through a list of stops (branch or ground)
@@ -14,7 +14,7 @@ import { nestling } from './ronin-wildlife/small-animals.js?v=39153a235b';
 //   RingRun  a short agility course of rings between trees
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { makePerson, animatePerson } from '../../parramatta-park-v3/js/player.js';
-import { Animal, TREE_H, CROWN_R } from './movement.js?v=39153a235b';
+import { Animal, TREE_H, CROWN_R } from './movement.js?v=a417ee993f';
 
 const V = THREE.Vector3;
 const I0 = () => ({ x: 0, y: 0, flap: false, ascend: false, descend: false, lookX: 0, lookY: 0, zoom: 1 });

@@ -2,8 +2,8 @@
 // One physical clock drives the flight, the ballistic spray and the wake.
 // Slow it as the fur meets the water. Replaying a frame needs no history.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from './models/painted-flying-fox.js?v=39153a235b';
-import { wildlifeMesh } from './models/coat.js?v=39153a235b';
+import { flyingFox } from './models/painted-flying-fox.js?v=a417ee993f';
+import { wildlifeMesh } from './models/coat.js?v=a417ee993f';
 
 const { abs, sin, cos, min, max, PI } = Math;
 const { lerp, smoothstep } = T.MathUtils;
