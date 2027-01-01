@@ -112,7 +112,7 @@ export class CameraRig {
     if (barkView) {
       const clear = (bird || fox) && this.mode !== 'first' && this.mode !== 'aerial';
       const height = bird ? .18 : st === 'hang' ? -.195 : st === 'ground' ? .1 : -.19 * (a.flip || 0);
-      barkView.set(height, clear ? (st === 'fly' ? .44 : .26) : 0);
+      barkView.set(height, clear ? (st === 'fly' ? .44 : a.nightPair ? .45 : .26) : 0);
     }
     // Blending is for one subject. Carrying the previous chase position into
     // a different habitat also makes the stem query span the whole park.
@@ -183,6 +183,9 @@ export class CameraRig {
     // Phase 9: after landing or taking off, ease the framing for 0.7 s instead of jumping to the new distance, height and heading
     if (this.wasRest !== undefined && resting !== this.wasRest && this.pos) this.easeT = 0.7; this.wasRest = resting; this.easeT = Math.max(0, (this.easeT || 0) - dt); const easing = this.easeT > 0;
     let fovT = this.mode === 'first' ? sp.fov + firstPerson[a.species.id][0] : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' && !this.reduced ? Math.min(10, a.speed * 0.5) : 0);
+    const pairShot=a.nightPair && this.mode==='third' && !this.reduced && !this.manualView &&
+      !I.looking && !I.lookX && !I.lookY && this.zoom===1;
+    if(pairShot) fovT=(cam.aspect<1?60:38)+14*(a.nightPull||0);
     if(this.gallery)fovT+=this.gallery*Math.max(0,(cam.aspect<1?85:76)-fovT);
     if (this.nectarView > .001) {
       const framing = Math.max(34, 2 * Math.atan(.22 / cam.aspect) * 180 / Math.PI);
@@ -266,7 +269,7 @@ export class CameraRig {
       const dx=a.familyView.x-a.pos.x,dz=a.familyView.z-a.pos.z;
       const gap=Math.atan2(dx,dz)-yaw;
       const axis=.5*Math.atan2(Math.sin(2*gap),Math.cos(2*gap));
-      this.visitAngle=(axis<0?-1:1)*Math.max(0,.78-Math.abs(axis));
+      this.visitAngle=(axis<0?-1:1)*Math.max(0,(pairShot?1.26:.78)-Math.abs(axis));
     } else if (!checkPerch || !this.sharing || a.familyView) this.visitAngle=0;
     if(this.visitAngle)yaw-=this.visitAngle*this.sharing;
     if (this.mode !== 'first' || this.lastEye !== a) this.eyeOffset = null;
@@ -318,7 +321,7 @@ export class CameraRig {
         (a.species.size?.span || 1) / (1.52 * tan))) : sp.dist;
       const near = follow && !(this.sharing > .001) ? (bird ? 1.18 : 1.1) : sp.near;
       const base = resting ? near : st === 'approach' ? distance + (near - distance) * a.flare : distance;
-      const dT = shareDistance + base * framing * (this.mode === 'photo' ? 1.2 : 1) * (1 + 0.6 * this.wk);
+      const dT = (pairShot ? (a.nightPull||0)*4 : 0) + shareDistance + base * framing * (this.mode === 'photo' ? 1.2 : 1) * (1 + 0.6 * this.wk);
       const p = this.pitch + (st === 'fly' ? -a.pitch * 0.35 : 0), hT = resting ? 0 : sp.height * 0.4;
       const k = damp(easing ? (follow && !resting ? 8 : 3) : 30, dt); this.dSm = this.dSm === undefined || !this.pos ? dT : this.dSm + (dT - this.dSm) * k; this.hSm = this.hSm === undefined || !this.pos ? hT : this.hSm + (hT - this.hSm) * k; const d = this.dSm;
       want = new V(focus.x + Math.sin(yaw) * Math.cos(p) * d, focus.y + Math.sin(p) * d + this.hSm, focus.z + Math.cos(yaw) * Math.cos(p) * d);

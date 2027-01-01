@@ -23,6 +23,7 @@ import { flightTarget } from './wild-landing.js?v=a4b838f27d';
 import { chapterMemory, carryFamily } from './wild-family.js?v=a4b838f27d';
 import { capture, chapterIndex, checkpointFor, restore } from './wild-checkpoint.js?v=a4b838f27d';
 import { supported, wildRecord } from './wild-goals.js?v=a4b838f27d';
+import { NightJourney } from './night.js?v=a4b838f27d';
 import { Dusk, nectarBranch } from './dusk.js?v=a4b838f27d';
 import { portrait, companionFox, prepareSkins } from './portrait.js?v=a4b838f27d';
 import { canopy } from './light.js?v=a4b838f27d';
@@ -282,6 +283,7 @@ export class Game {
     if (this.story && ['story','life'].includes(this.mode)) this.persist();
     this.tour?.dispose(); this.tour = null;
     if (this.autopilot?.on) this.setAutopilot(false);
+    this.night?.dispose(); this.night=null;
     this.dusk = null;
     this.hud.tipClose();
     // Phase 8 runs (career, daily, journey) pick their own species: switch first, without restarting the mode
@@ -297,7 +299,7 @@ export class Game {
     this.mode = m; this._skimT = 0; this.story = null; this.storyDef = null; this.lab.stop(); $('summary').classList.remove('on');
     this.dyn.reset(); this.kit.reset(); this.stageMods = {}; this.dropCatch();
     if (m === 'tour') { this.tour = new DayTour(this); this.setAutopilot(true); }
-    if (m === 'river') this.dusk = new Dusk(this);
+    if (m === 'river') { this.dusk = new Dusk(this); this.night=new NightJourney(this,this.dusk); }
     if (m === 'lab' && a.species.flight.none) { this.hud.toast(`The Flight Lab is for flyers. A climbing course for the ${a.species.name.toLowerCase()} comes in a later update.`, 4000); m = this.mode = 'free'; }
     if (m === 'lab') { this.lab.start(a); this.hud.toast('Flight Lab: fly through the six rings, then land on the beacon tree'); }
     if (m === 'life' && !LIFE[sp]) { this.hud.toast(`Life Story for the ${a.species.name.toLowerCase()} comes in a later update. Try its story instead.`, 4000); m = this.mode = 'free'; }
@@ -442,7 +444,7 @@ export class Game {
       this.applyMods();
     }
   }
-  unlock(id, quiet) { const C = this.save.codex ||= []; if (!NOTES[id] || C.includes(id)) return; C.push(id); if (!quiet) this.hud.toast(`New field note: ${NOTES[id].title}`, 2600); }
+  unlock(id, quiet) { const C = this.save.codex ||= []; if (!NOTES[id] || C.includes(id)) return; C.push(id); if (!quiet && !this.dusk) this.hud.toast(`New field note: ${NOTES[id].title}`, 2600); }
   // record something that happened: chapter counters, skills, notes
   mark(name, n = 1) { const f = this.story?.flags; if (f) f.count[name] = (f.count[name] || 0) + n; if (this.run) this.run.count[name] = (this.run.count[name] || 0) + n; }
   applyModeRules() {
@@ -539,6 +541,10 @@ export class Game {
 
   /* ------------------------------------------------ input actions */
   onAction(a, d) {
+    if(this.night && this.night.ending!==null) {
+      if(a==='escape' && !this.night.over) this.night.skip();
+      return;
+    }
     if (!this.started) return;
     if (this.lens?.active && !this._apAct) {
       if(a==='escape' && this.lens.signals?.expanded){ this.lens.signals.hide(); return; }
@@ -785,16 +791,18 @@ export class Game {
     if (this.kit.hollows) { const h = this.kit.revealHollows(80 * (this.skill?.sense || 1)); pts.unshift(...h); }
     this.instincts?.sense();
     const noticed=this.park?.sense();
-    this.hud.showMarks(noticed||this.park?.immersive?[]:pts.slice(0, 14), 7);
+    this.hud.showMarks(this.dusk||noticed||this.park?.immersive?[]:pts.slice(0, 14), 7);
     this.wildSenseT=this.t;
     if (this.story) this.story.flags.sensed = true;
     if (this.animal.species.id === 'possum') { if (pts.some(p => p.kind === 'hollow')) this.unlock('pm_hollows'); if (pts.some(p => p.label?.startsWith('Scent'))) this.unlock('pm_territory'); }
     const T = this.save.tutorials, k = this.animal.species.id + ':sense';
-    if (noticed) this.hud.toast(noticed,2200);
+    if(this.dusk) this.night.scent=7;
+    else if (noticed) this.hud.toast(noticed,2200);
     else if (!T[k]) { T[k] = true; this.hud.toast(S.note, 5000); } else if(!this.park?.immersive) this.hud.toast(pts.length ? `${S.name}: ${pts.filter(p => p.kind !== 'threat' && p.kind !== 'flock').length} food or water spots` : `${S.name}: nothing nearby`, 1800);
     this.voices.burst({ f: 2400, q: 4, dur: 0.15, vol: 0.03 });
   }
   call() {
+    if(this.night?.call()) return;
     // Share changes immediately to Part in Free Roam. Ignore a second tap
     // belonging to the same gesture, even if the route just completed.
     const company=this.pair.company;
@@ -955,6 +963,11 @@ export class Game {
 
   /* ------------------------------------------------ loop */
   advance(dt) {
+    if(this.night && this.night.ending!==null) {
+      this.night.finalFrame(dt);
+      this.input.consume();
+      return;
+    }
     const tour=this.tour;
     if (tour?.replay) {
       if (!this.paused) tour.play(dt);
@@ -1206,6 +1219,7 @@ export class Game {
     if (this.flock.mode === 'roost' && c.scale && c.h > c.sunrise + 0.5 && c.h < c.sunrise + 2) this.flock.mode = 'wander';
     // the animal
     a.lookYaw = this.rig.mode === 'third' ? this.rig.yawOff : 0;
+    this.dusk?.recover();
     this.dusk?.drive(I);
     this.sky?.before(dt);
     this._I = I; a.update(dt, I, { assist: S.assist, meters: this.needs.on, regen: this.needs.regenFactor });
@@ -1253,6 +1267,7 @@ export class Game {
     }
     if(!a.familyView)a.familyView=this.park?.portrait()||null;
     const stroke = a.animate(dt, this.rig.mode === 'first');
+    this.night?.update(dt);
     if (a.flapping && (a.state === 'fly' || a.state === 'approach' || a.state === 'ground') && Math.sign(stroke) !== Math.sign(this._stroke || 0) && stroke < 0) this.voices.wing(a.species.id, 1);
     this._stroke = stroke;
     for (const e of a.events) this.onEvent(e, st0); a.events.length = 0;
@@ -1456,7 +1471,7 @@ export class Game {
         if (!junk) this.hud.toast(FOOD[n.kind].label, 1400); if (n.kind === 'lawn') { this.unlock(k === 'duck' ? 'dk_land' : 'sc_diet'); this.unlock('habitat_lawn'); } if (n.kind === 'gumnut') this.unlock('sc_diet'); if (n.kind === 'weed') { this.unlock('dk_dabble'); this.discovery.observe('dabble'); }
         // The young animal's bite cannot complete its parent's pollen route.
         if (n.kind === 'blossom' && !pupil) { if (f) f.fedBlossom++;
-          if (this.lastBlossomTree !== null && this.lastBlossomTree !== n.tree) { rec.stats.pollinated++; if (f) f.pollinated++; this.discovery.observe('pollinate'); this.hud.toast('Pollinated! You carried pollen from one gum to another.', 3000); this.unlock('ff_pollinate'); }
+          if (this.lastBlossomTree !== null && this.lastBlossomTree !== n.tree) { rec.stats.pollinated++; if (f) f.pollinated++; this.discovery.observe('pollinate'); if(!this.dusk) this.hud.toast('Pollinated! You carried pollen from one gum to another.', 3000); this.unlock('ff_pollinate'); }
           this.lastBlossomTree = n.tree; if (this.story) this.story.lastBlossomTree = n.tree; } }
       if(soloMeal)pupil.fed(n);
       const learned=supported(k) && forage(this,n,pupil?'solo':'meals',null,!disturbance(this,n));
@@ -1497,9 +1512,12 @@ export class Game {
     if (this.dusk) {
       const km = ((a.dist - this.dusk.startDistance) / 1000).toFixed(2);
       this.dusk=null; this.objTarget=null;
-      $('sumBody').innerHTML='<h2>Back among the colony</h2><p>Pollen caught in your fur at the first gum. At the next tree, you brushed it onto another flower. That flower may now grow into a gumnut.</p><p>'+km+' km · '+mins+' min · '+f.blossomTrees.size+' flowering trees</p>';
+      const path=this.night.kin.wide?'You flew wide of the colony.':'You followed the colony around the bend.';
+      const greeting=this.night.kin.returned?'Among a hundred voices, you knew hers.':'She opens one wing. You know that greeting.';
+      $('sumBody').innerHTML='<small>A Night to Remember · River of Blossom</small><h2>Back among the colony</h2><p>'+greeting+'</p><p>'+path+' Pollen from your first gum brushed onto a flower at the next.</p><p>'+km+' km · '+mins+' min · '+f.blossomTrees.size+' flowering trees</p>';
       $('summary').classList.add('on'); this.persist(); $('sumAgain').textContent='Fly again';
       $('sumAgain').onclick=()=>this.setMode('river');
+      this.night.finish();
       return;
     }
     $('sumBody').innerHTML = ok

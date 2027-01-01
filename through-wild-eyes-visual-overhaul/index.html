@@ -255,7 +255,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#081b23">
 <link rel="icon" href="data:,">
-<title>Through Wild Eyes · Visual Overhaul Preview</title>
+<title>Through Wild Eyes · Parramatta at dusk</title>
 <meta name="description" content="See a familiar park through wild eyes: fly it as a sulphur-crested cockatoo or a grey-headed flying-fox. A Ronin Lab wildlife game.">
 <style>
 :root{--acc:#ffd389;--ink:#f4f5ef;--panel:rgba(9,27,36,.86);--line:#bcdbd737;--sand:#fff1cf;--mint:#a5ecd0;
@@ -675,6 +675,39 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 #obj.opt{border-color:#c2ead98a}
 #objHead{color:var(--mint)}
 #obj.river{width:308px}
+body.nightFlight #fps{display:none}
+@media (orientation:portrait) and (max-width:560px) {
+ body.nightFlight #topR{display:grid;grid-template-columns:repeat(3,44px);gap:4px}
+ body.nightFlight #topR>.tb{display:contents}
+ body.nightFlight #topR .sb{width:100%;padding-inline:1px}
+ body.nightFlight #mapWrap{grid-column:1;grid-row:2;padding:0;justify-self:center}
+ body.nightFlight #mini{width:44px;height:44px}
+ body.nightFlight #status,body.nightFlight #obj.river{max-width:calc(100vw - 170px)}
+}
+@media (orientation:portrait) and (max-width:560px) and (max-height:685px){
+ body.nightFlight:not(.lefty) #prompt{left:10px;transform:none;bottom:160px;max-width:42vw}
+ body.nightFlight.lefty #prompt{left:auto;right:10px;transform:none;bottom:160px;max-width:42vw}
+}
+@media (orientation:landscape) and (max-height:500px){
+  body.nightFlight #status{display:none}
+  body.nightFlight #obj.river{left:max(8px,env(safe-area-inset-left));max-width:min(34vw,280px);padding:5px 8px}
+  body.nightFlight #objHead{font-size:calc(11px * var(--ts,1))}
+  body.nightFlight #objText{font-size:calc(12px * var(--ts,1))}
+  body.nightFlight #objNav{line-height:1.1;margin-top:2px}
+  body.nightFlight #toast{max-width:min(52vw,335px)}
+}
+#kinSignal{font-size:calc(12px * var(--ts,1));color:#ffd498;line-height:1.5}
+#kinSignal i{display:inline-block;font-style:normal;margin-right:.45em}
+#kinSignal b{display:inline-block;width:5px;height:5px;background:currentColor;border-radius:5px;margin:0 3px 2px 0}
+#kinSignal b:last-of-type{width:15px}
+#kinSignal[data-beat="1"] b:nth-of-type(n+2),#kinSignal[data-beat="2"] b:last-of-type{opacity:.25}
+.nightEnd :is(#status,#obj,#topR,#prompt,#acts,#stickBase,#marker,#marks,#toast,#fps,#caption){display:none!important}
+.nightEnd #summary{background:linear-gradient(#07152144,#0c1b27aa)}
+.nightEnd #summary .box{max-width:410px;text-align:center;border-top:2px solid var(--gold);background:#0c242cfa}
+.nightEnd #summary small{color:var(--sand);letter-spacing:.06em}
+.nightEnd #summary.reunion{background:none;backdrop-filter:none;place-items:end}
+.nightEnd #summary.reunion .box{display:none}
+#nightSkip{margin:max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-right));background:#071924cc}
 #obj.river #objArrow{transition:none}
 /* Keep the feeding muzzle visible when the portrait camera eases back.
    Stack Sniff above Call in the same thumb zone on either handed layout. */
@@ -749,7 +782,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
       </div>
       <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flights with the flock</span></button>
       <button class="pick" id="ldBat"><b>Grey-headed flying-fox</b><span>Dusk at the riverside camp</span></button>
-      <button class="pick" id="ldRiver"><small><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-moon"/></svg>Flying-fox adventure · 3–5 min</small><b>River of Blossom</b><span>Carry pollen downriver and fly home at dusk.</span></button>
+      <button class="pick" id="ldRiver"><small><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-moon"/></svg>Flying fox · River of Blossom</small><b>A Night to Remember</b><span>Follow blossom downriver. Find your mother’s call on the way home. · 5 min</span></button>
       <button class="pick" id="ldDuck"><b>Pacific black duck</b><span>Morning on the river</span></button>
       <button class="pick" id="ldIbis"><b>Australian white ibis</b><span>Lawns, shallows and picnics</span></button>
       <button class="pick" id="ldPossum"><b>Common brushtail possum</b><span>A night in the branches</span></button>
@@ -769,7 +802,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
   <div id="place"></div>
   <div id="needs" hidden></div>
 </div>
-<div id="obj" class="panel" hidden><div id="objHead"></div><div id="objText"></div><div id="objNav"><span id="objArrow">▲</span><span id="objDist"></span></div></div>
+<div id="obj" class="panel" hidden><div id="objHead"></div><div id="objText"></div><div id="kinSignal" hidden><i>▲</i><b></b><b></b><b></b> Mum’s call</div><div id="objNav"><span id="objArrow">▲</span><span id="objDist"></span></div></div>
 <div id="topR">
   <div class="panel" id="mapWrap"><canvas id="mini" aria-label="Minimap"></canvas></div>
   <div class="tb"><button class="sb panel" id="bCam" aria-label="Change camera"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-frame"/></svg>Cam</button><button class="sb panel" id="bPhoto" aria-label="Photo mode"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-camera"/></svg>Photo</button><button class="sb panel" id="bMenu" aria-label="Menu"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-menu"/></svg>Menu</button></div>
@@ -857,7 +890,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
   <div id="modeChoices">
     <button class="btn" data-mode="free" id="mFree">Free Roam</button>
     <button class="btn" data-mode="tour" id="mTour">Guided Tour<small>Wildlife documentary · 6 min</small></button>
-    <button class="btn" data-mode="river" id="mRiver">River of Blossom</button>
+    <button class="btn" data-mode="river" id="mRiver">A Night to Remember · River of Blossom</button>
     <button class="btn" data-mode="survival" id="mSurv">Survival</button>
     <button class="btn" data-mode="story" id="mStory">Story</button>
     <button class="btn" data-mode="life" id="mLife">Life Story</button>
@@ -871,7 +904,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
   <details class="small" id="modeNote">
     <summary>About the modes</summary>
     <p>In Free Roam, tap Wildlife while resting for a live close-up. Next changes the subject and Back returns to your animal. Guided Tour follows the life of a cockatoo flock by day or a flying-fox colony by night. Scenic Journey follows a quiet route with the controls tucked away.</p>
-    <p>Choose River of Blossom for a dusk pollination flight. Story is a 5–10 minute outing. Life Story follows five chapters from young animal to parent. In Survival, keep up with your needs as time passes.</p>
+    <p>Choose A Night to Remember for your first solo flight down the River of Blossom. Story is a 5–10 minute outing. Life Story follows five chapters from young animal to parent. In Survival, keep up with your needs as time passes.</p>
     <p>Practise in Flight Lab, earn medals in Wildlife Career or try a new Daily Challenge each day. Records stay on this device.</p>
     <p>Discover places, plants and wildlife for your journal in Discovery. Choose your own world settings in Sandbox.</p>
   </details>
@@ -924,7 +957,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
   </div>
 </div></div>
 <div class="sheet" id="modeSheet"><div class="box panel"><div id="modeBody"></div><div class="row"><button class="btn" id="modeBack">Back</button></div></div></div>
-<div class="sheet" id="summary"><div class="box panel"><div id="sumBody"></div><div class="row"><button class="btn pri" id="sumAgain">Play again</button><button class="btn" id="sumFree">Free Roam</button></div></div></div>
+<div class="sheet" id="summary"><button class="btn" id="nightSkip" hidden>Skip reunion</button><div class="box panel"><div id="sumBody"></div><div class="row"><button class="btn pri" id="sumAgain">Play again</button><button class="btn" id="sumFree">Free Roam</button></div></div></div>
 <div class="sheet" id="labEnd"><div class="box panel"><div id="labEndBody"></div><div class="row"><button class="btn pri" id="labAgain">Fly again</button><button class="btn" id="labFree">Free Roam</button></div></div></div>
 <div id="glLost"><div style="text-align:center"><h2>The graphics context was lost</h2><p>Your device paused 3D graphics. Your animal's position was saved.</p><button class="btn pri" onclick="location.reload()">Reload</button></div></div>
 <div id="fallback"></div>

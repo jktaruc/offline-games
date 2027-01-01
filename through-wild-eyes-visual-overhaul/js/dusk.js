@@ -26,7 +26,7 @@ export class Dusk {
     g.feeding = null;
     g.needs.set('off');
     g.clock.set(g.clock.sunset - 0.18, 0);
-    g.stageMods = { cruise: 2.13, climb: 1.65, turn: 1.15 };
+    g.stageMods = { size: .88, cruise: 2.13, climb: 1.65, turn: 1.15 };
     g.rig.set('third');
     g.rig.pos = null;
     g.rig.pitch = 0.09;
@@ -42,6 +42,8 @@ export class Dusk {
             .sort((a, b) => b.height - a.height)[0],
       )
       .filter(Boolean);
+    this.blooms=blooms;
+    this.nodes=new Map(g.res.nodes.filter(n=>n.kind==='blossom').map(n=>[n.tree,n]));
     const closest = (p, exclude) =>
       blooms
         .filter((s) => !exclude || range(s.bottom, exclude.bottom) > 64)
@@ -53,10 +55,10 @@ export class Dusk {
     const steps = [
       {
         id: 'leave',
-        text: 'Steer with the stick or arrow keys. Guide is optional.',
+        text: 'Your first flight. Answer Mum with Call or R, or let go.',
         check: () => a.state === 'fly',
       },
-      { id: 'scent', text: 'Find flowering gums by scent.', check: (f) => f.sensed },
+      { id: 'scent', text: 'Follow the scent. Steer with the stick or arrows.', check: (f) => f.sensed },
       {
         id: 'nectar',
         text: 'Fly to the blossom. Hang, then feed.',
@@ -72,7 +74,7 @@ export class Dusk {
       },
       {
         id: 'bend',
-        text: 'Tree pollinated! Follow the river past the bridges.',
+        text: 'Pollen delivered. Follow the group or swing wide.',
         check: () => this.pass(outbound),
       },
       {
@@ -86,7 +88,7 @@ export class Dusk {
       },
       {
         id: 'home',
-        text: 'Turn back upriver. Follow the calls to camp.',
+        text: 'Turn upriver. Try Call or R for Mum’s reply.',
         check: () => {
           if (range(a.pos, CAMP) < CAMP.r && a.state === 'hang') return true;
           this.pass(this.back);
@@ -99,7 +101,7 @@ export class Dusk {
     ];
     this.outbound = outbound;
     this.city = city;
-    g.storyDef = { id: 'dusk', title: 'River of Blossom', scale: 0, steps };
+    g.storyDef = { id: 'dusk', title: 'A Night to Remember', scale: 0, steps };
     g.story = new Story(g, g.storyDef);
     g.storyT0 = g.t;
     for (const step of steps) step.target = () => this.point();
@@ -120,6 +122,22 @@ export class Dusk {
   }
   get step() {
     return this.g.story?.step?.id;
+  }
+  // A stripped or fenced gum is never credited. Retain the first
+  // meal while picking the nearest remaining branch for the second.
+  recover() {
+    const key=this.step==='nectar'?'first':this.step==='carry'?'second':null;
+    if(!key || this.g.animal.feedT>0) return;
+    const {g}=this;
+    const available=s=>{
+      const node=this.nodes.get(s.tree);
+      return node?.uses>0 && !node.dormant && !g.branches.closed?.has(s.tree) &&
+        s.tree!==g.lastBlossomTree;
+    };
+    if(available(this[key])) return;
+    const choices=this.blooms.filter(available);
+    if(!choices.length) return;
+    this[key]=choices.reduce((a,b)=>range(a.bottom,g.animal.pos)<range(b.bottom,g.animal.pos)?a:b);
   }
   get site() {
     if (this.step === 'nectar') return this.first;
@@ -157,6 +175,11 @@ export class Dusk {
     const s = this.site,
       a = this.g.animal;
     if (s && s.bottom.distanceTo(a.pos) < 55) return s;
+    if(this.step==='home' && !this.assist && a.state==='fly' && range(a.pos,CAMP)<CAMP.r) {
+      if(this.otherGrip && this.otherGrip.bottom.distanceTo(a.pos)<40) return this.otherGrip;
+      const grip=this.g.branches.nearest(a.pos,a.yaw,35,'bottom',.019);
+      if(grip && range(grip.bottom,CAMP)<CAMP.r) return this.otherGrip=grip;
+    }
     return null;
   }
   toggle() {
@@ -189,12 +212,14 @@ export class Dusk {
       if (this.step === 'nectar') return 'Feed on the flowers to collect pollen.';
       if (this.step === 'carry') return 'Feed again to pollinate this gum.';
     }
+    if (this.step === 'bend' && this.outbound.length===7) return 'The others vanish behind the trees. Stay over water.';
+    if (this.step === 'bend' && this.wide && this.outbound.length>7) return 'Just you and the sunset. Follow the river.';
     if (this.step === 'bend' && this.outbound.length < 11)
       return this.outbound[0]?.text || story.step.text;
     if (this.step === 'home') {
       if (this.site) return 'Hang from a branch at camp.';
-      if (this.back.length <= 2) return 'Listen for the colony among the gums.';
-      if (this.back.length <= 5) return 'Follow the river back to the park.';
+      if (this.back.length <= 2) return 'Look for Mum among the gums. Call or R.';
+      if (this.back.length <= 5) return 'Fly upriver. Call or R for Mum’s reply.';
     }
     return story.step.text;
   }

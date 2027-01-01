@@ -57,6 +57,14 @@ export class Voices {
       g.gain.setValueAtTime(0.0001, t + i * 0.07); g.gain.exponentialRampToValueAtTime(0.035 * vol, t + i * 0.07 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.07 + 0.09);
       let out = g; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; } o.connect(g); out.connect(b); o.start(t + i * 0.07); o.stop(t + i * 0.07 + 0.12); }
   }
+  // Two clipped chirrups followed by a longer, descending rasp.
+  // A story cue, deliberately distinct from the random camp chatter.
+  kin(pan,vol,young=false) {
+    for(const [when,f,dur,sweep] of [[0,3480,.108,.62],[.15,3920,.112,.64],[.43,3610,.32,.41]]) {
+      this.burst({f:f*(young?1.14:1),q:16,vol:.38*vol,pan,when,dur,sweep,bus:'calls'});
+      this.burst({f:f*.53,q:5,vol:.064*vol,pan,when,dur,sweep,bus:'calls'});
+    }
+  }
   grip() { this.burst({ f: 1800, q: 3, dur: 0.06, vol: 0.05 }); this.burst({ f: 500, q: 1, dur: 0.18, vol: 0.04, when: 0.03 }); }
   leaves() { this.burst({ f: 3000, q: 0.5, dur: 0.35, vol: 0.035, type: 'highpass' }); }
   step(species) { this.burst({ f: species === 'cockatoo' ? 1200 : species === 'duck' ? 500 : species === 'ibis' ? 420 : species === 'kookaburra' ? 950 : 700, q: 2, dur: 0.05, vol: 0.025 }); }
