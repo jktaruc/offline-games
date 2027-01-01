@@ -6,8 +6,18 @@ export class WaterFX {
   constructor(scene, level, max = 48) {
     this.level = level; this.t = 0;
     // rings: a thin white annulus that grows and fades (opacity is carried in the instance colour's brightness)
-    const ring = new THREE.RingGeometry(0.86, 1, 32); ring.rotateX(-Math.PI / 2);
-    const rm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.24, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
+    // Break the glint around the crest and taper it towards the trough.
+    // Additive colour acts as a coverage ramp with no extra map or pass.
+    const ring = new THREE.RingGeometry(.928, 1, 32);
+    const crest=[];
+    for (let i=0;i<ring.attributes.position.count;i++) {
+      const a=(i%33)*Math.PI/16;
+      const k=(i<33 ? .04 : 1)*(.64+.27*Math.cos(2*a)+.09*Math.sin(7*a));
+      crest.push(.84*k,.96*k,k);
+    }
+    ring.setAttribute('color', new THREE.Float32BufferAttribute(crest,3));
+    ring.rotateX(-Math.PI / 2);
+    const rm = new THREE.MeshBasicMaterial({ vertexColors:true, color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
     this.rings = new THREE.InstancedMesh(ring, rm, max); this.rings.frustumCulled = false; this.rings.count = 0; this.rings.renderOrder = 1; scene.add(this.rings);
     this.rl = Array.from({ length: max }, () => ({ on: false, x: 0, z: 0, age: 0, life: 1, r0: 0.1, r1: 0.6 }));
     // spray: small droplets thrown up and falling back
@@ -39,19 +49,38 @@ export class WaterFX {
     for (const R of this.rl) { if (!R.on) continue; R.age += dt; const k = R.age / R.life; if (k >= 1) { R.on = false; continue; }
       const r = R.r0 + (R.r1 - R.r0) * (1 - (1 - k) * (1 - k)); s.set(r, 1, r); this.v.set(R.x, this.level + 0.015, R.z); m.compose(this.v, q.identity(), s);
       this.rings.setMatrixAt(n, m); c.setScalar((1 - k) * (1 - k)); this.rings.setColorAt(n, c); n++; }
-    this.rings.count = n; this.rings.instanceMatrix.needsUpdate = true; if (this.rings.instanceColor) this.rings.instanceColor.needsUpdate = true;
+    this.rings.count = n;
+    if (n) this.rings.instanceMatrix.needsUpdate = this.rings.instanceColor.needsUpdate = true;
     let d = 0;
     for (const D of this.dl) { if (!D.on) continue; D.age += dt; D.v.y -= 9.8 * dt; D.p.addScaledVector(D.v, dt); if (D.p.y < this.level) { D.on = false; continue; }
       s.setScalar(1); m.compose(D.p, q.identity(), s); this.spray.setMatrixAt(d++, m); }
-    this.spray.count = d; this.spray.instanceMatrix.needsUpdate = true;
+    this.spray.count = d; if (d) this.spray.instanceMatrix.needsUpdate = true;
   }
 }
 
 // Phase 9: a few leaves knocked loose when a bird lands in a crown; they flutter down and fade. One instanced mesh.
 export class LeafFX {
   constructor(scene, max = 36) {
-    const g = new THREE.PlaneGeometry(0.05, 0.022); g.translate(0.012, 0, 0);
-    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x7d8f64, roughness: 0.9, side: THREE.DoubleSide }), max);
+    // A curled, tapering blade follows a short petiole. Unequal halves
+    // catch a moving highlight as the released leaf tumbles.
+    const g = new THREE.BufferGeometry(), xyz=[], colours=[], index=[];
+    for (let i=0;i<=5;i++) {
+      const t=i/5, span=Math.sin(t*Math.PI);
+      const w=.009*span*(1.25-.63*t), x=.093*t-.032;
+      for (const side of [-1,1]) {
+        xyz.push(x, .011*span+side*w, .006*span+.007*t*t+side*w*(1.2*t-.44));
+        const k=side<0 ? .68 : 1.13;
+        colours.push(k*(.77+.37*t),k,k*(.7+.32*t));
+      }
+      const j=2*i;
+      if (i>1) index.push(j-2,j-1,j);
+      if (i>0 && i<5) index.push(j,j-1,j+1);
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(xyz,3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colours,3));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x8a9b68, vertexColors:true, roughness: 0.83, side: THREE.DoubleSide }), max);
     this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.castShadow = false; scene.add(this.mesh);
     this.L = Array.from({ length: max }, () => ({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), age: 0, life: 2, spin: 0, ph: 0 }));
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.s = new THREE.Vector3();

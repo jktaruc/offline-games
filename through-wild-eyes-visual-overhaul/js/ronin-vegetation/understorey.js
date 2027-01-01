@@ -90,6 +90,17 @@ function litter(ctx) {
     ctx.lineTo(x,y);
     ctx.stroke();
   }
+  // Split seed capsules among the curled leaves, baked into the litter
+  // patch so they cast a contact shadow even with shadow maps off.
+  for (let j=0;j<5;j++) {
+    const x=216+j*22+11*Math.sin(4*j), y=318+27*Math.cos(2*j);
+    for (const [dx,dy,r,c] of [[4,5,12,'#412817'],[0,0,11,'#c5a07b'],[1,-2,7,'#5b3826'],[2,0,4,'#322018']]) {
+      ctx.beginPath();
+      ctx.arc(x+dx,y+dy,r,0,Math.PI*2);
+      ctx.fillStyle=c;
+      ctx.fill();
+    }
+  }
   // Narrow strips of peeling bark with irregular ends.
   for (let j = 0; j < 3; j++) {
     ctx.save();
@@ -248,20 +259,28 @@ export function roots(T, scene, trees, field, profile, bark) {
             const r = random(Math.floor(tree.x * 411 + tree.z * 107)),
               w = SPECIES[tree.t].radius * tree.s;
             const n = profile.simple ? 3 : tree.t === 2 ? 9 : 6;
+            let junction,heading;
             for (let k = 0; k < n; k++) {
+              // Use every third tube as a fork. Both branches sample the
+              // bank at each bend, and the ends taper into the ground.
+              const fork=!profile.simple && k%3===2 && junction;
               const path = [],
-                a = k * 2.4 + r() * 0.57,
-                len = w * (2.5 + 1.6 * r());
+                a = fork ? heading+.48+r()*.61 : k*2.4+r()*.57,
+                len = w * (fork ? 1.4+1.1*r() : 2.9+1.7*r()),
+                rise = w * (fork ? .18 : 1);
+              const x0=fork ? junction[0] : tree.x, z0=fork ? junction[2] : tree.z;
               for (let i = 0; i <= 5; i++) {
                 const t = i / 5,
                   ang = a + r() * 0.24;
-                const u = tree.x + Math.sin(ang) * len * t,
-                  v = tree.z + Math.cos(ang) * len * t;
+                const u = x0 + Math.sin(ang) * len * t,
+                  v = z0 + Math.cos(ang) * len * t;
                 const y = field.height(u, v);
                 if (!Number.isFinite(y) || y < field.water) break;
-                path.push([u, y + w * (0.96 * (1 - t) ** 6 - 0.045), v, w * (0.54 * (1 - t) ** 2 + 0.04)]);
+                const crest = rise*(.93*(1-t)**6+.054*Math.sin(4*t));
+                path.push([u, y+crest-.047*w, v, rise*(.52*(1-t)**2+.039)]);
               }
-              if (path.length >= 2) sections.push([path, 6]);
+              if (!fork) {junction=path[2];heading=a;}
+              if (path.length >= 2) sections.push([path, fork ? 4 : 6]);
             }
           }
       mesh.geometry.dispose();

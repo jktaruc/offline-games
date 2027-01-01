@@ -65,8 +65,8 @@ function gumSpray(ctx, r) {
   const shoot = (x, y, toX, toY, age) => {
     const dx = toX - x, dy = toY - y;
     const bend = (r() - .5) * 42;
-    const n = Math.round(7 + Math.hypot(dx, dy) * .067);
-    const warmth = r(), openness = .48 + r() * .38;
+    const n = Math.round(5 + Math.hypot(dx, dy) * .052);
+    const warmth = r(), openness = .39 + r() * .55;
     let px = x, py = y;
     for (let i = 0; i < n; i++) {
       const t = (i + .25 + .75 * r()) / n;
@@ -74,28 +74,29 @@ function gumSpray(ctx, r) {
       stem(ctx, px, py, u, v, 2.7 - 1.5 * t, age > .65 ? '#978151' : '#79754c');
       px = u; py = v;
       const side = i % 2 === 0 ? 1 : -1;
-      const angle = (dx + 4 * bend * (1 - 2 * t)) * .003 +
+      const angle = (dx + 4 * bend * (1 - 2 * t)) * .0026 +
         side * (.14 + r() * openness) * (1.2 - .45 * t);
       const sx = Math.sin(angle), sy = Math.cos(angle);
-      const len = Math.min(39 + 47 * r() - 9 * t,
+      const len = Math.min(43 + 51 * r() - 9 * t,
         (sx > 0 ? 498 - u : u - 14) / Math.max(.01, Math.abs(sx)),
         (501 - v) / Math.max(.01, sy));
       if (len < 18) continue;
-      const width = .068 + .088 * r();
-      const curl = .035 + .19 * r();
+      const width = .056 + .104 * r();
+      const curl = .043 + .17 * r();
       const flush = t > .73 && age > .58;
-      const hue = (flush ? 70 : 83) + warmth * 39 + r() * 15;
-      const light = 31 + age * 12 + r() * 10 + 5 * t + (flush ? 7 : 0);
-      const col = 'hsl(' + hue + ',' + (12 + r() * 16) + '%,' + light + '%)';
+      // A few bronze tips among silvery new growth and blue-green older leaves.
+      const hue = (flush ? (warmth < .28 ? 26 : 66) : 88) + warmth * 40 + r() * 18;
+      const light = 23 + age * 13 + r() * 14 + 7 * t + (flush ? 9 : 0);
+      const col = 'hsl(' + hue + ',' + (12 + r() * 14) + '%,' + light + '%)';
       leaflet(ctx, u, v, sx * len, sy * len, width * len,
         len * curl * (r() < .17 ? -side : side), col, true);
     }
   };
   // Offset the fans to leave openings between the boughs. Draw the
   // farther leaves first so the shaded and sunlit sprays interleave.
-  for (const [endX, endY, count] of [[133,203,6],[387,207,7],[224,287,8],[302,233,5]]) {
+  for (const [endX, endY, count] of [[123,221,6],[380,167,6],[240,311,8],[316,260,5]]) {
     const sweep = endX < 256 ? -1 : 1;
-    const arc = sweep * (26 + r() * 53);
+    const arc = sweep * (12 + r() * 60);
     let x = 256, y = 4;
     for (let i = 0; i < count; i++) {
       const t = (i + .6 + .4 * r()) / count;
@@ -103,7 +104,7 @@ function gumSpray(ctx, r) {
       stem(ctx, x, y, u, v, 4.7 - 2.9 * t, '#726044');
       x = u; y = v;
       const flank = i % 2 ? -1 : 1;
-      const toX = Math.min(467, Math.max(45, x + flank * (42 + 91 * r()) + sweep * 28));
+      const toX = Math.min(467, Math.max(45, x + flank * (29 + 78 * r()) + sweep * 37));
       const toY = Math.min(418 + r() * 36, y + 99 + r() * 140);
       shoot(x, y, toX, toY, r());
     }
@@ -174,10 +175,86 @@ function grain(ctx) {
       ctx.fill();
     }
   }
+  // Peeling ribbons expose a paler, smooth layer with a shadow on the
+  // lifted side. Carry the outline through the wrap seam at the base.
+  for (let i = 0; i < 43; i++) {
+    const x = 26 + r()*460, y = r()*512, w = 3 + 10*r(), h = 48 + r()*196;
+    const curl = 26*r()-13;
+    for (const v of [y-512,y]) {
+      ctx.beginPath();
+      ctx.moveTo(x,v);
+      ctx.bezierCurveTo(x+w,v+.15*h,x+curl-w*.23,v+.5*h,x+curl,v+h);
+      ctx.bezierCurveTo(x+curl-w*1.25,v+.6*h,x-w*.84,v+.2*h,x,v);
+      ctx.fillStyle = i%3 ? 'rgba(255,234,192,.39)' : 'rgba(97,52,32,.46)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(69,46,32,.43)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+  }
   for (let i = 0; i < 13500; i++) {
     ctx.fillStyle = r() < 0.5 ? 'rgba(250,235,180,.22)' : 'rgba(35,26,17,.28)';
     ctx.fillRect(r() * 512, r() * 512, r() * 2, 1 + r() * 5);
   }
+}
+
+// Refit each of the original four-corner gum sprays to the nearest twig.
+// The attachment is the top centre of the painted fork. Keep the free ends
+// spread through the crown and twist them to catch light from either side.
+// Work once per template, without changing the shared GLB or the number of
+// vertices, triangles, materials or draws per tree.
+export function fitGumSprays(T, leaves, bark) {
+  const wood=bark?.attributes.position, uv=leaves?.attributes.uv, indices=leaves?.index;
+  if (!wood || !uv || !indices || !leaves.attributes.normal || indices.count%6) return;
+  const tree=new Map(), size=1.8;
+  const cell=x=>Math.floor(x/size);
+  const key=(x,y,z)=>x+128*(y+128*z);
+  for (let i=0;i<wood.count;i++) {
+    const p=new T.Vector3().fromBufferAttribute(wood,i);
+    const k=key(cell(p.x),cell(p.y),cell(p.z));
+    if (!tree.has(k)) tree.set(k,[]);
+    tree.get(k).push(p);
+  }
+  const out=leaves.clone(), {position,normal}=out.attributes;
+  const corners=new Int32Array(4), a=new T.Vector3(), b=new T.Vector3(), top=new T.Vector3();
+  const shift=new T.Vector3(), face=new T.Vector3(), across=new T.Vector3();
+  const r=random(8291);
+  for (let i=0;i<indices.count;i+=6) {
+    // The packed GLBs do not guarantee contiguous or ordered vertices.
+    corners.fill(-1);
+    for (let j=i;j<i+6;j++) {
+      const k=indices.getX(j);
+      corners[(uv.getY(k)>.5?2:0)+(uv.getX(k)>.5?1:0)]=k;
+    }
+    if (corners.includes(-1)) return;
+    a.fromBufferAttribute(position,corners[2]);
+    b.fromBufferAttribute(position,corners[3]);
+    top.lerpVectors(a,b,.5);
+    across.subVectors(b,a);
+    face.fromBufferAttribute(normal,corners[2]);
+    const x=cell(top.x),y=cell(top.y),z=cell(top.z);
+    let best=size*size;
+    shift.set(0,0,0);
+    for (let u=x-1;u<=x+1;u++) for (let v=y-1;v<=y+1;v++) for (let w=z-1;w<=z+1;w++) {
+      const bin=tree.get(key(u,v,w));
+      if (!bin) continue;
+      for (const p of bin) {
+        const d2=top.distanceToSquared(p);
+        if (d2<best) {best=d2;shift.subVectors(p,top);}
+      }
+    }
+    const twist=(r()<.5?-1:1)*(.13+.14*r())*across.length();
+    const taper=.03+.14*r(), sweep=.17*(r()-.5);
+    for (let j=0;j<4;j++) {
+      const k=corners[j], side=j%2?1:-1;
+      a.fromBufferAttribute(position,k);
+      if (j>=2) a.add(shift).addScaledVector(across,-side*taper);
+      else a.addScaledVector(shift,.31).addScaledVector(face,side*twist).addScaledVector(across,sweep);
+      position.setXYZ(k,a.x,a.y,a.z);
+    }
+  }
+  out.computeBoundingSphere();
+  return out;
 }
 
 // One local load contributes to its own tree. Use the same distance
@@ -195,8 +272,8 @@ function bough(suffix, foliage) {
       transformed.y+=${stem}.z*amount;
       swayWeight=min(swayWeight,smoothstep(.35,2.25,dist2));
       ${foliage ? `
-      transformed.y-=amount*${stem}.w*(.012+.057*uv.y);
-      transformed.xz+=normal.xz*(amount*${stem}.w*.045*uv.y);` : ''}
+      transformed.y-=amount*${stem}.w*(.069-.057*uv.y);
+      transformed.xz+=normal.xz*(amount*${stem}.w*.045*(1.-uv.y));` : ''}
     }`;
 }
 
@@ -233,12 +310,23 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
 
   // Each mesh pair shares one material across near and middle distance.
   const cards = new Map();
-  trees.meshes.forEach(([hi], type) => {
+  trees.meshes.forEach((levels, type) => {
+    const [hi]=levels;
     const leaf = hi.leaves.material,
       trunk = hi.bark.material;
     if (!hi.cap) return;
     // Gums share a card. Instance rotation and crown variation stay independent.
     const shape = SPECIES[type].leaf;
+    if (shape==='sickle') for (const {leaves,bark} of levels) {
+      // Low starts directly on the reduced template.
+      if (profile.simple && levels.length>1 && leaves===hi.leaves) continue;
+      const original=leaves.geometry;
+      const fitted=fitGumSprays(T,original,bark.geometry);
+      if (fitted) {
+        leaves.geometry=fitted;
+        restore.push(()=>{leaves.geometry=original;fitted.dispose();});
+      }
+    }
     if (!cards.has(shape)) {
       const card = texture(T, profile.card, (c) => spray(c, shape, random(940 + type)));
       cards.set(shape, card);
@@ -295,7 +383,7 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
             float d2=dot(delta,delta);
             float swayWeight=smoothstep(.49,6.25,d2);
             ${loads}
-            vec2 drift=rvDirection*(${travel})*heightRatio*heightRatio*swayWeight*${foliage ? '.47' : '.24'};
+            vec2 drift=rvDirection*(${travel})*heightRatio*heightRatio*swayWeight*${foliage ? '(.24+.23*(1.-uv.y))' : '.24'};
             ${foliage ? `
             float variation=sin(ip.x*.74+ip.z*.5);
             // Every corner of a spray has the same original normal. Use
@@ -310,8 +398,8 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
             float pocket=smoothstep(-.4,.95,sin(patchPhase+variation+.42*glint));
             vCrown*=.8+.48*pocket;
             transformed+=normal*(glint*.057+tipWeight*(spraySeed-.5)*.22);
-            transformed.xz*=1.+.052*variation*heightRatio;
-            transformed.y+=.105*heightRatio*sin(dot(position.xz,vec2(.9,.77))+variation);
+            transformed.xz*=1.+.034*variation*heightRatio*tipWeight;
+            transformed.y+=.109*tipWeight*heightRatio*sin(dot(position.xz,vec2(.9,.77))+variation);
             float brush=1.-smoothstep(0.,1.4+rvContact.w,d2);
             drift+=delta.xz*brush*.34;` : ''}
             transformed.xz+=vec2(dot(instanceMatrix[0].xz,drift),
@@ -319,11 +407,16 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
             float hgt = 0. *`,
           );
         if (foliage) {
+          // Keep the original normal for a single stable per-spray wind
+          // seed, but light the two sides around the bend independently.
+          shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>',
+            `#include <beginnormal_vertex>
+            objectNormal=normalize(objectNormal+vec3((uv.x-.5)*.56,uv.y*.57-.18,(uv.y-.5)*.31));`);
           shader.fragmentShader = shader.fragmentShader
             .replace('#include <map_fragment>', `
               // A small positive mip bias softens subpixel stems and makes
               // the nearest foliage a little less busy behind the subject.
-              diffuseColor*=texture2D(map,vMapUv,.59);
+              diffuseColor*=texture2D(map,vMapUv,mix(.08,.56,smoothstep(2.,11.,vViewPosition.z)));
               diffuseColor.rgb*=1./max(.64,diffuseColor.a);
               // Cool the shaded sprays and warm the leaves facing the light.
               diffuseColor.rgb*=mix(vec3(.86,1.,1.32),vec3(1.23,1.,.83),clamp(vCrown-.22,0.,1.));
@@ -333,7 +426,7 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
               `
               #if NUM_DIR_LIGHTS > 0
                 float back=pow(max(0.,dot(normalize(vViewPosition),-directionalLights[0].direction)),2.);
-                outgoingLight+=diffuseColor.rgb*vec3(.92,1.,.73)*directionalLights[0].color*(.046+.139*back)*vCrown;
+                outgoingLight+=diffuseColor.rgb*vec3(.95,1.,.82)*directionalLights[0].color*(.04+.119*back)*vCrown;
               #endif
               #include <opaque_fragment>`,
             );
@@ -383,12 +476,19 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
             diffuseColor.rgb*=1.-.41*grip*grip;
             vec2 bUV=vec2(atan(vWood.x,vWood.z)*.63662,vWood.y*.48);
             vec3 grain=texture2D(rvBark,bUV).rgb;
-            vec3 scars=${profile.simple ? 'grain' : 'texture2D(rvBark,bUV*vec2(1.8,3.)+vec2(.27,.11)).rgb'};
+            // The thin, nearly horizontal perches have little height
+            // variation. Follow the authored limb UVs around each twig.
+            vec2 strip=bUV*vec2(1.8,3.);
+            #ifdef USE_MAP
+              strip=vMapUv*vec2(1.,2.23);
+            #endif
+            vec3 scars=${profile.simple ? 'grain' : 'texture2D(rvBark,strip+vec2(.27,.11)).rgb'};
             float base=1.-smoothstep(.05,2.4,vWood.y);
             diffuseColor.rgb*=mix(vec3(1.),vec3(.48,.46,.39)+grain*vec3(1.84,1.95,2.12),.64+.36*base);
             diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.395,.31),base);
             float moss=base*smoothstep(.32,.58,grain.g+scars.r*.52);
             diffuseColor.rgb=mix(diffuseColor.rgb*(.72+scars.r*.84),vec3(.086,.11,.038),moss*.72);
+            diffuseColor.rgb*=mix(vec3(1.),vec3(1.08,.94,.8),smoothstep(.12,.53,grain.r)*(.93-.64*base));
             `,
             )
             .replace(

@@ -179,7 +179,7 @@ export function groundLight(T, map, materials, profile, wind) {
         .replace(
           'col = mix(col, texture2D(tLitter',
           `
-          col *= vec3(.96,1.08,.88);
+          col *= vec3(.98,1.055,.923);
           col = mix(col, texture2D(tLitter`,
         )
         .replace(
@@ -201,8 +201,12 @@ export function groundLight(T, map, materials, profile, wind) {
           float pool=${profile.simple ? 'stems.g+.24*(patchTone-.46)' : 'texture2D(' + tex + ',localGround.yx*.019+vec2(.00023*rvTime,0.)).g'};
           float sunGap=smoothstep(.16,.32,pool);
           float wear=smoothstep(.29,.64,patchTone);
-          diffuseColor.rgb*=mix(vec3(1.),vec3(.38)+stems*2.86,meadow);
-          diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.08,.93,.8),vec3(.78,1.14,.91),wear),meadow*(1.-.55*cover));
+          // Blend from fine straw at foot height into broad, muted
+          // sweeps of dry turf and blue-green grass across the lawn.
+          float wide=smoothstep(5.,31.,vViewPosition.z);
+          vec3 grain=mix(vec3(.41)+stems*2.6,vec3(.74)+stems*1.18,wide);
+          diffuseColor.rgb*=mix(vec3(1.),grain,meadow);
+          diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.061,.986,.84),vec3(.78,1.095,1.043),wear),meadow*(1.-.55*cover));
           float fallen=(1.-turf.a)*meadow*(.72+.28*cover)*(.5+.5*sunGap);
           vec3 rust=mix(vec3(.29,.115,.037),vec3(.64,.453,.19),wear);
           diffuseColor.rgb=mix(diffuseColor.rgb,rust,fallen);

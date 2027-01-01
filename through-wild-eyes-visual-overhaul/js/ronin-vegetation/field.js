@@ -168,9 +168,12 @@ export function tile(field, p, i, j) {
     if (u > clamp((cover - 0.08) * 2.2) * (1 - 0.42 * shade)) return;
     const dry = noise(x * 0.23 + 17, z * 0.23) < 0.37 && !bank;
     const clump = bank || cover > 0.48 || v < 0.35;
-    const h = (bank ? 0.32 : clump ? 0.235 : 0.14) * (0.64 + 0.88 * v) * (0.84 + 0.48 * cover);
+    // Large swathes of sedge on damp ground, shorter patches between
+    // them. Follow the sampled cover field instead of a uniform border.
+    const stand = bank ? .24 + .39*cover*cover : clump ? .235 : .14;
+    const h = stand * (.64+.88*v) * (.84+.48*cover);
     const layer = bank ? 'sedge' : clump ? 'tussock' : 'blade';
-    items.push({ x, y, z, rot, layer, h, w: h * (0.85 + 0.35 * u), lod, shade, dry });
+    items.push({ x, y, z, rot, layer, h, w: h * (.85+.35*u), lod, shade, dry, cover });
   });
   scatter(p.herbs, 9104, (s, u, v, rot, lod) => {
     if (!s.bank && (s.shade < 0.19 || u > s.shade * 1.28 || s.cover < 0.16)) return;

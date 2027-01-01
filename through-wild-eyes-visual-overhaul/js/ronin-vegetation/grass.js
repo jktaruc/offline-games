@@ -93,16 +93,19 @@ function blades(T, kind, n, segments, low = false) {
       c = Math.cos(a);
     const short = meadow && b % 4 !== 0;
     const steps = short ? 2 : segments;
-    const len = short ? .32 + .54*r() : .75 + .52*r();
-    const arc = kind === 'sedge' ? .10 + .36*r() : (short ? .39 : .21) + .56*r();
+    // Alternate straight seed-bearing rushes with wider arching blades
+    // in the same clump. Retain both existing LOD and vertex budgets.
+    const head = kind==='sedge' && b%4===0;
+    const len = head ? 1.19+.43*r() : short ? .32+.54*r() : .75+.52*r();
+    const arc = head ? .04+.075*r() : kind === 'sedge' ? .16 + .47*r() : (short ? .39 : .21) + .56*r();
     const width = (kind === 'sedge' || low ? .037 : .03) * (.74 + .65*r()) *
       (segments === 2 ? 1.58 : 1);
     const spread = r() * (short ? .65 : kind === 'blade' ? .35 : .21);
     const hue = .64 + .48*r();
     const lean = (r()-.5)*.44;
     for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const w = width * (1 - t*t*t);
+      const t = head ? [0,.71,.86,1][i] : i / steps;
+      const w = head ? width * [.32,.27,1.1,.01][i] : width * (1-t*t*t);
       const x = spread + arc*t*t;
       const y = len*t*(1 - (.18 + .28*arc)*t*t);
       const twist = lean*t;
@@ -112,7 +115,8 @@ function blades(T, kind, n, segments, low = false) {
         const z = twist + side*w;
         pts.push(x*c - s*z, y + side*w*twist*2, x*s + c*z);
         const f = tone*hue*(1 + side*.23);
-        colors.push(f*(.72 + t*.38), f, f*(.61 + .23*t));
+        if (head && i>=2) colors.push(1.83*f,.64*f,.65*f);
+        else colors.push(f*(.72+t*.38), f, f*(.61+.23*t));
         uv.push((side + 1)/2, t);
       }
       if (i) {
@@ -238,10 +242,21 @@ export function scatter(T, { scene, field, profile, layers, detail, wind }) {
     colour
       .setHex(colours[a.dry && !debris ? 'dry' : a.layer])
       .multiplyScalar((0.81 + 0.34 * a.lod) * (1 - 0.28 * a.shade));
-    if (turf) {
-      // Exposed, dry tips catch light, shaded clumps retain a cooler green.
-      colour.r *= .85 + .28*a.lod;
-      colour.b *= .86 + .74*a.shade;
+    if (turf || a.layer==='blade') {
+      // Drier, open patches change tone across neighbouring plants, not
+      // only with distance. Preserve the same colour through LOD changes.
+      const growth=a.cover ?? .5;
+      colour.r *= 1.05+.22*a.lod-.36*growth;
+      colour.g *= .86+.13*growth;
+      colour.b *= 1+.37*a.shade+.17*growth;
+    } else if (a.layer==='sedge') {
+      colour.r *= 1.12-.54*a.cover;
+      colour.b *= 1.07+.61*a.cover;
+    } else if (a.layer==='litter') {
+      // Coppiced leaves bleach on dry edges and darken under the canopy.
+      colour.r *= a.dry ? 1.13 : .83;
+      colour.g *= .65+.41*a.cover;
+      colour.b *= .8+.58*a.shade;
     }
     m.setColorAt(i, colour);
   }
