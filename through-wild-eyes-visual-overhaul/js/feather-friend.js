@@ -1,10 +1,10 @@
 // Story-local use of the painted family portrait and the same flight,
 // approach and branch motors as other followers. No family save state.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Follower } from './companions.js?v=a417ee993f';
-import { TwigPlay } from './twig-play.js?v=a417ee993f';
-import { branchSampler } from './ronin-wildlife/bark.js?v=a417ee993f';
-import { contactFrame } from './ronin-wildlife/contact.js?v=a417ee993f';
+import { Follower } from './companions.js?v=7c5250b5ff';
+import { TwigPlay } from './twig-play.js?v=7c5250b5ff';
+import { branchSampler } from './ronin-wildlife/bark.js?v=7c5250b5ff';
+import { contactFrame } from './ronin-wildlife/contact.js?v=7c5250b5ff';
 
 const V=T.Vector3;
 const {sin,cos,abs,hypot,atan2,PI,min,max}=Math;
@@ -135,13 +135,15 @@ class Exchange {
     for(let i=0;i<2;i++) {
       const holding=i===from?1-pass:pass;
       const hold=max(attention,.22*holding);
-      offer(this.actors[i].model,this.actors[1-i].model.root,centre,nut?-.014:-.058,
+      offer(this.actors[i].model,this.actors[1-i].model.root,centre,nut?-.035:-.058,
         hold,tap,(i===1 ? check : pulse(age,.92,1.28,1.67))*looking,bills[i]);
     }
     item.visible=true;
     const size=1-ease(age,1.39,1.77);
     item.position.lerpVectors(bills[from],bills[1-from],pass);
     if(nut) {
+      // Keep the fruit between the bill tips through the handoff.
+      item.position.lerp(centre,.64*attention);
       item.rotation.set(-.51,b.yaw+.9*pass,.22*sin(age*7));
       item.scale.setScalar(1.68*size);
     } else {

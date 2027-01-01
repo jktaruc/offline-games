@@ -1,23 +1,23 @@
-import {parkCard,parkStatus} from './wild-park-ui.js?v=a417ee993f';
-import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=a417ee993f';
-import { drawLead } from './wild-lead.js?v=a417ee993f';
-import { markerLabel } from './wild-landing.js?v=a417ee993f';
-import { chapterLabel } from './wild-family.js?v=a417ee993f';
-import { renderGuide, renderLife } from './wild-menu.js?v=a417ee993f';
+import {parkCard,parkStatus} from './wild-park-ui.js?v=7c5250b5ff';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=7c5250b5ff';
+import { drawLead } from './wild-lead.js?v=7c5250b5ff';
+import { markerLabel } from './wild-landing.js?v=7c5250b5ff';
+import { chapterLabel } from './wild-family.js?v=7c5250b5ff';
+import { renderGuide, renderLife } from './wild-menu.js?v=7c5250b5ff';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=a417ee993f';
-import { CAMP } from './ambient.js?v=a417ee993f';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=a417ee993f';
-import { SENSE } from './senses.js?v=a417ee993f';
-import { VISION } from './vision.js?v=a417ee993f';
-import { AUTOPILOT_MODES } from './autopilot.js?v=a417ee993f';
-import { FOOD, eats } from './resources.js?v=a417ee993f';
-import { LIFE } from './life.js?v=a417ee993f';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=a417ee993f';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=a417ee993f';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=a417ee993f';
-import { PLACE_NAMES } from './places.js?v=a417ee993f';
+import { SPECIES, PLAYABLE } from './species.js?v=7c5250b5ff';
+import { CAMP } from './ambient.js?v=7c5250b5ff';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=7c5250b5ff';
+import { SENSE } from './senses.js?v=7c5250b5ff';
+import { VISION } from './vision.js?v=7c5250b5ff';
+import { AUTOPILOT_MODES } from './autopilot.js?v=7c5250b5ff';
+import { FOOD, eats } from './resources.js?v=7c5250b5ff';
+import { LIFE } from './life.js?v=7c5250b5ff';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=7c5250b5ff';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=7c5250b5ff';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=7c5250b5ff';
+import { PLACE_NAMES } from './places.js?v=7c5250b5ff';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -160,6 +160,18 @@ export class HUD {
     const st = g.story, ob = $('obj');
     const path=g.dusk||g.feather;
     ob.classList.toggle('river', !!path);
+    // At compact portrait widths the two action arcs meet directly under
+    // the subject. Keep the same live hint with its objective, including
+    // after rotation and when moving the stick to the other hand.
+    const hint=$('prompt');
+    const dock=path && globalThis.matchMedia?.('(orientation:portrait) and (max-width:375px)').matches;
+    if(dock && hint.parentNode!==ob){
+      this.hintHome=hint.parentNode;
+      ob.appendChild(hint);
+    }else if(!dock && this.hintHome){
+      this.hintHome.appendChild(hint);
+      this.hintHome=null;
+    }
     ob.classList.toggle('opt', !st && !!g.dyn?.cur);
     if (g.tour || ($('tip').classList.contains('on') && !g.dusk)) ob.hidden=true;
     else if (g.autopilot?.on) { ob.hidden = false; ob.classList.remove('opt'); $('objHead').textContent = 'Autopilot · steer to take over'; const tx = g.autopilot.text || 'Deciding what to do'; if ($('objText').textContent !== tx) $('objText').textContent = tx; $('objNav').hidden = true; }

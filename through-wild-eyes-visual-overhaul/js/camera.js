@@ -239,7 +239,10 @@ export class CameraRig {
         (this.sharePoint ||= new V()).copy(target);
         this.familySpan=target.familySpan||0;
       }
-      this.sharing=THREE.MathUtils.damp(this.sharing||0,target ? 1 : 0,target ? 6 : 3,dt);
+      // Begin on the two perches. Easing from behind one bird would
+      // hide Pip during the invitation and swing through the branch.
+      this.sharing=!this.pos && a.featherPair && target ? 1 :
+        THREE.MathUtils.damp(this.sharing||0,target ? 1 : 0,target ? 6 : 3,dt);
       if (this.sharePoint && this.sharing>.001) {
         const point=this.sharePoint;
         const x=point.x-a.pos.x, z=point.z-a.pos.z;
