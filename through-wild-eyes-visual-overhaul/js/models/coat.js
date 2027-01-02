@@ -1,6 +1,6 @@
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import {foxSight} from '../fox-light.js?v=b5270038ba';
-import { cockatooUV } from '../cockatoo-uv.js?v=b5270038ba';
+import {foxSight} from '../fox-light.js?v=4830a810e6';
+import { cockatooUV } from '../cockatoo-uv.js?v=4830a810e6';
 // Wildlife UVs are authored in pixels on the original 1254 square atlas.
 // Ship a 1024 square WebP for mipmapping on WebGL 1. A failed texture must
 // never interrupt a flight. The vertex colours double as a fallback palette.

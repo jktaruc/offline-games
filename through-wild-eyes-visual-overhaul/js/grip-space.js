@@ -19,6 +19,8 @@ const bodies = {
   dog:    {r:.32, low:0, high:.69},
   cat:    {r:.21, low:0, high:.4},
   raptor: {r:.21, low:-.19, high:.16},
+  bin:    {r:.29, low:0, high:.945},
+  cone:   {r:.17, low:-.25, high:.25},
 };
 function bodyOf(a) {
   if (a.state==='hang') return 'bottom';
@@ -112,6 +114,7 @@ export class GripSpace {
     this.occupant(g.animal);
     this.group(g.flock?.birds);
     this.group(g.kookas?.list);
+    this.occupant(g.kookas?.rival); // The neighbouring bird lives outside the family list.
     this.group(g.dragons?.list);
     this.group(g.possums?.list);
     this.group(g.ibises?.birds);
@@ -167,11 +170,25 @@ export class GripSpace {
   paired(actor) {
     return !!actor && (actor===this.g.feather?.actor?.actor || actor===this.g.night?.family);
   }
+  // These objects move between sessions and appear or leave with events.
+  // Read their current owners so removal never leaves an invisible wall.
+  props(from,to,kind) {
+    const {res,eco} = this.g, h = eco?.humans, crew = h?.crew;
+    for (const bin of res?.bins || empty)
+      if (hits(from,to,kind,bin,'bin')) return true;
+    if (crew?.grp?.visible && crew.grp.parent) {
+      for (const cone of crew.cones)
+        if (hits(from,to,kind,cone,'cone')) return true;
+      if (crew.boxes.blocks(from,to,bodies[kind])) return true;
+    }
+    return !!(h?.picnic?.grp?.visible && h.picnic.grp.parent && h.picnic.boxes.blocks(from,to,bodies[kind]));
+  }
   occupied(a,site) {
     if (!site || a!==this.g.animal) return false;
     const ground=site.isVector3,kind=ground?'walk':a.contact;
     const p=ground?site:site[kind];
     if (!p || !bodies[kind]) return false;
+    if (this.props(p,p,kind)) return true;
     for (const row of this.near(a,p,'land'))
       if (hits(p,p,kind,row.pos,row.kind,this.paired(row.actor))) return true;
     return false;
@@ -179,6 +196,7 @@ export class GripSpace {
   crosses(a,from,to) {
     if (a!==this.g.animal || from.equals(to)) return false;
     const kind=bodyOf(a);
+    if (this.props(from,to,kind)) return true;
     const reach=Math.max(radius, from.distanceTo(to)+2.5);
     for (const row of this.near(a,from,'sweep',reach))
       if (hits(from,to,kind,row.pos,row.kind,this.paired(row.actor))) return true;

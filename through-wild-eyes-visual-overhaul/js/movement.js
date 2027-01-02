@@ -1,9 +1,9 @@
-import {mealPose} from './ronin-wildlife/family-motion.js?v=b5270038ba';
-import {socialFrame} from './ronin-wildlife/social-motion.js?v=b5270038ba';
-import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=b5270038ba';
-import { observer } from './ronin-wildlife/stance.js?v=b5270038ba';
-import { footSupport } from './ronin-wildlife/contact.js?v=b5270038ba';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=b5270038ba';
+import {mealPose} from './ronin-wildlife/family-motion.js?v=4830a810e6';
+import {socialFrame} from './ronin-wildlife/social-motion.js?v=4830a810e6';
+import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=4830a810e6';
+import { observer } from './ronin-wildlife/stance.js?v=4830a810e6';
+import { footSupport } from './ronin-wildlife/contact.js?v=4830a810e6';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=4830a810e6';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -16,7 +16,7 @@ import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=b5270038b
 //   SwimMotor     paddling on the water surface with momentum (duck); walking out up a low bank; dabbling in place
 //   PounceMotor   a kookaburra's drop from a perch on to prey on the ground, steerable on the way down
 // Frame: x east, z south, y up; forward = (−sin yaw, −cos yaw).
-import {clearance} from './north-edge.js?v=b5270038ba';
+import {clearance} from './north-edge.js?v=4830a810e6';
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 const V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -219,7 +219,8 @@ export class ApproachMotor {
     for(let i=1;i<=16;i++) {
       this.point(route,i/16,next);
       const end=gripHeight(kind,next,pos);
-      if(env.solidSpace.crosses(prev,next,r,r,true,offset,end)) return false;
+      if(env.solidSpace.crosses(prev,next,r,r,true,offset,end) ||
+          env.gripSpace.props?.(prev,next,i===16 ? kind : 'air')) return false;
       prev.copy(next);
       offset=end;
     }
@@ -344,10 +345,10 @@ export class BranchMotor {
       transferPose(this.step,h.from,h.to,t,kind,h.anchor);
       // A new arrival can change the gap after takeoff. Retrace the arc
       // instead of snapping to either branch or landing inside the newcomer.
-      const closed=env.branches.closed?.has(h.site.tree), near=gripSpace(a,env)?.near(a);
+      const closed=env.branches.closed?.has(h.site.tree), space=gripSpace(a,env), near=space?.near(a);
       if ((!h.returning && closed) || !openStep(a.pos,this.step,kind,near) || blocked(a,env,a.pos,this.step,.1)) {
         if (!h.returning) h.returning=true;
-        else if (!closed && this.openArc(h.from,h.to,h.anchor,gripSpace(a,env)?.near(a),!a.ai && env.solidSpace,h.t)) h.returning=false;
+        else if (!closed && this.openArc(h.from,h.to,h.anchor,space?.near(a),!a.ai && env.solidSpace,space,h.t)) h.returning=false;
         else a.act('takeoff'); // Both directions filled. Release from here.
         return null;
       }
@@ -378,12 +379,13 @@ export class BranchMotor {
     }
     return sites;
   }
-  openArc(from,to,brace,near,solids,start=0) {
-    if (!near?.length && !solids) return true;
+  openArc(from,to,brace,near,solids,space,start=0) {
+    if (!near?.length && !solids && !space?.props) return true;
     transferPose(this.prev,from,to,start,this.c.contact,brace);
     for (let i=1;i<=16;i++) {
       transferPose(this.step,from,to,start+(1-start)*i/16,this.c.contact,brace);
       if (!openStep(this.prev,this.step,this.c.contact,near) ||
+          space?.props?.(this.prev,this.step,this.c.contact) ||
           (solids && solids.crosses(this.prev,this.step,.1,.1,true,bodyOffset(this.c.contact)))) return false;
       this.prev.copy(this.step);
     }
@@ -406,7 +408,7 @@ export class BranchMotor {
       // The bill reaches .28 m and can slide .49 m along the new branch.
       // Skip projecting the bill onto distant wood on every HUD refresh.
       const bill=d<.83 ? billPoint(a,site) : null;
-      if ((d<.35 && !bill) || !this.openArc(here,bill?.point||p,bill,near,!a.ai && env.solidSpace)) continue;
+      if ((d<.35 && !bill) || !this.openArc(here,bill?.point||p,bill,near,!a.ai && env.solidSpace,space)) continue;
       count++;
       if (!commit) continue;
       const dir=this.step.subVectors(p,here).setY(0).normalize();

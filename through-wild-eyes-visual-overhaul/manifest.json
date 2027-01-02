@@ -1,5 +1,5 @@
 {
- "build": "b5270038ba",
+ "build": "4830a810e6",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -74,6 +74,7 @@
   "js/portrait.js",
   "js/possums.js",
   "js/progress.js",
+  "js/prop-boxes.js",
   "js/resources.js",
   "js/river-cue.js",
   "js/river-light.js",

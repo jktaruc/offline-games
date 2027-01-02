@@ -15,8 +15,8 @@
 // Flowering moves (Phase 5): some gums start dormant and come into flower later; a storm or the end of a tree's
 // flowering strips one (ecology.js decides when).
 // Which trees flower, and how much a feed restores, are gameplay choices (documented in WILDLIFE_SIMULATION.md).
-import { edibleMaterial } from './cockatoo-uv.js?v=b5270038ba';
-import { foodView } from './high-view.js?v=b5270038ba';
+import { edibleMaterial } from './cockatoo-uv.js?v=4830a810e6';
+import { foodView } from './high-view.js?v=4830a810e6';
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 export const FOOD = {
@@ -132,6 +132,8 @@ export class Resources {
       const st = [];
       for (const i of idx) { if (st.length >= 8) break; const o = trees[i]; if (Math.hypot(o.x - ia.x, o.z - ia.z) > 380 || !far(st, o.x, o.z, 45)) continue; const a = rnd() * 6.28, r = RT[o.t] * o.s * 0.6, x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r; if (!inPark(x, z) || env.roofAt(x, z) > -Infinity) continue; st.push(add('sticks', { x, z, y: env.H(x, z), r: 1.8 })); }
     }
+    // Keep only this placement's bin positions for nearby player sweeps.
+    this.bins = this.nodes.filter(n => n.kind === 'bin');
     this.buildVisuals(rnd);
     for (const n of this.nodes) if (n.dormant) this.showUses(n);
     this.refreshGlow();
@@ -149,7 +151,7 @@ export class Resources {
       this.group.add(mesh); return mesh;
     };
     const bl = this.nodes.filter(n => n.kind === 'blossom'), fg = this.nodes.filter(n => n.kind === 'fig'), lw = this.nodes.filter(n => n.kind === 'lawn'), gn = this.nodes.filter(n => n.kind === 'gumnut'), wd = this.nodes.filter(n => n.kind === 'weed');
-    const bn = this.nodes.filter(n => n.kind === 'bin'), st = this.nodes.filter(n => n.kind === 'sticks'), grb = this.nodes.filter(n => n.kind === 'grubs');
+    const bn = this.bins, st = this.nodes.filter(n => n.kind === 'sticks'), grb = this.nodes.filter(n => n.kind === 'grubs');
     // blossom and figs are a few centimetres across: 20-triangle icosahedra look the same as 80-triangle ones (Phase 9)
     const crown = (n, k, v, q, sc, small) => { const c = Math.floor(k / 8); const r0 = (c * 9301 + n.tree * 49297) % 233280 / 233280, a = r0 * 6.283 + c * 0.7, e = 0.1 + ((c * 37) % 9) / 10;
       const R = n.r * (0.78 + 0.25 * rnd()); v.set(n.x + Math.cos(a) * Math.cos(e) * R + (rnd() - 0.5) * 0.45, n.y + Math.sin(e) * R * 0.5 - n.r * 0.06 + (rnd() - 0.5) * 0.3, n.z + Math.sin(a) * Math.cos(e) * R + (rnd() - 0.5) * 0.45); q.identity(); sc.setScalar(small * (0.7 + rnd() * 0.7)); };
