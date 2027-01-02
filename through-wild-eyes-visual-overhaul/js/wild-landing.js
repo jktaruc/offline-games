@@ -1,6 +1,6 @@
 // Keep the marker and landing button on the requested tree when a guided
 // stop is in front of the animal. The pilot still has to steer and land.
-import { closed, inRange } from './wild-goals.js?v=9b48e3f8b8';
+import { closed, inRange } from './wild-goals.js?v=753c2b5710';
 
 export function routeGrip(g) {
   const a=g.animal;

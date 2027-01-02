@@ -114,3 +114,34 @@ test('Narration cancels stale decodes, ducks the beds, skips, replays and surviv
   g.amb.ctx.currentTime=11;v.update();assert.equal(calls.length,4);
   document.hidden=true;v.update();assert.ok(!calls.at(-1).opts.valid());
 });
+
+test('A delayed direct launch keeps the opening voice until the first gesture, but never follows Cloud out of the opening',async t=>{
+  const prior=globalThis.document, elements={};
+  globalThis.document={getElementById:id=>elements[id]||=( {setAttribute(){}} )};
+  t.after(()=>globalThis.document=prior);
+  const calls=[],levels={master:.8,narration:1};
+  const g={save:{settings:{audio:levels,narrate:true,subtitles:true}},persist(){},voices:{},feather:{step:'play'},amb:{
+    levels,ctx:null,audible:false,duck(on){this.ducked=on;},score(){},stop(s){s.stopped=true;},
+    play(id,bus,gain,opts){return new Promise(resolve=>calls.push({id,bus,opts,resolve}));}
+  }};
+  const v=new TourVoice(g);
+  v.update();v.expires=-1;v.update();
+  assert.equal(calls.length,0);
+  g.amb.ctx={currentTime:0};g.amb.audible=true;
+  v.update();
+  assert.equal(calls[0]?.id,'bird-play');
+  v.expires=-1;v.update();
+  assert.ok(calls[0].opts.valid());
+  calls[0].resolve({});await Promise.resolve();
+  assert.ok(g.amb.ducked);
+  elements.skipLine.onclick();v.update();
+  assert.equal(calls.length,1);
+  v.reset();g.amb.audible=false;v.update();
+  g.feather.step='explore';g.amb.audible=true;v.update();
+  assert.equal(calls.length,1);
+  assert.equal(v.current,'');
+  v.reset();g.feather.step='play';g.amb.audible=false;levels.master=0;
+  v.update();v.expires=-1;v.update();
+  assert.equal(v.current,'');
+  assert.equal(calls.length,1);
+});
