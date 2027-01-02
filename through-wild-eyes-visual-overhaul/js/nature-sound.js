@@ -1,5 +1,5 @@
 // Habitat and close-ups use the position of the visible subject.
-import { bearingPan } from './sound.js?v=7f26312366';
+import { bearingPan } from './sound.js?v=b5270038ba';
 const {min,max}=Math;
 function randomStream(seed) {
   return ()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);

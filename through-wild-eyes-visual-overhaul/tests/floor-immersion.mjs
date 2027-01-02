@@ -4,11 +4,12 @@ import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { grassLayers } from '../js/ronin-vegetation/grass.js';
 import { groundLight } from '../js/ronin-vegetation/ground.js';
 import { PRESETS } from '../js/ronin-vegetation/field.js';
+import { wildlifeContact } from '../js/woodland.js';
 import { cockatooUV } from '../js/cockatoo-uv.js';
 
 for (const preset of ['low','high']) {
   test(preset+' turf varies shoot height within the previous vertex budget', () => {
-    const layers = grassLayers(T, PRESETS[preset], {});
+    const layers = grassLayers(T, PRESETS[preset], wildlifeContact({trees:{meshes:[]}}).flow);
     const [bunch] = layers.tussock;
     const positions = bunch.attributes.position;
     const uv = bunch.attributes.uv;
@@ -36,7 +37,7 @@ test('Foraging shadows only follow visible grounded birds and release with terra
   const ctx = new Proxy({ createRadialGradient: () => ({ addColorStop() {} }) },
     { get: (o,k) => o[k] ?? (()=>{}) });
   globalThis.document = {createElement:()=>({getContext:()=>ctx})};
-  const flow = {};
+  const { flow, dispose } = wildlifeContact({trees:{meshes:[]}});
   const material = new T.MeshStandardMaterial();
   const release = groundLight(T, {width:1,height:1,ground:new Uint8Array(2)},
     [[material,false]], PRESETS.low, flow);
@@ -63,5 +64,6 @@ test('Foraging shadows only follow visible grounded birds and release with terra
   flow.shadeBirds();
   assert.equal(rvFeeding.value,0);
   release();
+  dispose();
   assert.equal(flow.shadeBirds,undefined);
 });

@@ -9,9 +9,10 @@ import sys
 import xml.etree.ElementTree as ET
 from shapely import LineString, Polygon, Point, box, get_parts
 
-GAME = Path(__file__).resolve().parents[2] / 'through-wild-eyes-visual-overhaul'
-ref = json.JSONDecoder().raw_decode((GAME / 'js/riverfront-data.js').read_text().split('export default ')[1])[0]
-park = json.loads((GAME.parent / 'parramatta-park-v3/data/features.json').read_text())
+ROOT = Path(__file__).resolve().parents[2]
+DISTRICT = ROOT / 'shared/ronin-parramatta'
+ref = json.JSONDecoder().raw_decode((DISTRICT / 'riverfront-data.js').read_text().split('export default ')[1])[0]
+park = json.loads((ROOT / 'parramatta-park-v3/data/features.json').read_text())
 used = {r[0] for r in ref['buildings']} | {b['id'] for b in park['buildings']}
 streets = {r[0] for r in ref['paths']} | {b['id'] for b in park['paths']}
 src = ET.parse(sys.argv[1]).getroot()
@@ -80,5 +81,5 @@ head = """// Local metres. Derived from © OpenStreetMap contributors, ODbL 1.0.
 // Heights without survey tags are estimates. Never request map tiles at runtime.
 export default """
 text=json.dumps(out,separators=(',',':')).replace('],"','],\n"').replace(']],[' ,']],\n[')
-(GAME/'js/north-data.js').write_text(head+text+';\n')
+(DISTRICT/'north-data.js').write_text(head+text+';\n')
 print({k:len(v) for k,v in out.items()})

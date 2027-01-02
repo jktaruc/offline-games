@@ -63,7 +63,8 @@ export const TREE_TYPES = ['gum_tall', 'gum_med', 'fig', 'paperbark', 'gum_sprea
 export async function loadPark(opts) {
   const base = opts.base || '', ui = opts.ui, W = { base };
   const presetName = W.presetName = GRAPHICS[opts.preset] ? opts.preset : 'medium';
-  const P = W.P = GRAPHICS[presetName];
+  // Optional scene overrides must never change another game's defaults.
+  const P = W.P = { ...GRAPHICS[presetName], ...opts.graphics };
   ui.status('Checking graphics…');
   const manifest = await fetch(`${base}data/manifest.json?v=${opts.build || Date.now()}`).then(r => r.json()).catch(() => ({ files: {} }));
   const build = W.build = base ? (manifest.build || opts.build || 'dev') : (opts.build || manifest.build || 'dev');
@@ -93,8 +94,14 @@ export async function loadPark(opts) {
   r.setSize(innerWidth, innerHeight, false);
   r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1;
   r.shadowMap.enabled = P.shadows > 0; r.shadowMap.type = THREE.PCFShadowMap;
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); opts.onContextLost?.(); });
-  canvas.addEventListener('webglcontextrestored', () => { location.reload(); });
+  const lost = e => { e.preventDefault(); opts.onContextLost?.(); };
+  const restored = opts.onContextRestored ?? (() => location.reload());
+  canvas.addEventListener('webglcontextlost', lost);
+  canvas.addEventListener('webglcontextrestored', restored);
+  W.detachContext = () => {
+    canvas.removeEventListener('webglcontextlost', lost);
+    canvas.removeEventListener('webglcontextrestored', restored);
+  };
   const scene = W.scene = new THREE.Scene();
   const camera = W.camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.15, 6000);
   const aniso = Math.min(8, r.capabilities.getMaxAnisotropy());
@@ -154,7 +161,7 @@ export async function loadPark(opts) {
     gltfs[p.split('/').pop().replace('.glb', '')] = g;
   }
   const bt = n => { const img = imgs[`assets/trees/tex/${n}.jpg`] || imgs[`assets/trees/tex/${n}.png`]; if (!img) return null; const t = new THREE.Texture(img); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = /_n$/.test(n) ? THREE.NoColorSpace : THREE.SRGBColorSpace; return t; };
-  W.trees = new Trees(scene, r, gltfs, { gum: bt('bark_euc_d'), fig: bt('bark_fig_d'), gumN: bt('bark_euc_n'), figN: bt('bark_fig_n'), leafEuc: bt('leaf_euc') }, trees, H, P);
+  W.trees = new Trees(scene, r, gltfs, { gum: bt('bark_euc_d'), fig: bt('bark_fig_d'), gumN: bt('bark_euc_n'), figN: bt('bark_fig_n'), leafEuc: bt('leaf_euc') }, trees, H, P, opts.wind);
   W.grass = P.grass ? new Grass(scene, H, W.splat, P, F.terrain.water) : null;
 
   /* ground colliders (walking) and flight colliders (building prisms with roof heights, detailed slice) */

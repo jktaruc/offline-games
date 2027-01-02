@@ -1,4 +1,4 @@
-import {steward,pathfinder,updateMission} from './wild-career.js?v=7f26312366';
+import {steward,pathfinder,updateMission} from './wild-career.js?v=b5270038ba';
 // Phase 8 modes, built on the systems the species already use (movement, food, stories, objectives, field notes).
 //   ChallengeRun  a run with clear bronze, silver and gold criteria, shown before the start: a course (checkpoints,
 //                 timed), a count (how many in the time) or a hold (how long a good state is kept). Used by:
@@ -13,11 +13,11 @@ import {steward,pathfinder,updateMission} from './wild-career.js?v=7f26312366';
 //                 landmarks), found by visiting places, watching animals and doing things. Every entry cites its source.
 //                 Landmarks are described, never named, so players who know the place recognise it themselves.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { RingRun } from './companions.js?v=7f26312366';
-import { waterNear } from './ducks.js?v=7f26312366';
-import { CAMP } from './ambient.js?v=7f26312366';
-import { NOTES } from './progress.js?v=7f26312366';
-import { PLACE_NAMES } from './places.js?v=7f26312366';
+import { RingRun } from './companions.js?v=b5270038ba';
+import { waterNear } from './ducks.js?v=b5270038ba';
+import { CAMP } from './ambient.js?v=b5270038ba';
+import { NOTES } from './progress.js?v=b5270038ba';
+import { PLACE_NAMES } from './places.js?v=b5270038ba';
 
 const V = THREE.Vector3, GOLD = 0xffc928, GREEN = 0x7ee08a;
 export const MEDALS = ['Bronze', 'Silver', 'Gold'];

@@ -58,7 +58,7 @@ A cat affects ground feeding on lawns. A raptor can intercept flights to the gro
 
 ## Build and repeat the checks
 
-Run from the repository root in Bash with Python 3 and Node 24. Use a fresh temporary output directory. The builder stamps local module imports and prepares the service worker manifest. Keep the sibling park folder in the generated preview.
+Run from the repository root in Bash with Python 3 and Node 24. Use a fresh temporary output directory. The builder stamps local module imports and prepares the service worker manifest. Keep both `parramatta-park-v3/` and `shared/ronin-parramatta/` beside the generated game. The [shared map](../../../shared/ronin-parramatta/README.md) owns the city geometry, static collisions and lighting. This game supplies the animal contact uniforms, flight steering, narration, replay clock and save data. The map source is included in the game build stamp. Rebuild after changing it.
 
 ```bash
 d=through-wild-eyes-visual-overhaul

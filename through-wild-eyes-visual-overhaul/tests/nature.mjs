@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Vector3 } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { fixture } from '../../tests/through-wild-eyes-visual-overhaul/wild-fixture.mjs';
-import { riverField,horizonLight,ParkLight } from '../js/park-light.js';
+import { riverField,horizonLight,ParkLight,updateParkLight } from '../js/park-light.js';
 import { RiverLight } from '../js/river-light.js';
 import { makeFilmRiver } from '../js/film-river.js';
 import { FilmScenes } from '../js/film-scenes.js';
@@ -34,7 +34,7 @@ for(const low of [true,false]) {
     const time={value:0};
     g.W.water={userData:{uniforms:{time}}};
     g.tour={replay:{frameTime:132},scenes:{kind:'skim',stage}};
-    ParkLight.prototype.update.call({weather:{},W:g.W},g);
+    updateParkLight({weather:{},W:g.W,update:ParkLight.prototype.update},g);
     const mirror=new RiverLight(g);
     mirror.update();
     assert.ok(mirror.image.visible);

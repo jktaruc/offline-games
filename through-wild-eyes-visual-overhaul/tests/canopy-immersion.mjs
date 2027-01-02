@@ -4,6 +4,7 @@ import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { PRESETS, random } from '../js/ronin-vegetation/field.js';
 import { prepareCanopy, spray } from '../js/ronin-vegetation/foliage.js';
 import { canopy as lightCanopy } from '../js/light.js';
+import { wildlifeContact } from '../js/woodland.js';
 import { cockatooUV } from '../js/cockatoo-uv.js';
 
 const canvas = methods => new Proxy(methods,{ get:(obj,key)=>obj[key] ?? (()=>{}) });
@@ -44,7 +45,7 @@ for(const quality of ['low','high'])test('One filtered gum texture across all gu
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n float hgt = max(0.,position.y);');
   };
-  const wind={time:{value:0},strength:{value:.5}};
+  const {flow:wind}=wildlifeContact({trees});
   const slots=trees.meshes.map(()=>({stem:{value:new T.Vector4()},grip:{value:new T.Vector4()}}));
   // Apply the same lighting hooks as the game. High moves the alpha test
   // later in the shader and must still receive the leaf markings.
