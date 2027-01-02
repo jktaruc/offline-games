@@ -1,8 +1,8 @@
-import { respiration, eyelid } from './quiet-motion.js?v=b5270038ba';
-import { membrane } from './membrane.js?v=b5270038ba';
-import { Wingbeat } from './flight.js?v=b5270038ba';
-import { clawProfile } from './fox-limb.js?v=b5270038ba';
-import { stride } from './contact.js?v=b5270038ba';
+import { respiration, eyelid } from './quiet-motion.js?v=4830a810e6';
+import { membrane } from './membrane.js?v=4830a810e6';
+import { Wingbeat } from './flight.js?v=4830a810e6';
+import { clawProfile } from './fox-limb.js?v=4830a810e6';
+import { stride } from './contact.js?v=4830a810e6';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);

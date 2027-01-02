@@ -72,6 +72,31 @@ test('Sweeps test the entire flight path, including the opposite motion of an AI
   assert.ok(!space.crosses(a,a.pos,new V(.6,0,0)));
 });
 
+test('The rival kookaburra blocks both flyers and reserves only its side of the branch',()=>{
+  const rival={...bird(1),species:{id:'kookaburra'},model:{root:new Group()}};
+  const site={top:rival.pos.clone(),bottom:new V(1,-.1,0)};
+  const a={...bird(0),state:'fly',ai:false,contact:'top'};
+  const fox={...a,species:{id:'flyingfox'},contact:'bottom'};
+  const g={animal:fox,kookas:{list:[]}},space=new GripSpace(g);
+  const flyPast=()=>space.crosses(g.animal,new V(0,.14,0),new V(2,.14,0));
+  assert.ok(!flyPast());
+  g.kookas.rival=rival;
+  assert.ok(flyPast());
+  assert.ok(!space.occupied(fox,site));
+  g.animal=a;
+  assert.ok(flyPast());
+  assert.ok(space.occupied(a,site));
+  rival.state='approach';rival.pos.x=4;
+  rival.approachTarget={kind:'top',pos:site.top};
+  assert.ok(!flyPast(),'the reserved perch does not block flight');
+  assert.ok(space.occupied(a,site));
+  assert.ok(space.crosses(a,a.pos,new V(5,0,0)));
+  assert.ok(space.near(a).some(row=>row.pos.equals(site.top)));
+  rival.model.root.visible=false;
+  assert.equal(space.near(a).length,0);
+  assert.ok(!space.crosses(a,a.pos,new V(5,0,0)));
+});
+
 test('A walker, a dog and an active colony flyer block only their own height and position',()=>{
   const a=bird(0), dog={dpos:new V(.45,0,0),pos:new V(30,0,0)};
   const g={animal:a,life:{people:[{pos:new V(1.6,0,0)}]},

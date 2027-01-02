@@ -1,4 +1,5 @@
-import { walkerDog } from './ronin-wildlife/small-animals.js?v=b5270038ba';
+import { PropBoxes } from './prop-boxes.js?v=4830a810e6';
+import { walkerDog } from './ronin-wildlife/small-animals.js?v=4830a810e6';
 // Phase 5 human activity for Through Wild Eyes: picnics, dog walkers, joggers and a tree crew. People come from the
 // shared v3 person model (unchanged); everything else is built here. Ecology decides when each activity happens; this
 // module makes it visible and moves it. Nothing here harms an animal: dogs chase and birds fly off, people sit and talk.
@@ -42,7 +43,7 @@ function van() {
   const boom = new THREE.Group(); boom.position.set(0, 2.05, 1.2); const arm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 7.5), M(0xf1c232)); arm.position.z = -3.75; boom.add(arm);
   const bucket = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9), M(0xf1c232)); bucket.position.set(0, 0, -7.6); boom.add(bucket); g.add(boom);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.boom = boom; return g;
+  g.userData.chassis = body; g.userData.boom = boom; return g;
 }
 const cone = (() => { let geo, mat; return () => { geo ||= new THREE.ConeGeometry(0.17, 0.5, 8); mat ||= new THREE.MeshStandardMaterial({ color: 0xff6a13, roughness: 0.6 }); const m = new THREE.Mesh(geo, mat); m.position.y = 0.25; return m; }; })();
 
@@ -86,7 +87,7 @@ export class Humans {
     const mm = new THREE.Matrix4(); for (let k = 0; k < 30; k++) { const a = Math.random() * 6.28, r = 1.4 + Math.random() * 1.2; mm.makeTranslation(Math.cos(a) * r, 0.02, Math.sin(a) * r); crumbs.setMatrixAt(k, mm); } grp.add(crumbs);
     const node = { id: 'scraps:picnic', kind: 'scraps', uses: 3, max: 3, found: false, regrow: 0, x, z, y: H(x, z), r: 3.2, picnic: true };
     this.g.res.nodes.push(node);
-    this.picnic = { grp, people, node, crumbs, x, z, state: 'arriving', t: 0, plan };
+    this.picnic = { grp, boxes: new PropBoxes(basket), people, node, crumbs, x, z, state: 'arriving', t: 0, plan };
   }
   endPicnic() { if (this.picnic && this.picnic.state !== 'leaving') { this.picnic.state = 'leaving'; for (const p of this.picnic.people) p.state = 'leave'; } }
   removePicnic() {
@@ -164,9 +165,10 @@ export class Humans {
     const a = (plan.seed % 6) * 1.05, vx = t.x + Math.cos(a) * (R + 3.2), vz = t.z + Math.sin(a) * (R + 3.2);
     const v = van(); v.position.set(vx, H(vx, vz), vz); v.rotation.y = Math.atan2(-(t.x - vx), -(t.z - vz)) + Math.PI; grp.add(v);
     v.userData.boom.rotation.x = 0.55;
-    for (let k = 0; k < 10; k++) { const b = k / 10 * Math.PI * 2, c = cone(); const cx = t.x + Math.cos(b) * (R * 0.9 + 1), cz = t.z + Math.sin(b) * (R * 0.9 + 1); c.position.set(cx, H(cx, cz) + 0.25, cz); grp.add(c); }
+    const cones = [];
+    for (let k = 0; k < 10; k++) { const b = k / 10 * Math.PI * 2, c = cone(); const cx = t.x + Math.cos(b) * (R * 0.9 + 1), cz = t.z + Math.sin(b) * (R * 0.9 + 1); c.position.set(cx, H(cx, cz) + 0.25, cz); grp.add(c); cones.push(c.position); }
     const workers = [0, 1].map(i => { const m = person(30 + i, 0xff8c1a); const wx = t.x + Math.cos(a + 0.8 + i) * (R * 0.6), wz = t.z + Math.sin(a + 0.8 + i) * (R * 0.6); m.position.set(wx, H(wx, wz), wz); m.rotation.y = Math.atan2(-(t.x - wx), -(t.z - wz)) + Math.PI; grp.add(m); return m; });
-    this.crew = { grp, tree: plan.tree, workers, t: 0, x: t.x, z: t.z, R };
+    this.crew = { grp, boxes: new PropBoxes(v, v.userData.chassis), cones, tree: plan.tree, workers, t: 0, x: t.x, z: t.z, R };
     this.eco.closed.add(plan.tree);
   }
   endCrew() { if (this.crew && !this.visible(this.crew.x, this.crew.z, 70)) { this.scene.remove(this.crew.grp); this.eco.closed.delete(this.crew.tree); this.crew = null; } }

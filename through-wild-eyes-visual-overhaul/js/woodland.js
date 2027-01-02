@@ -1,8 +1,8 @@
 // Animal contact, moving perches and ultraviolet vision belong to this game.
 import { Vector4 } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { BranchMotion } from './branch-motion.js?v=b5270038ba';
-import { habitatContact } from './habitat-contact.js?v=b5270038ba';
-import { cockatooUV } from './cockatoo-uv.js?v=b5270038ba';
+import { BranchMotion } from './branch-motion.js?v=4830a810e6';
+import { habitatContact } from './habitat-contact.js?v=4830a810e6';
+import { cockatooUV } from './cockatoo-uv.js?v=4830a810e6';
 
 export function wildlifeContact(W) {
   const { flow, follow } = habitatContact(W);
