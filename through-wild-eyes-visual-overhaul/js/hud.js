@@ -1,23 +1,23 @@
-import {parkCard,parkStatus} from './wild-park-ui.js?v=37dcc9346c';
-import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=37dcc9346c';
-import { drawLead } from './wild-lead.js?v=37dcc9346c';
-import { markerLabel } from './wild-landing.js?v=37dcc9346c';
-import { chapterLabel } from './wild-family.js?v=37dcc9346c';
-import { renderGuide, renderLife } from './wild-menu.js?v=37dcc9346c';
+import {parkCard,parkStatus} from './wild-park-ui.js?v=4c9ac3773d';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=4c9ac3773d';
+import { drawLead } from './wild-lead.js?v=4c9ac3773d';
+import { markerLabel } from './wild-landing.js?v=4c9ac3773d';
+import { chapterLabel } from './wild-family.js?v=4c9ac3773d';
+import { renderGuide, renderLife } from './wild-menu.js?v=4c9ac3773d';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=37dcc9346c';
-import { CAMP } from './ambient.js?v=37dcc9346c';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=37dcc9346c';
-import { SENSE } from './senses.js?v=37dcc9346c';
-import { VISION } from './vision.js?v=37dcc9346c';
-import { AUTOPILOT_MODES } from './autopilot.js?v=37dcc9346c';
-import { FOOD, eats } from './resources.js?v=37dcc9346c';
-import { LIFE } from './life.js?v=37dcc9346c';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=37dcc9346c';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=37dcc9346c';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=37dcc9346c';
-import { PLACE_NAMES } from './places.js?v=37dcc9346c';
+import { SPECIES, PLAYABLE } from './species.js?v=4c9ac3773d';
+import { CAMP } from './ambient.js?v=4c9ac3773d';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=4c9ac3773d';
+import { SENSE } from './senses.js?v=4c9ac3773d';
+import { VISION } from './vision.js?v=4c9ac3773d';
+import { AUTOPILOT_MODES } from './autopilot.js?v=4c9ac3773d';
+import { FOOD, eats } from './resources.js?v=4c9ac3773d';
+import { LIFE } from './life.js?v=4c9ac3773d';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=4c9ac3773d';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=4c9ac3773d';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=4c9ac3773d';
+import { PLACE_NAMES } from './places.js?v=4c9ac3773d';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -129,8 +129,18 @@ export class HUD {
       callButton.setAttribute('aria-label',call);
     }
     const bv = $('bVision'), vision = VISION[sp.id], vOn = !!vision && !!g.save.settings[vision.key];
-    const ba2 = $('bAuto'), aOk = !!g.dusk || !g.feather && AUTOPILOT_MODES.includes(g.mode) && !g.journey, aOn = g.dusk ? g.dusk.assist : !!g.autopilot?.on, aKey = (g.dusk ? 4 : 0) + (aOk ? 1 : 0) + (aOn ? 2 : 0);
-    if (ba2 && ba2._k !== aKey) { ba2._k = aKey; ba2.textContent = g.dusk ? 'Guide' : 'Auto'; ba2.setAttribute('aria-label',g.dusk?'Guide flight':'Autopilot'); ba2.hidden = !aOk; ba2.classList.toggle('on', aOn); ba2.setAttribute('aria-pressed', String(aOn)); }
+    const guide=g.dusk || g.feather;
+    const ba2=$('bAuto'), aOk=!!guide || AUTOPILOT_MODES.includes(g.mode) && !g.journey;
+    const aOn=guide ? !!guide.assist : !!g.autopilot?.on;
+    const aKey=(guide ? 4 : 0) + (aOk ? 1 : 0) + (aOn ? 2 : 0);
+    if (ba2 && ba2._k !== aKey) {
+      ba2._k=aKey;
+      ba2.textContent=guide ? 'Guide' : 'Auto';
+      ba2.setAttribute('aria-label',guide ? 'Guide flight' : 'Autopilot');
+      ba2.hidden=!aOk;
+      ba2.classList.toggle('on',aOn);
+      ba2.setAttribute('aria-pressed',String(aOn));
+    }
     if (bv && (bv._profile !== vision || bv._enabled !== vOn)) {
       bv._profile = vision; bv._enabled = vOn; bv.hidden = !vision;
       bv.classList.toggle('on', vOn);

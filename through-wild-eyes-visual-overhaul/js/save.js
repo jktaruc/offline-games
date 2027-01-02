@@ -32,6 +32,10 @@ export function migrate(s) {
   while (v < SCHEMA) { const m = migrations[v]; if (!m) return blank(); s = m(s); v = s.schema; }
   if (v > SCHEMA) return s;                                                   // from a newer build: keep as is
   // fill in any settings a save is missing (a hand-edited or partly written save must not stop the game starting)
+  // Respect an explicit opt-out from the previous station's dusk cue.
+  // An existing mixer preference always wins, including a level of zero.
+  if (s.settings?.riverMusic===false && s.settings.audio?.music==null)
+    s.settings.audio={...s.settings.audio,music:0};
   const d = blank().settings; s.settings = { ...d, ...(s.settings || {}) }; s.settings.audio = { ...d.audio, ...(s.settings.audio || {}) };
   for (const key of Object.keys(d.audio)) {
     const value = s.settings.audio[key];

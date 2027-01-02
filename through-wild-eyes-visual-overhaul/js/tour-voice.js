@@ -1,5 +1,5 @@
-import { score } from './river-cue.js?v=37dcc9346c';
-import { lines, cueNumbers } from './spoken-lines.js?v=37dcc9346c';
+import { score } from './river-cue.js?v=4c9ac3773d';
+import { lines, cueNumbers } from './spoken-lines.js?v=4c9ac3773d';
 const $ = id => document.getElementById(id);
 const now = () => performance.now()/1000;
 

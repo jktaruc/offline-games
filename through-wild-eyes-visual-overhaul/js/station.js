@@ -247,7 +247,7 @@ export function mountStation(ui, query) {
     } else {
       title=selected?'Flight paused':'Access & sound';
       const toggle=(key,label)=>`<label><input type="checkbox" data-setting="${key}" ${access[key]?'checked':''}>${label}</label>`;
-      body=(selected?'<p>Use the stick or arrows to steer. Hold Flap or Space to climb. Follow the next cue at the top.</p>':'')+
+      body=(selected?'<p>Use the stick or arrows to steer. Hold Flap or Space to climb. Tap Guide for help steering. You choose when to land and call.</p>':'')+
         toggle('mute','Mute sound')+toggle('music','Music')+toggle('narrate','Narration')+toggle('subtitles','Subtitles')+toggle('reduced','Reduce motion')+toggle('lefty','Swap touch controls')+
         '<label>Text size<select id="stText" data-setting="textSize"><option value="normal">Normal</option><option value="large">Large</option><option value="larger">Larger</option></select></label>';
       if(selected) actions+=button('stExit','Finish visit')+button('stOperator','Staff');
@@ -351,7 +351,10 @@ export function mountStation(ui, query) {
       summary.classList.contains('reunion'));
     if(!moving && !panel && !finished && selected && !g?.tour && now()-clock.last>18000 && now()-lastHint>30000 && !a?.feedT){
       lastHint=now();
-      if(a?.state!=='fly' && !g?.hud?.prompt)g?.hud?.toast('Hold the gold button or Space to fly.',3200);
+      const cue=g?.feather?.hint() || g?.dusk?.hint();
+      if(cue)g.hud.toast(cue,3200);
+      else if(!g?.feather && !g?.dusk && a?.state!=='fly' && !g?.hud?.prompt)
+        g?.hud?.toast('Hold the gold button or Space to fly.',3200);
     }
     const state=clock.tick(now(),moving);
     if(state==='reset')reset();

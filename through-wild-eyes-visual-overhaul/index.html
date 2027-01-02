@@ -997,7 +997,7 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='37dcc9346c'; var $=function(i){return document.getElementById(i)};
+  var BUILD='4c9ac3773d'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   // Choose the store and suppress ordinary URL actions before loading the engine.
@@ -1011,6 +1011,10 @@ body.nightFlight #obj.river #prompt:empty{display:none}
     var enter=function(id){if(api.started)return;$('loader').style.display='none';go(id)};
     if(api.exhibit){$('ldPicks').hidden=true;api.station.ready(enter);return}
     var launch=api.launchQuery, mode=launch.get('mode'), species=launch.get('species'), story=launch.get('adventure');
+    // Early audio links allowed the story to imply its species.
+    if(mode==='story' && story==='lostFeather' && !species){
+      species='cockatoo';launch.set('species',species);
+    }
     if((mode&&!['free','story','tour','river','lab','life','survival'].includes(mode)) ||
        (species&&!playable.includes(species)) ||
        (story&&(story!=='lostFeather'||mode!=='story'||species!=='cockatoo')) ||

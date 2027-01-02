@@ -1,7 +1,7 @@
-import { Story } from './story.js?v=37dcc9346c';
-import { Dusk } from './dusk.js?v=37dcc9346c';
-import { wildRecord, homeKey, closed, distance } from './wild-goals.js?v=37dcc9346c';
-import { FeatherFriend, friendGrip } from './feather-friend.js?v=37dcc9346c';
+import { Story } from './story.js?v=4c9ac3773d';
+import { Dusk } from './dusk.js?v=4c9ac3773d';
+import { wildRecord, homeKey, closed, distance } from './wild-goals.js?v=4c9ac3773d';
+import { FeatherFriend, friendGrip } from './feather-friend.js?v=4c9ac3773d';
 
 const steps=['play','explore','shelter','feather','answer','reunite','leadHome'];
 const titles=['Play with Pip','Fly together','Out of the rain','A pale feather','Two taps','Side by side','Lead Pip home'];
@@ -40,6 +40,7 @@ export class LostFeather {
   constructor(g,restart) {
     this.signal=document.getElementById('kinSignal');
     this.g=g; this.name='Pip'; this.ending=null; this.born=g.t;
+    this.assist=false;
     this.storm=this.reply=this.age=this.timer=this.debounce=this.waited=0;
     this.pending=null; this.heard=this.greeted=this.confirmed=false;
     const saved=wildRecord(g).lostFeather;
@@ -116,6 +117,12 @@ export class LostFeather {
   get label(){
     return ({play:'Home',explore:'River',shelter:'Shelter',feather:'Feather',answer:'Pip',reunite:'Pip',leadHome:'Home'})[this.step]||'';
   }
+  toggle() {
+    this.assist=!this.assist;
+    this.g.hud.toast(this.assist?'Steer to take over. You choose when to perch and call.':'You have the lead.',2200);
+  }
+  // Both adventures guide the flight alone. The companion has its own motor.
+  drive(input) { Dusk.prototype.drive.call(this,input); }
   course(p){return Dusk.prototype.course.call(this,p);}
   altitude(p,d){return p.y+(this.site?Math.min(13,d*.22):0);}
   on(site) { const a=this.g.animal;return a.state==='perch' && !a.hop && a.site?.id===site?.id; }
@@ -297,13 +304,14 @@ export class LostFeather {
     if(s==='leadHome' && this.on(this.home))return '';
     if(a.state!=='fly')return 'Hold Take off or Space to fly';
     if(this.landing())return 'Tap Perch or press E';
+    if(this.assist)return 'Steer to take over';
     if(this.lift==='Climb')return 'Hold Flap or Space and steer up';
     if(this.lift==='Descend')return 'Release Flap and steer down';
     return 'Release Flap or Space to glide';
   }
   get callLabel() {return this.step==='play'?'Keep':this.step==='leadHome'&&!this.invited?'Lead home':'Call';}
   finish() {
-    this.ending=0;this.reply=2; this.pending=null;
+    this.assist=false;this.ending=0;this.reply=2; this.pending=null;
     delete wildRecord(this.g).lostFeather;
     this.g.voices.pip(.15,.8);
     const skip=document.getElementById('nightSkip');

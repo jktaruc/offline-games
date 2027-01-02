@@ -83,3 +83,31 @@ test('Existing Cloud checkpoint migrates without overwriting First Day',()=>{
     f.dispose();
   }
 });
+
+test('Guide can steer but cannot choose the gift, take off, look, answer or land for you',()=>{
+  const g=start(), f=g.feather, a=g.animal;
+  g.hud.toast=()=>{};
+  assert.equal(f.assist,false);
+  f.toggle();
+  const idle={x:0,y:0,flap:false};
+  f.drive(idle);
+  assert.deepEqual(idle,{x:0,y:0,flap:false});
+  assert.equal(f.shared,null);
+  assert.equal(a.state,'perch');
+  assert.equal(f.step,'play');
+  f.action('land');
+  for(let i=0;i<65;i++){g.t+=1/30;f.update(1/30);g.story.update(1/30);}
+  assert.equal(f.step,'explore');
+  assert.equal(a.state,'perch');
+  assert.ok(a.act('takeoff'));
+  const I={x:0,y:0,flap:false};
+  f.drive(I);
+  assert.ok(I.flap || I.x!==0 || I.y!==0);
+  assert.ok(f.assist);
+  const manual={x:.45,y:0,flap:false};
+  f.drive(manual);
+  assert.equal(f.assist,false);
+  assert.equal(manual.x,.45);
+  assert.ok(!f.heard && !f.invited && !f.looked && !f.greeted);
+  f.dispose();
+});

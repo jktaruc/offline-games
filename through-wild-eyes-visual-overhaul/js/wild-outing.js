@@ -1,13 +1,13 @@
-import {foodCost,nature} from './wild-character.js?v=37dcc9346c';
-import {offerGesture} from './ronin-wildlife/family-motion.js?v=37dcc9346c';
+import {foodCost,nature} from './wild-character.js?v=4c9ac3773d';
+import {offerGesture} from './ronin-wildlife/family-motion.js?v=4c9ac3773d';
 // Optional family flights run in the existing Free Roam and Survival worlds.
 // Store a food location and the completed decision, never an actor or mesh.
-import { avoidLawn, forage, refuge } from './wild-ecosystem.js?v=37dcc9346c';
-import { bestStops, caution, foods, homeMemory, memory, point } from './wild-memory.js?v=37dcc9346c';
-import { CAMP } from './ambient.js?v=37dcc9346c';
-import { closed, distance, homeKey, inRange, nodeKey, roostTarget, usableFood, wildRecord } from './wild-goals.js?v=37dcc9346c';
-import { bond, family, learnedPatch, manual, partners, returned } from './wild-family.js?v=37dcc9346c';
-import { dangerAt, disturbance } from './wild-scout.js?v=37dcc9346c';
+import { avoidLawn, forage, refuge } from './wild-ecosystem.js?v=4c9ac3773d';
+import { bestStops, caution, foods, homeMemory, memory, point } from './wild-memory.js?v=4c9ac3773d';
+import { CAMP } from './ambient.js?v=4c9ac3773d';
+import { closed, distance, homeKey, inRange, nodeKey, roostTarget, usableFood, wildRecord } from './wild-goals.js?v=4c9ac3773d';
+import { bond, family, learnedPatch, manual, partners, returned } from './wild-family.js?v=4c9ac3773d';
+import { dangerAt, disturbance } from './wild-scout.js?v=4c9ac3773d';
 
 const bird=g=>g.animal.species.id==='cockatoo';
 const kind=g=>bird(g)?'lawn':'blossom';

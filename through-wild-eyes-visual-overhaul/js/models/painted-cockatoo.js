@@ -1,10 +1,10 @@
-import { respiration, eyelid } from '../ronin-wildlife/quiet-motion.js?v=37dcc9346c';
-import { Wingbeat } from '../ronin-wildlife/flight.js?v=37dcc9346c';
-import { digits } from '../ronin-wildlife/grip.js?v=37dcc9346c';
-import { coverts, foldHand, foldParrot, attention } from '../ronin-wildlife/anatomy.js?v=37dcc9346c';
-import { stepCycle } from '../ronin-wildlife/contact.js?v=37dcc9346c';
+import { respiration, eyelid } from '../ronin-wildlife/quiet-motion.js?v=4c9ac3773d';
+import { Wingbeat } from '../ronin-wildlife/flight.js?v=4c9ac3773d';
+import { digits } from '../ronin-wildlife/grip.js?v=4c9ac3773d';
+import { coverts, foldHand, foldParrot, attention } from '../ronin-wildlife/anatomy.js?v=4c9ac3773d';
+import { stepCycle } from '../ronin-wildlife/contact.js?v=4c9ac3773d';
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { wildlifeMesh } from './coat.js?v=37dcc9346c';
+import { wildlifeMesh } from './coat.js?v=4c9ac3773d';
 // A hand-shaped Cacatua galerita. The horizontal face contours describe
 // pixel height, bill-side edge, nape edge, half-width and cheek apex.
 // The two sides meet at the forehead, chin and back of the skull.
