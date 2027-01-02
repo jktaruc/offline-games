@@ -77,7 +77,11 @@ test('Hang only appears within reach, then Feed and Let go in order', () => {
   a.feedT = 1;
   g.feeding = g.food;
   assert.match(dusk.objective(), /Drinking/);
-  assert.equal(dusk.hint(), '');
+  // Leaving early cancels this meal. Keep a waiting cue until it counts.
+  for (const touch of [false, true]) {
+    assert.match(dusk.hint(touch), /Stay hanging until you finish drinking/);
+    assert.doesNotMatch(dusk.hint(touch), /Let go|Tap Feed/);
+  }
   a.feedT = 0;
   g.lastBlossomTree = 77;
   assert.match(dusk.hint(), /Let go/);

@@ -40,7 +40,7 @@ def check(browser, options):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(options.url.rstrip('/')+'/?q=low&'+ROUTES[options.story]+'&autostart=1',
               wait_until='domcontentloaded')
-    page.locator('#objHead').filter(has_text='1/7').wait_for()
+    page.locator('#objHead').filter(has_text='Meet Pip' if options.story=='pip' else 'Leave the colony').wait_for()
     page.evaluate('window.__twe.renderer.setAnimationLoop(null)')
     print(options.story, page.evaluate('TWE.build'), flush=True)
     for w,h in SIZES:

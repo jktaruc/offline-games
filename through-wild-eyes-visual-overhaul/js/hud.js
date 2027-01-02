@@ -1,25 +1,26 @@
-import {drawDistrict} from './north-edge.js?v=4830a810e6';
-import {outlooks} from './north-bank.js?v=4830a810e6';
-import {parkCard,parkStatus} from './wild-park-ui.js?v=4830a810e6';
-import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=4830a810e6';
-import { drawLead } from './wild-lead.js?v=4830a810e6';
-import { markerLabel } from './wild-landing.js?v=4830a810e6';
-import { chapterLabel } from './wild-family.js?v=4830a810e6';
-import { renderGuide, renderLife } from './wild-menu.js?v=4830a810e6';
+import { AdventureGuide } from './adventure-guide.js?v=962e692c3f';
+import {drawDistrict} from './north-edge.js?v=962e692c3f';
+import {outlooks} from './north-bank.js?v=962e692c3f';
+import {parkCard,parkStatus} from './wild-park-ui.js?v=962e692c3f';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=962e692c3f';
+import { drawLead } from './wild-lead.js?v=962e692c3f';
+import { markerLabel } from './wild-landing.js?v=962e692c3f';
+import { chapterLabel } from './wild-family.js?v=962e692c3f';
+import { renderGuide, renderLife } from './wild-menu.js?v=962e692c3f';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=4830a810e6';
-import { CAMP } from './ambient.js?v=4830a810e6';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=4830a810e6';
-import { SENSE } from './senses.js?v=4830a810e6';
-import { VISION } from './vision.js?v=4830a810e6';
-import { AUTOPILOT_MODES } from './autopilot.js?v=4830a810e6';
-import { FOOD, eats } from './resources.js?v=4830a810e6';
-import { LIFE } from './life.js?v=4830a810e6';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=4830a810e6';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=4830a810e6';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=4830a810e6';
-import { PLACE_NAMES } from './places.js?v=4830a810e6';
+import { SPECIES, PLAYABLE } from './species.js?v=962e692c3f';
+import { CAMP } from './ambient.js?v=962e692c3f';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=962e692c3f';
+import { SENSE } from './senses.js?v=962e692c3f';
+import { VISION } from './vision.js?v=962e692c3f';
+import { AUTOPILOT_MODES } from './autopilot.js?v=962e692c3f';
+import { FOOD, eats } from './resources.js?v=962e692c3f';
+import { LIFE } from './life.js?v=962e692c3f';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=962e692c3f';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=962e692c3f';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=962e692c3f';
+import { PLACE_NAMES } from './places.js?v=962e692c3f';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -29,6 +30,8 @@ const WARN = { health: 'You’re worn out. Rest somewhere safe, and eat and drin
 export class HUD {
   constructor(g) {
     installFlightLayout();
+    this.adventure = new AdventureGuide();
+    this.touchHints = globalThis.matchMedia?.('(pointer: coarse)');
     this.g = g; this.v = new THREE.Vector3(); this.acc = 0; this.mapAcc = 0; this.prompt = ''; this.marks = []; this.markUntil = 0;
     $('marker').addEventListener('click', e => { e.preventDefault(); const a = this.g.animal; if (a.pounceTarget && a.state === 'perch') this.g.pounceAt(); else if (this.g.target) a.act('perchAt', { site: this.g.target }); });
     $('needs').innerHTML = NEED_KEYS.map(k => `<div class="nd" id="nd_${k}">${NEED_LABEL[k]}<i><b></b></i></div>`).join('');
@@ -227,7 +230,7 @@ export class HUD {
     // the prompt and the highlighted control, including on a slow frame.
     const course=path && st && !st.done && g.objTarget && a.state==='fly'
       ? path.course(g.objTarget) : null;
-    const instruction=path?.hint() || '';
+    const instruction=path?.hint(this.touchHints?.matches) || '';
     bp.disabled=locked;
     if (locked) bp.hidden=true;
     // Keep the two choices equally prominent and remove them as soon
@@ -242,11 +245,27 @@ export class HUD {
       if (label && button.getAttribute('aria-label')!==label) button.setAttribute('aria-label',label);
     }
     ob.classList.toggle('river', !!path);
-    // At compact portrait widths the two action arcs meet directly under
-    // the subject. Keep the same live hint with its objective, including
-    // after rotation and when moving the stick to the other hand.
+    // Keep the objective, bearing and next input together. Reuse the live
+    // prompt so it is never announced twice or left behind in Free Roam.
     const hint=$('prompt');
-    const dock=path && globalThis.matchMedia?.('(orientation:portrait) and (max-width:700px)').matches;
+    const dock=!!path;
+    const goal=this.adventure.update(path && st, g.t);
+    const progress=$('goalProgress'), feedback=$('goalFeedback');
+    if (progress.hidden === Boolean(goal)) {
+      progress.hidden = !goal;
+      $('objHead').setAttribute('aria-live', goal ? 'polite' : 'off');
+    }
+    if (goal && progress.dataset.task !== goal.title) {
+      progress.setAttribute('aria-label', st.def.title);
+      progress.setAttribute('aria-valuenow', goal.part);
+      progress.dataset.task = goal.title;
+      progress.setAttribute('aria-valuetext', `${goal.title}, part ${goal.part} of ${progress.children.length}`);
+      for (let i=0;i<progress.children.length;i++) {
+        progress.children[i].className=i+1<goal.part?'done':i+1===goal.part?'current':'';
+      }
+    }
+    const message=goal?.feedback || '';
+    if (feedback.textContent!==message) feedback.textContent=message;
     if(dock && hint.parentNode!==ob){
       this.hintHome=hint.parentNode;
       ob.appendChild(hint);
@@ -259,8 +278,10 @@ export class HUD {
     else if (g.autopilot?.on) { ob.hidden = false; ob.classList.remove('opt'); $('objHead').textContent = 'Autopilot · steer to take over'; const tx = g.autopilot.text || 'Deciding what to do'; if ($('objText').textContent !== tx) $('objText').textContent = tx; $('objNav').hidden = true; }
     else if (st && !st.done) {
       ob.hidden = false;
-      $('objHead').textContent = g.mode === 'life' ? `${LIFE[sp.id].stages[st.def.stage]} · ${st.def.title} · ${st.i + 1}/${st.total}` : `${st.def.title} · ${st.i + 1}/${st.total}`;
-      $('objText').textContent = path ? path.objective() : chapterLabel(g,st);
+      const heading = goal ? goal.title : g.mode === 'life' ? `${LIFE[sp.id].stages[st.def.stage]} · ${st.def.title} · ${st.i + 1}/${st.total}` : `${st.def.title} · ${st.i + 1}/${st.total}`;
+      const detail = path ? path.objective() : chapterLabel(g,st);
+      if ($('objHead').textContent !== heading) $('objHead').textContent = heading;
+      if ($('objText').textContent !== detail) $('objText').textContent = detail;
       const tg = g.objTarget;
       if (!path) this.nav(tg);
       else {
@@ -309,7 +330,7 @@ export class HUD {
     else $('labBar').hidden = true;
     this.say(g.tour && (g.autopilot.on || g.tour.ended) ? '' : path ? instruction : g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
     // Clear the opening pair and the right thumb controls on phones.
-    if (dock && !$('spoken').hidden) {
+    if (dock && innerWidth <= 840 && innerHeight >= innerWidth && !$('spoken').hidden) {
       $('spoken').style.setProperty('--speech-top',Math.ceil(ob.getBoundingClientRect().bottom+9)+'px');
     }
     placeFlightNotice();

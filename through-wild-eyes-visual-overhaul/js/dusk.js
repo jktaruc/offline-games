@@ -1,10 +1,10 @@
-import { feedingSpray } from './film-bats.js?v=4830a810e6';
-import { wildlifeMesh } from './models/coat.js?v=4830a810e6';
+import { feedingSpray } from './film-bats.js?v=962e692c3f';
+import { wildlifeMesh } from './models/coat.js?v=962e692c3f';
 // A player-led flight. Use the Story counters from real feeds and pollination,
 // the branch index for grip, and the existing OSM corridor for navigation.
-import { routePoints } from './riverfront-data.js?v=4830a810e6';
-import { CAMP } from './ambient.js?v=4830a810e6';
-import { Story } from './story.js?v=4830a810e6';
+import { routePoints } from './riverfront-data.js?v=962e692c3f';
+import { CAMP } from './ambient.js?v=962e692c3f';
+import { Story } from './story.js?v=962e692c3f';
 
 const range = (p, q) => Math.hypot(q.x - p.x, q.z - p.z);
 const clamp = (x) => Math.min(1, Math.max(-1, x));
@@ -63,18 +63,18 @@ export class Dusk {
     const steps = [
       {
         id: 'leave',
-        text: 'Your first flight. Call to Mum if you like.',
+        text: 'It’s your first flight. Carry pollen between two gums, then fly home to Mum.',
         check: () => a.state === 'fly',
       },
-      { id: 'scent', text: 'Sniff for blossom, then follow the arrow.', check: (f) => f.sensed },
+      { id: 'scent', text: 'Use Sniff to find a flowering gum.', check: (f) => f.sensed },
       {
         id: 'nectar',
-        text: 'Fly to the blossom. Guide can help you steer.',
+        text: 'Follow the arrow to the flowers. Guide can help you steer.',
         check: (f) => f.fedBlossom > 0,
       },
       {
         id: 'carry',
-        text: 'Carry pollen to the next gum. Hang and feed again.',
+        text: 'Feed at another gum to help it grow seeds.',
         check: (f) => f.pollinated > 0,
         start: () => {
           if (g.lastBlossomTree === this.second.tree) this.second = this.first;
@@ -82,7 +82,7 @@ export class Dusk {
       },
       {
         id: 'bend',
-        text: 'Pollen delivered. Follow the group or swing wide.',
+        text: 'Fly downriver to Powerhouse with the group or on your own.',
         check: () => this.pass(outbound),
       },
       {
@@ -94,7 +94,7 @@ export class Dusk {
       },
       {
         id: 'home',
-        text: 'Turn upriver. Try Call or R for Mum’s reply.',
+        text: 'Turn upriver. Use Call to hear Mum reply.',
         check: () => {
           if (range(a.pos, CAMP) < CAMP.r && a.state === 'hang') return true;
           this.pass(this.back);
@@ -240,8 +240,8 @@ export class Dusk {
     if (this.revealing && a.pos.y >= this.g.env.waterLevel + 14) return 'Glide past the white lattice on the riverbank.';
     if (this.step === 'home') {
       if (this.site || a.state==='fly' && this.landing()) return 'Hang from a branch at camp.';
-      if (this.back.length <= 2) return 'Look for Mum among the gums. Call or R.';
-      if (this.back.length <= 5) return 'Fly upriver. Call or R for Mum’s reply.';
+      if (this.back.length <= 2) return 'Use Call to find Mum among the gums.';
+      if (this.back.length <= 5) return 'Fly upriver. Use Call to hear Mum reply.';
     }
     return story.step.text;
   }
@@ -264,27 +264,28 @@ export class Dusk {
     const cue = this.assist ? 'Guide' : steer + ' · ' + this.lift;
     return { bearing, label: cue + ' · ' + Math.round(d) + ' m' };
   }
-  hint() {
+  hint(touch = false) {
     const g = this.g,
       a = g.animal;
+    const drop = touch ? 'Hold Let go to fly' : 'Hold Let go or Space to fly';
     if (a.state === 'approach') return a.approachTarget?.kind === 'ground' ? 'Landing…' : 'Reaching for the branch…';
-    if (a.feedT) return g.feeding?.kind === 'blossom' ? '' : 'Feeding…';
-    if (a.state === 'ground') return 'Hold Take off or Space to fly again';
-    if (a.state === 'climb') return a.climb.h < 2.2 ? 'Push up to climb the trunk' : 'Hold Let go or Space to fly';
+    if (a.feedT) return g.feeding?.kind === 'blossom' ? 'Stay hanging until you finish drinking.' : 'Feeding…';
+    if (a.state === 'ground') return (touch ? 'Hold Take off to fly again' : 'Hold Take off or Space to fly again');
+    if (a.state === 'climb') return a.climb.h < 2.2 ? 'Push up to climb the trunk' : drop;
     if (a.state === 'hang')
       return g.food?.kind === 'blossom' && this.site && g.lastBlossomTree !== a.site.tree
-        ? 'Tap Feed on blossom or press E'
-        : 'Hold Let go or Space to fly';
-    if (this.step === 'scent') return 'Tap Sniff or press F';
-    if (this.landing()) return 'Tap Hang or press E';
+        ? (touch ? 'Tap Feed on blossom' : 'Tap Feed on blossom or press E')
+        : drop;
+    if (this.step === 'scent') return (touch ? 'Tap Sniff' : 'Tap Sniff or press F');
+    if (this.landing()) return (touch ? 'Tap Hang' : 'Tap Hang or press E');
     if (this.assist) return 'Steer to take over';
     const lift = this.lift;
     // Once through the first approach, let the course strip lead. Bring
     // back the control reminder if the player flies too low or too high.
     if (this.step !== 'nectar' && lift !== 'Descend' && a.pos.y > g.env.waterLevel + 14) return '';
-    if (lift === 'Climb') return 'Hold Flap or Space and steer up';
+    if (lift === 'Climb') return (touch ? 'Hold Flap and steer up' : 'Hold Flap or Space and steer up');
     if (lift === 'Descend') return 'Release Flap and steer down';
-    return 'Release Flap or Space to glide';
+    return (touch ? 'Release Flap to glide' : 'Release Flap or Space to glide');
   }
 }
 
