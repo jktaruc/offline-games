@@ -111,3 +111,75 @@ test('Guide can steer but cannot choose the gift, take off, look, answer or land
   assert.ok(!f.heard && !f.invited && !f.looked && !f.greeted);
   f.dispose();
 });
+
+test('Pip’s reply has two visible taps and the first Lead home press releases takeoff',()=>{
+  const g=start(),f=g.feather,a=g.animal,dt=1/30;
+  const advance=n=>{for(let i=0;i<n;i++){g.t+=dt;f.update(dt);g.story.update(dt);}};
+  g.photo=false;
+  f.signal={firstElementChild:{style:{}},lastChild:{},dataset:{}};
+  assert.ok(f.takeoffLocked && f.action('primary-down'));
+  f.action('call'); // Keep
+  f.action('land'); // A second touch cannot replace that choice.
+  assert.equal(f.shared,false);
+  advance(10);
+  assert.equal(f.signal.hidden,false);
+  assert.equal(f.signal.dataset.beat,'1');
+  advance(10);
+  assert.equal(f.signal.dataset.beat,'2');
+  assert.match(f.signal.lastChild.textContent,/tap, tap/);
+  advance(34);
+  assert.equal(f.step,'explore');
+  assert.equal(f.takeoffLocked,false);
+  g.story.i=5;f.enter('reunite');
+  a.placeOnSite(f.friend);
+  f.actor.target(f.friend);
+  f.actor.actor.placeOnSite(f.actor.seat);
+  advance(1);
+  assert.match(f.hint(),/^Tap Call/);
+  f.action('call');
+  advance(50);
+  assert.equal(f.step,'leadHome');
+  assert.match(f.hint(),/^Lead home/);
+  assert.ok(f.takeoffLocked && f.action('primary-down'));
+  assert.ok(!f.invited);
+  f.action('call');
+  assert.equal(f.invited,true);
+  assert.equal(f.takeoffLocked,false);
+  assert.equal(f.action('primary-down'),false);
+});
+
+for(const [quality,far,aspect] of [['low',false,1.6],['high',true,.56]])test(
+  quality+' · both faces fit and the feather stays centred before the camera releases',()=>{
+    const g=start(quality),a=g.animal,f=g.feather,dt=1/30;
+    g.camera.aspect=aspect;
+    g.camera.updateProjectionMatrix();
+    const idle={x:0,y:0,flap:false,lookX:0,lookY:0,zoom:1};
+    function frames(n){
+      for(let i=0;i<n;i++){
+        g.t+=dt;
+        a.animate(dt,false);
+        a.familyView=null;
+        f.update(dt);
+        g.rig.update(dt,a,idle);
+        g.camera.updateMatrixWorld();
+      }
+    }
+    frames(70);
+    for(const bird of [a,f.actor.actor]){
+      const face=bird.pos.clone();
+      face.y+=.32;
+      face.project(g.camera);
+      assert.ok(Math.abs(face.x)<.9 && Math.abs(face.y)<.9 && Math.abs(face.z)<1);
+    }
+    g.story.i=3;f.enter('feather');f.setRefuge(far);a.placeOnSite(f.refuge);
+    frames(50);
+    f.action('sense');
+    frames(66);
+    assert.ok(a.inspectFeather && f.takeoffLocked && f.actor.feather.visible);
+    const centre=f.actor.featherPoint.clone().project(g.camera);
+    assert.ok(Math.abs(centre.x)<.1 && Math.abs(centre.y)<.1 && Math.abs(centre.z)<1);
+    frames(40);
+    assert.equal(a.inspectFeather,false);
+    assert.equal(a.featherBearing,null);
+    f.dispose();
+  });

@@ -4,7 +4,7 @@ The voice is synthetic. OpenAI Sound rendered a Melbourne English catalogue voic
 
 Each adventure has four spoken lines. Each film has one spoken observation per chapter. Additional commentary is available in captions. Chapter and cue numbers below start at zero. Use the live film clock for each cue. On chapter five of the cockatoo film, wait for the twig observation at ten seconds. The opening line of that chapter changes with the animal’s state.
 
-The takes were reviewed by ear, edited with short fades, filtered below 75 Hz and peak limited. The cockatoo preening take was filtered separately to remove background chirps. The flying fox homecoming combines two readings from the same voice at a natural pause. Exports use mono MP3 at 32 kHz. Durations exclude encoder padding.
+The Powerhouse line keeps the same reading with a shorter pause after “river”. The takes were reviewed by ear, edited with short fades, filtered below 75 Hz and peak limited. The cockatoo preening take was filtered separately to remove background chirps. The flying fox homecoming combines two readings from the same voice at a natural pause. Exports use mono MP3 at 32 kHz. Durations exclude encoder padding.
 
 ## Human recording option
 
@@ -14,7 +14,7 @@ Record a consenting Australian English speaker in a quiet, dry room at 48 kHz an
 |---|---|---:|---|
 | fox-leave.mp3 | Story | 3.87 | Tonight, a young flying fox sets out alone. |
 | fox-carry.mp3 | Story | 3.52 | A little pollen goes along for the ride. |
-| fox-city.mp3 | Story | 5.40 | There by the river, the white lattice of Powerhouse Parramatta. |
+| fox-city.mp3 | Story | 5.08 | There by the river, the white lattice of Powerhouse Parramatta. |
 | fox-home.mp3 | Story | 4.54 | Of all the voices in the trees, one means home. |
 | bird-play.mp3 | Story | 3.83 | These two know each other’s games by heart. |
 | bird-storm.mp3 | Story | 4.64 | One gust, and the two are out of sight of each other. |

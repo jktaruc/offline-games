@@ -1,7 +1,7 @@
-import { Story } from './story.js?v=a9fa3c7d43';
-import { Dusk } from './dusk.js?v=a9fa3c7d43';
-import { wildRecord, homeKey, closed, distance } from './wild-goals.js?v=a9fa3c7d43';
-import { FeatherFriend, friendGrip } from './feather-friend.js?v=a9fa3c7d43';
+import { Story } from './story.js?v=582495fe46';
+import { Dusk } from './dusk.js?v=582495fe46';
+import { wildRecord, homeKey, closed, distance } from './wild-goals.js?v=582495fe46';
+import { FeatherFriend, friendGrip } from './feather-friend.js?v=582495fe46';
 
 const steps=['play','explore','shelter','feather','answer','reunite','leadHome'];
 const titles=['Play with Pip','Fly together','Out of the rain','A pale feather','Two taps','Side by side','Lead Pip home'];
@@ -146,7 +146,9 @@ export class LostFeather {
     if(id==='shelter'){this.g.flock.alarm();this.gustAt=this.g.t;}
     if(id==='feather'){this.heard=false;this.reply=0;this.confirmed=false;}
     if(id==='answer' && this.heard)this.confirmed=true;
-    if(id==='leadHome')this.greeted=true;
+    // "Lead home" is a new action. The last 350 ms of the greeting's
+    // call cooldown used to swallow a press made as the prompt appeared.
+    if(id==='leadHome'){this.greeted=true;this.debounce=0;}
   }
   consume(id) {
     if(id!==this.complete)return false;
@@ -158,14 +160,22 @@ export class LostFeather {
     this.pending={at:this.g.t+.75,step:this.step,actor:this.actor};
     this.debounce=2.25;
   }
+  get takeoffLocked() {
+    if(this.g.animal.state!=='perch')return false;
+    const s=this.step;
+    return !!this.complete || s==='play' || s==='ending' ||
+      s==='feather' && this.looked && this.timer>0 ||
+      s==='answer' && this.on(this.refuge) ||
+      s==='reunite' && this.on(this.friend) ||
+      s==='leadHome' && (!this.invited || this.on(this.home));
+  }
   action(k) {
     const {g,step}=this, a=g.animal;
     const perch=a.state==='perch';
     if(!['call','sense','land','tap','primary-down','alt','ground'].includes(k))return false;
     if(this.ending!==null || g.autopilot.on)return true;
     if(k==='alt' || k==='ground')return true;
-    if(k==='primary-down' && perch && (step==='feather' && this.looked && this.timer>0 || step==='play' && this.on(this.home) ||
-        step==='reunite' && this.on(this.friend) || this.complete))return true;
+    if(k==='primary-down' && this.takeoffLocked)return true;
     if(step==='play' && this.on(this.home) && (k==='land'||k==='call')) {
       if(this.shared===null){
         this.shared=k==='land'; this.reply=2;this.timer=1.65;
@@ -176,7 +186,7 @@ export class LostFeather {
     if(k==='sense'){
       if(this.looked && step==='feather')return true;
       if(this.on(this.refuge) && step==='feather'){
-        this.looked=true;this.timer=1.7;g.voices.leaves();
+        this.looked=true;this.timer=3.4;g.voices.leaves();
       }else if(step==='answer' || step==='feather')this.showPip();
       else if(step==='shelter' && !perch)this.far=!this.far;
       return true;
@@ -210,7 +220,10 @@ export class LostFeather {
   update(dt) {
     const {g,step,actor}=this,a=g.animal;
     if(!step || step==='ending')return;
-    if(a.familyView===actor.featherPoint){a.familyView=null;a.inspectFeather=false;}
+    // Game.simulate may already have replaced the previous focus. Release
+    // our close-up independently, without clearing another visitor's focus.
+    if(a.familyView===actor.featherPoint)a.familyView=null;
+    a.inspectFeather=false;a.featherBearing=null;
     this.age+=dt;
     this.reply=Math.max(0,this.reply-dt);this.debounce=Math.max(0,this.debounce-dt);
     if((this.checkAt=(this.checkAt||0)-dt)<=0) {
@@ -233,17 +246,26 @@ export class LostFeather {
     actor.update(dt);
     if(step==='feather' && this.looked && this.on(this.refuge) && this.timer>0) {
       a.familyView=actor.featherPoint; a.inspectFeather=true;
+      // Face the vane broadside, from the side away from the perched
+      // bird. The player keeps full manual camera and zoom control.
+      const bearing=actor.feather.rotation.y;
+      const dot=(a.familyView.x-a.pos.x)*Math.sin(bearing)+(a.familyView.z-a.pos.z)*Math.cos(bearing);
+      a.featherBearing=dot<0?bearing+Math.PI:bearing;
     }
     // The visual rhythm is the same with the speaker muted. Keep
     // directional information in the objective instead of covering Pip.
     if(this.signal?.firstElementChild) {
-      this.signal.hidden=this.reply<=0 || step==='play' || g.photo;
+      const age=2-this.reply;
+      this.signal.hidden=age<.23 || this.reply<=0 || g.photo;
       if(!this.signal.hidden) {
         const pos=actor.source;
         const angle=a.yaw-Math.atan2(a.pos.x-pos.x,a.pos.z-pos.z);
         this.signal.firstElementChild.style.transform='rotate('+angle+'rad)';
-        this.signal.lastChild.textContent=' Pip’s reply';
-        this.signal.dataset.beat=g.rig.reduced?'3':this.reply>1.38?'1':this.reply>1.12?'2':'3';
+        // The two bill dips peak at .32 and .65 s. Give both beats
+        // a readable label too, even with sound and motion switched off.
+        this.signal.lastChild.textContent=g.rig.reduced ? ' Pip · two taps' :
+          age<.60?' Pip · tap':age<.98?' Pip · tap, tap':' Pip’s reply';
+        this.signal.dataset.beat=g.rig.reduced?'3':age<.60?'1':age<.98?'2':'3';
       }
     }
     const prev=this.timer;
@@ -267,7 +289,7 @@ export class LostFeather {
         if(this.heard || (this.looked && !this.timer))this.complete=step;
         break;
       case 'answer':
-        if(this.confirmed && this.reply<1.55)this.complete=step;
+        if(this.confirmed && this.reply<.68)this.complete=step;
         else if(this.age>12 && !this.heard && this.reply<=0 && this.waited===0) {
           this.waited=1;this.reply=2;this.showPip();
         }
@@ -288,7 +310,9 @@ export class LostFeather {
       case 'shelter':return this.far?'Pip vanished! Try the farther shelter.':'Pip vanished! Perch here or Look for the next shelter.';
       case 'feather':return this.looked?'A pale feather points across the river.':'Something pale in the bark. Look, or find Pip by sight.';
       case 'answer':return this.heard?'Two taps. That’s Pip!':'Call and watch for two taps and a raised crest.';
-      case 'reunite':return this.on(this.friend)?'Two taps again. Answer Pip.':'Follow the reply. Perch beside Pip.';
+      case 'reunite':return !this.on(this.friend)?'Follow the reply. Perch beside Pip.':
+        !this.actor.paired?'Wait for Pip to settle beside you.':
+        this.timer?'Pip lifts his crest. Watch for two taps.':'Two taps again. Answer Pip.';
       case 'leadHome':return this.on(this.home)?'Wait for Pip to settle beside you.':this.invited?'Keep Pip close on the flight home. Call to regroup.':'Invite Pip to follow you home.';
       default:return '';
     }
@@ -299,7 +323,7 @@ export class LostFeather {
     if(s==='play' && this.on(this.home))return this.shared===null?'Share (E) or Keep (R)':'';
     if(s==='feather' && this.on(this.refuge))return this.looked?'':'Tap Look or press F';
     if(s==='answer')return this.heard?'':'Tap Call or press R';
-    if(s==='reunite' && this.on(this.friend))return this.timer?'':'Tap Call or press R';
+    if(s==='reunite' && this.on(this.friend))return this.timer||!this.actor.paired?'':'Tap Call or press R';
     if(s==='leadHome' && !this.invited)return 'Lead home or press R';
     if(s==='leadHome' && this.on(this.home))return '';
     if(a.state!=='fly')return 'Hold Take off or Space to fly';
@@ -337,7 +361,7 @@ export class LostFeather {
     document.getElementById('sumAgain').focus({preventScroll:true});
   }
   dispose(){
-    if(this.g.animal.inspectFeather){this.g.animal.familyView=null;this.g.animal.inspectFeather=false;}
+    if(this.g.animal.inspectFeather){this.g.animal.familyView=null;this.g.animal.inspectFeather=false;this.g.animal.featherBearing=null;}
     this.actor.dispose();this.pending=null;
     Object.assign(this.g.eco.weather,this.oldWeather);
     if(this.signal){this.signal.hidden=true;

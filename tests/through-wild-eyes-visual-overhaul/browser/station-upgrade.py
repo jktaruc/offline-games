@@ -124,7 +124,7 @@ def run(b, server):
     guest = tab()
     # Software shader compilation can take longer than an unattended visit.
     # This migration test uses the staff idle-off option. Test resets explicitly.
-    r=guest.goto(url+'?exhibit=1&q=low&idle=0',wait_until='domcontentloaded')
+    r=guest.goto(url+'?exhibit=1&q=low&staff=1&idle=0',wait_until='domcontentloaded')
     assert r.from_service_worker
     print('Station entry',guest.evaluate('[TWE.build,document.getElementById("ldStatus").textContent,navigator.serviceWorker.controller?.scriptURL]'),flush=True)
     assert guest.evaluate('TWE.build') == versions[1]
@@ -149,6 +149,7 @@ def run(b, server):
     with guest.expect_navigation():
         guest.locator('#stEnd').tap()
     guest.locator('#st-night').wait_for()
+    assert 'staff=' not in guest.url and 'idle=60' in guest.url, guest.url
     # A guest must not change even one byte of the personal profile.
     assert guest.evaluate('key => localStorage.getItem(key)', KEY) == before_guest
     print('Offline station muted, Guide respected opening choice, reset preserved personal profile',flush=True)

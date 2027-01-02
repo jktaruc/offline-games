@@ -1,10 +1,10 @@
 // Story-local use of the painted family portrait and the same flight,
 // approach and branch motors as other followers. No family save state.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Follower } from './companions.js?v=a9fa3c7d43';
-import { TwigPlay } from './twig-play.js?v=a9fa3c7d43';
-import { branchSampler } from './ronin-wildlife/bark.js?v=a9fa3c7d43';
-import { contactFrame } from './ronin-wildlife/contact.js?v=a9fa3c7d43';
+import { Follower } from './companions.js?v=582495fe46';
+import { TwigPlay } from './twig-play.js?v=582495fe46';
+import { branchSampler } from './ronin-wildlife/bark.js?v=582495fe46';
+import { contactFrame } from './ronin-wildlife/contact.js?v=582495fe46';
 
 const V=T.Vector3;
 const {sin,cos,abs,hypot,atan2,PI,min,max}=Math;
@@ -79,7 +79,7 @@ function lostPlume() {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({
-    vertexColors:true,side:T.DoubleSide,roughness:.88,emissive:0x372e1a
+    vertexColors:true,side:T.DoubleSide,roughness:.88,emissive:0x958661
   }));
   mesh.name='Caught feather';
   mesh.visible=false;
@@ -279,23 +279,33 @@ export class FeatherFriend {
     if(!m.visible) return;
     // The clue can be the player's shelter. Catch its shaft beyond the
     // toes, sampling the branch once, and point it toward the search tree.
-    if(this.clueSite!==s.clue) {
+    if(this.clueSite!==s.clue || this.clueFriend!==s.friend) {
+      this.clueFriend=s.friend;
       const site=this.clueSite=s.clue, {branches:B,trees}=this.g.env;
       const local=B.local[site.type][site.id%64];
       const sample=branchSampler(B.bark[site.type],local,false,trees[site.tree].s,0,1);
       const dir=site.dir, flat=hypot(dir.x,dir.z);
       m.position.copy(site.top);
-      for(const x of [.31,-.31,.25,-.25,.16,-.16,.105,-.105]) {
-        const y=sample?.(x,0);
-        if(y==null || abs(y)>.06 || flat<.1) continue;
-        m.position.addScaledVector(dir,x/flat);
-        m.position.y+=y;
-        break;
+      // Keep the vane clear of both feet. A single middle sample can
+      // miss a sloping branch entirely and bury the quill under a toe.
+      const angle=atan2(site.top.z-s.friend.top.z,s.friend.top.x-site.top.x);
+      let best=-Infinity;
+      if(flat>.1 && sample)for(const x of [.31,-.31,.265,-.265,.22,-.22,.17,-.17,.115,-.115,.08,-.08]) {
+        for(const z of [0,.014,-.014,.028,-.028]) {
+          const y=sample(x,z);
+          if(y==null || abs(y)>.065)continue;
+          const dx=(dir.x*x-dir.z*z)/flat,dz=(dir.z*x+dir.x*z)/flat;
+          const separation=hypot(dx+.12*cos(angle),dz-.12*sin(angle));
+          const score=separation+.4*abs(x)-abs(y)-abs(z);
+          if(score<=best)continue;
+          best=score;
+          m.position.set(site.top.x+dx,site.top.y+x*dir.y/flat+y,site.top.z+dz);
+        }
       }
     }
     const flutter=this.g.rig?.reduced ? 0 : .075*sin(this.elapsed*4.6);
     const angle=atan2(m.position.z-s.friend.top.z,s.friend.top.x-m.position.x);
-    m.rotation.set(.21,angle,.72+flutter,'YXZ');
+    m.rotation.set(-.15,angle,.93+flutter,'YXZ');
     m.localToWorld(this.featherPoint.set(.11,.012,.009));
   }
   update(dt) {

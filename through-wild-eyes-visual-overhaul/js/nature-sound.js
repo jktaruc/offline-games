@@ -53,7 +53,7 @@ export class NatureSound {
     const slot = {};
     this.beds.set(id,slot);
     const valid = ()=>this.beds.get(id)===slot;
-    amb.play(id,'ambience',level,{pan,loop:true,valid,ttl:4,fade:.75,offset:this.random()*5})
+    amb.play(id,'ambience',level,{pan,loop:true,valid,ttl:Infinity,fade:.75,offset:this.random()*5})
       .then(source=>{
         if (source) slot.source=source;
         else if (valid()) this.beds.delete(id);

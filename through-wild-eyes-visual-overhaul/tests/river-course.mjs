@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Dusk } from '../js/dusk.js';
+import { Dusk, returnCourse } from '../js/dusk.js';
 
 // Small geometry fixtures for the prompts. The real-time browser playthrough
 // in tests/through-wild-eyes-visual-overhaul/browser uses only visible cues.
@@ -134,4 +134,52 @@ test('The gallery reveal opens above the player and releases back to chase witho
     assert.equal(rig.zoom,1);
     assert.ok(rig.gallery===0 && Math.abs(cam.fov-67)<.1 && Math.abs(rig.yawOff)<.03);
   }
+});
+
+test('The gallery cue starts on approach and the return descent clears the riverfront',()=>{
+  const {g,a,dusk}=route();
+  g.story.step.id='city';
+  dusk.city={x:1000,y:24,z:180};
+  a.pos.set(849,40,180);
+  assert.equal(dusk.revealing,false);
+  a.pos.x+=2;
+  assert.ok(dusk.revealing);
+  assert.match(dusk.objective(),/white lattice/);
+  g.story.step.id='home';
+  dusk.back=[{x:700,y:20,z:140}];
+  assert.equal(dusk.revealing,false);
+  const height=x=>{
+    a.pos.x=x;
+    return dusk.altitude(dusk.point(),80);
+  };
+  assert.equal(height(860),38);
+  assert.equal(height(680),38);
+  assert.equal(height(550),29);
+  assert.equal(height(420),20);
+  dusk.back[0].y=45;
+  assert.equal(height(810),45);
+});
+
+test('Small changes in approach do not flip the river turn towards the gallery',()=>{
+  const {g,a,dusk}=route();
+  g.story.step.id='home';
+  const points=Array.from({length:18},()=>({x:896,z:87,y:29}));
+  dusk.back=returnCourse(points,0);
+  a.pos.set(1004,52,134);
+  dusk.pass(dusk.back);
+  for (const yaw of [-1.84,-2,-2.16]) {
+    a.yaw=yaw;
+    assert.match(dusk.course(dusk.point()).label,/^Left .*Glide/);
+    dusk.assist=true;
+    const stick={x:0,y:0};
+    dusk.drive(stick);
+    assert.ok(stick.x<0);
+    dusk.assist=false;
+  }
+  a.pos.set(1000,38,117);
+  dusk.pass(dusk.back);
+  assert.equal(dusk.point(),points[14]);
+  a.pos.set(890,38,90);
+  dusk.pass(dusk.back);
+  assert.equal(dusk.back.length,6);
 });

@@ -1,10 +1,22 @@
 # Rehearsing the two adventures
 
-This branch joins the two-story edition at `8129d71` with the audio release at `3feea10` through `7c6a1bf`. Keep the flying-fox submission at `ca9f0d7` (build `fc26b4552b`) and the public edition separate. A query parameter cannot pin an old version on Pages. The station QR takes visitors to the public game.
+The two-story station is the living Visual Overhaul edition. Keep the frozen flying-fox submission at `a-night-to-remember/fc26b4552b/play/` separate. A query parameter cannot pin an old version on Pages. The station QR takes visitors to the public game.
 
 ## Play a visit
 
-Open the Visual Overhaul edition with `?exhibit=1` in a locally served build. Staff shows the build and cache status. Choose a story or documentary. Use Access & sound for the current visitor. Guide (O) can steer towards a target. Steer by hand to take control again. Keep responsibility for takeoff, landing, food, calls, looking for the feather and the decision to invite Pip home.
+Open the [two-story station](../?exhibit=1) or [feature Night alone](../?exhibit=1&single=1). Allow the park to finish loading. Check the build and offline status in Station info. Reopen with the venue network disconnected before admitting visitors.
+
+**Suggested table prompt**
+
+> Can you find Mum in a hundred voices? Tap Call and watch for her reply. Hold Let go to fly. Tap Guide if you want help steering.
+
+Allow about five minutes of play for Night and two minutes for Pip, plus time to choose and learn the controls. These are pilot estimates. Time first-time visitors before planning queue capacity.
+
+For setup, open `?exhibit=1&staff=1` and choose the reset interval before starting the first visit. The launch flag disappears and operator controls expire on start. This is an operator shortcut, so lock the address bar on the kiosk. One minute is the normal idle interval. Three minutes carries across visits. Off applies only to a supervised visit and resets to one minute at handoff. Use `?exhibit=1&staff=1&idle=0` to rehearse a supervised visit. Public links ignore `idle=0`.
+
+A queued story can be changed or cancelled. The idle clock waits for launch. A held control, a guided flight making progress and a running documentary protect an active visit. When Guide is circling a landing or waiting for a visitor to act, the station can ask **Still playing?** after the selected interval. **Keep playing** resumes the visit. No response for 15 seconds returns to the picker.
+
+Choose a story or documentary. Use Access & sound for the current visitor. Guide (O) can steer towards a target. Steer by hand to take control again. Keep responsibility for takeoff, landing, food, calls, looking for the feather and the decision to invite Pip home.
 
 In a paused visit choose **Finish visit → Finish**. Check that a blank station returns, no sound continues and the next visitor gets the defaults. A personal save on the same origin must remain intact. On the regular site, a Cloud checkpoint maps to a safe step in Pip’s story. First Day, First Night and the flight record remain separate. Preserve explicit music opt-outs and newer slider changes.
 
@@ -33,8 +45,8 @@ python3 "$B/audio-layout.py" "$URL" "$OUT/fox-layout" --story night
 python3 "$B/audio-layout.py" "$URL" "$OUT/pip-layout" --story pip
 ```
 
-The geometry test pauses the opening scene. The worker upgrade test selects the staff idle-off option while shaders compile. The shell test replaces the 3D engine to exercise visit boundaries. Recheck normal inactivity on the venue hardware at 60 seconds, including the 15-second warning, Keep playing, an unattended reset and a recovery after changing focus.
+The geometry test pauses the opening scene. The worker upgrade test checks removal of a supervised reset setting on handoff. The shell test replaces the 3D engine to exercise visit boundaries. Recheck normal inactivity on the venue hardware at 60 seconds, including the 15-second warning, Keep playing, an unattended reset and a recovery after changing focus.
 
 ## Before exhibition
 
-Run both stories, both documentaries, audio, muted play, large type, handedness, controller release, restart, power loss and offline recovery on the intended station. Rehearse 30 handoffs over two hours. Record real frame times, stalls, memory and sound before and after. Check the iPad mini 4 separately. Invite ten consenting first-time visitors per story, counting each person only on their first story. Keep results anonymous. Track first action within ten seconds, unassisted completion (at least eight per ten for each story), help, abandonment and handoff. Keep personal records and private QA media out of the published game.
+Run both stories, both documentaries, audio, muted play, large type, handedness, controller release, restart, power loss and offline recovery on the intended station. Rehearse 30 handoffs over two hours. Record real frame times, stalls, memory and sound before and after. Check the iPad mini 4 separately. Try ten cold and warm launches per station including a network disconnect. Note time to first sound, first controllable frame and the slowest handoff. Confirm Mum and Pip are identifiable in the room and with sound off. Check the view at standing and seated heights and scan the QR from visitor distance. Invite ten consenting first-time visitors per story, counting each person only on their first story. Keep results anonymous. Track first action within ten seconds, unassisted completion (at least eight per ten for each story), help, abandonment and handoff. Keep personal records and private QA media out of the published game.

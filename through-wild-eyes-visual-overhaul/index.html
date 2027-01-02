@@ -782,6 +782,19 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 @media(orientation:portrait) and (min-width:561px) and (max-width:840px){
   .nightFlight:not(.nightEnd) #spoken{left:max(10px,env(safe-area-inset-left));transform:none;max-width:min(520px,100vw - 190px)}
 }
+/* Leave the approach and paired portraits clear in landscape. */
+@media(orientation:landscape) and (min-width:701px) and (min-height:501px){
+  .nightFlight:not(.nightEnd) #spoken{bottom:calc(80px + env(safe-area-inset-bottom));max-width:min(500px,100vw - 434px)}
+}
+#galleryName{position:fixed;left:0;top:0;z-index:4;pointer-events:none;color:#fff7d9;font-size:13px;font-weight:700;padding:4px 9px;background:#0a252ce6;border-radius:12px;box-shadow:0 1px 6px #0004}
+#galleryName::after{content:"";position:absolute;top:100%;left:50%;width:1px;height:10px;background:#fff7d9}
+body.overlook #marker:disabled{opacity:.5}
+body.overlook #marker:disabled span,body.overlook #toast{visibility:hidden}
+body.overlook #marker:disabled{transform-origin:center}
+body.noui #galleryName,.nightEnd #galleryName{display:none}
+#acts #bLand.nextAction,#acts #bCall.nextAction,#acts #bSense.nextAction{
+ background:var(--gold);border:2px solid #fff1bc;color:#192821;font-weight:800;font-size:13px;
+ box-shadow:0 0 0 3px #2c261996,0 4px 12px #0005,inset 0 0 0 2px #ffc672}
 .nightEnd #spoken{top:calc(10px + env(safe-area-inset-top));bottom:auto;z-index:45}
 .watching #spoken{bottom:auto;top:18%;max-width:90vw;padding:4px}
 .watching.film #spoken,.photo #spoken,.noui #spoken{display:none}
@@ -867,6 +880,7 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 <div id="labBar" class="panel" hidden><span id="labTxt"></span></div>
 <div id="toast" role="status"></div>
 <div id="prompt" aria-live="polite"></div>
+<div id="galleryName" hidden>Powerhouse</div>
 <button id="marker" hidden aria-label="Land on the marked branch"><span></span></button>
 <div id="marks"></div>
 <div id="fade"><div id="fadeTxt"></div></div>
@@ -1013,7 +1027,7 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='a9fa3c7d43'; var $=function(i){return document.getElementById(i)};
+  var BUILD='582495fe46'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   // Choose the store and suppress ordinary URL actions before loading the engine.

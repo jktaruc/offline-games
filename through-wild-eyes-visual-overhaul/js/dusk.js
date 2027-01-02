@@ -1,13 +1,21 @@
-import { feedingSpray } from './film-bats.js?v=a9fa3c7d43';
-import { wildlifeMesh } from './models/coat.js?v=a9fa3c7d43';
+import { feedingSpray } from './film-bats.js?v=582495fe46';
+import { wildlifeMesh } from './models/coat.js?v=582495fe46';
 // A player-led flight. Use the Story counters from real feeds and pollination,
 // the branch index for grip, and the existing OSM corridor for navigation.
-import { routePoints } from './riverfront-data.js?v=a9fa3c7d43';
-import { CAMP } from './ambient.js?v=a9fa3c7d43';
-import { Story } from './story.js?v=a9fa3c7d43';
+import { routePoints } from './riverfront-data.js?v=582495fe46';
+import { CAMP } from './ambient.js?v=582495fe46';
+import { Story } from './story.js?v=582495fe46';
 
 const range = (p, q) => Math.hypot(q.x - p.x, q.z - p.z);
 const clamp = (x) => Math.min(1, Math.max(-1, x));
+
+// Head across the water before turning upstream. The first ordinary
+// upriver target was almost exactly behind the animal, so a few degrees
+// of drift could send a player towards the gallery rather than the river.
+export function returnCourse(points, level) {
+  const turn = {x:986, z:115, y:level+38, radius:21};
+  return [turn, ...[14, 12, 10, 7, 5, 3, 1].map(i => points[i])];
+}
 
 export class Dusk {
   constructor(g) {
@@ -81,9 +89,7 @@ export class Dusk {
         id: 'city',
         text: 'Climb to see the white lattice of Powerhouse Parramatta.',
         check: () => {
-          if (a.state !== 'fly' || range(a.pos, city) > 69 || a.pos.y < g.env.waterLevel + 14) return false;
-          g.hud.toast('Powerhouse Parramatta · The white lattice by the river', 4200);
-          return true;
+          return a.state === 'fly' && range(a.pos, city) <= 69 && a.pos.y >= g.env.waterLevel + 14;
         },
       },
       {
@@ -95,7 +101,9 @@ export class Dusk {
           return false;
         },
         start: () => {
-          this.back = [points[13], points[10], points[7], points[5], points[3], points[1]];
+          // Follow the river through the first two bends before descending.
+          // A straight line from the gallery cuts the inside of the bank.
+          this.back = returnCourse(points, g.env.waterLevel);
         },
       },
     ];
@@ -116,7 +124,7 @@ export class Dusk {
     const a = this.g.animal;
     if (a.state !== 'fly') return false;
     // A wide catchment permits cutting corners or recovering after a missed bend.
-    const i = route.findIndex((p) => range(a.pos, p) < 68);
+    const i = route.findIndex((p) => range(a.pos, p) < (p.radius ?? 68));
     if (i >= 0) route.splice(0, i + 1);
     return !route.length;
   }
@@ -150,6 +158,12 @@ export class Dusk {
     if (this.step === 'city') return this.city;
     if (this.step === 'home') return this.back[0] || this.home.bottom;
     return this.site?.bottom || null;
+  }
+  // The 81 m approach gives the line and the view about six seconds
+  // together at cruising speed. Flight and manual camera input stay live.
+  get revealing() {
+    const a = this.g.animal;
+    return this.step === 'city' && a.state === 'fly' && range(a.pos, this.city) <= 150;
   }
   glance(dt, I) {
     // Look across the south bank as the white truss comes into view. Do
@@ -201,6 +215,13 @@ export class Dusk {
   }
   altitude(p, d) {
     // Arrive above the canopy, dropping towards the chosen branch.
+    if (this.step === 'home' && !this.site) {
+      // Keep the first return turn level over the bridges. Ease down only
+      // beyond the riverfront. Both Guide and the manual cues use this.
+      const x = this.g.animal.pos.x;
+      const u = Math.max(0, Math.min(1, (x-420)/260));
+      return p.y + u * Math.max(0, this.g.env.waterLevel + 38 - p.y);
+    }
     return p.y + (this.site ? Math.min(12, d * .2) : 0);
   }
   objective() {
@@ -216,6 +237,7 @@ export class Dusk {
     if (this.step === 'bend' && this.wide && this.outbound.length>7) return 'Just you and the sunset. Follow the river.';
     if (this.step === 'bend' && this.outbound.length < 11)
       return this.outbound[0]?.text || story.step.text;
+    if (this.revealing && a.pos.y >= this.g.env.waterLevel + 14) return 'Glide past the white lattice on the riverbank.';
     if (this.step === 'home') {
       if (this.site) return 'Hang from a branch at camp.';
       if (this.back.length <= 2) return 'Look for Mum among the gums. Call or R.';
@@ -235,7 +257,9 @@ export class Dusk {
     const steer = angle < 10 ? 'Ahead' : (bearing < 0 ? 'Left ' : 'Right ') + angle + '°';
     const height = this.altitude(p, d) - a.pos.y - a.vy * .6;
     const climb = height > (this.lift === 'Climb' ? 0 : 4);
-    const descend = height < (this.lift === 'Descend' ? -3 : -10);
+    // A dive accelerates the animal into the south bank during a U-turn.
+    const banking = this.step === 'home' && a.pos.x > 900 && angle > 45;
+    const descend = !banking && height < (this.lift === 'Descend' ? -3 : -10);
     this.lift = climb ? 'Climb' : descend ? 'Descend' : 'Glide';
     const cue = this.assist ? 'Guide' : steer + ' · ' + this.lift;
     return { bearing, label: cue + ' · ' + Math.round(d) + ' m' };

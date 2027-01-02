@@ -1,6 +1,6 @@
-import { NightFamily } from './night-family.js?v=a9fa3c7d43';
+import { NightFamily } from './night-family.js?v=582495fe46';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { routePoints } from './riverfront-data.js?v=a9fa3c7d43';
+import { routePoints } from './riverfront-data.js?v=582495fe46';
 
 // Distance to the *line*, not the next waypoint. Route targets disappear
 // well before they are reached, particularly on the inside of a turn.
@@ -28,6 +28,16 @@ export class KinSignal {
     this.wait=beat==='home' ? .86 : .56;
     this.delay=3;
     return true;
+  }
+  // Give one unprompted bearing as the gums come back into view.
+  // A recent exchange already gave the bearing. Never count this as
+  // the player's answer or compete with their pending call.
+  nearCamp() {
+    if (this.nearby) return;
+    this.nearby=true;
+    if (this.delay || this.reply || this.wait !== null) return;
+    this.wait=.4;
+    this.delay=2.5;
   }
   tick(dt,beat,p) {
     this.delay=Math.max(0,this.delay-dt);
@@ -78,7 +88,8 @@ export class NightJourney {
   }
   call() {
     const {g,dusk,kin}=this;
-    if(!kin.call(dusk.step)) return false;
+    // A second tap while Mum answers must not fall through to a flock call.
+    if(!kin.call(dusk.step)) return dusk.step==='leave' || dusk.step==='home';
     g.animal.call=1;
     g.voices.kin(0,.78,true);
     g.mark('call');
@@ -105,6 +116,8 @@ export class NightJourney {
       buffer.needsUpdate=true;
       mist.material.opacity=.66*Math.min(1,this.scent);
     }
+    if (beat==='home' && this.ending===null && a.state==='fly' && dusk.back.length===2)
+      kin.nearCamp();
     const pulse=kin.tick(dt,beat,a.pos);
     dusk.wide=kin.wide;
     family.update(dt,beat,kin.reply,this.ending);

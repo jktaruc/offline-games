@@ -33,7 +33,7 @@ export function boot(){
   save.tutorials.shell=true;
   if(!writeSave(save)||!loadSave().tutorials.shell)throw Error('guest profile lost');
   const g=window.__twe={save,presetName:'low',env:{},rig:{},applyTextSize(){},applyAudio(){}};
-  TWE.ready(species=>{
+  const ready=()=>TWE.ready(species=>{
     g.started=TWE.started=true;
     document.body.dataset.shell=species;
     g.input=new Input(document.getElementById('c'),action=>{
@@ -41,6 +41,8 @@ export function boot(){
       TWE.station.intercept(action);
     });
   }, ['cockatoo','flyingfox']);
+  if(new URLSearchParams(location.search).has('defer')) window.resumeBoot=ready;
+  else ready();
 }
 """
 SAVE = 'twe-visual-overhaul-save'
@@ -107,6 +109,25 @@ def run(page, peer, base, args):
         if not args.shell:
             page.wait_for_timeout(2000)
             page.screenshot(path=args.out/f'visit-{i}.png')
+            if not bird:
+                assert page.locator('#bPrimary').get_attribute('aria-label') == 'Let go'
+                tap('#bCall')
+                assert page.evaluate('document.activeElement.id') != 'bCall'
+                page.keyboard.down('Space')
+                try:
+                    page.wait_for_function("__twe.animal.state==='fly'", timeout=25000)
+                finally:
+                    page.keyboard.up('Space')
+                print('Tap Call, then Space launched the flying fox', flush=True)
+            else:
+                for button, label in [('bLand','Share'), ('bCall','Keep')]:
+                    assert page.locator('#'+button).get_attribute('aria-label') == label
+                assert page.locator('#bPrimary').is_disabled()
+                tap('#bLand')
+                page.wait_for_function('__twe.feather.shared===true')
+                page.locator('#bPrimary:visible').wait_for()
+                assert page.locator('#bPrimary').is_enabled()
+                print('Share and Keep precede Take off', flush=True)
         if args.shell and i % 3 != 0:
             page.evaluate("document.querySelector('#summary').classList.add('on')")
             page.get_by_role('button', name='Replay this story').wait_for()
@@ -131,15 +152,72 @@ def run(page, peer, base, args):
         print('Shell' if args.shell else 'Engine', i+1, 'cockatoo' if bird else 'flying fox',
               'guest reset, personal save and preferences intact', flush=True)
     if args.shell:
-        page.goto(base+'?exhibit=1&single=1&q=low')
+        page.goto(base+'?exhibit=1&single=1&q=low&idle=0')
         page.locator('#st-night').wait_for()
         assert not page.locator('#st-feather').count()
+        assert 'idle=60' in page.url
+        tap('#stStaff')
+        assert not page.locator('#stIdle,#stReset').count()
+        tap('#stResume')
+        page.goto(base+'?exhibit=1&staff=1&single=1&q=low')
         tap('#stStaff')
         page.locator('#stIdle').select_option('180')
         with page.expect_navigation():
             tap('#stReset')
         page.wait_for_url('**idle=180')
         page.locator('#st-night').wait_for()
+        tap('#stStaff')
+        assert not page.locator('#stIdle,#stReset').count()
+        page.goto(base+'?exhibit=1&staff=1')
+        tap('#stStaff')
+        page.locator('#stIdle').select_option('0')
+        with page.expect_navigation():
+            tap('#stReset')
+        page.locator('#st-night').wait_for()
+        assert 'staff=' not in page.url and 'idle=60' in page.url
+        # Hold the engine behind the cover. A visitor can change their mind
+        # and the engine will not take over an open accessibility dialog.
+        page.goto(base+'?exhibit=1&defer=1')
+        page.wait_for_function('!!window.resumeBoot')
+        tap('#st-night')
+        tap('#stCancel')
+        assert not page.locator('#stQueue').text_content()
+        tap('#st-night')
+        tap('#st-feather')
+        assert 'The Lost Feather' in page.locator('#stQueue').text_content()
+        page.evaluate('()=>{const now=Date.now; Date.now=()=>now()+90000;}')
+        page.wait_for_timeout(1050)
+        assert not page.locator('#stKeep').is_visible(), 'timer started while still loading'
+        tap('#stAccess')
+        page.evaluate('resumeBoot()')
+        assert not page.evaluate('TWE.started')
+        tap('#stResume')
+        page.locator('body[data-shell=cockatoo]').wait_for()
+        tap('#bMenu')
+        tap('#stOperator')
+        assert not page.locator('#stIdle,#stReset').count()
+        tap('#stResume')
+        # Skip idle wall time only in this disposable shell. The real timer
+        # handler must warn at a guided landing and reset after Keep playing.
+        page.evaluate("""()=>{
+          const now=Date.now;
+          window.offset=0;
+          Date.now=()=>now()+window.offset;
+          __twe.animal={state:'fly',pos:{x:3,z:0}};
+          __twe.feather={step:'shelter',assist:true,landing:()=>true,hint:()=> 'Tap Perch'};
+          __twe.objTarget={x:0,z:0};
+          __twe.hud={toast(){}};
+          window.offset+=61000;
+        }""")
+        page.locator('#stKeep').wait_for()
+        tap('#stKeep')
+        assert not page.evaluate('__twe.paused')
+        page.evaluate('window.offset+=61000')
+        page.locator('#stKeep').wait_for()
+        with page.expect_navigation():
+            page.evaluate('window.offset+=16000')
+        page.locator('#st-night').wait_for()
+        print('Staff setup, guest defaults, queue changes, guided warning, resume and idle handoff passed')
         assert peer.evaluate('()=>({...localStorage})') == expected
         assert not errors, errors
 
