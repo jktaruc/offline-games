@@ -1,4 +1,4 @@
-import { solveKnee } from './contact.js?v=dd21c0949f';
+import { solveKnee } from './contact.js?v=7f26312366';
 const { sin, cos, PI, min, max } = Math;
 
 // Match the existing five strips of 13 cross sections per foot. Store the

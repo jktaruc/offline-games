@@ -22,6 +22,14 @@ Grey-headed flying foxes [use both sight and smell](https://environment.nsw.gov.
 
 **Hop across** and **Climb across** look for a clear route and a free place for your feet. Two animals can share a branch if there is room. The control disappears during a crossing and when all routes are blocked. Look back to favour the branch you came from. When another animal arrives mid-move you can see your animal turn back, or take off if both ends are blocked. Only completed crossings count.
 
+## Flying through the park
+
+Look for gaps between the bridge piers and leave room under the deck. You can fly beneath a span where there is clearance. Buildings, railings, lamps, park furniture, trunks and substantial limbs can stop a flight. Leaves and fine twigs can brush your wings. If an animal takes your landing place on the approach, fly around and try another angle.
+
+The movement checks follow the body between simulation steps. They use the roof map, height-bounded shapes for structures, bark geometry and approximate body sizes for nearby wildlife and visitors. The free-flight marker checks nearby approaches in order of preference. It can skip a branch that looks close but has another limb in the way. Branch transfers check the full arc and the landing again during movement.
+
+For a regression check, run the collision tests in `tests/through-wild-eyes-visual-overhaul/` alongside the movement and vision suites. The bridge test checks each registered shape in isolation and in the park on Low and High. The branch browser test uses the touch controls and waits for space to reopen on a crowded perch. These tests cover body clearance. They do not measure individual feather, wingtip or camera intersections.
+
 ## What can I do here?
 
 Open **Menu → Guide** for the activities below. The guided route is a hands-on food search. It progresses separately from the six-minute documentary.

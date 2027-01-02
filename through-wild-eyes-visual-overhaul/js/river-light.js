@@ -3,7 +3,7 @@
 // still writes depth, and small travelling waves break up the silhouette.
 import { Frustum, Sphere, Matrix4, Group, Mesh, ShaderMaterial, DoubleSide } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
-import {foxSight} from './fox-light.js?v=dd21c0949f';
+import {foxSight} from './fox-light.js?v=7f26312366';
 
 export class RiverLight {
   constructor(g) {

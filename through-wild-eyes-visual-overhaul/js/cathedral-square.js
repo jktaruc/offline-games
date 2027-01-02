@@ -4,7 +4,7 @@
 // Local metres, east +x and south +z. All detail is baked into two batches.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
-export function createCathedralSquare({ H, low }) {
+export function createCathedralSquare({ H, low, extra }) {
   const group = new T.Group(), colliders = [];
   group.name = 'Cathedral and square';
   const { sin, cos, PI, hypot } = Math, tau = 2 * PI;
@@ -40,6 +40,9 @@ export function createCathedralSquare({ H, low }) {
     function box(col,x,y,z,w,h,d,lit = false) {
       const q = rect(x,z,w,d);
       const bottom = q.map(([a,b])=>p(a,y,b)), top = q.map(([a,b])=>p(a,y+h,b));
+      // Projecting stonework, crosses, railings and benches extend beyond
+      // the simplified roofs. Keep the walkable air below elevated parts.
+      extra?.push({poly:bottom.map(([x,,z])=>[x,z]),bottom:oy+y,top:oy+y+h});
       for (let i=0;i<4;i++) {
         const j=(i+1)%4;
         face(col,bottom[i],top[i],top[j],bottom[j],lit);
@@ -47,12 +50,21 @@ export function createCathedralSquare({ H, low }) {
       face(col,top[3],top[2],top[1],top[0],lit);
       if (y>0) face(col,...bottom,lit);
     }
-    function taper(col,x,y,z,r,rt,h,n=8,lit=false,cap=true) {
+    function taper(col,x,y,z,r,rt,h,n=8,lit=false,cap=true,physical=true) {
       const ring = (radius,level) => Array.from({length:n},(_,i)=>{
         const t=(i+.5)*tau/n;
         return p(x+radius*cos(t),level,z+radius*sin(t));
       });
       const a=ring(r,y), b=ring(rt,y+h);
+      if(extra && physical) {
+        // Bound each tier separately so the spire narrows towards the top.
+        const steps=Math.max(1,Math.ceil(Math.abs(r-rt)/.5));
+        for(let j=0;j<steps;j++) {
+          const radius=r+(rt-r)*(r>rt?j:j+1)/steps;
+          extra.push({poly:ring(radius,0).map(([x,,z])=>[x,z]),
+            bottom:oy+y+j*h/steps,top:oy+y+(j+1)*h/steps});
+        }
+      }
       for (let i=0;i<n;i++) {
         const j=(i+1)%n;
         face(col,a[i],b[i],rt ? b[j]:a[j],rt ? a[j]:null,lit);
@@ -362,9 +374,10 @@ export function createCathedralSquare({ H, low }) {
       const radius=r*(k ? .43+random()*.32 : .82), y=(k?1.16+random()*.49:1.76)*r;
       const a=k*2.399, m=f.move(k?cos(a)*r*.61:0,y,k?sin(a)*r*.61:0,a);
       const col=[0x36552c,0x5c773d,0x456433,0x4f713d][k%4];
-      m.taper(0x2a492c,0,-radius*.79,0,radius*.22,radius,radius*.8,6,false,false);
-      m.taper(col,0,radius*.01,0,radius,radius*.73,radius*.48,6,false,false);
-      m.taper(col,0,radius*.49,0,radius*.73,.1,radius*.35,6);
+      // The trunk is solid. The canopy brushes past the animal.
+      m.taper(0x2a492c,0,-radius*.79,0,radius*.22,radius,radius*.8,6,false,false,false);
+      m.taper(col,0,radius*.01,0,radius,radius*.73,radius*.48,6,false,false,false);
+      m.taper(col,0,radius*.49,0,radius*.73,.1,radius*.35,6,false,true,false);
     }
   }
   figs.forEach(row=>fig(...row));

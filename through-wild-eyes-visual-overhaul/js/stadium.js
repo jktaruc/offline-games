@@ -4,6 +4,7 @@
 // References: Populous AD_4.01.002 and WSS External Lighting, SSD-8175.
 // Triangulated roof trusses sit ABOVE the fabric. No external floodlight towers.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+import {solidBeam} from './riverfront.js?v=7f26312366';
 
 const { abs, max, min, sin, cos, PI } = Math;
 const X = 466.6, Z = -156.5, C = 4 / Math.sqrt(17), S = C / 4;
@@ -151,7 +152,7 @@ function glare(lamps, light) {
   return mesh;
 }
 
-export function createStadium({H, low = false}) {
+export function createStadium({H, low = false, extra}) {
   const group = new T.Group();
   group.name = 'commbank-stadium';
   // The real bowl is sunk into its site. Place our pitch above the highest
@@ -177,6 +178,16 @@ export function createStadium({H, low = false}) {
   }
   const light = {value: 0}, lamps = [], colliders = [];
   const {quad,strut,mesh} = structure(light);
+  const point=([u,y,v])=>{
+    const [x,z]=world(u,v);
+    return [x,deck+y,z];
+  };
+  // The exterior supports sit outside the seating bowl. Use the same
+  // endpoints as the steel tubes, leaving openings between the diagonals.
+  function support(a,b,r,colour,power) {
+    strut(a,b,r,colour,power);
+    if(extra)solidBeam(extra,point(a),point(b),r*2,r*2,r,2.6,6);
+  }
   const steel = 0x58616a, rail = 0xc5cfd1, dark = 0x28303c, stone = 0x7b8388;
   const collider = (corners, top, bottom) => {
     const poly = corners.map(([x,,z]) => world(x,z));
@@ -247,9 +258,9 @@ export function createStadium({H, low = false}) {
     strut(lip,ridge,.28,steel);
     strut(ridge,tip,.27,steel);
     strut(ridge,shift(kneeB,5.5),.22,steel);
-    strut(A(45,0),knee,.65,steel,.13);
-    strut(A(45,0),tipB,.48,steel,.17);
-    strut(A(45,0),tip,.4,steel,.17);
+    support(A(45,0),knee,.65,steel,.13);
+    support(A(45,0),tipB,.48,steel,.17);
+    support(A(45,0),tip,.4,steel,.17);
     if (!low) {
       for (let j=0; j<6; j++) band(36.25,36.25,18.5+j*.88,18.9+j*.88,steel,-.4);
       // Entrances and broad stair flights, under the overhanging canopy.
@@ -259,8 +270,10 @@ export function createStadium({H, low = false}) {
           band(r,r-.43,y,y,stone,-.27);
           band(r,r,y-.17,y,rail,-.22);
         }
-        strut(A(49,1),A(41,4.04),.13,rail,.38);
-        strut(B(49,1),B(41,4.04),.13,rail,.38);
+        support(A(49,1),A(41,4.04),.13,rail,.38);
+        support(B(49,1),B(41,4.04),.13,rail,.38);
+        if(extra)extra.push({poly:[A(49,0),B(49,0),B(41,0),A(41,0)].map(([x,,z])=>world(x,z)),
+          bottom:deck-1,top:deck+3.1});
       }
       strut(lip,knee,.19,steel);
       strut(lip,shift(kneeB,5.5),.11,steel);
@@ -285,6 +298,7 @@ export function createStadium({H, low = false}) {
         return [x-nx*(offset+dy*.55),y-1.77+dy,z-nz*(offset+dy*.55)];
       };
       quad(lamp(.05,-.65,0),lamp(.95,-.65,0),lamp(.95,.65,0),lamp(.05,.65,0),dark,.13);
+      if(extra)solidBeam(extra,point(lamp(.05,0)),point(lamp(.95,0)),1.25,1.35);
       for(let l=0;l<6;l++){
         const t=.075+l*.143;
         quad(lamp(t,-.42),lamp(t+.12,-.42),lamp(t+.12,.41),lamp(t,.41),0xe3f5ff,5.6);

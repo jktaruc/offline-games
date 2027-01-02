@@ -1,7 +1,7 @@
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from '../models/painted-flying-fox.js?v=dd21c0949f';
+import { flyingFox } from '../models/painted-flying-fox.js?v=7f26312366';
 
-import { branchSampler } from './bark.js?v=dd21c0949f';
+import { branchSampler } from './bark.js?v=7f26312366';
 
 // Use an index per camp, never shared between quality levels. Two nearby
 // perch indices can describe the same wood, even on different branches.
@@ -128,9 +128,13 @@ export function roostDetail(scene, far, count, budget) {
   // Keep nearby sleeping bodies independent of camera culling and LOD.
   // Cache a metre beyond the requested radius so a sidestep only needs
   // to check the local group. Membership changes invalidate the shortlist.
-  const origin = new T.Vector3(), local = [], point = new T.Vector3();
+  const origin = new T.Vector3(), local = [], point = new T.Vector3(), none = [];
   let extent = -1, members = -1;
   function nearbySleepers(pos, radius) {
+    // Ordinary flight and candidate landings query this even across the
+    // river. The roost bound includes every sleeper, before view culling.
+    if (!count || far.boundingSphere.center.distanceToSquared(pos) >
+        (far.boundingSphere.radius + radius + 1) ** 2) return none;
     const active = previous < 0 ? count : previous;
     if (members !== active || extent !== radius || origin.distanceToSquared(pos) > 1) {
       members = active;
