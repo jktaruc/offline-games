@@ -115,10 +115,15 @@ for game in {p.split('/')[0] for p in picked}:
         text=one(r"(const VERSION\s*=\s*PREFIX\s*\+\s*')([^']+)(')",text,lambda m:m[1]+suffix(m[2])+m[3])
     elif game=='stillwater':
         text=one(r"(const CACHE_VERSION\s*=\s*')([^']+)(')",text,lambda m:m[1]+suffix(m[2])+m[3])
-    elif game=='unicorn-mysteries-preview':
+    elif game in ('unicorn-mysteries-preview','little-giants'):
         # The preview precaches its full release. Refresh it when any input changes.
         assets=sorted(p for p in (BASE/game).rglob('*') if p.is_file() and p.name!='sw.js')
         content=sha256()
+        if game=='little-giants':
+            # The park loader keys requests with the shared manifest's build.
+            park=json.loads((BASE/'parramatta-park-v3/data/manifest.json').read_bytes())['build']
+            text=re.sub(r'(\?v=)[0-9a-f]+(?=")',lambda m:m[1]+park,text)
+            content.update(park.encode())
         for asset in assets:
             path=asset.relative_to(BASE).as_posix()
             content.update(path.encode()+b'\0')
