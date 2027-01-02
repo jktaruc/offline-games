@@ -1,4 +1,4 @@
-const PREFIX='ronin-lg-picnic-', version="eadf9f875cb6ba-input2", NAME=PREFIX+version;
+const PREFIX='ronin-lg-picnic-', version="c7cf40cd49c8c6-input2", NAME=PREFIX+version;
 const list=[
  "index.html",
  "manifest.webmanifest",
@@ -79,7 +79,11 @@ const list=[
  "../parramatta-park-v3/assets/tex/512/sandstone_d.jpg?v=a67140162f"
 ];
 const urls=new Set(list.map(item=>new URL(item,self.registration.scope).href));
-self.addEventListener('install',event=>event.waitUntil(caches.open(NAME).then(c=>c.addAll(list))));
+// An <audio> preload can put a partial 206 in the browser cache. Cache.addAll
+// rejects those responses, so request the full track under a separate URL.
+const track=new URL('game/wish.mp3',self.registration.scope).href;
+const cachedURL=url=>url===track?track+'?offline='+version:url;
+self.addEventListener('install',event=>event.waitUntil(caches.open(NAME).then(c=>c.addAll([...urls].map(cachedURL)))));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   for(const name of await caches.keys())if(name.startsWith(PREFIX)&&name!==NAME)await caches.delete(name);
   await self.clients.claim();
@@ -92,7 +96,7 @@ self.addEventListener('fetch',event=>{
  const key=(url.pathname===new URL(base).pathname||url.pathname===new URL('index.html',base).pathname)?base+'index.html':url.href;
  if(!urls.has(key))return;
  event.respondWith((async()=>{
-  const file=await (await caches.open(NAME)).match(key);
+  const file=await (await caches.open(NAME)).match(cachedURL(key));
   if(!file)return fetch(req);
   const match=/^bytes=(\d+)-(\d*)$/.exec(req.headers.get('Range')||'');
   if(!match)return file;

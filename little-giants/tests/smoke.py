@@ -12,6 +12,21 @@ from playwright.sync_api import sync_playwright
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
 
+    def do_GET(self):
+        # Simulate a browser reusing a partial stream for the bare media URL.
+        # Installing must fetch a separate 200 response for offline playback.
+        if self.path.endswith('/game/wish.mp3'):
+            data=Path(self.translate_path(self.path)).read_bytes()
+            self.send_response(206)
+            self.send_header('Content-Type','audio/mpeg')
+            self.send_header('Content-Length',str(len(data)))
+            self.send_header('Content-Range',f'bytes 0-{len(data)-1}/{len(data)}')
+            self.send_header('Accept-Ranges','bytes')
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        super().do_GET()
+
 parser=argparse.ArgumentParser()
 parser.add_argument('--browser', choices=['chromium','webkit'],default='chromium')
 parser.add_argument('--standalone',type=Path)
@@ -92,6 +107,15 @@ with sync_playwright() as pw:
         tap('ok');assert not ev('qa.paused')
         tap('audio')
         ctx.set_offline(True)
+        assert ev("""async()=>{
+            const url='game/wish.mp3';
+            const full=await fetch(url),part=await fetch(url,{headers:{Range:'bytes=16-79'}});
+            const a=new Uint8Array(await full.arrayBuffer()),b=new Uint8Array(await part.arrayBuffer());
+            return full.status===200 && part.status===206 && a.length>80 && b.length===64 &&
+                   part.headers.get('Content-Range')==='bytes 16-79/'+a.length &&
+                   b.every((v,i)=>v===a[16+i]);
+        }""")
+        print('PASS offline soundtrack, full response and byte range')
         page.reload(wait_until='load',timeout=120000);ready()
         assert ev("document.getElementById('audio').getAttribute('aria-label')==='Turn sound on'")
         print('PASS touch, concurrent jump, switch, pause, persistent mute and cached offline reload')
