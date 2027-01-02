@@ -195,9 +195,10 @@ export class CameraRig {
     const framingCity=st==='fly' && this.mode==='third' && !this.reduced && !this.touring;
     this.gallery=framingCity ? THREE.MathUtils.lerp(this.gallery||0,pan,damp(4,dt)) : 0;
     if(this.gallery<.0001)this.gallery=0;
+    if(this.overlook>0) this.overlook=I.looking||I.lookY||st!=='fly'?0:Math.max(0,this.overlook-dt);
     if ((st === 'fly' || st === 'approach') && !I.looking && this.mode !== 'photo') {
       this.yawOff *= 1 - damp(1.2*(1-.94*pan), dt);
-      this.pitch += (0.16 - this.pitch) * damp(0.8, dt);
+      if(!this.overlook)this.pitch += (0.16 - this.pitch) * damp(0.8, dt);
     }
     if (a.watch && st === 'perch' && !I.looking && this.mode === 'third') this.pitch += (0.8 - this.pitch) * damp(0.9, dt);   // a watching kookaburra: the view tips down towards the ground it is watching
     const resting = st === 'perch' || st === 'hang' || st === 'ground' || st === 'climb' || st === 'swim', duck = a.species.id === 'duck';
@@ -403,8 +404,8 @@ export class CameraRig {
     }
     // keep the camera above ground and roofs; pull in when a roof is between camera and animal
     for (let i = 1; i <= 6; i++) { const t = i / 6, x = focus.x + (want.x - focus.x) * t, z = focus.z + (want.z - focus.z) * t, y = focus.y + (want.y - focus.y) * t;
-      const solid = Math.max(env.roofAt(x, z), env.H(x, z) + 0.15); if (y < solid) { want.lerpVectors(focus, want, Math.max(0.25, t - 0.15)); break; } }
-    want.y = Math.max(want.y, env.floor(want.x, want.z) + 0.25, env.overWater(want.x, want.z) ? env.waterLevel + 0.3 : -1e9);
+      const solid = Math.max(env.roofAt(x, z, y), env.H(x, z) + 0.15); if (y < solid) { want.lerpVectors(focus, want, Math.max(0.25, t - 0.15)); break; } }
+    want.y = Math.max(want.y, env.floor(want.x, want.z, want.y) + 0.25, env.overWater(want.x, want.z) ? env.waterLevel + 0.3 : -1e9);
     if (!this.pos) { this.pos = want.clone(); this.blend = this.mode === 'third' ? 1 : 0; }
     else if (this.mode === 'third' || this.mode === 'photo') { this.blend = Math.min(1, (this.blend ?? 1) + dt * 2.5); this.pos.lerp(want, this.blend >= 1 ? 1 : damp(8, dt)); }
     else this.pos.lerp(want, damp(this.mode === 'cinematic' ? 1.5 : 5, dt));

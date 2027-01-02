@@ -1,7 +1,8 @@
 // An intentionally quieter, 2D map flight for browsers that cannot render the 3D park.
-import DATA, { routePoints } from './riverfront-data.js?v=582495fe46';
-import { ParkAudio } from './park-audio.js?v=582495fe46';
-import { loadSave, writeSave } from './save.js?v=582495fe46';
+import {constrainNorth,drawDistrict} from './north-edge.js?v=074d5472e3';
+import DATA, { routePoints } from './riverfront-data.js?v=074d5472e3';
+import { ParkAudio } from './park-audio.js?v=074d5472e3';
+import { loadSave, writeSave } from './save.js?v=074d5472e3';
 export function addMapFlight(host) {
   host.innerHTML =
     '<h2>2D flight · Parramatta River</h2><p id="mfTip">Trace the river from the roost to the white riverfront building. Use the arrow buttons, keyboard arrows, or choose Guide me.</p><canvas id="routeMap" width="640" height="540" aria-label="Map of the flying route" data-ronin-play></canvas><div class="row" id="mapControl"><button class="btn" aria-label="Fly west">←</button><button class="btn" aria-label="Fly north">↑</button><button class="btn" aria-label="Fly south">↓</button><button class="btn" aria-label="Fly east">→</button><button class="btn pri" id="mfGuide">Guide me</button><button class="btn" id="mfReset">Restart</button></div><p id="mfStatus" role="status"></p><p class="small">© OpenStreetMap contributors (ODbL).</p>';
@@ -47,6 +48,7 @@ export function addMapFlight(host) {
   const move = (px, pz) => {
     x = Math.max(-30, Math.min(1130, px));
     z = Math.max(-580, Math.min(262, pz));
+    const point={x,z};constrainNorth(point);x=point.x;z=point.z;
   };
   function line(points, close) {
     ctx.beginPath();
@@ -84,6 +86,7 @@ export function addMapFlight(host) {
       ctx.fillStyle = id === 907626857 ? '#e8d6b4' : '#716e68';
       ctx.fill();
     }
+    drawDistrict(ctx,(a,b)=>[X(a),Z(b)],(p,color)=>{line(p,true);ctx.fillStyle=color;ctx.fill();},k);
     for (const [, p] of DATA.bridges) {
       line(p, false);
       ctx.lineWidth = 4;

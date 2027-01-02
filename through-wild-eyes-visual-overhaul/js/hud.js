@@ -1,23 +1,25 @@
-import {parkCard,parkStatus} from './wild-park-ui.js?v=582495fe46';
-import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=582495fe46';
-import { drawLead } from './wild-lead.js?v=582495fe46';
-import { markerLabel } from './wild-landing.js?v=582495fe46';
-import { chapterLabel } from './wild-family.js?v=582495fe46';
-import { renderGuide, renderLife } from './wild-menu.js?v=582495fe46';
+import {drawDistrict} from './north-edge.js?v=074d5472e3';
+import {outlooks} from './north-bank.js?v=074d5472e3';
+import {parkCard,parkStatus} from './wild-park-ui.js?v=074d5472e3';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=074d5472e3';
+import { drawLead } from './wild-lead.js?v=074d5472e3';
+import { markerLabel } from './wild-landing.js?v=074d5472e3';
+import { chapterLabel } from './wild-family.js?v=074d5472e3';
+import { renderGuide, renderLife } from './wild-menu.js?v=074d5472e3';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=582495fe46';
-import { CAMP } from './ambient.js?v=582495fe46';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=582495fe46';
-import { SENSE } from './senses.js?v=582495fe46';
-import { VISION } from './vision.js?v=582495fe46';
-import { AUTOPILOT_MODES } from './autopilot.js?v=582495fe46';
-import { FOOD, eats } from './resources.js?v=582495fe46';
-import { LIFE } from './life.js?v=582495fe46';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=582495fe46';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=582495fe46';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=582495fe46';
-import { PLACE_NAMES } from './places.js?v=582495fe46';
+import { SPECIES, PLAYABLE } from './species.js?v=074d5472e3';
+import { CAMP } from './ambient.js?v=074d5472e3';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=074d5472e3';
+import { SENSE } from './senses.js?v=074d5472e3';
+import { VISION } from './vision.js?v=074d5472e3';
+import { AUTOPILOT_MODES } from './autopilot.js?v=074d5472e3';
+import { FOOD, eats } from './resources.js?v=074d5472e3';
+import { LIFE } from './life.js?v=074d5472e3';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=074d5472e3';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=074d5472e3';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=074d5472e3';
+import { PLACE_NAMES } from './places.js?v=074d5472e3';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -325,7 +327,7 @@ export class HUD {
     }
     if (kind === 'sandbox') {
       const c = { ...g.sandboxDefaults(), ...(S.sandbox || {}), species: sp.id }, opt = (v, list) => list.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
-      const playable = PLAYABLE.map(id => [id, SPECIES[id].name]), places = [['home', 'The animal’s usual place'], ...g.landmarks.map(l => [l.id, PLACE_NAMES[l.id] || l.id])];
+      const playable = PLAYABLE.map(id => [id, SPECIES[id].name]), places = [['home', 'The animal’s usual place'], ...g.landmarks.map(l => [l.id, PLACE_NAMES[l.id] || l.id]), ...Object.entries(outlooks).map(([id,o])=>[id,o[5]+' · in flight'])];
       body.innerHTML = `<h2>Sandbox</h2><p class="small">Set up the world, then play freely. You can switch animals at any time from the menu without restarting.</p><div class="set">
         <label for="sbSp">Animal</label><select id="sbSp">${opt(c.species, playable)}</select>
         <label for="sbStart">Start at</label><select id="sbStart">${opt(c.start, places)}</select>
@@ -353,6 +355,7 @@ export class HUD {
       q.strokeStyle = '#6f9aa6'; q.lineWidth = 4 * dpr; q.beginPath(); D.river.forEach((p, i) => { const [u, v] = P(p[0], p[1]); i ? q.lineTo(u, v) : q.moveTo(u, v); }); q.stroke();
       D.buildings.forEach(b => poly(b[0], '#8f8f97'));
       if (RF) { RF.water.forEach(p => poly(p, '#6f9aa6')); RF.buildings.forEach(b => poly(b[2], b[0] === 1415865381 || b[0] === 1415865382 || b[0] === 1415865383 ? '#e9e4d8' : '#8f8f97')); }   // Phase 10: the riverfront
+      if(g.north)drawDistrict(q,P,poly,s);
       this.bg = b; }
     x.drawImage(this.bg, 0, 0);
     const [cx, cz] = P(CAMP.x, CAMP.z); x.beginPath(); x.arc(cx, cz, 5 * dpr, 0, 6.283); x.strokeStyle = '#2a1d18'; x.lineWidth = 2 * dpr; x.stroke();
