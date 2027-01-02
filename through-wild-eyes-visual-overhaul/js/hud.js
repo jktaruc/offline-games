@@ -1,25 +1,25 @@
-import {drawDistrict} from './north-edge.js?v=92422ff06f';
-import {outlooks} from './north-bank.js?v=92422ff06f';
-import {parkCard,parkStatus} from './wild-park-ui.js?v=92422ff06f';
-import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=92422ff06f';
-import { drawLead } from './wild-lead.js?v=92422ff06f';
-import { markerLabel } from './wild-landing.js?v=92422ff06f';
-import { chapterLabel } from './wild-family.js?v=92422ff06f';
-import { renderGuide, renderLife } from './wild-menu.js?v=92422ff06f';
+import {drawDistrict} from './north-edge.js?v=2c8fe7f5c1';
+import {outlooks} from './north-bank.js?v=2c8fe7f5c1';
+import {parkCard,parkStatus} from './wild-park-ui.js?v=2c8fe7f5c1';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=2c8fe7f5c1';
+import { drawLead } from './wild-lead.js?v=2c8fe7f5c1';
+import { markerLabel } from './wild-landing.js?v=2c8fe7f5c1';
+import { chapterLabel } from './wild-family.js?v=2c8fe7f5c1';
+import { renderGuide, renderLife } from './wild-menu.js?v=2c8fe7f5c1';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=92422ff06f';
-import { CAMP } from './ambient.js?v=92422ff06f';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=92422ff06f';
-import { SENSE } from './senses.js?v=92422ff06f';
-import { VISION } from './vision.js?v=92422ff06f';
-import { AUTOPILOT_MODES } from './autopilot.js?v=92422ff06f';
-import { FOOD, eats } from './resources.js?v=92422ff06f';
-import { LIFE } from './life.js?v=92422ff06f';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=92422ff06f';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=92422ff06f';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=92422ff06f';
-import { PLACE_NAMES } from './places.js?v=92422ff06f';
+import { SPECIES, PLAYABLE } from './species.js?v=2c8fe7f5c1';
+import { CAMP } from './ambient.js?v=2c8fe7f5c1';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=2c8fe7f5c1';
+import { SENSE } from './senses.js?v=2c8fe7f5c1';
+import { VISION } from './vision.js?v=2c8fe7f5c1';
+import { AUTOPILOT_MODES } from './autopilot.js?v=2c8fe7f5c1';
+import { FOOD, eats } from './resources.js?v=2c8fe7f5c1';
+import { LIFE } from './life.js?v=2c8fe7f5c1';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=2c8fe7f5c1';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=2c8fe7f5c1';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=2c8fe7f5c1';
+import { PLACE_NAMES } from './places.js?v=2c8fe7f5c1';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -176,6 +176,13 @@ export class HUD {
     if (bv && (bv._profile !== vision || bv._enabled !== vOn)) {
       bv._profile = vision; bv._enabled = vOn; bv.hidden = !vision;
       bv.classList.toggle('on', vOn);
+      const bird = sp.id === 'cockatoo';
+      bv.classList.toggle('birdSight', bird);
+      bv.querySelector('span').textContent = bird && vOn ? 'UV on' : 'Vision';
+      bv.title = bird ? 'Compare human and cockatoo vision (G)' : 'Toggle flying-fox vision (G)';
+      if (bird) bv.setAttribute('aria-describedby', 'uvGuide');
+      else bv.removeAttribute('aria-describedby');
+      $('tVisionKey').hidden = !(bird && vOn);
       bv.setAttribute('aria-label', vision?.name || 'Animal vision');
       bv.setAttribute('aria-pressed', String(vOn));
     }

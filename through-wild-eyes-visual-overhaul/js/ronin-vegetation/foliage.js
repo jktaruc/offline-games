@@ -1,5 +1,6 @@
-import { random, SPECIES } from './field.js?v=92422ff06f';
-import { gust } from './grass.js?v=92422ff06f';
+import { random, SPECIES } from './field.js?v=2c8fe7f5c1';
+import { gust } from './grass.js?v=2c8fe7f5c1';
+import { cockatooUV } from '../cockatoo-uv.js?v=2c8fe7f5c1';
 
 // Authored botanical silhouettes. Canvas art and mip levels are created once.
 export function texture(T, size, paint) {
@@ -318,8 +319,9 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
     // Distant trees share one view per species. Mirror the profile around
     // the trunk, but light the sunward edge in world space as the lens turns.
     shader.uniforms.rvSun = wind.sun;
+    shader.uniforms.rvUV = cockatooUV;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 rvSun; varying vec3 vGrove;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 rvSun; uniform float rvUV; varying vec3 vGrove;')
       .replace('vec3 wp = ctr + rt * position.x * scl.x', `
         float flush=fract(dot(ctr.xz,vec2(.1743,.3817)));
         float side=flush<.5?-1.:1.;
@@ -327,6 +329,8 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
         float edge=dot(rt,rvSun)*side*position.x*smoothstep(-.06,.14,rvSun.y);
         vGrove=mix(vec3(.55,.77,.76),vec3(.88,1.08,.62),warmth)
                 *(.48+.77*uv.y+.54*edge);
+        // Keep the distant crowns cool as the individual sprays drop out.
+        vGrove*=mix(vec3(1.),vec3(.72,.97,1.45),rvUV*uv.y);
         vec3 wp = ctr + rt * position.x * scl.x * side * (.91+.18*flush)`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGrove;')
@@ -336,7 +340,7 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
         diffuseColor.rgb*=vGrove/max(.53,diffuseColor.a);`,
       );
   };
-  imp.customProgramCacheKey = () => 'ronin-distant';
+  imp.customProgramCacheKey = () => 'ronin-distant-uv';
   imp.needsUpdate = true;
   restore.push(() => {
     imp.onBeforeCompile = previous;
@@ -427,6 +431,7 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
             // Every corner of a spray has the same original normal. Use
             // it to vary the silhouette without extra vertex buffers.
             float spraySeed=fract(dot(normal,vec3(8.23,19.61,7.47))+.41*variation);
+            vFlush=detail*smoothstep(.35,.89,spraySeed);
             if(spraySeed>.5)vMapUv.x=1.-vMapUv.x;
             float tipWeight=1.-uv.y;` : ''}
             if(detail>0.){
@@ -454,20 +459,40 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
             float hgt = 0. *`,
           );
         if (foliage) {
+          shader.uniforms.rvUV = cockatooUV;
           // Keep the original normal for a single stable per-spray wind
           // seed, but light the two sides around the bend independently.
-          shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>',
-            `#include <beginnormal_vertex>
-            objectNormal=normalize(objectNormal+vec3((uv.x-.5)*.56,uv.y*.57-.18,(uv.y-.5)*.31));`);
+          shader.vertexShader=shader.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying float vFlush;')
+            .replace('#include <beginnormal_vertex>',
+              `#include <beginnormal_vertex>
+              objectNormal=normalize(objectNormal+vec3((uv.x-.5)*.56,uv.y*.57-.18,(uv.y-.5)*.31));`);
           shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', '#include <common>\nuniform float rvUV; varying float vFlush;')
             .replace('#include <map_fragment>', `
               // A small positive mip bias softens subpixel stems and makes
               // the nearest foliage a little less busy behind the subject.
-              diffuseColor*=texture2D(map,vMapUv,mix(.08,.56,smoothstep(2.,11.,vViewPosition.z)));
+              vec4 spray=texture2D(map,vMapUv,mix(.08,.56,smoothstep(2.,11.,vViewPosition.z)));
+              diffuseColor*=spray;
               diffuseColor.rgb*=1./max(.64,diffuseColor.a);
               // Cool the shaded sprays and warm the leaves facing the light.
               diffuseColor.rgb*=mix(vec3(.86,1.,1.32),vec3(1.23,1.,.83),clamp(vCrown-.22,0.,1.));
               if (!gl_FrontFacing) diffuseColor.rgb*=vec3(.94,1.03,.97);`)
+            // The camera's foliage cutout uses the original green channel.
+            // Apply colour only after that test to preserve the silhouette.
+            .replace('#include <lights_physical_fragment>', `
+              if (rvUV>0.) {
+                // False colour follows each painted leaf, even as it turns in
+                // the wind. The pale fold and midrib distinguish a few violet
+                // sprays from the cooler green faces. Keep woody stems brown.
+                float leafMask=smoothstep(-.05,.05,spray.g-spray.r);
+                float ridge=smoothstep(.13,.42,spray.g)*(.35+.65*smoothstep(-.165,.025,spray.r-.78*spray.g));
+                vec3 cool=vec3(.46,1.02,.88)*diffuseColor.rgb;
+                cool.b+=.62*diffuseColor.g;
+                vec3 violet=vec3(.95,.57,1.85)*diffuseColor.g;
+                diffuseColor.rgb=mix(diffuseColor.rgb,mix(cool,violet,vFlush*ridge),rvUV*leafMask);
+              }
+              #include <lights_physical_fragment>`)
             .replace(
               '#include <opaque_fragment>',
               `
@@ -556,7 +581,7 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
             );
         }
       };
-      mat.customProgramCacheKey = () => 'ronin-tree-flex-' + foliage + '-' + profile.wind;
+      mat.customProgramCacheKey = () => 'ronin-tree-flex-' + (foliage ? 'leaves-uv' : 'bark') + '-' + profile.wind;
       mat.needsUpdate = true;
     }
   });

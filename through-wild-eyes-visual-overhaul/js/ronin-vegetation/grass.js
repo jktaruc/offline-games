@@ -1,4 +1,5 @@
-import { SIZE, tile, random, clamp, sampleSite } from './field.js?v=92422ff06f';
+import { SIZE, tile, random, clamp, sampleSite } from './field.js?v=2c8fe7f5c1';
+import { cockatooUV } from '../cockatoo-uv.js?v=2c8fe7f5c1';
 
 // Shared travelling gust. World position gives coherent gusts, local offsets
 // keep adjacent blade tips and branchlets from moving in lockstep.
@@ -15,13 +16,22 @@ float rvWind(vec2 p){
 export function addMotion(mat, wind, profile, scale, turf=false) {
   const presses=turf && wind.presses;
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.rvUV = cockatooUV;
     shader.uniforms.rvTime = wind.time;
     shader.uniforms.rvDirection = wind.direction;
     shader.uniforms.rvContact = presses ? wind.turfContact : wind.contact;
     if(presses)shader.uniforms.rvPresses=presses;
     shader.uniforms.rvStrength = wind.strength;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + gust + (presses ? 'uniform vec4 rvPresses[3];\n' : ''))
+      .replace('#include <common>', '#include <common>\nuniform float rvUV;\n' + gust + (presses ? 'uniform vec4 rvPresses[3];\n' : ''))
+      .replace('#include <color_vertex>', `#include <color_vertex>
+        // Cool the blades and fern tips before lighting. Retain each tuft's
+        // shade and dry edges so the edible gold seeds stand out against it.
+        #ifdef USE_INSTANCING_COLOR
+          vec3 turf=vColor.rgb*vec3(.48,.90,.95);
+          turf.b+=.49*vColor.g;
+          vColor.rgb=mix(vColor.rgb,turf,rvUV*(.54+.46*uv.y));
+        #endif`)
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -73,7 +83,7 @@ export function addMotion(mat, wind, profile, scale, turf=false) {
     `,
     );
   };
-  mat.customProgramCacheKey = () => 'ronin-blades-' + profile.wind + '-' + scale + (presses ? '-turf' : '');
+  mat.customProgramCacheKey = () => 'ronin-blades-uv-' + profile.wind + '-' + scale + (presses ? '-turf' : '');
 }
 
 function blades(T, kind, n, segments, low = false) {

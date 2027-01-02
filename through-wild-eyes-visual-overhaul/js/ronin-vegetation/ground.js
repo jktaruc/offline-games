@@ -1,5 +1,6 @@
-import { random } from './field.js?v=92422ff06f';
-import { texture, leaflet } from './foliage.js?v=92422ff06f';
+import { random } from './field.js?v=2c8fe7f5c1';
+import { texture, leaflet } from './foliage.js?v=2c8fe7f5c1';
+import { cockatooUV } from '../cockatoo-uv.js?v=2c8fe7f5c1';
 
 // Seamless, fine-scale dry stems and leaf fragments. Modulate the existing
 // soils with this detail instead of replacing the park's terrain blend.
@@ -158,6 +159,7 @@ export function groundLight(T, map, materials, profile, wind) {
       shader.uniforms.rvShade = { value: shade };
       shader.uniforms.rvArea = { value: new T.Vector4(map.x0, map.z0, 1 / map.width, 1 / map.height) };
       shader.uniforms.rvSun = wind.sun;
+      shader.uniforms.rvUV = cockatooUV;
       shader.uniforms.rvShadow = wind.shadow;
       shader.uniforms.rvForagers = pair;
       shader.uniforms.rvFeeding = count;
@@ -172,7 +174,7 @@ export function groundLight(T, map, materials, profile, wind) {
         .replace(
           '#include <common>',
           `#include <common>
-        uniform vec4 rvShadow; uniform vec2 rvAxis;
+        uniform vec4 rvShadow; uniform vec2 rvAxis; uniform float rvUV;
         uniform vec4 rvForagers[2]; uniform int rvFeeding;
         uniform sampler2D rvShade; uniform vec4 rvArea; uniform vec3 rvSun;`,
         )
@@ -227,6 +229,14 @@ export function groundLight(T, map, materials, profile, wind) {
           diffuseColor.rgb*=1.-.25*path*(1.-centre);
           diffuseColor.rgb+=meadow*wide*(1.-cover)*vec3(.009,.013,.006)*sunGap;
           diffuseColor.rgb*=mix(vec3(1.),vec3(1.04,.78,.67),cover*meadow);
+          // Carry the blade colours into the mapped lawn between tufts.
+          // Keep the paths, exposed soil and fallen leaves as landmarks.
+          if(rvUV>0.){
+            float lawn=meadow*(1.-fallen)*smoothstep(-.02,.045,diffuseColor.g-.87*diffuseColor.r);
+            vec3 turfColour=diffuseColor.rgb*vec3(.43,.94,.9);
+            turfColour.b+=.54*diffuseColor.g;
+            diffuseColor.rgb=mix(diffuseColor.rgb,turfColour,rvUV*lawn);
+          }
           // Soft cast shade from the habitat map extends beyond the real
           // shadow camera. Reuse the former wide turf sample on High.
           ${profile.simple ? '' : `
@@ -246,7 +256,7 @@ export function groundLight(T, map, materials, profile, wind) {
         `,
         );
     };
-    material.customProgramCacheKey = () => 'ronin-ground-' + fine;
+    material.customProgramCacheKey = () => 'ronin-ground-uv-' + fine;
     material.needsUpdate = true;
   }
   return () => {

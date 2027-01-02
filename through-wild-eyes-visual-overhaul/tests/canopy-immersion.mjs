@@ -3,6 +3,8 @@ import test from 'node:test';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { PRESETS, random } from '../js/ronin-vegetation/field.js';
 import { prepareCanopy, spray } from '../js/ronin-vegetation/foliage.js';
+import { canopy as lightCanopy } from '../js/light.js';
+import { cockatooUV } from '../js/cockatoo-uv.js';
 
 const canvas = methods => new Proxy(methods,{ get:(obj,key)=>obj[key] ?? (()=>{}) });
 
@@ -44,6 +46,12 @@ for(const quality of ['low','high'])test('One filtered gum texture across all gu
   };
   const wind={time:{value:0},strength:{value:.5}};
   const slots=trees.meshes.map(()=>({stem:{value:new T.Vector4()},grip:{value:new T.Vector4()}}));
+  // Apply the same lighting hooks as the game. High moves the alpha test
+  // later in the shader and must still receive the leaf markings.
+  const empty={group:new T.Group()};
+  leaf.alphaTest=.42;
+  lightCanopy({presetName:quality,trees,camera:new T.PerspectiveCamera(),scene:{fog:{color:new T.Color()}},
+    water:material(),furn:empty,ogh:empty,gate:empty});
   const canopy=prepareCanopy(T,trees,PRESETS[quality],wind,{slots});
   const maps=trees.meshes.map(([m])=>m.leaves.material.map);
   assert.equal(new Set(maps).size,3);
@@ -59,6 +67,12 @@ for(const quality of ['low','high'])test('One filtered gum texture across all gu
   assert.equal(shader.uniforms.rvTime,wind.time);
   assert.equal(shader.uniforms.rvStrength,wind.strength);
   assert.equal(shader.uniforms.rvStem,slots[0].stem);
+  assert.equal(shader.uniforms.rvUV,cockatooUV);
+  assert.match(shader.vertexShader,/vFlush=detail/);
+  const code=shader.fragmentShader;
+  const cutout=code.indexOf('diffuseColor.a*=smoothstep'), pigment=code.indexOf('vFlush*ridge');
+  assert.ok(cutout>=0 && pigment>cutout && code.indexOf('#include <lights_physical_fragment>')>pigment);
+  if(quality==='high') assert.ok(code.includes('if (diffuseColor.a >= alphaTest)'));
   assert.equal(Object.keys(shader.uniforms).filter(k=>shader.uniforms[k]?.value?.isTexture).length,0);
   let freed=0;
   maps[0].addEventListener('dispose',()=>freed++);

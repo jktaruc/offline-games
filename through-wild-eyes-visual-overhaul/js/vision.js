@@ -1,21 +1,22 @@
-// Animal vision (Phase 10): a view of the world filtered towards what the animal is thought to see. It is a game
-// visualisation built on the research notes in docs/ANIMAL_SENSES.md, not a claim of exactly what the animal sees.
+// Illustrative colour keys for a three-channel screen. UV markings are
+// authored on feathers and plants. The screen pass adjusts contrast only.
 // The shared park renderer is not changed: after the normal frame is drawn, it is copied and redrawn through a filter.
 //
 //   flying-fox: about 0.5% of its light cells are cones, of two types (blue, and one green long-wave cone), so by day
 //     colour is muted and reds and greens merge (a two-cone colour model, Machado et al. 2009). At night it sees with
 //     rods: one channel, most sensitive to blue-green light, so the night is grey and blue-green with no colour. Detail
 //     is softer than ours. Trees in flower show by scent: their scent glow stays in colour on top of the filter.
+import { cockatooUV } from './cockatoo-uv.js?v=2c8fe7f5c1';
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 export const VISION = {
   cockatoo: {
-    name: 'Cockatoo vision', key: 'cockatooVision', sat: 1.24, soft: 0, nightGain: 0.88, tint: [0.79, 0.87, 1.04],
+    name: 'Cockatoo vision', key: 'cockatooVision', sat: 1.19, soft: 0, nightGain: 0.88, tint: [0.79, 0.87, 1.04],
     // Art direction for a three-channel display. Preserve neutral plumage
     // while separating the gold of seed heads and crests from the canopy.
-    cones: [1.07, 0.03, -0.10, -0.06, 1.13, -0.07, 0.06, -0.14, 1.08],
+    cones: [1.10, -0.045, -0.055, -0.045, 1.10, -0.055, 0.03, -0.12, 1.09],
     rods: [0.23, 0.63, 0.14],
-    note: 'Cockatoo vision · Look for gold among the grass and under gums. Tap Look for names and distances.',
+    note: 'Cockatoos see ultraviolet light. Violet suggests UV patterns on feathers and leaves. Gold marks seeds and gum nuts.',
   },
   flyingfox: {
     key: 'vision', // Preserve the original setting in existing saves.
@@ -33,35 +34,35 @@ export const VISION = {
 export class SeedHighlights {
   constructor(scene) {
     const geometry = new THREE.BufferGeometry();
+    this.nearby = [];
     this.xyz = new THREE.BufferAttribute(new Float32Array(96 * 3), 3);
     this.xyz.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('position', this.xyz);
     geometry.setDrawRange(0, 0);
     this.mesh = new THREE.Points(geometry, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, toneMapped: false,
-      uniforms: { scale: { value: 1 } },
+      uniforms: { scale: { value: 1 }, strength: cockatooUV },
       vertexShader: `
-        uniform float scale;
+        uniform float scale, strength;
         varying float alpha;
         void main() {
           vec4 eye = modelViewMatrix * vec4(position, 1.0);
           float dist = length(eye.xyz);
-          alpha = smoothstep(0.25, 1.1, dist) * (1.0 - smoothstep(25.0, 68.0, dist));
-          gl_PointSize = clamp(48.0 / max(1.0, dist), 6.0, 14.0) * scale;
+          alpha = strength * smoothstep(0.18, 0.75, dist) * (1.0 - smoothstep(21.0, 55.0, dist));
+          gl_PointSize = clamp(72.0 / max(1.0, dist), 8.0, 17.0) * scale;
           gl_Position = projectionMatrix * eye;
         }`,
       fragmentShader: `
         varying float alpha;
         void main() {
           vec2 p = gl_PointCoord - 0.5;
-          float d = abs(p.x) + 0.72 * abs(p.y);
-          float core = 1.0 - smoothstep(0.08, 0.26, d);
-          float haze = 1.0 - smoothstep(0.0, 0.5, length(p));
-          // Dark diamond edge against sunlit soil, pale centre in shade.
-          // The point still depth-tests against the trunk and undergrowth.
-          float rim = 1.0 - smoothstep(.235, .34, d);
-          vec3 shell = mix(vec3(.108,.072,.045), vec3(1., .87, .54), core);
-          gl_FragColor = vec4(shell, alpha * (.78 * rim + .22 * haze));
+          // A small oat-shaped glint with a dark rim reads on both soil
+          // and grass. It stays attached to the seed as the camera moves.
+          float d = length(vec2(1.35 * (p.x + .32 * p.y), .85 * p.y));
+          float rim = 1.0 - smoothstep(.27, .37, d);
+          float kernel = 1.0 - smoothstep(.17, .26, d);
+          vec3 gold = mix(vec3(1., .61, .07), vec3(1., .99, .77), 1. - smoothstep(.04, .18, d));
+          gl_FragColor = vec4(mix(vec3(.20, .10, .025), gold, kernel), alpha * rim);
         }`,
     }));
     this.mesh.name = 'Seed heads and gum nuts';
@@ -72,10 +73,17 @@ export class SeedHighlights {
     const { mesh, xyz } = this;
     const pos = g.animal.pos;
     let count = 0;
+    const near = this.nearby;
+    near.length = 0;
+    const distance = n => (n.x - pos.x) ** 2 + (n.z - pos.z) ** 2;
     for (const n of g.res.nodes) {
       if (n.kind !== 'lawn' && n.kind !== 'gumnut') continue;
       if (!n.uses || n.dormant || !n.mesh?.visible || g.eco.closed?.has(n.tree)) continue;
-      if ((n.x - pos.x) ** 2 + (n.z - pos.z) ** 2 > 74 ** 2) continue;
+      if (distance(n) <= 74 ** 2) near.push(n);
+    }
+    // Prefer close patches when more than 96 seed heads are in range.
+    if (near.length > 9) near.sort((a,b) => distance(a) - distance(b));
+    for (const n of near) {
       const shown = Math.ceil(n.per * n.uses / n.max);
       for (let i = 0; i < shown && count < xyz.count; i += 4) {
         const e = n.mesh.userData.base[n.first + i].elements;
@@ -93,13 +101,14 @@ export class SeedHighlights {
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const FRAG = `
 uniform sampler2D tFrame; uniform vec2 off; uniform float night, sat, gain; uniform mat3 cones; uniform vec3 rods, tint;
-uniform bool sharp;
+uniform bool sharp; uniform float strength;
 varying vec2 vUv;
 void main() {
   // soft focus: two bilinear taps (each blends four pixels); squaring approximates the screen's gamma, which is cheap
-  vec3 c;
+  vec3 c, original;
   if (sharp) {
     vec3 center = texture2D(tFrame, vUv).rgb;
+    original = center;
     vec3 fringe = 0.5 * (texture2D(tFrame, vUv - off).rgb + texture2D(tFrame, vUv + off).rgb);
     vec3 detail = clamp(center - fringe, -0.10, 0.10);
     vec3 plumage = clamp(center + 0.38 * detail, 0.0, 1.0);
@@ -107,26 +116,37 @@ void main() {
   } else {
     vec3 a = texture2D(tFrame, vUv - off).rgb, b = texture2D(tFrame, vUv + vec2(off.x, -off.y)).rgb;
     c = 0.5 * (a * a + b * b);
+    original = a;
   }
   vec3 d = max(cones * c, 0.0);
   d = mix(vec3(dot(d, vec3(0.2126, 0.7152, 0.0722))), d, sat);
   vec3 n = vec3(dot(c, rods)) * tint * gain;
-  gl_FragColor = vec4(sqrt(clamp(mix(d, n, night), 0.0, 1.0)), 1.0);
+  if (sharp) {
+    // Separate yellow food and crests from the green background, leaving
+    // whites neutral. Lift dim edges without changing the sky or HUD.
+    float green = smoothstep(.005, .11, c.g - max(c.r, c.b));
+    d = mix(d, vec3(.48*d.r, .96*d.g, .8*d.b + .47*d.g), green);
+    d += max(c - d, 0.) * .28;
+  }
+  vec3 viewColour = sqrt(clamp(mix(d, n, night), 0.0, 1.0));
+  gl_FragColor = vec4(sharp ? mix(original, viewColour, strength) : viewColour, 1.0);
 }`;
 
 export class Vision {
   constructor(g) {
     this.g = g; const W = g.W, base = W.render;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { sharp: { value: false }, tFrame: { value: null }, off: { value: new THREE.Vector2() }, night: { value: 0 }, sat: { value: 1 }, gain: { value: 1 },
+      uniforms: { strength: cockatooUV, sharp: { value: false }, tFrame: { value: null }, off: { value: new THREE.Vector2() }, night: { value: 0 }, sat: { value: 1 }, gain: { value: 1 },
         cones: { value: new THREE.Matrix3() }, rods: { value: new THREE.Vector3() }, tint: { value: new THREE.Vector3(1, 1, 1) } },
       vertexShader: VERT, fragmentShader: FRAG, depthTest: false, depthWrite: false, toneMapped: false,
     });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat); this.quad.frustumCulled = false;
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.size = new THREE.Vector2(); this.tex = null; this.frames = 0;
     W.render = dt => {
-      const V = this.active();
-      if (V === VISION.cockatoo) {
+      const V = this.advance(dt);
+      // Cutaways are staged at a different place in the park. Only show
+      // the real seeds in that shot, never distant gameplay markers.
+      if (V === VISION.cockatoo && !g.tour?.scenes?.stage && !g.lens?.active) {
         this.seeds ||= new SeedHighlights(g.scene);
         this.seeds.update(g);
       } else if (this.seeds) this.seeds.mesh.visible = false;
@@ -135,6 +155,22 @@ export class Vision {
       base(dt); this.post(V);
       if (glow && gv) { glow.visible = true; this.overlay(glow); }
     };
+  }
+  // The simulation can be paused during a documentary comparison.
+  // Use the render clock and reverse from the current amount on rapid taps.
+  advance(dt) {
+    const g = this.g, id = g.animal?.species.id, requested = this.active();
+    const bird = id === 'cockatoo';
+    const target = bird && requested ? 1 : 0;
+    if (this.species !== id || g.rig?.reduced || g.save.settings.reduced) this.amount = target;
+    else {
+      const step = THREE.MathUtils.clamp(dt || 0, 0, .05) / .42;
+      this.amount += THREE.MathUtils.clamp(target - this.amount, -step, step);
+    }
+    this.species = id;
+    const t = this.amount;
+    cockatooUV.value = t*t*(3 - 2*t);
+    return t > 0 ? VISION.cockatoo : requested;
   }
   // the view for the current animal, when it is switched on
   active() {

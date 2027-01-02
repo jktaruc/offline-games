@@ -2,8 +2,9 @@
 // bill facing -Z. Every moving detail is a function of chapter time so
 // that even a replay in the middle of a bite can restore the same contact.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { PlantTraces } from './plant-traces.js?v=92422ff06f';
-import { portrait } from './portrait.js?v=92422ff06f';
+import { edibleMaterial } from './cockatoo-uv.js?v=2c8fe7f5c1';
+import { PlantTraces } from './plant-traces.js?v=2c8fe7f5c1';
+import { portrait } from './portrait.js?v=2c8fe7f5c1';
 
 const { sin, cos, PI } = Math;
 const { smoothstep: ease } = T.MathUtils;
@@ -120,6 +121,7 @@ function lawn(bank) {
     }
   });
   if(!bank) {
+    edibleMaterial(mesh.material, true);
     // The birds stand on this patch throughout the insert. Pre-bend the
     // blades under their toes. Only a handful near the bill need updates.
     const a=mesh.geometry.attributes.position, moving=[];
@@ -186,6 +188,7 @@ export function makeFilmBirds(g) {
   const drop=new T.Mesh(new T.SphereGeometry(.004,8,6),
     new T.MeshBasicMaterial({color:0xb4ecfa,transparent:true,opacity:.83}));
   const flake=new T.Mesh(new T.IcosahedronGeometry(.0035,0),new T.MeshStandardMaterial({color:0xd7b170}));
+  edibleMaterial(flake.material);
   root.add(branch,grass,bank,splash,drop,flake,shadow,second,stem,twig);
   const point=new T.Vector3(), offset=new T.Vector3();
   const touch=(head,target,k)=>head.position.lerp(offset.copy(tip).applyQuaternion(head.quaternion).negate().add(target),k);

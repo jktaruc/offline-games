@@ -8,7 +8,13 @@ Select **Wildlife Documentaries**, then choose the cockatoo or flying fox. Each 
 
 Tap the picture for speed, pause and ten-second replay. **Take control** ends the group shot and hands you the controls. You can resume or exit the film. The final screen offers a repeat or Free Roam with autopilot. The two companions leave without changing your family history or eating your food.
 
-**Vision** uses a separate preference for each flyer. The cockatoo filter sharpens details and adds warm glints to nearby edible grass seed and gum nuts. **Look** still identifies food. The flying fox keeps its existing low-light view and **Sniff**. Both views are artistic interpretations.
+## Compare what each animal sees
+
+Tap **Vision** or press **G** in an adventure, in Free Roam or during a documentary. For a close look at a cockatoo, pause **Familiar voices** and switch between the two views. The film stays paused. **UV on** means Cockatoo Vision is active. The view fades over about 0.4 seconds. Reduced motion makes the change immediate.
+
+Violet and turquoise suggest UV patterns on feathers and leaves. Gold helps you pick out edible seeds and gum nuts against the grass. Nearby glints follow the remaining food and disappear during staged close-ups. **Look** still identifies food. Each animal remembers its own setting. The flying fox keeps its low-light view and **Sniff**.
+
+[Carvalho et al. (2011)](https://doi.org/10.1098/rspb.2010.1100) describe UV sensitivity in parrots and cockatoos. The game uses invented markings and visible colours to illustrate this sense on a screen. The patterns are artistic interpretations and the gold is a gameplay aid.
 
 ## What can I do here?
 

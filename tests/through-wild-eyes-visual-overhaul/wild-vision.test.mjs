@@ -49,3 +49,59 @@ test('cockatoo highlights track edible portions, closed trees, distance and the 
   n.mesh.visible = true;
   g.res.nodes = Array(100).fill(n); check(96);
 });
+
+test('cockatoo transition follows the draw clock, reverses and respects reduced motion', () => {
+  const save = migrate(null), id = {id: 'cockatoo'};
+  const g = {W:{render() {}}, save, animal:{species:id}, tour:{hold:true}, rig:{reduced:false}};
+  const v = new Vision(g);
+  const uv = v.mat.uniforms.strength;
+  assert.equal(v.advance(0),null);
+  save.settings.cockatooVision = true;
+  for (let i=0; i<6; ++i) v.advance(1/30);
+  const mid = uv.value;
+  assert.ok(mid>.4 && mid<.6);
+  save.settings.cockatooVision = false;
+  assert.equal(v.advance(1/30), VISION.cockatoo);
+  assert.ok(uv.value<mid && uv.value>0);
+  for (let i=0; i<8; ++i) v.advance(1/30);
+  assert.equal(uv.value,0);
+  assert.equal(v.advance(.03),null);
+  save.settings.cockatooVision = true;
+  g.rig.reduced = true;
+  assert.equal(v.advance(0),VISION.cockatoo);
+  assert.equal(uv.value,1);
+  g.rig.reduced = false;
+  id.id='flyingfox';
+  assert.equal(v.advance(0),null);
+  assert.equal(uv.value,0);
+  save.settings.vision = true;
+  assert.equal(v.advance(0),VISION.flyingfox);
+  assert.equal(uv.value,0);
+});
+
+test('colour key is shared by edible props and film seed heads, with no markers at the distant gameplay position',async () => {
+  const {cockatooUV,edibleMaterial}=await import('../../through-wild-eyes-visual-overhaul/js/cockatoo-uv.js');
+  const {ShaderLib}=await import('../../parramatta-park-v3/js/vendor/three-bundle.min.js');
+  for (const meadow of [true,false]) {
+    const mat=edibleMaterial({},meadow);
+    const shader={uniforms:{},fragmentShader:ShaderLib.standard.fragmentShader};
+    mat.onBeforeCompile(shader);
+    assert.equal(shader.uniforms.cockatooUV,cockatooUV);
+    assert.equal(shader.fragmentShader.includes('vColor.r - vColor.g'),meadow);
+    assert.match(shader.fragmentShader,/totalEmissiveRadiance \+= kernel/);
+  }
+  const g={W:{render(){}},scene:new Scene(),save:migrate(null),res:{nodes:[]},animal:{species:{id:'cockatoo'},pos:{x:0,z:0}},
+    tour:{scenes:{stage:{}}},renderer:{getPixelRatio:()=>1}};
+  const v=new Vision(g);
+  v.post=()=>{};
+  g.save.settings.cockatooVision=true;
+  g.W.render(.03);
+  assert.ok(!v.seeds);
+  g.tour.scenes.stage=null;
+  g.W.render(.03);
+  assert.equal(v.seeds.mesh.material.uniforms.strength,cockatooUV);
+  g.animal.species.id='flyingfox';
+  g.W.render(.03);
+  assert.equal(cockatooUV.value,0);
+  assert.equal(v.seeds.mesh.visible,false);
+});

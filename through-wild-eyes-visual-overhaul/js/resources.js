@@ -15,7 +15,8 @@
 // Flowering moves (Phase 5): some gums start dormant and come into flower later; a storm or the end of a tree's
 // flowering strips one (ecology.js decides when).
 // Which trees flower, and how much a feed restores, are gameplay choices (documented in WILDLIFE_SIMULATION.md).
-import { foodView } from './high-view.js?v=92422ff06f';
+import { edibleMaterial } from './cockatoo-uv.js?v=2c8fe7f5c1';
+import { foodView } from './high-view.js?v=2c8fe7f5c1';
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 export const FOOD = {
@@ -139,6 +140,7 @@ export class Resources {
   buildVisuals(rnd) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
     const make = (geo, mat, nodes, per, placeFn, colorFn) => {
+      if (nodes[0]?.kind === 'lawn' || nodes[0]?.kind === 'gumnut') edibleMaterial(mat);
       const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, nodes.length * per)); mesh.frustumCulled = false; mesh.castShadow = false;
       const base = []; nodes.forEach((n, i) => { n.mesh = mesh; n.first = i * per; n.per = per; for (let k = 0; k < per; k++) { placeFn(n, k, v, q, sc); m.compose(v, q, sc); base.push(m.clone()); mesh.setMatrixAt(i * per + k, m); if (colorFn) mesh.setColorAt(i * per + k, colorFn(n, k, col)); } });
       mesh.userData.base = base;

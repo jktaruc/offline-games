@@ -1,5 +1,5 @@
 {
- "build": "92422ff06f",
+ "build": "2c8fe7f5c1",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -10,6 +10,7 @@
   "js/camp-play.js",
   "js/cathedral-square.js",
   "js/clock.js",
+  "js/cockatoo-uv.js",
   "js/companions.js",
   "js/documentary.js",
   "js/dragons.js",

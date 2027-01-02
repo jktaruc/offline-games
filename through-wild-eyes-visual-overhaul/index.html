@@ -743,6 +743,12 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 #topR #bMenu{background:var(--gold);color:#1c2829;border-color:#ffecb2}
 #topR #bVision{color:#b9eefd;border-color:#a0dced}
 #topR #bVision.on{background:linear-gradient(#cbfaff,#86d9ed);color:#102c35}
+#topR #bVision.birdSight{color:#e2deff;border-color:#c9bdff;background:linear-gradient(140deg,#372d53f5,#113943f5)}
+#topR #bVision.birdSight .icon{color:#aef3e5}
+#topR #bVision.birdSight.on{color:#1b1b38;background:linear-gradient(135deg,#d6bfff,#94efe5);border-color:#f8f6ff}
+#topR #bVision.birdSight.on .icon{color:inherit}
+#topR #bVision.birdSight.on span{font-size:11px;white-space:nowrap}
+#tVisionKey{font-size:calc(12px * var(--ts,1));line-height:1.3;color:#dfd5ff;max-width:26em;text-wrap:balance;margin:0 auto 5px}
 #topR #bAuto.on{background:var(--acc);color:#1d2a12}
 #topR #bAuto{padding-inline:6px}
 #bAuto:before{content:"";width:16px;height:16px;background:currentColor;clip-path:polygon(100% 0,64% 100%,46% 54%,0 36%)}
@@ -810,7 +816,8 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
  background:var(--gold);border:2px solid #fff1bc;color:#192821;font-weight:800;font-size:13px;
  box-shadow:0 0 0 3px #2c261996,0 4px 12px #0005,inset 0 0 0 2px #ffc672}
 .nightEnd #spoken{top:calc(10px + env(safe-area-inset-top));bottom:auto;z-index:45}
-.watching #spoken{bottom:auto;top:18%;max-width:90vw;padding:4px}
+/* Leave the centre clear for comparing plumage in a paused film. */
+.watching #spoken{bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 62px);left:max(10px,env(safe-area-inset-left));transform:none;max-width:90vw;padding:4px}
 .watching.film #spoken,.photo #spoken,.noui #spoken{display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -873,7 +880,7 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
 <div id="topR">
   <div class="panel" id="mapWrap"><canvas id="mini" aria-label="Minimap"></canvas></div>
   <div class="tb"><button class="sb panel" id="bCam" aria-label="Change camera"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-frame"/></svg>Cam</button><button class="sb panel" id="bPhoto" aria-label="Photo mode"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-camera"/></svg>Photo</button><button class="sb panel" id="bMenu" aria-label="Menu"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-menu"/></svg>Menu</button></div>
-  <div class="tb" id="tb2"><button class="sb panel" id="bWild" aria-label="Wildlife close-ups" hidden><svg viewBox="0 0 24 20" aria-hidden="true"><circle cx="5.8" cy="13" r="4.7"/><circle cx="18.2" cy="13" r="4.7"/><path d="M1.3 11.7 4.4 4.4Q5 3 7.2 3q3.2 0 3.2 3v7m12.3-1.3-3.1-7.3Q19 3 16.8 3q-3.2 0-3.2 3v7M10 7h4M4 3l1-2h4l1 2m4 0 1-2h4l1 2"/></svg>Wildlife</button><button class="sb panel" id="bAuto" aria-label="Autopilot" aria-pressed="false" hidden>Auto</button><button class="sb panel" id="bVision" aria-label="Animal vision" aria-pressed="false" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-eye"/></svg>Vision</button></div>
+  <div class="tb" id="tb2"><button class="sb panel" id="bWild" aria-label="Wildlife close-ups" hidden><svg viewBox="0 0 24 20" aria-hidden="true"><circle cx="5.8" cy="13" r="4.7"/><circle cx="18.2" cy="13" r="4.7"/><path d="M1.3 11.7 4.4 4.4Q5 3 7.2 3q3.2 0 3.2 3v7m12.3-1.3-3.1-7.3Q19 3 16.8 3q-3.2 0-3.2 3v7M10 7h4M4 3l1-2h4l1 2m4 0 1-2h4l1 2"/></svg>Wildlife</button><button class="sb panel" id="bAuto" aria-label="Autopilot" aria-pressed="false" hidden>Auto</button><button class="sb panel" id="bVision" aria-keyshortcuts="G" aria-label="Animal vision" aria-pressed="false" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-eye"/></svg><span>Vision</span></button></div>
 </div>
 <div id="lensIris" aria-hidden="true"></div>
 <div id="lensBar" aria-label="Wildlife close-up" role="group" data-ronin-tap>
@@ -924,6 +931,7 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
       </div>
       <button class="btn" id="tVoice" aria-label="Narrate selected scenes" aria-pressed="false" hidden>Voice off</button>
     </div>
+    <div id="tVisionKey" hidden>Cockatoos see ultraviolet light. Violet suggests UV patterns and gold marks food.</div>
     <div id="tTransport">
       <button class="btn" id="tPause">Pause</button>
       <div id="tSpeed" role="group" aria-label="Playback speed">
@@ -1000,6 +1008,7 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
     <label for="qIntensity">Survival intensity</label><select id="qIntensity"><option value="relaxed">Relaxed</option><option value="normal">Normal</option><option value="challenging">Challenging</option><option value="realistic">Realistic (slow clock)</option></select>
   </div>
   <h3>Controls &amp; accessibility</h3>
+  <p class="small" id="uvGuide">Tap <b>Vision</b> or press <b>G</b> to compare views. Cockatoos have four types of colour receptors, including one sensitive to ultraviolet light. We use violet and turquoise to imagine UV patterns on feathers and leaves. Gold helps you find edible seeds and gum nuts.</p>
   <div class="set">
     <label for="qSteer">Steering sensitivity</label><input type="range" id="qSteer" min=".65" max="1.45" step=".05">
     <label for="qSens">Look sensitivity</label><input type="range" id="qSens" min="0.3" max="2.5" step="0.1">
@@ -1012,7 +1021,7 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
   </div>
   <details class="small keys"><summary>Keyboard and gamepad</summary>
     <p>Steer with WASD or the arrow keys. W climbs and S dives. Hold Space to take off or flap. Press E to perch, hang, feed or drink. Press Q to land on the ground, hop or climb.</p>
-    <p>Use F to look or sniff, G to toggle animal vision and R to call. Cockatoo vision brings out fruit, seeds and feather colours.</p>
+    <p>Use F to look or sniff, G to toggle animal vision and R to call. Use Look to identify nearby food.</p>
     <p>Press O for autopilot in Free Roam, Sandbox or Discovery. C changes camera, V gives an animal-eye view, P opens photo mode and T changes the time. M or Esc opens this menu.</p>
     <p>On a gamepad, steer with the left stick and look with the right. A flaps, B lands, X uses the secondary action and Y changes camera.</p>
   </details>
@@ -1046,7 +1055,7 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='92422ff06f'; var $=function(i){return document.getElementById(i)};
+  var BUILD='2c8fe7f5c1'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   // Choose the store and suppress ordinary URL actions before loading the engine.

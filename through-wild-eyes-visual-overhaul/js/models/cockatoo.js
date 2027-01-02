@@ -1,4 +1,5 @@
-import { attention } from '../ronin-wildlife/anatomy.js?v=92422ff06f';
+import { attention } from '../ronin-wildlife/anatomy.js?v=2c8fe7f5c1';
+import { cockatooUV } from '../cockatoo-uv.js?v=2c8fe7f5c1';
 // Sulphur-crested cockatoo model. Ported, with permission of the same repository owner, from Codex's prototype
 // (wild-parramatta-park/cockatoo.js, three r128). Changes for Through Wild Eyes:
 //   * ES module on three r187; MeshStandardMaterial with vertex colours so the bird is lit by the park's sun, sky and
@@ -11,6 +12,20 @@ import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.j
 export function makeCockatoo(detail = 1) {
   const T = THREE, V = T.Vector3, D = detail, pi = Math.PI, sin = Math.sin, cos = Math.cos;
   const material = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.82, metalness: 0 });
+  // Distant flock birds use a lighter rig than the painted player. One
+  // byte along each vane carries the same icy shoulder and lilac band.
+  // Zero marks unpainted parts, including the face, crest and feet.
+  material.customProgramCacheKey = () => 'cockatoo-flock-uv-v1';
+  material.onBeforeCompile = shader => {
+    shader.uniforms.cockatooUV = cockatooUV;
+    shader.vertexShader = 'attribute float vane; uniform float cockatooUV;\n' +
+      shader.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+        if(cockatooUV>0. && vane>0.){
+          float band=1.-smoothstep(.06,.24,abs(vane-.76));
+          vec3 tint=mix(vec3(.44,.96,1.19),vec3(.60,.46,1.17),band);
+          vColor.rgb*=mix(vec3(1.),tint,cockatooUV*(1.-smoothstep(.85,1.,vane)));
+        }`);
+  };
   const legGroups = [];
   const white = 0xfffcf1,
     pearl = 0xe6e5de,
@@ -26,10 +41,10 @@ export function makeCockatoo(detail = 1) {
   };
   // Accumulate indexed surfaces with custom colour gradients.
   const batches = new Map();
-  function part(parent, geo, tone) {
+  function part(parent, geo, tone, vane) {
     let b = batches.get(parent);
     if (!b) {
-      b = { p: [], n: [], c: [], ix: [] };
+      b = { p: [], n: [], c: [], vane: [], ix: [] };
       batches.set(parent, b);
     }
     const { position: p, normal: n } = geo.attributes,
@@ -40,6 +55,7 @@ export function makeCockatoo(detail = 1) {
       b.p.push(p.getX(i), p.getY(i), p.getZ(i));
       b.n.push(n.getX(i), n.getY(i), n.getZ(i));
       b.c.push(c.r, c.g, c.b);
+      b.vane.push(vane ? vane(i) : 0);
     }
     for (const i of geo.index.array) b.ix.push(k + i);
     geo.dispose();
@@ -52,7 +68,7 @@ export function makeCockatoo(detail = 1) {
     const col = color(c);
     part(parent, g, (i) => col.clone().multiplyScalar(0.89 + 0.11 * g.attributes.normal.getY(i)));
   }
-  function surface(parent, rows, cols, point) {
+  function surface(parent, rows, cols, point, feather = false) {
     const p = [],
       idx = [],
       colors = [];
@@ -68,7 +84,8 @@ export function makeCockatoo(detail = 1) {
     g.setAttribute("position", new T.Float32BufferAttribute(p, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
-    part(parent, g, (i) => colors[i]);
+    part(parent, g, (i) => colors[i], feather ?
+      i => 1 + Math.round(254 * Math.floor(i / (cols + 1)) / rows) : null);
   }
   function plume(parent, from, to, span, w, curve, c, base = pearl) {
     const a = new V(...from),
@@ -96,7 +113,7 @@ export function makeCockatoo(detail = 1) {
           .lerp(tip, t * 0.78 + 0.22)
           .multiplyScalar((1 - 0.14 * Math.abs(edge)) * (0.9 + 0.1 * t)),
       ];
-    });
+    }, true);
   }
   function tube(parent, c, path, r) {
     const g = new T.TubeGeometry(
@@ -328,6 +345,7 @@ export function makeCockatoo(detail = 1) {
       ["color", b.c],
     ])
       g.setAttribute(n, new T.Float32BufferAttribute(v, 3));
+    g.setAttribute('vane', new T.BufferAttribute(new Uint8Array(b.vane), 1, true));
     g.setIndex(b.ix);
     const m = new T.Mesh(g, material);
     parent.add(m);
