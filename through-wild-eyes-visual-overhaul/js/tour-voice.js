@@ -1,4 +1,4 @@
-import { lines, cueNumbers } from './spoken-lines.js?v=9b48e3f8b8';
+import { lines, cueNumbers } from './spoken-lines.js?v=753c2b5710';
 const $ = id => document.getElementById(id);
 const score = {'fox-leave':'leave','fox-carry':'discovery','fox-city':'lattice','fox-home':'home',
   'bird-play':'play','bird-storm':'search','bird-home':'together'};
@@ -55,6 +55,7 @@ export class TourVoice {
   }
   interrupt() {
     this.ticket={};
+    this.pending=false;
     const a=this.g.amb;
     if (this.utterance) a.stop(this.utterance,0);
     this.utterance=null;
@@ -137,22 +138,34 @@ export class TourVoice {
       }
     } else this.adventure();
     if (!this.current) return;
+    // Autostart can sit at the opening perch for longer than the subtitle.
+    // Keep that observation eligible until a gesture, a skip or a scene change.
+    if (this.current==='bird-play' && !this.utterance) {
+      if (g.feather?.step!=='play' || g.feather.greeting!=null) {
+        this.stop();
+        return;
+      }
+      if (!this.said && !a.unsupported && this.settings.narrate && a.levels.master && a.levels.narration)
+        this.expires=now()+5;
+    }
     // The family signal runs on simulation time, including during the reunion shot.
     // Never start a sentence in the gap between a call and its reply.
     if (!this.said && (g.night?.kin.wait != null || a.ctx?.currentTime < g.voices.priorityUntil)) {
       this.expires=now()+5;
       return;
     }
-    if (now()>this.expires && !this.utterance && (!t || this.said || !this.settings.narrate)) { this.stop(); return; }
+    if (now()>this.expires && !this.pending && !this.utterance && (!t || this.said || !this.settings.narrate)) { this.stop(); return; }
     if (this.said || !this.settings.narrate || !a.audible || !a.levels.narration ||
         a.ctx.currentTime < g.voices.priorityUntil) return;
     const ticket=this.ticket,valid=()=>this.ticket===ticket;
     this.said=true;
-    a.play(this.current,'narration',.87,{important:true,ttl:2,valid,
+    this.pending=true;
+    a.play(this.current,'narration',.87,{important:true,ttl:8,valid,
       finish:()=>{if(valid())this.stop();}
     }).then(s=>{
       if (!valid()) { if (s) a.stop(s,0); return; }
-      if (!s) { this.captions(true); return; }
+      this.pending=false;
+      if (!s) { this.expires=now()+4;this.captions(true); return; }
       this.utterance=s;
       this.captions();
       a.duck(true);
