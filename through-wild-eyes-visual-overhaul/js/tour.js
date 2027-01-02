@@ -1,8 +1,8 @@
 // A full day or night told in twelve chapters. The animal's own pilot
 // flies the wide shots. Close-ups use the narrator’s clock, even on replay.
-import { documentaries, filmCue } from './documentary.js?v=e11ea1f38f';
-import { FilmScenes, sceneAt, chapterSeconds } from './film-scenes.js?v=e11ea1f38f';
-import {TourFlock} from './tour-flock.js?v=e11ea1f38f';
+import { documentaries, filmCue } from './documentary.js?v=92422ff06f';
+import { FilmScenes, sceneAt, chapterSeconds } from './film-scenes.js?v=92422ff06f';
+import {TourFlock} from './tour-flock.js?v=92422ff06f';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
 
 const $ = (id) => document.getElementById(id);
@@ -209,10 +209,7 @@ export class DayTour {
       this.controls();
       g.persist();
     };
-    $('tPause').onclick = () => {
-      this.hold = !this.hold;
-      this.controls();
-    };
+    $('tPause').onclick = () => this.togglePause();
     $('tReplay').onclick = () => (this.replay ? this.live() : this.beginReplay());
     $('tPilot').onclick = () => g.setAutopilot(!g.autopilot.on);
     $('tExit').onclick = () => g.setMode('free');
@@ -229,6 +226,10 @@ export class DayTour {
     // Stay at the starting perch for the opening observation.
     this.opening = this.flock ? 12 : 5;
   }
+  togglePause() {
+    this.hold = !this.hold;
+    this.controls();
+  }
   showControls() {
     this.idle = 0;
     document.body.classList.remove('film');
@@ -238,7 +239,6 @@ export class DayTour {
     else this.showControls();
   }
   fadeControls(dt) {
-    this.g.tourVoice?.update();
     if (!this.g.autopilot.on || this.g.paused || this.g.photo || this.hold || this.replay) return;
     if (this.idle >= 5) return;
     this.idle += Math.min(dt, 0.25);
@@ -250,6 +250,7 @@ export class DayTour {
       RoninMobileInput.active.release('tour');
       $('toast').classList.remove('on');
       this.g.hud.say?.('');
+      if (this.film && this.g.rig.mode !== 'cinematic') this.g.rig.set('cinematic');
       this.flock?.attach();
     } else this.flock?.detach();
     document.body.classList.toggle('watching', on);
@@ -500,6 +501,7 @@ export class DayTour {
     const f = fs[r.i];
     r.frameTime = f.t;
     this.track.apply(f);
+    $('tLine').style.transform = 'scaleX(' + r.at / this.duration + ')';
     $('tChapter').hidden = true;
     this.caption(f.text, 'Replay · ' + Math.ceil(this.time - r.at) + ' s · ' + f.label, f.group);
   }
@@ -507,6 +509,7 @@ export class DayTour {
     const r = this.replay;
     if (!r) return;
     this.track.apply(r.restore);
+    $('tLine').style.transform = 'scaleX(' + this.time / this.duration + ')';
     this.hold = r.hold;
     this.replay = null;
     this.caption(this.note, this.label, this.group);
@@ -528,7 +531,7 @@ export class DayTour {
     this.g.rig.zoom = this.previousZoom;
     this.g.rig.pitch = this.previousPitch;
     this.g.rig.set(this.view);
-    for (const b of document.querySelectorAll('#tourBar button,#tourPanel button')) b.onclick = null;
+    for (const b of document.querySelectorAll('#tourBar button,#tourPanel button:not(#tVoice)')) b.onclick = null;
     document.removeEventListener('focusin', this.reveal);
     document.body.classList.remove('touring', 'watching', 'replaying', 'film', 'tourEnd');
   }

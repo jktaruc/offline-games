@@ -295,9 +295,11 @@ button:not(:disabled):active{filter:brightness(.88)}
 #ldHint{max-width:34em;margin:4px auto 2px}
 #ldHint:empty,#ldDetail:empty{display:none}
 #ldPicks{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
-#loader .freeTitle{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);gap:4px;margin:5px 0 0;
+#loader .freeTitle{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.74fr);gap:4px;margin:5px 0 0;
   background:#07171ee5;border:1px solid #a9d1d147;border-radius:16px;padding:4px}
 .freeTitle button{font-size:calc(14px*var(--ts,1));padding:6px;background:transparent;border:0}
+#loader .freeTitle button{min-width:0;white-space:normal;line-height:1.18;text-wrap:balance}
+@media(max-width:380px){#loader .freeTitle .icon{display:none}}
 .freeTitle button[aria-pressed=true],#tSpeed button[aria-pressed=true]{color:#11272a;background:var(--gold)}
 #ldTourHelp{color:var(--sand);font-size:calc(13px*var(--ts,1));margin:-2px 2px 3px}
 #loader .pick,.animal{position:relative;width:100%;background:linear-gradient(100deg,#204342f5,#132e37f7);
@@ -773,7 +775,11 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 @media(orientation:landscape) and (max-width:700px){
   .nightFlight #enableSound{max-width:22vw;padding:4px;font-size:12px}
 }
-.nightEnd #enableSound{display:none}
+.watching.film #enableSound{top:auto;bottom:max(26%,calc(env(safe-area-inset-bottom) + 135px));font-size:14px;white-space:nowrap}
+@media(orientation:landscape){
+  .watching.film #enableSound{bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 50px);left:max(12px,env(safe-area-inset-left));transform:none;padding-inline:14px}
+}
+.tourEnd #enableSound,.nightEnd #enableSound{display:none}
 #spoken{display:flex;align-items:center;gap:6px;bottom:calc(86px + env(safe-area-inset-bottom));width:max-content;max-width:min(520px,100vw - 424px);padding:5px 7px 5px 14px;line-height:1.35;background:#061b24ed;color:#fff5da;border:1px solid #c5ded73d;font-size:calc(15px * var(--ts,1))}
 #spoken button{font:inherit;color:var(--mint);min-width:44px;min-height:44px;background:#193c45;border:0;border-radius:12px;touch-action:manipulation}
 #spoken #replayLine{font-size:21px}
@@ -837,9 +843,9 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
       <button class="pick" id="ldFeather"><small><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-wing"/></svg>Cockatoo · 2 min</small><b>The Lost Feather</b><span>Find Pip after the storm and lead him home.</span></button>
       <div class="freeTitle row" role="group" aria-label="Choose how to explore">
         <button class="btn" id="ldFree" aria-pressed="true"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-wing"/></svg>Free Roam</button>
-        <button class="btn" id="ldTour" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-play"/></svg>Guided Tour</button>
+        <button class="btn" id="ldTour" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-play"/></svg>Wildlife Documentaries</button>
       </div>
-      <div id="ldTourHelp" hidden><span>Two wildlife documentaries · 6 min each</span>
+      <div id="ldTourHelp" hidden><span>Choose a film to start · 6 min each</span>
         <label id="ldVoice" hidden><input type="checkbox" id="ldNarration"> Narrate selected scenes</label>
       </div>
       <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flights with the flock</span></button>
@@ -954,7 +960,7 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
     <button class="btn" data-mode="river" id="mRiver">A Night to Remember<small>Flying fox · 5 min</small></button>
     <button class="btn" data-mode="lostFeather" id="mFeather">The Lost Feather<small>Cockatoo · 2 min</small></button>
     <button class="btn" data-mode="free" id="mFree">Free Roam<small>Explore at your pace</small></button>
-    <button class="btn" data-mode="tour" id="mTour">Guided Tour<small>Documentary · 6 min</small></button>
+    <button class="btn" data-mode="tour" id="mTour">Wildlife Documentaries<small>Watch · 6 min</small></button>
     <details id="moreModes">
       <summary>More modes</summary>
       <div class="modeGrid">
@@ -974,7 +980,7 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
   <div id="animals"></div>
   <details class="small" id="modeNote">
     <summary>About the modes</summary>
-    <p>In Free Roam, tap Wildlife while resting for a live close-up. Next changes the subject and Back returns to your animal. Guided Tour follows the life of a cockatoo flock by day or a flying-fox colony by night. Scenic Journey follows a quiet route with the controls tucked away.</p>
+    <p>In Free Roam, tap Wildlife while resting for a live close-up. Next changes the subject and Back returns to your animal. Wildlife Documentaries follow the life of a cockatoo flock by day or a flying-fox colony by night. Scenic Journey follows a quiet route with the controls tucked away.</p>
     <p>A Night to Remember follows a young flying fox downriver. In The Lost Feather, help Pip find his way home. Each animal also has a short story under More modes. Life Story follows five chapters from young animal to parent. In Survival, keep up with your needs as time passes.</p>
     <p>Practise in Flight Lab, earn medals in Wildlife Career or try a new Daily Challenge each day. Records stay on this device.</p>
     <p>Discover places, plants and wildlife for your journal in Discovery. Choose your own world settings in Sandbox.</p>
@@ -1040,7 +1046,7 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='e11ea1f38f'; var $=function(i){return document.getElementById(i)};
+  var BUILD='92422ff06f'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   // Choose the store and suppress ordinary URL actions before loading the engine.
@@ -1072,8 +1078,10 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
     function watch(on){
       api.tour=on;
       $('ldTourHelp').hidden=!on;
-      $('ldCockatoo').querySelector('span').textContent=on?'A day with the flock':'Morning flights with the flock';
-      $('ldBat').querySelector('span').textContent=on?'Night of the pollinators':'Dusk at the riverside camp';
+      $('ldCockatoo').querySelector('b').textContent=on?'A day with the flock':'Sulphur-crested cockatoo';
+      $('ldBat').querySelector('b').textContent=on?'Night of the pollinators':'Grey-headed flying-fox';
+      $('ldCockatoo').querySelector('span').textContent=on?'Sulphur-crested cockatoo':'Morning flights with the flock';
+      $('ldBat').querySelector('span').textContent=on?'Grey-headed flying-fox':'Dusk at the riverside camp';
       $('ldTour').setAttribute('aria-pressed',String(on));
       $('ldFree').setAttribute('aria-pressed',String(!on));
     }
@@ -1093,7 +1101,8 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
     var first=mode==='river'?'ldRiver':story==='lostFeather'?'ldFeather':
       mode?picks[playable.includes(species)?species:playable.includes(current)?current:playable[0]]:'ldRiver';
     $(first).focus({preventScroll:true});
-    if(launch.has('autostart')){
+    var filmLink=api.tour&&launch.get('species')&&!launch.has('autostart');
+    if(filmLink||(launch.has('autostart')&&(!api.tour||launch.get('autostart')!=='0'))){
       api.feather=launch.get('adventure')==='lostFeather';
       enter(launch.get('species')||(launch.get('mode')==='river'?'flyingfox':null))
     }};

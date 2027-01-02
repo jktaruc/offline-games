@@ -1,8 +1,8 @@
 // Two small painted rigs travel with the subject. They never enter the
 // player's family, take food, alter an AI flock or grant progression.
-import {Follower} from './companions.js?v=e11ea1f38f';
-import {SoloFlight,kinStop} from './wild-solo-flight.js?v=e11ea1f38f';
-import {socialPose,clearSocialPose} from './ronin-wildlife/social-motion.js?v=e11ea1f38f';
+import {Follower} from './companions.js?v=92422ff06f';
+import {SoloFlight,kinStop} from './wild-solo-flight.js?v=92422ff06f';
+import {socialPose,clearSocialPose} from './ronin-wildlife/social-motion.js?v=92422ff06f';
 import {MathUtils as M} from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 const damp=(rate,dt)=>1-Math.exp(-rate*dt);
@@ -14,9 +14,9 @@ const assist={assist:true};
 // and return to it before the next scene. The sign sets the profile side.
 const portraits = {
   // Crest, bill and feet, feather structure, then settling back on the bough.
-  cockatoo: {1: .62, 4: -.85, 6: .88, 11: -.54},
+  cockatoo: {0: .56, 1: .62, 4: -.85, 6: .88, 11: -.54},
   // Wing fingers, eyes and muzzle, fruit feeding, then the hanging posture.
-  flyingfox: {1: -.85, 2: .48, 7: .78, 11: -.45},
+  flyingfox: {0: 1.42, 1: -.85, 2: .48, 7: .78, 11: -.45},
 };
 
 function companions(g) {
@@ -186,8 +186,11 @@ export class TourFlock {
     const seconds=g.tour.time-g.tour.since;
     const followGroup=g.rig.reduced || I.looking || Math.abs(g.rig.yawOff)>.04 ||
       Math.abs(g.rig.zoom-1)>.02 || p.state==='approach' || (chapter===11 && !resting);
-    const blend=profile && !followGroup
-      ? M.smoothstep(seconds,1,8)*(1-M.smoothstep(seconds,17,25)) : 0;
+    // Move from the group to the crest or collar as the second caption
+    // arrives. Pull back before the wings open for the twelve-second launch.
+    const blend=!profile || followGroup ? 0 : chapter===0
+      ? M.smoothstep(seconds,1.5,6)*(1-M.smoothstep(seconds,8,11.6))
+      : M.smoothstep(seconds,1,8)*(1-M.smoothstep(seconds,17,25));
     this.detail+=(blend-this.detail)*ease;
     focus.addScaledVector(this.offset,1-this.detail);
     const half=Math.tan(cam.fov*Math.PI/360);

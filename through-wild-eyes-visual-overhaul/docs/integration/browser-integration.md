@@ -37,7 +37,7 @@ The test profile is disposable. These checks use simulated viewports. The fixed-
 | Chromium 158 with WebGL 2, Low | 26 menu launches, four multi-touch sequences and 24 layout cases passed. Both animals used each handedness at 320 × 568, 375 × 667, 390 × 844, 667 × 375, 844 × 390 and 1280 × 720 with enlarged text and altitude controls. |
 | Two family flights | Stepped control inputs to food and back home, a real Share tap, the trip cleared and the friend remembered the route. Both confirmations cleared the map and status panels at 390 × 844. Silk also triggered a social level-up. |
 | Stories and Life Story | Both opening stories and all ten Life Story chapters completed on the assisted rerun. |
-| Offline launch | Fresh tab with server stopped and context offline. All 183 requested resources were available. Both 3D Story openings, the river adventure and two five-phase guided tours passed. |
+| Offline launch | Fresh tab with server stopped and context offline. All 183 requested resources were available. Both 3D Story openings, the river adventure and two five-phase documentarys passed. |
 | Career | Six challenges finished and recorded results. Scenarios include Flock Steward and Colony Pathfinder. |
 | Other sessions | Twelve passed. Both animals covered Survival settings, journal and Sandbox, autopilot takeover, scenic waypoints, six Flight Lab rings, seeded daily retry and a new generation. Discovery coverage stops at the journal. |
 | Repository input scans | All 70 tracked HTML pages classified. The 58 protected outputs were in sync. No registered HTML, input runtime or shared worker changed in this update. |

@@ -97,7 +97,7 @@ body.station #loader:before{content:"";position:fixed;inset:0;z-index:-1;backgro
 @keyframes stationDusk{from{transform:scale(1);transform-origin:90% 20%}to{transform:scale(1.12);transform-origin:35% 68%}}
 body.station.still #loader:before{animation:none}
 @media(prefers-reduced-motion:reduce){body.station #loader:before{animation:none}}
-body.station #loader>.card,body.station :is(#fps,#bWild,#bPhoto,#tip,#tVoice,.followAnimal,.nextFilm){display:none!important}
+body.station.watching :is(#tPilot,#bCam),body.station #loader>.card,body.station :is(#fps,#bWild,#bPhoto,#tip,#tVoice,.followAnimal,.nextFilm){display:none!important}
 #stationCover{width:min(100%,870px);color:#fff9e6;text-align:center;margin:auto 0}
 #stationCover h1{font-size:clamp(37px,6vw,75px);text-shadow:0 2px 12px #031820,0 3px 24px #021218;margin:.1em 0}
 #stationCover .hook{font-size:1.1em;margin:0 0 1.4em;font-weight:650;text-shadow:0 1px 5px #001a21,0 1px 7px #001a21}
@@ -122,12 +122,21 @@ body.station #loader>.card,body.station :is(#fps,#bWild,#bPhoto,#tip,#tVoice,.fo
 #stationPanel{z-index:150;background:#04151edd;align-items:center;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 #stationPanel .box{max-width:460px;text-align:left;padding:22px}
 #stationPanel h2{font:normal 2em Georgia,serif;color:var(--sand);margin:0 0 .5em}
+#stationPanel .filmChoices{display:grid;grid-template-columns:minmax(0,1fr)}
+#stationPanel .filmChoices .btn{white-space:normal;text-wrap:balance}
+#stationPanel .filmChoices small{display:block;margin-top:3px}
+#stationPanel .filmPicker h2{font-size:min(1.9em,7vw);text-wrap:balance}
+@media(min-width:570px) and (max-height:500px){
+ #stationPanel .filmPicker{max-width:560px;padding:15px}
+ #stationPanel .filmChoices{grid-template-columns:1fr 1fr auto}
+}
 #stationPanel label{display:flex;align-items:center;gap:.7em;min-height:44px}
 #stationPanel select{max-width:65%;margin-left:auto;min-height:44px}
 #stationPanel input{width:1.5em;height:1.5em}
 #stHome{display:flex;align-items:center;justify-content:center;gap:14px;margin:.9em auto 0;text-align:left;overflow-wrap:anywhere;font-size:.9em}
 #stHome svg{width:110px;flex:none}
 #stHome span{max-width:250px}
+body.station.tourEnd #summary .row button{flex:1 0 6em;text-wrap:balance}
 body.station #summary .box{overflow-y:auto;max-height:100%}
 body.station :focus-visible{outline:3px solid #fff0ba;outline-offset:3px}
 @media(max-width:680px){
@@ -180,7 +189,7 @@ export function mountStation(ui, query) {
     <p class="hook">Parramatta Park · ${single?'One young flying fox. A hundred voices.':'Two lives. One city. A different way home.'}</p>
     <div class="stCards">${card('night','Grey-headed flying fox','Call to Mum, then hold Let go.','5')}${single?'':card('feather','Sulphur-crested cockatoo','Share or keep the gumnut, then take off.','2')}</div>
     <p class="stInfo">Steer with the stick or arrows. Tap Guide for help. Hold Flap or Space to climb.</p>
-    <div class="row"><button class="btn" id="stAccess">Access &amp; sound</button><button class="btn" id="stFilm">Guided Tour · documentary</button><button class="btn" id="stStaff">${staff?'Staff':'Station info'}</button></div>
+    <div class="row"><button class="btn" id="stAccess">Access &amp; sound</button><button class="btn" id="stFilm">Wildlife Documentaries</button><button class="btn" id="stStaff">${staff?'Staff':'Station info'}</button></div>
     <div class="stInfo"><span id="stQueue" role="status"></span> <button class="btn" id="stCancel" hidden>Cancel</button></div>`;
   $('loader').appendChild(cover);
   $('loader').setAttribute('aria-label','Choose an adventure');
@@ -312,8 +321,8 @@ export function mountStation(ui, query) {
       title='Finish this visit?';body='<p>The next visitor will start with a fresh story.</p>';
       actions=button('stResume','Keep playing',true)+button('stEnd','Finish');
     } else if(view==='film'){
-      title='Guided Tour';body='<p>Watch a six-minute wildlife documentary.</p>';
-      actions=button('stFilmFox','Flying fox',true)+(single?'':button('stFilmBird','Cockatoo'))+button('stResume','Back');
+      title='Wildlife Documentaries';body='<p>Choose a film to start. Each runs for six minutes.</p>';
+      actions=button('stFilmFox',choices.filmFox[1]+'<small>Flying fox</small>',true)+(single?'':button('stFilmBird',choices.filmBird[1]+'<small>Cockatoo</small>'))+button('stResume','Back');
     } else if(view==='staff'){
       title='Station info';
       body='<p id="stInfo"></p>';
@@ -322,14 +331,15 @@ export function mountStation(ui, query) {
         actions+=button('stReset','Reset station');
       }
     } else {
-      title=selected?'Flight paused':'Access & sound';
+      const watching=!!game()?.tour;
+      title=watching?'Film paused':selected?'Flight paused':'Access & sound';
       const toggle=(key,label)=>`<label><input type="checkbox" data-setting="${key}" ${access[key]?'checked':''}>${label}</label>`;
-      body=(selected?'<p>Use the stick or arrows to steer. Hold Flap or Space to climb. Tap Guide for help steering. You choose when to land and call.</p>':'')+
+      body=(watching?'<p>Tap the picture for playback controls, chapters and captions.</p>':selected?'<p>Use the stick or arrows to steer. Hold Flap or Space to climb. Tap Guide for help steering. You choose when to land and call.</p>':'')+
         toggle('mute','Mute sound')+toggle('music','Music')+toggle('narrate','Narration')+toggle('subtitles','Subtitles')+toggle('reduced','Reduce motion')+toggle('lefty','Swap touch controls')+
         '<label>Text size<select id="stText" data-setting="textSize"><option value="normal">Normal</option><option value="large">Large</option><option value="larger">Larger</option></select></label>';
       if(selected) actions+=button('stExit','Finish visit')+button('stOperator','Station info');
     }
-    overlay.innerHTML=`<div class="box panel"><h2 id="stHeading">${title}</h2>${body}<div class="row">${actions}</div></div>`;
+    overlay.innerHTML=`<div class="box panel${view==='film'?' filmPicker':''}"><h2 id="stHeading">${title}</h2>${body}<div class="row${view==='film'?' filmChoices':''}">${actions}</div></div>`;
     if($('stIdle')) $('stIdle').value=String(visitSeconds);
     if($('stText')) $('stText').value=access.textSize;
     status();
@@ -381,7 +391,8 @@ export function mountStation(ui, query) {
     finished=true;
     if(!clock.interval) clock.interval=60000;
     const film=selected.startsWith('film');
-    $('sumAgain').textContent=film?'Replay documentary':'Replay this story';
+    $('sumAgain').textContent=film?'Replay film':'Replay this story';
+    if (film) more.textContent='Choose another';
     $('sumFree').textContent='Finish';
     handoffAt=now()+450;clock.resume(now());
     $('sumAgain').focus({preventScroll:true});
@@ -439,6 +450,7 @@ export function mountStation(ui, query) {
     if(!selected || resetting || panel)return true;
     if(summary.classList.contains('on'))return false;
     if(action==='menu'||action==='escape'){show('pause');return true;}
+    if(game()?.tour && ['autopilot','first','camera'].includes(action))return true;
     return ['photo','hideui','time'].includes(action);
   }
   apply();

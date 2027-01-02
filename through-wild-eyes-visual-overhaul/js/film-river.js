@@ -2,18 +2,22 @@
 // One physical clock drives the flight, the ballistic spray and the wake.
 // Slow it as the fur meets the water. Replaying a frame needs no history.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from './models/painted-flying-fox.js?v=e11ea1f38f';
-import { wildlifeMesh } from './models/coat.js?v=e11ea1f38f';
+import { flyingFox } from './models/painted-flying-fox.js?v=92422ff06f';
+import { wildlifeMesh } from './models/coat.js?v=92422ff06f';
 
 const { abs, sin, cos, min, max, PI } = Math;
 const { lerp, smoothstep } = T.MathUtils;
 export const riverSpeed = 6.7;
 const contact = .12; // half duration of the dip, in physical seconds
 
+const dipCentre = 12, slowRate = .055;
+// The first bead leaves the fur during the constant-speed part of the shot.
+export const skimContactTime = dipCentre - contact / slowRate;
+
 function flightTime(t) {
-  const delta = t - 12;
+  const delta = t - dipCentre;
   const ramp = max(0, abs(delta) - 3);
-  return .055 * delta + Math.sign(delta) * .8 * (ramp < 4 ? ramp * ramp / 8 : ramp - 2);
+  return slowRate * delta + Math.sign(delta) * .8 * (ramp < 4 ? ramp * ramp / 8 : ramp - 2);
 }
 
 // A short disturbance on the existing water, with a bow wave that parts at
@@ -151,7 +155,7 @@ export function makeFilmRiver(g) {
 
     // Start above the water, settle into a low three-quarter profile and
     // widen after the dip. Keep space for the leading wing on a phone.
-    const close = smoothstep(time,1,10)*(1-smoothstep(time,14,19));
+    const close = g.rig?.reduced ? 0 : smoothstep(time,1,10)*(1-smoothstep(time,14,19));
     const angle = lerp(1.05,.45,close);
     const distance = lerp(2.64,1.32,close)*max(1,.58/aspect);
     const down = lerp(.36,.18,close);
