@@ -85,6 +85,10 @@ def run(b, server):
     assert versions == actual, actual
     print('Old tab active, queued update',actual,flush=True)
     original.close()
+    # The personal menu migrates missing defaults when it closes. Let it
+    # finish loading so the test covers both its save and guest isolation.
+    update.wait_for_function('window.TWE?.tReady || window.TWE?.failed',timeout=240000)
+    assert update.evaluate('Boolean(TWE.tReady) && !TWE.failed')
     update.close()
     # Observe activation from outside the worker scope. Opening the next game
     # too early can race the old service worker on a busy browser.
@@ -100,6 +104,19 @@ def run(b, server):
         time.sleep(.2)
     assert status[0] and status[0].endswith('?v='+versions[1]) and status[1]=='activated',status
     print('Activated',status,flush=True)
+    before_guest = monitor.evaluate('key => localStorage.getItem(key)', KEY)
+    personal = json.loads(before_guest)
+    # Check all seeded progress and preferences before the guest enters.
+    # Extra settings from a normal schema migration are allowed here only.
+    def contains_seed(actual, expected):
+        if isinstance(expected, dict):
+            for key, item in expected.items():
+                contains_seed(actual[key], item)
+        else:
+            assert actual == expected, (actual, expected)
+
+    contains_seed(personal, seed)
+    print('Personal menu closed, all seeded values intact',flush=True)
     monitor.close()
     server.shutdown()
     server.server_close()
@@ -132,7 +149,8 @@ def run(b, server):
     with guest.expect_navigation():
         guest.locator('#stEnd').tap()
     guest.locator('#st-night').wait_for()
-    assert guest.evaluate('k=>JSON.parse(localStorage.getItem(k))',KEY)==seed
+    # A guest must not change even one byte of the personal profile.
+    assert guest.evaluate('key => localStorage.getItem(key)', KEY) == before_guest
     print('Offline station muted, Guide respected opening choice, reset preserved personal profile',flush=True)
     guest.close()
     p=tab()
