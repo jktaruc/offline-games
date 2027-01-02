@@ -115,7 +115,7 @@ test('Narration cancels stale decodes, ducks the beds, skips, replays and surviv
   document.hidden=true;v.update();assert.ok(!calls.at(-1).opts.valid());
 });
 
-test('A delayed direct launch keeps the opening voice until the first gesture, but never follows Cloud out of the opening',async t=>{
+test('A delayed direct launch keeps the opening voice until the first gesture, but never follows Pip out of the opening',async t=>{
   const prior=globalThis.document, elements={};
   globalThis.document={getElementById:id=>elements[id]||=( {setAttribute(){}} )};
   t.after(()=>globalThis.document=prior);

@@ -162,7 +162,7 @@ export class ParkAudio {
     }
   }
   async play(id,bus,volume,options = {}) {
-    const {gap=0,key=id,pan=0,rate=1,fade=.012,valid,important=false,ttl=.4,offset=0,finish} = options;
+    const {gap=0,key=id,pan=0,rate=1,fade=.012,valid,important=false,ttl=.4,offset=0,delay=0,finish} = options;
     if (!this.audible || !this.levels[bus] || volume < .001) return null;
     const c = this.ctx, t = c.currentTime, epoch = this.epoch;
     if (t < this.cool.get(key)) return null;
@@ -172,13 +172,18 @@ export class ParkAudio {
         c.currentTime - t > ttl || (valid && !valid()) ||
         this.live.size >= MAX_VOICES - (important ? 0 : 3)) return null;
     const strip = this.pool.pop() || {gain:c.createGain(),pan:c.createStereoPanner?.()};
-    const src = c.createBufferSource(), now = c.currentTime;
-    const s = {id,bus,src,strip,end:now+(buffer.duration-offset)/rate,important};
+    const src = c.createBufferSource(), now = Math.max(c.currentTime,t+delay);
+    const duration = Math.min(buffer.duration-offset,options.duration ?? Infinity);
+    const s = {id,bus,src,strip,end:now+duration/rate,important};
     src.loop = !!options.loop;
     src.buffer = buffer; src.playbackRate.value = rate;
     const g = strip.gain.gain;
     g.cancelScheduledValues(now); g.setValueAtTime(0,now);
     g.linearRampToValueAtTime(clamp(volume),Math.min(s.end,now+fade));
+    if (options.duration) {
+      g.setValueAtTime(clamp(volume),s.end-.045);
+      g.linearRampToValueAtTime(0,s.end);
+    }
     src.connect(strip.gain);
     if (strip.pan) {
       strip.pan.pan.value = Math.max(-1,Math.min(1,pan));
@@ -191,7 +196,8 @@ export class ParkAudio {
       finish?.(s);
     };
     this.live.add(s); this.peakVoices = Math.max(this.peakVoices,this.live.size);
-    src.start(0,offset);
+    if (options.duration) src.start(now,offset,duration);
+    else src.start(now,offset);
     return s;
   }
   stop(s,seconds=.035) {

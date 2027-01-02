@@ -10,7 +10,7 @@ export function terrainView(mesh) {
   // triangles, expanding each box to include all three corners uphill and
   // across boundaries. Keep references to contiguous runs for fast copies.
   const side = 16 * (position.getX(1) - position.getX(0));
-  const cells = new Map(), runs = [], point = new T.Vector3();
+  const cells = new Map(), starts = [], ids = [], point = new T.Vector3();
   let last;
   for (let i = 0; i < source.length; i += 3) {
     const x = Math.floor(position.getX(source[i]) / side);
@@ -18,43 +18,72 @@ export function terrainView(mesh) {
     const key = z * 65536 + x;
     let cell = cells.get(key);
     if (!cell) {
-      cell = { box: new T.Box3(), visible: true };
+      cell = { box: new T.Box3(), id: cells.size, first: starts.length };
       cells.set(key, cell);
     }
-    if (last?.cell !== cell) {
-      last = { cell, start: i, end: i };
-      runs.push(last);
+    if (last !== cell) {
+      last = cell;
+      cell.last = starts.length;
+      starts.push(i);
+      ids.push(cell.id);
     }
-    last.end += 3;
     for (let k = i; k < i + 3; k++)
       cell.box.expandByPoint(point.fromBufferAttribute(position, source[k]));
   }
   const tiles = Array.from(cells.values());
   for (const tile of tiles) tile.box.expandByScalar(.05);
-  for (const run of runs) run.indices = source.subarray(run.start, run.end);
+  starts.push(source.length);
+  // A row crosses many neighbouring visible tiles. Keep a compact run
+  // table, so a contiguous strip costs one copy instead of one per tile.
+  const offsets = new Uint32Array(starts), owners = new Uint32Array(ids);
+  const active = new Uint8Array(tiles.length).fill(1);
+  // packed[i] is the output offset before run i. A changed tile affects
+  // later rows only until the old and new output offsets agree again.
+  const packed = offsets.slice();
   index.setUsage(T.DynamicDrawUsage);
-  const frustum = new T.Frustum(), clip = new T.Matrix4();
+  const frustum = new T.Frustum(), clip = new T.Matrix4(), previous = new T.Matrix4();
+  let caster;
   return viewProjection => {
     // Only receiver meshes use this path. Never trim off-camera casters.
-    frustum.setFromProjectionMatrix(clip.multiplyMatrices(viewProjection, mesh.matrixWorld));
-    let dirty = false;
+    clip.multiplyMatrices(viewProjection, mesh.matrixWorld);
+    if (caster === mesh.castShadow && previous.equals(clip)) return;
+    previous.copy(clip);
+    caster = mesh.castShadow;
+    frustum.setFromProjectionMatrix(clip);
+    let first = owners.length, last = -1;
     for (const tile of tiles) {
-      const visible = mesh.castShadow || frustum.intersectsBox(tile.box);
-      if (visible !== tile.visible) { dirty = true; tile.visible = visible; }
+      const visible = +(mesh.castShadow || frustum.intersectsBox(tile.box));
+      if (visible === active[tile.id]) continue;
+      first = Math.min(first, tile.first);
+      last = Math.max(last, tile.last);
+      active[tile.id] = visible;
     }
-    if (!dirty) return;
-    let count = 0;
-    for (const run of runs) {
-      if (!run.cell.visible) continue;
-      index.array.set(run.indices, count);
-      count += run.indices.length;
+    if (last < 0) return;
+    let count = packed[first], start = -1;
+    for (let i = first; i < owners.length; i++) {
+      if (active[owners[i]]) {
+        if (start < 0) start = offsets[i];
+        count += offsets[i+1] - offsets[i];
+      }
+      const done = i >= last && count === packed[i+1];
+      if (start >= 0 && (done || !active[owners[i+1]])) {
+        const end = offsets[i+1];
+        index.array.set(source.subarray(start,end), count - (end-start));
+        start = -1;
+      }
+      if (done) break;
+      packed[i+1] = count;
     }
-    geometry.setDrawRange(0, count);
+    geometry.setDrawRange(0, packed[owners.length]);
+    if (count <= packed[first]) return;
+    // A second view can be prepared before the previous upload is
+    // consumed (resize, Photo). Keep any still-pending prefix intact.
+    const pending = index.updateRanges[0];
+    const from = pending ? Math.min(pending.start,packed[first]) : packed[first];
+    const to = pending ? Math.max(count,pending.start+pending.count) : count;
     index.clearUpdateRanges();
-    if (count) {
-      index.addUpdateRange(0, count);
-      index.needsUpdate = true;
-    }
+    index.addUpdateRange(from,to-from);
+    index.needsUpdate = true;
   };
 }
 
@@ -71,6 +100,9 @@ export function treeCasters(mesh, light) {
   const geometry=mesh.geometry;
   if(!geometry.boundingBox)geometry.computeBoundingBox();
   const matrix=new T.Matrix4(), box=new T.Box3();
+  const centre=geometry.boundingBox.getCenter(new T.Vector3());
+  const half=geometry.boundingBox.getSize(new T.Vector3()).multiplyScalar(.5);
+  const size=new T.Vector3();
   const flags=new Uint8Array(mesh.instanceMatrix.count);
   const scratch=new Float32Array(mesh.instanceMatrix.array.length);
   const sizes=new Uint32Array(4), offsets=new Uint32Array(4);
@@ -87,7 +119,17 @@ export function treeCasters(mesh, light) {
     sizes.fill(0);
     for(let i=0;i<mesh.count;i++){
       matrix.fromArray(data,i*16).premultiply(mesh.matrixWorld);
-      box.copy(geometry.boundingBox).applyMatrix4(matrix).expandByScalar(1.5);
+      // Tree transforms are affine. Transform the centre once and project
+      // the three half-axes onto each world axis. This is the same padded
+      // box as transforming all eight corners, including rotated trees.
+      const e=matrix.elements;
+      size.set(
+        Math.abs(e[0])*half.x+Math.abs(e[4])*half.y+Math.abs(e[8])*half.z+1.5,
+        Math.abs(e[1])*half.x+Math.abs(e[5])*half.y+Math.abs(e[9])*half.z+1.5,
+        Math.abs(e[2])*half.x+Math.abs(e[6])*half.y+Math.abs(e[10])*half.z+1.5);
+      box.min.copy(centre).applyMatrix4(matrix);
+      box.max.copy(box.min).add(size);
+      box.min.sub(size);
       // 0 = outside both, 1 = eye only, 2 = sunlight only, 3 = both.
       flags[i]=(!eye||eye.intersectsBox(box)?1:0) | (refresh&&sun.intersectsBox(box)?2:0);
       sizes[flags[i]]++;

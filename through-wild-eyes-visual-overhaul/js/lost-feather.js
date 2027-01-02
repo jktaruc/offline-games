@@ -1,349 +1,343 @@
-// One story-local Cloud. The park's family bonds, rescue and First Day checkpoint
-// have no part in this visit. All gesture and call delays run on simulation time.
-import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { bearingPan } from './sound.js?v=753c2b5710';
-import { Story } from './story.js?v=753c2b5710';
-import { Follower } from './companions.js?v=753c2b5710';
-import { TwigPlay } from './twig-play.js?v=753c2b5710';
-import { socialPose, clearSocialPose } from './ronin-wildlife/social-motion.js?v=753c2b5710';
-import { closed, distance, homeKey, inRange, wildRecord } from './wild-goals.js?v=753c2b5710';
+import { Story } from './story.js?v=37dcc9346c';
+import { Dusk } from './dusk.js?v=37dcc9346c';
+import { wildRecord, homeKey, closed, distance } from './wild-goals.js?v=37dcc9346c';
+import { FeatherFriend, friendGrip } from './feather-friend.js?v=37dcc9346c';
 
-const { smoothstep, clamp } = T.MathUtils;
-const seated = (a, site) => a.state === 'perch' && !a.hop && a.site?.id === site.id;
-const actors = new WeakMap();
-// The longer player call is 1.87 s. Leave a gap before the 1.19 s reply.
-const ANSWER_DELAY=2, GREETING=3.4;
-
-// Use actual separate grips, on the same bough where possible. A checkpoint
-// contains the tree centre, never a preset-dependent mesh/branch index.
-function branchPair(g, near, exclude, key) {
-  const B = g.env.branches;
-  const candidates = B.treesNear(near.x, near.z, 125)
-    .filter(i => !closed(g, i) && !exclude.includes(i) && inRange(g, g.env.trees[i]))
-    .map(i => ({ i, rank: homeKey(g,i) === key ? -1 : distance(g.env.trees[i], near) }))
-    .sort((a,b) => a.rank - b.rank);
-  let best = Infinity, pair;
-  for (const {i,rank} of candidates) {
-    if (rank > best) break;
-    const sites = B.siblings({ tree:i, id:-1 }).filter(s => !s.hollow && s.height > 4 &&
-      s.r >= g.animal.species.perch.minR && s.top.y > g.env.floor(s.top.x, s.top.z) + 1);
-    for (const a of sites) for (const b of sites) {
-      const gap = a.top.distanceTo(b.top);
-      if (gap < .55 || gap > 2.35) continue;
-      const across = Math.abs(Math.cos(a.yaw)*(b.top.x-a.top.x) - Math.sin(a.yaw)*(b.top.z-a.top.z));
-      const cost = rank + 6*Math.abs(gap-.8) + 9*Math.abs(a.top.y-b.top.y) +
-        6*(gap-across) + Math.abs(a.height-11) + 6*Math.max(0,1.7-distance(a.top,g.env.trees[i]));
-      if (cost < best) { best=cost; pair=[a,b]; }
-    }
-    if (rank === -1 && pair) return pair;
-  }
-  return pair;
+const steps=['play','explore','shelter','feather','answer','reunite','leadHome'];
+const titles=['Play with Pip','Fly together','Out of the rain','A pale feather','Two taps','Side by side','Lead Pip home'];
+const owner='cockatoo';
+const profile='pip-1';
+export function validFeather(cp) {
+  return cp?.v===1 && cp.owner===owner && cp.partner===profile && steps.includes(cp.step) &&
+    (cp.step==='play' || typeof cp.shared==='boolean') && typeof cp.high==='boolean' &&
+    typeof cp.far==='boolean' && Array.isArray(cp.trees) && cp.trees.length===4 &&
+    cp.trees.every(t=>typeof t==='string' && /^-?\d{1,6}\/-?\d{1,6}$/.test(t)) &&
+    (!['reunite','leadHome'].includes(cp.step) || cp.confirmed===true) &&
+    (cp.step!=='leadHome' || cp.greeted===true);
 }
 
-// A single curved, double-sided vane caught in the shelter tree. Its narrow
-// centre strip is the shaft. Wind bends the free end around the lodged base.
-function featherMesh() {
-  const points=[], rgb=[], triangles=[];
-  const colour = new T.Color();
-  for (let i=0; i<=30; i++) {
-    const u=i/30, span=.028*Math.pow(Math.sin(Math.PI*u),.68)*(i===13||i===21 ? .69 : 1);
-    for (const [j,x] of [-span-.001,-.001,.001,span*.7+.001].entries()) {
-      points.push(x+.043*u*u, .202*u-Math.abs(x)*.37, .04*u*u+Math.abs(x)*.3);
-      colour.setHex(j===1 || j===2 ? 0xd6ad57 : u<.32 ? 0xffe578 : 0xfffcf0);
-      rgb.push(colour.r,colour.g,colour.b);
-      const k=points.length/3-1;
-      if (i && j) triangles.push(k-5,k-4,k,k-5,k,k-1);
+// Stable tree keys survive a preset change. Rebuild actual branch sites
+// against this tree mesh, never restore a perch index or an airborne pose.
+export function resolvePerch(g,x,z,exclude,key,pair,paired=friendGrip) {
+  const b=g.branches;
+  const candidates=b.treesNear(x,z,270).filter(t=>!exclude.has(t) && !closed(g,t));
+  const cost=t=>homeKey(g,t)===key?-1:distance(g.env.trees[t],{x,z});
+  candidates.sort((a,b)=>cost(a)-cost(b));
+  let backup;
+  for(const tree of candidates) {
+    const sites=b.siblings({tree,id:-1}).filter(p=>p.height>4.5 && p.r>.022 && !p.hollow &&
+      g.env.floor(p.top.x,p.top.z)<p.top.y-1);
+    sites.sort((a,b)=>Number(a.r>.09)-Number(b.r>.09) || Math.abs(a.height-8)-Math.abs(b.height-8));
+    for(const s of sites) {
+      if(pair && !paired(g,s))continue;
+      if(!pair && !g.eco.sheltered({site:s,pos:s.top,state:'perch'})) {backup??=s;continue;}
+      return s;
     }
   }
-  const geo=new T.BufferGeometry();
-  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
-  geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-  geo.setIndex(triangles);
-  geo.computeVertexNormals();
-  const mesh = new T.Mesh(geo,new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.87}));
-  mesh.name='Cloud’s lost feather';
-  return mesh;
+  return backup;
 }
-
-export function startLostFeather(g) {
-  const record = wildRecord(g);
-  const cp = record.lostFeather;
-  const saved = cp?.version===1 && cp.friend==='Cloud' &&
-    ['explore','storm','reply','home'].includes(cp.step) ? cp : null;
-  // The short arc over the east lawns has two possible hiding places. Flying
-  // higher over the first trees sends Cloud across the other side of the track.
-  const home = branchPair(g,{x:333,z:251},[],saved?.home);
-  const cover = home && branchPair(g,{x:239,z:108},[home[0].tree],saved?.cover);
-  const hide = high => branchPair(g,high?{x:142,z:98}:{x:321,z:58},
-    [home[0].tree, cover[0].tree],saved?.lost);
-  const lost = cover && hide(!!saved?.high);
-  if (!lost || !home || !cover) {
-    g.mode='free';
-    g.hud.toast('The trees are unavailable. You can still explore in Free Roam.',4000);
+export class LostFeather {
+  constructor(g,restart) {
+    this.signal=document.getElementById('kinSignal');
+    this.g=g; this.name='Pip'; this.ending=null; this.born=g.t;
+    this.storm=this.reply=this.age=this.timer=this.debounce=this.waited=0;
+    this.pending=null; this.heard=this.greeted=this.confirmed=false;
+    const saved=wildRecord(g).lostFeather;
+    // Map the earlier five-beat journey to safe starting perches. Its tree
+    // keys and companion state cannot be used with Pip's paired perches.
+    const legacy=saved?.version===1 && saved.friend==='Cloud' &&
+      ['explore','storm','reply','home'].includes(saved.step);
+    const cp=restart ? null : validFeather(saved) ? saved : legacy ? {
+      step:({explore:'explore',storm:'feather',reply:'answer',home:'leadHome'})[saved.step],
+      shared:false,high:!!saved.high,looked:!!saved.clue
+    } : null;
+    this.shared=cp?.step==='play'?null:cp?.shared??null;
+    this.far=!!cp?.far; this.high=!!cp?.high;
+    this.looked=!!cp?.looked;
+    this.oldWeather={...g.eco.weather};
+    // Populate the flock first so nobody takes the paired grip reserved for Pip.
+    g.flock.reset({x:290,z:236});
+    this.layout(cp?.trees);
+    const a=g.animal;
+    g.needs.set('off'); g.stageMods={size:.93,cruise:1.17};
+    g.clock.set(8.1,0); g.storyT0=g.t;
+    g.storyDef={id:'lostFeather',title:'The Lost Feather',scale:0,
+      steps:steps.map((id,i)=>({id,text:titles[i],target:()=>this.point(),
+        check:()=>this.consume(id),start:()=>this.enter(id)}))};
+    // No ordinary Story owner field. wild-checkpoint owns First Day and
+    // can never serialize this run to the same location.
+    g.story=new Story(g,g.storyDef);
+    g.story.i=cp?steps.indexOf(cp.step):0;
+    const k=g.story.i;
+    this.confirmed=k>=5; this.greeted=k===6;
+    this.heard=this.confirmed;
+    const seat=k>=6?this.friend:k>=3?this.refuge:this.home;
+    a.feedT=0; a.hop=null; a.energy=100; a.placeOnSite(seat);
+    a.roll=a.pitch=0; g.feeding=g.target=null;
+    g.rig.set('third'); g.rig.pos=null; g.rig.pitch=.09; g.rig.zoom=1;
+    this.post={x:110,z:45,y:g.env.waterLevel+24};
+    g.story.begin(); g.objTarget=this.point();
+    this.actor=new FeatherFriend(g,this);
+    this.actor.update(0);
+    g.hud.tipClose();
+    document.body.classList.add('nightFlight','featherFlight');
+  }
+  layout(keys=[]) {
+    const g=this.g,used=new Set();
+    const pick=(x,z,i,pair=false)=>{
+      const s=resolvePerch(g,x,z,used,keys[i],pair);
+      if(!s) throw Error('No safe perch for '+titles[i]);
+      used.add(s.tree);
+      return s;
+    };
+    this.home=pick(290,236,0,true);
+    this.shelter=pick(35,40,1);
+    this.alternate=pick(-60,12,2);
+    this.setRefuge(this.far,keys[3]);
+  }
+  setRefuge(far,key) {
+    this.far=far; this.refuge=far?this.alternate:this.shelter;
+    this.clue=this.refuge;
+    const used=new Set([this.home.tree,this.shelter.tree,this.alternate.tree]);
+    this.friend=resolvePerch(this.g,(far?-90:60)+(this.high?55:0),far?-150:-120,used,key,true);
+    if (!this.friend) throw Error('Missing reunion tree');
+  }
+  get step(){return this.ending!==null?'ending':this.g.story?.step?.id;}
+  get site(){
+    switch(this.step) {
+      case 'play': case 'leadHome':return this.home;
+      case 'shelter':return this.far?this.alternate:this.shelter;
+      case 'feather':return this.looked?this.friend:this.refuge;
+      case 'answer':case 'reunite':return this.friend;
+      default:return null;
+    }
+  }
+  point(){return this.step==='explore'?this.post:this.site?.top;}
+  get label(){
+    return ({play:'Home',explore:'River',shelter:'Shelter',feather:'Feather',answer:'Pip',reunite:'Pip',leadHome:'Home'})[this.step]||'';
+  }
+  course(p){return Dusk.prototype.course.call(this,p);}
+  altitude(p,d){return p.y+(this.site?Math.min(13,d*.22):0);}
+  on(site) { const a=this.g.animal;return a.state==='perch' && !a.hop && a.site?.id===site?.id; }
+  landing(){
+    const a=this.g.animal;
+    if(a.state!=='fly')return null;
+    if(this.step==='feather' && this.friend.top.distanceTo(a.pos)<34)return this.friend;
+    const s=this.site;
+    if(s && !closed(this.g,s.tree) && s.top.distanceTo(a.pos)<47)return s;
     return null;
   }
-  return new LostFeather(g,home,cover,lost,saved);
-}
-
-class LostFeather {
-  constructor(g,home,cover,lost,saved) {
-    this.g=g;
-    this.home=home;
-    this.cover=cover;
-    this.lost=lost;
-    this.high=!!saved?.high;
-    this.clue=!!saved?.clue;
-    this.assist=false;
-    this.oldStorm=g.eco.forced.storm;
-    g.eco.forced.storm=0;
-    const a=g.animal;
-    const first=saved?.step==='home'?lost:['storm','reply'].includes(saved?.step)?cover:home;
-    a.placeOnSite(first[0]);
-    a.energy=100;
-    a.roll=a.pitch=a.flip=a.flare=a.feedT=a.call=a.walk=0;
-    a.approach=null;
-    g.feeding=null;
-    g.senseReady=0;
-    g.needs.set('off');
-    g.clock.set(8.2,0);
-    g.rig.set('third');
-    g.rig.pos=null;
-    g.rig.zoom=1;
-    g.rig.pitch=.12;
-    g.hud.tipClose();
-
-    // Reuse the painted companion and props on replay. The family portrait
-    // is built only once, regardless of the number of exhibition visitors.
-    let props=actors.get(g);
-    if (!props) {
-      const friend = new Follower(g.env,g.scene,a.species,a.pos,.96);
-      const twig = new TwigPlay({g,actors:[a,friend.a]}).stick;
-      twig.position.set(0,-.05,-.061);
-      friend.a.model.head.add(twig);
-      props={friend,twig,feather:featherMesh()};
-      actors.set(g,props);
-    }
-    Object.assign(this,props);
-    const b=this.friend.a;
-    b.placeOnSite(saved && first!==home ? lost[1] : home[1]);
-    b.roll=b.pitch=b.flip=b.flare=b.feedT=b.call=b.walk=0;
-    b.approach=null;
-    b.events.length=0;
-    this.friend.cool=0;
-    this.friend.side=1;
-    b.model.root.visible=true;
-    g.scene.add(b.model.root,this.feather);
-    this.twig.visible=this.feather.visible=false;
-    b.animate(0,false);
-    this.feather.position.copy(cover[0].top).addScaledVector(cover[0].dir,.32);
-    this.feather.rotation.y=cover[0].yaw;
-
-    const steps=[
-      {id:'play', text:'Screech to start a twig game with Cloud.', check:()=>this.played},
-      {id:'explore', text:'Fly together over the lawns. Try the canopy or skim the trees.',
-        check:()=>a.state==='fly' && distance(a.pos,home[0].top)>65 && this.friend.a.state==='fly'},
-      {id:'storm', text:'A shower! Perch in the shelter tree. Look for a pale feather.',
-        check:()=>this.answered},
-      {id:'reply', text:'Follow Cloud’s reply. Perch beside your friend and screech.',
-        check:()=>this.reunited},
-      {id:'home', text:'Lead Cloud home. Perch together in the first tree.', check:()=>this.settled},
-    ];
-    for (const step of steps) {
-      step.start=()=>this.begin(step.id);
-      step.target=()=>this.point();
-    }
-    g.storyDef={id:'lostFeather',title:'The Lost Feather',scale:0,steps};
-    g.story=new Story(g,g.storyDef);
-    g.storyT0=g.t;
-    if (saved) {
-      g.story.i=steps.findIndex(s=>s.id===saved.step);
-      g.hud.toast('Back with Cloud · The Lost Feather',2100);
-    }
-    this.resuming=!!saved;
-    g.story.begin();
-    this.resuming=false;
-    g.objTarget=g.story.target();
-  }
-
-  get step() { return this.g.story?.step?.id; }
-  get pair() {
-    return this.step==='play' || this.step==='home' ? this.home :
-      this.step==='reply' ? this.lost : this.cover;
-  }
-  together() {
-    return seated(this.g.animal,this.pair[0]) && seated(this.friend.a,this.pair[1]) &&
-      this.friend.pos.distanceTo(this.g.animal.pos)<2.55;
-  }
-  view() {
-    if (this.step==='storm' && seated(this.g.animal,this.cover[0])) return this.feather.position;
-    return this.together() ? this.friend.pos : null;
-  }
-  point() {
-    return seated(this.g.animal,this.pair[0]) ? null : this.pair[0].top;
-  }
-  landing() {
-    const a=this.g.animal, s=this.pair[0];
-    return a.state==='fly' && !closed(this.g,s.tree) && a.pos.distanceTo(s.top)<=a.F.range ? s : null;
-  }
-  begin(step) {
-    const g=this.g, a=g.animal;
-    this.since=g.story.t;
-    this.answerAt=null;
-    this.greeting=null;
-    if (step==='storm') {
-      if (!this.resuming) {
-        this.high=a.pos.y-g.env.floor(a.pos.x,a.pos.z)>15;
-        if (this.high) this.lost=branchPair(g,{x:142,z:98},[this.home[0].tree,this.cover[0].tree]) || this.lost;
-        g.flock.alarm();
-      }
-      this.squall=this.resuming ? null : g.story.t;
-      this.lookAfter=g.t;
-      this.separated=this.resuming;
-    }
-    if (step==='reply') this.separated=true;
-    if (step==='home') this.squall=null;
-    this.feather.visible=step==='storm';
-    this.save();
-    if (!this.resuming && step!=='play') g.persist();
-  }
   save() {
-    const g=this.g;
-    if (!this.step || this.step==='play') return;
-    wildRecord(g).lostFeather={version:1,friend:'Cloud',step:this.step,
-      home:homeKey(g,this.home[0].tree),cover:homeKey(g,this.cover[0].tree),
-      lost:homeKey(g,this.lost[0].tree),high:this.high,clue:this.clue};
+    if(this.ending!==null || !this.step || this.g.animal.species.id!==owner)return;
+    const cp={v:1,owner,partner:profile,step:this.step,shared:this.shared,far:this.far,
+      high:this.high,looked:this.looked,confirmed:this.confirmed,greeted:this.greeted,
+      trees:[this.home,this.shelter,this.alternate,this.friend].map(s=>homeKey(this.g,s.tree))};
+    if(validFeather(cp))wildRecord(this.g).lostFeather=cp;
   }
-
-  call() {
-    const g=this.g;
-    if (g.story.t<this.nextCall || this.greeting!=null || this.answerAt!=null) return;
-    this.nextCall=g.story.t+GREETING;
-    g.animal.call=1;
-    g.voices.screech(0,.95);
-    g.mark('call');
-    if ((this.step==='play'||this.step==='reply') && this.together()) {
-      this.greeting=g.story.t;
-      this.answerAt=g.story.t+ANSWER_DELAY;
-    } else if (this.step==='storm' && this.separated && this.friend.pos.distanceTo(g.animal.pos)<165) {
-      this.answerAt=g.story.t+ANSWER_DELAY;
-      g.story.step.text='Listen for Cloud’s answering call.';
-    } else if (this.step==='reply'||this.step==='home'||this.step==='explore') {
-      this.answerAt=g.story.t+ANSWER_DELAY;
-    } else {
-      g.hud.toast('Fly closer to the marked tree.',1800);
+  enter(id) {
+    this.age=0; this.complete=null; this.pending=null;this.timer=0;
+    if(id==='shelter'){this.g.flock.alarm();this.gustAt=this.g.t;}
+    if(id==='feather'){this.heard=false;this.reply=0;this.confirmed=false;}
+    if(id==='answer' && this.heard)this.confirmed=true;
+    if(id==='leadHome')this.greeted=true;
+  }
+  consume(id) {
+    if(id!==this.complete)return false;
+    this.complete=null;
+    return true;
+  }
+  queue() {
+    if(this.pending!==null || this.debounce>0)return;
+    this.pending={at:this.g.t+.75,step:this.step,actor:this.actor};
+    this.debounce=2.25;
+  }
+  action(k) {
+    const {g,step}=this, a=g.animal;
+    const perch=a.state==='perch';
+    if(!['call','sense','land','tap','primary-down','alt','ground'].includes(k))return false;
+    if(this.ending!==null || g.autopilot.on)return true;
+    if(k==='alt' || k==='ground')return true;
+    if(k==='primary-down' && perch && (step==='feather' && this.looked && this.timer>0 || step==='play' && this.on(this.home) ||
+        step==='reunite' && this.on(this.friend) || this.complete))return true;
+    if(step==='play' && this.on(this.home) && (k==='land'||k==='call')) {
+      if(this.shared===null){
+        this.shared=k==='land'; this.reply=2;this.timer=1.65;
+        a.call=.56;g.voices.pip(0,.8);
+      }
+      return true;
+    }
+    if(k==='sense'){
+      if(this.looked && step==='feather')return true;
+      if(this.on(this.refuge) && step==='feather'){
+        this.looked=true;this.timer=1.7;g.voices.leaves();
+      }else if(step==='answer' || step==='feather')this.showPip();
+      else if(step==='shelter' && !perch)this.far=!this.far;
+      return true;
+    }
+    if(k==='call') {
+      if(this.debounce>0)return true;
+      a.call=.7;g.voices.screech(0,.48,'signal');
+      if(step==='answer' || step==='feather' && a.pos.distanceTo(this.friend.top)<53)this.queue();
+      else if(step==='reunite' && this.on(this.friend) && this.actor.paired && !this.timer) {
+        this.reply=2; this.timer=1.65; this.debounce=2;
+        g.voices.pip(0,.8);
+      }else if(step==='leadHome'){
+        this.invited=true; this.reply=2;this.debounce=2;
+        this.showPip();g.voices.pip(.26,.78);
+      }
+      return true;
+    }
+    if(k==='land' || k==='tap') {
+      if(a.state==='fly') {
+        const s=this.landing();
+        if(s)a.act('perchAt',{site:s});
+      }else if(perch && k==='land' && step==='feather')this.action('sense');
+      return true;
+    }
+    return false;
+  }
+  showPip() {
+    const p=this.actor.source;
+    if(p) this.g.hud.showMarks([{x:p.x,y:p.y+.45,z:p.z,kind:'flock',label:'Pip'}],3.25);
+  }
+  update(dt) {
+    const {g,step,actor}=this,a=g.animal;
+    if(!step || step==='ending')return;
+    if(a.familyView===actor.featherPoint){a.familyView=null;a.inspectFeather=false;}
+    this.age+=dt;
+    this.reply=Math.max(0,this.reply-dt);this.debounce=Math.max(0,this.debounce-dt);
+    if((this.checkAt=(this.checkAt||0)-dt)<=0) {
+      this.checkAt=.75;
+      const sites=[this.home,this.shelter,this.alternate,this.friend];
+      if(sites.some(s=>closed(g,s.tree)))this.layout(sites.map(s=>homeKey(g,s.tree)));
+    }
+    if(this.gustAt!=null) {
+      const elapsed=g.t-this.gustAt;
+      this.storm=.82*Math.min(1,elapsed/3,Math.max(0,(24-elapsed)/10));
+    }
+    const p=this.pending;
+    if(p && g.t>=p.at && p.actor===actor && p.step===step) {
+      this.reply=2;this.pending=null;this.heard=true;
+      const pos=actor.source;
+      const pan=Math.sin(a.yaw-Math.atan2(a.pos.x-pos.x,a.pos.z-pos.z));
+      g.voices.pip(pan,.89);this.showPip();
+      if(step==='answer')this.confirmed=true;
+    }
+    actor.update(dt);
+    if(step==='feather' && this.looked && this.on(this.refuge) && this.timer>0) {
+      a.familyView=actor.featherPoint; a.inspectFeather=true;
+    }
+    // The visual rhythm is the same with the speaker muted. Keep
+    // directional information in the objective instead of covering Pip.
+    if(this.signal?.firstElementChild) {
+      this.signal.hidden=this.reply<=0 || step==='play' || g.photo;
+      if(!this.signal.hidden) {
+        const pos=actor.source;
+        const angle=a.yaw-Math.atan2(a.pos.x-pos.x,a.pos.z-pos.z);
+        this.signal.firstElementChild.style.transform='rotate('+angle+'rad)';
+        this.signal.lastChild.textContent=' Pip’s reply';
+        this.signal.dataset.beat=g.rig.reduced?'3':this.reply>1.38?'1':this.reply>1.12?'2':'3';
+      }
+    }
+    const prev=this.timer;
+    this.timer=Math.max(0,this.timer-dt);
+    switch(step) {
+      case 'play':
+        if(prev && !this.timer && this.on(this.home))this.complete=step;
+        break;
+      case 'explore':
+        if(a.state==='fly' && distance(a.pos,this.post)<62){
+          this.high=a.pos.y>g.env.waterLevel+26;
+          this.setRefuge(false);this.complete=step;
+        }
+        break;
+      case 'shelter':
+        if(this.on(this.shelter)||this.on(this.alternate)){
+          this.setRefuge(this.on(this.alternate));this.complete=step;
+        }
+        break;
+      case 'feather':
+        if(this.heard || (this.looked && !this.timer))this.complete=step;
+        break;
+      case 'answer':
+        if(this.confirmed && this.reply<1.55)this.complete=step;
+        else if(this.age>12 && !this.heard && this.reply<=0 && this.waited===0) {
+          this.waited=1;this.reply=2;this.showPip();
+        }
+        break;
+      case 'reunite':
+        if(!this.on(this.friend))this.timer=0;
+        else if(prev && !this.timer && actor.paired)this.complete=step;
+        break;
+      case 'leadHome':
+        if(this.on(this.home) && actor.settled && actor.paired && this.invited)this.complete=step;
+        break;
     }
   }
-  answer() {
-    const {g}=this, a=g.animal, b=this.friend.a;
-    this.answerAt=null;
-    const pan=bearingPan(g,b.pos);
-    b.call=1;
-    g.voices.screech(pan,.95/(1+b.pos.distanceTo(a.pos)/108),'friend');
-    if (this.step==='storm') {
-      this.answered=true;
-      g.hud.showMarks([{...this.lost[1].top,kind:'flock',label:'Cloud',resident:true}],7);
+  objective(){
+    switch(this.step){
+      case 'play':return this.shared===null?'Two taps. Pip tilts his head. Share the gumnut or keep it?':'Watch Pip answer with two taps.';
+      case 'explore':return 'Fly together to the river. Skim low or climb over the trees.';
+      case 'shelter':return this.far?'Pip vanished! Try the farther shelter.':'Pip vanished! Perch here or Look for the next shelter.';
+      case 'feather':return this.looked?'A pale feather points across the river.':'Something pale in the bark. Look, or find Pip by sight.';
+      case 'answer':return this.heard?'Two taps. That’s Pip!':'Call and watch for two taps and a raised crest.';
+      case 'reunite':return this.on(this.friend)?'Two taps again. Answer Pip.':'Follow the reply. Perch beside Pip.';
+      case 'leadHome':return this.on(this.home)?'Wait for Pip to settle beside you.':this.invited?'Keep Pip close on the flight home. Call to regroup.':'Invite Pip to follow you home.';
+      default:return '';
     }
-  }
-  toggle() {
-    this.assist=!this.assist;
-    this.g.hud.toast(this.assist?'You choose when to perch. Steer to take over.':'You have the lead.',1900);
   }
   hint() {
-    const g=this.g, a=g.animal;
-    if (a.state==='approach') return 'Reaching for the branch…';
-    if (a.state==='fly') return this.landing()?'Tap Perch or press E':
-      this.assist?'Guide on · Steer to take over':'Steer towards the arrow or tap Guide';
-    if (this.greeting!=null || this.answerAt!=null) return 'Watch Cloud’s crest';
-    if (this.step==='home' && seated(a,this.home[0])) return 'Let Cloud settle beside you';
-    if (this.step==='storm' && seated(a,this.cover[0])) return this.clue?'Tap Screech or press R':'Tap Look or press F · Screech to call';
-    if (this.step==='play' || this.step==='reply') {
-      if (this.together()) return 'Tap Screech or press R';
-      if (seated(a,this.pair[0])) return 'Wait for Cloud to perch';
-    }
-    return 'Hold Take off or Space to fly';
+    const a=this.g.animal,s=this.step;
+    if(a.state==='approach')return 'Reaching for the branch…';
+    if(s==='play' && this.on(this.home))return this.shared===null?'Share (E) or Keep (R)':'';
+    if(s==='feather' && this.on(this.refuge))return this.looked?'':'Tap Look or press F';
+    if(s==='answer')return this.heard?'':'Tap Call or press R';
+    if(s==='reunite' && this.on(this.friend))return this.timer?'':'Tap Call or press R';
+    if(s==='leadHome' && !this.invited)return 'Lead home or press R';
+    if(s==='leadHome' && this.on(this.home))return '';
+    if(a.state!=='fly')return 'Hold Take off or Space to fly';
+    if(this.landing())return 'Tap Perch or press E';
+    if(this.lift==='Climb')return 'Hold Flap or Space and steer up';
+    if(this.lift==='Descend')return 'Release Flap and steer down';
+    return 'Release Flap or Space to glide';
   }
-
-  drive(dt,I) {
-    const {g,friend}=this, a=g.animal, b=friend.a, step=this.step;
-    if (!step) return;
-    if (Math.abs(I.x)>.16 || Math.abs(I.y)>.16 || I.ascend || I.descend) this.assist=false;
-    const goal=this.point();
-    if (this.assist && a.state==='fly' && goal) {
-      const turn=Math.atan2(a.pos.x-goal.x,a.pos.z-goal.z)-a.yaw;
-      const y=goal.y+Math.min(12,distance(goal,a.pos)*.21);
-      I.x=clamp(-Math.atan2(Math.sin(turn),Math.cos(turn))*1.55,-1,1);
-      I.y=clamp((y-a.pos.y-a.vy*.55)*.27,-1,1);
-      I.flap=a.pos.y<y+.6;
-    }
-
-    const t=g.story.t;
-    const weather=this.squall==null?0:t-this.squall;
-    this.squallLevel=.88*smoothstep(weather,0,2.7)*(1-smoothstep(weather,6,14));
-    if (step==='storm') {
-      if (b.pos.distanceTo(a.pos)>22 && distance(b.pos,this.home[0].top)>40) this.separated=true;
-      this.feather.rotation.z=-.87+(g.rig.reduced?0:.06*Math.sin(t*3.3));
-      if (seated(a,this.cover[0]) && !this.clue && g.wildSenseT>this.lookAfter) {
-        this.clue=true;
-        this.save();
-        g.hud.showMarks([{...this.lost[0].top,kind:'flock',label:'A rustle',resident:true}],6);
-      }
-      if (this.separated && this.answerAt==null && a.pos.distanceTo(b.pos)<165) {
-        g.story.step.text=this.clue?'A pale crest feather! Screech and wait for a reply.':
-          seated(a,this.cover[0])?'Look at the feather, or screech for Cloud.':
-          'Perch by the feather or screech to call for Cloud.';
-      }
-    }
-    if (this.answerAt!=null && t>=this.answerAt) this.answer();
-    const together=this.together();
-    if (step==='home') {
-      if (together) {
-        this.arrival??=t;
-        this.settled=t-this.arrival>=GREETING;
-      } else this.arrival=null;
-    }
-    if (step==='play' || step==='reply') {
-      if (!together) this.greeting=null;
-      if (this.greeting!=null && t-this.greeting>GREETING) {
-        if (step==='play') this.played=true;
-        else this.reunited=true;
-      }
-    }
-    const start=this.greeting ?? this.arrival;
-    const playing=together && (step==='play'||step==='reply'||step==='home');
-    const phase=start==null ? (t-this.since)%7/GREETING : (t-start)/GREETING;
-    socialPose(a,b,'play',playing?phase:-1,g.rig.reduced,{kind:'Playful',leads:start==null});
-    this.twig.visible=playing && phase<1;
-    // Cloud flies under the ordinary animal controller, without snapping to
-    // the next tree. During the storm the player can head straight to Cloud.
-    const destination=step==='storm'||step==='reply'?this.lost[1]:
-      step==='play'||(step==='home' && seated(a,this.home[0]))?this.home[1]:null;
-    if (!destination) friend.update(dt,a,{trail:3,avoidGround:true});
-    else if (seated(b,destination)) friend.update(dt,b);
-    else friend.update(dt,a,{guide:{active:true,point:destination.top,site:destination}});
-    b.events.length=0;
+  get callLabel() {return this.step==='play'?'Keep':this.step==='leadHome'&&!this.invited?'Lead home':'Call';}
+  finish() {
+    this.ending=0;this.reply=2; this.pending=null;
+    delete wildRecord(this.g).lostFeather;
+    this.g.voices.pip(.15,.8);
+    const skip=document.getElementById('nightSkip');
+    skip.textContent='Skip ending';skip.onclick=()=>this.skip();skip.hidden=false;
+    document.body.classList.add('nightEnd');
+    document.getElementById('summary').classList.add('reunion');
+    skip.focus({preventScroll:true});
   }
-
-  finish(mins) {
-    const g=this.g;
-    delete wildRecord(g).lostFeather;
-    g.objTarget=null;
-    this.dispose();
-    g.feather=null;
-    const $=id=>document.getElementById(id);
-    $('sumBody').innerHTML='<h2>Two crests in the morning sun</h2><p>Cloud remembered the game. This time, your friend followed you home.</p><p>The Lost Feather · '+mins+' min</p>';
-    $('summary').classList.add('on');
-    $('sumAgain').textContent='Fly together again';
-    $('sumAgain').onclick=()=>g.setMode('feather');
-    g.persist();
+  finalFrame(dt) {
+    const {g}=this;
+    if(this.over || g.paused)return;
+    this.ending+=dt;g.t+=dt;this.reply=Math.max(0,this.reply-dt);
+    g.animal.animate(dt,g.rig.mode==='first');
+    this.actor.update(dt);
+    if(this.ending>1.8 && !this.chorus){this.chorus=true;g.voices.screech(-.45,.28);}
+    g.rig.update(dt,g.animal,g.input.read());
+    if(this.ending>4.65)this.skip();
   }
-  dispose() {
-    const g=this.g;
-    if (this.oldStorm===undefined) delete g.eco.forced.storm;
-    else g.eco.forced.storm=this.oldStorm;
-    clearSocialPose(g.animal);
-    clearSocialPose(this.friend.a);
-    g.animal.familyView=null;
-    this.friend.dispose();
-    this.feather.removeFromParent();
+  skip() {
+    this.over=true;
+    document.getElementById('summary').classList.remove('reunion');
+    document.getElementById('nightSkip').hidden=true;
+    document.getElementById('sumAgain').focus({preventScroll:true});
+  }
+  dispose(){
+    if(this.g.animal.inspectFeather){this.g.animal.familyView=null;this.g.animal.inspectFeather=false;}
+    this.actor.dispose();this.pending=null;
+    Object.assign(this.g.eco.weather,this.oldWeather);
+    if(this.signal){this.signal.hidden=true;
+      if(this.signal.lastChild)this.signal.lastChild.textContent=' Mum’s call';}
+    this.g.hud.showMarks([],0);
+    document.body.classList.remove('nightFlight','featherFlight','nightEnd');
+    document.getElementById('summary').classList.remove('reunion');
+    const skip=document.getElementById('nightSkip');
+    skip.hidden=true;skip.onclick=null;skip.textContent='Skip reunion';
   }
 }

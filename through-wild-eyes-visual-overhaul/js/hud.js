@@ -1,23 +1,23 @@
-import {parkCard,parkStatus} from './wild-park-ui.js?v=753c2b5710';
-import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=753c2b5710';
-import { drawLead } from './wild-lead.js?v=753c2b5710';
-import { markerLabel } from './wild-landing.js?v=753c2b5710';
-import { chapterLabel } from './wild-family.js?v=753c2b5710';
-import { renderGuide, renderLife } from './wild-menu.js?v=753c2b5710';
+import {parkCard,parkStatus} from './wild-park-ui.js?v=37dcc9346c';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=37dcc9346c';
+import { drawLead } from './wild-lead.js?v=37dcc9346c';
+import { markerLabel } from './wild-landing.js?v=37dcc9346c';
+import { chapterLabel } from './wild-family.js?v=37dcc9346c';
+import { renderGuide, renderLife } from './wild-menu.js?v=37dcc9346c';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=753c2b5710';
-import { CAMP } from './ambient.js?v=753c2b5710';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=753c2b5710';
-import { SENSE } from './senses.js?v=753c2b5710';
-import { VISION } from './vision.js?v=753c2b5710';
-import { AUTOPILOT_MODES } from './autopilot.js?v=753c2b5710';
-import { FOOD, eats } from './resources.js?v=753c2b5710';
-import { LIFE } from './life.js?v=753c2b5710';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=753c2b5710';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=753c2b5710';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=753c2b5710';
-import { PLACE_NAMES } from './places.js?v=753c2b5710';
+import { SPECIES, PLAYABLE } from './species.js?v=37dcc9346c';
+import { CAMP } from './ambient.js?v=37dcc9346c';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=37dcc9346c';
+import { SENSE } from './senses.js?v=37dcc9346c';
+import { VISION } from './vision.js?v=37dcc9346c';
+import { AUTOPILOT_MODES } from './autopilot.js?v=37dcc9346c';
+import { FOOD, eats } from './resources.js?v=37dcc9346c';
+import { LIFE } from './life.js?v=37dcc9346c';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=37dcc9346c';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=37dcc9346c';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=37dcc9346c';
+import { PLACE_NAMES } from './places.js?v=37dcc9346c';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -108,7 +108,18 @@ export class HUD {
     const ba = $('bAlt'); ba.hidden = !alt; if (alt) ba.querySelector('span').textContent = alt.label;
     const company=g.pair.company, meal=company?.trip;
     const growing=g.growth?.label();
-    const call=g.sky?.danger?(g.sky.danger.warned?'Warned':'Warn'):g.park?.greeting?'Call':g.encounters?.label() || growing || (g.neighbours?.canAnswer()?'Call':company?.rescue?company.rescue.label():company?.scout?.away?'Recall':meal?.canOffer()?(meal.companionReady()?'Share':'Wait'):
+    if(g.feather){
+      ba.hidden=true;
+      if(a.state==='fly'){
+        bl.hidden=!g.target;
+        if(g.target)bl.querySelector('span').textContent='Perch';
+      }else{
+        bl.hidden=g.feather.step!=='play';
+        bl.classList.remove('dim');
+        bl.querySelector('span').textContent='Share';
+      }
+    }
+    const call=g.feather?g.feather.callLabel:g.sky?.danger?(g.sky.danger.warned?'Warned':'Warn'):g.park?.greeting?'Call':g.encounters?.label() || growing || (g.neighbours?.canAnswer()?'Call':company?.rescue?company.rescue.label():company?.scout?.away?'Recall':meal?.canOffer()?(meal.companionReady()?'Share':'Wait'):
       g.mode==='free' && g.pair.members?'Part':
       g.mode==='free'?'Call':sp.calls==='screech'?'Screech':'Call');
     const callButton=$('bCall');
@@ -118,8 +129,8 @@ export class HUD {
       callButton.setAttribute('aria-label',call);
     }
     const bv = $('bVision'), vision = VISION[sp.id], vOn = !!vision && !!g.save.settings[vision.key];
-    const guide = g.dusk || g.feather, ba2 = $('bAuto'), aOk = !!guide || AUTOPILOT_MODES.includes(g.mode) && !g.journey, aOn = guide ? guide.assist : !!g.autopilot?.on, aKey = (guide ? 4 : 0) + (aOk ? 1 : 0) + (aOn ? 2 : 0);
-    if (ba2 && ba2._k !== aKey) { ba2._k = aKey; ba2.textContent = guide ? 'Guide' : 'Auto'; ba2.setAttribute('aria-label',guide?'Guide flight':'Autopilot'); ba2.hidden = !aOk; ba2.classList.toggle('on', aOn); ba2.setAttribute('aria-pressed', String(aOn)); }
+    const ba2 = $('bAuto'), aOk = !!g.dusk || !g.feather && AUTOPILOT_MODES.includes(g.mode) && !g.journey, aOn = g.dusk ? g.dusk.assist : !!g.autopilot?.on, aKey = (g.dusk ? 4 : 0) + (aOk ? 1 : 0) + (aOn ? 2 : 0);
+    if (ba2 && ba2._k !== aKey) { ba2._k = aKey; ba2.textContent = g.dusk ? 'Guide' : 'Auto'; ba2.setAttribute('aria-label',g.dusk?'Guide flight':'Autopilot'); ba2.hidden = !aOk; ba2.classList.toggle('on', aOn); ba2.setAttribute('aria-pressed', String(aOn)); }
     if (bv && (bv._profile !== vision || bv._enabled !== vOn)) {
       bv._profile = vision; bv._enabled = vOn; bv.hidden = !vision;
       bv.classList.toggle('on', vOn);
@@ -147,22 +158,35 @@ export class HUD {
     document.documentElement.style.setProperty('--statusH', ($('status').offsetHeight + 8) + 'px');
     // objective card + guidance arrow
     const st = g.story, ob = $('obj');
-    ob.classList.toggle('river', !!g.dusk);
+    const path=g.dusk||g.feather;
+    ob.classList.toggle('river', !!path);
+    // At compact portrait widths the two action arcs meet directly under
+    // the subject. Keep the same live hint with its objective, including
+    // after rotation and when moving the stick to the other hand.
+    const hint=$('prompt');
+    const dock=path && globalThis.matchMedia?.('(orientation:portrait) and (max-width:700px)').matches;
+    if(dock && hint.parentNode!==ob){
+      this.hintHome=hint.parentNode;
+      ob.appendChild(hint);
+    }else if(!dock && this.hintHome){
+      this.hintHome.appendChild(hint);
+      this.hintHome=null;
+    }
     ob.classList.toggle('opt', !st && !!g.dyn?.cur);
     if (g.tour || ($('tip').classList.contains('on') && !g.dusk)) ob.hidden=true;
     else if (g.autopilot?.on) { ob.hidden = false; ob.classList.remove('opt'); $('objHead').textContent = 'Autopilot · steer to take over'; const tx = g.autopilot.text || 'Deciding what to do'; if ($('objText').textContent !== tx) $('objText').textContent = tx; $('objNav').hidden = true; }
     else if (st && !st.done) {
       ob.hidden = false;
       $('objHead').textContent = g.mode === 'life' ? `${LIFE[sp.id].stages[st.def.stage]} · ${st.def.title} · ${st.i + 1}/${st.total}` : `${st.def.title} · ${st.i + 1}/${st.total}`;
-      $('objText').textContent = g.dusk ? g.dusk.objective() : chapterLabel(g,st);
+      $('objText').textContent = path ? path.objective() : chapterLabel(g,st);
       const tg = g.objTarget;
-      if (!g.dusk) this.nav(tg);
+      if (!path) this.nav(tg);
       else {
         $('objNav').hidden = !tg || a.state !== 'fly';
         if (!$('objNav').hidden) {
-          const { bearing, label } = g.dusk.course(tg);
+          const { bearing, label } = path.course(tg);
           $('objArrow').style.transform = `rotate(${bearing}rad)`;
-          $('objDist').textContent = g.dusk.landing() ? 'Branch in reach' : label;
+          $('objDist').textContent = path.landing() ? 'Branch in reach' : label;
         }
       }
     }
@@ -178,21 +202,21 @@ export class HUD {
     // landing marker over the highlighted branch
     const m = $('marker');
     this.markLanding=null;
-    const waypoint = !!g.dusk && !!g.objTarget && !g.dusk.landing() && a.state === 'fly';
+    const waypoint = !!path && !!g.objTarget && !path.landing() && a.state === 'fly';
     if (m.disabled !== waypoint) m.disabled = waypoint;
     if (waypoint) {
       const t=g.objTarget, p=this.v.set(t.x,t.y,t.z).project(g.camera);
       const x=(p.x+1)*innerWidth/2, y=(1-p.y)*innerHeight/2;
       m.hidden=p.z>1 || x<30 || x>innerWidth-30 || y<70 || y>innerHeight-70;
       m.style.transform='translate('+(x-24)+'px,'+(y-24)+'px)';
-      m.querySelector('span').textContent=g.dusk.site?'Blossom':g.dusk.step==='city'?'Flyover':'River';
-      if(g.dusk.step==='home'&&g.dusk.site)m.querySelector('span').textContent='Camp';
+      m.querySelector('span').textContent=g.feather?g.feather.label:g.dusk.site?'Blossom':g.dusk.step==='city'?'Flyover':'River';
+      if(g.dusk?.step==='home'&&g.dusk.site)m.querySelector('span').textContent='Camp';
     } else if (g.target && a.state === 'fly') {
       const p = this.v.copy(g.target[a.contact === 'top' ? 'top' : 'bottom']).project(g.camera), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
       const ok = p.z < 1 && x > 20 && x < innerWidth - 20 && y > 70 && y < innerHeight - 60;
       // The tappable landing ring takes precedence over the resident label.
       if(ok)this.markLanding={x,y};
-      m.hidden = !ok; if (ok) { m.style.transform = `translate(${x - 24}px,${y - 24}px)`; m.querySelector('span').textContent = g.dusk ? 'Hang' : markerLabel(g,g.target) || Math.round(g.target._d) + ' m'; }
+      m.hidden = !ok; if (ok) { m.style.transform = `translate(${x - 24}px,${y - 24}px)`; m.querySelector('span').textContent = g.feather ? 'Perch' : g.dusk ? 'Hang' : markerLabel(g,g.target) || Math.round(g.target._d) + ' m'; }
     } else if (a.pounceTarget && a.state === 'perch') {                // kookaburra: the prey a pounce would go for
       const P = a.pounceTarget, p = this.v.set(P.x, P.y + 0.1, P.z).project(g.camera), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
       const ok = p.z < 1 && x > 20 && x < innerWidth - 20 && y > 70 && y < innerHeight - 60;
@@ -201,7 +225,11 @@ export class HUD {
     if (g.lab.active) { const r = g.lab.result; $('labBar').hidden = false;
       $('labTxt').textContent = r ? `Done: ${r.time}s (${r.hits}/${r.of} rings)${r.medal ? ' · ' + r.medal : ''}` : `Flight Lab · ${g.lab.t.toFixed(1)} s · rings ${g.lab.rings.filter(x => x.done).length}/${g.lab.rings.length} → then ${a.contact === 'top' ? 'perch on the beacon tree' : a.contact === 'water' ? 'land on the water at the beacon' : 'hang on the beacon tree'}`; }
     else $('labBar').hidden = true;
-    this.say(g.tour && (g.autopilot.on || g.tour.ended) ? '' : g.dusk ? g.dusk.hint() : g.feather ? g.feather.hint() : g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
+    this.say(g.tour && (g.autopilot.on || g.tour.ended) ? '' : path ? path.hint() : g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
+    // Clear the opening pair and the right thumb controls on phones.
+    if (dock && !$('spoken').hidden) {
+      $('spoken').style.setProperty('--speech-top',Math.ceil(ob.getBoundingClientRect().bottom+9)+'px');
+    }
     placeFlightNotice();
     this.updateMarks(true);
     if ((this.mapAcc += 0.1) > 0.25) { this.mapAcc = 0; this.drawMap(); }
@@ -210,7 +238,7 @@ export class HUD {
   tipCheck() {
     const g = this.g, S = g.save, T = S.tutorials, card = $('tip');
     if (card.classList.contains('on')) { if (g.t > this.tipUntil) this.tipClose(); return; }
-    if (g.tour || g.dusk || g.feather || g.mode === 'free' || !g.started || g.bench || g.mode === 'lab' || g.photo || g.paused || window.__TWE_NO_TIPS || S.settings.tips === false || $('summary').classList.contains('on') || $('modeSheet').classList.contains('on')) return;
+    if (g.tour || g.feather || g.dusk || g.mode === 'free' || !g.started || g.bench || g.mode === 'lab' || g.photo || g.paused || window.__TWE_NO_TIPS || S.settings.tips === false || $('summary').classList.contains('on') || $('modeSheet').classList.contains('on')) return;
     const m = g.mode, mk = MODE_TIPS[m] ? 'tip:mode:' + m : null, sk = 'tip:' + g.animal.species.id;
     const key = mk && !T[mk] ? mk : !T[sk] ? sk : null; if (!key) return;
     const tip = key === mk ? (m === 'journey' && g.journey && !g.journey.auto && !g.journey.def.auto ? MODE_TIPS.journeyManual : MODE_TIPS[m]) : SPECIES_TIPS[g.animal.species.id]; if (!tip) { T[key] = true; return; }
@@ -325,7 +353,15 @@ export class HUD {
     const sel = (id, val, fn) => { const el = $(id); el.value = String(val); el.onchange = () => fn(el.value); };
     sel('qTime', S.time || 'auto', v => { S.time = v; if (g.mode === 'free') g.applyTime(); g.persist(); });
     sel('qWeather', S.weather, v => { S.weather = v; g.applyWeather(); g.persist(); });
-    sel('qPreset', g.presetName, v => { S.preset = v; g.persist(true); location.reload(); });
+    sel('qPreset', g.presetName, v => {
+      S.preset = v; g.persist(true);
+      if(g.feather && !window.TWE.exhibit){
+        const url=new URL(location.href);
+        url.searchParams.delete('q');
+        for(const [key,value] of Object.entries({mode:'story',species:'cockatoo',adventure:'lostFeather',autostart:'1'}))url.searchParams.set(key,value);
+        location.replace(url);
+      }else location.reload();
+    });
     sel('qText', S.textSize || 'normal', v => { S.textSize = v; g.applyTextSize(); g.persist(); });
     sel('qIntensity', S.intensity, v => { S.intensity = v; g.persist(); if (g.mode === 'survival') this.toast('Applies to your next Survival run'); });
     const chk = (id, key, fn) => { const el = $(id); el.checked = !!S[key]; el.onchange = () => { S[key] = el.checked; fn?.(el.checked); g.persist(); }; };
@@ -343,7 +379,7 @@ export class HUD {
     $('mFree').onclick = () => { g.setMode('free'); this.closeMenu(); };
     $('mStory').onclick = () => { g.setMode('story'); this.closeMenu(); };
     $('mTour').onclick = () => { g.setMode('tour'); this.closeMenu(); };
-    $('mFeather').onclick = () => {g.setMode('feather');this.closeMenu();};
+    $('mFeather').onclick = () => {g.setMode('story',{adventure:'lostFeather'});this.closeMenu();};
     $('mRiver').onclick = () => {g.setMode('river');this.closeMenu();};
     $('mLife').onclick = () => { g.setMode('life'); this.closeMenu(); };
     $('mSurv').onclick = () => { g.setMode('survival'); this.closeMenu(); };

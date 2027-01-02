@@ -11,7 +11,7 @@ export class Voices {
     return this.seed / 4294967296;
   }
   variant(id) { return id+'-'+(this.last[id] = this.last[id] === 1 ? 2 : 1); }
-  contact(species,pan,vol,role) {
+  contact(species,pan,vol,role,delay=0) {
     const a = this.amb;
     if (!a.audible || !a.levels.calls) return;
     const familiar = role === 'friend' || role === 'mother';
@@ -20,18 +20,30 @@ export class Voices {
     const now = a.ctx.currentTime;
     if (now < a.cool.get(key) || (!near && (a.ducked || now < this.priorityUntil))) return;
     if (near) {
-      this.priorityUntil = now + 1.9;
+      this.priorityUntil = Math.max(this.priorityUntil || 0,now + delay + 1.9);
       a.g.tourVoice?.protect();
     }
     // The familiar answer keeps its pitch and identity across the journey.
     const id = familiar ? species+'-3' : this.variant(species);
     a.play(id,'calls',vol * (.73+this.random()*.12),{
-      important:near,key,pan,rate:familiar ? 1 : .975+this.random()*.05,
+      // Leave the second half of the exchange clear for Pip's answer.
+      duration:role==='signal' && species==='cockatoo' && a.g.feather ? .8 : undefined,
+      important:near,key,delay,pan,rate:familiar ? 1 : .975+this.random()*.05,
       gap:familiar ? 1.8 : near ? .56 : 4+this.random()*4,ttl:near ? .8 : .32
     }).then(s=>{if (near && s) this.priorityUntil = Math.max(this.priorityUntil,s.end+.12);});
   }
   screech(pan=0,vol=1,role) { this.contact('cockatoo',pan,vol,role); }
   chatter(pan=0,vol=1,role) { this.contact('fox',pan,vol,role); }
+  pip(pan=0,vol=.8) {
+    // Match the two head dips and the open bill in FeatherFriend.
+    const a=this.amb;
+    if (!a.audible || a.ctx.currentTime < a.cool.get('friend')) return;
+    for (const delay of [.32,.65]) {
+      a.play('crack','effects',vol*.29,{key:'tap'+delay,delay,pan,gap:1.5,offset:.035,duration:.16,
+        rate:delay===.32 ? 1.18 : 1.08,fade:.005,important:true});
+    }
+    this.contact('cockatoo',pan,vol,'friend',.88);
+  }
   kin(pan,volume,young=false) {
     this.contact('fox',pan,volume,young?'signal':'mother');
   }

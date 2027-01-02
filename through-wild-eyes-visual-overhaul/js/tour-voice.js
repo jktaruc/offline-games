@@ -1,7 +1,6 @@
-import { lines, cueNumbers } from './spoken-lines.js?v=753c2b5710';
+import { score } from './river-cue.js?v=37dcc9346c';
+import { lines, cueNumbers } from './spoken-lines.js?v=37dcc9346c';
 const $ = id => document.getElementById(id);
-const score = {'fox-leave':'leave','fox-carry':'discovery','fox-city':'lattice','fox-home':'home',
-  'bird-play':'play','bird-storm':'search','bird-home':'together'};
 const now = () => performance.now()/1000;
 
 export function documentaryLine(tour) {
@@ -114,8 +113,12 @@ export class TourVoice {
       if (step==='scent' || step==='nectar') this.beat('fox-leave');
       if (step==='carry') this.beat('fox-carry');
       if (step==='home') this.beat('fox-city');
-    } else if (g.feather && ['play','storm','reply','home'].includes(g.feather.step)) {
-      this.beat('bird-'+g.feather.step);
+    } else if (g.feather) {
+      const f=g.feather;
+      if (f.step==='play' && f.shared==null) this.beat('bird-play');
+      if (f.step==='shelter') this.beat('bird-storm');
+      if (f.heard && f.confirmed && f.reply>0 && ['answer','reunite'].includes(f.step)) this.beat('bird-reply');
+      if (f.step==='leadHome' && f.invited) this.beat('bird-home');
     }
     if (this.music && g.amb.audible) {
       const id=this.music;
@@ -141,7 +144,7 @@ export class TourVoice {
     // Autostart can sit at the opening perch for longer than the subtitle.
     // Keep that observation eligible until a gesture, a skip or a scene change.
     if (this.current==='bird-play' && !this.utterance) {
-      if (g.feather?.step!=='play' || g.feather.greeting!=null) {
+      if (g.feather?.step!=='play' || g.feather.shared!=null) {
         this.stop();
         return;
       }
@@ -150,7 +153,7 @@ export class TourVoice {
     }
     // The family signal runs on simulation time, including during the reunion shot.
     // Never start a sentence in the gap between a call and its reply.
-    if (!this.said && (g.night?.kin.wait != null || a.ctx?.currentTime < g.voices.priorityUntil)) {
+    if (!this.said && (g.night?.kin.wait != null || g.feather?.pending != null || a.ctx?.currentTime < g.voices.priorityUntil)) {
       this.expires=now()+5;
       return;
     }

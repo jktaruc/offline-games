@@ -1,5 +1,5 @@
-import { random } from './field.js?v=753c2b5710';
-import { texture, leaflet } from './foliage.js?v=753c2b5710';
+import { random } from './field.js?v=37dcc9346c';
+import { texture, leaflet } from './foliage.js?v=37dcc9346c';
 
 // Seamless, fine-scale dry stems and leaf fragments. Modulate the existing
 // soils with this detail instead of replacing the park's terrain blend.
@@ -220,7 +220,12 @@ export function groundLight(T, map, materials, profile, wind) {
           float centre=smoothstep(.23,.79,path);
           vec3 gravel=mix(vec3(.29,.181,.088),vec3(.52,.391,.238),centre)*(.68+.94*stems.g+.21*patchTone);
           diffuseColor.rgb=mix(diffuseColor.rgb,gravel,path*(.33+.33*centre));
-          diffuseColor.rgb*=1.-.29*path*(1.-centre);
+          // Pale worn centres and a seed-strewn shoulder. All the
+          // variation comes from the existing two-channel habitat map.
+          vec3 shoulder=mix(vec3(.14,.125,.059),vec3(.26,.19,.08),wear);
+          diffuseColor.rgb=mix(diffuseColor.rgb,shoulder,verge*(.12+.38*sunGap)*(1.-cover));
+          diffuseColor.rgb*=1.-.25*path*(1.-centre);
+          diffuseColor.rgb+=meadow*wide*(1.-cover)*vec3(.009,.013,.006)*sunGap;
           diffuseColor.rgb*=mix(vec3(1.),vec3(1.04,.78,.67),cover*meadow);
           // Soft cast shade from the habitat map extends beyond the real
           // shadow camera. Reuse the former wide turf sample on High.

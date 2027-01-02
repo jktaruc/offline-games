@@ -7,9 +7,9 @@
 // With time standing still (Free Roam), human activity follows the frozen hour, and storms roll through on a real-time
 // cycle when the weather setting is "Changing".
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { damaged } from './wild-ecosystem.js?v=753c2b5710';
-import { manual, memory, nodeKey } from './wild-memory.js?v=753c2b5710';
-import { Humans } from './humans.js?v=753c2b5710';
+import { damaged } from './wild-ecosystem.js?v=37dcc9346c';
+import { manual, memory, nodeKey } from './wild-memory.js?v=37dcc9346c';
+import { Humans } from './humans.js?v=37dcc9346c';
 
 export const seeded = s => { s = (Math.abs(Math.floor(s)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -87,7 +87,7 @@ export class Ecology {
     const P = this.plan, S = g.save.settings;
     // full: Free Roam and Survival. quiet: stories and Life Story chapters keep their scripted steps fair (no storms,
     // no tree crew, dogs stay on the lead). off: the Flight Lab and the benchmark.
-    const mode = this.mode = g.bench || g.mode === 'lab' ? 'off' : ['story', 'river', 'feather', 'life', 'career', 'daily', 'journey'].includes(g.mode) ? 'quiet' : 'full';   // runs keep their targets fair too
+    const mode = this.mode = g.bench || g.mode === 'lab' ? 'off' : ['story', 'river', 'life', 'career', 'daily', 'journey'].includes(g.mode) ? 'quiet' : 'full';   // runs keep their targets fair too
     if (mode === 'off') { if (this.humans.picnic || this.humans.dogs.length || this.humans.joggers.length || this.humans.crew) this.humans.clear(); this.weather.storm = this.weather.rain = this.weather.gust = 0; this.weather.phase = 'clear'; this.heat = 0; this.threats.length = 0; this.active = {}; this.updateWeatherFx(dt); return; }
     // ---- storm: game-hour window when time flows; a real-time cycle when it stands still
     let storm = 0;
@@ -100,9 +100,9 @@ export class Ecology {
     // its transitions separate so pausing never grants a rain harvest.
     const natural=storm, was=this.naturalStorm??this.weather.storm;
     this.naturalStorm=natural;
+    if(g.feather) storm=g.feather.storm;
     if (mode==='full' && g.pair?.company?.rescue)
       storm=Math.max(natural,g.pair.company.rescue.strength());
-    if (g.feather) storm = Math.max(storm,g.feather.squallLevel || 0);
     const prev = this.weather.storm; this.weather.storm = storm; this.weather.rain = ss(0.35, 0.8, storm); this.weather.gust = storm;
     this.weather.phase = storm < 0.02 ? 'clear' : storm < prev - 1e-4 ? 'clearing' : storm < 0.6 ? 'building' : 'storm';
     if (was >= 0.6 && natural < 0.6 && !this._stripped) { this._stripped = true; const r = this.shiftFlowering(P.bloom + (g.animal.species.id==='flyingfox' && manual(g)?7919:Math.floor(this.t)), 3, 'storm'); g.onWorld?.('stormEnd', r); }
@@ -255,7 +255,7 @@ export class Ecology {
       g.scene.environmentIntensity = L.env * (1 - 0.35 * s); g.scene.fog.density = L.fog * (1 + 2.4 * s); g.scene.fog.color.copy(L.fogc).lerp(this._grey ||= new THREE.Color(0x7f8a94), 0.6 * s).multiplyScalar(1 - 0.25 * s);
       if (at.clouds) at.clouds.material.uniforms.cover.value = 0.46 - 0.34 * s;
     }
-    this.stormSky(g,g.pair?.company?.rescue?s:0,at);
+    this.stormSky(g,g.feather || g.pair?.company?.rescue?s:0,at);
     const R = this.rain, rain = this.weather.rain; R.visible = rain > 0.02; R.material.opacity = 0.5 * rain;
     if (R.visible) {
       const c = g.camera.position, w = g.env.wind, a = R.geometry.attributes.position, drop = 11;
@@ -265,7 +265,7 @@ export class Ecology {
       a.needsUpdate = true;
     }
     g.voices.rain?.(rain);
-    if (s > 0.55 && (this.thunder -= dt) < 0) { this.thunder = 9 + Math.random() * 14; g.voices.thunder?.(0.5 + 0.5 * s); g.hud?.cue('thunder', '[Thunder rumbles]', 20); }   // distant rumble, no flashes
+    if (!g.feather && s > 0.55 && (this.thunder -= dt) < 0) { this.thunder = 9 + Math.random() * 14; g.voices.thunder?.(0.5 + 0.5 * s); g.hud?.cue('thunder', '[Thunder rumbles]', 20); }   // distant rumble, no flashes
   }
   dispose() {
     this.humans.clear();

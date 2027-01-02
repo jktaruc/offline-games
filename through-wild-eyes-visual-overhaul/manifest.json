@@ -1,5 +1,5 @@
 {
- "build": "753c2b5710",
+ "build": "37dcc9346c",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -16,6 +16,7 @@
   "js/dusk.js",
   "js/dynamic.js",
   "js/ecology.js",
+  "js/feather-friend.js",
   "js/film-bats.js",
   "js/film-birds.js",
   "js/film-park.js",
@@ -65,6 +66,7 @@
   "js/possums.js",
   "js/progress.js",
   "js/resources.js",
+  "js/river-cue.js",
   "js/river-light.js",
   "js/riverfront-data.js",
   "js/riverfront.js",
@@ -100,6 +102,7 @@
   "js/sound.js",
   "js/species.js",
   "js/spoken-lines.js",
+  "js/station.js",
   "js/story.js",
   "js/tips.js",
   "js/tour-flock.js",

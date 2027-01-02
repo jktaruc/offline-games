@@ -41,7 +41,7 @@ These [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) excerpts fro
 | bird-wing-1.mp3, bird-wing-2.mp3 | [wings.wav](https://freesound.org/people/Godowan/sounds/240476/) by Godowan and [BIRD.wav](https://freesound.org/people/MootMcnoodles/sounds/426333/) by MootMcnoodles | Short wing flutters |
 | land.mp3, climb.mp3 | [Cunching Bark](https://freesound.org/people/rupertcole/sounds/530270/) by rupertcole. Landing also uses [BIRD.wav](https://freesound.org/people/MootMcnoodles/sounds/426333/) by MootMcnoodles | Bark movement and a wing flutter |
 | preen.mp3 | [RustlingLeaves01.wav](https://freesound.org/people/nickyg11p/sounds/390849/) by nickyg11p | A close rustle |
-| crack.mp3 | [Crunch.mp3](https://freesound.org/people/Pancakebees/sounds/680103/) by Pancakebees | Sunflower seed crunching |
+| crack.mp3 | [Crunch.mp3](https://freesound.org/people/Pancakebees/sounds/680103/) by Pancakebees | Sunflower seed crunching. Pip’s two taps use the first short transient as Foley. |
 | feed.mp3 | [Crunch](https://freesound.org/people/dev9998/sounds/719966/) by dev9998 | A celery bite |
 | drink.mp3 | [Large Dog Drinking.mp3](https://freesound.org/people/mpuffenbarger/sounds/562281/) by mpuffenbarger | Short water-lapping sounds |
 

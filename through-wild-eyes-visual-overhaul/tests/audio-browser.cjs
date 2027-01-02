@@ -158,46 +158,60 @@ async function check() {
   }
 
   if(!direct) {
-    // Use the built-in flight guide between real perches and wait for the
-    // companion's own movement and acknowledgement at each stage.
+    // Share the gumnut and verify the two short Foley taps and the reply.
+    const sounds=await p.evaluate(async()=>{
+      const g=__twe,a=g.amb,play=a.play,events=[];
+      // Inspect the scheduled sources as they start. The first brief tap
+      // may already have ended by the next round trip to the browser.
+      a.play=function(...args) {
+        const result=play.apply(this,args);
+        if(['crack','cockatoo-3'].includes(args[0]))
+          events.push(result.then(v=>v && [v.id,v.end,v.strip.pan?.pan.value]));
+        return result;
+      };
+      try { g.onAction('land');mixTick(); }
+      finally { a.play=play; }
+      return Promise.all(events);
+    });
+    assert.deepEqual(sounds.map(v=>v?.[0]),['crack','crack','cockatoo-3']);
+    assert.ok(sounds[1][1]>sounds[0][1]+.2 && sounds[2][1]>sounds[1][1]);
+    await p.waitForTimeout(850);
+    const answer=await sample();
+    assert.ok(answer.left>.0001 && answer.right>.0001);
+    console.log('Pip reply',sounds,answer.left,answer.right);
+    // Fly the seven objectives using HUD guidance and the actual animal
+    // motor. Pause at story beats so the Web Audio clock can catch up.
     const stage=async id=>{
       const result=await p.evaluate(id=>{
         const g=__twe,f=g.feather;
-        const until=fn=>{
-          for(let n=0;n<1750&&!fn();n++)g.step(1);
-          if(!fn())throw Error('At '+f.step+' during '+id+' '+f.hint());
-        };
-        const fly=()=>{
-          g.onAction('primary-down');
-          until(()=>f.landing());
-          g.onAction('land');
-          until(()=>g.animal.state==='perch');
-        };
-        if (id==='storm') {
-          g.onAction('call');
-          until(()=>f.step==='explore');
-          g.onAction('autopilot');
-          fly();
-        } else if (id==='reply') {
-          g.onAction('sense');
-          g.step(5);
-          g.onAction('call');
-          until(()=>f.step==='reply');
-        } else if (id==='home') {
-          fly();
-          until(()=>f.together());
-          g.step(112);
-          g.onAction('call');
-          until(()=>f.step==='home');
-        } else {
-          fly();
-          until(()=>!g.feather);
-          return g.rec().story.lostFeather?.done && !g.rec().wild.lostFeather ? 'saved':'lost';
-        }
-        mixTick();
-        return f.step;
+        const read=g.input.read;
+        try {
+          for(let n=0;n<9600;n++) {
+            if(id==='storm' && f.step==='shelter' ||
+               id==='reply' && f.confirmed && f.heard && f.reply>0 ||
+               id==='home' && f.step==='leadHome' && f.invited ||
+               id==='saved' && f.ending!==null) {
+              mixTick();
+              if(id==='saved') {
+                const saved=g.rec().story.lostFeather;
+                return saved?.done && saved.wins===1 && !g.rec().wild.lostFeather ? id : 'lost';
+              }
+              return g.tourVoice.current;
+            }
+            const p=f.point(),label=p?f.course(p).label:'',hint=f.hint();
+            const I={x:/Right /.test(label)?1:/Left /.test(label)?-1:0,
+              y:label.includes('Climb')?1:label.includes('Descend')?-1:0,flap:label.includes('Climb')};
+            g.input.read=()=>({...read.call(g.input),...I});
+            if(hint.startsWith('Share')||hint.startsWith('Tap Perch'))g.onAction('land');
+            else if(hint.startsWith('Lead')||hint.startsWith('Tap Call'))g.onAction('call');
+            else if(hint.startsWith('Tap Look'))g.onAction('sense');
+            else if(hint.startsWith('Hold Take off')){g.onAction('primary-down');I.flap=true;}
+            g.step(1);
+          }
+          throw Error('At '+f.step+' during '+id+' '+f.hint());
+        } finally { g.input.read=read; }
       },id);
-      assert.equal(result,id);
+      assert.equal(result,id==='saved'?id:'bird-'+id);
       if (id==='saved') return;
       await p.waitForFunction(id=>__twe.tourVoice.utterance?.id==='bird-'+id,id,{polling:80,timeout:14000});
       const v=await sample();
@@ -266,6 +280,12 @@ async function check() {
   await p.evaluate(()=>{const g=__twe,a=g.amb;window.meter=a.ctx.createAnalyser();a.output.connect(meter);g.tourVoice.update();g.natureSound.update(g.animal.pos,6);});
   await wait(()=>{const v=new Float32Array(2048);meter.getFloatTimeDomainData(v);return Math.max(...v)>.001;},12000);
   console.log('offline',cached,await p.evaluate(()=>[__twe.mode,[...__twe.amb.live].map(s=>s.id)]),saved);
+  // Run a second, continuous night flight from the offline park. The
+  // existing pilot steers with Guide, takes off, feeds and hangs on its own.
+  if (process.env.TWE_CONTINUOUS) {
+    const pilot=fs.readFileSync(require.resolve('../../tests/through-wild-eyes-visual-overhaul/browser/showcase.js'),'utf8');
+    console.log('offline guided flight',await p.evaluate('('+pilot+'\n)("river")'));
+  }
   assert.deepEqual(errors,[]);
   console.log('PASS',engine);
  }finally{await b.close();}

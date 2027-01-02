@@ -1,119 +1,85 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture} from '../../tests/through-wild-eyes-visual-overhaul/wild-fixture.mjs';
-import {portrait} from '../js/portrait.js';
-import {startLostFeather} from '../js/lost-feather.js';
+import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+import { fixture } from '../../tests/through-wild-eyes-visual-overhaul/wild-fixture.mjs';
+import { CameraRig } from '../js/camera.js';
+import { portrait } from '../js/portrait.js';
+import { LostFeather, validFeather } from '../js/lost-feather.js';
+import { capture } from '../js/wild-checkpoint.js';
+import { wildRecord } from '../js/wild-goals.js';
 
-function visit(preset='low', progress) {
-  const g=fixture('cockatoo',preset);
-  g.animal.model=portrait(g.scene,g.animal.species,null);
-  const calls=[];
-  const firstDay={v:1,chapter:'firstDay',step:'look'};
-  g.rec().wild={story:firstDay,lostFeather:progress};
-  g.mode='feather';
-  g.rig={set(mode){this.mode=mode;},chase:0,yawOff:0};
-  g.hud.tipClose=g.hud.showMarks=g.mark=()=>{};
-  g.voices.screech=(pan,gain,id)=>calls.push({pan,gain,id,t:g.t});
-  g.eco.forced={storm:.23};
-  const f=startLostFeather(g);
-  const a=g.animal;
-  const tick=(n=1)=>{
-    for(let i=0;i<n;i++){
-      const input={x:0,y:0,flap:false};
-      g.t+=1/30;
-      f.drive(1/30,input);
-      a.update(1/30,input,{assist:true});
-      g.story.update(1/30);
-    }
-  };
-  const until=check=>{
-    for(let i=0;i<1800 && !check();i++) tick();
-    assert.ok(check(),JSON.stringify({step:f.step,player:a.state,friend:f.friend.a.state,
-      distance:f.friend.pos.distanceTo(a.pos),hint:f.hint()}));
-  };
-  const flyTo=site=>{
-    assert.ok(a.act('takeoff'));
-    until(()=>f.landing()===site);
-    assert.ok(a.act('perchAt',{site}));
-    until(()=>a.state==='perch');
-  };
-  return {g,f,a,tick,calls,firstDay,until,flyTo};
+function start(quality='low',cp) {
+  const g=fixture('cockatoo',quality);
+  g.mode='story'; g.presetName=quality;
+  g.camera=new T.PerspectiveCamera(58,1.6,.02,700);
+  g.rig=new CameraRig(g.camera,g.env);
+  g.hud.tipClose=g.hud.showMarks=g.voices.leaves=g.voices.pip=g.voices.screech=()=>{};
+  g.eco.sheltered=()=>true;
+  g.animal.model=portrait(g.scene,g.animal.species);
+  wildRecord(g).story={chapter:'firstDay',flags:{held:true}};
+  if(cp)wildRecord(g).lostFeather=cp;
+  globalThis.document={body:{classList:{add(){},remove(){}}},getElementById(){return {classList:{add(){},remove(){}},focus(){}}}};
+  g.feather=new LostFeather(g,false);
+  g.animal.setMods(g.stageMods);
+  return g;
 }
 
-for (const preset of ['low','high']) test(preset+' · Cloud answers after a real separation and follows the player home',()=>{
-  const {g,f,a,tick,calls,firstDay,until,flyTo}=visit(preset);
-  assert.equal(g.story.def.id,'lostFeather');
-  assert.equal(f.step,'play');
-  assert.notEqual(a.site.id,f.friend.a.site.id);
-  f.call();f.call();tick(30);
-  assert.equal(calls.length,1);
-  assert.ok(f.twig.visible);
-  until(()=>f.step==='explore');
-  assert.equal(calls[1].id,'friend');
-  assert.ok(calls[1].t-calls[0].t>=1.1);
-  f.toggle();
-  flyTo(f.cover[0]);
-  assert.equal(f.step,'storm');
-  assert.ok(f.feather.visible);
-  assert.ok(f.separated);
-  g.wildSenseT=g.t;
-  tick(2);
-  assert.ok(f.clue);
-  assert.equal(f.step,'storm','the clue does not confirm recognition');
-  f.call();
-  tick(25);
-  assert.equal(f.step,'storm','allow the player call to finish');
-  until(()=>f.step==='reply');
-  assert.equal(calls.at(-1).id,'friend');
-  assert.ok(Math.abs(calls.at(-1).pan)>.03);
-  assert.ok(calls.at(-1).gain<calls[1].gain);
-  assert.equal(g.rec().wild.lostFeather.step,'reply');
-  flyTo(f.lost[0]);
-  until(()=>f.together());
-  tick(120);
-  assert.equal(f.step,'reply','landing alone does not count as greeting');
-  f.call();
-  until(()=>f.step==='home');
-  flyTo(f.home[0]);
-  until(()=>g.story.done);
-  assert.equal(f.friend.a.site.id,f.home[1].id);
-  assert.equal(a.site.id,f.home[0].id);
-  assert.equal(g.rec().wild.story,firstDay);
-  f.dispose();
-  assert.equal(g.eco.forced.storm,.23);
-  assert.ok(!f.friend.a.model.root.parent && !f.feather.parent);
-});
-
-test('A restored story needs a fresh greeting and preserves other saves on replay',()=>{
-  const {g,f,calls,firstDay}=visit('low',{version:1,step:'reply',friend:'Cloud',lost:'missing'});
-  assert.equal(f.step,'reply');
-  assert.ok(!f.together());
-  f.call();
-  f.dispose();
-  const replay=startLostFeather(g);
-  assert.equal(replay.friend,f.friend);
-  assert.equal(replay.step,'reply');
-  assert.equal(g.rec().wild.story,firstDay);
-  for(let i=0;i<90;i++) {
-    g.t+=1/30;
-    replay.drive(1/30,{x:0,y:0});
-    g.story.update(1/30);
+// Steer using only the same bearing and climb cues shown by the HUD.
+// This fixture exercises the motors at 30 Hz, not wall-clock performance.
+for(const [quality,share,far] of [['low',true,false],['high',false,true]])test(quality+' · real motor flight, delayed reply, shared perch, two birds safely home',()=>{
+  const g=start(quality),f=g.feather,a=g.animal,dt=1/30;
+  const order=[], trees=[], actor=f.actor;
+  let r,changed=false,peak=0;
+  for(let i=0;i<30*330 && !r;i++){
+    if(order.at(-1)!==f.step) {order.push(f.step);f.save();capture(g);assert.ok(validFeather(wildRecord(g).lostFeather));}
+    const p=f.point(), label=p?f.course(p).label:'', hint=f.hint();
+    const I={x:/Right /.test(label)?1:/Left /.test(label)?-1:0,
+      y:label.includes('Climb')?1:label.includes('Descend')?-1:0,flap:label.includes('Climb')};
+    if(hint.startsWith('Share'))f.action(share?'land':'call');
+    else if(hint.startsWith('Lead') || hint.startsWith('Tap Call'))f.action('call');
+    else if(hint.startsWith('Tap Look'))f.action('sense');
+    else if(hint.startsWith('Tap Perch')){trees.push(f.landing().tree);f.action('land');}
+    else if(hint.startsWith('Hold Take off')){if(!f.action('primary-down'))a.act('takeoff');I.flap=true;}
+    if(f.step==='shelter' && far && a.state==='fly' && !changed){changed=true;f.action('sense');}
+    g.t+=dt;
+    a.update(dt,I,{assist:true});a.animate(dt,false);a.events.length=0;
+    f.update(dt);peak=Math.max(peak,f.storm);
+    r=g.story.update(dt)==='done';
   }
-  assert.equal(calls.length,1,'the interrupted answer cannot leak into a new visit');
-  assert.equal(replay.step,'reply');
-  replay.dispose();
+  assert.ok(r,JSON.stringify([order,f.step,f.hint(),a.state,f.timer,actor.actor.state,f.paired,trees]));
+  assert.deepEqual(order,['play','explore','shelter','feather','answer','reunite','leadHome']);
+  assert.equal(f.far,far);assert.equal(f.shared,share);
+  assert.ok(f.looked && f.heard && f.greeted && f.confirmed && f.invited);
+  assert.ok(actor.settled && actor.paired && f.on(f.home));assert.ok(peak>.6);
+  assert.equal(trees.length,3);
+  f.finish();f.dispose();
+  assert.equal(wildRecord(g).lostFeather,undefined);
+  assert.deepEqual(wildRecord(g).story,{chapter:'firstDay',flags:{held:true}});
+});
+test('Checkpoints are story-local and reject stale greetings, tree IDs and another partner',()=>{
+  const g=start(),f=g.feather; f.save();
+  const cp=wildRecord(g).lostFeather;
+  assert.ok(validFeather(cp));
+  for(const x of [{partner:'old'},{v:2},{owner:'flyingfox'},{trees:[1,2]},{step:'leadHome',shared:true}])
+    assert.equal(!!validFeather({...cp,...x}),false);
+  const again=start('high',{...cp,step:'feather',shared:false,far:true});
+  assert.equal(again.feather.step,'feather');assert.ok(again.feather.on(again.feather.alternate));
+  assert.equal(again.feather.reply,0);assert.equal(again.feather.heard,false);
+  const old=again.feather.home;
+  again.eco.closed.add(old.tree);again.feather.update(1/30);
+  assert.notEqual(again.feather.home.tree,old.tree);
+  again.feather.dispose();f.dispose();
 });
 
-test('Steering cancels the guide. Leaving midway through the twig game resets the greeting.',()=>{
-  const {g,f,a,tick}=visit();
-  f.toggle();f.drive(1/30,{x:.4,y:0});
-  assert.equal(f.assist,false);
-  f.call();
-  tick(10);
-  a.act('takeoff');
-  tick(90);
-  assert.equal(f.step,'play');
-  assert.ok(!f.twig.visible);
-  assert.ok(!g.rec().wild.lostFeather);
-  f.dispose();
+test('Existing Cloud checkpoint migrates without overwriting First Day',()=>{
+  for(const [before,after] of Object.entries({explore:'explore',storm:'feather',reply:'answer',home:'leadHome'})){
+    const g=start('low',{version:1,friend:'Cloud',step:before,high:true,clue:true});
+    const f=g.feather;
+    assert.equal(f.step,after);
+    assert.equal(f.reply,0);
+    f.save();
+    assert.ok(validFeather(wildRecord(g).lostFeather));
+    assert.deepEqual(wildRecord(g).story,{chapter:'firstDay',flags:{held:true}});
+    f.dispose();
+  }
 });

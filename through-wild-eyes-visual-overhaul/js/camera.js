@@ -183,8 +183,9 @@ export class CameraRig {
     // Phase 9: after landing or taking off, ease the framing for 0.7 s instead of jumping to the new distance, height and heading
     if (this.wasRest !== undefined && resting !== this.wasRest && this.pos) this.easeT = 0.7; this.wasRest = resting; this.easeT = Math.max(0, (this.easeT || 0) - dt); const easing = this.easeT > 0;
     let fovT = this.mode === 'first' ? sp.fov + firstPerson[a.species.id][0] : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' && !this.reduced ? Math.min(10, a.speed * 0.5) : 0);
-    const pairShot=a.nightPair && this.mode==='third' && !this.reduced && !this.manualView &&
+    const pairShot=(a.featherPair||a.nightPair) && this.mode==='third' && !this.reduced && !this.manualView &&
       !I.looking && !I.lookX && !I.lookY && this.zoom===1;
+    if(a.inspectFeather && this.mode==='third' && !this.reduced && !this.manualView && this.zoom===1)fovT=cam.aspect<1?48:31;
     if(pairShot) fovT=(cam.aspect<1?60:38)+14*(a.nightPull||0);
     if(this.gallery)fovT+=this.gallery*Math.max(0,(cam.aspect<1?85:76)-fovT);
     if (this.nectarView > .001) {
@@ -238,7 +239,10 @@ export class CameraRig {
         (this.sharePoint ||= new V()).copy(target);
         this.familySpan=target.familySpan||0;
       }
-      this.sharing=THREE.MathUtils.damp(this.sharing||0,target ? 1 : 0,target ? 6 : 3,dt);
+      // Begin on the two perches. Easing from behind one bird would
+      // hide Pip during the invitation and swing through the branch.
+      this.sharing=!this.pos && a.featherPair && target ? 1 :
+        THREE.MathUtils.damp(this.sharing||0,target ? 1 : 0,target ? 6 : 3,dt);
       if (this.sharePoint && this.sharing>.001) {
         const point=this.sharePoint;
         const x=point.x-a.pos.x, z=point.z-a.pos.z;
@@ -272,6 +276,10 @@ export class CameraRig {
       this.visitAngle=(axis<0?-1:1)*Math.max(0,(pairShot?1.26:.78)-Math.abs(axis));
     } else if (!checkPerch || !this.sharing || a.familyView) this.visitAngle=0;
     if(this.visitAngle)yaw-=this.visitAngle*this.sharing;
+    if(pairShot && a.featherPair && this.sharing){
+      const offset=a.yaw+Math.PI-yaw;
+      yaw+=Math.atan2(Math.sin(offset),Math.cos(offset))*this.sharing;
+    }
     if (this.mode !== 'first' || this.lastEye !== a) this.eyeOffset = null;
     this.lastEye=a;
     if (this.mode === 'first') {

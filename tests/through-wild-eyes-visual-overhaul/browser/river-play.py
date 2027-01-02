@@ -49,6 +49,9 @@ def main():
     parser.add_argument('--skip', action='store_true', help='Skip the ending through its visible button.')
     parser.add_argument('--replay', action='store_true', help='Replay after the result and verify the opening objective.')
     parser.add_argument('--video', action='store_true', help='Record the full wall-clock session.')
+    parser.add_argument('--feather', action='store_true', help='Play The Lost Feather.')
+    parser.add_argument('--keep', action='store_true', help='Choose the twig response in The Lost Feather.')
+    parser.add_argument('--far', action='store_true', help='Select the alternate shelter with Look.')
     args = parser.parse_args()
     args.evidence.mkdir(parents=True, exist_ok=False)
     driver = Path(playwright.__file__).parent / 'driver'
@@ -57,7 +60,8 @@ def main():
         Thread(target=server.serve_forever, daemon=True).start()
         url = f'http://127.0.0.1:{server.server_port}/through-wild-eyes-visual-overhaul/?q={args.quality}'
         if args.direct:
-            url += '&mode=river&species=flyingfox&autostart=1'
+            url += ('&mode=story&species=cockatoo&adventure=lostFeather&autostart=1' if args.feather
+                    else '&mode=river&species=flyingfox&autostart=1')
         try:
             subprocess.run([node, Path(__file__).with_name('story-pilot.cjs'), driver / 'package',
                             url, json.dumps(vars(args), default=str)], check=True)

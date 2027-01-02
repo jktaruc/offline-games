@@ -1,7 +1,7 @@
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from '../models/painted-flying-fox.js?v=753c2b5710';
+import { flyingFox } from '../models/painted-flying-fox.js?v=37dcc9346c';
 
-import { branchSampler } from './bark.js?v=753c2b5710';
+import { branchSampler } from './bark.js?v=37dcc9346c';
 
 // Use an index per camp, never shared between quality levels. Two nearby
 // perch indices can describe the same wood, even on different branches.
@@ -121,11 +121,12 @@ export function roostDetail(scene, far, count, budget) {
   // Temporary story actors occupy real places in the colony. Exclude their
   // neighbours and the sleepers that have taken wing from both draw lists.
   // The unmodified rest matrices and ambient simulation remain authoritative.
-  let reserved;
+  let reserved, cached = false;
   function sleeper(i, point) {
     return point.fromArray(rest, i * 16 + 12);
   }
   function reserve(grips, departing) {
+    cached = false;
     reserved = null;
     if (grips || departing) {
       reserved = new Uint8Array(count);
@@ -143,6 +144,7 @@ export function roostDetail(scene, far, count, budget) {
     scene.userData.coat.uniforms.colonyTime.value = time;
     near.visible = far.visible;
     if (!far.visible || (active === previous && last.distanceToSquared(focus) < 0.16)) return;
+    cached = false;
     previous = active;
     last.copy(focus);
     eligible.length = 0;
@@ -165,7 +167,10 @@ export function roostDetail(scene, far, count, budget) {
   const shown = new Uint8Array(count);
   let lastCount = -1;
   const selected = new Uint8Array(count), blocked = new Uint8Array(count);
-  const eye = new T.Vector3();
+  const eye = new T.Vector3(), lastFocus = new T.Vector3();
+  const view = new T.Matrix4(), projection = new T.Matrix4();
+  const inShot = new Uint8Array(count);
+  let portrait = false;
   // Keep ambient sleepers out of the immediate foreground on departure
   // from camp. Hysteresis avoids flicker when the chase camera sways.
   // Only skip their draw. The branch and live actors stay in the shot.
@@ -184,6 +189,15 @@ export function roostDetail(scene, far, count, budget) {
       // Centred at the toes, with room for 1.15x scale and swaying.
       bounds = new T.Sphere(new T.Vector3(), .8);
     }
+    // The shader still animates every sleeper. Their padded bounds and
+    // LOD selection remain valid until a cut, focus or membership change.
+    if (cached && portrait === !!shotFocus && (!shotFocus || lastFocus.equals(shotFocus)) &&
+        view.equals(camera.matrixWorldInverse) && projection.equals(camera.projectionMatrix)) return;
+    cached = true;
+    portrait = !!shotFocus;
+    if (portrait) lastFocus.copy(shotFocus);
+    view.copy(camera.matrixWorldInverse);
+    projection.copy(camera.projectionMatrix);
     eye.setFromMatrixPosition(camera.matrixWorld);
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     if(!shotFocus)return pack();
@@ -192,18 +206,20 @@ export function roostDetail(scene, far, count, budget) {
     eligible.length=0;
     selected.fill(0);
     for(let i=0;i<previous;i++){
-      if (reserved?.[i] || !visible(i)) continue;
+      inShot[i] = !reserved?.[i] && visible(i);
+      if (!inShot[i]) continue;
       distances[i]=bounds.center.distanceToSquared(shotFocus);
       if(distances[i]<144)eligible.push(i);
     }
     eligible.sort((a,b)=>distances[a]-distances[b]);
     for(let i=0;i<Math.min(budget,eligible.length);i++)selected[eligible[i]]=1;
-    pack(selected);
+    pack(selected,inShot);
   }
-  function pack(detail=marked) {
+  function pack(detail=marked,visibility) {
     let changed = lastCount !== previous;
     for (let i = 0; i < previous; i++) {
-      const batch = reserved?.[i] || frustum && !visible(i) ? 0 : detail[i] + 1;
+      const keep = visibility ? visibility[i] : !reserved?.[i] && (!frustum || visible(i));
+      const batch = keep ? detail[i] + 1 : 0;
       if (batch !== shown[i]) { shown[i] = batch; changed = true; }
     }
     if (!changed) return;
