@@ -16,7 +16,7 @@ The camera settles into the regular chase view after six simulation seconds or o
 
 ## Layout and rendering
 
-The road boundary runs from the junction with O'Connell Street through Church Street to the eastern edge. Flight assistance steers back towards the park, and movement is constrained to the playable side even without assistance. The western park, camp and route to the river remain accessible. The far verge and haze are scenery. The overview and accessible 2D flight use the same outlines and boundary.
+The playable boundary follows the park-side kerb, 8.55 m south of the centre line. The road runs from the junction with O'Connell Street through Church Street to the eastern edge. Flight assistance steers back towards the park, and movement is constrained to the playable side even without assistance. The western park, camp and route to the river remain accessible. The far verge and haze are scenery. The overview and accessible 2D flight use the same outlines and boundary.
 
 The field stays open in the collision model. The roof, stand tiers, crossbars, cathedral tower and other buildings have their own solid volumes. A cell index narrows elevation queries while preserving the original roof numbers. The stadium deck sits above the highest terrain sample to avoid cutting into the shared ground mesh.
 

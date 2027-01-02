@@ -50,3 +50,9 @@ The geometry test pauses the opening scene. The worker upgrade test checks remov
 ## Before exhibition
 
 Run both stories, both documentaries, audio, muted play, large type, handedness, controller release, restart, power loss and offline recovery on the intended station. Rehearse 30 handoffs over two hours. Record real frame times, stalls, memory and sound before and after. Check the iPad mini 4 separately. Try ten cold and warm launches per station including a network disconnect. Note time to first sound, first controllable frame and the slowest handoff. Confirm Mum and Pip are identifiable in the room and with sound off. Check the view at standing and seated heights and scan the QR from visitor distance. Invite ten consenting first-time visitors per story, counting each person only on their first story. Keep results anonymous. Track first action within ten seconds, unassisted completion (at least eight per ten for each story), help, abandonment and handoff. Keep personal records and private QA media out of the published game.
+
+## Personal menu check
+
+The ordinary launch puts the two adventures first. Free Roam and Guided Tour choose what happens when the visitor selects a species below them. The adventure cards always start their named story. In the pause menu, check that **More modes** contains the other nine choices and that the selected flight is the only one marked. Returning to an active adventure should leave its progress intact. Try the station separately with a personal tab open.
+
+Run `node tests/through-wild-eyes-visual-overhaul/browser/powerhouse-menu.cjs` with TWE_URL pointing to the local packaged game. This uses touch events with the real engine and samples individual rendered frames. Set TWE_SHOTS to an existing folder to inspect both openings.

@@ -1,5 +1,5 @@
-import { random, SPECIES } from './field.js?v=074d5472e3';
-import { gust } from './grass.js?v=074d5472e3';
+import { random, SPECIES } from './field.js?v=e11ea1f38f';
+import { gust } from './grass.js?v=e11ea1f38f';
 
 // Authored botanical silhouettes. Canvas art and mip levels are created once.
 export function texture(T, size, paint) {
@@ -302,6 +302,7 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
   // Height from the contact point to the body, and radius of the
   // unobstructed view. CameraRig enables this only for the two flyers.
   wind.barkView = { value: new T.Vector2() };
+  wind.pairView = { value: new T.Vector4(0,0,0,0) };
   const bark = texture(T, profile.card, grain);
   bark.wrapS = bark.wrapT = T.RepeatWrapping;
   const owned = [bark],
@@ -482,11 +483,12 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
           // as well as on presets with a directional shadow map.
           shader.uniforms.rvBark = { value: bark };
           shader.uniforms.rvBarkView = wind.barkView;
+          shader.uniforms.rvPair = wind.pairView;
           shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nvarying vec3 vWood, vGrip;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\n vWood=position; vGrip=(instanceMatrix*vec4(position,1.)).xyz-rvContact.xyz;');
           shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', '#include <common>\nuniform sampler2D rvBark; uniform vec2 rvBarkView; uniform vec4 rvContact; varying vec3 vWood, vGrip;')
+            .replace('#include <common>', '#include <common>\nuniform sampler2D rvBark; uniform vec2 rvBarkView; uniform vec4 rvContact, rvPair; varying vec3 vWood, vGrip;')
             .replace(
               '#include <map_fragment>',
               `#include <map_fragment>
@@ -494,8 +496,10 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
             // lens. Protect the grip and dither the rim in screen space
             // so that a paused view is stable, including in tour replays.
             float woodDist2=dot(vGrip,vGrip);
-            if(rvBarkView.y>0. && woodDist2>.0169){
+            bool paired=rvPair.w>0.;
+            if(rvBarkView.y>0. && (paired || woodDist2>.0169)){
               vec3 body=vec3(0.,rvBarkView.x,0.);
+              if(paired) body+=rvPair.xyz;
               vec3 axis=cameraPosition-rvContact.xyz-body;
               vec3 offset=vGrip-body;
               float d2=max(.0001,dot(axis,axis));
@@ -505,7 +509,8 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
                 // screen out of a branch close to the camera.
                 float radius=rvBarkView.y*(1.-t);
                 vec3 delta=mat3(viewMatrix)*(offset-axis*t);
-                if(rvBarkView.x<-.1) delta.x*=1.65;
+                if(paired) delta.x*=.31/(.31+rvPair.w);
+                else if(rvBarkView.x<-.1) delta.x*=1.65;
                 float edge=1.-smoothstep(radius*.7,radius*1.25,length(delta));
                 // Keep the perch below the toes (or above the claws)
                 // intact even if the camera looks down the bough.
@@ -514,6 +519,14 @@ export function prepareCanopy(T, trees, profile, wind, branchMotion) {
                   edge*=smoothstep(-.01,.06,sign(rvBarkView.x)*above);
                 }
                 float fade=edge*smoothstep(.0169,.0529,woodDist2)*smoothstep(.065,.21,t*sqrt(d2));
+                if(paired) {
+                  // A twig can run just in front of the offered nut, well
+                  // inside the ordinary 23 cm grip protection. Retain the
+                  // actual wood immediately around each foot instead.
+                  vec3 other=vGrip-2.*rvPair.xyz;
+                  float foot=min(woodDist2,dot(other,other));
+                  fade=edge*smoothstep(.0025,.01,foot)*smoothstep(.024,.085,t*sqrt(d2));
+                }
                 float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
                 if(noise<fade) discard;
               }

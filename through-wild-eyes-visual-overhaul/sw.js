@@ -17,7 +17,7 @@ async function install() {
   ];
   const cache = await caches.open(CACHE);
   for (let i = 0; i < files.length; i += 5) {
-    await cache.addAll(files.slice(i, i + 5).map((p) => new Request(p, { cache: 'reload' })));
+    await cache.addAll(files.slice(i, i + 5).map((p) => new Request(p, { cache: 'reload', priority: 'low' })));
   }
   const page = await cache.match('index.html');
   if (!(await page.text()).includes("var BUILD='" + BUILD + "'")) throw Error('Mixed update');

@@ -1,7 +1,7 @@
-import { Story } from './story.js?v=074d5472e3';
-import { Dusk } from './dusk.js?v=074d5472e3';
-import { wildRecord, homeKey, closed, distance } from './wild-goals.js?v=074d5472e3';
-import { FeatherFriend, friendGrip } from './feather-friend.js?v=074d5472e3';
+import { Story } from './story.js?v=e11ea1f38f';
+import { Dusk } from './dusk.js?v=e11ea1f38f';
+import { wildRecord, homeKey, closed, distance } from './wild-goals.js?v=e11ea1f38f';
+import { FeatherFriend, friendGrip } from './feather-friend.js?v=e11ea1f38f';
 
 const steps=['play','explore','shelter','feather','answer','reunite','leadHome'];
 const titles=['Play with Pip','Fly together','Out of the rain','A pale feather','Two taps','Side by side','Lead Pip home'];
@@ -108,7 +108,7 @@ export class LostFeather {
     switch(this.step) {
       case 'play': case 'leadHome':return this.home;
       case 'shelter':return this.far?this.alternate:this.shelter;
-      case 'feather':return this.looked?this.friend:this.refuge;
+      case 'feather':return this.on(this.friend)?'Pip is here! Call and listen for two taps.':this.looked?this.friend:this.refuge;
       case 'answer':case 'reunite':return this.friend;
       default:return null;
     }
@@ -306,10 +306,10 @@ export class LostFeather {
   objective(){
     switch(this.step){
       case 'play':return this.shared===null?'Two taps. Pip tilts his head. Share the gumnut or keep it?':'Watch Pip answer with two taps.';
-      case 'explore':return 'Fly together to the river. Skim low or climb over the trees.';
+      case 'explore':return 'Fly with Pip to the river. Guide can help you steer.';
       case 'shelter':return this.far?'Pip vanished! Try the farther shelter.':'Pip vanished! Perch here or Look for the next shelter.';
-      case 'feather':return this.looked?'A pale feather points across the river.':'Something pale in the bark. Look, or find Pip by sight.';
-      case 'answer':return this.heard?'Two taps. That’s Pip!':'Call and watch for two taps and a raised crest.';
+      case 'feather':return this.on(this.friend)?'Pip is here! Call and listen for two taps.':this.looked?'A pale feather points across the river.':'Something pale in the bark. Look, or find Pip by sight.';
+      case 'answer':return this.heard?'Two taps. That’s Pip!':this.pending?'Listen for two taps.':'Call and watch for two taps and a raised crest.';
       case 'reunite':return !this.on(this.friend)?'Follow the reply. Perch beside Pip.':
         !this.actor.paired?'Wait for Pip to settle beside you.':
         this.timer?'Pip lifts his crest. Watch for two taps.':'Two taps again. Answer Pip.';
@@ -321,8 +321,11 @@ export class LostFeather {
     const a=this.g.animal,s=this.step;
     if(a.state==='approach')return 'Reaching for the branch…';
     if(s==='play' && this.on(this.home))return this.shared===null?'Share (E) or Keep (R)':'';
+    // A player can spot and reach Pip without inspecting the feather.
+    // At his tree, answer him instead of sending the player back upriver.
+    if(s==='feather' && this.on(this.friend))return this.pending || this.heard?'':'Tap Call or press R';
     if(s==='feather' && this.on(this.refuge))return this.looked?'':'Tap Look or press F';
-    if(s==='answer')return this.heard?'':'Tap Call or press R';
+    if(s==='answer')return this.pending || this.heard?'':'Tap Call or press R';
     if(s==='reunite' && this.on(this.friend))return this.timer||!this.actor.paired?'':'Tap Call or press R';
     if(s==='leadHome' && !this.invited)return 'Lead home or press R';
     if(s==='leadHome' && this.on(this.home))return '';

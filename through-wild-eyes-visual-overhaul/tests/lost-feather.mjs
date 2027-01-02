@@ -183,3 +183,23 @@ for(const [quality,far,aspect] of [['low',false,1.6],['high',true,.56]])test(
     assert.equal(a.featherBearing,null);
     f.dispose();
   });
+
+test('Finding Pip by sight gives the correct next action without repeating the call',()=>{
+  const g=start(), f=g.feather;
+  g.story.i=3;
+  g.story.begin();
+  g.animal.placeOnSite(f.friend);
+  assert.match(f.hint(),/^Tap Call/);
+  f.action('call');
+  assert.ok(f.pending);
+  assert.equal(f.hint(),'');
+  for(let i=0;i<30;i++){
+    g.t+=1/30;
+    f.update(1/30);
+    g.story.update(1/30);
+  }
+  assert.equal(f.step,'answer');
+  assert.equal(f.confirmed,true);
+  assert.ok(!f.looked && f.heard);
+  assert.equal(f.hint(),'');
+});

@@ -1,9 +1,9 @@
-import {mealPose} from './ronin-wildlife/family-motion.js?v=074d5472e3';
-import {socialFrame} from './ronin-wildlife/social-motion.js?v=074d5472e3';
-import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=074d5472e3';
-import { observer } from './ronin-wildlife/stance.js?v=074d5472e3';
-import { footSupport } from './ronin-wildlife/contact.js?v=074d5472e3';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=074d5472e3';
+import {mealPose} from './ronin-wildlife/family-motion.js?v=e11ea1f38f';
+import {socialFrame} from './ronin-wildlife/social-motion.js?v=e11ea1f38f';
+import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=e11ea1f38f';
+import { observer } from './ronin-wildlife/stance.js?v=e11ea1f38f';
+import { footSupport } from './ronin-wildlife/contact.js?v=e11ea1f38f';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=e11ea1f38f';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -16,7 +16,7 @@ import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=074d5472e
 //   SwimMotor     paddling on the water surface with momentum (duck); walking out up a low bank; dabbling in place
 //   PounceMotor   a kookaburra's drop from a perch on to prey on the ground, steerable on the way down
 // Frame: x east, z south, y up; forward = (−sin yaw, −cos yaw).
-import {clearance} from './north-edge.js?v=074d5472e3';
+import {clearance} from './north-edge.js?v=e11ea1f38f';
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 const V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -29,6 +29,7 @@ export { TREE_H, CROWN_R };
 export class FlightMotor {
   constructor(cfg, id) {
     this.c = cfg;
+    this.deflectUntil = -Infinity;
     this.wing = id === 'cockatoo' || id === 'flyingfox' ? new Wingbeat(id) : null;
   }
   update(a, dt, I, env, o) {
@@ -59,6 +60,13 @@ export class FlightMotor {
       a.yaw += (a.roll / F.bank) * F.turn * Math.sqrt(clamp(a.speed / F.cruise, 0.35, 1.4)) * dt;
       a.pitch += (clamp(Math.atan2(a.vy, Math.max(1, a.speed)) * 0.85, -0.8, 0.6) + (stalled ? -0.3 : 0) - a.pitch) * damp(6, dt);
     }
+    // Continue the bank away from a wall over several frames rather than
+    // rotating the animal and chase view through 108 degrees in one tick.
+    if (a.t < this.deflectUntil) {
+      const delta = wrap(this.exitYaw - a.yaw);
+      a.yaw += clamp(delta, -5 * dt, 5 * dt);
+      a.roll += (clamp(delta, -.65, .65) * F.bank - a.roll) * damp(7, dt);
+    }
     // move (wind drifts the animal a little)
     const f = fwd(a.yaw, a._f || (a._f = new V())), prev = a._prev || (a._prev = new V()); prev.copy(a.pos);
     // Wingbeats and glide speed are relative to the air. Apply the local
@@ -75,21 +83,49 @@ export class FlightMotor {
       a.energy = Math.max(0, a.energy - dt * (a.flapping ? F.cost.flap : F.cost.glide * (1 - saving)));
     }
     // ---- surroundings
-    const floor = env.floor(a.pos.x, a.pos.z, a.pos.y), water = env.overWater(a.pos.x, a.pos.z);
+    let floor = env.floor(a.pos.x, a.pos.z, a.pos.y), water = env.overWater(a.pos.x, a.pos.z);
     // assisted clearance: look ahead along the path and lift over rising ground and roofs (after Codex's cockatoo)
-    if (o.assist) {
+    if (o.assist && !a.wantLand) {
       // over the river the terrain model can sit above the water surface, so use the water surface there (or skimming lifts you off)
       const nearWater = water || floor < env.waterLevel + 3;
+      // Apply one lift budget per step, independent of the number of
+      // samples that hit the same obstacle. Nine hits used to stack.
+      let liftTo = a.pos.y;
       for (let i = 2; i <= 18; i += 2) {
-        const px = a.pos.x + f.x * i, pz = a.pos.z + f.z * i, req = (nearWater && env.overWater(px, pz) ? env.waterLevel : env.floor(px, pz, a.pos.y)) + 0.7 - i * 0.55;
-        if (req > a.pos.y && !(a.wantLand)) { a.pos.y = Math.min(req, a.pos.y + dt * 6); a.vy = Math.max(a.vy, 0); }
+        const px = a.pos.x + f.x * i, pz = a.pos.z + f.z * i;
+        const ahead = nearWater && env.overWater(px, pz) ? env.waterLevel : env.floor(px, pz, a.pos.y);
+        liftTo = Math.max(liftTo, ahead + 0.7 - i * 0.55);
+      }
+      if (liftTo > a.pos.y) {
+        a.pos.y = Math.min(liftTo, a.pos.y + dt * 6);
+        a.vy = Math.max(a.vy, 0);
       }
     }
-    // buildings: a roof is solid from the ground up
     const roof = env.roofAt(a.pos.x, a.pos.z, a.pos.y);
-    if (roof > -Infinity && a.pos.y < roof) {
-      if (prev.y >= env.roofAt(prev.x, prev.z, prev.y) && env.roofAt(prev.x, prev.z, prev.y) > -Infinity) a.pos.y = roof + 0.1;
-      else { a.pos.copy(prev); a.speed *= 0.4; a.yaw += Math.PI * 0.6; a.emit('bump'); if (o.meters) a.energy = Math.max(0, a.energy - 4); }
+    if (a.pos.y < roof) {
+      if (prev.y >= roof) a.pos.y = roof + 0.1;
+      else if (prev.y < a.pos.y && env.roofAt(a.pos.x, a.pos.z, prev.y) <= prev.y) {
+        // Climbing into the underside of a canopy. Keep moving below it.
+        a.pos.y = prev.y;
+        a.vy = Math.min(0, a.vy);
+      } else {
+        a.pos.copy(prev);
+        if (a.t >= this.deflectUntil) {
+          // Probe both shoulders so a glancing hit slides into clear air.
+          const left = env.roofAt(prev.x + f.z, prev.z - f.x, prev.y);
+          const right = env.roofAt(prev.x - f.z, prev.z + f.x, prev.y);
+          const sign = left === right ? (a.roll < 0 ? -1 : 1) : (left < right ? 1 : -1);
+          this.exitYaw = a.yaw + sign * Math.PI * .6;
+          this.deflectUntil = a.t + .4;
+          a.speed *= .4;
+          a.emit('bump');
+          if (o.meters) a.energy = Math.max(0, a.energy - 4);
+        }
+      }
+      // Sample only the accepted position. A rejected wall or overhead
+      // slab must never become the floor under the animal's feet.
+      floor = env.floor(a.pos.x, a.pos.z, a.pos.y);
+      water = env.overWater(a.pos.x, a.pos.z);
     }
     // trunks: slide around stems; foliage: brushing through a crown slows the animal
     for (const ti of env.branches.treesNear(a.pos.x, a.pos.z, 12)) {
@@ -349,9 +385,9 @@ export class GroundMotor {
     // Building footprints repel walkers at street level. Both flyers can
     // rest on a roof or move over its edge without hitting the walls below.
     const onRoof = (a.species.id === 'cockatoo' || a.species.id === 'flyingfox') &&
-      Math.abs(env.roofAt(a.pos.x, a.pos.z) - a.pos.y) < 0.1;
+      Math.abs(env.roofAt(a.pos.x, a.pos.z, a.pos.y) - a.pos.y) < 0.1;
     if (!onRoof) env.col.resolve(p, a.species.id === 'cockatoo' ? 0.15 : 0.18);
-    const here = a.pos.y, fl = env.floor(p.x, p.z);
+    const here = a.pos.y, fl = env.floor(p.x, p.z, here);
     if (fl < here - 0.8 && !wasWading) {                                    // walked off a roof edge or a bank: drop and open the wings
       a.pos.x = p.x; a.pos.z = p.z; a.speed = Math.max(2.5, Math.abs(v)); a.vy = -1; a.boost = a.species.id === 'cockatoo' ? 0.4 : 0; return 'fly';
     }
@@ -500,12 +536,12 @@ export class Animal {
   emit(e) { this.events.push(e); }
   get contact() { return (this.species.perch || this.species.hang)?.contact || 'water'; }
   placeOnSite(site) { this.denned = false; this.hop = null; this.site = site; this.along = 0; this.faceYaw = this.yaw = site.yaw; this.state = this.contact === 'top' ? 'perch' : 'hang'; this.pos.copy(this.contact === 'top' ? site.top : site.bottom); this.speed = this.vy = 0; }
-  placeOnGround(x, z, yaw) { this.denned = false; this.hop = null; this.state = 'ground'; this.wading = false; this.pos.set(x, this.env.floor(x, z), z); this.yaw = this.faceYaw = yaw; this.site = null; this.speed = this.vy = 0; }
+  placeOnGround(x, z, yaw, savedY) { this.denned = false; this.hop = null; this.state = 'ground'; this.wading = false; this.pos.set(x, this.env.floor(x, z, savedY), z); this.yaw = this.faceYaw = yaw; this.site = null; this.speed = this.vy = 0; }
   placeOnWater(x, z, yaw) { this.state = 'swim'; this.pos.set(x, this.env.waterLevel, z); this.yaw = this.faceYaw = yaw; this.site = null; this.speed = this.vy = 0; (this.wv ||= new V()).set(0, 0, 0); }
   enter(state) {
     const from = this.state; this.state = state;
     if (state === 'perch' || state === 'hang') { this.site = this.approachTarget?.site || this.site; this.along = 0; this.faceYaw = this.site.yaw; this.emit('grip'); }
-    if (state === 'ground') { this.site = null; this.faceYaw = this.yaw; this.pos.y = this.env.floor(this.pos.x, this.pos.z); this.emit('touchdown'); }
+    if (state === 'ground') { this.site = null; this.faceYaw = this.yaw; this.pos.y = this.env.floor(this.pos.x, this.pos.z, this.pos.y); this.emit('touchdown'); }
     if (state === 'fly') this.site = null;
     if (state === 'swim') {                                                 // splash down: keep some speed as a skid across the water
       const f = fwd(this.yaw), k = Math.min(from === 'approach' ? Math.max(this.speed, 1.4) : this.speed, this.swimM.c.rush * 1.6); this.site = null;   // a short, accurate skid
@@ -654,8 +690,13 @@ export class Animal {
     for (let r = 3; r <= 44; r += 3) for (let k = 0; k < 16; k++) {
       const ang = this.yaw + (k / 16) * Math.PI * 2, x = this.pos.x - Math.sin(ang) * r, z = this.pos.z - Math.cos(ang) * r;
       if (env.overWater(x, z) || clearance(x,z)<1) continue;
+      const sc = Math.abs(r - range) + r * (1 - Math.cos(ang - this.yaw)) * 1.4;
+      if (sc >= bs) continue;
+      // A ground request should never carry a low flyer up a facade.
+      const y = env.floor(x, z, this.pos.y);
+      if (y > this.pos.y + .6) continue;
       if (env.branches.treesNear(x, z, 3).some(ti => { const t = env.trees[ti]; return Math.hypot(t.x - x, t.z - z) < TRUNK_R[t.t] * t.s + 1; })) continue;
-      const sc = Math.abs(r - range) + r * (1 - Math.cos(ang - this.yaw)) * 1.4; if (sc < bs) { bs = sc; best = new V(x, env.floor(x, z, this.pos.y), z); }
+      bs = sc; best = new V(x, y, z);
     }
     return best;
   }

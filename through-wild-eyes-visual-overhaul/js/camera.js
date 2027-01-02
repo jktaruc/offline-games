@@ -47,7 +47,8 @@ class PerchView {
     const left=local(player),right=local(pip),mid=left.clone().lerp(right,.5);
     const centre=mid.clone();centre.y+=.218/tree.s;
     const body=(p,h)=>new V(p.x,p.y+h/tree.s,p.z);
-    const targets=[body(left,.32),body(right,.32),centre,body(left,.16),body(right,.16),body(left,.085),body(right,.085)];
+    const targets=[body(left,.32),body(right,.32),centre,body(left,.16),body(right,.16),body(left,.085),body(right,.085),
+      body(left,.045),body(right,.045),body(mid,.09)];
     const {ray,a,b,c,hit}=this, ix=geo.index.array, pos=geo.attributes.position;
     const nearby=[], span=2.2/tree.s;
     for(let i=0;i<ix.length;i+=3){
@@ -59,11 +60,13 @@ class PerchView {
     }
     const eye=new V();
     let best=Infinity;
-    for(const pitch of [.24,.43,.06,.62])for(const offset of [0,.28,-.28,.52,-.52]){
+    // Look just above the foreground fork, including the low gap
+    // between the two grips where a branch can obscure the handoff.
+    for(const pitch of [.54,.43,.24,.06,.68])for(const offset of [0,.28,-.28,.52,-.52]){
       const yaw=site.yaw+Math.PI-tree.r+offset;
       eye.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
         .multiplyScalar(1.65/tree.s).add(centre);
-      let cost=Math.abs(offset)+Math.abs(pitch-.24);
+      let cost=Math.abs(offset)+Math.abs(pitch-.54);
       for(let j=0;j<targets.length;j++){
         ray.origin.copy(targets[j]);
         const distance=ray.direction.subVectors(eye,ray.origin).length();
@@ -148,8 +151,14 @@ export class CameraRig {
     this.manualView = false;
     this.mode = mode;
     this.yawOff = photoAngle;
-    if (had && (mode === 'third' || mode === 'photo')) this.blend = 0;
-    else this.pos = null;
+    if (had && (mode === 'third' || mode === 'photo')) {
+      // Start from the actual view, including any close branch correction.
+      const offset = (this.startOffset ||= new V()).subVectors(this.pos, this.look);
+      this.startYaw = Math.atan2(offset.x, offset.z);
+      this.startPitch = Math.atan2(offset.y, Math.hypot(offset.x, offset.z));
+      this.startRadius = Math.max(.1, offset.length());
+      this.blend = this.turnArc = 0;
+    } else this.pos = null;
   }
   update(dt, a, I) {
     const sp = a.species.camera, cam = this.cam, env = this.env, st = a.state;
@@ -161,7 +170,16 @@ export class CameraRig {
     if (barkView) {
       const clear = (bird || fox) && this.mode !== 'first' && this.mode !== 'aerial';
       const height = bird ? .18 : st === 'hang' ? -.195 : st === 'ground' ? .1 : -.19 * (a.flip || 0);
-      barkView.set(a.featherPair ? .21 : height, clear ? (st === 'fly' ? .44 : a.nightPair || a.featherPair ? .45 : .26) : 0);
+      const pair=clear && (a.featherPair || a.nightPair) && a.familyView;
+      barkView.set(a.featherPair ? .21 : height, clear ? (st === 'fly' ? .44 : pair ? .45 : .26) : 0);
+      // The partner's feet can be on a different part of the bough.
+      // Clear both faces from the midpoint, leaving the grips untouched.
+      const pairView=env.branches.W.vegetation.flow.pairView?.value;
+      if(pairView){
+        if(pair) pairView.set((pair.x-a.pos.x)*.5,(pair.y-a.pos.y)*.5,(pair.z-a.pos.z)*.5,
+          Math.min(.26,.5*Math.hypot(pair.x-a.pos.x,pair.y-a.pos.y,pair.z-a.pos.z)));
+        else pairView.w=0;
+      }
     }
     // Blending is for one subject. Carrying the previous chase position into
     // a different habitat also makes the stem query span the whole park.
@@ -296,7 +314,7 @@ export class CameraRig {
       }
       // Begin on the two perches. Easing from behind one bird would
       // hide Pip during the invitation and swing through the branch.
-      this.sharing=!this.pos && a.featherPair && target ? 1 :
+      this.sharing=!this.pos && (a.featherPair || a.nightPair) && target ? 1 :
         THREE.MathUtils.damp(this.sharing||0,target ? 1 : 0,target ? 6 : 3,dt);
       if (this.sharePoint && this.sharing>.001) {
         const point=this.sharePoint;
@@ -402,13 +420,27 @@ export class CameraRig {
       const k = damp(easing ? (follow && !resting ? 8 : 3) : 30, dt); this.dSm = this.dSm === undefined || !this.pos ? dT : this.dSm + (dT - this.dSm) * k; this.hSm = this.hSm === undefined || !this.pos ? hT : this.hSm + (hT - this.hSm) * k; const d = this.dSm;
       want = new V(focus.x + Math.sin(yaw) * Math.cos(p) * d, focus.y + Math.sin(p) * d + this.hSm, focus.z + Math.cos(yaw) * Math.cos(p) * d);
     }
-    // keep the camera above ground and roofs; pull in when a roof is between camera and animal
-    for (let i = 1; i <= 6; i++) { const t = i / 6, x = focus.x + (want.x - focus.x) * t, z = focus.z + (want.z - focus.z) * t, y = focus.y + (want.y - focus.y) * t;
-      const solid = Math.max(env.roofAt(x, z, y), env.H(x, z) + 0.15); if (y < solid) { want.lerpVectors(focus, want, Math.max(0.25, t - 0.15)); break; } }
-    want.y = Math.max(want.y, env.floor(want.x, want.z, want.y) + 0.25, env.overWater(want.x, want.z) ? env.waterLevel + 0.3 : -1e9);
-    if (!this.pos) { this.pos = want.clone(); this.blend = this.mode === 'third' ? 1 : 0; }
-    else if (this.mode === 'third' || this.mode === 'photo') { this.blend = Math.min(1, (this.blend ?? 1) + dt * 2.5); this.pos.lerp(want, this.blend >= 1 ? 1 : damp(8, dt)); }
-    else this.pos.lerp(want, damp(this.mode === 'cinematic' ? 1.5 : 5, dt));
+    if (!this.pos) {
+      this.pos = want.clone();
+      this.blend = 1;
+    } else if (this.mode === 'third' || this.mode === 'photo') {
+      // Ease in the moving animal's frame, with a zero-speed finish.
+      // A straight line from the other side of a Photo orbit cuts through
+      // the body. A fixed-time exponential also snaps at the end of an
+      // aerial descent, especially at wide zoom.
+      this.blend = Math.min(1, this.blend + dt * 2.5);
+      if (this.blend >= 1) this.pos.copy(want);
+      else {
+        const t = THREE.MathUtils.smoothstep(this.blend, 0, 1);
+        const end = this.pos.subVectors(want, focus);
+        const radius = this.startRadius * (end.length()/this.startRadius) ** t;
+        this.turnArc += wrap(Math.atan2(end.x,end.z) - this.startYaw - this.turnArc);
+        const az = this.startYaw + this.turnArc * t;
+        const el = THREE.MathUtils.lerp(this.startPitch, Math.atan2(end.y, Math.hypot(end.x,end.z)), t);
+        this.pos.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el))
+          .multiplyScalar(radius).add(focus);
+      }
+    } else this.pos.lerp(want, damp(this.mode === 'cinematic' ? 1.5 : 5, dt));
     // Check the actual interpolated sightline against the measured stem
     // profiles. Slide round a close trunk instead of collapsing onto the animal.
     if (this.mode !== 'aerial') {
@@ -429,12 +461,37 @@ export class CameraRig {
         break;
       }
     }
+    // Test the final lens after interpolation and trunk avoidance. A
+    // clear destination can still leave the current camera inside a roof.
+    const eye = this.pos;
+    for (let i = 1; i <= 6; i++) {
+      const t = i/6, x = focus.x + (eye.x-focus.x)*t, z = focus.z + (eye.z-focus.z)*t;
+      const y = focus.y + (eye.y-focus.y)*t;
+      if (y < env.roofAt(x,z,y)) {
+        // Refine only the obstructed interval. A fixed fraction of zoom
+        // can lift the eye all the way onto an adjacent building.
+        let lo=(i-1)/6, hi=t;
+        for (let j=0;j<5;j++) {
+          const m=(lo+hi)*.5, h=focus.y+(eye.y-focus.y)*m;
+          if (h < env.roofAt(focus.x+(eye.x-focus.x)*m,focus.z+(eye.z-focus.z)*m,h)) hi=m;
+          else lo=m;
+        }
+        eye.lerpVectors(focus,eye,Math.max(0,lo-.08/Math.max(.08,eye.distanceTo(focus))));
+        if (eye.distanceToSquared(focus)<.09) eye.y=focus.y+.3;
+        break;
+      }
+      if (y < env.H(x,z)+.15) {
+        eye.lerpVectors(focus,eye,Math.max(.25,t-.15));
+        break;
+      }
+    }
+    eye.y=Math.max(eye.y, env.floor(eye.x,eye.z,eye.y)+.25, env.overWater(eye.x,eye.z) ? env.waterLevel+.3 : -Infinity);
     // Avoid a sudden extreme close-up in tight forks. The wood fade
     // handles any remaining overlap without cropping the face or tail.
     if (checkPerch) this.perchView.update(dt, env, a.site, this.pos, focus,
       this.perchView.aim, follow && barkView ? .99 : .46);
     // Phase 9: never render from an invalid camera (a NaN anywhere draws an empty frame); fall back to the last good view
-    if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z) || !Number.isFinite(focus.x + focus.y + focus.z)) { this.fixes = (this.fixes || 0) + 1; this.pos = null; if (this.good) { cam.position.copy(this.good); return; } }
+    if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z) || !Number.isFinite(focus.x + focus.y + focus.z)) { this.fixes = (this.fixes || 0) + 1; this.pos = null; if (this.good) cam.position.copy(this.good); return; }
     cam.position.copy(this.pos); cam.lookAt(focus); (this.good ||= new V()).copy(this.pos);
     if(this.gallery)cam.rotateX(.166*this.gallery);
     if (st === 'fly' && this.mode === 'third' && !this.reduced) cam.rotateZ(-a.roll * (follow ? .08 : .18));

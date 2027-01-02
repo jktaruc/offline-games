@@ -1,10 +1,10 @@
 // One adult throughout the flight. The young fox is the player's existing
 // animal. Neither the growth controller nor Free Roam's nursery is involved.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { flyingFox } from './models/painted-flying-fox.js?v=074d5472e3';
-import { wildlifeMesh } from './models/coat.js?v=074d5472e3';
-import { CAMP } from './ambient.js?v=074d5472e3';
-import { barkSupport } from './ronin-wildlife/contact.js?v=074d5472e3';
+import { flyingFox } from './models/painted-flying-fox.js?v=e11ea1f38f';
+import { wildlifeMesh } from './models/coat.js?v=e11ea1f38f';
+import { CAMP } from './ambient.js?v=e11ea1f38f';
+import { barkSupport } from './ronin-wildlife/contact.js?v=e11ea1f38f';
 
 const {sin, cos, PI, abs, min, max, atan2, hypot} = Math;
 const {smoothstep, clamp} = T.MathUtils;
@@ -219,8 +219,10 @@ export class NightFamily {
     v.lerp(goal,1-Math.exp(-dt*5.9));
     p.addScaledVector(v,dt);
     p.y=max(p.y,g.env.floor(p.x,p.z)+2,g.env.roofAt(p.x,p.z)+1.5);
-    const heading=atan2(-v.x,-v.z);
-    const turn=arc(heading-this.yaw);
+    // At release there is only vertical velocity. Let the feet drop
+    // before banking, instead of steering toward atan2(-0,-0).
+    const horizontal=hypot(v.x,v.z);
+    const turn=arc(atan2(-v.x,-v.z)-this.yaw)*smoothstep(horizontal,.08,2.3);
     this.yaw+=clamp(turn,-dt*3.6,dt*3.6);
     m.root.rotation.y=this.yaw;
     const d=p.distanceTo(a.pos);
@@ -242,7 +244,7 @@ export class NightFamily {
     this.wingTime=(this.wingTime||0)+dt;
     if (d>3 && this.wingTime<(d>12 ? 1/15 : 1/30)-1e-6) return;
     m.pose({mode:'fly',dt:this.wingTime,time:this.time,speed:v.length(),flapping:!this.split || v.y>0,
-      pitch:atan2(v.y,max(3,hypot(v.x,v.z)))*.54,roll:clamp(turn,-.58,.58),call:+(reply>1.48)});
+      pitch:atan2(v.y,max(3,horizontal))*.54,roll:clamp(turn,-.58,.58),call:+(reply>1.48)});
     this.wingTime=0;
     m.head.rotation.y+=this.side*.73*pulse(t,.3,.66,1.58);
   }

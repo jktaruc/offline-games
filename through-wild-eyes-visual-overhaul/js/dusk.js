@@ -1,10 +1,10 @@
-import { feedingSpray } from './film-bats.js?v=074d5472e3';
-import { wildlifeMesh } from './models/coat.js?v=074d5472e3';
+import { feedingSpray } from './film-bats.js?v=e11ea1f38f';
+import { wildlifeMesh } from './models/coat.js?v=e11ea1f38f';
 // A player-led flight. Use the Story counters from real feeds and pollination,
 // the branch index for grip, and the existing OSM corridor for navigation.
-import { routePoints } from './riverfront-data.js?v=074d5472e3';
-import { CAMP } from './ambient.js?v=074d5472e3';
-import { Story } from './story.js?v=074d5472e3';
+import { routePoints } from './riverfront-data.js?v=e11ea1f38f';
+import { CAMP } from './ambient.js?v=e11ea1f38f';
+import { Story } from './story.js?v=e11ea1f38f';
 
 const range = (p, q) => Math.hypot(q.x - p.x, q.z - p.z);
 const clamp = (x) => Math.min(1, Math.max(-1, x));
@@ -63,18 +63,18 @@ export class Dusk {
     const steps = [
       {
         id: 'leave',
-        text: 'Your first flight. Answer Mum with Call or R, or let go.',
+        text: 'Your first flight. Call to Mum if you like.',
         check: () => a.state === 'fly',
       },
-      { id: 'scent', text: 'Follow the scent. Steer with the stick or arrows.', check: (f) => f.sensed },
+      { id: 'scent', text: 'Sniff for blossom, then follow the arrow.', check: (f) => f.sensed },
       {
         id: 'nectar',
-        text: 'Fly to the blossom. Hang, then feed.',
+        text: 'Fly to the blossom. Guide can help you steer.',
         check: (f) => f.fedBlossom > 0,
       },
       {
         id: 'carry',
-        text: 'Carry the pollen to the next gum and feed again.',
+        text: 'Carry pollen to the next gum. Hang and feed again.',
         check: (f) => f.pollinated > 0,
         start: () => {
           if (g.lastBlossomTree === this.second.tree) this.second = this.first;
@@ -239,7 +239,7 @@ export class Dusk {
       return this.outbound[0]?.text || story.step.text;
     if (this.revealing && a.pos.y >= this.g.env.waterLevel + 14) return 'Glide past the white lattice on the riverbank.';
     if (this.step === 'home') {
-      if (this.site) return 'Hang from a branch at camp.';
+      if (this.site || a.state==='fly' && this.landing()) return 'Hang from a branch at camp.';
       if (this.back.length <= 2) return 'Look for Mum among the gums. Call or R.';
       if (this.back.length <= 5) return 'Fly upriver. Call or R for Mum’s reply.';
     }

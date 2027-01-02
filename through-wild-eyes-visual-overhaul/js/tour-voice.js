@@ -1,5 +1,5 @@
-import { score } from './river-cue.js?v=074d5472e3';
-import { lines, cueNumbers } from './spoken-lines.js?v=074d5472e3';
+import { score } from './river-cue.js?v=e11ea1f38f';
+import { lines, cueNumbers } from './spoken-lines.js?v=e11ea1f38f';
 const $ = id => document.getElementById(id);
 const now = () => performance.now()/1000;
 
@@ -52,31 +52,31 @@ export class TourVoice {
     this.preparedCity=false;
     this.labels();
   }
-  interrupt() {
+  interrupt(preserve=this.g.paused) {
+    // A page hide can be followed by multiple context and visibility events.
+    // Keep just one position in the original clip, never a paused audio node.
+    const a=this.g.amb, s=this.utterance;
+    const remaining=s ? s.end-a.ctx.currentTime : 0;
+    this.held=!!(preserve && this.current && this.settings.narrate &&
+      a.levels.master && a.levels.narration &&
+      (this.pending || this.held || remaining>.18 || (!this.said && !this.replaying)));
+    if (!this.held) this.offset=0;
+    else {
+      if (s) this.offset=Math.max(0,s.src.buffer.duration-remaining);
+      this.said=false;
+    }
     this.ticket={};
-    this.offset=0;
     this.pending=false;
-    const a=this.g.amb;
-    if (this.utterance) a.stop(this.utterance,0);
+    if (s) a.stop(s,0);
     this.utterance=null;
     a.duck(false);
-    if (this.current && !this.g.paused && !document.hidden) this.captions(true);
+    if (this.current && !this.g.paused && !document.hidden) this.captions(!this.held);
     else $('spoken').hidden=true;
   }
   protect() {
-    // Leave the call and its answer clear. At the riverfront the invitation
-    // to call Mum can coincide with the end of the landmark line. Pause that
-    // recording at its current sample and finish it after the reply.
-    if (!this.current || !this.said) return;
-    const a=this.g.amb, s=this.utterance;
-    const resume=this.current==='fox-city' && (this.pending || s) && a.audible;
-    const remaining=resume && s ? s.end-a.ctx.currentTime : 0;
-    const offset=resume && s ? Math.max(0,s.src.buffer.duration-remaining) : this.offset;
-    this.interrupt();
-    if (resume && (!s || remaining>0)) {
-      this.offset=offset;
-      this.said=false;
-    }
+    // Leave the whole call and answer clear, then finish the sentence only
+    // if the animal is still in the relevant scene.
+    if (this.current && this.said) this.interrupt(true);
   }
   stop() {
     if (this.temporary) {
@@ -125,7 +125,11 @@ export class TourVoice {
     const {dusk:d,feather:f}=this.g;
     switch(id) {
       case 'bird-play': return f?.step==='play' && f.shared==null;
+      case 'bird-storm': return f?.step==='shelter';
+      case 'bird-reply': return f?.step==='answer' || f?.step==='reunite';
+      case 'bird-home': return f?.step==='leadHome' && f.invited;
       case 'fox-leave': return !d || d.step==='scent' || d.step==='nectar';
+      case 'fox-carry': return !d || d.step==='carry';
       case 'fox-city': return d?.step==='city' || (d?.step==='home' && (d.back?.length ?? 7)>=6);
       default:return true;
     }
@@ -157,7 +161,16 @@ export class TourVoice {
   }
   update() {
     const g=this.g,a=g.amb,t=g.tour;
-    if (g.paused || g.photo || document.hidden || t && (t.hold || t.ended || !g.autopilot.on || t.replay)) {
+    if (g.paused || g.photo || document.hidden || t?.hold) {
+      if (this.current && !this.held) {
+        this.interrupt(true);
+        // A line at its tail has already been heard. Keep the film cue so
+        // unpausing on that same shot cannot restart the whole sentence.
+        if (!this.held) this.stop();
+      }
+      return;
+    }
+    if (t && (t.ended || !g.autopilot.on || t.replay)) {
       if (this.current) { this.stop(); this.cue=''; }
       return;
     }
@@ -175,6 +188,11 @@ export class TourVoice {
     if (!this.utterance && !this.replaying && !this.matches(this.current)) {
       this.stop();
       return;
+    }
+    if (this.held) {
+      if (!a.audible) return;
+      this.held=false;
+      this.expires=now()+5;
     }
     if (this.current==='bird-play' && !this.said && !a.unsupported && this.settings.narrate &&
         a.levels.master && a.levels.narration) this.expires=now()+5;

@@ -86,7 +86,8 @@ export class RiverLight {
     if(!root?.visible)return;
     root.updateWorldMatrix(true,true);
     const p=root.matrixWorld.elements,h=p[13]-level;
-    if(h>=2 || (p[12]-camera.position.x)**2+(p[14]-camera.position.z)**2>32*32)return;
+    const range2=(p[12]-camera.position.x)**2+(p[14]-camera.position.z)**2;
+    if(h>=2 || range2>=32*32)return;
     // Test the virtual image below the surface, never the actual bat.
     // Both project to the same pixels as the water intersection. Leave
     // space for a full wingbeat, the largest adult and wave distortion.
@@ -99,7 +100,9 @@ export class RiverLight {
     if(this.actor!==root)this.bind(root);
     const u=this.material.uniforms;
     u.time.value=g.W?.water?.userData?.uniforms.time.value ?? g.t;
-    u.weight.value=Math.min(1,1.25*(2-h));
+    // Lose the silhouette in the ripples before its last draw.
+    const fade=Math.min(1,(32*32-range2)/(32*32-24*24));
+    u.weight.value=Math.min(1,1.25*(2-h))*fade*fade*(3-2*fade);
     for(let i=0;i<this.parts.length;i++) {
       const copy=image.children[i];
       copy.matrix.copy(this.parts[i].matrixWorld);

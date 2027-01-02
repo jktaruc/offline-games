@@ -1,10 +1,10 @@
 // Story-local use of the painted family portrait and the same flight,
 // approach and branch motors as other followers. No family save state.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Follower } from './companions.js?v=074d5472e3';
-import { TwigPlay } from './twig-play.js?v=074d5472e3';
-import { branchSampler } from './ronin-wildlife/bark.js?v=074d5472e3';
-import { contactFrame } from './ronin-wildlife/contact.js?v=074d5472e3';
+import { Follower } from './companions.js?v=e11ea1f38f';
+import { TwigPlay } from './twig-play.js?v=e11ea1f38f';
+import { branchSampler } from './ronin-wildlife/bark.js?v=e11ea1f38f';
+import { contactFrame } from './ronin-wildlife/contact.js?v=e11ea1f38f';
 
 const V=T.Vector3;
 const {sin,cos,abs,hypot,atan2,PI,min,max}=Math;
@@ -128,6 +128,7 @@ class Exchange {
     const check=pulse(age,.78,1.09,1.61);
     const pass=ease(age,.55,.78);
     const still=age<0;
+    const size=1-ease(age,1.39,1.77);
     const attention=still?0:ease(age,0,.3)*(1-ease(age,.85,1.55));
     const looking=quiet?.085:.27;
     centre.lerpVectors(a.model.root.position,b.model.root.position,.5);
@@ -136,12 +137,11 @@ class Exchange {
     centre.z-=cos(b.yaw)*.117;
     for(let i=0;i<2;i++) {
       const holding=i===from?1-pass:pass;
-      const hold=max(attention,.22*holding);
+      const hold=max(attention,.22*holding*size);
       offer(this.actors[i].model,this.actors[1-i].model.root,centre,nut?-.016:-.058,
         hold,tap,(i===1 ? check : pulse(age,.92,1.28,1.67))*looking,bills[i]);
     }
     item.visible=true;
-    const size=1-ease(age,1.39,1.77);
     item.position.lerpVectors(bills[from],bills[1-from],pass);
     if(nut) {
       item.rotation.set(-.51,b.yaw+.9*pass,.22*sin(age*7));
@@ -328,17 +328,19 @@ export class FeatherFriend {
     b.call=reply>=.86 && reply<1.12 ? .94 : 0;
     b.lookYaw=this.paired?0:.63*clamp(wrap(atan2(b.pos.x-p.pos.x,b.pos.z-p.pos.z)-b.yaw),-1,1);
     b.animate(dt,false);
-    if(!this.settled) return;
+    // Let the gaze settle after the feet make contact. The exchange
+    // already drives the neck and must keep both beaks on its prop.
+    const glance=this.paired && !p.feedT && !exchange
+      ? -.58*Math.sign((p.pos.x-b.pos.x)*cos(b.yaw)-(p.pos.z-b.pos.z)*sin(b.yaw)) : 0;
+    this.glance=this.settled ? T.MathUtils.damp(this.glance||0,glance,10,dt) : 0;
+    if(!this.settled || !b.model.root.visible) return;
     if(this.paired && exchange && this.g.rig?.mode!=='first' && !p.feedT && !p.hop) {
       this.exchange.show(t,s.shared!==false,gift,quiet);
     } else {
       const head=b.model.head;
       head.rotation.x-=(quiet?.14:.32)*tap;
       head.rotation.z+=(quiet?.09:.33)*pulse(reply,.65,1.04,1.68);
-      if(this.paired && !p.feedT) {
-        const dx=p.pos.x-b.pos.x,dz=p.pos.z-b.pos.z;
-        head.rotation.y-=.58*Math.sign(dx*cos(b.yaw)-dz*sin(b.yaw));
-      }
+      head.rotation.y+=this.glance;
     }
   }
   dispose() {

@@ -1,8 +1,13 @@
 // Recorded calls and edited Foley. See audio/credits.txt for the distinctions.
 export function bearingPan(g, point, listener = g.animal.pos) {
-  const yaw = g.rig.mode === 'third' ? g.rig.chase + g.rig.yawOff : g.animal.yaw;
   const x = point.x-listener.x, z = point.z-listener.z;
-  return Math.max(-.88, Math.min(.88, (Math.cos(yaw)*x-Math.sin(yaw)*z)/Math.max(1,Math.hypot(x,z)))) || 0;
+  // Project onto screen-right, including a turned head, a perch close-up
+  // or a cinematic camera. Keep distance relative to the animal.
+  const q=g.camera?.quaternion;
+  const yaw=g.rig?.mode==='third' ? g.rig.chase+g.rig.yawOff : g.animal.yaw;
+  const right=q ? (1-2*(q.y*q.y+q.z*q.z))*x+2*(q.x*q.z-q.y*q.w)*z
+    : Math.cos(yaw)*x-Math.sin(yaw)*z;
+  return Math.max(-.88, Math.min(.88, right/Math.max(1,Math.hypot(x,z)))) || 0;
 }
 export class Voices {
   constructor(amb) { this.amb = amb; this.last = {}; this.seed = 9873; }
@@ -38,6 +43,8 @@ export class Voices {
     // Match the two head dips and the open bill in FeatherFriend.
     const a=this.amb;
     if (!a.audible || a.ctx.currentTime < a.cool.get('friend')) return;
+    const pip=a.g.feather?.actor?.source;
+    if (pip) pan=bearingPan(a.g,pip);
     for (const delay of [.32,.65]) {
       a.play('crack','effects',vol*.29,{key:'tap'+delay,delay,pan,gap:1.5,offset:.035,duration:.16,
         rate:delay===.32 ? 1.18 : 1.08,fade:.005,important:true});
@@ -45,6 +52,8 @@ export class Voices {
     this.contact('cockatoo',pan,vol,'friend',.88);
   }
   kin(pan,volume,young=false) {
+    const g=this.amb.g, mother=g.night?.family?.source;
+    if (!young && mother) pan=bearingPan(g,mother);
     this.contact('fox',pan,volume,young?'signal':'mother');
   }
   colony(pan,volume) {

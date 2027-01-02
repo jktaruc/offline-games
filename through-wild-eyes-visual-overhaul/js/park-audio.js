@@ -34,7 +34,7 @@ export class ParkAudio {
     const sleep = () => {
       this.away = true;
       this.silence();
-      this.g.tourVoice?.interrupt();
+      this.g.tourVoice?.interrupt(true);
       if (this.ctx?.state === 'running') this.ctx.suspend().catch(()=>{}).then(()=>this.recover());
     };
     const back = () => { this.away = document.hidden; this.recover(); };
@@ -100,7 +100,7 @@ export class ParkAudio {
       this.notice();
       if (c.state !== 'running') {
         this.silence();
-        this.g.tourVoice?.interrupt();
+        this.g.tourVoice?.interrupt(true);
       }
     };
   }
@@ -242,8 +242,14 @@ export class ParkAudio {
     if (!this.live.has(s) || (s.stopping && seconds)) return;
     s.stopping = true;
     const t = this.ctx.currentTime, p = s.strip.gain.gain;
+    // Hold the current level before cancelling a fade-in. Anchor the start
+    // explicitly even if the previous automation ended several seconds ago.
+    const value=p.value;
     p.cancelScheduledValues(t);
-    p.setTargetAtTime(0,t,Math.max(.001,seconds/4));
+    if (seconds) {
+      p.setValueAtTime(value,t);
+      p.linearRampToValueAtTime(0,t+seconds);
+    }
     s.src.stop(t+seconds);
   }
   silence() {

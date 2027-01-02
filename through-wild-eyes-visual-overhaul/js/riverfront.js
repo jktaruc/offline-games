@@ -5,8 +5,8 @@
 // two games keep separate copies. Ground heights past the park's terrain, bridge decks, facade details and the planting
 // are simplified, not a survey.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import DATA from './riverfront-data.js?v=074d5472e3';
-import { mergeStatic } from './perf.js?v=074d5472e3';
+import DATA from './riverfront-data.js?v=e11ea1f38f';
+import { mergeStatic } from './perf.js?v=e11ea1f38f';
 
 const { Vector3: V } = T;
 const mat = (color, opts = {}) => new T.MeshStandardMaterial({color, roughness: .83, ...opts});
@@ -106,7 +106,9 @@ export function district(W, root, baked) {
           // Adjacent offices tend to share lights and blinds. Keep
           // high-rise interiors quieter than the gallery across the water.
           float suite=fract(47.16*fract(dot(floor(bay/vec2(3.,1.)),vec2(.031,.103))+vBay.w));
-          float lit=smoothstep(.72,.96,mix(suite,blind,.32))*fade;
+          // Retain a subdued average glow as individual window bays
+          // fall below a pixel. This avoids dark blocks on a long approach.
+          float lit=mix(.068,smoothstep(.72,.96,mix(suite,blind,.32)),fade);
           float shadeLine=mix(.86,.48,suite);
           float shadeDown=smoothstep(shadeLine-.08,shadeLine+.08,pane.y)*fade*tower*(1.-hall);
           float high=smoothstep(-.16,.31,ray.y+.025*fade*blind);
