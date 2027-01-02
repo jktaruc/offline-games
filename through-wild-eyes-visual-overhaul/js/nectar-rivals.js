@@ -2,12 +2,12 @@
 // gum. The tree's stock and condition guide them, but its usable portions
 // belong to the player, the family and the scouts.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { hangingFox, feedingSpray } from './film-bats.js?v=abc8bb9e3c';
-import { PlantTraces } from './plant-traces.js?v=abc8bb9e3c';
-import { wildlifeMesh } from './models/coat.js?v=abc8bb9e3c';
-import { barkSupport } from './ronin-wildlife/contact.js?v=abc8bb9e3c';
-import { closed, distance, usableFood } from './wild-goals.js?v=abc8bb9e3c';
-import { CAMP } from './ambient.js?v=abc8bb9e3c';
+import { hangingFox, feedingSpray } from './film-bats.js?v=da07d87d83';
+import { PlantTraces } from './plant-traces.js?v=da07d87d83';
+import { wildlifeMesh } from './models/coat.js?v=da07d87d83';
+import { barkSupport } from './ronin-wildlife/contact.js?v=da07d87d83';
+import { closed, distance, usableFood } from './wild-goals.js?v=da07d87d83';
+import { CAMP } from './ambient.js?v=da07d87d83';
 
 const {cos,sin,PI,abs,min,hypot}=Math;
 const {damp}=T.MathUtils;

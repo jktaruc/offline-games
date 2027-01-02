@@ -1,8 +1,8 @@
 // Detail shots in the park. The feet, bill, water and moving lid are all
 // sampled from one playhead, including when a viewer rewinds mid-action.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { cockatoo } from './models/painted-cockatoo.js?v=abc8bb9e3c';
-import { nestling } from './ronin-wildlife/small-animals.js?v=abc8bb9e3c';
+import { cockatoo } from './models/painted-cockatoo.js?v=da07d87d83';
+import { nestling } from './ronin-wildlife/small-animals.js?v=da07d87d83';
 const { sin, cos, PI, max, min } = Math;
 const { lerp, smoothstep: ease } = T.MathUtils;
 const pulse = (t,a,b,c,d) => ease(t,a,b)*(1-ease(t,c,d));

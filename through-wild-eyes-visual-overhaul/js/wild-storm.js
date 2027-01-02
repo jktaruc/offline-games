@@ -1,9 +1,9 @@
 // A voluntary episode inside the live park. Save only the two tree locations,
 // family role and choice already made. Branch meshes vary with the preset.
-import {family,partners,manual,bond} from './wild-family.js?v=abc8bb9e3c';
-import {distance,homeKey,inRange,closed} from './wild-goals.js?v=abc8bb9e3c';
-import {temperament} from './wild-temper.js?v=abc8bb9e3c';
-import {pauseFlight} from './wild-outing.js?v=abc8bb9e3c';
+import {family,partners,manual,bond} from './wild-family.js?v=da07d87d83';
+import {distance,homeKey,inRange,closed} from './wild-goals.js?v=da07d87d83';
+import {temperament} from './wild-temper.js?v=da07d87d83';
+import {pauseFlight} from './wild-outing.js?v=da07d87d83';
 
 const bird=g=>g.animal.species.id==='cockatoo';
 const rest=g=>bird(g)?'perch':'hang';

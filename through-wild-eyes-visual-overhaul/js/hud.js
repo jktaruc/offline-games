@@ -1,23 +1,23 @@
-import {parkCard,parkStatus} from './wild-park-ui.js?v=abc8bb9e3c';
-import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=abc8bb9e3c';
-import { drawLead } from './wild-lead.js?v=abc8bb9e3c';
-import { markerLabel } from './wild-landing.js?v=abc8bb9e3c';
-import { chapterLabel } from './wild-family.js?v=abc8bb9e3c';
-import { renderGuide, renderLife } from './wild-menu.js?v=abc8bb9e3c';
+import {parkCard,parkStatus} from './wild-park-ui.js?v=da07d87d83';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=da07d87d83';
+import { drawLead } from './wild-lead.js?v=da07d87d83';
+import { markerLabel } from './wild-landing.js?v=da07d87d83';
+import { chapterLabel } from './wild-family.js?v=da07d87d83';
+import { renderGuide, renderLife } from './wild-menu.js?v=da07d87d83';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=abc8bb9e3c';
-import { CAMP } from './ambient.js?v=abc8bb9e3c';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=abc8bb9e3c';
-import { SENSE } from './senses.js?v=abc8bb9e3c';
-import { VISION } from './vision.js?v=abc8bb9e3c';
-import { AUTOPILOT_MODES } from './autopilot.js?v=abc8bb9e3c';
-import { FOOD, eats } from './resources.js?v=abc8bb9e3c';
-import { LIFE } from './life.js?v=abc8bb9e3c';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=abc8bb9e3c';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=abc8bb9e3c';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=abc8bb9e3c';
-import { PLACE_NAMES } from './places.js?v=abc8bb9e3c';
+import { SPECIES, PLAYABLE } from './species.js?v=da07d87d83';
+import { CAMP } from './ambient.js?v=da07d87d83';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=da07d87d83';
+import { SENSE } from './senses.js?v=da07d87d83';
+import { VISION } from './vision.js?v=da07d87d83';
+import { AUTOPILOT_MODES } from './autopilot.js?v=da07d87d83';
+import { FOOD, eats } from './resources.js?v=da07d87d83';
+import { LIFE } from './life.js?v=da07d87d83';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=da07d87d83';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=da07d87d83';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=da07d87d83';
+import { PLACE_NAMES } from './places.js?v=da07d87d83';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -164,7 +164,7 @@ export class HUD {
     // the subject. Keep the same live hint with its objective, including
     // after rotation and when moving the stick to the other hand.
     const hint=$('prompt');
-    const dock=path && globalThis.matchMedia?.('(orientation:portrait) and (max-width:375px)').matches;
+    const dock=path && globalThis.matchMedia?.('(orientation:portrait) and (max-width:700px)').matches;
     if(dock && hint.parentNode!==ob){
       this.hintHome=hint.parentNode;
       ob.appendChild(hint);
