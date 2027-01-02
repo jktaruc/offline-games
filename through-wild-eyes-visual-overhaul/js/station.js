@@ -101,7 +101,7 @@ export function mountStation(ui, query) {
   const single = query.get('single') === '1';
   const now = () => Date.now();
   const clock = new IdleClock(query.get('idle') ?? '60',now());
-  const access = { mute:false, riverMusic:false, lefty:false, reduced:matchMedia('(prefers-reduced-motion:reduce)').matches, textSize:'normal' };
+  const access = { mute:false, music:true, narrate:true, subtitles:true, lefty:false, reduced:matchMedia('(prefers-reduced-motion:reduce)').matches, textSize:'normal' };
   const allowed = id => Object.prototype.hasOwnProperty.call(choices,id) && !(single && choices[id][0]==='cockatoo');
   let pending = '', enter = null, selected = '', resetting = false;
   let panel = '', lastPanel = '', previousFocus = null, hiddenSince = 0, finished = false;
@@ -139,8 +139,7 @@ export function mountStation(ui, query) {
   // Only a real, unmuted visitor interaction may resume the existing context.
   function wakeSound(event) {
     if (!event.isTrusted || !ui.started || access.mute || resetting || document.hidden) return;
-    const ctx=game()?.amb?.ctx;
-    if (ctx && ['suspended','interrupted'].includes(ctx.state)) ctx.resume().catch(()=>{});
+    game()?.amb?.unlock?.(true);
   }
   for (const key of ['pointerup','keydown','change']) addEventListener(key,wakeSound,true);
   function silence() {
@@ -156,7 +155,10 @@ export function mountStation(ui, query) {
     if (!g?.rig || !g?.save) return;
     const s=g.save.settings;
     s.lefty=access.lefty;s.reduced=access.reduced;s.textSize=access.textSize;
-    s.audio.master=access.mute?0:.8; s.riverMusic=access.riverMusic;
+    s.audio.master=access.mute?0:.8; s.audio.music=access.music ? .65 : 0;
+    s.narrate=access.narrate;s.subtitles=access.subtitles;
+    g.tourVoice?.labels();
+    if(!access.narrate)g.tourVoice?.interrupt();
     g.rig.reduced=g.env.reducedMotion=access.reduced;
     document.body.classList.toggle('lefty',access.lefty);
     if (g.started) { g.applyAudio();g.applyTextSize();if(access.mute)silence(); }
@@ -221,7 +223,12 @@ export function mountStation(ui, query) {
     if (view==='warning') lastPanel=panel;
     panel=view;
     release();
-    if(game() && ui.started)game().paused=true;
+    if(game() && ui.started) {
+      const g=game();
+      g.paused=true;
+      g.tourVoice?.interrupt();
+      g.amb?.silence();
+    }
     let title,body='',actions=button('stResume',selected?'Resume':'Back',true);
     if(view==='warning'){
       title='Still playing?';
@@ -241,7 +248,7 @@ export function mountStation(ui, query) {
       title=selected?'Flight paused':'Access & sound';
       const toggle=(key,label)=>`<label><input type="checkbox" data-setting="${key}" ${access[key]?'checked':''}>${label}</label>`;
       body=(selected?'<p>Use the stick or arrows to steer. Hold Flap or Space to climb. Follow the next cue at the top.</p>':'')+
-        toggle('mute','Mute sound')+toggle('riverMusic','Dusk music')+toggle('reduced','Reduce motion')+toggle('lefty','Swap touch controls')+
+        toggle('mute','Mute sound')+toggle('music','Music')+toggle('narrate','Narration')+toggle('subtitles','Subtitles')+toggle('reduced','Reduce motion')+toggle('lefty','Swap touch controls')+
         '<label>Text size<select id="stText" data-setting="textSize"><option value="normal">Normal</option><option value="large">Large</option><option value="larger">Larger</option></select></label>';
       if(selected) actions+=button('stExit','Finish visit')+button('stOperator','Staff');
     }

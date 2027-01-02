@@ -1,23 +1,23 @@
-import {parkCard,parkStatus} from './wild-park-ui.js?v=da07d87d83';
-import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=da07d87d83';
-import { drawLead } from './wild-lead.js?v=da07d87d83';
-import { markerLabel } from './wild-landing.js?v=da07d87d83';
-import { chapterLabel } from './wild-family.js?v=da07d87d83';
-import { renderGuide, renderLife } from './wild-menu.js?v=da07d87d83';
+import {parkCard,parkStatus} from './wild-park-ui.js?v=37dcc9346c';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=37dcc9346c';
+import { drawLead } from './wild-lead.js?v=37dcc9346c';
+import { markerLabel } from './wild-landing.js?v=37dcc9346c';
+import { chapterLabel } from './wild-family.js?v=37dcc9346c';
+import { renderGuide, renderLife } from './wild-menu.js?v=37dcc9346c';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=da07d87d83';
-import { CAMP } from './ambient.js?v=da07d87d83';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=da07d87d83';
-import { SENSE } from './senses.js?v=da07d87d83';
-import { VISION } from './vision.js?v=da07d87d83';
-import { AUTOPILOT_MODES } from './autopilot.js?v=da07d87d83';
-import { FOOD, eats } from './resources.js?v=da07d87d83';
-import { LIFE } from './life.js?v=da07d87d83';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=da07d87d83';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=da07d87d83';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=da07d87d83';
-import { PLACE_NAMES } from './places.js?v=da07d87d83';
+import { SPECIES, PLAYABLE } from './species.js?v=37dcc9346c';
+import { CAMP } from './ambient.js?v=37dcc9346c';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=37dcc9346c';
+import { SENSE } from './senses.js?v=37dcc9346c';
+import { VISION } from './vision.js?v=37dcc9346c';
+import { AUTOPILOT_MODES } from './autopilot.js?v=37dcc9346c';
+import { FOOD, eats } from './resources.js?v=37dcc9346c';
+import { LIFE } from './life.js?v=37dcc9346c';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=37dcc9346c';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=37dcc9346c';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=37dcc9346c';
+import { PLACE_NAMES } from './places.js?v=37dcc9346c';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -226,6 +226,10 @@ export class HUD {
       $('labTxt').textContent = r ? `Done: ${r.time}s (${r.hits}/${r.of} rings)${r.medal ? ' · ' + r.medal : ''}` : `Flight Lab · ${g.lab.t.toFixed(1)} s · rings ${g.lab.rings.filter(x => x.done).length}/${g.lab.rings.length} → then ${a.contact === 'top' ? 'perch on the beacon tree' : a.contact === 'water' ? 'land on the water at the beacon' : 'hang on the beacon tree'}`; }
     else $('labBar').hidden = true;
     this.say(g.tour && (g.autopilot.on || g.tour.ended) ? '' : path ? path.hint() : g.promptText() || (N.on && N.warn ? WARN[N.warn === 'energy' && sp.id === 'duck' ? 'energyDuck' : N.warn] : ''));
+    // Clear the opening pair and the right thumb controls on phones.
+    if (dock && !$('spoken').hidden) {
+      $('spoken').style.setProperty('--speech-top',Math.ceil(ob.getBoundingClientRect().bottom+9)+'px');
+    }
     placeFlightNotice();
     this.updateMarks(true);
     if ((this.mapAcc += 0.1) > 0.25) { this.mapAcc = 0; this.drawMap(); }
@@ -363,7 +367,6 @@ export class HUD {
     const chk = (id, key, fn) => { const el = $(id); el.checked = !!S[key]; el.onchange = () => { S[key] = el.checked; fn?.(el.checked); g.persist(); }; };
     chk('qGoals','suggestions', on=>{ if (g.mode==='free') { g.dyn.reset(); if (!on && g.rec().wild) g.rec().wild.guided=false; } renderGuide(this); }); chk('qAssist', 'assist'); chk('qMeters', 'freeNeeds', () => { if (g.mode === 'free') g.applyModeRules(); }); chk('qTimeFlow', 'timeFlow', () => { if (g.mode === 'free') g.applyModeRules(); });
     chk('qLefty', 'lefty', v => document.body.classList.toggle('lefty', v)); chk('qUpDown', 'updown', v => document.body.classList.toggle('updown', v));
-    chk('qDuskMusic','riverMusic',enabled=>{if(!enabled)g.night?.score.stop();});
     chk('qReduced', 'reduced', v => { g.rig.reduced = v; }); chk('qSubs', 'subtitles');
     $('tipOk').onclick = () => this.tipClose(); $('tipOff').onclick = () => { g.save.settings.tips = false; this.tipClose(); g.persist?.(); };
     $('qTips').onclick = () => { g.save.tutorials = {}; g.save.settings.tips = true; g.persist?.(); this.toast('Tips and first-time prompts will show again', 2600); };
@@ -371,7 +374,7 @@ export class HUD {
     $('qSteer').value = g.input.steering;
     $('qSteer').oninput = e => { g.input.steering = g.input.prefs.set({sensitivity:+e.target.value}).sensitivity; };
     rng('qSens', () => S.sens, v => { S.sens = v; g.input.sens = v; });
-    for (const k of ['master', 'ambience', 'effects', 'calls']) rng('a_' + k, () => S.audio[k], v => { S.audio[k] = v; g.applyAudio(); });
+    for (const k of ['master', 'music', 'narration', 'ambience', 'effects', 'calls']) rng('a_' + k, () => S.audio[k], v => { S.audio[k] = v; g.applyAudio(); if (k==='master' && v) g.amb.unlock(true); });
     $('menuX').onclick = () => this.closeMenu();
     $('mFree').onclick = () => { g.setMode('free'); this.closeMenu(); };
     $('mStory').onclick = () => { g.setMode('story'); this.closeMenu(); };
@@ -389,7 +392,7 @@ export class HUD {
     window.RoninMobileInput?.active?.release('menu');
     const g = this.g, id = g.animal.species.id;
     $('menu').classList.add('on');
-    g.paused = true;
+    g.paused = true; g.tourVoice?.interrupt(); g.amb?.silence();
     g.persist();
     $('mStory').textContent = id === 'flyingfox' ? 'Story: First Night' : id === 'duck' ? 'Story: River Morning' : id === 'ibis' ? 'Story: City Ibis' : id === 'possum' ? 'Story: Night Out' : id === 'waterdragon' ? 'Story: Sun on the River' : id === 'kookaburra' ? 'Story: Home Ground' : 'Story: First Day';
     $('mLife').hidden = $('mLife').disabled = !LIFE[id];

@@ -49,6 +49,12 @@ self.addEventListener('fetch', (e) => {
         } catch {}
         return cache.match('index.html');
       }
+      // Only serve a cached recording to the matching edition. A new page
+      // can run under the previous worker until its remaining tabs close.
+      if (url.pathname.startsWith(root.pathname+'audio/') && url.searchParams.get('v')===BUILD) {
+        url.search='';
+        return (await cache.match(url.href)) || fetch(e.request);
+      }
       return (await cache.match(e.request)) || fetch(e.request);
     })(),
   );

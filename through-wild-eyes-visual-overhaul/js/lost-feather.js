@@ -1,7 +1,7 @@
-import { Story } from './story.js?v=da07d87d83';
-import { Dusk } from './dusk.js?v=da07d87d83';
-import { wildRecord, homeKey, closed, distance } from './wild-goals.js?v=da07d87d83';
-import { FeatherFriend, friendGrip } from './feather-friend.js?v=da07d87d83';
+import { Story } from './story.js?v=37dcc9346c';
+import { Dusk } from './dusk.js?v=37dcc9346c';
+import { wildRecord, homeKey, closed, distance } from './wild-goals.js?v=37dcc9346c';
+import { FeatherFriend, friendGrip } from './feather-friend.js?v=37dcc9346c';
 
 const steps=['play','explore','shelter','feather','answer','reunite','leadHome'];
 const titles=['Play with Pip','Fly together','Out of the rain','A pale feather','Two taps','Side by side','Lead Pip home'];
@@ -43,11 +43,20 @@ export class LostFeather {
     this.storm=this.reply=this.age=this.timer=this.debounce=this.waited=0;
     this.pending=null; this.heard=this.greeted=this.confirmed=false;
     const saved=wildRecord(g).lostFeather;
-    const cp=!restart && validFeather(saved)?saved:null;
+    // Map the earlier five-beat journey to safe starting perches. Its tree
+    // keys and companion state cannot be used with Pip's paired perches.
+    const legacy=saved?.version===1 && saved.friend==='Cloud' &&
+      ['explore','storm','reply','home'].includes(saved.step);
+    const cp=restart ? null : validFeather(saved) ? saved : legacy ? {
+      step:({explore:'explore',storm:'feather',reply:'answer',home:'leadHome'})[saved.step],
+      shared:false,high:!!saved.high,looked:!!saved.clue
+    } : null;
     this.shared=cp?.step==='play'?null:cp?.shared??null;
     this.far=!!cp?.far; this.high=!!cp?.high;
     this.looked=!!cp?.looked;
     this.oldWeather={...g.eco.weather};
+    // Populate the flock first so nobody takes the paired grip reserved for Pip.
+    g.flock.reset({x:290,z:236});
     this.layout(cp?.trees);
     const a=g.animal;
     g.needs.set('off'); g.stageMods={size:.93,cruise:1.17};
@@ -66,7 +75,6 @@ export class LostFeather {
     a.feedT=0; a.hop=null; a.energy=100; a.placeOnSite(seat);
     a.roll=a.pitch=0; g.feeding=g.target=null;
     g.rig.set('third'); g.rig.pos=null; g.rig.pitch=.09; g.rig.zoom=1;
-    g.flock.reset({x:this.home.top.x,z:this.home.top.z});
     this.post={x:110,z:45,y:g.env.waterLevel+24};
     g.story.begin(); g.objTarget=this.point();
     this.actor=new FeatherFriend(g,this);
@@ -168,7 +176,7 @@ export class LostFeather {
     }
     if(k==='call') {
       if(this.debounce>0)return true;
-      a.call=.7;g.voices.screech(0,.48);
+      a.call=.7;g.voices.screech(0,.48,'signal');
       if(step==='answer' || step==='feather' && a.pos.distanceTo(this.friend.top)<53)this.queue();
       else if(step==='reunite' && this.on(this.friend) && this.actor.paired && !this.timer) {
         this.reply=2; this.timer=1.65; this.debounce=2;

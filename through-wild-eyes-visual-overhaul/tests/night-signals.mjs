@@ -21,9 +21,31 @@ test('The family call is optional, delayed, spatial and throttled',()=>{
   assert.ok(signal.tick(.27,'home'));
   assert.ok(!signal.tick(.5,'home'));
   const calls=[];
-  Voices.prototype.kin.call({burst:x=>calls.push(x)},-.42,1);
-  assert.deepEqual([...new Set(calls.map(x=>x.when))],[0,.15,.43]);
-  assert.ok(calls.every(x=>x.bus==='calls' && x.pan===-.42));
+  const mixer={audible:true,levels:{calls:1},ctx:{currentTime:4},cool:new Map(),g:{},
+    async play(id,bus,vol,opts) {
+      calls.push({id,bus,vol,...opts});
+      this.cool.set(opts.key,this.ctx.currentTime+opts.gap);
+    }};
+  const v=new Voices(mixer);
+  v.kin(-.42,1);
+  v.kin(-.42,1);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].id,'fox-3');
+  assert.equal(calls[0].rate,1);
+  assert.equal(calls[0].bus,'calls');
+  assert.equal(calls[0].pan,-.42);
+  mixer.ctx.currentTime+=3;
+  v.kin(0,.78,true);
+  assert.notEqual(calls[1].id,calls[0].id);
+  mixer.ctx.currentTime+=.86;
+  v.kin(.5,.55);
+  assert.equal(calls[2].id,calls[0].id);
+  assert.equal(calls[2].pan,.5);
+  assert.ok(calls[2].vol<calls[0].vol);
+  mixer.levels.calls=0;
+  mixer.ctx.currentTime+=3;
+  v.kin(0,1);
+  assert.equal(calls.length,3);
 });
 test('A quick departure gets one echo and a fresh play inherits no answer',()=>{
   const signal=new KinSignal();

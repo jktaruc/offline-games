@@ -1,3 +1,4 @@
+import { bearingPan } from './sound.js?v=37dcc9346c';
 // Ambient wildlife at reduced fidelity.
 //   Camp: grey-headed flying-foxes hanging from real branch undersides in the riverside camp (one instanced mesh).
 //         At dusk and at night part of the colony streams out over the park (instanced flapping silhouettes).
@@ -6,11 +7,11 @@
 //          (utility.js: needs, personality, threats, weather); stories steer the whole flock with modes (forage, follow,
 //          roost). They update less often when far from the camera and are hidden beyond 250 m.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=da07d87d83';
-import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=da07d87d83';
-import { flockTick } from './perf.js?v=da07d87d83';
+import { Animal } from './movement.js?v=37dcc9346c';
+import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=37dcc9346c';
+import { flockTick } from './perf.js?v=37dcc9346c';
 
-import { campLayout, roostDetail } from './ronin-wildlife/roost.js?v=da07d87d83';
+import { campLayout, roostDetail } from './ronin-wildlife/roost.js?v=37dcc9346c';
 
 export const CAMP = { x: 372, z: -472, r: 80 };       // riverside camp, north-east corner of the park (approximate centre)
 
@@ -148,7 +149,10 @@ export class Camp {
     this.detail.update(focus, Math.max(0, this.N - Math.round(this.active * 2.5)), this.t);
     // camp chatter when the listener is close
     const dc = Math.hypot(focus.x - CAMP.x, focus.z - CAMP.z);
-    if (voices && dc < 200 && (this.chat = (this.chat ?? 0) - dt) < 0) { this.chat = 0.3 + Math.random() * (night > 0.5 ? 2.5 : 1.0); voices.chatter(Math.random() * 1.6 - 0.8, (1 - dc / 200) * (night > 0.5 ? 0.6 : 1)); }
+    if (voices && dc < 200 && (this.chat = (this.chat ?? 0) - dt) < 0) {
+      this.chat = 9 + rnd()*7;
+      voices.colony?.(bearingPan(voices.amb.g,CAMP,focus), (1-dc/200)**1.3);
+    }
   }
 }
 
@@ -263,7 +267,7 @@ export class Flock {
     B.ground = null; B.foraging = false; B.node = null; B.u.action = 'flee';
     if (!B.target) return false;
     a.act('takeoff'); B.rest = 6 + Math.random() * 6; B.dwell = 0; B.retarget = 4;
-    if (voices && dc < 90) { a.call = 1; voices.screech(0, 0.6 * (1 - dc / 90)); voices.cue?.('alarm', '[Cockatoos screech an alarm]', 12); }
+    if (voices && dc < 90) { a.call = 1; voices.screech(voices.amb ? bearingPan(voices.amb.g,a.pos) : 0, 0.6 * (1 - dc / 90),'signal'); voices.cue?.('alarm', '[Cockatoos screech an alarm]', 12); }
     for (const b of this.birds) if (b !== a && b.state === 'ground' && b.pos.distanceTo(a.pos) < 30 && !b.brain.flush) { b.brain.flush = true; b.brain.flushFrom = th; }
     if (!this._lastFlush || this.t - this._lastFlush > 5) { this._lastFlush = this.t; this.emit('flush', { kind: th.kind, x: a.pos.x, z: a.pos.z }); }
     return true;
@@ -295,7 +299,7 @@ export class Flock {
         let threat = null;
         if (eco) { const th = eco.threatNear(a.pos, 1.4); if (th) { let fd = flightDistance(U, th, a.state === 'perch'); if (th.kind === 'crowd' && B.node?.kind === 'scraps') fd -= 5.5; if (th.d < fd) threat = th; } }
         else if (a.state === 'ground' && opts.people && opts.people.some(p => Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z) < 7)) threat = { kind: 'person', x: a.pos.x + 1, z: a.pos.z };
-        if (Math.random() < sdt * 0.04 && voices && dc < 70) { a.call = 1; voices.screech(0, 0.5 * (1 - dc / 70)); }
+        if (Math.random() < sdt * 0.04 && voices && dc < 70) { a.call = 1; voices.screech(voices.amb ? bearingPan(voices.amb.g,a.pos,cam.position) : 0, 0.5 * (1 - dc / 70)); }
         const settled = this.mode === 'roost' && a.state === 'perch' && a.site?.tree === this.roostTree;
         if (this.mode === 'forage' && a.state === 'ground' && B.foraging && !B.flush && !threat) B.rest = Math.max(B.rest, 2);
         // a storm or a hot afternoon makes an exposed bird reconsider soon

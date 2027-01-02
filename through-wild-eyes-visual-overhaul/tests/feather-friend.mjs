@@ -16,13 +16,13 @@ function initialise(preset,shared,step='play') {
   g.env.center={x:0,z:0};
   g.env.radius=2400;
   p.model=portrait(g.scene,p.species);
+  g.flock.reset({x:290,z:236});
   const at=(x,z)=>resolvePerch(g,x,z,new Set(),null,true);
   const s={home:at(290,236),friend:shared?at(60,-120):at(-90,-150),clue:at(35,40),
     step,name:'Pip',storm:0,reply:0,shared:null};
   p.placeOnSite(step==='play'?s.home:s.friend);
   p.setMods({size:.93,cruise:1.17});
   p.animate(dt,false);
-  g.flock.reset({x:s.home.top.x,z:s.home.top.z});
   return {g,p,s};
 }
 
@@ -82,6 +82,7 @@ for (const preset of ['low','high']) {
   test(preset+' • Pip flies independently, answers from his search tree and physically lands back home',()=>{
     const {g,p,s}=initialise(preset,shared);
     const f=new FeatherFriend(g,s),actor=f.actor;
+    assert.ok(f.settled && f.paired);
     s.shared=shared;s.step='explore';
     assert.ok(p.act('takeoff'));
     for(let i=0;i<54;i++){p.update(dt,controls,air); f.update(dt);}

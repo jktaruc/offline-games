@@ -1,11 +1,11 @@
 // The park remembers the last place each adult was played in Free Roam.
 // Only names earned by a real saved family can appear on the other side.
-import {SPECIES} from './species.js?v=da07d87d83';
-import {identities} from './wild-family.js?v=da07d87d83';
-import {inRange,closed} from './wild-goals.js?v=da07d87d83';
-import {manual,supported,distance} from './wild-memory.js?v=da07d87d83';
-import {WildVisitors} from './wild-visitors.js?v=da07d87d83';
-import {ParkHabitat} from './wild-park-habitat.js?v=da07d87d83';
+import {SPECIES} from './species.js?v=37dcc9346c';
+import {identities} from './wild-family.js?v=37dcc9346c';
+import {inRange,closed} from './wild-goals.js?v=37dcc9346c';
+import {manual,supported,distance} from './wild-memory.js?v=37dcc9346c';
+import {WildVisitors} from './wild-visitors.js?v=37dcc9346c';
+import {ParkHabitat} from './wild-park-habitat.js?v=37dcc9346c';
 
 const other=sp=>sp==='cockatoo'?'flyingfox':'cockatoo';
 const known=gen=>Number.isSafeInteger(gen) && gen>0 && gen<Number.MAX_SAFE_INTEGER-2;

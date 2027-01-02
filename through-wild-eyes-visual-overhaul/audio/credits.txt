@@ -1,0 +1,58 @@
+# Through Wild Eyes wildlife and sound effects
+
+The park is a sound design assembled from recordings in several places. The clips are not a survey of Parramatta Park. The story assigns calls to individual characters. No source establishes a specific animal's age, sex, relationship or reason for calling.
+
+## Grey-headed flying fox
+
+© The State of Queensland 1995–2027. The [Queensland Government species account](https://www.qld.gov.au/environment/plants-animals/animals/living-with/bats/flying-foxes/roost-monitoring-locations/flying-fox-roost-monitoring-and-locations/grey-headed-flying-fox) identifies [greyhead_flying_fox.mp3](https://www.des.qld.gov.au/__data/assets/file/0020/253505/greyhead_flying_fox.mp3) as a grey-headed flying-fox recording. The [department's copyright statement](https://www.detsi.qld.gov.au/help/legal/copyright) provides [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for its copyright material with specified exceptions. The linked recording and account identify no separate audio owner or licence.
+
+The three mono MP3 adaptations are trimmed, filtered, faded, level matched and re-encoded. The original has a limited high-frequency range. Keep this attribution with the files. No endorsement is implied.
+
+| Clip | Original segment in seconds |
+| --- | --- |
+| fox-1.mp3 | 4.32–5.68 |
+| fox-2.mp3 | 10.66–11.87 |
+| fox-3.mp3 | 16.89–18.36 |
+
+## Surroundings and wildlife
+
+The Freesound contributors below released these recordings under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). We used excerpts from their public high-quality previews, mixed to mono, filtered, levelled and encoded as MP3. The six environmental beds include a one-second internal crossfade for smooth repetition. The links lead to the contributors' source pages. Licences were checked on 2 January 2027 in Sydney.
+
+| Game clip | Source and contributor | What was recorded |
+| --- | --- | --- |
+| colony.mp3 | [Flying foxes and bugs.wav](https://freesound.org/people/ryanm5434/sounds/621035/) by ryanm5434 | Flying foxes and insects at Centennial Park in Sydney. The contributor does not specify the species. |
+| cockatoo-1.mp3, cockatoo-2.mp3, cockatoo-3.mp3, flock.mp3, morning.mp3 | [Sulphur Crested Cockatoo](https://freesound.org/s/783046/) by the contributor listed on Freesound as jacques.devo… | Sulphur-crested cockatoo with magpies at Stirling in the Adelaide Hills. The longer dawn excerpt includes other birds. |
+| night.mp3 | [Night Crickets Ambience on Rural Property](https://freesound.org/people/OwlStorm/sounds/320145/) by Ashe Kirk of Owlish Media (OwlStorm) | Crickets and insects at Holsworthy in NSW. |
+| river.mp3 | [Water_Lapping_Windy_Day_Gore_Creek_2.wav](https://freesound.org/people/DangerLaef/sounds/692542/) by DangerLaef | Two passages of waves where Gore Creek meets the Lane Cove River in Sydney. |
+| leaves.mp3 | [Soft Wind in the Trees](https://freesound.org/people/Borgory/sounds/751473/) by Borgory | Wind and rustling leaves. Tree species unspecified. |
+| city.mp3 | [City hum #1](https://freesound.org/people/morosopher/sounds/179117/) by morosopher | Traffic heard across a lake. |
+| rain.mp3 | [Rain on leaves](https://freesound.org/people/SamsterBirdies/sounds/584272/) by SamsterBirdies | Rain falling on foliage. |
+| kookaburra.mp3 | [Kookaburra.wav](https://freesound.org/people/Rimmer/sounds/662080/) by Rimmer | Several kookaburras at dawn in suburban Sydney. |
+| duck.mp3 | [Ducks_1-2.aif](https://freesound.org/people/Justin.Mckinsey/sounds/90091/) by Justin.Mckinsey | Pond ducks and water. Duck species unspecified. |
+| bark.mp3 | [Distant Dog Barking 1_1](https://freesound.org/people/Joao_Janz/sounds/483698/) by Joao_Janz | A dog barking in the distance. |
+
+## Movement and feeding Foley
+
+These [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) excerpts from Freesound are illustrative effects. The edit uses sound layering, speed changes, filtering, fades and peak control. They do not document either protagonist species performing the action.
+
+| Game clip | Sources and contributors | Material used |
+| --- | --- | --- |
+| fox-wing-1.mp3, fox-wing-2.mp3 | [Wing Flap (Flag Flapping) 6a](https://freesound.org/people/ani_music/sounds/244981/) by ani_music and [BIRD.wav](https://freesound.org/people/MootMcnoodles/sounds/426333/) by MootMcnoodles | Soft flap effect and bird wing movement |
+| bird-wing-1.mp3, bird-wing-2.mp3 | [wings.wav](https://freesound.org/people/Godowan/sounds/240476/) by Godowan and [BIRD.wav](https://freesound.org/people/MootMcnoodles/sounds/426333/) by MootMcnoodles | Short wing flutters |
+| land.mp3, climb.mp3 | [Cunching Bark](https://freesound.org/people/rupertcole/sounds/530270/) by rupertcole. Landing also uses [BIRD.wav](https://freesound.org/people/MootMcnoodles/sounds/426333/) by MootMcnoodles | Bark movement and a wing flutter |
+| preen.mp3 | [RustlingLeaves01.wav](https://freesound.org/people/nickyg11p/sounds/390849/) by nickyg11p | A close rustle |
+| crack.mp3 | [Crunch.mp3](https://freesound.org/people/Pancakebees/sounds/680103/) by Pancakebees | Sunflower seed crunching. Pip’s two taps use the first short transient as Foley. |
+| feed.mp3 | [Crunch](https://freesound.org/people/dev9998/sounds/719966/) by dev9998 | A celery bite |
+| drink.mp3 | [Large Dog Drinking.mp3](https://freesound.org/people/mpuffenbarger/sounds/562281/) by mpuffenbarger | Short water-lapping sounds |
+
+## Further field recording
+
+Obtain separately cleared, behaviour-labelled mother and pup calls, verified adult contact and reply calls, isolated wing, claw, bill and feeding sounds, and longer local park recordings including wind in identified eucalypts. Record the place, date, contributor, consent, offline redistribution and modification permissions for each replacement.
+
+## Music and narration
+
+Seven original instrumental cues were made for this game with OpenAI Sound on 2 January 2027 (Sydney). They are generated chamber music, edited into individual phrases with fades, level matching and stereo MP3 encoding. No external music or performer recordings were supplied.
+A Night to Remember uses leave, discovery, lattice and home.
+The Lost Feather uses play, search and together.
+
+OpenAI Sound also rendered the 32 Australian English voice lines. These are generated catalogue narration, not recordings by a hired performer. Game text and new original story lines were edited into individual mono MP3 clips. No custom voice or impersonation was used. Each film has one narrated observation per chapter. The additional captions are deliberately silent. The human recording guide and scripts are in docs/narration.md in the source repository.

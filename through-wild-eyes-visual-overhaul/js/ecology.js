@@ -7,9 +7,9 @@
 // With time standing still (Free Roam), human activity follows the frozen hour, and storms roll through on a real-time
 // cycle when the weather setting is "Changing".
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { damaged } from './wild-ecosystem.js?v=da07d87d83';
-import { manual, memory, nodeKey } from './wild-memory.js?v=da07d87d83';
-import { Humans } from './humans.js?v=da07d87d83';
+import { damaged } from './wild-ecosystem.js?v=37dcc9346c';
+import { manual, memory, nodeKey } from './wild-memory.js?v=37dcc9346c';
+import { Humans } from './humans.js?v=37dcc9346c';
 
 export const seeded = s => { s = (Math.abs(Math.floor(s)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -264,7 +264,7 @@ export class Ecology {
         const x = c.x + d.x, y = c.y - 12 + d.y, z = c.z + d.z; a.setXYZ(i * 2, x, y, z); a.setXYZ(i * 2 + 1, x - w.x * 0.03, y + 0.55, z - w.z * 0.03); }
       a.needsUpdate = true;
     }
-    g.voices.rain?.(rain); if (g.amb.windGain) g.amb.windGain.gain.setTargetAtTime(0.05 + 0.14 * s, g.amb.ctx.currentTime, 0.5);
+    g.voices.rain?.(rain);
     if (!g.feather && s > 0.55 && (this.thunder -= dt) < 0) { this.thunder = 9 + Math.random() * 14; g.voices.thunder?.(0.5 + 0.5 * s); g.hud?.cue('thunder', '[Thunder rumbles]', 20); }   // distant rumble, no flashes
   }
   dispose() {

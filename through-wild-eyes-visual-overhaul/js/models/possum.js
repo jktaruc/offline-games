@@ -1,6 +1,6 @@
-import { stance } from '../ronin-wildlife/stance.js?v=da07d87d83';
-import { attention, contour, patch, claw, guardHairs, bindChain } from '../ronin-wildlife/anatomy.js?v=da07d87d83';
-import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=da07d87d83';
+import { stance } from '../ronin-wildlife/stance.js?v=37dcc9346c';
+import { attention, contour, patch, claw, guardHairs, bindChain } from '../ronin-wildlife/anatomy.js?v=37dcc9346c';
+import { surfaceDetail } from '../ronin-wildlife/surfaces.js?v=37dcc9346c';
 // Common brushtail possum (Trichosurus vulpecula): original procedural model for Through Wild Eyes, built in the same
 // style as the birds (vertex-coloured ellipsoids and tubes, one merged mesh per moving part).
 //

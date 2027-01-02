@@ -21,6 +21,6 @@ The park, the animals and the flights are simulated. The films recreate field ob
 
 ## Playback and accessibility
 
-Captions use the same original script as the optional read-aloud feature. The browser must report an installed English voice. The film prefers Australian English and never requests a remote voice. Captions also work offline after the game has cached the two scripts. A tap reveals playback controls. Tap the chapter title to jump to any chapter. This returns the camera to the film and starts a new replay window. Taking control returns to the live animal. Pause, replay and switching films also control narration. The read-aloud choice lasts for this session. The existing caption preference is saved with the other settings.
+Each chapter has one pre-rendered observation in Australian English, with additional commentary in captions. Matching requires the chapter, the cue, the on-screen text and the cinematic camera. Faster playback and replay use captions. Narration can be skipped, replayed or switched off. See [the voice script](narration.md) and [audio credits](../audio/credits.txt).
 
 During close-ups the sound follows the animal on screen. The river and new wildlife sounds soften while the narrator speaks. Watch the reflection and wake together in **A drink on the wing**. Both follow the film clock, including when you pause or replay the dip. The reflection of the animal uses the animated model. Reflections of nearby trees approximate the canopy from the park map to avoid rendering the whole park twice.

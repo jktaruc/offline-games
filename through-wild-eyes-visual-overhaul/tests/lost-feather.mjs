@@ -70,3 +70,16 @@ test('Checkpoints are story-local and reject stale greetings, tree IDs and anoth
   assert.notEqual(again.feather.home.tree,old.tree);
   again.feather.dispose();f.dispose();
 });
+
+test('Existing Cloud checkpoint migrates without overwriting First Day',()=>{
+  for(const [before,after] of Object.entries({explore:'explore',storm:'feather',reply:'answer',home:'leadHome'})){
+    const g=start('low',{version:1,friend:'Cloud',step:before,high:true,clue:true});
+    const f=g.feather;
+    assert.equal(f.step,after);
+    assert.equal(f.reply,0);
+    f.save();
+    assert.ok(validFeather(wildRecord(g).lostFeather));
+    assert.deepEqual(wildRecord(g).story,{chapter:'firstDay',flags:{held:true}});
+    f.dispose();
+  }
+});
