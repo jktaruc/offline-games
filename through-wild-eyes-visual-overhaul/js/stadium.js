@@ -87,9 +87,11 @@ function structure(light) {
             float edge = min(row.x,17.-row.x);
             float noise = fract(sin(dot(floor(row),vec2(47.7,8.1)))*132.18);
             float seat = (.38 + .75*step(.15,fract(row.y))*step(.09,fract(row.x))) * (.6 + noise*.8);
-            diffuseColor.rgb *= mix(seat,1.,smoothstep(.45,1.35,max(footprint.x,footprint.y)));
-            if(edge < .95) diffuseColor.rgb = vec3(.28,.29,.29) * (.8+.2*fract(row.y*2.));
-            if(edge < 2. && row.y < 4.) diffuseColor.rgb = vec3(.008);
+            float farRow = smoothstep(.45,1.35,max(footprint.x,footprint.y));
+            vec3 detail = diffuseColor.rgb * seat;
+            if(edge < .95) detail = vec3(.28,.29,.29) * (.8+.2*fract(row.y*2.));
+            if(edge < 2. && row.y < 4.) detail = vec3(.008);
+            diffuseColor.rgb = mix(detail, diffuseColor.rgb, farRow);
           }`).replace('#include <emissivemap_fragment>', `
           #include <emissivemap_fragment>
           // Negative power selects amber entrance uplights.
@@ -162,8 +164,16 @@ export function createStadium({H, low = false}) {
   group.rotation.y = -Math.atan(.25);
   function ground(x,z) {
     const dx = x-X, dz = z-Z;
-    if (abs(dx)>110 || abs(dz)>130) return;
-    if (inside(C*dx+S*dz,C*dz-S*dx)) return deck;
+    if (abs(dx)>118 || abs(dz)>138) return;
+    const u = abs(C*dx+S*dz), v = abs(C*dz-S*dx);
+    const r = Math.hypot(max(0, u-42), max(0, v-68));
+    if (r<=46) return deck;
+    // Follow the four concrete steps and the apron drawn around the
+    // bowl. Sampling bare terrain here left feet buried in the plinth.
+    if (r>=58) return;
+    const land = H(x,z);
+    if (r<51.9) return max(land,deck-.09-.22*Math.floor((r-45.7)/1.55));
+    return max(land,T.MathUtils.lerp(deck-.96,land-.22,(r-51.9)/6.1));
   }
   const light = {value: 0}, lamps = [], colliders = [];
   const {quad,strut,mesh} = structure(light);

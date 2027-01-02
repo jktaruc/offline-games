@@ -1,4 +1,5 @@
 // Habitat and close-ups use the position of the visible subject.
+import { bearingPan } from './sound.js?v=e11ea1f38f';
 const {min,max}=Math;
 function randomStream(seed) {
   return ()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
@@ -112,7 +113,7 @@ export class NatureSound {
       const dx=centre.x-focus.x,dz=centre.z-focus.z;
       const distance=Math.hypot(dx,dz);
       if (distance<95 && !g.feather && !g.tour)
-        amb.play('flock','calls',.21*(1-distance/95),{pan:(dx*Math.cos(a.yaw)-dz*Math.sin(a.yaw))/max(1,distance),gap:26,fade:1});
+        amb.play('flock','calls',.21*(1-distance/95),{pan:bearingPan(g,centre,focus),gap:26,fade:1});
     }
   }
 }

@@ -53,7 +53,10 @@ export class WaterFX {
     if (n) this.rings.instanceMatrix.needsUpdate = this.rings.instanceColor.needsUpdate = true;
     let d = 0;
     for (const D of this.dl) { if (!D.on) continue; D.age += dt; D.v.y -= 9.8 * dt; D.p.addScaledVector(D.v, dt); if (D.p.y < this.level) { D.on = false; continue; }
-      s.setScalar(1); m.compose(D.p, q.identity(), s); this.spray.setMatrixAt(d++, m); }
+      // Taper each falling bead into the surface, using the existing
+      // instance scale, so a full white dot never vanishes in midair.
+      s.setScalar(D.v.y>0 ? 1 : THREE.MathUtils.smoothstep(D.p.y-this.level,0,.09));
+      m.compose(D.p, q.identity(), s); this.spray.setMatrixAt(d++, m); }
     this.spray.count = d; if (d) this.spray.instanceMatrix.needsUpdate = true;
   }
 }
@@ -94,7 +97,7 @@ export class LeafFX {
     let n = 0; const m = this.m, q = this.q, e = this.e, s = this.s;
     for (const L of this.L) { if (!L.on) continue; L.age += dt; if (L.age >= L.life || L.p.y < L.floor) { L.on = false; continue; }
       L.v.y = Math.max(-0.7, L.v.y - 2.5 * dt); L.v.x *= 1 - dt * 1.5; L.v.z *= 1 - dt * 1.5; L.p.addScaledVector(L.v, dt); L.p.x += Math.sin(L.age * 4 + L.ph) * 0.25 * dt;   // flutter
-      const k = L.age / L.life; e.set(Math.sin(L.age * 5 + L.ph) * 0.9, L.age * L.spin, Math.cos(L.age * 4 + L.ph) * 0.6); q.setFromEuler(e); s.setScalar(k > 0.8 ? (1 - k) / 0.2 : 1);
+      const k = L.age / L.life; e.set(Math.sin(L.age * 5 + L.ph) * 0.9, L.age * L.spin, Math.cos(L.age * 4 + L.ph) * 0.6); q.setFromEuler(e); s.setScalar(Math.min(1, (1-k)/.2, Math.max(0,(L.p.y-L.floor)/.12)));
       m.compose(L.p, q, s); this.mesh.setMatrixAt(n++, m); }
     this.mesh.count = n; if (n) this.mesh.instanceMatrix.needsUpdate = true;
   }

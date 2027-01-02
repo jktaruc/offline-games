@@ -295,7 +295,7 @@ button:not(:disabled):active{filter:brightness(.88)}
 #ldHint{max-width:34em;margin:4px auto 2px}
 #ldHint:empty,#ldDetail:empty{display:none}
 #ldPicks{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
-#loader .freeTitle{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);gap:4px;margin:0 0 4px;
+#loader .freeTitle{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);gap:4px;margin:5px 0 0;
   background:#07171ee5;border:1px solid #a9d1d147;border-radius:16px;padding:4px}
 .freeTitle button{font-size:calc(14px*var(--ts,1));padding:6px;background:transparent;border:0}
 .freeTitle button[aria-pressed=true],#tSpeed button[aria-pressed=true]{color:#11272a;background:var(--gold)}
@@ -313,14 +313,14 @@ button:not(:disabled):active{filter:brightness(.88)}
 #loader #ldBat,.animal[data-id=flyingfox]{background:linear-gradient(110deg,#2e394c,#172d41);border-color:#a3c2f852}
 #loader .pick:after{content:"";position:absolute;right:16px;top:calc(50% - 4px);width:7px;height:7px;
   transform:rotate(45deg);border:solid var(--acc);border-width:2px 2px 0 0}
-#loader #ldFeather{grid-column:1/-1;background:linear-gradient(115deg,#25433a,#243d47);padding-right:36px}
+#loader #ldFeather{background:linear-gradient(115deg,#25433a,#243d47);padding:14px 38px 14px 16px}
 #ldFeather small{font-size:10px;letter-spacing:.12em;font-weight:800;color:#ade7cf;text-transform:uppercase}
-#loader #ldFeather b{font:normal 22px/1.2 Georgia,serif;margin-top:3px}
-#loader #ldRiver{margin-top:6px;padding:14px 38px 14px 16px;background:linear-gradient(115deg,#362e34,#4d3638);
+#loader #ldFeather b{font:normal 23px/1.2 Georgia,serif;margin-top:3px}
+#loader #ldRiver{padding:14px 38px 14px 16px;background:linear-gradient(115deg,#362e34,#4d3638);
   border-color:#ffba805e}
 #ldRiver small{font-size:10px;letter-spacing:.12em;font-weight:800;color:#ffb98c;text-transform:uppercase}
 #loader #ldRiver b{font:normal 23px/1.2 Georgia,serif;color:var(--sand);margin-top:3px}
-#ldRiver .icon{margin:0 5px 0 0;vertical-align:-3px;width:15px;height:15px}
+#ldRiver .icon,#ldFeather .icon{margin:0 5px 0 0;vertical-align:-3px;width:15px;height:15px}
 #loader #ldRiver span{color:#f7dfce}
 #loader .pick:focus-visible,.animal:focus-visible{outline:3px solid var(--mint)}
 #loader .card>.row{align-items:center;justify-content:flex-start;color:#c7dedb}
@@ -336,7 +336,7 @@ button:not(:disabled):active{filter:brightness(.88)}
 }
 @media(max-height:750px) and (orientation:portrait){
   #loader{--hero:min(70vw,33vh)}
-  #loader .pick,#loader #ldRiver{padding-block:9px;min-height:70px}
+  #loader .pick,#loader #ldRiver,#loader #ldFeather{padding-block:9px;min-height:70px}
   #loader .sub{margin-bottom:10px}
 }
 @media(max-height:480px) and (orientation:landscape){
@@ -344,13 +344,15 @@ button:not(:disabled):active{filter:brightness(.88)}
   #loader .card{max-width:100%;text-shadow:0 1px 6px #091820}
   #loader .sub{margin-bottom:8px;color:#fff}#loader h1{margin:4px 0}
   #ldPicks{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-  #ldPicks .freeTitle,#ldTourHelp,#ldRiver{grid-column:1/-1}
-  #ldPicks .freeTitle{max-width:375px}
+  #ldPicks .freeTitle,#ldTourHelp{grid-column:1/-1}
+  #ldPicks .freeTitle{margin:0}
+  #loader .edition{display:none}
   #loader .pick{padding:8px 20px 8px 64px;min-height:65px}
   #loader .pick:before{width:40px;height:40px;left:10px}
   #loader .pick b{font-size:14px}
-  #loader #ldRiver{margin-top:1px;padding:9px 25px 9px 14px}
-  #loader #ldRiver b{font-size:18px;display:inline;margin-left:12px}
+  #loader #ldRiver,#loader #ldFeather{padding:8px 24px 8px 12px}
+  #loader #ldRiver b,#loader #ldFeather b{font-size:19px}
+  #loader .card>.row{margin-top:6px}
   #ldTourHelp{background:#081b23da;padding:4px 8px;border-radius:6px}
 }
 @media(max-width:360px){
@@ -472,12 +474,18 @@ body.noui #status,body.noui #topR>div:first-child,body.noui #acts,body.noui #pro
 #menu .animal i{font-size:calc(11px*var(--ts,1));color:#acc6c8}
 #menu .animal span{line-height:1.35}
 #menu .animal[aria-pressed=true],#modeChoices button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 3px 0 var(--acc)}
-#menu .animal[aria-pressed=true] b:after,#modeChoices [aria-pressed=true]:not(#mTour):after,#mTour[aria-pressed=true] small:after{content:"✓";margin-left:5px;font-size:14px;color:var(--acc)}
-#modeChoices{display:grid;gap:7px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#menu .animal[aria-pressed=true] b:after,#modeChoices .modeGrid [aria-pressed=true]:after,#modeChoices [aria-pressed=true] small:after{content:"✓";margin-left:5px;font-size:14px;color:var(--acc)}
+#modeChoices,.modeGrid{display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#moreModes{grid-column:1/-1}
+#moreModes summary{padding:12px 4px;min-height:44px;cursor:pointer;color:var(--sand);font-size:calc(14px*var(--ts,1));font-weight:700}
+#moreModes .modeGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#modeChoices>button.btn{font-size:calc(15px*var(--ts,1));min-height:64px;overflow-wrap:anywhere}
+#modeChoices #mFeather{background:#28443c;color:#d4f7cf}
+#modeChoices #mFeather,#modeChoices #mRiver{font:normal calc(18px*var(--ts,1))/1.14 Georgia,serif}
 #modeChoices button{padding:7px 4px;line-height:1.2;font-size:calc(13px*var(--ts,1));min-height:48px}
 #modeChoices #mTour,#modeChoices #mFree{background:linear-gradient(120deg,#285052,#1b4144);color:#c4f3dc}
 #modeChoices #mRiver{background:#49383b;color:#ffdcb8}
-#modeChoices #mTour small{display:block;color:#b1d2ce;margin-top:3px;font-weight:600}
+#modeChoices button small{display:block;color:inherit;opacity:.88;margin-top:4px;font:500 calc(12px*var(--ts,1))/1.22 system-ui,sans-serif}
 #menu .small{font-size:calc(13px*var(--ts,1));line-height:1.42;opacity:.94}
 #modeNote,#menu .keys,#menu .credits{color:#adc3c9}
 #modeNote{margin:9px 0}
@@ -501,7 +509,7 @@ select{background:#0a202b;border-color:#a4d6cf61;max-width:100%;text-overflow:el
 #menu #wildBody>.row .btn:first-child{border-color:#9bdfce78;color:#eafff5;background:#285754}
 #menu #wildBody button:disabled{opacity:.6}
 @media(max-width:520px){
-  #modeChoices{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #moreModes .modeGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
   #menu .box{padding-inline:12px}
   #menuNav button{font-size:clamp(12px,calc(13px*var(--ts,1)),14px)}
 }
@@ -816,15 +824,17 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
 </defs></svg>
 <canvas id="c" aria-label="3D view of the park"></canvas>
 
-<div id="loader" role="dialog" aria-label="Loading">
+<div id="loader" role="dialog" aria-label="Through Wild Eyes">
   <div class="card">
-    <div class="edition">Ronin Lab · Visual Overhaul</div><h1>Through <em>Wild</em> Eyes</h1>
+    <div class="edition">Ronin Lab</div><h1>Through <em>Wild</em> Eyes</h1>
     <p class="sub">Parramatta Park · New South Wales</p>
     <div id="ldStatus" aria-live="polite">Starting…</div>
     <div id="ldBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
     <div id="ldHint" role="status"></div>
     <div id="ldDetail"></div>
     <div class="picks" id="ldPicks" hidden>
+      <button class="pick" id="ldRiver"><small><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-moon"/></svg>Flying fox · 5 min</small><b>A Night to Remember</b><span>Follow the river. Find Mum by her call.</span></button>
+      <button class="pick" id="ldFeather"><small><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-wing"/></svg>Cockatoo · 2 min</small><b>The Lost Feather</b><span>Find Pip after the storm and lead him home.</span></button>
       <div class="freeTitle row" role="group" aria-label="Choose how to explore">
         <button class="btn" id="ldFree" aria-pressed="true"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-wing"/></svg>Free Roam</button>
         <button class="btn" id="ldTour" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-play"/></svg>Guided Tour</button>
@@ -834,8 +844,6 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
       </div>
       <button class="pick" id="ldCockatoo"><b>Sulphur-crested cockatoo</b><span>Morning flights with the flock</span></button>
       <button class="pick" id="ldBat"><b>Grey-headed flying-fox</b><span>Dusk at the riverside camp</span></button>
-      <button class="pick" id="ldRiver"><small><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-moon"/></svg>Flying fox · River of Blossom</small><b>A Night to Remember</b><span>Follow blossom downriver. Find your mother’s call on the way home. · 5 min</span></button>
-      <button class="pick" id="ldFeather"><small>Sulphur-crested cockatoo</small><b>The Lost Feather</b><span>Find a familiar call after the storm. Lead your friend home.</span></button>
       <button class="pick" id="ldDuck"><b>Pacific black duck</b><span>Morning on the river</span></button>
       <button class="pick" id="ldIbis"><b>Australian white ibis</b><span>Lawns, shallows and picnics</span></button>
       <button class="pick" id="ldPossum"><b>Common brushtail possum</b><span>A night in the branches</span></button>
@@ -941,28 +949,33 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
     </nav>
   </header>
   <div class="box panel">
-  <h3 id="exploreTitle" tabindex="-1">Choose an animal</h3>
-  <div id="animals"></div>
-  <h3>Choose a mode</h3>
+  <h3 id="exploreTitle" tabindex="-1">Choose a flight</h3>
   <div id="modeChoices">
-    <button class="btn" data-mode="free" id="mFree">Free Roam</button>
-    <button class="btn" data-mode="tour" id="mTour">Guided Tour<small>Wildlife documentary · 6 min</small></button>
-    <button class="btn" id="mFeather">The Lost Feather</button>
-    <button class="btn" data-mode="river" id="mRiver">A Night to Remember · River of Blossom</button>
-    <button class="btn" data-mode="survival" id="mSurv">Survival</button>
-    <button class="btn" data-mode="story" id="mStory">Story</button>
-    <button class="btn" data-mode="life" id="mLife">Life Story</button>
-    <button class="btn" data-mode="career" id="mCareer">Wildlife Career</button>
-    <button class="btn" data-mode="daily" id="mDaily">Daily Challenge</button>
-    <button class="btn" data-mode="lab" id="mLab">Flight Lab</button>
-    <button class="btn" data-mode="discovery" id="mDisc">Discovery</button>
-    <button class="btn" data-mode="sandbox" id="mSandbox">Sandbox</button>
-    <button class="btn" data-mode="journey" id="mJourney">Scenic Journey</button>
+    <button class="btn" data-mode="river" id="mRiver">A Night to Remember<small>Flying fox · 5 min</small></button>
+    <button class="btn" data-mode="lostFeather" id="mFeather">The Lost Feather<small>Cockatoo · 2 min</small></button>
+    <button class="btn" data-mode="free" id="mFree">Free Roam<small>Explore at your pace</small></button>
+    <button class="btn" data-mode="tour" id="mTour">Guided Tour<small>Documentary · 6 min</small></button>
+    <details id="moreModes">
+      <summary>More modes</summary>
+      <div class="modeGrid">
+        <button class="btn" data-mode="survival" id="mSurv">Survival</button>
+        <button class="btn" data-mode="story" id="mStory">Story</button>
+        <button class="btn" data-mode="life" id="mLife">Life Story</button>
+        <button class="btn" data-mode="career" id="mCareer">Wildlife Career</button>
+        <button class="btn" data-mode="daily" id="mDaily">Daily Challenge</button>
+        <button class="btn" data-mode="lab" id="mLab">Flight Lab</button>
+        <button class="btn" data-mode="discovery" id="mDisc">Discovery</button>
+        <button class="btn" data-mode="sandbox" id="mSandbox">Sandbox</button>
+        <button class="btn" data-mode="journey" id="mJourney">Scenic Journey</button>
+      </div>
+    </details>
   </div>
+  <h3>Switch animal</h3>
+  <div id="animals"></div>
   <details class="small" id="modeNote">
     <summary>About the modes</summary>
     <p>In Free Roam, tap Wildlife while resting for a live close-up. Next changes the subject and Back returns to your animal. Guided Tour follows the life of a cockatoo flock by day or a flying-fox colony by night. Scenic Journey follows a quiet route with the controls tucked away.</p>
-    <p>Choose A Night to Remember for your first solo flight down the River of Blossom. Story is a 5–10 minute outing. Life Story follows five chapters from young animal to parent. In Survival, keep up with your needs as time passes.</p>
+    <p>A Night to Remember follows a young flying fox downriver. In The Lost Feather, help Pip find his way home. Each animal also has a short story under More modes. Life Story follows five chapters from young animal to parent. In Survival, keep up with your needs as time passes.</p>
     <p>Practise in Flight Lab, earn medals in Wildlife Career or try a new Daily Challenge each day. Records stay on this device.</p>
     <p>Discover places, plants and wildlife for your journal in Discovery. Choose your own world settings in Sandbox.</p>
   </details>
@@ -1027,7 +1040,7 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='074d5472e3'; var $=function(i){return document.getElementById(i)};
+  var BUILD='e11ea1f38f'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   // Choose the store and suppress ordinary URL actions before loading the engine.
@@ -1059,7 +1072,6 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
     function watch(on){
       api.tour=on;
       $('ldTourHelp').hidden=!on;
-      $('ldRiver').hidden=on;$('ldFeather').hidden=on;
       $('ldCockatoo').querySelector('span').textContent=on?'A day with the flock':'Morning flights with the flock';
       $('ldBat').querySelector('span').textContent=on?'Night of the pollinators':'Dusk at the riverside camp';
       $('ldTour').setAttribute('aria-pressed',String(on));
@@ -1067,9 +1079,9 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
     }
     watch(launch.get('mode')==='tour');
     $('ldTour').onclick=function(){watch(true)};
-    $('ldFree').onclick=function(){watch(false)};
-    $('ldRiver').onclick=function(){api.dusk=true;pick('flyingfox')};
-    $('ldFeather').onclick=function(){api.feather=true;pick('cockatoo')};
+    $('ldFree').onclick=function(){launch.delete('mode');launch.delete('adventure');watch(false)};
+    $('ldRiver').onclick=function(){api.tour=false;api.dusk=true;pick('flyingfox')};
+    $('ldFeather').onclick=function(){api.tour=false;api.feather=true;pick('cockatoo')};
     var picks={cockatoo:'ldCockatoo',flyingfox:'ldBat',duck:'ldDuck',ibis:'ldIbis',possum:'ldPossum',waterdragon:'ldDragon',kookaburra:'ldKooka'};
     Object.keys(picks).forEach(function(id){
       var button=$(picks[id]);
@@ -1078,7 +1090,9 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
     });
     var current;
     try{current=JSON.parse(localStorage.getItem('twe-visual-overhaul-save')||'{}').current}catch(e){}
-    $(picks[playable.includes(current)?current:playable[0]]).focus({preventScroll:true});
+    var first=mode==='river'?'ldRiver':story==='lostFeather'?'ldFeather':
+      mode?picks[playable.includes(species)?species:playable.includes(current)?current:playable[0]]:'ldRiver';
+    $(first).focus({preventScroll:true});
     if(launch.has('autostart')){
       api.feather=launch.get('adventure')==='lostFeather';
       enter(launch.get('species')||(launch.get('mode')==='river'?'flyingfox':null))
@@ -1116,7 +1130,8 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js?v='+BUILD).then(function(reg){
     function status(){
       var current=reg.active&&new URL(reg.active.scriptURL).searchParams.get('v')===BUILD;
-      $('offline').textContent=current?'Saved for offline play':reg.waiting?'Close game tabs to update':'Saving offline…';
+      $('offline').textContent=current?'Saved for offline play':reg.waiting?'Close game tabs to update':
+        reg.installing?'Saving offline…':'Offline update incomplete. Reopen when connected.';
     }
     status();if(reg.installing)reg.installing.addEventListener('statechange',status);
     navigator.serviceWorker.ready.then(status)
