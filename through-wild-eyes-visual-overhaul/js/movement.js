@@ -1,9 +1,9 @@
-import {mealPose} from './ronin-wildlife/family-motion.js?v=37dcc9346c';
-import {socialFrame} from './ronin-wildlife/social-motion.js?v=37dcc9346c';
-import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=37dcc9346c';
-import { observer } from './ronin-wildlife/stance.js?v=37dcc9346c';
-import { footSupport } from './ronin-wildlife/contact.js?v=37dcc9346c';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=37dcc9346c';
+import {mealPose} from './ronin-wildlife/family-motion.js?v=5ac764a5af';
+import {socialFrame} from './ronin-wildlife/social-motion.js?v=5ac764a5af';
+import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=5ac764a5af';
+import { observer } from './ronin-wildlife/stance.js?v=5ac764a5af';
+import { footSupport } from './ronin-wildlife/contact.js?v=5ac764a5af';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=5ac764a5af';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -16,6 +16,7 @@ import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=37dcc9346
 //   SwimMotor     paddling on the water surface with momentum (duck); walking out up a low bank; dabbling in place
 //   PounceMotor   a kookaburra's drop from a perch on to prey on the ground, steerable on the way down
 // Frame: x east, z south, y up; forward = (−sin yaw, −cos yaw).
+import {clearance} from './north-edge.js?v=5ac764a5af';
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 const V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -74,20 +75,20 @@ export class FlightMotor {
       a.energy = Math.max(0, a.energy - dt * (a.flapping ? F.cost.flap : F.cost.glide * (1 - saving)));
     }
     // ---- surroundings
-    const floor = env.floor(a.pos.x, a.pos.z), water = env.overWater(a.pos.x, a.pos.z);
+    const floor = env.floor(a.pos.x, a.pos.z, a.pos.y), water = env.overWater(a.pos.x, a.pos.z);
     // assisted clearance: look ahead along the path and lift over rising ground and roofs (after Codex's cockatoo)
     if (o.assist) {
       // over the river the terrain model can sit above the water surface, so use the water surface there (or skimming lifts you off)
       const nearWater = water || floor < env.waterLevel + 3;
       for (let i = 2; i <= 18; i += 2) {
-        const px = a.pos.x + f.x * i, pz = a.pos.z + f.z * i, req = (nearWater && env.overWater(px, pz) ? env.waterLevel : env.floor(px, pz)) + 0.7 - i * 0.55;
+        const px = a.pos.x + f.x * i, pz = a.pos.z + f.z * i, req = (nearWater && env.overWater(px, pz) ? env.waterLevel : env.floor(px, pz, a.pos.y)) + 0.7 - i * 0.55;
         if (req > a.pos.y && !(a.wantLand)) { a.pos.y = Math.min(req, a.pos.y + dt * 6); a.vy = Math.max(a.vy, 0); }
       }
     }
     // buildings: a roof is solid from the ground up
-    const roof = env.roofAt(a.pos.x, a.pos.z);
+    const roof = env.roofAt(a.pos.x, a.pos.z, a.pos.y);
     if (roof > -Infinity && a.pos.y < roof) {
-      if (prev.y >= env.roofAt(prev.x, prev.z) && env.roofAt(prev.x, prev.z) > -Infinity) a.pos.y = roof + 0.1;
+      if (prev.y >= env.roofAt(prev.x, prev.z, prev.y) && env.roofAt(prev.x, prev.z, prev.y) > -Infinity) a.pos.y = roof + 0.1;
       else { a.pos.copy(prev); a.speed *= 0.4; a.yaw += Math.PI * 0.6; a.emit('bump'); if (o.meters) a.energy = Math.max(0, a.energy - 4); }
     }
     // trunks: slide around stems; foliage: brushing through a crown slows the animal
@@ -126,7 +127,7 @@ export class ApproachMotor {
     const path = new THREE.QuadraticBezierCurve3(start, mid, to);
     const n = 80, arc = Math.min(1.85, len * 0.11), prof = [start.y];
     const wet = target.kind === 'water';
-    for (let i = 1; i < n; i++) { const t = i / n, v = path.getPoint(t), fl = wet && env.overWater(v.x, v.z) ? env.waterLevel : env.floor(v.x, v.z);
+    for (let i = 1; i < n; i++) { const t = i / n, v = path.getPoint(t), fl = wet && env.overWater(v.x, v.z) ? env.waterLevel : env.floor(v.x, v.z, v.y);
       prof.push(Math.max(v.y + arc * Math.sin(Math.PI * t) * (target.kind === 'bottom' ? -0.4 : 1), fl + Math.min(0.6, len * (1 - t) * 0.19, len * t * 0.19))); }
     prof.push(to.y);
     const slope = Math.max(7, len * 0.78) / n;
@@ -648,13 +649,13 @@ export class Animal {
   }
   // a clear patch of ground or roof ahead (from Codex's ground-site search, simplified)
   groundSite() {
-    const env = this.env, h = this.pos.y - env.floor(this.pos.x, this.pos.z), range = clamp(Math.max(3, this.speed) * h * 0.16, 5, 26);
+    const env = this.env, h = this.pos.y - env.floor(this.pos.x, this.pos.z, this.pos.y), range = clamp(Math.max(3, this.speed) * h * 0.16, 5, 26);
     let best = null, bs = 1e9;
     for (let r = 3; r <= 44; r += 3) for (let k = 0; k < 16; k++) {
       const ang = this.yaw + (k / 16) * Math.PI * 2, x = this.pos.x - Math.sin(ang) * r, z = this.pos.z - Math.cos(ang) * r;
-      if (env.overWater(x, z)) continue;
+      if (env.overWater(x, z) || clearance(x,z)<1) continue;
       if (env.branches.treesNear(x, z, 3).some(ti => { const t = env.trees[ti]; return Math.hypot(t.x - x, t.z - z) < TRUNK_R[t.t] * t.s + 1; })) continue;
-      const sc = Math.abs(r - range) + r * (1 - Math.cos(ang - this.yaw)) * 1.4; if (sc < bs) { bs = sc; best = new V(x, env.floor(x, z), z); }
+      const sc = Math.abs(r - range) + r * (1 - Math.cos(ang - this.yaw)) * 1.4; if (sc < bs) { bs = sc; best = new V(x, env.floor(x, z, this.pos.y), z); }
     }
     return best;
   }

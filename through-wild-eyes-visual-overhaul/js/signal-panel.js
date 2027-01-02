@@ -1,4 +1,4 @@
-import {actionsFor, signalLabel} from './wild-signals.js?v=37dcc9346c';
+import {actionsFor, signalLabel} from './wild-signals.js?v=5ac764a5af';
 
 // The tray shares the Wildlife controls. It is created once, and lives
 // outside both the flight controls and the scrolling animal notes.

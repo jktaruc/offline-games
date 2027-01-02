@@ -5,8 +5,8 @@
 // two games keep separate copies. Ground heights past the park's terrain, bridge decks, facade details and the planting
 // are simplified, not a survey.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import DATA from './riverfront-data.js?v=37dcc9346c';
-import { mergeStatic } from './perf.js?v=37dcc9346c';
+import DATA from './riverfront-data.js?v=5ac764a5af';
+import { mergeStatic } from './perf.js?v=5ac764a5af';
 
 const { Vector3: V } = T;
 const mat = (color, opts = {}) => new T.MeshStandardMaterial({color, roughness: .83, ...opts});
@@ -42,7 +42,7 @@ function bar(to,m,a,b,width,depth=width) {
 }
 // Build a single envelope batch. One quad per wall carries whole bays and
 // floors, so window details cost no extra geometry, images or shadow draws.
-function district(W, root, baked) {
+export function district(W, root, baked) {
   const position=[], colour=[], uv=[], layout=[], index=[];
   function add(p,y,h,id) {
     const hall=partIds.includes(id), tall=h>39;

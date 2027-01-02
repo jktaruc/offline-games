@@ -1,5 +1,5 @@
 {
- "build": "37dcc9346c",
+ "build": "5ac764a5af",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -8,6 +8,7 @@
   "js/branch-motion.js",
   "js/camera.js",
   "js/camp-play.js",
+  "js/cathedral-square.js",
   "js/clock.js",
   "js/companions.js",
   "js/documentary.js",
@@ -56,6 +57,9 @@
   "js/needs.js",
   "js/night-family.js",
   "js/night.js",
+  "js/north-bank.js",
+  "js/north-data.js",
+  "js/north-edge.js",
   "js/park-audio.js",
   "js/park-light.js",
   "js/perf.js",
@@ -102,6 +106,7 @@
   "js/sound.js",
   "js/species.js",
   "js/spoken-lines.js",
+  "js/stadium.js",
   "js/station.js",
   "js/story.js",
   "js/tips.js",

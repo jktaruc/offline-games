@@ -1,78 +1,80 @@
-import { Communication } from './wild-communication.js?v=37dcc9346c';
-import { Playmates } from './wild-playmates.js?v=37dcc9346c';
-import { BirdLife } from './bird-life.js?v=37dcc9346c';
-import { FoxLife } from './fox-life.js?v=37dcc9346c';
-import { TreeWeather } from './tree-weather.js?v=37dcc9346c';
-import { NatureSound } from './nature-sound.js?v=37dcc9346c';
-import { ParkLight } from './park-light.js?v=37dcc9346c';
-import { RiverLight } from './river-light.js?v=37dcc9346c';
-import { WildLens } from './wild-lens.js?v=37dcc9346c';
-import {WildSkies} from './wild-skies.js?v=37dcc9346c';
-import {OnePark} from './wild-park.js?v=37dcc9346c';
-import {WildInstincts} from './wild-instincts.js?v=37dcc9346c';
-import {parkSeed} from './wild-park-habitat.js?v=37dcc9346c';
-import {prepareLensDepth,renderPortrait} from './ronin-wildlife/portrait-lens.js?v=37dcc9346c';
-import {dangerAt, disturbance} from './wild-scout.js?v=37dcc9346c';
-import {Growing} from './wild-growth.js?v=37dcc9346c';
-import {Encounters} from './wild-encounters.js?v=37dcc9346c';
-import {Neighbours} from './wild-neighbours.js?v=37dcc9346c';
-import { avoidLawn, forage, passHours, refuge, resumeHabitat, scatter, seasonalFood, stormLoss, watchHabitat } from './wild-ecosystem.js?v=37dcc9346c';
-import {manual, restoreForage, warn} from './wild-memory.js?v=37dcc9346c';
-import {sideOf,sharedView} from './ronin-wildlife/family-motion.js?v=37dcc9346c';
-import { flightTarget } from './wild-landing.js?v=37dcc9346c';
-import { chapterMemory, carryFamily } from './wild-family.js?v=37dcc9346c';
-import { capture, chapterIndex, checkpointFor, restore } from './wild-checkpoint.js?v=37dcc9346c';
-import { supported, wildRecord } from './wild-goals.js?v=37dcc9346c';
-import { LostFeather } from './lost-feather.js?v=37dcc9346c';
-import { NightJourney } from './night.js?v=37dcc9346c';
-import { Dusk, nectarBranch } from './dusk.js?v=37dcc9346c';
-import { portrait, companionFox, prepareSkins } from './portrait.js?v=37dcc9346c';
-import { canopy } from './light.js?v=37dcc9346c';
-import { woodland } from './woodland.js?v=37dcc9346c';
+import { Communication } from './wild-communication.js?v=5ac764a5af';
+import { Playmates } from './wild-playmates.js?v=5ac764a5af';
+import { BirdLife } from './bird-life.js?v=5ac764a5af';
+import { FoxLife } from './fox-life.js?v=5ac764a5af';
+import { TreeWeather } from './tree-weather.js?v=5ac764a5af';
+import { NatureSound } from './nature-sound.js?v=5ac764a5af';
+import { ParkLight } from './park-light.js?v=5ac764a5af';
+import { RiverLight } from './river-light.js?v=5ac764a5af';
+import { WildLens } from './wild-lens.js?v=5ac764a5af';
+import {WildSkies} from './wild-skies.js?v=5ac764a5af';
+import {OnePark} from './wild-park.js?v=5ac764a5af';
+import {WildInstincts} from './wild-instincts.js?v=5ac764a5af';
+import {parkSeed} from './wild-park-habitat.js?v=5ac764a5af';
+import {prepareLensDepth,renderPortrait} from './ronin-wildlife/portrait-lens.js?v=5ac764a5af';
+import {dangerAt, disturbance} from './wild-scout.js?v=5ac764a5af';
+import {Growing} from './wild-growth.js?v=5ac764a5af';
+import {Encounters} from './wild-encounters.js?v=5ac764a5af';
+import {Neighbours} from './wild-neighbours.js?v=5ac764a5af';
+import { avoidLawn, forage, passHours, refuge, resumeHabitat, scatter, seasonalFood, stormLoss, watchHabitat } from './wild-ecosystem.js?v=5ac764a5af';
+import {manual, restoreForage, warn} from './wild-memory.js?v=5ac764a5af';
+import {sideOf,sharedView} from './ronin-wildlife/family-motion.js?v=5ac764a5af';
+import { flightTarget } from './wild-landing.js?v=5ac764a5af';
+import { chapterMemory, carryFamily } from './wild-family.js?v=5ac764a5af';
+import { capture, chapterIndex, checkpointFor, restore } from './wild-checkpoint.js?v=5ac764a5af';
+import { supported, wildRecord } from './wild-goals.js?v=5ac764a5af';
+import { LostFeather } from './lost-feather.js?v=5ac764a5af';
+import { NightJourney } from './night.js?v=5ac764a5af';
+import { Dusk, nectarBranch } from './dusk.js?v=5ac764a5af';
+import { portrait, companionFox, prepareSkins } from './portrait.js?v=5ac764a5af';
+import { canopy } from './light.js?v=5ac764a5af';
+import { woodland } from './woodland.js?v=5ac764a5af';
 // Through Wild Eyes (v3 build). The world is the shared park build in ../parramatta-park-v3/js/park.js; everything
 // here is wildlife gameplay. In-game text never names the park.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { mergeStatic, batchDistrict, softenFlightEdges, FrameMeter, frameSummary } from './perf.js?v=37dcc9346c';
-import { highView } from './high-view.js?v=37dcc9346c';
+import { mergeStatic, batchDistrict, softenFlightEdges, FrameMeter, frameSummary } from './perf.js?v=5ac764a5af';
+import { highView } from './high-view.js?v=5ac764a5af';
 import { loadPark, ParkLife, GRAPHICS } from '../../parramatta-park-v3/js/park.js';
-import { prevailing } from './habitat-contact.js?v=37dcc9346c';
+import { prevailing } from './habitat-contact.js?v=5ac764a5af';
 import { wind } from '../../parramatta-park-v3/js/vegetation.js';
-import { ParkAudio } from './park-audio.js?v=37dcc9346c';
+import { ParkAudio } from './park-audio.js?v=5ac764a5af';
 import { PRESETS } from '../../parramatta-park-v3/js/sun.js';
-import { SPECIES, PLAYABLE } from './species.js?v=37dcc9346c';
-import { Animal } from './movement.js?v=37dcc9346c';
-import { BranchIndex } from './sites.js?v=37dcc9346c';
-import { CameraRig, VIEWS } from './camera.js?v=37dcc9346c';
-import { Input } from './input.js?v=37dcc9346c';
-import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=37dcc9346c';
-import { Voices } from './sound.js?v=37dcc9346c';
-import { Camp, Flock, CAMP } from './ambient.js?v=37dcc9346c';
-import { FlightLab } from './lab.js?v=37dcc9346c';
-import { HUD } from './hud.js?v=37dcc9346c';
-import { Clock } from './clock.js?v=37dcc9346c';
-import { Needs, INTENSITY } from './needs.js?v=37dcc9346c';
-import { Resources, FOOD } from './resources.js?v=37dcc9346c';
-import { sense, SENSE } from './senses.js?v=37dcc9346c';
-import { Vision, VISION } from './vision.js?v=37dcc9346c';
-import { addRiverfront } from './riverfront.js?v=37dcc9346c';
-import { TourVoice } from './tour-voice.js?v=37dcc9346c';
-import { DayTour } from './tour.js?v=37dcc9346c';
-import { Autopilot, AUTOPILOT_MODES } from './autopilot.js?v=37dcc9346c';
-import { Story, STORIES } from './story.js?v=37dcc9346c';
-import { placeName, PLACE_NAMES } from './places.js?v=37dcc9346c';
-import { LIFE } from './life.js?v=37dcc9346c';
-import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=37dcc9346c';
-import { Dynamic } from './dynamic.js?v=37dcc9346c';
-import { Follower, Pair } from './companions.js?v=37dcc9346c';
-import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=37dcc9346c';
-import { Ecology } from './ecology.js?v=37dcc9346c';
-import { WaterFX, LeafFX } from './waterfx.js?v=37dcc9346c';
-import { DuckFlock, waterNear } from './ducks.js?v=37dcc9346c';
-import { IbisFlock } from './ibises.js?v=37dcc9346c';
-import { PossumNeighbours } from './possums.js?v=37dcc9346c';
-import { DragonNeighbours, inSun } from './dragons.js?v=37dcc9346c';
-import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from './kookaburras.js?v=37dcc9346c';
-import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from './modes.js?v=37dcc9346c';
+import { SPECIES, PLAYABLE } from './species.js?v=5ac764a5af';
+import { Animal } from './movement.js?v=5ac764a5af';
+import { BranchIndex } from './sites.js?v=5ac764a5af';
+import { CameraRig, VIEWS } from './camera.js?v=5ac764a5af';
+import { Input } from './input.js?v=5ac764a5af';
+import { loadSave, writeSave, speciesRecord, exportSave, importSave, resetSave } from './save.js?v=5ac764a5af';
+import { Voices } from './sound.js?v=5ac764a5af';
+import { Camp, Flock, CAMP } from './ambient.js?v=5ac764a5af';
+import { FlightLab } from './lab.js?v=5ac764a5af';
+import { HUD } from './hud.js?v=5ac764a5af';
+import { Clock } from './clock.js?v=5ac764a5af';
+import { Needs, INTENSITY } from './needs.js?v=5ac764a5af';
+import { Resources, FOOD } from './resources.js?v=5ac764a5af';
+import { sense, SENSE } from './senses.js?v=5ac764a5af';
+import { Vision, VISION } from './vision.js?v=5ac764a5af';
+import { addNorthBank,flyIn } from './north-bank.js?v=5ac764a5af';
+import { constrainNorth,steerNorth } from './north-edge.js?v=5ac764a5af';
+import { addRiverfront } from './riverfront.js?v=5ac764a5af';
+import { TourVoice } from './tour-voice.js?v=5ac764a5af';
+import { DayTour } from './tour.js?v=5ac764a5af';
+import { Autopilot, AUTOPILOT_MODES } from './autopilot.js?v=5ac764a5af';
+import { Story, STORIES } from './story.js?v=5ac764a5af';
+import { placeName, PLACE_NAMES } from './places.js?v=5ac764a5af';
+import { LIFE } from './life.js?v=5ac764a5af';
+import { Kit, FLOCK_HOME as KIT_HOME } from './kit.js?v=5ac764a5af';
+import { Dynamic } from './dynamic.js?v=5ac764a5af';
+import { Follower, Pair } from './companions.js?v=5ac764a5af';
+import { SKILLS, skillLevel, skillMods, NOTES } from './progress.js?v=5ac764a5af';
+import { Ecology } from './ecology.js?v=5ac764a5af';
+import { WaterFX, LeafFX } from './waterfx.js?v=5ac764a5af';
+import { DuckFlock, waterNear } from './ducks.js?v=5ac764a5af';
+import { IbisFlock } from './ibises.js?v=5ac764a5af';
+import { PossumNeighbours } from './possums.js?v=5ac764a5af';
+import { DragonNeighbours, inSun } from './dragons.js?v=5ac764a5af';
+import { KookaFamily, PreyField, PREY, huntPerch, preyMesh } from './kookaburras.js?v=5ac764a5af';
+import { ChallengeRun, CAREER, careerDef, hashStr, dailyDef, dateKey, JourneyRun, JOURNEYS, Discovery, criteria, scoreText, DISC_CATS } from './modes.js?v=5ac764a5af';
 
 const $ = id => document.getElementById(id), UI = window.TWE;
 const START = { cockatoo: { x: 300, z: 244, h: 12, yaw: 1.3 }, flyingfox: { x: CAMP.x, z: CAMP.z, h: 12, yaw: 2.4 }, duck: { x: 300, z: 112, yaw: 1.6 }, ibis: { x: 336, z: 214, yaw: 2.2 }, possum: { x: 110, z: 165, yaw: 0 }, waterdragon: { x: 70, z: 92, yaw: 0 }, kookaburra: { x: 225, z: 340, h: 7, yaw: 0 } };
@@ -118,6 +120,7 @@ export class Game {
       W.renderer.setPixelRatio(W.pr);
     }
     canopy(W); this.riverfront = addRiverfront(W);                          // Phase 10: the map continues down the river to the city (before the world reads W.H)
+    this.north=addNorthBank(W);
     W.vegetation = woodland(W);
     prepareLensDepth(W);
     if (this.presetName === 'high') softenFlightEdges(W);
@@ -127,7 +130,7 @@ export class Game {
     this.renderer.info.autoReset=false;
     UI.status('Placing wildlife…');
     const branches = this.branches = new BranchIndex(W);
-    this.env = { companionFox: (young) => companionFox(this.scene,young), H: W.H, roofAt: W.roofAt, floor: (x, z) => Math.max(W.H(x, z), W.roofAt(x, z)), overWater: W.overWater, waterLevel: W.waterLevel,
+    this.env = { companionFox: (young) => companionFox(this.scene,young), H: W.H, roofAt: W.roofAt, floor: (x, z, y) => Math.max(W.H(x, z), W.roofAt(x, z, y)), overWater: W.overWater, waterLevel: W.waterLevel,
       branches, trees: W.trees.list, col: W.col, center: { x: 130, z: 80 }, radius: 1100, wind: new THREE.Vector3(),
       // open water a bird can float on: inside the river outline, where the ground model is below the surface
       swimmable: (x, z) => W.overWater(x, z) && W.H(x, z) < W.waterLevel + 0.15 };
@@ -210,6 +213,10 @@ export class Game {
     const m = q.get('mode'); if (UI.tour) this.setMode('tour');
     else if (UI.feather || (m==='story' && q.get('species')==='cockatoo' && q.get('adventure')==='lostFeather')) this.setMode('story',{adventure:'lostFeather'});
     else if (UI.dusk || m === 'river') this.setMode('river'); else if (['lab', 'story', 'survival', 'life'].includes(m)) this.setMode(m);
+    if (this.mode==='free' && q.has('view') && flyIn(this,q.get('view'))) {
+      this.clock.set(this.presetHours(q.get('view')==='stadium'?'night':'morning'),0);
+      this.applyLighting();
+    }
     if (q.has('bench')) this.startBench();
     if (this.mode === 'free') this.hud.toast(`${this.animal.species.name} · Free Roam`);
   }
@@ -221,6 +228,7 @@ export class Game {
     let placed = false;
     if (rec.pos && rec.state) {
       const p = new THREE.Vector3(...rec.pos);
+      constrainNorth(p);
       if (rec.state === 'perch' || rec.state === 'hang') { const s = this.env.branches.nearest(p, rec.yaw || 0, 1.5, k, 0.005); if (s) { a.placeOnSite(s); placed = true; } }
       if (!placed && rec.state === 'ground') { a.placeOnGround(p.x, p.z, rec.yaw || 0); placed = true; }
       if (!placed && rec.state === 'swim' && a.swimM && this.env.swimmable(p.x, p.z)) { a.placeOnWater(p.x, p.z, rec.yaw || 0); placed = true; }
@@ -411,7 +419,8 @@ export class Game {
     const renew = cfg.food === 'plenty' ? 2 : cfg.food === 'scarce' ? 0.5 : 1; this.res.place(daySeed() + 13 * (++this.replay), this.anchors(), renew);
     for (const n of this.res.nodes) { if (n.kind === 'water') continue; const k = cfg.food === 'plenty' ? 1.6 : cfg.food === 'scarce' ? 0.5 : 1; n.max = Math.max(1, Math.round(n.max * k)); n.uses = n.dormant ? 0 : n.max; }
     this.setPopulation(cfg.wildlife); this.setPeople(cfg.people);
-    const l = cfg.start !== 'home' && this.landmarks.find(x => x.id === cfg.start); if (l) this.placeAtStart(a, { x: l.x + 4, z: l.z + 4, h: 12 }); else this.placeAtStart(a);
+    const l = cfg.start !== 'home' && this.landmarks.find(x => x.id === cfg.start);
+    if(!flyIn(this,cfg.start)) this.placeAtStart(a,l?{x:l.x+4,z:l.z+4,h:12}:undefined);
     this.hud.toast('Sandbox: your world, your rules. Switch animals at any time from the menu.', 3200);
   }
   leaveSandbox() { const S = this.save.settings; if (this._sbPrev) { S.assist = this._sbPrev.assist; S.weather = this._sbPrev.weather; this._sbPrev = null; this.applyWeather(); } delete this.eco.forced.storm; this.setPopulation('normal'); this.setPeople('normal'); this.sandbox = null; }
@@ -474,6 +483,7 @@ export class Game {
     at.nightVision = this.animal.species.nightVision ? 1 : 0.35;
     const s = at.set(this.clock.date);
     this.day = s.day;
+    this.north?.update(at.night);
     this.parkLight?.relight(s);
     // A little reflected sky under the canopy. Weather still attenuates it.
     at.hemi.intensity += 0.13 + (this.animal.species.id === 'flyingfox' ? 0.085 * at.night : 0);
@@ -1253,6 +1263,7 @@ export class Game {
     this.dusk?.drive(I);
     this.sky?.before(dt);
     this._I = I; a.update(dt, I, { assist: S.assist, meters: this.needs.on, regen: this.needs.regenFactor });
+    steerNorth(a,dt);
     this.target = a.state === 'fly' ? (this.feather ? this.feather.landing() : this.dusk ? this.dusk.landing() : flightTarget(this)) : a.species.canopy && a.state === 'perch' && !a.hop && !a.denned ? a.branch.leapTarget(a, this.env) : null; if (this.target) this.target._d = this.target[a.contact === 'top' ? 'top' : 'bottom'].distanceTo(a.pos);
     this.food = ['perch', 'hang', 'ground', 'swim'].includes(a.state) ? this.res.at(a) : null;
     this.env.threats=this.eco.threats;

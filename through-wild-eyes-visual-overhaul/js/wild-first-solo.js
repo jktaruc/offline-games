@@ -1,15 +1,15 @@
 // During a pupil's outing the detailed player rig and input always stay
 // together. Exchange roles on actual grips. The adult uses its own flight
 // motor to come and meet the returning youngster.
-import {identities,growthMemory} from './wild-family.js?v=37dcc9346c';
-import {avoidLawn} from './wild-ecosystem.js?v=37dcc9346c';
-import {traitsFor} from './wild-lineage.js?v=37dcc9346c';
-import {nodeKey,point,distance} from './wild-memory.js?v=37dcc9346c';
-import {usableFood,closed} from './wild-goals.js?v=37dcc9346c';
-import {disturbance} from './wild-scout.js?v=37dcc9346c';
-import {homeStop,SoloFlight} from './wild-solo-flight.js?v=37dcc9346c';
-import {clearGesture} from './ronin-wildlife/family-motion.js?v=37dcc9346c';
-import {socialPose,clearSocialPose} from './ronin-wildlife/social-motion.js?v=37dcc9346c';
+import {identities,growthMemory} from './wild-family.js?v=5ac764a5af';
+import {avoidLawn} from './wild-ecosystem.js?v=5ac764a5af';
+import {traitsFor} from './wild-lineage.js?v=5ac764a5af';
+import {nodeKey,point,distance} from './wild-memory.js?v=5ac764a5af';
+import {usableFood,closed} from './wild-goals.js?v=5ac764a5af';
+import {disturbance} from './wild-scout.js?v=5ac764a5af';
+import {homeStop,SoloFlight} from './wild-solo-flight.js?v=5ac764a5af';
+import {clearGesture} from './ronin-wildlife/family-motion.js?v=5ac764a5af';
+import {socialPose,clearSocialPose} from './ronin-wildlife/social-motion.js?v=5ac764a5af';
 
 const underPressure=(g,n)=>n?.kind==='lawn' && avoidLawn(g,n);
 const stable=a=>!!a?.site && !a.hop && ['perch','hang'].includes(a.state);
