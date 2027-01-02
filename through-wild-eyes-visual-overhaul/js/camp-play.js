@@ -1,11 +1,11 @@
 // Two young flying-foxes keep their feet on the same piece of bark. Their
 // separate reaches and reactions move the branch, never the landing index.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { foxReply } from './fox-dialogue.js?v=3241e1914b';
-import { CAMP } from './ambient.js?v=3241e1914b';
-import { hangingFox } from './film-bats.js?v=3241e1914b';
-import { wildlifeMesh } from './models/coat.js?v=3241e1914b';
-import { barkSupport } from './ronin-wildlife/contact.js?v=3241e1914b';
+import { foxReply } from './fox-dialogue.js?v=a9fa3c7d43';
+import { CAMP } from './ambient.js?v=a9fa3c7d43';
+import { hangingFox } from './film-bats.js?v=a9fa3c7d43';
+import { wildlifeMesh } from './models/coat.js?v=a9fa3c7d43';
+import { barkSupport } from './ronin-wildlife/contact.js?v=a9fa3c7d43';
 
 const {PI,sin,cos,min,abs,hypot,exp}=Math;
 const {smoothstep,damp,lerp}=T.MathUtils;

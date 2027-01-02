@@ -680,7 +680,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 #obj.river{width:308px}
 body.nightFlight #fps{display:none}
 @media (orientation:portrait) and (max-width:560px) {
- body.nightFlight #topR{display:grid;grid-template-columns:repeat(3,44px);gap:4px}
+ body.nightFlight:not(.touring) #topR{display:grid;grid-template-columns:repeat(3,44px);gap:4px}
  body.nightFlight #topR>.tb{display:contents}
  body.nightFlight #topR .sb{width:100%;padding-inline:1px}
  body.nightFlight #mapWrap{grid-column:1;grid-row:2;padding:0;justify-self:center}
@@ -759,7 +759,7 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 #enableSound{top:43%;min-height:46px;padding:8px 20px}
 /* Keep both opening portraits visible while a direct launch waits for audio. */
 .nightFlight #enableSound{top:max(10px,env(safe-area-inset-top));max-width:155px;padding:6px 12px;font-size:14px}
-@media(orientation:portrait) and (max-width:840px){
+@media(orientation:portrait) and (max-width:560px){
   .nightFlight #enableSound{left:auto;right:max(10px,env(safe-area-inset-right));transform:none;top:calc(max(10px,env(safe-area-inset-top)) + 103px);max-width:138px}
 }
 @media(orientation:landscape) and (max-width:700px){
@@ -774,6 +774,13 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 @media(max-height:550px){#spoken{bottom:64px;max-width:55vw;font-size:13px}}
 @media(orientation:portrait) and (max-width:840px){
   .nightFlight:not(.nightEnd) #spoken{top:var(--speech-top,30vh);bottom:auto}
+}
+@media(orientation:portrait) and (max-width:560px){
+  .nightFlight:not(.nightEnd) #spoken{max-width:92vw;top:max(var(--speech-top,30vh),calc(max(10px,env(safe-area-inset-top)) + 102px))}
+  .nightFlight:not(.nightEnd) #enableSound:not([hidden]) + #spoken{top:max(var(--speech-top,30vh),calc(max(10px,env(safe-area-inset-top)) + 157px))}
+}
+@media(orientation:portrait) and (min-width:561px) and (max-width:840px){
+  .nightFlight:not(.nightEnd) #spoken{left:max(10px,env(safe-area-inset-left));transform:none;max-width:min(520px,100vw - 190px)}
 }
 .nightEnd #spoken{top:calc(10px + env(safe-area-inset-top));bottom:auto;z-index:45}
 .watching #spoken{bottom:auto;top:18%;max-width:90vw;padding:4px}
@@ -1006,7 +1013,7 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='3241e1914b'; var $=function(i){return document.getElementById(i)};
+  var BUILD='a9fa3c7d43'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   // Choose the store and suppress ordinary URL actions before loading the engine.
