@@ -1,10 +1,10 @@
 // Film inserts use the same lit park, painted rigs and water as the wider
 // shots. The pilot keeps travelling, untouched by edits to the film clock.
 import { Vector3, Quaternion } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { makeFilmBirds } from './film-birds.js?v=bba269f31e';
-import { makeFilmBats } from './film-bats.js?v=bba269f31e';
-import { makeFilmRiver } from './film-river.js?v=bba269f31e';
-import { makeFilmPark } from './film-park.js?v=bba269f31e';
+import { makeFilmBirds } from './film-birds.js?v=fc26b4552b';
+import { makeFilmBats } from './film-bats.js?v=fc26b4552b';
+import { makeFilmRiver } from './film-river.js?v=fc26b4552b';
+import { makeFilmPark } from './film-park.js?v=fc26b4552b';
 
 export const chapterSeconds = 30;
 

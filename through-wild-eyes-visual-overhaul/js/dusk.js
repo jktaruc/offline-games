@@ -1,10 +1,10 @@
-import { feedingSpray } from './film-bats.js?v=bba269f31e';
-import { wildlifeMesh } from './models/coat.js?v=bba269f31e';
+import { feedingSpray } from './film-bats.js?v=fc26b4552b';
+import { wildlifeMesh } from './models/coat.js?v=fc26b4552b';
 // A player-led flight. Use the Story counters from real feeds and pollination,
 // the branch index for grip, and the existing OSM corridor for navigation.
-import { routePoints } from './riverfront-data.js?v=bba269f31e';
-import { CAMP } from './ambient.js?v=bba269f31e';
-import { Story } from './story.js?v=bba269f31e';
+import { routePoints } from './riverfront-data.js?v=fc26b4552b';
+import { CAMP } from './ambient.js?v=fc26b4552b';
+import { Story } from './story.js?v=fc26b4552b';
 
 const range = (p, q) => Math.hypot(q.x - p.x, q.z - p.z);
 const clamp = (x) => Math.min(1, Math.max(-1, x));

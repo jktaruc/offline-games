@@ -105,6 +105,24 @@ async function play(page) {
     if (shots.has(name)) return;
     await page.screenshot({ path: path(name + '.png') });
     shots.add(name);
+    if (name === '1' && opt.width < opt.height && opt.width <= 700) {
+      // Measure rendered guidance, including the real device safe area.
+      // No use of animal state, map coordinates or hidden waypoints.
+      const prompt = page.locator('#prompt.on:visible');
+      const areas = await prompt.count() ? await prompt.boundingBox() : null;
+      if (areas) {
+        for (const id of ['bSense','bCall','bLand','bPrimary','stickBase']) {
+          const button = page.locator('#' + id + ':visible');
+          if (!await button.count()) continue;
+          const r = await button.boundingBox();
+          if (!r) continue;
+          const dx = Math.min(r.x + r.width, areas.x + areas.width) - Math.max(r.x, areas.x);
+          const dy = Math.min(r.y + r.height, areas.y + areas.height) - Math.max(r.y, areas.y);
+          if (dx > 3 && dy > 3) throw Error('Opening hint touches ' + id);
+        }
+        log('Opening hint clear of controls');
+      }
+    }
     log('Capture', name);
   }
   await page.goto(url, { waitUntil: 'domcontentloaded' });
